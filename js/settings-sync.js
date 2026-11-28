@@ -142,7 +142,7 @@
     rows.push(card(dangerRow({
       ico: "trash", title: "この端末を切る",
       onTap: () => KN.ui.confirm({ title: "この端末を切る", message: "", okLabel: "切る", danger: true })
-        .then((ok) => { if (ok) (rep ? rep.setFrom(false) : Promise.resolve()).then(() => sync.leave()).then(render); }),
+        .then((ok) => { if (ok) sync.leave().then((r) => (r ? rep && rep.setFrom(false) : KN.ui.toast("いまは切れません"))).then(render, render); }),
     })));
     return rows;
   }

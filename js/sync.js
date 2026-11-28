@@ -583,17 +583,19 @@
 
   /* ---------------- 書く（段4の③。写しの端末） ----------------
      開けた棚（meta.write。既定は無い）の直しを、受け箱の依頼の代わりに一件ずつ送り待ちへ（from＝そのときの部屋の版）。
-     写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。 */
+     写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。
+     部屋を見せているときだけ。見えている版は部屋より古いことがある（紙のあいだに読んだ）ので、触れた欄だけを動かす。 */
   const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x)
-    && !!(KN.replica && KN.replica.from().want);
+    && !!(KN.replica && KN.replica.from().room);
   /** js/desk-inbox.js の edit から：前と後の items を一件ずつ。 */
   function write(b, a) {
     const m = (l) => new Map((l || []).map((x) => ["items\nid:" + x.id, canon(x)]));
-    const was = m(b), now = m(a), es = [];
+    const was = m(b), now = m(a), es = [], p = (x) => (x == null ? null : JSON.parse(x)), g = (mp, k) => (mp.has(k) ? mp.get(k) : null);
     for (const k of new Set([...was.keys(), ...now.keys()])) {
-      const j = now.has(k) ? now.get(k) : null, bb = base.get(k);
-      if (j === (was.has(k) ? was.get(k) : null)) continue;
-      const e = out.get(k) || { k, shelf: "items", key: k.slice(6), op: newOp(), base: bb ? bb.ver : 0, from: bb && bb.json !== null ? canon(JSON.parse(bb.json)) : null, tried: false };
+      const bb = base.get(k), bj = bb && bb.json !== null ? canon(p(bb.json)) : null, cur = out.has(k) ? out.get(k).json : bj;
+      const v = merge3(p(g(was, k)), p(g(now, k)), p(cur)), j = v === null ? null : canon(v);
+      if (j === cur) continue;
+      const e = out.get(k) || { k, shelf: "items", key: k.slice(6), op: newOp(), base: bb ? bb.ver : 0, from: bj, tried: false };
       Object.assign(e, { json: j, at: Date.now() });
       out.set(k, e); es.push(e);
     }
@@ -606,16 +608,18 @@
   }
   async function writeTo(list) {
     while (running) await new Promise((r) => setTimeout(r, 30));
-    const next = (list || []).filter((x) => TAKE.has(x)), es = [...out.values()].filter((e) => !next.includes(e.shelf)), was = meta.write;
-    const a = JSON.parse(JSON.stringify(store.get())), b = JSON.parse(JSON.stringify(a)), p = (x) => (x == null ? null : JSON.parse(x));
-    es.forEach((e) => { putRec(a, "items", e.key, p(e.json)); putRec(b, "items", e.key, p(e.from)); });
-    meta.write = next;
-    if (es.length && canon(a.items) !== canon(b.items) && !(KN.deskInbox && KN.deskInbox.edit(b, a))) { meta.write = was; return false; }
-    es.forEach((e) => out.delete(e.k));
-    await run(["out", "meta"], "readwrite", (t) => { es.forEach((e) => t.objectStore("out").delete(e.k)); t.objectStore("meta").put({ k: "write", v: next }); });
-    if (KN.replica) KN.replica.redraw();
-    tell();
-    return true;
+    return lockRead(async () => {
+      const next = (list || []).filter((x) => TAKE.has(x)), es = [...out.values()].filter((e) => !next.includes(e.shelf)), was = meta.write;
+      const a = JSON.parse(JSON.stringify(store.get())), b = JSON.parse(JSON.stringify(a)), p = (x) => (x == null ? null : JSON.parse(x));
+      es.forEach((e) => { putRec(a, "items", e.key, p(e.json)); putRec(b, "items", e.key, p(e.from)); });
+      meta.write = next;
+      if (es.length && canon(a.items) !== canon(b.items) && !(KN.deskInbox && KN.deskInbox.edit(b, a))) { meta.write = was; return false; }
+      es.forEach((e) => out.delete(e.k));
+      await run(["out", "meta"], "readwrite", (t) => { es.forEach((e) => t.objectStore("out").delete(e.k)); t.objectStore("meta").put({ k: "write", v: next }); });
+      if (KN.replica) KN.replica.redraw();
+      tell();
+      return true;
+    });
   }
 
   /* ---------------- 照らす（一日に一度） ---------------- */
@@ -676,7 +680,7 @@
     if (running) { again = true; return; }
     running = true;
     try {
-      if (reader) await push();
+      if (reader) await lockRead(push);   // 読む（load）と重ねない：返事が古い入れ物に当たる
       else if ((await keyOut(), await take()) && await compare()) {
         await push();
         await check();
@@ -910,8 +914,10 @@
     shown.clear();
     soon(0);
   }
-  /** この端末を切る（部屋からも外してみる）。鍵の元は残す（Dropbox と同じ鍵のまま、つなぎ直せる）。 */
+  /** この端末を切る（部屋からも外してみる）。鍵の元は残す（Dropbox と同じ鍵のまま、つなぎ直せる）。
+      写しの端末の送り待ちは直しの唯一の写し：依頼に作り直してから（作れなければ切らずに false）。 */
   async function leave() {
+    if (reader && out.size && !(await writeTo([]))) return false;
     watch(null);
     if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
     await run(["meta", "base", "out"], "readwrite", (t) => {
@@ -925,6 +931,7 @@
     shown.clear();
     ask = null;
     tell();
+    return true;
   }
 
   /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
