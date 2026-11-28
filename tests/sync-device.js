@@ -20,7 +20,7 @@
    - 作り直された（ahead）・鍵が無い → Dropbox の写しへ黙って戻る。切れば元どおり
    - そのあいだ、端末の前からの記録（kaimono-note-v2）に触れない・印が無ければ部屋へ送らない
    - 書く（段4の③）：印を開ければ品の直しを部屋へ・409 は三方・切れば送り待ちを依頼に。iPhone の取りこみを切るときは訊く。
-     見えている版が古くても触れない欄は戻さない・送るあいだに読んでも届く・iPhone の取りこむ印が無ければ書かない・端末を切るときも依頼へ */
+     見えている版が古くても触れない欄は戻さない・送るあいだに読んでも届く・読むあいだに直しても消えない・iPhone の取りこむ印が無ければ書かない・端末を切るときも依頼へ */
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { open, checker, fakeDropbox, ROOT } = require("./lib");
@@ -551,6 +551,29 @@ async function fakeRoom() {
   await tick();
   t.check("送るあいだに読んでも、そのあいだの直しは届く", (await itemOf(D.id)).memo === "送るあいだの二" && (await rs()).out === 0,
     JSON.stringify([(await itemOf(D.id)).memo, (await rs()).out]));
+
+  /* 読む（load）のあいだに直しても消えない：記憶の送り待ちを IDB の古い写しで置き換えず、次の直しも前の直しを上書きしない。 */
+  stopPush = true;
+  await rp.evaluate((i) => new Promise((ok) => {
+    const tx0 = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      const t2 = tx0.apply(this, arguments);
+      if (Array.isArray(names) && names.length === 3 && mode === "readonly") {
+        IDBDatabase.prototype.transaction = tx0;
+        KN.store.update((s2) => { s2.items.find((x) => x.id === i).memo = "読むあいだのメモ"; });
+      }
+      return t2;
+    };
+    KN.replica.room().then(ok, ok);
+  }), D.id);
+  const o4 = (await rs()).out, m4 = (await rItem(D.id)).memo, q4 = (await rItem(D.id)).qty + 1;
+  await rSet(D.id, "qty", q4);
+  stopPush = false;
+  await rNow();
+  await tick();
+  const d4 = await itemOf(D.id);
+  t.check("読むあいだに直しても消えない（次の直しで上書きしない）", o4 === 1 && m4 === "読むあいだのメモ" && d4.memo === "読むあいだのメモ"
+    && d4.qty === q4 && (await rs()).out === 0, JSON.stringify([o4, m4, d4.memo, d4.qty, q4]));
 
   /* iPhone が取りこまないあいだは部屋へ書かない（印が部屋に無い：口を出さない・送り待ちは依頼へ）。 */
   t.check("iPhone が取りこむ印は部屋に置かれ、写しの端末に見える", ((await rs()).writable || []).includes("items"), JSON.stringify((await rs()).writable));

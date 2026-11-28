@@ -49,6 +49,7 @@
   let meta = {};
   let base = new Map();           // k → { k, ver, json|null }
   let out = new Map();            // k → { k, shelf, key, op, base, json|null, tried, sure, bad }
+  const fresh = new Map();        // k → write() が IDB へ書きかけの数（load が記憶の out を置き換えるときに残す）
   let view = new Map();           // shelf → Map key → json（base に送り待ちを重ねたもの。生きているものだけ）
   const shown = new Map();        // shelf → 前に比べた棚の字（同じなら一件ずつは見ない）
   let keys = null;
@@ -109,7 +110,9 @@
     meta = {};
     got.meta.forEach((r) => { meta[r.k] = r.v; });
     base = new Map(got.base.map((r) => [r.k, r]));
+    const mine = out;
     out = new Map(got.out.map((r) => [r.k, r]));
+    fresh.forEach((_, k) => { if (mine.has(k)) out.set(k, mine.get(k)); });   // IDB へ書きかけの直し（write）は古い写しで置き換えない
     view = new Map();
     base.forEach((r) => { if (r.json !== null) viewSet(r.k, r.json); });
     out.forEach((e) => viewSet(e.k, e.json));
@@ -602,7 +605,9 @@
       Object.assign(e, { json: j, at: Date.now() });
       out.set(k, e); es.push(e);
     }
-    run(["out"], "readwrite", (t) => es.forEach((e) => t.objectStore("out").put(e))).catch(() => {});
+    es.forEach((e) => fresh.set(e.k, (fresh.get(e.k) || 0) + 1));
+    run(["out"], "readwrite", (t) => es.forEach((e) => t.objectStore("out").put(e))).catch(() => {})
+      .then(() => es.forEach((e) => { const n = fresh.get(e.k) - 1; if (n > 0) fresh.set(e.k, n); else fresh.delete(e.k); }));
     if (KN.replica) KN.replica.redraw();
     soon(0);
   }
