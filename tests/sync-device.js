@@ -269,9 +269,10 @@ async function fakeRoom() {
   await tick();
   t.check("既定は切る：ほかの端末の版を当てない", wrote && (await itemOf(A.id)).qty === A.qty && !(await st()).take.length);
   await page.evaluate(() => KN.sync.takeFrom(["items"]));
-  const p0 = pushN();
+  const k0 = calls.length;
   await tick();
-  t.check("開ければ取りこむ・先に控え・送り返さない", (await itemOf(A.id)).qty === 9 && (await st()).out === 0 && pushN() === p0
+  const sentN = calls.slice(k0).filter((c) => c.startsWith("{")).reduce((n, c) => n + JSON.parse(c).changes.length, 0);
+  t.check("開ければ取りこむ・先に控え・送り返さない（送るのは取りこむ印の一件だけ）", (await itemOf(A.id)).qty === 9 && (await st()).out === 0 && sentN === 1
     && await page.evaluate(() => KN.backup.list().some((x) => x.reason === "部屋からの取りこみ前")));
   await memo(A.id, "試験のメモ");
   await other([[A.id, { ...A, qty: 3 }]]);

@@ -30,9 +30,10 @@
   };
   const TROUBLE = {
     who: "部屋から切られています", old: "アプリが部屋より古い版です", key: "鍵が Dropbox と合いません",
-    stale: "部屋へ送れていません", far: "部屋とずれています", held: "品物の無い直し",
+    stale: "部屋へ送れていません", far: "部屋とずれています", over: "部屋にほかの端末の直し", held: "品物の無い直し",
   };
   const FIX = {
+    over: () => KN.ui.confirm({ title: "部屋から取りこむ", message: "", okLabel: "取りこむ" }).then((ok) => ok && KN.sync.takeFrom(["items"])),
     held: () => KN.ui.confirm({ title: "品物の無い直しを捨てる", message: "", okLabel: "捨てる", danger: true }).then((ok) => ok && KN.sync.drop()),
   };
 
@@ -133,7 +134,7 @@
     const rows = [];
     if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (rep) rows.push(card(switchRow({ title: "部屋から読む", on: rep.from().want, onTap: (v) => rep.setFrom(v).then(render, render) })));
-    if (rep && rep.from().want) {
+    if (rep && rep.from().want && (st.writable.includes("items") || st.write.includes("items"))) {
       rows.push(card(switchRow({
         title: "買うものを部屋へ書く", on: st.write.includes("items"),
         onTap: (v) => sync.writeTo(v ? ["items"] : []).then((ok) => { if (!ok) KN.ui.toast("いまは切れません"); }).then(render, render),

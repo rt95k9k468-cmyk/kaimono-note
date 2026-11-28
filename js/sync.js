@@ -296,6 +296,7 @@
   async function compare() {
     if (!settled()) return false;
     const cur = shelvesOf(store.get());
+    if (takes().size || view.has("take")) cur.set("take", new Map([["_", [...takes()]]]));   // 取りこむ印（写しの端末は見えたときだけ書く）
     const puts = [], dels = [], texts = new Map();
     const rep = store.replaced();
     if (replaced === null) replaced = rep;
@@ -389,7 +390,7 @@
   async function push() {
     if (!meta.token || meta.trouble || !out.size || !(await ensureKey(!reader))) return;
     for (let guard = 0; guard < 200; guard++) {
-      const open = takes(), ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base && open.has(e.shelf)));
+      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base));
       if (!ready.length) return;
       /* 訊いて決めた消し（sure）は、それだけで一回に（部屋は sure を消しの数ちょうどで受ける）。 */
       const sures = ready.filter((e) => e.sure);
@@ -430,7 +431,8 @@
     }
   }
   /** 返事を当てる。受け取った → 前に合わせた中身へ（送るあいだに直した分は続けて）。版が違った → 写しの端末は部屋の版と三方で、
-      取りこむ棚なら取りこんでから三方で（wait）、ほかの棚は書くのはこの一台なので、今の版の上に送り直す。 */
+      取りこめる棚は取りこんでから三方で（wait。取りこまないあいだも上書きせず点で訊く＝over）、ほかの棚は書くのはこの一台なので、
+      今の版の上に送り直す。 */
   async function took(batch, results) {
     const byOp = new Map(results.map((r) => [r.op, r]));
     const done = [], redo = [];
@@ -452,7 +454,7 @@
           if (r.cur.body) { try { d = (await unseal(r.cur.body, c.shelf, c.item)).d; } catch (_) { continue; } }
           const p = (x) => (x == null ? null : JSON.parse(x)), v = merge3(p(e.from), p(e.json), d);
           fix(e, c, r.cur.ver, d === null ? null : canon(d), v === null ? null : canon(v));
-        } else if (takes().has(e.shelf)) {
+        } else if (TAKE.has(e.shelf)) {
           Object.assign(e, { wait: r.cur.ver, op: newOp(), tried: false });
           redo.push(e);
           again = true;
@@ -584,8 +586,9 @@
   /* ---------------- 書く（段4の③。写しの端末） ----------------
      開けた棚（meta.write。既定は無い）の直しを、受け箱の依頼の代わりに一件ずつ送り待ちへ（from＝そのときの部屋の版）。
      写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。
-     部屋を見せているときだけ。見えている版は部屋より古いことがある（紙のあいだに読んだ）ので、触れた欄だけを動かす。 */
-  const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x)
+     iPhone の取りこむ印が見えて、部屋を見せているときだけ（印が消えれば依頼に作り直す）。見えている版は部屋より古いことがある（紙のあいだに読んだ・受け箱の依頼を重ねた）ので、触れた欄だけを動かす。 */
+  const MARK = "take\n_", marks = () => JSON.parse((base.get(MARK) || {}).json || "[]");   // iPhone が取りこむ棚
+  const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x) && marks().includes(x)
     && !!(KN.replica && KN.replica.from().room);
   /** js/desk-inbox.js の edit から：前と後の items を一件ずつ。 */
   function write(b, a) {
@@ -593,7 +596,7 @@
     const was = m(b), now = m(a), es = [], p = (x) => (x == null ? null : JSON.parse(x)), g = (mp, k) => (mp.has(k) ? mp.get(k) : null);
     for (const k of new Set([...was.keys(), ...now.keys()])) {
       const bb = base.get(k), bj = bb && bb.json !== null ? canon(p(bb.json)) : null, cur = out.has(k) ? out.get(k).json : bj;
-      const v = merge3(p(g(was, k)), p(g(now, k)), p(cur)), j = v === null ? null : canon(v);
+      const v = merge3(p(g(was, k)), p(cur), p(g(now, k))), j = v === null ? null : canon(v);   // 触れた欄は後の値、ほかは部屋（送り待ち）の値
       if (j === cur) continue;
       const e = out.get(k) || { k, shelf: "items", key: k.slice(6), op: newOp(), base: bb ? bb.ver : 0, from: bj, tried: false };
       Object.assign(e, { json: j, at: Date.now() });
@@ -734,7 +737,7 @@
     ? navigator.locks.request("kaimono-note-sync-read", fn) : fn());
   async function read(ref) {
     if (phase !== "on" || !reader || !meta.token || meta.trouble) return { why: "off" };
-    return lockRead(async () => {
+    const res = await lockRead(async () => {
       await load();   // ほかの窓が進めた分
       if (meta.trouble) return { why: "off" };
       try { if (!(await ensureKey(false))) return { why: "key" }; } catch (_) { return { why: "key" }; }
@@ -776,11 +779,14 @@
         put.forEach((b) => { if (b.json === null) base.delete(b.k); else base.set(b.k, b); });
         Object.assign(meta, { seq: since, n, readRoom: room, readAt: Date.now() });
       }
-      const live = [...base.values()].filter((b) => b.json !== null);
+      const live = [...base.values()].filter((b) => b.json !== null && b.k !== MARK);
       if (!live.length) return { why: "empty" };
       tell();
       return { state: stateOf(live, ref), seq: since };
     });
+    const w = (meta.write || []).filter((x) => marks().includes(x));   // iPhone が取りこみを切った：送り待ちを依頼へ
+    if (w.length < (meta.write || []).length) await writeTo(w).catch(() => false);
+    return res;
   }
   /** 作り直された部屋：読んだ覚えを捨てる（次は頭から読む）。 */
   async function forget() {
@@ -934,10 +940,11 @@
     return true;
   }
 
-  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
+  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・ほかの端末の版を待つ over・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
   function trouble() {
     if (phase !== "on" || !meta.token) return null;
     if (meta.trouble) return meta.trouble;
+    if ([...out.values()].some((e) => e.wait > e.base && !takes().has(e.shelf))) return "over";
     if ((meta.held || []).some((x) => Date.now() - x.at > HELD)) return "held";
     if (meta.failSince && Date.now() - meta.failSince > STALE) return "stale";
     const last = (meta.checks || [])[(meta.checks || []).length - 1];
@@ -950,7 +957,7 @@
     return {
       phase, reader, joined: !!meta.token, seq: meta.seq || 0, lock: lockHeld, ask, trouble: trouble(), out: out.size, bad: [...out.values()].filter((e) => e.bad).length,
       live, sentAt: meta.sentAt || 0, checks: (meta.checks || []).slice(), keyOut: !!meta.keyOut, firstDone: !!meta.firstDone,
-      redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(),
+      redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(), writable: marks(),
     };
   }
   function tell() { listeners.forEach((fn) => { try { fn(); } catch (_) { /* 聞き手の失敗は回すほうへ持ちこまない */ } }); }
