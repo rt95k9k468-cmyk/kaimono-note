@@ -30,6 +30,7 @@
   const BATCH_CHARS = 3000000;    // 一回の送りの字数（部屋は 4MB まで）
   const STALE = 3 * 86400000;     // 送れないままこれだけ経ったら歯車の点
   const CALL_WAIT = 30000;
+  const HELD = 7 * 86400000;      // 品物の無い一件を持ち越してこれだけ経ったら歯車の点
 
   /* 棚：送るもの／この端末だけのもの。**記録に新しい欄を足したら、どちらかに書く**（tests/sync-device.js が
      見張る）。archive・diet は入れ物で、中の欄ごとに決める。設定は送らない（中継所の URL・鍵は特に）。 */
@@ -313,7 +314,7 @@
     if (!puts.length && !dels.length) { texts.forEach((t, n) => shown.set(n, t)); replaced = rep; return true; }
 
     const ok = allow;
-    if (ok !== "room") allow = null;
+    if (ok !== "room" && ok !== "held") allow = null;
     if (!meta.firstDone) {
       if (ok !== "first") return hold({ kind: "first", n: puts.length });
     } else {
@@ -482,7 +483,8 @@
 
   /* ---------------- 取りこむ（段4。iPhone） ----------------
      開けた棚（meta.take。既定は無い）の、ほかの端末の版を merge3(元, 今, 部屋) で記録へ。受け箱と同じ時だけ・先に控え・
-     20件か1/5（5件より多い）を越えて変わるなら訊く。無い品物を指す一件は持ち越す（held）。送りの 409 は取りこんでから（wait）。 */
+     20件か1/5（5件より多い）を越えて変わるなら訊く。無い品物を指す一件は持ち越す（held。7日で点、「捨てる」で iPhone の版へ）。
+     同じ品物の未チェックは一つに寄せる（受け箱の putItem と同じ。足さずに置けば、比べが部屋の一件を消す）。送りの 409 は取りこんでから（wait）。 */
   const TAKE = new Set(["items"]);
   const takes = () => new Set((meta.take || []).filter((x) => TAKE.has(x)));
   function putRec(s, shelf, key, v) {
@@ -490,13 +492,18 @@
     if (v === null) { if (i >= 0) l.splice(i, 1); } else if (i >= 0) l[i] = v; else l.unshift(v);
   }
   const busy = () => !!(KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen() > 0);
-  function plan(s, recs) {
+  function plan(s, recs, drop) {
     const cur = shelvesOf(s), prods = new Set((s.products || []).map((p) => p.id)), res = [], held = [];
+    const un = new Set((s.items || []).filter((i) => !i.checked).map((i) => i.productId));
     for (const r of recs) {
       const b = base.get(r.k), [shelf, key] = splitK(r.k), mine = (cur.get(shelf) || new Map()).get(key);
-      const v = merge3(b && b.json !== null ? JSON.parse(b.json) : null, mine === undefined ? null : mine, r.d);
-      if (v && v.productId != null && !prods.has(v.productId)) held.push(r.x);
-      else res.push({ ...r, shelf, key, v, json: v === null ? null : canon(v), was: mine === undefined ? null : canon(mine) });
+      let v = merge3(b && b.json !== null ? JSON.parse(b.json) : null, mine === undefined ? null : mine, r.d);
+      if (v && v.productId != null && !prods.has(v.productId)) {
+        if (!drop) { held.push(r.x); continue; }
+        v = mine === undefined ? null : mine;
+      }
+      if (v && mine === undefined && !v.checked) { if (un.has(v.productId)) v = null; else un.add(v.productId); }
+      res.push({ ...r, shelf, key, v, json: v === null ? null : canon(v), was: mine === undefined ? null : canon(mine) });
     }
     return { res, held, n: res.filter((c) => c.json !== c.was).length };
   }
@@ -533,9 +540,9 @@
       const b = k && base.get(k);
       if (k && !(b && b.ver >= x.ver)) recs.push({ k, x, d, room: d === null ? null : canon(d) });
     }
-    let p = plan(store.get(), recs);
-    const ok = allow === "room";
-    if (ok) allow = null;
+    const ok = allow === "room", drop = allow === "held";
+    if (ok || drop) allow = null;
+    let p = plan(store.get(), recs, drop);
     if (p.n) {
       let live = 0;
       open.forEach((x) => { live += (store.get()[x] || []).length; });
@@ -545,7 +552,7 @@
         if (r !== "taken" && r !== "same") return true;
       }
       if (busy() || !settled()) { soon(15000); return true; }
-      p = plan(store.get(), recs);
+      p = plan(store.get(), recs, drop);
       store.update((s) => p.res.forEach((c) => { if (c.json !== c.was) putRec(s, c.shelf, c.key, c.v); }));
       if (store.saveNow() === false) return true;
     }
@@ -615,7 +622,7 @@
 
   async function check() {
     const day = KN.util.todayKey();
-    if (!meta.firstDone || out.size || meta.checkDay === day || meta.trouble) return;
+    if (!meta.firstDone || meta.checkDay === day || meta.trouble) return;
     await ensureKey();
     const room = new Map();
     let since = 0;
@@ -628,6 +635,9 @@
       if (!r.body.more) break;
       since = r.body.next;
     }
+    /* 送り待ちの鍵・持ち越した一件は数えない（届くまで部屋と違って当たり前。待ちが永くても照らす）。 */
+    const skip = new Set((meta.held || []).map((x) => x.shelf + "." + x.item));
+    for (const e of out.values()) skip.add((await nameOf(e.shelf, e.key)).join("."));
     let miss = 0, n = 0;
     const live = [];
     for (const b of base.values()) {
@@ -635,6 +645,7 @@
       const [sh, ih] = await nameOf(shelf, key);
       const x = room.get(sh + "." + ih);
       room.delete(sh + "." + ih);
+      if (skip.has(sh + "." + ih)) continue;
       n++;
       if (!x || x.ver !== b.ver || !!x.del !== (b.json === null)) miss++;
       else if (b.json !== null) live.push([b, x, sh, ih, shelf, key]);
@@ -645,9 +656,10 @@
       const [b, x, sh, ih, shelf, key] = live[Math.floor(Math.random() * live.length)];
       try {
         const o = await unseal(x.body, sh, ih);
-        body = o.s === shelf && o.i === key && JSON.stringify(o.d) === b.json;
+        body = o.s === shelf && o.i === key && canon(o.d) === b.json;   // 欄の順はほかの端末で違ってよい
       } catch (_) { body = false; }
     }
+    skip.forEach((h) => room.delete(h));
     const row = { day, n, miss, extra: room.size, body };
     await putMeta({ checkDay: day, checks: (meta.checks || []).concat([row]).slice(-30) });
     tell();
@@ -880,6 +892,8 @@
     if (r.status !== 200 || !r.body.code) throw new Error("合言葉を出せませんでした");
     return r.body.code;
   }
+  /** 品物の無い一件（held）を捨てて iPhone の版へ（歯車の点から）。 */
+  function drop() { allow = "held"; soon(0); }
   /** 訊いたことに「送る」。最初の中身・丸ごと・消しすぎ。 */
   async function go() {
     if (!ask) return;
@@ -913,10 +927,11 @@
     tell();
   }
 
-  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・送れないまま stale・照らしてずれ far。 */
+  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
   function trouble() {
     if (phase !== "on" || !meta.token) return null;
     if (meta.trouble) return meta.trouble;
+    if ((meta.held || []).some((x) => Date.now() - x.at > HELD)) return "held";
     if (meta.failSince && Date.now() - meta.failSince > STALE) return "stale";
     const last = (meta.checks || [])[(meta.checks || []).length - 1];
     if (last && (last.miss || last.extra || last.body === false)) return "far";
@@ -935,7 +950,7 @@
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   KN.sync = {
-    start, status, trouble, onChange, setupCode, join, go, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, SCHEMA,
+    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
     shelvesOf, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: async () => {
       clearTimeout(timer);

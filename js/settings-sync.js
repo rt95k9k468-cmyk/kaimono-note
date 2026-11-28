@@ -30,7 +30,10 @@
   };
   const TROUBLE = {
     who: "部屋から切られています", old: "アプリが部屋より古い版です", key: "鍵が Dropbox と合いません",
-    stale: "部屋へ送れていません", far: "部屋とずれています",
+    stale: "部屋へ送れていません", far: "部屋とずれています", held: "品物の無い直し",
+  };
+  const FIX = {
+    held: () => KN.ui.confirm({ title: "品物の無い直しを捨てる", message: "", okLabel: "捨てる", danger: true }).then((ok) => ok && KN.sync.drop()),
   };
 
   function syncValue() {
@@ -72,7 +75,7 @@
       ];
     }
     const rows = [];
-    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => {} })));
+    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (st.ask) {
       rows.push(card(navRow({
         ico: st.ask.kind === "room" ? "download" : "upload", tint: TINT.data, title: ASK[st.ask.kind](st.ask.n), act: true,
@@ -128,7 +131,7 @@
       ];
     }
     const rows = [];
-    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => {} })));
+    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (rep) rows.push(card(switchRow({ title: "部屋から読む", on: rep.from().want, onTap: (v) => rep.setFrom(v).then(render, render) })));
     if (rep && rep.from().want) {
       rows.push(card(switchRow({
