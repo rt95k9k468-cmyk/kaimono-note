@@ -3718,12 +3718,6 @@
                    value="${w && w.fat != null ? String(w.fat) : ""}">
           </label>
         </div>
-        <div class="rec-when">
-          <label class="rec-when-i">${icon("calendar")}<input type="hidden" data-when="day" data-chips="past" class="input js-day"
-            aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}"></label>
-          <label class="rec-when-i">${icon("clock")}<input type="hidden" data-when="time" data-clear class="input js-time"
-            aria-label="時刻" value="${w && w.time ? w.time : U.nowTime()}"></label>
-        </div>
         <div class="field">
           <span class="field-label">量ったとき</span>
           <div class="seg js-meal" role="group" aria-label="量ったとき">
@@ -3732,14 +3726,28 @@
         </div>
         <div class="field">
           <span class="field-label wear-head">服装<span class="wear-off js-wear-off"></span></span>
-          <div class="wear-grid js-wear">
+          <div class="seg js-clothed" role="group" aria-label="服装">
+            <button type="button" class="seg-btn" data-id="no">着衣なし</button>
+            <button type="button" class="seg-btn" data-id="yes">着衣あり</button>
+          </div>
+          <div class="wear-grid js-wear" hidden>
             ${KN.util.raw(D.WEAR.filter((L) => !L.old || (wear && wear.includes(L.id))).map((L) => `
             <button type="button" class="wear-tile" data-id="${L.id}">
               <span class="wear-ico">${icon(L.ico)}</span>
               <span class="wear-t"><span class="wear-name">${L.label}</span><span class="wear-g js-g"></span></span>
             </button>`).join(""))}
-            <button type="button" class="wear-tile is-none" data-id="none">着衣なし</button>
           </div>
+          ${/* 服の重さ（g）。前は目標の紙の畳みにあった（11月29日、使う紙へ）。打つとその場で設定へ。 */""}
+          <details class="diet-why js-wear-set" hidden>
+            <summary>服の重さ (g)</summary>
+            <div class="wear-set">
+              ${KN.util.raw(D.WEAR.filter((L) => !L.old).map((L) => `
+              <label class="field">
+                <span class="field-label">${L.label}</span>
+                <input class="input js-wg" data-key="${L.key}" inputmode="numeric" value="${store.get().diet.goal[L.key] == null ? "" : String(store.get().diet.goal[L.key])}">
+              </label>`).join(""))}
+            </div>
+          </details>
         </div>
         <label class="field">
           <span class="field-label">メモ</span>
@@ -3756,17 +3764,17 @@
       </div>
     `);
 
-    KN.ui.whenFields(body);
+    /* いつ（日付・時刻）は頭の小さな字そのもの。押すと暦・車輪（11月29日、下の札の一段を外した）。 */
     const hero = KN.ui.recHero({ ico: "scale", ink: "var(--c-ai)", title: w ? "体重を直す" : "体重を記録" });
+    hero.querySelector(".js-hero-cap").append(node(html`<span class="rec-cap">
+      <input type="hidden" data-when="day" data-chips="past" class="input js-day" aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}">
+      <input type="hidden" data-when="time" data-clear class="input js-time" aria-label="時刻" value="${w && w.time ? w.time : U.nowTime()}">
+    </span>`));
+    KN.ui.whenFields(hero);
+    const dayEl = hero.querySelector(".js-day"), timeEl = hero.querySelector(".js-time");
     const h = KN.ui.sheet({ title: w ? "体重を直す" : "体重を記録", hero, content: body, footer: foot, guard: true,
       draft: { kind: "weight", id: w ? w.id : null },
       menu: w ? KN.ui.delMenu(() => store.removeWeight(w.id), { sheet: () => h, after: render }) : null });
-    const paintCap = () => {
-      const t = body.querySelector(".js-time").value ? body.querySelector(".js-time + .when-btn").textContent : "";
-      hero.querySelector(".js-hero-cap").textContent = U.formatDay(body.querySelector(".js-day").value) + (t ? ` ${t}` : "");
-    };
-    body.addEventListener("change", paintCap);
-    paintCap();
     const kgEl = body.querySelector(".js-kg");
     const fatEl = body.querySelector(".js-fat");
     // 体重を打ち終えたら、そのまま体脂肪へ。
@@ -3782,42 +3790,58 @@
       meal = meal === el.dataset.id ? null : el.dataset.id;
       paintMeal(); KN.motion.fire("select");
     });
-    /* 層は押すたびに着る・脱ぐ。「なし」は層を外す。もう一度押すと未記入。層を全部外しても未記入。
-       前からの「着衣あり」（層なし）は、どの札も点けずに残る——触れなければそのまま保存する。 */
+    /* 着衣なし｜着衣あり（食前｜食後と同じ形。もう一度押すと未記入）。ありのときだけ層の板と重さの畳みが出る。
+       層は押すたびに着る・脱ぐ。全部外しても「着衣あり」のまま（層なしは引かない。前からの記録と同じ）。 */
+    const clothEl = body.querySelector(".js-clothed");
     const wearEl = body.querySelector(".js-wear");
+    const setEl = body.querySelector(".js-wear-set");
     const paintWear = () => {
-      const day = body.querySelector(".js-day").value;
+      const day = dayEl.value;
+      clothEl.querySelectorAll(".seg-btn").forEach((el) => el.setAttribute("aria-pressed",
+        String(el.dataset.id === "yes" ? clothed === true : clothed === false)));
+      wearEl.hidden = setEl.hidden = clothed !== true;
       wearEl.querySelectorAll(".wear-tile").forEach((el) => {
         const id = el.dataset.id;
-        el.setAttribute("aria-pressed", String(id === "none" ? clothed === false : !!(wear && wear.includes(id))));
-        const gEl = el.querySelector(".js-g");
-        const kg = gEl && D.wearKg({ day, clothed: true, wear: [id] });
-        if (gEl) gEl.textContent = kg ? `${Math.round(kg * 1000)}g` : "";
+        el.setAttribute("aria-pressed", String(!!(wear && wear.includes(id))));
+        const kg = D.wearKg({ day, clothed: true, wear: [id] });
+        el.querySelector(".js-g").textContent = kg ? `${Math.round(kg * 1000)}g` : "";
       });
       /* 引く重さ。量っていない層があれば出さない（引かない）。 */
       const off = D.wearKg({ day, clothed, wear });
       body.querySelector(".js-wear-off").textContent = off ? `−${off.toFixed(2).replace(/0$/, "")}kg` : "";
     };
+    clothEl.addEventListener("click", (e) => {
+      const el = e.target.closest(".seg-btn");
+      if (!el) return;
+      const v = el.dataset.id === "yes";
+      clothed = clothed === v ? null : v;
+      if (clothed !== true) wear = null;
+      paintWear(); KN.motion.fire("select");
+    });
     wearEl.addEventListener("click", (e) => {
       const el = e.target.closest(".wear-tile");
       if (!el) return;
       const id = el.dataset.id;
-      if (id === "none") { clothed = clothed === false ? null : false; wear = null; }
+      const on = new Set(wear || []);
+      const L = D.WEAR.find((x) => x.id === id);
+      if (on.has(id)) on.delete(id);
       else {
-        const on = new Set(wear || []);
-        const L = D.WEAR.find((x) => x.id === id);
-        if (on.has(id)) on.delete(id);
-        else {
-          if (L && L.group) D.WEAR.forEach((x) => { if (x.group === L.group || (x.old && L.group === "pajama")) on.delete(x.id); });
-          on.add(id);
-        }
-        wear = D.WEAR.map((L) => L.id).filter((x) => on.has(x));
-        if (!wear.length) wear = null;
-        clothed = wear ? true : null;
+        if (L && L.group) D.WEAR.forEach((x) => { if (x.group === L.group || (x.old && L.group === "pajama")) on.delete(x.id); });
+        on.add(id);
       }
+      wear = D.WEAR.map((L) => L.id).filter((x) => on.has(x));
+      if (!wear.length) wear = null;
+      clothed = true;
       paintWear(); KN.motion.fire("select");
     });
-    body.addEventListener("change", paintWear);   // 前の記録の「パジャマ」は日付が夏冬をまたぐと重さが変わる
+    setEl.addEventListener("input", (e) => {
+      const f = e.target.closest(".js-wg");
+      if (!f) return;
+      const n = parseFloat(String(f.value).normalize("NFKC").replace(/[^\d.]/g, ""));
+      store.setGoal({ [f.dataset.key]: n > 0 ? Math.min(5000, Math.round(n)) : null });
+      paintWear();
+    });
+    hero.addEventListener("change", paintWear);   // 前の記録の「パジャマ」は日付が夏冬をまたぐと重さが変わる
     paintMeal();
     paintWear();
 
@@ -3830,8 +3854,8 @@
       if (!(val > 0)) { KN.ui.toast("体重を入れてください"); return; }
       const fatRaw = parseFloat(String(body.querySelector(".js-fat").value).replace(/[^\d.]/g, ""));
       const patch = {
-        day: body.querySelector(".js-day").value || U.todayKey(),
-        time: body.querySelector(".js-time").value || null,
+        day: dayEl.value || U.todayKey(),
+        time: timeEl.value || null,
         kg: val,
         fat: Number.isFinite(fatRaw) && fatRaw > 0 ? fatRaw : null,
         memo: body.querySelector(".js-memo").value.trim(),
@@ -4183,24 +4207,6 @@
             </label>
           </div>
         </details>
-        ${/* 服の重さ（g）。体重の紙で押した層の重さを、線・平均から引く。一度量れば済むのでここへ畳む。 */""}
-        <details class="diet-why">
-          <summary>服の重さ (g)</summary>
-          <div class="field-row">
-            ${KN.util.raw([["js-wu", "下着", g.wearUnderG], ["js-wi", "下着（長袖）", g.wearInnerG]].map(([c, l, v]) => `
-            <label class="field grow">
-              <span class="field-label">${l}</span>
-              <input class="input ${c}" inputmode="numeric" value="${v == null ? "" : String(v)}">
-            </label>`).join(""))}
-          </div>
-          <div class="field-row">
-            ${KN.util.raw([["js-wps", "パジャマ（薄）", g.wearPajamaSummerG], ["js-wp", "パジャマ（厚）", g.wearPajamaG]].map(([c, l, v]) => `
-            <label class="field grow">
-              <span class="field-label">${l}</span>
-              <input class="input ${c}" inputmode="numeric" value="${v == null ? "" : String(v)}">
-            </label>`).join(""))}
-          </div>
-        </details>
       </div>
     `);
 
@@ -4253,8 +4259,6 @@
         sleepTarget: (() => { const hrs = num(".js-sleep"); return hrs == null ? null : Math.round(hrs * 60); })(),
         avgWindowDays: (() => { const n = num(".js-avg-days"); return n == null ? null : Math.min(90, Math.round(n)); })(),
         trendWindowDays: (() => { const n = num(".js-trend-days"); return n == null ? null : Math.min(90, Math.round(n)); })(),
-        ...Object.fromEntries([["wearUnderG", ".js-wu"], ["wearInnerG", ".js-wi"], ["wearPajamaG", ".js-wp"], ["wearPajamaSummerG", ".js-wps"]]
-          .map(([k, sel]) => { const n = num(sel); return [k, n == null ? null : Math.min(5000, Math.round(n))]; })),
       });
       h.close();
       render();
