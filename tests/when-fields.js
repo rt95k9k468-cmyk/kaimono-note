@@ -74,7 +74,7 @@ const { open, checker } = require("./lib");
   const wc = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .pop-cal-chips .chip")].map((c) => c.textContent.trim()).join());
   t.check("体重：日付の小窓に 今日・昨日・おととい", wc === "今日,昨日,おととい", wc);
   await page.locator(".note-pop.is-open .pop-cal-chips .chip", { hasText: "昨日" }).click(); await wait(500);
-  const cap = await page.locator(`${S} .js-hero-cap`).textContent();
+  const cap = (await page.locator(`${S} .js-hero-cap`).textContent()).replace(/\s+/g, " ").trim();   // 頭の字は組みの空白を持つ
   t.check("体重：札で決めると頭の いつ が追う", /^昨日/.test(cap) && cap.includes("6:30"), cap);
   await closeSheet();
   w = JSON.parse(await weight());
