@@ -403,18 +403,49 @@
     return o;
   }
 
+  /** やることの前と後が、部屋へ書ける直しだけか（docs/sync.md「やること」）：単発の直し（SHOP.todos の欄）・単発の消す・
+      くり返しの済み（元は REDO の欄だけ・同じ題と区分の跡を一つ足す）・跡の直し（題と日のほか）。足す・くり返しの消す・手順・時刻は否。 */
+  const REDO = ["due", "done", "doneAt", "subs", "notifiedFor"];
+  function todoRoom(b, a) {
+    if (!Array.isArray(b) || !Array.isArray(a)) return false;
+    const bm = new Map(b.map((x) => [x.id, x])), am = new Map(a.map((x) => [x.id, x]));
+    const ids = (l, m) => l.filter((x) => m.has(x.id)).map((x) => x.id).join();
+    if (ids(b, am) !== ids(a, bm) || b.some((x) => !am.has(x.id) && (x.repeat || x.trace))) return false;
+    let n = b.filter((x) => !am.has(x.id)).length;
+    const origins = [];
+    for (const x of a) {
+      const w = bm.get(x.id);
+      if (!w || same(w, x)) continue;
+      const ks = [...new Set([...Object.keys(w), ...Object.keys(x)])].filter((k) => !same(w[k], x[k]));
+      if (w.repeat) { if (!ks.every((k) => REDO.includes(k))) return false; origins.push(x); }
+      else if (!ks.every((k) => kindOf("todos", k) && !(w.trace && (k === "title" || k === "due")) && TYPE[kindOf("todos", k)](x[k] === undefined ? null : x[k]))) return false;
+      n++;
+    }
+    for (const x of a.filter((y) => !bm.has(y.id))) {
+      const i = origins.findIndex((o) => o.title === x.title && (o.part || null) === (x.part || null));
+      if (!x.trace || x.repeat || i < 0) return false;
+      origins.splice(i, 1);
+      n++;
+    }
+    return n > 0 && !origins.length;
+  }
+
   /** store の replicaUpdate から：前と後が買うものだけの直しなら依頼を置く（true。多ければ 8000字ほどずつ分ける）。でなければ false（写しへ戻る）。
-      品（items）は、部屋へ書く印があれば依頼でなく部屋へ（sync.js の「書く」）。 */
+      品（items）・やること（todos）は、部屋へ書く印があれば依頼でなく部屋へ（sync.js の「書く」）。 */
   function edit(before, after) {
-    const all = (replica() && diffShop(before, after)) || [], parts = [];
+    if (!replica() || !plain(before) || !plain(after)) return false;
+    const S = KN.sync, tw = !!(S && S.writes("todos")) && todoRoom(before.todos, after.todos);
+    const all = diffShop(before, tw ? { ...after, todos: before.todos } : after), parts = [];
+    if (!all) return false;
     const mine = (op) => op.s === "items" || (op.t === "add" && !op.s);
-    const room = KN.sync && KN.sync.writes("items") && all.some(mine);
+    const room = !!(S && S.writes("items")) && all.some(mine);
     all.filter((op) => !room || !mine(op)).forEach((op) => {
       const p = parts[parts.length - 1];
       if (p && p.length < 50 && JSON.stringify(p).length < 8000) p.push(op); else parts.push([op]);
     });
-    if (!(room || parts.length) || !parts.every(shopValid)) return false;
-    if (room) KN.sync.write(before.items, after.items);
+    if (!(room || tw || parts.length) || !parts.every(shopValid)) return false;
+    if (room) S.write("items", before.items, after.items);
+    if (tw) S.write("todos", before.todos, after.todos);
     return parts.every((ops) => put("shop", { shop: { ops } }));
   }
 

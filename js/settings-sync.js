@@ -22,6 +22,8 @@
   let pairCode = "";
   let joining = false;
 
+  /* 部屋へ書く・部屋から取りこむ棚（js/sync.js の TAKE。既定は切る）。 */
+  const SHELVES = ["items", "todos"], NAME = { items: "買うもの", todos: "やること" };
   const ASK = {
     first: (n) => `最初の中身を置く（${n}件）`,
     bulk: (n) => `入れ替わった ${n} 件を送る`,
@@ -33,7 +35,8 @@
     stale: "部屋へ送れていません", far: "部屋とずれています", over: "部屋にほかの端末の直し", held: "品物の無い直し",
   };
   const FIX = {
-    over: () => KN.ui.confirm({ title: "部屋から取りこむ", message: "", okLabel: "取りこむ" }).then((ok) => ok && KN.sync.takeFrom(["items"])),
+    over: () => KN.ui.confirm({ title: "部屋から取りこむ", message: "", okLabel: "取りこむ" })
+      .then((ok) => { const st = KN.sync.status(); return ok && KN.sync.takeFrom([...new Set([...st.take, ...st.over])]); }),
     held: () => KN.ui.confirm({ title: "品物の無い直しを捨てる", message: "", okLabel: "捨てる", danger: true }).then((ok) => ok && KN.sync.drop()),
   };
 
@@ -87,11 +90,11 @@
         }).then((ok) => { if (ok) sync.go(); }),
       })));
     }
-    rows.push(card(switchRow({
-      title: "買うものを部屋から取りこむ", on: st.take.includes("items"),
+    rows.push(card(...SHELVES.map((n) => switchRow({
+      title: `${NAME[n]}を部屋から取りこむ`, on: st.take.includes(n),
       onTap: (v) => Promise.resolve(v || KN.ui.confirm({ title: "部屋から取りこまない", message: "取りこんでいない分は消えます。", okLabel: "取りこまない", danger: true }))
-        .then((ok) => ok && sync.takeFrom(v ? ["items"] : [])).then(render, render),
-    })));
+        .then((ok) => ok && sync.takeFrom(v ? [...st.take, n] : st.take.filter((x) => x !== n))).then(render, render),
+    }))));
     const last = st.checks[st.checks.length - 1];
     const far = st.checks.filter((c) => c.miss || c.extra || c.body === false).length;
     rows.push(foot([
@@ -111,7 +114,7 @@
     return rows;
   }
 
-  /* 写しの端末（段3・4）：部屋につないで、写しを部屋から読む・買うものは部屋へ書く。既定は切ったまま。 */
+  /* 写しの端末（段3・4）：部屋につないで、写しを部屋から読む・買うもの／やることは部屋へ書く。既定は切ったまま。 */
   function readerRows(st) {
     const sync = KN.sync, rep = KN.replica;
     if (!st.joined) {
@@ -134,11 +137,12 @@
     const rows = [];
     if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (rep) rows.push(card(switchRow({ title: "部屋から読む", on: rep.from().want, onTap: (v) => rep.setFrom(v).then(render, render) })));
-    if (rep && rep.from().want && (st.writable.includes("items") || st.write.includes("items"))) {
-      rows.push(card(switchRow({
-        title: "買うものを部屋へ書く", on: st.write.includes("items"),
-        onTap: (v) => sync.writeTo(v ? ["items"] : []).then((ok) => { if (!ok) KN.ui.toast("いまは切れません"); }).then(render, render),
-      })));
+    const ws = SHELVES.filter((n) => st.writable.includes(n) || st.write.includes(n));
+    if (rep && rep.from().want && ws.length) {
+      rows.push(card(...ws.map((n) => switchRow({
+        title: `${NAME[n]}を部屋へ書く`, on: st.write.includes(n),
+        onTap: (v) => sync.writeTo(v ? [...st.write, n] : st.write.filter((x) => x !== n)).then((ok) => { if (!ok) KN.ui.toast("いまは切れません"); }).then(render, render),
+      }))));
     }
     rows.push(card(dangerRow({
       ico: "trash", title: "この端末を切る",
