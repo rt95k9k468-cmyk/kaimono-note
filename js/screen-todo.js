@@ -2702,8 +2702,7 @@
       if (n !== keepSheet) n.remove();
     });
 
-    /* 紙がそのままなら、ここでおしまい。中の配線（払う・引く・運ぶ・
-       30秒の拍）は紙に付いたままなので、何も起こしません。 */
+    /* 紙がそのままならおしまい（払う・引く・運ぶ・30秒の拍は紙に付いたまま）。 */
     if (keepSheet) {
       // 広い幅の月の面：暦は紙の左のカードに。盤が組み直されていたら差し替える。
       const slot = deskMonth() && keepSheet.querySelector(".mo-cal");
@@ -6613,9 +6612,8 @@
     return li;
   }
 
-  /* 定まる（構7①・docs/motion.md の辞書）：今日の札を済ませると、札の写し（押した札そのもの）が一覧の行の題へ
-     縮みながら薄れ、行はそこから濃くなる。transform と opacity だけ。測るのは押した拍（landFrom）と、
-     組んだあと settle の前（landTo）。減らす設定・その場で組み直さなかったときは何もしない。 */
+  /* 定まる（構7①・docs/motion.md の辞書）：済ませた札（その要素）が一覧の行の題へ縮み薄れ、行が濃くなる。
+     測るのは押した拍（landFrom）と、組んだあと settle の前（landTo）。減らす設定では何もしない。 */
   function landFrom(id, card) {
     const list = card.parentNode;
     if (KN.motion.still() || !list || !list.classList.contains("tl-list")) return null;
