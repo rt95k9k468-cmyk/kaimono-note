@@ -124,15 +124,9 @@
   /** クリップボードへ。断られたら false を返します（写すのは KN.util.copy 一か所）。 */
   function copyText(text) { return U.copy(text); }
 
-  /** その日の日記・起床就寝・やること・買うもの・からだ（ダイエット）を、
-      ひとつの文にまとめます。日付は書きません——地の文（本文）の頭に
-      本人がすでに書く習慣なので、ここでまた書くと二重になります。
-      dayFeed が返すのは**その日に済ませた**ものだけ（未完了は含みません）
-      ——写さず引く作りなので、Daily Log の行がすでに言っていることと
-      同じ材料です。
-      見出しは「完了したこと」「購入したもの」のように**済んだこと**だと
-      分かる言い方にしてあります——この文をAIに渡したとき、まだやって
-      いない予定だと誤読されないようにするためです。 */
+  /** その日の日記・起床就寝・やること・買うもの・からだを一つの文に。日付は書かない（本文の頭に本人が書く）。
+      dayFeed は済ませたものだけ（写さず引く）。見出しは「完了したこと」のように済んだと分かる言い方——AIが
+      まだの予定と読まないように。 */
   const DIET_SLOTS = [
     { id: "breakfast", label: "朝食" },
     { id: "lunch", label: "昼食" },
@@ -155,25 +149,25 @@
     if (todos.length) blocks.push(["完了したこと（この日にやり終えたもの）", ...todos.map((t) => `・${t.title}`)].join("\n"));
     if (items.length) blocks.push(["購入したもの（この日に買い終えたもの）", ...items.map((i) => `・${i.title}`)].join("\n"));
 
-    /* からだの記録は KN.diet.dayCard がすでに一日ぶんへ束ねてある値を使います
-       （体重・歩数・総消費・睡眠・飲酒、それぞれ store.healthValue /
-       weightOfDay / drinkTotals から）。ここで数えなおしません——数える
-       場所が二か所になると、どちらかだけ直した日に食い違います。
-       目標に対する割合は出しません（daily は評価しない、の一部）。
-
-       歩数・総消費・睡眠はヘルスケアから自動で入ってくる値なので、日が
-       終わっていなければ**まだ途中の数**です。ここに書くのは値だけ——
-       何時時点かは画面（`.js-fresh`）がすでに言っているので、コピーする
-       文にまで添えません（二重に言うと、かえって長くなるだけです）。 */
+    /* からだは KN.diet.dayCard の値（ここで数えなおさない）。目標に対する割合は出さない（daily は評価しない）。何時時点かも
+       添えない（画面が言う）。総消費・睡眠は一行ずつ内わけを括弧に（型は sleepStages。手で直した日は付けない）。 */
     const card = KN.diet.dayCard(day);
     const bodyParts = [];
+    const n = (v) => Math.round(v).toLocaleString();
+    const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ""}` : `${m}分`);
     if (card.weight && card.weight.kg != null) bodyParts.push(`体重 ${card.weight.kg}kg`);
     if (card.weight && card.weight.fat != null) bodyParts.push(`体脂肪率 ${card.weight.fat}%`);
-    if (card.steps != null) bodyParts.push(`歩数 ${Math.round(card.steps).toLocaleString()}歩`);
-    if (card.burned != null) bodyParts.push(`総消費 ${Math.round(card.burned).toLocaleString()}kcal`);
-    if (card.sleep != null) bodyParts.push(`睡眠 ${Math.floor(card.sleep / 60)}時間${String(Math.round(card.sleep % 60)).padStart(2, "0")}分`);
+    if (card.steps != null) bodyParts.push(`歩数 ${n(card.steps)}歩`);
     if (card.drinkTotals) bodyParts.push(`飲酒 純アルコール${card.drinkTotals.alcoholG}g`);
-    if (bodyParts.length) blocks.push(["からだの記録", `・${bodyParts.join(" ・ ")}`].join("\n"));
+    const body = bodyParts.length ? [`・${bodyParts.join(" ・ ")}`] : [];
+    if (card.burned != null) body.push(`・総消費 ${n(card.burned)}kcal（安静時 ${n(card.restingEnergy)}kcal、アクティブ ${n(card.activeEnergy)}kcal）`);
+    if (card.sleep != null) {
+      const st = cur.sleepStages, m = Math.round(card.sleep);
+      const det = st && Math.abs((st.asleepMin || 0) - m) <= 1
+        ? [["deep", "深い"], ["core", "コア"], ["rem", "レム"], ["awake", "覚醒"]].filter(([k]) => st[k] > 0).map(([k, l]) => `${l} ${hm(Math.round(st[k]))}`) : [];
+      body.push(`・睡眠 ${Math.floor(m / 60)}時間${String(m % 60).padStart(2, "0")}分${det.length ? `（${det.join("、")}）` : ""}`);
+    }
+    if (body.length) blocks.push(["からだの記録", ...body].join("\n"));
 
     const mealLines = DIET_SLOTS
       .map((sl) => ({ ...sl, text: (store.slotMemo(day, sl.id) || "").trim() }))
@@ -181,8 +175,7 @@
       .map((sl) => `・${sl.label}: ${sl.text}`);
     if (mealLines.length) blocks.push(["食べたもの（この日に食べ終えたもの）", ...mealLines].join("\n"));
 
-    /* 先の予定・長期タスク（まだ済んでいないもの）は写しません（2026年10月5日、
-       利用者）。日が変わってもほとんど同じで、この日の記録ではないため。 */
+    // 先の予定・長期タスクは写さない（2026年10月5日、利用者。この日の記録ではない）
     return blocks.join("\n\n");
   }
 

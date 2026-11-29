@@ -358,6 +358,27 @@ const AT = new Date(2026, 9, 6, 12, 34);
   t.check("コピーは本文そのまま＋完了したこと", copied != null
     && copied.startsWith(tag("2026.10.06（火）\n\n08:00\n朝の一件\n\n12:34\n昼の一件\n\n"))
     && /完了したこと（この日にやり終えたもの）\n・試験のやること/.test(copied), JSON.stringify(copied));
+  /* からだの記録：総消費と睡眠は一行ずつ、内わけを括弧に（2026年11月29日）。手で直した睡眠には型を付けない。 */
+  const bodyCopy = await page.evaluate(async (d) => {
+    const S = KN.store;
+    S.setHealth(d, "steps", 8432); S.setHealth(d, "activeEnergy", 430); S.setHealth(d, "restingEnergy", 1520);
+    S.putHealth({ type: "sleep", day: d, value: 409, unit: "分", source: "ヘルスケア" });
+    S.setDayLog(d, { sleepStages: { deep: 70, core: 245, rem: 94, awake: 22, asleepMin: 409, inBedMin: 431 } }, { source: "health" });
+    const copy = async () => {
+      await new Promise((r) => setTimeout(r, 400));
+      let got = null;
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (s) => { got = s; return Promise.resolve(); } } });
+      document.querySelector("#screen-archive .js-log-copy").click();
+      await new Promise((r) => setTimeout(r, 200));
+      return got;
+    };
+    const a = await copy();
+    S.setHealth(d, "sleep", 420);
+    return [a, await copy()];
+  }, day);
+  t.check("コピーのからだ：総消費と睡眠は一行ずつ内わけつき・手で直した睡眠は時間だけ",
+    /からだの記録\n・歩数 8,432歩\n・総消費 1,950kcal（安静時 1,520kcal、アクティブ 430kcal）\n・睡眠 6時間49分（深い 1時間10分、コア 4時間5分、レム 1時間34分、覚醒 22分）/.test(bodyCopy[0])
+    && /\n・睡眠 7時間00分(\n|$)/.test(bodyCopy[1]), JSON.stringify(bodyCopy));
 
   /* ---- ノートへ移す：新しいノート ---- */
   await page.waitForFunction(() => KN.notes && KN.notes.state() === "on", null, { timeout: 5000 });
