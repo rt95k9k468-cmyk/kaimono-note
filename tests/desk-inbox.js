@@ -285,7 +285,7 @@ const { open, checker, URL, pen } = require("./lib");
   /* ================= 買うものの直し（写し → 受け箱 → 主 → 写し） ================= */
   await M.browser.close();   // 前の主の一台が残っていると、ここの依頼を勝手に取りこむ
   files.clear(); sizes.clear(); puts.length = 0; hideBox = false;
-  const PRODS = [["p-egg", "たまご"], ["p-milk", "牛乳"], ["p-bread", "パン"], ["p-tea", "お茶"], ["p-salt", "塩"], ["p-oil", "油"]];
+  const PRODS = [["p-egg", "たまご"], ["p-milk", "牛乳"], ["p-bread", "パン"], ["p-tea", "お茶"], ["p-salt", "塩"], ["p-oil", "油"], ["p-jam", "ジャム"], ["p-rice", "米"]];
   const mk = (id, pid, extra) => ({ id, productId: pid, qty: 1, memo: "", checked: false, fav: false, addedAt: "2026-11-20", ...(extra || {}) });
   const TODAY = new Date().toLocaleDateString("sv");
   const td = (id, title, extra) => ({ id, title, due: TODAY, createdAt: "2026-11-20", ...(extra || {}) });
@@ -378,6 +378,11 @@ const { open, checker, URL, pen } = require("./lib");
   await C.waitForTimeout(2200);
   t.check("写し・買うもの：iPad の縦の幅でも丸を押せる", (await stateOf("i-milk")).checked === true && (await heldN()) === 8, String(await heldN()));
   await C.setViewportSize({ width: 1440, height: 900 });
+  /* 商品を消す（品の紙の ⋯ と同じ直し。品物ごと、リストのその品も）。 */
+  await C.evaluate(() => ["p-jam", "p-rice"].forEach((id) => KN.store.update((s) => { s.products = s.products.filter((p) => p.id !== id); s.items = s.items.filter((i) => i.productId !== id); })));
+  await C.waitForTimeout(500);
+  t.check("写し・買うもの：商品を消すと重ねて見える（操作ごとに一件）", (await C.evaluate(() => !KN.store.get().products.some((p) => ["p-jam", "p-rice"].includes(p.id))))
+    && (await heldN()) === 10, String(await heldN()));
 
   /* ---- やることの直し（同じ道。済ませる・題・メモ・旗・やる日・しまう。くり返し・時刻・手順・消す・並べ替えは依頼にしない） ---- */
   const heldT = () => C.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]").filter((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.s === "todos")).length);
@@ -491,6 +496,10 @@ const { open, checker, URL, pen } = require("./lib");
       s.asks = base.asks.map((a) => ({ ...a, hint: a.q === "試験の問い二" ? "iPhone" : "" }));   // 変えていた問いは外さない
       s.stores = base.stores.map((x) => ({ ...x, color: x.id === "s-a" ? "#123456" : x.color }));   // 変えていた色は動かさない
       s.products.find((p) => p.id === "p-egg").prices = [{ id: "pr-c", storeId: "s-c", price: 100, amount: null, date: "2026-11-27" }];   // 値段のある店は消さない
+      s.products.find((p) => p.id === "p-rice").prices = [{ id: "pr-r", storeId: null, price: 500, amount: null, date: "2026-11-28" }];   // 値段が足された品物は消さない
+      const j = s.products.findIndex((p) => p.id === "p-jam");
+      s.products[j] = Object.fromEntries(Object.entries(s.products[j]).reverse());   // 欄の並びが違っても同じ品物
+      s.items.push({ ...base.items[0], id: "i-jam", productId: "p-jam" });            // 消す品物のリストの品も一緒に
     });
     KN.store.saveNow();
     localStorage.setItem("kaimono-note-dropbox", JSON.stringify({ appKey: "k", refresh: "r", access: "a", expires: Date.now() + 864e5, sender: true, lastAt: "2026-11-27T00:00:00Z" }));
@@ -510,7 +519,8 @@ const { open, checker, URL, pen } = require("./lib");
       salt0: s.products.find((p) => p.id === "p-salt"), oil: s.items.filter((i) => i.productId === "p-oil").length,
       seen: Object.keys(s.inboxSeen || {}).length, snaps: KN.backup.list().map((x) => x.reason),
       t: Object.fromEntries(s.todos.map((x) => [x.id, x])), w: s.diet.weights.map((w) => `${w.id === "w-a" ? w.memo : ""}${w.kg}`).sort().join(),
-      l: Object.entries(s.learned).map(([k, v]) => k + v.category).sort().join(), ic: s.iconOverrides.お茶, a: s.asks.length, hint: s.asks.map((x) => x.hint).join("") };
+      l: Object.entries(s.learned).map(([k, v]) => k + v.category).sort().join(), ic: s.iconOverrides.お茶, a: s.asks.length, hint: s.asks.map((x) => x.hint).join(""),
+      jam: s.products.some((p) => p.id === "p-jam") || !!it("i-jam"), rice: s.products.some((p) => p.id === "p-rice") };
   });
   t.check("主・分類・絵・問い：前のままの鍵だけ当てる（iPhone が変えていた分類・問いは残す）", gotS.l === "たまごc-cold,牛乳c-drink" && gotS.ic === "apple"
     && gotS.a === 63 && gotS.hint === "直したiPhone" && gotS.salt0.catManual === true, JSON.stringify({ l: gotS.l, ic: gotS.ic, a: gotS.a, hint: gotS.hint }));
@@ -520,12 +530,13 @@ const { open, checker, URL, pen } = require("./lib");
   t.check("主・買うもの：買った印・数・消す・しまう・名前・足すを当てる", gotS.egg.checked === true && !!gotS.egg.checkedAt && gotS.bread.qty === 3 && !gotS.tea
     && !gotS.salt && gotS.salt0.archived === true && gotS.salt0.name === "天然塩" && gotS.oil === 1, JSON.stringify(gotS));
   t.check("主・買うもの：iPhone が変えていた欄は動かさない（メモ）・もう無い品は戻さない", gotS.bread.memo === "iPhoneのメモ" && !gotS.milk, JSON.stringify(gotS.bread));
+  t.check("主・買うもの：商品を消す（欄の並びは問わない・リストのその品も）。値段が足された品物は残す", !gotS.jam && gotS.rice, JSON.stringify([gotS.jam, gotS.rice]));
   const gT = gotS.t;
   t.check("主・やること：済み・題・旗・やる日・しまうを当て、iPhone が変えていたメモは動かさない", gT["t-a"].done === true && gT["t-c"].title === "直した用事"
     && gT["t-c"].flagged === true && gT["t-c"].due === LATER && gT["t-c"].memo === "iPhoneのメモ" && gT["t-d"].archived === true
     && !gT["t-b"].done && gT["t-e"].time === "21:00", JSON.stringify(gT["t-c"]));
-  t.check("主・買うもの：先に自動の控え・済んだ依頼は inboxSeen へ・ファイルは .done へ", gotS.snaps.includes("受け箱の取り込み前") && gotS.seen === 30
-    && box().length === 0 && done().length === 30 && nS >= 5, JSON.stringify({ nS, seen: gotS.seen, box: box().length, done: done().length }));
+  t.check("主・買うもの：先に自動の控え・済んだ依頼は inboxSeen へ・ファイルは .done へ", gotS.snaps.includes("受け箱の取り込み前") && gotS.seen === 32
+    && box().length === 0 && done().length === 32 && nS >= 5, JSON.stringify({ nS, seen: gotS.seen, box: box().length, done: done().length }));
   t.check("主・からだ：足す・直す・消すを当て、iPhone が変えていた一件は消さない", gotS.w === "59.5,63,写しのメモ60", gotS.w);
   const snapS = await D.evaluate(() => JSON.stringify(KN.store.get().items));
   const nS2 = await D.evaluate(() => KN.deskInbox.take());

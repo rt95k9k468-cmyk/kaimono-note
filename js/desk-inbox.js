@@ -70,7 +70,7 @@
 
   /* ---------------- 買うものの直し（docs/desk.md「買うものを直せる」） ----------------
      store の replicaUpdate が一回の操作を一件の依頼 shop にする（edit）。ops：
-       set { t, s: "items"|"products"|"todos", id, was: {欄: 前}, set: {欄: 後} } ／ del { t, s: "items", id, was: { checked } } ／ add { t, id, name, 欄… }
+       set { t, s: "items"|"products"|"todos", id, was: {欄: 前}, set: {欄: 後} } ／ del { t, s: "items", id, was: { checked } } ／ del { t, s: "products", id, was: 一件 } ／ add { t, id, name, 欄… }
      当てるのは前の値がいまもそのままの欄だけ。無い品は戻さない。ここに無い欄・並べ替え・値段・新しい品物は依頼にしない。
      やることは直すだけ（消す・足す・くり返しとその跡・手順・時刻は依頼にしない）。
      からだ・店・分類（ROWS）は欄を問わず直し、add { s, id, rec } で足し、del { s, id, was: 一件 } はそのままのときだけ消す（値段のある店は消さない）。
@@ -93,7 +93,10 @@
     add: { productId: "i", qty: "q", memo: "m", fav: "b", checked: "b", checkedAt: "d", addedAt: "d" },
   };
   const plain = (v) => !!v && typeof v === "object" && !Array.isArray(v);
-  const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+  /* 欄の並びは問わない（部屋から読んだ写しは欄が名前順。iPhone の記録は足した順）。 */
+  const canon = (v) => (plain(v) ? "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])) + "}"
+    : Array.isArray(v) ? "[" + v.map(canon) + "]" : JSON.stringify(v === undefined ? null : v));
+  const same = (a, b) => canon(a) === canon(b);
   function shopValid(ops) {
     if (!Array.isArray(ops) || !ops.length || ops.length > 50) return false;
     return ops.every((op) => {
@@ -102,7 +105,8 @@
       const d = ROWS.includes(op.s);
       if (op.t === "add" && op.s) return d && plain(op.rec) && op.rec.id === op.id && TYPE.j(op.rec);
       if (op.t === "add") return str(op.name, 200) && !!op.name.trim() && Object.keys(op).every((k) => ["t", "id", "name"].includes(k) || (SHOP.add[k] && TYPE[SHOP.add[k]](op[k])));
-      if (op.t === "del") return plain(op.was) && (d ? op.was.id === op.id : op.s === "items" && typeof op.was.checked === "boolean");
+      if (op.t === "del") return plain(op.was) && (d ? op.was.id === op.id : op.s === "products" ? op.was.id === op.id && TYPE.j(op.was)
+        : op.s === "items" && typeof op.was.checked === "boolean");
       if (op.t !== "set" || !(d || SHOP[op.s]) || op.s === "add" || !plain(op.set) || !plain(op.was)) return false;
       const ks = Object.keys(op.set);
       return !!ks.length && ks.length === Object.keys(op.was).length && ks.every((k) => kindOf(op.s, k) && TYPE[kindOf(op.s, k)](op.set[k]) && k in op.was);
@@ -144,6 +148,8 @@
       if (op.t === "add") { if (putItem(s, op, o.at) === "ok") n++; continue; }
       if (!rec) continue;
       if (op.t === "del") {
+        /* 品物はそのままのときだけ（値段が足された・名前が変わったなら残す）。リストのその品も一緒に。 */
+        if (op.s === "products") { if (same(rec, op.was)) { l.splice(l.indexOf(rec), 1); s.items = s.items.filter((i) => i.productId !== op.id); n++; } continue; }
         if (op.s === "items" ? !!rec.checked === op.was.checked : same(rec, op.was) && !s.products.some((p) => (p.prices || []).some((r) => r.storeId === op.id))) { l.splice(l.indexOf(rec), 1); n++; }
         continue;
       }
@@ -177,10 +183,12 @@
       return true;
     };
     if (ids(b.todos) !== ids(a.todos) || !rows("todos", b.todos, a.todos)) return null;
-    if (ids(b.products) !== ids(a.products) || !rows("products", b.products, a.products)) return null;
+    const bp = idSet(b.products), ap = idSet(a.products);
+    if (a.products.some((x) => !bp.has(x.id)) || ids(b.products, ap) !== ids(a.products) || !rows("products", b.products, a.products)) return null;
     const bi = idSet(b.items), ai = idSet(a.items);
     if (ids(b.items, ai) !== ids(a.items, bi) || !rows("items", b.items, a.items)) return null;
     b.items.filter((x) => !ai.has(x.id)).forEach((x) => ops.push({ t: "del", s: "items", id: x.id, was: { checked: !!x.checked } }));
+    b.products.filter((x) => !ap.has(x.id)).forEach((x) => ops.push({ t: "del", s: "products", id: x.id, was: x }));
     for (const x of a.items.filter((y) => !bi.has(y.id))) {
       const prod = a.products.find((p) => p.id === x.productId);
       if (!prod) return null;

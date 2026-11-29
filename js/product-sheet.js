@@ -786,7 +786,9 @@
         s.products = s.products.filter((x) => x.id !== productId);
         s.items = s.items.filter((i) => i.productId !== productId);
       });
-      KN.ui.toast("消しました", gone.prod ? { action: { label: "元に戻す", onClick: () => {
+      /* 写しの端末：受けつけなければ言わない（store が「iPhoneで操作できます」）。消しは依頼なので戻す口は出さない。 */
+      if (store.getProduct(productId)) return;
+      KN.ui.toast("消しました", gone.prod && !store.replica() ? { action: { label: "元に戻す", onClick: () => {
         store.update((s) => {
           if (s.products.some((x) => x.id === productId)) return;
           const prods = s.products.slice();
