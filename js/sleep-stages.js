@@ -149,7 +149,52 @@
       // 起床が「いま」に近すぎる晩は、まだ寝ている途中に取った疑いがあります。
       endAt: night.end.toISOString(),
       segments: night.segs.length,
+      flow: flowOf(night),
     };
+  }
+
+  /* ---- 一晩の流れ（からだの睡眠の紙が描く。2026年11月29日） ----
+
+     区間そのものは持たない（一晩で数十件）。かわりに「型の頭文字＋分（36進）」を並べた一本の字にする：
+     `C1kD9R...`。寝ついた時刻（bedTime）からの並びで、分は前からの累計を丸めて引くので合計は
+     ベッドにいた時間とずれない。同じ型の隣どうしはつなぐ。重なった区間は前のほうを残して後ろを
+     切る。とぎれは G。一晩でおよそ百五十字。長すぎる（壊れた読み）なら持たない。 */
+  const FLOW_CH = { deep: "D", core: "C", rem: "R", awake: "W" };
+  const FLOW_OF = { D: "deep", C: "core", R: "rem", W: "awake", G: null };
+  const FLOW_MAX = 1200;
+  function flowOf(night) {
+    const t0 = night.start.getTime();
+    const at = (d) => Math.round((d.getTime() - t0) / 60000);
+    const runs = [];
+    const add = (ch, n) => {
+      const last = runs[runs.length - 1];
+      if (last && last[0] === ch) last[1] += n; else runs.push([ch, n]);
+    };
+    let end = 0;
+    night.segs.forEach((s) => {
+      const a = Math.max(at(s.start), end), b = at(s.end);
+      if (b <= a) return;
+      if (a > end) add("G", a - end);
+      add(FLOW_CH[s.stage], b - a);
+      end = b;
+    });
+    const out = runs.map(([c, n]) => c + n.toString(36)).join("");
+    return out && out.length <= FLOW_MAX ? out : null;
+  }
+
+  /** 流れの字を、描ける並びに戻す。読めない字なら null。from・len は分。 */
+  function flowRuns(str) {
+    const s = String(str || "");
+    if (!s || s.length > FLOW_MAX || !/^([DCRWG][0-9a-z]+)+$/.test(s)) return null;
+    const out = [];
+    let from = 0;
+    s.replace(/([DCRWG])([0-9a-z]+)/g, (m, c, n) => {
+      const len = parseInt(n, 36);
+      if (FLOW_OF[c]) out.push({ stage: FLOW_OF[c], from, len });
+      from += len;
+      return m;
+    });
+    return from > 0 ? { runs: out, total: from } : null;
   }
 
   /**
@@ -190,7 +235,7 @@
   }
 
   KN.sleepStages = {
-    nightsFrom, nightForDay, looksLikeStages,
+    nightsFrom, nightForDay, looksLikeStages, flowRuns,
     // 試験と、他所からの検算のために出しておきます。
     toSegments, toNights, summarize, parseAt, normStage, GAP_MIN,
   };

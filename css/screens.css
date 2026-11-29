@@ -2880,6 +2880,33 @@ a.btn { text-decoration: none; }
 .diet-edit-unit { font-size: var(--fs-xs); color: var(--c-text-3); }
 .diet-edit-src { font-size: var(--fs-2xs); color: var(--c-text-3); text-align: right; }
 
+/* ---- 歩数・総消費・睡眠の紙の中身（2026年11月29日。screen-diet.js の bodySumHtml） ----
+   大きな値 → 内わけの行（名前｜帯｜値）→ 名前と値だけの行。帯の --a・--w は、その i に書いた割合。 */
+.bd-sum { display: flex; flex-direction: column; gap: var(--sp-3); }
+.bd-big { display: flex; align-items: baseline; gap: var(--sp-3); }
+.bd-big b { font: var(--fw-bold) var(--fs-3xl) / 1.1 var(--font-num); letter-spacing: -.01em; white-space: nowrap; }
+.bd-big small, .bd-kv small { margin-left: 3px; font: var(--fw-regular) var(--fs-sm) var(--font); color: var(--c-text-3); }
+.bd-at { margin-left: auto; font-size: var(--fs-xs); color: var(--c-text-3); }
+.bd-sub { margin-top: calc(-1 * var(--sp-2)); font-size: var(--fs-md); color: var(--c-text-2); }
+.bd-lanes { display: flex; flex-direction: column; gap: var(--sp-2); }
+.bd-lane { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) 3.6em; align-items: center; gap: var(--sp-2); }
+.bd-lane > span:first-child, .bd-kv > span { font-size: var(--fs-sm); color: var(--c-text-2); }
+.bd-lane > b { font: var(--fw-bold) var(--fs-md) var(--font-num); text-align: right; }
+.bd-track { position: relative; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--mc) 10%, transparent); overflow: clip; }
+.bd-track i { position: absolute; inset: 0 auto 0 calc(var(--a) * 100%); width: max(2px, calc(var(--w) * 100%)); background: var(--lc, var(--mc)); }
+.bd-lanes:not(.is-flow) .bd-track i { border-radius: 3px; }
+.bd-lane[data-k="active"] { --lc: var(--c-m-burn); }
+.bd-lane[data-k="resting"] { --lc: var(--c-m-burn-lit); }
+.bd-lane[data-k="deep"] { --lc: var(--c-m-sleep); }
+.bd-lane[data-k="core"] { --lc: var(--c-m-sleep-lit); }
+.bd-lane[data-k="rem"] { --lc: var(--c-slot-l); }
+.bd-lane[data-k="awake"] { --lc: var(--c-m-burn-lit); }
+/* 流れの帯の下に、寝た時刻と起きた時刻（帯の列にそろえる）。 */
+.bd-axis { display: flex; justify-content: space-between; margin: calc(-1 * var(--sp-1)) calc(3.6em + var(--sp-2)) 0 calc(5.2em + var(--sp-2));
+  font-size: var(--fs-xs); color: var(--c-text-3); }
+.bd-kv { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.bd-kv b { font: var(--fw-bold) var(--fs-md) var(--font-num); }
+
 /* ---- 取り込みの、生の中身 ---- */
 
 /* 加工しないで見せる欄。折り返しはするが、中身は変えない。 */

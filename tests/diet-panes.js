@@ -136,6 +136,52 @@ const { open, checker } = require("./lib");
   t.check("点検25：特大の字でも札の数と単位ははみ出さない", !xl.length, JSON.stringify(xl));
   t.check("点検19：食事の名は画面と紙で同じ（朝食・昼食・夕食・間食）", names.on.length === 4 && JSON.stringify(names.on) === JSON.stringify(names.sh), JSON.stringify(names));
 
+  /* ---- 歩数・総消費・睡眠の札は、それぞれの紙（2026年11月29日）。睡眠は区間から一晩の流れ ---- */
+  const imp = await page.evaluate(() => {
+    const S = KN.store, d = KN.util.todayKey();
+    S.setHealth(d, "heartRate", 62);
+    const seg = [["コア", "2026/11/10 23:30", "2026/11/11 0:30"], ["深い", "2026/11/11 0:30", "2026/11/11 1:30"],
+      ["コア", "2026/11/11 1:30", "2026/11/11 3:00"], ["レム", "2026/11/11 3:00", "2026/11/11 3:40"],
+      ["覚醒", "2026/11/11 3:40", "2026/11/11 3:50"], ["コア", "2026/11/11 3:50", "2026/11/11 5:30"], ["レム", "2026/11/11 5:30", "2026/11/11 6:30"]];
+    const res = KN.healthSync.importText(seg.map(([v, s, e]) => JSON.stringify({ duration: "1:00", value: v, start: s, end: e })).join("\n"));
+    const st = S.dayLog(d).sleepStages;
+    const fr = KN.sleepStages.flowRuns(st.flow);
+    return { ok: res.ok || res.kept > 0, flow: st.flow, total: fr && fr.total, inBed: st.inBedMin, runs: fr && fr.runs.length,
+      bad: KN.sleepStages.flowRuns("C1k<b>"), old: KN.sleepStages.flowRuns(undefined) };
+  });
+  t.check("睡眠の区間：一晩の流れの字を持ち、戻すと7つ・合計はベッドにいた時間", imp.ok && typeof imp.flow === "string" && imp.flow.length < 40
+    && imp.runs === 7 && imp.total === imp.inBed && imp.bad === null && imp.old === null, JSON.stringify(imp));
+  const sheetOf = (type) => page.evaluate(async (type) => {
+    document.querySelector(`#screen-diet .hl-met[data-type="${type}"]`).click();
+    await new Promise((res) => setTimeout(res, 700));
+    const sh = document.querySelector(".sheet.is-open");
+    const lanes = [...sh.querySelectorAll(".bd-lane")].map((l) => ({ k: l.dataset.k, n: l.querySelectorAll(".bd-track i").length,
+      a: (() => { const i = l.querySelector(".bd-track i"), tr = l.querySelector(".bd-track");
+        return i ? Math.round((i.getBoundingClientRect().left - tr.getBoundingClientRect().left) / tr.getBoundingClientRect().width * 100) : -1; })() }));
+    const out = { title: sh.querySelector(".hero-title").textContent.trim(), big: (sh.querySelector(".bd-big b") || {}).textContent || "",
+      lanes, flow: !!sh.querySelector(".bd-lanes.is-flow"), axis: (sh.querySelector(".bd-axis") || {}).textContent || "",
+      kv: [...sh.querySelectorAll(".bd-kv")].map((k) => k.textContent.replace(/\s+/g, "")), work: !!sh.querySelector(".js-wadd"),
+      edits: [...sh.querySelectorAll(".js-v")].map((i) => i.dataset.type), editHidden: sh.querySelector(".js-edit").hidden,
+      emoji: /\p{Extended_Pictographic}/u.test(sh.textContent) };
+    sh.querySelector(".js-more").click();
+    out.opened = !sh.querySelector(".js-edit").hidden && document.activeElement === sh.querySelector(".js-v");
+    sh.querySelectorAll(".js-close").forEach((b) => b.click());
+    await new Promise((res) => setTimeout(res, 500));
+    return out;
+  }, type);
+  const sl = await sheetOf("sleep");
+  t.check("睡眠の紙：題・時間・四つの型の行が時刻の帯（深いは寝て1時間後から）・寝た〜起きた",
+    sl.title === "睡眠" && /^\d+:\d\d$/.test(sl.big) && sl.flow && sl.lanes.map((l) => l.k).join() === "awake,rem,core,deep"
+    && sl.lanes.map((l) => l.n).join() === "1,2,3,1" && Math.abs(sl.lanes[3].a - 14) <= 1 && /23:30.*06:30/.test(sl.axis), JSON.stringify(sl));
+  t.check("睡眠の紙：直す欄は畳み（睡眠だけ）、開くと欄へ・絵文字なし", sl.editHidden && sl.edits.join() === "sleep" && sl.opened && !sl.emoji, JSON.stringify(sl));
+  const stp = await sheetOf("steps");
+  t.check("歩数の紙：題・歩数・ワークアウト、直す欄は歩数と距離", stp.title === "歩数" && stp.big.replace(/\D/g, "") === "12000" && stp.work
+    && stp.edits.join() === "steps,distance" && stp.editHidden && stp.opened, JSON.stringify(stp));
+  const brn = await sheetOf("burned");
+  t.check("総消費の紙：題・合計・安静時とアクティブの帯・心拍数、直す欄は三つ", brn.title === "総消費" && brn.big.replace(/\D/g, "") === "2000"
+    && brn.lanes.map((l) => l.k).join() === "resting,active" && brn.kv.some((k) => /心拍数62bpm/.test(k)) && !brn.work
+    && brn.edits.join() === "activeEnergy,restingEnergy,heartRate" && brn.opened, JSON.stringify(brn));
+
   /* ---- iPad 縦（820px）：二段 ---- */
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(500);
