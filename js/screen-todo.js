@@ -2410,10 +2410,9 @@
     return wrap;
   }
 
-  /* A repeating todo says out loud where it went. Otherwise ticking 「ゴミ出し」
-     looks like nothing happened — the row stays, because the next one is due. */
-  /* いま動いている行。二度押しで二重に走らせないための札。 */
+  /* いま動いている行。二度押しで二重に走らせないための札。landing は済ませた札（landFrom）。 */
   const finishing = new Set();
+  let landing = null;
 
   /* 完了ボタンの長押し＝「できなかった」（−）で終わらせる（手順の長押しと同じ 500ms）。確定したあとの同じ指の
      click は、描き直しで新しいボタンに届くので、todo の id で見張って tick の頭で弾く（新しい pointerdown で消す）。 */
@@ -2463,18 +2462,9 @@
     const wasDone = t.done;
     const row = checkEl && checkEl.closest(".item");
 
-    /* ---- 時間割の行は、済ませても消えません ----
-
-       一覧の「光って、畳まれて消える」は、行が去るから成り立つ動きです。
-       時間割では行がその場に残る（今日それをした、が残る）ので、別の
-       見せ方が要ります。題の上を線が引かれていき、丸がひと回りして戻る
-       ——線が引き終わったところで store を更新すると、本物の取り消し線に
-       そのまま引き継がれます。 */
+    /* 時間割の札：題に線が引かれ丸がひと回りしてから store を書く。今日なら札は上の一覧の行へ定まり（landTo）、
+       ほかの日はその場で本物の線に。くり返しも同じ動き（今日に記録が残り、元は次の日へ）。 */
     const tl = checkEl && checkEl.closest(".tl-row");
-    /* 繰り返しのものも、**同じ動き**で済ませます。ここで外していたので、
-       毎朝のものだけ線も光りもなく、その場で組み直されて行が飛んでいま
-       した。繰り返しは済ませると今日に記録が残り、元が翌日へ行く——行は
-       その場に残るので、他と同じ見せ方でそのまま通ります。 */
     if (tl) {
       const item = tl.querySelector(".tl-item");
       const node0 = tl.querySelector(".tl-node");
@@ -2486,10 +2476,7 @@
         item.classList.add("is-unstriking");
         node0.classList.add("is-unpop");
       } else {
-        /* 線を引く時間は、**題の長さに合わせます**。短い題も長い題も同じ
-           0.38秒で引くと、長いほうだけ筆が妙に速く走ります。速さのほうを
-           一定にして、そのぶん時間が伸び縮みするほうが自然です。
-           短すぎる／長すぎるのは止めます（0.22〜0.62秒）。 */
+        /* 線を引く時間は題の長さに合わせる（筆の速さを一定に。0.22〜0.62秒）。 */
         const w = tl.querySelector(".item-name").getBoundingClientRect().width;
         const SPEED = 620;   // px/秒。筆の走る速さ。
         wait = Math.round(Math.min(620, Math.max(220, (w / SPEED) * 1000)));
@@ -2500,8 +2487,7 @@
         item.classList.add("is-striking");
         node0.classList.add("is-pop");
         tl.classList.add("is-flash");
-        /* 火花は、押した丸からと**絵の丸からも**。押した先だけで散ると、
-           片づいたのがどの用事かは、指のあるところしか言いません。 */
+        /* 火花は押した丸と絵の丸から（どの用事が片づいたかを言う）。 */
         KN.ui.burst(checkEl);
         KN.ui.burst(node0);
       }
@@ -2509,7 +2495,9 @@
         finishing.delete(id);
         tl.classList.remove("is-flash");
         item.style.removeProperty("--strike-ms");
+        landing = wasDone ? null : landFrom(id, tl);   // 定まる（下の landTo）
         const res = store.toggleTodo(id);      // ここで組み直され、本物の線に変わります
+        landing = null;
         if (!wasDone) sayDone(t, res);
       }, wait);
       return;
@@ -2524,22 +2512,15 @@
       return;
     }
 
-    /* 済ませるときは、**行が光ってから**動きます。
-       これまでは押した瞬間に store が変わり、その場で組み直されていたので、
-       火花は散っているのに行はもう無く、何も起きていないように見えました。
-       済ませたことを見せてから、消す（または次の日へ送る）順にします。 */
+    /* 済ませるときは、行が光ってから動く（済ませたことを見せてから、消す・次の日へ送る）。 */
     finishing.add(id);
     haptic([16, 40, 16]);
     checkEl.setAttribute("aria-checked", "true");   // 指にはすぐ応える
     KN.app.pokeTab("todo");
     KN.ui.burst(checkEl);
 
-    /* 繰り返しは消えません。次の設定日へ移るので、そちらへ**滑って**いきます
-       ——同じ行がその場で消えると「終わった」に見え、実際には明日また出る
-       ことが伝わりません。 */
+    /* 繰り返しは次の設定日へ滑る（消えると「終わった」に見える）。光の色は行の --cat。 */
     const repeating = !!t.repeat;
-    /* 光の色は、その行が着ている棚の色（期限の近さの色）。行そのものが
-       持っている --cat をそのまま借ります。 */
     row.classList.add("is-glow");
 
     setTimeout(() => {
@@ -2683,26 +2664,15 @@
   function renderBody() {
     /* 探しているあいだは紙が無いので、画面の地を頭から塗る（css の .is-query。写真の下端が結果の札を横切っていた）。 */
     if (root) root.classList.toggle("is-query", !!query);
-    /* 書き替えても、読んでいた場所は動かしません。中身を空にすると
-       スクロールは0へ落ちるので、組み直したあとに返します——一件
-       片づけるたびにいちばん上へ飛ぶのは、片づけの邪魔でしかない。 */
+    /* 読んでいた場所は動かさない（空にすると送りが0へ落ちるので、組み直したあとに返す）。 */
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
     /* 今日の済ませたものの一覧を帯の裏へ送ってあった（物差しを見ていた）なら、済ませて一覧が伸びたぶんだけ送る
        ——物差しは動かず、一覧は伸びても帯の裏のまま（doneRest）。一覧を見ていた（上へ戻していた）ときは送らない。
        組み直す前に測る（書く前に、まとめて）。 */
     const restWas = root ? doneRest(KN.app.scrollerOf(root)) : 0;
 
-    /* 組み直す前に、いまどの行がどこに居るかを測ります。組み終わってから
-       `settle()` を呼ぶと、動いた行が**もといた場所から**滑ってきます
-       （`ui.js` の `flipRows`）。
-
-       **行には前から `data-flip` が付いていました**——買うもの・daily は
-       これを使っているのに、ここだけ呼んでいませんでした（目印だけ置いて、
-       見る人が居なかった）。時間割に一件足すと、その下の行がいっせいに
-       瞬間移動していたのは、それです。
-
-       日を丸ごと替えたときは、向こうが自分で見送ります（新顔が半分を
-       超えたら「編集ではなく行き先の変更」と見なして何もしない）。 */
+    /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
+       日を丸ごと替えたときは向こうが見送る）。 */
     const settle = KN.ui.flipRows(els.body, ".tl-row, .tl-done-row");   // 済ませた札は上の一覧の行へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
@@ -2713,42 +2683,17 @@
 
     const shown = all.filter(hit);
     const open = shown.filter((t) => !t.done && !t.archived);
-    /* 「やった記録」（繰り返しを済ませたときの写し）は、棚に入れません。
-       棚は「やらずに片づけたもの」の置き場で、性格が違います。記録は
-       その日の時間割の中にだけ残ります。 */
+    /* 「やった記録」（くり返しを済ませた写し）は棚に入れない（棚はやらずに片づけたもの。記録はその日の時間割だけ）。 */
     const closed = shown.filter((t) => (t.done || t.archived) && !t.trace);
 
-    /* The month, above everything. The shelves below are a calendar unrolled
-       downwards, which answers 「次に何をするか」 well and 「今月どのあたりに
-       いるのか」 not at all — 8月17日 four screens down is a date without a
-       shape. Left out while searching: a filtered list is not a month. */
-    /* **暦は、組み直すより先に決めます。** 使い回せる盤は、**外さずに
-       そのまま置いておく**ためです——`innerHTML = ""` で一度外すと、
-       付け直したところでブラウザはその木ぶんのレイアウトをやり直します
-       （実測：外して付け直すと、盤を組み直さなくても強制レイアウトが
-       37.8ms。外さなければ **28.7ms**）。だから中身を空にするのは
-       「残す一枚」を決めたあと、その一枚だけ残して消す形にします。 */
-    /* 暦は帯（画面の外、全タブで一つ）に置きます。**探しているあいだも
-       出したまま**——前は外していましたが、帯の暦が消えると帯の厚みが変わり、
-       帯は全タブで一つなので「探しているタブだけ帯が縮む」ことになります。 */
+    /* 暦は組み直すより先に決める（使い回せる盤は外さずに置く——外して付け直すだけで木ぶんの並べ直し）。
+       置き場は帯（全タブで一つ）で、探しているあいだも出したまま（消すとそのタブだけ帯が縮む）。 */
     els.cal = monthCalendar(store.openTodos());
     KN.head.putCal("todo", deskMonth() ? null : els.cal);
     if (!deskMonth()) fitTall(els.cal);
 
-    /* **日の紙も、変わっていなければ組み直しません。** 暦と同じ話で、
-       同じ理由で**外しません**（外して付け直すだけで、その木ぶんの
-       レイアウトが要る）。
-
-       違うのは**見分けかた**です。暦は「絵を変えるものだけ」を数えれば
-       足りましたが、紙のほうは用事の題・メモ・時刻・長さ・手順・期限……と
-       ほとんど全部を描くうえ、**組み立て（`KN.plan.buildDay`）が「いま
-       何時か」まで見ます**（時刻を書いていないものが、いまから先に並ぶ）。
-       数え落とすと、直したはずの字が出ないまま残ります。だから**丸ごと
-       見ます**——用事ぜんぶ・設定ぜんぶ・ひらいている手順・日・今日・
-       今日を見ているなら分。どれか一つでも動けば組み直す、という、
-       いままでと同じ形のまま。得があるのは「**何も変わっていない**」
-       とき——席を移る、暦を開け閉めする、設定のスイッチを押す——で、
-       残っていた長タスクはちょうどそこでした。 */
+    /* 日の紙も、変わっていなければ組み直さない（外さない）。見分けは丸ごと（sheetDigest：用事・設定・ひらいた
+       手順・日・今日の分まで。buildDay が「いま何時か」も見るので、数え落とすと直した字が出ない）。 */
     const keepSheet = (!query && oneDay() && sheetNode
       && sheetNode.parentNode === els.body
       && sheetSig === sheetDigest(shownDay())) ? sheetNode : null;
@@ -2767,15 +2712,7 @@
     }
     sheetNode = null;
 
-    /* 一日ぶんは、**白い紙**の上に乗ります。
-
-       参考にした画面は、暦のうしろの地（うっすら紫がかった灰）の上に、
-       角の丸い白いシートを一枚重ねています。上の掴み手（小さな灰色の棒）
-       まで含めて「ここから下は別の層」と言っていて、暦とリストが同じ面に
-       並んでいないことが、線を引かなくても読めます。
-
-       検索しているあいだは出しません——絞った結果は「一日」ではないので、
-       一日ぶんの紙に乗せると嘘になります。 */
+    /* 一日ぶんは白い紙の上に（暦と別の層）。探しているあいだは出さない（絞った結果は「一日」ではない）。 */
     const sheet = query ? els.body : node(html`
       <div class="tl-sheet"></div>
     `);
@@ -2809,24 +2746,8 @@
       return;
     }
 
-    /* ---- 一日ずつ ----
-
-       時間割で見ているあいだは、**画面に一日ぶんだけ**を出します（参考に
-       した画面と同じ）。棚を縦に積むのをやめました。
-
-       積んでいた形にも良いところはありました——「棚は月をほどいて縦に
-       並べたもの」で、下へたどれば来週まで見通せて、棚をまたいでつまむと
-       日付が変わる。失うものがあるのは承知のうえです。かわりに得るのは、
-       **一日が一枚に収まる**ことです。今日を見ているときに明日の見出しが
-       目に入らない、というのは、一日を組み直すあいだはむしろ利きます。
-
-       失った道は、二つとも別の口に付け替えました。
-         ・遠くの日へ … 上の週の帯を押す（＋ ‹ › と左右に払う）
-         ・日付を変える … その用事を、週の帯の日へ運ぶ（下の wireDayDrop）
-
-       前の日から・もっと先・済んだものは、一日の中には居場所がありません。
-       **一覧で見る**ほうがその受け皿です（設定で切り替え）。日の過ぎたまだの
-       やることは、週の面の今週・これからに居ます（決めごと1）。 */
+    /* ---- 一日ずつ ----（画面に一日ぶんだけ。遠くの日へは週の帯を押す・払う、日付を変えるのは週の帯の日へ運ぶ
+       wireDayDrop。日の過ぎたまだのやることは週の面の今週・これから＝決めごと1） */
     if (oneDay()) {
       /* 一日ぶんの中身は、横に払える一枚（.day-slide）にまとめて入れます。
          払っているあいだ、隣の日の紙が指のぶんだけ入ってきます。 */
@@ -2848,7 +2769,9 @@
       sheetSig = sheetDigest(shownDay());
       const rest = doneRest(KN.app.scrollerOf(root));
       restoreTop(keepTop >= restWas - 2 ? Math.max(0, keepTop + rest - restWas) : keepTop);
+      const land = landTo();   // 測るのは settle の前に
       settle();
+      if (land) land();
       return;
     }
 
@@ -6688,6 +6611,56 @@
     });
     if (!t.trace && !t.done) holdSkip(li.querySelector("button.check"), t.id);
     return li;
+  }
+
+  /* 定まる（構7①・docs/motion.md の辞書）：今日の札を済ませると、札の写し（押した札そのもの）が一覧の行の題へ
+     縮みながら薄れ、行はそこから濃くなる。transform と opacity だけ。測るのは押した拍（landFrom）と、
+     組んだあと settle の前（landTo）。減らす設定・その場で組み直さなかったときは何もしない。 */
+  function landFrom(id, card) {
+    const list = card.parentNode;
+    if (KN.motion.still() || !list || !list.classList.contains("tl-list")) return null;
+    return { id, card, at: card.getBoundingClientRect(), top: list.getBoundingClientRect().top,
+      had: new Set([...els.body.querySelectorAll(".tl-done-row")].map((r) => r.dataset.flip)) };
+  }
+  function landTo() {
+    const l = landing;
+    landing = null;
+    if (!l || l.card.isConnected) return null;
+    const rows = [...els.body.querySelectorAll(".tl-done-row")];
+    const fresh = rows.filter((r) => !l.had.has(r.dataset.flip));   // くり返しの記録は別の id
+    const row = rows.find((r) => r.dataset.flip === l.id) || (fresh.length === 1 ? fresh[0] : null);
+    const slide = row && row.closest(".day-slide"), list = slide && slide.querySelector(".tl-list");
+    if (!list) return null;
+    const to = (row.querySelector(".tl-open") || row).getBoundingClientRect(), lt = list.getBoundingClientRect().top;
+    return () => {
+      const g = l.card, a = l.at, dy = l.top - lt;   // 新しい物差しが上下したぶん、押した拍の場所へ戻す
+      g.querySelectorAll(".is-striking, .is-pop").forEach((x) => x.classList.remove("is-striking", "is-pop"));
+      const item = g.querySelector(".tl-item");
+      if (item) item.classList.add("is-checked");
+      g.classList.add("is-done");
+      g.removeAttribute("data-flip");
+      g.removeAttribute("data-todo-id");
+      g.setAttribute("aria-hidden", "true");
+      g.inert = true;
+      Object.assign(g.style, { pointerEvents: "none", animation: "none", transition: "none", transformOrigin: "0 0" });
+      list.append(g);
+      const k = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
+      const fade = { duration: k.duration, easing: KN.motion.ease("--ease-out") };
+      const run = g.animate([{ transform: `translate(0px, ${dy}px)` }, { transform:
+        `translate(${to.left - a.left}px, ${to.top - a.top + dy}px) scale(${to.width / a.width}, ${to.height / a.height})` }],
+      { ...k, fill: "forwards" });
+      g.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: "forwards" });
+      row.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+      if (row.dataset.flip !== l.id) {   // 新顔は flipRows が滑らせないので、ここで札の場所から
+        row.classList.remove("is-arriving");
+        row.animate([{ transform: `translateY(${a.top - to.top}px)` }, { transform: "none" }], k);
+      }
+      let over = false;
+      const end = () => { if (!over) { over = true; g.remove(); } };
+      run.onfinish = end;
+      run.oncancel = end;
+      setTimeout(end, k.duration + 200);
+    };
   }
 
   /** 一つの用事の札。c は tl-layout の札（top・height・lane・lanes。px）、quiet は時刻の字を

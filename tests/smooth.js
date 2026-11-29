@@ -348,6 +348,50 @@ const t = checker("smooth");
     p.style.removeProperty("--cal-move");
     return got[0] === "5px" && got[1] === "0px";
   }));
+  /* ---- 定まる（構7①・docs/motion.md の辞書）：今日の札を済ませると、札の写しが一覧の行へ縮んで薄れ、行が濃くなる ---- */
+  await page.evaluate((day) => {
+    KN.store.addTodo({ title: "定まる一", due: day, time: "15:00", minutes: 60 });
+    KN.store.addTodo({ title: "定まる二", due: day, time: "17:00", minutes: 60 });
+    KN.app.showScreen("todo");
+  }, today);
+  await page.waitForTimeout(900);
+  const land = (title) => page.evaluate(async (title) => {
+    const scr = document.getElementById("screen-todo");
+    const card = [...scr.querySelectorAll(".tl-list > li.tl-row")].find((li) => li.textContent.includes(title));
+    if (!card) return { card: false };
+    const id = card.dataset.flip, at = card.getBoundingClientRect().top;
+    const keys = (as) => [...new Set(as.flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys)))]
+      .filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort().join(",");
+    let seen = null;
+    const mo = new MutationObserver(() => {
+      const g = scr.querySelector(".tl-list > li.tl-row[aria-hidden='true']");
+      if (!g || seen) return;
+      const an = g.getAnimations({ subtree: true });
+      an.forEach((a) => { a.pause(); a.currentTime = 0; });
+      const top0 = Math.round(g.getBoundingClientRect().top - at);   // 押した拍の札の場所から（跳ばない）
+      an.forEach((a) => a.play());
+      const row = scr.querySelector(`.tl-done-row[data-flip="${id}"]`);
+      seen = { ghost: keys(an), row: row ? keys(row.getAnimations().filter((a) => a instanceof Animation && !(a instanceof CSSTransition))) : "", top0,
+        inert: g.inert && !g.dataset.todoId && !g.dataset.flip };
+    });
+    mo.observe(scr, { childList: true, subtree: true });
+    card.querySelector(".check").click();
+    await new Promise((ok) => setTimeout(ok, 900));   // 線（〜0.62秒）のあと組み直す
+    mo.disconnect();
+    await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-settle") + 300));
+    return { card: true, seen, left: scr.querySelectorAll(".tl-list > li.tl-row[aria-hidden='true']").length,
+      row: !!scr.querySelector(`.tl-done-row[data-flip="${id}"]`) };
+  }, title);
+  const landed = await land("定まる一");
+  t.check("定まる：済ませた札の写しが押した場所から一覧の行へ（transform と opacity だけ・押せない）、行は濃くなる",
+    landed.seen && landed.seen.ghost === "opacity,transform" && landed.seen.row === "opacity" && landed.seen.top0 === 0 && landed.seen.inert,
+    JSON.stringify(landed));
+  t.check("定まる：動き終われば写しは消え、一覧に行が残る", landed.card && landed.left === 0 && landed.row, JSON.stringify(landed));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const calm = await land("定まる二");
+  await page.emulateMedia({ reducedMotion: null });
+  t.check("定まる：動きを減らす設定では写しを出さない（終わりの姿だけ）", calm.card && !calm.seen && calm.row, JSON.stringify(calm));
+
   t.check("エラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
   t.done();
