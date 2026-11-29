@@ -10,6 +10,9 @@
    - 鍵は localStorage `kaimono-note-errors`（Dropbox の鍵と同じ置き方）。記録
      （`kaimono-note-v2`）の外なので、書き出し・自動の控え・Dropbox には乗らない。
      新しい50件だけ残り、古いものは押し出される。
+   - 30日より古いものは読むときに捨てる（片付いたものが居座らない。2026年11月29日）。
+   - コピーした時刻を別の鍵（`kaimono-note-errors-seen`）に覚える。それより新しいものだけを「件数」に数え、
+     コピーにもそれだけを載せる（無ければ全部）。写したものは一覧の下に分けて出す。
    - 新しい50件まで。持つのは時刻・版・画面・短い文（200字まで）・ファイルと行だけ。
    - エラーの文に利用者の字が混ざることは理屈ではありうる（品名を含む例外など）。
      短く切り、コピーの前に一覧で見える形にする。**日記の保存の道**（diary の
@@ -25,6 +28,8 @@
   const MAX = 50;
   const TEXT_MAX = 200;
   const SAME_MS = 2000;
+  const KEEP_MS = 30 * 864e5;
+  const SEEN_KEY = "kaimono-note-errors-seen";
 
   /* 版：配るときに stamp-build.js が index.html の `<meta name="kn-build">` に commit を入れる
      （css/js の `?v=` は各ファイルの中身の印——roadmap-seamless の N3）。手元・単体版では "dev"。 */
@@ -38,7 +43,9 @@
   function read() {
     try {
       const a = JSON.parse(localStorage.getItem(KEY) || "[]");
-      return Array.isArray(a) ? a : [];
+      if (!Array.isArray(a)) return [];
+      const from = Date.now() - KEEP_MS;
+      return a.filter((r) => r && Date.parse(r.at) >= from);
     } catch (_) { return []; }
   }
   function write(list) {
@@ -92,7 +99,20 @@
   });
 
   function list() { return read().slice().reverse(); }
-  function clear() { try { localStorage.removeItem(KEY); } catch (_) { /* 読めない端末 */ } }
+  function clear() {
+    try { localStorage.removeItem(KEY); localStorage.removeItem(SEEN_KEY); } catch (_) { /* 読めない端末 */ }
+  }
+  function seenAt() { try { return localStorage.getItem(SEEN_KEY) || ""; } catch (_) { return ""; } }
+  /** まだコピーしていないもの（新しい順）。続けて起きて数が増えたものは、時刻が進むのでまた出る。 */
+  function unseen() { const s = seenAt(); return list().filter((r) => !s || r.at > s); }
+  function markSeen() { try { localStorage.setItem(SEEN_KEY, new Date().toISOString()); } catch (_) { /* 諦める */ } }
+  /** 端末の時刻で「2026-11-14 12:45」。 */
+  function local(iso) {
+    const d = new Date(iso);
+    if (!isFinite(d)) return String(iso || "");
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
 
   /* ---------------- 端末の事実（roadmap-seamless の N9） ----------------
      コピーの頭に数行：版・ホーム画面か・persisted・効く機能と、**最後の5回の起動**
@@ -177,14 +197,27 @@
         parts = `記録 ${raw.length}字 | ` + top.map(([k, n]) => `${k} ${n}`).join(" | ");
       }
     } catch (_) { /* 測れない */ }
-    return [head, size, parts, ...rows].filter(Boolean).join("\n");
+    /* 枠を分け合う鍵の合計（記録・自動の控え・そのほか）。読むだけ。 */
+    let room = "";
+    try {
+      let all = 0, snap = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        const n = k.length + (localStorage.getItem(k) || "").length;
+        all += n;
+        if (k === "kaimono-note-snapshots") snap = n;
+      }
+      room = `枠 計 ${all}字 | 自動の控え ${snap}字`;
+    } catch (_) { /* 測れない */ }
+    return [head, size, parts, room, ...rows].filter(Boolean).join("\n");
   }
 
   /** コピーする字。端末の事実のあとに、いちばん新しいものから。 */
   function text() {
-    return [facts(), ...list().map((r) => [r.at, r.ver, r.screen || "-", r.kind, r.file ? `${r.file}:${r.line || "?"}` : "-",
+    const fresh = unseen();
+    return [facts(), ...(fresh.length ? fresh : list()).map((r) => [local(r.at), r.ver, r.screen || "-", r.kind, r.file ? `${r.file}:${r.line || "?"}` : "-",
       r.n ? `×${r.n}` : "", r.msg].filter(Boolean).join(" | "))].join("\n");
   }
 
-  KN.errlog = { note, list, clear, text, ready, launches, KEY, LAUNCH_KEY, version };
+  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, KEY, LAUNCH_KEY, version };
 })();

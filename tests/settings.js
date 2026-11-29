@@ -290,6 +290,33 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
   t.check("コピーすると、一覧の中身が字になる", clip.includes("一覧に出るエラー") && clip.includes("screen-list.js:12"), clip.slice(0, 120));
+  /* 写したら片付いた扱い：数から外れ、一覧の下へ。時刻は端末の時刻。枠の合計と自動の控えの大きさ。30日で消える（11月29日）。 */
+  t.check("コピーの時刻は端末の時刻（UTC の Z ではない）", /^\d{4}-\d\d-\d\d \d\d:\d\d \| /m.test(clip) && !/\d\dZ \|/.test(clip), clip.slice(0, 160));
+  t.check("コピーに枠の合計と自動の控えの大きさ", /^枠 計 \d+字 \| 自動の控え \d+字$/m.test(clip));
+  const E3 = await page.locator(top).innerText();
+  t.check("コピーしたら数から外れ、「コピーした」の下に残る",
+    (await page.evaluate(() => KN.errlog.unseen().length)) === 0 && /コピーした[\s\S]*一覧に出るエラー/.test(E3), E3.slice(0, 200));
+  await page.evaluate(() => {
+    const a = JSON.parse(localStorage.getItem(KN.errlog.KEY));
+    a.unshift({ at: new Date(Date.now() - 31 * 864e5).toISOString(), ver: "x", kind: "error", msg: "古いエラー", file: "x.js" });
+    localStorage.setItem(KN.errlog.KEY, JSON.stringify(a));
+    KN.errlog.note("error", new Error("写したあとのエラー"), { file: "x.js", line: 1 });
+  });
+  const E4 = await page.evaluate(() => ({ all: KN.errlog.list().map((r) => r.msg), fresh: KN.errlog.unseen().map((r) => r.msg), text: KN.errlog.text() }));
+  t.check("30日より古いものは消える", !E4.all.includes("古いエラー"), JSON.stringify(E4.all));
+  t.check("写したあとのものだけを数え、コピーもそれだけ", E4.fresh.length === 1 && E4.text.includes("写したあとのエラー") && !E4.text.includes("一覧に出るエラー"),
+    JSON.stringify(E4.fresh));
+  await back();
+  await rowOf("エラーの記録").click();
+  await page.waitForSelector(`${top} .js-err-row`);
+  await rowOf("消す").click();
+  await page.locator(".js-ok").last().click();
+  await page.waitForTimeout(400);
+  t.check("「消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
+    && (await page.locator(`${top} .js-err-row`).count()) === 0);
+  await page.evaluate(() => {
+    KN.errlog.note("error", new Error("一覧に出るエラー"), { file: "screen-list.js", line: 12 });
+  });
   /* 端末の事実（roadmap-seamless の N9）：版・効く機能と最後の5回の起動。時間だけで、日付は残さない。 */
   t.check("コピーの頭に端末の事実（版・ホーム画面・persisted・field-sizing・text-autospace）",
     /^版 \S+ \| ホーム画面 [○×] \| persisted [○×?] \| field-sizing [○×] \| text-autospace [○×]/.test(clip), clip.split("\n")[0]);

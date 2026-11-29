@@ -23,27 +23,42 @@
      アプリの中で起きたエラーの控え（新しい50件）。iPhone で「動かない」が出たとき、
      ここでコピーして次のセッションに貼る。控えは記録の外の鍵にあるので、書き出し・
      自動の控え・Dropbox には乗らない。**コピーする前に、一覧で中身が見える。** */
-  const errCount = () => (KN.errlog ? KN.errlog.list().length : 0);
+  /* 数えるのはまだコピーしていないものだけ（写したら片付いた扱い。30日で消える）。 */
+  const errCount = () => (KN.errlog ? KN.errlog.unseen().length : 0);
   function errorRows() {
     const list = KN.errlog.list();
+    const fresh = KN.errlog.unseen();
+    const done = list.filter((r) => !fresh.includes(r));
     // 開いた記録（js/live-idb.js）。数と番号だけ。localStorage と一緒に消えない側。
     const journal = KN.liveIdb ? KN.liveIdb.journalText() : "";
     const when = (iso) => {
       const d = new Date(iso);
       return isFinite(d) ? `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : "";
     };
-    const rows = list.map((r) => node(html`
+    const rowOf = (r) => node(html`
       <div class="set-row js-err-row">
         <span class="set-title">${r.msg || r.kind}<span class="set-note">${when(r.at)} · ${r.screen || "—"} · ${r.file ? `${r.file}:${r.line || "?"}` : r.kind}${r.n ? ` · ${r.n}回` : ""} · 版 ${r.ver}</span></span>
       </div>
-    `));
+    `);
     return [
-      list.length
-        ? card(...rows)
-        : foot("ありません。"),
+      fresh.length ? card(...fresh.map(rowOf)) : foot("新しいものはありません。"),
       card(navRow({ ico: "copy", tint: TINT.data, title: "コピー", act: true,
-        onTap: () => copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : ""].filter(Boolean).join("\n\n"), "エラーの記録") })),
-      foot("新しい50件まで。日記の中身は残しません。"),
+        onTap: () => {
+          copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : ""].filter(Boolean).join("\n\n"), "エラーの記録");
+          KN.errlog.markSeen();
+          render();
+        } })),
+      done.length ? [head("コピーした"), card(...done.map(rowOf))] : null,
+      list.length ? card(S.dangerRow({
+        title: "消す",
+        onTap: async () => {
+          const ok = await KN.ui.confirm({ title: "エラーの記録を消しますか？", okLabel: "消す", danger: true });
+          if (!ok) return;
+          KN.errlog.clear();
+          render();
+        },
+      })) : null,
+      foot("50件まで・30日で消えます。"),
     ];
   }
 
