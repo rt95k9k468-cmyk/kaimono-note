@@ -163,16 +163,8 @@ const away = async (page, tab) => {
     await page.waitForTimeout(60);
     const d2 = await delay("#screen-archive .day-slide.m-in > :nth-child(2)");
     t.check("daily の入り：二つめは遅れて浮かぶ", d2 > 0, String(d2));
-    /* 額の絵を押すと、額から膨らむ一枚（黒地の紙） */
-    const art = page.locator("#screen-archive .arc-season-art").first();
-    if (await art.count()) {
-      await page.waitForTimeout(1500);
-      await art.click();
-      await page.waitForTimeout(700);
-      t.check("候の絵を押すと大きな一枚", await page.evaluate(() => !!document.querySelector(".sheet.is-pic.is-open .note-pic img")));
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(700);
-    } else t.check("候の絵がある", false);
+    /* 候の絵は扉（過ぎた日も・11月29日。額から膨らむ一枚は外した） */
+    t.check("候の絵がある", await page.locator("#screen-archive .arc-door .arc-season-art").count() > 0);
     /* 道がひらく・畳む：帯に is-m-arrive（幕が退く／中身が浮かぶ） */
     await page.click('.tab[data-tab="todo"]');
     await page.waitForTimeout(400);
