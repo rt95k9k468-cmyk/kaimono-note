@@ -351,7 +351,7 @@
     function save() {
       const price = KN.keypad.price(priceEl);
       store.setTaxRate(productId, parseFloat(priceEl.dataset.rate));
-      /* 前の日の記録は書き換えない。値段が変われば今日の記録として足し、ここからはそれを直す（履歴を残す。11月26日、利用者）。
+      /* 前の日の記録は書き換えない。値段が変われば今日の記録として足し、ここからはそれを直す（履歴を残す）。
          前の日の打ち間違いは、下の「このお店での記録」の × で消す。 */
       const cur = (store.getProduct(productId) || { prices: [] }).prices.find((x) => x.id === priceId);
       if (cur && price != null && isFinite(price) && price >= 0 && price !== cur.price
@@ -387,7 +387,7 @@
     }
     paint();
 
-    /* 元に戻すときは、同じ価格を同じ場所へ（roadmap-2.0 の V18）。消すのは ⋯ から（U11）。 */
+    /* 元に戻すときは、同じ価格を同じ場所へ。消すのは ⋯ から（U11）。 */
     function removePrice() {
       let at = -1, snap = null;
       store.update((s) => {
@@ -533,7 +533,7 @@
     }, ms));
 
     /* 鍵盤の確定がそのまま「追加」（すでに値段のある店なら「更新」）。欄の横のボタンは鍵盤が出ているあいだ隠す——
-       主のボタンを二つ並べない（RS の②④、11月12日。前は 確定 → 追加 の二手）。空のまま押したら閉じるだけ。 */
+       主のボタンを二つ並べない。空のまま押したら閉じるだけ。 */
     const addBtn = form.querySelector(".js-add");
     fields.forEach((f) => {
       KN.keypad.bind(f, {
@@ -558,8 +558,7 @@
     return d === 0 ? "前回と同じ" : `前回より ${yen(Math.abs(d))} ${d > 0 ? "高い" : "安い"}`;
   }
 
-  /* 枠の箱と「値段を追加」の見出し・説明の一行は外した。お店の札は一列で横に送る
-     （V26、利用者「値段を追加の枠が場所を取りすぎ」10月5日）。 */
+  /* お店の札は一列で横に送る。 */
   function addPriceForm(productId, onAdded) {
     const p = store.getProduct(productId);
     const hasStores = store.get().stores.length > 0;
@@ -686,8 +685,7 @@
 
   /* ---------------- history ---------------- */
 
-  /* 値段の記録（11月26日、利用者「常に見えなくていいが、履歴は残したい。この店でこうなった、とか」）。
-     記録が二つ以上で、畳んだ一行。開くと線（三つ以上）と、店ごとに新しい順の日・値段・その店の前回との差。
+  /* 値段の記録。記録が二つ以上で、畳んだ一行。開くと線（三つ以上）と、店ごとに新しい順の日・値段・その店の前回との差。
      店は最後に見た日の新しい順。描き直しても開いたまま。 */
   function historySection(productId) {
     const host = node(html`<div class="pd-hist-host"></div>`);
@@ -777,7 +775,7 @@
         danger: true,
       });
       if (!ok) return;
-      /* 元に戻すときは、商品と、一緒に外したリストの項目を同じ場所へ（V18）。 */
+      /* 元に戻すときは、商品と、一緒に外したリストの項目を同じ場所へ。 */
       const gone = { at: -1, prod: null, items: [] };
       store.update((s) => {
         gone.at = s.products.findIndex((x) => x.id === productId);
@@ -808,17 +806,16 @@
   /* openIconPicker も外へ出します——買うものの一覧の丸を直接タップして
      絵を選べるように（screen-list.js）。品目の紙を経由せず、その場で
      アイコンを選ぶ紙だけを開きます。 */
-  /* ---------------- 2.0：やることの紙と同じ形（roadmap-2.0 の V23） ----------------
+  /* ---------------- やることの紙と同じ形 ----------------
 
-     足す紙と直す紙を、同じ一つの形から作ります（10月4日、利用者「追加する時と編集する
-     時がほぼ同じであってほしい」「タスクと同じような詳細シートのレイアウトに」）。
+     足す紙と直す紙を、同じ一つの形から作ります。
 
        頭   … カテゴリの色の帯。左に大きな絵（直すときは押して替える）、右に名前と
-              小さな★（今回買う。前は一段まるごと使っていた）。名前の上は最安の値段
+              小さな★（今回買う）。名前の上は最安の値段
        札   … カテゴリ（押すと小窓）。直すときは下に内容量
        中身 … メモ。直すときは、その下に値段・履歴・削除
 
-     数量は出しません（使わない、と利用者。記録の qty はそのまま残す）。 */
+     数量は出しません（記録の qty はそのまま残す）。 */
 
   function frame({ name = "", categoryId, fav = null, memo = "", add = false, chips = false } = {}) {
     const hero = node(html`
@@ -839,7 +836,7 @@
         </span>
       </div>
     `);
-    /* chips：カテゴリとメモを、名前の下の札一列に（足す紙。V27、利用者が選んだ）。
+    /* chips：カテゴリとメモを、名前の下の札一列に（足す紙）。
        メモは札を押すと欄が出る。配線（js-row-cat・js-cat-v・js-memo）は枠の形と同じ。 */
     const body = chips ? node(html`
       <div class="sheet-detail">
@@ -988,7 +985,7 @@
     size.append(sizeField(productId, rerenderPrices));
     f.more.append(size);
 
-    /* 値段が先（RS の③、11月12日：開いていちばん多いのは店の値段を見る・足す）。カテゴリ・内容量・メモはその下のカード。 */
+    /* 値段が先（開いていちばん多いのは店の値段を見る・足す）。カテゴリ・内容量・メモはその下のカード。 */
     f.body.querySelector(".d-card").before(pricesWrap);
     rerenderPrices();
     f.body.append(histWrap);
