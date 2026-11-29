@@ -453,6 +453,18 @@ async function fakeRoom() {
   const a2 = await itemOf(A.id), r2 = await rItem(A.id);
   t.check("409 は部屋の版と三方で送り直す（両方の直しが残る）", [a2, r2].every((x) => x.memo === "iPhone のメモ" && x.fav === !A.fav && x.qty === 7)
     && (await rs()).out === 0, JSON.stringify([a2, r2]));
+  /* 消す：iPhone で消せば写しから消え、写しで消せば iPhone から消える。 */
+  await page.evaluate((i) => KN.store.update((s2) => { s2.items = s2.items.filter((x) => x.id !== i); }), D.id);
+  await tick();
+  await rp.evaluate(() => KN.replica.room());
+  t.check("iPhone で消した品は写しからも消える", !(await rItem(D.id)), JSON.stringify(await rItem(D.id)));
+  await rp.evaluate(() => KN.store.update((s2) => { s2.items = s2.items.filter((x) => x.id !== "t-m1"); }));
+  const gone1 = !(await rItem("t-m1"));
+  await rNow();
+  await tick();
+  await rp.evaluate(() => KN.replica.room());
+  t.check("写しで消した品は消えたまま、iPhone からも消える", gone1 && !(await rItem("t-m1")) && !(await itemOf("t-m1")) && (await rs()).out === 0,
+    JSON.stringify([gone1, !!(await rItem("t-m1")), !!(await itemOf("t-m1")), (await rs()).out]));
   stopPush = true;
   await rSet(B.id, "memo", "写しのメモ");
   await rNow();
