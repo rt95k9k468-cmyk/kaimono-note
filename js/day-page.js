@@ -157,20 +157,22 @@
   }
 
   /** いまごろ：ほかの年の同じ候の日。年ごとに同じ月日の前後6日から kouOf(日) が今日と同じ日を拾う。
-      年の札は候の続きが始まる年（年をまたぐ雪下出麦は 12/31 の年）。same は同じ月日の日。古い年から [{ year, days, same }]。 */
-  function kouYears(today, kouOf) {
+      年の札は候の続きが始まる年（年をまたぐ雪下出麦は 12/31 の年）。same は同じ月日の日。古い年から [{ year, days, same }]。
+      until（日の鍵）を渡すと、後の年も until までの日だけ拾う（過ぎた日の頁から、そのあとの年のいまごろ）。 */
+  function kouYears(today, kouOf, until) {
     const want = kouOf(today);
     if (want == null) return [];
     const [y, m, d] = ymd(today), out = [];
-    for (let k = BACK; k >= 1; k--) {
+    const pick = (k) => {
       const days = [];
       for (let o = -6; o <= 6; o++) {
-        const day = dayAt(y - k, m, d + o);
-        if (kouOf(day) === want) days.push(day);
+        const day = dayAt(y + k, m, d + o);
+        if ((!until || day <= until) && kouOf(day) === want) days.push(day);
       }
-      if (!days.length) continue;
-      out.push({ year: Number(days[0].slice(0, 4)), days, same: days.find((x) => x.slice(5) === String(today).slice(5)) || null });
-    }
+      if (days.length) out.push({ year: Number(days[0].slice(0, 4)), days, same: days.find((x) => x.slice(5) === String(today).slice(5)) || null });
+    };
+    for (let k = BACK; k >= 1; k--) pick(-k);
+    for (let k = 1; until && dayAt(y + k, m, d - 6) <= until; k++) pick(k);
     return out;
   }
 

@@ -117,7 +117,7 @@ const FORBIDDEN = [
     return { kids, dash: cs ? cs.borderTopStyle : "", lineOk: !!cs && cs.borderTopColor === line,
       kou: (root.querySelector(".arc-season-main") || {}).textContent || "" };
   }, days.blank);
-  t.check("過ぎた日の一枚は 候の札 → 本体（Daily Log）の順・棚は無い", r6.kids.slice(0, 2).join() === "arc-season,day-main", r6.kids.join(","));
+  t.check("過ぎた日の一枚も今日と同じ 扉 → 机 → 本体（Daily Log）→ 棚（11月29日）", r6.kids.slice(0, 4).join() === "arc-season,arc-desk,day-main,arc-shelf", r6.kids.join(","));
   t.check("過ぎた日が空なら点線の「この日のことを書く」（線の色は --c-border-2）", r6.dash === "dashed" && r6.lineOk, JSON.stringify(r6));
   t.check("候の札は暦の言葉だけ（評価の言葉なし）", !!r6.kou && !FORBIDDEN.some((x) => r6.kou.includes(x)), r6.kou);
 

@@ -606,7 +606,7 @@
     return { text: line, blank: false };
   }
 
-  /** 今日の日記の全文を読むだけの紙（いまごろの今年の頁を押すと。書き換えない・鍵が閉じたら閉じる）。 */
+  /** その日の日記の全文を読むだけの紙（いまごろの頭の一行を押すと。書き換えない・鍵が閉じたら閉じる）。 */
   function openRead(day) {
     if (diaryShut()) { askDiary(); return; }
     if (bodyBlocked()) return;
@@ -630,11 +630,12 @@
   const yearMark = (y, more) => `<span class="ima-y" data-c="${+y % 6}">${y}${more || ""}</span>`;
   /** いまごろ：同じ候の、ほかの年の頁を年ごとに横へ。同じ月日の頁に朱の栞。下に、その候に した・買った を一行ずつ（あった順・数えない）。 */
   function imaCard(day, go) {
-    if (!showYears(day, !!go) || !KN.dayPage || !KN.season) return null;
+    if (!showYears(day, true) || !KN.dayPage || !KN.season) return null;
     const kouOf = (d) => { const r = KN.season.of(d); return r ? r.k : null; };
     const once = (list) => [...new Set(list.filter(Boolean))];
-    /* 各年の「同じ月日」の一日だけ。新しい年から（今年＝この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。 */
-    const sameDays = KN.dayPage.kouYears(day, kouOf).filter((g) => g.same).map((g) => ({ year: Number(g.same.slice(0, 4)), same: g.same })).reverse();
+    /* 各年の「同じ月日」の一日だけ。新しい年から（この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。
+       過ぎた日の頁は、そのあとの年も今日まで（11月29日・利用者「過ぎた日も今日と同じ形で、いまごろも見たい」）。 */
+    const sameDays = KN.dayPage.kouYears(day, kouOf, U.todayKey()).filter((g) => g.same).map((g) => ({ year: Number(g.same.slice(0, 4)), same: g.same })).reverse();
     if (!go) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
     const years = sameDays.map((g) => {
       const pages = [store.dayLog(g.same)].filter(hasDiary);
@@ -665,8 +666,8 @@
     `);
     sec.querySelectorAll(".ima-page").forEach((b) => b.addEventListener("click", () => {
       KN.motion.fire("select");
-      /* 今日の頁（席1 の頭・今年の一行）は、行き先が同じ日なので全文を読む紙。 */
-      if (!go && b.dataset.day === U.todayKey()) { openRead(b.dataset.day); return; }
+      /* この頁の日（席1 の頭の一行）は、行き先が同じ日なので全文を読む紙。 */
+      if (!go && b.dataset.day === day) { openRead(b.dataset.day); return; }
       (go || goToDay)(b.dataset.day);
     }));
     return sec;
@@ -2115,7 +2116,7 @@
           ${row(1, html`<span class="arc-season-k">${rows[1][0]}</span><b class="arc-season-name">${s.kou}</b><span class="arc-season-yomi">${s.kouYomi}</span><span class="arc-season-span">${rows[1][2]}</span>`)}
           ${rows.slice(2).map(([k, v], i) => row(i + 2, html`<span class="arc-season-k">${k}</span>${v}`))}
         </p>`;
-    if (day === U.todayKey()) return seasonDoor(day, s, rows, main);
+    if (day <= U.todayKey()) return seasonDoor(day, s, rows, main);   // 過ぎた日も扉（11月29日・利用者）
     const card = node(html`
       <section class="card arc-season" data-day="${day}">
         ${S().seasonArt === false ? "" : html`<button type="button" class="arc-season-art" aria-label="候の絵を大きく"></button>`}
@@ -2131,7 +2132,7 @@
     return card;
   }
 
-  /** 章の扉（構4b・README 8）：今日の候の札を大きく。絵を地に、候の名は縦書きの明朝（モダンは横組み）・読み・節気と期間。
+  /** 章の扉（構4b・README 8）：今日と過ぎた日の候の札を大きく。絵を地に、候の名は縦書きの明朝（モダンは横組み）・読み・節気と期間。
       押すと季節のひとこと（候の札の行）が開く・閉じる。変わり目の日は開いたまま（一拍が見えるように）。 */
   function seasonDoor(day, s, rows, main) {
     const open = rows.some((_, i) => seasonTurn(day, i));
@@ -2202,7 +2203,7 @@
         <div class="arc-desk-row">
           <button type="button" class="arc-desk-write js-desk-write">${icon("edit")}<span>いまのことを一行から</span></button>
           <button type="button" class="arc-desk-ic js-desk-think" aria-label="考える">${icon("thought")}</button>
-          <button type="button" class="arc-desk-ic js-desk-copy" aria-label="今日の日記をコピー">${icon("copy")}</button>
+          <button type="button" class="arc-desk-ic js-desk-copy" aria-label="${day === U.todayKey() ? "今日" : "この日"}の日記をコピー">${icon("copy")}</button>
         </div>
       </section>
     `);
@@ -2234,12 +2235,15 @@
     const el = node(html`<div class="day-slide m-in"></div>`);
     /* 二段の器（R6）：電話は一列（候の札 → 書く口 → Daily Log → いまごろ）、中身 768px からは左に書く口と Daily Log、
        右に候の札といまごろ（CSS の grid。紙を払う幅は変えない）。 */
-    /* 今日（一日ぶん）は章の扉・棚・いまごろだけ（構4b）。今日の頁（「いま」の線と筆・これから・今日の問い）は席3 の今日の面。 */
-    const front = day === U.todayKey() && oneDayLog();
+    /* 今日（一日ぶん）は章の扉・机・棚・いまごろだけ（構4b）。今日の頁（「いま」の線と筆・これから）は席3 の今日の面。
+       過ぎた日も同じ形で、机の下にその日の Daily Log（直す・今日の一枚・⋯の紙はここ）。今日の問いは今日だけ（thinkHome）。
+       11月29日・利用者。先の日は今までの形。 */
+    const front = day <= U.todayKey() && oneDayLog(), past = front && day < U.todayKey();
     const season = seasonCard(day);
     if (season) el.append(season);
-    if (front) { el.classList.add("is-front"); el.append(todayDesk(day), shelfOf(day)); }
-    else { const main = node(html`<div class="day-main"></div>`); main.append(dailyLog(ym, day)); el.append(main); }
+    const log = () => { const main = node(html`<div class="day-main"></div>`); main.append(dailyLog(ym, day)); return main; };
+    if (front) { el.classList.add("is-front"); el.append(todayDesk(day)); if (past) { el.classList.add("is-past"); el.append(log()); } el.append(shelfOf(day)); }
+    else el.append(log());
     const then = imaCard(day);
     if (then) el.append(then);
     /* 今日で右の段（いまごろ）が無いときは一列（広い幅で右半分が空いていた。2026年11月25日の点検24）。 */

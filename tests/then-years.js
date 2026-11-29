@@ -5,6 +5,7 @@
    - 年々のつまみ：読む関数（KN.dayPage.yearTabs）だけ。席1 の今日は扉・棚・いまごろだけで、つまみは出さない（構4b の二つめ）。
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。
+   - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
    - 日記の鍵のあいだ：つまみもいまごろも組まない（DOM に本文が残らない）。
    - reconcile：鍵の無い保存は quiet が空（移行なし）。前に付いた印は効かない・データは残る。
@@ -85,13 +86,27 @@ const FORBIDDEN = [
   t.check("daily の禁止語に当たらない", !hits.length, hits.join(","));
   t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html));
 
-  /* いまごろの頁を押す → その日の頁（席1）。過ぎた日の紙にはいまごろを出さない。 */
+  /* いまごろの頁を押す → その日の頁（席1）。過ぎた日も今日と同じ形（扉 → 机 → Daily Log → 棚、いまごろ）。問いは今日だけ（11月29日）。 */
   await page.click("#screen-archive .ima-page[data-day='2024-09-29']");
   await page.waitForTimeout(500);
   const rowText = await page.evaluate(() => (document.querySelector("#screen-archive .arc-log") || {}).innerText || "");
   t.check("いまごろの頁を押すと、その日の頁へ", rowText.includes("試験の一行（その一）"), rowText.slice(0, 60));
-  t.check("過ぎた日の紙には、いまごろを出さない",
-    await page.evaluate(() => !document.querySelector("#screen-archive .arc-then")));
+  const past = await page.evaluate(() => {
+    const s = document.querySelector("#screen-archive .day-slide");
+    return { kids: [...s.children].map((e) => ["arc-door", "arc-desk", "day-main", "arc-shelf", "arc-then"].find((k) => e.classList.contains(k)) || e.className),
+      ask: !!s.querySelector(".think-today"), anyIn: !!s.querySelector(".arc-shelf .arc-any") };
+  });
+  t.check("過ぎた日も 扉 → 机 → Daily Log → 棚 → いまごろ・問いは出さない・どこかの一日は棚の端",
+    past.kids.join() === "arc-door,arc-desk,day-main,arc-shelf,arc-then" && !past.ask && past.anyIn, JSON.stringify(past));
+  c = await card();
+  t.check("過ぎた日のいまごろ：その日が頭、あとは新しい年から（後の年も今日まで）",
+    JSON.stringify(c.years) === JSON.stringify(["2024", "2025", "2022"]), c.years.join(","));
+  await page.click("#screen-archive .ima-page[data-day='2024-09-29']");
+  await page.waitForTimeout(500);
+  const read = await page.evaluate(() => ((document.querySelector(".sheet.is-open .arc-read") || {}).innerText || ""));
+  t.check("頭の一行を押すと、その日の全文を読む紙", read.includes("試験の一行（その一）"), read.slice(0, 40));
+  await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-ok").forEach((b) => b.click()));
+  await page.waitForTimeout(400);
   await page.evaluate(() => { KN.store.setQuietDay("2023-09-29", true); KN.store.setQuietDay("2024-09-29", true); });
   await page.evaluate(() => { KN.util.dayShare.set("2026-09-28"); KN.util.dayShare.set(KN.util.todayKey()); KN.app.showScreen("archive"); });
   await page.waitForTimeout(400);
