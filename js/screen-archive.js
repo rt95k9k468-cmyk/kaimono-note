@@ -633,8 +633,7 @@
     if (!showYears(day, true) || !KN.dayPage || !KN.season) return null;
     const kouOf = (d) => { const r = KN.season.of(d); return r ? r.k : null; };
     const once = (list) => [...new Set(list.filter(Boolean))];
-    /* 各年の「同じ月日」の一日だけ。新しい年から（この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。
-       過ぎた日の頁は、そのあとの年も今日まで（11月29日・利用者「過ぎた日も今日と同じ形で、いまごろも見たい」）。 */
+    /* 各年の「同じ月日」の一日だけ。新しい年から（この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。後の年は今日まで。 */
     const sameDays = KN.dayPage.kouYears(day, kouOf, U.todayKey()).filter((g) => g.same).map((g) => ({ year: Number(g.same.slice(0, 4)), same: g.same })).reverse();
     if (!go) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
     const years = sameDays.map((g) => {
@@ -703,17 +702,6 @@
     return sec;
   }
   const facing = (day) => ({ years: yearsCard(day), ima: imaCard(day, goHere) });
-
-  /* 「◯月の積み上がり」の一行は、ここにありました。
-
-     消したのは要らないからではなく、**同じものを二度出していた**からです。
-     あの行は 読書2・学習1・種1・達成1・変化1 と並べ、その下の絞り込みの札は
-     すべて・読書・学習・種・達成・変化 と並んでいました。同じ五つの、数える
-     ほうと押すほうです。数を札のほうへ入れて、行そのものを畳みました。
-
-     言葉も一つ減ります。「積み上がり」と「積み上げ」が縦に並んでいて、
-     別のものを指しているのに一字しか違いませんでした。残るのは「積み上げ」
-     だけです。 */
 
   /* ================================================================
      ③ Daily Log — その日あったこと・したこと
@@ -2116,20 +2104,13 @@
           ${row(1, html`<span class="arc-season-k">${rows[1][0]}</span><b class="arc-season-name">${s.kou}</b><span class="arc-season-yomi">${s.kouYomi}</span><span class="arc-season-span">${rows[1][2]}</span>`)}
           ${rows.slice(2).map(([k, v], i) => row(i + 2, html`<span class="arc-season-k">${k}</span>${v}`))}
         </p>`;
-    if (day <= U.todayKey()) return seasonDoor(day, s, rows, main);   // 過ぎた日も扉（11月29日・利用者）
-    const card = node(html`
+    if (day <= U.todayKey()) return seasonDoor(day, s, rows, main);   // 先の日だけ小さな札（見るだけ）
+    return node(html`
       <section class="card arc-season" data-day="${day}">
-        ${S().seasonArt === false ? "" : html`<button type="button" class="arc-season-art" aria-label="候の絵を大きく"></button>`}
+        ${S().seasonArt === false ? "" : html`<span class="arc-season-art"></span>`}
         ${main}
       </section>
     `);
-    /* 額の絵を押すと、額から全面へ膨らむ（日の一枚と同じ紙。RM） */
-    const art = card.querySelector(".arc-season-art");
-    if (art) art.addEventListener("click", () => {
-      const u = /url\(["']?([^"')]+)/.exec(getComputedStyle(art).backgroundImage);
-      if (u && KN.dayPhoto) KN.dayPhoto.show(u[1], art, `${s.kou}の絵`);
-    });
-    return card;
   }
 
   /** 章の扉（構4b・README 8）：今日と過ぎた日の候の札を大きく。絵を地に、候の名は縦書きの明朝（モダンは横組み）・読み・節気と期間。
@@ -2235,9 +2216,7 @@
     const el = node(html`<div class="day-slide m-in"></div>`);
     /* 二段の器（R6）：電話は一列（候の札 → 書く口 → Daily Log → いまごろ）、中身 768px からは左に書く口と Daily Log、
        右に候の札といまごろ（CSS の grid。紙を払う幅は変えない）。 */
-    /* 今日（一日ぶん）は章の扉・机・棚・いまごろだけ（構4b）。今日の頁（「いま」の線と筆・これから）は席3 の今日の面。
-       過ぎた日も同じ形で、机の下にその日の Daily Log（直す・今日の一枚・⋯の紙はここ）。今日の問いは今日だけ（thinkHome）。
-       11月29日・利用者。先の日は今までの形。 */
+    /* 今日（一日ぶん）は扉・机・棚・いまごろ（構4b）。過ぎた日も同じ形で、机の下に Daily Log（docs/daily.md「章の扉・棚」）。 */
     const front = day <= U.todayKey() && oneDayLog(), past = front && day < U.todayKey();
     const season = seasonCard(day);
     if (season) el.append(season);
