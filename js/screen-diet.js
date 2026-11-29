@@ -4730,6 +4730,9 @@ distance=6.0km</pre>
        ません（開いていない画面にも届くように移しました）。ここで呼ぶのは、
        開いたその瞬間の一度ぶんです。 */
     KN.healthRelay.pullNow();
+    /* 中継所を設定してあれば、クリップボードは覗きません（iOSが毎回
+       「ペースト」のふきだしを出すため）。手で貼る取り込みは残ります。 */
+    if (KN.healthRelay.configured()) return;
     if (st.clipboardBlocked) return;
     const state = KN.healthSync.clipboardState();
     if (!state.api) return;
