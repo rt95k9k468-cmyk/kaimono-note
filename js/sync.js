@@ -30,6 +30,7 @@
   const BATCH_CHARS = 3000000;    // 一回の送りの字数（部屋は 4MB まで）
   const STALE = 3 * 86400000;     // 送れないままこれだけ経ったら歯車の点
   const CALL_WAIT = 30000;
+  const HELD = 7 * 86400000;      // 品物の無い一件を持ち越してこれだけ経ったら歯車の点
 
   /* 棚：送るもの／この端末だけのもの。**記録に新しい欄を足したら、どちらかに書く**（tests/sync-device.js が
      見張る）。archive・diet は入れ物で、中の欄ごとに決める。設定は送らない（中継所の URL・鍵は特に）。 */
@@ -48,6 +49,7 @@
   let meta = {};
   let base = new Map();           // k → { k, ver, json|null }
   let out = new Map();            // k → { k, shelf, key, op, base, json|null, tried, sure, bad }
+  const fresh = new Map();        // k → write() が IDB へ書きかけの数（load が記憶の out を置き換えるときに残す）
   let view = new Map();           // shelf → Map key → json（base に送り待ちを重ねたもの。生きているものだけ）
   const shown = new Map();        // shelf → 前に比べた棚の字（同じなら一件ずつは見ない）
   let keys = null;
@@ -108,7 +110,9 @@
     meta = {};
     got.meta.forEach((r) => { meta[r.k] = r.v; });
     base = new Map(got.base.map((r) => [r.k, r]));
+    const mine = out;
     out = new Map(got.out.map((r) => [r.k, r]));
+    fresh.forEach((_, k) => { if (mine.has(k)) out.set(k, mine.get(k)); });   // IDB へ書きかけの直し（write）は古い写しで置き換えない
     view = new Map();
     base.forEach((r) => { if (r.json !== null) viewSet(r.k, r.json); });
     out.forEach((e) => viewSet(e.k, e.json));
@@ -295,6 +299,7 @@
   async function compare() {
     if (!settled()) return false;
     const cur = shelvesOf(store.get());
+    if (takes().size || view.has("take")) cur.set("take", new Map([["_", [...takes()]]]));   // 取りこむ印（写しの端末は見えたときだけ書く）
     const puts = [], dels = [], texts = new Map();
     const rep = store.replaced();
     if (replaced === null) replaced = rep;
@@ -313,7 +318,7 @@
     if (!puts.length && !dels.length) { texts.forEach((t, n) => shown.set(n, t)); replaced = rep; return true; }
 
     const ok = allow;
-    if (ok !== "room") allow = null;
+    if (ok !== "room" && ok !== "held") allow = null;
     if (!meta.firstDone) {
       if (ok !== "first") return hold({ kind: "first", n: puts.length });
     } else {
@@ -388,7 +393,7 @@
   async function push() {
     if (!meta.token || meta.trouble || !out.size || !(await ensureKey(!reader))) return;
     for (let guard = 0; guard < 200; guard++) {
-      const open = takes(), ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base && open.has(e.shelf)));
+      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base));
       if (!ready.length) return;
       /* 訊いて決めた消し（sure）は、それだけで一回に（部屋は sure を消しの数ちょうどで受ける）。 */
       const sures = ready.filter((e) => e.sure);
@@ -429,7 +434,8 @@
     }
   }
   /** 返事を当てる。受け取った → 前に合わせた中身へ（送るあいだに直した分は続けて）。版が違った → 写しの端末は部屋の版と三方で、
-      取りこむ棚なら取りこんでから三方で（wait）、ほかの棚は書くのはこの一台なので、今の版の上に送り直す。 */
+      取りこめる棚は取りこんでから三方で（wait。取りこまないあいだも上書きせず点で訊く＝over）、ほかの棚は書くのはこの一台なので、
+      今の版の上に送り直す。 */
   async function took(batch, results) {
     const byOp = new Map(results.map((r) => [r.op, r]));
     const done = [], redo = [];
@@ -451,7 +457,7 @@
           if (r.cur.body) { try { d = (await unseal(r.cur.body, c.shelf, c.item)).d; } catch (_) { continue; } }
           const p = (x) => (x == null ? null : JSON.parse(x)), v = merge3(p(e.from), p(e.json), d);
           fix(e, c, r.cur.ver, d === null ? null : canon(d), v === null ? null : canon(v));
-        } else if (takes().has(e.shelf)) {
+        } else if (TAKE.has(e.shelf)) {
           Object.assign(e, { wait: r.cur.ver, op: newOp(), tried: false });
           redo.push(e);
           again = true;
@@ -482,7 +488,8 @@
 
   /* ---------------- 取りこむ（段4。iPhone） ----------------
      開けた棚（meta.take。既定は無い）の、ほかの端末の版を merge3(元, 今, 部屋) で記録へ。受け箱と同じ時だけ・先に控え・
-     20件か1/5（5件より多い）を越えて変わるなら訊く。無い品物を指す一件は持ち越す（held）。送りの 409 は取りこんでから（wait）。 */
+     20件か1/5（5件より多い）を越えて変わるなら訊く。無い品物を指す一件は持ち越す（held。7日で点、「捨てる」で iPhone の版へ）。
+     同じ品物の未チェックは一つに寄せる（受け箱の putItem と同じ。足さずに置けば、比べが部屋の一件を消す）。送りの 409 は取りこんでから（wait）。 */
   const TAKE = new Set(["items"]);
   const takes = () => new Set((meta.take || []).filter((x) => TAKE.has(x)));
   function putRec(s, shelf, key, v) {
@@ -490,13 +497,18 @@
     if (v === null) { if (i >= 0) l.splice(i, 1); } else if (i >= 0) l[i] = v; else l.unshift(v);
   }
   const busy = () => !!(KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen() > 0);
-  function plan(s, recs) {
+  function plan(s, recs, drop) {
     const cur = shelvesOf(s), prods = new Set((s.products || []).map((p) => p.id)), res = [], held = [];
+    const un = new Set((s.items || []).filter((i) => !i.checked).map((i) => i.productId));
     for (const r of recs) {
       const b = base.get(r.k), [shelf, key] = splitK(r.k), mine = (cur.get(shelf) || new Map()).get(key);
-      const v = merge3(b && b.json !== null ? JSON.parse(b.json) : null, mine === undefined ? null : mine, r.d);
-      if (v && v.productId != null && !prods.has(v.productId)) held.push(r.x);
-      else res.push({ ...r, shelf, key, v, json: v === null ? null : canon(v), was: mine === undefined ? null : canon(mine) });
+      let v = merge3(b && b.json !== null ? JSON.parse(b.json) : null, mine === undefined ? null : mine, r.d);
+      if (v && v.productId != null && !prods.has(v.productId)) {
+        if (!drop) { held.push(r.x); continue; }
+        v = mine === undefined ? null : mine;
+      }
+      if (v && mine === undefined && !v.checked) { if (un.has(v.productId)) v = null; else un.add(v.productId); }
+      res.push({ ...r, shelf, key, v, json: v === null ? null : canon(v), was: mine === undefined ? null : canon(mine) });
     }
     return { res, held, n: res.filter((c) => c.json !== c.was).length };
   }
@@ -533,9 +545,9 @@
       const b = k && base.get(k);
       if (k && !(b && b.ver >= x.ver)) recs.push({ k, x, d, room: d === null ? null : canon(d) });
     }
-    let p = plan(store.get(), recs);
-    const ok = allow === "room";
-    if (ok) allow = null;
+    const ok = allow === "room", drop = allow === "held";
+    if (ok || drop) allow = null;
+    let p = plan(store.get(), recs, drop);
     if (p.n) {
       let live = 0;
       open.forEach((x) => { live += (store.get()[x] || []).length; });
@@ -545,7 +557,7 @@
         if (r !== "taken" && r !== "same") return true;
       }
       if (busy() || !settled()) { soon(15000); return true; }
-      p = plan(store.get(), recs);
+      p = plan(store.get(), recs, drop);
       store.update((s) => p.res.forEach((c) => { if (c.json !== c.was) putRec(s, c.shelf, c.key, c.v); }));
       if (store.saveNow() === false) return true;
     }
@@ -576,21 +588,26 @@
 
   /* ---------------- 書く（段4の③。写しの端末） ----------------
      開けた棚（meta.write。既定は無い）の直しを、受け箱の依頼の代わりに一件ずつ送り待ちへ（from＝そのときの部屋の版）。
-     写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。 */
-  const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x)
-    && !!(KN.replica && KN.replica.from().want);
+     写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。
+     iPhone の取りこむ印が見えて、部屋を見せているときだけ（印が消えれば依頼に作り直す）。見えている版は部屋より古いことがある（紙のあいだに読んだ・受け箱の依頼を重ねた）ので、触れた欄だけを動かす。 */
+  const MARK = "take\n_", marks = () => JSON.parse((base.get(MARK) || {}).json || "[]");   // iPhone が取りこむ棚
+  const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x) && marks().includes(x)
+    && !!(KN.replica && KN.replica.from().room);
   /** js/desk-inbox.js の edit から：前と後の items を一件ずつ。 */
   function write(b, a) {
     const m = (l) => new Map((l || []).map((x) => ["items\nid:" + x.id, canon(x)]));
-    const was = m(b), now = m(a), es = [];
+    const was = m(b), now = m(a), es = [], p = (x) => (x == null ? null : JSON.parse(x)), g = (mp, k) => (mp.has(k) ? mp.get(k) : null);
     for (const k of new Set([...was.keys(), ...now.keys()])) {
-      const j = now.has(k) ? now.get(k) : null, bb = base.get(k);
-      if (j === (was.has(k) ? was.get(k) : null)) continue;
-      const e = out.get(k) || { k, shelf: "items", key: k.slice(6), op: newOp(), base: bb ? bb.ver : 0, from: bb && bb.json !== null ? canon(JSON.parse(bb.json)) : null, tried: false };
+      const bb = base.get(k), bj = bb && bb.json !== null ? canon(p(bb.json)) : null, cur = out.has(k) ? out.get(k).json : bj;
+      const v = merge3(p(g(was, k)), p(cur), p(g(now, k))), j = v === null ? null : canon(v);   // 触れた欄は後の値、ほかは部屋（送り待ち）の値
+      if (j === cur) continue;
+      const e = out.get(k) || { k, shelf: "items", key: k.slice(6), op: newOp(), base: bb ? bb.ver : 0, from: bj, tried: false };
       Object.assign(e, { json: j, at: Date.now() });
       out.set(k, e); es.push(e);
     }
-    run(["out"], "readwrite", (t) => es.forEach((e) => t.objectStore("out").put(e))).catch(() => {});
+    es.forEach((e) => fresh.set(e.k, (fresh.get(e.k) || 0) + 1));
+    run(["out"], "readwrite", (t) => es.forEach((e) => t.objectStore("out").put(e))).catch(() => {})
+      .then(() => es.forEach((e) => { const n = fresh.get(e.k) - 1; if (n > 0) fresh.set(e.k, n); else fresh.delete(e.k); }));
     if (KN.replica) KN.replica.redraw();
     soon(0);
   }
@@ -599,23 +616,25 @@
   }
   async function writeTo(list) {
     while (running) await new Promise((r) => setTimeout(r, 30));
-    const next = (list || []).filter((x) => TAKE.has(x)), es = [...out.values()].filter((e) => !next.includes(e.shelf)), was = meta.write;
-    const a = JSON.parse(JSON.stringify(store.get())), b = JSON.parse(JSON.stringify(a)), p = (x) => (x == null ? null : JSON.parse(x));
-    es.forEach((e) => { putRec(a, "items", e.key, p(e.json)); putRec(b, "items", e.key, p(e.from)); });
-    meta.write = next;
-    if (es.length && canon(a.items) !== canon(b.items) && !(KN.deskInbox && KN.deskInbox.edit(b, a))) { meta.write = was; return false; }
-    es.forEach((e) => out.delete(e.k));
-    await run(["out", "meta"], "readwrite", (t) => { es.forEach((e) => t.objectStore("out").delete(e.k)); t.objectStore("meta").put({ k: "write", v: next }); });
-    if (KN.replica) KN.replica.redraw();
-    tell();
-    return true;
+    return lockRead(async () => {
+      const next = (list || []).filter((x) => TAKE.has(x)), es = [...out.values()].filter((e) => !next.includes(e.shelf)), was = meta.write;
+      const a = JSON.parse(JSON.stringify(store.get())), b = JSON.parse(JSON.stringify(a)), p = (x) => (x == null ? null : JSON.parse(x));
+      es.forEach((e) => { putRec(a, "items", e.key, p(e.json)); putRec(b, "items", e.key, p(e.from)); });
+      meta.write = next;
+      if (es.length && canon(a.items) !== canon(b.items) && !(KN.deskInbox && KN.deskInbox.edit(b, a))) { meta.write = was; return false; }
+      es.forEach((e) => out.delete(e.k));
+      await run(["out", "meta"], "readwrite", (t) => { es.forEach((e) => t.objectStore("out").delete(e.k)); t.objectStore("meta").put({ k: "write", v: next }); });
+      if (KN.replica) KN.replica.redraw();
+      tell();
+      return true;
+    });
   }
 
   /* ---------------- 照らす（一日に一度） ---------------- */
 
   async function check() {
     const day = KN.util.todayKey();
-    if (!meta.firstDone || out.size || meta.checkDay === day || meta.trouble) return;
+    if (!meta.firstDone || meta.checkDay === day || meta.trouble) return;
     await ensureKey();
     const room = new Map();
     let since = 0;
@@ -628,6 +647,9 @@
       if (!r.body.more) break;
       since = r.body.next;
     }
+    /* 送り待ちの鍵・持ち越した一件は数えない（届くまで部屋と違って当たり前。待ちが永くても照らす）。 */
+    const skip = new Set((meta.held || []).map((x) => x.shelf + "." + x.item));
+    for (const e of out.values()) skip.add((await nameOf(e.shelf, e.key)).join("."));
     let miss = 0, n = 0;
     const live = [];
     for (const b of base.values()) {
@@ -635,6 +657,7 @@
       const [sh, ih] = await nameOf(shelf, key);
       const x = room.get(sh + "." + ih);
       room.delete(sh + "." + ih);
+      if (skip.has(sh + "." + ih)) continue;
       n++;
       if (!x || x.ver !== b.ver || !!x.del !== (b.json === null)) miss++;
       else if (b.json !== null) live.push([b, x, sh, ih, shelf, key]);
@@ -645,9 +668,10 @@
       const [b, x, sh, ih, shelf, key] = live[Math.floor(Math.random() * live.length)];
       try {
         const o = await unseal(x.body, sh, ih);
-        body = o.s === shelf && o.i === key && JSON.stringify(o.d) === b.json;
+        body = o.s === shelf && o.i === key && canon(o.d) === b.json;   // 欄の順はほかの端末で違ってよい
       } catch (_) { body = false; }
     }
+    skip.forEach((h) => room.delete(h));
     const row = { day, n, miss, extra: room.size, body };
     await putMeta({ checkDay: day, checks: (meta.checks || []).concat([row]).slice(-30) });
     tell();
@@ -664,7 +688,7 @@
     if (running) { again = true; return; }
     running = true;
     try {
-      if (reader) await push();
+      if (reader) await lockRead(push);   // 読む（load）と重ねない：返事が古い入れ物に当たる
       else if ((await keyOut(), await take()) && await compare()) {
         await push();
         await check();
@@ -718,7 +742,7 @@
     ? navigator.locks.request("kaimono-note-sync-read", fn) : fn());
   async function read(ref) {
     if (phase !== "on" || !reader || !meta.token || meta.trouble) return { why: "off" };
-    return lockRead(async () => {
+    const res = await lockRead(async () => {
       await load();   // ほかの窓が進めた分
       if (meta.trouble) return { why: "off" };
       try { if (!(await ensureKey(false))) return { why: "key" }; } catch (_) { return { why: "key" }; }
@@ -760,11 +784,14 @@
         put.forEach((b) => { if (b.json === null) base.delete(b.k); else base.set(b.k, b); });
         Object.assign(meta, { seq: since, n, readRoom: room, readAt: Date.now() });
       }
-      const live = [...base.values()].filter((b) => b.json !== null);
+      const live = [...base.values()].filter((b) => b.json !== null && b.k !== MARK);
       if (!live.length) return { why: "empty" };
       tell();
       return { state: stateOf(live, ref), seq: since };
     });
+    const w = (meta.write || []).filter((x) => marks().includes(x));   // iPhone が取りこみを切った：送り待ちを依頼へ
+    if (w.length < (meta.write || []).length) await writeTo(w).catch(() => false);
+    return res;
   }
   /** 作り直された部屋：読んだ覚えを捨てる（次は頭から読む）。 */
   async function forget() {
@@ -880,6 +907,8 @@
     if (r.status !== 200 || !r.body.code) throw new Error("合言葉を出せませんでした");
     return r.body.code;
   }
+  /** 品物の無い一件（held）を捨てて iPhone の版へ（歯車の点から）。 */
+  function drop() { allow = "held"; soon(0); }
   /** 訊いたことに「送る」。最初の中身・丸ごと・消しすぎ。 */
   async function go() {
     if (!ask) return;
@@ -896,8 +925,10 @@
     shown.clear();
     soon(0);
   }
-  /** この端末を切る（部屋からも外してみる）。鍵の元は残す（Dropbox と同じ鍵のまま、つなぎ直せる）。 */
+  /** この端末を切る（部屋からも外してみる）。鍵の元は残す（Dropbox と同じ鍵のまま、つなぎ直せる）。
+      写しの端末の送り待ちは直しの唯一の写し：依頼に作り直してから（作れなければ切らずに false）。 */
   async function leave() {
+    if (reader && out.size && !(await writeTo([]))) return false;
     watch(null);
     if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
     await run(["meta", "base", "out"], "readwrite", (t) => {
@@ -911,12 +942,15 @@
     shown.clear();
     ask = null;
     tell();
+    return true;
   }
 
-  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・送れないまま stale・照らしてずれ far。 */
+  /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・ほかの端末の版を待つ over・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
   function trouble() {
     if (phase !== "on" || !meta.token) return null;
     if (meta.trouble) return meta.trouble;
+    if ([...out.values()].some((e) => e.wait > e.base && !takes().has(e.shelf))) return "over";
+    if ((meta.held || []).some((x) => Date.now() - x.at > HELD)) return "held";
     if (meta.failSince && Date.now() - meta.failSince > STALE) return "stale";
     const last = (meta.checks || [])[(meta.checks || []).length - 1];
     if (last && (last.miss || last.extra || last.body === false)) return "far";
@@ -928,14 +962,14 @@
     return {
       phase, reader, joined: !!meta.token, seq: meta.seq || 0, lock: lockHeld, ask, trouble: trouble(), out: out.size, bad: [...out.values()].filter((e) => e.bad).length,
       live, sentAt: meta.sentAt || 0, checks: (meta.checks || []).slice(), keyOut: !!meta.keyOut, firstDone: !!meta.firstDone,
-      redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(),
+      redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(), writable: marks(),
     };
   }
   function tell() { listeners.forEach((fn) => { try { fn(); } catch (_) { /* 聞き手の失敗は回すほうへ持ちこまない */ } }); }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   KN.sync = {
-    start, status, trouble, onChange, setupCode, join, go, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, SCHEMA,
+    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
     shelvesOf, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: async () => {
       clearTimeout(timer);

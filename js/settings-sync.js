@@ -30,7 +30,11 @@
   };
   const TROUBLE = {
     who: "部屋から切られています", old: "アプリが部屋より古い版です", key: "鍵が Dropbox と合いません",
-    stale: "部屋へ送れていません", far: "部屋とずれています",
+    stale: "部屋へ送れていません", far: "部屋とずれています", over: "部屋にほかの端末の直し", held: "品物の無い直し",
+  };
+  const FIX = {
+    over: () => KN.ui.confirm({ title: "部屋から取りこむ", message: "", okLabel: "取りこむ" }).then((ok) => ok && KN.sync.takeFrom(["items"])),
+    held: () => KN.ui.confirm({ title: "品物の無い直しを捨てる", message: "", okLabel: "捨てる", danger: true }).then((ok) => ok && KN.sync.drop()),
   };
 
   function syncValue() {
@@ -72,7 +76,7 @@
       ];
     }
     const rows = [];
-    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => {} })));
+    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (st.ask) {
       rows.push(card(navRow({
         ico: st.ask.kind === "room" ? "download" : "upload", tint: TINT.data, title: ASK[st.ask.kind](st.ask.n), act: true,
@@ -128,9 +132,9 @@
       ];
     }
     const rows = [];
-    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => {} })));
+    if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (rep) rows.push(card(switchRow({ title: "部屋から読む", on: rep.from().want, onTap: (v) => rep.setFrom(v).then(render, render) })));
-    if (rep && rep.from().want) {
+    if (rep && rep.from().want && (st.writable.includes("items") || st.write.includes("items"))) {
       rows.push(card(switchRow({
         title: "買うものを部屋へ書く", on: st.write.includes("items"),
         onTap: (v) => sync.writeTo(v ? ["items"] : []).then((ok) => { if (!ok) KN.ui.toast("いまは切れません"); }).then(render, render),
@@ -139,7 +143,7 @@
     rows.push(card(dangerRow({
       ico: "trash", title: "この端末を切る",
       onTap: () => KN.ui.confirm({ title: "この端末を切る", message: "", okLabel: "切る", danger: true })
-        .then((ok) => { if (ok) (rep ? rep.setFrom(false) : Promise.resolve()).then(() => sync.leave()).then(render); }),
+        .then((ok) => { if (ok) sync.leave().then((r) => (r ? rep && rep.setFrom(false) : KN.ui.toast("いまは切れません"))).then(render, render); }),
     })));
     return rows;
   }

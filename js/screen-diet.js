@@ -243,18 +243,8 @@
        指を置いた時点（pointerdown、下の wireKeyboardScroll）の位置を
        覚えておき、ここで一度そこへ戻してから、こちらの計算だけを
        乗せます——動くのはこちらの分だけになります。 */
-    /* ブラウザ自身のスクロールを**巻き戻しません**。
-       ここにはかつて `root.scrollTop = kbScrollBase` がありました。こちらの
-       計算を「必要最小限」に保つための巻き戻しでしたが、画面の上では
-
-         ブラウザが欄を見せようと動かす → こちらが元に戻す → こちらが動かし直す
-
-       の三手が続けて起き、「一度上に動いてから戻ってくる」に見えます。
-       （二度指摘されたのはこれです。）
-
-       巻き戻しは要りません。nudgeIntoView は欄の**いまの位置**を測って
-       足りないぶんだけ動かすので、ブラウザが先に動かしていれば、その状態から
-       測って「もう見えている」と判断するだけです。動きは一度で済みます。 */
+    /* ブラウザのスクロールは巻き戻さない（巻き戻すと「上に動いてから戻る」三手に見えた）。nudgeIntoView は
+       欄のいまの位置から足りないぶんだけ動かすので、動きは一度で済む。 */
     if (kbScrollBase == null) kbScrollBase = sheetEl().scrollTop;
     kbField = field;
     kbTarget = null;
@@ -289,15 +279,7 @@
         const active = document.activeElement;
         const stillTyping = active && root.contains(active) && active.matches("input, textarea, select");
         if (stillTyping) return;
-        /* **動いたぶんは、誰が動かしたのであれ戻します。**
-
-           ここは長らく「こちらが動かしたときだけ」でした。ところが実際に
-           動かしているのはたいていブラウザのほうで（欄に触れた時点で自分で
-           送ります）、こちらは何もしていない。結果、打ち終えて閉じても
-           画面は送られたままで、見ていた場所は自分で探し直しでした。
-
-           誰が動かしたかは、その人には関係のない話です。触れる前に見て
-           いた場所へ、静かに戻します。 */
+        /* 動いたぶんは、誰が動かしたのであれ戻す（たいていブラウザが送っている）。触れる前に見ていた場所へ。 */
         /* 食事の枠をその場で書いたときだけは戻しません（2026年10月4日、利用者の声
            「キーボードで押し上げたら、しまっても動かないほうがいい」）。下がらない
            ように、縮んだぶんは紙の底に余白として残してあります（kbRoom）。 */
@@ -1065,33 +1047,16 @@
       .concat(ma7.map((m) => m.value), ma14.map((m) => m.value));
     let lo = Math.min(...values), hi = Math.max(...values);
 
-    /* ---- 目標線を枠に入れるかどうか ----
-
-       前は「6kg以内なら入れる」でした。その結果、七日の窓ではほとんど
-       いつも入っていました——七日の体重の振れ幅は 0.5kg ほどしかないので、
-       3kg先の目標を入れると、**枠の八割が誰も通らない空白**になり、記録の
-       ほうは天井に貼りついた一本の線になります。空白の広いグラフは、
-       描いていないのと大差ありません。
-
-       だから、決め方を「目標までの距離」ではなく「入れたら何倍になるか」に
-       変えます。いま見えている振れ幅の2.6倍までに収まるなら入れる。収まら
-       ないなら枠は記録に合わせ、目標は**枠の外にあると分かる形**——下の端
-       （または上の端）に、数と向きの矢印だけを置きます。消すのではなく、
-       「ここではないどこか下」と言う。
-
-       90日や1年の窓では振れ幅そのものが大きいので、目標はふつうに枠へ
-       入ります。長く見るほど目標が見えてくる、というのは理屈にも合います。 */
+    /* ---- 目標線を枠に入れるか ----
+       入れても枠がいまの振れ幅の2.6倍に収まるときだけ（距離で決めると、七日の窓は八割が空白になった）。
+       収まらなければ枠は記録に合わせ、目標は端に数と向きの矢印。長い窓ほど入る。 */
     const natRange = Math.max(0.6, hi - lo);
     let goalIn = false;
     if (goal != null) {
       const wLo = Math.min(lo, goal), wHi = Math.max(hi, goal);
       if (wHi - wLo <= natRange * 2.6) { lo = wLo; hi = wHi; goalIn = true; }
     }
-    /* 振れ幅が小さい週でも、枠にはこれだけの高さを持たせます。0.2kgの上下を
-       画面いっぱいに拡大すると、量りの誤差が山脈に見えるので。ただし前は
-       1.2kg取っていて、七日の窓（振れ幅0.4kgほど）では線が枠の5%まで
-       潰れていました。0.6kgなら、量りの誤差を誇張せずに、一週間の動きは
-       動きとして見えます。 */
+    /* 枠の高さは最低0.6kg（量りの誤差を山脈にせず、一週間の動きは潰さない）。 */
     if (hi - lo < 0.6) { const mid = (hi + lo) / 2; lo = mid - 0.3; hi = mid + 0.3; }
 
     const STEPS = [0.1, 0.2, 0.25, 0.5, 1, 1.5, 2, 2.5, 5, 10, 20, 25, 50];
@@ -1787,16 +1752,8 @@
 
   /* ---------------- からだ ---------------- */
 
-  /* 数の並びは、見るためだけのものにしません。取り込んだ値を直せず消せず、
-     今日より前の日にも触れないと、一度入った間違いがそのまま残ります。
-     どの枠を押しても、その日の記録の画面が開きます。 */
-  /* 絵は飾りではありません。数字だけが並ぶと、どれが何かは読むまで
-     分からず、探すたびに全部読み直すことになります。目は文字より先に絵を
-     拾うので、二度目からは絵で当たりを付けられます。
-
-     この並びは「からだの記録」を直す画面のもの——ヘルスケアから来る
-     六種類ぜんぶです。カードに出す四つとは別で、こちらは減らしません
-     （直せる場所が減ると、直せない値が生まれます）。 */
+  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
+     （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
     /* 欄の字（8432・6.1・62）は本物の値に見えたので外した（点検18。睡眠だけ形の「--:--」）。 */
     { type: "steps",         label: "歩数",       unit: "歩",   ico: "steps" },
@@ -1920,9 +1877,7 @@
     sec.querySelectorAll(".js-cell").forEach((c) => {
       c.addEventListener("click", () => {
         if (c.dataset.type === "drink") { openDrinkSheet(card.day); return; }
-        // 総消費はそれ自体の欄が無いので、内わけの片方に降ろします。
-        const t = c.dataset.type === "burned" ? "activeEnergy" : c.dataset.type;
-        openBodySheet(card.day, t);
+        openBodySheet(card.day, c.dataset.type);   // 歩数・総消費・睡眠それぞれの紙
       });
     });
     const f = sec.querySelector(".js-fresh");
@@ -1930,17 +1885,9 @@
     host.append(sec);
   }
 
-  /* ---------------- この数字は、何時時点か ----------------
-
-     いちばん困るのは「数時間前のままなのに気づかない」ことでした。画面は
-     数字を出すだけで、それが**いつの数字か**を言っていなかったので。
-
-     見るのは、その日の記録そのものが持っている取り込み時刻です
-     （`store.healthSeenAt`）。`diet.sync.lastAt` は「最後に何かが入った時刻」で、
-     昨日を開いていても今朝の時刻を出すので、ここでは使えません。
-
-     言うのは**今日のぶんだけ**。過ぎた日はもう新しくなりようがないので、
-     時刻を添えても読む人の判断は変わりません。 */
+  /* ---- この数字は何時時点か ----
+     その日の記録の取り込み時刻（`store.healthSeenAt`。`diet.sync.lastAt` は昨日を開いても今朝を出す）。
+     言うのは今日だけ（過ぎた日はもう新しくならない）。 */
 
   const BODY_TYPES = ["steps", "distance", "activeEnergy", "restingEnergy", "sleep"];
 
@@ -2302,19 +2249,69 @@
 
      一枚で、見る・直す・消す・別の日へ移る、を全部やります。別々の画面に
      割ると「昨日の歩数を直したい」がどこにあるのか分からなくなるので。 */
-  function openBodySheet(day0, focusType) {
+  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「今日のからだ」は六つの欄 ---- */
+  const BODY_KINDS = {
+    steps:  { title: "歩数",   ico: "steps", ink: "var(--c-m-steps)", rows: ["steps", "distance"] },
+    burned: { title: "総消費", ico: "flame", ink: "var(--c-m-burn)",  rows: ["activeEnergy", "restingEnergy", "heartRate"] },
+    sleep:  { title: "睡眠",   ico: "moon",  ink: "var(--c-m-sleep)", rows: ["sleep"] },
+  };
+  const SLEEP_LANES = [["awake", "覚醒"], ["rem", "レム"], ["core", "コア"], ["deep", "深い"]];
+
+  /** 紙の上の中身（何も無い日は ""）。 */
+  function bodySumHtml(kind, day) {
+    const esc = KN.util.escapeHtml, v = (t) => store.healthValue(day, t);
+    const at = day === U.todayKey() && store.healthSeenAt(day, BODY_KINDS[kind].rows), d = at && new Date(at);
+    const val = (x, unit) => `<b class="mono-num">${esc(x)}${unit ? `<small>${unit}</small>` : ""}</b>`;
+    const big = (x, unit, sub) => `<div class="bd-big">${val(x, unit)}${d ? `<span class="bd-at">${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点</span>` : ""}</div>`
+      + (sub ? `<div class="bd-sub mono-num">${sub}</div>` : "");
+    const kv = (label, x, unit) => `<div class="bd-kv"><span>${label}</span>${val(x, unit)}</div>`;
+    const lane = (k, label, track, x) => `<div class="bd-lane" data-k="${k}"><span>${label}</span><span class="bd-track">${track}</span>${val(x)}</div>`;
+    const bar = (a, w) => `<i style="--a:${a.toFixed(4)};--w:${w.toFixed(4)}"></i>`;
+    if (kind === "steps") {
+      const s = v("steps"), km = v("distance");
+      return (s != null ? big(n0(s), "歩") : "") + (km != null ? kv("歩行距離", (Math.round(km * 10) / 10).toFixed(1), "km") : "");
+    }
+    if (kind === "burned") {
+      const a = v("activeEnergy"), r = v("restingEnergy"), hr = v("heartRate"), tot = D.burnedOf(day), sum = (a || 0) + (r || 0);
+      const wk = store.healthOfDay(day, "workout").reduce((n, w) => n + (w.kcal > 0 ? w.kcal : 0), 0);
+      const parts = [["resting", "安静時", r], ["active", "アクティブ", a]].filter((p) => p[2] != null);
+      return (tot != null ? big(n0(tot), "kcal") : "")
+        + (parts.length ? `<div class="bd-lanes">${parts.map(([k, label, x]) => lane(k, label, bar(0, sum > 0 ? x / sum : 0), n0(x))).join("")}</div>` : "")
+        + (wk > 0 && (a != null || r != null) ? kv("ワークアウト", n0(wk), "kcal") : "") + (hr != null ? kv("心拍数", n0(hr), "bpm") : "");
+    }
+    const log = store.dayLog(day), st = log && log.sleepStages, min = v("sleep");
+    const asleep = min != null ? min : (st && st.asleepMin > 0 ? st.asleepMin : null);
+    if (asleep == null) return "";
+    const span = st && st.bedTime && st.wakeTime ? `${esc(st.bedTime)} – ${esc(st.wakeTime)}` : "";
+    const sub = [span, st && st.inBedMin > 0 ? `ベッド ${hmm(st.inBedMin)}` : ""].filter(Boolean).join("　");
+    if (!st || !SLEEP_LANES.some(([k]) => st[k] > 0)) return big(hmm(asleep), "", sub);
+    const flow = KN.sleepStages.flowRuns(st.flow), top = Math.max(...SLEEP_LANES.map(([k]) => st[k] || 0));
+    return big(hmm(asleep), "", sub) + `<div class="bd-lanes${flow ? " is-flow" : ""}">`
+      + SLEEP_LANES.map(([k, label]) => lane(k, label, flow ? flow.runs.filter((x) => x.stage === k)
+        .map((x) => bar(x.from / flow.total, x.len / flow.total)).join("") : bar(0, (st[k] || 0) / top), hmm(st[k] || 0))).join("")
+      + (flow && span ? `<div class="bd-axis mono-num"><span>${span.replace(" – ", "</span><span>")}</span></div>` : "") + "</div>";
+  }
+
+  function openBodySheet(day0, kind) {
     let day = day0 || U.todayKey();
+    const K = BODY_KINDS[kind] || null;
+    let editOpen = null;   // null：日ごとに（値の無い日は開く）
 
     const body = node(html`<div class="stack"><div class="js-inner"></div></div>`);
     /* 頭の絵の台はほかの記録の紙（体重・食事・お酒）と同じ形（前はこの紙だけ無かった。2026年11月25日の点検18）。 */
-    const hero = KN.ui.recHero({ ico: "steps", ink: "var(--c-m-steps)", title: "からだの記録" });
-    const h = KN.ui.sheet({ title: "からだの記録", hero, content: body });
+    const hero = KN.ui.recHero({ ico: K ? K.ico : "steps", ink: K ? K.ink : "var(--c-m-steps)", title: K ? K.title : "からだの記録" });
+    const h = KN.ui.sheet({ title: K ? K.title : "からだの記録", hero, content: body });
 
     function paint() {
       const inner = body.querySelector(".js-inner");
       inner.innerHTML = "";
       const workouts = store.healthOfDay(day, "workout");
       const isToday = day === U.todayKey();
+      const rows = K ? BODY_ROWS.filter((r) => K.rows.includes(r.type)) : BODY_ROWS;
+      const sum = K ? bodySumHtml(kind, day) : "";
+      const fold = !!(K && sum);
+      const open = !fold || (editOpen == null ? false : editOpen);
+      const showWork = !K || kind === "steps";
 
       const el = node(html`
         <div class="stack">
@@ -2325,8 +2322,18 @@
             ${isToday ? "" : html`<button class="btn btn-soft btn-sm js-today">今日へ</button>`}
           </div>
 
+          ${sum ? html`<div class="bd-sum" data-kind="${kind}" style="--mc:${K.ink}">${KN.util.raw(sum)}</div>` : ""}
+
+          ${showWork && K ? KN.util.raw(workHtml()) : ""}
+
+          ${fold ? html`
+            <button type="button" class="urge-more js-more${open ? " is-open" : ""}" aria-expanded="${String(open)}">
+              <span class="urge-more-t">${open ? "とじる" : "手で直す"}</span>
+              <span class="urge-more-c">${icon("chevron")}</span>
+            </button>` : ""}
+          <div class="stack js-edit" ${open ? "" : "hidden"}>
           <div class="diet-edit">
-            ${KN.util.raw(BODY_ROWS.map((r) => {
+            ${KN.util.raw(rows.map((r) => {
               const v = store.healthValue(day, r.type);
               const mine = isManual(day, r.type);
               const rec = store.healthOfDay(day, r.type)[0];
@@ -2346,24 +2353,27 @@
             }).join(""))}
           </div>
 
-          <div class="section-title">ワークアウト</div>
-          ${workouts.length ? html`
-            <div class="rows">
-              ${KN.util.raw(workouts.map((w) => `
-                <div class="row">
-                  <span class="row-main">
-                    <span class="row-title">${KN.util.escapeHtml(w.label || "ワークアウト")}</span>
-                    <span class="row-sub">${Math.round(w.value)}分${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${KN.util.escapeHtml(w.time)}` : ""}</span>
-                  </span>
-                  <button class="icon-btn js-wdel" data-id="${KN.util.escapeHtml(w.id)}" aria-label="消す">${icon("trash")}</button>
-                </div>`).join(""))}
-            </div>` : ""}
-          <button class="btn btn-soft btn-sm js-wadd">${icon("plus")}ワークアウトを記録</button>
+          ${showWork && !K ? KN.util.raw(workHtml()) : ""}
 
           <button class="btn btn-primary btn-block js-save">保存</button>
+          </div>
         </div>
       `);
       inner.append(el);
+
+      // 組み直さずに開け閉め（打ちかけを消さない）
+      const more = el.querySelector(".js-more");
+      const edit = el.querySelector(".js-edit");
+      if (more) more.addEventListener("click", () => {
+        editOpen = edit.hidden;
+        edit.hidden = !editOpen;
+        more.classList.toggle("is-open", editOpen);
+        more.setAttribute("aria-expanded", String(editOpen));
+        more.querySelector(".urge-more-t").textContent = editOpen ? "とじる" : "手で直す";
+        KN.motion.fire("select");
+        const first = editOpen && edit.querySelector(".js-v");
+        if (first) KN.ui.focusNow(first);
+      });
 
       el.querySelector(".js-prev").addEventListener("click", () => { day = U.shiftDay(day, -1); paint(); });
       const next = el.querySelector(".js-next");
@@ -2378,7 +2388,8 @@
         render();
         KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => { undo(); paint(); render(); } } });
       }));
-      el.querySelector(".js-wadd").addEventListener("click", () => addWorkout(day, paint));
+      const wadd = el.querySelector(".js-wadd");
+      if (wadd) wadd.addEventListener("click", () => addWorkout(day, paint));
 
       el.querySelector(".js-save").addEventListener("click", () => {
         let changed = 0;
@@ -2403,13 +2414,24 @@
         KN.ui.toast(changed ? `${changed}件を直しました` : "変わりはありません");
       });
 
-      if (focusType) {
-        const target = el.querySelector(`.js-v[data-type="${focusType}"]`);
+      // 何も届いていない日だけ欄へ（中身のある日に鍵盤を出すと隠れる）
+      if (focusNext && K && !fold) {
+        const target = el.querySelector(".js-v");
         if (target) KN.ui.focusNow(target);
-        focusType = null;
+      }
+      focusNext = false;
+
+      function workHtml() {
+        const e = KN.util.escapeHtml;
+        return `<div class="section-title">ワークアウト</div>` + (workouts.length ? `<div class="rows">${workouts.map((w) => `<div class="row">`
+          + `<span class="row-main"><span class="row-title">${e(w.label || "ワークアウト")}</span><span class="row-sub">${Math.round(w.value)}分`
+          + `${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${e(w.time)}` : ""}</span></span>`
+          + `<button class="icon-btn js-wdel" data-id="${e(w.id)}" aria-label="消す">${icon("trash").value}</button></div>`).join("")}</div>` : "")
+          + `<button class="btn btn-soft btn-sm js-wadd">${icon("plus").value}ワークアウトを記録</button>`;
       }
     }
 
+    let focusNext = true;
     paint();
   }
 
@@ -3718,12 +3740,6 @@
                    value="${w && w.fat != null ? String(w.fat) : ""}">
           </label>
         </div>
-        <div class="rec-when">
-          <label class="rec-when-i">${icon("calendar")}<input type="hidden" data-when="day" data-chips="past" class="input js-day"
-            aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}"></label>
-          <label class="rec-when-i">${icon("clock")}<input type="hidden" data-when="time" data-clear class="input js-time"
-            aria-label="時刻" value="${w && w.time ? w.time : U.nowTime()}"></label>
-        </div>
         <div class="field">
           <span class="field-label">量ったとき</span>
           <div class="seg js-meal" role="group" aria-label="量ったとき">
@@ -3732,14 +3748,28 @@
         </div>
         <div class="field">
           <span class="field-label wear-head">服装<span class="wear-off js-wear-off"></span></span>
-          <div class="wear-grid js-wear">
+          <div class="seg js-clothed" role="group" aria-label="服装">
+            <button type="button" class="seg-btn" data-id="no">着衣なし</button>
+            <button type="button" class="seg-btn" data-id="yes">着衣あり</button>
+          </div>
+          <div class="wear-grid js-wear" hidden>
             ${KN.util.raw(D.WEAR.filter((L) => !L.old || (wear && wear.includes(L.id))).map((L) => `
             <button type="button" class="wear-tile" data-id="${L.id}">
               <span class="wear-ico">${icon(L.ico)}</span>
               <span class="wear-t"><span class="wear-name">${L.label}</span><span class="wear-g js-g"></span></span>
             </button>`).join(""))}
-            <button type="button" class="wear-tile is-none" data-id="none">着衣なし</button>
           </div>
+          ${/* 服の重さ（g）。前は目標の紙の畳みにあった（11月29日、使う紙へ）。打つとその場で設定へ。 */""}
+          <details class="diet-why js-wear-set" hidden>
+            <summary>服の重さ (g)</summary>
+            <div class="wear-set">
+              ${KN.util.raw(D.WEAR.filter((L) => !L.old).map((L) => `
+              <label class="field">
+                <span class="field-label">${L.label}</span>
+                <input class="input js-wg" data-key="${L.key}" inputmode="numeric" value="${store.get().diet.goal[L.key] == null ? "" : String(store.get().diet.goal[L.key])}">
+              </label>`).join(""))}
+            </div>
+          </details>
         </div>
         <label class="field">
           <span class="field-label">メモ</span>
@@ -3756,17 +3786,17 @@
       </div>
     `);
 
-    KN.ui.whenFields(body);
+    /* いつ（日付・時刻）は頭の小さな字そのもの。押すと暦・車輪（11月29日、下の札の一段を外した）。 */
     const hero = KN.ui.recHero({ ico: "scale", ink: "var(--c-ai)", title: w ? "体重を直す" : "体重を記録" });
+    hero.querySelector(".js-hero-cap").append(node(html`<span class="rec-cap">
+      <input type="hidden" data-when="day" data-chips="past" class="input js-day" aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}">
+      <input type="hidden" data-when="time" data-clear class="input js-time" aria-label="時刻" value="${w && w.time ? w.time : U.nowTime()}">
+    </span>`));
+    KN.ui.whenFields(hero);
+    const dayEl = hero.querySelector(".js-day"), timeEl = hero.querySelector(".js-time");
     const h = KN.ui.sheet({ title: w ? "体重を直す" : "体重を記録", hero, content: body, footer: foot, guard: true,
       draft: { kind: "weight", id: w ? w.id : null },
       menu: w ? KN.ui.delMenu(() => store.removeWeight(w.id), { sheet: () => h, after: render }) : null });
-    const paintCap = () => {
-      const t = body.querySelector(".js-time").value ? body.querySelector(".js-time + .when-btn").textContent : "";
-      hero.querySelector(".js-hero-cap").textContent = U.formatDay(body.querySelector(".js-day").value) + (t ? ` ${t}` : "");
-    };
-    body.addEventListener("change", paintCap);
-    paintCap();
     const kgEl = body.querySelector(".js-kg");
     const fatEl = body.querySelector(".js-fat");
     // 体重を打ち終えたら、そのまま体脂肪へ。
@@ -3782,42 +3812,58 @@
       meal = meal === el.dataset.id ? null : el.dataset.id;
       paintMeal(); KN.motion.fire("select");
     });
-    /* 層は押すたびに着る・脱ぐ。「なし」は層を外す。もう一度押すと未記入。層を全部外しても未記入。
-       前からの「着衣あり」（層なし）は、どの札も点けずに残る——触れなければそのまま保存する。 */
+    /* 着衣なし｜着衣あり（食前｜食後と同じ形。もう一度押すと未記入）。ありのときだけ層の板と重さの畳みが出る。
+       層は押すたびに着る・脱ぐ。全部外しても「着衣あり」のまま（層なしは引かない。前からの記録と同じ）。 */
+    const clothEl = body.querySelector(".js-clothed");
     const wearEl = body.querySelector(".js-wear");
+    const setEl = body.querySelector(".js-wear-set");
     const paintWear = () => {
-      const day = body.querySelector(".js-day").value;
+      const day = dayEl.value;
+      clothEl.querySelectorAll(".seg-btn").forEach((el) => el.setAttribute("aria-pressed",
+        String(el.dataset.id === "yes" ? clothed === true : clothed === false)));
+      wearEl.hidden = setEl.hidden = clothed !== true;
       wearEl.querySelectorAll(".wear-tile").forEach((el) => {
         const id = el.dataset.id;
-        el.setAttribute("aria-pressed", String(id === "none" ? clothed === false : !!(wear && wear.includes(id))));
-        const gEl = el.querySelector(".js-g");
-        const kg = gEl && D.wearKg({ day, clothed: true, wear: [id] });
-        if (gEl) gEl.textContent = kg ? `${Math.round(kg * 1000)}g` : "";
+        el.setAttribute("aria-pressed", String(!!(wear && wear.includes(id))));
+        const kg = D.wearKg({ day, clothed: true, wear: [id] });
+        el.querySelector(".js-g").textContent = kg ? `${Math.round(kg * 1000)}g` : "";
       });
       /* 引く重さ。量っていない層があれば出さない（引かない）。 */
       const off = D.wearKg({ day, clothed, wear });
       body.querySelector(".js-wear-off").textContent = off ? `−${off.toFixed(2).replace(/0$/, "")}kg` : "";
     };
+    clothEl.addEventListener("click", (e) => {
+      const el = e.target.closest(".seg-btn");
+      if (!el) return;
+      const v = el.dataset.id === "yes";
+      clothed = clothed === v ? null : v;
+      if (clothed !== true) wear = null;
+      paintWear(); KN.motion.fire("select");
+    });
     wearEl.addEventListener("click", (e) => {
       const el = e.target.closest(".wear-tile");
       if (!el) return;
       const id = el.dataset.id;
-      if (id === "none") { clothed = clothed === false ? null : false; wear = null; }
+      const on = new Set(wear || []);
+      const L = D.WEAR.find((x) => x.id === id);
+      if (on.has(id)) on.delete(id);
       else {
-        const on = new Set(wear || []);
-        const L = D.WEAR.find((x) => x.id === id);
-        if (on.has(id)) on.delete(id);
-        else {
-          if (L && L.group) D.WEAR.forEach((x) => { if (x.group === L.group || (x.old && L.group === "pajama")) on.delete(x.id); });
-          on.add(id);
-        }
-        wear = D.WEAR.map((L) => L.id).filter((x) => on.has(x));
-        if (!wear.length) wear = null;
-        clothed = wear ? true : null;
+        if (L && L.group) D.WEAR.forEach((x) => { if (x.group === L.group || (x.old && L.group === "pajama")) on.delete(x.id); });
+        on.add(id);
       }
+      wear = D.WEAR.map((L) => L.id).filter((x) => on.has(x));
+      if (!wear.length) wear = null;
+      clothed = true;
       paintWear(); KN.motion.fire("select");
     });
-    body.addEventListener("change", paintWear);   // 前の記録の「パジャマ」は日付が夏冬をまたぐと重さが変わる
+    setEl.addEventListener("input", (e) => {
+      const f = e.target.closest(".js-wg");
+      if (!f) return;
+      const n = parseFloat(String(f.value).normalize("NFKC").replace(/[^\d.]/g, ""));
+      store.setGoal({ [f.dataset.key]: n > 0 ? Math.min(5000, Math.round(n)) : null });
+      paintWear();
+    });
+    hero.addEventListener("change", paintWear);   // 前の記録の「パジャマ」は日付が夏冬をまたぐと重さが変わる
     paintMeal();
     paintWear();
 
@@ -3830,8 +3876,8 @@
       if (!(val > 0)) { KN.ui.toast("体重を入れてください"); return; }
       const fatRaw = parseFloat(String(body.querySelector(".js-fat").value).replace(/[^\d.]/g, ""));
       const patch = {
-        day: body.querySelector(".js-day").value || U.todayKey(),
-        time: body.querySelector(".js-time").value || null,
+        day: dayEl.value || U.todayKey(),
+        time: timeEl.value || null,
         kg: val,
         fat: Number.isFinite(fatRaw) && fatRaw > 0 ? fatRaw : null,
         memo: body.querySelector(".js-memo").value.trim(),
@@ -4183,24 +4229,6 @@
             </label>
           </div>
         </details>
-        ${/* 服の重さ（g）。体重の紙で押した層の重さを、線・平均から引く。一度量れば済むのでここへ畳む。 */""}
-        <details class="diet-why">
-          <summary>服の重さ (g)</summary>
-          <div class="field-row">
-            ${KN.util.raw([["js-wu", "下着", g.wearUnderG], ["js-wi", "下着（長袖）", g.wearInnerG]].map(([c, l, v]) => `
-            <label class="field grow">
-              <span class="field-label">${l}</span>
-              <input class="input ${c}" inputmode="numeric" value="${v == null ? "" : String(v)}">
-            </label>`).join(""))}
-          </div>
-          <div class="field-row">
-            ${KN.util.raw([["js-wps", "パジャマ（薄）", g.wearPajamaSummerG], ["js-wp", "パジャマ（厚）", g.wearPajamaG]].map(([c, l, v]) => `
-            <label class="field grow">
-              <span class="field-label">${l}</span>
-              <input class="input ${c}" inputmode="numeric" value="${v == null ? "" : String(v)}">
-            </label>`).join(""))}
-          </div>
-        </details>
       </div>
     `);
 
@@ -4253,8 +4281,6 @@
         sleepTarget: (() => { const hrs = num(".js-sleep"); return hrs == null ? null : Math.round(hrs * 60); })(),
         avgWindowDays: (() => { const n = num(".js-avg-days"); return n == null ? null : Math.min(90, Math.round(n)); })(),
         trendWindowDays: (() => { const n = num(".js-trend-days"); return n == null ? null : Math.min(90, Math.round(n)); })(),
-        ...Object.fromEntries([["wearUnderG", ".js-wu"], ["wearInnerG", ".js-wi"], ["wearPajamaG", ".js-wp"], ["wearPajamaSummerG", ".js-wps"]]
-          .map(([k, sel]) => { const n = num(sel); return [k, n == null ? null : Math.min(5000, Math.round(n))]; })),
       });
       h.close();
       render();

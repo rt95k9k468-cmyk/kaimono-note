@@ -207,7 +207,8 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   t.check("推移の点：食前は白抜き・食後は塗り・出どころの印なし",
     JSON.stringify(wearOut.dots) === "[true,false,true]" && wearOut.health === 0, JSON.stringify(wearOut));
 
-  /* 体重の紙：服装は「なし」と三つの層の札（絵つき）。押すと層が付き、引く重さがラベルの横に出て、保存される。 */
+  /* 体重の紙：服装は 着衣なし｜着衣あり。ありのときだけ層の板（絵つき）と服の重さの畳み。押すと層が付き、引く重さが出て、保存される。
+     いつ（日付・時刻）は頭の字そのもの（下の札の段は無い）。 */
   const sheetOut = await page.evaluate(async () => {
     KN.store.setGoal({ wearInnerG: 200 });
     KN.screens.diet.openWeightSheet(null);
@@ -216,14 +217,25 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     const chips = [...sh.querySelectorAll(".js-wear .wear-tile")];
     const out = { ids: chips.map((c) => c.dataset.id), ico: chips.map((c) => !!c.querySelector("svg")),
       g: chips.map((c) => (c.querySelector(".js-g") || { textContent: "-" }).textContent), fold: !!sh.querySelector(".js-more, .js-rest") };
+    out.when = { hero: !!sh.querySelector(".rec-hero .js-hero-cap .js-day + .when-btn") && !!sh.querySelector(".rec-hero .js-time + .when-btn"),
+      row: !!sh.querySelector(".rec-when") };
+    const cl = (id) => sh.querySelector(`.js-clothed .seg-btn[data-id="${id}"]`).click();
+    const vis = () => !sh.querySelector(".js-wear").hidden && !sh.querySelector(".js-wear-set").hidden;
+    out.hide = [vis()]; cl("no"); out.hide.push(vis()); cl("yes"); out.hide.push(vis());
+    /* 服の重さは紙の中で直せて、その場で札の字と設定に入る。 */
+    const wg = sh.querySelector('.js-wg[data-key="wearUnderG"]');
+    wg.value = "120"; wg.dispatchEvent(new Event("input", { bubbles: true }));
+    out.gSet = [KN.store.get().diet.goal.wearUnderG, sh.querySelector('.wear-tile[data-id="under"] .js-g').textContent];
+    wg.value = "100"; wg.dispatchEvent(new Event("input", { bubbles: true }));
     /* 量ったとき：食前｜食後。選んだほうをもう一度押すと未記入。 */
     const seg = (id) => sh.querySelector(`.js-meal .seg-btn[data-id="${id}"]`);
     const segOn = () => [...sh.querySelectorAll(".js-meal .seg-btn")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.id).join();
     seg("after").click(); out.meal = [segOn()]; seg("after").click(); out.meal.push(segOn()); seg("before").click(); out.meal.push(segOn());
     sh.querySelector(".js-kg").value = "65.0";
     const press = (id) => sh.querySelector(`.js-wear .wear-tile[data-id="${id}"]`).click();
-    press("none"); press("under"); press("inner");
-    out.pressed = chips.map((c) => c.getAttribute("aria-pressed"));
+    cl("no"); press("under"); press("inner");
+    out.pressed = chips.map((c) => c.getAttribute("aria-pressed"))
+      .concat([...sh.querySelectorAll(".js-clothed .seg-btn")].map((b) => b.getAttribute("aria-pressed")));
     out.off = sh.querySelector(".js-wear-off").textContent.trim();
     sh.querySelector(".js-save").click();
     await new Promise((r) => setTimeout(r, 300));
@@ -241,15 +253,18 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     p2("pajamaThin"); out.thinOn = ids2(); p2("pajamaThick"); out.thickOn = ids2();
     return out;
   });
-  t.check("体重の紙：畳まない・服装は 下着・下着（長袖）・パジャマ（薄）（厚）の板（絵と重さ）と「着衣なし」",
-    !sheetOut.fold && JSON.stringify(sheetOut.ids) === '["under","inner","pajamaThin","pajamaThick","none"]'
-      && JSON.stringify(sheetOut.ico) === "[true,true,true,true,false]" && JSON.stringify(sheetOut.g) === '["100g","200g","300g","500g","-"]', JSON.stringify(sheetOut));
+  t.check("体重の紙：畳まない・服装の板は 下着・下着（長袖）・パジャマ（薄）（厚）（絵と重さ）",
+    !sheetOut.fold && JSON.stringify(sheetOut.ids) === '["under","inner","pajamaThin","pajamaThick"]'
+      && JSON.stringify(sheetOut.ico) === "[true,true,true,true]" && JSON.stringify(sheetOut.g) === '["100g","200g","300g","500g"]', JSON.stringify(sheetOut));
+  t.check("体重の紙：いつは頭の字で直す（札の段なし）", sheetOut.when.hero && !sheetOut.when.row, JSON.stringify(sheetOut.when));
+  t.check("体重の紙：板と服の重さは「着衣あり」のときだけ・重さは紙で直せる",
+    JSON.stringify(sheetOut.hide) === "[false,false,true]" && JSON.stringify(sheetOut.gSet) === '[120,"120g"]', JSON.stringify(sheetOut));
   t.check("体重の紙：量ったときは食前｜食後・もう一度押すと未記入", JSON.stringify(sheetOut.meal) === '["after","","before"]' && sheetOut.saved.meal === "before", JSON.stringify(sheetOut));
   t.check("体重の紙：パジャマは一つだけ・前の「パジャマ」は薄・厚に替わる",
     JSON.stringify(sheetOut.oldOn) === '["under","pajama"]' && JSON.stringify(sheetOut.thinOn) === '["under","pajamaThin"]'
       && JSON.stringify(sheetOut.thickOn) === '["under","pajamaThick"]', JSON.stringify(sheetOut));
-  t.check("体重の紙：層を押すと「なし」が外れ、引く重さが出て、保存される",
-    JSON.stringify(sheetOut.pressed) === '["true","true","false","false","false"]' && sheetOut.off === "−0.3kg"
+  t.check("体重の紙：層を押すと「着衣あり」になり、引く重さが出て、保存される",
+    JSON.stringify(sheetOut.pressed) === '["true","true","false","false","false","true"]' && sheetOut.off === "−0.3kg"
       && sheetOut.saved.kg === 65 && sheetOut.saved.clothed === true && JSON.stringify(sheetOut.saved.wear) === '["under","inner"]',
     JSON.stringify(sheetOut));
   await page.waitForTimeout(300);

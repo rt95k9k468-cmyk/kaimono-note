@@ -12,13 +12,15 @@
    - 部屋の約束が上がった（古い版）→ 送るのを止め、歯車の点
    - 三方 merge3（段4）：欄ごとに変えたほう・両方なら部屋・消すと直すは直す
    - 取りこむ（段4の②）：既定は切る。開ければ控えを取って当て、送り返さない。紙のあいだは当てず 409 は待つ。
-     無い品物を指す一件は持ち越す。多く変わるなら訊く
+     無い品物を指す一件は持ち越す。多く変わるなら訊く。同じ品物の未チェックは寄せる。持ち越しに送り待ちが付いても照らす・
+     7日で点・「捨てる」で iPhone の版へ。取りこまない棚でもほかの端末の版を上書きしない（点で訊く）
    段3・読む側（写しの端末が部屋から読む。二つ目の窓）：
    - 二台めの合言葉でつなぐ。出どころは切ったまま（Dropbox の写し）。入れれば部屋の中身（並びも同じ）
    - 知らせ（WebSocket）で続きだけ取る。紙を開いているあいだは当てず、閉じてから
    - 作り直された（ahead）・鍵が無い → Dropbox の写しへ黙って戻る。切れば元どおり
    - そのあいだ、端末の前からの記録（kaimono-note-v2）に触れない・印が無ければ部屋へ送らない
-   - 書く（段4の③）：印を開ければ品の直しを部屋へ・409 は三方・切れば送り待ちを依頼に。iPhone の取りこみを切るときは訊く */
+   - 書く（段4の③）：印を開ければ品の直しを部屋へ・409 は三方・切れば送り待ちを依頼に。iPhone の取りこみを切るときは訊く。
+     見えている版が古くても触れない欄は戻さない・送るあいだに読んでも届く・読むあいだに直しても消えない・iPhone の取りこむ印が無ければ書かない・端末を切るときも依頼へ */
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { open, checker, fakeDropbox, ROOT } = require("./lib");
@@ -44,6 +46,7 @@ async function fakeRoom() {
   const calls = [];
   let cutNext = false;          // 次の push は部屋が受け取ったあとで切る
   let stopPush = false;         // push を部屋に届けない（写しの端末が送れないまま）
+  let slowPush = 0;             // push を部屋に届けるまで待つ（ms。送るあいだに読む）
   const files = new Map(), uploads = [];
   const readerCalls = [];
   const roomRoute = (log) => async (route) => {
@@ -54,6 +57,7 @@ async function fakeRoom() {
     const headers = { ...req.headers() };
     delete headers["content-length"]; delete headers.host;
     if (stopPush && u.pathname === "/push") return route.abort("connectionrefused");
+    if (slowPush && u.pathname === "/push") await new Promise((ok) => setTimeout(ok, slowPush));
     const body = ["GET", "HEAD", "OPTIONS"].includes(req.method()) ? undefined : req.postData();
     if (body) calls.push(body);
     const res = await room.core.handle(new Request(req.url(), { method: req.method(), headers, body }));
@@ -265,9 +269,10 @@ async function fakeRoom() {
   await tick();
   t.check("既定は切る：ほかの端末の版を当てない", wrote && (await itemOf(A.id)).qty === A.qty && !(await st()).take.length);
   await page.evaluate(() => KN.sync.takeFrom(["items"]));
-  const p0 = pushN();
+  const k0 = calls.length;
   await tick();
-  t.check("開ければ取りこむ・先に控え・送り返さない", (await itemOf(A.id)).qty === 9 && (await st()).out === 0 && pushN() === p0
+  const sentN = calls.slice(k0).filter((c) => c.startsWith("{")).reduce((n, c) => n + JSON.parse(c).changes.length, 0);
+  t.check("開ければ取りこむ・先に控え・送り返さない（送るのは取りこむ印の一件だけ）", (await itemOf(A.id)).qty === 9 && (await st()).out === 0 && sentN === 1
     && await page.evaluate(() => KN.backup.list().some((x) => x.reason === "部屋からの取りこみ前")));
   await memo(A.id, "試験のメモ");
   await other([[A.id, { ...A, qty: 3 }]]);
@@ -303,13 +308,63 @@ async function fakeRoom() {
   t.check("品物が来れば次の回に当てる", !!(await itemOf(nai.id)) && (await st()).held === 0);
 
   /* 多く変わるなら訊く。 */
-  await other(Array.from({ length: 25 }, (_, i) => [`t-m${i}`, { ...nai, id: `t-m${i}`, productId: A.productId }]));
+  await other(Array.from({ length: 25 }, (_, i) => [`t-m${i}`, { ...nai, id: `t-m${i}`, productId: A.productId, checked: true }]));
   await tick();
   s = await st();
   t.check("多く変わるなら止めて訊く（当てない・送らない）", s.ask && s.ask.kind === "room" && s.ask.n === 25 && !(await itemOf("t-m0")), JSON.stringify(s.ask));
   await page.evaluate(() => KN.sync.go());
   await tick();
   t.check("「取りこむ」で当たる", !(await st()).ask && (await items()).filter((x) => /^t-m/.test(x.id)).length === 25 && (await st()).out === 0);
+
+  /* 同じ品物の未チェックは一つに寄せる（受け箱の putItem と同じ。足さずに、部屋の一件を消す）。 */
+  /* 端末の入れ物を直に（k があれば base の一件を読む。無ければ照らした日を戻し、持ち越しを8日前にする）。 */
+  const idb = (k) => page.evaluate((a) => new Promise((ok) => {
+    const q = indexedDB.open("kaimono-note-sync");
+    q.onsuccess = () => {
+      const tx = q.result.transaction(["base", "meta"], "readwrite"), m = tx.objectStore("meta");
+      let r = null;
+      if (a) { const g = tx.objectStore("base").get(a); g.onsuccess = () => { r = g.result || null; }; } else {
+        m.put({ k: "checkDay", v: "2000-01-01" });
+        const g = m.get("held"); g.onsuccess = () => m.put({ k: "held", v: ((g.result || {}).v || []).map((x) => ({ ...x, at: Date.now() - 8 * 864e5 })) });
+      }
+      tx.oncomplete = () => { q.result.close(); ok(r); };
+    };
+  }), k);
+  const E = (await items()).find((x) => !x.checked && x.productId);
+  await other([["t-dup", { ...nai, id: "t-dup", productId: E.productId }]]);
+  await tick();
+  await tick();
+  const dupBase = await idb("items\nid:t-dup");
+  t.check("同じ品物の未チェックは一つに寄せる（部屋の一件も消す）", !(await itemOf("t-dup")) && (await st()).out === 0
+    && (await items()).filter((x) => x.productId === E.productId && !x.checked).length === 1 && !!dupBase && dupBase.json === null, JSON.stringify(dupBase));
+
+  /* 品物の無い一件（held）に iPhone の送り待ちが付いても、照らすは回る。7日を越えたら点、「捨てる」で iPhone の版へ。 */
+  await page.evaluate(() => KN.store.update((s2) => {
+    s2.products.push({ id: "p-f", name: "試験の消す品物", categoryId: s2.categories[0].id, order: null, amount: null, unit: "", note: "", prices: [] });
+    s2.items.push({ id: "t-f", productId: "p-f", qty: 1, memo: "", checked: false, fav: false, addedAt: "2026-11-28" });
+  }));
+  await tick();
+  const F = await itemOf("t-f");
+  await other([["t-f", { ...F, memo: "ほかの端末で直した" }]]);
+  await page.evaluate(() => KN.store.update((s2) => { s2.items = s2.items.filter((x) => x.id !== "t-f"); s2.products = s2.products.filter((x) => x.id !== "p-f"); }));
+  await tick();
+  await tick();
+  const c0 = (await st()).checks.length;
+  await idb();
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock);
+  await tick();
+  s = await st();
+  const lastC = s.checks[s.checks.length - 1] || {};
+  t.check("品物の無い一件に送り待ちが付いても照らす（ずれに数えない）", s.held === 1 && s.out === 1 && s.checks.length === c0 + 1
+    && lastC.miss === 0 && !lastC.extra, JSON.stringify([s.held, s.out, lastC]));
+  t.check("品物の無い一件が7日を越えたら歯車の点", s.trouble === "held", String(s.trouble));
+  await page.evaluate(() => KN.sync.drop());
+  await tick();
+  s = await st();
+  const fBase = await idb("items\nid:t-f");
+  t.check("「捨てる」で iPhone の版へ（部屋の一件も消す）", !s.trouble && !s.held && !s.out && !(await itemOf("t-f")) && fBase && fBase.json === null,
+    JSON.stringify([s.trouble, s.held, s.out, fBase && fBase.json]));
 
   /* ---- 読む側（段3）：写しの端末（二つ目の窓） ---- */
   const LATEST = "/kurashi-latest.json";
@@ -475,6 +530,83 @@ async function fakeRoom() {
     && held.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "写しのメモ"))
     && (await rItem(B.id)).memo === "写しのメモ", JSON.stringify([out1, off, held.length]));
 
+  /* 紙を開いたまま（見えている版が部屋より古い）直しても、触れていない欄は戻さない。 */
+  await rp.evaluate(() => KN.sync.writeTo(["items"]));
+  const q5 = D.qty + 10;
+  await page.evaluate(([i, q]) => KN.store.update((s2) => { s2.items.find((x) => x.id === i).qty = q; }), [D.id, q5]);
+  await tick();
+  await rp.evaluate(() => KN.ui.sheet({ title: "試験の紙", as: "dialog", content: document.createElement("div") }));
+  await rp.waitForFunction(() => KN.ui.sheetsOpen() > 0, null, { timeout: 3000 }).catch(() => {});
+  await rp.evaluate(() => KN.replica.room());
+  const q0 = (await rItem(D.id)).qty;
+  await rSet(D.id, "memo", "紙の下のメモ");
+  await rp.keyboard.press("Escape");
+  await rp.waitForFunction(() => !KN.ui.sheetsOpen(), null, { timeout: 3000 }).catch(() => {});
+  await rNow();
+  await tick();
+  const d1 = await itemOf(D.id);
+  t.check("見えている版が古くても、触れていない欄は戻さない", q0 !== q5 && d1.qty === q5 && d1.memo === "紙の下のメモ" && (await rs()).out === 0,
+    JSON.stringify([q0, d1.qty, d1.memo]));
+
+  /* 送るあいだに読んでも、そのあいだの直しは届く（送るのは読む鍵の中で）。 */
+  slowPush = 1500;
+  await rSet(D.id, "memo", "送るあいだの一");
+  const sending = rp.evaluate(() => KN.sync.now());
+  await rp.waitForTimeout(300);
+  const reading = rp.evaluate(() => KN.replica.room());
+  await rp.waitForTimeout(300);
+  await rSet(D.id, "memo", "送るあいだの二");
+  await sending;
+  await reading;
+  slowPush = 0;
+  await rNow();
+  await tick();
+  t.check("送るあいだに読んでも、そのあいだの直しは届く", (await itemOf(D.id)).memo === "送るあいだの二" && (await rs()).out === 0,
+    JSON.stringify([(await itemOf(D.id)).memo, (await rs()).out]));
+
+  /* 読む（load）のあいだに直しても消えない：記憶の送り待ちを IDB の古い写しで置き換えず、次の直しも前の直しを上書きしない。 */
+  stopPush = true;
+  await rp.evaluate((i) => new Promise((ok) => {
+    const tx0 = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (names, mode) {
+      const t2 = tx0.apply(this, arguments);
+      if (Array.isArray(names) && names.length === 3 && mode === "readonly") {
+        IDBDatabase.prototype.transaction = tx0;
+        KN.store.update((s2) => { s2.items.find((x) => x.id === i).memo = "読むあいだのメモ"; });
+      }
+      return t2;
+    };
+    KN.replica.room().then(ok, ok);
+  }), D.id);
+  const o4 = (await rs()).out, m4 = (await rItem(D.id)).memo, q4 = (await rItem(D.id)).qty + 1;
+  await rSet(D.id, "qty", q4);
+  stopPush = false;
+  await rNow();
+  await tick();
+  const d4 = await itemOf(D.id);
+  t.check("読むあいだに直しても消えない（次の直しで上書きしない）", o4 === 1 && m4 === "読むあいだのメモ" && d4.memo === "読むあいだのメモ"
+    && d4.qty === q4 && (await rs()).out === 0, JSON.stringify([o4, m4, d4.memo, d4.qty, q4]));
+
+  /* iPhone が取りこまないあいだは部屋へ書かない（印が部屋に無い：口を出さない・送り待ちは依頼へ）。 */
+  t.check("iPhone が取りこむ印は部屋に置かれ、写しの端末に見える", ((await rs()).writable || []).includes("items"), JSON.stringify((await rs()).writable));
+  stopPush = true;
+  await rSet(D.id, "memo", "印の消える前");
+  await rNow();
+  stopPush = false;
+  const out3 = (await rs()).out;
+  await page.evaluate(() => KN.sync.takeFrom([]));
+  await tick();
+  await rp.evaluate(() => KN.replica.room());
+  await rSet(D.id, "fav", !D.fav);
+  const held3 = await rp.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]"));
+  s = await rs();
+  t.check("印が消えれば部屋へ書かず、送り待ちは依頼に作り直す", out3 === 1 && !s.writable.includes("items") && !s.write.length && !s.out
+    && held3.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === D.id && op.set && op.set.memo === "印の消える前"))
+    && held3.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === D.id && op.set && op.set.fav === !D.fav)), JSON.stringify([out3, s.writable, s.write, s.out]));
+  await page.evaluate(() => KN.sync.takeFrom(["items"]));
+  await tick();
+  await rp.evaluate(() => KN.replica.room());
+
   /* 設定の紙：Dropbox の紙に畳んだ入口 → 同期の部屋に「部屋から読む」。 */
   await rp.click(".js-settings");
   await rp.waitForTimeout(600);
@@ -484,6 +616,18 @@ async function fakeRoom() {
   await rp.evaluate(() => KN.settingsParts.go("sync")); await rp.waitForTimeout(500);
   const rpaper = await rp.evaluate(() => { const ls = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return ls.length ? ls[ls.length - 1].textContent : ""; });
   t.check("同期の部屋に「部屋から読む」「買うものを部屋へ書く」", /部屋から読む/.test(rpaper) && /買うものを部屋へ書く/.test(rpaper) && !/送り待ち|照らした/.test(rpaper), rpaper.slice(0, 160));
+
+  /* 送り待ちのまま「この端末を切る」：直しは依頼に作り直してから切る。 */
+  await rp.evaluate(() => KN.sync.writeTo(["items"]));
+  stopPush = true;
+  await rSet(B.id, "memo", "切る前のメモ");
+  await rNow();
+  const out2 = (await rs()).out;
+  const left = await rp.evaluate(() => KN.sync.leave());
+  const held2 = await rp.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]"));
+  stopPush = false;
+  t.check("送り待ちのまま切っても、直しは依頼に作り直す", out2 === 1 && left === true && !(await rs()).joined
+    && held2.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "切る前のメモ")), JSON.stringify([out2, left, held2.length]));
 
   /* 切れば元どおり。 */
   await rp.evaluate(() => KN.replica.setFrom(false));
@@ -507,6 +651,19 @@ async function fakeRoom() {
   await page.waitForTimeout(300);
   t.check("iPhone の紙に「買うものを部屋から取りこむ」・切るときは訊く", /買うものを部屋から取りこむ/.test(tk) && asked > 0 && !(await st()).take.length, tk.slice(0, 160));
 
+  /* 取りこまないあいだも、ほかの端末の版を上書きしない（歯車の点で訊く）。「取りこむ」で合わせる。 */
+  await other([[A.id, { ...(await itemOf(A.id)), memo: "ほかの端末のメモ" }]]);
+  await memo(A.id, "上書きしないメモ");
+  await tick();
+  s = await st();
+  const dot2 = await page.waitForFunction(() => document.querySelector(".js-settings").dataset.dot === "sync", null, { timeout: 3000 })
+    .then(() => "sync", () => page.evaluate(() => document.querySelector(".js-settings").dataset.dot));
+  t.check("取りこまない棚でも、ほかの端末の版を上書きせず点で訊く", s.trouble === "over" && s.out === 1 && dot2 === "sync", JSON.stringify([s.trouble, s.out, dot2]));
+  await page.evaluate(() => KN.sync.takeFrom(["items"]));
+  await tick();
+  s = await st();
+  t.check("「取りこむ」で合わせる（両方が直した欄は部屋）", !s.trouble && s.out === 0 && (await itemOf(A.id)).memo === "ほかの端末のメモ", JSON.stringify([s.trouble, s.out]));
+
   /* ---- 古い版 ---- */
   room.db.prepare("UPDATE meta SET v = '9' WHERE k = 'schema'").run();
   await page.evaluate(() => KN.store.addTodo({ title: "試験の新しい用事", due: "2026-11-11" }));
@@ -522,4 +679,4 @@ async function fakeRoom() {
 
   await browser.close();
   t.done();
-})().catch((e) => { console.log("  NG  台本が落ちた\n      " + (e && e.stack || e)); process.exitCode = 1; });
+})().catch((e) => { console.log("  NG  台本が落ちた\n      " + (e && e.stack || e)); process.exitCode = 1; setTimeout(() => process.exit(1), 500); });   // 窓が残っても待たない

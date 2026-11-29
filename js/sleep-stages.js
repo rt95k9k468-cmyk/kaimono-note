@@ -149,7 +149,48 @@
       // 起床が「いま」に近すぎる晩は、まだ寝ている途中に取った疑いがあります。
       endAt: night.end.toISOString(),
       segments: night.segs.length,
+      flow: flowOf(night),
     };
+  }
+
+  /* 一晩の流れ（睡眠の紙が描く）。区間は持たず「型の頭文字＋分（36進）」の一本の字に（とぎれは G・隣の同じ型は
+     つなぐ・重なりは後ろを切る）。分は累計を丸めて引くので合計はベッドにいた時間と合う。 */
+  const FLOW_CH = { deep: "D", core: "C", rem: "R", awake: "W" };
+  const FLOW_OF = { D: "deep", C: "core", R: "rem", W: "awake", G: null };
+  const FLOW_MAX = 1200;
+  function flowOf(night) {
+    const t0 = night.start.getTime();
+    const at = (d) => Math.round((d.getTime() - t0) / 60000);
+    const runs = [];
+    const add = (ch, n) => {
+      const last = runs[runs.length - 1];
+      if (last && last[0] === ch) last[1] += n; else runs.push([ch, n]);
+    };
+    let end = 0;
+    night.segs.forEach((s) => {
+      const a = Math.max(at(s.start), end), b = at(s.end);
+      if (b <= a) return;
+      if (a > end) add("G", a - end);
+      add(FLOW_CH[s.stage], b - a);
+      end = b;
+    });
+    const out = runs.map(([c, n]) => c + n.toString(36)).join("");
+    return out && out.length <= FLOW_MAX ? out : null;
+  }
+
+  /** 流れの字 → { runs: [{ stage, from, len }], total }（分）。読めなければ null。 */
+  function flowRuns(str) {
+    const s = String(str || "");
+    if (!s || s.length > FLOW_MAX || !/^([DCRWG][0-9a-z]+)+$/.test(s)) return null;
+    const out = [];
+    let from = 0;
+    s.replace(/([DCRWG])([0-9a-z]+)/g, (m, c, n) => {
+      const len = parseInt(n, 36);
+      if (FLOW_OF[c]) out.push({ stage: FLOW_OF[c], from, len });
+      from += len;
+      return m;
+    });
+    return from > 0 ? { runs: out, total: from } : null;
   }
 
   /**
@@ -190,7 +231,7 @@
   }
 
   KN.sleepStages = {
-    nightsFrom, nightForDay, looksLikeStages,
+    nightsFrom, nightForDay, looksLikeStages, flowRuns,
     // 試験と、他所からの検算のために出しておきます。
     toSegments, toNights, summarize, parseAt, normStage, GAP_MIN,
   };
