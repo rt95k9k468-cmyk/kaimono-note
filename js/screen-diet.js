@@ -243,18 +243,8 @@
        指を置いた時点（pointerdown、下の wireKeyboardScroll）の位置を
        覚えておき、ここで一度そこへ戻してから、こちらの計算だけを
        乗せます——動くのはこちらの分だけになります。 */
-    /* ブラウザ自身のスクロールを**巻き戻しません**。
-       ここにはかつて `root.scrollTop = kbScrollBase` がありました。こちらの
-       計算を「必要最小限」に保つための巻き戻しでしたが、画面の上では
-
-         ブラウザが欄を見せようと動かす → こちらが元に戻す → こちらが動かし直す
-
-       の三手が続けて起き、「一度上に動いてから戻ってくる」に見えます。
-       （二度指摘されたのはこれです。）
-
-       巻き戻しは要りません。nudgeIntoView は欄の**いまの位置**を測って
-       足りないぶんだけ動かすので、ブラウザが先に動かしていれば、その状態から
-       測って「もう見えている」と判断するだけです。動きは一度で済みます。 */
+    /* ブラウザのスクロールは巻き戻さない（巻き戻すと「上に動いてから戻る」三手に見えた）。nudgeIntoView は
+       欄のいまの位置から足りないぶんだけ動かすので、動きは一度で済む。 */
     if (kbScrollBase == null) kbScrollBase = sheetEl().scrollTop;
     kbField = field;
     kbTarget = null;
@@ -289,15 +279,7 @@
         const active = document.activeElement;
         const stillTyping = active && root.contains(active) && active.matches("input, textarea, select");
         if (stillTyping) return;
-        /* **動いたぶんは、誰が動かしたのであれ戻します。**
-
-           ここは長らく「こちらが動かしたときだけ」でした。ところが実際に
-           動かしているのはたいていブラウザのほうで（欄に触れた時点で自分で
-           送ります）、こちらは何もしていない。結果、打ち終えて閉じても
-           画面は送られたままで、見ていた場所は自分で探し直しでした。
-
-           誰が動かしたかは、その人には関係のない話です。触れる前に見て
-           いた場所へ、静かに戻します。 */
+        /* 動いたぶんは、誰が動かしたのであれ戻す（たいていブラウザが送っている）。触れる前に見ていた場所へ。 */
         /* 食事の枠をその場で書いたときだけは戻しません（2026年10月4日、利用者の声
            「キーボードで押し上げたら、しまっても動かないほうがいい」）。下がらない
            ように、縮んだぶんは紙の底に余白として残してあります（kbRoom）。 */
@@ -1065,33 +1047,16 @@
       .concat(ma7.map((m) => m.value), ma14.map((m) => m.value));
     let lo = Math.min(...values), hi = Math.max(...values);
 
-    /* ---- 目標線を枠に入れるかどうか ----
-
-       前は「6kg以内なら入れる」でした。その結果、七日の窓ではほとんど
-       いつも入っていました——七日の体重の振れ幅は 0.5kg ほどしかないので、
-       3kg先の目標を入れると、**枠の八割が誰も通らない空白**になり、記録の
-       ほうは天井に貼りついた一本の線になります。空白の広いグラフは、
-       描いていないのと大差ありません。
-
-       だから、決め方を「目標までの距離」ではなく「入れたら何倍になるか」に
-       変えます。いま見えている振れ幅の2.6倍までに収まるなら入れる。収まら
-       ないなら枠は記録に合わせ、目標は**枠の外にあると分かる形**——下の端
-       （または上の端）に、数と向きの矢印だけを置きます。消すのではなく、
-       「ここではないどこか下」と言う。
-
-       90日や1年の窓では振れ幅そのものが大きいので、目標はふつうに枠へ
-       入ります。長く見るほど目標が見えてくる、というのは理屈にも合います。 */
+    /* ---- 目標線を枠に入れるか ----
+       入れても枠がいまの振れ幅の2.6倍に収まるときだけ（距離で決めると、七日の窓は八割が空白になった）。
+       収まらなければ枠は記録に合わせ、目標は端に数と向きの矢印。長い窓ほど入る。 */
     const natRange = Math.max(0.6, hi - lo);
     let goalIn = false;
     if (goal != null) {
       const wLo = Math.min(lo, goal), wHi = Math.max(hi, goal);
       if (wHi - wLo <= natRange * 2.6) { lo = wLo; hi = wHi; goalIn = true; }
     }
-    /* 振れ幅が小さい週でも、枠にはこれだけの高さを持たせます。0.2kgの上下を
-       画面いっぱいに拡大すると、量りの誤差が山脈に見えるので。ただし前は
-       1.2kg取っていて、七日の窓（振れ幅0.4kgほど）では線が枠の5%まで
-       潰れていました。0.6kgなら、量りの誤差を誇張せずに、一週間の動きは
-       動きとして見えます。 */
+    /* 枠の高さは最低0.6kg（量りの誤差を山脈にせず、一週間の動きは潰さない）。 */
     if (hi - lo < 0.6) { const mid = (hi + lo) / 2; lo = mid - 0.3; hi = mid + 0.3; }
 
     const STEPS = [0.1, 0.2, 0.25, 0.5, 1, 1.5, 2, 2.5, 5, 10, 20, 25, 50];
@@ -1787,16 +1752,8 @@
 
   /* ---------------- からだ ---------------- */
 
-  /* 数の並びは、見るためだけのものにしません。取り込んだ値を直せず消せず、
-     今日より前の日にも触れないと、一度入った間違いがそのまま残ります。
-     どの枠を押しても、その日の記録の画面が開きます。 */
-  /* 絵は飾りではありません。数字だけが並ぶと、どれが何かは読むまで
-     分からず、探すたびに全部読み直すことになります。目は文字より先に絵を
-     拾うので、二度目からは絵で当たりを付けられます。
-
-     この並びは「からだの記録」を直す画面のもの——ヘルスケアから来る
-     六種類ぜんぶです。カードに出す四つとは別で、こちらは減らしません
-     （直せる場所が減ると、直せない値が生まれます）。 */
+  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
+     （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
     /* 欄の字（8432・6.1・62）は本物の値に見えたので外した（点検18。睡眠だけ形の「--:--」）。 */
     { type: "steps",         label: "歩数",       unit: "歩",   ico: "steps" },
@@ -1920,9 +1877,7 @@
     sec.querySelectorAll(".js-cell").forEach((c) => {
       c.addEventListener("click", () => {
         if (c.dataset.type === "drink") { openDrinkSheet(card.day); return; }
-        // 総消費はそれ自体の欄が無いので、内わけの片方に降ろします。
-        const t = c.dataset.type === "burned" ? "activeEnergy" : c.dataset.type;
-        openBodySheet(card.day, t);
+        openBodySheet(card.day, c.dataset.type);   // 歩数・総消費・睡眠それぞれの紙
       });
     });
     const f = sec.querySelector(".js-fresh");
@@ -1930,17 +1885,9 @@
     host.append(sec);
   }
 
-  /* ---------------- この数字は、何時時点か ----------------
-
-     いちばん困るのは「数時間前のままなのに気づかない」ことでした。画面は
-     数字を出すだけで、それが**いつの数字か**を言っていなかったので。
-
-     見るのは、その日の記録そのものが持っている取り込み時刻です
-     （`store.healthSeenAt`）。`diet.sync.lastAt` は「最後に何かが入った時刻」で、
-     昨日を開いていても今朝の時刻を出すので、ここでは使えません。
-
-     言うのは**今日のぶんだけ**。過ぎた日はもう新しくなりようがないので、
-     時刻を添えても読む人の判断は変わりません。 */
+  /* ---- この数字は何時時点か ----
+     その日の記録の取り込み時刻（`store.healthSeenAt`。`diet.sync.lastAt` は昨日を開いても今朝を出す）。
+     言うのは今日だけ（過ぎた日はもう新しくならない）。 */
 
   const BODY_TYPES = ["steps", "distance", "activeEnergy", "restingEnergy", "sleep"];
 
@@ -2302,19 +2249,69 @@
 
      一枚で、見る・直す・消す・別の日へ移る、を全部やります。別々の画面に
      割ると「昨日の歩数を直したい」がどこにあるのか分からなくなるので。 */
-  function openBodySheet(day0, focusType) {
+  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「今日のからだ」は六つの欄 ---- */
+  const BODY_KINDS = {
+    steps:  { title: "歩数",   ico: "steps", ink: "var(--c-m-steps)", rows: ["steps", "distance"] },
+    burned: { title: "総消費", ico: "flame", ink: "var(--c-m-burn)",  rows: ["activeEnergy", "restingEnergy", "heartRate"] },
+    sleep:  { title: "睡眠",   ico: "moon",  ink: "var(--c-m-sleep)", rows: ["sleep"] },
+  };
+  const SLEEP_LANES = [["awake", "覚醒"], ["rem", "レム"], ["core", "コア"], ["deep", "深い"]];
+
+  /** 紙の上の中身（何も無い日は ""）。 */
+  function bodySumHtml(kind, day) {
+    const esc = KN.util.escapeHtml, v = (t) => store.healthValue(day, t);
+    const at = day === U.todayKey() && store.healthSeenAt(day, BODY_KINDS[kind].rows), d = at && new Date(at);
+    const val = (x, unit) => `<b class="mono-num">${esc(x)}${unit ? `<small>${unit}</small>` : ""}</b>`;
+    const big = (x, unit, sub) => `<div class="bd-big">${val(x, unit)}${d ? `<span class="bd-at">${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点</span>` : ""}</div>`
+      + (sub ? `<div class="bd-sub mono-num">${sub}</div>` : "");
+    const kv = (label, x, unit) => `<div class="bd-kv"><span>${label}</span>${val(x, unit)}</div>`;
+    const lane = (k, label, track, x) => `<div class="bd-lane" data-k="${k}"><span>${label}</span><span class="bd-track">${track}</span>${val(x)}</div>`;
+    const bar = (a, w) => `<i style="--a:${a.toFixed(4)};--w:${w.toFixed(4)}"></i>`;
+    if (kind === "steps") {
+      const s = v("steps"), km = v("distance");
+      return (s != null ? big(n0(s), "歩") : "") + (km != null ? kv("歩行距離", (Math.round(km * 10) / 10).toFixed(1), "km") : "");
+    }
+    if (kind === "burned") {
+      const a = v("activeEnergy"), r = v("restingEnergy"), hr = v("heartRate"), tot = D.burnedOf(day), sum = (a || 0) + (r || 0);
+      const wk = store.healthOfDay(day, "workout").reduce((n, w) => n + (w.kcal > 0 ? w.kcal : 0), 0);
+      const parts = [["resting", "安静時", r], ["active", "アクティブ", a]].filter((p) => p[2] != null);
+      return (tot != null ? big(n0(tot), "kcal") : "")
+        + (parts.length ? `<div class="bd-lanes">${parts.map(([k, label, x]) => lane(k, label, bar(0, sum > 0 ? x / sum : 0), n0(x))).join("")}</div>` : "")
+        + (wk > 0 && (a != null || r != null) ? kv("ワークアウト", n0(wk), "kcal") : "") + (hr != null ? kv("心拍数", n0(hr), "bpm") : "");
+    }
+    const log = store.dayLog(day), st = log && log.sleepStages, min = v("sleep");
+    const asleep = min != null ? min : (st && st.asleepMin > 0 ? st.asleepMin : null);
+    if (asleep == null) return "";
+    const span = st && st.bedTime && st.wakeTime ? `${esc(st.bedTime)} – ${esc(st.wakeTime)}` : "";
+    const sub = [span, st && st.inBedMin > 0 ? `ベッド ${hmm(st.inBedMin)}` : ""].filter(Boolean).join("　");
+    if (!st || !SLEEP_LANES.some(([k]) => st[k] > 0)) return big(hmm(asleep), "", sub);
+    const flow = KN.sleepStages.flowRuns(st.flow), top = Math.max(...SLEEP_LANES.map(([k]) => st[k] || 0));
+    return big(hmm(asleep), "", sub) + `<div class="bd-lanes${flow ? " is-flow" : ""}">`
+      + SLEEP_LANES.map(([k, label]) => lane(k, label, flow ? flow.runs.filter((x) => x.stage === k)
+        .map((x) => bar(x.from / flow.total, x.len / flow.total)).join("") : bar(0, (st[k] || 0) / top), hmm(st[k] || 0))).join("")
+      + (flow && span ? `<div class="bd-axis mono-num"><span>${span.replace(" – ", "</span><span>")}</span></div>` : "") + "</div>";
+  }
+
+  function openBodySheet(day0, kind) {
     let day = day0 || U.todayKey();
+    const K = BODY_KINDS[kind] || null;
+    let editOpen = null;   // null：日ごとに（値の無い日は開く）
 
     const body = node(html`<div class="stack"><div class="js-inner"></div></div>`);
     /* 頭の絵の台はほかの記録の紙（体重・食事・お酒）と同じ形（前はこの紙だけ無かった。2026年11月25日の点検18）。 */
-    const hero = KN.ui.recHero({ ico: "steps", ink: "var(--c-m-steps)", title: "からだの記録" });
-    const h = KN.ui.sheet({ title: "からだの記録", hero, content: body });
+    const hero = KN.ui.recHero({ ico: K ? K.ico : "steps", ink: K ? K.ink : "var(--c-m-steps)", title: K ? K.title : "からだの記録" });
+    const h = KN.ui.sheet({ title: K ? K.title : "からだの記録", hero, content: body });
 
     function paint() {
       const inner = body.querySelector(".js-inner");
       inner.innerHTML = "";
       const workouts = store.healthOfDay(day, "workout");
       const isToday = day === U.todayKey();
+      const rows = K ? BODY_ROWS.filter((r) => K.rows.includes(r.type)) : BODY_ROWS;
+      const sum = K ? bodySumHtml(kind, day) : "";
+      const fold = !!(K && sum);
+      const open = !fold || (editOpen == null ? false : editOpen);
+      const showWork = !K || kind === "steps";
 
       const el = node(html`
         <div class="stack">
@@ -2325,8 +2322,18 @@
             ${isToday ? "" : html`<button class="btn btn-soft btn-sm js-today">今日へ</button>`}
           </div>
 
+          ${sum ? html`<div class="bd-sum" data-kind="${kind}" style="--mc:${K.ink}">${KN.util.raw(sum)}</div>` : ""}
+
+          ${showWork && K ? KN.util.raw(workHtml()) : ""}
+
+          ${fold ? html`
+            <button type="button" class="urge-more js-more${open ? " is-open" : ""}" aria-expanded="${String(open)}">
+              <span class="urge-more-t">${open ? "とじる" : "手で直す"}</span>
+              <span class="urge-more-c">${icon("chevron")}</span>
+            </button>` : ""}
+          <div class="stack js-edit" ${open ? "" : "hidden"}>
           <div class="diet-edit">
-            ${KN.util.raw(BODY_ROWS.map((r) => {
+            ${KN.util.raw(rows.map((r) => {
               const v = store.healthValue(day, r.type);
               const mine = isManual(day, r.type);
               const rec = store.healthOfDay(day, r.type)[0];
@@ -2346,24 +2353,27 @@
             }).join(""))}
           </div>
 
-          <div class="section-title">ワークアウト</div>
-          ${workouts.length ? html`
-            <div class="rows">
-              ${KN.util.raw(workouts.map((w) => `
-                <div class="row">
-                  <span class="row-main">
-                    <span class="row-title">${KN.util.escapeHtml(w.label || "ワークアウト")}</span>
-                    <span class="row-sub">${Math.round(w.value)}分${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${KN.util.escapeHtml(w.time)}` : ""}</span>
-                  </span>
-                  <button class="icon-btn js-wdel" data-id="${KN.util.escapeHtml(w.id)}" aria-label="消す">${icon("trash")}</button>
-                </div>`).join(""))}
-            </div>` : ""}
-          <button class="btn btn-soft btn-sm js-wadd">${icon("plus")}ワークアウトを記録</button>
+          ${showWork && !K ? KN.util.raw(workHtml()) : ""}
 
           <button class="btn btn-primary btn-block js-save">保存</button>
+          </div>
         </div>
       `);
       inner.append(el);
+
+      // 組み直さずに開け閉め（打ちかけを消さない）
+      const more = el.querySelector(".js-more");
+      const edit = el.querySelector(".js-edit");
+      if (more) more.addEventListener("click", () => {
+        editOpen = edit.hidden;
+        edit.hidden = !editOpen;
+        more.classList.toggle("is-open", editOpen);
+        more.setAttribute("aria-expanded", String(editOpen));
+        more.querySelector(".urge-more-t").textContent = editOpen ? "とじる" : "手で直す";
+        KN.motion.fire("select");
+        const first = editOpen && edit.querySelector(".js-v");
+        if (first) KN.ui.focusNow(first);
+      });
 
       el.querySelector(".js-prev").addEventListener("click", () => { day = U.shiftDay(day, -1); paint(); });
       const next = el.querySelector(".js-next");
@@ -2378,7 +2388,8 @@
         render();
         KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => { undo(); paint(); render(); } } });
       }));
-      el.querySelector(".js-wadd").addEventListener("click", () => addWorkout(day, paint));
+      const wadd = el.querySelector(".js-wadd");
+      if (wadd) wadd.addEventListener("click", () => addWorkout(day, paint));
 
       el.querySelector(".js-save").addEventListener("click", () => {
         let changed = 0;
@@ -2403,13 +2414,24 @@
         KN.ui.toast(changed ? `${changed}件を直しました` : "変わりはありません");
       });
 
-      if (focusType) {
-        const target = el.querySelector(`.js-v[data-type="${focusType}"]`);
+      // 何も届いていない日だけ欄へ（中身のある日に鍵盤を出すと隠れる）
+      if (focusNext && K && !fold) {
+        const target = el.querySelector(".js-v");
         if (target) KN.ui.focusNow(target);
-        focusType = null;
+      }
+      focusNext = false;
+
+      function workHtml() {
+        const e = KN.util.escapeHtml;
+        return `<div class="section-title">ワークアウト</div>` + (workouts.length ? `<div class="rows">${workouts.map((w) => `<div class="row">`
+          + `<span class="row-main"><span class="row-title">${e(w.label || "ワークアウト")}</span><span class="row-sub">${Math.round(w.value)}分`
+          + `${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${e(w.time)}` : ""}</span></span>`
+          + `<button class="icon-btn js-wdel" data-id="${e(w.id)}" aria-label="消す">${icon("trash").value}</button></div>`).join("")}</div>` : "")
+          + `<button class="btn btn-soft btn-sm js-wadd">${icon("plus").value}ワークアウトを記録</button>`;
       }
     }
 
+    let focusNext = true;
     paint();
   }
 
