@@ -1787,16 +1787,8 @@
 
   /* ---------------- からだ ---------------- */
 
-  /* 数の並びは、見るためだけのものにしません。取り込んだ値を直せず消せず、
-     今日より前の日にも触れないと、一度入った間違いがそのまま残ります。
-     どの枠を押しても、その日の記録の画面が開きます。 */
-  /* 絵は飾りではありません。数字だけが並ぶと、どれが何かは読むまで
-     分からず、探すたびに全部読み直すことになります。目は文字より先に絵を
-     拾うので、二度目からは絵で当たりを付けられます。
-
-     この並びは「からだの記録」を直す画面のもの——ヘルスケアから来る
-     六種類ぜんぶです。カードに出す四つとは別で、こちらは減らしません
-     （直せる場所が減ると、直せない値が生まれます）。 */
+  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
+     （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
     /* 欄の字（8432・6.1・62）は本物の値に見えたので外した（点検18。睡眠だけ形の「--:--」）。 */
     { type: "steps",         label: "歩数",       unit: "歩",   ico: "steps" },
@@ -2300,14 +2292,7 @@
 
      一枚で、見る・直す・消す・別の日へ移る、を全部やります。別々の画面に
      割ると「昨日の歩数を直したい」がどこにあるのか分からなくなるので。 */
-  /* ---------------- 歩数・総消費・睡眠の紙（2026年11月29日） ----------------
-
-     札を押すと、その札の紙（前は三つとも同じ「からだの記録」で、欄が六つ並ぶだけだった）。上に届いた値の
-     中身、手で直す欄は畳む（値の無い日は開いておく）。＋の「今日のからだ」は前のまま六つの欄の紙。
-     - 歩数：歩数・歩行距離・ワークアウト
-     - 総消費：安静時とアクティブの内わけ・ワークアウトの kcal・心拍数（総消費は二つの足し算で、それ自体は届かない）
-     - 睡眠：寝た〜起きた・ベッドにいた時間・型の四つの行。一晩の流れ（`sleepStages.flow`）がある晩は行が時刻の帯、
-       無い晩（前の版で取りこんだ晩・時間だけの書式）は長さの棒。読むのは sleepStages だけ。 */
+  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「今日のからだ」は六つの欄 ---- */
   const BODY_KINDS = {
     steps:  { title: "歩数",   ico: "steps", ink: "var(--c-m-steps)", rows: ["steps", "distance"] },
     burned: { title: "総消費", ico: "flame", ink: "var(--c-m-burn)",  rows: ["activeEnergy", "restingEnergy", "heartRate"] },
@@ -2315,67 +2300,45 @@
   };
   const SLEEP_LANES = [["awake", "覚醒"], ["rem", "レム"], ["core", "コア"], ["deep", "深い"]];
 
-  /** 紙の上の中身。何も届いていない日は ""。 */
+  /** 紙の上の中身（何も無い日は ""）。 */
   function bodySumHtml(kind, day) {
-    const esc = KN.util.escapeHtml;
-    const v = (t) => store.healthValue(day, t);
-    const at = day === U.todayKey() ? store.healthSeenAt(day, kind === "sleep" ? ["sleep"]
-      : kind === "steps" ? ["steps", "distance"] : ["activeEnergy", "restingEnergy", "heartRate"]) : null;
-    const atHtml = at ? (() => { const d = new Date(at);
-      return `<span class="bd-at">${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点</span>`; })() : "";
-    const big = (shown, unit, sub = "") => `<div class="bd-big"><b class="mono-num">${esc(shown)}${unit ? `<small>${unit}</small>` : ""}</b>${atHtml}</div>`
+    const esc = KN.util.escapeHtml, v = (t) => store.healthValue(day, t);
+    const at = day === U.todayKey() && store.healthSeenAt(day, BODY_KINDS[kind].rows), d = at && new Date(at);
+    const val = (x, unit) => `<b class="mono-num">${esc(x)}${unit ? `<small>${unit}</small>` : ""}</b>`;
+    const big = (x, unit, sub) => `<div class="bd-big">${val(x, unit)}${d ? `<span class="bd-at">${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点</span>` : ""}</div>`
       + (sub ? `<div class="bd-sub mono-num">${sub}</div>` : "");
-    const kv = (label, shown, unit) => `<div class="bd-kv"><span>${label}</span><b class="mono-num">${esc(shown)}${unit ? `<small>${unit}</small>` : ""}</b></div>`;
-    const lane = (k, label, track, shown) => `<div class="bd-lane" data-k="${k}"><span>${label}</span>`
-      + `<span class="bd-track">${track}</span><b class="mono-num">${esc(shown)}</b></div>`;
+    const kv = (label, x, unit) => `<div class="bd-kv"><span>${label}</span>${val(x, unit)}</div>`;
+    const lane = (k, label, track, x) => `<div class="bd-lane" data-k="${k}"><span>${label}</span><span class="bd-track">${track}</span>${val(x)}</div>`;
     const bar = (a, w) => `<i style="--a:${a.toFixed(4)};--w:${w.toFixed(4)}"></i>`;
-
     if (kind === "steps") {
       const s = v("steps"), km = v("distance");
-      if (s == null && km == null) return "";
-      return (s != null ? big(n0(s), "歩") : "")
-        + (km != null ? kv("歩行距離", (Math.round(km * 10) / 10).toFixed(1), "km") : "");
+      return (s != null ? big(n0(s), "歩") : "") + (km != null ? kv("歩行距離", (Math.round(km * 10) / 10).toFixed(1), "km") : "");
     }
     if (kind === "burned") {
-      const a = v("activeEnergy"), r = v("restingEnergy"), hr = v("heartRate"), tot = D.burnedOf(day);
-      if (a == null && r == null && hr == null) return "";
-      const sum = (a || 0) + (r || 0);
+      const a = v("activeEnergy"), r = v("restingEnergy"), hr = v("heartRate"), tot = D.burnedOf(day), sum = (a || 0) + (r || 0);
       const wk = store.healthOfDay(day, "workout").reduce((n, w) => n + (w.kcal > 0 ? w.kcal : 0), 0);
       const parts = [["resting", "安静時", r], ["active", "アクティブ", a]].filter((p) => p[2] != null);
       return (tot != null ? big(n0(tot), "kcal") : "")
-        + (parts.length ? `<div class="bd-lanes">${parts.map(([k, label, x]) =>
-          lane(k, label, bar(0, sum > 0 ? x / sum : 0), `${n0(x)}`)).join("")}</div>` : "")
-        + (wk > 0 ? kv("ワークアウト", n0(wk), "kcal") : "")
-        + (hr != null ? kv("心拍数", n0(hr), "bpm") : "");
+        + (parts.length ? `<div class="bd-lanes">${parts.map(([k, label, x]) => lane(k, label, bar(0, sum > 0 ? x / sum : 0), n0(x))).join("")}</div>` : "")
+        + (wk > 0 && (a != null || r != null) ? kv("ワークアウト", n0(wk), "kcal") : "") + (hr != null ? kv("心拍数", n0(hr), "bpm") : "");
     }
-    // sleep
-    const min = v("sleep");
-    const log = store.dayLog(day);
-    const st = log && log.sleepStages && typeof log.sleepStages === "object" ? log.sleepStages : null;
+    const log = store.dayLog(day), st = log && log.sleepStages, min = v("sleep");
     const asleep = min != null ? min : (st && st.asleepMin > 0 ? st.asleepMin : null);
     if (asleep == null) return "";
     const span = st && st.bedTime && st.wakeTime ? `${esc(st.bedTime)} – ${esc(st.wakeTime)}` : "";
     const sub = [span, st && st.inBedMin > 0 ? `ベッド ${hmm(st.inBedMin)}` : ""].filter(Boolean).join("　");
-    let lanes = "";
-    const has = st && SLEEP_LANES.some(([k]) => st[k] > 0);
-    if (has) {
-      const flow = KN.sleepStages && KN.sleepStages.flowRuns(st.flow);
-      const top = Math.max(...SLEEP_LANES.map(([k]) => st[k] || 0)) || 1;
-      lanes = `<div class="bd-lanes${flow ? " is-flow" : ""}" aria-label="${flow ? "一晩の流れ" : "眠りの型"}">`
-        + SLEEP_LANES.map(([k, label]) => lane(k, label,
-          flow ? flow.runs.filter((x) => x.stage === k).map((x) => bar(x.from / flow.total, x.len / flow.total)).join("")
-            : bar(0, (st[k] || 0) / top),
-          hmm(st[k] || 0))).join("")
-        + (flow && span ? `<div class="bd-axis mono-num"><span>${esc(st.bedTime)}</span><span>${esc(st.wakeTime)}</span></div>` : "")
-        + "</div>";
-    }
-    return big(hmm(asleep), "", sub) + lanes;
+    if (!st || !SLEEP_LANES.some(([k]) => st[k] > 0)) return big(hmm(asleep), "", sub);
+    const flow = KN.sleepStages.flowRuns(st.flow), top = Math.max(...SLEEP_LANES.map(([k]) => st[k] || 0));
+    return big(hmm(asleep), "", sub) + `<div class="bd-lanes${flow ? " is-flow" : ""}">`
+      + SLEEP_LANES.map(([k, label]) => lane(k, label, flow ? flow.runs.filter((x) => x.stage === k)
+        .map((x) => bar(x.from / flow.total, x.len / flow.total)).join("") : bar(0, (st[k] || 0) / top), hmm(st[k] || 0))).join("")
+      + (flow && span ? `<div class="bd-axis mono-num"><span>${span.replace(" – ", "</span><span>")}</span></div>` : "") + "</div>";
   }
 
   function openBodySheet(day0, kind) {
     let day = day0 || U.todayKey();
     const K = BODY_KINDS[kind] || null;
-    let editOpen = null;   // 手で直す欄の畳み。null は日ごとに決める（値の無い日は開く）
+    let editOpen = null;   // null：日ごとに（値の無い日は開く）
 
     const body = node(html`<div class="stack"><div class="js-inner"></div></div>`);
     /* 頭の絵の台はほかの記録の紙（体重・食事・お酒）と同じ形（前はこの紙だけ無かった。2026年11月25日の点検18）。 */
@@ -2441,7 +2404,7 @@
       `);
       inner.append(el);
 
-      /* 畳みは組み直さずに開け閉め（打ちかけの欄を消さない）。開いたら最初の欄へ。 */
+      // 組み直さずに開け閉め（打ちかけを消さない）
       const more = el.querySelector(".js-more");
       const edit = el.querySelector(".js-edit");
       if (more) more.addEventListener("click", () => {
@@ -2494,7 +2457,7 @@
         KN.ui.toast(changed ? `${changed}件を直しました` : "変わりはありません");
       });
 
-      /* 札から開いて何も届いていない日だけ、最初の欄へ（中身のある日に鍵盤を出すと中身が隠れる）。 */
+      // 何も届いていない日だけ欄へ（中身のある日に鍵盤を出すと隠れる）
       if (focusNext && K && !fold) {
         const target = el.querySelector(".js-v");
         if (target) KN.ui.focusNow(target);
@@ -2502,15 +2465,11 @@
       focusNext = false;
 
       function workHtml() {
-        return `<div class="section-title">ワークアウト</div>`
-          + (workouts.length ? `<div class="rows">${workouts.map((w) => `
-                <div class="row">
-                  <span class="row-main">
-                    <span class="row-title">${KN.util.escapeHtml(w.label || "ワークアウト")}</span>
-                    <span class="row-sub">${Math.round(w.value)}分${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${KN.util.escapeHtml(w.time)}` : ""}</span>
-                  </span>
-                  <button class="icon-btn js-wdel" data-id="${KN.util.escapeHtml(w.id)}" aria-label="消す">${icon("trash").value}</button>
-                </div>`).join("")}</div>` : "")
+        const e = KN.util.escapeHtml;
+        return `<div class="section-title">ワークアウト</div>` + (workouts.length ? `<div class="rows">${workouts.map((w) => `<div class="row">`
+          + `<span class="row-main"><span class="row-title">${e(w.label || "ワークアウト")}</span><span class="row-sub">${Math.round(w.value)}分`
+          + `${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${e(w.time)}` : ""}</span></span>`
+          + `<button class="icon-btn js-wdel" data-id="${e(w.id)}" aria-label="消す">${icon("trash").value}</button></div>`).join("")}</div>` : "")
           + `<button class="btn btn-soft btn-sm js-wadd">${icon("plus").value}ワークアウトを記録</button>`;
       }
     }

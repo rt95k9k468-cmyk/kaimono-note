@@ -153,12 +153,8 @@
     };
   }
 
-  /* ---- 一晩の流れ（からだの睡眠の紙が描く。2026年11月29日） ----
-
-     区間そのものは持たない（一晩で数十件）。かわりに「型の頭文字＋分（36進）」を並べた一本の字にする：
-     `C1kD9R...`。寝ついた時刻（bedTime）からの並びで、分は前からの累計を丸めて引くので合計は
-     ベッドにいた時間とずれない。同じ型の隣どうしはつなぐ。重なった区間は前のほうを残して後ろを
-     切る。とぎれは G。一晩でおよそ百五十字。長すぎる（壊れた読み）なら持たない。 */
+  /* 一晩の流れ（睡眠の紙が描く）。区間は持たず「型の頭文字＋分（36進）」の一本の字に（とぎれは G・隣の同じ型は
+     つなぐ・重なりは後ろを切る）。分は累計を丸めて引くので合計はベッドにいた時間と合う。 */
   const FLOW_CH = { deep: "D", core: "C", rem: "R", awake: "W" };
   const FLOW_OF = { D: "deep", C: "core", R: "rem", W: "awake", G: null };
   const FLOW_MAX = 1200;
@@ -182,7 +178,7 @@
     return out && out.length <= FLOW_MAX ? out : null;
   }
 
-  /** 流れの字を、描ける並びに戻す。読めない字なら null。from・len は分。 */
+  /** 流れの字 → { runs: [{ stage, from, len }], total }（分）。読めなければ null。 */
   function flowRuns(str) {
     const s = String(str || "");
     if (!s || s.length > FLOW_MAX || !/^([DCRWG][0-9a-z]+)+$/.test(s)) return null;

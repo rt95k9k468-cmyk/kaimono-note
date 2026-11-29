@@ -324,7 +324,7 @@
           ...n.stages, asleepMin: n.asleepMin, inBedMin: n.inBedMin,
           bedDay: n.bedDay, bedTime: n.bedTime, wakeTime: n.wakeTime,
           endAt: n.endAt, provisional,
-          /* 一晩の流れ（sleep-stages の flowOf）。前の版の読みには無い——無ければ描かないだけ。 */
+          // 一晩の流れ（前の版の読みには無い）
           ...(n.flow ? { flow: n.flow } : {}),
         },
       }, { source: "health" });
