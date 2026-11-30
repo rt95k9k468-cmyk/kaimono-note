@@ -183,7 +183,7 @@
 
   async function disconnect() {
     const token = cfg.access;
-    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev"]
+    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash"]
       .forEach((k) => { delete cfg[k]; });
     save();
     prepare();
@@ -267,7 +267,9 @@
       arg: { path, mode, autorename: false, mute: true },
       body: new Blob([text], { type: "application/octet-stream" }),
     });
-    if (r.res.ok) { lastRev = (r.body && r.body.rev) || ""; return "ok"; }
+    /* 版を覚えるのは最新だけ（11月30日）：開いた拍に glance.json などと同時に送ると、あとから戻った
+       ほかの版で上書きされ、次の update が断られて黙って降りていた。 */
+    if (r.res.ok) { if (path === LATEST) lastRev = (r.body && r.body.rev) || ""; return "ok"; }
     /* 日付の控えがもう在る（同じ日にほかの端末・前の版が置いた）。上書き
        しないのが決まりなので、それでよい。 */
     if (mode === "add" && r.res.status === 409 && /conflict/.test(summary(r))) return "exists";
@@ -330,6 +332,16 @@
     return b64url(new Uint8Array(d));
   }
 
+  /** Dropbox の content_hash（4MiB ごとの SHA-256 を並べた SHA-256・16進）。置き場の中身が自分の送ったものか見る。 */
+  async function dbxHash(text) {
+    if (!(window.crypto && crypto.subtle)) return "";
+    const bytes = new TextEncoder().encode(text), B = 4194304, parts = [];
+    for (let i = 0; i < bytes.length; i += B) parts.push(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes.subarray(i, i + B))));
+    const all = new Uint8Array(parts.length * 32);
+    parts.forEach((p, i) => all.set(p, i * 32));
+    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
   /* 指紋用の書き出し。キーを並べてから——reconcile() は開くたびに欄を決まった順に
      並べ直すので、そのままだと同じ中身でも「変わった」と数えて送り直してしまう。 */
   function canon(v) {
@@ -365,9 +377,19 @@
     if (cfg.sender === true || cfg.sender === false) return cfg.sender;
     if (cfg.lastAt) { cfg.sender = true; save(); return true; }
     const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
+    if (m.res.ok && ownCopy(m.body, cfg.tryHash)) { cfg.sender = true; save(); return true; }
     if (m.res.ok) { cfg.sender = false; save(); return false; }
     if (/not_found/.test(summary(m))) return "first";
     throw new Error(summary(m));
+  }
+
+  /* 置き場の最新が、この端末が前に送ろうとした中身そのものか（届いたのに返事が戻らなかった。11月30日）。
+     iPhone は閉じた拍の送りの返事を失い、CALL_WAIT でも切る——覚えた版が古いまま次の update が断られ、
+     ほかの端末が置いたと見て黙って降りていた。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。 */
+  function ownCopy(meta, hash) {
+    if (!hash || !meta || meta.content_hash !== hash || !meta.rev) return false;
+    cfg.latestRev = meta.rev;
+    return true;
   }
 
   /** 送る役を降りる（ほかの端末が kurashi-latest.json を置いた）。 */
@@ -382,6 +404,9 @@
 
   /** 送る役として kurashi-latest.json を置く。ほかの端末が置いていたら false。 */
   async function putLatest(text, first) {
+    const prev = cfg.tryHash;
+    cfg.tryHash = await dbxHash(text);
+    save();
     for (let i = 0; i < 2; i++) {
       const tried = cfg.latestRev;
       const mode = first ? "add" : tried ? { ".tag": "update", update: tried } : "overwrite";
@@ -398,7 +423,11 @@
         save();
         return true;
       }
-      if (!siblingRev(tried)) return false;
+      if (!siblingRev(tried)) {
+        const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
+        if (!(m.res.ok && m.body.rev !== tried && ownCopy(m.body, prev))) return false;
+        save();
+      }
       first = false;
     }
     return false;
