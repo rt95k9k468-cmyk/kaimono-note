@@ -49,6 +49,7 @@ async function fakeRoom() {
   let cutNext = false;          // 次の push は部屋が受け取ったあとで切る
   let stopPush = false;         // push を部屋に届けない（写しの端末が送れないまま）
   let slowPush = 0;             // push を部屋に届けるまで待つ（ms。送るあいだに読む）
+  let whoPush = false;          // push に 401（部屋から切られた端末）
   const files = new Map(), uploads = [];
   const readerCalls = [];
   const roomRoute = (log) => async (route) => {
@@ -59,6 +60,7 @@ async function fakeRoom() {
     const headers = { ...req.headers() };
     delete headers["content-length"]; delete headers.host;
     if (stopPush && u.pathname === "/push") return route.abort("connectionrefused");
+    if (whoPush && u.pathname === "/push") return route.fulfill({ status: 401, headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" }, body: "{}" });
     if (slowPush && u.pathname === "/push") await new Promise((ok) => setTimeout(ok, slowPush));
     const body = ["GET", "HEAD", "OPTIONS"].includes(req.method()) ? undefined : req.postData();
     if (body) calls.push(body);
@@ -133,9 +135,10 @@ async function fakeRoom() {
       m(T("あいうえお"), T("あいXえお"), T("あいYえお")).title === "あいYえお" && m(T("同じ所"), T("同じ場所"), T("同じところ")).title === "同じところ",
       m(r("2026-01-01"), r("2026-01-03"), r("2026-01-02")).due === "2026-01-03" && m({ due: "2026-01-01" }, { due: "2026-01-03" }, { due: "2026-01-02" }).due === "2026-01-02",
       m(M("a"), M("b"), M("c"), "items").memo === "c" && KN.sync.merge3(M("a\nb"), M("A\nb"), M("a\nB")).memo === "a\nB",
+      m(T("a b"), T(" b"), T("a ")).title === "a ",
     ];
   });
-  t.check("三方（やること）：メモは行ごと・題は字ごと・くり返しの due は遅いほう（ほかの棚は欄ごとのまま）", m3t.every(Boolean), JSON.stringify(m3t));
+  t.check("三方（やること）：メモは行ごと・題は字ごと（空白だけになれば部屋）・くり返しの due は遅いほう（ほかの棚は欄ごと）", m3t.every(Boolean), JSON.stringify(m3t));
 
   /* ---- 設定の紙（バックアップ → 同期の部屋） ---- */
   const topText = () => page.evaluate(() => {
@@ -648,7 +651,9 @@ async function fakeRoom() {
       mk("t-td13", { title: "試験のメモ三", due: d0, memo }), mk("t-td14", { title: "試験のメモ四", due: d0, memo }),
       mk("t-td15", { title: "試験の題のちがう所", due: d0 }), mk("t-td16", { title: "試験の題の同じ所", due: d0 }),
       mk("t-td17", { title: "試験の写しでできない用事", due: d0, repeat: "weekly" }),
-      mk("t-td18", { title: "試験の切る前の用事", due: d0, repeat: "daily" }));
+      mk("t-td18", { title: "試験の切る前の用事", due: d0, repeat: "daily" }),
+      Object.assign(mk("t-td19", { title: "試験の同じ題の水やり", due: d0, repeat: "daily" }), { createdAt: "2026-01-01" }),
+      Object.assign(mk("t-td20", { title: "試験の同じ題の水やり", due: d0, repeat: "daily" }), { createdAt: "2026-02-01" }));
   }), [D0, D1]);
   await page.evaluate(() => KN.sync.takeFrom(["items", "todos"]));
   await tick();
@@ -750,6 +755,18 @@ async function fakeRoom() {
   t.check("「済ませてから◯日」を違う日に：due は遅いほう・跡は回の日ごと", r10.due > D1 && a10[2] === r10.due && a10[3] === r10.due
     && a10[0] === `${Dm1},${D0}` && a10[1] === a10[0] && JSON.stringify(await outs()) === "[0,0]", JSON.stringify([a10, r10.due]));
 
+  /* 同じ題・区分のくり返し二つを、写しと iPhone が同じ日に一つずつ：跡は寄せずに二つ（元から写る作った日で見分ける）。 */
+  const T19 = "試験の同じ題の水やり";
+  await rp.evaluate(() => KN.store.toggleTodo("t-td19"));
+  await rNow();
+  await page.evaluate(() => KN.store.toggleTodo("t-td20"));
+  await tick();
+  await tick();
+  await rRead();
+  const a19 = [await trOf(page, T19), await trOf(rp, T19)];
+  t.check("同じ題・区分のくり返し二つを別の端末で同じ日に済ませても、跡は二つ", a19[0] === `${D0},${D0}` && a19[1] === a19[0]
+    && JSON.stringify(await outs()) === "[0,0]", JSON.stringify([a19, await outs()]));
+
   /* 文の三方。iPhone の取りこみ：写しが先に送り、iPhone が取りこむ前に直す。 */
   await tdMany(rp, { "t-td11": { memo: "一行めを写しで\n二行め\n三行め" }, "t-td12": { memo: "一行め\n二行めを写しで\n三行め" },
     "t-td15": { title: "新しい試験の題のちがう所" }, "t-td16": { title: "試験の題の同じところ" } });
@@ -818,17 +835,27 @@ async function fakeRoom() {
   t.check("同期の部屋に「部屋から読む」「買うもの／やることを部屋へ書く」", /部屋から読む/.test(rpaper) && /買うものを部屋へ書く/.test(rpaper) && /やることを部屋へ書く/.test(rpaper)
     && !/送り待ち|照らした/.test(rpaper), rpaper.slice(0, 160));
 
-  /* 送り待ちのまま「この端末を切る」：直しは依頼に作り直してから切る。 */
-  await rp.evaluate(() => KN.sync.writeTo(["items"]));
+  /* 送り待ちのまま「この端末を切る」：直しは依頼に作り直してから切る。部屋から切られて（401）くり返しの済みが届かないなら、
+     捨てるかを訊き、捨てれば切れる（依頼にできる直しは依頼へ）。 */
   stopPush = true;
   await rSet(B.id, "memo", "切る前のメモ");
+  await rp.evaluate(() => KN.store.toggleTodo("t-td18"));
   await rNow();
   const out2 = (await rs()).out;
-  const left = await rp.evaluate(() => KN.sync.leave());
+  stopPush = false; whoPush = true;
+  await rNow();
+  const who2 = (await rs()).trouble, left0 = await rp.evaluate(() => KN.sync.leave());
+  const okN = async () => { await rp.waitForSelector(".js-ok", { timeout: 4000 }).catch(() => {}); const n = await rp.locator(".js-ok").count(); await rp.locator(".js-ok").last().click().catch(() => {}); await rp.waitForTimeout(500); return n; };
+  await rp.locator("#screen-settings button.is-danger", { hasText: "この端末を切る" }).last().click();
+  await okN();
+  const ask2 = await rp.evaluate(() => document.body.textContent.includes("届いていない直しを捨てて切る"));
+  await okN();
+  await rp.waitForFunction(() => !KN.sync.status().joined, null, { timeout: 4000 }).catch(() => {});
   const held2 = await rp.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]"));
-  stopPush = false;
-  t.check("送り待ちのまま切っても、直しは依頼に作り直す", out2 === 1 && left === true && !(await rs()).joined
-    && held2.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "切る前のメモ")), JSON.stringify([out2, left, held2.length]));
+  whoPush = false;
+  t.check("送り待ちのまま切っても、直しは依頼に作り直す（切られて届かない済みは、訊いて捨てる）", out2 >= 3 && who2 === "who" && left0 === false && ask2
+    && !(await rs()).joined && (await rs()).out === 0
+    && held2.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "切る前のメモ")), JSON.stringify([out2, who2, left0, ask2, held2.length]));
 
   /* 切れば元どおり。 */
   await rp.evaluate(() => KN.replica.setFrom(false));
