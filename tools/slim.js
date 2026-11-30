@@ -154,7 +154,7 @@ function cols(s) { let w = 0; for (const ch of s) w += WIDE.test(ch) ? 2 : 1; re
 const WORD = /[A-Za-z0-9_`./\-()[\]{}'"=:<>$]/;
 const NOHEAD = /[、。）」』】,.!?・ー]/;
 
-/* 折るのは、なるべく 、。）」や空白のあと（行の後ろ四分の一の内）。無ければ語の途中でない所。 */
+/* 折るのは、なるべく 、。）」のあと、次に空白のあと（行の後ろ半分の内）。無ければ語の途中でない所。 */
 const GOOD = /[、。）」』】 ]/;
 function wrap(line, max) {
   const out = [];
@@ -163,6 +163,7 @@ function wrap(line, max) {
     let w = 0;
     let cut = 0;
     let good = 0;
+    let sp = 0;
     for (let i = 0; i < rest.length; i++) {
       const cw = WIDE.test(rest[i]) ? 2 : 1;
       if (w + cw > max && i) break;
@@ -170,10 +171,10 @@ function wrap(line, max) {
       if (i + 1 < rest.length && !NOHEAD.test(rest[i + 1]) && !/[（「『【]/.test(rest[i])
         && !(WORD.test(rest[i]) && WORD.test(rest[i + 1]))) {
         cut = i + 1;
-        if (GOOD.test(rest[i]) && w > max * 0.75) good = i + 1;
+        if (GOOD.test(rest[i]) && w > max * 0.5) { if (rest[i] === " ") sp = i + 1; else good = i + 1; }
       }
     }
-    const at = good || cut || rest.length;
+    const at = good || sp || cut || rest.length;
     out.push(rest.slice(0, at).join("").trimEnd());
     rest = rest.slice(at);
     while (rest[0] === " ") rest.shift();
