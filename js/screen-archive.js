@@ -9,9 +9,7 @@
    何日続いたかも、先月より多いか少ないかも出しません。積み上がったものを
    置いておくと、後から読み返せる——それだけの場所です。
 
-   一画面に、ずっと四つ並びます（前は「月」「種」で面を分けていましたが、
-   やめました。種はお気に入り・完了の印・並び替えで見つかるので、
-   専用の場所は要りません）。
+   一画面に、ずっと四つ並びます（種はお気に入り・完了の印・並び替えで見つかる）。
 
      ①こよみ        … 他のタブと同じ作り（週／月・フリック・輪）
      ②月の積み上がり … その月の内訳。数だけを言うので、常に短く
@@ -36,7 +34,7 @@
   const diaryBody = () => (KN.diaryIdb ? KN.diaryIdb.body() : "ok");
   const UNREAD = "読めません";
   const MISSING = "本文が見つかりません";
-  /* notes へ移って開いた紙を閉じたら、ここへ帰る（前は notes の席のまま。2026年11月25日の点検3）。 */
+  /* notes へ移って開いた紙を閉じたら、ここへ帰る（前は notes の席のまま）。 */
   function backHere() { if (KN.app.activeScreen() === "notes") KN.app.showScreen("archive"); }
   /** 本文を元から外した行（store.memoOut。docs/storage.md の「段2の案」）の、
       本文の欄に出す字。印の行でなければ null。印の行は本文のある日です
@@ -175,7 +173,7 @@
       .map((sl) => `・${sl.label}: ${sl.text}`);
     if (mealLines.length) blocks.push(["食べたもの（この日に食べ終えたもの）", ...mealLines].join("\n"));
 
-    // 先の予定・長期タスクは写さない（2026年10月5日、利用者。この日の記録ではない）
+    // 先の予定・長期タスクは写さない（この日の記録ではない）
     return blocks.join("\n\n");
   }
 
@@ -291,9 +289,7 @@
     const grid = KN.calPeek.mount(sec).grid;
 
     /* 暦を横に払ったときの送りは、出しているものに合わせます——月ぜんぶ
-       なら月、週だけならその週。前は常に月へ飛んでいて（週で見ていても
-       月ごと動いた）、押した先に自分の週が無くなっていました。
-       手つきは三画面で分け合う一つ（js/cal-swipe.js）です。 */
+       なら月、週だけならその週。手つきは三画面で分け合う一つ（js/cal-swipe.js）です。 */
     KN.calSwipe.wire({
       sec, grid,
       isWeek: () => !calOpen(),
@@ -305,7 +301,7 @@
     return sec;
   }
 
-  /** 週を送った先の日。先の週へも行けます（2026年10月10日・利用者「未来にも普通にスワイプできるように」）。 */
+  /** 週を送った先の日。先の週へも行けます。 */
   function stepWeek(delta) {
     return U.shiftDay(focusDay(), delta * 7);
   }
@@ -339,16 +335,14 @@
   /* ---------------- 日へ飛ぶ ----------------
 
      題を押したときに開きます（題からふくらむ小窓。U15）。題が言っているのは
-     「2026年9月8日(火)」なので、応えるのは**どの年月日へも**（2026年10月26日・
-     利用者「任意の年月日に飛べるように」）。前は月だけを選ばせ、日は暦の中で
-     選ぶ二段でした。
+     「2026年9月8日(火)」なので、応えるのは**どの年月日へも**。
 
      面は三つ、**押すたびに一段ずつ寄る／引く**（日 → 月 → 年）。開いたときは
      いま見ている日の月の日の面——近くへは一手、遠くへは頭を押して引く。
      頭の字を押すと一段引き（月の一覧・年の一覧）、升目を押すと一段寄る。
      日を押せば閉じてその日へ。面を替えても小窓の大きさは変えない（升目の
      段が変わっても、帯の高さは一つ——CSS の `.mp-pane`）。先の日へも行けます
-     （払う・暦と同じ。2026年10月10日）。 */
+     （払う・暦と同じ）。 */
   function openDayPicker(o) {
     o = o || {};
     const today = U.todayKey();
@@ -475,12 +469,10 @@
      分け合うため）。ここが答えるのは「いま見ている日は何か」「隣はどこか」
      「その日の紙をどう組むか」「決まったら何をするか」だけです。
 
-     **動くのは紙そのもの**です。前は指が離れてから中身を差し替えて、
-     22px ぶんだけ横から入れていました——払っている最中は何も動かないので、
-     指がどこまで行けば送られるのかが絵に出ていませんでした。 */
+     **動くのは紙そのもの**です（指がどこまで行けば送られるかが絵に出る）。 */
   let swiping = false;
 
-  /** その隣の日。先の日へも行けます（2026年10月10日・利用者「未来にも普通にスワイプできるように」）。 */
+  /** その隣の日。先の日へも行けます。 */
   function stepDay(key, dir) {
     const d = U.dayDate(key);
     if (!d) return null;
@@ -563,7 +555,7 @@
     const logged = {};
     store.daysOfMonth(ym).forEach((d) => { logged[d.date] = true; });
 
-    /* 日の印は log の点だけ（積み上げの種類の絵は、積み上げをやめて外した。2026年10月12日）。 */
+    /* 日の印は log の点だけ。 */
     const grid = KN.calGrid.fill(sec, {
       year, month, here: viewDay || today,
       mark: (key, out) => {
@@ -605,7 +597,7 @@
     const line = texts.join("\n").split("\n").map((l) => l.trim()).find((l) => l && !isStampLine(l)) || "";
     return { text: line, blank: false };
   }
-  /** いまごろの頁の本文：日の印の行・空行を除いた全部（出すのは八行まで。長い日は頭の四行と終わりの四行。11月30日・利用者）。 */
+  /** いまごろの本文：日の印の行・空行を除いた全部。 */
   function bodyOf(d) {
     const l = leadOf(d);
     if (l.blank || !KN.diaryPosts) return l;
@@ -613,7 +605,7 @@
       .split("\n").map((s) => s.trim()).filter((s) => s && !isStampLine(s)).join("\n");
     return { text, blank: false };
   }
-  /* 八行より長いかは置かれてから測る（隣の日の紙は document の外で組む。watchFold と同じ）。 */
+  /* 八行より長いか（置かれてから測る。watchFold と同じ）。 */
   function watchLong(sec) {
     const texts = [...sec.querySelectorAll(".ima-page .ima-text:not(.is-blank)")];
     if (!texts.length || typeof ResizeObserver !== "function") return;
@@ -842,7 +834,7 @@
             ${/* 一日ぶんで、まだ何も書いていない日も、頭の日付と育休の行は出す（書いた日と同じ顔。
                   `.arc-log-memo` の字は変えない）。月ぜんぶを並べるときは出さない。 */""}
             ${only && !unread && (d.isBlank || (!String(d.memo || "").trim() && !store.memoOut(d))) ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}
-            ${/* 「数行」は**終わりの数行**（2026年10月6日、利用者）。日記は頭に決まった行が
+            ${/* 「数行」は**終わりの数行**。日記は頭に決まった行が
                   並ぶので、その日の地の文は終わりのほうにある。下に寄せて上を切ります。 */""}
             <span class="arc-log-memo ${S().logFull === false && !shut ? "is-tail" : ""} ${d.isBlank || unread || out ? "is-blank" : ""} ${only && d.isBlank && !unread && !shut ? "is-write" : ""}"
                   style="--tail-n: ${S().logLines === 3 ? 3 : 5}"
@@ -955,7 +947,7 @@
 
   /* 育休の期間（2026.04.01〜2027.03.31）。ユーザーに確認済みの固定日付です——ここだけ
      直接書きます。「あと◯日」の行は、この期間の日にだけ出ます（前でも後でも出さない）。
-     最後の日（3/31）が「あと1日」（2026年10月26日・利用者の指定。前は+1して「あと2日」だった）。 */
+     最後の日（3/31）が「あと1日」（前は+1して「あと2日」だった）。 */
   const LEAVE_FROM_DAY = "2026-04-01";
   const LEAVE_LAST_DAY = "2027-03-31";
   const LEAVE_END_DAY = "2027-04-01";
@@ -975,7 +967,7 @@
   const inLeave = (day) => day >= LEAVE_FROM_DAY && day <= LEAVE_LAST_DAY;
   const leaveRemain = (day) => U.daysUntil(LEAVE_END_DAY) - U.daysUntil(day);
 
-  /* ---------------- 前の数え方の育休の行を、今の数え方へ（2026年10月26日・利用者の指定） ----------------
+  /* ---------------- 前の数え方の育休の行を、今の数え方へ ----------------
 
      10月26日までの下書きは一日多く数えていた（4/1 も入れて、3/31 が「あと2日」）。期間の日の本文の頭
      （三行まで）にある「育休完了まであとN日」のうち、**N が前の数え方とぴったり同じ行だけ**を
@@ -1032,13 +1024,11 @@
     const label = dt ? `${dt.getMonth() + 1}月${dt.getDate()}日(${U.weekdayJa(day)})` : day;
     const memoInit = !readable ? "" : (cur.memo || "").trim() ? cur.memo : dailyStamp(day);
 
-    /* 文字数の上限は置きません。前は200字で止めて残りを数えていましたが、
-       書ける量をこちらが決める理由がありません——短く書きたい人は短く書きます。
-       数えるのをやめると、書いている最中に「あと何字」が目に入らなくなります。 */
+    /* 文字数の上限は置かない（書ける量をこちらが決める理由が無い）。 */
     const body = node(html`
       <div class="stack gap-4">
         ${readable ? html`
-        ${/* 見出しは置かない（2026年10月6日・利用者「見出しがおかしい」）。紙の題が「◯月◯日 の log」。 */""}
+        ${/* 見出しは置かない。紙の題が「◯月◯日 の log」。 */""}
         <label class="field arc-memo-field">
           <textarea class="textarea js-memo" rows="5" aria-label="日記">${memoInit}</textarea>
         </label>` : html`
@@ -1060,7 +1050,7 @@
       </div>
     `);
 
-    /* 「この日を『あの日』に出さない」の札は外した（2026年10月6日・利用者「要らない」）。
+    /* 「この日を『あの日』に出さない」の札は外した。
        付いている印（store の quiet）と、その効き目はそのまま残す。 */
 
     KN.ui.whenFields(body);
@@ -1079,9 +1069,7 @@
     let last = JSON.stringify([memoInit, cur.wake || "", cur.sleep || ""]);
     const first = last;
     /* 下書き（日付とカウントダウン）は、**本文に触れたときだけ**残します。
-       保存は本文・起床・就寝をまとめて比べて走るので、前は起きた・寝た
-       時刻だけを入れても、下書きの日付だけの本文が残り、自分で書いた
-       本文と見分けがつきませんでした。触れていなければ、本文は元のまま。 */
+       時刻だけ入れたとき、下書きの日付だけの本文が残らないように。触れていなければ、本文は元のまま。 */
     const drafted = memoInit !== (cur.memo || "");
     let touched = false;
     if (memo) memo.addEventListener("input", () => { touched = true; });
@@ -1131,8 +1119,7 @@
     const h = KN.ui.sheet({
       title: `${label} の log`,
       content: body,
-      /* 日記・積み上げの書く紙は、ノートと同じ四隅の丸い白いカード（2026年10月6日、
-         利用者「メモ欄が狭いし色が暗い」）。後ろは暗くしない。 */
+      /* 日記・積み上げの書く紙は、ノートと同じ四隅の丸い白いカード。後ろは暗くしない。 */
       cls: "is-card",
       clear: true,
       // 自動で保存しているので、閉じるときに引き止めません。
@@ -1174,7 +1161,7 @@
      （全部書いたら一周して元の並び）。三つに一つは、その日より前に自分で書いた「？」の問い（元の並びに無いもの）。
      「別の問い」は開いているあいだだけ、出た問いを避けてでたらめに飛ぶ（決まった順に回さない）。 */
   const askKey = (s) => String(s || "").normalize("NFKC").replace(/\s+/g, "").replace(/\?+$/, "");
-  /** その日より前に書いた「？」の行：ノート（作った日がその日より前）だけ。日記からは引かない（11月1日・利用者）。鍵のかかったノートは引かない。 */
+  /** その日より前に書いた「？」の行：ノート（作った日がその日より前）だけ。日記からは引かない。鍵のかかったノートは引かない。 */
   function pastAsks(day) {
     const F = KN.noteFormat, out = [];
     if (!F) return out;
@@ -1327,7 +1314,7 @@
   }
 
   /* 長い一件は頭の三行と終わりの三行だけ見せて畳み（どこまで書いたかがすぐ読めるように）、吹き出しを押すと
-     伸びる・もう一度で縮む（10月13日・利用者）。終わりの三行は同じ字の写し（.arc-post-tail。読み上げない）。直す・コピーは左の余白の
+     伸びる・もう一度で縮む。終わりの三行は同じ字の写し（.arc-post-tail。読み上げない）。直す・コピーは左の余白の
      ボタンで（押す先が被らないように）。畳むかどうかは置かれてから測る（隣の日の紙は document の外で組むので、
      組んだときには測れない）。見張りは行ごと（捨てた行と一緒に消える）。開いた一件は覚えておき、組み直しても
      開いたまま——測るまでは畳んでおき、長いと分かってから開く（短い一件に「縮む」が出ないように）。 */
@@ -1440,11 +1427,11 @@
      daily と同じく頁を組まない（面は覆わない）。済ませた用事は面の下の「済ませたもの」が持つ（MID_DONE＝false。✓で戻す口が
      あるので。見比べ shots/vision/09-4a-compare.jpg の B）。 */
   const MID_DONE = false;
-  const midReadable = (d) => diaryBody() === "ok" && !outText(d);   // 本文を出さない頁なので、日記の鍵では消さない（11月16日・利用者）
+  const midReadable = (d) => diaryBody() === "ok" && !outText(d);   // 本文を出さない頁なので、日記の鍵では消さない
   const midDay = (day) => Object.assign({ date: day, memo: "" }, store.dayLog(day) || {});
   function midCut(list) {
     const m = nowMin();
-    /* 鍵が閉じているあいだは、食事のメモと体重の行も組まない（11月19日・利用者。日記の頁と同じ）。 */
+    /* 鍵が閉じているあいだは、食事のメモと体重の行も組まない（日記の頁と同じ）。 */
     const shut = diaryShut();
     const rows = list.filter((x) => x.zone !== "foot" && !(x.kind === "head" && stampOnly(x.post.text))
       && !(shut && (x.kind === "meal" || x.kind === "weight")));
@@ -1475,7 +1462,7 @@
         </span>`;
     const post = (x, first) => {
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
-      /* まん中（席3）は本文を出さず「時刻 日記」の一行（押すとその一件の直す紙。11月16日・利用者）。 */
+      /* まん中（席3）は本文を出さず「時刻 日記」の一行（押すとその一件の直す紙）。 */
       if (mid) return html`<button type="button" class="pg-row is-fact is-diary-at ${x.brk ? "is-brk" : ""}" data-k="${x.k}" aria-label="${p.mark ? x.at : ""} 日記を直す"><span class="pg-at">${p.mark ? x.at : ""}</span><span class="pg-body">日記</span></button>`;
       const tools = !(!p.mark && stampOnly(p.text));
       return html`
@@ -1525,7 +1512,7 @@
       const sel = window.getSelection && window.getSelection();
       return !!(sel && sel.rangeCount && !sel.isCollapsed && el.contains(sel.anchorNode));
     };
-    /* 道具は器ごと伸び縮み（一コマで出て下の行が跳んでいた。11月26日の点検。motion の reveal）。 */
+    /* 道具は器ごと伸び縮み（一コマで出て下の行が跳んでいた。motion の reveal）。 */
     const setTools = (el, on) => {
       const tx = el.querySelector(".arc-post-text");
       if (tx) tx.setAttribute("aria-expanded", String(on));
@@ -1582,7 +1569,7 @@
     return row;
   }
 
-  /* 日記の紙の ↶ ↷（2026年10月26日・利用者「貼ったのを戻したい」）。ノートの帯と同じ控え
+  /* 日記の紙の ↶ ↷。ノートの帯と同じ控え
      （KN.noteFormat.history）で、紙を開いているあいだだけの記憶。貼ったのは一手。戻した字は
      input を出して、打ったときと同じ保存の道を通す。押しても欄からカーソルを奪わない。 */
   function histFoot(memo, ok, lead) {
@@ -2033,7 +2020,7 @@
          紙の transform が一緒に運んでくれます。 */
       if (c && (c.classList.contains("is-peek") || c.classList.contains("is-settling"))) return;
       /* 帯から外れた暦（ほかの席へ移った）は測りません。外れた暦は 0 を返し、出ていく画面の床（--cal-h）が
-         流れの途中で 0 へ跳ねて、その画面の様式を組み直していた（2026年10月24日）。戻れば組み直しが測り直す。 */
+         流れの途中で 0 へ跳ねて、その画面の様式を組み直していた。戻れば組み直しが測り直す。 */
       if (c && !c.isConnected) return;
       const h = c && !c.classList.contains("is-hidden")
         ? Math.round(c.getBoundingClientRect().height) : 0;
@@ -2048,7 +2035,7 @@
       if (c) { calRO = new ResizeObserver(() => fitCalH()); calRO.observe(c); }
     };
     /* 組み直したあとは**その場で測りません**。組んだばかりの紙ごと配置を強いて、1年ぶんの記録で
-       daily に入る一拍が 99ms 重かった（2026年10月27日・inspection.md）。見張りを付け直すと、
+       daily に入る一拍が 99ms 重かった（inspection.md）。見張りを付け直すと、
        次の配置のあと・描く前に一度だけ鳴る（ResizeObserver の決まり）ので、最初の絵から床は合う。 */
     calLater = () => {
       const c = els.cal;
@@ -2111,7 +2098,7 @@
   /** その日ぶんの紙まるごと。横に払うと、この一枚が隣の日のものと
       入れ替わります。 */
   /** 候の札（R6・docs/redesign.md 6節）：額に入れた候の絵・節気・候の名（明朝）・読みと期間、当たる日は雑節・祝日。
-      前は Daily Log の見出しの下の小さな二行（季節のひとこと R2）。行の字と並びは `KN.season.rows` のまま
+      行の字と並びは `KN.season.rows` のまま
       （試験と同じものを見る）。一日ぶんのときだけ。絵は `season-art.js` がこの画面に置く `--season-img`。 */
   function seasonCard(day) {
     if (!oneDayLog() || S().showSeason === false || !KN.season) return null;
@@ -2204,7 +2191,7 @@
 
   /* 今日の机（意6・shots/design 05）：候の札のすぐ下の紙色の一枚。一行の書く口（押すと今の書く紙）・写す（小さな絵）、
      その下に今日の問い（考える＝答える紙・別の問い・考えない）。問いの無い日は行に小さな「考える」（notes の思考）。朱は筆の絵だけ。 */
-  const askOK = () => chatView();   // 今日の問いは鍵の対象ではない（11月16日・利用者）
+  const askOK = () => chatView();   // 今日の問いは鍵の対象ではない
   function todayDesk(day) {
     const el = node(html`
       <section class="arc-desk">
@@ -2252,7 +2239,7 @@
     else el.append(log());
     const then = imaCard(day);
     if (then) el.append(then);
-    /* 今日で右の段（いまごろ）が無いときは一列（広い幅で右半分が空いていた。2026年11月25日の点検24）。 */
+    /* 今日で右の段（いまごろ）が無いときは一列（広い幅で右半分が空いていた）。 */
     else if (front) el.classList.add("is-alone");
     const any = !front && anyDay(day);
     if (any) el.append(any);
@@ -2292,7 +2279,7 @@
     els.searchClear.hidden = !els.search.value;
     els.body.innerHTML = "";
 
-    /* daily は暦を持たない（ノートと同じ。2026年11月12日、利用者）。日は題の小窓と横に払う手で選ぶ。 */
+    /* daily は暦を持たない（ノートと同じ）。日は題の小窓と横に払う手で選ぶ。 */
     KN.head.putCal("archive", null);
     paintDayTitle();   // 前は暦を塗るついで（markWeek）に塗っていた
 
@@ -2334,17 +2321,14 @@
      昨夜の記録を見られないのはおかしいので。
 
      いまは**覗き続けるのは health-relay.js の見張り**です（画面がどれで
-     あっても、見えているあいだは覗きます）。二つの画面に同じ仕掛けを
-     書き写していたのをやめて、開いたその瞬間の一度ぶんだけ残しました。
+     あっても、見えているあいだは覗きます）。ここは開いた瞬間の一度だけ。
      入ったことは store の変化が伝えるので、ここで render を呼ぶ必要も
      ありません（app.js の subscribe）。 */
   /* 日が変わっていれば、その日の行を用意します。開いたときに今日の欄が
      待っているように——描画の中ではなくここで呼ぶのは、store を触ると
      描き直しが走るためです（上の rendering を参照）。
      **組む前に**（app.js の show が、組む直前に呼びます。そのあいだ subscribe は
-     組みません）。前は組んだあとの onEnter にあって、その日はじめて daily を開くと
-     用意した行のぶんもう一度組み、さらに onEnter 自身も `render()` を呼んでいました
-     （1年ぶんの記録で 約100ms ずつ。docs/motion.md の「押した一拍を軽く」）。 */
+     組みません）。組んだあとに呼ぶと二度組む（docs/motion.md の「押した一拍を軽く」）。 */
   function prepare() {
     store.ensureDayLog(U.todayKey());
   }
@@ -2380,7 +2364,7 @@
     root.classList.toggle("is-season-first", first);
   });
 
-  /* ＋は日記を書く紙（11月24日・利用者「＋が無いと帯の大きさが席で変わる」。構4b で外したのを戻した）。
+  /* ＋は日記を書く紙（＋が無いと帯の大きさが席で変わる）。
      見ている日が過ぎた日ならその日へ、ほかは今日へ。机の「いまのことを一行から」と同じ紙。 */
   function dockButton() {
     const fab = node(html`<div class="quick-add"><button class="add-fab js-open-add" aria-label="日記を書く">${icon("plus")}</button></div>`);
