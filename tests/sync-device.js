@@ -20,9 +20,9 @@
    - 作り直された（ahead）・鍵が無い → Dropbox の写しへ黙って戻る。切れば元どおり
    - そのあいだ、端末の前からの記録（kaimono-note-v2）に触れない・印が無ければ部屋へ送らない
    - 書く（段4の③）：印を開ければ品の直しを部屋へ・409 は三方・切れば送り待ちを依頼に。iPhone の取りこみを切るときは訊く。
-     見えている版が古くても触れない欄は戻さない・送るあいだに読んでも届く・読むあいだに直しても消えない・iPhone の取りこむ印が無ければ書かない・端末を切るときも依頼へ
+     見えている版が古くても触れない欄は戻さない・送るあいだに読んでも届く・読むあいだに直しても消えない・届いた直しは読み直すまで重ねたまま・iPhone の取りこむ印が無ければ書かない・端末を切るときも依頼へ
    - 書く（段4・やること。t-td*）：済み・題・メモ・旗・日・しまう・単発の消す・くり返しの済みは部屋へ（跡は回の日ごとに一つ・due は遅いほう）。
-     メモは行ごと・題は字ごとの三方（写しの 409 と iPhone の取りこみ）。足す・くり返しの消す・手順・時刻は書かない。済み・消すが送り待ちなら切れない */
+     メモは行ごと・題は字ごとの三方（写しの 409 と iPhone の取りこみ）。足す・くり返しの消す・手順・時刻は書かない。済み・消すが送り待ちなら切れない。くり返しの ✓ は書くあいだだけ押せる */
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { open, checker, fakeDropbox, ROOT } = require("./lib");
@@ -653,7 +653,8 @@ async function fakeRoom() {
       mk("t-td17", { title: "試験の写しでできない用事", due: d0, repeat: "weekly" }),
       mk("t-td18", { title: "試験の切る前の用事", due: d0, repeat: "daily" }),
       Object.assign(mk("t-td19", { title: "試験の同じ題の水やり", due: d0, repeat: "daily" }), { createdAt: "2026-01-01" }),
-      Object.assign(mk("t-td20", { title: "試験の同じ題の水やり", due: d0, repeat: "daily" }), { createdAt: "2026-02-01" }));
+      Object.assign(mk("t-td20", { title: "試験の同じ題の水やり", due: d0, repeat: "daily" }), { createdAt: "2026-02-01" }),
+      mk("t-td21", { title: "試験の写しで押すくり返し", due: d0, repeat: "daily" }), mk("t-td22", { title: "試験の切って押すくり返し", due: d0, repeat: "daily" }));
   }), [D0, D1]);
   await page.evaluate(() => KN.sync.takeFrom(["items", "todos"]));
   await tick();
@@ -693,6 +694,20 @@ async function fakeRoom() {
   const v1b = await look1(rp), m1b = (await rItem(D.id)).memo;
   t.check("届けたあと読み直さずに別の直し：届いた直しは見えたまま（やること・品物）",
     v1b === JSON.stringify([true, "試験の題を写しで", "写しのメモ\n届いたあと", true, D2, true, true]) && m1b === "届いた品のメモ", JSON.stringify([v1b, m1b]));
+
+  /* 写しの画面のくり返しの ✓：やることを部屋へ書くあいだは押せて部屋へ（切れば薄く「iPhoneで操作できます」。下の「印を切る」）。 */
+  const rck = (title) => rp.locator(`#screen-todo .check.is-repeat[aria-label^="${title} "]`).first();
+  const rOp = (title) => rck(title).evaluate((el) => getComputedStyle(el).opacity).catch(() => "none");
+  await rp.evaluate(() => KN.app.showScreen("todo"));
+  await rp.waitForTimeout(500);
+  const op21 = await rOp("試験の写しで押すくり返し");
+  await rck("試験の写しで押すくり返し").click().catch(() => {});
+  await rp.waitForTimeout(800);
+  const d21 = (await td(rp, "t-td21") || {}).due;
+  await rNow();
+  await tick();
+  t.check("やることを部屋へ書くあいだ、写しの画面でくり返しの ✓ を押せて部屋へ・iPhone が取りこむ", op21 === "1" && d21 === D1
+    && JSON.stringify(await both("t-td21", "due")) === JSON.stringify([D1, D1]) && await trOf(page, "試験の写しで押すくり返し") === D0, JSON.stringify([op21, d21, await both("t-td21", "due")]));
 
   /* 消すと直す：直したほうが残る（写しで消す → iPhone が取りこむ前に直す／iPhone で直す → 前の版を見た写しで消す＝409）。 */
   await rp.evaluate(() => KN.store.removeTodo("t-td7"));
@@ -826,6 +841,11 @@ async function fakeRoom() {
   const off9b = await rp.evaluate(() => KN.sync.writeTo(["items"]));
   const held9 = await rp.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]"));
   stopPush = false;
+  const op22 = await rOp("試験の切って押すくり返し");
+  await rck("試験の切って押すくり返し").click().catch(() => {});
+  await rp.waitForTimeout(800);
+  t.check("「部屋へ書く」を切れば、くり返しの ✓ は薄く押しても変わらない", op22 === "0.35" && (await td(rp, "t-td22")).due === D0 && (await rs()).out === 0,
+    JSON.stringify([op22, (await td(rp, "t-td22")).due]));
   t.check("くり返しの済みが送り待ちなら「部屋へ書く」は切れない・届けば切れて、直しは依頼に作り直す", o9 >= 2 && off9 === false && w9.includes("todos")
     && o9b === 0 && off9b === true && (await rs()).out === 0 && (await td(rp, "t-td2")).title === "試験の切る前の題"
     && held9.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.s === "todos" && op.id === "t-td2" && op.set && op.set.title === "試験の切る前の題")),
