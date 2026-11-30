@@ -354,10 +354,10 @@
   let dayPinned = false;
 
   /* カレンダーを月ぜんぶ出すか、いまの週だけに畳むか。既定は週です
-     （画面の36%＝306pxを、日付31個と点数個のために使っていました）。
+     （月ぜんぶは画面の三分の一を、日付と点数個のために使う）。
      畳んでもマスはぜんぶ組んであり、隠しているだけです。
-     **月の面の暦は月の面のもの**で、全タブの暦の札（`store.setCalPref`）には書きません。前は「月」で札を
-     開いていたので、そのまま daily・買うもの・ダイエットへ移ると、暦がいきなり月で出ていました（2026年10月25日、利用者）。 */
+     **月の面の暦は月の面のもの**で、全タブの暦の札（`store.setCalPref`）には書きません。書くと、
+     そのまま daily・買うもの・ダイエットへ移ったとき、暦がいきなり月で出る。 */
   const calOpen = () => monthFace() || store.calPrefs("todo").open;
   const calShown = () => monthFace() || store.calPrefs("todo").shown;
 
@@ -529,8 +529,8 @@
        「いつか」の棚に落ちて、そこは見に行かないと目に入りません。
        あとから外せます。
 
-       一日ずつになってからは、今日を焼き付けるほうが不自然です——9月1日を
-       開いて＋を押した人が足したいのは、9月1日のことなので。 */
+       今日を焼き付けるほうが不自然です——ある日を
+       開いて＋を押した人が足したいのは、その日のことなので。 */
     /* 「これから」の欄から開いたもの（opts.noDue）は日を持たない。 */
     let due = editing ? t.due : (opts && opts.noDue) ? null : (opts && opts.due) || (oneDay() ? shownDay() : todayKey());
     const dueAtOpen = due;
@@ -548,8 +548,8 @@
     /* 打った字に時刻があれば予定（決めごと3）。札を自分で押したら、もう替えない。 */
     let kindHand = editing, sideHand = editing;
     let flagged = editing ? !!t.flagged : false;
-    /* 新しい用事は1時間から（2026年10月21日、利用者。30分から変えた）。くり返しは長さに触らなければ null のまま
-       保存する（いつもの長さ＝段4を殺さないため。`newMins`）。 */
+    /* 新しい用事は1時間から。くり返しは長さに触らなければ null のまま
+       保存する（いつもの長さを殺さないため。`newMins`）。 */
     let minutes = editing ? (t.minutes || null) : KN.plan.NEW_MINUTES;
     let minsPicked = false;
     // 出る時刻の「前に◯分」（段7）。時刻を決めたときだけ欄が出る。
@@ -621,13 +621,12 @@
           ${/* 種類は いつ の下（RS：何 → いつ → くわしく。時刻を打てば予定に寄るので、押すのはまれ）。 */""}
           <div class="d-segs">
             <div class="seg js-kind" role="group"><button type="button" class="seg-btn" data-v="task">やること</button><button type="button" class="seg-btn" data-v="event">予定</button></div>
-            ${/* 仕事は札一つ（押すと仕事。くらしは書かない。磨5・11月14日、利用者）。記録の side は同じ。 */""}
+            ${/* 仕事は札一つ（押すと仕事。くらしは書かない）。記録の side は同じ。 */""}
             <button type="button" class="chip js-side" aria-pressed="false">仕事</button>
           </div>
         </div>
 
-        ${/* 通知とカレンダーは頭の「⋯」の中（2026年10月2日・利用者の希望。知らせるは
-              オンが標準、カレンダーは普段使わない）。 */""}
+        ${/* 通知とカレンダーは頭の「⋯」の中（知らせるはオンが標準、カレンダーは普段使わない）。 */""}
 
         ${/* ---- 中身：手順とメモ ---- */""}
         <div class="d-card">
@@ -646,10 +645,10 @@
 
        中身は前と同じ部品です。body の中には置かず、ここで組んで持って
        おきます（開くときに紙へ差し込み、閉じたら戻します）。 */
-    /* 時刻の紙（2026年10月2日）。時刻・時間・期限を、詳細の紙と同じ一行ずつの枠に。
+    /* 時刻の紙。時刻・時間・期限を、詳細の紙と同じ一行ずつの枠に。
          時刻 … 自前の車輪（時と5分きざみの分。選んだ時刻がまん中、上下に前後）。
-                 端末の時刻欄は iPhone で5分きざみに従わなかったのでやめた。空なら「なし」、×で外す。
-         時間 … 札（なし・15分…12時間）。−／＋ は8時間まで何度も押すことになり使いづらかった。
+                 端末の時刻欄は iPhone で5分きざみに従わない。空なら「なし」、×で外す。
+         時間 … 札（なし・15分…12時間）。−／＋ は8時間まで何度も押すことになる。
          期限 … スイッチを入れたその場で日付を選ぶ。 */
     const pickTime = node(html`
       <div class="d-card tw-card">
@@ -866,7 +865,7 @@
     }
 
     /* 押した行（時間割・これから・一覧）。紙はその行から広がって出て、閉じるとその行へ縮んで
-       戻る（ui.js の growCard。2026年10月9日、利用者の希望）。 */
+       戻る（ui.js の growCard）。 */
     const rowEl = editing && from ? from.closest(".tl-row, .item-wrap") : null;
     const pill = from && from.classList.contains("tl-node") ? from : null;
     const handle = KN.ui.sheet({
@@ -976,8 +975,7 @@
 
        押すと、その一つだけの小窓が開きます。時刻・くりかえしは上で組んだ pickTime / pickRepeat を
        差し込み、日付は札つきの暦（popCalendar の chips）。 */
-    /* 2026年10月2日から、紙ではなく**押した札のすぐ下（入らなければ上）に出る小窓**
-       （利用者の声「日時・時刻・くりかえしは、シートではなくポッと表示されて欲しい」）。 */
+    /* 紙ではなく**押した札のすぐ下（入らなければ上）に出る小窓**。 */
     let pickHandle = null;
     function openPick(title, el, anchor) {
       el.hidden = false;
@@ -987,7 +985,7 @@
       pickHandle.place();
     }
     /* 日付の札（今日・明日…）は暦の小窓が押したら自分で閉じる（popCalendar）。時刻の小窓は車輪・長さ・期限を
-       一つに持つので、札一つでは閉じない（前の closePick は呼ぶ所が無くなっていたので外した。2026年11月26日）。 */
+       一つに持つので、札一つでは閉じない。 */
     function paintRows() {
       const row = (sel, label, value) => {
         body.querySelector(sel + " .d-label").textContent = label;
@@ -1005,23 +1003,22 @@
       } else {
         row(".js-row-due", "日付なし", "");
       }
-      /* 時刻と時間と期限は一つの札（2026年10月2日）。左が時刻（長さが決まっていれば
+      /* 時刻と時間と期限は一つの札。左が時刻（長さが決まっていれば
          「9:00 〜 9:30」）、右が長さと期限。長さが「なし」なら長さは言わない。 */
       const len = minutes || usual || null;
       const dl = deadline ? (() => { const d = KN.util.dayDate(deadline); return `${d.getMonth() + 1}/${d.getDate()}まで`; })() : "";
       row(".js-row-time",
           time ? (len ? `${tlClock(time)} 〜 ${tlClock(KN.plan.toTime(KN.plan.toMin(time) + len))}` : tlClock(time)) : "時刻なし",
           [minutes ? KN.plan.humanSpan(minutes) : usual ? KN.plan.humanSpan(usual) : "", dl].filter(Boolean).join("　"));
-      /* 毎朝・毎晩（part が端）は毎日として言います。前は札に無い "dawn" を引いて空になり、
-         朝のルーティンが「くりかえし」だけで何も出ていなかった（2026年10月2日）。 */
+      /* 毎朝・毎晩（part が端）は毎日として言います（札に無い "dawn" を引くと空になる）。 */
       const rid = repeatChipId();
       const rw = (REPEATS.find((r) => (r.id || "") === rid) || {}).label;
       // 表示だけ月曜はじまりに揃えます（曜日チップと同じ並び。
       // 保存している repeatDays の並びそのものは変えません）。
       const orderedRepeatDays = repeatDays.slice()
         .sort((a, b) => KN.util.WEEKDAY_COLS.indexOf(a) - KN.util.WEEKDAY_COLS.indexOf(b));
-      /* 左は「くりかえし」、右に決まり（無ければ「なし」）。前は「くりかえさない」で右が
-         空いていて、決めていないのか読み取れなかった（2026年10月2日）。 */
+      /* 左は「くりかえし」、右に決まり（無ければ「なし」）。右を空けると、
+         決めていないのか読み取れない。 */
       row(".js-row-repeat", "くりかえし",
           [rid ? (repeat === "weekly" && repeatWeeks > 1 ? weeksWord(repeatWeeks) : rw) : "なし",
             repeat === "weekly" && repeatDays.length
@@ -1029,7 +1026,7 @@
             : repeat === "after" ? `${repeatEvery}日ごと` : ""].filter(Boolean).join(" "));
       paintHeroFacts();
     }
-    /* 日付は札と暦の一つの小窓（RS、11月12日）：今日・明日・明後日・なし と月の暦。どの日も二手。 */
+    /* 日付は札と暦の一つの小窓：今日・明日・明後日・なし と月の暦。どの日も二手。 */
     body.querySelector(".js-row-due").addEventListener("click", (e) => {
       pickHandle = KN.ui.popCalendar(e.currentTarget, { value: due, month: due || todayKey(), label: "日付",
         chips: DUE_CHIPS(), onPick: (day) => setDue(day || null), onClose: () => { pickHandle = null; } });
@@ -1120,9 +1117,9 @@
        （買い物へ行く、通院、旅行の移動など）。上限は cleanMinutes と
        同じ12時間——それ以上は一日の別の使い方（複数の用事に割る）の話
        なので、ここでは扱いません。 */
-    /* かかる時間は札（2026年10月2日・利用者の希望で −／＋ から戻した。8時間まで何度も
-       押すことになるので）。先頭は「なし」（決めない＝minutes は null。組み立ては30分として
-       扱う）。2026年10月21日（利用者）から「いつもの◯分」の札は出さない（わけが分からない）。
+    /* かかる時間は札（−／＋ だと8時間まで何度も押すことになる）。先頭は「なし」
+       （決めない＝minutes は null。組み立ては30分として扱う）。「いつもの◯分」
+       の札は出さない（わけが分からない）。
        札に無い長さを持っているものは、その長さも札に足す。 */
     const MINS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480, 600, 720];
     function paintMins() {
@@ -1146,8 +1143,7 @@
 
     /* ---- 中の段取りを書くところ ----
 
-       欄をそのまま並べます。2026年10月2日から、ここでも印を付けられます
-       （利用者の希望。前は「書く」と「やる」を分けて、時間割の行でだけ付けていた）。 */
+       欄をそのまま並べます。ここでも印を付けられます。 */
     let subs = editing ? (t.subs || []).map((x) => ({ ...x })) : [];
     /* 印を付ける日（くり返しの手順は日ごと）。時間割が出している日と同じ。 */
     const subDay = oneDay() ? shownDay() : todayKey();
@@ -1200,7 +1196,7 @@
           paintSubs(i + 1);
         });
         line.querySelector(".js-sub-check").addEventListener("click", () => {
-          /* 詳細の紙の中でも済ませられる（2026年10月2日・利用者の希望）。保存してある
+          /* 詳細の紙の中でも済ませられる。保存してある
              手順は時間割の行と同じ道（toggleSub。くり返しはその日だけ）ですぐに。まだ
              保存していない手順は、紙の中の控えに印を付けて、保存で一緒に入る。 */
           const saved = editing && store.getTodo(todoId);
@@ -1379,8 +1375,8 @@
       limitSw.setAttribute("aria-checked", String(limitAsked));
       paintRows();
     }
-    /* 入れたその場で日付の暦を出す（2026年10月2日・利用者の希望）。端末の日付欄の
-       `showPicker()` は iPhone で開かず、手で開くと画面が上へずれたので、アプリの暦
+    /* 入れたその場で日付の暦を出す。端末の日付欄の
+       `showPicker()` は iPhone で開かず、手で開くと画面が上へずれるので、アプリの暦
        （`KN.ui.popCalendar`）を押した行のそばに出す。 */
     function openLimitPicker() {
       KN.ui.popCalendar(limitEl, {
@@ -1389,7 +1385,7 @@
       });
     }
     limitEl.addEventListener("click", openLimitPicker);
-    /* 作ってすぐ済ませる（新しい用事だけ。2026年10月16日、利用者）。入れると今の時刻、押すと車輪で直す。 */
+    /* 作ってすぐ済ませる（新しい用事だけ）。入れると今の時刻、押すと車輪で直す。 */
     let doneAt = null;
     const doneSw = body.pick(".js-done-sw");
     function paintDone() {
@@ -1791,8 +1787,8 @@
     /* 打っている途中でも移す。読めた語のあとに空きを打ったら（「病院 10:00 」「10:00 病」）
        すぐ、そうでなくても**打つ手が止まったら**。一字ごとには移さない——
        「10時」まで打って「半」を足す人の字が、先に動いてしまうため。変換中は触らない
-       （値を差し替えると変換が切れる）ので、確定してから数える。待つ長さはお尻で決める
-       （2026年10月29日、利用者「時刻に変わるのが遅い」）：言い切った時刻（10:00・10時半・
+       （値を差し替えると変換が切れる）ので、確定してから数える。
+       待つ長さはお尻で決める：言い切った時刻（10:00・10時半・
        30分）は 0.25 秒、「10時」は 0.45 秒（半・30分が続きうる）、ほかは 0.7 秒。 */
     const liveWait = (v) => /[0-9０-９]{1,2}[:：][0-9０-９]{2}$|時半$|[0-9０-９]分$|正午$/.test(v) ? 250
       : /[0-9０-９]時$/.test(v) ? 450 : 700;
@@ -2220,9 +2216,9 @@
      高さ）から出ます——**境目を二か所で計算しない**ことが肝で、別々に
      出すと、伸びた丸薬や重なった行で必ずずれます。
 
-     **単色シルエットは、品物の絵もここへ通します**（2026年9月5日）。
-     通していなかったころは、「燃えるゴミ」のような**品物の絵で当たった行だけ
-     `<svg>` のまま置かれて、丸の中で黒いまま**でした——白抜きになるのは
+     **単色シルエットは、品物の絵もここへ通します**。通さないと、
+     「燃えるゴミ」のような**品物の絵で当たった行だけ
+     `<svg>` のまま置かれて、丸の中で黒いまま**——白抜きになるのは
      マスクに乗った絵だけなので。色つきに戻したときだけ `<svg>` に落ちます
      （`productArt` が色つきを返すのは、シルエットが無いキーのときだけ）。 */
   const maskCache = new Map();
@@ -2404,8 +2400,8 @@
       });
     });
 
-    /* 行の横払い（右で今日に・左でアーカイブ）は外しました（V13、2026年
-       10月4日）。紙の横払いは、どの画面でも「日を移る」です——一覧で見て
+    /* 行の横払い（右で今日に・左でアーカイブ）は置きません。紙の横払いは、どの画面でも「日を移る」
+       です——一覧で見て
        いるときも同じ（下の wireShelfSwipe）。アーカイブは用事の紙の ⋯ に、
        今日にするのは今日の棚へ運ぶ・紙の日付で。 */
     return wrap;
@@ -2544,8 +2540,8 @@
     });
   }
 
-  /* 済ませたら、**押した時刻**を言って、その場で直せるようにします（2026年10月3日、
-     利用者の声「完了を押し忘れていたことがよくある」）。くり返しは次の日も言います。 */
+  /* 済ませたら、**押した時刻**を言って、その場で直せるようにします（押し忘れがよくあるので）。
+     くり返しは次の日も言います。 */
   function sayDone(t, res) {
     const d = res.doneId && store.getTodo(res.doneId);
     const at = d ? doneClock(d.doneAt) : "";
@@ -2561,8 +2557,7 @@
   }
 
   /** 済ませた時刻を、押したところに出る車輪で直す（`KN.ui.popTime`——止めると行へ寄り、下に OK）。
-      閉じたときに一度だけ書きます（回しているあいだ毎回書くと、そのたびに組み直しと保存が走るので）。
-      前は自前の車輪で、寄せも OK も無く行の途中で止まった（2026年10月9日・利用者の声）。 */
+      閉じたときに一度だけ書きます（回しているあいだ毎回書くと、そのたびに組み直しと保存が走るので）。 */
   function editDoneAt(id, anchor) {
     const t0 = store.getTodo(id);
     if (!t0 || !doneClock(t0.doneAt)) return;
@@ -2635,8 +2630,8 @@
       分まで入れるのは**今日を見ているときだけ**。過ぎた日・先の日の
       組み立ては「いま」を渡されないので、分が変わっても絵は動きません。 */
   /* 時刻を決めていない用事を並べはじめる「いま」は、5分きざみ（切り捨て）。道と時間割の組み立て、紙の見分け字の三つが
-     これを使う。分のままだと見分け字が分ごとに変わり、席を移って戻るたびに今日の紙を丸ごと組み直していた（CPU 4倍で
-     約650ms。2026年10月24日）。切り捨てなので先頭の一件は「いま進んでいる」のまま。「いま」の線と色は本当の時刻（paintNow）。 */
+     これを使う。分のままだと見分け字が分ごとに変わり、席を移って戻るたびに今日の紙を丸ごと組み直す。
+     切り捨てなので先頭の一件は「いま進んでいる」のまま。「いま」の線と色は本当の時刻（paintNow）。 */
   function planNow() {
     const m = KN.plan.toMin(KN.util.nowTime());
     return KN.plan.toTime(Math.floor(m / 5) * 5);
@@ -2719,7 +2714,7 @@
     if (sheet !== els.body) els.body.append(sheet);
 
     /* 空の画面は紙の中に（外に出すと、白い紙が空のまま上に残る）。一日ずつ見ているときは、用事が一件も無くても
-       「今日｜週｜月」と一日の帯を出す（初めての人が週・月へ行けなかった。2026年11月25日の点検1）——空は日の中で出す。 */
+       「今日｜週｜月」と一日の帯を出す（出さないと、初めての人が週・月へ行けない）——空は日の中で出す。 */
     if (!all.length && !oneDay()) {
       /* 用事が一件も無くても、今日の面の頭には「いま」より上の頁（構4a。送らない——下は空の一枚だけ）。 */
       const box = sheet !== els.body && oneDay() && face === "today" && shownDay() === todayKey() && headPage(todayKey(), true);
@@ -2790,8 +2785,8 @@
     const late = groups.find((g) => g.late);
     if (rowsOf("late").length) shelves.append(groupSection(late, rowsOf("late")));
 
-    /* 探しているあいだは、当たった棚だけ（空の棚は運ぶ先なのでふだんは出すが、探した結果では「無い」を並べるだけ。
-       「ゴミ」で今日の2件のほかに、空の見出しが十いくつ並んでいた。2026年10月24日）。 */
+    /* 探しているあいだは、当たった棚だけ（空の棚は運ぶ先なのでふだんは出すが、探した結果では「無い」
+       を並べるだけ。）。 */
     if (!query || rowsOf("today").length) shelves.append(todayPanel(rowsOf));
 
     groups.filter((g) => !g.late && !g.today).forEach((g) => {
@@ -2831,7 +2826,7 @@
   /* 週の面の頭の右の「仕事だけ」。端末ごと（記録にもバックアップにも入れない）。 */
   const WORK_KEY = "kaimono-note-todo-work";
   let workOnly = (() => { try { return localStorage.getItem(WORK_KEY) === "1"; } catch (_) { return false; } })();
-  /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ。2026年11月11日 R3 から今日の面にも）。 */
+  /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ）。 */
   const mineT = (t) => !workOnly || t.side === "work";
   const doneOn = (t, d) => (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
   /* 一日の道をひらいているか（R3・docs/redesign.md 2節「道は畳んで一日の帯一本に。押すと今の道がひらく」）。
@@ -2850,7 +2845,7 @@
   DESK.addEventListener("change", () => { if (root && monthFace()) render(); });
   const deskMonth = () => monthFace() && DESK.matches;
   TWO_COL.addEventListener("change", () => { if (root && oneDay() && face === "today") render(); });
-  /* 月の面（2026年10月19日、利用者）。押せば暦が月の段に開き、下はその月の予定・締切を日ごとに。暦を畳めば週の面へ。 */
+  /* 月の面。押せば暦が月の段に開き、下はその月の予定・締切を日ごとに。暦を畳めば週の面へ。 */
   const monthFace = () => oneDay() && face === "month";
   /** 題が言っている日（一日ずつの紙ならその日、一覧なら印を付けた日）。 */
   const titleDay = () => (oneDay() && face !== "month" ? shownDay() : (hereDay || todayKey()));
@@ -2874,7 +2869,7 @@
 
   /** 一日ぶんの時間割。頭も見出しも持ちません——日付は画面の題が言います。 */
   /** 今日の頁の頭（無ければ null）：「いま」より上の頁（screen-archive の midPage。日記は「時刻 日記」の一行だけ）。
-      今日の問い・日記に書く・コピーは席1 の候の札の下（11月16日）。時間割に「いま」の札が立たない日は、終わりに「いま」と筆の一行。 */
+      今日の問い・日記に書く・コピーは席1 の候の札の下。時間割に「いま」の札が立たない日は、終わりに「いま」と筆の一行。 */
   function headPage(day, pen) {
     const A = KN.screens.archive;
     if (!A) return null;
@@ -3047,9 +3042,9 @@
 
   /** 月の面で、過ぎた日を上へ隠す（今日以後の最初の日が、貼りついた「今日｜週｜月」の帯のすぐ下に来る。上へ戻せば出る）。
       今月のときだけ。暦の背に関わらない（紙の中の位置だけで決める）ので、暦が滑る前に呼んでよい。
-      **基準は帯の下**——前は「最初の日の行があった所」へ寄せていて、その上の週の幅が隠れるだけで、
-      過ぎた日は帯の下に残っていた（2026年10月25日、利用者「見づらい」）。
-      週の面は送らずに畳む（weekSlide の「過ぎた日」。送ると見出しの無い今日の行から始まり、日曜は来週ばかりが見えた）。 */
+      **基準は帯の下**——「最初の日の行があった所」へ寄せると、その上の週の幅が隠れるだけで、
+      過ぎた日は帯の下に残る。
+      週の面は送らずに畳む（weekSlide の「過ぎた日」。送ると見出しの無い今日の行から始まり、日曜は来週ばかりが見える）。 */
   function hidePastDays() {
     if (!root || !monthFace()) return;
     const today = todayKey();
@@ -3084,7 +3079,7 @@
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
-        ${/* 仕事の青（予定の点と同じ青）は、点にも押したときの地にも使わない——「青＝仕事」と読めてしまう（2026年10月25日） */""}
+        ${/* 仕事の青（予定の点と同じ青）は、点にも押したときの地にも使わない——「青＝仕事」と読めてしまう */""}
         ${face === "month" ? html`<button type="button" class="chip wk-work wk-marks" aria-pressed="${String(marksOn)}">しるし</button>` : ""}
         <button type="button" class="chip wk-work" aria-pressed="${String(workOnly)}">仕事だけ</button>
       </div>
@@ -3106,7 +3101,7 @@
     return el;
   }
 
-  /* 色は種類で分ける（予定・時間を取ったやること・締切。2026年10月19日、利用者）。仕事とくらしは「仕事だけ」で絞る。 */
+  /* 色は種類で分ける（予定・時間を取ったやること・締切）。仕事とくらしは「仕事だけ」で絞る。 */
   const KIND = (t) => (t.kind === "event" ? "var(--kind-event)" : "var(--kind-task)");
   const wkDot = (t, c) => html`<span class="chip-dot" style="--cat:${c || KIND(t)}"></span>`;
   const wkClock = (hm) => (KN.util.isTime(hm) ? hm.replace(/^0/, "") : "");
@@ -3118,9 +3113,9 @@
     return `${Math.floor(e / 60)}:${String(e % 60).padStart(2, "0")}`;
   };
   /* 週の面と月の面の一行は同じもの：時刻（そろえた列）→ 点 → 名前（細字）→ 終わりの時刻（薄く）→ くり返しの印。
-     前は週だけ「名前 9:00 - 10:00」で、時刻の左端が名前の長さで 143〜284px に散り、上から時刻で追えなかった
-     （2026年10月25日、利用者「月の面とそろえる」）。点は名前の隣に——時刻の前に置くと、時刻の無い行で点だけが
-     名前から3字ぶん離れて浮いた（同日、利用者「週が本当に見づらい」）。時刻の列には「締切」「〜10/28」も入る。 */
+     時刻を名前の後ろに置くと、時刻の左端が名前の長さで散り、上から時刻で追えない。
+     点は名前の隣に——時刻の前に置くと、時刻の無い行で点だけが名前から3字ぶん離れて浮く。時刻の列には「締切」
+     「〜10/28」も入る。 */
   const wkLine = (t, time, c, cls, end) => html`
     <button type="button" class="wk-ev js-open ${cls || ""}" data-id="${t.id}"><span class="wk-t">${time}</span>${wkDot(t, c)}<span class="wk-n">${t.title}</span>${end ? html`<span class="wk-end">〜${end}</span>` : ""}${t.repeat ? html`<span class="wk-rep">${icon("repeat")}</span>` : ""}</button>`;
   const wkHours = (min) => (min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? `${min % 60}分` : ""}` : `${min}分`);
@@ -3182,10 +3177,8 @@
       if (cp) side.append(cp);
     }
     /* 今週（幅・›）→ まとめの一行 → 過ぎた日（畳む）→ 今日からの行 → 期限 → やること → 来週 → これから。
-       大きな見出しは 今週・来週・これから の三つだけ（期限・やることは今週の中の小見出し）。前は過ぎた日を送って上へ
-       隠していて、開くと見出しの無い今日の行から始まり、選んだやることの見出し「今週」が今日と来週の行のあいだに
-       来週と同じ大きさで浮いた——日曜は今週が一行だけで、来週の行が今週の続きに見えた（2026年10月25日、利用者
-       「週が本当に見づらい」）。 */
+       大きな見出しは 今週・来週・これから の三つだけ（期限・やることは今週の中の小見出し）。過ぎた日を送って上へ
+       隠すと、開いたとき見出しの無い今日の行から始まり、日曜は来週の行が今週の続きに見える。 */
     const tally = { ev: 0, min: 0, due: tasks.filter((t) => t.deadline && t.deadline >= w.from && t.deadline <= w.to).length };
     const fold = now && today > w.from;   // 過ぎた日のある今週
     const grid = weekDays(w, open, all, today, tally, fold && !pastOpen ? today : null);
@@ -3484,7 +3477,7 @@
     const open = openAll.filter(mine);
     const all = store.get().todos.filter(mine);
     const el = node(html`<div class="day-slide wk mo" data-mo="${from}"></div>`);
-    // 見出しとまとめの一行は週の面と同じ形（2026年10月25日）。
+    // 見出しとまとめの一行は週の面と同じ形。
     el.append(node(html`<h2 class="wk-h">${m + 1}月の予定<button type="button" class="wk-next" data-day="${monthStep(from, 1)}" aria-label="次の月">${icon("chevron")}</button></h2>`));
     const live = (t) => !t.archived && (!t.done || t.kind === "event");
     const bands = all.filter((t) => t.endDay && t.due && live(t) && t.due <= to && t.endDay >= from);
@@ -3605,7 +3598,7 @@
     // 何も無い日は日付を薄く・行を低く（字の太い日付が七つ並ぶと、中身より日付が目に入った）。
     const empty = (k, i) => !rows[i].length && !duesOn(k).length && !placed.some((p) => p.a <= i && i <= p.z);
     const wd = (k) => "日月火水木金土"[U.dayDate(k).getDay()];
-    /* 一日を一行に（月の面と同じ罫線の行。2026年10月20日、利用者）。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
+    /* 一日を一行に（月の面と同じ罫線の行）。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
        日付は数字と曜日を横に一行、行の頭にそろえる（月は見出しの幅にあるので書かない。今日は暦と同じ塗りの丸）。
        名前の列はいつも最後の列（-2）——帯の筋の数を今週と来週でそろえても（wkLanes）、置き直さずに済む。 */
     const grid = node(html`
@@ -3641,7 +3634,7 @@
     const done = store.get().todos.filter((t) => doneOn(t, day));
     /* 一日の道は、何も無い日にも出します。空いた一日が、道の長さそのままで
        見えることにも意味があるので（今日なら、そこに人が立っています）。 */
-    // 道は時間割の上か下（設定。2026年10月19日、利用者）。
+    // 道は時間割の上か下（設定）。
     const below = store.get().settings.todoRoadAt === "below";
     const road = roadOn() ? dayStrip(day, rows, done, open) : null;
     if (road && !below) sec.append(road);
@@ -3664,11 +3657,11 @@
 
   /* ---------------- 一日の道（js/day-road.js） ----------------
 
-     時間割の上に、その日を一本の道にした地図を置きます（利用者の手描きがもと。
-     2026年9月29日）。組み立ては時間割と同じ `buildDay`——二つが別々に数えると、
+     時間割の上に、その日を一本の道にした地図を置きます。
+     組み立ては時間割と同じ `buildDay`——二つが別々に数えると、
      地図と時間割が食い違うので。設定の「一日の道」で 上・下・出さない を選べます。 */
   const roadOn = () => store.get().settings.todoRoad !== false;
-  /** 詰めるの口を出す日か（今日と先の日に動かせるやることが一つでもあれば、いつも。2026年11月8日、利用者）。 */
+  /** 詰めるの口を出す日か（今日と先の日に動かせるやることが一つでもあれば、いつも）。 */
   const fillableDay = (day, rows) => day >= todayKey() && rows.some((t) => KN.plan.canFill(t, day));
   /** 詰めるの口が、畳んだ帯のカードに乗る（磨4）。乗らないときは時間割の頭。 */
   const fillInStrip = (day, rows) => roadOn() && !roadOpen && fillableDay(day, rows);
@@ -3714,7 +3707,7 @@
           <span class="strip-tk">${S.ticks.map((m) => html`<span style="left:${pct(S.x(m))}">${Math.floor(m / 60) % 24}</span>`)}</span>
           <span class="strip-sum">${sum}</span>
         </button>`));
-      /* 詰めるの口は「予定・空き」の行の右（磨4・2026年11月25日、利用者が選んだ）。ボタンの中にボタンは置けないので、
+      /* 詰めるの口は「予定・空き」の行の右。ボタンの中にボタンは置けないので、
          カードの右下へ重ねる。帯が無い・道をひらいているときは、前のまま時間割の頭（.tl-sum）。 */
       if (fillInStrip(day, rows)) {
         box.classList.add("has-fill");
@@ -3853,8 +3846,8 @@
     const sec = node(html`
       <section class="todo-group tl-someday-sec" data-group="someday">
         <h2 class="todo-head tl-someday-head">
-          ${/* 見出しは中身（日の無い用事・前の日から・今週の印）に合わせて「日付なし」（前は「時刻なし」で、その日の
-             時刻の無い用事に読めた。2026年11月25日の点検2、利用者が選んだ） */""}
+          ${/* 見出しは中身（日の無い用事・前の日から・今週の印）に合わせて「日付なし」（「時刻なし」だと、その日の
+             時刻の無い用事に読める） */""}
           <button type="button" class="tl-someday-add" aria-label="日付なしに足す">
             <span class="tk-h">日付なし</span>
             ${n ? html`<span class="cat-head-count">${n}</span>` : ""}
@@ -3921,10 +3914,10 @@
     return sec;
   }
 
-  /* 「前の日から」（2026年10月21日、利用者：昨日を見に行かないと気付かなかった）。日の過ぎたまだのやることを、
+  /* 「前の日から」（昨日を見に行かないと気付かないので）。日の過ぎたまだのやることを、
      今日の面の頭に七日前まで。記録は書き換えない（決めごと1）——済ませる・道へ運ぶ・紙で直す・行き先の札は手で。
      数は出さない・赤くしない。予定・買い物の一件・くり返し・待つ／いつかは除く。
-     行き先の札（10月28日、利用者「置いてあるだけでは何もしづらい」）：行の右にもとの日。押すとその場で
+     行き先の札（置いてあるだけでは何もしづらい）：行の右にもとの日。押すとその場で
      今日・明日・日を選ぶ・今週・これから・やめる（`prevMenu`）。一件ずつ・まとめて動かさない・開いたときに割り込まない。 */
   function prevSection(open) {
     const today = todayKey(), from = KN.util.shiftDay(today, -7);
@@ -4102,11 +4095,11 @@
     const sc = KN.app.scrollerOf(root);
     const to = Math.min(top, Math.max(0, sc.scrollHeight - sc.clientHeight));
     sc.scrollTop = to;
-    /* **一拍あとに、効いたか見直します**（2026年10月7日・利用者の声「時刻が変わる
-       タイミングで、一日の道へパッと上がる」）。紙（.tl-sheet）は送る器そのもので、
+    /* **一拍あとに、効いたか見直します**（時刻が変わる拍に、一日の道へ上がらないように）。
+       紙（.tl-sheet）は送る器そのもので、
        分が変わったあとの組み直しでは新しい要素に替わります。iPhone（WebKit）は
-       差しこんだばかりの器への scrollTop を落とすことがあり、紙が頭（道）へ戻って
-       いました。頭に落ちたままのときだけ置き直します——その一拍で指が動かして
+       差しこんだばかりの器への scrollTop を落とすことがあり、紙が頭（道）へ戻る。
+       頭に落ちたままのときだけ置き直します——その一拍で指が動かして
        いれば、そちらが勝ちます。 */
     const mine = ++keepAim;
     requestAnimationFrame(() => {
