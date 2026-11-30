@@ -157,5 +157,29 @@ for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.mi
   }
   console.log(`JS 残り${(CAP.js - got.js).toLocaleString()}字・docs 残り${(CAP.docs - got.docs).toLocaleString()}字`
     + (MONTH === 3 ? "（3月から月の枠が止まる。いまの増え方で利用者に訊く）" : ""));
+
+  /* 書く時点の歯止め（docs/log/size-cap.md）：JS のコメントに「Y年M月D日」「利用者が決めた」を書かない。経緯は
+     commit の本文へ。保存の層（tools/slim.js の KEEP_FILES）は触らないので外す。文字列は見ない（relay-code.js の写しも）。
+     解析器は ESLint の espree（GitHub では tests/package.json で入る。手元は traps.js と同じ置き場所）。 */
+  const eslintAt = (() => { try { return require.resolve("eslint"); } catch (_) { return require.resolve("/opt/node22/lib/node_modules/eslint"); } })();
+  const espree = require(require.resolve("espree", { paths: [eslintAt] }));
+  const KEEP_FILES = new RegExp(read("tools/slim.js").match(/const KEEP_FILES = \/(.+)\/;/)[1]);
+  const BAD = /20\d\d年\s*\d{1,2}月\s*\d{1,2}日|利用者が決め(た|まし)/;
+  const hits = [], broken = [];
+  for (const f of all.filter((p) => p.endsWith(".js") && !p.startsWith("tests/") && !KEEP_FILES.test(p))) {
+    const src = read(f);
+    let ast = null;
+    for (const sourceType of ["script", "module"]) {
+      try { ast = espree.parse(src, { ecmaVersion: "latest", sourceType, comment: true, loc: true }); break; } catch (_) { /* 次の型で */ }
+    }
+    if (!ast) { broken.push(f); continue; }
+    for (const c of ast.comments) {
+      const m = c.value.match(BAD);
+      if (m) hits.push(`${f}:${c.loc.start.line} 「${m[0]}」`);
+    }
+  }
+  t.check("JS のコメントが読める（歯止めの前提）", !broken.length, broken.join(" "));
+  t.check("JS のコメントに日付・決めた人が無い", !hits.length,
+    hits.slice(0, 10).join("\n") + "\n→ 理由・罠だけ残し、経緯は commit の本文へ");
 }
 t.done();
