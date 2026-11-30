@@ -585,10 +585,9 @@
     }
   }
 
-  /* ---- Dropbox の控えから戻す（B2、2026年10月6日） ----
+  /* ---- Dropbox の控えから戻す ----
 
-     端末ごと失った日のために。前はファイル App で Dropbox から落としてきて
-     「バックアップから復元」でした。読むのは送るときと同じ二つの名前の形だけ。 */
+     端末ごと失った日のために。読むのは送るときと同じ二つの名前の形だけ。 */
 
   /** 戻せる控え。最新（`latest: true`）が先、あとは日付の新しい順に
       `{ path, day, at, size }`。 */
@@ -800,8 +799,8 @@
       sender: cfg.sender !== false,
       /* 控えを送る役と決まった（主の一台。写しの端末の受け箱を取りこむ。js/desk-inbox.js） */
       main: cfg.sender === true,
-      /* 前は送っていたのに、役を降りた（ほかの端末が kurashi-latest.json を置いた）。stepDown は error を消すので、
-         降りたことは黙って残る——設定の頭に知らせる（settings-backup.js の senderAlert。11月27日・iPhone）。 */
+      /* 送っていたのに、役を降りた（ほかの端末が kurashi-latest.json を置いた）。stepDown は error を消すので、
+         降りたことは黙って残る——設定の頭に知らせる（settings-backup.js の senderAlert）。 */
       stepped: connected() && !!cfg.lastAt && cfg.sender === false && !store.replica(),
       error: cfg.error || "",
       errorAt: cfg.errorAt || "",

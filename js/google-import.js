@@ -507,7 +507,7 @@
     const have = KN.store.googleIds();
     const today = U.todayKey();
     /* 入れたあとの記録は200万字まで（日記の取り込みを断る線と同じ。枠はおよそ260万字、残りは
-       毎日の書き足しに。2026年10月22日、八割まで入れて記録が241万字になったため）。plan() は room の八割まで。 */
+       毎日の書き足しに。八割まで入れると記録が二百数十万字になる）。plan() は room の八割まで。 */
     const room = Math.min(roomLeft(), Math.max(0, LIVE_CAP - KN.store.liveChars()) / 0.8);
     const P = S();
     const body = node(html`<div class="stack"></div>`);

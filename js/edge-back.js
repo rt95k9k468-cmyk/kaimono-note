@@ -37,7 +37,7 @@
   const KN = (window.KN = window.KN || {});
 
   const EDGE     = 24;    // ここより内側から始まった指は、戻る手つきではない
-  const COMMIT   = 0.22;  // 画面の幅の、これだけ引けば戻る（1/3 は固かった。10月12日「もっと和らげて」）
+  const COMMIT   = 0.22;  // 画面の幅の、これだけ引けば戻る（1/3 は固い）
   /* 向きを決める動き・短くても戻る払いは KN.gesture から。払いは送る払いと同じ軽さ（紙を閉じる重さは
      固かった）。斜めの親指も横に取る（SLANT。横が縦のこれだけ倍あれば横）。 */
   const { AXIS, FLING_V, FLING_MIN } = KN.gesture;

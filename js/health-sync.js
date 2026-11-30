@@ -166,7 +166,7 @@
   /* どの日のぶんか。ショートカットの「日付を書式設定」は選ぶ形で「2026-11-26」「2026/11/26」
      「2026年11月26日 木曜日」「今日」「昨日」・ISO 8601・RFC 2822 を出す。年・月・日の並びは自分で読む
      （iPhone の Safari は「2026-8-5」を new Date で読めない）。時刻つきの ISO だけは new Date で端末の日へ。
-     **読めなければ null**——前は黙って今日にしていて、昨日の便が今日の歩数・睡眠を上書きできた。 */
+     **読めなければ null**——黙って今日にすると、昨日の便が今日の歩数・睡眠を上書きする。 */
   const REL_DAY = { 今日: 0, きょう: 0, today: 0, 昨日: -1, きのう: -1, yesterday: -1, 一昨日: -2, おととい: -2 };
   function dayOf(raw) {
     if (typeof raw === "number") return Number.isFinite(raw) ? U.dayKey(new Date(raw)) || null : null;

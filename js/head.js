@@ -111,9 +111,9 @@
       /* 滑らせる（cal-peek の glide。組み直しは store を書いた拍の subscribe が、その場で）。 */
       KN.calPeek.glide(shopPeek, () => KN.store.setCalPref("list", nextStep(calShown(), calOpen())));
     });
-    /* 今日へ戻るのも、払いと同じ道（shopGo）を通します。前は日を戻して
-       暦を塗るだけで、紙に知らせて（dayMoved）いなかったので、前の日の
-       「その日に買ったもの」が紙に居残っていました（2026年9月28日、実機）。 */
+    /* 今日へ戻るのも、払いと同じ道（shopGo）を通します。日を戻して
+       暦を塗るだけで紙に知らせ（dayMoved）ないと、前の日の
+       「その日に買ったもの」が紙に居残る。 */
     els.today.addEventListener("click", () => {
       if (!shopMine()) return;
       KN.motion.fire("select");
@@ -167,8 +167,8 @@
     owner = id;
     root.hidden = false;
     const notes = id === "notes";
-    /* 題（日付 ⇄ Notes）の薄れは、印と**同じ拍で**付ける。前は moveCal の is-cal-moving を待っていて、その間の
-       組み立てと paintTabs の測りで様式が先に決まり、題だけ一コマ目で入れ替わっていた（11月26日、一コマずつ撮って）。 */
+    /* 題（日付 ⇄ Notes）の薄れは、印と**同じ拍で**付ける。moveCal の is-cal-moving を待つと、
+       その間の組み立てと paintTabs の測りで様式が先に決まり、題だけ一コマ目で入れ替わる。 */
     if (was && TABS.includes(was) && notes !== root.classList.contains("is-notes") && !KN.motion.still()) {
       root.classList.add("is-name-fade");
       clearTimeout(nameT);
@@ -274,10 +274,10 @@
   /* ---------------- 席を移るとき、暦の背が違えば滑らせる ----------------
 
      帯は全タブで一つなので、ふだん暦の背はどの席でも同じです。違うのは、やることの月の面（背の高い月）と、
-     月を出しているときの段の数（5行と6行）。差し替えた一拍で背が変わると、下の画面が丈ぶん跳ねていました
-     （月の面から買うものへ移ると 413px。2026年10月25日、利用者「パッと」）。**盆は先に行き着く背を取り**、
-     下の画面だけを前の所から滑らせます（横の流れと同じ一拍・`translate` だけ。前は置き場の height を
-     毎フレーム並べ直していた——docs/redesign.md 7節の 1）。暦の中身は差し替えたまま（印は crossMarks）。 */
+     月を出しているときの段の数（5行と6行）。差し替えた一拍で背が変わると、
+     下の画面が丈ぶん跳ねる。**盆は先に行き着く背を取り**、
+     下の画面だけを前の所から滑らせます（横の流れと同じ一拍・`translate` だけ。置き場の height を
+     毎フレーム並べ直さない——docs/redesign.md 7節の 1）。暦の中身は差し替えたまま（印は crossMarks）。 */
   function resizeCal(from) {
     const d = els.tray.offsetHeight - from.h;
     if (!els.cal.firstChild || !(Math.abs(d) > 1)) return;
@@ -459,12 +459,12 @@
     sec.querySelectorAll(".cal-pad").forEach((c) => c.classList.toggle("is-off-week", !padsOn));
   }
 
-  /* ---- 買ったもの（段4） ----
+  /* ---- 買ったもの ----
 
      その日に買ったもの（買うものの「買った」、`checkedAt`）を、やることの暦と同じ**名前の札**で出します
      （`.cal-name`。札の色は品物の色。入りきらなければ最後の札を「+n」——screen-todo.js の calMarkOf と同じ印）。
-     前はカテゴリの色の丸に品の絵を三つまでで、12px では何か読めず、読み上げの名も無かった（2026年11月25日の点検15。
-     redesign 1節「暦の札は字のまま」）。材料は daily の「その日に買ったもの」（store.dayFeed の③）と同じで、写しは持ちません。
+     12px の絵では何か読めず、読み上げの名も無い（redesign 1節「暦の札は字のまま」）。材料は daily の「その日に買ったもの」
+     （store.dayFeed の③）と同じで、写しは持ちません。
 
      `checkedAt` は UTC の ISO なので、日は `dayKey(new Date(...))` で
      ローカルに直して数えます（頭10文字を切ると、朝の買い物が前の日へ
@@ -498,7 +498,7 @@
      空のまま置きます（マスの背丈をほかのタブの暦とそろえるため。そろわないと、
      タブを移るたびに帯の厚みが変わります）。 */
 
-  /** 日が動いたことを、買うものの紙へ知らせます（2026年9月28日から）。
+  /** 日が動いたことを、買うものの紙へ知らせます。
       紙は、今日でない日に合わせると、その日に買ったものを頭に出すので
       （screen-list.js の `dayBought`）。組み直すのは紙の中身だけで、暦は
       ここで塗ったまま——`render()` を呼ぶと暦まで組み直して輪が跳びます。
@@ -524,7 +524,7 @@
     dayMoved();
   }
 
-  /** 紙を横に払って、日を送った（買うもの。2026年9月28日から）。
+  /** 紙を横に払って、日を送った（買うもの）。
       暦の日を押したのと同じく、共通の日を動かして紙に知らせます（dayMoved）
       ——送った先が週の外なら出す週も替えます（押すときは、見えて
       いる週の日しか押せないので要らなかった）。 */
