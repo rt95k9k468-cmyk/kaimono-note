@@ -3636,7 +3636,13 @@
        そこへ生きている一件を重ねると、同じ用事が二行になるので。 */
     const ahead = day >= todayKey();
     const rows = open.filter((t) => (ahead ? store.fallsOn(t, day) : t.due === day));
-    const done = store.get().todos.filter((t) => (t.done || t.archived) && t.due === day);
+    /* 日付なしのものは、済ませた日（地元）の頁に出す。due が無いので、押した日で引く。 */
+    const doneOn = (t) => {
+      if (t.due) return t.due === day;
+      const d = t.doneAt ? new Date(t.doneAt) : null;
+      return !!d && !isNaN(d.getTime()) && KN.util.dayKey(d) === day;
+    };
+    const done = store.get().todos.filter((t) => (t.done || t.archived) && doneOn(t));
     /* 一日の道は、何も無い日にも出します。空いた一日が、道の長さそのままで
        見えることにも意味があるので（今日なら、そこに人が立っています）。 */
     // 道は時間割の上か下（設定。2026年10月19日、利用者）。
@@ -5293,7 +5299,13 @@
        今日は物差しの上の一覧へ、ほかの日は線の上に（下の doneItems）。組み立て側は、済んだものが
        「これからの時間」を食べないようにしています（plan.js の doneOf）。 */
     const day = shelf && shelf.day ? shelf.day : todayKey();
-    const done = store.get().todos.filter((t) => (t.done || t.archived) && t.due === day);
+    /* 日付なしのものは、済ませた日（地元）の頁に出す。due が無いので、押した日で引く。 */
+    const doneOn = (t) => {
+      if (t.due) return t.due === day;
+      const d = t.doneAt ? new Date(t.doneAt) : null;
+      return !!d && !isNaN(d.getTime()) && KN.util.dayKey(d) === day;
+    };
+    const done = store.get().todos.filter((t) => (t.done || t.archived) && doneOn(t));
     const plan = P.buildDay(day, rows.concat(done), {
       start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null,
     });
