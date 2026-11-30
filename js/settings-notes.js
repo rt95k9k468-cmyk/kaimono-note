@@ -35,7 +35,7 @@
      出しません（中身の無い一枚になるので。絞り込みのチップと同じ）。
      数は出しません——ノートも daily と同じく評価しない（tests/daily-rules.js）。
 
-     notes の一枚（根っこの入口「notes」の先。2026年11月5日）：表示 → 整理（ノートブック・タグ・分け直し）→
+     notes の一枚（根っこの入口「notes」の先）：表示 → 整理（ノートブック・タグ・分け直し）→
      書き出しと取り込み。同期は「同期」の一枚へ、ロックは「通知・プライバシー」へ（鍵の番号は daily と一つ）。 */
   function notesPageRows() {
     const created = store.get().settings.notesOrder === "created";
@@ -85,7 +85,7 @@
     ];
   }
 
-  /** 取り込む（10月14日に外し、10月29日に戻した。利用者：別のアカウントの Evernote を取り込む）。 */
+  /** 取り込む（別のアカウントの Evernote を取り込む）。 */
   function notesImportRows() {
     return KN.noteImport ? [navRow({ title: "ノートを取り込む", onTap: () => KN.noteImport.open() })] : [];
   }
@@ -496,7 +496,7 @@
       + `${off >= 0 ? "+" : "-"}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
   }
 
-  /** 一覧のカードと同じ書き方（「2018年5月1日 20:20」、日だけのノートは時刻なし）。 */
+  /** 一覧のカードと同じ書き方（年月日と時刻、日だけのノートは時刻なし）。 */
   function whenText(n) {
     const d = new Date(n.createdAt);
     if (isNaN(d.getTime())) return "";

@@ -151,7 +151,7 @@
     return { from: shift(day, a), to: shift(day, b), days: b - a + 1 };
   }
 
-  /* 「9/23-10/7」（利用者の選んだ書き方、2026年9月29日）。年をまたいでも
+  /* 「9/23-10/7」。年をまたいでも
      月日だけ（「12/22-1/4」）——冬至から小寒へ、読めば分かるので。 */
   function spanText(sp) {
     if (!sp) return "";

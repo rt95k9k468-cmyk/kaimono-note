@@ -18,7 +18,7 @@
      行に出して、中身は「›」の先へ。価格の画面の上にあった「68商品・10店舗」も
      ここへ——あちらでは値札の並びそのものが数を見せていて、その上でもう一度
      数えた結果を書くのは、同じことを二度言うことでした。 */
-  /** shopping の一枚（根っこの入口「shopping」の先。2026年11月5日）：お店・カテゴリ・おぼえた振り分けと、表示。 */
+  /** shopping の一枚（根っこの入口「shopping」の先）：お店・カテゴリ・おぼえた振り分けと、表示。 */
   function shoppingPageRows() {
     const s = store.get();
     const learned = store.learnedList().length;

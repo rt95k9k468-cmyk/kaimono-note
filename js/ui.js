@@ -108,7 +108,7 @@
     return { x: pressed.x, y: pressed.y, fab: pressed.fab, home: pressed.fab ? fabAt() : null };
   }
 
-  /* ---- ＋から出た紙は、＋へ縮んで帰る（docs/roadmap-2.0.md の V16） ----
+  /* ---- ＋から出た紙は、＋へ縮んで帰る（docs/roadmap-2.0.md） ----
 
      ＋の上に立ち上がる札から開いた紙は、閉じるころには札がもう無いので、
      押した点（札のあった所）へ帰ると何も無い所へ消えていきます。帰り先を、
@@ -116,12 +116,12 @@
 
      打っているあいだは＋が下へ引っ込んでいて（base.css の `.has-fab.kb-open .dock`）、
      閉じる瞬間には測れません。保存で閉じるのはたいていこのときで、帰り先が無いと
-     縮まずに速い閉じ方へ落ち、「ぱっと消える」に見えていました（U17、10月7日）。
+     縮まずに速い閉じ方へ落ち、「ぱっと消える」に見える。
      そこで開いたときの＋の真ん中を覚えておき、見えなければそこへ帰します
      ——キーボードが下りれば＋はそこへ戻ってきます。
      ただし iOS はキーボードのぶん innerHeight ごと縮め（app.js の fit）、下りると
-     一気に伸びます。下の端に付いた紙は縮む途中で 380px ほど下へ跳んでいました
-     （利用者「ショッピングの戻り方がダメ」）。なので帰る前に紙を**いまの上端と高さで
+     一気に伸びます。下の端に付いた紙は縮む途中で下へ跳ぶ。
+     なので帰る前に紙を**いまの上端と高さで
      留め**、行き先は開いたとき（キーボードの無い姿）の＋の座標にします。上から
      測った座標は、下の端が伸びても動きません。 */
   function fabAt() {
@@ -441,9 +441,9 @@
     && r.right > 0 && r.left < window.innerWidth;
 
   /* 写しに、元の見た目を焼きつける項目（grow.bake の紙だけ。やることの行・daily の候の絵）。やることの行は時刻・線・札の置き場・字の太さ・色・縁を
-     `.tl-list >`・`#screen-todo` の規則と祖先の変数から得ていて、紙の層へ出した写しでは外れた——時刻が流れに入って札が
-     約60px右へ寄り、丸は赤く、閉じ終わる一コマで本物へ跳んでいた（11月26日、一コマずつ撮って）。全部を写すと 700項目×
-     20要素で CPU 4倍 120ms かかるので、外へ出すと食い違う項目だけ（行のふつう・いま・ごろ・済みで洗い出した）。 */
+     `.tl-list >`・`#screen-todo` の規則と祖先の変数から得ていて、紙の層へ出した写しでは外れる——時刻が流れに入って札が
+     右へ寄り、丸は赤く、閉じ終わる一コマで本物へ跳ぶ。全部を写すと重いので、
+     外へ出すと食い違う項目だけ（行のふつう・いま・ごろ・済みで洗い出した）。 */
   const BAKE = ["position", "left", "top", "right", "bottom", "display", "grid-template-columns", "grid-template-rows",
     "width", "height", "min-width", "min-height", "font-size", "line-height", "font-weight", "letter-spacing",
     "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left",
@@ -481,7 +481,7 @@
   function keepAim(aim, e) {
     const block = (c) => { c.preventDefault(); c.stopPropagation(); };
     /* 指が送りに取られた（pointercancel）ら構えを解く。解かないと次に離した指まで残り、あとで同じ所を押すと
-       閉じた紙のボタンが押され、その押しは食べられた（2026年11月26日の点検）。 */
+       閉じた紙のボタンが押され、その押しは食べられる。 */
     const off = () => { window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", off, true); };
     const up = (u) => {
       off();
@@ -677,14 +677,14 @@
      だと「何も変わっていない」と判定され、黙って捨てられていました。
      欄がどの段にあるかは、書いた人にとって何の意味も持ちません。数え
      ないのは帯（footer）の中だけ——押せば決まるものなので。 */
-  /* watch … 欄に持たない値（小窓で決める日付・時刻・くりかえし）を字にして返す。見張りに足す（RS、11月12日——
-     用事の紙で日付だけ変えて閉じると、黙って捨てていた）。書きかけの控え（keepDraft）は欄だけのまま。 */
+  /* watch … 欄に持たない値（小窓で決める日付・時刻・くりかえし）を字にして返す。見張りに足す（足さないと、
+     用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）は欄だけのまま。 */
   function makeGuard({ el, footer, guard, watch, close, isClosed }) {
     const inFoot = (n) => !!(footer && footer.contains && footer.contains(n));
     const fields = () => [...el.querySelectorAll("input, textarea, select")]
       .filter((f) => !f.readOnly && !f.disabled && f.type !== "file" && !inFoot(f));
     /* 空のままの `data-blank-ok` の欄（足したばかりの手順など）は数えない。空の手順は保存で落ちるので、
-       足して何も書かずに閉じただけで「直しました」と保存が走っていた（2026年10月24日）。 */
+       足して何も書かずに閉じただけで「直しました」と保存が走る。 */
     const snapshot = () =>
       fields().filter((f) => !(f.hasAttribute("data-blank-ok") && !String(f.value).trim()))
         .map((f) => (f.type === "checkbox" || f.type === "radio" ? String(f.checked) : String(f.value))).join("\u241F")
@@ -770,7 +770,7 @@
 
   /* 欄の名札：組み直しても同じ欄を指すように、種類・js- の印・見本の字と、同じ名札の何番目か。
      増えたり消えたりする欄（やることの手順）は data-draft に自分の id を持ち、それで照らす——何番目かで照らすと、
-     一つ消して打ち替えた字が消した欄へ入り、閉じるとその題が書き換わった（2026年11月26日の点検）。 */
+     一つ消して打ち替えた字が消した欄へ入り、閉じるとその題が書き換わる。 */
   function fieldKeys(list) {
     const seen = {};
     return list.map((f) => {
@@ -974,11 +974,11 @@
     `);
 
     /* ＋（とその上に立つ札）から開いた紙は、下に付いた紙ではなく四隅の丸いカード
-       （U17・2026年10月7日、利用者が見比べで A「中身ぶんの高さ」を選んだ）。
+       （中身ぶんの高さ）。
        背いっぱいのカード（.is-card・.is-note）と確かめの紙はそのまま。形は CSS の
        .sheet.is-fab-card（電話の幅だけ）。seedFrom が開いた箱を測る前に付ける。 */
     /* home … ＋ではない帰り先（() => 要素。やることの「これから」の＋）。そこから開いた紙も同じカードに。 */
-    /* card … どこから開いてもこのカード（やることの紙。2026年10月9日、利用者「下の紙ではなく四隅の丸い紙に」）。 */
+    /* card … どこから開いてもこのカード（やることの紙）。 */
     const homeOf = opts && typeof opts.home === "function" ? opts.home : null;
     if (((pressed && pressed.fab && Date.now() - pressed.t <= 800) || homeOf || (opts && opts.card))
       && !(opts && opts.as === "dialog") && !el.matches(".is-card, .is-note")) {
@@ -989,8 +989,7 @@
     if (menuBtn) {
       menuBtn.addEventListener("click", () => {
         haptic();
-        /* 紙の「⋯」も、押した ⋯ のすぐ下に出る小窓（2026年10月2日・利用者の声
-           「シートではなくポッと表示されて欲しい」）。前は下から出る紙だった。 */
+        /* 紙の「⋯」も、押した ⋯ のすぐ下に出る小窓（シートにしない）。 */
         popMenu(menuBtn, menu);
       });
     }
@@ -1178,8 +1177,8 @@
         if (document.activeElement === field) scrollFieldIntoView(field);
       }, ms));
       /* 長い本文の下のほうを押すと、カーソルは押した行に入るが、キーボードが上がって欄が
-         縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見えていた
-         （2026年10月9日・利用者「一番下を押したのに真ん中にずれる」）。縮むたび、カーソルの行を欄の中へ戻す。 */
+         縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見える。縮むたび、
+         カーソルの行を欄の中へ戻す。 */
       if (field.tagName === "TEXTAREA" && window.ResizeObserver) {
         const ro = new ResizeObserver(() => keepCaretInView(field));
         ro.observe(field);
@@ -1486,8 +1485,8 @@
       return () => {};
     }
     /* 位置は**送る器の窓から**測る（画面の上からではなく）。暦が伸びると紙ごと下がり、それは #panes の動きが補う——
-       画面の上から測ると、動いていない行まで「355px 動いた」と読んで二重に補い、行だけが一日の帯の上へ跳んでから
-       違う速さで戻っていた（11月26日、一コマずつ撮って）。入れ物（host）から測るのも違う：済ませた行が上の頁へ入って
+       画面の上から測ると、動いていない行まで動いたと読んで二重に補い、行だけが一日の帯の上へ跳んでから
+       違う速さで戻る。入れ物（host）から測るのも違う：済ませた行が上の頁へ入って
        送り位置を合わせる道（screen-todo の doneRest）で、画面では動いていない行を動いたと読む。 */
     const frame = () => {
       const scr = host.closest && host.closest(".screen");
@@ -1588,7 +1587,7 @@
       spark.style.setProperty("--d", dist + "px");
       wrap.appendChild(spark);
     }
-    /* 波を一つ（2026年10月8日）。押した丸のふちから、やわらかな光の輪が一度だけ広がって
+    /* 波を一つ。押した丸のふちから、やわらかな光の輪が一度だけ広がって
        消える——「一周した」を点の輪に加えて面でも言う。大きさは押した丸に合わせる（行ごと
        渡されても輪が行の幅にならないよう、丸の大きさの範囲に収める）。 */
     const wave = document.createElement("b");
@@ -1634,10 +1633,8 @@
 
      押したもののすぐ下に出る小さな一枚（ノートの「⋯」・タグ・ノートブック・作った日、
      やることの詳細の紙の「⋯」・日付・時刻・くりかえし・期限の暦）。下から出る紙では
-     なく、そこにポッと出る（2026年10月1日、ノートで利用者の声「シートでなく、そこに
-     ポンと出てほしい」。10月2日に、やることの詳細の紙でも同じ声）。
-     どれも押したものの中の最後の絵（無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る
-     （V27 でノートの札に入れ、roadmap-unify の U7 で全部に）。
+     なく、そこにポッと出る。
+     どれも押したものの中の最後の絵（無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る。
      side は揃える側（左の口なら left、右の口なら right）。外を押す・Escape で閉じ、
      閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ、口の上に
      出す（place() は中身を足したあとに呼ぶ）。 */
@@ -1693,7 +1690,7 @@
       close();
     };
     /* follow … 札に付いた小窓（時間割の手順）。iOS は覆いの上の指でも後ろの紙を送るので、送られたら口に付いて
-       動き、口が紙の見える範囲（下の帯の上まで）から出たら閉じる（2026年10月30日、利用者「宙に浮いたまま居座る」）。 */
+       動き、口が紙の見える範囲（下の帯の上まで）から出たら閉じる（宙に浮いたまま居座らない）。 */
     let moving = 0;
     const onScroll = (e) => {
       const sc = e.target === document ? null : e.target;
@@ -1724,8 +1721,8 @@
     document.addEventListener("pointerdown", onOutside, true);
     document.body.append(cover, pop);
     /* 横は left で決め、画面の中へ収めます。right で置くと、口が左寄りで
-       小窓が幅広いとき（タグの「＋」）、左の外へはみ出していた（2026年10月1日、
-       iPhone）。縦は口の下、入りきらず上のほうが広ければ口の上（is-up）。 */
+       小窓が幅広いとき（タグの「＋」）、左の外へはみ出す。
+       縦は口の下、入りきらず上のほうが広ければ口の上（is-up）。 */
     const place = () => {
       if (follow && anchor.isConnected) r = anchor.getBoundingClientRect();
       const vw = document.documentElement.clientWidth || window.innerWidth;
@@ -1746,7 +1743,7 @@
       pop.style.maxHeight = `${Math.round(vh - 16)}px`;
       const h = pop.offsetHeight;
       /* 電話の紙の中から開いて口の下に入りきらないものは、上へ逃がさず画面の下に寄せる（口に重なってよい）。
-         片手の指が届く（RS の⑤、11月12日。前は時刻・日付の小窓が画面のいちばん上へ行った）。 */
+         片手の指が届く。 */
       const thumb = vw < 640 && !!anchor.closest("#sheet-root");
       const up = h > below && above > below && !thumb;
       let top = up ? Math.round(r.top - 4 - h) : Math.round(r.bottom + 4);
