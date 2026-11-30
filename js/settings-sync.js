@@ -146,8 +146,12 @@
     }
     rows.push(card(dangerRow({
       ico: "trash", title: "この端末を切る",
+      /* 部屋から切られて届かない直し（くり返しの済み・消す）が残れば、捨てるかを訊く（js/sync.js の writeTo の drop）。 */
       onTap: () => KN.ui.confirm({ title: "この端末を切る", message: "", okLabel: "切る", danger: true })
-        .then((ok) => { if (ok) sync.leave().then((r) => (r ? rep && rep.setFrom(false) : KN.ui.toast("いまは切れません"))).then(render, render); }),
+        .then((ok) => ok && sync.leave().then((r) => (r || !sync.status().trouble ? r
+          : KN.ui.confirm({ title: "届いていない直しを捨てて切る", message: "", okLabel: "捨てて切る", danger: true }).then((y) => y && sync.leave(true))))
+          .then((r) => (r ? rep && rep.setFrom(false) : KN.ui.toast("いまは切れません"))))
+        .then(render, render),
     })));
     return rows;
   }

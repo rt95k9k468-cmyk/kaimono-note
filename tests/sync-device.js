@@ -839,7 +839,7 @@ async function fakeRoom() {
      捨てるかを訊き、捨てれば切れる（依頼にできる直しは依頼へ）。 */
   stopPush = true;
   await rSet(B.id, "memo", "切る前のメモ");
-  await rp.evaluate(() => KN.store.toggleTodo("t-td18"));
+  await rp.evaluate(() => KN.store.toggleTodo("t-td19"));   // t-td18 は届けたあと読み直していない（写しの表示が前の回）
   await rNow();
   const out2 = (await rs()).out;
   stopPush = false; whoPush = true;
@@ -855,7 +855,7 @@ async function fakeRoom() {
   whoPush = false;
   t.check("送り待ちのまま切っても、直しは依頼に作り直す（切られて届かない済みは、訊いて捨てる）", out2 >= 3 && who2 === "who" && left0 === false && ask2
     && !(await rs()).joined && (await rs()).out === 0
-    && held2.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "切る前のメモ")), JSON.stringify([out2, who2, left0, ask2, held2.length]));
+    && held2.some((h) => h.o.kind === "shop" && h.o.shop.ops.some((op) => op.id === B.id && op.set && op.set.memo === "切る前のメモ")), JSON.stringify([out2, who2, left0, ask2, held2.length, (await rs()).joined, (await rs()).out]));
 
   /* 切れば元どおり。 */
   await rp.evaluate(() => KN.replica.setFrom(false));

@@ -286,7 +286,8 @@
       res.push(...A.slice(at, s), ...(grp.every((h) => h.w === grp[0].w) ? side(grp[0].w) : pick(side(0), side(1))));
       at = e;
     }
-    return res.concat(A.slice(at)).join(lines ? "\n" : "");
+    const v = res.concat(A.slice(at)).join(lines ? "\n" : "");
+    return lines || v.trim() ? v : room;   // 題が空白だけになるなら部屋
   }
 
   const yearOf = (x) => {
@@ -538,7 +539,7 @@
      開けた棚（meta.take。既定は無い）の、ほかの端末の版を merge3(元, 今, 部屋) で記録へ。受け箱と同じ時だけ・先に控え・
      20件か1/5（5件より多い）を越えて変わるなら訊く。無い品物を指す一件は持ち越す（held。7日で点、「捨てる」で iPhone の版へ）。
      同じ品物の未チェックは一つに寄せる（受け箱の putItem と同じ。足さずに置けば、比べが部屋の一件を消す）。送りの 409 は取りこんでから（wait）。
-     やることのくり返しの跡は「元＋その回の日」（題・区分・日。undoTrace と同じ見分け）で一つに寄せる（品物と同じ道）。 */
+     やることのくり返しの跡は「元＋その回の日」（題・区分・日＋元から写る作った日・時刻。違えば寄せずに残す）で一つに寄せる（品物と同じ道）。 */
   const TAKE = new Set(["items", "todos"]);
   const takes = () => new Set((meta.take || []).filter((x) => TAKE.has(x)));
   function putRec(s, shelf, key, v) {
@@ -549,7 +550,7 @@
   function plan(s, recs, drop) {
     const cur = shelvesOf(s), prods = new Set((s.products || []).map((p) => p.id)), res = [], held = [];
     const un = new Set((s.items || []).filter((i) => !i.checked).map((i) => i.productId));
-    const tr = (x) => [x.title, x.part || "", x.due].join("\n"), traced = new Set((s.todos || []).filter((x) => x && x.trace).map(tr));
+    const tr = (x) => [x.title, x.part || "", x.due, x.createdAt || "", x.time || ""].join("\n"), traced = new Set((s.todos || []).filter((x) => x && x.trace).map(tr));
     for (const r of recs) {
       const b = base.get(r.k), [shelf, key] = splitK(r.k), mine = (cur.get(shelf) || new Map()).get(key), it = shelf === "items";
       let v = merge3(b && b.json !== null ? JSON.parse(b.json) : null, mine === undefined ? null : mine, r.d, shelf);
@@ -667,13 +668,15 @@
   function lay(s) {
     if (reader) out.forEach((e) => { if (TAKE.has(e.shelf)) putRec(s, e.shelf, e.key, e.json === null ? null : JSON.parse(e.json)); });
   }
-  /** 書く棚を決める。切る棚の送り待ちは依頼に作り直す（くり返しの済み・消すは依頼にできない＝届くまで切れない。false）。 */
-  async function writeTo(list) {
+  /** 書く棚を決める。切る棚の送り待ちは依頼に作り直す（くり返しの済み・消すは依頼にできない＝届くまで切れない。false）。
+      drop（切られて届かない端末を切るとき・訊いてから）：依頼にできない直し（やることの足す・消す・くり返しと跡）は捨てる。 */
+  async function writeTo(list, drop) {
     while (running) await new Promise((r) => setTimeout(r, 30));
     return lockRead(async () => {
       const next = (list || []).filter((x) => TAKE.has(x)), es = [...out.values()].filter((e) => !next.includes(e.shelf)), was = meta.write;
       const a = JSON.parse(JSON.stringify(store.get())), b = JSON.parse(JSON.stringify(a)), p = (x) => (x == null ? null : JSON.parse(x));
-      es.forEach((e) => { putRec(a, e.shelf, e.key, p(e.json)); putRec(b, e.shelf, e.key, p(e.from)); });
+      const lost = (e) => drop && e.shelf === "todos" && (e.from === null || e.json === null || !!(p(e.from).repeat || p(e.from).trace));
+      es.forEach((e) => { if (!lost(e)) { putRec(a, e.shelf, e.key, p(e.json)); putRec(b, e.shelf, e.key, p(e.from)); } });
       meta.write = next;
       const moved = es.some((e) => canon(a[e.shelf]) !== canon(b[e.shelf]));
       if (moved && !(KN.deskInbox && KN.deskInbox.edit(b, a))) { meta.write = was; return false; }
@@ -982,8 +985,8 @@
   }
   /** この端末を切る（部屋からも外してみる）。鍵の元は残す（Dropbox と同じ鍵のまま、つなぎ直せる）。
       写しの端末の送り待ちは直しの唯一の写し：依頼に作り直してから（作れなければ切らずに false）。 */
-  async function leave() {
-    if (reader && out.size && !(await writeTo([]))) return false;
+  async function leave(drop) {
+    if (reader && out.size && !(await writeTo([], drop))) return false;
     watch(null);
     if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
     await run(["meta", "base", "out"], "readwrite", (t) => {
