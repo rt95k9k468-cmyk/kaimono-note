@@ -21,7 +21,7 @@
    it up. The settings row says as much rather than saying 「通知」 and letting
    it be assumed.
 
-   追記（2026年9月27日、D1）：「something has to send it」は、もう建っている
+   追記：「something has to send it」は、もう建っている
    中継所に持たせました（js/bell.js・relay/worker.js の「鳴らす役」）。設定の
    「閉じていても鳴らす」を入れた人だけ。入れていない人には、上のとおりです。
    ========================================================= */
