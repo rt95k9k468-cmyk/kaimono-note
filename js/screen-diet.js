@@ -62,7 +62,7 @@
      間食だけは時刻ではないので、食べもののほうを描きます。 */
   /* short は札や帯に出す一文字ぶんの名前。label は文の中で使う名前です
      （「朝食を直す」と「朝 300kcal」では、要る長さが違います）。食事の欄の見出しは画面も紙も label
-     （画面は朝食・紙は朝で、同じ欄の名がずれていた。2026年11月25日の点検19）。 */
+     （同じ欄の名を画面と紙でずらさない）。 */
   const SLOTS = [
     { id: "breakfast", label: "朝食", short: "朝",   ico: "sunrise" },
     { id: "lunch",     label: "昼食", short: "昼",   ico: "sun" },
@@ -280,9 +280,9 @@
         const stillTyping = active && root.contains(active) && active.matches("input, textarea, select");
         if (stillTyping) return;
         /* 動いたぶんは、誰が動かしたのであれ戻す（たいていブラウザが送っている）。触れる前に見ていた場所へ。 */
-        /* 食事の枠をその場で書いたときだけは戻しません（2026年10月4日、利用者の声
-           「キーボードで押し上げたら、しまっても動かないほうがいい」）。下がらない
-           ように、縮んだぶんは紙の底に余白として残してあります（kbRoom）。 */
+        /* 食事の枠をその場で書いたときだけは戻しません（キーボードで押し上げたら、
+           しまっても動かないほうがいい）。下がらないように、
+           縮んだぶんは紙の底に余白として残してあります（kbRoom）。 */
         const slotEdit = kbField && kbField.closest && kbField.closest(".diet-slot-edit");
         if (!slotEdit && Math.abs(sheetEl().scrollTop - kbScrollBase) > 2) KN.app.glideTo(sheetEl(), kbScrollBase);
         kbScrollBase = null; kbTarget = null; kbField = null;
@@ -499,7 +499,7 @@
       /* 着いたら画面ごと組み直すので、控えの回し直しも先組みも要りません。 */
       recycle: false,
       day: curDay,
-      /* 先の日へも行けます（2026年10月10日・利用者「未来にも普通にスワイプできるように」）。先の紙は見るだけ（peek）。 */
+      /* 先の日へも行けます。先の紙は見るだけ（peek）。 */
       step: (d, dir) => U.shiftDay(d, dir),
       slide: (d) => buildDaySlide(d, { peek: true, chartEl: chart() }),
       /* **ここだけは、着いてから組み直します**（`kept` を受け取りません）。
@@ -692,7 +692,7 @@
     return sec;
   }
 
-  /** 週を送った先の日。先の週へも行けます（2026年10月10日・利用者「未来にも普通にスワイプできるように」）。 */
+  /** 週を送った先の日。先の週へも行けます。 */
   function stepWeek(delta) {
     return U.shiftDay(curDay(), delta * 7);
   }
@@ -810,7 +810,7 @@
     const toward = goal != null && tw != null && now != null && Math.abs(now - goal) >= 0.1
       && (now > goal ? tw < -0.03 : tw > 0.03);
     const extra = [w && w.source === "health" ? "ヘルスケア" : "", w && w.fat != null ? `体脂肪 ${w.fat.toFixed(1)}%` : ""].filter(Boolean).join("・");
-    /* 「この傾きなら◯kg は◯月◯日ごろ」は出さない（11月21日 利用者。目標の紙の「その日はおよそ◯kg」は残す）。 */
+    /* 「この傾きなら◯kg は◯日ごろ」は出さない（目標の紙の「その日はおよそ◯kg」は残す）。 */
     const sec = node(html`
       <span class="hl-hero-in">
         <span class="hl-hero-h diet-hero-label">${icon("scale")}${when === "今日" ? "" : when + "の"}体重</span>
@@ -881,8 +881,7 @@
   ];
 
 
-  /* グラフは「推移」のカード（10月5日）。体重と並べて見る札（歩数・摂取…）は、
-     並べて見ることが無かったのでやめた。 */
+  /* グラフは「推移」のカード。体重と並べて見る札（歩数・摂取…）は置かない。 */
   /* chartEl を渡されたら、それを使います（作り直しません）。三枚の
      カルーセルはどれも同じグラフ（選んだ日には依存しません）なので、
      render() 側で一度だけ作って、他の二枚には複製を渡します——履歴が
@@ -894,7 +893,7 @@
       <div class="diet-graph">
         <div class="hl-chart-h">
           <h2 class="tk-h">体重の推移</h2>
-          ${/* 期間は見方の切り替えなので `.seg`（丸札は絞る・選んで入れるもの。2026年10月21日、総点検 Y2）。 */""}
+          ${/* 期間は見方の切り替えなので `.seg`（丸札は絞る・選んで入れるもの）。 */""}
           <div class="seg diet-range js-range" role="group" aria-label="期間">
             ${KN.util.raw(RANGES.map((r) => `<button type="button" class="seg-btn" data-id="${r.id}"
               aria-pressed="${String(r.id === range)}">${r.label}</button>`).join(""))}
@@ -1155,8 +1154,8 @@
               縁取って、線の先端がどこかを言います。 */""}
         ${KN.util.raw(pts.map((p, i) => {
           const now = i === pts.length - 1;
-          /* 食前は白抜き・食後（と未記入）は塗り（2026年11月26日 利用者）。印はこの二つだけ——
-             出どころ（ヘルスケア）の白抜きはやめた。体重は手で入れるので、食前と取り違えるだけ。 */
+          /* 食前は白抜き・食後（と未記入）は塗り。印はこの二つだけ——出どころ（ヘルスケア）
+             の白抜きは無い。体重は手で入れるので、食前と取り違えるだけ。 */
           return `<circle class="diet-dot ${p.meal === "before" ? "is-before" : ""} ${now ? "is-now" : ""}"`
             + ` cx="${x(p.day).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${now ? 3 : 2.3}"`
             /* 左からどれだけ来たところか（0〜1）。開いたとき、線がそこまで引かれた
@@ -1958,7 +1957,7 @@
      入る中身を見てから押してもらいます。確認の画面を別に挟むのではなく、
      同じ画面に出す——押す回数は増やさずに、見えるようにするだけ。 */
 
-  /* 2026年9月30日から、書く前に「よく飲むもの」の札を置きました（drinks.js の
+  /* 書く前に「よく飲むもの」の札を置きます（drinks.js の
      favorites）。押せば一本、同じ札をもう一度押すか ＋ で二本。毎晩同じものを
      飲むなら、キーボードは一度も出ません。書く欄は、札に無いもののために残します。
      直すときは一件の話なので、札は出さず書く欄だけにします。 */
@@ -2033,8 +2032,8 @@
       </div>
     `);
     KN.ui.whenFields(body);
-    /* 背いっぱいの丸角カード（日記の書く紙と同じ .is-card。2026年10月11日、利用者）。高さが決まって
-       いるので、札を押して行が増えても札が上へ逃げない（中身ぶんの紙だと上へ伸び、続けて押すと下の札に当たった）。 */
+    /* 背いっぱいの丸角カード（日記の書く紙と同じ .is-card）。高さが決まっているので、
+       札を押して行が増えても札が上へ逃げない（中身ぶんの紙だと上へ伸び、続けて押すと下の札に当たる）。 */
     const hero = KN.ui.recHero({ ico: "drink", ink: "var(--c-yamabuki-fill)", title: editing ? "お酒を直す" : "お酒を記録" });
     const h = KN.ui.sheet({ title: editing ? "お酒を直す" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true,
       menu: editing ? KN.ui.delMenu(() => store.removeDrink(editing.id), { sheet: () => h, after: render }) : null });
@@ -2298,7 +2297,7 @@
     let editOpen = null;   // null：日ごとに（値の無い日は開く）
 
     const body = node(html`<div class="stack"><div class="js-inner"></div></div>`);
-    /* 頭の絵の台はほかの記録の紙（体重・食事・お酒）と同じ形（前はこの紙だけ無かった。2026年11月25日の点検18）。 */
+    /* 頭の絵の台はほかの記録の紙（体重・食事・お酒）と同じ形。 */
     const hero = KN.ui.recHero({ ico: K ? K.ico : "steps", ink: K ? K.ink : "var(--c-m-steps)", title: K ? K.title : "からだの記録" });
     const h = KN.ui.sheet({ title: K ? K.title : "からだの記録", hero, content: body });
 
@@ -2491,8 +2490,8 @@
         <div class="card hl-list">
           <div class="diet-slots js-slots"></div>
           <div class="diet-memo ${ai && ai.ai ? "" : "is-blank"}">
-            ${/* AIの評価の文も、この枠の中に（10月5日）。お酒を足した合計・PFC の数は出さない
-                  （細かい数と根拠はAIの返事の原文に残っている）。 */""}
+            ${/* AIの評価の文も、この枠の中に。お酒を足した合計・PFC
+                  の数は出さない（細かい数と根拠はAIの返事の原文に残っている）。 */""}
             ${ai && ai.ai ? html`
               <span class="diet-memo-body">${(ai.ai.kcal == null ? "—" : ai.ai.kcal.toLocaleString())}kcal ・ 食品 ${foods.length}件${ai.ai.at ? `（${U.formatStamp(ai.ai.at)}）` : ""}${ai.ai.cost ? ` ・ ${costLabel(ai.ai.cost)}` : ""}</span>` : ""}
             <div class="diet-ai-btns">
@@ -2585,14 +2584,13 @@
     return row;
   }
 
-  /* 枠を押したら、**その枠がその場で書く欄になります**（2026年10月3日、利用者の声
-     「シートが開くのではなく、その場にポンと出て欲しい」「前に打った文字列は候補に
-     出て欲しい」）。一度は浮かせた小窓にしましたが、打つたび・キーボードが上がる
-     たびに置き直すのでグラグラし、外を押しても別のタブへ移っても残りました
-     （10月4日）。いまは紙の中の枠のまま——浮かせないので、何も追いかけません。
+  /* 枠を押したら、**その枠がその場で書く欄になります**（シートは開かない。
+     前に打った文字列は候補に）。浮かせた小窓にすると、
+     打つたび・キーボードが上がるたびに置き直すのでグラグラし、外を押しても別のタブへ移っても残る。
+     紙の中の枠のまま——浮かせないので、何も追いかけません。
      候補は欄の下に横一列（数が変わっても高さは変わらない）。打ちかけの言葉で絞り、
-     押すとその言葉に置き換わります。保存は欄を離れたとき（キーボードを閉じる・
-     ほかを押す・タブを移る・画面を離れる）。 */
+     押すとその言葉に置き換わります。保存は欄を離れたとき（キーボードを閉じる・ほかを押す・タブを移
+     る・画面を離れる）。 */
   let editing = null;   // いま書いている枠（{ done }）
   /* キーボードで紙を押し上げたぶんの余白。キーボードをしまっても紙が下がって
      こないように、書き終えたあとも残します（このタブを開き直すまで）。 */
@@ -2816,8 +2814,7 @@
        「AI結果を読み取る」    … 返ってきた7行から数だけを拾います。
 
      アプリからAIへ直接つなぎません。**鍵を持たないため**です。ここに
-     APIキーを置けば、このページを開いた誰でもそれを読めます（前にあった
-     「AIの窓口」は2026年10月28日に外した）。 */
+     APIキーを置けば、このページを開いた誰でもそれを読めます。 */
 
   /* 窓口で推計した日の記録には ai.cost（一回ぶんの料金の目安）が残っている。
      窓口を外したあとも帯に出す（1ドル150円で換算）。 */
@@ -3759,7 +3756,7 @@
               <span class="wear-t"><span class="wear-name">${L.label}</span><span class="wear-g js-g"></span></span>
             </button>`).join(""))}
           </div>
-          ${/* 服の重さ（g）。前は目標の紙の畳みにあった（11月29日、使う紙へ）。打つとその場で設定へ。 */""}
+          ${/* 服の重さ（g）。打つとその場で設定へ。 */""}
           <details class="diet-why js-wear-set" hidden>
             <summary>服の重さ (g)</summary>
             <div class="wear-set">
@@ -3786,7 +3783,7 @@
       </div>
     `);
 
-    /* いつ（日付・時刻）は頭の小さな字そのもの。押すと暦・車輪（11月29日、下の札の一段を外した）。 */
+    /* いつ（日付・時刻）は頭の小さな字そのもの。押すと暦・車輪。 */
     const hero = KN.ui.recHero({ ico: "scale", ink: "var(--c-ai)", title: w ? "体重を直す" : "体重を記録" });
     hero.querySelector(".js-hero-cap").append(node(html`<span class="rec-cap">
       <input type="hidden" data-when="day" data-chips="past" class="input js-day" aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}">
@@ -4310,7 +4307,7 @@
     const deficit = pace != null ? Math.round((-pace * perKg) / 7) : null;
     const suggest = deficit != null ? Math.max(1200, avg - deficit) : null;
 
-    /* 目安は押せる一つだけ（消費の平均と目安の文は外した——空の欄の字と目安の数で足りる。2026年11月25日の点検17）。 */
+    /* 目安は押せる一つだけ（空の欄の字と目安の数で足りる）。 */
     if (suggest == null) return;
     const el = node(html`
       <div class="diet-suggest-box">

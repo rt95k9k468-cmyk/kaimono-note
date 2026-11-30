@@ -194,8 +194,9 @@
       const c = els.cal;
       /* 暦が滑っているあいだは測りません（cal-peek の glide。背は押した一拍で行き着いた先なので、測り直すものが無い）。 */
       if (c && (c.classList.contains("is-peek") || c.classList.contains("is-settling"))) return;
-      /* 帯から外れた暦（ほかの席へ移った）は測りません。外れた暦は 0 を返し、出ていく画面の床（--cal-h）が
-         流れの途中で 0 へ跳ねて、その画面の様式を組み直していた（2026年10月24日）。戻れば組み直しが測り直す。 */
+      /* 帯から外れた暦（ほかの席へ移った）は測りません。外れた暦は 0 を返す（測ると、出ていく画面の床（--cal-h）
+         が
+         流れの途中で 0 へ跳ねて、その画面の様式を組み直す）。戻れば組み直しが測り直す。 */
       if (c && !c.isConnected) return;
       const h = c && !c.classList.contains("is-hidden")
         ? Math.round(c.getBoundingClientRect().height) : 0;
