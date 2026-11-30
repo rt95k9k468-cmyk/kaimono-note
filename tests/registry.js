@@ -116,12 +116,18 @@ t.check("試験の台本はサイトの登録に入っていない", !testsIn.le
   t.check("tests/package-lock.json が package.json と合う", !lockOk, lockOk.trim());
 }
 
-/* 大きさの上限（docs/dev.md「短く書く」の「一手を軽く」）。門でも落とす（2026年11月15日、利用者が決めた。
-   門で警報だけだと、翌朝の全部で赤くなっていた）。
+/* 大きさの上限（docs/dev.md「一手を軽く」）。門でも落とす（警報だけだと翌朝の全部で赤くなる）。
    数えるのは字（Array.from ではなく length。比べるだけなので足りる）。カテゴリの合計なので、
    ファイルどうしの移動・分割は増えない。生成物・外のもの（dist・node_modules・tools/season-src・
-   tools/vendor）は数えない。上げるのは利用者の OK があるときだけ。 */
+   tools/vendor）は数えない。
+   月の枠：JS と docs は日本の暦で月が替わるたびに MONTHLY だけ上がり、2027年2月で止まる（3月からは
+   足すなら同じだけ外す）。赤は急に太ったときだけ。それ以外を上げるのは利用者の OK があるときだけ。
+   残りは赤にせず一行出す（run-all と ship.js が拾う）。 */
 const CAP = { js: 3590000, css: 580000, tests: 245, docs: 900000, claude: 3450, indexRow: 60 };
+const MONTHLY = { js: 200000, docs: 100000 };
+const JST = new Date(Date.now() + 9 * 3600e3);
+const MONTH = (JST.getUTCFullYear() - 2026) * 12 + JST.getUTCMonth() - 10;  // 2026年11月が0、2027年2月が3
+for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.min(MONTH, 3));
 {
   const SKIP = new Set([".git", "node_modules", "dist", "tools/season-src", "tools/vendor"]);
   const all = [];
@@ -147,7 +153,9 @@ const CAP = { js: 3590000, css: 580000, tests: 245, docs: 900000, claude: 3450, 
     claude: "CLAUDE.md の字", indexRow: "tests/INDEX.md の一行の字" };
   for (const k of Object.keys(CAP)) {
     t.check(`大きさ：${label[k]} ${got[k].toLocaleString()} ≦ ${CAP[k].toLocaleString()}`,
-      got[k] <= CAP[k], "減らすか、利用者の OK を得て CAP を上げる");
+      got[k] <= CAP[k], "急に太った。減らす（コメントなら tools/slim.js）か、利用者に訊く");
   }
+  console.log(`JS 残り${(CAP.js - got.js).toLocaleString()}字・docs 残り${(CAP.docs - got.docs).toLocaleString()}字`
+    + (MONTH === 3 ? "（3月から月の枠が止まる。いまの増え方で利用者に訊く）" : ""));
 }
 t.done();

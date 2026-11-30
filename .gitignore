@@ -10,3 +10,6 @@ node_modules/
 tools/season-src/
 tools/season-photo-src/
 tools/sky-src/
+
+# tools/slim.js の書き出し（コメントを詰める候補）。コミットしない。
+.slim/
