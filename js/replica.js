@@ -35,12 +35,13 @@
   const listeners = new Set();
   let info = null;     // { rev, at }（at は Dropbox に置かれた時刻）
   let text0 = "";      // いま見せている控えの字（足した依頼を重ね直すため）
+  let n0 = 0;          // それが部屋の写しなら、組んだ数（KN.sync.read の n。届いた直しを重ねるかの目安）
   let busy = null;
   let failed = "";     // "" | "far"（届かない）| "fail"（届いたが読めない）。いちばん新しい一回
   let need = false;    // Dropbox がつながっていない（待っても直らない）
   let dbText = "";     // Dropbox の写しの字（部屋から見せているあいだも、戻る先として持つ）
   let fromRoom = false; // いま見せているのが部屋の中身
-  let roomBusy = null, roomAgain = false, sheetTimer = 0, roomLast = null;
+  let roomBusy = null, roomAgain = false, sheetTimer = 0, roomLast = null, roomN = 0;
 
   function readMark() {
     try {
@@ -65,11 +66,12 @@
   }
 
   /* 足した依頼（js/desk-inbox.js）を写しの上に重ねて見せる。 */
-  function show(text) {
-    store.showReplica(text, (s) => { if (KN.sync) KN.sync.lay(s); if (KN.deskInbox) KN.deskInbox.lay(s); });
+  function show(text, n) {
+    store.showReplica(text, (s) => { if (KN.sync) KN.sync.lay(s, n); if (KN.deskInbox) KN.deskInbox.lay(s); });
     text0 = text;
+    n0 = n || 0;
   }
-  function redraw() { if (on && text0) { try { show(text0); } catch (err) { console.warn("replica redraw", err); } } }
+  function redraw() { if (on && text0) { try { show(text0, n0); } catch (err) { console.warn("replica redraw", err); } } }
 
   function changed() { listeners.forEach((fn) => { try { fn(); } catch (err) { console.error(err); } }); }
 
@@ -121,7 +123,7 @@
       const d = await db.call(db.CONTENT, "/2/files/download", { arg: { path: LATEST }, raw: true });
       if (!d.res.ok) { ended("far"); return false; }
       text = await d.res.text();
-      if (fromRoom && roomLast) { JSON.parse(text); dbText = text; show(compose(roomLast)); }
+      if (fromRoom && roomLast) { JSON.parse(text); dbText = text; show(compose(roomLast), roomN); }
       else { show(text); dbText = text; }
       info = { rev, at: m.body.server_modified || "" };
       await keep({ ...info, text });
@@ -260,6 +262,7 @@
     try { r = await KN.sync.read(ref); } catch (err) { r = { why: "fail" }; }
     if (!r || !r.state || !wantRoom()) { back(); return false; }
     roomLast = r.state;
+    roomN = r.n || 0;
     return put();
   }
   /* 紙が開いているあいだは当てない（打っている一件が描き直しで動かないように）。閉じてから。 */
@@ -268,8 +271,8 @@
     if (!roomLast) return false;
     if (KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen()) { sheetTimer = setTimeout(put, WAIT_SHEET); return false; }
     const text = compose(roomLast);
-    if (fromRoom && text === text0) return false;
-    try { show(text); } catch (err) { console.warn("replica room not shown", err); back(); return false; }
+    if (fromRoom && text === text0) { n0 = roomN; return false; }
+    try { show(text, roomN); } catch (err) { console.warn("replica room not shown", err); back(); return false; }
     fromRoom = true;
     changed();
     return true;

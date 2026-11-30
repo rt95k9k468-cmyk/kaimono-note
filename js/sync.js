@@ -50,6 +50,8 @@
   let base = new Map();           // k → { k, ver, json|null }
   let out = new Map();            // k → { k, shelf, key, op, base, json|null, tried, sure, bad }
   const fresh = new Map();        // k → write() が IDB へ書きかけの数（load が記憶の out を置き換えるときに残す）
+  const sent = new Map();         // k → { shelf, key, json, at }：写しの端末で届いた直し。at より後に組んだ部屋の写しが見えるまで lay で重ねる
+  let built = 0;                  // read が組んだ部屋の写しの数
   let view = new Map();           // shelf → Map key → json（base に送り待ちを重ねたもの。生きているものだけ）
   const shown = new Map();        // shelf → 前に比べた棚の字（同じなら一件ずつは見ない）
   let keys = null;
@@ -492,6 +494,7 @@
       const b = { ...base.get(e.k), k: e.k, ver, json };
       if (reader) b.h = c.shelf + "." + c.item;
       base.set(e.k, b); done.push(b);
+      if (reader && TAKE.has(e.shelf)) sent.set(e.k, { shelf: e.shelf, key: e.key, json, at: built });
       if (next === json) out.delete(e.k);
       else { Object.assign(e, { base: ver, from: json, json: next, op: newOp(), tried: false }); redo.push(e); }
     };
@@ -640,7 +643,7 @@
 
   /* ---------------- 書く（段4の③。写しの端末） ----------------
      開けた棚（meta.write。既定は無い）の直しを、受け箱の依頼の代わりに一件ずつ送り待ちへ（from＝そのときの部屋の版）。
-     写しに重ねて見せ（lay）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。
+     写しに重ねて見せ（lay。届いた直しも、部屋の写しが追いつくまで）、409 は部屋の版と三方（took）。印を切れば送り待ちを依頼に作り直す（作れなければ切らない）。
      iPhone の取りこむ印が見えて、部屋を見せているときだけ（印が消えれば依頼に作り直す）。見えている版は部屋より古いことがある（紙のあいだに読んだ・受け箱の依頼を重ねた）ので、触れた欄だけを動かす。 */
   const MARK = "take\n_", marks = () => JSON.parse((base.get(MARK) || {}).json || "[]");   // iPhone が取りこむ棚
   const writes = (x) => phase === "on" && reader && !!meta.token && !meta.trouble && (meta.write || []).includes(x) && marks().includes(x)
@@ -665,8 +668,12 @@
     if (KN.replica) KN.replica.redraw();
     soon(0);
   }
-  function lay(s) {
-    if (reader) out.forEach((e) => { if (TAKE.has(e.shelf)) putRec(s, e.shelf, e.key, e.json === null ? null : JSON.parse(e.json)); });
+  /** n：見せる部屋の写しを組んだ数（read の n。Dropbox の写しは無し）。届いた直しは、それより後に組んだ写しが見えるまで重ねる。 */
+  function lay(s, n) {
+    if (!reader) return;
+    const put = (e) => putRec(s, e.shelf, e.key, e.json === null ? null : JSON.parse(e.json));
+    sent.forEach((e, k) => { if (n > e.at) sent.delete(k); else put(e); });
+    out.forEach((e) => { if (TAKE.has(e.shelf)) put(e); });
   }
   /** 書く棚を決める。切る棚の送り待ちは依頼に作り直す（くり返しの済み・消すは依頼にできない＝届くまで切れない。false）。
       drop（切られて届かない端末を切るとき・訊いてから）：依頼にできない直し（やることの足す・消す・くり返しと跡）は捨てる。 */
@@ -845,7 +852,7 @@
       const live = [...base.values()].filter((b) => b.json !== null && b.k !== MARK);
       if (!live.length) return { why: "empty" };
       tell();
-      return { state: stateOf(live, ref), seq: since };
+      return { state: stateOf(live, ref), seq: since, n: ++built };
     });
     const w = (meta.write || []).filter((x) => marks().includes(x));   // iPhone が取りこみを切った：送り待ちを依頼へ
     if (w.length < (meta.write || []).length) await writeTo(w).catch(() => false);
@@ -858,6 +865,7 @@
       ["seq", "n", "readRoom", "readAt"].forEach((k) => t.objectStore("meta").delete(k));
     });
     base = new Map();
+    sent.clear();
     ["seq", "n", "readRoom", "readAt"].forEach((k) => { delete meta[k]; });
   }
   /** 一件ずつを記録の形へ戻す（shelvesOf の逆）。並びは ref（Dropbox の写し）の中の位置、無ければ届いた順。 */

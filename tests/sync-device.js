@@ -686,6 +686,14 @@ async function fakeRoom() {
   const bellOcc = await page.evaluate(() => KN.bell.plan().filter((x) => x.id === "t-td4").map((x) => x.occ).join(","));
   t.check("写しで日を動かせば、iPhone が中継所へ送る列も新しい日", bellOcc.includes(D2) && !bellOcc.includes(D1), bellOcc);
 
+  /* 届けたあと読み直さずに別の直し：届いた直しは、部屋の写しが追いつくまで重ねたまま（品物も）。 */
+  await rSet(D.id, "memo", "届いた品のメモ");
+  await rNow();
+  await rp.evaluate(() => KN.store.updateTodo("t-td3", { memo: "写しのメモ\n届いたあと" }));
+  const v1b = await look1(rp), m1b = (await rItem(D.id)).memo;
+  t.check("届けたあと読み直さずに別の直し：届いた直しは見えたまま（やること・品物）",
+    v1b === JSON.stringify([true, "試験の題を写しで", "写しのメモ\n届いたあと", true, D2, true, true]) && m1b === "届いた品のメモ", JSON.stringify([v1b, m1b]));
+
   /* 消すと直す：直したほうが残る（写しで消す → iPhone が取りこむ前に直す／iPhone で直す → 前の版を見た写しで消す＝409）。 */
   await rp.evaluate(() => KN.store.removeTodo("t-td7"));
   await rNow();
