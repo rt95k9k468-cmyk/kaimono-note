@@ -1,5 +1,5 @@
 /* =========================================================
-   くらしノート — Dropbox へ自動で送る（2026年9月28日）
+   くらしノート — Dropbox へ自動で送る
 
    端末が壊れた・なくした日のための、端末の外の控えです。自動の控え
    （backup.js）は端末の中にしか無いので、そこは守れません。
@@ -7,7 +7,7 @@
    - 送り先は Dropbox の「アプリ/<アプリ名>」フォルダだけ（App folder の
      権限）。昔の日記の PDF など、ほかのファイルは見えないし触れません。
    - 中身は「バックアップを保存」と同じもの（store.exportJSON）。そのまま
-     「バックアップから復元」で読めます。暗号にはしません（利用者が決めた）。
+     「バックアップから復元」で読めます。暗号にはしません。
    - `kurashi-latest.json` … 送るたびに**上書き**。いつも一つ。
    - `daily/kurashi-YYYY-MM-DD.json` … その日**はじめて**送った中身。
      あとから上書きしません（mode "add"）——その日に何かを消しても、日付の
@@ -45,7 +45,7 @@
   const IMPORT_DIR = "/imports";                  // 取り込んだ元のファイル（note-import.js）
   const PART = 32 * 1024 * 1024;                  // 分けて送る一切れ（一度の upload は 150MB まで）
   const KEEP = 30;
-  const MONTHS = 12;                 // 月の背骨（2026年10月8日、docs/log/data-check.md の案A）
+  const MONTHS = 12;                 // 月の背骨（docs/log/data-check.md の案A）
   const SOON = 2 * 60 * 1000;        // 書き換えてから送るまで（その間の書き換えはまとめて一度）
   const FIRST = 8 * 1000;            // 開いてすぐは起動の邪魔をしない
   const CALL_WAIT = 2 * 60 * 1000;   // 一つの問い合わせを待つ長さ（大きな控えを遅いつながりで送っても足りる長さ）
@@ -70,8 +70,8 @@
   }
 
   /* 設定の写しを大きな保存場所（meta の "dropbox"）にも置きます。iPhone が
-     localStorage だけを落とした日に、ここも一緒に消えてつなぎ直しになったので
-     （2026年10月6日）。localStorage が空で写しがあれば、写しから戻します。 */
+     localStorage だけを落とした日に、ここも一緒に消えてつなぎ直しになるので。
+     localStorage が空で写しがあれば、写しから戻します。 */
   const MIRROR = "dropbox";
   function mirror() {
     if (!KN.idb || !KN.idb.available()) return;
@@ -235,8 +235,8 @@
       } else if (json) {
         headers["Content-Type"] = "application/json";
       }
-      /* 返事が来ないまま待ち続けない（11月1日）：iPhone で閉じた拍に出た問い合わせが戻らないと、送る回が
-         終わらず、あとの送る回が全部その後ろで待って、控えが黙って止まっていた。切れば失敗として覚え、次の回で送る。 */
+      /* 返事が来ないまま待ち続けない：iPhone で閉じた拍に出た問い合わせが戻らないと、送る回が
+         終わらず、あとの送る回が全部その後ろで待って、控えが黙って止まる。切れば失敗として覚え、次の回で送る。 */
       const ctl = typeof AbortController === "function" ? new AbortController() : null;
       const cut = ctl ? setTimeout(() => ctl.abort(), CALL_WAIT) : 0;
       let res;
@@ -267,8 +267,8 @@
       arg: { path, mode, autorename: false, mute: true },
       body: new Blob([text], { type: "application/octet-stream" }),
     });
-    /* 版を覚えるのは最新だけ（11月30日）：開いた拍に glance.json などと同時に送ると、あとから戻った
-       ほかの版で上書きされ、次の update が断られて黙って降りていた。 */
+    /* 版を覚えるのは最新だけ：開いた拍に glance.json などと同時に送ると、あとから戻った
+       ほかの版で上書きされ、次の update が断られて黙って降りる。 */
     if (r.res.ok) { if (path === LATEST) lastRev = (r.body && r.body.rev) || ""; return "ok"; }
     /* 日付の控えがもう在る（同じ日にほかの端末・前の版が置いた）。上書き
        しないのが決まりなので、それでよい。 */
@@ -383,9 +383,9 @@
     throw new Error(summary(m));
   }
 
-  /* 置き場の最新が、この端末が前に送ろうとした中身そのものか（届いたのに返事が戻らなかった。11月30日）。
+  /* 置き場の最新が、この端末が前に送ろうとした中身そのものか（届いたのに返事が戻らなかった）。
      iPhone は閉じた拍の送りの返事を失い、CALL_WAIT でも切る——覚えた版が古いまま次の update が断られ、
-     ほかの端末が置いたと見て黙って降りていた。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。 */
+     ほかの端末が置いたと見て黙って降りる。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。 */
   function ownCopy(meta, hash) {
     if (!hash || !meta || meta.content_hash !== hash || !meta.rev) return false;
     cfg.latestRev = meta.rev;
@@ -534,7 +534,7 @@
     const at = new Date().toISOString();
     const text = store.exportJSON(at, extra);
     try {
-      /* 中身が同じでも日が変われば置き直す（11月1日）：写しの端末は置いた時刻で古さを見るので、iPhone が
+      /* 中身が同じでも日が変われば置き直す：写しの端末は置いた時刻で古さを見るので、iPhone が
          動いていることが毎日届く。置くのは覚えた版への update なので、ほかの端末が置いていれば前と同じく降りる。 */
       const ok = await putLatest(text, mine === "first");
       if (!ok) { await sendImages(); return stepDown(); }
