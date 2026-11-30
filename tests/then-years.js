@@ -3,7 +3,7 @@
    時計を 2026年9月29日に止める。同じ月日の頁は 2024・2025（日記）、2022 は済ませた用事と買ったものだけ（同じ候の 9/30）、
    2023 は積み上げだけ（出ない）、2021 は体重だけ（からだは出ない）。
    - 年々のつまみ：読む関数（KN.dayPage.yearTabs）だけ。席1 の今日は扉・棚・いまごろだけで、つまみは出さない（構4b の二つめ）。
-   - いまごろ：同じ候の、ほかの年の頁を年ごとに。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
+   - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
@@ -34,7 +34,7 @@ const FORBIDDEN = [
             entries: [{ id: "e2023", type: "reading", title: "試験の本", date: "2023-09-29" }],
             days: [
               { date: "2024-09-29", memo: "試験の一行（その一）", createdAt: "2024-09-29" },
-              { date: "2025-09-29", memo: "試験の一行（その二）", createdAt: "2025-09-29" },
+              { date: "2025-09-29", memo: ["試験の一行（その二）", ...Array.from({ length: 12 }, (_, i) => `試験の続き${i + 1}`), "試験の終わりの一行"].join("\n"), createdAt: "2025-09-29" },
             ],
           },
           todos: [{ id: "t2022", title: "試験の用事", done: true, doneAt: "2022-09-29T03:00:00.000Z", createdAt: "2022-09-29T01:00:00.000Z" }],
@@ -78,6 +78,15 @@ const FORBIDDEN = [
   t.check("年は新しい順に 2025・2024・2022・各年その一日だけ（積み上げだけの 2023・からだだけの 2021 は出ない）",
     JSON.stringify(c.years) === JSON.stringify(["2025", "2024", "2022"]), c.years.join(","));
   t.check("同じ月日の頁に栞", c.pages.includes("2024-09-29*") && c.pages.includes("2025-09-29*"), c.pages.join(","));
+  const lens = await page.evaluate(() => [...document.querySelectorAll("#screen-archive .is-ima .ima-page")].map((b) => {
+    const h = b.querySelector(".ima-text"), tl = b.querySelector(".ima-tail"), lh = parseFloat(getComputedStyle(h).lineHeight);
+    return { day: b.dataset.day, long: b.classList.contains("is-long"), head: Math.round(h.clientHeight / lh),
+      tail: tl && tl.offsetHeight ? Math.round(tl.clientHeight / lh) : 0, end: tl ? tl.innerText.trim().split("\n").pop() : "" };
+  }));
+  const lenOf = (d) => lens.find((x) => x.day === d) || {};
+  t.check("いまごろの本文：短い日は全部（終わりの写しは出ない）", !lenOf("2024-09-29").long && lenOf("2024-09-29").tail === 0, JSON.stringify(lens));
+  t.check("いまごろの本文：長い日は頭の四行と終わりの四行", lenOf("2025-09-29").long && lenOf("2025-09-29").head === 4
+    && lenOf("2025-09-29").tail === 4 && lenOf("2025-09-29").end === "試験の終わりの一行", JSON.stringify(lens));
   t.check("日記の無い年は した／買った だけで出る", /した\s*試験の用事/.test(c.text) && /買った\s*試験の品/.test(c.text), c.text);
   t.check("空の升が無い", c.empty === 0);
   t.check("からだ・食事は出ない・積み上げも出ない", !/61\.5|体重|試験の本/.test(c.text), c.text);

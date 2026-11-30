@@ -605,6 +605,24 @@
     const line = texts.join("\n").split("\n").map((l) => l.trim()).find((l) => l && !isStampLine(l)) || "";
     return { text: line, blank: false };
   }
+  /** いまごろの頁の本文：日の印の行・空行を除いた全部（出すのは八行まで。長い日は頭の四行と終わりの四行。11月30日・利用者）。 */
+  function bodyOf(d) {
+    const l = leadOf(d);
+    if (l.blank || !KN.diaryPosts) return l;
+    const text = KN.diaryPosts.parse(d.memo || "").map((p) => KN.diaryPosts.bare(p.text)).join("\n")
+      .split("\n").map((s) => s.trim()).filter((s) => s && !isStampLine(s)).join("\n");
+    return { text, blank: false };
+  }
+  /* 八行より長いかは置かれてから測る（隣の日の紙は document の外で組む。watchFold と同じ）。 */
+  function watchLong(sec) {
+    const texts = [...sec.querySelectorAll(".ima-page .ima-text:not(.is-blank)")];
+    if (!texts.length || typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver((list) => {
+      const seen = list.filter((e) => e.target.clientWidth > 0).map((e) => [e.target, e.target.scrollHeight > e.target.clientHeight + 1]);
+      seen.forEach(([t, long]) => { ro.unobserve(t); t.parentNode.classList.toggle("is-long", long); });
+    });
+    texts.forEach((t) => ro.observe(t));
+  }
 
   /** その日の日記の全文を読むだけの紙（いまごろの頭の一行を押すと。書き換えない・鍵が閉じたら閉じる）。 */
   function openRead(day) {
@@ -655,10 +673,11 @@
         </span>
         ${U.raw(years.map((y) => `<div class="ima-year">${y.pages.length ? "" : yearMark(y.year)}`
           + (y.pages.length ? `<div class="ima-pages">${y.pages.map((d) => {
-            const dt = U.dayDate(d.date), l = leadOf(d);
+            const dt = U.dayDate(d.date), l = bodyOf(d);
             return `<button type="button" class="ima-page${d.date === y.same ? " is-same" : ""}" data-day="${U.escapeHtml(d.date)}">`
               + `<span class="ima-d">${yearMark(y.year)}${dt.getMonth() + 1}月${dt.getDate()}日<small>${U.escapeHtml(U.weekdayJa(d.date))}</small></span>`
-              + `<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span></button>`;
+              + `<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span>`
+              + (l.blank ? "" : `<span class="ima-tail" aria-hidden="true">${U.escapeHtml(l.text)}</span>`) + `</button>`;
           }).join("")}</div>` : "")
           + line("した", y.did) + line("買った", y.got) + `</div>`).join(""))}
       </section>
@@ -669,6 +688,7 @@
       if (!go && b.dataset.day === day) { openRead(b.dataset.day); return; }
       (go || goToDay)(b.dataset.day);
     }));
+    watchLong(sec);
     return sec;
   }
 

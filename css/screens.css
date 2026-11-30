@@ -2972,7 +2972,14 @@ a.btn { text-decoration: none; }
 .ima-y::before { content: ""; width: 10px; height: 14px; border-radius: 2px; background: var(--spine); }
 .ima-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--sp-2); }
 .is-ima .ima-pages { grid-template-columns: 1fr; }   /* いまごろは各年一日だけ。横いっぱいに */
-.is-ima .ima-text { -webkit-line-clamp: 3; padding: 0; }
+/* いまごろの本文は八行まで全部。長い日（.is-long・js の watchLong）は頭の四行と、終わりの四行＝同じ字の写し（11月30日・利用者）。 */
+.is-ima .ima-text { -webkit-line-clamp: 8; line-clamp: 8; padding: 0; white-space: pre-line; }
+.is-ima .is-long .ima-text { -webkit-line-clamp: 4; line-clamp: 4; }
+.ima-tail {
+  display: none; flex-direction: column; justify-content: flex-end; max-height: calc(1.7em * 4); overflow: hidden; margin-top: var(--sp-1);
+  font: var(--fw-regular) var(--fs-md)/1.7 var(--font-display); color: var(--c-text); word-break: break-word; white-space: pre-line;
+}
+.ima-page.is-long .ima-tail { display: flex; }
 .is-ima .ima-page { padding: 0 var(--sp-4) 0 0; background: none; border-radius: 0; }   /* 頁の行（生成りの箱をやめた。栞は残す） */
 .is-ima .ima-d { font-size: var(--fs-sm); }
 .ima-page {
