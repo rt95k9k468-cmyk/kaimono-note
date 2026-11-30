@@ -267,10 +267,16 @@ const { open, checker } = require("./lib");
   }
 
   /* 着いた紙が跳ばない：今日は頭の頁（.tk-page）を送って開き、ほかの日は頭から（goDay と同じ据え方）。前は送り位置を
-     持ち越して、払っているあいだ隣の日の帯が 146px 上（帯の裏）に隠れ、着いた瞬間に下へ跳んだ。逆向きは今日の頭の頁が出たまま着いた。 */
+     持ち越して、払っているあいだ隣の日の帯が 146px 上（帯の裏）に隠れ、着いた瞬間に下へ跳んだ。逆向きは今日の頭の頁が出たまま着いた。
+     めくる（構7②）の縮みは外して測る（離れた量に一次で、着くまでに同じ滑りで 1 へ戻る）。 */
   const stripY = (peek) => page.evaluate((pk) => {
     const s = document.querySelector(`#screen-todo .day-slide${pk ? ".is-peek" : ":not(.is-peek)"} .day-strip`);
-    return s ? Math.round(s.getBoundingClientRect().top) : null;
+    if (!s) return null;
+    const sl = s.closest(".day-slide"), was = sl.style.scale;
+    sl.style.scale = "";
+    const y = Math.round(s.getBoundingClientRect().top);
+    sl.style.scale = was;
+    return y;
   }, peek);
   await go("todo");
   await page.evaluate(() => KN.store.addWeight({ day: "2026-09-15", time: "07:00", kg: 60 }));   // 「いま」より上の頁に一行（朝の体重）

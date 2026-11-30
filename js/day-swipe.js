@@ -16,19 +16,7 @@
    中身が変わらないので `slide` を渡しません——紙は指に少しついて戻る
    だけで、動くのは題と暦の日です（下の「隣の紙を持たない画面」）。
 
-   ■ 受け口は紙ぜんぶ（`surface`）
-
-   指を受けていたのは、中身を入れた器（`.day-car`）だけでした。器は
-   中身の高さしかないので、**長期タスクの下の空白は器の外**——そこで
-   払っても何も起きませんでした（利用者の報告、2026年9月28日）。いまは
-   画面が紙（`.tl-sheet`）を `surface` に渡し、紙のどこから払っても
-   日が動きます。器（`viewport`）は幅を測る相手のまま。
-
-   ■ 動くのは紙そのもの
-
-   要約でも、色の付いた帯でもありません。**本物の紙**が、指のぶんだけ
-   連続して入ってきます。だから止まった瞬間もいちばん払っている最中も、
-   同じ中身が見えます。
+   ■ 受け口は紙ぜんぶ（`surface`）。器（`viewport`）は幅を測る相手。動くのは本物の紙そのもの。
 
    ■ 隣の紙は、**指が触れる前に、DOM の外で**組んでおく
 
@@ -43,19 +31,9 @@
 
    ■ 差し込む瞬間の重さ（2026年9月28日に測り直した）
 
-   組むのを先に済ませても、**画面に置くこと**の費用は残ります。実測
-   （CPU 4倍）：横だと決まった一拍で 67ms（スタイル 28・レイアウト 30・
-   描画 26 前後）。紙は 274 要素しかなく、費用のほとんどは紙そのものの
-   文字組みでした。試して**効かなかった**もの（どれも誤差の内）：
-   - 隣を絶対配置にして、器の高さを変えない
-   - 器の `overflow` を `clip` に
-   - 指が置かれた瞬間（pointerdown）に両側を差し込む——**逆に重くなる**
-     （両側ぶんに加えて、ほかの touchstart が読む位置でレイアウトが強制
-     され、230ms。押しただけの指にも毎回かかる）
-   効いたのは一つだけ：**器の中身を、いつも合成レイヤーにしておく**
-   （`.day-track { will-change: transform }`）。掴むたびに昇格・離すたびに
-   降格して、そのつど紙ぜんぶを描き直していたぶんが消えます（描画
-   35〜51ms → 18ms）。払い終わりの降格の描き直しも一緒に消えます。
+   **画面に置くこと**の費用は残る（CPU 4倍で 67ms。効かなかった試しは docs/calendar-swipe.md）。
+   効いたのは**器の中身を、いつも合成レイヤーにしておく**こと（描画 35〜51ms → 18ms）。
+   めくる（構7②）の紙も一枚ずつ層に（screens.css）。
 
    ■ 払い終わりに、画面を組み直さない
 
@@ -70,10 +48,7 @@
 
    ■ 滑っている最中に、もう一度払える
 
-   行き先へ滑っている途中に触って払い直すと、**そこへ着いたことにして**
-   続きをそこから始めます。前は元の日の隣しか居なかったので、二度続けて
-   払っても一日しか進みませんでした（二度めの指は、滑っていた一枚を
-   押し戻すだけだった）。
+   行き先へ滑っている途中に払い直すと、**そこへ着いたことにして**続きをそこから（二度で二日）。
 
    ■ 向きの決め方——縦は下に譲るが、早まって手放さない
 
@@ -109,6 +84,9 @@
   const { FLING_V, FLING_MIN } = KN.gesture;
   const VEL_MS    = 90;   // 速さは、離す前のこの長さの動きから測る
   const NUDGE     = 44;   // 隣の紙を持たない画面で、紙が指につく上限（px）
+  /* めくる（構7②）：枠から一枚ぶん離れた紙の縮みと薄れ。離れた量に一次なので、track と同じ長さ・曲線の
+     transition で途中もそろう（行き先は離れた側か真ん中で、0 をまたがない）。 */
+  const SINK = 0.05, FADE = 0.55;
   /* 離したあとの滑りは、**残りの道のりと指の勢いから**出します
      （`KN.motion.glide`）。 */
 
@@ -161,7 +139,7 @@
     const nudge = typeof o.slide !== "function";
     const recycle = !nudge && o.recycle !== false;
 
-    let id = null, x0 = 0, y0 = 0, dx = 0, mx = 0, axis = null, frame = 0, pageW = 0;
+    let id = null, x0 = 0, y0 = 0, dx = 0, mx = 0, axis = null, frame = 0, pageW = 0, oy = 0;
     /* 指の通り道 [時刻, x]。速さは、離す前の VEL_MS ぶんから測ります。 */
     let trail = [];
     let peeks = null;
@@ -182,7 +160,36 @@
     const paint = () => {
       frame = 0;
       track.style.transform = `translate3d(${originX + dx}px,0,0)`;
+      turn(originX + dx, 0);
     };
+
+    /** 幅と、めくる紙の軸（見えている所のまん中。紙は長いので、上の端や紙のまん中を軸にすると見えている字が縦に流れる）。 */
+    function measure() {
+      const r = viewport.getBoundingClientRect();
+      pageW = r.width;
+      oy = Math.max(0, (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2 - r.top);
+    }
+
+    /** めくる（構7②）：x は track の位置。並んだ紙ごとに、枠から離れた量だけ小さく薄く。ms があれば track と
+        同じ滑りで。動きを減らす設定では何もしない（横に動くだけ）。紙はいつも層なので描き直さない（screens.css）。 */
+    function turn(x, ms, ease) {
+      if (!peeks || !pageW) return;
+      const calm = KN.motion.still();
+      const run = ms ? `scale ${ms}ms ${ease}, opacity ${ms}ms ${ease}` : "";
+      Array.prototype.forEach.call(track.children, (el, i) => {
+        if (calm) { flat(el); return; }
+        const p = Math.min(1, Math.abs(x / pageW + i));
+        el.style.transition = run;
+        el.style.transformOrigin = `50% ${oy}px`;
+        el.style.scale = String(+(1 - SINK * p).toFixed(4));
+        el.style.opacity = String(+(1 - FADE * p).toFixed(3));
+      });
+    }
+    /** めくった形を外す（据えた・戻した・控えへ返す紙）。 */
+    function flat(el) {
+      if (el) el.style.transition = el.style.transformOrigin = el.style.scale = el.style.opacity = "";
+      return el;
+    }
     /** 頼んだまま走っていない paint を取り消します。**指を離したら、まず
         これ。** iPhone では離す知らせが最後の動きと同じ拍に来るので、
         動きが頼んだ paint は離したあとに走ります。取り消さないと、素に
@@ -328,9 +335,10 @@
         const day = o.day();
         if (peeks.back || peeks.fwd) {
           if (!ready || ready.day !== day) ready = { day };
-          if (peeks.back) { peeks.back.remove(); ready.back = peeks.back; }
-          if (peeks.fwd) { peeks.fwd.remove(); ready.fwd = peeks.fwd; }
+          if (peeks.back) { peeks.back.remove(); ready.back = flat(peeks.back); }
+          if (peeks.fwd) { peeks.fwd.remove(); ready.fwd = flat(peeks.fwd); }
         }
+        flat(peeks.center);
         peeks = null;
       }
       originX = 0;
@@ -360,6 +368,7 @@
       if (!keep) { unmount(); return null; }
       const old = peeks.center, oldDay = o.day();
       Array.prototype.slice.call(track.children).forEach((el) => {
+        flat(el);
         if (el !== keep) el.remove();
       });
       /* 覗き見の一枚ではなく、**いま見ている紙**になります（`inert` は
@@ -421,6 +430,7 @@
       const g = KN.motion.glide(to - from, v, { span: pageW });
       track.style.transition = g.ms ? `transform ${g.ms}ms ${g.ease}` : "";
       track.style.transform = `translate3d(${to}px,0,0)`;
+      turn(to, g.ms, g.ease);
       setTimeout(() => {
         if (mine !== gen) { resolve(false); return; }
         track.style.transition = "";
@@ -535,7 +545,7 @@
       // 字を選んでいる指は、払いではありません（KN.util.selecting）。
       if (KN.util.selecting(e)) return;
       if (o.ignore && e.target.closest(o.ignore)) return;
-      pageW = viewport.getBoundingClientRect().width;
+      measure();
       id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; mx = 0; axis = null;
       trail = [[e.timeStamp, e.clientX]];
     }, { passive: true });
@@ -687,7 +697,7 @@
       if (!key) return false;
       if (KN.motion) KN.motion.fire("nav");
       if (nudge) { o.commit(key); return true; }
-      pageW = viewport.getBoundingClientRect().width;
+      measure();
       dx = 0;
       if (o.lock) o.lock(true);
       mountSide(want);

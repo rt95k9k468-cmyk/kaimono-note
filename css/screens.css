@@ -2361,7 +2361,8 @@
    中に `position: fixed` を置かないこと（この層が基準になります。運ぶ
    ときの写し `.tl-ghost` は body に置いてあります）。 */
 .day-track { will-change: transform; }
-.day-track > .day-slide { flex: 0 0 100%; min-width: 0; }
+/* 紙も一枚ずつ層に（めくる・構7②：払うあいだ scale と opacity が毎フレーム動く。掴む・離す拍に昇格させると紙ぜんぶを描き直す）。 */
+.day-track > .day-slide { flex: 0 0 100%; min-width: 0; will-change: transform, opacity; }
 /* 隣の紙は本物ですが、押せません——指はカルーセルの外枠が引き受け、滑って
    いる途中の click は day-swipe.js が止めます。**`pointer-events: none` は
    書かないこと**（2026年9月28日に外した）。子へ継がれる性質なので、据える
