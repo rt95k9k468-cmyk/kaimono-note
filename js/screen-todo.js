@@ -2832,6 +2832,7 @@
   let workOnly = (() => { try { return localStorage.getItem(WORK_KEY) === "1"; } catch (_) { return false; } })();
   /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ。2026年11月11日 R3 から今日の面にも）。 */
   const mineT = (t) => !workOnly || t.side === "work";
+  const doneOn = (t, d) => (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
   /* 一日の道をひらいているか（R3・docs/redesign.md 2節「道は畳んで一日の帯一本に。押すと今の道がひらく」）。
      セッションのあいだだけ覚える（開いたときは畳んだ帯）。試験の台本は open({ road: true }) で、ひらいた姿から。 */
   let roadOpen = (() => { try { return sessionStorage.getItem("kn-todo-road") === "open"; } catch (_) { return false; } })();
@@ -3636,13 +3637,7 @@
        そこへ生きている一件を重ねると、同じ用事が二行になるので。 */
     const ahead = day >= todayKey();
     const rows = open.filter((t) => (ahead ? store.fallsOn(t, day) : t.due === day));
-    /* 日付なしのものは、済ませた日（地元）の頁に出す。due が無いので、押した日で引く。 */
-    const doneOn = (t) => {
-      if (t.due) return t.due === day;
-      const d = t.doneAt ? new Date(t.doneAt) : null;
-      return !!d && !isNaN(d.getTime()) && KN.util.dayKey(d) === day;
-    };
-    const done = store.get().todos.filter((t) => (t.done || t.archived) && doneOn(t));
+    const done = store.get().todos.filter((t) => doneOn(t, day));
     /* 一日の道は、何も無い日にも出します。空いた一日が、道の長さそのままで
        見えることにも意味があるので（今日なら、そこに人が立っています）。 */
     // 道は時間割の上か下（設定。2026年10月19日、利用者）。
@@ -5299,13 +5294,7 @@
        今日は物差しの上の一覧へ、ほかの日は線の上に（下の doneItems）。組み立て側は、済んだものが
        「これからの時間」を食べないようにしています（plan.js の doneOf）。 */
     const day = shelf && shelf.day ? shelf.day : todayKey();
-    /* 日付なしのものは、済ませた日（地元）の頁に出す。due が無いので、押した日で引く。 */
-    const doneOn = (t) => {
-      if (t.due) return t.due === day;
-      const d = t.doneAt ? new Date(t.doneAt) : null;
-      return !!d && !isNaN(d.getTime()) && KN.util.dayKey(d) === day;
-    };
-    const done = store.get().todos.filter((t) => (t.done || t.archived) && doneOn(t));
+    const done = store.get().todos.filter((t) => doneOn(t, day));
     const plan = P.buildDay(day, rows.concat(done), {
       start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null,
     });
