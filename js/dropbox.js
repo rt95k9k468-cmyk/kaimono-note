@@ -404,9 +404,13 @@
 
   /** 送る役として kurashi-latest.json を置く。ほかの端末が置いていたら false。 */
   async function putLatest(text, first) {
-    const prev = cfg.tryHash;
+    /* 覚えるのはこの一欄だけ（save() で丸ごと書くと、同じ端末のほかの窓が進めた版を古い版で潰し、siblingRev が効かない）。 */
+    const prev = read().tryHash || cfg.tryHash;
     cfg.tryHash = await dbxHash(text);
-    save();
+    try {
+      const v = read();
+      if (v.refresh) { v.tryHash = cfg.tryHash; localStorage.setItem(KEY, JSON.stringify(v)); }
+    } catch (err) { /* 覚えられなければ、返事を失った日は前と同じく降りる */ }
     for (let i = 0; i < 2; i++) {
       const tried = cfg.latestRev;
       const mode = first ? "add" : tried ? { ".tag": "update", update: tried } : "overwrite";
