@@ -152,18 +152,23 @@ function blockBody(u) {
 const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|[\u{20000}-\u{3FFFD}]/u;
 function cols(s) { let w = 0; for (const ch of s) w += WIDE.test(ch) ? 2 : 1; return w; }
 const WORD = /[A-Za-z0-9_`./\-()[\]{}'"=:<>$]/;
-const NOHEAD = /[、。）」』】,.!?・ー]/;
+const NOHEAD = /[、。）」』】,.!?・ー*]/;
 
-/* 折るのは、なるべく 、。）」のあと、次に空白のあと（行の後ろ半分の内）。無ければ語の途中でない所。 */
+/* 折るのは、なるべく 、。）」のあと、次に空白のあと（行の後ろ半分の内）。無ければ語の途中でない所。
+   次の行に数字しか残らないときは、前寄りの句読点で折る。続きの行は、頭の字下げと「- 」「1. 」の幅だけ下げる。 */
 const GOOD = /[、。）」』】 ]/;
 function wrap(line, max) {
   const out = [];
+  const pad = " ".repeat(cols(line.match(/^\s*(?:[-・*]\s+|\d+[.)]\s+)?/)[0]));
   let rest = Array.from(line);
-  while (cols(rest.join("")) > max) {
+  const lim = () => (out.length ? max - pad.length : max);
+  while (cols(rest.join("")) > lim()) {
+    const max = lim();
     let w = 0;
     let cut = 0;
     let good = 0;
     let sp = 0;
+    let early = 0;
     for (let i = 0; i < rest.length; i++) {
       const cw = WIDE.test(rest[i]) ? 2 : 1;
       if (w + cw > max && i) break;
@@ -172,14 +177,16 @@ function wrap(line, max) {
         && !(WORD.test(rest[i]) && WORD.test(rest[i + 1]))) {
         cut = i + 1;
         if (GOOD.test(rest[i]) && w > max * 0.5) { if (rest[i] === " ") sp = i + 1; else good = i + 1; }
+        if (GOOD.test(rest[i]) && rest[i] !== " " && w > max * 0.25) early = i + 1;
       }
     }
-    const at = good || sp || cut || rest.length;
-    out.push(rest.slice(0, at).join("").trimEnd());
+    let at = good || sp || cut || rest.length;
+    if (!good && early && cols(rest.slice(at).join("")) <= 12) at = early;
+    out.push((out.length ? pad : "") + rest.slice(0, at).join("").trimEnd());
     rest = rest.slice(at);
     while (rest[0] === " ") rest.shift();
   }
-  if (rest.length) out.push(rest.join(""));
+  if (rest.length) out.push((out.length ? pad : "") + rest.join(""));
   return out;
 }
 
