@@ -92,6 +92,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | 定まる（`screen-todo.js` の `landTo`・構7①） | 変わる | 今日の札を済ませる | 押した札の写しが一覧の行の題の場所・大きさへ縮み薄れ、行はそこから濃くなる（くり返しの記録の行も札の場所から） | `--m-settle`（薄れは `--ease-out`） | — | 写しを出さない（行はその場に） |
 | めくる（`day-swipe.js` の `turn`・構7②） | 移る | 日を払う・送る（指・←→・J K） | 枠から離れた紙ほど小さく薄く（一枚ぶんで `scale` .95・`opacity` .45。軸は見えている所のまん中）。指のあいだは指のまま、離せば track と同じ長さ・曲線（離れた量に一次なので途中もそろう）。紙はいつも層（`will-change`。掴む・離す拍に描き直さない） | `--m-swipe`（glide） | — | しない（横に動くだけ） |
 | ぱらぱら（`screen-archive.js` の `anyDay`・css `kn-riffle`・構7③） | 移る | daily の「どこかの一日」 | 紙が二枚、上から払われ（過ぎた日へは右へ・先の日へは左へ。影は払う向きの後ろ）、行き先の頁が `scale` .95・`opacity` .45 から着く。紙は器と track の `::after`（z-index を使わず木の順）。印 `data-riffle` は下の一枚が払い終えたら外す（`display: none` から戻ると CSS の動きはやり直すので） | `--m-swipe`（glide）・`--m-stagger` | — | 払わない（行き先の頁がそのまま） |
+| 扉（`seasonDoor` の面の `is-turn`・css `kn-door`・構7④） | 状態 | 候の初日、その日はじめて daily を開く（`kn-season-beat`。行が満ちるのと同じ一度） | 扉の絵にかかった紙（面の `::after`・`--c-sheet`）が一枚めくれて去る。縦組みは右綴じ・横組みは左綴じ（`--door-hinge`・`--door-turn`）。arrive の札のあいだに終わる | `--m-fill`・`--m-stagger` | — | めくらない（紙を出さない） |
 | 買った行をしまう（`screen-list.js` の `tuck`・V17） | 変わる | 買うものを✓ | 束が開いていれば行（`flipRows`）、閉じていれば行が束の頭へ縮む | `--m-settle` | — | その場で組み直す |
 | 引くと、空が近づく（`pull-refresh.js` の `sky`） | 押す | いちばん上で紙を下へ引く（上の端の give） | 帯の空（`.head::before`）が上の端を軸に最大 1.1 倍 | 指のまま | — | 指のまま |
 

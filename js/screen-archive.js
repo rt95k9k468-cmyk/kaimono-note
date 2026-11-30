@@ -2114,12 +2114,12 @@
   }
 
   /** 章の扉（構4b・README 8）：今日と過ぎた日の候の札を大きく。絵を地に、候の名は縦書きの明朝（モダンは横組み）・読み・節気と期間。
-      押すと季節のひとこと（候の札の行）が開く・閉じる。変わり目の日は開いたまま（一拍が見えるように）。 */
+      押すと季節のひとこと（候の札の行）が開く・閉じる。変わり目の日は開いたまま。候の初日は面も is-turn（構7④の扉）。 */
   function seasonDoor(day, s, rows, main) {
     const open = rows.some((_, i) => seasonTurn(day, i));
     const el = node(html`
       <section class="arc-season arc-door${open ? " is-open" : ""}" data-day="${day}">
-        <button type="button" class="arc-door-face${S().seasonArt === false ? "" : " arc-season-art"}" aria-expanded="${open}" aria-label="${s.kou} ${s.kouYomi}、${s.sekki} ${["初候", "次候", "末候"][s.part]} ${rows[1][2]}。季節のひとこと">
+        <button type="button" class="arc-door-face${S().seasonArt === false ? "" : " arc-season-art"}${s.first ? " is-turn" : ""}" aria-expanded="${open}" aria-label="${s.kou} ${s.kouYomi}、${s.sekki} ${["初候", "次候", "末候"][s.part]} ${rows[1][2]}。季節のひとこと">
           <b class="arc-door-ko">${s.kou}</b><span class="arc-door-yomi">${s.kouYomi}</span>
           <span class="arc-door-sekki">${s.sekki}　${["初候", "次候", "末候"][s.part]}<b>${rows[1][2]}</b></span>
         </button>
@@ -2341,7 +2341,7 @@
     const sp = i === 0 && KN.season.span(day, 3);
     return !!(sp && sp.from === day);
   }
-  /* 変わり目の日に、**その日はじめて開いたときだけ**その行が一度満ちる（帯の今日の丸と同じ作り。
+  /* 変わり目の日に、**その日はじめて開いたときだけ**その行が一度満ちる・扉の紙がめくれる（帯の今日の丸と同じ作り。
      head.js の BEAT_KEY）。打つかはここ、どう満ちるかは CSS（`.is-season-first`）。今日の行が
      見えていないとき（ほかの日・月ぜんぶ・ひとことを消した）は、見たことにしない。暦の事実なので評価ではない。 */
   const SEASON_BEAT_KEY = "kn-season-beat";

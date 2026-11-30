@@ -3141,7 +3141,11 @@ a.btn { text-decoration: none; }
 .arc-door-sekki b { display: block; font: var(--fw-bold) var(--fs-xl)/1.3 var(--font-display); letter-spacing: .08em; }
 .arc-door-ko, .arc-door-yomi { white-space: nowrap; }   /* 絶対配置の縦組みは長さが縮む */
 .arc-season-art :is(.arc-door-ko, .arc-door-yomi, .arc-door-sekki) { text-shadow: 0 1px 10px rgb(0 0 0 / .6); }
-[data-attire="modern"] .arc-door { --door-wm: horizontal-tb; --door-r: auto; --door-r2: auto; --door-l: 18px; --door-yomi-t: calc(32px + 34px * var(--fs-k)); }   /* 装いは札だけ */
+[data-attire="modern"] .arc-door { --door-wm: horizontal-tb; --door-r: auto; --door-r2: auto; --door-l: 18px; --door-yomi-t: calc(32px + 34px * var(--fs-k)); --door-hinge: 0; --door-turn: -1; }   /* 装いは札だけ */
+/* 扉（構7④）：候の初日、その日はじめて開くと、絵にかかった紙が一枚めくれて去る（縦組みは右綴じ・横組みは左綴じ。打つかは js の SEASON_BEAT_KEY）。 */
+.is-m-arrive.is-season-first .arc-door-face.is-turn::after { content: ""; position: absolute; inset: 0; background: var(--c-sheet); transform-origin: var(--door-hinge, 100%) 50%;
+  animation: kn-door var(--m-fill) var(--ease-out) calc(var(--m-stagger) * 2) both; }
+@keyframes kn-door { from { opacity: .96; } to { transform: perspective(60em) rotateY(calc(var(--door-turn, 1) * 92deg)); opacity: 0; } }
 /* 開いた行は扉の左にそろえる（.arc-season の align-items: center を縦並びで受けて、塊ごと中央へ寄っていた。点検22）。 */
 .arc-door > .arc-season-main { display: none; align-self: stretch; padding-inline: var(--sp-2); }
 .arc-door.is-open > .arc-season-main { display: flex; }
