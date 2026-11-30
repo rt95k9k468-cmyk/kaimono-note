@@ -2170,7 +2170,14 @@
     const any = node(html`<button type="button" class="btn btn-soft btn-sm arc-any">${icon("shuffle")}どこかの一日</button>`);
     any.addEventListener("click", () => {
       KN.motion.fire("select");
-      goToDay(store.archiveAny(focusDay()));
+      const was = focusDay(), to = store.archiveAny(was);
+      goToDay(to);
+      /* ぱらぱら（構7③・css の kn-riffle）。印は払い終えたら外す（席を戻るとまためくれる） */
+      const c = to && !KN.motion.still() && els.body.querySelector(".day-car");
+      if (c) {
+        c.dataset.riffle = to < was ? "back" : "fwd";
+        c.onanimationend = c.onanimationcancel = (e) => e.target !== c && e.pseudoElement && delete c.dataset.riffle;
+      }
     });
     return any;
   }

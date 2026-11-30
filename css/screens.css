@@ -2363,6 +2363,20 @@
 .day-track { will-change: transform; }
 /* 紙も一枚ずつ層に（めくる・構7②：払うあいだ scale と opacity が毎フレーム動く。掴む・離す拍に昇格させると紙ぜんぶを描き直す）。 */
 .day-track > .day-slide { flex: 0 0 100%; min-width: 0; will-change: transform, opacity; }
+/* ぱらぱら（構7③・daily の「どこかの一日」）：紙が二枚、上から払われ（過ぎた日へは右へ・先の日へは左へ）、行き先の頁が
+   小さく薄くから着く。上の一枚は器の ::after、下の一枚は track の ::after（z-index を使わず木の順で重ねる）。
+   印は screen-archive.js が付け、下の一枚が払い終えたら外す。transform と opacity だけ。 */
+.day-car[data-riffle] { position: relative; }
+.day-car[data-riffle]::after, .day-car[data-riffle] > .day-track::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: var(--c-sheet); box-shadow: var(--push-shadow);
+  animation: kn-riffle var(--m-swipe) var(--ease-glide) backwards;
+}
+.day-car[data-riffle] > .day-track::after { animation-delay: calc(var(--m-stagger) * 2); }
+.day-car[data-riffle="fwd"]::after, .day-car[data-riffle="fwd"] > .day-track::after { scale: -1 1; }   /* 影を払う向きの後ろへ */
+.day-car[data-riffle] .day-slide { transform-origin: 50% 0; animation: kn-riffle-in var(--m-swipe) var(--ease-settle) var(--m-stagger) backwards; }
+@keyframes kn-riffle { from { opacity: 1; } to { transform: translateX(100%); opacity: .3; } }
+@keyframes kn-riffle-in { from { scale: .95; opacity: .45; } }
 /* 隣の紙は本物ですが、押せません——指はカルーセルの外枠が引き受け、滑って
    いる途中の click は day-swipe.js が止めます。**`pointer-events: none` は
    書かないこと**（2026年9月28日に外した）。子へ継がれる性質なので、据える
