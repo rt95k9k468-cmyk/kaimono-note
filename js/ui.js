@@ -920,7 +920,7 @@
   }
   function rehold() {
     const h = held, now = document.activeElement;
-    if (!h || h.el.isConnected) return;                                // まだ居る
+    if (!h || (h.el.isConnected && !h.el.closest("[inert]"))) return;   // まだ居る（定まる札は inert で残る。screen-todo の landTo）
     held = null;
     if ((now && now !== document.body) || !h.scope || !h.scope.isConnected) return;   // ほかへ移った・紙ごと閉じた
     const list = peers(h), same = h.key ? findAgain(h) : null;
