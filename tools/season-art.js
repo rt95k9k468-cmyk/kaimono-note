@@ -30,11 +30,11 @@ const PHOTO = process.argv[2] === "photo" || SKY;
 /* thumb は元をコミット済みの写真（img/season-photo）にする——元の大きな絵は手元に無くても作り直せる */
 const SRC = THUMB ? path.join(ROOT, "img", "season-photo") : path.join(ROOT, "tools", SKY ? "sky-src" : PHOTO ? "season-photo-src" : "season-src");
 const OUT = path.join(ROOT, "img", THUMB ? "season-thumb" : SKY ? "sky" : PHOTO ? "season-photo" : "season");
-/* 2026年10月8日、空と写真の画質を上げた（利用者「上限がまだ先なら画質を上げたい」）。元は Commons の 1920px 版。
+/* 元は Commons の 1920px 版。
    空は短い辺 1170px（iPhone の幅 390 の3倍）・ぼかし 0.4px・彩度 115%・1枚 180KB まで。
-   写真は短い辺 860px（横長で幅 1290px）・ぼかし 0.5px・1枚 120KB まで。前の 25KB は強くぼかして質を下げて収めていた。
-   質は 0.5 より下げず、収まらない細かい絵だけぼかしを足す（10/8：空 3枚が 0.9px、写真 29枚が 1px）。
-   浮世絵（広重）は前のまま（透けたカードの後ろなので上げても見えない）。上限は tests/season-art.js・tests/sky.js と同じ値に */
+   写真は短い辺 860px（横長で幅 1290px）・ぼかし 0.5px・1枚 120KB まで。
+   質は 0.5 より下げず、収まらない細かい絵だけぼかしを足す。
+   浮世絵（広重）は上げない（透けたカードの後ろなので上げても見えない）。上限は tests/season-art.js・tests/sky.js と同じ値に */
 const MAX_ONE = (THUMB ? 12 : SKY ? 180 : PHOTO ? 120 : 25) * 1024;
 const MAX_ALL = (THUMB ? 1 : SKY ? 4 : PHOTO ? 9 : 3) * 1024 * 1024;
 const SHORT = THUMB ? 240 : SKY ? 1170 : PHOTO ? 860 : 720;   // thumb だけ「長辺」（下の k）

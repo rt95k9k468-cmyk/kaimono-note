@@ -300,10 +300,10 @@ function openedAs(id, from) {
   while (opened.size > 3) opened.delete(opened.keys().next().value);
 }
 
-/* ---------------- 閉じていても鳴る通知（D1。js/bell.js） ----------------
+/* ---------------- 閉じていても鳴る通知（js/bell.js） ----------------
 
    中継所は中身なしで押してきます。何の時刻かは知らせてこない——中継所に
-   題を渡していないので（利用者が決めたこと）。だから、アプリが写しておいた
+   題を渡していないので。だから、アプリが写しておいた
    {時刻, 題, id, 回} の列（IndexedDB `kaimono-note-bell`）から、いまの時刻に
    当たるものを探して題を出します。
 
@@ -395,7 +395,7 @@ self.addEventListener("push", (event) => {
 /* Tapping the notification should land in the app, on the screen the
    notification was about — and in the copy already running if there is one,
    rather than opening a second one beside it. */
-/* 押したことの控え（2026年9月29日、iPhone で「通知は来るけど、押しても何も」）。
+/* 押したことの控え。
    iPhone では、眠っている窓への `navigate` が効かないことがあり、閉じていた
    ときの `openWindow` は `#due=` を落とすことがある。だから行き先とは別に、
    押した時刻と id を小さな控えに置く。アプリは開いたとき・戻ってきたときに
