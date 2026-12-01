@@ -9,7 +9,7 @@
    画面（マウス・幅のある画面）：押すだけなら開く／行のあいだへ・行の上で中へ・右へずらして段を下げる／元に戻す／
    閉じた枝の上で待つと開く／ノートブックの行の並べ替え（左の木。本棚の一冊の面の冊の行は運ばない）／左の木でも運べる／＋で空のノートブック／
    Tab・Shift+Tab・Alt+↑↓・↑↓／「⋯」のリンク先を中へ（目次の行だけ・行の順・子孫ごと・控え・元に戻す）。
-   画面（指・電話の幅）：長押しで持ち上げて運ぶ／本棚の冊も長押しで運ぶ（元に戻す・動かさなければ開かない）／運んでいるあいだ器は送らない／紙の中のノートを右へずらしても紙は戻らない。
+   画面（指・電話の幅）：長押しで持ち上げて運ぶ／本棚の冊も長押しで運ぶ（元に戻す・動かさなければ開かない・二本の指でも一冊）／運んでいるあいだ器は送らない／紙の中のノートを右へずらしても紙は戻らない。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/notes-drag.js */
 const { open, checker } = require("./lib");
@@ -409,6 +409,24 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
     .map((b) => b.dataset.nb + (b.style.transform ? "!" : "")).join()) === "丙,指,乙");
   await P.click(".toast .toast-action");
   t.check("本棚：元に戻す", (await books()) === b0, await books());
+  /* 二本の指で別の冊を押さえたまま：持ち上がるのは先の一冊だけ（前は後の指が奪い、先の冊が浮いたまま残った） */
+  const two = (type, id, nb) => P.evaluate(([type, id, nb]) => {
+    const at = nb ? document.querySelector(`#screen-notes .nt-bks .nt-bk[data-nb="${nb}"]`) : document;
+    const r = nb ? at.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
+    at.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: "touch",
+      clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }));
+  }, [type, id, nb]);
+  await two("pointerdown", 21, "丙");
+  await P.waitForTimeout(40);
+  await two("pointerdown", 22, "乙");
+  await P.waitForTimeout(520 + 150);
+  t.check("本棚：二本の指で押さえても、持ち上がるのは一冊", await P.evaluate(() =>
+    document.querySelectorAll("#screen-notes .nt-bks .nt-bk.is-lifted").length === 1));
+  await two("pointerup", 22);
+  await two("pointerup", 21);
+  await P.waitForTimeout(400);
+  t.check("本棚：離せば浮いた冊は残らず、並びも変わらない", (await books()) === b0 && await P.evaluate(() =>
+    !document.querySelector("#screen-notes .nt-bks.is-carrying, #screen-notes .nt-bk.is-lifted")), await books());
   await P.tap(bk("指"));
   await P.waitForSelector('#screen-notes .js-tree-note[data-id="n-f4"]');
   await P.waitForTimeout(400);

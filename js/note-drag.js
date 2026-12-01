@@ -452,6 +452,8 @@
   }
 
   function liftBook(box, el, pid, x0, y0, ev) {
+    // 二本目の指の時計が後から鳴っても、運んでいるほうを奪わない（木の行の go と同じ）。
+    if (drag || shelfD) return;
     const grp = Array.prototype.filter.call(box.children, (k) => k.dataset.nb && k.dataset.grp === el.dataset.grp);
     if (grp.length < 2) return;
     const sc = KN.app.scrollerOf(box);
