@@ -5,7 +5,8 @@
    - 払いの途中で選びはじめたら、紙は元の位置へ戻り、日は動かない
    - カーソルを持った打つ欄の上から払っても日は動かない
    - 選択を解けば、ふだんどおり払える
-   - 暦（週。health）も同じ：選んだまま払っても週は動かず、解けば動く */
+   - 暦（週。health）も同じ：選んだまま払っても週は動かず、解けば動く
+   - 価格の行：払いきらずに戻したあとの最初の一押しで紙が開く（払いの click を食べる印が残っていた） */
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -125,6 +126,22 @@ const { open, checker } = require("./lib");
     await swipe(calAt, -220);
     c.check("暦：選択を解けば週が動く", (await week()) !== w0);
   }
+
+  /* ---- 価格の行（KN.ui.swipeActions）：払いきらずに戻したあとの最初の一押しで紙が開く。指は払ったあと click を
+     出さないので、払いの終わりに立てた「次の click を食べる」印が残り、次の本物の一押しを食べていた ---- */
+  await page.evaluate(() => { KN.store.addProduct({ name: "牛乳" }); KN.app.showScreen("prices"); });
+  await page.waitForTimeout(700);
+  const card = await at("#screen-prices .product-wrap .product");
+  await touch("touchStart", card.x, card.y);
+  for (let i = 1; i <= 6; i++) { await touch("touchMove", card.x + i * 8, card.y); await page.waitForTimeout(16); }
+  await touch("touchEnd");
+  await page.waitForTimeout(400);
+  c.check("価格：払いきらずに離しても紙は開かない", await page.evaluate(() => !document.querySelector(".sheet.is-open")));
+  await touch("touchStart", card.x, card.y);
+  await page.waitForTimeout(40);
+  await touch("touchEnd");
+  await page.waitForTimeout(700);
+  c.check("価格：払って戻したあとの最初の一押しで紙が開く", await page.evaluate(() => !!document.querySelector(".sheet.is-open")));
 
   c.check("頁のエラーなし", errors.length === 0, errors.join(" / "));
   c.done();

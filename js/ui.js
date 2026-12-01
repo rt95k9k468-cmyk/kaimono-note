@@ -49,7 +49,6 @@
   const still = () => !!(window.matchMedia
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  /** 押されたところから育てる支度。育てないなら null。 */
   /* 欄の中のカーソルの行が見えるよう、欄の送り位置だけを動かす。行の高さは同じ幅・同じ字の
      写し（見えない div）で測る。 */
   function keepCaretInView(ta) {
@@ -73,6 +72,7 @@
     else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
   }
 
+  /** 押されたところから育てる支度。育てないなら null。 */
   function seedFrom(el) {
     if (!pressed || Date.now() - pressed.t > 800) return null;
     /* 640px 以上では紙は画面の真ん中のダイアログで、別の transform を
@@ -2771,6 +2771,8 @@
     card.addEventListener("touchmove", (e) => { if (dragging) e.preventDefault(); }, { passive: false });
 
     card.addEventListener("pointerdown", (e) => {
+      /* 食べるのは払った押しの click だけ。指は払ったあと click を出さないので、残すと次の一押しを食べる。 */
+      swallowClick = false;
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (KN.util.selecting(e)) return;      // 字を選んでいる指は払いではない
       pointerId = e.pointerId;

@@ -49,7 +49,7 @@
 - [x] `js/entries-note.js` (80)
 - [x] `js/note-img.js` (478)
 - [x] `js/note-file.js` (398)
-- [ ] `js/ui.js` (3061)
+- [x] `js/ui.js` (3063) — 価格の行を払いきらずに戻すと、次の一押しが食べられて紙が開かなかった（swipeActions。指は払ったあと click を出さない）
 - [ ] `js/reorder.js` (312)
 - [ ] `js/note-drag.js` (549)
 - [ ] `js/keypad.js` (418)
