@@ -310,7 +310,8 @@
   /** PDF の字（ページごとに改行）。pdf.js は渡した中身を手放すので写しを渡す。 */
   async function pdfText(bytes) {
     const lib = await pdfjs();
-    const doc = await lib.getDocument({ data: new Uint8Array(bytes).slice(), isEvalSupported: false }).promise;
+    const task = lib.getDocument({ data: new Uint8Array(bytes).slice(), isEvalSupported: false });
+    const doc = await task.promise.catch((e) => { task.destroy(); throw e; });
     const out = [];
     try {
       for (let i = 1; i <= doc.numPages; i++) {
@@ -320,7 +321,7 @@
         page.cleanup();
       }
     } finally {
-      doc.destroy();
+      task.destroy();
     }
     return out.join("\n");
   }
