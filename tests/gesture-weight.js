@@ -4,7 +4,7 @@
 
    - 並べ替え：HOLD より前に離せば持ち上がらない・HOLD 押さえれば持ち上がる・その前に
      HOLD_SLOP より動けば送り（持ち上がらない）・持ち上げて下へ運べば onDrop(0, 2)。
-     買うものの行も HOLD で持ち上がる。
+     買うものの行も HOLD で持ち上がる。二本の指で別の行を押さえても持ち上がるのは一行で、離せば何も残らない。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -62,6 +62,27 @@ const { open, checker } = require("./lib.js");
   await wait(400);   // 離したあとのクリックを食べる間（350ms）が過ぎるまで
   c.check("持ち上げて下へ運ぶと onDrop(0, 2)",
     await page.evaluate(() => JSON.stringify(__drops) === "[[0,2]]"), await page.evaluate(() => JSON.stringify(__drops)));
+
+  /* 二本の指が別の行を押さえたまま：持ち上がるのは先の一本だけ。前は後の指が先の持ち上げを上書きし、
+     先の行と影が持ち上がったまま残った。 */
+  const two = (type, id, i) => page.evaluate(([type, id, i]) => {
+    const at = i == null ? document : document.querySelectorAll("#t-reorder .t-row")[i];
+    const r = i == null ? { left: 0, top: 0 } : at.getBoundingClientRect();
+    at.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: id, pointerType: "touch",
+      clientX: r.left + 50, clientY: r.top + 25 }));
+  }, [type, id, i]);
+  await two("pointerdown", 11, 0);
+  await wait(40);
+  await two("pointerdown", 12, 2);
+  await wait(G.HOLD + 150);
+  c.check("二本の指で押さえても、持ち上がるのは一行", await page.evaluate(() =>
+    document.querySelectorAll("#t-reorder .reorder-ghost, #t-reorder .reorder-lift").length === 2));
+  await two("pointerup", 12);
+  await two("pointerup", 11);
+  await page.waitForFunction(() => !KN.reorder.isActive(), null, { timeout: 3000 }).catch(() => {});
+  await wait(400);
+  c.check("離せば、持ち上がった行も影も残らない", await page.evaluate(() =>
+    !document.querySelector("#t-reorder .reorder-ghost, #t-reorder .reorder-lift, #t-reorder.is-reordering")));
   await page.evaluate(() => document.getElementById("t-reorder").remove());
 
   /* 買うものの行（本物の画面）。 */

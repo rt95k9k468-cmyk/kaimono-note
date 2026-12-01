@@ -102,6 +102,8 @@
   /* ---------------- the lift ---------------- */
 
   function lift({ container, opts, el, pointerId, startY }) {
+    // 二本目の指の時計が後から鳴っても、持ち上げているほうを奪わない（奪うと先の行と影が残る）。
+    if (drag) return;
     const kids = Array.prototype.filter.call(container.children, (k) => k.matches(opts.item));
     const from = kids.indexOf(el);
     if (from < 0) return;
