@@ -2662,10 +2662,8 @@
         b.addEventListener("pointerdown", (e) => e.preventDefault());
         b.addEventListener("mousedown", (e) => e.preventDefault());
         b.addEventListener("click", () => {
-          const c = typing();
-          /* value を丸ごと入れ替えると iOS のキーボードが中身を見失い、直後の「一字消す」が
-             効かない。打ちかけの範囲だけ setRangeText で差し替える（カーソルも末尾へ）。 */
-          ta.setRangeText(w + " ", c.from, c.to, "end");
+          /* 打ちかけの範囲だけ差し替える。変換中に押されても打てなくならないよう putText で。 */
+          U.putText(ta, w + " ", () => { const c = typing(); return [c.from, c.to]; });
           U.haptic();
           grow(ta);
           paint();
@@ -4106,7 +4104,7 @@
           // 打った量はそのまま活かします——「とりむね200g」の「200g」は、
           // 候補を押した瞬間に消えていい情報ではありません。
           const tail = parsed && parsed.qty != null ? `${parsed.qty}${parsed.unit || "g"}` : "";
-          foodEl.value = f.name + tail;
+          U.putText(foodEl, f.name + tail);
           commitInput();
         });
         row.append(b);
