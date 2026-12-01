@@ -1,5 +1,5 @@
 /* 打つときの予測：前に書いた題の札（やること。T3：手順・予定｜やること・仕事｜くらしも借り、手順は×で外せる）・変換前の平仮名で漢字の言葉を引く（js/yomi.js）・
-   言い切った時刻は早く欄へ移す（screen-todo.js の liveWait）。
+   言い切った時刻は早く欄へ移す（screen-todo.js の liveWait）・変換中に札を押しても打てる（KN.util.putText）。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/predict.js */
 const { open, checker } = require("./lib");
 
@@ -107,7 +107,53 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   t.check("「10時」も止まれば移る", await title.inputValue() === "歯医者", await title.inputValue());
 
+  /* 変換の途中（下線の字）で札を押しても、そのあと打てる（iPhone で一字も入らなくなった。KN.util.putText）。
+     決めてから差し替える＝始まった変換はみな終わっている。CDP の変換は Chromium だけ。やること・食事の枠。 */
   t.check("エラーなし", errors.length === 0, errors.join("|"));
   await browser.close();
+
+  if (process.env.KN_BROWSER !== "webkit") {
+    const b2 = await open();
+    const p2 = b2.page;
+    const cdp = await p2.context().newCDPSession(p2);
+    const ime = (text) => cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+    await p2.evaluate(() => {
+      window.__ime = { start: 0, end: 0 };
+      document.addEventListener("compositionstart", () => window.__ime.start++, true);
+      document.addEventListener("compositionend", () => window.__ime.end++, true);
+      const y = KN.util.todayKey();
+      [1, 2, 3].forEach((n) => KN.store.setSlotMemo(KN.util.shiftDay(y, -n), "breakfast", "納豆"));
+      KN.store.update((s) => { [1, 3, 8].forEach((n, i) => s.todos.push({ id: "p" + i, title: "病院へ行く", due: KN.util.shiftDay(y, -n), done: true, subs: [] })); });
+      KN.yomi.learn("納豆", "なっとう");
+      KN.yomi.learn("病院", "びょういん");
+    });
+    const tryIme = async (name, sel, chip, kana, want) => {
+      await ime(kana);
+      await p2.waitForTimeout(80);
+      await p2.click(chip);
+      const at = await p2.evaluate((s) => ({ v: document.querySelector(s).value, on: document.activeElement === document.querySelector(s), ...window.__ime }), sel);
+      t.check(`${name}：変換中に押しても、変換を決めてから差し替える`, at.v === want && at.on && at.start === at.end, JSON.stringify(at));
+      await ime("に");
+      await cdp.send("Input.insertText", { text: "に" });
+      await p2.keyboard.press("Backspace");
+      await p2.keyboard.type("を");
+      const v = await p2.evaluate((s) => document.querySelector(s).value, sel);
+      t.check(`${name}：押したあとも打てる・消せる`, v === want + "を", v);
+    };
+    await p2.evaluate(() => KN.app.showScreen("diet"));
+    await p2.waitForTimeout(700);
+    await p2.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');
+    await p2.waitForTimeout(300);
+    await tryIme("食事の枠", ".diet-slot-edit textarea", ".diet-slot-cands .chip", "なっと", "納豆 ");
+    await p2.evaluate(() => { KN.app.showScreen("todo"); });
+    await p2.waitForTimeout(300);
+    await p2.evaluate(() => document.querySelector('button[aria-label="やることを追加"]').click());
+    await p2.waitForSelector(".sheet.is-open .js-title");
+    await p2.waitForTimeout(300);
+    await p2.focus(".sheet.is-open .js-title");
+    await tryIme("やること", ".sheet.is-open .js-title", ".sheet.is-open .js-cands .chip", "びょう", "病院へ行く");
+    t.check("エラーなし（変換）", b2.errors.length === 0, b2.errors.join("|"));
+    await b2.browser.close();
+  }
   t.done();
 })();

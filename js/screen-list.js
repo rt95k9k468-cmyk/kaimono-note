@@ -207,7 +207,7 @@
        category comes along and the sheet says which one it landed on. */
     function choose(product) {
       picked = product;
-      nameEl.value = product.name;
+      KN.util.putText(nameEl, product.name);   // 変換中に押されても打てなくならないように
       addBtn.disabled = false;
       catTouched = false;
       cat.set(product.categoryId);

@@ -1649,6 +1649,10 @@
        ころは value 属性に書いていました。textarea の既定の字は中身です）。 */
     function setTitle(v) {
       titleEl.value = v;
+      titleSet();
+    }
+    function titleSet() {
+      const v = titleEl.value;
       titleEl.textContent = v;
       foot.disabled = !v.trim();
       paintSplit();
@@ -1837,9 +1841,12 @@
           b.addEventListener("pointerdown", (ev) => ev.preventDefault());
           b.addEventListener("mousedown", (ev) => ev.preventDefault());
           b.addEventListener("click", () => {
-            const cur = titleEl.value;
-            const at = q && cur.lastIndexOf(q);
-            setTitle(q && at >= 0 ? cur.slice(0, at) + e.title + cur.slice(at + q.length) : e.title);
+            /* 変換中に押されても打てなくならないよう、KN.util.putText で（打ちかけの言葉だけ替える）。 */
+            KN.util.putText(titleEl, e.title, (cur) => {
+              const at = q ? cur.lastIndexOf(q) : -1;
+              return at >= 0 ? [at, at + q.length] : [0, cur.length];
+            });
+            titleSet();
             titleTouched = true;
             if (!iconKey && e.icon) { iconKey = e.icon; paintIcon(); }
             if (!minsPicked && e.minutes) { minutes = e.minutes; minsPicked = true; repaintWhen(); }

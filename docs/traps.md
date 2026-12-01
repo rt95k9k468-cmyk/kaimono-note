@@ -42,6 +42,8 @@
   （`isComposing`、古い WebKit は `keyCode 229` だけ）で手順が増えたり題が閉じたりする。打つ欄には出来事で
   `enterkeyhint`（続けて書く `next`・決めて閉じる `done`・足して続ける `enter`・さがす `search`）。
   `tests/ime-enter.js`（門）が見張る。（roadmap-seamless の N5）
+- **候補の札で打つ欄の字を替えるのは `KN.util.putText`。** `value` の代入・`setRangeText` を直に使うと、変換の途中
+  （下線の字）に押されたとき iPhone のキーボードが迷子になり、一字も入らなくなる。`tests/predict.js` が見張る。
 - **大きな入れ物（`body`・`#screens`・`#head`）を主語に `:has()` を書かない。** 中で何かが出入りするたびに入れ物ごと
   見直しが掛かり、席を移る一拍が約2割重かった（2026年10月24日）。状態は js が印を付ける（`:root[data-screen]`・
   `.head.is-cal-moving`・`.head.has-tall-cal`）。行の中の小さな `:has()` はよい。（motion）

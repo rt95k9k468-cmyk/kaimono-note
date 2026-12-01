@@ -894,6 +894,29 @@
      改行を見る所はみなこれを通す（tests/ime-enter.js が見張る）。 */
   function isEnter(e) { return e.key === "Enter" && !e.isComposing && e.keyCode !== 229; }
 
+  /* 打つ欄の字を候補で差し替える。変換の途中（下線の字）のまま中身を替えると、iPhone のキーボードが
+     途中の字を持ったまま迷子になり、そのあと一字も入らない。変換中なら一度欄を離して決めさせ、範囲だけ
+     setRangeText で替えて（value の丸ごとの代入は直後の「一字消す」が効かない）戻す。
+     range は決めたあとの中身から [from, to] を返す関数（省けば全部）。tests/predict.js が見張る。 */
+  let composingEl = null;
+  if (typeof document !== "undefined") {
+    document.addEventListener("compositionstart", (e) => { composingEl = e.target; }, true);
+    document.addEventListener("compositionend", () => { composingEl = null; }, true);
+    document.addEventListener("focusout", (e) => { if (e.target === composingEl) composingEl = null; }, true);
+  }
+  function endComposing(el) {
+    if (composingEl !== el || document.activeElement !== el) return false;
+    el.blur();
+    composingEl = null;
+    return true;
+  }
+  function putText(el, text, range) {
+    const left = endComposing(el);
+    const [from, to] = range ? range(el.value) : [0, el.value.length];
+    el.setRangeText(text, from, to, "end");
+    if (left || document.activeElement !== el) el.focus({ preventScroll: true });
+  }
+
   /* 畳んだ面（docs/settings.md の「畳んだ面」）。名前がここにあれば出さない。
      実行時の印だけで、保存しない——記録・設定の鍵はそのまま。戻すときは名前を消す。試験は delete して開く。 */
   const FOLDED = new Set([
@@ -915,6 +938,6 @@
     slideWeek, otherWeek,
     perItemPrice, formatSize, UNITS, COUNTED_UNITS, isCounted,
     calc, isExpression,
-    icon, haptic, copy, isEnter, selecting,
+    icon, haptic, copy, isEnter, putText, endComposing, selecting,
   };
 })();
