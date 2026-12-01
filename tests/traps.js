@@ -192,4 +192,18 @@ for (const f of css) {
 }
 t.check("css の { と } が釣り合う（余った } は次の規則を捨てる）", css.length > 0 && braces.length === 0, braces.join(", "));
 
+/* 4. 絵の言葉（product-icons.js の KEYS）は、どれも絵を持つ。型の表（icons-goods.js の OF）に書き漏らすと、
+   絵選び紙の「ぜんぶ」に空の升が出る（2026年12月：食材・日用品・健康診断・支払い）。 */
+{
+  const sandbox = { addEventListener() {}, documentElement: { classList: { add() {} }, dataset: {} }, createElement: () => ({}) };
+  const g = { navigator: {}, document: sandbox };
+  g.window = g;
+  const vm = require("vm");
+  vm.createContext(g);
+  ["util", "icons-todo", "icons-food", "icons-goods", "icons-v2-keys", "product-icons"]
+    .forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, "js", `${f}.js`), "utf8"), g, { filename: `${f}.js` }));
+  const blank = g.KN.productIcons.list().filter((x) => !x.svg).map((x) => x.key);
+  t.check("品物の絵の言葉は、どれも絵を持つ（空の升が出ない）", blank.length === 0, blank.join(" "));
+}
+
 t.done();

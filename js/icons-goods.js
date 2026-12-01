@@ -1756,11 +1756,14 @@
     belt: "belt",
     mask: "maskWear",
     bag: "carryBag", suitcase: "carryBag", coolerBag: "carryBag", package: "carryBag",
+    /* 型の表（icon-silhouette-types.json）でこの型に入っていたのに、ここに無く絵が空だった四つ
+       （絵選び紙の「ぜんぶ」に空の升が出ていた）。食材・日用品は袋、健康診断は検査、支払いは連絡。 */
+    groceries: "carryBag", household: "carryBag",
     icePack: "diaper", handWarmerBox: "diaper", heatPad: "diaper", coolingSheet: "diaper", poultice: "diaper", plaster: "diaper", bandage: "diaper",
     stroller: "stroller",
     pet: "petThing",
     thermometer: "thermo",
-    vaccination: "testKit",
+    vaccination: "testKit", healthCheck: "testKit",
     crutch: "support",
     denture: "toothCare", dentist: "toothCare",
     convenienceStore: "shop", superMarket: "shop", greengrocer: "shop", bakery: "shop", bookstore: "shop", homeCenter: "shop", electronicsStore: "shop", departmentStore: "shop", hundredYenShop: "shop", repairShop: "shop", drugstore: "shop", pharmacy: "shop",
@@ -1780,7 +1783,7 @@
     toy: "toy",
     guitar: "music",
     powerTool: "tool",
-    phone: "phone",
+    phone: "phone", payment: "phone",
     mosquitoCoil: "mosquito",
 
     /* 型の表の `toContainerType`。食材まわりだが、容器の型で足りるもの。 */

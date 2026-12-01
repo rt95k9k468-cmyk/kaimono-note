@@ -28,13 +28,10 @@
      （iconsGoods / iconsFood）から直接引きます。** ここに置くのは
      **入れもの**だけ——キーワード表・表示名・並び順・引く関数。
 
-     `ICONS` は常に空です（色つきの絵の口の名残）。
-
      キーワードのうち、色つきの版で足した言葉（「病院」「体重計」など）は
      `icons-v2-keys.js`（`iconsV2Keys`）に分けてあり、下の「新しく増えた
      絵のキーワード」で KEYS に足します。名前に v2 が残っていますが、
      中身は**言葉だけ**で、絵は持っていません。 */
-  const ICONS = {};
 
   /* ---------------- what each icon answers to ---------------- */
 
@@ -718,12 +715,6 @@
   const WORDS = new Set(FLAT.map(([w]) => w));
   const isWord = (s) => WORDS.has(s);
 
-  /** Drawn icon for a product name, as raw SVG — or "" when nothing fits. */
-  function find(name) {
-    const key = findKey(name);
-    return key ? ICONS[key] : "";
-  }
-
   /* 「わっくす」は整髪料の言葉。だが「わっくすがけ」「わっくすをかける」は
      床にワックスを掛ける行為の言い方で、整髪料の話ではない——ひらがなの
      言葉なので `hasWord` のカタカナ連なり判定は効かず、素の含む/含まないで
@@ -916,8 +907,7 @@
   });
 
   /** Every icon, in the order KEYS groups them. */
-  const ORDER = KEYS.map(([key]) => key)
-    .concat(Object.keys(ICONS).filter((k) => !KEYS.some(([key]) => key === k)));
+  const ORDER = KEYS.map(([key]) => key);
 
   /* ---------------- 「ぜんぶ」を束ねる見出し ----------------
 
@@ -988,7 +978,7 @@
 
   /** The icon a key names, or "" for a key that is not one.
    *
-   * The picture itself no longer lives in `ICONS` (see above) — it comes
+   * The picture does not live in this file (see above) — it comes
    * from the single-colour silhouettes (`iconsGoods` / `iconsFood`), the
    * same two places `store.js`'s `markOf()` looks. This file loads before
    * those two, so the lookup has to happen here, at call time, not at
@@ -1120,5 +1110,5 @@
   /** 絵の見出し（「野菜」「お店」…）。行き先の推し（js/capture.js）が、品物の絵と
       場所・用事の絵（銀行・病院）を見分けるのに使います。 */
   const sectionOf = (key) => sectionByKey.get(key) || "";
-  KN.productIcons = { find, findKey, fallback, ICONS, list, groups, byKey, suggest, search, LABELS, sectionOf };
+  KN.productIcons = { findKey, fallback, list, groups, byKey, suggest, search, LABELS, sectionOf };
 })();

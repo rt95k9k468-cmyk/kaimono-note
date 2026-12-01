@@ -51,9 +51,9 @@ const { open, checker } = require("./lib");
     .map((s) => KN.drinks.parse(s).items[0].volumeMl).join(","));
   c.check("お酒の量は ML・全角の ｍＬ・Ｌ も読む", vols === "500,1000,1500,350", vols);
   /* ノンアルは量があっても数えない（11月26日、利用者が選んだ）。混ぜて書いた行のお酒は残す。「〜ゼロ」のお酒はお酒。 */
-  const na = await page.evaluate(() => ["ノンアルビール 350ml", "ノンアルコールビール2本", "ビール2本とノンアル1本", "ストロングゼロ 500ml", "糖質ゼロ ビール 350ml"]
+  const na = await page.evaluate(() => ["ノンアルビール 350ml", "ノンアルコールビール2本", "ビール2本とノンアル1本", "ストロングゼロ 500ml", "糖質ゼロ ビール 350ml", "ストロングゼロ", "糖質ゼロビール"]
     .map((s) => { const r = KN.drinks.parse(s); return `${r.items.map((i) => i.volumeMl).join("+") || 0}/${r.unknown}`; }).join(" "));
-  c.check("ノンアルは数えない・読めない行にも数えない・お酒の行は残る", na === "0/0 0/0 700/0 500/0 350/0", na);
+  c.check("ノンアルは数えない・読めない行にも数えない・お酒の行は残る・数の無い「〜ゼロ」もお酒", na === "0/0 0/0 700/0 500/0 350/0 350/0 350/0", na);
 
   await page.evaluate(() => KN.app.showScreen("diet"));
   await page.waitForFunction(() => KN.app.activeScreen() === "diet" && document.querySelector("#screen-diet .diet-hero-value"));
