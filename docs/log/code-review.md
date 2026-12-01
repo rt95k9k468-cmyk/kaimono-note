@@ -54,7 +54,7 @@
 - [x] `js/note-drag.js` (551) — 本棚の冊も reorder と同じ二本指の取り合い（後の指が奪い、先の冊が浮いたまま・並びが変わった）
 - [x] `js/keypad.js` (418)
 - [x] `js/backup.js` (922) — 保存の層なので直さず（下の「見つけたもの」）
-- [ ] `js/dropbox.js` (875)
+- [x] `js/dropbox.js` (875) — 受け箱の一行を当てたあと消せないと、開き直したときにもう一度足した
 - [ ] `js/notes-sync.js` (819)
 - [ ] `js/audit.js` (102)
 - [ ] `js/insights.js` (350)

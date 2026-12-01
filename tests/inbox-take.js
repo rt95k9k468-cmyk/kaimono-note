@@ -9,6 +9,7 @@ const { open, checker } = require("./lib");
   const { browser, page, errors } = await open();
   const files = new Map();
   const deleted = [];
+  let failDel = false;
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
   const json = (route, status, obj) => route.fulfill({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(obj) });
   await page.route(/https:\/\/(api|content)\.dropboxapi\.com\/.*/, async (route) => {
@@ -34,6 +35,7 @@ const { open, checker } = require("./lib");
       return f ? route.fulfill({ status: 200, headers: cors, body: f.body }) : json(route, 409, { error_summary: "path/not_found/.." });
     }
     if (u.pathname === "/2/files/delete_v2") {
+      if (failDel) return json(route, 500, { error_summary: "internal_error/.." });
       deleted.push(JSON.parse(req.postData()).path);
       return json(route, 200, { metadata: {} });
     }
@@ -111,6 +113,22 @@ const { open, checker } = require("./lib");
   t.check("紙の「追加」は受け箱へ置き、用事にしない", sheetPut.length === 1
     && !(await page.evaluate(() => KN.store.get().todos.some((x) => x.title === "備品を頼む"))), String(sheetPut.length));
   await page.evaluate(() => KN.store.update((x) => { x.settings.inboxPost = false; }));
+
+  /* 取り込んだあと受け箱から消せなかった（通信が切れた・断られた）一行は、開き直しても二度足さない。 */
+  await page.evaluate(() => KN.store.update((x) => { x.settings.inboxPost = true; }));
+  await page.evaluate(() => KN.dropbox.inboxPut("消せなかった一行"));
+  await page.evaluate(() => KN.store.update((x) => { x.settings.inboxPost = false; }));
+  failDel = true;
+  await page.evaluate(() => KN.dropbox.inboxTake());
+  const once = await page.evaluate(() => KN.store.get().todos.filter((x) => x.title === "消せなかった一行").length);
+  failDel = false;
+  await page.waitForTimeout(300);
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.store && KN.app && KN.screens && KN.screens.todo);
+  await page.evaluate(() => KN.dropbox.inboxTake());
+  const twice = await page.evaluate(() => KN.store.get().todos.filter((x) => x.title === "消せなかった一行").length);
+  const left = [...files.keys()].filter((k) => k.startsWith("/inbox/") && !deleted.includes(k));
+  t.check("消せなかった一行は、開き直しても二度足さず、次に消す", once === 1 && twice === 1 && left.length === 0, JSON.stringify([once, twice, left]));
 
   t.check("JS のエラーなし", errors.length === 0, errors.join(" | "));
   await browser.close();

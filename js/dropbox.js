@@ -753,19 +753,36 @@
       const when = (s) => s.replace(/^op-/, "");
       const names = (r.body.entries || []).filter((e) => e[".tag"] === "file" && (INBOX_RE.test(e.name) || OP_RE.test(e.name)))
         .map((e) => e.name).sort((a, b) => (when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : 0));
-      for (const name of names) {
-        if (taken.has(name)) continue;
-        const d = await call(CONTENT, "/2/files/download", { arg: { path: `${INBOX}/${name}` }, raw: true });
-        if (!d.res.ok) continue;
-        let o = null;
-        try { o = JSON.parse(await d.res.text()); } catch (_) { o = null; }
-        if (OP_RE.test(name)) { if (applyOp(o)) n++; }
-        else {
-          const text = String((o && o.text) || "").trim();
-          if (text) { todo.weekAdd(text, { side: "work", quiet: true }); n++; }
+      /* 当てたのに消せなかった（通信が切れた・断られた）名前は、開き直しても二度当てない。
+         cfg に覚え、次に消す。受け箱から消えたら忘れる。 */
+      const gone = new Set();
+      const left = () => names.filter((x) => taken.has(x) && !gone.has(x));
+      (cfg.inboxTaken || []).forEach((x) => { if (names.includes(x)) taken.add(x); });
+      try {
+        for (const name of names) {
+          if (!taken.has(name)) {
+            const d = await call(CONTENT, "/2/files/download", { arg: { path: `${INBOX}/${name}` }, raw: true });
+            if (!d.res.ok) continue;
+            let o = null;
+            try { o = JSON.parse(await d.res.text()); } catch (_) { o = null; }
+            if (OP_RE.test(name)) { if (applyOp(o)) n++; }
+            else {
+              const text = String((o && o.text) || "").trim();
+              if (text) { todo.weekAdd(text, { side: "work", quiet: true }); n++; }
+            }
+            taken.add(name);
+            cfg.inboxTaken = left();
+            save();
+          }
+          const del = await call(API, "/2/files/delete_v2", { json: { path: `${INBOX}/${name}` } });
+          if (del.res.ok || del.res.status === 409) gone.add(name);
         }
-        taken.add(name);
-        await call(API, "/2/files/delete_v2", { json: { path: `${INBOX}/${name}` } });
+      } finally {
+        const keep = left();
+        if (String(keep) !== String(cfg.inboxTaken || [])) {
+          if (keep.length) cfg.inboxTaken = keep; else delete cfg.inboxTaken;
+          save();
+        }
       }
     } catch (_) { /* 黙る。次に開いたとき */ } finally { taking = false; }
     return n;
