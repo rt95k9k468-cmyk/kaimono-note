@@ -52,7 +52,7 @@
 - [x] `js/ui.js` (3063) — 価格の行を払いきらずに戻すと、次の一押しが食べられて紙が開かなかった（swipeActions。指は払ったあと click を出さない）
 - [x] `js/reorder.js` (314) — 二本の指で別の行を押さえると、後の指が持ち上げを奪い、先の行と影が残った
 - [x] `js/note-drag.js` (551) — 本棚の冊も reorder と同じ二本指の取り合い（後の指が奪い、先の冊が浮いたまま・並びが変わった）
-- [ ] `js/keypad.js` (418)
+- [x] `js/keypad.js` (418)
 - [ ] `js/backup.js` (922)
 - [ ] `js/dropbox.js` (875)
 - [ ] `js/notes-sync.js` (819)
