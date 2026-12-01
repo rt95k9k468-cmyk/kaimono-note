@@ -53,7 +53,7 @@
 - [x] `js/reorder.js` (314) — 二本の指で別の行を押さえると、後の指が持ち上げを奪い、先の行と影が残った
 - [x] `js/note-drag.js` (551) — 本棚の冊も reorder と同じ二本指の取り合い（後の指が奪い、先の冊が浮いたまま・並びが変わった）
 - [x] `js/keypad.js` (418)
-- [ ] `js/backup.js` (922)
+- [x] `js/backup.js` (922) — 保存の層なので直さず（下の「見つけたもの」）
 - [ ] `js/dropbox.js` (875)
 - [ ] `js/notes-sync.js` (819)
 - [ ] `js/audit.js` (102)
@@ -156,3 +156,15 @@
   約束の中だけで回り続けて IDB の返事（次の拍）を受けられない＝resyncing が偽に戻らない。
   来うるのは、棚への書き足しが落ちた（known=null）直後の読み直しの数ms に「準備する」か外したあとの復元（deliver）が重なったとき。稀。
   直すなら resync の約束を持って待つ（`await resyncP`）か、resyncing のあいだは `setTimeout` で一拍おく。
+- **backup.js `restore` は、ノートを「復元前」の控えを取ったあとに読む**（記録の中身は先に読む）。「復元前」を足す prune が
+  戻す先を落とすと、`mergeNotes` は見つけられず `"none"`——ノートは黙って合わせず、画面は「戻しました」だけ。
+  落ちるのは、前に足したあと段を越えた控え（2日を過ぎて同じ日に新しいものがある一時間おき・14日を過ぎた一番古い）。
+  中身が変わらず控えを取っていない日は、一覧にそのまま出ている。直すなら take の前に `readNotes` して、字を渡して合わせる。
+- **backup.js：人が押して変える前の控えのうち PINNED に無いもの**（取り込む前・取り消す前・束ねる前・リンク先を中へ移す前・
+  note-organize の guard・ノートを合わせる前）は、同じ一時間に次の控え（離れる前）が取れると一時間に一つの間引きで消える。
+  `force` は「同じ中身でも取る」だけ。受け箱・部屋の取りこみ前は数が多いので外すとして、ほかを PINNED に足すかは利用者が決める。
+- **backup.js：理屈の上だけの止まり**。PINNED でない `now: true`（notes-sync「ノートを合わせる前」）が、開いた直後に
+  live-idb の boot が `keepIfFuller` の控えを頼むより先に chain に入ると、takeNow は checking（＝liveIdb.ready）を待ち、
+  boot はその後ろの控えを待つ——控えも写しも止まる。ノートの初回の同期は通信のあとなので、まず来ない。
+- **backup.js の使われていない外への口**：`clear`（控えを全部捨てる。呼び元なし）・`maybeDaily`・`exportDue`・`moved`・`SNAP_KEY`・
+  `KEEP`（「設定画面が見ている」はもう違う）・`EVERY_MS`・`BUDGET_IDB_MAX`・`maybeEvery`・`offDeviceAt`。外すなら戻せない `clear` から。
