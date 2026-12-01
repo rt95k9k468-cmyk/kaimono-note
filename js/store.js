@@ -3183,7 +3183,7 @@
       const title = String(t.title || "").trim();
       const k = fold(title);
       if (!k || title.length > 40 || live.has(k)) return;
-      const day = String(t.due || t.doneAt || t.createdAt || "").slice(0, 10);
+      const day = toDayKey(t.due || t.doneAt || t.createdAt);   // 時刻つき（UTC）はローカルの日へ
       const d = KN.util.dayDate(day);
       const age = d && today ? Math.max(0, Math.round((today - d) / 864e5)) : 365;
       const e = seen.get(k) || { title, icon: null, minutes: null, score: 0, day: "", days: new Set() };
@@ -5010,52 +5010,6 @@
     archive().days.filter((d) => String(d.date).slice(0, 7) === ym)
       .slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
-  /* ---- あの日 ----
-
-     貯めた記録を、**返す**ところです。
-
-     同じ日付の過去を出す——評価ではなく、**思い出させること**です。
-
-     この機能に、守らなければならない線が一本あります。
-
-       **無い過去のことは、何も言わない。**
-
-     「去年の今日は書いていました」と出すのは思い出ですが、「去年は書いて
-     いたのに今年は書いていません」は採点です。同じ仕組みが、出し方ひとつで
-     どちらにもなる。だから **見つからなければカードごと出しません**
-     ——「まだ記録がありません」も出しません。それも「無い」を数えた言葉です。
-
-     出すのは一つだけです。並べると流れになり、流れは読み飛ばすものになります。
-
-     選ぶ順は「遠い記念日から」。同じ月日の去年 → 一昨年 …→ ちょうど半年前
-     → 三ヶ月前 → 一ヶ月前。どれも無ければ、**過ぎた日のどれか一つ**を、
-     今日の日付から決まる決め方で選びます（同じ日のあいだは同じものが出て、
-     明くる日には別のものになる——毎回変わると、目を離した隙に消える紙に
-     なります）。 */
-
-  /** 「あの日」の候補になる、過ぎた日の並び。近い順ではなく遠い順。 */
-  function thenCandidates(day) {
-    const base = KN.util.dayDate(day);
-    if (!base) return [];
-    const out = [];
-    const y = base.getFullYear(), m = base.getMonth(), d = base.getDate();
-    /* 同じ月日の、過ぎた年。10年ぶん見ます（それより前は、あっても
-       「あの日」というより歴史です）。2月29日は、無い年には出ません
-       ——Date が3月1日へ送るので、日が変わっていないかを確かめます。 */
-    for (let back = 10; back >= 1; back--) {
-      const t = new Date(y - back, m, d);
-      if (t.getDate() !== d) continue;
-      out.push({ date: KN.util.dayKey(t), label: `${back}年前の今日` });
-    }
-    // 年に届かないうちも使えるように、月でも刻みます。
-    [[6, "半年前の今日"], [3, "3ヶ月前の今日"], [1, "1ヶ月前の今日"]].forEach(([back, label]) => {
-      const t = new Date(y, m - back, d);
-      if (t.getDate() !== d) return;   // 8月31日の1ヶ月前は「7月31日」だけ
-      out.push({ date: KN.util.dayKey(t), label });
-    });
-    return out;
-  }
-
   /* 出さない日（R9）。つらい日を思い出させないための印で、既定は出す。
      消すのではなく**出さないだけ**——その日の記録も本文もそのまま残り、
      暦から行けばいつでも読めます。 */
@@ -5097,56 +5051,6 @@
       if (on) list.push(day);
       s.archive.quiet = list.sort();
     });
-  }
-
-  /** その日に地の文があるか。出さない日は null（積み上げはやめたので見ない）。 */
-  function thenOfDay(date, label) {
-    if (isQuietDay(date)) return null;
-    const log = dayLog(date);
-    const memo = log && String(log.memo || "").trim();
-    if (!memo) return null;
-    return { date, label, memo };
-  }
-
-  /**
-   * 今日に返す「あの日」を一つ。無ければ null（カードごと出しません）。
-   *
-   * @param {string} [day] 今日として扱う日。試験のために外から渡せます。
-   */
-  function archiveThen(day) {
-    const today = dayKeyOf(day || todayKey());
-    for (const c of thenCandidates(today)) {
-      const hit = thenOfDay(c.date, c.label);
-      if (hit) return hit;
-    }
-    /* 記念日が無ければ、過ぎた日のどれか一つ。何日ぶんあるかは数えません
-       ——数えると「◯日ぶん貯まりました」が書きたくなるので、並びから
-       一つ取るだけにします。選ぶ位置は今日の日付から決めるので、同じ日の
-       あいだは動かず、明くる日には別の日になります。 */
-    const past = [...new Set(archive().days.filter((d) => String(d.memo || "").trim()).map((d) => d.date))]
-      .filter((d) => d && d < today && !isQuietDay(d)).sort();
-    if (!past.length) return null;
-    const seed = Number(String(today).replace(/-/g, "")) % past.length;
-    const pick = past[seed];
-    return thenOfDay(pick, null);
-  }
-
-  /**
-   * 同じ日の年々（R9）。紙の10年日記の見かた——同じ月日の、過ぎた年の記録を
-   * 年ごとに一つずつ、遠い年から。**二年以上あるときだけ**返し、そうでなければ
-   * null（いつもの「あの日」の一枚になります）。記録の無い年は並びに入れません
-   * ——空いた年を行として置くと、書かなかった年の一覧になるので。出さない日も
-   * 入りません。何年ぶんあるかは数えません。
-   *
-   * @param {string} [day] 今日として扱う日。試験のために外から渡せます。
-   */
-  function archiveYears(day) {
-    const today = dayKeyOf(day || todayKey());
-    const years = thenCandidates(today)
-      .filter((c) => /年前/.test(c.label))
-      .map((c) => thenOfDay(c.date, c.label))
-      .filter(Boolean);
-    return years.length >= 2 ? years : null;
   }
 
   /** 今日の一枚（F6 の D2）：日の行の参照 `photo: { id, s }`（大きい一枚と小さい写し。ノートの画像の入れ物の id）。読めなければ null。
@@ -5528,7 +5432,7 @@
     keepGone, goneList, putBackGone, markGone, takeGoneUp,
     actTitle, actName, actEntry, entryTodo,
     stateOf, reviewOn, reviewDue, reviewDays, reviewFrom, setShelf, keepShelf, planOn, pickWeek, pickSomeday, stopTodo, movePrev, applyRefit, applyFill, importUnfold, slipFacts,
-    dayLog, memoOut, swapMemos, setDayLog, ensureDayLog, importDiary, daysOfMonth, exportMonth, exportRange, archiveThen, archiveYears, archiveAny, photoOf, setDayPhoto, isQuietDay, setQuietDay,
+    dayLog, memoOut, swapMemos, setDayLog, ensureDayLog, importDiary, daysOfMonth, exportMonth, exportRange, archiveAny, photoOf, setDayPhoto, isQuietDay, setQuietDay,
     setAsks,
     exportJSON, importJSON, importBackup, inspectBackup, countsOf, reset, loadSample,
   };

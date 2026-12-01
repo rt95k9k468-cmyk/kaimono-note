@@ -1,5 +1,5 @@
 /* 打つときの予測：前に書いた題の札（やること。T3：手順・予定｜やること・仕事｜くらしも借り、手順は×で外せる）・変換前の平仮名で漢字の言葉を引く（js/yomi.js）・
-   言い切った時刻は早く欄へ移す（screen-todo.js の liveWait）・変換中に札を押しても打てる（KN.util.putText）。
+   言い切った時刻は早く欄へ移す（screen-todo.js の liveWait）・変換中に札を押しても打てる（KN.util.putText）・題を書いた日はローカル（日本時間）。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/predict.js */
 const { open, checker } = require("./lib");
 
@@ -154,6 +154,30 @@ const { open, checker } = require("./lib");
     await tryIme("やること", ".sheet.is-open .js-title", ".sheet.is-open .js-cands .chip", "びょう", "病院へ行く");
     t.check("エラーなし（変換）", b2.errors.length === 0, b2.errors.join("|"));
     await b2.browser.close();
+  }
+
+  /* 題を書いた日はローカルの日（store.todoTitles。前は createdAt・doneAt の頭10字＝UTC の日で数えていた）。
+     日本時間の朝8時と10時に書いた題は一日ぶん＝くり返し書く題ではない。夜23時と翌1時は二日ぶん。 */
+  {
+    const b3 = await open({ timezoneId: "Asia/Tokyo" });
+    const r = await b3.page.evaluate(() => {
+      const U = KN.util;
+      const at = (back, h) => { const d = U.dayDate(U.shiftDay(U.todayKey(), -back)); d.setHours(h); return d.toISOString(); };
+      KN.store.update((s) => {
+        s.todos = [
+          { id: "m1", title: "朝の題", createdAt: at(1, 8), subs: [] },
+          { id: "m2", title: "朝の題", createdAt: at(1, 10), subs: [] },
+          { id: "n1", title: "夜の題", createdAt: at(2, 23), subs: [] },
+          { id: "n2", title: "夜の題", doneAt: at(1, 1), done: true, subs: [] },
+        ];
+      });
+      const of = (title) => (KN.store.todoTitles().find((e) => e.title === title) || {}).often;
+      return { morning: of("朝の題"), night: of("夜の題") };
+    });
+    t.check("同じ日に二度書いた題は、くり返し書く題にしない（日はローカル）", r.morning === false, JSON.stringify(r));
+    t.check("日をまたいで二度書いた題は、くり返し書く題", r.night === true, JSON.stringify(r));
+    t.check("エラーなし（日の数え方）", b3.errors.length === 0, b3.errors.join("|"));
+    await b3.browser.close();
   }
   t.done();
 })();

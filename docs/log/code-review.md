@@ -37,7 +37,7 @@
 - [x] `js/diary-crypto.js` (113)
 - [x] `js/idb.js` (146)
 - [x] `js/drinks.js` (437) — 数を書かない「ストロングゼロ」「糖質ゼロビール」が飲んでいない日になっていた
-- [ ] `js/store.js` (5535)
+- [x] `js/store.js` (5535) — 前に書いた題の札が日を UTC で数えていた（todoTitles）。使われない「あの日」（archiveThen・archiveYears）を外した。直さない二つは下へ
 - [ ] `js/live-idb.js` (269)
 - [ ] `js/diary-idb.js` (662)
 - [ ] `js/todo-past.js` (475)
@@ -135,4 +135,12 @@
 - [ ] `.claude/hooks/push-gate.js` (27)
 
 ## 見つけたもの（直さず報告）
+
+- **store.js `num(null)` が 0**（`Number(null)`）。読みこみ（reconcileDiet）と取りこみの両方を通る。
+  - `cleanHealth` の `kcal`：消費の無い運動が「・ 0kcal」と出る（screen-diet の運動の行・diet.js の AI へ渡す字）。
+    直すなら `h.kcal == null || h.kcal === "" ? null : …`。もう 0 になった記録は見分けられない（移さない）。
+  - `cleanMealAI` の `cost`：`usd` が null の推計は読みなおすと 0 になり、トークン数の代わりに「約$0.0000」と出る。窓口は外したので新しくは増えない。
+- **store.js `setDayLog` は同じ日付の行を全部外す**（`filter((d) => d.date !== day)`）。二つ目に本文があれば、一つ目を書き直した拍に消える。
+  今の足す道（setDayLog・ensureDayLog・取りこみ・受け箱・写し・同期の `date:` 鍵）はどれも先に探すので二つ目は生まれない。前の版・手で作った控え由来だけ。
+  直すなら `filter((d) => d !== cur)` で一つ目だけ差し替える。
 
