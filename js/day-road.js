@@ -1066,7 +1066,9 @@
     /* 過ぎた日は道を「これから」の薄い色のまま、停留所だけ塗る（道ぜんぶを塗ると、
        どこに何があったかが塗りに沈む）。 */
     const wentTo = st.past ? null : dNow;
-    if (wentTo > g.d0) went.setAttribute("d", g.path(g.d0, wentTo));
+    /* null を数と比べない：早起きの日は道の始まり（d0）が負になり、`null > d0` が真になって
+       過ぎた日・先の日にも頭の短い「歩いたぶん」が描かれていた。 */
+    if (wentTo != null && wentTo > g.d0) went.setAttribute("d", g.path(g.d0, wentTo));
     else went.removeAttribute("d");
     /* 道の上の時の数字：歩いたぶんの上は白、これからの薄い道の上は塗りの色。 */
     /* 停留所の上にある時の数字は、下の道のぶんを隠す（上の層が置き直す）。 */

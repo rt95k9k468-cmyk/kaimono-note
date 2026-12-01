@@ -172,6 +172,15 @@ const DAY = "2026-10-03";
         && (label === "23:00" ? n.end === 23 * 60 : n.end < 24 * 60 + 30 && n.bedHi > n.W + 6), JSON.stringify(n));
   }
 
+  /* 早起きの日は道の始まりが一段目の左端より前（d0 が負）。過ぎた日・先の日には「歩いたぶん」を描かない
+     （null を数と比べると真になり、頭に短い塗りが出ていた）。 */
+  const stub = await page.evaluate(() => ["2026-10-01", "2026-10-05"].map((day) => {
+    const plan = KN.plan.buildDay(day, [], { start: "05:30", end: "22:30" });
+    const el = KN.dayRoad.build({ plan, today: false, wake: 4 * 60 + 40, sleep: 22 * 60 });
+    return { day, d0: el.__road.g.d0, went: el.querySelector(".road-went").getAttribute("d") };
+  }));
+  c.check("早起きの日、過ぎた日・先の日に「歩いたぶん」は無い", stub.every((s) => s.d0 < 0 && !s.went), JSON.stringify(stub));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
   c.done();

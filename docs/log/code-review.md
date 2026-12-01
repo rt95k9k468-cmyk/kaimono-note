@@ -16,13 +16,13 @@
 - [x] `js/motion.js` (748)
 - [x] `js/plan.js` (470) — buildDay の JSDoc（古い枠 7:00–22:00）を一つに
 - [x] `js/tl-layout.js` (183)
-- [ ] `js/day-road.js` (2423)
-- [ ] `js/activity.js` (283)
-- [ ] `js/unfold.js` (330)
-- [ ] `js/when-parse.js` (535)
-- [ ] `js/yomi.js` (101)
-- [ ] `js/split-items.js` (109)
-- [ ] `js/capture.js` (241)
+- [x] `js/day-road.js` (2423) — 早起きの日、過ぎた日・先の日の道の頭に「歩いたぶん」が出ていた（null と負の d0 の比較）
+- [x] `js/activity.js` (283)
+- [x] `js/unfold.js` (330)
+- [x] `js/when-parse.js` (535)
+- [x] `js/yomi.js` (101)
+- [x] `js/split-items.js` (109)
+- [x] `js/capture.js` (241) — やることへ送ると「隔週」が落ちて毎週になっていた（repeatWeeks。Siri の受け箱も）
 - [ ] `js/season.js` (231)
 - [ ] `js/holiday.js` (114)
 - [ ] `js/season-art.js` (382)

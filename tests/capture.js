@@ -172,6 +172,16 @@ const SEP = "\u001E";
   t.check("覚えた言葉は、その行き先",
     await page.evaluate(() => KN.capture.guess("ナンプラー", KN.capture.ctx()).dest === "list"));
 
+  /* ---- やることへ送ったくり返しは、◯週ごとまで持っていく（隔週が毎週にならない） ---- */
+  const biweek = await page.evaluate(() => {
+    const r = KN.capture.toTodo("隔週月曜 ゴミ出し");
+    const out = r && { title: r.title, repeat: r.repeat, days: r.repeatDays, weeks: r.repeatWeeks };
+    if (r) KN.store.removeTodo(r.id);
+    return out;
+  });
+  t.check("「隔週月曜 ゴミ出し」は二週ごとの月曜", biweek && biweek.title === "ゴミ出し" && biweek.repeat === "weekly"
+    && same(biweek.days, [1]) && biweek.weeks === 2, JSON.stringify(biweek));
+
   /* ---- 受け箱：@ 印は行き先を推す・印なしは買うもの・「と」 ---- */
   let box = [];
   let ver = 1;

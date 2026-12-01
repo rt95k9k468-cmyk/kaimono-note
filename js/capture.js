@@ -193,6 +193,8 @@
       repeatDays: found ? res.repeatDays || [] : [],
       repeatNth: found ? res.repeatNth || null : null,
       repeatEvery: found ? res.repeatEvery || null : null,
+      /* 「隔週月曜」「2週ごと 金曜」。渡し忘れると毎週になる（やることの＋と同じく）。 */
+      repeatWeeks: found && res.repeat === "weekly" && res.repeatWeeks > 1 ? res.repeatWeeks : null,
     });
     if (rec && KN.bell && KN.bell.sync) { try { KN.bell.sync(); } catch (e) { /* 鳴らす側の都合 */ } }
     return rec;
