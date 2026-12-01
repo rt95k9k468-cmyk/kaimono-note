@@ -33,6 +33,7 @@ const DAY = "2026-10-20";
     return { due: t.due, traces: KN.store.get().todos.filter((x) => x.trace).length };
   }, id);
   c.check("ぜんぶ済ませると親は次の日へ・跡が一件", done.due === "2026-10-21" && done.traces === 1, JSON.stringify(done));
+  c.check("手順の小窓が開いていても、トーストは下に出る（上へ逃がさない）", await page.evaluate(() => !!document.querySelector(".note-pop.is-subs") && !document.getElementById("toast-root").classList.contains("is-top")));
   c.check("親を押したときと同じトースト（元に戻すつき）", toast && toast.msg.includes("朝のしたく") && toast.acts.includes("元に戻す"),
     JSON.stringify(toast));
 
