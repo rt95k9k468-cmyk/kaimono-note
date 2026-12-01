@@ -38,7 +38,7 @@
 - [x] `js/idb.js` (146)
 - [x] `js/drinks.js` (437) — 数を書かない「ストロングゼロ」「糖質ゼロビール」が飲んでいない日になっていた
 - [x] `js/store.js` (5535) — 前に書いた題の札が日を UTC で数えていた（todoTitles）。使われない「あの日」（archiveThen・archiveYears）を外した。直さない二つは下へ
-- [ ] `js/live-idb.js` (269)
+- [x] `js/live-idb.js` (269) — 直さない二つは下へ（開いた記録の取りこぼし・隠れたあとの次の一拍）
 - [ ] `js/diary-idb.js` (662)
 - [ ] `js/todo-past.js` (475)
 - [ ] `js/note-format.js` (708)
@@ -143,4 +143,12 @@
 - **store.js `setDayLog` は同じ日付の行を全部外す**（`filter((d) => d.date !== day)`）。二つ目に本文があれば、一つ目を書き直した拍に消える。
   今の足す道（setDayLog・ensureDayLog・取りこみ・受け箱・写し・同期の `date:` 鍵）はどれも先に探すので二つ目は生まれない。前の版・手で作った控え由来だけ。
   直すなら `filter((d) => d !== cur)` で一つ目だけ差し替える。
+- **live-idb.js `note()` が、開いた記録を読み終える前に来ると取りこぼす**（記録の中身ではなく、困ったときの記録だけ）。
+  - starting のあいだ：e を足しても boot の `journal = got.journal` が記憶から消し、IDB の `[e]` もあとの open の put（古い分＋open）が上書きする。
+  - start より前（idle）：`[e]` の put が boot の読みより先に走り、それまでの40件が消える。
+  - 来うるのは store の vanished・other・shrink・yield（backup の doubt は ready のあと）。どれも立ち上がりの数十ms では稀。
+  - 直すなら：phase が on になるまで IDB へ書かず、boot で `journal = got.journal.concat(journal).slice(-JOURNAL_MAX)`。
+- **live-idb.js：隠れたあと、書きかけの次の一拍が急がない**。隠れる瞬間に前の書き込みが走っていると `pump(true)` は素通りし、
+  終わったあとの `pump()` は GAP_MS（約1秒）待つ——iPhone は隠れた窓の setTimeout を止めうるので、最後の一拍が写しへ届くのは戻ってから。
+  元（localStorage）には入っているので、元と写しが同時に消えたときだけ効く。直すなら then の `pump(document.visibilityState === "hidden")`。
 
