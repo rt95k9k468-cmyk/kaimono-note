@@ -62,7 +62,7 @@
     try {
       const w = where || {};
       const file = baseName(w.file || (err && err.fileName));
-      const name = (err && err.name) || (typeof err === "string" ? "Error" : "Error");
+      const name = (err && err.name) || "Error";
       let msg = err && err.message != null ? String(err.message) : String(err == null ? "" : err);
       if (err && err.name && msg && msg.indexOf(err.name) !== 0) msg = `${err.name}: ${msg}`;
       /* 日記の保存の道は、種類だけ（本文が文に混ざりうるので）。 */

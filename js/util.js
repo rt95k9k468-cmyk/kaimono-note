@@ -508,12 +508,6 @@
     `;
   }
 
-  /**
-   * 組んだひと組に、その日を書きます。
-   * @param {Element} row  .topbar-dayrow（の中を持っているもの）
-   * @param {string} key   いま見ている日
-   * @param {string} [action] 題を押すと何が起きるか（読み上げ用）
-   */
   /* ---------------- いま見ている日は、全タブで一つ ----------------
 
      上の帯（題と暦）は全タブで同じもの、という作り（docs/shared-header.md）。
@@ -547,6 +541,12 @@
     };
   })();
 
+  /**
+   * 組んだひと組に、その日を書きます。
+   * @param {Element} row  .topbar-dayrow（の中を持っているもの）
+   * @param {string} key   いま見ている日
+   * @param {string} [action] 題を押すと何が起きるか（読み上げ用）
+   */
   function paintDayTitleInto(row, key, action) {
     if (!row) return;
     const p = dayTitleParts(key);

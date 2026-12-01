@@ -116,21 +116,6 @@
     return { dawn, dusk, middle: timed.concat(loose) };
   }
 
-  /**
-   * 一日を組み立てます。
-   *
-   * @param {string} day        「YYYY-MM-DD」
-   * @param {object[]} todos    その日の、まだ済んでいないものと済んだもの
-   * @param {object} [opts]     { start, end }（省略時は設定、無ければ 7:00–22:00）
-   * @returns {{ day, start, end, items, free, freeTotal, over }}
-   *
-   *   items … { todo, at, until, minutes, fixed, clash }
-   *            at/until は「HH:MM」。fixed は時刻を持っていたか。
-   *            clash は、前のものと重なってしまったか（重なりは
-   *            隠さずに言います。隠すと、なぜ入らないのかが分からない）。
-   *   free  … { at, until, minutes } の並び。空き。
-   *   over  … 一日の枠から溢れた分（分）。0 なら収まっています。
-   */
   /** ふさがっている時間帯（[start,end) の並び、開始順）に対して、
       `from` 以降でいちばん早い、`len` 分入る場所を返します。 */
   function firstGap(from, len, blocks) {
@@ -151,10 +136,22 @@
   };
 
   /**
+   * 一日を組み立てます。
+   *
+   * @param {string} day        「YYYY-MM-DD」
+   * @param {object[]} todos    その日の、まだ済んでいないものと済んだもの
    * @param {object} [opts]
-   *   start / end … 一日の枠（「HH:MM」）
+   *   start / end … 一日の枠（「HH:MM」。省略時は 5:00–23:00）
    *   now         … 「いま」。渡すと、**まだ済んでいない**時刻なしのものを
    *                 ここから先へ置きます。今日を見ているときだけ渡すこと。
+   * @returns {{ day, start, end, items, free, freeTotal, freeAhead, over }}
+   *
+   *   items … { todo, at, until, minutes, fixed, clash }
+   *            at/until は「HH:MM」。fixed は時刻を持っていたか。
+   *            clash は、前のものと重なってしまったか（重なりは
+   *            隠さずに言います。隠すと、なぜ入らないのかが分からない）。
+   *   free  … { at, until, minutes } の並び。空き。
+   *   over  … 一日の枠から溢れた分（分）。0 なら収まっています。
    */
   function buildDay(day, todos, opts) {
     const o = opts || {};
@@ -271,7 +268,7 @@
        そこまで伸びていたら、その後ろへ。 */
     const duskFlex = dusk.filter((t) => !fixedOf(t));
     const duskLen = duskFlex.filter((t) => !doneOf(t)).reduce((n, t) => n + minutesOf(t), 0);
-    let duskCursor = place(duskFlex.filter(doneOf), cursor);
+    const duskCursor = place(duskFlex.filter(doneOf), cursor);
     place(duskFlex.filter((t) => !doneOf(t)), Math.max(duskCursor, dayEnd - duskLen));
 
     const sorted = items.slice().sort((a, b) => a.atMin - b.atMin || a.untilMin - b.untilMin);
