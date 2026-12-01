@@ -1,8 +1,7 @@
 /* =========================================================
    くらしノート — ノート（下の帯の五つめの席）
 
-   決めごとは docs/notes.md。2026年10月11日までは daily の紙の裏（地）だったので、
-   いまも**紙を持たない**地のまま——画面そのものが送ります。暦も持ちません。
+   決めごとは docs/notes.md。**紙を持たない**地のまま——画面そのものが送ります。暦も持ちません。
 
    中身は `KN.notes`（js/notes-idb.js）が記憶に持っています。一覧・検索は
    その上でするだけで、ここからは store にも localStorage にも書きません。
@@ -117,8 +116,8 @@
   }
   const inkOf = (kind, name) => ink(colorOf(kind, name));
   const dot = (t) => html`<span class="chip-dot" style="--cat:${inkOf("tag", t)}"></span>`;
-  /* ノートブックの本の絵にも色（2026年10月1日、利用者が「それぞれに色が欲しい」）。 */
-  /* 6つの棚は棚の絵と色（2026年10月15日、利用者の頼み）。 */
+  /* ノートブックの本の絵にも色（それぞれに色）。 */
+  /* 6つの棚は棚の絵と色。 */
   const book = (b) => (SHELF[b] ? html`<span class="nb-ico" data-shelf="${b}">${shelfIcon(SHELF[b].ico)}</span>`
     : html`<span class="nb-ico" style="--cat:${inkOf("nb", b)}">${icon("book")}</span>`);
   /* 表紙（docs/redesign.md 4節）：ノートブックの色＋和柄（css の gradient）＋題箋。記録に欄を足さず、名前から引く。
@@ -129,7 +128,7 @@
     : SHELF[nb] ? html`data-shelf="${nb}" data-pt="${SHELF_PT[nb]}"`
       : html`style="--cat:${inkOf("nb", nb)}" data-pt="${PATTERNS[(hashOf(nb) >>> 3) % PATTERNS.length]}"`);
 
-  /* 画像のあるノートは一枚目が表紙（RI・11月12日、利用者が選んだ）。画像は IndexedDB から非同期——読めるまで冊の色と柄、
+  /* 画像のあるノートは一枚目が表紙。画像は IndexedDB から非同期——読めるまで冊の色と柄、
      読めたら敷く。記録には何も足さない（本文の参照の一行から引く）。 */
   const picOf = (n) => { const id = KN.noteImg && KN.noteImg.idsIn(n.body)[0]; return id ? html`data-pic="${id}"` : ""; };
   function paintPics(box) {
@@ -275,8 +274,7 @@
 
   const hm = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-  /** カードの日付＝作った日。「2018年5月1日 20:20」。日だけ選んだノート
-      （`noTime`）は時刻を出しません（段4.5）。 */
+  /** カードの日付＝作った日（年月日と時刻）。日だけ選んだノート（`noTime`）は時刻を出しません。 */
   function whenOf(n) {
     const d = new Date(n.createdAt);
     if (isNaN(d.getTime())) return "";
@@ -297,7 +295,7 @@
     return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}年${md}`;
   }
 
-  /** 書く紙と前の版の日時。「2026年10月1日(木) 9:05」。noTime なら時刻なし。 */
+  /** 書く紙と前の版の日時（年月日・曜日・時刻）。noTime なら時刻なし。 */
   function stampOf(iso, noTime) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "";
@@ -328,7 +326,7 @@
     const was = box.querySelector(".notes-chips");
     const keepX = was ? was.scrollLeft : 0;
     /* 縦の送りも保ちます。空にした瞬間に器が縮んで 0 へ詰められ、読んで
-       戻ると一覧の頭へ飛ばされていました（2026年10月11日、利用者）。 */
+       戻ると一覧の頭へ飛ばされるので。 */
     const sc = root ? KN.app.scrollerOf(root) : null;
     const keepY = sc ? sc.scrollTop : 0;
     /* 問いの面を同じ面のまま組み直すとき（答えた・考えない・戻す）は、カードがもといた場所から滑る（FLIP）。 */
@@ -476,7 +474,7 @@
     });
   }
 
-  /* 問いの答えのノート（頭の行が「？問い」）は最近直したに出さない（答えるたびに積もる。11月3日・利用者。入口は「問い」）。 */
+  /* 問いの答えのノート（頭の行が「？問い」）は最近直したに出さない（答えるたびに積もる。入口は「問い」）。 */
   const isAnswer = (n) => { const a = KN.noteFormat && KN.noteFormat.asks(n.body)[0]; return !!a && a.line === 0; };
   const recentOf = (all, k) => all.filter((n) => (!n.src || !n.src.batch || n.src.from === "inbox" || String(n.updatedAt) > String(n.src.batch)) && !isAnswer(n)).slice(0, k || 3);
 
@@ -630,7 +628,7 @@
       });
       g.append(r);
       /* thinking の問いの答え（★でも枝のあるものでもない）は棚に並べない。入口は上の「問い」（まだの問いも答えも
-         そこに一つ。11月5日・利用者）。見せ方だけ——冊・本文は変えない。 */
+         そこに一つ）。見せ方だけ——冊・本文は変えない。 */
       const ans = nb === THINK ? tops.filter((n) => !n.fav && !t.kids(n.id).length && isAnswer(n)) : [];
       const own = ans.length ? tops.filter((n) => !ans.includes(n)) : tops;
       const fold = shelf && FOLD[nb] ? splitOld(own, t, FOLD[nb]) : null;
@@ -736,7 +734,7 @@
   }
 
   /** 印の行が見えていなければ、送る器の真ん中へ。印は戻った場所を一度見せるだけ——--m-flash のあと外す
-      （残すと押した色が戻らないように見える。11月5日・利用者）。左の木の印（開いている紙）は別で、残す。 */
+      （残すと押した色が戻らないように見える）。左の木の印（開いている紙）は別で、残す。 */
   let curTimer = 0;
   function showCur() {
     clearTimeout(curTimer);
@@ -756,7 +754,7 @@
 
   /**
    * 問い（思考のホーム。docs/thinking.md「問いの面」）：ノートの「？」で始まる行・タグ「問い」のノート。日記からは引かない
-   *（11月1日・利用者。問いは自分でつくる）。どこにもしまわず、開くたびに引く（写さず引く）。数は出さない。
+   *（問いは自分でつくる）。どこにもしまわず、開くたびに引く（写さず引く）。数は出さない。
    * 答えのノート（頭の行が「？問い」）は答える紙で続きを書く。中身があれば「続きから考える」（最後に書いた順）、
    * 頭の行だけ（＋でつくった問い）は「まだの問い」の頭。ほかの「？」の行は元のノート・その日の daily へ。
    * 一区切り（設定 askRest。問いの字の鍵 → 時刻）は畳んだ段へ。
@@ -775,7 +773,7 @@
     return rows.sort((x, y) => String(y.at).localeCompare(String(x.at)));
   }
   const askRest = () => { const m = (KN.store.get().settings || {}).askRest; return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
-  /* 考えない（11月3日・利用者）：問いの元の問いを引かない。設定 askNo（問いの字の鍵 → { t, q, g }。reconcile に足さず
+  /* 考えない：問いの元の問いを引かない。設定 askNo（問いの字の鍵 → { t, q, g }。reconcile に足さず
      読むところで既定）。字と系統も持つ——問いの元を作り直すとき、この系統を避けるため（設定 → バックアップで写す）。 */
   const askNo = () => { const m = (KN.store.get().settings || {}).askNo; return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
   function setNo(a, on) {
@@ -1062,11 +1060,11 @@
     flush();
   }
 
-  /* ---------------- 絞り込みのチップ（段3・roadmap-2.0 の V20） ----------------
+  /* ---------------- 絞り込みのチップ ----------------
 
      すべて・★・ノートブック ⌄・タグ ⌄。ノートブックとタグは名前を列に並べず、
-     押すとそのすぐ下の小窓に（折り返して）並べます——前は全部を一列に並べて横へ
-     流していて、タグが増えると探せなかった（10月4日、利用者）。選んだら、その札に
+     押すとそのすぐ下の小窓に（折り返して）並べます——一列に並べて横へ
+     流すと、タグが増えたとき探せない。選んだら、その札に
      名前が出ます。件数は出しません（daily の席なので）。「すべて」のほかに選べる
      ものが無ければ、列ごと出しません。 */
   function chipRow(all) {
@@ -1247,10 +1245,8 @@
     N().begin(note.id);
     if (!fresh && note.fav) seenNow(note.id);
 
-    /* 全画面の一枚（段4。2026年10月1日、iPhone で「記事を書くときはフル
-       画面が絶対使いやすい」）。段4.2で詰めた：ノートブックは頭の行（‹ の
-       隣）、タグは日時と同じ行。題のまわりで一行ぶん浮く（キーボードが
-       出ると、書く場所が狭い）。 */
+    /* 全画面の一枚（記事を書くときは全画面が使いやすい）。ノートブックは頭の行（‹ の隣）、
+       タグは日時と同じ行。題のまわりで一行ぶん浮く（キーボードが出ると、書く場所が狭い）。 */
     const body = node(html`
       <div class="note-edit">
         <nav class="note-path js-path" aria-label="道すじ" hidden></nav>
@@ -1293,9 +1289,9 @@
     const paintHeadT = () => { headT.textContent = titleIn.value.trim(); };
     paintHeadT();
     /* 送る器（紙の本体）。欄の高さを測り直すあいだ、送った位置を持っておく
-       ——測るために欄を一瞬 0 にすると、器の中身が縮んで送りが頭へ戻されて
-       いた（打つたび・道具を押すたびに一番上へ飛び、iOS がカーソルを
-       見えるぎりぎり＝キーボードの際へ送り直していた。2026年10月7日、iPhone）。 */
+       ——測るために欄を一瞬 0 にすると、器の中身が縮んで送りが頭へ戻される
+       （打つたび・道具を押すたびに一番上へ飛び、iOS がカーソルを
+       見えるぎりぎり＝キーボードの際へ送り直す）。 */
     const scroller = () => (h ? h.el.querySelector(".sheet-body") : null);
     /* 「一番下へ」を出すか見直す（紙を組んだあとで中身が入る）。 */
     let paintEnd = () => {};
@@ -1305,15 +1301,14 @@
       fn();
       if (sc && sc.scrollTop !== top) sc.scrollTop = top;
     };
-    /* 題は折り返して全部見せます（長い本の題が右で切れて読めなかった。
-       2026年10月1日、iPhone）。改行は持たない一行なので、貼った改行は空白に。 */
+    /* 題は折り返して全部見せます（長い本の題が右で切れないように）。改行は持たない一行なので、
+       貼った改行は空白に。 */
     const growTitle = () => U.fitFields || keepScroll(() => {
       titleIn.style.height = "0";
       titleIn.style.height = `${titleIn.scrollHeight}px`;
     });
 
-    /* ---- 書いているあいだの色付け（10月7日、利用者「編集中も太字が反映されないと
-       分からない」） ----
+    /* ---- 書いているあいだの色付け（編集中も太字を見せる） ----
 
        欄（textarea）は字に色も太さも付けられない。欄の字は透かし、同じ字を同じ位置に
        並べた写し（.note-hl、KN.noteFormat.ink）を重ねる。打つ・変換・選ぶ・取り消すは
@@ -1651,7 +1646,7 @@
       }
       const ln = e.target.closest("[data-at]");
       /* カーソルは押した字に（行の終わりにすると、長い段落では何行も下へ
-         飛んでいた。2026年10月12日）。字が取れなければ行の終わり。 */
+         飛ぶ）。字が取れなければ行の終わり。 */
       const hit = ln ? pointIn(ln, e.clientX, e.clientY) : null;
       const start = ln ? Number(ln.dataset.at) : 0;
       const at = hit ? start + F.sourceAt(textIn.value.slice(start, Number(ln.dataset.end)), hit.k)
@@ -1675,17 +1670,15 @@
       afterKeyboard(showCaret);
     });
 
-    /* ---- カーソルの行を見せる（段4.2・10月7日） ----
+    /* ---- カーソルの行を見せる ----
 
        紙の送りを ui.js の「欄を真ん中へ」に任せない（data-own-scroll）。
        本文の欄は中身ぶん伸びるので、いつも「見えきっていない」と読まれ、
-       欄の真ん中が画面の真ん中へ来る——打ち始めると題ごと上へ飛んでいた
-       （2026年10月1日、iPhone）。動かすのは、隠れたぶんだけ。底は道具の帯の
-       上端（帯は中身の上に浮いている）。どの行で打っていても、カーソルの
-       行の下に一行ぶんの余白を残す——iOS に任せると、帯を知らないので
-       行はキーボードの際（帯の裏）に寄り、読めなかった（10月7日）。
-       カーソルは欄の中で測る（caretBox）ので、欄の底を見せようとして題ごと
-       送ることはない（段4.2のあと）。 */
+       欄の真ん中が画面の真ん中へ来る——打ち始めると題ごと上へ飛ぶ。動かすのは、隠れたぶんだけ。
+       底は道具の帯の上端（帯は中身の上に浮いている）。どの行で打っていても、
+       カーソルの行の下に一行ぶんの余白を残す——iOS に任せると、
+       帯を知らないので行はキーボードの際（帯の裏）に寄り、読めない。
+       カーソルは欄の中で測る（caretBox）ので、欄の底を見せようとして題ごと送ることはない。 */
     const showCaret = () => {
       const sc = scroller();
       if (!sc || !writing || !inEd()) return;
@@ -1923,8 +1916,8 @@
 
        本文に居るあいだだけ出ます。押しても欄からカーソルを奪わないよう、
        押し始めの既定を止めます（キーボードが下がらない）。的は 40px 以上で、
-       入らなければ横へ送る（意3 ⑤。順は同じ）。キーボードを閉じる口は置かない（iOS の
-       キーボードの上の ✓ が閉じる。2026年10月1日、利用者）。 */
+       入らなければ横へ送る（順は同じ）。キーボードを閉じる口は置かない（iOS の
+       キーボードの上の ✓ が閉じる）。 */
     const TOOLS = [
       { k: "undo", ico: "undo", label: "取り消す", run: () => hist.undo() },
       { k: "redo", ico: "redo", label: "やり直す", run: () => hist.redo() },
@@ -2299,7 +2292,7 @@
 
     /* 見出しが三つ以上あるノートだけ、「⋯」の小窓に見出しの並びを足す（R32）。押すと整えた
        姿に戻し、送る器（紙の本体 .sheet-body）をその見出しまで送る。本文は読むだけ。 */
-    /* 広い画面だけ：紙を画面いっぱいに（2026年10月21日、利用者「パソコンで最大化できない？」）。端末ごとに覚える。 */
+    /* 広い画面だけ：紙を画面いっぱいに。端末ごとに覚える。 */
     /* 見たまま ⇄ 印（端末ごと）。見たままに戻すのは、開いて戻して一字も違わないノートでだけ出す。 */
     const markItem = () => {
       if (!live) return [];
@@ -2369,9 +2362,9 @@
           return (at && at.querySelector(`${o.back || ".notes-list .note-row"}[data-id="${CSS.escape(note.id)}"]`)) || null;
         },
       },
-      /* V19：一番上まで送ってあれば、中身を下へ引いても閉じる。書いているあいだは
-         取らない（キーボードを出して打っている途中に、上へ戻そうと引いた指で
-         紙ごと閉じていた。10月7日）。 */
+      /* 一番上まで送ってあれば、中身を下へ引いても閉じる。
+         書いているあいだは取らない（キーボードを出して打っている途中に、
+         上へ戻そうと引いた指で紙ごと閉じるので）。 */
       pull: () => !writing,
       onClose: finish,
     });
@@ -2416,7 +2409,7 @@
     h.el.querySelector(".sheet-head").append(moreBtn);
     closeBtn.after(mid);
     h.el.append(tools, tocEl);
-    /* 右下の薄い「一番下へ」（2026年10月26日、利用者）。下にまだ半画面より多く残っているときだけ。
+    /* 右下の薄い「一番下へ」。下にまだ半画面より多く残っているときだけ。
        押しても欄から出ない（帯と同じ keep）。着き方は上へと同じ緩め（app.js の glideToTop）。 */
     const toEnd = node(html`<button type="button" class="note-to-end" aria-label="一番下へ" tabindex="-1">${icon("chevron-down")}</button>`);
     toEnd.addEventListener("pointerdown", keep);
@@ -2469,7 +2462,7 @@
       h.el.classList.add("is-writing");
       if (!lv) grow();
       paintTools();
-      /* ＋からは先にノートブックを選ぶ（2026年10月15日、利用者が改めた）。選んだ押しのまま本文へ。 */
+      /* ＋からは先にノートブックを選ぶ。選んだ押しのまま本文へ。 */
       /* 試験の台本は sessionStorage の kn-book-first=off で今までどおり本文から（tests/lib.js）。 */
       let skip = false;
       try { skip = sessionStorage.getItem("kn-book-first") === "off"; } catch (_) {}
@@ -2532,17 +2525,16 @@
     h.el.setAttribute("aria-label", "画像");
   }
 
-  /* 「⋯」とタグ・ノートブック・作った日の小窓は KN.ui.popMenu / popOver（2026年10月2日に
-     やることの詳細の紙と共用にした）。 */
+  /* 「⋯」とタグ・ノートブック・作った日の小窓は KN.ui.popMenu /
+     popOver（やることの詳細の紙と共用）。 */
   const popMenu = (anchor, items) => KN.ui.popMenu(anchor, items);
   const popOver = (anchor, o) => KN.ui.popOver(anchor, o);
 
-  /* ---------------- タグ・ノートブックを選ぶ小窓（段3、段4.1で紙から小窓へ） ----------------
+  /* ---------------- タグ・ノートブックを選ぶ小窓 ----------------
 
      どちらも、いま使われている名前をチップで並べ、下の欄で新しい名前を
      足します。欄に打ったまま閉じても、その名前は付きます（打った字が
-     消えたように見せないため）。出るのは押した口のすぐ下（「⋯」と同じ。
-     2026年10月1日、iPhone で「シートでなく、そこにポンと出てほしい」）。 */
+     消えたように見せないため）。出るのは押した口のすぐ下（「⋯」と同じ。シートにしない）。 */
   function nameField(placeholder) {
     return node(html`
       <input class="input note-name-in js-new" placeholder="${placeholder}" aria-label="${placeholder}"

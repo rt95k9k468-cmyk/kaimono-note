@@ -602,9 +602,9 @@
     h = KN.ui.sheet({ title: "取り込む", content: body });
   }
 
-  /* ---------------- 受け口 inbox-notes/（F7 の N2。notes.md「F7 後半」） ----------------
+  /* ---------------- 受け口 inbox-notes/（notes.md「F7 後半」） ----------------
      Dropbox の inbox-notes/ に置いた .md・.txt・PDF を、開いたときノートへ。取り込むのは控えを送る一台だけ（二台で二度
-     取り込まない）。中継所は通さない。取り込んだ元のファイルは imports/<日>/ へ移す（消さない。11月12日、利用者）。
+     取り込まない）。中継所は通さない。取り込んだ元のファイルは imports/<日>/ へ移す（消さない）。
      `key` は `inbox:<content_hash>`——移せなかったものは次に開いたとき移すだけ（二度取り込まない）。 */
   const INBOX_DIR = "/inbox-notes";
   const INBOX_EXT = /\.(md|markdown|txt|pdf)$/i;

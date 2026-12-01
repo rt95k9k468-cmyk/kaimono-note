@@ -52,6 +52,14 @@ const { open, checker } = require("./lib");
   c.check("回さずに閉じれば変わらない", await page.evaluate((i) => new Date(KN.store.getTodo(i).doneAt).getMinutes() === 30, id));
   c.check("詳細の紙は開かない", !(await page.$(".sheet")));
 
+  /* 日付なしの用事も、済ませた日の「済ませたもの」に出る（due が無い） */
+  const nd = await page.evaluate(() => { const t = KN.store.addTodo({ title: "日付なし" }); return t.id; });
+  await page.evaluate((i) => KN.store.toggleTodo(i), nd);
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(600);
+  c.check("日付なしを済ませたら一覧に出る", await page.locator(`#screen-todo .tl-done-row[data-todo-id="${nd}"]`).count() > 0);
+
   /* 食事の枠 */
   await page.evaluate(() => {
     const y = KN.util.shiftDay(KN.util.todayKey(), -1);

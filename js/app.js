@@ -36,13 +36,13 @@
      各タブの右上の歯車へ戻して、席は daily に譲ります。 */
   const TABS = [
     { id: "archive", label: "archive", icon: "book" },   // 席の名前（構4c・shots/vision/README.md 5節）：字と読み上げだけ。id・鍵は変えない
-    /* **ノートは五つめの席**（2026年10月11日まで daily の紙の裏。docs/notes.md）。
-       裏へ回る一手が、毎日書くものには重かったので。 */
+    /* **ノートは五つめの席**（docs/notes.md）。daily の紙の裏へ回る一手は、
+       毎日書くものには重いので。 */
     { id: "notes", label: "notes", icon: "notes" },
     { id: "todo", label: "daily", icon: "checklist" },
     /* **価格はタブではありません。** 買うものの紙の後ろに敷いてある一枚で、
        そこへは、買うものに居るところでこの席を押して、紙を下げて行きます
-       （2026年9月28日まで掴み手を引いていた。いまの掴み手は暦のもの）。だから帯には席を持たず、価格を見て
+       （掴み手は暦のもの）。だから帯には席を持たず、価格を見て
        いるあいだも帯が言うのは「買うもの」——いま居るのは買うもののタブで、
        その紙を下げているだけなので。`holds` は「この席が受け持つ画面」。 */
     { id: "list", holds: ["prices"], label: "shopping", icon: "cart" },
@@ -82,7 +82,7 @@
   const HOME_OF_DRAWER = "list";
 
   /* 立ち上げたときは tasks を出します。daily は鍵（js/lock.js）がかかるので、
-     daily から始めると、開くたびに Face ID が出てしまうため（2026年10月3日）。
+     daily から始めると、開くたびに Face ID が出てしまうため。
      daily は帯の一つめのまま、左端の席を押せば開きます。 */
   const HOME = "todo";
 
@@ -309,15 +309,13 @@
           <span class="tab-label"></span>
         </button>
       `);
-      /* 価格を見ているところで「買うもの」を押したら、**紙を戻します**
-         ——差し替えるのではなく。あの二つは重なった二枚なので、行き来は
-         紙の動きで見えていないと、どちらが前に居るのか分からなくなります。
+      /* 価格を見ているところで「買うもの」を押したら、**紙を戻します**——差し替えるのではなく。
+         あの二つは重なった二枚なので、行き来は紙の動きで見えていないと、
+         どちらが前に居るのか分からなくなります。
 
-         **買うものを見ているところで押したら、紙を下げて価格へ**
-         （2026年9月28日から）。前は掴み手を下へ引くのが価格への道でしたが、
-         掴み手はほかのタブと同じく暦を開くものになったので、価格への入口は
-         この席が受け持ちます。動きは引いたときと同じ——紙が下がって後ろの
-         地が出ます。戻るのは、もう一度押すか、留まった頭を上へ引くか。 */
+         **買うものを見ているところで押したら、紙を下げて価格へ**。
+         掴み手はほかのタブと同じく暦を開くものなので、価格への入口はこの席が受け持ちます。
+         動きは紙が下がって後ろの地が出ます。戻るのは、もう一度押すか、留まった頭を上へ引くか。 */
       btn.addEventListener("click", () => {
         if (t.holds && t.holds.indexOf(active) >= 0) faceTo(0, t.id);
         else if (t.holds && active === t.id) faceTo(1, t.id);
@@ -423,7 +421,7 @@
   }
 
   /* 席の幅が変わったら、いま居る席の印（レンズ）を置きなおす（回転・キーボード）。帯・＋・一言は塗った面なので、
-     後ろの明るさも鏡面の光も見張らない（2026年11月10日、docs/redesign.md 2節。前は送るたびに帯の裏を読んでいた）。 */
+     後ろの明るさも鏡面の光も見張らない（docs/redesign.md 2節。送るたびに帯の裏を読むと重い）。 */
   function watchGlass() {
     window.addEventListener("resize", () => { if (KN.tabLens) KN.tabLens.sync(); });
   }
@@ -770,8 +768,8 @@
     const from = active;
     if (from !== id && KN.ui.closePops) KN.ui.closePops();
     active = id;
-    /* いまの画面を根に（下の帯の幕・ノートの左の木。CSS の `:has(#screen-….is-active)` をやめた——画面の中で
-       何かが出入りするたびに入れ物ごと見直しが掛かり、席を移る一拍が重くなっていた。2026年10月24日）。 */
+    /* いまの画面を根に（下の帯の幕・ノートの左の木）。CSS の `:has(#screen-….is-active)`
+       は使わない——画面の中で何かが出入りするたびに入れ物ごと見直しが掛かり、席を移る一拍が重くなる。 */
     document.documentElement.dataset.screen = id;
     /* 設定は帯ごと覆う一枚。下に敷かれた帯のボタンに、Tab も読み上げも止めない（B3）。 */
     const headEl = document.getElementById("head");
@@ -1291,9 +1289,9 @@
   /* The one pixel the document is given, and where it rests. */
   const TOP_TAP_PARK = 1;
   const topTapOn = () => document.documentElement.classList.contains("has-top-tap");
-  /* 紙を閉じた直後は（閉じる拍にキーボードも下りる）、窓が 0 へ戻るのを上のきわの
-     一押しと読みません（iPhone でノートを読んで戻ると一覧が頭へ送られた。
-     2026年10月11日、利用者）。 */
+  /* 紙を閉じた直後は（閉じる拍にキーボードも下りる）、
+     窓が 0 へ戻るのを上のきわの一押しと読みません（読むと、
+     iPhone でノートを読んで戻ったとき一覧が頭へ送られる）。 */
   let topTapHushUntil = 0;
   KN.app.hushTopTap = () => { topTapHushUntil = performance.now() + 1200; };
 
@@ -1333,10 +1331,9 @@
 
   const isGliding = () => performance.now() < gliding;
   KN.app.isGliding = isGliding;
-  /* 上のきわ・題を押して上へ（2026年10月4日、利用者「スピードダウンしたりふわっと
-     しないとダサい」「最後の最後をもう少し遅く」。跳ね返りは試して外した）。遠いほど
-     少し長く（道のりの対数）、出だしは速く、着く前に大きく緩めて、ふわっと止まる
-     （6乗の ease-out）。長さのつまみは `--m-to-top`。 */
+  /* 上のきわ・題を押して上へ。遠いほど少し長く（道のりの対数）、出だしは速く、
+     着く前に大きく緩めて、ふわっと止まる（6乗の ease-out。跳ね返りは付けない）。
+     長さのつまみは `--m-to-top`。 */
   const glideToTop = (el) => {
     if (!el || el.scrollTop < 1) return;
     if (KN.motion && KN.motion.still()) { el.scrollTop = 0; return; }
@@ -1396,8 +1393,8 @@
     document.addEventListener("touchstart", down, { capture: true, passive: true });
     document.addEventListener("touchend", up, { capture: true, passive: true });
 
-    /* 回すと iOS は文書を 0 へ戻す——上のきわの一押しと読むと、読んでいた紙が頭へ送られた
-       （2026年10月26日、利用者「ノートで横にすると一番上へ」）。幅が変わった拍のあとは聞かない。
+    /* 回すと iOS は文書を 0 へ戻す——上のきわの一押しと読むと、読んでいた紙が頭へ送られる。
+       幅が変わった拍のあとは聞かない。
        scroll が resize より先に来ることもあるので、ここでも幅を見る。 */
     let seenW = window.innerWidth;
     const turned = () => {
@@ -1411,7 +1408,7 @@
       if (window.scrollY !== 0) return;
       if (turned()) { setTimeout(park, 250); return; }
       const quiet = !touching && !isGliding() && performance.now() > topTapHushUntil && !(KN.reorder && KN.reorder.isActive());
-      /* 紙が開いていれば、いちばん上の紙の本体を送る（長いノートなど。2026年10月4日）。 */
+      /* 紙が開いていれば、いちばん上の紙の本体を送る（長いノートなど）。 */
       const sheets = document.querySelectorAll(".sheet.is-open");
       const top = sheets.length ? sheets[sheets.length - 1].querySelector(".sheet-body") : null;
       const el = quiet ? (sheets.length ? top : scrollerOf(activeScreen())) : null;
@@ -1500,19 +1497,16 @@
 
     /* 下に貼るもの（紙・電卓）の**床がどこにあるか**を測る、見えない一点。
 
-       `--kb` は「innerHeight − 可視の高さ」で出していて、iPhone のホーム画面
-       アプリでは 0 でした——あそこでは innerHeight も可視と一緒に縮むので。
-       それで足りていたのは、**`position: fixed` の床も一緒に上がっていた**
-       からです。iOS 26 ではそこが変わり、innerHeight と可視は縮むのに、
-       fixed の床は画面の底に残ります。紙は `bottom: var(--kb)` ＝ 0 の
-       ままキーボードの裏に沈み、見えるのは頭（「食事を書く」）だけで、
-       欄はキーボードと道具棚（∧ ∨ ✓）の下でした（2026年9月27日の画面）。
+       `--kb` を「innerHeight − 可視の高さ」で出すと、
+       iPhone のホーム画面アプリでは 0 になる（innerHeight も可視と一緒に縮む）。
+       iOS 26 では `position: fixed` の床が画面の底に残るので、
+       紙は `bottom: var(--kb)` ＝ 0 のままキーボードの裏に沈み、欄がキーボードと道具棚（∧ ∨ ✓）
+       の下に隠れる。
 
-       だから数で推さず、**床そのものを測ります**。fixed で bottom:0 に置いた
-       高さ0の点の上端が床、可視の下端（offsetTop + height）がキーボードの
-       上端。その差が、紙を持ち上げる量です。床も一緒に上がる端末では差が
-       0 になるので、前と同じ答えに落ちます。`.app` の中には置かないこと
-       （transform を持つ祖先があると、fixed の基準がそちらへ移ります）。 */
+       だから数で推さず、**床そのものを測ります**。fixed で bottom:0 に置いた高さ0の点の上端が床、
+       可視の下端（offsetTop + height）がキーボードの上端。その差が、紙を持ち上げる量です。
+       床も一緒に上がる端末では差が 0 になる。`.app` の中には置かないこと（transform
+       を持つ祖先があると、fixed の基準がそちらへ移ります）。 */
     const floor = document.createElement("i");
     floor.setAttribute("aria-hidden", "true");
     floor.style.cssText = "position:fixed;left:0;bottom:0;width:0;height:0;"

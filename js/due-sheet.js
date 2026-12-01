@@ -1,4 +1,4 @@
-/* 通知を押したら、その用事が開く（R3・2026年9月28日）。
+/* 通知を押したら、その用事が開く。
 
    時刻の通知（notify.js の tick()・sw.js の push）は、`data.due` にその時刻の
    用事の id を持っています。押すと sw.js の notificationclick が `#due=id,id`

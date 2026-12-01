@@ -27,7 +27,7 @@
    **犬と猫は「顔」を採りました。** 全身の座り姿（Fluent）のほうが core は
    高い（0.54／0.58 対 0.35／0.59）のですが、**犬と猫の距離は顔のほうが離れます**
    （0.30超 対 0.211）。垂れ耳と立ち耳は輪郭そのものの違いで、四つ足の座り姿は
-   どちらも「丸い塊＋尻尾」になるからです。目では逆に見えたので、測って直しました。
+   どちらも「丸い塊＋尻尾」になるからです（目では逆に見える）。
 
    器（viewBox）は `-8 -8 272 272`、長辺216・中心128,128。
    `icons-todo.js` / `icons-food.js` と同じ器です——並べたときに大きさが揃うように。
@@ -40,14 +40,14 @@
    ・MingCute Fill（Apache 2.0）
    ・Phosphor Fill（MIT）
    ・Pinhead Map Icons（CC0）
-   ・Remix Icon Fill（Remix Icon License v1.0。2026年1月に Apache 2.0 から変わった。
+   ・Remix Icon Fill（Remix Icon License v1.0。
      アプリの部品としてだけ使う——単体で配らない・印やロゴにしない。docs/materials.md 3-1）
    ・Tabler Filled（MIT）
    ・IconOven（MIT・© 2026 Appic Marketing LLC）— 線の絵を面に直して3枚
 
    まな板・ティッシュ・らっぷは、面のセットに無かった（まな板は包丁だけ、
    ラップは筒＝といれっとぺーぱーと同じ輪郭、Pinhead の `tissue` は体の組織）。
-   描き起こしていたのを、線のセット IconOven の絵を面に直して差し替えた
+   線のセット IconOven の絵を面に直した
    （docs/materials.md 3-1）。洗濯洗剤・ごみ袋・歯ぶらしは Pinhead（CC0）。
 
    `icons-food.js` と同じ文法（256の升目・絵は24〜232・面だけ・細部は evenodd で

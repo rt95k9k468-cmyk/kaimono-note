@@ -88,7 +88,7 @@
     });
     const names = [...groups.keys()].sort((a, b) => a.localeCompare(b, "ja"));
     /* o.into（取り込みの紙で名前を入れたとき）：冊「Evernote」でなく archive の一番上の入れ物「名前」の中へ
-       （archive › 名前 › 元の冊 › ノート。10月29日、利用者：別のアカウントを「Evernote旧」に）。 */
+       （archive › 名前 › 元の冊 › ノート。別のアカウントを分けて置く）。 */
     const into = o.batch && o.into ? oneLine(o.into) : "";
     const EVB = into ? "archive" : EV;
     let root = null;
@@ -451,7 +451,7 @@
     });
   }
 
-  /* ---------------- 6つに分ける（2026年10月15日、利用者が決めた。docs/notes.md「6つの棚」） ----------------
+  /* ---------------- 6つに分ける（docs/notes.md「6つの棚」） ----------------
      決めた表のとおりに、冊と親を付け替えるだけ（本文・作った日・直した日は動かさない）。Evernote の5冊だけ題に
      「(Evernote)」を足し、reading の中に空の「論文」を一つ作る。元の冊・親・題・並び・前の整理の記録は org に
      （k: "six"）。戻すのは undoPlan。題は字と数だけで引き当てる（絵文字・括弧・空白の違いで外れない）。
@@ -546,7 +546,7 @@
     return p;
   }
 
-  /* 使っていない冊を消す（10月15日、利用者「もう使ってないよね？消して」）。ノートは消さない：残っていたノートは
+  /* 使っていない冊を消す。ノートは消さない：残っていたノートは
      archive の一番上の終わりへ（中ごと）。冊の名前は並び（books）から外す。戻すのは「6つに分けたのを戻す」（同じ k）。 */
   const OLD = ["Notion", "private", PAPERS, EV, "思考・読書"];
   function oldPlan(o) {
@@ -652,7 +652,7 @@
     return h;
   }
 
-  /* 冊なしの問いのノートを thinking へ（11月1日、利用者。docs/thinking.md「考えたことは thinking へ」）。
+  /* 冊なしの問いのノートを thinking へ（docs/thinking.md「考えたことは thinking へ」）。
      対象は冊なし・一番上・頭の行が「？問い」のノート（答える紙・＋問いをつくるの形）。中のノートも一緒に。
      変えるのは冊だけ（本文・日時・並びの欄は動かさない）。前は org（k: "ask"）に →「戻す」は undoPlan。 */
   const THINK = "thinking";

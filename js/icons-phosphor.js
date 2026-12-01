@@ -245,8 +245,8 @@
 
   /* 体重計だけは Phosphor に無い絵です。あるのは天びん（scales）で、それは
      買いもの側の「お店を比べる」と紛れます。そこで線だけのセット IconOven
-     （MIT・© 2026 Appic Marketing LLC）の `weight-scale` を借りています
-     （2026年11月8日まで手描き）。線は 24 升目で 1.5——Phosphor Regular と
+     （MIT・© 2026 Appic Marketing LLC）の `weight-scale` を借りています。
+     線は 24 升目で 1.5——Phosphor Regular と
      同じ太さなので、mode は stroke、太さは CSS が決めます
      （`[data-ico-mode="stroke"]`）。形は「四角い台と、針の窓」。乗るほうの秤です。
      solid は同じ形を面にしたもの（台を塗り、窓を抜き、針を残す）。 */
@@ -260,7 +260,7 @@
   };
   /* 服の層（体重の紙の「服装」の札）も Phosphor に無い（あるのは T シャツ・ズボンだけ）。線だけのセット
      Hugeicons（MIT・© Hugeicons）の stroke-rounded から三枚。線は 24 升目で 1.5——体重計と同じ。
-     下着＝半袖シャツ（手描き）・長袖下着＝long-sleeve-shirt・パジャマ＝jogger-pants（2026年11月26日）。 */
+     下着＝半袖シャツ（手描き）・長袖下着＝long-sleeve-shirt・パジャマ＝jogger-pants。 */
   set["wear-under"] = {
     mode: "stroke", viewBox: "0 0 24 24",
     body: '<path d="M8.5 3L3 6.2l2 4.1l3-1.5V21h8V8.8l3 1.5l2-4.1L15.500 3c-.5 1.400-1.900 2.200-3.500 2.200S9 4.400 8.500 3Z"/>',

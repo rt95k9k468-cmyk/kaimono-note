@@ -1,5 +1,5 @@
 /* =========================================================
-   くらしノート — Dropbox へ自動で送る（2026年9月28日）
+   くらしノート — Dropbox へ自動で送る
 
    端末が壊れた・なくした日のための、端末の外の控えです。自動の控え
    （backup.js）は端末の中にしか無いので、そこは守れません。
@@ -7,7 +7,7 @@
    - 送り先は Dropbox の「アプリ/<アプリ名>」フォルダだけ（App folder の
      権限）。昔の日記の PDF など、ほかのファイルは見えないし触れません。
    - 中身は「バックアップを保存」と同じもの（store.exportJSON）。そのまま
-     「バックアップから復元」で読めます。暗号にはしません（利用者が決めた）。
+     「バックアップから復元」で読めます。暗号にはしません。
    - `kurashi-latest.json` … 送るたびに**上書き**。いつも一つ。
    - `daily/kurashi-YYYY-MM-DD.json` … その日**はじめて**送った中身。
      あとから上書きしません（mode "add"）——その日に何かを消しても、日付の
@@ -45,7 +45,7 @@
   const IMPORT_DIR = "/imports";                  // 取り込んだ元のファイル（note-import.js）
   const PART = 32 * 1024 * 1024;                  // 分けて送る一切れ（一度の upload は 150MB まで）
   const KEEP = 30;
-  const MONTHS = 12;                 // 月の背骨（2026年10月8日、docs/log/data-check.md の案A）
+  const MONTHS = 12;                 // 月の背骨（docs/log/data-check.md の案A）
   const SOON = 2 * 60 * 1000;        // 書き換えてから送るまで（その間の書き換えはまとめて一度）
   const FIRST = 8 * 1000;            // 開いてすぐは起動の邪魔をしない
   const CALL_WAIT = 2 * 60 * 1000;   // 一つの問い合わせを待つ長さ（大きな控えを遅いつながりで送っても足りる長さ）
@@ -70,8 +70,8 @@
   }
 
   /* 設定の写しを大きな保存場所（meta の "dropbox"）にも置きます。iPhone が
-     localStorage だけを落とした日に、ここも一緒に消えてつなぎ直しになったので
-     （2026年10月6日）。localStorage が空で写しがあれば、写しから戻します。 */
+     localStorage だけを落とした日に、ここも一緒に消えてつなぎ直しになるので。
+     localStorage が空で写しがあれば、写しから戻します。 */
   const MIRROR = "dropbox";
   function mirror() {
     if (!KN.idb || !KN.idb.available()) return;
@@ -183,7 +183,7 @@
 
   async function disconnect() {
     const token = cfg.access;
-    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev"]
+    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash"]
       .forEach((k) => { delete cfg[k]; });
     save();
     prepare();
@@ -235,8 +235,8 @@
       } else if (json) {
         headers["Content-Type"] = "application/json";
       }
-      /* 返事が来ないまま待ち続けない（11月1日）：iPhone で閉じた拍に出た問い合わせが戻らないと、送る回が
-         終わらず、あとの送る回が全部その後ろで待って、控えが黙って止まっていた。切れば失敗として覚え、次の回で送る。 */
+      /* 返事が来ないまま待ち続けない：iPhone で閉じた拍に出た問い合わせが戻らないと、送る回が
+         終わらず、あとの送る回が全部その後ろで待って、控えが黙って止まる。切れば失敗として覚え、次の回で送る。 */
       const ctl = typeof AbortController === "function" ? new AbortController() : null;
       const cut = ctl ? setTimeout(() => ctl.abort(), CALL_WAIT) : 0;
       let res;
@@ -267,7 +267,9 @@
       arg: { path, mode, autorename: false, mute: true },
       body: new Blob([text], { type: "application/octet-stream" }),
     });
-    if (r.res.ok) { lastRev = (r.body && r.body.rev) || ""; return "ok"; }
+    /* 版を覚えるのは最新だけ：開いた拍に glance.json などと同時に送ると、あとから戻った
+       ほかの版で上書きされ、次の update が断られて黙って降りる。 */
+    if (r.res.ok) { if (path === LATEST) lastRev = (r.body && r.body.rev) || ""; return "ok"; }
     /* 日付の控えがもう在る（同じ日にほかの端末・前の版が置いた）。上書き
        しないのが決まりなので、それでよい。 */
     if (mode === "add" && r.res.status === 409 && /conflict/.test(summary(r))) return "exists";
@@ -330,6 +332,16 @@
     return b64url(new Uint8Array(d));
   }
 
+  /** Dropbox の content_hash（4MiB ごとの SHA-256 を並べた SHA-256・16進）。置き場の中身が自分の送ったものか見る。 */
+  async function dbxHash(text) {
+    if (!(window.crypto && crypto.subtle)) return "";
+    const bytes = new TextEncoder().encode(text), B = 4194304, parts = [];
+    for (let i = 0; i < bytes.length; i += B) parts.push(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes.subarray(i, i + B))));
+    const all = new Uint8Array(parts.length * 32);
+    parts.forEach((p, i) => all.set(p, i * 32));
+    return [...new Uint8Array(await crypto.subtle.digest("SHA-256", all))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
   /* 指紋用の書き出し。キーを並べてから——reconcile() は開くたびに欄を決まった順に
      並べ直すので、そのままだと同じ中身でも「変わった」と数えて送り直してしまう。 */
   function canon(v) {
@@ -365,9 +377,19 @@
     if (cfg.sender === true || cfg.sender === false) return cfg.sender;
     if (cfg.lastAt) { cfg.sender = true; save(); return true; }
     const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
+    if (m.res.ok && ownCopy(m.body, cfg.tryHash)) { cfg.sender = true; save(); return true; }
     if (m.res.ok) { cfg.sender = false; save(); return false; }
     if (/not_found/.test(summary(m))) return "first";
     throw new Error(summary(m));
+  }
+
+  /* 置き場の最新が、この端末が前に送ろうとした中身そのものか（届いたのに返事が戻らなかった）。
+     iPhone は閉じた拍の送りの返事を失い、CALL_WAIT でも切る——覚えた版が古いまま次の update が断られ、
+     ほかの端末が置いたと見て黙って降りる。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。 */
+  function ownCopy(meta, hash) {
+    if (!hash || !meta || meta.content_hash !== hash || !meta.rev) return false;
+    cfg.latestRev = meta.rev;
+    return true;
   }
 
   /** 送る役を降りる（ほかの端末が kurashi-latest.json を置いた）。 */
@@ -382,6 +404,13 @@
 
   /** 送る役として kurashi-latest.json を置く。ほかの端末が置いていたら false。 */
   async function putLatest(text, first) {
+    /* 覚えるのはこの一欄だけ（save() で丸ごと書くと、同じ端末のほかの窓が進めた版を古い版で潰し、siblingRev が効かない）。 */
+    const prev = read().tryHash || cfg.tryHash;
+    cfg.tryHash = await dbxHash(text);
+    try {
+      const v = read();
+      if (v.refresh) { v.tryHash = cfg.tryHash; localStorage.setItem(KEY, JSON.stringify(v)); }
+    } catch (err) { /* 覚えられなければ、返事を失った日は前と同じく降りる */ }
     for (let i = 0; i < 2; i++) {
       const tried = cfg.latestRev;
       const mode = first ? "add" : tried ? { ".tag": "update", update: tried } : "overwrite";
@@ -398,7 +427,11 @@
         save();
         return true;
       }
-      if (!siblingRev(tried)) return false;
+      if (!siblingRev(tried)) {
+        const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
+        if (!(m.res.ok && m.body.rev !== tried && ownCopy(m.body, prev))) return false;
+        save();
+      }
       first = false;
     }
     return false;
@@ -501,7 +534,7 @@
     const at = new Date().toISOString();
     const text = store.exportJSON(at, extra);
     try {
-      /* 中身が同じでも日が変われば置き直す（11月1日）：写しの端末は置いた時刻で古さを見るので、iPhone が
+      /* 中身が同じでも日が変われば置き直す：写しの端末は置いた時刻で古さを見るので、iPhone が
          動いていることが毎日届く。置くのは覚えた版への update なので、ほかの端末が置いていれば前と同じく降りる。 */
       const ok = await putLatest(text, mine === "first");
       if (!ok) { await sendImages(); return stepDown(); }
@@ -552,10 +585,9 @@
     }
   }
 
-  /* ---- Dropbox の控えから戻す（B2、2026年10月6日） ----
+  /* ---- Dropbox の控えから戻す ----
 
-     端末ごと失った日のために。前はファイル App で Dropbox から落としてきて
-     「バックアップから復元」でした。読むのは送るときと同じ二つの名前の形だけ。 */
+     端末ごと失った日のために。読むのは送るときと同じ二つの名前の形だけ。 */
 
   /** 戻せる控え。最新（`latest: true`）が先、あとは日付の新しい順に
       `{ path, day, at, size }`。 */
@@ -767,8 +799,8 @@
       sender: cfg.sender !== false,
       /* 控えを送る役と決まった（主の一台。写しの端末の受け箱を取りこむ。js/desk-inbox.js） */
       main: cfg.sender === true,
-      /* 前は送っていたのに、役を降りた（ほかの端末が kurashi-latest.json を置いた）。stepDown は error を消すので、
-         降りたことは黙って残る——設定の頭に知らせる（settings-backup.js の senderAlert。11月27日・iPhone）。 */
+      /* 送っていたのに、役を降りた（ほかの端末が kurashi-latest.json を置いた）。stepDown は error を消すので、
+         降りたことは黙って残る——設定の頭に知らせる（settings-backup.js の senderAlert）。 */
       stepped: connected() && !!cfg.lastAt && cfg.sender === false && !store.replica(),
       error: cfg.error || "",
       errorAt: cfg.errorAt || "",

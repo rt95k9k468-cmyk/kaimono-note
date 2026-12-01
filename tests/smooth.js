@@ -392,6 +392,96 @@ const t = checker("smooth");
   await page.emulateMedia({ reducedMotion: null });
   t.check("定まる：動きを減らす設定では写しを出さない（終わりの姿だけ）", calm.card && !calm.seen && calm.row, JSON.stringify(calm));
 
+  /* ---- めくる（構7②・docs/motion.md の辞書）：日を送ると、枠から離れた紙ほど小さく薄く。指のあいだは指のまま、
+     離せば track と同じ長さ・曲線で（scale と opacity だけ）。着けば素の一枚。指は合成の PointerEvent ---- */
+  const turn = (dir, drag) => page.evaluate(async ({ dir, drag }) => {
+    const scr = document.getElementById("screen-todo");
+    const track = scr.querySelector(".day-track"), sheet = scr.querySelector(".tl-sheet");
+    const center = track.firstElementChild;
+    const look = (el) => el ? { o: +(+getComputedStyle(el).opacity).toFixed(3), s: getComputedStyle(el).scale } : null;
+    const next = (k) => k[k.indexOf(center) + dir];
+    let held = null;
+    if (drag) {
+      const r = track.getBoundingClientRect(), x0 = r.left + r.width / 2;
+      const at = { pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, clientY: r.top + 40 };
+      sheet.dispatchEvent(new PointerEvent("pointerdown", { ...at, clientX: x0, button: 0 }));
+      for (let i = 1; i <= 6; i++) sheet.dispatchEvent(new PointerEvent("pointermove", { ...at, clientX: x0 - dir * 20 * i }));
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      held = { out: look(center), in: look(next([...track.children])) };
+      sheet.dispatchEvent(new PointerEvent("pointerup", { ...at, clientX: x0 - dir * 120 }));
+    } else if (!KN.daySwipe.flipIn(scr, dir)) return { flipped: false };
+    const kids = [...track.children], arrive = next(kids);
+    const runs = kids.flatMap((k) => k.getAnimations());
+    const props = [...new Set(runs.map((a) => a.transitionProperty || "?"))].sort().join(",");
+    const ride = track.getAnimations()[0];
+    let mid = null;
+    if (ride && runs.length) {
+      const half = ride.effect.getComputedTiming().duration / 2;
+      [ride, ...runs].forEach((a) => { a.currentTime = half; });
+      mid = { out: look(center), in: look(arrive) };
+    }
+    await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-swipe") * 1.6 + 300));
+    const kept = track.firstElementChild;
+    return { flipped: true, held, props, mid, n: track.children.length, landed: kept === arrive, end: look(kept),
+      left: ["scale", "opacity", "transition", "transformOrigin"].filter((p) => kept.style[p]).join(",") };
+  }, { dir, drag });
+  const deep = (v) => v && v.o > 0.3 && v.o < 1 && v.s !== "none" && +v.s < 1;
+  const flat = (r) => r.n === 1 && r.landed && r.end.o === 1 && r.end.s === "none" && !r.left;
+  const fwd = await turn(1, false);
+  t.check("めくる：送ると、出る紙も入る紙も途中は小さく薄い（scale と opacity だけが滑る）",
+    fwd.flipped && fwd.props === "opacity,scale" && deep(fwd.mid && fwd.mid.out) && deep(fwd.mid && fwd.mid.in), JSON.stringify(fwd));
+  t.check("めくる：着けば素の一枚（形も薄さも残らない）", fwd.flipped && flat(fwd), JSON.stringify(fwd));
+  const bk = await turn(-1, true);
+  t.check("めくる：指のあいだは離れたぶんだけ（入る紙のほうが遠くて薄い）",
+    !!bk.held && deep(bk.held.out) && deep(bk.held.in) && bk.held.in.o < bk.held.out.o, JSON.stringify(bk.held));
+  t.check("めくる：指を離せば同じ滑りで着き、素の一枚", bk.flipped && bk.props === "opacity,scale" && flat(bk), JSON.stringify(bk));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const calmA = await turn(1, true), calmB = await turn(-1, false);
+  await page.emulateMedia({ reducedMotion: null });
+  t.check("めくる：動きを減らす設定では小さくも薄くもしない（終わりの姿だけ）",
+    calmA.held && calmA.held.out.o === 1 && calmA.held.in.o === 1 && calmA.held.in.s === "none" && !calmA.props && flat(calmA) && !calmB.props && flat(calmB),
+    JSON.stringify([calmA, calmB]));
+
+  /* ---- ぱらぱら（構7③・docs/motion.md の辞書）：どこかの一日を押すと、紙が二枚払われて、行き先の頁が小さく薄くから着く。
+     過ぎた日へは右へ払う。終われば印も紙も残らない（席を戻ったとき二度めくれない） ---- */
+  const riffle = () => page.evaluate(async () => {
+    KN.app.showScreen("archive");
+    KN.screens.archive.goDay(KN.util.todayKey());
+    await new Promise((ok) => setTimeout(ok, 900));
+    const b = document.querySelector("#screen-archive .arc-any");
+    if (!b) return { any: false };
+    b.click();
+    const car = document.querySelector("#screen-archive .day-car"), slide = car.querySelector(".day-slide");
+    const ours = () => car.getAnimations({ subtree: true }).filter((a) => /^kn-riffle/.test(a.animationName || ""));
+    const runs = ours();
+    const keys = [...new Set(runs.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k))))]
+      .filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k)).sort().join(",");
+    const land = runs.find((a) => a.effect.target === slide && !a.effect.pseudoElement);
+    const top = runs.find((a) => a.effect.target === car && a.effect.pseudoElement === "::after");
+    let mid = null;
+    if (land && top) {
+      runs.forEach((a) => { a.currentTime = top.effect.getComputedTiming().duration / 2; });
+      const cs = getComputedStyle(slide);
+      mid = { o: +(+cs.opacity).toFixed(3), s: cs.scale, x: new DOMMatrix(getComputedStyle(car, "::after").transform).m41 };
+    }
+    await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-swipe") * 3 + 400));
+    const cs = getComputedStyle(slide);
+    return { any: true, leaves: runs.filter((a) => a.effect.pseudoElement).length, keys, mid, mark: car.dataset.riffle || "",
+      left: ours().length, end: { o: +cs.opacity, s: cs.scale }, after: getComputedStyle(car, "::after").content,
+      went: !document.querySelector(`#screen-archive .day-slide.is-front:not(.is-past)`) };
+  });
+  const rf = await riffle();
+  t.check("ぱらぱら：押すと紙が二枚払われ（過ぎた日へは右へ）、行き先の頁は小さく薄くから着く（transform・scale・opacity だけ）",
+    rf.any && rf.leaves === 2 && /^(opacity|scale|transform)(,(opacity|scale|transform))*$/.test(rf.keys)
+    && !!rf.mid && rf.mid.o < 1 && rf.mid.s !== "none" && +rf.mid.s < 1 && rf.mid.x > 0, JSON.stringify(rf));
+  t.check("ぱらぱら：終われば印も紙も残らず、素の一枚（行き先は過ぎた日）",
+    rf.any && rf.went && !rf.mark && !rf.left && rf.end.o === 1 && rf.end.s === "none" && rf.after === "none", JSON.stringify(rf));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const rfCalm = await riffle();
+  await page.emulateMedia({ reducedMotion: null });
+  t.check("ぱらぱら：動きを減らす設定では払わない（終わりの姿だけ）",
+    rfCalm.any && rfCalm.went && rfCalm.leaves === 0 && !rfCalm.mid && !rfCalm.mark, JSON.stringify(rfCalm));
+
   t.check("エラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
   t.done();

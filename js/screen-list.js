@@ -797,8 +797,8 @@
       const entries = groups.get(cat.id);
       if (!entries || !entries.length) return;
 
-      /* 棚ごとに一枚のカード、頭に棚の名前（Apple リマインダーの組。2026年10月8日、利用者が
-         見比べの画像で選んだ・docs/shopping.md）。組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
+      /* 棚ごとに一枚のカード、頭に棚の名前（Apple リマインダーの組。docs/shopping.md）。
+         組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
         <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
           <h3 class="shelf-head"><span class="chip-dot"></span>${cat.name}<span class="shelf-n">${entries.length}</span></h3>
@@ -834,8 +834,8 @@
           const slots = [];
           s.items.forEach((it, i) => { if (inGroup.has(it.id)) slots.push(i); });
           const byId = new Map(s.items.map((it) => [it.id, it]));
-          /* 持っているあいだに一覧が変わった（ほかの窓が書いた・消えた行）なら書かない。前は数が食い違うと、
-             行が一つ消えて空（undefined）が入り、次の描き直しと読み込みで落ちた（2026年11月26日の点検）。 */
+          /* 持っているあいだに一覧が変わった（ほかの窓が書いた・消えた行）なら書かない。数が食い違うと、
+             行が一つ消えて空（undefined）が入り、次の描き直しと読み込みで落ちる。 */
           const want = ids.filter((id) => byId.has(id));
           if (want.length !== slots.length) return;
           want.forEach((id, k) => { s.items[slots[k]] = byId.get(id); });
@@ -915,8 +915,8 @@
         ${vs ? html`<span class="item-price-store"><span class="crown">${icon("crown", "is-sub")}最安</span></span>` : ""}
       `));
     }
-    /* 値段が無い行は、空のまま（「値段は未登録」「値段はまだ」は出さない——利用者が選んだ、
-       2026年9月29日・R27）。器は残るので、列は他の行と揃う。 */
+    /* 値段が無い行は、空のまま（「値段は未登録」「値段はまだ」は出さない）。器は残るので、
+       列は他の行と揃う。 */
 
     row.querySelector(".check").addEventListener("click", (e) => {
       const wasChecked = item.checked;
@@ -1030,8 +1030,8 @@
       go(n != null && isFinite(n) && n >= 0 ? n : null, parseFloat(input.dataset.rate));
     };
     const t = setTimeout(end, ASK_MS);
-    /* 行は鍵盤の上へ送る（11月26日、一コマずつの点検）。自前の鍵盤は端末が知らないので、下の方の行は欄ごと鍵盤の下に
-       隠れたまま打っていた。送るのは scrollTop で（scrollIntoView は文書ごと送る。app.js の watchTopTap）。 */
+    /* 行は鍵盤の上へ送る。自前の鍵盤は端末が知らないので、送らないと下の方の行は欄ごと鍵盤の下に
+       隠れる。送るのは scrollTop で（scrollIntoView は文書ごと送る。app.js の watchTopTap）。 */
     const reveal = () => {
       const sc = KN.app.scrollerOf(document.getElementById("screen-list"));
       const pad = document.querySelector(".keypad");
@@ -1090,7 +1090,7 @@
     const open = !isToday || store.get().settings.showChecked !== false;
     const section = node(html`
       <section class="day-bought ${isToday ? "is-today" : ""}" aria-label="${label}">
-        ${/* 今日は地の文の小見出し（題・品数・＞。行のカードにしない：ほかの品の枠と紛らわしい・11月20日 利用者）。押すと下に開く。 */""}
+        ${/* 今日は地の文の小見出し（題・品数・＞。行のカードにしない：ほかの品の枠と紛らわしい）。押すと下に開く。 */""}
         ${isToday
           ? html`<h2 class="day-bought-head tk-h"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
           : html`<h2 class="day-bought-head tk-h">${label} <span class="cat-head-count tk-h-n">${bought.length}</span></h2>`}

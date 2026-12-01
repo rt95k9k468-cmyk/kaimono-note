@@ -1,4 +1,4 @@
-/* 流す道を一本に（2026年11月15日、利用者が決めた）。作業ブランチで、コミットしてから：
+/* 流す道を一本に。作業ブランチで、コミットしてから：
 
      node .claude/ship.js [台本の名 …]
 
@@ -7,7 +7,7 @@
    main が先に進んで断られたら、取りこみからもう一度（2回まで）。
    置き場が .claude/ なのは、配る artifact に入らず（ドットのフォルダ）、試験の本数にも数えないため。
 
-   データの門（守1、2026年11月23日。shots/audit-2026-11-16.md の監-1）：取りこんだあとの差分に保存の層のファイルが
+   データの門：取りこんだあとの差分に保存の層のファイルが
    あれば、データの台本（DATA_TESTS）を名に足して一行出す。名指しを忘れても、配る前に止まるように。
    KN_SHIP_DRY=1 で、取りこまず・回さず・押さず、回す台本の名だけ出して終わる。 */
 const { spawnSync } = require("child_process");
@@ -56,6 +56,7 @@ if (process.env.KN_SHIP_DRY === "1") {
   process.exit(0);
 }
 
+let left = "";  // registry の残りの一行（赤にしない）
 function gate(extra) {
   const runs = [["--gate"]];
   if (extra.length) runs.push(extra);
@@ -67,6 +68,7 @@ function gate(extra) {
     const fell = (out.match(/^落ちた：(.*)$/m) || [])[1];
     if (r.status !== 0) bad.push(fell || `${a.join(" ")}（${out.trim().split("\n").pop()}）`);
     else done += (out.match(/^run-all: (\S+)/m) || [])[1] + " ";
+    left = (out.match(/^JS 残り.*$/m) || [])[0] || left;
   }
   if (bad.length) stop(`門が赤：${bad.join(" ")}\n取りこんだ人の変更で赤なら、自分の仕事より先に直す。直せなければ積まずに利用者へ伝える。`);
   return done.trim();
@@ -82,7 +84,7 @@ for (let round = 0; round < 3; round++) {
   const passed = gate(plan());
   if (push("-u", "origin", branch) === "behind") stop(`止めた：origin/${branch} が先に進んでいる`);
   if (push("origin", `${branch}:main`) === "ok") {
-    console.log(`流した：${git("log", "--oneline", "-1").stdout.trim()}（門 ${passed}）`);
+    console.log(`流した：${git("log", "--oneline", "-1").stdout.trim()}（門 ${passed}）${left ? `\n${left}` : ""}`);
     process.exit(0);
   }
 }

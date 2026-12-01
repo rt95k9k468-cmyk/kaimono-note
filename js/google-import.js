@@ -344,7 +344,7 @@
   }
 
   /** 名前と誕生日の一覧（.txt／.csv。ショートカットで書き出す）→ parseVcf と同じ形。一行に一人、
-      行の中の日付（2026/4/12・1/10/18（年が 1 桁）・2026-04-12・2026年4月12日・--04-12・4月12日・4/12）の前を名前に。日付の無い行は読まない。 */
+      行の中の日付（2026/4/12・1/10/18（年が 1 桁）・2026-04-12・Y年M月D日・--04-12・4月12日・4/12）の前を名前に。日付の無い行は読まない。 */
   function parseBirthdayText(text) {
     const out = [];
     String(text || "").split(/\r?\n/).forEach((line) => {
@@ -507,7 +507,7 @@
     const have = KN.store.googleIds();
     const today = U.todayKey();
     /* 入れたあとの記録は200万字まで（日記の取り込みを断る線と同じ。枠はおよそ260万字、残りは
-       毎日の書き足しに。2026年10月22日、八割まで入れて記録が241万字になったため）。plan() は room の八割まで。 */
+       毎日の書き足しに。八割まで入れると記録が二百数十万字になる）。plan() は room の八割まで。 */
     const room = Math.min(roomLeft(), Math.max(0, LIVE_CAP - KN.store.liveChars()) / 0.8);
     const P = S();
     const body = node(html`<div class="stack"></div>`);
