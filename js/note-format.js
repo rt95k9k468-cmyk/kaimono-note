@@ -569,6 +569,8 @@
       const line = v.slice(from, lineEnd(v, s));
       const at = s - from;
       const m = boldSpans(line).find((x) => at > x.a && at < x.b);
+      /* 置いたばかりの空の「****」の間でもう一度押したら、外す（重ねて「********」にしない）。 */
+      if (!m && at >= 2 && line.slice(at - 2, at + 2) === "****") return { from: s - 2, to: s + 2, text: "", s: s - 2, e: s - 2 };
       if (!m) return { from: s, to: s, text: "****", s: s + 2, e: s + 2 };
       const text = line.slice(0, m.a) + line.slice(m.a + 2, m.b - 2) + line.slice(m.b);
       const c = from + Math.min(Math.max(at - 2, m.a), m.b - 4);
@@ -620,7 +622,8 @@
   function boldAt(v, s) {
     const from = lineStart(v, s);
     const at = s - from;
-    return boldSpans(v.slice(from, lineEnd(v, s))).some((x) => at > x.a && at < x.b);
+    const line = v.slice(from, lineEnd(v, s));
+    return boldSpans(line).some((x) => at > x.a && at < x.b) || (at >= 2 && line.slice(at - 2, at + 2) === "****");
   }
 
   /**

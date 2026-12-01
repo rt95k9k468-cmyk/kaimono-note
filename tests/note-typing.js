@@ -112,6 +112,18 @@ const { open, checker } = require("./lib");
   await page.keyboard.insertText("太い");
   const b3 = await page.$eval(".sheet.is-note .js-text", (ta) => ta.value.split("\n")[60]);
   t.check("何も選ばずに B を押すと「****」の間に打てる", b3 === "行61**太い**", b3);
+  /* 何も打たずにもう一度 B：置いた「****」を外す（前は「********」が残った）。カーソルは「太い」の後ろへ戻す。 */
+  await page.$eval(".sheet.is-note .js-text", (ta) => { const i = ta.value.indexOf("行62") + 3; ta.setSelectionRange(i, i); });
+  await page.click('.sheet.is-note .note-tool[data-k="bold"]');
+  const b4p = await page.$eval('.note-tool[data-k="bold"]', (b) => b.getAttribute("aria-pressed"));
+  await page.click('.sheet.is-note .note-tool[data-k="bold"]');
+  const b4 = await page.$eval(".sheet.is-note .js-text", (ta) => {
+    const line = ta.value.split("\n")[61];
+    const i = ta.value.indexOf("行61**太い") + 7;
+    ta.setSelectionRange(i, i);
+    return line;
+  });
+  t.check("何も打たずにもう一度 B で「****」を外す（一度目の B は光る）", b4 === "行62" && b4p === "true", JSON.stringify({ b4, b4p }));
 
   /* ---- 書いているあいだも色付け（写しを重ねる。10月7日） ---- */
   const inkOf = () => page.$eval(".sheet.is-note", (s) => {

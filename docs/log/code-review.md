@@ -39,13 +39,13 @@
 - [x] `js/drinks.js` (437) — 数を書かない「ストロングゼロ」「糖質ゼロビール」が飲んでいない日になっていた
 - [x] `js/store.js` (5535) — 前に書いた題の札が日を UTC で数えていた（todoTitles）。使われない「あの日」（archiveThen・archiveYears）を外した。直さない二つは下へ
 - [x] `js/live-idb.js` (269) — 直さない二つは下へ（開いた記録の取りこぼし・隠れたあとの次の一拍）
-- [ ] `js/diary-idb.js` (662)
-- [ ] `js/todo-past.js` (475)
-- [ ] `js/note-format.js` (708)
-- [ ] `js/note-live.js` (894)
-- [ ] `js/diary-posts.js` (162)
-- [ ] `js/day-page.js` (180)
-- [ ] `js/notes-idb.js` (1122)
+- [x] `js/diary-idb.js` (662)
+- [x] `js/todo-past.js` (475) — 直さない一つは下へ（settleWrites が読み直しの最中に止まる）
+- [x] `js/note-format.js` (708) — 何も選ばずに B を二度押すと「********」が残っていた（空の「****」を外す・B を光らせる）
+- [x] `js/note-live.js` (894)
+- [x] `js/diary-posts.js` (162)
+- [x] `js/day-page.js` (180)
+- [x] `js/notes-idb.js` (1122)
 - [ ] `js/entries-note.js` (80)
 - [ ] `js/note-img.js` (478)
 - [ ] `js/note-file.js` (398)
@@ -151,4 +151,8 @@
 - **live-idb.js：隠れたあと、書きかけの次の一拍が急がない**。隠れる瞬間に前の書き込みが走っていると `pump(true)` は素通りし、
   終わったあとの `pump()` は GAP_MS（約1秒）待つ——iPhone は隠れた窓の setTimeout を止めうるので、最後の一拍が写しへ届くのは戻ってから。
   元（localStorage）には入っているので、元と写しが同時に消えたときだけ効く。直すなら then の `pump(document.visibilityState === "hidden")`。
-
+- **todo-past.js `settleWrites()` が、棚の読み直し（resync）の最中に呼ばれると頁ごと止まる**。
+  `do { await idle(); } while (busy || batch || resyncing)`：resyncing だけが真なら idle() はすぐ果たされ、
+  約束の中だけで回り続けて IDB の返事（次の拍）を受けられない＝resyncing が偽に戻らない。
+  来うるのは、棚への書き足しが落ちた（known=null）直後の読み直しの数ms に「準備する」か外したあとの復元（deliver）が重なったとき。稀。
+  直すなら resync の約束を持って待つ（`await resyncP`）か、resyncing のあいだは `setTimeout` で一拍おく。
