@@ -59,9 +59,7 @@
     if (!sec || !grid) return;
 
     let id = null, x0 = 0, y0 = 0, dx = 0, axis = null, frame = 0;
-    /* 指の速さ（px/ms）。**ここは速さを測っていませんでした**——離したあと
-       の滑りが決まった時間だったので、測る理由が無かったからです。
-       `KN.motion.glide` がそれを読むようになったので、要ります。 */
+    /* 指の速さ（px/ms）。`KN.motion.glide` が離したあとの滑りに読む。 */
     let lastT = 0, lastX = 0, vx = 0;
     /* 週のときだけ組む三枚。track が null なら、月めくりのほうです。 */
     let track = null, home = null, pageW = 0;
@@ -166,8 +164,7 @@
 
     /** 三枚のうち、どれを見せて止まるか。0=前 1=いま 2=次
 
-        長さと曲線は `KN.motion.glide`——**残りの道のりと指の勢いから**
-        出します（ここには 200ms と直に書いてありました）。 */
+        長さと曲線は `KN.motion.glide`——**残りの道のりと指の勢いから**出す。 */
     const settle = (index) => new Promise((resolve) => {
       if (!track) { resolve(); return; }
       const to = -pageW * index;
@@ -180,8 +177,8 @@
 
     /* ---- 月：盤ごとずらして、薄くする ---- */
 
-    /* 月の盤は、ずらしたぶんを戻すだけ。ここも道のりと勢いから出します
-       ——少しだけ動かして離した人を、毎回 220ms 待たせない。 */
+    /* 月の盤は、ずらしたぶんを戻すだけ。ここも道のりと勢いから出す——少しだけ動かして離した人を、
+       毎回同じだけ待たせない。 */
     const resetMonth = () => {
       const g = KN.motion.glide(-dx, vx,
         { span: pageW || grid.getBoundingClientRect().width || 1 });

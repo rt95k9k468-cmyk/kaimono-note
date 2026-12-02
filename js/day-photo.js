@@ -1,5 +1,5 @@
 /* =========================================================
-   くらしノート — daily の今日の一枚（F6 の D2・docs/daily.md「F6 の働き」）
+   くらしノート — daily の今日の一枚（docs/daily.md「F6 の働き」）
 
    置き場はノートの画像と同じ入れ物（js/note-img.js の addPair：大きい一枚と小さい写し）と、利用者の Dropbox だけ。
    日の行が持つのは参照 `photo: {id, s}` だけ（store.setDayPhoto）。描き直して縮めるので EXIF は残らない。

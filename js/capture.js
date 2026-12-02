@@ -44,7 +44,7 @@
   function guess(text, c) {
     const ctx = c || {};
     const raw = String(text == null ? "" : text).trim();
-    if (!raw || /[\r\n]/.test(raw)) return null;   // 改行は R1（分けて入れる）の話
+    if (!raw || /[\r\n]/.test(raw)) return null;   // 改行は「分けて入れる」の話
 
     const learned = ctx.learned || {};
     const k = fold(raw);
@@ -77,7 +77,7 @@
   }
 
   /**
-   * 声は「牛乳と卵と洗剤」のように「と」でつなぐ（R5）。「と」で切ると
+   * 声は「牛乳と卵と洗剤」のように「と」でつなぐ。「と」で切ると
    * 「トマト」「とうもろこし」「さといも」が壊れるので、**切ったどの片も
    * 品物に当たるときだけ**切る。当たらない片は隣とつなぎ直して試す。
    * @param {string} text

@@ -140,7 +140,7 @@
     return top.concat(list, end, foot);
   }
 
-  /* ---- 年々（構2・README 6.1・8）。日の鍵から引くだけ——索引を持たない。遠い年は10年前まで（R9 と同じ）。 ---- */
+  /* ---- 年々（README 6.1・8）。日の鍵から引くだけ——索引を持たない。遠い年は10年前まで。 ---- */
   const BACK = 10;
   const p2 = (n) => String(n).padStart(2, "0");
   const dayAt = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`; };

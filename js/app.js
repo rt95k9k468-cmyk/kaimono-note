@@ -20,20 +20,15 @@
      そもそも場所ではない。価格は、買い物の途中で開くものではなく、値段を
      仕込むときにたまに開くもの。三つとも、呼んだ画面から名前で開いて、
      帰り道を持って帰ります。 */
-  /* 帯は四つ。**そのうち一つだけが、ふた面を持ちます。**
+  /* 帯は四つ。**そのうち一つだけが、ふた面を持つ。**
 
      daily・やること・買うもの（⇄ 価格）・ダイエット。
 
-     daily と やること は、いっとき一つの帯のふた面にしていました
-     （「今日」の表と裏）。**戻しました。** 二つとも毎日開くもので、
-     しかも行き来する回数がいちばん多い組です。ふた面は「もう一度押す」
-     という一手を毎回はさむので、よく行き来する二つに使うと、そこだけ
-     手数が増えます。ふた面が向いているのは、**たまに開くほう**を表の
-     裏へしまう組——買うものと価格が、まさにそれです。
+     daily と やること は一つの帯のふた面にしない。二つとも毎日開き、行き来がいちばん多い組で、
+     ふた面は「もう一度押す」一手を毎回はさむ。ふた面が向くのは、**たまに開くほう**を裏へしまう組——
+     買うものと価格。
 
-     四つめの席は設定が使っていました。設定は**場所ではありません**
-     ——毎日そこへ「行く」ものではなく、何かを直したいときに開くもの。
-     各タブの右上の歯車へ戻して、席は daily に譲ります。 */
+     設定は**場所ではない**（何かを直したいときに開くもの）ので席を持たず、各タブの右上の歯車から。 */
   const TABS = [
     { id: "archive", label: "archive", icon: "book" },   // 席の名前（構4c・shots/vision/README.md 5節）：字と読み上げだけ。id・鍵は変えない
     /* **ノートは五つめの席**（docs/notes.md）。daily の紙の裏へ回る一手は、
@@ -60,9 +55,7 @@
     prices:   { label: "prices",   icon: "tag" },
     notes:    { label: "notes",    icon: "notes" },
     diet:     { label: "health",   icon: "heart" },
-    /* 席の名前は英語で通します。ここだけ「設定」で、設定の画面では
-       「shopping」の下に「一般」が並ぶ——**同じ系列の中で、そこだけ
-       言葉が変わる**のが混ざって見えていた正体でした。 */
+    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。 */
     settings: { label: "Settings", icon: "gear" },
   };
 
@@ -91,11 +84,10 @@
 
   /* ---------------- 紙の中で打っているあいだ、後ろは組み直さない ----------------
 
-     日記の紙は打つあいだ 3 秒おきに残し（store を書く）、品物の紙は数を打つと残します。
-     そのたびに store の subscribe が**後ろの画面**を組み直していて、打った字が一拍
-     止まっていました（daily で 約80ms。1年ぶんの記録・CPU 1倍）。後ろは紙に隠れて
-     いるので、打ち終えた——欄を出た・紙を閉じた——ところで一度だけ組み直します
-     （docs/motion.md の「押した一拍を軽く」）。席を移れば show() が組むので、そこで忘れます。 */
+     日記の紙は打つあいだ 3 秒おきに残し（store を書く）、品物の紙は数を打つと残す。
+     そのたびに store の subscribe が**後ろの画面**を組み直すと、打った字が一拍止まる。
+     後ろは紙に隠れているので、打ち終えた——欄を出た・紙を閉じた——ところで一度だけ組み直す
+     （docs/motion.md の「押した一拍を軽く」）。席を移れば show() が組むので、そこで忘れる。 */
   let behindStale = false;
   let preparing = false;   // show() が組む前の支度をしているあいだ（下の show）
   function typingInSheet() {
@@ -296,10 +288,8 @@
     bar.innerHTML = "";
 
     TABS.forEach((t) => {
-      /* 仕切りの線（.tab-split）は、ここで四つのあいだに入れていました。
-         帯が画面いっぱいだったころ、四つの持ち場を切るために要ったものです。
-         浮いた一つのカプセルになった今は、外枠が「ここが一まとまり」と
-         言っているので、中を切るとかえって窮屈に見えます。 */
+      /* 仕切りの線（.tab-split）は入れない——浮いた一つのカプセルは外枠が「一まとまり」
+         と言っているので、中を切ると窮屈に見える。 */
       /* 絵は .tab-ico-face に入れます。丸い下地（.tab-ico）と絵を分けて
          おくと、選ばれた印（下地）と絵の差し替えが別々に効きます。 */
       const btn = node(html`
@@ -349,24 +339,20 @@
     /* ---- 押しているあいだ、その席がふくらむ ----
 
        絵と速さは base.css（「押しているあいだ、その席がふくらむ」）。
-       ここが持つのは**指の居場所**だけです。
+       ここが持つのは**指の居場所**だけ。
 
-       **押されているのは状態で、出来事ではありません。** 前はここで一度
-       きりのアニメーションを焚いていて（`is-dimpled` を付け外しして
-       `tab-dimple` を巻き戻す、という書き方そのものが、時計をこちらが
-       持っている証拠でした）、だから長く押しても 0.46秒で終わっていました。
-       いまは押したら付け、離したら外す——**時計は指が持ちます。**
+       **押されているのは状態で、出来事ではない。** 押したら付け、
+       離したら外す——**時計は指が持つ**（一度きりのアニメーションだと、長く押しても途中で終わる）。
 
-       見張りは `document` です。`pointerdown` は帯で拾えますが、離す指は
-       帯の外に居ることがあります（マウスで押したまま外へ出る、など）。
-       帯だけで見ていると `pointerup` が降りてこず、**膨らんだまま戻らない**
-       席が残ります（`reorder.js` / `day-swipe.js` と同じ理由・同じ手）。
+       見張りは `document`。`pointerdown` は帯で拾えるが、
+       離す指は帯の外に居ることがある（マウスで押したまま外へ出る、など）。
+       帯だけで見ていると `pointerup` が降りてこず、**膨らんだまま戻らない**席が残る（`reorder.js`
+       / `day-swipe.js` と同じ理由・同じ手）。
 
-       **指が席から外れたら、いったん戻します。離さずに戻ってくれば、また
-       膨らみます。** 押している席の外で離してもタブは変わらない（click は
-       押したところと離したところが同じでなければ出ない）ので、膨らんだまま
-       だと「ここへ行く」という嘘になります。行き先を言うのは指の居場所で、
-       最初に触れた場所ではありません。 */
+       **指が席から外れたら、いったん戻す。離さずに戻ってくれば、
+       また膨らむ。** 押している席の外で離してもタブは変わらない（click
+       は押したところと離したところが同じでなければ出ない）ので、膨らんだままだと「ここへ行く」
+       という嘘になる。 */
     const hold = node(html`<i class="tab-hold" aria-hidden="true"></i>`);
     bar.append(hold);
 
@@ -503,11 +489,8 @@
     if (count > 0) {
       const text = count > 99 ? "99+" : String(count);
       if (existing) {
-        /* **数が変わったときだけ**、一度だけ持ち上げます（`--m-number`）。
-           出来事の名前は先に用意してありましたが、**どこからも呼ばれて
-           いませんでした**——数が変わるのは画面のあちこちで起きますが、
-           いちばん人が見ているのはここ（片づけると減る札）です。
-           組み直しのたびに鳴らすと、何も変わっていない拍まで動きます。 */
+        /* **数が変わったときだけ**、一度だけ持ち上げる（`--m-number`。名前は先に用意してある）。
+           組み直しのたびに鳴らすと、何も変わっていない拍まで動く。 */
         if (existing.textContent !== text) {
           existing.textContent = text;
           KN.motion.fire("number", existing);
@@ -532,10 +515,8 @@
   /** Left to buy on the trip being shopped now. アプリの絵の上に出す数。 */
   const tripCount = () => store.get().items.filter((i) => i.fav && !i.checked).length;
 
-  /* タブバーとホーム画面アイコンは、同じ「やること」の数を言うので、
-     同じ基準（todosDue、時刻まで見る）で数えます。以前はタブバーだけ
-     時刻を見ずに「今日の日付」だけで数えていて、二つの数が食い違って
-     いました。 */
+  /* タブバーとホーム画面アイコンは、同じ「やること」の数を言うので、同じ基準（todosDue、
+     時刻まで見る）で数える——片方だけ日付で数えると二つの数が食い違う。 */
   const todoBadge = () => store.todosDue().length;
 
   /* What the home-screen icon counts: this trip's shopping, plus the やること
@@ -666,14 +647,13 @@
   /* ---------------- 買うもの ⇄ 価格（リスト｜価格） ----------------
 
      二枚は一つの席の二つの面。行き来は紙の頭の リスト｜価格 の札（下の faceSeg）と、席の二度押し。
-     前は買うものの紙を下げて後ろの地（価格）を出し、頭だけを帯の上に留めた——暦が紙の上に来て「紙の後ろ」が
-     無くなったので、ほかの移りと同じ一拍で入れ替える（docs/redesign.md 5節。紙は引かない）。 */
+     ほかの移りと同じ一拍で入れ替える（暦が紙の上に来て「紙の後ろ」が無いので、紙は引かない。
+     docs/redesign.md 5節）。 */
   const PAIRS = [
     { front: "list", back: "prices" },
   ];
   const pairOf = (id) => PAIRS.find((x) => x.front === id || x.back === id) || null;
-  /* 1280px から二枚を左右に並べていた（desk の段6）のは R5 で外した——広い幅の買うものは、左にリスト・右に選んだ品の
-     値段（docs/redesign.md R5）。 */
+  /* 1280px からも二枚を左右に並べない——広い幅の買うものは、左にリスト・右に選んだ品の値段（docs/redesign.md R5）。 */
 
   /** いまどちらの面か（0＝買うもの、1＝価格）。 */
   function faceAt(id) {
@@ -711,20 +691,17 @@
 
   /** その画面で、実際に**送っている器**はどれか。
 
-      やること・daily・買うものでは、送るのは `.screen` ではなく**紙**
-      （`.tl-sheet`）です。丸角と掴み手を持つ外枠は動かず、中身だけがその中を
-      流れる——外枠が器の中の一員だったころは、下へ送ると紙の頭が上へ流れて
-      いって、丸角ごと画面の外へ出ていました（実測：送り 270px で紙の上端が
-      -140px）。
+      やること・daily・買うものでは、送るのは `.screen` ではなく**紙**（`.tl-sheet`）。
+      丸角と掴み手を持つ外枠は動かず、中身だけがその中を流れる（外枠ごと送ると、
+      紙の頭が丸角ごと画面の外へ出る）。
 
-      ダイエット（紙が `is-bare` で丸角を持たない）・価格・設定は、これまで
-      どおり画面そのものが送ります。**どちらかを決め打ちにしないこと**
-      ——`overflow` を見て、実際に送っているほうを返します。 */
-  /* 紙が送る器かどうかは、紙ごとに一度だけ読みます。決めているのは紙の居る画面
-     （screens.css の `#screen-todo .tl-sheet` ほか）で、紙は組み直しのたびに作り直され、
-     ほかの画面へ移ることはありません。毎回 `getComputedStyle` で読むと、組み直した直後
-     （席を移った・済ませた）にそこで様式を計算させます（1回 9〜17ms。送るたびの帯の
-     ガラスもここを通る）。 */
+      ダイエット（紙が `is-bare` で丸角を持たない）・価格・設定は、
+      画面そのものが送る。**どちらかを決め打ちにしないこと**——`overflow` を見て、
+      実際に送っているほうを返す。 */
+  /* 紙が送る器かどうかは、紙ごとに一度だけ読む。決めているのは紙の居る画面（screens.css の
+     `#screen-todo .tl-sheet` ほか）で、紙は組み直しのたびに作り直され、ほかの画面へ移ることはない。
+     毎回 `getComputedStyle` で読むと、組み直した直後にそこで様式を計算させる（送るたびの帯のガラス
+     もここを通る）。 */
   const sheetScrolls = new WeakMap();
   KN.app.scrollerOf = function scrollerOf(el) {
     if (!el) return null;
@@ -777,8 +754,8 @@
     /* `face === "settled"` は「呼んだ側がもう動かし終えた」の合図です
        （買うもの ⇄ 価格の重なり）。ここで重ねて動かすと、指で置いた
        ところから跳ねます。 */
-    /* 帯は全タブで一つ（買うもの・価格も、段3から）。どのタブのあいだも
-       帯の下の画面だけが流れます（docs/shared-header.md）。 */
+    /* 帯は全タブで一つ（買うもの・価格も）。どのタブのあいだも帯の下の画面だけが流れる
+       （docs/shared-header.md）。 */
     const dir = face ? 0 : slideDir(from, id);
     const ALL = ["is-leaving", "is-in-l", "is-in-r", "is-out-l", "is-out-r",
                  "is-push-in", "is-push-under", "is-pop-in", "is-pop-out"];
@@ -788,24 +765,16 @@
     const outCls = push ? (dir > 0 ? "is-push-under" : "is-pop-out")
                         : (dir > 0 ? "is-out-l" : "is-out-r");
 
-    /* **組み立ては、動かす前に済ませます。**
+    /* **組み立ては、動かす前に済ませる。**
 
-       前はここが逆で、入場の class を付けて transition を走らせてから
-       `render()` を呼んでいました。組み直しは重い仕事なので（やることで
-       117〜168ms／CPU 4倍）、動き出した直後に main thread がそのぶん
-       固まります——実測で、席を移るたびに **100〜244ms** の長タスク。
-       絵としては「流れずに、いきなり出てくる」。
+       入場の class を付けて transition を走らせてから `render()` を呼ぶと、
+       重い組み直しが動き出した直後の main thread を固め、「流れずに、いきなり出てくる」。
+       先に組んでおけば、そのあいだ画面に出ているのは**まだ前の席**（入場の class は下で付ける）。
 
-       先に組んでおけば、そのあいだ画面に出ているのは**まだ前の席**です
-       （入場の class は下で付けます）。押してから動き出すまでの間は
-       変わらず、**動き出してからが詰まらなくなります。**
-
-       **見える状態にしてから組むこと。** 隠れた面（`hidden` ＝ display:none）
-       の中で組むと、測るものが軒並み 0 を返します——暦の厚み（`fitCalH`）、
-       選んでいる日の輪の位置、「いま」の線。だからここで先に `is-active`
-       だけ付けて、**動かす class（`inCls`）は下の輪の中で付けます**。
-       この二つのあいだに描画は挟まらないので（同じ一拍のうち）、前の席が
-       消えて見えることはありません。 */
+       **見える状態にしてから組むこと。** 隠れた面（`hidden` ＝ display:none）の中で組むと、
+       測るものが軒並み 0 を返す——暦の厚み（`fitCalH`）、選んでいる日の輪の位置、「いま」の線。
+       だからここで先に `is-active` だけ付けて、**動かす class（`inCls`）は下の輪の中で付ける**。
+       この二つのあいだに描画は挟まらないので（同じ一拍のうち）、前の席が消えて見えることはない。 */
     /* **いま見ている日は、全タブで一つ**（util の dayShare）。出ていく画面の
        日を置いてから、入ってくる画面を組みます——組む側は `render()` の頭で
        それを引き取ります。日を持たない画面（買うもの・価格・設定）からは
@@ -829,10 +798,9 @@
     KN.head.enter(id);
     /* daily・ノートの鍵（js/lock.js）。組む前に覆うので、中身は一瞬も出ません。 */
     if (KN.lock) KN.lock.enter(id);
-    /* 据えつけ（はじめて開くとき）と、組む前の支度（daily：その日の行を用意する）。ここで
-       store を書いても、subscribe は組みません——すぐ下で組むので。前は支度が組んだあと
-       （onEnter）にあり、据えつけも今日の行を用意していて、その日はじめて daily を開く
-       たびに画面を二度・三度組んでいました（docs/motion.md の「押した一拍を軽く」）。 */
+    /* 据えつけ（はじめて開くとき）と、組む前の支度（daily：その日の行を用意する）。
+       ここで store を書いても、subscribe は組まない——すぐ下で組むので。支度を組んだあとに置くと、
+       画面を二度・三度組む（docs/motion.md の「押した一拍を軽く」）。 */
     preparing = true;
     try {
       ensureMounted(id);
@@ -1020,7 +988,7 @@
        （js/ics.js の BACK）。入れたのはやることの紙からなので、やることへ。 */
     const calBack = !!KN.ics && location.hash.slice(1) === KN.ics.BACK;
     /* `#due=id,id` は、時刻の通知を押して来た道（sw.js の notificationclick）。
-       やることを出して、その用事の紙を開く（js/due-sheet.js・R3）。 */
+       やることを出して、その用事の紙を開く（js/due-sheet.js）。 */
     const dueIds = KN.dueSheet ? KN.dueSheet.idsFromHash(location.hash) : null;
     /* 居た場所（N4。下の takePlace）。通知・ショートカットから来たときは使いません。 */
     let place = takePlace();
@@ -1040,7 +1008,7 @@
     if (place) putPlace(place);
     /* 開いていた紙の書きかけ（N8）は、席が戻ったときだけ（ui.js の takeDraft。15分以内）。 */
     if (place) KN.ui.takeDraft(place.seat); else KN.ui.dropDraft();
-    /* 消した知らせが出たまま閉じられたなら、それも（N13 の X18 (c)。ui.js の takeGone）。 */
+    /* 消した知らせが出たまま閉じられたなら、それも（ui.js の takeGone）。 */
     KN.ui.takeGone(!!place);
     if (calBack) KN.ics.cameBack();
     if (dueIds) {
@@ -1137,7 +1105,7 @@
         history.replaceState(null, "", "#" + active);
         return;
       }
-      /* 開いたままのところへ、通知が用事を持って来た（R3）。 */
+      /* 開いたままのところへ、通知が用事を持って来た。 */
       const dueIds = KN.dueSheet ? KN.dueSheet.idsFromHash(id) : null;
       if (dueIds) {
         if (active !== "todo") show("todo");
@@ -1150,8 +1118,8 @@
     });
 
     // Keep two tabs of the same app in sync.
-    /* ノートの書きかけ（IndexedDB）を書き終えてから読み直す。読み直しが書き込みを途中で捨て、別の窓が書いた
-       拍に打っていたノートの本文が消えていた（パソコン段10。docs/desk.md・tests/desk-windows.js）。 */
+    /* ノートの書きかけ（IndexedDB）を書き終えてから読み直す。読み直しが書き込みを途中で捨てると、
+       別の窓が書いた拍に打っていたノートの本文が消える（docs/desk.md・tests/desk-windows.js）。 */
     let otherWrote = false;
     let keptToast = false;   // 控えが届かなかった一言は一度だけ
     const otherWindow = () => {
@@ -1164,7 +1132,7 @@
       if (f && f !== document.body && f.blur) f.blur();
       store.flush();
       const notes = KN.notes && KN.notes.flush ? KN.notes.flush() : null;
-      /* ノートは 1.5 秒まで。譲った控えは届くまで待つ（前は 8 秒で切って読み直し、届く前ならこの窓の分が消えた）。
+      /* ノートは 1.5 秒まで。譲った控えは届くまで待つ（途中で切って読み直すと、届く前ならこの窓の分が消える）。
          届かなければ読み直さない——この窓の記憶が唯一の在りか。次に書くときにまた譲って取り直し、届けば読み直す。 */
       const upTo = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((ok) => setTimeout(ok, ms))]);
       Promise.all([upTo(notes, 1500), store.yielded()]).then(([, kept]) => {
@@ -1174,7 +1142,7 @@
       });
     };
     window.addEventListener("storage", (e) => { if (e.key === store.KEY) otherWindow(); });
-    /* 書こうとしたらほかの窓が先に書いていた（守4）：同じ読み直しへ。読み直したら一言。 */
+    /* 書こうとしたらほかの窓が先に書いていた：同じ読み直しへ。読み直したら一言。 */
     store.onYield(otherWindow);
     store.sayYield();
     if (KN.notes && KN.notes.onOther) KN.notes.onOther(otherWindow);   // ノートを書いた合図も（js/notes-idb.js。P6d）
@@ -1235,7 +1203,7 @@
         if (document.visibilityState === "visible") KN.diaryIdb.retry();
       });
     }
-    /* 過去のやることの棚（js/todo-past.js。R26 の段2）。読めなかった日は、前に出てきたときにもう一度。 */
+    /* 過去のやることの棚（js/todo-past.js）。読めなかった日は、前に出てきたときにもう一度。 */
     if (KN.todoPast) {
       KN.todoPast.start();
       document.addEventListener("visibilitychange", () => {
@@ -1252,11 +1220,9 @@
       if (active === "settings" && KN.screens.settings) KN.screens.settings.render();
     });
     KN.notify.init();
-    /* 中継所の見張り。**画面ではなくここから立てます**——前はダイエットと
-       daily がそれぞれ持っていて、その二つが出ているときしか覗きませんでした
-       （やること・買うものを見ているあいだ、届いた歩数は一度も入らない）。
-       入った記録は store に乗り、いま出ている画面は上の subscribe が
-       描き直すので、覗く側が画面を知っている必要はありません。 */
+    /* 中継所の見張り。**画面ではなくここから立てる**——画面が持つと、
+       その画面が出ているときしか覗かない。入った記録は store に乗り、
+       いま出ている画面は上の subscribe が描き直すので、覗く側が画面を知っている必要はない。 */
     KN.healthRelay.watch();
     /* 閉じていても鳴る通知（js/bell.js）。中継所の見張りとは別の拍です。 */
     if (KN.bell) KN.bell.init();
@@ -1300,8 +1266,7 @@
   const activeScreen = () => document.querySelector(".screen.is-active");
 
   /* Quick — a slide, not a journey. Native smooth scrolling paces itself by
-     distance, so a screen 20 lists long took seconds; this is the same 260ms
-     whether you are 300px down or 30,000. */
+     distance; this is the same 260ms whether you are 300px down or 30,000. */
   /* 動いているあいだは、ノッチのタップを聞きません。滑らせている最中に
      文書が0へ寄ることがあり（貼りついた要素があると、ブラウザが位置を
      取り直します）、それを合図と読むと、自分が始めた動きを自分で
@@ -1353,10 +1318,8 @@
       const bar = e.target.closest && e.target.closest(".topbar");
       if (!bar) return;
       if (e.target.closest("button, a, input, textarea, select, label")) return;
-      /* 戻すのは**送る器**です（紙が器になった画面では、画面そのものは
-         送れない）。`activeScreen()` のままだった二つ（ここと、下のノッチ）は、
-         押しても何も起きていませんでした（実測：やること・daily・買うもの・
-         ダイエットで、600px 送った紙が 600px のまま）。 */
+      /* 戻すのは**送る器**（紙が器になった画面では、画面そのものは送れない。
+         `activeScreen()` を戻しても何も起きない）。 */
       glideToTop(scrollerOf(activeScreen()));
     });
 
@@ -1452,9 +1415,10 @@
   }
 
   /* 書いているあいだは画面を消さない（Screen Wake Lock。docs/thinking.md の「書いているあいだ」）。
-     音声入力は画面に触れないので、話している途中で iPhone の自動ロックが暗くして消し、
-     日記の鍵が閉じて書く紙も閉じていた。持つのは欄にいて、最後に字が増えてから5分のあいだだけ
-     （置いたままの画面は点けっぱなしにしない）。隠れるとブラウザが手放すので、戻ったら持ち直す。
+     音声入力は画面に触れないので、話している途中で iPhone の自動ロックが画面を消し、
+     日記の鍵が閉じて書く紙も閉じる。持つのは欄にいて、
+     最後に字が増えてから5分のあいだだけ（置いたままの画面は点けっぱなしにしない）。
+     隠れるとブラウザが手放すので、戻ったら持ち直す。
      買うものの awake（screen-list.js）とは別に持つ——どちらかが持っていれば消えない。 */
   function watchWriting() {
     if (!navigator.wakeLock) return;

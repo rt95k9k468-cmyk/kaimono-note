@@ -141,11 +141,9 @@ const readB64 = (p) => fs.readFileSync(path.join(ROOT, p)).toString("base64");
 /** Keep a literal "</script>" inside JS from closing the tag it lives in. */
 const safeForScriptTag = (js) => js.replace(/<\/(script)/gi, "<\\/$1");
 
-/* ここには @font-face の woff2 を data URI に差し替える処理がありました。
-   書体を端末のものに揃えたので、埋め込むファイルが無くなりました
-   （css/base.css の「書体」の節に経緯）。この一枚だけのビルドは
-   「どこに置いても、そのまま開ける」約束なので、外に置いたファイルへの
-   参照が css に入ったら、また同じ仕掛けが要ります。 */
+/* 書体は端末のもの（css/base.css の「書体」）なので、埋め込むファイルは無い。
+   この一枚だけのビルドは「どこに置いても、そのまま開ける」約束なので、
+   外に置いたファイルへの参照が css に入ったら、data URI に差し替える仕掛けが要る。 */
 const css = CSS.map((f) => `/* ---- ${f} ---- */\n${read(f)}`).join("\n");
 const js = JS.map((f) => `/* ---- ${f} ---- */\n${safeForScriptTag(read(f))}`).join("\n");
 
