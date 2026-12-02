@@ -43,7 +43,8 @@
   `enterkeyhint`（続けて書く `next`・決めて閉じる `done`・足して続ける `enter`・さがす `search`）。
   `tests/ime-enter.js`（門）が見張る。（roadmap-seamless の N5）
 - **候補の札で打つ欄の字を替えるのは `KN.util.putText`。** `value` の代入・`setRangeText` を直に使うと、変換の途中
-  （下線の字）に押されたとき iPhone のキーボードが迷子になり、一字も入らなくなる。`tests/predict.js` が見張る。
+  （下線の字）に押されたとき iPhone のキーボードが迷子になり、一字も入らなくなる。同じ欄の blur→focus を一拍で
+  しても iPhone には届かない（putText は見えない欄へ一度渡す）。値を読む後始末は putText の then へ。`tests/predict.js` が見張る。
 - **大きな入れ物（`body`・`#screens`・`#head`）を主語に `:has()` を書かない。** 中で何かが出入りするたびに入れ物ごと
   見直しが掛かり、席を移る一拍が約2割重かった（2026年10月24日）。状態は js が印を付ける（`:root[data-screen]`・
   `.head.is-cal-moving`・`.head.has-tall-cal`）。行の中の小さな `:has()` はよい。（motion）

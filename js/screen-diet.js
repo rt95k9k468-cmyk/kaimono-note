@@ -2717,11 +2717,8 @@
         b.addEventListener("click", () => {
           /* 変換中に押されても打てなくならないよう putText で（決めてから置く）。 */
           const at = compAt;
-          U.putText(ta, w, () => place(w, at));
           U.haptic();
-          grow(ta);
-          paint();
-          ta.focus();
+          U.putText(ta, w, () => place(w, at), () => { grow(ta); paint(); });
         });
         cands.append(b);
       });
@@ -2755,7 +2752,7 @@
     };
     const onCancel = () => { pressing = false; };
     const onBlur = () => setTimeout(() => {
-      if (!pressing && editing === me && document.activeElement !== ta) done();
+      if (!pressing && editing === me && document.activeElement !== ta && !U.handingOff(ta)) done();
     }, 0);
     /* カーソルだけ動いた（キーボードの空白長押し・矢印）ときも、候補をその位置の打ちかけに合わせる。 */
     const onSel = () => { if (document.activeElement === ta) paint(); };
@@ -4172,8 +4169,7 @@
           // 打った量はそのまま活かします——「とりむね200g」の「200g」は、
           // 候補を押した瞬間に消えていい情報ではありません。
           const tail = parsed && parsed.qty != null ? `${parsed.qty}${parsed.unit || "g"}` : "";
-          U.putText(foodEl, f.name + tail);
-          commitInput();
+          U.putText(foodEl, f.name + tail, null, commitInput);
         });
         row.append(b);
       });

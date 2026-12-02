@@ -131,8 +131,13 @@ const { open, checker } = require("./lib");
       await ime(kana);
       await p2.waitForTimeout(80);
       await p2.click(chip);
-      const at = await p2.evaluate((s) => ({ v: document.querySelector(s).value, on: document.activeElement === document.querySelector(s), ...window.__ime }), sel);
-      t.check(`${name}：変換中に押しても、変換を決めてから差し替える`, at.v === want && at.on && at.start === at.end, JSON.stringify(at));
+      /* 同じ欄を同じ拍に離して戻しても iPhone には届かない（12月2日の実機）。押した拍は見えない欄が持ち、
+         百数十ms後に置いて戻る。 */
+      const mid = await p2.evaluate((s) => ({ away: document.activeElement !== document.querySelector(s), held: !!document.querySelector('textarea[aria-hidden="true"]') }), sel);
+      t.check(`${name}：変換中に押すと、キーボードを別の欄へ一度渡す`, mid.away && mid.held, JSON.stringify(mid));
+      await p2.waitForTimeout(400);
+      const at = await p2.evaluate((s) => ({ v: document.querySelector(s).value, on: document.activeElement === document.querySelector(s), left: document.querySelectorAll('textarea[aria-hidden="true"]').length, ...window.__ime }), sel);
+      t.check(`${name}：変換中に押しても、変換を決めてから差し替える`, at.v === want && at.on && at.start === at.end && !at.left, JSON.stringify(at));
       await ime("に");
       await cdp.send("Input.insertText", { text: "に" });
       await p2.keyboard.press("Backspace");
@@ -151,6 +156,7 @@ const { open, checker } = require("./lib");
     await ime("なっと");
     await p2.waitForTimeout(80);
     await p2.click(".diet-slot-cands .chip >> text=納豆");
+    await p2.waitForTimeout(400);
     await p2.keyboard.type("を");
     const glued = await p2.evaluate(() => document.querySelector(".diet-slot-edit textarea").value);
     t.check("食事の枠：続けて変換した打ちかけで引き、前の字を残して差し替える", glued === "ごはん 納豆 を", glued);

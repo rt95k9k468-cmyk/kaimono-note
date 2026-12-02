@@ -887,27 +887,67 @@
   function isEnter(e) { return e.key === "Enter" && !e.isComposing && e.keyCode !== 229; }
 
   /* 打つ欄の字を候補で差し替える。変換の途中（下線の字）のまま中身を替えると、iPhone のキーボードが
-     途中の字を持ったまま迷子になり、そのあと一字も入らない。変換中なら一度欄を離して決めさせ、範囲だけ
-     setRangeText で替えて（value の丸ごとの代入は直後の「一字消す」が効かない）戻す。
-     range は決めたあとの中身から [from, to]（三つ目に字を返せばその字で）を返す関数（省けば全部）。tests/predict.js が見張る。 */
-  let composingEl = null;
+     途中の字を持ったまま迷子になり、そのあと一字も入らない。同じ欄を同じ拍に離して戻しても iPhone には
+     届かない（キーボードは打ちかけを持ったまま）。変換中・決めた直後なら、見えない欄へキーボードを一度
+     渡し、落ち着いてから範囲だけ setRangeText で替えて（value の丸ごとの代入は直後の「一字消す」が効かない）戻す。
+     range は決めたあとの中身から [from, to]（三つ目に字を返せばその字で）を返す関数（省けば全部）。
+     then は置いて戻したあと（渡したときは百数十ms後）。値を読む後始末はみな then へ。tests/predict.js が見張る。 */
+  let composingEl = null, endedEl = null, endedAt = 0, handing = null;
   if (typeof document !== "undefined") {
     document.addEventListener("compositionstart", (e) => { composingEl = e.target; }, true);
-    document.addEventListener("compositionend", () => { composingEl = null; }, true);
+    document.addEventListener("compositionend", (e) => { composingEl = null; endedEl = e.target; endedAt = Date.now(); }, true);
     document.addEventListener("focusout", (e) => { if (e.target === composingEl) composingEl = null; }, true);
   }
-  function endComposing(el) {
-    if (composingEl !== el || document.activeElement !== el) return false;
-    el.blur();
-    composingEl = null;
-    return true;
+  const imeBusy = (el) => document.activeElement === el
+    && (composingEl === el || (endedEl === el && Date.now() - endedAt < 600));
+  /** キーボードを el の隣の見えない欄へ渡し、届いた打ちかけ（そちらへ落ちる）が止むのを待って戻す。 */
+  function handOff(el, job) {
+    const h = document.createElement("textarea");
+    h.tabIndex = -1;
+    h.spellcheck = false;
+    h.setAttribute("aria-hidden", "true");
+    h.setAttribute("data-own-scroll", "");   // ui.js の nudgeIntoView に送らせない
+    h.setAttribute("autocapitalize", el.getAttribute("autocapitalize") || "none");
+    h.style.cssText = `position:absolute;left:${el.offsetLeft}px;top:${el.offsetTop}px;width:${el.offsetWidth}px;`
+      + `height:${el.offsetHeight}px;opacity:0;pointer-events:none;font-size:16px;margin:0;padding:0;border:0;resize:none`;
+    el.after(h);   // 同じ箱の中（紙・食事の枠の「まだ打っている」の見張りがそのまま効く）
+    handing = { el, jobs: [job] };
+    h.focus({ preventScroll: true });
+    if (document.activeElement !== h) el.blur();   // 渡せなければ、前の手（離して決めさせる）
+    const t0 = Date.now();
+    let last = t0;
+    ["input", "compositionstart", "compositionupdate", "compositionend"].forEach((t) => h.addEventListener(t, () => { last = Date.now(); }));
+    const tick = () => {
+      const now = Date.now();
+      if ((now - t0 < 120 || now - last < 60 || composingEl === h) && now - t0 < 600) { setTimeout(tick, 30); return; }
+      const { jobs } = handing;
+      handing = null;
+      if (el.isConnected) {
+        jobs.forEach((j) => j.put());
+        const a = document.activeElement;
+        if (a === h || !a || a === document.body) el.focus({ preventScroll: true });
+      }
+      h.remove();
+      if (el.isConnected) jobs.forEach((j) => j.then && j.then());
+    };
+    setTimeout(tick, 30);
   }
-  function putText(el, text, range) {
-    const left = endComposing(el);
-    const [from, to, put] = range ? range(el.value) : [0, el.value.length];
-    el.setRangeText(put != null ? put : text, from, to, "end");
-    if (left || document.activeElement !== el) el.focus({ preventScroll: true });
+  function putText(el, text, range, then) {
+    const job = {
+      put() {
+        const [from, to, put] = range ? range(el.value) : [0, el.value.length];
+        el.setRangeText(put != null ? put : text, from, to, "end");
+      },
+      then,
+    };
+    if (handing && handing.el === el) { handing.jobs.push(job); return; }
+    if (imeBusy(el)) { handOff(el, job); return; }
+    job.put();
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    if (then) then();
   }
+  /** 打ちかけを渡しているあいだ（el の箱の外へ focus が出ても、閉じない）。 */
+  const handingOff = (el) => !!handing && handing.el === el;
 
   /* 畳んだ面（docs/settings.md の「畳んだ面」）。名前がここにあれば出さない。
      実行時の印だけで、保存しない——記録・設定の鍵はそのまま。戻すときは名前を消す。試験は delete して開く。 */
@@ -930,6 +970,6 @@
     slideWeek, otherWeek,
     perItemPrice, formatSize, UNITS, COUNTED_UNITS, isCounted,
     calc, isExpression,
-    icon, haptic, copy, isEnter, putText, endComposing, selecting,
+    icon, haptic, copy, isEnter, putText, handingOff, selecting,
   };
 })();

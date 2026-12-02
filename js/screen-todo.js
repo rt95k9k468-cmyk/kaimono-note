@@ -1822,26 +1822,26 @@
           b.addEventListener("pointerdown", (ev) => ev.preventDefault());
           b.addEventListener("mousedown", (ev) => ev.preventDefault());
           b.addEventListener("click", () => {
-            /* 変換中に押されても打てなくならないよう、KN.util.putText で（打ちかけの言葉だけ替える）。 */
+            haptic(10);
+            /* 変換中に押されても打てなくならないよう、KN.util.putText で（打ちかけの言葉だけ替える。後始末は置いたあと）。 */
             KN.util.putText(titleEl, e.title, (cur) => {
               const at = q ? cur.lastIndexOf(q) : -1;
               return at >= 0 ? [at, at + q.length] : [0, cur.length];
+            }, () => {
+              titleSet();
+              titleTouched = true;
+              if (!iconKey && e.icon) { iconKey = e.icon; paintIcon(); }
+              if (!minsPicked && e.minutes) { minutes = e.minutes; minsPicked = true; repaintWhen(); }
+              if (!kindHand && e.kind) kind = e.kind;
+              if (!sideHand && e.side) side = e.side;
+              paintPlan();
+              if (e.subs.length && subsKey() === lent) {
+                subs = e.subs.map((x, i) => ({ id: "s" + Date.now() + i, title: x, done: false }));
+                lent = subsKey();
+                paintSubs();
+              }
+              titleEl.dispatchEvent(new Event("input"));
             });
-            titleSet();
-            titleTouched = true;
-            if (!iconKey && e.icon) { iconKey = e.icon; paintIcon(); }
-            if (!minsPicked && e.minutes) { minutes = e.minutes; minsPicked = true; repaintWhen(); }
-            if (!kindHand && e.kind) kind = e.kind;
-            if (!sideHand && e.side) side = e.side;
-            paintPlan();
-            if (e.subs.length && subsKey() === lent) {
-              subs = e.subs.map((x, i) => ({ id: "s" + Date.now() + i, title: x, done: false }));
-              lent = subsKey();
-              paintSubs();
-            }
-            haptic(10);
-            titleEl.dispatchEvent(new Event("input"));
-            titleEl.focus();
           });
           candsEl.append(b);
         });

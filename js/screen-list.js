@@ -206,7 +206,11 @@
        category comes along and the sheet says which one it landed on. */
     function choose(product) {
       picked = product;
-      KN.util.putText(nameEl, product.name);   // 変換中に押されても打てなくならないように
+      KN.util.putText(nameEl, product.name, null, chosen);   // 変換中に押されても打てなくならないように（後始末は置いたあと）
+    }
+    function chosen() {
+      const product = picked;
+      if (!product) return;
       addBtn.disabled = false;
       catTouched = false;
       cat.set(product.categoryId);
