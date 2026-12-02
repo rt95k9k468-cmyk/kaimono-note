@@ -17,10 +17,9 @@
 
   /* ---------------- 一段は、紙の重なり ----------------
 
-     前は一枚でした。`.js-body` の中身を入れ替えて「›」の先を出していたので、
-     **奥へ行く動きが絵に出ていません**でした——押した瞬間に別の中身に化ける
-     だけで、どちらへ進んだのか、戻る道がどちらにあるのかを、動きが何も
-     言っていない。戻ったときに読んでいた場所（scrollTop）も失われます。
+     一枚の中身を入れ替えて「›」の先を出すと、**奥へ行く動きが絵に出ない**——押した瞬間に別の中身に化
+     けるだけで、どちらへ進んだのか、戻る道がどちらにあるのかを、動きが何も言わない。
+     戻ったときに読んでいた場所（scrollTop）も失われる。
 
      いまは、一段ごとに**本物の紙**（`.set-layer`）を重ねます。奥へ行けば
      右から一枚入ってきて、下の一枚は -28% まで引いて控える。戻れば、その
@@ -208,7 +207,7 @@
     };
   }
 
-  /* 下に敷かれた一枚は、Tab も読み上げも通さない（B3。見えない行に止まっていた）。重なりを変えたら呼ぶ。 */
+  /* 下に敷かれた一枚は、Tab も読み上げも通さない（見えない行に止まる）。重なりを変えたら呼ぶ。 */
   function cover() { stack.forEach((L, i) => { L.el.inert = i < stack.length - 1 && !!behind(L); }); }
   const STOPS = "button, a[href], input, select, textarea, [tabindex]";
   /** 奥へ入る：カーソルが下の一枚に居たら、新しい一枚へ移す（押した口は覚えておく）。 */
@@ -661,7 +660,7 @@
     tasks:    { title: "daily",    art: "tasks", build: () => S.tasksPageRows() },
     shopping: { title: "shopping", art: "shopping", build: () => S.shoppingPageRows() },
     health:   { title: "health",   art: "health", build: () => S.healthPageRows() },
-    /* 記録を守る の四枚（意7b。前は「データ・同期」の一枚）。同期の部屋は `sync` なので、この一枚は `syncing`。 */
+    /* 記録を守る の四枚。同期の部屋は `sync` なので、この一枚は `syncing`。 */
     keep:     { title: "控え",     art: "data", build: () => S.keepRows() },
     syncing:  { title: "同期",     build: () => S.syncingRows() },
     io:       { title: "出し入れ", build: () => S.ioRows() },
@@ -777,7 +776,7 @@
         value: stampOf(doubt.notes.at), onTap: () => mergeNotesFrom(doubt.notes.at),
       }) : null
     ));
-    /* 外した過去のやること（印）が、開いても棚から戻らない（棚を読めない・棚に無い。R26 の段2b）。
+    /* 外した過去のやること（印）が、開いても棚から戻らない（棚を読めない・棚に無い）。
        戻すのはバックアップ（Dropbox の控え・ファイル）から。 */
     const P = KN.todoPast;
     if (P && P.settled() && store.todoOut().length) L.body.append(card(navRow({
@@ -805,7 +804,7 @@
     render();
   }
 
-  /* 控えの一行の値（意7a）。端末の外の控えがいつか。古い・送れない（R25 の歯車の点）ときだけ知らせの色。 */
+  /* 控えの一行の値。端末の外の控えがいつか。古い・送れない（歯車の点）ときだけ知らせの色。 */
   function keepNow() {
     const B = KN.backup;
     const stale = B.offDeviceStale && B.offDeviceStale();
@@ -853,7 +852,7 @@
     ];
   }
 
-  /* ---- 通知・プライバシー（前は「通知」と「ロック」の、一、二行ずつの二枚） ---- */
+  /* ---- 通知・プライバシー ---- */
   const notifyCan = () => !!(KN.notify && KN.notify.supported());
   const badgeCan = () => !!(KN.app.appBadge && KN.app.appBadge.supported());
   /** 入口の値：オンのものだけ名前で。どちらも切ってあれば「オフ」。 */
@@ -923,14 +922,13 @@
     `);
   }
 
-  /* 目次のいちばん下には、かごの絵と「くらしノート」「データはこの端末の
-     中だけに」「ホーム画面に追加すると…」の四行がありました。**外しました。**
+  /* 目次のいちばん下に、アプリの名乗り（かごの絵・「くらしノート」・「データはこの端末の中だけ
+     に」・使い方の案内）は置かない。
 
-     設定を開く人は、直したいものがあって開きます。その列のいちばん下に
-     アプリの名乗りと使い方の案内があると、探しものの列が名乗りで終わる
-     ——目次が「行き先の一覧」であることが、そこで途切れます。名乗りは
-     立ち上げたときの面が済ませていますし、保存先の話はバックアップの中で
-     もう一度、必要な文脈と一緒に出てきます。 */
+     設定を開く人は、直したいものがあって開く。探しものの列が名乗りで終わると、
+     目次が「行き先の一覧」であることが、そこで途切れる。
+     名乗りは立ち上げたときの面が済ませているし、保存先の話はバックアップの中で、
+     必要な文脈と一緒に出てくる。 */
 
   Object.assign(S, { back, go, TINT, card, head, foot, more, navRow, dangerRow, switchRow, pickRow, timeRow, choose, render, copyText, fieldCard, rootRows, privacyRows, helpRows, PAGES });
 

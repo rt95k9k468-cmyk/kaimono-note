@@ -26,11 +26,10 @@
 
     const chrome = node(html`
       <div class="stack">
-        ${/* 上の帯（題・今日へ戻る・さがす・設定）と暦は、この画面の外——全タブで
-              一つの帯（js/head.js）に居ます（docs/shared-header.md の段3）。
-              前はここに自前の帯があり、題が「shopping」⇄「prices」と入れ替わって
-              いました。いまは題も日付で、紙を下げて価格へ移っても変わりません。
-              暦は印を描かない一枚（`KN.head.shopCal()`）で、価格と分け合います。 */""}
+        ${/* 上の帯（題・今日へ戻る・さがす・設定）と暦は、
+              この画面の外——全タブで一つの帯（js/head.js）に居る（docs/shared-header.md の段3）。
+              題も日付で、紙を下げて価格へ移っても変わらない。
+              暦は印を描かない一枚（`KN.head.shopCal()`）で、価格と分け合う。 */""}
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
@@ -70,7 +69,7 @@
       body:       chrome.querySelector(".js-body"),
     };
 
-    /* 紙の頭に リスト｜価格 の札（app.js の faceSeg。前は紙を下げて価格へ行った）。暦の段は帯の題で（head.js）。 */
+    /* 紙の頭に リスト｜価格 の札（app.js の faceSeg）。暦の段は帯の題で（head.js）。 */
     /* 札の右に品数（まだ買っていないもの。docs/redesign.md R5）。 */
     const seg = KN.app.faceSeg("list");
     els.count = seg.appendChild(node(html`<span class="face-n"></span>`));
@@ -144,7 +143,7 @@
     const handle = KN.ui.sheet({ title: "買うものを追加", hero: f.hero, content: body, footer: foot, guard: true,
       draft: { kind: "shop-add" } });
     /* ＋を押した一拍のうちに名前の欄へ（iOS は操作のうちの focus でしかキーボードを出さない。
-       ui.js の focusNow。V27、利用者が選んだ）。 */
+       ui.js の focusNow）。 */
     KN.ui.focusNow(nameEl);
 
     const cat = f.cat;
@@ -173,7 +172,7 @@
         known.hidden = true;
       }
       if (!picked && !catTouched) cat.set(typed ? store.guessCategory(typed) : store.OTHER_CATEGORY);
-      /* 分けて入れるときは、押す前にボタンがそう言います（R1）。 */
+      /* 分けて入れるときは、押す前にボタンがそう言う。 */
       const n = pieces().length;
       addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "リストに追加";
       renderSuggestions(nameEl, acHost, typed, choose, addOften);
@@ -328,7 +327,7 @@
       const from = f.hero.getBoundingClientRect();
       const ghost = { mark: store.productMark(product), name: product.name,
         cat: store.productInk(product), z: Number(handle.el.style.zIndex) + 1 };
-      /* 紙そのものは、やめたときと同じく＋へ縮んで帰る（U17）。
+      /* 紙そのものは、やめたときと同じく＋へ縮んで帰る。
          行へ入るのは頭の絵と名前（landOnRow）。 */
       f.hero.style.visibility = "hidden";
       handle.close();
@@ -371,7 +370,7 @@
       }));
     }
 
-    /* 分けて入れる（R1）。棚は一つずつ推し直します——「牛乳、洗剤」を同じ棚に
+    /* 分けて入れる。棚は一つずつ推し直します——「牛乳、洗剤」を同じ棚に
        入れる理由はないので。手で選んだ棚だけは、新しく作る品物みんなへ。
        ★とメモは、打った人が一度に言ったことなので、どの行にも付けます
        （消すより、余ったものを直すほうが安い）。 */
@@ -455,7 +454,7 @@
   function renderSuggestions(input, host, typed, onPick, onOften) {
     const q = KN.util.foldKana(typed);
     const onList = new Set(store.get().items.filter((i) => !i.checked).map((i) => i.productId));
-    /* 打つ前は、よく買う物（V27）。押せばそのまま足す（onOften）。 */
+    /* 打つ前は、よく買う物。押せばそのまま足す（onOften）。 */
     const often = !q && onOften && KN.insights && KN.insights.oftenBought ? KN.insights.oftenBought() : [];
     /* 変換前の平仮名でも引く（KN.yomi。「ぎゅう」で「牛乳」）。 */
     const found = q ? store.get().products
@@ -497,11 +496,10 @@
 
   /* ---------------- render ---------------- */
 
-  /* 描けるものだけ（R18）。`products` に無い `productId` の品物が一つでもあると、
-     リストは「空ではない」のに描ける行が無く、空の案内も出ずに真っ白でした。
-     読み込みでは reconcile() が外しますが、動いている最中の食い違い（品物を消す
-     途中で落ちた・戻した控えが崩れていた）はここまで来ます。**消さない**——
-     飛ばして描くだけ。 */
+  /* 描けるものだけ。`products` に無い `productId` の品物が一つでもあると、リストは「空ではない」
+     のに描ける行が無く、空の案内も出ずに真っ白になる。読み込みでは reconcile() が外すが、
+     動いている最中の食い違い（品物を消す途中で落ちた・戻した控えが崩れていた）
+     はここまで来る。**消さない**——飛ばして描くだけ。 */
   const drawable = () => store.get().items.filter((i) => store.getProduct(i.productId));
 
   function render() {
@@ -842,7 +840,7 @@
         });
         KN.motion.fire("save");
       },
-      /* 長押しで持ち上げて、その場で離すと行の小窓（X3。☆の付け外しは小窓の一行目——見えない身ぶりだった）。 */
+      /* 長押しで持ち上げて、その場で離すと行の小窓（☆の付け外しは小窓の一行目）。 */
       onStill: (row) => KN.ui.openRowMenu(row),
     });
   }
@@ -1125,10 +1123,10 @@
 
   /* 買った行を「今日買ったもの」の束へしまう（docs/roadmap-2.0.md の V17）。
      束が開いていれば、何もせずに組み直す——行は束の中の新しい席へ、前の場所から
-     滑っていく（flipRows。data-flip が同じなので同じ行として運ばれる）。前は
-     ここで一度薄れてから滑ってきたので、消えて別の所に湧いたように見えた。
+     滑っていく（flipRows。data-flip が同じなので同じ行として運ばれる。一度薄れてから滑らせると、
+     消えて別の所に湧いたように見える）。
      閉じていれば、行が束の頭（＞）へ縮んで入り、数が一つ跳ねる。頭がまだ
-     無い（今日はじめて買って、閉じてある）ときだけ、前のとおり下へ落ちる。
+     無い（今日はじめて買って、閉じてある）ときだけ、下へ落ちる。
      動きを減らす設定では、その場で組み直す。 */
   function tuck(wrap, done) {
     if (KN.motion.still() || store.get().settings.showChecked !== false) { done(); return; }

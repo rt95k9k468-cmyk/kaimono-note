@@ -2472,7 +2472,7 @@
 
   /* ---------------- 食事 ---------------- */
 
-  /* ---------------- 今日の食事（R4） ----------------
+  /* ---------------- 今日の食事 ----------------
 
      小見出し（明朝）の右に「AI推計」（詳しい紙）。下に四つの枠のカード（行 60px：枠の色の台・名前・書いたもの・
      kcal／＋）。押すとその場で書く欄になる（editSlotInline）。AI推計のひと言と、押すだけで済む
@@ -2527,10 +2527,9 @@
   /** 打った量に合わせて、枠の高さを伸ばします。 */
   /* 枠の高さを、中身のぶんに合わせます。
 
-     **紙に置かれるまでは測れません。** どこにも置かれていない枠の
-     scrollHeight は 0 で、そのまま下限の38px（一行ぶん）に落ち着きます。
-     食事の枠は組み立てたあとで画面へ差し込まれるので、その場で測ると
-     必ず一行になり、保存した二行目から先が開くたびに隠れていました。
+     **紙に置かれるまでは測れない。** どこにも置かれていない枠の scrollHeight は 0 で、
+     そのまま下限の38px（一行ぶん）に落ち着く。食事の枠は組み立てたあとで画面へ差し込まれるので、
+     その場で測ると必ず一行になり、保存した二行目から先が開くたびに隠れる。
 
      測れないうちは、一枚あとの絵で測り直します。それでも置かれていない
      なら、その枠は捨てられたということなので、あきらめます。 */
@@ -2551,7 +2550,7 @@
   let saving = false;
   /* 食事の枠をその場で書いているあいだに外から来た組み直し（記録の書き込み・中継所・同期・30秒の時計）は
      預かり、書き終えたときに組む。組むと打っている欄ごと消え、iPhone ではキーボードが出たまま一字も
-     入らなくなっていた。中から呼ぶ render()（払う・暦・今日へ）は今までどおりすぐ組む。tests/done-time.js。 */
+     入らなくなる。中から呼ぶ render()（払う・暦・今日へ）はすぐ組む。tests/done-time.js。 */
   let heldRender = false;
   function renderOutside() {
     if (editing && editing.holds()) { heldRender = true; return; }
@@ -2562,8 +2561,8 @@
       置きます——タップすると、その枠がその場で書く欄になります
       （editSlotInline）。カルーセルの前日・翌日（peek）は押せません。 */
   function slotViewRow(day, sl, text, kcal, tappable) {
-    /* R4 の行（60px）：枠の色を敷いた 46px の台に絵・名前（16px 太）・書いたもの・右に kcal。まだ書いていない枠は
-       名前だけで、右に＋の丸（「—」や「まだ」を並べない。B9）。書いたものは折り返して全部見せる（Daily Log と同じ）。 */
+    /* 行（60px）：枠の色を敷いた 46px の台に絵・名前（16px 太）・書いたもの・右に kcal。まだ書いていない枠は
+       名前だけで、右に＋の丸（「—」や「まだ」を並べない）。書いたものは折り返して全部見せる（Daily Log と同じ）。 */
     const row = node(html`
       <div class="diet-slot diet-slot-view" data-slot="${sl.id}"
            ${tappable ? U.raw('role="button" tabindex="0"') : ""}
@@ -2802,7 +2801,7 @@
     KN.ui.focusNow(ta);
     const end = ta.value.length;
     try { ta.setSelectionRange(end, end); } catch (_) { /* 置けなくても打てます */ }
-    /* 候補はカーソルを末尾へ置いてから（前は置く前に出し、書いてある最後の言葉を押した札で消していた）。 */
+    /* 候補はカーソルを末尾へ置いてから（置く前に出すと、書いてある最後の言葉を押した札で消してしまう）。 */
     paint();
   }
 
@@ -3930,7 +3929,7 @@
     paintWear();
 
     foot.querySelector(".js-save").addEventListener("click", () => {
-      /* 全角の「６３．５」も読む（NFKC。前は字を捨てて「体重を入れてください」と出た。点検27）。全角の三桁「６３０」は
+      /* 全角の「６３．５」も読む（NFKC）。全角の三桁「６３０」は
          打つあいだの autoDecimal を通らないので、ここで同じく 63.0 に。 */
       let kgText = String(kgEl.value).normalize("NFKC").replace(/[^\d.]/g, "");
       if (/^\d{3}$/.test(kgText)) kgText = `${kgText.slice(0, 2)}.${kgText.slice(2)}`;
@@ -4277,7 +4276,7 @@
           <input class="input js-alc" inputmode="decimal" placeholder="20"
                  value="${g.alcoholG == null ? "" : String(g.alcoholG)}">
         </label>
-        ${/* 平均・傾きを何日ぶんで均すか（R4 で体重のカードの右の三つをやめ、まれな手順としてここへ畳んだ）。空なら7日。 */""}
+        ${/* 平均・傾きを何日ぶんで均すか（まれな手順としてここへ畳む）。空なら7日。 */""}
         <details class="diet-why">
           <summary>平均と傾きの日数</summary>
           <div class="field-row">

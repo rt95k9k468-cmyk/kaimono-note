@@ -16,18 +16,18 @@
   let root = null;
   let els = {};
   let query = "";
-  /* 上のチップで選んだ絞り込み（段3）。null は「すべて」。一度に一つだけ。
+  /* 上のチップで選んだ絞り込み。null は「すべて」。一度に一つだけ。
      記憶だけに持ちます（localStorage には書きません）。
      { k: "fav" } ／ { k: "nb", v: 名前 } ／ { k: "tag", v: 名前 } */
   let pick = null;
-  /* 面の重なり（段1。docs/notes-unify.md「画面」）。いちばん下はホーム。記憶だけに持ちます。
+  /* 面の重なり（docs/notes-unify.md「画面」）。いちばん下はホーム。記憶だけに持ちます。
      { k: "home" } ／ { k: "list", pick? }（すべてのノート＝今の一覧）／ { k: "ask" }（問い）／ { k: "nb", v }（本棚の一冊＝その冊の木。
-     R7、docs/redesign.md 6節）。y は降りる前の送り。 */
+     docs/redesign.md 6節）。y は降りる前の送り。 */
   let pages = [{ k: "home" }];
   const page = () => pages[pages.length - 1];
   /* 開いている書く紙（重ねた順）。道すじの親へ戻るとき、重ねた紙にあればそこまで閉じる。 */
   const papers = [];
-  /* 左の木を出す幅（段1b）。幅の広い画面（desk。iPad の横・パソコン）と同じ境目——base.css・screens.css の
+  /* 左の木を出す幅。幅の広い画面（desk。iPad の横・パソコン）と同じ境目——base.css・screens.css の
      「幅の広い画面」の @media と同じ数（docs/desk.md）。 */
   const WIDE = "(min-width: 840px)";
   /* 右の段（P3b。docs/desk.md）：ノートの席で開いたノートは、紙ではなく右の段に据える。覆いが無いので一覧も木も押せる
@@ -188,9 +188,9 @@
        組み直します）。 */
     N().onChange(() => { if (root) { renderBody(); if (document.documentElement.dataset.screen === "notes") openNewest(); } });
 
-    /* 降りた面は、右へ払って戻る（段1b。iPhone で「‹ しかない」）。左端でなくても、面のどこからでも（段2の前、
-       利用者「左から右へどこからでも」）。引くあいだ一つ上の面を後ろに組んで見せ、戻ると決めたら写しを外して
-       その場で組み直す（前は空いた後ろへ滑り出てから、組み直した面を滑り込ませていて、ぎこちなかった）。 */
+    /* 降りた面は、右へ払って戻る。左端でなくても、面のどこからでも。引くあいだ一つ上の面を後ろに組んで見せ、
+       戻ると決めたら写しを外して
+       その場で組み直す（空いた後ろへ滑り出てから組み直した面を滑り込ませると、ぎこちない）。 */
     if (KN.edgeBack) {
       KN.edgeBack.wire({
         el: root,
@@ -264,7 +264,7 @@
   const headOf = (n) => N().headOf(n);
 
   /** 本文の冒頭。題を本文の一行目から借りたときは、その次から。
-      行頭の印（# - 1. - [ ] > ---）は外して見せます（段4）。 */
+      行頭の印（# - 1. - [ ] > ---）は外して見せます。 */
   function leadOf(n) {
     let lines = n.body.split("\n").map((l) => KN.noteFormat.plain(l)).filter(Boolean);
     /* 頭の行が題と同じ（題を借りた・見出しに題を書いた）なら飛ばす（意4a）。 */
@@ -308,7 +308,7 @@
   const byCreated = () => (KN.store.get().settings || {}).notesOrder === "created";
 
   /* 窓の字は、題・本文に加えてノートブックとタグの名前にも当てます。 */
-  /* 画像の参照の行（段5）は探さない。 */
+  /* 画像の参照の行は探さない。 */
   const hit = (n, q) => !q || U.foldKana(`${n.title}\n${KN.noteFormat.searchable(n.body)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q);
 
   const picked = (n) => !pick
@@ -372,18 +372,18 @@
     }
   }
 
-  /* ---------------- 面（段1） ---------------- */
+  /* ---------------- 面 ---------------- */
 
   const secTitle = (text) => node(html`<div class="notes-sec"><div class="section-title" role="heading" aria-level="2">${text}</div></div>`);
 
-  /** ホーム（R7、docs/redesign.md 6節）：さがす → 札（すべて・★・問い）→ 最近（一覧の行を三つ。意4b）→ 本棚（背表紙）→ タグ。
+  /** ホーム（docs/redesign.md 6節）：さがす → 札（すべて・★・問い）→ 最近（一覧の行を三つ）→ 本棚（背表紙）→ タグ。
       広い幅は二段：本棚とタグ｜札と最近直したの一覧。数は出しません（冊数も）。ノートブックの木は本棚の一冊の中
       （{ k: "nb" } の面）と、広い幅の左の列。ノートブックを足すのは設定、新しいノートは右下の＋（docs/notes.md「6つの棚」）。 */
   function homeBody(box, t) {
     const all = N().list();
     const two = window.matchMedia(WIDE).matches;
     const gates = node(html`<div class="notes-books nt-gates" role="list"></div>`);
-    /* hide：名前は読み上げだけ（★の札は絵の★が名前。字の「★」も並べると同じ印が二つだった。点検29）。 */
+    /* hide：名前は読み上げだけ（★の札は絵の★が名前。字の「★」も並べると同じ印が二つになる）。 */
     const gate = (label, mark, to, cls, hide) => {
       const b = node(html`<button type="button" class="nt-gate notes-book ${cls}" role="listitem">${mark}<span class="nt-name${hide ? " sr-only" : ""}">${label}</span></button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); go(to); });
@@ -404,7 +404,7 @@
       });
       shelf.push(secTitle("タグ"), row);
     }
-    /* 取り込んだまま触っていないノートは出さない（Notion は取り込んだ時刻が直した日になる。答えの12）。 */
+    /* 取り込んだまま触っていないノートは出さない（Notion は取り込んだ時刻が直した日になる）。 */
     const recent = recentOf(all, 3);
     const met = chance(all, recent);
     const meet = met ? [secTitle(met.label), cards([met.n], t)] : [];
@@ -478,7 +478,7 @@
   const isAnswer = (n) => { const a = KN.noteFormat && KN.noteFormat.asks(n.body)[0]; return !!a && a.line === 0; };
   const recentOf = (all, k) => all.filter((n) => (!n.src || !n.src.batch || n.src.from === "inbox" || String(n.updatedAt) > String(n.src.batch)) && !isAnswer(n)).slice(0, k || 3);
 
-  /* ふと出会う一枚（F7 の N4。notes.md「F7 後半」）：去年の今ごろ（±7日）直したノート、無ければ長く（90日）開いていない★。
+  /* ふと出会う一枚（notes.md「F7 後半」）：去年の今ごろ（±7日）直したノート、無ければ長く（90日）開いていない★。
      日ごとに一つ（組み直すたびに替えない）。数も促しも出さない。★を開いた時刻は端末だけ（SEEN。記録に欄を足さない）。 */
   const SEEN = "kn-note-seen";
   const DAY = 864e5;
@@ -708,7 +708,7 @@
   }
 
   /* 6つの棚（docs/notes.md「6つの棚」）：本棚の先頭・棚の絵と色・決まった柄。設定 notesShelfOpen（前の木の開け閉め）は
-     読まなくなった（R7。値は消さない）。 */
+     読まない（値は消さない）。 */
   const SHELF = {
     thinking: { ico: "bulb" },
     reading: { ico: "study" },
@@ -944,7 +944,7 @@
     onEnter(ta, () => h.close());
     /* ＋問いをつくるのカードから膨らみ、閉じたら、できた問いのカード（無ければ＋）へ縮む。 */
     const own = (k) => root && root.querySelector(`.notes-asks .note-row[data-ask="${CSS.escape(k)}"]`);
-    /* 中身は一つの欄なので、背いっぱいのカード（is-card）にしない（画面いっぱいに空きが出ていた。点検32）。 */
+    /* 中身は一つの欄なので、背いっぱいのカード（is-card）にしない（画面いっぱいに空きが出る）。 */
     const h = KN.ui.sheet({
       title: "問いをつくる",
       content: box,
@@ -1042,7 +1042,7 @@
     return box;
   }
 
-  /** 一覧を月の見出しで区切る（意4a）。月は並びの日（直した日・作った日）から。 */
+  /** 一覧を月の見出しで区切る。月は並びの日（直した日・作った日）から。 */
   function months(box, list, t) {
     const key = byCreated() ? "createdAt" : "updatedAt";
     let at = null, part = [];
@@ -1131,12 +1131,12 @@
     p.place();
   }
 
-  /* 一覧の行（意4a）：題（★は付いたものだけ）／抜粋一行／添え書き一行（冊の色の印・冊・短い日付・タグ。溢れたタグは切れる）。
-     右の四角は画像のあるノートだけ。★の付け外しは行の小窓（右クリック・長押し）と紙の「⋯」（shopping の R5 と同じ）。 */
+  /* 一覧の行：題（★は付いたものだけ）／抜粋一行／添え書き一行（冊の色の印・冊・短い日付・タグ。溢れたタグは切れる）。
+     右の四角は画像のあるノートだけ。★の付け外しは行の小窓（右クリック・長押し）と紙の「⋯」（shopping と同じ）。 */
   function row(n, t, o) {
     const head = headOf(n);
     const lead = leadOf(n);
-    /* 中のノートには、親の題を小さく添えます（段1）。 */
+    /* 中のノートには、親の題を小さく添えます。 */
     const up = t ? t.parentOf(n.id) : null;
     const where = [n.notebook, up && !t.isHead(up.id) ? headOf(up) : ""].filter(Boolean).join(" › ");
     const pic = picOf(n);
@@ -1202,9 +1202,9 @@
      ＋も一覧の行も、同じ紙を開きます（読む画面と編集ボタンは作りません）。
      保存は黙って：記憶は打つたびに直し、入れ物へは打ち終わりの少しあと
      （notes-idb.js）。閉じても払っても、閉じた拍に書き切ります。 */
-  /* from … 押した一覧のカード。紙はそのカードから膨らむ（段4.3）。
+  /* from … 押した一覧のカード。紙はそのカードから膨らむ。
      o … { parent: 親の id（中に足す）, nb: ノートブック（その面の＋）, within: 戻り先のカードを探す場所,
-           after: 閉じたあとに, made: 新しいノートを作った拍に（帯の＋が id を控える）, calm: 焦点を奪わない（意5） }（段1） */
+           after: 閉じたあとに, made: 新しいノートを作った拍に（帯の＋が id を控える）, calm: 焦点を奪わない } */
   function openNote(id, from, o) {
     o = o || {};
     const st = N().state();
@@ -1453,7 +1453,7 @@
       N().edit(note.id, { title: titleIn.value, body: textIn.value });
     };
 
-    /* ---- 読むときは整え、書くときは印（段4） ----
+    /* ---- 読むときは整え、書くときは印 ----
 
        本文の欄に居ないあいだは、整えた姿（.note-view）を出します。押すと、
        押した行の終わりにカーソルを入れて素の文字へ。**押した流れの中で
@@ -1490,7 +1490,7 @@
       };
       if (I.known(id)) put(I.known(id)); else I.look(id).then(put);
     };
-    /* 画像の行（段5。docs/image-design.md）：幅いっぱいの画像。見つからない・入れ物が開かない日は、
+    /* 画像の行（docs/image-design.md）：幅いっぱいの画像。見つからない・入れ物が開かない日は、
        灰色の枠に絵だけ（行は残る）。読むのは開いたノートが参照するものだけ。 */
     const showPic = (el, v) => {
       el.classList.remove("is-gone");
@@ -1612,7 +1612,7 @@
         openPicture(pic.dataset.img, pic.dataset.orig, pic.dataset.origName);
         return;
       }
-      /* リンク（段4の一部）：中のノートは紙を重ねる（重ねた紙にあればそこまで戻る）、外は新しい窓（a の既定の動き）。
+      /* リンク：中のノートは紙を重ねる（重ねた紙にあればそこまで戻る）、外は新しい窓（a の既定の動き）。
          どちらも書く欄へは入らない。 */
       const link = e.target.closest(".nv-link");
       if (link) {
@@ -1855,7 +1855,7 @@
     textIn.addEventListener("input", (e) => { grow(); showCaret(); sync(); paintTools(); brackets(e.isComposing); });
     textIn.addEventListener("compositionend", () => setTimeout(() => { if (!closed) brackets(false); }, 0));
 
-    /* ---- ノートへのリンク（F7 の N1）。「[[」と打つか道具の帯の鎖から、題で選ぶ → `[題](note:id)`。
+    /* ---- ノートへのリンク。「[[」と打つか道具の帯の鎖から、題で選ぶ → `[題](note:id)`。
        選んでいるあいだ紙は読む姿に戻るので、決めたら書く欄の字（textIn）へ当てて、選んだ指の流れで書く姿へ。
        mode "br" は打った「[[」を置き換える、"sel" は選んでいた一行の字を見せる字にする。 ---- */
     const linkAt = (s, e, mode) => {
@@ -1969,7 +1969,7 @@
       if (t.run) t.run();
       else apply(F.setKind(val(), ...selNow(), k), "tool");
     });
-    /* ---- 画像（段5）。押した流れで選ぶ口を開く（iOS はカメラ・写真を選ばせる）。縮めて書けたと
+    /* ---- 画像。押した流れで選ぶ口を開く（iOS はカメラ・写真を選ばせる）。縮めて書けたと
        分かってから、カーソルの行の下に参照の一行。書いているあいだは帯の絵を薄くするだけ。 ---- */
     const fileIn = node(html`<input type="file" accept="image/*,application/pdf" multiple hidden class="js-pic-in">`);
     body.append(fileIn);
@@ -2078,7 +2078,7 @@
 
     /* ---- 作った日（Evernote から移した過去のノートを、その日へ） ----
        日時を押すと、年・月・日の回る列。日を変えたら「時刻なし」（noTime）に
-       します——移した日の時刻は、そのノートの時刻ではないので（段4.5）。 */
+       します——移した日の時刻は、そのノートの時刻ではないので。 */
     const whenBtn = body.querySelector(".js-when");
     whenBtn.addEventListener("click", () => {
       KN.motion.fire("select");
@@ -2090,7 +2090,7 @@
       });
     });
 
-    /* ---- 道すじと中のノート（段1。docs/notes-unify.md「画面」） ----
+    /* ---- 道すじと中のノート（docs/notes-unify.md「画面」） ----
        道すじは親があるときだけ、題の上に（ノートブック › 親 › …）。三つより深ければ真ん中を「…」に畳み、
        押すと全部出す。本文の下に中のノートのカード（作った順）。 */
     const me = { id: note.id, h: null };
@@ -2120,8 +2120,8 @@
         pathEl.append(b);
       });
     };
-    /* 中のノートも木の行（③。答えの11「ノートの中の子も行」）。▸ でその場に開く。表の行は、この紙では並べる
-       （表の中から開けるようになるまで。段5）。 */
+    /* 中のノートも木の行（答えの11「ノートの中の子も行」）。▸ でその場に開く。表の行は、この紙では並べる
+       （表の中から開けるようになるまで）。 */
     const kidsOpen = new Set();
     const paintKids = () => {
       if (closed) return;
@@ -2182,7 +2182,7 @@
       if (fresh && stored && blank()) N().drop(note.id);
       N().flush();
       N().end(note.id);
-      /* 木から開いた紙を全部閉じたら、一冊の面の木のその行に印を付けて見せる（③。ほかの冊へ移していたら、その冊の面へ）。 */
+      /* 木から開いた紙を全部閉じたら、一冊の面の木のその行に印を付けて見せる（ほかの冊へ移していたら、その冊の面へ）。 */
       const mark = !!o.tree && !papers.length && page().k === "nb" && !query;
       if (mark) {
         reveal(note.id);
@@ -2197,7 +2197,7 @@
       if (now && !now.deletedAt && look(now) !== opened) KN.ui.toast(fresh ? "保存しました" : "更新しました");
     };
 
-    /* 「⋯」はその場の小窓（段4。紙をもう一枚重ねると、目が画面の下まで
+    /* 「⋯」はその場の小窓（紙をもう一枚重ねると、目が画面の下まで
        行って戻る）。★・前の版・削除。ノートブックは頭の行に出ている。 */
     const menu = [
       { icon: "star",
@@ -2290,7 +2290,7 @@
         openNote(c.id, null, { within: kidsEl });
       } }]);
 
-    /* 見出しが三つ以上あるノートだけ、「⋯」の小窓に見出しの並びを足す（R32）。押すと整えた
+    /* 見出しが三つ以上あるノートだけ、「⋯」の小窓に見出しの並びを足す。押すと整えた
        姿に戻し、送る器（紙の本体 .sheet-body）をその見出しまで送る。本文は読むだけ。 */
     /* 広い画面だけ：紙を画面いっぱいに。端末ごとに覚える。 */
     /* 見たまま ⇄ 印（端末ごと）。見たままに戻すのは、開いて戻して一字も違わないノートでだけ出す。 */
@@ -2339,7 +2339,7 @@
       }));
     };
 
-    /* 電話の幅では、帯のすぐ下から始まるカード（段4.3）。一覧のカードから
+    /* 電話の幅では、帯のすぐ下から始まるカード。一覧のカードから
        膨らみ、閉じると一覧のカードへ縮んで戻る（直したノートは先頭へ移る
        ので、戻り先は毎フレーム探し直す）。＋からは＋から育ち、閉じたら
        先頭にできたカードへ。後ろは幕（screens.css の is-note-cover）。 */
@@ -2355,7 +2355,7 @@
       grow: dock ? null : {
         from: from || null,
         back: () => {
-          /* 中のノートは、親の紙の「中のノート」のカードへ戻る（段1）。 */
+          /* 中のノートは、親の紙の「中のノート」のカードへ戻る。 */
           const at = o.within && o.within.isConnected ? o.within : root;
           /* 下にまだ紙があれば、席の一覧はその下（リンクから重ねたノート）。隠れた行へ縮むと、下の紙の本文の真ん中にカードの影が浮いた。 */
           if (at === root && papers.some((x) => x !== me)) return null;
@@ -2506,7 +2506,7 @@
     return true;
   }
 
-  /** 画像を黒地の一枚で全体に（段5）。下へ払って閉じる。原本（取り込んだもの。files/）があれば、
+  /** 画像を黒地の一枚で全体に。下へ払って閉じる。原本（取り込んだもの。files/）があれば、
       手元か Dropbox から取れしだい差しかえる（ブラウザが描けない種類なら縮めたもののまま）。 */
   function openPicture(id, orig, origName) {
     const v = KN.noteImg && KN.noteImg.known(id);
@@ -2644,7 +2644,7 @@
     dd.go();
   }
 
-  /* ---------------- 前の版（段2） ----------------
+  /* ---------------- 前の版 ----------------
 
      直す前の中身は、書く紙を開いて最初に直したときに残っています
      （notes-idb.js）。並べて、押したら中身を読めて、戻せる。戻すと、
@@ -2691,7 +2691,7 @@
 
   /* ---------------- 最近削除した項目 ---------------- */
 
-  /* ---------------- 道すじから・移す先（段1） ---------------- */
+  /* ---------------- 道すじから・移す先 ---------------- */
 
   /** 道すじの親へ：重ねた紙にあれば、その上の紙を閉じて戻る。無ければ上に重ねる。 */
   function toNote(id) {
@@ -2712,7 +2712,7 @@
     showCur();
   }
 
-  /* ---------------- 左の木（段1b。幅のある画面だけ。docs/notes-unify.md「画面」） ----------------
+  /* ---------------- 左の木（幅のある画面だけ。docs/notes-unify.md「画面」） ----------------
      Notes（ホーム）・すべてのノート・ノートブック（中に一番上のノート、その中…）・ノートブックの無いノート。
      行はホームの木と同じ（bookRows。開いた枝もホームと一つ。ここは行を上に留めない）。開いている紙のノート、
      紙が無ければ今の面に印。そこまでの枝は開く。数は出さない。
@@ -2780,8 +2780,8 @@
 
   function closePapers(under) {
     const list = papers.slice().reverse();
-    /* 右の段の紙は、閉じるあいだ段の形のまま留める（P7）。閉じた直後に一覧が出る・席を移ると段の規則が変わり、閉じる紙が
-       380px 跳んだり、真ん中の大きな紙の姿で一瞬出たりしていた（席の印は onLeave より先に替わるので、段の形は開いたときの印 is-docked でも効く）。
+    /* 右の段の紙は、閉じるあいだ段の形のまま留める。閉じた直後に一覧が出る・席を移ると段の規則が変わり、閉じる紙が
+       跳んだり、真ん中の大きな紙の姿で一瞬出たりする（席の印は onLeave より先に替わるので、段の形は開いたときの印 is-docked でも効く）。
        測ってから書く（docs/traps.md）。 */
     if (document.documentElement.classList.contains("notes-dock")) {
       const at = list.map((x) => (x.h.el.classList.contains("is-docked") && !x.h.el.classList.contains("is-wide") ? x.h.el.getBoundingClientRect() : null));
@@ -2791,7 +2791,7 @@
         Object.assign(x.h.el.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, right: "auto", bottom: "auto" });
         if (x.h.backdrop) x.h.backdrop.style.display = "none";
         /* 入れ替え（under：すぐ次の紙が同じ段に開く）は、地を残して中身だけ薄れ、上に来る紙が濃くなりきってから外れる。
-           二枚が一緒に薄れると、その一拍に後ろの額の広重と帯が透けていた。 */
+           二枚が一緒に薄れると、その一拍に後ろの額の広重と帯が透ける。 */
         if (!under) return;
         Object.assign(x.h.el.style, { transition: "none", opacity: "1", transform: "none" });
         if (!KN.motion.still()) [...x.h.el.children].forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }],
@@ -3119,7 +3119,7 @@
 
   /* ---------------- ＋ ---------------- */
 
-  /* ＋は一つ（意4b・答え4）：押すと 問いをつくる・考える・ノート（＋に近いほど多い順）。前の名札の無い丸（思考）はやめた。 */
+  /* ＋は一つ：押すと 問いをつくる・考える・ノート（＋に近いほど多い順）。 */
   function dockButton() {
     if (N().state() === "off") return null;
     /* 広い幅は左の列の「新しいノート」（意5。名と近道 N は列が畳まれていないときだけ見せる）。 */
@@ -3150,6 +3150,6 @@
 
   KN.screens.notes = { mount, render, prepare, onEnter: entered, dockButton, again, onLeave, open: openNote, makeAsk, colorOf, inkOf, ink, COLORS: TAG_COLORS, COLOR_NAMES,
     pick: pickNote, asks, answer, newBook, think,
-    /** 最近直したノート（見開きの右の頁・構6）。鍵のあいだ・読めないあいだは空。 */
+    /** 最近直したノート（見開きの右の頁）。鍵のあいだ・読めないあいだは空。 */
     recent: (k) => (N().state() === "on" && !(KN.lock && KN.lock.hides("notes")) ? recentOf(N().list(), k) : []), headOf };
 })();

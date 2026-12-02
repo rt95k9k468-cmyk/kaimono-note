@@ -19,10 +19,9 @@
 
     const chrome = node(html`
       <div class="stack">
-        ${/* 上の帯と暦は、この画面の外——全タブで一つの帯（js/head.js）に
-              居ます（docs/shared-header.md の段3）。前はここに自前の帯があり、
-              題が「prices」でした。いまは買うものと同じ日付の題と、同じ一枚の
-              暦（印なし）。買うものへ戻る道は、紙の頭（留まった掴み手）と、
+        ${/* 上の帯と暦は、この画面の外——全タブで一つの帯（js/head.js）
+              に居る（docs/shared-header.md の段3）。買うものと同じ日付の題と、
+              同じ一枚の暦（印なし）。買うものへ戻る道は、紙の頭（留まった掴み手）と、
               下の帯の「買うもの」。 */""}
         ${/* Folded away until asked for. It used to sit open under the title on
               every visit, spending a row of the screen on a question asked
@@ -43,15 +42,10 @@
         <div class="js-filter"></div>
         ${/* **ここに紙はありません。**
 
-              価格は買うものの**後ろに敷いてある地**です。前は買うものと
-              同じ `.tl-sheet` と掴み手を組んでいて、めくっている最中に
-              丸角の白い紙と掴み手が二組そろって出ていました（実測：
-              背面の紙も掴み手も top 42、前面のものと同時に見えていた）。
-
-              二枚のページを重ねて片方をずらしていたので、そう見えたのでは
-              なく**本当に二枚あった**、ということです。後ろにいるものは
-              紙に乗りません——札も一覧も、地の上に普通に並ぶだけ。丸角も
-              掴み手も、前に居る一枚（買うもの）だけが持ちます。 */""}
+              価格は買うものの**後ろに敷いてある地**。買うものと同じ `.tl-sheet` と掴み手を組むと、
+              めくっている最中に丸角の白い紙と掴み手が二組そろって出る（本当に二枚ある）。
+              後ろにいるものは紙に乗らない——札も一覧も、地の上に普通に並ぶだけ。丸角も掴み手も、
+              前に居る一枚（買うもの）だけが持つ。 */""}
         <div class="prices-ground js-body"></div>
       </div>
     `);
@@ -203,7 +197,7 @@
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(p);
       });
-      /* 買うものと同じ棚のカードと棚の名前・品数（docs/redesign.md R5。前は 1280px〜で並べたときだけ）。 */
+      /* 買うものと同じ棚のカードと棚の名前・品数（docs/redesign.md R5）。 */
       groups.forEach((rows, key) => {
         const cat = store.getCategory(key);
         const group = node(html`
