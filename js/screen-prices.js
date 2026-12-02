@@ -208,7 +208,7 @@
         `);
         const listEl = group.querySelector(".product-list");
         rows.forEach((p) => listEl.append(productCard(p)));
-        wireReorder(listEl);
+        wireReorder(listEl, key);
         els.body.append(group);
       });
     }
@@ -222,14 +222,23 @@
      運べてしまうと、運んだこと自体が「この商品は野菜ではなく飲みものだ」
      という宣言になってしまう——それは持ち上げる動きが意味していることでは
      ありません（仲間分けは商品の画面で変えます）。 */
-  function wireReorder(listEl) {
+  function wireReorder(listEl, key) {
     KN.reorder.attach(listEl, {
       item: ".product-wrap",
       onDrop: (from, to) => {
         const ids = Array.prototype.map.call(listEl.children, (w) => w.dataset.productId);
         const [moved] = ids.splice(from, 1);
         ids.splice(to, 0, moved);
-        const first = store.reorderProducts(ids);
+        /* 検索で絞っていても、見えている商品を棚の中で元いた席へ書き戻す——隠れた商品の席は動かない
+           （見えている分だけに 0,1,… を振ると、隠れた商品と番号が重なって棚が崩れた）。 */
+        const cats = new Set(store.sortedCategories().map((c) => c.id));
+        const shelf = store.sortProductsInCategory(store.get().products.filter((p) =>
+          !p.archived && (cats.has(p.categoryId) ? p.categoryId : "__other") === key)).map((p) => p.id);
+        const inShelf = new Set(shelf);
+        const seen = new Set(ids);
+        const want = ids.filter((id) => inShelf.has(id));
+        let k = 0;
+        const first = store.reorderProducts(shelf.map((id) => (seen.has(id) ? want[k++] : id)));
         KN.motion.fire("save");
         // 初めてその棚に手を入れたときだけ、これから何が起きるかを言います。
         if (first) KN.ui.toast("この並びで覚えました");

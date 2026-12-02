@@ -5,6 +5,7 @@
    - 並べ替え：HOLD より前に離せば持ち上がらない・HOLD 押さえれば持ち上がる・その前に
      HOLD_SLOP より動けば送り（持ち上がらない）・持ち上げて下へ運べば onDrop(0, 2)。
      買うものの行も HOLD で持ち上がる。二本の指で別の行を押さえても持ち上がるのは一行で、離せば何も残らない。
+     価格の棚は、検索で絞ったまま並べ替えても隠れた商品の席が動かない。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -228,6 +229,40 @@ const { open, checker } = require("./lib.js");
   await pull(4, Math.ceil(W / 4) + 12, 20, 40);
   c.check("ゆっくりでも幅の 1/4 引けば戻る", (await ended()) && (await last()) === "begin,commit");
   await page.evaluate(() => document.getElementById("t-edge").remove());
+
+  /* 価格の棚：検索で絞ったまま並べ替えても、見えていない商品の席は動かない（12月の精読）。
+     前は見えている分だけに 0,1,… を振り直し、隠れた商品と番号が重なって棚が崩れた。 */
+  await page.evaluate(() => KN.app.showScreen("prices"));
+  await wait(600);
+  const shelf = await page.evaluate(async () => {
+    const S = KN.store;
+    const cat = S.sortedCategories()[0].id;
+    const names = ["棚松一", "棚竹二", "棚松三", "棚竹四", "棚松五"];
+    names.forEach((name) => S.addProduct({ name, categoryId: cat }));
+    const ids = names.map((n) => S.findProductByName(n).id);
+    const rest = S.get().products.filter((p) => p.categoryId === cat && !p.archived && !ids.includes(p.id)).map((p) => p.id);
+    S.reorderProducts(ids.concat(rest));
+    const got = [];
+    const attach = KN.reorder.attach;
+    KN.reorder.attach = (el, o) => { got.push({ el, o }); return attach(el, o); };
+    const input = document.querySelector("#screen-prices .js-search");
+    input.value = "棚松";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    KN.reorder.attach = attach;
+    const hit = got.find(({ el }) => el.isConnected && el.querySelector(`[data-product-id="${ids[4]}"]`));
+    if (!hit) return null;
+    const seen = [...hit.el.children].map((w) => w.dataset.productId);
+    hit.o.onDrop(seen.indexOf(ids[4]), 0);
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const order = S.sortProductsInCategory(S.get().products.filter((p) => p.categoryId === cat && !p.archived)).map((p) => p.id);
+    return { seen: seen.length, at: ids.map((id) => order.indexOf(id)) };
+  });
+  c.check("価格：検索で三つに絞れて、並べ替えの手が付く", !!shelf && shelf.seen === 3, JSON.stringify(shelf));
+  c.check("価格：絞ったまま並べ替えても、隠れた商品の席は動かない（松五が先頭・竹は 1 と 3 のまま）",
+    !!shelf && shelf.at[4] === 0 && shelf.at[1] === 1 && shelf.at[3] === 3 && shelf.at[0] === 2 && shelf.at[2] === 4,
+    JSON.stringify(shelf && shelf.at));
 
   c.check("エラーが無い", !errors.length, errors.join(" | "));
   await browser.close();
