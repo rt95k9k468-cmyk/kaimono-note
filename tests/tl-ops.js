@@ -165,6 +165,34 @@ const DAY = "2026-10-20";
   c.check("T1：縮めるのは札の背に比例・5分きざみ", /分$/.test(sh) && l2.minutes < 30 && l2.minutes % 5 === 0 && l2.minutes >= 5,
     `${sh} ${l2.minutes}`);
 
+  /* ---- 先の日の時間割で、くり返しを時刻へ運ぶ：やる日は動かさない（道の decideOnRoad と同じ。動かすと、あいだの回が消える）。
+     「元に戻す」は時刻を戻す。 ---- */
+  await page.waitForTimeout(900);
+  await page.evaluate((day) => {
+    KN.store.addTodo({ title: "水やり", due: day, time: "08:00", minutes: 30, repeat: "daily" });
+    KN.screens.todo.goDay("2026-10-22");
+  }, DAY);
+  await page.waitForTimeout(700);
+  const w0 = await box("水やり");
+  const wy = await page.evaluate(() => {
+    const list = document.querySelector("#screen-todo .tl-list");
+    return list.getBoundingClientRect().top + parseFloat(getComputedStyle(list).paddingTop) + list.__tl.y(8 * 60 + 46);
+  });
+  await page.mouse.move(w0.left + 60, w0.y + 12);
+  await page.mouse.down();
+  await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"), null, { timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(140);
+  for (let k = 1; k <= 8; k++) { await page.mouse.move(w0.left + 60, w0.y + 12 + (wy - (w0.y + 12)) * k / 8); await page.waitForTimeout(30); }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const wm = () => page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "水やり" && !x.trace); return { due: t.due, time: t.time }; });
+  const w1 = await wm();
+  c.check("先の日でくり返しを運ぶと、時刻だけ変わる（やる日は今日のまま）", w1.due === DAY && w1.time === "08:45", JSON.stringify(w1));
+  await page.click(".toast button");
+  await page.waitForTimeout(300);
+  const w2 = await wm();
+  c.check("元に戻すで 8:00 へ（日はそのまま）", w2.due === DAY && w2.time === "08:00", JSON.stringify(w2));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

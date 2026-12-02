@@ -161,6 +161,32 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   const back = await rec("定例");
   t.check("戻せば kind・side は消え、隔週は残る", back && back.kind === "-" && back.side === "-" && back.repeatWeeks === 2, JSON.stringify(back));
 
+  /* 写す二つ（紙の ⋯「このやることをコピー」・行の小窓「写す」）は、予定・仕事・隔週・くり返しを落とさない。 */
+  const src = await page.evaluate(() => {
+    const day = KN.util.todayKey();
+    return KN.store.addTodo({ title: "勉強会", due: day, time: "19:00", minutes: 60, repeat: "weekly",
+      repeatDays: [KN.util.dayDate(day).getDay()], repeatWeeks: 2, kind: "event", side: "work" }).id;
+  });
+  await page.waitForTimeout(400);
+  await page.evaluate((x) => KN.screens.todo.open(x), src);
+  await page.waitForSelector(".js-title");
+  await page.waitForTimeout(400);
+  await page.click(".sheet .js-menu");
+  await page.waitForTimeout(300);
+  await page.click('.note-pop-item:has-text("このやることをコピー")');
+  await page.waitForTimeout(900);
+  const cp = await rec("勉強会(コピー)");
+  t.check("紙のコピーは予定・仕事・隔週を写す", cp && cp.repeat === "weekly" && cp.kind === "event" && cp.side === "work" && cp.repeatWeeks === 2, JSON.stringify(cp));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  await page.evaluate((x) => KN.ui.openRowMenu(document.querySelector(`#screen-todo .tl-row[data-todo-id="${x}"]`)), src);
+  await page.waitForTimeout(300);
+  await page.click('.note-pop.is-open .note-pop-item:has-text("写す")');   // 本物の押し（出た直後の合成の click は行の小窓が食べる）
+  await page.waitForTimeout(400);
+  const twins = await page.evaluate(() => KN.store.get().todos.filter((y) => y.title === "勉強会" && !y.trace)
+    .map((y) => [y.repeat, y.repeatWeeks || 0, y.kind || "", y.side || ""].join()));
+  t.check("行の「写す」もくり返し・隔週・予定・仕事を写す", twins.length === 2 && twins.every((x) => x === "weekly,2,event,work"), JSON.stringify(twins));
+
   t.check("ページの例外なし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

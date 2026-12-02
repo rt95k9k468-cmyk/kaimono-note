@@ -86,7 +86,7 @@
 - [x] `js/weather.js` (141)
 - [x] `js/day-photo.js` (100)
 - [x] `js/screen-archive.js` (2391)
-- [ ] `js/screen-todo.js` (7270)
+- [x] `js/screen-todo.js` (7270) — 写す二つが欄を落とす・先の日でくり返しを時刻へ運ぶとやる日が飛ぶ・第◯◯曜が古いまま・一覧の面の送り先ほか
 - [ ] `js/screen-diet.js` (4805)
 - [ ] `js/screen-list.js` (1295)
 - [ ] `js/screen-prices.js` (464)

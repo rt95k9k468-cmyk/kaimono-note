@@ -143,12 +143,6 @@
 
     KN.ui.wireSearch(els, () => renderBody(), (q) => { query = q; });
 
-    /* 暦を出すか、しまうか。**題の右**に置きます——暦そのものの中に
-       ボタンを置くと、しまった先にボタンごと消えて戻れなくなります。
-       しまっているあいだは、同じ暦に斜線の入った絵に変わります。 */
-    /* 題を押すと、暦が月ぜんぶに開きます（参考画面の「›」と同じ役目）。
-       週の帯の右にあった「週」の札と同じ切り替えなので、そちらは外して
-       こちらに寄せました——同じことを二か所に置かないために。 */
     /* 題を押すと、暦が月ぜんぶに開きます（参考画面の「›」と同じ役目）。
        題は上のバーにいるので、結ぶのは組み立てのとき一度きりです
        ——暦は描き直されますが、バーは残るので。 */
@@ -192,8 +186,7 @@
       /* 暦が滑っているあいだは測りません（cal-peek の glide。背は押した一拍で行き着いた先なので、測り直すものが無い）。 */
       if (c && (c.classList.contains("is-peek") || c.classList.contains("is-settling"))) return;
       /* 帯から外れた暦（ほかの席へ移った）は測りません。外れた暦は 0 を返す（測ると、出ていく画面の床（--cal-h）
-         が
-         流れの途中で 0 へ跳ねて、その画面の様式を組み直す）。戻れば組み直しが測り直す。 */
+         が流れの途中で 0 へ跳ねて、その画面の様式を組み直す）。戻れば組み直しが測り直す。 */
       if (c && !c.isConnected) return;
       const h = c && !c.classList.contains("is-hidden")
         ? Math.round(c.getBoundingClientRect().height) : 0;
@@ -785,6 +778,7 @@
             repeat: src.repeat, repeatDays: src.repeatDays, repeatNth: src.repeatNth,
             repeatEvery: src.repeatEvery, memo: src.memo, flagged: src.flagged, minutes: src.minutes,
             lead: src.lead, shop: src.shop, icon: src.icon,
+            kind: src.kind, side: src.side, endDay: src.endDay, repeatWeeks: src.repeatWeeks, act: src.act,
             // 手順は形だけ写して、済ませた印は落とします。
             subs: (src.subs || []).map((x) => ({ title: x.title })),
           });
@@ -1074,6 +1068,11 @@
       const dropped = !day && isBookend(part);
       due = day;
       if (!due) { part = null; time = null; }
+      /* 第◯◯曜は選んだ日から読む（札は日から組むので、曜日が古いままだと別の札が点いたまま保存で日が戻る）。 */
+      if (due && repeatNth) {
+        const info = KN.util.weekdayNth(due);
+        repeatNth = { nth: repeatNth.nth === -1 && info.last ? -1 : info.nth, weekday: info.weekday };
+      }
       haptic();
       paintPart();
       paintHint();
@@ -2443,7 +2442,7 @@
     const wasDone = t.done;
     const row = checkEl && checkEl.closest(".item");
 
-    /* 時間割の札：題に線が引かれ丸がひと回りしてから store を書く。今日なら札は上の一覧の行へ定まり（landTo）、
+    /* 時間割の札：題に線が引かれ丸がひと回りしてから store を書く。今日なら札は下の済ませたものの行へ定まり（landTo）、
        ほかの日はその場で本物の線に。くり返しも同じ動き（今日に記録が残り、元は次の日へ）。 */
     const tl = checkEl && checkEl.closest(".tl-row");
     if (tl) {
@@ -2645,14 +2644,14 @@
     if (root) root.classList.toggle("is-query", !!query);
     /* 読んでいた場所は動かさない（空にすると送りが0へ落ちるので、組み直したあとに返す）。 */
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
-    /* 今日の済ませたものの一覧を帯の裏へ送ってあった（物差しを見ていた）なら、済ませて一覧が伸びたぶんだけ送る
-       ——物差しは動かず、一覧は伸びても帯の裏のまま（doneRest）。一覧を見ていた（上へ戻していた）ときは送らない。
+    /* 「いま」より上の頁を帯の裏へ送ってあった（物差しを見ていた）なら、頁が伸び縮みしたぶんだけ送りも合わせる
+       ——物差しは動かず、頁は帯の裏のまま（doneRest）。頁を見ていた（上へ戻していた）ときは合わせない。
        組み直す前に測る（書く前に、まとめて）。 */
     const restWas = root ? doneRest(KN.app.scrollerOf(root)) : 0;
 
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
-    const settle = KN.ui.flipRows(els.body, ".tl-row, .tl-done-row");   // 済ませた札は上の一覧の行へ滑る
+    const settle = KN.ui.flipRows(els.body, ".tl-row, .tl-done-row");   // 済ませた札は下の済ませたものの行へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
     const q = query;
@@ -3631,7 +3630,7 @@
       `));
     } else {
       const tl = timeline(rows, { id: "day", day });
-      sec.__done = tl.__done;   // 済ませたものの一覧は daySlide が紙の頭へ
+      sec.__done = tl.__done;   // 済ませたものの一覧は daySlide が紙の下の一枚へ
       sec.append(tl);
     }
     if (road && below) sec.append(road);
@@ -3971,7 +3970,10 @@
       { icon: "copy", label: "写す", onPick: () => {
         const cur = store.getTodo(id);
         if (!cur) return;
+        // 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。
         const n = store.addTodo({ title: cur.title, due: cur.due, deadline: cur.deadline, part: cur.part, time: cur.time, memo: cur.memo,
+          repeat: cur.repeat, repeatDays: cur.repeatDays, repeatNth: cur.repeatNth, repeatEvery: cur.repeatEvery,
+          repeatWeeks: cur.repeatWeeks, endDay: cur.endDay, shop: cur.shop,
           flagged: cur.flagged, minutes: cur.minutes, lead: cur.lead, icon: cur.icon, act: cur.act, kind: cur.kind, side: cur.side,
           subs: (cur.subs || []).map((x) => ({ title: x.title })) });
         if (!n) return;
@@ -4173,9 +4175,10 @@
        ——いま貼りついていないぶんは、chromeInset が数えていないので。
        これから貼りつくと分かっているときは、その高さも先に引きます。 */
     const inset = chromeInset();
-    const top = root.scrollTop
-      + target.getBoundingClientRect().top - root.getBoundingClientRect().top - inset;
-    KN.app.glideTo(root, Math.max(0, top));
+    const sc = KN.app.scrollerOf(root);   // 送っているのは紙（.tl-sheet）。探しているあいだだけ画面
+    const top = sc.scrollTop
+      + target.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientTop - inset;
+    KN.app.glideTo(sc, Math.max(0, top));
   }
 
   /**
@@ -5260,7 +5263,7 @@
        時刻なしのものが**いまから先**に並びます——15時に開いて残りの用事が
        7時に並んでいても、配り直す役には立たないので。 */
     /* 済ませたものも出します。**今日それをした**ことが見えるのは、残りが何かと同じくらい大事なので。
-       今日は物差しの上の一覧へ、ほかの日は線の上に（下の doneItems）。組み立て側は、済んだものが
+       今日は紙の下の一覧へ、ほかの日は線の上に（下の doneItems）。組み立て側は、済んだものが
        「これからの時間」を食べないようにしています（plan.js の doneOf）。 */
     const day = shelf && shelf.day ? shelf.day : todayKey();
     const done = store.get().todos.filter((t) => doneOn(t, day));
@@ -5268,7 +5271,7 @@
       start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null,
     });
     /* **今日の面では、済ませたものは物差しから外す**（終わったことが視界を邪魔しない・一日が一目で分かる）。
-       上の一覧（doneList）に一行ずつ、済ませた順。物差しに残るのはまだのものだけで、
+       下の一覧（doneList）に一行ずつ、済ませた順。物差しに残るのはまだのものだけで、
        過ぎた時間は空きとして畳まれる。ほかの日は今までどおり物差しの上に（その日の記録として）。 */
     const closedIt = (it) => it.todo.done || it.todo.archived;
     const doneItems = isToday ? plan.items.filter(closedIt) : [];
@@ -5305,7 +5308,7 @@
       </div>
     `);
     const list = sec.querySelector(".js-tl");
-    /* 一覧は物差しの中に置かず、daySlide が紙のいちばん上へ（前の日から・道より上。開くと帯の裏へ送る）。 */
+    /* 一覧は物差しの中に置かず、daySlide が紙の下の一枚へ（送らない）。 */
     sec.__done = doneItems.length ? doneList(doneItems) : null;
     const rf = sec.querySelector(".js-refit");
     if (rf) rf.addEventListener("click", () => { haptic(); refitSheet(); });
@@ -5318,7 +5321,7 @@
     list.__in = plan.items.map((it, k) => ({
       id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes),
     }));
-    /* 今日の物差しは、いまの時（正時に切り捨て）から——過ぎた時間は上の一覧が受け持つ。過ぎても
+    /* 今日の物差しは、いまの時（正時に切り捨て）から——過ぎた時間は下の済ませたものが受け持つ。過ぎても
        まだの用事があれば、layout がその札の頭まで広げる。正時にそろえるのは、組み直すたびに頭が分ごとにずれないため。 */
     const nowHour = Math.floor(nowMin / 60) * 60;
     list.__opt = { start: isToday ? Math.min(nowHour, plan.endMin) : plan.startMin, end: plan.endMin };
@@ -5729,19 +5732,15 @@
 
   /* ---------------- つまんで、置きなおす ----------------
 
-     長押しで一件が持ち上がり、指について動きます。落とせる先は二種類です。
+     長押しで一件が持ち上がり、指について動きます（行は動かさない。下の lift）。落とせる先：
 
-       ① **用事と用事のあいだ** … その順番に入ります。時刻を持っていた
-          ものは、時刻を手放します——「ここでやる」と順番で言い直したので、
-          時計に縛られたままだと二つの指示が食い違います。以後の用事は、
-          その用事の長さぶんだけ後ろへずれます（組み立てが勝手にやります）。
+       ① **時間割の中** … どこでも、指の高さがそのまま5分きざみの時刻（下の「縦の座標が、そのまま時刻」）。
+          札の上でも空きでも同じ。並び順は時刻が決める（順番だけ変える置き場は無い）。
+       ② **週の帯の日** … 日付を変える（時刻は持ったまま）。
+       ③ **日付なしの欄** … 日付と時刻を手放す。欄の中では並べ替え。
+       ④ **ゴミ箱**（運ぶあいだ＋が変わる）… 消す（取り消せる）。
 
-       ② **空いている時間の中** … 空きの行が、その空きぶんに広がって、
-          15分ごとの置き場が現れます。時間帯のどこに置くかまで選べる。
-          ここへ落とすと時刻を持ちます（「その時間にやる」と言ったので）。
-
-     置きなおす先が「順番」と「時刻」の二つある、というのがこの画面の
-     肝です。片方だけだと、決めたいことの半分しか言えません。 */
+     札の下の端から持ち上げたら、運ぶかわりに長さを引く（下の「長さを引く」）。 */
 
   /* これだけ押さえたら持ち上がる・その前にこれ以上動いたら、ただのスクロール（KN.gesture）。 */
   const { HOLD: DRAG_HOLD, HOLD_SLOP: DRAG_SLOP } = KN.gesture;
@@ -5849,8 +5848,8 @@
 
        **探すのは `.tl-list` です。** ここは `.tl:not(.tl-someday)` でした
        が、`.tl` は**二つの別物**に付いています——行を並べる
-       `<ul class="tl tl-someday">`（js の 2148行）と、その日の時間割を
-       囲む `<div class="tl">`（2804行）。`:not(.tl-someday)` が拾うのは
+       `<ul class="tl tl-someday">`（somedaySection）と、その日の時間割を
+       囲む `<div class="tl">`（timeline）。`:not(.tl-someday)` が拾うのは
        後者の**囲い**で、中の `<ol class="tl-list">` ではありません。
        囲いの子は `.tl-sum` と `<ol>` だけなので、行を数えると 0 件
        ——長期タスクから運ぶと**時刻が一度も取れませんでした**（実測：
@@ -6251,20 +6250,16 @@
     }
     if (!commit || !d.target || !t) { render(); return; }
 
-    /* **持ち上げて、そのまま離した。** 何も言っていないので、何もしません。
+    /* **持ち上げて、そのまま離した。** 何も言っていないので、何もしません（長さを引いたときもここ）。
 
-       持ち上げると空きの行が開いて、指の下がその帯の中に入ります。だから
-       動かしていなくても aim() は「その高さの時刻」を返します——11:00 の
-       用事を持ち上げて置きなおしただけで 12:00 になっていたのは、これです。
-       置き場が見えていることと、そこへ置くと言ったことは別なので、
-       指が動いていなければ帰します。 */
+       動かしていなくても aim() は「指の高さの時刻」を返します——札の頭と指の高さは違うので、
+       そのまま置くと時刻がずれる。置き場が見えていることと、そこへ置くと言ったことは別です。 */
     if (!d.moved) { render(); return; }
 
     /* 週の帯の日へ落とした。**日付を変えます。**
 
        時刻は持ったままにします——「16時の病院を明日へ」は、明日の16時の
-       ことです。順番で置きなおしたときに時刻を手放すのとは、言っている
-       ことが違います（あちらは「時計ではなくこの順で」と言い直したので）。 */
+       ことです。 */
     if (d.target.kind === "day") {
       if (d.target.day === t.due) { render(); return; }
       const was = { due: t.due };
@@ -6303,22 +6298,23 @@
 
     if (d.target.kind === "time") {
       const at = KN.plan.toTime(d.target.at);
+      /* くり返しはやる日を動かさない（decideOnRoad と同じ。先の日で動かすと、あいだの回が消える）。 */
+      const moveDay = !t.repeat || !t.due;
       // もとと同じ時刻・同じ日に落ちたなら、書き換えも報せも要りません。
-      if (at === t.time && d.day === t.due) { render(); return; }
-      const was = { time: t.time };
-      store.updateTodo(d.id, { time: at, due: d.day });
+      if (at === t.time && (!moveDay || d.day === t.due)) { render(); return; }
+      const was = { time: t.time, due: t.due };   // 日付なしの欄から運んだものは、日も外して戻す
+      store.updateTodo(d.id, moveDay ? { time: at, due: d.day } : { time: at });
       KN.motion.fire("save");
       KN.ui.toast(`「${t.title}」を ${at} に`, {
-        action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was) },
+        action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was, { slip: false }) },
       });
       return;
     }
 
     /* 長期タスクの欄へ運んだ。**日付と時刻を外します。**
 
-       「いつやるか決めていないもの」に戻す、ということです。順番で置き
-       なおすときに時刻だけ手放すのとは違って、こちらは日付も手放します
-       ——長期タスクの欄にいるのは `due` を持たない用事なので。 */
+       「いつやるか決めていないもの」に戻す、ということです。時刻だけでなく
+       日付も手放します——長期タスクの欄にいるのは `due` を持たない用事なので。 */
     if (d.target.kind === "someday") {
       if (!t.due && !t.time) { render(); return; }
       const was = { due: t.due, time: t.time };
@@ -6522,7 +6518,7 @@
     return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
-  /** 今日の済ませたもの（物差しの上の一覧）。一行ずつ、済ませた順。札にはしない——
+  /** 今日の済ませたもの（紙の下の一覧）。一行ずつ、済ませた順。札にはしない——
       まだのもの（物差しの札）と、置き場所と形で分かれる。 */
   function doneList(items) {
     const at = (it) => {
@@ -6933,8 +6929,12 @@
     const doneOf = (l) => l.classList.contains("is-done") || l.classList.contains("is-skipped");
     const rest = lines.filter((l) => !doneOf(l)), done = lines.filter(doneOf);
     let more = null;
+    const watchers = [];
+    let pressing = false, closing = 0, changed = false;   // onClose が読むので popOver より先に（TDZ）
     const pop = KN.ui.popOver(chip, { side: "left", cls: "is-subs", follow: true, label: `${t.title} の手順`,
       onClose: () => {
+        watchers.forEach((w) => w.disconnect());
+        clearTimeout(closing);
         chip.setAttribute("aria-expanded", "false");
         if (more) more.remove();
         lines.forEach((l) => { l.hidden = false; list.append(l); });
@@ -6970,7 +6970,6 @@
     /* 中で済ませても、行はその場に残す。畳むのは次に開いたとき。沈めて席を詰めると、続けて押す指の下で行がずれ、
        小窓も縮んで上下に動く。
        手順がぜんぶ済んだら、小窓は少し置いて自分で閉じる。指が触れているあいだは閉じない。 */
-    let pressing = false, closing = 0, changed = false;
     const allDone = () => lines.every(doneOf);
     const closeSoon = () => {
       clearTimeout(closing);
@@ -6991,7 +6990,9 @@
       document.addEventListener("pointercancel", up, true);
     });
     lines.forEach((l) => {
-      new MutationObserver(() => { changed = true; closeSoon(); }).observe(l, { attributes: true, attributeFilter: ["class"] });
+      const w = new MutationObserver(() => { changed = true; closeSoon(); });
+      w.observe(l, { attributes: true, attributeFilter: ["class"] });
+      watchers.push(w);
     });
     pop.place();
   }
@@ -7025,7 +7026,9 @@
           want.forEach((id, k) => { s.todos[slots[k]] = byId.get(id); });
           // The hand-order is what sorts within a day, so it has to be written
           // down rather than left to the order of the array alone.
-          s.todos.forEach((t, i) => { t.order = i; });
+          // 過去のやることはずらさない（store.addTodo と同じ。docs/storage.md の罠d）。
+          const cut = store.pastCutoff();
+          s.todos.forEach((t, i) => { if (!store.isPastTodo(t, cut)) t.order = i; });
         });
         haptic(12);
       },
@@ -7140,10 +7143,8 @@
      すぐ上に見えたまま、先のほうが広く見えます。 */
   const AIM = 0.38;   // 画面の高さの、どのあたりに置くか（0＝上、0.5＝まん中）
 
-  /** 今日の済ませたもの（紙の頭の一覧）を帯の裏へ送った送り位置——一覧の最後の行の下のきわが「今日｜週｜月」の
-      帯の下のきわに来る（一覧の下の余白は帯の溶かしの下に残る。css の .tl-done）。一覧が無ければ 0。物差しの頭は、
-      いつもこの下（用事が多い日に済んだ一覧が圧迫しない）。畳まない——
-      上へ戻せば出る（月の面の過ぎた日と同じ。hidePastDays）。 */
+  /** 出ている一枚の「いま」より上の頁（.tk-page）を帯の裏へ送った送り位置——頁の下のきわ（下の余白を除く）が
+      「今日｜週｜月」の帯の下のきわに来る。頁が無ければ 0。畳まない——上へ戻せば出る（月の面の過ぎた日と同じ。hidePastDays）。 */
   function doneRest(sc) {
     return homeOf(sc, root && root.querySelector(".day-slide:not(.is-peek)"));
   }
@@ -7151,13 +7152,13 @@
       払う隣の紙もこれで測る——今日だけ頭の頁を送って開くので、送り位置を持ち越すと着いた瞬間に中身が跳んだ。 */
   function homeOf(sc, slide) {
     /* 「いま」より上の頁（.tk-page）を同じ形で送る（済ませたものの一覧は下の一枚で、送らない）。 */
-    const done = slide && slide.querySelector(":scope > .tk-page");
-    if (!done || !sc) return 0;
+    const page = slide && slide.querySelector(":scope > .tk-page");
+    if (!page || !sc) return 0;
     /* 測るのは箱の組みの位置（下の余白を引く）。箱は開いた一拍に下から滑ってくる（.m-in-i の translate）ので、
        箱の rect は使わず、紙（滑らない）の頭からの offset で。 */
-    const pad = parseFloat(getComputedStyle(done).paddingBottom) || 0;
-    const at = done.offsetParent === slide ? done.offsetTop : done.offsetTop - slide.offsetTop;
-    return Math.max(0, Math.round(sc.scrollTop + slide.getBoundingClientRect().top + at + done.offsetHeight - pad
+    const pad = parseFloat(getComputedStyle(page).paddingBottom) || 0;
+    const at = page.offsetParent === slide ? page.offsetTop : page.offsetTop - slide.offsetTop;
+    return Math.max(0, Math.round(sc.scrollTop + slide.getBoundingClientRect().top + at + page.offsetHeight - pad
       - sc.getBoundingClientRect().top - sc.clientTop - faceFloor()));
   }
 
@@ -7165,8 +7166,8 @@
     if (!root) return;
     keepAim++;
     const put = (sc, to) => { if (glide === true) KN.app.glideTo(sc, to); else sc.scrollTop = to; };   // 席の二度押しだけ滑らせる（rAF の時刻は true でない）
-    /* **今日の面は、まだのものの頭から**——前の日から・道（上のとき）・はみ出しの一行・物差しが帯のすぐ下。済ませた
-       ものの一覧があれば、それを帯の裏へ送ったところ（doneRest。無ければ紙の頭）。物差しは いまの時 から始まり、
+    /* **今日の面は、まだのものの頭から**——前の日から・道（上のとき）・はみ出しの一行・物差しが帯のすぐ下。「いま」
+       より上の頁があれば、それを帯の裏へ送ったところ（doneRest。無ければ紙の頭）。物差しは いまの時 から始まり、
        その上に居るのはどれも これからのこと（過ぎてもまだの用事も）なので、「いま」を画面の4割（AIM）へ寄せると
        前の日からの頭まで帯の裏へ送ってしまう。ほかの日は、道が上なら頭、でなければ AIM。 */
     const sc = KN.app.scrollerOf(root);
