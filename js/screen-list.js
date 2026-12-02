@@ -376,6 +376,8 @@
        （消すより、余ったものを直すほうが安い）。 */
     function submitMany(whole, names, keep) {
       const memo = memoEl.value.trim();
+      /* ★と手で選んだ棚は今の値を取っておく（改行キーなら again() が紙を空に戻し、次の品を打ちはじめる）。 */
+      const kept = { fav, catId: catTouched ? cat.current : null };
       const made = [];      // この一押しで作った品物（ひとつにするとき片づける）
       const added = [];     // この一押しで足した行
       let dup = 0;
@@ -403,14 +405,14 @@
         return;
       }
       KN.ui.toast(`${added.length}つに分けて入れました${dup ? `（${dup}つはもうリストに）` : ""}`, {
-        action: { label: "ひとつにする", onClick: () => joinBack(whole, added, made, memo) },
+        action: { label: "ひとつにする", onClick: () => joinBack(whole, added, made, memo, kept) },
       });
     }
 
     /* 「ひとつにする」：分けて足した行と、そのとき作った品物を片づけて、打った
        とおりの一つの名前で入れ直します。作った品物は、そのあと値段が付いて
        いたら残します（もう別の用で使われているので）。 */
-    function joinBack(whole, added, made, memo) {
+    function joinBack(whole, added, made, memo, kept) {
       const drop = new Set(added);
       store.update((s) => {
         s.items = s.items.filter((i) => !drop.has(i.id));
@@ -419,12 +421,11 @@
           !made.includes(p.id) || used.has(p.id) || (p.prices && p.prices.length));
       });
       const product = store.findProductByName(whole)
-        || store.addProduct({ name: whole,
-          categoryId: catTouched ? cat.current : store.guessCategory(whole) });
+        || store.addProduct({ name: whole, categoryId: kept.catId || store.guessCategory(whole) });
       if (!product) return;
       if (store.get().items.some((i) => i.productId === product.id && !i.checked)) return;
       const rec = store.addItem(product.id, { memo });
-      if (fav) store.update((s) => {
+      if (kept.fav) store.update((s) => {
         const it = s.items.find((i) => i.id === rec.id);
         if (it) it.fav = true;
       });
@@ -503,12 +504,17 @@
   const drawable = () => store.get().items.filter((i) => store.getProduct(i.productId));
 
   function render() {
-    const items = drawable();
-
     /* 暦は帯（全タブで一つ）に置きます。印の無い一枚で、価格と分け合う
        ——紙を下げて価格へ移っても、暦は差し替わりません（head.js）。
        題に「いま見ている日」を塗るのも、あちらが持ちます。 */
     KN.head.putCal("list", KN.head.shopCal());
+    paint();
+  }
+
+  /** 暦より下（店の札・紙・品数）。日を払ったとき（dayMoved）もここ——紙だけ組むと、店の札が前の日に残り、
+      今日へ戻ると札は店のまま一覧は全部になる。 */
+  function paint() {
+    const items = drawable();
 
     /* Searching narrows the rows, not the header: the counts above still
        describe the whole trip, because a search is a way of looking at the
@@ -773,7 +779,6 @@
     return row;
   }
 
-  /** Renders category groups for the given items. Returns whether anything showed. */
   /** 画面に出る組：カテゴリごと。並べるのは
       `store.sortedCategories()` の順（appendGroups と、送る文の両方が使う）。 */
   function groupsOf(list) {
@@ -808,8 +813,6 @@
       wireReorder(listEl);
       into.append(group);
     });
-
-    return groups.size > 0;
   }
 
   /* Reordering is within a group, because a group is exactly the set of rows
@@ -1044,7 +1047,7 @@
   /* ---------------- ★ ---------------- */
 
   /** ★ marks an item as part of the trip being shopped right now. */
-  function toggleFav(itemId, say) {
+  function toggleFav(itemId) {
     let on = false;
     store.update((s) => {
       const rec = s.items.find((i) => i.id === itemId);
@@ -1054,8 +1057,6 @@
     /* ★を付けた＝今回のかごに入れた。下の帯のカートが応える（外したときは黙る
        ——取り消しに見せ場は作らない、済ませる丸と同じ約束）。 */
     if (on) KN.app.pokeTab("list");
-    /* 長押しは見えない身ぶりなので、一言と「元に戻す」で言う。 */
-    if (say) KN.ui.toast(on ? "今回買うものにしました" : "今回から外しました", { action: { label: "元に戻す", onClick: () => toggleFav(itemId) } });
   }
 
   /* ---------------- その日に買ったもの ----------------
@@ -1284,9 +1285,7 @@
   /* 暦で日が動いた（head.js の dayMoved）。組み直すのは紙の中身だけ——
      `render()` だと暦まで組み直して、いま動いている輪が跳ぶので。 */
   function dayMoved() {
-    if (!root) return;
-    const items = drawable();
-    renderBody(query ? items.filter(matchesQuery) : items);
+    if (root) paint();
   }
 
   KN.screens.list = { mount, render, dockButton, dayMoved, onEnter: awake.touched, day: () => KN.head.shopDay() };

@@ -111,6 +111,24 @@ TODO.forEach(([text, want]) => {
   await page.click(".js-add");
   await page.waitForTimeout(300);
 
+  /* 改行キーで分けた（紙は空に戻って開いたまま）あとの「ひとつにする」も★のまま（前は空に戻した紙の★を読んだ）。 */
+  await page.evaluate(() => KN.store.update((s) => { s.items = []; }));
+  await page.waitForTimeout(200);
+  await plus(page, "買うものを追加", ".js-name");
+  await page.click(".sheet.is-open .js-fav");
+  await page.fill(".js-name", "りんご、みかん");
+  await page.press(".js-name", "Enter");
+  await page.waitForTimeout(300);
+  await page.locator(".toast-action", { hasText: "ひとつにする" }).click();
+  await page.waitForTimeout(300);
+  const joined = await page.evaluate(() => {
+    const s = KN.store.get();
+    return s.items.map((i) => [(s.products.find((p) => p.id === i.productId) || {}).name, !!i.fav]);
+  });
+  t.check("改行キーで分けたあとの「ひとつにする」も★のまま", JSON.stringify(joined) === JSON.stringify([["りんご、みかん", true]]), JSON.stringify(joined));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+
   /* ---- 画面：やること ---- */
   await page.evaluate(() => {
     KN.store.update((s) => { s.todos = []; });

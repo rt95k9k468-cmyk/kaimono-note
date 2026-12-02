@@ -208,6 +208,17 @@ const { open, checker } = require("./lib");
   await chip("試しの店A");
   t.check("S1：同じ札をもう一度押すと すべて", (await names()) === all3
     && (await page.$eval("#screen-list .shop-stores .chip[aria-pressed=true]", (e) => e.textContent.trim())) === "すべて");
+  /* 店で絞ったまま日を払って戻る（dayMoved）：前の日に店の札は出ず、戻ると札と一覧が合う（前は札が店Aのまま一覧は全部）。 */
+  await chip("試しの店A");
+  await page.evaluate(() => KN.head.shopGo(KN.util.shiftDay(KN.util.todayKey(), -1)));
+  await wait(500);
+  const pastChips = await page.$$eval("#screen-list .shop-stores .chip", (x) => x.length);
+  await page.evaluate(() => KN.head.shopGo(KN.util.todayKey()));
+  await wait(500);
+  const backOn = await page.$eval("#screen-list .shop-stores .chip[aria-pressed=true]", (e) => e.textContent.trim());
+  const backNames = await names();
+  t.check("S1：絞ったまま日を払うと前の日に店の札は無く、戻ると札と一覧が合う", pastChips === 0
+    && ((backOn === "すべて" && backNames === all3) || (backOn === "試しの店A" && backNames === "卵")), JSON.stringify([pastChips, backOn, backNames]));
   t.check("頁のエラーなし", !errors.length, errors.join(" | "));
   await browser.close();
 
