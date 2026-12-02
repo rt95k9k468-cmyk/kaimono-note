@@ -8,7 +8,7 @@
      済ませても今日から数え、跡も今日に付く。fallsOn は次の日（due）にだけ立つ。
      逃したら今日へ運ぶ。reconcile は古い記録をそのまま、知らない◯は 7 に。
    - 紙：くりかえしに「済ませてから」、◯の早見と −／＋、しまえば repeat "after"。
-     題に「3日ごと」と打てば紙の側でも入る。
+     題に「3日ごと」と打てば紙の側でも入る。小窓の札の列（曜日も）は横へ送れない。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/repeat-after.js */
 const path = require("path");
@@ -175,6 +175,14 @@ TABLE.forEach(([text, title, rep, every]) => {
   await page.waitForTimeout(300);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].map((b) => b.textContent.trim()));
   t.check("くりかえしに「済ませてから」がある", labels.includes("済ませてから"), labels.join(","));
+  /* 紙・小窓の札の列は折り返すだけで、送る器にしない（素の .chip-row の overflow-y: hidden が残ると
+     visible の横は auto になり、曜日の列が指の的のぶん横へ送れた。2026年12月の精読） */
+  await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "毎週").click());
+  await page.waitForTimeout(200);
+  const rowsScroll = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .chip-row, .sheet.is-open .chip-row")]
+    .map((c) => { c.scrollLeft = 10; const cs = getComputedStyle(c); return `${c.className}:${cs.overflowX}/${cs.overflowY}/${c.scrollLeft}`; })
+    .filter((s) => !s.endsWith(":visible/visible/0")));
+  t.check("紙・小窓の札の列（曜日も）は横へ送れない", !rowsScroll.length, rowsScroll.join(" "));
   await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "済ませてから").click());
   await page.waitForTimeout(200);
   const det = await page.evaluate(() => ({

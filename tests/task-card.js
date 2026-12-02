@@ -6,6 +6,7 @@
    - 閉じると窓は行の箱へ縮み、片づく。行の中に隠したもの（行・丸薬）は残らない
    - 閉じてすぐ別の行を押せる（縮んで帰るあいだ、覆いが指を食べない）
    - 動きを減らす設定では窓を動かさない（カードのまま）
+   - 貼った帯（保存）の地は紙の地と同じ（＋のカード・.is-card）。暗い面の頭の点は丸の中の絵と同じ色
    - 席1 に線の下の札は無い（構4b の二つめ。構3 の札は外した）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/task-card.js */
 const { open, checker } = require("./lib");
@@ -243,15 +244,49 @@ const { open, checker } = require("./lib");
       if (document.activeElement) document.activeElement.blur();
       document.documentElement.classList.remove("kb-open"); await wait(200);
       const f = document.querySelector(".sheet.is-open .sheet-foot");
-      const out = { seen: f.getBoundingClientRect().bottom <= innerHeight + 1, pos: getComputedStyle(f).position };
+      const out = { seen: f.getBoundingClientRect().bottom <= innerHeight + 1, pos: getComputedStyle(f).position,
+        bg: [getComputedStyle(f).backgroundColor, getComputedStyle(f.closest(".sheet")).backgroundColor] };
       document.documentElement.classList.add("kb-open"); await wait(100);
       out.typing = getComputedStyle(f).position;
       document.documentElement.classList.remove("kb-open");
       return out;
     });
     t.check("点検13：長い用事の紙でも「保存」は下に見える・打っているあいだは貼らない", foot.seen && foot.pos === "sticky" && foot.typing === "static", JSON.stringify(foot));
+    /* 貼った帯の地は紙の地と同じ（四隅の丸いカードは --c-surface。帯だけ --c-sheet の四角が「保存」の後ろに出ていた。2026年12月の精読） */
+    t.check("貼った帯の地は紙の地と同じ（＋のカード）", foot.bg[0] === foot.bg[1], JSON.stringify(foot.bg));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
+    const cardBg = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const foot = document.createElement("button");
+      foot.className = "btn btn-primary btn-block";
+      foot.textContent = "保存";
+      KN.ui.sheet({ title: "試し", cls: "is-card", content: document.createElement("div"), footer: foot });
+      await wait(700);
+      const f = document.querySelector(".sheet.is-open .sheet-foot");
+      return [getComputedStyle(f).backgroundColor, getComputedStyle(f.closest(".sheet")).backgroundColor];
+    });
+    t.check("貼った帯の地は紙の地と同じ（背いっぱいのカード .is-card）", cardBg[0] === cardBg[1], JSON.stringify(cardBg));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+  }
+
+  /* ---- 暗い面の紙の頭：絵の無い用事の点は、丸の中の絵と同じ字の色（--c-text-on。暗い面では明るい塗りに暗い点）。
+     #fff の直書きで、暗い面だけ明るい朱に白（約2.6:1）が残っていた（2026年12月の精読） ---- */
+  {
+    await page.emulateMedia({ colorScheme: "dark" });
+    const dot = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      KN.app.showScreen("todo"); await wait(400);
+      const id = KN.store.addTodo({ title: "ああ", due: KN.util.todayKey(), time: "17:00", minutes: 30 }).id;
+      KN.screens.todo.open(id); await wait(900);
+      const n = document.querySelector(".sheet.is-open .hero-node"), d = n && n.querySelector(".todo-dot");
+      return d ? [getComputedStyle(d).backgroundColor, getComputedStyle(n).color] : null;
+    });
+    t.check("暗い面：頭の丸の点は丸の中の絵と同じ色", dot && dot[0] === dot[1], JSON.stringify(dot));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    await page.emulateMedia({ colorScheme: "light" });
   }
 
   /* ---- 構4b の二つめ：席1 の線の下の札は外した（今日の用事は席3 の時間割で済ませる） ---- */

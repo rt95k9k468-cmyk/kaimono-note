@@ -419,7 +419,6 @@ button, [role="tab"] {
   font-variant-numeric: tabular-nums;
 }
 
-/* number input: strip spinners */
 /* ---- date and time fields ----
 
    Safari sizes these from the control it wants to draw rather than from the
@@ -500,9 +499,10 @@ button, [role="tab"] {
    edge and put 1か月後 and 「なし」 past it entirely, so clearing a date meant
    knowing there was something over there to scroll to. Wrapping costs a line
    and shows the whole question. */
+/* 縦も visible に（素の overflow-y: hidden が残ると横の visible は auto になり、曜日の列が指の的のぶん横へ送れた）。 */
 .sheet .chip-row, .note-pop:is(.is-form, .is-pick) .chip-row, .pop-cal-chips .chip-row {
   flex-wrap: wrap;
-  overflow-x: visible;
+  overflow: visible;
   row-gap: var(--sp-2);
   padding-inline: 0;
 }
@@ -961,7 +961,7 @@ button, [role="tab"] {
 }
 .hero-node .todo-dot {
   width: 14px; height: 14px; border-radius: var(--r-full);
-  background: #fff; opacity: .92;
+  background: currentColor; opacity: .92;   /* 丸の中の絵と同じ --c-text-on（暗い面の塗りは明るい） */
 }
 /* 粒そのものが「絵を選ぶ」ボタン。左下に掛けていたパレットの丸は外しました
    ——紙が開き終えてから、伸びてきた粒の上に後から乗ってくるように見えたので。
@@ -1271,11 +1271,9 @@ button.hero-node:active { scale: var(--press-dot); }
 .carry-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
 .carry-title { font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; }
 .carry-was { flex: none; margin-left: auto; font-size: var(--fs-sm); color: var(--c-text-3); font-variant-numeric: tabular-nums; }
-/* 置き直しの回数（3.0 の B2）。事実を一つ、同じ淡さで（赤・!にしない）。 */
 /* 見直しの紙（B1）の事実は長いので、題の下に折り返す。 */
 .review-row .carry-head { flex-wrap: wrap; }
 .review-row .carry-was { flex: 1 1 100%; margin-left: 0; }
-/* 段5の紙の頭の一言（時刻を外すとどうなるか）。 */
 
 /* めったに要らない説明（つまずいたとき・込み入った組み方）は畳む
    （`KN.settingsParts.more()` と、ヘルスケアの紙）。閉じているあいだは
@@ -1332,6 +1330,9 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 紙の下の余白（.sheet-body の sp-5）まで帯で覆う——貼り付いたとき、その余白に中身が透けていた。 */
 :root:not(.kb-open) .sheet-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1;
   margin-bottom: calc(-1 * var(--sp-5)); padding-bottom: var(--sp-5); background: var(--c-sheet); }
+/* 四隅の丸いカード（地が --c-surface）は帯も同じ地に（--c-sheet の四角が「保存」の後ろに出ていた）。 */
+:root:not(.kb-open) .sheet.is-card .sheet-foot { background: var(--c-surface); }
+@media (max-width: 639.98px) { :root:not(.kb-open) .sheet.is-fab-card .sheet-foot { background: var(--c-surface); } }
 
 /* Product icons size themselves off the surrounding font-size, so every place
    that sets a size for the mark gets the icon at that size for free. Slightly
@@ -1648,11 +1649,6 @@ button.hero-node:active { scale: var(--press-dot); }
 [aria-checked="true"] .toggle { background: var(--c-primary-fill); box-shadow: none; }
 [aria-checked="true"] .toggle .toggle-knob { transform: translateX(22px); }
 [aria-checked="true"] .toggle .toggle-mark { opacity: .9; }
-
-/* 暗い面では、オフの地も一段落とす（明るい灰のままだと、切ってあるほうが
-   光って見えます）。iOS の暗い面のスイッチと同じ濃さ。
-   **オフだけに当てる**（2026年10月24日）：`:root…` の付いたこの規則はオンの塗り（上）より詳細度が高く、
-   暗い面ではオンの地まで灰になり、オンとオフがつまみの位置でしか分からなかった。 */
 
 @media (prefers-reduced-motion: reduce) {
   .toggle, .toggle-knob, .toggle-mark { transition: none; }
