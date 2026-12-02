@@ -183,7 +183,7 @@
 
   async function disconnect() {
     const token = cfg.access;
-    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash"]
+    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes"]
       .forEach((k) => { delete cfg[k]; });
     save();
     prepare();
@@ -377,7 +377,7 @@
     if (cfg.sender === true || cfg.sender === false) return cfg.sender;
     if (cfg.lastAt) { cfg.sender = true; save(); return true; }
     const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
-    if (m.res.ok && ownCopy(m.body, cfg.tryHash)) { cfg.sender = true; save(); return true; }
+    if (m.res.ok && ownCopy(m.body, tried(cfg))) { cfg.sender = true; save(); return true; }
     if (m.res.ok) { cfg.sender = false; save(); return false; }
     if (/not_found/.test(summary(m))) return "first";
     throw new Error(summary(m));
@@ -385,9 +385,15 @@
 
   /* 置き場の最新が、この端末が前に送ろうとした中身そのものか（届いたのに返事が戻らなかった）。
      iPhone は閉じた拍の送りの返事を失い、CALL_WAIT でも切る——覚えた版が古いまま次の update が断られ、
-     ほかの端末が置いたと見て黙って降りる。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。 */
-  function ownCopy(meta, hash) {
-    if (!hash || !meta || meta.content_hash !== hash || !meta.rev) return false;
+     ほかの端末が置いたと見て黙って降りる。中身が同じなら自分の版として覚え直す（違えば前と同じく降りる）。
+     印は直近の TRIED 回ぶん：閉じた拍が続くと、届いた回のあとに届かなかった回が重なり、一回ぶんでは見分けられない。 */
+  const TRIED = 8;
+  function tried(v) {
+    const list = Array.isArray(v.tryHashes) ? v.tryHashes : [];
+    return v.tryHash && !list.includes(v.tryHash) ? [v.tryHash, ...list] : list;
+  }
+  function ownCopy(meta, hashes) {
+    if (!meta || !meta.rev || !hashes.includes(meta.content_hash)) return false;
     cfg.latestRev = meta.rev;
     return true;
   }
@@ -405,15 +411,16 @@
   /** 送る役として kurashi-latest.json を置く。ほかの端末が置いていたら false。 */
   async function putLatest(text, first) {
     /* 覚えるのはこの一欄だけ（save() で丸ごと書くと、同じ端末のほかの窓が進めた版を古い版で潰し、siblingRev が効かない）。 */
-    const prev = read().tryHash || cfg.tryHash;
-    cfg.tryHash = await dbxHash(text);
+    const hash = await dbxHash(text);
+    cfg.tryHashes = [...new Set([hash, ...tried(read()), ...tried(cfg)])].slice(0, TRIED);
+    delete cfg.tryHash;
     try {
       const v = read();
-      if (v.refresh) { v.tryHash = cfg.tryHash; localStorage.setItem(KEY, JSON.stringify(v)); }
+      if (v.refresh) { v.tryHashes = cfg.tryHashes; delete v.tryHash; localStorage.setItem(KEY, JSON.stringify(v)); }
     } catch (err) { /* 覚えられなければ、返事を失った日は前と同じく降りる */ }
     for (let i = 0; i < 2; i++) {
-      const tried = cfg.latestRev;
-      const mode = first ? "add" : tried ? { ".tag": "update", update: tried } : "overwrite";
+      const triedRev = cfg.latestRev;
+      const mode = first ? "add" : triedRev ? { ".tag": "update", update: triedRev } : "overwrite";
       let put = true;
       try {
         if ((await upload(LATEST, text, mode)) === "exists") put = false;
@@ -427,9 +434,11 @@
         save();
         return true;
       }
-      if (!siblingRev(tried)) {
+      if (!siblingRev(triedRev)) {
         const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
-        if (!(m.res.ok && m.body.rev !== tried && ownCopy(m.body, prev))) return false;
+        /* 確かめが通らないだけなら降りない（失敗として次の回に）。 */
+        if (!m.res.ok && !/not_found/.test(summary(m))) throw new Error(summary(m));
+        if (!(m.res.ok && m.body.rev !== triedRev && ownCopy(m.body, cfg.tryHashes))) return false;
         save();
       }
       first = false;

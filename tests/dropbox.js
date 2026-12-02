@@ -19,6 +19,8 @@ const { open, checker } = require("./lib");
   let refreshDead = false;       // refresh を invalid_grant で断る
   let accessN = 0;
   let loseNext = false;          // 次の upload は置いたのに返事を落とす（iPhone で閉じた拍）
+  let dropNext = false;          // 次の upload は置き場に届かない（閉じた拍に出る前に切れた）
+  let metaFailNext = false;      // 次の get_metadata を一度だけ 500 に（断られたあとの確かめが通らない）
   const dbxHash = (buf) => {     // Dropbox の content_hash
     const parts = [];
     for (let i = 0; i < buf.length; i += 4194304) parts.push(crypto.createHash("sha256").update(buf.subarray(i, i + 4194304)).digest());
@@ -50,6 +52,7 @@ const { open, checker } = require("./lib");
     calls.push({ path: u.pathname, auth: h.authorization, arg: h["dropbox-api-arg"] ? JSON.parse(h["dropbox-api-arg"]) : null, body: req.postData() });
     if (u.pathname === "/2/files/upload") {
       if (expireNext) { expireNext = false; return json(route, 401, { error_summary: "expired_access_token/" }); }
+      if (dropNext) { dropNext = false; return route.abort("failed"); }
       const arg = JSON.parse(h["dropbox-api-arg"]);
       if (arg.mode === "add" && files.has(arg.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) {
@@ -66,6 +69,7 @@ const { open, checker } = require("./lib");
     }
     if (u.pathname === "/2/files/get_metadata") {
       const { path } = JSON.parse(req.postData());
+      if (metaFailNext) { metaFailNext = false; return json(route, 500, { error_summary: "internal_error/" }); }
       if (!files.has(path)) return json(route, 409, { error_summary: "path/not_found/.." });
       return json(route, 200, { ".tag": "file", name: path.slice(1), rev: revs.get(path), server_modified: "2026-10-06T03:00:00Z", size: files.get(path).length, content_hash: dbxHash(Buffer.from(files.get(path), "utf8")) });
     }
@@ -333,6 +337,31 @@ const { open, checker } = require("./lib");
     r13b === "failed" && r13c === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 7")
       && (await page.evaluate(() => KN.dropbox.status().sender)) === true
       && (await page.evaluate(() => KN.dropbox.status().stepped)) === false, `${r13b} ${r13c}`);
+
+  // 13c. 閉じた拍が続く：届いたのに返事を失った回のあと、届かなかった回が重なる → 届いた自分の版をまだ見分けて降りない（12月2日）
+  loseNext = true;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 8; }));
+  const r13d = await page.evaluate(() => KN.dropbox.sync());
+  dropNext = true;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 9; }));
+  const r13e = await page.evaluate(() => KN.dropbox.sync());
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 10; }));
+  const r13f = await page.evaluate(() => KN.dropbox.sync());
+  t.check("閉じた拍が二度続いても降りず、届いた自分の版から送り続ける",
+    r13d === "failed" && r13e === "failed" && r13f === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 10")
+      && (await page.evaluate(() => KN.dropbox.status().stepped)) === false, `${r13d} ${r13e} ${r13f}`);
+
+  // 13d. 断られたあとの確かめ（get_metadata）が通らなかっただけでは降りない（失敗として次の回に）
+  loseNext = true;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 11; }));
+  const r13g = await page.evaluate(() => KN.dropbox.sync());
+  metaFailNext = true;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 12; }));
+  const r13h = await page.evaluate(() => KN.dropbox.sync());
+  const r13i = await page.evaluate(() => KN.dropbox.sync());
+  t.check("確かめが通らなかっただけでは降りず、次の回に送る",
+    r13g === "failed" && r13h === "failed" && r13i === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 12")
+      && (await page.evaluate(() => KN.dropbox.status().sender)) === true, `${r13g} ${r13h} ${r13i}`);
 
   // 14. ほかの端末が役を取った（最新の版が変わった）→ 上書きせずに降りる
   files.set("/kurashi-latest.json", "{\"app\":\"kaimono-note\",\"other\":1}");
