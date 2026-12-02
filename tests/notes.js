@@ -336,6 +336,11 @@ const { open, checker } = require("./lib");
   await page.click(".js-trash");
   await page.waitForSelector(".notes-trash .js-back");
   t.check("最近削除した項目に出る", (await page.$$(".notes-trash .note-row")).length === 1);
+  /* 消した日が出る（ノートを取る whenOf に時刻の字を渡していて、いつも空だった）。 */
+  t.check("最近削除した項目に消した日が出る", await page.$eval(".notes-trash .note-d", (e) => {
+    const d = new Date();
+    return e.textContent.includes(`${d.getMonth() + 1}月${d.getDate()}日`);
+  }));
   await page.click(".notes-trash .js-back");
   await page.waitForTimeout(500);
   t.check("戻すと一覧へ帰る", !!(await page.$(`#screen-notes .note-row[data-id="${n1.id}"]`))

@@ -823,24 +823,21 @@
     if (!rows.length && !yet.length && !restYet.length && !noYet.length) { box.append(node(html`<p class="notes-asks-empty">問いはありません</p>`)); return; }
 
     const card = (r) => {
-      const where = r.n ? (headOf(r.n) || "ノート") : `${U.formatDate(`${r.day}T00:00`)} の日記`;
       const el = node(html`
         <div class="note-row is-card is-ask" data-ask="${askKey(r.text)}" data-flip="${askKey(r.text)}">
           <button class="note-open js-open">
             <span class="note-t">${r.text}</span>
             <span class="note-foot">
-              <span class="note-d">${r.n ? whenOf(r.n) : U.formatDate(`${r.day}T00:00`)}</span>
-              ${r.go ? "" : html`<span class="note-nb">${r.n ? icon("notes") : icon("edit")}<span>${where}</span></span>`}
+              <span class="note-d">${whenOf(r.n)}</span>
+              ${r.go ? "" : html`<span class="note-nb">${icon("notes")}<span>${headOf(r.n) || "ノート"}</span></span>`}
             </span>
           </button>
         </div>
       `);
       el.querySelector(".js-open").addEventListener("click", () => {
         KN.motion.fire("select");
-        if (r.go) { answer(r.text, { from: el }); return; }
-        if (r.n) { openNote(r.n.id, el, r.line != null ? { line: r.line } : null); return; }
-        KN.app.showScreen("archive");
-        if (KN.screens.archive && KN.screens.archive.goDay) KN.screens.archive.goDay(r.day);
+        if (r.go) answer(r.text, { from: el });
+        else openNote(r.n.id, el, r.line != null ? { line: r.line } : null);
       });
       return el;
     };
@@ -935,8 +932,7 @@
         const d = dup;
         KN.ui.toast("同じ問いがあります", { action: { label: "開く", onClick: () => {
           if (d.go) answer(d.text);
-          else if (d.n) openNote(d.n.id, null, d.line != null ? { line: d.line } : null);
-          else { KN.app.showScreen("archive"); if (KN.screens.archive && KN.screens.archive.goDay) KN.screens.archive.goDay(d.day); }
+          else openNote(d.n.id, null, d.line != null ? { line: d.line } : null);
         } } });
       }
       if (root && page().k === "ask") renderBody();
@@ -2751,6 +2747,7 @@
       closePapers();
       if (pages[0].k === "list") { pages = [{ k: "list" }]; pick = null; renderBody(0); }   // 三面（意5）：いちばん下の面へ
       else if (page().k !== "list") go({ k: "list" });
+      else if (pick) { pages[pages.length - 1] = { k: "list" }; pick = null; renderBody(0); }   // ★の札から来た一覧も、全部へ
     }, "is-all js-tree-all");
     line(html`${icon("thought")}<span class="nt-name">問い</span>`, !cur && !query && p.k === "ask", () => {
       closePapers();
@@ -2915,7 +2912,7 @@
           <div class="note-row is-gone">
             <div class="note-open">
               <span class="note-t">${headOf(n)}</span>
-              <span class="note-d">${whenOf(n.deletedAt)}</span>
+              <span class="note-d">${stampOf(n.deletedAt)}</span>
             </div>
             <button class="btn btn-soft btn-sm js-back">戻す</button>
           </div>

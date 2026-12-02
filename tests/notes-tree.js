@@ -430,6 +430,14 @@ const { open, checker } = require("./lib");
   t.check("木の頭のある冊は、名前で頭の紙", (await page.$eval('.notes-tree [aria-current="true"]', (e) => e.dataset.nb || "")) === "冊");
   await page.click(".sheet.is-note .js-close");
   await openPapers(0);
+  /* 三面でない広さ（木は出る）：ホームの★の札から入った一覧で、木の「すべてのノート」を押すと★が外れる（何もしなかった）。 */
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.waitForFunction(() => !document.documentElement.classList.contains("notes-three"));
+  await page.click("#head .js-notes-back");
+  await page.click("#screen-notes .js-favs");
+  await page.waitForSelector('#screen-notes .notes-chips .js-pick[data-k="fav"][aria-pressed="true"]');
+  await page.click(".notes-tree .js-tree-all");
+  t.check("木の「すべてのノート」は★の絞りも外す", await page.waitForSelector('#screen-notes .notes-chips .js-pick[data-k="all"][aria-pressed="true"]', { timeout: 2000 }).then(() => true, () => false));
   await page.setViewportSize({ width: 390, height: 844 });
 
   t.check("localStorage が変わらない", (await lsSize()) === ls0);
