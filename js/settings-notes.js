@@ -210,7 +210,7 @@
     if (!Y || !KN.dropbox) return [];
     const s = Y.status();
     if (!KN.dropbox.status().connected) {
-      /* 値は短く（前は「Dropbox につなぐ」で、行の右に入りきらず切れていた）。押せばつなぐ一枚へ。 */
+      /* 値は短く（「Dropbox につなぐ」では行の右に入りきらず切れる）。押せばつなぐ一枚へ。 */
       return [navRow({ title: "ノートの同期", value: "オフ", onTap: () => go("dropbox") })];
     }
     const when = (iso) => {
@@ -425,7 +425,7 @@
     `);
     KN.ui.sheet({ title: "ノートを書き出す", content: body, footer: foot });
 
-    /* zip に詰める画像（段5）は、紙を開いたときに読んでおきます（押した流れで await しない）。 */
+    /* zip に詰める画像は、紙を開いたときに読んでおきます（押した流れで await しない）。 */
     let pics = null;
     const I = KN.noteImg;
     const ids = I ? N().list().flatMap((n) => I.idsIn(n.body)) : [];
@@ -539,9 +539,9 @@
     }).join("\n\n");
   }
 
-  /** pics … 画像（段5）。id → { bytes, at }。`images/<id>.jpg` に同梱し、md の参照の行を
+  /** pics … 画像。id → { bytes, at }。`images/<id>.jpg` に同梱し、md の参照の行を
       相対の道へ差し替えます。手元に無い画像の行は、打ったまま。
-      中のノートは親と同じ名前のフォルダへ（段1b。`親.md` と `親/子.md`。Obsidian・Notion の取り込みが
+      中のノートは親と同じ名前のフォルダへ（`親.md` と `親/子.md`。Obsidian・Notion の取り込みが
       読む入れ子）。親を書き出さないときも、親の名前のフォルダに入れます（どこにあったかを落とさない）。 */
   function zipNotes(list, pics, docs, whole) {
     const used = new Set(["images", "files"]);

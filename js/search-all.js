@@ -189,7 +189,7 @@
   function findNotes(s, q) {
     const N = KN.notes;
     if (!N || N.state() !== "on") return [];
-    /* 画像の参照の行（段5）は探さない。 */
+    /* 画像の参照の行は探さない。 */
     const text = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
     return N.list()
       .filter((n) => fold(`${n.title}\n${text(n)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q))

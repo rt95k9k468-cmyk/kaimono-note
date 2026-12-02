@@ -114,7 +114,7 @@
     return rows;
   }
 
-  /* 写しの端末（段3・4）：部屋につないで、写しを部屋から読む・買うもの／やることは部屋へ書く。既定は切ったまま。 */
+  /* 写しの端末：部屋につないで、写しを部屋から読む・買うもの／やることは部屋へ書く。既定は切ったまま。 */
   function readerRows(st) {
     const sync = KN.sync, rep = KN.replica;
     if (!st.joined) {

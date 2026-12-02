@@ -41,7 +41,7 @@
     if (bio) { bio.hidden = true; L.bioAvailable().then((ok) => { bio.hidden = !ok && !L.hasBio(); }); }
     const rows = [card(
       switchRow({ title: "ロック", on, onTap: (v) => (v ? L.turnOn() : L.turnOff()).then(done) }),
-      /* 前は「閉じるまで」。何が閉じるのかが言えていなかった（iPhone の「パスコードを要求」と同じ話）。 */
+      /* 「閉じるまで」では、何が閉じるのかが言えない（iPhone の「パスコードを要求」と同じ話）。 */
       on ? pickRow({
         title: "ロックするまで", value: label(L.grace()),
         onTap: () => choose({
@@ -223,7 +223,7 @@
   }
 
   /* 期間を選んで書き出す（roadmap-2.0 の V22）。始まりと終わりの日を年・月・日の
-     ドラムの小窓で（V27、利用者の声）選び、その間（両端を含む）を月ぶんと同じ形で。既定は今月の一日から今日。
+     ドラムの小窓で選び、その間（両端を含む）を月ぶんと同じ形で。既定は今月の一日から今日。
      本文が入るので、月ぶんと同じ門。読む用だけで、バックアップの形には触れない。 */
   function openRangeExport() {
     if (monthExportBlocked("期間ぶん", openRangeExport)) return;
@@ -274,7 +274,7 @@
     });
   }
 
-  /* ---------------- 年の本（R10、js/yearbook.js） ----------------
+  /* ---------------- 年の本（js/yearbook.js） ----------------
 
      一年ぶんを事実だけの一冊に。選べるのは記録のある年だけ（新しい順）。
      本文が入るので、月ぶんと同じ門（突き合わせの前・読めない日は断る）。
