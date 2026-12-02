@@ -886,9 +886,6 @@
   white-space: nowrap;
 }
 
-/* 時刻 in the sheet. Optional, and one line rather than a full-width field
-   under the chips — a block the size of the date field reads as something you
-   are expected to fill in, and most todos do not happen at a time. */
 /* からだの書く紙（体重・お酒）。欄の名前が上の欄にくっついて見えた（.stack は間を持たない。2026年10月24日）。
    空の入れもの（読み・選んだ札・一覧）は間を作らない。 */
 .sheet .stack.diet-form { gap: var(--sp-4); }
@@ -919,7 +916,6 @@
 .wear-tile[aria-pressed="true"] { background: var(--c-primary-soft); border-color: var(--c-primary); }
 .wear-tile[aria-pressed="true"] .wear-ico { background: var(--c-primary); color: var(--c-text-on); }
 .wear-tile[aria-pressed="true"] .wear-g { color: var(--c-primary-ink); opacity: .7; }
-.time-label { flex: none; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-2); }
 
 /* Put away rather than done — worth saying, because the drawer holds both. */
 
@@ -1424,7 +1420,7 @@
   align-items: center;
   gap: var(--sp-3);
   text-align: left;
-  transition: transform var(--m-press);
+  transition: scale var(--m-press) var(--ease);
 }
 .price-main:active { scale: var(--press-wide); }
 .price-chevron { flex: none; color: var(--c-text-3); display: flex; }
@@ -2342,8 +2338,6 @@
 .diet-note.is-warn { color: var(--c-danger); }
 /* H1：目標日の下の「その日はおよそ◯kg」（一言だけ、大きく）。 */
 .diet-outlook { margin: 8px 0 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); }
-/* AIが返してきた、その日の評価。AI推計の枠の中、コピー・貼り付けの上に（枠がAI由来と言う）。 */
-.diet-ai-note { color: var(--c-text); margin-top: var(--sp-1); }
 
 /* ---- グラフ ---- */
 
@@ -2894,7 +2888,6 @@ a.btn { text-decoration: none; }
 
    この画面の色は **見分けのため** だけに使います。良い悪いは言いません
    ——danger も warn も出てきませんし、記録の無い日にも色は付きません。
-   種類の色（--arc-c）は行ごとに差し込まれ、左の細い帯と絵にだけ乗ります。
 
    カレンダーは他のタブ（やること・ダイエット）と同じ .cal 系のクラスを
    そのまま使います。 */
@@ -3002,7 +2995,6 @@ a.btn { text-decoration: none; }
 }
 /* 地を持たない字の行なので、押したら薄まる。一拍おいてから（送り始めの指で瞬かない）。 */
 .arc-log-row:active:not(.is-chat) { opacity: var(--press-fade); transition-delay: var(--m-press); }
-.arc-log-row:first-child { border-top: none; }
 .arc-log-day { display: flex; flex-direction: column; align-items: center; width: 44px; flex: none; }
 .arc-log-day b { font-size: var(--fs-2xl); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; line-height: 1.1; }
 .arc-log-day i { font-size: var(--fs-sm); font-style: normal; color: var(--c-text-3); }
@@ -3244,24 +3236,6 @@ a.btn { text-decoration: none; }
 .arc-post.is-blank .arc-post-text { color: var(--c-text-3); }
 .tl-now-pen:active { opacity: var(--press-fade); transition-delay: var(--m-press); }
 .tk-now { display: flex; align-items: center; gap: var(--sp-3); margin: 0; color: var(--c-now); font-size: var(--fs-sm); }   /* 札の立たない日の「いま」と筆（構4b） */
-
-/* ---- ④積み上げ項目 ---- */
-
-.arc-row {
-  display: flex; gap: var(--sp-2); width: 100%; align-items: flex-start;
-  min-height: var(--row-h-two); padding: var(--sp-2) var(--sp-4);
-  position: relative;
-}
-/* 種類の色は、左の細い帯だけが持ちます。行ぜんぶを染めると、五種類が
-   並んだときに一覧が縞になって、肝心のタイトルが読みにくくなります。 */
-.arc-row { transition: background var(--m-state) var(--ease); }
-.arc-row::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0;
-  width: 3px; background: var(--arc-c);
-}
-/* 行の中の check / fav は、しごとの他の画面（やること・買うもの）と
-   同じ部品をそのまま使います。ここでだけ揃えるのは並び位置だけです。 */
-.arc-row .check, .arc-row .fav { margin-top: 1px; flex: none; }
 
 /* ---- 書くシート ---- */
 
@@ -3884,19 +3858,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   background: var(--c-now); color: var(--c-text-on); text-align: center; font-size: var(--fs-xs);
 }
 
-/* 日付の帯は、越えられない境目です。
-
-   前の日の最後の用事の粒が、次の日の見出し（「9月1日 火 明日」）に
-   かぶっていました。丸は行のまん中に置いてあって、行の高さより2pxだけ
-   大きい——それだけで、字の上に乗ります。伸びる粒を入れたので、放って
-   おけばもっと食い込みます。
-
-   一覧の下に、粒がはみ出せるぶんの余白を取り、見出しのほうは地の色を
-   敷いて前に出します。どちらか一方では足りません（余白だけだと、伸びた
-   粒がいつか越えてきます）。 */
-/* 上下の余白は、軸の端の目盛り（一日の始まりと終わり）が字の高さぶん
-   はみ出さないために要ります。下の余白は、最後の丸が次の日の見出しへ
-   食い込まないためのもの——両方が要ります。 */
 /* ---------------- 物差し（docs/timeline-scale-design.md） ----------------
 
    縦軸＝時間。札・目盛り・背骨・畳んだ空きは .tl-list の中に絶対配置で、位置は JS が
@@ -4236,7 +4197,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* やること（今週の印）の右の「選ぶ」。まだ選んでいない週は淡く塗って促す（濃い塗りは今日の丸だけ。2026年10月25日）。
    選ぶ紙は各行の下に 今週へ・今日へ・いつかへ。 */
 .wk-pick {
-  margin: -4px 0 -4px auto; min-height: 36px; padding: 0 var(--sp-3); border-radius: var(--r-pill, 999px);
+  margin: -4px 0 -4px auto; min-height: 36px; padding: 0 var(--sp-3); border-radius: var(--r-full);
   font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-primary);
 }
 .wk-pick.is-ask { background: color-mix(in srgb, var(--c-primary) 14%, transparent); }
@@ -4296,13 +4257,13 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    土日・祝日の色は下の規則が勝つ（同じ詳細度であと）。 */
 .wk-day.is-empty { padding-block: 9px 8px; }
 .wk-day.is-empty .wk-dn { font-weight: var(--fw-regular); color: var(--c-text-2); }
-.wk-day[data-wd="6"] :is(.wk-dn, .wk-wd) { color: color-mix(in srgb, var(--cal-blue, var(--c-ai)) 75%, var(--c-text-2)); }
+.wk-day[data-wd="6"] :is(.wk-dn, .wk-wd) { color: color-mix(in srgb, var(--c-ai) 75%, var(--c-text-2)); }
 .wk-day:is([data-wd="0"], .is-holiday) :is(.wk-dn, .wk-wd) { color: color-mix(in srgb, var(--c-sun) 70%, var(--c-text-2)); }
 /* 今日は暦の今日と同じ塗りの丸（字の色だけだと、日曜・祝日の赤とほぼ同じ色で見分けられなかった。2026年10月25日、利用者
    「見づらい」）。日曜の規則と詳細度を取り合わないよう、一段上げる。 */
 .wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn {
   display: inline-grid; place-items: center; min-width: 26px; height: 26px; margin-block: -5px; padding: 0 5px;
-  border-radius: var(--r-full); background: var(--c-primary); color: var(--c-bg);
+  border-radius: var(--r-full); background: var(--c-primary); color: var(--c-text-on);
 }
 .wk-week .wk-day.is-today .wk-wd, .mo-list .mo-day.is-today .mo-wd { color: var(--c-primary); font-weight: var(--fw-bold); }
 .wk-evs {
@@ -4342,7 +4303,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .mo-date:active { background: var(--press-sink); }
 .mo-dn { font-family: var(--font-num); font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); }
 .mo-wd { font-size: var(--fs-xs); color: var(--c-text-2); }
-.mo-date[data-wd="6"] :is(.mo-dn, .mo-wd) { color: color-mix(in srgb, var(--cal-blue, var(--c-ai)) 75%, var(--c-text-2)); }
+.mo-date[data-wd="6"] :is(.mo-dn, .mo-wd) { color: color-mix(in srgb, var(--c-ai) 75%, var(--c-text-2)); }
 .mo-date:is([data-wd="0"], .is-holiday) :is(.mo-dn, .mo-wd) { color: color-mix(in srgb, var(--c-sun) 70%, var(--c-text-2)); }
 .mo-evs { min-height: 44px; }
 /* やることの暦の印は名前（2026年10月20日、利用者。絵の丸はやめた）。日付の数字の真下に、月の面と同じ種類の色の札で
@@ -4540,7 +4501,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 
 /* ---- 単色シルエットは、カテゴリの色に字の色を 15% 混ぜて塗る（線の絵が台の上で薄れない）。--cat が無い所は基調色。
-   買うもの・価格の行は札の色そのまま（R5。札は字の濃さを持つ）。暦の日の丸は白抜き（.cal-mark）。 ---- */
+   買うもの・価格の行は札の色そのまま（R5。札は字の濃さを持つ）。 ---- */
 .icon-pick-mark .p-icon.is-todo,
 .low-mark .p-icon.is-todo,
 .icon-cell-mark .p-icon.is-todo {
@@ -5157,7 +5118,7 @@ textarea.note-title-in {
   justify-content: center;
   border: 2px solid var(--c-text-2);
   border-radius: 5px;
-  color: #fff;
+  color: var(--c-text-on);
 }
 .nv-box::after { content: ""; position: absolute; inset: -10px; }
 .nv-box svg { width: .8em; height: .8em; }
@@ -5186,7 +5147,7 @@ textarea.note-title-in {
   left: calc(var(--lv, 0) * 1.4em);
   top: calc((var(--lh-body) * 1em - 1.15em) / 2);
   width: 1.15em; height: 1.15em;
-  background: #fff;
+  background: var(--c-text-on);
   -webkit-mask: var(--lv-check) center / .8em .8em no-repeat;
   mask: var(--lv-check) center / .8em .8em no-repeat;
   pointer-events: none;
@@ -5407,7 +5368,7 @@ textarea.note-title-in {
 .pop-cal-day:disabled { color: var(--c-text-3); cursor: default; }
 .pop-cal-day:disabled:not(.is-today) { opacity: var(--press-off); }
 .pop-cal-day.is-today:disabled { color: var(--c-primary); }
-.pop-cal-day[aria-pressed="true"] { background: var(--c-primary); color: var(--c-bg); font-weight: var(--fw-bold); }
+.pop-cal-day[aria-pressed="true"] { background: var(--c-primary); color: var(--c-text-on); font-weight: var(--fw-bold); }
 /* 押したら、暦の升と同じく沈む。選んである日は塗りを残して縮む。 */
 .pop-cal-day { transition: background var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pop-cal-day:not(:disabled):not([aria-pressed="true"]):active { background: var(--press-sink); }
@@ -5740,12 +5701,12 @@ button.note-when:active { opacity: var(--press-fade); }
   background: var(--cat, var(--c-primary-fill));
 }
 .tl-ghost-mark .todo-mark { width: 18px; height: 18px; }
-/* **絵は白抜きで塗り直します。** マスクは `.tl-node .todo-mark.is-split` に
+/* **絵は白抜き（塗りの上の字の色）で塗り直します。** マスクは `.tl-node .todo-mark.is-split` に
    書いてあって、丸薬の中にいることが条件です——札の中の写しはその外なので、
    マスクも地も掛からず、丸が空っぽになっていました。ここは進み具合を
    持たないので、いつも白（丸薬の「過ぎたぶん」と同じ側）。 */
 .tl-ghost-mark .todo-mark.is-split {
-  background: #fff;
+  background: var(--c-text-on);
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
@@ -5931,8 +5892,8 @@ button.note-when:active { opacity: var(--press-fade); }
   width: 3.5px;
   transform: translateX(-50%);
   /* 手順の段の背骨は一色（--p で切ると、% が段の高さに掛かって線が丸薬を追い越した）。この段は丸薬の下端より下
-     ＝まだ来ていない側なので、上の行のレールの下半分（--rail-bot-c）と同じ色を続ける。 */
-  background: var(--rail-bot-c, var(--tl-wait));
+     ＝まだ来ていない側の色。 */
+  background: var(--tl-wait);
 }
 .tl-sub-list { display: flex; flex-direction: column; margin-top: 2px; }
 /* 一段ごとに細い罫線を一本（参考画面と同じ）。線は**チェックの右**から
@@ -6063,16 +6024,6 @@ button.note-when:active { opacity: var(--press-fade); }
   border-radius: var(--r-sm);
 }
 
-/* 済ませたものも、**同じ大きさのまま**です。
-
-   ここには「細く」する規則がありました——丸を34pxに、題を15pxに、印も
-   小さく。目を引かないように、という理屈でした。参考にした画面は縮めて
-   いません。丸も題も残りと同じで、違うのは題の取り消し線と、右の印が
-   塗りつぶされていることだけ。
-
-   縮めると、朝から積み上げたものが**小さくなって沈みます**。やった量が
-   見えているほうが、残りを配り直すときの材料になります。 */
-
 /* ---------------- 暦をしまう ----------------
 
    暦の無いほうが画面を広く使える日があります。ひと押しで替えられるように
@@ -6190,7 +6141,7 @@ button.note-when:active { opacity: var(--press-fade); }
   font-size: var(--fs-xs); color: var(--c-text-2);
 }
 .mp-wd.is-sun { color: color-mix(in srgb, var(--c-sun) 62%, var(--c-text-2)); }
-.mp-wd.is-sat { color: color-mix(in srgb, var(--cal-blue, var(--c-ai)) 62%, var(--c-text-2)); }
+.mp-wd.is-sat { color: color-mix(in srgb, var(--c-ai) 62%, var(--c-text-2)); }
 .mp-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2);
 }
@@ -6222,7 +6173,7 @@ button.note-when:active { opacity: var(--press-fade); }
   color: var(--c-text-2);
 }
 .mp-grid.is-day .mp-cell.is-sun { color: color-mix(in srgb, var(--c-sun) 62%, var(--c-text-2)); }
-.mp-grid.is-day .mp-cell.is-sat { color: color-mix(in srgb, var(--cal-blue, var(--c-ai)) 62%, var(--c-text-2)); }
+.mp-grid.is-day .mp-cell.is-sat { color: color-mix(in srgb, var(--c-ai) 62%, var(--c-text-2)); }
 .mp-grid.is-day .mp-cell.is-now { color: var(--c-primary); font-weight: var(--fw-bold); }
 .mp-grid.is-day .mp-cell.is-here { background: var(--c-primary-fill); color: var(--c-text-on); font-weight: var(--fw-bold); }
 .mp-grid.is-day .mp-cell.is-log::after {

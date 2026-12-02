@@ -193,6 +193,21 @@ const DAY = "2026-10-20";
   const w2 = await wm();
   c.check("元に戻すで 8:00 へ（日はそのまま）", w2.due === DAY && w2.time === "08:00", JSON.stringify(w2));
 
+  /* 精読26：運ぶ写しの丸（棚の色の塗り）の中の絵は --c-text-on。#fff だと暗い面の明るい塗りの上で消えた。 */
+  const ghostInk = await page.evaluate(() => {
+    const root = document.documentElement, was = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", "dark");
+    const g = document.createElement("div"); g.className = "tl-ghost"; g.style.setProperty("--cat", "var(--kind-task)");
+    g.innerHTML = '<span class="tl-ghost-mark"><span class="todo-mark is-split"></span></span>';
+    const probe = document.createElement("i"); probe.style.color = "var(--c-text-on)";
+    document.body.append(g, probe);
+    const r = [getComputedStyle(g.querySelector(".todo-mark")).backgroundColor, getComputedStyle(probe).color];
+    g.remove(); probe.remove();
+    if (was == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", was);
+    return r;
+  });
+  c.check("運ぶ写しの丸の絵は暗い面でも --c-text-on", ghostInk[0] === ghostInk[1], JSON.stringify(ghostInk));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

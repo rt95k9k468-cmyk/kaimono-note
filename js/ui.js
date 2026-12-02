@@ -1455,7 +1455,7 @@
      いまの場所へ滑らせます。行そのものは新しい要素ですが、目には同じ行が
      動いたように見えます——これが FLIP（First / Last / Invert / Play）です。
 
-       const settle = KN.ui.flipRows(host, ".arc-row");   // 組む前に測る
+       const settle = KN.ui.flipRows(host, ".item-wrap");  // 組む前に測る
        ...組み直す...
        settle();                                          // 測って、滑らせる
 

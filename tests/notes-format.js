@@ -247,6 +247,20 @@ const { open, checker } = require("./lib");
     writing: !document.querySelector(".sheet.is-note .js-text").hidden,
   }));
   t.check("四角を押すとチェック（本文は「- [x] 」）", ticked.v.includes("- [x] 牛乳") && ticked.done === 1 && !ticked.writing, JSON.stringify(ticked));
+  /* 精読26：済んだ四角の✓は塗りの上の字（--c-text-on）。#fff だと暗い面（明るい朱・モダンは白に近い塗り）で消えた。 */
+  const tick = await page.evaluate(() => {
+    const root = document.documentElement, was = root.getAttribute("data-theme");
+    const out = [];
+    for (const th of ["light", "dark"]) {
+      root.setAttribute("data-theme", th);
+      const probe = document.createElement("i"); probe.style.color = "var(--c-text-on)"; document.body.append(probe);
+      const want = getComputedStyle(probe).color; probe.remove();
+      out.push([th, getComputedStyle(document.querySelector(".sheet.is-note .nv-li.is-done .nv-box")).color, want]);
+    }
+    if (was == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", was);
+    return out;
+  });
+  t.check("済んだ四角の✓は明るい面・暗い面とも --c-text-on", tick.every(([, got, want]) => got === want), JSON.stringify(tick));
 
   /* 行を押す → 押した字のところにカーソル（字の右寄りなら字のあと） */
   {

@@ -135,12 +135,22 @@ const BODY = [
       num: cs(L.querySelector(".nv-li.is-num"), "::before").content, box: cs(box, "::before").borderTopWidth,
       check: cs(done, "::after").maskImage || cs(done, "::after").webkitMaskImage, strike: cs(done.querySelector(".nv-t")).textDecorationLine,
       hr: !!L.querySelector(".nv-hr[contenteditable=false] hr"), ask: L.querySelector(".is-ask") != null,
+      /* 精読26：済んだ四角の✓（::after の塗り）は --c-text-on。#fff だと暗い面の明るい塗りの上で消えた。 */
+      tickDark: (() => {
+        const root = document.documentElement, was = root.getAttribute("data-theme");
+        root.setAttribute("data-theme", "dark");
+        const probe = document.createElement("i"); probe.style.color = "var(--c-text-on)"; document.body.append(probe);
+        const r = [cs(done, "::after").backgroundColor, getComputedStyle(probe).color]; probe.remove();
+        if (was == null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", was);
+        return r;
+      })(),
       marks: L.textContent.includes("**") || L.textContent.includes("](") || L.textContent.includes("# "),
     };
   });
   t.check("見出し・太字・リンク・点・番号・四角・済み・線・問いが整った姿", looks.h1 > 1.3 && looks.bold === "700" && looks.link.includes("underline")
     && looks.dot.includes("•") && looks.num.includes("1.") && looks.box === "2px" && /url/.test(looks.check) && looks.strike.includes("line-through")
     && looks.hr && looks.ask && !looks.marks, JSON.stringify(looks));
+  t.check("済んだ四角の✓は暗い面でも --c-text-on", looks.tickDark[0] === looks.tickDark[1], JSON.stringify(looks.tickDark));
   const caret0 = await page.evaluate(() => getSelection().focusNode.textContent);
   t.check("押した字にカーソル", caret0.includes("ふつうの段落"), caret0);
 

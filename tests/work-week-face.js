@@ -224,6 +224,15 @@ const { open, checker } = require("./lib");
   });
   c.check("点検9：空き日の日付・曜日は透かさない・数字は二番目の墨", faint.n > 0 && faint.see === 0 && faint.ink, JSON.stringify(faint));
 
+  /* 精読26：今日の丸（主色の塗り）の数字は塗りの上の字（--c-text-on）。--c-bg（生成り）で、帯の暦の今日の丸と違った。 */
+  const todayInk = await page.evaluate(() => {
+    const probe = document.createElement("i"); probe.style.color = "var(--c-text-on)"; document.body.append(probe);
+    const want = getComputedStyle(probe).color; probe.remove();
+    return { wk: getComputedStyle(document.querySelector("#screen-todo .wk-day.is-today .wk-dn")).color,
+      cal: getComputedStyle(document.querySelector("#head .cal-day.is-today .cal-n")).color, want };
+  });
+  c.check("週の今日の丸の数字は暦の今日の丸と同じ --c-text-on", todayInk.wk === todayInk.want && todayInk.cal === todayInk.want, JSON.stringify(todayInk));
+
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   c.done();

@@ -55,6 +55,7 @@ const { open, checker } = require("./lib");
       return {
         known: s && (s.querySelector(".pd-hero .js-cap") || {}).textContent || "",
         crowns: s ? s.querySelectorAll(".price-row .crown").length : -1,
+        press: s && s.querySelector(".price-main") ? getComputedStyle(s.querySelector(".price-main")).transitionProperty : "",
       };
     });
     await page.keyboard.press("Escape");
@@ -65,6 +66,8 @@ const { open, checker } = require("./lib");
   t.check("紙：一つの店なら「最安」と言わず、王冠も無い", !/最安/.test(c1.known) && /試しの店A/.test(c1.known) && c1.crowns === 0, JSON.stringify(c1));
   const c2 = await cap(ids.two);
   t.check("紙：二つの店なら「最安 試しの店B」と王冠が一つ", /^最安 試しの店B/.test(c2.known) && c2.crowns === 1, JSON.stringify(c2));
+  /* 精読26：押すと縮むのは scale（:active）なので、滑らかにするのも scale。transform を移していて一拍で縮んでいた。 */
+  t.check("値段の行を押した縮みは scale が移る", /\bscale\b/.test(c2.press), c2.press);
 
   /* ---- F5 の S1・S3・S4（docs/shopping.md「S1〜S4」） ---- */
   const wait = (ms) => page.waitForTimeout(ms);

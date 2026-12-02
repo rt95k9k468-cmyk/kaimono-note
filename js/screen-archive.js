@@ -2267,11 +2267,6 @@
     const day = focusDay();
     const sameDay = day === laidDay;
 
-    /* 組み直す前に、いまどの行がどこに居るかを測ります（ui.js の flipRows）。
-       並べ替えを押す・お気に入りを付ける・一件足す——どれも一覧の中で行が動くだけの出来事なので、
-       別の絵に置き換えない。
-       月をめくったときのように丸ごと入れ替わる場合は、向こうが見送ります。 */
-    const settle = KN.ui.flipRows(els.body, ".arc-row");
     /* 季節の絵。選んでいる日の候の色と、あれば絵を候の札の額に（紙には敷かない）。 */
     if (KN.seasonArt) KN.seasonArt.apply(root, focusDay(), "daily");
 
@@ -2308,9 +2303,6 @@
     /* 暦は組み直しのたびに別の要素になるので、厚みも測り直します
        （掴み手はそのぶん下に貼りつくので）。測るのは配置のあと（calLater）。 */
     calLater();
-    // 位置を戻したあとで測ります（戻す前だと、行がスクロールぶんだけ
-    // 余計に動いたことになって、画面の外から飛んできます）。
-    settle();
   }
 
   KN.screens = KN.screens || {};
