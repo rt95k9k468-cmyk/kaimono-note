@@ -156,16 +156,21 @@ const bodyMatch = indexHtml.match(/<body>([\s\S]*?)<script/i);
 if (!bodyMatch) throw new Error("could not locate the app shell in index.html");
 const shell = bodyMatch[1].trim();
 
+/* 名前・地の色・説明・theme-color も配る版（manifest.webmanifest・index.html）から写す——
+   手で書いた写しは古いまま残っていた（かいもの・#f4f6f3・買い物だけの説明）。 */
+const app = JSON.parse(read("manifest.webmanifest"));
 const manifest = {
-  name: "くらしノート",
-  short_name: "かいもの",
+  name: app.name,
+  short_name: app.short_name,
   start_url: ".",
   scope: ".",
-  display: "standalone",
-  background_color: "#f4f6f3",
-  theme_color: "#f4efe5",
+  display: app.display,
+  background_color: app.background_color,
+  theme_color: app.theme_color,
   icons: [{ src: iconPng, sizes: "180x180", type: "image/png" }],
 };
+const metas = indexHtml.match(/<meta name="(?:description|theme-color)"[^>]*>/g) || [];
+if (!metas.length) throw new Error("could not locate the description / theme-color in index.html");
 const manifestUri =
   "data:application/manifest+json;base64," +
   Buffer.from(JSON.stringify(manifest), "utf8").toString("base64");
@@ -174,8 +179,7 @@ const head = `
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>くらしノート</title>
-<meta name="description" content="買い物リストと、店ごとの値段くらべ。どのお店が一番安いかがすぐ分かる買い物メモアプリ。">
-<meta name="theme-color" content="#f4efe5">
+${metas.join("\n")}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="くらしノート">
@@ -260,12 +264,17 @@ self.addEventListener("fetch", (e) => {
 
   // Everything the app needs is inside index.html, so serve that for any
   // navigation and fall back to the cached copy when the network is gone.
+  /* 控えの入口を差し替えるのは、入口（./・./index.html）を開いて取れた返事だけ。404・5xx や、
+     同じ場所に置いたほかの頁を控えると、電波の無いときにアプリのかわりに出る（sw.js と同じ約束）。 */
   if (req.mode === "navigate") {
+    const shell = ["./", "./index.html"].some((p) => new URL(p, self.location.href).pathname === new URL(req.url).pathname);
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          if (shell && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put("./index.html", copy));
+          }
           return res;
         })
         .catch(() => caches.match("./index.html").then((r) => r || caches.match("./")))

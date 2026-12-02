@@ -120,7 +120,7 @@
 - [x] `index.html` (180)：誤りなし（読み込む .js 103本と sw.js・build-standalone.js の登録・CSP と使う口が合う）
 - [x] `sw.js` (439)：誤りなし
 - [x] `manifest.webmanifest` (69)：ショートカットの名前が構4c の前のまま（「daily」が archive を開いた）→ 帯と同じに
-- [ ] `build-standalone.js` (293)
+- [x] `build-standalone.js` (293)：二つ置きの版の sw が 404・5xx・ほかの頁も入口として控えた・埋めこみの manifest と head が古い（かいもの・#f4f6f3）→ 配る版から写す
 - [ ] `relay/worker.js` (539)
 - [ ] `relay/embed.js` (32)
 - [ ] `sync/room.mjs` (412)

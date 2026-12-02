@@ -7,6 +7,7 @@
    - js/・sw.js に eval と new Function が無い
    - 一通り動かしても、自分の origin と Dropbox 以外へ通信しない。道具の頁も CSP の違反なしに動く
    - 1ファイル版（build-standalone.js）にも CSP があり、起ち上がって違反が出ない（dist/ は .gitignore）
+     名前・説明・地の色は配る版と同じ。二つ置きの版の Service Worker は入口の返事（ok）だけを入口として控える
    - よその頁の枠（iframe）の中では見せない（js/frame-guard.js。meta の CSP では frame-ancestors が効かない）
    - 天気（F6 の D3・js/weather.js）：宛ては api.open-meteo.com だけで、書くのは weather.js だけ。場所を選ぶまで行かない。
      選んだら送るのは 0.1度に丸めた緯度経度と日数だけ・一日一度・電波が無ければ行かない。取った日の行に絵と「最高°／最低°」 */
@@ -14,6 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { spawnSync } = require("child_process");
+const vm = require("vm");
 const { open, checker, ROOT } = require("./lib");
 
 /* index.html の CSP。connect-src の https: は中継所（利用者が URL を入れる）・同期の部屋・Dropbox のため。
@@ -217,6 +219,31 @@ let browser;
       [...violations.slice(before), ...pageErr].join(" / "));
     await one.close();
   }
+  /* 1ファイル版の名前・説明・地の色は、配る版（manifest.webmanifest・index.html）と同じ（手で書いた写しが古いまま残っていた）。 */
+  const oneFile = built.status === 0 ? read("dist/kaimono-note.html") : "";
+  const soloMan = JSON.parse(Buffer.from((/manifest\+json;base64,([^"]+)"/.exec(oneFile) || [0, "e30="])[1], "base64").toString("utf8"));
+  const webMan = JSON.parse(read("manifest.webmanifest"));
+  const metaOf = (h) => (h.match(/<meta name="(?:description|theme-color)"[^>]*>/g) || []).join("\n");
+  t.check("1ファイル版の名前・地の色・説明が配る版と同じ",
+    ["name", "short_name", "background_color", "theme_color"].every((k) => soloMan[k] === webMan[k])
+      && metaOf(oneFile) === metaOf(read("index.html")), JSON.stringify({ ...soloMan, icons: undefined }) + " / " + metaOf(oneFile));
+  /* 二つ置きの版の Service Worker（dist/web/sw.js）：入口の控えに入れるのは入口を開いて取れた返事だけ
+     （404・5xx や、同じ場所のほかの頁を控えると、電波の無いときにアプリのかわりに出る。sw.js と同じ約束）。 */
+  const on = {};
+  const putAs = [];
+  vm.runInNewContext(built.status === 0 ? read("dist/web/sw.js") : "", {
+    URL, Response,
+    self: { location: { origin: "http://h", href: "http://h/sw.js" }, addEventListener: (k, f) => { on[k] = f; } },
+    caches: { open: async () => ({ put: async (k, r) => { putAs.push(`${k} ${r.status}`); } }), match: async () => undefined },
+    fetch: async (r) => new Response("x", { status: /nope$/.test(r.url) ? 404 : 200 }),
+  });
+  for (const url of ["http://h/", "http://h/nope", "http://h/other.html"]) {
+    let res;
+    if (on.fetch) on.fetch({ request: { method: "GET", url, mode: "navigate" }, respondWith: (p) => { res = p; } });
+    await res;
+    await new Promise((r) => setImmediate(r));
+  }
+  t.check("二つ置きの版の Service Worker は、入口の返事だけを入口として控える", putAs.join(",") === "./index.html 200", putAs.join(","));
 
   /* よその頁の枠の中では見せない（js/frame-guard.js）。ふつうに開けば見える。1ファイル版は枠でも止めない。 */
   const shownIn = async (f) => f.evaluate(() => getComputedStyle(document.documentElement).display !== "none");
