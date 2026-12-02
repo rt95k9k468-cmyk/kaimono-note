@@ -1511,14 +1511,12 @@
         if (was == null) {
           // 新しく来た行だけが、名乗りを上げます。
           el.classList.add("is-arriving");
-          /* **名乗り終わったら、札は外します。** `is-arriving`（`m-add`）は
-             `animation-fill-mode: both` なので、終わったあとも
-             `translate`・`scale` を押さえ続けます（U5 の前は `transform`）——アニメーションは
-             インラインの style より強いので、**札を持ったままの行は
-             二度と FLIP で滑れません**。
-             行が毎回新しく組まれているあいだは、札も一緒に消えていたので
-             出ませんでした。行を使い回す画面（やることの時間割）が
-             できたので、ここで始末します。 */
+          /* **名乗り終わったら、札は外す。** `is-arriving`（`m-add`）
+             は `animation-fill-mode: both` なので、終わったあとも `translate`・`scale`
+             を押さえ続ける——アニメーションはインラインの style
+             より強いので、**札を持ったままの行は二度と FLIP
+             で滑れない**（行が毎回新しく組まれるなら札も一緒に消えるが、
+             行を使い回す画面＝やることの時間割で出る）。 */
           el.addEventListener("animationend", () => el.classList.remove("is-arriving"),
             { once: true });
           return;
