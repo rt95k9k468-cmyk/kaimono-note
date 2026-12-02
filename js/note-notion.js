@@ -7,7 +7,7 @@
      （行は表の行。`_all.csv` があればそちら）、行のページはその子。大きいワークスペースは zip の中に zip。
    - 中のリンク（`題%20<id>.md`・notion.so の URL）は `[題](note:<id>)` に。zip の中の画像・PDF は
      note-import の carry で入れ物へ、ほかの添付は名前の行。外へのリンクは字のまま（fetch しない）。
-   - 表のノートは、CSV の原本を files/ へ置いた参照の一行と、表の行（読むときの表は段5）。
+   - 表のノートは、CSV の原本を files/ へ置いた参照の一行と、表の行。
    - 日付は残らない → 取り込んだ時刻から 1ms ずつ前（並びは親が先・同じ段は名前順。Notion の並びは整理で。note-organize.js）。
    - フォルダ無しの書き出しは親子が読めない（flat）→ 先に見せる紙に。
    ========================================================= */
@@ -157,7 +157,7 @@
     return rows.filter((r) => r.some((x) => x.trim()));
   }
 
-  /** 表のノートの本文（表の行。読むときの表は段5）。 */
+  /** 表のノートの本文（表の行）。 */
   function tableOf(rows) {
     const cell = (x) => String(x).replace(/\s+/g, " ").trim().replace(/\|/g, "\\|");
     return rows.flatMap((r, i) => {

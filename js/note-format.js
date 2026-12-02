@@ -25,7 +25,7 @@
   const BULLET = /^(\s*)([-*]) (.*)$/;
   const NUM = /^(\s*)(\d{1,9})\. (.*)$/;
   const QUOTE = /^> ?(.*)$/;
-  /* 画像の参照（段5。docs/image-design.md）。一行に一つだけ、ほかの字なし。それ以外の
+  /* 画像の参照（docs/image-design.md）。一行に一つだけ、ほかの字なし。それ以外の
      「![...](...)」は素の文字（打った http の画像を画像にしない＝外へ読みに行かない）。 */
   const IMG = /^!\[\]\(img:([0-9a-f]{16})\)$/;
   /* ファイルの参照（PDF。note-file.js）。同じく一行に一つだけ。名前は見せるためだけ。 */
@@ -470,7 +470,7 @@
      選ぶ範囲を s〜e にする。差し替えは画面の側でします（やり直しの控えを
      取ってから）。 */
 
-  /* 頭（i = 0）は 0（lastIndexOf の -1 は 0 から探すので、本文が改行で始まると 1 を返していた）。 */
+  /* 頭（i = 0）は 0（lastIndexOf の -1 は 0 から探すので、本文が改行で始まると 1 を返す）。 */
   const lineStart = (v, i) => (i > 0 ? v.lastIndexOf("\n", i - 1) + 1 : 0);
   const lineEnd = (v, i) => { const e = v.indexOf("\n", i); return e < 0 ? v.length : e; };
 

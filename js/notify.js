@@ -79,7 +79,7 @@
   /* iOS shows nothing for `new Notification()` in a standalone app; it wants
      the service worker's registration to do it. Desktop browsers take either,
      so the registration is tried first and the constructor is the fallback. */
-  /* due … その時刻の用事の id。押したら、その用事の紙が開きます（R3・js/due-sheet.js）。 */
+  /* due … その時刻の用事の id。押したら、その用事の紙が開きます（js/due-sheet.js）。 */
   function show(title, body, tag, due) {
     const opts = {
       body,
