@@ -877,7 +877,7 @@
         ${t && t.p > 0 ? html`<span class="hl-prot">
           <span class="hl-prot-h">たんぱく質<b class="mono-num">${Math.round(t.p)}</b><small>g</small>${pPct != null
             ? html`<b class="hl-prot-pct mono-num">${pPct}<small>%</small></b>` : ""}</span>
-          ${pPct != null ? html`<span class="hl-prot-bar" role="img" aria-label="目安${pGoal}gの${pPct}%"><i style="width:${Math.min(100, pPct)}%"></i></span>` : ""}
+          ${pPct != null ? html`<span class="hl-prot-bar" role="img" aria-label="目安${pGoal}gの${pPct}%"><i class="hl-prot-fill" style="width:${Math.min(100, pPct)}%"></i></span>` : ""}
         </span>` : ""}
       </span>
     `);

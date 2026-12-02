@@ -7535,7 +7535,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .hl-prot-h small { font-size: calc(12px * var(--fs-k)); color: var(--c-text-2); }
 .hl-prot-h .hl-prot-pct { margin-left: auto; }
 .hl-prot-bar { display: block; height: 8px; margin-top: 4px; border-radius: 4px; background: var(--c-surface-2); overflow: hidden; }
-.hl-prot-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c-take); transform-origin: 0 50%; }
+.hl-prot-fill { display: block; height: 100%; border-radius: 4px; background: var(--c-take); transform-origin: 0 50%; }
 /* 今日の食事：明朝の小見出しと「AI推計」、四つの枠のカード、底に AI のひと言と二つのボタン。 */
 .hl-meals-in { display: flex; flex-direction: column; gap: var(--sp-2); }
 .hl-sec { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-1); }
@@ -7559,7 +7559,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .diet-legend { align-items: center; }
 .is-m-arrive :is(.diet-plot-chart, .hl-spark) .hl-wipe { animation: wipe-off var(--m-draw) var(--ease-out) both; }
 .is-m-arrive .hl-bars i { animation: bar-grow var(--m-fill) var(--ease-out) both; animation-delay: calc((var(--t, 0) + var(--i, 0) / 2) * var(--m-stagger)); }
-.is-m-arrive :is(.hl-stack-fill, .hl-prot-bar i) { animation: stack-grow var(--m-fill) var(--ease-out) both; }
+.is-m-arrive .hl-stack-fill, .is-m-arrive .hl-prot-fill { animation: stack-grow var(--m-fill) var(--ease-out) both; }
 .is-m-arrive .diet-dot.is-now { transform-box: fill-box; transform-origin: 50% 50%; animation: arrive-pop var(--m-poke) var(--spring) both; animation-delay: calc(var(--m-draw) * .8); }
 @keyframes wipe-off { from { scale: 1 1; } }
 @keyframes bar-grow { from { scale: 1 0; } }
