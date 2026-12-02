@@ -261,7 +261,7 @@
   /** 置く名前の候補（後ろの id の尻6字で、同じ題でもぶつからない。それでもぶつかれば id を全部）。 */
   function namesFor(n) {
     const dir = n.deletedAt ? TRASH : DIR;
-    const t = safe(n.title) || safe(String(n.createdAt || "").slice(0, 10)) || "無題";
+    const t = safe(n.title) || safe(localIso(n.createdAt).slice(0, 10)) || "無題";   // 作った日はその端末の日付（UTC だと日本の朝は前の日）
     const id = safe(n.id) || "x";
     return [`${dir}/${t} ${id.slice(-6)}.md`, `${dir}/${t} ${id}.md`];
   }
@@ -732,6 +732,8 @@
     stopPoll();
     const g = pollGen;
     const live = () => g === pollGen && !!st && st.on && !st.halt && !!st.cursor && document.visibilityState === "visible";
+    /* 自分で降りるときも印を下ろす（止まった・覚えを捨てた。残すと sync の終わりが poll を呼ばない）。 */
+    const off = () => { if (g === pollGen) polling = false; };
     if (!live()) return;
     polling = true;
     while (live()) {
@@ -746,14 +748,14 @@
         ok = res.ok;
         body = await res.json().catch(() => null);
       } catch (_) { /* 切れた・隠れた */ }
-      if (!live()) return;
+      if (!live()) return off();
       /* 変わった・古い cursor（reset）は合わせる一回が直す。sync の終わりがここを呼び直す。 */
       if (!ok) await wait(60000);
-      if (!live()) return;
+      if (!live()) return off();
       if (!ok || (body && body.changes)) { polling = false; sync(); return; }
       await wait(Math.max(body && body.backoff ? body.backoff * 1000 : 0, GAP - (Date.now() - t0)));
     }
-    if (g === pollGen) polling = false;
+    off();
   }
 
   /** 入れてあるのに、合わせられないまま STUCK 日。{ days, halt } か null（歯車の点）。 */

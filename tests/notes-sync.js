@@ -14,7 +14,7 @@
    - 新しい端末は写し（pack.json）から、rev の違うものだけ取る。写しは1日1回まで。
    - はじめて来たノートは取りながら書く（終わる前に手元にある）。取る数を設定の行に。
    - 取れなかったファイルは数を覚え、次の回で全部を見直して取り直す。
-   - 見えているあいだは longpoll で、向こうの直しが黙って来る。
+   - 見えているあいだは longpoll で、向こうの直しが黙って来る。止まって合わせ直したあとも戻る。
    - 合わせられないまま3日で、歯車に点と設定の頭に一行。 */
 const { open, checker } = require("./lib");
 
@@ -29,6 +29,7 @@ const { open, checker } = require("./lib");
   const calls = [];
   let dlFail = 0;                // これだけの download（rev:）を 500 で断る（取れなかったの節だけ）
   let hold = null;               // { after, n, p, page } … page の download（rev:）がこの数を越えたら、開けるまで待たせる（取りながら書くの節だけ）
+  let gate = null;               // { page, n, p } … page の longpoll を数え、開けるまで返さない（止まる節だけ）
   const blobs = new Map();       // images/・files/ の中身（字にしない）
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
   const json = (route, status, obj) => route.fulfill({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(obj) });
@@ -51,7 +52,7 @@ const { open, checker } = require("./lib");
     if (u.pathname === "/oauth2/token") return json(route, 200, { access_token: "acc", expires_in: 14400, token_type: "bearer" });
     const arg = h["dropbox-api-arg"] ? JSON.parse(h["dropbox-api-arg"]) : null;
     const body = arg ? null : (req.postData() ? JSON.parse(req.postData()) : null);
-    calls.push({ path: u.pathname, arg, body });
+    calls.push({ path: u.pathname, arg, body, pg: req.frame().page() });
     switch (u.pathname) {
       case "/2/users/get_current_account": return json(route, 200, { account_id: "dbid:A" });
       case "/2/files/upload": {
@@ -112,6 +113,7 @@ const { open, checker } = require("./lib");
         return json(route, 200, { metadata: meta(f) });
       }
       case "/2/files/list_folder/longpoll": {
+        if (gate && req.frame().page() === gate.page) { gate.n++; await gate.p; return json(route, 200, { changes: false }); }
         const [dir, at] = body.cursor.split("|");
         const moved = () => log.slice(Number(at)).some((low) => low === dir.toLowerCase() || under(low, dir));
         const end = Date.now() + 1500;
@@ -121,8 +123,9 @@ const { open, checker } = require("./lib");
       default: return json(route, 404, { error_summary: "unknown" });
     }
   };
-  const device = async () => {
+  const device = async (timezoneId) => {
     const d = await open({
+      timezoneId,
       before: async (ctx, page) => {
         await page.route(/https:\/\/(api|content|notify)\.dropboxapi\.com\/.*/, handler);
         await ctx.addInitScript(() => {
@@ -137,7 +140,7 @@ const { open, checker } = require("./lib");
   const fileOfId = (id) => notesFiles().find((f) => f.text.includes(`id: ${JSON.stringify(id)}`));
   const uploads = () => calls.filter((c) => c.path === "/2/files/upload").length;
 
-  const A = await device();
+  const A = await device("Asia/Tokyo");     // 一台めは日本の時刻（無題の名前の日付を見る）。二台めは UTC のまま
   const a = A.page;
 
   /* ---------- 形 ---------- */
@@ -154,7 +157,8 @@ const { open, checker } = require("./lib");
       noId: S.parse("---\ntitle: \"x\"\n---\n\n本文"),
       broken: S.parse("---\nid: \"n-1\"\n  : ???\n---\n\n本文"),
       foreign: S.parse("---\r\nid: n-9\r\ntags:\r\n  - 旅\r\n  - 食\r\nfavorite: true\r\n---\r\n本文\r\n"),
-      names: S.namesFor({ ...n, title: "a/b:c?" }) };
+      names: S.namesFor({ ...n, title: "a/b:c?" }),
+      untitled: S.namesFor({ ...n, title: "", createdAt: "2026-10-01T20:00:00.000Z" })[0] };
   });
   t.check(".md を読み戻すと一字も変わらない", form.same, form.text);
   t.check("`# 題` を足さない・format: 1・id は YAML の中", !/^# 題/m.test(form.text) && /\nformat: 1\n/.test(form.text) && /\nid: "n-abc123xyz"\n/.test(form.text));
@@ -162,6 +166,7 @@ const { open, checker } = require("./lib");
   t.check("外で書いた YAML（引用なし・箇条のタグ・CRLF）も読める",
     !!form.foreign && form.foreign.id === "n-9" && form.foreign.tags.join() === "旅,食" && form.foreign.fav && form.foreign.body === "本文\n", JSON.stringify(form.foreign));
   t.check("名前は使えない字を置きかえ、id の尻6字", form.names[0] === "/notes/a_b_c_ 123xyz.md" && form.names[1].endsWith(" n-abc123xyz.md"), form.names.join());
+  t.check("無題の名前は作った日をその端末の日付で（日本の朝5時は UTC ではまだ前の日）", form.untitled === "/notes/2026-10-02 123xyz.md", form.untitled);
 
   /* ---------- 色はノートの入れ物へ写す ---------- */
   await a.evaluate(() => KN.store.update((s) => { s.settings.noteColors = { nb: { "仕事": "#5b9bd5" }, tag: {} }; }));
@@ -324,13 +329,27 @@ const { open, checker } = require("./lib");
   const more = await a.evaluate(() => [1, 2, 3].map((i) => { const n = { ...KN.notes.draft(), title: `増やす${i}`, body: "x" }; KN.notes.put(n); return n.id; }));
   await a.evaluate(() => KN.notesSync.now());
   const keep = await a.evaluate(() => KN.notes.list().length);
+  /* 止まる回は、向こうへの longpoll が返る前に来ることがある（書いたあとの一回・10分ごと）。返ったあと止まりに
+     気づいた longpoll が「待っている」の印を残すと、合わせ直しても longpoll が戻らなかった（隠して戻すまで）。
+     notes/ ごと無い所からの合わせ直しは cursor を持たずに終わるので、戻るのは次の一回のあと。 */
+  let openGate;
+  gate = { page: a, n: 0, p: new Promise((r) => { openGate = r; }) };
+  for (let i = 0; i < 80 && !gate.n; i++) await a.waitForTimeout(100);
+  const gated = gate.n;
   [...files.keys()].filter((low) => low.startsWith("/notes/")).forEach((low) => files.delete(low));
   log.push("/notes");
   const rh = await a.evaluate(() => KN.notesSync.now());
   const halted = await a.evaluate(() => ({ s: KN.notesSync.status(), n: KN.notes.list().length }));
   t.check("notes/ ごと消えたら、手元は消さずに止まる", rh === "halt" && halted.s.halt === "many" && halted.n === keep, JSON.stringify([rh, halted]));
+  openGate();
+  await a.waitForTimeout(300);
+  const polled = gate.n;
   const rr = await a.evaluate(() => KN.notesSync.restart());
   t.check("合わせ直すと足し合わせで戻す", rr === "done" && more.every((id) => !!fileOfId(id)) && !!fileOfId(ids.p) && !(await a.evaluate(() => KN.notesSync.status().halt)), rr);
+  await a.evaluate(() => KN.notesSync.now());
+  for (let i = 0; i < 30 && gate.n === polled; i++) await a.waitForTimeout(100);
+  t.check("止まる回と longpoll が重なっても、合わせ直すと longpoll が戻る", gated === 1 && gate.n > polled, JSON.stringify([gated, polled, gate.n]));
+  gate = null;
 
   /* ---------- 写し（pack.json）：新しい端末は rev の違うものだけ取る ---------- */
   await a.evaluate(() => { for (let i = 0; i < 8; i++) KN.notes.put({ ...KN.notes.draft(), title: `束${i}`, body: `束の本文${i}` }); });
@@ -345,10 +364,12 @@ const { open, checker } = require("./lib");
   const c0 = calls.length;
   const C = await device();
   const r3 = await C.page.evaluate(() => KN.notesSync.setOn(true));
-  const pulled = calls.slice(c0).filter((c) => c.path === "/2/files/download" && /^rev:/.test(c.arg.path) && noteRevs.has(c.arg.path.slice(4)));
+  /* 数えるのは C だけ——開いたままの B の起動の一回（9秒後）が重なると、B も同じ直しを取りに来る。 */
+  const pulled = calls.slice(c0).filter((c) => c.pg === C.page && c.path === "/2/files/download" && /^rev:/.test(c.arg.path) && noteRevs.has(c.arg.path.slice(4)));
   const cGot = await C.page.evaluate((id) => ({ n: KN.notes.list().length + KN.notes.trash().length, p: (KN.notes.get(id) || {}).body }), ids.p);
   t.check("新しい端末は写しから入り、rev の違うものだけ取る（写しよりファイルが正）",
-    r3 === "done" && pulled.length === 1 && cGot.p === "写しのあとの直し" && cGot.n >= pkN, JSON.stringify([r3, pulled.length, cGot]));
+    r3 === "done" && pulled.length === 1 && cGot.p === "写しのあとの直し" && cGot.n >= pkN,
+    JSON.stringify([r3, pulled.map((c) => (notesFiles().find((f) => f.rev === c.arg.path.slice(4)) || {}).path), cGot]));
   const errsC = C.errors.slice();
   await C.browser.close();
 
