@@ -145,6 +145,15 @@ const { open, checker } = require("./lib");
     await p2.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');
     await p2.waitForTimeout(300);
     await tryIme("食事の枠", ".diet-slot-edit textarea", ".diet-slot-cands .chip", "なっと", "納豆 ");
+    /* 区切りを打ち忘れ、決めた字（ごはん）に続けて変換を始めても、変換の頭から引き、押すと前の字は残る。 */
+    await p2.fill(".diet-slot-edit textarea", "");
+    await cdp.send("Input.insertText", { text: "ごはん" });
+    await ime("なっと");
+    await p2.waitForTimeout(80);
+    await p2.click(".diet-slot-cands .chip >> text=納豆");
+    await p2.keyboard.type("を");
+    const glued = await p2.evaluate(() => document.querySelector(".diet-slot-edit textarea").value);
+    t.check("食事の枠：続けて変換した打ちかけで引き、前の字を残して差し替える", glued === "ごはん 納豆 を", glued);
     await p2.evaluate(() => { KN.app.showScreen("todo"); });
     await p2.waitForTimeout(300);
     await p2.evaluate(() => document.querySelector('button[aria-label="やることを追加"]').click());

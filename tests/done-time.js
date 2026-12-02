@@ -3,7 +3,8 @@
    - 「時刻」で車輪の小窓が出て、閉じると doneAt の時と分だけが変わる（日はそのまま）
    - 行の ✓ 時刻を押しても同じ小窓が出る
    - 食事の枠を押すと、紙でも浮いた小窓でもなく、その枠がその場で書く欄になる。前に書いた
-     言葉が候補に出て、押すと入る。打っても枠の高さは揺れない。ほかのタブを押すと閉じて保存 */
+     言葉が候補に出て、押すと入る。打っても枠の高さは揺れない。ほかのタブを押すと閉じて保存
+   - 候補を押しても書いてあったもの・打ちかけは消えない（区切りの打ち忘れも）。書く間の組み直しは預かる */
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -150,6 +151,54 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   const back = await page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-diet")).scrollTop);
   c.check("キーボードをしまっても紙は下がらない", back === up.top, `${up.top} → ${back}`);
+
+  /* 候補を押しても、書いてあったもの・打ちかけは消さない（打ちかけの続きの言葉だけ差し替える）。 */
+  await page.evaluate(() => KN.yomi.learn("納豆", "なっとう"));
+  const slotTa = ".diet-slot-edit textarea";
+  const chipsNow = () => page.$$eval(".diet-slot-cands .chip", (bs) => bs.map((b) => b.textContent));
+  await page.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');   // 「トースト」が入っている
+  await page.waitForTimeout(300);
+  await page.click(".diet-slot-cands .chip >> text=納豆");
+  c.check("書いてある枠を開いて候補を押すと、前の言葉は残り後ろへ足す", await page.inputValue(slotTa) === "トースト 納豆 ",
+    JSON.stringify(await page.inputValue(slotTa)));
+  await page.fill(slotTa, "");
+  await page.keyboard.type("カレーなっ");
+  const forgot = await chipsNow();
+  await page.click(".diet-slot-cands .chip >> text=納豆");
+  c.check("区切りを打ち忘れても（カレーなっ）後ろの打ちかけで引き、押すと前の言葉は残る",
+    forgot.includes("納豆") && await page.inputValue(slotTa) === "カレー 納豆 ", `${forgot.join()} → ${await page.inputValue(slotTa)}`);
+  await page.keyboard.type("ヨーグルト");
+  const none = await chipsNow();
+  await page.click(".diet-slot-cands .chip >> text=トースト");
+  c.check("当たる候補が無い言葉のあとは、いつもの候補を出し、押すと打った言葉を残して足す",
+    none.join() === "トースト" && await page.inputValue(slotTa) === "カレー 納豆 ヨーグルト トースト ", `${none.join()} → ${await page.inputValue(slotTa)}`);
+  await page.fill(slotTa, "納豆 機");
+  await page.keyboard.press("End");
+  const atEnd = await chipsNow();
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(50);
+  const moved = await chipsNow();
+  c.check("カーソルだけ動かしても、候補はその位置の打ちかけに合う", atEnd.join() === "機内食" && moved.join() === "トースト",
+    `${atEnd.join()} → ${moved.join()}`);
+
+  /* 書いているあいだに外から組み直しが来ても（中継所・同期の書き込み、30秒の時計）、欄は消えず打ち続けられる。 */
+  await page.keyboard.press("End");
+  await page.evaluate(() => {
+    KN.store.update((s) => { s.settings.relayInboxAt = Date.now(); });
+    KN.screens.diet.render();
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.type("x");
+  const kept = await page.evaluate((s) => ({ on: document.activeElement === document.querySelector(s), v: document.querySelector(s).value }), slotTa);
+  c.check("書いているあいだに記録が書かれても、欄は残り続けて打てる", kept.on && kept.v === "納豆 機x", JSON.stringify(kept));
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(300);
+  const caught = await page.evaluate(() => ({
+    edit: document.querySelectorAll(".diet-slot-edit").length,
+    memo: KN.store.slotMemo(KN.util.todayKey(), "breakfast"),
+    row: (document.querySelector('#screen-diet .diet-slot-view[data-slot="breakfast"] .diet-slot-text') || {}).textContent || "",
+  }));
+  c.check("閉じると保存して、預かった組み直しをする", !caught.edit && caught.memo === "納豆 機x" && caught.row.includes("機x"), JSON.stringify(caught));
 
   c.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();

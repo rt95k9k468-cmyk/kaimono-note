@@ -897,7 +897,7 @@
   /* 打つ欄の字を候補で差し替える。変換の途中（下線の字）のまま中身を替えると、iPhone のキーボードが
      途中の字を持ったまま迷子になり、そのあと一字も入らない。変換中なら一度欄を離して決めさせ、範囲だけ
      setRangeText で替えて（value の丸ごとの代入は直後の「一字消す」が効かない）戻す。
-     range は決めたあとの中身から [from, to] を返す関数（省けば全部）。tests/predict.js が見張る。 */
+     range は決めたあとの中身から [from, to]（三つ目に字を返せばその字で）を返す関数（省けば全部）。tests/predict.js が見張る。 */
   let composingEl = null;
   if (typeof document !== "undefined") {
     document.addEventListener("compositionstart", (e) => { composingEl = e.target; }, true);
@@ -912,8 +912,8 @@
   }
   function putText(el, text, range) {
     const left = endComposing(el);
-    const [from, to] = range ? range(el.value) : [0, el.value.length];
-    el.setRangeText(text, from, to, "end");
+    const [from, to, put] = range ? range(el.value) : [0, el.value.length];
+    el.setRangeText(put != null ? put : text, from, to, "end");
     if (left || document.activeElement !== el) el.focus({ preventScroll: true });
   }
 

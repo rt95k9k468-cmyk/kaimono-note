@@ -52,7 +52,7 @@
 | `road-done.js` | 済ませた停留所の描き方（2026年10月1日、docs/todo-timeline.md の「一日の道」）。 |
 | `road-carry.js` | 段8 道へ運ぶ（2026年9月30日、docs/todo-timeline.md の「道へ運ぶ（段8）」）。 |
 | `road-morph.js` | V8 連れ→停留所（2026年10月4日、docs/todo-timeline.md の「連れ→停留所（V8）」）。 |
-| `done-time.js` | 済ませた時刻を直す・食事の枠の小窓（2026年10月3日）。 |
+| `done-time.js` | 済ませた時刻を直す・食事の枠（候補で消さない・書く間の組み直しを預かる）。 |
 | `due-sheet.js` | 通知を押したら、その用事が開く＋あとで（R3）。 |
 | `daily-tail.js` | Daily Log の「3行」「5行」は終わりの数行（2026年10月6日、docs/daily.md）。 |
 | `then-years.js` | いまごろ・年々のつまみ（構2）・扉と棚（構4b）：同じ候・年またぎ・鍵・出さない日… |

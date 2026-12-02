@@ -411,6 +411,7 @@
     if (saving) return;
     // 指でカルーセルを払っているあいだも、組み直しません（上の dragging を参照）。
     if (dragging) return;
+    heldRender = false;
     takeSharedDay();
     /* 食事の四枠は打った先から保存しますが、最後の一拍が残っている
        ことがあります。組み直す前に落とします（消える書きかけを
@@ -2550,6 +2551,14 @@
   let flushSlots = () => {};
   /** 食事の四枠を保存しているあいだ（この間は組み直しません）。 */
   let saving = false;
+  /* 食事の枠をその場で書いているあいだに外から来た組み直し（記録の書き込み・中継所・同期・30秒の時計）は
+     預かり、書き終えたときに組む。組むと打っている欄ごと消え、iPhone ではキーボードが出たまま一字も
+     入らなくなっていた。中から呼ぶ render()（払う・暦・今日へ）は今までどおりすぐ組む。tests/done-time.js。 */
+  let heldRender = false;
+  function renderOutside() {
+    if (editing && editing.holds()) { heldRender = true; return; }
+    render();
+  }
 
   /** 見るだけの一行。Daily Log と同じで、書いてあることをそのまま紙に
       置きます——タップすると、その枠がその場で書く欄になります
@@ -2606,7 +2615,7 @@
   }
 
   function editSlotInline(row, day, sl) {
-    if (editing) editing.done(true);
+    if (editing) editing.done(true, true);
     const saved = store.slotMemo(day, sl.id);
     const words = store.mealWords(sl.id);
     const fold = U.foldKana;
@@ -2640,30 +2649,78 @@
       while (i > 0 && !SEP.test(upTo[i - 1])) i--;
       return { from: i, to: upTo.length, word: upTo.slice(i) };
     };
-    const paint = () => {
-      const q = fold(typing().word);
+    /* 区切りを打ち忘れて「ご飯なっと」と続けても、「なっと」で「納豆」を引く。切れ目は、字の種類が
+       変わる所（2字以上残るとき）と、いちばん新しい変換を始めた所（compAt。決めたあとも残す）。 */
+    let compAt = null;
+    const kindOf = (ch) => (/[ぁ-ゖ]/.test(ch) ? 1 : /[ァ-ヺｦ-ﾝ]/.test(ch) ? 2 : /[㐀-鿿々〆]/.test(ch) ? 3
+      : /[0-9A-Za-z０-９Ａ-Ｚａ-ｚ]/.test(ch) ? 4 : 0);
+    const heads = (c, at) => {
+      const out = [0];
+      let prev = kindOf(c.word[0] || "");
+      for (let i = 1; i < c.word.length; i++) {
+        const k = kindOf(c.word[i]);
+        if (c.from + i === at || (k && prev && k !== prev && c.word.length - i >= 2)) out.push(i);
+        if (k) prev = k;
+      }
+      return out;
+    };
+    /** 言葉 w が打ちかけのどこから当たるか（全部なら頭でも中でも、切れ目からは頭だけ）。当たらなければ -1。 */
+    const fitAt = (w, c, at) => {
+      const k = fold(w);
+      for (const s of heads(c, at)) {
+        const q = c.word.slice(s);
+        const h = fold(q) === k ? 0 : KN.yomi.hit(w, q);
+        if (s === 0 ? h >= 0 : h === 0) return s;
+      }
+      return -1;
+    };
+    /* 何も打っていなければ、この枠でくり返し書いているものだけ（often）。打ちかけなら全部から
+       （変換前の平仮名でも。KN.yomi）。打ちかけに当たるものが無ければ、また often を——押せば後ろへ足す。 */
+    const listFor = (c) => {
       const have = new Set(ta.value.split(/[\s、,，。;；]+/).map(fold).filter(Boolean));
-      /* 何も打っていなければ、この枠でくり返し書いているものだけ（often）。
-         打ちかけなら全部から——めったに書かない言葉も、探せば出る。 */
-      /* 変換前の平仮名でも引く（KN.yomi。「なっと」で「納豆」）。 */
-      const hits = words.map((e) => {
-        const k = fold(e.word);
-        if (have.has(k)) return null;
-        if (!q) return e.often ? { w: e.word, h: 0 } : null;
-        const h = k === q ? -1 : KN.yomi.hit(e.word, q);
-        return h >= 0 ? { w: e.word, h } : null;
-      }).filter(Boolean)
-        /* 頭が合うものを先に（「な」で「納豆」が「バナナ」より前）。 */
-        .sort((x, y) => x.h - y.h).map((x) => x.w);
+      const often = () => words.filter((e) => e.often && !have.has(fold(e.word))).map((e) => e.word);
+      if (!c.word) return often();
+      for (const s of heads(c, compAt)) {
+        const q = c.word.slice(s), fq = fold(q);
+        const hits = words.map((e) => {
+          const k = fold(e.word);
+          if (have.has(k) || k === fq) return null;
+          const h = KN.yomi.hit(e.word, q);
+          return (s === 0 ? h >= 0 : h === 0) ? { w: e.word, h } : null;
+        }).filter(Boolean)
+          /* 頭が合うものを先に（「な」で「納豆」が「バナナ」より前）。 */
+          .sort((x, y) => x.h - y.h).map((x) => x.w);
+        if (hits.length) return hits;
+      }
+      return often();
+    };
+    /** 押した言葉を置く [from, to, 字]。打ちかけの続きなら差し替え、そうでなければ打ったものを残して後ろへ。 */
+    const place = (w, at) => {
+      const c = typing();
+      const next = ta.value.charAt(c.to);
+      const tail = next && SEP.test(next) ? "" : " ";
+      const s = c.word ? fitAt(w, c, at) : -1;
+      if (s === 0) return [c.from, c.to, w + tail];
+      if (s > 0) return [c.from + s, c.to, ` ${w}${tail}`];
+      return [c.to, c.to, `${c.word ? " " : ""}${w}${tail}`];
+    };
+    let shown = null;
+    const paint = () => {
+      if (compAt != null && compAt > ta.value.length) compAt = null;
+      const list = listFor(typing()).slice(0, 16);
+      const key = list.join("\n");
+      if (key === shown) return;   // 同じ札なら組み直さない（押している札が指の下から消えないように）
+      shown = key;
       cands.textContent = "";
-      hits.slice(0, 16).forEach((w) => {
+      list.forEach((w) => {
         const b = node(html`<button type="button" class="chip" role="listitem">${w}</button>`);
         /* 押しても欄から focus を外しません（キーボードが一度閉じて開くので）。 */
         b.addEventListener("pointerdown", (e) => e.preventDefault());
         b.addEventListener("mousedown", (e) => e.preventDefault());
         b.addEventListener("click", () => {
-          /* 打ちかけの範囲だけ差し替える。変換中に押されても打てなくならないよう putText で。 */
-          U.putText(ta, w + " ", () => { const c = typing(); return [c.from, c.to]; });
+          /* 変換中に押されても打てなくならないよう putText で（決めてから置く）。 */
+          const at = compAt;
+          U.putText(ta, w, () => place(w, at));
           U.haptic();
           grow(ta);
           paint();
@@ -2692,20 +2749,23 @@
        枠の外を押したら自分で閉じます（帯のタブも、ここで閉じる）。閉じるのは**指を
        離したあと**——押した拍に閉じると枠が縮んで下の行が上へずれ、押したはずの
        別の枠が指の下から逃げていました。払って送っただけ（pointercancel）では閉じない。 */
-    let pressing = false;
+    let pressing = false, closing = false;
     const onDown = (e) => { pressing = !box.contains(e.target); };
     const onUp = (e) => {
       if (!pressing) return;
       pressing = false;
-      if (!box.contains(e.target)) setTimeout(() => done(), 0);
+      if (!box.contains(e.target)) { closing = true; setTimeout(() => done(), 0); }
     };
     const onCancel = () => { pressing = false; };
     const onBlur = () => setTimeout(() => {
       if (!pressing && editing === me && document.activeElement !== ta) done();
     }, 0);
+    /* カーソルだけ動いた（キーボードの空白長押し・矢印）ときも、候補をその位置の打ちかけに合わせる。 */
+    const onSel = () => { if (document.activeElement === ta) paint(); };
     let me = null;
-    /** 閉じる。swap … 見るだけの一行へ、その場で戻す（組み直しの前なら要らない）。 */
-    function done(swap = true) {
+    /** 閉じる。swap … 見るだけの一行へ、その場で戻す（組み直しの前なら要らない）。
+        handoff … 別の枠を開くため（預かった組み直しは、次の枠を閉じたときに）。 */
+    function done(swap = true, handoff = false) {
       if (editing !== me) return;
       editing = null;
       flushSlots = () => {};
@@ -2713,6 +2773,7 @@
       document.removeEventListener("pointerdown", onDown, true);
       document.removeEventListener("pointerup", onUp, true);
       document.removeEventListener("pointercancel", onCancel, true);
+      document.removeEventListener("selectionchange", onSel);
       if (window.visualViewport) window.visualViewport.removeEventListener("resize", lift);
       const changed = save();
       if (changed) KN.motion.fire("save");
@@ -2720,23 +2781,31 @@
         const st = D.slotTotals(day);
         box.replaceWith(slotViewRow(day, sl, store.slotMemo(day, sl.id), st ? st[sl.id] : 0, true));
       }
+      if (swap && !handoff && heldRender) render();
     }
-    me = { done };
+    /* 打っているあいだは、外から来た組み直しを預かる（renderOutside）。枠の外を押して閉じるところなら預からない。 */
+    const holds = () => !closing && ta.isConnected && document.activeElement === ta;
+    me = { done, holds };
     editing = me;
     flushSlots = () => done(false);
     document.addEventListener("visibilitychange", onHide);
     document.addEventListener("pointerdown", onDown, true);
     document.addEventListener("pointerup", onUp, true);
     document.addEventListener("pointercancel", onCancel, true);
+    document.addEventListener("selectionchange", onSel);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", lift);
     ta.addEventListener("input", () => { grow(ta); paint(); });
     ta.addEventListener("click", paint);
+    ta.addEventListener("keyup", paint);
+    ta.addEventListener("compositionstart", () => { compAt = ta.selectionStart; });
+    ta.addEventListener("compositionend", paint);
     ta.addEventListener("blur", onBlur);
     grow(ta);
-    paint();
     KN.ui.focusNow(ta);
     const end = ta.value.length;
     try { ta.setSelectionRange(end, end); } catch (_) { /* 置けなくても打てます */ }
+    /* 候補はカーソルを末尾へ置いてから（前は置く前に出し、書いてある最後の言葉を押した札で消していた）。 */
+    paint();
   }
 
   function buildSlotBoxes(host, day, st, opts) {
@@ -4793,7 +4862,7 @@ distance=6.0km</pre>
       ? null : { year: d.getFullYear(), month: d.getMonth() };
   }
 
-  KN.screens.diet = { mount, render, dockButton, onEnter, day: curDay,
+  KN.screens.diet = { mount, render: renderOutside, dockButton, onEnter, day: curDay,
     // 設定やテストから開けるように
     openWeightSheet, openMealSheet, openMealMemoSheet, openAiSheet, openGoalSheet, openSyncSheet, openDrinkSheet,
     // 前の名前でも開けるように（設定や、外から呼んでいるところのため）
