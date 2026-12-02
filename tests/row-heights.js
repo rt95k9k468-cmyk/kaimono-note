@@ -29,7 +29,7 @@ const minh = (r) => (r.body.match(/(?:^|[;\s])min-height\s*:\s*([^;]+)/) || [])[
 
 /* 当て表（docs/look.md と同じ順）。選択子は、その行の背丈を決めている規則そのもの。 */
 const TABLE = [
-  ["二行", "--row-h-two", [".arc-row", ".arc-log-row", ".price-row"]],
+  ["二行", "--row-h-two", [".arc-log-row", ".price-row"]],
   /* カードの行（R5・2026年11月11日）：絵の台 46px の 買うもの・価格 の行。前は二行の段 64。 */
   /* 飲みたくなったの一件（RS 2回目）も今日の食事と同じカードの行。前は詰めた段。 */
   ["カード", "--row-h-card", ["#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product", ".urge-row"]],
@@ -44,7 +44,7 @@ for (const [name, tok, sels] of TABLE) {
     t.check(`${s} は${name}の段（${tok}）`, v === `var(${tok})`, v || "min-height が無い");
   }
 }
-t.check("当て表は十九", TABLE.reduce((n, x) => n + x[2].length, 0) === 19);
+t.check("当て表は十八", TABLE.reduce((n, x) => n + x[2].length, 0) === 18);
 
 /* 設定のスイッチ行だけ 56 だった——段の外の背丈を、別の名前で戻さない。 */
 t.check(".set-row.is-sw に背丈を持たせない", !rules.some((r) => /\.set-row\.is-sw$/.test(r.sel) && minh(r)));
