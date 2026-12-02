@@ -148,7 +148,7 @@
     return false;
   }
 
-  /** 決まりに当たる日（day）を from..to で。COUNT は DTSTART から数える。 */
+  /** 決まりに当たる日（day）を from..to で。COUNT は DTSTART から数える。3000 を超えたら古い過去から省く（plan と同じ向き）。 */
   function occurrences(r, startDay, fromDn, toDn) {
     const sdn = dnOf(startDay);
     const end = Math.min(toDn, r.until ? dnOf(r.until) : toDn);
@@ -160,9 +160,8 @@
       n++;
       if (r.count && n > r.count) break;
       if (dn >= fromDn) out.push(dayOf(dn));
-      if (out.length > 3000) break;
     }
-    return out;
+    return out.length > 3000 ? out.slice(-3000) : out;
   }
 
   /** 「読める型」か（元の一本のまま残せるか）。 */

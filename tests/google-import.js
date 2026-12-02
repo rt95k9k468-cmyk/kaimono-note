@@ -90,6 +90,15 @@ const { open, checker } = require("./lib");
   t.check("読めない型は最初の一回だけ", by("e:b1").length === 1, JSON.stringify(by("e:b1")));
   const y1 = one("e:y1");
   t.check("毎年は一本・過ぎた年は単発", y1 && y1.repeat === "yearly" && by("e:y1@").some((x) => x.due === "2022-05-05"), JSON.stringify(y1));
+  /* 回が3000を超えても、省くのは古い過去から（前は古いほうから3000で止まり、8年より前からの毎日は先の回が出なかった）。 */
+  const long = await page.evaluate(() => {
+    const G = KN.googleImport, U = KN.util, today = U.todayKey();
+    const ics = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:long1", "SUMMARY:長い毎日", "DTSTART;VALUE=DATE:20120101", "RRULE:FREQ=DAILY",
+      "EXDATE;VALUE=DATE:" + U.shiftDay(today, 3).replace(/-/g, ""), "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const dues = G.fromCalendar(G.parseIcs(ics), null, today).items.map((x) => x.due);
+    return { n: dues.length, next: dues.includes(U.shiftDay(today, 1)), gone: dues.includes(U.shiftDay(today, 3)) };
+  });
+  t.check("8年より前からの毎日（先に外した回つき）も、先の回が出る", long.next && !long.gone, JSON.stringify(long));
   const k1 = one("t:k1");
   t.check("済のタスク：日・済んだ時刻・★・メモ", k1 && k1.done && k1.due === "2025-01-10" && k1.doneAt === "2025-01-10T03:00:00.000Z" && k1.flagged && k1.memo === "メモ", JSON.stringify(k1));
   t.check("日の無い済は日なしの済", one("t:k2") && one("t:k2").done && one("t:k2").due === null);
