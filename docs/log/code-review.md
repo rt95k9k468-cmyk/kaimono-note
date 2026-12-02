@@ -93,7 +93,7 @@
 - [ ] `js/screen-notes.js` (3155)
 - [ ] `js/yearbook.js` (168)
 - [x] `js/screen-settings.js` (938) — 二面で読み直して右の一枚へ戻ると、左の入口に印が無かった（goTo が mark を呼ばない）。二面の根っこの「もどる」は下へ
-- [x] `js/settings-look.js` (540)
+- [x] `js/settings-look.js` (540) — エラーの記録で、まだ写していないものまで「コピーした」に二度出ていた（list と unseen は別の物）
 - [x] `js/settings-todo.js` (424)
 - [x] `js/settings-list.js` (334)
 - [x] `js/settings-daily.js` (351)

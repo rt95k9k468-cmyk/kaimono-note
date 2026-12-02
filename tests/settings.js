@@ -286,6 +286,7 @@ const { open, checker } = require("./lib");
   const E2 = await page.locator(top).innerText();
   t.check("一覧に文・画面・ファイルと行が見える（コピーの前に中身が見える）",
     E2.includes("一覧に出るエラー") && E2.includes("screen-list.js:12"), E2.slice(0, 200));
+  t.check("まだ写していないものは「コピーした」に出ない（一度だけ）", !E2.includes("コピーした") && E2.split("一覧に出るエラー").length === 2, E2.slice(0, 300));
   await rowOf("コピー").click();
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));

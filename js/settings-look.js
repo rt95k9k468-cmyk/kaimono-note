@@ -28,7 +28,10 @@
   function errorRows() {
     const list = KN.errlog.list();
     const fresh = KN.errlog.unseen();
-    const done = list.filter((r) => !fresh.includes(r));
+    /* list と unseen は読むたびに別の物を返す——同じかは中身で見る（前は物で比べ、写す前のものも「コピーした」に二度出た）。 */
+    const key = (r) => JSON.stringify(r);
+    const seen = new Set(fresh.map(key));
+    const done = list.filter((r) => !seen.has(key(r)));
     // 開いた記録（js/live-idb.js）。数と番号だけ。localStorage と一緒に消えない側。
     const journal = KN.liveIdb ? KN.liveIdb.journalText() : "";
     const when = (iso) => {
