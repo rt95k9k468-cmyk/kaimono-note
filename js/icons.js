@@ -47,8 +47,7 @@
   /* 一族ごとの絵の帳面。{ name: { body, solid, viewBox, mode } } */
   const providers = Object.create(null);
 
-  /* 使う一族は固定。一族をまるごと入れ替える口（かつての `use()`）は
-     封じました。 */
+  /* 使う一族は固定（一族をまるごと入れ替える口は無い）。 */
   const current = "phosphor";
 
   function register(id, set) {
