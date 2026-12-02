@@ -85,7 +85,7 @@
 - [x] `js/product-sheet.js` (1040)
 - [x] `js/weather.js` (141)
 - [x] `js/day-photo.js` (100)
-- [ ] `js/screen-archive.js` (2391)
+- [x] `js/screen-archive.js` (2391)
 - [ ] `js/screen-todo.js` (7270)
 - [ ] `js/screen-diet.js` (4805)
 - [ ] `js/screen-list.js` (1295)
