@@ -909,6 +909,8 @@
        button, and no chance of the list's ＋ opening over the price screen. */
     const dock = document.getElementById("dock");
     if (dock) {
+      /* 開いていた行き先の札も閉じる（外を押さずに移る道：キーボード・通知）。捨てるだけだと `is-menu` と外の見張りが残る。 */
+      closeFabMenu();
       dock.innerHTML = "";
       const make = KN.screens[id] && KN.screens[id].dockButton;
       const fab = make ? make() : null;

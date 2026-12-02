@@ -108,7 +108,7 @@
 - [x] `js/settings-backup.js` (1392)
 - [x] `js/lock.js` (440)
 - [x] `js/tab-lens.js` (187)
-- [ ] `js/app.js` (2046)
+- [x] `js/app.js` (2046) — ＋の行き先の札を開いたまま外を押さずに席を移ると（キーボード・通知）、`.dock.is-menu` が残って帯の上の一帯が次の一押しを食べた
 - [x] `js/keys.js` (274)
 - [x] `js/desk-split.js` (144)
 

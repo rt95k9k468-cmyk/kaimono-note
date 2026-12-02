@@ -257,6 +257,17 @@ const SEP = "\u001E";
     entries: KN.store.get().archive.entries.length }));
   t.check("何も打たずに閉じれば、記録も日記も増えない", shut.entries === 0 && shut.log === memoBefore, JSON.stringify(shut));
 
+  /* ---- ＋の行き先の札を開いたまま席を移る（キーボードの ←→・通知の道。外を押さない） ----
+     札を閉じずに器を組み直すと `.dock.is-menu`（帯の上の全幅が指を受ける）が残り、次の一押しを食べていた。 */
+  await tab("diet");
+  await page.click("#dock .js-open-add");
+  await page.waitForTimeout(100);
+  const opened = await page.evaluate(() => !!document.querySelector("#dock .fab-menu"));
+  await tab("todo");
+  const left = await page.evaluate(() => ({ menu: document.getElementById("dock").classList.contains("is-menu"),
+    stale: !!document.querySelector(".fab-menu") }));
+  t.check("＋の札を開いたまま席を移ると、札も器の受けも残らない", opened && !left.menu && !left.stale, JSON.stringify({ opened, ...left }));
+
   t.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
