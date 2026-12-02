@@ -153,7 +153,7 @@
     const bodyParts = [];
     const n = (v) => Math.round(v).toLocaleString();
     const hm = (m) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? `${m % 60}分` : ""}` : `${m}分`);
-    if (card.weight && card.weight.kg != null) bodyParts.push(`体重 ${card.weight.kg}kg`);
+    if (card.weight && card.weight.kg != null) bodyParts.push(`体重 ${KN.diet.bodyKg(card.weight)}kg`);
     if (card.weight && card.weight.fat != null) bodyParts.push(`体脂肪率 ${card.weight.fat}%`);
     if (card.steps != null) bodyParts.push(`歩数 ${n(card.steps)}歩`);
     if (card.drinkTotals) bodyParts.push(`飲酒 純アルコール${card.drinkTotals.alcoholG}g`);
@@ -1394,7 +1394,7 @@
       bought: feed.filter((f) => f.src === "item").map((f) => Object.assign({ id: f.id, title: f.title }, localOf(f.at))),
       meals: store.mealsOfDay(day).map((m) => ({ slot: m.slot, time: m.time,
         text: String(m.memo || "").trim() || (m.items || []).map((x) => x.name).join("、") })),
-      weight: w ? { time: w.time, kg: w.kg } : null,
+      weight: w ? { time: w.time, kg: KN.diet.bodyKg(w) } : null,   /* 服を引いた値（線・平均と同じ） */
       wake: times ? d.wake : null, sleep: times ? d.sleep : null,
       sleepMin: store.healthValue(day, "sleep"), steps: store.healthValue(day, "steps"),
       slotOf: KN.sky ? (min) => { const t = U.dayDate(day); t.setHours(0, min, 0, 0); return KN.sky.slotOf(t); } : null,
