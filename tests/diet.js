@@ -9,6 +9,7 @@
      前の日の記録は前の日のまま（動かない・今日の枠に「今日」として出ない）。暦で
      前の日へ戻ると、その記録が出る
    - 食事：＋ →「今日の食事」で一行書くと、その日の食事の記録になる
+   - 全角の数（体脂肪・目標・ワークアウト）を読む。AI の返事の「夜食」は間食。取り込みの見本の日は開いた日
    - 評価の色や言葉を足さない決まりは health の側には無いが、絵文字は出さない（CLAUDE.md） */
 const { open, checker } = require("./lib");
 
@@ -64,6 +65,12 @@ const { open, checker } = require("./lib");
   });
   t.check("読めない日付の便は今日の歩数にならず、読めた日の行だけ入る",
     bad.a.startsWith("false|日付が読めません") && bad.b === "true|1" && bad.today === "なし" && bad.d27 === "100", JSON.stringify(bad));
+  /* AI の返事の「夜食」は間食（前は「夜」が先に当たって夕食に足された。12月2日の精読）。 */
+  const late = await page.evaluate(() => {
+    const r = KN.screens.diet.readAiReply("食品: おにぎり\nカロリー: 180\n区分: 夜食\n夜食合計: 180\n夕食合計: 600\n摂取カロリー: 780");
+    return r.slots;
+  });
+  t.check("AI の返事の「夜食」は間食、「夕食」は夜", late.snack === 180 && late.dinner === 600, JSON.stringify(late));
 
   /* ---- 記録する ---- */
   await plusPick("体重");
@@ -107,6 +114,35 @@ const { open, checker } = require("./lib");
   W = await page.evaluate(() => KN.store.get().diet.weights.map((w) => w.kg));
   h = await heroKg();
   t.check("直すと一件のまま値が変わる", W.length === 1 && W[0] === 60.1 && h.kg === "60.1", JSON.stringify({ W, h }));
+  /* 全角で打った数も読む（前は体脂肪が黙って消え、目標の紙は保存で空になり、ワークアウトは「時間を入れて」）。 */
+  await page.locator("#screen-diet .js-weight").click();
+  await page.waitForSelector(sheet);
+  await page.waitForTimeout(250);
+  await page.locator(`${sheet} .js-fat`).fill("１９．８");
+  await saveSheet();
+  await page.evaluate(() => KN.screens.diet.openGoalSheet());
+  await page.waitForSelector(sheet);
+  await page.waitForTimeout(250);
+  await page.locator(`${sheet} .js-tw`).fill("５８．５");
+  await saveSheet();
+  await plusPick("今日のからだ");
+  await page.locator(`${sheet} .js-wadd`).click();
+  await page.waitForTimeout(300);
+  const wSheet = page.locator(sheet).last();
+  await wSheet.locator(".js-m").fill("４２");
+  await wSheet.locator(".js-k").fill("２１０");
+  await wSheet.locator(".btn-primary", { hasText: "追加" }).last().click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".sheet.is-open"), null, { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const wide = await page.evaluate(() => ({ fat: KN.store.get().diet.weights.map((w) => w.fat),
+    goal: KN.store.get().diet.goal.targetKg,
+    work: KN.store.healthOfDay("2026-09-29", "workout").map((w) => [w.value, w.kcal]) }));
+  t.check("全角の数：体脂肪・目標体重・ワークアウトの分と kcal を読む",
+    wide.fat.length === 1 && wide.fat[0] === 19.8 && wide.goal === 58.5 && wide.work.length === 1 && wide.work[0][0] === 42 && wide.work[0][1] === 210,
+    JSON.stringify(wide));
+  await page.evaluate(() => { KN.store.setGoal({ targetKg: null }); KN.store.update((s) => { s.diet.health = s.diet.health.filter((x) => x.type !== "workout"); }); });
 
   /* ---- 消す ---- */
   await page.locator("#screen-diet .js-weight").click();
@@ -167,6 +203,14 @@ const { open, checker } = require("./lib");
   h = await heroKg();
   const backDay = await page.evaluate(() => KN.screens.diet.day());
   t.check("暦で前の日へ戻ると、その記録が出る", backDay === "2026-09-29" && h.kg === "60.0", JSON.stringify({ backDay, h }));
+
+  /* 取り込みの紙の見本の日は、開いた日（前は読み込んだ日のまま）。 */
+  await page.evaluate(() => KN.screens.diet.openSyncSheet());
+  await page.waitForSelector(sheet);
+  const sample = await page.locator(`${sheet} .js-t`).inputValue();
+  t.check("取り込みの見本の日は開いた日", sample.startsWith("day=2026-09-30"), sample);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
 
   const txt = await page.locator("#screen-diet").innerText();
   t.check("絵文字を出さない", !/\p{Extended_Pictographic}/u.test(txt));

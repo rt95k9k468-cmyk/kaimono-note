@@ -4,7 +4,7 @@
    - 並びは縦に同じ種類（ビール/糖質ゼロ、ビール4%/6%、焼酎/焼酎半分、ワイン/ワイン半分）。札に絵がある。
    - 札を押すと一本、もう一度押すか ＋ で二本。− で 0 になれば行ごと消える。
    - 保存は今までと同じ一件の形。純アルコールは ml × 度数 ÷ 100 × 0.8。
-   - raw を読み直すと同じ中身になる（「直す」の紙は raw を読み直すので）。
+   - raw を読み直すと同じ中身になる（「直す」の紙は raw を読み直すので）。一行に二種類なら raw は一つずつ。
    - 糖質ゼロ・焼酎・ワインの量と純アルコール、raw の読み直し。既存の記録は変わらない。
    - 札も −/＋ も指の的は44px以上。横にはみ出さない。絵文字なし・例外なし。
    - 紙は背いっぱいの丸角カード（.is-card）。押して行が増えても札は動かない（10月11日）。 */
@@ -185,6 +185,28 @@ const { open, checker } = require("./lib");
   c.check("週の一行は画面に出ない", await page.evaluate(() => !document.querySelector("#screen-diet .hl-drink-week") && !/350ml 缶で/.test(document.querySelector("#screen-diet").innerText)));
 
   c.check("絵文字なし", await page.evaluate(() => !/\p{Extended_Pictographic}/u.test(document.body.innerText)));
+  /* 一行に二種類：raw はそれぞれ自分のぶん。片方を直す紙で開いて保存しても、増えない・入れ替わらない
+     （前は二つとも一行まるごとを持ち、直す紙が二つを読んで足し直していた。12月2日の精読）。 */
+  const ids0 = await page.evaluate(() => KN.store.drinksOfDay(KN.util.todayKey()).map((d) => d.id));
+  await page.evaluate(() => { KN.screens.diet.openDrinkSheet(KN.util.todayKey()); });
+  await page.waitForTimeout(700);
+  await page.fill(".sheet.is-open .js-q", "ビール350ml 2本とワイン1杯");
+  await page.waitForTimeout(300);
+  await page.locator(".sheet.is-open .js-save").last().click();
+  await page.waitForTimeout(700);
+  const pair = await page.evaluate((ids) => KN.store.drinksOfDay(KN.util.todayKey()).filter((d) => !ids.includes(d.id))
+    .map((d) => ({ id: d.id, kind: d.kind, raw: d.raw })), ids0);
+  const wine = pair.find((d) => d.kind === "wine") || {};
+  await page.evaluate((id) => KN.screens.diet.openDrinkSheet(KN.util.todayKey(), id), wine.id);
+  await page.waitForTimeout(700);
+  const wineQ = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-q").value);
+  await page.locator(".sheet.is-open .js-save").last().click();
+  await page.waitForTimeout(700);
+  const pair2 = await page.evaluate((ids) => KN.store.drinksOfDay(KN.util.todayKey()).filter((d) => !ids.includes(d.id))
+    .map((d) => d.kind).sort().join(), ids0);
+  c.check("一行の二種類は raw が別々で、片方を直して保存しても件数・種類が変わらない",
+    pair.length === 2 && pair.every((d) => !/と/.test(d.raw)) && !/ビール/.test(wineQ) && pair2 === "beer,wine",
+    JSON.stringify({ pair, wineQ, pair2 }));
   /* ノンアルと打ったら「読めませんでした」の警告ではなく、数えないと一言。 */
   await page.evaluate(() => { KN.screens.diet.openDrinkSheet(KN.util.todayKey()); });
   await page.waitForTimeout(700);

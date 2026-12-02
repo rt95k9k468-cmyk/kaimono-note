@@ -663,7 +663,6 @@
       KN.motion.fire("nav");
       if (!calOpen()) {
         const next = stepWeek(delta);
-        if (!next) return;                      // 先の日は見に行きません
         viewDay = next === U.todayKey() ? null : next;
         const d = U.dayDate(next);
         calMonth = { year: d.getFullYear(), month: d.getMonth() };
@@ -2227,13 +2226,15 @@
       const time = body.querySelector(".js-time").value || null;
       const mood = body.querySelector(".js-mood").value.trim();
       const extra = { day, raw: q.value.trim(), time, mood, moodTags: tags };
+      /* raw は直す紙が読み直す文。一行に何種類もあれば、それぞれ自分のぶん（一行まるごとを持つと、
+         片方を直す紙が全部を読んで、保存で足し直す）。札から入れたものも自分の raw。 */
+      const rawOf = (it) => (typed.includes(it) && typed.length === 1 ? extra.raw : it.raw);
       if (editing) {
         // 直すときは一つぶん。二つに増えたなら、残りは足します。
-        store.updateDrink(editing.id, { ...items[0], ...extra });
-        items.slice(1).forEach((it) => store.addDrink({ ...it, ...extra }));
+        store.updateDrink(editing.id, { ...items[0], ...extra, raw: rawOf(items[0]) });
+        items.slice(1).forEach((it) => store.addDrink({ ...it, ...extra, raw: rawOf(it) }));
       } else {
-        // 札から入れたものは、それぞれ自分の raw（読み直せる文）を持ちます。
-        items.forEach((it) => store.addDrink({ ...it, ...extra, raw: typed.includes(it) ? extra.raw : it.raw }));
+        items.forEach((it) => store.addDrink({ ...it, ...extra, raw: rawOf(it) }));
       }
       h.close();
       render();
@@ -2334,7 +2335,6 @@
             ${KN.util.raw(rows.map((r) => {
               const v = store.healthValue(day, r.type);
               const mine = isManual(day, r.type);
-              const rec = store.healthOfDay(day, r.type)[0];
               const shown = v == null ? ""
                 : r.type === "sleep" ? `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, "0")}`
                 : String(v);
@@ -2345,8 +2345,7 @@
                          value="${KN.util.escapeHtml(shown)}" ${r.type === "sleep" ? 'placeholder="--:--"' : ""}>
                   <span class="diet-edit-unit">${r.unit}</span>
                   <span class="diet-edit-src">${v == null ? ""
-                    : mine ? "手入力"
-                    : rec && rec.importedAt ? "ヘルスケア" : "ヘルスケア"}</span>
+                    : mine ? "手入力" : "ヘルスケア"}</span>
                 </label>`;
             }).join(""))}
           </div>
@@ -2452,9 +2451,10 @@
     KN.ui.whenFields(b);
     const hh = KN.ui.sheet({ title: "ワークアウトを記録", content: b, footer: f, guard: true });
     f.addEventListener("click", () => {
-      const min = parseFloat(String(b.querySelector(".js-m").value).replace(/[^\d.]/g, ""));
+      const numIn = (sel) => parseFloat(String(b.querySelector(sel).value).normalize("NFKC").replace(/[^\d.]/g, ""));   // 全角の数も
+      const min = numIn(".js-m");
       if (!(min > 0)) { KN.ui.toast("時間を入れてください"); return; }
-      const kcal = parseFloat(String(b.querySelector(".js-k").value).replace(/[^\d.]/g, ""));
+      const kcal = numIn(".js-k");
       const time = b.querySelector(".js-t2").value || null;
       store.putHealth({
         type: "workout", day, time, value: min, unit: "分",
@@ -3036,11 +3036,12 @@
     { key: "kcal",  re: /摂取カロリー|カロリー|エネルギー|kcal/i },
   ];
 
+  /* 間食が先（「夜食」に「夜」が先に当たると夕食になる）。 */
   const SLOT_WORDS = [
+    { slot: "snack",     re: /間食|おやつ|軽食|夜食/ },
     { slot: "breakfast", re: /朝/ },
     { slot: "lunch",     re: /昼|ランチ/ },
     { slot: "dinner",    re: /夜|夕/ },
-    { slot: "snack",     re: /間食|おやつ|軽食|夜食/ },
   ];
   const slotOf = (word) => (SLOT_WORDS.find((x) => x.re.test(String(word || ""))) || {}).slot || null;
 
@@ -3059,7 +3060,7 @@
   /* 「朝合計: 350」「【夜】合計: 700」「間食: 120」——どれも区分ごとの
      小計として読みます。右が数でない行（「朝: 納豆」など）は小計では
      ないので、そのまま通します。 */
-  const SLOT_SUM_RE = /^[【[]?\s*(朝|昼|夕|夜|間食|おやつ|軽食|夜食)(?:食|ごはん|ご飯)?\s*[】\]]?\s*(?:の)?\s*(?:合計|小計|計|総計|カロリー|kcal)?\s*[:：]/i;
+  const SLOT_SUM_RE = /^[【[]?\s*(夜食|間食|おやつ|軽食|朝|昼|夕|夜)(?:食|ごはん|ご飯)?\s*[】\]]?\s*(?:の)?\s*(?:合計|小計|計|総計|カロリー|kcal)?\s*[:：]/i;
 
   /* 「評価:」「分析:」「気づいたこと:」から先は、数ではなく自由な文です。
      一度この見出しに入ったら、あとは全部その文として拾います
@@ -3753,12 +3754,10 @@
       const v = input.value;
       const del = !!(e && e.inputType && e.inputType.indexOf("delete") === 0);
       if (del && hadDot && !v.includes(".")) stop = true;   // 点を自分で外した
-      const nowDot = v.includes(".");
-      // 自分で点を打って、小数第一位まで入った（68.4）。それも打ち終わり。
-      if (!del && !hadDot && nowDot === false) { /* まだ点なし。下で見ます */ }
-      hadDot = nowDot;
+      hadDot = v.includes(".");
       if (stop || del) return;
       if (hadDot) {
+        // 自分で点を打って、小数第一位まで入った（68.4）。それも打ち終わり。
         if (/^\d{2,3}\.\d$/.test(v)) advance();
         return;
       }
@@ -3935,7 +3934,10 @@
       if (/^\d{3}$/.test(kgText)) kgText = `${kgText.slice(0, 2)}.${kgText.slice(2)}`;
       const val = parseFloat(kgText);
       if (!(val > 0)) { KN.ui.toast("体重を入れてください"); return; }
-      const fatRaw = parseFloat(String(body.querySelector(".js-fat").value).replace(/[^\d.]/g, ""));
+      // 体脂肪も同じ（全角・三桁）。百を超えないので三桁はいつも小数。
+      let fatText = String(fatEl.value).normalize("NFKC").replace(/[^\d.]/g, "");
+      if (/^\d{3}$/.test(fatText)) fatText = `${fatText.slice(0, 2)}.${fatText.slice(2)}`;
+      const fatRaw = parseFloat(fatText);
       const patch = {
         day: dayEl.value || U.todayKey(),
         time: timeEl.value || null,
@@ -4324,7 +4326,8 @@
 
     foot.addEventListener("click", () => {
       const num = (sel) => {
-        const v = parseFloat(String(body.querySelector(sel).value).replace(/[^\d.]/g, ""));
+        // 全角の数も（読めないと空になり、決めてあった目標が消える）
+        const v = parseFloat(String(body.querySelector(sel).value).normalize("NFKC").replace(/[^\d.]/g, ""));
         return Number.isFinite(v) && v > 0 ? v : null;
       };
       store.setGoal({
@@ -4408,9 +4411,10 @@
      その一行を機械に書かせる。16個のアクションを先に並べてから動かない
      理由を探すのは、いちばん心の折れる順番なので。 */
 
-  const SAMPLE_MIN = ["day=" + U.todayKey(), "steps=8432", "sleep=7:12"].join("\n");
+  /* 見本の日は開いた日（読み込んだ日に焼き込むと、開きっぱなしで日をまたいだとき前の日へ入る）。 */
+  const sampleMin = () => ["day=" + U.todayKey(), "steps=8432", "sleep=7:12"].join("\n");
 
-  const SHORTCUT_SAMPLE = [
+  const shortcutSample = () => [
     "くらしノート健康データ v1",
     "day=" + U.todayKey(),
     "steps=8432",
@@ -4424,7 +4428,7 @@
     "workout=ウォーキング,42,210",
   ].join("\n");
 
-  const KEY_HELP = [
+  const keyHelp = () => [
     ["steps", "歩数", "8432"],
     ["distance", "歩行距離", "6.1km / 6100m"],
     ["activeEnergy", "アクティブエネルギー", "430"],
@@ -4484,7 +4488,7 @@
         <div class="section-title">① 手で試す</div>
         <p class="diet-note">打つと、読めたものがその場に出ます。</p>
         <textarea class="textarea js-t" rows="4" spellcheck="false"
-                  autocapitalize="off" autocorrect="off">${SAMPLE_MIN}</textarea>
+                  autocapitalize="off" autocorrect="off">${sampleMin()}</textarea>
         <div class="js-preview"></div>
         <button class="btn btn-primary btn-block js-take">これを取り込む</button>
 
@@ -4502,7 +4506,7 @@
           <li>実行 → このアプリに戻って、上の<b>「コピーしたものを取り込む」</b></li>
         </ol>
         <p class="diet-note">「テキスト」は一つにまとめ、行ごとに並べます。全部そろうとこうなります。</p>
-        <pre class="diet-code">${SHORTCUT_SAMPLE}</pre>
+        <pre class="diet-code">${shortcutSample()}</pre>
         <button class="btn btn-soft btn-sm js-copy">この形をコピー</button>
         <p class="diet-note">
           オートメーション（毎朝7時など）に登録すると楽です。
@@ -4521,7 +4525,7 @@
         <div class="divider"></div>
         <div class="section-title">書ける言葉</div>
         <div class="diet-keys">
-          ${KN.util.raw(KEY_HELP.map(([k, name, ex]) => `
+          ${KN.util.raw(keyHelp().map(([k, name, ex]) => `
             <div class="diet-key">
               <code>${k}</code>
               <span class="diet-key-name">${name}</span>
@@ -4665,7 +4669,7 @@ distance=6.0km</pre>
       input.click();
     });
     body.querySelector(".js-copy").addEventListener("click", () => {
-      U.copy(SHORTCUT_SAMPLE);
+      U.copy(shortcutSample());
       KN.ui.toast("コピーしました");
     });
   }

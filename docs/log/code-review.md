@@ -87,7 +87,7 @@
 - [x] `js/day-photo.js` (100)
 - [x] `js/screen-archive.js` (2391)
 - [x] `js/screen-todo.js` (7270) — 写す二つが欄を落とす・先の日でくり返しを時刻へ運ぶとやる日が飛ぶ・第◯◯曜が古いまま・一覧の面の送り先ほか
-- [ ] `js/screen-diet.js` (4805)
+- [x] `js/screen-diet.js` (4869) — 一行二種類のお酒を直すと増える・全角の体脂肪/目標/ワークアウト・AI の「夜食」が夕食・見本の日が固まる
 - [ ] `js/screen-list.js` (1295)
 - [ ] `js/screen-prices.js` (464)
 - [ ] `js/screen-notes.js` (3155)
@@ -176,3 +176,6 @@
 - **screen-settings.js：二面（1024px〜）で、左の根っこの「もどる」は右の一枚をめくる**（`back()` は上の一枚から）。左端から引くと、
   右が一枚なら画面ごと戻る（docs/settings.md の意7c）——押すのと引くのとで違う。直すなら根っこの「もどる」は二面で `backScreen`。
   ただ右に押しのけた紙（書きかけ）が居るときは、その閉じかた（`tryClose`）を先に通す。どちらにするかは利用者が決める。
+- **screen-diet.js：`openAiSheet`（約190行）と `openMealSheet`（約240行）は画面のどこからも開かない**（外への口だけ。
+  `openMealSheet` は tests/when-fields.js が呼ぶ）。`openMealSheet` の区分の札は二度目から効かない（組み直しで `onPick: () => {}`）。
+  外すかは利用者が決める（size-cap の「やらない」）。ほか、保存のあと自分で `render()` を呼ぶ二度組み（docs/traps.md）が十数か所。
