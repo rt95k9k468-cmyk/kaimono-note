@@ -419,9 +419,8 @@
     flushSlots();
     flushSlots = () => {};
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
-    /* 暦は帯（画面の外、全タブで一つ）に置きます。**探しているあいだも
-       出したまま**——前は紙ごと外していましたが、帯の暦が消えると帯の厚みが
-       変わり、「探しているタブだけ帯が縮む」ことになります。 */
+    /* 暦は帯（画面の外、全タブで一つ）に置く。**探しているあいだも出したまま**——帯の暦が消えると帯
+       の厚みが変わり、「探しているタブだけ帯が縮む」。 */
     els.cal = monthCalendar();
     KN.head.putCal("diet", els.cal);
     // 探しているあいだは、その日の紙のかわりに、見つかった日を並べます。
@@ -636,7 +635,7 @@
     if (!t) {
       /* 今日の、まだ夕方前は、まだ何も言えません。歩数が入っただけで
          「休肝日」の青い帯が朝から立つと、暦がその日を先に採点します
-         （輪のほうと同じ直し——renderBodyStats の drinkPending 参照）。 */
+         （輪のほうと同じ——renderBodyStats の drinkPending）。 */
       if (d === U.todayKey() && U.partOfTime(U.nowTime()) !== "night") return null;
       // 何かしら書いてある日だけ、「飲まなかった」と言えます。
       const any = store.weightOfDay(d) || store.mealsOfDay(d).length
@@ -805,7 +804,7 @@
     const from = w && last && last.day === card.day && pts.length > 1
       && Math.abs(pts[pts.length - 2].kg - wk) >= 0.05 ? pts[pts.length - 2].kg : null;
 
-    /* R4：カードごと押すと体重の紙（見本の #health）。平均・傾きの日数は「目標」の紙の畳み、目標は推移のカードの下の札から。
+    /* カードごと押すと体重の紙（見本の #health）。平均・傾きの日数は「目標」の紙の畳み、目標は推移のカードの下の札から。
        傾きの色は目標へ向かっているときだけ若竹（推移の線の光と同じ決め）。 */
     const tw = sum.trendPerWeek, goal = sum.goal.targetKg, now = sum.ma7Now;
     const toward = goal != null && tw != null && now != null && Math.abs(now - goal) >= 0.1
@@ -843,10 +842,10 @@
       + `<path class="hl-spark-l" d="${d}"/></svg><i class="hl-wipe"></i></span>`;
   }
 
-  /* ---------------- 食事のカード（R4） ----------------
+  /* ---------------- 食事のカード ----------------
 
-     合計と、入れた枠の色の帯。帯は総消費に対する割合（分からない日・超えた日は摂取が全体）——前の積み上げの帯
-     （energySplit）を一本に。区分の色は下の「今日の食事」の台と同じなので、凡例は置かない。目安があれば残り／超過。
+     合計と、入れた枠の色の帯。帯は総消費に対する割合（分からない日・超えた日は摂取が全体）。
+     区分の色は下の「今日の食事」の台と同じなので、凡例は置かない。目安があれば残り／超過。
      押すと「食事を書く」の紙。 */
   function renderKcal(host, card) {
     const t = card.totals, rem = card.remaining, sp = D.energySplit(card.day);
@@ -1134,7 +1133,7 @@
           return `<line class="diet-gridline ${i ? "" : "is-base"}" x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}"/>`
             + `<text class="diet-axis" x="${padL - 6}" y="${(yy + AX * 0.36).toFixed(1)}" text-anchor="end">${kgText(v)}</text>`;
         }).join(""))}
-        ${/* 目標は藍の点線（R4）。数は下の札が言う（同じ色）。枠の外なら、数と向きだけを端に。 */""}
+        ${/* 目標は藍の点線。数は下の札が言う（同じ色）。枠の外なら、数と向きだけを端に。 */""}
         ${goal == null ? "" : goalIn
           ? KN.util.raw(`<line class="diet-goal-line" x1="${padL}" y1="${y(goal).toFixed(1)}" x2="${W - padR}" y2="${y(goal).toFixed(1)}"/>`)
           : KN.util.raw(`<text class="diet-goal-tag is-off" x="${W - padR}" y="${
@@ -1150,9 +1149,8 @@
         ${/* pathLength="1"：開いたとき、線が左から引かれます（screens.css の「開いたとき、
               満ちる」）。長さを 1 と言っておけば、線の実の長さを測らずに済みます。 */""}
         ${ma7.length > 1 ? KN.util.raw(`<path class="diet-ma7" pathLength="1" d="${path(ma7, (m) => m.value)}"/>`) : ""}
-        ${/* 量った点。線と同じ色にします——前は灰色で、線とは別のものを
-              指しているように見えていました。今日の点だけは大きく、地の色で
-              縁取って、線の先端がどこかを言います。 */""}
+        ${/* 量った点。線と同じ色にする（灰色だと、線とは別のものを指しているように見える）。
+              今日の点だけは大きく、地の色で縁取って、線の先端がどこかを言う。 */""}
         ${KN.util.raw(pts.map((p, i) => {
           const now = i === pts.length - 1;
           /* 食前は白抜き・食後（と未記入）は塗り。印はこの二つだけ——出どころ（ヘルスケア）
@@ -1711,7 +1709,7 @@
     const done = rows.filter((u) => !isLater(u));
     if (!canAdd && !rows.length) return;
 
-    /* R4：山吹の淡い塗りのボタン（52px）。書いた一件は、その下に一枚のカード（RS 2回目：今日の食事と同じ行——
+    /* 山吹の淡い塗りのボタン（52px）。書いた一件は、その下に一枚のカード（今日の食事と同じ行——
        46px の台に強さ・何を求めたか・時刻。あとで記入の一件が先で、時刻の横に「あとで記入」）。 */
     const sec = node(html`
       <div class="urge-bar">
@@ -1755,7 +1753,7 @@
   /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
      （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
-    /* 欄の字（8432・6.1・62）は本物の値に見えたので外した（点検18。睡眠だけ形の「--:--」）。 */
+    /* 欄の字（8432・6.1・62）は本物の値に見えるので置かない（睡眠だけ形の「--:--」）。 */
     { type: "steps",         label: "歩数",       unit: "歩",   ico: "steps" },
     { type: "activeEnergy",  label: "アクティブ", unit: "kcal", ico: "flame" },
     { type: "restingEnergy", label: "安静時",     unit: "kcal", ico: "bed" },
@@ -1778,11 +1776,11 @@
   const burnGoal  = () => store.get().diet.goal.burnTarget  || BURN_DEFAULT;
   const sleepGoal = () => store.get().diet.goal.sleepTarget || SLEEP_DEFAULT;
 
-  /* ---- 開いたとき、体重の大きな数が前の記録から数えて変わる（roadmap-unify の U16） ----
+  /* ---- 開いたとき、体重の大きな数が前の記録から数えて変わる ----
 
      字は書き換えず、`data-show` に途中の数を書いて上に重ねる（textContent はいつも本当の数）。
      長さと曲線は `--m-fill`・`--ease-out`。前の記録が無い・同じ数なら動かない（data-from が無い）。
-     四つの札の7日の棒と体重の線は CSS が描く（screens.css の R4。輪と JS の時計は R4 で外した）。 */
+     四つの札の7日の棒と体重の線は CSS が描く（screens.css の R4）。 */
   const weightRun = new WeakMap();
   function countWeight(root) {
     if (!root.querySelector(".diet-hero-value b[data-from]")) return;
@@ -1809,13 +1807,13 @@
     countWeight(root);
   });
 
-  /* ---------------- 四つの札（R4） ----------------
+  /* ---------------- 四つの札 ----------------
 
      歩数・総消費・睡眠・飲酒。「今日どうだったか」に答える最小の組（総消費は安静時＋アクティブをこちらで足す。
      歩行距離は記録に持ち続け、札には出さない）。値は 20px 太の丸い字に小さな単位、下に7日ぶんの小さな棒
      （その日は満ちた色・前の六日は薄く。docs/redesign.md 6節）。色は 若竹・柿・藤・山吹。
 
-     - 棒の背は七日と目標の大きいほうに対する割合で、目標の高さに細い点線（輪をやめても「目標まで」は形で残す）。
+     - 棒の背は七日と目標の大きいほうに対する割合で、目標の高さに細い点線（「目標まで」は形で残す）。
        飲酒は目安（決めていなければ厚労省の 20g）。棒は scale で描く（7節）。
      - 数の無い日は棒を置かない。飲酒だけは記録の無い過ぎた日を 0g（飲まなかった日は空白ではない）。
      - **今日の夕方（18時）より前と、明日から先の飲酒は「—」**：お酒は夕方より前には出てこないので、昼までの 0g は
@@ -2181,7 +2179,7 @@
       const seen = DR.moodSuggestions(store.get().diet.drinks, 5);
       const words = [...new Set(seen.map((x) => x.word).concat(tags))];
       host.innerHTML = "";
-      /* はじめての人には何も出さない（「次から札になります」の説明は外した。画面に説明文を書かない）。 */
+      /* はじめての人には何も出さない（画面に説明文を書かない）。 */
       if (!words.length) return;
       words.forEach((w) => {
         const on = tags.includes(w);

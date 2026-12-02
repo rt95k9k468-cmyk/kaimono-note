@@ -224,7 +224,7 @@
     whenSync(() => { mark(); KN.sync.onChange(mark); if (wantRoom()) { room(); KN.sync.watch(() => room()); } });
   }
 
-  /* ---- 段3：部屋から ---- */
+  /* ---- 部屋から ---- */
 
   function wantRoom() {
     let v = "";
@@ -309,7 +309,7 @@
     /** 写しの元が Dropbox に置かれた時刻（ISO。まだ無ければ ""）。 */
     at: () => (info && info.at) || "",
     trouble,
-    /** 出どころ（段3）：部屋を望むか・いま部屋の中身を見せているか。 */
+    /** 出どころ：部屋を望むか・いま部屋の中身を見せているか。 */
     from: () => ({ want: fromOn(), room: fromRoom }), setFrom, room,
     refresh, redraw, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     enable: () => setOn(true), disable: () => setOn(false),

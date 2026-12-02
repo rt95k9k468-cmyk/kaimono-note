@@ -123,11 +123,10 @@
 
     /* **測るのは「実際に送っている器」です。**
 
-       やること・daily・買うものでは、送るのは画面ではなく紙（`.tl-sheet`）に
-       なりました。画面のほうを測ると `scrollHeight === clientHeight` なので
-       **上端にも下端にも同時に居ることになり**、縦の指をこちらが毎回
-       「下端の give」として取って `preventDefault` します——**紙が一切
-       送れなくなっていました**（実測：touchmove 7回すべてが既定阻止、送り 0）。 */
+       やること・daily・買うものでは、送るのは画面ではなく紙（`.tl-sheet`）。
+       画面のほうを測ると `scrollHeight === clientHeight`
+       なので**上端にも下端にも同時に居ることになり**、縦の指をこちらが毎回「下端の give」
+       として取って `preventDefault` する——**紙が一切送れなくなる**。 */
     const active = host.querySelector(".screen.is-active");
     const next = (KN.app && KN.app.scrollerOf) ? KN.app.scrollerOf(active) : active;
     // 別の器の帯がまだ戻る途中なら、置き去りにせず外してから持ち替えます。
@@ -136,8 +135,7 @@
     if (!screenEl) return;
     /* **器の外から始まった指には返しません。** 帯が付くのは器なので、上の
        バーや暦をなぞった指で紙が伸びると、指の下にないものが動いて見えます。
-       紙が上端に居るのはふだんの姿なので、上端に give を戻したいまは、
-       暦を下へなぞるたびに紙が伸びることになります。 */
+       紙が上端に居るのはふだんの姿なので、器の外の指にも返すと、暦を下へなぞるたびに紙が伸びる。 */
     if (!screenEl.contains(e.target)) return;
     /* 画面のほうが、その端の give を自分で使うことがあります（紙の掴み手は
        下へ引くと暦が出ます）。同じ指を二つが取ると、暦が伸びながら画面ごと
@@ -158,7 +156,7 @@
     if (!armed) return;
     // A row lifted out of the list mid-press: that gesture is now a reorder.
     if (KN.reorder.isActive()) { armed = false; return; }
-    /* 道で連れを持ち上げた指も同じ（day-road.js の段8）。持ち上がるのは指を
+    /* 道で連れを持ち上げた指も同じ（day-road.js）。持ち上がるのは指を
        置いてから 0.38秒後なので、ここでも見る。 */
     if (KN.dayRoad && KN.dayRoad.carrying()) { armed = false; return; }
     // 字を選びはじめたら、伸ばしかけた帯も戻します。
@@ -171,15 +169,11 @@
       // Give up on the sideways drag that deletes a row or stars it.
       if (Math.abs(dx) > SLOP) { armed = false; return; }
       if (Math.abs(dy) < SLOP || Math.abs(dy) < Math.abs(dx) * 1.5) return;
-      /* 端から外へ向かう指だけが give です——下端で上へ、上端で下へ。
-         中身のほうへ向かう指は送りなので、器に返します。
+      /* 端から外へ向かう指だけが give——下端で上へ、上端で下へ。中身のほうへ向かう指は送りなので、
+         器に返す。
 
-         **上端の give は、「引いて更新」を外したときに一緒に消えていました。**
-         あちらは上端の give に更新の札を載せたものだったので、札ごと外すと
-         上端には何も残らず、指で引くと**壁に当たったように止まっていました**
-         （下端だけ伸びた。やること・daily・買うもの・ダイエット・設定の
-         五つともで、実測：下端 -58px、上端 0px）。いまの上端は、下端と同じ
-         帯だけです。何も取りに行きません。 */
+         上端の give も下端と同じ帯（何も取りに行かない）。「引いて更新」
+         と一緒に上端の give まで消えると、指で引くと**壁に当たったように止まる**。 */
       if (dy < 0 && couldBottom && atBottom(screenEl)) edge = "bottom";
       else if (dy > 0 && couldTop && atTop(screenEl)) edge = "top";
       else { armed = false; return; }
@@ -223,17 +217,13 @@
     if ((v > 0 ? atBottom(el) : atTop(el)) && bounceless(el)) fling(el, v);
   }
 
-  /* **帯を出すのは、ブラウザが自分では跳ね返さない器だけです。**
+  /* **帯を出すのは、ブラウザが自分では跳ね返さない器だけ。**
 
-     前は `.screen` だけを見ていました。画面そのものが送っていたころの名残で、
-     紙が器になったいま、画面が自分で送るのは価格だけです。
-
-     紙（`.tl-sheet`）と設定（`.set-scroll`）は本来の跳ね返りを残してある
-     （sheet-scroll の docs）ので、ここで帯まで出すと二重に跳ねます。だから
-     器の名前ではなく `overscroll-behavior-y` を見ます。測るのは端に着いた
-     一瞬だけです。**この帯は本来の跳ね返りの代わりにはなりません**
-     ——いったん壁で止まってから別に動くので、甘い。設定を `none` に
-     していたころ、health と daily の設定でそれが目立ちました。 */
+     紙が器になったいま、画面が自分で送るのは価格だけ。紙（`.tl-sheet`）と設定（`.set-scroll`）
+     は本来の跳ね返りを残してある（sheet-scroll の docs）ので、ここで帯まで出すと二重に跳ねる。
+     だから器の名前ではなく `overscroll-behavior-y` を見る。
+     測るのは端に着いた一瞬だけ。**この帯は本来の跳ね返りの代わりにはならない**——いったん壁で止まっ
+     てから別に動くので、甘い（設定を `none` にすると目立つ）。 */
   function bounceless(el) {
     const active = host.querySelector(".screen.is-active");
     const sc = (KN.app && KN.app.scrollerOf) ? KN.app.scrollerOf(active) : active;
