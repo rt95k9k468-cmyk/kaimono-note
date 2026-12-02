@@ -68,7 +68,7 @@ const QUIET = [
   ["「これから」の行", /^\.tl-row:not\(\.is-lifted\).*:active/], ["「これから」の見出し", /\.tl-someday-add:active/],
   ["はみ出しの一行", /\.tl-over:active/],
   ["食事の枠", /\.diet-slot-view.*:active/], ["体重と食事のカード", /\.hl-hero:active/], ["からだの四つの札", /\.hl-met:active/],
-  ["AI推計・目標の札", /\.hl-sec-a:active/], ["日記の行", /\.arc-log-row:active/], ["積み上げの行", /\.arc-feed-row:active/],
+  ["目標の札", /\.hl-goal:active/], ["日記の行", /\.arc-log-row:active/], ["積み上げの行", /\.arc-feed-row:active/],
   ["ノートの道具", /\.note-tool.*:active/],
   ["ノートブック", /\.note-nb-btn:active/], ["書いた日時", /\.note-when:active/], ["月の升", /\.mp-cell:active/],
   ["これからの二週間の一枚", /\.up-day:active/], ["日付・時刻の欄", /\.when-btn:active/], ["ドラムの行", /\.note-wheel-row:active/],
