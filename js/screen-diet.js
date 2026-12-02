@@ -855,17 +855,30 @@
     /* 総消費と比べる数なので、お酒のぶんも入れた一日の摂取（帯の飲酒の色と同じ）。 */
     const drinkK = card.drinkTotals ? card.drinkTotals.kcal : 0;
     const intakeK = t ? t.kcal + drinkK : (drinkK > 0 ? drinkK : null);
+    /* 帯の色は帯の真下の点で言う（名前の並びだけでは朝とお酒が読み分けられなかった）。 */
+    const KEY = { breakfast: "朝", lunch: "昼", dinner: "夜", snack: "間食", other: "ほか", drink: "お酒" };
+    const key = sp ? sp.parts.map((x) => `<span><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
+    /* たんぱく質：目標の P か、無ければ体重×1.6g（目安の札と同じ置き方）に対して。数の無い日は出さない。 */
+    const g = store.get().diet.goal, lw = store.latestWeight();
+    const pGoal = g.pTarget || (lw ? Math.round(lw.kg * 1.6) : null);
+    const pPct = t && t.p > 0 && pGoal ? Math.round((t.p / pGoal) * 100) : null;
     const sec = node(html`
       <span class="hl-hero-in">
         <span class="hl-hero-h">${icon("meal")}${dayName(card.day) === "今日" ? "" : dayName(card.day) + "の"}食事</span>
         <span class="hl-hero-v">${t && (t.estimated || t.low != null) ? html`<small class="is-about">約</small>` : ""}<b class="mono-num">${intakeK != null ? Math.round(intakeK).toLocaleString() : "—"}</b><small>kcal</small></span>
-        <span class="hl-hero-s">${names.join("・")}</span>
+        ${key ? "" : html`<span class="hl-hero-s">${names.join("・")}</span>`}
         ${rem ? html`<span class="hl-hero-s is-rem ${rem.kcal < 0 ? "is-over" : ""}">${rem.kcal >= 0
           ? `残り ${rem.kcal.toLocaleString()}` : `${Math.abs(rem.kcal).toLocaleString()} 超過`}</span>` : ""}
-        <span class="hl-foot"><span class="hl-stack ${sp && sp.over ? "is-over" : ""}" role="img" aria-label="${sp
+        <span class="hl-foot ${t && t.p > 0 ? "is-mid" : ""}"><span class="hl-stack ${sp && sp.over ? "is-over" : ""}" role="img" aria-label="${sp
           ? (sp.known ? `総消費${Math.round(sp.burned).toLocaleString()}kcalのうち、摂取${sp.intake.toLocaleString()}kcal` : `摂取${sp.intake.toLocaleString()}kcalの内わけ`)
           : "まだ"}"><span class="hl-stack-fill" style="width:${fill.toFixed(1)}%">${KN.util.raw(sp ? sp.parts.map((x) =>
-            `<i class="is-${x.id}" style="flex-grow:${x.kcal}"></i>`).join("") : "")}</span></span></span>
+            `<i class="is-${x.id}" style="flex-grow:${x.kcal}"></i>`).join("") : "")}</span></span>${key
+          ? html`<span class="hl-key">${KN.util.raw(key)}</span>` : ""}</span>
+        ${t && t.p > 0 ? html`<span class="hl-prot">
+          <span class="hl-prot-h">たんぱく質<b class="mono-num">${Math.round(t.p)}</b><small>g</small>${pPct != null
+            ? html`<b class="hl-prot-pct mono-num">${pPct}<small>%</small></b>` : ""}</span>
+          ${pPct != null ? html`<span class="hl-prot-bar" role="img" aria-label="目安${pGoal}gの${pPct}%"><i style="width:${Math.min(100, pPct)}%"></i></span>` : ""}
+        </span>` : ""}
       </span>
     `);
     host.addEventListener("click", () => openMealMemoSheet(card.day));

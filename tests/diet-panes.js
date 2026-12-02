@@ -7,7 +7,8 @@
    - 体重は 36px の数と「7日平均・傾き」、食事は合計と入れた枠の色の帯。押すとそれぞれの紙
    - 今日の食事の行は 60px（--row-h-card）で、左に 46px の枠の色の台。AI推計のひと言と二つのボタンはカードの底
    - 「飲みたくなった」・週の一行は画面に無い（お酒の紙の中）。目標は藍の点線
-   - 「お酒を足すと」・PFC の数・熱量比は出さない。絵文字なし
+   - 「お酒を足すと」・F と C の数・熱量比は出さない。食事のカードの底はたんぱく質（g と目安の%の棒）。帯の色は互いに違い、
+     真下の色の点（凡例）と同じ（朝とお酒が同じ山吹だった）。絵文字なし
    - iPad 縦（820px）は二段：左に体重・食事と今日の食事、右に推移。体重の下は詰まる（隣の推移に引っぱられない）
    - 広い幅（1440px＝中身 1184px）は札の下に三段：体重・食事｜今日の食事｜推移
 
@@ -31,9 +32,9 @@ const { open, checker } = require("./lib");
       S.setHealth(ago(i), "sleep", 380);
     }
     S.setGoal({ targetKg: 67.2 });
-    S.addDrink({ day: today, time: "19:00", kind: "beer", name: "ビール", ml: 350, count: 1, abv: 5, volumeMl: 350, alcoholG: 14 });
+    S.addDrink({ day: today, time: "19:00", kind: "beer", name: "ビール", ml: 350, count: 1, abv: 5, volumeMl: 350, alcoholG: 14, kcal: 140 });
     S.setSlotMemo(today, "breakfast", "パン");
-    S.addMeal({ day: today, time: "07:30", slot: "breakfast", items: [{ name: "パン", kcal: 400 }] });
+    S.addMeal({ day: today, time: "07:30", slot: "breakfast", items: [{ name: "パン", kcal: 400, p: 15 }] });
     S.addMeal({ day: today, time: "12:00", slot: "memo", memo: "試験", items: [{ name: "試験" }],
       ai: { kcal: 1800, p: 90, f: 70, c: 190, fiber: 12, raw: "r", analysis: "試験の分析の文" } });
     KN.app.showScreen("diet");
@@ -72,6 +73,10 @@ const { open, checker } = require("./lib");
       kgFs: parseFloat(getComputedStyle(q(".hl-hero.is-kg .hl-hero-v")).fontSize),
       kgText: q(".hl-hero.is-kg").textContent.replace(/\s+/g, " "),
       stack: [...day.querySelectorAll(".hl-hero.is-kcal .hl-stack-fill > i")].map((i) => i.className),
+      stackInk: [...day.querySelectorAll(".hl-hero.is-kcal .hl-stack-fill > i")].map((i) => getComputedStyle(i).backgroundColor),
+      keyInk: [...day.querySelectorAll(".hl-hero.is-kcal .hl-key .chip-dot")].map((i) => getComputedStyle(i).backgroundColor),
+      prot: (q(".hl-hero.is-kcal .hl-prot") || { textContent: "" }).textContent.replace(/\s+/g, ""),
+      protW: q(".hl-prot-bar i") ? q(".hl-prot-bar i").getBoundingClientRect().width : 0,
       rows: [...day.querySelectorAll(".diet-slot-view")].map((r) => ({ h: Math.round(r.getBoundingClientRect().height),
         tile: Math.round(r.querySelector(".diet-slot-ico").getBoundingClientRect().width) })),
       urgeBg: q(".js-urge") ? rgb(getComputedStyle(q(".js-urge")).backgroundColor) : null,
@@ -102,6 +107,9 @@ const { open, checker } = require("./lib");
     r.mets.every((m) => m.bars === 7 && m.now === 1 && m.past.every((o) => o < 0.5)), JSON.stringify(r.mets.map((m) => [m.bars, m.now, m.past])));
   t.check("体重は 36px の数と「7日平均・傾き」", r.kgFs >= 35 && /7日平均 \d+\.\d・[+−-]?\d+\.\d \/週/.test(r.kgText), `${r.kgFs} ${r.kgText}`);
   t.check("食事のカードに入れた枠の色の帯", r.stack.length >= 1 && r.stack.every((c) => /is-(breakfast|lunch|dinner|snack|other|drink)/.test(c)), JSON.stringify(r.stack));
+  t.check("帯の色は互いに違い、真下の点と同じ色・同じ数", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
+    && JSON.stringify(r.keyInk) === JSON.stringify(r.stackInk), JSON.stringify([r.stackInk, r.keyInk]));
+  t.check("底にたんぱく質の量と目安の割合（棒つき）", /^たんぱく質\d+g\d+%$/.test(r.prot) && r.protW > 0, `${r.prot} ${r.protW}`);
   t.check("今日の食事の行は 60px・左に 46px の台", r.rows.length === 4 && r.rows.every((x) => x.h >= 60 && x.tile === 46), JSON.stringify(r.rows));
   t.check("画面に「飲みたくなった」・週の一行は無い（お酒の紙の中）", r.urgeBg === null && !r.urge && !r.wk, JSON.stringify([r.urge, r.wk]));
   t.check("目標は藍の点線（下の札も藍）", r.goalDash && r.goalDash !== "none" && r.goalInk === r.aiInk, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
