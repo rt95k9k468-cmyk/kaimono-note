@@ -102,15 +102,15 @@
 - [x] `js/note-import.js` (717)
 - [x] `js/google-import.js` (585) — 回が3000を超えると古いほうから3000で止まり、8年より前からの毎日に先の例外・終わりがあると先の回が出なかった（古い過去から省く向きに）
 - [x] `js/settings-notes.js` (775)
-- [ ] `js/settings-diet.js` (294)
-- [ ] `js/settings-relay.js` (250)
-- [ ] `js/settings-sync.js` (176)
-- [ ] `js/settings-backup.js` (1392)
-- [ ] `js/lock.js` (440)
-- [ ] `js/tab-lens.js` (187)
+- [x] `js/settings-diet.js` (294)
+- [x] `js/settings-relay.js` (250) — 「確かめる」のあいだに待っていた便を取り込むと紙が組み直され、結果が外れた札に描かれて「確かめています…」のままだった
+- [x] `js/settings-sync.js` (176)
+- [x] `js/settings-backup.js` (1392)
+- [x] `js/lock.js` (440)
+- [x] `js/tab-lens.js` (187)
 - [ ] `js/app.js` (2046)
-- [ ] `js/keys.js` (274)
-- [ ] `js/desk-split.js` (144)
+- [x] `js/keys.js` (274)
+- [x] `js/desk-split.js` (144)
 
 ## css・配る殻・外の口
 

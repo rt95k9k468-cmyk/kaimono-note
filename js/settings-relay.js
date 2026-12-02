@@ -46,10 +46,13 @@
     /* 確かめた結果。**紙の外に持っている**ので、覗く拍で組み直されても
        消えません。 */
     const result = node(html`<div class="js-relay-out"></div>`);
-    const paintResult = () => {
-      result.innerHTML = "";
-      if (!relayTest) return;
-      result.append(node(html`
+    /* late：確かめ終えたとき。そのあいだに紙が組み直されていれば（待っていた便を取り込むと store が動く）、
+       この札はもう外れているので、いま見えている札へ（前は外れた札に描き、画面は「確かめています…」のままだった）。 */
+    const paintResult = (late) => {
+      const host = late && !result.isConnected ? document.querySelector(".js-relay-out") || result : result;
+      host.innerHTML = "";
+      if (!relayTest) return host;
+      host.append(node(html`
         <div class="set-card is-pad">
           <div class="diet-read">
             ${KN.util.raw((relayTest.steps || []).map((st) => `
@@ -61,6 +64,7 @@
           <p class="set-foot is-flush" style="margin-top:8px">${relayTest.message}</p>
         </div>
       `));
+      return host;
     };
     paintResult();
 
@@ -74,16 +78,16 @@
         paintResult();
         KN.healthRelay.selfTest(v).then((r) => {
           relayTest = { message: r.message, steps: r.steps || [] };
-          paintResult();
+          const shown = paintResult(true);
           /* 届いた、という出来事。**`success` はここまで一度も呼ばれて
              いませんでした**——用意してあるのに誰も鳴らさない名前でした。
              うまくいったと言うべき場所で、かつ絵の当たる相手（結果の札）が
              いるのは、ここです。 */
-          if (r.ok) KN.motion.fire("success", result.firstElementChild);
+          if (r.ok) KN.motion.fire("success", shown.firstElementChild);
           if (r.ok && KN.screens.diet) KN.screens.diet.render();
         }).catch((err) => {
           relayTest = { message: "確かめられませんでした（" + (err && err.message || err) + "）", steps: [] };
-          paintResult();
+          paintResult(true);
         });
       },
     });

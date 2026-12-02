@@ -121,6 +121,18 @@ const SEP = "\u001E";
   t.check("中継所の紙に「Siri 用のURLをコピー」がある",
     (await page.locator(".set-layer:last-child .set-row", { hasText: "Siri 用のURLをコピー" }).count()) === 1);
 
+  // 8. 確かめるあいだに紙が組み直されても（待っていた便を取り込むと store が動く）、結果は見えている札に出る
+  await page.evaluate(() => {
+    KN.healthRelay.selfTest = () => new Promise((res) => setTimeout(() => {
+      KN.settingsParts.render();
+      setTimeout(() => res({ ok: true, message: "中継所は正しく動いています", steps: [] }), 30);
+    }, 30));
+  });
+  await page.locator(".set-layer:last-child .set-row", { hasText: "確かめる" }).first().click();
+  await page.waitForTimeout(400);
+  const out = await page.locator(".set-layer:last-child .js-relay-out").innerText();
+  t.check("確かめる途中で組み直されても、結果が見える札に出る", out.includes("正しく動いています") && !out.includes("確かめています"), out);
+
   t.check("ページのエラーが無い", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
