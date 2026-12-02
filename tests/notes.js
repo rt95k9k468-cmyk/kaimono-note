@@ -88,6 +88,11 @@ const { open, checker } = require("./lib");
   t.check("帯は archive / notes / daily / shopping / health の五席（構4c）",
     (await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(",")))
       === "archive:archive,notes:notes,todo:daily,list:shopping,diet:health");
+  /* ホーム画面のアイコンを長押し・右クリックしたときの一覧（manifest の shortcuts）も、帯と同じ名前で同じ席へ。 */
+  const bar = await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(","));
+  const cuts = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "manifest.webmanifest"), "utf8")).shortcuts
+    .map((s) => s.url.replace("./#", "") + ":" + s.name).join(",");
+  t.check("manifest のショートカットは帯の名前・席と同じ（構4c）", cuts === bar, cuts);
   await page.evaluate(() => KN.app.showScreen("archive"));
   await settled("archive");
   await tab("notes");

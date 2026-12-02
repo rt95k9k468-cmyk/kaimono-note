@@ -117,9 +117,9 @@
 - [x] `css/base.css` (1838)：左の列の さがす・小さな暦の頭が無い札 `--fs-base` を読み、暦の頭は明朝・太字にならなかった（`--fs-md` に）
 - [x] `css/components.css` (2093)：紙・小窓の札の列が送る器のまま（曜日が横へ送れた）・カード紙の貼った帯の地が紙と違う・暗い面の頭の点が #fff
 - [x] `css/screens.css` (7579)：暦の「+n」が、もう無い切り替えボタンの規則（灰の丸い地）を拾っていた・塗りの上の字が #fff / --c-bg（ノートの済んだ四角・運ぶ写しの絵・週の今日の丸・日の小窓）・値段の行の押した縮みが transition されない・使われない `.cal-mark` `.arc-row` `.hl-sec` ほか
-- [ ] `index.html` (180)
-- [ ] `sw.js` (439)
-- [ ] `manifest.webmanifest` (69)
+- [x] `index.html` (180)：誤りなし（読み込む .js 103本と sw.js・build-standalone.js の登録・CSP と使う口が合う）
+- [x] `sw.js` (439)：誤りなし
+- [x] `manifest.webmanifest` (69)：ショートカットの名前が構4c の前のまま（「daily」が archive を開いた）→ 帯と同じに
 - [ ] `build-standalone.js` (293)
 - [ ] `relay/worker.js` (539)
 - [ ] `relay/embed.js` (32)

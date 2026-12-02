@@ -41,28 +41,28 @@
   ],
   "shortcuts": [
     {
-      "name": "daily",
-      "short_name": "daily",
+      "name": "archive",
+      "short_name": "archive",
       "url": "./#archive"
     },
     {
-      "name": "ノート",
-      "short_name": "ノート",
+      "name": "notes",
+      "short_name": "notes",
       "url": "./#notes"
     },
     {
-      "name": "やること",
-      "short_name": "やること",
+      "name": "daily",
+      "short_name": "daily",
       "url": "./#todo"
     },
     {
-      "name": "買うもの",
-      "short_name": "買うもの",
+      "name": "shopping",
+      "short_name": "shopping",
       "url": "./#list"
     },
     {
-      "name": "からだ",
-      "short_name": "からだ",
+      "name": "health",
+      "short_name": "health",
       "url": "./#diet"
     }
   ]
