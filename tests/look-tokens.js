@@ -58,6 +58,21 @@ for (const [name, re, skip] of RULES) {
   t.check(name, !hits.length, hits.slice(0, 5).join(" "));
 }
 
+/* 無い札を読まない（代わりの値なし）。`font: … var(--無い名) …` は宣言ごと捨てられ、太さも書体も
+   親のまま（左の列の小さな暦の頭が明朝・太字にならなかった。2026年12月の精読）。行の番号は元のまま数える。 */
+{
+  const hits = [];
+  for (const f of files) {
+    fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ""))
+      .split("\n").forEach((l, i) => {
+        for (const m of l.matchAll(/var\((--(?:c|shadow|r|sp|fs|fw|lh|row)-[a-z0-9-]+)\s*\)/g)) {
+          if (!defined.has(m[1])) hits.push(`${f}:${i + 1} ${m[1]}`);
+        }
+      });
+  }
+  t.check("CSS と JS が読む札は :root にある（無い名前を代わりの値なしで読まない）", !hits.length, hits.slice(0, 5).join(" "));
+}
+
 /* 暗い面の二度書き。CSS を規則の木にして、@media の中の `:root:not([data-theme="light"])X` を
    `:root[data-theme="dark"]X` に読み替え、@media の外の同じ選択子と宣言を一つずつ照らす。 */
 function rules(src, media = null, out = []) {

@@ -1627,7 +1627,7 @@ a { color: var(--c-primary); }
   .rail-find {
     gap: var(--sp-2); height: 38px; margin: var(--sp-2) 0 6px; padding: 0 var(--sp-3);
     border-radius: var(--r-sm); background: var(--c-surface); border: 1px solid var(--c-border);
-    color: var(--c-text-3); font-size: var(--fs-base); pointer-events: auto; cursor: pointer;
+    color: var(--c-text-3); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
   }
   .rail-find svg { width: 17px; height: 17px; }  /* 入れもの：左の列のさがす */
   .rail-find kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--c-border-2); border-radius: 5px; font: var(--fw-regular) 11px var(--font); }
@@ -1648,7 +1648,7 @@ a { color: var(--c-primary); }
   .rail-shelf .arc-spine b { font-size: var(--fs-sm); }
   :root:not([data-screen="todo"]) .rail-shelf { display: none; }
   @media (max-height: 859.98px) { .rail-shelf { display: none; } }
-  .rail-mini-h { display: flex; align-items: center; padding: 0 var(--sp-1) 6px; font: var(--fw-bold) var(--fs-base) var(--font-display); }
+  .rail-mini-h { display: flex; align-items: center; padding: 0 var(--sp-1) 6px; font: var(--fw-bold) var(--fs-md) var(--font-display); }
   .rail-mini-h b { margin-right: auto; }
   .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); color: var(--c-text-3); cursor: pointer; }
   .rail-mini-h svg { width: var(--ico-sm); height: var(--ico-sm); }  /* 入れもの：小さな暦の ‹ › */

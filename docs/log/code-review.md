@@ -114,7 +114,7 @@
 
 ## css・配る殻・外の口
 
-- [ ] `css/base.css` (1838)
+- [x] `css/base.css` (1838)：左の列の さがす・小さな暦の頭が無い札 `--fs-base` を読み、暦の頭は明朝・太字にならなかった（`--fs-md` に）
 - [ ] `css/components.css` (2093)
 - [ ] `css/screens.css` (7579)
 - [ ] `index.html` (180)
