@@ -537,7 +537,7 @@
     return taking;
   }
 
-  /** 書く紙が開いているあいだは当てない（段10）。閉じたころにもう一度。 */
+  /** 書く紙が開いているあいだは当てない。閉じたころにもう一度。 */
   function busy() {
     if (!(KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen() > 0)) return false;
     clearTimeout(retryTimer);

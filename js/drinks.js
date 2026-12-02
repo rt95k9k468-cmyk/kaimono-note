@@ -159,7 +159,7 @@
   function parseOne(raw) {
     const text = String(raw || "").trim();
     if (!text) return null;
-    /* 全角・半角カナ・ℓ を一つの形に（NFKC）。前は全角の数字だけを直していて、「500ML」「５００ｍＬ」の量が読めなかった。 */
+    /* 全角・半角カナ・ℓ を一つの形に（NFKC）。全角の数字だけ直すと「500ML」「５００ｍＬ」の量が読めない。 */
     const t = text.normalize("NFKC");
 
     // 飲んでいない、と書いてあるなら、何も作りません。ノンアルは量が書いてあっても。

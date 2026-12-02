@@ -407,7 +407,7 @@
     const cs = Math.cos(a), sn = Math.sin(a), dx = p.x - c.x, dy = p.y - c.y;
     return { x: c.x + dx * cs + dy * sn, y: c.y - dx * sn + dy * cs };
   }
-  /* 向きごとの作り（2.0 の V7）。関節はどれもその向きの絵から読む。
+  /* 向きごとの作り。関節はどれもその向きの絵から読む。
      - 右（横）：両脚が同じ足の通り道を、腰のひねりを入れ替えながら歩く。
      - 右下・下：脚は**それぞれの列を離れない**（腰を入れ替えない）。足の通り道は自分の
        腰から。右下は前の脚・後ろの脚の足の位置を、腰からの差のまま二本で使う。下は
@@ -688,10 +688,10 @@
    *   today  … 今日を見ているか（人が立つのは今日だけ）
    *   open   … (todoId, 押した要素) 詳細の紙を開く
    *   markOf … (todo) 連れの丸に入れる絵（マスクの url()）。無ければ ""
-   *   decide … (todoId, "HH:MM") 空いた道の上で決めた時刻を付ける（段2）
-   *   unplan … (todoId) 連れを道の外で離した。日と時刻を外して長期タスクへ（段8）
-   *   tomorrow … { at: 分, title } 明日の最初の停留所（段6。今日だけ。無ければ null）
-   *   someday … 長期タスク（期限の近い順。段8の段B：道の外周のくぼみに浮かべる）
+   *   decide … (todoId, "HH:MM") 空いた道の上で決めた時刻を付ける
+   *   unplan … (todoId) 連れを道の外で離した。日と時刻を外して長期タスクへ
+   *   tomorrow … { at: 分, title } 明日の最初の停留所（今日だけ。無ければ null）
+   *   someday … 長期タスク（期限の近い順。道の外周のくぼみに浮かべる）
    */
   /* 道の端は**設定の一日（dayStart〜dayEnd）そのまま**。
      日によって道の長さと段の割りが変わると読めない。
@@ -834,7 +834,7 @@
         const sh = Math.max(0, up - it.atMin);
         if (sh) it = { ...it, atMin: it.atMin + sh, untilMin: it.untilMin + sh, planUntilMin: it.planUntilMin + sh };
         const d0 = g.dist(it.atMin);
-        /* 出る時刻（段7）。「前に30分」なら、停留所の手前30分に点線の区間。
+        /* 出る時刻。「前に30分」なら、停留所の手前30分に点線の区間。
            済ませたものには描きません（もう出ることはないので）。 */
         const lead = !closed(t) && Number(t.lead) > 0 ? Number(t.lead) : 0;
         const doneMin = doneMinOf(t, plan.day);
@@ -909,9 +909,8 @@
       + (wake != null ? `<path class="road-slept" d="${g.path(g.d0, g.dist(wake))}"/>` : "")
       + (bed != null && bed > up && bed < g.end ? `<path class="road-slept" d="${g.path(g.dist(bed), g.total)}"/>` : "")
       + stopSvg + laterSvg
-      /* 停留所の上の目盛り（paint が引く）。道の目盛りは停留所の太い線の下に
-         隠れて、一日の半分ほどで物差しが消えていた。塗った上は白、まだの白い中は
-         塗りの色で。 */
+      /* 停留所の上の目盛り（paint が引く）。道の目盛りだけだと停留所の太い線の下に隠れて、
+         物差しが消える。塗った上は白、まだの白い中は塗りの色で。 */
       + `<g class="road-hours is-over"></g><g class="road-hours is-ink"></g>`
       + `<g class="road-steps">${stepSvg}</g><g class="road-steps is-stops"></g>`
       /* 道の上の時の数字は、足あとの丸薬よりも上に。停留所の上のぶんは
@@ -936,7 +935,7 @@
         ${today ? html`<p class="road-next"></p>` : ""}
       </div>
     `);
-    /* 長期タスク（段8の段B）。過ぎた日には出さない（置ける道が無い）。 */
+    /* 長期タスク。過ぎた日には出さない（置ける道が無い）。 */
     const someday = past ? [] : (o.someday || []).filter((t) => !closed(t) && !t.trace).map((t) => ({ t }));
     el.__road = { day: plan.day, g, today, past, stops, steps, loose, later, someday, beds, wake, woke, bed, tools,
                   tomorrow: today && o.tomorrow ? o.tomorrow : null,
@@ -1066,8 +1065,8 @@
     /* 過ぎた日は道を「これから」の薄い色のまま、停留所だけ塗る（道ぜんぶを塗ると、
        どこに何があったかが塗りに沈む）。 */
     const wentTo = st.past ? null : dNow;
-    /* null を数と比べない：早起きの日は道の始まり（d0）が負になり、`null > d0` が真になって
-       過ぎた日・先の日にも頭の短い「歩いたぶん」が描かれていた。 */
+    /* null を数と比べない：早起きの日は道の始まり（d0）が負になり、
+       `null > d0` が真になって過ぎた日・先の日にも頭の短い「歩いたぶん」が描かれる。 */
     if (wentTo != null && wentTo > g.d0) went.setAttribute("d", g.path(g.d0, wentTo));
     else went.removeAttribute("d");
     /* 道の上の時の数字：歩いたぶんの上は白、これからの薄い道の上は塗りの色。 */
@@ -1082,8 +1081,8 @@
         Math.hypot(Number(c.dataset.cx) - p.x, Number(c.dataset.cy) - p.y) < 18));
     });
 
-    /* 押して決められる道（段2）。**これからの道だけ**——歩いたぶんに時刻を
-       付けても、過ぎた約束になるだけなので。過ぎた日には無し。 */
+    /* 押して決められる道。**これからの道だけ**——歩いたぶんに時刻を付けても、
+       過ぎた約束になるだけなので。過ぎた日には無し。 */
     const free = svg.querySelector(".road-free");
     const from = st.past ? null : dNow == null ? g.d0 : dNow;
     if (from != null && from < g.total) free.setAttribute("d", g.path(from, g.total));
@@ -1164,7 +1163,7 @@
 
     // ④ 札・連れ・いまの時刻
     el.querySelector(".road-marks").innerHTML = String(marks(st, nowMin, dNow));
-    /* 運んでいる最中に描き直したら、持ち上げた丸は薄いまま（段8）。 */
+    /* 運んでいる最中に描き直したら、持ち上げた丸は薄いまま。 */
     if (carry && carry.el === el && carry.sel) {
       const b = el.querySelector(carry.sel);
       if (b) b.classList.add("is-lifted");
@@ -1234,9 +1233,8 @@
           hi = a - GAP; lo = Math.max(occ.lo, hi - want);
         }
       }
-      /* 小数の誤差を許す。ちょうどの幅（want = min）で 229 − 40.1 を引くと
-         40.0999… になり、空いた通りでも「入らない」と言って札が消えていました
-         （六段にして座標が変わったとき、9:00 の札で出た）。 */
+      /* 小数の誤差を許す。ちょうどの幅（want = min）で 229 − 40.1 を引くと 40.0999… になり、
+         空いた通りでも「入らない」と言って札が消える。 */
       return hi - lo >= min - 1e-6 ? [lo, hi] : null;
     }
     /** 真ん中に置けるか（縮めない）。 */
@@ -1246,7 +1244,7 @@
     }
 
     /* 通りの外に置いたもの（道の端の時刻・人・人の頭の上の時刻）の箱
-       [左, 右, 上, 下]。くぼみの丸（段8の段B）がよける。 */
+       [左, 右, 上, 下]。くぼみの丸がよける。 */
     const keep = [];
     const EFS = 11 * fsK(); // CSS の .road-edge と同じ（11pt 未満にしない。N15）
 
@@ -1664,7 +1662,7 @@
         ties.map(([x1, y1, x2, y2]) => html`<line x1="${n1(x1)}" y1="${n1(y1)}" x2="${n1(x2)}" y2="${n1(y2)}"/>`)}</svg>`);
     }
 
-    /* 4. 長期タスク（段8の段B）。道の外周のくぼみに丸で浮かべる。札・人・道と
+    /* 4. 長期タスク。道の外周のくぼみに丸で浮かべる。札・人・道と
        重なる場所は使わない（札のほうが先。くぼみは空いたところだけ）。入りきら
        なければ最後の丸を「+n」にして、押すと長期タスクの欄へ送る。 */
     if (st.someday.length) {
@@ -1716,7 +1714,7 @@
     return html`${out}`;
   }
 
-  /* くぼみ（段8の段B）＝折り返しの外側の空き。右の折り返しは (0,1)(2,3)(4,5) 段を
+  /* くぼみ＝折り返しの外側の空き。右の折り返しは (0,1)(2,3)(4,5) 段を
      つなぐので、右のくぼみは (1,2)(3,4) 段のあいだ、左は (0,1)(2,3)(4,5) 段のあいだ。
      右を先に、足りなければ左。一つに丸18が2列×3段。道に近い列から、上から順に。 */
   const HOLLOW_BEAD = 18;
@@ -1794,9 +1792,8 @@
     const cur = open.find((s) => s.len && nowMin >= s.at && nowMin < s.until);
     const next = open.find((s) => s.at > nowMin);
     const sep = html`<span class="road-sep" aria-hidden="true">·</span>`;
-    /* 出る時刻（段7）。まだ来ていないときだけ言い、「あと」もそこまでの空きに
-       します——空いているのは、出るまでなので。過ぎたら（向かっている途中）
-       言わず、「あと」は停留所まで。 */
+    /* 出る時刻。まだ来ていないときだけ言い、「あと」もそこまでの空きにする——空いているのは、
+       出るまでなので。過ぎたら（向かっている途中）言わず、「あと」は停留所まで。 */
     const leave = next && next.lead && next.at - next.lead > nowMin ? next.at - next.lead : null;
     const nextTxt = next
       ? html`次は <b>${clock(next.at)} ${next.t.title}</b>${leave != null
@@ -1809,7 +1806,7 @@
       const left = (leave != null ? leave : next.at) - nowMin;
       return html`${nextTxt}${sep}${left > 0 ? `あと${KN.plan.humanSpan(left)}` : "いまから"}`;
     }
-    /* 今日の決まった予定が済んだら、明日の最初の停留所を一つだけ（段6）。
+    /* 今日の決まった予定が済んだら、明日の最初の停留所を一つだけ。
        見通しを言うだけで、明日の数や量は言いません。無ければ何も足さない。 */
     if (nowMin < st.g.end) {
       const tm = st.tomorrow;
@@ -1819,7 +1816,7 @@
     return "";
   }
 
-  /* ---------------- 道の上で決める（段2） ----------------
+  /* ---------------- 道の上で決める ----------------
 
      空いた道を押すと、その時刻（15分きざみ）と前後の空きを出し、「時刻を
      決めていないもの」から一つ選べば、その時刻が付いて停留所になります。
@@ -1895,7 +1892,7 @@
     const cands = st.loose.concat(st.later);
     const rows = cands.map((c) => {
       const m = st.markOf ? st.markOf(c.t) : "";
-      /* 決めた長さが無ければ、くり返しの用事のいつもの長さ（段4）。空きに入るかを
+      /* 決めた長さが無ければ、くり返しの用事のいつもの長さ。空きに入るかを
          見るための目安で、道には描きません。 */
       const own = Number(c.t.minutes) > 0 ? 0 : KN.store.usualMinutes(c.t);
       const len = Number(c.t.minutes) > 0 ? KN.plan.humanSpan(Number(c.t.minutes))
@@ -2253,7 +2250,7 @@
     d.o.decide(d.id, KN.plan.toTime(d.at));
   }
 
-  /* ---------------- 連れ→停留所（V8） ----------------
+  /* ---------------- 連れ→停留所 ----------------
 
      時刻を決めた瞬間、人の後ろの連れ（くぼみの長期タスクも）が道の上の停留所の位置へ
      飛び、停留所の丸い頭になって、そこから終わりまで伸びる。時刻を外せば逆（停留所が頭へ

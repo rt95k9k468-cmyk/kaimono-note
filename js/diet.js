@@ -242,7 +242,7 @@
     };
   }
 
-  /* H1 見通し（docs/health.md「見通し」）：weightSummary の傾きを平均の日からそのまま延ばすだけ。
+  /* 見通し（docs/health.md「見通し」）：weightSummary の傾きを平均の日からそのまま延ばすだけ。
      直近21日に量った日が8日未満・傾きが 0.05kg/週 未満・目標から離れる向きなら null（何も言わない）。 */
   const OUTLOOK_MIN_DAYS = 8, OUTLOOK_MIN_SLOPE = 0.05, OUTLOOK_MAX = 365;
   function outlook(sum, endDay) {
