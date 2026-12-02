@@ -490,7 +490,7 @@
   };
 
   /* 元から外した過去のやること（印）が記録へ戻るまでは、取り込み・取り消しをしない
-     （gid の重複も束も見落とすので。R26 の罠c）。 */
+     （gid の重複も束も見落とす罠）。 */
   async function pastReady() {
     if (!KN.store.todoOut().length) return true;
     if (KN.todoPast) await KN.todoPast.ready().catch(() => {});

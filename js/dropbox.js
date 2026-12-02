@@ -35,7 +35,7 @@
   const LATEST = "/kurashi-latest.json";
   const DAILY_DIR = "/daily";
   const DAILY_RE = /^kurashi-(\d{4}-\d{2}-\d{2})\.json$/;
-  /* ノートの画像（段5。docs/image-design.md）。一枚ずつ一度だけ、上書きしない形で。 */
+  /* ノートの画像（docs/image-design.md）。一枚ずつ一度だけ、上書きしない形で。 */
   const IMG_DIR = "/images";
   const IMG_RE = /^([0-9a-f]{16})\.jpg$/;
   /* ノートのファイル（PDF。note-file.js）。名前＝中身なので、同じく上書きしない形で。 */
@@ -439,7 +439,7 @@
 
   /* 同じ端末のほかの窓（タブ二つ）が先に送ると、進んだ版はその窓と置き場にだけあり、この窓の記憶は古い。
      断られたら降りる前に置き場を読み直し、ほかの窓が進めた版ならそれを覚え直す。ノートだけ直した日は
-     記録の読み直し（app.js の storage）が起きないので、ここで拾う（P6d。tests/desk-windows.js）。 */
+     記録の読み直し（app.js の storage）が起きないので、ここで拾う（tests/desk-windows.js）。 */
   function siblingRev(tried) {
     const v = read();
     if (v.sender !== true || !v.latestRev || v.latestRev === tried) return null;
@@ -606,7 +606,7 @@
     return out;
   }
 
-  /** 控えの中身（字）。上の二つの形の名前だけ読む。三つめの形 `images/<id>.jpg`（段5）と
+  /** 控えの中身（字）。上の二つの形の名前だけ読む。三つめの形 `images/<id>.jpg` と
       四つめの `files/<id>`（ノートのファイル）は中身を ArrayBuffer で。PDF の字 `files/<id>.txt` は字。 */
   async function download(path) {
     const p = String(path || "");
@@ -648,7 +648,7 @@
       .sort((a, b) => ((a.time || "99") < (b.time || "99") ? -1 : (a.time || "99") > (b.time || "99") ? 1 : 0))
       .map((t) => ({ time: t.time || "", name: t.title, side: t.side === "work" ? "work" : "life", ...ref(t) }));
     const marked = todos.filter((t) => t.kind !== "event" && !t.done && store.inWeek(t, day));
-    /* PC から戻す道（段4の②）の宛先。marks は名前のまま（小窓が読む）、todo に id と見た日。
+    /* PC から戻す道の宛先。marks は名前のまま（小窓が読む）、todo に id と見た日。
        later は今週の外のやること（棚の無いもの・くり返さないもの・日の早い順に 20 件まで）。 */
     const later = todos.filter((t) => t.kind !== "event" && !t.done && !t.repeat && !t.shelf && !store.inWeek(t, day))
       .sort((a, b) => ((a.due || "~") < (b.due || "~") ? -1 : (a.due || "~") > (b.due || "~") ? 1 : (a.order || 0) - (b.order || 0)))
@@ -689,7 +689,7 @@
   /* ---- 職場の「足すだけ」受け箱 inbox/（docs/todo-items.md 段4の③）----
      PC が＋の一行を一件ずつ置き（inboxPut・mode "add"）、控えを送る端末（iPhone）が開いたとき取り込んで消す。
      取り込みは週の面の一行と同じ読み（weekAdd）で、仕事の用事として。PC は iPhone の記録を消せない。
-     命令（段4の②）は op-<時刻>-<乱数>.json——古い版は名前の型が違うので触らない（読まずに消さない）。 */
+     命令は op-<時刻>-<乱数>.json——古い版は名前の型が違うので触らない（読まずに消さない）。 */
   const INBOX = "/inbox";
   const INBOX_RE = /^\d{13}-[0-9a-f]{6}\.json$/;
   const OP_RE = /^op-\d{13}-[0-9a-f]{6}\.json$/;
@@ -788,7 +788,7 @@
     return n;
   }
 
-  /* PC で見る（段4の④）。iPhone が書いた glance.json を読むだけ（書かない・消さない）。
+  /* PC で見る。iPhone が書いた glance.json を読むだけ（書かない・消さない）。
      受け箱へ置く端末（inboxPost 入）だけが読み、読めなければ null（黙る）。 */
   let seen = null, seenAt = 0;
   async function glanceRead(force) {
