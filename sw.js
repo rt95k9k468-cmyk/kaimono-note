@@ -5,7 +5,7 @@
 const VERSION = "v1.0.0";
 const CACHE = `kaimono-note-${VERSION}`;
 /* 季節の絵の置き場（版をまたいで残す。下の fetch）。絵を同じ名前のまま描き直したら名前の数を上げる——
-   activate が前の置き場を丸ごと消し、端末は見たときに新しい絵を取り直す（v2：空と写真の画質を上げた 2026-10-08）。 */
+   activate が前の置き場を丸ごと消し、端末は見たときに新しい絵を取り直す（v2：空と写真の画質を上げた）。 */
 const SEASON_CACHE = "kurashi-season-v2";
 
 const ASSETS = [
@@ -204,9 +204,9 @@ self.addEventListener("fetch", (event) => {
 
   // Navigations: network first so a deploy is picked up, cache as fallback.
   /* 「index.html」として控えるのは、**アプリの入口を開いたときだけ**。
-     前はどのページを開いても控えていたので、tools/ の道具や受け渡しの
-     ページ（tools/calendar.html）を一度開くと、それがアプリの入口として
-     残り、電波の無いところで開いたときにアプリのかわりに出るところでした。
+     どのページを開いても控えると、tools/ の道具や受け渡しのページ（tools/calendar.html）
+     を一度開いただけで、それがアプリの入口として残り、
+     電波の無いところで開いたときにアプリのかわりに出る。
      入口以外は、ネットから取れなければそのページの控え（無ければ無し）。 */
   if (req.mode === "navigate") {
     const last = url.pathname.split("/").pop();
@@ -268,7 +268,7 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-/* 控えの入口を差し替えるのは、その入口が読む css・js が全部この控えに揃ってから（roadmap-seamless の3節の2）。
+/* 控えの入口を差し替えるのは、その入口が読む css・js が全部この控えに揃ってから。
    揃わないうちは前の入口のまま——電波の無いときに、半分しか無い版で開かないように。足りないものはここで取る。 */
 async function keepShell(res) {
   const html = await res.clone().text();
@@ -350,7 +350,7 @@ function bellMark(db, rows, now) {
   });
 }
 
-/** いまの押しで出すもの。{ title, body, renotify, ids }（ids は押したときに開く用事、R3） */
+/** いまの押しで出すもの。{ title, body, renotify, ids }（ids は押したときに開く用事） */
 async function bellNotice(now) {
   const plain = { title: "やることの時刻です", body: "", renotify: true, ids: [] };
   let db;
@@ -408,7 +408,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   const screen = data.screen || "todo";
-  /* 時刻の通知は、その時刻の用事の id を持っています（R3）。`#due=` で開くと
+  /* 時刻の通知は、その時刻の用事の id を持っています。`#due=` で開くと
      app.js が js/due-sheet.js の紙を出します。id が無い（写しに見つからなかった）
      時刻の通知も、控えは置く——アプリの側で、いま時刻の来た用事を探す。 */
   const due = Array.isArray(data.due) ? data.due.filter((x) => typeof x === "string" && x) : [];

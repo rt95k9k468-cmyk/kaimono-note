@@ -2089,16 +2089,16 @@
     return p;
   }
 
-  /* ---------------- 日付と時刻の欄（U8） ----------------
+  /* ---------------- 日付と時刻の欄 ----------------
 
-     端末の日付欄・時刻欄はやめた（iPhone で `showPicker()` に応えず、手で開くと画面が上へずれた）。
+     端末の日付欄・時刻欄は使わない（iPhone で `showPicker()` に応えず、手で開くと画面が上へずれる）。
      書き方は `<input type="hidden" class="input js-…" data-when="day|far|time" value="…">` のまま置いて、
      組んだあとに `whenFields(root)` を呼ぶ。見えるのは `.input` の形のボタンで、押すと
        day … 暦の小窓（popCalendar）／far … 年月日のドラム（popDate。目標日のような遠い日）／time … 車輪（popTime）。
      **値は隠した <input> に持つ**：紙を閉じたときの書きかけの保存（makeGuard）は欄の value しか見ないので、
-     JS の変数に持つと日や時刻だけ変えて閉じた分が黙って落ちる（roadmap-unify の 3節）。選んだら value を書いて
-     `input`・`change` を投げる——今までの `addEventListener("change")` も `.value` もそのまま動く。
-     `data-clear` があれば小窓に「なし」（空へ戻す口。端末の欄にはあった）。 */
+     JS の変数に持つと日や時刻だけ変えて閉じた分が黙って落ちる。選んだら value を書いて
+     `input`・`change` を投げる——`addEventListener("change")` も `.value` もそのまま動く。
+     `data-clear` があれば小窓に「なし」（空へ戻す口）。 */
   const WHEN_EMPTY = { day: "--/--/--", far: "--/--/--", time: "--:--" };
   function whenText(kind, v) {
     const U = KN.util;
@@ -2226,7 +2226,7 @@
     toasts.forEach((t) => { if (acts.length || !t.acts) t.drop(); });
     const duration = until ? TOAST_UNTIL_MS : long ? TOAST_LONG_MS : acts.length ? TOAST_ACT_MS : TOAST_MS;
     /* 紙・小窓が開いているあいだは画面の上に（下だと紙の中身・小窓の下の段に乗る）。手順の小窓（.is-subs）は除く——
-       済ませたあとの「時刻・元に戻す」は下に出してほしい（12月1日、利用者）。 */
+       済ませたあとの「時刻・元に戻す」は下に出す。 */
     root.classList.toggle("is-top", !!document.querySelector("#sheet-root .sheet.is-open, .note-pop:not(.is-subs)"));
 
     const el = node(html`
@@ -2439,11 +2439,10 @@
          an empty value, not an absent one, so `var(--cat, var(--c-primary))`
          would substitute nothing and the selected 「すべて」 chip would lose
          its green rather than fall back to it. */
-      /* **絵文字はやめました**（「アプリ内UIに絵文字を使わない」——最優先の
-         約束事）。かわりに置くのは**カテゴリ色の丸**です。色はこの画面で
-         すでに「どの棚か」を言っているもの（行の丸・暦の丸・丸薬と同じ）
-         なので、同じ言葉を札でも一度使うだけで済みます。
-         保存済みの `emoji` 欄は**消していません**——描くのをやめただけです。 */
+      /* **絵文字は使わない**（「アプリ内UIに絵文字を使わない」——最優先の約束事）。
+         かわりに置くのは**カテゴリ色の丸**。色はこの画面ですでに「どの棚か」
+         を言っているもの（行の丸・暦の丸・丸薬と同じ）なので、同じ言葉を札でも一度使うだけで済む。
+         保存済みの `emoji` 欄は**消さない**——描かないだけ。 */
       const el = node(html`
         <button type="button" class="chip" data-id="${c.id}"
                 aria-pressed="${String(c.id === activeId)}"
@@ -2551,9 +2550,8 @@
     function grid(items) {
       const g = node(html`<div class="icon-grid"></div>`);
 
-      /* 絵が557個だったころは、全部いちどに組んで差し込んでも 70ms でした。
-         857個になると DOM が 8,000 節点・HTML が 700KB を超えて、実機では
-         シートが開く手が止まります。
+      /* 絵が多い（857個・DOM 8,000 節点）と、
+         全部いちどに組んで差し込むと実機ではシートが開く手が止まる。
 
          そこで最初の一掴みだけを同期で入れ、残りはフレームごとに継ぎ足します。
          総量は同じでも、一フレームに載る仕事が減るので、開く動作は止まりません。
@@ -2962,7 +2960,7 @@
       setQuery(KN.util.foldKana(els.search.value));
       onChange();
       paint();
-      /* ほかの場所にもあれば、窓の下に一行（R8・js/search-all.js）。
+      /* ほかの場所にもあれば、窓の下に一行（js/search-all.js）。
          タブの中の絞り込みは、上の三行のまま。 */
       if (KN.searchAll) KN.searchAll.hint(els);
     });
