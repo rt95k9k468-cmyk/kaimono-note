@@ -2728,7 +2728,7 @@
         });
         cands.append(b);
       });
-      cands.scrollLeft = 0;
+      cands.scrollLeft = 0; cands.scrollTop = 0;
     };
     /* 欄を見えるところへ上げるのは、前からある nudgeIntoView（打つ欄なら何でも）。
        ここでは、キーボードで紙が縮んだぶんを底の余白に残すだけ——しまったときに
