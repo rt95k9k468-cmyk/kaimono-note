@@ -92,7 +92,7 @@
 - [ ] `js/screen-prices.js` (464)
 - [ ] `js/screen-notes.js` (3155)
 - [ ] `js/yearbook.js` (168)
-- [ ] `js/screen-settings.js` (938)
+- [x] `js/screen-settings.js` (938) — 二面で読み直して右の一枚へ戻ると、左の入口に印が無かった（goTo が mark を呼ばない）。二面の根っこの「もどる」は下へ
 - [ ] `js/settings-look.js` (540)
 - [ ] `js/settings-todo.js` (424)
 - [ ] `js/settings-list.js` (334)
@@ -167,9 +167,12 @@
   live-idb の boot が `keepIfFuller` の控えを頼むより先に chain に入ると、takeNow は checking（＝liveIdb.ready）を待ち、
   boot はその後ろの控えを待つ——控えも写しも止まる。ノートの初回の同期は通信のあとなので、まず来ない。
 - **backup.js の使われていない外への口**：`clear`（控えを全部捨てる。呼び元なし）・`maybeDaily`・`exportDue`・`moved`・`SNAP_KEY`・
-  `KEEP`（「設定画面が見ている」はもう違う）・`EVERY_MS`・`BUDGET_IDB_MAX`・`maybeEvery`・`offDeviceAt`。外すなら戻せない `clear` から。
+  `KEEP`（「設定画面が見ている」はもう違う）・`EVERY_MS`・`BUDGET_IDB_MAX`・`maybeEvery`（`offDeviceAt` は設定の控えの一行が使う）。外すなら戻せない `clear` から。
 - **notes-sync.js：同じ id の .md が二つあると、全部を見直すたびに元が二つの間を行き来し、古いほうの字で手元を戻す**。
   覚えたファイルは rev が同じなら取らないので、「同じ id は一つめだけ」に入らず、写しのほうが R になる。手元が元のままなら
   `b.x === lx` で写しの字を取り（前の版も残さない）、元を写しへ移す。次に全部を見直す回（開くたび）は逆へ。
   できるのは Dropbox の「競合コピー」・手で複製・元の無い二台がほぼ同時に足したとき（二つめが `<題> <id全部>.md`）。
   直すなら、元のファイル（`b.fid`）が無くなっていないあいだは、ほかの fid の同じ id を取らない（元も移さない）。
+- **screen-settings.js：二面（1024px〜）で、左の根っこの「もどる」は右の一枚をめくる**（`back()` は上の一枚から）。左端から引くと、
+  右が一枚なら画面ごと戻る（docs/settings.md の意7c）——押すのと引くのとで違う。直すなら根っこの「もどる」は二面で `backScreen`。
+  ただ右に押しのけた紙（書きかけ）が居るときは、その閉じかた（`tryClose`）を先に通す。どちらにするかは利用者が決める。

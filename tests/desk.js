@@ -383,6 +383,10 @@ const { open, checker, pen } = require("./lib");
   await page.setViewportSize({ width: 1100, height: 800 });
   await wait(500);
   t.check("設定：1280px より狭い desk も二面・まとめない", await page.evaluate(() => !document.querySelector("#screen-settings .is-duo") && document.querySelector("#screen-settings.is-two")));
+  /* 読み直しのあと同じ奥へ（goTo）も、左の入口に印（前は次に store が動くまで無かった）。 */
+  const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "device", top: 0 }]);
+    const L = document.querySelectorAll("#screen-settings .set-layer"); return { n: L.length, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page || null }; });
+  t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 2 && placed.on === "device", JSON.stringify(placed));
 
   /* P2：1280px より狭い desk でも、ホームは札（前は左の木と同じ木を二度出していた）。列を畳むと木のホームへ。 */
   await page.click(".tab-notes");
