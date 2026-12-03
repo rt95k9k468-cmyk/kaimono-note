@@ -23,8 +23,8 @@ const hits = (re) => src.flatMap(([f, s]) => s.split("\n").filter((l) => re.test
 const RM = /store\.remove(Entry|Weight|Meal|Drink|Urge)\(/;
 const calls = hits(RM);
 const loose = calls.filter((l) => !/KN\.ui\.delMenu\(/.test(l));
-/* 積み上げの紙（removeEntry）は2026年10月12日に外した。残るのはダイエットの四つ。 */
-t.check("一件の記録の remove* は ⋯ の delMenu から", calls.length >= 4 && !loose.length, loose.join(" / ") || String(calls.length));
+/* 積み上げの紙（removeEntry）は2026年10月12日に、食事の紙（removeMeal）も外した。残るのはダイエットの三つ。 */
+t.check("一件の記録の remove* は ⋯ の delMenu から", calls.length >= 3 && !loose.length, loose.join(" / ") || String(calls.length));
 
 const ps = read("product-sheet.js");
 t.check("価格の一件も ⋯ の delMenu から", /KN\.ui\.delMenu\(removePrice,/.test(ps));
