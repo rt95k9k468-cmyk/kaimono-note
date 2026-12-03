@@ -148,7 +148,7 @@
 - [x] **backup.js：理屈の上だけの止まり**。PINNED でない `now: true`（notes-sync「ノートを合わせる前」）が、開いた直後に
   live-idb の boot が `keepIfFuller` の控えを頼むより先に chain に入ると、takeNow は checking（＝liveIdb.ready）を待ち、
   boot はその後ろの控えを待つ——控えも写しも止まる。間引く控えは checking を鎖の外（take の門）で待つ（直した）。
-- **backup.js の使われていない外への口**：`clear`（控えを全部捨てる。呼び元なし）・`maybeDaily`・`exportDue`・`moved`・`SNAP_KEY`・
+- [x] **backup.js の使われていない外への口**（`clear` だけ外した。ほかは害が無く、`BUDGET_IDB_MAX` は tests/backup-budget.js が使う）：`clear`（控えを全部捨てる。呼び元なし）・`maybeDaily`・`exportDue`・`moved`・`SNAP_KEY`・
   `KEEP`（「設定画面が見ている」はもう違う）・`EVERY_MS`・`BUDGET_IDB_MAX`・`maybeEvery`（`offDeviceAt` は設定の控えの一行が使う）。外すなら戻せない `clear` から。
 - [x] **notes-sync.js：同じ id の .md が二つあると、元が二つの間を行き来し、古いほうの字で手元を戻す**——元のファイルが
   あるうちは、ほかの fid の同じ id を取らない（直した）。残る端：差分の回で元だけが消えると、写しを見る前に「無くなった」

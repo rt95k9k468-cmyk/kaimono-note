@@ -813,19 +813,6 @@
     return record || notes ? { record, notes } : null;
   }
 
-  /** 控えを全部捨てます（どこからも呼んでいません。戻せません）。 */
-  async function clear() {
-    try { localStorage.removeItem(SNAP_KEY); } catch (err) { /* already gone */ }
-    if (where === "idb") {
-      await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
-        t.objectStore("snaps").clear();
-        t.objectStore("snapBodies").clear();
-      });
-    }
-    heads = [];
-    lastPayload = null;
-  }
-
   /* ---------------- off-device export nudge ---------------- */
 
   function lastExportAt() {
@@ -926,7 +913,7 @@
   KN.backup = {
     SNAP_KEY, KEEP, EVERY_MS, FINE_DAYS, KEEP_DAYS, BUDGET, BUDGET_IDB, BUDGET_IDB_MAX, budgetIdb,
     snapshot, take, makeRoom, usage,
-    maybeDaily, maybeHourly, maybeEvery, prune, list, restore, clear,
+    maybeDaily, maybeHourly, maybeEvery, prune, list, restore,
     lastExportAt, markExported, exportDue, offDeviceAt, offDeviceStale, worthKeeping,
     init,
     // 置き場が決まったら果たされる約束と、いまの置き場（"idb" / "ls"）。
