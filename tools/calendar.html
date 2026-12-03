@@ -20,12 +20,12 @@
 <style>
   :root {
     --bg: #f0eff3; --card: #ffffff; --text: #1d1d22; --text-2: #5d5d66; --line: #e4e4e8;
-    --primary: #c4533f; --primary-text: #ffffff; --soft: #e9e8ee;
+    --primary: #c4533f; --primary-text: #ffffff;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #151518; --card: #1f1f24; --text: #f1f1f4; --text-2: #a9a9b3; --line: #2e2e36;
-            --primary: #e07a66; --primary-text: #1d1d22; --soft: #2a2a31; }
+            --primary: #e07a66; --primary-text: #1d1d22; }
   }
   * { box-sizing: border-box; }
   body {
@@ -44,9 +44,7 @@
     font-size: 17px; font-weight: 700; text-decoration: none;
   }
   .btn-primary { background: var(--primary); color: var(--primary-text); }
-  .btn-soft { background: var(--soft); color: var(--text); }
   .note { color: var(--text-2); font-size: 15px; margin: 0; }
-  .bad { color: var(--primary); font-weight: 700; }
 </style>
 </head>
 <body>

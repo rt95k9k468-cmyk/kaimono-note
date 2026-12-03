@@ -125,7 +125,7 @@
 - [x] `relay/embed.js` (32)：誤りなし
 - [x] `sync/room.mjs` (412)：誤りなし
 - [x] `sync/worker.mjs` (49)：誤りなし
-- [ ] `tools/calendar.html` (124)
+- [x] `tools/calendar.html` (124)：誤りなし（使われない `.btn-soft`・`.bad`・`--soft` を外した）
 - [ ] `tools/diary-import.html` (664)
 - [ ] `tools/season-art.js` (121)
 - [ ] `tools/css-unused.js` (135)
