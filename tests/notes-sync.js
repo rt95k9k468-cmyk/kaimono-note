@@ -290,6 +290,25 @@ const { open, checker } = require("./lib");
   await b.evaluate(() => KN.notesSync.now());
   t.check("変わっていなければ送らない（送り返し合わない）", uploads() === u0, `${uploads()} / ${u0}`);
 
+  /* ---------- 同じ id の .md が二つ（競合コピー・手で複製）：元があるうちは写しを取らない（元も移さない） ---------- */
+  {
+    const orig = fileOfId(ids.p);
+    const was = await a.evaluate((id) => KN.notes.get(id).body, ids.p);
+    const copyLow = orig.path.replace(/\.md$/, " (競合コピー).md").toLowerCase();
+    write(orig.path.replace(/\.md$/, " (競合コピー).md"), orig.text.replace(/\n*$/, "\n複製の古い字\n"));
+    await a.evaluate(() => KN.notesSync.now());
+    const kept = await a.evaluate((id) => KN.notes.get(id).body, ids.p);
+    await a.evaluate((id) => { KN.notes.begin(id); KN.notes.edit(id, { body: "元へ送る直し" }); KN.notes.end(id); }, ids.p);
+    await a.evaluate(() => KN.notesSync.now());
+    const now = [...files.values()].find((f) => f.id === orig.id), copy = files.get(copyLow);
+    t.check("同じ id の写しが来ても手元を戻さず、直しは元のファイルへ（写しには触れない）",
+      kept === was && now && now.text.includes("元へ送る直し") && copy && !copy.text.includes("元へ送る直し"),
+      JSON.stringify([kept, now && now.path, copy && copy.text.slice(-30)]));
+    files.delete(copyLow); log.push(copyLow);
+    await a.evaluate(() => KN.notesSync.now());
+    await b.evaluate(() => KN.notesSync.now());
+  }
+
   /* ---------- ファイル（PDF）：中身を先に files/ へ、ほかの端末は開いたときに取る ---------- */
   const pdf = await a.evaluate(async () => {
     const u = new TextEncoder().encode("%PDF-1.4\n%\u00e2\u00e3\n試験の中身\n%%EOF\n");

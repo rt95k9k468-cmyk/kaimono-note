@@ -476,6 +476,12 @@
       if (!x || x.rev !== e.rev) return null;
       try { return parse(fileOf(x.note), e.server_modified); } catch (_) { return null; }
     };
+    /* 元のファイル（b.fid）が向こうから無くなった。全部を見たか、消えた道に入っているときだけ言える。 */
+    const fileGone = (b) => {
+      if (seen.has(b.fid)) return false;
+      const p = String(b.path || "").toLowerCase();
+      return listed.whole || listed.gone.some((g) => p === g || p.startsWith(`${g}/`));
+    };
     const remote = new Map();
     let missed = 0;
     /* はじめて来たノート（手元にも元にも無い）は、取りながら書く——途中で閉じても、次はその続きから。
@@ -503,6 +509,9 @@
         if (!n) return;                                  // 読まず・消さず・上書きせず
         const had = remote.get(n.id);
         const b = bases.get(n.id);
+        /* 元のファイルがあるうちは、ほかのファイルの同じ id（競合コピー・手で複製）を取らない——取ると元が写しへ移り、
+           全部を見直す回ごとに二つの間を行き来して、古いほうの字で手元を戻す。 */
+        if (b && b.fid && b.fid !== e.id && !fileGone(b)) return;
         if (had && !(b && b.fid === e.id)) return;       // 同じ id の写し（外で複製したもの）は一つめだけ
         remote.set(n.id, { e, n });
         if (!had && !bases.has(n.id)) fresh.push({ e, n });
@@ -514,9 +523,7 @@
     /* ---- 無くなったもの ---- */
     const gone = new Set();
     bases.forEach((b) => {
-      if (!b.fid || seen.has(b.fid) || remote.has(b.id)) return;
-      const p = String(b.path || "").toLowerCase();
-      if (listed.whole || listed.gone.some((g) => p === g || p.startsWith(`${g}/`))) gone.add(b.id);
+      if (b.fid && !remote.has(b.id) && fileGone(b)) gone.add(b.id);
     });
 
     const local = new Map();
