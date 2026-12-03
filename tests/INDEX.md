@@ -139,7 +139,7 @@
 | `note-typing.js` | ノートで打つあいだ（docs/notes.md の「打つあいだの送り・太字」）。 |
 | `fit-fields.js` | 伸びる欄を CSS で（2026年10月9日、docs/roadmap-3.1.md の S2）。 |
 | `diary-out.js` | 日記の本文を記録から外す（2b、2026年10月4日、docs/storage.md の「段2の案」）。 |
-| `road-wake.js` | 一日の道の10月2日の手直し（docs/todo-timeline.md）。 |
+| `road-wake.js` | 一日の道の手直し・起床（docs/todo-timeline.md）。 |
 | `reactions.js` | 反応を足す（docs/motion.md の「反応を足す」・2026年10月8日）。 |
 | `heavy-pace.js` | 大きな記録での重さ（手で回す）。SWEEP=1 で押せるもの全部を一巡り。 |
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
