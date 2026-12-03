@@ -10,6 +10,8 @@
      （「削除前」がある）。
    - 使っているうちに元が消えた → 次の保存で元が戻り、開いた記録に "vanished"。
      そこで読み直し（引っぱって更新）をしても、空を読み込まない。
+   - 開いた記録を読み終える前の note()（start 前・starting）も残り、前の記録も消えない。
+   - 写しへ書いている最中に隠れても、次の一拍が時計を待たずに届く（隠れた窓の時計を止めて見る）。
    Dropbox への通信は全部止めてある。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/live-idb.js */
@@ -157,6 +159,81 @@ const KEY = "kaimono-note-v2";
   t.check("すべて削除では「大きく減る前」を取らない", (await reasons()).filter((r) => r === "大きく減る前").length === before7);
   const v7 = await copy();
   t.check("すべて削除は写しも空に", JSON.parse(v7.json).todos.length === 0);
+
+  /* 8. 開いた記録を読み終える前の note() も残り、前の記録も消えない（idle・starting の両方）。 */
+  const journalIdb = () => page.evaluate(() => KN.idb.run(["meta"], "readonly", (t) => {
+    const r = t.objectStore("meta").get("journal");
+    return () => (r.result ? r.result.v : []);
+  }));
+  const j8 = await journalIdb();
+  await page.context().addInitScript(() => {
+    if (!sessionStorage.getItem("__early")) return;
+    const K = (window.KN = window.KN || {});
+    let v;
+    Object.defineProperty(K, "liveIdb", {
+      configurable: true, enumerable: true,
+      get() { return v; },
+      set(x) {
+        v = x;
+        x.note({ kind: "early-idle" }, true);
+        for (const name of ["start", "ready"]) {
+          const f = x[name];
+          x[name] = function () {
+            const was = x.status().phase;
+            const r = f.apply(this, arguments);
+            if (was === "idle" && x.status().phase === "starting") x.note({ kind: "early-starting" }, true);
+            return r;
+          };
+        }
+      },
+    });
+  });
+  const t8 = new Date().toISOString();
+  await page.evaluate(() => sessionStorage.setItem("__early", "1"));
+  await page.reload();
+  await ready();
+  await page.evaluate(() => sessionStorage.removeItem("__early"));
+  await page.waitForFunction((T) => KN.liveIdb.journal().some((e) => e.kind === "open" && e.at > T), t8);
+  await page.waitForTimeout(300);
+  const mem8 = (await page.evaluate(() => KN.liveIdb.journal())).map((e) => e.kind);
+  const idb8 = await journalIdb();
+  const kept8 = new Set(idb8.map((e) => JSON.stringify(e)));
+  t.check("読み終える前の note() が記憶に残る", mem8.includes("early-idle") && mem8.includes("early-starting"), JSON.stringify(mem8));
+  t.check("読み終える前の note() が棚に残る", idb8.some((e) => e.kind === "early-idle") && idb8.some((e) => e.kind === "early-starting"), JSON.stringify(idb8.map((e) => e.kind)));
+  t.check("それまでの開いた記録も消えない", j8.length > 0 && j8.every((e) => kept8.has(JSON.stringify(e))), `${j8.length} → ${idb8.length}`);
+
+  /* 9. 写しへ書いている最中に隠れても、次の一拍は時計を待たずに届く（iPhone は隠れた窓の時計を止めうる）。 */
+  await page.evaluate(() => KN.liveIdb.flush());
+  await page.waitForTimeout(1100);
+  const r9 = await page.evaluate(async () => {
+    const realST = window.setTimeout;
+    const run = KN.idb.run;
+    KN.idb.run = (names, mode, fn, retried) => (mode === "readwrite"
+      ? new Promise((r) => realST(r, 300)).then(() => run(names, mode, fn, retried))
+      : run(names, mode, fn, retried));
+    KN.store.addTodo({ title: "隠れる前に書いているやること" });
+    KN.store.flush();
+    const writingA = !KN.liveIdb.status().waiting;
+    KN.store.addTodo({ title: "隠れる直前に足したやること" });
+    KN.store.flush();
+    const held = [];
+    window.setTimeout = (fn, ms, ...a) => { held.push([fn, ms, a]); return 0; };
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise((r) => realST(r, 1500));
+    const live = await run(["meta"], "readonly", (t) => {
+      const q = t.objectStore("meta").get("live");
+      return () => (q.result ? q.result.v : null);
+    });
+    window.setTimeout = realST;
+    delete document.visibilityState;
+    KN.idb.run = run;
+    held.forEach(([fn, ms, a]) => realST(fn, ms, ...a));
+    document.dispatchEvent(new Event("visibilitychange"));
+    return { writingA, got: !!(live && live.json.includes("隠れる直前に足したやること")) };
+  });
+  t.check("隠れる前の書き込みが走っていた", r9.writingA);
+  t.check("書いている最中に隠れても、次の一拍が時計を待たずに写しへ", r9.got);
 
   t.check("開いた記録をコピーの字にできる", (await page.evaluate(() => KN.liveIdb.journalText())).includes("\"kind\":\"open\""));
   t.check("エラーなし", errors.length === 0, errors.join("\n"));

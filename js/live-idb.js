@@ -53,6 +53,7 @@
   const now = () => new Date().toISOString();
   const say = (err) => String((err && err.message) || err);
   const version = () => (KN.errlog && KN.errlog.version) || "dev";
+  const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
   function valid(v) {
     return !!v && typeof v === "object" && typeof v.json === "string" && v.json.length > 1
@@ -96,7 +97,7 @@
     if (store.loadError()) throw new Error("記録が読めなかった日なので、写しには触れません");
     if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、大きな保存場所が使えません");
     const got = await read();
-    journal = got.journal;
+    journal = got.journal.concat(journal).slice(-JOURNAL_MAX);   // 読み終える前に来た note() は、前の記録のあとへ
     const v = valid(got.live) ? got.live : null;
     const entry = {
       at: now(), kind: "open", ver: version(),
@@ -162,7 +163,7 @@
   function afterWrite(json, seq) {
     pending = { seq, at: now(), json };
     if (phase !== "on") return;
-    pump(typeof document !== "undefined" && document.visibilityState === "hidden");
+    pump(hidden());
   }
 
   function pump(rush) {
@@ -178,11 +179,13 @@
     nextAt = Date.now() + GAP_MS;
     const p = pending;
     pending = null;
+    let ok = false;
     KN.idb.run(["meta"], "readwrite", (t) => {
       t.objectStore("meta").put({ k: LIVE, v: { seq: p.seq, at: p.at, json: p.json } });
     }).then(() => {
       last = { seq: p.seq, at: p.at };
       failed = false;
+      ok = true;
     }, (err) => {
       if (!pending) pending = p;
       nextAt = Date.now() + RETRY_MS;
@@ -190,7 +193,8 @@
       failed = true;
     }).then(() => {
       writing = false;
-      if (pending) pump();
+      /* 隠れたあとは次の一拍を時計に頼らない（iPhone は隠れた窓の時計を止めうる）。書けなかったときは待つ。 */
+      if (pending) pump(ok && hidden());
     });
   }
 
@@ -204,7 +208,8 @@
     const e = Object.assign({ at: now(), ver: version() }, entry);
     journal = journal.concat([e]).slice(-JOURNAL_MAX);
     if (!quiet && KN.errlog) KN.errlog.note("save", `${e.kind} ${e.seq != null ? "seq " + e.seq : ""}`.trim(), { file: "store.js" });
-    if (!KN.idb || !KN.idb.available() || phase === "off") return;
+    /* 読み終えるまで（on になるまで）は書かない——前の記録を潰す。boot が前の記録のあとへ足し、開いた一件と一緒に書く。 */
+    if (!KN.idb || !KN.idb.available() || phase !== "on") return;
     const list = journal;
     jChain = jChain.then(() => KN.idb.run(["meta"], "readwrite", (t) => {
       t.objectStore("meta").put({ k: JOURNAL, v: list });

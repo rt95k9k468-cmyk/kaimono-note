@@ -138,14 +138,8 @@
 
 - [x] **store.js `num(null)` が 0**——`cleanHealth` の kcal・`cleanMealAI` の cost は null を null のまま（直した。もう 0 の記録は移さない）。
 - [x] **store.js `setDayLog` が同じ日付の行を全部外す**——先の一つだけをその位置で差し替える（直した。後ろへ回すと「先の一つ」が入れ替わる）。
-- **live-idb.js `note()` が、開いた記録を読み終える前に来ると取りこぼす**（記録の中身ではなく、困ったときの記録だけ）。
-  - starting のあいだ：e を足しても boot の `journal = got.journal` が記憶から消し、IDB の `[e]` もあとの open の put（古い分＋open）が上書きする。
-  - start より前（idle）：`[e]` の put が boot の読みより先に走り、それまでの40件が消える。
-  - 来うるのは store の vanished・other・shrink・yield（backup の doubt は ready のあと）。どれも立ち上がりの数十ms では稀。
-  - 直すなら：phase が on になるまで IDB へ書かず、boot で `journal = got.journal.concat(journal).slice(-JOURNAL_MAX)`。
-- **live-idb.js：隠れたあと、書きかけの次の一拍が急がない**。隠れる瞬間に前の書き込みが走っていると `pump(true)` は素通りし、
-  終わったあとの `pump()` は GAP_MS（約1秒）待つ——iPhone は隠れた窓の setTimeout を止めうるので、最後の一拍が写しへ届くのは戻ってから。
-  元（localStorage）には入っているので、元と写しが同時に消えたときだけ効く。直すなら then の `pump(document.visibilityState === "hidden")`。
+- [x] **live-idb.js `note()` が、開いた記録を読み終える前に来ると取りこぼす**——on まで棚へ書かず、boot で前の記録のあとへ足す（直した）。
+- [x] **live-idb.js：隠れたあと、書きかけの次の一拍が急がない**——書き終えて隠れていれば次をすぐ（直した。書けなかったときは待つ）。
 - [x] **todo-past.js `settleWrites()` が、棚の読み直し（resync）の最中に呼ばれると頁ごと止まる**——読み直しの約束を待つ（直した）。
 - [x] **backup.js `restore` は、ノートを「復元前」の控えを取ったあとに読む**——取る前に読み、字を渡して合わせる（直した）。
 - **backup.js：人が押して変える前の控えのうち PINNED に無いもの**（取り込む前・取り消す前・束ねる前・リンク先を中へ移す前・
