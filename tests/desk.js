@@ -387,6 +387,10 @@ const { open, checker, pen } = require("./lib");
   const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "device", top: 0 }]);
     const L = document.querySelectorAll("#screen-settings .set-layer"); return { n: L.length, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page || null }; });
   t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 2 && placed.on === "device", JSON.stringify(placed));
+  /* 二面の左の「もどる」は画面ごと（右の「もどる」が一枚めくる。左端から引いて右が一枚のときと同じ）。 */
+  await page.locator("#screen-settings .set-layer:first-child .set-back").click();
+  await wait(600);
+  t.check("設定：二面の左の「もどる」は画面ごと戻る", await page.evaluate(() => KN.app.activeScreen() !== "settings"));
 
   /* P2：1280px より狭い desk でも、ホームは札（前は左の木と同じ木を二度出していた）。列を畳むと木のホームへ。 */
   await page.click(".tab-notes");

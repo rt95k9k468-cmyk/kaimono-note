@@ -120,7 +120,7 @@
     }
     /* 絵が読めない（一つにまとめた版は img/ を持たない）なら、空きごと外す。 */
     el.querySelectorAll(".set-art").forEach((im) => im.addEventListener("error", () => (im.parentNode.classList.contains("is-page") ? im.parentNode : im).remove(), { once: true }));
-    el.querySelector(".js-back").addEventListener("click", back);
+    el.querySelector(".js-back").addEventListener("click", () => (root2 && two() ? leave() : back()));
     L.scroll.addEventListener("scroll", () => paintNav(L), { passive: true });
     return L;
   }
@@ -258,6 +258,17 @@
     if (stack.length <= 1) { ahead = []; KN.app.backScreen(); return; }
     remember(L, stack[stack.length - 2]);
     popLayer(L);
+  }
+
+  /** 二面の根っこの「もどる」：画面ごと戻る（右の一枚は右の「もどる」がめくる。左端から引いて右が一枚のときと同じ）。
+      右に押しのけた紙が居れば、先にその閉じかた（書きかけは保存）を通し、閉じなければ出ない。 */
+  function leave() {
+    if (moving) return;
+    const L = top();
+    KN.motion.fire("nav");
+    if (L && L.handle) { L.handle.tryClose(); if (stack.includes(L)) return; }
+    ahead = [];
+    KN.app.backScreen();
   }
 
   function canForward() {
