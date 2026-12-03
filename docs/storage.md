@@ -26,7 +26,7 @@
   （暗号つき・未使用）は消した。設計（D7）は git の履歴にある。
   例外は3台の同期の部屋の中身だけ（部屋は作り直せる写しで、鍵を失っても記録は失わない。docs/sync.md）。
 
-## 守りの地図（P6a、2026年11月1日。置き場ごとに一行。戻り道の試験は右端）
+## 守りの地図（P6a。置き場ごとに一行。戻り道の試験は右端）
 
 暗号にしているものは無い（上の一行）。「鍵」は四つあり、どれも**中身を開く鍵ではない**：画面の鍵（`settings.lock` は
 番号を PBKDF2 で崩した形、Face ID は `kaimono-note-lock-dev`＝この端末だけ）は覆うだけ／Dropbox の鍵（`kaimono-note-dropbox`
@@ -152,7 +152,7 @@
 - 離れる瞬間の控えは「あとで返事が来る」ので、止められると残らないことがある。本体は
   `store.flush` がその場で書いているので、次に開いたときの控えが同じ中身を取る。
 
-## Dropbox へ送る（`js/dropbox.js`、2026年9月28日）
+## Dropbox へ送る（`js/dropbox.js`）
 
 端末をなくした・壊れた日のための、端末の外の控え。置き場は Dropbox だけで、
 **暗号にしない**（昔の日記の PDF も同じ Dropbox にそのまま置いている）。
@@ -392,7 +392,7 @@
 - g. 段2のあと、本文は写しと控え——**同じ大きな保存場所**——にしか無い。丸ごと失えば、
   残るのはファイルの書き出しだけ（永続の要求は `app.js` の `requestPersistentStorage`）。
 
-## 知らない欄（revert の保険、2026年10月22日）
+## 知らない欄（revert の保険）
 
 - 悪い版は revert で戻す。古い版が新しい版の記録を開いて保存しても、知らない欄を落とさない。
   `reconcile()` は元の一件を土台に知っている欄だけ正す（`keepUnknown`。読めない値を欄ごと落とす欄は drop に並べ、
@@ -449,7 +449,7 @@
     Google の取り込みの上限は外したあとの `liveChars()` のまま（過去の行は届くまで元にも入るが、上限の内）。
     試験 `tests/todo-out.js`（門）。「容量」は `tests/break.js` の9（書けない日・戻す・200万字を超える過去）。
 
-## 記録の写し（`js/live-idb.js`、2026年10月6日・二度目の消失のあと）
+## 記録の写し（`js/live-idb.js`・二度目の消失のあと）
 
 元（localStorage の一本）を書くたびに、**同じ文字列**を meta `live`（`{ seq, at, json }`）へ。
 二度目の消失（下の「記録が見当たらない日」）は控え（一時間おき）からしか戻せず、最大一時間
@@ -504,7 +504,7 @@
 試験の罠：元を直に書き換えて読み直すとき、**`lsSeq` を写しの番号より小さく書くと写しが勝つ**
 （日記の写しと同じ）。番号を消せば元が勝つ。
 
-## 立て直しの計画（2026年10月6日）
+## 立て直しの計画
 
 **見立て**：一度目はアプリの不具合（TDZ で読めず、空で書いた）。二度目は iPhone が localStorage
 だけを丸ごと落とした（記録も Dropbox の鍵も。IndexedDB は無事）。アプリに元を消すところは無い。
@@ -566,7 +566,7 @@ WebKit は localStorage と IndexedDB を別のファイルに持つので、片
   開いた記録に `doubt`。記録が見当たらない日（lost）は見ない。
 - **B5**：`tests/break.js`（壊し方を一本で。中身は tests/INDEX.md）。
 
-## 記録が見当たらない日（2026年10月6日）
+## 記録が見当たらない日
 
 **記録の写し（上）が入ってからは、写しの無い日（写しを入れる前に消えた・大きな保存場所が
 使えない）だけの退路。**
@@ -588,7 +588,7 @@ WebKit は localStorage と IndexedDB を別のファイルに持つので、片
   あれば写しから戻す（つなぎ直し不要）。`run` は戻し終わり（`recovered`）を待つ。
 - 試験：`tests/lost-record.js`。
 
-## 鳴らす役の写し（IndexedDB `kaimono-note-bell`、D1・2026年9月27日）
+## 鳴らす役の写し（IndexedDB `kaimono-note-bell`、D1）
 
 閉じていても鳴る通知（`js/bell.js`・`sw.js` の `push`。決めごとは docs/health.md）の
 ために、**もう一つ別の入れ物**を置いた。棚は二つ：
@@ -628,7 +628,7 @@ WebKit は localStorage と IndexedDB を別のファイルに持つので、片
   付けた名前は `HTMLAnchorElement.prototype.click` を包んで `a.download` から見る
   （`tests/diary-out.js`）。
 
-## 端末の外の控えの見張り（R25、2026年9月29日）
+## 端末の外の控えの見張り（R25）
 
 - `backup.offDeviceStale()` は読むだけ。外の控え＝手の書き出し（`lastExportAt`）と Dropbox の `lastAt` の新しいほう。
   14日を越えたか、Dropbox をつないでいて送れないまま3日で、歯車（`head.js` の `.js-settings.has-dot`）に点、
@@ -636,7 +636,7 @@ WebKit は localStorage と IndexedDB を別のファイルに持つので、片
   例外の例外が下の「週に一度の控え」。
 - 数える記録に daily の日・積み上げも入れる（どれか5件から。`backup.worthKeeping()`）。試験は `tests/offdevice-watch.js`。
 
-## 週に一度の控え（`settings-backup.js` の `nudge`、2026年10月8日）
+## 週に一度の控え（`settings-backup.js` の `nudge`）
 
 iCloud Drive に自動で置きたい、への答え。Web のアプリは iCloud へ黙って書けない（CloudKit JS は
 年会費と大工事なので選ばなかった）ので、**押すだけで共有シートが出るトースト**にした（X4 の
