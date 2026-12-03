@@ -619,6 +619,11 @@
     if (!found) throw new Error("その控えが見つかりません");
     const payload = await bodyOf(found);
     if (typeof payload !== "string") throw new Error("その控えの中身が読めません");
+    /* ノートも取る前に読む——「復元前」を足す間引きが戻す先を落とすと、あとでは読めない。 */
+    let notes = null;
+    if (found.nb != null && where === "idb" && !found.ls) {
+      notes = await readNotes(found.id).catch((err) => { console.error("read notes from snapshot", err); return false; });
+    }
     if ((await take("復元前")) === "failed" && !(opts && opts.force)) {
       const err = new Error("いまの状態を控えに残せませんでした");
       err.code = "keep-failed";
@@ -626,7 +631,7 @@
     }
     await store.importBackup(payload);
     await settleLost();
-    return found.nb != null ? { notes: await mergeNotes(at) } : {};
+    return found.nb != null ? { notes: notes === false ? "failed" : await mergeText(notes) } : {};
   }
 
   /**
@@ -637,9 +642,13 @@
     await ensure();
     const found = heads.find((s) => s.at === at && !s.ls);
     if (!found || found.nb == null || where !== "idb" || !KN.notes) return "none";
+    let text;
+    try { text = await readNotes(found.id); } catch (err) { console.error("read notes from snapshot", err); return "failed"; }
+    return mergeText(text);
+  }
+  async function mergeText(text) {
+    if (!KN.notes || typeof text !== "string") return "none";
     try {
-      const text = await readNotes(found.id);
-      if (typeof text !== "string") return "none";
       return (await KN.notes.merge(JSON.parse(text))) ? "merged" : "failed";
     } catch (err) {
       console.error("merge notes from snapshot", err);

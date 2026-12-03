@@ -170,6 +170,28 @@ async function restoreFromDropbox(page, rowText) {
     JSON.stringify(auto.back.counts) === JSON.stringify(auto.c1) && auto.back.gone && auto.back.memo === "一日目の本文。", JSON.stringify(auto.back));
   t.check("2 自動の控え：新しいほうの控えは残り、そこへやり直せる",
     auto.newerKept && auto.again.has && JSON.stringify(auto.again.counts) === JSON.stringify(auto.c2), JSON.stringify(auto.again));
+
+  /* 「復元前」を足す間引きが戻す先を落としても、ノートは合わせる（取る前に読む）。間引きは add を包んで作る。 */
+  const pruned = await A.page.evaluate(async () => {
+    const now = new Date().toISOString();
+    KN.notes.put({ ...KN.notes.draft(), id: "n-pruned", body: "間引かれる控えのノート", createdAt: now, updatedAt: now });
+    await KN.notes.flush();
+    await KN.backup.take("削除前");
+    const target = KN.backup.list()[0];
+    KN.store.addTodo({ title: "間引きの試験" });   // 「復元前」が同じ中身で省かれないように
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (v) {
+      if (this.name === "snaps" && v && v.reason === "復元前") {
+        this.transaction.objectStore("snapBodies").delete(target.id);
+        this.delete(target.id);
+      }
+      return add.apply(this, arguments);
+    };
+    try { return { nb: target.nb, got: await KN.backup.restore(target.at) }; }
+    finally { IDBObjectStore.prototype.add = add; }
+  });
+  t.check("2 戻す先が「復元前」の間引きで落ちても、ノートは合わせる",
+    pruned.nb > 0 && pruned.got && pruned.got.notes === "merged", JSON.stringify(pruned));
   t.check("エラーが出ていない（A・B）", !A.errors.length && !B.errors.length, A.errors.concat(B.errors).join(" | "));
   await A.browser.close();
   await B.browser.close();
