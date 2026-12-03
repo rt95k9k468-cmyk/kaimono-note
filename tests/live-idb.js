@@ -12,6 +12,7 @@
      そこで読み直し（引っぱって更新）をしても、空を読み込まない。
    - 開いた記録を読み終える前の note()（start 前・starting）も残り、前の記録も消えない。
    - 写しへ書いている最中に隠れても、次の一拍が時計を待たずに届く（隠れた窓の時計を止めて見る）。
+   - 間引く控え（now）が見比べより先に鎖へ入っても、写しの立ち上がりの控えと待ちあわない。
    Dropbox への通信は全部止めてある。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/live-idb.js */
@@ -236,6 +237,51 @@ const KEY = "kaimono-note-v2";
   t.check("書いている最中に隠れても、次の一拍が時計を待たずに写しへ", r9.got);
 
   t.check("開いた記録をコピーの字にできる", (await page.evaluate(() => KN.liveIdb.journalText())).includes("\"kind\":\"open\""));
+
+  /* 10. 間引く控え（now）が見比べより先に鎖へ入っても、写しの立ち上がりの控え（写しを置き換える前）と待ちあわない。 */
+  await page.goto(URL.replace("index.html", "manifest.webmanifest"));
+  await page.evaluate((K) => new Promise((res, rej) => {
+    const d = "2026-10-06";
+    const big = { schema: 2, lsSeq: 1, todos: Array.from({ length: 40 }, (_, i) => ({ id: "w" + i, title: "写しのやること" + i, due: d, done: false, archived: false, createdAt: d, order: i })) };
+    localStorage.setItem(K, JSON.stringify({ schema: 2, todos: [{ id: "w0", title: "元のやること", due: d, done: false, archived: false, createdAt: d, order: 0 }] }));
+    sessionStorage.setItem("__wait10", "1");
+    const q = indexedDB.open("kaimono-note");
+    q.onerror = () => rej(q.error);
+    q.onsuccess = () => {
+      const tx = q.result.transaction(["meta"], "readwrite");
+      tx.objectStore("meta").put({ k: "live", v: { seq: 1, at: new Date().toISOString(), json: JSON.stringify(big) } });
+      tx.oncomplete = () => { q.result.close(); res(); };
+      tx.onerror = () => rej(tx.error);
+    };
+  }), KEY);
+  await page.context().addInitScript(() => {
+    if (!sessionStorage.getItem("__wait10")) return;
+    sessionStorage.removeItem("__wait10");
+    const K = (window.KN = window.KN || {});
+    let v;
+    Object.defineProperty(K, "backup", {
+      configurable: true, enumerable: true,
+      get() { return v; },
+      set(x) {
+        v = x;
+        const init = x.init;
+        x.init = function () {
+          const r = init.apply(this, arguments);
+          window.__notesTake = "待ち";
+          x.take("ノートを合わせる前", { now: true }).then((s) => { window.__notesTake = s; }, () => { window.__notesTake = "err"; });
+          return r;
+        };
+      },
+    });
+  });
+  await page.goto(URL);
+  await page.waitForFunction(() => window.KN && KN.liveIdb && KN.backup);
+  const on10 = await page.waitForFunction(() => KN.liveIdb.status().phase === "on" && window.__notesTake !== "待ち", null, { timeout: 4000 })
+    .then(() => true, () => false);
+  const r10 = await page.evaluate(() => ({ phase: KN.liveIdb.status().phase, notes: window.__notesTake, reasons: KN.backup.list().map((s) => s.reason) }));
+  t.check("先に鎖へ入った控えと、写しの立ち上がりが待ちあわない", on10, JSON.stringify({ phase: r10.phase, notes: r10.notes }));
+  t.check("写しのほうが多い日は「写しを置き換える前」が取れる", r10.reasons.includes("写しを置き換える前"), JSON.stringify(r10.reasons.slice(-4)));
+
   t.check("エラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

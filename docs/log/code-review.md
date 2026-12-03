@@ -145,9 +145,9 @@
 - **backup.js：人が押して変える前の控えのうち PINNED に無いもの**（取り込む前・取り消す前・束ねる前・リンク先を中へ移す前・
   note-organize の guard・ノートを合わせる前）は、同じ一時間に次の控え（離れる前）が取れると一時間に一つの間引きで消える。
   `force` は「同じ中身でも取る」だけ。受け箱・部屋の取りこみ前は数が多いので外すとして、ほかを PINNED に足すかは利用者が決める。
-- **backup.js：理屈の上だけの止まり**。PINNED でない `now: true`（notes-sync「ノートを合わせる前」）が、開いた直後に
+- [x] **backup.js：理屈の上だけの止まり**。PINNED でない `now: true`（notes-sync「ノートを合わせる前」）が、開いた直後に
   live-idb の boot が `keepIfFuller` の控えを頼むより先に chain に入ると、takeNow は checking（＝liveIdb.ready）を待ち、
-  boot はその後ろの控えを待つ——控えも写しも止まる。ノートの初回の同期は通信のあとなので、まず来ない。
+  boot はその後ろの控えを待つ——控えも写しも止まる。間引く控えは checking を鎖の外（take の門）で待つ（直した）。
 - **backup.js の使われていない外への口**：`clear`（控えを全部捨てる。呼び元なし）・`maybeDaily`・`exportDue`・`moved`・`SNAP_KEY`・
   `KEEP`（「設定画面が見ている」はもう違う）・`EVERY_MS`・`BUDGET_IDB_MAX`・`maybeEvery`（`offDeviceAt` は設定の控えの一行が使う）。外すなら戻せない `clear` から。
 - [x] **notes-sync.js：同じ id の .md が二つあると、元が二つの間を行き来し、古いほうの字で手元を戻す**——元のファイルが

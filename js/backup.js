@@ -440,7 +440,10 @@
     if (!o.now && KN.diaryIdb) gates.push(KN.diaryIdb.ready());
     /* 元から外した過去のやること（印）が残っていれば、棚から戻るのを待つ（R26 の罠b）。 */
     if (!o.now && KN.todoPast && store.todoOut().length) gates.push(KN.todoPast.ready());
-    const gate = Promise.all(gates);
+    /* 間引く控えは、見比べ（checking）を鎖の外で待つ。鎖の中で待つと、写しの立ち上がりが
+       頼む控え（写しを置き換える前）が後ろに並び、互いを待ちあって止まる。 */
+    const gate = Promise.all(gates)
+      .then(() => (checking && !PINNED.has(reason) ? checking.catch(() => {}) : null));
     return gate.then(() => {
       const p = chain.then(() => takeNow(reason, o.state, o.force));
       chain = p.catch(() => {});
