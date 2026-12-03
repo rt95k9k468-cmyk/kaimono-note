@@ -1127,6 +1127,8 @@
       footer: histFoot(memo, node(html`<button class="btn btn-primary btn-block js-ok">閉じる</button>`)),
       onClose: close,
     });
+    /* 書く行のすぐ上（いちばん新しい行）が見える位置から始める。 */
+    { const pv = h.el.querySelector(".wr-prev"); if (pv) requestAnimationFrame(() => { pv.scrollTop = pv.scrollHeight; }); }
     /* 日記だけの鍵が閉じたら、この紙も閉じる（閉じれば残す）。 */
     if (KN.lock) unwatch = KN.lock.diarySheet(() => h.close());
     h.el.querySelector(".js-ok").addEventListener("click", () => {
@@ -1618,7 +1620,7 @@
     return foot;
   }
 
-  /** 書く紙の直前の行（構3・README 6.5）：頁と同じ組みを薄く、二つまで。押せない・読み上げない。
+  /** 書く紙の直前の行（構3・README 6.5）：頁と同じ組みを薄く、書く時刻までの全部（指で送って読める）。押せない。
       item … 直す一件（その前の行）。無ければ書く時刻まで（過ぎた日は頁の終わり）。鍵のあいだは組まない。 */
   function ghostRows(day, item) {
     if (diaryShut()) return "";
@@ -1628,14 +1630,14 @@
     let cut = list.length;
     if (item) cut = Math.max(0, list.findIndex((x) => x.post && x.post.start === item.start));
     else if (day === U.todayKey()) { const i = list.findIndex((x) => x.zone === "end" || x.kind === "sleep" || x.min > min); if (i >= 0) cut = i; }
-    const two = list.slice(Math.max(0, cut - 2), cut).map((x, i) => (i ? x : Object.assign({}, x, { showAt: true, brk: false })));
+    const two = list.slice(0, cut).map((x, i) => (i ? x : Object.assign({}, x, { showAt: true, brk: false })));
     if (!two.length) return "";
     const row = (x) => {
       if (!x.post) return pgFact(x);
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
       return html`<span class="arc-post pg-row is-folded ${good ? "is-good" : ""}"><span class="pg-at arc-post-at ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at || ""}</span><span class="arc-post-body"><span class="arc-post-text">${KN.diaryPosts.bare(p.text)}</span></span></span>`;
     };
-    return html`<div class="wr-prev" inert aria-hidden="true">${two.map(row)}</div>`;
+    return html`<div class="wr-prev" tabindex="-1">${two.map(row)}</div>`;
   }
 
   /**

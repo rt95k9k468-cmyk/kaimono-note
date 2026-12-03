@@ -5484,8 +5484,8 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 書く紙（構3・README 6.5。openPost）：頁と同じ組み。直前の行は薄く、帯は鍵盤の上。 */
 .wr-page { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; }
 .wr-prev {
-  display: grid; grid-auto-rows: max-content; align-content: unsafe end; max-height: calc(var(--vvh, 100dvh) * .22);
-  overflow: clip; opacity: .45; mask-image: linear-gradient(transparent, #000 var(--sp-6));
+  display: grid; grid-auto-rows: max-content; align-content: unsafe end; max-height: calc(var(--vvh, 100dvh) * .4);
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; opacity: .7; mask-image: linear-gradient(transparent, #000 var(--sp-6));
 }
 .wr-cur { flex: 1 0 auto; align-items: stretch; padding-top: 10px; }
 .wr-at { align-self: start; line-height: calc(var(--fs-lg) * 1.85); }

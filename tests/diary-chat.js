@@ -674,7 +674,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const g = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .wr-prev .pg-row")]
       .map((r) => r.textContent.replace(/\s+/g, " ").trim()));
     /* 12:34 には済ませた用事がある（すぐ上で足した）。13:00 の一件は書く時刻より後なので出さない。 */
-    t.check("直前の二行（書く時刻までの、いちばん近い二つ。言葉も事実も）", JSON.stringify(g) === JSON.stringify(["12:30三つめ", "12:34試験のやること"]), JSON.stringify(g));
+    t.check("直前の行（書く時刻までの全部・送って読める。言葉も事実も）", JSON.stringify(g) === JSON.stringify(["08:00朝の一件", "12:30三つめ", "12:34試験のやること"]), JSON.stringify(g));
     await page.keyboard.insertText(Array.from({ length: 30 }, (_, i) => `行${i + 1}`).join("\n"));
     await page.evaluate(() => {
       Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 });
