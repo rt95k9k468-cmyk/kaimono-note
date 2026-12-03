@@ -146,11 +146,7 @@
 - **live-idb.js：隠れたあと、書きかけの次の一拍が急がない**。隠れる瞬間に前の書き込みが走っていると `pump(true)` は素通りし、
   終わったあとの `pump()` は GAP_MS（約1秒）待つ——iPhone は隠れた窓の setTimeout を止めうるので、最後の一拍が写しへ届くのは戻ってから。
   元（localStorage）には入っているので、元と写しが同時に消えたときだけ効く。直すなら then の `pump(document.visibilityState === "hidden")`。
-- **todo-past.js `settleWrites()` が、棚の読み直し（resync）の最中に呼ばれると頁ごと止まる**。
-  `do { await idle(); } while (busy || batch || resyncing)`：resyncing だけが真なら idle() はすぐ果たされ、
-  約束の中だけで回り続けて IDB の返事（次の拍）を受けられない＝resyncing が偽に戻らない。
-  来うるのは、棚への書き足しが落ちた（known=null）直後の読み直しの数ms に「準備する」か外したあとの復元（deliver）が重なったとき。稀。
-  直すなら resync の約束を持って待つ（`await resyncP`）か、resyncing のあいだは `setTimeout` で一拍おく。
+- [x] **todo-past.js `settleWrites()` が、棚の読み直し（resync）の最中に呼ばれると頁ごと止まる**——読み直しの約束を待つ（直した）。
 - **backup.js `restore` は、ノートを「復元前」の控えを取ったあとに読む**（記録の中身は先に読む）。「復元前」を足す prune が
   戻す先を落とすと、`mergeNotes` は見つけられず `"none"`——ノートは黙って合わせず、画面は「戻しました」だけ。
   落ちるのは、前に足したあと段を越えた控え（2日を過ぎて同じ日に新しいものがある一時間おき・14日を過ぎた一番古い）。

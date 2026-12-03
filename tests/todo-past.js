@@ -220,6 +220,30 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     t.check("棚だけ消えたら写し直す", l.added >= 1 && l.fixed === 0 && Object.keys(await shelf()).length === l.added, JSON.stringify(l));
   }
 
+  /* 書き足しが落ちた直後の読み直し（resync）の最中に「準備する」：待って済む（頁ごと止まらない）。最後に置く——止まると頁が戻らない。 */
+  {
+    const id = Object.keys(await shelf())[0];
+    const got = await Promise.race([
+      page.evaluate(async (id) => {
+        const run = KN.idb.run;
+        let fail = true;
+        KN.idb.run = function (stores, mode) {
+          if (fail && mode === "readwrite" && stores.includes("todoPast")) { fail = false; return Promise.reject(new Error("試験：書けない")); }
+          return run.apply(this, arguments);
+        };
+        const memo = (m) => KN.store.update((s) => { s.todos.find((x) => x.id === id).memo = m; });
+        try {
+          memo("書けない試験"); KN.store.saveNow();
+          await new Promise((r) => setTimeout(r, 300));
+          memo("読み直しの試験");   // prepare の flush が書き、読み直しが始まる
+          return { ok: await KN.todoPast.prepare(), err: KN.todoPast.status().error };
+        } finally { KN.idb.run = run; }
+      }, id).catch((e) => ({ thrown: String(e).slice(0, 80) })),
+      new Promise((r) => setTimeout(() => r("止まった"), 8000)),
+    ]);
+    t.check("読み直しの最中の「準備する」は待って済む", got && got.ok === true, JSON.stringify(got));
+  }
+
   t.check("エラーが出ない", errors.length === 0, errors.join("\n"));
   await browser.close();
   void ctx;

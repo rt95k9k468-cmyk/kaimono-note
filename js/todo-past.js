@@ -48,6 +48,7 @@
   let batch = null;          // 書き足し待ち { puts: Map, dels: Set }
   let busy = false;
   let resyncing = false;
+  let resyncP = null;         // 読み直しの約束（settleWrites が待つ）
   let info = {};
   let settle = null;
   let readyP = new Promise((r) => { settle = r; });
@@ -292,13 +293,13 @@
   function resync() {
     if (resyncing) return;
     resyncing = true;
-    readAll().then((got) => {
+    resyncP = readAll().then((got) => {
       known = new Map(got.rows.map((r) => [r.id, r.json]));
       committed = new Map(known);
       diffInto();
     }, (err) => {
       info.error = say(err);
-    }).then(() => { resyncing = false; });
+    }).then(() => { resyncing = false; resyncP = null; });
   }
 
   /** store.reload()・adoptRaw() のあと。読み直した記録と、棚を読み比べ直します。 */
@@ -361,7 +362,8 @@
   async function settleWrites() {
     if (phase !== "on") throw notReady();
     store.flush();
-    do { await idle(); } while (busy || batch || resyncing);
+    /* 読み直しは idle() に入らない——約束を待つ（すぐ果たされる idle() だけで回すと、IDB の返事を受けられず頁ごと止まる）。 */
+    do { await idle(); if (resyncP) await resyncP; } while (busy || batch || resyncing);
     if (phase !== "on" || !known || !committed) throw new Error("棚への書き足しが止まっています");
   }
 
