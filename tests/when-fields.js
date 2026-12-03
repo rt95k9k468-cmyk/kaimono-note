@@ -2,7 +2,7 @@
 
    端末の日付欄・時刻欄をやめ、見えるのはボタン、値は隠した <input> に持つ。紙を閉じたときの書きかけの
    保存（makeGuard）は欄の value しか見ないので、そこが落ちていないかを見る（roadmap-unify の 3節の罠）：
-   - 体重・食事：日だけ変えて閉じる → 保存／時刻だけ変えて閉じる → 保存／何も変えずに閉じる → 聞かれない
+   - 体重：日だけ変えて閉じる → 保存／時刻だけ変えて閉じる → 保存／何も変えずに閉じる → 聞かれない
    - お酒：時刻だけ変えて閉じる → 保存
    - 目標日（遠い日＝年月日のドラム）：回して閉じる → 保存／何も変えずに閉じる → 聞かれない／× で外す → 保存
    - 用事の「日付」：暦で選ぶ → 日付の紙が閉じ、保存すると その日
@@ -79,29 +79,6 @@ const { open, checker } = require("./lib");
   await closeSheet();
   w = JSON.parse(await weight());
   t.check("体重：札（昨日）で決めて閉じる → 保存", w.day === "2026-10-06", JSON.stringify(w));
-
-  /* ---- 食事 ---- */
-  const mid = await page.evaluate(() => KN.store.addMeal({ day: "2026-10-07", time: "12:00", slot: "lunch", items: [{ name: "おにぎり", kcal: 180 }] }).id);
-  const meal = () => page.evaluate((id) => JSON.stringify(KN.store.get().diet.meals.find((m) => m.id === id)), mid);
-  const openM = async () => {
-    await page.evaluate((id) => KN.screens.diet.openMealSheet(KN.store.get().diet.meals.find((m) => m.id === id)), mid);
-    await page.waitForSelector(S); await wait(400);
-  };
-  await openM();
-  const m0 = await meal();
-  await closeSheet();
-  t.check("食事：何も変えずに閉じる → 聞かれない・変わらない", (await sheets()) === 0 && (await meal()) === m0);
-  await openM();
-  await pickDay(".js-day", "2026-10-06");
-  await closeSheet();
-  let m = JSON.parse(await meal());
-  t.check("食事：日だけ変えて閉じる → 保存", m.day === "2026-10-06" && m.time === "12:00", JSON.stringify(m));
-  await page.evaluate(() => KN.ui.toast(""));
-  await openM();
-  await pickTime(".js-time", 13, 15);
-  await closeSheet();
-  m = JSON.parse(await meal());
-  t.check("食事：時刻だけ変えて閉じる → 保存", m.time === "13:15" && m.day === "2026-10-06", JSON.stringify(m));
 
   /* ---- お酒 ---- */
   const did = await page.evaluate(() => {

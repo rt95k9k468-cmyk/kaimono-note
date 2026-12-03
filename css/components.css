@@ -631,8 +631,6 @@ button, [role="tab"] {
   white-space: nowrap;
 }
 
-.badge-muted{ background: var(--c-surface-2);   color: var(--c-text-3); }
-
 .dot {
   display: inline-block;
   width: 8px; height: 8px;

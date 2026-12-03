@@ -396,7 +396,7 @@ iOS の設定と同じ押しのけ（`is-push-in` / `is-push-under` / `is-pop-in
   ころは関数の巻き上げで `build: lookRows` と書けたが、中身は土台より後に読まれるので、
   そう書くと `undefined` を焼きつける。組むときに引く。
 - **ファイルをまたぐ呼び出しも、呼ぶときに `S.` から**（`generalRows` の
-  `S.collectIconGaps()`・`S.errCount()`、health の取り込みの `S.openAiSheet`）。
+  `S.collectIconGaps()`・`S.errCount()`）。
 - **紙の重なりの変数（`stack`・`root`・`moving`・`fromTab`）は土台の外へ出さない。** 中身は
   `go` / `back` / `render` を通してだけ触る。中継所の道（`relayPath`・`relayTest`・
   `aiPath`）は `settings-relay.js` の中だけ（紙の外に持つ理由は上の「中継所の設定は二枚」）。

@@ -2407,21 +2407,6 @@
 .diet-legend-item i.dot-ma7 { background: var(--c-primary); }
 .diet-legend-item i.dot-ma14 { background: var(--c-text-3); opacity: .6; height: 2px; }
 
-/* 枠の中に置く「消す」。次を貼るのに、まず選んで消す必要がないように。
-   親指が届く大きさは要りますが、字にかぶらないよう右上の角へ。 */
-.ta-wrap { position: relative; }
-.ta-clear {
-  position: absolute; top: 6px; right: 6px;
-  width: 30px; height: 30px;
-  display: grid; place-items: center;
-  border: 0; border-radius: var(--r-full);
-  background: color-mix(in srgb, var(--c-surface-2) 92%, transparent);
-  color: var(--c-text-3);
-}
-.ta-clear svg { width: var(--ico); height: var(--ico); stroke-width: var(--ico-w); }
-.ta-clear { transition: scale var(--m-press) var(--ease); }
-.ta-clear:active { scale: var(--press-dot); color: var(--c-text); }
-
 .diet-empty { padding: var(--sp-4) var(--sp-2); }
 .diet-empty .empty-text { font-size: var(--fs-md); line-height: var(--lh-ui); }
 
@@ -2675,15 +2660,6 @@ button.section-note:active { opacity: var(--press-fade); }
 /* キーボードで押し上げたぶんの余白（kbRoom）。しまっても紙が下がらない。 */
 .diet-kb-room { flex: none; pointer-events: none; }
 
-
-.diet-total {
-  display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap;
-  padding: var(--sp-3); background: var(--c-surface-2); border-radius: var(--r-md);
-}
-.diet-total b { font-size: var(--fs-2xl); font-weight: var(--fw-bold); }
-.diet-total small { font-size: var(--fs-sm); color: var(--c-text-2); }
-.diet-total span { margin-left: auto; font-size: var(--fs-sm); color: var(--c-text-2); }
-.diet-items .row-title { display: flex; align-items: center; gap: 6px; }
 .diet-suggest { margin-top: -4px; }
 
 /* ---- 気づいたこと ---- */
