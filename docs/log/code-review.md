@@ -123,8 +123,8 @@
 - [x] `build-standalone.js` (293)：二つ置きの版の sw が 404・5xx・ほかの頁も入口として控えた・埋めこみの manifest と head が古い（かいもの・#f4f6f3）→ 配る版から写す
 - [x] `relay/worker.js` (539)：名乗った棚 `slots` が控え（`box:slots`）と同じ鍵——便は控えに上書きされて消え、GET は控えを便として渡した → 断る
 - [x] `relay/embed.js` (32)：誤りなし
-- [ ] `sync/room.mjs` (412)
-- [ ] `sync/worker.mjs` (49)
+- [x] `sync/room.mjs` (412)：誤りなし
+- [x] `sync/worker.mjs` (49)：誤りなし
 - [ ] `tools/calendar.html` (124)
 - [ ] `tools/diary-import.html` (664)
 - [ ] `tools/season-art.js` (121)
