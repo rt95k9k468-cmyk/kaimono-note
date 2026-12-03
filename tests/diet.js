@@ -143,6 +143,19 @@ const { open, checker } = require("./lib");
     wide.fat.length === 1 && wide.fat[0] === 19.8 && wide.goal === 58.5 && wide.work.length === 1 && wide.work[0][0] === 42 && wide.work[0][1] === 210,
     JSON.stringify(wide));
   await page.evaluate(() => { KN.store.setGoal({ targetKg: null }); KN.store.update((s) => { s.diet.health = s.diet.health.filter((x) => x.type !== "workout"); }); });
+  /* 無い数（null）を 0 にしない：消費の無い運動は「・ 0kcal」と出さない・料金の無い推計は「約$0.0000」と出さない。 */
+  const nul = await page.evaluate(() => {
+    KN.store.putHealth({ type: "workout", day: "2026-09-29", value: 20, label: "歩く", kcal: null, externalId: "t-null-kcal" });
+    const w = KN.store.healthOfDay("2026-09-29", "workout")[0];
+    const m = KN.store.addMeal({ day: "2026-09-29", slot: "lunch", memo: "試験",
+      ai: { kcal: 500, cost: { usd: null, inputTokens: 1200, outputTokens: null } } });
+    const out = { kcal: w && w.kcal, cost: m && m.ai.cost };
+    KN.store.removeMeal(m.id);
+    KN.store.update((s) => { s.diet.health = s.diet.health.filter((x) => x.type !== "workout"); });
+    return out;
+  });
+  t.check("無い kcal・料金・トークン数は 0 にしない", nul.kcal === null && nul.cost && nul.cost.usd === null
+    && nul.cost.inputTokens === 1200 && nul.cost.outputTokens === null, JSON.stringify(nul));
 
   /* ---- 消す ---- */
   await page.locator("#screen-diet .js-weight").click();

@@ -353,6 +353,20 @@ async function tapMonthExport(page) {
     m = await page.evaluate((d) => KN.store.dayLog(d), today);
     t.check("取り込み（時刻だけ）でも印は落ちない", m && m.memoOut === true && m.wake === "05:50", JSON.stringify(m));
 
+    /* 同じ日付の行が二つ（前の版・手で作った控え由来）：setDayLog は先の一つだけを差し替え、二つ目の本文を消さない。 */
+    const dup = await page.evaluate(() => {
+      const D = "2026-03-10", rows = () => KN.store.get().archive.days.filter((d) => d.date === D).map((d) => d.memo);
+      KN.store.update((s) => { s.archive.days.push({ date: D, memo: "一つ目" }, { date: D, memo: "二つ目の本文" }); });
+      KN.store.setDayLog(D, { memo: "一つ目を直す" });
+      const edit = rows();
+      KN.store.setDayLog(D, { memo: "", wake: null, sleep: null });
+      const empty = rows();
+      KN.store.update((s) => { s.archive.days = s.archive.days.filter((d) => d.date !== D); });
+      return { edit, empty };
+    });
+    t.check("同じ日付の二つ目は、先の一つを書き直しても空にしても残る（先の一つは位置そのまま）",
+      dup.edit.join("|") === "一つ目を直す|二つ目の本文" && dup.empty.join("|") === "二つ目の本文", JSON.stringify(dup));
+
     /* importDiary：印の行は本文のある日。 */
     const plan = await page.evaluate((d) => KN.store.importDiary([{ date: d, body: "取り込みの試験" }], { dry: true }), today);
     t.check("importDiary は印の行に入れない（本文のある日として残す）", plan.kept === 1 && !plan.fill && !plan.add, JSON.stringify(plan));

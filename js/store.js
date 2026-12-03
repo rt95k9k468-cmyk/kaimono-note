@@ -513,7 +513,7 @@
        前からある記録は持ちません（欄ごと無し）。 */
     if (a.cost && typeof a.cost === "object") {
       const c = a.cost;
-      const n = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+      const n = (v) => (v != null && v !== "" && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
       const cost = { usd: n(c.usd), searches: n(c.searches) || 0,
         inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens),
         model: typeof c.model === "string" ? c.model.slice(0, 60) : "" };
@@ -596,7 +596,7 @@
       /* ワークアウトの消費カロリー。その一本に付いている数なので、ここに
          持ちます——一日のアクティブエネルギーの列に流し込むと、同じ熱量が
          二度数えられるか、その日の合計を上書きするかのどちらかになります。 */
-      kcal: (() => { const n = num(h.kcal); return n != null && n >= 0 ? Math.round(n) : null; })(),
+      kcal: (() => { const n = h.kcal == null || h.kcal === "" ? null : num(h.kcal); return n != null && n >= 0 ? Math.round(n) : null; })(),
       // 何が測ったのか（Apple Watch、iPhone、手入力）。取り込み元の申告です。
       source: typeof h.source === "string" ? h.source : "health",
       // ヘルスケア側の一意な印。重複を弾く唯一まともな手がかりなので、
@@ -4883,13 +4883,17 @@
       keepUnknown(cur, next, ["sleepStages", "memoOut", "updatedAt"]);
 
       const empty = !out && !next.memo.trim() && !next.wake && !next.sleep && !next.sleepStages && !photoOf(next);
-      s.archive.days = s.archive.days.filter((d) => d.date !== day);
-      if (!empty) {
+      /* 差し替えるのは先の一つ（cur）だけ、位置もそのまま——同じ日付の二つ目（前の版の控え由来）の本文を消さず、
+         どれが「先の一つ」かも変えない（写しは先の一つを持つ）。 */
+      const at = s.archive.days.indexOf(cur);
+      if (empty) {
+        if (at >= 0) s.archive.days.splice(at, 1);
+      } else {
         /* 「更新」は**人が書き直したこと**を言う印です。毎朝の取り込みで
            動かすと、触ってもいない日が更新済みになり、何も言わなくなります。
            取り込みは更新日時に触れません。 */
         next.updatedAt = from === "manual" ? stamp() : (cur ? cur.updatedAt : stamp());
-        s.archive.days.push(next);
+        if (at >= 0) s.archive.days[at] = next; else s.archive.days.push(next);
       }
     });
     return dayLog(day);

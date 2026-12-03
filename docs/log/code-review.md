@@ -136,13 +136,8 @@
 
 ## 見つけたもの（直さず報告）
 
-- **store.js `num(null)` が 0**（`Number(null)`）。読みこみ（reconcileDiet）と取りこみの両方を通る。
-  - `cleanHealth` の `kcal`：消費の無い運動が「・ 0kcal」と出る（screen-diet の運動の行・diet.js の AI へ渡す字）。
-    直すなら `h.kcal == null || h.kcal === "" ? null : …`。もう 0 になった記録は見分けられない（移さない）。
-  - `cleanMealAI` の `cost`：`usd` が null の推計は読みなおすと 0 になり、トークン数の代わりに「約$0.0000」と出る。窓口は外したので新しくは増えない。
-- **store.js `setDayLog` は同じ日付の行を全部外す**（`filter((d) => d.date !== day)`）。二つ目に本文があれば、一つ目を書き直した拍に消える。
-  今の足す道（setDayLog・ensureDayLog・取りこみ・受け箱・写し・同期の `date:` 鍵）はどれも先に探すので二つ目は生まれない。前の版・手で作った控え由来だけ。
-  直すなら `filter((d) => d !== cur)` で一つ目だけ差し替える。
+- [x] **store.js `num(null)` が 0**——`cleanHealth` の kcal・`cleanMealAI` の cost は null を null のまま（直した。もう 0 の記録は移さない）。
+- [x] **store.js `setDayLog` が同じ日付の行を全部外す**——先の一つだけをその位置で差し替える（直した。後ろへ回すと「先の一つ」が入れ替わる）。
 - **live-idb.js `note()` が、開いた記録を読み終える前に来ると取りこぼす**（記録の中身ではなく、困ったときの記録だけ）。
   - starting のあいだ：e を足しても boot の `journal = got.journal` が記憶から消し、IDB の `[e]` もあとの open の put（古い分＋open）が上書きする。
   - start より前（idle）：`[e]` の put が boot の読みより先に走り、それまでの40件が消える。
