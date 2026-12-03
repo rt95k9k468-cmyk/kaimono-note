@@ -423,6 +423,10 @@ async function route(request, env) {
        同じ中身がもう一度来たときは下ろしません——同じものを二通持っても、
        読む側にできることは増えないので。 */
     const slot = slotOf(url, body);
+    /* 控えと同じ鍵になる名前。しまうと控えに上書きされて消えます。 */
+    if ("box:" + slot === INDEX) {
+      return new Response("その名前は使えません", { status: 400, headers: CORS });
+    }
     /* 受け箱に来るのは品物の名前一つか二つです。一通を小さく抑えて、
        二百通溜まっても棚が膨らまないようにします。 */
     if (slot === INBOX && body.length > 1024) {

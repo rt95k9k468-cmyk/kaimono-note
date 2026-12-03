@@ -155,6 +155,14 @@ const verOf = (res) => res.headers.get("x-kn-ver");
   await call(env, "POST", PATH + "?slot=weight", "weight=57.3");
   const got = await call(env, "GET", PATH);
   check("名乗った差出人ごとに残る", (await got.text()).split(SEP).length === 2);
+
+  /* 控え（box:slots）と同じ鍵になる名前。しまえば控えに上書きされて便が消え、
+     GET は控えの JSON を健康データとして渡していた。 */
+  const r = await call(env, "POST", PATH + "?slot=slots", "steps=5");
+  const all = await (await call(env, "GET", PATH)).text();
+  check("控えと重なる名前（slots）は断り、控えを便として渡さない",
+    r.status === 400 && !/"slots"/.test(all) && all.split(SEP).length === 2,
+    r.status + " " + all.length);
 }
 
 /* ---------- 捨てる口 ----------

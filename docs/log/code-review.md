@@ -121,8 +121,8 @@
 - [x] `sw.js` (439)：誤りなし
 - [x] `manifest.webmanifest` (69)：ショートカットの名前が構4c の前のまま（「daily」が archive を開いた）→ 帯と同じに
 - [x] `build-standalone.js` (293)：二つ置きの版の sw が 404・5xx・ほかの頁も入口として控えた・埋めこみの manifest と head が古い（かいもの・#f4f6f3）→ 配る版から写す
-- [ ] `relay/worker.js` (539)
-- [ ] `relay/embed.js` (32)
+- [x] `relay/worker.js` (539)：名乗った棚 `slots` が控え（`box:slots`）と同じ鍵——便は控えに上書きされて消え、GET は控えを便として渡した → 断る
+- [x] `relay/embed.js` (32)：誤りなし
 - [ ] `sync/room.mjs` (412)
 - [ ] `sync/worker.mjs` (49)
 - [ ] `tools/calendar.html` (124)
