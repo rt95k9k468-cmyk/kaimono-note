@@ -61,6 +61,16 @@ const { open, checker } = require("./lib");
   // 足した一つと同じ時間の一つは、段の決まりで譲る（容量ではない）ので r.n 件。
   t.check("ごっそり減った直後の小さな控えで、上限が縮まない", r.shrunk === r.mid && r.shrunkKept === r.n, `${r.shrunk} ${r.shrunkKept}`);
 
+  /* 人が押して変える前の控えは、同じ一時間にあとの控え（離れる前）が取れても間引かない。数の多い受け箱は間引く。 */
+  const pin = await page.evaluate(() => {
+    const at = (m) => new Date(Date.now() - 120 * 60000 + m * 60000).toISOString();
+    const l = [["受け箱の取り込み前", 1], ["取り込む前", 5], ["整理を戻す前", 8], ["離れる前", 20], ["自動", 119]]
+      .map(([reason, m]) => ({ at: at(m), reason, size: 10 }));
+    return KN.backup.prune(l, 1e9, (h) => h.size).map((s) => s.reason);
+  });
+  t.check("人が押して変える前は、同じ時間の離れる前に間引かれない（受け箱は間引く）",
+    pin.join() === "取り込む前,整理を戻す前,離れる前,自動", pin.join());
+
   /* 設定の「◯件まで」も同じ上限で数える（いまの控えの見出しから）。 */
   const u = await page.evaluate(async () => {
     KN.store.setAsks([]);   // 小さな記録で（問いの元も空に）
