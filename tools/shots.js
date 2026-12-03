@@ -44,7 +44,7 @@ const TOUCH = process.argv.includes("--touch") ? { hasTouch: true, isMobile: tru
 const PAGES = list("page", "");
 const VARIANTS = [{ name: "今", css: "" }, ...list("attire", "").map((a) => ({ name: a, css: "", attire: a })), ...all("css").map((s) => {
   const i = s.indexOf("=");
-  const [name, attire] = s.slice(0, i).split("@"), body = s.slice(i + 1);
+  const attire = s.slice(0, i).split("@")[1], body = s.slice(i + 1);
   return { name: s.slice(0, i), attire, css: fs.existsSync(body) ? fs.readFileSync(body, "utf8") : body };
 })];
 

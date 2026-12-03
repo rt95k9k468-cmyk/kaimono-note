@@ -129,10 +129,10 @@
 - [x] `tools/diary-import.html` (664)：包む途中で書式を替えると差し替わった days を読み、日付と本文がずれた控えになった・読み直しても前の切り分けを包めた・正規表現の誤りの一言が残った
 - [x] `tools/season-art.js` (121)：誤りなし（頭の「72枚で2MB」を定数の3MBに）
 - [x] `tools/css-unused.js` (135)：誤りなし
-- [ ] `tools/slim.js` (385)
-- [ ] `tools/shots.js` (243)
-- [ ] `.claude/ship.js` (91)
-- [ ] `.claude/hooks/push-gate.js` (27)
+- [x] `tools/slim.js` (385)：誤りなし
+- [x] `tools/shots.js` (243)：誤りなし（使われない束ね `name` を外した）
+- [x] `.claude/ship.js` (91)：誤りなし
+- [x] `.claude/hooks/push-gate.js` (27)：誤りなし
 
 ## 見つけたもの（直さず報告）
 
