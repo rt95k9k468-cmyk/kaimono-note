@@ -5,6 +5,7 @@
      日付はファイル名、写真・地図（.assetGrid）の字と見出し（.pageHeader）は入れない、index.html は読まない
    - 同じ日がテキストとジャーナルの両方にあれば繋ぐ
    - 合言葉を入れると控えができる
+   - 包む途中で書式を替えても押したときの切り分けのまま・正規表現の誤りは直せば消える・読み直すと前の結果を残さない
    字はすべて作り物。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diary-import-tool.js */
@@ -108,6 +109,50 @@ const TXT = "2021年7月31日 土曜日\nテキストの一日め。\n\n二段�
   await page.waitForSelector("#s-result:not([hidden])", { timeout: 15000 });
   const s2 = await page.textContent("#sample");
   t.check("Shift_JIS のテキストも読む", /2022-01-02/.test(s2) && /あ/.test(s2), s2);
+
+  /* 包んでいる途中で書式を押し替えても、押したときの切り分けのまま包む（日付と本文がずれない）。
+     「行のどこでも」だと 1月2日 は本文の中の日付で 1月5日 に割れ、並びの二つめが 1月3日 になる。 */
+  await page.reload();
+  await page.waitForTimeout(300);
+  const RACE = "2026年1月1日 木曜日\nいちにちめ。\n2026年1月2日 金曜日\nふつかめ 2026/01/05 の話。\n2026年1月3日 土曜日\nみっかめ。\n";
+  await page.setInputFiles("#file", [{ name: "race.txt", mimeType: "text/plain", buffer: Buffer.from(RACE, "utf8") }]);
+  await page.waitForSelector("#s-result:not([hidden])", { timeout: 15000 });
+  await page.evaluate(() => {
+    const X = window.KN.diaryCrypto, seal = X.seal;
+    window.__sealN = 0;
+    window.__hold = new Promise((r) => { window.__release = r; });
+    X.seal = async (k, b) => { if (++window.__sealN === 2) await window.__hold; return seal(k, b); };
+  });
+  await page.fill("#pw1", "test pass 123");
+  await page.fill("#pw2", "test pass 123");
+  await page.click("#go");
+  await page.waitForFunction(() => window.__sealN >= 2, null, { timeout: 30000 });
+  await page.click('#pats tr:has-text("行のどこでも")');
+  await page.evaluate(() => window.__release());
+  await page.waitForSelector("#s-done:not([hidden])", { timeout: 30000 });
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
+  const raced = await page.evaluate(async (s) => {
+    const X = window.KN.diaryCrypto;
+    const key = await X.openLock(s.lock, "test pass 123");
+    const out = [];
+    for (const d of s.days) out.push(`${d.date}=${await X.open(key, d)}`);
+    return out.join(" | ");
+  }, JSON.parse(require("fs").readFileSync(await dl2.path(), "utf8")));
+  t.check("包む途中で書式を替えても、押したときの切り分けのまま",
+    raced === "2026-01-01=いちにちめ。 | 2026-01-02=ふつかめ 2026/01/05 の話。 | 2026-01-03=みっかめ。", raced);
+
+  /* 正規表現の誤りの一言は、直したら消える */
+  await page.fill("#custom", "(");
+  const bad = await page.textContent("#dmsg");
+  await page.fill("#custom", "^(\\d{4})年(\\d{1,2})月(\\d{1,2})日");
+  const fixed = await page.textContent("#dmsg");
+  t.check("正規表現の誤りは、直したら消える", /./.test(bad) && fixed === "", `${bad} → ${fixed}`);
+
+  /* 読み直したら、前のファイルの切り分け・控えは残さない（日付の無いファイルで、前の日記を包めない） */
+  await page.setInputFiles("#file", [{ name: "nodate.txt", mimeType: "text/plain", buffer: Buffer.from("日付のない字。\n", "utf8") }]);
+  await page.waitForFunction(() => !document.getElementById("s-date").hidden && /見つかりません/.test(document.getElementById("dmsg").textContent), null, { timeout: 15000 });
+  const left = await page.evaluate(() => ["s-result", "s-key", "s-done"].filter((id) => !document.getElementById(id).hidden).join());
+  t.check("読み直したら、前の切り分けと控えを残さない", left === "", left);
   t.check("頁のエラーなし", !errs.length, errs.join(" / "));
 
   await browser.close();

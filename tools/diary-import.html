@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PDWAvZQDYh0n49pSGOb2fDhqrhHz23jgqhbtlEayYgM='; worker-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E4SH0CChvKglcgM5/H5g9QgklHaLzckd0bDDlLaAtGE='; worker-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>くらしノート — 日記の取り込み</title>
 
@@ -281,7 +281,10 @@ async function journalZip(f) {
 
 async function readAll(files) {
   if (!files.length) return;
-  pages = [];
+  /* 前のファイルの切り分け・控えは残しません（新しいファイルに日付が無いとき、前の日記を包めてしまう）。 */
+  pages = []; days = []; chosen = null; sealed = null;
+  ["s-peek", "s-date", "s-result", "s-key", "s-done", "counter"].forEach((id) => { $(id).hidden = true; });
+  $("dmsg").textContent = "";
   $("pbar").hidden = false;
   const bar = $("pbar").firstElementChild;
 
@@ -529,6 +532,7 @@ $("custom").addEventListener("input", () => {
   if (!src) return;
   let re;
   try { re = new RegExp(src); } catch (e) { $("dmsg").innerHTML = `<span class="bad">${esc(e.message)}</span>`; return; }
+  $("dmsg").textContent = "";
   choose({ label: "自分で書いたもの", re }, null);
 });
 
@@ -612,35 +616,40 @@ function checkPw() {
 let sealed = null;
 
 $("go").addEventListener("click", async () => {
+  /* 押したときの切り分けと合言葉で包みます。包むあいだ（await のたび）に書式や数えの行を押し替えると
+     days は差し替わる——読み直すと、日付と本文がずれた控えになります。 */
+  const list = days, pw = $("pw1").value;
   $("go").disabled = true;
   $("gomsg").textContent = "鍵を作っています（わざと時間がかかります）…";
   await new Promise((r) => setTimeout(r, 20));
 
-  const made = await X.makeLock($("pw1").value);
+  const made = await X.makeLock(pw);
   const out = [];
-  for (let i = 0; i < days.length; i++) {
-    const blob = await X.seal(made.key, days[i].body);
-    out.push({ date: days[i].date, iv: blob.iv, ct: blob.ct, at: new Date().toISOString() });
+  for (let i = 0; i < list.length; i++) {
+    const blob = await X.seal(made.key, list[i].body);
+    out.push({ date: list[i].date, iv: blob.iv, ct: blob.ct, at: new Date().toISOString() });
     if (i % 25 === 0) {
-      $("gomsg").textContent = `包んでいます… ${i} / ${days.length}`;
+      $("gomsg").textContent = `包んでいます… ${i} / ${list.length}`;
       await new Promise((r) => setTimeout(r));
     }
   }
 
-  sealed = { app: "kaimono-note", kind: "diary-sealed", v: 1,
-             lock: made.lock, days: out, at: new Date().toISOString() };
+  const pack = { app: "kaimono-note", kind: "diary-sealed", v: 1,
+                lock: made.lock, days: out, at: new Date().toISOString() };
 
   /* できたものを、その場で開き直して確かめます。**作った直後に一度読む**
      ——ここを飛ばすと、開けない控えを持って引っ越すことになります。 */
   $("gomsg").textContent = "確かめています…";
-  const back = await X.openLock(made.lock, $("pw1").value);
+  const back = await X.openLock(made.lock, pw);
   const first = await X.open(back, out[0]);
-  if (first !== days[0].body) {
+  if (first !== list[0].body) {
     $("gomsg").innerHTML = `<span class="bad">確かめに失敗しました。保存しないでください。</span>`;
     return;
   }
 
-  const json = JSON.stringify(sealed);
+  /* 確かめを通ったものだけを保存の口へ。 */
+  sealed = pack;
+  const json = JSON.stringify(pack);
   $("gomsg").textContent = "";
   $("s-done").hidden = false;
   $("donekv").innerHTML = [

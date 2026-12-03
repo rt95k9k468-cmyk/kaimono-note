@@ -126,7 +126,7 @@
 - [x] `sync/room.mjs` (412)：誤りなし
 - [x] `sync/worker.mjs` (49)：誤りなし
 - [x] `tools/calendar.html` (124)：誤りなし（使われない `.btn-soft`・`.bad`・`--soft` を外した）
-- [ ] `tools/diary-import.html` (664)
+- [x] `tools/diary-import.html` (664)：包む途中で書式を替えると差し替わった days を読み、日付と本文がずれた控えになった・読み直しても前の切り分けを包めた・正規表現の誤りの一言が残った
 - [ ] `tools/season-art.js` (121)
 - [ ] `tools/css-unused.js` (135)
 - [ ] `tools/slim.js` (385)
