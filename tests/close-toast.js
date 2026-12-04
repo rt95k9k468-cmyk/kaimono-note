@@ -149,10 +149,10 @@ const { open, checker } = require("./lib");
   c.check("紙が開くと、出ていた一言は薄れて下がる", old.out && !old.top, JSON.stringify(old));
   await page.waitForTimeout(600);
   const young = await aside(false);
-  c.check("同じ拍に出た一言は、画面の上へ（消さない）", !young.out && young.top, JSON.stringify(young));
+  c.check("同じ拍に出た一言も、上へは行かず下で退く", young.out && !young.top, JSON.stringify(young));
   await page.waitForTimeout(600);
   const busy = await aside(true, { until: true });
-  c.check("「…しています」は紙が開いても消さず、画面の上へ", !busy.out && busy.top, JSON.stringify(busy));
+  c.check("「…しています」は紙が開いても消さず、下のまま", !busy.out && !busy.top, JSON.stringify(busy));
 
   c.check("エラー0", errors.length === 0, errors.join(" / "));
   await browser.close();

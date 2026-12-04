@@ -2204,17 +2204,11 @@
      （週に一度の控え。docs/storage.md）。 */
   const TOAST_LONG_MS = 8000, TOAST_UNTIL_MS = 60000;
 
-  /* 紙が開いた拍に、帯の上に残っている押せない一言を退ける（書き終えてすぐ＋で次を書くと、前の「保存しました」が
-     新しい紙の帯の上に乗るので）。入ってくる途中の一言（同じ押しで出たもの）は画面の上へ、
-     出ていた短い一言は薄れて下がる。「…しています」・長い文は上へ。「元に戻す」付きは、紙を開いた押しで下がっている（elsewhere）。 */
+  /* 紙が開いた拍に、帯の上に残っている押せない短い一言は薄れて退く。一言は常に画面の下（上へは逃がさない）。 */
   function toastsAside() {
     if (!toasts.size || !window.matchMedia("(max-width: 639.98px)").matches) return;
-    const root = toastRoot();
-    if (root.classList.contains("is-top")) return;
-    const young = Date.now() - KN.motion.ms("--m-add");
-    let up = false;
-    toasts.forEach((t) => { if (!t.brief || t.at > young) up = true; else t.fade(); });
-    if (up) root.classList.add("is-top");
+    /* 一言は上へ逃がさず、下に置いたまま。押せない短い一言だけ薄れる。 */
+    toasts.forEach((t) => { if (t.brief) t.fade(); });
   }
 
   function toast(message, { action, actions, long, until, stay, say } = {}) {
@@ -2225,9 +2219,7 @@
        「元に戻す」は残し、押せない知らせはその上に短く出て消える。 */
     toasts.forEach((t) => { if (acts.length || !t.acts) t.drop(); });
     const duration = until ? TOAST_UNTIL_MS : long ? TOAST_LONG_MS : acts.length ? TOAST_ACT_MS : TOAST_MS;
-    /* 紙・小窓が開いているあいだは画面の上に（下だと紙の中身・小窓の下の段に乗る）。手順の小窓（.is-subs）は除く——
-       済ませたあとの「時刻・元に戻す」は下に出す。 */
-    root.classList.toggle("is-top", !!document.querySelector("#sheet-root .sheet.is-open, .note-pop:not(.is-subs)"));
+    root.classList.remove("is-top"); /* 紙が開いていても下に出す */
 
     const el = node(html`
       <div class="toast">
