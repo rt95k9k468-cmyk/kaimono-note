@@ -165,8 +165,8 @@ const DAY = "2026-10-20";
   c.check("T1：縮めるのは札の背に比例・5分きざみ", /分$/.test(sh) && l2.minutes < 30 && l2.minutes % 5 === 0 && l2.minutes >= 5,
     `${sh} ${l2.minutes}`);
 
-  /* ---- 先の日の時間割で、くり返しを時刻へ運ぶ：やる日は動かさない（道の decideOnRoad と同じ。動かすと、あいだの回が消える）。
-     「元に戻す」は時刻を戻す。 ---- */
+  /* ---- 先の日の時間割で、くり返しを時刻へ運ぶ：範囲を訊く（この回だけ／以後すべて）。やる日は動かさない
+     （道の decideOnRoad と同じ。動かすと、あいだの回が消える）。「元に戻す」は写しを消して元へ。 ---- */
   await page.waitForTimeout(900);
   await page.evaluate((day) => {
     KN.store.addTodo({ title: "水やり", due: day, time: "08:00", minutes: 30, repeat: "daily" });
@@ -184,14 +184,32 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(140);
   for (let k = 1; k <= 8; k++) { await page.mouse.move(w0.left + 60, w0.y + 12 + (wy - (w0.y + 12)) * k / 8); await page.waitForTimeout(30); }
   await page.mouse.up();
-  await page.waitForTimeout(400);
-  const wm = () => page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "水やり" && !x.trace); return { due: t.due, time: t.time }; });
+  await page.waitForTimeout(500);
+  /* 運んだら紙と同じく範囲を訊く。この回だけ＝その日だけ単発の写し、元はその日を飛ばす（時刻もやる日もそのまま）。 */
+  const scopes = await page.evaluate(() => [...document.querySelectorAll(".act-label")].map((e) => e.textContent.trim()).join("|"));
+  c.check("くり返しを運ぶと範囲を訊く", scopes === "この回だけ|以後すべて", scopes);
+  await page.locator(".act-label", { hasText: "この回だけ" }).click();
+  await page.waitForTimeout(500);
+  const wm = () => page.evaluate(() => {
+    const all = KN.store.get().todos.filter((x) => x.title === "水やり" && !x.trace);
+    const m = all.find((x) => x.repeat), one = all.find((x) => !x.repeat);
+    return { due: m.due, time: m.time, skip: (m.skipDays || []).join(","), one: one ? [one.due, one.time].join(" ") : null };
+  });
   const w1 = await wm();
-  c.check("先の日でくり返しを運ぶと、時刻だけ変わる（やる日は今日のまま）", w1.due === DAY && w1.time === "08:45", JSON.stringify(w1));
+  c.check("この回だけ：その日だけ 8:45 の単発、元は 8:00 のまま", w1.due === DAY && w1.time === "08:00" && w1.skip === "2026-10-22" && w1.one === "2026-10-22 08:45", JSON.stringify(w1));
   await page.click(".toast button");
   await page.waitForTimeout(300);
   const w2 = await wm();
-  c.check("元に戻すで 8:00 へ（日はそのまま）", w2.due === DAY && w2.time === "08:00", JSON.stringify(w2));
+  c.check("元に戻すで写しが消え、元は飛ばさない", w2.due === DAY && w2.time === "08:00" && w2.skip === "" && w2.one === null, JSON.stringify(w2));
+  /* 長押しの小窓：くり返しには「写す」を出さない（指の下に来て、決まりごと二件目ができていた）。 */
+  const menu = await page.evaluate(() => {
+    const id = KN.store.get().todos.find((x) => x.title === "水やり" && x.repeat).id;
+    const li = document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"]`);
+    return li && KN.ui.openRowMenu(li) !== false ? [...document.querySelectorAll(".pop-menu button, [role=menuitem]")].map((b) => b.textContent.trim()) : null;
+  });
+  c.check("くり返しの行の小窓に「写す」は無い", !!menu && menu.length > 0 && !menu.includes("写す"), JSON.stringify(menu));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
 
   /* 精読26：運ぶ写しの丸（棚の色の塗り）の中の絵は --c-text-on。#fff だと暗い面の明るい塗りの上で消えた。 */
   const ghostInk = await page.evaluate(() => {

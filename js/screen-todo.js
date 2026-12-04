@@ -3967,7 +3967,8 @@
     return [
       movable && t.due !== tomorrow ? { icon: "chevron", label: "明日へ", onPick: () => moveTo(tomorrow) } : null,
       movable ? { icon: "calendar", label: "日を選ぶ", onPick: () => KN.ui.popCalendar(el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"]`) || document.body, { value: t.due, onPick: (d) => moveTo(d) }) } : null,
-      { icon: "copy", label: "写す", onPick: () => {
+      /* くり返しには出さない：長押しで開くと指のすぐ下が「写す」になり、決まりごと二件目ができていた。紙の ⋯ のコピーは残る。 */
+      t.repeat ? null : { icon: "copy", label: "写す", onPick: () => {
         const cur = store.getTodo(id);
         if (!cur) return;
         // 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。
@@ -6302,6 +6303,22 @@
       const moveDay = !t.repeat || !t.due;
       // もとと同じ時刻・同じ日に落ちたなら、書き換えも報せも要りません。
       if (at === t.time && (!moveDay || d.day === t.due)) { render(); return; }
+      /* くり返しは紙と同じく範囲を訊く（store.editRepeating）。訊かずに書くと以後すべての時刻が変わり、
+         「今日だけ」のつもりの一手が先の日まで動いていた。閉じれば何も変えない。 */
+      if (t.repeat && t.due && !t.trace) {
+        render();
+        const onDay = store.fallsOn(t, d.day) ? d.day : t.due;
+        const go = (scope) => {
+          const undo = store.editRepeating(d.id, { time: at }, null, scope, onDay);
+          KN.motion.fire("save");
+          KN.ui.toast(`「${t.title}」を ${at} に`, { action: { label: "元に戻す", onClick: undo } });
+        };
+        KN.ui.actionSheet([
+          { label: "この回だけ", sub: formatDay(onDay), onPick: () => go("this") },
+          { label: "以後すべて", onPick: () => go("future") },
+        ], "どこまで直す");
+        return;
+      }
       const was = { time: t.time, due: t.due };   // 日付なしの欄から運んだものは、日も外して戻す
       store.updateTodo(d.id, moveDay ? { time: at, due: d.day } : { time: at });
       KN.motion.fire("save");
