@@ -3,7 +3,7 @@
    表のとおりに冊と親だけ付け替える（本文・作った日・直した日は動かない）／子は親の冊についていく／
    授業7つは teaching の一番上・【自身の保険・投資について】は living／Evernote の5冊は題に「(Evernote)」／
    reading に空の「論文」を一つ作り中へ／冊の並びは6つが頭／
-   ホーム（R7）：本棚は6つの棚が先・表紙は棚の色と柄・題箋は名前だけ・札は すべて・★・問い・ホームに木は無い／
+   ホーム（R7）：本棚は6つの棚が先・表紙は棚の色と柄・題箋は名前だけ・札は すべて・★・問い・先哲・ホームに木は無い／
    一冊の面は棚の色のカード・冊の行は閉じず＋で書く／
    使っていない冊を消す（残りは archive へ・冊は並びから外す）／前の整理の記録は戻すと戻る／
    戻すと冊・親・題・並びが元どおり・作った「論文」は消した印／二度目は分けるものが無い／
@@ -132,7 +132,7 @@ const { open, checker } = require("./lib");
   });
   t.check("背表紙は棚の色・字は名前だけ（意4b）", cv_ok(look) && look.bg !== "rgba(0, 0, 0, 0)" && look.label === "thinking", JSON.stringify(look));
   t.check("見出し「ノートブック」とその＋は無い・ホームに木は無い", !look.newBook && !look.heading && !look.tree, JSON.stringify(look));
-  t.check("札は すべて・★・問い（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて ★の付いたノート 問い", look.gates);
+  t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて ★の付いたノート 問い 先哲", look.gates);
   await page.click('#screen-notes .nt-bk[data-nb="thinking"]');
   await page.waitForSelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
   const face = await page.evaluate(() => {
