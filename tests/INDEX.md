@@ -165,7 +165,7 @@
 | `notes-sync.js` | ノートの同期（notes-unify.md 段2）：偽の Dropbox を二台で。 |
 | `note-import.js` | ノートの取り込み（notes-unify.md 段3）：MD5・ENML → Markdown（見出し・箇条・チェック… |
 | `diary-chat.js` | 思考のホーム・時刻ごとの日記（docs/thinking.md）：本文は一つの文字のまま（時刻だけの行で一件）・冒頭の… |
-| `asks.js` | 問い・種（docs/thinking.md）：「？」で始まるノートの行とタグ「問い」のノートの一覧（日記の「？」は引か… |
+| `asks.js` | 問い・種・先哲（thinking・cards-spec）：「？」の行と問いのノートの一覧、一枚ひく・見送る・考えたい… |
 | `note-notion.js` | ノートの取り込み：Notion の zip（notes-unify.md 段3）：zip の中の zip・deflat… |
 | `note-import-files.js` | ノートの取り込み：原本・PDF の字・imports/（notes-unify.md 段3）：画像の行のすぐ下に原本の… |
 | `select-no-swipe.js` | 字を選んでいる指は送らない（KN.util.selecting）：吹き出しを選んだまま払っても日は動かない・払いの途中… |

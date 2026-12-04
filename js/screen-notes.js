@@ -351,6 +351,7 @@
     box.classList.remove("nt-home-two");
     if (query || p.k === "list") listBody(box, t, keepX);
     else if (p.k === "ask") askBody(box);
+    else if (p.k === "sage") sageBody(box);
     else if (p.k === "nb") bookBody(box, t, p.v);
     else homeBody(box, t);
   }
@@ -392,6 +393,7 @@
     gate("すべて", icon("notes"), { k: "list" }, "js-all");
     gate("★の付いたノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
     gate("問い", icon("thought"), { k: "ask" }, "js-asks");
+    if (KN.cards) gate("先哲", icon("quote"), { k: "sage" }, "js-sages");
     const books = shelfBooks(t);
     const shelf = books.childElementCount ? [secTitle("本棚"), books] : [];
     const tags = N().tagNames();
@@ -476,7 +478,10 @@
 
   /* 問いの答えのノート（頭の行が「？問い」）は最近直したに出さない（答えるたびに積もる。入口は「問い」）。 */
   const isAnswer = (n) => { const a = KN.noteFormat && KN.noteFormat.asks(n.body)[0]; return !!a && a.line === 0; };
-  const recentOf = (all, k) => all.filter((n) => (!n.src || !n.src.batch || n.src.from === "inbox" || String(n.updatedAt) > String(n.src.batch)) && !isAnswer(n)).slice(0, k || 3);
+  /* 先哲のノート（タグ「先哲」。docs/cards-spec.md）も同じく棚・最近に出さない。入口は上の「先哲」。 */
+  const isSage = (n) => !!KN.cards && KN.cards.isSage(n);
+  const offShelf = (n) => isAnswer(n) || isSage(n);
+  const recentOf = (all, k) => all.filter((n) => (!n.src || !n.src.batch || n.src.from === "inbox" || String(n.updatedAt) > String(n.src.batch)) && !offShelf(n)).slice(0, k || 3);
 
   /* ふと出会う一枚（notes.md「F7 後半」）：去年の今ごろ（±7日）直したノート、無ければ長く（90日）開いていない★。
      日ごとに一つ（組み直すたびに替えない）。数も促しも出さない。★を開いた時刻は端末だけ（SEEN。記録に欄を足さない）。 */
@@ -495,7 +500,7 @@
     const ago = new Date(now);
     ago.setFullYear(ago.getFullYear() - 1);
     const near = new Set(recent.map((n) => n.id));
-    const live = all.filter((n) => !near.has(n.id) && !isAnswer(n) && (n.title || n.body));
+    const live = all.filter((n) => !near.has(n.id) && !offShelf(n) && (n.title || n.body));
     const day = [...U.todayKey()].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
     const one = (list) => list[day % list.length];
     const year = live.filter((n) => Math.abs(Date.parse(n.updatedAt) - ago) <= 7 * DAY);
@@ -629,7 +634,7 @@
       g.append(r);
       /* thinking の問いの答え（★でも枝のあるものでもない）は棚に並べない。入口は上の「問い」（まだの問いも答えも
          そこに一つ）。見せ方だけ——冊・本文は変えない。 */
-      const ans = nb === THINK ? tops.filter((n) => !n.fav && !t.kids(n.id).length && isAnswer(n)) : [];
+      const ans = nb === THINK ? tops.filter((n) => !n.fav && !t.kids(n.id).length && offShelf(n)) : [];
       const own = ans.length ? tops.filter((n) => !ans.includes(n)) : tops;
       const fold = shelf && FOLD[nb] ? splitOld(own, t, FOLD[nb]) : null;
       const shown = fold ? fold.keep : own;
@@ -960,6 +965,32 @@
     KN.ui.focusNow(ta);
   }
 
+  /** 先哲（docs/cards-spec.md）：頭に「一枚ひく」、下へ考えたいのノート——自分の行を足したもの（最後に書いた順）と、まだのもの。
+      数は出さない。ノートは冊 thinking・タグ「先哲」のまま（棚に並べないのは見せ方だけ）。 */
+  function sageBody(box) {
+    const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-card-draw">${icon("quote")}<span class="note-t">一枚ひく</span></button></div></div>`);
+    add.querySelector(".js-card-draw").addEventListener("click", () => {
+      KN.motion.fire("select");
+      KN.cards.open({ from: add.firstElementChild, onTake: () => { if (root && page().k === "sage") renderBody(); } });
+    });
+    box.append(add);
+    const list = N().list().filter(isSage);
+    const by = (k) => (x, y) => String(y[k]).localeCompare(String(x[k]));
+    const go = list.filter(KN.cards.own).sort(by("updatedAt"));
+    const yet = list.filter((n) => !KN.cards.own(n)).sort(by("createdAt"));
+    const card = (n) => {
+      const el = node(html`
+        <div class="note-row is-card is-ask is-sage">
+          <button class="note-open js-open"><span class="note-t">${headOf(n) || "ノート"}</span><span class="note-foot"><span class="note-d">${whenOf(n)}</span></span></button>
+        </div>`);
+      el.querySelector(".js-open").addEventListener("click", () => { KN.motion.fire("select"); openNote(n.id, el); });
+      return el;
+    };
+    const listOf = (cls, items) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((n) => l.append(card(n))); return l; };
+    if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go));
+    if (yet.length) box.append(secTitle("まだ"), listOf("is-yet", yet));
+  }
+
   /** 問いの面へ（daily の思考のホームの札から）。 */
   function asks() {
     if (page().k === "ask") { renderBody(0); return; }
@@ -1013,6 +1044,7 @@
     if (!KN.head.notesTitle) return;
     const p = page();
     KN.head.notesTitle(p.k === "list" ? html`<span>すべてのノート</span>` : p.k === "ask" ? html`<span>問い</span>`
+      : p.k === "sage" ? html`<span>先哲</span>`
       : p.k === "nb" ? html`<span>${p.v || "なし"}</span>` : "",
       pages.length > 1 ? back : null, again);
     paintMid();
@@ -2753,6 +2785,10 @@
       closePapers();
       if (page().k !== "ask") go({ k: "ask" });
     }, "is-all js-tree-asks");
+    if (KN.cards) line(html`${icon("quote")}<span class="nt-name">先哲</span>`, !cur && !query && p.k === "sage", () => {
+      closePapers();
+      if (page().k !== "sage") go({ k: "sage" });
+    }, "is-all js-tree-sages");
     /* ★は木の上へ（desk のホームは最近直したの札なので、木には出さない＝二度出さない。docs/desk.md 段7）。 */
     const all = N().list();
     [["★", all.filter((n) => n.fav)]].forEach(([title, list]) => {

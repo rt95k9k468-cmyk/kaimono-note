@@ -112,6 +112,7 @@ const JS = [
   "js/screen-diet.js",
   "js/screen-list.js",
   "js/screen-prices.js",
+  "js/cards.js",
   "js/screen-notes.js",
   "js/yearbook.js",
   "js/screen-settings.js",
@@ -145,7 +146,12 @@ const safeForScriptTag = (js) => js.replace(/<\/(script)/gi, "<\\/$1");
    この一枚だけのビルドは「どこに置いても、そのまま開ける」約束なので、
    外に置いたファイルへの参照が css に入ったら、data URI に差し替える仕掛けが要る。 */
 const css = CSS.map((f) => `/* ---- ${f} ---- */\n${read(f)}`).join("\n");
-const js = JS.map((f) => `/* ---- ${f} ---- */\n${safeForScriptTag(read(f))}`).join("\n");
+/* ことばカード（data/cards/。docs/cards-spec.md）は一枚の中に焼きこむ——file:// からは fetch できない。 */
+const CARDS_DIR = path.join(ROOT, "data/cards");
+const cards = fs.existsSync(CARDS_DIR) ? fs.readdirSync(CARDS_DIR).filter((f) => f.endsWith(".json")).sort()
+  .flatMap((f) => JSON.parse(read(`data/cards/${f}`))) : [];
+const js = `/* ---- data/cards ---- */\nwindow.KN_CARDS = ${safeForScriptTag(JSON.stringify(cards))};\n` +
+  JS.map((f) => `/* ---- ${f} ---- */\n${safeForScriptTag(read(f))}`).join("\n");
 
 const iconSvg = `data:image/svg+xml;base64,${readB64("icons/icon.svg")}`;
 const iconPng = `data:image/png;base64,${readB64("icons/apple-touch-icon.png")}`;

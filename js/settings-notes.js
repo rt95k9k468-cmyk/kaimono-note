@@ -71,6 +71,15 @@
       ),
       KN.seasonArt && KN.seasonArt.credits("notes").length ? S.more("絵の出典", `${KN.seasonArt.SOURCE} ／ ` + KN.seasonArt.credits("notes")
         .map((c) => `${c.kou}：${c.author}『${c.title}』（${c.holder}）`).join(" ／ ")) : null,
+      /* 先哲の紙で一度に見送れる枚数（docs/cards-spec.md。設定 cardSkips。reconcile に足さず読むところで既定 3）。 */
+      ...(KN.cards ? [head("先哲"), card(pickRow({
+        title: "見送れる枚数", value: `${KN.cards.limit()}枚`,
+        onTap: () => choose({
+          title: "見送れる枚数", value: String(KN.cards.limit()),
+          options: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: `${n}枚` })),
+          onPick: (v) => { store.update((s) => { s.settings.cardSkips = Number(v); }); render(); },
+        }),
+      }))] : []),
       ...(organize.length ? [head("整理"), card(organize)] : []),
       head("書き出しと取り込み"),
       card(...notesExportRows(), ...notesImportRows()),
