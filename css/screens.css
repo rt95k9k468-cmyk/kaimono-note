@@ -3151,6 +3151,15 @@ a.btn { text-decoration: none; }
 .think-today-go { padding: 0 var(--sp-4); font-weight: var(--fw-bold); background: var(--c-surface-2); }
 .think-today-other { color: var(--c-text-2); font-size: var(--fs-sm); }
 .think-today-go svg, .think-today-other svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
+/* 先哲の一枚（js/cards.js の desk）：今日の問いと同じ組み。本文は問いより一段小さく（二つの大きな字が並ばないように）。 */
+.kc-desk { padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: 1px solid var(--c-border); }
+.kc-desk-t { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.kc-card.is-desk { min-height: 0; padding: var(--sp-2) 0 var(--sp-3); gap: var(--sp-2); }
+.kc-card.is-desk .kc-text { font: var(--fw-bold) var(--fs-lg)/1.6 var(--font-display); }
+.kc-card.is-desk:not(.is-open) .kc-more { margin-top: calc(-1 * var(--sp-2)); }
+.kc-end { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-md); }
+.kc-desk-acts { display: flex; align-items: center; gap: var(--sp-2); }
+.kc-desk-acts[hidden], .kc-desk .kc-card[hidden] { display: none; }
 .think-today-other.js-think-no { margin-left: auto; min-width: 44px; justify-content: center; color: var(--c-text-3); }
 /* 頁の組み（構1・shots/vision/README.md 6.1・6.4）。箱・影・区切りの線は無い。長い一件の畳みは JS の watchFold。 */
 .arc-log-row.is-page { display: block; cursor: default; }

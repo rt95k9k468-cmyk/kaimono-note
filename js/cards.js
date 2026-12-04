@@ -93,69 +93,96 @@
     return lines.slice(1).some((l) => !/^— /.test(l) && !DATE.test(l)) || !!String(n.title || "").trim() && n.title.trim() !== lines[0];
   }
 
-  /** 先哲の紙。o.from … 膨らむ元のカード、o.onTake … ノートを置けたあと（面の組み直し）。 */
+  /* 一度の出会い（visit）：開いたとき（読み込み・2分より長く離れて戻る・紙を開く）に新しく。見送りはここで数える（画面に出さない）。 */
+  const visit = () => ({ h: hist(), avoid: new Set(), skips: 0, cur: null, open: false, end: false });
+  function next(list, v) {
+    v.cur = pick(list, v.h, v.avoid);
+    v.open = false;
+    if (!v.cur) { v.end = true; return null; }
+    v.avoid.add(v.cur.id);
+    v.h.r = [v.cur.id].concat(v.h.r.filter((x) => x !== v.cur.id));
+    keep(v.h);
+    return v.cur;
+  }
+  /** 見送る：30日は出にくく。上限に達したら終わり（end）。 */
+  function skip(list, v) {
+    if (v.cur) { v.h.s[v.cur.id] = Date.now(); keep(v.h); }
+    v.skips += 1;
+    if (v.skips >= limit()) { v.cur = null; v.end = true; return null; }
+    return next(list, v);
+  }
+  const openNoteOf = (id) => {
+    if (KN.app.activeScreen && KN.app.activeScreen() !== "notes") KN.app.showScreen("notes");
+    KN.screens.notes.open(id);
+  };
+  /** 考えたい：冊 thinking・タグ先哲のノート（既存のノートの保存のまま）。同じ本文の先哲があれば作らず開く口だけ。 */
+  async function take(v, onTake) {
+    const N = KN.notes, c = v.cur;
+    if (!c || !N || N.state() !== "on") return;
+    v.h.t[c.id] = Date.now();
+    keep(v.h);
+    v.cur = null;
+    v.end = true;
+    const had = N.list().find((n) => isSage(n) && headOf(n) === c.text);
+    if (had) { KN.ui.toast("先哲にあります", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
+    const n = N.draft();
+    n.notebook = THINK;
+    n.tags = [TAG];
+    n.body = bodyOf(c);
+    if (!N.put(n)) { KN.ui.toast("ノートに保存できませんでした"); return; }
+    await N.flush();
+    if (N.pending(n.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
+    if (onTake) onTake(n);
+    KN.ui.toast("先哲に置きました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
+  }
+
+  /* 一枚の中身（紙と机で同じ組み）：本文を押すと出典と説明。 */
+  const cardHtml = (cls) => html`
+    <button type="button" class="kc-card ${cls || ""} js-kc-flip" aria-expanded="false">
+      <span class="kc-text js-kc-text"></span>
+      <span class="kc-more"><span class="kc-in"><span class="kc-src js-kc-src"></span><span class="kc-note js-kc-note"></span></span></span>
+    </button>`;
+  function paintCard(box, v) {
+    const card = box.querySelector(".js-kc-flip");
+    if (!v.cur) return;
+    card.classList.toggle("is-open", v.open);
+    card.setAttribute("aria-expanded", String(v.open));
+    card.classList.toggle("is-long", [...v.cur.text].length > 24);
+    box.querySelector(".js-kc-text").textContent = v.cur.text;
+    box.querySelector(".js-kc-src").textContent = v.cur.source || "";
+    box.querySelector(".js-kc-note").textContent = v.cur.note || "";
+  }
+  function flipOn(box, v) {
+    const card = box.querySelector(".js-kc-flip");
+    card.addEventListener("click", () => {
+      v.open = !v.open;
+      card.classList.toggle("is-open", v.open);
+      card.setAttribute("aria-expanded", String(v.open));
+    });
+  }
+
+  /** 先哲の紙（ノートの先哲の面の「一枚ひく」）。o.from … 膨らむ元のカード、o.onTake … ノートを置けたあと（面の組み直し）。 */
   function open(o) {
     const N = KN.notes;
     if (!N || N.state() !== "on") return;
     load().then((list) => {
       if (!list.length) { KN.ui.toast("カードを読めませんでした"); return; }
-      const h = hist();
-      const avoid = new Set();
-      const max = limit();
-      let skips = 0;
-      let cur = null;
-      const box = node(html`
-        <div class="kc">
-          <button type="button" class="kc-card js-kc-flip" aria-expanded="false">
-            <span class="kc-text js-kc-text"></span>
-            <span class="kc-more"><span class="kc-in"><span class="kc-src js-kc-src"></span><span class="kc-note js-kc-note"></span></span></span>
-          </button>
-        </div>`);
-      const card = box.querySelector(".js-kc-flip");
+      const v = visit();
+      const box = node(html`<div class="kc">${cardHtml()}</div>`);
       const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn btn-primary js-kc-take">考えたい</button></div>`);
-      const show = () => {
-        cur = pick(list, h, avoid);
-        if (!cur) { sh.close(); return; }
-        avoid.add(cur.id);
-        h.r = [cur.id].concat(h.r.filter((x) => x !== cur.id));
-        keep(h);
-        card.classList.remove("is-open");
-        card.setAttribute("aria-expanded", "false");
-        card.classList.toggle("is-long", [...cur.text].length > 24);
-        box.querySelector(".js-kc-text").textContent = cur.text;
-        box.querySelector(".js-kc-src").textContent = cur.source || "";
-        box.querySelector(".js-kc-note").textContent = cur.note || "";
-      };
-      card.addEventListener("click", () => {
-        const on = !card.classList.contains("is-open");
-        card.classList.toggle("is-open", on);
-        card.setAttribute("aria-expanded", String(on));
-      });
+      flipOn(box, v);
       foot.querySelector(".js-kc-skip").addEventListener("click", () => {
         KN.motion.fire("select");
-        if (cur) { h.s[cur.id] = Date.now(); keep(h); }
-        skips += 1;
-        if (skips >= max) { sh.close(); KN.ui.toast("今はここまで"); return; }
-        show();
+        skip(list, v);
+        if (v.end) { sh.close(); KN.ui.toast("今はここまで"); return; }
+        paintCard(box, v);
       });
-      foot.querySelector(".js-kc-take").addEventListener("click", async () => {
-        if (!cur) return;
+      foot.querySelector(".js-kc-take").addEventListener("click", () => {
+        if (!v.cur) return;
         KN.motion.fire("select");
-        const c = cur;
-        const had = N.list().find((n) => isSage(n) && headOf(n) === c.text);
-        h.t[c.id] = Date.now();
-        keep(h);
+        const t = take(v, o && o.onTake);
         sh.close();
-        if (had) { KN.ui.toast("先哲にあります", { action: { label: "開く", onClick: () => KN.screens.notes.open(had.id) } }); return; }
-        const n = N.draft();
-        n.notebook = THINK;
-        n.tags = [TAG];
-        n.body = bodyOf(c);
-        if (!N.put(n)) { KN.ui.toast("ノートに保存できませんでした"); return; }
-        await N.flush();
-        if (N.pending(n.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
-        if (o && o.onTake) o.onTake(n);
-        KN.ui.toast("先哲に置きました", { action: { label: "開く", onClick: () => KN.screens.notes.open(n.id) } });
+        return t;
       });
       const sh = KN.ui.sheet({
         title: "先哲",
@@ -165,9 +192,71 @@
         grow: o && o.from && o.from.isConnected ? { from: o.from, back: () => (o.from.isConnected ? o.from : null) } : null,
         footer: foot,
       });
-      show();
+      if (!next(list, v)) { sh.close(); return; }
+      paintCard(box, v);
     });
   }
 
-  KN.cards = { open, load, own, isSage, TAG, limit, FILES, KEY };
+  /* ---- 今日の机（archive の席1。日記の一行と今日の問いのあいだ。docs/cards-spec.md） ----
+     読み込み・2分より長く離れて戻ると新しい一枚（今日の問いと同じ）。机は store が変わるたびに組み直すので、
+     出会いはここに持つ（組み直しでは替えない）。見送りの上限・考えたいで「今はここまで」、次に開くまでそのまま。
+     daily は評価しない（tests/daily-rules.js）——その言葉を含む一枚は机に出さない（先哲の紙には出る）。 */
+  const NOT_DAILY = /目標|連続|達成|割合|先月|前月|平均|記録更新|ストリーク|サボ|がんば|頑張|未記入|書いていない|空白|できなかった/;
+  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test(`${c.text}${c.source || ""}${c.note || ""}`));
+  let deskV = null, deskEl = null, away = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") { away = Date.now(); return; }
+    if (away && Date.now() - away > 2 * 60 * 1000) { deskV = null; if (deskEl && deskEl.isConnected) paintDesk(deskEl); }
+    away = 0;
+  });
+  function paintDesk(el) {
+    if (!all) return;
+    const list = forDesk(all);
+    if (!deskV) { deskV = visit(); next(list, deskV); }
+    const end = deskV.end || !deskV.cur;
+    el.hidden = !list.length;
+    el.querySelector(".js-kc-flip").hidden = end;
+    el.querySelector(".kc-desk-acts").hidden = end;
+    el.querySelector(".js-kc-end").hidden = !end;
+    if (!end) paintCard(el, deskV);
+  }
+  /** 机の一枚（ノートが開けて、鍵で隠れていないときだけ）。 */
+  function desk() {
+    const N = KN.notes;
+    if (!N || N.state() !== "on" || (KN.lock && KN.lock.hides && KN.lock.hides("notes"))) return null;
+    const el = node(html`
+      <section class="kc-desk" hidden>
+        <span class="kc-desk-t">先哲</span>
+        ${cardHtml("is-desk")}
+        <p class="kc-end js-kc-end" hidden>今はここまで</p>
+        <div class="kc-desk-acts">
+          <button type="button" class="think-today-go js-kc-take">${U.icon("quote")}<span>考えたい</span></button>
+          <button type="button" class="think-today-other js-kc-skip">見送る</button>
+        </div>
+      </section>`);
+    deskEl = el;
+    el.querySelector(".js-kc-flip").addEventListener("click", () => {
+      if (!deskV) return;
+      deskV.open = !deskV.open;
+      paintCard(el, deskV);
+    });
+    el.querySelector(".js-kc-skip").addEventListener("click", () => {
+      if (!deskV || !all) return;
+      KN.motion.fire("select");
+      skip(forDesk(all), deskV);
+      paintDesk(el);
+    });
+    el.querySelector(".js-kc-take").addEventListener("click", () => {
+      if (!deskV || !deskV.cur) return;
+      KN.motion.fire("select");
+      const t = take(deskV);
+      paintDesk(el);
+      return t;
+    });
+    if (all) paintDesk(el);
+    else load().then(() => { if (el.isConnected || el === deskEl) paintDesk(el); });
+    return el;
+  }
+
+  KN.cards = { open, desk, load, own, isSage, TAG, limit, FILES, KEY };
 })();

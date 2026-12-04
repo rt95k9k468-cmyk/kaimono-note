@@ -2222,6 +2222,9 @@
         KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした");
       });
     });
+    /* 先哲の一枚（docs/cards-spec.md）：日記の一行と今日の問いのあいだ。今日だけ。 */
+    const sage = day === U.todayKey() && KN.cards ? KN.cards.desk() : null;
+    if (sage) el.append(sage);
     const ask = askOK() ? thinkHome(day) : null;
     if (ask) { el.append(ask); el.querySelector(".js-desk-think").remove(); }
     return el;

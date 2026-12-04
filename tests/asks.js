@@ -360,7 +360,7 @@ const { open, checker, ASKS } = require("./lib");
   }
   t.check("日記の「？」の行は今日の問いに引かない", !fromDiary.includes("試験の日記の問い"), JSON.stringify(fromDiary));
   await page.evaluate((id) => { const n = KN.notes.get(id); KN.notes.edit(id, { body: `${n.body}\n？ 試験の自分の問い` }); }, pastNote);
-  await page.evaluate(() => { KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("archive"); });
+  await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); });
   await page.waitForTimeout(500);
   let mine = null;
   for (let i = 0; i < 9 && !mine; i++) {
@@ -484,6 +484,40 @@ const { open, checker, ASKS } = require("./lib");
   await page.click(".sheet.is-open .js-kc-skip");
   await sheetGone();
   t.check("見送れる枚数は設定（cardSkips）で変わる", true);
+
+  /* ---- 先哲の一枚を今日の机にも（日記の一行と今日の問いのあいだ）。組み直しでは替えない・上限で「今はここまで」 ---- */
+  await page.evaluate(() => { localStorage.removeItem("kn-cards"); KN.store.update((s) => { delete s.settings.cardSkips; }); KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); });
+  await page.waitForFunction(() => { const e = document.querySelector(".day-slide:not(.is-past) .kc-desk:not([hidden]) .js-kc-text"); return e && e.textContent.trim(); }, null, { timeout: 8000 });
+  const deskSel = ".kc-desk:not([hidden])";
+  const order = await page.evaluate((sel) => { const d = document.querySelector(sel).closest(".arc-desk"); return [...d.children].map((c) => c.className.split(" ")[0]); }, deskSel);
+  t.check("机の順：日記の一行 → 先哲 → 今日の問い", order.join(">") === "arc-desk-row>kc-desk>think-home", order.join(">"));
+  const deskText = () => page.evaluate((sel) => document.querySelector(`${sel} .js-kc-text`).textContent, deskSel);
+  const d0 = await deskText();
+  t.check("机の一枚：出典と説明は畳む", await page.evaluate((sel) => getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "hidden", deskSel));
+  await page.click(`${deskSel} .js-kc-flip`);
+  await page.waitForTimeout(400);
+  await page.evaluate(() => KN.store.update((s) => { s.settings.cardSkips = 3; }));
+  await page.waitForTimeout(400);
+  t.check("組み直しても同じ一枚・開いたまま", (await deskText()) === d0
+    && await page.evaluate((sel) => getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "visible", deskSel));
+  const deskSeen = [d0];
+  for (let i = 0; i < 2; i++) { await page.click(`${deskSel} .js-kc-skip`); await page.waitForTimeout(200); deskSeen.push(await deskText()); }
+  await page.click(`${deskSel} .js-kc-skip`);
+  await page.waitForTimeout(200);
+  const ended = await page.evaluate((sel) => { const d = document.querySelector(sel); return { end: !d.querySelector(".js-kc-end").hidden, card: d.querySelector(".js-kc-flip").hidden, acts: d.querySelector(".kc-desk-acts").hidden }; }, deskSel);
+  t.check("机：三枚見送ると「今はここまで」（一枚と押し口は隠れる）", new Set(deskSeen).size === 3 && ended.end && ended.card && ended.acts, JSON.stringify({ deskSeen, ended }));
+  const deskAll = await page.evaluate(() => document.querySelector(".day-slide:not(.is-past) .arc-desk").innerText);
+  t.check("机に数・評価の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|目標|平均/.test(deskAll), deskAll.slice(0, 80));
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.notes && KN.notes.state() === "on", null, { timeout: 8000 });
+  await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); });
+  await page.waitForFunction(() => { const e = document.querySelector(".day-slide:not(.is-past) .kc-desk:not([hidden]) .js-kc-text"); return e && e.textContent.trim(); }, null, { timeout: 8000 });
+  const d1 = await deskText();
+  await page.click(`${deskSel} .js-kc-take`);
+  await page.waitForTimeout(800);
+  const deskTook = await page.evaluate((txt) => ({ note: KN.notes.list().some((n) => n.tags.includes("先哲") && n.body.split("\n")[0] === txt && n.notebook === "thinking"),
+    end: !document.querySelector(".kc-desk:not([hidden]) .js-kc-end").hidden }), d1);
+  t.check("開き直すと新しい一枚・机の考えたいも先哲のノートに（そのあと「今はここまで」）", deskTook.note && deskTook.end, JSON.stringify(deskTook));
 
   t.check("ページのエラーなし", errors.length === 0, errors.join(" | "));
   await browser.close();
