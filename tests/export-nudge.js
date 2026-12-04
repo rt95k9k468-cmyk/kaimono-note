@@ -10,6 +10,9 @@ const { open, checker } = require("./lib");
   const { browser, page, errors } = await open({
     nudge: true, touch: true,
     before: (ctx) => ctx.addInitScript(() => {
+      /* iPhone だけに出す（iPad は Mac を名乗る）。window.__ua で名乗りを替えて確かめる。 */
+      window.__ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)";
+      Object.defineProperty(navigator, "userAgent", { get: () => window.__ua });
       navigator.canShare = () => true;
       navigator.share = async (d) => { window.__shared = d.files[0].name; };
     }),
@@ -50,6 +53,15 @@ const { open, checker } = require("./lib");
   t.check("「あとで」で消える", !(await toastText()).includes("週に一度"));
   await nudge();
   t.check("同じ日にはもう出さない", !(await toastText()).includes("週に一度"));
+
+  /* iPad（Mac を名乗る）・パソコンでは、7日たっていても出さない。 */
+  for (const ua of ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"]) {
+    await fresh();
+    await page.evaluate((u) => { window.__ua = u; }, ua);
+    await nudge();
+    t.check("iPhone 以外では出さない：" + ua.slice(13, 24), !(await toastText()).includes("週に一度"));
+  }
+  await page.evaluate(() => { window.__ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"; });
 
   /* Dropbox に昨日届いていても、手の書き出しが古ければ出す（Dropbox と別の場所へ置くため）。 */
   await fresh();

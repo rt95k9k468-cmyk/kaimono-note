@@ -1355,6 +1355,8 @@
 
   function nudge() {
     if (document.visibilityState !== "visible") return;
+    /* iPhone だけ。パソコン・iPad（Mac を名乗る）では出さない（利用者が決めた）。 */
+    if (!/iPhone/.test(navigator.userAgent || "")) return;
     /* 読み終える前は saveBackup が断るので、出さない（次に前へ出たとき）。 */
     if ((KN.diaryIdb && !KN.diaryIdb.settled()) || (KN.notes && !KN.notes.settled())) return;
     const day = KN.util.todayKey();
