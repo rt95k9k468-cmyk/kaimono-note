@@ -1,6 +1,6 @@
 /* =========================================================
    くらしノート — ことばカード（先哲）：data/cards/ から一枚を引く紙と、考えたいのノート
-   仕様は docs/cards-spec.md。一枚ずつ、本文だけ大きく → 押すと出典と説明。押せるのは「見送る」「考えたい」だけ。
+   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・文脈）→「ノートで考える」でノート。ほかは「見送る」だけ。
    数・連続・既読・共有・通知・演出は置かない（考える入口で、長く触らせない）。
    履歴は端末だけ（localStorage `kn-cards`。kaimono-note-v2 の外＝控え・同期に乗らない。消えても害はない）：
    s＝見送った時刻（30日で落とす。そのあいだは出にくい）、t＝考えたいにした時刻（もう引かない）、r＝最近出した id（新しい順）。
@@ -81,19 +81,31 @@
     return v >= 1 && v <= 5 ? v : 3;
   }
 
-  /* 考えたいのノートの本文：本文／— 出典／日付。自分の行は、この三つのほかの中身のある行。 */
+  /* 解説（docs/cards-spec.md「決めたこと」）：読み（読めないものだけ）・意味・文脈。前の形（note だけ）は意味として読む。 */
+  const exOf = (c) => ({ yomi: c.yomi || "", mean: c.mean || c.note || "", ctx: c.ctx || "" });
+  const EX = [["yomi", "読み"], ["mean", "意味"], ["ctx", "文脈"]];
+
+  /* 「ノートで考える」のノートの本文：原文／— 出典／（空行）読み：・意味：・文脈：／（空行）日付。
+     自分の行は、このほかの中身のある行（その下に書く）。 */
   const DATE = /^\d{1,2}月\d{1,2}日\([日月火水木金土]\)$/;
+  const MINE_NOT = /^(— |読み：|意味：|文脈：)/;
   const dateLine = () => { const k = U.todayKey(); const d = U.dayDate(k); return `${d.getMonth() + 1}月${d.getDate()}日(${U.weekdayJa(k)})`; };
-  const bodyOf = (c) => [c.text, c.source ? `— ${c.source}` : "", dateLine()].filter(Boolean).join("\n");
+  function bodyOf(c) {
+    const ex = exOf(c);
+    const head = [c.text, c.source ? `— ${c.source}` : ""].filter(Boolean).join("\n");
+    const lines = EX.filter(([k]) => ex[k]).map(([k, w]) => `${w}：${ex[k]}`).join("\n");
+    return [head, lines, dateLine()].filter(Boolean).join("\n\n");
+  }
   const headOf = (n) => (n.body.split("\n").find((l) => l.trim()) || "").trim();
   const isSage = (n) => !!n && Array.isArray(n.tags) && n.tags.includes(TAG);
-  /** 自分の行を足したか（頭の行・「— 」の行・日付だけの行のほかに中身があるか）。 */
+  /** 自分の行を足したか（原文・出典・解説・日付だけの行のほかに中身があるか）。 */
   function own(n) {
     const lines = String(n.body || "").split("\n").map((l) => l.trim()).filter(Boolean);
-    return lines.slice(1).some((l) => !/^— /.test(l) && !DATE.test(l)) || !!String(n.title || "").trim() && n.title.trim() !== lines[0];
+    return lines.slice(1).some((l) => !MINE_NOT.test(l) && !DATE.test(l)) || (!!String(n.title || "").trim() && n.title.trim() !== lines[0]);
   }
 
-  /* 一度の出会い（visit）：開いたとき（読み込み・2分より長く離れて戻る・紙を開く）に新しく。見送りはここで数える（画面に出さない）。 */
+  /* 一度の出会い（visit）：開いたとき（読み込み・2分より長く離れて戻る・紙を開く）に新しく。見送りはここで数える（画面に出さない）。
+     open＝「考えたい」で解説を開いた。開いたあとの押し口は「ノートで考える」。 */
   const visit = () => ({ h: hist(), avoid: new Set(), skips: 0, cur: null, open: false, end: false });
   function next(list, v) {
     v.cur = pick(list, v.h, v.avoid);
@@ -104,7 +116,7 @@
     keep(v.h);
     return v.cur;
   }
-  /** 見送る：30日は出にくく。上限に達したら終わり（end）。 */
+  /** 見送る（解説を開く前でも後でも）：30日は出にくく。上限に達したら終わり（end）。 */
   function skip(list, v) {
     if (v.cur) { v.h.s[v.cur.id] = Date.now(); keep(v.h); }
     v.skips += 1;
@@ -115,7 +127,7 @@
     if (KN.app.activeScreen && KN.app.activeScreen() !== "notes") KN.app.showScreen("notes");
     KN.screens.notes.open(id);
   };
-  /** 考えたい：冊 thinking・タグ先哲のノート（既存のノートの保存のまま）。同じ本文の先哲があれば作らず開く口だけ。 */
+  /** ノートで考える：冊 thinking・タグ先哲のノート（既存のノートの保存のまま）。同じ原文の先哲があれば作らず開く口だけ。 */
   async function take(v, onTake) {
     const N = KN.notes, c = v.cur;
     if (!c || !N || N.state() !== "on") return;
@@ -136,29 +148,35 @@
     KN.ui.toast("先哲に置きました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
   }
 
-  /* 一枚の中身（紙と机で同じ組み）：本文を押すと出典と説明。 */
+  /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説（読み・意味・文脈）と出典が下に開く。 */
   const cardHtml = (cls) => html`
-    <button type="button" class="kc-card ${cls || ""} js-kc-flip" aria-expanded="false">
-      <span class="kc-text js-kc-text"></span>
-      <span class="kc-more"><span class="kc-in"><span class="kc-src js-kc-src"></span><span class="kc-note js-kc-note"></span></span></span>
-    </button>`;
+    <div class="kc-card ${cls || ""}">
+      <p class="kc-text js-kc-text"></p>
+      <div class="kc-more"><div class="kc-in">
+        <dl class="kc-ex">
+          ${EX.map(([k, w]) => html`<div class="kc-ex-row js-kc-${k}"><dt>${w}</dt><dd></dd></div>`)}
+        </dl>
+        <p class="kc-src js-kc-src"></p>
+      </div></div>
+    </div>`;
+  /** box … 一枚と押し口を含む器。押し口の字は、開く前「考えたい」・開いたあと「ノートで考える」。 */
   function paintCard(box, v) {
-    const card = box.querySelector(".js-kc-flip");
-    if (!v.cur) return;
+    const c = v.cur;
+    if (!c) return;
+    const ex = exOf(c);
+    const card = box.querySelector(".kc-card");
     card.classList.toggle("is-open", v.open);
-    card.setAttribute("aria-expanded", String(v.open));
-    card.classList.toggle("is-long", [...v.cur.text].length > 24);
-    box.querySelector(".js-kc-text").textContent = v.cur.text;
-    box.querySelector(".js-kc-src").textContent = v.cur.source || "";
-    box.querySelector(".js-kc-note").textContent = v.cur.note || "";
-  }
-  function flipOn(box, v) {
-    const card = box.querySelector(".js-kc-flip");
-    card.addEventListener("click", () => {
-      v.open = !v.open;
-      card.classList.toggle("is-open", v.open);
-      card.setAttribute("aria-expanded", String(v.open));
+    card.classList.toggle("is-long", [...c.text].length > 24);
+    box.querySelector(".js-kc-text").textContent = c.text;
+    EX.forEach(([k]) => {
+      const row = box.querySelector(`.js-kc-${k}`);
+      row.hidden = !ex[k];
+      row.querySelector("dd").textContent = ex[k];
     });
+    box.querySelector(".js-kc-src").textContent = c.source ? `— ${c.source}` : "";
+    box.querySelector(".kc-more").setAttribute("aria-hidden", String(!v.open));
+    const t = box.querySelector(".js-kc-take-t");
+    if (t) t.textContent = v.open ? "ノートで考える" : "考えたい";
   }
 
   /** 先哲の紙（ノートの先哲の面の「一枚ひく」）。o.from … 膨らむ元のカード、o.onTake … ノートを置けたあと（面の組み直し）。 */
@@ -169,17 +187,18 @@
       if (!list.length) { KN.ui.toast("カードを読めませんでした"); return; }
       const v = visit();
       const box = node(html`<div class="kc">${cardHtml()}</div>`);
-      const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn btn-primary js-kc-take">考えたい</button></div>`);
-      flipOn(box, v);
+      const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
+      const paint = () => paintCard(sh.el, v);
       foot.querySelector(".js-kc-skip").addEventListener("click", () => {
         KN.motion.fire("select");
         skip(list, v);
         if (v.end) { sh.close(); KN.ui.toast("今はここまで"); return; }
-        paintCard(box, v);
+        paint();
       });
       foot.querySelector(".js-kc-take").addEventListener("click", () => {
         if (!v.cur) return;
         KN.motion.fire("select");
+        if (!v.open) { v.open = true; paint(); return; }
         const t = take(v, o && o.onTake);
         sh.close();
         return t;
@@ -193,16 +212,16 @@
         footer: foot,
       });
       if (!next(list, v)) { sh.close(); return; }
-      paintCard(box, v);
+      paint();
     });
   }
 
   /* ---- 今日の机（archive の席1。日記の一行と今日の問いのあいだ。docs/cards-spec.md） ----
      読み込み・2分より長く離れて戻ると新しい一枚（今日の問いと同じ）。机は store が変わるたびに組み直すので、
-     出会いはここに持つ（組み直しでは替えない）。見送りの上限・考えたいで「今はここまで」、次に開くまでそのまま。
+     出会いはここに持つ（組み直しでは替えない）。見送りの上限・ノートで考えるで「今はここまで」、次に開くまでそのまま。
      daily は評価しない（tests/daily-rules.js）——その言葉を含む一枚は机に出さない（先哲の紙には出る）。 */
   const NOT_DAILY = /目標|連続|達成|割合|先月|前月|平均|記録更新|ストリーク|サボ|がんば|頑張|未記入|書いていない|空白|できなかった/;
-  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test(`${c.text}${c.source || ""}${c.note || ""}`));
+  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test([c.text, c.source, c.note, c.yomi, c.mean, c.ctx].join("")));
   let deskV = null, deskEl = null, away = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { away = Date.now(); return; }
@@ -215,7 +234,7 @@
     if (!deskV) { deskV = visit(); next(list, deskV); }
     const end = deskV.end || !deskV.cur;
     el.hidden = !list.length;
-    el.querySelector(".js-kc-flip").hidden = end;
+    el.querySelector(".kc-card").hidden = end;
     el.querySelector(".kc-desk-acts").hidden = end;
     el.querySelector(".js-kc-end").hidden = !end;
     if (!end) paintCard(el, deskV);
@@ -230,16 +249,11 @@
         ${cardHtml("is-desk")}
         <p class="kc-end js-kc-end" hidden>今はここまで</p>
         <div class="kc-desk-acts">
-          <button type="button" class="think-today-go js-kc-take">${U.icon("quote")}<span>考えたい</span></button>
+          <button type="button" class="think-today-go js-kc-take">${U.icon("quote")}<span class="js-kc-take-t">考えたい</span></button>
           <button type="button" class="think-today-other js-kc-skip">見送る</button>
         </div>
       </section>`);
     deskEl = el;
-    el.querySelector(".js-kc-flip").addEventListener("click", () => {
-      if (!deskV) return;
-      deskV.open = !deskV.open;
-      paintCard(el, deskV);
-    });
     el.querySelector(".js-kc-skip").addEventListener("click", () => {
       if (!deskV || !all) return;
       KN.motion.fire("select");
@@ -249,6 +263,7 @@
     el.querySelector(".js-kc-take").addEventListener("click", () => {
       if (!deskV || !deskV.cur) return;
       KN.motion.fire("select");
+      if (!deskV.open) { deskV.open = true; paintDesk(el); return; }
       const t = take(deskV);
       paintDesk(el);
       return t;

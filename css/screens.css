@@ -3157,9 +3157,10 @@ a.btn { text-decoration: none; }
 .kc-card.is-desk { min-height: 0; padding: var(--sp-2) 0 var(--sp-3); gap: var(--sp-2); }
 .kc-card.is-desk .kc-text { font: var(--fw-bold) var(--fs-lg)/1.6 var(--font-display); }
 .kc-card.is-desk:not(.is-open) .kc-more { margin-top: calc(-1 * var(--sp-2)); }
+.kc-desk .kc-card[hidden] { display: none; }
 .kc-end { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-md); }
 .kc-desk-acts { display: flex; align-items: center; gap: var(--sp-2); }
-.kc-desk-acts[hidden], .kc-desk .kc-card[hidden] { display: none; }
+.kc-desk-acts[hidden] { display: none; }
 .think-today-other.js-think-no { margin-left: auto; min-width: 44px; justify-content: center; color: var(--c-text-3); }
 /* 頁の組み（構1・shots/vision/README.md 6.1・6.4）。箱・影・区切りの線は無い。長い一件の畳みは JS の watchFold。 */
 .arc-log-row.is-page { display: block; cursor: default; }
@@ -4836,17 +4837,21 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .ask-foot { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2); width: 100%; }
 .ask-foot .btn-primary { width: 100%; }
 .notes-asks-empty { margin: 0; padding: var(--sp-10) var(--sp-6); text-align: center; color: var(--c-text-2); font-size: var(--fs-md); }
-/* 先哲の紙（js/cards.js・docs/cards-spec.md）：本文だけ大きく。押すと出典と説明が下に開く。演出はしない。 */
-.kc-card { display: grid; gap: var(--sp-4); width: 100%; min-height: 12em; align-content: center; padding: var(--sp-4) var(--sp-1);
-  background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.kc-text { font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.5; overflow-wrap: anywhere; }
+/* 先哲の紙（js/cards.js・docs/cards-spec.md）：原文だけ大きく。「考えたい」で解説（読み・意味・文脈）と出典が下に開く。演出はしない。 */
+.kc-card { display: grid; gap: var(--sp-4); width: 100%; min-height: 12em; align-content: center; padding: var(--sp-4) var(--sp-1); }
+.kc-text { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.5; overflow-wrap: anywhere; }
 .kc-card.is-long .kc-text { font-size: var(--fs-xl); }
 .kc-more { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
   transition: grid-template-rows var(--m-state) var(--ease), opacity var(--m-state) var(--ease), visibility var(--m-state); }
-.kc-in { display: grid; gap: var(--sp-2); min-height: 0; overflow: hidden; }
+.kc-in { display: grid; gap: var(--sp-3); min-height: 0; overflow: hidden; }
 .kc-card.is-open .kc-more { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
-.kc-src { color: var(--c-text-2); font-size: var(--fs-sm); }
-.kc-note { color: var(--c-text); font-size: var(--fs-md); line-height: var(--lh-body, 1.7); }
+.kc-card:not(.is-open) .kc-more { margin-top: calc(-1 * var(--sp-4)); }
+.kc-ex { display: grid; gap: var(--sp-2); margin: 0; }
+.kc-ex-row { display: grid; grid-template-columns: 2.6em 1fr; gap: var(--sp-2); align-items: baseline; }
+.kc-ex-row[hidden] { display: none; }
+.kc-ex dt { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.kc-ex dd { margin: 0; color: var(--c-text); font-size: var(--fs-md); line-height: var(--lh-body, 1.7); }
+.kc-src { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
 .kc-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); width: 100%; }
 /* 問いに答える紙：問いは欄の外に大きく（docs/thinking.md）。 */
 .ask-sheet-q { margin: 0; color: var(--c-primary); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.5; }

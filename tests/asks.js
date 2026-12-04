@@ -416,14 +416,15 @@ const { open, checker, ASKS } = require("./lib");
   t.check("束のファイルは cards.js の FILES と同じ", files.join() === (await page.evaluate(() => KN.cards.FILES.slice().sort().join())), files.join());
   const bad = [], seenId = new Set(), seenText = new Set();
   files.forEach((f) => JSON.parse(fs.readFileSync(path.join(dir, `${f}.json`), "utf8")).forEach((c) => {
-    const n = [...(c.note || "")].length;
-    if (!c.id || !c.text || !c.source || !KINDS.includes(c.kind)) bad.push(`${f}:${c.id} 欄`);
-    if (n < 40 || n > 80) bad.push(`${c.id} 説明${n}字`);
+    const len = (x) => [...(x || "")].length;
+    const m = len(c.mean), x = len(c.ctx);
+    if (!c.id || !c.text || !c.source || !KINDS.includes(c.kind) || c.note) bad.push(`${f}:${c.id} 欄`);
+    if (m < 20 || m > 120 || x < 20 || x > 120 || m + x < 70 || m + x > 220 || len(c.yomi) > 120) bad.push(`${c.id} 解説${m}+${x}字`);
     if (seenId.has(c.id)) bad.push(`${c.id} id重複`);
     if (seenText.has(c.text)) bad.push(`${c.id} 本文重複`);
     seenId.add(c.id); seenText.add(c.text);
   }));
-  t.check("束の形（欄・kind・説明40〜80字・id と本文の重複なし）", !bad.length, bad.slice(0, 8).join(" "));
+  t.check("束の形（欄・kind・意味と文脈それぞれ20〜120字・id と本文の重複なし）", !bad.length, bad.slice(0, 8).join(" "));
 
   await page.evaluate(() => { localStorage.removeItem("kn-cards"); KN.app.showScreen("notes"); KN.screens.notes.again(); });
   await page.waitForSelector("#screen-notes .js-sages", { timeout: 5000 });
@@ -440,11 +441,15 @@ const { open, checker, ASKS } = require("./lib");
   await drawOpen();
   const hiddenFirst = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility === "hidden");
   const btns = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .kc-acts button")].map((b) => b.textContent.trim()));
-  t.check("一枚ひく：本文だけ（出典・説明は畳む）・押せるのは見送る｜考えたい", hiddenFirst && btns.join("|") === "見送る|考えたい", btns.join("|"));
-  await page.click(".sheet.is-open .js-kc-flip");
+  t.check("一枚ひく：原文だけ（解説は畳む）・押せるのは見送る｜考えたい", hiddenFirst && btns.join("|") === "見送る|考えたい", btns.join("|"));
+  const notesBefore = await page.evaluate(() => KN.notes.list().length);
+  await page.click(".sheet.is-open .js-kc-take");
   await page.waitForTimeout(400);
-  t.check("本文を押すと出典と説明", await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility === "visible"
-    && document.querySelector(".sheet.is-open .js-kc-src").textContent.trim().length > 0));
+  const opened = await page.evaluate(() => ({ vis: getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility,
+    mean: document.querySelector(".sheet.is-open .js-kc-mean dd").textContent.trim(), ctx: document.querySelector(".sheet.is-open .js-kc-ctx dd").textContent.trim(),
+    src: document.querySelector(".sheet.is-open .js-kc-src").textContent.trim(), go: document.querySelector(".sheet.is-open .js-kc-take").textContent.trim(), notes: KN.notes.list().length }));
+  t.check("考えたい：解説（意味・文脈）と出典が開き、押し口は「ノートで考える」（まだノートにしない）", opened.vis === "visible" && opened.mean && opened.ctx && opened.src
+    && opened.go === "ノートで考える" && opened.notes === notesBefore, JSON.stringify(opened));
   const sheetText = await page.evaluate(() => document.querySelector(".sheet.is-open").innerText);
   t.check("数・評価・共有の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|共有|シェア/.test(sheetText), sheetText.slice(0, 80));
   const seenCards = [await cardNow()];
@@ -460,10 +465,13 @@ const { open, checker, ASKS } = require("./lib");
   await drawOpen();
   const took = await cardNow();
   await page.click(".sheet.is-open .js-kc-take");
+  await page.waitForTimeout(300);
+  await page.click(".sheet.is-open .js-kc-take");
   await sheetGone();
   await page.waitForTimeout(500);
   const made = await page.evaluate((txt) => KN.notes.list().filter((n) => n.tags.includes("先哲")).map((n) => ({ id: n.id, nb: n.notebook, body: n.body, head: n.body.split("\n")[0] })).find((n) => n.head === txt), took);
-  t.check("考えたい：冊 thinking・タグ先哲・本文／— 出典／日付のノート", !!made && made.nb === "thinking" && /\n— .+\n10月6日\(火\)$/.test(made.body), made && made.body);
+  t.check("ノートで考える：冊 thinking・タグ先哲・原文／— 出典／解説（意味・文脈）／日付のノート", !!made && made.nb === "thinking"
+    && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n文脈：.+\n\n10月6日\(火\)$/.test(made.body), made && made.body);
   const face = () => page.evaluate(() => [...document.querySelectorAll("#screen-notes .notes-sec, #screen-notes .is-sage .note-t")].map((e) => e.textContent.trim()));
   const f1 = await face();
   t.check("先哲の面の「まだ」に並ぶ", f1.indexOf("まだ") >= 0 && f1.indexOf(took) > f1.indexOf("まだ"), f1.join("|"));
@@ -494,7 +502,7 @@ const { open, checker, ASKS } = require("./lib");
   const deskText = () => page.evaluate((sel) => document.querySelector(`${sel} .js-kc-text`).textContent, deskSel);
   const d0 = await deskText();
   t.check("机の一枚：出典と説明は畳む", await page.evaluate((sel) => getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "hidden", deskSel));
-  await page.click(`${deskSel} .js-kc-flip`);
+  await page.click(`${deskSel} .js-kc-take`);
   await page.waitForTimeout(400);
   await page.evaluate(() => KN.store.update((s) => { s.settings.cardSkips = 3; }));
   await page.waitForTimeout(400);
@@ -504,7 +512,7 @@ const { open, checker, ASKS } = require("./lib");
   for (let i = 0; i < 2; i++) { await page.click(`${deskSel} .js-kc-skip`); await page.waitForTimeout(200); deskSeen.push(await deskText()); }
   await page.click(`${deskSel} .js-kc-skip`);
   await page.waitForTimeout(200);
-  const ended = await page.evaluate((sel) => { const d = document.querySelector(sel); return { end: !d.querySelector(".js-kc-end").hidden, card: d.querySelector(".js-kc-flip").hidden, acts: d.querySelector(".kc-desk-acts").hidden }; }, deskSel);
+  const ended = await page.evaluate((sel) => { const d = document.querySelector(sel); return { end: !d.querySelector(".js-kc-end").hidden, card: d.querySelector(".kc-card").hidden, acts: d.querySelector(".kc-desk-acts").hidden }; }, deskSel);
   t.check("机：三枚見送ると「今はここまで」（一枚と押し口は隠れる）", new Set(deskSeen).size === 3 && ended.end && ended.card && ended.acts, JSON.stringify({ deskSeen, ended }));
   const deskAll = await page.evaluate(() => document.querySelector(".day-slide:not(.is-past) .arc-desk").innerText);
   t.check("机に数・評価の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|目標|平均/.test(deskAll), deskAll.slice(0, 80));
@@ -513,6 +521,10 @@ const { open, checker, ASKS } = require("./lib");
   await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); });
   await page.waitForFunction(() => { const e = document.querySelector(".day-slide:not(.is-past) .kc-desk:not([hidden]) .js-kc-text"); return e && e.textContent.trim(); }, null, { timeout: 8000 });
   const d1 = await deskText();
+  await page.click(`${deskSel} .js-kc-take`);
+  await page.waitForTimeout(300);
+  t.check("机：考えたいで解説が開き、押し口は「ノートで考える」", await page.evaluate((sel) => document.querySelector(`${sel} .js-kc-take`).textContent.trim() === "ノートで考える"
+    && getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "visible", deskSel));
   await page.click(`${deskSel} .js-kc-take`);
   await page.waitForTimeout(800);
   const deskTook = await page.evaluate((txt) => ({ note: KN.notes.list().some((n) => n.tags.includes("先哲") && n.body.split("\n")[0] === txt && n.notebook === "thinking"),
