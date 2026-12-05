@@ -1,6 +1,6 @@
 /* =========================================================
    くらしノート — ことばカード（先哲）：data/cards/ から一枚を引く紙と、考えたいのノート
-   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・文脈）→「ノートで考える」でノート。ほかは「見送る」だけ。
+   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・背景・身近な例・別の見方・問い）→「ノートで考える」でノート。ほかは「見送る」だけ。
    数・連続・既読・共有・通知・演出は置かない（考える入口で、長く触らせない）。
    履歴は端末だけ（localStorage `kn-cards`。kaimono-note-v2 の外＝控え・同期に乗らない。消えても害はない）：
    s＝見送った時刻（30日で落とす。そのあいだは出にくい）、t＝考えたいにした時刻（もう引かない）、r＝最近出した id（新しい順）。
@@ -53,7 +53,16 @@
       return { s: obj(h.s), t: obj(h.t), r: Array.isArray(h.r) ? h.r : [] };
     } catch (_) { return { s: {}, t: {}, r: [] }; }
   }
+  /* 机と紙は別々の出会い（visit）で h を持つ——書く前に端末の今の履歴と合わせる（片方が他方の「ノートにした」を消さないように）。 */
+  function sync(h) {
+    const cur = hist();
+    h.s = { ...cur.s, ...h.s };
+    h.t = { ...cur.t, ...h.t };
+    h.r = [...new Set(h.r.concat(cur.r))];
+    return h;
+  }
   function keep(h) {
+    sync(h);
     const now = Date.now();
     Object.keys(h.s).forEach((k) => { if (!(now - h.s[k] < SKIP_DAYS * DAY)) delete h.s[k]; });
     h.r = h.r.slice(0, RECENT);
@@ -62,8 +71,10 @@
 
   /** 一枚を引く：考えたいにしたもの・この紙で出したものは引かない。最近出したものは避ける（出尽くしたら避けない）。
       見送って30日のうちは重さ 1/10。 */
-  function pick(list, h, avoid) {
+  function pick(all0, h, avoid) {
     const now = Date.now();
+    const list = full(all0);
+    sync(h);
     let pool = list.filter((c) => !h.t[c.id] && !avoid.has(c.id));
     if (!pool.length) pool = list.filter((c) => !avoid.has(c.id));
     const fresh = pool.filter((c) => !h.r.includes(c.id));
@@ -81,19 +92,23 @@
     return v >= 1 && v <= 5 ? v : 3;
   }
 
-  /* 解説（docs/cards-spec.md「決めたこと」）：読み（読めないものだけ）・意味・文脈。前の形（note だけ）は意味として読む。 */
-  const exOf = (c) => ({ yomi: c.yomi || "", mean: c.mean || c.note || "", ctx: c.ctx || "" });
-  const EX = [["yomi", "読み"], ["mean", "意味"], ["ctx", "文脈"]];
+  /* 解説（docs/cards-spec.md「決めたこと」）：読み（読めないものだけ）・意味・背景・身近な例・別の見方・考えるための問い。
+     前の形（note だけ）は意味として読む。欄の無いものは出さない。 */
+  const EX = [["yomi", "読み"], ["mean", "意味"], ["ctx", "背景"], ["ex", "身近な例"], ["alt", "別の見方"]];
+  const exOf = (c) => ({ yomi: c.yomi || "", mean: c.mean || c.note || "", ctx: c.ctx || "", ex: c.ex || "", alt: c.alt || "",
+    qs: Array.isArray(c.qs) ? c.qs.filter((q) => typeof q === "string" && q.trim()) : [] });
+  /* 解説がそろった一枚（問いのあるもの）。一枚でもあれば、そろったものだけを引く（薄い解説を出さない。書き直しの途中）。 */
+  const full = (list) => { const f = list.filter((c) => exOf(c).qs.length); return f.length ? f : list; };
 
-  /* 「ノートで考える」のノートの本文：原文／— 出典／（空行）読み：・意味：・文脈：／（空行）日付。
-     自分の行は、このほかの中身のある行（その下に書く）。 */
+  /* 「ノートで考える」のノートの本文：原文／— 出典／（空行）読み：・意味：・背景：・身近な例：・別の見方：・問い：（一つ一行）／
+     （空行）日付。自分の行は、このほかの中身のある行（その下に書く）。問いは「？」で始めない（問いの面に混ぜない）。 */
   const DATE = /^\d{1,2}月\d{1,2}日\([日月火水木金土]\)$/;
-  const MINE_NOT = /^(— |読み：|意味：|文脈：)/;
+  const MINE_NOT = /^(— |読み：|意味：|背景：|文脈：|身近な例：|別の見方：|問い：)/;
   const dateLine = () => { const k = U.todayKey(); const d = U.dayDate(k); return `${d.getMonth() + 1}月${d.getDate()}日(${U.weekdayJa(k)})`; };
   function bodyOf(c) {
     const ex = exOf(c);
     const head = [c.text, c.source ? `— ${c.source}` : ""].filter(Boolean).join("\n");
-    const lines = EX.filter(([k]) => ex[k]).map(([k, w]) => `${w}：${ex[k]}`).join("\n");
+    const lines = EX.filter(([k]) => ex[k]).map(([k, w]) => `${w}：${ex[k]}`).concat(ex.qs.map((q) => `問い：${q}`)).join("\n");
     return [head, lines, dateLine()].filter(Boolean).join("\n\n");
   }
   const headOf = (n) => (n.body.split("\n").find((l) => l.trim()) || "").trim();
@@ -148,13 +163,14 @@
     KN.ui.toast("先哲に置きました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
   }
 
-  /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説（読み・意味・文脈）と出典が下に開く。 */
+  /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説と出典が下に開く（その場で広げる）。 */
   const cardHtml = (cls) => html`
     <div class="kc-card ${cls || ""}">
       <p class="kc-text js-kc-text"></p>
       <div class="kc-more"><div class="kc-in">
         <dl class="kc-ex">
           ${EX.map(([k, w]) => html`<div class="kc-ex-row js-kc-${k}"><dt>${w}</dt><dd></dd></div>`)}
+          <div class="kc-ex-row js-kc-qs"><dt>考えるための問い</dt><dd><ul class="kc-qs"></ul></dd></div>
         </dl>
         <p class="kc-src js-kc-src"></p>
       </div></div>
@@ -173,6 +189,9 @@
       row.hidden = !ex[k];
       row.querySelector("dd").textContent = ex[k];
     });
+    const qs = box.querySelector(".js-kc-qs");
+    qs.hidden = !ex.qs.length;
+    qs.querySelector("ul").replaceChildren(...ex.qs.map((q) => { const li = document.createElement("li"); li.textContent = q; return li; }));
     box.querySelector(".js-kc-src").textContent = c.source ? `— ${c.source}` : "";
     box.querySelector(".kc-more").setAttribute("aria-hidden", String(!v.open));
     const t = box.querySelector(".js-kc-take-t");
@@ -221,7 +240,7 @@
      出会いはここに持つ（組み直しでは替えない）。見送りの上限・ノートで考えるで「今はここまで」、次に開くまでそのまま。
      daily は評価しない（tests/daily-rules.js）——その言葉を含む一枚は机に出さない（先哲の紙には出る）。 */
   const NOT_DAILY = /目標|連続|達成|割合|先月|前月|平均|記録更新|ストリーク|サボ|がんば|頑張|未記入|書いていない|空白|できなかった/;
-  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test([c.text, c.source, c.note, c.yomi, c.mean, c.ctx].join("")));
+  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test([c.text, c.source, c.note, c.yomi, c.mean, c.ctx, c.ex, c.alt].concat(c.qs || []).join("")));
   let deskV = null, deskEl = null, away = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { away = Date.now(); return; }

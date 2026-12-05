@@ -419,12 +419,18 @@ const { open, checker, ASKS } = require("./lib");
     const len = (x) => [...(x || "")].length;
     const m = len(c.mean), x = len(c.ctx);
     if (!c.id || !c.text || !c.source || !KINDS.includes(c.kind) || c.note) bad.push(`${f}:${c.id} 欄`);
-    if (m < 20 || m > 120 || x < 20 || x > 120 || m + x < 70 || m + x > 220 || len(c.yomi) > 120) bad.push(`${c.id} 解説${m}+${x}字`);
+    if (len(c.yomi) > 120) bad.push(`${c.id} 読み`);
+    /* そろった形（問いのあるもの。docs/cards-spec.md「決めたこと」）と、書き直し前の薄い形（意味・文脈だけ）。 */
+    if (Array.isArray(c.qs)) {
+      const e = len(c.ex), a = len(c.alt), q = c.qs.map(len), all = m + x + e + a + q.reduce((s, n) => s + n, 0);
+      if (m < 80 || m > 200 || x < 60 || x > 200 || e < 40 || e > 160 || a < 40 || a > 160 || q.length < 2 || q.length > 3
+        || q.some((n) => n < 8 || n > 60) || all < 380 || all > 650) bad.push(`${c.id} 解説${m}/${x}/${e}/${a}/${q.join(",")}`);
+    } else if (m < 20 || m > 120 || x < 20 || x > 120 || m + x < 70 || m + x > 220) bad.push(`${c.id} 解説${m}+${x}字`);
     if (seenId.has(c.id)) bad.push(`${c.id} id重複`);
     if (seenText.has(c.text)) bad.push(`${c.id} 本文重複`);
     seenId.add(c.id); seenText.add(c.text);
   }));
-  t.check("束の形（欄・kind・意味と文脈それぞれ20〜120字・id と本文の重複なし）", !bad.length, bad.slice(0, 8).join(" "));
+  t.check("束の形（欄・kind・解説の字数・id と本文の重複なし）", !bad.length, bad.slice(0, 8).join(" "));
 
   await page.evaluate(() => { localStorage.removeItem("kn-cards"); KN.app.showScreen("notes"); KN.screens.notes.again(); });
   await page.waitForSelector("#screen-notes .js-sages", { timeout: 5000 });
@@ -447,8 +453,11 @@ const { open, checker, ASKS } = require("./lib");
   await page.waitForTimeout(400);
   const opened = await page.evaluate(() => ({ vis: getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility,
     mean: document.querySelector(".sheet.is-open .js-kc-mean dd").textContent.trim(), ctx: document.querySelector(".sheet.is-open .js-kc-ctx dd").textContent.trim(),
-    src: document.querySelector(".sheet.is-open .js-kc-src").textContent.trim(), go: document.querySelector(".sheet.is-open .js-kc-take").textContent.trim(), notes: KN.notes.list().length }));
-  t.check("考えたい：解説（意味・文脈）と出典が開き、押し口は「ノートで考える」（まだノートにしない）", opened.vis === "visible" && opened.mean && opened.ctx && opened.src
+    src: document.querySelector(".sheet.is-open .js-kc-src").textContent.trim(), go: document.querySelector(".sheet.is-open .js-kc-take").textContent.trim(), notes: KN.notes.list().length,
+    ex: document.querySelector(".sheet.is-open .js-kc-ex dd").textContent.trim(), alt: document.querySelector(".sheet.is-open .js-kc-alt dd").textContent.trim(),
+    qs: document.querySelectorAll(".sheet.is-open .js-kc-qs li").length }));
+  t.check("考えたい：解説（意味・背景・身近な例・別の見方・問い）と出典が開き、押し口は「ノートで考える」（まだノートにしない）。解説のそろった一枚だけ引く",
+    opened.vis === "visible" && opened.mean && opened.ctx && opened.ex && opened.alt && opened.qs >= 2 && opened.src
     && opened.go === "ノートで考える" && opened.notes === notesBefore, JSON.stringify(opened));
   const sheetText = await page.evaluate(() => document.querySelector(".sheet.is-open").innerText);
   t.check("数・評価・共有の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|共有|シェア/.test(sheetText), sheetText.slice(0, 80));
@@ -470,8 +479,8 @@ const { open, checker, ASKS } = require("./lib");
   await sheetGone();
   await page.waitForTimeout(500);
   const made = await page.evaluate((txt) => KN.notes.list().filter((n) => n.tags.includes("先哲")).map((n) => ({ id: n.id, nb: n.notebook, body: n.body, head: n.body.split("\n")[0] })).find((n) => n.head === txt), took);
-  t.check("ノートで考える：冊 thinking・タグ先哲・原文／— 出典／解説（意味・文脈）／日付のノート", !!made && made.nb === "thinking"
-    && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n文脈：.+\n\n10月6日\(火\)$/.test(made.body), made && made.body);
+  t.check("ノートで考える：冊 thinking・タグ先哲・原文／— 出典／解説（意味・背景・身近な例・別の見方・問い：）／日付のノート", !!made && made.nb === "thinking"
+    && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n背景：.+\n身近な例：.+\n別の見方：.+(\n問い：[^？?\n].+){2,3}\n\n10月6日\(火\)$/.test(made.body), made && made.body);
   const face = () => page.evaluate(() => [...document.querySelectorAll("#screen-notes .notes-sec, #screen-notes .is-sage .note-t")].map((e) => e.textContent.trim()));
   const f1 = await face();
   t.check("先哲の面の「まだ」に並ぶ", f1.indexOf("まだ") >= 0 && f1.indexOf(took) > f1.indexOf("まだ"), f1.join("|"));

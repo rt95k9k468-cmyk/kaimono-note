@@ -4846,8 +4846,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .kc-in { display: grid; gap: var(--sp-3); min-height: 0; overflow: hidden; }
 .kc-card.is-open .kc-more { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
 .kc-card:not(.is-open) .kc-more { margin-top: calc(-1 * var(--sp-4)); }
-.kc-ex { display: grid; gap: var(--sp-2); margin: 0; }
-.kc-ex-row { display: grid; grid-template-columns: 2.6em 1fr; gap: var(--sp-2); align-items: baseline; }
+.kc-ex { display: grid; gap: var(--sp-3); margin: 0; }
+.kc-qs { margin: 0; padding-left: 1.2em; display: grid; gap: var(--sp-1); list-style: disc; }
+.kc-qs li::marker { color: var(--c-text-3); }
+.kc-ex-row { display: grid; gap: 2px; }
 .kc-ex-row[hidden] { display: none; }
 .kc-ex dt { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .kc-ex dd { margin: 0; color: var(--c-text); font-size: var(--fs-md); line-height: var(--lh-body, 1.7); }
