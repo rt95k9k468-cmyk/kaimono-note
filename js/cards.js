@@ -1,6 +1,6 @@
 /* =========================================================
    くらしノート — ことばカード（先哲）：data/cards/ から一枚を引く紙と、考えたいのノート
-   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・背景・身近な例・別の見方・問い）→「ノートで考える」でノート。ほかは「見送る」だけ。
+   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・背景・身近な例・別の見方・問い。心理の束は例と問いなしで、用語の隣に年と提唱者 by）→「ノートで考える」でノート。ほかは「見送る」だけ。
    数・連続・既読・共有・通知・演出は置かない（考える入口で、長く触らせない）。
    履歴は端末だけ（localStorage `kn-cards`。kaimono-note-v2 の外＝控え・同期に乗らない。消えても害はない）：
    s＝見送った時刻（30日で落とす。そのあいだは出にくい）、t＝考えたいにした時刻（もう引かない）、r＝最近出した id（新しい順）。
@@ -97,8 +97,8 @@
   const EX = [["yomi", "読み"], ["mean", "意味"], ["ctx", "背景"], ["ex", "身近な例"], ["alt", "別の見方"]];
   const exOf = (c) => ({ yomi: c.yomi || "", mean: c.mean || c.note || "", ctx: c.ctx || "", ex: c.ex || "", alt: c.alt || "",
     qs: Array.isArray(c.qs) ? c.qs.filter((q) => typeof q === "string" && q.trim()) : [] });
-  /* 解説がそろった一枚（問いのあるもの）。一枚でもあれば、そろったものだけを引く（薄い解説を出さない。書き直しの途中）。 */
-  const full = (list) => { const f = list.filter((c) => exOf(c).qs.length); return f.length ? f : list; };
+  /* 解説がそろった一枚（問いのあるもの、または例・問いを置かず by のある形）。一枚でもあれば、そろったものだけを引く（薄い解説を出さない）。 */
+  const full = (list) => { const f = list.filter((c) => exOf(c).qs.length || c.by); return f.length ? f : list; };
 
   /* 「ノートで考える」のノートの本文：原文／— 出典／（空行）読み：・意味：・背景：・身近な例：・別の見方：・問い：（一つ一行）／
      （空行）日付。自分の行は、このほかの中身のある行（その下に書く）。問いは「？」で始めない（問いの面に混ぜない）。 */
@@ -166,7 +166,7 @@
   /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説と出典が下に開く（その場で広げる）。 */
   const cardHtml = (cls) => html`
     <div class="kc-card ${cls || ""}">
-      <p class="kc-text js-kc-text"></p>
+      <p class="kc-text"><span class="js-kc-text"></span><span class="kc-by js-kc-by"></span></p>
       <div class="kc-more"><div class="kc-in">
         <dl class="kc-ex">
           ${EX.map(([k, w]) => html`<div class="kc-ex-row js-kc-${k}"><dt>${w}</dt><dd></dd></div>`)}
@@ -184,6 +184,9 @@
     card.classList.toggle("is-open", v.open);
     card.classList.toggle("is-long", [...c.text].length > 24);
     box.querySelector(".js-kc-text").textContent = c.text;
+    const by = box.querySelector(".js-kc-by");
+    by.textContent = c.by || "";
+    by.hidden = !c.by;
     EX.forEach(([k]) => {
       const row = box.querySelector(`.js-kc-${k}`);
       row.hidden = !ex[k];
@@ -240,7 +243,7 @@
      出会いはここに持つ（組み直しでは替えない）。見送りの上限・ノートで考えるで「今はここまで」、次に開くまでそのまま。
      daily は評価しない（tests/daily-rules.js）——その言葉を含む一枚は机に出さない（先哲の紙には出る）。 */
   const NOT_DAILY = /目標|連続|達成|割合|先月|前月|平均|記録更新|ストリーク|サボ|がんば|頑張|未記入|書いていない|空白|できなかった/;
-  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test([c.text, c.source, c.note, c.yomi, c.mean, c.ctx, c.ex, c.alt].concat(c.qs || []).join("")));
+  const forDesk = (list) => list.filter((c) => !NOT_DAILY.test([c.text, c.by, c.source, c.note, c.yomi, c.mean, c.ctx, c.ex, c.alt].concat(c.qs || []).join("")));
   let deskV = null, deskEl = null, away = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { away = Date.now(); return; }

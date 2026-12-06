@@ -420,8 +420,12 @@ const { open, checker, ASKS } = require("./lib");
     const m = len(c.mean), x = len(c.ctx);
     if (!c.id || !c.text || !c.source || !KINDS.includes(c.kind) || c.note) bad.push(`${f}:${c.id} 欄`);
     if (len(c.yomi) > 120) bad.push(`${c.id} 読み`);
-    /* そろった形（問いのあるもの。docs/cards-spec.md「決めたこと」）と、書き直し前の薄い形（意味・文脈だけ）。 */
-    if (Array.isArray(c.qs)) {
+    /* そろった形（問いのあるもの。docs/cards-spec.md「決めたこと」）・例と問いを置かない形（by のあるもの）と、書き直し前の薄い形（意味・文脈だけ）。 */
+    if (c.by !== undefined) {
+      const a = len(c.alt), all = m + x + a;
+      if (c.ex || c.qs || !/^\d{4} \S/.test(c.by) || len(c.by) > 24 || m < 120 || m > 260 || x < 100 || x > 260 || a < 80 || a > 220
+        || all < 380 || all > 650) bad.push(`${c.id} 解説${m}/${x}/${a}・${c.by}`);
+    } else if (Array.isArray(c.qs)) {
       const e = len(c.ex), a = len(c.alt), q = c.qs.map(len), all = m + x + e + a + q.reduce((s, n) => s + n, 0);
       if (m < 80 || m > 200 || x < 60 || x > 200 || e < 40 || e > 160 || a < 40 || a > 160 || q.length < 2 || q.length > 3
         || q.some((n) => n < 8 || n > 60) || all < 380 || all > 650) bad.push(`${c.id} 解説${m}/${x}/${e}/${a}/${q.join(",")}`);
@@ -455,9 +459,11 @@ const { open, checker, ASKS } = require("./lib");
     mean: document.querySelector(".sheet.is-open .js-kc-mean dd").textContent.trim(), ctx: document.querySelector(".sheet.is-open .js-kc-ctx dd").textContent.trim(),
     src: document.querySelector(".sheet.is-open .js-kc-src").textContent.trim(), go: document.querySelector(".sheet.is-open .js-kc-take").textContent.trim(), notes: KN.notes.list().length,
     ex: document.querySelector(".sheet.is-open .js-kc-ex dd").textContent.trim(), alt: document.querySelector(".sheet.is-open .js-kc-alt dd").textContent.trim(),
-    qs: document.querySelectorAll(".sheet.is-open .js-kc-qs li").length }));
+    qs: document.querySelectorAll(".sheet.is-open .js-kc-qs li").length,
+    by: (() => { const b = document.querySelector(".sheet.is-open .js-kc-by"); return b && !b.hidden ? b.textContent.trim() : ""; })() }));
   t.check("考えたい：解説（意味・背景・身近な例・別の見方・問い）と出典が開き、押し口は「ノートで考える」（まだノートにしない）。解説のそろった一枚だけ引く",
-    opened.vis === "visible" && opened.mean && opened.ctx && opened.ex && opened.alt && opened.qs >= 2 && opened.src
+    opened.vis === "visible" && opened.mean && opened.ctx && opened.alt && opened.src
+    && (opened.by ? /^\d{4} /.test(opened.by) && !opened.ex && !opened.qs : opened.ex && opened.qs >= 2)
     && opened.go === "ノートで考える" && opened.notes === notesBefore, JSON.stringify(opened));
   const sheetText = await page.evaluate(() => document.querySelector(".sheet.is-open").innerText);
   t.check("数・評価・共有の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|共有|シェア/.test(sheetText), sheetText.slice(0, 80));

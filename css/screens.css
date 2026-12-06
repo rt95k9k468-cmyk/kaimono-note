@@ -4841,6 +4841,9 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .kc-card { display: grid; gap: var(--sp-4); width: 100%; min-height: 12em; align-content: center; padding: var(--sp-4) var(--sp-1); }
 .kc-text { margin: 0; font-size: var(--fs-2xl); font-weight: var(--fw-bold); line-height: 1.5; overflow-wrap: anywhere; }
 .kc-card.is-long .kc-text { font-size: var(--fs-xl); }
+/* 用語の隣の「年 提唱者」（心理の束）。小さく、折り返すなら丸ごと次の行へ。 */
+.kc-by { display: inline-block; margin-left: .6em; color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-regular); white-space: nowrap; }
+.kc-by[hidden] { display: none; }
 .kc-more { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
   transition: grid-template-rows var(--m-state) var(--ease), opacity var(--m-state) var(--ease), visibility var(--m-state); }
 .kc-in { display: grid; gap: var(--sp-3); min-height: 0; overflow: hidden; }
