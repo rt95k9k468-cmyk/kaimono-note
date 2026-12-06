@@ -465,7 +465,8 @@ const { open, checker, ASKS } = require("./lib");
     opened.vis === "visible" && opened.mean && opened.ctx && opened.alt && opened.src
     && (opened.by ? /^\d{4} /.test(opened.by) && !opened.ex && !opened.qs : opened.ex && opened.qs >= 2)
     && opened.go === "ノートで考える" && opened.notes === notesBefore, JSON.stringify(opened));
-  const sheetText = await page.evaluate(() => document.querySelector(".sheet.is-open").innerText);
+  /* 見張るのは紙の枠の言葉。カードの本文（共有地の悲劇・「三度に一度」など）は除く——引いた一枚しだいで赤くならないように。 */
+  const sheetText = await page.evaluate(() => { const s = document.querySelector(".sheet.is-open"); return s.innerText.replace(s.querySelector(".kc-card").innerText, ""); });
   t.check("数・評価・共有の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|共有|シェア/.test(sheetText), sheetText.slice(0, 80));
   const seenCards = [await cardNow()];
   for (let i = 0; i < 2; i++) { await page.click(".sheet.is-open .js-kc-skip"); await page.waitForTimeout(250); seenCards.push(await cardNow()); }
