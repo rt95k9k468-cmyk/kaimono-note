@@ -906,7 +906,8 @@
     /* 暦の出入り（ノートの席は暦を持たない）。横の流れと同じ一拍で動かします。
        測るのは組み終えたここで一度だけ——直前の paintTabs が席の箱を測って
        並べ直したばかりなので、もう一度は並べ直しません（js/head.js の moveCal）。 */
-    KN.head.moveCal(dir !== 0);
+    /* 同じ席の面（daily ⇄ 買うもの・価格）は横に流さないが、暦の背の違い（月の面 → 週）は縦に滑らせる（跳ばない）。 */
+    KN.head.moveCal(dir !== 0 || (from !== id && SLIDE[from] != null && SLIDE[from] === SLIDE[id]));
     haptic();
 
     if (location.hash.slice(1) !== id) {

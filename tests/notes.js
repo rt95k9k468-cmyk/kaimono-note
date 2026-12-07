@@ -85,9 +85,9 @@ const { open, checker, toShop } = require("./lib");
   });
 
   /* ---- 五つめの席（2026年10月11日まで daily の裏） ---- */
-  t.check("帯は archive / notes / daily / health の四席（買うものは daily の続きの面）",
+  t.check("帯は archive / notes / daily / living / health の五席（買うものは daily の続きの面）",
     (await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(",")))
-      === "archive:archive,notes:notes,todo:daily,diet:health");
+      === "archive:archive,notes:notes,todo:daily,living:living,diet:health");
   /* ホーム画面のアイコンを長押し・右クリックしたときの一覧（manifest の shortcuts）も、帯と同じ名前で同じ席へ。 */
   const bar = await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(","));
   const cuts = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "manifest.webmanifest"), "utf8")).shortcuts
@@ -139,7 +139,7 @@ const { open, checker, toShop } = require("./lib");
   t.check("ノートの歯車：入口だけの根っこ（notes の入口がある・ノートの行は先の一枚）", await page.evaluate(() => {
     const titles = [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row.has-lead .set-title")].map((x) => x.firstChild.textContent.trim());
     const t = document.getElementById("screen-settings").innerText;
-    return titles.length === 13 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
+    return titles.length === 14 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
   }));
   await page.evaluate(() => KN.app.backScreen());
   await settled("notes");

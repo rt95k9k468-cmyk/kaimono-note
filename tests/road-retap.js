@@ -15,7 +15,7 @@ const { open, checker, toShop } = require("./lib");
   c.check("帯の字と読み上げ（id は変えない）", JSON.stringify(await page.evaluate(() => ({
     tabs: [...document.querySelectorAll("#tabbar .tab")].map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(","),
     a: document.getElementById("screen-archive").getAttribute("aria-label"), t: document.getElementById("screen-todo").getAttribute("aria-label") })))
-    === JSON.stringify({ tabs: "archive:archive,notes:notes,todo:daily,diet:health", a: "archive", t: "daily" }));
+    === JSON.stringify({ tabs: "archive:archive,notes:notes,todo:daily,living:living,diet:health", a: "archive", t: "daily" }));
   /* 立ち上げがやることなら、先によそへ移ってから入る（入るときの一押しは「もう一度」ではない）。 */
   await toShop(page);
   await page.waitForTimeout(600);

@@ -248,8 +248,9 @@ const touch = (cdp) => async (x, y, dx) => {
   await page.waitForTimeout(1300);
   const frames = await page.evaluate(() => window.__frames);
   const xs = frames.filter((f) => f.x != null).map((f) => f.x);
-  c.check("価格から戻るとき、買うものは横から入る（紙は下がらない・影を持たない）",
-    Math.min(...xs) < -50 && frames.every((f) => f.y === 0 && f.sh === "none"), JSON.stringify([Math.min(...xs), frames.filter((f) => f.y || f.sh !== "none").length]));
+  /* daily の続きの面どうしは流さない（docs/shopping.md「daily の続きの面」。今日→週 と同じ）。 */
+  c.check("価格から戻るとき、買うものはその場で替わる（横に流れない・紙は下がらない・影を持たない）",
+    Math.min(...xs) === 0 && frames.every((f) => f.y === 0 && f.sh === "none"), JSON.stringify([Math.min(...xs), frames.filter((f) => f.y || f.sh !== "none").length]));
   const lastF = frames[frames.length - 1];
   c.check("戻りきったら紙は元の所（ずれも影も残らない）", lastF.x === 0 && lastF.y === 0 && lastF.sh === "none", JSON.stringify(lastF));
   c.check("戻ると買うもの・頭の「その日に買ったもの」は残る",
