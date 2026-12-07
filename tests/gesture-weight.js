@@ -9,7 +9,7 @@
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
-const { open, checker } = require("./lib.js");
+const { open, checker, toShop } = require("./lib.js");
 
 (async () => {
   const c = checker("gesture-weight");
@@ -87,7 +87,7 @@ const { open, checker } = require("./lib.js");
   await page.evaluate(() => document.getElementById("t-reorder").remove());
 
   /* 買うものの行（本物の画面）。 */
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await wait(600);
   const item = await page.evaluate(() => {
     const w = [...document.querySelectorAll("#screen-list .item-wrap")]

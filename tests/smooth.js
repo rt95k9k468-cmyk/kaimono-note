@@ -16,7 +16,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/smooth.js */
 const fs = require("fs");
 const path = require("path");
-const { open, checker, ROOT } = require("./lib");
+const { open, checker, ROOT, toShop } = require("./lib");
 
 const t = checker("smooth");
 
@@ -91,7 +91,7 @@ const t = checker("smooth");
       return orig.call(this, p);
     };
   });
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(500);
   t.check("はじめての席移りで、動きの長さを読みにいかない", await page.evaluate(() => window.__tokReads) === 0,
     String(await page.evaluate(() => window.__tokReads)));
@@ -146,7 +146,7 @@ const t = checker("smooth");
   await page.waitForTimeout(150);
   const s1 = await scroller();
   t.check("同じ日を組み直しても、読んでいた位置のまま", Math.abs(s1.top - 80) <= 2, String(s1.top));
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(600);
   await page.click('.tab[data-tab="archive"]');
   await page.waitForTimeout(600);
@@ -189,7 +189,7 @@ const t = checker("smooth");
     const S = KN.store;
     for (let i = 0; i < 40; i++) { const p = S.addProduct({ name: `品物${i}` }); if (p) S.addItem(p.id); }
   });
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(700);
   const glide = (frames, probe) => page.evaluate(async ([n, dark]) => {
     const sc = KN.app.scrollerOf(document.getElementById("screen-list"));

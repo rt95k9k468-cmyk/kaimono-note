@@ -5,14 +5,14 @@
    - 動きを減らす設定：その場で組み直す（買った印は付く）
    - S2（11月12日）：店で絞っているあいだ、丸を押した行に値段の欄が一拍だけ。打てば その店・今日の値段
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shop-tuck.js */
-const { open, checker } = require("./lib.js");
+const { open, checker, toShop } = require("./lib.js");
 
 (async () => {
   const t = checker("shop-tuck");
   const { browser, page, errors } = await open();
   await page.evaluate(() => KN.store.loadSample());
   await page.waitForTimeout(300);
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(900);
 
   /* いちばん上の、まだ買っていない行の id。 */

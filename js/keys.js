@@ -2,7 +2,7 @@
    くらしノート — キーボードと横の送り（パソコン。docs/desk.md の段3）
 
    打っていないとき（欄・本文の外）だけ効きます：
-     1〜5        席（daily・notes・tasks・shopping・health）
+     1〜4        席（archive・notes・daily・health。買うもの・価格は daily の続きの面）
      ← →         前・次の日（日を持つ画面）。日を持たない画面は暦を一つ送る。席の帯の上では席を移る（↑↓・Home・End も）
      Shift+← →   前・次の週（暦）
      t           今日へ
@@ -27,7 +27,7 @@
   "use strict";
 
   const KN = window.KN;
-  const TABS = ["archive", "notes", "todo", "list", "diet"];
+  const TABS = ["archive", "notes", "todo", "diet"];
   const WIDE = window.matchMedia("(min-width: 840px)");
   const OFF = "kn-keys-off";
   const on = () => { try { return localStorage.getItem(OFF) !== "1"; } catch (_) { return true; } };
@@ -41,7 +41,7 @@
     const mod = MAC ? "⌘" : "Ctrl";
     /* 並びは使う順（X2）。畳まず、短く。 */
     const rows = [
-      [["1〜5"], "席"], [["n"], "書く（daily）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [["Enter"], "開く"],
+      [[`1〜${TABS.length}`], "席"], [["n"], "書く（daily）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [["Enter"], "開く"],
       [["/"], "さがす"], [[mod, "K"], "さがす"], [["←", "→"], "前・次の日"], [["k", "j"], "前・次の頁"], [["Shift", "←", "→"], "前・次の週"], [["t"], "今日"],
       [["g"], "一年の一冊"],
       [[","], "設定"], [[mod, "\\"], "左の列を畳む"], [["?"], "この一覧"],
@@ -178,7 +178,7 @@
     if (!on()) return;
     if (typing(e.target) || typing(document.activeElement)) return;
     const k = e.key;
-    const tab = "12345".indexOf(k);
+    const tab = "123456789".slice(0, TABS.length).indexOf(k);
     let done = false;
     if (covered()) return;
     if (tab >= 0 && k.length === 1) {

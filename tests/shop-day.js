@@ -12,7 +12,7 @@
      （行ごとの払いは外した。行に払いの裏地も無い）。
    - 価格から戻る：買うもの ⇄ 価格は横に入れ替わる（紙を下げない。docs/redesign.md 5節）。戻りきったら
      紙に影も transform も残らず、頭の「その日に買ったもの」は残る。 */
-const { open, checker } = require("./lib.js");
+const { open, checker, toShop } = require("./lib.js");
 const touch = (cdp) => async (x, y, dx) => {
   const pts = (px) => [{ x: px, y, radiusX: 12, radiusY: 12, force: 1 }];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(x) });
@@ -40,7 +40,7 @@ const touch = (cdp) => async (x, y, dx) => {
     });
   });
   await page.waitForTimeout(300);
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(700);
 
   const dayRows = () => page.$$eval("#screen-list .day-bought .item", (xs) =>
@@ -229,7 +229,7 @@ const touch = (cdp) => async (x, y, dx) => {
   await page.waitForTimeout(300);
 
   // 価格へ行って戻る：横に入れ替わる（紙を下げて後ろの地を出す仕掛けはやめた）
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(1200);
   c.check("帯の shopping で価格へ", await page.evaluate(() => KN.app.faceAt() === 1));
   /* 毎コマ**頁の中で**控える（rAF。頁へ往復して控えると、混んだ CI でコマを拾い損ねる）。 */
@@ -244,7 +244,7 @@ const touch = (cdp) => async (x, y, dx) => {
     };
     requestAnimationFrame(tick);
   });
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(1300);
   const frames = await page.evaluate(() => window.__frames);
   const xs = frames.filter((f) => f.x != null).map((f) => f.x);

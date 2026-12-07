@@ -7,7 +7,7 @@
    - 済ませた輪に、波を一つ：burst の中に波（m-success）がある。行ごと渡されても丸の大きさに収まる
    - スイッチのつまみは --spring で収まる・考えている字は光が渡り続ける
    - 動きを減らす設定：考えている字は渡らない */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const t = checker("reactions");
 
@@ -21,7 +21,7 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
       const S = KN.store;
       for (let i = 0; i < 24; i++) { const p = S.addProduct({ name: `品物${i}` }); S.addItem(p.id); }
     });
-    await page.click('.tab[data-tab="list"]');
+    await toShop(page);
     await page.waitForFunction(() => !document.querySelector(".is-m-arrive"), null, { timeout: 5000 });
     const sc = '#screen-list .tl-sheet';
     await page.waitForSelector(sc);
@@ -122,7 +122,7 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
     /* 送るほど中身の無い紙（scroll() が働かない）でも、縁は最初の行に掛からない */
     const { browser, page, errors } = await open({ before: async (cx, p) => { await p.emulateMedia({ reducedMotion: "reduce" }); } });
     await page.evaluate(() => { const p = KN.store.addProduct({ name: "牛乳" }); KN.store.addItem(p.id); });
-    await page.click('.tab[data-tab="list"]');
+    await toShop(page);
     await page.waitForTimeout(400);
     const short = await page.$eval("#screen-list .tl-sheet", (el) => ({ fits: el.scrollHeight <= el.clientHeight,
       op: getComputedStyle(el.querySelector(":scope > .wk-faces"), "::after").opacity }));

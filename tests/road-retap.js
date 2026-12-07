@@ -1,7 +1,7 @@
 /* daily（席3・id は todo）の席をもう一度押すと「いま」へ（構4c・README 6.3。2026年10月18日の「今日｜週 を行き来」を置き換えた）。
    週の面からは今日の面へ（道が上ならいちばん上）、今日の面では送った所から「いま」へ戻る。週へは 今日｜週｜月 の帯から。
    今日の「いま」の札の右に日記の筆（daily の線の筆と同じ書く紙）。帯の字は archive・notes・daily・shopping・health。 */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const c = checker("road-retap");
@@ -17,7 +17,7 @@ const { open, checker } = require("./lib");
     a: document.getElementById("screen-archive").getAttribute("aria-label"), t: document.getElementById("screen-todo").getAttribute("aria-label") })))
     === JSON.stringify({ tabs: "archive:archive,notes:notes,todo:daily,list:shopping,diet:health", a: "archive", t: "daily" }));
   /* 立ち上げがやることなら、先によそへ移ってから入る（入るときの一押しは「もう一度」ではない）。 */
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(600);
   await page.click('.tab[data-tab="todo"]');
   await page.waitForTimeout(800);

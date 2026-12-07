@@ -1,6 +1,6 @@
 /* 速さの台本（docs/roadmap-2.0.md の V2）。CPU を4倍遅くして、五つの手つきのあいだの
    requestAnimationFrame の間隔を集め、長いフレーム（20ms 超）の数と 95% 点を出す。
-   - 帯を押す（daily → 買うもの）・道を開く（帯で やること へ。一日の道が組まれる）・
+   - 買うものへ（daily の頭の 買うもの を押す）・道を開く（帯で やること へ。一日の道が組まれる）・
      暦をしまう／出す（やること ⇄ ノート。暦の出入りが横の流れと同じ一拍。head.js の moveCal）・
      日の横払い（やることの紙）・暦を伸ばす／畳む（題を押す一段。cal-peek）・一覧の送り（買うものの紙を縦に）・紙を開く（用事の行を押す）
    - 指は本物のタッチ（CDP の Input.dispatchTouchEvent）
@@ -11,7 +11,7 @@
    RUNS=<n> で n 回測って中央値（既定 3）。「並べ直し」は手つきのあいだのレイアウトの回数（CDP の
    LayoutCount）。動くあいだ毎フレーム並べ直していれば、フレームの数に近くなる。
    CSS=<ファイル> を付けると、その CSS を差し込んで測る（V5 の見比べ。コードは変えずに案を測る）。
-   TRACE=<手つき,…>（例 TRACE=帯を押す,紙を開く RUNS=1）：その手つきだけ Chromium の trace を録り、**どの拍が長いか**を出す。
+   TRACE=<手つき,…>（例 TRACE=買うものへ,紙を開く RUNS=1）：その手つきだけ Chromium の trace を録り、**どの拍が長いか**を出す。
    拍＝rAF の呼び出しから次の呼び出しまでが 22ms 超の所（数える「長い」は ts の間隔で、長い拍の一つあとのコマに出る）。
    拍ごとに、主の糸で走ったもの（1.5ms 以上。強いた様式・並べ直しは呼び元つき）・様式を無効にした書き込み（★＝根の下
    ぜんぶ）・JS の関数（js/ だけ・含む時間）。録るあいだは 3〜5 割遅い（数は TRACE なしで）。指で送るあいだの長いコマは
@@ -197,7 +197,7 @@ async function once() {
 
   const out = {};
   const moved = {};
-  out[name = "帯を押す"] = await measure(() => tap('.tab[data-tab="list"]'));
+  out[name = "買うものへ"] = await measure(() => tap('#screen-todo .shop-seg .seg-btn[data-to="list"]'));
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(800);
   out[name = "道を開く"] = await measure(() => tap('.tab[data-tab="todo"]'), 1200);

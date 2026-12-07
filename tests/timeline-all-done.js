@@ -9,7 +9,7 @@
    - ほかの日（昨日）をみな済ませていても札は出ない。やめた（archived）だけの日も出ない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-all-done.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const DAY = "2026-10-28";
 
@@ -36,7 +36,7 @@ const DAY = "2026-10-28";
 
   /** ほかの席から入り直す（組み直し）。 */
   const enter = async () => {
-    await page.click('.tab[data-tab="list"]');
+    await toShop(page);
     await page.waitForFunction(() => document.querySelector("#screen-list.is-active"), null, { timeout: 5000 });
     await page.click('.tab[data-tab="todo"]');
     await page.waitForFunction(() => !document.querySelector(".screen.is-m-arrive"), null, { timeout: 5000 });

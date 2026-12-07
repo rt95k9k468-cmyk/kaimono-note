@@ -6,9 +6,9 @@
    - 体重の線は、被せた紙色の幕が右へ退いて描かれる（scale 1 → 0）。今日の点は弾んで出る
    - 終われば is-m-arrive は外れ、そのあと組み直しても棒も幕も動かない
    - 食事の帯は入れものごと左から伸び、区分はいつも最後の比率のまま
-   - 買うもの（cart。価格を出す一押しでも）・歯車にも、それぞれの応え
+   - 歯車にも応え（買うものは帯に席が無いので、カートの応えは外した）
    - 動きを減らす設定では、どちらも付けない */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const DAY = "2026-09-29";
 const AT = new Date(2026, 8, 29, 21, 0);
@@ -153,23 +153,6 @@ const readBars = (page) => page.evaluate(() => {
     t.check("開いたあとの組み直しでは棒も幕も動かない（すぐ本当の背・幕は無い）",
       again.bars.length >= 3 && again.bars.every((b) => !b.anim && Math.abs(b.h - b.full) < 0.5) && again.wipe < 0.01, JSON.stringify(again));
 
-    /* 買うもの → cart、もう一度で価格 → tag。 */
-    await page.click('.tab[data-tab="list"]');
-    const cart = await page.evaluate(() => {
-      const f = document.querySelector('.tab[data-tab="list"] .tab-ico-face');
-      return { on: f.classList.contains("is-poke"), name: getComputedStyle(f).animationName, sig: f.dataset.sig };
-    });
-    t.check("買うものの絵（cart）は押し出される（poke-roll）", cart.on && cart.name === "poke-roll", JSON.stringify(cart));
-    await page.waitForFunction(() => KN.app.activeScreen() === "list");
-    await page.waitForFunction(() => !document.querySelector(".tab-ico-face.is-poke"), null, { timeout: 3000 });
-    await page.click('.tab[data-tab="list"]');
-    const again2 = await page.evaluate(() => {
-      const f = document.querySelector('.tab[data-tab="list"] .tab-ico-face');
-      return { on: f.classList.contains("is-poke"), name: getComputedStyle(f).animationName, sig: f.dataset.sig };
-    });
-    t.check("価格を出す一押しでも、席の絵（cart のまま）が応える",
-      again2.sig === "cart" && again2.on && again2.name === "poke-roll", JSON.stringify(again2));
-
     /* 数の札：出てきたときだけ膨らむ。数が変わった持ち上げ（is-m-number）を外しても、
        膨らみ直さない。 */
     const badge = await page.evaluate(async () => {
@@ -310,7 +293,7 @@ const readBars = (page) => page.evaluate(() => {
     /* 空の買うもの。 */
     await page.click('.tab[data-tab="todo"]');
     await settle();
-    await page.click('.tab[data-tab="list"]');
+    await toShop(page);
     const empty = await page.evaluate(() => {
       const a = document.querySelector("#screen-list .empty-art");
       return a ? getComputedStyle(a).animationName : null;
@@ -334,16 +317,10 @@ const readBars = (page) => page.evaluate(() => {
     };
     await page.waitForSelector("#screen-list .item .item-name");
     await holdStill();
-    /* 応えは見つけたその場で読む（待つのと読むのを別の往復にすると、混んだ機械では読む前に応え終わる。10本並べ）。 */
-    const favPoke = await page.waitForFunction(() => {
-      const f = document.querySelector('.tab[data-tab="list"] .tab-ico-face.is-poke');
-      return f && { on: true, name: getComputedStyle(f).animationName };
-    }, null, { timeout: 1500 }).then((h) => h.jsonValue()).catch(() => faceOf("list"));
-    t.check("★を付けると、帯のカートが応える", favPoke.on && favPoke.name === "poke-roll", JSON.stringify(favPoke));
     await settle();
     await holdStill();
     await page.waitForFunction(() => !KN.store.get().items[0].fav, null, { timeout: 1500 }).catch(() => {});
-    t.check("★を外したときは黙る", !(await faceOf("list")).on && !(await page.evaluate(() => KN.store.get().items[0].fav)));
+    t.check("★を外せる", !(await page.evaluate(() => KN.store.get().items[0].fav)));
 
     await page.click('#screen-list .item .check[aria-checked="false"]');
     const tick = await page.evaluate(() => {
@@ -354,10 +331,6 @@ const readBars = (page) => page.evaluate(() => {
     });
     t.check("買うと、丸はすぐ満ちて✓が左から描かれる（clip-path が動く）",
       tick.checked === "true" && tick.clipAnim, JSON.stringify(tick));
-    await page.waitForFunction(() => document.querySelector('.tab[data-tab="list"] .tab-ico-face.is-poke'),
-      null, { timeout: 3000 }).catch(() => {});
-    const dropPoke = await faceOf("list");
-    t.check("落ちていく行を、帯のカートが受け止める", dropPoke.on && dropPoke.name === "poke-roll", JSON.stringify(dropPoke));
 
     /* やること。 */
     await settle();

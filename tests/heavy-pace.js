@@ -11,7 +11,7 @@
    種類ごとに一つずつ本物の指で押し、開いた紙の中も一巡りして、押して絵まで（Event Timing）と、その一手で紙（`.tl-sheet`）を
    組んだ回数を出す。MINMS=100 より遅い手と、二度以上組んだ手だけを並べる（二度組みは docs/traps.md の「store を書いたあとに」）。
    消す・書き出す・つなぐ類は押さない。SCREENS=todo,diet で席を絞る。 */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 /* 昼は時計を止めず、いまが13時台になる時間帯で開く（止めた時計では performance.now と最初の描画が
    取れない）。夜は2時に止めて読み直す（道の外＝寝ている人が出る）。 */
@@ -216,7 +216,7 @@ async function sweep(c) {
   await page.reload();
   await page.waitForFunction(() => window.KN && KN.app);
   await page.waitForTimeout(1500);
-  await page.click("#tabbar .tab-list");
+  await toShop(page);
   await page.waitForTimeout(1200);
   const m0 = await metrics();
   await browser.startTracing(page, { categories: ["devtools.timeline"] });

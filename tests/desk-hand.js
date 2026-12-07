@@ -10,7 +10,7 @@
      行から膨らむ紙にもカーソルが入り、Esc で行へ戻る・小窓（日付）はカーソルが入って Tab が中を回る・下の帯に隠れて止まらない・
      設定の下の一枚と上の帯は inert・ノートの木は ← → で畳む
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/desk-hand.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 async function seed(page) {
   await page.evaluate(async () => {
@@ -45,7 +45,7 @@ async function roundTrip(page, sel, same) {
   {
     const { browser, page, errors } = await open({ viewport: { width: 1440, height: 900 } });
     await seed(page);
-    await page.click(".tab-list");
+    await toShop(page);
     await page.waitForTimeout(600);
 
     let r = await roundTrip(page, "#screen-list .item-wrap .item-body",
@@ -76,7 +76,7 @@ async function roundTrip(page, sel, same) {
     }
 
     /* 探す窓：Esc で閉じたら虫めがねへ。 */
-    await page.click(".tab-list");
+    await toShop(page);
     await page.waitForTimeout(500);
     await page.keyboard.press("/");
     await page.waitForTimeout(400);
@@ -190,7 +190,7 @@ async function roundTrip(page, sel, same) {
       if (r.menu) await escMenu();
       return r;
     };
-    await page.click(".tab-list");
+    await toShop(page);
     await page.waitForTimeout(600);
     let rc = await rightClick("#screen-list .item-wrap");
     t.check("右クリック：買うものの行は行の小窓", rc.menu, JSON.stringify(rc));
@@ -395,7 +395,7 @@ async function roundTrip(page, sel, same) {
     const { browser, page, errors } = await open({ viewport: { width: 393, height: 852 }, touch: true });
     await seed(page);
     const typing = () => page.evaluate(() => { const a = document.activeElement; return !!a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); });
-    await page.tap(".tab-list");
+    await toShop(page, { tap: true });
     await page.waitForTimeout(600);
     await page.tap("#screen-list .item-wrap .item-body");
     const onSheet = await page.waitForFunction(() => !!document.activeElement && document.activeElement.matches(".sheet.is-open"), null, { timeout: 3000 }).then(() => true, () => false);

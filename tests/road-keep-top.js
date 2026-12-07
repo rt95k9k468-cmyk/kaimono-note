@@ -1,7 +1,7 @@
 /* 組み直しで紙が替わっても、読んでいた場所に居る（2026年10月7日）。iPhone は差しこんだ
    ばかりの器への scrollTop を落とすことがあるので、それを真似て頭へ落とし、一拍あとに
    戻るかを見る。日を替えた（goDay）ときは頭のまま。 */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const c = checker("road-keep-top");
@@ -11,7 +11,7 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => {
     for (let h = 7; h < 21; h++) KN.store.addTodo({ title: "用事" + h, due: "2026-10-06", time: `${String(h).padStart(2, "0")}:00`, minutes: 30 });
   });
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(600);
   await page.click('.tab[data-tab="todo"]');
   await page.waitForTimeout(800);

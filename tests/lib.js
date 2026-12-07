@@ -288,4 +288,17 @@ async function fakeDropbox(on, files, uploads) {
   });
 }
 
-module.exports = { abortNoise, fakeDropbox, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };
+/** 買うもの（か価格）へ。帯に席は無いので、daily の頭の 買うもの｜価格 から（docs/shopping.md「daily の続きの面」）。
+    `tap` は本物のタッチ（open({ touch: true }) のとき）。 */
+async function toShop(page, { to = "list", tap = false } = {}) {
+  const press = (sel) => (tap ? page.tap(sel) : page.click(sel));
+  if (await page.evaluate(() => !["todo", "list", "prices"].includes(KN.app.activeScreen()))) {
+    await press('#tabbar .tab[data-tab="todo"]');
+    await page.waitForFunction(() => KN.app.activeScreen() === "todo");
+  }
+  if (await page.evaluate((to) => KN.app.activeScreen() === to, to)) return;
+  await press(`.screen.is-active .shop-seg .seg-btn[data-to="${to}"]`);
+  await page.waitForFunction((to) => KN.app.activeScreen() === to, to);
+}
+
+module.exports = { toShop, abortNoise, fakeDropbox, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };

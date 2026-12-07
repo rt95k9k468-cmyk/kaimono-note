@@ -7,7 +7,7 @@
    - ＋は列の底・今日は時間割｜時刻なし・月は右に立てて紙は題の下の左・棚のカードは段で割れない
    - ＋の紙は頭が左・中身が右（窓に収まる）・ノートのホームは二段（左に本棚、右に札と最近直した）・日記の「保存する」は開いてすぐ見える
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/sideways.js */
-const { open, checker, pen } = require("./lib");
+const { open, checker, pen, toShop } = require("./lib");
 
 const SAFE = 59, HOME = 21;
 const SIZES = [[852, 393], [956, 440]];
@@ -93,7 +93,7 @@ function under(safe) {
       const ch = d.querySelector(".hl-chart").getBoundingClientRect();
       return ch.left > kg.right && Math.abs(ch.top - kg.top) < 2;
     }));
-    await page.click(".tab-list");
+    await toShop(page);
     await wait(600);
     /* R5：左にリスト、右に選んだ品の値段とそろそろ（前は棚のカードを二段に流した）。 */
     t.check(`${at}：買うものは左にリスト・右の段の二列`, await page.evaluate(() => {

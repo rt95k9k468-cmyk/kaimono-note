@@ -13,7 +13,7 @@
    - 動きを減らす設定では滑らせない（一拍で行き先へ）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/cal-press-glide.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const c = checker("cal-press-glide");
@@ -127,7 +127,7 @@ const { open, checker } = require("./lib");
 
   // 月の面から買うものへ：買うものの暦は週。盆は先に行き着く背を取り、下の画面が見かけ（translate）で滑る（docs/redesign.md 7節の 1）
   await watch();
-  await page.click("#tabbar .tab-list");
+  await toShop(page);
   w = await seen();
   const shop = await page.evaluate(() => document.querySelector("#head .cal").classList.contains("is-week"));
   const pw = w.map((f) => ({ ms: f.ms, h: f.p }));

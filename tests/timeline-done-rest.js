@@ -8,7 +8,7 @@
    - 「いま」より上の頁（構4a）は紙の頭。入ると帯の裏へ送る。済ませた用事・「いま」より後は頁に出さない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-done-rest.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const DAY = "2026-10-28";
 
@@ -37,7 +37,7 @@ const DAY = "2026-10-28";
 
   /** ほかの席から入り直す（onEnter → toNow）。 */
   const enter = async () => {
-    await page.click('.tab[data-tab="list"]');
+    await toShop(page);
     await page.waitForFunction(() => document.querySelector("#screen-list.is-active"), null, { timeout: 5000 });
     await page.click('.tab[data-tab="todo"]');
     await page.waitForFunction(() => !document.querySelector(".screen.is-m-arrive"), null, { timeout: 5000 });

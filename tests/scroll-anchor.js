@@ -13,7 +13,7 @@
    - 暦を払って月をめくる（5行の月と6行の月をまたぐ。送りが頭のときと、下へ送ったとき）
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/scroll-anchor.js */
-const { open, checker, noAnchor, pen } = require("./lib");
+const { open, checker, noAnchor, pen, toShop } = require("./lib");
 
 const TOL = 1;   // 二通りの差（px）。字の位置は小数で揺れるので 1px まで
 
@@ -193,7 +193,7 @@ const SCENES = [
         for (let i = 0; i < 24; i++) S.addItem(S.addProduct({ name: `品物 ${i}` }).id);
       });
       await page.waitForTimeout(300);
-      await page.click('.tab[data-tab="list"]');
+      await toShop(page);
       await page.waitForTimeout(900);
       for (let i = 0; i < 4; i++) {
         await page.click("#screen-list .item-wrap:not(.day-bought .item-wrap) .check");

@@ -6,7 +6,7 @@
      innerHeight と可視は縮むのに床は動かない）でも、紙の底はキーボードの上端に来る。
      床も一緒に上がる端末・innerHeight が縮まない端末（Android）も前と同じ。
    visualViewport は偽物に差し替えて、キーボードの高さを外から決める。 */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const H = 844;
 
@@ -39,7 +39,7 @@ const H = 844;
   const bar = () => page.evaluate(() => document.getElementById("tabbar").classList.contains("is-on-dark"));
 
   /* ---- 帯：後ろに何が来ても替わらない ---- */
-  await page.click('.tab[data-tab="list"]');
+  await toShop(page);
   await page.waitForTimeout(400);
   await page.evaluate(() => {
     const { node, html } = KN.util;
@@ -86,10 +86,10 @@ const H = 844;
     order.edge < 0 && order.lens > order.tab && order.hold > order.lens, JSON.stringify(order));
   const lensFitsSeat = await page.evaluate(() => {
     const l = document.querySelector(".tab-lens").getBoundingClientRect();
-    const t = document.querySelector('.tab[data-tab="list"]').getBoundingClientRect();
+    const t = document.querySelector('.tab[data-tab="todo"]').getBoundingClientRect();
     return Math.abs((l.left + l.width / 2) - (t.left + t.width / 2)) < 2;
   });
-  c.check("印は、いま居る席（買うもの）の真ん中", lensFitsSeat);
+  c.check("印は、いま居る席（買うものは daily の続きの面）の真ん中", lensFitsSeat);
 
   /* ---- キーボード ---- */
   async function sheetWithField() {

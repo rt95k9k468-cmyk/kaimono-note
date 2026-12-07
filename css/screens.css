@@ -4151,15 +4151,14 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   .wk-faces::after { animation: edge-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 var(--sp-6); }
 }
 .wk-work { flex: none; }
-.wk-marks { margin-left: auto; }
 /* 今日｜週｜月 の幅は画面の幅だけで決める（daily・買うもの・価格の三つの頭で 買うもの｜価格 が同じ所に来るよう、
    右の札の有る無しで変えない）。広ければ 186px、電話では右に 買うもの｜価格 が入るだけ縮む。 */
 .wk-faces { flex-wrap: wrap; row-gap: var(--sp-1); justify-content: flex-start; }
 .wk-faces .seg { flex: none; width: clamp(120px, calc(100vw - 290px), 186px); }
 /* 買うもの｜価格（daily の続きの面。docs/shopping.md）。今日｜週｜月 のすぐ右、三つの頭で同じ所。札は字の幅。 */
 .wk-faces .seg.shop-seg { width: auto; grid-auto-columns: auto; }
-/* しるし・仕事だけは右へ。入りきらなければ二つ一緒に次の段の右へ（月の面・狭い電話）。 */
-.wk-chips { display: flex; gap: var(--sp-2); margin-left: auto; }
+/* 仕事だけは右へ。入りきらなければ次の段の右へ（375px の電話）。 */
+.wk-faces .wk-work { margin-left: auto; }
 .wk-faces .seg-btn { min-height: 36px; padding: 0 var(--sp-2); white-space: nowrap; }   /* 札の背丈（look.md。34 だった。design-review の Y2） */
 /* 選んでいる面は `.seg` の白い持ち上げのまま（見方の切り替えは一つの形。2026年10月21日、総点検 Y2 の B。
    前は基調色の塗り）。 */
@@ -4277,16 +4276,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .wk-ev.is-due .wk-n, .wk-ev.is-due .wk-t { color: color-mix(in srgb, var(--kind-due), var(--c-text) 30%); }
 /* 月の面（2026年10月19日、利用者）。予定のある日だけ、日付の列と行（時刻 → 名前）。 */
 .mo-list { margin: var(--sp-1) var(--sp-4) 0; }
-/* しるし帳（T4）：行＝くり返し、列＝日。済んだ日は朱の丸、まだの日は小さな点、先の日は空き。 */
-.mk-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
-.mk-t { border-collapse: collapse; font-size: var(--fs-xs); color: var(--c-text-3); }
-.mk-t th { font-weight: var(--fw-regular); padding: var(--sp-2) 0 0; }
-.mk-t th.is-today { color: var(--c-primary); font-weight: var(--fw-bold); }
-.mk-t .mk-name { position: sticky; left: 0; z-index: 1; max-width: 9em; padding: 0 var(--sp-2) 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: var(--fs-sm); color: var(--c-text); background: var(--c-surface); }
-.mk-c { display: grid; place-items: center; width: 28px; height: 40px; }
-.mk-c::after { content: ""; width: 4px; height: 4px; border-radius: var(--r-full); background: var(--c-border-2); }
-.mk-c.is-on::after { width: 18px; height: 18px; background: var(--c-primary); }
-.mk-c:disabled::after { visibility: hidden; }
 .mo-day { display: grid; grid-template-columns: 48px minmax(0, 1fr); border-top: 1px solid var(--c-border); }
 .mo-day:last-child { border-bottom: 1px solid var(--c-border); }
 .mo-date {   /* 週の行の日付と同じ（数字と曜日を横に一行・行の頭に） */

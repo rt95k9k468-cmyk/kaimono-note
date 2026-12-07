@@ -14,11 +14,11 @@
    - 買うもの（R5・11月11日）：左にリスト、右に選んだ品の値段（押した行の品）。リスト｜価格 はどの幅もめくる（1280px〜の左右並びは外した）
    - 右クリック：買うもの・価格の行の払う操作を小窓で。⌘\\・Ctrl+\\ と列の下の口で左の列を畳む（段6）
    - 広い幅から電話の幅へ縮めると、帯と印は下へ戻る
-   - 段3（js/keys.js）：1〜5 で席・→ で次の日・t で今日・Shift+→ で次の週・, で設定・/ と Ctrl+K（⌘K）でさがす欄（欄で打つ字は席を動かさない）。
+   - 段3（js/keys.js）：1〜4 で席・→ で次の日・t で今日・Shift+→ で次の週・, で設定・/ と Ctrl+K（⌘K）でさがす欄（欄で打つ字は席を動かさない）。
      トラックパッドの横払い（wheel の deltaX）は紙の上で日、暦の上で週を送る
    - 段8：設定は 1280px〜 見出しごとに二段（電話・1280px 未満はまとめない）。「›」は 32px ずらして薄く入れ替える
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/desk.js */
-const { open, checker, pen } = require("./lib");
+const { open, checker, pen, toShop } = require("./lib");
 
 (async () => {
   const t = checker("desk");
@@ -80,7 +80,7 @@ const { open, checker, pen } = require("./lib");
   const k1 = await scrId();
   await page.keyboard.press("3");
   await page.waitForFunction(() => document.documentElement.dataset.screen === "todo", null, { timeout: 3000 }).catch(() => {});
-  t.check("1〜5 で席を移る", k1 === "archive" && (await scrId()) === "todo", k1);
+  t.check("1〜4 で席を移る", k1 === "archive" && (await scrId()) === "todo", k1);
   await wait(600);
   await page.keyboard.press("ArrowRight");
   await page.waitForFunction((d) => KN.screens.todo.day() === d, tomorrow, { timeout: 3000 }).catch(() => {});
@@ -185,7 +185,7 @@ const { open, checker, pen } = require("./lib");
     JSON.stringify(dietPaper));
 
   /* R5：左にリスト、右に選んだ品の値段（docs/redesign.md。前は 1280px〜で買うもの｜価格を左右に並べた）。 */
-  await page.click(".tab-list");
+  await toShop(page);
   await wait(700);
   const two = await page.evaluate(() => {
     const m = document.querySelector("#screen-list .sh-main"), c = document.querySelector("#screen-list .sh-cmp");
@@ -203,7 +203,7 @@ const { open, checker, pen } = require("./lib");
     const c = document.querySelector("#screen-list .sh-cmp"), w = document.querySelectorAll("#screen-list .item-wrap")[1];
     return !!c && c.dataset.productId === KN.store.get().items.find((i) => i.id === w.dataset.itemId).productId;
   }));
-  await page.click(".tab-list");
+  await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
   t.check("広い幅でも席の二度押しで価格へめくる", await page.evaluate(() => document.documentElement.dataset.screen === "prices"));
   /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も）。 */
@@ -214,7 +214,7 @@ const { open, checker, pen } = require("./lib");
   });
   t.check("価格も棚のカードと棚の名前（W3）", !!shelf.r && shelf.head, JSON.stringify(shelf));
   t.check("窓の題は prices", (await page.title()) === "prices — くらしノート", await page.title());
-  await page.click(".tab-list");
+  await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "list", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
   t.check("窓の題に席の名前（W4）", (await page.title()) === "shopping — くらしノート", await page.title());
@@ -237,7 +237,7 @@ const { open, checker, pen } = require("./lib");
   await page.click(".note-pop-item >> text=今回買う");
   await wait(300);
   t.check("右クリック：今回買う で★が付く", await page.evaluate(() => KN.store.get().items.filter((i) => i.fav).length === 1));
-  await page.click(".tab-list");
+  await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
   await page.click("#screen-prices .product-wrap .product-name", { button: "right" });
@@ -247,7 +247,7 @@ const { open, checker, pen } = require("./lib");
   await page.keyboard.press("Escape");
   await wait(300);
 
-  await page.click(".tab-list");
+  await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "list", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
 
@@ -256,14 +256,14 @@ const { open, checker, pen } = require("./lib");
   await wait(500);
   const folded = await page.evaluate(() => ({ bar: Math.round(document.getElementById("tabbar").getBoundingClientRect().width),
     scr: Math.round(document.getElementById("screen-list").getBoundingClientRect().left),
-    label: getComputedStyle(document.querySelector(".tab-list .tab-label")).display,
-    title: document.querySelector(".tab-list").title, saved: KN.store.get().settings.railFolded }));
+    label: getComputedStyle(document.querySelector(".tab-todo .tab-label")).display,
+    title: document.querySelector(".tab-todo").title, saved: KN.store.get().settings.railFolded }));
   t.check("Ctrl+\\：列は絵だけの細い列に、中身はその右から", folded.bar === 64 && folded.scr === 64 && folded.label === "none"
-    && folded.title === "shopping" && folded.saved === true, JSON.stringify(folded));
+    && folded.title === "daily" && folded.saved === true, JSON.stringify(folded));
   await page.click("#rail-fold");
   await wait(500);
   t.check("列の下の口で開く", await page.evaluate(() => Math.round(document.getElementById("tabbar").getBoundingClientRect().width) === 256
-    && !document.querySelector(".tab-list").title));
+    && !document.querySelector(".tab-todo").title));
 
   /* ノート：左の木は左の列の中、席の行の下。 */
   await page.click(".tab-notes");
@@ -497,7 +497,7 @@ const { open, checker, pen } = require("./lib");
   const onSeat = await page.evaluate(() => KN.app.activeScreen());
   t.check("一文字の近道を切ると 2 で席が移らない・入れると移る", offSeat === "todo" && onSeat === "notes", JSON.stringify({ offSeat, onSeat }));
 
-  const rowH = () => page.evaluate(() => Math.round(document.querySelector(".tab-list").getBoundingClientRect().height));
+  const rowH = () => page.evaluate(() => Math.round(document.querySelector(".tab-todo").getBoundingClientRect().height));
   t.check("マウスの左の列の行は 42px", (await rowH()) === 42, String(await rowH()));
   /* 点検24：archive の今日で右の段（いまごろ）が無ければ、一列を真ん中に（右半分を空けない）。 */
   const alone = await page.evaluate(async () => {

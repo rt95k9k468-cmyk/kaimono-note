@@ -16,8 +16,8 @@
    - 虫めがねは共通・窓はタブ側（暦の下）に開き、開いても帯は動かない。
    - 題を押したときの応えはタブごと（やること：週⇄月、daily：月を選ぶ小窓）。
    - 設定は帯ごと押しのける（deck が動き、設定の一枚が帯の上に重なる）。
-   - 買うもの・価格でも帯は動かない（段3）：席の二度押し・紙の頭の リスト｜価格 の札で価格へ・
-     帯の「買うもの」で戻る・価格からよそのタブへ、のどれも 0px。暦は一枚のまま
+   - 買うもの・価格でも帯は動かない（段3）：紙の頭の 買うもの｜価格 の札で行き来・
+     頭の「今日」で daily へ・価格から帯でよそのタブへ、のどれも 0px。暦は一枚のまま
      差し替わらず、印は無い。題を押すと週⇄月。日を押すと題と共通の日が動き、
      買うものの行はそのまま。紙の空白を横に払うと日が動く（行はそのまま）。月に開いた暦のぶん狭く
      なっても、価格の地は帯の下から始まり、いちばん下の行まで送れる。題は一段ずつ（暦なし → 週 → 月 → 週）で、
@@ -364,12 +364,12 @@ const { open, checker } = require("./lib");
     return c ? c.__id : null;
   });
   const title = () => page.$eval("#head .js-day-title", (e) => e.textContent.replace(/\s+/g, ""));
-  /** 買うものに居るところで帯の「shopping」を押して、価格へ（席の二度押し）。帯の記録つき。 */
+  /** 買うものに居るところで頭の「価格」の札を押して、価格へ。帯の記録つき。 */
   const toPrices = async () => {
     if ((await owner()) !== "list") await go("list");
     await startRec();
     await page.waitForTimeout(60);
-    await tapSel('.tab[data-tab="list"]');
+    await tapSel('#screen-list .shop-seg .seg-btn[data-to="prices"]');
     await page.waitForTimeout(800);
     return stopRec();
   };
@@ -382,7 +382,7 @@ const { open, checker } = require("./lib");
     const t0 = await title();
     const fp = await toPrices();
     const dp = drift(fp);
-    c.check(`${mode}：買うもので帯の「shopping」を押すと価格へ`, (await owner()) === "prices",
+    c.check(`${mode}：買うもので頭の「価格」を押すと価格へ`, (await owner()) === "prices",
       String(await owner()));
     const slid = Math.max(...fp.map((f) => f.face || 0));
     c.check(`${mode}：価格へは横に入れ替わる（流れる。差し替えではない）`, slid > 100, `最大 ${slid}px`);
@@ -411,34 +411,35 @@ const { open, checker } = require("./lib");
       Math.abs(ground.scrTop - ground.headBottom) <= 1, JSON.stringify(ground));
     c.check(`${mode}：価格のいちばん下の行まで送れる（下の帯より上に出る）`,
       ground.rows >= 20 && ground.canScroll && ground.lastBottom <= ground.barTop + 1, JSON.stringify(ground));
-    // 価格 → 紙の頭の リスト｜価格 の札で戻る（暦は関係ない）
+    // 価格 → 紙の頭の 買うもの｜価格 の札で戻る（暦は関係ない）
     {
-      c.check(`${mode}：二枚とも頭に リスト｜価格 の札（いまの面が選ばれている）`, await page.evaluate(() =>
-        ["list", "prices"].every((id) => { const b = document.querySelectorAll(`#screen-${id} .face-seg .seg-btn`);
-          return b.length === 2 && b[id === "list" ? 0 : 1].getAttribute("aria-pressed") === "true" && b[id === "list" ? 1 : 0].getAttribute("aria-pressed") === "false"; })));
+      c.check(`${mode}：二枚とも頭に 今日｜週｜月 と 買うもの｜価格 の札（いまの面が選ばれている）`, await page.evaluate(() =>
+        ["list", "prices"].every((id) => { const b = document.querySelectorAll(`#screen-${id} .face-seg .shop-seg .seg-btn`);
+          const f = document.querySelectorAll(`#screen-${id} .face-seg .seg-btn[data-face]`);
+          return f.length === 3 && b.length === 2 && b[id === "list" ? 0 : 1].getAttribute("aria-pressed") === "true" && b[id === "list" ? 1 : 0].getAttribute("aria-pressed") === "false"; })));
       const pref0 = await page.evaluate(() => JSON.stringify(KN.store.calPrefs(null)));
       await startRec();
       await page.waitForTimeout(60);
-      await tapSel('#screen-prices .face-seg .seg-btn[data-v="0"]');
+      await tapSel('#screen-prices .shop-seg .seg-btn[data-to="list"]');
       await page.waitForTimeout(800);
       const du = drift(await stopRec());
-      c.check(`${mode}：価格で「リスト」の札を押すと買うものへ（本物のタッチ）`,
+      c.check(`${mode}：価格で「買うもの」の札を押すと買うものへ（本物のタッチ）`,
         (await owner()) === "list" && !(await page.evaluate(() => KN.app.faceAt())), String(await owner()));
       c.check(`${mode}：札で戻っても帯と暦は動かず、暦の段も変わらない`,
         du.worst === 0 && pref0 === await page.evaluate(() => JSON.stringify(KN.store.calPrefs(null))),
         `${du.worst}px ${du.what}`);
-      await tapSel('#screen-list .face-seg .seg-btn[data-v="1"]');
+      await tapSel('#screen-list .shop-seg .seg-btn[data-to="prices"]');
       await page.waitForTimeout(800);
       c.check(`${mode}：買うもので「価格」の札を押すと価格へ`, (await owner()) === "prices", String(await owner()));
     }
-    // 価格 → 帯の「買うもの」で戻る
+    // 価格 → 頭の「今日」で daily へ
     await startRec();
     await page.waitForTimeout(60);
-    await tapSel('.tab[data-tab="list"]');
+    await tapSel('#screen-prices .face-seg .seg-btn[data-face="today"]');
     await page.waitForTimeout(800);
     const db = drift(await stopRec());
-    c.check(`${mode}：価格 → 買うもの（帯を押して）で帯と暦が動かない`,
-      db.worst === 0 && (await owner()) === "list", `${db.worst}px ${db.what}`);
+    c.check(`${mode}：価格 → 頭の「今日」で daily へ、帯と暦が動かない`,
+      db.worst === 0 && (await owner()) === "todo", `${db.worst}px ${db.what}`);
     // 価格 → よそのタブ
     for (const b of ["todo", "diet"]) {
       await toPrices();
@@ -502,7 +503,7 @@ const { open, checker } = require("./lib");
     && await page.evaluate(() => KN.screens.todo.day() === "2026-09-17"), await title());
   await tapSel("#head .js-go-today");
   await page.waitForTimeout(500);
-  await tapSel('.tab[data-tab="list"]');
+  await tapSel('#screen-todo .shop-seg .seg-btn[data-to="list"]');
   await page.waitForTimeout(700);
   c.check("やることで今日へ戻ってから買うものへ：買うものも今日", (await title()).includes("9月15日"),
     await title());

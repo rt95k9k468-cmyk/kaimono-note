@@ -18,7 +18,7 @@
    覚えた分類・絵の言い換え・問いの元も同じ依頼（鍵ごと。前のままの鍵だけ当てる。多い直しは分ける）
    店・分類も同じ依頼（からだと同じ形。値段の残る店は iPhone で消さない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/desk-inbox.js */
-const { open, checker, URL, pen } = require("./lib");
+const { open, checker, URL, pen, toShop } = require("./lib");
 
 (async () => {
   const t = checker("desk-inbox");
@@ -311,7 +311,7 @@ const { open, checker, URL, pen } = require("./lib");
   await C.waitForFunction(() => KN.store.get().items.length === 5, null, { timeout: 8000 }).catch(() => {});
   const ownS0 = await C.evaluate(() => localStorage.getItem("kaimono-note-v2"));
   const rowOf = (id) => `.screen.is-active .item-wrap[data-item-id="${id}"]`;
-  await C.click(".tab-list");
+  await toShop(C);
   await C.waitForSelector(rowOf("i-egg"), { timeout: 8000 });
   const thin = await C.evaluate((sel) => getComputedStyle(document.querySelector(sel + " .check")).opacity, rowOf("i-egg"));
   t.check("写し・買うもの：済みの丸は薄くしない（直せる）", Number(thin) === 1, thin);
@@ -372,7 +372,7 @@ const { open, checker, URL, pen } = require("./lib");
   /* iPad の縦（640〜839px）：丸を押せば同じ。 */
   await C.setViewportSize({ width: 820, height: 1180 });
   await C.waitForTimeout(700);
-  if (await C.evaluate(() => document.documentElement.dataset.screen !== "list")) await C.click(".tab-list");   // 居る席をもう一度押すと価格へめくる
+  if (await C.evaluate(() => document.documentElement.dataset.screen !== "list")) await toShop(C);   // 居る席をもう一度押すと価格へめくる
   await C.waitForSelector(rowOf("i-milk"), { timeout: 8000 });
   await C.click(rowOf("i-milk") + " .check");
   await C.waitForTimeout(2200);

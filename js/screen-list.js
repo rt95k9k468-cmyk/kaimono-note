@@ -961,8 +961,6 @@
       if (mark) mark.classList.add("is-pop");
 
       const go = (price, rate) => {
-        /* 下の帯のカートが受け止める。 */
-        KN.app.pokeTab("list");
         tuck(wrap, () => {
           finishing.delete(item.id);
           commit(price);
@@ -1057,9 +1055,6 @@
       if (rec) { rec.fav = !rec.fav; on = rec.fav; }
     });
     KN.motion.fire("save");
-    /* ★を付けた＝今回のかごに入れた。下の帯のカートが応える（外したときは黙る
-       ——取り消しに見せ場は作らない、済ませる丸と同じ約束）。 */
-    if (on) KN.app.pokeTab("list");
   }
 
   /* ---------------- その日に買ったもの ----------------
