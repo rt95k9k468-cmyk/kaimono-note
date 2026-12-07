@@ -486,8 +486,8 @@ const { open, checker, ASKS } = require("./lib");
   await sheetGone();
   await page.waitForTimeout(500);
   const made = await page.evaluate((txt) => KN.notes.list().filter((n) => n.tags.includes("先哲")).map((n) => ({ id: n.id, nb: n.notebook, body: n.body, head: n.body.split("\n")[0] })).find((n) => n.head === txt), took);
-  t.check("ノートで考える：冊 thinking・タグ先哲・原文／— 出典／解説（意味・背景・身近な例・別の見方・問い：）／日付のノート", !!made && made.nb === "thinking"
-    && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n背景：.+\n身近な例：.+\n別の見方：.+(\n問い：[^？?\n].+){2,3}\n\n10月6日\(火\)$/.test(made.body), made && made.body);
+  t.check("ノートで考える：冊 thinking・タグ先哲・原文／— 出典／解説（意味・背景・身近な例・別の見方・問い：。by の形は例・問いなし）／日付のノート", !!made && made.nb === "thinking"
+    && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n背景：.+\n(身近な例：.+\n別の見方：.+(\n問い：[^？?\n].+){2,3}|別の見方：.+)\n\n10月6日\(火\)$/.test(made.body), made && made.body);
   const face = () => page.evaluate(() => [...document.querySelectorAll("#screen-notes .notes-sec, #screen-notes .is-sage .note-t")].map((e) => e.textContent.trim()));
   const f1 = await face();
   t.check("先哲の面の「まだ」に並ぶ", f1.indexOf("まだ") >= 0 && f1.indexOf(took) > f1.indexOf("まだ"), f1.join("|"));
