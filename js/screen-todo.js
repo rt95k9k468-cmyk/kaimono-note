@@ -3062,11 +3062,16 @@
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
         ${/* 仕事の青（予定の点と同じ青）は、点にも押したときの地にも使わない——「青＝仕事」と読めてしまう */""}
-        ${face === "month" ? html`<button type="button" class="chip wk-work wk-marks" aria-pressed="${String(marksOn)}">しるし</button>` : ""}
-        <button type="button" class="chip wk-work" aria-pressed="${String(workOnly)}">仕事だけ</button>
+        <span class="wk-chips">
+          ${face === "month" ? html`<button type="button" class="chip wk-work wk-marks" aria-pressed="${String(marksOn)}">しるし</button>` : ""}
+          <button type="button" class="chip wk-work" aria-pressed="${String(workOnly)}">仕事だけ</button>
+        </span>
       </div>
     `);
+    /* 今日｜週｜月 の右に 買うもの｜価格（daily の続きの面。app.js の shopSeg） */
+    if (KN.app.shopSeg) el.firstElementChild.after(KN.app.shopSeg("todo"));
     el.addEventListener("click", (e) => {
+      if (e.target.closest(".shop-seg")) return;
       if (e.target.closest(".wk-marks")) { haptic(); marksOn = !marksOn; mkLeft = null; render(); return; }
       if (e.target.closest(".wk-work")) {
         haptic();
@@ -7223,14 +7228,25 @@
 
   /* 開いた一拍のうちに。組み終わってから測るので、一枚あとの絵で。
      道の人は、開いた瞬間に四歩あるいて止まります（day-road.js の「歩く」）。 */
+  /** 買うもの・価格の頭の 今日｜週｜月 から帰るとき、入る前に面を決める（組むのは show）。 */
+  let hideOnEnter = false;
+  function toFace(to) {
+    if (to !== "today" && to !== "week" && to !== "month") return;
+    if (to === "month") { hereDay = shownDay(); hideOnEnter = !DESK.matches; }
+    if (to === "week") pastOpen = false;
+    if (face === "month" && to !== "month" && store.calPrefs("todo").open) store.setCalPref("todo", { open: false });
+    face = to;
+  }
+
   function onEnter() {
+    if (hideOnEnter) { hideOnEnter = false; hidePastDays(); }
     requestAnimationFrame(toNow);
     if (KN.dayRoad) KN.dayRoad.walk(root);
   }
 
   KN.screens = KN.screens || {};
   /* open … 用事の紙を外から開く（通知から来た紙の「用事の紙を開く」、js/due-sheet.js）。 */
-  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, again, day: () => titleDay(), open: (id) => openSheet(id), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
+  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

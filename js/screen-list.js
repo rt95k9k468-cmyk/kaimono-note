@@ -48,9 +48,8 @@
               暦が開く」の形になりません。価格の札は残っています。
 
               紙と掴み手。やること・daily と同じ器です。**掴み手を下へ引くと
-              暦が開きます**（ほかのタブと同じ cal-peek）。価格は買うものの
-              紙の後ろにいて、そこへは帯の「shopping」を押して行きます
-              （紙が下がる。app.js の faceTo）。 */""}
+              暦が開きます**（ほかのタブと同じ cal-peek）。価格へは頭の
+              買うもの｜価格 の札で（app.js の faceSeg）。 */""}
         <div class="tl-sheet js-sheet">
           <div class="js-body"></div>
         </div>

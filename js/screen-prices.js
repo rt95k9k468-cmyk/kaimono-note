@@ -67,10 +67,7 @@
     els.count = seg.appendChild(node(html`<span class="face-n"></span>`));
     els.filter.before(seg);
 
-    /* 掴み手は**結びません**（そもそも持っていません）。指で動くのは前に
-       居る一枚だけで、こちらは動かない地です——動かないから後ろに見えます。
-       買うものへ戻る道は、帯の「shopping」を押すこと（app.js が faceTo(0)
-       で紙を上げます）か、留まった紙の頭を上へ引くこと。 */
+    /* 掴み手は持たない。買うもの・daily へ戻る道は頭の札（app.js の faceSeg）か帯の daily。 */
 
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。 */

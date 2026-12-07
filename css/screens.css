@@ -4152,8 +4152,15 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 .wk-work { flex: none; }
 .wk-marks { margin-left: auto; }
-.wk-faces .seg { width: 186px; }
-.wk-faces .seg-btn { min-height: 36px; padding: 0 var(--sp-2); }   /* 札の背丈（look.md。34 だった。design-review の Y2） */
+/* 今日｜週｜月 の幅は画面の幅だけで決める（daily・買うもの・価格の三つの頭で 買うもの｜価格 が同じ所に来るよう、
+   右の札の有る無しで変えない）。広ければ 186px、電話では右に 買うもの｜価格 が入るだけ縮む。 */
+.wk-faces { flex-wrap: wrap; row-gap: var(--sp-1); justify-content: flex-start; }
+.wk-faces .seg { flex: none; width: clamp(120px, calc(100vw - 290px), 186px); }
+/* 買うもの｜価格（daily の続きの面。docs/shopping.md）。今日｜週｜月 のすぐ右、三つの頭で同じ所。札は字の幅。 */
+.wk-faces .seg.shop-seg { width: auto; grid-auto-columns: auto; }
+/* しるし・仕事だけは右へ。入りきらなければ二つ一緒に次の段の右へ（月の面・狭い電話）。 */
+.wk-chips { display: flex; gap: var(--sp-2); margin-left: auto; }
+.wk-faces .seg-btn { min-height: 36px; padding: 0 var(--sp-2); white-space: nowrap; }   /* 札の背丈（look.md。34 だった。design-review の Y2） */
 /* 選んでいる面は `.seg` の白い持ち上げのまま（見方の切り替えは一つの形。2026年10月21日、総点検 Y2 の B。
    前は基調色の塗り）。 */
 .wk .chip-dot { width: 9px; height: 9px; }

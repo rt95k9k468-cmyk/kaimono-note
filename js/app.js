@@ -34,13 +34,10 @@
     /* **ノートは五つめの席**（docs/notes.md）。daily の紙の裏へ回る一手は、
        毎日書くものには重いので。 */
     { id: "notes", label: "notes", icon: "notes" },
-    { id: "todo", label: "daily", icon: "checklist" },
-    /* **価格はタブではありません。** 買うものの紙の後ろに敷いてある一枚で、
-       そこへは、買うものに居るところでこの席を押して、紙を下げて行きます
-       （掴み手は暦のもの）。だから帯には席を持たず、価格を見て
-       いるあいだも帯が言うのは「買うもの」——いま居るのは買うもののタブで、
-       その紙を下げているだけなので。`holds` は「この席が受け持つ画面」。 */
-    { id: "list", holds: ["prices"], label: "shopping", icon: "cart" },
+    /* **買うもの・価格は daily の続きの面**（docs/shopping.md「daily の続きの面」）。席は持たず、
+       daily の 今日｜週｜月 の右の 買うもの｜価格 から入る。見ているあいだも帯は daily のまま。
+       `holds` は「この席が受け持つ画面」。 */
+    { id: "todo", holds: ["list", "prices"], label: "daily", icon: "checklist" },
     /* ダイエット → health。絵も「健康・人」を連想するものへ
        （`heart`、Phosphor Regular）。手描きの `scale`（体重計）だけが
        線の絵で他の三つから浮いていたので、これで一族も揃います。 */
@@ -72,7 +69,7 @@
   const drawerFrom = [];
   /* 「戻る」で開くときは積みません。積むと、戻った先からまた戻れなくなります。 */
   let goingBack = false;
-  const HOME_OF_DRAWER = "list";
+  const HOME_OF_DRAWER = "todo";
 
   /* 立ち上げたときは tasks を出します。daily は鍵（js/lock.js）がかかるので、
      daily から始めると、開くたびに Face ID が出てしまうため。
@@ -299,16 +296,9 @@
           <span class="tab-label"></span>
         </button>
       `);
-      /* 価格を見ているところで「買うもの」を押したら、**紙を戻します**——差し替えるのではなく。
-         あの二つは重なった二枚なので、行き来は紙の動きで見えていないと、
-         どちらが前に居るのか分からなくなります。
-
-         **買うものを見ているところで押したら、紙を下げて価格へ**。
-         掴み手はほかのタブと同じく暦を開くものなので、価格への入口はこの席が受け持ちます。
-         動きは紙が下がって後ろの地が出ます。戻るのは、もう一度押すか、留まった頭を上へ引くか。 */
       btn.addEventListener("click", () => {
-        if (t.holds && t.holds.indexOf(active) >= 0) faceTo(0, t.id);
-        else if (t.holds && active === t.id) faceTo(1, t.id);
+        /* 続きの面（買うもの・価格）に居るときは、その席へ帰る。 */
+        if (t.holds && t.holds.indexOf(active) >= 0) show(t.id);
         /* いま居る席をもう一度押したら、その画面に言います（やること：
            時間割 ⇄ 一日の道。docs/todo-timeline.md）。断られたら今までどおり。 */
         else if (active === t.id && KN.screens[t.id].again && KN.screens[t.id].again()) { /* 画面が受けた */ }
@@ -451,9 +441,7 @@
        見えます。見える場所が違っても、数が持つ意味は変わりません。 */
     paintAppBadge();
 
-    /* 数は、その面が出ているときだけ。価格を見ているのに「買うもの3件」と
-       出ていると、いま見ている画面の数だと読まれます。 */
-    paintTabBadge("list", active === "prices" ? 0 : tripCount());
+    /* 買うものの数は帯に出さない（席が無い）。買うものの面の頭の品数（`.face-n`）とホーム画面の絵の数が言う。 */
     paintTabBadge("todo", todoBadge());
     /* ダイエットに数は出しません。「残り◯件」にあたるものが無いからです——
        体重を量っていない日を「1件」と数えるのは催促であって、記録ではない。
@@ -671,20 +659,42 @@
   }
   KN.app.faceTo = faceTo;
   KN.app.faceAt = faceAt;
-  /** 紙の頭の リスト｜価格 の札。二枚とも自分の頭に置く（並べているあいだは CSS が隠す）。 */
-  KN.app.faceSeg = function faceSeg(id) {
-    const pr = pairOf(id);
+  /** 買うもの｜価格 の札（daily の 今日｜週｜月 の右。docs/shopping.md「daily の続きの面」）。
+      daily・買うもの・価格の三つの頭に同じ所で置く。 */
+  KN.app.shopSeg = function shopSeg(id) {
     const el = node(html`
-      <div class="wk-faces face-seg">
-        <div class="seg" role="group" aria-label="面">
-          <button type="button" class="seg-btn" data-v="0" aria-pressed="${String(id === pr.front)}">リスト</button>
-          <button type="button" class="seg-btn" data-v="1" aria-pressed="${String(id === pr.back)}">価格</button>
-        </div>
+      <div class="seg shop-seg" role="group" aria-label="買い物">
+        <button type="button" class="seg-btn" data-to="list" aria-pressed="${String(id === "list")}">買うもの</button>
+        <button type="button" class="seg-btn" data-to="prices" aria-pressed="${String(id === "prices")}">価格</button>
       </div>
     `);
     el.addEventListener("click", (e) => {
       const b = e.target.closest(".seg-btn");
-      if (b) faceTo(+b.dataset.v, id);
+      if (!b || b.dataset.to === active) return;
+      haptic();
+      show(b.dataset.to);
+    });
+    return el;
+  };
+  /** 買うもの・価格の頭の札：daily と同じ 今日｜週｜月 ＋ 買うもの｜価格。今日｜週｜月 はその面の daily へ帰る。 */
+  KN.app.faceSeg = function faceSeg(id) {
+    const el = node(html`
+      <div class="wk-faces face-seg">
+        <div class="seg" role="group" aria-label="面">
+          <button type="button" class="seg-btn" data-face="today" aria-pressed="false">今日</button>
+          <button type="button" class="seg-btn" data-face="week" aria-pressed="false">週</button>
+          <button type="button" class="seg-btn" data-face="month" aria-pressed="false">月</button>
+        </div>
+      </div>
+    `);
+    el.append(KN.app.shopSeg(id));
+    el.firstElementChild.addEventListener("click", (e) => {
+      const b = e.target.closest(".seg-btn");
+      if (!b) return;
+      haptic();
+      const todo = KN.screens.todo;
+      if (todo && todo.toFace) todo.toFace(b.dataset.face);
+      show("todo");
     });
     return el;
   };
