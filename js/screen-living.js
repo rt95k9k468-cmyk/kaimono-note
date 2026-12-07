@@ -324,6 +324,7 @@
           <button type="button" class="btn btn-soft js-add-person">${icon("plus")}<span>人</span></button>
           <button type="button" class="btn btn-soft js-add-house">${icon("plus")}<span>家</span></button>
         </div>
+        ${ctx.G.self ? "" : html`<button type="button" class="btn btn-soft lv-start js-setup">家族を入れる</button>`}
         <div class="lv-lens js-lens"></div>
         <div class="js-list"></div>
       </div>
@@ -358,6 +359,8 @@
     wrap.querySelector(".js-find").addEventListener("input", (e) => { query = e.target.value; paint(); });
     wrap.querySelector(".js-add-person").addEventListener("click", () => personSheet(null));
     wrap.querySelector(".js-add-house").addEventListener("click", () => houseSheet(null));
+    const st = wrap.querySelector(".js-setup");
+    if (st) st.addEventListener("click", () => setup());
     paint();
     return wrap;
   }
@@ -551,8 +554,90 @@
     return formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, first: $(".js-name") });
   }
 
-  /** 初回の案内（区切り5で、自分・妻・子・主な家を一度に）。いまは自分から。 */
-  function setup() { personSheet(null, { roles: ["self"] }); }
+  /* ---------------- 初回の案内（自分・妻・子ども・主な家を一枚で。PLAN.md §7 Phase 3） ----------------
+     入れたものは一度の「元に戻す」でまとめて消す（印だけ）。地域は設定の地域。 */
+  function setup() {
+    const P = L().list("people");
+    const has = (r) => P.some((p) => hasRole(p, r));
+    const body = node(html`
+      <div class="lv-form lv-setup">
+        <div class="lv-whos js-who"></div>
+        <button type="button" class="btn btn-soft js-more-kid">${icon("plus")}<span>子ども</span></button>
+        <label class="field"><span class="field-label">わが家</span>
+          <input class="input js-home" value="わが家" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span class="field-label">自分の実家</span>
+          <input class="input js-h-self" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span class="field-label">妻の実家</span>
+          <input class="input js-h-spouse" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+    `);
+    const $ = (s) => body.querySelector(s);
+    const rows = [];
+    function who(role, label, birth) {
+      let sex = null;
+      const el = node(html`
+        <div class="field lv-who" data-role="${role}">
+          <span class="field-label">${label}</span>
+          <input class="input js-n" placeholder="名前" aria-label="${label}の名前" autocomplete="off" enterkeyhint="next">
+          ${birth ? html`<input class="input js-b" placeholder="誕生日" aria-label="${label}の誕生日" autocomplete="off" enterkeyhint="next">` : ""}
+          <div class="js-s"></div>
+        </div>
+      `);
+      pickChips(el.querySelector(".js-s"), SEXES, () => sex, (v) => { sex = v; });
+      const row = { role, el, read: () => ({ name: el.querySelector(".js-n").value.trim(), sex,
+        birthEl: el.querySelector(".js-b"), birth: birth ? KN.living.parseBirth(el.querySelector(".js-b").value) : {} }) };
+      rows.push(row);
+      $(".js-who").append(el);
+      return row;
+    }
+    if (!has("self")) who("self", "自分");
+    if (!has("spouse")) who("spouse", "妻");
+    who("child", "子ども", true);
+    $(".js-more-kid").addEventListener("click", () => { who("child", "子ども", true).el.querySelector(".js-n").focus(); });
+    const foot = node(html`
+      <div class="btn-row">
+        <button class="btn btn-soft js-cancel grow">キャンセル</button>
+        <button class="btn btn-primary js-ok grow">入れる</button>
+      </div>
+    `);
+    const h = KN.ui.sheet({ title: "家族", content: body, footer: foot, guard: true });
+    function submit() {
+      const got = rows.map((r) => ({ role: r.role, ...r.read() })).filter((r) => r.name);
+      const bad = got.find((r) => !r.birth);
+      if (bad) { bad.birthEl.focus(); KN.ui.toast("誕生日を読めませんでした"); return; }
+      const houses = [[$(".js-h-self").value.trim(), "self"], [$(".js-h-spouse").value.trim(), "spouse"]].filter(([n]) => n);
+      if (!got.length && !houses.length) { (rows[0] || {}).el && rows[0].el.querySelector(".js-n").focus(); return; }
+      const made = [], region = L().settings().region;
+      const add = (kind, rec) => { const r = L().add(kind, rec); made.push([kind, r.id]); return r; };
+      const home = got.length ? add("households", { name: $(".js-home").value.trim() || "わが家", region, owner: "both" }) : null;
+      for (const r of got) {
+        add("people", { displayName: r.name, sex: r.sex, roles: [r.role], householdId: home.id, ...r.birth });
+      }
+      for (const [name, owner] of houses) add("households", { name, region, owner });
+      h.close();
+      KN.motion.fire("save");
+      KN.ui.toast("入れました", { action: { label: "元に戻す", onClick: () => made.forEach(([k, id]) => L().remove(k, id)) } });
+    }
+    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    body.addEventListener("keydown", (e) => {
+      if (e.target.tagName !== "INPUT" || !KN.util.isEnter(e)) return;
+      e.preventDefault();
+      const fs = [...body.querySelectorAll("input")];
+      const next = fs[fs.indexOf(e.target) + 1];
+      if (next) next.focus(); else submit();
+    });
+    setTimeout(() => { const f = body.querySelector(".js-n"); if (f) f.focus(); }, 0);
+    return h;
+  }
+
+  /** 設定の「家族の基本」から：自分がまだいなければ案内、いれば人と家の面へ。 */
+  function family() {
+    if (!L().list("people").some((p) => hasRole(p, "self"))) return setup();
+    KN.app.showScreen("living");
+    toFace("people");
+    return null;
+  }
 
   function render() {
     if (!root) return;
@@ -568,5 +653,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.living = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet };
+  KN.screens.living = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, setup, family };
 })();

@@ -30,6 +30,7 @@
     const q = Array.isArray(s.quietHours) && s.quietHours.length === 2 ? s.quietHours : null;
     const pv = PRIVACY.find((p) => p.id === s.privacyDefault) || PRIVACY[1];
     return [
+      card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.living.family() })),
       card(
         pickRow({
           title: "地域", value: s.region || "",

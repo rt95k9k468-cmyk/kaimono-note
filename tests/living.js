@@ -373,6 +373,54 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   t.check("さがすあいだは見方の札を隠し、消すと家系図に戻る", lensOff && !!(await page.$("#screen-living .lv-tree")), String(lensOff));
 
+  /* ---------- 画面：初回の案内（Phase 3 の区切り5） ---------- */
+  await page.evaluate(() => { const L = KN.store.living; for (const k of ["people", "households"]) for (const x of L.list(k)) L.remove(k, x.id); });
+  await page.waitForTimeout(400);
+  await page.click("#screen-living .lv-start");
+  await page.waitForTimeout(400);
+  const who = (role, i = 0) => page.locator(`.sheet .lv-who[data-role="${role}"]`).nth(i);
+  await who("self").locator(".js-n").fill("試験の父役");
+  await who("self").locator('.chip[data-id="male"]').click();
+  await who("spouse").locator(".js-n").fill("試験の母役");
+  await who("spouse").locator('.chip[data-id="female"]').click();
+  await who("child").locator(".js-n").fill("試験の娘");
+  await who("child").locator(".js-b").fill("2025/12/10");
+  await who("child").locator('.chip[data-id="female"]').click();
+  await page.click(".sheet .js-more-kid");
+  await who("child", 1).locator(".js-n").fill("試験の息子");
+  await who("child", 1).locator(".js-b").fill("4/1");
+  await who("child", 1).locator('.chip[data-id="male"]').click();
+  await page.fill(".sheet .js-h-self", "試験の実家A");
+  await page.fill(".sheet .js-h-spouse", "試験の実家B");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(600);
+  const fam = await page.evaluate(() => {
+    const L = KN.store.living, P = L.list("people"), H = L.list("households"), V = KN.living;
+    const home = H.find((h) => h.name === "わが家") || {}, by = (n) => (P.find((p) => p.displayName === n) || {}).id;
+    return {
+      hs: H.map((h) => `${h.name}:${h.owner}:${h.region}`).sort(),
+      ps: P.map((p) => `${p.displayName}:${p.roles.join()}:${p.sex}:${p.householdId === home.id}:${p.birthDate || p.birthMonthDay || ""}`).sort(),
+      kid: ["試験の父役", "試験の母役", "試験の息子"].map((n) => V.kin(P, by("試験の娘"), by(n))),
+      tags: [...document.querySelectorAll("#screen-living .lv-part:first-child .lv-tag")].map((e) => e.textContent),
+    };
+  });
+  t.check("初回の案内：わが家・自分の実家・妻の実家（地域は設定の地域）",
+    JSON.stringify(fam.hs) === JSON.stringify(["わが家:both:九州", "試験の実家A:self:九州", "試験の実家B:spouse:九州"].sort()), JSON.stringify(fam.hs));
+  t.check("初回の案内：自分・妻・子ども二人（誕生日・年なし）がわが家に",
+    JSON.stringify(fam.ps) === JSON.stringify(["試験の父役:self:male:true:", "試験の母役:spouse:female:true:",
+      "試験の娘:child:female:true:2025-12-10", "試験の息子:child:male:true:04-01"].sort()), JSON.stringify(fam.ps));
+  t.check("子どもから見た呼び方が出る（お父さん・お母さん・きょうだい）／一覧は 妻・娘・息子",
+    fam.kid.join(",") === "お父さん,お母さん,きょうだい" && fam.tags.join(",") === "妻,娘,息子", JSON.stringify(fam));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(500);
+  const unmade = await page.evaluate(() => KN.store.living.list("people").length + KN.store.living.list("households").length);
+  t.check("案内の「元に戻す」で入れたものをまとめて消す", unmade === 0, String(unmade));
+  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "living" }]); });
+  await page.waitForTimeout(600);
+  await page.locator(".set-layer:last-child .set-row", { hasText: "家族の基本" }).click();
+  await page.waitForTimeout(600);
+  t.check("設定の「家族の基本」：自分がまだいなければ案内が開く", !!(await page.$(".lv-setup")));
+
   /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
   const c = await page.evaluate(() => {
     const V = KN.living, b = "2025-12-10";
