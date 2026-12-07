@@ -23,4 +23,4 @@
 
 ## 試験
 
-- `tests/living.js`（読み書き・読み直し・書き出し・同期の棚・古い記録）。`restore-practice.js`・`unknown-keep.js` にも living の材料。
+- `tests/living.js`（読み書き・読み直し・書き出し・同期の棚・古い記録、画面の席・面・＋と受信箱・設定・読み直しで残る）。`restore-practice.js`・`unknown-keep.js` にも living の材料。
