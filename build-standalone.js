@@ -112,6 +112,7 @@ const JS = [
   "js/screen-diet.js",
   "js/screen-list.js",
   "js/screen-prices.js",
+  "js/living.js",
   "js/screen-living.js",
   "js/cards.js",
   "js/screen-notes.js",

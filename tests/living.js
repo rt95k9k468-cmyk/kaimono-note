@@ -222,6 +222,77 @@ const { open, checker } = require("./lib");
     kept.inbox.join("|") === "札なしの一行" && kept.rows.join("|") === "札なしの一行" && kept.s.todayLimit === 5
     && JSON.stringify(kept.s.quietHours) === '["22:00","07:00"]' && kept.face === "home", JSON.stringify(kept));
 
+  /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
+  const c = await page.evaluate(() => {
+    const V = KN.living, b = "2025-12-10";
+    return {
+      entry: [V.entryYear(b), V.entryYear("2026-04-01"), V.entryYear("2026-04-02")],
+      cls: [V.classAge(b, 2027), V.classAge(b, 2029), V.classAge(b, 2025)],
+      g753: [V.shichigosan(b, "female", "kazoe").map((x) => x.year), V.shichigosan(b, "female", "man").map((x) => x.year)],
+      book: V.shichigosan(b, "male", "man")[0],
+      hol: [V.mothersDay(2027), V.fathersDay(2027), V.keiroDay(2027)],
+      mem: V.memorials("2025-03-10").filter((x) => [1, 3, 7].includes(x.nth)).map((x) => x.date),
+      koki: [V.longevity("1961-05-05", "man"), V.longevity("1961-05-05", "kazoe")].map((a) => a.find((x) => x.name === "古希").year),
+      eve: [V.ageOn("2020-04-02", "2026-03-31"), V.ageOn("2020-04-02", "2026-04-01"), V.ageOn("2020-04-02", "2026-04-02")],
+      leap: [V.ageOn("2004-02-29", "2027-02-27"), V.ageOn("2004-02-29", "2027-02-28")],
+      kz: V.kazoe(b, 2027),
+      grade: [V.grade("2019-04-01", 2026), V.grade("2019-04-02", 2026)],
+      text: [V.ageText({ birthDate: b }, "2026-02-10"), V.ageText({ birthDate: b }, "2027-03-01"), V.ageText({ birthDate: "2019-04-01" }, "2026-12-07"),
+        V.schoolText({ birthDate: b }, "2027-04-01"), V.schoolText({ birthDate: "2019-04-01" }, "2026-12-07"),
+        V.schoolText({ birthDate: "2010-04-02" }, "2026-12-07"), V.ageText({ birthMonthDay: "05-05" }, "2026-12-07"),
+        V.monthDay({ birthMonthDay: "05-05" })],
+    };
+  });
+  t.check("§5.2 入学年：2025-12-10→2032、04-01→2032、04-02→2033", c.entry.join(",") === "2032,2032,2033", c.entry.join(","));
+  t.check("§5.2 クラス年齢：FY2027→1・FY2029→3・生まれた年度は外れ", c.cls.join(",") === "1,3,", c.cls.join(","));
+  t.check("§5.2 七五三（女）：数え 2027・2031／満 2028・2032", c.g753[0].join(",") === "2027,2031" && c.g753[1].join(",") === "2028,2032",
+    JSON.stringify(c.g753));
+  t.check("七五三は 11-15、写真館は180日前から", c.book.date === "2028-11-15" && c.book.bookFrom === "2028-05-19", JSON.stringify(c.book));
+  t.check("§5.2 2027年：母の日 05-09・父の日 06-20・敬老の日 09-20", c.hol.join(",") === "2027-05-09,2027-06-20,2027-09-20", c.hol.join(","));
+  t.check("§5.2 命日 2025-03-10：一周忌 2026-03-10・三回忌 2027・七回忌 2031",
+    c.mem.join(",") === "2026-03-10,2027-03-10,2031-03-10", c.mem.join(","));
+  t.check("§5.2 1961年生まれの古希：満 2031／数え 2030", c.koki.join(",") === "2031,2030", c.koki.join(","));
+  t.check("満年齢は誕生日の前日に一つ加わる（2/29 生まれは平年の 2/28）",
+    c.eve.join(",") === "5,6,6" && c.leap.join(",") === "22,23", c.eve.join(",") + " " + c.leap.join(","));
+  t.check("数え年・学年の境目（04-01 生まれは一つ上）", c.kz === 3 && c.grade.join(",") === "2,1", `${c.kz} ${c.grade.join(",")}`);
+  t.check("表示：2か月・1歳2か月・7歳・1歳児・小2・高1・年だけ分からない人は年齢なし",
+    c.text.join(",") === "2か月,1歳2か月,7歳,1歳児,小2,高1,,05-05", c.text.join(","));
+
+  /* ---------- 呼び方・別名（架空の家族） ---------- */
+  const k = await page.evaluate(() => {
+    const V = KN.living, P = [];
+    const add = (id, o) => { P.push({ id, displayName: id, aliases: [], roles: [], relations: [], ...o }); };
+    add("me", { roles: ["self"], sex: "male", birthDate: "1990-05-01", relations: [{ toPersonId: "myMom", kind: "parent" }] });
+    add("wife", { roles: ["spouse"], sex: "female", birthDate: "1991-06-01", relations: [{ toPersonId: "wDad", kind: "parent" }] });
+    add("kid", { roles: ["child"], sex: "female", birthDate: "2025-12-10" });
+    add("myMom", { sex: "female" });
+    add("wDad", { sex: "male" });
+    add("wSis", { sex: "female", birthDate: "1995-01-01", relations: [{ toPersonId: "wife", kind: "sibling" }] });
+    add("wSisKid", { sex: "male", relations: [{ toPersonId: "wSis", kind: "parent" }] });
+    add("momSis", { sex: "female", relations: [{ toPersonId: "myMom", kind: "sibling" }] });
+    add("gone", { deletedAt: "2026-01-01", relations: [{ toPersonId: "kid", kind: "child" }] });
+    const kin = (v, t) => V.kin(P, v, t);
+    P.push({ id: "ms", displayName: "佐藤 恵", kana: "さとう めぐみ", aliases: ["ゆうくんママ"], roles: [], relations: [] });
+    const find = (q) => V.findPeople(P, q).map((x) => x.person.id + (x.hit ? ":" + x.hit : "")).join(",");
+    return {
+      kid: ["me", "wife", "myMom", "wDad", "wSis", "wSisKid", "momSis"].map((t) => kin("kid", t)),
+      me: ["wife", "kid", "myMom", "wDad", "wSis", "wSisKid", "momSis", "gone"].map((t) => kin("me", t)),
+      wife: ["myMom", "wSis", "wSisKid"].map((t) => kin("wife", t)),
+      views: V.views(P, "myMom"),
+      find: [find("ゆうくん"), find("サトウ"), find("佐藤さん"), find("めぐ"), find("")],
+    };
+  });
+  t.check("子どもから見た呼び方：お父さん・お母さん・おばあちゃん・おじいちゃん・おばさん・いとこ・つなぎ",
+    k.kid.join(",") === "お父さん,お母さん,おばあちゃん,おじいちゃん,おばさん,いとこ,お父さんのおば", k.kid.join(","));
+  t.check("自分から：妻・娘・母・義父・義妹・甥・おば（消した人は出ない）",
+    k.me.join(",") === "妻,娘,母,義父,義妹,甥,おば,", k.me.join(","));
+  t.check("妻から：義母・妹・甥", k.wife.join(",") === "義母,妹,甥", k.wife.join(","));
+  t.check("人の詳細の呼び方：自分・妻・子の三行",
+    JSON.stringify(k.views) === JSON.stringify([{ viewerIds: ["me"], term: "母" }, { viewerIds: ["wife"], term: "義母" },
+      { viewerIds: ["kid"], term: "おばあちゃん", kid: true }]), JSON.stringify(k.views));
+  t.check("別名・ふりがな（カタカナでも）・さん付けの名前で探せる",
+    k.find.join("|") === "ms:ゆうくんママ|ms|ms|ms|", k.find.join("|"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
