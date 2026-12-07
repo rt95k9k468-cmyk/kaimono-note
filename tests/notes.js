@@ -9,7 +9,7 @@
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/notes.js */
 const fs = require("fs");
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const t = checker("notes");
@@ -197,12 +197,12 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(500);
     return (await active()) === "archive" && !(await parked());
   })());
-  await tab("list");
+  await toShop(page);
   await settled("list");
-  await tab("list");
+  await toShop(page, { to: "prices" });
   await settled("prices");
   await page.waitForTimeout(500);   // 出ていく面が片づくまで
-  t.check("買うもの⇄価格はそのまま（席の二度押しで価格へ。買うものは隠れる）", (await active()) === "prices"
+  t.check("買うもの⇄価格はそのまま（頭の「価格」で価格へ。買うものは隠れる）", (await active()) === "prices"
     && await page.$eval("#screen-list", (e) => e.hidden));
   await tab("notes");
   await settled("notes");
