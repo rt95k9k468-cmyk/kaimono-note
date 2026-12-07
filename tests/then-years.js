@@ -4,7 +4,7 @@
    2023 は積み上げだけ（出ない）、2021 は体重だけ（からだは出ない）。
    - 年々のつまみ：読む関数（KN.dayPage.yearTabs）だけ。席1 の今日は扉・棚・いまごろだけで、つまみは出さない（構4b の二つめ）。
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
-     同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。
+     同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。どの年の頁も押すと全文を読む紙（その日へ移らない）。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
    - 日記の鍵のあいだ：つまみもいまごろも組まない（DOM に本文が残らない）。
@@ -95,11 +95,20 @@ const FORBIDDEN = [
   t.check("daily の禁止語に当たらない", !hits.length, hits.join(","));
   t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html));
 
-  /* いまごろの頁を押す → その日の頁（席1）。過ぎた日も今日と同じ形（扉 → 机 → Daily Log → 棚、いまごろ）。問いは今日だけ（11月29日）。 */
+  /* いまごろの前の年の頁を押す → 今年と同じ全文を読む紙（その日へは移らない）。 */
   await page.click("#screen-archive .ima-page[data-day='2024-09-29']");
   await page.waitForTimeout(500);
+  const read0 = await page.evaluate(() => ({ read: (document.querySelector(".sheet.is-open .arc-read") || {}).innerText || "",
+    title: (document.querySelector(".sheet.is-open .sheet-title") || {}).textContent || "", log: !!document.querySelector("#screen-archive .arc-log") }));
+  t.check("前の年の頁を押すと、その日の全文を読む紙（その日へは移らない）",
+    read0.read.includes("試験の一行（その一）") && read0.title === "9月29日の日記" && !read0.log, JSON.stringify(read0));
+  await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-ok").forEach((b) => b.click()));
+  await page.waitForTimeout(400);
+  /* 過ぎた日も今日と同じ形（扉 → 机 → Daily Log → 棚、いまごろ）。問いは今日だけ（11月29日）。 */
+  await page.evaluate(() => KN.screens.archive.goDay("2024-09-29"));
+  await page.waitForTimeout(500);
   const rowText = await page.evaluate(() => (document.querySelector("#screen-archive .arc-log") || {}).innerText || "");
-  t.check("いまごろの頁を押すと、その日の頁へ", rowText.includes("試験の一行（その一）"), rowText.slice(0, 60));
+  t.check("過ぎた日の頁に Daily Log", rowText.includes("試験の一行（その一）"), rowText.slice(0, 60));
   const past = await page.evaluate(() => {
     const s = document.querySelector("#screen-archive .day-slide");
     return { kids: [...s.children].map((e) => ["arc-door", "arc-desk", "day-main", "arc-shelf", "arc-then"].find((k) => e.classList.contains(k)) || e.className),

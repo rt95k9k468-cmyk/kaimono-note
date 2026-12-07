@@ -674,18 +674,17 @@
           + line("した", y.did) + line("買った", y.got) + `</div>`).join(""))}
       </section>
     `);
+    /* どの年の頁も、その日へ移らず全文を読む紙（今年と同じ）。 */
     sec.querySelectorAll(".ima-page").forEach((b) => b.addEventListener("click", () => {
       KN.motion.fire("select");
-      /* この頁の日（席1 の頭の一行）は、行き先が同じ日なので全文を読む紙。 */
-      if (!go && b.dataset.day === day) { openRead(b.dataset.day); return; }
-      (go || goToDay)(b.dataset.day);
+      openRead(b.dataset.day);
     }));
     watchLong(sec);
     return sec;
   }
 
   /* 見開きの右の頁（構6・shots/vision/README.md 10。席3 の今日の面の右の段）。年々＝同じ月日のほかの年の頁を新しい順に三つまで、
-     いまごろ＝imaCard。押すと席1 のその日（過ぎた日の頁は席1）。頁の無い年は出さない・showThen と日記の鍵が効く・先の日は組まない。 */
+     いまごろ＝imaCard（押すと全文を読む紙）。年々を押すと席1 のその日。頁の無い年は出さない・showThen と日記の鍵が効く・先の日は組まない。 */
   const goHere = (day) => {
     if (KN.app.activeScreen && KN.app.activeScreen() !== "archive") KN.app.showScreen("archive");
     goDayTo(day);
