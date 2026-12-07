@@ -202,7 +202,7 @@ async function sweep(c) {
   for (const tab of ["list", "diet", "archive", "todo"]) {
     const ms = await page.evaluate(async (tab) => {
       const a = performance.now();
-      document.querySelector(`#tabbar .tab-${tab}`).click();
+      (tab === "list" ? document.querySelector('.screen.is-active .shop-seg .seg-btn[data-to="list"]') : document.querySelector(`#tabbar .tab-${tab}`)).click();   // 買うものは daily の頭から
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return Math.round(performance.now() - a);
     }, tab);
@@ -242,7 +242,7 @@ async function sweep(c) {
   };
   const day = [];
   for (const tab of ["todo", "list", "diet", "archive"]) {
-    await page.click(`#tabbar .tab-${tab}`);
+    await (tab === "list" ? toShop(page) : page.click(`#tabbar .tab-${tab}`));
     await page.waitForTimeout(1500);
     day.push(`${tab} ${await still()}`);
   }

@@ -7,7 +7,7 @@
    - 帯：暦の今日の丸は、その日はじめて開いたときだけ脈打つ（席を移っても二度は打たない）。
      設定では帯を迎えない（見たことにしない）
    - 動きを減らす設定では、どれも動かない */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const t = checker("arrive-tabs");
 const AT = new Date(2026, 9, 7, 14, 0);
@@ -37,7 +37,7 @@ const record = async (page, read, click, ms = 2400) => {
   return page.evaluate(() => { const r = window.__rec; window.__rec = null; return r; });
 };
 const away = async (page, tab) => {
-  await page.click(`.tab[data-tab="${tab}"]`);
+  await (tab === "list" ? toShop(page) : page.click(`.tab[data-tab="${tab}"]`));
   await page.waitForFunction(() => !document.querySelector(".is-m-arrive"), null, { timeout: 5000 });
 };
 

@@ -9,7 +9,7 @@
    - どの幅でも、どの席も頁が横に伸びない（はみ出して横に送れる頁にならない）
    - 背の低い窓（1024×768・1280×720）：日記の書く紙は窓に収まり、ボタンが窓の外に出ない
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/desk-edges.js */
-const { open, checker, pen } = require("./lib");
+const { open, checker, pen, toShop } = require("./lib");
 
 (async () => {
   const t = checker("desk-edges");
@@ -34,7 +34,7 @@ const { open, checker, pen } = require("./lib");
   });
 
   const SEATS = ["archive", "notes", "todo", "list", "diet"];
-  const go = async (seat) => { await page.click(`.tab-${seat}`); await wait(450); };
+  const go = async (seat) => { await (seat === "list" ? toShop(page) : page.click(`.tab-${seat}`)); await wait(450); };
   /** 頁が横に伸びていない（どこかがはみ出すと、窓より広い頁になって横に送れてしまう）。 */
   const flat = () => page.evaluate(() => {
     const w = document.documentElement.clientWidth;

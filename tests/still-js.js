@@ -6,7 +6,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/still-js.js */
 const fs = require("fs");
 const path = require("path");
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const t = checker("still-js");
@@ -57,7 +57,7 @@ const { open, checker } = require("./lib");
       await KN.notes.addMany([{ id: "n-s0", title: "一つめ", body: "本文", notebook: "private", tags: [], fav: false, createdAt: at(1), updatedAt: at(1), deletedAt: null }]);
       window.__mv = [];
     });
-    for (const s of ["todo", "list", "diet", "notes", "archive", "todo"]) { await page.click(`.tab-${s}`); await page.waitForTimeout(350); }
+    for (const s of ["todo", "list", "diet", "notes", "archive", "todo"]) { await (s === "list" ? toShop(page) : page.click(`.tab-${s}`)); await page.waitForTimeout(350); }
     await page.locator(".dock .add-fab, .dock button").first().click();
     await page.waitForTimeout(500);
     await page.keyboard.press("Escape");

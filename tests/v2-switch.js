@@ -5,7 +5,7 @@
    - daily の紙の下の角は丸い（V21）・いまごろの頁の写しは二行（構2）・切った Daily Log は終わりの五行（10/6）
    - ノートの道具の帯は塗った面（2026年11月10日、docs/redesign.md 2節。前は白を少し透かしてぼかした面）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/v2-switch.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 (async () => {
   const t = checker("v2-switch");
@@ -46,7 +46,7 @@ const { open, checker } = require("./lib");
   t.check("それでも印は付かない", !(await mark()));
 
   for (const id of ["archive", "todo", "list", "diet"]) {
-    await page.locator(`.tab[data-tab="${id}"]`).click();
+    await (id === "list" ? toShop(page) : page.locator(`.tab[data-tab="${id}"]`).click());
     await page.waitForTimeout(400);
     const ok = await page.evaluate((i) => {
       const s = document.getElementById(`screen-${i}`);

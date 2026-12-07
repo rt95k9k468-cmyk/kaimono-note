@@ -5,7 +5,7 @@
    読み直し、五つのタブと価格を描かせる。罠が要素や属性として化けていたら NG（どの画面のどこかを出す）。
    CSP（script-src 'self'）が書かれた字の実行は止めるが、1ファイル版には CSP が無く、要素の差しこみ自体も
    止めない。だから字はいつも escapeHtml を通す（html`` の差し込み・textContent）。 */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const t = checker("xss-probe");
 const MARK = "data-xss";
@@ -64,7 +64,7 @@ let browser;
   }), MARK);
 
   for (const tab of ["archive", "notes", "todo", "list", "diet"]) {
-    await page.click(`.tab[data-tab="${tab}"]`);
+    await (tab === "list" ? toShop(page) : page.click(`.tab[data-tab="${tab}"]`));
     await page.waitForTimeout(500);
     const got = await leaks();
     t.check(`${tab}：罠の字が要素にならない`, !got.length, [...new Set(got)].join(" / "));
@@ -76,7 +76,7 @@ let browser;
   t.check("prices：罠の字が要素にならない", !got.length, [...new Set(got)].join(" / "));
   /* 紙も一枚ずつ（品物の紙・からだの一日の紙）。 */
   for (const [name, tab, sel] of [["品物の紙", "list", ".item .item-name:visible"], ["からだの紙", "diet", ".hl-met.js-cell:visible"]]) {
-    await page.click(`.tab[data-tab="${tab}"]`);
+    await (tab === "list" ? toShop(page) : page.click(`.tab[data-tab="${tab}"]`));
     await page.waitForTimeout(500);
     await page.click(sel, { timeout: 5000 });
     const opened = await page.waitForSelector(".sheet", { timeout: 3000 }).then(() => true, () => false);

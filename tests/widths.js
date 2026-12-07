@@ -8,7 +8,7 @@
    送り棒が場所を取る道（Windows。試験の Chromium は既定で棒を隠すので `open({ scrollbars: true })`）：
    中で送る器が棒のぶん狭くなっても、横に送れる器にならない・頁も伸びない。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/widths.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 /* [幅, 背, 名前]。200% に拡大した 1440×900 は 720×450。 */
 const SIZES = [[393, 852, "iPhone"], [430, 932, "iPhone Pro Max"], [720, 450, "1440×900 を 200%"], [744, 1133, "iPad mini 縦"],
@@ -145,7 +145,7 @@ async function seed(page) {
       const wide = [], out = [], small = [];
       let frame = null, fabFrame = null;   // ＋は席1 に無い（構4b）ので、帯と＋の組は席3 で測る
       for (const s of SEATS) {
-        await page.click(`.tab-${s}`);
+        await (s === "list" ? toShop(page) : page.click(`.tab-${s}`));
         await page.waitForTimeout(450);
         const f = await page.evaluate(flatFn);
         if (!f.ok) wide.push(`${s} ${f.sw}>${f.w}`);
@@ -208,7 +208,7 @@ async function seed(page) {
       const at = `棒あり ${w}×${h}（${label}）`;
       const wide = [], side = [], out = [];
       for (const s of SEATS) {
-        await page.click(`.tab-${s}`);
+        await (s === "list" ? toShop(page) : page.click(`.tab-${s}`));
         await page.waitForTimeout(450);
         const f = await page.evaluate(flatFn);
         if (!f.ok) wide.push(`${s} ${f.sw}>${f.w}`);

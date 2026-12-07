@@ -4,7 +4,7 @@
      窓の端からカードまで＝ max(16, (席の幅 − 1180) / 2 + 16)、段の間 16px、札の行の間 16px。
    - カードの中は電話と同じ（からだのカードは R4 で 14px＝見本の #health）。角は札の5段のまま（ここでは見ない。look-tokens・shape-tokens）。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/gutters.js */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 /** 席（.screen.is-active）か設定の層の左右の端から、見えているカードまで。 */
 function measure(sel, rootSel) {
@@ -41,7 +41,7 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     await KN.notes.addMany(["一", "二", "三", "四", "五", "六", "七"].map((title, i) => ({ id: `n-g${i}`, title, body: "本文", notebook: "private",
       tags: [], fav: false, createdAt: at(i), updatedAt: at(i), deletedAt: null })));
   });
-  const seat = async (s) => { await page.click(`.tab-${s}`); await page.waitForTimeout(500); };
+  const seat = async (s) => { await (s === "list" ? toShop(page) : page.click(`.tab-${s}`)); await page.waitForTimeout(500); };
   const M = (sel, root = ".screen.is-active") => page.evaluate(([f, s, r]) => (0, eval)(`(${f})`)(s, r), [measure.toString(), sel, root]);
 
   /* 1. 電話：今の値のまま。 */

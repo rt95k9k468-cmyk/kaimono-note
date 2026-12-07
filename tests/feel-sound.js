@@ -9,7 +9,7 @@
    - 時間割（screen-todo.js の lift / drop）：同じく「ぽっ」「ことっ」。 */
 const fs = require("fs");
 const path = require("path");
-const { open, checker } = require("./lib.js");
+const { open, checker, toShop } = require("./lib.js");
 
 const ROOT = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
@@ -83,7 +83,7 @@ function iosAudio() {
   const G = await page.evaluate(() => ({ ...KN.gesture }));
 
   await page.evaluate(() => KN.motion.wakeSound());
-  for (const tab of ["list", "diet", "archive", "todo"]) { await page.click(`.tab[data-tab="${tab}"]`); await wait(250); }
+  for (const tab of ["list", "diet", "archive", "todo"]) { await (tab === "list" ? toShop(page) : page.click(`.tab[data-tab="${tab}"]`)); await wait(250); }
   c.check("口を開けたあと、タブを開いても鳴らない", (await heard()).length === 0, JSON.stringify(await heard()));
 
   /* 並べ替え（gesture-weight.js と同じ試しの器）。 */

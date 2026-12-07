@@ -6,12 +6,12 @@
    - ふつうの日（2026/10/15）：変わる行が無く、満ちず、見たことにもしない
    - 動きを減らす設定では満ちない
    - 扉（構7④）：候の初日（2026/10/13）、その日はじめて開くと扉の紙がめくれて去る。二度目・ふつうの日・減らす設定はめくれない */
-const { open, checker } = require("./lib");
+const { open, checker, toShop } = require("./lib");
 
 const t = checker("season-beat");
 
 const away = async (page, tab) => {
-  await page.click(`.tab[data-tab="${tab}"]`);
+  await (tab === "list" ? toShop(page) : page.click(`.tab[data-tab="${tab}"]`));
   await page.waitForFunction(() => !document.querySelector(".is-m-arrive"), null, { timeout: 5000 });
 };
 const look = (page) => page.evaluate(() => {
