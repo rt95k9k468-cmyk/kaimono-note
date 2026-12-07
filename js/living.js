@@ -105,6 +105,18 @@
   const fathersDay = (y) => nthWeekday(y, 6, 0, 3);
   const keiroDay = (y) => nthWeekday(y, 9, 1, 3);
 
+  /** 誕生日の欄を読む：「2020/4/1」「2020-04-01」「2020年4月1日」「20200401」→ birthDate、
+      「4/1」「4月1日」→ 年なしの birthMonthDay。空なら両方 null、読めなければ null。 */
+  function parseBirth(s) {
+    const t = String(s || "").normalize("NFKC").trim();
+    if (!t) return { birthDate: null, birthMonthDay: null };
+    const ymd = /^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(t) || /^(\d{4})(\d{2})(\d{2})$/.exec(t);
+    const md = !ymd && /^(\d{1,2})\D+(\d{1,2})\D*$/.exec(t);
+    const [y, m, d] = ymd ? [+ymd[1], +ymd[2], +ymd[3]] : md ? [2000, +md[1], +md[2]] : [];
+    if (!m || m > 12 || !d || d > new Date(Date.UTC(y, m, 0)).getUTCDate()) return null;
+    return ymd ? { birthDate: keyOf(y, m, d), birthMonthDay: null } : { birthDate: null, birthMonthDay: `${pad(m)}-${pad(d)}` };
+  }
+
   /* ---------------- 人の表示 ---------------- */
 
   /** 年齢の短い字（年が分からない・亡くなった人は ""）。3歳まではか月も。 */
@@ -267,10 +279,10 @@
     const out = [];
     for (const p of people || []) {
       if (!p || p.deletedAt) continue;
-      const fields = [p.displayName, p.kana, ...(Array.isArray(p.aliases) ? p.aliases : [])].filter(Boolean);
+      const fields = [p.displayName, p.kana, ...(Array.isArray(p.aliases) ? p.aliases : [])];
       let best = null;
       fields.forEach((f, i) => {
-        const at = fk(f).indexOf(k);
+        const at = f ? fk(f).indexOf(k) : -1;
         if (at < 0) return;
         const rank = (at === 0 ? 0 : 2) + (i >= 2 ? 1 : 0);
         if (!best || rank < best.rank) best = { rank, hit: i >= 2 ? f : "" };
@@ -281,8 +293,10 @@
       .localeCompare(String(b.person.kana || b.person.displayName), "ja"));
   }
 
+  const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
+
   KN.living = {
-    addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, views, findPeople,
   };

@@ -222,6 +222,87 @@ const { open, checker } = require("./lib");
     kept.inbox.join("|") === "札なしの一行" && kept.rows.join("|") === "札なしの一行" && kept.s.todayLimit === 5
     && JSON.stringify(kept.s.quietHours) === '["22:00","07:00"]' && kept.face === "home", JSON.stringify(kept));
 
+  /* ---------- 画面：人と家（Phase 3 の区切り2） ---------- */
+  await page.evaluate(() => KN.screens.living.toFace("people"));
+  await page.waitForTimeout(400);
+  const e0 = await page.evaluate(() => ({ empty: !!document.querySelector("#screen-living .lv-sheet .empty"),
+    start: !!document.querySelector("#screen-living .lv-start") }));
+  t.check("人と家：空なら絵と「家族を入れる」", e0.empty && e0.start, JSON.stringify(e0));
+  await page.evaluate(() => {
+    const L = KN.store.living;
+    const h = L.add("households", { name: "試験の家", region: "関東", owner: "self" });
+    L.add("people", { displayName: "試験の自分", roles: ["self"], sex: "male", birthDate: "1990-05-01", householdId: h.id });
+  });
+  await page.waitForTimeout(400);
+  await page.click("#screen-living .js-add-house");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .lv-form .js-name", "試験の実家");
+  await page.click('.sheet .lv-form .js-region .chip[data-id="東北"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const h2 = await page.evaluate(() => ({ hs: KN.store.living.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
+    heads: [...document.querySelectorAll("#screen-living .lv-part .lv-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")) }));
+  t.check("家を足す：名前・地域、持ち主は既定の二人。わが家が上", h2.hs.join("|") === "試験の家:関東:self|試験の実家:東北:both"
+    && h2.heads.join("|") === "試験の家関東・自分|試験の実家東北・二人", JSON.stringify(h2));
+  await page.click("#screen-living .lv-part:nth-child(2) .js-add");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .lv-form .js-name", "試験の母");
+  await page.fill(".sheet .lv-form .js-birth", "1960/5/5");
+  await page.click('.sheet .lv-form .js-sex .chip[data-id="female"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const p2 = await page.evaluate(() => {
+    const L = KN.store.living, m = L.list("people").find((p) => p.displayName === "試験の母");
+    const roles = [...document.querySelectorAll("#screen-living .lv-part:nth-child(2) .lv-row")].map((e) => e.textContent.replace(/\s+/g, ""));
+    return { m, roles, age: KN.living.ageText(m, KN.util.todayKey()) };
+  });
+  t.check("家の＋で、その家の人を足す（誕生日・性別）",
+    p2.m.householdId && p2.m.birthDate === "1960-05-05" && p2.m.sex === "female" && p2.m.birthMonthDay == null, JSON.stringify(p2.m));
+  t.check("人の行：名前・年齢", p2.roles.length === 1 && p2.roles[0] === "試験の母" + p2.age, JSON.stringify(p2.roles));
+  await page.click("#screen-living .lv-part:nth-child(2) .lv-row-hit");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .lv-form .js-alias", "試験ばあ、ばあば");
+  await page.fill(".sheet .lv-form .js-birth", "あいう");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(300);
+  const bad = await page.evaluate(() => !!document.querySelector(".sheet .lv-form"));
+  await page.fill(".sheet .lv-form .js-birth", "5月5日");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const p3 = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母"));
+  t.check("読めない誕生日では閉じない・年なしは月日だけ・別名は「、」で分ける",
+    bad && p3.birthDate == null && p3.birthMonthDay === "05-05" && p3.aliases.join("|") === "試験ばあ|ばあば", JSON.stringify(p3));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const p4 = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母"));
+  t.check("直したあとの「元に戻す」で前の形へ", p4.birthDate === "1960-05-05" && p4.birthMonthDay == null && !p4.aliases.length,
+    JSON.stringify(p4));
+  await page.evaluate(() => { const L = KN.store.living, m = L.list("people").find((p) => p.displayName === "試験の母");
+    L.update("people", m.id, { aliases: ["ばあば"] }); });
+  await page.waitForTimeout(300);
+  await page.fill("#screen-living .js-find", "ばあば");
+  await page.waitForTimeout(300);
+  const f2 = await page.evaluate(() => [...document.querySelectorAll("#screen-living .lv-part .lv-row")].map((e) => e.textContent.replace(/\s+/g, "")));
+  await page.fill("#screen-living .js-find", "実家");
+  await page.waitForTimeout(300);
+  const f3 = await page.evaluate(() => [...document.querySelectorAll("#screen-living .lv-part .lv-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")));
+  await page.fill("#screen-living .js-find", "");
+  t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.join("|") === "試験の実家東北・二人",
+    JSON.stringify({ f2, f3 }));
+  await page.click("#screen-living .lv-part:nth-child(2) .js-house");
+  await page.waitForTimeout(400);
+  await page.click(".sheet .js-menu");
+  await page.waitForTimeout(300);
+  await page.locator(".pop-menu-item, [role=menuitem]", { hasText: "消す" }).first().click();
+  await page.waitForTimeout(500);
+  const gone = await page.evaluate(() => ({ hs: KN.store.living.list("households").length,
+    rest: [...document.querySelectorAll("#screen-living .lv-part .lv-h")].map((e) => e.textContent.replace(/\s+/g, "")) }));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const back2 = await page.evaluate(() => KN.store.living.list("households").length);
+  t.check("家を消すと構成員は「ほかの人」へ、元に戻すで戻る",
+    gone.hs === 1 && gone.rest.some((r) => r.startsWith("ほかの人")) && back2 === 2, JSON.stringify({ gone, back2 }));
+
   /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
   const c = await page.evaluate(() => {
     const V = KN.living, b = "2025-12-10";

@@ -7498,7 +7498,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   #screen-living .lv-nav .chip-row { flex-wrap: wrap; }
 }
 /* ホームの受信箱（件数つきの一段）。行は 44px 以上、字は行の題の大きさ。 */
-#screen-living .lv-inbox { margin: var(--sp-4) var(--sp-4) 0; }
+#screen-living :is(.lv-inbox, .lv-part) { margin: var(--sp-4) var(--sp-4) 0; }
 #screen-living .lv-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text-2); }
 #screen-living .lv-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 #screen-living .lv-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
@@ -7507,3 +7507,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-living .lv-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
 #screen-living .lv-row-when { flex: none; font-size: var(--fs-sub); color: var(--c-text-2); }
 .lv-quick .field { margin-top: var(--sp-3); }
+/* 人と家：家の一段（見出しを押すと家の紙）・人の行（押すと人の紙）・さがす欄と足すボタン。 */
+#screen-living :is(.lv-h-hit, .lv-row-hit) { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--sp-2); align-self: stretch;
+  min-height: var(--row-h-compact); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#screen-living .lv-row-hit { padding-inline-end: var(--sp-3); }
+#screen-living :is(.lv-h-sub, .lv-tag) { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-3); }
+#screen-living .lv-tag { margin-inline-start: var(--sp-2); }
+#screen-living .lv-tools { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-4) var(--sp-4) 0; }
+#screen-living .lv-find { flex: 1; min-width: 0; }
+#screen-living .lv-start { margin-top: var(--sp-4); }
+#screen-living .lv-none { margin: var(--sp-5) var(--sp-4); color: var(--c-text-2); }
+.lv-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.lv-form .set-more { margin: 0; }
+.lv-form .set-more > .field { margin-top: var(--sp-3); }
