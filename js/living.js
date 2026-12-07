@@ -105,7 +105,7 @@
   const fathersDay = (y) => nthWeekday(y, 6, 0, 3);
   const keiroDay = (y) => nthWeekday(y, 9, 1, 3);
 
-  /** 誕生日の欄を読む：「2020/4/1」「2020-04-01」「2020年4月1日」「20200401」→ birthDate、
+  /** 誕生日の欄を読む：「2020/4/1」「2020-04-01」「◯年◯月◯日」「20200401」→ birthDate、
       「4/1」「4月1日」→ 年なしの birthMonthDay。空なら両方 null、読めなければ null。 */
   function parseBirth(s) {
     const t = String(s || "").normalize("NFKC").trim();

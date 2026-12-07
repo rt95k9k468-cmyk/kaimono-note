@@ -253,7 +253,7 @@
       const note = new Map(hits.map((x) => [x.person.id, x.hit || hn.get(x.person.householdId) || ""]));
       out.unshift(plainPart("人", rowsOf(hits.map((x) => x.person), ctx, (p) => note.get(p.id))));
     }
-    if (!out.length) out.push(node(html`<p class="lv-none">見つかりません</p>`));
+    if (!out.length) out.push(node(html`<p class="lv-none">見つかりませんでした</p>`));
     return out;
   }
 
@@ -392,7 +392,7 @@
       return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, householdId: hh,
         roles: role ? [...others, role] : others, aliases: words($(".js-alias").value), groups: words($(".js-groups").value) };
     };
-    return formSheet({ kind: "people", id, title: id ? d.displayName : "人を足す", body, read, first: $(".js-name") });
+    return formSheet({ kind: "people", id, title: id ? d.displayName : "人を追加", body, read, first: $(".js-name") });
   }
 
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
@@ -426,7 +426,7 @@
       more.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });
       return rec;
     };
-    return formSheet({ kind: "households", id, title: id ? d.name : "家を足す", body, read, first: $(".js-name") });
+    return formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, first: $(".js-name") });
   }
 
   /** 初回の案内（区切り5で、自分・妻・子・主な家を一度に）。いまは自分から。 */
