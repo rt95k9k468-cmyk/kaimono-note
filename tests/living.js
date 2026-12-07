@@ -98,6 +98,23 @@ const { open, checker } = require("./lib");
   });
   t.check("living の無い記録を開くと、空の living が足されるだけ（ほかの欄は変わらない）", old.same && old.l);
 
+  /* ---------- 画面：帯の席（区切り2） ---------- */
+  await page.evaluate(() => KN.store.reset());
+  await page.click('#tabbar .tab[data-tab="living"]');
+  await page.waitForTimeout(700);
+  const seat = await page.evaluate(() => {
+    const tabs = [...document.querySelectorAll("#tabbar .tab")].map((b) => b.dataset.tab);
+    const scr = document.getElementById("screen-living");
+    return { tabs, active: KN.app.activeScreen(), shown: !!scr && !scr.hidden && scr.classList.contains("is-active"),
+      head: !document.getElementById("head").hidden, hash: location.hash,
+      scroller: KN.app.scrollerOf(scr) && KN.app.scrollerOf(scr).classList.contains("tl-sheet") };
+  });
+  t.check("帯は五席で、living は daily と health のあいだ",
+    seat.tabs.join(",") === "archive,notes,todo,living,diet", seat.tabs.join(","));
+  t.check("living の席を押すと living が出る（帯あり・道 #living）",
+    seat.active === "living" && seat.shown && seat.head && seat.hash === "#living", JSON.stringify(seat));
+  t.check("送る器は紙", seat.scroller);
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

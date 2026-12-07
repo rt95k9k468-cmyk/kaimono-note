@@ -4,7 +4,7 @@
    - タブを移っているあいだ、帯・題・暦・曜日の行・日のマスの位置と大きさを
      **毎フレーム**測り、動いた量が 0px であること（週・月の両方、十二通りの移り方。
      買うものも入る）。
-     入ってくる画面のほうは本当に流れていること（流れていなければ試験にならない）。
+     入ってくる画面のほうは本当に流れていること（流れていなければ試験にならない）。daily ⇄ 買うものは流れない（同じ席の面）。
      下の帯のボタンは CDP の本物のタッチで押す。
    - 暦の下に取っ手は無い（docs/shared-header.md の頭）。題を本物のタッチで押すと帯の暦が月へ開き（帯の題は
      動かない）、紙の上端は帯（盆）の下端に来る。月のまま daily へ移っても帯は動かない。
@@ -116,7 +116,10 @@ const { open, checker } = require("./lib");
       const slid = Math.max(...rec.map((f) => f.slide));
       c.check(`${mode}：${a} → ${b} で帯と暦が動かない（${rec.length}フレーム）`,
         d.worst === 0 && rec.length > 10 && (await owner()) === b, `${d.worst}px ${d.what}`);
-      c.check(`${mode}：${a} → ${b} で紙の画面は流れている`, slid > 50, `最大 ${slid}px`);
+      /* daily ⇄ 買うもの は同じ席の面（今日→週 と同じ）なので流れない。ほかは流れていなければ試験にならない。 */
+      const face = [a, b].includes("todo") && [a, b].includes("list");
+      c.check(face ? `${mode}：${a} → ${b} は同じ席の面なので流れない` : `${mode}：${a} → ${b} で紙の画面は流れている`,
+        face ? slid < 1 : slid > 50, `最大 ${slid}px`);
     }
   }
   await page.evaluate(() => KN.store.setCalPref(null, { shown: true, open: false }));
@@ -385,7 +388,7 @@ const { open, checker } = require("./lib");
     c.check(`${mode}：買うもので頭の「価格」を押すと価格へ`, (await owner()) === "prices",
       String(await owner()));
     const slid = Math.max(...fp.map((f) => f.face || 0));
-    c.check(`${mode}：価格へは横に入れ替わる（流れる。差し替えではない）`, slid > 100, `最大 ${slid}px`);
+    c.check(`${mode}：価格へは流れずに替わる（daily の続きの面。今日→週 と同じ）`, slid < 1, `最大 ${slid}px`);
     c.check(`${mode}：買うもの → 価格 で帯と暦が動かない（${fp.length}フレーム）`,
       dp.worst === 0 && fp.length > 10, `${dp.worst}px ${dp.what}`);
     c.check(`${mode}：価格へ移っても暦は同じ一枚・題も同じ`,

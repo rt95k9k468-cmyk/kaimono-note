@@ -4523,6 +4523,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 #screen-todo,
 #screen-archive,
 #screen-list,
+#screen-living,
 #screen-diet { overflow: hidden; }
 
 /* ---- 季節の絵（3.0 の E1・js/season-art.js） ----
@@ -4564,13 +4565,16 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 #screen-todo > .stack,
 #screen-archive > .stack,
 #screen-list > .stack,
+#screen-living > .stack,
 #screen-diet > .stack { flex: 1; min-height: 0; }
 #screen-todo > .stack > .js-body,
 #screen-archive > .stack > .arc-body,
+#screen-living > .stack > .js-body,
 #screen-diet > .stack > .js-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #screen-todo .tl-sheet,
 #screen-archive .tl-sheet,
 #screen-list .tl-sheet,
+#screen-living .tl-sheet,
 #screen-diet .tl-sheet {
   flex: 1;
   min-height: 0;

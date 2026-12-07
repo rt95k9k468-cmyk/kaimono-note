@@ -61,6 +61,11 @@
       "url": "./#list"
     },
     {
+      "name": "living",
+      "short_name": "living",
+      "url": "./#living"
+    },
+    {
       "name": "health",
       "short_name": "health",
       "url": "./#diet"

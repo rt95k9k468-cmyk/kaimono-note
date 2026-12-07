@@ -38,6 +38,8 @@
        daily の 今日｜週｜月 の右の 買うもの｜価格 から入る。見ているあいだも帯は daily のまま。
        `holds` は「この席が受け持つ画面」。 */
     { id: "todo", holds: ["list", "prices"], label: "daily", icon: "checklist" },
+    /* living（家・人・贈答ほか。docs/living/PLAN.md）。前の shopping の席の場所。画面は js/screen-living.js。 */
+    { id: "living", label: "living", icon: "house" },
     /* ダイエット → health。絵も「健康・人」を連想するものへ
        （`heart`、Phosphor Regular）。手描きの `scale`（体重計）だけが
        線の絵で他の三つから浮いていたので、これで一族も揃います。 */
@@ -51,6 +53,7 @@
     list:     { label: "shopping", icon: "cart" },
     prices:   { label: "prices",   icon: "tag" },
     notes:    { label: "notes",    icon: "notes" },
+    living:   { label: "living",   icon: "house" },
     diet:     { label: "health",   icon: "heart" },
     /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。 */
     settings: { label: "Settings", icon: "gear" },
@@ -604,10 +607,9 @@
      daily → やること と押したなら、画面も左へ流れて次の面が右から入って
      きます。どちらへ動いたかが、動きそのもので分かるように。
 
-     並びは**下の帯の並び**です。買うもの と 価格 は同じ一つのタブの表と裏
-     なので、同じ番号を持たせます——ふた面をめくるのは横へ動くことでは
-     ないので、そこは流しません（これまでどおりの入りかた）。 */
-  const SLIDE = { archive: 0, notes: 1, todo: 2, list: 3, prices: 3.5, diet: 4, settings: 5 };   // 価格は買うものの右の面（リスト｜価格）
+     並びは**下の帯の並び**です。買うもの・価格は daily の続きの面なので、daily と
+     同じ番号——今日→週 と同じく、席の中の面は流さずに替わる（docs/shopping.md「daily の続きの面」）。 */
+  const SLIDE = { archive: 0, notes: 1, todo: 2, list: 2, prices: 2, living: 3, diet: 4, settings: 5 };
   /* 流れ終わった面を片づけるまでの待ち時間。**CSS から読みます**
      ——動かしているのは base.css の `--m-nav`（席を移る）と `--m-push`
      （引き出しが押しのける）で、ここに数字を持つと二重帳簿になります。

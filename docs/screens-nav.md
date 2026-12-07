@@ -44,9 +44,9 @@ daily → やること と押したなら、画面も左へ流れて次の面が
 （`--face-p`、上のバーは動かない）。横へ流すと「横から来た」に見えて、
 後ろに居たことが伝わらない。
 
-### 帯は四つ（living が入るまで）、右上は二つ
+### 帯は五つ、右上は二つ
 
-- **下の帯**（`app.js` の `TABS`）… archive／notes／daily／health の**四つ**（living が入るまで）。買うもの・価格は席を持たず、
+- **下の帯**（`app.js` の `TABS`）… archive／notes／daily／living／health の**五つ**（living は docs/living/screen.md）。買うもの・価格は席を持たず、
   daily の続きの面（docs/shopping.md「daily の続きの面」）。`holds` が「その席が受け持つ画面」で、買うもの・価格を
   見ているあいだも帯は daily のまま。暦のある席⇄ノート（暦なし）は、暦の出入りを横の流れと
   同じ一拍で（`head.js` の `moveCal`。docs/notes.md「五つめの席」）。

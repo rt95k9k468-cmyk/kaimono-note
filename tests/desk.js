@@ -517,7 +517,7 @@ const { open, checker, pen, toShop } = require("./lib");
     const h = await c.page.evaluate(() => ({ coarse: matchMedia("(pointer: coarse)").matches,
       tabs: [...document.querySelectorAll("#tabbar .tab")].map((b) => Math.round(b.getBoundingClientRect().height)),
       fold: Math.round(document.getElementById("rail-fold").getBoundingClientRect().height) }));
-    t.check("指の 1180px：左の列の行と畳む口は 44px（W6）", h.coarse && h.tabs.length === 4 && h.tabs.every((x) => x === 44) && h.fold === 44, JSON.stringify(h));
+    t.check("指の 1180px：左の列の行と畳む口は 44px（W6）", h.coarse && h.tabs.length === 5 && h.tabs.every((x) => x === 44) && h.fold === 44, JSON.stringify(h));
     await c.page.click(".tab-notes");
     await c.page.waitForTimeout(600);
     const tree = await c.page.evaluate(() => {
