@@ -7497,3 +7497,13 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 @media (min-width: 840px) {
   #screen-living .lv-nav .chip-row { flex-wrap: wrap; }
 }
+/* ホームの受信箱（件数つきの一段）。行は 44px 以上、字は行の題の大きさ。 */
+#screen-living .lv-inbox { margin: var(--sp-4) var(--sp-4) 0; }
+#screen-living .lv-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: 700; color: var(--c-text-2); }
+#screen-living .lv-h svg { width: 18px; height: 18px; }
+#screen-living .lv-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
+#screen-living .lv-row { display: flex; align-items: center; gap: var(--sp-2); min-height: 52px; border-bottom: 1px solid var(--c-border); }
+#screen-living .lv-row:last-child { border-bottom: 0; }
+#screen-living .lv-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
+#screen-living .lv-row-when { flex: none; font-size: var(--fs-sub); color: var(--c-text-2); }
+.lv-quick .field { margin-top: var(--sp-3); }
