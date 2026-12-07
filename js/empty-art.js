@@ -10,6 +10,7 @@
    ・basket / priceTag / notebook … IconOven（© 2026 Appic Marketing LLC）
      shopping-basket-full・price-tag・notebook-spiral
    ・donePad … andrsrxn/icons（andrsrxn）list-checklist
+   ・house … 手描き（同じ太さの線）
    ========================================================= */
 (function () {
   "use strict";
@@ -35,6 +36,10 @@
     /* daily の積み上げ。罫線だけの綴じ帳——何を書くかはその人が決めるので、絵のほうで名指ししない。 */
     notebook: art('<rect width="16.5" height="16" x="3.75" y="5.25" rx="2.5"/>' +
       '<path d="M7.5 2.75v4.5m3-4.5v4.5m3-4.5v4.5m3-4.5v4.5m-8.75 4.5h8.5m-8.5 4h5.5"/>'),
+
+    /* living の面。窓に灯りの入った家——空き家ではなく、まだ書いていないだけ（手描き）。 */
+    house: art('<path d="M3.75 10.75 12 3.75l8.25 7"/><path d="M5.75 9.25v9.5a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5v-9.5"/>' +
+      '<path d="M10 20.25v-4.5a2 2 0 0 1 4 0v4.5"/><rect width="3" height="3" x="10.5" y="8.75" rx=".75"/>'),
   };
 
   KN.emptyArt = ART;

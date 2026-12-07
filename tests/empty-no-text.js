@@ -1,4 +1,4 @@
-/* 空の画面に説明の一文を置かない（roadmap-3.2 の H2。2026年10月17日）。買うもの・価格の二つ。
+/* 空の画面に説明の一文を置かない（roadmap-3.2 の H2。2026年10月17日）。買うもの・価格・living（ホーム）の三つ。
    題には text-wrap: balance（「す。」だけの行を作らない）。題は「〜はありません」の短い形（点検30、2026年11月25日）。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/empty-no-text.js */
 const { open, checker } = require("./lib");
@@ -7,7 +7,7 @@ const { open, checker } = require("./lib");
   const c = checker("empty-no-text");
   for (const vp of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
     const { browser, page, errors } = await open({ viewport: vp });
-    for (const name of ["list", "prices"]) {
+    for (const name of ["list", "prices", "living"]) {
       await page.evaluate((n) => KN.app.showScreen(n), name);
       await page.waitForTimeout(700);
       const r = await page.evaluate((n) => {

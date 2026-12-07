@@ -115,6 +115,30 @@ const { open, checker } = require("./lib");
     seat.active === "living" && seat.shown && seat.head && seat.hash === "#living", JSON.stringify(seat));
   t.check("送る器は紙", seat.scroller);
 
+  /* ---------- 画面：面の札8つと空の画面（区切り3） ---------- */
+  const navIds = await page.$$eval("#screen-living .lv-nav .chip", (bs) => bs.map((b) => b.dataset.id));
+  t.check("面の札は8つ（ホーム・人と家・贈答・暦・子ども・運営・AI・知識）",
+    navIds.join(",") === "home,people,gifts,cal,kids,ops,ai,know", navIds.join(","));
+  const faces = [];
+  for (const id of navIds.slice(1).concat("home")) {
+    await page.click(`#screen-living .lv-nav .chip[data-id="${id}"]`);
+    const slid = await page.evaluate(() => document.getAnimations().some((a) => /^scr-/.test(a.animationName || "")));
+    await page.waitForTimeout(150);
+    faces.push(await page.evaluate((want) => {
+      const scr = document.getElementById("screen-living");
+      const sh = scr.querySelector(".lv-sheet");
+      const t = sh && sh.querySelector(".empty .empty-title");
+      return { want, face: sh && sh.dataset.face, pressed: scr.querySelector('.lv-nav .chip[aria-pressed="true"]').dataset.id,
+        title: t ? t.textContent.trim() : "", active: KN.app.activeScreen() };
+    }, id));
+    faces[faces.length - 1].slid = slid;
+  }
+  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== f.want || f.active !== "living");
+  t.check("札を押すとその面へ（席は living のまま）", !badFace.length, JSON.stringify(badFace));
+  t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
+  t.check("どの面も空なら絵と「〜はありません」だけ", faces.every((f) => /^\S+はありません$/.test(f.title)),
+    faces.map((f) => f.title).join("／"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
