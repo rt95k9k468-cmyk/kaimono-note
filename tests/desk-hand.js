@@ -248,7 +248,7 @@ async function roundTrip(page, sel, same) {
     await page.emulateMedia({ forcedColors: "active" });
     const blind = [];
     for (const tab of ["archive", "notes", "todo", "list", "diet"]) {
-      await page.click(`.tab-${tab}`);
+      if (tab === "list") await toShop(page); else await page.click(`.tab-${tab}`);
       await page.waitForTimeout(700);
       blind.push(...await page.evaluate(() => [...document.querySelectorAll("button, [role=button], [role=switch], [role=tab], a[href], input[type=checkbox], input[type=radio]")]
         .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== "hidden"; })
@@ -266,7 +266,7 @@ async function roundTrip(page, sel, same) {
     /* 6 数字の揃え：時刻・値段・目方の並ぶ所は等幅の数字（Windows の游ゴシックは数字の幅がまちまち）。 */
     const loose = [];
     for (const tab of ["todo", "list", "diet"]) {
-      await page.click(`.tab-${tab}`);
+      if (tab === "list") await toShop(page); else await page.click(`.tab-${tab}`);
       await page.waitForTimeout(700);
       loose.push(...await page.evaluate(() => [...document.querySelectorAll(`.screen[data-screen="${document.documentElement.dataset.screen}"] *`)]
         .filter((e) => e.children.length === 0 && e.getClientRects().length && /^[¥￥]?\s?\d{1,3}(,\d{3})*([.:]\d{1,2})?\s?(kg|円)?$/.test(e.textContent.trim()) && /\d.*\d/.test(e.textContent))

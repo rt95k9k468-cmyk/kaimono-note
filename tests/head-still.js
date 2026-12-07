@@ -100,7 +100,7 @@ const { open, checker } = require("./lib");
   /* ---- タブを移っても、帯と暦は 1px も動かない（週・月） ---- */
   /* daily は暦を持たない（ノートと同じ。2026年11月12日）ので、暦のある四席で回る。 */
   const hops = [["todo", "diet"], ["diet", "todo"],
-                ["todo", "list"], ["list", "diet"], ["diet", "list"], ["list", "todo"]];
+                ["todo", "list"], ["list", "diet"], ["list", "todo"]];   // 買うものへは daily の頭の札から（席が無い）
   for (const open of [false, true]) {
     await page.evaluate((o) => KN.store.setCalPref(null, { shown: true, open: o }), open);
     await page.waitForTimeout(500);
@@ -109,7 +109,7 @@ const { open, checker } = require("./lib");
       if ((await owner()) !== a) await go(a);
       await startRec();
       await page.waitForTimeout(60);
-      await tapSel(`.tab[data-tab="${b}"]`);
+      await tapSel(b === "list" ? '#screen-todo .shop-seg .seg-btn[data-to="list"]' : `.tab[data-tab="${b}"]`);
       await page.waitForTimeout(650);
       const rec = await stopRec();
       const d = drift(rec);

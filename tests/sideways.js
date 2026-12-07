@@ -121,7 +121,7 @@ function under(safe) {
 
     /* 2. どの席も島の下に押せるもの無し。 */
     for (const seat of ["archive", "notes", "todo", "list", "diet"]) {
-      await page.click(`.tab-${seat}`);
+      if (seat === "list") await toShop(page); else await page.click(`.tab-${seat}`);
       await wait(700);
       const hits = await scan();
       t.check(`${at} ${seat}：島の下に押せるもの無し`, !hits.length, hits.slice(0, 6).join(" | "));

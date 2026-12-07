@@ -183,7 +183,7 @@ const { open, checker, toShop } = require("./lib");
 
   // からだ・買うものの題も同じ滑り（盆は押した一拍で背を取り、下の画面が見かけで寄る。輪は見ている日の上のまま）
   for (const [tab, id, name] of [["diet", "diet", "からだ"], ["list", "list", "買うもの"]]) {
-    await page.click(`#tabbar .tab-${tab}`);
+    if (tab === "list") await toShop(page); else await page.click(`#tabbar .tab-${tab}`);
     await page.waitForTimeout(800);
     for (const step of ["開く", "畳む"]) {
       await watch();

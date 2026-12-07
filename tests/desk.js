@@ -68,7 +68,7 @@ const { open, checker, pen, toShop } = require("./lib");
     const l = await box(".tab-lens"), tab = await box(`.tab-${id}`);
     return Math.abs((l.t + l.b) / 2 - (tab.t + tab.b) / 2) <= 2 && l.l >= tab.l && l.r <= tab.r && l.h <= tab.h;
   };
-  t.check("印は席から席へ縦に滑る（いつも押した席の上、行からはみ出さない）", (await lensAt("list")) && (await lensAt("diet")) && (await lensAt("todo")));
+  t.check("印は席から席へ縦に滑る（いつも押した席の上、行からはみ出さない）", (await lensAt("notes")) && (await lensAt("diet")) && (await lensAt("todo")));
 
   /* 段3：キーボードとトラックパッド（js/keys.js）。打っていないときだけ。 */
   const scrId = () => page.evaluate(() => document.documentElement.dataset.screen);
@@ -203,9 +203,9 @@ const { open, checker, pen, toShop } = require("./lib");
     const c = document.querySelector("#screen-list .sh-cmp"), w = document.querySelectorAll("#screen-list .item-wrap")[1];
     return !!c && c.dataset.productId === KN.store.get().items.find((i) => i.id === w.dataset.itemId).productId;
   }));
-  await toShop(page);
+  await toShop(page, { to: "prices" });
   await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
-  t.check("広い幅でも席の二度押しで価格へめくる", await page.evaluate(() => document.documentElement.dataset.screen === "prices"));
+  t.check("広い幅でも頭の「価格」で価格へ", await page.evaluate(() => document.documentElement.dataset.screen === "prices"));
   /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も）。 */
   const shelf = await page.evaluate(() => {
     const R = document.querySelector("#screen-prices .cat-group.is-run");

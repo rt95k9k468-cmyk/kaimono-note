@@ -229,9 +229,9 @@ const touch = (cdp) => async (x, y, dx) => {
   await page.waitForTimeout(300);
 
   // 価格へ行って戻る：横に入れ替わる（紙を下げて後ろの地を出す仕掛けはやめた）
-  await toShop(page);
+  await toShop(page, { to: "prices" });
   await page.waitForTimeout(1200);
-  c.check("帯の shopping で価格へ", await page.evaluate(() => KN.app.faceAt() === 1));
+  c.check("頭の「価格」で価格へ", await page.evaluate(() => KN.app.faceAt() === 1));
   /* 毎コマ**頁の中で**控える（rAF。頁へ往復して控えると、混んだ CI でコマを拾い損ねる）。 */
   await page.evaluate(() => {
     const out = window.__frames = [];
