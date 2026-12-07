@@ -173,6 +173,10 @@
   const OWNERS = [{ id: "self", label: "自分" }, { id: "spouse", label: "妻" }, { id: "both", label: "二人" }];
   const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
   const ROLES = [{ id: "self", label: "自分" }, { id: "spouse", label: "妻" }, { id: "child", label: "子" }];
+  /* つながりの種類。relations の kind は「相手は この人の kind」。 */
+  const KINDS = [{ id: "parent", label: "親" }, { id: "child", label: "子" }, { id: "spouse", label: "配偶者" },
+    { id: "sibling", label: "きょうだい" }];
+  const kindLabel = (k) => (KINDS.find((x) => x.id === k) || { label: k }).label;
   const ownerLabel = (id) => (OWNERS.find((o) => o.id === id) || OWNERS[2]).label;
   const hasRole = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   /* 「さがす」の字。面を替えても残し、読み直すと空から（記録ではない）。 */
@@ -311,12 +315,12 @@
     return back;
   }
   /** 紙を開き、保存で kind に書く。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first }) {
+  function formSheet({ kind, id, title, body, read, first, watch }) {
     const was = id ? L().get(kind, id) : null;
     const foot = okFoot();
     let h = null;
     const menu = was ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null;
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, menu });
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, menu, watch });
     function submit() {
       const rec = read();
       if (!rec) return;
@@ -376,23 +380,70 @@
           <input class="input js-alias" value="${(d.aliases || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">グループ</span>
           <input class="input js-groups" value="${(d.groups || []).join("、")}" autocomplete="off" enterkeyhint="done"></label>
+        <div class="field js-kin-f"><span class="field-label">呼び方</span><ul class="lv-kin js-kin"></ul></div>
+        <div class="field"><span class="field-label">つながり</span><ul class="lv-links js-links"></ul>
+          <div class="js-kind"></div><div class="js-to" hidden></div></div>
       </div>
     `);
     const $ = (s) => body.querySelector(s);
-    pickChips($(".js-sex"), SEXES, () => sex, (v) => { sex = v; });
+    pickChips($(".js-sex"), SEXES, () => sex, (v) => { sex = v; paintLinks(); });
     pickChips($(".js-house"), H.map((x) => ({ id: x.id, label: x.name })), () => hh, (v) => { hh = v; });
     if (!H.length) $(".js-house").closest(".field").hidden = true;
-    pickChips($(".js-role"), roles, () => role, (v) => { role = v; });
+    pickChips($(".js-role"), roles, () => role, (v) => { role = v; paintLinks(); });
+    const keepRoles = (d.roles || []).filter((r) => !own.includes(r));
+    const roleList = () => (role ? [...keepRoles, role] : keepRoles);
+
+    /* つながり：この人の relations に書く。相手の側に書かれた線・続柄から出る線は × なしで見せる（直すのは相手の紙で）。
+       呼び方は、いま選んでいる形で組み直して見せる。 */
+    const me = id || "lp-new";
+    let rels = (Array.isArray(d.relations) ? d.relations : []).filter((r) => r && r.toPersonId).map((r) => ({ ...r }));
+    let kind = null;
+    const nameOf = new Map(P.map((p) => [p.id, p.displayName]));
+    const draft = () => [...P.filter((p) => p.id !== me),
+      { ...d, id: me, sex, roles: roleList(), relations: rels, deletedAt: null }];
+    function paintLinks() {
+      const all = draft(), G = KN.living.graph(all), edges = G.g.get(me) || [];
+      const mine = new Set(rels.map((r) => r.toPersonId));
+      $(".js-links").replaceChildren(...edges.map((e) => {
+        const li = node(html`
+          <li><span class="lv-k">${kindLabel(e.kind)}</span><span class="grow">${nameOf.get(e.to) || ""}</span>
+            ${mine.has(e.to) ? html`<button type="button" class="icon-btn is-sm js-x" aria-label="つながりを外す">${icon("close")}</button>` : ""}</li>
+        `);
+        const x = li.querySelector(".js-x");
+        if (x) x.addEventListener("click", () => { rels = rels.filter((r) => r.toPersonId !== e.to); KN.motion.fire("select"); paintLinks(); });
+        return li;
+      }));
+      const vs = KN.living.views(all, me);
+      $(".js-kin").replaceChildren(...vs.map((v) => node(html`
+        <li><span class="lv-k">${v.viewerIds.map((i) => nameOf.get(i) || "").join("・")}</span><span>${v.term}</span></li>
+      `)));
+      $(".js-kin-f").hidden = !vs.length;
+      paintTo(new Set(edges.map((e) => e.to)));
+    }
+    /* 種類を選ぶと、まだつながっていない人の札。選べば線を足して種類は外れる。 */
+    function paintTo(linked) {
+      const host = $(".js-to"), cand = P.filter((p) => p.id !== me && !linked.has(p.id)).sort(byFamily);
+      host.hidden = !kind || !cand.length;
+      if (host.hidden) return;
+      KN.ui.chipRow(host, cand.map((p) => ({ id: p.id, label: p.displayName })), {
+        activeId: null,
+        onPick: (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; KN.motion.fire("select"); paintKind(); paintLinks(); },
+      });
+    }
+    const paintKind = () => pickChips($(".js-kind"), KINDS, () => kind, (v) => { kind = v; paintLinks(); });
+    paintKind();
+    paintLinks();
+
     const read = () => {
       const name = $(".js-name").value.trim();
       if (!name) { $(".js-name").focus(); return null; }
       const birth = KN.living.parseBirth($(".js-birth").value);
       if (!birth) { $(".js-birth").focus(); KN.ui.toast("誕生日を読めませんでした"); return null; }
-      const others = (d.roles || []).filter((r) => !own.includes(r));
-      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, householdId: hh,
-        roles: role ? [...others, role] : others, aliases: words($(".js-alias").value), groups: words($(".js-groups").value) };
+      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, householdId: hh, roles: roleList(),
+        aliases: words($(".js-alias").value), groups: words($(".js-groups").value), relations: rels };
     };
-    return formSheet({ kind: "people", id, title: id ? d.displayName : "人を追加", body, read, first: $(".js-name") });
+    return formSheet({ kind: "people", id, title: id ? d.displayName : "人を追加", body, read, first: $(".js-name"),
+      watch: () => JSON.stringify(rels) });
   }
 
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */

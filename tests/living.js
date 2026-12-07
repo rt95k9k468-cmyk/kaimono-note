@@ -303,6 +303,47 @@ const { open, checker } = require("./lib");
   t.check("家を消すと構成員は「ほかの人」へ、元に戻すで戻る",
     gone.hs === 1 && gone.rest.some((r) => r.startsWith("ほかの人")) && back2 === 2, JSON.stringify({ gone, back2 }));
 
+  /* ---------- 画面：つながりと呼び方（Phase 3 の区切り3） ---------- */
+  await page.evaluate(() => { const L = KN.store.living, h = L.list("households").find((x) => x.name === "試験の家");
+    L.add("people", { displayName: "試験の子", roles: ["child"], sex: "female", birthDate: "2025-12-10", householdId: h.id }); });
+  await page.waitForTimeout(300);
+  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の母" }).click();
+  await page.waitForTimeout(400);
+  await page.click('.sheet .lv-form .js-kind .chip[data-id="child"]');
+  const toNames = await page.$$eval(".sheet .lv-form .js-to .chip", (bs) => bs.map((b) => b.textContent.trim()));
+  await page.locator(".sheet .lv-form .js-to .chip", { hasText: "試験の自分" }).click();
+  await page.waitForTimeout(200);
+  const rowsOf = (sel) => page.$$eval(sel, (es) => es.map((e) => e.textContent.replace(/\s+/g, "") + (e.querySelector(".js-x") ? "×" : "")));
+  const pv = { links: await rowsOf(".sheet .lv-links li"), kin: await rowsOf(".sheet .lv-kin li"),
+    to: await page.evaluate(() => document.querySelector(".sheet .js-to").hidden) };
+  t.check("つながり：種類を選ぶと相手の札、選ぶと線と呼び方（自分から・子から）がすぐ出る",
+    toNames.includes("試験の自分") && pv.links.join("|") === "子試験の自分×" && pv.kin.join("|") === "試験の自分母|試験の子おばあちゃん" && pv.to,
+    JSON.stringify({ toNames, pv }));
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const saved = await page.evaluate(() => {
+    const P = KN.store.living.list("people"), m = P.find((p) => p.displayName === "試験の母"), me = P.find((p) => p.displayName === "試験の自分");
+    return { rel: m.relations, me: me.id, tag: (document.querySelector(`#screen-living .lv-row[data-id="${m.id}"] .lv-tag`) || {}).textContent };
+  });
+  t.check("保存：線はこの人に書く（相手はこの人の子）・一覧の札は自分から見た「母」",
+    saved.rel.length === 1 && saved.rel[0].toPersonId === saved.me && saved.rel[0].kind === "child" && saved.tag === "母", JSON.stringify(saved));
+  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の自分" }).click();
+  await page.waitForTimeout(400);
+  const rev = await rowsOf(".sheet .lv-links li");
+  t.check("相手の紙：逆向きの線（親）と続柄から出る線（子）は × なし", rev.join("|") === "親試験の母|子試験の子", JSON.stringify(rev));
+  await page.click(".sheet .js-close");
+  await page.waitForTimeout(400);
+  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の母" }).click();
+  await page.waitForTimeout(400);
+  await page.click(".sheet .lv-links .js-x");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const cut = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母").relations.length);
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const uncut = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母").relations.length);
+  t.check("× で外して保存、「元に戻す」で線が戻る", cut === 0 && uncut === 1, `${cut} ${uncut}`);
+
   /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
   const c = await page.evaluate(() => {
     const V = KN.living, b = "2025-12-10";
