@@ -423,7 +423,7 @@ const { open, checker, ASKS } = require("./lib");
     /* そろった形（問いのあるもの。docs/cards-spec.md「決めたこと」）・例と問いを置かない形（by のあるもの）と、書き直し前の薄い形（意味・文脈だけ）。 */
     if (c.by !== undefined) {
       const a = len(c.alt), all = m + x + a;
-      if (c.ex || c.qs || !/^\d{4} \S/.test(c.by) || len(c.by) > 24 || m < 120 || m > 260 || x < 100 || x > 260 || a < 80 || a > 220
+      if (c.ex || c.qs || !/^前?\d{1,4}頃? \S/.test(c.by) || len(c.by) > 24 || m < 120 || m > 260 || x < 100 || x > 260 || a < 80 || a > 220
         || all < 380 || all > 650) bad.push(`${c.id} 解説${m}/${x}/${a}・${c.by}`);
     } else if (Array.isArray(c.qs)) {
       const e = len(c.ex), a = len(c.alt), q = c.qs.map(len), all = m + x + e + a + q.reduce((s, n) => s + n, 0);
@@ -463,7 +463,7 @@ const { open, checker, ASKS } = require("./lib");
     by: (() => { const b = document.querySelector(".sheet.is-open .js-kc-by"); return b && !b.hidden ? b.textContent.trim() : ""; })() }));
   t.check("考えたい：解説（意味・背景・身近な例・別の見方・問い）と出典が開き、押し口は「ノートで考える」（まだノートにしない）。解説のそろった一枚だけ引く",
     opened.vis === "visible" && opened.mean && opened.ctx && opened.alt && opened.src
-    && (opened.by ? /^\d{4} /.test(opened.by) && !opened.ex && !opened.qs : opened.ex && opened.qs >= 2)
+    && (opened.by ? /^前?\d{1,4}頃? /.test(opened.by) && !opened.ex && !opened.qs : opened.ex && opened.qs >= 2)
     && opened.go === "ノートで考える" && opened.notes === notesBefore, JSON.stringify(opened));
   /* 見張るのは紙の枠の言葉。カードの本文（共有地の悲劇・「三度に一度」など）は除く——引いた一枚しだいで赤くならないように。 */
   const sheetText = await page.evaluate(() => { const s = document.querySelector(".sheet.is-open"); return s.innerText.replace(s.querySelector(".kc-card").innerText, ""); });
