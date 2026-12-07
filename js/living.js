@@ -245,6 +245,12 @@
     return termOf(G, pathOf(G, viewerId, targetId), hasRole(v, "child") ? KID : ADULT);
   }
 
+  /** viewer から見た target の道の名（縮めたあとの "parent"・"sibling.child" ほか。無ければ ""）。家系図の段分けに。 */
+  function relKey(people, viewerId, targetId, G) {
+    const s = pathOf(G || graph(people), viewerId, targetId);
+    return s ? s.map((x) => x.kind).join(".") : "";
+  }
+
   /** 人の詳細に出す呼び方の行：自分・配偶者・子（子どもどうしで同じなら一行に）。 */
   function views(people, targetId) {
     const G = graph(people), out = [];
@@ -298,6 +304,6 @@
   KN.living = {
     REGIONS, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, graph, kin, views, findPeople,
+    ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };
 })();

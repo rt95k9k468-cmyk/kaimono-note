@@ -344,6 +344,35 @@ const { open, checker } = require("./lib");
   const uncut = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母").relations.length);
   t.check("× で外して保存、「元に戻す」で線が戻る", cut === 0 && uncut === 1, `${cut} ${uncut}`);
 
+  /* ---------- 画面：グループと家系図（Phase 3 の区切り4） ---------- */
+  await page.evaluate(() => { const L = KN.store.living;
+    L.add("people", { displayName: "試験の先生", groups: ["園", "恩師"] });
+    L.add("people", { displayName: "試験の友", groups: ["園"] }); });
+  await page.waitForTimeout(400);
+  const lensChips = await page.$$eval("#screen-living .lv-lens .chip", (bs) => bs.map((b) => b.textContent.replace(/\s+/g, "")));
+  t.check("見方の札：家ごと・家系図・グループ（人数の多い順）", lensChips.join("|") === "家ごと|家系図|園2|恩師1", lensChips.join("|"));
+  await page.click('#screen-living .lv-lens .chip[data-id="g:園"]');
+  await page.waitForTimeout(300);
+  const inGroup = await page.$$eval("#screen-living .lv-part .lv-row-text", (es) => es.map((e) => e.textContent.trim()));
+  t.check("グループの札で、その人たちだけ", inGroup.length === 2 && inGroup.every((x) => /試験の(先生|友)/.test(x)), inGroup.join("|"));
+  await page.click('#screen-living .lv-lens .chip[data-id="tree"]');
+  await page.waitForTimeout(300);
+  const tree = await page.evaluate(() => {
+    const T = document.querySelector("#screen-living .lv-tree");
+    const rows = [...T.querySelectorAll(".lv-tree-row")].map((r) => ((r.querySelector(".lv-tree-k") || {}).textContent || "本人") + ":"
+      + [...r.querySelectorAll(".lv-node > span:first-child")].map((e) => e.textContent).join(","));
+    return { one: T.classList.contains("is-one"), rows };
+  });
+  t.check("家系図：自分の列（親・本人）と子ども。妻がいなければ一列",
+    tree.one && tree.rows.join("|") === "親:試験の母|本人:試験の自分|子ども:試験の子", JSON.stringify(tree));
+  await page.fill("#screen-living .js-find", "先生");
+  await page.waitForTimeout(300);
+  const lensOff = await page.evaluate(() => document.querySelector("#screen-living .lv-lens").classList.contains("is-off")
+    && !document.querySelector("#screen-living .lv-tree"));
+  await page.fill("#screen-living .js-find", "");
+  await page.waitForTimeout(300);
+  t.check("さがすあいだは見方の札を隠し、消すと家系図に戻る", lensOff && !!(await page.$("#screen-living .lv-tree")), String(lensOff));
+
   /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
   const c = await page.evaluate(() => {
     const V = KN.living, b = "2025-12-10";

@@ -181,6 +181,8 @@
   const hasRole = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   /* 「さがす」の字。面を替えても残し、読み直すと空から（記録ではない）。 */
   let query = "";
+  /* 見方：家ごと（houses）・家系図（tree）・グループ（"g:" ＋名）。読み直すと家ごとから。 */
+  let lens = "houses";
 
   /** わが家の順：自分・妻・子、あとは生まれた順（分からない人は後ろ）、名前の順。 */
   function byFamily(a, b) {
@@ -261,6 +263,49 @@
     return out;
   }
 
+  /** グループの一覧（名と人数。多い順）。 */
+  function groupsOf(P) {
+    const n = new Map();
+    for (const p of P) for (const g of Array.isArray(p.groups) ? p.groups : []) n.set(g, (n.get(g) || 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"));
+  }
+
+  /* 家系図（簡易。PLAN.md §2.3）：自分と妻を中心に、それぞれの親・きょうだい・その子、下に子ども。線は引かず段で見せる。 */
+  function treePart(ctx) {
+    const { P, G } = ctx, me = G.self, sp = G.spouse, V = KN.living;
+    const keys = (v) => new Map(v ? P.map((p) => [p.id, V.relKey(P, v.id, p.id, G)]) : []);
+    const km = keys(me), ks = keys(sp);
+    const pick = (m, k) => P.filter((p) => m.get(p.id) === k).sort(byFamily);
+    const box = (p) => {
+      const sub = me && p.id !== me.id ? V.kin(P, me.id, p.id, G) : V.ageText(p, ctx.today);
+      const b = node(html`
+        <button type="button" class="lv-node ${p.id === (me || {}).id || p.id === (sp || {}).id ? "is-me" : ""}" data-id="${p.id}">
+          <span>${p.displayName}</span>${sub ? html`<span class="lv-node-sub">${sub}</span>` : ""}</button>
+      `);
+      b.addEventListener("click", () => personSheet(p.id));
+      return b;
+    };
+    const row = (label, list) => {
+      if (!list.length) return null;
+      const r = node(html`<div class="lv-tree-row">${label ? html`<span class="lv-tree-k">${label}</span>` : ""}<div class="lv-tree-boxes"></div></div>`);
+      r.querySelector(".lv-tree-boxes").append(...list.map(box));
+      return r;
+    };
+    const col = (v, m) => {
+      const c = node(html`<div class="lv-tree-col"></div>`);
+      c.append(...[row("親", pick(m, "parent")), row("", [v]), row("きょうだい", pick(m, "sibling")),
+        row("その子", pick(m, "sibling.child"))].filter(Boolean));
+      return c;
+    };
+    const tree = node(html`<div class="lv-tree ${sp ? "" : "is-one"}"></div>`);
+    tree.append(col(me, km));
+    if (sp) tree.append(col(sp, ks));
+    const kids = [...new Map([...pick(km, "child"), ...pick(ks, "child")].map((p) => [p.id, p])).values()].sort(byFamily);
+    const k = row("子ども", kids);
+    if (k) { k.classList.add("is-kids"); tree.append(k); }
+    return tree;
+  }
+
   function peopleFace() {
     const P = L().list("people"), H = L().list("households");
     if (!P.length && !H.length) {
@@ -279,11 +324,37 @@
           <button type="button" class="btn btn-soft js-add-person">${icon("plus")}<span>人</span></button>
           <button type="button" class="btn btn-soft js-add-house">${icon("plus")}<span>家</span></button>
         </div>
+        <div class="lv-lens js-lens"></div>
         <div class="js-list"></div>
       </div>
     `);
     const list = wrap.querySelector(".js-list");
-    const paint = () => list.replaceChildren(...(query.trim() ? foundParts(ctx) : houseParts(ctx)));
+    const groups = groupsOf(P);
+    const lenses = [{ id: "houses", label: "家ごと" }, ...(ctx.G.self ? [{ id: "tree", label: "家系図" }] : []),
+      ...groups.map(([g, n]) => ({ id: "g:" + g, label: g, count: n }))];
+    if (!lenses.some((x) => x.id === lens)) lens = "houses";
+    const lensHost = wrap.querySelector(".js-lens");
+    lensHost.hidden = lenses.length < 2;
+    const byLens = () => {
+      if (lens === "tree") return [treePart(ctx)];
+      if (lens.startsWith("g:")) {
+        const g = lens.slice(2);
+        return [plainPart(g, rowsOf(P.filter((p) => (p.groups || []).includes(g)).sort(byFamily), ctx))];
+      }
+      return houseParts(ctx);
+    };
+    const paint = () => {
+      lensHost.classList.toggle("is-off", !!query.trim());
+      list.replaceChildren(...(query.trim() ? foundParts(ctx) : byLens()));
+    };
+    const paintLens = () => KN.ui.chipRow(lensHost, lenses, { activeId: lens, onPick: (id) => {
+      if (id === lens) return;
+      lens = id;
+      KN.motion.fire("select");
+      paintLens();
+      paint();
+    } });
+    if (!lensHost.hidden) paintLens();
     wrap.querySelector(".js-find").addEventListener("input", (e) => { query = e.target.value; paint(); });
     wrap.querySelector(".js-add-person").addEventListener("click", () => personSheet(null));
     wrap.querySelector(".js-add-house").addEventListener("click", () => houseSheet(null));
