@@ -38,9 +38,13 @@
     "categories", "stores", "products", "items", "sets", "todos", "learned", "asks", "iconOverrides", "iconReports",
     "archive.entries", "archive.days", "archive.quiet",
     "diet.weights", "diet.meals", "diet.foods", "diet.health", "diet.drinks", "diet.urges", "diet.goal",
+    /* living（docs/living/data.md）。部屋へ送るだけ——ほかの端末で受けて合わせる（TAKE）のは画面ができてから。 */
+    "living.households", "living.people", "living.gifts", "living.events", "living.interactions", "living.suggestions",
+    "living.customs", "living.decisions", "living.areas", "living.inbox", "living.words", "living.playbooks", "living.holds",
   ]);
-  const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "diet.sync"]);
-  const BOXES = new Set(["archive", "diet"]);
+  /* living.ai はブリーフの全文で大きい（Phase 8 で件数の上限）。living.settings は設定なので端末ごと。 */
+  const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "diet.sync", "living.settings", "living.ai"]);
+  const BOXES = new Set(["archive", "diet", "living"]);
   const MAPS = new Set(["learned", "iconOverrides"]);   // 鍵ごとに一件
 
   const enc = new TextEncoder(), dec = new TextDecoder();

@@ -67,6 +67,8 @@
       diet: emptyDiet(),
       /* daily（積み上げ・日記・出さない日）。からだと同じく一つの入れ物に（daily だけ書き出す・使わない人に空の配列を散らさない）。 */
       archive: emptyArchive(),
+      /* living（家・人・贈答ほか。docs/living/PLAN.md §4）。からだ・daily と同じく一つの入れ物に棚を並べる。 */
+      living: emptyLiving(),
       /* 今日の問いの元（docs/thinking.md）。利用者の記述から書いた字なので、配る器（js/）には
          載せず、この端末の記録にだけ持つ。{ g, w, from, hint, q }。既定は空。 */
       asks: [],
@@ -162,6 +164,81 @@
      後から足せてしまう形にしておくと、いつか足します。 */
   function emptyArchive() {
     return { entries: [], days: [], quiet: [] };
+  }
+
+  /* ---------------- living（docs/living/PLAN.md §4・docs/living/data.md） ----------------
+     棚ごとの id の頭（p）と、欠けたときに補う値（d）。表は関数の中に（load の途中で呼ばれる。TDZ）。
+     どの一件も id・createdAt・updatedAt・deletedAt（論理削除）・visibility を持つ。
+     settings と ai（ブリーフの全文。大きい）は端末だけ（js/sync.js の LOCAL）、ほかの棚は送る。 */
+  function livingShelves() {
+    return {
+      households: { p: "lh", d: { name: "", region: null, owner: "both", customs: [], greetings: [], flags: {} } },
+      people: { p: "lp", d: { displayName: "", aliases: [], roles: [], relations: [] } },
+      gifts: { p: "lg", d: { direction: "received", personIds: [], item: "", occasion: "その他",
+        nameOn: "couple", wallet: "shared", thanks: "none" } },
+      events: { p: "le", d: { kind: "other", date: null, personIds: [] } },
+      interactions: { p: "li", d: { date: null, personIds: [] } },
+      suggestions: { p: "ls", d: { title: "", why: "", owner: "both", startDate: null, status: "open",
+        source: "manual", occurrenceKey: "" } },
+      customs: { p: "lc", d: { scope: "global", key: "", value: "" } },
+      decisions: { p: "ld", d: { date: null, text: "" } },
+      areas: { p: "la", d: { name: "", owner: "both" } },
+      inbox: { p: "lx", d: { text: "" } },
+      words: { p: "lw", d: { childId: null, date: null, kind: "other", text: "" } },
+      playbooks: { p: "lb", d: { name: "", steps: [] } },
+      holds: { p: "lo", d: { text: "", resurfaceOn: null } },
+      ai: { p: "lai", d: { purpose: "", brief: "" } },
+    };
+  }
+  function livingSettingsBase() {
+    return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
+      privacyDefault: 2, seasonalTips: true, weddingDate: null };
+  }
+  function emptyLiving() {
+    const out = {};
+    for (const k of Object.keys(livingShelves())) out[k] = [];
+    out.settings = livingSettingsBase();
+    return out;
+  }
+  /* 一件を読める形に。**欠けた欄を補うだけ**で、ある値は書き換えない（知らない列挙の値も残す——新しい版の値を
+     古い版が既定へ戻さないため。画面は知らない値を既定として読む）。配列・物の欄に別の型が入っていたら既定へ。 */
+  function livingRec(x, sh, now) {
+    const o = { ...x };
+    if (typeof o.id !== "string" || !o.id) o.id = uid(sh.p);
+    if (typeof o.createdAt !== "string" || !o.createdAt) o.createdAt = now;
+    if (typeof o.updatedAt !== "string" || !o.updatedAt) o.updatedAt = o.createdAt;
+    if (typeof o.deletedAt !== "string" || !o.deletedAt) o.deletedAt = null;
+    if (o.visibility == null) o.visibility = "self";
+    for (const [k, v] of Object.entries(sh.d)) {
+      const arr = Array.isArray(v), obj = !arr && !!v && typeof v === "object";
+      const bad = o[k] == null || (arr && !Array.isArray(o[k]))
+        || (obj && (typeof o[k] !== "object" || Array.isArray(o[k])));
+      if (bad) o[k] = arr ? [] : obj ? {} : v;
+    }
+    return o;
+  }
+  function reconcileLiving(l) {
+    const src = l && typeof l === "object" && !Array.isArray(l) ? l : {};
+    const S = livingShelves(), now = new Date().toISOString();
+    const out = { ...src };
+    for (const k of Object.keys(S)) {
+      out[k] = (Array.isArray(src[k]) ? src[k] : [])
+        .filter((x) => x && typeof x === "object" && !Array.isArray(x)).map((x) => livingRec(x, S[k], now));
+    }
+    out.settings = livingSettingsOf(src.settings);
+    return out;
+  }
+  function livingSettingsOf(s) {
+    const base = livingSettingsBase();
+    const src = s && typeof s === "object" && !Array.isArray(s) ? s : {};
+    const out = { ...base, ...src };
+    const wr = src.weeklyReview && typeof src.weeklyReview === "object" ? src.weeklyReview : {};
+    out.weeklyReview = { ...base.weeklyReview, ...wr };
+    const lim = Number(out.todayLimit);
+    out.todayLimit = Number.isFinite(lim) && lim >= 1 ? Math.min(10, Math.round(lim)) : base.todayLimit;
+    if (![1, 2, 3].includes(out.privacyDefault)) out.privacyDefault = base.privacyDefault;
+    out.seasonalTips = out.seasonalTips !== false;
+    return out;
   }
 
   /* ---------------- 基調色 ----------------
@@ -1055,6 +1132,7 @@
     }
 
     out.diet = reconcileDiet(s.diet);
+    out.living = reconcileLiving(s.living);
 
     out.schema = SCHEMA;
     return out;
@@ -1548,7 +1626,7 @@
   /* 記録の数（countsOf の合計）。 */
   function totalOf(s) {
     const c = countsOf(s);
-    return c.products + c.stores + c.items + c.todos + c.days + c.entries + c.diet;
+    return c.products + c.stores + c.items + c.todos + c.days + c.entries + c.diet + c.living;
   }
   const isBlank = (s) => totalOf(s) === 0;
   function shrinks(before, after) {
@@ -5168,7 +5246,68 @@
       entries: len(arc.entries),
       diet: len(d.weights) + len(d.meals) + len(d.health) + len(d.drinks)
         + len(d.foods) + len(d.urges),
+      /* living の棚ぜんぶ（消した印の一件も）。これだけ書いている人の記録も「空」としないため。 */
+      living: Object.keys(livingShelves()).reduce((n, k) => n + len(((st && st.living) || {})[k]), 0),
     };
+  }
+
+  /* ---------------- living の読み書き（KN.store.living） ----------------
+     棚の名は livingShelves() の鍵。消すは印だけ（deletedAt）——同期の部屋にも「消した」が残り、元に戻すで戻る。
+     list は消した一件を除く（{ all: true } で含める）。返す一件は写し（直すのは update で）。 */
+  function livingShelf(kind) {
+    const sh = livingShelves()[kind];
+    if (!sh) throw new Error("living: 知らない棚 " + kind);
+    return sh;
+  }
+  const livingCopy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
+  const livingArr = (kind) => ((state.living || {})[kind]) || [];
+  function livingList(kind, opts) {
+    livingShelf(kind);
+    const a = livingArr(kind);
+    return livingCopy(opts && opts.all ? a : a.filter((x) => !x.deletedAt));
+  }
+  function livingGet(kind, id) {
+    livingShelf(kind);
+    return livingCopy(livingArr(kind).find((x) => x.id === id));
+  }
+  function livingAdd(kind, rec) {
+    const sh = livingShelf(kind), now = new Date().toISOString();
+    const src = rec && typeof rec === "object" && !Array.isArray(rec) ? rec : {};
+    const r = livingRec({ ...src, id: uid(sh.p), createdAt: now, updatedAt: now, deletedAt: null }, sh, now);
+    update((st) => { st.living[kind].push(r); });
+    return livingCopy(r);
+  }
+  /* 共通の欄（id・作った日・消した印）は patch で変えない。消す・戻すは remove／restore で。 */
+  function livingPut(kind, id, fn) {
+    const sh = livingShelf(kind);
+    let out = null;
+    update((st) => {
+      const a = st.living[kind], i = a.findIndex((x) => x.id === id);
+      if (i < 0) return;
+      const now = new Date().toISOString();
+      a[i] = livingRec({ ...fn(a[i], now), id, createdAt: a[i].createdAt, updatedAt: now }, sh, now);
+      out = livingCopy(a[i]);
+    });
+    return out;
+  }
+  function livingUpdate(kind, id, patch) {
+    const p = { ...(patch || {}) };
+    delete p.deletedAt;
+    return livingPut(kind, id, (was) => ({ ...was, ...p }));
+  }
+  function livingRemove(kind, id) { return livingPut(kind, id, (was, now) => ({ ...was, deletedAt: now })); }
+  function livingRestore(kind, id) { return livingPut(kind, id, (was) => ({ ...was, deletedAt: null })); }
+  function livingSettings() { return livingCopy(livingSettingsOf((state.living || {}).settings)); }
+  function setLivingSettings(patch) {
+    let out = null;
+    update((st) => {
+      const was = st.living.settings || {};
+      const p = patch && typeof patch === "object" ? patch : {};
+      const wr = p.weeklyReview ? { weeklyReview: { ...(was.weeklyReview || {}), ...p.weeklyReview } } : {};
+      st.living.settings = livingSettingsOf({ ...was, ...p, ...wr });
+      out = livingCopy(st.living.settings);
+    });
+    return out;
   }
 
   /* 丸ごとのバックアップではないもの。どれも同じ .json なので、ファイルを
@@ -5439,5 +5578,10 @@
     dayLog, memoOut, swapMemos, setDayLog, ensureDayLog, importDiary, daysOfMonth, exportMonth, exportRange, archiveAny, photoOf, setDayPhoto, isQuietDay, setQuietDay,
     setAsks,
     exportJSON, importJSON, importBackup, inspectBackup, countsOf, reset, loadSample,
+    living: {
+      shelves: () => Object.keys(livingShelves()), list: livingList, get: livingGet, add: livingAdd,
+      update: livingUpdate, remove: livingRemove, restore: livingRestore,
+      settings: livingSettings, setSettings: setLivingSettings,
+    },
   };
 })();
