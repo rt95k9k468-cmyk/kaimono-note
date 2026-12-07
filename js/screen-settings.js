@@ -659,6 +659,7 @@
     { id: "notes",    label: "notes",    icon: "notes",     sub: "並び・ノートブック・タグ" },
     { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・一日の道・見直す間隔" },
     { id: "shopping", label: "shopping", icon: "cart",      sub: "お店・カテゴリ" },
+    { id: "living",   label: "living",   icon: "house",     sub: "地域・今日の件数・見直し" },
     { id: "health",   label: "health",   icon: "heart",     sub: "目標・取り込み" },
   ];
 
@@ -670,6 +671,7 @@
     notes:    { title: "notes",    art: "notes", build: () => S.notesPageRows() },
     tasks:    { title: "daily",    art: "tasks", build: () => S.tasksPageRows() },
     shopping: { title: "shopping", art: "shopping", build: () => S.shoppingPageRows() },
+    living:   { title: "living",   build: () => S.livingPageRows() },
     health:   { title: "health",   art: "health", build: () => S.healthPageRows() },
     /* 記録を守る の四枚。同期の部屋は `sync` なので、この一枚は `syncing`。 */
     keep:     { title: "控え",     art: "data", build: () => S.keepRows() },

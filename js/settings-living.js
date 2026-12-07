@@ -1,0 +1,94 @@
+/* =========================================================
+   くらしノート — settings screen：living の行（地域・今日の件数・静かな時間・見直し・段階・書き出し）
+   土台（紙の重なり・行の部品・PAGES）は screen-settings.js。分け方は docs/settings.md の「ファイルの分け方」。
+   値は KN.store.living.settings（端末だけ。docs/living/data.md）。計画は docs/living/PLAN.md §2.10。
+   ========================================================= */
+(function () {
+  "use strict";
+
+  const KN = window.KN;
+  const S = KN.settingsParts;
+  const { card, head, navRow, switchRow, pickRow, timeRow, choose } = S;
+  const L = () => KN.store.living;
+
+  /* 地域は PLAN.md §4 の Region。知らない値（新しい版が書いた）はそのまま見せ、書き換えない。 */
+  const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
+  const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+  const PRIVACY = [
+    { id: 1, label: "実名" },
+    { id: 2, label: "呼び名" },
+    { id: 3, label: "続柄だけ" },
+  ];
+  const QUIET = ["22:00", "07:00"];   // 静かな時間を入れたときの既定
+
+  /* 書くだけ。出ている設定の紙は app.js の subscribe が組み直す（自分で render しない。docs/traps.md）。 */
+  const put = (patch) => { L().setSettings(patch); KN.motion.fire("select"); };
+
+  /** living の一枚（根っこの入口「living」の先）。 */
+  function livingPageRows() {
+    const s = L().settings();
+    const q = Array.isArray(s.quietHours) && s.quietHours.length === 2 ? s.quietHours : null;
+    const pv = PRIVACY.find((p) => p.id === s.privacyDefault) || PRIVACY[1];
+    return [
+      card(
+        pickRow({
+          title: "地域", value: s.region || "",
+          onTap: () => choose({ title: "地域", value: s.region, options: REGIONS.map((r) => ({ id: r, label: r })),
+            onPick: (id) => put({ region: id }) }),
+        }),
+        pickRow({
+          title: "今日に出す件数", value: `${s.todayLimit}件`,
+          onTap: () => choose({ title: "今日に出す件数", value: s.todayLimit,
+            options: [1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}件` })), onPick: (id) => put({ todayLimit: id }) }),
+        })
+      ),
+      head("静かな時間"),
+      card(
+        switchRow({ title: "静かな時間", on: !!q, onTap: (on) => put({ quietHours: on ? QUIET.slice() : null }) }),
+        q ? timeRow({ title: "始まり", value: q[0], onPick: (v) => put({ quietHours: [v, q[1]] }) }) : null,
+        q ? timeRow({ title: "終わり", value: q[1], onPick: (v) => put({ quietHours: [q[0], v] }) }) : null
+      ),
+      head("見直し"),
+      card(
+        pickRow({
+          title: "曜日", value: `${WEEK[s.weeklyReview.weekday] || "日"}曜`,
+          onTap: () => choose({ title: "見直しの曜日", value: s.weeklyReview.weekday,
+            options: WEEK.map((w, i) => ({ id: i, label: `${w}曜` })),
+            onPick: (id) => put({ weeklyReview: { ...s.weeklyReview, weekday: id } }) }),
+        }),
+        timeRow({ title: "時刻", value: s.weeklyReview.time,
+          onPick: (v) => put({ weeklyReview: { ...s.weeklyReview, time: v } }) })
+      ),
+      head("AI に渡すとき"),
+      card(
+        pickRow({
+          title: "名前の出し方", value: pv.label,
+          onTap: () => choose({ title: "名前の出し方", value: pv.id, options: PRIVACY,
+            onPick: (id) => put({ privacyDefault: id }) }),
+        }),
+        switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
+      ),
+      head("書き出し"),
+      card(navRow({ ico: "download", title: "living を書き出す", sub: "JSON", onTap: exportLiving })),
+    ];
+  }
+
+  /* living の入れ物を丸ごと一つの JSON に（消した印の一件も。戻すときに要る）。全体の控え・取り込みは「出し入れ」。 */
+  function exportLiving() {
+    const s = KN.store.get();
+    const text = JSON.stringify({ app: "kurashi-note", kind: "living", exportedAt: new Date().toISOString(),
+      living: s.living }, null, 2);
+    const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kurashi-living-${KN.util.todayKey()}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    KN.ui.toast("書き出しました");
+  }
+
+  Object.assign(S, { livingPageRows, exportLiving });
+})();

@@ -139,6 +139,89 @@ const { open, checker } = require("./lib");
   t.check("どの面も空なら絵と「〜はありません」だけ", faces.every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
 
+  /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
+  const fab = await page.evaluate(() => {
+    const b = document.querySelector("#dock .add-fab");
+    return b ? b.getAttribute("aria-label") : "";
+  });
+  t.check("living の＋は「ひとこと入れる」", fab === "ひとこと入れる", fab);
+  await page.click("#dock .add-fab");
+  await page.waitForTimeout(400);
+  const tagIds = await page.$$eval(".sheet .lv-quick .chip", (bs) => bs.map((b) => b.dataset.id));
+  t.check("ひとことの札は8つ（もらった〜メモ）",
+    tagIds.join(",") === "もらった,あげた,会った,近況,ほしい物,決めた,保留,メモ", tagIds.join(","));
+  await page.click('.sheet .lv-quick .chip[data-id="もらった"]');
+  await page.fill(".sheet .lv-quick .js-text", "試験のひとこと");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const got = await page.evaluate(() => ({
+    inbox: KN.store.living.list("inbox").map((x) => x.text),
+    n: (document.querySelector("#screen-living .lv-inbox .lv-n") || {}).textContent,
+    rows: [...document.querySelectorAll("#screen-living .lv-row .lv-row-text")].map((e) => e.textContent),
+    when: (document.querySelector("#screen-living .lv-row-when") || {}).textContent,
+  }));
+  t.check("入れると「札：ひとこと」の一行が受信箱へ", got.inbox.join("|") === "もらった：試験のひとこと", got.inbox.join("|"));
+  t.check("ホームに受信箱の一段（件数1・その一行・今日）",
+    got.n === "1" && got.rows.join("|") === "もらった：試験のひとこと" && got.when === "今日", JSON.stringify(got));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const undone = await page.evaluate(() => ({ n: KN.store.living.list("inbox").length, all: KN.store.living.list("inbox", { all: true }).length,
+    empty: !!document.querySelector("#screen-living .lv-sheet .empty") }));
+  t.check("「元に戻す」で受信箱から外れる（印だけ・ホームは空の絵）", undone.n === 0 && undone.all === 1 && undone.empty, JSON.stringify(undone));
+  /* 札なし・× で外す・元に戻す */
+  await page.click("#dock .add-fab");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .lv-quick .js-text", "札なしの一行");
+  await page.press(".sheet .lv-quick .js-text", "Enter");
+  await page.waitForTimeout(500);
+  const plain = await page.evaluate(() => KN.store.living.list("inbox").map((x) => x.text));
+  t.check("札なしなら書いたとおり・改行で入る", plain.join("|") === "札なしの一行", plain.join("|"));
+  await page.click("#screen-living .lv-row .lv-drop");
+  await page.waitForTimeout(400);
+  const dropped = await page.evaluate(() => KN.store.living.list("inbox").length);
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const back = await page.evaluate(() => KN.store.living.list("inbox").map((x) => x.text));
+  t.check("× で外し、「元に戻す」で戻る", dropped === 0 && back.join("|") === "札なしの一行", `${dropped} ${back.join("|")}`);
+
+  /* ---------- 画面：設定（区切り5） ---------- */
+  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "living" }]); });
+  await page.waitForTimeout(600);
+  const setRows = await page.$$eval(".set-layer:last-child .set-title", (es) => es.map((e) => e.textContent.trim()));
+  t.check("設定の living：地域・今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
+    ["地域", "今日に出す件数", "静かな時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "living を書き出す"]
+      .every((w) => setRows.some((r) => r.startsWith(w))), setRows.join("／"));
+  await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "静かな時間" }).click();
+  await page.waitForTimeout(400);
+  const quiet = await page.evaluate(() => ({ q: KN.store.living.settings().quietHours,
+    times: [...document.querySelectorAll(".set-layer:last-child .set-row.is-time .set-title")].map((e) => e.textContent) }));
+  t.check("静かな時間を入れると 22:00〜7:00 が入り、始まり・終わりの行が出る",
+    JSON.stringify(quiet.q) === '["22:00","07:00"]' && quiet.times.includes("始まり") && quiet.times.includes("終わり"), JSON.stringify(quiet));
+  await page.locator(".set-layer:last-child .set-row.is-pick", { hasText: "今日に出す件数" }).click();
+  await page.waitForTimeout(300);
+  await page.locator(".set-menu-item", { hasText: "5件" }).click();
+  await page.waitForTimeout(300);
+  const lim = await page.evaluate(() => KN.store.living.settings().todayLimit);
+  t.check("今日に出す件数を5件に", lim === 5, String(lim));
+  const [dl] = await Promise.all([page.waitForEvent("download"),
+    page.locator(".set-layer:last-child .set-row", { hasText: "living を書き出す" }).click()]);
+  const out = JSON.parse(require("fs").readFileSync(await dl.path(), "utf8"));
+  t.check("書き出しは living の JSON（受信箱・設定・消した印の一件も）",
+    /^kurashi-living-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()) && out.kind === "living"
+    && out.living.inbox.length === 2 && out.living.settings.todayLimit === 5, dl.suggestedFilename());
+
+  /* ---------- 読み直しても残る（区切り6） ---------- */
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.screens && KN.screens.living);
+  await page.evaluate(() => KN.app.showScreen("living"));
+  await page.waitForTimeout(600);
+  const kept = await page.evaluate(() => ({ inbox: KN.store.living.list("inbox").map((x) => x.text),
+    s: KN.store.living.settings(), face: KN.screens.living.face(),
+    rows: [...document.querySelectorAll("#screen-living .lv-row-text")].map((e) => e.textContent) }));
+  t.check("読み直しても受信箱と設定が残り、面はホームから",
+    kept.inbox.join("|") === "札なしの一行" && kept.rows.join("|") === "札なしの一行" && kept.s.todayLimit === 5
+    && JSON.stringify(kept.s.quietHours) === '["22:00","07:00"]' && kept.face === "home", JSON.stringify(kept));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

@@ -120,6 +120,7 @@ const ASSETS = [
   "js/google-import.js",
   "js/settings-notes.js",
   "js/settings-diet.js",
+  "js/settings-living.js",
   "js/settings-relay.js",
   "js/settings-sync.js",
   "js/settings-backup.js",

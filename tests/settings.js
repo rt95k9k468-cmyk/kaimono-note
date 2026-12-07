@@ -44,18 +44,18 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(300);
     return page.locator(top).innerText();
   };
-  const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
+  const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "living", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()));
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();
-  t.check("根っこは入口だけの一枚（十三）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
+  t.check("根っこは入口だけの一枚（十四）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
   t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・装い・文字") && rootText.includes("時間割・一日の道・見直す間隔"),
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
-    (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 13);
+    (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 14);
   /* 意7a：入口の背は 60px に揃う。端末の外の控えは値で言う（まだ）。 */
   const hs = await page.$$eval(`${top} .set-row.is-entry`, (rs) => rs.map((r) => Math.round(r.getBoundingClientRect().height)));
-  t.check("入口の背は 60px に揃う", hs.length === 13 && hs.every((h) => h === 60), hs.join());
+  t.check("入口の背は 60px に揃う", hs.length === 14 && hs.every((h) => h === 60), hs.join());
   t.check("控えの一行：まだ", (await rowOf("端末の外の控え").locator(".set-val").innerText()).trim() === "まだ");
   await into("daily");
 
