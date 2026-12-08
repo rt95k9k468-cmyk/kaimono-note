@@ -160,7 +160,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("札を押すとその面へ（席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
   /* 知識の面はシードのカードがいつもある（空にならない）。 */
-  t.check("どの面も空なら絵と「〜はありません」だけ（知識を除く）", faces.filter((f) => f.want !== "know").every((f) => /^\S+はありません$/.test(f.title)),
+  t.check("どの面も空なら絵と「〜はありません」だけ（知識・AI を除く）", faces.filter((f) => f.want !== "know" && f.want !== "ai").every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
 
   /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
@@ -1705,6 +1705,74 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     && ap.back.inbox === 0 && ap.back.holds === 0 && ap.back.due === "2099-01-10" && ap.back.done === "open", JSON.stringify(ap));
   t.check("反映：「作る」を選べば家・人が一度だけ作られて贈答・やることに結ばれ、外した行は入らない。元に戻すで消える",
     ap.afterB.h && ap.afterB.who && ap.afterB.gift && ap.afterB.sg && ap.afterB.holds === 0 && ap.gone === 0, JSON.stringify(ap));
+
+  /* ---------- Phase 8 区切り2：AI の面（ブリーフ・貼り戻し・差分・履歴） ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social;
+    KN.store.reset();
+    const h = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    L.add("people", { displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: h.id });
+    L.add("people", { displayName: "試験の母", aliases: ["おかあさん"] });
+    KN.app.showScreen("social"); KN.screens.social.toFace("ai");
+  });
+  const AI = "#screen-social .sc-ai";
+  const aiTabs = await page.$$eval(`${AI} .js-tab .chip`, (bs) => bs.map((b) => b.textContent.trim()));
+  const aiPurposes = await page.$$eval(`${AI} .js-purpose .chip`, (bs) => bs.length);
+  const aiOut0 = await page.inputValue(`${AI} .js-out`);
+  t.check("AI の面：札は ブリーフ・貼り戻し・履歴、目的は8つ、ブリーフが読めて字数が出る",
+    aiTabs.join() === "ブリーフ,貼り戻し,履歴" && aiPurposes === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）/.test(aiOut0)
+    && /字/.test(await page.textContent(`${AI} .js-note`)), aiTabs.join() + aiOut0.slice(0, 40));
+  await page.click(`${AI} .js-purpose .chip[data-id="gift"]`);
+  const gp = await page.$$eval(`${AI} .js-params input`, (is) => is.length);
+  await page.fill(`${AI} .js-params input >> nth=0`, "試験の母");
+  await page.click(`${AI} .js-level .chip[data-id="3"]`);
+  const gOut = await page.inputValue(`${AI} .js-out`);
+  t.check("AI の面：贈り物は欄が4つ、打つと本文に入り、続柄だけにすると名前が出ない",
+    gp === 4 && /目的：贈り物を選ぶ/.test(gOut) && !/試験の(母|本人)/.test(gOut.replace(/試験の母への/, "")), `${gp}\n${gOut.slice(0, 200)}`);
+  await page.click(`${AI} .js-purpose .chip[data-id="today"]`);
+  await page.click(`${AI} .js-copy`);
+  await page.waitForTimeout(300);
+  const aiRec = await page.evaluate(() => KN.store.social.list("ai").map((r) => ({ id: r.id, p: r.purpose, b: r.brief.slice(0, 13), tab: document.querySelector("#screen-social .sc-ai .js-tab .chip[aria-pressed=true]").dataset.id })));
+  t.check("AI の面：コピーすると往復が履歴の棚に1件残り（ブリーフつき）、貼り戻しの札へ移る",
+    aiRec.length === 1 && aiRec[0].p === "today" && aiRec[0].b === "【くらしノート ブリーフ】" && aiRec[0].tab === "paste", JSON.stringify(aiRec));
+  const RESP = ["今日の段取りです。", "【取り込み】", "+やること | 内容=画面の試験 | 期限=2099-02-01 | 持ち主=自分",
+    "+贈答 | 向き=あげた | 日付=2099-02-02 | 相手=未登録さん | 品=試験の品 | 行事=誕生日", "+保留 | 内容=画面の保留 | 再浮上=2099-03-01",
+    "?要確認 | 内容=人数", "+やること 区切りのない壊れた行", "【取り込み終わり】", "終わり"].join("\n");
+  await page.fill(`${AI} .js-in`, RESP);
+  await page.click(`${AI} .js-read`);
+  const aiDf = await page.evaluate(() => {
+    const q = (s) => [...document.querySelectorAll(s)];
+    return { rows: q("#screen-social .sc-ai-row").length, sum: document.querySelector("#screen-social .sc-ai-sum").textContent,
+      picks: q("#screen-social .sc-ai-pick").length, go: document.querySelector("#screen-social .js-go").textContent };
+  });
+  t.check("AI の面：読むと差分が出る（追加3・要確認1・受信箱1）、未登録の相手には選びが出て、反映の件数が見える",
+    aiDf.rows === 5 && aiDf.sum === "追加3・要確認1・受信箱1" && aiDf.picks === 1 && aiDf.go === "反映（5件）", JSON.stringify(aiDf));
+  await page.click(`${AI} .sc-ai-row:has-text("画面の保留") .sc-ai-on`);
+  await page.click(`${AI} .sc-ai-pick .chip[data-id="create"]`);
+  t.check("AI の面：1件外すと反映の件数が減る", (await page.textContent(`${AI} .js-go`)) === "反映（4件）", await page.textContent(`${AI} .js-go`));
+  await page.click(`${AI} .js-go`);
+  await page.waitForTimeout(300);
+  const aiDone = await page.evaluate(() => {
+    const L = KN.store.social, r = L.list("ai")[0];
+    return { sg: L.list("suggestions").filter((x) => x.title === "画面の試験").length, holds: L.list("holds").length,
+      gift: L.list("gifts").filter((g) => g.item === "試験の品").length, who: L.list("people").filter((p) => p.displayName === "未登録").length,
+      inbox: L.list("inbox").map((x) => x.text), rec: { resp: !!r.response, applied: (r.applied || []).length, diff: !!r.diff, text: document.querySelector("#screen-social .js-in").value } };
+  });
+  t.check("AI の面：反映すると やること・贈答・新しい人が入り、外した保留は入らず、要確認と壊れた行は受信箱へ。往復に返答と反映した行が残る",
+    aiDone.sg === 1 && aiDone.holds === 0 && aiDone.gift === 1 && aiDone.who === 1 && aiDone.inbox.length === 2 && aiDone.inbox.some((x) => /^要確認：人数/.test(x))
+    && aiDone.rec.resp && aiDone.rec.applied === 4 && aiDone.rec.diff && aiDone.rec.text === "", JSON.stringify(aiDone));
+  await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai")[0].id));
+  const aiUndone = await page.evaluate(() => { const L = KN.store.social; return { sg: L.list("suggestions").filter((x) => x.title === "画面の試験").length,
+    gift: L.list("gifts").length, who: L.list("people").filter((p) => p.displayName === "未登録").length, inbox: L.list("inbox").length, u: L.list("ai")[0].undone }; });
+  t.check("AI の面：元に戻すで入れたものが全部消え、往復は「戻した」印つきで残る", aiUndone.sg === 0 && aiUndone.gift === 0 && aiUndone.who === 0 && aiUndone.inbox === 0 && aiUndone.u === true, JSON.stringify(aiUndone));
+  await page.click(`${AI} .js-tab .chip[data-id="log"]`);
+  const lg = await page.$$eval(`${AI} .sc-row`, (rs) => rs.map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+  await page.click(`${AI} .sc-row-hit`);
+  const sheetTxt = await page.textContent(".sheet");
+  t.check("AI の面：履歴に1件（目的・戻した・日時）、押すと紙にブリーフと返答が畳んで入っている",
+    lg.length === 1 && /今日の段取り/.test(lg[0]) && /戻した/.test(lg[0]) && /送ったブリーフ/.test(sheetTxt) && /貼った返答/.test(sheetTxt), lg.join("|"));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => KN.screens.social.toFace("home"));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();

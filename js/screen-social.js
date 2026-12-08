@@ -1621,7 +1621,7 @@
     paintNav();
     const f = faceOf(face);
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
-    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : f.id === "kids" ? KN.socialKids.face() : null;
+    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : f.id === "kids" ? KN.socialKids.face() : f.id === "ai" ? KN.socialAiUi.face() : null;
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
   }

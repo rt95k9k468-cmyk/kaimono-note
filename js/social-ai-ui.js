@@ -1,0 +1,296 @@
+/* =========================================================
+   くらしノート — social の AI の面（docs/social/PLAN.md §2.8・docs/social/screen.md「AI（Phase 8）」）
+   計算は js/social-ai.js（KN.socialAi）。ここは画面だけ：ブリーフ（目的→名前の出し方→コピー）・貼り戻し（読む→差分→反映）・履歴。
+   面の中の札・打ちかけの字・読んだ結果は記録ではない（モジュールの変数。読み直すと空）。外の AI は呼ばない。
+   ========================================================= */
+(function () {
+  "use strict";
+
+  const KN = window.KN;
+  const { html, node, icon } = KN.util;
+  const L = () => KN.store.social;
+  const S = () => KN.screens.social;
+  const A = () => KN.socialAi;
+
+  const TABS = [{ id: "brief", label: "ブリーフ" }, { id: "paste", label: "貼り戻し" }, { id: "log", label: "履歴" }];
+  const LEVELS = [{ id: "1", label: "実名" }, { id: "2", label: "呼び名" }, { id: "3", label: "続柄だけ" }];
+  const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "消す"], ["check", "要確認"], ["inbox", "受信箱"]];
+
+  /* 札・打ちかけ・読んだ結果。store を書くと面が組み直されるので、組み直しても残るよう外に置く。 */
+  let tab = "brief";
+  const st = { purpose: "today", level: null, inc: new Set(), params: {}, people: new Set(), houses: new Set(), constraints: "",
+    frozen: "", cur: null, text: "", parsed: null };
+
+  const today = () => KN.util.todayKey();
+  const ctxOf = () => ({ ...S().ruleCtx(), today: today(), holds: L().list("holds"), trips: L().list("trips"), ai: L().list("ai", { all: true }) });
+  const parseCtx = () => ({ ...S().ruleCtx(), today: today(), ...A().tablesOf(L()) });
+  const when = (iso) => {
+    const d = new Date(iso);
+    return `${KN.util.formatDay(KN.util.dayKey(d))} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  const countText = (c) => COUNTS.filter(([k]) => c && c[k] > 0).map(([k, w]) => `${w}${c[k]}`).join("・");
+  const levelOf = () => st.level || String(L().settings().privacyDefault || 2);
+
+  function build() {
+    const o = { level: +levelOf(), considerations: st.inc.has("considerations"), amounts: st.inc.has("amounts"), params: st.params, constraints: st.constraints };
+    if (st.people.size) o.personIds = [...st.people];
+    if (st.houses.size) o.householdIds = [...st.houses];
+    return A().brief(st.purpose, ctxOf(), o);
+  }
+
+  /* ---------------- ブリーフ ---------------- */
+
+  function briefPart() {
+    const P = A().purposeOf(st.purpose);
+    const sec = node(html`
+      <section class="sc-part sc-ai-part" aria-label="ブリーフ">
+        <div class="js-purpose"></div>
+        <div class="sc-form js-params"></div>
+        <div class="field is-wrap"><span class="field-label">名前の出し方</span><div class="js-level"></div></div>
+        <details class="set-more sc-more">
+          <summary>範囲</summary>
+          <div class="sc-form">
+            <div class="field is-wrap"><span class="field-label">入れる</span><div class="js-inc"></div></div>
+            <div class="field is-wrap js-people-f"><span class="field-label">人</span><div class="js-people"></div></div>
+            <div class="field is-wrap js-houses-f"><span class="field-label">家</span><div class="js-houses"></div></div>
+            <label class="field"><span class="field-label">制約</span>
+              <input class="input js-cons" autocomplete="off" enterkeyhint="done"></label>
+          </div>
+        </details>
+        <button type="button" class="btn btn-primary js-copy">コピー</button>
+        <textarea class="textarea sc-ai-text js-out" readonly rows="10" aria-label="ブリーフ"></textarea>
+        <p class="sc-ai-note js-note"></p>
+      </section>
+    `);
+    const $ = (q) => sec.querySelector(q);
+    const out = $(".js-out");
+    const paintText = () => {
+      const b = st.frozen ? null : build();
+      out.value = st.frozen || b.text;
+      $(".js-note").textContent = [`${out.value.length}字`, b && b.trimmed ? `省いた${b.trimmed}件` : ""].filter(Boolean).join("・");
+    };
+    const touch = () => { st.frozen = ""; paintText(); };
+
+    KN.ui.chipRow($(".js-purpose"), A().PURPOSES.map((p) => ({ id: p.id, label: p.label })), {
+      activeId: st.purpose,
+      onPick: (id) => { st.purpose = id; st.frozen = ""; KN.motion.fire("select"); const host = sec.parentNode; if (host) host.replaceChildren(briefPart()); },
+    });
+    const pp = $(".js-params");
+    pp.hidden = !P.params.length;
+    for (const k of P.params) {
+      const f = node(html`<label class="field"><span class="field-label">${k}</span><input class="input" autocomplete="off" enterkeyhint="next"></label>`);
+      const inp = f.querySelector("input");
+      inp.value = st.params[k] || "";
+      inp.addEventListener("input", () => { st.params[k] = inp.value; touch(); });
+      pp.append(f);
+    }
+    const paintLevel = () => KN.ui.chipRow($(".js-level"), LEVELS, {
+      activeId: levelOf(), onPick: (id) => { st.level = id; KN.motion.fire("select"); paintLevel(); touch(); },
+    });
+    paintLevel();
+    S().multiChips($(".js-inc"), [{ id: "considerations", label: "配慮" }, { id: "amounts", label: "金額" }], st.inc, touch);
+    const people = L().list("people"), houses = L().list("households");
+    $(".js-people-f").hidden = !people.length;
+    $(".js-houses-f").hidden = !houses.length;
+    if (people.length) S().multiChips($(".js-people"), people.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), st.people, touch);
+    if (houses.length) S().multiChips($(".js-houses"), houses.map((h) => ({ id: h.id, label: h.name || "名前なし" })), st.houses, touch);
+    const cons = $(".js-cons");
+    cons.value = st.constraints;
+    cons.addEventListener("input", () => { st.constraints = cons.value; touch(); });
+    paintText();
+
+    $(".js-copy").addEventListener("click", async () => {
+      const b = build();
+      const ok = await KN.util.copy(b.text, { field: out });
+      if (ok) tab = "paste"; else st.frozen = b.text;
+      /* 渡した往復を残す（T-番号と呼び方の表が、貼り戻しの読みに要る）。書くと面が組み直される。 */
+      st.cur = A().remember(L(), b).id;
+      KN.motion.fire("save");
+      KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください");
+    });
+    return sec;
+  }
+
+  /* ---------------- 貼り戻し ---------------- */
+
+  /** 名前の選び（見つからない・複数）：受信箱へ／新しく作る／候補。 */
+  function choiceRow(it, r) {
+    const row = node(html`<div class="sc-ai-pick"><span class="sc-ai-who">${r.name}</span><div class="js-c"></div></div>`);
+    const opts = [{ id: "inbox", label: "受信箱へ" }];
+    if (r.status === "missing") opts.push({ id: "create", label: "新しく作る" });
+    for (const id of r.ids || []) {
+      const rec = r.kind === "household" ? L().get("households", id) : L().get("people", id);
+      opts.push({ id, label: (rec && (rec.displayName || rec.name)) || "名前なし" });
+    }
+    const paint = () => KN.ui.chipRow(row.querySelector(".js-c"), opts, {
+      activeId: it.choice[r.name] || "inbox", onPick: (id) => { it.choice[r.name] = id; KN.motion.fire("select"); paint(); },
+    });
+    paint();
+    return row;
+  }
+
+  function toggle(on, label, flip) {
+    const b = node(html`<button type="button" class="sc-ai-on" aria-pressed="${String(on)}" aria-label="${label}">${icon("check")}</button>`);
+    b.addEventListener("click", () => { const v = b.getAttribute("aria-pressed") !== "true"; b.setAttribute("aria-pressed", String(v)); KN.motion.fire("select"); flip(v); });
+    return b;
+  }
+
+  function diffPart(p, after) {
+    const box = node(html`<div class="sc-ai-diff"></div>`);
+    if (!p.found) { box.append(node(html`<p class="sc-none">取り込みはありません</p>`)); return box; }
+    const n = () => p.items.filter((i) => i.on).length + p.check.filter((c) => c.on).length + p.inbox.length;
+    const head = node(html`<p class="sc-ai-sum"></p>`);
+    const go = node(html`<button type="button" class="btn btn-primary js-go">反映</button>`);
+    const sync = () => {
+      head.textContent = [countText(p.counts), p.open ? "終わりの印なし" : ""].filter(Boolean).join("・") || "読める行はありません";
+      go.textContent = `反映（${n()}件）`;
+      go.disabled = n() === 0;
+    };
+    box.append(head);
+    if (p.items.length) {
+      const ul = node(html`<ul class="card sc-rows sc-ai-rows"></ul>`);
+      for (const it of p.items) {
+        const li = node(html`
+          <li class="sc-row sc-ai-row" data-id="${it.id}">
+            <div class="sc-ai-main"><span class="sc-row-text">${it.label}${it.show.length ? html`<span class="sc-tag">${it.show.join("・")}</span>` : ""}</span>
+              ${it.warn.length ? html`<span class="sc-ai-warn">${it.warn.join("・")}</span>` : ""}
+              <div class="sc-ai-picks"></div></div>
+          </li>
+        `);
+        const picks = li.querySelector(".sc-ai-picks");
+        for (const r of it.refs) if (r.status !== "ok") picks.append(choiceRow(it, r));
+        const paintPicks = () => { picks.hidden = !it.on || !picks.childElementCount; li.classList.toggle("is-off", !it.on); };
+        li.prepend(toggle(it.on, `${it.label}を入れる`, (v) => { it.on = v; paintPicks(); sync(); }));
+        paintPicks();
+        ul.append(li);
+      }
+      box.append(ul);
+    }
+    if (p.check.length) {
+      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="要確認"></ul>`);
+      for (const c of p.check) {
+        const li = node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">要確認：${c.text}<span class="sc-tag">${c.why}</span></span></div></li>`);
+        li.prepend(toggle(c.on, `${c.text}を受信箱へ`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
+        ul.append(li);
+      }
+      box.append(ul);
+    }
+    if (p.inbox.length) {
+      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="受信箱へ"></ul>`);
+      for (const x of p.inbox) ul.append(node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">${x.text}</span></div></li>`));
+      box.append(ul);
+    }
+    go.addEventListener("click", () => { if (go.disabled) return; reflect(p); });
+    box.append(go);
+    sync();
+    return box;
+  }
+
+  /** 反映する。往復の記録に返答・差分・反映した行を残し、5秒の「元に戻す」。書くと面が組み直される。 */
+  function reflect(p) {
+    const Lx = L(), cur = st.cur && Lx.get("ai", st.cur);
+    const rec = cur && !cur.response ? cur : A().remember(Lx, { purpose: cur ? cur.purpose : "paste", text: "", ids: {}, names: {}, level: cur ? cur.level : 2 });
+    /* 書くたびに面が組み直されるので、打ちかけは先に空にする（失敗なら戻す）。 */
+    const text = st.text;
+    st.cur = null; st.text = ""; st.parsed = null;
+    let res;
+    try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; KN.ui.toast("反映できませんでした"); return; }
+    const lines = [...p.items.filter((i) => i.on).map((i) => i.label), ...p.check.filter((c) => c.on).map((c) => `要確認：${c.text}`), ...p.inbox.map((x) => x.text)];
+    Lx.update("ai", rec.id, { response: text, diff: res.diff, counts: res.counts, applied: lines, appliedAt: new Date().toISOString(), undone: false });
+    KN.motion.fire("save");
+    KN.ui.toast("反映しました", { action: { label: "元に戻す", onClick: () => undoRec(rec.id) } });
+  }
+
+  function undoRec(id) {
+    const r = L().get("ai", id);
+    if (!r || !r.diff || r.undone) return;
+    A().undo(r.diff, L());
+    L().update("ai", id, { undone: true });
+    KN.motion.fire("save");
+  }
+
+  function pastePart() {
+    const sec = node(html`
+      <section class="sc-part sc-ai-part" aria-label="貼り戻し">
+        <textarea class="textarea sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の答え"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn btn-soft js-clear grow">消す</button>
+          <button type="button" class="btn btn-primary js-read grow">読む</button>
+        </div>
+        <div class="js-diff"></div>
+      </section>
+    `);
+    const $ = (q) => sec.querySelector(q);
+    const inp = $(".js-in"), diff = $(".js-diff");
+    inp.value = st.text;
+    const paint = () => diff.replaceChildren(...(st.parsed ? [diffPart(st.parsed)] : []));
+    inp.addEventListener("input", () => { st.text = inp.value; if (st.parsed) { st.parsed = null; paint(); } });
+    $(".js-clear").addEventListener("click", () => { inp.value = ""; st.text = ""; st.parsed = null; paint(); });
+    $(".js-read").addEventListener("click", () => { st.text = inp.value; st.parsed = A().parse(st.text, parseCtx()); KN.motion.fire("select"); paint(); });
+    paint();
+    return sec;
+  }
+
+  /* ---------------- 履歴 ---------------- */
+
+  const purposeLabel = (r) => (r.purpose === "paste" ? "貼り戻し" : A().purposeOf(r.purpose).label);
+
+  function recSheet(id) {
+    const r = L().get("ai", id);
+    if (!r) return;
+    const body = node(html`<div class="sc-form sc-ai-rec"></div>`);
+    body.append(node(html`<p class="sc-say">${when(r.createdAt)}${r.undone ? "・戻した" : ""}</p>`));
+    if (r.applied && r.applied.length) {
+      const ul = node(html`<ul class="card sc-rows"></ul>`);
+      for (const x of r.applied) ul.append(node(html`<li class="sc-row"><span class="sc-row-text">${x}</span></li>`));
+      body.append(ul);
+    }
+    const area = (label, text, copyLabel) => {
+      const d = node(html`<details class="set-more sc-more"><summary>${label}</summary><textarea class="textarea sc-ai-text" readonly rows="8"></textarea>
+        <button type="button" class="btn btn-soft js-cp">${copyLabel}</button></details>`);
+      const ta = d.querySelector("textarea");
+      ta.value = text;
+      d.querySelector(".js-cp").addEventListener("click", async () => { const ok = await KN.util.copy(text, { field: ta }); KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください"); });
+      return d;
+    };
+    if (r.brief) body.append(area("送ったブリーフ", r.brief, "コピー"));
+    if (r.response) body.append(area("貼った返答", r.response, "コピー"));
+    const last = A().history(L()).find((x) => x.diff && !x.undone);
+    if (last && last.id === r.id) {
+      const b = node(html`<button type="button" class="btn btn-soft js-undo">元に戻す</button>`);
+      b.addEventListener("click", () => { undoRec(r.id); h.close(); KN.ui.toast("戻しました"); });
+      body.append(b);
+    }
+    const h = KN.ui.sheet({ title: purposeLabel(r), content: body });
+  }
+
+  function logPart() {
+    const list = A().history(L());
+    if (!list.length) return S().emptyOf("ai");
+    const sec = node(html`<section class="sc-part sc-ai-part" aria-label="履歴"><ul class="card sc-rows"></ul></section>`);
+    for (const r of list) {
+      const li = node(html`
+        <li class="sc-row" data-id="${r.id}">
+          <button type="button" class="sc-row-hit"><span class="sc-row-text">${purposeLabel(r)}<span class="sc-tag">${r.undone ? "戻した" : countText(r.counts) || ""}</span></span>
+            <span class="sc-row-when">${when(r.createdAt)}</span></button>
+        </li>
+      `);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => recSheet(r.id));
+      sec.querySelector(".sc-rows").append(li);
+    }
+    return sec;
+  }
+
+  function face() {
+    const wrap = node(html`<div class="sc-ai"><div class="sc-lens js-tab"></div><div class="js-main"></div></div>`);
+    const main = wrap.querySelector(".js-main");
+    const paint = () => {
+      KN.ui.chipRow(wrap.querySelector(".js-tab"), TABS, { activeId: tab, onPick: (id) => { tab = id; KN.motion.fire("select"); paint(); } });
+      main.replaceChildren(tab === "brief" ? briefPart() : tab === "paste" ? pastePart() : logPart());
+    };
+    paint();
+    return wrap;
+  }
+
+  KN.socialAiUi = { face, undoRec };
+})();
