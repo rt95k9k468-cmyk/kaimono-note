@@ -109,6 +109,8 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   if (!nudge) await ctx.addInitScript(() => { try { localStorage.setItem("kn-export-nudge", "9999-12-31"); } catch (_) {} });
   /* 暦の日の一度きり（js/moment.js）も同じく止めておく。確かめる台本だけ `moment: true`。 */
   if (!moment) await ctx.addInitScript(() => { try { localStorage.setItem("kn-moment-seen", "9999-12-31"); } catch (_) {} });
+  /* 案内（js/tour.js）も見た印を付けておく。確かめる台本は印を消してから（tests/social.js）。 */
+  await ctx.addInitScript(() => { try { localStorage.setItem("kn-tour", "social"); } catch (_) {} });
   /* ＋の新しいノートは先にノートブックの小窓（2026年10月15日）。確かめる台本だけ `bookFirst: true`。 */
   if (!bookFirst) await ctx.addInitScript(() => { try { sessionStorage.setItem("kn-book-first", "off"); } catch (_) {} });
   /* ノートの本文は、ほかの台本では印の書く欄（.js-text）で打つ（見たままは 2026年10月21日から既定。js/note-live.js）。

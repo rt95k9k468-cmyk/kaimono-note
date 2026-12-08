@@ -2078,6 +2078,43 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("払い：設定でオフにすると払っても何も書かない", (await recs()) === "", await recs());
   await page.evaluate(() => KN.store.social.setSettings({ swipeAct: true }));
 
+  {
+  /* ---------- 案内（js/tour.js）：初めて開くと一度・光った所を押すとその働きのまま次へ・紙が閉じるまで待つ・無い段は飛ばす ---------- */
+  const say = () => page.evaluate(() => { const w = document.querySelector(".tour"); return w && !w.hidden ? w.querySelector(".tour-say").textContent : ""; });
+  await page.evaluate(() => { KN.store.reset(); localStorage.removeItem("kn-tour"); KN.app.showScreen("daily"); KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
+  await page.waitForTimeout(900);
+  const s1 = await say(), mk = await page.evaluate(() => localStorage.getItem("kn-tour"));
+  const gb = await page.locator('#screen-social .sc-nav [data-id="gifts"]').boundingBox();
+  await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2);
+  await page.waitForTimeout(200);
+  const blocked = await page.evaluate(() => KN.screens.social.face());
+  t.check("案内：初めて開くと「人と家はここ」・見た印は記録の外・輪の外は押せない", s1 === "人と家はここ" && mk === "social" && blocked === "home", `${s1}|${mk}|${blocked}`);
+  await page.click('#screen-social .sc-nav [data-id="people"]');
+  await page.waitForTimeout(300);
+  const s2 = await say(), f2 = await page.evaluate(() => KN.screens.social.face());
+  await page.click("#screen-social .sc-start");
+  await page.waitForTimeout(500);
+  const hid = (await say()) === "" && (await page.evaluate(() => KN.ui.sheetsOpen())) === 1;
+  await page.fill('.sheet .sc-who[data-role="self"] .js-n', "試験の自分");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(900);
+  const s3 = await say();
+  t.check("案内：光った札を押すと面が替わって次へ・紙のあいだは隠れ、閉じたら次（家族を入れたので＋）",
+    s2 === "まず家族を一枚で" && f2 === "people" && hid && s3 === "親戚・友だちは＋から", `${s2}|${f2}|${hid}|${s3}`);
+  const steps = [];
+  for (let i = 0; i < 5; i++) { steps.push(await say()); await page.click(".tour .js-next"); await page.waitForTimeout(250); }
+  t.check("案内：次へで 家・贈答・ひとこと・その他 と進み、終わると消える",
+    steps.slice(1).join("|") === "実家・親戚の家は「家」|もらった・あげたは贈答|思いついたらここに一言|子ども・記念日・出来事はここ"
+    && !(await page.evaluate(() => KN.tour.on())), steps.join("|"));
+  await page.evaluate(() => { KN.screens.social.toFace("more"); });
+  await page.click("#screen-social .js-tour");
+  await page.waitForTimeout(300);
+  const again = await say();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(100);
+  t.check("案内：その他の「使い方」でもう一度・Escape でやめる", again === "人と家はここ" && !(await page.evaluate(() => KN.tour.on() || !!document.querySelector(".tour"))), again);
+  }
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

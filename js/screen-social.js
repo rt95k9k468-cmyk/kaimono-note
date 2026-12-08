@@ -82,7 +82,19 @@
       }
       w.append(sec);
     }
+    const b = node(html`<section class="sc-part"><ul class="card sc-rows"><li class="sc-row"><button type="button" class="sc-row-hit js-tour">${icon("route")}<span class="sc-row-text">使い方</span>${icon("chevron")}</button></li></ul></section>`);
+    b.querySelector(".js-tour").addEventListener("click", tour);
+    w.append(b);
     return w;
+  }
+
+  /* 案内（js/tour.js。docs/social/screen.md「案内」）：どこに何を入れるか。初めて開いたとき一度と、その他の「使い方」。 */
+  const at = (s) => () => document.querySelector(s), ppl = () => toFace("people");
+  function tour() {
+    KN.tour.start("social", [["#screen-social .sc-nav [data-id=people]", "人と家はここ"], [".sc-start", "まず家族を一枚で", ppl],
+      [".sc-people .js-add", "親戚・友だちは＋から", ppl], ['.sc-people [data-id="houses"]', "実家・親戚の家は「家」", ppl],
+      ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈答"], ["#dock .js-new", "思いついたらここに一言"],
+      ["#screen-social .sc-nav [data-id=more]", "子ども・記念日・出来事はここ"]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
   /** 頁の頭：戻る（‹）と題。 */
@@ -1619,8 +1631,9 @@
     if (f.up) sheet.append(pageHead(f.id === "person" ? { ...f, up: from, label: (L().get("people", pid) || {}).displayName || "" } : f));
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
+    if (!KN.tour.seen("social") && KN.app.activeScreen() === "social") setTimeout(() => KN.tour.seen("social") || KN.app.activeScreen() !== "social" || tour(), KN.motion.ms("--m-face"));
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, multiChips, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, outlookPart };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, outlookPart };
 })();

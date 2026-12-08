@@ -705,6 +705,23 @@ button, [role="tab"] {
 }
 .sheet-backdrop.is-open { opacity: 1; }
 
+/* 案内（js/tour.js）。幕は輪の影、指は輪の外の四枚が受ける（輪の中は下の働きのまま）。 */
+.tour { position: fixed; inset: 0; z-index: var(--z-tour); pointer-events: none; }
+.tour-block, .tour-ring, .tour-bub { position: fixed; left: 0; top: 0; }
+.tour-block { pointer-events: auto; }
+.tour-ring {
+  border-radius: var(--r-md);
+  box-shadow: 0 0 0 3px var(--c-primary), 0 0 0 100vmax rgba(30, 20, 10, .46);
+  transition: transform var(--m-nav) var(--ease);
+}
+.tour-bub {
+  pointer-events: auto; width: min(300px, calc(100vw - 24px)); padding: var(--sp-4);
+  background: var(--c-surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--c-border), var(--shadow-2);
+  transition: transform var(--m-nav) var(--ease);
+}
+.tour-say { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.tour-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+
 /* Horizontal centring lives in `transform` only — adding the standalone
    `translate` property as well would shift the sheet twice. */
 /* 指の端末では、開いた紙・小窓そのものがカーソルを持つ（ui.js。読み上げの入口）。紙ごとの輪は出さない。 */

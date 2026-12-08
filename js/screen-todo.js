@@ -1995,21 +1995,8 @@
   }
 
   /* ---------------- when, as a set of shelves ----------------
-
-     Not six buckets any more but a calendar laid out downwards, the way the
-     Reminders app does it: 今日 split into 朝・午後・夜, then tomorrow, the day
-     after, the days of the coming week one by one, then whole weeks, then whole
-     months, then 「いつか」.
-
-     They are drawn even when empty, as thin labelled lines. That is the whole
-     point of them: an empty shelf is a place to put something, and rescheduling
-     is meant to be picking a row up and dropping it two lines down rather than
-     opening a sheet and reading a date field. A slot you cannot see is a slot
-     you cannot aim at.
-
-     The colour runs from the red of today out to the blue of things far off,
-     and grey for what has no day at all — near is hot, far is cool, undecided
-     is neither. */
+     下へ並べた暦（今日・明日…一週・週・月・いつか）。空でも細い線で出す（置く先が見えないと運べない）。
+     色は近い＝赤 → 遠い＝青、日なし＝灰。 */
 
   /* 今日の色を、いまの基調色に合わせます（`--c-primary-fill`）。時間割の
      丸と背骨がこの色で塗られるので、ここが基調とずれていると、今日の
@@ -2031,11 +2018,6 @@
     /* 日の過ぎたまだのやること。書き換えずに元の日のまま居る（決めごと1）。赤くしない。 */
     out.push({ id: "late", label: "前の日から", color: NONE_COLOR, late: true, drop: null });
 
-    // 今日 — the panel, and the three parts of the day inside it.
-    /* Dropping onto one of these is a statement about the time of day, so it
-       clears any clock time as well — otherwise 19:30 carried up to 朝 would
-       file itself straight back under 夜 and the drop would look ignored.
-       Dropping onto a *day* leaves the time alone: only the day changed. */
     /* 今日は一枚。毎朝と毎晩は、かつてそれぞれ見出しを持っていましたが、
        やめました——ほかの日はどれも見出しが一つで、今日だけ三つあるのは、
        同じ「一日」を別の作りで描いていることになります。毎朝と毎晩は
@@ -4457,10 +4439,7 @@
       done.get(t.due).push(t);
     });
 
-    /* Tapping a date goes to that date's shelf. Otherwise the month is a
-       picture of somewhere you cannot get to — 8月17日 is visible up here
-       and four screens down there, with nothing joining them. */
-    /* 押した日には、その場で輪を移します。棚まで運んでから followScroll に
+    /* 押した日はその日の棚へ。押した日には、その場で輪を移します。棚まで運んでから followScroll に
        数え直させると、その日に棚が無ければ（やることの無い日は棚が出ない）
        輪はどこにも移らず、押しても何も起きないように見えます。
        押した日を見ている——それがいちばん確かなことなので、先に言います。 */
@@ -6985,14 +6964,7 @@
   }
 
   /* ---------------- picking one up ----------------
-
-     Within a group a drag reorders, exactly as it does on the shopping list.
-     Across a divider it reschedules: the groups *are* the days, so carrying a
-     row from 今日 down into 「8月14日 金」 is the plainest way of saying so —
-     no sheet, no date field, one gesture.
-
-     The group under the finger lights up while it is being carried, because a
-     drop that silently changes a date is a drop that has to be visibly aimed. */
+     群の中で運ぶと並べ替え、仕切りを越すと日を替える（群が日）。運ぶあいだ指の下の群を灯す（日の変わる先を見せる）。 */
   function wireReorder(box, g) {
     KN.reorder.attach(box, {
       item: ".item-wrap",
