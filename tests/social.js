@@ -1369,6 +1369,57 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(200);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 6 区切り5：まわりの人（先生・友だち・その保護者・クラス替え） ---------- */
+  const cp = await page.evaluate(() => {
+    const K = KN.socialKids;
+    const P = (id, kind, extra) => ({ id, displayName: id, circles: [{ childId: "k1", kind, ...extra }, { childId: "k2", kind: "friend" }] });
+    const people = [P("せんせい", "teacher", { cls: "A組" }), P("ともだち", "friend"), P("ほごしゃ", "guardian", { of: "ともだち" }),
+      P("まえの", "friend", { until: "2026-04-01" }), { id: "よそ", displayName: "よそ", circles: [{ childId: "k2", kind: "teacher" }] }, { id: "消", deletedAt: "2026-01-01", circles: [{ childId: "k1", kind: "friend" }] }];
+    const c = K.circleOf(people, "k1"), ch = K.classChange(people, "k1", "2026-12-08");
+    return { now: c.now.map((x) => x.p.id).join(), past: c.past.map((x) => x.p.id).join(), ch: ch.map((x) => [x.id, x.circles.map((q) => q.childId + (q.until || "")).join()]) };
+  });
+  t.check("まわりの人：その子の分だけ（先生→友だち→保護者。前のクラスは分け、他の子・消した人は外れる）。クラス替えは先生だけ",
+    cp.now === "せんせい,ともだち,ほごしゃ" && cp.past === "まえの" && JSON.stringify(cp.ch) === JSON.stringify([["せんせい", "k12026-12-08,k2"]]), JSON.stringify(cp));
+  await page.evaluate(() => KN.screens.social.toFace("kids"));
+  await page.waitForTimeout(400);
+  const addCircle = async (name, kind, cls) => {
+    await page.click("#screen-social .sc-circle .js-add-circle");
+    await page.waitForTimeout(350);
+    await page.fill(".sc-circle-form .js-name", name);
+    await page.click(`.sc-circle-form .js-kind .chip[data-id="${kind}"]`);
+    if (cls) await page.fill(".sc-circle-form .js-cls", cls);
+    return page;
+  };
+  await addCircle("架空の先生", "teacher", "ひまわり組");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(450);
+  await addCircle("架空の友だち", "friend", "ひまわり組");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(450);
+  await addCircle("架空の保護者", "guardian");
+  await page.click('.sc-circle-form .js-of .chip:has-text("架空の友だち")');
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(450);
+  const cr = await page.evaluate(() => {
+    const L = KN.store.social, kid = L.list("people").find((p) => (p.roles || []).includes("child"));
+    const by = (n) => L.list("people").find((p) => p.displayName === n);
+    return { t: by("架空の先生"), f: by("架空の友だち"), g: by("架空の保護者"), kidId: kid.id, kids: KN.socialKids.kidsOf(L.list("people")).length,
+      rows: [...document.querySelectorAll("#screen-social .sc-circle .sc-circle-rows .sc-row")].map((r) => r.dataset.kind + ":" + r.textContent.replace(/\s+/g, "")),
+      change: !!document.querySelector("#screen-social .sc-circle .js-class-change") };
+  });
+  t.check("まわりの人を足す：先生・友だち（役つき）・保護者（誰の）が人の欄 circles に。子の一覧には混ざらない。段に 先生→友だち→保護者",
+    cr.t.roles.join() === "teacher" && cr.t.circles[0].childId === cr.kidId && cr.t.circles[0].cls === "ひまわり組" && cr.f.roles.join() === "friend"
+    && cr.g.roles.length === 0 && cr.g.circles[0].of === cr.f.id && cr.kids === 1
+    && cr.rows.join() === "teacher:先生架空の先生ひまわり組,friend:友だち架空の友だちひまわり組,guardian:保護者架空の保護者架空の友だちの保護者" && cr.change, JSON.stringify(cr));
+  await page.click("#screen-social .sc-circle .js-class-change");
+  await page.waitForTimeout(450);
+  const cj = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#screen-social .sc-circle .sc-circle-rows .sc-row")].map((r) => r.dataset.kind),
+    past: [...document.querySelectorAll("#screen-social .sc-circle-past .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")),
+    until: KN.store.social.list("people").find((p) => p.displayName === "架空の先生").circles[0].until, change: !!document.querySelector("#screen-social .sc-circle .js-class-change") }));
+  t.check("クラス替え：先生が「前のクラス」へ（畳み）。友だち・保護者はそのまま。先生がいなければ押せない",
+    cj.rows.join() === "friend,guardian" && cj.past.length === 1 && /架空の先生/.test(cj.past[0]) && /^\d{4}-\d{2}-\d{2}$/.test(cj.until) && !cj.change, JSON.stringify(cj));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

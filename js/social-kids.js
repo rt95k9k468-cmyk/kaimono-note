@@ -147,6 +147,28 @@
     return pb.steps.map(([n, text, owner]) => ({ date: V().addDays(eventDate, n), text, owner })).sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  /* ---------------- まわりの人（先生・友だち・その保護者。人の欄 circles に子ごとの一件。新しい棚は作らない） ----------------
+     circles の一件：{ childId, kind: teacher|friend|guardian, cls（クラス・組の名）, of（保護者のとき、どの友だちの人の id）, until（前のクラスになった日） }。
+     先生・友だちには役 teacher・friend も付ける（人と家の面で探せる）。保護者は役なし。子（child）にはしない＝子の一覧に混ざらない。 */
+  const CIRCLE_KINDS = [{ id: "teacher", label: "先生" }, { id: "friend", label: "友だち" }, { id: "guardian", label: "保護者" }];
+  const circleKind = (id) => (CIRCLE_KINDS.find((c) => c.id === id) || CIRCLE_KINDS[1]).label;
+  const circleOne = (p, kidId) => (Array.isArray(p && p.circles) ? p.circles : []).find((c) => c && c.childId === kidId) || null;
+
+  /** その子のまわりの人：{ now, past }（それぞれ { p, c } の並び。先生→友だち→保護者、ふりがな→名前の順）。 */
+  function circleOf(people, kidId) {
+    const rank = { teacher: 0, friend: 1, guardian: 2 };
+    const all = (people || []).filter((p) => p && !p.deletedAt).map((p) => ({ p, c: circleOne(p, kidId) })).filter((x) => x.c)
+      .sort((a, b) => (rank[a.c.kind] ?? 3) - (rank[b.c.kind] ?? 3)
+        || String(a.p.kana || a.p.displayName || "").localeCompare(String(b.p.kana || b.p.displayName || ""), "ja"));
+    return { now: all.filter((x) => !x.c.until), past: all.filter((x) => x.c.until) };
+  }
+  /** クラス替え：いまの先生を前のクラスに（友だち・保護者はそのまま）。{ id, circles }の並び（書き換える circles は新しい配列）。 */
+  function classChange(people, kidId, today) {
+    return circleOf(people, kidId).now.filter((x) => x.c.kind === "teacher").map(({ p }) => ({
+      id: p.id, was: p.circles, circles: p.circles.map((c) => (c && c.childId === kidId ? { ...c, until: today } : c)),
+    }));
+  }
+
   /* ---------------- ことばの記録（棚 words。PLAN.md §4 WordLog） ---------------- */
 
   const WORD_KINDS = [
@@ -339,6 +361,87 @@
     return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
   }
 
+  /** まわりの人の段：先生・友だち・保護者（クラスの名と、保護者は誰の）。「クラス替え」でいまの先生を前のクラスへ。前のクラスは畳む。 */
+  function circlePart(k) {
+    const today = KN.util.todayKey(), people = L().list("people"), { now, past } = circleOf(people, k.id);
+    const name = new Map(people.map((p) => [p.id, p.displayName]));
+    const sec = node(html`
+      <section class="sc-part sc-circle" aria-label="まわりの人">
+        <h2 class="sc-h"><span>まわりの人</span>
+          ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}
+          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-circle">${KN.util.icon("plus")}<span>足す</span></button></h2>
+      </section>
+    `);
+    sec.querySelector(".js-add-circle").addEventListener("click", () => circleSheet(k, null));
+    const cc = sec.querySelector(".js-class-change");
+    if (cc) cc.addEventListener("click", () => {
+      const ch = classChange(people, k.id, today);
+      for (const x of ch) L().update("people", x.id, { circles: x.circles });
+      KN.motion.fire("save");
+      KN.ui.toast("先生を前のクラスにしました", { action: { label: "元に戻す", onClick: () => ch.forEach((x) => L().update("people", x.id, { circles: x.was })) } });
+    });
+    const row = ({ p, c }) => {
+      const tag = c.kind === "guardian" ? (c.of && name.get(c.of) ? `${name.get(c.of)}の保護者` : "") : c.cls || "";
+      const li = node(html`
+        <li class="sc-row" data-id="${p.id}" data-kind="${c.kind}">
+          <button type="button" class="sc-row-hit"><span class="sc-row-when">${circleKind(c.kind)}</span>
+            <span class="sc-row-text">${p.displayName || "名前なし"}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span></button>
+        </li>`);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => circleSheet(k, p));
+      return li;
+    };
+    if (now.length) {
+      const ul = node(html`<ul class="card sc-rows sc-circle-rows"></ul>`);
+      now.forEach((x) => ul.append(row(x)));
+      sec.append(ul);
+    }
+    if (past.length) {
+      const more = node(html`<details class="set-more sc-more sc-circle-past"><summary>${`前のクラス ${past.length}人`}</summary><ul class="card sc-rows"></ul></details>`);
+      past.forEach((x) => more.querySelector("ul").append(row(x)));
+      sec.append(more);
+    }
+    return sec;
+  }
+
+  /** まわりの人の紙：名前・種類・クラス・（保護者は 誰の）・（直すときは 前のクラス）。足す・直す・消す（⋯）・元に戻すは formSheet。 */
+  function circleSheet(k, p) {
+    const was = circleOne(p, k.id);
+    let kind = (was && was.kind) || "teacher", of = (was && was.of) || null, past = !!(was && was.until);
+    const friends = circleOf(L().list("people"), k.id);
+    const pals = [...friends.now, ...friends.past].filter((x) => x.c.kind === "friend" && (!p || x.p.id !== p.id));
+    const body = node(html`
+      <div class="sc-form sc-circle-form">
+        <label class="field"><span class="field-label">名前</span>
+          <input class="input js-name" value="${(p && p.displayName) || ""}" autocomplete="off" enterkeyhint="next"></label>
+        <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
+        <label class="field js-cls-f"><span class="field-label">クラス</span>
+          <input class="input js-cls" value="${(was && was.cls) || ""}" autocomplete="off" enterkeyhint="done"></label>
+        <div class="field is-wrap js-of-f"><span class="field-label">誰の</span><div class="js-of"></div></div>
+        ${was ? html`<div class="field is-wrap"><span class="field-label">前のクラス</span><div class="js-past"></div></div>` : ""}
+      </div>
+    `);
+    const $ = (q) => body.querySelector(q);
+    const paint = () => {
+      KN.ui.chipRow($(".js-kind"), CIRCLE_KINDS, { activeId: kind, onPick: (id) => { kind = id; KN.motion.fire("select"); paint(); } });
+      $(".js-cls-f").hidden = kind === "guardian";
+      $(".js-of-f").hidden = kind !== "guardian" || !pals.length;
+      if (!$(".js-of-f").hidden) KN.ui.chipRow($(".js-of"), pals.map((x) => ({ id: x.p.id, label: x.p.displayName })), { activeId: of, onPick: (id) => { of = of === id ? null : id; KN.motion.fire("select"); paint(); } });
+      const pe = $(".js-past");
+      if (pe) KN.ui.chipRow(pe, [{ id: "no", label: "いま" }, { id: "yes", label: "前のクラス" }], { activeId: past ? "yes" : "no", onPick: (id) => { past = id === "yes"; KN.motion.fire("select"); paint(); } });
+    };
+    paint();
+    const read = () => {
+      const name = $(".js-name").value.trim();
+      if (!name) { $(".js-name").focus(); return null; }
+      const one = { childId: k.id, kind, ...(kind !== "guardian" && $(".js-cls").value.trim() ? { cls: $(".js-cls").value.trim() } : {}),
+        ...(kind === "guardian" && of ? { of } : {}), ...(past ? { until: (was && was.until) || KN.util.todayKey() } : {}) };
+      const keep = ((p && p.roles) || []).filter((r) => r !== "teacher" && r !== "friend");
+      return { displayName: name, roles: kind === "guardian" ? keep : [...keep, kind],
+        circles: [...((p && Array.isArray(p.circles) ? p.circles : []).filter((c) => !(c && c.childId === k.id))), one] };
+    };
+    return S().formSheet({ kind: "people", id: p ? p.id : null, title: `${k.displayName || "子ども"}のまわりの人`, body, read, first: $(".js-name") });
+  }
+
   /** 子どもの面。子がいなければ空の絵と「子どもを入れる」。 */
   function face() {
     const kids = kidsOf(L().list("people"));
@@ -423,7 +526,7 @@
       }
       parts.push(sec);
     }
-    parts.push(wordsPart(k), giftPart(k), wishPart(k));
+    parts.push(circlePart(k), wordsPart(k), giftPart(k), wishPart(k));
     return parts;
   }
 
@@ -631,5 +734,5 @@
   }
 
 
-  KN.socialKids = { timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();
