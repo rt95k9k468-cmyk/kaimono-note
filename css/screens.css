@@ -7552,6 +7552,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   #screen-social .sc-col .sc-row-hit { flex: 1 1 100%; }
   #screen-social .sc-col .sc-row .sc-step { margin: 0 var(--sp-3) var(--sp-2) auto; }
 }
+#screen-social .sc-check-form { margin: var(--sp-3) var(--sp-4) 0; }
+#screen-social .sc-go { display: block; margin: var(--sp-4) var(--sp-4) var(--sp-5); width: calc(100% - 2 * var(--sp-4)); }
 .sc-form .set-more { margin: 0; }
 .sc-form .sc-recv:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-3); }
 .sc-form .sc-hint { margin: 0; font-size: var(--fs-sub); color: var(--c-text-2); }

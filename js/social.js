@@ -557,8 +557,96 @@
   /** 段ごとの期限（未お礼はお礼の期限、お返しの段はお返しの期限）。無ければ null。 */
   const dueOf = (g) => (stageOf(g) === "thanks" ? g.thanksDue : stageOf(g) === "done" ? null : g.returnDue) || null;
 
+  /* ---------------- 贈る前チェック・相場表（PLAN.md §2.4） ---------------- */
+
+  /* 贈るときの のし・表書き・水引（一般的な目安。地域・宗派で違う）。 */
+  const NOSHI_GIVE = {
+    "出産": "御出産祝・紅白蝶結び", "結婚": "御結婚祝・紅白結び切り", "入園入学": "御入園祝・御入学祝・紅白蝶結び",
+    "卒業": "御卒業祝・紅白蝶結び", "就職": "御就職祝・紅白蝶結び", "新築": "御新築祝・紅白蝶結び", "見舞い": "御見舞・紅白結び切り（白封筒も）",
+    "快気": "快気祝・紅白結び切り", "香典": "御霊前・御仏前（宗派で異なる）・黒白結び切り", "法事": "御供・黒白結び切り",
+    "お中元": "御中元・紅白蝶結び", "お歳暮": "御歳暮・紅白蝶結び", "お年玉": "お年玉（ぽち袋）", "初誕生": "祝 初誕生・紅白蝶結び",
+    "七五三": "祝 七五三・紅白蝶結び", "節句": "祝 初節句・紅白蝶結び", "長寿": "祝 還暦・古希など・紅白蝶結び",
+    "敬老の日": "祝 敬老・紅白蝶結び（のしなしも）", "母の日": "のしなし（感謝のカード）", "父の日": "のしなし（感謝のカード）",
+    "お土産": "のしなし", "誕生日": "のしなし", "クリスマス": "のしなし",
+  };
+  /* 相場表は ならわし（customs）の棚に「相場／行事／関係」の鍵で入れる（棚を増やさない）。 */
+  const RATE_PREFIX = "相場／";
+  const rateKey = (occasion, rel) => `${RATE_PREFIX}${occasion}／${rel}`;
+  /** 相場表の一覧：[{ id, occasion, rel, amount }]。同じ鍵が二つあれば新しいほう。 */
+  function ratesOf(customs) {
+    const m = new Map();
+    for (const c of customs || []) {
+      if (!c || c.deletedAt || typeof c.key !== "string" || !c.key.startsWith(RATE_PREFIX)) continue;
+      const [occasion, ...r] = c.key.slice(RATE_PREFIX.length).split("／");
+      const amount = parseInt(String(c.value).replace(/\D/g, ""), 10);
+      if (!occasion || !r.length || !Number.isFinite(amount)) continue;
+      const k = c.key, was = m.get(k);
+      if (!was || String(c.updatedAt) > String(was.updatedAt)) m.set(k, { id: c.id, occasion, rel: r.join("／"), amount, updatedAt: c.updatedAt });
+    }
+    return [...m.values()];
+  }
+
+  /** 相手の関係の字：学齢（未就学・小学生…）＋自分から見た呼び方（「小学生の甥」「母」）。 */
+  function relationOf(p, ctx) {
+    const people = ctx.people || [], G = ctx.G || graph(people), self = G.self;
+    const k = self && self.id !== p.id ? kin(people, self.id, p.id, G) : "";
+    const sc = schoolText(p, ctx.today), age = ageOn(p.birthDate, ctx.today);
+    const band = /^小/.test(sc) ? "小学生" : /^中/.test(sc) ? "中学生" : /^高/.test(sc) ? "高校生"
+      : (sc || (age != null && age < 6)) ? "未就学" : "";
+    return k ? (band ? `${band}の${k}` : k) : band || "その他";
+  }
+
+  /** 実績：あげた贈答（金額あり）を 行事×関係 で。{ "行事／関係": [金額…新しい順] }。 */
+  function actualsOf(gifts, ctx) {
+    const byId = new Map((ctx.people || []).map((p) => [p.id, p]));
+    const out = {};
+    for (const g of [...(gifts || [])].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))) {
+      if (g.deletedAt || g.direction !== "given" || typeof g.amount !== "number") continue;
+      const p = byId.get((g.personIds || [])[0]);
+      if (!p) continue;
+      (out[`${g.occasion}／${relationOf(p, ctx)}`] = out[`${g.occasion}／${relationOf(p, ctx)}`] || []).push(g.amount);
+    }
+    return out;
+  }
+
+  /** 贈る前の確認。in = { personId, occasion, item, arrive, days }、ctx = { people, households, gifts, customs, today }。 */
+  function checkOf(inp, ctx) {
+    const people = (ctx.people || []).filter((p) => !p.deletedAt), G = graph(people);
+    const p = people.find((x) => x.id === inp.personId) || null;
+    const hid = (p && p.householdId) || inp.householdId || null;
+    const house = (ctx.households || []).find((h) => h.id === hid) || null;
+    const members = hid ? people.filter((x) => x.householdId === hid) : p ? [p] : [];
+    const ids = new Set(members.map((x) => x.id));
+    const past = (ctx.gifts || []).filter((g) => !g.deletedAt && ((g.personIds || []).some((i) => ids.has(i)) || (hid && g.householdId === hid)))
+      .sort((a, b) => String(b.date || b.createdAt).localeCompare(String(a.date || a.createdAt)));
+    const want = fk(inp.item || "").replace(/\s+/g, "");
+    const dupes = want.length >= 2 ? past.filter((g) => {
+      const x = fk(g.item || "").replace(/\s+/g, "");
+      return g.direction !== "idea" && x && (x.includes(want) || want.includes(x));
+    }) : [];
+    const given = past.filter((g) => g.direction === "given" && typeof g.amount === "number");
+    const last = (inp.occasion && given.find((g) => g.occasion === inp.occasion)) || given[0] || null;
+    const cctx = { people, G, today: ctx.today };
+    const rel = p ? relationOf(p, cctx) : "";
+    const rates = ratesOf(ctx.customs);
+    const rate = inp.occasion && rel ? (rates.find((r) => r.occasion === inp.occasion && r.rel === rel)
+      || rates.find((r) => r.occasion === inp.occasion && r.rel === rel.replace(/^.*の/, ""))) || null : null;
+    const customs = [...((house && house.customs) || []), ...(ctx.customs || []).filter((c) => !c.deletedAt && !String(c.key).startsWith(RATE_PREFIX)
+      && (c.scope === "global" || (hid && c.householdId === hid)))].filter((c) => c && c.key);
+    const days = Number.isFinite(inp.days) ? inp.days : 3;
+    const arrive = parts(inp.arrive) ? inp.arrive : null;
+    return {
+      person: p, house, rel, members: members.map((x) => ({ id: x.id, name: x.displayName, age: ageText(x, ctx.today) })),
+      past, dupes, last: last && { amount: last.amount, date: last.date, occasion: last.occasion, item: last.item }, rate,
+      likes: (p && p.likes) || [], dislikes: (p && p.dislikes) || [], considerations: (p && p.considerations) || [],
+      wishes: ((p && p.wishes) || []).filter((w) => w && w.text && !w.done), customs,
+      noshi: (inp.occasion && NOSHI_GIVE[inp.occasion]) || "",
+      order: arrive ? { arrive, days, date: addDays(arrive, -days) } : null,
+    };
+  }
+
   KN.social = {
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };
