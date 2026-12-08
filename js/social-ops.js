@@ -122,7 +122,7 @@
       }
       return li;
     })) : null);
-    const out = S().outlookPart(), hold = KN.socialTies.holdPart();
+    const out = S().soonPart(), hold = KN.socialTies.holdPart();
     step(3, "4週間先まで", out ? out.querySelectorAll(".sc-row-hit").length : 0, ...take(out));
     step(4, "保留", hold ? hold.querySelectorAll(".sc-row").length : 0, ...take(hold));
     const ag = L().list("agenda").sort((a, b) => newest(b, a));
