@@ -1110,30 +1110,39 @@
     return /^\d+$/.test(t) ? +t : undefined;
   }
 
-  /** 贈答の一行：品・相手・行事・金額・日。押すと紙。 */
+  /** 贈答の一行：品・日／相手・行事・金額・段の印。もらったは右に次の段（お礼した ほか。元に戻す可）。押すと紙。 */
   function giftRow(g, ctx) {
-    const who = (g.personIds || []).map((i) => ctx.nameOf.get(i)).filter(Boolean);
-    if (!who.length && g.householdId && ctx.houseOf.get(g.householdId)) who.push(ctx.houseOf.get(g.householdId));
-    const tag = [ctx.dir ? "" : dirLabel(g.direction), who.join("・"), g.occasion, yen(g.amount)].filter(Boolean).join("・");
-    const when = g.date ? KN.util.formatDay(g.date) : "";
+    const V = KN.social, who = (g.personIds || []).map((i) => ctx.nameOf.get(i)).filter(Boolean), st = V.stageOf(g), nx = st && V.nextStep(g);
+    if (!who.length && ctx.houseOf.get(g.householdId)) who.push(ctx.houseOf.get(g.householdId));
+    if (ctx.all) who.unshift(dirLabel(g.direction));
     const li = node(html`
-      <li class="sc-row" data-id="${g.id}">
+      <li class="sc-row sc-gift" data-id="${g.id}">
         <button type="button" class="sc-row-hit">
-          <span class="sc-row-text">${g.item}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
-          ${when ? html`<span class="sc-row-when">${when}</span>` : ""}
+          <span class="sc-row-text">${g.item || g.occasion}</span>
+          <span class="sc-row-when">${g.date ? KN.util.formatDay(g.date) : ""}</span>
+          <span class="sc-tag">${[...who, g.occasion, yen(g.amount)].filter(Boolean).join("・")}</span>
+          ${st ? html`<span class="sc-kind" data-k="${st}">${stageLabel(st)}</span>` : ""}
         </button>
+        ${nx ? html`<button type="button" class="btn btn-soft btn-sm sc-step">${nx.label}</button>` : ""}
       </li>
     `);
     li.querySelector(".sc-row-hit").addEventListener("click", () => giftSheet(g.id));
+    if (nx) li.querySelector(".sc-step").addEventListener("click", () => {
+      const back = undoPatch(g, nx.patch);
+      L().update("gifts", g.id, nx.patch);
+      KN.motion.fire("save");
+      KN.ui.toast(`${stageLabel(V.stageOf({ ...g, ...nx.patch }))}にしました`, { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, back) } });
+    });
     return li;
   }
 
-  /* 贈答の面：一覧｜ボード。見方は記録ではない（読み直すと一覧）。 */
-  let gmode = "list", gstage = null;
+  /* もらったの段（お礼・お返し）の札。記録ではない。 */
+  let gstage = null;
   const stageLabel = (id) => (KN.social.STAGES.find((x) => x.id === id) || { label: "" }).label;
 
+  /** 贈答の面：向き（すべて｜もらった｜あげた｜予定｜アイデア）、もらったは段の札（件数つき・もう一度で外れる。段の順・期限の近い順）、畳んだ絞り込みと＋、一覧。 */
   function giftFace() {
-    const G = L().list("gifts"), P = L().list("people"), H = L().list("households");
+    const G = L().list("gifts"), P = L().list("people"), H = L().list("households"), V = KN.social;
     if (!G.length) {
       const e = emptyOf(faceOf("gifts"));
       const b = node(html`<button type="button" class="btn btn-primary sc-start">贈答を追加</button>`);
@@ -1141,71 +1150,55 @@
       e.append(b);
       return e;
     }
-    const wrap = node(html`<div class="sc-gifts"></div>`);
-    wrap.append(segOf([["list", "一覧"], ["board", "お礼・お返し"]], gmode, (v) => { gmode = v; render(); }), gmode === "board" ? boardPart(G, P, H) : giftList(G, P, H));
+    const nameOf = new Map(P.map((p) => [p.id, p.displayName])), houseOf = new Map(H.map((h) => [h.id, h.name])), order = V.STAGES.map((x) => x.id);
+    const wrap = node(html`
+      <div class="sc-gifts">
+        <div class="js-stage"></div>
+        <div class="sc-tools">
+          <details class="set-more sc-more sc-filter"><summary>絞り込み</summary></details>
+          <button type="button" class="btn btn-soft js-add">${icon("plus")}<span>贈答</span></button>
+        </div>
+        <section class="sc-part js-list"></section>
+      </div>
+    `);
+    const $ = (q) => wrap.querySelector(q);
+    wrap.prepend(segOf([["all", "すべて"], ...V.DIRECTIONS.map((d) => [d.id, d.label])], gf.dir || "all", (v) => { gf.dir = v === "all" ? null : v; gstage = null; render(); }));
+    const paint = () => {
+      const all = V.filterGifts(G, gf, P), n = (id) => all.filter((g) => V.stageOf(g) === id).length;
+      if (gstage && !n(gstage)) gstage = null;
+      if (gf.dir === "received") pickChips($(".js-stage"), V.STAGES.map((x) => ({ ...x, count: n(x.id) })).filter((x) => x.count), () => gstage, (v) => { gstage = v; paint(); });
+      const list = all.filter((g) => !gstage || V.stageOf(g) === gstage);
+      if (gf.dir === "received") list.sort((a, b) => order.indexOf(V.stageOf(a)) - order.indexOf(V.stageOf(b)) || String(V.dueOf(a) || "9").localeCompare(String(V.dueOf(b) || "9")));
+      const ul = node(html`<ul class="card sc-rows"></ul>`);
+      ul.append(...list.map((g) => giftRow(g, { nameOf, houseOf, all: !gf.dir })));
+      $(".js-list").replaceChildren(list.length ? ul : node(html`<p class="sc-none">見つかりませんでした</p>`));
+    };
+    const used = (f) => [...new Set(G.map(f).flat().filter(Boolean))];
+    const homeOf = new Map(P.map((p) => [p.id, p.householdId]));
+    const folds = [
+      ["person", "人", used((g) => g.personIds || []).filter((i) => nameOf.has(i)).map((i) => ({ id: i, label: nameOf.get(i) }))],
+      ["house", "家", used((g) => [g.householdId, ...(g.personIds || []).map((i) => homeOf.get(i))]).filter((i) => houseOf.has(i))
+        .map((i) => ({ id: i, label: houseOf.get(i) }))],
+      ["occasion", "行事", used((g) => g.occasion).map((o) => ({ id: o, label: o }))],
+      ["year", "年", used(V.giftYear).sort((a, b) => b - a).map((y) => ({ id: y, label: y + "年" }))],
+      ["nameOn", "名義", V.NAME_ON],
+      ["wallet", "財布", V.WALLETS],
+    ];
+    const more = $(".sc-filter");
+    for (const [key, label, items] of folds) {
+      if (!items.length) continue;
+      const f = node(html`<div class="field is-wrap"><span class="field-label">${label}</span><div></div></div>`);
+      pickChips(f.lastElementChild, items, () => gf[key] || null, (v) => { gf[key] = v; paint(); });
+      more.append(f);
+    }
+    more.open = folds.some(([k]) => gf[k]);
+    $(".js-add").addEventListener("click", () => giftSheet(null, gf.dir && { direction: gf.dir }));
+    paint();
     return wrap;
   }
 
   /** 日の字。期限は「◯/◯(曜)まで」。 */
   const untilText = (d) => (d ? KN.util.formatDay(d) + "まで" : "");
-
-  /** お礼・お返しボード：もらったものを段ごとに。スマホは段の札、広い画面は五列。 */
-  function boardPart(G, P, H) {
-    const V = KN.social;
-    const nameOf = new Map(P.map((p) => [p.id, p.displayName]));
-    const houseOf = new Map(H.map((h) => [h.id, h.name]));
-    const recv = G.filter((g) => g.direction === "received");
-    if (!recv.length) return node(html`<p class="sc-none">もらった記録はありません</p>`);
-    const by = Object.fromEntries(V.STAGES.map((x) => [x.id, []]));
-    recv.forEach((g) => by[V.stageOf(g)].push(g));
-    const byDue = (a, b) => String(V.dueOf(a) || "9999").localeCompare(String(V.dueOf(b) || "9999"))
-      || String(b.date || "").localeCompare(String(a.date || ""));
-    Object.values(by).forEach((a) => a.sort(byDue));
-    const cur = () => (gstage && by[gstage] ? gstage : (V.STAGES.find((x) => by[x.id].length) || V.STAGES[0]).id);
-    const wrap = node(html`<div class="sc-board-wrap"><div class="sc-board-chips"></div><div class="sc-board"></div></div>`);
-    const board = wrap.querySelector(".sc-board");
-    for (const st of V.STAGES) {
-      const col = node(html`<section class="sc-col" data-stage="${st.id}"><h3 class="sc-col-h">${st.label}<span class="sc-n">${String(by[st.id].length)}</span></h3><ul class="card sc-rows"></ul></section>`);
-      const ul = col.querySelector(".sc-rows");
-      if (!by[st.id].length) ul.hidden = true;
-      for (const g of by[st.id]) {
-        const who = (g.personIds || []).map((i) => nameOf.get(i)).filter(Boolean);
-        if (!who.length && g.householdId && houseOf.get(g.householdId)) who.push(houseOf.get(g.householdId));
-        const f = V.followOf(g, { people: P });
-        const hint = st.id === "consider" || st.id === "thanked" ? (f.lo != null ? `目安${yen(f.lo)}${f.hi !== f.lo ? "〜" + yen(f.hi).slice(1) : ""}` : "") : "";
-        const due = V.dueOf(g), left = due ? KN.util.daysUntil(due) : null;
-        const when = [untilText(due), left != null && left >= 1 && left <= Math.max(...V.NOTICE_DAYS) ? `あと${left}日` : ""].filter(Boolean).join(" ");
-        const nx = V.nextStep(g);
-        const li = node(html`
-          <li class="sc-row" data-id="${g.id}">
-            <button type="button" class="sc-row-hit">
-              <span class="sc-row-text">${g.item}<span class="sc-tag">${[who.join("・"), g.occasion, hint].filter(Boolean).join("・")}</span></span>
-              ${when ? html`<span class="sc-row-when">${when}</span>` : ""}
-            </button>
-            ${nx ? html`<button type="button" class="btn btn-soft btn-sm sc-step">${nx.label}</button>` : ""}
-          </li>
-        `);
-        li.querySelector(".sc-row-hit").addEventListener("click", () => giftSheet(g.id));
-        if (nx) li.querySelector(".sc-step").addEventListener("click", () => {
-          const back = undoPatch(g, nx.patch);
-          gstage = V.stageOf({ ...g, ...nx.patch });   // 札はその一件についていく
-          L().update("gifts", g.id, nx.patch);
-          KN.motion.fire("save");
-          KN.ui.toast(`${stageLabel(V.stageOf({ ...g, ...nx.patch }))}にしました`, { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, back) } });
-        });
-        ul.append(li);
-      }
-      board.append(col);
-    }
-    const show = () => board.querySelectorAll(".sc-col").forEach((c) => c.classList.toggle("is-on", c.dataset.stage === cur()));
-    const chips = wrap.querySelector(".sc-board-chips");
-    const paintChips = () => KN.ui.chipRow(chips, V.STAGES.map((x) => ({ id: x.id, label: x.label, count: by[x.id].length })), {
-      activeId: cur(), onPick: (id) => { gstage = id; KN.motion.fire("select"); paintChips(); show(); },
-    });
-    paintChips();
-    show();
-    return wrap;
-  }
 
   /* ---------------- 贈る前チェック・相場表（贈答の面の札。どちらも記録ではない） ---------------- */
   let ck = { person: null, occasion: null, item: "", arrive: "", days: 3 };
@@ -1414,51 +1407,6 @@
       L().setSettings({ csvHeaders: next, csvCategory: cat });
       KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().setSettings({ csvHeaders: st.csvHeaders, csvCategory: st.csvCategory }) } });
     });
-  }
-
-  function giftList(G, P, H) {
-    const nameOf = new Map(P.map((p) => [p.id, p.displayName]));
-    const houseOf = new Map(H.map((h) => [h.id, h.name]));
-    const wrap = node(html`
-      <div class="sc-glist">
-        <div class="sc-lens js-dir"></div>
-        <div class="sc-tools">
-          <details class="set-more sc-more sc-filter"><summary>絞り込み</summary></details>
-          <button type="button" class="btn btn-soft js-add">${icon("plus")}<span>贈答</span></button>
-        </div>
-        <section class="sc-part js-list"></section>
-      </div>
-    `);
-    const $ = (q) => wrap.querySelector(q);
-    const paintList = () => {
-      const list = KN.social.filterGifts(G, gf, P);
-      const ul = node(html`<ul class="card sc-rows"></ul>`);
-      ul.append(...list.map((g) => giftRow(g, { nameOf, houseOf, dir: gf.dir })));
-      $(".js-list").replaceChildren(list.length ? ul : node(html`<p class="sc-none">見つかりませんでした</p>`));
-    };
-    const used = (f) => [...new Set(G.map(f).flat().filter(Boolean))];
-    const homeOf = new Map(P.map((p) => [p.id, p.householdId]));
-    const folds = [
-      ["person", "人", used((g) => g.personIds || []).filter((i) => nameOf.has(i)).map((i) => ({ id: i, label: nameOf.get(i) }))],
-      ["house", "家", used((g) => [g.householdId, ...(g.personIds || []).map((i) => homeOf.get(i))]).filter((i) => houseOf.has(i))
-        .map((i) => ({ id: i, label: houseOf.get(i) }))],
-      ["occasion", "行事", used((g) => g.occasion).map((o) => ({ id: o, label: o }))],
-      ["year", "年", used(KN.social.giftYear).sort((a, b) => b - a).map((y) => ({ id: y, label: y + "年" }))],
-      ["nameOn", "名義", KN.social.NAME_ON],
-      ["wallet", "財布", KN.social.WALLETS],
-    ];
-    const more = $(".sc-filter");
-    for (const [key, label, items] of folds) {
-      if (!items.length) continue;
-      const f = node(html`<div class="field is-wrap"><span class="field-label">${label}</span><div></div></div>`);
-      pickChips(f.lastElementChild, items, () => gf[key] || null, (v) => { gf[key] = v; paintList(); });
-      more.append(f);
-    }
-    more.open = folds.some(([k]) => gf[k]);
-    pickChips($(".js-dir"), KN.social.DIRECTIONS, () => gf.dir || null, (v) => { gf.dir = v; paintList(); });
-    $(".js-add").addEventListener("click", () => giftSheet());
-    paintList();
-    return wrap;
   }
 
   /** 贈答の紙。相手は何人でも。くわしく（メモ・URL）は畳む。 */
