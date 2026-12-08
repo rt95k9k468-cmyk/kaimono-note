@@ -18,7 +18,6 @@
 
   /* ---------------- 計算 ---------------- */
 
-  /** 子ども：役に child を持つ、亡くなっていない人（ふりがな→名前の順）。 */
   function kidsOf(people) {
     return (people || []).filter((p) => p && !p.deletedAt && !p.deathDate && hasRole(p, "child"))
       .sort((a, b) => String(a.kana || a.displayName || "").localeCompare(String(b.kana || b.displayName || ""), "ja"));
@@ -35,7 +34,6 @@
     const mark = (date, label, approx) => out.push({ date, kind: "mark", label, approx: !!approx });
     const prep = (date, label, of, due) => out.push({ date, kind: "prep", label, of, due });
     const age = U.ageOn(b, today);
-    /* 次の誕生日（今日が誕生日なら今日）。 */
     for (let y = +today.slice(0, 4); y <= +today.slice(0, 4) + 1; y++) {
       const d = sameDay(b, y);
       if (d >= today && d > b) { mark(d, `誕生日（${U.ageOn(b, d)}歳）`); break; }
@@ -64,7 +62,7 @@
     const adult = sameDay(b, +b.slice(0, 4) + 18);
     mark(adult, "成人（18歳）");
     prep(U.addDays(adult, -30), "成人のお祝い", "成人（18歳）", adult);
-    /* 誕生日の行は次の一つだけ（上で入れた）。1歳の誕生日は初誕生と呼ぶ。 */
+    /* 1歳の誕生日は初誕生と呼ぶ。 */
     return out.filter((x) => (x.kind === "prep" ? x.due : x.date) >= today)
       .map((x) => (x.kind === "mark" && /^誕生日（1歳）$/.test(x.label) ? { ...x, label: "初誕生（1歳）" } : x))
       .sort((a, c) => a.date.localeCompare(c.date) || (a.kind === c.kind ? 0 : a.kind === "prep" ? -1 : 1));
@@ -76,17 +74,15 @@
     return m === 2 && d === 29 && !leap ? keyOf(y, 3, 1) : keyOf(y, m, d);
   }
 
-  /** 次の節目（誕生日を除く。初誕生は入る）。無ければ null。 */
   const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
 
-  /* ---------------- 時期カード（今の時期の行事・準備・手続き。知識カード＝提案から引く。写さない） ---------------- */
+  /* ---------------- 時期カード（提案から引く。写さない） ---------------- */
 
-  /* 子に結びつかない（家向けの）カードのうち、子どもに関わるもの。節句は性別で絞る（性別が無ければどちらも）。 */
+  /* 家向けのカードのうち子どもに関わるもの。節句は性別で絞る（無ければどちらも）。 */
   const HOUSE_CARDS = ["annual.hoikusho", "annual.hinamatsuri", "annual.tango", "once.kodomo-nisa"];
   const SEKKU_SEX = { "annual.hinamatsuri": "female", "annual.tango": "male" };
 
-  /** その子の時期カード：提案（suggestionsOf の開いているもの）から、その子の子どものカードと、家向けの子ども関連。
-      cards は知識カードの一覧（分類の引きに使う）。 */
+  /** その子の時期カード（開いている提案から。cards は知識カード＝分類の引き）。 */
   function timely(list, k, cards) {
     const by = new Map((cards || []).map((c) => [c.id, c]));
     return (list || []).filter((x) => {
@@ -99,7 +95,7 @@
     });
   }
 
-  /* ---------------- 行事の段取り（「◯日前に何を・持ち主」。型は PLAN.md §4 Playbook。固定の見本で、記録に写さない） ---------------- */
+  /* ---------------- 行事の段取り（固定の見本。PLAN.md §4 Playbook。写さない） ---------------- */
 
   const OWNER = { self: "自分", spouse: "妻", both: "二人" };
   const PLAYBOOKS = [
@@ -122,7 +118,7 @@
       [-7, "料理と食事会の用意", "spouse"], [0, "当日：お祝いと写真", "both"], [7, "飾りをしまう・お礼", "both"]] },
   ];
 
-  /** 段取りの本番の日：{ date, label }（無ければ null）。基準は plan() の節目（今日以後）。七五三は basis（man|kazoe）で。 */
+  /** 段取りの本番の日 { date, label }（無ければ null）。七五三は basis（man|kazoe）。 */
   function playEvent(id, k, rows, today, basis) {
     const U = V(), mark = (re) => (rows || []).find((x) => x.kind === "mark" && re.test(x.label));
     if (id === "birthday") { const m = mark(/^(誕生日|初誕生)/); return m && { date: m.date, label: m.label }; }
@@ -142,19 +138,16 @@
     }
     return null;
   }
-  /** 段取りの一覧：日つき（本番の日 + 日数）の { date, text, owner }。 */
   function playSteps(pb, eventDate) {
     return pb.steps.map(([n, text, owner]) => ({ date: V().addDays(eventDate, n), text, owner })).sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  /* ---------------- まわりの人（先生・友だち・その保護者。人の欄 circles に子ごとの一件。新しい棚は作らない） ----------------
-     circles の一件：{ childId, kind: teacher|friend|guardian, cls（クラス・組の名）, of（保護者のとき、どの友だちの人の id）, until（前のクラスになった日） }。
-     先生・友だちには役 teacher・friend も付ける（人と家の面で探せる）。保護者は役なし。子（child）にはしない＝子の一覧に混ざらない。 */
+  /* ---------------- まわりの人：人の欄 circles に子ごとの一件 { childId, kind, cls, of（保護者→友だちの id）, until }。
+     役は先生・友だちだけ teacher・friend。子（child）にはしない＝子の一覧に混ざらない。 */
   const CIRCLE_KINDS = [{ id: "teacher", label: "先生" }, { id: "friend", label: "友だち" }, { id: "guardian", label: "保護者" }];
   const circleKind = (id) => (CIRCLE_KINDS.find((c) => c.id === id) || CIRCLE_KINDS[1]).label;
   const circleOne = (p, kidId) => (Array.isArray(p && p.circles) ? p.circles : []).find((c) => c && c.childId === kidId) || null;
 
-  /** その子のまわりの人：{ now, past }（それぞれ { p, c } の並び。先生→友だち→保護者、ふりがな→名前の順）。 */
   function circleOf(people, kidId) {
     const rank = { teacher: 0, friend: 1, guardian: 2 };
     const all = (people || []).filter((p) => p && !p.deletedAt).map((p) => ({ p, c: circleOne(p, kidId) })).filter((x) => x.c)
@@ -162,7 +155,6 @@
         || String(a.p.kana || a.p.displayName || "").localeCompare(String(b.p.kana || b.p.displayName || ""), "ja"));
     return { now: all.filter((x) => !x.c.until), past: all.filter((x) => x.c.until) };
   }
-  /** クラス替え：いまの先生を前のクラスに（友だち・保護者はそのまま）。{ id, circles }の並び（書き換える circles は新しい配列）。 */
   function classChange(people, kidId, today) {
     return circleOf(people, kidId).now.filter((x) => x.c.kind === "teacher").map(({ p }) => ({
       id: p.id, was: p.circles, circles: p.circles.map((c) => (c && c.childId === kidId ? { ...c, until: today } : c)),
@@ -261,7 +253,6 @@
   const sayDay = (d) => KN.util.formatDay(d);
   const ESCORTS = [{ id: "none", label: "未定" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" }, { id: "both", label: "二人" }];
 
-  /** 健診・予防接種の提案の紙に差す「予約した（日）」「付き添い」。ほかのカードは null。反応の一件に足す（状態は変えない）。 */
   function careBlock(s) {
     if (!KN.socialRules.isCare(s.cardId)) return null;
     const st = { id: s.recId || null, booked: !!s.booked, bookedOn: s.bookedOn || "", escort: s.escort || "" };
@@ -303,7 +294,6 @@
     return wrap;
   }
 
-  /** 時期カードの段：今の時期の行事・準備・手続き。一行は 日・題・（あと◯日／◯日から）・予約済・付き添い、右に「公式」（根拠のあるカードだけ）。 */
   function timelyPart(k, today) {
     const cards = KN.socialSeed.cards, by = new Map(cards.map((c) => [c.id, c]));
     const list = timely(KN.socialRules.suggestionsOf(S().ruleCtx(), today), k, cards);
@@ -325,7 +315,6 @@
     return sec;
   }
 
-  /** 行事の段取りの段：見本ごとに 本番の日と名。押すと「◯日前に何を・持ち主」の紙（七五三は 満｜数え の両案）。 */
   function playPart(k, rows, today) {
     const basis0 = k.childInfo && k.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
     const items = PLAYBOOKS.map((pb) => ({ pb, ev: playEvent(pb.id, k, rows, today, basis0) })).filter((x) => x.ev);
@@ -339,7 +328,6 @@
     return sec;
   }
 
-  /** 段取りの紙：本番の日と、日ごとの「何を・持ち主」（過ぎた日は薄く）。七五三は 満｜数え で本番の日が変わる（見るだけ。記録しない）。 */
   function playSheet(k, pb, rows, today, basis0) {
     let basis = basis0;
     const body = node(html`<div class="sc-form sc-play" data-play="${pb.id}"><div class="js-basis" hidden></div><p class="sc-say js-ev"></p><ul class="sc-steps"></ul></div>`);
@@ -361,7 +349,6 @@
     return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
   }
 
-  /** まわりの人の段：先生・友だち・保護者（クラスの名と、保護者は誰の）。「クラス替え」でいまの先生を前のクラスへ。前のクラスは畳む。 */
   function circlePart(k) {
     const today = KN.util.todayKey(), people = L().list("people"), { now, past } = circleOf(people, k.id);
     const name = new Map(people.map((p) => [p.id, p.displayName]));
@@ -403,7 +390,6 @@
     return sec;
   }
 
-  /** まわりの人の紙：名前・種類・クラス・（保護者は 誰の）・（直すときは 前のクラス）。足す・直す・消す（⋯）・元に戻すは formSheet。 */
   function circleSheet(k, p) {
     const was = circleOne(p, k.id);
     let kind = (was && was.kind) || "teacher", of = (was && was.of) || null, past = !!(was && was.until);
@@ -442,7 +428,6 @@
     return S().formSheet({ kind: "people", id: p ? p.id : null, title: `${k.displayName || "子ども"}のまわりの人`, body, read, first: $(".js-name") });
   }
 
-  /** 子どもの面。子がいなければ空の絵と「子どもを入れる」。 */
   function face() {
     const kids = kidsOf(L().list("people"));
     if (!kids.length) {
@@ -477,7 +462,6 @@
     S().personSheet(null, { roles: ["child"], ...(self && self.householdId ? { householdId: self.householdId } : {}) });
   }
 
-  /** 一人ぶん：カード（年齢・クラス・次の節目）→ 節目と準備（2年）→ 将来。 */
   function kidParts(k) {
     const today = KN.util.todayKey(), U = V();
     const rows = plan(k, today), next = nextMark(rows);
@@ -531,10 +515,9 @@
   }
 
   const yen = (n) => `${Number(n).toLocaleString("ja-JP")}円`;
-  /* 足すときの行事の見当：1月はお年玉、12月はクリスマス、ほかは誕生日。 */
+  /* 足すときの行事の見当（1月お年玉・12月クリスマス）。 */
   const occNow = (today) => (today.slice(5, 7) === "01" ? "お年玉" : today.slice(5, 7) === "12" ? "クリスマス" : "誕生日");
 
-  /** もらった物の段：年ごと（金額の合計と、使い道の無い分）・行は 日・くれた人・品・金額・使い道。押すと贈答の紙。 */
   function giftPart(k) {
     const today = KN.util.todayKey();
     const kids = kidsOf(L().list("people"));
@@ -576,7 +559,6 @@
     return sec;
   }
 
-  /** ほしい物の段：まだの物（用意する人が決まっていれば添える）・足す・送る文を写す。押すと一件の紙。 */
   function wishPart(k) {
     const list = (Array.isArray(k.wishes) ? k.wishes : []).map((w, i) => ({ w, i })).filter((x) => x.w && x.w.text && !x.w.done);
     const sec = node(html`
@@ -606,7 +588,6 @@
     return sec;
   }
 
-  /** ほしい物の一件：品・URL・用意する人・もらった（済）。i が -1 なら足す。 */
   function wishSheet(k, i) {
     const was = Array.isArray(k.wishes) ? k.wishes : [];
     const w = i >= 0 ? was[i] : null;
@@ -652,7 +633,6 @@
     if (!w) setTimeout(() => $(".js-text").focus(), 0);
   }
 
-  /** ことばの段：数（語彙）・推移（月ごとの棒）・日の新しい順の一覧（10件より先は畳む）・足す。 */
   function wordsPart(k) {
     const today = KN.util.todayKey();
     const list = wordsOf(L().list("words"), k.id), trend = vocab(list, today);
@@ -702,7 +682,6 @@
     return sec;
   }
 
-  /** ことばの紙：字・種類・日・メモ。足す・直す・消す（⋯）・元に戻すは人と家の紙と同じ（formSheet）。 */
   function wordSheet(k, w) {
     let kind = (w && w.kind) || "word";
     const body = node(html`

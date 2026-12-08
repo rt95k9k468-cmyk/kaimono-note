@@ -251,7 +251,7 @@
     KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
   }
 
-  /** 提案の棚の一件に欄を書く（予約・付き添い）。5秒の「元に戻す」。返すのは棚の id。 */
+  /** 提案の棚の一件に書く（元に戻す可）。棚の id を返す。 */
   function writeRec(r, msg) {
     let id = r.id, undo;
     if (r.id) {
@@ -268,7 +268,7 @@
     return id;
   }
 
-  /** 提案の紙：すること・時期・のし、（健診・予防接種は 予約・付き添い）、反応、贈答へ。 */
+  /** 提案の紙：すること・時期・のし、反応、贈答へ。 */
   function suggSheet(s) {
     const { text, tag } = sayOf(s);
     const body = node(html`<div class="sc-form sc-sugg"></div>`);

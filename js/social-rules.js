@@ -617,11 +617,10 @@
     source: s.source === "gift" ? "event" : "card", occurrenceKey: s.key,
   });
 
-  /* 健診・予防接種：通知は自治体のアプリに任せ、ここには「予約した（日）」と「付き添い」だけを反応の一件に足す
-     （booked・bookedOn・escort。状態は変えない＝開いたまま）。 */
+  /* 健診・予防接種：反応の一件に booked・bookedOn・escort だけ足す（状態は変えない）。 */
   const CARE = /^age\.(vaccine|kenshin)/;
   const isCare = (cardId) => CARE.test(String(cardId || ""));
-  /** 予約・付き添いの書き方。{ id（棚の一件。無ければ null）, rec }。patch は booked・bookedOn・escort のどれか。 */
+  /** 予約・付き添いの書き方 { id, rec }。 */
   function care(s, patch) {
     if (s.recId) return { id: s.recId, rec: patch };
     return { id: null, rec: { ...baseRec(s), status: "open", snoozeUntil: null, ...patch } };
