@@ -1985,6 +1985,54 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     sh10.rows.join() === "試験の新" && /^1人を追加/.test(sh10.ok) && af10.length === 4 && af10.some((x) => x.join("|") === "試験の新|しけんのしん|05-06")
     && un10.length === 3 && !un10.includes("試験の新"), JSON.stringify([sh10, af10, un10]));
 
+  /* 見た目：長い名前・長い品名を入れて、スマホ縦(390)とPC(1280)で全8面・暦の6つ・運営の6つが横にあふれない */
+  await page.evaluate(() => {
+    const L = KN.store.social, long = "とても長い名前の試験の人とても長い名前の試験の人";
+    const h = L.add("households", { name: long + "の家", region: "関東", address: long + long });
+    const a = L.add("people", { displayName: long, householdId: h.id, birthMonthDay: "03-04", roles: ["child"] });
+    L.add("gifts", { direction: "received", personIds: [a.id], item: long + long, occasion: "お土産", date: KN.util.todayKey(), thanks: "none" });
+    L.add("inbox", { text: long + long });
+    KN.app.showScreen("social");
+  });
+  const overflow = async () => page.evaluate(() => {
+    const root = document.getElementById("screen-social"), W = innerWidth;
+    const bad = [...root.querySelectorAll("*")].filter((e) => !e.closest(".chip-row") && e.getBoundingClientRect().right > W + 1 && getComputedStyle(e).display !== "none");
+    return { page: document.documentElement.scrollWidth > W + 1 || root.getBoundingClientRect().width < 1, bad: bad.slice(0, 3).map((e) => e.className || e.tagName) };
+  });
+  const wide = [];
+  for (const [w, hgt] of [[390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    for (const f of ["home", "people", "gifts", "cal", "kids", "ops", "ai", "know"]) {
+      await page.evaluate((id) => KN.screens.social.toFace(id), f);
+      await page.waitForTimeout(120);
+      if (f === "cal") for (const m of ["year", "greet", "chart", "trip", "staple", "month"]) {
+        await page.click(`#screen-social .sc-cal-modes .chip[data-id="${m}"]`); await page.waitForTimeout(100);
+        const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, m, o]);
+      }
+      if (f === "ops") for (const m of ["review", "agenda", "board", "log", "anniv", "info"]) {
+        await tabTo(m);
+        const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, m, o]);
+      }
+      const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, o]);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  t.check("見た目：スマホ縦とPCで、全8面・暦6つ・運営6つが横にあふれない", wide.length === 0, JSON.stringify(wide).slice(0, 600));
+
+  /* 速さ：人400・家150・贈答1500でも、各面を開く・提案を引く・ICS を作るが1.5秒以内（極端な悪化の見張り） */
+  const perf = await page.evaluate(async () => {
+    const L = KN.store.social, today = KN.util.todayKey(), hs = [], ps = [], out = {};
+    for (let i = 0; i < 150; i++) hs.push(L.add("households", { name: "速さの家" + i, region: "関東" }).id);
+    for (let i = 0; i < 400; i++) ps.push(L.add("people", { displayName: "速さの人" + i, householdId: hs[i % 150], birthMonthDay: `${String(1 + i % 12).padStart(2, "0")}-${String(1 + i % 28).padStart(2, "0")}`, roles: [i % 7 ? "friend" : "child"] }).id);
+    for (let i = 0; i < 1500; i++) L.add("gifts", { direction: i % 2 ? "received" : "given", personIds: [ps[i % 400]], item: "品" + i, occasion: "お土産", date: KN.social.addDays(today, -(i % 700)), thanks: i % 5 ? "done" : "none" });
+    for (const f of ["people", "gifts", "cal", "kids", "ops", "know", "home"]) {
+      const t0 = performance.now(); KN.screens.social.toFace(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[f] = performance.now() - t0;
+    }
+    const t1 = performance.now(); KN.socialIo.icsText(KN.screens.social.ruleCtx(), today); out.ics = performance.now() - t1;
+    return Math.round(Math.max(...Object.values(out)));
+  });
+  t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", perf < 1500, `${perf}ms`);
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
