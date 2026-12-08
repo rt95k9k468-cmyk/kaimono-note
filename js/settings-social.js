@@ -69,6 +69,8 @@
         }),
         switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
       ),
+      head("daily"),
+      card(switchRow({ title: "週・月に重ねる", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
       head("書き出し"),
       card(navRow({ ico: "download", title: "social を書き出す", sub: "JSON", onTap: exportSocial })),
     ];

@@ -2627,6 +2627,7 @@
       glanceCopyData && glanceCopyData.at, copyLaterOpen, [...copySent.keys()],   // PC の写し
       day === todayKey() ? planNow() : "",
       day === todayKey() && KN.screens.archive ? KN.screens.archive.midSig(day) : "",   // 頭の頁（構4a）
+      KN.socialDaily ? KN.socialDaily.sig(face, day) : "",   // social の札・重ね（js/social-daily.js）
       /* 暦の段（calAll。題を押して 暦なし／週／月）は紙の中身を変えない——入れると、暦を伸ばすたびに紙を丸ごと組み直す。 */
       { ...st.settings, calAll: 0 },
       (store.dayLog(day) || {}).wake || "", (store.dayLog(day) || {}).sleep || "",
@@ -2889,6 +2890,9 @@
       /* 右の縁に小口（その日の年。なぞると席1 のその日へ）。 */
       if (KN.seasonBook && KN.seasonBook.edgeOf) side.append(KN.seasonBook.edgeOf(day.slice(0, 4)));
     } else side.append(somedaySection(open, day === todayKey()));
+    /* social の今日の札（js/social-daily.js）。右の段（電話では時刻なしの上）の頭に。 */
+    const soc = day === todayKey() && KN.socialDaily ? KN.socialDaily.card() : null;
+    if (soc) side.prepend(soc);
     el.append(side);
     if (sec.__done) el.append(doneSection(sec.__done));
     return el;
@@ -2960,6 +2964,8 @@
     const sec = node(html`<section class="todo-group tk-week wk" data-group="week"><h2 class="tk-h">${name}<span class="tk-h-n">${span}</span></h2></section>`);
     sec.append(weekDays(w, open, store.get().todos.filter(mineT), today));
     sec.addEventListener("click", (e) => {
+      const sc = e.target.closest(".js-social");
+      if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.closest("[data-id]").dataset.id, null); return; }
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
@@ -3215,6 +3221,8 @@
       side.append(laterBlock(tasks, dues, marked, w.from, nx.to));
     }
     el.addEventListener("click", (e) => {
+      const sc = e.target.closest(".js-social");
+      if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.closest("[data-id]").dataset.id, null); return; }
       const nx = e.target.closest(".wk-next");
@@ -3465,10 +3473,11 @@
     const tally = { ev: bands.length, min: 0, due: 0 };
     const list = node(html`<div class="mo-list"></div>`);
     const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
+    const soc = KN.socialDaily ? KN.socialDaily.marks(from, to) : new Map();   // social の行事・準備開始日（重ね）
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
       const rows = itemsOn(k, open, all, today), dues = duesAt(k, open, today);
       const starts = bands.filter((t) => (t.due < from ? from : t.due) === k);
-      if (!rows.length && !dues.length && !starts.length) continue;
+      if (!rows.length && !dues.length && !starts.length && !(soc.get(k) || []).length) continue;
       tally.ev += rows.filter((t) => t.kind === "event").length;
       tally.min += rows.reduce((n, t) => n + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
       tally.due += dues.length;
@@ -3481,6 +3490,7 @@
             ${starts.map((t) => wkLine(t, wkClock(t.time), null, "is-event", md(t.endDay)))}
             ${rows.map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
             ${dues.map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
+            ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>
         </div>`));
     }
@@ -3488,6 +3498,8 @@
     if (sum) el.append(sum);
     el.append(list);
     el.addEventListener("click", (e) => {
+      const sc = e.target.closest(".js-social");
+      if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.dataset.id, null); return; }
       const nx = e.target.closest(".wk-next");
@@ -3530,11 +3542,12 @@
     const each = week.map((k) => itemsOn(k, open, all, today));
     const rows = ks.map((k) => each[week.indexOf(k)]);
     const duesOn = (k) => duesAt(k, open, today);
+    const soc = KN.socialDaily ? KN.socialDaily.marks(week[0], week[6]) : new Map();   // social の行事・準備開始日（重ね）
     tally.ev = (tally.ev || 0) + bands.length + each.flat().filter((t) => t.kind === "event").length;
     tally.min = (tally.min || 0) + each.flat().reduce((m, t) => m + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
     const covered = (l, i) => placed.some((p) => p.l === l && p.a <= i && i <= p.z);
     // 何も無い日は日付を薄く・行を低く（字の太い日付が七つ並ぶと、中身より日付が目に入った）。
-    const empty = (k, i) => !rows[i].length && !duesOn(k).length && !placed.some((p) => p.a <= i && i <= p.z);
+    const empty = (k, i) => !rows[i].length && !duesOn(k).length && !(soc.get(k) || []).length && !placed.some((p) => p.a <= i && i <= p.z);
     const wd = (k) => "日月火水木金土"[U.dayDate(k).getDay()];
     /* 一日を一行に（月の面と同じ罫線の行）。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
        日付は数字と曜日を横に一行、行の頭にそろえる（月は見出しの幅にあるので書かない。今日は暦と同じ塗りの丸）。
@@ -3549,6 +3562,7 @@
           <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}">
             ${rows[i].map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
             ${duesOn(k).map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
+            ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>`)}
         ${placed.map((p) => html`
           <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" aria-label="${p.t.title}"

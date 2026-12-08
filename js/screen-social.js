@@ -1509,5 +1509,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet };
+  KN.screens.social = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
 })();

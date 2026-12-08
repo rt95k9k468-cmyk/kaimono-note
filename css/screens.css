@@ -4136,7 +4136,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    色は種類で分ける（予定・時間を取ったやること・締切。2026年10月19日、利用者）。仕事の色は「仕事だけ」の札だけ。
    暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
-#screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); }
+#screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
 .wk-faces { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4); }
 /* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
@@ -7593,3 +7593,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form :is(.sc-kin, .sc-links) > li { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--row-h-compact);
   border-bottom: 1px solid var(--c-border); font-size: var(--fs-row); }
 .sc-form .sc-k { flex: none; min-width: 5em; max-width: 50%; font-size: var(--fs-sub); color: var(--c-text-2); }
+
+/* daily と social のつなぎ（js/social-daily.js）：今日の札と、週・月に重ねる行。 */
+.wk-ev.is-social .wk-n { color: color-mix(in srgb, var(--kind-social), var(--c-text) 30%); }
+.wk-ev.is-social.is-prep .wk-n, .wk-ev.is-social.is-done .wk-n { color: var(--c-text-2); }
+.wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
+.sd-card { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+.sd-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sd-h { font-weight: var(--fw-bold); color: var(--c-text-2); }
+.sd-go svg { width: var(--ico-sm); height: var(--ico-sm); }
+.sd-rows { list-style: none; margin: 0; padding: 0; }
+.sd-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-top: 1px solid var(--c-border); }
+.sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
+.sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }

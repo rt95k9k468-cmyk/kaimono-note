@@ -1073,6 +1073,45 @@ const { open, checker } = require("./lib");
   t.check("年間の月の見出しを押すとその月の月ビュー", await page.evaluate(() => /3月$/.test(document.querySelector("#screen-social .sc-cal-title").textContent.trim())));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 5B：daily との連携（今日の札・週と月の重ね・オフ） ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n);
+    KN.store.reset();
+    L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    L.add("people", { displayName: "今日の誕生日さん", birthMonthDay: today.slice(5) });
+    const g = L.add("people", { displayName: "贈り主さん" });
+    L.add("gifts", { direction: "received", personIds: [g.id], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
+    KN.app.showScreen("todo");
+  });
+  await page.waitForTimeout(600);
+  const dc = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),
+    head: !!document.querySelector("#screen-todo .sd-card .js-home") }));
+  t.check("daily の今日：social の札に、今日の件数と期限の近いお礼", dc.head && dc.rows.some((x) => /^誕生日/.test(x)) && dc.rows.some((x) => /^お礼/.test(x)), JSON.stringify(dc));
+  await page.click("#screen-todo .sd-card .sd-row:has-text('お礼') .js-done");
+  await page.waitForTimeout(500);
+  const dd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()) }));
+  t.check("札の「済」で贈答をお礼済にし、札から外れる（組み直される）", dd.g === "done" && !dd.rows.some((x) => /^お礼/.test(x)) && dd.rows.some((x) => /^誕生日/.test(x)), JSON.stringify(dd));
+  await page.click('#screen-todo .seg-btn[data-face="week"]');
+  await page.waitForTimeout(500);
+  const wk = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .wk-ev.is-social .wk-n")].map((e) => e.textContent.trim()));
+  t.check("週：social の行事・準備開始日が重なる", wk.some((x) => /^誕生日 今日の誕生日さん/.test(x)), JSON.stringify(wk));
+  await page.click("#screen-todo .wk-ev.is-social:has-text('今日の誕生日さん')");
+  await page.waitForTimeout(400);
+  t.check("重ねた行を押すと提案の紙が開く", await page.evaluate(() => !!document.querySelector(".sheet .sc-reacts")));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.click('#screen-todo .seg-btn[data-face="month"]');
+  await page.waitForTimeout(500);
+  const mo = await page.evaluate(() => document.querySelectorAll("#screen-todo .mo .wk-ev.is-social").length);
+  t.check("月：social の行も重なる", mo >= 1, String(mo));
+  await page.evaluate(() => KN.store.social.setSettings({ dailyOverlay: false }));
+  await page.waitForTimeout(500);
+  const off = await page.evaluate(() => document.querySelectorAll("#screen-todo .wk-ev.is-social").length);
+  t.check("設定の「週・月に重ねる」をオフにすると重ならない", off === 0, String(off));
+  await page.evaluate(() => KN.store.social.setSettings({ dailyOverlay: true }));
+  await page.click('#screen-todo .seg-btn[data-face="today"]');
+  await page.waitForTimeout(300);
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
