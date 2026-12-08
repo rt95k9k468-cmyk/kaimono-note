@@ -1612,6 +1612,100 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("年表の画面：家のならわし「長寿祝い：数え」を見て、満より1年早い今年に還暦が出る", ch7 === String(new Date().getFullYear()), ch7);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 8 区切り1：AI 往復（ブリーフ・貼り戻しの解析・反映と元に戻す。付録C） ---------- */
+  const ai = await page.evaluate(() => {
+    const S = KN.store, L = S.social, A = KN.socialAi, today = KN.util.todayKey();
+    S.reset();
+    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const hj = L.add("households", { name: "試験の実家", region: "関東", owner: "both", memo: "試験の母は甘い物が好き" });
+    const me = L.add("people", { displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: hw.id });
+    L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: hw.id });
+    const mom = L.add("people", { displayName: "試験の母", aliases: ["おかあさん"], householdId: hj.id, likes: ["和菓子"], considerations: ["そば"],
+      relations: [{ toPersonId: me.id, kind: "child" }] });
+    L.add("gifts", { direction: "given", personIds: [mom.id], householdId: hj.id, item: "試験のお茶", amount: 3000, occasion: "母の日", date: `${today.slice(0, 4)}-05-10` });
+    const s2 = L.add("suggestions", { title: "試験の手配", source: "ai", startDate: today, dueDate: A.realDay("2099-01-10"), owner: "self", occurrenceKey: "ai|old|n1", status: "open" });
+    const s3 = L.add("suggestions", { title: "試験の連絡", source: "ai", startDate: today, dueDate: A.realDay("2099-01-12"), owner: "self", occurrenceKey: "ai|old|n2", status: "open" });
+    const ctx = () => ({ ...KN.screens.social.ruleCtx(), today, holds: L.list("holds"), trips: L.list("trips"), ai: L.list("ai", { all: true }) });
+    const o = { personIds: [mom.id], householdIds: [hj.id], params: { 行事: "誕生日", 金額: "5,000円", 届く日: "来週" } };
+    const b1 = A.brief("gift", ctx(), { ...o, level: 1 }), b2 = A.brief("gift", ctx(), { ...o, level: 2 });
+    const b3 = A.brief("gift", ctx(), { ...o, level: 3 }), bx = A.brief("gift", ctx(), { ...o, level: 1, considerations: true, amounts: true });
+    const bt = A.brief("today", ctx(), { level: 2 });
+    const small = A.brief("weekly", ctx(), { level: 2, limit: 1000, householdIds: [hj.id], personIds: [mom.id] });
+    const rec = A.remember(L, bt), t2 = A.tablesOf(L);
+    const b4 = A.brief("today", ctx(), { level: 2 });
+    return { n: A.PURPOSES.length, b1: b1.text, b2: b2.text, b3: b3.text, bx: bx.text, bt, small, t2, b4ids: Object.keys(b4.ids), rec: { id: rec.id, ids: rec.ids },
+      s2: s2.id, s3: s3.id, s2key: s2.occurrenceKey, s3key: s3.occurrenceKey, today };
+  });
+  t.check("ブリーフ：目的は8種、頭に日時（曜日つき）・家族・地域、末に取り込み形式と本文",
+    ai.n === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）\d{2}:\d{2}\n目的：贈り物を選ぶ\n家族：/.test(ai.b1) && /地域：九州（この地域の慣習で判断）/.test(ai.b1)
+    && ai.b1.includes("【取り込み】\n+やること |") && ai.b1.includes("【取り込み終わり】") && /贈り物を3案出してください/.test(ai.b1) && /予算5,000円/.test(ai.b1), ai.b1);
+  t.check("プライバシー段階：1は名前、2は呼び名（別名）、3は続柄だけで、名前・別名・メモの中の名前も出ない",
+    /試験の母：/.test(ai.b1) && /おかあさん：/.test(ai.b2) && !/試験の母/.test(ai.b2) && !/試験の(母|本人|妻|実家)|おかあさん/.test(ai.b3) && /親：好み/.test(ai.b3), ai.b2 + "\n---\n" + ai.b3);
+  t.check("配慮事項と金額は既定で外し、選んだときだけ入る", !/そば/.test(ai.b1) && !/¥3,000/.test(ai.b1) && /配慮=そば/.test(ai.bx) && /¥3,000/.test(ai.bx), ai.bx);
+  t.check("やること：T-番号が付き、期限・持ち主を添える。番号は次のブリーフへ続く",
+    /T-(\d{4}) 試験の手配 \| 期限=2099-01-10 \| 持ち主=自分/.exec(ai.bt.text) && ai.b4ids[0] === `T-${String(Math.max(...Object.keys(ai.bt.ids).map((k) => +k.slice(2))) + 1).padStart(4, "0")}`
+    && ai.t2.ids[/T-(\d{4}) 試験の手配/.exec(ai.bt.text)[0].slice(0, 6)].key === ai.s2key, JSON.stringify({ ids: ai.bt.ids, b4: ai.b4ids }));
+  t.check("長さの上限：超えたら古い順・遠い順に省き、省いた件数を末尾に書く（取り込み形式は残る）",
+    ai.small.trimmed > 0 && /省きました/.test(ai.small.text) && ai.small.text.includes("【取り込み終わり】"), `${ai.small.text.length}／${ai.small.trimmed}`);
+
+  const SAMPLE = `今日の段取りを3つに絞りました。理由は次のとおりです。（説明は省略）
+【取り込み】
++やること | 内容=お歳暮を手配 | 期限=2026-12-12 | 持ち主=自分 | 家=テスト実家
+~やること T-0002 | 期限=2026-12-15
+✓やること T-0003
++贈答 | 向き=もらった | 日付=2026-12-24 | 相手=山田さん | 品=絵本 | 行事=誕生日 | お礼=未
++保留 | 内容=古希のお祝いを考える | 再浮上=2030-01-15
+?要確認 | 内容=12/27の参加人数
++やること 区切りのない壊れた行
++予定 | 日時=2026-13-40 10:00 | 内容=存在しない日付
+【取り込み終わり】
+この続きは不要です。`;
+  const pr = await page.evaluate((sample) => {
+    const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey();
+    const find = (t) => L.list("suggestions").find((x) => x.title === t);
+    const ctx = { ...KN.screens.social.ruleCtx(), today, names: {}, ids: { "T-0002": { key: find("試験の手配").occurrenceKey, recId: find("試験の手配").id }, "T-0003": { key: find("試験の連絡").occurrenceKey, recId: find("試験の連絡").id } } };
+    const p = A.parse(sample, ctx);
+    return { c: p.counts, found: p.found, ops: p.items.map((i) => `${i.op}:${i.kind}`), check: p.check.map((x) => x.text), inbox: p.inbox.map((x) => x.text + "/" + x.why),
+      refs: p.items.flatMap((i) => i.refs.map((r) => `${r.name}:${r.status}`)), show: p.items.map((i) => i.show.join(" ")),
+      none: A.parse("説明だけ。+やること | 内容=区切りの外", ctx).found, d: A.dayText("2026-12-24"), unclosed: A.parse("【取り込み】\n+保留 | 内容=x | 再浮上=2030-01-01", ctx).open };
+  }, SAMPLE);
+  t.check("付録C：追加3（やること・贈答・保留）・変更1・完了1、要確認2、受信箱1。区切りの外は読まない",
+    pr.c.add === 3 && pr.c.change === 1 && pr.c.done === 1 && pr.c.check === 2 && pr.c.inbox === 1 && pr.ops.join() === "add:やること,change:やること,done:やること,add:贈答,add:保留", JSON.stringify(pr));
+  t.check("要確認は「12/27の参加人数」と存在しない日付の予定、受信箱は区切りの無い壊れた行",
+    pr.check.join("|") === "12/27の参加人数|存在しない日付" && pr.inbox.join() === "+やること 区切りのない壊れた行/broken", JSON.stringify(pr));
+  t.check("名前が見つからなければ選ばせる（家=テスト実家・相手=山田さん）。日付は曜日つき、区切りの外だけなら読まない",
+    pr.refs.join() === "テスト実家:missing,山田さん:missing" && pr.d === "2026-12-24（木）" && pr.show[3].includes("2026-12-24（木）") && pr.none === false && pr.unclosed === true, JSON.stringify(pr));
+
+  const ap = await page.evaluate((sample) => {
+    const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey();
+    const find = (t) => L.list("suggestions").find((x) => x.title === t);
+    const mk = () => ({ ...KN.screens.social.ruleCtx(), today, names: {}, ids: { "T-0002": { key: find("試験の手配").occurrenceKey, recId: find("試験の手配").id }, "T-0003": { key: find("試験の連絡").occurrenceKey, recId: find("試験の連絡").id } } });
+    const snap = () => JSON.stringify(KN.store.get().social);
+    /* 選ばせないまま反映：名前の無い行は受信箱へ（人も家も作らない）。 */
+    const p1 = A.parse(sample, mk());
+    const r1 = A.apply(p1, mk(), L, "x1");
+    const afterA = { people: L.list("people").length, houses: L.list("households").length, inbox: L.list("inbox").map((x) => x.text), gifts: L.list("gifts").length, holds: L.list("holds").length,
+      due: find("試験の手配").dueDate, done: find("試験の連絡").status };
+    A.undo(r1.diff, L);
+    const back = { inbox: L.list("inbox").length, holds: L.list("holds").length, due: find("試験の手配").dueDate, done: find("試験の連絡").status, };
+    /* 作るを選ぶ：家・人が一度だけ作られ、贈答に相手と家、もらった贈答にお礼の期限。外した行は反映されない。 */
+    const p2 = A.parse(sample, mk());
+    p2.items[0].choice["テスト実家"] = "create"; p2.items[3].choice["山田さん"] = "create"; p2.items[4].on = false;
+    const r2 = A.apply(p2, mk(), L, "x2");
+    const g = L.list("gifts").find((x) => x.item === "絵本"), h = L.list("households").find((x) => x.name === "テスト実家"), who = L.list("people").find((x) => x.displayName === "山田");
+    const sg = L.list("suggestions").find((x) => x.title === "お歳暮を手配");
+    const afterB = { h: !!h, who: !!who, gift: g && g.personIds[0] === who.id && g.direction === "received" && g.occasion === "誕生日" && g.thanksDue === KN.social.addDays(g.date, 3),
+      thanksDue: g && g.thanksDue, sg: sg && sg.source === "ai" && sg.targetHouseholdId === h.id && sg.dueDate === "2026-12-12" && sg.owner === "self", holds: L.list("holds").length };
+    A.undo(r2.diff, L);
+    return { r1: r1.counts, afterA, back, r2: r2.counts, afterB, gone: L.list("gifts").filter((x) => x.item === "絵本").length + L.list("holds").length + L.list("households").filter((x) => x.name === "テスト実家").length + L.list("suggestions").filter((x) => x.title === "お歳暮を手配").length };
+  }, SAMPLE);
+  t.check("反映：名前を決めない行は受信箱へ（人も家も作らない）、変更・完了が棚に入る。元に戻すで全部戻る",
+    ap.afterA.people === 3 && ap.afterA.houses === 2 && ap.afterA.gifts === 1 && ap.afterA.holds === 1 && ap.afterA.due === "2026-12-15" && ap.afterA.done === "done"
+    && ap.afterA.inbox.some((x) => /^\+やること \| 内容=お歳暮/.test(x)) && ap.afterA.inbox.some((x) => /^要確認：12\/27/.test(x)) && ap.afterA.inbox.some((x) => /壊れた行/.test(x))
+    && ap.back.inbox === 0 && ap.back.holds === 0 && ap.back.due === "2099-01-10" && ap.back.done === "open", JSON.stringify(ap));
+  t.check("反映：「作る」を選べば家・人が一度だけ作られて贈答・やることに結ばれ、外した行は入らない。元に戻すで消える",
+    ap.afterB.h && ap.afterB.who && ap.afterB.gift && ap.afterB.sg && ap.afterB.holds === 0 && ap.gone === 0, JSON.stringify(ap));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
