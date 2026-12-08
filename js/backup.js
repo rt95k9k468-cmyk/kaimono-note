@@ -419,7 +419,7 @@
      塞いだのと同じ種類の穴）。 */
   function isEmpty(state) {
     const c = store.countsOf(state);
-    return !(c.products || c.stores || c.items || c.todos || c.days || c.entries || c.diet || c.living);
+    return !(c.products || c.stores || c.items || c.todos || c.days || c.entries || c.diet || c.social);
   }
 
   /**

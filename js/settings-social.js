@@ -1,7 +1,7 @@
 /* =========================================================
-   くらしノート — settings screen：living の行（地域・今日の件数・静かな時間・見直し・段階・書き出し）
+   くらしノート — settings screen：social の行（地域・今日の件数・静かな時間・見直し・段階・書き出し）
    土台（紙の重なり・行の部品・PAGES）は screen-settings.js。分け方は docs/settings.md の「ファイルの分け方」。
-   値は KN.store.living.settings（端末だけ。docs/living/data.md）。計画は docs/living/PLAN.md §2.10。
+   値は KN.store.social.settings（端末だけ。docs/social/data.md）。計画は docs/social/PLAN.md §2.10。
    ========================================================= */
 (function () {
   "use strict";
@@ -9,7 +9,7 @@
   const KN = window.KN;
   const S = KN.settingsParts;
   const { card, head, navRow, switchRow, pickRow, timeRow, choose } = S;
-  const L = () => KN.store.living;
+  const L = () => KN.store.social;
 
   /* 地域は PLAN.md §4 の Region。知らない値（新しい版が書いた）はそのまま見せ、書き換えない。 */
   const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
@@ -24,13 +24,13 @@
   /* 書くだけ。出ている設定の紙は app.js の subscribe が組み直す（自分で render しない。docs/traps.md）。 */
   const put = (patch) => { L().setSettings(patch); KN.motion.fire("select"); };
 
-  /** living の一枚（根っこの入口「living」の先）。 */
-  function livingPageRows() {
+  /** social の一枚（根っこの入口「social」の先）。 */
+  function socialPageRows() {
     const s = L().settings();
     const q = Array.isArray(s.quietHours) && s.quietHours.length === 2 ? s.quietHours : null;
     const pv = PRIVACY.find((p) => p.id === s.privacyDefault) || PRIVACY[1];
     return [
-      card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.living.family() })),
+      card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.social.family() })),
       card(
         pickRow({
           title: "地域", value: s.region || "",
@@ -70,20 +70,20 @@
         switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
       ),
       head("書き出し"),
-      card(navRow({ ico: "download", title: "living を書き出す", sub: "JSON", onTap: exportLiving })),
+      card(navRow({ ico: "download", title: "social を書き出す", sub: "JSON", onTap: exportSocial })),
     ];
   }
 
-  /* living の入れ物を丸ごと一つの JSON に（消した印の一件も。戻すときに要る）。全体の控え・取り込みは「出し入れ」。 */
-  function exportLiving() {
+  /* social の入れ物を丸ごと一つの JSON に（消した印の一件も。戻すときに要る）。全体の控え・取り込みは「出し入れ」。 */
+  function exportSocial() {
     const s = KN.store.get();
-    const text = JSON.stringify({ app: "kurashi-note", kind: "living", exportedAt: new Date().toISOString(),
-      living: s.living }, null, 2);
+    const text = JSON.stringify({ app: "kurashi-note", kind: "social", exportedAt: new Date().toISOString(),
+      social: s.social }, null, 2);
     const blob = new Blob([text], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `kurashi-living-${KN.util.todayKey()}.json`;
+    a.download = `kurashi-social-${KN.util.todayKey()}.json`;
     document.body.append(a);
     a.click();
     a.remove();
@@ -91,5 +91,5 @@
     KN.ui.toast("書き出しました");
   }
 
-  Object.assign(S, { livingPageRows, exportLiving });
+  Object.assign(S, { socialPageRows, exportSocial });
 })();

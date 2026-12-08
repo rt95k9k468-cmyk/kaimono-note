@@ -52,7 +52,7 @@
   const { html, node, icon } = U;
 
   /** 帯を持つタブ。 */
-  const TABS = ["archive", "notes", "todo", "list", "prices", "living", "diet"];
+  const TABS = ["archive", "notes", "todo", "list", "prices", "social", "diet"];
 
   let root = null;
   let owner = null;

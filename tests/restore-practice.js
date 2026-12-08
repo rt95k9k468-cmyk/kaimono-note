@@ -60,8 +60,8 @@ window.__diff = function (a, b, p) {
     S.setQuietDay("2026-09-03", true);
     S.setAsks([{ g: "試験", w: 2, from: "試験の出典", hint: "試験の文脈", q: "試験の問いは何か。" }]);
     S.update((s) => { s.settings.theme = "dark"; s.settings.captureDest = { 試験: "todo" }; });
-    /* living：棚ぜんぶに一件（架空の字だけ）・一件は消した印つき・設定を既定から変える。 */
-    const L = S.living;
+    /* social：棚ぜんぶに一件（架空の字だけ）・一件は消した印つき・設定を既定から変える。 */
+    const L = S.social;
     L.shelves().forEach((k) => L.add(k, { text: "試験の" + k, name: "試験の" + k }));
     const lp = L.add("people", { displayName: "試験の人", aliases: ["しけん"], roles: ["friend"] });
     L.add("gifts", { direction: "given", date: "2026-09-01", personIds: [lp.id], item: "試験の品", occasion: "お歳暮" });
@@ -82,10 +82,10 @@ window.__diff = function (a, b, p) {
   const dietEmpty = await page.evaluate(() => Object.entries(KN.store.get().diet)
     .filter(([, v]) => Array.isArray(v) && !v.length).map(([k]) => k));
   t.check("材料：ダイエットの棚（体重・食事・食べもの・健康・お酒・飲みたくなった）が全部入っている", dietEmpty.length === 0, dietEmpty.join(","));
-  const livingEmpty = await page.evaluate(() => Object.entries(KN.store.get().living)
+  const socialEmpty = await page.evaluate(() => Object.entries(KN.store.get().social)
     .filter(([, v]) => Array.isArray(v) && !v.length).map(([k]) => k));
-  t.check("材料：living の棚が全部入っていて、件数に数える", livingEmpty.length === 0 && c0.living >= 16,
-    `${livingEmpty.join(",")} living=${c0.living}`);
+  t.check("材料：social の棚が全部入っていて、件数に数える", socialEmpty.length === 0 && c0.social >= 16,
+    `${socialEmpty.join(",")} social=${c0.social}`);
 
   /* ================= A. ファイルの書き出し → 全部消す → 戻す ================= */
   const A = await page.evaluate(() => {

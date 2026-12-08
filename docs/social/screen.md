@@ -1,11 +1,11 @@
-# living の画面（Phase 2 で決めたこと）
+# social の画面（Phase 2 で決めたこと）
 
 ## 席
 
-- 帯の四つめ（daily と health のあいだ。前の shopping の場所）。id・道は `living`／`#living`、絵は Phosphor の `house`。
-  画面は `js/screen-living.js`（`KN.screens.living`）。数字キーは 4。
+- 帯の四つめ（daily と health のあいだ。前の shopping の場所）。id・道は `social`／`#social`、絵は Phosphor の `house`。
+  画面は `js/screen-social.js`（`KN.screens.social`）。数字キーは 4。
 - 上の帯は共通のまま：題は今日（曜日つき）で押しても何も起きない。暦は持たない（archive・ノートと同じ `putCal(…, null)`）。
-- 送る器は紙（`.tl-sheet`。screens.css の「外枠と、その中を流れる中身」の並びに `#screen-living` を足した）。
+- 送る器は紙（`.tl-sheet`。screens.css の「外枠と、その中を流れる中身」の並びに `#screen-social` を足した）。
 
 ## 面（サブナビ）
 
@@ -21,11 +21,11 @@
   （欄を足さない。振り分けは Phase 4 から）。
 - 受信箱はホームの一段（件数・新しい順・いつ は `formatDay`）。× は印だけ（`remove`）。入れる・外すのどちらも「元に戻す」。
 
-## 設定（`js/settings-living.js`、目次の「席」）
+## 設定（`js/settings-social.js`、目次の「席」）
 
 - 地域・今日に出す件数（1〜5）・静かな時間（入れると 22:00〜7:00）・見直しの曜日と時刻・AI に渡すときの名前の出し方・季節のひとこと・
-  living を書き出す（`kurashi-living-日付.json`。消した印の一件も）。書いたら組み直しは subscribe に任せる。
-- 「家族の基本」：自分がいなければ初回の案内、いれば人と家の面へ。living だけの取り込みは作らない（全体の取り込みは「出し入れ」。上書きの事故を増やさない）。
+  social を書き出す（`kurashi-social-日付.json`。消した印の一件も）。書いたら組み直しは subscribe に任せる。
+- 「家族の基本」：自分がいなければ初回の案内、いれば人と家の面へ。social だけの取り込みは作らない（全体の取り込みは「出し入れ」。上書きの事故を増やさない）。
 
 ## 人と家（Phase 3）
 

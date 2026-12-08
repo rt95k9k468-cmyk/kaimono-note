@@ -36,12 +36,12 @@ const KNOWN = { open: [], import: [] };
     S.addEntry({ date: "2026-09-01", type: "reading", title: "試験の本", author: "試験", pageFrom: 1, pageTo: 10 });
     S.setDayLog("2026-09-01", { memo: "試験の日記です。", wake: "07:00", sleep: "23:00" });
     S.setAsks([{ g: "試験", w: 2, from: "試験の出典", hint: "試験の文脈", q: "試験の問いは何か。" }]);
-    /* living の棚ぜんぶ（入れ子の物・配列の中の物も）と設定。 */
-    S.living.shelves().forEach((k) => S.living.add(k, { text: "試験の" + k }));
-    S.living.add("households", { name: "試験の家", flags: { sendsOseibo: true }, customs: [{ scope: "household", key: "試験", value: "試験" }],
+    /* social の棚ぜんぶ（入れ子の物・配列の中の物も）と設定。 */
+    S.social.shelves().forEach((k) => S.social.add(k, { text: "試験の" + k }));
+    S.social.add("households", { name: "試験の家", flags: { sendsOseibo: true }, customs: [{ scope: "household", key: "試験", value: "試験" }],
       greetings: [{ year: 2026, nengajoSent: true }] });
-    S.living.add("people", { displayName: "試験の人", relations: [{ toPersonId: "x", kind: "other" }], wishes: [{ text: "試験", addedAt: "2026-09-01" }] });
-    S.living.add("playbooks", { name: "試験の段取り", steps: [{ offsetDays: -7, text: "試験" }] });
+    S.social.add("people", { displayName: "試験の人", relations: [{ toPersonId: "x", kind: "other" }], wishes: [{ text: "試験", addedAt: "2026-09-01" }] });
+    S.social.add("playbooks", { name: "試験の段取り", steps: [{ offsetDays: -7, text: "試験" }] });
     /* やることの中の入れ物（手順・置き直しの控え・活動・運んだ印）と、食事の AI の欄（区分・費用）。 */
     S.update((s) => {
       s.todos.unshift({ id: "t-uk", title: "試験の用事", due: "2026-09-01", order: -1,

@@ -27,7 +27,7 @@
   "use strict";
 
   const KN = window.KN;
-  const TABS = ["archive", "notes", "todo", "living", "diet"];
+  const TABS = ["archive", "notes", "todo", "social", "diet"];
   const WIDE = window.matchMedia("(min-width: 840px)");
   const OFF = "kn-keys-off";
   const on = () => { try { return localStorage.getItem(OFF) !== "1"; } catch (_) { return true; } };

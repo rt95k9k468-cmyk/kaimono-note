@@ -44,7 +44,7 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(300);
     return page.locator(top).innerText();
   };
-  const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "living", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
+  const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "social", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()));
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();

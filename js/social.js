@@ -1,6 +1,6 @@
 /* =========================================================
-   くらしノート — living の計算（画面を持たない）
-   日付の計算は docs/living/PLAN.md §5.2（試験は tests/living.js）、呼び方と別名の照合は docs/living/data.md。
+   くらしノート — social の計算（画面を持たない）
+   日付の計算は docs/social/PLAN.md §5.2（試験は tests/social.js）、呼び方と別名の照合は docs/social/data.md。
    日はみな 'YYYY-MM-DD' の文字列で受け渡す（時差に触れないよう UTC の暦で数える）。
    ========================================================= */
 (function () {
@@ -301,7 +301,7 @@
 
   const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
 
-  KN.living = {
+  KN.social = {
     REGIONS, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,

@@ -348,7 +348,7 @@ function rgbOf(s) {
   await page.evaluate(() => { KN.app.showScreen("todo"); document.getAnimations().forEach((a) => a.finish()); });
   await wait(400);
   const sl = await page.evaluate(() => {
-    KN.app.showScreen("living");   // 買うものは daily の続きの面で流れない（docs/shopping.md）
+    KN.app.showScreen("social");   // 買うものは daily の続きの面で流れない（docs/shopping.md）
     /* 止めるのは時計で走る動きだけ。送りに連れる動き（紙の頭の縁・`scroll()`）は時刻を
        持たず、ms の currentTime を置くと投げる（docs/motion.md の「反応を足す」）。 */
     document.getAnimations().filter((a) => a.timeline === document.timeline)
@@ -359,7 +359,7 @@ function rgbOf(s) {
     probe.style.color = getComputedStyle(document.documentElement).getPropertyValue("--c-sheet").trim();
     const sheet = getComputedStyle(probe).color;
     probe.remove();
-    return { out: r("screen-todo").right, in: r("screen-living").left, sheet };
+    return { out: r("screen-todo").right, in: r("screen-social").left, sheet };
   });
   c.check("タブを流す途中、二枚は並んで流れる（重ならない）", sl.in > 20 && sl.in < 370 && Math.abs(sl.out - sl.in) < 1, JSON.stringify(sl));
   await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));

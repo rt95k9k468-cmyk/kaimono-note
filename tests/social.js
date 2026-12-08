@@ -1,20 +1,20 @@
-/* living タブ（docs/living/PLAN.md・docs/living/data.md）。Phase 2 の区切り1：データ層。
-   入れ物 living の既定・読み書きの道（KN.store.living）・消すは印だけ・設定の補い・
-   読み直しで残る・書き出しに乗る・同期の棚（送る／端末だけ）・古い記録（living の無い）を開いても既存の欄が変わらない。
+/* social タブ（docs/social/PLAN.md・docs/social/data.md）。Phase 2 の区切り1：データ層。
+   入れ物 social の既定・読み書きの道（KN.store.social）・消すは印だけ・設定の補い・
+   読み直しで残る・書き出しに乗る・同期の棚（送る／端末だけ）・古い記録（social の無い）を開いても既存の欄が変わらない。
    字は架空だけ（個人データを置かない）。画面の試験は区切り2から、この台本に足す。 */
 const { open, checker } = require("./lib");
 
 (async () => {
-  const t = checker("living");
+  const t = checker("social");
   const { browser, page, errors } = await open();
 
   /* ---------- 既定 ---------- */
   const base = await page.evaluate(() => {
     const S = KN.store;
     S.reset();
-    const l = S.get().living;
-    return { shelves: S.living.shelves(), keys: Object.keys(l), settings: l.settings,
-      empty: S.living.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
+    const l = S.get().social;
+    return { shelves: S.social.shelves(), keys: Object.keys(l), settings: l.settings,
+      empty: S.social.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
   });
   t.check("既定：棚が14（ai を含む）で、どれも空", base.shelves.length === 14 && base.empty, base.shelves.join(","));
   t.check("既定：設定は九州・今日に3件・日曜20時・段階2・季節のひとことあり",
@@ -24,7 +24,7 @@ const { open, checker } = require("./lib");
 
   /* ---------- 読み書き ---------- */
   const rw = await page.evaluate(() => {
-    const L = KN.store.living;
+    const L = KN.store.social;
     const p = L.add("people", { displayName: "試験の人", extra: "知らない欄" });
     const g = L.add("gifts", { item: "試験の品", occasion: "未来の行事" });
     const x = L.add("inbox", { text: "試験のひとこと" });
@@ -36,7 +36,7 @@ const { open, checker } = require("./lib");
     try { L.add("nope", {}); } catch (_) { threw = true; }
     const copy = L.get("people", p.id); copy.displayName = "写しを直す";
     return { p, g, u, rm, listed, all, back, threw, still: L.get("people", p.id).displayName,
-      counts: KN.store.countsOf().living, miss: L.update("people", "無い", { kana: "x" }) };
+      counts: KN.store.countsOf().social, miss: L.update("people", "無い", { kana: "x" }) };
   });
   t.check("足す：id は棚の頭つき・作った日と直した日・消した印は null・既定 self",
     /^lp-/.test(rw.p.id) && rw.p.createdAt === rw.p.updatedAt && rw.p.deletedAt === null && rw.p.visibility === "self"
@@ -50,11 +50,11 @@ const { open, checker } = require("./lib");
     !!rw.rm.deletedAt && rw.listed === 0 && rw.all === 1 && rw.back.deletedAt === null);
   t.check("知らない棚は投げる・無い id は null・返す一件は写し",
     rw.threw && rw.miss === null && rw.still === "試験の人");
-  t.check("件数（countsOf）に living が入る", rw.counts === 3, String(rw.counts));
+  t.check("件数（countsOf）に social が入る", rw.counts === 3, String(rw.counts));
 
   /* ---------- 設定 ---------- */
   const st = await page.evaluate(() => {
-    const L = KN.store.living;
+    const L = KN.store.social;
     const a = L.setSettings({ region: "関東", weeklyReview: { time: "21:00" }, todayLimit: 99, privacyDefault: 7 });
     const b = L.setSettings({ todayLimit: 0, seasonalTips: false });
     return { a, b };
@@ -65,76 +65,97 @@ const { open, checker } = require("./lib");
   t.check("設定：0件は既定の3へ・季節のひとことを切れる", st.b.todayLimit === 3 && st.b.seasonalTips === false, JSON.stringify(st.b));
 
   /* ---------- 読み直し・書き出し ---------- */
-  const before = await page.evaluate(() => JSON.stringify(KN.store.get().living));
+  const before = await page.evaluate(() => JSON.stringify(KN.store.get().social));
   await page.waitForTimeout(400);
   await page.reload();
   await page.waitForFunction(() => window.KN && KN.store && KN.app);
-  const after = await page.evaluate(() => ({ l: JSON.stringify(KN.store.get().living), f: JSON.parse(KN.store.exportJSON()).living }));
-  t.check("読み直しても living が一字も変わらない", after.l === before, `${before.length}字 → ${after.l.length}字`);
-  t.check("書き出し（JSON）に living が乗る", !!after.f && after.f.people.length === 1 && after.f.settings.region === "関東");
+  const after = await page.evaluate(() => ({ l: JSON.stringify(KN.store.get().social), f: JSON.parse(KN.store.exportJSON()).social }));
+  t.check("読み直しても social が一字も変わらない", after.l === before, `${before.length}字 → ${after.l.length}字`);
+  t.check("書き出し（JSON）に social が乗る", !!after.f && after.f.people.length === 1 && after.f.settings.region === "関東");
 
   /* ---------- 同期の棚 ---------- */
   const sy = await page.evaluate(() => {
     const m = KN.sync.shelvesOf(KN.store.get());
-    return { unknown: KN.sync.unknown(), shelves: [...m.keys()].filter((k) => k.startsWith("living")) };
+    return { unknown: KN.sync.unknown(), shelves: [...m.keys()].filter((k) => k.startsWith("social")) };
   });
-  t.check("同期：living の棚はどれも送る／端末だけに分かれている", sy.unknown.length === 0, sy.unknown.join(","));
+  t.check("同期：social の棚はどれも送る／端末だけに分かれている", sy.unknown.length === 0, sy.unknown.join(","));
   t.check("同期：送るのは人・贈答・受信箱など（設定・ai は送らない）",
-    sy.shelves.includes("living.people") && sy.shelves.some((k) => k.startsWith("living.gifts"))
-    && !sy.shelves.some((k) => k === "living.settings" || k.startsWith("living.ai")), sy.shelves.join(","));
+    sy.shelves.includes("social.people") && sy.shelves.some((k) => k.startsWith("social.gifts"))
+    && !sy.shelves.some((k) => k === "social.settings" || k.startsWith("social.ai")), sy.shelves.join(","));
 
-  /* ---------- living の無い古い記録を開く ---------- */
+  /* ---------- social の無い古い記録を開く ---------- */
   const old = await page.evaluate(() => {
     const S = KN.store;
     S.reset();
     S.loadSample();
-    /* 比べる相手は living のある同じ記録を開いたもの（開く道が直す欄は、どちらにも同じに効く）。 */
+    /* 比べる相手は social のある同じ記録を開いたもの（開く道が直す欄は、どちらにも同じに効く）。 */
     const s = JSON.parse(JSON.stringify(S.get()));
-    const opened = (raw) => { S.adoptRaw(JSON.stringify(raw)); const g = JSON.parse(JSON.stringify(S.get())); const l = g.living; delete g.living; return { g: JSON.stringify(g), l }; };
+    const opened = (raw) => { S.adoptRaw(JSON.stringify(raw)); const g = JSON.parse(JSON.stringify(S.get())); const l = g.social; delete g.social; return { g: JSON.stringify(g), l }; };
     const want = opened(s);
-    delete s.living;
+    delete s.social;
     const got = opened(s);
-    return { same: got.g === want.g, l: !!got.l && S.living.shelves().every((k) => Array.isArray(got.l[k]) && !got.l[k].length) };
+    return { same: got.g === want.g, l: !!got.l && S.social.shelves().every((k) => Array.isArray(got.l[k]) && !got.l[k].length) };
   });
-  t.check("living の無い記録を開くと、空の living が足されるだけ（ほかの欄は変わらない）", old.same && old.l);
+  t.check("social の無い記録を開くと、空の social が足されるだけ（ほかの欄は変わらない）", old.same && old.l);
+
+  /* ---------- 前の名前 living の記録を開く（social に写す。living は消さない） ---------- */
+  const mv = await page.evaluate(() => {
+    const S = KN.store;
+    S.reset();
+    S.social.add("people", { displayName: "試験の人" });
+    S.social.add("gifts", { item: "試験の品" });
+    const raw = JSON.parse(JSON.stringify(S.get()));
+    raw.living = raw.social; delete raw.social;
+    const cOld = S.countsOf(raw).social;
+    S.adoptRaw(JSON.stringify(raw));
+    const g = S.get();
+    /* 両方あれば social が勝つ（living は古い版が書いたもの）。 */
+    const both = JSON.parse(JSON.stringify(g));
+    both.living = { people: [{ id: "lp-x", displayName: "古い名前の人" }] };
+    S.adoptRaw(JSON.stringify(both));
+    return { people: S.social.list("people").map((x) => x.displayName), gifts: S.social.list("gifts").length,
+      keepLiving: !!g.living && g.living.people.length === 1, cOld };
+  });
+  t.check("前の名前 living の記録は social に写り、living も残る", mv.gifts === 1 && mv.keepLiving && mv.cOld === 2, JSON.stringify(mv));
+  t.check("social と living の両方があれば social が勝つ", mv.people.length === 1 && mv.people[0] === "試験の人", JSON.stringify(mv.people));
 
   /* ---------- 画面：帯の席（区切り2） ---------- */
   await page.evaluate(() => KN.store.reset());
-  await page.click('#tabbar .tab[data-tab="living"]');
+  await page.click('#tabbar .tab[data-tab="social"]');
   await page.waitForTimeout(700);
   const seat = await page.evaluate(() => {
     const tabs = [...document.querySelectorAll("#tabbar .tab")].map((b) => b.dataset.tab);
-    const scr = document.getElementById("screen-living");
+    const scr = document.getElementById("screen-social");
     return { tabs, active: KN.app.activeScreen(), shown: !!scr && !scr.hidden && scr.classList.contains("is-active"),
       head: !document.getElementById("head").hidden, hash: location.hash,
       scroller: KN.app.scrollerOf(scr) && KN.app.scrollerOf(scr).classList.contains("tl-sheet") };
   });
-  t.check("帯は五席で、living は daily と health のあいだ",
-    seat.tabs.join(",") === "archive,notes,todo,living,diet", seat.tabs.join(","));
-  t.check("living の席を押すと living が出る（帯あり・道 #living）",
-    seat.active === "living" && seat.shown && seat.head && seat.hash === "#living", JSON.stringify(seat));
+  t.check("帯は五席で、social は daily と health のあいだ",
+    seat.tabs.join(",") === "archive,notes,todo,social,diet", seat.tabs.join(","));
+  t.check("social の席を押すと social が出る（帯あり・道 #social）",
+    seat.active === "social" && seat.shown && seat.head && seat.hash === "#social", JSON.stringify(seat));
   t.check("送る器は紙", seat.scroller);
 
   /* ---------- 画面：面の札8つと空の画面（区切り3） ---------- */
-  const navIds = await page.$$eval("#screen-living .lv-nav .chip", (bs) => bs.map((b) => b.dataset.id));
+  const navIds = await page.$$eval("#screen-social .sc-nav .chip", (bs) => bs.map((b) => b.dataset.id));
   t.check("面の札は8つ（ホーム・人と家・贈答・暦・子ども・運営・AI・知識）",
     navIds.join(",") === "home,people,gifts,cal,kids,ops,ai,know", navIds.join(","));
   const faces = [];
   for (const id of navIds.slice(1).concat("home")) {
-    await page.click(`#screen-living .lv-nav .chip[data-id="${id}"]`);
+    await page.click(`#screen-social .sc-nav .chip[data-id="${id}"]`);
     const slid = await page.evaluate(() => document.getAnimations().some((a) => /^scr-/.test(a.animationName || "")));
     await page.waitForTimeout(150);
     faces.push(await page.evaluate((want) => {
-      const scr = document.getElementById("screen-living");
-      const sh = scr.querySelector(".lv-sheet");
+      const scr = document.getElementById("screen-social");
+      const sh = scr.querySelector(".sc-sheet");
       const t = sh && sh.querySelector(".empty .empty-title");
-      return { want, face: sh && sh.dataset.face, pressed: scr.querySelector('.lv-nav .chip[aria-pressed="true"]').dataset.id,
+      return { want, face: sh && sh.dataset.face, pressed: scr.querySelector('.sc-nav .chip[aria-pressed="true"]').dataset.id,
         title: t ? t.textContent.trim() : "", active: KN.app.activeScreen() };
     }, id));
     faces[faces.length - 1].slid = slid;
   }
-  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== f.want || f.active !== "living");
-  t.check("札を押すとその面へ（席は living のまま）", !badFace.length, JSON.stringify(badFace));
+  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== f.want || f.active !== "social");
+  t.check("札を押すとその面へ（席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
   t.check("どの面も空なら絵と「〜はありません」だけ", faces.every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
@@ -144,56 +165,56 @@ const { open, checker } = require("./lib");
     const b = document.querySelector("#dock .add-fab");
     return b ? b.getAttribute("aria-label") : "";
   });
-  t.check("living の＋は「ひとこと入れる」", fab === "ひとこと入れる", fab);
+  t.check("social の＋は「ひとこと入れる」", fab === "ひとこと入れる", fab);
   await page.click("#dock .add-fab");
   await page.waitForTimeout(400);
-  const tagIds = await page.$$eval(".sheet .lv-quick .chip", (bs) => bs.map((b) => b.dataset.id));
+  const tagIds = await page.$$eval(".sheet .sc-quick .chip", (bs) => bs.map((b) => b.dataset.id));
   t.check("ひとことの札は8つ（もらった〜メモ）",
     tagIds.join(",") === "もらった,あげた,会った,近況,ほしい物,決めた,保留,メモ", tagIds.join(","));
-  await page.click('.sheet .lv-quick .chip[data-id="もらった"]');
-  await page.fill(".sheet .lv-quick .js-text", "試験のひとこと");
+  await page.click('.sheet .sc-quick .chip[data-id="もらった"]');
+  await page.fill(".sheet .sc-quick .js-text", "試験のひとこと");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
   const got = await page.evaluate(() => ({
-    inbox: KN.store.living.list("inbox").map((x) => x.text),
-    n: (document.querySelector("#screen-living .lv-inbox .lv-n") || {}).textContent,
-    rows: [...document.querySelectorAll("#screen-living .lv-row .lv-row-text")].map((e) => e.textContent),
-    when: (document.querySelector("#screen-living .lv-row-when") || {}).textContent,
+    inbox: KN.store.social.list("inbox").map((x) => x.text),
+    n: (document.querySelector("#screen-social .sc-inbox .sc-n") || {}).textContent,
+    rows: [...document.querySelectorAll("#screen-social .sc-row .sc-row-text")].map((e) => e.textContent),
+    when: (document.querySelector("#screen-social .sc-row-when") || {}).textContent,
   }));
   t.check("入れると「札：ひとこと」の一行が受信箱へ", got.inbox.join("|") === "もらった：試験のひとこと", got.inbox.join("|"));
   t.check("ホームに受信箱の一段（件数1・その一行・今日）",
     got.n === "1" && got.rows.join("|") === "もらった：試験のひとこと" && got.when === "今日", JSON.stringify(got));
   await page.click(".toast .toast-action");
   await page.waitForTimeout(400);
-  const undone = await page.evaluate(() => ({ n: KN.store.living.list("inbox").length, all: KN.store.living.list("inbox", { all: true }).length,
-    empty: !!document.querySelector("#screen-living .lv-sheet .empty") }));
+  const undone = await page.evaluate(() => ({ n: KN.store.social.list("inbox").length, all: KN.store.social.list("inbox", { all: true }).length,
+    empty: !!document.querySelector("#screen-social .sc-sheet .empty") }));
   t.check("「元に戻す」で受信箱から外れる（印だけ・ホームは空の絵）", undone.n === 0 && undone.all === 1 && undone.empty, JSON.stringify(undone));
   /* 札なし・× で外す・元に戻す */
   await page.click("#dock .add-fab");
   await page.waitForTimeout(400);
-  await page.fill(".sheet .lv-quick .js-text", "札なしの一行");
-  await page.press(".sheet .lv-quick .js-text", "Enter");
+  await page.fill(".sheet .sc-quick .js-text", "札なしの一行");
+  await page.press(".sheet .sc-quick .js-text", "Enter");
   await page.waitForTimeout(500);
-  const plain = await page.evaluate(() => KN.store.living.list("inbox").map((x) => x.text));
+  const plain = await page.evaluate(() => KN.store.social.list("inbox").map((x) => x.text));
   t.check("札なしなら書いたとおり・改行で入る", plain.join("|") === "札なしの一行", plain.join("|"));
-  await page.click("#screen-living .lv-row .lv-drop");
+  await page.click("#screen-social .sc-row .sc-drop");
   await page.waitForTimeout(400);
-  const dropped = await page.evaluate(() => KN.store.living.list("inbox").length);
+  const dropped = await page.evaluate(() => KN.store.social.list("inbox").length);
   await page.click(".toast .toast-action");
   await page.waitForTimeout(400);
-  const back = await page.evaluate(() => KN.store.living.list("inbox").map((x) => x.text));
+  const back = await page.evaluate(() => KN.store.social.list("inbox").map((x) => x.text));
   t.check("× で外し、「元に戻す」で戻る", dropped === 0 && back.join("|") === "札なしの一行", `${dropped} ${back.join("|")}`);
 
   /* ---------- 画面：設定（区切り5） ---------- */
-  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "living" }]); });
+  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "social" }]); });
   await page.waitForTimeout(600);
   const setRows = await page.$$eval(".set-layer:last-child .set-title", (es) => es.map((e) => e.textContent.trim()));
-  t.check("設定の living：地域・今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
-    ["地域", "今日に出す件数", "静かな時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "living を書き出す"]
+  t.check("設定の social：地域・今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
+    ["地域", "今日に出す件数", "静かな時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "social を書き出す"]
       .every((w) => setRows.some((r) => r.startsWith(w))), setRows.join("／"));
   await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "静かな時間" }).click();
   await page.waitForTimeout(400);
-  const quiet = await page.evaluate(() => ({ q: KN.store.living.settings().quietHours,
+  const quiet = await page.evaluate(() => ({ q: KN.store.social.settings().quietHours,
     times: [...document.querySelectorAll(".set-layer:last-child .set-row.is-time .set-title")].map((e) => e.textContent) }));
   t.check("静かな時間を入れると 22:00〜7:00 が入り、始まり・終わりの行が出る",
     JSON.stringify(quiet.q) === '["22:00","07:00"]' && quiet.times.includes("始まり") && quiet.times.includes("終わり"), JSON.stringify(quiet));
@@ -201,120 +222,120 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   await page.locator(".set-menu-item", { hasText: "5件" }).click();
   await page.waitForTimeout(300);
-  const lim = await page.evaluate(() => KN.store.living.settings().todayLimit);
+  const lim = await page.evaluate(() => KN.store.social.settings().todayLimit);
   t.check("今日に出す件数を5件に", lim === 5, String(lim));
   const [dl] = await Promise.all([page.waitForEvent("download"),
-    page.locator(".set-layer:last-child .set-row", { hasText: "living を書き出す" }).click()]);
+    page.locator(".set-layer:last-child .set-row", { hasText: "social を書き出す" }).click()]);
   const out = JSON.parse(require("fs").readFileSync(await dl.path(), "utf8"));
-  t.check("書き出しは living の JSON（受信箱・設定・消した印の一件も）",
-    /^kurashi-living-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()) && out.kind === "living"
-    && out.living.inbox.length === 2 && out.living.settings.todayLimit === 5, dl.suggestedFilename());
+  t.check("書き出しは social の JSON（受信箱・設定・消した印の一件も）",
+    /^kurashi-social-\d{4}-\d{2}-\d{2}\.json$/.test(dl.suggestedFilename()) && out.kind === "social"
+    && out.social.inbox.length === 2 && out.social.settings.todayLimit === 5, dl.suggestedFilename());
 
   /* ---------- 読み直しても残る（区切り6） ---------- */
   await page.reload();
-  await page.waitForFunction(() => window.KN && KN.screens && KN.screens.living);
-  await page.evaluate(() => KN.app.showScreen("living"));
+  await page.waitForFunction(() => window.KN && KN.screens && KN.screens.social);
+  await page.evaluate(() => KN.app.showScreen("social"));
   await page.waitForTimeout(600);
-  const kept = await page.evaluate(() => ({ inbox: KN.store.living.list("inbox").map((x) => x.text),
-    s: KN.store.living.settings(), face: KN.screens.living.face(),
-    rows: [...document.querySelectorAll("#screen-living .lv-row-text")].map((e) => e.textContent) }));
+  const kept = await page.evaluate(() => ({ inbox: KN.store.social.list("inbox").map((x) => x.text),
+    s: KN.store.social.settings(), face: KN.screens.social.face(),
+    rows: [...document.querySelectorAll("#screen-social .sc-row-text")].map((e) => e.textContent) }));
   t.check("読み直しても受信箱と設定が残り、面はホームから",
     kept.inbox.join("|") === "札なしの一行" && kept.rows.join("|") === "札なしの一行" && kept.s.todayLimit === 5
     && JSON.stringify(kept.s.quietHours) === '["22:00","07:00"]' && kept.face === "home", JSON.stringify(kept));
 
   /* ---------- 画面：人と家（Phase 3 の区切り2） ---------- */
-  await page.evaluate(() => KN.screens.living.toFace("people"));
+  await page.evaluate(() => KN.screens.social.toFace("people"));
   await page.waitForTimeout(400);
-  const e0 = await page.evaluate(() => ({ empty: !!document.querySelector("#screen-living .lv-sheet .empty"),
-    start: !!document.querySelector("#screen-living .lv-start") }));
+  const e0 = await page.evaluate(() => ({ empty: !!document.querySelector("#screen-social .sc-sheet .empty"),
+    start: !!document.querySelector("#screen-social .sc-start") }));
   t.check("人と家：空なら絵と「家族を入れる」", e0.empty && e0.start, JSON.stringify(e0));
   await page.evaluate(() => {
-    const L = KN.store.living;
+    const L = KN.store.social;
     const h = L.add("households", { name: "試験の家", region: "関東", owner: "self" });
     L.add("people", { displayName: "試験の自分", roles: ["self"], sex: "male", birthDate: "1990-05-01", householdId: h.id });
   });
   await page.waitForTimeout(400);
-  await page.click("#screen-living .js-add-house");
+  await page.click("#screen-social .js-add-house");
   await page.waitForTimeout(400);
-  await page.fill(".sheet .lv-form .js-name", "試験の実家");
-  await page.click('.sheet .lv-form .js-region .chip[data-id="東北"]');
+  await page.fill(".sheet .sc-form .js-name", "試験の実家");
+  await page.click('.sheet .sc-form .js-region .chip[data-id="東北"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
-  const h2 = await page.evaluate(() => ({ hs: KN.store.living.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
-    heads: [...document.querySelectorAll("#screen-living .lv-part .lv-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")) }));
+  const h2 = await page.evaluate(() => ({ hs: KN.store.social.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
+    heads: [...document.querySelectorAll("#screen-social .sc-part .sc-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")) }));
   t.check("家を足す：名前・地域、持ち主は既定の二人。わが家が上", h2.hs.join("|") === "試験の家:関東:self|試験の実家:東北:both"
     && h2.heads.join("|") === "試験の家関東・自分|試験の実家東北・二人", JSON.stringify(h2));
-  await page.click("#screen-living .lv-part:nth-child(2) .js-add");
+  await page.click("#screen-social .sc-part:nth-child(2) .js-add");
   await page.waitForTimeout(400);
-  await page.fill(".sheet .lv-form .js-name", "試験の母");
-  await page.fill(".sheet .lv-form .js-birth", "1960/5/5");
-  await page.click('.sheet .lv-form .js-sex .chip[data-id="female"]');
+  await page.fill(".sheet .sc-form .js-name", "試験の母");
+  await page.fill(".sheet .sc-form .js-birth", "1960/5/5");
+  await page.click('.sheet .sc-form .js-sex .chip[data-id="female"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
   const p2 = await page.evaluate(() => {
-    const L = KN.store.living, m = L.list("people").find((p) => p.displayName === "試験の母");
-    const roles = [...document.querySelectorAll("#screen-living .lv-part:nth-child(2) .lv-row")].map((e) => e.textContent.replace(/\s+/g, ""));
-    return { m, roles, age: KN.living.ageText(m, KN.util.todayKey()) };
+    const L = KN.store.social, m = L.list("people").find((p) => p.displayName === "試験の母");
+    const roles = [...document.querySelectorAll("#screen-social .sc-part:nth-child(2) .sc-row")].map((e) => e.textContent.replace(/\s+/g, ""));
+    return { m, roles, age: KN.social.ageText(m, KN.util.todayKey()) };
   });
   t.check("家の＋で、その家の人を足す（誕生日・性別）",
     p2.m.householdId && p2.m.birthDate === "1960-05-05" && p2.m.sex === "female" && p2.m.birthMonthDay == null, JSON.stringify(p2.m));
   t.check("人の行：名前・年齢", p2.roles.length === 1 && p2.roles[0] === "試験の母" + p2.age, JSON.stringify(p2.roles));
-  await page.click("#screen-living .lv-part:nth-child(2) .lv-row-hit");
+  await page.click("#screen-social .sc-part:nth-child(2) .sc-row-hit");
   await page.waitForTimeout(400);
-  await page.fill(".sheet .lv-form .js-alias", "試験ばあ、ばあば");
-  await page.fill(".sheet .lv-form .js-birth", "あいう");
+  await page.fill(".sheet .sc-form .js-alias", "試験ばあ、ばあば");
+  await page.fill(".sheet .sc-form .js-birth", "あいう");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(300);
-  const bad = await page.evaluate(() => !!document.querySelector(".sheet .lv-form"));
-  await page.fill(".sheet .lv-form .js-birth", "5月5日");
+  const bad = await page.evaluate(() => !!document.querySelector(".sheet .sc-form"));
+  await page.fill(".sheet .sc-form .js-birth", "5月5日");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
-  const p3 = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母"));
+  const p3 = await page.evaluate(() => KN.store.social.list("people").find((p) => p.displayName === "試験の母"));
   t.check("読めない誕生日では閉じない・年なしは月日だけ・別名は「、」で分ける",
     bad && p3.birthDate == null && p3.birthMonthDay === "05-05" && p3.aliases.join("|") === "試験ばあ|ばあば", JSON.stringify(p3));
   await page.click(".toast .toast-action");
   await page.waitForTimeout(400);
-  const p4 = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母"));
+  const p4 = await page.evaluate(() => KN.store.social.list("people").find((p) => p.displayName === "試験の母"));
   t.check("直したあとの「元に戻す」で前の形へ", p4.birthDate === "1960-05-05" && p4.birthMonthDay == null && !p4.aliases.length,
     JSON.stringify(p4));
-  await page.evaluate(() => { const L = KN.store.living, m = L.list("people").find((p) => p.displayName === "試験の母");
+  await page.evaluate(() => { const L = KN.store.social, m = L.list("people").find((p) => p.displayName === "試験の母");
     L.update("people", m.id, { aliases: ["ばあば"] }); });
   await page.waitForTimeout(300);
-  await page.fill("#screen-living .js-find", "ばあば");
+  await page.fill("#screen-social .js-find", "ばあば");
   await page.waitForTimeout(300);
-  const f2 = await page.evaluate(() => [...document.querySelectorAll("#screen-living .lv-part .lv-row")].map((e) => e.textContent.replace(/\s+/g, "")));
-  await page.fill("#screen-living .js-find", "実家");
+  const f2 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-part .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")));
+  await page.fill("#screen-social .js-find", "実家");
   await page.waitForTimeout(300);
-  const f3 = await page.evaluate(() => [...document.querySelectorAll("#screen-living .lv-part .lv-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")));
-  await page.fill("#screen-living .js-find", "");
+  const f3 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-part .sc-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")));
+  await page.fill("#screen-social .js-find", "");
   t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.join("|") === "試験の実家東北・二人",
     JSON.stringify({ f2, f3 }));
-  await page.click("#screen-living .lv-part:nth-child(2) .js-house");
+  await page.click("#screen-social .sc-part:nth-child(2) .js-house");
   await page.waitForTimeout(400);
   await page.click(".sheet .js-menu");
   await page.waitForTimeout(300);
   await page.locator(".pop-menu-item, [role=menuitem]", { hasText: "消す" }).first().click();
   await page.waitForTimeout(500);
-  const gone = await page.evaluate(() => ({ hs: KN.store.living.list("households").length,
-    rest: [...document.querySelectorAll("#screen-living .lv-part .lv-h")].map((e) => e.textContent.replace(/\s+/g, "")) }));
+  const gone = await page.evaluate(() => ({ hs: KN.store.social.list("households").length,
+    rest: [...document.querySelectorAll("#screen-social .sc-part .sc-h")].map((e) => e.textContent.replace(/\s+/g, "")) }));
   await page.click(".toast .toast-action");
   await page.waitForTimeout(400);
-  const back2 = await page.evaluate(() => KN.store.living.list("households").length);
+  const back2 = await page.evaluate(() => KN.store.social.list("households").length);
   t.check("家を消すと構成員は「ほかの人」へ、元に戻すで戻る",
     gone.hs === 1 && gone.rest.some((r) => r.startsWith("ほかの人")) && back2 === 2, JSON.stringify({ gone, back2 }));
 
   /* ---------- 画面：つながりと呼び方（Phase 3 の区切り3） ---------- */
-  await page.evaluate(() => { const L = KN.store.living, h = L.list("households").find((x) => x.name === "試験の家");
+  await page.evaluate(() => { const L = KN.store.social, h = L.list("households").find((x) => x.name === "試験の家");
     L.add("people", { displayName: "試験の子", roles: ["child"], sex: "female", birthDate: "2025-12-10", householdId: h.id }); });
   await page.waitForTimeout(300);
-  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の母" }).click();
+  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の母" }).click();
   await page.waitForTimeout(400);
-  await page.click('.sheet .lv-form .js-kind .chip[data-id="child"]');
-  const toNames = await page.$$eval(".sheet .lv-form .js-to .chip", (bs) => bs.map((b) => b.textContent.trim()));
-  await page.locator(".sheet .lv-form .js-to .chip", { hasText: "試験の自分" }).click();
+  await page.click('.sheet .sc-form .js-kind .chip[data-id="child"]');
+  const toNames = await page.$$eval(".sheet .sc-form .js-to .chip", (bs) => bs.map((b) => b.textContent.trim()));
+  await page.locator(".sheet .sc-form .js-to .chip", { hasText: "試験の自分" }).click();
   await page.waitForTimeout(200);
   const rowsOf = (sel) => page.$$eval(sel, (es) => es.map((e) => e.textContent.replace(/\s+/g, "") + (e.querySelector(".js-x") ? "×" : "")));
-  const pv = { links: await rowsOf(".sheet .lv-links li"), kin: await rowsOf(".sheet .lv-kin li"),
+  const pv = { links: await rowsOf(".sheet .sc-links li"), kin: await rowsOf(".sheet .sc-kin li"),
     to: await page.evaluate(() => document.querySelector(".sheet .js-to").hidden) };
   t.check("つながり：種類を選ぶと相手の札、選ぶと線と呼び方（自分から・子から）がすぐ出る",
     toNames.includes("試験の自分") && pv.links.join("|") === "子試験の自分×" && pv.kin.join("|") === "試験の自分母|試験の子おばあちゃん" && pv.to,
@@ -322,63 +343,63 @@ const { open, checker } = require("./lib");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
   const saved = await page.evaluate(() => {
-    const P = KN.store.living.list("people"), m = P.find((p) => p.displayName === "試験の母"), me = P.find((p) => p.displayName === "試験の自分");
-    return { rel: m.relations, me: me.id, tag: (document.querySelector(`#screen-living .lv-row[data-id="${m.id}"] .lv-tag`) || {}).textContent };
+    const P = KN.store.social.list("people"), m = P.find((p) => p.displayName === "試験の母"), me = P.find((p) => p.displayName === "試験の自分");
+    return { rel: m.relations, me: me.id, tag: (document.querySelector(`#screen-social .sc-row[data-id="${m.id}"] .sc-tag`) || {}).textContent };
   });
   t.check("保存：線はこの人に書く（相手はこの人の子）・一覧の札は自分から見た「母」",
     saved.rel.length === 1 && saved.rel[0].toPersonId === saved.me && saved.rel[0].kind === "child" && saved.tag === "母", JSON.stringify(saved));
-  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の自分" }).click();
+  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の自分" }).click();
   await page.waitForTimeout(400);
-  const rev = await rowsOf(".sheet .lv-links li");
+  const rev = await rowsOf(".sheet .sc-links li");
   t.check("相手の紙：逆向きの線（親）と続柄から出る線（子）は × なし", rev.join("|") === "親試験の母|子試験の子", JSON.stringify(rev));
   await page.click(".sheet .js-close");
   await page.waitForTimeout(400);
-  await page.locator("#screen-living .lv-row-hit", { hasText: "試験の母" }).click();
+  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の母" }).click();
   await page.waitForTimeout(400);
-  await page.click(".sheet .lv-links .js-x");
+  await page.click(".sheet .sc-links .js-x");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
-  const cut = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母").relations.length);
+  const cut = await page.evaluate(() => KN.store.social.list("people").find((p) => p.displayName === "試験の母").relations.length);
   await page.click(".toast .toast-action");
   await page.waitForTimeout(400);
-  const uncut = await page.evaluate(() => KN.store.living.list("people").find((p) => p.displayName === "試験の母").relations.length);
+  const uncut = await page.evaluate(() => KN.store.social.list("people").find((p) => p.displayName === "試験の母").relations.length);
   t.check("× で外して保存、「元に戻す」で線が戻る", cut === 0 && uncut === 1, `${cut} ${uncut}`);
 
   /* ---------- 画面：グループと家系図（Phase 3 の区切り4） ---------- */
-  await page.evaluate(() => { const L = KN.store.living;
+  await page.evaluate(() => { const L = KN.store.social;
     L.add("people", { displayName: "試験の先生", groups: ["園", "恩師"] });
     L.add("people", { displayName: "試験の友", groups: ["園"] }); });
   await page.waitForTimeout(400);
-  const lensChips = await page.$$eval("#screen-living .lv-lens .chip", (bs) => bs.map((b) => b.textContent.replace(/\s+/g, "")));
+  const lensChips = await page.$$eval("#screen-social .sc-lens .chip", (bs) => bs.map((b) => b.textContent.replace(/\s+/g, "")));
   t.check("見方の札：家ごと・家系図・グループ（人数の多い順）", lensChips.join("|") === "家ごと|家系図|園2|恩師1", lensChips.join("|"));
-  await page.click('#screen-living .lv-lens .chip[data-id="g:園"]');
+  await page.click('#screen-social .sc-lens .chip[data-id="g:園"]');
   await page.waitForTimeout(300);
-  const inGroup = await page.$$eval("#screen-living .lv-part .lv-row-text", (es) => es.map((e) => e.textContent.trim()));
+  const inGroup = await page.$$eval("#screen-social .sc-part .sc-row-text", (es) => es.map((e) => e.textContent.trim()));
   t.check("グループの札で、その人たちだけ", inGroup.length === 2 && inGroup.every((x) => /試験の(先生|友)/.test(x)), inGroup.join("|"));
-  await page.click('#screen-living .lv-lens .chip[data-id="tree"]');
+  await page.click('#screen-social .sc-lens .chip[data-id="tree"]');
   await page.waitForTimeout(300);
   const tree = await page.evaluate(() => {
-    const T = document.querySelector("#screen-living .lv-tree");
-    const rows = [...T.querySelectorAll(".lv-tree-row")].map((r) => ((r.querySelector(".lv-tree-k") || {}).textContent || "本人") + ":"
-      + [...r.querySelectorAll(".lv-node > span:first-child")].map((e) => e.textContent).join(","));
+    const T = document.querySelector("#screen-social .sc-tree");
+    const rows = [...T.querySelectorAll(".sc-tree-row")].map((r) => ((r.querySelector(".sc-tree-k") || {}).textContent || "本人") + ":"
+      + [...r.querySelectorAll(".sc-node > span:first-child")].map((e) => e.textContent).join(","));
     return { one: T.classList.contains("is-one"), rows };
   });
   t.check("家系図：自分の列（親・本人）と子ども。妻がいなければ一列",
     tree.one && tree.rows.join("|") === "親:試験の母|本人:試験の自分|子ども:試験の子", JSON.stringify(tree));
-  await page.fill("#screen-living .js-find", "先生");
+  await page.fill("#screen-social .js-find", "先生");
   await page.waitForTimeout(300);
-  const lensOff = await page.evaluate(() => document.querySelector("#screen-living .lv-lens").classList.contains("is-off")
-    && !document.querySelector("#screen-living .lv-tree"));
-  await page.fill("#screen-living .js-find", "");
+  const lensOff = await page.evaluate(() => document.querySelector("#screen-social .sc-lens").classList.contains("is-off")
+    && !document.querySelector("#screen-social .sc-tree"));
+  await page.fill("#screen-social .js-find", "");
   await page.waitForTimeout(300);
-  t.check("さがすあいだは見方の札を隠し、消すと家系図に戻る", lensOff && !!(await page.$("#screen-living .lv-tree")), String(lensOff));
+  t.check("さがすあいだは見方の札を隠し、消すと家系図に戻る", lensOff && !!(await page.$("#screen-social .sc-tree")), String(lensOff));
 
   /* ---------- 画面：初回の案内（Phase 3 の区切り5） ---------- */
-  await page.evaluate(() => { const L = KN.store.living; for (const k of ["people", "households"]) for (const x of L.list(k)) L.remove(k, x.id); });
+  await page.evaluate(() => { const L = KN.store.social; for (const k of ["people", "households"]) for (const x of L.list(k)) L.remove(k, x.id); });
   await page.waitForTimeout(400);
-  await page.click("#screen-living .lv-start");
+  await page.click("#screen-social .sc-start");
   await page.waitForTimeout(400);
-  const who = (role, i = 0) => page.locator(`.sheet .lv-who[data-role="${role}"]`).nth(i);
+  const who = (role, i = 0) => page.locator(`.sheet .sc-who[data-role="${role}"]`).nth(i);
   await who("self").locator(".js-n").fill("試験の父役");
   await who("self").locator('.chip[data-id="male"]').click();
   await who("spouse").locator(".js-n").fill("試験の母役");
@@ -395,13 +416,13 @@ const { open, checker } = require("./lib");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(600);
   const fam = await page.evaluate(() => {
-    const L = KN.store.living, P = L.list("people"), H = L.list("households"), V = KN.living;
+    const L = KN.store.social, P = L.list("people"), H = L.list("households"), V = KN.social;
     const home = H.find((h) => h.name === "わが家") || {}, by = (n) => (P.find((p) => p.displayName === n) || {}).id;
     return {
       hs: H.map((h) => `${h.name}:${h.owner}:${h.region}`).sort(),
       ps: P.map((p) => `${p.displayName}:${p.roles.join()}:${p.sex}:${p.householdId === home.id}:${p.birthDate || p.birthMonthDay || ""}`).sort(),
       kid: ["試験の父役", "試験の母役", "試験の息子"].map((n) => V.kin(P, by("試験の娘"), by(n))),
-      tags: [...document.querySelectorAll("#screen-living .lv-part:first-child .lv-tag")].map((e) => e.textContent),
+      tags: [...document.querySelectorAll("#screen-social .sc-part:first-child .sc-tag")].map((e) => e.textContent),
     };
   });
   t.check("初回の案内：わが家・自分の実家・妻の実家（地域は設定の地域）",
@@ -413,17 +434,17 @@ const { open, checker } = require("./lib");
     fam.kid.join(",") === "お父さん,お母さん,きょうだい" && fam.tags.join(",") === "妻,娘,息子", JSON.stringify(fam));
   await page.click(".toast .toast-action");
   await page.waitForTimeout(500);
-  const unmade = await page.evaluate(() => KN.store.living.list("people").length + KN.store.living.list("households").length);
+  const unmade = await page.evaluate(() => KN.store.social.list("people").length + KN.store.social.list("households").length);
   t.check("案内の「元に戻す」で入れたものをまとめて消す", unmade === 0, String(unmade));
-  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "living" }]); });
+  await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "social" }]); });
   await page.waitForTimeout(600);
   await page.locator(".set-layer:last-child .set-row", { hasText: "家族の基本" }).click();
   await page.waitForTimeout(600);
-  t.check("設定の「家族の基本」：自分がまだいなければ案内が開く", !!(await page.$(".lv-setup")));
+  t.check("設定の「家族の基本」：自分がまだいなければ案内が開く", !!(await page.$(".sc-setup")));
 
   /* ---------- 計算（PLAN.md §5.2 のテストケース。Phase 3） ---------- */
   const c = await page.evaluate(() => {
-    const V = KN.living, b = "2025-12-10";
+    const V = KN.social, b = "2025-12-10";
     return {
       entry: [V.entryYear(b), V.entryYear("2026-04-01"), V.entryYear("2026-04-02")],
       cls: [V.classAge(b, 2027), V.classAge(b, 2029), V.classAge(b, 2025)],
@@ -459,7 +480,7 @@ const { open, checker } = require("./lib");
 
   /* ---------- 呼び方・別名（架空の家族） ---------- */
   const k = await page.evaluate(() => {
-    const V = KN.living, P = [];
+    const V = KN.social, P = [];
     const add = (id, o) => { P.push({ id, displayName: id, aliases: [], roles: [], relations: [], ...o }); };
     add("me", { roles: ["self"], sex: "male", birthDate: "1990-05-01", relations: [{ toPersonId: "myMom", kind: "parent" }] });
     add("wife", { roles: ["spouse"], sex: "female", birthDate: "1991-06-01", relations: [{ toPersonId: "wDad", kind: "parent" }] });

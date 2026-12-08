@@ -8,7 +8,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/settings-map.js */
 const { open, checker } = require("./lib");
 
-const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "living", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
+const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "social", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
 
 (async () => {
   const t = checker("settings-map");
