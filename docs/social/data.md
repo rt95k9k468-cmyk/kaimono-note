@@ -70,3 +70,9 @@
 - `mourning` の年は年賀状（`sendsNengajo`）を出さない（`sends()` が先に外す。ならわしの「送る」より先）。寒中見舞いの条件
   （`needsKanchu`）は喪中か、もらったが出していない。宛名の対象は `KN.socialRules.sendsTo`。
 - social の設定に `dailyOverlay`（既定 true。daily の週・月に重ねるか）。欠けた記録は `reconcile` が補う。
+
+## AI往復（Phase 8）
+
+- 計算は `js/social-ai.js`（`KN.socialAi`。画面なし）。ブリーフ（8種・段階1〜3・2,000字）→ 棚 `ai` に `remember`（`ids`＝T-番号→提案の鍵、`names`＝呼び方→人・家）。貼り戻しは `parse`（何も書かない）→ `apply`（外した行を除いて書く）→ `undo(diff)`。
+- T-番号は前のブリーフの続き（`tablesOf` で新しいほうが勝つ）。名前は呼び方の表→登録の完全一致。見つからない・複数は既定で受信箱（`item.choice[名前]` に `create`｜人か家の id｜`inbox`）。存在しない日付・読めない行・決まりの提案（カード）の期限変更は要確認、区切りの無い壊れた行は受信箱。
+- 反映した要確認は受信箱へ「要確認：…」で入る（捨てない）。直前の反映の取り消しに要る `diff`（adds・edits・removes）は反映のあと棚 ai の一件に `appliedDiff` で残す（画面の仕事）。
