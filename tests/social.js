@@ -676,6 +676,80 @@ const { open, checker } = require("./lib");
   const q4 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").length, inbox: KN.store.social.list("inbox").length }));
   t.check("「元に戻す」で贈答も消え、受信箱の一行も戻る", q4.g === 0 && q4.inbox === 1, JSON.stringify(q4));
 
+  /* ---------- お礼・お返し：自動フォローとボード（Phase 4 の区切り4） ---------- */
+  const fo = await page.evaluate(() => {
+    const V = KN.social, ppl = [{ id: "dead", displayName: "故人", deathDate: "2026-12-05" }];
+    const f = (g, p) => { const r = V.followOf(g, { people: p || [] }); return [r.thanksDue, r.returnPolicy, r.returnDue, r.lo, r.hi, r.noshi].join("|"); };
+    const st = (g) => V.stageOf(g) + ">" + ((V.nextStep(g) || {}).label || "");
+    return {
+      a: f({ occasion: "出産", date: "2026-12-01", amount: 10000 }),
+      b: f({ occasion: "結婚", date: "2026-12-01", amount: 30000 }),
+      c: f({ occasion: "お歳暮", date: "2026-12-01" }),
+      d: f({ occasion: "香典", date: "2026-12-10", personIds: [], amount: 5000 }, ppl),
+      e: f({ occasion: "香典", date: "2026-12-10" }),
+      f: f({ occasion: "その他", date: "2026-12-01" }),
+      s: [{ direction: "received" }, { direction: "received", thanks: "done", returnPolicy: "required" },
+        { direction: "received", thanks: "done", returnPolicy: "required", returnStage: "considering" },
+        { direction: "received", thanks: "done", returnPolicy: "required", returnStage: "arranged" },
+        { direction: "received", thanks: "done", returnPolicy: "required", returnStage: "done" },
+        { direction: "received", thanks: "done", returnPolicy: "notRequired" }, { direction: "given" }].map(st),
+    };
+  });
+  t.check("自動フォロー：出産は3日後にお礼・お返しは必要で30日後・目安は1/3〜1/2・のし",
+    fo.a === "2026-12-04|required|2026-12-31|3300|5000|内祝・紅白蝶結び", fo.a);
+  t.check("自動フォロー：結婚は半返し（目安は一つ）・お歳暮は不要で期限なし",
+    fo.b === "2026-12-04|required|2026-12-31|15000|15000|内祝・紅白結び切り" && fo.c === "2026-12-04|notRequired||||", fo.b + " / " + fo.c);
+  t.check("自動フォロー：香典の返礼は命日から四十九日のあと（命日が分からなければ期限なし）",
+    fo.d.startsWith("2026-12-13|required|2027-01-23|1700|2500") && fo.e.startsWith("2026-12-13|required||"), fo.d + " / " + fo.e);
+  t.check("自動フォロー：知らない行事は未定", fo.f.startsWith("2026-12-04|undecided|"), fo.f);
+  t.check("段：未お礼→お礼済→お返し検討→手配済→完了、不要ならお礼で完了、あげたは段なし",
+    fo.s.join(",") === "thanks>お礼した,thanked>お返しを考える,consider>手配した,arranged>済んだ,done>,done>,null>", fo.s.join(","));
+
+  await page.evaluate(() => {
+    KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("home");
+    KN.store.social.add("people", { displayName: "試験の佐藤", kana: "しけんのさとう" });
+  });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.screens.social.quick());
+  await page.waitForTimeout(300);
+  await page.click('.sheet .sc-quick .chip[data-id="もらった"]');
+  await page.fill(".sheet .sc-quick .js-text", "12/1 試験の佐藤さんから 出産祝い ベビー服 10000円");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const rc = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return g && { dir: g.direction, th: g.thanks, due: g.thanksDue, pol: g.returnPolicy,
+    rd: g.returnDue, date: g.date, d3: KN.social.addDays(g.date, 3), d30: KN.social.addDays(g.date, 30) }; });
+  t.check("もらったを入れると、お礼の期限（3日後）・お返しは必要・期限（30日後）が自動で付く",
+    !!rc && rc.dir === "received" && rc.th === "none" && rc.due === rc.d3 && rc.pol === "required" && rc.rd === rc.d30, JSON.stringify(rc));
+  await page.evaluate(() => KN.screens.social.toFace("gifts"));
+  await page.waitForTimeout(300);
+  await page.click('#screen-social .js-mode .chip[data-id="board"]');
+  await page.waitForTimeout(300);
+  const bd = await page.evaluate(() => ({ chips: [...document.querySelectorAll("#screen-social .sc-board-chips .chip")].map((c) => c.textContent.replace(/\s+/g, "")),
+    on: document.querySelector("#screen-social .sc-col.is-on")?.dataset.stage,
+    vis: [...document.querySelectorAll("#screen-social .sc-col")].filter((c) => getComputedStyle(c).display !== "none").length }));
+  t.check("ボード：五つの段の札（件数つき）・スマホは選んだ段だけ（未お礼）",
+    bd.chips.join(",") === "未お礼1,お礼済0,お返し検討0,手配済0,完了0" && bd.on === "thanks" && bd.vis === 1, JSON.stringify(bd));
+  const stages = [];
+  for (let i = 0; i < 4; i++) {
+    await page.click(`#screen-social .sc-col.is-on .sc-step`);
+    await page.waitForTimeout(400);
+    stages.push(await page.evaluate(() => KN.social.stageOf(KN.store.social.list("gifts")[0]) + ":" + document.querySelector("#screen-social .sc-col.is-on")?.dataset.stage));
+  }
+  t.check("ボード：押すたび段が進み、札も一件についていく（お礼 → 検討 → 手配 → 完了）",
+    stages.join(",") === "thanked:thanked,consider:consider,arranged:arranged,done:done", stages.join(","));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(300);
+  t.check("「元に戻す」で一つ前の段へ", await page.evaluate(() => KN.social.stageOf(KN.store.social.list("gifts")[0]) === "arranged"));
+  await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
+  await page.waitForTimeout(400);
+  const sh = await page.evaluate(() => ({ recv: !document.querySelector(".sheet .js-recv").hidden, pol: document.querySelector('.sheet .js-rpol .chip[aria-pressed="true"]')?.dataset.id,
+    hint: document.querySelector(".sheet .js-hint")?.textContent, due: document.querySelector(".sheet .js-rdue").value }));
+  t.check("贈答の紙：もらったには お礼・お返し・期限・目安とのし", sh.recv && sh.pol === "required" && /目安 ¥3,300〜5,000/.test(sh.hint) && /内祝/.test(sh.hint) && !!sh.due, JSON.stringify(sh));
+  await page.click('.sheet .js-rpol .chip[data-id="notRequired"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  t.check("お返しを不要にすると、お礼が済んでいるので完了になる", await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return g.returnPolicy === "notRequired" && g.returnDue === null && KN.social.stageOf(g) === "done"; }));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

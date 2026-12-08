@@ -484,8 +484,81 @@
     return out;
   }
 
+  /* ---------------- もらったあとの流れ（PLAN.md §5.4・付録A returnRules） ---------------- */
+
+  /* お返しの決まり（付録A）。policy：required＝要る／householdRule＝家のならわし／notRequired＝要らない。 */
+  const RETURN_RULES = [
+    { occasion: "出産", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "内祝・紅白蝶結び" },
+    { occasion: "結婚", policy: "required", dueDays: 30, ratio: "1/2", noshi: "内祝・紅白結び切り" },
+    { occasion: "新築", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "内祝・紅白蝶結び" },
+    { occasion: "見舞い", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "快気祝・紅白結び切り", note: "回復してから" },
+    { occasion: "香典", policy: "required", dueDays: 49, dueFrom: "deathDate", ratio: "1/3〜1/2", noshi: "志など・結び切り（地域差あり）", note: "四十九日（忌明け）のあと" },
+    { occasion: "入園入学", policy: "householdRule", noshi: "内祝・紅白蝶結び" },
+    { occasion: "誕生日", policy: "householdRule", note: "お礼と本人の写真" },
+    { occasion: "クリスマス", policy: "householdRule", note: "お礼と本人の写真" },
+    { occasion: "初誕生", policy: "householdRule", note: "お礼と当日の写真" },
+    { occasion: "お年玉", policy: "notRequired", note: "お礼。相手の子へのお年玉で返す形も" },
+    { occasion: "お中元", policy: "notRequired", note: "お礼状か電話" },
+    { occasion: "お歳暮", policy: "notRequired", note: "お礼状か電話" },
+    { occasion: "お土産", policy: "notRequired", note: "お礼。次の機会に" },
+    { occasion: "お下がり", policy: "notRequired", note: "お礼と、着ている写真" },
+    { occasion: "もてなし", policy: "notRequired", note: "当日〜翌日にお礼。次はこちらが招く番" },
+  ];
+  const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
+    { id: "householdRule", label: "家のならわし" }, { id: "undecided", label: "未定" }];
+  /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */
+  const NOTICE_DAYS = [14, 7, 3, 1];
+  const round100 = (n) => Math.round(n / 100) * 100;
+
+  /** もらった贈答に自動で付く欄：お礼の期限（3日後）・お返しの要否・期限・目安額（半返し〜1/3返し）・のし。
+      香典は「もらった日」ではなく、命日から四十九日のあと（相手に亡くなった人がいなければ、もらった日の前60日以内で一番近い命日）。 */
+  function followOf(g, ctx) {
+    const people = (ctx && ctx.people) || [];
+    const rule = RETURN_RULES.find((r) => r.occasion === g.occasion) || null;
+    const date = g.date || null;
+    const out = { thanksDue: date ? addDays(date, 3) : null, returnPolicy: rule ? rule.policy : "undecided",
+      returnDue: null, lo: null, hi: null, noshi: (rule && rule.noshi) || "", note: (rule && rule.note) || "" };
+    if (!rule || rule.policy !== "required") return out;
+    if (rule.dueFrom === "deathDate") {
+      const ids = g.personIds || [];
+      const near = people.filter((p) => p && !p.deletedAt && parts(p.deathDate) && date && p.deathDate <= date && p.deathDate >= addDays(date, -60))
+        .sort((a, b) => (ids.includes(b.id) ? 1 : 0) - (ids.includes(a.id) ? 1 : 0) || b.deathDate.localeCompare(a.deathDate));
+      out.returnDue = near.length ? addDays(near[0].deathDate, rule.dueDays) : null;
+    } else out.returnDue = date ? addDays(date, rule.dueDays) : null;
+    const rr = /^1\/(\d)(?:〜1\/(\d))?$/.exec(rule.ratio || "");
+    if (rr && typeof g.amount === "number") {
+      out.lo = round100(g.amount / +rr[1]);
+      out.hi = round100(g.amount / (rr[2] ? +rr[2] : +rr[1]));
+      if (out.lo > out.hi) [out.lo, out.hi] = [out.hi, out.lo];
+    }
+    return out;
+  }
+
+  /* お礼・お返しボードの段。未お礼 → お礼済 → お返し検討 → 手配済 → 完了。
+     もらったものだけ。お返しが「不要」なら、お礼が済めば完了。段は欄（thanks・returnPolicy・returnStage）から読む。 */
+  const STAGES = [{ id: "thanks", label: "未お礼" }, { id: "thanked", label: "お礼済" }, { id: "consider", label: "お返し検討" },
+    { id: "arranged", label: "手配済" }, { id: "done", label: "完了" }];
+  function stageOf(g) {
+    if (!g || g.direction !== "received") return null;
+    if (g.thanks !== "done") return "thanks";
+    if (g.returnPolicy === "notRequired" || g.returnStage === "done") return "done";
+    return g.returnStage === "arranged" ? "arranged" : g.returnStage === "considering" ? "consider" : "thanked";
+  }
+  /** 次の段へ進める欄と、押す札の字。完了なら null。 */
+  function nextStep(g) {
+    switch (stageOf(g)) {
+      case "thanks": return { label: "お礼した", patch: { thanks: "done" } };
+      case "thanked": return { label: "お返しを考える", patch: { returnStage: "considering" } };
+      case "consider": return { label: "手配した", patch: { returnStage: "arranged" } };
+      case "arranged": return { label: "済んだ", patch: { returnStage: "done" } };
+      default: return null;
+    }
+  }
+  /** 段ごとの期限（未お礼はお礼の期限、お返しの段はお返しの期限）。無ければ null。 */
+  const dueOf = (g) => (stageOf(g) === "thanks" ? g.thanksDue : stageOf(g) === "done" ? null : g.returnDue) || null;
+
   KN.social = {
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };
