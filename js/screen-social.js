@@ -363,12 +363,12 @@
     return nav;
   }
   /** 印の一行：日・題（相手・理由）・準備開始の添え字。押すと提案の紙。 */
-  function markRow(date, m, withDay) {
+  function markRow(date, m) {
     const { text, tag } = sayOf(m.s);
     const li = node(html`
       <li class="sc-row ${m.done ? "is-done" : ""}" data-date="${date}" data-kind="${m.kind}">
         <button type="button" class="sc-row-hit">
-          <span class="sc-row-when sc-day">${withDay ? KN.util.formatDay(date) : `${+date.slice(8)}日`}</span>
+          <span class="sc-row-when sc-day">${`${+date.slice(8)}日`}</span>
           <span class="sc-row-text">${text}${m.kind === "prep" ? html`<span class="sc-tag">準備開始</span>` : ""}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
         </button>
       </li>`);
@@ -461,7 +461,7 @@
         const card = node(html`<section class="card sc-mon ${ym === now ? "is-now" : ""}" data-ym="${ym}"><button type="button" class="sc-mon-h">${`${m}月`}</button><ul class="sc-rows"></ul></section>`);
         card.querySelector(".sc-mon-h").addEventListener("click", () => { calYm = ym; calMode = "month"; render(); });
         const ul = card.querySelector(".sc-rows");
-        for (const [d, list] of marks) list.forEach((m2) => ul.append(markRow(d, m2, false)));
+        for (const [d, list] of marks) list.forEach((m2) => ul.append(markRow(d, m2)));
         grid.append(card);
       }
       wrap.append(grid);
@@ -470,8 +470,8 @@
     wrap.append(calNav(ymText(calYm), (n) => { calYm = shiftYm(calYm, n); render(); }, () => { calYm = now; render(); }));
     const marks = marksOfMonth(ctx, calYm);
     if (!marks.size) { wrap.append(emptyOf(faceOf("cal"))); return wrap; }
-    const ul = node(html`<ul class="card sc-rows sc-cal-rows"></ul>`);
-    for (const [d, list] of marks) list.forEach((m) => ul.append(markRow(d, m, true)));
+    const ul = daysList(new Map([...marks].map(([d, list]) => [d, list.map((m) => ({ s: m.s, kind: m.kind, done: m.done, tag: [m.kind === "prep" ? "準備開始" : "", m.s.name].filter(Boolean).join("・") }))])));
+    ul.classList.add("sc-cal-rows");
     wrap.append(ul);
     return wrap;
   }

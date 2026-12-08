@@ -7641,7 +7641,11 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-greet-name { flex: 1 1 100%; }
 #screen-social .sc-greet-chips { flex: 1 1 100%; flex-wrap: wrap; padding-bottom: var(--sp-2); }
 #screen-social .sc-greet-chips .chip:disabled { opacity: var(--press-off); }
-#screen-social .sc-row.is-done .sc-row-text { color: var(--c-text-3); text-decoration: line-through; }
+#screen-social :is(.sc-row, .sc-row-hit).is-done .sc-row-text { color: var(--c-text-3); text-decoration: line-through; }
+/* 見直し：番号の札（01〜05）・題・右に「◯件」か「なし」。無い手順は薄く、中身を出さない。 */
+#screen-social .sc-no { display: grid; place-items: center; min-width: 32px; height: 28px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-sub); font-variant-numeric: tabular-nums; }
+#screen-social .sc-review .sc-h .sc-n { margin-inline-start: auto; }
+#screen-social .sc-review .is-none .sc-h { color: var(--c-text-3); }
 .sc-form .is-wrap .chip-row, #screen-social .sc-filter .is-wrap .chip-row { flex-wrap: wrap; }
 #screen-social .sc-gifts .sc-tools { align-items: flex-start; }
 #screen-social .sc-filter { flex: 1; min-width: 0; margin: 0; }

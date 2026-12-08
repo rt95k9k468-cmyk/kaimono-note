@@ -101,7 +101,7 @@
     const ctx = ctxOf(), t = today(), wrap = node(html`<div class="sc-review"></div>`);
     const take = (part) => (part ? [...part.children].filter((c) => !c.classList.contains("sc-h")) : []);
     const step = (n, title, count, ...body) => {
-      const sec = node(html`<section class="sc-part" aria-label="${title}"><h2 class="sc-h"><span>${`${n} ${title}`}</span><span class="sc-n">${String(count)}</span></h2></section>`);
+      const sec = node(html`<section class="sc-part ${count ? "" : "is-none"}" aria-label="${title}"><h2 class="sc-h"><span class="sc-no">${"0" + n}</span><span>${title}</span><span class="sc-n">${count ? count + "件" : "なし"}</span></h2></section>`);
       body.filter(Boolean).forEach((x) => sec.append(x));
       wrap.append(sec);
     };
@@ -123,7 +123,7 @@
       return li;
     })) : null);
     const out = S().outlookPart(), hold = KN.socialTies.holdPart();
-    step(3, "4週間先まで", out ? out.querySelectorAll(".sc-row").length : 0, ...take(out));
+    step(3, "4週間先まで", out ? out.querySelectorAll(".sc-row-hit").length : 0, ...take(out));
     step(4, "保留", hold ? hold.querySelectorAll(".sc-row").length : 0, ...take(hold));
     const ag = L().list("agenda").sort((a, b) => newest(b, a));
     step(5, "夫婦で決めること", ag.length, ag.length ? agendaRows(ag) : null);

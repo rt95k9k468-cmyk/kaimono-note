@@ -1072,7 +1072,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const step = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 3); return d.slice(0, 7) === KN.util.todayKey().slice(0, 7) ? 0 : 1; });
   if (step) { await page.click("#screen-social .sc-cal-nav .js-next"); await page.waitForTimeout(300); }
   const cm = await page.evaluate(() => ({ title: document.querySelector("#screen-social .sc-cal-title").textContent.trim(),
-    rows: [...document.querySelectorAll("#screen-social .sc-cal-rows .sc-row")].map((e) => [e.dataset.kind, e.querySelector(".sc-row-text").textContent.trim()]) }));
+    rows: [...document.querySelectorAll("#screen-social .sc-cal-rows .sc-row-hit")].map((e) => [e.dataset.kind, e.textContent.replace(/\s+/g, "")]) }));
   t.check("暦の月：今日の誕生日さんの誕生日（当日）と準備開始日が日の順に", cm.rows.some((r) => r[0] === "due" && /^誕生日今日の誕生日さん/.test(r[1]))
     && cm.rows.some((r) => r[0] === "prep" && /準備開始/.test(r[1])) && /^\d{4}年\d{1,2}月$/.test(cm.title), JSON.stringify(cm));
   await page.click('#screen-social .sc-cal .seg-btn[data-id="year"]');
@@ -1857,9 +1857,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   });
   await page.waitForTimeout(400);
   const ui19 = await page.evaluate(() => ({ tabs: KN.screens.social.FACES.filter((f) => ["review", "agenda", "board", "log", "anniv", "info"].includes(f.id)).map((f) => f.label).sort(),
-    steps: [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-h span:first-child")].map((x) => x.textContent) }));
+    steps: [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-h")].map((x) => x.textContent.replace(/\s+/g, "")) }));
   t.check("運営：その他に6つの頁（ops は見直し）、見直しは5つの手順が順に並ぶ",
-    ui19.tabs.length === 6 && ui19.steps.join("|") === "1 受信箱|2 お礼|3 4週間先まで|4 保留|5 夫婦で決めること", JSON.stringify(ui19));
+    ui19.tabs.length === 6 && /^01受信箱(なし|\d+件)\|02お礼(なし|\d+件)\|034週間先まで(なし|\d+件)\|04保留(なし|\d+件)\|05夫婦で決めること(なし|\d+件)$/.test(ui19.steps.join("|")), JSON.stringify(ui19));
 
   /* 相談箱 → 見直しの議題 → 決めた（決定へ・箱から外れる） */
   await tabTo("agenda");
