@@ -16,14 +16,14 @@
     { id: "cal",    label: "予定",     empty: "予定はありません" },
     { id: "gifts",  label: "贈り物",   empty: "贈り物の記録はありません" },
     { id: "more",   label: "その他" },
-    ...[["kids", "子ども", "sprout", "子どもの記録はありません"], ["anniv", "記念日", "heart"], ["info", "家の情報", "lock"],
+    ...[["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "家系図", "users-three", "家系図はありません"], ["anniv", "記念日", "heart"], ["info", "家の情報", "lock"],
       ["review", "見直し", "checklist"], ["agenda", "相談箱", "thought"], ["board", "持ち主", "users-three"], ["log", "決定", "flag"],
       ["check", "贈る前", "list"], ["rates", "相場", "numbers"], ["expense", "交際費", "trend"], ["greet", "あいさつ状", "paper"],
       ["chart", "家族年表", "steps"], ["trip", "帰省", "route"], ["staple", "定番", "repeat"], ["know", "知識", "book", "知識カードはありません"],
       ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" },
   ];
-  const MORE = [["家族", "kids events anniv info"], ["夫婦で", "review agenda board log"], ["贈り物", "check rates expense"],
+  const MORE = [["家族", "kids tree events anniv info"], ["夫婦で", "review agenda board log"], ["贈り物", "check rates expense"],
     ["予定", "greet chart trip staple"], ["知識と AI", "know ai"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
@@ -92,8 +92,8 @@
   const at = (s) => () => document.querySelector(s), ppl = () => toFace("people");
   function tour() {
     KN.tour.start("social", [["#screen-social .sc-nav [data-id=people]", "家族・人はここ"], [".sc-start", "まず家族を一枚で", ppl],
-      [".sc-people .js-add", "親戚・友だちは＋から", ppl], ['.sc-people [data-id="houses"]', "実家・親戚の家は「家」", ppl],
-      ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈り物"], ["#dock .js-new", "思いついたらここに一言"],
+      ["#dock .js-new", "親戚・友だち・家は＋から", ppl], ['.sc-people [data-id="others"]', "実家・親戚・友だちはここ", ppl],
+      ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈り物"], ["#dock .js-new", "思いついたらここに一言", () => toFace("home")],
       ["#screen-social .sc-nav [data-id=more]", "子ども・記念日・出来事はここ"]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
@@ -671,14 +671,18 @@
     setTimeout(() => input.focus(), 0);
   }
 
-  /** 下の帯の＋。どの面からでも同じひとこと入力。 */
+  /** 下の帯の＋（画面に一つ）。家族・人は追加の札、贈り物は贈り物の紙、ほかはひとこと。帯は席を移るときだけ組むので、押した時の面で決める。 */
+  const fabLabel = () => ({ people: "追加", person: "追加", gifts: "贈り物を追加" })[face] || "ひとこと入れる";
   function dockButton() {
-    const fab = node(html`
-      <div class="quick-add">
-        <button class="add-fab js-new" aria-label="ひとこと入れる">${icon("plus")}</button>
-      </div>
-    `);
-    fab.querySelector(".js-new").addEventListener("click", quick);
+    const fab = node(html`<div class="quick-add"><button class="add-fab js-new" aria-label="${fabLabel()}">${icon("plus")}</button></div>`);
+    fab.querySelector(".js-new").addEventListener("click", () => {
+      if (face === "gifts") return giftSheet(null, gf.dir && { direction: gf.dir });
+      if (face !== "people" && face !== "person") return quick();
+      const self = L().list("people").some((p) => hasRole(p, "self"));
+      KN.ui.actionSheet([{ label: "人を追加", icon: "plus", onPick: () => personSheet(null) }, { label: "家を追加", icon: "house", onPick: () => houseSheet(null) },
+        { label: "出来事を記録", icon: "star", onPick: () => KN.socialTies.eventSheet(null) }, ...(self ? [] : [{ label: "家族をまとめて入れる", icon: "users-three", onPick: setup }]),
+        { label: "ひとこと", icon: "edit", onPick: () => quick() }], "追加");
+    });
     return fab;
   }
 
@@ -695,8 +699,8 @@
   const hasRole = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   /* 「さがす」の字。面を替えても残し、読み直すと空から（記録ではない）。 */
   let query = "";
-  /* 見方：人（people）・家（houses）・家系図（tree）。読み直すと人から。pid・from は人の頁（来た面へ戻る）。 */
-  let lens = "people", pid = null, from = "people";
+  /* 見方：家族（family）・親族・友人（others）。読み直すと家族から。pid・from は人の頁（来た面へ戻る）。 */
+  let lens = "family", pid = null, from = "people";
   function openPerson(id) { pid = id; if (face !== "person") from = faceOf(face).up || face; face = ""; toFace("person"); }
 
   /** わが家の順：自分・妻・子、あとは生まれた順（分からない人は後ろ）、名前の順。 */
@@ -706,11 +710,13 @@
       || String(a.kana || a.displayName).localeCompare(String(b.kana || b.displayName), "ja");
   }
 
+  /** 年齢と学年・年少〜年長（「0歳児」の字は年齢と重なるので出さない）。 */
+  const ageLine = (p, t) => [KN.social.ageText(p, t), KN.social.schoolText(p, t).replace(/^\d歳児$/, "")].filter(Boolean).join("・");
   /** 人の一行：名前・自分から見た呼び方（か、合った別名）・年齢と学年。押すと人の紙。 */
   function personRow(p, ctx, note) {
     const V = KN.social, self = ctx.G.self;
     const tag = note || (self && self.id !== p.id ? V.kin(ctx.P, self.id, p.id, ctx.G) : "");
-    const when = [V.ageText(p, ctx.today), V.schoolText(p, ctx.today)].filter(Boolean).join("・");
+    const when = ageLine(p, ctx.today);
     const li = node(html`
       <li class="sc-row" data-id="${p.id}">
         <button type="button" class="sc-row-hit">
@@ -729,38 +735,58 @@
   }
 
   /** 家の一段：見出し（名前・地域・持ち主。押すと家の紙）・この家に人を足す・構成員。 */
-  function housePart(h, ctx) {
+  function housePart(h, ctx, members = ctx.P.filter((p) => p.householdId === h.id)) {
     const sec = node(html`
-      <section class="sc-part" data-id="${h.id}">
+      <section class="sc-part" data-id="${h.id}" aria-label="${h.name}">
         <h2 class="sc-h">
           <button type="button" class="sc-h-hit js-house">${icon("house")}<span>${h.name}</span>
-            <span class="sc-h-sub">${[h.region, ownerLabel(h.owner)].filter(Boolean).join("・")}</span></button>
+            <span class="sc-h-sub">${h.region || ""}</span></button>
           <button type="button" class="icon-btn is-sm js-add" aria-label="${h.name}に人を足す">${icon("plus")}</button>
         </h2>
       </section>
     `);
     sec.querySelector(".js-house").addEventListener("click", () => houseSheet(h.id));
     sec.querySelector(".js-add").addEventListener("click", () => personSheet(null, { householdId: h.id }));
-    const members = ctx.P.filter((p) => p.householdId === h.id).sort(byFamily);
-    if (members.length) sec.append(rowsOf(members, ctx));
+    if (members.length) sec.append(rowsOf(members.sort(byFamily), ctx));
     return sec;
   }
 
   function plainPart(title, list) {
-    const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${title}</span></h2></section>`);
+    const sec = node(html`<section class="sc-part" aria-label="${title}"><h2 class="sc-h"><span>${title}</span></h2></section>`);
     sec.append(list);
     return sec;
   }
 
-  /** 家ごとの一覧。わが家（自分か妻のいる家）を上に、ほかは作った順。家の無い人は「ほかの人」。 */
-  function houseParts(ctx) {
-    const mine = (h) => (ctx.P.some((p) => p.householdId === h.id && (hasRole(p, "self") || hasRole(p, "spouse"))) ? 0 : 1);
-    const hs = ctx.H.slice().sort((a, b) => mine(a) - mine(b) || (a.createdAt < b.createdAt ? -1 : 1));
-    const out = hs.map((h) => housePart(h, ctx));
-    const known = new Set(ctx.H.map((h) => h.id));
-    const rest = ctx.P.filter((p) => !known.has(p.householdId)).sort(byFamily);
-    if (rest.length) out.push(plainPart("ほかの人", rowsOf(rest, ctx)));
-    return out;
+  /** 家族：自分・配偶者・子と、自分と同じ家の人。 */
+  const familyOf = (ctx) => ctx.P.filter((p) => ["self", "spouse", "child"].some((r) => hasRole(p, r))
+    || (ctx.G.self && ctx.G.self.householdId && p.householdId === ctx.G.self.householdId)).sort(byFamily);
+
+  /** 家族の札：一人一枚（名前・続柄・年齢）。押すと人の頁。家族がまだなら「家族を入れる」。 */
+  function familyPart(ctx) {
+    const me = ctx.G.self, list = familyOf(ctx);
+    if (!list.length) { const b = node(html`<button type="button" class="btn btn-primary sc-start">家族を入れる</button>`); b.addEventListener("click", () => setup()); return b; }
+    const ul = node(html`<ul class="sc-family"></ul>`);
+    for (const p of list) {
+      const rel = me ? (me.id === p.id ? "自分" : KN.social.kin(ctx.P, me.id, p.id, ctx.G)) : (ROLES.find((r) => hasRole(p, r.id)) || {}).label;
+      const li = node(html`<li><button type="button" class="card sc-fam" data-id="${p.id}"><span class="sc-fam-top"><span class="sc-fam-name">${p.displayName}</span>
+        ${rel ? html`<span class="sc-fam-rel">${rel}</span>` : ""}</span><span class="sc-fam-age">${ageLine(p, ctx.today)}</span></button></li>`);
+      li.firstChild.addEventListener("click", () => openPerson(p.id));
+      ul.append(li);
+    }
+    return ul;
+  }
+
+  /** 親族・友人：家ごと（わが家は家族の札へ）→ 親戚 → グループ（人数の多い順）→ 友人・知人。一人は一度だけ。 */
+  function othersParts(ctx) {
+    const seen = new Set(familyOf(ctx).map((p) => p.id)), out = [], me = ctx.G.self;
+    const take = (list) => { list = list.filter((p) => !seen.has(p.id)); list.forEach((p) => seen.add(p.id)); return list; };
+    const mine = (h) => ctx.P.some((p) => p.householdId === h.id && (hasRole(p, "self") || hasRole(p, "spouse")));
+    ctx.H.filter((h) => !mine(h)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).forEach((h) => out.push(housePart(h, ctx, take(ctx.P.filter((p) => p.householdId === h.id)))));
+    const part = (title, list) => { list = take(list).sort(byFamily); if (list.length) out.push(plainPart(title, rowsOf(list, ctx))); };
+    part("親戚", me ? ctx.P.filter((p) => KN.social.kin(ctx.P, me.id, p.id, ctx.G)) : []);
+    groupsOf(ctx.P).forEach(([g]) => part(g, ctx.P.filter((p) => (p.groups || []).includes(g))));
+    part("友人・知人", ctx.P);
+    return out.length ? out : [node(html`<p class="sc-none">親族・友人はいません</p>`)];
   }
 
   /** さがした結果：名前・ふりがな・別名で人を、名前で家を。人の行の札は合った別名か、その人の家。 */
@@ -792,7 +818,7 @@
     const km = keys(me), ks = keys(sp);
     const pick = (m, k) => P.filter((p) => m.get(p.id) === k).sort(byFamily);
     const box = (p) => {
-      const sub = me && p.id !== me.id ? V.kin(P, me.id, p.id, G) : V.ageText(p, ctx.today);
+      const sub = me && p.id !== me.id ? V.kin(P, me.id, p.id, G) : ageLine(p, ctx.today);
       const b = node(html`
         <button type="button" class="sc-node ${p.id === (me || {}).id || p.id === (sp || {}).id ? "is-me" : ""}" data-id="${p.id}">
           <span>${p.displayName}</span>${sub ? html`<span class="sc-node-sub">${sub}</span>` : ""}</button>
@@ -821,56 +847,32 @@
     return tree;
   }
 
+  /** 家族・人の面：名前で検索と、見方（家族｜親族・友人）。追加は下の＋（dockButton）。 */
   function peopleFace() {
     const P = L().list("people"), H = L().list("households");
     if (!P.length && !H.length) {
       const e = emptyOf(faceOf("people"));
-      const b = node(html`<button type="button" class="btn btn-primary sc-start">家族を入れる</button>`);
-      b.addEventListener("click", () => setup());
-      e.append(b);
+      e.append(familyPart({ P, H, G: {} }));
       return e;
     }
     const ctx = { P, H, G: KN.social.graph(P), today: KN.util.todayKey() };
     const wrap = node(html`
       <div class="sc-people">
-        <div class="sc-tools">
-          <label class="field sc-find"><input class="input js-find" type="search" placeholder="さがす" aria-label="人と家をさがす"
-                 enterkeyhint="search" autocomplete="off" value="${query}"></label>
-          <button type="button" class="icon-btn js-add" aria-label="追加">${icon("plus")}</button>
-        </div>
+        <div class="sc-tools"><label class="field sc-find"><input class="input js-find" type="search" placeholder="名前で検索" aria-label="名前で検索"
+          enterkeyhint="search" autocomplete="off" value="${query}"></label></div>
         <div class="js-lens"></div>
         <div class="js-list"></div>
       </div>
     `);
     const list = wrap.querySelector(".js-list"), lensHost = wrap.querySelector(".js-lens");
-    const lenses = [["people", "人"], ["houses", "家"], ...(ctx.G.self ? [["tree", "家系図"]] : [])];
-    if (!lenses.some((x) => x[0] === lens)) lens = "people";
-    lensHost.append(segOf(lenses, lens, (id) => { lens = id; render(); }));
+    lensHost.append(segOf([["family", "家族"], ["others", "親族・友人"]], lens, (id) => { lens = id; render(); }));
     const paint = () => {
       lensHost.hidden = !!query.trim();
-      list.replaceChildren(...(query.trim() ? foundParts(ctx) : lens === "tree" ? [treePart(ctx)] : lens === "houses" ? houseParts(ctx) : peopleParts(ctx)));
+      list.replaceChildren(...(query.trim() ? foundParts(ctx) : lens === "others" ? othersParts(ctx) : [familyPart(ctx)]));
     };
     wrap.querySelector(".js-find").addEventListener("input", (e) => { query = e.target.value; paint(); });
-    wrap.querySelector(".js-add").addEventListener("click", () => KN.ui.actionSheet([{ label: "人を追加", icon: "plus", onPick: () => personSheet(null) },
-      { label: "家を追加", icon: "house", onPick: () => houseSheet(null) }, { label: "出来事を記録", icon: "star", onPick: () => KN.socialTies.eventSheet(null) },
-      ...(ctx.G.self ? [] : [{ label: "家族をまとめて入れる", icon: "users-three", onPick: setup }])], "追加"));
     paint();
     return wrap;
-  }
-
-  /** 人の見方：家族（わが家）→ 親戚（自分から見た呼び方のある人）→ グループごと（人数の多い順）→ ほかの人。 */
-  function peopleParts(ctx) {
-    const { P, G } = ctx, me = G.self, seen = new Set(), out = [];
-    const take = (title, list) => {
-      list = list.filter((p) => !seen.has(p.id)).sort(byFamily);
-      list.forEach((p) => seen.add(p.id));
-      if (list.length) out.push(plainPart(title, rowsOf(list, ctx)));
-    };
-    take("家族", P.filter((p) => ["self", "spouse", "child"].some((r) => hasRole(p, r)) || (me && me.householdId && p.householdId === me.householdId)));
-    take("親戚", me ? P.filter((p) => KN.social.kin(P, me.id, p.id, G)) : []);
-    groupsOf(P).forEach(([g]) => take(g, P.filter((p) => (p.groups || []).includes(g))));
-    take("ほかの人", P);
-    return out;
   }
 
   /** 人の頁：子は子どもの頁、ほかは 呼び方・年齢・誕生日・家と、これから・つきあい・贈答・出来事・近況・好み（あるものだけ）。直すは紙。 */
@@ -1204,7 +1206,6 @@
         <div class="js-stage"></div>
         <div class="sc-tools">
           <details class="set-more sc-more sc-filter"><summary>絞り込み</summary></details>
-          <button type="button" class="btn btn-soft js-add">${icon("plus")}<span>贈答</span></button>
         </div>
         <section class="sc-part js-list"></section>
       </div>
@@ -1240,7 +1241,6 @@
       more.append(f);
     }
     more.open = folds.some(([k]) => gf[k]);
-    $(".js-add").addEventListener("click", () => giftSheet(null, gf.dir && { direction: gf.dir }));
     paint();
     return wrap;
   }
@@ -1664,10 +1664,13 @@
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
     const part = ({ home: homeFace, people: peopleFace, gifts: giftFace, cal: () => calFace(), more: morePart, know: knowFace,
       kids: KN.socialKids.face, ai: KN.socialAiUi.face, check: () => checkPart(...G()), rates: () => ratePart(...G()), expense: () => expensePart(...G()),
-      greet: () => calFace(1), chart: chartPart, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage }[f.id] || (() => KN.socialOps.face(f.id)))();
+      greet: () => calFace(1), chart: chartPart, tree: () => { const P = L().list("people"), G = KN.social.graph(P);
+      return G.self ? treePart({ P, G, today: KN.util.todayKey() }) : null; }, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage }[f.id] || (() => KN.socialOps.face(f.id)))();
     if (f.up) sheet.append(pageHead(f.id === "person" ? { ...f, up: from, label: (L().get("people", pid) || {}).displayName || "" } : f));
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
+    const fab = KN.app.activeScreen() === "social" && document.querySelector("#dock .js-new");
+    if (fab) fab.setAttribute("aria-label", fabLabel());
     if (!KN.tour.seen("social") && KN.app.activeScreen() === "social") setTimeout(() => KN.tour.seen("social") || KN.app.activeScreen() !== "social" || tour(), KN.motion.ms("--m-face"));
   }
 

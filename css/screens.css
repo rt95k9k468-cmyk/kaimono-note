@@ -7503,8 +7503,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   #screen-social .sc-sheet { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
 }
 #screen-social .sc-seg { margin: var(--sp-3) var(--sp-4) 0; }
-/* 頭の＋は一つ（人と家）。沈んだ面の丸で押せると分かる。 */
-#screen-social .sc-tools > .icon-btn { width: 44px; height: 44px; background: var(--c-surface-2); color: var(--c-text); }
+/* 家族の札：一人一枚（名前と続柄の札、下に年齢）。電話は二列、640px から三列。 */
+#screen-social .sc-family { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin: var(--sp-4) var(--sp-4) 0; padding: 0; }
+@media (min-width: 640px) { #screen-social .sc-family { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#screen-social .sc-fam { display: flex; flex-direction: column; gap: var(--sp-1); width: 100%; min-height: 76px; padding: var(--sp-3) var(--sp-4);
+  color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#screen-social .sc-fam-top { display: flex; align-items: center; gap: var(--sp-2); }
+#screen-social .sc-fam-name { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+#screen-social .sc-fam-rel { flex: none; padding: 1px var(--sp-2); border-radius: var(--r-full); background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-sm); }
+#screen-social .sc-fam-age { font-size: var(--fs-sub); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+#screen-social .sc-fam:active { scale: var(--press-dot); }
 /* 人の頁の頭：呼び方・年齢・誕生日・家と、直す。 */
 #screen-social .sc-facts { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); }
 #screen-social .sc-facts > span { flex: 1; min-width: 0; color: var(--c-text-2); }
