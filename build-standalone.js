@@ -114,6 +114,7 @@ const JS = [
   "js/screen-prices.js",
   "js/social-seed.js",
   "js/social.js",
+  "js/social-rules.js",
   "js/screen-social.js",
   "js/cards.js",
   "js/screen-notes.js",

@@ -894,6 +894,80 @@ const { open, checker } = require("./lib");
   t.check("CSV を書き出す：BOMつき・直した列名と区分で、ファイル名に年", text.startsWith("\uFEFF日付,相手,家,行事,摘要,金額,名義,財布,区分\r\n") && /,冠婚葬祭\r\n$/.test(text) && /gifts-2026\.csv$/.test(csvDl.suggestedFilename()), JSON.stringify(text.slice(0, 80)) + csvDl.suggestedFilename());
   t.check("列名は設定に残る（読み直しても）", await page.evaluate(() => { const s = KN.store.social.settings(); return s.csvHeaders.item === "摘要" && s.csvHeaders.memo === "" && s.csvCategory === "冠婚葬祭"; }));
 
+  /* ---------- Phase 5A：ルールエンジン（KN.socialRules。計算だけ・架空の人と家） ---------- */
+  const en = await page.evaluate(() => {
+    const R = KN.socialRules, V = KN.social;
+    const people = [
+      { id: "s", displayName: "自分", roles: ["self"], sex: "male", relations: [{ toPersonId: "m", kind: "parent" }], householdId: "hw" },
+      { id: "w", displayName: "妻", roles: ["spouse"], birthDate: "1991-06-01", sex: "female", relations: [{ toPersonId: "wm", kind: "parent" }], householdId: "hw" },
+      { id: "k", displayName: "子", roles: ["child"], birthDate: "2025-12-10", sex: "female", householdId: "hw" },
+      { id: "m", displayName: "母", birthDate: "1961-01-20", sex: "female", householdId: "hj" },
+      { id: "wm", displayName: "義母", birthDate: "1962-03-03", sex: "female", householdId: "hg" },
+      { id: "d", displayName: "祖父", deathDate: "2025-03-10", householdId: "hj" },
+      { id: "a", displayName: "知人", householdId: "hy" },
+    ];
+    const H = (c) => [
+      { id: "hw", name: "わが家", region: "九州", owner: "both", customs: c.hw || [], flags: {} },
+      { id: "hj", name: "実家", region: "関東", owner: "self", customs: c.hj || [], flags: { sendsOseibo: true } },
+      { id: "hg", name: "妻の実家", region: "沖縄", owner: "spouse", customs: c.hg || [], flags: { sendsOchugen: true } },
+      { id: "hy", name: "知人の家", owner: "both", customs: [], flags: {} },
+    ];
+    const gifts = [{ id: "g0", direction: "given", occasion: "お中元", item: "ハム", date: "2026-07-05", personIds: ["m"] }];
+    const ctx = (o) => ({ people, households: H((o && o.c) || {}), gifts: (o && o.gifts) || gifts, customs: (o && o.customs) || [], suggestions: (o && o.sugg) || [], settings: { region: "九州", weddingDate: "2020-06-20" } });
+    const pick = (l, id, name) => l.filter((x) => x.cardId === id && (name == null || x.name === name)).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}`).join(",");
+    const l1 = R.occurrences(ctx(), "2027-04-10");
+    const l2 = R.occurrences(ctx(), "2027-06-15");
+    const lunar = [2023, 2024, 2025].map((y) => R.dayIn("lunar-07-13", y)).join();
+    const off = R.occurrences(ctx({ c: { hj: [{ key: "お中元", value: "しない" }] } }), "2027-06-15");
+    const offAll = R.occurrences(ctx({ customs: [{ scope: "global", key: "母の日", value: "使わない" }] }), "2027-04-10");
+    const kazoe = R.occurrences(ctx({ c: { hw: [{ key: "七五三", value: "数え" }] } }), "2027-06-01");
+    const man = R.occurrences(ctx(), "2027-06-01");
+    const memo = R.occurrences(ctx(), "2027-01-01");
+    /* 反応 */
+    const day = "2027-06-15", oc = R.suggestionsOf(ctx(), day).find((x) => x.cardId === "annual.ochugen" && x.name === "実家");
+    const rec = (s, kind, n) => ({ id: "r" + n, updatedAt: String(n), ...R.reaction(s, kind, day).rec });
+    const later = rec(oc, "later", 1);
+    const has = (sugg, d) => R.suggestionsOf(ctx({ sugg }), d).some((x) => x.cardId === "annual.ochugen" && x.name === "実家");
+    const sk = (y, n) => rec({ ...oc, key: oc.key.replace(/\d{4}$/, String(y)) }, "skip", n);
+    const ask = R.suggestionsOf(ctx({ sugg: [sk(2025, 2), sk(2026, 3)] }), day).find((x) => x.key === oc.key);
+    /* 贈答のあと：もらった出産祝い・香典 */
+    const mk = (o) => { const f = V.followOf(o, { people }); return { direction: "received", personIds: ["a"], thanks: "none", ...o, thanksDue: f.thanksDue, returnPolicy: f.returnPolicy, returnDue: f.returnDue }; };
+    const gg = [mk({ id: "g1", occasion: "出産", item: "服", amount: 10000, date: "2027-01-10" })];
+    const gs = (d) => R.suggestionsOf(ctx({ gifts: gg }), d).filter((x) => x.source === "gift");
+    const g13 = gs("2027-01-14"), g02 = gs("2027-02-02");
+    const done = R.reaction(g13.find((x) => x.part === "thanks"), "done", "2027-01-14");
+    return {
+      hahanohi: pick(l1, "annual.hahanohi"), keiro: pick(l2, "annual.keiro"), kenshin: pick(l1, "age.kenshin-18m"),
+      ochugen: pick(l2, "annual.ochugen", "実家") + "|" + pick(l2, "annual.ochugen", "妻の実家"), ochugenWhy: (l2.find((x) => x.cardId === "annual.ochugen" && x.name === "実家") || {}).why,
+      lunar, off: pick(off, "annual.ochugen", "実家"), offAll: pick(offAll, "annual.hahanohi"), wedding: pick(l2, "anniv.wedding"),
+      kazoe: pick(kazoe, "age.shichigosan"), man: pick(man, "age.shichigosan"), memo: pick(memo, "anniv.memorial"),
+      owner: l2.filter((x) => x.cardId === "annual.keiro").map((x) => x.name + ":" + x.owner).join(),
+      later: [later.status, later.snoozeUntil, has([later], day), has([later], later.snoozeUntil)],
+      skip: [has([rec(oc, "skip", 4)], day), has([rec(oc, "nextYear", 5)], "2028-06-15"), !!(ask && ask.askNever), has([rec(oc, "never", 6)], "2028-06-15")],
+      g13: g13.map((x) => `${x.part}:${x.dueDate}:${x.notice}:r${R.rankOf(x, "2027-01-14")}`).join(), g02: g02.filter((x) => x.part === "return").map((x) => `${x.part}:${x.startDate}→${x.dueDate}:${x.notice}:${x.why.join("/")}`).join(),
+      alerts: R.alertsOf(g02, "2027-02-02").map((x) => x.part).join(), done,
+      today: R.todayOf(R.suggestionsOf(ctx({ gifts: gg }), "2027-01-14"), "2027-01-14", 2).map((x) => x.part || x.cardId).join(),
+    };
+  });
+  t.check("エンジン：母の日は母と義母、2027-05-09 の21日前から", en.hahanohi === "2027-04-18→2027-05-09,2027-04-18→2027-05-09", en.hahanohi);
+  t.check("エンジン：敬老の日は子から見た祖父母（自分と妻の親）、持ち主は家の持ち主", en.keiro.split(",").length === 2 && en.owner === "母:self,義母:spouse", en.keiro + " " + en.owner);
+  t.check("エンジン：1歳6か月児健診は生後18か月の14日前から", en.kenshin === "2027-05-27→2027-06-10 生後18か月", en.kenshin);
+  t.check("エンジン：お中元は相手の家の地域で（関東 7/1〜7/15、沖縄は旧暦 7/13〜7/15）", en.ochugen === "2027-06-10→2027-07-15|2027-07-24→2027-08-16", en.ochugen);
+  t.check("エンジン：去年あげた家にはお中元を出し、理由に地域と前回", en.ochugenWhy.join("/") === "関東/前回 ハム（2026）", JSON.stringify(en.ochugenWhy));
+  t.check("旧暦 7/13（沖縄の旧盆）：2023-08-28・2024-08-16・2025-09-04", en.lunar === "2023-08-28,2024-08-16,2025-09-04", en.lunar);
+  t.check("ならわし（家の「お中元：しない」）で消える・全体の「使わない」でも消える", en.off === "" && en.offAll === "", en.off + "|" + en.offAll);
+  t.check("記念日：結婚記念日は年数つき", en.wedding === "2027-05-30→2027-06-20 7年", en.wedding);
+  t.check("七五三：満は 2028、ならわし「数え」で 2027（11/15、180日前から）", en.man === "" && en.kazoe === "2027-05-19→2027-11-15 3歳（数え）", en.man + "|" + en.kazoe);
+  t.check("年忌：命日 2025-03-10 の三回忌は 2027-03-10、90日前から", en.memo === "2026-12-10→2027-03-10 3回忌", en.memo);
+  t.check("反応：あとでは次の知らせの日（7日まで）まで閉じ、そのあと戻る", en.later[0] === "snoozed" && en.later[1] === "2027-06-22" && !en.later[2] && en.later[3], JSON.stringify(en.later));
+  t.check("反応：今年はしないで閉じ・来年からは来年に出る・2年続けば「やめる」を出す・やめたら来年も出ない",
+    !en.skip[0] && en.skip[1] && en.skip[2] && !en.skip[3], JSON.stringify(en.skip));
+  t.check("贈答のあと：お礼は3日後が期限（過ぎたお礼が一番上）、お返しも並ぶ", en.g13 === "thanks:2027-01-13:null:r0,return:2027-02-09:null:r3", en.g13);
+  t.check("贈答のあと：お返しは期限の14日前から・目安額つき・7日前に知らせる（過ぎたお礼も知らせる）",
+    en.g02 === "return:2027-01-26→2027-02-09:7:服/目安 ¥3,300〜¥5,000" && en.alerts === "thanks,return", en.g02 + " " + en.alerts);
+  t.check("贈答のあとの済は贈答の欄を進める", en.done.gift && en.done.gift.id === "g1" && en.done.gift.patch.thanks === "done", JSON.stringify(en.done));
+  t.check("今日の分：準備開始日が今日までのものを上から件数ぶん（過ぎたお礼 → 期限の近い順）", en.today === "thanks,age.birthday", en.today);
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
