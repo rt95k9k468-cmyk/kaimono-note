@@ -187,12 +187,13 @@
       words: { p: "lw", d: { childId: null, date: null, kind: "other", text: "" } },
       playbooks: { p: "lb", d: { name: "", steps: [] } },
       holds: { p: "lo", d: { text: "", resurfaceOn: null } },
+      trips: { p: "lt", d: { name: "", start: null, end: null, souvenirs: [], toshidama: [], packing: [], plans: [] } },
       ai: { p: "lai", d: { purpose: "", brief: "" } },
     };
   }
   function socialSettingsBase() {
     return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
-      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, weddingDate: null, csvHeaders: null, csvCategory: "交際費" };
+      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, weddingDate: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
   }
   function emptySocial() {
     const out = {};
@@ -242,6 +243,7 @@
     /* 交際費 CSV の列名（列の id → 字。空の字は「その列を出さない」）と、区分の列に入れる字。 */
     if (!out.csvHeaders || typeof out.csvHeaders !== "object" || Array.isArray(out.csvHeaders)) out.csvHeaders = null;
     if (typeof out.csvCategory !== "string" || !out.csvCategory.trim()) out.csvCategory = base.csvCategory;
+    if (!Array.isArray(out.staplesOff)) out.staplesOff = [];
     return out;
   }
 

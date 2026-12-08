@@ -18,7 +18,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { shelves: S.social.shelves(), keys: Object.keys(l), settings: l.settings,
       empty: S.social.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
   });
-  t.check("既定：棚が14（ai を含む）で、どれも空", base.shelves.length === 14 && base.empty, base.shelves.join(","));
+  t.check("既定：棚が15（ai・trips を含む）で、どれも空", base.shelves.length === 15 && base.empty, base.shelves.join(","));
   t.check("既定：設定は九州・今日に3件・日曜20時・段階2・季節のひとことあり",
     base.settings.region === "九州" && base.settings.todayLimit === 3 && base.settings.weeklyReview.weekday === 0
     && base.settings.weeklyReview.time === "20:00" && base.settings.privacyDefault === 2 && base.settings.seasonalTips === true,
@@ -1516,6 +1516,73 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const hl7 = await page.evaluate(() => ({ on: KN.store.social.list("holds").find((x) => x.text === "今日戻る保留").resurfaceOn,
     due: document.querySelectorAll("#screen-social .sc-hold-due .sc-row").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
   t.check("保留の「あとで」：1週間あとへ（ホームの戻ってきたから外れ、待つへ）", hl7.on === KN_add(tie.today, 7) && hl7.due === 0 && /2件/.test(hl7.wait), JSON.stringify(hl7));
+
+  /* ---------- Phase 7 区切り4・5：帰省プランナーと我が家の定番 ---------- */
+  const z_trp = await page.evaluate(() => {
+    const T = KN.socialTies, L = KN.store.social;
+    const b = T.billsOf([10000, 5000, 3000, 500]);
+    const h = L.add("households", { name: "架空の実家" }), o = L.add("households", { name: "架空の友の家" });
+    const a = L.add("people", { displayName: "試験の祖母", householdId: h.id }), c = L.add("people", { displayName: "試験の叔父", householdId: h.id });
+    const f = L.add("people", { displayName: "試験の友", householdId: o.id }), e = L.add("people", { displayName: "試験の叔母", householdId: h.id });
+    L.add("gifts", { direction: "given", date: "2025-08-10", personIds: [a.id], householdId: h.id, item: "どら焼き", occasion: "お土産" });
+    const ctx = { people: L.list("people"), households: L.list("households"), gifts: L.list("gifts"), customs: [], trips: [], today: KN.util.todayKey() };
+    const bad = T.souvenirClash({ id: "x", souvenirs: [{ personId: a.id, item: "どら焼き" }, { personId: c.id, item: "もみじ饅頭" },
+      { personId: e.id, item: "もみじ饅頭の箱" }, { personId: f.id, item: "もみじ饅頭" }] }, ctx);
+    return { b: [b.n, b.sum, b.text], auto: T.bookOn({ start: "2027-01-10" }), own: T.bookOn({ start: "2027-01-10", bookOn: "2026-12-01" }),
+      bad: Object.fromEntries(Object.entries(bad).map(([k, v]) => [L.get("people", k).displayName, v.length])), ids: { a: a.id, c: c.id, h: h.id } };
+  });
+  t.check("帰省：新札は袋数・合計・1万/5千/千の枚数、予約を始める日は出発の45日前（入れればそれ）",
+    z_trp.b.join() === "4,18500,1万円×1・5千円×1・千円×3" && z_trp.auto === "2026-11-26" && z_trp.own === "2026-12-01", JSON.stringify(z_trp));
+  t.check("お土産のかぶり：前に贈った品・同じ家で別の人へ同じ物。別の家は出ない",
+    z_trp.bad["試験の祖母"] === 1 && z_trp.bad["試験の叔父"] === 1 && z_trp.bad["試験の叔母"] === 1 && !z_trp.bad["試験の友"], JSON.stringify(z_trp.bad));
+  await page.evaluate(() => KN.screens.social.toFace("cal"));
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('帰省')");
+  await page.click("#screen-social .js-add-trip");
+  await page.waitForTimeout(400);
+  const z_go = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 60); return `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; });
+  await page.fill(".sheet .js-name", "試験の帰省");
+  await page.fill(".sheet .js-start", z_go);
+  await page.click(".sheet .js-house .chip:has-text('架空の実家')");
+  await page.click(".sheet .js-sou-more summary");
+  await page.click(".sheet .js-sou-who .chip:has-text('試験の祖母')");
+  await page.fill(".sheet .js-sou-row input", "どら焼き");
+  const z_warn = await page.evaluate(() => (document.querySelector(".sheet .js-sou-row .sc-hint") || {}).textContent || "");
+  await page.click(".sheet .js-to-more summary");
+  await page.click(".sheet .js-to-who .chip:has-text('試験の叔父')");
+  await page.fill(".sheet .js-to-row input", "3000");
+  await page.waitForTimeout(100);
+  const z_sum = await page.evaluate(() => (document.querySelector(".sheet .js-to-sum") || {}).textContent || "");
+  await page.fill(".sheet .js-fare", "20000");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const z_tv = await page.evaluate(() => { const x = KN.store.social.list("trips")[0] || {};
+    return { x, row: (document.querySelector("#screen-social .sc-trips .sc-row") || {}).textContent || "" }; });
+  t.check("帰省の紙：お土産を選ぶと かぶり が出る／お年玉は人数×額と新札／保存で一覧に（予約・お土産・お年玉・費用）",
+    /かぶり：.*どら焼き/.test(z_warn) && /1人・3,000円・新札 千円×3/.test(z_sum) && z_tv.x.start === KN_add(tie.today, 60) && z_tv.x.fare === 20000
+    && z_tv.x.souvenirs.length === 1 && z_tv.x.toshidama[0].amount === 3000 && /予約/.test(z_tv.row) && /お土産1/.test(z_tv.row) && /お年玉1人/.test(z_tv.row) && /23,000円/.test(z_tv.row.replace(/\s/g, "")),
+    JSON.stringify({ z_warn, z_sum, z_tv }));
+  const z_stp = await page.evaluate(({ h }) => {
+    const T = KN.socialTies, L = KN.store.social, today = KN.util.todayKey();
+    const y = +today.slice(0, 4) - 1, md = KN.social.addDays(today, 12).slice(5);
+    L.add("interactions", { date: `${y}-${md}`, personIds: [], summary: "試験の花火" });
+    L.add("trips", { name: "去年の帰省", start: `${y}-${KN.social.addDays(today, 20).slice(5)}`, householdId: h, souvenirs: [{ personId: "x", item: "品" }], toshidama: [] });
+    const list = () => T.staplesOf({ people: L.list("people"), interactions: L.list("interactions"), trips: L.list("trips") }, today, L.settings().staplesOff);
+    const first = list().map((c) => c.kind + ":" + c.date.slice(5)).join();
+    return { first, md, h };
+  }, { h: z_trp.ids.h });
+  t.check("定番：去年の今ごろの会った（ひとこと付き）と帰省が、今年の日で並ぶ", z_stp.first.split(",").length === 2 && /^meet:/.test(z_stp.first), z_stp.first);
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('定番')");
+  await page.waitForTimeout(300);
+  const z_sp = await page.evaluate(() => ({ chip: (document.querySelector("#screen-social .sc-cal-modes .chip[aria-pressed='true']") || {}).textContent || "", n: document.querySelectorAll("#screen-social .sc-staples .sc-row").length }));
+  await page.click("#screen-social .sc-staples .sc-row:first-child .js-put");
+  await page.waitForTimeout(400);
+  await page.click("#screen-social .sc-staples .sc-row:first-child .js-no");
+  await page.waitForTimeout(400);
+  const z_sd = await page.evaluate(() => ({ left: document.querySelectorAll("#screen-social .sc-staples .sc-row").length,
+    meets: KN.store.social.list("interactions").filter((i) => i.summary === "試験の花火").length, off: KN.store.social.settings().staplesOff.length,
+    trips: KN.store.social.list("trips").length }));
+  t.check("定番：入れるで今年の予定に、しないで今年だけ外れる（義務にしない＝やることは作らない）。件数は札に",
+    z_sp.n === 2 && /定番/.test(z_sp.chip) && z_sd.left === 0 && z_sd.meets === 2 && z_sd.off === 1 && z_sd.trips === 2, JSON.stringify({ z_sp, z_sd }));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();

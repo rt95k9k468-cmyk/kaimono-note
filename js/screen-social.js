@@ -398,8 +398,13 @@
     if (!calYm) calYm = now;
     const wrap = node(html`<div class="sc-cal" data-mode="${calMode}"><div class="sc-cal-modes"></div></div>`);
     KN.ui.chipRow(wrap.querySelector(".sc-cal-modes"), [{ id: "month", label: "月" }, { id: "year", label: "年間" },
-      { id: "greet", label: "あいさつ状" }, { id: "chart", label: "年表" }], {
+      { id: "greet", label: "あいさつ状" }, { id: "chart", label: "年表" }, { id: "trip", label: "帰省" },
+      { id: "staple", label: "定番", count: KN.socialTies.stapleCount() }], {
       activeId: calMode, onPick: (id) => { calMode = id; render(); } });
+    if (calMode === "trip" || calMode === "staple") {
+      wrap.append(calMode === "trip" ? KN.socialTies.tripPart() : KN.socialTies.staplePart());
+      return wrap;
+    }
     if (calMode === "greet" || calMode === "chart") {
       const y = calYm.slice(0, 4);
       if (calMode === "greet") {
