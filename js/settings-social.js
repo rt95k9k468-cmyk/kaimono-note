@@ -1,8 +1,4 @@
-/* =========================================================
-   くらしノート — settings screen：social の行（地域・今日の件数・静かな時間・見直し・段階・書き出し）
-   土台（紙の重なり・行の部品・PAGES）は screen-settings.js。分け方は docs/settings.md の「ファイルの分け方」。
-   値は KN.store.social.settings（端末だけ。docs/social/data.md）。計画は docs/social/PLAN.md §2.10。
-   ========================================================= */
+/* 設定の social の行（docs/settings.md・docs/social/PLAN.md §2.10）。値は KN.store.social.settings（端末だけ）。 */
 (function () {
   "use strict";
 

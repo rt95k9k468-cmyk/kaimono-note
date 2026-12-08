@@ -1,9 +1,4 @@
-/* =========================================================
-   くらしノート — social のルールエンジン（提案の作り方。docs/social/PLAN.md §5・docs/social/data.md）
-   知識カード（js/social-seed.js）× 人・家 × 設定 から「発生」を作り、準備開始日（期限 − leadDays）を付けて並べる。
-   画面を持たない・記録に書かない（提案は毎回計算する。反応だけを suggestions の棚へ）。
-   日はみな 'YYYY-MM-DD'（UTC の暦で数える。js/social.js と同じ）。
-   ========================================================= */
+/* social のルールエンジン（docs/social/PLAN.md §5・data.md）。カード×人・家×設定から発生と準備開始日を毎回計算（反応だけ suggestions へ）。日は UTC の暦の 'YYYY-MM-DD'。 */
 (function () {
   "use strict";
 

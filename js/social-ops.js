@@ -1,8 +1,4 @@
-/* =========================================================
-   くらしノート — social の運営の面（夫婦。docs/social/PLAN.md §2.7・docs/social/screen.md「運営（Phase 9）」）
-   見直し（10分の手順）・相談・持ち主と最低限の約束・決定・記念日・家の大事な情報。計算は上、画面は下。
-   札・見ている面は記録ではない（モジュールの変数。読み直すと見直しから）。
-   ========================================================= */
+/* social の運営の頁（夫婦。docs/social/screen.md「運営」）：見直し・相談・持ち主・決定・記念日・家の情報。計算は上、画面は下。 */
 (function () {
   "use strict";
 
@@ -75,9 +71,6 @@
 
   /* ---------------- 画面 ---------------- */
 
-  const TABS = [{ id: "review", label: "見直し" }, { id: "agenda", label: "相談" }, { id: "board", label: "持ち主" },
-    { id: "log", label: "決定" }, { id: "anniv", label: "記念日" }, { id: "info", label: "家の情報" }];
-  let tab = "review";
   const today = () => KN.util.todayKey();
   const dayText = (d) => (d ? KN.util.formatDay(d) : "");
   const ctxOf = () => ({ people: L().list("people"), gifts: L().list("gifts"), settings: L().settings() });
@@ -294,15 +287,10 @@
     return w;
   }
 
-  function face() {
-    const wrap = node(html`<div class="sc-ops"><div class="sc-lens js-tab"></div><div class="js-main"></div></div>`);
-    const main = wrap.querySelector(".js-main");
-    const paint = () => {
-      const items = TABS.map((x) => (x.id === "agenda" ? { ...x, count: L().list("agenda").length } : x));
-      KN.ui.chipRow(wrap.querySelector(".js-tab"), items, { activeId: tab, onPick: (id) => { tab = id; KN.motion.fire("select"); paint(); } });
-      main.replaceChildren({ review: reviewPart, agenda: agendaPart, board: boardPart, log: logPart, anniv: annivPart, info: infoPart }[tab]());
-    };
-    paint();
+  /** 運営の頁（その他から。id は見直し・相談箱・持ち主・決定・記念日・家の情報）。 */
+  function face(id) {
+    const wrap = node(html`<div class="sc-ops" data-tab="${id}"></div>`);
+    wrap.append(({ agenda: agendaPart, board: boardPart, log: logPart, anniv: annivPart, info: infoPart }[id] || reviewPart)());
     return wrap;
   }
 
@@ -310,7 +298,7 @@
   function nudge() {
     if (!dueReview(L().settings(), today())) return null;
     const sec = node(html`<section class="sc-part sc-nudge" aria-label="見直し"><div class="sc-tools"><button type="button" class="btn btn-soft js-go">週次レビュー</button></div></section>`);
-    sec.querySelector(".js-go").addEventListener("click", () => { tab = "review"; S().toFace("ops"); });
+    sec.querySelector(".js-go").addEventListener("click", () => S().toFace("review"));
     return sec;
   }
 

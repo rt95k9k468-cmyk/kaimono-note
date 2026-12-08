@@ -138,29 +138,32 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     seat.active === "social" && seat.shown && seat.head && seat.hash === "#social", JSON.stringify(seat));
   t.check("送る器は紙", seat.scroller);
 
-  /* ---------- 画面：面の札8つと空の画面（区切り3） ---------- */
-  const navIds = await page.$$eval("#screen-social .sc-nav .chip", (bs) => bs.map((b) => b.dataset.id));
-  t.check("面の札は8つ（ホーム・人と家・贈答・暦・子ども・運営・AI・知識）",
-    navIds.join(",") === "home,people,gifts,cal,kids,ops,ai,know", navIds.join(","));
+  /* ---------- 画面：面の札4つ＋その他と空の画面（区切り3。12月8日の作り直し） ---------- */
+  const navIds = await page.$$eval("#screen-social .sc-nav [data-id]", (bs) => bs.map((b) => b.dataset.id));
+  const navFit = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-nav [data-id]")].every((b) => b.getBoundingClientRect().right <= innerWidth));
+  t.check("面の札は4つ（ホーム・人と家・贈答・暦）とその他で、390px で横に送らずに全部見える",
+    navIds.join(",") === "home,people,gifts,cal,more" && navFit, navIds.join(","));
   const faces = [];
-  for (const id of navIds.slice(1).concat("home")) {
-    await page.click(`#screen-social .sc-nav .chip[data-id="${id}"]`);
+  const moreIds = await page.evaluate(() => KN.screens.social.FACES.filter((f) => f.up === "more").map((f) => f.id));
+  for (const id of navIds.slice(1).concat(moreIds, "home")) {
+    if (moreIds.includes(id)) { await page.click('#screen-social .sc-nav [data-id="more"]'); await page.waitForTimeout(100); await page.click(`#screen-social .sc-others [data-to="${id}"]`); }
+    else await page.click(`#screen-social .sc-nav [data-id="${id}"]`);
     const slid = await page.evaluate(() => document.getAnimations().some((a) => /^scr-/.test(a.animationName || "")));
     await page.waitForTimeout(150);
     faces.push(await page.evaluate((want) => {
       const scr = document.getElementById("screen-social");
       const sh = scr.querySelector(".sc-sheet");
       const t = sh && sh.querySelector(".empty .empty-title");
-      return { want, face: sh && sh.dataset.face, pressed: scr.querySelector('.sc-nav .chip[aria-pressed="true"]').dataset.id,
+      return { want, face: sh && sh.dataset.face, pressed: scr.querySelector('.sc-nav [aria-pressed="true"]').dataset.id, up: !!sh.querySelector(".sc-page-h .js-up"),
         title: t ? t.textContent.trim() : "", active: KN.app.activeScreen() };
     }, id));
     faces[faces.length - 1].slid = slid;
   }
-  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== f.want || f.active !== "social");
-  t.check("札を押すとその面へ（席は social のまま）", !badFace.length, JSON.stringify(badFace));
+  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== (moreIds.includes(f.want) ? "more" : f.want) || f.up !== moreIds.includes(f.want) || f.active !== "social");
+  t.check("札を押すとその面へ・その他の行はその頁へ（戻る ‹ つき。席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
   /* 知識の面はシードのカードがいつもある（空にならない）。 */
-  t.check("どの面も空なら絵と「〜はありません」だけ（知識・AI・運営を除く）", faces.filter((f) => f.want !== "know" && f.want !== "ai" && f.want !== "ops").every((f) => /^\S+はありません$/.test(f.title)),
+  t.check("空の面は絵と「〜はありません」だけ（ホーム・人と家・贈答・暦・子ども）", faces.filter((f) => ["home", "people", "gifts", "cal", "kids"].includes(f.want)).every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
 
   /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
@@ -725,7 +728,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     !!rc && rc.dir === "received" && rc.th === "none" && rc.due === rc.d3 && rc.pol === "required" && rc.rd === rc.d30, JSON.stringify(rc));
   await page.evaluate(() => KN.screens.social.toFace("gifts"));
   await page.waitForTimeout(300);
-  await page.click('#screen-social .js-mode .chip[data-id="board"]');
+  await page.click('#screen-social .sc-gifts .seg-btn[data-id="board"]');
   await page.waitForTimeout(300);
   const bd = await page.evaluate(() => ({ chips: [...document.querySelectorAll("#screen-social .sc-board-chips .chip")].map((c) => c.textContent.replace(/\s+/g, "")),
     on: document.querySelector("#screen-social .sc-col.is-on")?.dataset.stage,
@@ -779,9 +782,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     && ck5.members === "試験の母" && ck5.customs === "お歳暮" && ck5.noshi === "のしなし" && ck5.order === "2026-12-21", JSON.stringify(ck5));
   t.check("相場表：鍵は 相場／行事／関係。実績は あげた＋金額あり を 行事×関係 で", ck5.rates === "誕生日:母:5000" && ck5.acts === '{"誕生日／母":[3000]}', ck5.rates + " " + ck5.acts);
 
-  await page.evaluate(() => KN.screens.social.toFace("gifts"));
-  await page.waitForTimeout(300);
-  await page.click('#screen-social .js-mode .chip[data-id="check"]');
+  await page.evaluate(() => KN.screens.social.toFace("check"));
   await page.waitForTimeout(300);
   await page.click('#screen-social .sc-check .js-who .chip:has-text("試験の母")');
   await page.click('#screen-social .sc-check .js-occ .chip[data-id="誕生日"]');
@@ -802,7 +803,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click(".sheet .js-cancel");
   await page.waitForTimeout(400);
 
-  await page.click('#screen-social .js-mode .chip[data-id="rates"]');
+  await page.evaluate(() => KN.screens.social.toFace("rates"));
   await page.waitForTimeout(300);
   const rt = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-rates .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")));
   t.check("相場表（画面）：行事ごとに 関係・実績・額", rt.length === 1 && /母/.test(rt[0]) && /実績¥3,000/.test(rt[0]) && /¥5,000/.test(rt[0]), rt.join("|"));
@@ -873,8 +874,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("CSV：列名を変えられ、空にした列は出ない・区分の字も変わる", ex.csv2[0] === "日,家,行事,摘要,支出,名義,財布,メモ,費目" && ex.csv2[1].endsWith(",冠婚葬祭"), ex.csv2.join("|"));
 
   await page.waitForTimeout(300);
-  await page.evaluate(() => KN.screens.social.toFace("gifts"));
-  await page.click('#screen-social .js-mode .chip[data-id="expense"]');
+  await page.evaluate(() => KN.screens.social.toFace("expense"));
   await page.waitForTimeout(400);
   const eu = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-expense .sc-h")].map((e) => e.textContent.trim()),
     years: [...document.querySelectorAll("#screen-social .sc-expense .js-years .chip")].map((e) => e.textContent.trim()),
@@ -1064,7 +1064,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     rows: [...document.querySelectorAll("#screen-social .sc-cal-rows .sc-row")].map((e) => [e.dataset.kind, e.querySelector(".sc-row-text").textContent.trim()]) }));
   t.check("暦の月：今日の誕生日さんの誕生日（当日）と準備開始日が日の順に", cm.rows.some((r) => r[0] === "due" && /^誕生日今日の誕生日さん/.test(r[1]))
     && cm.rows.some((r) => r[0] === "prep" && /準備開始/.test(r[1])) && /^\d{4}年\d{1,2}月$/.test(cm.title), JSON.stringify(cm));
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('年間')");
+  await page.click('#screen-social .sc-cal .seg-btn[data-id="year"]');
   await page.waitForTimeout(300);
   const yr = await page.evaluate(() => ({ n: document.querySelectorAll("#screen-social .sc-year .sc-mon").length,
     hit: [...document.querySelectorAll("#screen-social .sc-year .sc-row")].some((r) => /十日後の誕生日さん/.test(r.textContent)) }));
@@ -1129,7 +1129,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return y;
   });
   await page.waitForTimeout(300);
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('あいさつ状')");
+  await page.evaluate(() => KN.screens.social.toFace("greet"));
   await page.waitForTimeout(300);
   const gr = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-greet-row")].map((r) => [r.querySelector(".sc-row-text").textContent.trim(), [...r.querySelectorAll(".chip")].map((c) => c.textContent.trim()).join("/")]));
   t.check("あいさつ状：家ごとに 出した・もらった・喪中・寒中・暑中。宛名に入るのは年賀状を出す家",
@@ -1149,7 +1149,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click("#screen-social .js-address");
   const dlf = await dlp;
   t.check("宛名を書き出す：kurashi-social-nengajo-年.csv（喪中の家は入らない）", !!dlf && dlf.suggestedFilename() === `kurashi-social-nengajo-${yr0}.csv`, dlf ? dlf.suggestedFilename() : "なし");
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('年表')");
+  await page.evaluate(() => KN.screens.social.toFace("chart"));
   await page.waitForTimeout(300);
   const ch = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-chart .sc-week")].map((w) => [w.dataset.year, [...w.querySelectorAll(".sc-row")].map((r) => r.textContent.replace(/\s+/g, ""))]));
   const at = (y) => (ch.find((c) => +c[0] === y) || [0, []])[1].join("|");
@@ -1535,8 +1535,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     z_trp.b.join() === "4,18500,1万円×1・5千円×1・千円×3" && z_trp.auto === "2026-11-26" && z_trp.own === "2026-12-01", JSON.stringify(z_trp));
   t.check("お土産のかぶり：前に贈った品・同じ家で別の人へ同じ物。別の家は出ない",
     z_trp.bad["試験の祖母"] === 1 && z_trp.bad["試験の叔父"] === 1 && z_trp.bad["試験の叔母"] === 1 && !z_trp.bad["試験の友"], JSON.stringify(z_trp.bad));
-  await page.evaluate(() => KN.screens.social.toFace("cal"));
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('帰省')");
+  await page.evaluate(() => KN.screens.social.toFace("trip"));
   await page.click("#screen-social .js-add-trip");
   await page.waitForTimeout(400);
   const z_go = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 60); return `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; });
@@ -1571,9 +1570,12 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { first, md, h };
   }, { h: z_trp.ids.h });
   t.check("定番：去年の今ごろの会った（ひとこと付き）と帰省が、今年の日で並ぶ", z_stp.first.split(",").length === 2 && /^meet:/.test(z_stp.first), z_stp.first);
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('定番')");
+  await page.evaluate(() => KN.screens.social.toFace("more"));
+  await page.waitForTimeout(200);
+  const z_spn = await page.evaluate(() => (document.querySelector('#screen-social .sc-others [data-to="staple"]') || {}).textContent || "");
+  await page.click('#screen-social .sc-others [data-to="staple"]');
   await page.waitForTimeout(300);
-  const z_sp = await page.evaluate(() => ({ chip: (document.querySelector("#screen-social .sc-cal-modes .chip[aria-pressed='true']") || {}).textContent || "", n: document.querySelectorAll("#screen-social .sc-staples .sc-row").length }));
+  const z_sp = await page.evaluate(() => ({ chip: document.querySelector("#screen-social .sc-page-h h2").textContent, n: document.querySelectorAll("#screen-social .sc-staples .sc-row").length }));
   await page.click("#screen-social .sc-staples .sc-row:first-child .js-put");
   await page.waitForTimeout(400);
   await page.click("#screen-social .sc-staples .sc-row:first-child .js-no");
@@ -1582,7 +1584,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     meets: KN.store.social.list("interactions").filter((i) => i.summary === "試験の花火").length, off: KN.store.social.settings().staplesOff.length,
     trips: KN.store.social.list("trips").length }));
   t.check("定番：入れるで今年の予定に、しないで今年だけ外れる（義務にしない＝やることは作らない）。件数は札に",
-    z_sp.n === 2 && /定番/.test(z_sp.chip) && z_sd.left === 0 && z_sd.meets === 2 && z_sd.off === 1 && z_sd.trips === 2, JSON.stringify({ z_sp, z_sd }));
+    z_sp.n === 2 && z_sp.chip === "定番" && /定番\s*2/.test(z_spn) && z_sd.left === 0 && z_sd.meets === 2 && z_sd.off === 1 && z_sd.trips === 2, JSON.stringify({ z_sp, z_sd }));
 
   /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
   const lg7 = await page.evaluate(() => {
@@ -1605,7 +1607,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     L.add("people", { displayName: "試験の数え人", roles: ["self"], birthDate: `${+KN.util.todayKey().slice(0, 4) - 59}-04-20`, householdId: h.id });
     KN.screens.social.toFace("cal");
   });
-  await page.click("#screen-social .sc-cal-modes .chip:has-text('年表')");
+  await page.evaluate(() => KN.screens.social.toFace("chart"));
   await page.waitForTimeout(300);
   const ch7 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-chart .sc-week")].flatMap((w) => [...w.querySelectorAll(".sc-row")]
     .filter((r) => /試験の数え人/.test(r.textContent) && /還暦/.test(r.textContent)).map(() => w.dataset.year)).join());
@@ -1832,7 +1834,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
 
   /* ---------- Phase 9：運営（夫婦）— 画面 ---------- */
   const OP = "#screen-social .sc-ops";
-  const tabTo = async (id) => { await page.click(`${OP} .js-tab .chip[data-id="${id}"]`); await page.waitForTimeout(150); };
+  const tabTo = async (id) => { await page.evaluate((x) => KN.screens.social.toFace(x), id); await page.waitForTimeout(150); };
   await page.evaluate(() => {
     const L = KN.store.social, today = KN.util.todayKey();
     KN.store.reset();
@@ -1844,10 +1846,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     KN.app.showScreen("social"); KN.screens.social.toFace("ops");
   });
   await page.waitForTimeout(400);
-  const ui19 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll("#screen-social .sc-ops .js-tab .chip")].map((c) => c.textContent.trim()),
+  const ui19 = await page.evaluate(() => ({ tabs: KN.screens.social.FACES.filter((f) => ["review", "agenda", "board", "log", "anniv", "info"].includes(f.id)).map((f) => f.label).sort(),
     steps: [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-h span:first-child")].map((x) => x.textContent) }));
-  t.check("運営の面：札が6つ、見直しは5つの手順が順に並ぶ",
-    ui19.tabs.length === 6 && ui19.tabs[0] === "見直し" && ui19.steps.join("|") === "1 受信箱|2 お礼|3 4週間先まで|4 保留|5 夫婦で決めること", JSON.stringify(ui19));
+  t.check("運営：その他に6つの頁（ops は見直し）、見直しは5つの手順が順に並ぶ",
+    ui19.tabs.length === 6 && ui19.steps.join("|") === "1 受信箱|2 お礼|3 4週間先まで|4 保留|5 夫婦で決めること", JSON.stringify(ui19));
 
   /* 相談箱 → 見直しの議題 → 決めた（決定へ・箱から外れる） */
   await tabTo("agenda");
@@ -1933,7 +1935,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click("#screen-social .sc-nudge .js-go");
   await page.waitForTimeout(250);
   const nf9 = await page.evaluate(() => ({ face: KN.screens.social.face(), review: !!document.querySelector("#screen-social .sc-ops .sc-review") }));
-  t.check("見直しを終えると今日の日が残り、見直しの日はホームに「週次レビュー」が出て、押すと運営の見直しへ", rv1 && nu9 && nf9.face === "ops" && nf9.review, JSON.stringify([rv1, nu9, nf9]));
+  t.check("見直しを終えると今日の日が残り、見直しの日はホームに「週次レビュー」が出て、押すと運営の見直しへ", rv1 && nu9 && nf9.face === "review" && nf9.review, JSON.stringify([rv1, nu9, nf9]));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 10：出し入れ（ICS・vCard・読み込み）と知らせ ---------- */
@@ -2002,22 +2004,15 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const wide = [];
   for (const [w, hgt] of [[390, 844], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const f of ["home", "people", "gifts", "cal", "kids", "ops", "ai", "know"]) {
+    for (const f of await page.evaluate(() => KN.screens.social.FACES.map((x) => x.id))) {
       await page.evaluate((id) => KN.screens.social.toFace(id), f);
       await page.waitForTimeout(120);
-      if (f === "cal") for (const m of ["year", "greet", "chart", "trip", "staple", "month"]) {
-        await page.click(`#screen-social .sc-cal-modes .chip[data-id="${m}"]`); await page.waitForTimeout(100);
-        const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, m, o]);
-      }
-      if (f === "ops") for (const m of ["review", "agenda", "board", "log", "anniv", "info"]) {
-        await tabTo(m);
-        const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, m, o]);
-      }
+      if (f === "cal") { await page.click('#screen-social .sc-cal .seg-btn[data-id="year"]'); await page.waitForTimeout(100); const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, "year", o]); await page.click('#screen-social .sc-cal .seg-btn[data-id="month"]'); }
       const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, o]);
     }
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  t.check("見た目：スマホ縦とPCで、全8面・暦6つ・運営6つが横にあふれない", wide.length === 0, JSON.stringify(wide).slice(0, 600));
+  t.check("見た目：スマホ縦とPCで、4つの面・その他の頁ぜんぶ・暦の年間が横にあふれない", wide.length === 0, JSON.stringify(wide).slice(0, 600));
 
   /* 速さ：人400・家150・贈答1500でも、各面を開く・提案を引く・ICS を作るが1.5秒以内（極端な悪化の見張り） */
   const perf = await page.evaluate(async () => {

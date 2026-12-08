@@ -1,7 +1,4 @@
-/* =========================================================
-   くらしノート — social の親戚・友人・季節（docs/social/PLAN.md Phase 7・docs/social/screen.md「親戚・友人・季節（Phase 7）」）
-   出来事（棚 events）の紙と一覧。提案は social-rules.js の event・memorial が棚を読んで作る（写さない）。
-   ========================================================= */
+/* social の親戚・友人・季節（docs/social/screen.md）：出来事・つきあい・保留・帰省・定番。提案は social-rules.js が棚を読んで作る。 */
 (function () {
   "use strict";
 
