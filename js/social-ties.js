@@ -402,7 +402,7 @@
         souvenirs: [...souIds].map((personId) => ({ personId, item: String(sou.get(personId) || "").trim() })).filter((r) => r.item),
         toshidama: [...toIds].map((personId) => ({ personId, amount: parseInt(String(toshi.get(personId) || "").replace(/\D/g, ""), 10) || 0 })) };
     };
-    return S().formSheet({ kind: "trips", id, title: id ? d.name || "帰省" : "帰省を足す", body, read, first: $(".js-name") });
+    return S().formSheet({ kind: "trips", id, title: id ? d.name || "帰省" : "帰省の予定", body, read, first: $(".js-name") });
   }
 
   /** 帰省の一覧に出す一行ぶん：予約の日・お土産とお年玉の数・費用の合計（交通・宿＋お年玉）。 */
