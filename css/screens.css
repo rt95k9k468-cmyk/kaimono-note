@@ -7503,8 +7503,27 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-others .sc-row-hit > svg { flex: none; width: var(--ico); height: var(--ico); color: var(--c-text-2); }
 #screen-social .sc-others .sc-row-hit > svg:last-child { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
 /* ホームの受信箱（件数つきの一段）。行は 44px 以上、字は行の題の大きさ。 */
-#screen-social :is(.sc-inbox, .sc-part) { margin: var(--sp-4) var(--sp-4) 0; }
-#screen-social .sc-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text-2); }
+#screen-social :is(.sc-inbox, .sc-part) { margin: var(--sp-6) var(--sp-4) 0; }
+#screen-social :is(.sc-inbox, .sc-part):first-child { margin-top: var(--sp-4); }
+#screen-social .sc-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); font-size: var(--fs-row); font-weight: var(--fw-bold); color: var(--c-text); }
+#screen-social .sc-h .sc-n { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-3); }
+/* 気にかけること：一件ずつのカード（種類の札・期限／題／相手と担当）、右に済。札は押せない印（枠も影もない）。 */
+#screen-social .sc-acts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+#screen-social .sc-act { padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); gap: var(--sp-3); border-bottom-width: 1px; }
+#screen-social .sc-act .sc-row-hit { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-2); padding: 0; }
+#screen-social .sc-act :is(.sc-row-text, .sc-tag) { grid-column: 1 / -1; margin: 0; }
+#screen-social .sc-act .sc-row-text { font-weight: var(--fw-bold); }
+#screen-social .sc-act .sc-step { margin: 0; min-width: 52px; }
+#screen-social .sc-kind { padding: 1px var(--sp-2); border-radius: var(--r-full); background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+#screen-social .sc-kind[data-k="gift"] { background: var(--c-primary-soft); color: var(--c-primary-ink); }
+#screen-social .sc-kind[data-k="prep"] { background: var(--c-ai-soft); color: var(--c-ai); }
+/* これからの予定：左に日（12/24 と曜日）、右にその日の行事。同じ日は一度だけ。 */
+#screen-social .sc-days > .sc-row { align-items: flex-start; gap: var(--sp-3); padding-block: var(--sp-2); }
+#screen-social .sc-date { flex: none; width: 3.6em; white-space: nowrap; display: flex; flex-direction: column; padding-top: var(--sp-2); font-size: var(--fs-sub); line-height: 1.3; color: var(--c-text-2); }
+#screen-social .sc-date b { font-size: var(--fs-lg); color: var(--c-text); font-variant-numeric: tabular-nums; }
+#screen-social .sc-day-items { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-inline-start: var(--sp-3); border-inline-start: 2px solid var(--c-border-2); }
+#screen-social .sc-day-items .sc-row-hit { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 44px; }
+#screen-social .sc-day-items .sc-tag { margin: 0; }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 #screen-social .sc-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
 #screen-social .sc-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border); }

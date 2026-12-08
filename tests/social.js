@@ -983,15 +983,15 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     KN.screens.social.toFace("home");
   });
   await page.waitForTimeout(400);
-  const nw = await page.evaluate(() => ({ now: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()),
-    wait: [...document.querySelectorAll("#screen-social .sc-wait .sc-row-text")].map((e) => e.textContent.trim()) }));
-  t.check("いま：誕生日が出て、過ぎたお礼は「お礼・お返し待ち」の一番上", nw.now.some((x) => /^誕生日試験の相手/.test(x)) && !nw.now.some((x) => /^お礼/.test(x))
-    && /^お礼（お土産）試験の相手/.test(nw.wait[0] || ""), JSON.stringify(nw));
-  await page.click("#screen-social .sc-wait .sc-row:first-child .js-done");
+  const nw = await page.evaluate(() => ({ now: [...document.querySelectorAll("#screen-social .sc-now .sc-act")].map((e) => e.querySelector(".sc-row-text").textContent.trim() + e.querySelector(".sc-tag").textContent.trim()),
+    kind: [...document.querySelectorAll("#screen-social .sc-now .sc-kind")].map((e) => e.textContent.trim()) }));
+  t.check("気にかけること：過ぎたお礼が一番上（札はお礼）、誕生日も同じ並びに（札は準備）。担当が付く", /^お礼（お土産）試験の相手・試験の品・担当：/.test(nw.now[0] || "")
+    && nw.kind[0] === "お礼" && nw.now.some((x, i) => /^誕生日.*試験の相手/.test(x) && nw.kind[i] === "準備"), JSON.stringify(nw));
+  await page.click("#screen-social .sc-now .sc-act:first-child .js-done");
   await page.waitForTimeout(400);
-  const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-social .sc-wait .sc-row-text")].map((e) => e.textContent.trim()) }));
-  t.check("いま：お礼の「済」は贈答をお礼済にし、一覧から外れる", nd.g === "done" && !nd.rows.some((x) => /^お礼/.test(x)), JSON.stringify(nd));
-  await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row")].find((r) => /^誕生日/.test(r.textContent.trim())).querySelector(".sc-row-hit").click());
+  const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()) }));
+  t.check("気にかけること：お礼の「済」は贈答をお礼済にし、一覧から外れる", nd.g === "done" && !nd.rows.some((x) => /^お礼/.test(x)), JSON.stringify(nd));
+  await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row")].find((r) => /^誕生日/.test(r.querySelector(".sc-row-text").textContent.trim())).querySelector(".sc-row-hit").click());
   await page.waitForTimeout(400);
   const ss = await page.evaluate(() => ({ title: document.querySelector(".sheet .sheet-title")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sc-reacts .btn")].map((b) => b.textContent.trim()) }));
   t.check("提案の紙：済・あとで・今年はしない・来年から・贈答を追加", ss.reacts.join() === "済,あとで,今年はしない,来年から,贈答を追加", JSON.stringify(ss));
@@ -1038,14 +1038,16 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const hm = await page.evaluate(() => {
     const txt = (sel) => [...document.querySelectorAll(`#screen-social ${sel} .sc-row-text`)].map((e) => e.textContent.trim());
     return { order: [...document.querySelectorAll("#screen-social .sc-home > section")].map((e) => e.className.split(" ").find((c) => /^sc-(now|wait|outlook|people-now|meet|inbox)$/.test(c))),
-      now: txt(".sc-now"), wait: txt(".sc-wait"), outlook: txt(".sc-outlook"), people: txt(".sc-people-now"), meet: txt(".sc-meet"),
-      weeks: [...document.querySelectorAll("#screen-social .sc-wk-h")].map((e) => e.textContent.trim()) };
+      now: txt(".sc-now"), people: txt(".sc-people-now"), meet: txt(".sc-meet"),
+      outlook: [...document.querySelectorAll("#screen-social .sc-outlook .sc-row-hit")].map((e) => e.textContent.replace(/\s+/g, "")),
+      days: [...document.querySelectorAll("#screen-social .sc-outlook .sc-row")].map((e) => e.dataset.date), prep: document.querySelectorAll("#screen-social .sc-outlook [data-kind=prep]").length };
   });
-  t.check("ホームの順：いま→お礼・お返し待ち→4週間の見通し→今日の人→次に会う人",
-    hm.order.join() === "sc-now,sc-wait,sc-outlook,sc-people-now,sc-meet", JSON.stringify(hm.order));
-  t.check("お礼・お返し待ち：過ぎたお礼（いまには出ない）。そういえばは今日の人へ",
-    /^お礼（お土産）/.test(hm.wait[0] || "") && !hm.now.some((x) => /^お礼|そういえば/.test(x)), JSON.stringify(hm));
-  t.check("4週間の見通し：週ごとに、10日後の誕生日が入る", hm.weeks.length >= 1 && hm.outlook.some((x) => /^誕生日十日後の誕生日さん/.test(x)), JSON.stringify([hm.weeks, hm.outlook]));
+  t.check("ホームの順：気にかけること→今日の人→これからの予定→次に会う人",
+    hm.order.join() === "sc-now,sc-people-now,sc-outlook,sc-meet", JSON.stringify(hm.order));
+  t.check("気にかけること：過ぎたお礼が先頭。そういえばは今日の人へ",
+    /^お礼（お土産）/.test(hm.now[0] || "") && !hm.now.some((x) => /そういえば/.test(x)), JSON.stringify(hm));
+  t.check("これからの予定：日ごとに一度だけ（準備開始日の行は無い）、10日後の誕生日が入る", new Set(hm.days).size === hm.days.length && !hm.prep
+    && hm.outlook.some((x) => /^誕生日十日後の誕生日さん/.test(x)), JSON.stringify([hm.days, hm.outlook]));
   t.check("今日の人：誕生日・命日・そういえば", hm.people.some((x) => /^今日の誕生日さんの誕生日/.test(x)) && hm.people.some((x) => /^故人さんの命日（3年）/.test(x))
     && hm.people.some((x) => /^ご無沙汰さんにそういえば/.test(x)), JSON.stringify(hm.people));
   t.check("次に会う人：予定のある人の「次に会ったら」", hm.meet.length === 1 && /^会う予定さん近況を聞く・本を返す/.test(hm.meet[0]), JSON.stringify(hm.meet));

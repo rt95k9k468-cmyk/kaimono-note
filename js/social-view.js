@@ -4,13 +4,6 @@
 
   const KN = window.KN;
   const V = () => KN.social;
-  const add = (key, n) => V().addDays(key, n);
-  const pad = (n) => String(n).padStart(2, "0");
-  const parts = (key) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || "")); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; };
-  const days = (a, b) => { const x = parts(a), y = parts(b); return Math.round((Date.UTC(y.y, y.m - 1, y.d) - Date.UTC(x.y, x.m - 1, x.d)) / 864e5); };
-  /* 月曜はじまりの週の頭（daily の週と同じ）。 */
-  const weekFrom = (key) => { const p = parts(key), w = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); return add(key, -((w + 6) % 7)); };
-
   const KEEP = "interval.keep-in-touch";
   /* 反応で外れたもの（暦・見通しには出さない）。済は出す（行事の日そのものは来る）。 */
   const OFF = ["skipThisYear", "fromNextYear", "never"];
@@ -33,18 +26,6 @@
     }
     return out.sort((a, b) => a.date.localeCompare(b.date) || (a.kind === b.kind ? 0 : a.kind === "due" ? -1 : 1)
       || String(a.s.title).localeCompare(String(b.s.title), "ja") || String(a.s.key).localeCompare(String(b.s.key)));
-  }
-
-  /** 4週間の見通し：今日から 28 日を週ごとに（週は月曜はじまり）。{ from, to, items } の並び。items のある週だけ。 */
-  function outlook(all, today, weeks) {
-    const n = weeks || 4, end = add(today, n * 7 - 1);
-    const list = marks(all, today, end), byWeek = new Map();
-    for (const m of list) {
-      const w = weekFrom(m.date);
-      if (!byWeek.has(w)) byWeek.set(w, []);
-      byWeek.get(w).push(m);
-    }
-    return [...byWeek.keys()].sort().map((from) => ({ from, to: add(from, 6), items: byWeek.get(from) }));
   }
 
   /** 今日の人：誕生日・命日（死亡日の月日）・結婚記念日・年忌の日にあたる人と、「そういえば」の人。
@@ -99,5 +80,5 @@
     return m;
   }
 
-  KN.socialView = { nowOf, waitingOf, marks, outlook, peopleToday, nextMeet, monthMarks, weekFrom, KEEP };
+  KN.socialView = { nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, KEEP };
 })();
