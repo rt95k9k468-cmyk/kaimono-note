@@ -1936,6 +1936,55 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("見直しを終えると今日の日が残り、見直しの日はホームに「週次レビュー」が出て、押すと運営の見直しへ", rv1 && nu9 && nf9.face === "ops" && nf9.review, JSON.stringify([rv1, nu9, nf9]));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 10：出し入れ（ICS・vCard・読み込み）と知らせ ---------- */
+  const io10 = await page.evaluate(() => {
+    const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n);
+    KN.store.reset();
+    const h = L.add("households", { name: "試験の家", region: "関東", address: "試験市1-2" });
+    L.add("people", { displayName: "試験の甲", kana: "しけんのこう", householdId: h.id, birthDate: "1985-03-04", considerations: ["試験の卵"] });
+    L.add("people", { displayName: "試験の乙", birthMonthDay: "02-29" });
+    L.add("people", { displayName: "亡き試験の丙", birthDate: "1950-01-01", deathDate: "2020-01-01" });
+    L.setSettings({ weddingDate: "2015-06-07" });
+    const g = L.add("gifts", { direction: "received", personIds: [], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
+    const ics = KN.socialIo.icsText(KN.screens.social.ruleCtx(), today), vcf10 = KN.socialIo.vcfText(L.list("people"), L.list("households"));
+    const back = KN.socialIo.parseVcf(vcf10);
+    const shown = [];
+    L.setSettings({ lastRung: null, quietHours: null });
+    KN.socialIo.ring((a, b, c, e, f) => shown.push([a, b, c, f]));
+    KN.socialIo.ring((a) => shown.push(["二度目", a]));
+    return { ics, vcf10, back: back.map((c) => [c.displayName, c.kana, c.birth && c.birth.birthDate, c.birth && c.birth.birthMonthDay]), shown,
+      q: [KN.socialIo.quiet(["22:00", "07:00"], "23:30"), KN.socialIo.quiet(["22:00", "07:00"], "06:59"), KN.socialIo.quiet(["22:00", "07:00"], "12:00"), KN.socialIo.quiet(null, "12:00")], gid: g.id };
+  });
+  t.check("ICS：誕生日（亡くなった人は除く）と結婚記念日は毎年、お礼の期限も入り、一行は75オクテット以内",
+    /^BEGIN:VCALENDAR\r\n/.test(io10.ics) && /DTSTART;VALUE=DATE:19850304\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:試験の甲の誕生日/.test(io10.ics)
+    && /SUMMARY:結婚記念日/.test(io10.ics) && /DTSTART;VALUE=DATE:\d{4}0229/.test(io10.ics) && !/亡き試験の丙/.test(io10.ics) && /SUMMARY:お礼/.test(io10.ics)
+    && io10.ics.split("\r\n").every((l) => Buffer.byteLength(l) <= 75), io10.ics.slice(0, 400));
+  t.check("vCard：名前・読み・誕生日（年なしは年を伏せる）が書かれ、配慮事項は書かれず、読み戻すと同じ",
+    /ORG:試験の家/.test(io10.vcf10) && /ADR:;;試験市1-2/.test(io10.vcf10) && /X-APPLE-OMIT-YEAR=1604:1604-02-29/.test(io10.vcf10) && !/試験の卵/.test(io10.vcf10)
+    && JSON.stringify(io10.back) === JSON.stringify([["試験の甲", "しけんのこう", "1985-03-04", null], ["試験の乙", "", null, "02-29"], ["亡き試験の丙", "", "1950-01-01", null]]), JSON.stringify(io10.back) + io10.vcf10.replace(/\r\n/g, "/"));
+  t.check("知らせ：1日1回・まとめて1通（件数つき）、静かな時間（日をまたぐ）は鳴らさない",
+    io10.shown.length === 1 && /^social \d+件$/.test(io10.shown[0][0]) && /^お礼/.test(io10.shown[0][1]) && io10.shown[0][3] === "social"
+    && io10.q.join() === "true,true,false,false", JSON.stringify([io10.shown, io10.q]));
+  await page.evaluate(() => { const L = KN.store.social; L.setSettings({ lastRung: null, socialNotify: false }); });
+  const offN = await page.evaluate(() => { let n = 0; KN.socialIo.ring(() => n++); return n; });
+  t.check("知らせ：設定で切ると鳴らさない", offN === 0, String(offN));
+
+  /* 読み込み：居る名前は足さず、新しい名前だけを紙に並べ、足すと元に戻せる */
+  const vcf10 = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:試験の甲\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:試験の新\r\nSORT-STRING:しけんのしん\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-05-06\r\nEND:VCARD\r\nBEGIN:VCARD\r\nFN:\r\nEND:VCARD\r\n";
+  const [fc10] = await Promise.all([page.waitForEvent("filechooser"), page.evaluate(() => KN.socialIo.importVcf())]);
+  await fc10.setFiles({ name: "a.vcf", mimeType: "text/vcard", buffer: Buffer.from(vcf10) });
+  await page.waitForSelector(".sheet .js-ok");
+  const sh10 = await page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-row")].map((e) => e.textContent.trim()), ok: document.querySelector(".sheet .js-ok").textContent }));
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const af10 = await page.evaluate(() => KN.store.social.list("people").map((p) => [p.displayName, p.kana, p.birthMonthDay]));
+  await page.click(".toast-action");
+  await page.waitForTimeout(250);
+  const un10 = await page.evaluate(() => KN.store.social.list("people").map((p) => p.displayName));
+  t.check("vCard の読み込み：居る名前と名前なしは足さず、新しい1人だけ（読み・誕生日つき）。元に戻すで消える（既存は残る）",
+    sh10.rows.join() === "試験の新" && /^1人を追加/.test(sh10.ok) && af10.length === 4 && af10.some((x) => x.join("|") === "試験の新|しけんのしん|05-06")
+    && un10.length === 3 && !un10.includes("試験の新"), JSON.stringify([sh10, af10, un10]));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

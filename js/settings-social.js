@@ -19,6 +19,7 @@
     { id: 2, label: "呼び名" },
     { id: 3, label: "続柄だけ" },
   ];
+  const IO = () => KN.socialIo;
   const QUIET = ["22:00", "07:00"];   // 静かな時間を入れたときの既定
 
   /* 書くだけ。出ている設定の紙は app.js の subscribe が組み直す（自分で render しない。docs/traps.md）。 */
@@ -45,6 +46,7 @@
       ),
       head("静かな時間"),
       card(
+        switchRow({ title: "期限を知らせる", on: s.socialNotify !== false, onTap: (on) => put({ socialNotify: on }) }),
         switchRow({ title: "静かな時間", on: !!q, onTap: (on) => put({ quietHours: on ? QUIET.slice() : null }) }),
         q ? timeRow({ title: "始まり", value: q[0], onPick: (v) => put({ quietHours: [v, q[1]] }) }) : null,
         q ? timeRow({ title: "終わり", value: q[1], onPick: (v) => put({ quietHours: [q[0], v] }) }) : null
@@ -72,7 +74,13 @@
       head("daily"),
       card(switchRow({ title: "週・月に重ねる", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
       head("書き出し"),
-      card(navRow({ ico: "download", title: "social を書き出す", sub: "JSON", onTap: exportSocial })),
+      card(
+        navRow({ ico: "download", title: "social を書き出す", sub: "JSON", onTap: exportSocial }),
+        navRow({ ico: "download", title: "暦", sub: "ICS", onTap: () => IO().put(IO().icsText(KN.screens.social.ruleCtx(), KN.util.todayKey()), `kurashi-social-${KN.util.todayKey()}.ics`, "text/calendar") }),
+        navRow({ ico: "download", title: "連絡先", sub: "VCF", onTap: () => IO().put(IO().vcfText(KN.store.social.list("people"), KN.store.social.list("households")), `kurashi-social-${KN.util.todayKey()}.vcf`, "text/vcard") })
+      ),
+      head("読み込み"),
+      card(navRow({ ico: "upload", title: "連絡先から読み込む", sub: "VCF", onTap: () => IO().importVcf() })),
     ];
   }
 

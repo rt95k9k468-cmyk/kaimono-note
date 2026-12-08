@@ -122,6 +122,7 @@ const JS = [
   "js/social-ties.js",
   "js/social-ai-ui.js",
   "js/social-ops.js",
+  "js/social-io.js",
   "js/screen-social.js",
   "js/cards.js",
   "js/screen-notes.js",

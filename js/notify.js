@@ -80,7 +80,7 @@
      the service worker's registration to do it. Desktop browsers take either,
      so the registration is tried first and the constructor is the fallback. */
   /* due … その時刻の用事の id。押したら、その用事の紙が開きます（js/due-sheet.js）。 */
-  function show(title, body, tag, due) {
+  function show(title, body, tag, due, screen) {
     const opts = {
       body,
       tag: tag || "kn-todo",
@@ -88,7 +88,7 @@
       badge: "icons/icon-192.png",
       lang: "ja",
       renotify: true,
-      data: { screen: "todo", due: due || [] },
+      data: { screen: screen || "todo", due: due || [] },
     };
     const viaSW = navigator.serviceWorker && navigator.serviceWorker.ready;
     if (viaSW) {
@@ -113,6 +113,7 @@
    */
   function tick() {
     if (!enabled() || blocked()) return Promise.resolve(0);
+    if (KN.socialIo) KN.socialIo.ring(show);
     const due = store.todosToAnnounce();
     if (!due.length) return Promise.resolve(0);
 
