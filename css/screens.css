@@ -7564,6 +7564,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-next { flex-direction: column; }
 .sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
 #screen-social .sc-now .sc-more { margin-top: var(--sp-2); }
+/* ホーム（Phase 5B）：4週間の見通しの週の見出し・日の列・済んだ行。 */
+#screen-social .sc-wk-h { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sub); font-weight: var(--fw-bold); color: var(--c-text-3); }
+#screen-social .sc-day { min-width: 5.5em; }
+#screen-social .sc-row.is-done .sc-row-text { color: var(--c-text-3); text-decoration: line-through; }
 .sc-form .is-wrap .chip-row, #screen-social .sc-filter .is-wrap .chip-row { flex-wrap: wrap; }
 #screen-social .sc-glist .sc-tools { align-items: flex-start; }
 #screen-social .sc-filter { flex: 1; min-width: 0; margin: 0; }

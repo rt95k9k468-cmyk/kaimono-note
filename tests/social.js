@@ -982,11 +982,13 @@ const { open, checker } = require("./lib");
     KN.screens.social.toFace("home");
   });
   await page.waitForTimeout(400);
-  const nw = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()));
-  t.check("いま：過ぎたお礼が一番上、誕生日（期限の近い順）が続く", /^お礼（お土産）試験の相手/.test(nw[0] || "") && nw.some((x) => /^誕生日試験の相手/.test(x)), JSON.stringify(nw));
-  await page.click("#screen-social .sc-now .sc-row:first-child .js-done");
+  const nw = await page.evaluate(() => ({ now: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()),
+    wait: [...document.querySelectorAll("#screen-social .sc-wait .sc-row-text")].map((e) => e.textContent.trim()) }));
+  t.check("いま：誕生日が出て、過ぎたお礼は「お礼・お返し待ち」の一番上", nw.now.some((x) => /^誕生日試験の相手/.test(x)) && !nw.now.some((x) => /^お礼/.test(x))
+    && /^お礼（お土産）試験の相手/.test(nw.wait[0] || ""), JSON.stringify(nw));
+  await page.click("#screen-social .sc-wait .sc-row:first-child .js-done");
   await page.waitForTimeout(400);
-  const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()) }));
+  const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-social .sc-wait .sc-row-text")].map((e) => e.textContent.trim()) }));
   t.check("いま：お礼の「済」は贈答をお礼済にし、一覧から外れる", nd.g === "done" && !nd.rows.some((x) => /^お礼/.test(x)), JSON.stringify(nd));
   await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row")].find((r) => /^誕生日/.test(r.textContent.trim())).querySelector(".sc-row-hit").click());
   await page.waitForTimeout(400);
@@ -1013,6 +1015,42 @@ const { open, checker } = require("./lib");
   await page.click('.sheet .js-use .chip[data-id="on"]');
   await page.waitForTimeout(300);
   t.check("使う：その印を外す", await page.evaluate(() => KN.store.social.list("customs").length === 0));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+
+  /* ---------- Phase 5B：ホームの段（お礼・お返し待ち／4週間の見通し／今日の人／次に会う人） ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n), y = +today.slice(0, 4);
+    KN.store.reset();
+    L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    L.add("people", { displayName: "今日の誕生日さん", birthMonthDay: today.slice(5) });
+    const far = L.add("people", { displayName: "十日後の誕生日さん", birthMonthDay: d(10).slice(5) });
+    L.add("people", { displayName: "故人さん", deathDate: `${y - 3}-${today.slice(5)}` });
+    const meet = L.add("people", { displayName: "会う予定さん", askNext: ["近況を聞く", "本を返す"] });
+    L.add("people", { displayName: "ご無沙汰さん", keepInTouchDays: 30, lastContact: d(-40) });
+    L.add("interactions", { date: d(3), personIds: [meet.id], summary: "会う" });
+    L.add("gifts", { direction: "received", personIds: [far.id], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
+    KN.screens.social.toFace("know");
+    KN.screens.social.toFace("home");
+  });
+  await page.waitForTimeout(400);
+  const hm = await page.evaluate(() => {
+    const txt = (sel) => [...document.querySelectorAll(`#screen-social ${sel} .sc-row-text`)].map((e) => e.textContent.trim());
+    return { order: [...document.querySelectorAll("#screen-social .sc-home > section")].map((e) => e.className.split(" ").find((c) => /^sc-(now|wait|outlook|people-now|meet|inbox)$/.test(c))),
+      now: txt(".sc-now"), wait: txt(".sc-wait"), outlook: txt(".sc-outlook"), people: txt(".sc-people-now"), meet: txt(".sc-meet"),
+      weeks: [...document.querySelectorAll("#screen-social .sc-wk-h")].map((e) => e.textContent.trim()) };
+  });
+  t.check("ホームの順：いま→お礼・お返し待ち→4週間の見通し→今日の人→次に会う人",
+    hm.order.join() === "sc-now,sc-wait,sc-outlook,sc-people-now,sc-meet", JSON.stringify(hm.order));
+  t.check("お礼・お返し待ち：過ぎたお礼（いまには出ない）。そういえばは今日の人へ",
+    /^お礼（お土産）/.test(hm.wait[0] || "") && !hm.now.some((x) => /^お礼|そういえば/.test(x)), JSON.stringify(hm));
+  t.check("4週間の見通し：週ごとに、10日後の誕生日が入る", hm.weeks.length >= 1 && hm.outlook.some((x) => /^誕生日十日後の誕生日さん/.test(x)), JSON.stringify([hm.weeks, hm.outlook]));
+  t.check("今日の人：誕生日・命日・そういえば", hm.people.some((x) => /^今日の誕生日さんの誕生日/.test(x)) && hm.people.some((x) => /^故人さんの命日（3年）/.test(x))
+    && hm.people.some((x) => /^ご無沙汰さんにそういえば/.test(x)), JSON.stringify(hm.people));
+  t.check("次に会う人：予定のある人の「次に会ったら」", hm.meet.length === 1 && /^会う予定さん近況を聞く・本を返す/.test(hm.meet[0]), JSON.stringify(hm.meet));
+  await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
+  await page.waitForTimeout(400);
+  t.check("今日の人の行を押すと人の紙が開く", await page.evaluate(() => !!document.querySelector(".sheet")));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 

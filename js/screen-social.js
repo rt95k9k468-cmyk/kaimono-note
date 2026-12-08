@@ -150,7 +150,7 @@
   /** ホームの「いま」：準備開始日が今日までの提案。上から「今日に出す件数」、残りは畳む。 */
   function nowPart() {
     const today = KN.util.todayKey();
-    const act = R().todayOf(R().suggestionsOf(ruleCtx(), today), today, Infinity);
+    const act = R().todayOf(KN.socialView.nowOf(R().suggestionsOf(ruleCtx(), today)), today, Infinity);
     if (!act.length) return null;
     const lim = L().settings().todayLimit;
     const sec = node(html`<section class="sc-part sc-now" aria-label="いま"><h2 class="sc-h"><span>いま</span></h2><ul class="card sc-rows"></ul></section>`);
@@ -159,6 +159,71 @@
       const more = node(html`<details class="set-more sc-more"><summary>ほか${String(act.length - lim)}件</summary><ul class="card sc-rows"></ul></details>`);
       act.slice(lim).forEach((s) => more.querySelector(".sc-rows").append(suggRow(s)));
       sec.append(more);
+    }
+    return sec;
+  }
+
+  /** お礼・お返し待ち：贈答のあとの提案。期限の近い順（過ぎたお礼が先頭）、残り日数つき。 */
+  function waitPart() {
+    const today = KN.util.todayKey();
+    const list = KN.socialView.waitingOf(R().suggestionsOf(ruleCtx(), today)).filter((s) => s.startDate <= today);
+    if (!list.length) return null;
+    const sec = node(html`<section class="sc-part sc-wait" aria-label="お礼・お返し待ち"><h2 class="sc-h"><span>お礼・お返し待ち</span><span class="sc-n">${String(list.length)}</span></h2><ul class="card sc-rows"></ul></section>`);
+    list.forEach((s) => sec.querySelector(".sc-rows").append(suggRow(s)));
+    return sec;
+  }
+
+  /** 4週間の見通し：行事の日と準備開始日を、日の順に週ごとに（今週・来週・日付）。押すと提案の紙。 */
+  function outlookPart() {
+    const today = KN.util.todayKey(), U = KN.util;
+    const weeks = KN.socialView.outlook(R().suggestionsOf(ruleCtx(), today, { all: true }), today, 4);
+    if (!weeks.length) return null;
+    const now = KN.socialView.weekFrom(today);
+    const sec = node(html`<section class="sc-part sc-outlook" aria-label="4週間の見通し"><h2 class="sc-h"><span>4週間の見通し</span></h2></section>`);
+    for (const w of weeks) {
+      const name = w.from === now ? "今週" : w.from === U.shiftDay(now, 7) ? "来週" : `${KN.util.formatDay(w.from).replace(/（.）/, "")}の週`;
+      const box = node(html`<div class="sc-week"><h3 class="sc-wk-h">${name}</h3><ul class="card sc-rows"></ul></div>`);
+      for (const m of w.items) {
+        const s = m.s, { text, tag } = sayOf(s);
+        const li = node(html`
+          <li class="sc-row ${m.done ? "is-done" : ""}" data-date="${m.date}" data-kind="${m.kind}">
+            <button type="button" class="sc-row-hit">
+              <span class="sc-row-when sc-day">${KN.util.formatDay(m.date)}</span>
+              <span class="sc-row-text">${text}${m.kind === "prep" ? html`<span class="sc-tag">準備開始</span>` : ""}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
+            </button>
+          </li>`);
+        li.querySelector(".sc-row-hit").addEventListener("click", () => suggSheet(s));
+        box.querySelector(".sc-rows").append(li);
+      }
+      sec.append(box);
+    }
+    return sec;
+  }
+
+  /** 今日の人：誕生日・命日・記念日にあたる人と、そういえば（連絡の目安の間隔が来た人）。押すと人の紙。 */
+  function todayPeoplePart() {
+    const today = KN.util.todayKey();
+    const list = KN.socialView.peopleToday(L().list("people"), R().suggestionsOf(ruleCtx(), today, { all: true }), today);
+    if (!list.length) return null;
+    const sec = node(html`<section class="sc-part sc-people-now" aria-label="今日の人"><h2 class="sc-h"><span>今日の人</span></h2><ul class="card sc-rows"></ul></section>`);
+    for (const x of list) {
+      const li = node(html`<li class="sc-row" data-kind="${x.kind}"><button type="button" class="sc-row-hit"><span class="sc-row-text">${x.text}</span></button></li>`);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => (x.person ? personSheet(x.person.id) : x.s && suggSheet(x.s)));
+      sec.querySelector(".sc-rows").append(li);
+    }
+    return sec;
+  }
+
+  /** 次に会う人：これからのやりとりに出てくる人の「次に会ったら」。 */
+  function nextMeetPart() {
+    const today = KN.util.todayKey();
+    const list = KN.socialView.nextMeet(L().list("people"), L().list("interactions"), today);
+    if (!list.length) return null;
+    const sec = node(html`<section class="sc-part sc-meet" aria-label="次に会う人"><h2 class="sc-h"><span>次に会う人</span></h2><ul class="card sc-rows"></ul></section>`);
+    for (const x of list) {
+      const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(x.date)}</span><span class="sc-row-text">${x.person.displayName}<span class="sc-tag">${x.asks.join("・")}</span></span></button></li>`);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => personSheet(x.person.id));
+      sec.querySelector(".sc-rows").append(li);
     }
     return sec;
   }
@@ -1362,9 +1427,9 @@
     return null;
   }
 
-  /** ホーム：いま（提案）と受信箱。どちらも無ければ空。 */
+  /** ホーム：いま・お礼お返し待ち・4週間の見通し・今日の人・次に会う人・受信箱（PLAN.md §2.2）。どれも無ければ空。 */
   function homeFace() {
-    const parts = [nowPart(), inboxPart()].filter(Boolean);
+    const parts = [nowPart(), waitPart(), outlookPart(), todayPeoplePart(), nextMeetPart(), inboxPart()].filter(Boolean);
     if (!parts.length) return null;
     const w = node(html`<div class="sc-home"></div>`);
     w.append(...parts);
