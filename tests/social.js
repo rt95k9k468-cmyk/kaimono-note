@@ -934,6 +934,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const kazoe = R.occurrences(ctx({ c: { hw: [{ key: "七五三", value: "数え" }] } }), "2027-06-01");
     const man = R.occurrences(ctx(), "2027-06-01");
     const memo = R.occurrences(ctx(), "2027-01-01");
+    const one = R.occurrences(ctx(), "2026-11-20"), oneOff = R.occurrences(ctx({ c: { hw: [{ key: "初誕生", value: "しない" }] } }), "2026-11-20");
+    const first = [pick(one, "age.hatsutanjo", "子"), pick(one, "age.birthday", "子"), pick(oneOff, "age.birthday", "子"), pick(R.occurrences(ctx(), "2027-11-20"), "age.birthday", "子")].join("|");
     /* 反応 */
     const day = "2027-06-15", oc = R.suggestionsOf(ctx(), day).find((x) => x.cardId === "annual.ochugen" && x.name === "実家");
     const rec = (s, kind, n) => ({ id: "r" + n, updatedAt: String(n), ...R.reaction(s, kind, day).rec });
@@ -951,7 +953,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
       hahanohi: pick(l1, "annual.hahanohi"), keiro: pick(l2, "annual.keiro"), kenshin: pick(l1, "age.kenshin-18m"),
       ochugen: pick(l2, "annual.ochugen", "実家") + "|" + pick(l2, "annual.ochugen", "妻の実家"), ochugenWhy: (l2.find((x) => x.cardId === "annual.ochugen" && x.name === "実家") || {}).why,
       lunar, off: pick(off, "annual.ochugen", "実家"), offAll: pick(offAll, "annual.hahanohi"), wedding: pick(l2, "anniv.wedding"),
-      kazoe: pick(kazoe, "age.shichigosan"), man: pick(man, "age.shichigosan"), memo: pick(memo, "anniv.memorial"),
+      kazoe: pick(kazoe, "age.shichigosan"), man: pick(man, "age.shichigosan"), memo: pick(memo, "anniv.memorial"), first,
       owner: l2.filter((x) => x.cardId === "annual.keiro").map((x) => x.name + ":" + x.owner).join(),
       later: [later.status, later.snoozeUntil, has([later], day), has([later], later.snoozeUntil)],
       skip: [has([rec(oc, "skip", 4)], day), has([rec(oc, "nextYear", 5)], "2028-06-15"), !!(ask && ask.askNever), has([rec(oc, "never", 6)], "2028-06-15")],
@@ -970,6 +972,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("記念日：結婚記念日は年数つき", en.wedding === "2027-05-30→2027-06-20 7年", en.wedding);
   t.check("七五三：満は 2028、ならわし「数え」で 2027（11/15、180日前から）", en.man === "" && en.kazoe === "2027-05-19→2027-11-15 3歳（数え）", en.man + "|" + en.kazoe);
   t.check("年忌：命日 2025-03-10 の三回忌は 2027-03-10、90日前から", en.memo === "2026-12-10→2027-03-10 3回忌", en.memo);
+  t.check("1歳の誕生日は初誕生へまとまる（初誕生を「しない」家では誕生日が出る・2歳は誕生日）",
+    en.first === "2026-10-11→2026-12-10 1歳||2026-11-19→2026-12-10 1歳|2027-11-19→2027-12-10 2歳", en.first);
   t.check("反応：あとでは次の知らせの日（7日まで）まで閉じ、そのあと戻る", en.later[0] === "snoozed" && en.later[1] === "2027-06-22" && !en.later[2] && en.later[3], JSON.stringify(en.later));
   t.check("反応：今年はしないで閉じ・来年からは来年に出る・2年続けば「やめる」を出す・やめたら来年も出ない",
     !en.skip[0] && en.skip[1] && en.skip[2] && !en.skip[3], JSON.stringify(en.skip));

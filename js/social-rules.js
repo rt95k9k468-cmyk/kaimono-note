@@ -494,7 +494,12 @@
       }
     }
     for (const o of giftOccurrences(X)) if (o.startDate <= end) out.push(o);
-    return sortOf(out, today);
+    return sortOf(oneFirst(out), today);
+  }
+  /* 1歳の誕生日は初誕生へまとめる（同じ子・同じ年に初誕生が出ているときだけ。反応の棚には触れない）。 */
+  function oneFirst(list) {
+    const first = new Set(list.filter((o) => o.cardId === "age.hatsutanjo").map((o) => `${o.personId}|${o.date.slice(0, 4)}`));
+    return first.size ? list.filter((o) => !(o.cardId === "age.birthday" && first.has(`${o.personId}|${o.date.slice(0, 4)}`))) : list;
   }
 
   /* ---------------- 並べ替え・知らせ ---------------- */
