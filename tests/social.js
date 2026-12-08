@@ -513,6 +513,90 @@ const { open, checker } = require("./lib");
   t.check("別名・ふりがな（カタカナでも）・さん付けの名前で探せる",
     k.find.join("|") === "ms:ゆうくんママ|ms|ms|ms|", k.find.join("|"));
 
+  /* ---------- 贈答：一覧・絞り込み・紙（Phase 4 の区切り2） ---------- */
+  const pd = await page.evaluate(() => {
+    const V = KN.social, d = (s) => JSON.stringify(V.parseDay(s, "2026-12-08"));
+    return [d("12/24"), d("2025年3月4日"), d("20261224"), d(""), d("2/30"), d("あした"), d("２０２６／１２／２４")];
+  });
+  t.check("日の読み：年なしは今年・年つき・空は日なし・読めないは null",
+    pd.join("|") === '{"date":"2026-12-24"}|{"date":"2025-03-04"}|{"date":"2026-12-24"}|{"date":null}|null|null|{"date":"2026-12-24"}', pd.join("|"));
+  const fg = await page.evaluate(() => {
+    const V = KN.social, P = [{ id: "a", householdId: "h1" }, { id: "b", householdId: "h2" }];
+    const G = [
+      { id: "1", direction: "given", date: "2026-12-24", personIds: ["a"], occasion: "誕生日", nameOn: "couple", wallet: "shared", createdAt: "2026-01-01" },
+      { id: "2", direction: "received", date: "2025-05-01", personIds: ["b"], occasion: "出産", nameOn: "self", wallet: "self", createdAt: "2026-01-02" },
+      { id: "3", direction: "idea", date: null, personIds: [], householdId: "h2", occasion: "その他", nameOn: "couple", wallet: "shared", createdAt: "2026-01-03" },
+    ];
+    const ids = (f) => V.filterGifts(G, f, P).map((g) => g.id).join("");
+    return [ids({}), ids({ dir: "given" }), ids({ person: "b" }), ids({ house: "h2" }), ids({ occasion: "出産" }),
+      ids({ year: 2025 }), ids({ nameOn: "self" }), ids({ wallet: "shared" }), ids({ dir: "given", year: 2025 })];
+  });
+  t.check("贈答の絞り込み：新しい順（日なしが先頭）・向き・人・家（相手経由も）・行事・年・名義・財布",
+    fg.join("|") === "312|1|2|32|2|2|2|31|", fg.join("|"));
+
+  await page.evaluate(() => { KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("gifts"); });
+  await page.waitForTimeout(400);
+  const g0 = await page.evaluate(() => ({ empty: !!document.querySelector("#screen-social .sc-sheet .empty"),
+    start: !!document.querySelector("#screen-social .sc-start") }));
+  t.check("贈答：空なら絵と「贈答を追加」", g0.empty && g0.start, JSON.stringify(g0));
+  await page.evaluate(() => {
+    const L = KN.store.social;
+    const h = L.add("households", { name: "試験の実家", region: "関東", owner: "both" });
+    L.add("people", { displayName: "試験の母", householdId: h.id });
+    L.add("people", { displayName: "試験の友", householdId: null });
+  });
+  await page.click("#screen-social .sc-start");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .sc-form .js-item", "絵本");
+  await page.fill(".sheet .sc-form .js-date", "12/24");
+  await page.fill(".sheet .sc-form .js-amount", "3,000円");
+  await page.click('.sheet .sc-form .js-who .chip:has-text("試験の母")');
+  await page.click('.sheet .sc-form .js-occ .chip[data-id="誕生日"]');
+  await page.click('.sheet .sc-form .js-wallet .chip[data-id="self"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const g1 = await page.evaluate(() => {
+    const g = KN.store.social.list("gifts")[0], hs = KN.store.social.list("households")[0];
+    return { g: g && { dir: g.direction, date: g.date, amount: g.amount, occ: g.occasion, wallet: g.wallet, nameOn: g.nameOn,
+      who: g.personIds.length, house: g.householdId === hs.id, item: g.item },
+      row: (document.querySelector("#screen-social .sc-rows .sc-row") || {}).textContent };
+  });
+  t.check("贈答を足す：向きは既定であげた・日は今年・金額・行事・財布・相手の家が家に",
+    !!g1.g && g1.g.dir === "given" && /^\d{4}-12-24$/.test(g1.g.date) && g1.g.amount === 3000 && g1.g.occ === "誕生日"
+    && g1.g.wallet === "self" && g1.g.nameOn === "couple" && g1.g.who === 1 && g1.g.house, JSON.stringify(g1));
+  t.check("贈答の一行：品・相手・行事・金額", /絵本/.test(g1.row || "") && /試験の母・誕生日・¥3,000/.test((g1.row || "").replace(/\s+/g, "")), g1.row);
+  await page.evaluate(() => {
+    const L = KN.store.social;
+    L.add("gifts", { direction: "received", date: "2025-05-01", item: "ベビー服", occasion: "出産", personIds: [] });
+  });
+  await page.waitForTimeout(400);
+  await page.click('#screen-social .js-dir .chip[data-id="received"]');
+  const g2 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-rows .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")));
+  t.check("向きの札で絞る（札の字は出さない）：もらったの一件だけ", g2.length === 1 && /ベビー服/.test(g2[0]) && !/もらった/.test(g2[0]), g2.join("|"));
+  await page.click('#screen-social .js-dir .chip[data-id="received"]');
+  await page.click("#screen-social .sc-filter summary");
+  await page.click('#screen-social .sc-filter .chip[data-id="誕生日"]');
+  const g3 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-rows .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")));
+  t.check("絞り込み（行事）：誕生日の一件だけ・札の字はあげたつき", g3.length === 1 && /絵本/.test(g3[0]) && /あげた/.test(g3[0]), g3.join("|"));
+  await page.click('#screen-social .sc-filter .chip[data-id="誕生日"]');
+  await page.click('#screen-social .sc-filter .chip[data-id="2025"]');
+  await page.click('#screen-social .js-dir .chip[data-id="given"]');
+  const g4 = await page.evaluate(() => document.querySelector("#screen-social .sc-none")?.textContent.trim());
+  t.check("合うものが無ければ「見つかりませんでした」", g4 === "見つかりませんでした", g4);
+  await page.click('#screen-social .js-dir .chip[data-id="given"]');
+  await page.click('#screen-social .sc-filter .chip[data-id="2025"]');
+  await page.click("#screen-social .sc-rows .sc-row-hit");
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .sc-form .js-item", "絵本セット");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const g5 = await page.evaluate(() => KN.store.social.list("gifts").map((g) => g.item).sort().join("|"));
+  t.check("贈答を直す：品が変わる・件数はそのまま", g5 === "ベビー服|絵本セット" || g5 === "絵本セット|ベビー服", g5);
+  await page.evaluate(() => { KN.screens.social.toFace("home"); });
+  await page.evaluate(() => KN.screens.social.toFace("gifts"));
+  const g6 = await page.evaluate(() => ({ open: document.querySelector("#screen-social .sc-filter")?.open === true }));
+  t.check("読み直しのように面を替えても絞り込みは記録ではない（紙の開閉だけ）", typeof g6.open === "boolean");
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

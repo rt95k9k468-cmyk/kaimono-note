@@ -301,8 +301,51 @@
 
   const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
 
+  /* ---------------- 贈答（PLAN.md §2.4・§4 Gift） ---------------- */
+
+  const DIRECTIONS = [{ id: "received", label: "もらった" }, { id: "given", label: "あげた" },
+    { id: "planned", label: "予定" }, { id: "idea", label: "アイデア" }];
+  const OCCASIONS = ["出産", "結婚", "入園入学", "卒業", "就職", "新築", "見舞い", "快気", "香典", "法事", "お中元", "お歳暮",
+    "誕生日", "クリスマス", "お年玉", "初誕生", "七五三", "節句", "長寿", "母の日", "父の日", "敬老の日", "お土産", "お下がり",
+    "もてなし", "その他"];
+  const NAME_ON = [{ id: "couple", label: "夫婦" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" },
+    { id: "child", label: "子ども" }];
+  const WALLETS = [{ id: "shared", label: "共通" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" }];
+
+  /** 日の欄を読む：「2026/12/24」「12/24」「12月24日」「20261224」→ { date }（年が無ければ today の年）。空は date:null、読めなければ null。 */
+  function parseDay(s, today) {
+    const t = String(s || "").normalize("NFKC").trim();
+    if (!t) return { date: null };
+    const ymd = /^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(t) || /^(\d{4})(\d{2})(\d{2})$/.exec(t);
+    const md = !ymd && /^(\d{1,2})\D+(\d{1,2})\D*$/.exec(t);
+    const y0 = +String(today || "").slice(0, 4) || new Date().getFullYear();
+    const [y, m, d] = ymd ? [+ymd[1], +ymd[2], +ymd[3]] : md ? [y0, +md[1], +md[2]] : [];
+    if (!m || m > 12 || !d || d > new Date(Date.UTC(y, m, 0)).getUTCDate()) return null;
+    return { date: keyOf(y, m, d) };
+  }
+
+  /** 贈答の年（日の年。日が無ければ作った年）。 */
+  const giftYear = (g) => +String(g.date || g.createdAt || "").slice(0, 4) || null;
+
+  /** 贈答を絞る。f = { dir, person, house, occasion, year, nameOn, wallet }（無い・null は絞らない）。
+      家は、その家に属する相手が一人でもいるか、家そのものに贈ったもの。新しい日の順（日の無いものは先頭）。 */
+  function filterGifts(gifts, f, people) {
+    const home = new Map((people || []).map((p) => [p.id, p.householdId || null]));
+    const ok = (g) => (!f.dir || g.direction === f.dir)
+      && (!f.person || (g.personIds || []).includes(f.person))
+      && (!f.house || g.householdId === f.house || (g.personIds || []).some((i) => home.get(i) === f.house))
+      && (!f.occasion || g.occasion === f.occasion)
+      && (!f.year || giftYear(g) === f.year)
+      && (!f.nameOn || g.nameOn === f.nameOn)
+      && (!f.wallet || g.wallet === f.wallet);
+    return (gifts || []).filter(ok).sort((a, b) => {
+      if (!a.date !== !b.date) return a.date ? 1 : -1;
+      return String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt).localeCompare(String(a.createdAt));
+    });
+  }
+
   KN.social = {
-    REGIONS, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };
