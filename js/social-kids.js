@@ -120,6 +120,46 @@
     return out;
   }
 
+  /* ---------------- もらった物（棚 gifts）とほしい物（人の wishes） ---------------- */
+
+  /** その子がもらった物：もらった（received）で名義が子。贈答の childId がその子か、childId が無く子が一人だけなら。
+      日の新しい順。 */
+  function giftsOf(gifts, k, kidCount) {
+    return (gifts || []).filter((g) => g && !g.deletedAt && g.direction === "received"
+      && (g.childId ? g.childId === k.id : g.nameOn === "child" && kidCount === 1))
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  }
+
+  /** 年ごと：{ year, list, total（金額の合計）, unused（使い道の無い金額の合計） }。日の無い物は年 "" に。 */
+  function giftYears(list) {
+    const by = new Map();
+    for (const g of list) {
+      const y = ok(g.date) ? g.date.slice(0, 4) : "";
+      if (!by.has(y)) by.set(y, []);
+      by.get(y).push(g);
+    }
+    const sum = (l) => l.reduce((n, g) => n + (typeof g.amount === "number" ? g.amount : 0), 0);
+    return [...by.keys()].sort().reverse().map((year) => {
+      const l = by.get(year);
+      return { year, list: l, total: sum(l), unused: sum(l.filter((g) => !String(g.use || "").trim())) };
+    });
+  }
+
+  /** ほしい物の送る文（祖父母・親戚へ）。まだ決まっていない物と、用意する人が決まった物（かぶらないように）を分けて。 */
+  function wishText(k, today) {
+    const list = (Array.isArray(k.wishes) ? k.wishes : []).filter((w) => w && w.text && !w.done);
+    if (!list.length) return "";
+    const name = k.displayName || "子ども";
+    const free = list.filter((w) => !String(w.by || "").trim()), taken = list.filter((w) => String(w.by || "").trim());
+    const lines = [`${name}のほしい物（${+today.slice(5, 7)}/${+today.slice(8, 10)}）`];
+    for (const w of free) lines.push(`・${w.text}${w.url ? ` ${w.url}` : ""}`);
+    if (taken.length) {
+      lines.push("", "用意する人が決まっている物");
+      for (const w of taken) lines.push(`・${w.text}（${String(w.by).trim()}）`);
+    }
+    return lines.join("\n");
+  }
+
   /* ---------------- 画面 ---------------- */
 
   /* いま見ている子（記録ではない。読み直すと最初の子）。 */
@@ -208,8 +248,130 @@
       }
       parts.push(sec);
     }
-    parts.push(wordsPart(k));
+    parts.push(wordsPart(k), giftPart(k), wishPart(k));
     return parts;
+  }
+
+  const yen = (n) => `${Number(n).toLocaleString("ja-JP")}円`;
+  /* 足すときの行事の見当：1月はお年玉、12月はクリスマス、ほかは誕生日。 */
+  const occNow = (today) => (today.slice(5, 7) === "01" ? "お年玉" : today.slice(5, 7) === "12" ? "クリスマス" : "誕生日");
+
+  /** もらった物の段：年ごと（金額の合計と、使い道の無い分）・行は 日・くれた人・品・金額・使い道。押すと贈答の紙。 */
+  function giftPart(k) {
+    const today = KN.util.todayKey();
+    const kids = kidsOf(L().list("people"));
+    const byId = new Map(L().list("people").map((p) => [p.id, p]));
+    const years = giftYears(giftsOf(L().list("gifts"), k, kids.length));
+    const sec = node(html`
+      <section class="sc-part sc-kid-gifts" aria-label="もらった物">
+        <h2 class="sc-h"><span>もらった物</span>
+          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-gift">${KN.util.icon("plus")}<span>足す</span></button></h2>
+      </section>
+    `);
+    sec.querySelector(".js-add-gift").addEventListener("click", () => S().giftSheet(null, {
+      direction: "received", nameOn: "child", childId: k.id, occasion: occNow(today), date: today }));
+    for (const y of years) {
+      const box = node(html`
+        <div class="sc-week" data-year="${y.year}">
+          <h3 class="sc-wk-h">${y.year ? `${+y.year}年` : "日なし"}${y.total ? html`<span class="sc-tag">${yen(y.total)}${y.unused ? `・使い道なし ${yen(y.unused)}` : ""}</span>` : ""}</h3>
+          <ul class="card sc-rows"></ul>
+        </div>
+      `);
+      const ul = box.querySelector(".sc-rows");
+      for (const g of y.list) {
+        const from = (g.personIds || []).map((id) => (byId.get(id) || {}).displayName).filter(Boolean).join("・");
+        const occ = g.occasion && g.occasion !== "その他" && g.occasion !== g.item ? g.occasion : "";
+        const what = [occ, g.item, typeof g.amount === "number" ? yen(g.amount) : ""].filter(Boolean).join(" ");
+        const li = node(html`
+          <li class="sc-row" data-id="${g.id}">
+            <button type="button" class="sc-row-hit">
+              <span class="sc-row-when sc-day">${ok(g.date) ? KN.util.formatDay(g.date) : ""}</span>
+              <span class="sc-row-text">${what}${from ? html`<span class="sc-tag">${from}</span>` : ""}${String(g.use || "").trim() ? html`<span class="sc-mark">${`→ ${g.use}`}</span>` : ""}</span>
+            </button>
+          </li>
+        `);
+        li.querySelector(".sc-row-hit").addEventListener("click", () => S().giftSheet(g.id));
+        ul.append(li);
+      }
+      sec.append(box);
+    }
+    return sec;
+  }
+
+  /** ほしい物の段：まだの物（用意する人が決まっていれば添える）・足す・送る文を写す。押すと一件の紙。 */
+  function wishPart(k) {
+    const list = (Array.isArray(k.wishes) ? k.wishes : []).map((w, i) => ({ w, i })).filter((x) => x.w && x.w.text && !x.w.done);
+    const sec = node(html`
+      <section class="sc-part sc-wishes" aria-label="ほしい物">
+        <h2 class="sc-h"><span>ほしい物</span>
+          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-wish">${KN.util.icon("plus")}<span>足す</span></button></h2>
+      </section>
+    `);
+    sec.querySelector(".js-add-wish").addEventListener("click", () => wishSheet(k, -1));
+    if (!list.length) return sec;
+    const ul = node(html`<ul class="card sc-rows"></ul>`);
+    for (const { w, i } of list) {
+      const li = node(html`
+        <li class="sc-row" data-i="${String(i)}">
+          <button type="button" class="sc-row-hit"><span class="sc-row-text">${w.text}${String(w.by || "").trim() ? html`<span class="sc-tag">${w.by}</span>` : ""}</span></button>
+        </li>
+      `);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => wishSheet(k, i));
+      ul.append(li);
+    }
+    const copy = node(html`<button type="button" class="btn btn-soft sc-start js-wish-copy">送る文を写す</button>`);
+    copy.addEventListener("click", () => {
+      const fresh = L().get("people", k.id) || k;
+      KN.util.copy(wishText(fresh, KN.util.todayKey()), { show: true }).then((done) => { if (done) KN.ui.toast("写しました"); });
+    });
+    sec.append(ul, copy);
+    return sec;
+  }
+
+  /** ほしい物の一件：品・URL・用意する人・もらった（済）。i が -1 なら足す。 */
+  function wishSheet(k, i) {
+    const was = Array.isArray(k.wishes) ? k.wishes : [];
+    const w = i >= 0 ? was[i] : null;
+    const body = node(html`
+      <div class="sc-form sc-wish">
+        <label class="field"><span class="field-label">品</span>
+          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span class="field-label">URL</span>
+          <input class="input js-url" value="${(w && w.url) || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span class="field-label">用意する人</span>
+          <input class="input js-by" value="${(w && w.by) || ""}" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+    `);
+    const foot = node(html`
+      <div class="btn-row">
+        ${w ? html`<button class="btn btn-soft js-done">もらった</button>` : ""}
+        <button class="btn btn-soft js-cancel grow">キャンセル</button>
+        <button class="btn btn-primary js-ok grow">${w ? "保存" : "足す"}</button>
+      </div>
+    `);
+    const $ = (q) => body.querySelector(q);
+    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: false, as: "dialog" });
+    /* 書くのは人の wishes の一件だけ（ほかの物と、知らない欄はそのまま）。 */
+    const put = (next, msg) => {
+      h.close();
+      KN.motion.fire("save");
+      L().update("people", k.id, { wishes: next });
+      KN.ui.toast(msg, { action: { label: "元に戻す", onClick: () => L().update("people", k.id, { wishes: was }) } });
+    };
+    function submit() {
+      const text = $(".js-text").value.trim();
+      if (!text) { $(".js-text").focus(); return; }
+      const url = $(".js-url").value.trim(), by = $(".js-by").value.trim();
+      const one = { ...(w || { addedAt: KN.util.todayKey(), done: false }), text, url, by };
+      put(w ? was.map((x, j) => (j === i ? one : x)) : [...was, one], w ? "直しました" : "ほしい物に入れました");
+    }
+    $(".js-text").addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); $(".js-url").focus(); } });
+    $(".js-by").addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
+    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    const done = foot.querySelector(".js-done");
+    if (done) done.addEventListener("click", () => put(was.map((x, j) => (j === i ? { ...x, done: true } : x)), "もらった物にしました"));
+    if (!w) setTimeout(() => $(".js-text").focus(), 0);
   }
 
   /** ことばの段：数（語彙）・推移（月ごとの棒）・日の新しい順の一覧（10件より先は畳む）・足す。 */
@@ -262,60 +424,37 @@
     return sec;
   }
 
-  /** ことばの紙：字・種類・日・メモ。直すときは「消す」も（元に戻す可）。 */
+  /** ことばの紙：字・種類・日・メモ。足す・直す・消す（⋯）・元に戻すは人と家の紙と同じ（formSheet）。 */
   function wordSheet(k, w) {
     let kind = (w && w.kind) || "word";
     const body = node(html`
       <div class="sc-form sc-word">
         <label class="field"><span class="field-label">ことば</span>
-          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <div class="field"><span class="field-label">種類</span><div class="js-kind is-wrap"></div></div>
+          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+        <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field"><span class="field-label">日</span>
-          <input class="input js-date" type="date" value="${(w && w.date) || KN.util.todayKey()}"></label>
+          <input class="input js-date" value="${(w && w.date) || ""}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">メモ</span>
           <input class="input js-memo" value="${(w && w.memo) || ""}" autocomplete="off" enterkeyhint="done"></label>
       </div>
     `);
-    const foot = node(html`
-      <div class="btn-row">
-        ${w ? html`<button class="btn btn-soft js-del">消す</button>` : ""}
-        <button class="btn btn-soft js-cancel grow">キャンセル</button>
-        <button class="btn btn-primary js-ok grow">${w ? "保存" : "足す"}</button>
-      </div>
-    `);
-    const kinds = body.querySelector(".js-kind"), input = body.querySelector(".js-text");
-    const paintKinds = () => KN.ui.chipRow(kinds, WORD_KINDS, {
+    const $ = (q) => body.querySelector(q);
+    const paintKinds = () => KN.ui.chipRow($(".js-kind"), WORD_KINDS, {
       activeId: kind,
       onPick: (id) => { kind = id; KN.motion.fire("select"); paintKinds(); },
     });
     paintKinds();
-    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のことば`, content: body, footer: foot, guard: false, as: "dialog" });
-    function submit() {
-      const text = input.value.trim(), date = body.querySelector(".js-date").value;
-      if (!text) { input.focus(); return; }
-      const rec = { childId: k.id, text, kind, date: ok(date) ? date : KN.util.todayKey(), memo: body.querySelector(".js-memo").value.trim() };
-      h.close();
-      KN.motion.fire("save");
-      if (w) {
-        const back = { text: w.text, kind: w.kind, date: w.date, memo: w.memo || "" };
-        L().update("words", w.id, rec);
-        KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().update("words", w.id, back) } });
-      } else {
-        const x = L().add("words", rec);
-        KN.ui.toast("ことばを足しました", { action: { label: "元に戻す", onClick: () => L().remove("words", x.id) } });
-      }
-    }
-    input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
-    foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
-    const del = foot.querySelector(".js-del");
-    if (del) del.addEventListener("click", () => {
-      h.close();
-      L().remove("words", w.id);
-      KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => L().restore("words", w.id) } });
-    });
-    if (!w) setTimeout(() => input.focus(), 0);
+    /* 日は空なら今日。読めなければ止まる（贈答の日と同じ読み方）。 */
+    const read = () => {
+      const text = $(".js-text").value.trim();
+      if (!text) { $(".js-text").focus(); return null; }
+      const day = V().parseDay($(".js-date").value, KN.util.todayKey());
+      if (!day) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
+      return { childId: k.id, text, kind, date: day.date || KN.util.todayKey(), memo: $(".js-memo").value.trim() };
+    };
+    return S().formSheet({ kind: "words", id: w ? w.id : null, title: `${k.displayName || "子ども"}のことば`, body, read, first: $(".js-text") });
   }
 
-  KN.socialKids = { kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet };
+
+  KN.socialKids = { kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();

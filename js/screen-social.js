@@ -1409,7 +1409,9 @@
           <label class="field"><span class="field-label">メモ</span>
             <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">URL</span>
-            <input class="input js-url" value="${d.url || ""}" inputmode="url" autocomplete="off" enterkeyhint="done"></label>
+            <input class="input js-url" value="${d.url || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
+          <label class="field"><span class="field-label">使い道</span>
+            <input class="input js-use" value="${d.use || ""}" autocomplete="off" enterkeyhint="done"></label>
         </details>
       </div>
     `);
@@ -1420,7 +1422,7 @@
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
     if (P.length) multiChips($(".js-who"), P.map((p) => ({ id: p.id, label: p.displayName })), ids); else $(".js-who-f").hidden = true;
     if (H.length) pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; }); else $(".js-house-f").hidden = true;
-    $(".sc-more").open = !!(d.memo || d.url);
+    $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId);
 
     /* もらったときだけ：お礼とお返し。要否・期限・目安は行事と日と金額から自動で付き、直せば直した値が残る。 */
     let thanks = d.thanks === "done" ? "done" : "none", rpol = d.returnPolicy || null;
@@ -1461,7 +1463,10 @@
       const homes = [...new Set(P.filter((p) => ids.has(p.id)).map((p) => p.householdId || null))];
       const house = hh || (homes.length === 1 ? homes[0] : null);
       const rec = { direction: dir, date: day.date, personIds: [...ids], householdId: house, item, amount, occasion: occ, nameOn,
-        wallet, memo: $(".js-memo").value.trim(), url: $(".js-url").value.trim() };
+        wallet, memo: $(".js-memo").value.trim(), url: $(".js-url").value.trim(),
+        ...($(".js-use").value.trim() || d.use ? { use: $(".js-use").value.trim() } : {}),
+        /* どの子の物か（子どもの面から足したとき）。名義が子でなければ外す。 */
+        ...(d.childId ? { childId: nameOn === "child" ? d.childId : null } : {}) };
       if (dir === "received") {
         const due = KN.social.parseDay($(".js-rdue").value, KN.util.todayKey());
         if (!due) { $(".js-rdue").focus(); KN.ui.toast("日を読めませんでした"); return null; }
@@ -1582,5 +1587,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
 })();

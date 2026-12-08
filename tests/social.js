@@ -1220,7 +1220,7 @@ const { open, checker } = require("./lib");
   await page.click("#screen-social .sc-words .js-add-word");
   await page.waitForTimeout(300);
   await page.fill(".sc-word .js-text", "わんわん");
-  await page.fill(".sc-word .js-date", "2026-02-14");
+  await page.fill(".sc-word .js-date", "2026/2/14");
   await page.click(".sc-word .chip:has-text('ことば')");
   await page.click(".js-ok:visible");
   await page.waitForTimeout(400);
@@ -1235,10 +1235,51 @@ const { open, checker } = require("./lib");
     && wd.n === "語彙 2" && wd.bars >= 2, JSON.stringify(wd));
   await page.click("#screen-social .sc-word-rows .sc-row:has-text('わんわん') .sc-row-hit");
   await page.waitForTimeout(300);
-  await page.click(".js-del:visible");
+  await page.click(".sheet.is-open .js-menu");
+  await page.waitForTimeout(200);
+  await page.click(".note-pop-item:has-text('消す')");
   await page.waitForTimeout(400);
   const wx = await page.evaluate(() => ({ live: KN.store.social.list("words").length, all: KN.store.social.list("words", { all: true }).length }));
   t.check("ことばを消すのは印だけ", wx.live === 1 && wx.all === 2, JSON.stringify(wx));
+
+  /* ---------- Phase 6：もらった物とお年玉の行方・ほしい物の送る文 ---------- */
+  const gk = await page.evaluate(() => {
+    const K = KN.socialKids, a = { id: "a" }, b = { id: "b" };
+    const G = [{ id: 1, direction: "received", nameOn: "child", childId: "a", date: "2026-01-02", occasion: "お年玉", amount: 5000, use: "貯金" },
+      { id: 2, direction: "received", nameOn: "child", childId: "a", date: "2026-01-03", occasion: "お年玉", amount: 3000 },
+      { id: 3, direction: "received", nameOn: "child", childId: "b", date: "2026-01-03", amount: 1000 },
+      { id: 4, direction: "received", nameOn: "child", date: "2025-12-24", item: "ブロック" },
+      { id: 5, direction: "given", nameOn: "child", childId: "a", date: "2026-02-01" }];
+    const two = K.giftsOf(G, a, 2).map((g) => g.id), one = K.giftsOf(G, a, 1).map((g) => g.id);
+    const w = K.wishText({ displayName: "架空の子", wishes: [{ text: "ブロック", url: "https://example.com/x" }, { text: "絵本", by: "架空の祖母" }, { text: "済んだ物", done: true }] }, "2026-12-08");
+    return { two, one, years: K.giftYears(K.giftsOf(G, a, 2)).map((y) => [y.year, y.total, y.unused]), w, none: K.wishText({ wishes: [] }, "2026-12-08") };
+  });
+  t.check("もらった物：名義が子で、childId がその子（無ければ子が一人のときだけ）。年ごとの合計と使い道の無い分",
+    gk.two.join() === "2,1" && gk.one.join() === "2,1,4" && JSON.stringify(gk.years) === JSON.stringify([["2026", 8000, 3000]]), JSON.stringify(gk));
+  t.check("ほしい物の送る文：まだの物（URL つき）と、用意する人が決まった物を分ける。済んだ物は入れない",
+    gk.w === "架空の子のほしい物（12/8）\n・ブロック https://example.com/x\n\n用意する人が決まっている物\n・絵本（架空の祖母）" && gk.none === "", JSON.stringify(gk.w));
+  await page.click("#screen-social .sc-kid-gifts .js-add-gift");
+  await page.waitForTimeout(300);
+  await page.fill(".js-item:visible", "お年玉");
+  await page.fill(".js-amount:visible", "5000");
+  await page.fill(".js-use:visible", "貯金");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(400);
+  const kg = await page.evaluate(() => {
+    const k = KN.store.social.list("people")[0], g = KN.store.social.list("gifts")[0];
+    return { g: g && [g.direction, g.nameOn, g.childId === k.id, g.amount, g.use], rows: [...document.querySelectorAll("#screen-social .sc-kid-gifts .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")) };
+  });
+  t.check("子どもの面から足したもらった物は、その子の物（childId）で使い道つき。段に出る",
+    kg.g && kg.g.join() === "received,child,true,5000,貯金" && kg.rows.length === 1 && /5,000円.*→貯金/.test(kg.rows[0]), JSON.stringify(kg));
+  await page.click("#screen-social .sc-wishes .js-add-wish");
+  await page.waitForTimeout(300);
+  await page.fill(".sc-wish .js-text", "ブロック");
+  await page.fill(".sc-wish .js-by", "架空の祖母");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(400);
+  const kw = await page.evaluate(() => ({ w: KN.store.social.list("people")[0].wishes, rows: [...document.querySelectorAll("#screen-social .sc-wishes .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")), copy: !!document.querySelector("#screen-social .js-wish-copy") }));
+  t.check("ほしい物を足すと人の wishes に（用意する人つき）。段に出て、送る文を写すボタン",
+    kw.w.length === 1 && kw.w[0].text === "ブロック" && kw.w[0].by === "架空の祖母" && kw.w[0].done === false && /ブロック架空の祖母/.test(kw.rows[0]) && kw.copy, JSON.stringify(kw));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
