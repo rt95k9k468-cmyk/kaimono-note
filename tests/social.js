@@ -4,6 +4,7 @@
    字は架空だけ（個人データを置かない）。画面の試験は区切り2から、この台本に足す。
    Phase 5A：ルールエンジン（提案・準備開始日・地域・ならわし・反応・贈答のあと）と、ホームの「いま」・知識の面。 */
 const { open, checker } = require("./lib");
+const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 (async () => {
   const t = checker("social");
@@ -1455,6 +1456,66 @@ const { open, checker } = require("./lib");
   }, y7);
   t.check("出来事の「元に戻す」：記録・命日・喪中がみな戻る", ev2.n === 0 && ev2.death === null && !ev2.mourning, JSON.stringify(ev2));
   await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* ---------- Phase 7 区切り2：つきあい（連絡の間隔・次に会ったら）と＋の会った・近況 ---------- */
+  const fid = await page.evaluate(() => KN.store.social.add("people", { displayName: "架空の友人", roles: ["friend"] }).id);
+  await page.evaluate((id) => KN.screens.social.personSheet(id), fid);
+  await page.waitForTimeout(400);
+  await page.click(".sheet .js-ties summary");
+  await page.click('.sheet .js-ties .js-gap .chip[data-id="90"]');
+  await page.fill(".sheet .js-ties .js-ask", "旅行の話、本を返す");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(450);
+  const quickOne = async (tag, text) => {
+    await page.click("#dock .add-fab");
+    await page.waitForTimeout(400);
+    await page.click(`.sheet .sc-quick .chip[data-id="${tag}"]`);
+    await page.fill(".sheet .sc-quick .js-text", text);
+    await page.click(".sheet .js-ok");
+    await page.waitForTimeout(500);
+    return page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
+  };
+  const soon = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 5); return `${+d.slice(5, 7)}/${+d.slice(8, 10)}`; });
+  const say1 = await quickOne("会った", `架空の友人 ${soon} ランチ`);
+  const say2 = await quickOne("会った", "架空の友人 昨日 公園");
+  const say3 = await quickOne("近況", "架空の友人 引っ越した");
+  const say4 = await quickOne("会った", "知らない人 昨日");
+  const tie = await page.evaluate((id) => {
+    const L = KN.store.social, p = L.get("people", id), today = KN.util.todayKey();
+    return { gap: p.keepInTouchDays, ask: (p.askNext || []).join("|"), upd: (p.updates || []).map((u) => u.text).join(), inter: L.list("interactions").map((i) => i.summary).sort().join(),
+      meet: KN.socialTies.meetOf(p, L.list("interactions"), today), today, inbox: L.list("inbox").map((x) => x.text).filter((x) => /知らない人/.test(x)).length,
+      next: [...document.querySelectorAll("#screen-social .sc-meet .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")).join() };
+  }, fid);
+  t.check("つきあい：連絡の間隔と次に会ったらが人に。＋「会った」は日で予定｜会った、「近況」は人の updates、知らない名前は受信箱。予定はホームの次に会う人に",
+    tie.gap === 90 && tie.ask === "旅行の話|本を返す" && tie.upd === "引っ越した" && tie.inter === "ランチ,公園" && tie.meet.last === KN_add(tie.today, -1) && tie.meet.next > tie.today
+    && /会う予定/.test(say1) && /会った/.test(say2) && /近況/.test(say3) && /受信箱/.test(say4) && tie.inbox === 1 && /架空の友人/.test(tie.next), JSON.stringify({ tie, say1, say2, say3, say4 }));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* ---------- Phase 7 区切り3：保留（指定日にホームへ戻る） ---------- */
+  const hp7 = await page.evaluate(() => {
+    const T = KN.socialTies, H = [{ id: "a", text: "a", resurfaceOn: "2027-01-10" }, { id: "b", text: "b", resurfaceOn: "2027-01-09" },
+      { id: "c", text: "c", resurfaceOn: "2027-01-11" }, { id: "d", text: "d", resurfaceOn: "2027-01-01", deletedAt: "x" }];
+    const r = T.holdsOf(H, "2027-01-10");
+    return r.due.map((x) => x.id).join() + "|" + r.wait.map((x) => x.id).join();
+  });
+  t.check("保留：戻す日が今日までのものが戻る（古い順）。先のものは待つ。消した印は出ない", hp7 === "b,a|c", hp7);
+  const sayH = await quickOne("保留", "架空の友人 古希のお祝いを考える 2030/1/15");
+  const sayH2 = await quickOne("保留", "日の無い保留");
+  await page.evaluate(() => KN.store.social.add("holds", { text: "今日戻る保留", resurfaceOn: KN.util.todayKey() }));
+  await page.waitForTimeout(400);
+  const hv7 = await page.evaluate(() => ({
+    holds: KN.store.social.list("holds").map((x) => `${x.text}@${x.resurfaceOn}${x.personId ? "+人" : ""}`).sort().join(),
+    due: [...document.querySelectorAll("#screen-social .sc-hold-due .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")).join(),
+    wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "",
+    inbox: KN.store.social.list("inbox").some((x) => x.text === "保留：日の無い保留") }));
+  t.check("＋「保留」：日があれば保留（相手がいれば結ぶ）、無ければ受信箱。今日の分はホームの「保留」に、先の分は畳み",
+    hv7.holds === `今日戻る保留@${KN_add(tie.today, 0)},架空の友人 古希のお祝いを考える@2030-01-15+人` && /今日戻る保留/.test(hv7.due) && /1件/.test(hv7.wait) && hv7.inbox
+    && /2030/.test(sayH) && /受信箱/.test(sayH2), JSON.stringify({ hv7, sayH, sayH2 }));
+  await page.click("#screen-social .sc-hold-due .js-later");
+  await page.waitForTimeout(400);
+  const hl7 = await page.evaluate(() => ({ on: KN.store.social.list("holds").find((x) => x.text === "今日戻る保留").resurfaceOn,
+    due: document.querySelectorAll("#screen-social .sc-hold-due .sc-row").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
+  t.check("保留の「あとで」：1週間あとへ（ホームの戻ってきたから外れ、待つへ）", hl7.on === KN_add(tie.today, 7) && hl7.due === 0 && /2件/.test(hl7.wait), JSON.stringify(hl7));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();

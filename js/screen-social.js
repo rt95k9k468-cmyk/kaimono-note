@@ -548,6 +548,13 @@
           return;
         }
       }
+      const tie = tag === "保留" ? KN.socialTies.quickHold(text, giftCtx()) : KN.socialTies.quickTie(tag, text, giftCtx());
+      if (tie) {
+        h.close();
+        KN.motion.fire("save");
+        KN.ui.toast(tie.say, { action: { label: "元に戻す", onClick: tie.undo } });
+        return;
+      }
       /* ほしい物：「山田さん 靴」のように相手が一人に決まれば、その人のほしい物へ。 */
       if (tag === "ほしい物") {
         const g = KN.social.parseGift(text, giftCtx());
@@ -904,6 +911,8 @@
       </div>
     `);
     const $ = (s) => body.querySelector(s);
+    const ties = KN.socialTies.tiesFields(d);
+    $(".js-taste").after(ties.el);
     $(".js-taste").open = !!(d.likes || []).length || !!(d.dislikes || []).length || !!(d.considerations || []).length || !!openWishes(d).length;
     pickChips($(".js-sex"), SEXES, () => sex, (v) => { sex = v; paintLinks(); });
     pickChips($(".js-house"), H.map((x) => ({ id: x.id, label: x.name })), () => hh, (v) => { hh = v; });
@@ -961,7 +970,7 @@
       return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, householdId: hh, roles: roleList(),
         aliases: words($(".js-alias").value), groups: words($(".js-groups").value), relations: rels,
         likes: words($(".js-likes").value), dislikes: words($(".js-dislikes").value), considerations: words($(".js-consider").value),
-        wishes: wishesOf(d, $(".js-wishes").value) };
+        wishes: wishesOf(d, $(".js-wishes").value), ...ties.read() };
     };
     return formSheet({ kind: "people", id, title: id ? d.displayName : "人を追加", body, read, first: $(".js-name"),
       watch: () => JSON.stringify(rels) });
@@ -1586,7 +1595,7 @@
 
   /** ホーム：いま・お礼お返し待ち・4週間の見通し・今日の人・次に会う人・受信箱（PLAN.md §2.2）。どれも無ければ空。 */
   function homeFace() {
-    const parts = [nowPart(), waitPart(), outlookPart(), todayPeoplePart(), nextMeetPart(), inboxPart()].filter(Boolean);
+    const parts = [nowPart(), KN.socialTies.holdPart(), waitPart(), outlookPart(), todayPeoplePart(), nextMeetPart(), inboxPart()].filter(Boolean);
     if (!parts.length) return null;
     const w = node(html`<div class="sc-home"></div>`);
     w.append(...parts);
