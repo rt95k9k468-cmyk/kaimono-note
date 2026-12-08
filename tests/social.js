@@ -597,6 +597,85 @@ const { open, checker } = require("./lib");
   const g6 = await page.evaluate(() => ({ open: document.querySelector("#screen-social .sc-filter")?.open === true }));
   t.check("読み直しのように面を替えても絞り込みは記録ではない（紙の開閉だけ）", typeof g6.open === "boolean");
 
+  /* ---------- ひとこと → 贈答（Phase 4 の区切り3） ---------- */
+  const pg = await page.evaluate(() => {
+    const V = KN.social, today = "2026-12-08";
+    const people = [
+      { id: "ta", displayName: "山田 太郎", kana: "やまだ たろう", aliases: [], roles: [] },
+      { id: "ha", displayName: "山田 花子", kana: "やまだ はなこ", aliases: [], roles: [] },
+      { id: "sa", displayName: "佐藤 恵", kana: "さとう めぐみ", aliases: ["ゆうくんママ"], birthMonthDay: "03-05", roles: [] },
+    ];
+    const households = [{ id: "h1", name: "実家" }];
+    const run = (text, tag) => { const r = V.parseGift(text, { people, households, today, tag }); return { ok: r.ok, dir: r.direction, date: r.rec.date,
+      who: r.personIds.join(","), house: r.householdId, item: r.item, occ: r.occasion, amt: r.amount, guessed: r.guessed,
+      unknown: r.unknown.join(","), amb: r.ambiguous.join(",") }; };
+    return {
+      a: run("12/24 佐藤さん 絵本", "あげた"),
+      b: run("出産祝い 山田花子さんからベビー服 5,000円", "もらった"),
+      c: run("山田さんに本", "あげた"),
+      d: run("田中さんに本 誕生日", "あげた"),
+      e: run("昨日 佐藤さんにお土産をあげた"),
+      f: run("3/5 ゆうくんママ 本", "あげた"),
+      g: run("実家にお歳暮をあげる"),
+      h: run("絵本を山田太郎さんに 1万円 クリスマス", "あげた"),
+      i: run("12/24 絵本", "あげた"),
+      j: run("ただのメモ", "メモ"),
+    };
+  });
+  t.check("解析：12/24 佐藤さん 絵本 → 向き・日・相手・品、行事はクリスマスと推定",
+    pg.a.ok && pg.a.dir === "given" && pg.a.date === "2026-12-24" && pg.a.who === "sa" && pg.a.item === "絵本" && pg.a.occ === "クリスマス" && pg.a.guessed, JSON.stringify(pg.a));
+  t.check("解析：出産祝い・山田花子さんから・金額 → もらった・出産・5000・品はベビー服（日は今日）",
+    pg.b.ok && pg.b.dir === "received" && pg.b.who === "ha" && pg.b.item === "ベビー服" && pg.b.occ === "出産" && pg.b.amt === 5000 && pg.b.date === "2026-12-08", JSON.stringify(pg.b));
+  t.check("解析：同じ名字が二人なら決めない（受信箱へ）", !pg.c.ok && pg.c.amb === "山田", JSON.stringify(pg.c));
+  t.check("解析：登録の無い名前は作らない（受信箱へ）", !pg.d.ok && pg.d.unknown === "田中", JSON.stringify(pg.d));
+  t.check("解析：札なしでも「あげた」で向きが決まり、お土産が品になる（昨日）",
+    pg.e.ok && pg.e.dir === "given" && pg.e.date === "2026-12-07" && pg.e.item === "お土産" && pg.e.occ === "お土産", JSON.stringify(pg.e));
+  t.check("解析：別名で相手が決まり、相手の誕生日の日なら誕生日と推す", pg.f.ok && pg.f.who === "sa" && pg.f.occ === "誕生日" && pg.f.guessed && pg.f.date === "2026-03-05", JSON.stringify(pg.f));
+  t.check("解析：家の名前で相手が決まり、あげるは予定", pg.g.ok && pg.g.dir === "planned" && pg.g.house === "h1" && pg.g.item === "お歳暮" && pg.g.date === null, JSON.stringify(pg.g));
+  t.check("解析：語順が逆でも読める（品を 名前さんに 1万円）", pg.h.ok && pg.h.who === "ta" && pg.h.item === "絵本" && pg.h.amt === 10000, JSON.stringify(pg.h));
+  t.check("解析：相手が無ければ受信箱へ・ただのメモは贈答にならない", !pg.i.ok && !pg.j.ok && !pg.j.dir, JSON.stringify([pg.i, pg.j]));
+
+  /* ひとこと入力 → 贈答／受信箱（画面） */
+  await page.evaluate(() => {
+    KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("home");
+    const L = KN.store.social;
+    L.add("people", { displayName: "試験の佐藤", kana: "しけんのさとう" });
+  });
+  await page.waitForTimeout(300);
+  const quickAdd = async (tag, text) => {
+    await page.evaluate(() => KN.screens.social.quick());
+    await page.waitForTimeout(300);
+    if (tag) await page.click(`.sheet .sc-quick .chip[data-id="${tag}"]`);
+    await page.fill(".sheet .sc-quick .js-text", text);
+    await page.click(".sheet .js-ok");
+    await page.waitForTimeout(500);
+  };
+  await quickAdd("あげた", "12/24 試験の佐藤さん 絵本");
+  const q1 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").map((g) => `${g.item}:${g.occasion}:${g.direction}`), inbox: KN.store.social.list("inbox").length }));
+  t.check("ひとこと：決まれば贈答に入り、受信箱には入らない", q1.g.join("|") === "絵本:クリスマス:given" && q1.inbox === 0, JSON.stringify(q1));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(300);
+  t.check("ひとこと：「元に戻す」で贈答が消える", await page.evaluate(() => KN.store.social.list("gifts").length === 0));
+  await quickAdd("もらった", "試験の佐藤さんから ベビー服");
+  const q2 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").length, inbox: KN.store.social.list("inbox").map((x) => x.text) }));
+  t.check("ひとこと：行事が決まらなければ受信箱へ（札つきの一行のまま）", q2.g === 0 && q2.inbox.join("|") === "もらった：試験の佐藤さんから ベビー服", JSON.stringify(q2));
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-to-gift");
+  await page.waitForTimeout(500);
+  const pre = await page.evaluate(() => ({ item: document.querySelector(".sheet .js-item").value,
+    dir: document.querySelector('.sheet .js-dir .chip[aria-pressed="true"]')?.dataset.id,
+    who: [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(",") }));
+  t.check("受信箱の「贈答へ」：読めたところ（向き・相手・品）が紙に入る", pre.item === "ベビー服" && pre.dir === "received" && pre.who === "試験の佐藤", JSON.stringify(pre));
+  await page.click('.sheet .sc-form .js-occ .chip[data-id="出産"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const q3 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").map((g) => `${g.item}:${g.occasion}`), inbox: KN.store.social.list("inbox").length }));
+  t.check("紙を保存すると贈答に入り、受信箱の一行が外れる", q3.g.join("|") === "ベビー服:出産" && q3.inbox === 0, JSON.stringify(q3));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(300);
+  const q4 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").length, inbox: KN.store.social.list("inbox").length }));
+  t.check("「元に戻す」で贈答も消え、受信箱の一行も戻る", q4.g === 0 && q4.inbox === 1, JSON.stringify(q4));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

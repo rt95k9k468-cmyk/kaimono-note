@@ -344,8 +344,148 @@
     });
   }
 
+  /* ---------------- ひとこと → 贈答（PLAN.md §7 Phase 4。「12/24 山田さん 絵本」） ---------------- */
+
+  /* 行事のことば（上から先に合ったものを採る）。「祝い」「お礼」までいっしょに外す。 */
+  const OCCASION_WORDS = [
+    [/初誕生|1歳の誕生日|一歳の誕生日/, "初誕生"], [/誕生日|バースデー|バースデイ|誕プレ/, "誕生日"],
+    [/出産|ご出産/, "出産"], [/結婚/, "結婚"], [/入園|入学/, "入園入学"], [/卒園|卒業/, "卒業"], [/就職|入社/, "就職"],
+    [/新築|引っ越し|引越し|引越/, "新築"], [/快気/, "快気"], [/見舞い|見舞/, "見舞い"], [/香典|御霊前|御仏前/, "香典"],
+    [/法事|法要|[一三七]回忌|周忌/, "法事"], [/お中元|中元/, "お中元"], [/お歳暮|歳暮/, "お歳暮"],
+    [/クリスマス|xmas|x'mas/i, "クリスマス"], [/お年玉|年玉/, "お年玉"], [/七五三/, "七五三"],
+    [/節句|ひな祭り|雛祭り|端午|こどもの日/, "節句"], [/還暦|古希|喜寿|傘寿|米寿|卒寿|白寿|長寿/, "長寿"],
+    [/母の日/, "母の日"], [/父の日/, "父の日"], [/敬老/, "敬老の日"], [/お土産|おみやげ|手土産|みやげ/, "お土産"],
+    [/お下がり|おさがり/, "お下がり"], [/もてなし|ご馳走|ごちそう|食事会/, "もてなし"],
+  ];
+  const HONOR = "(?:さん|くん|君|ちゃん|様|さま)";
+  const PARTICLES = "(?:から|より|に|へ|を|の|で|と|が|は|も|や)";
+  const KANA_LEAD = "とやにへをがはの";
+
+  /** 「あげた／もらった」のひとことを贈答に読む。
+      o = { people, households, today, tag }。tag は ＋の札（もらった・あげた・予定）。
+      ok が真なのは、向き・品・行事・相手（人か家）が一人に決まり、知らない名前が無いときだけ（足りなければ受信箱へ）。
+      rec は紙の preset にも使える（足りない欄は入れない）。 */
+  function parseGift(text, o) {
+    o = o || {};
+    const today = o.today || KN.util.todayKey();
+    let t = String(text || "").normalize("NFKC").trim();
+    const out = { direction: null, item: "", personIds: [], householdId: null, occasion: null, guessed: false,
+      unknown: [], ambiguous: [], dateFound: false, amount: null, date: null, ok: false, rec: null };
+    out.direction = { "もらった": "received", "あげた": "given", "予定": "planned" }[o.tag] || null;
+
+    /* 向きのことば（札が無いときの決め手。札があっても外す）。 */
+    const verbs = [["received", /(いただきました|いただいた|頂いた|貰った|もらいました|もらった|もらう)/],
+      ["given", /(贈りました|あげました|あげた|贈った|渡した|送った)/], ["planned", /(贈ります|あげる|贈る|渡す|送る)/]];
+    for (const [dir, re] of verbs) if (re.test(t)) { if (!out.direction) out.direction = dir; t = t.replace(re, " "); }
+
+    /* 金額（日より先に外す：「3,000円」の数字を日に読まない）。 */
+    let m = /(\d+(?:,\d{3})*)\s*(万|千)?\s*円/.exec(t) || /[¥￥]\s*(\d+(?:,\d{3})*)()/.exec(t);
+    if (m) {
+      out.amount = +m[1].replace(/,/g, "") * (m[2] === "万" ? 10000 : m[2] === "千" ? 1000 : 1);
+      t = t.replace(m[0], " ");
+    }
+
+    /* 日。 */
+    const rel = { 一昨日: -2, おととい: -2, 昨日: -1, きのう: -1, 今日: 0, きょう: 0, 明日: 1, あした: 1, 明後日: 2 };
+    const relRe = /(一昨日|おととい|昨日|きのう|今日|きょう|明後日|明日|あした)/;
+    const ymd = /(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?/.exec(t), md = !ymd && /(\d{1,2})[/月](\d{1,2})日?/.exec(t);
+    if (relRe.test(t)) {
+      const w = relRe.exec(t)[1];
+      out.date = addDays(today, rel[w]); out.dateFound = true; t = t.replace(relRe, " ");
+    } else if (ymd || md) {
+      const y0 = +today.slice(0, 4);
+      const [y, mo, d] = ymd ? [+ymd[1], +ymd[2], +ymd[3]] : [y0, +md[1], +md[2]];
+      if (mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate()) {
+        let key = keyOf(y, mo, d);
+        /* 年が無くて、過ぎたことのはずなのに一月より先なら、去年のこと。 */
+        if (!ymd && (out.direction === "received" || out.direction === "given") && key > addDays(today, 31)) key = keyOf(y - 1, mo, d);
+        out.date = key; out.dateFound = true; t = t.replace((ymd || md)[0], " ");
+      }
+    }
+
+    /* 行事のことば。 */
+    let kw = "";
+    for (const [re, name] of OCCASION_WORDS) {
+      const r2 = new RegExp("(?:" + re.source + ")(?:の?お?祝い|祝い|の?お礼)?", re.flags);
+      const hit = r2.exec(t);
+      if (hit) { out.occasion = name; kw = hit[0]; t = t.replace(r2, " "); break; }
+    }
+
+    /* 相手。「◯◯さん」は名前の字を取り、ほかは区切りごとに家か人の名前と照らす。 */
+    const people = (o.people || []).filter((p) => p && !p.deletedAt), houses = (o.households || []).filter((h) => h && !h.deletedAt);
+    /* 名前の字から人を一人に決める。決まらなければ頭の字を一つずつ落として（「絵本を山田」→「山田」）、落とした字は品へ返す。 */
+    /* 名前の中の空白（「山田 太郎」）は無いものとして照らす。 */
+    const nb = (x) => (typeof x === "string" ? x.replace(/\s+/g, "") : x);
+    const flat = people.map((p) => ({ ...p, displayName: nb(p.displayName), kana: nb(p.kana), aliases: (p.aliases || []).map(nb) }));
+    const pick = (name) => {
+      for (let i = 0; i < name.length; i++) {
+        const cand = name.slice(i);
+        if (i > 0 && cand.length < 2) break;
+        const r = findPeople(flat, cand);
+        if (!r.length || (i > 0 && r[0].rank > 1)) continue;
+        const best = r.filter((x) => x.rank === r[0].rank);
+        const orig = best.length === 1 ? people.find((p) => p.id === best[0].person.id) : null;
+        return { p: orig || "ambiguous", lead: name.slice(0, i) };
+      }
+      return null;
+    };
+    const exact = (name) => {
+      const k = fk(name).replace(/\s+/g, "");
+      if (!k) return null;
+      const hit = people.filter((p) => [p.displayName, p.kana, ...(p.aliases || [])].some((f) => f
+        && (fk(f).replace(/\s+/g, "") === k || String(f).split(/\s+/).some((x) => x && fk(x) === k))));
+      return hit.length === 1 ? hit[0] : hit.length > 1 ? "ambiguous" : null;
+    };
+    const got = new Set();
+    const take = (p, label) => {
+      if (p === "ambiguous") out.ambiguous.push(label);
+      else if (p) got.add(p.id);
+      else out.unknown.push(label);
+    };
+    t = t.replace(new RegExp("([^\\s、,，・]+?)" + HONOR, "g"), (all, name) => {
+      const r = pick(name);
+      take(r ? r.p : null, r && r.p !== "ambiguous" ? r.p.displayName : name);
+      return " " + (r ? r.lead : "") + " ";
+    });
+    const rest = [];
+    for (const tok of t.split(/[\s、,，・]+/).filter(Boolean)) {
+      const bareTok = tok.replace(new RegExp(PARTICLES + "+$"), "");
+      const h = houses.filter((x) => fk(x.name) === fk(bareTok));
+      const p = bareTok ? exact(bareTok) : null;
+      if (h.length === 1) out.householdId = h[0].id;
+      else if (p && p !== "ambiguous") got.add(p.id);
+      else rest.push(tok);
+    }
+    out.personIds = [...got];
+
+    /* 品：残りのことばから、はしの助詞を外す。 */
+    out.item = rest.join(" ").replace(new RegExp("^(?:" + PARTICLES + "|[\\s、,，。.「」『』])+"), "")
+      .replace(new RegExp("(?:" + PARTICLES + "|[\\s、,，。.「」『』])+$"), "").trim();
+
+    /* 品が残らなければ、行事のことばそのものを品に（「お土産」「お歳暮」）。 */
+    if (!out.item && kw) out.item = kw.replace(/(?:の?お?祝い|祝い|の?お礼)$/, "").trim() || kw;
+
+    /* 行事のことばが無いとき：日と相手から推す（誕生日・クリスマス・母の日・父の日・敬老の日）。 */
+    if (!out.occasion && out.date) {
+      const y = +out.date.slice(0, 4), md2 = out.date.slice(5);
+      if (out.personIds.some((id) => monthDay(people.find((p) => p.id === id)) === md2)) out.occasion = "誕生日";
+      else if (md2 === "12-24" || md2 === "12-25") out.occasion = "クリスマス";
+      else if (out.date === mothersDay(y)) out.occasion = "母の日";
+      else if (out.date === fathersDay(y)) out.occasion = "父の日";
+      else if (out.date === keiroDay(y)) out.occasion = "敬老の日";
+      if (out.occasion) out.guessed = true;
+    }
+
+    const who = out.personIds.length || out.householdId;
+    out.ok = !!(out.direction && out.item && out.occasion && who && !out.unknown.length && !out.ambiguous.length);
+    out.rec = { direction: out.direction || "given", item: out.item, personIds: out.personIds, ...(out.householdId ? { householdId: out.householdId } : {}),
+      ...(out.occasion ? { occasion: out.occasion } : {}), ...(out.amount != null ? { amount: out.amount } : {}),
+      date: out.date || (out.direction === "planned" || out.direction === "idea" ? null : today) };
+    return out;
+  }
+
   KN.social = {
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };

@@ -103,6 +103,16 @@
         </li>
       `);
       li.querySelector(".sc-drop").addEventListener("click", () => drop(x.id));
+      /* もらった・あげたの行は、読めたところを入れた贈答の紙へ（保存すると受信箱から外れる）。 */
+      const gt = giftTag(x.text);
+      if (gt) {
+        const b = node(html`<button type="button" class="btn btn-soft btn-sm sc-to-gift">贈答へ</button>`);
+        b.addEventListener("click", () => {
+          const g = KN.social.parseGift(x.text.slice(gt[0].length), { ...giftCtx(), tag: gt[1] });
+          giftSheet(null, g.rec, { save: () => L().remove("inbox", x.id), undo: () => L().restore("inbox", x.id) });
+        });
+        li.querySelector(".sc-drop").before(b);
+      }
       ul.append(li);
     });
     return box;
@@ -116,6 +126,9 @@
   }
 
   /* ---------------- ＋（ひとこと入力） ---------------- */
+
+  const giftCtx = () => ({ people: L().list("people"), households: L().list("households"), today: KN.util.todayKey() });
+  const giftTag = (text) => /^(もらった|あげた)：/.exec(text);
 
   /** ひとことの紙。札は一つだけ選べて（もう一度押すと外れる）、入れるのは「札：ひとこと」の一行。 */
   function quick() {
@@ -146,6 +159,17 @@
     function submit() {
       const text = input.value.trim();
       if (!text) { input.focus(); return; }
+      /* もらった・あげた（札か、ことばの向き）で、向き・品・行事・相手が決まれば贈答に。足りなければ受信箱へ。 */
+      if (!tag || tag === "もらった" || tag === "あげた") {
+        const g = KN.social.parseGift(text, { ...giftCtx(), tag });
+        if (g.ok) {
+          const rec = L().add("gifts", g.rec);
+          h.close();
+          KN.motion.fire("save");
+          KN.ui.toast("贈答に入れました", { action: { label: "元に戻す", onClick: () => L().remove("gifts", rec.id) } });
+          return;
+        }
+      }
       const rec = L().add("inbox", { text: tag ? `${tag}：${text}` : text });
       h.close();
       KN.motion.fire("save");
@@ -389,7 +413,7 @@
     return back;
   }
   /** 紙を開き、保存で kind に書く。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch }) {
+  function formSheet({ kind, id, title, body, read, first, watch, also }) {
     const was = id ? L().get(kind, id) : null;
     const foot = okFoot();
     let h = null;
@@ -406,7 +430,8 @@
         KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().update(kind, id, back) } });
       } else {
         const r = L().add(kind, rec);
-        KN.ui.toast("足しました", { action: { label: "元に戻す", onClick: () => L().remove(kind, r.id) } });
+        if (also) also.save();
+        KN.ui.toast("足しました", { action: { label: "元に戻す", onClick: () => { L().remove(kind, r.id); if (also) also.undo(); } } });
       }
     }
     /* 改行は次の欄へ、見えている最後の欄で保存。 */
@@ -656,7 +681,7 @@
   }
 
   /** 贈答の紙。相手は何人でも。くわしく（メモ・URL）は畳む。 */
-  function giftSheet(id, preset) {
+  function giftSheet(id, preset, also) {
     const d = (id && L().get("gifts", id)) || { direction: "given", personIds: [], occasion: "その他", nameOn: "couple",
       wallet: "shared", ...(preset || {}) };
     const P = L().list("people").sort(byFamily), H = L().list("households");
@@ -706,7 +731,7 @@
       return { direction: dir, date: day.date, personIds: [...ids], householdId: house, item, amount, occasion: occ, nameOn,
         wallet, memo: $(".js-memo").value.trim(), url: $(".js-url").value.trim() };
     };
-    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈答を追加", body, read, first: $(".js-item") });
+    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈答を追加", body, read, first: $(".js-item"), also });
   }
 
   /* ---------------- 初回の案内（自分・妻・子ども・主な家を一枚で。PLAN.md §7 Phase 3） ----------------
