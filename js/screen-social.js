@@ -268,24 +268,9 @@
   function soonPart(H = homeOf()) {
     if (!H.soon.length) return null;
     const sec = partOf("sc-soon", "近い予定", html`<button type="button" class="sc-h-link js-all">すべて見る${icon("chevron")}</button>`);
-    sec.querySelector(".js-all").addEventListener("click", () => { calMode = "month"; calYm = ""; toFace("cal"); });
+    sec.querySelector(".js-all").addEventListener("click", () => { calMode = "month"; calYm = calDay = ""; toFace("cal"); });
     return foldRows(sec, H.soon, SOON_SHOW, (m) => soonRow(m, H.today));
   }
-  /** 日ごとの一覧：左に 12/24 と曜日、右にその日の行（押すと提案の紙）。days は Map(日 → [{ s, kind, tag, done }])。 */
-  function daysList(days) {
-    const ul = node(html`<ul class="card sc-rows sc-days"></ul>`);
-    for (const [d, xs] of days) {
-      const [md, w] = mdw(d), li = node(html`<li class="sc-row" data-date="${d}"><span class="sc-date"><b>${md}</b>${w}</span><span class="sc-day-items"></span></li>`);
-      for (const x of xs) {
-        const b = node(html`<button type="button" class="sc-row-hit ${x.done ? "is-done" : ""}" data-kind="${x.kind}"><span class="sc-row-text">${sayOf(x.s).text}</span><span class="sc-tag">${x.tag}</span></button>`);
-        b.addEventListener("click", () => suggSheet(x.s));
-        li.lastChild.append(b);
-      }
-      ul.append(li);
-    }
-    return ul;
-  }
-
   /** 今日の人：誕生日・命日・記念日・そういえば。押すと人の頁。近い予定の今日の行に居るものは出さない。 */
   function todayPeoplePart(H) {
     const card = { birthday: /^age\.(birthday|hatsutanjo)$/, death: /^anniv\.memorial$/ };
@@ -395,9 +380,9 @@
     return h;
   }
 
-  /* ---------------- 暦の面（PLAN.md §2.5。見方と月は記録ではない：読み直すと今月の月ビュー） ----------------
+  /* ---------------- 予定の面（docs/social/screen.md「予定」。見方・月・選んだ日は記録ではない：読み直すと今月の月間） ----------------
      月ごとに「その月の頭を今日」にして提案を引く（窓の外の月も出る）。印は行事の日と準備開始日。 */
-  let calMode = "month", calYm = "";
+  let calMode = "month", calYm = "", calDay = "";
   const shiftYm = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const ymText = (ym) => `${+ym.slice(0, 4)}年${+ym.slice(5)}月`;
   const marksOfMonth = (ctx, ym) => KN.socialView.monthMarks(R().suggestionsOf(ctx, `${ym}-01`, { all: true }), ym);
@@ -410,18 +395,24 @@
     nav.querySelector(".js-now").addEventListener("click", onNow);
     return nav;
   }
-  /** 年間の一行：日・題・準備開始の添え字・相手。押すと提案の紙。 */
-  function markRow(date, m) {
-    const { text } = sayOf(m.s), tag = m.s.name;
-    const li = node(html`
-      <li class="sc-row ${m.done ? "is-done" : ""}" data-date="${date}" data-kind="${m.kind}">
-        <button type="button" class="sc-row-hit">
-          <span class="sc-row-when sc-day">${`${+date.slice(8)}日`}</span>
-          <span class="sc-row-text">${text}${m.kind === "prep" ? html`<span class="sc-tag">準備開始</span>` : ""}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
-        </button>
-      </li>`);
-    li.querySelector(".sc-row-hit").addEventListener("click", () => suggSheet(m.s));
+  /** 行事の一行：（年間は日）・題・「準備開始・相手」。押すと提案の紙。済は薄く線。 */
+  function markRow(m, date) {
+    const tag = [m.kind === "prep" ? "準備開始" : "", m.name].filter(Boolean).join("・");
+    const li = node(html`<li class="sc-row ${m.done ? "is-done" : ""}" data-kind="${m.kind}"><button type="button" class="sc-row-hit">${date ? html`<span class="sc-row-when sc-day">${+date.slice(8)}日</span>` : ""}
+      <span class="sc-row-main"><span class="sc-row-text">${sayOf(m.s).text}</span>${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span></button></li>`);
+    li.firstChild.addEventListener("click", () => suggSheet(m.s));
     return li;
+  }
+  /** 月の盤（ほかの暦と同じ KN.calGrid：祝日の色・今日の朱丸）。マスに行事の名札（準備開始は藍・済は灰）。押すとその日を選ぶ。 */
+  function monthGrid(ym, marks, sel) {
+    const sec = node(html`<section class="cal sc-month"><div class="cal-wds"></div><div class="cal-grid"></div></section>`), esc = KN.util.escapeHtml;
+    KN.calGrid.fill(sec, { year: +ym.slice(0, 4), month: +ym.slice(5) - 1, here: sel, pick: (k) => { calYm = k.slice(0, 7); calDay = k; render(); },
+      mark: (k, out) => {
+        const xs = out ? [] : marks.get(k) || [], n2 = xs.length > 2, n3 = xs.length > 3;
+        return { html: xs.map((x, i) => `<i class="cal-name${x.done ? " is-past" : ""}${n2 && i ? " is-o2" : ""}${n3 && i > 1 ? " is-o3" : ""}" style="--cat:var(${x.kind === "prep" ? "--c-ai" : "--c-primary"})"><b>${esc(x.title)}</b></i>`).join("")
+          + (n2 ? `<i class="cal-more" aria-hidden="true" data-a="+${xs.length - 1}" data-b="${n3 ? `+${xs.length - 2}` : ""}"></i>` : ""), label: xs.map((x) => " " + x.title).join("") };
+      } });
+    return sec;
   }
 
   /** あいさつ状：家×年の表（出した・もらった・喪中・寒中・暑中の札。押すと入れる・外す）。年賀状の宛名は CSV で。
@@ -494,33 +485,41 @@
     return sec;
   }
 
-  /** 暦の面（月｜年間）。greet はその他から入る「あいさつ状」の頁（年で送る）。 */
+  /** 予定の面（月間｜年間）。月間は盤と選んだ日の行事、年間は行事のある月だけ（無い月は畳んだ札）。greet はその他の「あいさつ状」（年で送る）。 */
   function calFace(greet) {
-    const U = KN.util, now = U.todayKey().slice(0, 7), ctx = ruleCtx(), y = (calYm = calYm || now).slice(0, 4);
+    const now = KN.util.todayKey(), nowYm = now.slice(0, 7), ctx = ruleCtx(), y = (calYm = calYm || nowYm).slice(0, 4);
     const wrap = node(html`<div class="sc-cal" data-mode="${greet ? "greet" : calMode}"></div>`);
-    const yearNav = () => calNav(`${y}年`, (n) => { calYm = shiftYm(calYm, 12 * n); render(); }, () => { calYm = now; render(); });
+    const go = (ym, mode = calMode) => { calYm = ym; calDay = ""; calMode = mode; render(); };
+    const yearNav = () => calNav(`${y}年`, (n) => go(shiftYm(calYm, 12 * n)), () => go(nowYm));
     if (greet) { wrap.append(yearNav(), greetPart(ctx, +y)); return wrap; }
-    wrap.append(segOf([["month", "月"], ["year", "年間"]], calMode, (id) => { calMode = id; render(); }));
+    wrap.append(segOf([["month", "月間"], ["year", "年間"]], calMode, (id) => { calMode = id; render(); }));
     if (calMode === "year") {
       wrap.append(yearNav());
-      const grid = node(html`<div class="sc-year"></div>`);
+      const none = node(html`<details class="set-more sc-more sc-none-months"><summary>予定のない月</summary><div class="chip-row"></div></details>`);
       for (let m = 1; m <= 12; m++) {
-        const ym = `${y}-${String(m).padStart(2, "0")}`, marks = marksOfMonth(ctx, ym);
-        const card = node(html`<section class="card sc-mon ${ym === now ? "is-now" : ""}" data-ym="${ym}"><button type="button" class="sc-mon-h">${`${m}月`}</button><ul class="sc-rows"></ul></section>`);
-        card.querySelector(".sc-mon-h").addEventListener("click", () => { calYm = ym; calMode = "month"; render(); });
-        const ul = card.querySelector(".sc-rows");
-        for (const [d, list] of marks) list.forEach((m2) => ul.append(markRow(d, m2)));
-        grid.append(card);
+        const ym = `${y}-${String(m).padStart(2, "0")}`, marks = marksOfMonth(ctx, ym), n = [...marks.values()].flat().length;
+        const b = node(n ? html`<section class="sc-part sc-mon ${ym === nowYm ? "is-now" : ""}" data-ym="${ym}"><h2 class="sc-h"><button type="button" class="sc-h-hit sc-mon-h">${m}月</button>
+          <span class="sc-n">${n}件</span></h2><ul class="card sc-rows"></ul></section>` : html`<button type="button" class="chip">${m}月</button>`);
+        (b.querySelector(".sc-mon-h") || b).addEventListener("click", () => go(ym, "month"));
+        if (!n) { none.lastChild.append(b); continue; }
+        for (const [d, list] of marks) list.forEach((x) => b.lastChild.append(markRow(x, d)));
+        wrap.append(b);
       }
-      wrap.append(grid);
+      const k = none.lastChild.childElementCount;
+      if (k) wrap.append(k === 12 ? emptyOf(faceOf("cal")) : none);
       return wrap;
     }
-    wrap.append(calNav(ymText(calYm), (n) => { calYm = shiftYm(calYm, n); render(); }, () => { calYm = now; render(); }));
-    const marks = marksOfMonth(ctx, calYm);
+    wrap.append(calNav(ymText(calYm), (n) => go(shiftYm(calYm, n)), () => go(nowYm)));
+    const marks = marksOfMonth(ctx, calYm), from = calYm === nowYm ? now : "", dates = [...marks.keys()].filter((d) => d >= from);
+    /* 選ぶ日：押した日、なければ（今月は今日から）次の行事の日、準備開始だけの日、今日の順。 */
+    const sel = calDay.slice(0, 7) === calYm ? calDay : dates.find((d) => marks.get(d).some((x) => x.kind === "due")) || dates[0] || from;
+    wrap.append(monthGrid(calYm, marks, sel));
     if (!marks.size) { wrap.append(emptyOf(faceOf("cal"))); return wrap; }
-    const ul = daysList(new Map([...marks].map(([d, list]) => [d, list.map((m) => ({ s: m.s, kind: m.kind, done: m.done, tag: [m.kind === "prep" ? "準備開始" : "", m.s.name].filter(Boolean).join("・") }))])));
-    ul.classList.add("sc-cal-rows");
-    wrap.append(ul);
+    const t = new Date(sel + "T00:00:00Z"), xs = marks.get(sel) || [];
+    const sec = partOf("sc-day-list", `${t.getUTCMonth() + 1}月${t.getUTCDate()}日（${"日月火水木金土"[t.getUTCDay()]}）`), ul = node(html`<ul class="card sc-rows"></ul>`);
+    xs.forEach((m) => ul.append(markRow(m)));
+    sec.append(xs.length ? ul : node(html`<p class="sc-none">予定はありません</p>`));
+    wrap.append(sec);
     return wrap;
   }
 

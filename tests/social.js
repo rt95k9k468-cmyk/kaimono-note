@@ -1088,23 +1088,42 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click("#screen-social .sc-page-h .js-up");
   await page.waitForTimeout(300);
 
-  /* ---------- Phase 5B：暦の面（月・年間） ---------- */
+  /* ---------- 予定の面（月間：ほかの暦と同じ盤と選んだ日の行事・年間：行事のある月だけ） ---------- */
   await page.evaluate(() => KN.screens.social.toFace("cal"));
   await page.waitForTimeout(400);
-  const step = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 3); return d.slice(0, 7) === KN.util.todayKey().slice(0, 7) ? 0 : 1; });
-  if (step) { await page.click("#screen-social .sc-cal-nav .js-next"); await page.waitForTimeout(300); }
-  const cm = await page.evaluate(() => ({ title: document.querySelector("#screen-social .sc-cal-title").textContent.trim(),
-    rows: [...document.querySelectorAll("#screen-social .sc-cal-rows .sc-row-hit")].map((e) => [e.dataset.kind, e.textContent.replace(/\s+/g, "")]) }));
-  t.check("暦の月：今日の誕生日さんの誕生日（当日）と準備開始日が日の順に", cm.rows.some((r) => r[0] === "due" && /^誕生日今日の誕生日さん/.test(r[1]))
-    && cm.rows.some((r) => r[0] === "prep" && /準備開始/.test(r[1])) && /^\d{4}年\d{1,2}月$/.test(cm.title), JSON.stringify(cm));
+  const calNow = () => page.evaluate(() => {
+    const sel = document.querySelector("#screen-social .sc-month .cal-day.is-here");
+    return { title: document.querySelector("#screen-social .sc-cal-title").textContent.trim(), today: KN.util.todayKey(), seg: [...document.querySelectorAll("#screen-social .sc-cal .seg-btn")].map((b) => b.textContent.trim()).join(),
+      sel: sel && sel.dataset.day, todayCell: !!document.querySelector("#screen-social .sc-month .cal-day.is-today"), chips: sel ? [...sel.querySelectorAll(".cal-name")].map((e) => e.textContent.trim()) : [],
+      head: document.querySelector("#screen-social .sc-day-list .sc-h")?.textContent.trim(),
+      rows: [...document.querySelectorAll("#screen-social .sc-day-list .sc-row")].map((e) => [e.dataset.kind, e.textContent.replace(/\s+/g, "")]) };
+  });
+  const cm = await calNow();
+  const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8)}日`;
+  t.check("予定の月間：今月の盤（今日の朱丸）で、次の行事の日（今日の誕生日）を選び、下にその日の行事。札は月間｜年間",
+    cm.seg === "月間,年間" && cm.todayCell && cm.sel === cm.today && cm.chips.some((x) => /^誕生日/.test(x)) && (cm.head || "").startsWith(md(cm.today))
+    && cm.rows.some((r) => r[0] === "due" && /^誕生日今日の誕生日さん/.test(r[1])), JSON.stringify(cm));
+  const d10 = await page.evaluate(() => KN.social.addDays(KN.util.todayKey(), 10));
+  if (d10.slice(0, 7) !== cm.today.slice(0, 7)) { await page.click("#screen-social .sc-cal-nav .js-next"); await page.waitForTimeout(300); }
+  await page.click(`#screen-social .sc-month .cal-day[data-day="${d10}"]:not(.is-out)`);
+  await page.waitForTimeout(300);
+  const cm2 = await calNow();
+  t.check("予定の月間：日を押すとその日を選び（輪）、下がその日の行事に", cm2.sel === d10 && (cm2.head || "").startsWith(md(d10))
+    && cm2.rows.some((r) => /^誕生日十日後の誕生日さん/.test(r[1])), JSON.stringify(cm2));
+  await page.click("#screen-social .sc-cal-nav .js-now");
   await page.click('#screen-social .sc-cal .seg-btn[data-id="year"]');
   await page.waitForTimeout(300);
-  const yr = await page.evaluate(() => ({ n: document.querySelectorAll("#screen-social .sc-year .sc-mon").length,
-    hit: [...document.querySelectorAll("#screen-social .sc-year .sc-row")].some((r) => /十日後の誕生日さん/.test(r.textContent)) }));
-  t.check("暦の年間：12か月の札に行事が入る", yr.n === 12 && yr.hit, JSON.stringify(yr));
-  await page.click("#screen-social .sc-year .sc-mon:nth-child(3) .sc-mon-h");
+  const yr = await page.evaluate(() => ({ secs: [...document.querySelectorAll("#screen-social .sc-mon")].map((e) => [e.dataset.ym, e.querySelector(".sc-n").textContent, e.querySelectorAll(".sc-row").length]),
+    none: document.querySelectorAll("#screen-social .sc-none-months .chip").length, cards: document.querySelectorAll("#screen-social .sc-mon.card").length,
+    prep: [...document.querySelectorAll('#screen-social .sc-mon .sc-row[data-kind="prep"] .sc-tag')].some((e) => /^準備開始/.test(e.textContent)),
+    hit: [...document.querySelectorAll("#screen-social .sc-mon .sc-row")].some((r) => /今日の誕生日さん/.test(r.textContent)) }));
+  t.check("予定の年間：行事のある月だけ段に（件数つき）、無い月は畳んだ札。今日の誕生日・準備開始の行が入る",
+    yr.secs.length + yr.none === 12 && yr.secs.every((x) => x[1] === `${x[2]}件` && x[2] > 0) && !yr.cards && yr.prep && yr.hit, JSON.stringify(yr));
+  const ym1 = yr.secs[0][0];
+  await page.click("#screen-social .sc-mon .sc-mon-h");
   await page.waitForTimeout(300);
-  t.check("年間の月の見出しを押すとその月の月ビュー", await page.evaluate(() => /3月$/.test(document.querySelector("#screen-social .sc-cal-title").textContent.trim())));
+  t.check("年間の月の見出しを押すとその月の月間", await page.evaluate((m) => document.querySelector("#screen-social .sc-cal-title").textContent.trim() === `${+m.slice(0, 4)}年${+m.slice(5)}月`
+    && !!document.querySelector("#screen-social .sc-month"), ym1));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 5B：daily との連携（今日の札・週と月の重ね・オフ） ---------- */
