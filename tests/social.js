@@ -2012,18 +2012,17 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { page: document.documentElement.scrollWidth > W + 1 || root.getBoundingClientRect().width < 1, bad: bad.slice(0, 3).map((e) => e.className || e.tagName) };
   });
   const wide = [];
+  let readW = [];
   for (const [w, hgt] of [[390, 844], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: hgt });
     for (const f of await page.evaluate(() => KN.screens.social.FACES.map((x) => x.id))) {
       await page.evaluate((id) => KN.screens.social.toFace(id), f);
       await page.waitForTimeout(120);
+      if (w > 1000 && f === "home") readW = await page.evaluate(() => [...document.querySelectorAll("#screen-social :is(.sc-nav .seg, .sc-part > .card, .sc-act)")].map((e) => Math.round(e.getBoundingClientRect().width)));
       if (f === "cal") { await page.click('#screen-social .sc-cal .seg-btn[data-id="year"]'); await page.waitForTimeout(100); const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, "year", o]); await page.click('#screen-social .sc-cal .seg-btn[data-id="month"]'); }
       const o = await overflow(); if (o.page || o.bad.length) wide.push([w, f, o]);
     }
   }
-  await page.evaluate(() => KN.screens.social.toFace("home"));
-  await page.waitForTimeout(120);
-  const readW = await page.evaluate(() => [...document.querySelectorAll("#screen-social :is(.sc-nav .seg, .sc-part > .card, .sc-act)")].map((e) => Math.round(e.getBoundingClientRect().width)));
   t.check("見た目：PCは札も中身も読む幅（760px）まで", readW.length > 1 && Math.max(...readW) <= 760, JSON.stringify(readW));
   await page.setViewportSize({ width: 390, height: 844 });
   t.check("見た目：スマホ縦とPCで、4つの面・その他の頁ぜんぶ・暦の年間が横にあふれない", wide.length === 0, JSON.stringify(wide).slice(0, 600));
