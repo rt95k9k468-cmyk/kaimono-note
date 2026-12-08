@@ -709,7 +709,9 @@
 
   /** 家族年表：今年から n 年（既定10）の、わが家（自分・配偶者のいる家と、子）の年齢・学年・節目と、全員の年忌。
       年齢は年末の満年齢。学年はその年度（4/2）のもの。節目：入園（年少）・入学・成人・七五三・長寿の祝い。 */
-  function timeline(people, today, n) {
+  /** basis(p, "shichigosan"|"longevity") は満か数えか（画面がならわしを引いて渡す）。無ければ、七五三は人の欄、長寿は満。 */
+  function timeline(people, today, n, basis) {
+    const bsOf = basis || ((p, k) => (k === "shichigosan" && p.childInfo && p.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man"));
     const live = (people || []).filter((p) => p && !p.deletedAt);
     const homeIds = new Set(live.filter((p) => hasRole(p, "self") || hasRole(p, "spouse")).map((p) => p.householdId).filter(Boolean));
     const fam = live.filter((p) => !p.deathDate && (hasRole(p, "self") || hasRole(p, "spouse") || hasRole(p, "child") || homeIds.has(p.householdId)));
@@ -722,12 +724,11 @@
         const age = ageOn(p.birthDate, keyOf(y, 12, 31));
         if (age == null) continue;
         const school = schoolText(p, keyOf(y, 4, 2)), was = schoolText(p, keyOf(y - 1, 4, 2));
-        const basis = p.childInfo && p.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
         const marks = [];
         if (STAGE[school] && school !== was) marks.push(STAGE[school]);
         if (age === 18) marks.push("成人");
-        shichigosan(p.birthDate, p.sex, basis).filter((x) => x.year === y).forEach((x) => marks.push(`七五三（${x.age}歳）`));
-        longevity(p.birthDate, basis).filter((x) => x.year === y).forEach((x) => marks.push(x.name));
+        shichigosan(p.birthDate, p.sex, bsOf(p, "shichigosan")).filter((x) => x.year === y).forEach((x) => marks.push(`七五三（${x.age}歳）`));
+        longevity(p.birthDate, bsOf(p, "longevity")).filter((x) => x.year === y).forEach((x) => marks.push(x.name));
         rows.push({ person: p, age, school, marks });
       }
       const memorial = [];

@@ -371,7 +371,13 @@
 
   /** 家族年表：今年から10年。年ごとに、わが家の一人ずつの年齢（年末）・学年・節目と、年忌。 */
   function chartPart() {
-    const V = KN.social, list = V.timeline(L().list("people"), KN.util.todayKey(), 10);
+    const V = KN.social, X = ruleCtx(), cardOf = (id) => KN.socialSeed.cards.find((c) => c.id === id);
+    /* 満か数えか：人の欄（七五三）→ ならわし（その人の家 → 全体）。エンジンの basisOf と同じ。 */
+    const basis = (p, k) => {
+      const own = k === "shichigosan" && p.childInfo && p.childInfo.shichigosanBasis;
+      return own === "kazoe" || own === "man" ? own : /数え/.test(R().ruleFor(X, cardOf(k === "longevity" ? "age.choju" : "age.shichigosan"), p.householdId)) ? "kazoe" : "man";
+    };
+    const list = V.timeline(L().list("people"), KN.util.todayKey(), 10, basis);
     if (!list.some((x) => x.rows.length || x.memorial.length)) return emptyOf({ empty: "家族の記録はありません" });
     const sec = node(html`<section class="sc-part sc-chart" aria-label="家族年表"></section>`);
     for (const x of list) {

@@ -1584,6 +1584,34 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("定番：入れるで今年の予定に、しないで今年だけ外れる（義務にしない＝やることは作らない）。件数は札に",
     z_sp.n === 2 && /定番/.test(z_sp.chip) && z_sd.left === 0 && z_sd.meets === 2 && z_sd.off === 1 && z_sd.trips === 2, JSON.stringify({ z_sp, z_sd }));
 
+  /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
+  const lg7 = await page.evaluate(() => {
+    const R = KN.socialRules, V = KN.social;
+    const people = [{ id: "s", displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: "hw" },
+      { id: "p", displayName: "試験の還暦", birthDate: "1966-04-20", householdId: "hj" }, { id: "d", displayName: "試験の故人", deathDate: "2025-03-10", householdId: "hj" }];
+    const own = [{ id: "t", displayName: "試験の還暦", roles: ["self"], birthDate: "1966-04-20" }, people[2]];
+    const H = (c) => [{ id: "hw", name: "わが家", region: "九州", owner: "both", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関東", owner: "both", customs: c, flags: {} }];
+    const ctx = (c) => ({ people, households: H(c), gifts: [], customs: [], suggestions: [], settings: { region: "九州" } });
+    const pick = (c, id) => R.occurrences(ctx(c), "2025-01-01").filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate} ${x.label || ""}`).join(",");
+    const tl = (b) => V.timeline(own, "2025-01-01", 3, b).map((r) => `${r.year}:${r.rows.map((x) => x.marks.join("/")).join()}|${r.memorial.map((m) => m.label).join()}`).join(" ");
+    return { man: pick([], "age.choju"), kazoe: pick([{ key: "長寿祝い", value: "数え" }], "age.choju"), tlMan: tl(), tlKazoe: tl(() => "kazoe") };
+  });
+  t.check("長寿：還暦は満なら 2026-04-20（365日前から）、ならわし「長寿祝い：数え」なら 2025-04-20",
+    /^2025-04-20→2026-04-20 還暦（満60）/.test(lg7.man) && /^2024-04-20→2025-04-20 還暦（数え60）/.test(lg7.kazoe), JSON.stringify(lg7));
+  t.check("年表：長寿の年と年忌の年が並ぶ（満は 2026、数えを渡すと 2025。一周忌 2026・三回忌 2027）",
+    lg7.tlMan === "2025:| 2026:還暦|一周忌 2027:|3回忌" && lg7.tlKazoe === "2025:還暦| 2026:|一周忌 2027:|3回忌", JSON.stringify(lg7));
+  await page.evaluate(() => {
+    const L = KN.store.social, h = L.add("households", { name: "試験の数えの家", region: "関東", owner: "both", customs: [{ scope: "household", key: "長寿祝い", value: "数え" }] });
+    L.add("people", { displayName: "試験の数え人", roles: ["self"], birthDate: `${+KN.util.todayKey().slice(0, 4) - 59}-04-20`, householdId: h.id });
+    KN.screens.social.toFace("cal");
+  });
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('年表')");
+  await page.waitForTimeout(300);
+  const ch7 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-chart .sc-week")].flatMap((w) => [...w.querySelectorAll(".sc-row")]
+    .filter((r) => /試験の数え人/.test(r.textContent) && /還暦/.test(r.textContent)).map(() => w.dataset.year)).join());
+  t.check("年表の画面：家のならわし「長寿祝い：数え」を見て、満より1年早い今年に還暦が出る", ch7 === String(new Date().getFullYear()), ch7);
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
