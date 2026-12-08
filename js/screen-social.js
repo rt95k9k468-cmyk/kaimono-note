@@ -747,12 +747,13 @@
     const list = wrap.querySelector(".js-list");
     const groups = groupsOf(P);
     const lenses = [{ id: "houses", label: "家ごと" }, ...(ctx.G.self ? [{ id: "tree", label: "家系図" }] : []),
-      ...groups.map(([g, n]) => ({ id: "g:" + g, label: g, count: n }))];
+      ...groups.map(([g, n]) => ({ id: "g:" + g, label: g, count: n })), { id: "events", label: "出来事" }];
     if (!lenses.some((x) => x.id === lens)) lens = "houses";
     const lensHost = wrap.querySelector(".js-lens");
     lensHost.hidden = lenses.length < 2;
     const byLens = () => {
       if (lens === "tree") return [treePart(ctx)];
+      if (lens === "events") return KN.socialTies.eventParts();
       if (lens.startsWith("g:")) {
         const g = lens.slice(2);
         return [plainPart(g, rowsOf(P.filter((p) => (p.groups || []).includes(g)).sort(byFamily), ctx))];
@@ -1606,5 +1607,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, multiChips, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec };
 })();

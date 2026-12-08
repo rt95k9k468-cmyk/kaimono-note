@@ -373,7 +373,7 @@ const { open, checker } = require("./lib");
     L.add("people", { displayName: "試験の友", groups: ["園"] }); });
   await page.waitForTimeout(400);
   const lensChips = await page.$$eval("#screen-social .sc-lens .chip", (bs) => bs.map((b) => b.textContent.replace(/\s+/g, "")));
-  t.check("見方の札：家ごと・家系図・グループ（人数の多い順）", lensChips.join("|") === "家ごと|家系図|園2|恩師1", lensChips.join("|"));
+  t.check("見方の札：家ごと・家系図・グループ（人数の多い順）・出来事", lensChips.join("|") === "家ごと|家系図|園2|恩師1|出来事", lensChips.join("|"));
   await page.click('#screen-social .sc-lens .chip[data-id="g:園"]');
   await page.waitForTimeout(300);
   const inGroup = await page.$$eval("#screen-social .sc-part .sc-row-text", (es) => es.map((e) => e.textContent.trim()));
@@ -1418,6 +1418,42 @@ const { open, checker } = require("./lib");
     until: KN.store.social.list("people").find((p) => p.displayName === "架空の先生").circles[0].until, change: !!document.querySelector("#screen-social .sc-circle .js-class-change") }));
   t.check("クラス替え：先生が「前のクラス」へ（畳み）。友だち・保護者はそのまま。先生がいなければ押せない",
     cj.rows.join() === "friend,guardian" && cj.past.length === 1 && /架空の先生/.test(cj.past[0]) && /^\d{4}-\d{2}-\d{2}$/.test(cj.until) && !cj.change, JSON.stringify(cj));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* ---------- Phase 7 区切り1：出来事（訃報で命日・年忌・その家の喪中） ---------- */
+  const y7 = await page.evaluate(() => {
+    const L = KN.store.social, h = L.add("households", { name: "架空の実家", region: "関東", owner: "both" });
+    L.add("people", { displayName: "架空の祖父", birthDate: "1950-05-05", householdId: h.id, roles: [] });
+    return +KN.util.todayKey().slice(0, 4);
+  });
+  await page.evaluate(() => KN.screens.social.toFace("people"));
+  await page.waitForTimeout(400);
+  await page.click('#screen-social .sc-lens .chip[data-id="events"]');
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-events .js-add-event");
+  await page.waitForTimeout(350);
+  await page.click('.sc-event-form .js-kind .chip[data-id="death"]');
+  await page.fill(".sc-event-form .js-date", `${y7}/1/2`);
+  await page.click('.sc-event-form .js-who .chip:has-text("架空の祖父")');
+  const mournOn = await page.evaluate(() => { const f = document.querySelector(".sc-event-form .js-mourn-f"); return !f.hidden && !!f.querySelector('.chip[data-id="yes"][aria-pressed="true"], .chip[data-id="yes"].is-active'); });
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(450);
+  const ev = await page.evaluate((y) => {
+    const L = KN.store.social, p = L.list("people").find((x) => x.displayName === "架空の祖父"), h = L.list("households").find((x) => x.name === "架空の実家");
+    const tl = KN.social.timeline(L.list("people"), KN.util.todayKey(), 10).flatMap((x) => x.memorial.filter((m) => m.person.id === p.id).map((m) => m.label + m.date.slice(0, 4)));
+    return { events: L.list("events").map((e) => e.kind + e.date + e.personIds.length), death: p.deathDate, mourning: (h.greetings || []).some((g) => g.year === y && g.mourning),
+      tl: tl.join(), rows: [...document.querySelectorAll("#screen-social .sc-events .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")) };
+  }, y7);
+  t.check("出来事：喪中の札は「その家を喪中に」が既定。訃報を記録すると命日が入り、その家のその年が喪中、年表に年忌が並ぶ。一覧に出る",
+    mournOn && ev.events.join() === `death${y7}-01-021` && ev.death === `${y7}-01-02` && ev.mourning
+    && ev.tl.startsWith(`一周忌${y7 + 1},3回忌${y7 + 2},7回忌${y7 + 6}`) && ev.rows.length === 1 && /架空の祖父訃報/.test(ev.rows[0]), JSON.stringify(ev));
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const ev2 = await page.evaluate((y) => {
+    const L = KN.store.social, p = L.list("people").find((x) => x.displayName === "架空の祖父"), h = L.list("households").find((x) => x.name === "架空の実家");
+    return { n: L.list("events").length, death: p.deathDate || null, mourning: (h.greetings || []).some((g) => g.year === y && g.mourning) };
+  }, y7);
+  t.check("出来事の「元に戻す」：記録・命日・喪中がみな戻る", ev2.n === 0 && ev2.death === null && !ev2.mourning, JSON.stringify(ev2));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
