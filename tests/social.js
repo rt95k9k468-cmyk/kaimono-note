@@ -1774,6 +1774,41 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.keyboard.press("Escape");
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 8 区切り3：付録C のサンプルをそのまま画面へ（貼る→差分→反映→元に戻す） ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey();
+    KN.store.reset();
+    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id });
+    const s2 = L.add("suggestions", { title: "試験の手配", source: "ai", startDate: today, dueDate: A.realDay("2099-01-10"), owner: "self", occurrenceKey: "ai|old|n1", status: "open" });
+    const s3 = L.add("suggestions", { title: "試験の連絡", source: "ai", startDate: today, dueDate: A.realDay("2099-01-12"), owner: "self", occurrenceKey: "ai|old|n2", status: "open" });
+    L.add("ai", { purpose: "today", brief: "x", level: 2, names: {},
+      ids: { "T-0002": { key: s2.occurrenceKey, recId: s2.id, source: "ai" }, "T-0003": { key: s3.occurrenceKey, recId: s3.id, source: "ai" } } });
+    KN.app.showScreen("social"); KN.screens.social.toFace("ai");
+  });
+  await page.click(`${AI} .js-tab .chip[data-id="paste"]`);
+  await page.fill(`${AI} .js-in`, SAMPLE);
+  await page.click(`${AI} .js-read`);
+  const apS = await page.evaluate(() => ({
+    sum: document.querySelector("#screen-social .sc-ai-sum").textContent,
+    rows: [...document.querySelectorAll("#screen-social .sc-ai-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()),
+    picks: [...document.querySelectorAll("#screen-social .sc-ai-who")].map((x) => x.textContent), go: document.querySelector("#screen-social .js-go").textContent,
+    wide: [...document.querySelectorAll("#screen-social .sc-ai-row")].some((r) => r.scrollWidth > r.clientWidth + 1) }));
+  t.check("付録C を画面へ：追加3・変更1・完了1・要確認2・受信箱1、日付は曜日つき、家と相手は選ばせる、区切りの外は出ない",
+    apS.sum === "追加3・変更1・完了1・要確認2・受信箱1" && apS.rows.length === 8 && apS.picks.join() === "テスト実家,山田さん" && apS.go === "反映（8件）"
+    && apS.rows.some((r) => r.includes("2026-12-24（木）")) && !apS.rows.some((r) => r.includes("続きは不要")) && !apS.wide, JSON.stringify(apS));
+  await page.click(`${AI} .js-go`);
+  await page.waitForTimeout(300);
+  const apD = await page.evaluate(() => { const L = KN.store.social; return { inbox: L.list("inbox").map((x) => x.text), gifts: L.list("gifts").length, holds: L.list("holds").length,
+    due: L.list("suggestions").find((x) => x.title === "試験の手配").dueDate, done: L.list("suggestions").find((x) => x.title === "試験の連絡").status }; });
+  t.check("付録C を反映：変更・完了・保留が入り、名前を決めない行と要確認と壊れた行は受信箱へ（5件）",
+    apD.holds === 1 && apD.gifts === 0 && apD.due === "2026-12-15" && apD.done === "done" && apD.inbox.length === 5 && apD.inbox.some((x) => /区切りのない壊れた行/.test(x)), JSON.stringify(apD));
+  await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai").slice(-1)[0].id));
+  const apU = await page.evaluate(() => { const L = KN.store.social; return { inbox: L.list("inbox").length, holds: L.list("holds").length,
+    due: L.list("suggestions").find((x) => x.title === "試験の手配").dueDate, done: L.list("suggestions").find((x) => x.title === "試験の連絡").status }; });
+  t.check("付録C を元に戻す：受信箱・保留・期限・完了が全部もとへ", apU.inbox === 0 && apU.holds === 0 && apU.due === "2099-01-10" && apU.done === "open", JSON.stringify(apU));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

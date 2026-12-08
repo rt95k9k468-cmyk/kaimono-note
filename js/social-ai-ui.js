@@ -152,7 +152,7 @@
       for (const it of p.items) {
         const li = node(html`
           <li class="sc-row sc-ai-row" data-id="${it.id}">
-            <div class="sc-ai-main"><span class="sc-row-text">${it.label}${it.show.length ? html`<span class="sc-tag">${it.show.join("・")}</span>` : ""}</span>
+            <div class="sc-ai-main"><span class="sc-row-text">${it.label}${it.show.length ? html`<span class="sc-tag">${it.show.map((x, i) => html`${i ? "・" : ""}<span class="${x.includes("→") ? "" : "sc-ai-bit"}">${x}</span>`)}</span>` : ""}</span>
               ${it.warn.length ? html`<span class="sc-ai-warn">${it.warn.join("・")}</span>` : ""}
               <div class="sc-ai-picks"></div></div>
           </li>
