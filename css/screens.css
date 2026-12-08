@@ -7564,6 +7564,21 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-next { flex-direction: column; }
 .sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
 #screen-social .sc-now .sc-more { margin-top: var(--sp-2); }
+/* 暦の面（Phase 5B）：月の送り・月の一覧・年間の十二枚（電話は一列、840px から三列）。 */
+#screen-social .sc-cal-modes { margin-top: var(--sp-3); }
+#screen-social .sc-cal-nav { display: flex; align-items: center; justify-content: space-between; margin: var(--sp-3) var(--sp-4) 0; }
+#screen-social .sc-cal-nav .icon-btn { width: 44px; height: 44px; }
+#screen-social .sc-cal-title { min-height: 44px; padding: 0 var(--sp-3); border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-md); font-weight: var(--fw-bold); cursor: pointer; }
+#screen-social .sc-cal-rows { margin: var(--sp-3) var(--sp-4) 0; }
+#screen-social .sc-year { display: grid; grid-template-columns: 1fr; gap: var(--sp-3); margin: var(--sp-3) var(--sp-4) 0; }
+#screen-social .sc-mon { padding: var(--sp-2) var(--sp-3); }
+#screen-social .sc-mon.is-now { border-color: var(--c-primary); }
+#screen-social .sc-mon-h { display: block; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: var(--fw-bold); text-align: start; cursor: pointer; }
+#screen-social .sc-mon .sc-rows { padding: 0; }
+#screen-social .sc-mon .sc-day { min-width: 3em; }
+@media (min-width: 840px) {
+  #screen-social .sc-year { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 /* ホーム（Phase 5B）：4週間の見通しの週の見出し・日の列・済んだ行。 */
 #screen-social .sc-wk-h { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sub); font-weight: var(--fw-bold); color: var(--c-text-3); }
 #screen-social .sc-day { min-width: 5.5em; }

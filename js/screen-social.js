@@ -281,6 +281,65 @@
     return h;
   }
 
+  /* ---------------- 暦の面（PLAN.md §2.5。見方と月は記録ではない：読み直すと今月の月ビュー） ----------------
+     月ごとに「その月の頭を今日」にして提案を引く（窓の外の月も出る）。印は行事の日と準備開始日。 */
+  let calMode = "month", calYm = "";
+  const shiftYm = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
+  const ymText = (ym) => `${+ym.slice(0, 4)}年${+ym.slice(5)}月`;
+  const marksOfMonth = (ctx, ym) => KN.socialView.monthMarks(R().suggestionsOf(ctx, `${ym}-01`, { all: true }), ym);
+
+  /** 月・年の送り：‹ 題 ›（年間は年ごと）。題を押すと今へ戻る。 */
+  function calNav(label, onStep, onNow) {
+    const nav = node(html`<div class="sc-cal-nav"><button type="button" class="icon-btn js-prev" aria-label="前">${icon("chevron-left")}</button><button type="button" class="sc-cal-title js-now">${label}</button><button type="button" class="icon-btn js-next" aria-label="次">${icon("chevron")}</button></div>`);
+    nav.querySelector(".js-prev").addEventListener("click", () => onStep(-1));
+    nav.querySelector(".js-next").addEventListener("click", () => onStep(1));
+    nav.querySelector(".js-now").addEventListener("click", onNow);
+    return nav;
+  }
+  /** 印の一行：日・題（相手・理由）・準備開始の添え字。押すと提案の紙。 */
+  function markRow(date, m, withDay) {
+    const { text, tag } = sayOf(m.s);
+    const li = node(html`
+      <li class="sc-row ${m.done ? "is-done" : ""}" data-date="${date}" data-kind="${m.kind}">
+        <button type="button" class="sc-row-hit">
+          <span class="sc-row-when sc-day">${withDay ? KN.util.formatDay(date) : `${+date.slice(8)}日`}</span>
+          <span class="sc-row-text">${text}${m.kind === "prep" ? html`<span class="sc-tag">準備開始</span>` : ""}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
+        </button>
+      </li>`);
+    li.querySelector(".sc-row-hit").addEventListener("click", () => suggSheet(m.s));
+    return li;
+  }
+
+  function calFace() {
+    const U = KN.util, now = U.todayKey().slice(0, 7), ctx = ruleCtx();
+    if (!calYm) calYm = now;
+    const wrap = node(html`<div class="sc-cal" data-mode="${calMode}"><div class="sc-cal-modes"></div></div>`);
+    KN.ui.chipRow(wrap.querySelector(".sc-cal-modes"), [{ id: "month", label: "月" }, { id: "year", label: "年間" }], {
+      activeId: calMode, onPick: (id) => { calMode = id; render(); } });
+    if (calMode === "year") {
+      const y = calYm.slice(0, 4);
+      wrap.append(calNav(`${y}年`, (n) => { calYm = shiftYm(calYm, 12 * n); render(); }, () => { calYm = now; render(); }));
+      const grid = node(html`<div class="sc-year"></div>`);
+      for (let m = 1; m <= 12; m++) {
+        const ym = `${y}-${String(m).padStart(2, "0")}`, marks = marksOfMonth(ctx, ym);
+        const card = node(html`<section class="card sc-mon ${ym === now ? "is-now" : ""}" data-ym="${ym}"><button type="button" class="sc-mon-h">${`${m}月`}</button><ul class="sc-rows"></ul></section>`);
+        card.querySelector(".sc-mon-h").addEventListener("click", () => { calYm = ym; calMode = "month"; render(); });
+        const ul = card.querySelector(".sc-rows");
+        for (const [d, list] of marks) list.forEach((m2) => ul.append(markRow(d, m2, false)));
+        grid.append(card);
+      }
+      wrap.append(grid);
+      return wrap;
+    }
+    wrap.append(calNav(ymText(calYm), (n) => { calYm = shiftYm(calYm, n); render(); }, () => { calYm = now; render(); }));
+    const marks = marksOfMonth(ctx, calYm);
+    if (!marks.size) { wrap.append(emptyOf(faceOf("cal"))); return wrap; }
+    const ul = node(html`<ul class="card sc-rows sc-cal-rows"></ul>`);
+    for (const [d, list] of marks) list.forEach((m) => ul.append(markRow(d, m, true)));
+    wrap.append(ul);
+    return wrap;
+  }
+
   /* ---------------- 知識の面（PLAN.md §2.9） ---------------- */
 
   /** 知識カードの一覧：分類ごとに、題・時期・何日前から。全体で使わないものは印つき。 */
@@ -1444,7 +1503,7 @@
     paintNav();
     const f = faceOf(face);
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
-    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "know" ? knowFace() : null;
+    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : null;
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
   }

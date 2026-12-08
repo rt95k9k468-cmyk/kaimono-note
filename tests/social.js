@@ -1054,6 +1054,25 @@ const { open, checker } = require("./lib");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 
+  /* ---------- Phase 5B：暦の面（月・年間） ---------- */
+  await page.evaluate(() => KN.screens.social.toFace("cal"));
+  await page.waitForTimeout(400);
+  const step = await page.evaluate(() => { const d = KN.social.addDays(KN.util.todayKey(), 3); return d.slice(0, 7) === KN.util.todayKey().slice(0, 7) ? 0 : 1; });
+  if (step) { await page.click("#screen-social .sc-cal-nav .js-next"); await page.waitForTimeout(300); }
+  const cm = await page.evaluate(() => ({ title: document.querySelector("#screen-social .sc-cal-title").textContent.trim(),
+    rows: [...document.querySelectorAll("#screen-social .sc-cal-rows .sc-row")].map((e) => [e.dataset.kind, e.querySelector(".sc-row-text").textContent.trim()]) }));
+  t.check("暦の月：今日の誕生日さんの誕生日（当日）と準備開始日が日の順に", cm.rows.some((r) => r[0] === "due" && /^誕生日今日の誕生日さん/.test(r[1]))
+    && cm.rows.some((r) => r[0] === "prep" && /準備開始/.test(r[1])) && /^\d{4}年\d{1,2}月$/.test(cm.title), JSON.stringify(cm));
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('年間')");
+  await page.waitForTimeout(300);
+  const yr = await page.evaluate(() => ({ n: document.querySelectorAll("#screen-social .sc-year .sc-mon").length,
+    hit: [...document.querySelectorAll("#screen-social .sc-year .sc-row")].some((r) => /十日後の誕生日さん/.test(r.textContent)) }));
+  t.check("暦の年間：12か月の札に行事が入る", yr.n === 12 && yr.hit, JSON.stringify(yr));
+  await page.click("#screen-social .sc-year .sc-mon:nth-child(3) .sc-mon-h");
+  await page.waitForTimeout(300);
+  t.check("年間の月の見出しを押すとその月の月ビュー", await page.evaluate(() => /3月$/.test(document.querySelector("#screen-social .sc-cal-title").textContent.trim())));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
