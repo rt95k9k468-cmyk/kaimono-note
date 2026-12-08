@@ -1201,6 +1201,44 @@ const { open, checker } = require("./lib");
     kb.birth && !kb.plan && /^架空の子2歳/.test(kc.card) && /次：/.test(kc.card) && kc.plan.some((x) => x[0] === "prep" && /準備/.test(x[1]))
     && kc.plan.some((x) => x[0] === "mark" && /七五三/.test(x[1])) && kc.far.some((x) => /小学入学/.test(x)) && kc.far.some((x) => /成人/.test(x)),
     JSON.stringify(kc).slice(0, 900));
+  /* ---------- Phase 6：ことばの記録（日付順・語彙数の推移） ---------- */
+  const vo = await page.evaluate(() => {
+    const W = (date, kind, text) => ({ id: date + text, childId: "c", date, kind, text });
+    const list = [W("2026-01-05", "firstWord", "まんま"), W("2026-01-20", "word", "ママ"), W("2026-03-02", "word", "まま"),
+      W("2026-03-09", "word", "わんわん"), W("2026-03-10", "twoWord", "ママきて"), W("2026-02-01", "book", "架空の絵本")];
+    return { v: KN.socialKids.vocab(list, "2026-04-10"), order: KN.socialKids.wordsOf([...list, { ...W("2026-02-02", "word", "よそ"), childId: "d" }], "c").map((w) => w.date) };
+  });
+  t.check("語彙の推移：はじめて・ことばだけを数え、カナとかなは同じ字。最初の月から今月まで",
+    JSON.stringify(vo.v) === JSON.stringify([{ ym: "2026-01", n: 2, added: 2 }, { ym: "2026-02", n: 2, added: 0 }, { ym: "2026-03", n: 3, added: 1 }, { ym: "2026-04", n: 3, added: 0 }])
+    && vo.order.join() === "2026-03-10,2026-03-09,2026-03-02,2026-02-01,2026-01-20,2026-01-05", JSON.stringify(vo));
+  await page.evaluate(() => {
+    const L = KN.store.social, k = L.list("people")[0];
+    L.add("words", { childId: k.id, date: "2025-11-03", kind: "firstWord", text: "まんま" });
+    KN.screens.social.toFace("home"); KN.screens.social.toFace("kids");
+  });
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-words .js-add-word");
+  await page.waitForTimeout(300);
+  await page.fill(".sc-word .js-text", "わんわん");
+  await page.fill(".sc-word .js-date", "2026-02-14");
+  await page.click(".sc-word .chip:has-text('ことば')");
+  await page.click(".js-ok:visible");
+  await page.waitForTimeout(400);
+  const wd = await page.evaluate(() => ({
+    rec: KN.store.social.list("words").map((w) => [w.date, w.kind, w.text]),
+    rows: [...document.querySelectorAll("#screen-social .sc-word-rows .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")),
+    n: (document.querySelector("#screen-social .sc-words .sc-n") || {}).textContent,
+    bars: document.querySelectorAll("#screen-social .sc-vocab .sc-row").length,
+  }));
+  t.check("ことばを足すと棚 words に入り、日の新しい順に並び、語彙の数と月ごとの棒が出る",
+    wd.rec.length === 2 && wd.rec.some((x) => x.join() === "2026-02-14,word,わんわん") && /わんわん/.test(wd.rows[0]) && /まんま/.test(wd.rows[1])
+    && wd.n === "語彙 2" && wd.bars >= 2, JSON.stringify(wd));
+  await page.click("#screen-social .sc-word-rows .sc-row:has-text('わんわん') .sc-row-hit");
+  await page.waitForTimeout(300);
+  await page.click(".js-del:visible");
+  await page.waitForTimeout(400);
+  const wx = await page.evaluate(() => ({ live: KN.store.social.list("words").length, all: KN.store.social.list("words", { all: true }).length }));
+  t.check("ことばを消すのは印だけ", wx.live === 1 && wx.all === 2, JSON.stringify(wx));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));

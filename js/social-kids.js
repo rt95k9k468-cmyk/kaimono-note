@@ -79,6 +79,47 @@
   /** 次の節目（誕生日を除く。初誕生は入る）。無ければ null。 */
   const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
 
+  /* ---------------- ことばの記録（棚 words。PLAN.md §4 WordLog） ---------------- */
+
+  const WORD_KINDS = [
+    { id: "firstWord", label: "はじめて" }, { id: "word", label: "ことば" }, { id: "twoWord", label: "二語文" },
+    { id: "mistake", label: "言い間違い" }, { id: "book", label: "絵本" }, { id: "other", label: "ほか" },
+  ];
+  const kindLabel = (id) => (WORD_KINDS.find((k) => k.id === id) || WORD_KINDS[WORD_KINDS.length - 1]).label;
+  /* 語彙に数える種類（はじめて・ことば）。同じ字は一つ（ひらがな・カタカナ・全角半角の違いは同じに読む）。 */
+  const VOCAB = ["firstWord", "word"];
+  const norm = (t) => String(t || "").normalize("NFKC").trim().replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+  /** その子のことば。日の新しい順（同じ日は作った順の新しい順）。 */
+  function wordsOf(list, childId) {
+    return (list || []).filter((w) => w && !w.deletedAt && w.childId === childId && ok(w.date))
+      .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+  }
+
+  /** 語彙数の推移：最初の記録の月から today の月まで、月ごとの { ym, n（その月末までの語彙の数）, added（その月に増えた数） }。 */
+  function vocab(list, today) {
+    const first = new Map();
+    for (const w of [...(list || [])].sort((a, b) => a.date.localeCompare(b.date))) {
+      if (!VOCAB.includes(w.kind)) continue;
+      const k = norm(w.text);
+      if (k && !first.has(k)) first.set(k, w.date.slice(0, 7));
+    }
+    if (!first.size) return [];
+    const added = new Map();
+    for (const ym of first.values()) added.set(ym, (added.get(ym) || 0) + 1);
+    const out = [], end = String(today || "").slice(0, 7);
+    let ym = [...added.keys()].sort()[0], n = 0;
+    while (ym <= end || (out.length === 0 && ym)) {
+      const a = added.get(ym) || 0;
+      n += a;
+      out.push({ ym, n, added: a });
+      const y = +ym.slice(0, 4), m = +ym.slice(5);
+      ym = m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
+      if (out.length > 240) break;
+    }
+    return out;
+  }
+
   /* ---------------- 画面 ---------------- */
 
   /* いま見ている子（記録ではない。読み直すと最初の子）。 */
@@ -167,8 +208,114 @@
       }
       parts.push(sec);
     }
+    parts.push(wordsPart(k));
     return parts;
   }
 
-  KN.socialKids = { kidsOf, plan, nextMark, face, kidParts, addKid };
+  /** ことばの段：数（語彙）・推移（月ごとの棒）・日の新しい順の一覧（10件より先は畳む）・足す。 */
+  function wordsPart(k) {
+    const today = KN.util.todayKey();
+    const list = wordsOf(L().list("words"), k.id), trend = vocab(list, today);
+    const n = trend.length ? trend[trend.length - 1].n : 0;
+    const sec = node(html`
+      <section class="sc-part sc-words" aria-label="ことば">
+        <h2 class="sc-h"><span>ことば</span>${n ? html`<span class="sc-n">${`語彙 ${n}`}</span>` : ""}
+          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-word">${KN.util.icon("plus")}<span>足す</span></button></h2>
+      </section>
+    `);
+    sec.querySelector(".js-add-word").addEventListener("click", () => wordSheet(k, null));
+    if (trend.length > 1) {
+      const max = Math.max(...trend.map((x) => x.n)) || 1;
+      const box = node(html`<ul class="card sc-rows sc-vocab" aria-label="語彙数の推移"></ul>`);
+      for (const x of trend.slice(-12)) {
+        box.append(node(html`
+          <li class="sc-row" data-ym="${x.ym}">
+            <span class="sc-row-when">${`${+x.ym.slice(0, 4) === +today.slice(0, 4) ? "" : `${+x.ym.slice(0, 4)}年`}${+x.ym.slice(5)}月`}</span>
+            <span class="sc-bar"><span class="sc-bar-fill" style="width:${String(Math.max(2, Math.round((x.n / max) * 100)))}%"></span></span>
+            <span class="sc-bar-n">${String(x.n)}</span>
+          </li>
+        `));
+      }
+      sec.append(box);
+    }
+    if (!list.length) return sec;
+    const row = (w) => {
+      const li = node(html`
+        <li class="sc-row" data-id="${w.id}" data-kind="${w.kind}">
+          <button type="button" class="sc-row-hit">
+            <span class="sc-row-when sc-day">${KN.util.formatDay(w.date)}</span>
+            <span class="sc-row-text">${w.text}<span class="sc-tag">${kindLabel(w.kind)}</span></span>
+          </button>
+        </li>
+      `);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => wordSheet(k, w));
+      return li;
+    };
+    const ul = node(html`<ul class="card sc-rows sc-word-rows"></ul>`);
+    list.slice(0, 10).forEach((w) => ul.append(row(w)));
+    sec.append(ul);
+    if (list.length > 10) {
+      const more = node(html`<details class="set-more sc-more"><summary>${`ほか${list.length - 10}件`}</summary><ul class="card sc-rows sc-word-rows"></ul></details>`);
+      list.slice(10).forEach((w) => more.querySelector("ul").append(row(w)));
+      sec.append(more);
+    }
+    return sec;
+  }
+
+  /** ことばの紙：字・種類・日・メモ。直すときは「消す」も（元に戻す可）。 */
+  function wordSheet(k, w) {
+    let kind = (w && w.kind) || "word";
+    const body = node(html`
+      <div class="sc-form sc-word">
+        <label class="field"><span class="field-label">ことば</span>
+          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="done"></label>
+        <div class="field"><span class="field-label">種類</span><div class="js-kind is-wrap"></div></div>
+        <label class="field"><span class="field-label">日</span>
+          <input class="input js-date" type="date" value="${(w && w.date) || KN.util.todayKey()}"></label>
+        <label class="field"><span class="field-label">メモ</span>
+          <input class="input js-memo" value="${(w && w.memo) || ""}" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+    `);
+    const foot = node(html`
+      <div class="btn-row">
+        ${w ? html`<button class="btn btn-soft js-del">消す</button>` : ""}
+        <button class="btn btn-soft js-cancel grow">キャンセル</button>
+        <button class="btn btn-primary js-ok grow">${w ? "保存" : "足す"}</button>
+      </div>
+    `);
+    const kinds = body.querySelector(".js-kind"), input = body.querySelector(".js-text");
+    const paintKinds = () => KN.ui.chipRow(kinds, WORD_KINDS, {
+      activeId: kind,
+      onPick: (id) => { kind = id; KN.motion.fire("select"); paintKinds(); },
+    });
+    paintKinds();
+    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のことば`, content: body, footer: foot, guard: false, as: "dialog" });
+    function submit() {
+      const text = input.value.trim(), date = body.querySelector(".js-date").value;
+      if (!text) { input.focus(); return; }
+      const rec = { childId: k.id, text, kind, date: ok(date) ? date : KN.util.todayKey(), memo: body.querySelector(".js-memo").value.trim() };
+      h.close();
+      KN.motion.fire("save");
+      if (w) {
+        const back = { text: w.text, kind: w.kind, date: w.date, memo: w.memo || "" };
+        L().update("words", w.id, rec);
+        KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().update("words", w.id, back) } });
+      } else {
+        const x = L().add("words", rec);
+        KN.ui.toast("ことばを足しました", { action: { label: "元に戻す", onClick: () => L().remove("words", x.id) } });
+      }
+    }
+    input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
+    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    const del = foot.querySelector(".js-del");
+    if (del) del.addEventListener("click", () => {
+      h.close();
+      L().remove("words", w.id);
+      KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => L().restore("words", w.id) } });
+    });
+    if (!w) setTimeout(() => input.focus(), 0);
+  }
+
+  KN.socialKids = { kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet };
 })();
