@@ -7504,6 +7504,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
 #screen-social .sc-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border); }
 #screen-social .sc-row:last-child { border-bottom: 0; }
+#screen-social .sc-row { touch-action: pan-y; }
 #screen-social .sc-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
 #screen-social .sc-row-when { flex: none; font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-quick .field { margin-top: var(--sp-3); }

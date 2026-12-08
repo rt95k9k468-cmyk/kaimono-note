@@ -71,6 +71,8 @@
         }),
         switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
       ),
+      head("行を払う"),
+      card(switchRow({ title: "右＝済・左＝あとで", on: s.swipeAct !== false, onTap: (on) => put({ swipeAct: on }) })),
       head("daily"),
       card(switchRow({ title: "週・月に重ねる", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
       head("書き出し"),

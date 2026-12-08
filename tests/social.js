@@ -2033,6 +2033,39 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   });
   t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", perf < 1500, `${perf}ms`);
 
+  /* ---------- 行を払う（右＝済・左＝あとで。設定 swipeAct でオフ。縦・左端・短い払いは何もしない） ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social, d = (n) => KN.social.addDays(KN.util.todayKey(), n);
+    KN.store.reset();
+    L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    L.add("people", { displayName: "試験の甲", birthMonthDay: d(3).slice(5) });
+    L.add("people", { displayName: "試験の乙", birthMonthDay: d(4).slice(5) });
+    KN.screens.social.toFace("know"); KN.screens.social.toFace("home");
+  });
+  await page.waitForTimeout(400);
+  const drag = async (idx, dx, dy = 0, x0 = null) => {
+    const b = await page.locator("#screen-social .sc-now .sc-row").nth(idx).boundingBox();
+    const sx = x0 == null ? b.x + b.width / 2 : x0, sy = b.y + b.height / 2;
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    await page.mouse.move(sx + dx / 2, sy + dy / 2, { steps: 4 }); await page.mouse.move(sx + dx, sy + dy, { steps: 4 });
+    await page.mouse.up(); await page.waitForTimeout(400);
+  };
+  const recs = () => page.evaluate(() => KN.store.social.list("suggestions").map((r) => r.status).join());
+  await drag(0, 30);
+  await drag(0, 120, 90);
+  t.check("払い：短い払い・縦に寄った払いは何も書かない", (await recs()) === "", await recs());
+  await drag(0, 120, 0, 3);
+  t.check("払い：左のきわから始めた払いは何も書かない（戻る道）", (await recs()) === "", await recs());
+  await drag(0, 140);
+  t.check("払い：右へ払うと済", (await recs()) === "done", await recs());
+  await drag(0, -140);
+  t.check("払い：左へ払うとあとで", (await recs()) === "done,snoozed", await recs());
+  await page.evaluate(() => { KN.store.social.setSettings({ swipeAct: false }); KN.screens.social.toFace("know"); KN.screens.social.toFace("home"); KN.store.social.list("suggestions").forEach((r) => KN.store.social.remove("suggestions", r.id)); });
+  await page.waitForTimeout(400);
+  await drag(0, 140);
+  t.check("払い：設定でオフにすると払っても何も書かない", (await recs()) === "", await recs());
+  await page.evaluate(() => KN.store.social.setSettings({ swipeAct: true }));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

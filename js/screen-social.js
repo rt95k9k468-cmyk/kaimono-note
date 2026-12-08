@@ -131,6 +131,28 @@
   /** 期限の字と、14日以内の「あと◯日」。 */
   const dueText = (s) => [s.dueDate ? untilText(s.dueDate) : "", s.left >= 1 && s.left <= R().NOTICE[0] ? `あと${s.left}日` : ""].filter(Boolean).join(" ");
 
+  /** 行を右へ払う＝済、左＝あとで（設定 swipeAct でオフ）。縦の送り・左端（戻る）・字の選択は邪魔しない。 */
+  function swipe(li, s) {
+    let x0 = null, y0 = 0, dx = 0, on = false, hit = false;
+    li.addEventListener("pointerdown", (e) => { x0 = e.clientX < 24 || KN.util.selecting(e) ? null : e.clientX; y0 = e.clientY; dx = 0; on = false; });
+    li.addEventListener("pointermove", (e) => {
+      if (x0 == null) return;
+      const mx = e.clientX - x0;
+      if (!on) {
+        if (Math.abs(e.clientY - y0) > 10) { x0 = null; return; }
+        if (Math.abs(mx) < 10) return;
+        on = true; li.setPointerCapture(e.pointerId);
+      }
+      li.style.translate = `${(dx = mx)}px`;
+    });
+    const end = (e) => {
+      if (on) { hit = true; li.style.translate = ""; if (e.type === "pointerup" && Math.abs(dx) >= 72) react(s, dx > 0 ? "done" : "later"); }
+      x0 = null; on = false;
+    };
+    li.addEventListener("pointerup", end); li.addEventListener("pointercancel", end);
+    li.addEventListener("click", (e) => { if (hit) { e.stopPropagation(); e.preventDefault(); } hit = false; }, true);
+  }
+
   function suggRow(s) {
     const { text, tag } = sayOf(s), when = dueText(s);
     const li = node(html`
@@ -144,6 +166,7 @@
     `);
     li.querySelector(".sc-row-hit").addEventListener("click", () => suggSheet(s));
     li.querySelector(".js-done").addEventListener("click", () => react(s, "done"));
+    if (L().settings().swipeAct !== false) swipe(li, s);
     return li;
   }
 
