@@ -362,9 +362,9 @@
     nav.querySelector(".js-now").addEventListener("click", onNow);
     return nav;
   }
-  /** 印の一行：日・題（相手・理由）・準備開始の添え字。押すと提案の紙。 */
+  /** 年間の一行：日・題・準備開始の添え字・相手。押すと提案の紙。 */
   function markRow(date, m) {
-    const { text, tag } = sayOf(m.s);
+    const { text } = sayOf(m.s), tag = m.s.name;
     const li = node(html`
       <li class="sc-row ${m.done ? "is-done" : ""}" data-date="${date}" data-kind="${m.kind}">
         <button type="button" class="sc-row-hit">
