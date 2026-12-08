@@ -1112,6 +1112,49 @@ const { open, checker } = require("./lib");
   await page.click('#screen-todo .seg-btn[data-face="today"]');
   await page.waitForTimeout(300);
 
+  /* ---------- Phase 5B：あいさつ状（家×年・喪中・宛名CSV）と家族年表 ---------- */
+  const yr0 = await page.evaluate(() => {
+    const L = KN.store.social, y = +KN.util.todayKey().slice(0, 4);
+    KN.store.reset();
+    const me = L.add("people", { displayName: "試験の自分", roles: ["self"], birthDate: `${y - 40}-03-03` });
+    const h = L.add("households", { name: "試験のわが家", flags: {} });
+    L.update("people", me.id, { householdId: h.id });
+    L.add("people", { displayName: "試験の子", roles: ["child"], householdId: h.id, sex: "female", birthDate: `${y - 2}-06-01` });
+    L.add("people", { displayName: "試験の故人", deathDate: `${y - 1}-02-02` });
+    L.add("households", { name: "年賀の家", address: "試験の住所1", flags: { sendsNengajo: true } });
+    L.add("households", { name: "=式の家", address: "試験の住所2", flags: { sendsNengajo: true } });
+    KN.app.showScreen("social");
+    KN.screens.social.toFace("cal");
+    return y;
+  });
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('あいさつ状')");
+  await page.waitForTimeout(300);
+  const gr = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-greet-row")].map((r) => [r.querySelector(".sc-row-text").textContent.trim(), [...r.querySelectorAll(".chip")].map((c) => c.textContent.trim()).join("/")]));
+  t.check("あいさつ状：家ごとに 出した・もらった・喪中・寒中・暑中。宛名に入るのは年賀状を出す家",
+    gr.length === 3 && gr.every((x) => x[1] === "出した/もらった/喪中/寒中/暑中") && gr.filter((x) => /宛名に入る/.test(x[0])).length === 2, JSON.stringify(gr));
+  await page.click("#screen-social .sc-greet-row:has-text('年賀の家') .chip[data-id=nengajoSent]");
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-greet-row:has-text('年賀の家') .chip[data-id=mourning]");
+  await page.waitForTimeout(400);
+  const gs = await page.evaluate((y) => { const row = [...document.querySelectorAll("#screen-social .sc-greet-row")].find((r) => /年賀の家/.test(r.textContent));
+    return { g: KN.store.social.list("households").find((h) => h.name === "年賀の家").greetings, tag: /宛名に入る/.test(row.textContent),
+      off: row.querySelector(".chip[data-id=nengajoSent]").disabled }; }, yr0);
+  t.check("札を押すと家の greetings に書く。喪中にすると宛名から外れ、出したは押せない",
+    gs.g.length === 1 && gs.g[0].year === yr0 && gs.g[0].nengajoSent === true && gs.g[0].mourning === true && !gs.tag && gs.off, JSON.stringify(gs));
+  const csv = await page.evaluate(() => KN.social.addressCsv(KN.store.social.list("households").filter((h) => h.address)));
+  t.check("宛名の CSV：宛名・住所、式に読まれる字は ' を付ける", csv.startsWith("宛名,住所\r\n") && csv.includes("年賀の家,試験の住所1") && csv.includes("'=式の家,試験の住所2"), JSON.stringify(csv));
+  const dlp = page.waitForEvent("download", { timeout: 5000 }).catch(() => null);
+  await page.click("#screen-social .js-address");
+  const dlf = await dlp;
+  t.check("宛名を書き出す：kurashi-social-nengajo-年.csv（喪中の家は入らない）", !!dlf && dlf.suggestedFilename() === `kurashi-social-nengajo-${yr0}.csv`, dlf ? dlf.suggestedFilename() : "なし");
+  await page.click("#screen-social .sc-cal-modes .chip:has-text('年表')");
+  await page.waitForTimeout(300);
+  const ch = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-chart .sc-week")].map((w) => [w.dataset.year, [...w.querySelectorAll(".sc-row")].map((r) => r.textContent.replace(/\s+/g, ""))]));
+  const at = (y) => (ch.find((c) => +c[0] === y) || [0, []])[1].join("|");
+  t.check("家族年表：10年分。子の七五三（3歳）・入園、故人の一周忌", ch.length >= 8 && /試験の子.*七五三（3歳）/.test(at(yr0 + 1)) && /試験の子.*入園/.test(at(yr0 + 2)) && /試験の故人一周忌/.test(at(yr0)), JSON.stringify(ch).slice(0, 600));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

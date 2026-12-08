@@ -62,3 +62,11 @@
   単位で以後ずっと）。今年はしないが前2年続くと「やめる」を出す。
 - 贈答のあと：お礼は期限を過ぎても済むまで残り（一番上）、お返しは期限の14日前から。知らせ（`alertsOf`）は期限の 14・7・3・1 日前と
   過ぎたお礼。いまは画面の中だけ（閉じていても鳴らすのは中継所の鳴らす役に頼むことになる。未着手）。
+
+## あいさつ状（Phase 5B）
+
+- 家の `greetings` は `{ year, nengajoSent, nengajoReceived, mourning, kanchuSent, shochuSent }` の年ごとの欄（`shochuSent` は足した。
+  知らない欄は残る）。直すのは `KN.social.withGreeting`（ほかの年はそのまま）。`year` は年賀状を出す年（12月の年）。
+- `mourning` の年は年賀状（`sendsNengajo`）を出さない（`sends()` が先に外す。ならわしの「送る」より先）。寒中見舞いの条件
+  （`needsKanchu`）は喪中か、もらったが出していない。宛名の対象は `KN.socialRules.sendsTo`。
+- social の設定に `dailyOverlay`（既定 true。daily の週・月に重ねるか）。欠けた記録は `reconcile` が補う。

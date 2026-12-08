@@ -687,7 +687,60 @@
     return lines.join("\r\n") + "\r\n";
   }
 
+  /* ---------------- あいさつ状・家族年表（Phase 5B） ---------------- */
+
+  /** 家の年ごとの欄 greetings の一つ（無ければ { year }）。 */
+  const GREETINGS = [{ id: "nengajoSent", label: "出した" }, { id: "nengajoReceived", label: "もらった" }, { id: "mourning", label: "喪中" },
+    { id: "kanchuSent", label: "寒中" }, { id: "shochuSent", label: "暑中" }];
+  const greetingOf = (h, y) => (Array.isArray(h && h.greetings) ? h.greetings : []).find((g) => g && g.year === y) || { year: y };
+  /** y 年の欄を patch で直した greetings の全体（ほかの年・知らない欄はそのまま）。 */
+  function withGreeting(h, y, patch) {
+    const arr = (Array.isArray(h && h.greetings) ? h.greetings : []).filter(Boolean);
+    const i = arr.findIndex((g) => g.year === y);
+    const next = { ...(i >= 0 ? arr[i] : {}), ...patch, year: y };
+    return i >= 0 ? arr.map((g, j) => (j === i ? next : g)) : [...arr, next];
+  }
+  /** 宛名の CSV（宛名・住所）。式に読まれる字は ' を付ける。 */
+  function addressCsv(houses) {
+    const lines = [[csvCell("宛名", true), csvCell("住所", true)].join(",")];
+    for (const h of houses) lines.push([csvCell(h.name, true), csvCell(h.address || "", true)].join(","));
+    return lines.join("\r\n") + "\r\n";
+  }
+
+  /** 家族年表：今年から n 年（既定10）の、わが家（自分・配偶者のいる家と、子）の年齢・学年・節目と、全員の年忌。
+      年齢は年末の満年齢。学年はその年度（4/2）のもの。節目：入園（年少）・入学・成人・七五三・長寿の祝い。 */
+  function timeline(people, today, n) {
+    const live = (people || []).filter((p) => p && !p.deletedAt);
+    const homeIds = new Set(live.filter((p) => hasRole(p, "self") || hasRole(p, "spouse")).map((p) => p.householdId).filter(Boolean));
+    const fam = live.filter((p) => !p.deathDate && (hasRole(p, "self") || hasRole(p, "spouse") || hasRole(p, "child") || homeIds.has(p.householdId)));
+    const y0 = +today.slice(0, 4), out = [];
+    const STAGE = { 年少: "入園", 小1: "小学入学", 中1: "中学入学", 高1: "高校入学" };
+    for (let y = y0; y < y0 + (n || 10); y++) {
+      const rows = [];
+      for (const p of fam) {
+        if (!parts(p.birthDate)) continue;
+        const age = ageOn(p.birthDate, keyOf(y, 12, 31));
+        if (age == null) continue;
+        const school = schoolText(p, keyOf(y, 4, 2)), was = schoolText(p, keyOf(y - 1, 4, 2));
+        const basis = p.childInfo && p.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
+        const marks = [];
+        if (STAGE[school] && school !== was) marks.push(STAGE[school]);
+        if (age === 18) marks.push("成人");
+        shichigosan(p.birthDate, p.sex, basis).filter((x) => x.year === y).forEach((x) => marks.push(`七五三（${x.age}歳）`));
+        longevity(p.birthDate, basis).filter((x) => x.year === y).forEach((x) => marks.push(x.name));
+        rows.push({ person: p, age, school, marks });
+      }
+      const memorial = [];
+      for (const p of live.filter((q) => parts(q.deathDate))) {
+        memorials(p.deathDate).filter((m) => +m.date.slice(0, 4) === y).forEach((m) => memorial.push({ person: p, date: m.date, label: m.nth === 1 ? "一周忌" : `${m.nth}回忌` }));
+      }
+      out.push({ year: y, rows, memorial });
+    }
+    return out;
+  }
+
   KN.social = {
+    GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,

@@ -310,12 +310,85 @@
     return li;
   }
 
+  /** あいさつ状：家×年の表（出した・もらった・喪中・寒中・暑中の札。押すと入れる・外す）。年賀状の宛名は CSV で。
+      喪中の家は年賀状の対象から自動で外れる（出したの札は押せない）。 */
+  function greetPart(ctx, y) {
+    const V = KN.social, houses = L().list("households").sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
+    if (!houses.length) return emptyOf({ empty: "家はありません" });
+    const to = new Set(R().sendsTo(ctx, "annual.nengajo", "sendsNengajo", y).map((h) => h.id));
+    const sec = node(html`<section class="sc-part sc-greet" aria-label="あいさつ状"><ul class="card sc-rows"></ul></section>`);
+    const ul = sec.querySelector(".sc-rows");
+    for (const h of houses) {
+      const g = V.greetingOf(h, y);
+      const li = node(html`
+        <li class="sc-row sc-greet-row" data-id="${h.id}">
+          <button type="button" class="sc-row-hit sc-greet-name"><span class="sc-row-text">${h.name}${to.has(h.id) ? html`<span class="sc-tag">宛名に入る</span>` : ""}</span></button>
+          <div class="chip-row sc-greet-chips"></div>
+        </li>`);
+      li.querySelector(".sc-greet-name").addEventListener("click", () => houseSheet(h.id));
+      const row = li.querySelector(".sc-greet-chips");
+      for (const c of V.GREETINGS) {
+        const off = c.id === "nengajoSent" && !!g.mourning;
+        const b = node(html`<button type="button" class="chip" data-id="${c.id}" aria-pressed="${String(!!g[c.id])}" ${off ? "disabled" : ""}>${c.label}</button>`);
+        b.addEventListener("click", () => {
+          const back = Array.isArray(h.greetings) ? h.greetings : [];
+          L().update("households", h.id, { greetings: V.withGreeting(h, y, { [c.id]: !g[c.id] }) });
+          KN.motion.fire("select");
+          KN.ui.toast(`${h.name}：${c.label}${g[c.id] ? "を外しました" : ""}`, { action: { label: "元に戻す", onClick: () => L().update("households", h.id, { greetings: back }) } });
+        });
+        row.append(b);
+      }
+      ul.append(li);
+    }
+    const out = node(html`<button type="button" class="btn btn-soft sc-start js-address">宛名を書き出す</button>`);
+    out.addEventListener("click", () => {
+      const list = houses.filter((h) => to.has(h.id));
+      if (!list.length) { KN.ui.toast("宛名の対象の家はありません"); return; }
+      saveCsv(V.addressCsv(list), `kurashi-social-nengajo-${y}.csv`);
+    });
+    sec.append(out);
+    return sec;
+  }
+
+  /** 家族年表：今年から10年。年ごとに、わが家の一人ずつの年齢（年末）・学年・節目と、年忌。 */
+  function chartPart() {
+    const V = KN.social, list = V.timeline(L().list("people"), KN.util.todayKey(), 10);
+    if (!list.some((x) => x.rows.length || x.memorial.length)) return emptyOf({ empty: "家族の記録はありません" });
+    const sec = node(html`<section class="sc-part sc-chart" aria-label="家族年表"></section>`);
+    for (const x of list) {
+      if (!x.rows.length && !x.memorial.length) continue;
+      const box = node(html`<div class="sc-week" data-year="${x.year}"><h3 class="sc-wk-h">${`${x.year}年`}</h3><ul class="card sc-rows"></ul></div>`);
+      const ul = box.querySelector(".sc-rows");
+      for (const r of x.rows) {
+        const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-text">${r.person.displayName}<span class="sc-tag">${[`${r.age}歳`, r.school].filter(Boolean).join("・")}</span>${r.marks.map((m) => html`<span class="sc-mark">${m}</span>`)}</span></button></li>`);
+        li.querySelector(".sc-row-hit").addEventListener("click", () => personSheet(r.person.id));
+        ul.append(li);
+      }
+      for (const m of x.memorial) {
+        const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(m.date)}</span><span class="sc-row-text">${m.person.displayName}<span class="sc-mark">${m.label}</span></span></button></li>`);
+        li.querySelector(".sc-row-hit").addEventListener("click", () => personSheet(m.person.id));
+        ul.append(li);
+      }
+      sec.append(box);
+    }
+    return sec;
+  }
+
   function calFace() {
     const U = KN.util, now = U.todayKey().slice(0, 7), ctx = ruleCtx();
     if (!calYm) calYm = now;
     const wrap = node(html`<div class="sc-cal" data-mode="${calMode}"><div class="sc-cal-modes"></div></div>`);
-    KN.ui.chipRow(wrap.querySelector(".sc-cal-modes"), [{ id: "month", label: "月" }, { id: "year", label: "年間" }], {
+    KN.ui.chipRow(wrap.querySelector(".sc-cal-modes"), [{ id: "month", label: "月" }, { id: "year", label: "年間" },
+      { id: "greet", label: "あいさつ状" }, { id: "chart", label: "年表" }], {
       activeId: calMode, onPick: (id) => { calMode = id; render(); } });
+    if (calMode === "greet" || calMode === "chart") {
+      const y = calYm.slice(0, 4);
+      if (calMode === "greet") {
+        wrap.append(calNav(`${y}年`, (n) => { calYm = shiftYm(calYm, 12 * n); render(); }, () => { calYm = now; render(); }));
+        wrap.append(greetPart(ctx, +y));
+      } else wrap.append(chartPart());
+      return wrap;
+    }
     if (calMode === "year") {
       const y = calYm.slice(0, 4);
       wrap.append(calNav(`${y}年`, (n) => { calYm = shiftYm(calYm, 12 * n); render(); }, () => { calYm = now; render(); }));

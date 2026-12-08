@@ -228,6 +228,8 @@
 
   /** 家が「贈る・出す」か：ならわし → 家の欄 flags → 去年の履歴（その行事であげた・年賀状を出した）。 */
   function sends(X, card, h, flag, y) {
+    /* 喪中の家には年賀状を出さない（自動で外す。ならわしの「送る」より先）。 */
+    if (flag === "sendsNengajo" && (Array.isArray(h.greetings) ? h.greetings : []).some((g) => g && g.year === y && g.mourning)) return false;
     const v = ruleOf(X, card, h);
     if (NO.test(v)) return false;
     if (YES.test(v)) return true;
@@ -652,6 +654,8 @@
     lunar7, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, whenOf, offIds,
     /** カードに当たるならわしの値（hid の家 → 全体）。 */
     ruleFor: (ctx, card, hid) => { const X = prep(ctx); return ruleOf(X, card, hid ? X.house.get(hid) || null : null); },
+    /** y 年に「贈る・出す」家（カードの id と家の欄の名。ならわし → 家の欄 → 去年の履歴。喪中の年賀状は外れる）。 */
+    sendsTo: (ctx, cardId, flag, y) => { const X = prep(ctx), card = SEED().cards.find((c) => c.id === cardId); return card ? X.H.filter((h) => sends(X, card, h, flag, y)) : []; },
     /** 全体で使わないカードか。 */
     isOff: (ctx, card) => cardOff(prep(ctx), card),
     _prep: prep,
