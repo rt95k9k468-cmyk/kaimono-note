@@ -247,7 +247,8 @@
       case "household": list = X.H.map((h) => ({ kind: "household", id: h.id, house: h, name: h.name })); break;
       case "person": list = X.P.filter((p) => !hasRole(p, "self")).map((p) => ({ kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) })); break;
       case "child": list = X.kids.map((p) => ({ kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) })); break;
-      default: list = [{ kind: "self", id: "self", name: "" }];
+      /* わが家向け：家族の基本（自分）が入るまでは出さない。 */
+      default: list = X.G.self ? [{ kind: "self", id: "self", name: "" }] : [];
     }
     return list.filter(ok);
   }
@@ -610,9 +611,45 @@
     } };
   }
 
+  /* ---------------- 知識の面の字 ---------------- */
+  const WEEK = "日月火水木金土";
+  const CLASS_NAME = ["0歳児", "1歳児", "2歳児", "年少", "年中", "年長"];
+  const gradeName = (g) => (g <= 6 ? `小${g}` : g <= 9 ? `中${g - 6}` : `高${g - 9}`);
+  const specText = (s) => (/^lunar-/.test(s) ? `旧暦${+s.slice(6, 8)}/${+s.slice(9)}` : `${+s.slice(0, 2)}/${+s.slice(3)}`);
+  /** カードの時期の短い字（お中元は地域の表から）。 */
+  function whenOf(card, region) {
+    const tr = card.trigger || {};
+    switch (tr.type) {
+      case "annual": return `${tr.month}/${tr.day}`;
+      case "annualRange": {
+        if (!tr.regionTable) return `${specText(tr.start)}〜${specText(tr.end)}`;
+        const row = (SEED()[tr.regionTable] || {})[region];
+        return row ? `${specText(row.start)}〜${specText(row.end)}（${region}）` : "";
+      }
+      case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
+      case "birthday": return "誕生日";
+      case "age": return tr.months ? `生後${tr.months}か月` : `${tr.years}歳`;
+      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + "の前の" : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
+      case "shichigosan": return `女の子${tr.ages.female.join("・")}歳・男の子${tr.ages.male.join("・")}歳の11/15`;
+      case "longevity": return `${tr.ages.join("・")}歳`;
+      case "memorial": return tr.nths.map((n) => (n === 1 ? "一周忌" : `${n}回忌`)).join("・");
+      case "anniversary": return "記念日";
+      case "event": return "知らせのあと";
+      case "giftReceived": return "もらったあと";
+      case "interval": return "しばらく会っていないとき";
+      case "once": return tr.date.replace(/-0?/g, "/");
+      default: return "";
+    }
+  }
+  /** 全体で使わないカードの id。 */
+  function offIds(ctx) {
+    const X = prep(ctx);
+    return new Set(SEED().cards.filter((c) => cardOff(X, c)).map((c) => c.id));
+  }
+
   KN.socialRules = {
     HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
-    lunar7, dayIn, daysTo, addMonths, roleIs, keyHits,
+    lunar7, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, whenOf, offIds,
     /** カードに当たるならわしの値（hid の家 → 全体）。 */
     ruleFor: (ctx, card, hid) => { const X = prep(ctx); return ruleOf(X, card, hid ? X.house.get(hid) || null : null); },
     /** 全体で使わないカードか。 */

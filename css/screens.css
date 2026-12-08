@@ -7558,6 +7558,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-recv:not([hidden]) { display: flex; flex-direction: column; gap: var(--sp-3); }
 .sc-form .sc-hint { margin: 0; font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-form .sc-hint[hidden] { display: none; }
+/* 提案の紙・カードの紙（Phase 5A）：すること・反応の札・次の発生（押すと提案の紙）。 */
+.sc-form .sc-say { margin: 0; font-size: var(--fs-row); }
+.sc-form :is(.sc-reacts, .sc-next) { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.sc-form .sc-next { flex-direction: column; }
+.sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
+#screen-social .sc-now .sc-more { margin-top: var(--sp-2); }
 .sc-form .is-wrap .chip-row, #screen-social .sc-filter .is-wrap .chip-row { flex-wrap: wrap; }
 #screen-social .sc-glist .sc-tools { align-items: flex-start; }
 #screen-social .sc-filter { flex: 1; min-width: 0; margin: 0; }

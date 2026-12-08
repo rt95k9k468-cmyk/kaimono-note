@@ -118,6 +118,162 @@
     return box;
   }
 
+  /* ---------------- いま（提案。js/social-rules.js・PLAN.md §5） ----------------
+     提案は毎回計算する。反応（済・あとで・今年はしない・来年から・やめる）だけを suggestions の棚へ。 */
+  const R = () => KN.socialRules;
+  const STATUS_LABEL = { done: "済", snoozed: "あとで", skipThisYear: "今年はしない", fromNextYear: "来年から", never: "やめた" };
+  const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
+    events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
+    customs: L().list("customs"), areas: L().list("areas"), settings: L().settings() });
+  /** 一行の字：題（添え字）と、相手・持ち主・理由。 */
+  const sayOf = (s) => ({ text: s.title + (s.label ? `（${s.label}）` : ""),
+    tag: [s.name, ownerLabel(s.owner), ...(s.why || [])].filter(Boolean).join("・") });
+  /** 期限の字と、14日以内の「あと◯日」。 */
+  const dueText = (s) => [s.dueDate ? untilText(s.dueDate) : "", s.left >= 1 && s.left <= R().NOTICE[0] ? `あと${s.left}日` : ""].filter(Boolean).join(" ");
+
+  function suggRow(s) {
+    const { text, tag } = sayOf(s), when = dueText(s);
+    const li = node(html`
+      <li class="sc-row" data-key="${s.key}">
+        <button type="button" class="sc-row-hit">
+          <span class="sc-row-text">${text}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
+          ${when ? html`<span class="sc-row-when">${when}</span>` : ""}
+        </button>
+        <button type="button" class="btn btn-soft btn-sm sc-step js-done">済</button>
+      </li>
+    `);
+    li.querySelector(".sc-row-hit").addEventListener("click", () => suggSheet(s));
+    li.querySelector(".js-done").addEventListener("click", () => react(s, "done"));
+    return li;
+  }
+
+  /** ホームの「いま」：準備開始日が今日までの提案。上から「今日に出す件数」、残りは畳む。 */
+  function nowPart() {
+    const today = KN.util.todayKey();
+    const act = R().todayOf(R().suggestionsOf(ruleCtx(), today), today, Infinity);
+    if (!act.length) return null;
+    const lim = L().settings().todayLimit;
+    const sec = node(html`<section class="sc-part sc-now" aria-label="いま"><h2 class="sc-h"><span>いま</span></h2><ul class="card sc-rows"></ul></section>`);
+    act.slice(0, lim).forEach((s) => sec.querySelector(".sc-rows").append(suggRow(s)));
+    if (act.length > lim) {
+      const more = node(html`<details class="set-more sc-more"><summary>ほか${String(act.length - lim)}件</summary><ul class="card sc-rows"></ul></details>`);
+      act.slice(lim).forEach((s) => more.querySelector(".sc-rows").append(suggRow(s)));
+      sec.append(more);
+    }
+    return sec;
+  }
+
+  /** 反応を書く（贈答のあとの済は贈答の欄を進める）。5秒の「元に戻す」。 */
+  function react(s, kind) {
+    const today = KN.util.todayKey(), r = R().reaction(s, kind, today);
+    if (!r) return;
+    let undo;
+    if (r.gift) {
+      const was = L().get("gifts", r.gift.id), back = undoPatch(was || {}, r.gift.patch);
+      L().update("gifts", r.gift.id, r.gift.patch);
+      undo = () => L().update("gifts", r.gift.id, back);
+    } else if (r.id) {
+      const back = undoPatch(L().get("suggestions", r.id) || {}, r.rec);
+      L().update("suggestions", r.id, r.rec);
+      undo = () => L().update("suggestions", r.id, back);
+    } else {
+      const x = L().add("suggestions", r.rec);
+      undo = () => L().remove("suggestions", x.id);
+    }
+    KN.motion.fire("save");
+    const msg = kind === "later" ? `${KN.util.formatDay(r.rec.snoozeUntil)}にまた出します` : kind === "skip" ? "今年は出しません"
+      : kind === "nextYear" ? "来年また出します" : kind === "never" ? "この先は出しません" : "済にしました";
+    KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
+  }
+
+  /** 提案の紙：すること・時期・のし、反応、贈答へ。 */
+  function suggSheet(s) {
+    const { text, tag } = sayOf(s);
+    const body = node(html`<div class="sc-form sc-sugg"></div>`);
+    if (s.text) body.append(node(html`<p class="sc-say">${s.text}</p>`));
+    [tag, `${dayText(s.startDate)}から${s.dueDate && s.dueDate !== s.startDate ? "・" + untilText(s.dueDate) : ""}`, s.noshi && `のし：${s.noshi}`]
+      .filter(Boolean).forEach((x) => body.append(node(html`<p class="sc-hint">${x}</p>`)));
+    const row = node(html`<div class="sc-reacts"></div>`);
+    const kinds = s.giftId ? R().REACTIONS.slice(0, 2) : s.askNever ? [...R().REACTIONS, { id: "never", label: "やめる" }] : R().REACTIONS;
+    let h = null;
+    for (const k of kinds) {
+      const b = node(html`<button type="button" class="btn btn-soft" data-react="${k.id}">${k.label}</button>`);
+      b.addEventListener("click", () => { h.close(); react(s, k.id); });
+      row.append(b);
+    }
+    const occasion = R().OCCASION[s.cardId];
+    if (s.giftId || occasion) {
+      const b = node(html`<button type="button" class="btn btn-soft js-gift">${s.giftId ? "贈答を開く" : "贈答を追加"}</button>`);
+      b.addEventListener("click", () => {
+        h.close();
+        if (s.giftId) giftSheet(s.giftId);
+        else giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
+      });
+      row.append(b);
+    }
+    body.append(row);
+    h = KN.ui.sheet({ title: text, content: body });
+    return h;
+  }
+
+  /* ---------------- 知識の面（PLAN.md §2.9） ---------------- */
+
+  /** 知識カードの一覧：分類ごとに、題・時期・何日前から。全体で使わないものは印つき。 */
+  function knowFace() {
+    const ctx = ruleCtx(), region = ctx.settings.region, off = R().offIds(ctx), cards = KN.socialSeed.cards;
+    const wrap = node(html`<div class="sc-know"></div>`);
+    for (const cat of [...new Set(cards.map((c) => c.category))]) {
+      wrap.append(infoPart(cat, cards.filter((c) => c.category === cat).map((c) => ({ text: c.title,
+        tag: [R().whenOf(c, region), c.leadDays ? `${c.leadDays}日前から` : "", off.has(c.id) ? "使わない" : ""].filter(Boolean).join("・"),
+        tap: () => cardSheet(c.id) }))));
+    }
+    return wrap;
+  }
+
+  /** カードの紙：すること・時期・のし・注・確かさと確認日・根拠、家のならわし、次の発生（押すと提案の紙）、使う・使わない。 */
+  function cardSheet(id) {
+    const card = KN.socialSeed.cards.find((c) => c.id === id);
+    if (!card) return null;
+    const ctx = ruleCtx(), today = KN.util.todayKey(), V = R();
+    const body = node(html`<div class="sc-form sc-card"><p class="sc-say">${card.suggestion}</p></div>`);
+    [V.whenOf(card, ctx.settings.region) + (card.leadDays ? `・${card.leadDays}日前から` : ""), card.noshi && `のし：${card.noshi}`, card.note,
+      `${card.confidence}・${card.lastVerified.replace(/-0?/g, "/")}に確認`].filter(Boolean)
+      .forEach((x) => body.append(node(html`<p class="sc-hint">${x}</p>`)));
+    if (card.source) body.append(node(html`<a class="sc-src" href="${card.source}" target="_blank" rel="noopener noreferrer">根拠</a>`));
+    const rules = ctx.households.flatMap((h) => (Array.isArray(h.customs) ? h.customs : [])
+      .filter((c) => c && V.keyHits(card, c.key)).map((c) => `${h.name}：${c.value || c.key}`));
+    if (rules.length) body.append(node(html`<p class="sc-hint">${rules.join("、")}</p>`));
+    const next = V.suggestionsOf(ctx, today, { all: true }).filter((x) => x.cardId === id).slice(0, 5);
+    let h = null;
+    if (next.length) {
+      const ul = node(html`<div class="sc-next"></div>`);
+      for (const x of next) {
+        const b = node(html`<button type="button" class="btn btn-soft sc-next-row"><span>${[x.name, x.label].filter(Boolean).join(" ") || "わが家"}</span><span class="sc-hint">${[KN.util.formatDay(x.dueDate), STATUS_LABEL[x.status] || ""].filter(Boolean).join("・")}</span></button>`);
+        b.addEventListener("click", () => { h.close(); suggSheet(x); });
+        ul.append(b);
+      }
+      body.append(ul);
+    }
+    const chips = node(html`<div class="js-use"></div>`);
+    body.append(chips);
+    const isOff = () => V.offIds(ruleCtx()).has(id);
+    pickChips(chips, [{ id: "on", label: "使う" }, { id: "off", label: "使わない" }], () => (isOff() ? "off" : "on"), (v) => setCardOff(card, v === "off"), false);
+    h = KN.ui.sheet({ title: card.title, content: body });
+    return h;
+  }
+
+  /** 全体で使う・使わない：ならわしの棚に「題：使わない」（scope global）を入れる・外す。 */
+  function setCardOff(card, off) {
+    const V = R(), hits = L().list("customs").filter((c) => c.scope !== "household" && V.keyHits(card, c.key) && V.NO.test(String(c.value || "").trim()));
+    if (off && !hits.length) {
+      const x = L().add("customs", { scope: "global", key: V.bareTitle(card.title), value: "使わない" });
+      KN.ui.toast("使わないにしました", { action: { label: "元に戻す", onClick: () => L().remove("customs", x.id) } });
+    } else if (!off && hits.length) {
+      hits.forEach((c) => L().remove("customs", c.id));
+      KN.ui.toast("使うにしました", { action: { label: "元に戻す", onClick: () => hits.forEach((c) => L().restore("customs", c.id)) } });
+    }
+  }
+
   /* 外すは印だけ（store の remove）。5秒の「元に戻す」で印を外す（PLAN.md §2.12）。組み直しは subscribe が。 */
   function drop(id) {
     if (!L().remove("inbox", id)) return;
@@ -1206,6 +1362,15 @@
     return null;
   }
 
+  /** ホーム：いま（提案）と受信箱。どちらも無ければ空。 */
+  function homeFace() {
+    const parts = [nowPart(), inboxPart()].filter(Boolean);
+    if (!parts.length) return null;
+    const w = node(html`<div class="sc-home"></div>`);
+    w.append(...parts);
+    return w;
+  }
+
   function render() {
     if (!root) return;
     /* 暦は持たない（ノート・archive と同じ。帯の盆を透かす）。 */
@@ -1214,11 +1379,11 @@
     paintNav();
     const f = faceOf(face);
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
-    const part = f.id === "home" ? inboxPart() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : null;
+    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "know" ? knowFace() : null;
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family };
+  KN.screens.social = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet };
 })();

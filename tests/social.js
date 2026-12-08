@@ -157,7 +157,8 @@ const { open, checker } = require("./lib");
   const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== f.want || f.active !== "social");
   t.check("札を押すとその面へ（席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
-  t.check("どの面も空なら絵と「〜はありません」だけ", faces.every((f) => /^\S+はありません$/.test(f.title)),
+  /* 知識の面はシードのカードがいつもある（空にならない）。 */
+  t.check("どの面も空なら絵と「〜はありません」だけ（知識を除く）", faces.filter((f) => f.want !== "know").every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
 
   /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
@@ -967,6 +968,52 @@ const { open, checker } = require("./lib");
     en.g02 === "return:2027-01-26→2027-02-09:7:服/目安 ¥3,300〜¥5,000" && en.alerts === "thanks,return", en.g02 + " " + en.alerts);
   t.check("贈答のあとの済は贈答の欄を進める", en.done.gift && en.done.gift.id === "g1" && en.done.gift.patch.thanks === "done", JSON.stringify(en.done));
   t.check("今日の分：準備開始日が今日までのものを上から件数ぶん（過ぎたお礼 → 期限の近い順）", en.today === "thanks,age.birthday", en.today);
+
+  /* ---------- Phase 5A：ホームの「いま」・提案の紙と反応・知識の面 ---------- */
+  await page.evaluate(() => {
+    const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n);
+    KN.store.reset();
+    const me = L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    const h = L.add("households", { name: "試験の家", region: "関東", owner: "spouse", customs: [{ key: "お歳暮", value: "しない" }] });
+    const a = L.add("people", { displayName: "試験の相手", householdId: h.id, birthMonthDay: d(5).slice(5) });
+    L.add("gifts", { direction: "received", personIds: [a.id], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
+    KN.screens.social.toFace("know");
+    KN.screens.social.toFace("home");
+  });
+  await page.waitForTimeout(400);
+  const nw = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()));
+  t.check("いま：過ぎたお礼が一番上、誕生日（期限の近い順）が続く", /^お礼（お土産）試験の相手/.test(nw[0] || "") && nw.some((x) => /^誕生日試験の相手/.test(x)), JSON.stringify(nw));
+  await page.click("#screen-social .sc-now .sc-row:first-child .js-done");
+  await page.waitForTimeout(400);
+  const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()) }));
+  t.check("いま：お礼の「済」は贈答をお礼済にし、一覧から外れる", nd.g === "done" && !nd.rows.some((x) => /^お礼/.test(x)), JSON.stringify(nd));
+  await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-now .sc-row")].find((r) => /^誕生日/.test(r.textContent.trim())).querySelector(".sc-row-hit").click());
+  await page.waitForTimeout(400);
+  const ss = await page.evaluate(() => ({ title: document.querySelector(".sheet .sheet-title")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sc-reacts .btn")].map((b) => b.textContent.trim()) }));
+  t.check("提案の紙：済・あとで・今年はしない・来年から・贈答を追加", ss.reacts.join() === "済,あとで,今年はしない,来年から,贈答を追加", JSON.stringify(ss));
+  await page.click('.sheet .sc-reacts [data-react="later"]');
+  await page.waitForTimeout(400);
+  const sl = await page.evaluate(() => ({ recs: KN.store.social.list("suggestions").map((r) => [r.status, r.cardId, !!r.snoozeUntil]), rows: [...document.querySelectorAll("#screen-social .sc-now .sc-row-text")].map((e) => e.textContent.trim()) }));
+  t.check("あとで：棚に反応だけを書き、いまから外れる", sl.recs.length === 1 && sl.recs[0].join() === "snoozed,age.birthday,true" && !sl.rows.some((x) => /^誕生日/.test(x)), JSON.stringify(sl));
+  await page.evaluate(() => KN.screens.social.toFace("know"));
+  await page.waitForTimeout(400);
+  const kf = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-know .sc-h")].map((e) => e.textContent.trim()),
+    oc: [...document.querySelectorAll("#screen-social .sc-know .sc-row")].find((r) => /^お中元/.test(r.textContent.trim()))?.textContent.replace(/\s+/g, "") }));
+  t.check("知識の面：分類ごと・お中元は設定の地域の時期と何日前から", kf.heads.join() === "暦,年齢,子ども,出来事,間隔,記念日" && /8\/1〜8\/15（九州）・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
+  await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
+  await page.waitForTimeout(400);
+  const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .sc-hint")].map((e) => e.textContent.trim()), src: !!document.querySelector(".sheet a.sc-src[target=_blank]") }));
+  t.check("カードの紙：時期・のし・確かさと確認日・根拠・家のならわし", cs.src && cs.hints.some((x) => /^12\/1〜12\/20・21日前から$/.test(x)) && cs.hints.some((x) => /^のし：御歳暮/.test(x))
+    && cs.hints.some((x) => /^一般的な目安・/.test(x)) && cs.hints.includes("試験の家：しない"), JSON.stringify(cs));
+  await page.click('.sheet .js-use .chip[data-id="off"]');
+  await page.waitForTimeout(300);
+  const co = await page.evaluate(() => KN.store.social.list("customs").map((c) => [c.scope, c.key, c.value].join()));
+  t.check("使わない：ならわしの棚に「全体・題・使わない」", co.join("|") === "global,お歳暮,使わない", JSON.stringify(co));
+  await page.click('.sheet .js-use .chip[data-id="on"]');
+  await page.waitForTimeout(300);
+  t.check("使う：その印を外す", await page.evaluate(() => KN.store.social.list("customs").length === 0));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
