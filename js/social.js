@@ -645,8 +645,66 @@
     };
   }
 
+  /* ---------------- 交際費・CSV（PLAN.md §2.4） ---------------- */
+
+  /* CSV の列。列名は設定で家計簿の区分に合わせて変えられる（空にすると、その列は出さない）。 */
+  const CSV_COLUMNS = [{ id: "date", label: "日付" }, { id: "who", label: "相手" }, { id: "house", label: "家" }, { id: "occasion", label: "行事" },
+    { id: "item", label: "品" }, { id: "amount", label: "金額" }, { id: "nameOn", label: "名義" }, { id: "wallet", label: "財布" },
+    { id: "memo", label: "メモ" }, { id: "category", label: "区分" }];
+
+  /** 交際費にあたるもの：あげた贈答で、金額と日があるもの。year を渡せばその年だけ。日の古い順。 */
+  function expenseOf(gifts, year) {
+    return (gifts || []).filter((g) => !g.deletedAt && g.direction === "given" && typeof g.amount === "number" && parts(g.date)
+      && (!year || +g.date.slice(0, 4) === year)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  }
+  /** 合計・月別（12）・家別。家は贈答の家、無ければ相手の家、それも無ければ「ほか」。 */
+  function expenseSummary(list, ctx) {
+    const home = new Map((ctx.people || []).map((p) => [p.id, p.householdId || null]));
+    const name = new Map((ctx.households || []).map((h) => [h.id, h.name]));
+    const months = Array(12).fill(0), houses = new Map();
+    let total = 0;
+    for (const g of list) {
+      total += g.amount;
+      months[+g.date.slice(5, 7) - 1] += g.amount;
+      const hid = g.householdId || (g.personIds || []).map((i) => home.get(i)).find(Boolean) || null;
+      const n = (hid && name.get(hid)) || "ほか";
+      houses.set(n, (houses.get(n) || 0) + g.amount);
+    }
+    return { total, months, houses: [...houses].map(([n, v]) => ({ name: n, total: v })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "ja")) };
+  }
+  /** CSV の一つの欄。式に読まれる字（= + - @）で始まる字は先頭に ' を付ける（表計算での式の実行を避ける）。 */
+  function csvCell(v, isText) {
+    let s = v == null ? "" : String(v);
+    if (isText && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+  /** 交際費の CSV。headers は { 列の id: 列名 }（無い・null は既定の列名）。category は「区分」の列に入れる字。 */
+  function giftsCsv(list, ctx, headers, category) {
+    const h = headers && typeof headers === "object" ? headers : {};
+    const cols = CSV_COLUMNS.map((c) => ({ id: c.id, name: typeof h[c.id] === "string" ? h[c.id].trim() : c.label })).filter((c) => c.name);
+    const people = new Map((ctx.people || []).map((p) => [p.id, p])), houses = new Map((ctx.households || []).map((x) => [x.id, x.name]));
+    const label = (arr, id) => (arr.find((x) => x.id === id) || { label: id || "" }).label;
+    const val = (g, id) => {
+      switch (id) {
+        case "date": return [g.date, false];
+        case "who": return [(g.personIds || []).map((i) => (people.get(i) || {}).displayName).filter(Boolean).join("・"), true];
+        case "house": { const hid = g.householdId || (g.personIds || []).map((i) => (people.get(i) || {}).householdId).find(Boolean); return [houses.get(hid) || "", true]; }
+        case "occasion": return [g.occasion, true];
+        case "item": return [g.item, true];
+        case "amount": return [g.amount, false];
+        case "nameOn": return [label(NAME_ON, g.nameOn), true];
+        case "wallet": return [label(WALLETS, g.wallet), true];
+        case "memo": return [g.memo || "", true];
+        default: return [category || "交際費", true];
+      }
+    };
+    const lines = [cols.map((c) => csvCell(c.name, true)).join(",")];
+    for (const g of list) lines.push(cols.map((c) => { const [v, t] = val(g, c.id); return csvCell(v, t); }).join(","));
+    return lines.join("\r\n") + "\r\n";
+  }
+
   KN.social = {
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
   };

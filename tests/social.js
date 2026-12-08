@@ -842,6 +842,58 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   t.check("「元に戻す」でほしい物が元へ", await page.evaluate((id) => KN.store.social.get("people", id).wishes.length === 2, ids.mom));
 
+  /* ---------- 交際費・CSV（Phase 4 の区切り6） ---------- */
+  const ex = await page.evaluate(() => {
+    KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("gifts");
+    const L = KN.store.social, V = KN.social;
+    const h = L.add("households", { name: "試験の実家", owner: "both" });
+    const mom = L.add("people", { displayName: "試験の母", householdId: h.id });
+    const fr = L.add("people", { displayName: "試験の友" });
+    L.add("gifts", { direction: "given", date: "2026-03-05", item: "本", occasion: "誕生日", amount: 3000, personIds: [mom.id], wallet: "self" });
+    L.add("gifts", { direction: "given", date: "2026-03-20", item: "=SUM(1,2)", occasion: "お土産", amount: 1500, personIds: [fr.id], memo: "ひとこと, \"引用\"" });
+    L.add("gifts", { direction: "given", date: "2026-12-24", item: "絵本", occasion: "クリスマス", amount: 2000, personIds: [mom.id] });
+    L.add("gifts", { direction: "given", date: "2025-12-24", item: "去年", occasion: "クリスマス", amount: 999, personIds: [mom.id] });
+    L.add("gifts", { direction: "received", date: "2026-04-01", item: "もらった物", occasion: "出産", amount: 5000, personIds: [mom.id] });
+    L.add("gifts", { direction: "given", date: null, item: "日なし", occasion: "その他", amount: 800, personIds: [] });
+    L.add("gifts", { direction: "given", date: "2026-05-01", item: "金額なし", occasion: "その他", personIds: [] });
+    const ctx = { people: L.list("people"), households: L.list("households") };
+    const list = V.expenseOf(L.list("gifts"), 2026), sum = V.expenseSummary(list, ctx);
+    return { n: list.length, total: sum.total, months: sum.months.join(), houses: sum.houses.map((x) => `${x.name}:${x.total}`).join(),
+      csv: V.giftsCsv(list, ctx, null, null).split("\r\n"),
+      csv2: V.giftsCsv(list.slice(0, 1), ctx, { date: "日", who: "", item: "摘要", amount: "支出", category: "費目" }, "冠婚葬祭").split("\r\n") };
+  });
+  t.check("交際費：あげた＋金額＋日だけ（もらった・日なし・金額なし・別の年は入らない）・合計・月別・家別",
+    ex.n === 3 && ex.total === 6500 && ex.months === "0,0,4500,0,0,0,0,0,0,0,0,2000" && ex.houses === "試験の実家:5000,ほか:1500", JSON.stringify(ex));
+  t.check("CSV：既定の列名・日の古い順・財布の字・区分は交際費", ex.csv[0] === "日付,相手,家,行事,品,金額,名義,財布,メモ,区分"
+    && ex.csv[1] === "2026-03-05,試験の母,試験の実家,誕生日,本,3000,夫婦,自分,,交際費", ex.csv[0] + " / " + ex.csv[1]);
+  t.check("CSV：式に読まれる字は ' を付け、コンマ・引用符は囲む", ex.csv[2] === '2026-03-20,試験の友,,お土産,"\'=SUM(1,2)",1500,夫婦,共通,"ひとこと, ""引用""",交際費', ex.csv[2]);
+  t.check("CSV：列名を変えられ、空にした列は出ない・区分の字も変わる", ex.csv2[0] === "日,家,行事,摘要,支出,名義,財布,メモ,費目" && ex.csv2[1].endsWith(",冠婚葬祭"), ex.csv2.join("|"));
+
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.screens.social.toFace("gifts"));
+  await page.click('#screen-social .js-mode .chip[data-id="expense"]');
+  await page.waitForTimeout(400);
+  const eu = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-expense .sc-h")].map((e) => e.textContent.trim()),
+    years: [...document.querySelectorAll("#screen-social .sc-expense .js-years .chip")].map((e) => e.textContent.trim()),
+    total: document.querySelector("#screen-social .sc-expense .sc-row-when")?.textContent.trim() }));
+  t.check("交際費（画面）：年の札・年の合計・月別・家別", eu.heads.join() === "2026年,月別,家別" && eu.years.join() === "2026年,2025年" && eu.total === "¥6,500", JSON.stringify(eu));
+  await page.click('#screen-social .sc-expense .js-years .chip:has-text("2025年")');
+  await page.waitForTimeout(300);
+  t.check("年の札で切り替わる", await page.evaluate(() => document.querySelector("#screen-social .sc-expense .sc-row-when")?.textContent.trim() === "¥999"));
+  await page.click('#screen-social .sc-expense .js-years .chip:has-text("2026年")');
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-expense .js-cols");
+  await page.waitForTimeout(400);
+  await page.fill('.sheet .sc-form [data-col="item"]', "摘要");
+  await page.fill('.sheet .sc-form [data-col="memo"]', "");
+  await page.fill(".sheet .sc-form .js-cat", "冠婚葬祭");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(500);
+  const [csvDl] = await Promise.all([page.waitForEvent("download"), page.click("#screen-social .sc-expense .js-csv")]);
+  const fsx = require("fs"), csvPath = await csvDl.path(), text = fsx.readFileSync(csvPath, "utf8");
+  t.check("CSV を書き出す：BOMつき・直した列名と区分で、ファイル名に年", text.startsWith("\uFEFF日付,相手,家,行事,摘要,金額,名義,財布,区分\r\n") && /,冠婚葬祭\r\n$/.test(text) && /gifts-2026\.csv$/.test(csvDl.suggestedFilename()), JSON.stringify(text.slice(0, 80)) + csvDl.suggestedFilename());
+  t.check("列名は設定に残る（読み直しても）", await page.evaluate(() => { const s = KN.store.social.settings(); return s.csvHeaders.item === "摘要" && s.csvHeaders.memo === "" && s.csvCategory === "冠婚葬祭"; }));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

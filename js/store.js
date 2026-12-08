@@ -192,7 +192,7 @@
   }
   function socialSettingsBase() {
     return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
-      privacyDefault: 2, seasonalTips: true, weddingDate: null };
+      privacyDefault: 2, seasonalTips: true, weddingDate: null, csvHeaders: null, csvCategory: "交際費" };
   }
   function emptySocial() {
     const out = {};
@@ -238,6 +238,9 @@
     out.todayLimit = Number.isFinite(lim) && lim >= 1 ? Math.min(10, Math.round(lim)) : base.todayLimit;
     if (![1, 2, 3].includes(out.privacyDefault)) out.privacyDefault = base.privacyDefault;
     out.seasonalTips = out.seasonalTips !== false;
+    /* 交際費 CSV の列名（列の id → 字。空の字は「その列を出さない」）と、区分の列に入れる字。 */
+    if (!out.csvHeaders || typeof out.csvHeaders !== "object" || Array.isArray(out.csvHeaders)) out.csvHeaders = null;
+    if (typeof out.csvCategory !== "string" || !out.csvCategory.trim()) out.csvCategory = base.csvCategory;
     return out;
   }
 

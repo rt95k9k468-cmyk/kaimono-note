@@ -701,9 +701,9 @@
     const wrap = node(html`<div class="sc-gifts"><div class="sc-lens js-mode"></div><div class="js-main"></div></div>`);
     const main = wrap.querySelector(".js-main");
     const paint = () => main.replaceChildren(gmode === "board" ? boardPart(G, P, H) : gmode === "check" ? checkPart(G, P, H)
-      : gmode === "rates" ? ratePart(G, P) : giftList(G, P, H));
+      : gmode === "rates" ? ratePart(G, P) : gmode === "expense" ? expensePart(G, P, H) : giftList(G, P, H));
     pickChips(wrap.querySelector(".js-mode"), [{ id: "list", label: "一覧" }, { id: "board", label: "お礼・お返し" },
-      { id: "check", label: "贈る前" }, { id: "rates", label: "相場" }],
+      { id: "check", label: "贈る前" }, { id: "rates", label: "相場" }, { id: "expense", label: "交際費" }],
       () => gmode, (v) => { gmode = v; paint(); }, false);
     paint();
     return wrap;
@@ -911,6 +911,72 @@
       return { scope: "global", key: V.rateKey(occ, rel), value: String(amount) };
     };
     return formSheet({ kind: "customs", id: was ? was.id : null, title: was ? `${was.occasion}・${was.rel}` : "相場を追加", body, read, first: $(".js-rel") });
+  }
+
+  /* ---------------- 交際費（贈答の面の札。年は記録ではない） ---------------- */
+  let gyear = null;
+
+  /** CSV を端末へ。Excel でも読めるよう BOM つき。 */
+  function saveCsv(text, name) {
+    const blob = new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function expensePart(G, P, H) {
+    const V = KN.social;
+    const all = V.expenseOf(G);
+    const wrap = node(html`<div class="sc-expense"></div>`);
+    if (!all.length) { wrap.append(node(html`<p class="sc-none">交際費はありません</p>`)); return wrap; }
+    const years = [...new Set(all.map((g) => +g.date.slice(0, 4)))].sort((a, b) => b - a);
+    const year = years.includes(gyear) ? gyear : years[0];
+    const list = V.expenseOf(G, year), sum = V.expenseSummary(list, { people: P, households: H });
+    const st = L().settings();
+    wrap.append(node(html`
+      <div class="sc-tools">
+        <div class="sc-find js-years"></div>
+        <button type="button" class="btn btn-soft js-csv">${icon("download")}<span>CSV</span></button>
+      </div>
+    `));
+    pickChips(wrap.querySelector(".js-years"), years.map((y) => ({ id: y, label: y + "年" })), () => year, (v) => { gyear = v; render(); }, false);
+    wrap.querySelector(".js-csv").addEventListener("click", () => {
+      saveCsv(V.giftsCsv(list, { people: P, households: H }, st.csvHeaders, st.csvCategory), `kurashi-social-gifts-${year}.csv`);
+      KN.ui.toast("書き出しました");
+    });
+    wrap.append(infoPart(`${year}年`, [{ text: "合計", when: yen(sum.total) }]));
+    wrap.append(infoPart("月別", sum.months.map((v, i) => (v ? { text: `${i + 1}月`, when: yen(v) } : null)).filter(Boolean)));
+    wrap.append(infoPart("家別", sum.houses.map((h) => ({ text: h.name, when: yen(h.total) }))));
+    const cols = node(html`<button type="button" class="btn btn-soft sc-go js-cols">CSV の列名</button>`);
+    cols.addEventListener("click", csvSheet);
+    wrap.append(cols);
+    return wrap;
+  }
+
+  /** CSV の列名の紙。空にした列は出さない。区分の列に入れる字も。 */
+  function csvSheet() {
+    const V = KN.social, st = L().settings(), hd = st.csvHeaders || {};
+    const body = node(html`<div class="sc-form"></div>`);
+    for (const c of V.CSV_COLUMNS) {
+      body.append(node(html`<label class="field"><span class="field-label">${c.label}</span>
+        <input class="input" data-col="${c.id}" value="${typeof hd[c.id] === "string" ? hd[c.id] : c.label}" autocomplete="off" enterkeyhint="next"></label>`));
+    }
+    body.append(node(html`<label class="field"><span class="field-label">区分の字</span>
+      <input class="input js-cat" value="${st.csvCategory}" autocomplete="off" enterkeyhint="done"></label>`));
+    const foot = okFoot();
+    const h = KN.ui.sheet({ title: "CSV の列名", content: body, footer: foot, guard: true });
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    foot.querySelector(".js-ok").addEventListener("click", () => {
+      const next = {};
+      body.querySelectorAll("[data-col]").forEach((f) => { next[f.dataset.col] = f.value.trim(); });
+      const cat = body.querySelector(".js-cat").value.trim() || "交際費";
+      h.close();
+      KN.motion.fire("save");
+      L().setSettings({ csvHeaders: next, csvCategory: cat });
+      KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().setSettings({ csvHeaders: st.csvHeaders, csvCategory: st.csvCategory }) } });
+    });
   }
 
   function giftList(G, P, H) {
