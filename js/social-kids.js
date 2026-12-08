@@ -79,6 +79,74 @@
   /** 次の節目（誕生日を除く。初誕生は入る）。無ければ null。 */
   const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
 
+  /* ---------------- 時期カード（今の時期の行事・準備・手続き。知識カード＝提案から引く。写さない） ---------------- */
+
+  /* 子に結びつかない（家向けの）カードのうち、子どもに関わるもの。節句は性別で絞る（性別が無ければどちらも）。 */
+  const HOUSE_CARDS = ["annual.hoikusho", "annual.hinamatsuri", "annual.tango", "once.kodomo-nisa"];
+  const SEKKU_SEX = { "annual.hinamatsuri": "female", "annual.tango": "male" };
+
+  /** その子の時期カード：提案（suggestionsOf の開いているもの）から、その子の子どものカードと、家向けの子ども関連。
+      cards は知識カードの一覧（分類の引きに使う）。 */
+  function timely(list, k, cards) {
+    const by = new Map((cards || []).map((c) => [c.id, c]));
+    return (list || []).filter((x) => {
+      const c = x && x.cardId && by.get(x.cardId);
+      if (!c || x.hidden) return false;
+      if (x.personId) return x.personId === k.id && c.category === "子ども";
+      if (x.householdId && k.householdId && x.householdId !== k.householdId) return false;
+      if (!HOUSE_CARDS.includes(c.id)) return false;
+      return !SEKKU_SEX[c.id] || !k.sex || k.sex === SEKKU_SEX[c.id];
+    });
+  }
+
+  /* ---------------- 行事の段取り（「◯日前に何を・持ち主」。型は PLAN.md §4 Playbook。固定の見本で、記録に写さない） ---------------- */
+
+  const OWNER = { self: "自分", spouse: "妻", both: "二人" };
+  const PLAYBOOKS = [
+    { id: "birthday", name: "誕生日会", steps: [
+      [-30, "日と場所を決め、呼ぶ人に声をかける", "both"], [-21, "ケーキ・料理・飾りを決める", "both"],
+      [-14, "贈り物とほしい物リストを確かめる", "self"], [-7, "ケーキの予約・買い出し", "spouse"],
+      [-1, "飾りつけと写真の用意", "both"], [0, "当日：写真を撮る・いただいた物を記録する", "both"], [3, "お礼を送る", "self"]] },
+    { id: "shichigosan", name: "七五三", basis: true, steps: [
+      [-180, "写真館の予約・衣装を決める", "spouse"], [-120, "参拝先と日取りを決める", "both"],
+      [-90, "祖父母に日取りを知らせる", "self"], [-60, "食事会の予約", "self"], [-30, "草履・髪飾りなど小物と髪型", "spouse"],
+      [-7, "衣装・持ち物の確認", "both"], [0, "当日：参拝と写真", "both"], [7, "お礼・お返しの確認", "self"]] },
+    { id: "enter", name: "入園", steps: [
+      [-90, "入園までの書類と提出日を確かめる", "both"], [-60, "制服・持ち物をそろえる", "spouse"],
+      [-30, "名前つけ", "spouse"], [-14, "通園の道と時間を試す", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]] },
+    { id: "school", name: "入学", steps: [
+      [-150, "ランドセルを決める", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
+      [-30, "名前つけ", "spouse"], [-14, "通学路を歩く", "self"], [0, "入学式", "both"], [7, "お礼を送る", "self"]] },
+    { id: "sekku", name: "初節句", steps: [
+      [-30, "飾りを出す・用意する", "both"], [-21, "祖父母に知らせる・贈り物を確かめる", "self"],
+      [-7, "料理と食事会の用意", "spouse"], [0, "当日：お祝いと写真", "both"], [7, "飾りをしまう・お礼", "both"]] },
+  ];
+
+  /** 段取りの本番の日：{ date, label }（無ければ null）。基準は plan() の節目（今日以後）。七五三は basis（man|kazoe）で。 */
+  function playEvent(id, k, rows, today, basis) {
+    const U = V(), mark = (re) => (rows || []).find((x) => x.kind === "mark" && re.test(x.label));
+    if (id === "birthday") { const m = mark(/^(誕生日|初誕生)/); return m && { date: m.date, label: m.label }; }
+    if (id === "enter") { const m = mark(/^入園/); return m && { date: m.date, label: m.label }; }
+    if (id === "school") { const m = mark(/^小学入学/); return m && { date: m.date, label: m.label }; }
+    if (id === "shichigosan") {
+      const x = U.shichigosan(k.birthDate, k.sex, basis === "kazoe" ? "kazoe" : "man").find((y) => y.date >= today);
+      return x && { date: x.date, label: `七五三（${x.age}歳）` };
+    }
+    if (id === "sekku") {
+      const sexes = k.sex === "female" ? [[3, 3, "ひな祭り"]] : k.sex === "male" ? [[5, 5, "端午の節句"]] : [[3, 3, "ひな祭り"], [5, 5, "端午の節句"]];
+      const y = +today.slice(0, 4), c = [];
+      for (const [m, d, name] of sexes) for (const yy of [y, y + 1]) if (keyOf(yy, m, d) >= today) c.push({ date: keyOf(yy, m, d), name });
+      c.sort((a, b) => a.date.localeCompare(b.date));
+      const e = c[0];
+      return e && { date: e.date, label: U.ageOn(k.birthDate, e.date) === 0 ? `初節句（${e.name}）` : e.name };
+    }
+    return null;
+  }
+  /** 段取りの一覧：日つき（本番の日 + 日数）の { date, text, owner }。 */
+  function playSteps(pb, eventDate) {
+    return pb.steps.map(([n, text, owner]) => ({ date: V().addDays(eventDate, n), text, owner })).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   /* ---------------- ことばの記録（棚 words。PLAN.md §4 WordLog） ---------------- */
 
   const WORD_KINDS = [
@@ -168,6 +236,109 @@
   const whenText = (x) => (x.approx ? `${+x.date.slice(0, 4)}年${+x.date.slice(5, 7)}月` : KN.util.formatDay(x.date));
   const yearText = (x) => `${+x.date.slice(0, 4)}年${x.approx || x.date.slice(5) !== "04-01" ? `${+x.date.slice(5, 7)}月` : "春"}`;
 
+  const sayDay = (d) => KN.util.formatDay(d);
+  const ESCORTS = [{ id: "none", label: "未定" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" }, { id: "both", label: "二人" }];
+
+  /** 健診・予防接種の提案の紙に差す「予約した（日）」「付き添い」。ほかのカードは null。反応の一件に足す（状態は変えない）。 */
+  function careBlock(s) {
+    if (!KN.socialRules.isCare(s.cardId)) return null;
+    const st = { id: s.recId || null, booked: !!s.booked, bookedOn: s.bookedOn || "", escort: s.escort || "" };
+    const wrap = node(html`
+      <div class="sc-care" data-care="${s.cardId}">
+        <div class="field is-wrap"><span class="field-label">予約</span><div class="js-booked"></div></div>
+        <label class="field js-on-field"><span class="field-label">予約の日</span>
+          <input class="input js-on" value="${st.bookedOn}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="done"></label>
+        <div class="field is-wrap"><span class="field-label">付き添い</span><div class="js-escort"></div></div>
+      </div>
+    `);
+    const $ = (q) => wrap.querySelector(q);
+    const put = (patch, msg) => {
+      const r = KN.socialRules.care({ ...s, recId: st.id }, patch);
+      st.id = S().writeRec(r, msg);
+      Object.assign(st, patch);
+      paint();
+    };
+    function paint() {
+      KN.ui.chipRow($(".js-booked"), [{ id: "no", label: "まだ" }, { id: "yes", label: "予約した" }], {
+        activeId: st.booked ? "yes" : "no",
+        onPick: (id) => { KN.motion.fire("select"); put(id === "yes" ? { booked: true } : { booked: false, bookedOn: "" }, id === "yes" ? "予約したにしました" : "予約を外しました"); },
+      });
+      KN.ui.chipRow($(".js-escort"), ESCORTS, {
+        activeId: st.escort || "none",
+        onPick: (id) => { KN.motion.fire("select"); put({ escort: id === "none" ? "" : id }, id === "none" ? "付き添いを外しました" : `付き添い：${OWNER[id]}`); },
+      });
+      $(".js-on-field").hidden = !st.booked;
+      $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : "";
+    }
+    $(".js-on").addEventListener("change", () => {
+      const raw = $(".js-on").value.trim();
+      if (!raw) { if (st.bookedOn) put({ bookedOn: "" }, "予約の日を外しました"); return; }
+      const day = V().parseDay(raw, KN.util.todayKey());
+      if (!day || !day.date) { KN.ui.toast("日を読めませんでした"); $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : ""; return; }
+      if (day.date !== st.bookedOn) put({ bookedOn: day.date }, `予約の日：${sayDay(day.date)}`);
+    });
+    paint();
+    return wrap;
+  }
+
+  /** 時期カードの段：今の時期の行事・準備・手続き。一行は 日・題・（あと◯日／◯日から）・予約済・付き添い、右に「公式」（根拠のあるカードだけ）。 */
+  function timelyPart(k, today) {
+    const cards = KN.socialSeed.cards, by = new Map(cards.map((c) => [c.id, c]));
+    const list = timely(KN.socialRules.suggestionsOf(S().ruleCtx(), today), k, cards);
+    if (!list.length) return null;
+    const sec = node(html`<section class="sc-part sc-kid-timely" aria-label="今の時期"><h2 class="sc-h"><span>今の時期</span></h2><ul class="card sc-rows"></ul></section>`);
+    for (const x of list) {
+      const c = by.get(x.cardId), tags = [];
+      tags.push(x.startDate <= today ? (x.left >= 1 ? `あと${x.left}日` : x.left === 0 ? "今日" : "") : `${sayDay(x.startDate)}から`);
+      if (x.booked) tags.push(x.bookedOn ? `予約 ${sayDay(x.bookedOn)}` : "予約済");
+      if (x.escort) tags.push(`付き添い：${OWNER[x.escort] || x.escort}`);
+      const li = node(html`
+        <li class="sc-row" data-card="${x.cardId}">
+          <button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${sayDay(x.dueDate || x.startDate)}</span><span class="sc-row-text">${x.title}${tags.filter(Boolean).map((t) => html`<span class="sc-tag">${t}</span>`)}</span></button>
+          ${c && c.source ? html`<a class="sc-src sc-row-src" href="${c.source}" target="_blank" rel="noopener noreferrer">公式</a>` : ""}
+        </li>`);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => S().suggSheet(x));
+      sec.querySelector(".sc-rows").append(li);
+    }
+    return sec;
+  }
+
+  /** 行事の段取りの段：見本ごとに 本番の日と名。押すと「◯日前に何を・持ち主」の紙（七五三は 満｜数え の両案）。 */
+  function playPart(k, rows, today) {
+    const basis0 = k.childInfo && k.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
+    const items = PLAYBOOKS.map((pb) => ({ pb, ev: playEvent(pb.id, k, rows, today, basis0) })).filter((x) => x.ev);
+    if (!items.length) return null;
+    const sec = node(html`<section class="sc-part sc-kid-play" aria-label="行事の段取り"><h2 class="sc-h"><span>行事の段取り</span></h2><ul class="card sc-rows"></ul></section>`);
+    for (const { pb, ev } of items) {
+      const li = node(html`<li class="sc-row" data-play="${pb.id}"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${sayDay(ev.date)}</span><span class="sc-row-text">${ev.label}</span></button></li>`);
+      li.querySelector(".sc-row-hit").addEventListener("click", () => playSheet(k, pb, rows, today, basis0));
+      sec.querySelector(".sc-rows").append(li);
+    }
+    return sec;
+  }
+
+  /** 段取りの紙：本番の日と、日ごとの「何を・持ち主」（過ぎた日は薄く）。七五三は 満｜数え で本番の日が変わる（見るだけ。記録しない）。 */
+  function playSheet(k, pb, rows, today, basis0) {
+    let basis = basis0;
+    const body = node(html`<div class="sc-form sc-play" data-play="${pb.id}"><div class="js-basis" hidden></div><p class="sc-say js-ev"></p><ul class="sc-steps"></ul></div>`);
+    const $ = (q) => body.querySelector(q);
+    const paint = () => {
+      const ev = playEvent(pb.id, k, rows, today, basis);
+      $(".js-ev").textContent = ev ? `${ev.label}・${sayDay(ev.date)}` : "日が決まりません";
+      $(".sc-steps").replaceChildren(...(ev ? playSteps(pb, ev.date) : []).map((x) => node(html`
+        <li class="sc-step-row ${x.date < today ? "is-past" : ""}"><span class="sc-row-when sc-day">${sayDay(x.date)}</span><span class="sc-row-text">${x.text}${x.owner ? html`<span class="sc-tag">${OWNER[x.owner]}</span>` : ""}</span></li>`)));
+    };
+    if (pb.basis) {
+      $(".js-basis").hidden = false;
+      const paintBasis = () => KN.ui.chipRow($(".js-basis"), [{ id: "man", label: "満年齢" }, { id: "kazoe", label: "数え年" }], {
+        activeId: basis, onPick: (id) => { basis = id; KN.motion.fire("select"); paintBasis(); paint(); },
+      });
+      paintBasis();
+    }
+    paint();
+    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
+  }
+
   /** 子どもの面。子がいなければ空の絵と「子どもを入れる」。 */
   function face() {
     const kids = kidsOf(L().list("people"));
@@ -227,6 +398,8 @@
     const end = U.addDays(today, 730);
     const near = rows.filter((x) => x.date <= end), far = rows.filter((x) => x.date > end && x.kind === "mark");
     const parts = [card];
+    const timelyEl = timelyPart(k, today);
+    if (timelyEl) parts.push(timelyEl);
     if (near.length) {
       const sec = node(html`<section class="sc-part sc-kid-plan" aria-label="節目と準備"><h2 class="sc-h"><span>節目と準備</span></h2><ul class="card sc-rows"></ul></section>`);
       const ul = sec.querySelector(".sc-rows");
@@ -240,6 +413,8 @@
       }
       parts.push(sec);
     }
+    const playEl = playPart(k, rows, today);
+    if (playEl) parts.push(playEl);
     if (far.length) {
       const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
       const ul = sec.querySelector(".sc-rows");
@@ -456,5 +631,5 @@
   }
 
 
-  KN.socialKids = { kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();

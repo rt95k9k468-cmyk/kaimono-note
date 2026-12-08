@@ -1282,6 +1282,93 @@ const { open, checker } = require("./lib");
     kw.w.length === 1 && kw.w[0].text === "ブロック" && kw.w[0].by === "架空の祖母" && kw.w[0].done === false && /ブロック架空の祖母/.test(kw.rows[0]) && kw.copy, JSON.stringify(kw));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 6 区切り4：時期カード・健診と予防接種の予約と付き添い・行事の段取り ---------- */
+  const tp = await page.evaluate(() => {
+    const K = KN.socialKids, cards = KN.socialSeed.cards;
+    const kid = { id: "k1", sex: "female", householdId: "h1" };
+    const S = (cardId, extra) => ({ cardId, title: cardId, personId: null, householdId: null, ...extra });
+    const list = [S("age.kenshin-3y", { personId: "k1" }), S("age.kenshin-3y", { personId: "k2" }), S("age.birthday", { personId: "k1" }),
+      S("annual.hinamatsuri", { householdId: "h1" }), S("annual.tango", { householdId: "h1" }), S("annual.hoikusho", { householdId: "h1" }),
+      S("annual.hoikusho", { householdId: "h9" }), S("annual.higan-aki", { householdId: "h1" }), S("age.kenshin-3y", { personId: "k1", hidden: true })];
+    const out = K.timely(list, kid, cards).map((x) => x.cardId + (x.personId || x.householdId));
+    const sexless = K.timely(list, { id: "k1" }, cards).map((x) => x.cardId).join();
+    const pb = K.PLAYBOOKS.find((p) => p.id === "shichigosan"), steps = K.playSteps(pb, "2027-11-15");
+    const k = { birthDate: "2024-06-01", sex: "female" }, today = "2026-12-08", rows = K.plan(k, today);
+    return { out, sexless, first: steps[0], last: steps[steps.length - 1], sorted: steps.every((x, i) => !i || steps[i - 1].date <= x.date),
+      man: K.playEvent("shichigosan", k, rows, today, "man"), kazoe: K.playEvent("shichigosan", k, rows, today, "kazoe"),
+      sekku: K.playEvent("sekku", k, rows, "2026-12-08"), sekkuM: K.playEvent("sekku", { ...k, sex: "male", birthDate: "2026-10-01" }, rows, "2026-12-08"),
+      ids: K.PLAYBOOKS.map((p) => p.id).join() };
+  });
+  t.check("時期カード：その子の子どものカードと家向けの子ども関連だけ（他の子・他の家・分類ちがい・閉じたものは外れ、節句は性別で）",
+    tp.out.join() === "age.kenshin-3yk1,annual.hinamatsurih1,annual.hoikushoh1" && /annual.hinamatsuri,annual.tango,annual.hoikusho/.test(tp.sexless), JSON.stringify(tp));
+  t.check("行事の段取り：見本は五つ・日は本番の日からの日数（七五三は180日前〜7日後）・日の順。七五三は数え年だと1年早い・節句は性別",
+    tp.ids === "birthday,shichigosan,enter,school,sekku" && tp.first.date === "2027-05-19" && tp.last.date === "2027-11-22" && tp.sorted
+    && tp.man.date === "2027-11-15" && tp.kazoe.date !== tp.man.date && tp.sekku.date === "2027-03-03" && tp.sekku.label === "ひな祭り"
+    && tp.sekkuM.date === "2027-05-05" && /^初節句/.test(tp.sekkuM.label),
+    JSON.stringify(tp));
+  const tq = await page.evaluate(() => {
+    const L = KN.store.social, U = KN.social, R = KN.socialRules, today = KN.util.todayKey(), k = L.list("people")[0];
+    /* 生後12か月まであと10日：1歳の定期接種（公式の根拠つき）が今の時期に出る。 */
+    L.update("people", k.id, { sex: "male", birthDate: U.addDays(R.addMonths(today, -12), 10) });
+    KN.screens.social.toFace("kids");
+    return { today, id: k.id };
+  });
+  await page.waitForTimeout(500);
+  const tr = await page.evaluate(() => ({
+    rows: [...document.querySelectorAll("#screen-social .sc-kid-timely .sc-row")].map((r) => [r.dataset.card, r.textContent.replace(/\s+/g, ""), !!r.querySelector("a.sc-row-src[target=_blank][href^='https://www.mhlw.go.jp']")]),
+    play: [...document.querySelectorAll("#screen-social .sc-kid-play .sc-row")].map((r) => r.dataset.play + ":" + r.textContent.replace(/\s+/g, "")) }));
+  t.check("今の時期：生後12か月の少し前に 1歳の定期接種（公式リンクつき）と初誕生が出て、段取りの段に五つ（男の子は端午）",
+    tr.rows.some((r) => r[0] === "age.vaccine-1y" && r[2] && /から|あと/.test(r[1])) && tr.rows.some((r) => r[0] === "age.hatsutanjo")
+    && tr.play.length === 5 && tr.play.some((x) => /^sekku:.*端午|^sekku:.*初節句/.test(x)), JSON.stringify(tr));
+  await page.click('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit');
+  await page.waitForTimeout(400);
+  await page.click('.sheet .sc-care .js-booked .chip[data-id="yes"]');
+  await page.waitForTimeout(300);
+  await page.click('.sheet .sc-care .js-escort .chip[data-id="spouse"]');
+  await page.waitForTimeout(300);
+  await page.fill(".sheet .sc-care .js-on", "12/24");
+  await page.dispatchEvent(".sheet .sc-care .js-on", "change");
+  await page.waitForTimeout(300);
+  const tc = await page.evaluate(() => {
+    const recs = KN.store.social.list("suggestions").filter((r) => r.cardId === "age.vaccine-1y");
+    return { n: recs.length, r: recs[0] && [recs[0].booked, recs[0].escort, recs[0].bookedOn, recs[0].status, recs[0].occurrenceKey.split("|")[0]],
+      pressed: [...document.querySelectorAll(".sheet .sc-care .chip[aria-pressed=true]")].map((e) => e.dataset.id).join(), dateShown: !document.querySelector(".sheet .sc-care .js-on-field").hidden,
+      other: !!document.querySelector(".sheet .sc-care") };
+  });
+  t.check("健診・予防接種の紙：予約した・付き添い（妻）・予約の日が反応の一件に（開いたまま。一件に足す）",
+    tc.n === 1 && tc.r[0] === true && tc.r[1] === "spouse" && /^\d{4}-12-24$/.test(tc.r[2]) && tc.r[3] === "open" && tc.r[4] === "age.vaccine-1y"
+    && tc.pressed === "yes,spouse" && tc.dateShown, JSON.stringify(tc));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  const tt = await page.evaluate(() => {
+    const row = document.querySelector('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"]');
+    return row && row.textContent.replace(/\s+/g, "");
+  });
+  t.check("今の時期の行に 予約の日と付き添いが添え字で出る（済にはならず残る）", !!tt && /予約12\/24|予約\d+年12月24日|予約12月24日/.test(tt) && /付き添い：妻/.test(tt), String(tt));
+  await page.evaluate(() => {
+    const open = document.querySelector('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit'); if (open) open.click();
+  });
+  await page.waitForTimeout(300);
+  await page.click('.sheet .sc-care .js-booked .chip[data-id="no"]');
+  await page.waitForTimeout(300);
+  const tu = await page.evaluate(() => { const r = KN.store.social.list("suggestions").filter((x) => x.cardId === "age.vaccine-1y"); return [r.length, r[0].booked, r[0].bookedOn]; });
+  t.check("「まだ」に戻すと予約と予約の日が外れる（付き添いは残る）", tu[0] === 1 && tu[1] === false && tu[2] === "", JSON.stringify(tu));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.click('#screen-social .sc-kid-play [data-play="shichigosan"] .sc-row-hit');
+  await page.waitForTimeout(400);
+  const ps = await page.evaluate(() => ({ ev: document.querySelector(".sheet .js-ev").textContent, n: document.querySelectorAll(".sheet .sc-step-row").length,
+    chips: [...document.querySelectorAll(".sheet .js-basis .chip")].map((e) => e.dataset.id).join() }));
+  await page.click('.sheet .js-basis .chip[data-id="kazoe"]');
+  await page.waitForTimeout(200);
+  const pk = await page.evaluate(() => ({ ev: document.querySelector(".sheet .js-ev").textContent, n: document.querySelectorAll(".sheet .sc-step-row").length,
+    saved: KN.store.social.list("people")[0].childInfo }));
+  t.check("七五三の段取りの紙：八つの段取りと 満年齢｜数え年（本番の日が変わる。見るだけで記録しない）",
+    ps.n === 8 && ps.chips === "man,kazoe" && pk.n === 8 && ps.ev !== pk.ev && !(pk.saved && pk.saved.shichigosanBasis), JSON.stringify({ ps, pk }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(200);
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

@@ -7562,6 +7562,17 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-say { margin: 0; font-size: var(--fs-row); }
 .sc-form :is(.sc-reacts, .sc-next) { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .sc-form .sc-next { flex-direction: column; }
+/* 子どもの面（Phase 6 区切り4）：健診・予防接種の予約と付き添い、行事の段取りの紙、時期カードの「公式」。 */
+.sc-form .sc-care { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sc-form .sc-care .js-on-field[hidden] { display: none; }
+.sc-form .sc-steps { list-style: none; margin: 0; padding: 0; }
+.sc-form .sc-step-row { display: flex; align-items: baseline; gap: var(--sp-3); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border); }
+.sc-form .sc-step-row:last-child { border-bottom: 0; }
+.sc-form .sc-step-row .sc-row-when { flex: none; min-width: 5.5em; font-size: var(--fs-sub); color: var(--c-text-2); }
+.sc-form .sc-step-row .sc-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
+.sc-form .sc-step-row .sc-tag { margin-inline-start: var(--sp-2); font-size: var(--fs-sub); color: var(--c-text-3); }
+.sc-form .sc-step-row.is-past :is(.sc-row-when, .sc-row-text) { color: var(--c-text-3); }
+#screen-social .sc-row-src { flex: none; padding-inline: var(--sp-3); font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
 #screen-social .sc-now .sc-more { margin-top: var(--sp-2); }
 /* 暦の面（Phase 5B）：月の送り・月の一覧・年間の十二枚（電話は一列、840px から三列）。 */

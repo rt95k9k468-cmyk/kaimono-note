@@ -251,13 +251,32 @@
     KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
   }
 
-  /** 提案の紙：すること・時期・のし、反応、贈答へ。 */
+  /** 提案の棚の一件に欄を書く（予約・付き添い）。5秒の「元に戻す」。返すのは棚の id。 */
+  function writeRec(r, msg) {
+    let id = r.id, undo;
+    if (r.id) {
+      const back = undoPatch(L().get("suggestions", r.id) || {}, r.rec);
+      L().update("suggestions", r.id, r.rec);
+      undo = () => L().update("suggestions", r.id, back);
+    } else {
+      const x = L().add("suggestions", r.rec);
+      id = x.id;
+      undo = () => L().remove("suggestions", x.id);
+    }
+    KN.motion.fire("save");
+    KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
+    return id;
+  }
+
+  /** 提案の紙：すること・時期・のし、（健診・予防接種は 予約・付き添い）、反応、贈答へ。 */
   function suggSheet(s) {
     const { text, tag } = sayOf(s);
     const body = node(html`<div class="sc-form sc-sugg"></div>`);
     if (s.text) body.append(node(html`<p class="sc-say">${s.text}</p>`));
     [tag, `${dayText(s.startDate)}から${s.dueDate && s.dueDate !== s.startDate ? "・" + untilText(s.dueDate) : ""}`, s.noshi && `のし：${s.noshi}`]
       .filter(Boolean).forEach((x) => body.append(node(html`<p class="sc-hint">${x}</p>`)));
+    const care = KN.socialKids.careBlock(s);
+    if (care) body.append(care);
     const row = node(html`<div class="sc-reacts"></div>`);
     const kinds = s.giftId ? R().REACTIONS.slice(0, 2) : s.askNever ? [...R().REACTIONS, { id: "never", label: "やめる" }] : R().REACTIONS;
     let h = null;
@@ -1587,5 +1606,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec };
 })();

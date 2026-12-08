@@ -565,7 +565,8 @@
       seen.add(o.key);
       if (never.has(pairOf(o.key))) continue;
       const r = stored.get(o.key);
-      const s = { ...o, status: r ? r.status : "open", snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false };
+      const s = { ...o, status: r ? r.status : "open", snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
+        booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];
       if (/^\d{4}$/.test(per)) {
@@ -583,7 +584,8 @@
         targetId: r.targetPersonId || r.targetHouseholdId || null, name: "", personId: r.targetPersonId || null,
         householdId: r.targetHouseholdId || null, label: "", where: "", why: r.why ? [r.why] : [],
         date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: r.owner || "self",
-        status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false };
+        status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
+        booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "" };
       s.hidden = closed(s, today);
       if (all || !s.hidden) out.push(s);
     }
@@ -605,12 +607,24 @@
     if (!status) return null;
     const snoozeUntil = status === "snoozed" ? snoozeTo(s, today) : null;
     if (s.source === "manual" || s.source === "ai") return { id: s.recId, rec: { status, snoozeUntil } };
-    return { id: s.recId || null, rec: {
-      cardId: s.cardId || null, title: s.title, why: (s.why || []).join("・"),
-      targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftId ? [s.giftId] : [],
-      owner: s.owner || "self", startDate: s.startDate, dueDate: s.dueDate || null, status, snoozeUntil,
-      source: s.source === "gift" ? "event" : "card", occurrenceKey: s.key,
-    } };
+    return { id: s.recId || null, rec: { ...baseRec(s), status, snoozeUntil } };
+  }
+  /* 棚に新しく書く一件の土台（反応も、予約・付き添いもこれから）。 */
+  const baseRec = (s) => ({
+    cardId: s.cardId || null, title: s.title, why: (s.why || []).join("・"),
+    targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftId ? [s.giftId] : [],
+    owner: s.owner || "self", startDate: s.startDate, dueDate: s.dueDate || null,
+    source: s.source === "gift" ? "event" : "card", occurrenceKey: s.key,
+  });
+
+  /* 健診・予防接種：通知は自治体のアプリに任せ、ここには「予約した（日）」と「付き添い」だけを反応の一件に足す
+     （booked・bookedOn・escort。状態は変えない＝開いたまま）。 */
+  const CARE = /^age\.(vaccine|kenshin)/;
+  const isCare = (cardId) => CARE.test(String(cardId || ""));
+  /** 予約・付き添いの書き方。{ id（棚の一件。無ければ null）, rec }。patch は booked・bookedOn・escort のどれか。 */
+  function care(s, patch) {
+    if (s.recId) return { id: s.recId, rec: patch };
+    return { id: null, rec: { ...baseRec(s), status: "open", snoozeUntil: null, ...patch } };
   }
 
   /* ---------------- 知識の面の字 ---------------- */
@@ -650,7 +664,7 @@
   }
 
   KN.socialRules = {
-    HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
+    HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, care, isCare, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
     lunar7, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, whenOf, offIds,
     /** カードに当たるならわしの値（hid の家 → 全体）。 */
     ruleFor: (ctx, card, hid) => { const X = prep(ctx); return ruleOf(X, card, hid ? X.house.get(hid) || null : null); },
