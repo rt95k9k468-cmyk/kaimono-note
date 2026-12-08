@@ -189,11 +189,13 @@
       holds: { p: "lo", d: { text: "", resurfaceOn: null } },
       trips: { p: "lt", d: { name: "", start: null, end: null, souvenirs: [], toshidama: [], packing: [], plans: [] } },
       ai: { p: "lai", d: { purpose: "", brief: "" } },
+      agenda: { p: "lq", d: { text: "" } },
+      info: { p: "lv", d: { kind: "other", label: "", value: "" } },
     };
   }
   function socialSettingsBase() {
     return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
-      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, weddingDate: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
+      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, weddingDate: null, lastReview: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
   }
   function emptySocial() {
     const out = {};

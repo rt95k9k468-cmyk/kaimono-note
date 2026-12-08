@@ -7521,6 +7521,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-setup .js-more-kid { align-self: flex-start; }
 #screen-social .sc-none { margin: var(--sp-5) var(--sp-4); color: var(--c-text-2); }
 #screen-social .sc-lens { margin-top: var(--sp-3); }
+/* 運営の面（js/social-ops.js）：札ごとの中身。一行の箱は .sc-part と同じ縁、＋の行は縁を持たない。 */
+#screen-social .sc-ops-part { display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-4) var(--sp-4) 0; }
+#screen-social .sc-ops-part .sc-tools, #screen-social .sc-ops-part .sc-part { margin: 0; }
+#screen-social .sc-review .sc-tools { margin-block-end: var(--sp-4); }
 #screen-social .sc-lens.is-off { display: none; }
 /* AI の面（js/social-ai-ui.js）：ブリーフ・貼り戻し・履歴。札は .sc-lens、一行は .sc-row の流れ。 */
 #screen-social .sc-ai-part { display: flex; flex-direction: column; gap: var(--sp-3); }

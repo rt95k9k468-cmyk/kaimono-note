@@ -40,7 +40,7 @@
     "diet.weights", "diet.meals", "diet.foods", "diet.health", "diet.drinks", "diet.urges", "diet.goal",
     /* social（docs/social/data.md）。部屋へ送るだけ——ほかの端末で受けて合わせる（TAKE）のは画面ができてから。 */
     "social.households", "social.people", "social.gifts", "social.events", "social.interactions", "social.suggestions",
-    "social.customs", "social.decisions", "social.areas", "social.inbox", "social.words", "social.playbooks", "social.holds", "social.trips",
+    "social.customs", "social.decisions", "social.areas", "social.inbox", "social.words", "social.playbooks", "social.holds", "social.trips", "social.agenda", "social.info",
   ]);
   /* social.ai はブリーフの全文で大きい（Phase 8 で件数の上限）。social.settings は設定なので端末ごと。 */
   const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "diet.sync", "social.settings", "social.ai"]);

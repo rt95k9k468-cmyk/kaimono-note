@@ -18,7 +18,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { shelves: S.social.shelves(), keys: Object.keys(l), settings: l.settings,
       empty: S.social.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
   });
-  t.check("既定：棚が15（ai・trips を含む）で、どれも空", base.shelves.length === 15 && base.empty, base.shelves.join(","));
+  t.check("既定：棚が17（ai・trips・agenda・info を含む）で、どれも空", base.shelves.length === 17 && base.empty, base.shelves.join(","));
   t.check("既定：設定は九州・今日に3件・日曜20時・段階2・季節のひとことあり",
     base.settings.region === "九州" && base.settings.todayLimit === 3 && base.settings.weeklyReview.weekday === 0
     && base.settings.weeklyReview.time === "20:00" && base.settings.privacyDefault === 2 && base.settings.seasonalTips === true,
@@ -160,7 +160,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("札を押すとその面へ（席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
   /* 知識の面はシードのカードがいつもある（空にならない）。 */
-  t.check("どの面も空なら絵と「〜はありません」だけ（知識・AI を除く）", faces.filter((f) => f.want !== "know" && f.want !== "ai").every((f) => /^\S+はありません$/.test(f.title)),
+  t.check("どの面も空なら絵と「〜はありません」だけ（知識・AI・運営を除く）", faces.filter((f) => f.want !== "know" && f.want !== "ai" && f.want !== "ops").every((f) => /^\S+はありません$/.test(f.title)),
     faces.map((f) => f.title).join("／"));
 
   /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
@@ -1807,6 +1807,133 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const apU = await page.evaluate(() => { const L = KN.store.social; return { inbox: L.list("inbox").length, holds: L.list("holds").length,
     due: L.list("suggestions").find((x) => x.title === "試験の手配").dueDate, done: L.list("suggestions").find((x) => x.title === "試験の連絡").status }; });
   t.check("付録C を元に戻す：受信箱・保留・期限・完了が全部もとへ", apU.inbox === 0 && apU.holds === 0 && apU.due === "2099-01-10" && apU.done === "open", JSON.stringify(apU));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* ---------- Phase 9：運営（夫婦）— 計算 ---------- */
+  const o9 = await page.evaluate(() => {
+    const O = KN.socialOps, A = KN.social.addDays;
+    const people = [{ id: "a", displayName: "試験の本人", roles: ["self"], birthDate: "1990-03-01" }, { id: "b", displayName: "試験の妻", roles: ["spouse"], birthMonthDay: "02-29" },
+      { id: "c", displayName: "試験の友", roles: ["friend"] }];
+    const day = "2027-01-10";
+    const an = O.anniversaries({ people, settings: { weddingDate: "2020-05-03" } }, day);
+    const gifts = [{ id: "g1", personIds: ["b"], item: "指輪", date: "2026-05-03" }, { id: "g2", personIds: ["a", "b"], item: "旅行", date: "2026-01-01" }, { id: "g3", personIds: ["c"], item: "他人", date: "2026-02-02" },
+      { id: "g4", personIds: ["a"], item: "消した", deletedAt: "x" }];
+    const rc = [{ id: "r1", direction: "received", date: day, item: "済", thanks: "done" }, { id: "r2", direction: "received", date: A(day, -6), item: "未", thanks: "none" },
+      { id: "r3", direction: "received", date: A(day, -7), item: "古い" }, { id: "r4", direction: "given", date: day, item: "あげた" }];
+    return { an: an.map((x) => [x.key, x.date, x.years]), md: [O.nextMd("02-29", "2027-01-10"), O.nextMd("02-29", "2027-03-01"), O.nextMd("01-10", day), O.nextMd("01-09", day)],
+      cg: O.coupleGifts({ people, gifts }).map((g) => g.id), wk: O.weekReceived({ gifts: rc }, day).map((g) => g.id),
+      due: [O.dueReview({ weeklyReview: { weekday: 0 } }, "2027-01-10"), O.dueReview({ weeklyReview: { weekday: 0 }, lastReview: "2027-01-10" }, "2027-01-10"), O.dueReview({ weeklyReview: { weekday: 1 } }, "2027-01-10")] };
+  });
+  t.check("運営の計算：記念日は近い順（誕生日・妻の2/29は平年2/28・結婚は年数つき）、2/29 と過ぎた日は次の年",
+    (o9.an[0][0] === "birth:b" && o9.an[0][1] === "2027-02-28" && o9.an[1][0] === "birth:a" && o9.an[1][1] === "2027-03-01" && o9.an[1][2] === 37
+      && o9.an[2][0] === "wedding" && o9.an[2][1] === "2027-05-03" && o9.an[2][2] === 7 && o9.md.join() === "2027-02-28,2028-02-29,2027-01-10,2028-01-09"), JSON.stringify(o9));
+  t.check("運営の計算：夫婦の贈り物は二人だけが相手のもの（他人・消した物は除く）、今週もらった物は7日以内でお礼未済が先",
+    o9.cg.join() === "g1,g2" && o9.wk.join() === "r2,r1" && o9.due.join() === "true,false,false", JSON.stringify(o9));
+
+  /* ---------- Phase 9：運営（夫婦）— 画面 ---------- */
+  const OP = "#screen-social .sc-ops";
+  const tabTo = async (id) => { await page.click(`${OP} .js-tab .chip[data-id="${id}"]`); await page.waitForTimeout(150); };
+  await page.evaluate(() => {
+    const L = KN.store.social, today = KN.util.todayKey();
+    KN.store.reset();
+    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id, birthDate: "1990-03-01" });
+    L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: hw.id, birthDate: "1991-06-10" });
+    L.add("households", { name: "試験の実家", region: "九州", owner: "both" });
+    L.setSettings({ weddingDate: KN.social.addDays(today, 10).replace(/^\d{4}/, "2020") });
+    KN.app.showScreen("social"); KN.screens.social.toFace("ops");
+  });
+  await page.waitForTimeout(400);
+  const ui19 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll("#screen-social .sc-ops .js-tab .chip")].map((c) => c.textContent.trim()),
+    steps: [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-h span:first-child")].map((x) => x.textContent) }));
+  t.check("運営の面：札が6つ、見直しは5つの手順が順に並ぶ",
+    ui19.tabs.length === 6 && ui19.tabs[0] === "見直し" && ui19.steps.join("|") === "1 受信箱|2 お礼|3 4週間先まで|4 保留|5 夫婦で決めること", JSON.stringify(ui19));
+
+  /* 相談箱 → 見直しの議題 → 決めた（決定へ・箱から外れる） */
+  await tabTo("agenda");
+  await page.click(`${OP} .js-add`);
+  await page.fill(".sheet .js-text", "試験の相談：夏の帰省");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  await tabTo("review");
+  const ag19 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-part")].pop().textContent);
+  t.check("相談箱の項目が見直しの「夫婦で決めること」に自動で入る", /試験の相談：夏の帰省/.test(ag19) && /5夫婦で決めること1/.test(ag19.replace(/\s+/g, "")), ag19);
+  await page.click(`${OP} .sc-review .js-dec`);
+  await page.fill(".sheet .js-rej", "試験の見送り案");
+  await page.fill(".sheet .js-why", "試験の理由");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const d9 = await page.evaluate(() => { const L = KN.store.social; return { d: L.list("decisions").map((x) => [x.text, x.rejected, x.reason, x.date === KN.util.todayKey()]), ag: L.list("agenda").length }; });
+  t.check("「決めた」：決定に決めたこと・見送った案・理由・今日の日が入り、相談箱からは外れる",
+    d9.d.length === 1 && d9.d[0].join("|") === "試験の相談：夏の帰省|試験の見送り案|試験の理由|true" && d9.ag === 0, JSON.stringify(d9));
+  await tabTo("log");
+  const lg9 = await page.evaluate(() => document.querySelector("#screen-social .sc-ops .sc-row").textContent.replace(/\s+/g, " "));
+  t.check("決定ログの一行：決めたこと・見送り・理由が出る", /試験の相談：夏の帰省/.test(lg9) && /見送り：試験の見送り案/.test(lg9) && /試験の理由/.test(lg9), lg9);
+
+  /* 持ち主ボード：家の持ち主と領域の持ち主が提案の持ち主に反映される */
+  await tabTo("board");
+  const own09 = await page.evaluate(() => { const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.cardId === "anniv.wedding"); return s ? s.owner : null; });
+  await page.click(`${OP} .js-add`);
+  await page.fill(".sheet .js-name", "記念日");
+  await page.click('.sheet .js-owner .chip[data-id="spouse"]');
+  await page.fill(".sheet .js-min", "二人で一日あける");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const own19 = await page.evaluate(() => { const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.cardId === "anniv.wedding"); return { owner: s ? s.owner : null, area: KN.store.social.list("areas").map((a) => [a.name, a.owner, a.minimumStandard]) }; });
+  t.check("持ち主ボード：領域「記念日」を妻にすると、結婚記念日の提案の持ち主が 自分→妻 に変わる（最低限の約束も残る）",
+    own09 === "self" && own19.owner === "spouse" && JSON.stringify(own19.area) === JSON.stringify([["記念日", "spouse", "二人で一日あける"]]), JSON.stringify([own09, own19]));
+  await page.click(`${OP} .sc-row[data-id]:first-child`);
+  await page.waitForTimeout(250);
+  const hs9 = await page.evaluate(() => ({ del: !!document.querySelector(".sheet .menu-btn, .sheet [aria-label*='消']"), owners: document.querySelectorAll(".sheet .js-owner .chip").length }));
+  await page.click('.sheet .js-owner .chip[data-id="self"]');
+  await page.fill(".sheet .js-min", "お礼は3日以内");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const hz9 = await page.evaluate(() => KN.store.social.list("households").map((h) => [h.name, h.owner, h.minimumStandard]));
+  t.check("持ち主ボード：家の紙は持ち主と約束だけ（消す口なし）、保存で家の持ち主に入る", hs9.owners === 3 && !hs9.del && hz9[0].join("|") === "わが家|self|お礼は3日以内", JSON.stringify([hs9, hz9]));
+
+  /* 記念日・夫婦の贈り物 */
+  await tabTo("anniv");
+  const an9 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+  t.check("記念日：結婚記念日（年数・あと10日）が先頭、続けて二人の誕生日", /^結婚記念日/.test(an9[0]) && /あと10日/.test(an9[0]) && an9.length === 3 && /誕生日/.test(an9[1]), an9.join("|"));
+  await page.click(`${OP} .js-add`);
+  await page.waitForTimeout(250);
+  const gs9 = await page.evaluate(() => ({ title: document.querySelector(".sheet").textContent.slice(0, 30), who: [...document.querySelectorAll(".sheet .js-who .chip.is-active, .sheet .js-who .is-on")].length }));
+  await page.fill(".sheet .js-item", "試験の花束");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const cg9 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").map((g) => [g.item, g.direction, g.personIds.length]), rows: document.querySelectorAll("#screen-social .sc-ops .sc-row").length }));
+  t.check("夫婦の贈り物：妻あての「あげた」が入り、記念日の面の履歴に出る", cg9.g.length === 1 && cg9.g[0].join("|") === "試験の花束|given|1" && cg9.rows === 4, JSON.stringify([gs9, cg9]));
+
+  /* 家の大事な情報：行には名前だけ、内容は紙。範囲は保存され、AI のブリーフには入らない */
+  await tabTo("info");
+  await page.click(`${OP} .js-add`);
+  await page.fill(".sheet .js-label", "試験の病院");
+  await page.fill(".sheet .js-value", "090-0000-試験");
+  await page.click('.sheet .js-kind .chip[data-id="doctor"]');
+  await page.click('.sheet .js-vis .chip[data-id="couple"]');
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(250);
+  const inf9 = await page.evaluate(() => {
+    const L = KN.store.social, S = KN.screens.social;
+    const b = KN.socialAi.brief("today", { ...S.ruleCtx(), today: KN.util.todayKey(), holds: [], trips: [], ai: [] }, { level: 1, considerations: true, amounts: true });
+    return { rec: L.list("info").map((x) => [x.kind, x.label, x.value, x.visibility]), rows: document.querySelector("#screen-social .sc-ops").textContent, brief: b.text };
+  });
+  t.check("家の情報：種類・名前・内容・範囲（二人）が入り、行には内容を出さず、AI のブリーフにも入らない",
+    inf9.rec.length === 1 && inf9.rec[0].join("|") === "doctor|試験の病院|090-0000-試験|couple" && /試験の病院/.test(inf9.rows) && !/090-0000/.test(inf9.rows) && !/試験の病院|090-0000/.test(inf9.brief), JSON.stringify(inf9).slice(0, 400));
+
+  /* 見直しを終える・見直しの日にホームから */
+  await tabTo("review");
+  await page.click(`${OP} .js-end`);
+  await page.waitForTimeout(250);
+  const rv1 = await page.evaluate(() => KN.store.social.settings().lastReview === KN.util.todayKey());
+  await page.evaluate(() => { const L = KN.store.social, d = new Date(KN.util.todayKey() + "T00:00:00Z").getUTCDay(); L.setSettings({ lastReview: null, weeklyReview: { weekday: d, time: "20:00" } }); KN.screens.social.toFace("home"); });
+  await page.waitForTimeout(250);
+  const nu9 = await page.evaluate(() => !!document.querySelector("#screen-social .sc-nudge .js-go"));
+  await page.click("#screen-social .sc-nudge .js-go");
+  await page.waitForTimeout(250);
+  const nf9 = await page.evaluate(() => ({ face: KN.screens.social.face(), review: !!document.querySelector("#screen-social .sc-ops .sc-review") }));
+  t.check("見直しを終えると今日の日が残り、見直しの日はホームに「週次レビュー」が出て、押すと運営の見直しへ", rv1 && nu9 && nf9.face === "ops" && nf9.review, JSON.stringify([rv1, nu9, nf9]));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));

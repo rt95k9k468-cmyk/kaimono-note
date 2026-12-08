@@ -76,3 +76,8 @@
 - 計算は `js/social-ai.js`（`KN.socialAi`。画面なし）。棚 `ai`（端末だけ・30件）の一件＝ purpose・brief・ids（T-番号→提案）・names（呼び方→人／家）・level、
   反映したら response・diff（追加・変更・消した物。undo が読む）・counts・applied（行の字）・undone。30件を超えた古い往復は全文を空にして消す。
 - 貼り戻しは【取り込み】の間だけ。名前は 呼び方の表→登録の完全一致。見つからない・複数は既定で受信箱へ。決まりの提案（カード）の期限・持ち主は変えない（要確認へ）。
+
+## 運営（Phase 9）
+
+- 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。棚は全部で17。
+- 設定に `lastReview`（見直しを終えた日。端末だけ）。家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。

@@ -823,11 +823,11 @@
     return back;
   }
   /** 紙を開き、保存で kind に書く。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch, also }) {
+  function formSheet({ kind, id, title, body, read, first, watch, also, nodel }) {
     const was = id ? L().get(kind, id) : null;
     const foot = okFoot();
     let h = null;
-    const menu = was ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null;
+    const menu = was && !nodel ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null;
     h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, menu, watch });
     function submit() {
       const rec = read();
@@ -1606,7 +1606,7 @@
 
   /** ホーム：いま・お礼お返し待ち・4週間の見通し・今日の人・次に会う人・受信箱（PLAN.md §2.2）。どれも無ければ空。 */
   function homeFace() {
-    const parts = [nowPart(), KN.socialTies.holdPart(), waitPart(), outlookPart(), todayPeoplePart(), nextMeetPart(), inboxPart()].filter(Boolean);
+    const parts = [KN.socialOps.nudge(), nowPart(), KN.socialTies.holdPart(), waitPart(), outlookPart(), todayPeoplePart(), nextMeetPart(), inboxPart()].filter(Boolean);
     if (!parts.length) return null;
     const w = node(html`<div class="sc-home"></div>`);
     w.append(...parts);
@@ -1621,11 +1621,11 @@
     paintNav();
     const f = faceOf(face);
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
-    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : f.id === "kids" ? KN.socialKids.face() : f.id === "ai" ? KN.socialAiUi.face() : null;
+    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : f.id === "kids" ? KN.socialKids.face() : f.id === "ai" ? KN.socialAiUi.face() : f.id === "ops" ? KN.socialOps.face() : null;
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, multiChips, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, multiChips, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, outlookPart };
 })();
