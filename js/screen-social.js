@@ -1576,11 +1576,11 @@
     paintNav();
     const f = faceOf(face);
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
-    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : null;
+    const part = f.id === "home" ? homeFace() : f.id === "people" ? peopleFace() : f.id === "gifts" ? giftFace() : f.id === "cal" ? calFace() : f.id === "know" ? knowFace() : f.id === "kids" ? KN.socialKids.face() : null;
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, giftSheet, rateSheet, setup, family, suggSheet, cardSheet, ruleCtx, react, sayOf };
 })();

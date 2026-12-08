@@ -7592,6 +7592,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-glist .sc-tools { align-items: flex-start; }
 #screen-social .sc-filter { flex: 1; min-width: 0; margin: 0; }
 #screen-social .sc-filter > .field { margin-top: var(--sp-3); }
+/* 子ども（Phase 6）：カードは名前を大きく、年齢・クラス・次の節目を一行ずつ。 */
+#screen-social .sc-kids > .sc-lens { margin: var(--sp-3) 0 0; }
+#screen-social .sc-kid-card { display: flex; flex-direction: column; gap: var(--sp-1); width: 100%; padding: var(--sp-4); border: 0;
+  color: inherit; font: inherit; text-align: start; cursor: pointer; }
+#screen-social .sc-kid-name { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+#screen-social .sc-kid-facts { color: var(--c-text-2); }
+#screen-social .sc-kid-next { font-size: var(--fs-sub); color: var(--c-primary-ink, var(--c-text)); }
+#screen-social .sc-kid-plan .sc-row[data-kind="prep"] .sc-row-text { color: var(--c-text-2); }
 .sc-form .set-more > .field { margin-top: var(--sp-3); }
 /* 人の紙の呼び方・つながり：左に見る人か種類、右に呼び方か相手。 */
 .sc-form :is(.sc-kin, .sc-links) { list-style: none; margin: 0; padding: 0; }

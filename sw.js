@@ -101,6 +101,7 @@ const ASSETS = [
   "js/social-rules.js",
   "js/social-view.js",
   "js/social-daily.js",
+  "js/social-kids.js",
   "js/screen-social.js",
   "js/cards.js",
   "js/screen-notes.js",

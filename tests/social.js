@@ -1155,6 +1155,54 @@ const { open, checker } = require("./lib");
   t.check("家族年表：10年分。子の七五三（3歳）・入園、故人の一周忌", ch.length >= 8 && /試験の子.*七五三（3歳）/.test(at(yr0 + 1)) && /試験の子.*入園/.test(at(yr0 + 2)) && /試験の故人一周忌/.test(at(yr0)), JSON.stringify(ch).slice(0, 600));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- Phase 6：子ども（カード・節目と準備開始日・将来） ---------- */
+  const kp = await page.evaluate(() => {
+    const K = KN.socialKids, U = KN.social, today = "2026-12-08";
+    const girl = { displayName: "架空の子", roles: ["child"], sex: "female", birthDate: "2024-06-01" };
+    const rows = K.plan(girl, today), at = (l) => rows.find((x) => x.label === l) || {};
+    const baby = K.plan({ roles: ["child"], birthDate: "2026-01-20" }, today);
+    const s3of = (info) => (K.plan({ ...girl, birthDate: "2025-06-01", childInfo: info }, today).find((x) => x.label === "七五三（3歳）") || {}).date;
+    const kazoe = { man: s3of({}), kazoe: s3of({ shichigosanBasis: "kazoe" }) };
+    return { rows, s3: at("七五三（3歳）"), s3p: rows.find((x) => x.kind === "prep" && x.of === "七五三（3歳）"), nyu: at("入園（年少）"),
+      shou: at("小学入学"), rand: rows.find((x) => x.label === "ランドセル選び"), next: K.nextMark(rows), adult: at("成人（18歳）"),
+      baby: baby.slice(0, 3), kazoe, entry: U.entryYear("2024-06-01"), none: K.plan({ roles: ["child"] }, today).length };
+  });
+  t.check("節目：七五三（満3歳＝2027/11/15）と写真館の準備（180日前）・入園（年少）・小学入学とランドセル（年中の5月）・成人",
+    kp.s3.date === "2027-11-15" && kp.s3p && kp.s3p.date === "2027-05-19" && kp.nyu.date === "2028-04-01" && kp.shou.date === `${kp.entry}-04-01`
+    && kp.rand.date === `${kp.entry - 2}-05-01` && kp.adult.date === "2042-06-01" && kp.next.label === "七五三（3歳）", JSON.stringify(kp).slice(0, 900));
+  t.check("節目：0歳は初誕生（1歳）と、始まった準備（60日前）が頭に。数え年なら七五三は1年早い。誕生日が無ければ空",
+    kp.baby[0].kind === "prep" && kp.baby[0].label === "初誕生の段取り" && kp.baby.some((x) => x.label === "初誕生（1歳）")
+    && kp.kazoe.man === "2028-11-15" && kp.kazoe.kazoe === "2027-11-15" && kp.none === 0,
+    JSON.stringify({ baby: kp.baby, kazoe: kp.kazoe }));
+  const kd = await page.evaluate(() => {
+    KN.store.reset();
+    KN.app.showScreen("social");
+    KN.screens.social.toFace("kids");
+    return { empty: !!document.querySelector("#screen-social .empty"), add: !!document.querySelector("#screen-social .js-add-kid") };
+  });
+  t.check("子どもの面：子がいなければ空の絵と「子どもを入れる」", kd.empty && kd.add, JSON.stringify(kd));
+  await page.evaluate(() => {
+    const L = KN.store.social;
+    L.add("people", { displayName: "架空の子", roles: ["child"], sex: "male" });
+  });
+  await page.waitForTimeout(300);
+  const kb = await page.evaluate(() => ({ birth: !!document.querySelector("#screen-social .sc-kid .js-birth"), plan: !!document.querySelector("#screen-social .sc-kid-plan") }));
+  await page.evaluate(() => {
+    const L = KN.store.social, y = +KN.util.todayKey().slice(0, 4), k = L.list("people")[0];
+    L.update("people", k.id, { birthDate: `${y - 2}-${KN.util.todayKey().slice(5)}` });
+  });
+  await page.waitForTimeout(300);
+  const kc = await page.evaluate(() => {
+    const q = (s) => document.querySelector(`#screen-social ${s}`);
+    return { card: q(".sc-kid-card").textContent.replace(/\s+/g, ""), plan: [...document.querySelectorAll("#screen-social .sc-kid-plan .sc-row")].map((r) => [r.dataset.kind, r.textContent.replace(/\s+/g, "")]),
+      far: [...document.querySelectorAll("#screen-social .sc-kid-far .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")) };
+  });
+  t.check("誕生日を入れると、カードに年齢・クラスと次の節目、節目と準備開始日が並び、先は将来に",
+    kb.birth && !kb.plan && /^架空の子2歳/.test(kc.card) && /次：/.test(kc.card) && kc.plan.some((x) => x[0] === "prep" && /準備/.test(x[1]))
+    && kc.plan.some((x) => x[0] === "mark" && /七五三/.test(x[1])) && kc.far.some((x) => /小学入学/.test(x)) && kc.far.some((x) => /成人/.test(x)),
+    JSON.stringify(kc).slice(0, 900));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
