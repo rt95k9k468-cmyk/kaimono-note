@@ -7498,6 +7498,11 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }
 #screen-social .sc-nav .icon-btn[aria-pressed="true"] { background: var(--c-surface); color: var(--c-text); box-shadow: var(--shadow-1); }
 #screen-social .sc-seg { margin: var(--sp-3) var(--sp-4) 0; }
+/* 頭の＋は一つ（人と家）。沈んだ面の丸で押せると分かる。 */
+#screen-social .sc-tools > .icon-btn { width: 44px; height: 44px; background: var(--c-surface-2); color: var(--c-text); }
+/* 人の頁の頭：呼び方・年齢・誕生日・家と、直す。 */
+#screen-social .sc-facts { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) var(--sp-4) 0; padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4); }
+#screen-social .sc-facts > span { flex: 1; min-width: 0; color: var(--c-text-2); }
 #screen-social .sc-page-h { display: flex; align-items: center; gap: var(--sp-1); margin: var(--sp-2) var(--sp-4) 0 var(--sp-2); }
 #screen-social .sc-page-h h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); }
 #screen-social .sc-others .sc-row-hit > svg { flex: none; width: var(--ico); height: var(--ico); color: var(--c-text-2); }

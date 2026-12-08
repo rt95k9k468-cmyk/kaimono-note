@@ -261,12 +261,16 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     L.add("people", { displayName: "試験の自分", roles: ["self"], sex: "male", birthDate: "1990-05-01", householdId: h.id });
   });
   await page.waitForTimeout(400);
-  await page.click("#screen-social .js-add-house");
+  const addMenu = await (async () => { await page.click("#screen-social .sc-people .js-add"); await page.waitForTimeout(300);
+    const m = await page.$$eval(".sheet .act-label", (es) => es.map((e) => e.textContent.trim())); await page.click('.sheet .act-row:has-text("家を追加")'); return m; })();
+  t.check("人と家の＋は一つ：人・家・出来事を記録（家族をまとめて入れるは自分が居るので無い）", addMenu.join("|") === "人を追加|家を追加|出来事を記録", addMenu.join("|"));
   await page.waitForTimeout(400);
   await page.fill(".sheet .sc-form .js-name", "試験の実家");
   await page.click('.sheet .sc-form .js-region .chip[data-id="東北"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
+  await page.click('#screen-social .sc-people .seg-btn[data-id="houses"]');
+  await page.waitForTimeout(300);
   const h2 = await page.evaluate(() => ({ hs: KN.store.social.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
     heads: [...document.querySelectorAll("#screen-social .sc-part .sc-h-hit")].map((e) => e.textContent.replace(/\s+/g, "")) }));
   t.check("家を足す：名前・地域、持ち主は既定の二人。わが家が上", h2.hs.join("|") === "試験の家:関東:self|試験の実家:東北:both"
@@ -288,6 +292,12 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("人の行：名前・年齢", p2.roles.length === 1 && p2.roles[0] === "試験の母" + p2.age, JSON.stringify(p2.roles));
   await page.click("#screen-social .sc-part:nth-child(2) .sc-row-hit");
   await page.waitForTimeout(400);
+  const pp = await page.evaluate(() => ({ face: KN.screens.social.face(), title: document.querySelector("#screen-social .sc-page-h h2")?.textContent,
+    facts: document.querySelector("#screen-social .sc-facts span")?.textContent, up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
+  t.check("人の行を押すとその人の頁（題は名前・年齢と誕生日と家・戻るは人と家へ）", pp.face === "person" && pp.title === "試験の母" && /歳・1960\/5\/5生まれ・試験の実家$/.test(pp.facts || "")
+    && pp.up === "人と家へ戻る", JSON.stringify(pp));
+  await page.click("#screen-social .sc-facts .js-edit");
+  await page.waitForTimeout(400);
   await page.fill(".sheet .sc-form .js-alias", "試験ばあ、ばあば");
   await page.fill(".sheet .sc-form .js-birth", "あいう");
   await page.click(".sheet .js-ok");
@@ -305,7 +315,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("直したあとの「元に戻す」で前の形へ", p4.birthDate === "1960-05-05" && p4.birthMonthDay == null && !p4.aliases.length,
     JSON.stringify(p4));
   await page.evaluate(() => { const L = KN.store.social, m = L.list("people").find((p) => p.displayName === "試験の母");
-    L.update("people", m.id, { aliases: ["ばあば"] }); });
+    L.update("people", m.id, { aliases: ["ばあば"] }); KN.screens.social.toFace("people"); });
   await page.waitForTimeout(300);
   await page.fill("#screen-social .js-find", "ばあば");
   await page.waitForTimeout(300);
@@ -334,7 +344,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.evaluate(() => { const L = KN.store.social, h = L.list("households").find((x) => x.name === "試験の家");
     L.add("people", { displayName: "試験の子", roles: ["child"], sex: "female", birthDate: "2025-12-10", householdId: h.id }); });
   await page.waitForTimeout(300);
-  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の母" }).click();
+  await page.evaluate(() => KN.screens.social.personSheet(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await page.waitForTimeout(400);
   await page.click('.sheet .sc-form .js-kind .chip[data-id="child"]');
   const toNames = await page.$$eval(".sheet .sc-form .js-to .chip", (bs) => bs.map((b) => b.textContent.trim()));
@@ -354,13 +364,13 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   });
   t.check("保存：線はこの人に書く（相手はこの人の子）・一覧の札は自分から見た「母」",
     saved.rel.length === 1 && saved.rel[0].toPersonId === saved.me && saved.rel[0].kind === "child" && saved.tag === "母", JSON.stringify(saved));
-  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の自分" }).click();
+  await page.evaluate(() => KN.screens.social.personSheet(KN.store.social.list("people").find((p) => p.displayName === "試験の自分").id));
   await page.waitForTimeout(400);
   const rev = await rowsOf(".sheet .sc-links li");
   t.check("相手の紙：逆向きの線（親）と続柄から出る線（子）は × なし", rev.join("|") === "親試験の母|子試験の子", JSON.stringify(rev));
   await page.click(".sheet .js-close");
   await page.waitForTimeout(400);
-  await page.locator("#screen-social .sc-row-hit", { hasText: "試験の母" }).click();
+  await page.evaluate(() => KN.screens.social.personSheet(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await page.waitForTimeout(400);
   await page.click(".sheet .sc-links .js-x");
   await page.click(".sheet .js-ok");
@@ -376,13 +386,13 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     L.add("people", { displayName: "試験の先生", groups: ["園", "恩師"] });
     L.add("people", { displayName: "試験の友", groups: ["園"] }); });
   await page.waitForTimeout(400);
-  const lensChips = await page.$$eval("#screen-social .sc-lens .chip", (bs) => bs.map((b) => b.textContent.replace(/\s+/g, "")));
-  t.check("見方の札：家ごと・家系図・グループ（人数の多い順）・出来事", lensChips.join("|") === "家ごと|家系図|園2|恩師1|出来事", lensChips.join("|"));
-  await page.click('#screen-social .sc-lens .chip[data-id="g:園"]');
+  const lensChips = await page.$$eval("#screen-social .sc-people .seg-btn", (bs) => bs.map((b) => b.textContent.trim()));
+  t.check("見方は一本の seg：人・家・家系図", lensChips.join("|") === "人|家|家系図", lensChips.join("|"));
+  await page.click('#screen-social .sc-people .seg-btn[data-id="people"]');
   await page.waitForTimeout(300);
-  const inGroup = await page.$$eval("#screen-social .sc-part .sc-row-text", (es) => es.map((e) => e.textContent.trim()));
-  t.check("グループの札で、その人たちだけ", inGroup.length === 2 && inGroup.every((x) => /試験の(先生|友)/.test(x)), inGroup.join("|"));
-  await page.click('#screen-social .sc-lens .chip[data-id="tree"]');
+  const inGroup = await page.$$eval("#screen-social .sc-people .sc-part", (es) => es.map((e) => e.querySelector(".sc-h").textContent.trim() + ":" + [...e.querySelectorAll(".sc-row-text")].map((x) => x.childNodes[0].textContent.trim()).join(",")));
+  t.check("人の見方：家族→親戚→グループ（人数の多い順。一人は一度だけ）", inGroup.join("|") === "家族:試験の自分,試験の子|親戚:試験の母|園:試験の先生,試験の友", inGroup.join("|"));
+  await page.click('#screen-social .sc-people .seg-btn[data-id="tree"]');
   await page.waitForTimeout(300);
   const tree = await page.evaluate(() => {
     const T = document.querySelector("#screen-social .sc-tree");
@@ -394,7 +404,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     tree.one && tree.rows.join("|") === "親:試験の母|本人:試験の自分|子ども:試験の子", JSON.stringify(tree));
   await page.fill("#screen-social .js-find", "先生");
   await page.waitForTimeout(300);
-  const lensOff = await page.evaluate(() => document.querySelector("#screen-social .sc-lens").classList.contains("is-off")
+  const lensOff = await page.evaluate(() => document.querySelector("#screen-social .sc-people .js-lens").hidden
     && !document.querySelector("#screen-social .sc-tree"));
   await page.fill("#screen-social .js-find", "");
   await page.waitForTimeout(300);
@@ -1053,8 +1063,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("次に会う人：予定のある人の「次に会ったら」", hm.meet.length === 1 && /^会う予定さん近況を聞く・本を返す/.test(hm.meet[0]), JSON.stringify(hm.meet));
   await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
   await page.waitForTimeout(400);
-  t.check("今日の人の行を押すと人の紙が開く", await page.evaluate(() => !!document.querySelector(".sheet")));
-  await page.keyboard.press("Escape");
+  const tpg = await page.evaluate(() => ({ face: KN.screens.social.face(), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
+  t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpg.face === "person" && tpg.up === "ホームへ戻る", JSON.stringify(tpg));
+  await page.click("#screen-social .sc-page-h .js-up");
   await page.waitForTimeout(300);
 
   /* ---------- Phase 5B：暦の面（月・年間） ---------- */
@@ -1429,9 +1440,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     L.add("people", { displayName: "架空の祖父", birthDate: "1950-05-05", householdId: h.id, roles: [] });
     return +KN.util.todayKey().slice(0, 4);
   });
-  await page.evaluate(() => KN.screens.social.toFace("people"));
+  await page.evaluate(() => KN.screens.social.toFace("events"));
   await page.waitForTimeout(400);
-  await page.click('#screen-social .sc-lens .chip[data-id="events"]');
   await page.waitForTimeout(300);
   await page.click("#screen-social .sc-events .js-add-event");
   await page.waitForTimeout(350);
