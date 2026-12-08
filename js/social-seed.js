@@ -1,0 +1,96 @@
+/* =========================================================
+   くらしノート — social の知識カード（シード。docs/social/PLAN.md 付録A）
+   世間の型（時期・相場・のし）。どれも「一般的な目安」か公的情報で、根拠（source）と確認日（lastVerified）を持つ。
+   家のならわしで上書きできる（js/social-rules.js）。日程が毎年変わるもの（年賀状など）は年1回見直す。
+   記録ではない（state に写さない）。使う・使わないは ならわし（customs）の棚に書く。
+   付録Aからの手直し：年度末のお礼は通っている子だけ（conditions.enrolled）。
+   ========================================================= */
+(function () {
+  "use strict";
+
+  window.KN.socialSeed = {
+  version: "2026-12-07",
+  cards: [
+    {"id":"annual.otoshidama","category":"暦","title":"お年玉","trigger":{"type":"annual","month":1,"day":1},"leadDays":14,"suggestion":"渡す子どもと額（我が家の相場表）を確かめ、新札とポチ袋を用意する","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.kanchu","category":"暦","title":"寒中見舞い","trigger":{"type":"annualRange","start":"01-08","end":"02-03"},"leadDays":3,"suggestion":"喪中の家や、年賀状を出しそびれた相手に寒中見舞いを出す","appliesTo":"household","conditions":{"needsKanchu":true},"note":"松の内明け〜立春の前日。立春は年により2月3日か4日","source":"https://allabout.co.jp/gm/gc/71844/","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.setsubun","category":"暦","title":"節分","trigger":{"type":"annual","month":2,"day":3},"leadDays":7,"suggestion":"豆まきの準備。5歳以下の子には豆・ナッツを食べさせない（消費者庁の注意喚起）","appliesTo":"self","note":"立春の前日。年により2月2日","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"annual.hinamatsuri","category":"暦","title":"ひな祭り","trigger":{"type":"annual","month":3,"day":3},"leadDays":21,"suggestion":"女の子のいる家のひな祭り。初節句なら贈り物とお祝いの段取り","appliesTo":"household","conditions":{"hasGirl":true},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.nyugaku-iwai","category":"暦","title":"入学祝いを贈る","trigger":{"type":"schoolYear","grades":[1,7,10],"month":3,"day":1},"leadDays":30,"suggestion":"春に小・中・高へ入学する甥姪へ、入学前（2〜3月）に贈る。額は我が家の相場表","appliesTo":"person","conditions":{"role":"nephewNiece"},"noshi":"御入学御祝・紅白蝶結び","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.higan-haru","category":"暦","title":"春彼岸","trigger":{"type":"annual","month":3,"day":20},"leadDays":7,"suggestion":"お墓参りの予定（春分の日の前後3日間）","appliesTo":"self","note":"春分の日は年により3月20日か21日","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.nendomatsu","category":"暦","title":"年度末のお礼","trigger":{"type":"annual","month":3,"day":25},"leadDays":14,"suggestion":"園・学校の先生へのお礼（贈り物ができるかは園・学校の方針を確かめる）","appliesTo":"child","lastVerified":"2026-12-07","confidence":"一般的な目安","conditions":{"enrolled":true}},
+    {"id":"annual.shinnendo","category":"暦","title":"新年度","trigger":{"type":"annual","month":4,"day":1},"leadDays":14,"suggestion":"先生・クラスの保護者の名前を更新する。異動のあいさつと報告","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.tango","category":"暦","title":"端午の節句","trigger":{"type":"annual","month":5,"day":5},"leadDays":21,"suggestion":"男の子のいる家の端午の節句。初節句なら贈り物とお祝いの段取り","appliesTo":"household","conditions":{"hasBoy":true},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.hahanohi","category":"暦","title":"母の日","trigger":{"type":"nthWeekday","month":5,"weekday":0,"nth":2},"leadDays":21,"suggestion":"母・義母への贈り物（去年の品と重ならないように）","appliesTo":"person","conditions":{"role":"mother"},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.chichinohi","category":"暦","title":"父の日","trigger":{"type":"nthWeekday","month":6,"weekday":0,"nth":3},"leadDays":21,"suggestion":"父・義父への贈り物（去年の品と重ならないように）","appliesTo":"person","conditions":{"role":"father"},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.ochugen","category":"暦","title":"お中元","trigger":{"type":"annualRange","regionTable":"ochugenByRegion"},"leadDays":21,"suggestion":"お中元を贈る家を確かめて手配する（時期は贈る相手の地域で判定）","appliesTo":"household","conditions":{"sendsOchugen":true},"noshi":"御中元・紅白蝶結び","source":"https://furunavi.jp/discovery/?p=11393","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.shochu","category":"暦","title":"暑中見舞い","trigger":{"type":"annualRange","start":"07-07","end":"08-06"},"leadDays":7,"suggestion":"暑中見舞いを出す相手を確かめる（梅雨明け〜立秋の前日が目安）","appliesTo":"household","conditions":{"sendsShochu":true},"note":"立秋は年により8月7日か8日","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.kisei-bon","category":"暦","title":"お盆の帰省","trigger":{"type":"annual","month":8,"day":13},"leadDays":45,"suggestion":"交通・宿の予約、相手別のお土産、お墓参り、実家での予定","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.zansho","category":"暦","title":"残暑見舞い","trigger":{"type":"annualRange","start":"08-08","end":"08-31"},"leadDays":3,"suggestion":"暑中見舞いを出しそびれた相手には残暑見舞い（立秋以降）","appliesTo":"household","conditions":{"sendsShochu":true},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.keiro","category":"暦","title":"敬老の日","trigger":{"type":"nthWeekday","month":9,"weekday":1,"nth":3},"leadDays":14,"suggestion":"祖父母へのお祝い。子どもの写真や絵を添える案も","appliesTo":"person","conditions":{"role":"grandparent"},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.higan-aki","category":"暦","title":"秋彼岸","trigger":{"type":"annual","month":9,"day":23},"leadDays":7,"suggestion":"お墓参りの予定（秋分の日の前後3日間）","appliesTo":"self","note":"秋分の日は年により9月22日か23日","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.hoikusho","category":"暦","title":"保育所の4月入所申込","trigger":{"type":"annual","month":10,"day":15},"leadDays":30,"suggestion":"4月入所の申込（時期は市の案内で確かめる）。就労証明書は職場に早めに頼む","appliesTo":"child","conditions":{"enrolled":false,"wantsDaycare":true},"lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.mochu","category":"暦","title":"喪中はがき","trigger":{"type":"annualRange","start":"11-20","end":"12-10"},"leadDays":14,"suggestion":"今年身内に不幸があった場合、11月下旬〜12月上旬に届くよう喪中はがきを出す","appliesTo":"self","conditions":{"mourningThisYear":true},"source":"https://bestcalendar.jp/guides/kurashi/mochu-hagaki","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.oseibo","category":"暦","title":"お歳暮","trigger":{"type":"annualRange","start":"12-01","end":"12-20"},"leadDays":21,"suggestion":"お歳暮を贈る家を確かめて手配する。年内に届かないときは松の内まで「御年賀」、その後は「寒中御見舞」","appliesTo":"household","conditions":{"sendsOseibo":true},"noshi":"御歳暮・紅白蝶結び","source":"https://www.takashimaya.co.jp/shopping/gift/story/ochugen/FA18949/","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.nengajo","category":"暦","title":"年賀状","trigger":{"type":"annualRange","start":"12-20","end":"12-27"},"leadDays":14,"suggestion":"年賀状の枚数と宛名を確かめ、喪中の家を外す。元日に届く投函の期間に出す","appliesTo":"household","conditions":{"sendsNengajo":true},"note":"2027年用は引受開始が12月20日、元日配達の目安が12月27日（毎年変わる）","source":"https://files.japanpost.jp/assets/34d9d11432734cfaa759e78fe395b688/159168aef19d465baf3350d358e46fa9/20260831_02_06.pdf","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"annual.christmas","category":"暦","title":"クリスマス","trigger":{"type":"annual","month":12,"day":25},"leadDays":21,"suggestion":"子どものプレゼントと、親戚の子への贈り物。誕生日が近い子は重複に注意","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.tanaoroshi","category":"暦","title":"年末の棚卸し","trigger":{"type":"annual","month":12,"day":28},"leadDays":3,"suggestion":"年賀状リスト・相場表・ならわし・家族年表・知識カードを見直す","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"annual.kisei-nenmatsu","category":"暦","title":"年末年始の帰省","trigger":{"type":"annual","month":12,"day":29},"leadDays":45,"suggestion":"交通・宿の予約、相手別のお土産、お年玉の準備、実家での予定","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"age.birthday","category":"年齢","title":"誕生日","trigger":{"type":"birthday"},"leadDays":21,"suggestion":"贈り物の要否と候補（ほしい物メモ・去年の品）を確かめる","appliesTo":"person","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"age.hatsutanjo","category":"子ども","title":"初誕生（1歳）","trigger":{"type":"age","years":1},"leadDays":60,"suggestion":"一升餅・選び取りなどの段取り。いただいたお祝いはその日のうちに記録する","appliesTo":"child","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"age.vaccine-1y","category":"子ども","title":"1歳の定期接種","trigger":{"type":"age","years":1},"leadDays":0,"suggestion":"MR・水痘・五種混合の追加・小児用肺炎球菌の追加。予約は自治体アプリ等で行い、ここでは予約と付き添いだけを記録する","appliesTo":"child","source":"https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/kenkou/kekkaku-kansenshou/yobou-sesshu/vaccine/years-1.html","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.daredemo","category":"子ども","title":"こども誰でも通園制度","trigger":{"type":"age","months":6},"leadDays":30,"suggestion":"保育所等に通っていない生後6か月〜3歳未満の間は、月10時間まで利用できる。使うなら市の認定を申請する","appliesTo":"child","conditions":{"enrolled":false},"source":"https://www.pref.fukushima.lg.jp/sec/21035b/daredemo-tsuen.html","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.kenshin-18m","category":"子ども","title":"1歳6か月児健診","trigger":{"type":"age","months":18},"leadDays":14,"suggestion":"市の案内を確かめ、日程と付き添いを決める","appliesTo":"child","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.kenshin-3y","category":"子ども","title":"3歳児健診","trigger":{"type":"age","years":3},"leadDays":14,"suggestion":"市の案内を確かめ、日程と付き添いを決める","appliesTo":"child","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.shichigosan","category":"子ども","title":"七五三","trigger":{"type":"shichigosan","ages":{"female":[3,7],"male":[5]}},"leadDays":180,"suggestion":"数え年と満年齢のどちらでするか決め、写真館の予約・衣装・参拝の段取りをする","appliesTo":"child","note":"男の子の3歳も祝う地域・家がある（ならわしで設定）","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"once.kodomo-nisa","category":"子ども","title":"こどもNISA","trigger":{"type":"once","date":"2027-01-01"},"leadDays":30,"suggestion":"2027年1月開始。子ども名義のつみたて投資枠（年60万円まで）を使うか夫婦で決め、決定ログに残す","appliesTo":"child","source":"https://www.dir.co.jp/report/research/law-research/tax/20260526_025774.html","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"school.randoseru","category":"子ども","title":"ランドセル選び","trigger":{"type":"schoolYear","classAge":4,"month":5,"day":1},"leadDays":0,"suggestion":"年中の春〜年長にかけてランドセルを選ぶ（祖父母が贈るかも確かめる）","appliesTo":"child","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"school.shugakuji","category":"子ども","title":"就学前の手続き","trigger":{"type":"schoolYear","classAge":5,"month":10,"day":1},"leadDays":14,"suggestion":"就学時健診の案内、学童保育の申込時期を確かめる。MRの2回目は年長のうちに","appliesTo":"child","lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.seijin","category":"年齢","title":"成人（18歳）","trigger":{"type":"age","years":18},"leadDays":30,"suggestion":"成人のお祝いを贈るか決める","appliesTo":"person","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"age.choju","category":"年齢","title":"長寿祝い","trigger":{"type":"longevity","ages":[60,70,77,80,88,90,99,100]},"leadDays":365,"suggestion":"還暦・古希・喜寿・傘寿・米寿・卒寿・白寿・百寿のお祝いを検討する。満か数えかは家のならわし","appliesTo":"person","noshi":"祝還暦など・紅白蝶結び","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"age.parent-65","category":"年齢","title":"親の65歳（情報）","trigger":{"type":"age","years":65},"leadDays":30,"suggestion":"介護保険の第1号被保険者になる年齢。知っておく情報として表示する","appliesTo":"person","conditions":{"role":"parent"},"lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"age.parent-75","category":"年齢","title":"親の75歳（情報）","trigger":{"type":"age","years":75},"leadDays":30,"suggestion":"後期高齢者医療制度に移る年齢。知っておく情報として表示する","appliesTo":"person","conditions":{"role":"parent"},"lastVerified":"2026-12-07","confidence":"公的"},
+    {"id":"event.gift-received","category":"出来事","title":"いただき物のお礼","trigger":{"type":"giftReceived"},"leadDays":0,"suggestion":"3日以内にお礼の連絡。お返しの要否は returnRules と家のならわしで判定する","appliesTo":"person","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.birth","category":"出来事","title":"出産の知らせ","trigger":{"type":"event","eventKind":"birth"},"leadDays":0,"suggestion":"お祝いの言葉。出産祝いは生後7日〜1か月ごろに贈り、訪問は落ち着いてから","appliesTo":"household","noshi":"御出産御祝・紅白蝶結び","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.marriage","category":"出来事","title":"結婚の知らせ","trigger":{"type":"event","eventKind":"marriage"},"leadDays":0,"suggestion":"お祝いの言葉と結婚祝い（式に出るならご祝儀）","appliesTo":"person","noshi":"寿・紅白結び切り","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.death","category":"出来事","title":"訃報","trigger":{"type":"event","eventKind":"death"},"leadDays":0,"suggestion":"通夜・葬儀への参列の判断、香典・供花。年忌を登録し、身内なら今年の喪中を設定する","appliesTo":"household","noshi":"御霊前など（宗派で異なる）・結び切り","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.hospital","category":"出来事","title":"入院の知らせ","trigger":{"type":"event","eventKind":"hospital"},"leadDays":0,"suggestion":"お見舞いは相手の都合を確かめてから。品は病院の決まりも確かめる","appliesTo":"person","noshi":"御見舞","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.moving","category":"出来事","title":"引っ越し・新築","trigger":{"type":"event","eventKind":"moving"},"leadDays":0,"suggestion":"住所を更新する。新築に招かれたら新築祝い","appliesTo":"household","noshi":"御新築御祝・紅白蝶結び","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.enrollment","category":"出来事","title":"入園・入学の知らせ","trigger":{"type":"event","eventKind":"enrollment"},"leadDays":0,"suggestion":"入学祝いの要否と額（我が家の相場表）を決める","appliesTo":"person","noshi":"御入学御祝・紅白蝶結び","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"event.stay","category":"出来事","title":"お世話になった","trigger":{"type":"event","eventKind":"stay"},"leadDays":0,"suggestion":"当日〜翌日にお礼。「次はこちらが招く番」を家のメモに残す","appliesTo":"household","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"interval.keep-in-touch","category":"間隔","title":"そういえば","trigger":{"type":"interval"},"leadDays":0,"suggestion":"しばらく連絡していない人に近況を送る（期限ではなく目安）","appliesTo":"person","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"anniv.wedding","category":"記念日","title":"結婚記念日","trigger":{"type":"anniversary","field":"weddingDate"},"leadDays":21,"suggestion":"夫婦の記念日。去年の過ごし方と贈り物を確かめる","appliesTo":"self","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+    {"id":"anniv.memorial","category":"記念日","title":"年忌法要","trigger":{"type":"memorial","nths":[1,3,7,13,17,23,27,33]},"leadDays":90,"suggestion":"施主なら会場・案内・引き物、参列なら日程・香典・供物を準備する","appliesTo":"person","noshi":"御仏前など（宗派で異なる）・結び切り","lastVerified":"2026-12-07","confidence":"一般的な目安"},
+  ],
+  /* お返しの決まり。policy：required＝要る／householdRule＝家のならわし／notRequired＝要らない。 */
+  returnRules: [
+    {"occasion":"出産","policy":"required","dueDays":30,"ratio":"1/3〜1/2","noshi":"内祝・紅白蝶結び"},
+    {"occasion":"結婚","policy":"required","dueDays":30,"ratio":"1/2","noshi":"内祝・紅白結び切り"},
+    {"occasion":"新築","policy":"required","dueDays":30,"ratio":"1/3〜1/2","noshi":"内祝・紅白蝶結び"},
+    {"occasion":"見舞い","policy":"required","dueDays":30,"ratio":"1/3〜1/2","noshi":"快気祝・紅白結び切り","note":"回復してから"},
+    {"occasion":"香典","policy":"required","dueDays":49,"dueFrom":"deathDate","ratio":"1/3〜1/2","noshi":"志など・結び切り（地域差あり）","note":"四十九日（忌明け）のあと"},
+    {"occasion":"入園入学","policy":"householdRule","noshi":"内祝・紅白蝶結び"},
+    {"occasion":"誕生日","policy":"householdRule","note":"お礼と本人の写真"},
+    {"occasion":"クリスマス","policy":"householdRule","note":"お礼と本人の写真"},
+    {"occasion":"初誕生","policy":"householdRule","note":"お礼と当日の写真"},
+    {"occasion":"お年玉","policy":"notRequired","note":"お礼。相手の子へのお年玉で返す形も"},
+    {"occasion":"お中元","policy":"notRequired","note":"お礼状か電話"},
+    {"occasion":"お歳暮","policy":"notRequired","note":"お礼状か電話"},
+    {"occasion":"お土産","policy":"notRequired","note":"お礼。次の機会に"},
+    {"occasion":"お下がり","policy":"notRequired","note":"お礼と、着ている写真"},
+    {"occasion":"もてなし","policy":"notRequired","note":"当日〜翌日にお礼。次はこちらが招く番"},
+  ],
+  /* お中元の時期は贈る相手の家の地域で（家に地域が無ければ設定の地域）。沖縄は旧暦（lunar-MM-DD）。 */
+  ochugenByRegion: {
+    "北海道": {"start":"07-15","end":"08-15"},
+    "東北": {"start":"07-01","end":"07-15"},
+    "関東": {"start":"07-01","end":"07-15"},
+    "北陸": {"start":"07-01","end":"08-15","note":"地区により7月前半、または7月中旬〜8月15日"},
+    "東海": {"start":"07-15","end":"08-15"},
+    "関西": {"start":"07-15","end":"08-15"},
+    "中国": {"start":"07-15","end":"08-15"},
+    "四国": {"start":"07-15","end":"08-15"},
+    "九州": {"start":"08-01","end":"08-15","note":"早まる傾向がある"},
+    "沖縄": {"start":"lunar-07-13","end":"lunar-07-15","note":"旧暦"},
+  },
+  };
+})();

@@ -486,24 +486,8 @@
 
   /* ---------------- もらったあとの流れ（PLAN.md §5.4・付録A returnRules） ---------------- */
 
-  /* お返しの決まり（付録A）。policy：required＝要る／householdRule＝家のならわし／notRequired＝要らない。 */
-  const RETURN_RULES = [
-    { occasion: "出産", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "内祝・紅白蝶結び" },
-    { occasion: "結婚", policy: "required", dueDays: 30, ratio: "1/2", noshi: "内祝・紅白結び切り" },
-    { occasion: "新築", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "内祝・紅白蝶結び" },
-    { occasion: "見舞い", policy: "required", dueDays: 30, ratio: "1/3〜1/2", noshi: "快気祝・紅白結び切り", note: "回復してから" },
-    { occasion: "香典", policy: "required", dueDays: 49, dueFrom: "deathDate", ratio: "1/3〜1/2", noshi: "志など・結び切り（地域差あり）", note: "四十九日（忌明け）のあと" },
-    { occasion: "入園入学", policy: "householdRule", noshi: "内祝・紅白蝶結び" },
-    { occasion: "誕生日", policy: "householdRule", note: "お礼と本人の写真" },
-    { occasion: "クリスマス", policy: "householdRule", note: "お礼と本人の写真" },
-    { occasion: "初誕生", policy: "householdRule", note: "お礼と当日の写真" },
-    { occasion: "お年玉", policy: "notRequired", note: "お礼。相手の子へのお年玉で返す形も" },
-    { occasion: "お中元", policy: "notRequired", note: "お礼状か電話" },
-    { occasion: "お歳暮", policy: "notRequired", note: "お礼状か電話" },
-    { occasion: "お土産", policy: "notRequired", note: "お礼。次の機会に" },
-    { occasion: "お下がり", policy: "notRequired", note: "お礼と、着ている写真" },
-    { occasion: "もてなし", policy: "notRequired", note: "当日〜翌日にお礼。次はこちらが招く番" },
-  ];
+  /* お返しの決まり（付録A。数値は js/social-seed.js だけに書く）。 */
+  const RETURN_RULES = KN.socialSeed.returnRules;
   const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
     { id: "householdRule", label: "家のならわし" }, { id: "undecided", label: "未定" }];
   /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */

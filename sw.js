@@ -96,6 +96,7 @@ const ASSETS = [
   "js/screen-diet.js",
   "js/screen-list.js",
   "js/screen-prices.js",
+  "js/social-seed.js",
   "js/social.js",
   "js/screen-social.js",
   "js/cards.js",
