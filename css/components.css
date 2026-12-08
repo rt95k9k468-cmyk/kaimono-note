@@ -719,7 +719,7 @@ button, [role="tab"] {
   background: var(--c-surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--c-border), var(--shadow-2);
   transition: transform var(--m-nav) var(--ease);
 }
-.tour-say { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.tour-say { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.4; text-wrap: balance; }
 .tour-foot { display: flex; justify-content: flex-end; gap: var(--sp-2); }
 
 /* Horizontal centring lives in `transform` only — adding the standalone
