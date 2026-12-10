@@ -7533,10 +7533,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-fact :is(span, small) { font-size: var(--fs-sm); color: var(--c-text-2); }
 #screen-social .sc-fact b { font-size: var(--fs-lg); overflow-wrap: anywhere; }
 #screen-social button.sc-fact { cursor: pointer; }
-#screen-social .sc-faces { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: 0; padding: 0; }
-#screen-social .sc-faces button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; padding: 0; border: 0; background: none;
+:is(#screen-social, .sc-plan) .sc-faces { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-3); margin: 0; padding: 0; }
+:is(#screen-social, .sc-plan) .sc-faces button { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 72px; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-sm); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
-#screen-social .sc-faces small { color: var(--c-text-3); }
+:is(#screen-social, .sc-plan) .sc-faces small { color: var(--c-text-3); }
 #screen-social .sc-adds { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 #screen-social .sc-adds svg { width: var(--ico-sm); height: var(--ico-sm); }
 #screen-social .sc-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: var(--sp-3) 0 0; }
@@ -7562,37 +7562,37 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   border: 0; background: none; color: var(--c-text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-regular); cursor: pointer; }
 #screen-social .sc-h-link svg { width: var(--ico-sm); height: var(--ico-sm); }
 /* 行（REDESIGN 5節）：題 16px 太・副 13px、背 60px 以上。 */
-#screen-social .sc-row-main { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 1px; padding-block: var(--sp-2); }
-#screen-social .sc-row-hit:has(> .sc-row-main) { min-height: var(--row-h-card); gap: var(--sp-3); }
-#screen-social .sc-row-main .sc-row-text { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-#screen-social :is(.sc-end, .sc-chev) { flex: none; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
-#screen-social .sc-chev svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
-#screen-social .sc-row-main .sc-tag { margin: 0; }
+:is(#screen-social, .sc-plan) .sc-row-main { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 1px; padding-block: var(--sp-2); }
+:is(#screen-social, .sc-plan) .sc-row-hit:has(> .sc-row-main) { min-height: var(--row-h-card); gap: var(--sp-3); }
+:is(#screen-social, .sc-plan) .sc-row-main .sc-row-text { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+:is(#screen-social, .sc-plan) :is(.sc-end, .sc-chev) { flex: none; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+:is(#screen-social, .sc-plan) .sc-chev svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
+:is(#screen-social, .sc-plan) .sc-row-main .sc-tag { margin: 0; }
 #screen-social .sc-act { gap: var(--sp-3); }
 #screen-social .sc-soon-row > .check { margin-inline-end: var(--sp-3); }
 #screen-social .sc-more > .sc-rows { margin-top: var(--sp-2); }
 /* 状態の丸薬：期限＝朱・準備＝藍・済＝若竹・未確認＝灰。 */
-#screen-social .sc-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-full); white-space: nowrap;
+:is(#screen-social, .sc-plan) .sc-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-full); white-space: nowrap;
   background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
-#screen-social .sc-pill[data-t="due"] { background: var(--c-primary-soft); color: var(--c-primary-ink); }
-#screen-social .sc-pill[data-t="prep"] { background: var(--c-ai-soft); color: var(--c-ai); }
-#screen-social .sc-pill[data-t="done"] { background: var(--c-take-soft); color: var(--c-take); }
+:is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { background: var(--c-primary-soft); color: var(--c-primary-ink); }
+:is(#screen-social, .sc-plan) .sc-pill[data-t="prep"] { background: var(--c-ai-soft); color: var(--c-ai); }
+:is(#screen-social, .sc-plan) .sc-pill[data-t="done"] { background: var(--c-take-soft); color: var(--c-take); }
 /* 日付の塊 */
-#screen-social .sc-dblock { flex: none; width: 3.4em; display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: var(--fs-sm); color: var(--c-text-2); white-space: nowrap; }
-#screen-social .sc-dblock b { font: var(--fw-bold) 26px/1.05 var(--font-num); color: var(--c-text); font-variant-numeric: tabular-nums; }
-#screen-social .sc-dblock i { font-style: normal; color: var(--c-primary-ink); }
+:is(#screen-social, .sc-plan) .sc-dblock { flex: none; width: 3.4em; display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: var(--fs-sm); color: var(--c-text-2); white-space: nowrap; }
+:is(#screen-social, .sc-plan) .sc-dblock b { font: var(--fw-bold) 26px/1.05 var(--font-num); color: var(--c-text); font-variant-numeric: tabular-nums; }
+:is(#screen-social, .sc-plan) .sc-dblock i { font-style: normal; color: var(--c-primary-ink); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
-#screen-social .sc-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
-#screen-social .sc-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border);; touch-action: pan-y; }
-#screen-social .sc-row:last-child { border-bottom: 0; }
-#screen-social .sc-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
+:is(#screen-social, .sc-plan) .sc-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
+:is(#screen-social, .sc-plan) .sc-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border);; touch-action: pan-y; }
+:is(#screen-social, .sc-plan) .sc-row:last-child { border-bottom: 0; }
+:is(#screen-social, .sc-plan) .sc-row-text { flex: 1; min-width: 0; font-size: var(--fs-row); overflow-wrap: anywhere; }
 #screen-social .sc-row-when { flex: none; font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-quick .field { margin-top: var(--sp-3); }
-#screen-social :is(.sc-h-hit, .sc-row-hit) { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--sp-2); align-self: stretch;
+:is(#screen-social, .sc-plan) :is(.sc-h-hit, .sc-row-hit) { display: flex; flex: 1; min-width: 0; align-items: center; gap: var(--sp-2); align-self: stretch;
   min-height: var(--row-h-compact); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-#screen-social .sc-row-hit { padding-inline-end: var(--sp-3); }
-#screen-social :is(.sc-h-sub, .sc-tag) { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-3); }
-#screen-social .sc-tag { margin-inline-start: var(--sp-2); }
+:is(#screen-social, .sc-plan) .sc-row-hit { padding-inline-end: var(--sp-3); }
+:is(#screen-social, .sc-plan) :is(.sc-h-sub, .sc-tag) { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-3); }
+:is(#screen-social, .sc-plan) .sc-tag { margin-inline-start: var(--sp-2); }
 #screen-social .sc-tools { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-4) var(--sp-4) 0; }
 #screen-social .sc-find { flex: 1; min-width: 0; }
 #screen-social .sc-start { margin-top: var(--sp-4); }
@@ -7705,9 +7705,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 #screen-social .sc-row .sc-step { flex: none; margin-inline-end: var(--sp-3); }
 /* 贈答の一行 */
-#screen-social .sc-gift .sc-row-hit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--sp-2); padding-block: var(--sp-2); }
-#screen-social .sc-gift .sc-tag { margin: 0; }
-#screen-social .sc-gift .sc-pill { justify-self: end; }
+:is(#screen-social, .sc-plan) .sc-gift .sc-row-hit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--sp-2); padding-block: var(--sp-2); }
+:is(#screen-social, .sc-plan) .sc-gift .sc-tag { margin: 0; }
+:is(#screen-social, .sc-plan) .sc-gift .sc-pill { justify-self: end; }
 #screen-social .sc-check-form { margin: var(--sp-3) var(--sp-4) 0; }
 #screen-social .sc-go { display: block; margin: var(--sp-4) var(--sp-4) var(--sp-5); width: calc(100% - 2 * var(--sp-4)); }
 .sc-form .set-more { margin: 0; }
@@ -7731,7 +7731,13 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-row-src { flex: none; padding-inline: var(--sp-3); font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
 #screen-social .sc-part > .sc-more { margin-top: var(--sp-2); }
-/* 予定の面：盤は KN.calGrid、選んだ日は輪。 */
+/* 予定の面：一覧（月の見出し）と盤（KN.calGrid、選んだ日は輪）。予定の紙：日付の塊・題（明朝 22px）・丸薬。 */
+#screen-social .sc-plan-mon .sc-dblock small { display: none; }
+#screen-social .sc-end { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.sc-plan-h { display: flex; align-items: center; gap: var(--sp-3); }
+.sc-plan-t { flex: 1; min-width: 0; font: var(--fw-bold) 22px/1.3 var(--font-display); overflow-wrap: anywhere; }
+.sc-plan .sc-wk-h { margin: 0 0 var(--sp-1); font-size: var(--fs-sub); color: var(--c-text-3); }
+.sc-plan .sc-reacts .js-more { margin-inline-start: auto; }
 #screen-social .sc-cal-nav { display: flex; align-items: center; justify-content: space-between; margin: var(--sp-3) var(--sp-4) 0; }
 #screen-social .sc-cal-nav .icon-btn { width: 44px; height: 44px; }
 #screen-social .sc-cal-title { min-height: 44px; padding: 0 var(--sp-3); border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-md); font-weight: var(--fw-bold); cursor: pointer; }
@@ -7740,11 +7746,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-month .cal-day.is-here:not(.is-today) .cal-n { box-shadow: inset 0 0 0 2px var(--c-primary); }
 #screen-social .sc-month .cal-day { box-shadow: none; }
 @media (min-width: 640px) { #screen-social .sc-month .cal-dots { height: 44px; } }
-#screen-social .sc-mon .sc-n { margin-inline-start: auto; }
-#screen-social .sc-mon.is-now .sc-mon-h { color: var(--c-primary-ink); }
-#screen-social .sc-mon .sc-day { min-width: 3em; }
-#screen-social .sc-none-months { margin: var(--sp-5) var(--sp-4) 0; }
-#screen-social .sc-none-months .chip-row { flex-wrap: wrap; margin-top: var(--sp-2); }
 /* 週の見出し・日の列・済んだ行 */
 #screen-social .sc-wk-h { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sub); font-weight: var(--fw-bold); color: var(--c-text-3); }
 #screen-social .sc-day { min-width: 5.5em; }
