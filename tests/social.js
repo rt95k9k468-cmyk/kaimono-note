@@ -2339,38 +2339,73 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const s0 = await say();
   t.check("案内：はじめの準備が済むまでは出ない", s0 === "" && !(await page.evaluate(() => localStorage.getItem("kn-tour"))), s0);
   await page.evaluate(() => { const L = KN.store.social; L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" } });
-    L.add("people", { displayName: "試験の自分", roles: ["self"], birthDate: "1990-05-01" }); KN.app.showScreen("daily"); KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
+    L.add("people", { displayName: "試験の自分", roles: ["self"], birthDate: "1990-05-01" }); L.add("people", { displayName: "試験の友だち" });
+    KN.app.showScreen("daily"); KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
   await page.waitForTimeout(900);
   const s1 = await say(), mk = await page.evaluate(() => localStorage.getItem("kn-tour"));
-  const gb = await page.locator('#screen-social .sc-nav [data-id="gifts"]').boundingBox();
+  const gb = await page.locator("#screen-social .sc-fam-band button").first().boundingBox();
   await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await page.waitForTimeout(200);
   const blocked = await page.evaluate(() => KN.screens.social.face());
-  t.check("案内：初めて開くと「家族・人はここ」・見た印は記録の外・輪の外は押せない", s1 === "家族・人はここ" && mk === "social" && blocked === "home", `${s1}|${mk}|${blocked}`);
+  t.check("案内：初めて開くと札に「ここで切り替え」・見た印は記録の外・輪の外は押せない", s1 === "ここで切り替え" && mk === "social" && blocked === "home", `${s1}|${mk}|${blocked}`);
   await page.click('#screen-social .sc-nav [data-id="people"]');
   await page.waitForTimeout(300);
-  const s2 = await say(), f2 = await page.evaluate(() => KN.screens.social.face());
+  const s2 = await say();
+  await page.click("#screen-social .sc-fam");
+  await page.waitForTimeout(600);
+  const s3 = await say(), f3 = await page.evaluate(() => KN.screens.social.face());
+  t.check("案内：光った札を押すと面が替わって次へ（わが家→人の頁→実家・親戚・友人）", s2 === "押すとその人の頁" && s3 === "実家・親戚・友人はここ" && f3 === "people", `${s2}|${s3}|${f3}`);
+  await page.click(".tour .js-next");
+  await page.waitForTimeout(250);
+  const s4 = await say();
+  await page.click('#screen-social .sc-nav [data-id="gifts"]');
+  await page.waitForTimeout(400);
+  const s5 = await say();
   await page.click("#dock .js-new");
   await page.waitForTimeout(500);
   const hid = (await say()) === "" && (await page.evaluate(() => KN.ui.sheetsOpen())) === 1;
   await page.keyboard.press("Escape");
   await page.waitForTimeout(900);
-  const s3 = await say();
-  t.check("案内：光った札を押すと面が替わって次へ・紙のあいだは隠れ、閉じたら次",
-    s2 === "親戚・友だち・家は＋から" && f2 === "people" && hid && s3 === "実家・親戚・友だちはここ", `${s2}|${f2}|${hid}|${s3}`);
-  const steps = [];
-  for (let i = 0; i < 4; i++) { steps.push(await say()); await page.click(".tour .js-next"); await page.waitForTimeout(250); }
-  t.check("案内：次へで 親族・友人・贈り物・ひとこと・その他 と進み、終わると消える",
-    steps.join("|") === "実家・親戚・友だちはここ|もらった・あげたは贈り物|思いついたらここに一言|記念日・出来事はここ"
-    && !(await page.evaluate(() => KN.tour.on())), steps.join("|"));
+  t.check("案内：贈り物・＋と進み、紙のあいだは隠れ、閉じたら終わる",
+    s4 === "もらった・あげたは贈り物" && s5 === "思いついたら＋に一言" && hid && !(await page.evaluate(() => KN.tour.on())), `${s4}|${s5}|${hid}`);
   await page.evaluate(() => { KN.screens.social.toFace("more"); });
   await page.click('#screen-social .sc-others [data-to="tour"]');
   await page.waitForTimeout(300);
   const again = await say();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(100);
-  t.check("案内：その他の「使い方」でもう一度・Escape でやめる", again === "家族・人はここ" && !(await page.evaluate(() => KN.tour.on() || !!document.querySelector(".tour"))), again);
+  t.check("案内：その他の「使い方」でもう一度・Escape でやめる", again === "ここで切り替え" && !(await page.evaluate(() => KN.tour.on() || !!document.querySelector(".tour"))), again);
   }
+
+  /* ---------- 広い幅（640px〜）：家族・人と予定は左に一覧・右に頁か予定の紙、ホームは二段（REDESIGN 4節） ---------- */
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.evaluate(() => { const L = KN.store.social; for (let i = 0; i < 30; i++) L.add("people", { displayName: "試験の人" + i }); KN.screens.social.toFace("people"); });
+  await page.waitForTimeout(500);
+  const w2 = await page.evaluate(async () => {
+    const q = (s) => document.querySelector("#screen-social " + s), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const o = { split: q(".sc-sheet").matches(".sc-split"), right: q(".sc-split-r .sc-hero-name")?.textContent, up: q(".sc-split-r .js-up")?.hidden };
+    q(".sc-sheet").scrollTop = 600;
+    await wait(50);
+    [...document.querySelectorAll("#screen-social .sc-row")].find((r) => r.textContent.includes("試験の人20")).querySelector(".sc-row-hit").click();
+    await wait(500);
+    Object.assign(o, { right2: q(".sc-split-r .sc-hero-name")?.textContent, top: q(".sc-sheet").scrollTop, cur: q("[aria-current=true]")?.textContent.includes("試験の人20") });
+    KN.screens.social.toFace("cal");
+    await wait(500);
+    const t0 = q(".sc-split-r .sc-plan-t")?.textContent, rows = document.querySelectorAll("#screen-social .sc-plan-mon .sc-row");
+    rows[1].querySelector(".sc-row-hit").click();
+    await wait(400);
+    Object.assign(o, { cal: !!q(".sc-split .sc-split-r .sc-plan") && t0 !== q(".sc-split-r .sc-plan-t")?.textContent && rows.length > 1, sheets: KN.ui.sheetsOpen() });
+    KN.screens.social.toFace("home");
+    await wait(400);
+    o.home = getComputedStyle(q(".sc-home")).gridTemplateColumns.split(" ").length;
+    return o;
+  });
+  t.check("広い幅：家族・人は右に自分の頁（戻るは隠す）・一覧を押すと右だけ替わり送りはそのまま・予定は右に紙・ホームは二列",
+    w2.split && w2.right === "試験の自分" && w2.up === true && w2.right2 === "試験の人20" && w2.top === 600 && w2.cur && w2.cal && w2.sheets === 0 && w2.home === 2, JSON.stringify(w2));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => KN.screens.social.toFace("people"));
+  await page.waitForTimeout(300);
+  t.check("電話の幅は一段のまま", await page.evaluate(() => !document.querySelector("#screen-social .sc-split")));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();
