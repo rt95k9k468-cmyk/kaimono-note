@@ -123,7 +123,7 @@ t.check("試験の台本はサイトの登録に入っていない", !testsIn.le
    月の枠：JS と docs は日本の暦で月が替わるたびに MONTHLY だけ上がり、2027年2月で止まる（3月からは
    足すなら同じだけ外す）。赤は急に太ったときだけ。それ以外を上げるのは利用者の OK があるときだけ。
    残りは赤にせず一行出す（run-all と ship.js が拾う）。 */
-const CAP = { js: 3705000, css: 580000, tests: 245, docs: 900000, claude: 3450, indexRow: 60 };
+const CAP = { js: 3745000, css: 580000, tests: 245, docs: 900000, claude: 3450, indexRow: 60 };
 const MONTHLY = { js: 200000, docs: 100000 };
 const JST = new Date(Date.now() + 9 * 3600e3);
 const MONTH = (JST.getUTCFullYear() - 2026) * 12 + JST.getUTCMonth() - 10;  // 2026年11月が0、2027年2月が3

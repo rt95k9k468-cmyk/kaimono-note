@@ -8,7 +8,8 @@
    道具の絵が無い・ノートは書ける／書き出し（zip に images/<id>.jpg と相対の参照・まとめる md は打ったまま）／
    Dropbox（JSON に画像が入らない・画像は一度だけ・戻すと手元に無い画像を読む・名前とハッシュが違えば
    書かない）／plain・検索・カードの冒頭が参照を出さない・http の画像は画像にならず fetch もしない／
-   段5より前のノートは読み込みの前後で同じ・入れ物の版は1のまま／口絵は読めるまで枠だけ（題が跳ばない）／展開の時点で縮める（守5：向き6・小さい写真・使えない端末）。
+   段5より前のノートは読み込みの前後で同じ・入れ物の版は1のまま／口絵は読めるまで枠だけ（題が跳ばない）／展開の時点で縮める（守5：向き6・小さい写真・使えない端末）／
+   social の顔（正方形480・photo:{id}・人と消した人の写真は30日過ぎても残る）。
 
    画像は台本の中で canvas から作る。本物の Dropbox には繋がない（page.route）。
 
@@ -723,5 +724,75 @@ const IMG_DB = "kaimono-note-images";
   t.check("D2：起動では読まない（見ていない日の一枚）", await p10.evaluate(() => window.__imgReads.length === 0), await p10.evaluate(() => window.__imgReads.join(",")));
   t.check("頁のエラーなし（今日の一枚）", o10.errors.length === 0, o10.errors.join(" / "));
   await o10.browser.close();
+
+  /* ---- 14. social の顔（docs/social/REDESIGN.md 6節）：正方形 480・記録は photo:{id} だけ・書けなければ記録に入れない・
+     掃除と戻すは人と家の写真を数える（消した印の人も）。人の写真は30日過ぎても残り、参照の無い画像は消える。 ---- */
+  const o14 = await open();
+  const p14 = o14.page;
+  await p14.evaluate(() => Promise.all([KN.notes.ready(), KN.noteImg.ready()]));
+  await p14.evaluate(() => { KN.notes.put({ ...KN.notes.draft(), title: "掃除の相手", body: "画像なし" }); return KN.notes.flush(); });
+  const sq = (w, h, hue) => p14.evaluate(async ([w2, h2, c]) => {
+    const cv = document.createElement("canvas"); cv.width = w2; cv.height = h2;
+    const g = cv.getContext("2d"); g.fillStyle = `hsl(${c} 60% 50%)`; g.fillRect(0, 0, w2, h2);
+    g.fillStyle = "#fff"; g.fillRect(0, 0, w2 / 8, h2);               // 左の端（切って落ちる）
+    const blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.9));
+    window.__f = new File([blob], "f.jpg", { type: "image/jpeg" });
+  }, [w, h, hue]);
+  const who = await p14.evaluate(() => {
+    const L = KN.store.social, h = L.add("households", { name: "試験家" }), h2 = L.add("households", { name: "隣家" });
+    const me = L.add("people", { displayName: "試験花子", roles: ["self"], householdId: h.id });
+    const gone = L.add("people", { displayName: "消す人", householdId: h2.id });
+    return { h: h.id, me: me.id, gone: gone.id };
+  });
+  await sq(1200, 800, 10);
+  const r14 = await p14.evaluate(async (w) => {
+    const rec = await KN.socialFace.setPhoto("people", w.me, window.__f);
+    const img = await KN.noteImg.get(rec.photo.id);
+    const px = await createImageBitmap(new Blob([img.bytes])).then((b) => { const c = new OffscreenCanvas(1, 1).getContext("2d"); c.drawImage(b, 0, 0); return [...c.getImageData(0, 0, 1, 1).data]; });
+    return { photo: KN.store.social.get("people", w.me).photo, w: img.w, h: img.h, n: img.bytes.byteLength, px };
+  }, who);
+  t.check("顔：真ん中の正方形・480px・記録は photo:{id} だけ", r14.w === 480 && r14.h === 480 && Object.keys(r14.photo).join() === "id"
+    && /^[0-9a-f]{16}$/.test(r14.photo.id) && r14.px[1] < 200, JSON.stringify(r14));
+  await sq(900, 1400, 200);
+  const fail14 = await p14.evaluate(async (w) => {
+    const real = KN.noteImg.addSquare;
+    KN.noteImg.addSquare = () => Promise.reject(new Error("x"));
+    const m = await KN.socialFace.setPhoto("people", w.gone, window.__f).then(() => "ok", (e) => e.message);
+    KN.noteImg.addSquare = real;
+    return { m, photo: KN.store.social.get("people", w.gone).photo || null };
+  }, who);
+  t.check("顔：画像が書けなければ記録に入れない", fail14.m === "x" && fail14.photo === null, JSON.stringify(fail14));
+  const ids14 = await p14.evaluate(async (w) => {
+    const g = await KN.socialFace.setPhoto("people", w.gone, window.__f);
+    const h = await KN.socialFace.setPhoto("households", w.h, window.__f);   // 同じ画像は一件
+    KN.store.social.remove("people", w.gone);
+    return { me: KN.store.social.get("people", w.me).photo.id, gone: g.photo.id, h: h.photo.id };
+  }, who);
+  await sq(800, 800, 120);
+  const loose14 = await p14.evaluate(() => KN.noteImg.addSquare(window.__f));
+  const face14 = await p14.evaluate((w) => {
+    const F = KN.socialFace, L = KN.store.social;
+    const a = F.face(L.get("people", w.me), 56), b = F.face(L.get("people", w.gone), 40), c = F.face({ displayName: "名" }, 30);
+    return [a.dataset.size, a.dataset.c, a.dataset.photo, b.dataset.c, b.textContent, c.dataset.size, c.dataset.c, c.textContent];
+  }, who);
+  t.check("顔：大きさは近い段・わが家は朱・ほかの家は次の色・家なしは灰・頭文字",
+    JSON.stringify(face14) === JSON.stringify(["56", "primary", ids14.me, "ai", "消", "24", "", "名"]), JSON.stringify(face14));
+  t.check("掃除と戻すは人と家の写真を数える（消した印の人も）", await p14.evaluate((i) => {
+    const s = KN.noteImg.socialIds(); return [i.me, i.gone, i.h].every((x) => s.includes(x));
+  }, ids14));
+  await p14.evaluate(() => KN.noteImg.sweep());
+  const o14o = ((await metaOf("orphan", p14)) || {}).at || {};
+  t.check("顔：参照のある写真に印は付かない・参照の無い画像には付く",
+    !(ids14.me in o14o) && !(ids14.gone in o14o) && loose14 in o14o, JSON.stringify(o14o));
+  await p14.evaluate(() => KN.store.flush && KN.store.flush());
+  await p14.clock.install({ time: Date.now() + 31 * 864e5 });
+  await p14.reload();
+  await p14.waitForFunction(() => window.KN && KN.noteImg && KN.noteImg.swept(), null, { timeout: 15000 }).catch(() => {});
+  const r14b = await p14.evaluate(() => (KN.noteImg.swept() ? KN.noteImg.swept() : null));
+  const k14 = (await imgKeys(p14)).map((x) => x.id);
+  t.check("人の写真・消した人の写真は30日過ぎても残る（参照の無い画像は消える）",
+    r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
+  t.check("頁のエラーなし（social の顔）", o14.errors.length === 0, o14.errors.join(" / "));
+  await o14.browser.close();
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });

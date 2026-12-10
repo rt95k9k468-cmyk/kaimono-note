@@ -159,7 +159,7 @@
 | `legibility.js` | 読みやすさ（2026年10月10日、roadmap-seamless の N15、docs/look.md の「暗い面… |
 | `draft-keep.js` | 書きかけを守る（2026年10月10日、roadmap-seamless の N8・X15、docs/sheet-sc… |
 | `entries-note.js` | 積み上げを一冊のノートへ（2026年10月12日、docs/thinking.md の「積み上げをやめた」）。 |
-| `note-images.js` | ノートの画像（段5、2026年10月11日、docs/image-design.md の試験13項目）。 |
+| `note-images.js` | ノートの画像（image-design.md の13項目）・今日の一枚・social の顔 |
 | `note-files.js` | ノートのファイル（PDF、2026年10月12日、docs/notes-unify.md「files/ で決めたこと」… |
 | `notes-tree.js` | ノートの階層（notes-unify.md 段1・③）：parent の読み方・輪・移す・消す/戻すの連鎖・drop … |
 | `notes-sync.js` | ノートの同期（notes-unify.md 段2）：偽の Dropbox を二台で。 |

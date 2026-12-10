@@ -14,6 +14,7 @@
    - 一覧・起動時に画像は読まない。読むのは開いたノートが参照するものだけ。
    - daily の今日の一枚も同じ入れ物：大きい一枚（長辺1600）と小さい写し（長辺320）を同じ形の二件で
      （`addPair`）。日の行の参照 `photo: {id, s}`（store.photoOf）も、掃除と Dropbox から戻すときに数える。
+   - social の人・家の顔（`addSquare`：真ん中の正方形・480px）。`photo: {id}` を消した印の人・家まで数える（`socialIds`）。
    ========================================================= */
 (function () {
   "use strict";
@@ -26,6 +27,7 @@
   const SMALL = 320;                      // 今日の一枚の小さい写し（日の並び）
   const LOW = 300 * 1048576;              // 空きがこれ（＋控えの上限の2倍）を切ったら設定で知らせる
   const QUALITY = 0.8;                    // JPEG
+  const FACE = 480, FACE_Q = 0.82;        // social の顔（正方形）
   const KEEP_ORPHAN = 30 * 864e5;         // 参照が無くなってから消すまで
   const SWEEP_WAIT = 4000;                // 開いてから掃除まで（backup.js の点検が済むのを待つ）
   const REF = /^!\[\]\(img:([0-9a-f]{16})\)$/;
@@ -173,17 +175,19 @@
   const bytesOf = (blob) => (blob.arrayBuffer ? blob.arrayBuffer() : new Response(blob).arrayBuffer());
 
   /** 長辺 side（既定 SIDE）・JPEG QUALITY に描き直した中身（ArrayBuffer）と大きさ。描き直すので EXIF（撮った場所など）は残らない。 */
-  async function draw(pic, side) {
-    const k = Math.min(1, side / Math.max(pic.w, pic.h));
+  async function draw(pic, side, sq, q) {
+    const e = sq ? Math.min(pic.w, pic.h) : 0;          // 正方形：真ん中を短辺で切る
+    const sw = sq ? e : pic.w, sh = sq ? e : pic.h;
+    const k = Math.min(1, side / Math.max(sw, sh));
     const cv = document.createElement("canvas");
-    cv.width = Math.max(1, Math.round(pic.w * k));
-    cv.height = Math.max(1, Math.round(pic.h * k));
+    cv.width = Math.max(1, Math.round(sw * k));
+    cv.height = Math.max(1, Math.round(sh * k));
     const g = cv.getContext("2d");
     /* 透ける画像（PNG）は白の上に（JPEG は透けを持てず、黒になる）。 */
     g.fillStyle = "#fff";
     g.fillRect(0, 0, cv.width, cv.height);
-    g.drawImage(pic.src, 0, 0, cv.width, cv.height);
-    const blob = await new Promise((resolve) => cv.toBlob(resolve, "image/jpeg", QUALITY));
+    g.drawImage(pic.src, (pic.w - sw) / 2, (pic.h - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((resolve) => cv.toBlob(resolve, "image/jpeg", q || QUALITY));
     if (!blob) throw new Error("画像を縮められませんでした");
     return { bytes: await bytesOf(blob), w: cv.width, h: cv.height };
   }
@@ -287,6 +291,32 @@
     return id;
   }
 
+  /** social の顔：真ん中を正方形に切って長辺 FACE・JPEG FACE_Q で書き、id を返す。書けなければ断る（参照は呼ぶ側が入れない）。 */
+  async function addSquare(file) {
+    await start();
+    if (phase !== "on") throw fail();
+    const big = await decode(file, FACE * 4);           // 短辺で切るので、長辺は余裕を持って開く
+    let pic;
+    try {
+      if (!big.w || !big.h) throw new Error("画像を開けませんでした");
+      pic = await draw(big, FACE, true, FACE_Q);
+    } finally {
+      big.done();
+    }
+    const id = await idOf(pic.bytes);
+    if (await get(id).catch(() => null)) {
+      await run(["meta"], "readwrite", (t) => dropMark(t, id)).catch(() => {});
+      return id;
+    }
+    if (!(await roomFor(pic.bytes.byteLength))) throw fail();
+    try {
+      await put({ id, type: "image/jpeg", w: pic.w, h: pic.h, at: new Date().toISOString(), bytes: pic.bytes });
+    } catch (_) {
+      throw fail();
+    }
+    return id;
+  }
+
   /** 今日の一枚（D2）：大きい一枚と小さい写しを書き、`{ id, s }` を返す。書けなければ断る（参照は呼ぶ側が入れない）。 */
   async function addPair(file) {
     await start();
@@ -325,6 +355,17 @@
     const out = [];
     if (!S || !S.photoOf) return out;
     ((S.get().archive || {}).days || []).forEach((d) => { const p = S.photoOf(d); if (p) out.push(p.id, p.s); });
+    return out;
+  }
+
+  /** social の人・家の顔（`photo: {id}`）。消した印のものも数える（戻せるように）。 */
+  function socialIds() {
+    const L = KN.store && KN.store.social;
+    const out = [];
+    if (!L) return out;
+    ["people", "households"].forEach((k) => {
+      try { L.list(k, { all: true }).forEach((x) => { const id = x && x.photo && x.photo.id; if (typeof id === "string") out.push(id); }); } catch (_) { /* 棚が無い版 */ }
+    });
     return out;
   }
 
@@ -381,6 +422,7 @@
     notes.forEach((n) => idsIn(n.body).forEach((id) => used.add(id)));
     vers.forEach((b) => idsIn(b).forEach((id) => used.add(id)));
     dayIds().forEach((id) => used.add(id));
+    socialIds().forEach((id) => used.add(id));
     const now = Date.now();
     const gone = [];
     await run(["img", "meta"], "readwrite", (t) => {
@@ -435,13 +477,13 @@
     });
   }
 
-  /** Dropbox の控えから戻したあと（settings-backup.js）。ノートと daily の日の行が参照していて手元に無い画像だけ
+  /** Dropbox の控えから戻したあと（settings-backup.js）。ノート・daily の日の行・social の顔が参照していて手元に無い画像だけ
       `images/<id>.jpg` を読み、中身の SHA-256 が名前と合うものだけ書きます。書けた数。 */
   async function pullMissing() {
     await start();
     const N = KN.notes;
     if (phase !== "on" || !KN.dropbox) return 0;
-    const want = new Set(dayIds());
+    const want = new Set(dayIds().concat(socialIds()));
     if (N && N.state() === "on") N.list().concat(N.trash()).forEach((n) => idsIn(n.body).forEach((id) => want.add(id)));
     let n = 0;
     for (const id of want) {
@@ -464,7 +506,7 @@
   KN.noteImg = {
     ready: () => start(),
     state: () => phase,
-    refOf, idsIn, refLine, shrink, idOf, add, addPair, space, get, look, known, readMany,
+    refOf, idsIn, refLine, shrink, idOf, add, addPair, addSquare, socialIds, space, get, look, known, readMany,
     sweep, swept: () => sweptP, unsent, markSent, pullMissing,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
