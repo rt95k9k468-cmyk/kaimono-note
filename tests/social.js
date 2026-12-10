@@ -2346,7 +2346,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const gb = await page.locator("#screen-social .sc-fam-band button").first().boundingBox();
   await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await page.waitForTimeout(200);
-  const blocked = await page.evaluate(() => KN.screens.social.face());
+  const blocked = await page.evaluate(() => KN.screens.social.face() + (KN.ui.sheetsOpen() ? ":" + document.querySelector(".sheet.is-open, .sheet")?.textContent.slice(0, 60) : ""));
   t.check("案内：初めて開くと札に「ここで切り替え」・見た印は記録の外・輪の外は押せない", s1 === "ここで切り替え" && mk === "social" && blocked === "home", `${s1}|${mk}|${blocked}`);
   await page.click('#screen-social .sc-nav [data-id="people"]');
   await page.waitForTimeout(300);
