@@ -2333,6 +2333,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
 
   {
   /* ---------- 案内（js/tour.js）：初めて開くと一度・光った所を押すとその働きのまま次へ・紙が閉じるまで待つ・無い段は飛ばす ---------- */
+  await page.keyboard.press("Escape");   // 上の払いの試験が開いた予定の紙を閉じる
+  await page.waitForTimeout(400);
   const say = () => page.evaluate(() => { const w = document.querySelector(".tour"); return w && !w.hidden ? w.querySelector(".tour-say").textContent : ""; });
   await page.evaluate(() => { KN.store.reset(); localStorage.removeItem("kn-tour"); KN.app.showScreen("daily"); KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
   await page.waitForTimeout(900);
@@ -2346,7 +2348,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const gb = await page.locator("#screen-social .sc-fam-band button").first().boundingBox();
   await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await page.waitForTimeout(200);
-  const blocked = await page.evaluate(() => KN.screens.social.face() + (KN.ui.sheetsOpen() ? ":" + document.querySelector(".sheet.is-open, .sheet")?.textContent.slice(0, 60) : ""));
+  const blocked = await page.evaluate(() => KN.screens.social.face() + (KN.ui.sheetsOpen() ? ":紙" : ""));
   t.check("案内：初めて開くと札に「ここで切り替え」・見た印は記録の外・輪の外は押せない", s1 === "ここで切り替え" && mk === "social" && blocked === "home", `${s1}|${mk}|${blocked}`);
   await page.click('#screen-social .sc-nav [data-id="people"]');
   await page.waitForTimeout(300);
