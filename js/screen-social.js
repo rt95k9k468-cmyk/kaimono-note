@@ -216,78 +216,73 @@
     li.addEventListener("click", (e) => { if (hit) { e.stopPropagation(); e.preventDefault(); } hit = false; }, true);
   }
 
-  /* ---------------- ホーム：近い予定と準備・確認（docs/social/screen.md「ホーム」） ---------------- */
-  const SOON = 27, SOON_SHOW = 5;
-  /** 近い予定（今日から4週間の行事の日。済も）と、準備・確認（開いていて近い予定に居ないもの）。 */
+  /* ---------------- ホーム：家族・もうすぐ・準備・確認（docs/social/REDESIGN.md 4節「ホーム」） ---------------- */
+  const SOON = 27;
+  /** もうすぐ（今日から4週間の行事の日。済も）と、準備・確認（開いていてもうすぐに居ないもの）。 */
   function homeOf() {
     const today = KN.util.todayKey(), all = R().suggestionsOf(ruleCtx(), today, { all: true });
     const soon = KN.socialView.marks(all, today, KN.util.shiftDay(today, SOON)).filter((m) => m.kind === "due"), shown = new Set(soon.map((m) => m.s.key));
     return { today, all, soon, acts: all.filter((s) => !s.hidden && s.startDate <= today && s.cardId !== KN.socialView.KEEP && !shown.has(s.key)) };
   }
+  /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
+  const actOn = (li, s) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, s); };
+  const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
+  /** 相手の顔（人か家）か絵。 */
+  const leadOf = (s, fo) => { const x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
+    return x ? F().face(x, 40, fo) : node(html`<span class="sc-ico">${icon(s.giftId ? "gift" : "calendar")}</span>`); };
 
-  /** 済ませる丸（やることと同じ .check）。丸が満ちてから済に。 */
-  function checkOf(s, what) {
-    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="false" aria-label="${what}を済にする">${icon("check")}</button>`);
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (b.getAttribute("aria-checked") === "true") return;
-      b.setAttribute("aria-checked", "true");
-      KN.motion.fire("check");
-      setTimeout(() => react(s, "done", true), KN.motion.ms("--m-check"));
-    });
-    return b;
-  }
-  /** 行に丸と払い（右＝済・左＝あとで）を付ける。 */
-  function actOn(li, s, what, first) {
-    li[first ? "prepend" : "append"](checkOf(s, what));
-    if (L().settings().swipeAct !== false) swipe(li, s);
-  }
-
-  /** 準備・確認の一行：左に丸、題と「日・相手・理由・担当」。 */
-  function actRow(s) {
-    const { text } = sayOf(s), when = s.giftId ? untilText(s.dueDate) : dayText(s.date);
-    const li = node(html`<li class="sc-row sc-act" data-key="${s.key}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${text}</span>
-      <span class="sc-tag">${[when, s.name, ...(s.why || []), "担当：" + ownerLabel(s.owner)].filter(Boolean).join("・")}</span></span></button></li>`);
-    li.firstChild.addEventListener("click", () => suggSheet(s));
-    actOn(li, s, text, true);
-    return li;
-  }
-
-  /** 段の行。lim を超えたぶんは「ほか◯件」に畳む。 */
-  function foldRows(sec, list, lim, rowOf) {
-    const ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
-    list.slice(0, lim).forEach((x) => top.append(rowOf(x)));
+  /** 準備・確認：顔か絵・題・相手、右に期限の丸薬。上から「今日に出す件数」、残りは畳む。無ければ出さない。 */
+  function prepPart(H) {
+    if (!H.acts.length) return null;
+    const sec = partOf("sc-prep", "準備・確認"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
+    const rowOf = (s) => { const d = s.giftId ? s.dueDate : s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
+      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: F().pill(...(st || [d ? `${md(d)}まで` : "準備中", "due"])),
+        go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
+      actOn(li, s);
+      return li; };
+    top.append(...H.acts.slice(0, lim).map(rowOf));
     sec.append(top);
-    if (list.length > lim) {
-      const more = node(html`<details class="set-more sc-more"><summary>ほか${String(list.length - lim)}件</summary></details>`), rest = ul();
-      list.slice(lim).forEach((x) => rest.append(rowOf(x)));
+    if (H.acts.length > lim) {
+      const more = node(html`<details class="set-more sc-more"><summary>ほか${String(H.acts.length - lim)}件</summary></details>`), rest = ul();
+      rest.append(...H.acts.slice(lim).map(rowOf));
       more.append(rest);
       sec.append(more);
     }
     return sec;
   }
-  const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
 
-  /** 準備・確認：上から「今日に出す件数」。無ければ段ごと出さない。 */
-  const prepPart = (H) => H.acts.length ? foldRows(partOf("sc-prep", "準備・確認"), H.acts, L().settings().todayLimit, actRow) : null;
-
-  /** 近い予定の一行：日付の塊・題・相手、右に状態の丸薬（準備の時期・済）。準備が開いていれば右に丸。 */
-  function soonRow(m, today) {
-    const s = m.s, F = KN.socialFace, lead = s.startDate < s.date, { text } = sayOf(s), act = !m.done && !s.hidden && s.startDate <= today, st = stOf(s, m.done, today);
-    const li = F.row({ lead: F.dblock(m.date, today), title: text, sub: s.name, end: act ? false : st ? F.pill(...st) : null,
-      go: () => suggSheet(s), cls: "sc-soon-row", attrs: { date: m.date, key: s.key } });
-    if (act) actOn(li, s, lead ? `${text}の準備` : text);
+  /** もうすぐのカード：日付の塊・題と状態の丸薬・関係する人（顔と名前）・一行の中身。押すと予定の紙。 */
+  function soonCard(m, today) {
+    const s = m.s, st = stOf(s, m.done, today), x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
+    const li = node(html`<li class="card sc-soon-card" data-date="${m.date}" data-key="${s.key}"><button type="button" class="sc-soon-hit"><span class="sc-soon-main">
+      <span class="sc-soon-h"><span class="sc-row-text">${sayOf(s).text}</span></span>
+      ${x || s.name ? html`<span class="sc-soon-who"><span>${x ? x.displayName || x.name : s.name}</span></span>` : ""}
+      ${s.text ? html`<span class="sc-soon-say">${s.text}</span>` : ""}</span></button></li>`);
+    li.firstChild.prepend(F().dblock(m.date, today));
+    if (st) li.querySelector(".sc-soon-h").append(F().pill(...st));
+    if (x) li.querySelector(".sc-soon-who").prepend(F().face(x, 24));
+    li.firstChild.addEventListener("click", () => suggSheet(s));
+    if (!m.done && !s.hidden && s.startDate <= today) actOn(li, s);
     return li;
   }
-
-  /** 近い予定：日の順に一つ一行。5行から先は畳む。「すべて見る」で予定の面（今月）。 */
-  function soonPart(H = homeOf()) {
+  /** もうすぐ：3件（見直しでは全部）。頭に「予定をすべて見る」で予定の一覧。 */
+  function soonPart(H = homeOf(), all) {
     if (!H.soon.length) return null;
-    const sec = partOf("sc-soon", "近い予定", html`<button type="button" class="sc-h-link js-all">すべて見る${icon("chevron")}</button>`);
+    const sec = partOf("sc-soon", "もうすぐ", html`<button type="button" class="sc-h-link js-all">予定をすべて見る${icon("chevron")}</button>`), ul = node(html`<ul class="sc-soon-cards"></ul>`);
     sec.querySelector(".js-all").addEventListener("click", () => { calMode = "list"; calYm = calDay = ""; toFace("cal"); });
-    return foldRows(sec, H.soon, SOON_SHOW, (m) => soonRow(m, H.today));
+    ul.append(...(all ? H.soon : H.soon.slice(0, 3)).map((m) => soonCard(m, H.today)));
+    sec.append(ul);
+    return sec;
   }
-  /** 今日の人：誕生日・命日・記念日・そういえば。押すと人の頁。近い予定の今日の行に居るものは出さない。 */
+  /** 家族：わが家と pinned の人の顔の帯。押すと人の頁。 */
+  function famPart() {
+    const P = L().list("people"), ctx = { P, G: KN.social.graph(P) }, fam = familyOf(ctx), list = [...fam, ...P.filter((p) => p.pinned === true && !fam.includes(p))];
+    if (!list.length) return null;
+    const sec = partOf("sc-fam-band", "家族");
+    sec.append(facesRow(list.map((p) => [p, ""]), { people: P }));
+    return sec;
+  }
+  /** 今日の人：誕生日・命日・記念日・そういえば。押すと人の頁。もうすぐの今日のカードに居るものは出さない。 */
   function todayPeoplePart(H) {
     const card = { birthday: /^age\.(birthday|hatsutanjo)$/, death: /^anniv\.memorial$/ };
     const shown = (x) => H.soon.some((m) => m.date === H.today && (x.s ? m.s.key === x.s.key
@@ -1700,10 +1695,10 @@
     return null;
   }
 
-  /** ホーム：（準備の間）はじめの準備・近い予定・準備・確認・保留・今日の人・次に会う人・受信箱（docs/social/screen.md「ホーム」）。どれも無ければ空。 */
+  /** ホーム：（準備の間）はじめの準備・（見直しの日）週次レビュー・家族・もうすぐ・準備・確認・保留・今日の人・次に会う人・受信箱。どれも無ければ空。 */
   function homeFace() {
     const H = homeOf();
-    const parts = [KN.socialSetup.card(), KN.socialOps.nudge(), soonPart(H), prepPart(H), KN.socialTies.holdPart(), todayPeoplePart(H), nextMeetPart(), inboxPart()].filter(Boolean);
+    const parts = [KN.socialSetup.card(), KN.socialOps.nudge(), famPart(), soonPart(H), prepPart(H), KN.socialTies.holdPart(), todayPeoplePart(H), nextMeetPart(), inboxPart()].filter(Boolean);
     if (!parts.length) return null;
     const w = node(html`<div class="sc-home"></div>`);
     w.append(...parts);

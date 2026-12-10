@@ -1186,21 +1186,25 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     KN.screens.social.toFace("home");
   });
   await page.waitForTimeout(400);
-  /* ホーム（12月8日の見直し）：一つの行事は近い予定の一行だけ（準備が開いていれば右に丸）。準備・確認はそこに居ない手当てだけ。 */
-  const homeRows = (sec) => page.evaluate((sec) => [...document.querySelectorAll(`#screen-social ${sec} .sc-row`)].map((e) => ({
-    text: e.querySelector(".sc-row-text").textContent.trim(), tag: e.querySelector(".sc-tag")?.textContent.trim() || "", check: !!e.querySelector(":scope > .check"),
+  /* ホーム（段7）：一つの行事はもうすぐのカード一枚だけ（準備が開いていれば払える）。準備・確認はそこに居ない手当て（顔か絵・題・相手・期限の丸薬）。 */
+  const homeRows = (sec) => page.evaluate((sec) => [...document.querySelectorAll(`#screen-social ${sec} :is(.sc-row, .sc-soon-card)`)].map((e) => ({
+    text: e.querySelector(".sc-row-text").textContent.trim(), tag: e.querySelector(":is(.sc-tag, .sc-soon-who > span:not(.sc-face))")?.textContent.trim() || "", act: e.classList.contains("is-act"),
+    face: !!e.querySelector(".sc-face"), say: e.querySelector(".sc-soon-say")?.textContent.trim() || "", check: !!e.querySelector(".check"),
     date: e.dataset.date || "", day: e.querySelector(".sc-dblock")?.textContent.trim() || "", pill: e.querySelector(".sc-pill")?.textContent.trim() || "" })), sec);
   const nw = { prep: await homeRows(".sc-prep"), soon: await homeRows(".sc-soon") };
   const bdRow = nw.soon.filter((x) => /^誕生日/.test(x.text));
-  t.check("準備・確認：過ぎたお礼（期限・相手・品・担当）。誕生日は近い予定の一行だけ（丸つき）で、準備・確認には無い",
-    /^お礼（お土産）$/.test((nw.prep[0] || {}).text) && /まで・試験の相手・試験の品・担当：/.test(nw.prep[0].tag) && nw.prep[0].check
-    && !nw.prep.some((x) => /^誕生日/.test(x.text)) && bdRow.length === 1 && bdRow[0].check && /^試験の相手/.test(bdRow[0].tag), JSON.stringify(nw));
+  t.check("準備・確認：過ぎたお礼（顔・題・相手・右に期限の丸薬）。誕生日はもうすぐのカード一枚（顔と名前・払える）で、準備・確認には無い。丸は無い",
+    /^お礼（お土産）$/.test((nw.prep[0] || {}).text) && nw.prep[0].tag === "試験の相手" && nw.prep[0].face && /まで$/.test(nw.prep[0].pill) && nw.prep[0].act
+    && !nw.prep.some((x) => /^誕生日/.test(x.text)) && bdRow.length === 1 && bdRow[0].act && bdRow[0].face && bdRow[0].tag === "試験の相手"
+    && ![...nw.prep, ...nw.soon].some((x) => x.check), JSON.stringify(nw));
   t.check("ホームに件数・達成の数を出さない（見出しは段の名だけ）", await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-home .sc-h")].every((h) => !h.querySelector(".sc-n"))));
-  await page.click("#screen-social .sc-prep .sc-act:first-child > .check");
+  await page.click("#screen-social .sc-prep .sc-act:first-child .sc-row-hit");
+  await page.waitForTimeout(400);
+  await page.click('.sheet .sc-reacts [data-react="done"]');
   await page.waitForFunction(() => KN.store.social.list("gifts")[0].thanks === "done" && !document.querySelector("#screen-social .sc-prep"), null, { timeout: 3000 }).catch(() => {});
   const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, prep: !!document.querySelector("#screen-social .sc-prep") }));
-  t.check("準備・確認：丸を押すとお礼済になり、段ごと静かに外れる", nd.g === "done" && !nd.prep, JSON.stringify(nd));
-  await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-soon .sc-row")].find((r) => /^誕生日/.test(r.querySelector(".sc-row-text").textContent.trim())).querySelector(".sc-row-hit").click());
+  t.check("準備・確認：行を押して予定の紙の「済」でお礼済になり、段ごと静かに外れる", nd.g === "done" && !nd.prep, JSON.stringify(nd));
+  await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-soon .sc-soon-card")].find((r) => /^誕生日/.test(r.querySelector(".sc-row-text").textContent.trim())).querySelector(".sc-soon-hit").click());
   await page.waitForTimeout(400);
   const ss = await page.evaluate(() => ({ head: [...document.querySelectorAll(".sheet .sc-plan-h > *")].map((e) => e.className.split(" ")[0]).join(), t: document.querySelector(".sheet .sc-plan-t")?.textContent.trim(),
     font: getComputedStyle(document.querySelector(".sheet .sc-plan-t")).fontSize, who: [...document.querySelectorAll(".sheet .sc-faces button > span:not(.sc-face)")].map((b) => b.textContent.trim()),
@@ -1217,8 +1221,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const sl = { recs: await page.evaluate(() => KN.store.social.list("suggestions").map((r) => [r.status, r.cardId, !!r.snoozeUntil])), soon: await homeRows(".sc-soon") };
   const bdRow2 = sl.soon.filter((x) => /^誕生日/.test(x.text));
-  t.check("あとで：棚に反応だけを書き、近い予定の行は残って丸が消え、丸薬「準備 ◯〜」", sl.recs.length === 1 && sl.recs[0].join() === "snoozed,age.birthday,true"
-    && bdRow2.length === 1 && !bdRow2[0].check && /^準備 \d+\/\d+〜$/.test(bdRow2[0].pill), JSON.stringify(sl));
+  t.check("あとで：棚に反応だけを書き、もうすぐのカードは残って払えなくなり、丸薬「準備 ◯〜」", sl.recs.length === 1 && sl.recs[0].join() === "snoozed,age.birthday,true"
+    && bdRow2.length === 1 && !bdRow2[0].act && /^準備 \d+\/\d+〜$/.test(bdRow2[0].pill), JSON.stringify(sl));
   await page.evaluate(() => KN.screens.social.toFace("know"));
   await page.waitForTimeout(400);
   const kf = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-know .sc-h")].map((e) => e.textContent.trim()),
@@ -1249,6 +1253,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     L.add("people", { displayName: "故人さん", deathDate: `${y - 3}-${today.slice(5)}` });
     const meet = L.add("people", { displayName: "会う予定さん", askNext: ["近況を聞く", "本を返す"] });
     L.add("people", { displayName: "ご無沙汰さん", keepInTouchDays: 30, lastContact: d(-40) });
+    L.add("people", { displayName: "留めた人", pinned: true });
     L.add("interactions", { date: d(3), personIds: [meet.id], summary: "会う" });
     L.add("gifts", { direction: "received", personIds: [far.id], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
     KN.screens.social.toFace("know");
@@ -1257,25 +1262,34 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const hm = await page.evaluate(() => {
     const txt = (sel) => [...document.querySelectorAll(`#screen-social ${sel} .sc-row-text`)].map((e) => e.textContent.trim());
-    return { order: [...document.querySelectorAll("#screen-social .sc-home > section")].map((e) => e.className.split(" ").find((c) => /^sc-(ready|soon|prep|wait|people-now|meet|inbox)$/.test(c))),
-      prepRows: txt(".sc-prep"), people: txt(".sc-people-now"), meet: txt(".sc-meet"), today: KN.util.todayKey(),
-      keys: [...document.querySelectorAll("#screen-social .sc-soon .sc-row")].map((e) => e.dataset.key) };
+    const all = KN.screens.social.soonPart(undefined, true);
+    return { order: [...document.querySelectorAll("#screen-social .sc-home > section")].map((e) => e.className.split(" ").find((c) => /^sc-(ready|fam-band|soon|prep|wait|people-now|meet|inbox)$/.test(c))),
+      prepRows: txt(".sc-prep"), people: txt(".sc-people-now"), meet: txt(".sc-meet"), today: KN.util.todayKey(), link: document.querySelector("#screen-social .sc-soon .js-all")?.textContent.trim(),
+      fam: [...document.querySelectorAll("#screen-social .sc-fam-band .sc-faces button > span:not(.sc-face)")].map((e) => e.textContent.trim()),
+      all: [...all.querySelectorAll(".sc-soon-card")].map((e) => e.querySelector(".sc-soon-who > span:not(.sc-face)")?.textContent.trim() || ""),
+      keys: [...document.querySelectorAll("#screen-social .sc-soon .sc-soon-card")].map((e) => e.dataset.key) };
   });
   hm.soon = await homeRows(".sc-soon");
-  t.check("ホームの順：（準備の間）はじめの準備→近い予定→準備・確認→今日の人→次に会う人",
-    hm.order.join() === "sc-ready,sc-soon,sc-prep,sc-people-now,sc-meet", JSON.stringify(hm.order));
+  t.check("ホームの順：（準備の間）はじめの準備→家族→もうすぐ→準備・確認→今日の人→次に会う人",
+    hm.order.join() === "sc-ready,sc-fam-band,sc-soon,sc-prep,sc-people-now,sc-meet", JSON.stringify(hm.order));
+  t.check("家族：わが家と pinned の人の顔の帯（ほかの人は出ない）", hm.fam.join() === "試験の自分,留めた人", JSON.stringify(hm.fam));
   t.check("準備・確認：過ぎたお礼が先頭。そういえばは今日の人へ",
     /^お礼（お土産）/.test(hm.prepRows[0] || "") && !hm.prepRows.some((x) => /そういえば/.test(x)), JSON.stringify(hm));
-  t.check("近い予定：今日から4週間の行事を一つに一行（同じ行事は二度出ない・準備開始日の行は無い）、今日は「今日」、10日後の誕生日が入る",
-    new Set(hm.keys).size === hm.keys.length && hm.soon.every((x) => x.date >= hm.today) && hm.soon.some((x) => /^誕生日/.test(x.text) && /^十日後の誕生日さん/.test(x.tag))
-    && hm.soon.some((x) => x.date === hm.today && /今日$/.test(x.day) && /^今日の誕生日さん/.test(x.tag)), JSON.stringify(hm.soon));
-  t.check("今日の人：命日・そういえば（今日の誕生日は近い予定の今日の行だけで、ここには出ない）", !hm.people.some((x) => /^今日の誕生日さんの誕生日/.test(x))
+  t.check("もうすぐ：4週間の行事を一つに一枚・3枚まで・日の順（今日は「今日」）、頭に「予定をすべて見る」。見直しでは全部（10日後の誕生日も）",
+    new Set(hm.keys).size === hm.keys.length && hm.soon.length === 3 && hm.soon.every((x, i, a) => x.date >= hm.today && (!i || a[i - 1].date <= x.date))
+    && /今日$/.test(hm.soon[0].day) && hm.link === "予定をすべて見る" && hm.all.length >= 3 && hm.all.includes("十日後の誕生日さん"), JSON.stringify([hm.soon, hm.all]));
+  t.check("今日の人：命日・そういえば（今日の誕生日はもうすぐの今日のカードだけで、ここには出ない）", !hm.people.some((x) => /^今日の誕生日さんの誕生日/.test(x))
     && hm.people.some((x) => /^故人さんの命日（3年）/.test(x)) && hm.people.some((x) => /^ご無沙汰さんにそういえば/.test(x)), JSON.stringify(hm.people));
   t.check("次に会う人：予定のある人の「次に会ったら」", hm.meet.length === 1 && /^会う予定さん近況を聞く・本を返す/.test(hm.meet[0]), JSON.stringify(hm.meet));
   await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
   await page.waitForTimeout(400);
   const tpg = await page.evaluate(() => ({ face: KN.screens.social.face(), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
   t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpg.face === "person" && tpg.up === "ホームへ戻る", JSON.stringify(tpg));
+  await page.click("#screen-social .sc-page-h .js-up");
+  await page.waitForTimeout(300);
+  await page.click('#screen-social .sc-fam-band .sc-faces button:has-text("留めた人")');
+  await page.waitForTimeout(400);
+  t.check("家族の顔を押すとその人の頁", await page.evaluate(() => KN.screens.social.face() === "person" && /留めた人/.test(document.querySelector("#screen-social .sc-sheet").textContent)));
   await page.click("#screen-social .sc-page-h .js-up");
   await page.waitForTimeout(300);
 
@@ -2281,7 +2295,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   });
   await page.waitForTimeout(400);
   const drag = async (idx, dx, dy = 0, x0 = null) => {
-    const b = await page.locator("#screen-social .sc-soon .sc-row:has(> .check)").nth(idx).boundingBox();
+    const loc = page.locator("#screen-social .sc-soon .is-act").nth(idx);
+    await loc.scrollIntoViewIfNeeded();
+    const b = await loc.boundingBox();
     const sx = x0 == null ? b.x + b.width / 2 : x0, sy = b.y + b.height / 2;
     await page.mouse.move(sx, sy); await page.mouse.down();
     await page.mouse.move(sx + dx / 2, sy + dy / 2, { steps: 4 }); await page.mouse.move(sx + dx, sy + dy, { steps: 4 });
