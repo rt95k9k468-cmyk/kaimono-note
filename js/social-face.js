@@ -56,7 +56,9 @@
     const c = colorOf(hid, o.people, o.houses);
     const el = node(html`<span class="sc-face" data-size="${s}" data-c="${c}" aria-hidden="true"><b>${initialOf(x)}</b></span>`);
     const id = x && x.photo && x.photo.id;
-    if (typeof id === "string" && I()) {
+    /* 設定 hidePhotos：写真を読まず頭文字のまま（記録・画像は触らない。reconcile に足さず読むところで既定＝出す）。 */
+    const hide = L() && L().settings().hidePhotos === true;
+    if (typeof id === "string" && I() && !hide) {
       el.dataset.photo = id;
       const v = I().known(id);
       if (v) put(el, v); else if ("IntersectionObserver" in window) seen().observe(el); else fill(el);

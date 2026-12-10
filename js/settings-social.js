@@ -67,6 +67,8 @@
         }),
         switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
       ),
+      head("顔"),
+      card(switchRow({ title: "写真を出さない", on: s.hidePhotos === true, onTap: (on) => put({ hidePhotos: on }) })),
       head("行を払う"),
       card(switchRow({ title: "右＝済・左＝あとで", on: s.swipeAct !== false, onTap: (on) => put({ swipeAct: on }) })),
       head("daily"),

@@ -520,8 +520,16 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { id: m.photo && m.photo.id, note: (m.updates || []).map((u) => u.text).join("|"), shown: !!document.querySelector("#screen-social .sc-hero .sc-face.has-photo"),
       near: [...document.querySelectorAll("#screen-social .sc-person .sc-part .sc-h span:first-child")].map((e) => e.textContent).includes("近況") }; });
   t.check("人の頁：＋メモは近況に一件、大きな顔を押すと写真を入れる（記録は id だけ）", ph4.note === "試験の近況" && ph4.near && typeof ph4.id === "string" && ph4.shown, JSON.stringify(ph4));
+  /* 設定「写真を出さない」：顔は頭文字のまま、写真の記録は残る（外すと戻る） */
+  const hp = await page.evaluate(() => { const m = KN.store.social.list("people").find((p) => p.displayName === "試験の母");
+    KN.store.social.setSettings({ hidePhotos: true });
+    const off = KN.socialFace.face(m, 120); const offOk = !off.dataset.photo && !off.classList.contains("has-photo");
+    KN.store.social.setSettings({ hidePhotos: false });
+    const on = KN.socialFace.face(m, 120);
+    return { offOk, kept: !!(m.photo && m.photo.id), on: !!on.dataset.photo }; });
+  t.check("設定：写真を出さないと顔は頭文字だけ（記録は残り、外すと戻る）", hp.offOk && hp.kept && hp.on, JSON.stringify(hp));
   await page.evaluate(() => { const m = KN.store.social.list("people").find((p) => p.displayName === "試験の母"); KN.store.social.update("people", m.id, { photo: null, updates: [] });
-    const h = KN.store.social.list("households").find((x) => x.name === "試験の実家"); KN.store.social.update("households", h.id, { address: null, religion: null, customs: null }); KN.screens.social.toFace("people"); });
+    const h =KN.store.social.list("households").find((x) => x.name === "試験の実家"); KN.store.social.update("households", h.id, { address: null, religion: null, customs: null }); KN.screens.social.toFace("people"); });
 
   {
   /* ---------- 画面：はじめの準備（REDESIGN 段3）：ホームのカード（％・段・主のボタン）と一歩ずつの紙 ---------- */
