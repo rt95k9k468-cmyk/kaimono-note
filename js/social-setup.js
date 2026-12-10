@@ -321,5 +321,5 @@
     return h;
   }
 
-  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet };
+  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet, pickPhoto, putPhoto };
 })();

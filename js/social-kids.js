@@ -434,10 +434,11 @@
       return e;
     }
     if (!kids.some((k) => k.id === kidId)) kidId = kids[0].id;
+    const sec = kidSec;
     const wrap = node(html`<div class="sc-kids"><div class="sc-lens js-kid"></div><div class="js-kid-body"></div></div>`);
     const pick = wrap.querySelector(".js-kid"), body = wrap.querySelector(".js-kid-body");
-    pick.hidden = kids.length < 2;
-    const paint = () => body.replaceChildren(...kidParts(kids.find((k) => k.id === kidId)));
+    pick.hidden = kids.length < 2 || !!sec;
+    const paint = () => body.replaceChildren(...kidParts(kids.find((k) => k.id === kidId), sec));
     const paintPick = () => KN.ui.chipRow(pick, kids.map((k) => ({ id: k.id, label: k.displayName || "名前なし" })), {
       activeId: kidId,
       onPick: (id) => {
@@ -458,11 +459,16 @@
     S().personSheet(null, { roles: ["child"], ...(self && self.householdId ? { householdId: self.householdId } : {}) });
   }
 
-  function kidParts(k) {
-    const today = KN.util.todayKey(), U = V();
+  /* 子どもの記録の四つ（子の人の頁の札から一つずつ開く。REDESIGN 4節）。sec が無ければ全部（子どもの面）。 */
+  const SECS = [["words", "ことば", "quote"], ["circle", "まわりの人", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "将来の年表", "steps"]];
+  let kidSec = null;
+  function open(id, sec) { kidId = id; kidSec = sec; S().toFace("kids"); }
+
+  function kidParts(k, sec) {
+    const today = KN.util.todayKey(), U = V(), want = (x) => !sec || sec === x;
     const rows = plan(k, today), next = nextMark(rows);
     const facts = [U.ageText(k, today), U.schoolText(k, today)].filter(Boolean).join("・");
-    const card = node(html`
+    const card = sec ? node(html`<div></div>`) : node(html`
       <section class="sc-part sc-kid" data-id="${k.id}" aria-label="${k.displayName || "子ども"}">
         <button type="button" class="card sc-kid-card js-open">
           <span class="sc-kid-name">${k.displayName || "名前なし"}</span>
@@ -471,19 +477,19 @@
         </button>
       </section>
     `);
-    card.querySelector(".js-open").addEventListener("click", () => S().personSheet(k.id));
-    if (!ok(k.birthDate)) {
+    if (!sec) card.querySelector(".js-open").addEventListener("click", () => S().personSheet(k.id));
+    const parts = sec ? [] : [card];
+    if (!ok(k.birthDate) && (want("plan") || want("future"))) {
       const b = node(html`<button type="button" class="btn btn-soft sc-start js-birth">誕生日を入れる</button>`);
       b.addEventListener("click", () => S().personSheet(k.id));
-      card.append(b);
-      return [card];
+      b.classList.toggle("sc-pad", !!sec);
+      if (!sec) { card.append(b); return parts; }
+      return [b];
     }
     const end = U.addDays(today, 730);
     const near = rows.filter((x) => x.date <= end), far = rows.filter((x) => x.date > end && x.kind === "mark");
-    const parts = [card];
-    const timelyEl = timelyPart(k, today);
-    if (timelyEl) parts.push(timelyEl);
-    if (near.length) {
+    if (want("plan")) parts.push(timelyPart(k, today));
+    if (want("plan") && near.length) {
       const sec = node(html`<section class="sc-part sc-kid-plan" aria-label="節目と準備"><h2 class="sc-h"><span>節目と準備</span></h2><ul class="card sc-rows"></ul></section>`);
       const ul = sec.querySelector(".sc-rows");
       for (const x of near) {
@@ -496,9 +502,8 @@
       }
       parts.push(sec);
     }
-    const playEl = playPart(k, rows, today);
-    if (playEl) parts.push(playEl);
-    if (far.length) {
+    if (want("plan")) parts.push(playPart(k, rows, today));
+    if (want("future") && far.length) {
       const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
       const ul = sec.querySelector(".sc-rows");
       for (const x of far) {
@@ -506,8 +511,10 @@
       }
       parts.push(sec);
     }
-    parts.push(circlePart(k), wordsPart(k), giftPart(k), wishPart(k));
-    return parts;
+    if (want("circle")) parts.push(circlePart(k));
+    if (want("words")) parts.push(wordsPart(k));
+    if (!sec) parts.push(giftPart(k), wishPart(k));
+    return parts.filter(Boolean);
   }
 
   const yen = (n) => `${Number(n).toLocaleString("ja-JP")}円`;
@@ -709,5 +716,5 @@
   }
 
 
-  KN.socialKids = { circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();
