@@ -72,5 +72,29 @@
   /** 写真を外す（画像は掃除が30日後に）。 */
   const clearPhoto = (kind, id) => L().update(kind, id, { photo: null });
 
-  KN.socialFace = { COLORS, SIZES, colorOf, initialOf, face, setPhoto, clearPhoto };
+  /* ---- 部品（REDESIGN 5節）：日付の塊・状態の丸薬・行。CSS は .sc-dblock・.sc-pill・.sc-row ---- */
+
+  /** 日付の塊：（月が今と違えば月）・日・曜・「今日／明日／あと◯日」（14日以内）。 */
+  function dblock(date, today) {
+    const t = new Date(date + "T00:00:00Z"), n = Math.round((t - new Date(today + "T00:00:00Z")) / 864e5);
+    const left = n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && n <= 14 ? `あと${n}日` : "";
+    return node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 7) !== today.slice(0, 7) ? html`<small>${`${t.getUTCMonth() + 1}月`}</small>` : ""}<b>${String(t.getUTCDate())}</b><span>${"日月火水木金土"[t.getUTCDay()]}</span>${left ? html`<i>${left}</i>` : ""}</span>`);
+  }
+
+  /** 状態の丸薬。tone：due（まだ・期限＝朱）・prep（準備中＝藍）・done（済＝若竹）・none（未確認＝灰）。 */
+  const pill = (text, tone) => node(html`<span class="sc-pill" data-t="${tone || "none"}">${text}</span>`);
+
+  /** 行：左（顔か日付の塊）・題と副・右（丸薬・金額か「›」。end: false で何も出さない）。go を渡すと押せる。li を返す。 */
+  function row({ lead, title, sub, end, go, cls, attrs }) {
+    const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);
+    const hit = li.firstChild;
+    if (lead) hit.prepend(lead);
+    if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end">${end}</span>`) : end);
+    else if (go && end !== false) hit.append(node(html`<span class="sc-chev">${KN.util.icon("chevron")}</span>`));
+    for (const [k, v] of Object.entries(attrs || {})) li.dataset[k] = v;
+    if (go) hit.addEventListener("click", go);
+    return li;
+  }
+
+  KN.socialFace = { COLORS, SIZES, colorOf, initialOf, face, setPhoto, clearPhoto, dblock, pill, row };
 })();

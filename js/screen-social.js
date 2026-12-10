@@ -16,15 +16,17 @@
     { id: "cal",    label: "予定",     empty: "予定はありません" },
     { id: "gifts",  label: "贈り物",   empty: "贈り物の記録はありません" },
     { id: "more",   label: "その他" },
-    ...[["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "家系図", "users-three", "家系図はありません"], ["anniv", "記念日", "heart"], ["info", "家の情報", "lock"],
+    ...[["anniv", "記念日", "heart"], ["info", "家の情報", "lock"],
       ["review", "見直し", "checklist"], ["agenda", "相談箱", "thought"], ["board", "持ち主", "users-three"], ["log", "決定", "flag"],
-      ["check", "贈る前", "list"], ["rates", "相場", "numbers"], ["expense", "交際費", "trend"], ["greet", "あいさつ状", "paper"],
-      ["chart", "家族年表", "steps"], ["trip", "帰省", "route"], ["staple", "定番", "repeat"], ["know", "知識", "book", "知識カードはありません"],
-      ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
+      ["greet", "あいさつ状", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "route"], ["staple", "定番", "repeat"],
+      ["know", "知識", "book", "知識カードはありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
+    /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
+    ...[["kids", "子ども", "sprout", "子どもの記録はありません", "people"], ["tree", "関係図", "tree-structure", "家系図はありません", "people"],
+      ["check", "贈る前", "list", "", "gifts"], ["rates", "相場", "numbers", "", "gifts"], ["expense", "交際費", "trend", "", "gifts"]].map(([id, label, ico, empty, up]) => ({ id, label, ico, empty: empty || undefined, up })),
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" },
   ];
-  const MORE = [["家族", "kids tree events anniv info"], ["夫婦で", "review agenda board log"], ["贈り物", "check rates expense"],
-    ["予定", "greet chart trip staple"], ["知識と AI", "know ai"]];
+  const MORE = [["家族の記録", "events anniv chart info"], ["夫婦で", "review agenda board log"], ["季節の行事", "greet trip staple"], ["知識と道具", "know ai tour out"]];
+  const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
   let root = null;
@@ -42,8 +44,8 @@
     root.append(node(html`
       <div class="stack">
         <nav class="sc-nav js-nav" aria-label="social の面">
-          <div class="seg" role="group">${FACES.slice(0, 4).map((f) => html`<button type="button" class="seg-btn" data-id="${f.id}">${f.label}</button>`)}</div>
-          <button type="button" class="icon-btn" data-id="more" aria-label="その他">${icon("more")}</button>
+          ${TABS.map(([id, ico]) => html`<button type="button" class="sc-tab" data-id="${id}">${icon(ico)}<span>${faceOf(id).label}</span></button>`)}
+          <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
         </nav>
         <div class="js-body"></div>
       </div>
@@ -70,22 +72,36 @@
     return el;
   }
 
-  /** その他：まれに使う頁の目次（群ごとの行。件数は相談箱と定番だけ）。 */
+  /** 札の升（2列・絵＋字）。items は [id, 字, 絵, 件数]、pick(id)。その他と、家族・人／贈り物の頭の札で使う。 */
+  function tiles(items, pick) {
+    const el = node(html`<div class="sc-tiles">${items.map(([id, l, ico, n]) => html`<button type="button" class="sc-tile" data-to="${id}">${icon(ico)}<span>${l}</span>${n ? html`<span class="sc-n">${String(n)}</span>` : ""}</button>`)}</div>`);
+    el.addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) pick(b.dataset.to); });
+    return el;
+  }
+  const tilesOf = (ids, n = {}) => ids.split(" ").map(faceOf).map((f) => [f.id, f.label, f.ico, n[f.id]]);
+
+  /** その他：まれに使う頁の目次（見出しごとの2列の札。件数は相談箱と定番だけ）。 */
   function morePart() {
     const n = { agenda: L().list("agenda").length, staple: KN.socialTies.stapleCount() }, w = node(html`<div class="sc-others"></div>`);
+    const extra = { tour: ["tour", "使い方", "route"], out: ["out", "書き出し", "download"] };
+    const go = (id) => (id === "tour" ? tour() : id === "out" ? outSheet() : toFace(id));
     for (const [h, ids] of MORE) {
-      const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${h}</span></h2><ul class="card sc-rows"></ul></section>`);
-      for (const f of ids.split(" ").map(faceOf)) {
-        const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit" data-to="${f.id}">${icon(f.ico)}<span class="sc-row-text">${f.label}</span>${n[f.id] ? html`<span class="sc-n">${String(n[f.id])}</span>` : ""}${icon("chevron")}</button></li>`);
-        li.firstChild.addEventListener("click", () => toFace(f.id));
-        sec.lastChild.append(li);
-      }
+      const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${h}</span></h2></section>`);
+      sec.append(tiles(ids.split(" ").map((id) => extra[id] || tilesOf(id, n)[0]), go));
       w.append(sec);
     }
-    const b = node(html`<section class="sc-part"><ul class="card sc-rows"><li class="sc-row"><button type="button" class="sc-row-hit js-tour">${icon("route")}<span class="sc-row-text">使い方</span>${icon("chevron")}</button></li></ul></section>`);
-    b.querySelector(".js-tour").addEventListener("click", tour);
-    w.append(b);
     return w;
+  }
+  /** 書き出し（設定の social と同じ三つ。js/settings-social.js）。 */
+  function outSheet() {
+    const body = node(html`<div class="sc-form"></div>`);
+    let h = null;
+    for (const o of KN.socialOut || []) {
+      const b = node(html`<button type="button" class="btn btn-soft">${o.title}（${o.sub}）</button>`);
+      b.addEventListener("click", () => { h.close(); o.run(); });
+      body.append(b);
+    }
+    h = KN.ui.sheet({ title: "書き出し", content: body });
   }
 
   /* 案内（js/tour.js。docs/social/screen.md「案内」）：どこに何を入れるか。初めて開いたとき一度と、その他の「使い方」。 */
@@ -94,7 +110,7 @@
     KN.tour.start("social", [["#screen-social .sc-nav [data-id=people]", "家族・人はここ"], [".sc-start", "まず家族を一枚で", ppl],
       ["#dock .js-new", "親戚・友だち・家は＋から", ppl], ['.sc-people [data-id="others"]', "実家・親戚・友だちはここ", ppl],
       ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈り物"], ["#dock .js-new", "思いついたらここに一言", () => toFace("home")],
-      ["#screen-social .sc-nav [data-id=more]", "子ども・記念日・出来事はここ"]].map(([s, say, go]) => ({ at: at(s), say, go })));
+      ["#screen-social .sc-nav [data-id=more]", "記念日・出来事はここ"]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
   /** 頁の頭：戻る（‹）と題。 */
@@ -251,16 +267,13 @@
   /** 準備・確認：上から「今日に出す件数」。無ければ段ごと出さない。 */
   const prepPart = (H) => H.acts.length ? foldRows(partOf("sc-prep", "準備・確認"), H.acts, L().settings().todayLimit, actRow) : null;
 
-  /** 近い予定の一行：日（今日・明日）・題・相手と準備の様子。準備が開いていれば右に丸。 */
+  /** 近い予定の一行：日付の塊・題・相手、右に状態の丸薬（準備の時期・済）。準備が開いていれば右に丸。 */
   function soonRow(m, today) {
-    const s = m.s, [md, w] = mdw(m.date), lead = s.startDate < s.date, { text } = sayOf(s);
-    const state = m.done ? (lead ? "準備完了" : "済") : !lead ? "" : `準備 ${mdw(s.hidden && s.snoozeUntil || s.startDate)[0]}から`;
-    const sub = [s.name, (m.done || s.hidden || s.startDate > today) && state].filter(Boolean).join("・");
-    const li = node(html`<li class="sc-row sc-soon-row" data-date="${m.date}" data-key="${s.key}"><button type="button" class="sc-row-hit">
-      <span class="sc-date"><b>${md}</b>${m.date === today ? "今日" : m.date === KN.util.shiftDay(today, 1) ? "明日" : w}</span>
-      <span class="sc-row-main"><span class="sc-row-text">${text}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);
-    li.firstChild.addEventListener("click", () => suggSheet(s));
-    if (!m.done && !s.hidden && s.startDate <= today) actOn(li, s, lead ? `${text}の準備` : text);
+    const s = m.s, F = KN.socialFace, lead = s.startDate < s.date, { text } = sayOf(s), act = !m.done && !s.hidden && s.startDate <= today;
+    const st = m.done ? [lead ? "準備完了" : "済", "done"] : lead && !act ? [`準備 ${mdw(s.hidden && s.snoozeUntil || s.startDate)[0]}〜`, "prep"] : null;
+    const li = F.row({ lead: F.dblock(m.date, today), title: text, sub: s.name, end: st ? F.pill(...st) : act ? false : null,
+      go: () => suggSheet(s), cls: "sc-soon-row", attrs: { date: m.date, key: s.key } });
+    if (act) actOn(li, s, lead ? `${text}の準備` : text);
     return li;
   }
 
@@ -863,10 +876,12 @@
         <div class="js-list"></div>
       </div>
     `);
-    const list = wrap.querySelector(".js-list"), lensHost = wrap.querySelector(".js-lens");
+    const list = wrap.querySelector(".js-list"), lensHost = wrap.querySelector(".js-lens"), tl = tiles(tilesOf("tree kids"), toFace);
+    tl.classList.add("sc-pad");
+    wrap.append(tl);
     lensHost.append(segOf([["family", "家族"], ["others", "親族・友人"]], lens, (id) => { lens = id; render(); }));
     const paint = () => {
-      lensHost.hidden = !!query.trim();
+      lensHost.hidden = tl.hidden = !!query.trim();
       list.replaceChildren(...(query.trim() ? foundParts(ctx) : lens === "others" ? othersParts(ctx) : [familyPart(ctx)]));
     };
     wrap.querySelector(".js-find").addEventListener("input", (e) => { query = e.target.value; paint(); });
@@ -1170,7 +1185,7 @@
           <span class="sc-row-text">${g.item || g.occasion}</span>
           <span class="sc-row-when">${g.date ? KN.util.formatDay(g.date) : ""}</span>
           <span class="sc-tag">${[...who, g.occasion, yen(g.amount)].filter(Boolean).join("・")}</span>
-          ${st ? html`<span class="sc-kind" data-k="${st}">${stageLabel(st)}</span>` : ""}
+          ${st ? html`<span class="sc-pill" data-t="${{ thanks: "due", consider: "due", done: "done" }[st] || "prep"}">${stageLabel(st)}</span>` : ""}
         </button>
         ${nx ? html`<button type="button" class="btn btn-soft btn-sm sc-step">${nx.label}</button>` : ""}
       </li>
@@ -1189,6 +1204,9 @@
   let gstage = null;
   const stageLabel = (id) => (KN.social.STAGES.find((x) => x.id === id) || { label: "" }).label;
 
+  /** 贈り物の頭の道具：贈る前・相場・交際費。 */
+  const giftTools = () => { const t = tiles(tilesOf("check rates expense"), toFace); t.classList.add("is-3", "sc-pad"); return t; };
+
   /** 贈答の面：向き（すべて｜もらった｜あげた｜予定｜アイデア）、もらったは段の札（件数つき・もう一度で外れる。段の順・期限の近い順）、畳んだ絞り込みと＋、一覧。 */
   function giftFace() {
     const G = L().list("gifts"), P = L().list("people"), H = L().list("households"), V = KN.social;
@@ -1196,7 +1214,7 @@
       const e = emptyOf(faceOf("gifts"));
       const b = node(html`<button type="button" class="btn btn-primary sc-start">贈り物を追加</button>`);
       b.addEventListener("click", () => giftSheet());
-      e.append(b);
+      e.append(b, giftTools());
       return e;
     }
     const nameOf = new Map(P.map((p) => [p.id, p.displayName])), houseOf = new Map(H.map((h) => [h.id, h.name])), order = V.STAGES.map((x) => x.id);
@@ -1210,7 +1228,7 @@
       </div>
     `);
     const $ = (q) => wrap.querySelector(q);
-    wrap.prepend(segOf([["all", "すべて"], ...V.DIRECTIONS.map((d) => [d.id, d.label])], gf.dir || "all", (v) => { gf.dir = v === "all" ? null : v; gstage = null; render(); }));
+    wrap.prepend(giftTools(), segOf([["all", "すべて"], ...V.DIRECTIONS.map((d) => [d.id, d.label])], gf.dir || "all", (v) => { gf.dir = v === "all" ? null : v; gstage = null; render(); }));
     const paint = () => {
       const all = V.filterGifts(G, gf, P), n = (id) => all.filter((g) => V.stageOf(g) === id).length;
       if (gstage && !n(gstage)) gstage = null;

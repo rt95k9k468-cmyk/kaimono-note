@@ -73,14 +73,17 @@
       card(switchRow({ title: "週・月に重ねる", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
       head("書き出し"),
       card(
-        navRow({ ico: "download", title: "social を書き出す", sub: "JSON", onTap: exportSocial }),
-        navRow({ ico: "download", title: "暦", sub: "ICS", onTap: () => IO().put(IO().icsText(KN.screens.social.ruleCtx(), KN.util.todayKey()), `kurashi-social-${KN.util.todayKey()}.ics`, "text/calendar") }),
-        navRow({ ico: "download", title: "連絡先", sub: "VCF", onTap: () => IO().put(IO().vcfText(KN.store.social.list("people"), KN.store.social.list("households")), `kurashi-social-${KN.util.todayKey()}.vcf`, "text/vcard") })
+        ...OUT.map((o) => navRow({ ico: "download", title: o.title, sub: o.sub, onTap: o.run }))
       ),
       head("読み込み"),
       card(navRow({ ico: "upload", title: "連絡先から読み込む", sub: "VCF", onTap: () => IO().importVcf() })),
     ];
   }
+
+  /* 書き出しの三つ（social のその他「書き出し」も同じ）。 */
+  const OUT = KN.socialOut = [{ title: "social を書き出す", sub: "JSON", run: () => exportSocial() },
+    { title: "暦", sub: "ICS", run: () => IO().put(IO().icsText(KN.screens.social.ruleCtx(), KN.util.todayKey()), `kurashi-social-${KN.util.todayKey()}.ics`, "text/calendar") },
+    { title: "連絡先", sub: "VCF", run: () => IO().put(IO().vcfText(KN.store.social.list("people"), KN.store.social.list("households")), `kurashi-social-${KN.util.todayKey()}.vcf`, "text/vcard") }];
 
   /* social の入れ物を丸ごと一つの JSON に（消した印の一件も。戻すときに要る）。全体の控え・取り込みは「出し入れ」。 */
   function exportSocial() {
