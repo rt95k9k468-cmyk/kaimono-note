@@ -195,7 +195,7 @@
     tag: [s.name, ownerLabel(s.owner), ...(s.why || [])].filter(Boolean).join("・") });
 
   /** 行を右へ払う＝済、左＝あとで（設定 swipeAct でオフ）。縦の送り・左端（戻る）・字の選択は邪魔しない。 */
-  function swipe(li, s) {
+  function swipe(li, act) {
     let x0 = null, y0 = 0, dx = 0, on = false, hit = false;
     li.addEventListener("pointerdown", (e) => { x0 = e.clientX < 24 || KN.util.selecting(e) ? null : e.clientX; y0 = e.clientY; dx = 0; on = false; });
     li.addEventListener("pointermove", (e) => {
@@ -209,7 +209,7 @@
       li.style.translate = `${(dx = mx)}px`;
     });
     const end = (e) => {
-      if (on) { hit = true; li.style.translate = ""; if (e.type === "pointerup" && Math.abs(dx) >= 72) react(s, dx > 0 ? "done" : "later"); }
+      if (on) { hit = true; li.style.translate = ""; if (e.type === "pointerup" && Math.abs(dx) >= 72) act(dx > 0 ? "done" : "later"); }
       x0 = null; on = false;
     };
     li.addEventListener("pointerup", end); li.addEventListener("pointercancel", end);
@@ -225,7 +225,7 @@
     return { today, all, soon, acts: all.filter((s) => !s.hidden && s.startDate <= today && s.cardId !== KN.socialView.KEEP && !shown.has(s.key)) };
   }
   /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
-  const actOn = (li, s) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, s); };
+  const actOn = (li, s) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, (k) => react(s, k)); };
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
   /** 相手の顔（人か家）か絵。 */
   const leadOf = (s, fo) => { const x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
@@ -390,7 +390,7 @@
     if (s.giftId || occasion) {
       const gs = s.giftId ? [L().get("gifts", s.giftId)].filter(Boolean) : L().list("gifts").filter((g) => !g.deletedAt && g.occasion === occasion && String(g.date || "").slice(0, 4) === yr
         && (s.personId ? (g.personIds || []).includes(s.personId) : !s.householdId || g.householdId === s.householdId));
-      part("贈り物", ...(gs.length ? [rowsOf(gs.map((g) => giftRow(g, { nameOf: new Map(), houseOf: new Map(), all: true })))] : []),
+      part("贈り物", ...(gs.length ? [rowsOf(gs.map((g) => giftRow(g, true)))] : []),
         ...(s.giftId ? [] : [add("贈り物", () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null }))]));
     }
     if (/kisei/.test(s.cardId || "") && date) {
@@ -967,7 +967,7 @@
     const soon = R().suggestionsOf(ruleCtx(), t).filter((s) => s.personId === p.id && s.date).slice(0, 5);
     if (soon.length) w.append(plainPart("これから", rowsOf(soon.map((s) => F().row({ lead: F().dblock(s.date, t), title: sayOf(s).text, go: () => suggSheet(s) })))));
     const gifts = L().list("gifts").filter(has).sort((a, c) => String(c.date || "").localeCompare(String(a.date || "")));
-    if (gifts.length) w.append(plainPart("贈り物", rowsOf(gifts.map((g) => giftRow(g, { nameOf: new Map(), houseOf: new Map(), all: true })))));
+    if (gifts.length) w.append(plainPart("贈り物", rowsOf(gifts.map((g) => giftRow(g, true)))));
     const m = KN.socialTies.meetOf(p, L().list("interactions"), t);
     [["つきあい", [m.next && { text: "次に会う", when: day(m.next) }, m.last && { text: "前に会った", when: day(m.last) }, ...(p.askNext || []).map((x) => ({ text: x, tag: "次に会ったら" }))]],
       ["出来事", L().list("events").filter(has).map((e) => ({ text: (KN.socialTies.EVENT_KINDS.find((k) => k.id === e.kind) || { label: "出来事" }).label, when: day(e.date), tap: () => KN.socialTies.eventSheet(e.id) }))],
@@ -1009,7 +1009,7 @@
     const G = L().list("gifts").filter((g) => g.householdId === h.id || (g.personIds || []).some((i) => ids.has(i)));
     const cs = (Array.isArray(h.customs) ? h.customs : []).filter((c) => c && c.key), say = (c) => (c.value ? `${c.key}：${c.value}` : c.key);
     const greet = cs.find((c) => /年賀|喪中|寒中|あいさつ/.test(c.key));
-    const ledger = () => { const nameOf = new Map(P.map((p) => [p.id, p.displayName])), ul = rowsOf(G.map((g) => giftRow(g, { nameOf, houseOf: new Map(), all: true })));
+    const ledger = () => { const ul = rowsOf(G.map((g) => giftRow(g, true)));
       KN.ui.sheet({ title: `${h.name}の贈答`, content: ul }); };
     const rows = [ms.length && ["関係図", "tree-structure", "", () => openTree(ms[0].id)], S.length && ["予定", "calendar", `${md(S[0].date)} ${S[0].label || S[0].title}`, () => toFace("cal")],
       G.length && ["贈答の台帳", "gift", `${G.length}件`, ledger], ["あいさつ状", "envelope-simple", greet ? greet.value || greet.key : "", () => toFace("greet")],
@@ -1282,42 +1282,36 @@
     return /^\d+$/.test(t) ? +t : undefined;
   }
 
-  /** 贈答の一行：品・日／相手・行事・金額・段の印。もらったは右に次の段（お礼した ほか。元に戻す可）。押すと紙。 */
-  function giftRow(g, ctx) {
-    const V = KN.social, who = (g.personIds || []).map((i) => ctx.nameOf.get(i)).filter(Boolean), st = V.stageOf(g), nx = st && V.nextStep(g);
-    if (!who.length && ctx.houseOf.get(g.householdId)) who.push(ctx.houseOf.get(g.householdId));
-    if (ctx.all) who.unshift(dirLabel(g.direction));
-    const li = node(html`
-      <li class="sc-row sc-gift" data-id="${g.id}">
-        <button type="button" class="sc-row-hit">
-          <span class="sc-row-text">${g.item || g.occasion}</span>
-          <span class="sc-row-when">${g.date ? KN.util.formatDay(g.date) : ""}</span>
-          <span class="sc-tag">${[...who, g.occasion, yen(g.amount)].filter(Boolean).join("・")}</span>
-          ${st ? html`<span class="sc-pill" data-t="${{ thanks: "due", consider: "due", done: "done" }[st] || "prep"}">${stageLabel(st)}</span>` : ""}
-        </button>
-        ${nx ? html`<button type="button" class="btn btn-soft btn-sm sc-step">${nx.label}</button>` : ""}
-      </li>
-    `);
-    li.querySelector(".sc-row-hit").addEventListener("click", () => giftSheet(g.id));
-    if (nx) li.querySelector(".sc-step").addEventListener("click", () => {
+  /** 贈答の状態の丸薬：もらったのお礼・お返し（期限つき）。済んだもの・ほかの向きは null。 */
+  function giftPill(g) {
+    const st = KN.social.stageOf(g), d = KN.social.dueOf(g), at = d ? ` ${md(d)}まで` : "";
+    if (st === "thanks") return [at ? "お礼" + at : "お礼まだ", "due"];
+    if (st === "arranged") return ["手配済", "prep"];
+    return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返し検討", "prep"] : null;
+  }
+  /** 贈答の一行：相手の顔・品・相手と（all なら向き）行事と日・右に金額と状態。押すと紙。step なら右へ払うと次の段（元に戻す可）。 */
+  function giftRow(g, all, step, fo = { people: L().list("people"), houses: L().list("households") }) {
+    const V = KN.social, ps = fo.people.filter((p) => (g.personIds || []).includes(p.id)), h = fo.houses.find((x) => x.id === g.householdId), x = ps[0] || h, st = giftPill(g);
+    const end = node(html`<span class="sc-end sc-gift-end">${yen(g.amount)}</span>`);
+    if (st) end.append(F().pill(...st));
+    const li = F().row({ lead: x ? F().face(x, 40, fo) : node(html`<span class="sc-ico">${icon("gift")}</span>`), title: g.item || g.occasion,
+      sub: [ps.map((p) => p.displayName).join("・") || (h && h.name), all && dirLabel(g.direction), g.item && g.occasion, g.date && md(g.date)].filter(Boolean).join("・"),
+      end: st || yen(g.amount) ? end : null, go: () => giftSheet(g.id), cls: "sc-gift", attrs: { id: g.id } });
+    if (step && L().settings().swipeAct !== false) swipe(li, (k) => { const nx = k === "done" && V.nextStep(g); if (!nx) return;
       const back = undoPatch(g, nx.patch);
       L().update("gifts", g.id, nx.patch);
       KN.motion.fire("save");
-      KN.ui.toast(`${stageLabel(V.stageOf({ ...g, ...nx.patch }))}にしました`, { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, back) } });
+      KN.ui.toast(`${V.STAGES.find((s) => s.id === V.stageOf({ ...g, ...nx.patch })).label}にしました`, { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, back) } });
     });
     return li;
   }
 
-  /* もらったの段（お礼・お返し）の札。記録ではない。 */
-  let gstage = null;
-  const stageLabel = (id) => (KN.social.STAGES.find((x) => x.id === id) || { label: "" }).label;
-
   /** 贈り物の頭の道具：贈る前・相場・交際費。 */
   const giftTools = () => { const t = tiles(tilesOf("check rates expense"), toFace); t.classList.add("is-3", "sc-pad"); return t; };
 
-  /** 贈答の面：向き（すべて｜もらった｜あげた｜予定｜アイデア）、もらったは段の札（件数つき・もう一度で外れる。段の順・期限の近い順）、畳んだ絞り込みと＋、一覧。 */
+  /** 贈り物：道具の三つ → すべて｜もらった｜あげた｜これから（予定とアイデア）→ お礼・お返し（期限の順・右へ払うと次の段）→ 畳んだ絞り込み → 月ごとの行。 */
   function giftFace() {
-    const G = L().list("gifts"), P = L().list("people"), H = L().list("households"), V = KN.social;
+    const G = L().list("gifts"), P = L().list("people"), H = L().list("households"), V = KN.social, fo = { people: P, houses: H }, soon = gf.dir === "soon";
     if (!G.length) {
       const e = emptyOf(faceOf("gifts"));
       const b = node(html`<button type="button" class="btn btn-primary sc-start">贈り物を追加</button>`);
@@ -1325,27 +1319,30 @@
       e.append(b, giftTools());
       return e;
     }
-    const nameOf = new Map(P.map((p) => [p.id, p.displayName])), houseOf = new Map(H.map((h) => [h.id, h.name])), order = V.STAGES.map((x) => x.id);
+    const nameOf = new Map(P.map((p) => [p.id, p.displayName])), houseOf = new Map(H.map((h) => [h.id, h.name]));
     const wrap = node(html`
       <div class="sc-gifts">
-        <div class="js-stage"></div>
+        <div class="js-thanks"></div>
         <div class="sc-tools">
           <details class="set-more sc-more sc-filter"><summary>絞り込み</summary></details>
         </div>
-        <section class="sc-part js-list"></section>
+        <div class="js-list"></div>
       </div>
     `);
     const $ = (q) => wrap.querySelector(q);
-    wrap.prepend(giftTools(), segOf([["all", "すべて"], ...V.DIRECTIONS.map((d) => [d.id, d.label])], gf.dir || "all", (v) => { gf.dir = v === "all" ? null : v; gstage = null; render(); }));
+    wrap.prepend(giftTools(), segOf([["all", "すべて"], ["received", "もらった"], ["given", "あげた"], ["soon", "これから"]], gf.dir || "all", (v) => { gf.dir = v === "all" ? null : v; render(); }));
     const paint = () => {
-      const all = V.filterGifts(G, gf, P), n = (id) => all.filter((g) => V.stageOf(g) === id).length;
-      if (gstage && !n(gstage)) gstage = null;
-      if (gf.dir === "received") pickChips($(".js-stage"), V.STAGES.map((x) => ({ ...x, count: n(x.id) })).filter((x) => x.count), () => gstage, (v) => { gstage = v; paint(); });
-      const list = all.filter((g) => !gstage || V.stageOf(g) === gstage);
-      if (gf.dir === "received") list.sort((a, b) => order.indexOf(V.stageOf(a)) - order.indexOf(V.stageOf(b)) || String(V.dueOf(a) || "9").localeCompare(String(V.dueOf(b) || "9")));
-      const ul = node(html`<ul class="card sc-rows"></ul>`);
-      ul.append(...list.map((g) => giftRow(g, { nameOf, houseOf, all: !gf.dir })));
-      $(".js-list").replaceChildren(list.length ? ul : node(html`<p class="sc-none">見つかりませんでした</p>`));
+      const list = V.filterGifts(G, { ...gf, dir: soon ? null : gf.dir }, P).filter((g) => !soon || g.direction === "planned" || g.direction === "idea"), mon = new Map();
+      if (soon) list.reverse();
+      const open = list.filter((g) => giftPill(g)).sort((a, b) => String(V.dueOf(a) || "9").localeCompare(String(V.dueOf(b) || "9")));
+      const th = partOf("sc-thanks", "お礼・お返し");
+      th.append(rowsOf(open.map((g) => giftRow(g, false, true, fo))));
+      $(".js-thanks").replaceChildren(...(open.length ? [th] : []));
+      for (const g of list) { const k = String(g.date || "").slice(0, 7); mon.set(k, [...(mon.get(k) || []), g]); }
+      $(".js-list").replaceChildren(...[...mon].map(([ym, gs]) => { const sec = partOf("sc-gift-mon", !ym ? "日付なし" : ym.slice(0, 4) === KN.util.todayKey().slice(0, 4) ? `${+ym.slice(5)}月` : ymText(ym));
+        sec.append(rowsOf(gs.map((g) => giftRow(g, !gf.dir, false, fo))));
+        return sec; }));
+      if (!list.length) $(".js-list").append(node(html`<p class="sc-none">見つかりませんでした</p>`));
     };
     const used = (f) => [...new Set(G.map(f).flat().filter(Boolean))];
     const homeOf = new Map(P.map((p) => [p.id, p.householdId]));

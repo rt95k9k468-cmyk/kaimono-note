@@ -7712,9 +7712,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 #screen-social .sc-row .sc-step { flex: none; margin-inline-end: var(--sp-3); }
 /* 贈答の一行 */
-:is(#screen-social, .sc-plan) .sc-gift .sc-row-hit { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--sp-2); padding-block: var(--sp-2); }
-:is(#screen-social, .sc-plan) .sc-gift .sc-tag { margin: 0; }
-:is(#screen-social, .sc-plan) .sc-gift .sc-pill { justify-self: end; }
+:is(#screen-social, .sc-plan) .sc-gift-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 #screen-social .sc-check-form { margin: var(--sp-3) var(--sp-4) 0; }
 #screen-social .sc-go { display: block; margin: var(--sp-4) var(--sp-4) var(--sp-5); width: calc(100% - 2 * var(--sp-4)); }
 .sc-form .set-more { margin: 0; }
