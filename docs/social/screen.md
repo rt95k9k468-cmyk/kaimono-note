@@ -1,5 +1,7 @@
 # social の画面（Phase 2 で決めたこと）
 
+**作り直し中（12月10日〜）：段と見本は `docs/social/REDESIGN.md`。** 作った段からここを書き換える（それまではここが今の形）。
+
 ## 席
 
 - 帯の四つめ（daily と health のあいだ。前の shopping の場所）。id・道は `social`／`#social`、絵は Phosphor の `house`。
