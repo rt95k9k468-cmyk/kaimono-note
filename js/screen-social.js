@@ -218,8 +218,6 @@
 
   /* ---------------- ホーム：近い予定と準備・確認（docs/social/screen.md「ホーム」） ---------------- */
   const SOON = 27, SOON_SHOW = 5;
-  /** 日を「12/24」と曜日に。 */
-  const mdw = (d) => { const t = new Date(d + "T00:00:00Z"); return [`${t.getUTCMonth() + 1}/${t.getUTCDate()}`, "日月火水木金土"[t.getUTCDay()]]; };
   /** 近い予定（今日から4週間の行事の日。済も）と、準備・確認（開いていて近い予定に居ないもの）。 */
   function homeOf() {
     const today = KN.util.todayKey(), all = R().suggestionsOf(ruleCtx(), today, { all: true });
@@ -275,9 +273,8 @@
 
   /** 近い予定の一行：日付の塊・題・相手、右に状態の丸薬（準備の時期・済）。準備が開いていれば右に丸。 */
   function soonRow(m, today) {
-    const s = m.s, F = KN.socialFace, lead = s.startDate < s.date, { text } = sayOf(s), act = !m.done && !s.hidden && s.startDate <= today;
-    const st = m.done ? [lead ? "準備完了" : "済", "done"] : lead && !act ? [`準備 ${mdw(s.hidden && s.snoozeUntil || s.startDate)[0]}〜`, "prep"] : null;
-    const li = F.row({ lead: F.dblock(m.date, today), title: text, sub: s.name, end: st ? F.pill(...st) : act ? false : null,
+    const s = m.s, F = KN.socialFace, lead = s.startDate < s.date, { text } = sayOf(s), act = !m.done && !s.hidden && s.startDate <= today, st = stOf(s, m.done, today);
+    const li = F.row({ lead: F.dblock(m.date, today), title: text, sub: s.name, end: act ? false : st ? F.pill(...st) : null,
       go: () => suggSheet(s), cls: "sc-soon-row", attrs: { date: m.date, key: s.key } });
     if (act) actOn(li, s, lead ? `${text}の準備` : text);
     return li;
@@ -287,7 +284,7 @@
   function soonPart(H = homeOf()) {
     if (!H.soon.length) return null;
     const sec = partOf("sc-soon", "近い予定", html`<button type="button" class="sc-h-link js-all">すべて見る${icon("chevron")}</button>`);
-    sec.querySelector(".js-all").addEventListener("click", () => { calMode = "month"; calYm = calDay = ""; toFace("cal"); });
+    sec.querySelector(".js-all").addEventListener("click", () => { calMode = "list"; calYm = calDay = ""; toFace("cal"); });
     return foldRows(sec, H.soon, SOON_SHOW, (m) => soonRow(m, H.today));
   }
   /** 今日の人：誕生日・命日・記念日・そういえば。押すと人の頁。近い予定の今日の行に居るものは出さない。 */
@@ -360,53 +357,76 @@
     return id;
   }
 
-  /** 提案の紙：すること・時期・のし、反応、贈答へ。 */
+  /** 状態の丸薬 [字, 色]（責めない言い方）。無ければ null。 */
+  function stOf(s, done, today) {
+    const lead = s.startDate < s.date, open = !s.hidden && s.startDate <= today;
+    if (done) return [lead ? "準備完了" : "済", "done"];
+    if (s.giftId) return [`${s.title} ${md(s.dueDate || s.date)}まで`, "due"];
+    if (R().isCare(s.cardId)) return s.booked ? [s.bookedOn ? `予約 ${md(s.bookedOn)}` : "予約済", "prep"] : open ? ["予約まだ", "due"] : null;
+    if (lead && !open) return [`準備 ${md(s.hidden && s.snoozeUntil || s.startDate)}〜`, "prep"];
+    return open && lead ? ["準備中", "prep"] : null;
+  }
+
+  /** 予定の紙：日付の塊・題・状態 → 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
   function suggSheet(s) {
-    const { text, tag } = sayOf(s);
-    const body = node(html`<div class="sc-form sc-sugg"></div>`);
+    const today = KN.util.todayKey(), date = s.date || s.dueDate, st = stOf(s, s.status === "done", today);
+    const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h"><span class="sc-plan-t">${sayOf(s).text}</span></div></div>`), head = body.firstChild;
+    if (date) head.prepend(F().dblock(date, today));
+    if (st) head.append(F().pill(...st));
     let h = null;
-    /* 一つの出来事を軸に：その人の頁へ（誕生日・贈り物・近況はそこに集まる）。 */
-    const who = s.personId && L().get("people", s.personId);
-    if (who) {
-      const b = node(html`<button type="button" class="sc-row-hit sc-who js-who"><span class="sc-row-text">${who.displayName}</span>${icon("chevron")}</button>`);
-      b.addEventListener("click", () => { h.close(); KN.app.showScreen("social"); openPerson(who.id); });
-      body.append(b);
-    }
-    if (s.text) body.append(node(html`<p class="sc-say">${s.text}</p>`));
-    [tag, `${dayText(s.startDate)}から${s.dueDate && s.dueDate !== s.startDate ? "・" + untilText(s.dueDate) : ""}`, s.noshi && `のし：${s.noshi}`]
-      .filter(Boolean).forEach((x) => body.append(node(html`<p class="sc-hint">${x}</p>`)));
+    const away = (el) => { el.addEventListener("click", () => { h.close(); KN.app.showScreen("social"); }, true); return el; };
+    const P = L().list("people").filter((p) => !p.deletedAt), of = (o) => P.filter((p) => (o === "both" ? ["self", "spouse"] : [o]).some((r) => hasRole(p, r)));
+    const who = [], put = (p, mark) => { const x = who.find((w) => w[0] === p); if (!x) who.push([p, mark]); else if (mark) x[1] = [x[1], mark].filter(Boolean).join("・"); };
+    const tp = s.personId && P.find((p) => p.id === s.personId), hh = !tp && s.householdId && L().get("households", s.householdId);
+    if (tp) put(tp, "");
+    of(s.owner || "self").forEach((p) => put(p, "担当"));
+    if (s.escort) of(s.escort).forEach((p) => put(p, "付き添い"));
+    if (hh) body.append(away(rowsOf([F().row({ lead: F().face(hh, 40), title: hh.name, go: () => openHouse(hh.id) })])));
+    if (who.length) body.append(away(facesRow(who, { people: P })));
+    const card = KN.socialSeed.cards.find((c) => c.id === s.cardId);
+    if (s.text) body.append(node(html`<p class="sc-say">${s.text}${card && card.source ? html` <a class="sc-src" href="${card.source}" target="_blank" rel="noopener noreferrer">${card.confidence === "公式" || card.confidence === "公的" ? "公式" : "根拠"}</a>` : ""}</p>`));
+    [(s.why || []).join("・"), s.noshi && `のし：${s.noshi}`].filter(Boolean).forEach((x) => body.append(node(html`<p class="sc-hint">${x}</p>`)));
+    /* 種類ごとの段：健診・予防接種＝予約と付き添い、贈る行事＝贈り物の行と「＋贈り物」、お礼・お返し＝その贈答、帰省＝帰省の要約。 */
+    const part = (title, ...xs) => { const sec = node(html`<section class="sc-plan-part" aria-label="${title}"><h3 class="sc-wk-h">${title}</h3></section>`); sec.append(...xs); body.append(away(sec)); };
+    const add = (label, go) => { const b = node(html`<button type="button" class="chip js-add">${icon("plus")}${label}</button>`); b.addEventListener("click", go); return b; };
     const care = KN.socialKids.careBlock(s);
     if (care) body.append(care);
-    const row = node(html`<div class="sc-reacts"></div>`);
-    const kinds = s.giftId ? R().REACTIONS.slice(0, 2) : s.askNever ? [...R().REACTIONS, { id: "never", label: "やめる" }] : R().REACTIONS;
-    for (const k of kinds) {
-      const b = node(html`<button type="button" class="btn btn-soft" data-react="${k.id}">${k.label}</button>`);
-      b.addEventListener("click", () => { h.close(); react(s, k.id); });
-      row.append(b);
-    }
-    const occasion = R().OCCASION[s.cardId];
+    const occasion = R().OCCASION[s.cardId], yr = String(date || "").slice(0, 4);
     if (s.giftId || occasion) {
-      const b = node(html`<button type="button" class="btn btn-soft js-gift">${s.giftId ? "贈り物を開く" : "贈り物を追加"}</button>`);
-      b.addEventListener("click", () => {
-        h.close();
-        if (s.giftId) giftSheet(s.giftId);
-        else giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
-      });
-      row.append(b);
+      const gs = s.giftId ? [L().get("gifts", s.giftId)].filter(Boolean) : L().list("gifts").filter((g) => !g.deletedAt && g.occasion === occasion && String(g.date || "").slice(0, 4) === yr
+        && (s.personId ? (g.personIds || []).includes(s.personId) : !s.householdId || g.householdId === s.householdId));
+      part("贈り物", ...(gs.length ? [rowsOf(gs.map((g) => giftRow(g, { nameOf: new Map(), houseOf: new Map(), all: true })))] : []),
+        ...(s.giftId ? [] : [add("贈り物", () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null }))]));
     }
-    body.append(row);
-    h = KN.ui.sheet({ title: text, content: body });
+    if (/kisei/.test(s.cardId || "") && date) {
+      const T = KN.socialTies, near = L().list("trips").filter((t) => !t.deletedAt && t.start && Math.abs(Date.parse(t.start) - Date.parse(date)) < 30 * 864e5);
+      part("帰省", ...(near.length ? [rowsOf(near.map((t) => { const x = T.tripLine(t);
+        return F().row({ title: t.name || "帰省", sub: [x.book && `予約 ${md(x.book)}`, x.souvenirs && `お土産${x.souvenirs}`, x.total && yen(x.total)].filter(Boolean).join("・"), go: () => T.tripSheet(t.id) }); }))]
+        : [add("帰省", () => T.tripSheet(null, { start: date }))]));
+    }
+    const foot = node(html`<div class="sc-reacts"></div>`);
+    const btn = (id, label, cls) => { const b = node(html`<button type="button" class="btn ${cls}" data-react="${id}">${label}</button>`); b.addEventListener("click", () => { h.close(); react(s, id); }); foot.append(b); };
+    btn("done", "済", "btn-primary");
+    btn("later", "あとで", "btn-soft");
+    if (!s.giftId) {
+      const more = [...R().REACTIONS.slice(2), ...(s.askNever ? [{ id: "never", label: "やめる" }] : [])];
+      const b = node(html`<button type="button" class="icon-btn js-more" aria-label="ほかの反応">${icon("more")}</button>`);
+      b.addEventListener("click", () => KN.ui.popMenu(b, more.map((k) => ({ label: k.label, onPick: () => { h.close(); react(s, k.id); } }))));
+      foot.append(b);
+    }
+    body.append(foot);
+    h = KN.ui.sheet({ title: "予定", content: body });
     return h;
   }
 
-  /* ---------------- 予定の面（docs/social/screen.md「予定」。見方・月・選んだ日は記録ではない：読み直すと今月の月間） ----------------
+  /* ---------------- 予定の面（docs/social/screen.md「予定」。見方・月・選んだ日は記録ではない：読み直すと一覧） ----------------
      月ごとに「その月の頭を今日」にして提案を引く（窓の外の月も出る）。印は行事の日と準備開始日。 */
-  let calMode = "month", calYm = "", calDay = "";
+  let calMode = "list", calYm = "", calDay = "";
   const shiftYm = (ym, n) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const ymText = (ym) => `${+ym.slice(0, 4)}年${+ym.slice(5)}月`;
   const marksOfMonth = (ctx, ym) => KN.socialView.monthMarks(R().suggestionsOf(ctx, `${ym}-01`, { all: true }), ym);
 
-  /** 月・年の送り：‹ 題 ›（年間は年ごと）。題を押すと今へ戻る。 */
+  /** 月・年の送り：‹ 題 ›（あいさつ状は年ごと）。題を押すと今へ戻る。 */
   function calNav(label, onStep, onNow) {
     const nav = node(html`<div class="sc-cal-nav"><button type="button" class="icon-btn js-prev" aria-label="前">${icon("chevron-left")}</button><button type="button" class="sc-cal-title js-now">${label}</button><button type="button" class="icon-btn js-next" aria-label="次">${icon("chevron")}</button></div>`);
     nav.querySelector(".js-prev").addEventListener("click", () => onStep(-1));
@@ -414,13 +434,13 @@
     nav.querySelector(".js-now").addEventListener("click", onNow);
     return nav;
   }
-  /** 行事の一行：（年間は日）・題・「準備開始・相手」。押すと提案の紙。済は薄く線。 */
-  function markRow(m, date) {
-    const tag = [m.kind === "prep" ? "準備開始" : "", m.name].filter(Boolean).join("・");
-    const li = node(html`<li class="sc-row ${m.done ? "is-done" : ""}" data-kind="${m.kind}"><button type="button" class="sc-row-hit">${date ? html`<span class="sc-row-when sc-day">${+date.slice(8)}日</span>` : ""}
-      <span class="sc-row-main"><span class="sc-row-text">${sayOf(m.s).text}</span>${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span></button></li>`);
-    li.firstChild.addEventListener("click", () => suggSheet(m.s));
-    return li;
+  /** 予定の一行：日付の塊・題・相手（準備開始）、右に状態の丸薬と相手の顔。押すと予定の紙。済は薄く線。 */
+  function planRow(m, today, fo) {
+    const s = m.s, st = stOf(s, m.done, today), p = s.personId && L().get("people", s.personId), end = node(html`<span class="sc-end"></span>`);
+    if (st) end.append(F().pill(...st));
+    if (p) end.append(F().face(p, 24, fo));
+    return F().row({ lead: F().dblock(m.date, today), title: sayOf(s).text, sub: [m.kind === "prep" ? "準備開始" : "", s.name].filter(Boolean).join("・"),
+      end: end.childElementCount ? end : null, go: () => suggSheet(s), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key } });
   }
   /** 月の盤（ほかの暦と同じ KN.calGrid：祝日の色・今日の朱丸）。マスに行事の名札（準備開始は藍・済は灰）。押すとその日を選ぶ。 */
   function monthGrid(ym, marks, sel) {
@@ -504,28 +524,25 @@
     return sec;
   }
 
-  /** 予定の面（月間｜年間）。月間は盤と選んだ日の行事、年間は行事のある月だけ（無い月は畳んだ札）。greet はその他の「あいさつ状」（年で送る）。 */
+  /** 予定の面（一覧｜カレンダー）。一覧は今日から12か月、行事のある月だけ見出し（押すとその月の盤）と日付の塊の行。
+      カレンダーは盤と選んだ日の行。greet はその他の「あいさつ状」（年で送る）。 */
   function calFace(greet) {
-    const now = KN.util.todayKey(), nowYm = now.slice(0, 7), ctx = ruleCtx(), y = (calYm = calYm || nowYm).slice(0, 4);
+    const now = KN.util.todayKey(), nowYm = now.slice(0, 7), ctx = ruleCtx(), y = (calYm = calYm || nowYm).slice(0, 4), fo = { people: ctx.people, houses: ctx.households };
     const wrap = node(html`<div class="sc-cal" data-mode="${greet ? "greet" : calMode}"></div>`);
     const go = (ym, mode = calMode) => { calYm = ym; calDay = ""; calMode = mode; render(); };
-    const yearNav = () => calNav(`${y}年`, (n) => go(shiftYm(calYm, 12 * n)), () => go(nowYm));
-    if (greet) { wrap.append(yearNav(), greetPart(ctx, +y)); return wrap; }
-    wrap.append(segOf([["month", "月間"], ["year", "年間"]], calMode, (id) => { calMode = id; render(); }));
-    if (calMode === "year") {
-      wrap.append(yearNav());
-      const none = node(html`<details class="set-more sc-more sc-none-months"><summary>予定のない月</summary><div class="chip-row"></div></details>`);
-      for (let m = 1; m <= 12; m++) {
-        const ym = `${y}-${String(m).padStart(2, "0")}`, marks = marksOfMonth(ctx, ym), n = [...marks.values()].flat().length;
-        const b = node(n ? html`<section class="sc-part sc-mon ${ym === nowYm ? "is-now" : ""}" data-ym="${ym}"><h2 class="sc-h"><button type="button" class="sc-h-hit sc-mon-h">${m}月</button>
-          <span class="sc-n">${n}件</span></h2><ul class="card sc-rows"></ul></section>` : html`<button type="button" class="chip">${m}月</button>`);
-        (b.querySelector(".sc-mon-h") || b).addEventListener("click", () => go(ym, "month"));
-        if (!n) { none.lastChild.append(b); continue; }
-        for (const [d, list] of marks) list.forEach((x) => b.lastChild.append(markRow(x, d)));
-        wrap.append(b);
+    if (greet) { wrap.append(calNav(`${y}年`, (n) => go(shiftYm(calYm, 12 * n)), () => go(nowYm)), greetPart(ctx, +y)); return wrap; }
+    wrap.append(segOf([["list", "一覧"], ["month", "カレンダー"]], calMode, (id) => { calMode = id; render(); }));
+    const rowsAt = (marks, ok) => [...marks].flatMap(([d, xs]) => xs.filter((x) => ok(x, d)).map((x) => planRow({ ...x, date: d }, now, fo)));
+    if (calMode === "list") {
+      for (let i = 0; i < 12; i++) {
+        const ym = shiftYm(nowYm, i), rows = rowsAt(marksOfMonth(ctx, ym), (x, d) => x.kind === "due" && d >= now), t = ym.slice(0, 4) === y ? `${+ym.slice(5)}月` : ymText(ym);
+        if (!rows.length) continue;
+        const sec = node(html`<section class="sc-part sc-plan-mon" data-ym="${ym}" aria-label="${t}"><h2 class="sc-h"><button type="button" class="sc-h-hit">${t}</button></h2></section>`);
+        sec.querySelector(".sc-h-hit").addEventListener("click", () => go(ym, "month"));
+        sec.append(rowsOf(rows));
+        wrap.append(sec);
       }
-      const k = none.lastChild.childElementCount;
-      if (k) wrap.append(k === 12 ? emptyOf(faceOf("cal")) : none);
+      if (wrap.childElementCount < 2) wrap.append(emptyOf(faceOf("cal")));
       return wrap;
     }
     wrap.append(calNav(ymText(calYm), (n) => go(shiftYm(calYm, n)), () => go(nowYm)));
@@ -534,10 +551,9 @@
     const sel = calDay.slice(0, 7) === calYm ? calDay : dates.find((d) => marks.get(d).some((x) => x.kind === "due")) || dates[0] || from;
     wrap.append(monthGrid(calYm, marks, sel));
     if (!marks.size) { wrap.append(emptyOf(faceOf("cal"))); return wrap; }
-    const t = new Date(sel + "T00:00:00Z"), xs = marks.get(sel) || [];
-    const sec = partOf("sc-day-list", `${t.getUTCMonth() + 1}月${t.getUTCDate()}日（${"日月火水木金土"[t.getUTCDay()]}）`), ul = node(html`<ul class="card sc-rows"></ul>`);
-    xs.forEach((m) => ul.append(markRow(m)));
-    sec.append(xs.length ? ul : node(html`<p class="sc-none">予定はありません</p>`));
+    const t = new Date(sel + "T00:00:00Z"), rows = rowsAt(marks, (x, d) => d === sel);
+    const sec = partOf("sc-day-list", `${t.getUTCMonth() + 1}月${t.getUTCDate()}日（${"日月火水木金土"[t.getUTCDay()]}）`);
+    sec.append(rows.length ? rowsOf(rows) : node(html`<p class="sc-none">予定はありません</p>`));
     wrap.append(sec);
     return wrap;
   }
