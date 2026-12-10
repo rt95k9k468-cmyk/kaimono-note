@@ -116,7 +116,7 @@
   /** 頁の頭：戻る（‹）と題（人・家の頁は題なしで右に「直す」）。 */
   function pageHead(f) {
     const K = KN.socialKids, ks = f.id === "kids" && K.sec(), p = L().get("people", pid);
-    const up = f.id === "person" ? back : f.id === "house" ? hback : ks ? "person" : f.up;
+    const up = f.id === "person" ? back : f.id === "house" ? hback : f.id === "tree" ? tback : ks ? "person" : f.up;
     const label = ks ? (K.SECS.find((x) => x[0] === ks) || [])[1] : f.id === "person" || f.id === "house" ? "" : f.label;
     const h = node(html`<div class="sc-page-h"><button type="button" class="icon-btn js-up" aria-label="${up === "person" ? (p || {}).displayName : up === "house" ? (L().get("households", hid) || {}).name : faceOf(up).label}へ戻る">${icon("chevron-left")}</button><h2>${label}</h2></div>`);
     h.firstChild.addEventListener("click", () => toFace(up));
@@ -787,7 +787,7 @@
     const part = (title, list) => { list = take(list).sort(byFamily); if (list.length) out.push(plainPart(title, rowsOf(list.map((p) => personRow(p, ctx))))); };
     groupsOf(ctx.P).forEach(([g]) => part(g, ctx.P.filter((p) => (p.groups || []).includes(g))));
     part("友人・知人", ctx.P);
-    if (me) out.push(rowsOf([F().row({ lead: node(html`<span class="sc-ico">${icon("tree-structure")}</span>`), title: "関係図", go: () => toFace("tree") })], 1));
+    if (me) out.push(rowsOf([F().row({ lead: node(html`<span class="sc-ico">${icon("tree-structure")}</span>`), title: "関係図", go: () => openTree() })], 1));
     return out;
   }
 
@@ -808,40 +808,68 @@
     return [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"));
   }
 
-  /* 家系図（簡易。PLAN.md §2.3）：自分と妻を中心に、それぞれの親・きょうだい・その子、下に子ども。線は引かず段で見せる。 */
-  function treePart(ctx) {
-    const { P, G } = ctx, me = G.self, sp = G.spouse, V = KN.social;
-    const keys = (v) => new Map(v ? P.map((p) => [p.id, V.relKey(P, v.id, p.id, G)]) : []);
-    const km = keys(me), ks = keys(sp);
-    const pick = (m, k) => P.filter((p) => m.get(p.id) === k).sort(byFamily);
-    const box = (p) => {
-      const sub = me && p.id !== me.id ? V.kin(P, me.id, p.id, G) : ageLine(p, ctx.today);
-      const b = node(html`
-        <button type="button" class="sc-node ${p.id === (me || {}).id || p.id === (sp || {}).id ? "is-me" : ""}" data-id="${p.id}">
-          <span>${p.displayName}</span>${sub ? html`<span class="sc-node-sub">${sub}</span>` : ""}</button>
-      `);
-      b.addEventListener("click", () => openPerson(p.id));
+  /* 関係図（REDESIGN 4節）：中心の人から上へ二代（「上の代」で三代）・下へ一代。夫婦は横線、親子は縦線（線は CSS で、測らない）。
+     本人の代は「空き｜きょうだい＋本人｜配偶者」の三つ（両脇を同じ幅にして、親の線が本人たちの真ん中に落ちる）。
+     押すとその人が中心へ、中心をもう一度押すと人の頁。tc は中心（無ければ自分）、tback は来た面。 */
+  let tc = null, tback = "people", tUp = false, tKin = false, tSib = false;
+  function openTree(id) { tc = id || null; tSib = false; if (face !== "tree") tback = face; face = ""; toFace("tree"); }
+  function treePart() {
+    const P = L().list("people"), G = KN.social.graph(P), V = KN.social, t = KN.util.todayKey(), fo = { people: P, houses: L().list("households") };
+    const c = G.byId.get(tc) || G.self;
+    if (!c) return null;
+    const of = (id, k) => (G.g.get(id) || []).filter((e) => e.kind === k).map((e) => G.byId.get(e.to)).filter(Boolean);
+    const par = (id) => of(id, "parent").sort((a, b) => (a.sex === "male" ? 0 : 1) - (b.sex === "male" ? 0 : 1)).slice(0, 2);
+    const uniq = (l) => [...new Map(l.map((x) => [x.id, x])).values()].sort(byFamily);
+    const sp = of(c.id, "spouse")[0], open = tSib || tKin, shown = new Set();
+    const sibs = uniq([...of(c.id, "sibling"), ...par(c.id).flatMap((x) => of(x.id, "child"))].filter((x) => x.id !== c.id && x.id !== (sp || {}).id));
+    const kids = uniq([c, sp].filter(Boolean).flatMap((x) => of(x.id, "child")));
+    const nodeOf = (p) => {
+      shown.add(p.id);
+      const me = p.id === c.id, b = node(html`<button type="button" class="sc-rm-n ${me ? "is-c" : ""}" data-id="${p.id}"><span>${p.displayName}</span><small>${(me ? ageLine(p, t) : V.kin(P, c.id, p.id, G)) || ""}</small></button>`);
+      b.prepend(F().face(p, me ? 76 : 56, fo));
       return b;
     };
-    const row = (label, list) => {
-      if (!list.length) return null;
-      const r = node(html`<div class="sc-tree-row">${label ? html`<span class="sc-tree-k">${label}</span>` : ""}<div class="sc-tree-boxes"></div></div>`);
-      r.querySelector(".sc-tree-boxes").append(...list.map(box));
+    const branch = (x, d) => { const b = node(html`<div class="sc-rm-b"></div>`), n = nodeOf(x), u = up(x, d); b.append(...[u, n].filter(Boolean)); return b; };
+    function up(p, d) {
+      const ps = d > 0 ? par(p.id).filter((x) => !shown.has(x.id)) : [];
+      if (!ps.length) return null;
+      const r = node(html`<div class="sc-rm-up" data-n="${ps.length}"></div>`);
+      r.append(...ps.map((x) => branch(x, d - 1)));
       return r;
-    };
-    const col = (v, m) => {
-      const c = node(html`<div class="sc-tree-col"></div>`);
-      c.append(...[row("親", pick(m, "parent")), row("", [v]), row("きょうだい", pick(m, "sibling")),
-        row("その子", pick(m, "sibling.child"))].filter(Boolean));
-      return c;
-    };
-    const tree = node(html`<div class="sc-tree ${sp ? "" : "is-one"}"></div>`);
-    tree.append(col(me, km));
-    if (sp) tree.append(col(sp, ks));
-    const kids = [...new Map([...pick(km, "child"), ...pick(ks, "child")].map((p) => [p.id, p])).values()].sort(byFamily);
-    const k = row("子ども", kids);
-    if (k) { k.classList.add("is-kids"); tree.append(k); }
-    return tree;
+    }
+    const set = node(html`<div class="sc-rm-set"></div>`), cn = nodeOf(c), top = up(c, tUp ? 3 : 2);
+    if (open) set.append(...sibs.map(nodeOf));
+    set.append(cn);
+    if (!top) set.classList.add("is-top");
+    const g0 = node(html`<div class="sc-rm-g0"><div class="sc-rm-x"></div></div>`);
+    if (sibs.length && !open) g0.firstChild.append(node(html`<button type="button" class="sc-rm-n js-sibs" aria-label="きょうだい ${String(sibs.length)}人"><span class="sc-face" data-size="56"><b>+${String(sibs.length)}</b></span><span>きょうだい</span></button>`));
+    g0.append(set, node(html`<div class="sc-rm-x ${sp ? "is-sp" : ""} ${sp && kids.length ? "has-kids" : ""}"></div>`));
+    if (sp) g0.lastChild.append(nodeOf(sp));
+    const w = node(html`<div class="sc-rm-wrap"><div class="sc-rm-head"><div class="js-who"></div><div class="sc-rm-opts"></div></div><div class="sc-rm"><div class="sc-rm-in"></div></div></div>`);
+    const inn = w.querySelector(".sc-rm-in");
+    inn.append(...[top, g0].filter(Boolean));
+    if (kids.length) {
+      const ks = node(html`<div class="sc-rm-set is-kids"></div>`);
+      ks.style.setProperty("--k", set.childElementCount - (sp ? 0 : 1));
+      ks.append(...kids.filter((k) => !shown.has(k.id)).map(nodeOf));
+      inn.append(ks);
+    }
+    const rest = P.filter((p) => !shown.has(p.id) && G.byId.has(p.id) && V.relKey(P, c.id, p.id, G)).sort(byFamily);
+    if (tKin && rest.length) { const r = node(html`<div class="sc-rm-rest"></div>`); r.append(...rest.map(nodeOf)); w.append(plainPart("ほかの親族", r)); }
+    const gp3 = par(c.id).flatMap((x) => par(x.id)).some((x) => par(x.id).length);
+    const opts = [["up", "上の代", gp3, tUp], ["kin", "親族も", rest.length || sibs.length, tKin]].filter((o) => o[2] || o[3]);
+    w.querySelector(".sc-rm-opts").append(...opts.map(([k, l, , on]) => node(html`<button type="button" class="chip" data-o="${k}" aria-pressed="${String(!!on)}">${l}</button>`)));
+    const who = uniq(P.filter((p) => (G.g.get(p.id) || []).length));
+    KN.ui.chipRow(w.querySelector(".js-who"), who.map((p) => ({ id: p.id, label: p.displayName })), { activeId: c.id, onPick: (id) => go(id) });
+    function go(id) { if (id === c.id) { openPerson(id); return; } tc = id; tSib = false; render(); }
+    w.addEventListener("click", (e) => {
+      const o = e.target.closest("[data-o]"), n = e.target.closest(".sc-rm-n");
+      if (o) { if (o.dataset.o === "up") tUp = !tUp; else tKin = !tKin; render(); } else if (n && n.classList.contains("js-sibs")) { tSib = true; render(); } else if (n) go(n.dataset.id);
+    });
+    /* 中心を横の真ん中へ（入れた次の一拍に一度だけ測る）。 */
+    requestAnimationFrame(() => { const s = w.querySelector(".sc-rm"); if (!s.isConnected) return;
+      const a = cn.getBoundingClientRect(), r = s.getBoundingClientRect(); s.scrollLeft += a.left + a.width / 2 - r.left - r.width / 2; });
+    return w;
   }
 
   /** 家族・人の面（札なしの一本）：検索 → わが家 → 実家・親戚 → グループ・友人・知人 → 関係図。検索中は結果だけ。追加は下の＋。 */
@@ -922,7 +950,7 @@
     const kin = (G.g.get(p.id) || []).map((e) => [P.find((x) => x.id === e.to), kindLabel(e.kind)]).filter((x) => x[0]);
     if (kin.length) {
       const sec = plainPart("家族・関係", facesRow(kin, ctx.fo));
-      if (G.self) { const a = node(html`<button type="button" class="sc-h-link js-tree">関係図${icon("chevron")}</button>`); a.addEventListener("click", () => toFace("tree")); sec.firstChild.append(a); }
+      if (G.self) { const a = node(html`<button type="button" class="sc-h-link js-tree">関係図${icon("chevron")}</button>`); a.addEventListener("click", () => openTree(p.id)); sec.firstChild.append(a); }
       w.append(sec);
     }
     const soon = R().suggestionsOf(ruleCtx(), t).filter((s) => s.personId === p.id && s.date).slice(0, 5);
@@ -972,7 +1000,7 @@
     const greet = cs.find((c) => /年賀|喪中|寒中|あいさつ/.test(c.key));
     const ledger = () => { const nameOf = new Map(P.map((p) => [p.id, p.displayName])), ul = rowsOf(G.map((g) => giftRow(g, { nameOf, houseOf: new Map(), all: true })));
       KN.ui.sheet({ title: `${h.name}の贈答`, content: ul }); };
-    const rows = [ms.length && ["関係図", "tree-structure", "", () => toFace("tree")], S.length && ["予定", "calendar", `${md(S[0].date)} ${S[0].label || S[0].title}`, () => toFace("cal")],
+    const rows = [ms.length && ["関係図", "tree-structure", "", () => openTree(ms[0].id)], S.length && ["予定", "calendar", `${md(S[0].date)} ${S[0].label || S[0].title}`, () => toFace("cal")],
       G.length && ["贈答の台帳", "gift", `${G.length}件`, ledger], ["あいさつ状", "envelope-simple", greet ? greet.value || greet.key : "", () => toFace("greet")],
       ["ならわし", "flag", cs.length ? say(cs[0]) + (cs.length > 1 ? ` ほか${cs.length - 1}` : "") : "", () => houseSheet(h.id)],
       (h.memo || h.hostingNote) && ["メモ", "notes", h.memo || h.hostingNote, () => houseSheet(h.id)]].filter(Boolean);
@@ -1676,8 +1704,7 @@
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
     const part = ({ home: homeFace, people: peopleFace, gifts: giftFace, cal: () => calFace(), more: morePart, know: knowFace,
       kids: KN.socialKids.face, ai: KN.socialAiUi.face, check: () => checkPart(...G()), rates: () => ratePart(...G()), expense: () => expensePart(...G()),
-      greet: () => calFace(1), chart: chartPart, tree: () => { const P = L().list("people"), G = KN.social.graph(P);
-      return G.self ? treePart({ P, G, today: KN.util.todayKey() }) : null; }, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage, house: housePage }[f.id] || (() => KN.socialOps.face(f.id)))();
+      greet: () => calFace(1), chart: chartPart, tree: treePart, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage, house: housePage }[f.id] || (() => KN.socialOps.face(f.id)))();
     if (f.up) sheet.append(pageHead(f));
     sheet.append(part || emptyOf(f));
     els.body.replaceChildren(sheet);

@@ -422,16 +422,51 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const homeLink = await page.evaluate(() => document.querySelector("#screen-social .sc-home-fam .sc-h .js-home")?.textContent.trim());
   t.check("わが家：写真のカード（顔120・名前・続柄と年齢。「0歳児」の字は出さない）、頭に「家のページ」",
     famTiles.length === 2 && /^試験の自分\/自分・\d+歳:120$/.test(famTiles[0]) && /^試験の子\/娘・(\d+歳)?\d+か月:120$/.test(famTiles[1]) && homeLink === "家のページ", JSON.stringify({ famTiles, homeLink }));
-  await page.evaluate(() => KN.screens.social.toFace("tree"));
+  /* 関係図（REDESIGN 4節・段5）：中心から上へ二代・下へ一代、きょうだいは畳む、押すと中心へ、中心をもう一度で人の頁。 */
+  await page.evaluate(() => { const L = KN.store.social, P = L.list("people"), m = P.find((p) => p.displayName === "試験の母");
+    L.add("people", { displayName: "試験の兄", sex: "male", birthDate: "1985-01-01", relations: [{ toPersonId: m.id, kind: "parent" }] });
+    const g = L.add("people", { displayName: "試験の祖母", sex: "female", relations: [{ toPersonId: m.id, kind: "child" }] });
+    L.add("people", { displayName: "試験の曾祖母", sex: "female", relations: [{ toPersonId: g.id, kind: "child" }] }); });
   await page.waitForTimeout(300);
-  const tree = await page.evaluate(() => {
-    const T = document.querySelector("#screen-social .sc-tree");
-    const rows = [...T.querySelectorAll(".sc-tree-row")].map((r) => ((r.querySelector(".sc-tree-k") || {}).textContent || "本人") + ":"
-      + [...r.querySelectorAll(".sc-node > span:first-child")].map((e) => e.textContent).join(","));
-    return { one: T.classList.contains("is-one"), rows };
-  });
-  t.check("家系図（その他の頁）：自分の列（親・本人）と子ども。妻がいなければ一列",
-    tree.one && tree.rows.join("|") === "親:試験の母|本人:試験の自分|子ども:試験の子", JSON.stringify(tree));
+  await page.click("#screen-social .sc-people .js-list > :last-child .sc-row-hit");
+  await page.waitForTimeout(300);
+  const rmOf = () => page.evaluate(() => { const q = (x) => [...document.querySelectorAll("#screen-social .sc-rm-wrap " + x)], nm = (e) => e.querySelector("span:not(.sc-face)").textContent + "/" + e.querySelector("small").textContent;
+    return { face: KN.screens.social.face(), chip: (q(".chip-row .chip[aria-pressed=true]")[0] || {}).textContent, c: q(".sc-rm-n.is-c").map(nm).join(), up: q(".sc-rm-b > .sc-rm-n").map(nm).join(),
+      set: q(".sc-rm-g0 .sc-rm-set > .sc-rm-n").map(nm).join(), sp: q(".sc-rm-x .sc-rm-n").map((e) => e.getAttribute("aria-label") || nm(e)).join(), kids: q(".sc-rm-set.is-kids > .sc-rm-n").map(nm).join(),
+      opts: q(".sc-rm-opts .chip").map((e) => e.textContent + (e.getAttribute("aria-pressed") === "true" ? "*" : "")).join(), line: !!q(".sc-rm-up")[0] && getComputedStyle(q(".sc-rm-up")[0], "::before").borderLeftStyle }; });
+  const rm1 = await rmOf();
+  t.check("関係図：家族・人の最後の行から、自分が中心。上へ二代（親・祖母）、きょうだいは「+n きょうだい」に畳む、下へ一代（子）、線つき",
+    rm1.face === "tree" && rm1.chip.trim() === "試験の自分" && /^試験の自分\/\d+歳$/.test(rm1.c) && rm1.up === "試験の祖母/祖母,試験の母/母" && rm1.sp === "きょうだい 1人"
+    && rm1.kids === "試験の子/娘" && rm1.opts === "上の代,親族も" && rm1.line === "solid", JSON.stringify(rm1));
+  await page.click("#screen-social .sc-rm .js-sibs");
+  await page.click('#screen-social .sc-rm-opts [data-o="up"]');
+  await page.waitForTimeout(300);
+  const rm2 = await rmOf();
+  t.check("「+n きょうだい」で開く（兄・弟は生まれた日で）、「上の代」で三代目（曾祖母）", rm2.set.startsWith("試験の兄/兄,") && /^試験の曾祖母\/曽祖母,試験の祖母/.test(rm2.up) && rm2.opts === "上の代*,親族も", JSON.stringify(rm2));
+  await page.click('#screen-social .sc-rm-b > .sc-rm-n:has(> span:text-is("試験の母"))');
+  await page.waitForTimeout(300);
+  const rm3 = await rmOf();
+  await page.click("#screen-social .sc-rm-n.is-c");
+  await page.waitForTimeout(300);
+  const rm3p = await page.evaluate(() => KN.screens.social.face() + ":" + document.querySelector("#screen-social .sc-hero-name").textContent);
+  t.check("押すとその人が中心へ（下に子が並ぶ）、中心をもう一度押すと人の頁",
+    rm3.c.startsWith("試験の母/") && rm3.chip.trim() === "試験の母" && rm3.kids.split(",").sort().join() === "試験の兄/息子,試験の自分/息子" && rm3p === "person:試験の母", JSON.stringify({ rm3, rm3p }));
+  await page.click("#screen-social .sc-person .js-tree");
+  await page.waitForTimeout(300);
+  const rm4 = { ...(await rmOf()), up: await page.$eval("#screen-social .sc-page-h .js-up", (e) => e.getAttribute("aria-label")) };
+  await page.evaluate(() => { KN.screens.social.toFace("people"); KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "試験の自分").id); });
+  await page.waitForTimeout(300);
+  await page.click("#screen-social .sc-person .js-tree");
+  await page.waitForTimeout(300);
+  const rm5 = await rmOf();
+  await page.evaluate(() => KN.screens.social.openHouse(KN.store.social.list("households").find((x) => x.name === "試験の実家").id));
+  await page.waitForTimeout(300);
+  await page.locator("#screen-social .sc-house .sc-row-hit", { hasText: "関係図" }).click();
+  await page.waitForTimeout(300);
+  const rm6 = await rmOf();
+  t.check("人の頁の「関係図 ›」はその人が中心（戻るは人の頁へ）、家の頁の「関係図」はその家の一人目",
+    rm4.c.startsWith("試験の母/") && rm4.up === "試験の母へ戻る" && rm5.c.startsWith("試験の自分/") && rm6.c.startsWith("試験の母/"), JSON.stringify({ rm4, rm5, rm6 }));
+  await page.evaluate(() => { const L = KN.store.social; for (const p of L.list("people")) if (/^試験の(兄|祖母|曾祖母)$/.test(p.displayName)) L.remove("people", p.id); });
   await page.evaluate(() => KN.screens.social.toFace("people"));
   await page.waitForTimeout(300);
   await page.fill("#screen-social .js-find", "先生");
