@@ -7574,7 +7574,41 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-find { flex: 1; min-width: 0; }
 #screen-social .sc-start { margin-top: var(--sp-4); }
 #screen-social .sc-people > .sc-start { margin: var(--sp-3) var(--sp-4) 0; }
-.sc-setup .sc-whos { display: flex; flex-direction: column; gap: var(--sp-4); }
+/* はじめの準備（social-setup.js）：カード（％・七つの段の棒・段の札）と一歩ずつの紙。済＝若竹・いま＝朱・まだ＝灰。 */
+#screen-social .sc-ready { padding: var(--sp-4); border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--shadow-1); }
+#screen-social .sc-ready-h { display: flex; align-items: baseline; gap: var(--sp-2); }
+#screen-social .sc-ready-h h2 { flex: 1; margin: 0; font-family: var(--font-display); font-size: var(--fs-xl); }
+#screen-social .sc-pct { font: var(--fw-bold) var(--fs-3xl)/1 var(--font-num); font-variant-numeric: tabular-nums; }
+#screen-social .sc-pct small { font-size: var(--fs-md); }
+.sc-bar { display: flex; gap: 3px; margin-block: var(--sp-3); }
+.sc-bar i { flex: 1; height: 6px; border-radius: var(--r-full); background: var(--c-surface-2); }
+.sc-bar i[data-s="done"] { background: var(--c-take); }
+.sc-bar i[data-s="now"] { background: var(--c-primary); }
+#screen-social .sc-steps { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+#screen-social .sc-step-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-full);
+  background: var(--c-surface-2); color: var(--c-text-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+#screen-social .sc-step-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
+#screen-social .sc-step-chip[data-s="done"] { background: var(--c-take-soft); color: var(--c-take); }
+#screen-social .sc-step-chip[data-s="now"] { background: var(--c-primary-soft); color: var(--c-primary-ink); font-weight: var(--fw-bold); }
+#screen-social .sc-ready-go { width: 100%; margin-top: var(--sp-4); }
+.sc-step-h { display: flex; align-items: center; gap: var(--sp-3); }
+.sc-step-h .sc-bar { flex: 1; }
+.sc-step-n { font: var(--fw-bold) var(--fs-md)/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--c-text-2); }
+.sc-ask { margin: var(--sp-2) 0 var(--sp-4); font-family: var(--font-display); font-size: var(--fs-2xl); }
+.sc-step-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.sc-step-who { display: flex; align-items: flex-start; gap: var(--sp-4); }
+.sc-step-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.sc-photo-dot { flex: none; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
+.sc-face > svg { width: 40%; height: 40%; }
+.sc-step-kids { display: flex; flex-wrap: wrap; gap: var(--sp-3); }
+.sc-step-kid, .sc-step-face { display: inline-flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); color: var(--c-text-2); }
+.sc-step-faces { flex-direction: row; flex-wrap: wrap; gap: var(--sp-4); }
+.sc-step-face { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.sc-step-form .js-more { align-self: flex-start; }
+.sc-step { display: flex; flex-direction: column; }
+.sc-step-none { align-self: center; margin-top: var(--sp-5); }
+.sc-place-box { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; overflow: hidden; border-radius: 50%; background: var(--c-surface-2); touch-action: none; cursor: grab; }
+.sc-place-box img { position: absolute; inset: 0 auto auto 0; max-width: none; user-select: none; }
 /* 顔（social-face.js）：写真か頭文字。家の色の淡い地（data-c）、無ければ灰。 */
 .sc-face { --f: 40px; --fc: var(--c-text-2); --fs: var(--c-surface-2); flex: none; display: inline-grid; place-items: center; inline-size: var(--f); block-size: var(--f);
   border-radius: 50%; overflow: hidden; background: var(--fs); color: var(--fc); font: var(--fw-bold) calc(var(--f) * .44) / 1 var(--font-display); }
@@ -7583,7 +7617,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-face[data-c="primary"] { --fc: var(--c-primary-ink); --fs: var(--c-primary-soft); } .sc-face[data-c="ai"] { --fc: var(--c-ai); --fs: var(--c-ai-soft); }
 .sc-face[data-c="take"] { --fc: var(--c-take); --fs: var(--c-take-soft); } .sc-face[data-c="yamabuki"] { --fc: var(--c-yamabuki); --fs: var(--c-yamabuki-soft); }
 .sc-face[data-c="fuji"] { --fc: var(--c-fuji); --fs: var(--c-fuji-soft); } .sc-face[data-c="kaki"] { --fc: var(--c-kaki); --fs: var(--c-kaki-soft); }
-.sc-setup .js-more-kid { align-self: flex-start; }
 #screen-social .sc-none { margin: var(--sp-5) var(--sp-4); color: var(--c-text-2); }
 #screen-social .sc-lens { margin-top: var(--sp-3); }
 /* 運営の面（social-ops.js） */

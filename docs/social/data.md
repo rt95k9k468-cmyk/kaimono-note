@@ -4,7 +4,7 @@
 
 - state（localStorage `kaimono-note-v2`）の入れ物 `social`。自動の控え・記録の写し・Dropbox・書き出しにそのまま乗る（利用者が選んだ）。
 - 棚：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
-  `playbooks` `holds` `trips` `ai`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
+  `playbooks` `holds` `trips` `ai`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
 - 写真は state に入れない（ノートの画像の IndexedDB）。人・家は `photo:{id}` だけ（`social-face.js`）。掃除と戻すは `socialIds()` で消した印の人・家まで数える。`ai`（ブリーフの全文）は Phase 8 で件数に上限。
 
 ## 決めごと
