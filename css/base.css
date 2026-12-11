@@ -448,7 +448,7 @@
 :root[data-font="mincho"] { --font-num: var(--font); }
 .mono-num, .cal-n, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
 .due-time, .carry-was, .carry-n, .row-times, .when-btn, .price-amount, .log-price,
-.tl-time, .tl-band-time, .up-time, .road-carry-time, .urge-row-time,
+.tl-time, .tl-band-time, .up-time, .urge-row-time,
 .ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }
 
 /* 見出しは明朝（docs/redesign.md 4節）：帯の日付・小見出し・紙の題・ノートの題・日記の日にち。本文と押すものは --font、

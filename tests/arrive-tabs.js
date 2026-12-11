@@ -165,16 +165,6 @@ const away = async (page, tab) => {
     t.check("daily の入り：二つめは遅れて浮かぶ", d2 > 0, String(d2));
     /* 候の絵は扉（過ぎた日も・11月29日。額から膨らむ一枚は外した） */
     t.check("候の絵がある", await page.locator("#screen-archive .arc-door .arc-season-art").count() > 0);
-    /* 道がひらく・畳む：帯に is-m-arrive（幕が退く／中身が浮かぶ） */
-    await page.click('.tab[data-tab="todo"]');
-    await page.waitForTimeout(400);
-    await page.click("#screen-todo .strip-open");
-    t.check("道がひらく拍に幕", await page.evaluate(() => {
-      const s = document.querySelector("#screen-todo .day-strip.is-open.is-m-arrive");
-      return !!s && getComputedStyle(s, "::after").animationName === "wipe-off";
-    }));
-    await page.click("#screen-todo .strip-fold");
-    t.check("畳むと帯の中身が浮かぶ", await page.evaluate(() => !!document.querySelector("#screen-todo .day-strip.is-m-arrive:not(.is-open)")));
     /* 本棚の冊（頭の無い冊）を押すと、表紙が冊の行の絵へ飛ぶ */
     await page.evaluate(async () => { await KN.notes.addMany([{ id: "n-rm", title: "棚の一冊", body: "", notebook: "private", tags: [], fav: false,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null }]); });

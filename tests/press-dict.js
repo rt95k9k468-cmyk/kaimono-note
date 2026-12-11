@@ -59,12 +59,11 @@ for (const [name, re] of ROWS) {
 }
 
 /* 五、押しても見た目が何も変わらなかったもの（2026年10月9日の実測）も、名前で返事をする。
-   字だけの行は一拍おいて薄まる。道の空いたところは、透明な線の下の道が沈む。 */
+   字だけの行は一拍おいて薄まる。 */
 const QUIET = [
   ["買うものの絵の丸", /\.item-emoji:active/], ["今日買ったものの開け閉め", /\.day-bought-toggle:active/],
   ["品物の紙の★", /\.pd-fav:active/], ["行く日を決める帯", /\.trip-plan-btn:active/],
   ["価格の行", /\.product:has\(> \.product-main:active\)/],
-  ["道の札", /\.road-label:active/], ["道具箱の丸", /\.road-tool:active/], ["連れの丸", /\.road-bead:active/],
   ["「これから」の行", /^\.tl-row:not\(\.is-lifted\).*:active/], ["「これから」の見出し", /\.tl-someday-add:active/],
   ["はみ出しの一行", /\.tl-over:active/],
   ["食事の枠", /\.diet-slot-view.*:active/], ["体重と食事のカード", /\.hl-hero:active/], ["からだの四つの札", /\.hl-met:active/],
@@ -88,11 +87,5 @@ for (const [name, re] of [["日記の行", /\.arc-log-row:active/], ["積み上�
   const r = rules.find((x) => re.test(x.sel));
   t.check(`${name}は一拍おいて返事をする`, !!r && /transition(-delay)?\s*:[^;]*var\(--m-press\)/.test(r.body));
 }
-const road = rules.find((x) => /\.day-road:has\(\.road-free:active\) \.road-base/.test(x.sel));
-t.check("道の空いたところを押したら、道が一拍おいて沈む", !!road && /stroke\s*:/.test(road.body)
-  && /var\(--m-press\)/.test(road.body), road ? road.sel : "規則が無い");
-const stop = rules.find((x) => /^\.road-hit:active$/.test(x.sel));
-t.check("停留所を押したら、透明な線が一拍おいて沈む（8%）", !!stop && /stroke\s*:\s*color-mix\(in srgb, var\(--c-text\) 8%/.test(stop.body)
-  && /var\(--m-press\)/.test(stop.body), stop ? stop.sel : "規則が無い");
 
 t.done();

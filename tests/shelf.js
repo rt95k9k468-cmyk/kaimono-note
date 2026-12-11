@@ -4,7 +4,6 @@
    - 新しく日の無いものを足す・日を外す → review が今日＋14。待つは＋7・いつかは＋30（設定で変わる）
    - 日を決めれば shelf は外れる。期限が過ぎた待つ・いつかは運ばない（決めごと1）
    - 画面：欄は「これから」、下に「待つ n」「いつか n」を畳む。開けば待つものに「返事」
-   - 道のくぼみは「これから」だけ
    - 週の面の「選ぶ」の見直すの組 →「一件ずつ」の小窓：事実（◯月◯日から・期限）と選択肢。どれも元に戻せる
    - 詳細の紙の「⋯」から待つへ（何を待つかは札から）
    - 評価の言葉・赤・!を出さない
@@ -16,7 +15,7 @@ const TODAY = "2026-10-06";
 
 (async () => {
   const c = checker("shelf");
-  const { browser, page, errors } = await open({ road: true, unfold: ["sekki"],
+  const { browser, page, errors } = await open({ unfold: ["sekki"],
     before: async (cx, p) => {
       await p.clock.setFixedTime(new Date(2026, 9, 6, 9, 0));
       /* 古い長期タスク（review なし・9月12日に作った）と、新しめの一件 */
@@ -169,10 +168,6 @@ const TODAY = "2026-10-06";
   await wait(500);
   s = await sec();
   c.check("押せば開き、待つものに「返事」", s.wait.includes("見積もりの返事") && s.waitFor.includes("返事"), JSON.stringify(s));
-  const beads = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .road-bead.is-someday")]
-    .map((b) => b.getAttribute("aria-label")));
-  c.check("道のくぼみは「これから」だけ", beads.length > 0 && beads.every((b) => /（これから）$/.test(b))
-    && !beads.some((b) => /見積もりの返事|ギターを習う/.test(b)), JSON.stringify(beads));
 
   /* 見直す */
   c.check("今日の面の頭に見直すの一行は出さない（選ぶ紙へ移した）", await page.evaluate(() =>

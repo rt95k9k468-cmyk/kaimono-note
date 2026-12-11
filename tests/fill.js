@@ -85,15 +85,6 @@ const YESTERDAY = "2026-11-10";
   });
   const btn = await where();
   c.check("帯のカードの「予定・空き」の行の右に「詰める」（一つ）", btn && btn.n === 1 && btn.text === "詰める" && btn.inStrip && !btn.inSum && btn.sameRow && btn.rightOf, JSON.stringify(btn));
-  /* 道をひらくと帯のカードは無い → 時間割の頭へ戻る。畳めば帯へ。 */
-  await page.click("#screen-todo .day-slide:not(.is-peek) .strip-open");
-  await wait(500);
-  const opened = await where();
-  c.check("道をひらくと「詰める」は時間割の頭（一つ）", opened && opened.n === 1 && opened.inSum && !opened.inStrip, JSON.stringify(opened));
-  await page.click("#screen-todo .day-slide:not(.is-peek) .strip-fold");
-  await wait(500);
-  const back = await where();
-  c.check("畳めば帯のカードへ戻る", back && back.n === 1 && back.inStrip, JSON.stringify(back));
   const before = await snap();
 
   const read = () => page.evaluate(() => {

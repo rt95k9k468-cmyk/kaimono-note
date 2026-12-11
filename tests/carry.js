@@ -14,7 +14,7 @@ const { open, checker } = require("./lib");
 
 (async () => {
   const t = checker("carry");
-  const { browser, page, errors } = await open({ road: true });
+  const { browser, page, errors } = await open({});
 
   /* ---- store ---- */
   const st = await page.evaluate(() => {

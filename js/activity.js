@@ -200,28 +200,6 @@
   /** 道から押したものが記録（`arc:`）なら、その id。 */
   const entryIdOf = (id) => (typeof id === "string" && id.startsWith("arc:") ? id.slice(4) : null);
 
-  /* ---------------- 道具箱（3.0 の A3。docs/roadmap-3.0.md） ----------------
-
-     道の右下の思考・ノート・読書。運んで道に置けば、**歩いたぶん・過ぎた日は済んだ用事**、
-     **これからの道・先の日は予定**（どちらも `act` 付きの用事。積み上げは作らない）。
-     種類：思考＝種（題「思考」）、ノート＝種（その日に書いたノートが一つなら結ぶ。題は
-     ノートの題、無ければ「ノート」）、読書＝読書（題「読書」）。 */
-  const TOOLS = [   // 左から読書・思考・ノート
-    { kind: "read", type: "reading", label: "読書", icon: "book" },
-    { kind: "think", type: "seed", label: "思考", icon: "thought" },
-    { kind: "note", type: "seed", label: "ノート", icon: "notes" },
-  ];
-  const toolOf = (kind) => TOOLS.find((x) => x.kind === kind) || null;
-  /* 記録がどの道具のものか（長さの覚えを道具ごとに引くため）。種で題が「思考」なら思考、ほかの種はノート。 */
-  const kindOf = (e) => (e.type === "reading" ? "read" : e.type !== "seed" ? null
-    : String(e.title || "").trim() === "思考" ? "think" : "note");
-
-  /** その道具で前に残した長さ（無ければ30分）。 */
-  function toolMinutes(kind) {
-    const hit = pastActs().find((e) => e.minutes > 0 && kindOf(e) === kind);
-    return hit ? hit.minutes : 30;
-  }
-
   /** その日に書いた（作った・直した）ノートが一つだけなら { id, title }。 */
   function noteOfDay(day) {
     if (!KN.notes || KN.notes.state() !== "on") return null;
@@ -230,53 +208,6 @@
     return hits.length === 1 ? { id: hits[0].id, title: KN.notes.headOf(hits[0]) } : null;
   }
 
-  /**
-   * 道に渡す道具箱（screen-todo の dayRoad → day-road の `o.tools`）。
-   * - `list`：並び（左から読書・思考・ノート）と絵・色。
-   * - `minutes(kind)`：運ぶときの長さ（前に残した長さ。道のほうが次の停留所と「いま」で止める）。
-   * - `put(kind, { at, minutes, record })`：置く。用事の id を返す（`record` なら済んだ用事）。
-   * - `ask(kind)`：短く押したとき。時刻と長さの紙（下敷きは「いま − 長さ」）。
-   */
-  function toolsFor(day) {
-    const list = TOOLS.map((x) => ({ ...x, color: KN.store.archiveType(x.type).color }));
-    function put(kind, { at, minutes, record }) {
-      const x = toolOf(kind);
-      if (!x || !U.isTime(at) || !(minutes > 0)) return null;
-      const n = kind === "note" ? noteOfDay(day) : null;
-      const name = n ? n.title : x.label;
-      const say = `${name} ${at.replace(/^0(\d:)/, "$1")}から${span(minutes)}`;
-      if (!record) {
-        const t = plant({ type: x.type, title: name, day, at, minutes, bare: true, note: n && n.id, say });
-        return t ? t.id : null;
-      }
-      /* 過ぎた時刻は、済んだ用事として（済ませた時刻は終わりちょうど。道が長さのまま描く）。 */
-      const t = KN.store.addTodo({ title: name, due: day, time: at, minutes, act: n ? { type: x.type, note: n.id } : { type: x.type } });
-      if (!t) return null;
-      KN.store.update((s) => {
-        const y = s.todos.find((z) => z.id === t.id);
-        if (y) { y.done = true; y.doneAt = stampAt(day, Math.min(toMin(at) + minutes, 24 * 60 - 1)); }
-      });
-      KN.motion.fire("save");
-      KN.ui.toast(say, { action: { label: "元に戻す", onClick: KN.store.removeTodo.bind(null, t.id) } });
-      return t.id;
-    }
-    function ask(kind) {
-      const x = toolOf(kind);
-      if (!x) return;
-      const want = toolMinutes(kind);
-      const base = toTime(Math.max(0, Math.floor((toMin(U.nowTime()) - want) / 5) * 5));
-      askSpan({
-        title: x.label, ok: "道に置く", at: base, minutes: want,
-        onPick: (at, minutes) => {
-          const today = U.todayKey();
-          const record = day < today || (day === today && toMin(at) < toMin(U.nowTime()));
-          put(kind, { at, minutes, record });
-        },
-      });
-    }
-    return { list, minutes: toolMinutes, put, ask };
-  }
-
   KN.activity = { askSpan, plant, recent, forRoad, colorOf, entryIdOf,
-                  noteOf, openNote, toolsFor, noteOfDay, LENS, PLANNED };
+                  noteOf, openNote, noteOfDay, LENS, PLANNED };
 })();

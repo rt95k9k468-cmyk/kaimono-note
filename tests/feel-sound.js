@@ -66,7 +66,7 @@ function iosAudio() {
   const doc = read("docs/motion.md");
   const table = (doc.split("### 手ざわりの表")[1] || "").split("\n### ")[0];
   for (const n of snd) c.check(`手ざわりの表に ${n} の行`, new RegExp("`" + n + "`").test(table));
-  for (const f of ["js/reorder.js", "js/screen-todo.js", "js/day-road.js"]) {
+  for (const f of ["js/reorder.js", "js/screen-todo.js"]) {
     const s = read(f);
     c.check(`${f}：指を置いたときに口を開け、lift と drop を返す`,
       /KN\.motion\.wakeSound\(\)/.test(s) && /fire\("lift"\)/.test(s) && /fire\("drop"\)/.test(s));
@@ -74,7 +74,7 @@ function iosAudio() {
   c.check("ドラムは turn を返す", /fire\("turn"\)/.test(read("js/ui.js")) && /wakeSound\(\)/.test(read("js/ui.js")));
 
   /* ---------- 動かして ---------- */
-  const { browser, page, errors } = await open({ road: true, before: (ctx) => ctx.addInitScript(fakeAudio) });
+  const { browser, page, errors } = await open({ before: (ctx) => ctx.addInitScript(fakeAudio) });
   const wait = (ms) => page.waitForTimeout(ms);
   const heard = () => page.evaluate(() => window.__snd.slice());
   const clear = () => page.evaluate(() => { window.__snd.length = 0; });
@@ -145,7 +145,7 @@ function iosAudio() {
 
   /* ---------- iPhone のふり：指を離したところで口が開く ---------- */
   {
-    const { browser: b2, page: p2, errors: e2 } = await open({ road: true, before: (ctx) => ctx.addInitScript(iosAudio) });
+    const { browser: b2, page: p2, errors: e2 } = await open({ before: (ctx) => ctx.addInitScript(iosAudio) });
     const heard2 = () => p2.evaluate(() => window.__snd.slice());
     await p2.evaluate(() => {
       const box = document.createElement("div");

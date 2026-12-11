@@ -32,26 +32,14 @@
 | `timeline-rail.js` | 時間割の背骨と札の色（2026年9月27日、10月20日に物差しへ書き直し）。時計を 9:04 に止める。 |
 | `timeline-late.js` | 過ぎてもまだの棒（2026年10月6日、10月20日に物差しへ書き直し）。 |
 | `timeline-overlap.js` | 重なりは列（2026年9月29日、10月20日に物差しへ書き直し）。 |
-| `day-road.js` | 一日の道（2026年9月29日、docs/todo-timeline.md の「一日の道」）。 |
 | `split-items.js` | 一行に並べたものを、分けて入れる（R1）。 |
 | `repeat-scope.js` | くり返しを直すときの範囲（この回だけ＝単発の写しに分かれ記録はその日を飛ばす・元に戻す／以後すべて＝跡は触らない／全部… |
 | `repeat-after.js` | 済ませてから◯日のくり返し（R6）。前半は when-parse の誤読の表（「3日ごと」「2週間ごと」「10日に1回… |
 | `work-plan-fields.js` | 仕事の予定とやること・段1の足す欄（予定かやることか・仕事かくらし・終わりの日・◯週ごと・今週の印・毎年）。 |
 | `carry.js` | 元の場所へ戻るだけ（2026年10月18日、docs/todo-items.md の「期限切れは作らない」）。 |
-| `usual-pace.js` | 段4 自分の速さ（2026年9月29日、docs/todo-timeline.md の「自分の速さ」）。 |
 | `drink-quick.js` | お酒の紙の「よく飲むもの」の札と −/＋（2026年9月30日、docs/health.md の「よく飲むもの」）。 |
 | `dur-row.js` | 詳細の紙の「時間」の札（2026年9月29日、docs/todo-items.md の「時間の札」）。 |
 | `passed.js` | 段5 その日のうちの置き直し（2026年9月29日、docs/todo-timeline.md の「その日のうちの置き… |
-| `road-lead.js` | 段6 明日の最初の停留所・段7 出る時刻（2026年9月29日、docs/todo-timeline.md の「一日の… |
-| `road-bed.js` | 道の寝床と 5:30 からの道（2026年9月30日、docs/todo-timeline.md の「寝床」）。 |
-| `road-keep-top.js` | 組み直しで紙が替わっても読んでいた場所に居る（iPhone が落とした scrollTop を一拍あとに戻す）・日を替… |
-| `road-retap.js` | tasks の席をもう一度押すと 今日｜週 を行き来、今日へ戻ると道（いちばん上）から（2026年10月18日、doc… |
-| `road-walk.js` | 道の人が歩く（2026年9月29日、docs/todo-timeline.md の「歩く」）。 |
-| `road-late.js` | 道の延びる区間・長いほうが中心・分が変わると歩く（2026年9月30日、docs/todo-timeline.md の… |
-| `road-now-clear.js` | いまの時刻が道に重ならない（2026年10月6日、docs/todo-timeline.md の「いまの時刻は人の頭の… |
-| `road-done.js` | 済ませた停留所の描き方（2026年10月1日、docs/todo-timeline.md の「一日の道」）。 |
-| `road-carry.js` | 段8 道へ運ぶ（2026年9月30日、docs/todo-timeline.md の「道へ運ぶ（段8）」）。 |
-| `road-morph.js` | V8 連れ→停留所（2026年10月4日、docs/todo-timeline.md の「連れ→停留所（V8）」）。 |
 | `done-time.js` | 済ませた時刻を直す・食事の枠（候補で消さない・書く間の組み直しを預かる）。 |
 | `due-sheet.js` | 通知を押したら、その用事が開く＋あとで（R3）。 |
 | `daily-tail.js` | Daily Log の「3行」「5行」は終わりの数行（2026年10月6日、docs/daily.md）。 |
@@ -112,12 +100,8 @@
 | `ai-unfold.js` | AI とほどく（3.0 の C1、2026年10月6日、docs/todo-items.md の「AI とほどく」）。 |
 | `season-beat.js` | 季節の変わり目の一拍（N7）・候の初日の扉（構7④）。 |
 | `season-art.js` | 季節の絵（3.0 の E1、2026年10月6日、docs/daily.md の「季節の絵」・docs/season-… |
-| `feel-3.js` | 3.0 の手触り（F1、2026年10月6日、docs/iphone-check.md の 41〜50）。 |
-| `activity.js` | 活動（3.0 の A1、2026年10月6日、docs/todo-timeline.md の「活動」）。 |
-| `road-tools.js` | 道の右下の道具箱（3.0 の A3、2026年10月8日、docs/todo-timeline.md の「道具箱」）。 |
 | `v2-switch.js` | 2.0 を既定にした（roadmap-2.0 の V26）。 |
 | `frame-pace.js` | 速さ（roadmap-2.0 の V2）。**run-all にも門にも入れない、手で回す。 |
-| `road-face.js` | 5方向の人（roadmap-2.0 の V7、docs/todo-timeline.md の「歩く人と寝床」「曲がり角… |
 | `gesture-map.js` | 身ぶりと紙の表（roadmap-2.0 の V13、docs/screens-nav.md）。 |
 | `gesture-dict.js` | 指の重さ（roadmap-unify の U4、docs/motion.md の「指の重さは一か所」）。 |
 | `keyframes-one.js` | 同じ出来事の動きは一本（roadmap-unify の U5、docs/motion.md の「同じ出来事の動きは一本… |
@@ -139,7 +123,6 @@
 | `note-typing.js` | ノートで打つあいだ（docs/notes.md の「打つあいだの送り・太字」）。 |
 | `fit-fields.js` | 伸びる欄を CSS で（2026年10月9日、docs/roadmap-3.1.md の S2）。 |
 | `diary-out.js` | 日記の本文を記録から外す（2b、2026年10月4日、docs/storage.md の「段2の案」）。 |
-| `road-wake.js` | 一日の道の手直し・起床（docs/todo-timeline.md）。 |
 | `reactions.js` | 反応を足す（docs/motion.md の「反応を足す」・2026年10月8日）。 |
 | `heavy-pace.js` | 大きな記録での重さ（手で回す）。SWEEP=1 で押せるもの全部を一巡り。 |
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
@@ -169,7 +152,6 @@
 | `note-notion.js` | ノートの取り込み：Notion の zip（notes-unify.md 段3）：zip の中の zip・deflat… |
 | `note-import-files.js` | ノートの取り込み：原本・PDF の字・imports/（notes-unify.md 段3）：画像の行のすぐ下に原本の… |
 | `select-no-swipe.js` | 字を選んでいる指は送らない（KN.util.selecting）：吹き出しを選んだまま払っても日は動かない・払いの途中… |
-| `road-labels-clear.js` | 一日の道の札どうしが重ならない：字の倍率 1〜1.3・朝の済んだ二つの用事の始まりと長さを振る（角の札がまだ無い通りに… |
 | `note-organize.js` | 取り込んだノートを整理する（Notion は中を持つ一番上のページごとに一冊の頭・Notion の並び・Evernot… |
 | `notes-drag.js` | ノートの木を手で組み替える（notes-unify.md「並び」）：pos は動かしたノートだけ・有る無しが混ざっても… |
 | `urge-quick.js` | 飲みたくなったの紙：はじめは二段で強さだけで保存・札は固定で増えない・あとで記入・旧い記録を書き換えず読みかえる・書き… |
@@ -187,7 +169,6 @@
 | `glance-sync.js` | glance.json を写す（docs/todo-items.md 段4・X29①）。 |
 | `glance-view.js` | glance.json を PC で見る（docs/todo-items.md 段4・X29④）。 |
 | `google-import.js` | Google 取り込み：偽の .ics／Tasks.json を読み、UTC→端末の時間・過去は済・読める型は一本／読… |
-| `road-place.js` | 今日の面の札の時間割（予定は青・やることは緑の札、左上に用事の絵、題→メモ）と一日の道の置き場（設定：上＝既定・下＝t… |
 | `work-month-face.js` | 月の面（今日｜週｜月）：月で暦が月の段に・予定のある日だけ時刻→名前・締切とまたがる予定・今月のまとめ・暦の月の段に名… |
 | `tl-ops.js` | 今日の面の物差し・段3の操作：手順をひらいた札が下の札を押し下げる（組み直しても跳ねない・たたむと戻る）、長押しで動か… |
 | `note-live.js` | ノートの見たまま（docs/notes-unify.md「書き方：見たまま」の段A）。 |

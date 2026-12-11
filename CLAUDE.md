@@ -42,7 +42,7 @@
 
 ## docs（触る前に、該当するものだけ。丸ごと読まず `grep -n '^#'` で見出しを見て、触る節を読む。数千行の .js も grep で引いて前後だけ）
 
-時間割・`plan.js`・`day-road.js` → todo-timeline ／ 手順・長期・期限・くり返し・`when-parse.js` → todo-items ／
+時間割・`plan.js`・一日の帯 → todo-timeline ／ 手順・長期・期限・くり返し・`when-parse.js` → todo-items ／
 紙・`scrollerOf`・`pull-refresh.js`・`--kb` → sheet-scroll ／ `day-swipe`・`cal-swipe`・`cal-peek`・暦 → calendar-swipe ／
 設定・`edge-back.js`・中継所の紙 → settings ／ `app.js` の `show`・帯・`dayTitleBar` → screens-nav ／
 全タブ共通の上の帯と暦 → shared-header、その空（`sky.js`）→ sky ／ 下の帯・`tab-lens.js` → tabbar ／ 買うもの・価格 → shopping ／

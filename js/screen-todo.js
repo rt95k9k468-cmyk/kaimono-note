@@ -2604,7 +2604,7 @@
   function sheetDigest(day) {
     const st = store.get();
     return JSON.stringify([
-      day, todayKey(), face, weekMore, workOnly, laterOpen, pastOpen, roadOpen, TWO_COL.matches,
+      day, todayKey(), face, weekMore, workOnly, laterOpen, pastOpen, TWO_COL.matches,
       TWO_COL.matches ? [facingPick, !!(KN.lock && KN.lock.hides("diary")), !!(KN.lock && KN.lock.hides("notes"))] : "",   // 見開き（構6）
       glanceCopyData && glanceCopyData.at, copyLaterOpen, [...copySent.keys()],   // PC の写し
       day === todayKey() ? planNow() : "",
@@ -2793,9 +2793,6 @@
   /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ）。 */
   const mineT = (t) => !workOnly || t.side === "work";
   const doneOn = (t, d) => (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
-  /* 一日の道をひらいているか（docs/redesign.md 2節「道は畳んで一日の帯一本に。押すと今の道がひらく」）。
-     セッションのあいだだけ覚える（開いたときは畳んだ帯）。試験の台本は open({ road: true }) で、ひらいた姿から。 */
-  let roadOpen = (() => { try { return sessionStorage.getItem("kn-todo-road") === "open"; } catch (_) { return false; } })();
   const weekFace = () => oneDay() && face === "week";
   /* 週の面を左右に並べる幅（docs/desk.md の段4。screens.css の「幅の広い画面」の 1200px と同じ数）。またいだら組み直す。 */
   const WEEK_TWO = window.matchMedia("(min-width: 1200px)");
@@ -3598,18 +3595,15 @@
   /** 詰めるの口を出す日か（今日と先の日に動かせるやることが一つでもあれば、いつも）。 */
   const fillableDay = (day, rows) => day >= todayKey() && rows.some((t) => KN.plan.canFill(t, day));
   /** 詰めるの口が、畳んだ帯のカードに乗る（磨4）。乗らないときは時間割の頭。 */
-  const fillInStrip = (day, rows) => roadOn() && !roadOpen && fillableDay(day, rows);
+  const fillInStrip = (day, rows) => roadOn() && fillableDay(day, rows);
 
   /** 一日の帯（docs/redesign.md 6節）：道を畳んだ一本（5〜23時）。予定は藍・やることは若竹・活動は藤の枠・いまの印・
-      「次は◯◯／あと◯」・合計と空き（事実だけ）。押すと今の道がひらく（roadOpen）。
+      「次は◯◯／あと◯」・合計と空き（事実だけ）。
       位置は道と同じ物差しから引く（KN.tlLayout.strip——組み立ては時間割・道と同じ buildDay）。 */
   function dayStrip(day, rows, done, open) {
     const todos = rows.concat(done);
-    const box = node(html`<section class="card day-strip ${roadOpen ? "is-open" : ""}" data-day="${day}"></section>`);
-    if (roadOpen) {
-      box.append(node(html`<button type="button" class="strip-fold" aria-expanded="true" aria-label="一日の道を畳む">${icon("chevron")}</button>`));
-      box.append(dayRoad(day, todos, open));
-    } else {
+    const box = node(html`<section class="card day-strip" data-day="${day}"></section>`);
+    {
       const s = store.get().settings, isToday = day === todayKey(), act = KN.activity, P = KN.plan;
       const plan = P.buildDay(day, act ? act.forRoad(day, todos) : todos, { start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null });
       const nowMin = isToday ? P.toMin(KN.util.nowTime()) : null;
@@ -3626,7 +3620,7 @@
       /* 読み上げは名だけを読むので、見えている「次は◯◯・予定と空き」も名に入れる。 */
       const said = cur ? `いまは ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}${left > 0 ? `、あと${P.humanSpan(left)}` : ""}。` : "";
       box.append(node(html`
-        <button type="button" class="strip-open" aria-expanded="false" aria-label="${said}${sum}。一日の道をひらく">
+        <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
             <span class="strip-next">${cur ? html`いまは ${cur.todo.title}` : html`次は ${tlClock(next.at)} ${next.todo.title}`}</span>
             <span class="strip-left">${cur ? `${tlClock(cur.until)}まで` : left > 0 ? `あと${P.humanSpan(left)}` : "いまから"}</span>
@@ -3640,7 +3634,7 @@
           </span>
           <span class="strip-tk">${S.ticks.map((m) => html`<span style="left:${pct(S.x(m))}">${Math.floor(m / 60) % 24}</span>`)}</span>
           <span class="strip-sum">${sum}</span>
-        </button>`));
+        </div>`));
       /* 詰めるの口は「予定・空き」の行の右。ボタンの中にボタンは置けないので、
          カードの右下へ重ねる。帯が無い・道をひらいているときは、前のまま時間割の頭（.tl-sum）。 */
       if (fillInStrip(day, rows)) {
@@ -3650,102 +3644,7 @@
         box.append(fb);
       }
     }
-    box.addEventListener("click", (e) => {
-      if (!e.target.closest(".strip-open, .strip-fold")) return;
-      haptic();
-      roadOpen = !roadOpen;
-      try { if (roadOpen) sessionStorage.setItem("kn-todo-road", "open"); else sessionStorage.removeItem("kn-todo-road"); } catch (_) {}
-      render();
-      /* ひらく：紙色の幕が下へ退いて道が上から描かれる／畳む：帯の中身が浮かぶ（.day-strip.is-m-arrive。RM） */
-      const strip = root && root.querySelector(".day-strip");
-      if (strip) KN.motion.arrive(strip);
-      if (roadOpen && KN.dayRoad) requestAnimationFrame(() => KN.dayRoad.walk(root));
-    });
     return box;
-  }
-
-  function dayRoad(day, todos, open) {
-    const s = store.get().settings;
-    const isToday = day === todayKey();
-    /* 活動（3.0 の A1）は、結んだ積み上げの時刻と長さで描く。用事に結ばれていない積み上げも
-       その日の道へ（写さず引く。js/activity.js の forRoad）。 */
-    const act = KN.activity;
-    const plan = KN.plan.buildDay(day, act ? act.forRoad(day, todos) : todos, {
-      start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null,
-    });
-    /* 長期タスク。道の外周のくぼみに浮かべ、道へ運べば日と時刻が付く。
-       過ぎた日には出さない（置ける道が無いので）。並びは**期限の近い順**——くぼみの
-       位置が時刻を言っているように読めないように。同じ期限・期限なしは手で決めた順。 */
-    const someday = day < todayKey() ? [] : (open || [])
-      .filter((t) => !t.due && !t.done && !t.archived && !t.trace && !t.shelf)   // これからだけ（B1。待つ・いつかは浮かべない）
-      .sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999")
-        || (a.order || 0) - (b.order || 0));
-    /* 起きた・寝た時刻（daily の記録・ヘルスケアの写し）を道の中身に（写さず引く）。 */
-    const log = store.dayLog(day);
-    return KN.dayRoad.build({
-      plan, today: isToday, wake: log && log.wake ? KN.plan.toMin(log.wake) : null,
-      sleep: log && log.sleep ? KN.plan.toMin(log.sleep) : null, tomorrow: isToday ? firstStopOn(KN.util.shiftDay(day, 1)) : null,
-      someday,
-      /* 前からの積み上げ（`arc:`）は、積み上げをまとめたノートへ（無ければ何もしない）。 */
-      open: (id) => {
-        if (act && act.entryIdOf(id)) {
-          const n = KN.entriesNote && act.noteOf(KN.entriesNote.id());
-          if (n) act.openNote(n.id);
-          return;
-        }
-        openSheet(id);
-      },
-      markOf: (t) => { const sil = silOf(t); return sil ? maskUrl(sil) : ""; },
-      decide: (id, at) => decideOnRoad(id, at, day),
-      unplan: (id) => unplanOnRoad(id),
-      actOf: act ? act.colorOf : null,
-      acts: act ? () => act.recent() : null,
-      plant: act ? (a, at) => act.plant({ type: a.type, title: a.title, day, at, minutes: a.minutes }) : null,
-      /* 道具箱（3.0 の A3）：読書・思考・ノートを道へ運ぶ。 */
-      tools: act ? act.toolsFor(day) : null,
-    });
-  }
-
-  /** その日の最初の停留所（時刻を決めた、まだの用事）。{ at: 分, title } か null。
-      道の次の一行が、今日の決まった予定が済んだあとに「明日は 9:00 病院から」と
-      添えるため。くり返しは fallsOn で開く（時間割と同じ読み方）。 */
-  function firstStopOn(day) {
-    let best = null;
-    store.openTodos().forEach((t) => {
-      if (t.trace || !KN.util.isTime(t.time) || !store.fallsOn(t, day)) return;
-      const at = KN.plan.toMin(t.time);
-      if (!best || at < best.at) best = { at, title: t.title };
-    });
-    return best;
-  }
-
-  /* 道の上で時刻を決めた。時間割で時刻の列へ運んだときと同じ書き換えと
-     報せ。くり返しの用事は**やる日を動かしません**——動かすと、今日より前の
-     回が消えるので（時刻だけが、毎回の時刻として付きます）。 */
-  function decideOnRoad(id, at, day) {
-    const t = store.get().todos.find((x) => x.id === id);
-    if (!t) return;
-    const was = { time: t.time, due: t.due };
-    const patch = { time: at };
-    if (!t.repeat || !t.due) patch.due = day;
-    store.updateTodo(id, patch);
-    KN.motion.fire("save");
-    KN.ui.toast(`「${t.title}」を ${at} に`, {
-      action: { label: "元に戻す", onClick: () => store.updateTodo(id, was) },
-    });
-  }
-
-  /* 連れを道の外で離した。時間割で長期タスクの欄へ運んだときと同じく、
-     日付も時刻も手放す。くり返しは道のほうで運ばせない（回が消えるので）。 */
-  function unplanOnRoad(id) {
-    const t = store.get().todos.find((x) => x.id === id);
-    if (!t || t.repeat) return;
-    const was = { due: t.due, time: t.time };
-    store.updateTodo(id, { due: null, time: null });
-    KN.motion.fire("save");
-    KN.ui.toast(`「${t.title}」をこれからへ`, {
-      action: { label: "元に戻す", onClick: () => store.updateTodo(id, was) },
-    });
   }
 
   /* ---------------- 長期タスク ----------------
@@ -5079,8 +4978,7 @@
         // 控えが渡らなかったとき（掴み直しなど）だけ、これまでどおり。
         if (!kept) render();
       },
-      /* 道で連れを運んでいる指も向こうのもの（day-road.js）。 */
-      busy: () => !!tlDrag || KN.reorder.isActive() || KN.dayRoad.carrying(),
+      busy: () => !!tlDrag || KN.reorder.isActive(),
       /* 掴んだ拍の送り位置（隣を差し込む前。配置が済んでいる拍なので読んでも組み直しを起こさない）。 */
       lock: (on) => { swiping = on; if (on && root) swipeTop = KN.app.scrollerOf(root).scrollTop; },
     });
@@ -5647,7 +5545,7 @@
     /* 別のタブを見ているときは、測っても 0 しか返りません（消えている
        ので）。戻ってきたときは ResizeObserver が呼んでくれます。 */
     if (!root.offsetParent && root.offsetHeight === 0) return;
-    if (tlDrag || KN.dayRoad.carrying()) return;   // 運んでいる最中は触りません
+    if (tlDrag) return;   // 運んでいる最中は触りません
     paintNowAll();
   }, 60000 - (Date.now() % 60000) + 250);
   nowTick();
@@ -5656,7 +5554,6 @@
     root.querySelectorAll(".tl-axis").forEach((el) => {
       if (typeof el.__paint === "function") el.__paint();
     });
-    if (KN.dayRoad) KN.dayRoad.paintAll(root);
   }
 
   /* **戻ってきたら、すぐ一度。** 30秒の見回りだけでは、アプリへ戻ってから
@@ -5675,14 +5572,7 @@
     if (tlDrag) return;
     render();
     paintNowAll();
-    if (KN.dayRoad && e && (e.type === "visibilitychange" || e.persisted)) KN.dayRoad.walk(root);
   }
-  /* アプリを離れたら道は畳む（開いたまま残ると、戻ったとき廃止したはずのうねる道が出る）。 */
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "hidden" || !roadOpen) return;
-    roadOpen = false;
-    try { sessionStorage.removeItem("kn-todo-road"); } catch (_) {}
-  });
   document.addEventListener("visibilitychange", wakeNow);
   window.addEventListener("pageshow", wakeNow);
 
@@ -6254,7 +6144,7 @@
 
     if (d.target.kind === "time") {
       const at = KN.plan.toTime(d.target.at);
-      /* くり返しはやる日を動かさない（decideOnRoad と同じ。先の日で動かすと、あいだの回が消える）。 */
+      /* くり返しはやる日を動かさない（時間割で時刻を決めるときと同じ。先の日で動かすと、あいだの回が消える）。 */
       const moveDay = !t.repeat || !t.due;
       // もとと同じ時刻・同じ日に落ちたなら、書き換えも報せも要りません。
       if (at === t.time && (!moveDay || d.day === t.due)) { render(); return; }
@@ -7184,7 +7074,6 @@
   function onEnter() {
     if (hideOnEnter) { hideOnEnter = false; hidePastDays(); }
     requestAnimationFrame(toNow);
-    if (KN.dayRoad) KN.dayRoad.walk(root);
   }
 
   KN.screens = KN.screens || {};
