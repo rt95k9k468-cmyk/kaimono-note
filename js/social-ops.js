@@ -252,10 +252,66 @@
     return w;
   }
 
-  /** 運営の頁（その他から。id は見直し・相談箱・持ち主・決定・記念日・家の情報）。 */
+  /* ---------------- 行きたい所（棚 spots。REDESIGN-2 11-2）：星・点数・回数・写真・地図は作らない ---------------- */
+  const SPOT_KINDS = [["play", "遊ぶ", "sun"], ["stay", "泊まる", "bed"], ["izakaya", "居酒屋", "drink"], ["dinner", "ディナー", "meal"],
+    ["takeout", "テイクアウト", "snack"], ["other", "ほか", "map-pin"]].map(([id, label, ico]) => ({ id, label, ico }));
+  /** 知らない kind は記録に残したまま「ほか」として読む。 */
+  const spotKind = (id) => SPOT_KINDS.find((k) => k.id === id) || SPOT_KINDS[5];
+  const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
+  function spotSheet(id) {
+    const d = (id && L().get("spots", id)) || {};
+    let kind = d.kind || "play";
+    const f = (k, label, v, ty = "text") => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" type="${ty}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
+    const body = node(html`<div class="sc-form">${f("name", "名前", d.name)}<div class="field"><span class="field-label">種類</span><div class="js-kind"></div></div>
+      ${f("area", "どこ", d.area)}${f("url", "リンク", d.url, "url")}${f("memo", "メモ", d.memo)}</div>`);
+    const $ = (k) => body.querySelector(`[data-k="${k}"]`), url = webUrl(d.url);
+    if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
+    const paint = () => KN.ui.chipRow(body.querySelector(".js-kind"), SPOT_KINDS, { activeId: spotKind(kind).id, onPick: (k) => { KN.motion.fire("select"); kind = k; paint(); } });
+    paint();
+    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所を追加", body, first: $("name"),
+      read: () => { const name = $("name").value.trim(); if (!name) { $("name").focus(); return null; }
+        return { name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim() }; } });
+  }
+  /** 行った（丸）・戻す（丸を外す）。どちらも「元に戻す」つき。 */
+  function wentTo(x, on) {
+    const was = x.wentOn || null;
+    L().update("spots", x.id, { wentOn: on ? KN.util.todayKey() : null });
+    KN.ui.toast(on ? "行ったにしました" : "戻しました", { action: { label: "元に戻す", onClick: () => L().update("spots", x.id, { wentOn: was }) } });
+  }
+  function spotRow(x) {
+    const F = KN.socialFace, k = spotKind(x.kind);
+    const li = F.row({ lead: F.ped("meet", 40, k.ico), title: x.name, sub: [x.area, x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => spotSheet(x.id), attrs: { id: x.id } });
+    if (!x.wentOn) return F.dot(li, x.name, () => wentTo(x, true));
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を行っていないに戻す">${icon("check")}</button>`);
+    b.addEventListener("click", () => wentTo(x, false));
+    li.append(b);
+    return li;
+  }
+  function spotsPart() {
+    const list = L().list("spots").sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
+    if (!list.length) return null;
+    const w = node(html`<div class="sc-ops-part sc-spots"></div>`), open = list.filter((x) => !x.wentOn), went = list.filter((x) => x.wentOn);
+    for (const k of SPOT_KINDS) {
+      const xs = open.filter((x) => spotKind(x.kind).id === k.id);
+      if (!xs.length) continue;
+      const sec = node(html`<section class="sc-part" aria-label="${k.label}"><h2 class="sc-h"><span>${k.label}</span></h2></section>`);
+      sec.append(listOf(xs.map(spotRow)));
+      w.append(sec);
+    }
+    if (went.length) {
+      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った</summary></details>`);
+      d.append(listOf(went.sort((a, b) => String(b.wentOn).localeCompare(String(a.wentOn))).map(spotRow)));
+      w.append(d);
+    }
+    return w;
+  }
+
+  /** 運営の頁（その他から。id は見直し・相談箱・持ち主・決定・記念日・家の情報・行きたい所）。 */
   function face(id) {
+    const part = ({ agenda: agendaPart, anniv: annivPart, info: infoPart, spots: spotsPart }[id] || reviewPart)();
+    if (!part) return null;
     const wrap = node(html`<div class="sc-ops" data-tab="${id}"></div>`);
-    wrap.append(({ agenda: agendaPart, anniv: annivPart, info: infoPart }[id] || reviewPart)());
+    wrap.append(part);
     return wrap;
   }
 
@@ -267,5 +323,5 @@
     return sec;
   }
 
-  KN.socialOps = { OWNERS, INFO_KINDS, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
+  KN.socialOps = { OWNERS, INFO_KINDS, SPOT_KINDS, spotSheet, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
 })();

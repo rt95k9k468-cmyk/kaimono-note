@@ -80,5 +80,6 @@
 
 ## 運営（Phase 9）
 
-- 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。棚は全部で17。
+- 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。
+- 行きたい所 `spots`（頭 `ly`。`name`・`kind`〔play・stay・izakaya・dinner・takeout・other。知らない kind は残して「ほか」と読む〕・`area`・`url`・`memo`・`wentOn`〔行った日。null で戻る〕）。送る棚。移行なし。棚は全部で18。
 - 設定に `lastReview`（見直しを終えた日。端末だけ）。家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。

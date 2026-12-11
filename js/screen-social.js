@@ -17,7 +17,7 @@
     { id: "gifts",  label: "贈り物",   empty: "贈り物の記録はありません" },
     { id: "more",   label: "その他" },
     ...[["anniv", "記念日", "heart"], ["info", "連絡先と置き場所", "lock"],
-      ["review", "週のふり返り", "checklist"], ["agenda", "相談したいこと", "thought"],
+      ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["review", "週のふり返り", "checklist"], ["agenda", "相談したいこと", "thought"],
       ["greet", "年賀状など", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "map-pin"], ["staple", "毎年のこと", "repeat"],
       ["know", "マナー・相場", "book", "マナー・相場はありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: { events: "people", anniv: "people", chart: "people", greet: "cal", trip: "cal", staple: "cal" }[id] || "more" })),
     /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
@@ -26,7 +26,7 @@
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" }, { id: "house", label: "家", up: "people", empty: "見つかりませんでした" },
   ];
   /* その他は 夫婦で と 調べる・道具（色の台は 若竹・山吹）。家族の記録は家族・人、毎年の行事は予定の道具の列へ（REDESIGN-2 10節の1）。 */
-  const MORE = [["夫婦で", "review agenda info", "kid"], ["調べる・道具", "know ai tour out", "gift"]];
+  const MORE = [["夫婦で", "spots review agenda info", "kid"], ["調べる・道具", "know ai tour out", "gift"]];
   const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
@@ -86,13 +86,13 @@
 
   /** その他：見出しごとの一枚の目次（色の台・名前・件数・›）。 */
   function morePart() {
-    const n = { agenda: L().list("agenda").length }, w = node(html`<div class="sc-others"></div>`);
+    const n = { agenda: L().list("agenda").length, spots: L().list("spots").filter((x) => !x.wentOn).length }, w = node(html`<div class="sc-others"></div>`);
     const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"] };
     const go = (id) => (id === "tour" ? tour() : id === "out" ? outSheet() : toFace(id));
     for (const [h, ids, k] of MORE) {
       const sec = partOf("", h);
       sec.append(rowsOf(ids.split(" ").map((id) => { const [l, ico] = extra[id] || [faceOf(id).label, faceOf(id).ico];
-        return F().row({ lead: F().ped(k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
+        return F().row({ lead: F().ped(id === "spots" ? "meet" : k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
           end: n[id] ? node(html`<span class="sc-chev"><span class="sc-n">${String(n[id])}</span>${icon("chevron")}</span>`) : undefined }); }), 1));
       w.append(sec);
     }
@@ -696,11 +696,12 @@
   }
 
   /** 下の帯の＋（画面に一つ）。家族・人は追加の札、贈り物は贈り物の紙、ほかはひとこと。帯は席を移るときだけ組むので、押した時の面で決める。 */
-  const fabLabel = () => ({ people: "追加", person: "追加", house: "追加", gifts: "贈り物を追加" })[face] || "ひとこと入れる";
+  const fabLabel = () => ({ people: "追加", person: "追加", house: "追加", gifts: "贈り物を追加", spots: "行きたい所を追加" })[face] || "ひとこと入れる";
   function dockButton() {
     const fab = node(html`<div class="quick-add"><button class="add-fab js-new" aria-label="${fabLabel()}">${icon("plus")}</button></div>`);
     fab.querySelector(".js-new").addEventListener("click", () => {
       if (face === "gifts") return giftSheet(null, gf.dir && { direction: gf.dir });
+      if (face === "spots") return KN.socialOps.spotSheet(null);
       if (!["people", "person", "house"].includes(face)) return quick();
       const self = L().list("people").some((p) => hasRole(p, "self"));
       KN.ui.actionSheet([{ label: "人を追加", icon: "plus", onPick: () => personSheet(null) }, { label: "家を追加", icon: "house", onPick: () => houseSheet(null) },

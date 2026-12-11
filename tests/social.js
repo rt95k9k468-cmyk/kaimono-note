@@ -18,7 +18,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { shelves: S.social.shelves(), keys: Object.keys(l), settings: l.settings,
       empty: S.social.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
   });
-  t.check("既定：棚が17（ai・trips・agenda・info を含む）で、どれも空", base.shelves.length === 17 && base.empty, base.shelves.join(","));
+  t.check("既定：棚が18（ai・trips・agenda・info・spots を含む）で、どれも空", base.shelves.length === 18 && base.empty, base.shelves.join(","));
   t.check("既定：設定は九州・今日に3件・日曜20時・段階2・季節のひとことあり",
     base.settings.region === "九州" && base.settings.todayLimit === 3 && base.settings.weeklyReview.weekday === 0
     && base.settings.weeklyReview.time === "20:00" && base.settings.privacyDefault === 2 && base.settings.seasonalTips === true,
@@ -77,13 +77,14 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
 
   /* ---------- 同期の棚 ---------- */
   const sy = await page.evaluate(() => {
-    const m = KN.sync.shelvesOf(KN.store.get());
+    const L = KN.store.social, x = L.add("spots", { name: "試験の所" }), m = KN.sync.shelvesOf(KN.store.get());
+    L.remove("spots", x.id);
     return { unknown: KN.sync.unknown(), shelves: [...m.keys()].filter((k) => k.startsWith("social")) };
   });
   t.check("同期：social の棚はどれも送る／端末だけに分かれている", sy.unknown.length === 0, sy.unknown.join(","));
   t.check("同期：送るのは人・贈答・受信箱など（設定・ai は送らない）",
     sy.shelves.includes("social.people") && sy.shelves.some((k) => k.startsWith("social.gifts"))
-    && !sy.shelves.some((k) => k === "social.settings" || k.startsWith("social.ai")), sy.shelves.join(","));
+    && sy.shelves.some((k) => k.startsWith("social.spots")) && !sy.shelves.some((k) => k === "social.settings" || k.startsWith("social.ai")), sy.shelves.join(","));
 
   /* ---------- social の無い古い記録を開く ---------- */
   const old = await page.evaluate(() => {
@@ -172,7 +173,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const tabs = q("#screen-social .sc-nav .sc-tab").map((b) => [!!b.querySelector("svg"), Math.round(b.getBoundingClientRect().height)]);
     S.toFace("more");
     const more = q("#screen-social .sc-others .sc-part").map((e) => e.querySelector(".sc-h").textContent.trim() + ":" + [...e.querySelectorAll("[data-to]")].map((b) => b.dataset.to).join(" ")
-      + ":" + [...e.querySelectorAll(".sc-ped")].map((b) => b.dataset.k)[0]);
+      + ":" + [...e.querySelectorAll(".sc-ped")].map((b) => b.dataset.k).pop());
     const nav = [q("#screen-social .sc-nav .is-more")[0], q("#screen-social .sc-tabs")[0]].map((e) => e && e.getBoundingClientRect()), moreOut = !!nav[0] && nav[0].left >= nav[1].right && getComputedStyle(q("#screen-social .sc-nav .is-more")[0]).borderRadius === "50%";
     const L = KN.store.social;
     L.add("people", { displayName: "骨組みの人" }); L.add("gifts", { direction: "given", item: "骨組みの品", personIds: [] });
@@ -185,7 +186,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   });
   t.check("上の札：五つとも絵つき・四つは54px、「…」は帯の外の44pxの丸", sk.tabs.length === 5 && sk.tabs.every(([i, h], n) => i && h === (n < 4 ? 54 : 44)) && sk.moreOut, JSON.stringify(sk.tabs));
   t.check("その他：夫婦で（若竹）・調べる・道具（山吹）の一枚の目次。家族の記録・毎年の行事・子ども・家系図・贈る前・相場・交際費は無い", sk.more.join("|") ===
-    "夫婦で:review agenda info:kid|調べる・道具:know ai tour out:gift", sk.more.join("|"));
+    "夫婦で:spots review agenda info:kid|調べる・道具:know ai tour out:gift", sk.more.join("|"));
   t.check("道具の列：家族・人に家族年表・出来事・記念日、予定に年賀状など・帰省・毎年のこと、贈り物に贈る前・相場・交際費", sk.ppl === "chart events anniv" && sk.cal === "greet trip staple" && sk.gift === "check rates expense", [sk.ppl, sk.cal, sk.gift].join("|"));
   t.check("部品：日付の塊（日・曜・あと◯日、月が違えば月）・丸薬・行（›）", sk.d === "24木あと7日" && sk.d2 === "1月5火" && sk.p === "due" && sk.chev && sk.sub === "副", JSON.stringify(sk));
   /* 知識の面はシードのカードがいつもある（空にならない）。 */
@@ -1939,6 +1940,61 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     trips: KN.store.social.list("trips").length }));
   t.check("定番：入れるで今年の予定に、しないで今年だけ外れる（義務にしない＝やることは作らない）。件数は札に",
     z_sp.n === 2 && z_sp.chip === "毎年のこと" && /毎年のこと\s*2/.test(z_spn) && z_sd.left === 0 && z_sd.meets === 2 && z_sd.off === 1 && z_sd.trips === 2, JSON.stringify({ z_sp, z_sd }));
+
+  /* ---------- 行きたい所（REDESIGN-2 11-2。棚 spots）：足す・行った・元に戻す・読み直しで残る・知らない種類は「ほか」 ---------- */
+  await page.evaluate(() => KN.screens.social.toFace("more"));
+  await page.waitForTimeout(200);
+  await page.click('#screen-social .sc-others [data-to="spots"]');
+  await page.waitForTimeout(300);
+  const sp0 = await page.evaluate(() => ({ empty: document.querySelector("#screen-social .empty .empty-title")?.textContent.trim(), fab: document.querySelector("#dock .js-new").getAttribute("aria-label") }));
+  await page.click("#dock .js-new");
+  await page.waitForTimeout(400);
+  const spf = await page.$$eval(".sheet .sc-form .field-label", (es) => es.map((e) => e.textContent.trim()).join(","));
+  await page.fill('.sheet [data-k="name"]', "試験の宿");
+  await page.click('.sheet .js-kind .chip[data-id="stay"]');
+  await page.fill('.sheet [data-k="area"]', "架空温泉");
+  await page.fill('.sheet [data-k="url"]', "https://example.com/s");
+  await page.fill('.sheet [data-k="memo"]', "試験のメモ");
+  await page.press('.sheet [data-k="memo"]', "Enter");
+  await page.waitForTimeout(500);
+  await page.evaluate(() => KN.store.social.add("spots", { name: "試験の店", kind: "未来の種類" }));
+  await page.waitForTimeout(300);
+  const spRows = () => page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-spots > .sc-part")].map((e) => e.getAttribute("aria-label") + ":" + [...e.querySelectorAll(".sc-row-text")].map((x) => x.textContent.trim()).join()).join("/")
+    + "|行った:" + [...document.querySelectorAll("#screen-social .sc-went .sc-row-text")].map((x) => x.textContent.trim()).join());
+  const sp1 = { rows: await spRows(), n: await page.evaluate(() => { KN.screens.social.toFace("more"); return document.querySelector('#screen-social .sc-others [data-to="spots"] .sc-n')?.textContent; }) };
+  await page.evaluate(() => KN.screens.social.toFace("spots"));
+  await page.waitForTimeout(200);
+  await page.click('#screen-social .sc-spots .sc-row:has-text("試験の宿") .check');
+  await page.waitForTimeout(800);
+  const sp2 = { rows: await spRows(), went: await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の宿").wentOn) };
+  await page.click(".toast .toast-action");
+  await page.waitForTimeout(400);
+  const sp3 = await spRows();
+  await page.click('#screen-social .sc-spots .sc-row:has-text("試験の宿") .check');
+  await page.waitForTimeout(800);
+  await page.click("#screen-social .sc-went summary");
+  await page.click('#screen-social .sc-went .sc-row:has-text("試験の宿") .check');
+  await page.waitForTimeout(400);
+  const sp4 = await spRows();
+  await page.click('#screen-social .sc-spots .sc-row:has-text("試験の宿") .check');
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.waitForTimeout(900);
+  const sp5 = await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("spots"); return KN.store.social.list("spots").map((x) => [x.name, x.kind, x.area, x.url, x.memo, !!x.wentOn].join("|")).sort().join("/"); });
+  await page.waitForTimeout(300);
+  await page.click('#screen-social .sc-spots .sc-row:has-text("試験の店") .sc-row-hit');
+  await page.waitForTimeout(400);
+  const sp6 = await page.evaluate(() => ({ kind: document.querySelector(".sheet .js-kind .chip[aria-pressed=true]")?.dataset.id, open: !!document.querySelector(".sheet .sc-spot-open") }));
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(400);
+  const sp7 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の店").kind);
+  t.check("行きたい所：空は一言、＋は「行きたい所を追加」、紙は 名前・種類・どこ・リンク・メモ",
+    sp0.empty === "行きたい所はありません" && sp0.fab === "行きたい所を追加" && spf === "名前,種類,どこ,リンク,メモ", JSON.stringify({ sp0, spf }));
+  t.check("行きたい所：種類ごとの見出し（知らない種類は「ほか」）・その他の件数・丸で「行った」へ畳み・元に戻すで戻る・畳みの丸を外すと戻る",
+    sp1.rows === "泊まる:試験の宿/ほか:試験の店|行った:" && sp1.n === "2" && sp2.rows === "ほか:試験の店|行った:試験の宿" && /^\d{4}-\d{2}-\d{2}$/.test(sp2.went)
+    && sp3 === sp1.rows && sp4 === sp1.rows, JSON.stringify({ sp1, sp2, sp3, sp4 }));
+  t.check("行きたい所：読み直しで残り、知らない種類は記録に残る（紙では「ほか」・保存しても書き換えない）。リンクの無い所に「開く」は無い",
+    sp5 === "試験の宿|stay|架空温泉|https://example.com/s|試験のメモ|true/試験の店|未来の種類||||false" && sp6.kind === "other" && !sp6.open && sp7 === "未来の種類", JSON.stringify({ sp5, sp6, sp7 }));
 
   /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
   const lg7 = await page.evaluate(() => {
