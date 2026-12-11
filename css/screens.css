@@ -7141,14 +7141,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-stack { flex: none; display: flex; }
 #screen-social .sc-stack .sc-face + .sc-face { margin-inline-start: -14px; box-shadow: 0 0 0 2px var(--c-surface); }
 #screen-social .is-house .sc-pill { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
-/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。 */
-:is(#screen-social, .sc-plan) .sc-ped { --k: var(--c-text-2); --p: 40px; flex: none; display: grid; place-items: center; inline-size: var(--p); block-size: var(--p);
+/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。暦の名札も同じ種類の色（準備開始は淡い地）。 */
+:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name) { --k: var(--c-text-2); }
+#screen-social .cal-name { --cat: var(--k); } #screen-social .cal-name.is-prep { background: color-mix(in srgb, var(--cat) 6%, var(--c-bg)); }
+:is(#screen-social, .sc-plan) .sc-ped { --p: 40px; flex: none; display: grid; place-items: center; inline-size: var(--p); block-size: var(--p);
   border-radius: var(--r-md); background: color-mix(in srgb, var(--k) 17%, var(--c-surface)); color: var(--k); }
 :is(#screen-social, .sc-plan) .sc-ped svg { width: 55%; height: 55%; }
 :is(#screen-social, .sc-plan) .sc-ped[data-size="34"] { --p: 34px; } :is(#screen-social, .sc-plan) .sc-ped[data-size="60"] { --p: 60px; border-radius: var(--r-lg); }
-:is(#screen-social, .sc-plan) .sc-ped[data-k="gift"] { --k: var(--c-yamabuki); } :is(#screen-social, .sc-plan) .sc-ped[data-k="letter"] { --k: var(--c-ai); }
-:is(#screen-social, .sc-plan) .sc-ped[data-k="kid"] { --k: var(--c-take); } :is(#screen-social, .sc-plan) .sc-ped[data-k="meet"] { --k: var(--c-fuji); }
-:is(#screen-social, .sc-plan) .sc-ped[data-k="cele"] { --k: var(--c-kaki); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="gift"] { --k: var(--c-yamabuki); } :is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="letter"] { --k: var(--c-ai); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="kid"] { --k: var(--c-take); } :is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="meet"] { --k: var(--c-fuji); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="cele"] { --k: var(--c-kaki); }
 /* 人・家の頁：頭（大きな顔か家の写真・名前・丸薬）→ 三つの札 → 顔の列 → ＋の小札。 */
 #screen-social .sc-hero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); margin: var(--sp-2) var(--sp-4) 0; text-align: center; }
 #screen-social .sc-hero-photo { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
@@ -7201,15 +7203,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) :is(.sc-end, .sc-chev) { flex: none; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
 :is(#screen-social, .sc-plan) .sc-chev svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
 :is(#screen-social, .sc-plan) .sc-row-main .sc-tag { margin: 0; }
-/* もうすぐのカード：日付の塊・題と丸薬・人・一行の中身。 */
-#screen-social .sc-soon-cards { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); margin: 0; padding: 0; }
-#screen-social .sc-soon-hit { display: flex; align-items: flex-start; gap: var(--sp-3); width: 100%; padding: var(--sp-3) var(--sp-4); border: 0; background: none;
-  color: inherit; font: inherit; text-align: start; cursor: pointer; }
-#screen-social .sc-soon-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: var(--sp-1); }
-#screen-social .sc-soon-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
-#screen-social .sc-soon-h .sc-row-text { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-#screen-social .sc-soon-who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sub); }
-#screen-social .sc-soon-say { overflow: hidden; color: var(--c-text-2); font-size: var(--fs-sub); white-space: nowrap; text-overflow: ellipsis; }
+/* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。 */
+#screen-social .sc-dayg { display: flex; align-items: flex-start; gap: var(--sp-2); border-bottom: 1px solid var(--c-border); }
+#screen-social .sc-dayg:last-child { border-bottom: 0; }
+#screen-social .sc-dayg > .sc-dblock { padding-top: var(--sp-3); }
+#screen-social .sc-dayg-rows { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
+#screen-social .sc-soon .sc-tag { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #screen-social .sc-more > .sc-rows { margin-top: var(--sp-2); }
 /* 状態の丸薬：朱は要ることだけ（期限14日以内・過ぎた・予約まだ）、ほかは灰（REDESIGN-2 2節の2）。 */
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-full); white-space: nowrap;

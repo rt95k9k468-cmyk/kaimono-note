@@ -105,6 +105,17 @@
     return node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 7) !== today.slice(0, 7) ? html`<small>${`${t.getUTCMonth() + 1}月`}</small>` : ""}<b>${String(t.getUTCDate())}</b><span>${"日月火水木金土"[t.getUTCDay()]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
   }
 
+  /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。 */
+  function days(list, today) {
+    const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
+    for (const [d, li] of list) {
+      if (!by.has(d)) ul.append(by.set(d, node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`)).get(d));
+      by.get(d).lastChild.append(li);
+    }
+    for (const [d, g] of by) g.prepend(dblock(d, today));
+    return ul;
+  }
+
   /** 期限の色（朱は要ることだけ）：14日以内か過ぎたら due、先なら none。 */
   const near = (date, today) => (date && (new Date(date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5 <= 14 ? "due" : "none");
 
@@ -123,5 +134,5 @@
     return li;
   }
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, pill, row };
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row };
 })();

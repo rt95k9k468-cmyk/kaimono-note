@@ -121,7 +121,7 @@
       return li;
     })) : null);
     const out = S().soonPart(undefined, true), hold = KN.socialTies.holdPart();
-    step(3, "4週間先まで", out ? out.querySelectorAll(".sc-soon-card").length : 0, ...take(out));
+    step(3, "4週間先まで", out ? out.querySelectorAll(".sc-row").length : 0, ...take(out));
     step(4, "保留", hold ? hold.querySelectorAll(".sc-row").length : 0, ...take(hold));
     const ag = L().list("agenda").sort((a, b) => newest(b, a));
     step(5, "夫婦で決めること", ag.length, ag.length ? agendaRows(ag) : null);
