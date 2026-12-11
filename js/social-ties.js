@@ -125,7 +125,7 @@
     const el = node(html`
       <details class="set-more sc-more js-ties">
         <summary>つきあい</summary>
-        <div class="field is-wrap"><span class="field-label">連絡の間隔</span><div class="js-gap"></div></div>
+        <div class="field is-wrap"><span class="field-label">連絡の目安</span><div class="js-gap"></div></div>
         <label class="field"><span class="field-label">次に会ったら</span>
           <input class="input js-ask" value="${(d.askNext || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
         ${m.last || m.next ? html`<p class="sc-meet-line">${[m.last ? `前に会った ${KN.util.formatDay(m.last)}` : "", m.next ? `次に会う ${KN.util.formatDay(m.next)}` : ""].filter(Boolean).join("・")}</p>` : ""}
@@ -346,7 +346,7 @@
       body.querySelectorAll(".js-sou-row").forEach((r) => {
         const w = bad[r.dataset.id], p = r.querySelector(".sc-hint");
         p.hidden = !w;
-        p.textContent = w ? `かぶり：${w.join("、")}` : "";
+        p.textContent = w ? `前にも贈った物：${w.join("、")}` : "";
       });
     };
     const paintSum = () => {
@@ -478,7 +478,7 @@
   function staplePart() {
     const today = KN.util.todayKey(), off = L().settings().staplesOff;
     const list = staplesOf(stapleCtx(), today, off);
-    const sec = node(html`<section class="sc-part sc-staples" aria-label="定番"><h2 class="sc-h"><span>定番</span></h2></section>`);
+    const sec = node(html`<section class="sc-part sc-staples" aria-label="毎年のこと"><h2 class="sc-h"><span>毎年のこと</span></h2></section>`);
     if (!list.length) { sec.append(S().emptyOf("cal")); return sec; }
     const ul = node(html`<ul class="card sc-rows"></ul>`);
     for (const c of list) {

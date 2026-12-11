@@ -104,7 +104,7 @@
       wrap.append(sec);
     };
     const inbox = S().inboxPart();
-    step(1, "受信箱", L().list("inbox").length, ...take(inbox));
+    step(1, "書きとめたメモ", L().list("inbox").length, ...take(inbox));
     const got = weekReceived(ctx, t);
     step(2, "お礼", got.filter((g) => g.thanks !== "done").length, got.length ? listOf(got.map((g) => {
       const li = rowOf(g.id, g.item || g.occasion, nameOf(ctx.people, g.personIds[0]), dayText(g.date), () => S().giftSheet(g.id));
@@ -125,13 +125,13 @@
     step(4, "保留", hold ? hold.querySelectorAll(".sc-row").length : 0, ...take(hold));
     const ag = L().list("agenda").sort((a, b) => newest(b, a));
     step(5, "夫婦で決めること", ag.length, ag.length ? agendaRows(ag) : null);
-    const done = node(html`<div class="sc-tools"><button type="button" class="btn btn-primary js-end">見直しを終えた</button>
+    const done = node(html`<div class="sc-tools"><button type="button" class="btn btn-primary js-end">ふり返りを終えた</button>
       ${ctx.settings.lastReview ? html`<span class="sc-ai-note">前回 ${dayText(ctx.settings.lastReview)}</span>` : ""}</div>`);
     done.querySelector(".js-end").addEventListener("click", () => {
       const was = ctx.settings.lastReview || null;
       L().setSettings({ lastReview: t });
       KN.motion.fire("save");
-      KN.ui.toast("見直しを終えました", { action: { label: "元に戻す", onClick: () => L().setSettings({ lastReview: was }) } });
+      KN.ui.toast("ふり返りを終えました", { action: { label: "元に戻す", onClick: () => L().setSettings({ lastReview: was }) } });
     });
     wrap.append(done);
     return wrap;
@@ -231,7 +231,7 @@
     const $ = (q) => body.querySelector(q);
     chips($(".js-kind"), INFO_KINDS, () => kind, (v) => { kind = v; });
     chips($(".js-vis"), [{ id: "self", label: "自分だけ" }, { id: "couple", label: "二人" }], () => vis, (v) => { vis = v; });
-    return S().formSheet({ kind: "info", id, title: "家の情報", body, first: $(".js-label"),
+    return S().formSheet({ kind: "info", id, title: "連絡先と置き場所", body, first: $(".js-label"),
       read: () => {
         const label = $(".js-label").value.trim();
         if (!label) { $(".js-label").focus(); return null; }
@@ -241,7 +241,7 @@
   function infoPart() {
     const list = L().list("info"), w = node(html`<div class="sc-ops-part"></div>`);
     w.append(addBar("情報", () => infoSheet(null)));
-    if (!list.length) { w.append(emptyNode("家の情報はありません")); return w; }
+    if (!list.length) { w.append(emptyNode("連絡先と置き場所はありません")); return w; }
     for (const k of INFO_KINDS) {
       const xs = list.filter((x) => infoKind(x.kind).id === k.id);
       if (!xs.length) continue;
@@ -262,7 +262,7 @@
   /** ホームの一行：見直しの日（設定の曜日）で、今日はまだなら。押すと運営の見直しへ。 */
   function nudge() {
     if (!dueReview(L().settings(), today())) return null;
-    const sec = node(html`<section class="sc-part sc-nudge" aria-label="見直し"><div class="sc-tools"><button type="button" class="btn btn-soft js-go">週次レビュー</button></div></section>`);
+    const sec = node(html`<section class="sc-part sc-nudge" aria-label="週のふり返り"><div class="sc-tools"><button type="button" class="btn btn-soft js-go">週のふり返り</button></div></section>`);
     sec.querySelector(".js-go").addEventListener("click", () => S().toFace("review"));
     return sec;
   }

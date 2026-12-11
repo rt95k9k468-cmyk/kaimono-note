@@ -16,7 +16,7 @@
     { id: "photo", label: "顔写真", ask: "顔の写真", none: "入れない" },
     { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "この家はない" },
     { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "この家はない" },
-    { id: "region", label: "見直し", ask: "見直しの日" },
+    { id: "region", label: "ふり返り", ask: "週のふり返りの日" },
   ];
   const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
   const WEEK = "日月火水木金土";

@@ -349,8 +349,8 @@
     const today = KN.util.todayKey(), people = L().list("people"), { now, past } = circleOf(people, k.id);
     const name = new Map(people.map((p) => [p.id, p.displayName]));
     const sec = node(html`
-      <section class="sc-part sc-circle" aria-label="まわりの人">
-        <h2 class="sc-h"><span>まわりの人</span>
+      <section class="sc-part sc-circle" aria-label="先生・友だち">
+        <h2 class="sc-h"><span>先生・友だち</span>
           ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}
           <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-circle">${KN.util.icon("plus")}<span>足す</span></button></h2>
       </section>
@@ -421,7 +421,7 @@
       return { displayName: name, roles: kind === "guardian" ? keep : [...keep, kind],
         circles: [...((p && Array.isArray(p.circles) ? p.circles : []).filter((c) => !(c && c.childId === k.id))), one] };
     };
-    return S().formSheet({ kind: "people", id: p ? p.id : null, title: `${k.displayName || "子ども"}のまわりの人`, body, read, first: $(".js-name") });
+    return S().formSheet({ kind: "people", id: p ? p.id : null, title: `${k.displayName || "子ども"}の先生・友だち`, body, read, first: $(".js-name") });
   }
 
   function face() {
@@ -460,7 +460,7 @@
   }
 
   /* 子どもの記録の四つ（子の人の頁の札から一つずつ開く。REDESIGN 4節）。sec が無ければ全部（子どもの面）。 */
-  const SECS = [["words", "ことば", "quote"], ["circle", "まわりの人", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "将来の年表", "steps"]];
+  const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "入学・卒業の年", "steps"]];
   let kidSec = null;
   function open(id, sec) { kidId = id; kidSec = sec; S().toFace("kids"); }
 
@@ -641,7 +641,7 @@
     const list = wordsOf(L().list("words"), k.id), trend = vocab(list, today);
     const n = trend.length ? trend[trend.length - 1].n : 0;
     const sec = node(html`
-      <section class="sc-part sc-words" aria-label="ことば">
+      <section class="sc-part sc-words" aria-label="ことばの記録">
         <h2 class="sc-h"><span>ことば</span>${n ? html`<span class="sc-n">${`語彙 ${n}`}</span>` : ""}
           <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-word">${KN.util.icon("plus")}<span>足す</span></button></h2>
       </section>

@@ -485,7 +485,7 @@
   /* お返しの決まり（付録A。数値は js/social-seed.js だけに書く）。 */
   const RETURN_RULES = KN.socialSeed.returnRules;
   const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
-    { id: "householdRule", label: "家のならわし" }, { id: "undecided", label: "未定" }];
+    { id: "householdRule", label: "ホームルールしだい" }, { id: "undecided", label: "未定" }];
   /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */
   const NOTICE_DAYS = [14, 7, 3, 1];
   const round100 = (n) => Math.round(n / 100) * 100;
@@ -516,7 +516,7 @@
 
   /* お礼・お返しボードの段。未お礼 → お礼済 → お返し検討 → 手配済 → 完了。
      もらったものだけ。お返しが「不要」なら、お礼が済めば完了。段は欄（thanks・returnPolicy・returnStage）から読む。 */
-  const STAGES = [{ id: "thanks", label: "未お礼" }, { id: "thanked", label: "お礼済" }, { id: "consider", label: "お返し検討" },
+  const STAGES = [{ id: "thanks", label: "お礼まだ" }, { id: "thanked", label: "お礼済" }, { id: "consider", label: "お返し検討" },
     { id: "arranged", label: "手配済" }, { id: "done", label: "完了" }];
   function stageOf(g) {
     if (!g || g.direction !== "received") return null;

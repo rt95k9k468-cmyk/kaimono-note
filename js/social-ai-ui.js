@@ -10,7 +10,7 @@
 
   const TABS = [{ id: "brief", label: "ブリーフ" }, { id: "paste", label: "貼り戻し" }, { id: "log", label: "履歴" }];
   const LEVELS = [{ id: "1", label: "実名" }, { id: "2", label: "呼び名" }, { id: "3", label: "続柄だけ" }];
-  const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "消す"], ["check", "要確認"], ["inbox", "受信箱"]];
+  const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "消す"], ["check", "要確認"], ["inbox", "メモ"]];
 
   /* 札・打ちかけ・読んだ結果。store を書くと面が組み直されるので、組み直しても残るよう外に置く。 */
   let tab = "brief";
@@ -112,7 +112,7 @@
   /** 名前の選び（見つからない・複数）：受信箱へ／新しく作る／候補。 */
   function choiceRow(it, r) {
     const row = node(html`<div class="sc-ai-pick"><span class="sc-ai-who">${r.name}</span><div class="js-c"></div></div>`);
-    const opts = [{ id: "inbox", label: "受信箱へ" }];
+    const opts = [{ id: "inbox", label: "メモへ" }];
     if (r.status === "missing") opts.push({ id: "create", label: "新しく作る" });
     for (const id of r.ids || []) {
       const rec = r.kind === "household" ? L().get("households", id) : L().get("people", id);
@@ -166,13 +166,13 @@
       const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="要確認"></ul>`);
       for (const c of p.check) {
         const li = node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">要確認：${c.text}<span class="sc-tag">${c.why}</span></span></div></li>`);
-        li.prepend(toggle(c.on, `${c.text}を受信箱へ`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
+        li.prepend(toggle(c.on, `${c.text}をメモへ`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
         ul.append(li);
       }
       box.append(ul);
     }
     if (p.inbox.length) {
-      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="受信箱へ"></ul>`);
+      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="メモへ"></ul>`);
       for (const x of p.inbox) ul.append(node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">${x.text}</span></div></li>`));
       box.append(ul);
     }

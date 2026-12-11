@@ -534,7 +534,7 @@
   /* ---------------- 反応（PLAN.md §5.3） ----------------
      反応だけを suggestions の棚に書く（occurrenceKey で発生と突き合わせる）。発生そのものは毎回計算する（写さず引く）。 */
   const REACTIONS = [{ id: "done", label: "済" }, { id: "later", label: "あとで" },
-    { id: "skip", label: "今年はしない" }, { id: "nextYear", label: "来年から" }];
+    { id: "skip", label: "今年はしない" }, { id: "nextYear", label: "来年からにする" }];
   const STATUS = { done: "done", later: "snoozed", skip: "skipThisYear", nextYear: "fromNextYear", never: "never" };
   const CLOSED = ["done", "skipThisYear", "fromNextYear", "never"];
   /* カード＋対象（鍵の頭二つ）。「この家とはやめる（never）」はこの単位で効く。 */

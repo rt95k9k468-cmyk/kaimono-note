@@ -29,23 +29,23 @@
       card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.social.family() })),
       card(
         pickRow({
-          title: "今日に出す件数", value: `${s.todayLimit}件`,
-          onTap: () => choose({ title: "今日に出す件数", value: s.todayLimit,
+          title: "ホームに出す件数", value: `${s.todayLimit}件`,
+          onTap: () => choose({ title: "ホームに出す件数", value: s.todayLimit,
             options: [1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}件` })), onPick: (id) => put({ todayLimit: id }) }),
         })
       ),
-      head("静かな時間"),
+      head("知らせない時間"),
       card(
         switchRow({ title: "期限を知らせる", on: s.socialNotify !== false, onTap: (on) => put({ socialNotify: on }) }),
-        switchRow({ title: "静かな時間", on: !!q, onTap: (on) => put({ quietHours: on ? QUIET.slice() : null }) }),
+        switchRow({ title: "知らせない時間", on: !!q, onTap: (on) => put({ quietHours: on ? QUIET.slice() : null }) }),
         q ? timeRow({ title: "始まり", value: q[0], onPick: (v) => put({ quietHours: [v, q[1]] }) }) : null,
         q ? timeRow({ title: "終わり", value: q[1], onPick: (v) => put({ quietHours: [q[0], v] }) }) : null
       ),
-      head("見直し"),
+      head("週のふり返り"),
       card(
         pickRow({
           title: "曜日", value: `${WEEK[s.weeklyReview.weekday] || "日"}曜`,
-          onTap: () => choose({ title: "見直しの曜日", value: s.weeklyReview.weekday,
+          onTap: () => choose({ title: "ふり返りの曜日", value: s.weeklyReview.weekday,
             options: WEEK.map((w, i) => ({ id: i, label: `${w}曜` })),
             onPick: (id) => put({ weeklyReview: { ...s.weeklyReview, weekday: id } }) }),
         }),
@@ -63,10 +63,10 @@
       ),
       head("顔"),
       card(switchRow({ title: "写真を出さない", on: s.hidePhotos === true, onTap: (on) => put({ hidePhotos: on }) })),
-      head("行を払う"),
+      head("行を横に滑らせる"),
       card(switchRow({ title: "右＝済・左＝あとで", on: s.swipeAct !== false, onTap: (on) => put({ swipeAct: on }) })),
       head("daily"),
-      card(switchRow({ title: "週・月に重ねる", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
+      card(switchRow({ title: "daily の週・月にも出す", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
       head("書き出し"),
       card(
         ...OUT.map((o) => navRow({ ico: "download", title: o.title, sub: o.sub, onTap: o.run }))
