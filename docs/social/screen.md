@@ -1,6 +1,7 @@
 # social の画面
 
 作り直し（12月、段1〜9）は済。経緯・見本・取り入れなかった所は `docs/social/REDESIGN.md`。ここが今の形。
+次の作り直し（見やすさ・色・構造。段 S0〜S6）の計画と見本は `docs/social/REDESIGN-2.md`。
 
 ## 席
 
