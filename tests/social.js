@@ -414,7 +414,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.evaluate(() => KN.screens.social.toFace("people"));
   await page.waitForTimeout(300);
   const inGroup = await page.$$eval("#screen-social .sc-people .sc-part", (es) => es.map((e) => e.getAttribute("aria-label") + ":" + [...e.querySelectorAll(".sc-row-text, .sc-fam-name")].map((x) => x.childNodes[0].textContent.trim()).join(",")));
-  const tail = await page.evaluate(() => { const l = document.querySelector("#screen-social .sc-people .js-list").lastElementChild; return l.textContent.trim() + ":" + !!l.querySelector(".sc-ico svg"); });
+  const tail = await page.evaluate(() => { const l = document.querySelector("#screen-social .sc-people .js-list").lastElementChild; return l.textContent.trim() + ":" + !!l.querySelector(".sc-ped svg"); });
   t.check("家族・人は一本：わが家→実家・親戚（家の行）→グループ（人数の多い順）→友人・知人→最後に関係図の行。一人は一度だけ",
     inGroup.join("|") === "わが家:試験の自分,試験の子|実家・親戚:試験の実家|園:試験の先生,試験の友" && tail === "関係図:true", inGroup.join("|") + " " + tail);
   const famTiles = await page.$$eval("#screen-social .sc-fam", (es) => es.map((e) => [...e.querySelectorAll(".sc-fam-name, .sc-fam-sub")].map((x) => x.textContent.trim()).join("/") + ":" + e.querySelector(".sc-face").dataset.size));
@@ -486,7 +486,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(300);
   await page.fill("#screen-social .js-find", "先生");
   await page.waitForTimeout(300);
-  const lensOff = await page.evaluate(() => !document.querySelector("#screen-social .sc-fam") && !document.querySelector("#screen-social .sc-ico")
+  const lensOff = await page.evaluate(() => !document.querySelector("#screen-social .sc-fam") && !document.querySelector("#screen-social .sc-ped")
     && document.querySelector("#screen-social .sc-people .sc-part").getAttribute("aria-label") === "人" && document.querySelector("#screen-social .js-find").placeholder === "名前で検索");
   await page.fill("#screen-social .js-find", "");
   await page.waitForTimeout(300);
@@ -1605,6 +1605,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   await page.click('.sheet .sc-care .js-booked .chip[data-id="yes"]');
   await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector("#toast-root .toast")?.click());  // 「元に戻す」付きは30秒残り、付き添いの札に重なる
   await page.click('.sheet .sc-care .js-escort .chip[data-id="spouse"]');
   await page.waitForTimeout(300);
   await page.fill(".sheet .sc-care .js-on", "12/24");
@@ -2396,6 +2397,24 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.evaluate(() => KN.screens.social.toFace("people"));
   await page.waitForTimeout(300);
   t.check("電話の幅は一段のまま", await page.evaluate(() => !document.querySelector("#screen-social .sc-split")));
+
+  /* REDESIGN-2 S1：種類の表・一人ずつの色・頭文字・朱の決め・見出し。 */
+  const s1 = await page.evaluate(() => {
+    const F = KN.socialFace, ids = Object.values(F.KIND).flatMap(([, x]) => x.split(" ")), d = (n) => KN_add(KN.util.todayKey(), n);
+    const KN_add = (a, n) => new Date(Date.parse(a + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+    const ps = [["s", ["self"]], ["w", ["spouse"]], ["k2", ["child"], "2022-05-01"], ["k1", ["child"], "2020-01-01"]].map(([id, roles, birthDate]) => ({ id, roles, birthDate, householdId: "lh1" }));
+    const hs = [{ id: "lh1" }, { id: "lh2" }], t = KN.util.todayKey(), li = (n) => F.dblock(d(n), t).querySelector("i");
+    const h = document.querySelector("#screen-social .sc-h");
+    return { lost: KN.socialSeed.cards.map((c) => c.id).filter((id) => !ids.includes(id.split(".").pop())), kinds: [F.kind({ giftId: "g" }), F.kind("annual.nengajo"), F.kind("x.y")].join(),
+      cols: ps.map((p) => F.colorOf("lh1", ps, hs, p)).join(), house: F.colorOf("lh1", ps, hs, hs[0]), ini: [F.initialOf({ displayName: "佐藤 誠" }), F.initialOf({ name: "高橋家" })].join(),
+      near: [F.near(d(14), t), F.near(d(15), t), F.near(d(-3), t)].join(), left: [li(0).className, li(1).className, li(3).className].join("|"),
+      h: h && getComputedStyle(h).fontSize, prep: document.querySelectorAll('#screen-social .sc-pill[data-t="prep"]').length };
+  });
+  t.check("S1：シードのカードが全部種類の表にある・贈り物は gift・知らない id は misc", !s1.lost.length && s1.kinds === "gift,letter,misc", JSON.stringify(s1));
+  t.check("S1：わが家は一人ずつの色（自分朱・配偶者藤・子は生まれた順）・家は朱・頭文字は後ろの語の頭",
+    s1.cols === "primary,fuji,yamabuki,take" && s1.house === "primary" && s1.ini === "誠,高", JSON.stringify(s1));
+  t.check("S1：朱は14日以内か過ぎた期限だけ・「あと◯日」は今日明日だけ朱・見出し19px・藍の丸薬なし",
+    s1.near === "due,none,due" && s1.left === "is-near|is-near|" && s1.h === "19px" && s1.prep === 0, JSON.stringify(s1));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();

@@ -231,14 +231,14 @@
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
   /** 相手の顔（人か家）か絵。 */
   const leadOf = (s, fo) => { const x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
-    return x ? F().face(x, 40, fo) : node(html`<span class="sc-ico">${icon(s.giftId ? "gift" : "calendar")}</span>`); };
+    return x ? F().face(x, 40, fo) : F().ped(F().kind(s)); };
 
   /** 準備・確認：顔か絵・題・相手、右に期限の丸薬。上から「今日に出す件数」、残りは畳む。無ければ出さない。 */
   function prepPart(H) {
     if (!H.acts.length) return null;
     const sec = partOf("sc-prep", "そろそろ準備"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
     const rowOf = (s) => { const d = s.giftId ? s.dueDate : s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
-      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: F().pill(...(st || [d ? `${md(d)}まで` : "準備中", "due"])),
+      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: F().pill(...(st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)])),
         go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
       actOn(li, s);
       return li; };
@@ -355,18 +355,19 @@
   }
 
   /** 状態の丸薬 [字, 色]（責めない言い方）。無ければ null。 */
-  function stOf(s, done, today) {
+  /* 朱は要ることだけ（REDESIGN-2 2節の2）：期限14日以内・過ぎた・予約まだ。「準備中」は紙だけ（all）。 */
+  function stOf(s, done, today, all) {
     const lead = s.startDate < s.date, open = !s.hidden && s.startDate <= today;
     if (done) return [lead ? "準備完了" : "済", "done"];
-    if (s.giftId) return [`${s.title} ${md(s.dueDate || s.date)}まで`, "due"];
-    if (R().isCare(s.cardId)) return s.booked ? [s.bookedOn ? `予約 ${md(s.bookedOn)}` : "予約済", "prep"] : open ? ["予約まだ", "due"] : null;
-    if (lead && !open) return [`準備 ${md(s.hidden && s.snoozeUntil || s.startDate)}〜`, "prep"];
-    return open && lead ? ["準備中", "prep"] : null;
+    if (s.giftId) return [`${s.title} ${md(s.dueDate || s.date)}まで`, F().near(s.dueDate || s.date, today)];
+    if (R().isCare(s.cardId)) return s.booked ? [s.bookedOn ? `予約 ${md(s.bookedOn)}` : "予約済", "none"] : open ? ["予約まだ", "due"] : null;
+    if (lead && !open) return [`準備 ${md(s.hidden && s.snoozeUntil || s.startDate)}〜`, "none"];
+    return open && lead && all ? ["準備中", "none"] : null;
   }
 
   /** 予定の紙：日付の塊・題・状態 → 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
   function suggSheet(s, host) {
-    const today = KN.util.todayKey(), date = s.date || s.dueDate, st = stOf(s, s.status === "done", today);
+    const today = KN.util.todayKey(), date = s.date || s.dueDate, st = stOf(s, s.status === "done", today, true);
     const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h"><span class="sc-plan-t">${sayOf(s).text}</span></div></div>`), head = body.firstChild;
     if (date) head.prepend(F().dblock(date, today));
     if (st) head.append(F().pill(...st));
@@ -804,7 +805,7 @@
     const part = (title, list) => { list = take(list).sort(byFamily); if (list.length) out.push(plainPart(title, rowsOf(list.map((p) => personRow(p, ctx))))); };
     groupsOf(ctx.P).forEach(([g]) => part(g, ctx.P.filter((p) => (p.groups || []).includes(g))));
     part("友人・知人", ctx.P);
-    if (me) out.push(rowsOf([F().row({ lead: node(html`<span class="sc-ico">${icon("tree-structure")}</span>`), title: "関係図", go: () => openTree() })], 1));
+    if (me) out.push(rowsOf([F().row({ lead: F().ped("misc", 40, "tree-structure"), title: "関係図", go: () => openTree() })], 1));
     return out;
   }
 
@@ -1021,7 +1022,7 @@
       G.length && ["贈り物の記録", "gift", `${G.length}件`, ledger], ["年賀状など", "envelope-simple", greet ? greet.value || greet.key : "", () => toFace("greet")],
       ["ホームルール", "flag", cs.length ? say(cs[0]) + (cs.length > 1 ? ` ほか${cs.length - 1}` : "") : "", () => houseSheet(h.id)],
       (h.memo || h.hostingNote) && ["メモ", "notes", h.memo || h.hostingNote, () => houseSheet(h.id)]].filter(Boolean);
-    w.append(rowsOf(rows.map(([title, ico, end, go]) => F().row({ lead: node(html`<span class="sc-ico">${icon(ico)}</span>`), title, end: end || undefined, go })), 1));
+    w.append(rowsOf(rows.map(([title, ico, end, go]) => F().row({ lead: F().ped("misc", 40, ico), title, end: end || undefined, go })), 1));
     const more = HOUSE_MORE.filter(([k]) => ["address", "religion", "temple"].includes(k) && h[k]);
     if (more.length) w.append(node(html`<details class="set-more sc-more sc-pad"><summary>住所・宗派</summary><dl class="sc-dl">${more.map(([k, l]) => html`<dt>${l}</dt><dd>${h[k]}</dd>`)}</dl></details>`));
     return w;
@@ -1305,16 +1306,16 @@
   /** 贈答の状態の丸薬：もらったのお礼・お返し（期限つき）。済んだもの・ほかの向きは null。 */
   function giftPill(g) {
     const st = KN.social.stageOf(g), d = KN.social.dueOf(g), at = d ? ` ${md(d)}まで` : "";
-    if (st === "thanks") return [at ? "お礼" + at : "お礼まだ", "due"];
-    if (st === "arranged") return ["手配済", "prep"];
-    return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返し検討", "prep"] : null;
+    if (st === "thanks") return [at ? "お礼" + at : "お礼まだ", d ? F().near(d, KN.util.todayKey()) : "due"];
+    if (st === "arranged") return ["手配済", "none"];
+    return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返し検討", "none"] : null;
   }
   /** 贈答の一行：相手の顔・品・相手と（all なら向き）行事と日・右に金額と状態。押すと紙。step なら右へ払うと次の段（元に戻す可）。 */
   function giftRow(g, all, step, fo = { people: L().list("people"), houses: L().list("households") }) {
     const V = KN.social, ps = fo.people.filter((p) => (g.personIds || []).includes(p.id)), h = fo.houses.find((x) => x.id === g.householdId), x = ps[0] || h, st = giftPill(g);
     const end = node(html`<span class="sc-end sc-gift-end">${yen(g.amount)}</span>`);
     if (st) end.append(F().pill(...st));
-    const li = F().row({ lead: x ? F().face(x, 40, fo) : node(html`<span class="sc-ico">${icon("gift")}</span>`), title: g.item || g.occasion,
+    const li = F().row({ lead: x ? F().face(x, 40, fo) : F().ped("gift"), title: g.item || g.occasion,
       sub: [ps.map((p) => p.displayName).join("・") || (h && h.name), all && dirLabel(g.direction), g.item && g.occasion, g.date && md(g.date)].filter(Boolean).join("・"),
       end: st || yen(g.amount) ? end : null, go: () => giftSheet(g.id), cls: "sc-gift", attrs: { id: g.id } });
     if (step && L().settings().swipeAct !== false) swipe(li, (k) => { const nx = k === "done" && V.nextStep(g); if (!nx) return;

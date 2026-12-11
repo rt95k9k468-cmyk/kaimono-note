@@ -7141,8 +7141,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-stack { flex: none; display: flex; }
 #screen-social .sc-stack .sc-face + .sc-face { margin-inline-start: -14px; box-shadow: 0 0 0 2px var(--c-surface); }
 #screen-social .is-house .sc-pill { max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
-#screen-social .sc-ico { flex: none; display: grid; place-items: center; width: 40px; color: var(--c-text-2); }
-#screen-social .sc-ico svg { width: var(--ico); height: var(--ico); }
+/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。 */
+:is(#screen-social, .sc-plan) .sc-ped { --k: var(--c-text-2); --p: 40px; flex: none; display: grid; place-items: center; inline-size: var(--p); block-size: var(--p);
+  border-radius: var(--r-md); background: color-mix(in srgb, var(--k) 17%, var(--c-surface)); color: var(--k); }
+:is(#screen-social, .sc-plan) .sc-ped svg { width: 55%; height: 55%; }
+:is(#screen-social, .sc-plan) .sc-ped[data-size="34"] { --p: 34px; } :is(#screen-social, .sc-plan) .sc-ped[data-size="60"] { --p: 60px; border-radius: var(--r-lg); }
+:is(#screen-social, .sc-plan) .sc-ped[data-k="gift"] { --k: var(--c-yamabuki); } :is(#screen-social, .sc-plan) .sc-ped[data-k="letter"] { --k: var(--c-ai); }
+:is(#screen-social, .sc-plan) .sc-ped[data-k="kid"] { --k: var(--c-take); } :is(#screen-social, .sc-plan) .sc-ped[data-k="meet"] { --k: var(--c-fuji); }
+:is(#screen-social, .sc-plan) .sc-ped[data-k="cele"] { --k: var(--c-kaki); }
 /* 人・家の頁：頭（大きな顔か家の写真・名前・丸薬）→ 三つの札 → 顔の列 → ＋の小札。 */
 #screen-social .sc-hero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); margin: var(--sp-2) var(--sp-4) 0; text-align: center; }
 #screen-social .sc-hero-photo { padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; }
@@ -7181,12 +7187,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-tile:active { scale: var(--press-dot); }
 #screen-social :is(.sc-inbox, .sc-part, .sc-pad) { margin: var(--sp-6) var(--sp-4) 0; }
 #screen-social :is(.sc-inbox, .sc-part, .sc-pad):first-child { margin-top: var(--sp-4); }
-/* 見出しは中身より一段静かに。 */
-#screen-social .sc-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding-inline-start: var(--sp-1); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text-2); }
+/* 見出しはほかの席と同じ明朝 19px・墨（REDESIGN-2 2節の5）。 */
+#screen-social .sc-h { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); padding-inline-start: var(--sp-1); font: var(--fw-bold) var(--fs-xl)/1.3 var(--font-display); color: var(--c-text); }
 #screen-social .sc-h .sc-n { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-3); }
 /* 「すべて見る ›」：44px は上下へはみ出させる。 */
 #screen-social .sc-h-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -12px 0 -12px auto; padding: 0 0 0 var(--sp-3);
-  border: 0; background: none; color: var(--c-text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-regular); cursor: pointer; }
+  border: 0; background: none; color: var(--c-text-2); font: var(--fw-regular) var(--fs-sub) var(--font); cursor: pointer; }
 #screen-social .sc-h-link svg { width: var(--ico-sm); height: var(--ico-sm); }
 /* 行（REDESIGN 5節）：題 16px 太・副 13px、背 60px 以上。 */
 :is(#screen-social, .sc-plan) .sc-row-main { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 1px; padding-block: var(--sp-2); }
@@ -7205,16 +7211,15 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-soon-who { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sub); }
 #screen-social .sc-soon-say { overflow: hidden; color: var(--c-text-2); font-size: var(--fs-sub); white-space: nowrap; text-overflow: ellipsis; }
 #screen-social .sc-more > .sc-rows { margin-top: var(--sp-2); }
-/* 状態の丸薬：期限＝朱・準備＝藍・済＝若竹・未確認＝灰。 */
+/* 状態の丸薬：朱は要ることだけ（期限14日以内・過ぎた・予約まだ）、ほかは灰（REDESIGN-2 2節の2）。 */
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-2); border-radius: var(--r-full); white-space: nowrap;
   background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 :is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { background: var(--c-primary-soft); color: var(--c-primary-ink); }
-:is(#screen-social, .sc-plan) .sc-pill[data-t="prep"] { background: var(--c-ai-soft); color: var(--c-ai); }
-:is(#screen-social, .sc-plan) .sc-pill[data-t="done"] { background: var(--c-take-soft); color: var(--c-take); }
 /* 日付の塊 */
 :is(#screen-social, .sc-plan) .sc-dblock { flex: none; width: 3.4em; display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: var(--fs-sm); color: var(--c-text-2); white-space: nowrap; }
 :is(#screen-social, .sc-plan) .sc-dblock b { font: var(--fw-bold) 26px/1.05 var(--font-num); color: var(--c-text); font-variant-numeric: tabular-nums; }
-:is(#screen-social, .sc-plan) .sc-dblock i { font-style: normal; color: var(--c-primary-ink); }
+:is(#screen-social, .sc-plan) .sc-dblock i { font-style: normal; color: var(--c-text); }
+:is(#screen-social, .sc-plan) .sc-dblock i.is-near { color: var(--c-primary-ink); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 :is(#screen-social, .sc-plan) .sc-rows { list-style: none; margin: 0; padding: 0 0 0 var(--sp-4); }
 :is(#screen-social, .sc-plan) .sc-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-bottom: 1px solid var(--c-border);; touch-action: pan-y; }
