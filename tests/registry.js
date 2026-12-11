@@ -127,7 +127,7 @@ const CAP = { js: 3745000, css: 580000, tests: 245, docs: 900000, claude: 3450, 
 const MONTHLY = { js: 200000, docs: 100000 };
 const JST = new Date(Date.now() + 9 * 3600e3);
 const MONTH = (JST.getUTCFullYear() - 2026) * 12 + JST.getUTCMonth() - 10;  // 2026年11月が0、2027年2月が3
-for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.min(MONTH, 3));
+for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.min(MONTH + (k === "js" ? 1 : 0), 3));  // JS は2027年1月ぶんを12月に前倒し（利用者が決めた。最終の上限は同じ）
 {
   const SKIP = new Set([".git", "node_modules", "dist", "tools/season-src", "tools/vendor"]);
   const all = [];
