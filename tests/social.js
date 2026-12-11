@@ -2333,9 +2333,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
       const t0 = performance.now(); KN.screens.social.toFace(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[f] = performance.now() - t0;
     }
     const t1 = performance.now(); KN.socialIo.icsText(KN.screens.social.ruleCtx(), today); out.ics = performance.now() - t1;
-    return Math.round(Math.max(...Object.values(out)));
+    for (const k in out) out[k] = Math.round(out[k]);
+    return out;
   });
-  t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", perf < 1500, `${perf}ms`);
+  t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", Math.max(...Object.values(perf)) < 1500, JSON.stringify(perf));
 
   /* ---------- 行を払う（右＝済・左＝あとで。設定 swipeAct でオフ。縦・左端・短い払いは何もしない） ---------- */
   await page.evaluate(() => {
