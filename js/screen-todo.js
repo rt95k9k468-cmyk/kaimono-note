@@ -5677,6 +5677,12 @@
     paintNowAll();
     if (KN.dayRoad && e && (e.type === "visibilitychange" || e.persisted)) KN.dayRoad.walk(root);
   }
+  /* アプリを離れたら道は畳む（開いたまま残ると、戻ったとき廃止したはずのうねる道が出る）。 */
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "hidden" || !roadOpen) return;
+    roadOpen = false;
+    try { sessionStorage.removeItem("kn-todo-road"); } catch (_) {}
+  });
   document.addEventListener("visibilitychange", wakeNow);
   window.addEventListener("pageshow", wakeNow);
 
