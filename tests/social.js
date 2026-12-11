@@ -1800,23 +1800,23 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const hv7 = await page.evaluate(() => ({
     holds: KN.store.social.list("holds").map((x) => `${x.text}@${x.resurfaceOn}${x.personId ? "+人" : ""}`).sort().join(),
-    due: [...document.querySelectorAll("#screen-social .sc-prep .sc-hold")].map((r) => r.textContent.replace(/\s+/g, "") + (r.querySelector(".check") ? "+丸" : "")).join(),
+    due: [...document.querySelectorAll("#screen-social .sc-prep .sc-hold:has(> .check)")].map((r) => r.textContent.replace(/\s+/g, "") + (r.querySelector(".check") ? "+丸" : "")).join(),
     wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "",
     inbox: KN.store.social.list("inbox").some((x) => x.text === "保留：日の無い保留") }));
   t.check("＋「保留」：日があれば保留（相手がいれば結ぶ）、無ければ受信箱。今日の分はホームの「すること」に済ませる丸と、先の分は畳み",
     hv7.holds === `今日戻る保留@${KN_add(tie.today, 0)},架空の友人 古希のお祝いを考える@2030-01-15+人` && /^今日戻る保留.*\+丸$/.test(hv7.due) && /1件/.test(hv7.wait) && hv7.inbox
     && /2030/.test(sayH) && /メモに入れました/.test(sayH2), JSON.stringify({ hv7, sayH, sayH2 }));
   {
-    const b = await page.locator("#screen-social .sc-prep .sc-hold").first().boundingBox(), sx = b.x + b.width / 2, sy = b.y + b.height / 2;
+    const b = await page.locator("#screen-social .sc-prep .sc-hold:has(> .check)").first().boundingBox(), sx = b.x + b.width / 2, sy = b.y + b.height / 2;
     await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx - 70, sy, { steps: 4 }); await page.mouse.move(sx - 140, sy, { steps: 4 }); await page.mouse.up();
   }
   await page.waitForTimeout(400);
   const hl7 = await page.evaluate(() => ({ on: KN.store.social.list("holds").find((x) => x.text === "今日戻る保留").resurfaceOn,
-    due: document.querySelectorAll("#screen-social .sc-prep .sc-hold").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
+    due: document.querySelectorAll("#screen-social .sc-prep .sc-hold:has(> .check)").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
   t.check("保留を左へ払うと「あとで」：1週間あとへ（すること から外れ、待つへ）", hl7.on === KN_add(tie.today, 7) && hl7.due === 0 && /2件/.test(hl7.wait), JSON.stringify(hl7));
   await page.evaluate(() => KN.store.social.add("holds", { text: "丸で済ませる保留", resurfaceOn: KN.util.todayKey() }));
   await page.waitForTimeout(400);
-  await page.click("#screen-social .sc-prep .sc-hold .check");
+  await page.click('#screen-social .sc-prep .sc-hold:has-text("丸で済ませる保留") .check');
   await page.waitForTimeout(900);
   const hd7 = await page.evaluate(() => ({ live: KN.store.social.list("holds").some((x) => x.text === "丸で済ませる保留" && !x.deletedAt), toast: (document.querySelector(".toast") || {}).textContent || "" }));
   t.check("保留の済ませる丸：押すと済（元に戻すの知らせ）", !hd7.live && /済にしました/.test(hd7.toast), JSON.stringify(hd7));
