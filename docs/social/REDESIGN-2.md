@@ -124,7 +124,7 @@
 | S1（済） | 土台：見出し・色の台・種類の表・一人ずつの色と名の頭文字・朱の決め（丸薬・あと◯日）・行の文法の CSS | social-face.js・screens.css の social の節 | 重い・高 |
 | S2（済） | 日ごとの塊：予定の一覧・カレンダー（名札の色・下の一覧）・人の頁・ホームのもうすぐ | screen-social.js | 重い・中 |
 | S3（済） | ホーム：すること（保留を入れる・済ませる丸）・気にかける人・段の名 | screen-social.js・social-ties.js（`holdPart`） | 重い・中 |
-| S4 | 贈り物：道具の列・お礼お返しの丸・向きの字・家の名・行事の日・日付未定・絞り込みの場所 | screen-social.js | 重い・中 |
+| S4（済） | 贈り物：道具の列・お礼お返しの丸・向きの字・家の名・行事の日・日付未定・絞り込みの場所 | screen-social.js | 重い・中 |
 | S5 | その他の目次・「…」の丸・道具の列の移し替え（決まれば）・予定の紙の頭と帯・家の頁の頭 | screen-social.js・social-kids.js（`careBlock`） | 重い・中 |
 | S6 | 仕上げ：広い幅・暗い面・モダン・特大の字・案内（tour.js）・screen.md と data.md の書き換え・いま｜あと の撮り比べ・iphone-check に一行 | screens.css・tour.js・docs | 軽い・高 |
 
