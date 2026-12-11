@@ -1,48 +1,23 @@
 /* =========================================================
    くらしノート — 買うものの絵を、単色シルエットで置いてみる（試作）
 
-   これは**判断のための32枚**のうち、食材以外の19枚を置く場所です。
-   買うもの・価格・ダイエットの708枚を単色に寄せるかどうかを、数字ではなく
-   「実際の買い物リストとして読めるか」で決めるために作りました。
+   判断のための32枚のうち、食材以外の19枚（単色に寄せるか、買い物リストとして読めるかで決める試作）。
 
    **どこからも呼んでいません。** 比べる絵を撮るときだけ差し替えます。
    採ると決まってから、`screen-list.js` の productArt に通します。
 
-   選びかた（`ICON-PHOSPHOR.md` の「まず**セットを探す**」と同じ）
-   ------------------------------------------------------------
-   Iconify の npm パッケージ（`@iconify-json/*`）の「面」の絵を索引にして、
-   英語の言葉で引き、**候補を並べて目で見て**選び、最後に**測って**確かめる（25px の形の距離と、
-   崩れにくさ core）。
-
-   ・`api.iconify.design` は proxy が 403 ですが、**npm パッケージ版は通ります**。
-     jsdelivr・unpkg・codeload も 403。`raw.githubusercontent.com` は通ります。
-   ・licence は MIT / Apache 2.0 のみ。CC-BY のセット（Solar・Font Awesome Free）は
-     帰属表示の欄が要るので採りません。
-
-   **犬と猫は「顔」を採る。** 全身の座り姿のほうが core は高いが、
-   犬と猫の距離は顔のほうが離れる——垂れ耳と立ち耳は輪郭そのものの違いで、
-   四つ足の座り姿はどちらも「丸い塊＋尻尾」になる（目では逆に見える）。
+   選びかた：Iconify の npm パッケージ（`@iconify-json/*`）の「面」の絵から、目で見て選び、測って確かめる。
+   licence は MIT / Apache 2.0 のみ（CC-BY は採らない）。犬と猫は輪郭の違いが出る「顔」を採る。
 
    器（viewBox）は `-8 -8 272 272`、長辺216・中心128,128。
-   `icons-todo.js` / `icons-food.js` と同じ器です——並べたときに大きさが揃うように。
+   `icons-todo.js` / `icons-food.js` と同じ器（大きさを揃えるため）。
    **倍率と移動量はスクリプトが実測して出したものです。手でいじらないこと。**
 
-   借りたセット（MIT / Apache 2.0 / CC0 / Remix Icon License）
-   -----------------------------------
-   ・Boxicons Solid（MIT）
-   ・Material Symbols (rounded fill)（Apache 2.0）
-   ・MingCute Fill（Apache 2.0）
-   ・Phosphor Fill（MIT）
-   ・Pinhead Map Icons（CC0）
-   ・Remix Icon Fill（Remix Icon License v1.0。
-     アプリの部品としてだけ使う——単体で配らない・印やロゴにしない。docs/materials.md 3-1）
-   ・Tabler Filled（MIT）
-   ・IconOven（MIT・© 2026 Appic Marketing LLC）— 線の絵を面に直して3枚
+   借りたセット：Boxicons・Material Symbols・MingCute・Phosphor・Tabler（MIT / Apache 2.0）、Pinhead Map（CC0）、
+   IconOven（MIT・© 2026 Appic Marketing LLC。線の絵を面に直して3枚）、Remix Icon Fill（Remix Icon License v1.0。
+   部品としてだけ使う・単体で配らない・印やロゴにしない。docs/materials.md 3-1）。
 
-   まな板・ティッシュ・らっぷは、面のセットに無かった（まな板は包丁だけ、
-   ラップは筒＝といれっとぺーぱーと同じ輪郭、Pinhead の `tissue` は体の組織）。
-   線のセット IconOven の絵を面に直した
-   （docs/materials.md 3-1）。洗濯洗剤・ごみ袋・歯ぶらしは Pinhead（CC0）。
+   まな板・ティッシュ・らっぷは面のセットに無く、IconOven の線の絵を面に直した（docs/materials.md 3-1）。洗濯洗剤・ごみ袋・歯ぶらしは Pinhead（CC0）。
 
    `icons-food.js` と同じ文法（256の升目・絵は24〜232・面だけ・細部は evenodd で
    抜く・いちばん細いところで16以上）。形の部品も同じところから借ります
