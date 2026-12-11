@@ -1131,6 +1131,7 @@
           <input class="input js-alias" value="${(d.aliases || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">グループ</span>
           <input class="input js-groups" value="${(d.groups || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
+        <div class="js-gpick" hidden></div>
         <details class="set-more sc-more js-taste">
           <summary>好みとほしい物</summary>
           <label class="field"><span class="field-label">好き</span>
@@ -1148,6 +1149,21 @@
       </div>
     `);
     const $ = (s) => body.querySelector(s);
+    /* 今あるグループを札で（押すと欄に足す・外す）。打ち直しの字の揺れで見出しが分かれないように。 */
+    const gIn = $(".js-groups"), gPick = $(".js-gpick"), gAll = groupsOf(P).map(([g]) => g);
+    const paintG = () => { const on = new Set(words(gIn.value)); gPick.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(on.has(c.dataset.id)))); };
+    if (gAll.length) {
+      const row = node(html`<div class="chip-row"></div>`);
+      for (const g of gAll) row.append(node(html`<button type="button" class="chip" data-id="${g}" aria-pressed="false">${g}</button>`));
+      row.addEventListener("click", (e) => {
+        const c = e.target.closest(".chip"); if (!c) return;
+        const l = words(gIn.value), i = l.indexOf(c.dataset.id);
+        if (i < 0) l.push(c.dataset.id); else l.splice(i, 1);
+        gIn.value = l.join("、"); gIn.dispatchEvent(new Event("input", { bubbles: true })); KN.motion.fire("select");
+      });
+      gPick.append(row); gPick.hidden = false;
+      gIn.addEventListener("input", paintG); paintG();
+    }
     const ties = KN.socialTies.tiesFields(d);
     $(".js-taste").after(ties.el);
     $(".js-taste").open = !!(d.likes || []).length || !!(d.dislikes || []).length || !!(d.considerations || []).length || !!openWishes(d).length;

@@ -421,6 +421,22 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const homeLink = await page.evaluate(() => document.querySelector("#screen-social .sc-home-fam .sc-h .js-home")?.textContent.trim());
   t.check("わが家：写真のカード（顔120・名前・続柄と年齢。「0歳児」の字は出さない）、頭に「家のページ」",
     famTiles.length === 2 && /^試験の自分\/自分・\d+歳:120$/.test(famTiles[0]) && /^試験の子\/娘・(\d+歳)?\d+か月:120$/.test(famTiles[1]) && homeLink === "家のページ", JSON.stringify({ famTiles, homeLink }));
+  /* 人の紙：今あるグループが札で出て、押すと欄に足す・外す（打ち直さない）。 */
+  await page.evaluate(() => KN.screens.social.personSheet());
+  await page.waitForTimeout(400);
+  await page.fill(".sheet .js-name", "試験の新人");
+  const gChips = await page.$$eval(".sheet .js-gpick .chip", (es) => es.map((e) => e.textContent.trim()));
+  await page.click('.sheet .js-gpick .chip[data-id="恩師"]');
+  await page.click('.sheet .js-gpick .chip[data-id="園"]');
+  const gv1 = await page.inputValue(".sheet .js-groups");
+  await page.click('.sheet .js-gpick .chip[data-id="恩師"]');
+  const gv2 = await page.inputValue(".sheet .js-groups"), gOn = await page.$$eval('.sheet .js-gpick .chip[aria-pressed="true"]', (es) => es.map((e) => e.dataset.id).join());
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(400);
+  const gSaved = await page.evaluate(() => { const L = KN.store.social, p = L.list("people").find((x) => x.displayName === "試験の新人"); L.remove("people", p.id); return (p.groups || []).join(); });
+  t.check("人の紙：今あるグループが札（多い順）、押すと欄に足す・外す、保存される",
+    gChips.join() === "園,恩師" && gv1 === "恩師、園" && gv2 === "園" && gOn === "園" && gSaved === "園", JSON.stringify({ gChips, gv1, gv2, gOn, gSaved }));
+  await page.waitForTimeout(300);
   /* 関係図（REDESIGN 4節・段5）：中心から上へ二代・下へ一代、きょうだいは畳む、押すと中心へ、中心をもう一度で人の頁。 */
   await page.evaluate(() => { const L = KN.store.social, P = L.list("people"), m = P.find((p) => p.displayName === "試験の母");
     L.add("people", { displayName: "試験の兄", sex: "male", birthDate: "1985-01-01", relations: [{ toPersonId: m.id, kind: "parent" }] });
