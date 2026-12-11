@@ -19,13 +19,14 @@
     ...[["anniv", "記念日", "heart"], ["info", "連絡先と置き場所", "lock"],
       ["review", "週のふり返り", "checklist"], ["agenda", "相談したいこと", "thought"],
       ["greet", "年賀状など", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "map-pin"], ["staple", "毎年のこと", "repeat"],
-      ["know", "マナー・相場", "book", "マナー・相場はありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
+      ["know", "マナー・相場", "book", "マナー・相場はありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: { events: "people", anniv: "people", chart: "people", greet: "cal", trip: "cal", staple: "cal" }[id] || "more" })),
     /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
     ...[["kids", "子ども", "sprout", "子どもの記録はありません", "people"], ["tree", "関係図", "tree-structure", "関係図はありません", "people"],
       ["check", "贈る前の確認", "list", "", "gifts"], ["rates", "わが家の相場", "numbers", "", "gifts"], ["expense", "交際費", "trend", "", "gifts"]].map(([id, label, ico, empty, up]) => ({ id, label, ico, empty: empty || undefined, up })),
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" }, { id: "house", label: "家", up: "people", empty: "見つかりませんでした" },
   ];
-  const MORE = [["家族の記録", "events anniv chart"], ["毎年の行事", "greet trip staple"], ["夫婦で", "review agenda info"], ["調べる・道具", "know ai tour out"]];
+  /* その他は 夫婦で と 調べる・道具（色の台は 若竹・山吹）。家族の記録は家族・人、毎年の行事は予定の道具の列へ（REDESIGN-2 10節の1）。 */
+  const MORE = [["夫婦で", "review agenda info", "kid"], ["調べる・道具", "know ai tour out", "gift"]];
   const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
@@ -46,7 +47,7 @@
     root.append(node(html`
       <div class="stack">
         <nav class="sc-nav js-nav" aria-label="social の頁">
-          ${TABS.map(([id, ico]) => html`<button type="button" class="sc-tab" data-id="${id}">${icon(ico)}<span>${faceOf(id).label}</span></button>`)}
+          <div class="sc-tabs">${TABS.map(([id, ico]) => html`<button type="button" class="sc-tab" data-id="${id}">${icon(ico)}<span>${faceOf(id).label}</span></button>`)}</div>
           <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
         </nav>
         <div class="js-body"></div>
@@ -83,18 +84,22 @@
   }
   const tilesOf = (ids, n = {}) => ids.split(" ").map(faceOf).map((f) => [f.id, f.label, f.ico, n[f.id]]);
 
-  /** その他：まれに使う頁の目次（見出しごとの2列の札。件数は相談箱と定番だけ）。 */
+  /** その他：見出しごとの一枚の目次（色の台・名前・件数・›）。 */
   function morePart() {
-    const n = { agenda: L().list("agenda").length, staple: KN.socialTies.stapleCount() }, w = node(html`<div class="sc-others"></div>`);
-    const extra = { tour: ["tour", "使い方", "route"], out: ["out", "書き出し", "download"] };
+    const n = { agenda: L().list("agenda").length }, w = node(html`<div class="sc-others"></div>`);
+    const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"] };
     const go = (id) => (id === "tour" ? tour() : id === "out" ? outSheet() : toFace(id));
-    for (const [h, ids] of MORE) {
-      const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${h}</span></h2></section>`);
-      sec.append(tiles(ids.split(" ").map((id) => extra[id] || tilesOf(id, n)[0]), go));
+    for (const [h, ids, k] of MORE) {
+      const sec = partOf("", h);
+      sec.append(rowsOf(ids.split(" ").map((id) => { const [l, ico] = extra[id] || [faceOf(id).label, faceOf(id).ico];
+        return F().row({ lead: F().ped(k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
+          end: n[id] ? node(html`<span class="sc-chev"><span class="sc-n">${String(n[id])}</span>${icon("chevron")}</span>`) : undefined }); }), 1));
       w.append(sec);
     }
     return w;
   }
+  /** 道具の列（沈んだ面・絵の下に字・等幅）。家族・人・予定・贈り物の頭。 */
+  const toolsOf = (items, go = toFace) => { const t = tiles(items, go); t.classList.add("is-tools", "sc-pad"); return t; };
   /** 書き出し（設定の social と同じ三つ。js/settings-social.js）。 */
   function outSheet() {
     const body = node(html`<div class="sc-form"></div>`);
@@ -347,12 +352,13 @@
     return open && lead && all ? ["準備中", "none"] : null;
   }
 
-  /** 予定の紙：日付の塊・題・状態 → 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
+  /** 予定の紙：頭（種類の色の地・台・日と状態の一行・題）→ 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
   function suggSheet(s, host) {
     const today = KN.util.todayKey(), date = s.date || s.dueDate, st = stOf(s, s.status === "done", today, true);
-    const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h"><span class="sc-plan-t">${sayOf(s).text}</span></div></div>`), head = body.firstChild;
-    if (date) head.prepend(F().dblock(date, today));
-    if (st) head.append(F().pill(...st));
+    const n = date ? Math.round((Date.parse(date) - Date.parse(today)) / 864e5) : null, w = date && new Date(date + "T00:00:00Z");
+    const line = [w && `${w.getUTCMonth() + 1}月${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
+    const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h" data-k="${F().kind(s)}"><span class="sc-plan-w">${line ? html`<small class="sc-plan-d">${line}</small>` : ""}<span class="sc-plan-t">${sayOf(s).text}</span></span></div></div>`);
+    body.firstChild.prepend(F().ped(F().kind(s), 60));
     let h = null;
     const away = (el) => { el.addEventListener("click", () => { h.close(); KN.app.showScreen("social"); }, true); return el; };
     const P = L().list("people").filter((p) => !p.deletedAt), of = (o) => P.filter((p) => (o === "both" ? ["self", "spouse"] : [o]).some((r) => hasRole(p, r)));
@@ -512,7 +518,7 @@
     const wrap = node(html`<div class="sc-cal" data-mode="${greet ? "greet" : calMode}"></div>`);
     const go = (ym, mode = calMode) => { calYm = ym; calDay = ""; calMode = mode; render(); };
     if (greet) { wrap.append(calNav(`${y}年`, (n) => go(shiftYm(calYm, 12 * n)), () => go(nowYm)), greetPart(ctx, +y)); return wrap; }
-    wrap.append(segOf([["list", "一覧"], ["month", "カレンダー"]], calMode, (id) => { calMode = id; render(); }));
+    wrap.append(segOf([["list", "一覧"], ["month", "カレンダー"]], calMode, (id) => { calMode = id; render(); }), toolsOf(tilesOf("greet trip staple", { staple: KN.socialTies.stapleCount() })));
     picks = [];
     const rowsAt = (marks, ok) => [...marks].flatMap(([d, xs]) => xs.filter((x) => ok(x, d)).map((x) => (picks.push(x.s), [d, planRow({ ...x, date: d }, now, fo)])));
     if (calMode === "list") {
@@ -526,7 +532,7 @@
         sec.append(F().days(rows, now));
         wrap.append(sec);
       }
-      if (wrap.childElementCount < 2) wrap.append(emptyOf(faceOf("cal")));
+      if (wrap.childElementCount < 3) wrap.append(emptyOf(faceOf("cal")));
       return wrap;
     }
     wrap.append(calNav(ymText(calYm), (n) => go(shiftYm(calYm, n)), () => go(nowYm)));
@@ -789,7 +795,6 @@
     const part = (title, list) => { list = take(list).sort(byFamily); if (list.length) out.push(plainPart(title, rowsOf(list.map((p) => personRow(p, ctx))))); };
     groupsOf(ctx.P).forEach(([g]) => part(g, ctx.P.filter((p) => (p.groups || []).includes(g))));
     part("友人・知人", ctx.P);
-    if (me) out.push(rowsOf([F().row({ lead: F().ped("misc", 40, "tree-structure"), title: "関係図", go: () => openTree() })], 1));
     return out;
   }
 
@@ -888,7 +893,8 @@
       </div>
     `);
     const list = wrap.querySelector(".js-list");
-    const paint = () => list.replaceChildren(...(query.trim() ? foundParts(ctx) : [familyPart(ctx), ...othersParts(ctx)]));
+    const tools = () => toolsOf([...(ctx.G.self ? [["tree", "関係図", "tree-structure"]] : []), ...tilesOf("chart events anniv")], (id) => (id === "tree" ? openTree() : toFace(id)));
+    const paint = () => list.replaceChildren(...(query.trim() ? foundParts(ctx) : [tools(), familyPart(ctx), ...othersParts(ctx)]));
     wrap.querySelector(".js-find").addEventListener("input", (e) => { query = e.target.value; paint(); });
     paint();
     return wrap;
@@ -905,10 +911,11 @@
   const photoOf = (kind, id) => () => KN.socialSetup.pickPhoto().then((b) => KN.socialSetup.putPhoto(kind, id, b));
   /** 頁の頭の段（大きな顔か家の写真・名前・丸薬）。 */
   function hero(x, kind, pills, fo) {
-    const w = node(html`<div class="sc-hero" data-kind="${kind}"><button type="button" class="sc-hero-photo js-photo" aria-label="写真"></button><h2 class="sc-hero-name">${x.displayName || x.name}</h2><div class="sc-hero-pills"></div></div>`);
-    const ph = w.firstChild;
-    ph.append(kind === "people" || (x.photo && x.photo.id) ? F().face(x, 120, fo) : node(html`<span class="sc-face" data-size="120">${icon("camera-plus")}</span>`));
-    ph.addEventListener("click", photoOf(kind, x.id));
+    const bare = kind === "households" && !(x.photo && x.photo.id);
+    const w = node(html`<div class="sc-hero" data-kind="${kind}"><div class="sc-hero-photo ${bare ? "is-bare" : ""}"><button type="button" class="js-photo ${bare ? "sc-hero-cam" : ""}" aria-label="写真">${bare ? icon("camera-plus") : ""}</button></div><h2 class="sc-hero-name">${x.displayName || x.name}</h2><div class="sc-hero-pills"></div></div>`);
+    const ph = w.firstChild, b = ph.firstChild;
+    if (bare) ph.prepend(F().face(x, 120, fo)); else b.append(F().face(x, 120, fo));
+    b.addEventListener("click", photoOf(kind, x.id));
     w.lastChild.append(...pills.filter((q) => q && q[0]).map(([s, tone]) => F().pill(s, tone)));
     return w;
   }
@@ -1311,7 +1318,7 @@
   }
 
   /** 贈り物の頭の道具の列：贈る前・相場・交際費。 */
-  const giftTools = () => { const t = tiles(tilesOf("check rates expense"), toFace); t.classList.add("is-tools", "sc-pad"); return t; };
+  const giftTools = () => toolsOf(tilesOf("check rates expense"));
 
   /** 贈り物：道具の列 → すべて｜もらった｜あげた｜これから（予定とアイデア）→ お礼・お返し（期限の順・済ませる丸と払いで次の段）
       → 月ごとの行（最初の月の見出しの右に「絞り込み」）→ 日付未定。日の無い予定・アイデアは、同じ相手の同じ行事の提案の日の月へ。 */

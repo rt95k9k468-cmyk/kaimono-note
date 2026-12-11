@@ -249,6 +249,11 @@
   const sayDay = (d) => KN.util.formatDay(d);
   const ESCORTS = [{ id: "none", label: "未定" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" }, { id: "both", label: "二人" }];
 
+  /** 選ぶものは帯（REDESIGN 2節）。 */
+  function segIn(host, items, on, pick) {
+    host.replaceChildren(node(html`<div class="seg" role="group">${items.map((x) => html`<button type="button" class="seg-btn" data-id="${x.id}" aria-pressed="${String(x.id === on)}">${x.label}</button>`)}</div>`));
+    host.firstChild.addEventListener("click", (e) => { const b = e.target.closest(".seg-btn"); if (b && b.dataset.id !== on) { KN.motion.fire("select"); pick(b.dataset.id); } });
+  }
   function careBlock(s) {
     if (!KN.socialRules.isCare(s.cardId)) return null;
     const st = { id: s.recId || null, booked: !!s.booked, bookedOn: s.bookedOn || "", escort: s.escort || "" };
@@ -268,14 +273,9 @@
       paint();
     };
     function paint() {
-      KN.ui.chipRow($(".js-booked"), [{ id: "no", label: "まだ" }, { id: "yes", label: "予約した" }], {
-        activeId: st.booked ? "yes" : "no",
-        onPick: (id) => { KN.motion.fire("select"); put(id === "yes" ? { booked: true } : { booked: false, bookedOn: "" }, id === "yes" ? "予約したにしました" : "予約を外しました"); },
-      });
-      KN.ui.chipRow($(".js-escort"), ESCORTS, {
-        activeId: st.escort || "none",
-        onPick: (id) => { KN.motion.fire("select"); put({ escort: id === "none" ? "" : id }, id === "none" ? "付き添いを外しました" : `付き添い：${OWNER[id]}`); },
-      });
+      segIn($(".js-booked"), [{ id: "no", label: "まだ" }, { id: "yes", label: "予約した" }], st.booked ? "yes" : "no",
+        (id) => put(id === "yes" ? { booked: true } : { booked: false, bookedOn: "" }, id === "yes" ? "予約したにしました" : "予約を外しました"));
+      segIn($(".js-escort"), ESCORTS, st.escort || "none", (id) => put({ escort: id === "none" ? "" : id }, id === "none" ? "付き添いを外しました" : `付き添い：${OWNER[id]}`));
       $(".js-on-field").hidden = !st.booked;
       $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : "";
     }
