@@ -1807,7 +1807,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     hv7.holds === `今日戻る保留@${KN_add(tie.today, 0)},架空の友人 古希のお祝いを考える@2030-01-15+人` && /^今日戻る保留.*\+丸$/.test(hv7.due) && /1件/.test(hv7.wait) && hv7.inbox
     && /2030/.test(sayH) && /メモに入れました/.test(sayH2), JSON.stringify({ hv7, sayH, sayH2 }));
   {
-    const b = await page.locator("#screen-social .sc-prep .sc-hold:has(> .check)").first().boundingBox(), sx = b.x + b.width / 2, sy = b.y + b.height / 2;
+    const loc = page.locator("#screen-social .sc-prep .sc-hold:has(> .check)").first();
+    await loc.scrollIntoViewIfNeeded();
+    const b = await loc.boundingBox(), sx = b.x + b.width / 2, sy = b.y + b.height / 2;
     await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx - 70, sy, { steps: 4 }); await page.mouse.move(sx - 140, sy, { steps: 4 }); await page.mouse.up();
   }
   await page.waitForTimeout(400);
