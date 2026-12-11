@@ -8,7 +8,6 @@
   const L = () => KN.store.social;
 
   /* 地域は PLAN.md §4 の Region。知らない値（新しい版が書いた）はそのまま見せ、書き換えない。 */
-  const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
   const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
   const PRIVACY = [
     { id: 1, label: "実名" },
@@ -29,11 +28,6 @@
     return [
       card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.social.family() })),
       card(
-        pickRow({
-          title: "地域", value: s.region || "",
-          onTap: () => choose({ title: "地域", value: s.region, options: REGIONS.map((r) => ({ id: r, label: r })),
-            onPick: (id) => put({ region: id }) }),
-        }),
         pickRow({
           title: "今日に出す件数", value: `${s.todayLimit}件`,
           onTap: () => choose({ title: "今日に出す件数", value: s.todayLimit,

@@ -639,7 +639,7 @@
       case "annualRange": {
         if (!tr.regionTable) return `${specText(tr.start)}〜${specText(tr.end)}`;
         const row = (SEED()[tr.regionTable] || {})[region];
-        return row ? `${specText(row.start)}〜${specText(row.end)}（${region}）` : "";
+        return row ? `${specText(row.start)}〜${specText(row.end)}` : "";
       }
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";

@@ -39,6 +39,7 @@
     };
     if (wd) add({ key: "wedding", label: "結婚記念日" }, wd.slice(5), +wd.slice(0, 4));
     else out.push({ key: "wedding", label: "結婚記念日", date: null, left: Infinity, years: null });
+    for (const a of (ctx.settings && ctx.settings.annivs) || []) add({ key: `custom:${a.id}`, label: a.label, customId: a.id }, a.date.slice(5), +a.date.slice(0, 4));
     for (const r of ["self", "spouse"]) {
       const p = live(ctx.people).find((x) => hasRole(x, r) && !x.deathDate);
       if (!p) continue;
@@ -243,10 +244,38 @@
     f.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     return h;
   }
+  /* 自由な記念日（名前＋年から入れた日）。設定の annivs に持つ。空にして保存すると消える。 */
+  function annivSheet(cid) {
+    const all = L().settings().annivs || [], was = all.find((a) => a.id === cid) || null;
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">名前</span>
+      <input class="input js-name" value="${was ? was.label : ""}" autocomplete="off" enterkeyhint="next"></label>
+      <label class="field"><span class="field-label">日</span>
+      <input class="input js-date" value="${was ? was.date : ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
+    const nm = body.querySelector(".js-name"), f = body.querySelector(".js-date");
+    const foot = node(html`<div class="btn-row">${was ? html`<button class="btn btn-soft js-del">消す</button>` : ""}<button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
+    const h = KN.ui.sheet({ title: "記念日", content: body, footer: foot, guard: true });
+    const put = (list) => L().setSettings({ annivs: list });
+    const submit = () => {
+      const label = nm.value.trim(), day = V().parseDay(f.value.trim(), today());
+      if (!label) { nm.focus(); return; }
+      if (!day || !day.date || !/\d{4}/.test(f.value)) { f.focus(); KN.ui.toast("年から入れてください"); return; }
+      h.close();
+      put(was ? all.map((a) => (a.id === cid ? { ...a, label, date: day.date } : a)) : [...all, { id: `an_${Date.now().toString(36)}`, label, date: day.date }]);
+      KN.motion.fire("save");
+      KN.ui.toast("保存しました", { action: { label: "元に戻す", onClick: () => put(all) } });
+    };
+    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    const del = foot.querySelector(".js-del");
+    if (del) del.addEventListener("click", () => { h.close(); put(all.filter((a) => a.id !== cid)); KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => put(all) } }); });
+    body.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
+    return h;
+  }
   function annivPart() {
     const ctx = ctxOf(), t = today(), w = node(html`<div class="sc-ops-part"></div>`), list = anniversaries(ctx, t);
+    w.append(addBar("記念日", () => annivSheet(null)));
     w.append(listOf(list.map((a) => rowOf(a.key, a.label, [a.years > 0 ? (a.personId ? `${a.years}歳` : `${a.years}年目`) : "", dayText(a.date)].filter(Boolean).join("・"),
-      a.date ? `あと${a.left}日` : "", () => (a.personId ? S().personSheet(a.personId) : weddingSheet())))));
+      a.date ? `あと${a.left}日` : "", () => (a.personId ? S().personSheet(a.personId) : a.customId ? annivSheet(a.customId) : weddingSheet())))));
     const spouse = ctx.people.find((p) => hasRole(p, "spouse") && !p.deletedAt), gifts = coupleGifts(ctx);
     if (spouse) w.append(addBar("夫婦の贈り物", () => S().giftSheet(null, { direction: "given", personIds: [spouse.id] })));
     if (gifts.length) w.append(listOf(gifts.map((g) => rowOf(g.id, g.item || g.occasion,

@@ -16,7 +16,7 @@
     { id: "photo", label: "顔写真", ask: "顔の写真", none: "入れない" },
     { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "この家はない" },
     { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "この家はない" },
-    { id: "region", label: "地域", ask: "地域と見直しの日" },
+    { id: "region", label: "見直し", ask: "見直しの日" },
   ];
   const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
   const WEEK = "日月火水木金土";
@@ -254,17 +254,15 @@
     let wd = s.weeklyReview.weekday;
     const el = node(html`
       <div class="sc-step-form">
-        <label class="field"><span class="field-label">地域</span><select class="select js-r">${KN.social.REGIONS.map((r) => html`<option value="${r}">${r}</option>`)}</select></label>
         <div class="field"><span class="field-label">見直しの日</span><div class="seg js-w" role="group">${[...WEEK].map((w, i) => html`<button type="button" class="seg-btn" data-id="${String(i)}">${w}</button>`)}</div></div>
       </div>
     `);
-    const r = el.querySelector(".js-r"), seg = el.querySelector(".js-w");
-    r.value = s.region;
+    const seg = el.querySelector(".js-w");
     const paint = () => seg.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.id === wd)));
     seg.addEventListener("click", (e) => { const b = e.target.closest(".seg-btn"); if (b) { wd = +b.dataset.id; KN.motion.fire("select"); paint(); } });
     paint();
     function save() {
-      L().setSettings({ region: r.value || s.region, weeklyReview: { weekday: wd } });
+      L().setSettings({ weeklyReview: { weekday: wd } });
       markOf("ok", "region");
       return true;
     }

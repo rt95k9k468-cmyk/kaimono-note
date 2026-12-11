@@ -188,7 +188,6 @@
     for (const h of houses) {
       if (!pickH.has(h.id)) continue;
       const bits = [];
-      if (h.region) bits.push(h.region);
       const cs = live(ctx.customs).filter((c) => c.scope === "household" && c.householdId === h.id && c.key && !/^相場／/.test(c.key));
       if (cs.length) bits.push("ならわし=" + cs.map((c) => `${S(c.key)}：${S(c.value)}`).join("、"));
       if (h.hostingNote) bits.push(S(h.hostingNote));
@@ -223,7 +222,7 @@
       { title: "未完了のやること", lines: tasks, drop: "far" },
     ];
     const build = (trimmed) => {
-      const out = [`【くらしノート ブリーフ】作成：${stamp}`, `目的：${P.label}`, `家族：${fam}`, `地域：${set.region || "（未設定）"}（この地域の慣習で判断）`];
+      const out = [`【くらしノート ブリーフ】作成：${stamp}`, `目的：${P.label}`, `家族：${fam}`];
       const bySec = [secs[1], secs[2], secs[0]];
       for (const s of bySec) {
         const lines = s.lines;

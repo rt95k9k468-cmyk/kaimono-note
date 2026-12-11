@@ -761,7 +761,7 @@
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));
     const lead = node(html`<span class="sc-stack"></span>`);
     lead.append(...(members.length ? members.sort(byFamily).slice(0, 3) : [h]).map((p) => F().face(p, 40, ctx.fo)));
-    return F().row({ lead, title: h.name, sub: [h.region, members.length ? `${members.length}人` : ""].filter(Boolean).join("・"), cls: "is-house", attrs: { id: h.id },
+    return F().row({ lead, title: h.name, sub: members.length ? `${members.length}人` : "", cls: "is-house", attrs: { id: h.id },
       end: s ? F().pill(`${md(s.date)} ${s.label || s.title}`, "none") : undefined, go: () => openHouse(h.id) });
   }
   function plainPart(title, list) {
@@ -952,7 +952,7 @@
     const w = node(html`<div class="sc-person"></div>`), b = birthNext(p, t), age = ageLine(p, t);
     w.append(hero(p, "people", [[relOf(p, ctx), "none"]], ctx.fo));
     const facts = node(html`<div class="sc-facts"></div>`);
-    for (const [k, v, sub, go] of [["誕生日", b && b.md, b && (b.n ? `あと${b.n}日` : "今日")], ["年齢", age], ["家", h && h.name, h && h.region, h && (() => openHouse(h.id))]]) {
+    for (const [k, v, sub, go] of [["誕生日", b && b.md, b && (b.n ? `あと${b.n}日` : "今日")], ["年齢", age], ["家", h && h.name, "", h && (() => openHouse(h.id))]]) {
       if (!v) continue;
       const f = document.createElement(go ? "button" : "div");
       f.className = "card sc-fact";
@@ -1003,7 +1003,7 @@
     const t = KN.util.todayKey(), P = L().list("people"), H = L().list("households"), fo = { people: P, houses: H };
     const ms = P.filter((p) => p.householdId === h.id).sort(byFamily), ids = new Set(ms.map((p) => p.id));
     const w = node(html`<div class="sc-house"></div>`);
-    w.append(hero(h, "households", [[h.region, "none"], [h.owner && ownerLabel(h.owner), "none"], [h.travelTime, "none"]], fo));
+    w.append(hero(h, "households", [[h.owner && ownerLabel(h.owner), "none"], [h.travelTime, "none"]], fo));
     const who = plainPart("この家の人", facesRow(ms.map((p) => [p, ageLine(p, t)]), fo));
     const add = node(html`<li><button type="button" class="js-add" aria-label="${h.name}に人を足す"><span class="sc-face" data-size="56">${icon("plus")}</span><span>人</span></button></li>`);
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
@@ -1223,7 +1223,6 @@
       <div class="sc-form">
         <label class="field"><span class="field-label">名前</span>
           <input class="input js-name" value="${d.name}" autocomplete="off" enterkeyhint="next"></label>
-        <div class="field"><span class="field-label">地域</span><div class="js-region"></div></div>
         <div class="field"><span class="field-label">持ち主</span><div class="js-owner"></div></div>
         <details class="set-more sc-more"><summary>くわしく</summary></details>
       </div>
@@ -1239,7 +1238,6 @@
     more.append(node(html`<label class="field"><span class="field-label">ならわし</span>
       <input class="input" data-k="customsText" value="${rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")}" autocomplete="off" enterkeyhint="done"></label>`));
     more.open = HOUSE_MORE.some(([k]) => d[k]) || !!rules.length;
-    pickChips($(".js-region"), KN.social.REGIONS.map((r) => ({ id: r, label: r })), () => region, (v) => { region = v; }, false);
     pickChips($(".js-owner"), OWNERS, () => owner, (v) => { owner = v; }, false);
     const read = () => {
       const name = $(".js-name").value.trim();

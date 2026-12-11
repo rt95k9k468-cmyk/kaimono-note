@@ -195,7 +195,7 @@
   }
   function socialSettingsBase() {
     return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
-      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, swipeAct: true, weddingDate: null, lastReview: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
+      privacyDefault: 2, seasonalTips: true, dailyOverlay: true, swipeAct: true, weddingDate: null, annivs: [], lastReview: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
   }
   function emptySocial() {
     const out = {};
@@ -247,6 +247,7 @@
     if (!out.csvHeaders || typeof out.csvHeaders !== "object" || Array.isArray(out.csvHeaders)) out.csvHeaders = null;
     if (typeof out.csvCategory !== "string" || !out.csvCategory.trim()) out.csvCategory = base.csvCategory;
     if (!Array.isArray(out.staplesOff)) out.staplesOff = [];
+    out.annivs = (Array.isArray(out.annivs) ? out.annivs : []).filter((a) => a && typeof a.id === "string" && typeof a.label === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.date || ""));
     return out;
   }
 

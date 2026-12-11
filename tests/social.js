@@ -235,8 +235,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.evaluate(() => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "social" }]); });
   await page.waitForTimeout(600);
   const setRows = await page.$$eval(".set-layer:last-child .set-title", (es) => es.map((e) => e.textContent.trim()));
-  t.check("設定の social：地域・今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
-    ["地域", "今日に出す件数", "静かな時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "social を書き出す"]
+  t.check("設定の social：今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
+    ["今日に出す件数", "静かな時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "social を書き出す"]
       .every((w) => setRows.some((r) => r.startsWith(w))), setRows.join("／"));
   await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "静かな時間" }).click();
   await page.waitForTimeout(400);
@@ -288,13 +288,12 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     !fabOn.small && fabOn.label === "追加" && addMenu.join("|") === "人を追加|家を追加|出来事を記録|ひとこと", JSON.stringify({ fabOn, addMenu }));
   await page.waitForTimeout(400);
   await page.fill(".sheet .sc-form .js-name", "試験の実家");
-  await page.click('.sheet .sc-form .js-region .chip[data-id="東北"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
   const h2 = await page.evaluate(() => ({ hs: KN.store.social.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
     heads: [...document.querySelectorAll("#screen-social .sc-part .sc-row.is-house")].map((e) => e.closest(".sc-part").getAttribute("aria-label") + ":" + e.querySelector(".sc-row-main").textContent.replace(/\s+/g, "")) }));
-  t.check("家を足す：名前・地域、持ち主は既定の二人。実家・親戚に家の行（名前と地域。わが家は出ない）", h2.hs.join("|") === "試験の家:関東:self|試験の実家:東北:both"
-    && h2.heads.join("|") === "実家・親戚:試験の実家東北", JSON.stringify(h2));
+  t.check("家を足す：名前・地域、持ち主は既定の二人。実家・親戚に家の行（名前と地域。わが家は出ない）", h2.hs.join("|") === "試験の家:関東:self|試験の実家:九州:both"
+    && h2.heads.join("|") === "実家・親戚:試験の実家", JSON.stringify(h2));
   await page.click("#screen-social .sc-row.is-house .sc-row-hit");
   await page.waitForTimeout(300);
   await page.click("#screen-social .sc-house .js-add");
@@ -318,7 +317,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     big: document.querySelector("#screen-social .sc-hero .sc-face")?.dataset.size,
     facts: [...document.querySelectorAll("#screen-social .sc-fact")].map((e) => e.textContent.replace(/\s+/g, "")).join("|"), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
   t.check("家の人の顔を押すとその人の頁（顔120・名前・誕生日／年齢／家の三つの札・戻るは来た家へ）", pp.face === "person" && pp.title === "試験の母" && pp.big === "120"
-    && /^誕生日5\/5あと\d+日\|年齢\d+歳\|家試験の実家東北$/.test(pp.facts) && pp.up === "試験の実家へ戻る", JSON.stringify(pp));
+    && /^誕生日5\/5あと\d+日\|年齢\d+歳\|家試験の実家$/.test(pp.facts) && pp.up === "試験の実家へ戻る", JSON.stringify(pp));
   await page.click("#screen-social .sc-page-h .js-edit");
   await page.waitForTimeout(400);
   await page.fill(".sheet .sc-form .js-alias", "試験ばあ、ばあば");
@@ -347,7 +346,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(300);
   const f3 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-part .is-house .sc-row-main")].map((e) => e.textContent.replace(/\s+/g, "")));
   await page.fill("#screen-social .js-find", "");
-  t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.join("|") === "試験の実家東北・1人",
+  t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.join("|") === "試験の実家1人",
     JSON.stringify({ f2, f3 }));
   await page.click("#screen-social .sc-row.is-house .sc-row-hit");
   await page.waitForTimeout(400);
@@ -500,7 +499,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("四つの札は、その子のその段だけを開き、戻るはその子の頁へ（子どもの面を直に開けば全部）",
     pg4.inKid.face === "kids" && pg4.inKid.title === "ことば" && pg4.inKid.up === "試験の子へ戻る" && pg4.inKid.secs === "ことば" && pg4.backTo === "person:試験の子" && pg4.allKid > 1, JSON.stringify(pg4));
   t.check("家の頁：地域・持ち主の丸薬、関係図・あいさつ状・ならわし（右に今の一言）、住所・宗派は畳む",
-    pg4.house.pills === "東北|二人" && /関係図/.test(pg4.house.rows) && /あいさつ状\|ならわし/.test(pg4.house.rows) && pg4.house.ends.split("|").includes("送る")
+    pg4.house.pills === "二人" && /関係図/.test(pg4.house.rows) && /あいさつ状\|ならわし/.test(pg4.house.rows) && pg4.house.ends.split("|").includes("送る")
     && pg4.house.ends.split("|").includes("お歳暮：やらない ほか1") && pg4.house.fold === "住所・宗派" && pg4.house.open === false, JSON.stringify(pg4.house));
   await page.evaluate(() => KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await page.waitForTimeout(300);
@@ -580,7 +579,6 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click(".sheet .js-none");
   await page.waitForTimeout(300);
   const s7 = await stepOf();
-  await page.selectOption(".sheet .js-r", "関東");
   await page.click('.sheet .js-w [data-id="6"]');
   await next();
   t.check("一歩ずつの紙：1/7 自分（名前が無ければ進まない）→ 妻 → 子ども（もう一人）→ 顔写真（入れない）→ 実家 → 妻の実家（この家はない）→ 地域 → 閉じる",
@@ -601,8 +599,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     JSON.stringify(fam.hs) === JSON.stringify(["わが家:both:九州", "試験の実家A:self:九州"].sort())
     && JSON.stringify(fam.ps) === JSON.stringify(["試験の父役:self:male:true:1990-05-01", "試験の母役:spouse:female:true:", "試験の祖父::undefined:false:",
       "試験の娘:child:female:true:2025-12-10", "試験の息子:child:male:true:04-01"].sort()), JSON.stringify(fam));
-  t.check("飛ばした段も済に数えて100%・印は設定（skip・ok）に・地域と見直しの日",
-    fam.pct === 100 && fam.setup.skip.join() === "photo,home-spouse" && fam.setup.ok.join() === "region" && fam.region === "関東" && fam.wd === 6
+  t.check("飛ばした段も済に数えて100%・印は設定（skip）に・見直しの日",
+    fam.pct === 100 && fam.setup.skip.join() === "photo,home-spouse" && fam.wd === 6
     && fam.kid.join(",") === "お父さん,お母さん,きょうだい", JSON.stringify(fam));
   await page.evaluate(() => KN.screens.social.toFace("home"));
   await page.waitForTimeout(400);
@@ -1239,7 +1237,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const kf = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-know .sc-h")].map((e) => e.textContent.trim()),
     oc: [...document.querySelectorAll("#screen-social .sc-know .sc-row")].find((r) => /^お中元/.test(r.textContent.trim()))?.textContent.replace(/\s+/g, "") }));
-  t.check("知識の面：分類ごと・お中元は設定の地域の時期と何日前から", kf.heads.join() === "暦,年齢,子ども,出来事,間隔,記念日" && /8\/1〜8\/15（九州）・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
+  t.check("知識の面：分類ごと・お中元は時期と何日前から", kf.heads.join() === "暦,年齢,子ども,出来事,間隔,記念日" && /8\/1〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
   await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
   await page.waitForTimeout(400);
   const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .sc-hint")].map((e) => e.textContent.trim()), src: !!document.querySelector(".sheet a.sc-src[target=_blank]") }));
@@ -1903,8 +1901,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { n: A.PURPOSES.length, b1: b1.text, b2: b2.text, b3: b3.text, bx: bx.text, bt, small, t2, b4ids: Object.keys(b4.ids), rec: { id: rec.id, ids: rec.ids },
       s2: s2.id, s3: s3.id, s2key: s2.occurrenceKey, s3key: s3.occurrenceKey, today };
   });
-  t.check("ブリーフ：目的は8種、頭に日時（曜日つき）・家族・地域、末に取り込み形式と本文",
-    ai.n === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）\d{2}:\d{2}\n目的：贈り物を選ぶ\n家族：/.test(ai.b1) && /地域：九州（この地域の慣習で判断）/.test(ai.b1)
+  t.check("ブリーフ：目的は8種、頭に日時（曜日つき）・家族、末に取り込み形式と本文",
+    ai.n === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）\d{2}:\d{2}\n目的：贈り物を選ぶ\n家族：/.test(ai.b1)
     && ai.b1.includes("【取り込み】\n+やること |") && ai.b1.includes("【取り込み終わり】") && /贈り物を3案出してください/.test(ai.b1) && /予算5,000円/.test(ai.b1), ai.b1);
   t.check("プライバシー段階：1は名前、2は呼び名（別名）、3は続柄だけで、名前・別名・メモの中の名前も出ない",
     /試験の母：/.test(ai.b1) && /おかあさん：/.test(ai.b2) && !/試験の母/.test(ai.b2) && !/試験の(母|本人|妻|実家)|おかあさん/.test(ai.b3) && /親：好み/.test(ai.b3), ai.b2 + "\n---\n" + ai.b3);
@@ -2163,14 +2161,22 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await tabTo("anniv");
   const an9 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
   t.check("記念日：結婚記念日（年数・あと10日）が先頭、続けて二人の誕生日", /^結婚記念日/.test(an9[0]) && /あと10日/.test(an9[0]) && an9.length === 3 && /誕生日/.test(an9[1]), an9.join("|"));
-  await page.click(`${OP} .js-add`);
+  await page.click(`${OP} .js-add >> nth=0`);
+  await page.waitForTimeout(250);
+  await page.fill(".sheet .js-name", "試験の記念日");
+  await page.fill(".sheet .js-date", "2020/3/4");
+  await page.click(".sheet .js-ok");
+  await page.waitForTimeout(400);
+  const an9b = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
+  t.check("記念日：自由に足せる（名前＋年から入れた日・年数つき）", an9b.length === an9.length + 1 && an9b.some((x) => /^試験の記念日.*年目/.test(x)), JSON.stringify(an9b));
+  await page.click(`${OP} .js-add >> nth=1`);
   await page.waitForTimeout(250);
   const gs9 = await page.evaluate(() => ({ title: document.querySelector(".sheet").textContent.slice(0, 30), who: [...document.querySelectorAll(".sheet .js-who .chip.is-active, .sheet .js-who .is-on")].length }));
   await page.fill(".sheet .js-item", "試験の花束");
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(250);
   const cg9 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").map((g) => [g.item, g.direction, g.personIds.length]), rows: document.querySelectorAll("#screen-social .sc-ops .sc-row").length }));
-  t.check("夫婦の贈り物：妻あての「あげた」が入り、記念日の面の履歴に出る", cg9.g.length === 1 && cg9.g[0].join("|") === "試験の花束|given|1" && cg9.rows === 4, JSON.stringify([gs9, cg9]));
+  t.check("夫婦の贈り物：妻あての「あげた」が入り、記念日の面の履歴に出る", cg9.g.length === 1 && cg9.g[0].join("|") === "試験の花束|given|1" && cg9.rows === 5, JSON.stringify([gs9, cg9]));
 
   /* 家の大事な情報：行には名前だけ、内容は紙。範囲は保存され、AI のブリーフには入らない */
   await tabTo("info");
