@@ -146,8 +146,11 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     navIds.join(",") === "home,people,cal,gifts,more" && navText === "ホーム,家族・人,予定,贈り物" && navFit, navIds.join(",") + "|" + navText);
   const faces = [];
   const moreIds = await page.evaluate(() => KN.screens.social.FACES.filter((f) => f.up === "more").map((f) => f.id));
-  for (const id of navIds.slice(1).concat(moreIds, "home")) {
+  /* 道具の列から入る頁（家族の記録＝家族・人、毎年の行事＝予定。REDESIGN-2 10節の1）。 */
+  const toolUp = { events: "people", anniv: "people", chart: "people", greet: "cal", trip: "cal", staple: "cal" };
+  for (const id of navIds.slice(1).concat(moreIds, Object.keys(toolUp), "home")) {
     if (moreIds.includes(id)) { await page.click('#screen-social .sc-nav [data-id="more"]'); await page.waitForTimeout(100); await page.click(`#screen-social .sc-others [data-to="${id}"]`); }
+    else if (toolUp[id]) { await page.evaluate((u) => KN.screens.social.toFace(u), toolUp[id]); await page.waitForTimeout(100); await page.evaluate((x) => KN.screens.social.toFace(x), id); }
     else await page.click(`#screen-social .sc-nav [data-id="${id}"]`);
     const slid = await page.evaluate(() => document.getAnimations().some((a) => /^scr-/.test(a.animationName || "")));
     await page.waitForTimeout(150);
@@ -160,7 +163,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     }, id));
     faces[faces.length - 1].slid = slid;
   }
-  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== (moreIds.includes(f.want) ? "more" : f.want) || f.up !== moreIds.includes(f.want) || f.active !== "social");
+  const badFace = faces.filter((f) => f.face !== f.want || f.pressed !== (moreIds.includes(f.want) ? "more" : toolUp[f.want] || f.want) || f.up !== (moreIds.includes(f.want) || !!toolUp[f.want]) || f.active !== "social");
   t.check("札を押すとその面へ・その他の行はその頁へ（戻る ‹ つき。席は social のまま）", !badFace.length, JSON.stringify(badFace));
   t.check("面を替えても流れない（同じ席の中）", faces.every((f) => !f.slid));
   /* 段2 骨組み（docs/social/REDESIGN.md 4・5節）：上の札は絵＋字 54px、その他は見出し4つの札（重複なし）、道具は面の頭、部品。 */
@@ -168,19 +171,22 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const S = KN.screens.social, F = KN.socialFace, q = (s) => [...document.querySelectorAll(s)];
     const tabs = q("#screen-social .sc-nav .sc-tab").map((b) => [!!b.querySelector("svg"), Math.round(b.getBoundingClientRect().height)]);
     S.toFace("more");
-    const more = q("#screen-social .sc-others .sc-part").map((e) => e.querySelector(".sc-h").textContent.trim() + ":" + [...e.querySelectorAll(".sc-tile")].map((b) => b.dataset.to).join(" "));
+    const more = q("#screen-social .sc-others .sc-part").map((e) => e.querySelector(".sc-h").textContent.trim() + ":" + [...e.querySelectorAll("[data-to]")].map((b) => b.dataset.to).join(" ")
+      + ":" + [...e.querySelectorAll(".sc-ped")].map((b) => b.dataset.k)[0]);
+    const nav = [q("#screen-social .sc-nav .is-more")[0], q("#screen-social .sc-tabs")[0]].map((e) => e && e.getBoundingClientRect()), moreOut = !!nav[0] && nav[0].left >= nav[1].right && getComputedStyle(q("#screen-social .sc-nav .is-more")[0]).borderRadius === "50%";
     const L = KN.store.social;
     L.add("people", { displayName: "骨組みの人" }); L.add("gifts", { direction: "given", item: "骨組みの品", personIds: [] });
-    S.toFace("people"); const ppl = q("#screen-social .sc-people .sc-tile, #screen-social .sc-people .seg").length;
+    S.toFace("people"); const ppl = q("#screen-social .sc-people .is-tools .sc-tile").map((b) => b.dataset.to).join(" ");
+    S.toFace("cal"); const cal = q("#screen-social .sc-cal .seg + .is-tools .sc-tile").map((b) => b.dataset.to).join(" ");
     S.toFace("gifts"); const gift = q("#screen-social .sc-gifts .sc-tile").map((b) => b.dataset.to).join(" ");
     S.toFace("home"); KN.store.reset();
     const d = F.dblock("2026-12-24", "2026-12-17"), d2 = F.dblock("2027-01-05", "2026-12-17"), p = F.pill("予約まだ", "due"), r = F.row({ title: "題", sub: "副", go: () => {} });
-    return { tabs, more, ppl, gift, d: d.textContent, d2: d2.textContent, p: p.dataset.t, chev: !!r.querySelector(".sc-chev"), sub: r.querySelector(".sc-tag").textContent };
+    return { tabs, more, moreOut, ppl, cal, gift, d: d.textContent, d2: d2.textContent, p: p.dataset.t, chev: !!r.querySelector(".sc-chev"), sub: r.querySelector(".sc-tag").textContent };
   });
-  t.check("上の札：五つとも絵つき・高さ54px", sk.tabs.length === 5 && sk.tabs.every(([i, h]) => i && h === 54), JSON.stringify(sk.tabs));
-  t.check("その他：家族の記録・夫婦で・季節の行事・知識と道具の4つ。子ども・家系図・贈る前・相場・交際費は無い", sk.more.join("|") ===
-    "家族の記録:events anniv chart|毎年の行事:greet trip staple|夫婦で:review agenda info|調べる・道具:know ai tour out", sk.more.join("|"));
-  t.check("家族・人は札なしの一本、贈り物の頭に贈る前・相場・交際費", sk.ppl === 0 && sk.gift === "check rates expense", sk.ppl + "|" + sk.gift);
+  t.check("上の札：五つとも絵つき・四つは54px、「…」は帯の外の44pxの丸", sk.tabs.length === 5 && sk.tabs.every(([i, h], n) => i && h === (n < 4 ? 54 : 44)) && sk.moreOut, JSON.stringify(sk.tabs));
+  t.check("その他：夫婦で（若竹）・調べる・道具（山吹）の一枚の目次。家族の記録・毎年の行事・子ども・家系図・贈る前・相場・交際費は無い", sk.more.join("|") ===
+    "夫婦で:review agenda info:kid|調べる・道具:know ai tour out:gift", sk.more.join("|"));
+  t.check("道具の列：家族・人に家族年表・出来事・記念日、予定に年賀状など・帰省・毎年のこと、贈り物に贈る前・相場・交際費", sk.ppl === "chart events anniv" && sk.cal === "greet trip staple" && sk.gift === "check rates expense", [sk.ppl, sk.cal, sk.gift].join("|"));
   t.check("部品：日付の塊（日・曜・あと◯日、月が違えば月）・丸薬・行（›）", sk.d === "24木あと7日" && sk.d2 === "1月5火" && sk.p === "due" && sk.chev && sk.sub === "副", JSON.stringify(sk));
   /* 知識の面はシードのカードがいつもある（空にならない）。 */
   t.check("空の面は絵と「〜はありません」だけ（家族・人・予定・贈り物・子ども。ホームは準備のカード）", faces.filter((f) => ["people", "gifts", "cal", "kids"].includes(f.want)).every((f) => /^\S+はありません$/.test(f.title)),
@@ -414,9 +420,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.evaluate(() => KN.screens.social.toFace("people"));
   await page.waitForTimeout(300);
   const inGroup = await page.$$eval("#screen-social .sc-people .sc-part", (es) => es.map((e) => e.getAttribute("aria-label") + ":" + [...e.querySelectorAll(".sc-row-text, .sc-fam-name")].map((x) => x.childNodes[0].textContent.trim()).join(",")));
-  const tail = await page.evaluate(() => { const l = document.querySelector("#screen-social .sc-people .js-list").lastElementChild; return l.textContent.trim() + ":" + !!l.querySelector(".sc-ped svg"); });
-  t.check("家族・人は一本：わが家→実家・親戚（家の行）→グループ（人数の多い順）→友人・知人→最後に関係図の行。一人は一度だけ",
-    inGroup.join("|") === "わが家:試験の自分,試験の子|実家・親戚:試験の実家|園:試験の先生,試験の友" && tail === "関係図:true", inGroup.join("|") + " " + tail);
+  const tail = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-people .js-list > .is-tools .sc-tile")].map((b) => b.dataset.to).join(" "));
+  t.check("家族・人は一本：道具の列（関係図が頭）→わが家→実家・親戚（家の行）→グループ（人数の多い順）→友人・知人。一人は一度だけ",
+    inGroup.join("|") === "わが家:試験の自分,試験の子|実家・親戚:試験の実家|園:試験の先生,試験の友" && tail === "tree chart events anniv", inGroup.join("|") + " " + tail);
   const famTiles = await page.$$eval("#screen-social .sc-fam", (es) => es.map((e) => [...e.querySelectorAll(".sc-fam-name, .sc-fam-sub")].map((x) => x.textContent.trim()).join("/") + ":" + e.querySelector(".sc-face").dataset.size));
   const homeLink = await page.evaluate(() => document.querySelector("#screen-social .sc-home-fam .sc-h .js-home")?.textContent.trim());
   t.check("わが家：写真のカード（顔120・名前・続柄と年齢。「0歳児」の字は出さない）、頭に「家のページ」",
@@ -443,14 +449,14 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const g = L.add("people", { displayName: "試験の祖母", sex: "female", relations: [{ toPersonId: m.id, kind: "child" }] });
     L.add("people", { displayName: "試験の曾祖母", sex: "female", relations: [{ toPersonId: g.id, kind: "child" }] }); });
   await page.waitForTimeout(300);
-  await page.click("#screen-social .sc-people .js-list > :last-child .sc-row-hit");
+  await page.click('#screen-social .sc-people .is-tools [data-to="tree"]');
   await page.waitForTimeout(300);
   const rmOf = () => page.evaluate(() => { const q = (x) => [...document.querySelectorAll("#screen-social .sc-rm-wrap " + x)], nm = (e) => e.querySelector("span:not(.sc-face)").textContent + "/" + e.querySelector("small").textContent;
     return { face: KN.screens.social.face(), chip: (q(".chip-row .chip[aria-pressed=true]")[0] || {}).textContent, c: q(".sc-rm-n.is-c").map(nm).join(), up: q(".sc-rm-b > .sc-rm-n").map(nm).join(),
       set: q(".sc-rm-g0 .sc-rm-set > .sc-rm-n").map(nm).join(), sp: q(".sc-rm-x .sc-rm-n").map((e) => e.getAttribute("aria-label") || nm(e)).join(), kids: q(".sc-rm-set.is-kids > .sc-rm-n").map(nm).join(),
       opts: q(".sc-rm-opts .chip").map((e) => e.textContent + (e.getAttribute("aria-pressed") === "true" ? "*" : "")).join(), line: !!q(".sc-rm-up")[0] && getComputedStyle(q(".sc-rm-up")[0], "::before").borderLeftStyle }; });
   const rm1 = await rmOf();
-  t.check("関係図：家族・人の最後の行から、自分が中心。上へ二代（親・祖母）、きょうだいは「+n きょうだい」に畳む、下へ一代（子）、線つき",
+  t.check("関係図：家族・人の道具の列から、自分が中心。上へ二代（親・祖母）、きょうだいは「+n きょうだい」に畳む、下へ一代（子）、線つき",
     rm1.face === "tree" && rm1.chip.trim() === "試験の自分" && /^試験の自分\/\d+歳$/.test(rm1.c) && rm1.up === "試験の祖母/祖母,試験の母/母" && rm1.sp === "きょうだい 1人"
     && rm1.kids === "試験の子/娘" && rm1.opts === "上の代,親族も" && rm1.line === "solid", JSON.stringify(rm1));
   await page.click("#screen-social .sc-rm .js-sibs");
@@ -1275,9 +1281,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const ss = await page.evaluate(() => ({ head: [...document.querySelectorAll(".sheet .sc-plan-h > *")].map((e) => e.className.split(" ")[0]).join(), t: document.querySelector(".sheet .sc-plan-t")?.textContent.trim(),
     font: getComputedStyle(document.querySelector(".sheet .sc-plan-t")).fontSize, who: [...document.querySelectorAll(".sheet .sc-faces button > span:not(.sc-face)")].map((b) => b.textContent.trim()),
+    k: document.querySelector(".sheet .sc-plan-h").dataset.k, d: document.querySelector(".sheet .sc-plan-d")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .sc-plan-h")).backgroundColor,
     gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sc-reacts > *")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
-  t.check("予定の紙：頭に日付の塊・題（22px）・状態の丸薬、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
-    ss.head === "sc-dblock,sc-plan-t,sc-pill" && /^誕生日/.test(ss.t) && ss.font === "22px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
+  t.check("予定の紙：頭に種類の色の地・60px の台・日の一行と題（22px）、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
+    ss.head === "sc-ped,sc-plan-w" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg !== "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "22px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
     && ss.reacts.join() === "done,later,ほかに", JSON.stringify(ss));
   await page.click(".sheet .sc-reacts .js-more");
   await page.waitForTimeout(200);
@@ -1659,10 +1666,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     && tr.play.length === 5 && tr.play.some((x) => /^sekku:.*端午|^sekku:.*初節句/.test(x)), JSON.stringify(tr));
   await page.click('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit');
   await page.waitForTimeout(400);
-  await page.click('.sheet .sc-care .js-booked .chip[data-id="yes"]');
+  await page.click('.sheet .sc-care .js-booked .seg-btn[data-id="yes"]');
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector("#toast-root .toast")?.click());  // 「元に戻す」付きは30秒残り、付き添いの札に重なる
-  await page.click('.sheet .sc-care .js-escort .chip[data-id="spouse"]');
+  await page.click('.sheet .sc-care .js-escort .seg-btn[data-id="spouse"]');
   await page.waitForTimeout(300);
   await page.fill(".sheet .sc-care .js-on", "12/24");
   await page.dispatchEvent(".sheet .sc-care .js-on", "change");
@@ -1670,7 +1677,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const tc = await page.evaluate(() => {
     const recs = KN.store.social.list("suggestions").filter((r) => r.cardId === "age.vaccine-1y");
     return { n: recs.length, r: recs[0] && [recs[0].booked, recs[0].escort, recs[0].bookedOn, recs[0].status, recs[0].occurrenceKey.split("|")[0]],
-      pressed: [...document.querySelectorAll(".sheet .sc-care .chip[aria-pressed=true]")].map((e) => e.dataset.id).join(), dateShown: !document.querySelector(".sheet .sc-care .js-on-field").hidden,
+      pressed: [...document.querySelectorAll(".sheet .sc-care .seg-btn[aria-pressed=true]")].map((e) => e.dataset.id).join(), dateShown: !document.querySelector(".sheet .sc-care .js-on-field").hidden,
       other: !!document.querySelector(".sheet .sc-care") };
   });
   t.check("健診・予防接種の紙：予約した・付き添い（妻）・予約の日が反応の一件に（開いたまま。一件に足す）",
@@ -1687,7 +1694,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const open = document.querySelector('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit'); if (open) open.click();
   });
   await page.waitForTimeout(300);
-  await page.click('.sheet .sc-care .js-booked .chip[data-id="no"]');
+  await page.click('.sheet .sc-care .js-booked .seg-btn[data-id="no"]');
   await page.waitForTimeout(300);
   const tu = await page.evaluate(() => { const r = KN.store.social.list("suggestions").filter((x) => x.cardId === "age.vaccine-1y"); return [r.length, r[0].booked, r[0].bookedOn]; });
   t.check("「まだ」に戻すと予約と予約の日が外れる（付き添いは残る）", tu[0] === 1 && tu[1] === false && tu[2] === "", JSON.stringify(tu));
@@ -1917,10 +1924,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { first, md, h };
   }, { h: z_trp.ids.h });
   t.check("定番：去年の今ごろの会った（ひとこと付き）と帰省が、今年の日で並ぶ", z_stp.first.split(",").length === 2 && /^meet:/.test(z_stp.first), z_stp.first);
-  await page.evaluate(() => KN.screens.social.toFace("more"));
+  await page.evaluate(() => KN.screens.social.toFace("cal"));
   await page.waitForTimeout(200);
-  const z_spn = await page.evaluate(() => (document.querySelector('#screen-social .sc-others [data-to="staple"]') || {}).textContent || "");
-  await page.click('#screen-social .sc-others [data-to="staple"]');
+  const z_spn = await page.evaluate(() => (document.querySelector('#screen-social .is-tools [data-to="staple"]') || {}).textContent || "");
+  await page.click('#screen-social .is-tools [data-to="staple"]');
   await page.waitForTimeout(300);
   const z_sp = await page.evaluate(() => ({ chip: document.querySelector("#screen-social .sc-page-h h2").textContent, n: document.querySelectorAll("#screen-social .sc-staples .sc-row").length }));
   await page.click("#screen-social .sc-staples .sc-row:first-child .js-put");
