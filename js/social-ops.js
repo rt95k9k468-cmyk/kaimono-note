@@ -252,9 +252,11 @@
       <label class="field"><span class="field-label">日</span>
       <input class="input js-date" value="${was ? was.date : ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
     const nm = body.querySelector(".js-name"), f = body.querySelector(".js-date");
-    const foot = node(html`<div class="btn-row">${was ? html`<button class="btn btn-soft js-del">消す</button>` : ""}<button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
-    const h = KN.ui.sheet({ title: "記念日", content: body, footer: foot, guard: true });
+    const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
+    let h = null;
     const put = (list) => L().setSettings({ annivs: list });
+    const menu = was ? KN.ui.delMenu(() => { put(all.filter((a) => a.id !== cid)); return () => put(all); }, { sheet: () => h }) : null;
+    h = KN.ui.sheet({ title: "記念日", content: body, footer: foot, guard: true, menu });
     const submit = () => {
       const label = nm.value.trim(), day = V().parseDay(f.value.trim(), today());
       if (!label) { nm.focus(); return; }
@@ -266,8 +268,6 @@
     };
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
-    const del = foot.querySelector(".js-del");
-    if (del) del.addEventListener("click", () => { h.close(); put(all.filter((a) => a.id !== cid)); KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => put(all) } }); });
     body.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     return h;
   }
