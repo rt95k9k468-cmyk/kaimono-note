@@ -1219,17 +1219,17 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     date: e.dataset.date || "", day: e.closest(".sc-dayg")?.querySelector(".sc-dblock")?.textContent.trim() || "", pill: e.querySelector(".sc-pill")?.textContent.trim() || "" })), sec);
   const nw = { prep: await homeRows(".sc-prep"), soon: await homeRows(".sc-soon") };
   const bdRow = nw.soon.filter((x) => /^誕生日/.test(x.text));
-  t.check("準備・確認：過ぎたお礼（顔・題・相手・右に期限の丸薬）。誕生日はもうすぐの一行（顔と名前・払える）で、準備・確認には無い。丸は無い",
-    /^お礼（お土産）$/.test((nw.prep[0] || {}).text) && nw.prep[0].tag === "試験の相手" && nw.prep[0].face && /まで$/.test(nw.prep[0].pill) && nw.prep[0].act
+  t.check("すること：過ぎたお礼（顔・題・相手・期限の丸薬・右に済ませる丸）。誕生日はもうすぐの一行（顔と名前・払える・丸は無い）で、することには無い",
+    /^お礼（お土産）$/.test((nw.prep[0] || {}).text) && nw.prep[0].tag === "試験の相手" && nw.prep[0].face && /まで$/.test(nw.prep[0].pill) && nw.prep[0].act && nw.prep[0].check
     && !nw.prep.some((x) => /^誕生日/.test(x.text)) && bdRow.length === 1 && bdRow[0].act && bdRow[0].face && bdRow[0].tag === "試験の相手"
-    && ![...nw.prep, ...nw.soon].some((x) => x.check), JSON.stringify(nw));
+    && !nw.soon.some((x) => x.check), JSON.stringify(nw));
   t.check("ホームに件数・達成の数を出さない（見出しは段の名だけ）", await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-home .sc-h")].every((h) => !h.querySelector(".sc-n"))));
   await page.click("#screen-social .sc-prep .sc-act:first-child .sc-row-hit");
   await page.waitForTimeout(400);
   await page.click('.sheet .sc-reacts [data-react="done"]');
   await page.waitForFunction(() => KN.store.social.list("gifts")[0].thanks === "done" && !document.querySelector("#screen-social .sc-prep"), null, { timeout: 3000 }).catch(() => {});
   const nd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, prep: !!document.querySelector("#screen-social .sc-prep") }));
-  t.check("準備・確認：行を押して予定の紙の「済」でお礼済になり、段ごと静かに外れる", nd.g === "done" && !nd.prep, JSON.stringify(nd));
+  t.check("すること：行を押して予定の紙の「済」でお礼済になり、段ごと静かに外れる", nd.g === "done" && !nd.prep, JSON.stringify(nd));
   await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-soon .sc-row")].find((r) => /^誕生日/.test(r.querySelector(".sc-row-text").textContent.trim())).querySelector(".sc-row-hit").click());
   await page.waitForTimeout(400);
   const ss = await page.evaluate(() => ({ head: [...document.querySelectorAll(".sheet .sc-plan-h > *")].map((e) => e.className.split(" ")[0]).join(), t: document.querySelector(".sheet .sc-plan-t")?.textContent.trim(),
@@ -1290,25 +1290,26 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const txt = (sel) => [...document.querySelectorAll(`#screen-social ${sel} .sc-row-text`)].map((e) => e.textContent.trim());
     const all = KN.screens.social.soonPart(undefined, true);
     return { order: [...document.querySelectorAll("#screen-social .sc-home > section")].map((e) => e.className.split(" ").find((c) => /^sc-(ready|fam-band|soon|prep|wait|people-now|meet|inbox)$/.test(c))),
-      prepRows: txt(".sc-prep"), people: txt(".sc-people-now"), meet: txt(".sc-meet"), today: KN.util.todayKey(), link: document.querySelector("#screen-social .sc-soon .js-all")?.textContent.trim(),
+      prepRows: txt(".sc-prep"), people: [...document.querySelectorAll("#screen-social .sc-people-now .sc-row")].map((r) => `${r.dataset.kind}:${r.querySelector(".sc-row-main").textContent.replace(/\s+/g, "")}`),
+      heads: [...document.querySelectorAll("#screen-social .sc-home .sc-h > span")].map((e) => e.textContent).join(), faces: document.querySelectorAll("#screen-social .sc-people-now .sc-row .sc-face").length, today: KN.util.todayKey(), link: document.querySelector("#screen-social .sc-soon .js-all")?.textContent.trim(),
       fam: [...document.querySelectorAll("#screen-social .sc-fam-band .sc-faces button > span:not(.sc-face)")].map((e) => e.textContent.trim()),
       all: [...all.querySelectorAll(".sc-row")].map((e) => (e.querySelector(".sc-tag")?.textContent.trim() || "").split("・")[0]),
       keys: [...document.querySelectorAll("#screen-social .sc-soon .sc-row")].map((e) => e.dataset.key),
       groups: [...document.querySelectorAll("#screen-social .sc-soon .sc-dayg")].map((g) => [g.dataset.date, g.querySelectorAll(".sc-dblock").length, g.querySelectorAll(".sc-row .sc-dblock, .sc-row .sc-ped").length === g.querySelectorAll(".sc-row .sc-ped").length]) };
   });
   hm.soon = await homeRows(".sc-soon");
-  t.check("ホームの順：（準備の間）はじめの準備→家族→もうすぐ→準備・確認→今日の人→次に会う人",
-    hm.order.join() === "sc-ready,sc-fam-band,sc-soon,sc-prep,sc-people-now,sc-meet", JSON.stringify(hm.order));
+  t.check("ホームの順と名：（準備の間）はじめの準備→家族→もうすぐ→すること→気にかける人",
+    hm.order.join() === "sc-ready,sc-fam-band,sc-soon,sc-prep,sc-people-now" && /^家族,もうすぐ,すること,気にかける人/.test(hm.heads), JSON.stringify([hm.order, hm.heads]));
   t.check("家族：わが家と pinned の人の顔の帯（ほかの人は出ない）", hm.fam.join() === "試験の自分,留めた人", JSON.stringify(hm.fam));
-  t.check("準備・確認：過ぎたお礼が先頭。そういえばは今日の人へ",
+  t.check("すること：過ぎたお礼が先頭。そういえばは気にかける人へ",
     /^お礼（お土産）/.test(hm.prepRows[0] || "") && !hm.prepRows.some((x) => /そういえば/.test(x)), JSON.stringify(hm));
   t.check("もうすぐ：4週間の行事を一つに一行・日ごとの塊（同じ日は塊一つ・行の頭は色の台）で3日ぶん・日の順（今日は「今日」）、頭に「すべて」。見直しでは全部（10日後の誕生日も）",
     new Set(hm.keys).size === hm.keys.length && hm.soon.length >= 2 && hm.groups.length <= 3 && new Set(hm.groups.map((g) => g[0])).size === hm.groups.length
     && hm.groups.every((g) => g[1] === 1 && g[2]) && hm.soon.every((x, i, a) => x.date >= hm.today && (!i || a[i - 1].date <= x.date))
     && /今日$/.test(hm.soon[0].day) && hm.link === "すべて" && hm.all.length >= 3 && hm.all.includes("十日後の誕生日さん"), JSON.stringify([hm.soon, hm.all]));
-  t.check("今日の人：命日・そういえば（今日の誕生日はもうすぐの今日の行だけで、ここには出ない）", !hm.people.some((x) => /^今日の誕生日さんの誕生日/.test(x))
-    && hm.people.some((x) => /^故人さんの命日（3年）/.test(x)) && hm.people.some((x) => /^ご無沙汰さんにそういえば/.test(x)), JSON.stringify(hm.people));
-  t.check("次に会う人：予定のある人の「次に会ったら」", hm.meet.length === 1 && /^会う予定さん近況を聞く・本を返す/.test(hm.meet[0]), JSON.stringify(hm.meet));
+  t.check("気にかける人：顔・名前・今日の何の日（命日・そういえば。今日の誕生日はもうすぐの今日の行だけ）、次に会う人（いつ会う・話すこと）が後",
+    !hm.people.some((x) => /今日の誕生日さん/.test(x)) && hm.people.includes("death:故人さん今日・命日（3年）") && hm.people.includes("keep:ご無沙汰さん今日・そういえば")
+    && /^meet:会う予定さん.+に会う・近況を聞く・本を返す$/.test(hm.people.at(-1)) && hm.people.filter((x) => /^meet:/.test(x)).length === 1 && hm.faces === hm.people.length, JSON.stringify(hm.people));
   await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
   await page.waitForTimeout(400);
   const tpg = await page.evaluate(() => ({ face: KN.screens.social.face(), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
@@ -1778,7 +1779,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const L = KN.store.social, p = L.get("people", id), today = KN.util.todayKey();
     return { gap: p.keepInTouchDays, ask: (p.askNext || []).join("|"), upd: (p.updates || []).map((u) => u.text).join(), inter: L.list("interactions").map((i) => i.summary).sort().join(),
       meet: KN.socialTies.meetOf(p, L.list("interactions"), today), today, inbox: L.list("inbox").map((x) => x.text).filter((x) => /知らない人/.test(x)).length,
-      next: [...document.querySelectorAll("#screen-social .sc-meet .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")).join() };
+      next: [...document.querySelectorAll("#screen-social .sc-people-now .sc-row[data-kind=meet]")].map((r) => r.textContent.replace(/\s+/g, "")).join() };
   }, fid);
   t.check("つきあい：連絡の間隔と次に会ったらが人に。＋「会った」は日で予定｜会った、「近況」は人の updates、知らない名前は受信箱。予定はホームの次に会う人に",
     tie.gap === 90 && tie.ask === "旅行の話|本を返す" && tie.upd === "引っ越した" && tie.inter === "ランチ,公園" && tie.meet.last === KN_add(tie.today, -1) && tie.meet.next > tie.today
@@ -1799,17 +1800,26 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(400);
   const hv7 = await page.evaluate(() => ({
     holds: KN.store.social.list("holds").map((x) => `${x.text}@${x.resurfaceOn}${x.personId ? "+人" : ""}`).sort().join(),
-    due: [...document.querySelectorAll("#screen-social .sc-hold-due .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")).join(),
+    due: [...document.querySelectorAll("#screen-social .sc-prep .sc-hold")].map((r) => r.textContent.replace(/\s+/g, "") + (r.querySelector(".check") ? "+丸" : "")).join(),
     wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "",
     inbox: KN.store.social.list("inbox").some((x) => x.text === "保留：日の無い保留") }));
-  t.check("＋「保留」：日があれば保留（相手がいれば結ぶ）、無ければ受信箱。今日の分はホームの「保留」に、先の分は畳み",
-    hv7.holds === `今日戻る保留@${KN_add(tie.today, 0)},架空の友人 古希のお祝いを考える@2030-01-15+人` && /今日戻る保留/.test(hv7.due) && /1件/.test(hv7.wait) && hv7.inbox
+  t.check("＋「保留」：日があれば保留（相手がいれば結ぶ）、無ければ受信箱。今日の分はホームの「すること」に済ませる丸と、先の分は畳み",
+    hv7.holds === `今日戻る保留@${KN_add(tie.today, 0)},架空の友人 古希のお祝いを考える@2030-01-15+人` && /^今日戻る保留.*\+丸$/.test(hv7.due) && /1件/.test(hv7.wait) && hv7.inbox
     && /2030/.test(sayH) && /メモに入れました/.test(sayH2), JSON.stringify({ hv7, sayH, sayH2 }));
-  await page.click("#screen-social .sc-hold-due .js-later");
+  {
+    const b = await page.locator("#screen-social .sc-prep .sc-hold").first().boundingBox(), sx = b.x + b.width / 2, sy = b.y + b.height / 2;
+    await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx - 70, sy, { steps: 4 }); await page.mouse.move(sx - 140, sy, { steps: 4 }); await page.mouse.up();
+  }
   await page.waitForTimeout(400);
   const hl7 = await page.evaluate(() => ({ on: KN.store.social.list("holds").find((x) => x.text === "今日戻る保留").resurfaceOn,
-    due: document.querySelectorAll("#screen-social .sc-hold-due .sc-row").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
-  t.check("保留の「あとで」：1週間あとへ（ホームの戻ってきたから外れ、待つへ）", hl7.on === KN_add(tie.today, 7) && hl7.due === 0 && /2件/.test(hl7.wait), JSON.stringify(hl7));
+    due: document.querySelectorAll("#screen-social .sc-prep .sc-hold").length, wait: (document.querySelector("#screen-social .sc-hold-wait summary") || {}).textContent || "" }));
+  t.check("保留を左へ払うと「あとで」：1週間あとへ（すること から外れ、待つへ）", hl7.on === KN_add(tie.today, 7) && hl7.due === 0 && /2件/.test(hl7.wait), JSON.stringify(hl7));
+  await page.evaluate(() => KN.store.social.add("holds", { text: "丸で済ませる保留", resurfaceOn: KN.util.todayKey() }));
+  await page.waitForTimeout(400);
+  await page.click("#screen-social .sc-prep .sc-hold .check");
+  await page.waitForTimeout(900);
+  const hd7 = await page.evaluate(() => ({ live: KN.store.social.list("holds").some((x) => x.text === "丸で済ませる保留" && !x.deletedAt), toast: (document.querySelector(".toast") || {}).textContent || "" }));
+  t.check("保留の済ませる丸：押すと済（元に戻すの知らせ）", !hd7.live && /済にしました/.test(hd7.toast), JSON.stringify(hd7));
 
   /* ---------- Phase 7 区切り4・5：帰省プランナーと我が家の定番 ---------- */
   const z_trp = await page.evaluate(() => {

@@ -199,45 +199,40 @@
     return S().formSheet({ kind: "holds", id, title: "保留", body, read, first: $(".js-text") });
   }
 
-  /** ホームの「保留」：戻ってきたものに 済（印）・あとで（1週間）。待っているものは畳む。 */
+  /** 保留の済（印を消す）・あとで（1週間）。5秒の「元に戻す」。quiet は丸がもう震わせたとき。 */
+  function holdAct(x, kind, quiet) {
+    if (!quiet) KN.motion.fire("save");
+    if (kind === "done") {
+      L().remove("holds", x.id);
+      return KN.ui.toast("済にしました", { action: { label: "元に戻す", onClick: () => L().restore("holds", x.id) } });
+    }
+    L().update("holds", x.id, { resurfaceOn: V().addDays(KN.util.todayKey(), 7) });
+    KN.ui.toast("1週間あとに戻します", { action: { label: "元に戻す", onClick: () => L().update("holds", x.id, { resurfaceOn: x.resurfaceOn }) } });
+  }
+  /** 保留の一行（ホームのすること・週次レビュー）：相手の顔か砂時計の台・内容・戻す日。戻ってきたものは右に済ませる丸と払い。 */
+  function holdRow(x, live2) {
+    const p = x.personId && L().get("people", x.personId), F = KN.socialFace;
+    const li = F.row({ lead: p ? F.face(p, 40) : F.ped("misc", 40, "hourglass"), title: x.text, sub: [KN.util.formatDay(x.resurfaceOn), p && p.displayName].filter(Boolean).join("・"),
+      end: false, go: () => holdSheet(x.id), cls: "sc-hold", attrs: { id: x.id } });
+    if (live2) { F.dot(li, x.text, () => holdAct(x, "done", true)); S().swipeOn(li, (k) => holdAct(x, k)); }
+    return li;
+  }
+  /** 週次レビューの「保留」：戻ってきたものと、待っているもの（畳む）。 */
   function holdPart() {
     const today = KN.util.todayKey(), { due, wait } = holdsOf(L().list("holds"), today);
     if (!due.length && !wait.length) return null;
     const sec = node(html`<section class="sc-part sc-holds" aria-label="保留"><h2 class="sc-h"><span>保留</span></h2></section>`);
-    const row = (x, live2) => {
-      const li = node(html`
-        <li class="sc-row" data-id="${x.id}">
-          <button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(x.resurfaceOn)}</span>
-            <span class="sc-row-text">${x.text}</span></button>
-          ${live2 ? html`<button type="button" class="btn btn-soft btn-sm sc-step js-later">あとで</button><button type="button" class="btn btn-soft btn-sm sc-step js-done">済</button>` : ""}
-        </li>`);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => holdSheet(x.id));
-      if (live2) {
-        li.querySelector(".js-done").addEventListener("click", () => {
-          L().remove("holds", x.id);
-          KN.motion.fire("save");
-          KN.ui.toast("済にしました", { action: { label: "元に戻す", onClick: () => L().restore("holds", x.id) } });
-        });
-        li.querySelector(".js-later").addEventListener("click", () => {
-          L().update("holds", x.id, { resurfaceOn: V().addDays(today, 7) });
-          KN.motion.fire("save");
-          KN.ui.toast("1週間あとに戻します", { action: { label: "元に戻す", onClick: () => L().update("holds", x.id, { resurfaceOn: x.resurfaceOn }) } });
-        });
-      }
-      return li;
-    };
     if (due.length) {
       const ul = node(html`<ul class="card sc-rows sc-hold-due"></ul>`);
-      due.forEach((x) => ul.append(row(x, true)));
+      ul.append(...due.map((x) => holdRow(x, true)));
       sec.append(ul);
     }
-    if (wait.length) {
-      const more = node(html`<details class="set-more sc-more sc-hold-wait"><summary>${`待っている ${wait.length}件`}</summary><ul class="card sc-rows"></ul></details>`);
-      wait.forEach((x) => more.querySelector("ul").append(row(x, false)));
-      sec.append(more);
-    }
+    if (wait.length) sec.append(holdWait(wait));
     return sec;
   }
+  const holdWait = (wait) => { const d = node(html`<details class="set-more sc-more sc-hold-wait"><summary>${`待っている ${wait.length}件`}</summary><ul class="card sc-rows"></ul></details>`);
+    d.querySelector("ul").append(...wait.map((x) => holdRow(x, false)));
+    return d; };
 
   /* ---------- 帰省プランナー（棚 trips）と 我が家の定番 ---------- */
 
@@ -501,6 +496,6 @@
     return sec;
   }
 
-  KN.socialTies = { EVENT_KINDS, deathPatches, eventSheet, eventParts, GAPS, meetOf, tiesFields, quickTie, holdsOf, quickHold, holdSheet, holdPart,
+  KN.socialTies = { EVENT_KINDS, deathPatches, eventSheet, eventParts, GAPS, meetOf, tiesFields, quickTie, holdsOf, quickHold, holdSheet, holdPart, holdRow, holdWait,
     bookOn, billsOf, souvenirClash, tripSheet, tripLine, tripPart, staplesOf, staplePut, staplePart, stapleCount };
 })();

@@ -134,5 +134,14 @@
     return li;
   }
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row };
+  /** 済ませる丸（やることの丸と同じ .check）を行の右に。印を付け、丸が満ちてから done()（ホームのすること）。 */
+  function dot(li, name, done) {
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="false" aria-label="${name}を済にする">${KN.util.icon("check")}</button>`);
+    b.addEventListener("click", () => { if (b.getAttribute("aria-checked") === "true") return;
+      b.setAttribute("aria-checked", "true"); KN.motion.fire("check"); setTimeout(done, KN.motion.ms("--m-check")); });
+    li.append(b);
+    return li;
+  }
+
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row, dot };
 })();

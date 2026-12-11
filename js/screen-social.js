@@ -218,7 +218,7 @@
     li.addEventListener("click", (e) => { if (hit) { e.stopPropagation(); e.preventDefault(); } hit = false; }, true);
   }
 
-  /* ---------------- ホーム：家族・もうすぐ・準備・確認（docs/social/REDESIGN.md 4節「ホーム」） ---------------- */
+  /* ---------------- ホーム：家族・もうすぐ・すること・気にかける人（docs/social/REDESIGN-2.md 4節「ホーム」） ---------------- */
   const SOON = 27;
   /** もうすぐ（今日から4週間の行事の日。済も）と、準備・確認（開いていてもうすぐに居ないもの）。 */
   function homeOf() {
@@ -227,29 +227,34 @@
     return { today, all, soon, acts: all.filter((s) => !s.hidden && s.startDate <= today && s.cardId !== KN.socialView.KEEP && !shown.has(s.key)) };
   }
   /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
-  const actOn = (li, s) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, (k) => react(s, k)); };
+  const swipeOn = (li, act) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, act); };
+  const actOn = (li, s) => swipeOn(li, (k) => react(s, k));
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
   /** 相手の顔（人か家）か絵。 */
   const leadOf = (s, fo) => { const x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
     return x ? F().face(x, 40, fo) : F().ped(F().kind(s)); };
 
-  /** 準備・確認：顔か絵・題・相手、右に期限の丸薬。上から「今日に出す件数」、残りは畳む。無ければ出さない。 */
+  /** すること：開いた手当て（もうすぐに居ないお礼・お返し・準備）と戻ってきた保留。顔か絵・題・相手と期限の丸薬・右に済ませる丸。
+      払える。上から「今日に出す件数」、残りと待っている保留は畳む。無ければ出さない。 */
   function prepPart(H) {
-    if (!H.acts.length) return null;
-    const sec = partOf("sc-prep", "そろそろ準備"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
+    const T = KN.socialTies, { due, wait } = T.holdsOf(L().list("holds"), H.today);
+    if (!H.acts.length && !due.length) return null;
+    const sec = partOf("sc-prep", "すること"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
     const rowOf = (s) => { const d = s.giftId ? s.dueDate : s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
       const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: F().pill(...(st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)])),
         go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
       actOn(li, s);
-      return li; };
-    top.append(...H.acts.slice(0, lim).map(rowOf));
+      return F().dot(li, sayOf(s).text, () => react(s, "done", true)); };
+    const rows = [...H.acts.map(rowOf), ...due.map((x) => T.holdRow(x, true))];
+    top.append(...rows.slice(0, lim));
     sec.append(top);
-    if (H.acts.length > lim) {
-      const more = node(html`<details class="set-more sc-more"><summary>ほか${String(H.acts.length - lim)}件</summary></details>`), rest = ul();
-      rest.append(...H.acts.slice(lim).map(rowOf));
+    if (rows.length > lim) {
+      const more = node(html`<details class="set-more sc-more"><summary>ほか${String(rows.length - lim)}件</summary></details>`), rest = ul();
+      rest.append(...rows.slice(lim));
       more.append(rest);
       sec.append(more);
     }
+    if (wait.length) sec.append(T.holdWait(wait));
     return sec;
   }
 
@@ -271,33 +276,23 @@
     sec.append(facesRow(list.map((p) => [p, ""]), { people: P }));
     return sec;
   }
-  /** 今日の人：誕生日・命日・記念日・そういえば。押すと人の頁。もうすぐの今日のカードに居るものは出さない。 */
-  function todayPeoplePart(H) {
+  /** 気にかける人：今日の人（誕生日・命日・記念日・そういえば。もうすぐの今日の行に居るものは出さない）と次に会う人（これからのやりとりの
+      「次に会ったら」）。顔・名前・何の日／いつ会う・話すこと。押すと人の頁。 */
+  function carePart(H) {
     const card = { birthday: /^age\.(birthday|hatsutanjo)$/, death: /^anniv\.memorial$/ };
     const shown = (x) => H.soon.some((m) => m.date === H.today && (x.s ? m.s.key === x.s.key
       : !!card[x.kind] && !!x.person && m.s.personId === x.person.id && card[x.kind].test(m.s.cardId || "")));
-    const list = KN.socialView.peopleToday(L().list("people"), H.all, H.today).filter((x) => x.kind === "keep" || !shown(x));
-    if (!list.length) return null;
-    const sec = node(html`<section class="sc-part sc-people-now" aria-label="今日気にかける人"><h2 class="sc-h"><span>今日気にかける人</span></h2><ul class="card sc-rows"></ul></section>`);
-    for (const x of list) {
-      const li = node(html`<li class="sc-row" data-kind="${x.kind}"><button type="button" class="sc-row-hit"><span class="sc-row-text">${x.text}</span></button></li>`);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => (x.person ? openPerson(x.person.id) : x.s && suggSheet(x.s)));
-      sec.querySelector(".sc-rows").append(li);
-    }
-    return sec;
-  }
-
-  /** 次に会う人：これからのやりとりに出てくる人の「次に会ったら」。 */
-  function nextMeetPart() {
-    const today = KN.util.todayKey();
-    const list = KN.socialView.nextMeet(L().list("people"), L().list("interactions"), today);
-    if (!list.length) return null;
-    const sec = node(html`<section class="sc-part sc-meet" aria-label="次に会う人"><h2 class="sc-h"><span>次に会う人</span></h2><ul class="card sc-rows"></ul></section>`);
-    for (const x of list) {
-      const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(x.date)}</span><span class="sc-row-text">${x.person.displayName}<span class="sc-tag">${x.asks.join("・")}</span></span></button></li>`);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => openPerson(x.person.id));
-      sec.querySelector(".sc-rows").append(li);
-    }
+    const now = KN.socialView.peopleToday(L().list("people"), H.all, H.today).filter((x) => x.kind === "keep" || !shown(x)).map((x) => {
+      const n = x.person ? x.person.displayName || "" : "";
+      return { ...x, name: n || x.text, sub: n && ["今日", x.text.slice(n.length).replace(/^[のに]/, "")].join("・") };
+    });
+    const meet = KN.socialView.nextMeet(L().list("people"), L().list("interactions"), H.today)
+      .map((x) => ({ ...x, kind: "meet", name: x.person.displayName, sub: [`${KN.util.formatDay(x.date)}に会う`, ...x.asks].join("・") }));
+    if (!now.length && !meet.length) return null;
+    const sec = partOf("sc-people-now", "気にかける人"), ul = node(html`<ul class="card sc-rows"></ul>`);
+    ul.append(...[...now, ...meet].map((x) => F().row({ lead: x.person ? F().face(x.person, 40) : F().ped(F().kind(x.s)), title: x.name, sub: x.sub,
+      go: () => (x.person ? openPerson(x.person.id) : x.s && suggSheet(x.s)), attrs: { kind: x.kind } })));
+    sec.append(ul);
     return sec;
   }
 
@@ -1703,10 +1698,10 @@
     return null;
   }
 
-  /** ホーム：（準備の間）はじめの準備・（見直しの日）週次レビュー・家族・もうすぐ・準備・確認・保留・今日の人・次に会う人・受信箱。どれも無ければ空。 */
+  /** ホーム：（準備の間）はじめの準備・（見直しの日）週次レビュー・家族・もうすぐ・すること・気にかける人・受信箱。どれも無ければ空。 */
   function homeFace() {
     const H = homeOf(), g = [[KN.socialSetup.card(), KN.socialOps.nudge()], [famPart(), soonPart(H)],
-      [prepPart(H), KN.socialTies.holdPart(), todayPeoplePart(H), nextMeetPart(), inboxPart()]].map((x) => x.filter(Boolean));
+      [prepPart(H), carePart(H), inboxPart()]].map((x) => x.filter(Boolean));
     if (!g.flat().length) return null;
     const w = node(html`<div class="sc-home"></div>`), col = (x) => { const c = node(html`<div class="sc-home-col"></div>`); c.append(...x); return c; };
     w.append(...(mq.matches && g[1].length && g[2].length ? [...g[0], col(g[1]), col(g[2])] : g.flat()));
@@ -1749,5 +1744,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart };
+  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
 })();

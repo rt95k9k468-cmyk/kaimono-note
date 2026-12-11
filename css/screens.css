@@ -7341,7 +7341,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-rm-set.is-kids { margin-inline-start: calc(var(--k, 0) * (var(--rm-w) + var(--rm-g))); }
 #screen-social .sc-rm-rest { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--rm-g); padding: 0 var(--sp-4); --rm-w: 80px; font-size: var(--fs-sub); }
 .sc-form { display: flex; flex-direction: column; gap: var(--sp-3); }
-#screen-social .sc-row .sc-step { flex: none; margin-inline-end: var(--sp-3); }
+#screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: var(--sp-3); }
 /* 贈答の一行 */
 :is(#screen-social, .sc-plan) .sc-gift-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 #screen-social .sc-check-form { margin: var(--sp-3) var(--sp-4) 0; }
