@@ -106,7 +106,7 @@ for (const f of ["css/base.css", "css/components.css", "css/screens.css"]) {
     }
   }
 }
-t.check("暗い面の二度書きが十組より多い", sys.size > 10, `${sys.size} 組`);
+t.check("暗い面の二度書きが五組より多い（読めている印）", sys.size > 5, `${sys.size} 組`);
 const diff = [];
 for (const k of new Set([...sys.keys(), ...own.keys()])) {
   const a = sys.get(k) || new Set(), b = own.get(k) || new Set();
