@@ -1126,7 +1126,7 @@
           <input class="input js-birth" value="${birthText(d)}" placeholder="2020/4/1・4/1" autocomplete="off" enterkeyhint="next"></label>
         <div class="field"><span class="field-label">性別</span><div class="js-sex"></div></div>
         <div class="field"><span class="field-label">家</span><div class="js-house"></div></div>
-        <div class="field"><span class="field-label">続柄</span><div class="js-role"></div></div>
+        <div class="field"><span class="field-label">わが家での役</span><div class="js-role"></div></div>
         <label class="field"><span class="field-label">別名</span>
           <input class="input js-alias" value="${(d.aliases || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">グループ</span>
@@ -1143,7 +1143,7 @@
             <input class="input js-wishes" value="${openWishes(d).map((w) => (w.url ? `${w.text} ${w.url}` : w.text)).join("、")}" autocomplete="off" enterkeyhint="done"></label>
         </details>
         <div class="field js-kin-f"><span class="field-label">呼び方</span><ul class="sc-kin js-kin"></ul></div>
-        <div class="field"><span class="field-label">つながり</span><ul class="sc-links js-links"></ul>
+        <div class="field"><span class="field-label">ほかの人との関係</span><ul class="sc-links js-links"></ul>
           <div class="js-kind"></div><div class="js-to" hidden></div></div>
       </div>
     `);
