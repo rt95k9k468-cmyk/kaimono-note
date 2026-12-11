@@ -17,7 +17,7 @@
     { id: "gifts",  label: "贈り物",   empty: "贈り物の記録はありません" },
     { id: "more",   label: "その他" },
     ...[["anniv", "記念日", "heart"], ["info", "家の情報", "lock"],
-      ["review", "見直し", "checklist"], ["agenda", "相談箱", "thought"], ["board", "持ち主", "users-three"], ["log", "決定", "flag"],
+      ["review", "見直し", "checklist"], ["agenda", "相談箱", "thought"],
       ["greet", "あいさつ状", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "route"], ["staple", "定番", "repeat"],
       ["know", "知識", "book", "知識カードはありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
     /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
@@ -25,7 +25,7 @@
       ["check", "贈る前", "list", "", "gifts"], ["rates", "相場", "numbers", "", "gifts"], ["expense", "交際費", "trend", "", "gifts"]].map(([id, label, ico, empty, up]) => ({ id, label, ico, empty: empty || undefined, up })),
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" }, { id: "house", label: "家", up: "people", empty: "見つかりませんでした" },
   ];
-  const MORE = [["家族の記録", "events anniv chart info"], ["夫婦で", "review agenda board log"], ["季節の行事", "greet trip staple"], ["知識と道具", "know ai tour out"]];
+  const MORE = [["家族の記録", "events anniv chart info"], ["夫婦で", "review agenda"], ["季節の行事", "greet trip staple"], ["知識と道具", "know ai tour out"]];
   const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
