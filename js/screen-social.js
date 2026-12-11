@@ -18,7 +18,7 @@
     { id: "more",   label: "その他" },
     ...[["anniv", "記念日", "heart"], ["info", "連絡先と置き場所", "lock"],
       ["review", "週のふり返り", "checklist"], ["agenda", "相談したいこと", "thought"],
-      ["greet", "年賀状など", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "route"], ["staple", "毎年のこと", "repeat"],
+      ["greet", "年賀状など", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "map-pin"], ["staple", "毎年のこと", "repeat"],
       ["know", "マナー・相場", "book", "マナー・相場はありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: "more" })),
     /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
     ...[["kids", "子ども", "sprout", "子どもの記録はありません", "people"], ["tree", "関係図", "tree-structure", "関係図はありません", "people"],
@@ -193,7 +193,7 @@
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
     customs: L().list("customs"), areas: L().list("areas"), settings: L().settings() });
   /** 一行の字：題（添え字）と、相手・持ち主・理由。 */
-  const sayOf = (s) => ({ text: s.title + (s.label && !s.title.includes(s.label) ? `（${s.label}）` : ""),
+  const sayOf = (s) => ({ text: s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
     tag: [s.name, ownerLabel(s.owner), ...(s.why || [])].filter(Boolean).join("・") });
 
   /** 行を右へ払う＝済、左＝あとで（設定 swipeAct でオフ）。縦の送り・左端（戻る）・字の選択は邪魔しない。 */
@@ -756,13 +756,15 @@
     sub: [note || (ctx.G.self && ctx.G.self.id !== p.id ? relOf(p, ctx) : ""), ageLine(p, ctx.today)].filter(Boolean).join("・"), go: () => openPerson(p.id) });
   const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（お礼は期限の日）。 */
+  const nextSay = (s) => [s.personId && s.name && `${s.name}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.part === "thanks" && s.dueDate || s.date)].filter(Boolean).join(" ");
   /** 家の行：重ねた顔・名前・地域と人数・次の予定の丸薬。押すと家の頁。 */
   function houseRow(h, ctx, members = ctx.P.filter((p) => p.householdId === h.id)) {
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));
     const lead = node(html`<span class="sc-stack"></span>`);
     lead.append(...(members.length ? members.sort(byFamily).slice(0, 3) : [h]).map((p) => F().face(p, 40, ctx.fo)));
     return F().row({ lead, title: h.name, sub: members.length ? `${members.length}人` : "", cls: "is-house", attrs: { id: h.id },
-      end: s ? F().pill(`${md(s.date)} ${s.label || s.title}`, "none") : undefined, go: () => openHouse(h.id) });
+      end: s ? F().pill(nextSay(s), "none") : undefined, go: () => openHouse(h.id) });
   }
   function plainPart(title, list) {
     const sec = node(html`<section class="sc-part" aria-label="${title}"><h2 class="sc-h"><span>${title}</span></h2></section>`);
@@ -968,7 +970,7 @@
       if (G.self) { const a = node(html`<button type="button" class="sc-h-link js-tree">関係図${icon("chevron")}</button>`); a.addEventListener("click", () => openTree(p.id)); sec.firstChild.append(a); }
       w.append(sec);
     }
-    const soon = R().suggestionsOf(ruleCtx(), t).filter((s) => s.personId === p.id && s.date).slice(0, 5);
+    const soon = R().suggestionsOf(ruleCtx(), t).filter((s) => s.personId === p.id && s.date).sort((a, c) => a.date.localeCompare(c.date)).slice(0, 5);
     if (soon.length) w.append(plainPart("これから", rowsOf(soon.map((s) => F().row({ lead: F().dblock(s.date, t), title: sayOf(s).text, go: () => suggSheet(s) })))));
     const gifts = L().list("gifts").filter(has).sort((a, c) => String(c.date || "").localeCompare(String(a.date || "")));
     if (gifts.length) w.append(plainPart("贈り物", rowsOf(gifts.map((g) => giftRow(g, true)))));
@@ -1015,7 +1017,7 @@
     const greet = cs.find((c) => /年賀|喪中|寒中|あいさつ/.test(c.key));
     const ledger = () => { const ul = rowsOf(G.map((g) => giftRow(g, true)));
       KN.ui.sheet({ title: `${h.name}との贈り物`, content: ul }); };
-    const rows = [ms.length && ["関係図", "tree-structure", "", () => openTree(ms[0].id)], S.length && ["予定", "calendar", `${md(S[0].date)} ${S[0].label || S[0].title}`, () => toFace("cal")],
+    const rows = [ms.length && ["関係図", "tree-structure", "", () => openTree(ms[0].id)], S.length && ["予定", "calendar", nextSay(S[0]), () => toFace("cal")],
       G.length && ["贈り物の記録", "gift", `${G.length}件`, ledger], ["年賀状など", "envelope-simple", greet ? greet.value || greet.key : "", () => toFace("greet")],
       ["ホームルール", "flag", cs.length ? say(cs[0]) + (cs.length > 1 ? ` ほか${cs.length - 1}` : "") : "", () => houseSheet(h.id)],
       (h.memo || h.hostingNote) && ["メモ", "notes", h.memo || h.hostingNote, () => houseSheet(h.id)]].filter(Boolean);
