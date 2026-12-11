@@ -191,6 +191,7 @@
       ai: { p: "lai", d: { purpose: "", brief: "" } },
       agenda: { p: "lq", d: { text: "" } },
       info: { p: "lv", d: { kind: "other", label: "", value: "" } },
+      spots: { p: "ly", d: { name: "", kind: "other", wentOn: null } },
     };
   }
   function socialSettingsBase() {
