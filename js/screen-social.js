@@ -1624,8 +1624,11 @@
     pickChips($(".js-occ"), KN.social.OCCASIONS.map((o) => ({ id: o, label: o })), () => occ, (v) => { occ = v; paintRecv(); }, false);
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
-    if (P.length) multiChips($(".js-who"), P.map((p) => ({ id: p.id, label: p.displayName })), ids); else $(".js-who-f").hidden = true;
-    if (H.length) pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; }); else $(".js-house-f").hidden = true;
+    /* 家：相手を選ぶと家は相手から決まるので、相手が空のとき（家ぐるみの贈り物）だけ出す。 */
+    const paintHouseF = () => { $(".js-house-f").hidden = !H.length || ids.size > 0; };
+    if (P.length) multiChips($(".js-who"), P.map((p) => ({ id: p.id, label: p.displayName })), ids, paintHouseF); else $(".js-who-f").hidden = true;
+    if (H.length) pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; });
+    paintHouseF();
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId);
 
     /* もらったときだけ：お礼とお返し。要否・期限・目安は行事と日と金額から自動で付き、直せば直した値が残る。 */
@@ -1665,7 +1668,7 @@
       if (amount === undefined) { $(".js-amount").focus(); KN.ui.toast("金額を読めませんでした"); return null; }
       /* 家：選んでいなければ、相手がみな同じ家にいるときだけその家。 */
       const homes = [...new Set(P.filter((p) => ids.has(p.id)).map((p) => p.householdId || null))];
-      const house = hh || (homes.length === 1 ? homes[0] : null);
+      const house = ids.size ? (homes.length === 1 ? homes[0] : hh) : hh;
       const rec = { direction: dir, date: day.date, personIds: [...ids], householdId: house, item, amount, occasion: occ, nameOn,
         wallet, memo: $(".js-memo").value.trim(), url: $(".js-url").value.trim(),
         ...($(".js-use").value.trim() || d.use ? { use: $(".js-use").value.trim() } : {}),
