@@ -480,12 +480,12 @@
 
   /** 窓の中の発生：期限が今日以後で、準備開始日が今日から HORIZON 日先まで。並べ替え済み。
       贈答のあとの分は、期限を過ぎても済むまで残す。 */
-  function occurrences(ctx, today) {
+  function occurrences(ctx, today, horizon) {
     const X = prep(ctx);
     X.today = today;
     const y = +today.slice(0, 4);
     X.years = [y - 1, y, y + 1, y + 2];
-    const end = add(today, HORIZON);
+    const end = add(today, horizon || HORIZON);
     const out = [];
     for (const card of SEED().cards) {
       for (const o of cardOccurrences(X, card)) {
@@ -554,14 +554,14 @@
   /** 閉じているか（済・今年はしない・来年から・やめる、あとでの間）。 */
   const closed = (s, today) => CLOSED.includes(s.status) || (s.status === "snoozed" && !!s.snoozeUntil && s.snoozeUntil > today);
 
-  /** 提案の一覧：発生に棚の反応を重ね、閉じたものを外して並べる（opts.all で閉じたものも hidden つきで）。
+  /** 提案の一覧：発生に棚の反応を重ね、閉じたものを外して並べる（opts.all で閉じたものも hidden つきで。opts.horizon で先の窓の日数）。
       棚にだけある提案（手で入れた・AI）も、開いていれば混ぜる。 */
   function suggestionsOf(ctx, today, opts) {
     const all = !!(opts && opts.all);
     const stored = storedOf(ctx && ctx.suggestions);
     const never = new Set([...stored.values()].filter((r) => r.status === "never").map((r) => pairOf(r.occurrenceKey)));
     const out = [], seen = new Set();
-    for (const o of occurrences(ctx, today)) {
+    for (const o of occurrences(ctx, today, opts && opts.horizon)) {
       seen.add(o.key);
       if (never.has(pairOf(o.key))) continue;
       const r = stored.get(o.key);

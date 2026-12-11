@@ -516,8 +516,10 @@
     picks = [];
     const rowsAt = (marks, ok) => [...marks].flatMap(([d, xs]) => xs.filter((x) => ok(x, d)).map((x) => (picks.push(x.s), [d, planRow({ ...x, date: d }, now, fo)])));
     if (calMode === "list") {
+      /* 一覧は一度だけ引いて月に分ける（月ごとに引き直すと12回で重い。窓は1年あれば足りる：準備開始は期限より前）。 */
+      const all = R().suggestionsOf(ctx, now, { all: true, horizon: 400 });
       for (let i = 0; i < 12; i++) {
-        const ym = shiftYm(nowYm, i), rows = rowsAt(marksOfMonth(ctx, ym), (x, d) => x.kind === "due" && d >= now), t = ym.slice(0, 4) === y ? `${+ym.slice(5)}月` : ymText(ym);
+        const ym = shiftYm(nowYm, i), rows = rowsAt(KN.socialView.monthMarks(all, ym), (x, d) => x.kind === "due" && d >= now), t = ym.slice(0, 4) === y ? `${+ym.slice(5)}月` : ymText(ym);
         if (!rows.length) continue;
         const sec = node(html`<section class="sc-part sc-plan-mon" data-ym="${ym}" aria-label="${t}"><h2 class="sc-h"><button type="button" class="sc-h-hit">${t}</button></h2></section>`);
         sec.querySelector(".sc-h-hit").addEventListener("click", () => go(ym, "month"));
@@ -981,7 +983,7 @@
     return w;
   }
 
-  /** 家の頁：写真・名前と丸薬 → この家の人 → 関係図・予定・贈答の台帳・あいさつ状・ならわし（右に今の一言）→ 住所・宗派（畳む）。直すは紙。 */
+  /** 家の頁：写真・名前と丸薬 → この家の人 → 関係図・予定・贈答の台帳・あいさつ状・ならわし（あれば）→ 住所・宗派（あるものだけ畳む）。直すは紙。 */
   function housePage() {
     const h = L().get("households", hid);
     if (!h) return null;
@@ -1002,11 +1004,11 @@
       KN.ui.sheet({ title: `${h.name}との贈り物`, content: ul }); };
     const rows = [ms.length && ["関係図", "tree-structure", "", () => openTree(ms[0].id)], S.length && ["予定", "calendar", nextSay(S[0]), () => toFace("cal")],
       G.length && ["贈り物の記録", "gift", `${G.length}件`, ledger], ["年賀状など", "envelope-simple", greet ? greet.value || greet.key : "", () => toFace("greet")],
-      ["ホームルール", "flag", cs.length ? say(cs[0]) + (cs.length > 1 ? ` ほか${cs.length - 1}` : "") : "", () => houseSheet(h.id)],
+      cs.length && ["ホームルール", "flag", say(cs[0]) + (cs.length > 1 ? ` ほか${cs.length - 1}` : ""), () => houseSheet(h.id)],
       (h.memo || h.hostingNote) && ["メモ", "notes", h.memo || h.hostingNote, () => houseSheet(h.id)]].filter(Boolean);
     w.append(rowsOf(rows.map(([title, ico, end, go]) => F().row({ lead: F().ped("misc", 40, ico), title, end: end || undefined, go })), 1));
     const more = HOUSE_MORE.filter(([k]) => ["address", "religion", "temple"].includes(k) && h[k]);
-    if (more.length) w.append(node(html`<details class="set-more sc-more sc-pad"><summary>住所・宗派</summary><dl class="sc-dl">${more.map(([k, l]) => html`<dt>${l}</dt><dd>${h[k]}</dd>`)}</dl></details>`));
+    if (more.length) w.append(node(html`<details class="set-more sc-more sc-pad"><summary>${[...new Set(more.map(([k, l]) => (k === "temple" ? "宗派" : l)))].join("・")}</summary><dl class="sc-dl">${more.map(([k, l]) => html`<dt>${l}</dt><dd>${h[k]}</dd>`)}</dl></details>`));
     return w;
   }
 
@@ -1217,6 +1219,8 @@
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
   const HOUSE_MORE = [["address", "住所"], ["travelTime", "わが家からの時間"], ["religion", "宗派"], ["temple", "菩提寺"],
     ["hostingNote", "来たときのもてなし"], ["memo", "メモ"]];
+  /* 家の紙は 名前・担当・住所・メモ。ほかの5つ（時間・宗派・菩提寺・もてなし・ならわし）は値のある家だけ出す。
+     出さない欄は rec に入れない（update は足し合わせなので記録は残る。REDESIGN-2 11節）。 */
   function houseSheet(id) {
     const d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both" };
     let region = d.region || L().settings().region, owner = d.owner || "both";
@@ -1225,27 +1229,21 @@
         <label class="field"><span class="field-label">名前</span>
           <input class="input js-name" value="${d.name}" autocomplete="off" enterkeyhint="next"></label>
         <div class="field"><span class="field-label">担当</span><div class="js-owner"></div></div>
-        <details class="set-more sc-more"><summary>くわしく</summary></details>
       </div>
     `);
     const $ = (s) => body.querySelector(s);
-    const more = $(".sc-more");
-    for (const [k, label] of HOUSE_MORE) {
-      more.append(node(html`<label class="field"><span class="field-label">${label}</span>
-        <input class="input" data-k="${k}" value="${d[k] || ""}" autocomplete="off" enterkeyhint="next"></label>`));
-    }
     /* ならわし：「お歳暮：やらない、年賀状：送る」のように、「、」区切りで一つずつ。 */
     const rules = (Array.isArray(d.customs) ? d.customs : []).filter((c) => c && c.key);
-    more.append(node(html`<label class="field"><span class="field-label">ホームルール</span>
-      <input class="input" data-k="customsText" value="${rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")}" autocomplete="off" enterkeyhint="done"></label>`));
-    more.open = HOUSE_MORE.some(([k]) => d[k]) || !!rules.length;
+    const fs = [...HOUSE_MORE.filter(([k]) => k !== "memo" && (k === "address" || d[k])).map(([k, l]) => [k, l, d[k] || ""]),
+      ...(rules.length ? [["customsText", "ホームルール", rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")]] : []), ["memo", "メモ", d.memo || ""]];
+    for (const [k, label, v] of fs) body.append(node(html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v}" autocomplete="off" enterkeyhint="next"></label>`));
     pickChips($(".js-owner"), OWNERS, () => owner, (v) => { owner = v; }, false);
     const read = () => {
       const name = $(".js-name").value.trim();
       if (!name) { $(".js-name").focus(); return null; }
       const rec = { name, region, owner };
-      more.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });
-      rec.customs = words(rec.customsText).map((x) => {
+      body.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });
+      if ("customsText" in rec) rec.customs = words(rec.customsText).map((x) => {
         const [key, ...v] = x.split(/[：:]/);
         return { scope: "household", householdId: id || null, key: key.trim(), value: v.join("：").trim() };
       }).filter((c) => c.key);

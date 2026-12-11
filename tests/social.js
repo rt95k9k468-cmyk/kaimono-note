@@ -517,6 +517,21 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("家の頁：地域・持ち主の丸薬、関係図・あいさつ状・ならわし（右に今の一言）、住所・宗派は畳む",
     pg4.house.pills === "二人" && /関係図/.test(pg4.house.rows) && /年賀状など\|ホームルール/.test(pg4.house.rows) && pg4.house.ends.split("|").includes("送る")
     && pg4.house.ends.split("|").includes("お歳暮：やらない ほか1") && pg4.house.fold === "住所・宗派" && pg4.house.open === false, JSON.stringify(pg4.house));
+  /* 家の紙を軽く（REDESIGN-2 11-1）：新しい紙は 名前・担当・住所・メモ。値のある欄だけ出し、出さない欄は書かない。 */
+  const hs = await page.evaluate(async () => {
+    const S = KN.screens.social, L = KN.store.social, ks = () => [...document.querySelectorAll(".sheet .sc-form [data-k]")].map((f) => f.dataset.k).join(" ");
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), H = L.list("households"), a = H.find((x) => x.name === "試験の実家"), b = H.find((x) => x.name === "試験の家");
+    S.houseSheet(null); await wait(300); const fresh = ks(); document.querySelector(".sheet .js-cancel").click(); await wait(300);
+    S.houseSheet(a.id); await wait(300); const had = ks(); document.querySelector('.sheet [data-k="memo"]').value = "試験のメモ"; document.querySelector(".sheet .js-ok").click(); await wait(400);
+    S.houseSheet(b.id); await wait(300); document.querySelector(".sheet .js-ok").click(); await wait(400);
+    const a2 = L.get("households", a.id), b2 = L.get("households", b.id);
+    S.openHouse(b.id); await wait(200);
+    const bRows = [...document.querySelectorAll("#screen-social .sc-house .sc-row-text")].map((e) => e.textContent).join("|"), bFold = !!document.querySelector("#screen-social .sc-house details");
+    return { fresh, had, rel: a2.religion, cu: (a2.customs || []).map((c) => c.key).join(), memo: a2.memo, bCu: JSON.stringify(b2.customs) === JSON.stringify(b.customs) && !("religion" in b2), bRows, bFold };
+  });
+  t.check("家の紙：新しい紙は 名前・担当・住所・メモ。宗派・ならわしのある家は欄が出て、直して保存しても値が残る。無い家には書かない",
+    hs.fresh === "address memo" && hs.had === "address religion customsText memo" && hs.rel === "架空宗" && hs.cu === "お歳暮,年賀状" && hs.memo === "試験のメモ"
+    && hs.bCu && !/ホームルール/.test(hs.bRows) && !hs.bFold, JSON.stringify(hs));
   await page.evaluate(() => KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await page.waitForTimeout(300);
   await page.click('#screen-social .sc-adds [data-a="note"]');
