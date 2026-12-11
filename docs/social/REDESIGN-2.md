@@ -2,7 +2,7 @@
 
 利用者の依頼（12月11日）：構造の分かりやすさと、見た目の分かりやすさが足りない。色味が少なく見づらい。デザインを中心に構造も含めて
 （「その他」は「…」のままでよい）。ChatGPT の見立て（「…」に字・贈り物の道具を下げる・同じ日をまとめる・ホームの見出し）も受けて。
-**この節は計画。** 段（7節）ごとに screen.md・data.md の決めごとを書き換え、ここは段の目次として残す。前の作り直しは REDESIGN.md（済）。
+**S0〜S6 は済。今の形は screen.md・data.md**（ここは経緯と見本の目次として残す）。いま｜あと は `shots/social/20-before-after.jpg`。前の作り直しは REDESIGN.md（済）。
 
 見本（いま｜案。字は作りもの。本物の帯・色・字の中に差しこんで撮った。390px）：
 
@@ -126,7 +126,7 @@
 | S3（済） | ホーム：すること（保留を入れる・済ませる丸）・気にかける人・段の名 | screen-social.js・social-ties.js（`holdPart`） | 重い・中 |
 | S4（済） | 贈り物：道具の列・お礼お返しの丸・向きの字・家の名・行事の日・日付未定・絞り込みの場所 | screen-social.js | 重い・中 |
 | S5（済） | その他の目次・「…」の丸・道具の列の移し替え（決まれば）・予定の紙の頭と帯・家の頁の頭。**＋11節（家の紙の欄・行きたい所）** | screen-social.js・social-kids.js（`careBlock`）・11節は store.js・sync.js も | 重い・中 |
-| S6 | 仕上げ：広い幅・暗い面・モダン・特大の字・案内（tour.js）・screen.md と data.md の書き換え・いま｜あと の撮り比べ・iphone-check に一行 | screens.css・tour.js・docs | 軽い・高 |
+| S6（済） | 仕上げ：広い幅・暗い面・モダン・特大の字・案内（tour.js）・screen.md と data.md の書き換え・いま｜あと の撮り比べ・iphone-check に一行 | screens.css・tour.js・docs | 軽い・高 |
 
 - 段ごとに回す：`tests/social.js`（形が変わる所——`.sc-soon-card`・`.sc-plan-mon .sc-row`・`.sc-gifts > .sc-tiles`・`.sc-home > section` の順・
   上の札の字——はその段で直す）・`daily-rules.js`・`empty-no-text.js`・`words.js`・`registry.js`。S1・S6 は共通の見た目に触れるので、流したあと全部を裏で。

@@ -2499,7 +2499,13 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const s4 = await say();
   await page.click('#screen-social .sc-nav [data-id="gifts"]');
   await page.waitForTimeout(400);
+  const s4b = await say();
+  await page.click("#screen-social .sc-tab.is-more");
+  await page.waitForTimeout(400);
+  const s4c = await say(), f4c = await page.evaluate(() => KN.screens.social.face() + (document.querySelector("#screen-social .sc-prep") ? ":prep" : ""));
+  if (s4c === "済んだら右の丸") { await page.click(".tour .js-next"); await page.waitForTimeout(300); }
   const s5 = await say();
+  t.check("案内：贈り物の次は「…」・その次はホームのすること（あれば）", s4b === "行きたい所・使い方は「…」" && (s4c === "済んだら右の丸") === f4c.endsWith(":prep"), `${s4b}|${s4c}|${f4c}`);
   await page.click("#dock .js-new");
   await page.waitForTimeout(500);
   const hid = (await say()) === "" && (await page.evaluate(() => KN.ui.sheetsOpen())) === 1;
@@ -2563,6 +2569,53 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     s1.cols === "primary,fuji,yamabuki,take" && s1.house === "primary" && s1.ini === "誠,高", JSON.stringify(s1));
   t.check("S1：朱は14日以内か過ぎた期限だけ・「あと◯日」は今日明日だけ朱・見出し19px・藍の丸薬なし",
     s1.near === "due,none,due" && s1.left === "is-near|is-near|" && s1.h === "19px" && s1.prep === 0, JSON.stringify(s1));
+
+  /* REDESIGN-2 S6：特大の字であふれない・道具の字は二行まで・色の台の絵は暗い面とコントラストを上げるで 3:1 以上・
+     その他の目次と「行った」は上のカードと同じ幅・家の行の丸薬は「名さん」で切れたら「…」・すること の丸薬は副の行。 */
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    const S = KN.store, L = S.social, d = (n) => KN.social.addDays(KN.util.todayKey(), n);
+    S.reset(); L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" } });
+    const own = L.add("households", { name: "試験のわが家" }), h = L.add("households", { name: "試験のとても長い名前の実家" });
+    L.add("people", { displayName: "試験 自分", roles: ["self"], householdId: own.id });
+    const g = L.add("people", { displayName: "試験 とても長い名前の正", householdId: h.id, birthDate: "1956-" + d(3).slice(5) });
+    L.add("gifts", { direction: "received", personIds: [g.id], item: "とても長い名前の品物の試験", occasion: "お歳暮", date: d(-2), thanks: "none" });
+    L.add("spots", { name: "試験の宿", kind: "stay" }); L.add("spots", { name: "試験の公園", kind: "play", wentOn: d(-3) });
+    KN.app.applyTextSize("xl"); KN.app.showScreen("social");
+  });
+  const s6 = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector("#screen-social " + s), W = innerWidth, o = { wide: [], clamp: [] };
+    const x = (e) => e && Math.round(e.getBoundingClientRect().left), w = (e) => e && Math.round(e.getBoundingClientRect().width);
+    o.k = getComputedStyle(document.documentElement).getPropertyValue("--fs-k").trim();
+    for (const f of ["home", "people", "cal", "gifts", "more", "spots"]) {
+      KN.screens.social.toFace(f); await wait(150);
+      const bad = [...document.querySelectorAll("#screen-social *")].filter((e) => !e.closest(".chip-row") && e.getBoundingClientRect().right > W + 1);
+      if (bad.length || document.documentElement.scrollWidth > W + 1) o.wide.push(f + ":" + bad.slice(0, 2).map((e) => e.className).join());
+      for (const s of document.querySelectorAll("#screen-social .is-tools .sc-tile > span:first-of-type")) if (s.getBoundingClientRect().height > 2.6 * parseFloat(getComputedStyle(s).lineHeight || 20)) o.clamp.push(f);
+      if (f === "home") { const a = q(".sc-act"); o.act = a && !!a.querySelector(".sc-row-main > .sc-pill") && !a.querySelector(".sc-row-hit > .sc-pill"); o.cardX = x(q(".sc-part > .card")); }
+      if (f === "people") { const p = q(".is-house .sc-pill"), r = p.closest(".sc-row"); o.pill = [p.textContent, p.getBoundingClientRect().right <= r.getBoundingClientRect().right, p.scrollWidth > p.clientWidth]; }
+      if (f === "more") o.more = [x(q(".sc-others .card")), w(q(".sc-others .card"))];
+      if (f === "spots") o.went = [x(q(".sc-spots .card")), w(q(".sc-spots .card")), x(q(".sc-went")), w(q(".sc-went"))];
+    }
+    return o;
+  });
+  t.check("S6：特大の字で6つの面が横にあふれない・道具の字は二行まで", s6.k === "1.25" && !s6.wide.length && !s6.clamp.length, JSON.stringify(s6));
+  t.check("S6：その他の目次はほかの面のカードと同じ左・「行った」は上のカードと同じ幅", s6.more[0] === s6.cardX && s6.went[0] === s6.went[2] && s6.went[1] === s6.went[3], JSON.stringify(s6));
+  t.check("S6：家の行の丸薬は「名さん」で行の内に収まり切れたら「…」・すること の丸薬は副の行", /^とても長い名前の正さん/.test(s6.pill[0]) && s6.pill[1] && s6.pill[2] && s6.act, JSON.stringify(s6));
+  const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => (c.startsWith("color(") ? v : v / 255)).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const lowPed = [];
+  for (const [theme, contrast] of [["dark", "no-preference"], ["light", "more"], ["dark", "more"]]) {
+    await page.emulateMedia({ colorScheme: theme, contrast });
+    const cs = await page.evaluate(async () => {
+      KN.app.applyTextSize("std"); KN.screens.social.toFace("cal"); await new Promise((r) => setTimeout(r, 200));
+      const box = document.querySelector("#screen-social .sc-ped"), out = [];
+      for (const k of ["gift", "letter", "kid", "meet", "cele", "misc"]) { box.dataset.k = k; const c = getComputedStyle(box); out.push([k, c.color, c.backgroundColor]); }
+      return out;
+    });
+    for (const [k, fg, bg] of cs) { const [a, b] = [lum(fg), lum(bg)].sort((p, q) => q - p), r = (a + 0.05) / (b + 0.05); if (r < 3) lowPed.push(`${theme}/${contrast}/${k}:${r.toFixed(2)}`); }
+  }
+  await page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
+  t.check("S6：色の台の絵は暗い面・コントラストを上げるで 3:1 以上（6つの種類）", !lowPed.length, lowPed.join(" "));
 
   t.check("エラーが出ていない", errors.length === 0, errors.join("\n"));
   await browser.close();

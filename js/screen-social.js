@@ -93,7 +93,7 @@
       const sec = partOf("", h);
       sec.append(rowsOf(ids.split(" ").map((id) => { const [l, ico] = extra[id] || [faceOf(id).label, faceOf(id).ico];
         return F().row({ lead: F().ped(id === "spots" ? "meet" : k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
-          end: n[id] ? node(html`<span class="sc-chev"><span class="sc-n">${String(n[id])}</span>${icon("chevron")}</span>`) : undefined }); }), 1));
+          end: n[id] ? node(html`<span class="sc-chev"><span class="sc-n">${String(n[id])}</span>${icon("chevron")}</span>`) : undefined }); })));
       w.append(sec);
     }
     return w;
@@ -117,6 +117,7 @@
   function tour() {
     KN.tour.start("social", [["#screen-social .sc-nav", "ここで切り替え", () => toFace("home")], ["#screen-social .sc-family", "押すとその人の頁", ppl],
       ["#screen-social .sc-home-fam ~ .sc-part", "実家・親戚・友人はここ", ppl], ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈り物"],
+      ["#screen-social .sc-tab.is-more", "行きたい所・使い方は「…」"], ["#screen-social .sc-prep", "済んだら右の丸", () => toFace("home")],
       ["#dock .js-new", "思いついたら＋に一言", () => toFace("home")]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
@@ -246,8 +247,8 @@
     if (!H.acts.length && !due.length) return null;
     const sec = partOf("sc-prep", "すること"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
     const rowOf = (s) => { const d = s.giftId ? s.dueDate : s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
-      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: F().pill(...(st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)])),
-        go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
+      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: false, go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
+      li.querySelector(".sc-row-main").append(F().pill(...(st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)])));   // 相手と期限の丸薬は副の行に（題を割らない）
       actOn(li, s);
       return F().dot(li, sayOf(s).text, () => react(s, "done", true)); };
     const rows = [...H.acts.map(rowOf), ...due.map((x) => T.holdRow(x, true))];
@@ -749,7 +750,7 @@
   const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（お礼は期限の日）。 */
-  const nextSay = (s) => [s.personId && s.name && `${s.name}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.part === "thanks" && s.dueDate || s.date)].filter(Boolean).join(" ");
+  const nextSay = (s) => [s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.part === "thanks" && s.dueDate || s.date)].filter(Boolean).join(" ");
   /** 家の行：重ねた顔・名前・地域と人数・次の予定の丸薬。押すと家の頁。 */
   function houseRow(h, ctx, members = ctx.P.filter((p) => p.householdId === h.id)) {
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));

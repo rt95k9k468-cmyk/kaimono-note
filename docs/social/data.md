@@ -3,8 +3,8 @@
 ## 置き場
 
 - state（localStorage `kaimono-note-v2`）の入れ物 `social`。自動の控え・記録の写し・Dropbox・書き出しにそのまま乗る（利用者が選んだ）。
-- 棚：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
-  `playbooks` `holds` `trips` `ai`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
+- 棚（18）：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
+  `playbooks` `holds` `trips` `ai` `agenda` `info` `spots`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
 - 写真は state に入れない（ノートの画像の IndexedDB）。人・家は `photo:{id}` だけ（`social-face.js`）。`people[].pinned`（true）＝ホームの家族の帯に出す人。
   どちらも欠けてよい欄（移行なし）。作り直し（REDESIGN）で記録の形はこれだけ足した。掃除と戻すは `socialIds()` で消した印の人・家まで数える。`ai`（ブリーフの全文）は Phase 8 で件数に上限。
 
@@ -19,6 +19,8 @@
   理由：新しい版の値を古い版が既定へ戻さない（storage.md「知らない欄」）。
 - 書く道は `KN.store.social`（`list`・`get`・`add`・`update`・`remove`・`restore`・`settings`・`setSettings`）。返す一件は写し。
 - 件数（`countsOf().social`）は消える前の控えの見張りと、控えの「空」の判定に入る。
+- **見た目は描くたびに引き、記録に書かない**（REDESIGN-2）：種類と色の台（`socialFace.kind`。カードの id の表）・一人ずつの色・名の頭文字・
+  日ごとの塊・贈り物の家の名と行事の日・家の行の「名さん」。作り直し（S0〜S6）で足した欄は `spots` の棚だけ（移行なし）。
 
 ## 同期（利用者が「はじめから送る」を選んだ）
 
