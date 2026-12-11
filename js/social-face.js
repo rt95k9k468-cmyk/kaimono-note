@@ -76,7 +76,7 @@
     const s = SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a), 40);
     const hid = x && (x.householdId !== undefined ? x.householdId : String(x.id || "").startsWith("lh") ? x.id : null);
     const c = colorOf(hid, o.people, o.houses, x);
-    const el = node(html`<span class="sc-face" data-size="${s}" data-c="${c}" aria-hidden="true"><b>${initialOf(x)}</b></span>`);
+    const el = node(html`<span class="sc-face" data-size="${s}" data-c="${c}" aria-hidden="true"><b>${initialOf(x && maskLabel(x.id) ? { name: maskLabel(x.id) } : x)}</b></span>`);
     const id = x && x.photo && x.photo.id;
     /* 設定 hidePhotos：写真を読まず頭文字のまま（記録・画像は触らない。reconcile に足さず読むところで既定＝出す）。 */
     const hide = L() && L().settings().hidePhotos === true;
@@ -143,5 +143,82 @@
     return li;
   }
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row, dot };
+  /* ---- 続柄で出す（設定 maskNames。スクショ用）：画面に出た名前の字だけを続柄（娘・長女・夫・実家・娘の友だち）に
+     差し替える（daily の social 札・週月の印も）。記録・入力欄・contenteditable は触らない。reconcile に足さず読むところで既定＝名前のまま。 ---- */
+  const maskOn = () => !!(L() && L().settings().maskNames === true);
+  const ORD = ["長", "次", "三", "四", "五", "六"];
+  const SCOPE = "#screen-social, .sd-card, .wk-ev.is-social, .sheet, .toast", SKIP = "input, textarea, select, [contenteditable], script, style";
+  let mt = null, mo = null;
+  function maskTable() {
+    if (mt) return mt;
+    const live = (a) => (a || []).filter((x) => x && !x.deletedAt), has = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
+    const P = live(L().list("people")), H = live(L().list("households")), G = KN.social.graph(P), self = G.self;
+    const lab = new Map(), hlab = new Map(), first = [], circ = [], guard = [];
+    const born = (a, b) => String(a.birthDate || "9").localeCompare(String(b.birthDate || "9")) || String(a.id).localeCompare(String(b.id));
+    /* 同じ呼び方が二人なら：娘・息子は長女・次男…、ほかは A・B（生まれた順）。 */
+    const settle = (list, out) => {
+      const by = new Map();
+      for (const [x, base] of list) { if (!by.has(base)) by.set(base, []); by.get(base).push(x); }
+      for (const [base, xs] of by) xs.sort(born).forEach((x, i) => out.set(x.id, xs.length === 1 ? base
+        : base === "娘" && i < ORD.length ? `${ORD[i]}女` : base === "息子" && i < ORD.length ? `${ORD[i]}男` : `${base}${String.fromCharCode(65 + (i % 26))}`));
+    };
+    for (const p of P) {
+      const t = has(p, "self") ? "自分" : self ? KN.social.kin(P, self.id, p.id, G) : "";
+      const c = !t && (Array.isArray(p.circles) ? p.circles : []).find((x) => x && x.childId);
+      if (t || !c) first.push([p, t || "友人"]); else (c.kind === "guardian" ? guard : circ).push([p, c]);
+    }
+    settle(first, lab);
+    settle(circ.map(([p, c]) => [p, `${lab.get(c.childId) || "子"}の${c.kind === "teacher" ? "先生" : "友だち"}`]), lab);
+    settle(guard.map(([p, c]) => [p, c.of && lab.get(c.of) ? `${lab.get(c.of)}の親` : `${lab.get(c.childId) || "子"}の友だちの親`]), lab);
+    settle(H.map((h) => {
+      const mem = P.filter((p) => p.householdId === h.id).sort(born), l = mem.length ? lab.get(mem[0].id) : "";
+      return [h, mem.some((p) => has(p, "self") || has(p, "spouse")) ? "わが家" : /^(父|母|親)$/.test(l) ? "実家"
+        : /^(義父|義母|義理の親)$/.test(l) ? "義実家" : l ? `${l}の家` : "家"];
+    }), hlab);
+    /* 名前・よみ・呼び名と、その空白で切った語。二人以上に当たる語（名字）は「◯◯」。長い語から当てる。 */
+    const pairs = new Map(), shared = new Set();
+    const put = (n, l) => { n = String(n || "").trim(); if ([...n].length < 2 || n === l) return;
+      if (pairs.has(n) && pairs.get(n) !== l) shared.add(n); else pairs.set(n, l); };
+    for (const p of P) for (const n of [p.displayName, p.kana, ...(p.aliases || [])]) {
+      put(n, lab.get(p.id)); for (const w of String(n || "").split(/[\s　]+/)) put(w, lab.get(p.id)); }
+    for (const h of H) { put(h.name, hlab.get(h.id)); put(String(h.name || "").replace(/家$/, ""), hlab.get(h.id)); }
+    for (const n of shared) pairs.set(n, "◯◯");
+    const keys = [...pairs.keys()].sort((a, b) => b.length - a.length);
+    const re = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g") : null;
+    return (mt = { lab, hlab, re, pairs });
+  }
+  const masked = (t) => { const T = maskTable(); return T.re ? String(t).replace(T.re, (m) => T.pairs.get(m)) : t; };
+  /** 続柄の呼び方（人か家の id。仮名でなければ ""）。 */
+  const maskLabel = (id) => (maskOn() ? maskTable().lab.get(id) || maskTable().hlab.get(id) || "" : "");
+  function scrub(n) {
+    const el = n.nodeType === 3 ? n.parentElement : n;
+    if (!el || el.nodeType !== 1 || el.closest(SKIP)) return;
+    const fix = (t) => { const v = masked(t.nodeValue); if (v !== t.nodeValue) t.nodeValue = v; };
+    if (n.nodeType === 3) { fix(n); return; }
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) if (!t.parentElement.closest(SKIP)) fix(t);
+    for (const a of [el, ...el.querySelectorAll("[aria-label]")]) {
+      const v = a.getAttribute("aria-label"); if (v) { const m = masked(v); if (m !== v) a.setAttribute("aria-label", m); } }
+  }
+  /* 字が書き換わるたびに見張る（紙・知らせも）。外したら social を組み直して名前に戻す。 */
+  function maskSync() {
+    mt = null;
+    const on = maskOn();
+    if (on && !mo && document.body) {
+      mo = new MutationObserver((ms) => { for (const m of ms) {
+        if (m.type === "characterData") { if (m.target.parentElement && m.target.parentElement.closest(SCOPE)) scrub(m.target); continue; }
+        for (const a of m.addedNodes) { const e = a.nodeType === 3 ? a.parentElement : a;
+          if (e && e.closest && e.closest(SCOPE)) scrub(a); else if (a.nodeType === 1) a.querySelectorAll(SCOPE).forEach(scrub); } } });
+      mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    } else if (!on && mo) {
+      mo.disconnect(); mo = null;
+      const S = KN.screens && KN.screens.social;
+      if (S && S.render && document.querySelector("#screen-social .js-body")) S.render();
+    }
+    if (on) document.querySelectorAll(SCOPE).forEach(scrub);
+  }
+  if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
+
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row, dot, maskLabel, maskSync };
 })();

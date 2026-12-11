@@ -558,6 +558,22 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const on = KN.socialFace.face(m, 120);
     return { offOk, kept: !!(m.photo && m.photo.id), on: !!on.dataset.photo }; });
   t.check("設定：写真を出さないと顔は頭文字だけ（記録は残り、外すと戻る）", hp.offOk && hp.kept && hp.on, JSON.stringify(hp));
+  /* 設定「名前を続柄で出す」（スクショ用）：画面の字だけ続柄に。記録・入力欄は名前のまま、外すと戻る */
+  await page.evaluate(() => { KN.screens.social.toFace("people"); KN.store.social.setSettings({ maskNames: true }); });
+  await page.waitForTimeout(400);
+  const mk = await page.evaluate(async () => { const L = KN.store.social, m = L.list("people").find((p) => p.displayName === "試験の母");
+    const txt = () => document.querySelector("#screen-social").textContent;
+    const r = { lab: KN.socialFace.maskLabel(m.id), gone: !txt().includes("試験の母"), rec: L.get("people", m.id).displayName };
+    KN.screens.social.openPerson(m.id); await new Promise((f) => setTimeout(f, 300));
+    r.hero = document.querySelector("#screen-social .sc-hero-name").textContent;
+    KN.screens.social.personSheet(m.id); await new Promise((f) => setTimeout(f, 300));
+    r.input = (document.querySelector(".sheet input.js-name") || {}).value; r.title = document.querySelector(".sheet .sheet-title").textContent;
+    KN.ui.closeSheet && KN.ui.closeSheet(); document.querySelectorAll(".sheet .js-cancel, .sheet-backdrop").forEach((b) => b.click());
+    L.setSettings({ maskNames: false }); await new Promise((f) => setTimeout(f, 300));
+    r.back = document.querySelector("#screen-social .sc-hero-name").textContent;
+    return r; });
+  t.check("設定：名前を続柄で出すと画面は続柄（記録・入力欄は名前のまま、外すと戻る）",
+    mk.lab && mk.gone && mk.hero === mk.lab && !mk.title.includes("試験の母") && mk.rec === "試験の母" && mk.input === "試験の母" && mk.back === "試験の母", JSON.stringify(mk));
   await page.evaluate(() => { const m = KN.store.social.list("people").find((p) => p.displayName === "試験の母"); KN.store.social.update("people", m.id, { photo: null, updates: [] });
     const h =KN.store.social.list("households").find((x) => x.name === "試験の実家"); KN.store.social.update("households", h.id, { address: null, religion: null, customs: null }); KN.screens.social.toFace("people"); });
 
