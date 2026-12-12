@@ -1891,7 +1891,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     S.houseSheet(ho.id); await wait(300); const other = !!q(".js-wed"); q(".js-cancel").click(); await wait(300);
     S.houseSheet(hp.id); await wait(300); const shown = !!q(".js-wed"); q(".js-wed").value = "1977/4/29"; q(".js-ok").click(); await wait(400);
     const wd = L.get("households", hp.id).weddingDate;
-    S.eventSheet(null); await wait(350); const hidBirth = q(".js-due-f").hidden;
+    KN.socialTies.eventSheet(null); await wait(350); const hidBirth = q(".js-due-f").hidden;
     q('.js-kind .chip[data-id="pregnancy"]').click(); await wait(100); const dueOn = !q(".js-due-f").hidden;
     const today = KN.util.todayKey();
     q(".js-due").value = "1/1"; [...document.querySelectorAll(".sheet .js-who .chip")].find((c) => c.textContent.includes(self.displayName)).click(); await wait(100);
