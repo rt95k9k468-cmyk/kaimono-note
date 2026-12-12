@@ -65,6 +65,10 @@
   ];
 
   const byId = (id) => KINDS.find((k) => k.id === id) || KINDS[KINDS.length - 1];
+  /* ビールの糖質オフ・ゼロ系と度数4%は 30kcal/100ml（ふつうは kind の目安）。 */
+  const kcal100Of = (kind, text, abv) =>
+    kind.id === "beer" && (abv === 4 || /糖質\s*(オフ|ゼロ|0|ｾﾞﾛ|off)/i.test(String(text || "").normalize("NFKC")))
+      ? 30 : kind.kcal100;
 
   /* 「一杯」がどれくらいか。種類で違います——ビールの一杯と
      ウイスキーの一杯（シングル）を同じ量で数えるわけにはいきません。 */
@@ -230,8 +234,8 @@
     const alcoholG = Math.round(volume * (abv / 100) * 0.8 * 10) / 10;
     /* 種類ごとの目安があるならそちらを。ビールは糖質のぶん、
        純アルコール×7 より高くなります。 */
-    const kcal = kind.kcal100
-      ? Math.round(volume * kind.kcal100 / 100)
+    const kcal = kcal100Of(kind, text, abv)
+      ? Math.round(volume * kcal100Of(kind, text, abv) / 100)
       : Math.round(alcoholG * 7);
 
     /* 銘柄。種類を表す言葉と、数や単位を取り除いて残ったもの。
@@ -420,7 +424,8 @@
     const n = Math.max(0, Number(count) || 0);
     const volume = round1(t.ml * n);
     const alcoholG = round1(volume * (t.abv / 100) * 0.8);
-    const kcal = k.kcal100 ? Math.round(volume * k.kcal100 / 100) : Math.round(alcoholG * 7);
+    const kc = kcal100Of(k, t.name, t.abv);
+    const kcal = kc ? Math.round(volume * kc / 100) : Math.round(alcoholG * 7);
     // 種類の目安と同じ度数なら書かない——書くと、読み直したときに「量った」扱いになる。
     const raw = [t.name, t.kindLabel || k.label, `${trim(t.ml)}ml`,
       t.abv !== k.abv ? `${trim(t.abv)}%` : "", `${trim(n)}${t.unit}`].filter(Boolean).join(" ");

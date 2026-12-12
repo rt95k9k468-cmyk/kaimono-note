@@ -142,7 +142,7 @@ const { open, checker } = require("./lib");
     return fv.map((t) => {
       const one = KN.drinks.fromFavorite(t, 1);
       const back = KN.drinks.parseOne(one.raw);
-      return { label: t.label, g: one.alcoholG, raw: one.raw, backG: back && back.alcoholG, backMl: back && back.volumeMl,
+      return { label: t.label, kcal: one.kcal, backKcal: back && back.kcal, g: one.alcoholG, raw: one.raw, backG: back && back.alcoholG, backMl: back && back.volumeMl,
         backName: back && back.name, ml: one.volumeMl };
     });
   });
@@ -150,6 +150,9 @@ const { open, checker } = require("./lib");
   c.check("純アルコール：ビール14g・糖質ゼロ14g・4% 11.2g・6% 16.8g・焼酎70ml 14g・半分7g・ワイン700ml 67.2g・半分33.6g",
     g("ビール").g === 14 && g("糖質ゼロ").g === 14 && g("ビール 4%").g === 11.2 && g("ビール 6%").g === 16.8 && g("焼酎").g === 14 && g("焼酎 半分").g === 7
     && g("ワイン").g === 67.2 && g("ワイン 半分").g === 33.6, JSON.stringify(six));
+  c.check("kcal：糖質ゼロ・4% は 30kcal/100ml（350mlで105）、ふつうのビールは140。読み直しても同じ",
+    g("糖質ゼロ").kcal === 105 && g("ビール 4%").kcal === 105 && g("ビール").kcal === 140 && g("ビール 6%").kcal === 140
+    && g("糖質ゼロ").backKcal === 105 && g("ビール 4%").backKcal === 105, JSON.stringify(six));
   c.check("どの札も raw を読み直して同じ量・同じ純アルコール",
     six.every((x) => x.backG === x.g && x.backMl === x.ml), JSON.stringify(six));
   c.check("糖質ゼロは名前が残る", g("糖質ゼロ").backName === "糖質ゼロ", JSON.stringify(g("糖質ゼロ")));
