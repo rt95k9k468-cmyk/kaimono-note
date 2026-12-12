@@ -8,7 +8,7 @@
   const S = () => KN.screens.social;
   const A = () => KN.socialAi;
 
-  const TABS = [{ id: "brief", label: "ブリーフ" }, { id: "paste", label: "貼り戻し" }, { id: "log", label: "履歴" }];
+  const TABS = [{ id: "brief", label: "渡す文" }, { id: "paste", label: "返事を貼る" }, { id: "log", label: "履歴" }];
   const LEVELS = [{ id: "1", label: "実名" }, { id: "2", label: "呼び名" }, { id: "3", label: "続柄だけ" }];
   const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "消す"], ["check", "要確認"], ["inbox", "メモ"]];
 
@@ -39,7 +39,7 @@
   function briefPart() {
     const P = A().purposeOf(st.purpose);
     const sec = node(html`
-      <section class="sc-part sc-ai-part" aria-label="ブリーフ">
+      <section class="sc-part sc-ai-part" aria-label="渡す文">
         <div class="js-purpose"></div>
         <div class="sc-form js-params"></div>
         <div class="field is-wrap"><span class="field-label">名前の出し方</span><div class="js-level"></div></div>
@@ -54,7 +54,7 @@
           </div>
         </details>
         <button type="button" class="btn btn-primary js-copy">コピー</button>
-        <textarea class="textarea sc-ai-text js-out" readonly rows="10" aria-label="ブリーフ"></textarea>
+        <textarea class="textarea sc-ai-text js-out" readonly rows="10" aria-label="渡す文"></textarea>
         <p class="sc-ai-note js-note"></p>
       </section>
     `);
@@ -207,7 +207,7 @@
 
   function pastePart() {
     const sec = node(html`
-      <section class="sc-part sc-ai-part" aria-label="貼り戻し">
+      <section class="sc-part sc-ai-part" aria-label="返事を貼る">
         <textarea class="textarea sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の答え"></textarea>
         <div class="btn-row">
           <button type="button" class="btn btn-soft js-clear grow">消す</button>
@@ -229,7 +229,7 @@
 
   /* ---------------- 履歴 ---------------- */
 
-  const purposeLabel = (r) => (r.purpose === "paste" ? "貼り戻し" : A().purposeOf(r.purpose).label);
+  const purposeLabel = (r) => (r.purpose === "paste" ? "返事を貼る" : A().purposeOf(r.purpose).label);
 
   function recSheet(id) {
     const r = L().get("ai", id);
@@ -249,7 +249,7 @@
       d.querySelector(".js-cp").addEventListener("click", async () => { const ok = await KN.util.copy(text, { field: ta }); KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください"); });
       return d;
     };
-    if (r.brief) body.append(area("送ったブリーフ", r.brief, "コピー"));
+    if (r.brief) body.append(area("渡した文", r.brief, "コピー"));
     if (r.response) body.append(area("貼った返答", r.response, "コピー"));
     const last = A().history(L()).find((x) => x.diff && !x.undone);
     if (last && last.id === r.id) {

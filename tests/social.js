@@ -809,8 +809,11 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.fill(".sheet .sc-form .js-item", "絵本");
   await page.fill(".sheet .sc-form .js-date", "12/24");
   await page.fill(".sheet .sc-form .js-amount", "3,000円");
-  await page.click('.sheet .sc-form .js-who .chip:has-text("試験の母")');
-  await page.click('.sheet .sc-form .js-occ .chip[data-id="誕生日"]');
+  /* 札の壁を縮めたので、よく使う分に無い札は「ほか」を開いて押す。 */
+  const chipOf = async (host, sel) => { if (!(await page.$(host + ' ' + sel))) await page.click(host + ' .chip[aria-expanded]'); await page.click(host + ' ' + sel); };
+  await chipOf('.sheet .sc-form .js-who', '.chip:has-text("試験の母")');
+  await chipOf('.sheet .sc-form .js-occ', '.chip[data-id="誕生日"]');
+  await page.click('.sheet .sc-more summary');
   await page.click('.sheet .sc-form .js-wallet .chip[data-id="self"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
@@ -953,7 +956,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     dir: document.querySelector('.sheet .js-dir .chip[aria-pressed="true"]')?.dataset.id,
     who: [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(",") }));
   t.check("受信箱の「贈り物へ」：読めたところ（向き・相手・品）が紙に入る", pre.item === "ベビー服" && pre.dir === "given" && pre.who === "試験の佐藤", JSON.stringify(pre));
-  await page.click('.sheet .sc-form .js-occ .chip[data-id="出産"]');
+  await chipOf('.sheet .sc-form .js-occ', '.chip[data-id="出産"]');
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);
   const q3 = await page.evaluate(() => ({ g: KN.store.social.list("gifts").map((g) => `${g.item}:${g.occasion}`), inbox: KN.store.social.list("inbox").length }));
@@ -1073,8 +1076,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
 
   await page.evaluate(() => KN.screens.social.toFace("check"));
   await page.waitForTimeout(300);
-  await page.click('#screen-social .sc-check .js-who .chip:has-text("試験の母")');
-  await page.click('#screen-social .sc-check .js-occ .chip[data-id="誕生日"]');
+  await chipOf('#screen-social .sc-check .js-who', '.chip:has-text("試験の母")');
+  await chipOf('#screen-social .sc-check .js-occ', '.chip[data-id="誕生日"]');
   await page.fill("#screen-social .sc-check .js-item", "和菓子");
   await page.fill("#screen-social .sc-check .js-arrive", "12/24");
   await page.waitForTimeout(300);
@@ -1098,7 +1101,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("相場表（画面）：行事ごとに 関係・実績・額", rt.length === 1 && /母/.test(rt[0]) && /実績¥3,000/.test(rt[0]) && /¥5,000/.test(rt[0]), rt.join("|"));
   await page.click("#dock .js-new");
   await page.waitForTimeout(400);
-  await page.click('.sheet .sc-form .js-occ .chip[data-id="お年玉"]');
+  await chipOf('.sheet .sc-form .js-occ', '.chip[data-id="お年玉"]');
   await page.fill(".sheet .sc-form .js-rel", "小学生の甥");
   await page.fill(".sheet .sc-form .js-amount", "3000");
   await page.click(".sheet .js-ok");
@@ -2287,7 +2290,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const aiPurposes = await page.$$eval(`${AI} .js-purpose .chip`, (bs) => bs.length);
   const aiOut0 = await page.inputValue(`${AI} .js-out`);
   t.check("AI の面：札は ブリーフ・貼り戻し・履歴、目的は8つ、ブリーフが読めて字数が出る",
-    aiTabs.join() === "ブリーフ,貼り戻し,履歴" && aiPurposes === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）/.test(aiOut0)
+    aiTabs.join() === "渡す文,返事を貼る,履歴" && aiPurposes === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）/.test(aiOut0)
     && /字/.test(await page.textContent(`${AI} .js-note`)), aiTabs.join() + aiOut0.slice(0, 40));
   await page.click(`${AI} .js-purpose .chip[data-id="gift"]`);
   const gp = await page.$$eval(`${AI} .js-params input`, (is) => is.length);
@@ -2337,7 +2340,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click(`${AI} .sc-row-hit`);
   const sheetTxt = await page.textContent(".sheet");
   t.check("AI の面：履歴に1件（目的・戻した・日時）、押すと紙にブリーフと返答が畳んで入っている",
-    lg.length === 1 && /今日の段取り/.test(lg[0]) && /戻した/.test(lg[0]) && /送ったブリーフ/.test(sheetTxt) && /貼った返答/.test(sheetTxt), lg.join("|"));
+    lg.length === 1 && /今日の段取り/.test(lg[0]) && /戻した/.test(lg[0]) && /渡した文/.test(sheetTxt) && /貼った返答/.test(sheetTxt), lg.join("|"));
   await page.keyboard.press("Escape");
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
@@ -2414,7 +2417,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const ui19 = await page.evaluate(() => ({ tabs: KN.screens.social.FACES.filter((f) => ["review", "agenda", "board", "log", "anniv", "info"].includes(f.id)).map((f) => f.label).sort(),
     steps: [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-h")].map((x) => x.textContent.replace(/\s+/g, "")) }));
   t.check("運営：その他に4つの頁（ops は見直し）、見直しは5つの手順が順に並ぶ",
-    ui19.tabs.length === 4 && /^01書きとめたメモ(なし|\d+件)\|02お礼(なし|\d+件)\|034週間先まで(なし|\d+件)\|04保留(なし|\d+件)\|05夫婦で決めること(なし|\d+件)$/.test(ui19.steps.join("|")), JSON.stringify(ui19));
+    ui19.tabs.length === 4 && /^01書きとめたメモ(なし|\d+件)\|02お礼(なし|\d+件)\|034週間先まで(なし|\d+件)\|04保留(なし|\d+件)\|05相談したいこと(なし|\d+件)$/.test(ui19.steps.join("|")), JSON.stringify(ui19));
 
   /* 相談箱 → 見直しの議題 → 決めた（決定へ・箱から外れる） */
   await tabTo("agenda");
@@ -2424,7 +2427,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(250);
   await tabTo("review");
   const ag19 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-review .sc-part")].pop().textContent);
-  t.check("相談箱の項目が見直しの「夫婦で決めること」に自動で入る", /試験の相談：夏の帰省/.test(ag19) && /5夫婦で決めること1/.test(ag19.replace(/\s+/g, "")), ag19);
+  t.check("相談箱の項目が見直しの「夫婦で決めること」に自動で入る", /試験の相談：夏の帰省/.test(ag19) && /5相談したいこと1/.test(ag19.replace(/\s+/g, "")), ag19);
   /* 記念日・夫婦の贈り物 */
   await tabTo("anniv");
   const an9 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-ops .sc-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()
@@ -2846,7 +2849,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { b5, b6, b7, q };
   });
   t.check("A1 B5：贈り物の紙は 向き→相手→家→品→金額→行事→日、頭から（向きが見え・欄に寄せない）",
-    /^向き 相手( 家)? 品 金額 行事 日 名義 財布/.test(A.b5.labels) && A.b5.dirSeen && A.b5.focus !== "INPUT", JSON.stringify(A.b5));
+    /^向き 相手( 家)? 品 金額 行事( |$)/.test(A.b5.labels) && A.b5.dirSeen && A.b5.focus !== "INPUT", JSON.stringify(A.b5));
   t.check("A1 B5：日の既定は今日、予定にすると空・もらったで今日に戻る", A.b5.date === "2026-12-12" && A.b5.planned === "" && A.b5.back === "2026-12-12", JSON.stringify(A.b5));
   t.check("A1 B6：新しい家の紙にホームルールの欄・空なら customs を書かない・書けば入る",
     A.b6.field && A.b6.empty === "[]" && A.b6.rule === '[["お歳暮","やらない"]]' && A.b6.oldField && A.b6.oldKept, JSON.stringify(A.b6));

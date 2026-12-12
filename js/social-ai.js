@@ -28,7 +28,7 @@
   const PURPOSES = [
     { id: "today", label: "今日の段取り", params: [],
       body: "今日（{日付}）やることを最大3つに絞ってください。\n選んだ理由を一言ずつ添え、残りは「今週中」「来週以降」に振り分けてください。\n子どもの昼寝と食事の時間を避けて、時刻の目安も付けてください。" },
-    { id: "weekly", label: "週次レビュー", params: [],
+    { id: "weekly", label: "週のふり返り", params: [],
       body: "今週の記録と4週間先までの予定を見て、次の順に整理してください。\n1) お礼がまだのもの 2) 準備開始日が来たもの 3) 夫婦で決めること 4) 見送ってよいもの（理由つき）\n来週のやることは【取り込み】で出してください。" },
     { id: "gift", label: "贈り物を選ぶ", params: ["相手", "行事", "金額", "届く日"],
       body: "{相手}への{行事}の贈り物を3案出してください。\n条件：予算{金額}、{届く日}までに届くこと、過去に贈った物と重ならないこと。\n相手の好み・苦手・家族構成は上のメモのとおりです。のし・表書きも添えてください。\n決めた案は【取り込み】で「贈答（予定）」として出してください。" },
@@ -40,7 +40,7 @@
       body: "添付の写真（のし紙・送り状・カード）から、贈り主・品・日付・行事を読み取り、\n【取り込み】の「贈答」で出してください。読めない部分は「要確認」にしてください。" },
     { id: "handover", label: "引き継ぎの聞き取り", params: [],
       body: "これから妻に聞き取りをして、私が把握していない贈答と家のならわしを整理します。\n家ごとに質問を5つまで作ってください（例：出産祝いをくれた人と内祝いの状況、甥姪への過去の贈り物）。\n答えを貼るので、【取り込み】で「贈答」「家メモ」にしてください。" },
-    { id: "cards", label: "知識カードの更新", params: ["来年"],
+    { id: "cards", label: "ならわしの見直し", params: ["来年"],
       body: "次の知識カードを{来年}用に見直してください。Webで確かめられたものにだけ根拠のURLを添え、\n制度や日程が変わったもの、この地域で注意が要るものに印を付けてください。不確かなものは「要確認」にしてください。" },
   ];
   const purposeOf = (id) => PURPOSES.find((p) => p.id === id) || PURPOSES[0];
@@ -82,7 +82,10 @@
       let base;
       if (level === 3) {
         base = hasRole(p, "self") ? "自分" : hasRole(p, "spouse") ? "妻" : (self && KN.social.kin(people, self.id, p.id, G)) || "知人";
-      } else base = level === 2 && p.aliases && p.aliases[0] ? p.aliases[0] : p.displayName || "名無し";
+      } else if (level === 2) {
+        /* 呼び名：別名があればその先頭。無ければ実名でなく続柄（字が「名前は出ない」と読めるので。AUDIT B8） */
+        base = p.aliases && p.aliases[0] ? p.aliases[0] : hasRole(p, "self") ? "自分" : hasRole(p, "spouse") ? "妻" : (self && KN.social.kin(people, self.id, p.id, G)) || "知人";
+      } else base = p.displayName || "名無し";
       const label = unique(base);
       labels.set(p.id, label);
       table.set(label, { kind: "person", id: p.id });

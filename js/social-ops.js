@@ -116,7 +116,7 @@
     step(3, "4週間先まで", out ? out.querySelectorAll(".sc-row").length : 0, ...take(out));
     step(4, "保留", hold ? hold.querySelectorAll(".sc-row").length : 0, ...take(hold));
     const ag = L().list("agenda").sort((a, b) => newest(b, a));
-    step(5, "夫婦で決めること", ag.length, ag.length ? agendaRows(ag) : null);
+    step(5, "相談したいこと", ag.length, ag.length ? agendaRows(ag) : null);
     const done = node(html`<div class="sc-tools"><button type="button" class="btn btn-primary js-end">ふり返りを終えた</button>
       ${ctx.settings.lastReview ? html`<span class="sc-ai-note">前回 ${dayText(ctx.settings.lastReview)}</span>` : ""}</div>`);
     done.querySelector(".js-end").addEventListener("click", () => {
