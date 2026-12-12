@@ -7142,11 +7142,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social :is(.sc-fam, .sc-fact, .sc-faces button):active { scale: var(--press-dot); }
 #screen-social .sc-stack { flex: none; display: flex; }
 #screen-social .sc-stack .sc-face + .sc-face { margin-inline-start: -14px; box-shadow: 0 0 0 2px var(--c-surface); }
-/* 家の行の丸薬は行の6割まで、切れたら「…」（flex の箱では text-overflow が効かないので block に）。 */
-#screen-social .is-house .sc-pill { display: block; flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
-/* すること：相手と期限の丸薬は副の行に並べる（右に置くと 390px・特大の字で題が割れる）。 */
-#screen-social .sc-act .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: 1px var(--sp-2); }
-#screen-social .sc-act .sc-row-text { flex-basis: 100%; }
+/* 家の行の丸薬（副の行）は切れたら「…」（flex の箱では text-overflow が効かないので block に）。 */
+#screen-social .is-house .sc-pill { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 24px; }
+/* 行の文法（AUDIT A2）：右は一つだけ。丸薬・向きの字・小さなボタンは副の行に並べる（右に置くと 390px・特大の字で題が割れる）。 */
+:is(#screen-social, .sc-plan) .has-pill .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: var(--sp-1) var(--sp-2); }
+:is(#screen-social, .sc-plan) .has-pill .sc-row-text { flex-basis: 100%; }
+:is(#screen-social, .sc-plan) div.sc-row-hit { cursor: auto; }
+/* 畳み（ほか◯件・待っている・前のクラス）：下に開くので印は下向き、字は灰（朱は要ることだけ）。 */
+#screen-social .sc-more > summary { color: var(--c-text-2); }
+#screen-social .sc-more > summary::after { rotate: 45deg; translate: 0 -2px; }
+#screen-social .sc-more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
 /* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。暦の名札も同じ種類の色（準備開始は淡い地）。 */
 :is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name), .sc-plan-h { --k: var(--c-text-2); }
 #screen-social .cal-name { --cat: var(--k); } #screen-social .cal-name.is-prep { background: color-mix(in srgb, var(--cat) 6%, var(--c-bg)); }
@@ -7358,11 +7363,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form { display: flex; flex-direction: column; gap: var(--sp-3); }
 #screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: var(--sp-3); }
 /* 贈答の一行 */
-:is(#screen-social, .sc-plan) .sc-gift-end { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-/* 向きの字（REDESIGN-2 4節）：もらった＝藍・あげた＝柿・予定＝山吹・アイデア＝藤。 */
-#screen-social .sc-gift-end i { font: var(--fw-regular) var(--fs-sub) var(--font); color: var(--c-ai); }
-#screen-social .sc-gift-end i[data-dir="given"] { color: var(--c-kaki); } #screen-social .sc-gift-end i[data-dir="planned"] { color: var(--c-yamabuki); }
-#screen-social .sc-gift-end i[data-dir="idea"] { color: var(--c-fuji); }
+/* 向きの字（REDESIGN-2 4節。副の行）：もらった＝藍・あげた＝柿・予定＝山吹・アイデア＝藤。 */
+#screen-social .sc-dir { font: var(--fw-regular) var(--fs-sub) var(--font); color: var(--c-ai); }
+#screen-social .sc-dir[data-dir="given"] { color: var(--c-kaki); } #screen-social .sc-dir[data-dir="planned"] { color: var(--c-yamabuki); }
+#screen-social .sc-dir[data-dir="idea"] { color: var(--c-fuji); }
 #screen-social .sc-check-form { margin: var(--sp-3) var(--sp-4) 0; }
 #screen-social .sc-go { display: block; margin: var(--sp-4) var(--sp-4) var(--sp-5); width: calc(100% - 2 * var(--sp-4)); }
 .sc-form .set-more { margin: 0; }
@@ -7406,8 +7410,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 @media (min-width: 640px) { #screen-social .sc-month .cal-dots { height: 44px; } }
 /* 週の見出し・日の列・済んだ行 */
 #screen-social .sc-wk-h { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sub); font-weight: var(--fw-bold); color: var(--c-text-3); }
-#screen-social .sc-day { min-width: 5.5em; }
-#screen-social .sc-mark { display: inline-block; margin-inline-start: var(--sp-2); padding: 0 var(--sp-2); border-radius: var(--r-sm); background: var(--c-primary-soft, var(--c-surface-2)); color: var(--c-primary-ink, var(--c-text)); font-size: var(--fs-sub); }
 #screen-social .sc-greet-row { flex-wrap: wrap; align-items: flex-start; padding-block: var(--sp-1); }
 #screen-social .sc-greet-name { flex: 1 1 100%; }
 #screen-social .sc-greet-chips { flex: 1 1 100%; flex-wrap: wrap; padding-bottom: var(--sp-2); }
@@ -7425,13 +7427,13 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   color: inherit; font: inherit; text-align: start; cursor: pointer; }
 #screen-social .sc-kid-name { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 #screen-social .sc-kid-facts { color: var(--c-text-2); }
-#screen-social .sc-kid-next { font-size: var(--fs-sub); color: var(--c-primary-ink, var(--c-text)); }
+#screen-social .sc-kid-next { font-size: var(--fs-sub); color: var(--c-text-2); }
 #screen-social .sc-kid-plan .sc-row[data-kind="prep"] .sc-row-text { color: var(--c-text-2); }
 #screen-social .sc-h-btn { margin-inline-start: auto; }
 #screen-social .sc-h-btn + .sc-h-btn { margin-inline-start: var(--sp-2); }
 #screen-social .sc-vocab { margin-bottom: var(--sp-2); padding-block: var(--sp-2); padding-inline-end: var(--sp-4); }
 #screen-social .sc-vocab .sc-row { min-height: 0; padding-block: var(--sp-1); border-bottom: 0; }
-#screen-social .sc-vocab .sc-row-when { min-width: 4.5em; }
+#screen-social .sc-vocab .sc-bar-m { flex: none; min-width: 4.5em; font-size: var(--fs-sub); color: var(--c-text-2); }
 #screen-social .sc-bar { flex: 1; height: var(--sp-2); border-radius: var(--r-full); background: var(--c-surface-2); overflow: clip; }
 #screen-social .sc-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); }
 #screen-social .sc-bar-n { flex: none; min-width: 2.5em; text-align: end; font-size: var(--fs-sub); color: var(--c-text-2); }

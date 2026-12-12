@@ -105,6 +105,9 @@
     return node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 7) !== today.slice(0, 7) ? html`<small>${`${t.getUTCMonth() + 1}月`}</small>` : ""}<b>${String(t.getUTCDate())}</b><span>${"日月火水木金土"[t.getUTCDay()]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
   }
 
+  /** 月の塊（日の分からない予定・将来）：（年が今と違えば年）・月の数字・「月」。 */
+  const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 4) !== today.slice(0, 4) ? html`<small>${`${+date.slice(0, 4)}年`}</small>` : ""}<b>${String(+date.slice(5, 7))}</b><span>月</span></span>`);
+
   /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。 */
   function days(list, today) {
     const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
@@ -122,10 +125,23 @@
   /** 状態の丸薬。tone：due（要ること＝朱）・done（済）・none（灰）。 */
   const pill = (text, tone) => node(html`<span class="sc-pill" data-t="${tone || "none"}">${text}</span>`);
 
-  /** 行：左（顔か日付の塊）・題と副・右（丸薬・金額か「›」。end: false で何も出さない）。go を渡すと押せる。li を返す。 */
-  function row({ lead, title, sub, end, go, cls, attrs }) {
+  /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出し（「2025年」）で分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。 */
+  function years(list, today) {
+    const w = node(html`<div class="sc-years"></div>`), ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || ""), dated = list.filter(([d]) => ok(d));
+    const ys = [...new Set(dated.map(([d]) => d.slice(0, 4)))], solo = ys.length < 2 && (!ys.length || ys[0] === today.slice(0, 4));
+    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h">${`${y}年`}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
+    const rest = list.filter(([d]) => !ok(d));
+    if (rest.length) { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...rest.map((x) => x[1])); w.append(ul); }
+    return w;
+  }
+
+  /** 行（AUDIT A2「行の文法」）：左（顔・色の台か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
+      丸薬（pill：節か [字, 色]、その並び）は右に置かず副の行へ（右に積むと 390px・特大の字で題が割れる）。go を渡すと押せる（無ければ div）。li を返す。 */
+  function row({ lead, title, sub, pill: pl, end, go, cls, attrs }) {
     const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);
-    const hit = li.firstChild;
+    let hit = li.firstChild;
+    if (!go) { const d = document.createElement("div"); d.className = hit.className; d.append(...hit.childNodes); hit.replaceWith(d); hit = d; }
+    if (pl) { li.classList.add("has-pill"); hit.firstChild.append(...(Array.isArray(pl) && typeof pl[0] !== "string" ? pl : [pl]).filter(Boolean).map((x) => (x.nodeType ? x : pill(...x)))); }
     if (lead) hit.prepend(lead);
     if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end">${end}</span>`) : end);
     else if (go && end !== false) hit.append(node(html`<span class="sc-chev">${KN.util.icon("chevron")}</span>`));
@@ -220,5 +236,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, days, pill, row, dot, maskLabel, maskSync };
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, maskLabel, maskSync };
 })();

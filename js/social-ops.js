@@ -84,13 +84,8 @@
     b.querySelector(".js-add").addEventListener("click", on);
     return b;
   };
-  const rowOf = (id, main, tag, when, on) => {
-    const li = node(html`<li class="sc-row" data-id="${id}"><button type="button" class="sc-row-hit">
-      <span class="sc-row-text">${main}${tag ? html`<span class="sc-tag">${tag}</span>` : ""}</span>
-      ${when ? html`<span class="sc-row-when">${when}</span>` : ""}</button></li>`);
-    li.querySelector(".sc-row-hit").addEventListener("click", on);
-    return li;
-  };
+  /** 行（AUDIT A2 の行の文法。右は when か「›」の一つだけ）。 */
+  const rowOf = (id, main, tag, when, on) => KN.socialFace.row({ title: main, sub: tag, end: when || null, go: on, attrs: { id } });
   const listOf = (rows) => { const ul = node(html`<ul class="card sc-rows"></ul>`); rows.forEach((r) => ul.append(r)); return ul; };
   const nameOf = (people, id) => ((people.find((p) => p.id === id) || {}).displayName || "");
 
@@ -107,7 +102,9 @@
     step(1, "書きとめたメモ", L().list("inbox").length, ...take(inbox));
     const got = weekReceived(ctx, t);
     step(2, "お礼", got.filter((g) => g.thanks !== "done").length, got.length ? listOf(got.map((g) => {
-      const li = rowOf(g.id, g.item || g.occasion, nameOf(ctx.people, g.personIds[0]), dayText(g.date), () => S().giftSheet(g.id));
+      /* 右は「お礼済」だけ（日は副の行）。 */
+      const li = KN.socialFace.row({ title: g.item || g.occasion, sub: [nameOf(ctx.people, g.personIds[0]), dayText(g.date)].filter(Boolean).join("・"),
+        end: g.thanks === "done" ? null : false, go: () => S().giftSheet(g.id), attrs: { id: g.id } });
       li.classList.toggle("is-done", g.thanks === "done");
       if (g.thanks !== "done") {
         const b = node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-thx">お礼済</button>`);
@@ -210,12 +207,13 @@
   function annivPart() {
     const ctx = ctxOf(), t = today(), w = node(html`<div class="sc-ops-part"></div>`), list = anniversaries(ctx, t);
     w.append(addBar("記念日", () => annivSheet(null)));
-    w.append(listOf(list.map((a) => rowOf(a.key, a.label, [a.years > 0 ? (a.personId ? `${a.years}歳` : `${a.years}年目`) : "", dayText(a.date)].filter(Boolean).join("・"),
-      a.date ? `あと${a.left}日` : "", () => (a.personId ? S().personSheet(a.personId) : a.customId ? annivSheet(a.customId) : weddingSheet())))));
+    /* 日付の塊（「あと◯日」は塊が言う）・何の日・副に何歳／何年目（AUDIT A2）。 */
+    w.append(KN.socialFace.years(list.map((a) => [a.date, rowOf(a.key, a.label, a.years > 0 ? (a.personId ? `${a.years}歳` : `${a.years}年目`) : "", "",
+      () => (a.personId ? S().personSheet(a.personId) : a.customId ? annivSheet(a.customId) : weddingSheet()))]), t));
     const spouse = ctx.people.find((p) => hasRole(p, "spouse") && !p.deletedAt), gifts = coupleGifts(ctx);
     if (spouse) w.append(addBar("夫婦の贈り物", () => S().giftSheet(null, { direction: "given", personIds: [spouse.id] })));
-    if (gifts.length) w.append(listOf(gifts.map((g) => rowOf(g.id, g.item || g.occasion,
-      [g.direction === "received" ? "もらった" : "あげた", g.occasion].join("・"), dayText(g.date), () => S().giftSheet(g.id)))));
+    if (gifts.length) w.append(KN.socialFace.years(gifts.map((g) => [g.date, rowOf(g.id, g.item || g.occasion,
+      [g.direction === "received" ? "もらった" : "あげた", g.occasion].join("・"), "", () => S().giftSheet(g.id))]), t));
     return w;
   }
 

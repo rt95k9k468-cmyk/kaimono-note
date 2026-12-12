@@ -7,6 +7,7 @@
   const V = () => KN.social;
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
+  const F = () => KN.socialFace;
 
   /* 種類は知識カード event.* の eventKind と同じ id。 */
   const EVENT_KINDS = [{ id: "pregnancy", label: "妊娠" }, { id: "birth", label: "出産" }, { id: "marriage", label: "結婚" }, { id: "death", label: "訃報" },
@@ -99,18 +100,9 @@
     `);
     sec.querySelector(".js-add-event").addEventListener("click", () => eventSheet(null));
     if (!list.length) return [sec];
-    const ul = node(html`<ul class="card sc-rows"></ul>`);
-    for (const e of list) {
-      const names = (e.personIds || []).map((i) => P.get(i)).filter(Boolean).join("・");
-      const li = node(html`
-        <li class="sc-row" data-id="${e.id}" data-kind="${e.kind}">
-          <button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(e.date)}</span>
-            <span class="sc-row-text">${names || "—"}<span class="sc-tag">${kindLabel(e.kind)}</span></span></button>
-        </li>`);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => eventSheet(e.id));
-      ul.append(li);
-    }
-    sec.append(ul);
+    /* 行の文法（AUDIT A2）：日付の塊（年をまたげば年の見出し）・何の出来事・副にだれ。 */
+    sec.append(F().years(list.map((e) => [e.date, F().row({ title: kindLabel(e.kind), sub: (e.personIds || []).map((i) => P.get(i)).filter(Boolean).join("・"),
+      go: () => eventSheet(e.id), attrs: { id: e.id, kind: e.kind } })]), KN.util.todayKey()));
     return [sec];
   }
 
@@ -220,10 +212,10 @@
   }
   /** 保留の一行（ホームのすること・週次レビュー）：相手の顔か砂時計の台・内容・戻す日。戻ってきたものは右に済ませる丸と払い。 */
   function holdRow(x, live2) {
-    const p = x.personId && L().get("people", x.personId), F = KN.socialFace;
-    const li = F.row({ lead: p ? F.face(p, 40) : F.ped("misc", 40, "hourglass"), title: x.text, sub: [KN.util.formatDay(x.resurfaceOn), p && p.displayName].filter(Boolean).join("・"),
+    const p = x.personId && L().get("people", x.personId);
+    const li = F().row({ lead: p ? F().face(p, 40) : F().ped("misc", 40, "hourglass"), title: x.text, sub: [KN.util.formatDay(x.resurfaceOn), p && p.displayName].filter(Boolean).join("・"),
       end: false, go: () => holdSheet(x.id), cls: "sc-hold", attrs: { id: x.id } });
-    if (live2) { F.dot(li, x.text, () => holdAct(x, "done", true)); S().swipeOn(li, (k) => holdAct(x, k)); }
+    if (live2) { F().dot(li, x.text, () => holdAct(x, "done", true)); S().swipeOn(li, (k) => holdAct(x, k)); }
     return li;
   }
   /** 週次レビューの「保留」：戻ってきたものと、待っているもの（畳む）。 */
@@ -423,17 +415,12 @@
       <h2 class="sc-h"><span>帰省</span><button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-trip">${KN.util.icon("plus")}<span>帰省</span></button></h2></section>`);
     sec.querySelector(".js-add-trip").addEventListener("click", () => tripSheet(null));
     if (!list.length) { sec.append(S().emptyOf("cal")); return sec; }
-    const ul = node(html`<ul class="card sc-rows"></ul>`);
-    for (const t of list) {
+    /* 日付の塊・行き先・副にお土産とお年玉、右は合計だけ（AUDIT A2）。 */
+    sec.append(F().years(list.map((t) => {
       const m = tripLine(t), past = String(t.end || t.start) < today;
-      const tags = [!past && m.book ? (m.book <= today ? "予約できます" : `予約 ${mdText(m.book)}から`) : "", m.souvenirs ? `お土産${m.souvenirs}` : "",
-        m.toshidama ? `お年玉${m.toshidama}人` : "", m.total ? yen(m.total) : ""].filter(Boolean);
-      const li = node(html`<li class="sc-row" data-id="${t.id}"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(t.start)}</span>
-        <span class="sc-row-text">${t.name || "帰省"}${tags.map((x) => html`<span class="sc-tag">${x}</span>`)}</span></button></li>`);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => tripSheet(t.id));
-      ul.append(li);
-    }
-    sec.append(ul);
+      const tags = [!past && m.book ? (m.book <= today ? "予約できます" : `予約 ${mdText(m.book)}から`) : "", m.souvenirs ? `お土産${m.souvenirs}` : "", m.toshidama ? `お年玉${m.toshidama}人` : ""];
+      return [t.start, F().row({ title: t.name || "帰省", sub: tags.filter(Boolean).join("・"), end: m.total ? yen(m.total) : null, go: () => tripSheet(t.id), attrs: { id: t.id } })];
+    }), today));
     return sec;
   }
 
@@ -484,11 +471,12 @@
     const list = staplesOf(stapleCtx(), today, off);
     const sec = node(html`<section class="sc-part sc-staples" aria-label="毎年のこと"><h2 class="sc-h"><span>毎年のこと</span></h2></section>`);
     if (!list.length) { sec.append(S().emptyOf("cal")); return sec; }
-    const ul = node(html`<ul class="card sc-rows"></ul>`);
+    const rows = [];
     for (const c of list) {
-      const li = node(html`<li class="sc-row" data-key="${c.key}"><span class="sc-row-when sc-day">${KN.util.formatDay(c.date)}</span>
-        <span class="sc-row-text">${c.label}<span class="sc-tag">${c.kind === "trip" ? "帰省" : "去年も"}</span></span>
-        <button type="button" class="btn btn-soft btn-sm sc-step js-no">しない</button><button type="button" class="btn btn-soft btn-sm sc-step js-put">入れる</button></li>`);
+      /* 右に積まず、しない・入れるは副の行（AUDIT A2）。 */
+      const li = F().row({ title: c.label, sub: c.kind === "trip" ? "帰省" : "去年も", attrs: { key: c.key },
+        pill: [node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-no">しない</button>`), node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-put">入れる</button>`)] });
+      rows.push([c.date, li]);
       li.querySelector(".js-put").addEventListener("click", () => {
         const back = staplePut(c);
         KN.motion.fire("save");
@@ -499,9 +487,8 @@
         KN.motion.fire("save");
         KN.ui.toast("今年はしません", { action: { label: "元に戻す", onClick: () => L().setSettings({ staplesOff: off }) } });
       });
-      ul.append(li);
     }
-    sec.append(ul);
+    sec.append(F().days(rows, today));
     return sec;
   }
 
