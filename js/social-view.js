@@ -80,5 +80,32 @@
     return m;
   }
 
-  KN.socialView = { nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, KEEP };
+  /** 束（AUDIT A3。記録に書かない）：同じ日・同じ種類の印のうち、同じ人の二件以上は一つ（by "person"。誕生日・古希・知らせ）、
+      子ども・家ごとのカード（こどもNISA・ひな祭り）は人をまたいで一つ（by "card"）。贈答のあとは束ねない。
+      xs は { date, kind, s, done } の並び。返すのは { date, kind, s（頭の一件）, done（全部済）, items, by } で、並びは最初の一件の位置。
+      束の中は誕生日を頭、知らせ（「（情報）」）を後ろへ（どの入口でも同じ字に）。 */
+  const FAMILY = ["child", "household"];
+  const info = (s) => /（情報）$/.test(String(s.title || ""));
+  function bundle(xs) {
+    const to = (s) => (KN.socialSeed.cards.find((c) => c.id === s.cardId) || {}).appliesTo;
+    const pk = (x) => `${x.kind}|${x.date}|${x.s.personId}`, n = new Map();
+    for (const x of xs) if (x.s.personId && !x.s.giftId) n.set(pk(x), (n.get(pk(x)) || 0) + 1);
+    const out = [], by = new Map();
+    for (const x of xs) {
+      const s = x.s, k = s.giftId ? "" : s.personId && n.get(pk(x)) > 1 ? `p|${pk(x)}` : FAMILY.includes(to(s)) ? `c|${x.kind}|${x.date}|${s.cardId}` : "";
+      if (k && by.has(k)) { by.get(k).items.push(x); continue; }
+      const b = { ...x, items: [x], by: k[0] === "p" ? "person" : k ? "card" : "" };
+      if (k) by.set(k, b);
+      out.push(b);
+    }
+    for (const b of out) {
+      b.items.sort((a, c) => info(a.s) - info(c.s) || (c.s.cardId === "age.birthday") - (a.s.cardId === "age.birthday") || String(a.s.title).localeCompare(String(c.s.title), "ja"));
+      b.s = b.items[0].s;
+      b.done = b.items.every((x) => x.done);
+      if (b.items.length < 2) b.by = "";
+    }
+    return out;
+  }
+
+  KN.socialView = { nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, bundle, KEEP };
 })();

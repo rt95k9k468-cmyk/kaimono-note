@@ -260,13 +260,13 @@
     return sec;
   }
 
-  /** もうすぐ：4週間の行事を日ごとの塊で3日ぶん（見直しでは全部）。頭に「すべて ›」で予定の一覧。準備が開いていれば払える。 */
+  /** もうすぐ：4週間の行事を日ごとの塊で3日ぶん（見直しでは全部）。同じ人・同じ日は束ねて一行（束は払わない）。頭に「すべて ›」で予定の一覧。準備が開いていれば払える。 */
   function soonPart(H = homeOf(), all) {
     if (!H.soon.length) return null;
     const sec = partOf("sc-soon", "もうすぐ", html`<button type="button" class="sc-h-link js-all">すべて${icon("chevron")}</button>`), ds = [...new Set(H.soon.map((m) => m.date))].slice(0, 3);
     sec.querySelector(".js-all").addEventListener("click", () => { calMode = "list"; calYm = calDay = ""; toFace("cal"); });
-    sec.append(F().days(H.soon.filter((m) => all || ds.includes(m.date)).map((m) => { const li = planRow(m, H.today);
-      if (!m.done && !m.s.hidden && m.s.startDate <= H.today) actOn(li, m.s);
+    sec.append(F().days(KN.socialView.bundle(H.soon.filter((m) => all || ds.includes(m.date))).map((m) => { const li = planRow(m, H.today);
+      if (m.items.length < 2 && !m.done && !m.s.hidden && m.s.startDate <= H.today) actOn(li, m.s);
       return [m.date, li]; }), H.today));
     return sec;
   }
@@ -349,13 +349,17 @@
     return open && lead && all ? ["準備中", "none"] : null;
   }
 
+  /** 予定の紙の頭：種類の色の地・60px の台・「12月24日（木）・あと13日・状態」・題。 */
+  function planHead(s, date, title, st) {
+    const today = KN.util.todayKey(), n = date ? Math.round((Date.parse(date) - Date.parse(today)) / 864e5) : null, w = date && new Date(date + "T00:00:00Z");
+    const line = [w && `${w.getUTCMonth() + 1}月${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
+    const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h" data-k="${F().kind(s)}"><span class="sc-plan-w">${line ? html`<small class="sc-plan-d">${line}</small>` : ""}<span class="sc-plan-t">${title}</span></span></div></div>`);
+    body.firstChild.prepend(F().ped(F().kind(s), 60));
+    return body;
+  }
   /** 予定の紙：頭（種類の色の地・台・日と状態の一行・題）→ 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
   function suggSheet(s, host) {
-    const today = KN.util.todayKey(), date = s.date || s.dueDate, st = stOf(s, s.status === "done", today, true);
-    const n = date ? Math.round((Date.parse(date) - Date.parse(today)) / 864e5) : null, w = date && new Date(date + "T00:00:00Z");
-    const line = [w && `${w.getUTCMonth() + 1}月${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
-    const body = node(html`<div class="sc-form sc-plan"><div class="sc-plan-h" data-k="${F().kind(s)}"><span class="sc-plan-w">${line ? html`<small class="sc-plan-d">${line}</small>` : ""}<span class="sc-plan-t">${sayOf(s).text}</span></span></div></div>`);
-    body.firstChild.prepend(F().ped(F().kind(s), 60));
+    const today = KN.util.todayKey(), date = s.date || s.dueDate, body = planHead(s, date, sayOf(s).text, stOf(s, s.status === "done", today, true));
     let h = null;
     const away = (el) => { el.addEventListener("click", () => { h.close(); KN.app.showScreen("social"); }, true); return el; };
     const P = L().list("people").filter((p) => !p.deletedAt), of = (o) => P.filter((p) => (o === "both" ? ["self", "spouse"] : [o]).some((r) => hasRole(p, r)));
@@ -420,18 +424,46 @@
   }
   /** 予定の一行：種類の色の台・題・副は相手まで（カードの説明は紙の中だけ）と要る丸薬、右は相手の顔だけ（AUDIT A2）。日付は塊（F().days）か見出しが言う。押すと予定の紙。済は薄く線。 */
   function planRow(m, today, fo) {
-    const s = m.s, st = stOf(s, m.done, today), x = (s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId));
-    return F().row({ lead: F().ped(F().kind(s), 34), title: sayOf(s).text, sub: [m.kind === "prep" ? "準備を始める日" : "", s.name || (x && (x.displayName || x.name))].filter(Boolean).join("・"),
-      pill: st, end: x ? F().face(x, 24, fo) : null, go: () => (mq.matches && face === "cal" ? ((calKey = s.key), render()) : suggSheet(s)), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key } });
+    const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["済", "done"] : stOf(s, m.done, today);
+    const x = m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
+    return F().row({ lead: F().ped(F().kind(s), 34), title: many ? b.title : sayOf(s).text, sub: [m.kind === "prep" ? "準備を始める日" : "", many ? b.sub : s.name || (x && (x.displayName || x.name))].filter(Boolean).join("・"),
+      pill: st, end: x ? F().face(x, 24, fo) : null, go: () => (mq.matches && face === "cal" ? ((calKey = s.key), render()) : openPlan(m)), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
   }
-  /** 月の盤（ほかの暦と同じ KN.calGrid：祝日の色・今日の朱丸）。マスに行事の名札（種類の色。準備開始は淡い地・済は灰）。押すとその日を選ぶ。 */
+  /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希・知らせ、家族向け＝カードの題と 娘・息子。 */
+  const partName = (s) => (/（情報）$/.test(s.title || "") ? "知らせ" : s.cardId === "age.choju" && s.label ? s.label.replace(/（.*$/, "") : s.title);
+  const whoOf = (s) => s.name || ((s.householdId && L().get("households", s.householdId)) || {}).name || "";
+  function bundleSay(b) {
+    if (b.by !== "person") return { title: sayOf(b.s).text, sub: [...new Set(b.items.map((x) => whoOf(x.s)).filter(Boolean))].join("・"), parts: sayOf(b.s).text };
+    const age = (b.items.map((x) => /^(\d+)歳$/.exec(x.s.label || "")).find(Boolean) || [])[1], parts = [...new Set(b.items.map((x) => partName(x.s)))].join("・");
+    return { title: [whoOf(b.s), age && `${age}歳`].filter(Boolean).join(" "), sub: parts, parts };
+  }
+  /** 束なら束の紙、一件なら予定の紙。 */
+  const openPlan = (m, host) => ((m.items || []).length > 1 ? bundleSheet(m, host) : suggSheet(m.s, host));
+  /** 束の紙：頭（予定の紙と同じ）→ 人（同じ人の束）→ 一件ずつの行（押すと予定の紙・右に済ませる丸）。 */
+  function bundleSheet(b, host) {
+    const today = KN.util.todayKey(), y = bundleSay(b), body = planHead(b.s, b.date, y.title, null), P = L().list("people");
+    let h = null;
+    const tp = b.by === "person" && P.find((p) => p.id === b.s.personId && !p.deletedAt);
+    if (tp) body.append(rowsOf([F().row({ lead: F().face(tp, 40), title: tp.displayName, go: () => { h.close(); KN.app.showScreen("social"); openPerson(tp.id); } })]));
+    body.append(rowsOf(b.items.map((x) => {
+      const s = x.s, who = b.by === "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
+      const li = F().row({ lead: who ? F().face(who, 40, { people: P }) : F().ped(F().kind(s), 34), title: who ? whoOf(s) : sayOf(s).text, pill: stOf(s, x.done, today), end: false,
+        go: () => { h.close(); suggSheet(s); }, cls: x.done ? "is-done" : "", attrs: { key: s.key } });
+      return x.done ? li : F().dot(li, sayOf(s).text, () => react(s, "done", true));
+    })));
+    if (host) { host.append(body); return (h = { close() {} }); }
+    return (h = KN.ui.sheet({ title: "予定", content: body }));
+  }
+  /** 月の盤（ほかの暦と同じ KN.calGrid：祝日の色・今日の朱丸）。マスは字を切らず、種類の色の点（束ごと。済は灰）と、二つ以上なら件数（AUDIT A3）。
+      準備開始は盤に出さない（選んだ日の一覧だけ）。押すとその日を選ぶ。 */
   function monthGrid(ym, marks, sel) {
-    const sec = node(html`<section class="cal sc-month"><div class="cal-wds"></div><div class="cal-grid"></div></section>`), esc = KN.util.escapeHtml;
+    const sec = node(html`<section class="cal sc-month"><div class="cal-wds"></div><div class="cal-grid"></div></section>`);
     KN.calGrid.fill(sec, { year: +ym.slice(0, 4), month: +ym.slice(5) - 1, here: sel, pick: (k) => { calYm = k.slice(0, 7); calDay = k; render(); },
       mark: (k, out) => {
-        const xs = out ? [] : marks.get(k) || [], n2 = xs.length > 2, n3 = xs.length > 3;
-        return { html: xs.map((x, i) => `<i class="cal-name${x.done ? " is-past" : x.kind === "prep" ? " is-prep" : ""}${n2 && i ? " is-o2" : ""}${n3 && i > 1 ? " is-o3" : ""}" data-k="${F().kind(x.s)}"><b>${esc(x.title)}</b></i>`).join("")
-          + (n2 ? `<i class="cal-more" aria-hidden="true" data-a="+${xs.length - 1}" data-b="${n3 ? `+${xs.length - 2}` : ""}"></i>` : ""), label: xs.map((x) => " " + x.title).join("") };
+        const bs = out ? [] : KN.socialView.bundle((marks.get(k) || []).filter((x) => x.kind === "due").map((x) => ({ ...x, date: k }))), seen = new Set();
+        const dots = bs.filter((b) => { const id = (b.done ? "-" : "") + F().kind(b.s); return !seen.has(id) && seen.add(id); }).slice(0, 3);
+        return { html: dots.map((b) => `<i class="sc-pin${b.done ? " is-past" : ""}" data-k="${F().kind(b.s)}"></i>`).join("") + (bs.length > 1 ? `<i class="sc-pin-n">${bs.length}</i>` : ""),
+          label: bs.map((b) => " " + (b.items.length > 1 ? bundleSay(b).title : b.s.title)).join("") };
       } });
     return sec;
   }
@@ -509,7 +541,8 @@
     if (greet) { wrap.append(calNav(`${y}年`, (n) => go(shiftYm(calYm, 12 * n)), () => go(nowYm)), greetPart(ctx, +y)); return wrap; }
     wrap.append(segOf([["list", "一覧"], ["month", "カレンダー"]], calMode, (id) => { calMode = id; render(); }), toolsOf(tilesOf("greet trip staple", { staple: KN.socialTies.stapleCount() })));
     picks = [];
-    const rowsAt = (marks, ok) => [...marks].flatMap(([d, xs]) => xs.filter((x) => ok(x, d)).map((x) => (picks.push(x.s), [d, planRow({ ...x, date: d }, now, fo)])));
+    const rowsAt = (marks, ok) => [...marks].flatMap(([d, xs]) => KN.socialView.bundle(xs.filter((x) => ok(x, d)).map((x) => ({ ...x, date: d })))
+      .map((b) => (picks.push({ ...b, key: b.s.key }), [d, planRow(b, now, fo)])));
     if (calMode === "list") {
       /* 一覧は一度だけ引いて月に分ける（月ごとに引き直すと12回で重い。窓は1年あれば足りる：準備開始は期限より前）。 */
       const all = R().suggestionsOf(ctx, now, { all: true, horizon: 400 });
@@ -962,7 +995,8 @@
       w.append(sec);
     }
     const soon = R().suggestionsOf(ruleCtx(), t).filter((s) => s.personId === p.id && s.date).sort((a, c) => a.date.localeCompare(c.date)).slice(0, 5);
-    if (soon.length) w.append(plainPart("これから", F().days(soon.map((s) => [s.date, F().row({ lead: F().ped(F().kind(s), 34), title: sayOf(s).text, go: () => suggSheet(s) })]), t)));
+    if (soon.length) w.append(plainPart("これから", F().days(KN.socialView.bundle(soon.map((s) => ({ s, date: s.date, kind: "due", done: s.status === "done" })))
+      .map((b) => [b.date, F().row({ lead: F().ped(F().kind(b.s), 34), title: b.items.length > 1 ? bundleSay(b).parts : sayOf(b.s).text, go: () => openPlan(b) })]), t)));
     const gifts = L().list("gifts").filter(has).sort((a, c) => String(c.date || "").localeCompare(String(a.date || "")));
     if (gifts.length) w.append(plainPart("贈り物", rowsOf(gifts.map((g) => giftRow(g, true)))));
     const m = KN.socialTies.meetOf(p, L().list("interactions"), t);
@@ -1739,7 +1773,7 @@
     else {
       const left = bodyOf(f.id === "cal" ? f : faceOf("people")), right = node(html`<div class="sc-split-r"></div>`), s = !r && (picks.find((x) => x.key === calKey) || picks[0]);
       if (r) right.append(pageHead(r), bodyOf(r));
-      else if (s) suggSheet(s, right);
+      else if (s) openPlan(s, right);
       const [k, v] = r ? ["id", r.id === "house" ? hid : pid] : ["key", s && s.key], on = v && left.querySelector(`[data-${k}="${CSS.escape(v)}"]`);
       if (on) on.setAttribute("aria-current", "true");
       const up = right.querySelector(".js-up");
@@ -1757,5 +1791,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
+  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, openPlan, bundleSay, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
 })();

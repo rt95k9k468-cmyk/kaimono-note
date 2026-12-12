@@ -7152,16 +7152,20 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-more > summary { color: var(--c-text-2); }
 #screen-social .sc-more > summary::after { rotate: 45deg; translate: 0 -2px; }
 #screen-social .sc-more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
-/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。暦の名札も同じ種類の色（準備開始は淡い地）。 */
-:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name), .sc-plan-h { --k: var(--c-text-2); }
-#screen-social .cal-name { --cat: var(--k); } #screen-social .cal-name.is-prep { background: color-mix(in srgb, var(--cat) 6%, var(--c-bg)); }
+/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。盤の点も同じ種類の色。 */
+:is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin), .sc-plan-h { --k: var(--c-text-2); }
+/* 盤（AUDIT A3）：字を切らず、束ごとの種類の色の点（済は灰）と、二つ以上なら件数。 */
+#screen-social .sc-month .cal-dots { gap: 3px; }
+#screen-social .sc-pin { flex: none; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--k); }
+#screen-social .sc-pin.is-past { background: var(--c-text-3); }
+#screen-social .sc-pin-n { font-style: normal; font-family: var(--font-num); font-size: var(--fs-xs); line-height: 1; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-ped { --p: 40px; flex: none; display: grid; place-items: center; inline-size: var(--p); block-size: var(--p);
   border-radius: var(--r-md); background: color-mix(in srgb, var(--k) 17%, var(--c-surface)); color: var(--k); }
 :is(#screen-social, .sc-plan) .sc-ped svg { width: 55%; height: 55%; }
 :is(#screen-social, .sc-plan) .sc-ped[data-size="34"] { --p: 34px; } :is(#screen-social, .sc-plan) .sc-ped[data-size="60"] { --p: 60px; border-radius: var(--r-lg); }
-:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="gift"], .sc-plan-h[data-k="gift"] { --k: var(--c-yamabuki); } :is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="letter"], .sc-plan-h[data-k="letter"] { --k: var(--c-ai); }
-:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="kid"], .sc-plan-h[data-k="kid"] { --k: var(--c-take); } :is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="meet"], .sc-plan-h[data-k="meet"] { --k: var(--c-fuji); }
-:is(#screen-social, .sc-plan) :is(.sc-ped, .cal-name)[data-k="cele"], .sc-plan-h[data-k="cele"] { --k: var(--c-kaki); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin)[data-k="gift"], .sc-plan-h[data-k="gift"] { --k: var(--c-yamabuki); } :is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin)[data-k="letter"], .sc-plan-h[data-k="letter"] { --k: var(--c-ai); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin)[data-k="kid"], .sc-plan-h[data-k="kid"] { --k: var(--c-take); } :is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin)[data-k="meet"], .sc-plan-h[data-k="meet"] { --k: var(--c-fuji); }
+:is(#screen-social, .sc-plan) :is(.sc-ped, .sc-pin)[data-k="cele"], .sc-plan-h[data-k="cele"] { --k: var(--c-kaki); }
 /* 人・家の頁：頭（大きな顔か家の写真・名前・丸薬）→ 三つの札 → 顔の列 → ＋の小札。 */
 #screen-social .sc-hero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); margin: var(--sp-2) var(--sp-4) 0; text-align: center; }
 #screen-social .sc-hero-photo { position: relative; }

@@ -1498,18 +1498,18 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   const calNow = () => page.evaluate(() => {
     const sel = document.querySelector("#screen-social .sc-month .cal-day.is-here");
     return { title: document.querySelector("#screen-social .sc-cal-title").textContent.trim(), today: KN.util.todayKey(), on: document.querySelector("#screen-social .sc-cal .seg-btn[aria-pressed=true], #screen-social .sc-cal .seg-btn.is-on")?.textContent.trim(),
-      sel: sel && sel.dataset.day, todayCell: !!document.querySelector("#screen-social .sc-month .cal-day.is-today"), chips: sel ? [...sel.querySelectorAll(".cal-name")].map((e) => e.textContent.trim()) : [],
+      sel: sel && sel.dataset.day, todayCell: !!document.querySelector("#screen-social .sc-month .cal-day.is-today"), chips: sel ? [sel.getAttribute("aria-label")] : [], names: document.querySelectorAll("#screen-social .sc-month .cal-name").length,
       head: document.querySelector("#screen-social .sc-day-list .sc-h")?.textContent.trim(),
       rows: [...document.querySelectorAll("#screen-social .sc-day-list .sc-row")].map((e) => [e.dataset.kind, e.textContent.replace(/\s+/g, "")]), blocks: document.querySelectorAll("#screen-social .sc-day-list .sc-dblock").length,
-      kinds: sel ? [...sel.querySelectorAll(".cal-name")].map((e) => [e.dataset.k, getComputedStyle(e).backgroundColor !== getComputedStyle(document.querySelector("#screen-social .sc-month")).backgroundColor]) : [] };
+      kinds: sel ? [...sel.querySelectorAll(".sc-pin")].map((e) => [e.dataset.k, getComputedStyle(e).backgroundColor !== getComputedStyle(document.querySelector("#screen-social .sc-month")).backgroundColor]) : [] };
   });
   const cm = await calNow();
   const md = (d) => `${+d.slice(5, 7)}月${+d.slice(8)}日`;
   t.check("月の見出しを押すとその月のカレンダー：今日の朱丸、次の行事の日（今日の誕生日）を選び、下にその日の行",
-    cm.title === `${+cm.today.slice(0, 4)}年${+cm.today.slice(5, 7)}月` && cm.todayCell && cm.sel === cm.today && cm.chips.some((x) => /^誕生日/.test(x)) && (cm.head || "").startsWith(md(cm.today))
+    cm.title === `${+cm.today.slice(0, 4)}年${+cm.today.slice(5, 7)}月` && cm.todayCell && cm.sel === cm.today && cm.chips.some((x) => /誕生日/.test(x)) && (cm.head || "").startsWith(md(cm.today))
     && cm.rows.some((r) => r[0] === "due" && /誕生日今日の誕生日さん/.test(r[1])), JSON.stringify(cm));
-  t.check("カレンダー：名札は種類の色（data-k・色の地）、下の日の一覧は日付の塊を出さない（見出しが言う）",
-    cm.kinds.length > 0 && cm.kinds.every(([k, bg]) => ["gift", "letter", "kid", "meet", "cele", "misc"].includes(k) && bg) && cm.blocks === 0, JSON.stringify([cm.kinds, cm.blocks]));
+  t.check("カレンダー：マスは字の名札でなく種類の色の点（data-k・色）、下の日の一覧は日付の塊を出さない（見出しが言う）",
+    cm.kinds.length > 0 && cm.kinds.every(([k, bg]) => ["gift", "letter", "kid", "meet", "cele", "misc"].includes(k) && bg) && cm.names === 0 && cm.blocks === 0, JSON.stringify([cm.kinds, cm.names, cm.blocks]));
   const d10 = await page.evaluate(() => KN.social.addDays(KN.util.todayKey(), 10));
   if (d10.slice(0, 7) !== cm.today.slice(0, 7)) { await page.click("#screen-social .sc-cal-nav .js-next"); await page.waitForTimeout(300); }
   await page.click(`#screen-social .sc-month .cal-day[data-day="${d10}"]:not(.is-out)`);
@@ -2912,5 +2912,68 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("A2：畳み（ほか◯件）は灰の字・印は下向き", !!R2.fold && /^ほか\d+件$/.test(R2.fold[0]) && R2.fold[1] && R2.fold[2] === "45deg", JSON.stringify(R2.fold));
   t.check("A2 の頁：エラーが出ていない", a2.errors.length === 0, a2.errors.join("\n"));
   await a2.browser.close();
+
+  /* AUDIT A3（8節）：束ねる——同じ人・同じ日は一行（「試験 父 70歳」。紙の中に 誕生日・古希・知らせ）、こどもNISA・ひな祭りは家族で一行。
+     ホーム・予定の一覧・盤・daily の札と重ね・ふり返り・人の頁。盤は字を切らず色の点と件数、準備開始は盤に出さない。記録は増えない。 */
+  const a3 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 12, 12, 30)); } });
+  await a3.page.setViewportSize({ width: 390, height: 844 });
+  const R3 = await a3.page.evaluate(async () => {
+    const L = KN.store.social, S = KN.screens.social, wait = (n) => new Promise((r) => setTimeout(r, n || 250)), T = "2026-12-12";
+    KN.store.reset(); L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" }, todayLimit: 5 });
+    const own = L.add("households", { name: "試験のわが家" }), h = L.add("households", { name: "試験の実家" }), h2 = L.add("households", { name: "試験の妹の家" });
+    L.add("people", { displayName: "試験 自分", roles: ["self"], householdId: own.id, birthDate: "1988-05-01" });
+    L.add("people", { displayName: "試験 妻", roles: ["spouse"], householdId: own.id, birthDate: "1989-02-03" });
+    L.add("people", { displayName: "試験 娘", roles: ["child"], householdId: own.id, birthDate: "2023-01-10", sex: "female" });
+    L.add("people", { displayName: "試験 息子", roles: ["child"], householdId: own.id, birthDate: "2025-03-10", sex: "male" });
+    const fa = L.add("people", { displayName: "試験 父", roles: ["parent"], householdId: h.id, birthDate: "1956-12-12" });
+    L.add("people", { displayName: "試験 姪", householdId: h2.id, birthDate: "2020-02-01", sex: "female" });
+    const shelves = JSON.stringify(L.shelves().map((k) => L.list(k, { all: true }).length));
+    KN.app.showScreen("social"); S.toFace("home"); await wait();
+    const rowsOf = (sel) => [...document.querySelectorAll(sel)].map((r) => ({ date: r.dataset.date || (r.closest(".sc-dayg") || {}).dataset?.date, key: r.dataset.key || "", n: r.dataset.n,
+      t: (r.querySelector(".sc-row-text") || {}).textContent?.trim(), sub: (r.querySelector(".sc-tag") || {}).textContent?.trim() || "" }));
+    /* 同じ日・同じ人（鍵の二つめ「p:…」）の行が二つ以上ある所 */
+    const dup = (rows) => { const c = new Map(); rows.forEach((r) => { const p = r.key.split("|")[1]; if (/^p:/.test(p || "")) c.set(r.date + p, (c.get(r.date + p) || 0) + 1); }); return [...c].filter(([, n]) => n > 1).map(([k]) => k); };
+    const o = { home: rowsOf("#screen-social .sc-soon .sc-row") };
+    S.toFace("cal"); await wait(); o.list = rowsOf("#screen-social .sc-plan-mon .sc-row");
+    const fr = [...document.querySelectorAll("#screen-social .sc-plan-mon .sc-row")].find((r) => /試験 父/.test(r.textContent));
+    fr && fr.querySelector(".sc-row-hit").click(); await wait(400);
+    const sh = document.querySelector(".sheet .sc-plan");
+    o.sheet = sh ? { t: sh.querySelector(".sc-plan-t").textContent.trim(), rows: [...sh.querySelectorAll(".sc-row")].map((r) => r.querySelector(".sc-row-text").textContent.trim() + (r.querySelector(".check") ? "+丸" : "")) } : null;
+    document.querySelector(".sheet .js-close")?.click(); await wait(500);
+    document.querySelector('#screen-social .sc-cal .seg-btn[data-id="month"]').click(); await wait();
+    const cell = (k) => document.querySelector(`#screen-social .sc-month .cal-day[data-day="${k}"]:not(.is-out)`);
+    const pins = (k) => { const c = cell(k); return c ? [c.querySelectorAll(".sc-pin").length, (c.querySelector(".sc-pin-n") || {}).textContent || ""] : null; };
+    o.dec = { names: document.querySelectorAll("#screen-social .sc-month .cal-name").length, today: pins(T), prep: pins("2026-12-20"), label: cell(T).getAttribute("aria-label") };
+    document.querySelector("#screen-social .sc-cal-nav .js-next").click(); await wait();
+    o.jan = { nisa: pins("2027-01-01"), prep: pins("2027-01-11") };
+    o.card = (() => { const c = KN.socialDaily.card(); return c ? [...c.querySelectorAll(".sd-row")].map((r) => r.querySelector(".sd-t").textContent.trim() + "|" + (r.querySelector(".sd-tag") || {}).textContent + (r.querySelector(".js-done") ? "+済" : "")) : []; })();
+    o.week = (KN.socialDaily.marks(T, T).get(T) || []).map((m) => m.title + (m.b.items.length > 1 ? `×${m.b.items.length}` : ""));
+    S.toFace("review"); await wait(); o.review = rowsOf('#screen-social .sc-review .sc-part[aria-label="4週間先まで"] .sc-row');
+    S.openPerson(fa.id); await wait(); o.person = rowsOf('#screen-social .sc-part[aria-label="これから"] .sc-row').filter((r) => r.date === T);
+    o.dup = [...dup(o.home), ...dup(o.list), ...dup(o.review)];
+    o.after = JSON.stringify(L.shelves().map((k) => L.list(k, { all: true }).length)) === shelves;
+    return o;
+  });
+  const fa3 = (rows) => rows.filter((r) => r.date === "2026-12-12" && /試験 父/.test(r.t + r.sub));
+  t.check("A3 ホーム：同じ人・同じ日は一行（「試験 父 70歳」・副に 誕生日・古希・知らせ）",
+    fa3(R3.home).length === 1 && fa3(R3.home)[0].t === "試験 父 70歳" && fa3(R3.home)[0].sub === "誕生日・古希・知らせ" && fa3(R3.home)[0].n === "3", JSON.stringify(R3.home));
+  const nisa = R3.list.filter((r) => /こどもNISA/.test(r.t)), hina = R3.list.filter((r) => /^ひな祭り/.test(r.t) && r.date === "2027-03-03");
+  t.check("A3 予定の一覧：父の70歳は一行、こどもNISA・ひな祭りは家族で一行（副に子・家の名）",
+    fa3(R3.list).length === 1 && nisa.length === 1 && /試験 娘/.test(nisa[0].sub) && /試験 息子/.test(nisa[0].sub) && hina.length === 1 && /試験のわが家/.test(hina[0].sub) && /試験の妹の家/.test(hina[0].sub),
+    JSON.stringify([fa3(R3.list), nisa, hina]));
+  t.check("A3（8節）：同じ人・同じ日の行は一つ（ホーム・予定の一覧・ふり返り）", !R3.dup.length && R3.list.length > 5, R3.dup.join(" "));
+  t.check("A3 束の紙：頭に束の題、人の行と一件ずつの行（誕生日・長寿祝い・知らせ）に済ませる丸",
+    !!R3.sheet && R3.sheet.t === "試験 父 70歳" && R3.sheet.rows.length === 4 && R3.sheet.rows.filter((x) => x.endsWith("+丸")).length === 3 && R3.sheet.rows.some((x) => /^長寿祝い/.test(x)) && R3.sheet.rows.some((x) => /情報/.test(x)), JSON.stringify(R3.sheet));
+  t.check("A3 盤：字の名札なし・束ごとの色の点、二つ以上の日は件数、準備開始だけの日は何も出さない",
+    R3.dec.names === 0 && R3.dec.today && R3.dec.today[0] >= 1 && /試験 父 70歳/.test(R3.dec.label) && R3.dec.prep && R3.dec.prep[0] === 0 && R3.dec.prep[1] === ""
+    && R3.jan.nisa && R3.jan.nisa[1] === "2" && R3.jan.prep && R3.jan.prep[0] === 0, JSON.stringify([R3.dec, R3.jan]));
+  t.check("A3 daily：札も重ねも父の70歳は一行（札の束は済を持たない・押すと束の紙）",
+    R3.card.filter((x) => /試験 父/.test(x)).length === 1 && R3.card.includes("試験 父 70歳|誕生日・古希・知らせ") && R3.week.filter((x) => /試験 父/.test(x)).length === 1 && R3.week.includes("試験 父 70歳×3"),
+    JSON.stringify([R3.card, R3.week]));
+  t.check("A3 ふり返り・人の頁：同じ束（人の頁は 誕生日・古希・知らせ の一行）",
+    fa3(R3.review).length === 1 && R3.person.length === 1 && R3.person[0].t === "誕生日・古希・知らせ", JSON.stringify([fa3(R3.review), R3.person]));
+  t.check("A3：束ねても記録は増えない（写さず引く）", R3.after);
+  t.check("A3 の頁：エラーが出ていない", a3.errors.length === 0, a3.errors.join("\n"));
+  await a3.browser.close();
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });

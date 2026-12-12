@@ -36,15 +36,16 @@
       </section>`);
     sec.querySelector(".js-home").addEventListener("click", () => { KN.app.showScreen("social"); S().toFace("home"); });
     const ul = sec.querySelector(".sd-rows");
-    list.forEach((s) => {
-      const { text, tag } = S().sayOf(s);
+    /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
+    V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))).forEach((b) => {
+      const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
           <button type="button" class="sd-hit"><span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
-          <button type="button" class="btn btn-soft btn-sm js-done">済</button>
+          ${many ? "" : html`<button type="button" class="btn btn-soft btn-sm js-done">済</button>`}
         </li>`);
-      li.querySelector(".sd-hit").addEventListener("click", () => S().suggSheet(s));
-      li.querySelector(".js-done").addEventListener("click", () => S().react(s, "done"));
+      li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
+      if (!many) li.querySelector(".js-done").addEventListener("click", () => S().react(s, "done"));
       ul.append(li);
     });
     return sec;
@@ -53,23 +54,25 @@
   /* ---- 週・月の重ね ---- */
 
   const byKey = new Map();
-  /** from〜to（両端を含む）の日ごとの印：Map 日 → [{ kind, title, name, done, s }]。オフ・無いときは空。 */
+  /** from〜to（両端を含む）の日ごとの印：Map 日 → [{ kind, title, name, done, s, b }]。同じ人・同じ日は束ねて一つ（AUDIT A3）。オフ・無いときは空。 */
   function marks(from, to) {
     const out = new Map();
     if (!overlayOn()) return out;
     const ctx = S().ruleCtx();
     const yms = [];
     for (let k = from.slice(0, 7); k <= to.slice(0, 7); k = KN.social.addDays(`${k}-01`, 32).slice(0, 7)) yms.push(k);
-    const seen = new Set();
+    const seen = new Set(), ms = [];
     for (const ym of yms) {
       for (const m of V().marks(R().suggestionsOf(ctx, `${ym}-01`, { all: true }), from, to)) {
         const id = `${m.kind}|${m.s.key}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        byKey.set(id, m.s);
-        if (!out.has(m.date)) out.set(m.date, []);
-        out.get(m.date).push({ kind: m.kind, title: m.s.title, name: m.s.name || "", done: m.done, s: m.s, id });
+        if (!seen.has(id)) { seen.add(id); ms.push(m); }
       }
+    }
+    for (const b of V().bundle(ms)) {
+      const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1;
+      byKey.set(id, b);
+      if (!out.has(b.date)) out.set(b.date, []);
+      out.get(b.date).push({ kind: b.kind, title: many ? S().bundleSay(b).title : b.s.title, name: many ? "" : b.s.name || "", done: b.done, s: b.s, b, id });
     }
     return out;
   }
@@ -80,8 +83,8 @@
 
   /** 押した行の提案の紙。 */
   function open(id) {
-    const s = byKey.get(id);
-    if (s) S().suggSheet(s);
+    const b = byKey.get(id);
+    if (b) S().openPlan(b);
   }
 
   /** 組み直すかの見分け（sheetDigest に入れる）。今日の札と、出している週・月の印。 */
