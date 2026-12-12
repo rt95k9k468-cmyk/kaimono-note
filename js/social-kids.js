@@ -21,6 +21,7 @@
 
   /** 節目と準備開始日。{ date, kind: 'mark'|'prep', label, of?, approx? } の日の順（今日より前は出さない）。
       節目：次の誕生日・初誕生・七五三（満か数えは childInfo.shichigosanBasis。既定は満）・入園（年少）・小中高の入学と卒業・成人。
+      0歳：お七夜・出生届・お宮参りと内祝い・お食い初め・ハーフバースデー・初正月（飾り）・初節句。
       準備（due は節目の日。始まっていても節目の前なら出す）：初誕生の段取り（60日前）・七五三の写真館（180日前）・入園の申込（前の年の10月）・ランドセル（年中の5月）・
       就学前の手続き（年長の10月）・成人のお祝い（30日前）。卒業は月だけ（approx）。 */
   function plan(child, today) {
@@ -37,6 +38,22 @@
     if (age === 0) {
       const d = sameDay(b, +b.slice(0, 4) + 1);
       prep(U.addDays(d, -60), "初誕生の段取り", "初誕生（1歳）", d);
+      /* 0歳の節目（生まれた日を1日目と数える）。お宮参りは男の子31日目・女の子32日目が目安。 */
+      mark(U.addDays(b, 6), "お七夜・命名");
+      prep(b, "出生届（14日以内）", "出生届の期限", U.addDays(b, 13));
+      const miya = U.addDays(b, child.sex === "female" ? 31 : 30);
+      mark(miya, "お宮参り");
+      prep(U.addDays(b, 7), "出産内祝い（お宮参りのころ）", "お宮参り", miya);
+      mark(U.addDays(b, 99), "お食い初め（100日）");
+      mark(KN.socialRules.addMonths(b, 6), "ハーフバースデー");
+      const ny = keyOf(+b.slice(0, 4) + 1, 1, 1);
+      prep(keyOf(+b.slice(0, 4), 12, 1) < b ? b : keyOf(+b.slice(0, 4), 12, 1), "初正月の飾り（破魔弓・羽子板）", "初正月", ny);
+      mark(ny, "初正月");
+      const sekku = child.sex === "female" ? [[3, 3, "ひな祭り"]] : child.sex === "male" ? [[5, 5, "端午"]] : [[3, 3, "ひな祭り"], [5, 5, "端午"]];
+      for (const [m, dd, name] of sekku) {
+        const y0 = +b.slice(0, 4), s0 = keyOf(y0, m, dd);
+        mark(s0 > b ? s0 : keyOf(y0 + 1, m, dd), `初節句（${name}）`);
+      }
     }
     const basis = child.childInfo && child.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
     for (const x of U.shichigosan(b, child.sex, basis)) {
@@ -75,8 +92,8 @@
   /* ---------------- 時期カード（提案から引く。写さない） ---------------- */
 
   /* 家向けのカードのうち子どもに関わるもの。節句は性別で絞る（無ければどちらも）。 */
-  const HOUSE_CARDS = ["annual.hoikusho", "annual.hinamatsuri", "annual.tango", "once.kodomo-nisa"];
-  const SEKKU_SEX = { "annual.hinamatsuri": "female", "annual.tango": "male" };
+  const HOUSE_CARDS = ["annual.hoikusho", "annual.hinamatsuri", "annual.tango", "annual.hatsuzekku-hina", "annual.hatsuzekku-tango", "once.kodomo-nisa"];
+  const SEKKU_SEX = { "annual.hinamatsuri": "female", "annual.tango": "male", "annual.hatsuzekku-hina": "female", "annual.hatsuzekku-tango": "male" };
 
   /** その子の時期カード（開いている提案から。cards は知識カード＝分類の引き）。 */
   function timely(list, k, cards) {
@@ -107,7 +124,7 @@
       [-90, "入園までの書類と提出日を確かめる", "both"], [-60, "制服・持ち物をそろえる", "spouse"],
       [-30, "名前つけ", "spouse"], [-14, "通園の道と時間を試す", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]] },
     { id: "school", name: "入学", steps: [
-      [-150, "ランドセルを決める", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
+      [-330, "ランドセルを選びはじめる（展示会・カタログ）", "both"], [-215, "ランドセルを決める（人気の色は夏に売り切れる）", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
       [-30, "名前つけ", "spouse"], [-14, "通学路を歩く", "self"], [0, "入学式", "both"], [7, "お礼を送る", "self"]] },
     { id: "sekku", name: "初節句", steps: [
       [-30, "飾りを出す・用意する", "both"], [-21, "祖父母に知らせる・贈り物を確かめる", "self"],

@@ -597,14 +597,16 @@
 
   /** 全体で使う・使わない：ならわしの棚に「題：使わない」（scope global）を入れる・外す。 */
   function setCardOff(card, off) {
-    const V = R(), hits = L().list("customs").filter((c) => c.scope !== "household" && V.keyHits(card, c.key) && V.NO.test(String(c.value || "").trim()));
-    if (off && !hits.length) {
-      const x = L().add("customs", { scope: "global", key: V.bareTitle(card.title), value: "使わない" });
-      KN.ui.toast("使わないにしました", { action: { label: "元に戻す", onClick: () => L().remove("customs", x.id) } });
-    } else if (!off && hits.length) {
-      hits.forEach((c) => L().remove("customs", c.id));
-      KN.ui.toast("使うにしました", { action: { label: "元に戻す", onClick: () => hits.forEach((c) => L().restore("customs", c.id)) } });
-    }
+    /* 選んで使うカード（optIn）は既定で使わない：「使う」を入れて出す。 */
+    const V = R(), ctx = ruleCtx(), val = (c) => String(c.value || "").trim();
+    if (off === V.isOff(ctx, card)) return;
+    const hits = L().list("customs").filter((c) => c.scope !== "household" && V.keyHits(card, c.key) && (V.NO.test(val(c)) || V.YES.test(val(c))));
+    hits.forEach((c) => L().remove("customs", c.id));
+    const x = off === V.offByDefault(ctx, card) ? null : L().add("customs", { scope: "global", key: V.bareTitle(card.title), value: off ? "使わない" : "使う" });
+    KN.ui.toast(off ? "使わないにしました" : "使うにしました", { action: { label: "元に戻す", onClick: () => {
+      if (x) L().remove("customs", x.id);
+      hits.forEach((c) => L().restore("customs", c.id));
+    } } });
   }
 
   /* 外すは印だけ（store の remove）。5秒の「元に戻す」で印を外す（PLAN.md §2.12）。組み直しは subscribe が。 */

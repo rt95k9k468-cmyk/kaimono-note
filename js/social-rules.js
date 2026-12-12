@@ -71,14 +71,18 @@
     const t = new Date((jd - 2440587.5) * 864e5 + 9 * 3600e3);
     return keyOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
   }
-  /** その年の旧暦 7/1（グレゴリオ暦の日）。 */
-  function lunar7(y) {
-    let jd = Date.UTC(y, 7, 23) / 864e5 + 2440587.5;
+  /** y 年に太陽の黄経が lon 度になる日（日本時間）。春分0・小暑105・立秋135・処暑150・秋分180・立春315。 */
+  function termDay(y, lon) {
+    let jd = Date.UTC(y, 0, 1) / 864e5 + 2440587.5 + ((79 + (lon / 360) * 365.2422) % 365.2422);
     for (let i = 0; i < 5; i++) {
-      const d = ((150 - sunLongitude(jd) + 540) % 360) - 180;
+      const d = ((lon - sunLongitude(jd) + 540) % 360) - 180;
       jd += (d / 360) * 365.2422;
     }
-    const shosho = jstDay(jd);
+    return jstDay(jd);
+  }
+  /** その年の旧暦 7/1（グレゴリオ暦の日）。 */
+  function lunar7(y) {
+    const shosho = termDay(y, 150);
     const k0 = Math.floor((y + 0.64 - 2000) * 12.3685);
     let best = "";
     for (let k = k0 - 2; k <= k0 + 2; k++) {
@@ -87,10 +91,12 @@
     }
     return best;
   }
-  /** 'MM-DD' か 'lunar-MM-DD'（旧暦は7月だけ）を、その年の日に。 */
+  /** 'MM-DD'・'lunar-MM-DD'（旧暦は7月だけ）・'term-黄経±日'（節気から何日。'term-315-1'＝立春の前日）を、その年の日に。 */
   function dayIn(spec, y) {
     const lu = /^lunar-07-(\d{2})$/.exec(spec || "");
     if (lu) return add(lunar7(y), +lu[1] - 1);
+    const te = /^term-(\d{1,3})([+-]\d+)?$/.exec(spec || "");
+    if (te) return add(termDay(y, +te[1]), te[2] ? +te[2] : 0);
     return /^\d{2}-\d{2}$/.test(spec || "") ? onYear(spec, y) : "";
   }
 
@@ -150,6 +156,7 @@
     "annual.hahanohi": "母の日", "annual.chichinohi": "父の日", "annual.ochugen": "お中元", "annual.keiro": "敬老の日",
     "annual.oseibo": "お歳暮", "annual.christmas": "クリスマス", "age.birthday": "誕生日", "age.hatsutanjo": "初誕生",
     "age.shichigosan": "七五三", "age.choju": "長寿", "anniv.memorial": "法事",
+    "annual.hatsuzekku-hina": "節句", "annual.hatsuzekku-tango": "節句", "anniv.hatsubon": "法事",
   };
   /* 家の条件「贈る・出す家」と、家の欄 flags の名。 */
   const SENDS = ["sendsOchugen", "sendsOseibo", "sendsNengajo", "sendsShochu"];
@@ -170,6 +177,12 @@
         if (!h) return false;
         const sex = key === "hasGirl" ? "female" : "male";
         return membersOf(X, h.id).some((m) => m.sex === sex && (() => { const a = V().ageOn(m.birthDate, date); return a != null && a <= 12; })()) === !!want;
+      }
+      /* 初節句：その性別の子で、節句の日に0歳（節句より前に生まれた）がいる家。noFirstSekku はその逆（いつもの節句のカード）。 */
+      case "firstSekku": case "noFirstSekku": {
+        if (!h) return false;
+        const first = membersOf(X, h.id).some((m) => m.sex === want && parts(m.birthDate) && m.birthDate < date && V().ageOn(m.birthDate, date) === 0);
+        return key === "firstSekku" ? first : !first;
       }
       case "needsKanchu": {
         if (!h) return false;
@@ -209,7 +222,14 @@
   /** ならわしで「しない」か。 */
   const ruledOff = (X, card, h) => NO.test(ruleOf(X, card, h));
   /** 全体で使わないカードか（知識の面の「使わない」。棚の scope global）。 */
-  const cardOff = (X, card) => NO.test(ruleOf(X, card, null));
+  const cardOff = (X, card) => NO.test(ruleOf(X, card, null)) || optOff(X, card);
+  /** 選んで使うカード（optIn）：全体のならわし「使う」で出し、「使わない」で消す。値が無ければ optIn に挙げた地域だけ出す。 */
+  const offByDefault = (X, card) => !!card.optIn && !(Array.isArray(card.optIn) && card.optIn.includes(X.region));
+  function optOff(X, card) {
+    if (!card.optIn) return false;
+    const v = ruleOf(X, card, null);
+    return YES.test(v) ? false : NO.test(v) ? true : offByDefault(X, card);
+  }
 
   /** 対象への前回の贈答（あげた・その行事・before より前）。 */
   function lastGiven(X, card, t, before) {
@@ -307,9 +327,42 @@
         const e = V().entryYear(birth);
         const fys = tr.grades ? tr.grades.map((g) => [e + g - 1, g]) : [[e + (tr.classAge - 6), null]];
         for (const [fy, g] of fys) {
-          const d = keyOf(fy, tr.month, tr.day);
-          out.push({ date: d, due: d, label: g ? (g <= 6 ? `小${g}` : g <= 9 ? `中${g - 6}` : `高${g - 9}`) : "" });
+          /* end：その学年の年度のうちの日（1〜3月なら翌年）。無ければ、その学年に上がる前の日（入学祝いは前の3月）。 */
+          const d = keyOf(fy + (tr.end && tr.month <= 3 ? 1 : 0), tr.month, tr.day);
+          out.push({ date: d, due: d, label: g ? gradeName(g) : "" });
         }
+        break;
+      }
+      /* 二十歳のつどい：20歳になる年度の成人の日（1月の第2月曜）。 */
+      case "comingOfAge": {
+        if (!birth || p.deathDate) break;
+        const d = V().nthWeekday(V().entryYear(birth) + 14, 1, 1, 2);
+        out.push({ date: d, due: d, label: "二十歳のつどい" });
+        break;
+      }
+      /* 数え年の◯歳の年の月日（十三参り）。 */
+      case "kazoe": {
+        if (!birth || p.deathDate) break;
+        const d = keyOf(+birth.slice(0, 4) + tr.age - 1, tr.month, tr.day);
+        out.push({ date: d, due: d, label: `数え${tr.age}` });
+        break;
+      }
+      /* 本厄（数え年）：その年の元日から節分まで。性別が無ければ出さない。 */
+      case "yakudoshi": {
+        if (!birth || p.deathDate) break;
+        for (const a of (tr.ages[p.sex] || [])) {
+          const y = +birth.slice(0, 4) + a - 1;
+          out.push({ date: keyOf(y, 1, 1), due: dayIn("term-315-1", y), label: `本厄（数え${a}）` });
+        }
+        break;
+      }
+      /* 初盆：忌明け（命日から49日）のあとの最初のお盆（8/13）。 */
+      case "hatsubon": {
+        if (!parts(p.deathDate)) break;
+        const after = add(p.deathDate, 49);
+        let d = keyOf(+after.slice(0, 4), 8, 13);
+        if (d < after) d = keyOf(+after.slice(0, 4) + 1, 8, 13);
+        out.push({ date: d, due: d, label: "初盆" });
         break;
       }
       case "shichigosan": {
@@ -401,9 +454,11 @@
         for (const t of targetsOf(X, card, d)) out.push(occ(X, card, t, { date: d, due: d }, d));
         break;
       }
-      case "birthday": case "age": case "schoolYear": case "shichigosan": case "longevity": case "memorial": {
-        const base = card.appliesTo === "child" ? X.kids : tr.type === "memorial" ? X.all.filter((p) => p.deathDate)
-          : X.P.filter((p) => !hasRole(p, "self"));
+      case "birthday": case "age": case "schoolYear": case "shichigosan": case "longevity": case "memorial":
+      case "comingOfAge": case "kazoe": case "yakudoshi": case "hatsubon": {
+        /* 厄年は自分も入る（わが家の人）。 */
+        const base = card.appliesTo === "child" ? X.kids : tr.type === "memorial" || tr.type === "hatsubon" ? X.all.filter((p) => p.deathDate)
+          : tr.type === "yakudoshi" ? X.P : X.P.filter((p) => !hasRole(p, "self"));
         for (const p of base) {
           const t = { kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) };
           for (const o of personal(X, card, p)) {
@@ -488,6 +543,7 @@
     const end = add(today, horizon || HORIZON);
     const out = [];
     for (const card of SEED().cards) {
+      if (optOff(X, card)) continue;
       for (const o of cardOccurrences(X, card)) {
         /* ならわし（家 → 全体）で「しない」なら作らない。 */
         if (o.dueDate >= today && o.startDate <= end && !ruledOff(X, card, o.householdId ? X.house.get(o.householdId) : null)) out.push(o);
@@ -629,22 +685,37 @@
   /* ---------------- 知識の面の字 ---------------- */
   const WEEK = "日月火水木金土";
   const CLASS_NAME = ["0歳児", "1歳児", "2歳児", "年少", "年中", "年長"];
-  const gradeName = (g) => (g <= 6 ? `小${g}` : g <= 9 ? `中${g - 6}` : `高${g - 9}`);
-  const specText = (s) => (/^lunar-/.test(s) ? `旧暦${+s.slice(6, 8)}/${+s.slice(9)}` : `${+s.slice(0, 2)}/${+s.slice(3)}`);
+  const gradeName = (g) => (g <= 6 ? `小${g}` : g <= 9 ? `中${g - 6}` : g <= 12 ? `高${g - 9}` : `大${g - 12}`);
+  const TERM = { 0: "春分", 105: "小暑", 135: "立秋", 150: "処暑", 180: "秋分", 315: "立春" };
+  function specText(s) {
+    const te = /^term-(\d{1,3})([+-]\d+)?$/.exec(s);
+    if (te) { const n = te[2] ? +te[2] : 0; return `${TERM[+te[1]] || `黄経${te[1]}度`}${n ? `の${Math.abs(n) === 1 && n < 0 ? "前日" : `${Math.abs(n)}日${n < 0 ? "前" : "後"}`}` : ""}`; }
+    return /^lunar-/.test(s) ? `旧暦${+s.slice(6, 8)}/${+s.slice(9)}` : `${+s.slice(0, 2)}/${+s.slice(3)}`;
+  }
+  /** 同じ節気の前後 n 日（彼岸）なら「春分の前後3日」。 */
+  function rangeText(a, b) {
+    const x = /^term-(\d{1,3})-(\d+)$/.exec(a), y = /^term-(\d{1,3})\+(\d+)$/.exec(b);
+    if (x && y && x[1] === y[1] && x[2] === y[2]) return `${TERM[+x[1]]}の前後${x[2]}日`;
+    return a === b ? specText(a) : `${specText(a)}〜${specText(b)}`;
+  }
   /** カードの時期の短い字（お中元は地域の表から）。 */
   function whenOf(card, region) {
     const tr = card.trigger || {};
     switch (tr.type) {
       case "annual": return `${tr.month}/${tr.day}`;
       case "annualRange": {
-        if (!tr.regionTable) return `${specText(tr.start)}〜${specText(tr.end)}`;
+        if (!tr.regionTable) return rangeText(tr.start, tr.end);
         const row = (SEED()[tr.regionTable] || {})[region];
-        return row ? `${specText(row.start)}〜${specText(row.end)}` : "";
+        return row ? rangeText(row.start, row.end) : "";
       }
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";
       case "age": return tr.months ? `生後${tr.months}か月` : `${tr.years}歳`;
-      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + "の前の" : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
+      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "の前の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
+      case "comingOfAge": return "20歳になる年度の成人の日";
+      case "kazoe": return `数え${tr.age}歳の${tr.month}/${tr.day}ごろ`;
+      case "yakudoshi": return `本厄の年（数え。男${tr.ages.male.join("・")}・女${tr.ages.female.join("・")}）の元日〜節分`;
+      case "hatsubon": return "忌明けのあとの最初のお盆";
       case "shichigosan": return `女の子${tr.ages.female.join("・")}歳・男の子${tr.ages.male.join("・")}歳の11/15`;
       case "longevity": return `${tr.ages.join("・")}歳`;
       case "memorial": return tr.nths.map((n) => (n === 1 ? "一周忌" : `${n}回忌`)).join("・");
@@ -664,7 +735,9 @@
 
   KN.socialRules = {
     HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, care, isCare, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
-    lunar7, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, whenOf, offIds,
+    lunar7, termDay, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, YES, whenOf, offIds,
+    /** 選んで使うカードで、ならわしが無いときは出さないか（optIn の地域の外）。 */
+    offByDefault: (ctx, card) => offByDefault(prep(ctx), card),
     /** カードに当たるならわしの値（hid の家 → 全体）。 */
     ruleFor: (ctx, card, hid) => { const X = prep(ctx); return ruleOf(X, card, hid ? X.house.get(hid) || null : null); },
     /** y 年に「贈る・出す」家（カードの id と家の欄の名。ならわし → 家の欄 → 去年の履歴。喪中の年賀状は外れる）。 */

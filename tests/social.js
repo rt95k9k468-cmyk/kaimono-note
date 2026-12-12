@@ -1255,6 +1255,42 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("年忌：命日 2025-03-10 の三回忌は 2027-03-10、90日前から", en.memo === "2026-12-10→2027-03-10 3回忌", en.memo);
   t.check("1歳の誕生日は初誕生へまとまる（初誕生を「しない」家では誕生日が出る・2歳は誕生日）",
     en.first === "2026-10-11→2026-12-10 1歳||2026-11-19→2026-12-10 1歳|2027-11-19→2027-12-10 2歳", en.first);
+  /* 知識カードの見直し（docs/social/01-calendar-research.md）：節気の日・初節句・二十歳・初盆・選んで使うカード・お歳暮の地域。 */
+  const kn = await page.evaluate(() => {
+    const R = KN.socialRules, cards = KN.socialSeed.cards;
+    const people = [
+      { id: "s", displayName: "試験の自分", roles: ["self"], sex: "male", birthDate: "1986-05-01", householdId: "hw" },
+      { id: "k", displayName: "試験の赤ちゃん", roles: ["child"], sex: "female", birthDate: "2026-11-01", householdId: "hw" },
+      { id: "o", displayName: "試験の上の子", roles: ["child"], sex: "male", birthDate: "2007-03-01", householdId: "hw" },
+      { id: "d", displayName: "試験の故人", deathDate: "2026-07-01", householdId: "hj" },
+    ];
+    const H = [{ id: "hw", name: "わが家", region: "九州", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関西", customs: [], flags: { sendsOseibo: true } }];
+    const ctx = (customs, region) => ({ people, households: H, gifts: [], customs: customs || [], suggestions: [], settings: { region: region || "九州" } });
+    const pick = (l, id) => l.filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}`)[0] || "";
+    const l = R.occurrences(ctx(), "2026-12-12", 800), on = R.occurrences(ctx([{ scope: "global", key: "厄年", value: "使う" }]), "2026-12-12", 800);
+    const card = (id) => cards.find((c) => c.id === id);
+    return {
+      terms: [2025, 2027].map((y) => [0, 180, 315, 135].map((lon) => R.termDay(y, lon)).join(" ")).join("|"),
+      higan: pick(l, "annual.higan-haru"), setsubun: pick(l, "annual.setsubun"), first: pick(l, "annual.hatsuzekku-hina"), hina: pick(l, "annual.hinamatsuri"),
+      hatachi: pick(l, "age.hatachi"), hatsubon: pick(l, "anniv.hatsubon"), oseibo: pick(l, "annual.oseibo"),
+      yaku: [pick(l, "age.yakudoshi"), pick(on, "age.yakudoshi")], off: ["age.yakudoshi", "school.juken", "annual.furusato", "age.jusanmairi"].map((id) => R.offIds(ctx()).has(id)),
+      kansai: R.offIds(ctx([], "関西")).has("age.jusanmairi"), when: cards.filter((c) => !R.whenOf(c, "九州")).map((c) => c.id),
+      text: ["annual.higan-haru", "annual.shochu", "school.hakama"].map((id) => R.whenOf(card(id), "九州")).join("/"),
+      kakko: cards.filter((c) => !c.lastVerified || !c.confidence).map((c) => c.id),
+    };
+  });
+  t.check("暦：節気は暦要項の日（2025 春分3/20・秋分9/23・立春2/3・立秋8/7、2027 春分3/21・秋分9/23・立春2/4・立秋8/8）",
+    kn.terms === "2025-03-20 2025-09-23 2025-02-03 2025-08-07|2027-03-21 2027-09-23 2027-02-04 2027-08-08", kn.terms);
+  t.check("暦：春彼岸は春分の前後3日（2027は3/18〜3/24）・節分は立春の前日。時期の字は「春分の前後3日」ほか",
+    kn.higan === "2027-03-11→2027-03-24" && kn.setsubun === "2027-01-27→2027-02-03" && kn.text === "春分の前後3日/小暑〜立秋の前日/大4の3/20", JSON.stringify(kn));
+  t.check("初節句の年は60日前からの初節句のカードだけ（いつものひな祭りは翌年から）",
+    kn.first === "2027-01-02→2027-03-03" && kn.hina === "2028-02-11→2028-03-03", kn.first + "|" + kn.hina);
+  t.check("二十歳のつどいは20歳になる年度の成人の日（2007/3/1生まれ→2027-01-11、540日前から）・初盆は忌明けのあとの最初の8/13",
+    kn.hatachi === "2025-07-20→2027-01-11 二十歳のつどい" && kn.hatsubon === "2027-06-14→2027-08-13 初盆", kn.hatachi + "|" + kn.hatsubon);
+  t.check("お歳暮は相手の地域で（関西の家は12/13〜12/20）", kn.oseibo === "2026-11-22→2026-12-20", kn.oseibo);
+  t.check("選んで使うカード：既定は使わない（厄年・中学受験・ふるさと納税。十三参りは関西だけ使う）。「厄年：使う」で本厄が出る",
+    kn.yaku[0] === "" && kn.yaku[1] === "2026-12-02→2027-02-03 本厄（数え42）" && kn.off.join() === "true,true,true,true" && !kn.kansai, JSON.stringify(kn));
+  t.check("どのカードにも時期の字・確かさ・確認日がある", !kn.when.length && !kn.kakko.length, JSON.stringify(kn));
   t.check("反応：あとでは次の知らせの日（7日まで）まで閉じ、そのあと戻る", en.later[0] === "snoozed" && en.later[1] === "2027-06-22" && !en.later[2] && en.later[3], JSON.stringify(en.later));
   t.check("反応：今年はしないで閉じ・来年からは来年に出る・2年続けば「やめる」を出す・やめたら来年も出ない",
     !en.skip[0] && en.skip[1] && en.skip[2] && !en.skip[3], JSON.stringify(en.skip));
@@ -1322,7 +1358,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
   await page.waitForTimeout(400);
   const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .sc-hint")].map((e) => e.textContent.trim()), src: !!document.querySelector(".sheet a.sc-src[target=_blank]") }));
-  t.check("カードの紙：時期・のし・確かさと確認日・根拠・家のならわし", cs.src && cs.hints.some((x) => /^12\/1〜12\/20・21日前から$/.test(x)) && cs.hints.some((x) => /^のし：御歳暮/.test(x))
+  t.check("カードの紙：時期・のし・確かさと確認日・根拠・家のならわし", cs.src && cs.hints.some((x) => /^12\/\d+〜12\/20・21日前から$/.test(x)) && cs.hints.some((x) => /^のし：御歳暮/.test(x))
     && cs.hints.some((x) => /^一般的な目安・/.test(x)) && cs.hints.includes("試験の家：しない"), JSON.stringify(cs));
   await page.click('.sheet .js-use .chip[data-id="off"]');
   await page.waitForTimeout(300);
@@ -1526,7 +1562,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     const kazoe = { man: s3of({}), kazoe: s3of({ shichigosanBasis: "kazoe" }) };
     return { rows, s3: at("七五三（3歳）"), s3p: rows.find((x) => x.kind === "prep" && x.of === "七五三（3歳）"), nyu: at("入園（年少）"),
       shou: at("小学入学"), rand: rows.find((x) => x.label === "ランドセル選び"), next: K.nextMark(rows), adult: at("成人（18歳）"),
-      baby: baby.slice(0, 3), kazoe, entry: U.entryYear("2024-06-01"), none: K.plan({ roles: ["child"] }, today).length };
+      baby: baby.slice(0, 4), kazoe,
+      born: K.plan({ roles: ["child"], sex: "female", birthDate: "2026-12-01" }, "2026-12-03").map((x) => `${x.kind === "prep" ? x.due : x.date} ${x.label}`).slice(0, 9), entry: U.entryYear("2024-06-01"), none: K.plan({ roles: ["child"] }, today).length };
   });
   t.check("節目：七五三（満3歳＝2027/11/15）と写真館の準備（180日前）・入園（年少）・小学入学とランドセル（年中の5月）・成人",
     kp.s3.date === "2027-11-15" && kp.s3p && kp.s3p.date === "2027-05-19" && kp.nyu.date === "2028-04-01" && kp.shou.date === `${kp.entry}-04-01`
@@ -1535,6 +1572,9 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     kp.baby[0].kind === "prep" && kp.baby[0].label === "初誕生の段取り" && kp.baby.some((x) => x.label === "初誕生（1歳）")
     && kp.kazoe.man === "2028-11-15" && kp.kazoe.kazoe === "2027-11-15" && kp.none === 0,
     JSON.stringify({ baby: kp.baby, kazoe: kp.kazoe }));
+  t.check("節目：0歳はお七夜・出生届・お宮参り（女の子は32日目）と内祝い・お食い初め（100日目）・初正月と飾り・初節句・ハーフバースデー",
+    [...kp.born].sort().join("|") === "2026-12-07 お七夜・命名|2026-12-14 出生届（14日以内）|2027-01-01 お宮参り|2027-01-01 出産内祝い（お宮参りのころ）|2027-01-01 初正月|2027-01-01 初正月の飾り（破魔弓・羽子板）|2027-03-03 初節句（ひな祭り）|2027-03-10 お食い初め（100日）|2027-06-01 ハーフバースデー"
+    && kp.baby.some((x) => x.label === "初正月"), JSON.stringify(kp.born));
   const kd = await page.evaluate(() => {
     KN.store.reset();
     KN.app.showScreen("social");
@@ -1933,9 +1973,10 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     JSON.stringify({ z_warn, z_sum, z_tv }));
   const z_stp = await page.evaluate(({ h }) => {
     const T = KN.socialTies, L = KN.store.social, today = KN.util.todayKey();
-    const y = +today.slice(0, 4) - 1, md = KN.social.addDays(today, 12).slice(5);
-    L.add("interactions", { date: `${y}-${md}`, personIds: [], summary: "試験の花火" });
-    L.add("trips", { name: "去年の帰省", start: `${y}-${KN.social.addDays(today, 20).slice(5)}`, householdId: h, souvenirs: [{ personId: "x", item: "品" }], toshidama: [] });
+    /* 今日から n 日先の、1年前の日（年をまたいでも今年の日に戻る）。 */
+    const ago = (n) => { const d = KN.social.addDays(today, n); return `${+d.slice(0, 4) - 1}${d.slice(4)}`; }, md = ago(12).slice(5);
+    L.add("interactions", { date: ago(12), personIds: [], summary: "試験の花火" });
+    L.add("trips", { name: "去年の帰省", start: ago(20), householdId: h, souvenirs: [{ personId: "x", item: "品" }], toshidama: [] });
     const list = () => T.staplesOf({ people: L.list("people"), interactions: L.list("interactions"), trips: L.list("trips") }, today, L.settings().staplesOff);
     const first = list().map((c) => c.kind + ":" + c.date.slice(5)).join();
     return { first, md, h };
