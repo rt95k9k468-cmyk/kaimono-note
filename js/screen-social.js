@@ -173,20 +173,69 @@
         end: node(html`<button type="button" class="icon-btn is-sm sc-drop" aria-label="メモを外す">${icon("close")}</button>`) });
       li.querySelector(".sc-drop").addEventListener("click", () => drop(x.id));
       /* もらった・あげたの行は、読めたところを入れた贈答の紙へ（保存すると受信箱から外れる）。 */
-      const gt = giftTag(x.text);
+      const gt = giftTag(x.text), also = { save: () => L().remove("inbox", x.id), undo: () => L().restore("inbox", x.id) };
+      const bar = li.querySelector(".sc-row-main");
       if (gt) {
         const b = node(html`<button type="button" class="btn btn-soft btn-sm sc-to-gift">贈り物へ</button>`);
         b.addEventListener("click", () => {
           const g = KN.social.parseGift(x.text.slice(gt[0].length), { ...giftCtx(), tag: gt[1] });
-          giftSheet(null, g.rec, { save: () => L().remove("inbox", x.id), undo: () => L().restore("inbox", x.id) });
+          giftSheet(null, g.rec, also);
         });
-        li.classList.add("has-pill");
-        li.querySelector(".sc-row-main").append(b);
+        bar.append(b);
       }
+      /* 保留・会った・やることへ移す（AUDIT A4）。移した先で保存すると受信箱から外れる。 */
+      const mv = node(html`<button type="button" class="btn btn-soft btn-sm sc-to-move">移す</button>`);
+      mv.addEventListener("click", () => moveSheet(x, also));
+      bar.append(mv);
+      li.classList.add("has-pill");
       ul.append(li);
     });
     return box;
   }
+
+  /** 受信箱の一行を移す先。字は頭の札（「会った：」など）を落として渡す。 */
+  function moveSheet(x, also) {
+    const m = /^(\S+?)：/.exec(x.text), text = m && TAGS.includes(m[1]) ? x.text.slice(m[0].length) : x.text;
+    KN.ui.actionSheet([
+      { label: "保留", icon: "hourglass", onPick: () => KN.socialTies.holdSheet(null, { text }, also) },
+      { label: "会った", icon: "users-three", onPick: () => quick({ tag: "会った", text, also }) },
+      { label: "やること", icon: "check", onPick: () => todoSheet(text, also) },
+    ], "移す");
+  }
+  /** 手で入れる やること（提案の棚に source manual。すること・もうすぐに出る）。 */
+  function todoSheet(text, also) {
+    const body = node(html`
+      <div class="sc-form">
+        <label class="field"><span class="field-label">やること</span>
+          <input class="input js-text" value="${text || ""}" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field"><span class="field-label">期限</span>
+          <input class="input js-date" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+    `);
+    const $ = (q) => body.querySelector(q);
+    const read = () => {
+      const title = $(".js-text").value.trim();
+      if (!title) { $(".js-text").focus(); return null; }
+      const today = KN.util.todayKey(), raw = $(".js-date").value.trim();
+      const day = raw ? KN.social.parseDay(raw, today) : null;
+      if (raw && !(day && day.date)) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
+      const due = day ? day.date : null;
+      return { title, why: "", owner: "self", startDate: due && due < today ? due : today, dueDate: due, status: "open", source: "manual" };
+    };
+    return formSheet({ kind: "suggestions", id: null, title: "やること", body, read, first: $(".js-text"), also });
+  }
+
+  /* 帰省のカード：日の前後30日の帰省の記録と、その一行の要約（AUDIT A4。紙の段と行で同じ字）。 */
+  function tripsNear(s) {
+    const date = s.date || s.dueDate;
+    return /kisei/.test(s.cardId || "") && date ? L().list("trips").filter((t) => !t.deletedAt && t.start && Math.abs(Date.parse(t.start) - Date.parse(date)) < 30 * 864e5) : [];
+  }
+  function tripSay(t) {
+    const x = KN.socialTies.tripLine(t);
+    return [x.book && `予約 ${md(x.book)}`, x.souvenirs && `お土産${x.souvenirs}`, x.total && yen(x.total)].filter(Boolean).join("・");
+  }
+  /** 行の副：相手。相手の無い帰省のカードは帰省の記録の要約。 */
+  const subOf = (s) => s.name || tripsNear(s).map((t) => tripSay(t) || t.name || "帰省").join("、");
 
   /* ---------------- いま（提案。js/social-rules.js・PLAN.md §5） ----------------
      提案は毎回計算する。反応（済・あとで・今年はしない・来年から・やめる）だけを suggestions の棚へ。 */
@@ -244,7 +293,7 @@
     if (!H.acts.length && !due.length) return null;
     const sec = partOf("sc-prep", "すること"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
     const rowOf = (s) => { const d = s.dueDate || s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
-      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, pill: st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)], end: false, go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
+      const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: subOf(s), pill: st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)], end: false, go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
       actOn(li, s);
       return F().dot(li, sayOf(s).text, () => react(s, "done", true)); };
     const rows = [...H.acts.map(rowOf), ...due.map((x) => T.holdRow(x, true))];
@@ -386,9 +435,8 @@
         ...(s.giftId ? [] : [add("贈り物", () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null }))]));
     }
     if (/kisei/.test(s.cardId || "") && date) {
-      const T = KN.socialTies, near = L().list("trips").filter((t) => !t.deletedAt && t.start && Math.abs(Date.parse(t.start) - Date.parse(date)) < 30 * 864e5);
-      part("帰省", ...(near.length ? [rowsOf(near.map((t) => { const x = T.tripLine(t);
-        return F().row({ title: t.name || "帰省", sub: [x.book && `予約 ${md(x.book)}`, x.souvenirs && `お土産${x.souvenirs}`, x.total && yen(x.total)].filter(Boolean).join("・"), go: () => T.tripSheet(t.id) }); }))]
+      const T = KN.socialTies, near = tripsNear(s);
+      part("帰省", ...(near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))]
         : [add("帰省", () => T.tripSheet(null, { start: date }))]));
     }
     const foot = node(html`<div class="sc-reacts"></div>`);
@@ -426,7 +474,7 @@
   function planRow(m, today, fo) {
     const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["済", "done"] : stOf(s, m.done, today);
     const x = m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
-    return F().row({ lead: F().ped(F().kind(s), 34), title: many ? b.title : sayOf(s).text, sub: [m.kind === "prep" ? "準備を始める日" : "", many ? b.sub : s.name || (x && (x.displayName || x.name))].filter(Boolean).join("・"),
+    return F().row({ lead: F().ped(F().kind(s), 34), title: many ? b.title : sayOf(s).text, sub: [m.kind === "prep" ? "準備を始める日" : "", many ? b.sub : subOf(s) || (x && (x.displayName || x.name))].filter(Boolean).join("・"),
       pill: st, end: x ? F().face(x, 24, fo) : null, go: () => (mq.matches && face === "cal" ? ((calKey = s.key), render()) : openPlan(m)), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
   }
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希・知らせ、家族向け＝カードの題と 娘・息子。 */
@@ -649,8 +697,9 @@
   const giftTag = (text) => /^(もらった|あげた)：/.exec(text);
 
   /** ひとことの紙。札は一つだけ選べて（もう一度押すと外れる）、入れるのは「札：ひとこと」の一行。 */
-  function quick() {
-    let tag = null;
+  function quick(pre) {
+    let tag = (pre && pre.tag) || null;
+    const also = pre && pre.also;
     const body = node(html`
       <div class="sc-quick">
         <div class="js-tags"></div>
@@ -674,6 +723,13 @@
     });
     paintTags();
     const h = KN.ui.sheet({ title: "ひとこと", content: body, footer: foot, guard: false, as: "dialog" });
+    /* 入れた先の字と元に戻す。受信箱から移すときは、元の一行も外す（戻すと戻る）。 */
+    const fin = (say, undo) => {
+      h.close();
+      if (also) also.save();
+      KN.motion.fire("save");
+      KN.ui.toast(say, { action: { label: "元に戻す", onClick: () => { undo(); if (also) also.undo(); } } });
+    };
     function submit() {
       const text = input.value.trim();
       if (!text) { input.focus(); return; }
@@ -682,19 +738,11 @@
         const g = KN.social.parseGift(text, { ...giftCtx(), tag });
         if (g.ok) {
           const rec = L().add("gifts", withFollow(g.rec));
-          h.close();
-          KN.motion.fire("save");
-          KN.ui.toast("贈り物に入れました", { action: { label: "元に戻す", onClick: () => L().remove("gifts", rec.id) } });
-          return;
+          return fin("贈り物に入れました", () => L().remove("gifts", rec.id));
         }
       }
       const tie = tag === "保留" ? KN.socialTies.quickHold(text, giftCtx()) : KN.socialTies.quickTie(tag, text, giftCtx());
-      if (tie) {
-        h.close();
-        KN.motion.fire("save");
-        KN.ui.toast(tie.say, { action: { label: "元に戻す", onClick: tie.undo } });
-        return;
-      }
+      if (tie) return fin(tie.say, tie.undo);
       /* ほしい物：「山田さん 靴」のように相手が一人に決まれば、その人のほしい物へ。 */
       if (tag === "ほしい物") {
         const g = KN.social.parseGift(text, giftCtx());
@@ -702,20 +750,18 @@
         if (who) {
           const before = who.wishes || [];
           L().update("people", who.id, { wishes: [...before, { text: g.item, addedAt: KN.util.todayKey(), done: false }] });
-          h.close();
-          KN.motion.fire("save");
-          KN.ui.toast("ほしい物に入れました", { action: { label: "元に戻す", onClick: () => L().update("people", who.id, { wishes: before }) } });
-          return;
+          return fin("ほしい物に入れました", () => L().update("people", who.id, { wishes: before }));
         }
       }
+      /* 受信箱から移すときに読めなければ、紙を開いたまま（受信箱に二つ目を作らない）。 */
+      if (also) { input.focus(); KN.ui.toast("相手を読めませんでした"); return; }
       const rec = L().add("inbox", { text: tag ? `${tag}：${text}` : text });
-      h.close();
-      KN.motion.fire("save");
-      KN.ui.toast("メモに入れました", { action: { label: "元に戻す", onClick: () => L().remove("inbox", rec.id) } });
+      fin("メモに入れました", () => L().remove("inbox", rec.id));
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    if (pre && pre.text) input.value = pre.text;
     setTimeout(() => input.focus(), 0);
   }
 
@@ -1387,7 +1433,7 @@
       th.append(rowsOf(open.map((g) => giftRow(g, false, true, fo))));
       $(".js-thanks").replaceChildren(...(open.length ? [th] : []));
       const bare = (g) => !g.date && (g.direction === "planned" || g.direction === "idea") && g.occasion && g.occasion !== "その他";
-      const S = list.some(bare) ? R().suggestionsOf(ruleCtx(), t).filter((s) => s.date && s.title) : [];
+      const S = list.some(bare) ? R().suggestionsOf(ruleCtx(), t, { all: true }).filter((s) => s.date && s.title) : [];
       const onOf = (g) => bare(g) && (S.find((s) => s.title.includes(g.occasion) && ((g.personIds || []).length ? g.personIds.includes(s.personId) : g.householdId && s.householdId === g.householdId)) || {}).date;
       const day = (r) => r[0].date || r[1] || "", rows = list.map((g) => [g, onOf(g)])
         .sort((a, b) => !day(a) - !day(b) || (soon ? day(a).localeCompare(day(b)) : day(b).localeCompare(day(a))));

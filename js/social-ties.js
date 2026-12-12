@@ -179,8 +179,9 @@
     return { say: `${KN.util.formatDay(g.date)}に戻します`, undo: () => L().remove("holds", rec.id) };
   }
 
-  function holdSheet(id) {
-    const d = L().get("holds", id);
+  /** 保留の紙。id が無ければ新しく（preset の字で。also は受信箱から移すときの後始末）。 */
+  function holdSheet(id, preset, also) {
+    const d = (id && L().get("holds", id)) || { ...(preset || {}) };
     const body = node(html`
       <div class="sc-form sc-hold-form">
         <label class="field"><span class="field-label">内容</span>
@@ -197,7 +198,7 @@
       if (!day || !day.date) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
       return { text, resurfaceOn: day.date };
     };
-    return S().formSheet({ kind: "holds", id, title: "保留", body, read, first: $(".js-text") });
+    return S().formSheet({ kind: "holds", id: id || null, title: "保留", body, read, first: $(id ? ".js-text" : ".js-date"), also });
   }
 
   /** 保留の済（印を消す）・あとで（1週間）。5秒の「元に戻す」。quiet は丸がもう震わせたとき。 */

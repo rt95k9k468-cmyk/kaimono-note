@@ -243,6 +243,19 @@
       .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   }
 
+  /** その発生を済にする贈り物（AUDIT A4・B4）：その行事・その相手（家なら家か家の人）・その年の「あげた／予定」。
+      日の無い予定は、入れた日から1年の間の発生（期限が入れた日より後）に効く。済の印は書かない（写さず引く。贈り物を消せば提案は戻る）。 */
+  function paidBy(X, card, t, date, due) {
+    const occasion = OCCASION[card.id];
+    if (!occasion) return null;
+    const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
+    const y = date.slice(0, 4);
+    return X.gifts.find((g) => (g.direction === "given" || g.direction === "planned") && g.occasion === occasion
+      && (parts(g.date) ? g.date.slice(0, 4) === y
+        : g.direction === "planned" && (() => { const c = String(g.createdAt || "").slice(0, 10); return parts(c) && c <= (due || date) && date < add(c, 365); })())
+      && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i)))) || null;
+  }
+
   /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */
   function selfMourning(X, y) {
     const self = X.G.self;
@@ -433,6 +446,7 @@
   function occ(X, card, t, o, period) {
     const lead = Number.isFinite(card.leadDays) ? card.leadDays : 0;
     const last = t.kind === "person" || t.kind === "household" ? lastGiven(X, card, t, o.date) : null;
+    const paid = t.kind === "person" || t.kind === "household" ? paidBy(X, card, t, o.date, o.due) : null;
     const why = [];
     if (o.where) why.push(o.where);
     if (last) why.push(`前回 ${last.item || last.occasion}（${last.date.slice(0, 4)}）`);
@@ -442,7 +456,7 @@
       target: t.kind, targetId: t.kind === "self" ? null : t.id, name: t.name || "",
       personId: t.person ? t.person.id : null, householdId: t.house ? t.house.id : null,
       label: o.label || "", where: o.where || "", why,
-      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t),
+      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : null,
     };
   }
 
@@ -665,7 +679,9 @@
       seen.add(o.key);
       if (never.has(pairOf(o.key))) continue;
       const r = stored.get(o.key);
-      const s = { ...o, status: r ? r.status : "open", snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
+      /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
+      const st = r ? r.status : "open";
+      const s = { ...o, status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
         booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];

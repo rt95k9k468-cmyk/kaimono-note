@@ -2975,5 +2975,67 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("A3：束ねても記録は増えない（写さず引く）", R3.after);
   t.check("A3 の頁：エラーが出ていない", a3.errors.length === 0, a3.errors.join("\n"));
   await a3.browser.close();
+
+  /* AUDIT A4（8節）：つなぐ——その年の「あげた／予定」があれば提案は済（棚に書かない・贈り物を消せば戻る・去年の分は効かない）。
+     受信箱の行から 保留・会った・やること へ移す（保存すると受信箱から外れ、元に戻すと戻る）。帰省のカードの行の副に帰省の記録の要約。 */
+  const a4 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 5, 12, 30)); } });
+  const R4 = await a4.page.evaluate(async () => {
+    const L = KN.store.social, S = KN.screens.social, R = KN.socialRules, wait = (n) => new Promise((r) => setTimeout(r, n || 300)), T = "2026-12-05";
+    KN.store.reset(); L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" }, todayLimit: 9 });
+    L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    const h = L.add("households", { name: "試験の関東の家", region: "関東", flags: { sendsOseibo: true } });
+    const pa = L.add("people", { displayName: "試験の相手", householdId: h.id });
+    const st = () => { const x = R.suggestionsOf(S.ruleCtx(), T, { all: true, horizon: 400 }).filter((s) => s.cardId === "annual.oseibo" && s.householdId === h.id);
+      return x.map((s) => s.date.slice(0, 4) + ":" + s.status).join(","); };
+    const prep = async () => { S.toFace("home"); await wait(); return [...document.querySelectorAll("#screen-social .sc-prep .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")); };
+    KN.app.showScreen("social");
+    const o = { before: st(), prepBefore: (await prep()).some((x) => /お歳暮/.test(x)) };
+    const n0 = L.list("suggestions", { all: true }).length;
+    const g = L.add("gifts", { direction: "given", item: "試験の品", occasion: "お歳暮", householdId: h.id, date: T });
+    o.given = st(); o.prepGiven = (await prep()).some((x) => /お歳暮/.test(x)); o.wrote = L.list("suggestions", { all: true }).length - n0;
+    L.remove("gifts", g.id); o.removed = st();
+    const g2 = L.add("gifts", { direction: "planned", item: "試験の品", occasion: "お歳暮", personIds: [pa.id], date: null }); o.planned = st(); L.remove("gifts", g2.id);
+    const g3 = L.add("gifts", { direction: "given", item: "試験の品", occasion: "お歳暮", householdId: h.id, date: "2025-12-05" }); o.lastYear = st(); L.remove("gifts", g3.id);
+    const g4 = L.add("gifts", { direction: "received", item: "試験の品", occasion: "お歳暮", householdId: h.id, date: T }); o.received = st(); L.remove("gifts", g4.id);
+    /* 受信箱から移す */
+    const move = async (text, to, fill) => {
+      L.add("inbox", { text }); S.toFace("home"); await wait();
+      const row = [...document.querySelectorAll("#screen-social .sc-inbox .sc-row")].find((r) => r.textContent.includes(text.replace(/^.+?：/, "")));
+      row.querySelector(".sc-to-move").click(); await wait(400);
+      const labels = [...document.querySelectorAll(".sheet .act-label")].map((e) => e.textContent.trim());
+      [...document.querySelectorAll(".sheet .act-row")].find((b) => b.textContent.includes(to)).click(); await wait(500);
+      const sh = [...document.querySelectorAll(".sheet")].pop();
+      const val = (sh.querySelector(".js-text") || {}).value;
+      if (fill) { const d = sh.querySelector(".js-date"); d.value = fill; }
+      sh.querySelector(".js-ok").click(); await wait(400);
+      return { labels, val, inbox: L.list("inbox").length };
+    };
+    o.hold = await move("保留：試験の確認", "保留", "12/20"); o.holds = L.list("holds").map((x) => x.text + "|" + x.resurfaceOn);
+    o.met = await move("会った：試験の相手 と 昼", "会った"); o.mets = L.list("interactions").map((x) => x.date + "|" + x.personIds.length);
+    o.todo = await move("試験の申込", "やること", "12/15");
+    o.todos = L.list("suggestions").filter((x) => x.source === "manual").map((x) => x.title + "|" + x.dueDate + "|" + x.status);
+    S.toFace("home"); await wait(); o.todoRow = [...document.querySelectorAll("#screen-social .sc-row")].some((r) => /試験の申込/.test(r.textContent));
+    document.querySelector(".toast-action")?.click(); await wait();
+    o.undo = { inbox: L.list("inbox").map((x) => x.text), todos: L.list("suggestions").filter((x) => x.source === "manual").length };
+    /* 帰省の要約 */
+    L.add("trips", { name: "試験の帰省", start: "2026-12-28", fare: 20000, souvenirs: [{ personId: pa.id, item: "試験の土産" }] });
+    S.toFace("home"); await wait();
+    const tr = [...document.querySelectorAll("#screen-social .sc-row")].find((r) => /年末年始の帰省/.test(r.textContent));
+    o.trip = tr ? (tr.querySelector(".sc-tag") || {}).textContent : "";
+    return o;
+  });
+  t.check("A4 B4：その年の「あげた」で提案は済・すること から消え、棚に書かない", R4.before.startsWith("2026:open") && R4.prepBefore
+    && R4.given.startsWith("2026:done") && !R4.prepGiven && R4.wrote === 0, JSON.stringify(R4));
+  t.check("A4 B4：贈り物を消せば戻る・日の無い予定（家の人あて）も済・去年の分ともらった物は効かない・来年は開いたまま",
+    R4.removed.startsWith("2026:open") && R4.planned.startsWith("2026:done") && R4.lastYear.startsWith("2026:open") && R4.received.startsWith("2026:open")
+    && /2027:open/.test(R4.given), JSON.stringify([R4.removed, R4.planned, R4.lastYear, R4.received, R4.given]));
+  t.check("A4 受信箱：移す先は 保留・会った・やること、札を落とした字で開く", R4.hold.labels.join("|") === "保留|会った|やること" && R4.hold.val === "試験の確認" && R4.met.val === "試験の相手 と 昼", JSON.stringify([R4.hold, R4.met]));
+  t.check("A4 受信箱：保留・会った・やること に入り、受信箱から外れる・やることはホームに出る",
+    R4.holds.join() === "試験の確認|2026-12-20" && R4.mets.join() === "2026-12-05|1" && R4.todos.join() === "試験の申込|2026-12-15|open" && R4.todo.inbox === 0 && R4.todoRow,
+    JSON.stringify([R4.holds, R4.mets, R4.todos, R4.todo]));
+  t.check("A4 受信箱：元に戻すと やること が消え、受信箱の一行が戻る", R4.undo.inbox.join() === "試験の申込" && R4.undo.todos === 0, JSON.stringify(R4.undo));
+  t.check("A4 帰省：帰省のカードの行の副に帰省の記録の要約", /お土産1/.test(R4.trip) && /¥20,000/.test(R4.trip), R4.trip);
+  t.check("A4 の頁：エラーが出ていない", a4.errors.length === 0, a4.errors.join("\n"));
+  await a4.browser.close();
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
