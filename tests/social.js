@@ -1441,7 +1441,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
   await page.waitForTimeout(400);
   const tpg = await page.evaluate(() => ({ face: KN.screens.social.face(), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
-  t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpreg.face === "person" && tpreg.up === "ホームへ戻る", JSON.stringify(tpg));
+  t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpg.face === "person" && tpg.up === "ホームへ戻る", JSON.stringify(tpg));
   await page.click("#screen-social .sc-page-h .js-up");
   await page.waitForTimeout(300);
   await page.click('#screen-social .sc-fam-band .sc-faces button:has-text("留めた人")');
