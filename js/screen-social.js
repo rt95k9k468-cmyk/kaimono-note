@@ -1248,11 +1248,20 @@
     const fs = [...HOUSE_MORE.filter(([k]) => k !== "memo" && (k === "address" || d[k])).map(([k, l]) => [k, l, d[k] || ""]),
       ...(rules.length ? [["customsText", "ホームルール", rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")]] : []), ["memo", "メモ", d.memo || ""]];
     for (const [k, label, v] of fs) body.append(node(html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v}" autocomplete="off" enterkeyhint="next"></label>`));
+    /* 結婚した日：親の家（と値のある家）だけ。親の銀婚式・金婚式のカードが読む。空でよい。 */
+    const wed = d.weddingDate || (id && R().parentsHouse(ruleCtx(), id)) ? node(html`<label class="field"><span class="field-label">結婚した日</span>
+      <input class="input js-wed" value="${/^\d{4}-\d{2}-\d{2}$/.test(d.weddingDate || "") ? d.weddingDate.replace(/-0?/g, "/") : ""}" placeholder="1980/4/29" autocomplete="off" enterkeyhint="next"></label>`) : null;
+    if (wed) body.insertBefore(wed, body.lastElementChild);
     pickChips($(".js-owner"), OWNERS, () => owner, (v) => { owner = v; }, false);
     const read = () => {
       const name = $(".js-name").value.trim();
       if (!name) { $(".js-name").focus(); return null; }
       const rec = { name, region, owner };
+      if (wed) {
+        const w = KN.social.parseDay($(".js-wed").value, KN.util.todayKey());
+        if (!w) { $(".js-wed").focus(); KN.ui.toast("日を読めませんでした"); return null; }
+        rec.weddingDate = w.date;
+      }
       body.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });
       if ("customsText" in rec) rec.customs = words(rec.customsText).map((x) => {
         const [key, ...v] = x.split(/[：:]/);

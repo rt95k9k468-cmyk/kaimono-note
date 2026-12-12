@@ -1291,6 +1291,33 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("選んで使うカード：既定は使わない（厄年・中学受験・ふるさと納税。十三参りは関西だけ使う）。「厄年：使う」で本厄が出る",
     kn.yaku[0] === "" && kn.yaku[1] === "2026-12-02→2027-02-03 本厄（数え42）" && kn.off.join() === "true,true,true,true" && !kn.kansai, JSON.stringify(kn));
   t.check("どのカードにも時期の字・確かさ・確認日がある", !kn.when.length && !kn.kakko.length, JSON.stringify(kn));
+  /* §6 の残り：出来事「妊娠」の出産予定日（dueDate）と、親の家の結婚した日（household.weddingDate）。どちらも欄の無い記録は出さない。 */
+  const preg = await page.evaluate(() => {
+    const R = KN.socialRules, cards = KN.socialSeed.cards;
+    const people = [
+      { id: "s", displayName: "試験の自分", roles: ["self"], sex: "male", birthDate: "1990-05-01", householdId: "hw" },
+      { id: "w", displayName: "試験の妻", roles: ["spouse"], sex: "female", birthDate: "1991-06-01", householdId: "hw" },
+      { id: "f", displayName: "試験の父", roles: ["father"], sex: "male", birthDate: "1950-01-01", householdId: "hp" },
+      { id: "m", displayName: "試験の母", roles: ["mother"], sex: "female", birthDate: "1952-01-01", householdId: "hp" },
+      { id: "x", displayName: "試験の妹", roles: [], sex: "female", birthDate: "1995-01-01", householdId: "hx" },
+      { id: "y", displayName: "試験の友だち", roles: [], sex: "male", birthDate: "1975-01-01", householdId: "hy" },
+    ];
+    const H = [{ id: "hw", name: "わが家" }, { id: "hp", name: "試験の親の家", weddingDate: "1977-04-29" }, { id: "hx", name: "試験の妹の家", weddingDate: "2002-02-10" },
+      { id: "hy", name: "試験の友だちの家", weddingDate: "2002-02-10" }];
+    const events = [{ id: "e1", kind: "pregnancy", date: "2026-12-01", dueDate: "2027-07-10", personIds: ["w"] },
+      { id: "e2", kind: "pregnancy", date: "2026-12-01", dueDate: "2027-06-01", personIds: ["x"] }, { id: "e3", kind: "pregnancy", date: "2026-12-01", personIds: ["w"] }];
+    const l = R.occurrences({ people, households: H, events, gifts: [], customs: [], suggestions: [], settings: { region: "九州" } }, "2026-12-12", 800);
+    const all = (id) => l.filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}${x.targetId === "e1" || x.targetId === "hp" ? "" : " 違う" + x.targetId}`).join("/");
+    const ids = ["event.pregnancy-bunben", "event.pregnancy-obi", "event.pregnancy-rsv", "event.pregnancy-leave", "anniv.parents-25", "anniv.parents-50"];
+    return { got: Object.fromEntries(ids.map((id) => [id, all(id)])), when: ids.map((id) => R.whenOf(cards.find((c) => c.id === id), "九州")).join("/"),
+      inu: ["2027-01-31", "2027-02-12", "2027-02-01"].map(R.isInu).join() };
+  });
+  t.check("妊娠：予定日 2027-07-10 から 分娩の予約（12〜20週）・帯祝い（16〜19週の戌の日）・RSウイルス（28w0d〜36w6d、14日前から）・産休（6週間前、60日前から）",
+    preg.got["event.pregnancy-bunben"] === "2026-12-26→2027-02-20 12/26〜2/20" && preg.got["event.pregnancy-obi"] === "2027-01-01→2027-01-31 戌の日 1/31・2/12"
+    && preg.got["event.pregnancy-rsv"] === "2027-04-03→2027-06-18 4/17〜6/18" && preg.got["event.pregnancy-leave"] === "2027-03-30→2027-05-29 5/29" && preg.inu === "true,true,false", JSON.stringify(preg));
+  t.check("妊娠のカードはわが家（自分・配偶者）だけ・予定日の無い記録は出さない／親の家の結婚した日から金婚式（90日前から）。親でない家・欄の無い家は出さない",
+    !/違う/.test(Object.values(preg.got).join()) && preg.got["anniv.parents-25"] === "" && preg.got["anniv.parents-50"] === "2027-01-29→2027-04-29 50年"
+    && preg.when === "妊娠12〜20週/妊娠16〜19週の戌の日/妊娠28〜36週/出産予定日の6週間前/結婚25年の日/結婚50年の日", JSON.stringify(preg));
   t.check("反応：あとでは次の知らせの日（7日まで）まで閉じ、そのあと戻る", en.later[0] === "snoozed" && en.later[1] === "2027-06-22" && !en.later[2] && en.later[3], JSON.stringify(en.later));
   t.check("反応：今年はしないで閉じ・来年からは来年に出る・2年続けば「やめる」を出す・やめたら来年も出ない",
     !en.skip[0] && en.skip[1] && en.skip[2] && !en.skip[3], JSON.stringify(en.skip));
@@ -1414,7 +1441,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click("#screen-social .sc-people-now .sc-row:first-child .sc-row-hit");
   await page.waitForTimeout(400);
   const tpg = await page.evaluate(() => ({ face: KN.screens.social.face(), up: document.querySelector("#screen-social .sc-page-h .js-up")?.getAttribute("aria-label") }));
-  t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpg.face === "person" && tpg.up === "ホームへ戻る", JSON.stringify(tpg));
+  t.check("今日の人の行を押すとその人の頁（戻るはホームへ）", tpreg.face === "person" && tpreg.up === "ホームへ戻る", JSON.stringify(tpg));
   await page.click("#screen-social .sc-page-h .js-up");
   await page.waitForTimeout(300);
   await page.click('#screen-social .sc-fam-band .sc-faces button:has-text("留めた人")');
@@ -1855,6 +1882,28 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     return { n: L.list("events").length, death: p.deathDate || null, mourning: (h.greetings || []).some((g) => g.year === y && g.mourning) };
   }, y7);
   t.check("出来事の「元に戻す」：記録・命日・喪中がみな戻る", ev2.n === 0 && ev2.death === null && !ev2.mourning, JSON.stringify(ev2));
+  /* 入れる紙：出来事「妊娠」だけ出産予定日の欄（月日だけで過ぎた日なら来年）。家の紙の「結婚した日」は親の家だけ。 */
+  const pwed = await page.evaluate(async () => {
+    const S = KN.screens.social, L = KN.store.social, wait = (ms) => new Promise((r) => setTimeout(r, ms)), q = (s) => document.querySelector(".sheet " + s);
+    const had = L.list("people").find((p) => (p.roles || []).includes("self")), self = had || L.add("people", { displayName: "架空の自分", roles: ["self"] });
+    const hp = L.add("households", { name: "架空の親の家", region: "九州", owner: "both" }), ho = L.add("households", { name: "架空の他人の家", region: "九州", owner: "both" });
+    const dad = L.add("people", { displayName: "架空の父", roles: ["father"], householdId: hp.id });
+    S.houseSheet(ho.id); await wait(300); const other = !!q(".js-wed"); q(".js-cancel").click(); await wait(300);
+    S.houseSheet(hp.id); await wait(300); const shown = !!q(".js-wed"); q(".js-wed").value = "1977/4/29"; q(".js-ok").click(); await wait(400);
+    const wd = L.get("households", hp.id).weddingDate;
+    S.eventSheet(null); await wait(350); const hidBirth = q(".js-due-f").hidden;
+    q('.js-kind .chip[data-id="pregnancy"]').click(); await wait(100); const dueOn = !q(".js-due-f").hidden;
+    const today = KN.util.todayKey();
+    q(".js-due").value = "1/1"; [...document.querySelectorAll(".sheet .js-who .chip")].find((c) => c.textContent.includes(self.displayName)).click(); await wait(100);
+    q(".js-ok").click(); await wait(450);
+    const e = L.list("events").find((x) => x.kind === "pregnancy" && !x.deletedAt);
+    const out = { other, shown, wd, hidBirth, dueOn, due: e && e.dueDate, want: `${+today.slice(0, 4) + (today > today.slice(0, 4) + "-01-01" ? 1 : 0)}-01-01` };
+    if (e) L.remove("events", e.id);
+    [dad, ...(had ? [] : [self])].forEach((p) => L.remove("people", p.id)); [hp, ho].forEach((h) => L.remove("households", h.id));
+    return out;
+  });
+  t.check("入れる紙：出来事は「妊娠」で出産予定日の欄が出る（月日だけの過ぎた日は来年）・家の紙の結婚した日は親の家だけで、保存すると残る",
+    pwed.hidBirth && pwed.dueOn && pwed.due === pwed.want && !pwed.other && pwed.shown && pwed.wd === "1977-04-29", JSON.stringify(pwed));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 7 区切り2：つきあい（連絡の間隔・次に会ったら）と＋の会った・近況 ---------- */

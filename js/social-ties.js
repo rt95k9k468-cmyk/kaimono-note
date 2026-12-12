@@ -9,7 +9,7 @@
   const S = () => KN.screens.social;
 
   /* 種類は知識カード event.* の eventKind と同じ id。 */
-  const EVENT_KINDS = [{ id: "birth", label: "出産" }, { id: "marriage", label: "結婚" }, { id: "death", label: "訃報" },
+  const EVENT_KINDS = [{ id: "pregnancy", label: "妊娠" }, { id: "birth", label: "出産" }, { id: "marriage", label: "結婚" }, { id: "death", label: "訃報" },
     { id: "hospital", label: "入院" }, { id: "moving", label: "引っ越し" }, { id: "enrollment", label: "入園・入学" },
     { id: "stay", label: "お世話になった" }];
   const kindLabel = (k) => (EVENT_KINDS.find((x) => x.id === k) || { label: "出来事" }).label;
@@ -47,6 +47,8 @@
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field"><span class="field-label">日</span>
           <input class="input js-date" value="${dayText(d.date)}" placeholder="12/24" autocomplete="off" enterkeyhint="next"></label>
+        <label class="field js-due-f" hidden><span class="field-label">出産予定日</span>
+          <input class="input js-due" value="${dayText(d.dueDate)}" placeholder="6/20" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap"><span class="field-label">人</span><div class="js-who"></div></div>
         <div class="field is-wrap js-mourn-f" hidden><span class="field-label">喪中</span><div class="js-mourn"></div></div>
         <label class="field"><span class="field-label">メモ</span>
@@ -56,6 +58,7 @@
     const $ = (q) => body.querySelector(q);
     const paint = () => {
       KN.ui.chipRow($(".js-kind"), EVENT_KINDS, { activeId: kind, onPick: (k) => { kind = k; KN.motion.fire("select"); paint(); } });
+      $(".js-due-f").hidden = kind !== "pregnancy";
       /* 喪中にするかは、新しい訃報で家のある人を選んだときだけ訊く。 */
       const f = $(".js-mourn-f");
       f.hidden = !!id || kind !== "death" || ![...ids].some((pid) => (P.find((p) => p.id === pid) || {}).householdId);
@@ -70,6 +73,12 @@
       if (!day) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
       if (!ids.size) { KN.ui.toast("人を選んでください"); return null; }
       const rec = { kind, date: day.date || KN.util.todayKey(), personIds: [...ids], memo: $(".js-memo").value.trim() };
+      /* 出産予定日（妊娠だけ。空でよい）。月日だけで過ぎた日なら来年。 */
+      if (kind === "pregnancy") {
+        const t = $(".js-due").value, due = V().parseDay(t, KN.util.todayKey());
+        if (!due) { $(".js-due").focus(); KN.ui.toast("日を読めませんでした"); return null; }
+        rec.dueDate = due.date && !/^\s*\d{4}/.test(t.normalize("NFKC")) && due.date < KN.util.todayKey() ? `${+due.date.slice(0, 4) + 1}${due.date.slice(4)}` : due.date;
+      }
       extra = id ? [] : deathPatches(rec, L().list("people"), L().list("households")).filter((x) => mourn || x.kind === "people");
       return rec;
     };

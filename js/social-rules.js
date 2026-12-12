@@ -143,6 +143,7 @@
       || (X.kids.length ? X.kids.some((c) => V().relKey(X.all, c.id, p.id, X.G) === "parent.parent") : k === "parent.parent"),
     nephewNiece: (X, p, k) => hasRole(p, "nephewNiece") || k === "sibling.child" || k === "spouse.sibling.child",
   };
+  const parentsHouse = (X, h) => membersOf(X, h.id).some((m) => roleIs(X, m, "parent"));
   function roleIs(X, p, role) {
     const t = ROLE_TEST[role];
     return t ? t(X, p, relFromSelf(X, p)) : hasRole(p, role);
@@ -172,6 +173,8 @@
         const inSchool = !!(p.childInfo && p.childInfo.enrolled) || !!V().grade(p.birthDate, V().fiscalYear(date));
         return want ? inSchool : !inSchool;
       }
+      /* 親の家：自分か配偶者の親が住む家（親の銀婚式・金婚式）。 */
+      case "parentsHouse": return !!h && parentsHouse(X, h) === !!want;
       case "wantsDaycare": return !!p && !!(p.childInfo && p.childInfo.wantsDaycare) === !!want;
       case "hasGirl": case "hasBoy": {
         if (!h) return false;
@@ -477,6 +480,35 @@
         }
         break;
       }
+      /* 家の結婚した日（household.weddingDate）から years 年目。欄の無い家は出さない。 */
+      case "houseAnniv": {
+        for (const h of X.H.filter((x) => parts(x.weddingDate))) {
+          const d = onYear(h.weddingDate.slice(5), +h.weddingDate.slice(0, 4) + tr.years);
+          const t = { kind: "household", id: h.id, house: h, name: h.name };
+          if (Object.entries(card.conditions || {}).every(([k, v]) => condOk(X, card, t, k, v, d))) out.push(occ(X, card, t, { date: d, due: d, label: `${tr.years}年` }, d.slice(0, 4)));
+        }
+        break;
+      }
+      /* 妊娠：出来事 pregnancy の出産予定日（dueDate）から。from・to は妊娠の日数（0日目＝予定日の280日前）。
+         わが家（人が自分か配偶者だけ）のときだけ。予定日の無い記録は出さない。inu は from〜to の戌の日。 */
+      case "pregnancy": {
+        const ours = (p) => hasRole(p, "self") || hasRole(p, "spouse") || relFromSelf(X, p) === "spouse";
+        for (const ev of X.events.filter((e) => e.kind === "pregnancy" && parts(e.dueDate))) {
+          const ps = (Array.isArray(ev.personIds) ? ev.personIds : []).map((i) => X.G.byId.get(i)).filter(Boolean);
+          if (!ps.every(ours)) continue;
+          const day = (n) => add(ev.dueDate, n - 280), from = day(tr.from), to = day(tr.to != null ? tr.to : tr.from);
+          const t = { kind: "event", id: ev.id, person: ps[0] || null, house: houseOfPerson(X, ps[0]), name: ps.map(nameOf).join("・") };
+          let o;
+          if (tr.inu) {
+            const inu = [];
+            for (let d = from; d <= to; d = add(d, 1)) if (isInu(d)) inu.push(d);
+            if (!inu.length) continue;
+            o = { date: inu[0], due: inu[0], label: `戌の日 ${inu.map(md).join("・")}` };
+          } else o = { date: from, due: to, label: from === to ? md(from) : `${md(from)}〜${md(to)}` };
+          out.push(occ(X, card, t, o, ev.dueDate));
+        }
+        break;
+      }
       case "interval": {
         for (const p of X.P.filter((q) => q.keepInTouchDays > 0 && !hasRole(q, "self"))) {
           const seen = [p.lastContact, ...X.interactions.filter((i) => (i.personIds || []).includes(p.id)).map((i) => i.date)]
@@ -494,6 +526,8 @@
     }
     return out;
   }
+  /* 戌の日：1900-01-01 が甲戌。そこから12日ごと。 */
+  const isInu = (d) => (((Date.parse(d + "T00:00:00Z") - Date.parse("1900-01-01T00:00:00Z")) / 864e5) % 12 + 12) % 12 === 0;
   /* 出来事の知らせ：何日まで出すか（目安）。 */
   const EVENT_DAYS = { birth: 30, marriage: 30, death: 7, hospital: 14, moving: 30, enrollment: 30, stay: 2 };
 
@@ -720,6 +754,12 @@
       case "longevity": return `${tr.ages.join("・")}歳`;
       case "memorial": return tr.nths.map((n) => (n === 1 ? "一周忌" : `${n}回忌`)).join("・");
       case "anniversary": return "記念日";
+      case "houseAnniv": return `結婚${tr.years}年の日`;
+      case "pregnancy": {
+        const w = (n) => Math.floor(n / 7);
+        if (tr.inu) return `妊娠${w(tr.from)}〜${w(tr.to)}週の戌の日`;
+        return tr.to == null || tr.to === tr.from ? `出産予定日の${(280 - tr.from) / 7}週間前` : `妊娠${w(tr.from)}〜${w(tr.to)}週`;
+      }
       case "event": return "知らせのあと";
       case "giftReceived": return "もらったあと";
       case "interval": return "しばらく会っていないとき";
@@ -735,7 +775,9 @@
 
   KN.socialRules = {
     HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, care, isCare, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
-    lunar7, termDay, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, YES, whenOf, offIds,
+    lunar7, termDay, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, YES, whenOf, offIds, isInu,
+    /** hid の家が自分か配偶者の親の家か（家の紙に「結婚した日」を出すか）。 */
+    parentsHouse: (ctx, hid) => { const X = prep(ctx), h = X.house.get(hid); return !!h && parentsHouse(X, h); },
     /** 選んで使うカードで、ならわしが無いときは出さないか（optIn の地域の外）。 */
     offByDefault: (ctx, card) => offByDefault(prep(ctx), card),
     /** カードに当たるならわしの値（hid の家 → 全体）。 */

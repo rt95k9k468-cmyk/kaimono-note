@@ -39,9 +39,9 @@
   /* 種類（REDESIGN-2 2節の1）：知識カードの id の後ろの語から引く。記録に書かない。知らない id は misc。 */
   const KIND = { gift: ["gift", "otoshidama nyugaku-iwai nendomatsu hahanohi chichinohi ochugen keiro oseibo christmas gift-received"],
     letter: ["envelope-simple", "kanchu shochu zansho mochu nengajo"],
-    kid: ["sprout", "hinamatsuri tango shinnendo hoikusho hatsutanjo vaccine-1y daredemo kenshin-18m kenshin-3y kenshin-5y shichigosan kodomo-nisa randoseru shugakuji enrollment hatsuzekku-hina hatsuzekku-tango jusanmairi juken hakama"],
+    kid: ["sprout", "hinamatsuri tango shinnendo hoikusho hatsutanjo vaccine-1y daredemo kenshin-18m kenshin-3y kenshin-5y shichigosan kodomo-nisa randoseru shugakuji enrollment hatsuzekku-hina hatsuzekku-tango jusanmairi juken hakama pregnancy-bunben pregnancy-obi pregnancy-rsv pregnancy-leave"],
     meet: ["map-pin", "higan-haru higan-aki kisei-bon kisei-nenmatsu keep-in-touch stay"],
-    cele: ["heart", "birthday seijin hatachi choju wedding memorial hatsubon birth marriage death hospital moving"],
+    cele: ["heart", "birthday seijin hatachi choju wedding parents-25 parents-50 memorial hatsubon birth marriage death hospital moving"],
     misc: ["calendar", "setsubun tanaoroshi parent-65 parent-70 parent-75 hatachi-nenkin yakudoshi furusato"] };
   const BY = {};
   for (const [k, [, ids]] of Object.entries(KIND)) for (const id of ids.split(" ")) BY[id] = k;
