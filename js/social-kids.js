@@ -330,7 +330,7 @@
 
   function playPart(k, rows, today) {
     const basis0 = k.childInfo && k.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
-    const items = PLAYBOOKS.map((pb) => ({ pb, ev: playEvent(pb.id, k, rows, today, basis0) })).filter((x) => x.ev);
+    const items = PLAYBOOKS.map((pb) => ({ pb, ev: playEvent(pb.id, k, rows, today, basis0) })).filter((x) => x.ev).sort((a, b) => String(a.ev.date).localeCompare(String(b.ev.date)));
     if (!items.length) return null;
     const sec = node(html`<section class="sc-part sc-kid-play" aria-label="行事の段取り"><h2 class="sc-h"><span>行事の段取り</span></h2><ul class="card sc-rows"></ul></section>`);
     for (const { pb, ev } of items) {
@@ -362,7 +362,8 @@
     return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
   }
 
-  function circlePart(k) {
+  /** alone（その段だけの頁）で空なら、絵と「〜はありません」。 */
+  function circlePart(k, alone) {
     const today = KN.util.todayKey(), people = L().list("people"), { now, past } = circleOf(people, k.id);
     const name = new Map(people.map((p) => [p.id, p.displayName]));
     const sec = node(html`
@@ -400,6 +401,7 @@
       past.forEach((x) => more.querySelector("ul").append(row(x)));
       sec.append(more);
     }
+    if (alone && !now.length && !past.length) sec.append(S().emptyOf("kids", "先生・友だちはありません"));
     return sec;
   }
 
@@ -528,8 +530,8 @@
       }
       parts.push(sec);
     }
-    if (want("circle")) parts.push(circlePart(k));
-    if (want("words")) parts.push(wordsPart(k));
+    if (want("circle")) parts.push(circlePart(k, !!sec));
+    if (want("words")) parts.push(wordsPart(k, !!sec));
     if (!sec) parts.push(giftPart(k), wishPart(k));
     return parts.filter(Boolean);
   }
@@ -653,7 +655,7 @@
     if (!w) setTimeout(() => $(".js-text").focus(), 0);
   }
 
-  function wordsPart(k) {
+  function wordsPart(k, alone) {
     const today = KN.util.todayKey();
     const list = wordsOf(L().list("words"), k.id), trend = vocab(list, today);
     const n = trend.length ? trend[trend.length - 1].n : 0;
@@ -678,7 +680,7 @@
       }
       sec.append(box);
     }
-    if (!list.length) return sec;
+    if (!list.length) { if (alone) sec.append(S().emptyOf("kids", "ことばはありません")); return sec; }
     const row = (w) => {
       const li = node(html`
         <li class="sc-row" data-id="${w.id}" data-kind="${w.kind}">

@@ -74,8 +74,10 @@
 
 - 家の `greetings` は `{ year, nengajoSent, nengajoReceived, mourning, kanchuSent, shochuSent }` の年ごとの欄（`shochuSent` は足した。
   知らない欄は残る）。直すのは `KN.social.withGreeting`（ほかの年はそのまま）。`year` は年賀状を出す年（12月の年）。
-- `mourning` の年は年賀状（`sendsNengajo`）を出さない（`sends()` が先に外す。ならわしの「送る」より先）。寒中見舞いの条件
-  （`needsKanchu`）は喪中か、もらったが出していない。宛名の対象は `KN.socialRules.sendsTo`。
+- `mourning` の年と、わが家が喪中の年（`selfMourning`：自分から二歩までが亡くなった年）は年賀状（`sendsNengajo`）を出さない
+  （`sends()` が先に外す。ならわしの「送る」より先）。わが家の家は年賀状・贈る家にしない（表にも出さない）。寒中見舞いの条件
+  （`needsKanchu`）は相手の喪中か、もらったが出していないか、わが家が喪中で出すはずだった・もらった家。1〜6月の寒中見舞いは
+  前の年（12月の年）と その年の欄を両方読む（1月の表で入れた分）。宛名の対象は `KN.socialRules.sendsTo`。
 - social の設定に `dailyOverlay`（既定 true。daily の週・月に重ねるか）。欠けた記録は `reconcile` が補う。
 
 ## AI往復（Phase 8）

@@ -246,7 +246,7 @@
     const T = KN.socialTies, { due, wait } = T.holdsOf(L().list("holds"), H.today);
     if (!H.acts.length && !due.length) return null;
     const sec = partOf("sc-prep", "すること"), lim = L().settings().todayLimit, ul = () => node(html`<ul class="card sc-rows"></ul>`), top = ul();
-    const rowOf = (s) => { const d = s.giftId ? s.dueDate : s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
+    const rowOf = (s) => { const d = s.dueDate || s.date, st = (s.giftId || R().isCare(s.cardId)) && stOf(s, false, H.today);
       const li = F().row({ lead: leadOf(s), title: sayOf(s).text, sub: s.name, end: false, go: () => suggSheet(s), cls: "sc-act", attrs: { key: s.key } });
       li.querySelector(".sc-row-main").append(F().pill(...(st || [d ? `${md(d)}まで` : "準備中", F().near(d, H.today)])));   // 相手と期限の丸薬は副の行に（題を割らない）
       actOn(li, s);
@@ -445,7 +445,7 @@
   /** あいさつ状：家×年の表（出した・もらった・喪中・寒中・暑中の札。押すと入れる・外す）。年賀状の宛名は CSV で。
       喪中の家は年賀状の対象から自動で外れる（出したの札は押せない）。 */
   function greetPart(ctx, y) {
-    const V = KN.social, houses = L().list("households").sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
+    const V = KN.social, me = L().list("people").find((p) => hasRole(p, "self")), houses = L().list("households").filter((h) => !me || h.id !== me.householdId).sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
     if (!houses.length) return emptyOf({ empty: "家はありません" });
     const to = new Set(R().sendsTo(ctx, "annual.nengajo", "sendsNengajo", y).map((h) => h.id));
     const sec = node(html`<section class="sc-part sc-greet" aria-label="あいさつ状"><ul class="card sc-rows"></ul></section>`);
@@ -498,13 +498,13 @@
       const box = node(html`<div class="sc-week" data-year="${x.year}"><h3 class="sc-wk-h">${`${x.year}年`}</h3><ul class="card sc-rows"></ul></div>`);
       const ul = box.querySelector(".sc-rows");
       for (const r of x.rows) {
-        const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-text">${r.person.displayName}<span class="sc-tag">${[`${r.age}歳`, r.school].filter(Boolean).join("・")}</span>${r.marks.map((m) => html`<span class="sc-mark">${m}</span>`)}</span></button></li>`);
-        li.querySelector(".sc-row-hit").addEventListener("click", () => personSheet(r.person.id));
+        const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-text">${r.person.displayName}<span class="sc-tag">${[`${r.age}歳`, String(r.school || "").replace(/^\d歳児$/, "")].filter(Boolean).join("・")}</span>${r.marks.map((m) => html`<span class="sc-mark">${m}</span>`)}</span></button></li>`);
+        li.querySelector(".sc-row-hit").addEventListener("click", () => openPerson(r.person.id));
         ul.append(li);
       }
       for (const m of x.memorial) {
         const li = node(html`<li class="sc-row"><button type="button" class="sc-row-hit"><span class="sc-row-when sc-day">${KN.util.formatDay(m.date)}</span><span class="sc-row-text">${m.person.displayName}<span class="sc-mark">${m.label}</span></span></button></li>`);
-        li.querySelector(".sc-row-hit").addEventListener("click", () => personSheet(m.person.id));
+        li.querySelector(".sc-row-hit").addEventListener("click", () => openPerson(m.person.id));
         ul.append(li);
       }
       sec.append(box);
@@ -751,8 +751,10 @@
     sub: [note || (ctx.G.self && ctx.G.self.id !== p.id ? relOf(p, ctx) : ""), ageLine(p, ctx.today)].filter(Boolean).join("・"), go: () => openPerson(p.id) });
   const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-  /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（お礼は期限の日）。 */
-  const nextSay = (s) => [s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.part === "thanks" && s.dueDate || s.date)].filter(Boolean).join(" ");
+  /** 期限の順（期間ものは終わりの日）。 */
+  const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
+  /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（期限の日。期間ものは終わりの日）。 */
+  const nextSay = (s) => [s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.dueDate || s.date)].filter(Boolean).join(" ");
   /** 家の行：重ねた顔・名前・地域と人数・次の予定の丸薬。押すと家の頁。 */
   function houseRow(h, ctx, members = ctx.P.filter((p) => p.householdId === h.id)) {
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));
@@ -888,7 +890,7 @@
     const P = L().list("people"), H = L().list("households");
     if (!P.length && !H.length) { const e = emptyOf(faceOf("people")); e.append(startBtn()); return e; }
     const t = KN.util.todayKey(), ctx = { P, H, G: KN.social.graph(P), today: t, fo: { people: P, houses: H },
-      S: R().suggestionsOf(ruleCtx(), t).filter((s) => s.date).sort((a, b) => a.date.localeCompare(b.date)) };
+      S: R().suggestionsOf(ruleCtx(), t).filter((s) => s.date).sort(byDue) };
     const wrap = node(html`
       <div class="sc-people">
         <div class="sc-tools"><label class="field sc-find"><input class="input js-find" type="search" placeholder="名前で検索" aria-label="名前で検索"
@@ -960,7 +962,7 @@
       facts.append(f);
     }
     if (facts.childElementCount) w.append(facts);
-    const kin = (G.g.get(p.id) || []).map((e) => [P.find((x) => x.id === e.to), kindLabel(e.kind)]).filter((x) => x[0]);
+    const kin = (G.g.get(p.id) || []).map((e) => [P.find((x) => x.id === e.to), V.kin(P, p.id, e.to, G) || kindLabel(e.kind)]).filter((x) => x[0]);
     if (kin.length) {
       const sec = plainPart("家族・関係", facesRow(kin, ctx.fo));
       if (G.self) { const a = node(html`<button type="button" class="sc-h-link js-tree">関係図${icon("chevron")}</button>`); a.addEventListener("click", () => openTree(p.id)); sec.firstChild.append(a); }
@@ -1007,7 +1009,7 @@
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
     who.lastChild.append(add);
     w.append(who);
-    const S = R().suggestionsOf(ruleCtx(), t).filter((s) => s.date && (s.householdId === h.id || ids.has(s.personId))).sort((a, b) => a.date.localeCompare(b.date));
+    const S = R().suggestionsOf(ruleCtx(), t).filter((s) => s.date && (s.householdId === h.id || ids.has(s.personId))).sort(byDue);
     const G = L().list("gifts").filter((g) => g.householdId === h.id || (g.personIds || []).some((i) => ids.has(i)));
     const cs = (Array.isArray(h.customs) ? h.customs : []).filter((c) => c && c.key), say = (c) => (c.value ? `${c.key}：${c.value}` : c.key);
     const greet = cs.find((c) => /年賀|喪中|寒中|あいさつ/.test(c.key));
@@ -1765,5 +1767,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id) => emptyOf(faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
+  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
 })();

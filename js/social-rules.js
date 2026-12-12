@@ -187,17 +187,16 @@
         const first = membersOf(X, h.id).some((m) => m.sex === want && parts(m.birthDate) && m.birthDate < date && V().ageOn(m.birthDate, date) === 0);
         return key === "firstSekku" ? first : !first;
       }
+      /* 寒中見舞い（1〜6月）は前の年の暮れの年賀状で見る（greetings の year は12月の年。1月の表で入れた分も読む）。
+         わが家が喪中だった年は、年賀状を出すはずだった家・もらった家にも。 */
       case "needsKanchu": {
-        if (!h) return false;
-        const g = (Array.isArray(h.greetings) ? h.greetings : []).find((x) => x && x.year === y) || {};
-        return (!!g.mourning || (!!g.nengajoReceived && !g.nengajoSent)) === !!want;
+        if (!h || ownHouse(X, h)) return false;
+        const gy = +date.slice(5, 7) <= 6 ? y - 1 : y, gs = (Array.isArray(h.greetings) ? h.greetings : []).filter((x) => x && (x.year === gy || x.year === y));
+        const any = (k) => gs.some((x) => !!x[k]), nengajo = SEED().cards.find((c) => c.id === "annual.nengajo") || card;
+        const self = selfMourning(X, gy) && (any("nengajoReceived") || sends(X, nengajo, h, "sendsNengajo", gy, true));
+        return (self || any("mourning") || (any("nengajoReceived") && !any("nengajoSent"))) === !!want;
       }
-      case "mourningThisYear": {
-        const self = X.G.self;
-        const hit = X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y && self
-          && (() => { const k = V().relKey(X.all, self.id, q.id, X.G); return k && k.split(".").length <= 2; })());
-        return hit === !!want;
-      }
+      case "mourningThisYear": return selfMourning(X, y) === !!want;
       default:
         if (SENDS.includes(key)) return !!h && sends(X, card, h, key, y) === !!want;
         return true;
@@ -244,16 +243,27 @@
       .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   }
 
-  /** 家が「贈る・出す」か：ならわし → 家の欄 flags → 去年の履歴（その行事であげた・年賀状を出した）。 */
-  function sends(X, card, h, flag, y) {
-    /* 喪中の家には年賀状を出さない（自動で外す。ならわしの「送る」より先）。 */
-    if (flag === "sendsNengajo" && (Array.isArray(h.greetings) ? h.greetings : []).some((g) => g && g.year === y && g.mourning)) return false;
+  /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */
+  function selfMourning(X, y) {
+    const self = X.G.self;
+    return !!self && X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y
+      && (() => { const k = V().relKey(X.all, self.id, q.id, X.G); return k && k.split(".").length <= 2; })());
+  }
+  /** 自分の住む家（年賀状・お歳暮の相手にしない）。 */
+  const ownHouse = (X, h) => !!(X.G.self && X.G.self.householdId && X.G.self.householdId === h.id);
+
+  /** 家が「贈る・出す」か：ならわし → 家の欄 flags → 履歴（2年以内にその行事であげた・年賀状を出した）。
+      mourn を立てると わが家の喪中を見ない（喪中の年に「本当なら出す家」を寒中見舞いへ回すため）。 */
+  function sends(X, card, h, flag, y, mourn) {
+    if (ownHouse(X, h)) return false;
+    /* 喪中の家と、わが家が喪中の年には年賀状を出さない（自動で外す。ならわしの「送る」より先）。 */
+    if (flag === "sendsNengajo" && ((Array.isArray(h.greetings) ? h.greetings : []).some((g) => g && g.year === y && g.mourning) || (!mourn && selfMourning(X, y)))) return false;
     const v = ruleOf(X, card, h);
     if (NO.test(v)) return false;
     if (YES.test(v)) return true;
     const f = h.flags && h.flags[flag];
     if (f === true || f === false) return f;
-    if (flag === "sendsNengajo") return (Array.isArray(h.greetings) ? h.greetings : []).some((g) => g && g.year === y && g.nengajoSent);
+    if (flag === "sendsNengajo") return (Array.isArray(h.greetings) ? h.greetings : []).some((g) => g && g.nengajoSent && g.year <= y && g.year >= y - 2);
     const last = lastGiven(X, card, { kind: "household", id: h.id }, keyOf(y, 1, 1));
     return !!last && +last.date.slice(0, 4) >= y - 2;
   }
