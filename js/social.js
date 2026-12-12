@@ -385,7 +385,12 @@
     const rel = { 一昨日: -2, おととい: -2, 昨日: -1, きのう: -1, 今日: 0, きょう: 0, 明日: 1, あした: 1, 明後日: 2 };
     const relRe = /(一昨日|おととい|昨日|きのう|今日|きょう|明後日|明日|あした)/;
     const ymd = /(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?/.exec(t), md = !ymd && /(\d{1,2})[/月](\d{1,2})日?/.exec(t);
-    if (relRe.test(t)) {
+    /* 週のことば：来週・再来週は その週の月曜、週末は次の土曜（日曜なら今日）、来週末は次の週の土曜。 */
+    const weekRe = /(再来週|来週末|来週|週末)/, dow = new Date(Date.parse(today + "T00:00:00Z")).getUTCDay();
+    if (weekRe.test(t)) {
+      const w = weekRe.exec(t)[1], mon = 7 - ((dow + 6) % 7), sat = dow === 0 ? 0 : 6 - dow;
+      out.date = addDays(today, { 来週: mon, 再来週: mon + 7, 週末: sat, 来週末: (dow === 0 ? 6 : sat + 7) }[w]); out.dateFound = true; t = t.replace(weekRe, " ");
+    } else if (relRe.test(t)) {
       const w = relRe.exec(t)[1];
       out.date = addDays(today, rel[w]); out.dateFound = true; t = t.replace(relRe, " ");
     } else if (ymd || md) {
@@ -450,7 +455,16 @@
       const p = bareTok ? exact(bareTok) : null;
       if (h.length === 1) out.householdId = h[0].id;
       else if (p && p !== "ambiguous") got.add(p.id);
-      else rest.push(tok);
+      else {
+        /* 名だけで助詞が続く（「翔太と飲んだ」）：頭の名が一人に決まれば相手、続きは品へ。 */
+        let hit = null;
+        for (let i = 2; i < tok.length && !hit; i++) {
+          if (!new RegExp("^" + PARTICLES).test(tok.slice(i))) continue;
+          const q = exact(tok.slice(0, i));
+          if (q && q !== "ambiguous") hit = [q, tok.slice(i).replace(new RegExp("^" + PARTICLES + "+"), "")];
+        }
+        if (hit) { got.add(hit[0].id); if (hit[1]) rest.push(hit[1]); } else rest.push(tok);
+      }
     }
     out.personIds = [...got];
 
@@ -472,6 +486,8 @@
       if (out.occasion) out.guessed = true;
     }
 
+    /* もらった物で行事のことばが無ければ「その他」（受信箱に落とさない）。 */
+    if (!out.occasion && out.direction === "received") out.occasion = "その他";
     const who = out.personIds.length || out.householdId;
     out.ok = !!(out.direction && out.item && out.occasion && who && !out.unknown.length && !out.ambiguous.length);
     out.rec = { direction: out.direction || "given", item: out.item, personIds: out.personIds, ...(out.householdId ? { householdId: out.householdId } : {}),
@@ -595,7 +611,7 @@
     const p = people.find((x) => x.id === inp.personId) || null;
     const hid = (p && p.householdId) || inp.householdId || null;
     const house = (ctx.households || []).find((h) => h.id === hid) || null;
-    const members = hid ? people.filter((x) => x.householdId === hid) : p ? [p] : [];
+    const members = hid ? people.filter((x) => x.householdId === hid && !x.deathDate) : p ? [p] : [];
     const ids = new Set(members.map((x) => x.id));
     const past = (ctx.gifts || []).filter((g) => !g.deletedAt && ((g.personIds || []).some((i) => ids.has(i)) || (hid && g.householdId === hid)))
       .sort((a, b) => String(b.date || b.createdAt).localeCompare(String(a.date || a.createdAt)));

@@ -755,8 +755,9 @@
   const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
   /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（期限の日。期間ものは終わりの日）。 */
   const nextSay = (s) => [s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.dueDate || s.date)].filter(Boolean).join(" ");
-  /** 家の行：重ねた顔・名前・地域と人数・次の予定の丸薬。押すと家の頁。 */
+  /** 家の行：重ねた顔・名前・地域と人数・次の予定の丸薬。押すと家の頁。亡くなった人は顔にも人数にも入れない。 */
   function houseRow(h, ctx, members = ctx.P.filter((p) => p.householdId === h.id)) {
+    members = members.filter((p) => !p.deathDate);
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));
     const lead = node(html`<span class="sc-stack"></span>`);
     lead.append(...(members.length ? members.sort(byFamily).slice(0, 3) : [h]).map((p) => F().face(p, 40, ctx.fo)));
@@ -918,7 +919,7 @@
   /** 頁の頭の段（大きな顔か家の写真・名前・丸薬）。 */
   function hero(x, kind, pills, fo) {
     const bare = kind === "households" && !(x.photo && x.photo.id);
-    const w = node(html`<div class="sc-hero" data-kind="${kind}"><div class="sc-hero-photo ${bare ? "is-bare" : ""}"><button type="button" class="js-photo ${bare ? "sc-hero-cam" : ""}" aria-label="写真">${bare ? icon("camera-plus") : ""}</button></div><h2 class="sc-hero-name">${x.displayName || x.name}</h2><div class="sc-hero-pills"></div></div>`);
+    const w = node(html`<div class="sc-hero" data-kind="${kind}"><div class="sc-hero-photo ${bare ? "is-bare" : ""}"><button type="button" class="js-photo ${bare ? "sc-hero-cam" : ""}" aria-label="写真">${bare ? icon("camera-plus") : ""}</button></div><h2 class="sc-hero-name">${x.deathDate ? "故 " : ""}${x.displayName || x.name}</h2><div class="sc-hero-pills"></div></div>`);
     const ph = w.firstChild, b = ph.firstChild;
     if (bare) ph.prepend(F().face(x, 120, fo)); else b.append(F().face(x, 120, fo));
     b.addEventListener("click", photoOf(kind, x.id));
@@ -952,7 +953,11 @@
     const w = node(html`<div class="sc-person"></div>`), b = birthNext(p, t), age = ageLine(p, t);
     w.append(hero(p, "people", [[relOf(p, ctx), "none"]], ctx.fo));
     const facts = node(html`<div class="sc-facts"></div>`);
-    for (const [k, v, sub, go] of [["誕生日", b && b.md, b && (b.n ? `あと${b.n}日` : "今日")], ["年齢", age], ["家", h && h.name, "", h && (() => openHouse(h.id))]]) {
+    /* 亡くなった人は誕生日・年齢の代わりに 命日（年）・次の年忌（日）。 */
+    const dd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.deathDate || ""), mem = dd && V.memorials(p.deathDate).find((x) => x.date >= t);
+    const life = dd ? [["命日", `${+dd[2]}/${+dd[3]}`, `${dd[1]}年`], ["年忌", mem && (mem.nth === 1 ? "一周忌" : `${mem.nth}回忌`), mem && KN.util.formatDay(mem.date)]]
+      : [["誕生日", b && b.md, b && (b.n ? `あと${b.n}日` : "今日")], ["年齢", age]];
+    for (const [k, v, sub, go] of [...life, ["家", h && h.name, "", h && (() => openHouse(h.id))]]) {
       if (!v) continue;
       const f = document.createElement(go ? "button" : "div");
       f.className = "card sc-fact";
@@ -1004,7 +1009,7 @@
     const ms = P.filter((p) => p.householdId === h.id).sort(byFamily), ids = new Set(ms.map((p) => p.id));
     const w = node(html`<div class="sc-house"></div>`);
     w.append(hero(h, "households", [[h.owner && ownerLabel(h.owner), "none"], [h.travelTime, "none"]], fo));
-    const who = plainPart("この家の人", facesRow(ms.map((p) => [p, ageLine(p, t)]), fo));
+    const who = plainPart("この家の人", facesRow(ms.map((p) => [p, p.deathDate ? "故" : ageLine(p, t)]), fo));
     const add = node(html`<li><button type="button" class="js-add" aria-label="${h.name}に人を足す"><span class="sc-face" data-size="56">${icon("plus")}</span><span>人</span></button></li>`);
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
     who.lastChild.append(add);
@@ -1232,7 +1237,7 @@
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
   const HOUSE_MORE = [["address", "住所"], ["travelTime", "わが家からの時間"], ["religion", "宗派"], ["temple", "菩提寺"],
     ["hostingNote", "来たときのもてなし"], ["memo", "メモ"]];
-  /* 家の紙は 名前・担当・住所・メモ。ほかの5つ（時間・宗派・菩提寺・もてなし・ならわし）は値のある家だけ出す。
+  /* 家の紙は 名前・担当・住所・ホームルール・メモ。ほかの4つ（時間・宗派・菩提寺・もてなし）は値のある家だけ出す。
      出さない欄は rec に入れない（update は足し合わせなので記録は残る。REDESIGN-2 11節）。 */
   function houseSheet(id) {
     const d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both" };
@@ -1245,10 +1250,10 @@
       </div>
     `);
     const $ = (s) => body.querySelector(s);
-    /* ならわし：「お歳暮：やらない、年賀状：送る」のように、「、」区切りで一つずつ。 */
+    /* ならわし：「お歳暮：やらない、年賀状：送る」のように、「、」区切りで一つずつ。欄はいつも出し、空のまま（前も無い）なら書かない。 */
     const rules = (Array.isArray(d.customs) ? d.customs : []).filter((c) => c && c.key);
     const fs = [...HOUSE_MORE.filter(([k]) => k !== "memo" && (k === "address" || d[k])).map(([k, l]) => [k, l, d[k] || ""]),
-      ...(rules.length ? [["customsText", "ホームルール", rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")]] : []), ["memo", "メモ", d.memo || ""]];
+      ["customsText", "ホームルール", rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")], ["memo", "メモ", d.memo || ""]];
     for (const [k, label, v] of fs) body.append(node(html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v}" autocomplete="off" enterkeyhint="next"></label>`));
     /* 結婚した日：親の家（と値のある家）だけ。親の銀婚式・金婚式のカードが読む。空でよい。 */
     const wed = d.weddingDate || (id && R().parentsHouse(ruleCtx(), id)) ? node(html`<label class="field"><span class="field-label">結婚した日</span>
@@ -1265,7 +1270,7 @@
         rec.weddingDate = w.date;
       }
       body.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });
-      if ("customsText" in rec) rec.customs = words(rec.customsText).map((x) => {
+      if (rec.customsText || rules.length) rec.customs = words(rec.customsText).map((x) => {
         const [key, ...v] = x.split(/[：:]/);
         return { scope: "household", householdId: id || null, key: key.trim(), value: v.join("：").trim() };
       }).filter((c) => c.key);
@@ -1469,7 +1474,7 @@
       nodes.push(go);
       out.replaceChildren(...nodes);
     }
-    pickChips($(".js-who"), P.sort(byFamily).map((p) => ({ id: p.id, label: p.displayName })), () => ck.person, (v) => { ck.person = v; paintOut(); });
+    pickChips($(".js-who"), P.filter((p) => !p.deathDate || p.id === ck.person).sort(byFamily).map((p) => ({ id: p.id, label: p.displayName })), () => ck.person, (v) => { ck.person = v; paintOut(); });
     pickChips($(".js-occ"), V.OCCASIONS.map((o) => ({ id: o, label: o })), () => ck.occasion, (v) => { ck.occasion = v; paintOut(); });
     pickChips($(".js-days"), [2, 3, 5, 7].map((n) => ({ id: n, label: n + "日" })), () => ck.days, (v) => { ck.days = v; paintOut(); }, false);
     $(".js-item").addEventListener("input", (e) => { ck.item = e.target.value; paintOut(); });
@@ -1605,18 +1610,20 @@
     });
   }
 
-  /** 贈答の紙。相手は何人でも。くわしく（メモ・URL）は畳む。 */
+  /** 贈答の紙。並びは 向き→相手→品→金額→行事→日→名義・財布→（もらった）→くわしく（畳む）。頭から開く（欄に寄せない）。
+      新しい あげた・もらった の日は今日（予定・アイデアは空）。亡くなった人は相手の札に出さない（選んである人は残す）。 */
   function giftSheet(id, preset, also) {
     const d = (id && L().get("gifts", id)) || { direction: "given", personIds: [], occasion: "その他", nameOn: "couple",
       wallet: "shared", ...(preset || {}) };
-    const P = L().list("people").sort(byFamily), H = L().list("households");
-    let dir = d.direction, occ = d.occasion, nameOn = d.nameOn, wallet = d.wallet, hh = d.householdId || null;
     const ids = new Set(d.personIds || []);
+    const P = L().list("people").filter((p) => !p.deathDate || ids.has(p.id)).sort(byFamily), H = L().list("households");
+    let dir = d.direction, occ = d.occasion, nameOn = d.nameOn, wallet = d.wallet, hh = d.householdId || null;
+    const dated = (v) => v === "received" || v === "given", today = KN.util.todayKey();
+    let dayTouched = !!(id || d.date);
+    const day0 = d.date || (!id && dated(dir) ? today : "");
     const body = node(html`
       <div class="sc-form">
         <div class="field is-wrap"><span class="field-label">向き</span><div class="js-dir"></div></div>
-        <label class="field"><span class="field-label">日</span>
-          <input class="input js-date" value="${d.date || ""}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap js-who-f"><span class="field-label">相手</span><div class="js-who"></div></div>
         <div class="field is-wrap js-house-f"><span class="field-label">家</span><div class="js-house"></div></div>
         <label class="field"><span class="field-label">品</span>
@@ -1624,6 +1631,8 @@
         <label class="field"><span class="field-label">金額</span>
           <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap"><span class="field-label">行事</span><div class="js-occ"></div></div>
+        <label class="field"><span class="field-label">日</span>
+          <input class="input js-date" value="${day0}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap"><span class="field-label">名義</span><div class="js-nameon"></div></div>
         <div class="field is-wrap"><span class="field-label">財布</span><div class="js-wallet"></div></div>
         <div class="sc-recv js-recv">
@@ -1644,7 +1653,9 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    pickChips($(".js-dir"), KN.social.DIRECTIONS, () => dir, (v) => { dir = v; paintRecv(); }, false);
+    /* 日を触っていなければ、向きに合わせて今日と空を行き来する。 */
+    $(".js-date").addEventListener("input", () => { dayTouched = true; });
+    pickChips($(".js-dir"), KN.social.DIRECTIONS, () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); }, false);
     pickChips($(".js-occ"), KN.social.OCCASIONS.map((o) => ({ id: o, label: o })), () => occ, (v) => { occ = v; paintRecv(); }, false);
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
@@ -1707,7 +1718,7 @@
       }
       return rec;
     };
-    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, first: $(".js-item"), also });
+    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also });
   }
 
   /* はじめの準備（一歩ずつの紙・ホームのカード）は js/social-setup.js。at は段の名。 */
