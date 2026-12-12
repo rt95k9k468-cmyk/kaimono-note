@@ -902,8 +902,8 @@
   }
   const startBtn = () => { const b = node(html`<button type="button" class="btn btn-primary sc-start">家族を入れる</button>`); b.addEventListener("click", () => setup()); return b; };
 
-  /** 家族：自分・配偶者・子と、自分と同じ家の人。 */
-  const familyOf = (ctx) => ctx.P.filter((p) => ["self", "spouse", "child"].some((r) => hasRole(p, r))
+  /** 家族：自分・配偶者・子と、自分と同じ家の人。亡くなった人は一覧に出さない（家の頁に「故」で。AUDIT 7節6）。 */
+  const familyOf = (ctx) => ctx.P.filter((p) => !p.deathDate).filter((p) => ["self", "spouse", "child"].some((r) => hasRole(p, r))
     || (ctx.G.self && ctx.G.self.householdId && p.householdId === ctx.G.self.householdId)).sort(byFamily);
 
   /** わが家：写真の大きなカード（3列。名前・続柄と年齢）。頭に「家のページ」。 */
@@ -925,7 +925,7 @@
   /** 実家・親戚（家の行、家の無い親戚）→ グループ（人数の多い順）→ 友人・知人。一人は一度だけ、わが家は出ない。 */
   function othersParts(ctx) {
     const seen = new Set(familyOf(ctx).map((p) => p.id)), out = [], me = ctx.G.self;
-    const take = (list) => { list = list.filter((p) => !seen.has(p.id)); list.forEach((p) => seen.add(p.id)); return list; };
+    const take = (list) => { list = list.filter((p) => !p.deathDate && !seen.has(p.id)); list.forEach((p) => seen.add(p.id)); return list; };
     const mine = (h) => ctx.P.some((p) => p.householdId === h.id && (hasRole(p, "self") || hasRole(p, "spouse")));
     const kin = ctx.H.filter((h) => !mine(h)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).map((h) => houseRow(h, ctx, take(ctx.P.filter((p) => p.householdId === h.id))));
     kin.push(...take(me ? ctx.P.filter((p) => KN.social.kin(ctx.P, me.id, p.id, ctx.G)) : []).sort(byFamily).map((p) => personRow(p, ctx)));
@@ -938,7 +938,7 @@
 
   /** さがした結果だけ：名前・ふりがな・別名で人を、名前で家を。人の副は合った別名か、その人の家。 */
   function foundParts(ctx) {
-    const hits = KN.social.findPeople(ctx.P, query), k = KN.util.foldKana(query);
+    const hits = KN.social.findPeople(ctx.P.filter((p) => !p.deathDate), query), k = KN.util.foldKana(query);
     const hs = ctx.H.filter((h) => KN.util.foldKana(h.name).includes(k)), hn = new Map(ctx.H.map((h) => [h.id, h.name]));
     const out = [];
     if (hits.length) out.push(plainPart("人", rowsOf(hits.map((x) => personRow(x.person, ctx, x.hit || hn.get(x.person.householdId) || "")))));

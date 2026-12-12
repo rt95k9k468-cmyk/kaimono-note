@@ -3125,5 +3125,23 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
     R5.person === "person" && short.join() === "person,0" && long.join() === "people,0", JSON.stringify([R5.person, short, long]));
   t.check("A5 の頁：エラーが出ていない", a5.errors.length === 0, a5.errors.join("\n"));
   await a5.browser.close();
+  /* A6 7節6：亡くなった人は家族・人の一覧と検索に出さない（家の頁に「故」で残る） */
+  {
+    const d6 = await open();
+    const r6 = await d6.page.evaluate(async () => {
+      const L = KN.store.social; KN.store.reset();
+      const h = L.add("households", { name: "試験の実家", owner: "both" });
+      L.add("people", { displayName: "試験の自分", roles: ["self"], householdId: h.id });
+      L.add("people", { displayName: "試験の故人", householdId: h.id, deathDate: "2020-03-04" });
+      L.add("people", { displayName: "試験の存命", householdId: h.id });
+      KN.app.showScreen("social"); KN.screens.social.toFace("people"); await new Promise((r) => setTimeout(r, 400));
+      const txt = () => document.querySelector("#screen-social").textContent;
+      const list = txt();
+      const f = document.querySelector("#screen-social .js-find"); f.value = "故人"; f.dispatchEvent(new Event("input", { bubbles: true }));
+      return { list: list.includes("試験の故人"), alive: list.includes("試験の存命"), found: txt().includes("試験の故人") };
+    });
+    t.check("A6 亡くなった人：家族・人の一覧と検索に出ない（生きている人は出る）", !r6.list && r6.alive && !r6.found, JSON.stringify(r6));
+    await d6.browser.close();
+  }
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
