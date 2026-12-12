@@ -77,7 +77,7 @@ jobs:
           TZ: Asia/Tokyo
           KN_TZ: Asia/Tokyo
           KN_BROWSER: webkit
-        run: node tests/run-all.js --retry scroll-anchor fit-fields typeface text-size top-tap feel-3
+        run: node tests/run-all.js --retry scroll-anchor fit-fields typeface text-size top-tap
 
       # 保存の層（守1、2026年11月23日。shots/audit-2026-11-16.md の監-5）：本番は WebKit。見た目の段が赤でも回し、名を分けて出す。
       # 赤は名前を利用者へ伝えるだけ——上と同じく、iPhone で確かめるまでアプリは直さない。
