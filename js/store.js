@@ -4380,6 +4380,54 @@
       .map(({ word, score, often }) => ({ word, score, often }));
   }
 
+  /* 前にAIに推してもらった食品を覚える（写さず引く：入れ物を持たない・移行なし）。
+     名前（括弧の中は外す）→ いちばん新しい日の数。その日の枠の言葉と品目が一対一に
+     当たれば、利用者の書いた言葉でも引ける（「ご飯」→「ご飯（茶碗1杯）」）。 */
+  const FOOD_SEP = /[\s、,，。;；・/／]+/;
+  function foodKey(s) {
+    return foldKana(String(s || "").replace(/[（(【[][^）)】\]]*[）)】\]]/g, "").trim().toLowerCase());
+  }
+  let foodMemIx = null, foodMemVer = -1;
+  function foodMemory() {
+    if (foodMemIx && foodMemVer === version) return foodMemIx;
+    const ix = new Map();
+    const put = (k, it, day) => {
+      if (!k || k.length > 24) return;
+      const cur = ix.get(k);
+      if (cur && cur.day > day) return;
+      ix.set(k, { kcal: it.kcal, p: it.p, f: it.f, c: it.c, fiber: it.fiber == null ? null : it.fiber, day });
+    };
+    const byDay = new Map();
+    diet().meals.forEach((m) => {
+      if (!byDay.has(m.day)) byDay.set(m.day, []);
+      byDay.get(m.day).push(m);
+    });
+    byDay.forEach((meals, day) => {
+      const ai = [];
+      meals.forEach((m) => m.items.forEach((it) => {
+        if (it.from !== "ai" || it.name === "AI推計" || !(it.kcal > 0)) return;
+        ai.push({ it, key: foodKey(it.name), slot: it.slot || (m.slot !== "memo" ? m.slot : null) });
+      }));
+      if (!ai.length) return;
+      ai.forEach((a) => put(a.key, a.it, day));
+      MEAL_SLOTS.forEach((sl) => {
+        if (sl === "memo") return;
+        const words = [...new Set(meals.filter((m) => m.slot === sl)
+          .flatMap((m) => String(m.memo || "").split(FOOD_SEP)).map(foodKey).filter(Boolean))];
+        const its = ai.filter((a) => a.slot === sl);
+        const hits = (w, a) => a.key && (a.key.includes(w) || w.includes(a.key));
+        words.forEach((w) => {
+          if (its.some((a) => a.key === w)) return;
+          const m = its.filter((a) => hits(w, a));
+          if (m.length !== 1 || words.filter((v) => hits(v, m[0])).length !== 1) return;
+          put(w, m[0].it, day);
+        });
+      });
+    });
+    foodMemIx = ix; foodMemVer = version;
+    return ix;
+  }
+
   /** その区分の文を書き換えます。空にすると、数を持たない記録は消えます。 */
   function setSlotMemo(day, slot, text) {
     if (!MEAL_SLOTS.includes(slot) || slot === "memo") return null;
@@ -5575,7 +5623,7 @@
     HEALTH_TYPES, MEAL_SLOTS,
     addWeight, updateWeight, removeWeight, weightOfDay, latestWeight,
     lastWeightCondition,
-    addMeal, updateMeal, removeMeal, mealsOfDay, mealWords, dayMemo, setDayMemo, searchDietDays,
+    addMeal, updateMeal, removeMeal, mealsOfDay, mealWords, foodMemory, foodKey, FOOD_SEP, dayMemo, setDayMemo, searchDietDays,
     slotMemo, setSlotMemo,
     getIconOverride, setIconOverride, addIconReport, removeIconReport,
     addDrink, updateDrink, removeDrink, drinksOfDay, drinkTotals,
