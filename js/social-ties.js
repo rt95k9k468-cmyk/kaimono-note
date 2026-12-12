@@ -94,11 +94,9 @@
     const list = live(L().list("events")).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const sec = node(html`
       <section class="sc-part sc-events" aria-label="出来事">
-        <h2 class="sc-h"><span>出来事</span>
-          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-event">${KN.util.icon("plus")}<span>出来事</span></button></h2>
+        <h2 class="sc-h"><span>出来事</span></h2>
       </section>
     `);
-    sec.querySelector(".js-add-event").addEventListener("click", () => eventSheet(null));
     if (!list.length) return [sec];
     /* 行の文法（AUDIT A2）：日付の塊（年をまたげば年の見出し）・何の出来事・副にだれ。 */
     sec.append(F().years(list.map((e) => [e.date, F().row({ title: kindLabel(e.kind), sub: (e.personIds || []).map((i) => P.get(i)).filter(Boolean).join("・"),
@@ -413,8 +411,7 @@
       return pa - pb || (pa ? String(b.start).localeCompare(String(a.start)) : String(a.start).localeCompare(String(b.start)));
     });
     const sec = node(html`<section class="sc-part sc-trips" aria-label="帰省">
-      <h2 class="sc-h"><span>帰省</span><button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-trip">${KN.util.icon("plus")}<span>帰省</span></button></h2></section>`);
-    sec.querySelector(".js-add-trip").addEventListener("click", () => tripSheet(null));
+      <h2 class="sc-h"><span>帰省</span></h2></section>`);
     if (!list.length) { sec.append(S().emptyOf("cal")); return sec; }
     /* 日付の塊・行き先・副にお土産とお年玉、右は合計だけ（AUDIT A2）。 */
     sec.append(F().years(list.map((t) => {

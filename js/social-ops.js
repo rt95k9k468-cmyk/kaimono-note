@@ -79,11 +79,6 @@
     paint();
   }
   const emptyNode = (text) => node(html`<div class="empty"><div class="empty-art">${KN.util.raw(KN.emptyArt.house)}</div><h2 class="empty-title">${text}</h2></div>`);
-  const addBar = (label, on) => {
-    const b = node(html`<div class="sc-tools"><button type="button" class="btn btn-soft js-add">${icon("plus")}<span>${label}</span></button></div>`);
-    b.querySelector(".js-add").addEventListener("click", on);
-    return b;
-  };
   /** 行（AUDIT A2 の行の文法。右は when か「›」の一つだけ）。 */
   const rowOf = (id, main, tag, when, on) => KN.socialFace.row({ title: main, sub: tag, end: when || null, go: on, attrs: { id } });
   const listOf = (rows) => { const ul = node(html`<ul class="card sc-rows"></ul>`); rows.forEach((r) => ul.append(r)); return ul; };
@@ -152,7 +147,6 @@
   }
   function agendaPart() {
     const list = L().list("agenda").sort(newest), w = node(html`<div class="sc-ops-part"></div>`);
-    w.append(addBar("相談", () => agendaSheet(null)));
     w.append(list.length ? agendaRows(list) : emptyNode("相談したいことはありません"));
     return w;
   }
@@ -206,12 +200,10 @@
   }
   function annivPart() {
     const ctx = ctxOf(), t = today(), w = node(html`<div class="sc-ops-part"></div>`), list = anniversaries(ctx, t);
-    w.append(addBar("記念日", () => annivSheet(null)));
     /* 日付の塊（「あと◯日」は塊が言う）・何の日・副に何歳／何年目（AUDIT A2）。 */
     w.append(KN.socialFace.years(list.map((a) => [a.date, rowOf(a.key, a.label, a.years > 0 ? (a.personId ? `${a.years}歳` : `${a.years}年目`) : "", "",
       () => (a.personId ? S().personSheet(a.personId) : a.customId ? annivSheet(a.customId) : weddingSheet()))]), t));
-    const spouse = ctx.people.find((p) => hasRole(p, "spouse") && !p.deletedAt), gifts = coupleGifts(ctx);
-    if (spouse) w.append(addBar("夫婦の贈り物", () => S().giftSheet(null, { direction: "given", personIds: [spouse.id] })));
+    const gifts = coupleGifts(ctx);
     if (gifts.length) w.append(KN.socialFace.years(gifts.map((g) => [g.date, rowOf(g.id, g.item || g.occasion,
       [g.direction === "received" ? "もらった" : "あげた", g.occasion].join("・"), "", () => S().giftSheet(g.id))]), t));
     return w;
@@ -238,7 +230,6 @@
   }
   function infoPart() {
     const list = L().list("info"), w = node(html`<div class="sc-ops-part"></div>`);
-    w.append(addBar("情報", () => infoSheet(null)));
     if (!list.length) { w.append(emptyNode("連絡先と置き場所はありません")); return w; }
     for (const k of INFO_KINDS) {
       const xs = list.filter((x) => infoKind(x.kind).id === k.id);
@@ -321,5 +312,5 @@
     return sec;
   }
 
-  KN.socialOps = { OWNERS, INFO_KINDS, SPOT_KINDS, spotSheet, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
+  KN.socialOps = { agendaSheet, annivSheet, infoSheet, OWNERS, INFO_KINDS, SPOT_KINDS, spotSheet, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
 })();

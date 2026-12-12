@@ -361,11 +361,9 @@
     const sec = node(html`
       <section class="sc-part sc-circle" aria-label="先生・友だち">
         <h2 class="sc-h"><span>先生・友だち</span>
-          ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}
-          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-circle">${KN.util.icon("plus")}<span>足す</span></button></h2>
+          ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}</h2>
       </section>
     `);
-    sec.querySelector(".js-add-circle").addEventListener("click", () => circleSheet(k, null));
     const cc = sec.querySelector(".js-class-change");
     if (cc) cc.addEventListener("click", () => {
       const ch = classChange(people, k.id, today);
@@ -460,6 +458,16 @@
     return wrap;
   }
 
+  /** 下の帯の＋で足せるもの（出ている段だけ。[字, 絵, 開く]。AUDIT A5）。誕生日待ちの頁は無し。 */
+  function adds() {
+    const kids = kidsOf(L().list("people")), k = kids.find((x) => x.id === kidId) || kids[0], sec = kidSec, want = (x) => !sec || sec === x;
+    if (!k || (!ok(k.birthDate) && (want("plan") || want("future")))) return [];
+    const today = KN.util.todayKey();
+    return [want("circle") && ["先生・友だち", "users-three", () => circleSheet(k, null)], want("words") && ["ことば", "quote", () => wordSheet(k, null)],
+      !sec && ["もらった物", "gift", () => S().giftSheet(null, { direction: "received", nameOn: "child", childId: k.id, occasion: occNow(today), date: today })],
+      !sec && ["ほしい物", "heart", () => wishSheet(k, -1)]].filter(Boolean);
+  }
+
   function addKid() {
     const self = L().list("people").find((p) => hasRole(p, "self"));
     S().personSheet(null, { roles: ["child"], ...(self && self.householdId ? { householdId: self.householdId } : {}) });
@@ -526,12 +534,9 @@
     const years = giftYears(giftsOf(L().list("gifts"), k, kids.length));
     const sec = node(html`
       <section class="sc-part sc-kid-gifts" aria-label="もらった物">
-        <h2 class="sc-h"><span>もらった物</span>
-          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-gift">${KN.util.icon("plus")}<span>足す</span></button></h2>
+        <h2 class="sc-h"><span>もらった物</span></h2>
       </section>
     `);
-    sec.querySelector(".js-add-gift").addEventListener("click", () => S().giftSheet(null, {
-      direction: "received", nameOn: "child", childId: k.id, occasion: occNow(today), date: today }));
     for (const y of years) {
       const box = node(html`
         <div class="sc-week" data-year="${y.year}">
@@ -556,11 +561,9 @@
     const list = (Array.isArray(k.wishes) ? k.wishes : []).map((w, i) => ({ w, i })).filter((x) => x.w && x.w.text && !x.w.done);
     const sec = node(html`
       <section class="sc-part sc-wishes" aria-label="ほしい物">
-        <h2 class="sc-h"><span>ほしい物</span>
-          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-wish">${KN.util.icon("plus")}<span>足す</span></button></h2>
+        <h2 class="sc-h"><span>ほしい物</span></h2>
       </section>
     `);
-    sec.querySelector(".js-add-wish").addEventListener("click", () => wishSheet(k, -1));
     if (!list.length) return sec;
     const ul = node(html`<ul class="card sc-rows"></ul>`);
     for (const { w, i } of list) {
@@ -626,11 +629,9 @@
     const n = trend.length ? trend[trend.length - 1].n : 0;
     const sec = node(html`
       <section class="sc-part sc-words" aria-label="ことばの記録">
-        <h2 class="sc-h"><span>ことば</span>${n ? html`<span class="sc-n">${`語彙 ${n}`}</span>` : ""}
-          <button type="button" class="btn btn-soft btn-sm sc-h-btn js-add-word">${KN.util.icon("plus")}<span>足す</span></button></h2>
+        <h2 class="sc-h"><span>ことば</span>${n ? html`<span class="sc-n">${`語彙 ${n}`}</span>` : ""}</h2>
       </section>
     `);
-    sec.querySelector(".js-add-word").addEventListener("click", () => wordSheet(k, null));
     if (trend.length > 1) {
       const max = Math.max(...trend.map((x) => x.n)) || 1;
       const box = node(html`<ul class="card sc-rows sc-vocab" aria-label="語彙数の推移"></ul>`);
@@ -689,5 +690,5 @@
   }
 
 
-  KN.socialKids = { circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { adds, circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();
