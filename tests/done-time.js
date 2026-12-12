@@ -200,6 +200,56 @@ const { open, checker } = require("./lib");
   }));
   c.check("閉じると保存して、預かった組み直しをする", !caught.edit && caught.memo === "納豆 機x" && caught.row.includes("機x"), JSON.stringify(caught));
 
+  /* 前にAIに推した食品の kcal を覚え、数の無い枠のメモに「約」で当てる（保存はしない）。
+     名前の括弧は外して引く・その日の枠の言葉と一対一に当たれば書いた言葉でも引く。 */
+  const mem = await page.evaluate(() => {
+    const U = KN.util, S = KN.store, D = KN.diet, t = U.todayKey(), old = U.shiftDay(t, -5);
+    const ai = (name, slot, kcal) => ({ name, slot, kcal, p: 5, f: 3, c: 10, from: "ai", estimated: true });
+    S.setSlotMemo(old, "breakfast", "納豆");
+    S.setSlotMemo(old, "dinner", "ご飯 みそ汁");
+    S.setDayMemo(old, "", [ai("納豆（1パック）", "breakfast", 90), ai("白ご飯（茶碗1杯）", "dinner", 250), ai("味噌汁", "dinner", 40)], { kcal: 380 });
+    S.setSlotMemo(t, "dinner", "ご飯、カレー");
+    const before = (S.mealsOfDay(t).find((m) => m.slot === "breakfast") || {}).items;
+    const st = D.slotTotals(t), tot = D.dayTotals(t);
+    const loose = U.shiftDay(t, -6);
+    S.setSlotMemo(loose, "breakfast", "納豆");
+    S.setDayMemo(loose, "", [{ name: "AI推計", kcal: 500, from: "ai", estimated: true }], { kcal: 500 });
+    const after = (S.mealsOfDay(t).find((m) => m.slot === "breakfast") || {}).items;
+    return { b: st.breakfast, d: st.dinner, kcal: tot.kcal, est: tot.estimated, p: tot.p,
+      kept: JSON.stringify(before) === JSON.stringify(after) && !after.length,
+      loose: D.guessedItems(loose).length };
+  });
+  c.check("覚えた kcal を数の無い枠に当てる（納豆 90・ご飯→白ご飯 250・当たらない言葉は数えない）",
+    mem.b === 90 && mem.d === 250 && mem.kcal === 340 && mem.est && mem.p === 10, JSON.stringify(mem));
+  c.check("当てた数は記録に書かない", mem.kept, JSON.stringify(mem));
+  c.check("一日まるごとの推計がある日は当てない（二度数えない）", mem.loose === 0, JSON.stringify(mem));
+  await page.evaluate(() => KN.screens.diet.render());
+  await page.waitForTimeout(300);
+  const rowK = await page.evaluate(() => (document.querySelector('#screen-diet .diet-slot-view[data-slot="breakfast"] .diet-slot-kcal') || {}).textContent || "");
+  c.check("枠の行に覚えた kcal が出る", rowK === "90", rowK);
+  await page.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');
+  await page.waitForTimeout(300);
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ご");
+  await page.waitForTimeout(100);
+  const live = await page.evaluate(() => ({
+    chips: [...document.querySelectorAll(".diet-slot-cands .chip")].map((b) => b.textContent),
+    head: document.querySelector(".diet-slot-edit .diet-slot-kcal").textContent,
+  }));
+  c.check("候補の札に覚えた kcal を添える", live.chips.includes("ご飯250"), live.chips.join(","));
+  await page.click(".diet-slot-cands .chip >> text=ご飯");
+  await page.waitForTimeout(100);
+  const head2 = await page.evaluate(() => document.querySelector(".diet-slot-edit .diet-slot-kcal").textContent);
+  c.check("打つ・札を押すたびに見出しの kcal を当て直す", live.head === "90kcal" && head2 === "340kcal", `${live.head} → ${head2}`);
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(300);
+  const pasted = await page.evaluate(() => {
+    const t = KN.util.todayKey();
+    KN.store.setDayMemo(t, "", [{ name: "納豆", slot: "breakfast", kcal: 100, from: "ai", estimated: true }], { kcal: 100 });
+    return KN.diet.slotTotals(t).breakfast;
+  });
+  c.check("その日にAIの推計を貼れば、そちらに替わる", pasted === 100, String(pasted));
+
   c.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   c.done();

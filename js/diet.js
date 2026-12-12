@@ -287,12 +287,12 @@
     if (!meals.length) return null;
     const sum = { kcal: 0, p: 0, f: 0, c: 0, fiber: null, low: null, high: null,
                   estimated: false, items: 0 };
-    meals.forEach((m) => m.items.forEach((it) => {
+    meals.flatMap((m) => m.items).concat(guessedItems(day)).forEach((it) => {
       sum.kcal += it.kcal; sum.p += it.p; sum.f += it.f; sum.c += it.c;
       if (it.fiber != null) sum.fiber = (sum.fiber || 0) + it.fiber;
       sum.items += 1;
       if (it.estimated) sum.estimated = true;
-    }));
+    });
     /* 推定の幅は、AIに聞いた日だけ付きます。合計そのものではなく
        「どれくらい確からしいか」なので、足し合わせずそのまま持ちます。 */
     meals.forEach((m) => {
@@ -333,6 +333,7 @@
       out[key] += it.kcal;
       if (it.kcal) out.any = true;
     }));
+    guessedItems(day).forEach((it) => { out[it.slot] += it.kcal; if (it.kcal) out.any = true; });
     MEAL_SLOTS.concat("other").forEach((k) => { out[k] = Math.round(out[k]); });
 
     /* 食品ごとの区分が一つも拾えなかった日でも、AIが「朝合計」まで
@@ -350,6 +351,33 @@
       });
       out.other = Math.max(0, out.other - used);
     }
+    return out;
+  }
+
+  /* 前に推した食品の数を、まだ数の無い枠のメモに当てる（store.foodMemory）。保存はしない——
+     あとでAIの推計を貼ればそちらに替わる。当たらない言葉は数えない。区分の分からない数が
+     ある日（一日まるごとの推計）は二度数えになるので当てない。 */
+  function guessedItems(day, typed) {   // typed … { slot, text }：書いている最中の欄
+    const meals = store.mealsOfDay(day);
+    const has = new Set();
+    let loose = false;
+    meals.forEach((m) => m.items.forEach((it) => {
+      const s = MEAL_SLOTS.includes(it.slot) ? it.slot : (MEAL_SLOTS.includes(m.slot) ? m.slot : null);
+      if (s) has.add(s); else loose = true;
+    }));
+    if (loose || meals.some((m) => m.ai && m.ai.slots && !has.size)) return [];
+    const mem = store.foodMemory();
+    if (!mem.size) return [];
+    const out = [];
+    MEAL_SLOTS.forEach((sl) => {
+      if (has.has(sl)) return;
+      (typed && typed.slot === sl ? String(typed.text || "") : store.slotMemo(day, sl)).split(store.FOOD_SEP).forEach((w) => {
+        const e = mem.get(store.foodKey(w));
+        if (!e) return;
+        out.push({ name: w.trim(), slot: sl, kcal: e.kcal, p: e.p, f: e.f, c: e.c, fiber: e.fiber,
+          from: "memory", estimated: true });
+      });
+    });
     return out;
   }
 
@@ -1652,7 +1680,7 @@
     burnedOf,
     daysBetween, weightPoints, movingAverage, trendLine, slopePerWeek, WEAR, wearKg, bodyKg,
     weightSummary, neededPace, outlook,
-    dayTotals, remaining, pfcRatio, dayCard, slotTotals, energySplit, countedIntake,
+    dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, energySplit, countedIntake,
     analyze, coverage,
     EXPORT_COLS, exportRows, exportCsv, exportText,
     AI_DETAIL, AI_ASKS, aiRows, aiText,

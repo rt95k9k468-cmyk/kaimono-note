@@ -2622,6 +2622,12 @@
     const fold = U.foldKana;
     const kEl = row.querySelector(".diet-slot-kcal");
     const kcalText = kEl ? `${kEl.textContent}kcal` : "";
+    /* 前に推した食品の数（store.foodMemory）。札に添え、打つたびに見出しの kcal も当て直す。 */
+    const mem = store.foodMemory();
+    const memK = (w) => { const e = mem.get(store.foodKey(w)); return e ? e.kcal : null; };
+    const guessK = (text) => D.guessedItems(day, text == null ? null : { slot: sl.id, text })
+      .filter((it) => it.slot === sl.id).reduce((n, it) => n + it.kcal, 0);
+    const baseK = ((D.slotTotals(day) || {})[sl.id] || 0) - guessK();
     const box = node(html`
       <div class="diet-slot diet-slot-edit" data-slot="${sl.id}">
         <div class="diet-slot-head">
@@ -2714,7 +2720,8 @@
       shown = key;
       cands.textContent = "";
       list.forEach((w) => {
-        const b = node(html`<button type="button" class="chip" role="listitem">${w}</button>`);
+        const k = memK(w);
+        const b = node(html`<button type="button" class="chip" role="listitem">${w}${k ? html`<span class="chip-count mono-num">${k.toLocaleString()}</span>` : ""}</button>`);
         /* 押しても欄から focus を外しません（キーボードが一度閉じて開くので）。 */
         b.addEventListener("pointerdown", (e) => e.preventDefault());
         b.addEventListener("mousedown", (e) => e.preventDefault());
@@ -2722,7 +2729,7 @@
           /* 変換中に押されても打てなくならないよう putText で（決めてから置く）。 */
           const at = compAt;
           U.haptic();
-          U.putText(ta, w, () => place(w, at), () => { grow(ta); paint(); });
+          U.putText(ta, w, () => place(w, at), () => { grow(ta); paint(); paintK(); });
         });
         cands.append(b);
       });
@@ -2792,7 +2799,12 @@
     document.addEventListener("pointercancel", onCancel, true);
     document.addEventListener("selectionchange", onSel);
     if (window.visualViewport) window.visualViewport.addEventListener("resize", lift);
-    ta.addEventListener("input", () => { grow(ta); paint(); });
+    const headK = box.querySelector(".diet-slot-head .diet-slot-kcal");
+    const paintK = () => {
+      const n = Math.round(baseK + guessK(ta.value));
+      headK.textContent = n > 0 ? `${n.toLocaleString()}kcal` : "";
+    };
+    ta.addEventListener("input", () => { grow(ta); paint(); paintK(); });
     ta.addEventListener("click", paint);
     ta.addEventListener("keyup", paint);
     ta.addEventListener("compositionstart", () => { compAt = ta.selectionStart; });
