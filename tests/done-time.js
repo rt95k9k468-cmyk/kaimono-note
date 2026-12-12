@@ -248,7 +248,7 @@ const { open, checker } = require("./lib");
     KN.store.setDayMemo(t, "", [{ name: "納豆", slot: "breakfast", kcal: 100, from: "ai", estimated: true }], { kcal: 100 });
     return KN.diet.slotTotals(t).breakfast;
   });
-  c.check("その日にAIの推計を貼れば、そちらに替わる", pasted === 100, String(pasted));
+  c.check("その日にAIの推計を貼れば、そちらに替わる（貼った納豆は100、数の無いご飯だけ覚えた250）", pasted === 350, String(pasted));
 
   c.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();

@@ -360,20 +360,23 @@
   function guessedItems(day, typed) {   // typed … { slot, text }：書いている最中の欄
     const meals = store.mealsOfDay(day);
     const has = new Set();
+    const named = { breakfast: [], lunch: [], dinner: [], snack: [] };   // 枠ごとの、数のある品目名
     let loose = false;
     meals.forEach((m) => m.items.forEach((it) => {
       const s = MEAL_SLOTS.includes(it.slot) ? it.slot : (MEAL_SLOTS.includes(m.slot) ? m.slot : null);
-      if (s) has.add(s); else loose = true;
+      if (s) { has.add(s); named[s].push(store.foodKey(it.name)); } else loose = true;
     }));
     if (loose || meals.some((m) => m.ai && m.ai.slots && !has.size)) return [];
     const mem = store.foodMemory();
     if (!mem.size) return [];
     const out = [];
     MEAL_SLOTS.forEach((sl) => {
-      if (has.has(sl)) return;
+      /* 数のある枠でも、その品目に当たらない言葉は覚えた数を当てる（一部だけ推した枠） */
+      const covered = (w) => named[sl].some((k) => k && (k.includes(w) || w.includes(k)));
       (typed && typed.slot === sl ? String(typed.text || "") : store.slotMemo(day, sl)).split(store.FOOD_SEP).forEach((w) => {
-        const e = mem.get(store.foodKey(w));
-        if (!e) return;
+        const key = store.foodKey(w);
+        const e = mem.get(key);
+        if (!e || (has.has(sl) && covered(key))) return;
         out.push({ name: w.trim(), slot: sl, kcal: e.kcal, p: e.p, f: e.f, c: e.c, fiber: e.fiber,
           from: "memory", estimated: true });
       });
