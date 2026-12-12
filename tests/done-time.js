@@ -250,6 +250,18 @@ const { open, checker } = require("./lib");
   });
   c.check("その日にAIの推計を貼れば、そちらに替わる（貼った納豆は100、数の無いご飯だけ覚えた250）", pasted === 350, String(pasted));
 
+  /* 一部の品だけ推計済みの枠（夕食に親子丼の数があり、お菓子は数なし）：覚えたお菓子の数も枠の合計に入る */
+  const part = await page.evaluate(() => {
+    const U = KN.util, S = KN.store, D = KN.diet, old = U.shiftDay(U.todayKey(), -9), d = U.shiftDay(U.todayKey(), -8);
+    const ai = (name, kcal) => ({ name, slot: "dinner", kcal, p: 1, f: 1, c: 1, from: "ai", estimated: true });
+    S.setSlotMemo(old, "dinner", "おかし");
+    S.setDayMemo(old, "", [ai("おかし", 140)], { kcal: 140 });
+    S.setSlotMemo(d, "dinner", "親子丼 おかし");
+    S.setDayMemo(d, "", [ai("親子丼", 850)], { kcal: 850 });
+    return { dinner: D.slotTotals(d).dinner, day: D.dayTotals(d).kcal };
+  });
+  c.check("一部だけ数のある枠にも、覚えた言葉の数が合計へ入る（850+140）", part.dinner === 990 && part.day === 990, JSON.stringify(part));
+
   c.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   c.done();
