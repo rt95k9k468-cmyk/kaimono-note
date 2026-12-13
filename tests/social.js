@@ -3157,8 +3157,8 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
       function KN_add(d, n) { return new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10); }
       KN.store.reset(); L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" } });
       const h = L.add("households", { name: "試験の家" }), soon = add(KN.util.todayKey(), 10);
-      const a = L.add("people", { displayName: "試験の自分", roles: ["self"], householdId: h.id, birthDate: `1990-${soon.slice(5)}` });
-      const b = L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: h.id });
+      const a = L.add("people", { displayName: "試験の自分", roles: ["self"], householdId: h.id });
+      const b = L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: h.id, birthDate: `1991-${soon.slice(5)}` });  // 家の予定（自分の誕生日は提案にならない）
       KN.app.showScreen("social"); S.toFace("people"); await w();
       const cur = () => document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)"), hit = (s) => [...cur().querySelectorAll(".sc-row-hit")].find((x) => x.textContent.includes(s));
       const head = () => { const c = cur(), up = c.querySelector(".sc-page-h .js-up");
