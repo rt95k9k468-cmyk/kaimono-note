@@ -477,6 +477,8 @@
   const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "入学・卒業の年", "steps"]];
   let kidSec = null;
   function open(id, sec) { kidId = id; kidSec = sec; S().toFace("kids"); }
+  /** いまの子と段（social の来た道に残し、戻ったら戻す）。引数なしで読む。 */
+  function at(v) { if (v === undefined) return { id: kidId, sec: kidSec }; if (v) kidId = v.id; kidSec = v ? v.sec : null; return null; }
 
   function kidParts(k, sec) {
     const today = KN.util.todayKey(), U = V(), want = (x) => !sec || sec === x;
@@ -690,5 +692,5 @@
   }
 
 
-  KN.socialKids = { adds, circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { adds, circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, at, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();
