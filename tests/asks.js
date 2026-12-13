@@ -451,7 +451,7 @@ const { open, checker, ASKS } = require("./lib");
   await drawOpen();
   const hiddenFirst = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility === "hidden");
   const btns = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .kc-acts button")].map((b) => b.textContent.trim()));
-  t.check("一枚ひく：原文だけ（解説は畳む）・押せるのは見送る｜考えたい", hiddenFirst && btns.join("|") === "見送る|考えたい", btns.join("|"));
+  t.check("一枚ひく：原文だけ（解説は畳む）・押せるのは見送る｜次へ｜考えたい", hiddenFirst && btns.join("|") === "見送る|次へ|考えたい", btns.join("|"));
   const notesBefore = await page.evaluate(() => KN.notes.list().length);
   await page.click(".sheet.is-open .js-kc-take");
   await page.waitForTimeout(400);
@@ -469,13 +469,16 @@ const { open, checker, ASKS } = require("./lib");
   const sheetText = await page.evaluate(() => { const s = document.querySelector(".sheet.is-open"); return s.innerText.replace(s.querySelector(".kc-card").innerText, ""); });
   t.check("数・評価・共有の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|共有|シェア/.test(sheetText), sheetText.slice(0, 80));
   const seenCards = [await cardNow()];
-  for (let i = 0; i < 2; i++) { await page.click(".sheet.is-open .js-kc-skip"); await page.waitForTimeout(250); seenCards.push(await cardNow()); }
+  await page.click(".sheet.is-open .js-kc-next"); await page.waitForTimeout(250); seenCards.push(await cardNow());
+  t.check("次へ：次の一枚・見送りの印はつけない", seenCards[0] !== seenCards[1]
+    && await page.evaluate(() => !Object.keys(JSON.parse(localStorage.getItem("kn-cards") || "{}").s || {}).length), seenCards.join(" / "));
+  await page.click(".sheet.is-open .js-kc-skip"); await page.waitForTimeout(250); seenCards.push(await cardNow());
   t.check("見送ると次の一枚（同じ紙で同じものは出ない）", new Set(seenCards).size === 3, seenCards.join(" / "));
   await page.click(".sheet.is-open .js-kc-skip");
   await sheetGone();
-  t.check("三枚見送ると「今はここまで」で終わる", /今はここまで/.test(await page.evaluate(() => document.body.innerText)));
+  t.check("次へ・見送るあわせて三枚で「今はここまで」で終わる", /今はここまで/.test(await page.evaluate(() => document.body.innerText)));
   const h1 = await page.evaluate(() => ({ s: JSON.parse(localStorage.getItem("kn-cards")).s, inStore: JSON.stringify(KN.store.get()).includes("phil-") }));
-  t.check("見送った履歴は端末の別の鍵（kn-cards）にだけ", Object.keys(h1.s).length === 3 && !h1.inStore, JSON.stringify(h1));
+  t.check("見送った履歴は端末の別の鍵（kn-cards）にだけ", Object.keys(h1.s).length === 2 && !h1.inStore, JSON.stringify(h1));
 
   await page.waitForTimeout(500);
   await drawOpen();
@@ -525,11 +528,12 @@ const { open, checker, ASKS } = require("./lib");
   t.check("組み直しても同じ一枚・開いたまま", (await deskText()) === d0
     && await page.evaluate((sel) => getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "visible", deskSel));
   const deskSeen = [d0];
-  for (let i = 0; i < 2; i++) { await page.click(`${deskSel} .js-kc-skip`); await page.waitForTimeout(200); deskSeen.push(await deskText()); }
+  await page.click(`${deskSel} .js-kc-next`); await page.waitForTimeout(200); deskSeen.push(await deskText());
+  await page.click(`${deskSel} .js-kc-skip`); await page.waitForTimeout(200); deskSeen.push(await deskText());
   await page.click(`${deskSel} .js-kc-skip`);
   await page.waitForTimeout(200);
   const ended = await page.evaluate((sel) => { const d = document.querySelector(sel); return { end: !d.querySelector(".js-kc-end").hidden, card: d.querySelector(".kc-card").hidden, acts: d.querySelector(".kc-desk-acts").hidden }; }, deskSel);
-  t.check("机：三枚見送ると「今はここまで」（一枚と押し口は隠れる）", new Set(deskSeen).size === 3 && ended.end && ended.card && ended.acts, JSON.stringify({ deskSeen, ended }));
+  t.check("机：次へ・見送るあわせて三枚で「今はここまで」（一枚と押し口は隠れる）", new Set(deskSeen).size === 3 && ended.end && ended.card && ended.acts, JSON.stringify({ deskSeen, ended }));
   const deskAll = await page.evaluate(() => document.querySelector(".day-slide:not(.is-past) .arc-desk").innerText);
   t.check("机に数・評価の言葉を出さない", !/\d+\s*(枚目|件|回)|連続|達成|既読|目標|平均/.test(deskAll), deskAll.slice(0, 80));
   await page.reload();
