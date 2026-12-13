@@ -311,8 +311,8 @@
   letter-spacing: .02em;
   white-space: nowrap;
 }
-/* 日にちの数は、字の幅をそろえます——「18」→「19」で後ろの「日」が数px跳ねないように。 */
-.day-d { font-variant-numeric: tabular-nums; }
+/* 月と日の数は、字の幅をそろえます——「18」→「19」で後ろの「日」が数px跳ねないように。月の数も日と同じ丸い字（.day-m）。 */
+.day-m, .day-d { font-variant-numeric: tabular-nums; }
 .day-w { margin-left: var(--sp-2); font: var(--fw-bold) var(--fs-lg) var(--font); letter-spacing: .04em; }
 @media (min-width: 640px) { .topbar-day .topbar-title, .head-name { font-size: var(--fs-3xl); } }
 

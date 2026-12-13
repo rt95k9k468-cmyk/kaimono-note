@@ -446,7 +446,7 @@
    読めない環境（Safari のほか）は --font のまま。明朝を選んだ人には効かせない。 */
 :root { --font-num: ui-rounded, var(--font); }
 :root[data-font="mincho"] { --font-num: var(--font); }
-.mono-num, .cal-n, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
+.mono-num, .cal-n, .day-m, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
 .due-time, .carry-was, .carry-n, .row-times, .when-btn, .price-amount, .log-price,
 .tl-time, .tl-band-time, .up-time, .urge-row-time,
 .ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }

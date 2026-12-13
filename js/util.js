@@ -455,7 +455,8 @@
     return {
       y: String(d.getFullYear()),
       k: sk ? ` ・ ${sk.sekki}` : "",
-      pre: `${d.getMonth() + 1}月`,
+      m: String(d.getMonth() + 1),
+      pre: "月",
       d: String(d.getDate()),
       post: "日",
       w: `${WEEKDAYS[d.getDay()]}曜日`,
@@ -469,7 +470,7 @@
   /** 読み上げ用の一本の字。上の四つを、そのままつないだもの。 */
   function dayTitleText(key) {
     const p = dayTitleParts(key);
-    return p ? `${p.y}年${p.pre}${p.d}日(${p.w[0]})` : "";
+    return p ? `${p.y}年${p.m}${p.pre}${p.d}日(${p.w[0]})` : "";
   }
 
   /** 上の帯に置く、日付の題と、その右の「今日へ戻る」。三画面で同じ形です。
@@ -492,7 +493,7 @@
       <div class="topbar-dayrow">
         <span class="head-eye" aria-hidden="true"><span class="day-y"></span><span class="day-k"></span></span>
         <button type="button" class="topbar-day js-day-title">
-          <span class="topbar-title"><span class="day-pre"></span><span
+          <span class="topbar-title"><span class="day-m"></span><span class="day-pre"></span><span
                 class="day-d"></span><span class="day-post"></span><small class="day-w"></small></span>
         </button>
         <button type="button" class="topbar-today js-go-today">${icon("back")}</button>
@@ -556,6 +557,7 @@
       && !(KN.motion && KN.motion.still());
     const dir = key > prev ? 1 : -1;
     rollText(q(".day-y"), p.y, roll, dir, 0);
+    rollText(q(".day-m"), p.m, roll, dir, 1);
     rollText(q(".day-pre"), p.pre, roll, dir, 1);
     rollText(dEl, p.d, roll, dir, 2);
     dEl.classList.toggle("is-today", p.isToday);
