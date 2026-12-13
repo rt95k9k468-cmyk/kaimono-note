@@ -507,7 +507,80 @@
     body.firstChild.prepend(F().ped(F().kind(s), 60));
     return body;
   }
-  /** 予定の紙：頭（種類の色の地・台・日と状態の一行・題）→ 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 済・あとで・「…」。 */
+  /* ---- 準備の一覧（docs/social/data.md「準備の一覧」）：行事と相手ごとに一つ（棚 playbooks、key＝カード|対象）。
+     見本（socialSeed.prep）は写さず引き、手を入れたときに写す。済の印は発生ごと（steps[].done[発生の鍵]）＝来年は同じ一覧が空から。 ---- */
+  const prepKey = (s) => { const k = String(s.key || ""), p = k.split("|"); return p.length > 2 ? p.slice(0, 2).join("|") : k; };
+  const prepRec = (s) => L().list("playbooks").find((r) => !r.deletedAt && r.key === prepKey(s));
+  const prepSeed = (s) => ((KN.socialSeed.prep || {})[s.cardId] || []).map(([offsetDays, text, owner]) => ({ offsetDays, text, owner }));
+  /** 出す行：期限からの日の順（日の無い行は後ろ）。消した印の行は除く。 */
+  function prepSteps(s) {
+    const r = prepRec(s), xs = r ? (Array.isArray(r.steps) ? r.steps : []).filter((x) => x && !x.deletedAt) : prepSeed(s).map((x, i) => ({ ...x, id: `seed${i}` }));
+    const n = (x) => (Number.isFinite(x.offsetDays) ? x.offsetDays : Infinity);
+    return xs.map((x, i) => [x, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map((a) => a[0]);
+  }
+  /** 一覧を書く：無ければ見本を写して一件に。fn(steps) は写しを直す（見本の行の id は写すときに振る）。元に戻す手を返す。 */
+  function prepWrite(s, fn) {
+    const r = prepRec(s), was = r && JSON.parse(JSON.stringify(r.steps || []));
+    const ids = new Map();
+    const steps = r ? JSON.parse(JSON.stringify(r.steps || [])) : prepSeed(s).map((x, i) => { const id = KN.util.uid("st"); ids.set(`seed${i}`, id); return { ...x, id }; });
+    fn(steps, (id) => ids.get(id) || id);
+    if (r) { L().update("playbooks", r.id, { steps }); return () => L().update("playbooks", r.id, { steps: was }); }
+    const x = L().add("playbooks", { key: prepKey(s), cardId: s.cardId || null, name: sayOf(s).text, steps });
+    return () => L().remove("playbooks", x.id);
+  }
+  /** 準備の段の中身：行（日・すること・担当・右に済ませる丸。字を押すと直す）と「＋足す」。 */
+  function prepList(s, date) {
+    const wrap = node(html`<div class="sc-prep"><ul class="sc-steps"></ul></div>`), ul = wrap.firstChild;
+    const paint = () => ul.replaceChildren(...prepSteps(s).map((x) => {
+      const on = !!(x.done && x.done[s.key]), d = date && Number.isFinite(x.offsetDays) ? KN.social.addDays(date, x.offsetDays) : "";
+      const li = node(html`<li class="sc-step-row sc-prep-row ${on ? "is-done" : ""}" data-step="${x.id}"><span class="sc-row-when sc-day">${d ? `${md(d)}まで` : ""}</span><button type="button" class="sc-prep-hit"><span class="sc-row-text">${x.text}${x.owner ? html`<span class="sc-tag">${ownerLabel(x.owner)}</span>` : ""}</span></button><button type="button" class="check" role="checkbox" aria-checked="${on ? "true" : "false"}" aria-label="${x.text}">${icon("check")}</button></li>`);
+      li.querySelector(".sc-prep-hit").addEventListener("click", () => prepSheet(s, x, paint));
+      li.querySelector(".check").addEventListener("click", () => {
+        prepWrite(s, (steps, idOf) => { const y = steps.find((z) => z.id === idOf(x.id)); if (!y) return;
+          const done = { ...(y.done || {}) }; if (on) delete done[s.key]; else done[s.key] = new Date().toISOString(); y.done = done; });
+        if (!on) KN.motion.fire("check");
+        paint();
+      });
+      return li;
+    }));
+    paint();
+    const add = node(html`<button type="button" class="chip js-add">${icon("plus")}足す</button>`);
+    add.addEventListener("click", () => prepSheet(s, null, paint));
+    wrap.append(add);
+    return wrap;
+  }
+  /** 一行を直す・足す紙：すること・何日前（空＝日なし）・担当。直すときは「消す」（印だけ。元に戻す）。 */
+  function prepSheet(s, x, done) {
+    let owner = x ? x.owner || null : null;
+    const body = node(html`<div class="sc-form">
+      <label class="field"><input class="input js-text" placeholder="すること" aria-label="すること" enterkeyhint="done" autocomplete="off" value="${x ? x.text : ""}"></label>
+      <label class="field sc-prep-days"><input class="input js-days" type="number" inputmode="numeric" min="0" aria-label="何日前" value="${x && Number.isFinite(x.offsetDays) ? String(-x.offsetDays) : ""}"><span>日前</span></label>
+      <div class="js-owner"></div></div>`);
+    const foot = node(html`<div class="btn-row">${x ? html`<button type="button" class="btn btn-soft js-del">消す</button>` : ""}<button type="button" class="btn btn-primary js-ok grow">${x ? "直す" : "入れる"}</button></div>`);
+    const paintOwner = () => KN.ui.chipRow(body.querySelector(".js-owner"), OWNERS, { activeId: owner, onPick: (id) => { owner = owner === id ? null : id; KN.motion.fire("select"); paintOwner(); } });
+    paintOwner();
+    const h = KN.ui.sheet({ title: x ? "準備を直す" : "準備を足す", content: body, footer: foot, guard: false, as: "dialog" });
+    const text = body.querySelector(".js-text");
+    const fin = (undo, say) => { h.close(); done(); KN.motion.fire("save"); KN.ui.toast(say, { action: { label: "元に戻す", onClick: () => { undo(); done(); } } }); };
+    const ok = () => {
+      const t = text.value.trim();
+      if (!t) { text.focus(); return; }
+      const v = body.querySelector(".js-days").value.trim(), n = v === "" ? null : -Math.abs(Math.round(+v)), offsetDays = Number.isFinite(n) ? n : null;
+      fin(prepWrite(s, (steps, idOf) => {
+        const y = x && steps.find((z) => z.id === idOf(x.id));
+        if (y) Object.assign(y, { text: t, offsetDays, owner });
+        else steps.push({ id: KN.util.uid("st"), text: t, offsetDays, owner });
+      }), x ? "直しました" : "足しました");
+    };
+    foot.querySelector(".js-ok").addEventListener("click", ok);
+    text.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); ok(); } });
+    if (x) foot.querySelector(".js-del").addEventListener("click", () => fin(prepWrite(s, (steps, idOf) => {
+      const y = steps.find((z) => z.id === idOf(x.id)); if (y) y.deletedAt = new Date().toISOString(); }), "消しました"));
+    if (!x) setTimeout(() => text.focus(), 0);
+    return h;
+  }
+
+  /** 予定の紙：頭（種類の色の地・台・日と状態の一行・題）→ 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 準備 → 済・あとで・「…」。 */
   function suggSheet(s, host) {
     const today = KN.util.todayKey(), date = s.date || s.dueDate, body = planHead(s, date, sayOf(s).text, stOf(s, s.status === "done", today, true));
     let h = null;
@@ -540,6 +613,7 @@
       part("帰省", ...(near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))]
         : [add("帰省", () => T.tripSheet(null, { start: date }))]));
     }
+    if (s.key) { const sec = node(html`<section class="sc-plan-part" aria-label="準備"><h3 class="sc-wk-h">準備</h3></section>`); sec.append(prepList(s, date)); body.append(sec); }
     const foot = node(html`<div class="sc-reacts"></div>`);
     const btn = (id, label, cls) => { const b = node(html`<button type="button" class="btn ${cls}" data-react="${id}">${label}</button>`); b.addEventListener("click", () => { h.close(); react(s, id); }); foot.append(b); };
     btn("done", "済", "btn-primary");
