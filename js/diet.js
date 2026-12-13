@@ -388,21 +388,18 @@
      区分の分からない数がある日は言えないので null。 */
   function countedWord(day, sl) {
     const meals = store.mealsOfDay(day);
-    const named = [];
     let has = false, any = false, loose = false;
     meals.forEach((m) => m.items.forEach((it) => {
       const s = MEAL_SLOTS.includes(it.slot) ? it.slot : (MEAL_SLOTS.includes(m.slot) ? m.slot : null);
       if (!s) { loose = true; return; }
       any = true;
-      if (s === sl) { has = true; named.push(store.foodKey(it.name)); }
+      if (s === sl) has = true;
     }));
     if (loose || meals.some((m) => m.ai && m.ai.slots && !any)) return null;
+    /* 貼った推計がある枠は、AIがその食事ぜんぶを推したもの：言葉と品目の名前が違っても（表記ゆれ）入っている扱い。 */
+    if (has) return () => true;
     const mem = store.foodMemory();
-    return (w) => {
-      const key = store.foodKey(w);
-      if (!key) return true;
-      return (has && named.some((k) => k && (k.includes(key) || key.includes(k)))) || mem.has(key);
-    };
+    return (w) => { const key = store.foodKey(w); return !key || mem.has(key); };
   }
 
   /**

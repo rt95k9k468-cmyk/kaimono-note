@@ -252,6 +252,16 @@ const { open, checker } = require("./lib");
     return KN.diet.slotTotals(t).breakfast;
   });
   c.check("その日にAIの推計を貼れば、そちらに替わる（貼った納豆は100、数の無いご飯だけ覚えた250）", pasted === 350, String(pasted));
+  await page.evaluate(() => {
+    const S = KN.store, t = KN.util.todayKey();
+    S.setSlotMemo(t, "lunch", "カントリーマーム2枚");
+    S.setDayMemo(t, "", [{ name: "カントリーマアム", slot: "lunch", kcal: 96, p: 1, f: 4, c: 14, from: "ai", estimated: true }], { kcal: 96 });
+    KN.screens.diet.render();
+    return null;
+  });
+  await page.waitForTimeout(300);
+  const uncL = await page.evaluate(() => document.querySelectorAll('#screen-diet .diet-slot-view[data-slot="lunch"] .is-uncounted').length);
+  c.check("貼った推計がある枠は、名前が違っても薄くしない", uncL === 0, String(uncL));
 
   /* 一部の品だけ推計済みの枠（夕食に親子丼の数があり、お菓子は数なし）：覚えたお菓子の数も枠の合計に入る */
   const part = await page.evaluate(() => {
