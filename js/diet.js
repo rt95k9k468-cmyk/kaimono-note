@@ -384,6 +384,27 @@
     return out;
   }
 
+  /* 枠のメモの言葉が、その枠の kcal に入っているか（貼った品目に当たる・覚えた数がある）。
+     区分の分からない数がある日は言えないので null。 */
+  function countedWord(day, sl) {
+    const meals = store.mealsOfDay(day);
+    const named = [];
+    let has = false, any = false, loose = false;
+    meals.forEach((m) => m.items.forEach((it) => {
+      const s = MEAL_SLOTS.includes(it.slot) ? it.slot : (MEAL_SLOTS.includes(m.slot) ? m.slot : null);
+      if (!s) { loose = true; return; }
+      any = true;
+      if (s === sl) { has = true; named.push(store.foodKey(it.name)); }
+    }));
+    if (loose || meals.some((m) => m.ai && m.ai.slots && !any)) return null;
+    const mem = store.foodMemory();
+    return (w) => {
+      const key = store.foodKey(w);
+      if (!key) return true;
+      return (has && named.some((k) => k && (k.includes(key) || key.includes(k)))) || mem.has(key);
+    };
+  }
+
   /**
    * 一本の帯にするための組み立て。
    *
@@ -1683,7 +1704,7 @@
     burnedOf,
     daysBetween, weightPoints, movingAverage, trendLine, slopePerWeek, WEAR, wearKg, bodyKg,
     weightSummary, neededPace, outlook,
-    dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, energySplit, countedIntake,
+    dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, countedWord, energySplit, countedIntake,
     analyze, coverage,
     EXPORT_COLS, exportRows, exportCsv, exportText,
     AI_DETAIL, AI_ASKS, aiRows, aiText,
