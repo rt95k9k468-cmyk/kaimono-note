@@ -65,10 +65,11 @@
   ];
 
   const byId = (id) => KINDS.find((k) => k.id === id) || KINDS[KINDS.length - 1];
-  /* ビールの糖質オフ・ゼロ系と度数4%は 30kcal/100ml（ふつうは kind の目安）。 */
+  /* ビールの糖質オフ・ゼロ系は 30kcal/100ml、度数4%は 26kcal/100ml（ふつうは kind の目安）。 */
   const kcal100Of = (kind, text, abv) =>
-    kind.id === "beer" && (abv === 4 || /糖質\s*(オフ|ゼロ|0|ｾﾞﾛ|off)/i.test(String(text || "").normalize("NFKC")))
-      ? 30 : kind.kcal100;
+    kind.id !== "beer" ? kind.kcal100
+      : /糖質\s*(オフ|ゼロ|0|ｾﾞﾛ|off)/i.test(String(text || "").normalize("NFKC")) ? 30
+      : abv === 4 ? 26 : kind.kcal100;
 
   /* 「一杯」がどれくらいか。種類で違います——ビールの一杯と
      ウイスキーの一杯（シングル）を同じ量で数えるわけにはいきません。 */
