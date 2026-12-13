@@ -1,6 +1,6 @@
 /* =========================================================
    くらしノート — ことばカード（先哲）：data/cards/ から一枚を引く紙と、考えたいのノート
-   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・背景・身近な例・別の見方・問い。心理の束は例と問いなしで、用語の隣に年と提唱者 by）→「ノートで考える」でノート。ほかは「見送る」だけ。
+   仕様は docs/cards-spec.md。一枚ずつ、原文だけ大きく →「考えたい」で解説（読み・意味・背景・身近な例・別の見方・問い。心理の束は例と問いなしで、用語の隣に年と提唱者 by）→「ノートで考える」でノート。ほかは「見送る」（30日出にくく）と「次へ」（印なし）。
    数・連続・既読・共有・通知・演出は置かない（考える入口で、長く触らせない）。
    履歴は端末だけ（localStorage `kn-cards`。kaimono-note-v2 の外＝控え・同期に乗らない。消えても害はない）：
    s＝見送った時刻（30日で落とす。そのあいだは出にくい）、t＝考えたいにした時刻（もう引かない）、r＝最近出した id（新しい順）。
@@ -131,9 +131,9 @@
     keep(v.h);
     return v.cur;
   }
-  /** 見送る（解説を開く前でも後でも）：30日は出にくく。上限に達したら終わり（end）。 */
-  function skip(list, v) {
-    if (v.cur) { v.h.s[v.cur.id] = Date.now(); keep(v.h); }
+  /** 見送る（解説を開く前でも後でも）：30日は出にくく。次へ（mark なし）は印をつけず次の一枚だけ。どちらも上限に数え、達したら終わり（end）。 */
+  function skip(list, v, mark = true) {
+    if (v.cur && mark) { v.h.s[v.cur.id] = Date.now(); keep(v.h); }
     v.skips += 1;
     if (v.skips >= limit()) { v.cur = null; v.end = true; return null; }
     return next(list, v);
@@ -209,14 +209,16 @@
       if (!list.length) { KN.ui.toast("カードを読めませんでした"); return; }
       const v = visit();
       const box = node(html`<div class="kc">${cardHtml()}</div>`);
-      const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
+      const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn js-kc-next">次へ</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
       const paint = () => paintCard(sh.el, v);
-      foot.querySelector(".js-kc-skip").addEventListener("click", () => {
+      const onSkip = (mark) => () => {
         KN.motion.fire("select");
-        skip(list, v);
+        skip(list, v, mark);
         if (v.end) { sh.close(); KN.ui.toast("今はここまで"); return; }
         paint();
-      });
+      };
+      foot.querySelector(".js-kc-skip").addEventListener("click", onSkip(true));
+      foot.querySelector(".js-kc-next").addEventListener("click", onSkip(false));
       foot.querySelector(".js-kc-take").addEventListener("click", () => {
         if (!v.cur) return;
         KN.motion.fire("select");
@@ -272,16 +274,19 @@
         <p class="kc-end js-kc-end" hidden>今はここまで</p>
         <div class="kc-desk-acts">
           <button type="button" class="think-today-go js-kc-take">${U.icon("quote")}<span class="js-kc-take-t">考えたい</span></button>
+          <button type="button" class="think-today-other js-kc-next">次へ</button>
           <button type="button" class="think-today-other js-kc-skip">見送る</button>
         </div>
       </section>`);
     deskEl = el;
-    el.querySelector(".js-kc-skip").addEventListener("click", () => {
+    const onSkip = (mark) => () => {
       if (!deskV || !all) return;
       KN.motion.fire("select");
-      skip(forDesk(all), deskV);
+      skip(forDesk(all), deskV, mark);
       paintDesk(el);
-    });
+    };
+    el.querySelector(".js-kc-skip").addEventListener("click", onSkip(true));
+    el.querySelector(".js-kc-next").addEventListener("click", onSkip(false));
     el.querySelector(".js-kc-take").addEventListener("click", () => {
       if (!deskV || !deskV.cur) return;
       KN.motion.fire("select");
