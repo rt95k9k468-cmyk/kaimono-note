@@ -227,6 +227,9 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   const rowK = await page.evaluate(() => (document.querySelector('#screen-diet .diet-slot-view[data-slot="breakfast"] .diet-slot-kcal') || {}).textContent || "");
   c.check("枠の行に覚えた kcal が出る", rowK === "90", rowK);
+  const unc = await page.evaluate(() => ["breakfast", "dinner"].map((sl) =>
+    [...document.querySelectorAll(`#screen-diet .diet-slot-view[data-slot="${sl}"] .is-uncounted`)].map((e) => e.textContent).join(",")));
+  c.check("枠の kcal に入っていない言葉だけ薄く（機x・カレー）", unc[0] === "機x" && unc[1] === "カレー", JSON.stringify(unc));
   await page.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');
   await page.waitForTimeout(300);
   await page.keyboard.press("End");

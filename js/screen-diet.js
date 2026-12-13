@@ -2561,6 +2561,14 @@
     render();
   }
 
+  /* 枠の kcal に入っていない言葉は薄く（.is-uncounted）。数が出ている枠だけ——0 の枠は＋が出るので要らない。 */
+  function slotTextMarked(day, sl, text, kcal) {
+    const ok = kcal ? D.countedWord(day, sl.id) : null;
+    if (!ok) return text;
+    return U.raw(String(text).split(new RegExp(`(${store.FOOD_SEP.source})`)).map((w, i) => (i % 2 || ok(w))
+      ? U.escapeHtml(w) : `<span class="is-uncounted">${U.escapeHtml(w)}</span>`).join(""));
+  }
+
   /** 見るだけの一行。Daily Log と同じで、書いてあることをそのまま紙に
       置きます——タップすると、その枠がその場で書く欄になります
       （editSlotInline）。カルーセルの前日・翌日（peek）は押せません。 */
@@ -2572,7 +2580,7 @@
            ${tappable ? U.raw('role="button" tabindex="0"') : ""}
            aria-label="${sl.label}${text ? "に食べたもの" : "を書く"}">
         <span class="diet-slot-ico">${icon(sl.ico)}</span>
-        <span class="hl-slot-main"><b class="diet-slot-name">${sl.label}</b>${text ? html`<span class="diet-slot-text">${text}</span>` : ""}</span>
+        <span class="hl-slot-main"><b class="diet-slot-name">${sl.label}</b>${text ? html`<span class="diet-slot-text">${slotTextMarked(day, sl, text, kcal)}</span>` : ""}</span>
         ${kcal ? html`<span class="hl-slot-end"><b class="diet-slot-kcal mono-num">${kcal.toLocaleString()}</b><small>kcal</small></span>`
           : html`<span class="hl-slot-add" aria-hidden="true">${icon("plus")}</span>`}
       </div>
