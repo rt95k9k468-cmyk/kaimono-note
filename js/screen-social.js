@@ -528,7 +528,7 @@
     const x = L().add("playbooks", { key: prepKey(s), cardId: s.cardId || null, name: sayOf(s).text, steps });
     return () => L().remove("playbooks", x.id);
   }
-  /** 準備の段の中身：行（日・すること・担当・右に済ませる丸。字を押すと直す）と「＋足す」。 */
+  /** 準備の段の中身：行（日・すること・担当・右に済ませる丸。字を押すと直す）と「＋追加」。 */
   function prepList(s, date) {
     const wrap = node(html`<div class="sc-prep"><ul class="sc-steps"></ul></div>`), ul = wrap.firstChild;
     const paint = () => ul.replaceChildren(...prepSteps(s).map((x) => {
@@ -544,22 +544,23 @@
       return li;
     }));
     paint();
-    const add = node(html`<button type="button" class="chip js-add">${icon("plus")}足す</button>`);
+    const add = node(html`<button type="button" class="chip js-add">${icon("plus")}追加</button>`);
     add.addEventListener("click", () => prepSheet(s, null, paint));
     wrap.append(add);
     return wrap;
   }
-  /** 一行を直す・足す紙：すること・何日前（空＝日なし）・担当。直すときは「消す」（印だけ。元に戻す）。 */
+  /** 一行を直す・追加する紙：すること・何日前（空＝日なし）・担当。直すときは頭の ⋯ から消す（印だけ。元に戻す）。 */
   function prepSheet(s, x, done) {
     let owner = x ? x.owner || null : null;
     const body = node(html`<div class="sc-form">
       <label class="field"><input class="input js-text" placeholder="すること" aria-label="すること" enterkeyhint="done" autocomplete="off" value="${x ? x.text : ""}"></label>
-      <label class="field sc-prep-days"><input class="input js-days" type="number" inputmode="numeric" min="0" aria-label="何日前" value="${x && Number.isFinite(x.offsetDays) ? String(-x.offsetDays) : ""}"><span>日前</span></label>
+      <label class="field sc-prep-days"><input class="input js-days" type="text" inputmode="numeric" aria-label="何日前" value="${x && Number.isFinite(x.offsetDays) ? String(-x.offsetDays) : ""}"><span>日前</span></label>
       <div class="js-owner"></div></div>`);
-    const foot = node(html`<div class="btn-row">${x ? html`<button type="button" class="btn btn-soft js-del">消す</button>` : ""}<button type="button" class="btn btn-primary js-ok grow">${x ? "直す" : "入れる"}</button></div>`);
+    const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-primary js-ok grow">${x ? "保存" : "追加"}</button></div>`);
     const paintOwner = () => KN.ui.chipRow(body.querySelector(".js-owner"), OWNERS, { activeId: owner, onPick: (id) => { owner = owner === id ? null : id; KN.motion.fire("select"); paintOwner(); } });
     paintOwner();
-    const h = KN.ui.sheet({ title: x ? "準備を直す" : "準備を足す", content: body, footer: foot, guard: false, as: "dialog" });
+    const menu = x ? KN.ui.delMenu(() => prepWrite(s, (steps, idOf) => { const y = steps.find((z) => z.id === idOf(x.id)); if (y) y.deletedAt = new Date().toISOString(); }), { sheet: () => h, after: done }) : null;
+    const h = KN.ui.sheet({ title: x ? "準備を直す" : "準備を追加", content: body, footer: foot, guard: false, as: "dialog", menu });
     const text = body.querySelector(".js-text");
     const fin = (undo, say) => { h.close(); done(); KN.motion.fire("save"); KN.ui.toast(say, { action: { label: "元に戻す", onClick: () => { undo(); done(); } } }); };
     const ok = () => {
@@ -570,12 +571,10 @@
         const y = x && steps.find((z) => z.id === idOf(x.id));
         if (y) Object.assign(y, { text: t, offsetDays, owner });
         else steps.push({ id: KN.util.uid("st"), text: t, offsetDays, owner });
-      }), x ? "直しました" : "足しました");
+      }), x ? "保存しました" : "追加しました");
     };
     foot.querySelector(".js-ok").addEventListener("click", ok);
     text.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); ok(); } });
-    if (x) foot.querySelector(".js-del").addEventListener("click", () => fin(prepWrite(s, (steps, idOf) => {
-      const y = steps.find((z) => z.id === idOf(x.id)); if (y) y.deletedAt = new Date().toISOString(); }), "消しました"));
     if (!x) setTimeout(() => text.focus(), 0);
     return h;
   }

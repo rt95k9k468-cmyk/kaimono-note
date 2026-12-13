@@ -1395,7 +1395,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   t.check("予定の紙：頭に種類の色の地・60px の台・日の一行と題（22px）、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
     ss.head === "sc-ped,sc-plan-w" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg !== "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "22px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
     && ss.reacts.join() === "done,later,ほかに", JSON.stringify(ss));
-  /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。足す・消す（印だけ）。 */
+  /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。追加・頭の ⋯ で消す（印だけ）。 */
   const prepOf = () => page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-plan-part[aria-label='準備'] .sc-prep-row")].map((r) => [r.querySelector(".sc-row-when").textContent, r.querySelector(".sc-row-text").textContent.trim(), r.classList.contains("is-done")]),
     recs: KN.store.social.list("playbooks").filter((r) => !r.deletedAt).map((r) => ({ key: r.key, steps: r.steps.map((x) => [x.text, x.offsetDays, x.owner, Object.keys(x.done || {}).length, !!x.deletedAt]) })) }));
   const pq0 = await prepOf();
@@ -1418,14 +1418,16 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(400);
   const pq3 = await prepOf();
-  t.check("準備：足すと日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1]).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
+  t.check("準備：追加すると日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1]).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
     && pq3.recs[0].steps.some((x) => x[0] === "カードを書く" && x[1] === -3 && x[2] === "self"), JSON.stringify(pq3));
   await page.click('.sheet .sc-prep-row:has-text("カードを書く") .sc-prep-hit');
   await page.waitForTimeout(300);
-  await page.click(".sheet .js-del");
+  await page.click(".sheet .js-menu");
+  await page.waitForTimeout(200);
+  await page.click('.note-pop-item:has-text("消す")');
   await page.waitForTimeout(400);
   const pq4 = await prepOf();
-  t.check("準備：消すは印だけ（行は消え、記録には残る）", pq4.rows.length === 3 && pq4.recs[0].steps.length === 4 && pq4.recs[0].steps.some((x) => x[0] === "カードを書く" && x[4]), JSON.stringify(pq4));
+  t.check("準備：頭の ⋯ から消す・印だけ（行は消え、記録には残る）", pq4.rows.length === 3 && pq4.recs[0].steps.length === 4 && pq4.recs[0].steps.some((x) => x[0] === "カードを書く" && x[4]), JSON.stringify(pq4));
   await page.click(".sheet .sc-reacts .js-more");
   await page.waitForTimeout(200);
   t.check("「…」に今年はしない・来年から", (await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()).join())) === "今年はしない,来年からにする");
