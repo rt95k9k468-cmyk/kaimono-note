@@ -4,7 +4,7 @@
    - 物差しの用事を済ませると、物差しの頭は動かず、下の一覧が一件伸びる
    - 一覧で ✓ を外すと物差しへ帰る。送りは動かない
    - 帯で 週 → 今日 と戻っても紙の頭から
-   - 「前の日から」は時刻なしのカードの頭
+   - 「前の日から」は時間割の上の一枚（12月15日。下の日付なしの中では見落とした）
    - 「いま」より上の頁（構4a）は紙の頭。入ると帯の裏へ送る。済ませた用事・「いま」より後は頁に出さない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-done-rest.js */
@@ -55,7 +55,7 @@ const DAY = "2026-10-28";
       pad: scr.querySelector(".tk-page") ? parseFloat(getComputedStyle(scr.querySelector(".tk-page")).paddingBottom) : 0,
       pageText: (scr.querySelector(".tk-page") || {}).innerText || "",
       rows: scr.querySelectorAll(".tl-done-row").length,
-      prevFirst: !!(any && any.firstElementChild && any.firstElementChild.classList.contains("tl-prev-sec")),
+      prevFirst: !!scr.querySelector(".todo-day > .tl-prev-top .tl-prev-sec") && !(any && any.querySelector(".tl-prev-sec") && any.closest(".tk-side")),
       order: [...scr.querySelector(".day-slide").children]
         .map((x) => ["tk-page", "tl-done-sec", "todo-day", "tk-side"].find((k) => x.classList.contains(k)) || "?").join(">"),
     };
@@ -111,7 +111,7 @@ const DAY = "2026-10-28";
   await page.evaluate(() => KN.store.addTodo({ title: "書類を出す", due: "2026-10-27", minutes: 15 }));
   await enter();
   r = await read();
-  c.check("「前の日から」は時刻なしのカードの頭（時間割の下）", r.prevFirst && r.prev.top > r.list.bottom && r.top === 0, JSON.stringify(r));
+  c.check("「前の日から」は時間割の上の一枚", r.prevFirst && r.prev.bottom <= r.list.top && r.top === 0, JSON.stringify(r));
 
   /* ---- 「いま」より上の頁（構4a）：日記・事実がある今日は紙の頭に頁。入ると頁を帯の裏へ送り、物差しの頭が帯の下。
      済ませた用事は頁に引かず下の一覧のまま（見比べの B）。「いま」より後の行（枠だけの夕食 19 時）は出さない。 ---- */

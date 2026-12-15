@@ -6839,6 +6839,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-todo .tl-someday-head .cat-head-count { display: inline; font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--c-text-3); }
 .tl-any { overflow: clip; }
 .tl-any > .tl-prev-sec { margin: 0; }
+#screen-todo .tl-prev-top { margin: var(--sp-3) var(--sp-4) var(--sp-4); }
+.tl-prev-top > .tk-h { padding: 0 var(--sp-1) var(--sp-2); }
 #screen-todo .tl-any .tl-someday, #screen-todo .tl-any .tl-prev { padding: 0 var(--sp-4); border-radius: 0; background: none; box-shadow: none; }
 .tl-any > * + * { border-top: 1px solid var(--c-border); }
 #screen-todo .tl-any .tl-row.is-someday .item.tl-item { min-height: var(--row-h); padding: 8px 0; align-items: center; }

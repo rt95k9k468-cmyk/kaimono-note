@@ -2863,12 +2863,12 @@
     const side = node(html`<div class="tk-side"></div>`);
     /* 見開き（構6）：二列の幅では時刻なしを左の頁（時間割の下）へ、右の段は相手を選ぶ頁（年々・いまごろ・あした・ノート）。 */
     if (TWO_COL.matches) {
-      sec.append(somedaySection(open, day === todayKey()));
+      sec.append(somedaySection(open));
       side.classList.add("sb");
       side.append(facingPage(day, open));
       /* 右の縁に小口（その日の年。なぞると席1 のその日へ）。 */
       if (KN.seasonBook && KN.seasonBook.edgeOf) side.append(KN.seasonBook.edgeOf(day.slice(0, 4)));
-    } else side.append(somedaySection(open, day === todayKey()));
+    } else side.append(somedaySection(open));
     /* social の今日の札（js/social-daily.js）。右の段（電話では時刻なしの上）の頭に。 */
     const soc = day === todayKey() && KN.socialDaily ? KN.socialDaily.card() : null;
     if (soc) side.prepend(soc);
@@ -3569,6 +3569,9 @@
     const below = store.get().settings.todoRoadAt === "below";
     const road = roadOn() ? dayStrip(day, rows, done, open) : null;
     if (road && !below) sec.append(road);
+    /* 前の日から（今日だけ）は時間割の上に独立した一枚。下の「日付なし」の中では見落とした（12月15日、利用者）。 */
+    const prev = day === todayKey() ? prevCard(open) : null;
+    if (prev) sec.append(prev);
     if (!rows.length && !done.length) {
       /* 空の日も、全く無いときと同じ形（絵と題。一段ぶんの大きさ）。 */
       sec.append(node(html`
@@ -3665,16 +3668,15 @@
 
   /* 「これから」（3.0 の B1。前の「長期タスク」）。日の無い用事の欄で、下に「待つ n」「いつか n」を
      畳んで置く（docs/todo-items.md の「五つの状態」）。状態は due と shelf から読むだけ。 */
-  /** 時刻なし（docs/redesign.md 6節）：前の日から（今日だけ）・今週の印・これから を一枚のカードに。 */
-  function somedaySection(open, withPrev) {
+  /** 日付なし（docs/redesign.md 6節）：今週の印・これから を一枚のカードに。前の日からは時間割の上（prevCard）。 */
+  function somedaySection(open) {
     const all = open.filter((t) => !t.due && !t.done && !t.archived && !t.trace);
     const today = todayKey();
     // 今週の印（決めた日の無いもの）を上に。並びの持ち主は order のまま（下の byOrder）。
     const rows = all.filter((t) => !t.shelf);
     const waits = all.filter((t) => t.shelf === "wait");
     const somes = all.filter((t) => t.shelf === "someday");
-    const prev = withPrev ? prevSection(open) : null;
-    const n = rows.length + (prev ? prev.__n : 0);
+    const n = rows.length;
     const sec = node(html`
       <section class="todo-group tl-someday-sec" data-group="someday">
         <h2 class="todo-head tl-someday-head">
@@ -3689,7 +3691,6 @@
       </section>
     `);
     const card = node(html`<div class="card tl-any"></div>`);
-    if (prev) card.append(prev);
     /* 欄のどこを押しても、日の無い用事を足す紙を開く（行・畳みの頭・ほかの釦は除く）。
        スクロールや運ぶ指では開かない：10px より動いた指は押したことにしない
        （運んだ後の click は wireDrag の eatClick が先に食べる）。 */
@@ -3701,10 +3702,7 @@
       if (e.target.closest("li, .tl-shelf-head, a, input, textarea, select, button:not(.tl-someday-add)")) return;
       openSheet(null, null, { noDue: true, home: () => document.querySelector("#screen-todo .tl-someday-plus") });
     });
-    if (!all.length) {
-      if (prev) sec.append(card);
-      return sec;
-    }
+    if (!all.length) return sec;
     sec.append(card);
     /* 並びは**手で決めたもの**（order）です。期限は文字で見えているので、
        並び順まで期限に決めさせると、二つのやり方で同じことを言うことに
@@ -3776,6 +3774,17 @@
     sec.append(list);
     wireDrag(list, null);
     return sec;
+  }
+
+  /** 前の日からの一枚（見出し「前の日から」＋カード）。数は出さない・赤くしない。 */
+  function prevCard(open) {
+    const prev = prevSection(open);
+    if (!prev) return null;
+    const box = node(html`<section class="tl-prev-top" data-group="prev-top"><h2 class="tk-h">前の日から</h2></section>`);
+    const card = node(html`<div class="card tl-any"></div>`);
+    card.append(prev);
+    box.append(card);
+    return box;
   }
 
   /** 行き先の札の小窓。どれも その場で書いて「元に戻す」（`store.movePrev`）。今週は週の終わりの日には出さない。 */
