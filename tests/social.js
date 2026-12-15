@@ -355,7 +355,7 @@ const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toIS
   await page.waitForTimeout(300);
   const f3 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-part .is-house .sc-row-main")].map((e) => e.textContent.replace(/\s+/g, "")));
   await page.fill("#screen-social .js-find", "");
-  t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.join("|") === "試験の実家1人",
+  t.check("さがす：別名で人（札に合った別名）、名前で家", f2.length === 1 && f2[0].startsWith("試験の母ばあば") && f3.length === 1 && f3[0].startsWith("試験の実家1人"),   // 行の右に次の予定の丸薬が付く日もある（houseRow）
     JSON.stringify({ f2, f3 }));
   await page.click("#screen-social .sc-row.is-house .sc-row-hit");
   await page.waitForTimeout(400);
