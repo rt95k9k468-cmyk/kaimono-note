@@ -21,6 +21,8 @@ const { open, checker } = require("./lib");
   let loseNext = false;          // 次の upload は置いたのに返事を落とす（iPhone で閉じた拍）
   let dropNext = false;          // 次の upload は置き場に届かない（閉じた拍に出る前に切れた）
   let metaFailNext = false;      // 次の get_metadata を一度だけ 500 に（断られたあとの確かめが通らない）
+  let hangNext = false;          // 次の最新の upload は返事を返さない（閉じた拍に始めた送りを iPhone が止めた）
+  let hung = 0;
   const dbxHash = (buf) => {     // Dropbox の content_hash
     const parts = [];
     for (let i = 0; i < buf.length; i += 4194304) parts.push(crypto.createHash("sha256").update(buf.subarray(i, i + 4194304)).digest());
@@ -54,6 +56,7 @@ const { open, checker } = require("./lib");
       if (expireNext) { expireNext = false; return json(route, 401, { error_summary: "expired_access_token/" }); }
       if (dropNext) { dropNext = false; return route.abort("failed"); }
       const arg = JSON.parse(h["dropbox-api-arg"]);
+      if (hangNext && arg.path === "/kurashi-latest.json") { hangNext = false; hung++; return; }   // 置かず、返事もしない
       if (arg.mode === "add" && files.has(arg.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) {
         return json(route, 409, { error_summary: "path/conflict/file/.." });
@@ -362,6 +365,29 @@ const { open, checker } = require("./lib");
   t.check("確かめが通らなかっただけでは降りず、次の回に送る",
     r13g === "failed" && r13h === "failed" && r13i === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 12")
       && (await page.evaluate(() => KN.dropbox.status().sender)) === true, `${r13g} ${r13h} ${r13i}`);
+
+  // 13e. 閉じた拍に始めた送りを iPhone が止めた（返事が来ない）→ 前に出たら CALL_WAIT（2分）を待たずに切って送り直す。
+  //      理由は困ったときの記録へ（12月16日・「Dropbox から返事が来ませんでした」で止まっていた）
+  const seen = (v) => page.evaluate((v) => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, v);
+  await page.evaluate(() => localStorage.removeItem("kaimono-note-errors"));
+  hangNext = true;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 13; }));
+  await seen("hidden");
+  for (let i = 0; i < 50 && !hung; i++) await page.waitForTimeout(100);
+  const back = Date.now();
+  await seen("visible");
+  const mark13 = () => (files.get("/kurashi-latest.json") || "").includes("\"dropboxTestMark\": 13");
+  while (!mark13() && Date.now() - back < 10000) await page.waitForTimeout(200);
+  t.check("隠れている間に始めて返事の来ない送りは、前に出たら待たずに切って送り直す",
+    hung === 1 && mark13() && (await page.evaluate(() => KN.dropbox.status().error)) === ""
+      && (await page.evaluate(() => KN.dropbox.status().sender)) === true, `${hung} ${mark13()} ${Date.now() - back}ms`);
+  const why = await page.evaluate(() => KN.errlog.list().filter((r) => r.kind === "dropbox").map((r) => r.msg));
+  t.check("送れなかった理由（どの送り・隠れて始めた・前に出て切った）は困ったときの記録に残る",
+    why.length === 1 && /返事が来ませんでした/.test(why[0]) && /kurashi-latest/.test(why[0]) && /前に出/.test(why[0]), why.join(" / "));
+  await page.evaluate(() => { delete document.visibilityState; });
 
   // 14. ほかの端末が役を取った（最新の版が変わった）→ 上書きせずに降りる
   files.set("/kurashi-latest.json", "{\"app\":\"kaimono-note\",\"other\":1}");

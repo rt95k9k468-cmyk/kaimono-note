@@ -222,6 +222,11 @@
     return cfg.access;
   }
 
+  /* 隠れている間に始めた問い合わせ。iPhone は閉じた拍の送りを止めたまま返事を返さず、前に出ても CALL_WAIT が
+     切れるまで次の送りがその後ろで待つ。前に出たら待たずに切る——送る回は失敗で終わり、sync の again で送り直す。 */
+  const asleep = new Set();
+  function wake() { asleep.forEach((c) => { c.shown = true; c.ctl.abort(); }); asleep.clear(); }
+
   /** 一度呼んで、鍵が古いと言われたら取り直してもう一度。`raw` は中身を読む呼び出し
       （download）：通れば res をそのまま返す（中身は呼ぶ側が text() で）。 */
   async function call(host, path, { arg, body, json, raw } = {}) {
@@ -239,6 +244,10 @@
          終わらず、あとの送る回が全部その後ろで待って、控えが黙って止まる。切れば失敗として覚え、次の回で送る。 */
       const ctl = typeof AbortController === "function" ? new AbortController() : null;
       const cut = ctl ? setTimeout(() => ctl.abort(), CALL_WAIT) : 0;
+      const slot = ctl && document.visibilityState === "hidden" ? { ctl, shown: false } : null;
+      if (slot) asleep.add(slot);
+      const done = () => { clearTimeout(cut); if (slot) asleep.delete(slot); };
+      const began = Date.now();
       let res;
       try {
         res = await fetch(host + path, {
@@ -246,15 +255,20 @@
           body: arg ? body : json ? JSON.stringify(json) : undefined,
         });
       } catch (err) {
-        clearTimeout(cut);
-        if (ctl && ctl.signal.aborted) throw new Error("Dropbox から返事が来ませんでした");
-        throw err;
+        done();
+        /* 困ったときの記録へ：どの送りか（決まった名前の頭だけ。取り込んだファイルの名前は出さない）と、待った長さ。 */
+        const to = String((arg && arg.path) || (json && json.path) || "").split("/")[1] || "";
+        const where = [`${path.split("/").pop()} ${to}`.trim(), slot && "隠れて始めた",
+          slot && slot.shown ? "前に出たので切った" : "", `${Math.round((Date.now() - began) / 1000)}秒`].filter(Boolean).join("・");
+        const out = ctl && ctl.signal.aborted ? new Error("Dropbox から返事が来ませんでした") : err;
+        try { out.where = where; } catch (_) { /* 書けない例外はそのまま */ }
+        throw out;
       }
-      if (res.status === 401 && tries === 0) { clearTimeout(cut); continue; }
-      if (raw && res.ok) return { res, body: null };   // 中身を読み終えるまで切る時計は残す
+      if (res.status === 401 && tries === 0) { done(); continue; }
+      if (raw && res.ok) { if (slot) asleep.delete(slot); return { res, body: null }; }   // 中身を読み終えるまで切る時計は残す
       let out = null;
       try { out = await res.json(); } catch (err) { out = null; }
-      clearTimeout(cut);
+      done();
       return { res, body: out };
     }
     return { res: { ok: false, status: 401 }, body: null };
@@ -567,7 +581,13 @@
 
   function failed(err) {
     dirty = true;
-    cfg.error = String((err && err.message) || err);
+    const msg = String((err && err.message) || err);
+    /* 困ったときの記録にも（理由が変わったとき・切ったときだけ。同じ理由が続く日に50件の枠を埋めない）。 */
+    const where = (err && err.where) || "";
+    if (KN.errlog && (msg !== cfg.error || /切った/.test(where))) {
+      KN.errlog.note("dropbox", `Dropbox に送れず：${msg}${where ? `（${where}）` : ""}`, { file: "dropbox.js" });
+    }
+    cfg.error = msg;
     cfg.errorAt = new Date().toISOString();
     save();
     return "failed";
@@ -838,7 +858,7 @@
   store.subscribe(glanceSoon);
   document.addEventListener("visibilitychange", () => {
     if (!connected()) return;
-    if (document.visibilityState === "visible") { glance(true); inboxTake(); }
+    if (document.visibilityState === "visible") { wake(); glance(true); inboxTake(); }
     /* 隠れるときは書き換えの残りだけ（途中で切られることがある）。前に出て
        きたときは、ほかで変わっていないかも含めて見る。 */
     if (document.visibilityState === "hidden") { if (dirty) sync(); }
