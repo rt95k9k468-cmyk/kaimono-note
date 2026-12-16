@@ -127,10 +127,14 @@ const PX_MIN = 1.2;
     const chip = document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"] .tl-subs-chip`);
     chip.focus(); chip.click();
     const sl = document.getElementById("screens").scrollLeft;
-    await new Promise((r) => setTimeout(r, 900));
-    return { sl, open: !!document.querySelector(".note-pop.is-subs.is-open") };
+    /* 開くまで待つ（混んだ機械では 900ms の決め打ちで開ききらず落ちていた。総点検 3b）。開いたら、戻る送りで閉じないかを一拍見る。 */
+    const isOpen = () => !!document.querySelector(".note-pop.is-subs.is-open");
+    for (let t0 = performance.now(); !isOpen() && performance.now() - t0 < 3000;) await new Promise((r) => setTimeout(r, 50));
+    const opened = isOpen();
+    await new Promise((r) => setTimeout(r, 600));
+    return { sl, opened, open: isOpen(), slAfter: document.getElementById("screens").scrollLeft };
   }, ids.prep);
-  c.check("滑りこむ途中で札を押しても、画面の器は横へ送られず、手順の小窓は残る", race.sl === 0 && race.open, JSON.stringify(race));
+  c.check("滑りこむ途中で札を押しても、画面の器は横へ送られず、手順の小窓は残る", race.sl === 0 && race.slAfter === 0 && race.opened && race.open, JSON.stringify(race));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".note-pop.is-subs"), null, { timeout: 5000 });
   r = await read();
