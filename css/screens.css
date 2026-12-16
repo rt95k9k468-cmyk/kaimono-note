@@ -2751,6 +2751,9 @@ a.btn { text-decoration: none; }
 .when-btn.is-empty { color: var(--c-text-3); }
 .when-btn:active { scale: var(--press-wide); }
 .note-wheels.is-time { grid-template-columns: 1fr 1fr; }
+/* 日・時・分（popStamp）。日の列は「12/14(月)」が一行に収まる幅。 */
+.note-wheels.is-stamp { grid-template-columns: 1.7fr 1fr 1fr; }
+.note-wheels.is-stamp .note-wheel-row { white-space: nowrap; }
 .when-none { margin-top: var(--sp-2); }
 /* ドラムの小窓の下：［なし］［OK］を同じ幅で一列に。 */
 .when-foot { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }

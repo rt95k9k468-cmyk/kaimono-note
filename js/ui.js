@@ -2089,6 +2089,59 @@
     return p;
   }
 
+  /** 今日・昨日・12/14(月)（年は書かない——車輪の幅に収める）。 */
+  function dayWord(key) {
+    const U = KN.util;
+    const n = U.daysUntil(key);
+    if (n === 0 || n === -1) return U.formatDay(key);
+    const d = U.dayDate(key);
+    return `${d.getMonth() + 1}/${d.getDate()}(${"日月火水木金土"[d.getDay()]})`;
+  }
+  /** 一言に添える日時（今日 18:30・昨日 9:05・12/14(月) 21:00）。 */
+  function stampText(when) {
+    const d = new Date(when);
+    if (isNaN(d.getTime())) return "";
+    return `${dayWord(KN.util.dayKey(d))} ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  /** 日と時刻をいっしょに回す小窓（日・時・分の三列）。済んだことの日時を直す口——買った日時ほか。
+      日は今日から `days` 日前まで（先の日は出さない）。値は Date か ISO、onPick は Date。決めるのは閉じたとき。 */
+  function popStamp(anchor, { value, label = "日時", days = 60, cls = "", onPick } = {}) {
+    const U = KN.util;
+    const v0 = value ? new Date(value) : new Date();
+    const base = isNaN(v0.getTime()) ? new Date() : v0;
+    const today = U.todayKey();
+    const back = Math.max(0, -(U.daysUntil(U.dayKey(base)) || 0));
+    const span = Math.max(days, back);
+    const at = { n: -back, h: base.getHours(), m: base.getMinutes() };
+    const stamp = (key, h, m) => `${key} ${h}:${m}`;
+    const box = node(html`<div class="note-wheels is-stamp" role="group" aria-label="${label}"></div>`);
+    const dc = wheelCol((v) => dayWord(U.shiftDay(today, v)), "日", (v) => { at.n = v; });
+    const hc = wheelCol((v) => `${v}時`, "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => `${String(v).padStart(2, "0")}分`, "分", (v) => { at.m = v; });
+    dc.fill(Array.from({ length: span + 1 }, (_, i) => i - span));
+    hc.fill(Array.from({ length: 24 }, (_, i) => i));
+    mc.fill(Array.from({ length: 60 }, (_, i) => i));
+    box.append(dc.el, hc.el, mc.el);
+    const p = popOver(anchor, {
+      side: "left", label, cls: `is-pick is-wheel ${cls}`,
+      onClose: () => {
+        dc.settle(); hc.settle(); mc.settle();
+        const key = U.shiftDay(today, at.n);
+        if (stamp(key, at.h, at.m) === stamp(U.dayKey(base), base.getHours(), base.getMinutes())) return;
+        const d = U.dayDate(key);
+        d.setHours(at.h, at.m, 0, 0);
+        if (onPick) onPick(d);
+      },
+    });
+    p.el.append(box, okFoot(p));
+    p.place();
+    dc.go(at.n);
+    hc.go(at.h);
+    mc.go(at.m);
+    return p;
+  }
+
   /* ---------------- 日付と時刻の欄 ----------------
 
      端末の日付欄・時刻欄は使わない（iPhone で `showPicker()` に応えず、手で開くと画面が上へずれる）。
@@ -3031,7 +3084,7 @@
   function setPageHost(host) { pageHost = host; }
 
   KN.ui = {
-    sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     swipeActions, wireSearch, focusNow,
     burst, flipRows, sendToDay, parkSearch, revealSearch,

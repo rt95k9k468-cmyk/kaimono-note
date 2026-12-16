@@ -981,6 +981,23 @@
       f.memo.remove();
     }
 
+    /* 買った行から開いたときだけ：買った日時（今日買ったとは限らない）。押すと日・時・分の車輪。 */
+    if (item && item.checked && item.checkedAt) {
+      const row = node(html`
+        <button type="button" class="d-row js-row-bought">
+          <span class="d-ico">${icon("clock")}</span>
+          <span class="d-label">買った</span>
+          <span class="d-value js-bought-v"></span>
+          <span class="d-go">${icon("chevron")}</span>
+        </button>
+      `);
+      const val = row.querySelector(".js-bought-v");
+      const paintBought = () => { const it = itemOf(); val.textContent = it && it.checkedAt ? KN.ui.stampText(it.checkedAt) : ""; };
+      paintBought();
+      row.addEventListener("click", () => editBoughtAt(itemId, val, () => { paintBought(); rerenderPrices(); }));
+      f.more.append(row);
+    }
+
     const size = node(html`<div class="pd-size"></div>`);
     size.append(sizeField(productId, rerenderPrices));
     f.more.append(size);
@@ -1036,5 +1053,21 @@
     return handle;
   }
 
-  KN.productSheet = { open, openIconPicker, frame, bars };
+  /** 買った日時を直す（買った知らせの［日時］・買った行の紙の「買った」）。値段の日も一緒に（store.setBoughtAt）。 */
+  function editBoughtAt(itemId, anchor, after) {
+    const it = store.get().items.find((i) => i.id === itemId);
+    if (!it || !it.checked || !it.checkedAt) return;
+    const name = (store.getProduct(it.productId) || {}).name || "";
+    KN.ui.popStamp(anchor, { value: it.checkedAt, label: "買った日時", onPick: (d) => {
+      const undo = store.setBoughtAt(itemId, d);
+      if (!undo) return;
+      haptic();
+      if (after) after();
+      KN.ui.toast(`「${name}」 ${KN.ui.stampText(d)}`, {
+        action: { label: "元に戻す", onClick: () => { undo(); if (after) after(); } },
+      });
+    } });
+  }
+
+  KN.productSheet = { open, openIconPicker, frame, bars, editBoughtAt };
 })();

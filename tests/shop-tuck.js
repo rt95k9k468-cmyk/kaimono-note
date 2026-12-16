@@ -4,6 +4,7 @@
    - 束が閉じているとき：行が束の頭へ縮んで入り、数が一つ増える
    - 動きを減らす設定：その場で組み直す（買った印は付く）
    - S2（11月12日）：店で絞っているあいだ、丸を押した行に値段の欄が一拍だけ。打てば その店・今日の値段
+   - 買った日時（12月16日）：知らせの［日時］で日・時・分。値段の日も一緒に動き、元に戻すで戻る。紙にも「買った」
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shop-tuck.js */
 const { open, checker, toShop } = require("./lib.js");
 
@@ -128,6 +129,31 @@ const { open, checker, toShop } = require("./lib.js");
   }, [e, shopId]);
   t.check("S2：確定でその店・今日の値段になり、買った印も付く", await checked(e) && JSON.stringify(await prices(e)) === "[298]" && day,
     JSON.stringify(await prices(e)));
+  /* 今日買ったとは限らない（12月16日）：買った知らせの［日時］→ 日・時・分の車輪で昨日へ。値段の日も一緒に。 */
+  const days = (i) => page.evaluate(([i, st]) => {
+    const it = KN.store.get().items.find((x) => x.id === i);
+    const pr = KN.store.getProduct(it.productId).prices.find((p) => p.storeId === st);
+    const k = (v) => KN.util.dayKey(new Date(v));
+    return { item: k(it.checkedAt), price: pr ? k(pr.date) : "", today: KN.util.todayKey(), yest: KN.util.shiftDay(KN.util.todayKey(), -1) };
+  }, [i, shopId]);
+  await page.locator(".toast .toast-action", { hasText: "日時" }).click();
+  await page.waitForSelector(".note-wheels.is-stamp", { timeout: 2000 });
+  await page.locator(".note-wheels.is-stamp .note-wheel").first().locator(".note-wheel-row", { hasText: "昨日" }).click();
+  await page.waitForTimeout(700);
+  await page.click(".note-pop .when-ok");
+  await page.waitForTimeout(600);
+  const moved = await days(e);
+  t.check("日時：買った日を昨日へ・その拍に打った値段の日も昨日へ", moved.item === moved.yest && moved.price === moved.yest, JSON.stringify(moved));
+  await page.locator(".toast .toast-action", { hasText: "元に戻す" }).click();
+  await page.waitForTimeout(400);
+  const back = await days(e);
+  t.check("日時：元に戻すで今日へ戻る", back.item === back.today && back.price === back.today, JSON.stringify(back));
+  await page.click(`#screen-list .item-wrap[data-flip="${e}"] .item-body`);
+  await page.waitForTimeout(700);
+  const row = await page.evaluate(() => { const r = document.querySelector(".sheet .js-row-bought .js-bought-v"); return r ? r.textContent : null; });
+  t.check("日時：買った行の紙に「買った」の欄（あとからも直せる）", /^今日 \d+:\d\d$/.test(row || ""), String(row));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
   /* 点検（11月26日）：下の方の行の欄は、鍵盤の上へ送られる（直す前は欄ごと鍵盤の下に隠れて打っていた）。 */
   await page.evaluate(() => ["品L1", "品L2", "品L3", "品L4", "品L5", "品L6", "品L7", "品L8", "品L9", "品L10"]
     .forEach((n) => KN.store.addItem(KN.store.addProduct({ name: n }).id)));
