@@ -153,10 +153,12 @@ const { open, checker, pen, toShop } = require("./lib");
 
   /* やることの今日：道が時間割の左。 */
   // R3：左に帯と時間割、右に時刻なしと今週（docs/redesign.md 6節）。
+  /* 左の頭は、時間割に「いま」の札が立たない時刻だけ「いま」より上の頁（.tk-page）——右の列はその頁の高さから（C5）。 */
   const road = await box("#screen-todo .tk-day > .todo-day"), tl = await box("#screen-todo .tk-day > .tk-side");
+  const lead = (await box("#screen-todo .tk-day > .tk-page")) || road;
   const face = await page.evaluate(() => document.getElementById("screen-todo").dataset.face);
-  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40,
-    JSON.stringify({ face, road, tl }));
+  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(lead.t - tl.t) < 40,
+    JSON.stringify({ face, lead, road, tl }));
   /* C5（総点検）：「いま」より上の頁（.tk-page）があっても、右の列はその頁と同じ高さから（一行ぶん下がらない）。
      頁の中身は日記の有る無しで変わるので、背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
   const sideTop = async (w, h) => {
