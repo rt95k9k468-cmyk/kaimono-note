@@ -62,7 +62,7 @@ async function seed() {
   });
   for (let i = 20; i >= 0; i--) {
     S.addWeight({ day: day(i), time: "07:00", kg: 64 + Math.sin(i) * 0.6 - i * 0.03 });
-    if (i % 3 === 0) S.addDrink({ day: day(i), time: "20:00", kind: "beer", ml: 350, abv: 5 });
+    if (i % 3 === 0) S.addDrink({ day: day(i), time: "20:00", kind: "beer", ml: 350, volumeMl: 350, abv: 5 });   // 量は volumeMl（無いと cleanDrink が捨てる）
   }
   S.setGoal({ targetKg: 62 });
   /* からだの7日ぶん（歩数・消費・睡眠）と今日の食事（health の札・棒・食事のカード）。 */

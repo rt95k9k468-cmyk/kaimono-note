@@ -245,7 +245,7 @@ iPhone の 120Hz と指の感じは実機でしか見えない——段ごとに
 
 ## 9. 撮り方・完了の条件
 
-- いま：`node tools/shots.js --screens archive,notes,todo,list,diet,settings --clock 10:30`。
+- いま：`node tools/shots.js --screens archive,notes,todo,list,diet,social,settings --clock 10:30`。
 - 明朝を撮るには字が要る（tools/README「撮る前に」）。
 - **完了**：五つの席・設定・主な紙と小窓を 393×852・820×1180・1440×900・暗い面で いま／あと を並べて残す。全部の試験が緑。
   iPhone の実機で確かめること（safe-area・キーボード・震え・送りのなめらかさ・写真の上の字）は `docs/iphone-check.md` に足し、利用者の手で。
