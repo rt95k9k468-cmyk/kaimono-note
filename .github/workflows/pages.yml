@@ -82,7 +82,11 @@ jobs:
 
       # 見本（偽の記録の試作）は手元で開くだけ。サイトには載せない（docs/dev.md「配信の守り」）。
       - name: Leave the prototypes out of the site
-        run: rm -f tools/notes-proto*.html tools/todo-proto.html shots/vision/mock.html
+        run: rm -f tools/notes-proto*.html tools/todo-proto.html
+
+      # 調べもの（撮った絵・決めごと・絵の調べ）はアプリが読まない。サイトには載せない（リポジトリには残す）。
+      - name: Leave the research out of the site
+        run: rm -rf shots docs ICON-*.md icon-*.json
 
       # Since v4 dotfiles (.nojekyll, .claude/) stay out; an Actions deploy runs no Jekyll.
       - name: Upload artifact
