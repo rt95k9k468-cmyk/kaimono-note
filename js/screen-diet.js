@@ -1576,13 +1576,14 @@
       };
       if (timeTouched && timeIn.value) patch.time = timeIn.value;
       if (editing) Object.assign(patch, { after, afterTime }, waitPatch(editing, outcome, tried, waitOff));
-      if (editing) store.updateUrge(editing.id, patch);
-      else store.addUrge(patch);
+      let id = null, undo = null;
+      if (editing) { undo = store.keepRecord("diet.urges", editing.id); store.updateUrge(editing.id, patch); id = editing.id; }
+      else { const rec = store.addUrge(patch); id = rec && rec.id; undo = rec && store.unrecord("diet.urges", rec.id); }
       h.close();
       render();
       KN.motion.fire("save");
       if (opts && opts.then) { opts.then(); return; }
-      KN.ui.toast(editing ? "書きました" : "記録しました");
+      said(editing ? "書きました" : "記録しました", { recs: id ? [{ path: "diet.urges", id }] : [], undo, name: "飲みたくなった" });
     }
     foot.addEventListener("click", () => save());
   }
@@ -1670,9 +1671,10 @@
     const h = KN.ui.sheet({ title: "あとで記入", hero, content: body, footer: foot, guard: true });
     const save = (then) => {
       const tried = u.tried.slice();
+      const undo = store.keepRecord("diet.urges", u.id);
       store.updateUrge(u.id, { after, afterTime, ...waitPatch(u, outcome, tried, false) });
       h.close(); render(); KN.motion.fire("save");
-      if (then) then(); else KN.ui.toast("書きました");
+      if (then) then(); else said("書きました", { undo });
     };
     const res = urgeResultFields(body, { after, afterTime, outcome,
       onAfter: (v) => { after = v; }, onAfterTime: (v) => { afterTime = v; },
@@ -2240,17 +2242,26 @@
       /* raw は直す紙が読み直す文。一行に何種類もあれば、それぞれ自分のぶん（一行まるごとを持つと、
          片方を直す紙が全部を読んで、保存で足し直す）。札から入れたものも自分の raw。 */
       const rawOf = (it) => (typed.includes(it) && typed.length === 1 ? extra.raw : it.raw);
+      const recs = [], backs = [];
+      const add = (it) => {
+        const r = store.addDrink({ ...it, ...extra, raw: rawOf(it) });
+        if (r) { recs.push({ path: "diet.drinks", id: r.id }); backs.push(store.unrecord("diet.drinks", r.id)); }
+      };
       if (editing) {
         // 直すときは一つぶん。二つに増えたなら、残りは足します。
+        backs.push(store.keepRecord("diet.drinks", editing.id));
         store.updateDrink(editing.id, { ...items[0], ...extra, raw: rawOf(items[0]) });
-        items.slice(1).forEach((it) => store.addDrink({ ...it, ...extra, raw: rawOf(it) }));
+        recs.push({ path: "diet.drinks", id: editing.id });
+        items.slice(1).forEach(add);
       } else {
-        items.forEach((it) => store.addDrink({ ...it, ...extra, raw: rawOf(it) }));
+        items.forEach(add);
       }
       h.close();
       render();
       const t = DR.totals(items);
-      KN.ui.toast(`お酒：${items.map((i) => DR.describeItem(i)).join("・")}（純アルコール ${t.estimated ? "約" : ""}${t.alcoholG}g）`);
+      said(`お酒：${items.map((i) => DR.describeItem(i)).join("・")}（純アルコール ${t.estimated ? "約" : ""}${t.alcoholG}g）`, {
+        recs, name: "お酒", undo: () => backs.slice().reverse().forEach((f) => f()),
+      });
       KN.motion.fire("save");
     });
   }
@@ -2443,6 +2454,30 @@
     paint();
   }
 
+  /** 記録した知らせ（やることの済ませたと同じ形）：［時刻］で時刻を直し、［元に戻す］で入れる前へ。
+      recs … 一度に入れた・直した記録 [{ path, id }]（お酒は一行に何杯も）。undo … 入れる前へ戻す手。
+      name … 時刻を直したあとの一言の頭。after … 戻した・直したあとに描き直す相手（render のほか）。 */
+  function said(msg, { recs = [], undo, name, after }) {
+    const repaint = () => { render(); if (after) after(); };
+    const recOf = (r) => { const [a, b] = r.path.split("."); return ((store.get()[a] || {})[b] || []).find((x) => x.id === r.id); };
+    const first = recs.length ? recOf(recs[0]) : null;
+    const clock = (v) => `${Number(v.slice(0, 2))}:${v.slice(3, 5)}`;
+    const acts = [];
+    /* 時刻の無い一件（お酒の時刻を空けた）も、いまから回して付けられる。 */
+    if (first) acts.push({ label: "時刻", onClick: (b) => KN.ui.popTime(b, {
+      value: first.time || "", label: "時刻", onPick: (v) => {
+        const backs = recs.map((r) => store.setRecordTime(r.path, r.id, v)).filter(Boolean);
+        if (!backs.length) return;
+        U.haptic();
+        repaint();
+        KN.ui.toast(`${name} ${clock(v)}`, {
+          action: { label: "元に戻す", onClick: () => { backs.reverse().forEach((f) => f()); repaint(); } },
+        });
+      } }) });
+    if (undo) acts.push({ label: "元に戻す", onClick: () => { undo(); repaint(); } });
+    KN.ui.toast(first && U.isTime(first.time) ? `${msg} ${clock(first.time)}` : msg, { actions: acts });
+  }
+
   function addWorkout(day, after) {
     const b = node(html`
       <div class="stack">
@@ -2467,17 +2502,23 @@
       if (!(min > 0)) { KN.ui.toast("時間を入れてください"); return; }
       const kcal = numIn(".js-k");
       const time = b.querySelector(".js-t2").value || null;
+      const ext = `manual:${day}:${time || "?"}:${min}`;
+      const byExt = () => (store.get().diet.health || []).find((x) => x.externalId === ext);
+      const had = byExt();
+      const back = had ? store.keepRecord("diet.health", had.id) : null;
       store.putHealth({
         type: "workout", day, time, value: min, unit: "分",
         label: b.querySelector(".js-n").value.trim() || "ワークアウト",
         kcal: Number.isFinite(kcal) ? kcal : null,
         source: "manual",
-        externalId: `manual:${day}:${time || "?"}:${min}`,
+        externalId: ext,
       });
+      const rec = byExt();
       hh.close();
       after();
       render();
-      KN.ui.toast("記録しました");
+      said("記録しました", { recs: rec ? [{ path: "diet.health", id: rec.id }] : [], name: "ワークアウト", after,
+        undo: back || (rec ? store.unrecord("diet.health", rec.id) : null) });
     });
   }
 
@@ -3766,12 +3807,13 @@
         // 戻されないよう、出どころを書き換えます。
         source: "manual",
       };
-      if (w) store.updateWeight(w.id, patch);
-      else store.addWeight(patch);
+      let id = null, undo = null;
+      if (w) { undo = store.keepRecord("diet.weights", w.id); store.updateWeight(w.id, patch); id = w.id; }
+      else { const rec = store.addWeight(patch); id = rec && rec.id; undo = rec && store.unrecord("diet.weights", rec.id); }
       KN.motion.fire("save");
       h.close();
       render();
-      KN.ui.toast(w ? "直しました" : "記録しました");
+      said(w ? "直しました" : "記録しました", { recs: id ? [{ path: "diet.weights", id }] : [], undo, name: "体重" });
     });
   }
 

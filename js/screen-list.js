@@ -926,14 +926,17 @@
       const wasChecked = item.checked;
       /* 店で絞っているあいだ（今日の紙）は、買った一拍に値段を訊く（S2・askPrice）。値段は買った印と同じ一回で書く。 */
       const at = !wasChecked && !store.replica() && shopAt && KN.head.shopDay() === KN.util.todayKey() ? shopAt : null;
+      /* 値段の日は買った時刻と同じ一つの値（store.setBoughtAt が二つを一緒に動かす目印）。 */
+      const now = KN.util.today();
+      const pid = KN.util.uid("pr");
       const commit = (price) => store.update((s) => {
         const rec = s.items.find((i) => i.id === item.id);
         if (rec) {
           rec.checked = !rec.checked;
-          rec.checkedAt = rec.checked ? KN.util.today() : null;
+          rec.checkedAt = rec.checked ? now : null;
         }
         const p = price != null && s.products.find((x) => x.id === product.id);
-        if (p) p.prices.push({ id: KN.util.uid("pr"), storeId: at, price, amount: null, date: KN.util.today() });
+        if (p) p.prices.push({ id: pid, storeId: at, price, amount: null, date: now });
       });
 
       // チェックを外すときは、いつもの軽いハプティックですぐ戻します
@@ -969,14 +972,18 @@
              視界から消えるので、戻す道が見えていないと、下まで探しに行く
              ことになります。やること側と同じ約束です。 */
           const name = (store.getProduct(item.productId) || {}).name || "";
+          /* 今日買ったとは限らない——［日時］で買った日と時刻を直す（やることの［時刻］と同じ形）。
+             元に戻すは、その拍に打った値段も一緒に。 */
           KN.ui.toast((name ? `「${name}」を買いました` : "買いました") + (price != null ? `　${yen(price)}` : ""), {
-            action: {
-              label: "元に戻す",
-              onClick: () => store.update((s) => {
+            actions: [
+              { label: "日時", onClick: (b) => KN.productSheet.editBoughtAt(item.id, b) },
+              { label: "元に戻す", onClick: () => store.update((s) => {
                 const rec = s.items.find((i) => i.id === item.id);
                 if (rec) { rec.checked = false; rec.checkedAt = null; }
-              }),
-            },
+                const p = price != null && s.products.find((x) => x.id === product.id);
+                if (p) p.prices = p.prices.filter((x) => x.id !== pid);
+              }) },
+            ],
           });
         });
       };
