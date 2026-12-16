@@ -4860,6 +4860,34 @@
       host(s)[key] = next;
     });
   }
+  /** 入れたばかりの一件を外す手（記録した知らせの元に戻す）。消すのではないので delMenu を通さず、さっき消したものにも控えない。 */
+  function unrecord(path, id) {
+    return () => {
+      const [host, key] = PLACES[path] || [];
+      if (host && host(get())[key].some((x) => x.id === id)) update((s) => { host(s)[key] = host(s)[key].filter((x) => x.id !== id); });
+    };
+  }
+  /** 直す前の控え。返りは、その一件をそのまま前の姿へ戻す手（からだの記録の［時刻］・直したあとの元に戻す）。 */
+  function keepRecord(path, id) {
+    const [host, key] = PLACES[path] || [];
+    const cur = host && host(get())[key].find((x) => x.id === id);
+    if (!cur) return () => {};
+    const snap = JSON.parse(JSON.stringify(cur));
+    return () => update((s) => {
+      const list = host(s)[key];
+      const i = list.findIndex((x) => x.id === id);
+      if (i >= 0) list[i] = snap;
+    });
+  }
+  /** 記録の時刻（"HH:MM"）だけ直す。返りは元に戻す手（変わらなければ null）。 */
+  function setRecordTime(path, id, time) {
+    const [host, key] = PLACES[path] || [];
+    const cur = host && host(get())[key].find((x) => x.id === id);
+    if (!cur || !KN.util.isTime(time) || cur.time === time) return null;
+    const undo = keepRecord(path, id);
+    update((s) => { const r = host(s)[key].find((x) => x.id === id); if (r) r.time = time; });
+    return undo;
+  }
 
   /* さっき消したもの（roadmap-seamless の N13 の X18 (c)）。本人が消した一件を、最後の5件・15分だけ
      **記録の外**（`kaimono-note-gone`。書き出し・自動の控え・Dropbox に乗せない）に控える。
@@ -5652,7 +5680,7 @@
     setGoal, markSynced, markSyncLocked,
     archiveType, ACCENTS,
     addEntry, removeEntry,
-    keepGone, goneList, putBackGone, markGone, takeGoneUp,
+    keepGone, goneList, putBackGone, markGone, takeGoneUp, unrecord, keepRecord, setRecordTime,
     actTitle, actName, actEntry, entryTodo,
     stateOf, reviewOn, reviewDue, reviewDays, reviewFrom, setShelf, keepShelf, planOn, pickWeek, pickSomeday, stopTodo, movePrev, applyRefit, applyFill, importUnfold, slipFacts,
     dayLog, memoOut, swapMemos, setDayLog, ensureDayLog, importDiary, daysOfMonth, exportMonth, exportRange, archiveAny, photoOf, setDayPhoto, isQuietDay, setQuietDay,

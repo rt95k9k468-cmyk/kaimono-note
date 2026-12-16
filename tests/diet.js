@@ -3,6 +3,7 @@
    時計は 2026年9月29日 21:00 に止める（あとで 9月30日 0:05 へ進める）。
    - ＋ →「体重」→ 紙「体重を記録」→ 打って「記録する」：その日の体重になり、頭の枠に出る
    - 読み直しても残る
+   - 記録した知らせの［時刻］で時刻を直し、元に戻すで戻る。新しい一件の元に戻すは、その一件を外す
    - 頭の数を押すと「体重を直す」：直すと一件のまま値が変わる（増えない）
    - 紙の ⋯ →「消す」（確かめずに消え、「元に戻す」が付く・U11）：記録が無くなり、頭は「—」
    - 日をまたぐ（時計を進めて、戻ってきた＝visibilitychange）：画面は新しい今日を向き、
@@ -91,6 +92,20 @@ const { open, checker } = require("./lib");
     && W[0].source === "manual", JSON.stringify(W));
   h = await heroKg();
   t.check("頭の枠に 60.4 と出る", h.kg === "60.4", JSON.stringify(h));
+  /* 記録した知らせは［時刻］［元に戻す］（やることの済ませたと同じ形・12月16日）。 */
+  const wTime = () => page.evaluate(() => KN.store.get().diet.weights.map((w) => w.time).join(","));
+  const said = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|"));
+  t.check("記録した知らせに 時刻 と 元に戻す（時刻つき）", /記録しました 21:00/.test(said) && /時刻/.test(said) && /元に戻す/.test(said), said);
+  await page.locator(".toast .toast-action", { hasText: "時刻" }).click();
+  await page.waitForSelector(".note-wheels.is-time", { timeout: 2000 });
+  await page.locator(".note-wheels.is-time .note-wheel").first().locator(".note-wheel-row", { hasText: /^7時$/ }).click();
+  await page.waitForTimeout(700);
+  await page.click(".note-pop .when-ok");
+  await page.waitForTimeout(500);
+  const t7 = await wTime();
+  await page.locator(".toast .toast-action", { hasText: "元に戻す" }).click();
+  await page.waitForTimeout(300);
+  t.check("［時刻］で 7:00 に直り、元に戻すで 21:00 へ", t7 === "07:00" && (await wTime()) === "21:00", `${t7} → ${await wTime()}`);
 
   await page.evaluate(() => KN.store.flush());
   await page.reload();
@@ -209,6 +224,15 @@ const { open, checker } = require("./lib");
   t.check("日をまたぐと、画面は新しい今日（9月30日）を向く", cross.today === "2026-09-30" && cross.day === "2026-09-30", JSON.stringify(cross));
   t.check("前の日の記録は前の日のまま（動かない）", cross.weights.length === 1 && cross.weights[0] === "2026-09-29", JSON.stringify(cross));
   t.check("新しい今日の頭に、前の日の体重を「今日」として出さない", !(h.label || "").startsWith("今日") || h.kg === "—", JSON.stringify(h));
+  /* 記録した知らせの［元に戻す］は、入れた一件を外す。 */
+  await plusPick("体重");
+  await page.locator(`${sheet} .js-kg`).fill("59.8");
+  await saveSheet();
+  const nW = () => page.evaluate(() => KN.store.get().diet.weights.length);
+  const added = await nW();
+  await page.locator(".toast .toast-action", { hasText: "元に戻す" }).click();
+  await page.waitForTimeout(300);
+  t.check("記録した知らせの元に戻すで、入れた一件が外れる", added === 2 && (await nW()) === 1, `${added} → ${await nW()}`);
   /* 帯の暦で前の日を押す（shared-day.js と同じ手） */
   await page.evaluate(() => document.querySelector('#head .cal-day[data-day="2026-09-29"]').click());
   await page.waitForFunction(() => KN.screens.diet.day() === "2026-09-29", null, { timeout: 3000 }).catch(() => {});
