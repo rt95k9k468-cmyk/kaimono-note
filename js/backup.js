@@ -170,9 +170,14 @@
     const last = list.length - 1;
     const full = fullest(list);
     const held = (s) => pinned(s) || s === full;
+    /* その日の一件目（背骨の種）は、細かいほうの間引きでは残す。容量の狭い端末では一時間おきが2日もたずに
+       落ち続け、背骨が育たず、戻れるのが数時間ぶんになっていた（12月16日・6件が約5時間ぶん）。 */
+    const seed = new Set();
+    const days = new Set();
+    list.forEach((s) => { const d = dayOf(s.at); if (!days.has(d)) { days.add(d); seed.add(s); } });
     let cut = -1;
     for (let i = 0; i < last && cut < 0; i++) {
-      if (!held(list[i]) && new Date(list[i].at).getTime() >= fineFrom) cut = i;
+      if (!held(list[i]) && !seed.has(list[i]) && new Date(list[i].at).getTime() >= fineFrom) cut = i;
     }
     for (let i = 0; i < last && cut < 0; i++) {
       if (!held(list[i])) cut = i;

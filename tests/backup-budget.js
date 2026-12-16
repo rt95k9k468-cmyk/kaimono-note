@@ -61,6 +61,31 @@ const { open, checker } = require("./lib");
   // 足した一つと同じ時間の一つは、段の決まりで譲る（容量ではない）ので r.n 件。
   t.check("ごっそり減った直後の小さな控えで、上限が縮まない", r.shrunk === r.mid && r.shrunkKept === r.n, `${r.shrunk} ${r.shrunkKept}`);
 
+  /* 頭打ちで6件しか入らない大きさ（1件950万字）で、8日のあいだ毎日8〜22時に一時間おきに取る——一件ずつ足して、
+     そのたびに間引く（端末と同じ道）。細かいほうから落としても、その日の一件目は背骨の種として残る：6件で4日前まで
+     戻れる（12月16日・端末の6件が約5時間ぶんだった。一時間おきが2日もたずに落ち続け、背骨が育たなかった）。 */
+  const grow = await page.evaluate(() => {
+    const B = KN.backup, H = 3600000, D = 86400000;
+    const real = Date.now, end = real();   // 12:30
+    const sizeOf = (h) => (h.size || 0) + 300;
+    let list = [];
+    try {
+      for (let d = 8; d >= 0; d--) {
+        for (let h = 8; h <= 22; h++) {
+          const at = end - d * D + (h - 12) * H;
+          if (at > end) continue;
+          Date.now = () => at;
+          const all = list.concat([{ at: new Date(at).toISOString(), reason: "自動", size: 9_500_000 }]);
+          list = B.prune(all, B.budgetIdb(all), sizeOf);
+        }
+      }
+    } finally { Date.now = real; }
+    return { n: list.length, back: Math.round((Date.parse(list[list.length - 1].at) - Date.parse(list[0].at)) / D * 10) / 10,
+      days: new Set(list.map((s) => KN.util.dayKey(new Date(s.at)))).size };
+  });
+  t.check("6件しか入らなくても、日に一つの背骨が育つ（4日前まで戻れる・一時間おきだけで埋まらない）",
+    grow.n === 6 && grow.back >= 4 && grow.days === 5, JSON.stringify(grow));
+
   /* 人が押して変える前の控えは、同じ一時間にあとの控え（離れる前）が取れても間引かない。数の多い受け箱は間引く。 */
   const pin = await page.evaluate(() => {
     const at = (m) => new Date(Date.now() - 120 * 60000 + m * 60000).toISOString();
