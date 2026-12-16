@@ -10,7 +10,7 @@
 |---|---|---|
 | localStorage `kaimono-note-v2`（**元**） | state まるごと。日記の本文は、利用者が「日記を記録から外す」を済ませるまではここにもある（済ませたあとは印の行だけ。下の「2b で入れたもの」）。`lsSeq`（書いた回数）が一緒に書かれる | `store.writeLive` |
 | localStorage `kaimono-note-snapshots` | 前の自動の控え。大きな保存場所へ写したあとは**書き足さない**（写せない日だけ使う） | `backup.js` |
-| IndexedDB `kaimono-note`（**大きな保存場所**） | `diary`（日記の本文の写し。一日一件、キーは日付）・`snaps`（控えの見出し）・`snapBodies`（控えの中身と、B3 からノート）・`meta`（移し替えの記録・番号・外した記録 `diaryOut`・**記録の写し `live`・開いた記録 `journal`**） | `diary-idb.js`・`backup.js`・`live-idb.js` |
+| IndexedDB `kaimono-note`（**大きな保存場所**） | `diary`（日記の本文の写し。一日一件、キーは日付）・`snaps`（控えの見出し）・`snapBodies`（控えの中身と、B3 からノート）・`snapParts`（控えの部品。下の「控えを部品で持つ」）・`meta`（移し替えの記録・番号・外した記録 `diaryOut`・**記録の写し `live`・開いた記録 `journal`**） | `diary-idb.js`・`backup.js`・`live-idb.js` |
 
 - ほかに別の入れ物が三つ：ノート `kaimono-note-notes`（docs/notes.md）・ノートの画像 `kaimono-note-images`
   （段5。版1の決め打ち。自動の控え・「バックアップを保存」には載せず、端末の外は Dropbox の `images/` と、ノートの zip（人が読む形）だけ。
@@ -39,7 +39,7 @@
 | idb `kaimono-note` の meta `live`・`journal` | 記録の写し・開いた記録 | 元から作り直す（`journal` は失う）。開けない・中身が切れた日は元のまま | break 2、restore-drill 3 |
 | 同 `diary` | 日記の本文の写し（外したあとは**本物**） | 外す前は元から。外したあとは自動の控え・Dropbox・書き出し | diary-idb、diary-out |
 | 同 `todoPast` | 過去のやること（外したあとは本物） | 外す前は元から。外したあとは Dropbox の控え | todo-past、todo-out |
-| 同 `snaps`・`snapBodies` | 自動の控え（ノートつき） | 無い（端末の外が代わり）。いちばん新しくない控えへも戻せる | break 2、restore-drill 2 |
+| 同 `snaps`・`snapBodies`・`snapParts` | 自動の控え（ノートつき）。部品の形は最新と前日だけ丸ごとも | 無い（端末の外が代わり）。いちばん新しくない控えへも戻せる。部品が壊れた日は丸ごとの二つ | break 2・10、restore-drill 2・5 |
 | localStorage `kaimono-note-snapshots` | 大きな保存場所を使えない日の控え | 無い | （無し） |
 | idb `kaimono-note-notes` | ノート・前の版・同期の覚え | 自動の控え（設定の頭に一行）・Dropbox の `notes/`・書き出し | break 3、notes-restore、notes-sync |
 | idb `kaimono-note-images`・`-files` | ノートの画像・PDF・daily の今日の一枚（日の行の `photo`） | Dropbox の `images/`・`files/`（戻したあと `pullMissing`）。自動の控え・`exportJSON` には載らない。ノートの書き出し「1件ずつ（zip）」には入るが、**zip から戻す道は無い** | note-files |
@@ -614,6 +614,27 @@ WebKit は localStorage と IndexedDB を別のファイルに持つので、片
   作りで、別の版で開く者がいると `onversionchange` で日記の側の接続が閉じる。Service
   Worker がそこへ触る道を、はじめから作らない。
 - 版は 1 の決め打ち（棚を変えるときは `bell.js` と `sw.js` の両方の `onupgradeneeded` を）。
+
+## 控えを部品で持つ（案C。`js/snap-parts.js`）
+
+- 自動の控え一件は記録まるごと（端末で約950万字）で、6,000万字に6件しか入らなかった。**部品**＝日記の一日・ノート一件・
+  やること一件・からだの配列の一件・ほかの鍵まるごと。印（`種類+字数36進+"."+SHA-256`）で引き、棚 `snapParts` に一度だけ。
+  配列はかたまり（要素の印で切れ目を決める）の並び——一件足しても、ほかのかたまりは同じ印。
+- 見出しに印 `r`・`nr`（ノート）があれば部品の形。`w:1` は丸ごと（`snapBodies`）も持つ——**最新と、前の日のいちばん新しい
+  一つだけ**（部品の棚が壊れた日の退路）。ほかは取ったあとの `settleNow` が丸ごとを外す。**印の無い控え（前からある形）は
+  見出しも中身も作り替えない**（間引きで外れるまで。restore-drill 5）。
+- 取る：無い部品だけを、見出し・丸ごとと一つの取引で書く（ある・無いは取引の中で棚を見る。ほかの窓が間に外したかも）。
+  そのあと `settleNow` が一つの取引で、見出しを読み直し → 段と上限で間引き → 丸ごとを絞る → どこからも引かれない部品を外す。
+- 間引きの物差し（`costOf`）：部品の形は「丸ごとを持つならその字数」＋`add`（古いほうから見て初めて引く部品の字数。
+  字数は印から読むので中身は読まない）。前からある形は丸ごとの字数。上限（`budgetIdb`）はそのまま。
+- 戻す・読む（`KN.backup.text(at, { from, notes })`）：丸ごとがあればそれ、無ければ組み直す。部品が欠けたら `part-missing`、
+  印が合わなければ `part-bad`（その部品は棚から外す——次に取るとき同じ中身なら書き直される）。どちらも記録は変えず、
+  「復元前」も足さない（break 10）。組み直した字は `JSON.stringify(記録)` と一字違わず同じ（restore-drill 5）。
+- 罠：やることを一件足すと、**過去でないやること全部の `order` が振り直される**（`addTodo`）。その数だけ部品が変わる。
+  過去のやること（済んで30日）は変わらないので、本物の記録ではほとんどが一度だけで済む。
+- 罠：割れない端末（`crypto.subtle` が無い）・部品を書けなかった日は、前からの丸ごとの形で取る（`addIdb`）。
+- revert の保険：古い版は部品だけの控えを読めない（「中身が読めません」）・`size`（まるごとの字数）で量って多めに間引く。
+  最新と前日の丸ごと・端末の外の控えは読める。部品は新しい版に戻れば、次に取ったあと外れる。
 
 ## 試験の罠
 

@@ -74,6 +74,7 @@ const JS = [
   "js/reorder.js",
   "js/note-drag.js",
   "js/keypad.js",
+  "js/snap-parts.js",
   "js/backup.js",
   "js/dropbox.js",
   "js/notes-sync.js",

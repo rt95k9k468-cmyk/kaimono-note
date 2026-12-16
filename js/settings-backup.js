@@ -134,7 +134,8 @@
           if (sheetHandle) sheetHandle.close();
         } catch (err) {
           console.error(err);
-          KN.ui.toast("戻せませんでした");
+          /* 部品の形の控え（案C）で、部品が欠けた・印が合わない。記録は変えていない。 */
+          KN.ui.toast(err && /^part-/.test(err.code || "") ? "この控えは欠けていて戻せません" : "戻せませんでした");
         }
       });
       rows.append(row);

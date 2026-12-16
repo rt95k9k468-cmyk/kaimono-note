@@ -365,7 +365,9 @@ async function restoreFromDropbox(page, rowText) {
     S.loadSample();
     const pad = (n) => String(n).padStart(2, "0");
     for (let i = 1; i <= 40; i++) S.setDayLog(i <= 30 ? `2026-10-${pad(i)}` : `2026-11-${pad(i - 30)}`, { memo: `部品の日記${i}。` });
+    /* 端末の記録と同じく、大半は済んで30日たったやること（足すたびに番号が振り直されるのは、まだのものだけ）。 */
     for (let i = 0; i < 80; i++) S.addTodo({ title: `部品のやること${i}` });
+    S.update((s) => s.todos.forEach((x) => { if (/^部品のやること/.test(x.title)) { x.done = true; x.doneAt = "2026-09-01T03:00:00.000Z"; } }));
     const payload = JSON.stringify(S.get());
     const head = { at: "2026-12-15T00:00:00.000Z", reason: "自動", summary: S.countsOf(S.get()), size: payload.length, out: 0 };
     const id = await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {

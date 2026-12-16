@@ -38,6 +38,8 @@
   let heads = read();        // 控えの一覧（古い順）。"idb" では見出しだけ
   let lastPayload = heads.length ? heads[heads.length - 1].payload : null;
   let lastNotes = null;      // いちばん新しい控えのノート（JSON の字。下の「ノートも控えへ」）
+  let lastRoot = null;       // いちばん新しい控えが部品の形なら、その印（記録・ノート。下の「控えを部品で持つ」）
+  let lastNRoot = null;
   let moved = { phase: "idle" };
   let loading = null;
   let chain = Promise.resolve();   // 控えの読み書きは、一つずつ
@@ -282,6 +284,13 @@
     return book ? { json: JSON.stringify(book), n: book.notes.filter((x) => !x.deletedAt).length } : null;
   }
 
+  /* 部品の形に割る元（ノート帳そのもの）。 */
+  function notesBook() {
+    if (!KN.notes || KN.notes.state() !== "on") return null;
+    const book = KN.notes.forExport().noteBook;
+    return book ? { book, n: book.notes.filter((x) => !x.deletedAt).length } : null;
+  }
+
   function readNotes(id) {
     return KN.idb.run(["snapBodies"], "readonly", (t) => {
       const r = t.objectStore("snapBodies").get(id);
@@ -289,15 +298,84 @@
     });
   }
 
-  /** 一つの控えの中身（字列）。前の置き場のものは、そこから。 */
-  async function bodyOf(h) {
+  /* ---- 控えを部品で持つ（案C、2026年12月16日。js/snap-parts.js・docs/storage.md「控えを部品で持つ」） ----
+
+     見出しに印 `r`（記録）・`nr`（ノート）があれば部品の形。`w` が 1 のものだけ丸ごと（snapBodies）も持つ
+     ——最新と前日の二つ。部品の入れ物が壊れた日の退路。印の無い控え（前からある形）は作り替えない。 */
+  const errCode = (code, msg) => { const e = new Error(msg); e.code = code; return e; };
+  function readParts(keys) {
+    return KN.idb.run(["snapParts"], "readonly", (t) => {
+      const box = t.objectStore("snapParts");
+      const rs = keys.map((h) => box.get(h));
+      return () => {
+        const m = new Map();
+        rs.forEach((r, i) => { if (r.result && typeof r.result.v === "string") m.set(keys[i], r.result.v); });
+        return m;
+      };
+    });
+  }
+  /* 組み直す。印が合わない部品は外す（次に取るとき、同じ中身なら書き直される）。 */
+  async function fromParts(root) {
+    if (!root) throw errCode("no-parts", "この控えは部品で持っていません");
+    try {
+      return await KN.snapParts.build(root, readParts);
+    } catch (err) {
+      if (err && err.code === "part-bad" && err.bad) {
+        await KN.idb.run(["snapParts"], "readwrite", (t) => { err.bad.forEach((h) => t.objectStore("snapParts").delete(h)); })
+          .catch((e) => console.warn("drop bad parts", e));
+      }
+      throw err;
+    }
+  }
+  function readBody(id) {
+    return KN.idb.run(["snapBodies"], "readonly", (t) => {
+      const r = t.objectStore("snapBodies").get(id);
+      return () => r.result || null;
+    });
+  }
+
+  /** 一つの控えの中身（字列）。前の置き場のものは、そこから。部品の形は、丸ごとが無ければ組み直す
+      （`o.from` が "parts" なら丸ごとがあっても部品から、"whole" なら丸ごとだけ）。 */
+  async function bodyOf(h, o) {
     if (!h) return null;
     if (typeof h.payload === "string") return h.payload;
     if (h.ls || where !== "idb") {
       const found = read().find((s) => s.at === h.at);
       return found ? found.payload : null;
     }
-    return (await readBodies([h.id]))[0];
+    const from = (o && o.from) || "";
+    if (from !== "parts") {
+      const b = await readBody(h.id);
+      if (b && typeof b.payload === "string") return b.payload;
+      if (from === "whole" || !h.r) {
+        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        return null;
+      }
+    }
+    return fromParts(h.r);
+  }
+
+  /** 一つの控えのノート（JSON の字）か null。部品の形は bodyOf と同じ。 */
+  async function notesOf(h, o) {
+    if (!h || h.nb == null || h.ls || where !== "idb") return null;
+    const from = (o && o.from) || "";
+    if (from !== "parts") {
+      const b = await readBody(h.id);
+      if (b && typeof b.notes === "string") return b.notes;
+      if (from === "whole" || !h.nr) {
+        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        return null;
+      }
+    }
+    return fromParts(h.nr);
+  }
+
+  /** 控えの中身の字（約束で）。`o.notes` でノート、`o.from` は bodyOf と同じ。欠けていれば例外（code）。 */
+  async function text(at, o) {
+    await ensure();
+    const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
+    if (!found) throw errCode("not-found", "その控えが見つかりません");
+    return o && o.notes ? notesOf(found, o) : bodyOf(found, o);
   }
 
   /* 大きな保存場所へ移す（はじめて使うとき）・写す（使えなかった日に
@@ -344,8 +422,11 @@
     }
     const list = await readHeads();
     const last = list[list.length - 1];
-    lastPayload = last ? (await readBodies([last.id]))[0] : null;
-    lastNotes = last && last.nb != null ? await readNotes(last.id) : null;
+    /* いちばん新しい控えが部品の形なら、印だけで「同じか」が分かる（中身の約1,000万字を読まない）。 */
+    lastRoot = last && last.r ? last.r : null;
+    lastNRoot = last && last.r ? last.nr || null : null;
+    lastPayload = last && !last.r ? (await readBodies([last.id]))[0] : null;
+    lastNotes = last && !last.r && last.nb != null ? await readNotes(last.id) : null;
     heads = list;
     where = "idb";
     moved = { phase: "on", copied: legacy.length };
@@ -363,11 +444,14 @@
     return loading;
   }
 
-  /* 一つ足して、上限と段に合わせて古いものを手放す——一つの取引で。 */
+  /* 間引きの物差し。部品の形は、丸ごとを持つときだけその字数＋自分が初めて引く部品の字数（`add`）。 */
+  const costOf = (h) => (h.r ? (h.w ? h.size || 0 : 0) + (h.add || 0) + 300 : headSize(h));
+
+  /* 一つ足して、上限と段に合わせて古いものを手放す——一つの取引で（部品を使えない日の形）。 */
   async function addIdb(snap, payload, notes) {
     const inBox = heads.filter((h) => !h.ls);
     const all = inBox.concat([snap]);
-    const next = prune(all, budgetIdb(all), headSize);
+    const next = prune(all, budgetIdb(all), costOf);
     const drop = inBox.filter((h) => next.indexOf(h) < 0);
     const id = await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
       const S = t.objectStore("snaps");
@@ -379,6 +463,129 @@
     });
     snap.id = id;
     heads = next.concat(heads.filter((h) => h.ls)).sort(byAt);
+  }
+
+  /* 部品の形で一つ足す——無い部品だけを書き、見出しと丸ごと（最新なので w:1）を一つの取引で。
+     ある・無いは取引の中で棚を見て決める（ほかの窓が間に外したかもしれないので、覚えには頼らない）。 */
+  async function addParts(snap, P) {
+    const got = await KN.idb.run(["snaps", "snapBodies", "snapParts"], "readwrite", (t) => {
+      const S = t.objectStore("snaps");
+      const B = t.objectStore("snapBodies");
+      const box = t.objectStore("snapParts");
+      const out = { id: null, add: 0 };
+      const k = box.getAllKeys();
+      k.onsuccess = () => {
+        const have = new Set(k.result || []);
+        P.put.forEach((v, h) => { if (!have.has(h)) { box.put({ h, v }); out.add += v.length; } });
+        const r = S.add({ ...snap, add: out.add });
+        r.onsuccess = () => {
+          out.id = r.result;
+          B.put(P.notes == null ? { id: r.result, payload: P.text } : { id: r.result, payload: P.text, notes: P.notes });
+        };
+      };
+      return () => out;
+    });
+    snap.id = got.id;
+    snap.add = got.add;
+    heads = heads.concat([snap]).sort(byAt);
+  }
+
+  /**
+   * 段と上限に合わせて手放し、丸ごとを最新と前日の二つに絞り、どの控えからも引かれない部品を外す——
+   * 大きな保存場所の見出しを読み直して、一つの取引で（ほかの窓が足した控えの部品を外さないため）。
+   * 部品が欠けた控えは、引ける部品だけを数える（欠けた先の部品は、ほかから引かれていなければ外れる）。
+   */
+  async function settleNow() {
+    if (where !== "idb" || !KN.snapParts) return;
+    const kept = await KN.idb.run(["snaps", "snapBodies", "snapParts"], "readwrite", (t) => {
+      const S = t.objectStore("snaps");
+      const B = t.objectStore("snapBodies");
+      const box = t.objectStore("snapParts");
+      const kids = new Map();   // 節の印 → 中の印（読めなければ null）
+      const out = { list: null };
+      const walk = (keys, done) => {
+        const want = [...new Set(keys)].filter((h) => KN.snapParts.isNode(h) && !kids.has(h));
+        if (!want.length) { done(); return; }
+        const next = [];
+        let wait = want.length;
+        want.forEach((h) => {
+          kids.set(h, null);
+          const g = box.get(h);
+          g.onsuccess = () => {
+            let c = null;
+            try { c = g.result && typeof g.result.v === "string" ? KN.snapParts.kids(h, g.result.v) : null; } catch (err) { c = null; }
+            kids.set(h, c);
+            if (c) c.forEach((x) => next.push(x));
+            if (--wait === 0) walk(next, done);
+          };
+        });
+      };
+      const g = S.getAll();
+      g.onsuccess = () => {
+        const all = (g.result || []).sort(byAt);
+        const roots = [];
+        all.forEach((h) => { if (h.r) roots.push(h.r); if (h.nr) roots.push(h.nr); });
+        walk(roots, () => {
+          let list = all;
+          let seen, add, keepW;
+          for (;;) {
+            /* 古いほうから見て、初めて引く部品の字数をその控えのものに（字数は印から）。 */
+            seen = new Set();
+            add = new Map();
+            list.forEach((h) => {
+              if (!h.r) return;
+              let n = 0;
+              const stack = [h.r].concat(h.nr ? [h.nr] : []);
+              while (stack.length) {
+                const x = stack.pop();
+                if (seen.has(x)) continue;
+                seen.add(x);
+                n += KN.snapParts.sizeOf(x);
+                const c = kids.get(x);
+                if (c) c.forEach((y) => stack.push(y));
+              }
+              add.set(h, n);
+            });
+            /* 丸ごと：部品の形のうち最新と、それより前の日で丸ごとを持ついちばん新しい一つ。 */
+            const parts = list.filter((h) => h.r);
+            keepW = new Set();
+            const top = parts[parts.length - 1];
+            if (top) {
+              keepW.add(top);
+              const prev = parts.filter((h) => h.w && dayOf(h.at) < dayOf(top.at)).pop();
+              if (prev) keepW.add(prev);
+            }
+            const cost = (h) => (h.r ? (h.w && keepW.has(h) ? h.size || 0 : 0) + add.get(h) + 300 : headSize(h));
+            const next = prune(list, budgetIdb(list), cost);
+            if (next.length === list.length) break;
+            list = next;
+          }
+          const keep = new Set(list);
+          all.forEach((h) => { if (!keep.has(h)) { S.delete(h.id); B.delete(h.id); } });
+          list.forEach((h) => {
+            if (!h.r) return;   // 前からある形は、見出しも中身も変えない
+            const w = h.w && keepW.has(h) ? 1 : 0;
+            const a = add.get(h);
+            if (w === (h.w ? 1 : 0) && a === h.add) return;
+            if (!w && h.w) B.delete(h.id);
+            h.w = w;
+            h.add = a;
+            S.put(h);
+          });
+          const ks = box.getAllKeys();
+          ks.onsuccess = () => { (ks.result || []).forEach((x) => { if (!seen.has(x)) box.delete(x); }); };
+          out.list = list;
+        });
+      };
+      return () => out.list;
+    });
+    if (kept) heads = kept.concat(heads.filter((h) => h.ls)).sort(byAt);
+  }
+  /** 外から（試験・開いたとき）。控えの読み書きの列に並ぶ。 */
+  function settle() {
+    const p = chain.then(() => ensure()).then(settleNow);
+    chain = p.catch(() => {});
+    return p;
   }
 
   function write(list) {
@@ -474,6 +681,34 @@
         if (lost) return "held";
       }
       const state = given || store.get();
+      /* 部品の形（案C）。割れない・書けない日は、下の丸ごとの形へ。 */
+      if (where === "idb" && KN.snapParts && KN.snapParts.usable()) {
+        const book = !given ? notesBook() : null;
+        if (isEmpty(state) && !(book && book.n)) return "empty";
+        let P = null;
+        try { P = await KN.snapParts.split(state, book && book.book); } catch (err) { console.warn("split snapshot", err); }
+        if (P) {
+          const same = lastRoot ? P.root === lastRoot && (!book || P.nroot === lastNRoot)
+            : P.text === lastPayload && (!book || P.notes === lastNotes);
+          if (same && !force) return "same";
+          const snap = { at: today(), reason: reason || "自動", summary: summarize(state),
+            size: P.text.length + (book ? P.notes.length : 0), out: outCount(state), r: P.root, w: 1 };
+          if (book) { snap.nr = P.nroot; snap.nb = book.n; }
+          let added = false;
+          try {
+            await addParts(snap, P);
+            added = true;
+            lastRoot = P.root;
+            lastNRoot = book ? P.nroot : null;
+            lastPayload = null;
+            lastNotes = null;
+            await settleNow();
+          } catch (err) {
+            console.error(added ? "settle snapshots" : "snapshot parts to IndexedDB failed", err);
+          }
+          if (added) { KN.idb.changed(); return "taken"; }
+        }
+      }
       /* ノートだけある端末（記録は空）も守るものがある。記録を渡された控えは記録だけなので除く。 */
       const nb = where === "idb" && !given ? notesNow() : null;
       if (isEmpty(state) && !(nb && nb.n)) return "empty";
@@ -496,6 +731,7 @@
           await addIdb(box, payload, nb ? nb.json : null);
           lastPayload = payload;
           if (nb) lastNotes = nb.json;
+          lastRoot = lastNRoot = null;
           KN.idb.changed();
           return "taken";
         } catch (err) {
@@ -511,6 +747,7 @@
       if (where === "idb") heads = heads.concat([{ ...snap, ls: true }]).sort(byAt);
       else heads = read();
       lastPayload = payload;
+      lastRoot = lastNRoot = null;
       if (KN.idb) KN.idb.changed();
       return "taken";
     } catch (err) {
@@ -585,14 +822,23 @@
     let legacyChars = 0;
     try { legacyChars = (localStorage.getItem(SNAP_KEY) || "").length; } catch (err) { /* 読めない端末 */ }
     const budget = idb ? budgetIdb(list.filter((h) => !h.ls)) : BUDGET;
+    let fits = Math.floor(budget / Math.max(1, per));
+    /* 部品の形（案C）：いま持っている分に、残りの枠を一件ぶんの増え（初めて引く部品の字数の平均）で割った数を足す。 */
+    const inBox = idb ? list.filter((h) => !h.ls) : [];
+    const used = inBox.reduce((n, h) => n + costOf(h), 0);
+    if (idb && last && last.r) {
+      const ds = inBox.filter((h) => h.r).slice(1).map((h) => h.add || 0);
+      const step = Math.max(1000, ds.length ? ds.reduce((a, b) => a + b, 0) / ds.length : (last.size || 0) / 10);
+      fits = list.length + Math.floor(Math.max(0, budget - used) / step);
+    }
     return {
       where, liveChars, diaryChars,
-      snapChars: idb ? list.reduce((n, h) => n + (h.size || 0), 0) : legacyChars,
+      snapChars: idb ? used : legacyChars,
       legacyChars: idb ? legacyChars : 0,
       count: list.length,
       fine: list.filter((s) => new Date(s.at).getTime() >= fineFrom).length,
-      fits: Math.max(1, Math.floor(budget / Math.max(1, per))),
-      tight: Math.floor(budget / Math.max(1, per)) < KEEP_DAYS - FINE_DAYS + 2,
+      fits: Math.max(1, fits),
+      tight: fits < KEEP_DAYS - FINE_DAYS + 2,
       diary: KN.diaryIdb ? KN.diaryIdb.status() : null,
     };
   }
@@ -635,7 +881,7 @@
     /* ノートも取る前に読む——「復元前」を足す間引きが戻す先を落とすと、あとでは読めない。 */
     let notes = null;
     if (found.nb != null && where === "idb" && !found.ls) {
-      notes = await readNotes(found.id).catch((err) => { console.error("read notes from snapshot", err); return false; });
+      notes = await notesOf(found).catch((err) => { console.error("read notes from snapshot", err); return false; });
     }
     if ((await take("復元前")) === "failed" && !(opts && opts.force)) {
       const err = new Error("いまの状態を控えに残せませんでした");
@@ -655,9 +901,9 @@
     await ensure();
     const found = heads.find((s) => s.at === at && !s.ls);
     if (!found || found.nb == null || where !== "idb" || !KN.notes) return "none";
-    let text;
-    try { text = await readNotes(found.id); } catch (err) { console.error("read notes from snapshot", err); return "failed"; }
-    return mergeText(text);
+    let got;
+    try { got = await notesOf(found); } catch (err) { console.error("read notes from snapshot", err); return "failed"; }
+    return mergeText(got);
   }
   async function mergeText(text) {
     if (!KN.notes || typeof text !== "string") return "none";
@@ -894,6 +1140,14 @@
     checking.then(() => (lost ? ask() : null));
     checking.then(inspectOpen);
     checking.then(() => maybeHourly());
+    /* 部品の印を開いたあとに一度数えておく（離れる前の控えで、約1,000万字ぶんを数え始めないため）。書かない。 */
+    checking.then(() => setTimeout(() => {
+      if (where !== "idb" || !KN.snapParts || !KN.snapParts.usable() || !KN.snapParts.cold()) return;
+      chain = chain.then(() => {
+        const b = notesBook();
+        return KN.snapParts.split(store.get(), b && b.book);
+      }).catch(() => {});
+    }, 4000));
 
     /* **アプリを離れるとき**は、いちばん取りたい瞬間です。書き終えて
        閉じた直後に消えるのが、いちばん痛い失い方なので、ここは時間を
@@ -917,7 +1171,7 @@
 
   KN.backup = {
     SNAP_KEY, KEEP, EVERY_MS, FINE_DAYS, KEEP_DAYS, BUDGET, BUDGET_IDB, BUDGET_IDB_MAX, budgetIdb,
-    snapshot, take, makeRoom, usage,
+    snapshot, take, makeRoom, usage, text, settle,
     maybeDaily, maybeHourly, maybeEvery, prune, list, restore,
     lastExportAt, markExported, exportDue, offDeviceAt, offDeviceStale, worthKeeping,
     init,

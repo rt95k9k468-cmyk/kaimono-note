@@ -217,12 +217,6 @@
      同じ中身のものの数も（同じ中身を一度だけ持つ形にしたら、どれだけ減るかの見当）。**読むだけ。** 出すのは数と
      鍵の名前だけ——中身・題・日付は出さない。重いので、困ったときの記録を開いたときだけ（settings-look.js）。 */
   let snapLine = "", snapAt = 0, snapRun = null;
-  function snapBody(id) {
-    return KN.idb.run(["snapBodies"], "readonly", (t) => {
-      const r = t.objectStore("snapBodies").get(id);
-      return () => r.result || null;
-    });
-  }
   function snapSplit(b) {
     if (!b || typeof b.payload !== "string") return null;
     const st = JSON.parse(b.payload) || {};
@@ -250,9 +244,12 @@
         const heads = KN.backup.list().filter((h) => !h.ls && h.id != null);   // 新しい順
         if (!heads.length) { snapLine = "控え一件 なし"; return snapLine; }
         const nw = heads[0], old = heads[heads.length - 1];
-        const A = snapSplit(await snapBody(nw.id));
+        /* 部品の形（案C）の控えは組み直して読む（KN.backup.text）。 */
+        const bodyAt = async (h) => ({ payload: await KN.backup.text(h.at).catch(() => null),
+          notes: h.nb != null ? await KN.backup.text(h.at, { notes: true }).catch(() => null) : null });
+        const A = snapSplit(await bodyAt(nw));
         if (!A) { snapLine = "控え一件 読めない"; return snapLine; }
-        const B = old === nw ? null : snapSplit(await snapBody(old.id));
+        const B = old === nw ? null : snapSplit(await bodyAt(old));
         const sum = (a) => a.reduce((n, s) => n + s.length, 0);
         const max = (a) => a.reduce((n, s) => Math.max(n, s.length), 0);
         const same = (a, b) => { if (!b) return 0; const s = new Set(b); return a.filter((x) => s.has(x)).length; };
@@ -266,6 +263,7 @@
             + (B ? `比べた控え ${ago}日前` : "比べる控え なし"),
           row("日記の日", A.days, B && B.days),
           row("ノート", A.notes, B && B.notes),
+          ` 部品の形 ${heads.filter((h) => h.r).length}件（丸ごとも ${heads.filter((h) => h.r && h.w).length}件）| 部品 ${heads.reduce((n, h) => n + (h.add || 0), 0)}字`,
           ` そのほか ${keys.length}鍵 ${keys.reduce((n, k) => n + k[1], 0)}字 | ${B ? `同じ ${keys.filter((k) => k[2]).length}鍵 | ` : ""}`
             + shown.map(([k, n, s]) => `${k} ${n}${B ? `（${s ? "同じ" : "違う"}）` : ""}`).join("・"),
         ].join("\n");

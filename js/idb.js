@@ -9,6 +9,7 @@
      snapBodies  自動バックアップの中身。見出しと分けてあるのは、一覧を
                  出すたびに数MBの中身まで読まないため。
      meta        写し替えの記録と、突き合わせの印。
+     snapParts   控えの部品（js/snap-parts.js。同じ中身は一度だけ）。
 
    経緯は docs/improvements.md の A1(b)、決めごとは docs/storage.md。
 
@@ -28,6 +29,7 @@
     snapBodies: { keyPath: "id" },
     meta: { keyPath: "k" },
     todoPast: { keyPath: "id" },   // 過去のやることの棚（js/todo-past.js。R26 の段2）
+    snapParts: { keyPath: "h" },   // 控えの部品（js/snap-parts.js。案C）
   };
 
   /* 開くのを待つ上限。WebKit には、開いたまま返事をしない時期が
