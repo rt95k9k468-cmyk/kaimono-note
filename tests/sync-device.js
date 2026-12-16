@@ -29,6 +29,8 @@ const { open, checker, fakeDropbox, ROOT } = require("./lib");
 
 const HOST = "https://kurashi-sync.test.workers.dev";
 const RELAY = "https://relay.example.workers.dev/kn-relay-secret";
+/* 中継所は偽の URL。外へ出さない（試験は外に触れない）。 */
+const noRelay = (ctx) => ctx.route(/relay\.example\.workers\.dev/, (r) => r.abort());
 
 async function fakeRoom() {
   const { DatabaseSync } = require("node:sqlite");
@@ -73,6 +75,7 @@ async function fakeRoom() {
   const { browser, page } = await open({
     before: async (ctx) => {
       await fakeDropbox(ctx, files, uploads);
+      await noRelay(ctx);
       await ctx.route(`${HOST}/**`, roomRoute(null));
       await ctx.addInitScript(() => {
         if (sessionStorage.getItem("__seeded")) return;
@@ -399,6 +402,7 @@ async function fakeRoom() {
     viewport: { width: 1280, height: 860 },
     before: async (ctx) => {
       await fakeDropbox(ctx, files, uploads);
+      await noRelay(ctx);
       await ctx.route(`${HOST}/**`, roomRoute(readerCalls));
       await ctx.routeWebSocket(/\/ws$/, (ws) => { sockets.push(ws); ws.onMessage((m) => { if (m === "ping") ws.send("pong"); }); });
       await ctx.addInitScript(() => {

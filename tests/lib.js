@@ -73,8 +73,9 @@ function clockAt(hms) {
 }
 
 /** WebKit は、台本が止めた・偽物が返した Dropbox への要求を「access control checks」の頁のエラーとして出すことがある。それは数えない
-    （文中の URL は「https: /…」と崩れて届く。形に頼らず二語で見る）。 */
-const abortNoise = (e) => process.env.KN_BROWSER === "webkit" && /dropbox(api)?\.com/.test(String(e)) && /access control checks/.test(String(e));
+    （文中の URL は「https: /…」と崩れて届く。形に頼らず二語で見る）。「ResizeObserver loop」も数えない——アプリが困ったときの記録から外す無害な知らせ（js/errlog.js）に物差しを揃える。 */
+const abortNoise = (e) => /ResizeObserver loop/i.test(String(e)) ||
+  (process.env.KN_BROWSER === "webkit" && /dropbox(api)?\.com/.test(String(e)) && /access control checks/.test(String(e)));
 
 /** 新しい文脈で開いて、立ち上がるまで待つ。{ browser, ctx, page, errors }
     before(ctx, page) は開く前に呼ぶ（CPU を遅くする・見張りを仕込む、など）。
@@ -88,8 +89,12 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   /* KN_BROWSER=webkit：WebKit で開く（毎朝の全部の二つ目の列。roadmap-3.2 の G3）。CDP・page.coverage は Chromium だけ。 */
   /* scrollbars：送り棒が場所を取る（Windows の形）。試験の Chromium は既定で棒を隠すので、その引数を外して開く。 */
   const webkit = process.env.KN_BROWSER === "webkit";
+  /* 外へは出られない（試験は外に触れない）：外の宛先は空き口を代理にして、つながらずに落ちる。台本の route は先に当たる。
+     route は頁が去る瞬間に始まった要求を素通しする（lost-record の鍵の取り直し）——それもここで止まる。WebKit は手元で確かめられないので Chromium だけ。
+     KN_NET_GUARD：数えるときは、宛先を書き留めて断る代理をここに渡す。 */
   const browser = await require("playwright")[webkit ? "webkit" : "chromium"]
-    .launch(scrollbars && !webkit ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {});
+    .launch(webkit ? {} : { proxy: { server: process.env.KN_NET_GUARD || "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
+      ...(scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}) });
   /* KN_TZ=Asia/Tokyo：頁の時間帯（台本が timezoneId を渡していれば、そちらが勝つ）。機械と門は UTC なので、
      日本の朝（0〜9時。UTC ではまだ前の日）にだけ出る取り違えは、ふだんの回し方では見えない。
      台本の側の日付も揃えるなら、node にも同じ TZ を渡す（`TZ=Asia/Tokyo KN_TZ=Asia/Tokyo KN_CLOCK=07:30`）。 */
