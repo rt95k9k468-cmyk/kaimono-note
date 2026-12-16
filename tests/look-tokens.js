@@ -116,4 +116,24 @@ for (const k of new Set([...sys.keys(), ...own.keys()])) {
 }
 t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない", !diff.length, diff.slice(0, 5).join("\n      "));
 
+/* 選ぶ帯のつまみは、どの面でも帯の地（--c-surface-2）より明るい（総点検 C4。暗い面は前に帯より暗く 1.16）。
+   明暗×装いの4つで、つまみの塗り（.seg-btn[aria-pressed="true"] の background）の札を引いて照らす。 */
+{
+  const blockOf = (sel) => { const i = base.indexOf(`${sel} {`); return i < 0 ? "" : base.slice(i, base.indexOf("}", i)); };
+  const toks = (...sels) => { const m = {}; sels.forEach((s) => (s === ":root" ? root : blockOf(s)).replace(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g, (_, k, v) => { m[k] = v.trim(); })); return m; };
+  const val = (m, v, n = 0) => { const r = /^var\((--[a-z0-9-]+)\s*(?:,\s*(.+))?\)$/.exec(v.trim()); return !r || n > 5 ? v.trim() : m[r[1]] != null ? val(m, m[r[1]], n + 1) : r[2] ? val(m, r[2], n + 1) : v; };
+  const lum = (hex) => { const c = /^#([0-9a-f]{6})$/i.exec(hex); if (!c) return NaN;
+    return [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+      .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0); };
+  const knob = (/\.seg-btn\[aria-pressed="true"\]\s*\{[^}]*?background:\s*([^;]+);/.exec(read("css/screens.css")) || [])[1] || "";
+  const faces = {
+    "明": toks(":root"), "明・モダン": toks(":root", ':root[data-attire="modern"]'),
+    "暗": toks(":root", ':root[data-theme="dark"]'), "暗・モダン": toks(":root", ':root[data-theme="dark"]', ':root[data-theme="dark"][data-attire="modern"]'),
+  };
+  const out = Object.entries(faces).map(([k, m]) => { const a = lum(val(m, knob)), b = lum(val(m, "var(--c-surface-2)"));
+    return { k, knob: val(m, knob), bar: val(m, "var(--c-surface-2)"), r: +((a + 0.05) / (b + 0.05)).toFixed(2) }; });
+  t.check("選ぶ帯のつまみは明暗・装いのどれでも帯より明るい（暗い面は 1.3 以上）",
+    out.every((o) => o.r > 1 && (!o.k.startsWith("暗") || o.r >= 1.3)), JSON.stringify(out));
+}
+
 t.done();

@@ -274,7 +274,7 @@ CLAUDE.md の実測は「副題と左の時刻は #636363」なので、`--c-tex
 
 | 種類 | 札 | 値（明るい面） | 暗い面 |
 |---|---|---|---|
-| 地・紙 | `--c-bg` `--c-rail` `--c-bg-elev` `--c-surface` `--c-surface-2` `--c-surface-3` `--c-sheet` `--c-sheet-edge` | 生成り #f4efe5・札 #fffdf8 ほか（docs/redesign.md 4節） | 変わる |
+| 地・紙 | `--c-bg` `--c-rail` `--c-bg-elev` `--c-surface` `--c-surface-2` `--c-surface-3` `--c-seg-knob` `--c-sheet` `--c-sheet-edge` | 生成り #f4efe5・札 #fffdf8 ほか（docs/redesign.md 4節） | 変わる |
 | 字 | `--c-text` `--c-text-2` `--c-text-3` `--c-text-on` | 上の「実測」 | 変わる |
 | 線 | `--c-border` `--c-border-2` | #e5ddce / #cfc5b2 | 変わる |
 | 基調 | `--c-primary` `--c-primary-2` `--c-primary-soft` `--c-primary-ink` `--c-primary-fill` `--c-now` `--c-sun` | 朱 #bf4128。字も塗りも同じ一色（-fill は同じ値）。薄い朱・沈んだ面の上の字は -ink。いまの線は -now、日曜・祝日は -sun（手帳は朱、モダンは赤） | 変わる（基調色・装いでも） |
@@ -353,7 +353,7 @@ CLAUDE.md の実測は「副題と左の時刻は #636363」なので、`--c-tex
 |---|---|---|
 | 主色 | 押せる・選んでいる・いまの三つだけ | 押せない見出し |
 | 見出し | 墨（`--c-text`）。立てるのは大きさと前の空き。頭の小さな絵だけ主色 | 主色の字 |
-| 見方を切り替える（一つだけ・2〜5個。今日｜週｜月・体重の期間・用事の種類） | `.seg`（選んだ札は白い持ち上げ） | 主色の塗り・丸札 |
+| 見方を切り替える（一つだけ・2〜5個。今日｜週｜月・体重の期間・用事の種類） | `.seg`（選んだ札は白い持ち上げ。暗い面は線の色 `--c-seg-knob`＝帯より明るく） | 主色の塗り・丸札 |
 | 絞る・選んで入れる（カテゴリ・店） | `.chip`（選ぶと塗る） | `.seg` |
 | 設定の二〜五択（並べ方・出す範囲・一日の道…） | 行の値のところに小窓（`pickRow`→`choose`、印は ⌃⌄。docs/settings.md） | 一枚を重ねる・`.chip` の紙 |
 | 紙の頭（用事・品物） | `.sheet-hero`：淡い地（`--cat-fill`）に墨の字・閉じる丸と ⋯ は白い丸に墨の印。粒は今の色 | 黒を混ぜた濃い地に白い字 |

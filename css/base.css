@@ -39,6 +39,7 @@
   --c-bg-elev:     #fffdf8;
   --c-surface:     #fffdf8;   /* 札・カード：温かい白（地との比 1.13） */
   --c-surface-2:   #ebe4d6;   /* 沈んだ面（選ぶ帯の地・絵の台） */
+  --c-seg-knob:    var(--c-surface);   /* 選ぶ帯のつまみ。暗い面は線の色（帯より明るく） */
   --c-surface-3:   #ded5c3;
   --c-sheet:       #f4efe5;   /* 紙の地は地と同じ */
   --c-sheet-edge:  #fffdf8;
@@ -466,7 +467,7 @@
     --c-bg: #1b1916; --c-rail: #161412; --c-bg-elev: #262320; --c-surface: #262320; --c-surface-2: #322e29; --c-surface-3: #403a33;
     --c-sheet: #1b1916; --c-sheet-edge: #37322c;
     --c-text: #f1ebdf; --c-text-2: #c2b9aa; --c-text-3: #a39a8b; --c-text-on: #1b1916;
-    --c-border: #37322c; --c-border-2: #4b443b;
+    --c-border: #37322c; --c-border-2: #4b443b; --c-seg-knob: var(--c-border-2);
     --c-primary: #ee8468; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #46261d; --c-primary-ink: #f6b29f;
     --c-ai: #8db5e2; --c-ai-soft: #1f3147; --c-take: #7cc7a2; --c-take-soft: #1d3a2d;
     --c-yamabuki: #e3b95a; --c-yamabuki-soft: #3d3118; --c-fuji: #b3a5e6; --c-fuji-soft: #2e2848; --c-kaki: #eb9a62; --c-kaki-soft: #43291a;
@@ -485,7 +486,7 @@
   --c-bg: #1b1916; --c-rail: #161412; --c-bg-elev: #262320; --c-surface: #262320; --c-surface-2: #322e29; --c-surface-3: #403a33;
   --c-sheet: #1b1916; --c-sheet-edge: #37322c;
   --c-text: #f1ebdf; --c-text-2: #c2b9aa; --c-text-3: #a39a8b; --c-text-on: #1b1916;
-  --c-border: #37322c; --c-border-2: #4b443b;
+  --c-border: #37322c; --c-border-2: #4b443b; --c-seg-knob: var(--c-border-2);
   --c-primary: #ee8468; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #46261d; --c-primary-ink: #f6b29f;
   --c-ai: #8db5e2; --c-ai-soft: #1f3147; --c-take: #7cc7a2; --c-take-soft: #1d3a2d;
   --c-yamabuki: #e3b95a; --c-yamabuki-soft: #3d3118; --c-fuji: #b3a5e6; --c-fuji-soft: #2e2848; --c-kaki: #eb9a62; --c-kaki-soft: #43291a;
