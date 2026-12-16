@@ -45,9 +45,11 @@ const { open, checker, pen, toShop } = require("./lib");
   const roadBeside = async () => {
     await page.evaluate(() => { const b = document.querySelector('#screen-todo .wk-faces .seg-btn[data-face="today"]'); if (b) b.click(); });
     await wait(450);
-    // R3：左に帯と時間割、右に時刻なしと今週。
+    // R3：左に帯と時間割、右に時刻なしと今週。左の頭は、時間割に「いま」が立たない時刻だけ「いま」より上の頁
+    // （.tk-page。07:00 の体重が過ぎると出る）で、右の列はその頁の高さから（C5。desk.js と同じ見方）。
     const road = await box("#screen-todo .tk-day > .todo-day"), tl = await box("#screen-todo .tk-day > .tk-side");
-    return { on: !!(road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40), road, tl };
+    const lead = (await box("#screen-todo .tk-day > .tk-page")) || road;
+    return { on: !!(road && tl && road.r <= tl.l && lead.r <= tl.l && Math.abs(lead.t - tl.t) < 40), lead, road, tl };
   };
   /** からだが段組み（R4：体重と食事はいつも横に二つなので、推移のカードが体重の横に並ぶかで見る）。 */
   const dietCols = () => page.evaluate(() => {
