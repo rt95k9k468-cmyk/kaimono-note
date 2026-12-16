@@ -886,6 +886,7 @@
         }
       },
     });
+    if (!editing && opts && opts.focus) KN.ui.focusNow(titleEl);
     /* 見直しの紙の「小さく分ける」から：手順を一つ足した形で開く。 */
     if (editing && opts && opts.addSub) requestAnimationFrame(() => body.querySelector(".js-sub-add").click());
 
@@ -6989,7 +6990,8 @@
       </div>
     `);
     /* どの面でも紙（一行の小窓は一手増えるだけ）。 */
-    fab.querySelector(".js-open-add").addEventListener("click", () => openSheet(null));
+    /* 今日の面は押した拍のうちに題へ（iOS の鍵盤。ui.js の focusNow）。週の面は入らない。 */
+    fab.querySelector(".js-open-add").addEventListener("click", () => openSheet(null, null, { focus: oneDay() && !weekFace() }));
     return fab;
   }
 

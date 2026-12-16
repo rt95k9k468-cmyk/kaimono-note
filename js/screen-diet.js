@@ -3670,6 +3670,8 @@
     // 体重を打ち終えたら、そのまま体脂肪へ。
     autoDecimal(kgEl, fatEl);
     autoDecimal(fatEl, "close");   // 打ち終えたら鍵盤を閉じる
+    // 新しく書くときは押した拍のうちに kg へ（iOS の鍵盤。ui.js の focusNow）。直すときは入らない。
+    if (!w) KN.ui.focusNow(kgEl);
 
     /* 食前｜食後の二つ。選んでいるほうをもう一度押すと未記入。 */
     const mealEl = body.querySelector(".js-meal");
