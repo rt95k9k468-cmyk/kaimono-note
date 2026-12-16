@@ -23,6 +23,11 @@ const { open, checker } = require("./lib");
   let metaFailNext = false;      // 次の get_metadata を一度だけ 500 に（断られたあとの確かめが通らない）
   let hangNext = false;          // 次の最新の upload は返事を返さない（閉じた拍に始めた送りを iPhone が止めた）
   let hung = 0;
+  const sessions = new Map();    // 分けて送る（upload_session）：id → 受け取ったバイト
+  const sessionCalls = [];       // { kind, offset, n }
+  let sN = 0, appendN = 0;
+  let hangAppendAt = 0;          // n 番目の append_v2 は返事をしない（閉じた拍）
+  let loseAppendAt = 0;          // n 番目の append_v2 は受け取ったのに返事を落とす
   const dbxHash = (buf) => {     // Dropbox の content_hash
     const parts = [];
     for (let i = 0; i < buf.length; i += 4194304) parts.push(crypto.createHash("sha256").update(buf.subarray(i, i + 4194304)).digest());
@@ -64,6 +69,41 @@ const { open, checker } = require("./lib");
       files.set(arg.path, req.postData());
       if (loseNext) { loseNext = false; bump(arg.path); return route.abort("failed"); }
       return json(route, 200, { name: arg.path.split("/").pop(), rev: bump(arg.path) });
+    }
+    if (u.pathname.startsWith("/2/files/upload_session/")) {
+      const arg = JSON.parse(h["dropbox-api-arg"]);
+      const buf = req.postDataBuffer() || Buffer.alloc(0);
+      const kind = u.pathname.split("/").pop();
+      sessionCalls.push({ kind, offset: arg.cursor ? arg.cursor.offset : 0, n: buf.length });
+      if (kind === "start") { const id = `s${++sN}`; sessions.set(id, buf); return json(route, 200, { session_id: id }); }
+      const s = sessions.get(arg.cursor.session_id);
+      if (!s) return json(route, 409, { error_summary: "lookup_failed/not_found/..", error: { ".tag": "lookup_failed", lookup_failed: { ".tag": "not_found" } } });
+      if (arg.cursor.offset !== s.length) {
+        const e = { ".tag": "incorrect_offset", correct_offset: s.length };
+        return json(route, 409, kind === "finish"
+          ? { error_summary: "lookup_failed/incorrect_offset/..", error: { ".tag": "lookup_failed", lookup_failed: e } }
+          : { error_summary: "incorrect_offset/..", error: e });
+      }
+      if (kind === "append_v2") {
+        appendN++;
+        if (hangAppendAt === appendN) { hangAppendAt = 0; hung++; return; }   // 受け取らず、返事もしない
+        sessions.set(arg.cursor.session_id, Buffer.concat([s, buf]));
+        if (loseAppendAt === appendN) { loseAppendAt = 0; return route.abort("failed"); }
+        return json(route, 200, null);
+      }
+      const c = arg.commit;
+      if (c.mode === "add" && files.has(c.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
+      if (c.mode && c.mode[".tag"] === "update" && revs.get(c.path) !== c.mode.update) return json(route, 409, { error_summary: "path/conflict/file/.." });
+      sessions.delete(arg.cursor.session_id);
+      files.set(c.path, Buffer.concat([s, buf]).toString("utf8"));
+      return json(route, 200, { name: c.path.split("/").pop(), rev: bump(c.path) });
+    }
+    if (u.pathname === "/2/files/copy_v2") {
+      const { from_path: from, to_path: to } = JSON.parse(req.postData());
+      if (files.has(to)) return json(route, 409, { error_summary: "to/conflict/file/.." });
+      if (!files.has(from)) return json(route, 409, { error_summary: "from_lookup/not_found/.." });
+      files.set(to, files.get(from));
+      return json(route, 200, { metadata: { ".tag": "file", name: to.split("/").pop(), rev: bump(to) } });
     }
     if (u.pathname === "/2/files/list_folder") {
       const entries = [...files.keys()].filter((p) => p.startsWith("/daily/"))
@@ -388,6 +428,66 @@ const { open, checker } = require("./lib");
   t.check("送れなかった理由（どの送り・隠れて始めた・前に出て切った）は困ったときの記録に残る",
     why.length === 1 && /返事が来ませんでした/.test(why[0]) && /kurashi-latest/.test(why[0]) && /前に出/.test(why[0]), why.join(" / "));
   await page.evaluate(() => { delete document.visibilityState; });
+
+  // 13f. 大きい最新は一切れずつ（upload_session）。閉じた拍に止められても、次の回は続きから（はじめから送り直さない）。
+  //      中身は送り始めたときのもの。日付の控えは送り直さず、置いた最新を Dropbox の中で写す
+  //      （12月16日・約2,000万バイトの最新が、開いている短い間に送り切れず、毎回はじめからで終わらなかった）。
+  const latestNow = () => files.get("/kurashi-latest.json") || "";
+  const markIn = (n) => latestNow().includes(`"dropboxTestMark": ${n}`);
+  const bigOn = () => page.evaluate(() => (KN.dropbox.chunk ? KN.dropbox.chunk(4096) : 0));
+  await bigOn();
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestBig = "あい".repeat(5000); s.settings.dropboxTestMark = 14; }));
+  const s0 = sessionCalls.length;
+  hangAppendAt = appendN + 2;
+  await seen("hidden");
+  for (let i = 0; i < 50 && hung < 2; i++) await page.waitForTimeout(100);
+  await seen("visible");
+  const back14 = Date.now();
+  while (!markIn(14) && Date.now() - back14 < 10000) await page.waitForTimeout(200);
+  const ses14 = sessionCalls.slice(s0);
+  let parsed14 = false;
+  try { parsed14 = JSON.parse(latestNow()).settings.dropboxTestBig.length === 10000; } catch (err) { parsed14 = false; }
+  t.check("大きい最新は一切れずつ送り、閉じた拍に止められても、前に出たら続きから（はじめからでない）",
+    hung === 2 && markIn(14) && parsed14 && ses14.filter((c) => c.kind === "start").length === 1
+      && ses14.filter((c) => c.kind === "finish").length === 1 && ses14.every((c) => c.n <= 4096),
+    `${hung} ${markIn(14)} ${parsed14} ${ses14.map((c) => c.kind[0] + c.offset).join(",")}`);
+  await page.evaluate(() => { delete document.visibilityState; });
+
+  // 受け取ったのに返事を落とした一切れ：次の回は Dropbox が言う位置から続ける。途中で書き換えても、まず送りかけを届ける。
+  const s1 = sessionCalls.length;
+  loseAppendAt = appendN + 2;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 15; }));
+  const r15a = await page.evaluate(() => KN.dropbox.sync());
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 16; }));
+  const r15b = await page.evaluate(() => KN.dropbox.sync());
+  const mid15 = markIn(15) && !markIn(16);
+  const r15c = await page.evaluate(() => KN.dropbox.sync());
+  const ses15 = sessionCalls.slice(s1);
+  t.check("返事を落とした一切れは Dropbox の言う位置から続け、送りかけ（15）を届けてから今の中身（16）",
+    r15a === "failed" && r15b === "sent" && mid15 && r15c === "sent" && markIn(16)
+      && ses15.filter((c) => c.kind === "start").length === 2,
+    `${r15a} ${r15b} ${mid15} ${r15c} ${ses15.map((c) => c.kind[0] + c.offset).join(",")}`);
+
+  // 日が変わった最初の回：日付の控えは送り直さず、置いた最新を写す（copy_v2）
+  const today = await page.evaluate(() => KN.util.todayKey());
+  files.delete(`/daily/kurashi-${today}.json`);
+  await page.evaluate(() => {
+    const v = JSON.parse(localStorage.getItem("kaimono-note-dropbox"));
+    v.lastDay = "2000-01-02";
+    localStorage.setItem("kaimono-note-dropbox", JSON.stringify(v));
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.dropbox && KN.store);
+  await page.waitForTimeout(300);
+  await bigOn();
+  const c0 = calls.length;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 17; }));
+  const r17 = await page.evaluate(() => KN.dropbox.sync());
+  const round17 = calls.slice(c0);
+  t.check("大きい最新の日は、日付の控えを Dropbox の中で写す（もう一度は送らない）",
+    r17 === "sent" && markIn(17) && files.get(`/daily/kurashi-${today}.json`) === latestNow()
+      && round17.some((c) => c.path === "/2/files/copy_v2") && !round17.some((c) => c.path === "/2/files/upload" && /daily/.test(c.arg.path)),
+    `${r17} ${round17.map((c) => c.path.split("/").pop()).join(",")}`);
 
   // 14. ほかの端末が役を取った（最新の版が変わった）→ 上書きせずに降りる
   files.set("/kurashi-latest.json", "{\"app\":\"kaimono-note\",\"other\":1}");
