@@ -1,6 +1,6 @@
 # くらしノート (kaimono-note)
 
-日本語のバニラJS PWA（daily・ノート・やること・買うもの・からだの5タブ）。GitHub Pages で配信。
+日本語のバニラJS PWA（席は archive・notes・daily（やること・買うもの）・social・health の5つ）。GitHub Pages で配信。
 **このファイルは毎回の会話に丸ごと載る。一行も太らせない。** 全文・経緯は `docs/dev.md`。
 
 ## 絶対に破らない
@@ -21,8 +21,8 @@
 - ブランチはセッションの指定どおり（無ければ `claude/<話題>`）。**ローカルの `main` は使わない。** テスト → コミット →
   一区切りごとに `node .claude/ship.js [自分の変更の台本]`（取りこみ→門→枝→main。赤・競合なら止まり名だけ出す）。
   取りこんだ人の変更で門が赤なら、自分の仕事より先に直す。直せなければ積まずに利用者へ。
-- 結論は一度だけ見る：`mcp__github__actions_list`（list_workflow_runs・resource_id "pages.yml"・perPage 1）で
-  run_number と head_sha を照らす。赤なら docs/dev.md「main を分け合う」。毎日の全部（"tests-daily.yml"）はセッションの頭に一度。
+- 結論は一度だけ見る：`gh api 'repos/{owner}/{repo}/actions/workflows/pages.yml/runs?per_page=1' --jq '.workflow_runs[0]|[.run_number,.head_sha,.conclusion]'`
+  で run_number と head_sha を照らす。赤なら docs/dev.md「main を分け合う」。毎日の全部（`tests-daily.yml`）はセッションの頭に一度。
 - `stamp-build.js` はローカルで実行・コミットしない。PR は頼まれたときだけ。
 
 ## コードの罠
@@ -49,7 +49,7 @@
 からだ・中継所・`bell.js`・push → health ／ daily → daily、書く口・時刻ごとの日記・問い → thinking ／ ノート → notes ／ 季節の絵・七十二候 → season-art ／
 保存・`backup.js`・`idb.js`・日記の写し → storage ／ 動き → motion ／ ガラス → glass ／ 色・字・`--z-*`・絵文字 → look ／
 絵：系統 → icons、描く → icons-drawing、引き当て → icons-matching ／ 開発・テスト → dev ／ 計画・やらないこと → plan ／ パソコン・幅の広い画面 → desk
-**全面リデザイン中：画面を触る前に redesign。**
+席の方向・骨組み（一冊の手帳）→ redesign ／ social → social/PLAN
 
 - コメントの「CLAUDE.md の『〜』」は `grep -rn '〜' docs/` で出る。新しい決めごとは該当する docs に**短く**（決めごと・罠・理由だけ）。経過・日付・決めた人は commit の本文だけ。3月以後は足すなら同じだけ外す（dev.md「一手を軽く」）。
 - 一区切りついたら、新しいセッションのほうが安いか判断し、そうならタイミングと貼れるプロンプトを示す（モデル・effort の目安は docs/dev.md）。
