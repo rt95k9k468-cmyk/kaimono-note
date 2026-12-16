@@ -10,6 +10,8 @@
    7. 書く途中で閉じる            → 元に入ったものは残り、写しが追いつく
    8. 両方消える（新しい端末と同じ）→ 空で始まり、訊かない・Dropbox に空を送らない
    9. 容量・過去のやることを外したあと（R26）→ 元に書けない日も失わず外したまま・戻すのは書けて枠に入るときだけ
+  10. 控えの部品（案C）→ 欠けた・印が合わない控えへは戻さず記録も変えない・印の合わない部品は外す・次に取ると
+      同じ中身は書き直される・入れ物ごと消えても最新の丸ごとへ戻せる・どこからも引かれない部品だけ外す
    Dropbox への通信は全部止めてある。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/break.js */
@@ -357,6 +359,98 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
     await reopen9();
     const st = await p9.evaluate(() => ({ b: !!KN.store.getTodo("b2099"), o1: (KN.store.getTodo("o1") || {}).memo, out: KN.todoPast.isOut() }));
     t.check("9c 開き直すと棚から全部戻る・外したまま", st.b && st.o1 === "9 元に書けない日に直した" && st.out, JSON.stringify(st));
+  }
+
+  /* 10. 控えの部品（案C。docs/storage.md「控えを部品で持つ」）：欠けた・印が合わない・入れ物ごと消える */
+  {
+    const P = await open({ before: async (c) => { await c.route(/dropbox(api)?\.com/, (r) => r.abort()); } });
+    const p = P.page;
+    await p.waitForFunction(() => window.KN && KN.store && KN.backup && KN.liveIdb && KN.notes && KN.diaryIdb);
+    await p.evaluate(() => Promise.all([KN.liveIdb.ready(), KN.backup.checked(), KN.diaryIdb.ready(), KN.notes.ready()]));
+    const partsOf = () => p.evaluate(() => KN.idb.run(["snapParts"], "readonly", (t) => {
+      const r = t.objectStore("snapParts").getAll();
+      return () => r.result || [];
+    }));
+    const putPart = (x) => p.evaluate((x) => KN.idb.run(["snapParts"], "readwrite", (t) => { t.objectStore("snapParts").put(x); }), x);
+    const failOf = (at, o) => p.evaluate(({ at, o }) => KN.backup.text(at, o).then(() => "ok", (e) => e.code || String(e.message)), { at, o });
+    const textOf = (at, o) => p.evaluate(({ at, o }) => KN.backup.text(at, o).catch((e) => "失敗:" + (e.code || e.message)), { at, o });
+    const nowText = () => p.evaluate(() => JSON.stringify(KN.store.get()));
+    /* 「削除前」（間引かない）で三つ。A のあと一日目を直し、B のあと用事を一つ足す。 */
+    const shot = await p.evaluate(async () => {
+      const S = KN.store;
+      for (let i = 0; i < 12; i++) S.addTodo({ title: "部品の試験" + i });
+      S.setDayLog("2026-12-01", { memo: "部品の一日目。" });
+      S.setDayLog("2026-12-02", { memo: "部品の二日目。" });
+      const out = {};
+      const take = async (k) => {
+        await new Promise((r) => setTimeout(r, 30));
+        const r = await KN.backup.take("削除前", { force: true });
+        out[k] = { r, at: KN.backup.list()[0].at, text: JSON.stringify(S.get()) };
+      };
+      await take("A");
+      S.setDayLog("2026-12-01", { memo: "部品の一日目を直した。" });
+      await take("B");
+      S.addTodo({ title: "部品のあとの用事" });
+      await take("C");
+      return out;
+    });
+    const heads = await p.evaluate(() => KN.backup.list());
+    const h = (k) => heads.find((x) => x.at === shot[k].at) || {};
+    t.check("10 部品で取れる（三つとも印つき）", ["A", "B", "C"].every((k) => shot[k].r === "taken" && h(k).r), JSON.stringify(heads.slice(0, 3)));
+    t.check("10 丸ごとは最新だけ（同じ日）", h("C").w && !h("A").w && !h("B").w, JSON.stringify(heads.slice(0, 3).map((x) => [x.reason, x.w])));
+    for (const k of ["A", "B", "C"]) {
+      t.check(`10 ${k}：部品から組み直すと、取ったときの中身と一字違わず同じ`, (await textOf(shot[k].at, { from: "parts" })) === shot[k].text);
+    }
+    t.check("10 C：丸ごとも同じ", (await textOf(shot.C.at, { from: "whole" })) === shot.C.text);
+
+    /* 部品が欠ける：A だけが引く「部品の一日目。」 */
+    const onlyA = (await partsOf()).find((x) => x.v.includes("部品の一日目。"));
+    t.check("10 A だけが引く部品がある", !!onlyA);
+    await p.evaluate((h) => KN.idb.run(["snapParts"], "readwrite", (t) => { t.objectStore("snapParts").delete(h); }), onlyA && onlyA.h);
+    const before = await nowText();
+    const n0 = heads.length;
+    const rA = await p.evaluate((at) => KN.backup.restore(at).then(() => "ok", (e) => e.code || e.message), shot.A.at);
+    t.check("10 欠けた控えへは戻さない（part-missing）", rA === "part-missing", rA);
+    t.check("10 欠けた控えへ戻そうとしても、記録は変わらず「復元前」も足さない",
+      (await nowText()) === before && (await p.evaluate(() => KN.backup.list().length)) === n0);
+    t.check("10 ほかの控え（B）は組み直せる", (await textOf(shot.B.at, { from: "parts" })) === shot.B.text);
+
+    /* 印が合わない：B と C が引く「部品の二日目。」の中身を書き換える */
+    const shared = (await partsOf()).find((x) => x.v.includes("部品の二日目。"));
+    await putPart({ h: shared.h, v: shared.v.replace("部品の二日目。", "部品の二日目？") });
+    t.check("10 印が合わない部品は読まない（part-bad）", (await failOf(shot.B.at, { from: "parts" })) === "part-bad");
+    t.check("10 印が合わない部品は入れ物から外す", !(await partsOf()).some((x) => x.h === shared.h));
+    t.check("10 丸ごとの控え（C）は戻せる中身のまま", (await textOf(shot.C.at, { from: "whole" })) === shot.C.text);
+    t.check("10 次に取ると、同じ中身の部品は書き直されて B がまた組み直せる",
+      (await p.evaluate(() => KN.backup.take("削除前", { force: true }))) === "taken"
+      && (await textOf(shot.B.at, { from: "parts" })) === shot.B.text);
+
+    /* 部品の入れ物ごと消える：丸ごとの控えが退路 */
+    await p.evaluate(() => KN.idb.run(["snapParts"], "readwrite", (t) => { t.objectStore("snapParts").clear(); }));
+    const newest = (await p.evaluate(() => KN.backup.list()))[0];
+    t.check("10 部品が全部消えても、最新の丸ごとは中身を返す", newest.w && (await textOf(newest.at)) === (await nowText()));
+    t.check("10 部品が全部消えたら、部品だけの控えは part-missing", (await failOf(shot.B.at)) === "part-missing");
+    const rB = await p.evaluate((at) => KN.backup.restore(at).then(() => "ok", (e) => e.code || e.message), newest.at);
+    t.check("10 最新の丸ごとへは戻せる", rB === "ok", rB);
+    await p.evaluate(() => KN.store.addTodo({ title: "入れ物が消えたあとの用事" }));
+    const D = await p.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      const r = await KN.backup.take("削除前");
+      return { r, at: KN.backup.list()[0].at, text: JSON.stringify(KN.store.get()) };
+    });
+    t.check("10 次に取ると部品がそろい、組み直せる", D.r === "taken" && (await textOf(D.at, { from: "parts" })) === D.text);
+
+    /* どの控えからも引かれない部品だけ外す */
+    await putPart({ h: "j1.試験の迷子", v: "1" });
+    await p.evaluate(() => KN.backup.settle());
+    const left = await partsOf();
+    t.check("10 どこからも引かれない部品は外す", !left.some((x) => x.h === "j1.試験の迷子"));
+    t.check("10 引かれている部品は残す（D は部品からも丸ごとからも同じ）",
+      (await textOf(D.at, { from: "parts" })) === D.text && (await textOf(D.at, { from: "whole" })) === D.text);
+    t.check("10 丸ごとは最新だけに戻る（C・E は部品だけ）",
+      (await p.evaluate(() => KN.backup.list().filter((x) => x.r && x.w).length)) === 1);
+    t.check("10 ページのエラーが無い", P.errors.length === 0, P.errors.join("\n"));
+    await P.browser.close();
   }
 
   t.check("ページのエラーが無い", errors.length === 0, errors.join("\n"));

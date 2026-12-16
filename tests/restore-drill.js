@@ -10,6 +10,8 @@
       元が勝ち、次の書き込みで写しが直る
    4. 空の端末で記録の枠を越える控え：断り → 日記を記録から外す → 復元 → 本文が一字も違わない → 最新を上書きせず
       役が決まる前から「この端末から控えを送る」が出る（守2。「いま送る」は送らずに役を「ほか」にし14日黙る）
+   5. 部品から組み直す（案C）：記録もノートも取ったときと一字違わず同じ・丸ごとは最新と前日の二つ・古い形の控えは
+      見出しも中身も変えない・同じ部品は一度だけ・部品だけの控えへ戻せて、読み直しても組み直せる
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/restore-drill.js */
 const { open, checker, fakeDropbox } = require("./lib");
@@ -344,5 +346,107 @@ async function restoreFromDropbox(page, rowText) {
   }
   t.check("エラーが出ていない（E）", !E.errors.length, E.errors.join(" | "));
   await E.browser.close();
+
+  /* ================= 5. 部品から組み直す（案C） ================= */
+  const F = await open({
+    before: async (c, p) => {
+      await c.route(/dropbox(api)?\.com/, (r) => r.abort());
+      await p.clock.setFixedTime(new Date(2026, 11, 15, 12, 30));
+    },
+  });
+  const fp = F.page;
+  let tick = new Date(2026, 11, 15, 12, 30).getTime();
+  const at5 = async (y, m, d, hh, mm) => { tick = new Date(y, m, d, hh, mm).getTime(); await fp.clock.setFixedTime(new Date(tick)); };
+  const bump = async () => { tick += 60e3; await fp.clock.setFixedTime(new Date(tick)); };
+  await settle(fp);
+  /* 古い形の控え（丸ごと・印なし）を一つ、前からあったものとして置く。 */
+  const old5 = await fp.evaluate(async () => {
+    const S = KN.store;
+    S.loadSample();
+    const pad = (n) => String(n).padStart(2, "0");
+    for (let i = 1; i <= 40; i++) S.setDayLog(i <= 30 ? `2026-10-${pad(i)}` : `2026-11-${pad(i - 30)}`, { memo: `部品の日記${i}。` });
+    for (let i = 0; i < 80; i++) S.addTodo({ title: `部品のやること${i}` });
+    const payload = JSON.stringify(S.get());
+    const head = { at: "2026-12-15T00:00:00.000Z", reason: "自動", summary: S.countsOf(S.get()), size: payload.length, out: 0 };
+    const id = await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
+      const r = t.objectStore("snaps").add(head);
+      r.onsuccess = () => t.objectStore("snapBodies").put({ id: r.result, payload });
+      return () => r.result;
+    });
+    return { head: { ...head, id }, payload };
+  });
+  await fp.evaluate(() => Promise.all([KN.store.flush(), KN.liveIdb.flush()]));
+  await fp.reload();
+  await settle(fp);
+  const take5 = async (k, edit) => {
+    await bump();
+    return fp.evaluate(async ({ k, edit }) => {
+      const S = KN.store;
+      if (edit === "day") S.setDayLog("2026-10-02", { memo: `部品の日記を直した（${k}）。` });
+      if (edit === "todo") S.addTodo({ title: `部品のあとの用事（${k}）` });
+      if (edit === "note") {
+        const now = new Date().toISOString();
+        KN.notes.put({ ...KN.notes.draft(), id: "n-" + k, body: `部品のノート（${k}）`, createdAt: now, updatedAt: now });
+        await KN.notes.flush();
+      }
+      const r = await KN.backup.take("自動");
+      return { k, r, at: KN.backup.list()[0].at, text: JSON.stringify(S.get()), notes: JSON.stringify(KN.notes.forExport().noteBook) };
+    }, { k, edit });
+  };
+  const s5 = {};
+  s5.a = await take5("a", "note");                 // 12/15（前日）
+  await at5(2026, 11, 16, 9, 30);
+  s5.b = await take5("b", "day");
+  await at5(2026, 11, 16, 10, 30);
+  s5.c = await take5("c", "todo");
+  await at5(2026, 11, 16, 11, 30);
+  s5.d = await take5("d", "note");
+  const text5 = (at, o) => fp.evaluate(({ at, o }) => KN.backup.text(at, o).catch((e) => "失敗:" + (e.code || e.message)), { at, o });
+  t.check("5 四つとも取れる", Object.values(s5).every((x) => x.r === "taken"), JSON.stringify(Object.values(s5).map((x) => x.r)));
+  for (const k of Object.keys(s5)) {
+    t.check(`5 ${k}：部品から組み直した記録が、取ったときと一字違わず同じ`, (await text5(s5[k].at, { from: "parts" })) === s5[k].text);
+    t.check(`5 ${k}：部品から組み直したノートも同じ`, (await text5(s5[k].at, { from: "parts", notes: true })) === s5[k].notes);
+  }
+  const heads5 = await fp.evaluate(() => KN.backup.list());
+  const wholes = heads5.filter((x) => x.r && x.w).map((x) => x.at).sort();
+  t.check("5 丸ごとは最新と前日の二つだけ", JSON.stringify(wholes) === JSON.stringify([s5.a.at, s5.d.at].sort()), JSON.stringify(wholes));
+  for (const k of ["a", "d"]) {
+    t.check(`5 ${k}：丸ごとと部品が一字違わず同じ`, (await text5(s5[k].at, { from: "whole" })) === s5[k].text
+      && (await text5(s5[k].at, { from: "whole", notes: true })) === s5[k].notes);
+  }
+  /* 古い形は作り替えない */
+  const old5now = await fp.evaluate((id) => KN.idb.run(["snaps", "snapBodies"], "readonly", (t) => {
+    const h = t.objectStore("snaps").get(id);
+    const b = t.objectStore("snapBodies").get(id);
+    return () => ({ head: h.result, body: b.result });
+  }), old5.head.id);
+  t.check("5 古い形の控え：見出しはそのまま（印を足さない）", JSON.stringify(old5now.head) === JSON.stringify(old5.head), JSON.stringify(old5now.head));
+  t.check("5 古い形の控え：中身は一字も変えない", !!old5now.body && old5now.body.payload === old5.payload && Object.keys(old5now.body).sort().join() === "id,payload");
+  t.check("5 古い形の控えも読める", (await text5(old5.head.at)) === old5.payload);
+  /* 同じ部品は一度だけ */
+  const store5 = await fp.evaluate(() => KN.idb.run(["snapParts"], "readonly", (t) => {
+    const r = t.objectStore("snapParts").getAll();
+    return () => ({ chars: (r.result || []).reduce((n, x) => n + x.v.length, 0),
+      day: (r.result || []).filter((x) => x.v.includes("部品の日記7。")).length });
+  }));
+  t.check("5 同じ部品は一度だけ（変わらない日記の一日は一件）", store5.day === 1, JSON.stringify(store5));
+  t.check("5 四つ取っても、部品は丸ごと一つの1.5倍より小さい", store5.chars < s5.d.text.length * 1.5 + s5.d.notes.length * 1.5, JSON.stringify(store5));
+  /* 部品だけの控えへ戻す・読み直しても同じ */
+  await bump();
+  const back5 = await fp.evaluate(async (at) => {
+    await KN.backup.restore(at);
+    return { has: KN.store.get().todos.some((x) => x.title === "部品のあとの用事（c）"),
+      day: KN.store.get().archive.days.find((x) => x.date === "2026-10-02").memo, notes: KN.notes.list().map((x) => x.id) };
+  }, s5.b.at);
+  t.check("5 部品だけの控え（b）へ戻る：あとの用事は無く、日記は b の本文",
+    !back5.has && back5.day === "部品の日記を直した（b）。", JSON.stringify(back5));
+  t.check("5 b へ戻しても、あとのノートは消さない（合わせる）", back5.notes.includes("n-d"), JSON.stringify(back5.notes));
+  await fp.evaluate(() => Promise.all([KN.store.flush(), KN.liveIdb.flush()]));
+  await bump();
+  await fp.reload();
+  await settle(fp);
+  t.check("5 読み直しても c を部品から組み直せる", (await text5(s5.c.at, { from: "parts" })) === s5.c.text);
+  t.check("エラーが出ていない（F）", !F.errors.length, F.errors.join(" | "));
+  await F.browser.close();
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
