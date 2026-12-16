@@ -706,7 +706,14 @@
       ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
       grid.prepend(ring);
     }
+    const k = (ring._k = (ring._k || 0) + 1);   // 待つあいだに次が来たら、古い一拍は置かない
     if (!cell) { ring.classList.remove("is-on"); return; }
+    /* 測るのは並べ終えた後・描く前で（総点検 速2。head.js の laidOut と同じ）。組んだ同じ拍で測ると、
+       からだの席まるごとを描く前にもう一度並べ直す。ResizeObserver は見はじめに必ず一度、同じコマの描く前に知らせる。 */
+    const ro = new ResizeObserver(() => { ro.disconnect(); if (ring._k === k && grid.isConnected && cell.isConnected) ringAt(grid, ring, cell, jump); });
+    ro.observe(grid);
+  }
+  function ringAt(grid, ring, cell, jump) {
     const n = cell.querySelector(".cal-n");
     if (!n) return;
     const g = grid.getBoundingClientRect();

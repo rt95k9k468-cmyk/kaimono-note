@@ -55,3 +55,6 @@
   一押しと読まない（app.js `watchTopTap` の `turned`）。（2026年10月26日）
 - **入ってくる inline-block の `@keyframes` に `filter` を入れない。** WebKit 26.6（Linux）のコンポジタが null を
   読んで落ちる（題の字 `.roll-in`。去る `::before` のぼかしは落ちない）。（2026年11月3日）
+- **組んだ同じ拍に位置を読まない**（`offsetHeight`・`getBoundingClientRect`・動きの付け直しの `void offsetWidth`）。席まるごとを
+  描く前に並べ直し、あとの書きこみでもう一度。読むなら ResizeObserver の最初の知らせ（同じコマの描く前。`head.js` の `laidOut`）。
+  rAF は rAF の中から来た移りでは次のコマへ回り、一コマ跳んで見える（総点検 速2・`tests/cal-press-glide.js`）。

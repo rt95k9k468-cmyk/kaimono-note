@@ -505,9 +505,12 @@
     }
     /* 同じ class が残っていると二度目が効きません。一度外して、
        次のフレームで付け直します（アニメーションの作り直し）。 */
-    el.classList.remove(spec.cls);
-    // 読むことで、ブラウザにここまでを確定させます。
-    void el.offsetWidth;
+    /* 読むのは残っているときだけ——読むと画面まるごと並べ直す（席を押した拍は組んだばかりの席ぶん。総点検 速2）。 */
+    if (el.classList.contains(spec.cls)) {
+      el.classList.remove(spec.cls);
+      // 読むことで、ブラウザにここまでを確定させます。
+      void el.offsetWidth;
+    }
     el.classList.add(spec.cls);
     return new Promise((done) => setTimeout(() => {
       el.classList.remove(spec.cls);

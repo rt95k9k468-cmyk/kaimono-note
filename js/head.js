@@ -245,18 +245,29 @@
   }
 
   /** show() の終わりに呼ばれます（app.js）。`slide` は、横に流れる移り方か。 */
+  /** el が並び終えたあと・描く前に一度だけ fn（ResizeObserver は見はじめに必ず一度知らせる）。 */
+  function laidOut(el, fn) {
+    const ro = new ResizeObserver(() => { ro.disconnect(); fn(); });
+    ro.observe(el);
+  }
   function moveCal(slide) {
     const m = calMove;
     calMove = null;
     const from = fromH;
     fromH = null;
     if (!root) return;
-    if (!m) { if (from && slide && !KN.motion.still()) resizeCal(from); return; }
-    /* 動く丈は盆の背まるごと（暦の無い席では、下の画面が盆の丈ぶん上がって盆に重なる。is-bare）。 */
-    const h = slide && !KN.motion.still() ? els.tray.offsetHeight : 0;
-    if (!(h > 0)) { if (m === "out") els.cal.replaceChildren(); return; }
-    els.cal.classList.add(m === "out" ? "is-cal-out" : "is-cal-in");
-    slidePanes(m === "out" ? h : -h, els.cal);
+    if (!m) { if (from && slide && !KN.motion.still()) laidOut(els.tray, () => resizeCal(from)); return; }
+    if (!slide || KN.motion.still()) { if (m === "out") els.cal.replaceChildren(); return; }
+    /* 測るのは並べ終えた後・描く前で（総点検 速2）。組んだ同じ拍で測ると、このあとの書きこみで描く前にもう一度並べ直す。
+       rAF でなく ResizeObserver の最初の知らせ——rAF の中から来た移り（daily ⇄ 買うもの）では rAF が次のコマへ回り、
+       一コマ行き先に跳んで見えた（tests/cal-press-glide.js）。知らせは同じコマの描く前に来る。 */
+    laidOut(els.tray, () => {
+      /* 動く丈は盆の背まるごと（暦の無い席では、下の画面が盆の丈ぶん上がって盆に重なる。is-bare）。 */
+      const h = els.tray.offsetHeight;
+      if (!(h > 0)) { if (m === "out") els.cal.replaceChildren(); return; }
+      els.cal.classList.add(m === "out" ? "is-cal-out" : "is-cal-in");
+      slidePanes(m === "out" ? h : -h, els.cal);
+    });
   }
 
   /** 下の画面（#panes）を d だけずれた所から今の所へ滑らせる（d > 0＝下から上がる、d < 0＝上から下りる）。
