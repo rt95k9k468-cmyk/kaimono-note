@@ -714,6 +714,30 @@ const AT = new Date(2026, 9, 6, 12, 34);
       && seen.length >= 1 && !seen.includes(after.normalize("NFKC").replace(/\s+/g, "").replace(/\?+$/, "")), JSON.stringify([before, after, seen.length]));
   }
 
+  /* C8（総点検）：特大・375px で書く口の字が折れても、一字だけ次の行に残さない（二行に均す）。 */
+  {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.evaluate(() => { KN.store.update((st) => { st.settings.textSize = "xl"; }); KN.app.applyTextSize("xl");
+      KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("archive"); });
+    await page.waitForSelector("#screen-archive .js-desk-write span", { timeout: 5000 });
+    await page.waitForTimeout(500);
+    const lines = await page.evaluate(() => {
+      const s = document.querySelector("#screen-archive .js-desk-write span"), r = document.createRange();
+      /* 折れるかは字（明朝の有る無し）で変わるので、一行の幅より半字ぶん狭くして、いちばん悪い折れ方を作る。 */
+      r.selectNodeContents(s); const w = r.getBoundingClientRect().width, n = s.firstChild.length;
+      s.style.width = `${w - w / n / 2}px`; s.style.flex = "none";
+      const rows = new Map();
+      for (let i = 0; i < s.firstChild.length; i++) {
+        r.setStart(s.firstChild, i); r.setEnd(s.firstChild, i + 1);
+        const b = r.getClientRects()[0]; if (!b) continue;
+        const k = Math.round(b.top / 4); rows.set(k, (rows.get(k) || 0) + 1);
+      }
+      s.style.width = ""; s.style.flex = "";
+      return [...rows.values()];
+    });
+    t.check("特大・375px：書く口の字は一字だけ次の行に残さない", lines.length <= 1 || Math.min(...lines) >= 3, JSON.stringify(lines));
+  }
+
   t.check("ページのエラーなし", errors.length === 0, errors.join(" | "));
   await browser.close();
   t.done();

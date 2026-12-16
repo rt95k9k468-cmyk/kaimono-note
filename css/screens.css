@@ -3046,6 +3046,8 @@ a.btn { text-decoration: none; }
 .arc-desk-row { display: flex; align-items: center; min-height: var(--row-h-card); padding: 0 var(--sp-2) 0 0; }
 .arc-desk-write { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4); text-align: left; color: var(--c-text-2); font: var(--fw-regular) var(--fs-md)/1.4 var(--font-display); letter-spacing: .04em; }
 .arc-desk-write svg { width: var(--ico); height: var(--ico); flex: none; color: var(--c-primary); }
+/* 特大・狭い幅で折れるときは二行に均す（「ら」一字だけ残さない。総点検 C8）。文節で折れる端末は文節で。 */
+.arc-desk-write > span { text-wrap: balance; word-break: auto-phrase; }
 .arc-desk-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--c-text-2); }
 .arc-desk-ic svg { width: var(--ico); height: var(--ico); }
 :is(.arc-desk-write, .arc-desk-ic):active { opacity: var(--press-fade); transition-delay: var(--m-press); }
