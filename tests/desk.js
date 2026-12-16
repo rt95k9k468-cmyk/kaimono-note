@@ -157,6 +157,28 @@ const { open, checker, pen, toShop } = require("./lib");
   const face = await page.evaluate(() => document.getElementById("screen-todo").dataset.face);
   t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40,
     JSON.stringify({ face, road, tl }));
+  /* C5（総点検）：「いま」より上の頁（.tk-page）があっても、右の列はその頁と同じ高さから（一行ぶん下がらない）。
+     頁の中身は日記の有る無しで変わるので、背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
+  const sideTop = async (w, h) => {
+    await page.setViewportSize({ width: w, height: h });
+    await wait(400);
+    return page.evaluate(() => {
+      const day = document.querySelector("#screen-todo .tk-day");
+      let pg = day.querySelector(":scope > .tk-page");
+      if (!pg) { pg = document.createElement("div"); pg.className = "tk-page"; day.prepend(pg); }
+      pg.style.minHeight = "120px";
+      const a = pg.getBoundingClientRect(), b = day.querySelector(":scope > .tk-side").getBoundingClientRect();
+      pg.style.minHeight = "";
+      if (!pg.childNodes.length) pg.remove();
+      return { w: innerWidth, page: Math.round(a.top), side: Math.round(b.top), left: Math.round(b.left), pageR: Math.round(a.right) };
+    });
+  };
+  for (const [w, h] of [[1440, 900], [820, 1180]]) {
+    const s = await sideTop(w, h);
+    t.check(`やることの今日（${w}px）：右の列は「いま」より上の頁と同じ高さから`, s.left >= s.pageR - 1 && Math.abs(s.side - s.page) <= 4, JSON.stringify(s));
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await wait(400);
 
   /* 週の面：左に日の行、右に期限・やること・これから（段4）。 */
   await page.click('#screen-todo .wk-faces .seg-btn[data-face="week"]');

@@ -6537,12 +6537,13 @@ button.note-when:active { opacity: var(--press-fade); }
     #screen-todo[data-face="today"] .day-slide { padding-inline: max(0px, calc((100% - var(--desk-wide)) / 2)); }
     #screen-todo[data-face="today"] .wk-faces { padding-inline: max(var(--sp-4), calc((100% - var(--desk-wide)) / 2 + var(--sp-4))); }
     /* 今日の面の二列（R3）：左に帯と時間割・済ませたもの、右に時刻なしと今週。境目 768px は窓 1024px の中身（左の列 256px）。 */
+    /* 右の列は1行目（「いま」より上の頁 .tk-page の高さ）から。2行目からだと頁のぶん下がる（総点検 C5）。 */
     #screen-todo[data-face="today"] .tk-day {
       display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); grid-template-rows: auto auto 1fr;
       column-gap: var(--sp-5); align-items: start;
     }
     #screen-todo[data-face="today"] .tk-day > .todo-day { grid-column: 1; grid-row: 2; }
-    #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 2 / span 2; }
+    #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 1 / span 3; }
     #screen-todo[data-face="today"] .tk-day > .tl-done-sec { grid-column: 1; grid-row: 3; }
   }
 }
@@ -6678,7 +6679,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
     display: grid; grid-template-columns: minmax(340px, 1.3fr) minmax(240px, 1fr); grid-template-rows: auto auto 1fr; column-gap: var(--sp-3); align-items: start;
   }
   .head:not(.is-month) ~ .panes #screen-todo[data-face="today"] .tk-day > .todo-day { grid-column: 1; grid-row: 2; }
-  .head:not(.is-month) ~ .panes #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 2 / span 2; }
+  .head:not(.is-month) ~ .panes #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 1 / span 3; }
   .head:not(.is-month) ~ .panes #screen-todo[data-face="today"] .tk-day > .tl-done-sec { grid-column: 1; grid-row: 3; }
   /* 価格：売り場ごとのまとまりを二段に流す（並べ替えはまとまりの中だけなので段をまたがない）。見出しなどは段をまたぐ。
      買うものは左にリスト・右に選んだ品の値段（下の R5 の節）。 */
@@ -6754,7 +6755,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   }
   #screen-todo[data-face="today"] .wk-faces { padding-inline: var(--sp-6); }
   #screen-todo[data-face="today"] .tk-day > .todo-day { grid-column: 1; grid-row: 2; }
-  #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 2 / span 2; }
+  #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 1 / span 3; }
   #screen-todo[data-face="today"] .tk-day > .tl-done-sec { grid-column: 1; grid-row: 3; }
 }
 
