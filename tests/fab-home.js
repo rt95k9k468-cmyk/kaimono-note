@@ -7,6 +7,7 @@
    - U17：打っているあいだ（＋が下へ引っ込んでいる）に閉じても、開いたときの＋へ縮んで帰る
    - ＋は帯と同じ段の右（docs/redesign.md 5節。帯は＋のぶん右を空け、背の真ん中がそろう）。一覧の底とトーストは帯と＋より上
    - 下へ送っても＋は引っ込まない（行の右端にかぶらないので。前の Y4 を外した）
+   - C1：指の端末で、今日の面の＋は押した拍に題へ・＋→「体重」は kg へ（週の面の＋は入らない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/fab-home.js */
 const { open, checker } = require("./lib");
 
@@ -205,6 +206,48 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
 
   t.check("エラーなし（送る）", errors.length === 0, errors.join("\n"));
+  await browser.close();
+
+  /* ---- C1：指の端末で、押した拍のうちに題へ（iOS は押した流れの focus でしか鍵盤を上げない。ui.js の focusNow）----
+     今日の面の＋ → 題・health の＋ →「体重」→ kg。週の面の＋は一行に入らない（docs/todo-items.md「勝手に出さない」）。 */
+  ({ browser, page, errors } = await open({ touch: true }));
+  const pressNow = (sel, field) => page.evaluate(({ sel, field }) => {
+    document.querySelector(sel).click();
+    const a = document.activeElement;
+    return !!a && a.matches(field);
+  }, { sel, field });
+  const closeAll = async () => {
+    await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector(".sheet.is-open"), null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  };
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(400);
+  t.check("指：今日の面の＋は、押した拍のうちに題へ", await pressNow("#dock .js-open-add", ".sheet.is-open .js-title"));
+  await page.waitForTimeout(500);
+  t.check("指：今日の面の＋の題は、紙が置かれたあとも題のまま", await page.evaluate(() => document.activeElement.matches(".sheet.is-open .js-title")));
+  await closeAll();
+  await page.click('#screen-todo .wk-faces [data-face="week"]');
+  await page.waitForTimeout(400);
+  const wk = await pressNow("#dock .js-open-add", ".sheet.is-open .js-title");
+  await page.waitForTimeout(500);
+  t.check("指：週の面の＋は題へ入らない（鍵盤を勝手に出さない）", !wk && await page.evaluate(() => !document.activeElement.matches("input, textarea")));
+  await closeAll();
+  await page.evaluate(() => KN.app.showScreen("diet"));
+  await page.waitForTimeout(400);
+  await page.locator("#dock .js-open-add").click();
+  await page.waitForSelector("#dock .fab-menu-b");
+  const kg = await page.evaluate(() => {
+    [...document.querySelectorAll("#dock .fab-menu-b")].find((b) => b.textContent.includes("体重")).click();
+    const a = document.activeElement;
+    return !!a && a.matches(".sheet.is-open .js-kg");
+  });
+  t.check("指：＋ →「体重」は、押した拍のうちに kg へ", kg);
+  await page.waitForTimeout(500);
+  t.check("指：体重の kg は、紙が置かれたあとも kg のまま", await page.evaluate(() => document.activeElement.matches(".sheet.is-open .js-kg")));
+  await closeAll();
+  t.check("エラーなし（指）", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();
 })();
