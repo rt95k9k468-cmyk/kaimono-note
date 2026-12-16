@@ -3,6 +3,7 @@
    - 二つの店に値段がある品物：安いほうの店に王冠。紙の頭は「最安 店 値段」
    F5（11月12日）：店で絞る札（S1）・鍵盤の税抜と率（S3）・前回との差とこれまでの最安（S4）も。
    点検14（11月25日）：価格の棒の店名は7字（ドラッグストア）まで切れない。
+   - 足した値段の知らせ（12月16日）：［日付］で暦から昨日へ・元に戻すで今日へ
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/crown.js */
 const { open, checker } = require("./lib");
 
@@ -123,6 +124,24 @@ const { open, checker } = require("./lib");
   }, ids.one);
   t.check("S3：保存は税込の一つの数（記録の形は同じ）・品の率は直したほう", saved.price === Math.floor(100 * (1 + rate1 / 100))
     && saved.rate === rate1 && saved.keys === "amount,date,id,price,storeId", JSON.stringify(saved));
+  /* 見た日が今日とは限らない（12月16日）：足した知らせの［日付］→ 暦で昨日へ、元に戻すで今日へ。 */
+  const bDay = () => page.evaluate((id) => {
+    const S = KN.store, b = S.get().stores.find((x) => x.name === "試しの店B");
+    const pr = S.getProduct(id).prices.filter((x) => x.storeId === b.id).pop();
+    return KN.util.dayKey(new Date(pr.date));
+  }, ids.one);
+  const today = await page.evaluate(() => KN.util.todayKey());
+  const yest = await page.evaluate(() => KN.util.shiftDay(KN.util.todayKey(), -1));
+  await page.locator(".toast .toast-action", { hasText: "日付" }).click();
+  await wait(400);
+  /* 月の頭なら昨日は前の月——‹ で戻してから押す。 */
+  const pick = (k) => page.evaluate((k) => { const b = document.querySelector(`.pop-cal [data-day="${k}"]`); if (b) b.click(); return !!b; }, k);
+  if (!(await pick(yest))) { await page.click(".pop-cal .js-prev"); await wait(200); await pick(yest); }
+  await wait(400);
+  const moved = await bDay();
+  await page.locator(".toast .toast-action", { hasText: "元に戻す" }).click();
+  await wait(300);
+  t.check("日付：足した値段の日を昨日へ、元に戻すで今日へ", moved === yest && (await bDay()) === today, `${moved} → ${await bDay()}`);
   await page.keyboard.press("Escape");
   await wait(600);
   /* S4 底値の一言：記録が二つ以上なら「これまでの最安 ¥◯（店・日）」。 */

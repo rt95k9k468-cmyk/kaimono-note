@@ -4012,6 +4012,22 @@
     return rec;
   }
 
+  /** 値段の一件の日を直す（見た日が今日とは限らない）。返りは元に戻す手（変わらなければ null）。 */
+  function setPriceDate(productId, priceId, when) {
+    const p = getProduct(productId);
+    const pr = p && (p.prices || []).find((x) => x.id === priceId);
+    const d = new Date(when);
+    if (!pr || isNaN(d.getTime()) || pr.date === d.toISOString()) return null;
+    const prev = pr.date, next = d.toISOString();
+    const put = (v) => update((s) => {
+      const q = s.products.find((x) => x.id === productId);
+      const r = q && q.prices.find((x) => x.id === priceId);
+      if (r) r.date = v;
+    });
+    put(next);
+    return () => put(prev);
+  }
+
   /**
    * カテゴリの中の並び順。
    *
@@ -5657,7 +5673,7 @@
     findProductByName, findStoreByName, guessCategory,
     learnCategory, forgetCategory, forgetAllCategories, learnedList,
     productMark, autoMark, productColor, catInk, productInk: (p) => catInk(productColor(p)),
-    currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt,
+    currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,
     addStore, addProduct, addItem, addPrice, setArchived,
     reorderProducts, sortProductsInCategory,
     addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
