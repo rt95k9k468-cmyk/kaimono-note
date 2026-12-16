@@ -220,6 +220,10 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
     faces.map((f) => f.title).join("／"));
 
   /* ---------- 画面：＋（ひとこと入力）と受信箱（区切り4） ---------- */
+  /* ここから先は動きを見ない（中身・数・文言・読み直し）。本物の長さの動き（紙の開閉・面の滑り）を毎回待つと
+     全体で2分ちかく待つので、動きを減らす設定で回す（アプリは CSS の動きを瞬時にする）。動きを見る所は動きのまま：
+     上の面の札（流れない）と、A5 の頁（写し・左端から引いて戻る）。 */
+  await page.emulateMedia({ reducedMotion: "reduce" });
   /* 週のふり返りの曜日（既定は日曜）に回してもホームに段が増えないよう、今日は見直し済みに（壁の時計で形を変えない）。 */
   await page.evaluate(() => KN.store.social.setSettings({ lastReview: KN.util.todayKey() }));
   const fab = await page.evaluate(() => {
@@ -2833,6 +2837,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
 
   /* AUDIT A0 B3：期間ものの すること の期限は終わりの日（関東のお歳暮 12/1〜12/20 を 12/5 に見る）。家の行の丸薬も。 */
   const b3 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 5, 12, 30)); } });
+  await b3.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
   await calm(b3.page);
   const due = await b3.page.evaluate(async () => {
     const L = KN.store.social, wait = () => window.__quiet();
@@ -2853,6 +2858,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   /* AUDIT A1（8節）：B5 贈り物の紙は頭から・向き→相手→品→金額→行事→日・日は今日／B6 新しい家にもホームルールの欄（空なら書かない）／
      B7 亡くなった人は相手の札・家の人数に無く、人の頁は「故」・命日・年忌／ひとことの読み（名だけ・来週・週末・明日・行事なしの もらった）。2026-12-12 は土曜。 */
   const a1 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 12, 12, 30)); } });
+  await a1.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
   await calm(a1.page);
   const A = await a1.page.evaluate(async () => {
     const L = KN.store.social, S = KN.screens.social, wait = () => window.__quiet();
@@ -2936,6 +2942,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
      副にカードの説明を出さない・古い行（日付の字と添え字の一行）が残らない・畳みの印は下向きで朱でない。2026-12-12 は土曜。 */
   const a2 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 12, 12, 30)); } });
   await a2.page.setViewportSize({ width: 390, height: 844 });
+  await a2.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
   await calm(a2.page);
   const R2 = await a2.page.evaluate(async () => {
     const L = KN.store.social, S = KN.screens.social, wait = () => window.__quiet(), d = (n) => KN.social.addDays("2026-12-12", n);
@@ -2999,6 +3006,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
      ホーム・予定の一覧・盤・daily の札と重ね・ふり返り・人の頁。盤は字を切らず色の点と件数、準備開始は盤に出さない。記録は増えない。 */
   const a3 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 12, 12, 30)); } });
   await a3.page.setViewportSize({ width: 390, height: 844 });
+  await a3.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
   await calm(a3.page);
   const R3 = await a3.page.evaluate(async () => {
     const L = KN.store.social, S = KN.screens.social, wait = () => window.__quiet(), T = "2026-12-12";
@@ -3062,6 +3070,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   /* AUDIT A4（8節）：つなぐ——その年の「あげた／予定」があれば提案は済（棚に書かない・贈り物を消せば戻る・去年の分は効かない）。
      受信箱の行から 保留・会った・やること へ移す（保存すると受信箱から外れ、元に戻すと戻る）。帰省のカードの行の副に帰省の記録の要約。 */
   const a4 = await open({ before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 11, 5, 12, 30)); } });
+  await a4.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
   await calm(a4.page);
   const R4 = await a4.page.evaluate(async () => {
     const L = KN.store.social, S = KN.screens.social, R = KN.socialRules, wait = () => window.__quiet(), T = "2026-12-05";
@@ -3201,6 +3210,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   /* A6 7節6：亡くなった人は家族・人の一覧と検索に出さない（家の頁に「故」で残る） */
   {
     const d6 = await open();
+    await d6.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
     await calm(d6.page);
     const r6 = await d6.page.evaluate(async () => {
       const L = KN.store.social; KN.store.reset();
@@ -3220,6 +3230,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   /* 道（screen.md「道」）：戻る先は来た道。人→家→家の人で落ちない・回らない／道の名・いまの札・again で頭へ／家の「年賀状など」の ‹ は家へ／家の予定は紙 */
   {
     const d7 = await open();
+    await d7.page.emulateMedia({ reducedMotion: "reduce" });   // 動きは見ない（上の「ここから先は動きを見ない」）
     await calm(d7.page);
     const r7 = await d7.page.evaluate(async () => {
       const L = KN.store.social, S = KN.screens.social, w = () => window.__quiet(), add = (d, n) => KN_add(d, n);
