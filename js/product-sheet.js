@@ -669,14 +669,27 @@
       const had = store.currentPrices(p).find((x) => x.storeId === selectedStore);
       const vs = vsLast(store.lastPrice(store.getProduct(productId), selectedStore), price);
       store.setTaxRate(productId, parseFloat(priceEl.dataset.rate));
-      store.addPrice(productId, { storeId: selectedStore, price });
+      const rec = store.addPrice(productId, { storeId: selectedStore, price });
       haptic(12);
       priceEl.value = "";
       // Which shop it went to, out loud. A price is only ever meaningful with
       // a shop attached, and this is the moment the wrong one would be caught.
+      /* 見た日が今日とは限らない——［日付］は暦の小窓（値段の詳細の「記録した日」と同じ）。元に戻すは足した一件を外す。 */
+      const shop = st ? st.name : "この店";
       KN.ui.toast((had
-        ? `${st ? st.name : "この店"}を ${yen(had.price)} → ${yen(price)} にしました`
-        : `${st ? st.name : "この店"}に ${yen(price)} を記録しました`) + (vs && !had ? `　${vs}` : ""));
+        ? `${shop}を ${yen(had.price)} → ${yen(price)} にしました`
+        : `${shop}に ${yen(price)} を記録しました`) + (vs && !had ? `　${vs}` : ""), { actions: [
+        { label: "日付", onClick: (b) => KN.ui.popCalendar(b, { value: isoToDay(rec.date), label: "記録した日", onPick: (day) => {
+          const undo = store.setPriceDate(productId, rec.id, dayToIso(day, rec.date));
+          if (!undo) return;
+          onAdded();
+          KN.ui.toast(`${shop} ${yen(price)} ${KN.util.formatDay(day)}`, { action: { label: "元に戻す", onClick: () => { undo(); onAdded(); } } });
+        } }) },
+        { label: "元に戻す", onClick: () => {
+          store.update((s) => { const q = s.products.find((x) => x.id === productId); if (q) q.prices = q.prices.filter((x) => x.id !== rec.id); });
+          onAdded();
+        } },
+      ] });
       onAdded();
     });
 
