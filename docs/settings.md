@@ -194,6 +194,8 @@ SETTINGS SCREEN に表がある。
   コピーの頭には端末の事実（roadmap-seamless の
   N9）：版・ホーム画面か・persisted・`field-sizing`／`text-autospace` と、最後の5回の起動（入口がネットか控えか・
   入口まで・組み終わりまで・読み直したか。鍵 `kaimono-note-launches`、時間だけで日付・回数は持たない）。
+  控え一件の内訳（`snapParts`。総点検 B2 の案C の物差し）：開いたとき裏で新しい控えと古い控えを読み、日記の日・ノート・
+  そのほかの鍵に割って数・字数・古い控えと同じ数。読むだけ・数と鍵の名前だけ。Dropbox の送れなかった理由も kind `dropbox` で。
 - **二つ目の鍵（CSP）**（R29、2026年9月29日）：`index.html` の meta。`script-src 'self'`
   （直書きのスクリプトは無い）・`object-src 'none'`・`base-uri 'self'`・`img-src 'self' data:
   blob:`・`style-src 'self' 'unsafe-inline'`（style 属性）・`connect-src 'self' https: wss://*.workers.dev`（中継所・

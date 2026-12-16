@@ -269,6 +269,12 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => { for (let i = 0; i < 60; i++) KN.errlog.note("error", new Error(`数の試験 ${i}`), { file: "x.js", line: i }); });
   const n60 = await page.evaluate(() => KN.errlog.list());
   t.check("新しい50件まで", n60.length === 50 && n60[0].msg.includes("数の試験 59"), String(n60.length));
+  /* 控え一件の内訳（総点検 B2 の案C の物差し）：新しい控えと古い控えを、日記の日・ノート・そのほかに割って数と字数、古い控えと同じ数。 */
+  await page.evaluate(async () => {
+    await KN.backup.take("取り込む前", { force: true, now: true });   // 間引かれない理由で、同じ一時間に二件
+    KN.store.update((s) => { s.todos.push({ id: "t-snap", title: "控えの差の試験" }); });
+    await KN.backup.take("試験の後", { force: true, now: true });
+  });
   await page.evaluate(() => {
     KN.errlog.clear();
     KN.errlog.note("error", new Error("一覧に出るエラー"), { file: "screen-list.js", line: 12 });
@@ -287,9 +293,15 @@ const { open, checker } = require("./lib");
   t.check("一覧に文・画面・ファイルと行が見える（コピーの前に中身が見える）",
     E2.includes("一覧に出るエラー") && E2.includes("screen-list.js:12"), E2.slice(0, 200));
   t.check("まだ写していないものは「コピーした」に出ない（一度だけ）", !E2.includes("コピーした") && E2.split("一覧に出るエラー").length === 2, E2.slice(0, 300));
+  const snapN = await page.evaluate(() => KN.errlog.snapParts().then(() => KN.backup.list().filter((h) => !h.ls).length));
   await rowOf("コピー").click();
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
+  t.check("コピーに控え一件の内訳（計・日記の日・ノート・そのほかの大きい鍵と、古い控えと同じ数。中身は出さない）",
+    snapN >= 2 && new RegExp(`^控え一件 計 \\d+字（記録 \\d+・ノート \\d+）\\| 持てている ${snapN}件 \\| 比べた控え [\\d.]+日前$`, "m").test(clip)
+      && /^ 日記の日 \d+件 \d+字 最大 \d+ \| 同じ \d+件$/m.test(clip) && /^ ノート \d+件 \d+字 最大 \d+ \| 同じ \d+件$/m.test(clip)
+      && /^ そのほか \d+鍵 \d+字 \| 同じ \d+鍵 \| .*todos \d+（違う）/m.test(clip) && !clip.includes("控えの差の試験"),
+    clip.split("\n").filter((l) => /^(控え一件| )/.test(l)).join(" / "));
   t.check("コピーすると、一覧の中身が字になる", clip.includes("一覧に出るエラー") && clip.includes("screen-list.js:12"), clip.slice(0, 120));
   /* 写したら片付いた扱い：数から外れ、一覧の下へ。時刻は端末の時刻。枠の合計と自動の控えの大きさ。30日で消える（11月29日）。 */
   t.check("コピーの時刻は端末の時刻（UTC の Z ではない）", /^\d{4}-\d\d-\d\d \d\d:\d\d \| /m.test(clip) && !/\d\dZ \|/.test(clip), clip.slice(0, 160));

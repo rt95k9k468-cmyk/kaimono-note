@@ -34,6 +34,8 @@
     const done = list.filter((r) => !seen.has(key(r)));
     // 開いた記録（js/live-idb.js）。数と番号だけ。localStorage と一緒に消えない側。
     const journal = KN.liveIdb ? KN.liveIdb.journalText() : "";
+    /* 控え一件の内訳（読むだけ・重い）。開いた画面を先に出してから。コピーに載る。 */
+    setTimeout(() => { if (KN.errlog.snapParts) KN.errlog.snapParts(); }, 300);
     const when = (iso) => {
       const d = new Date(iso);
       return isFinite(d) ? `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}` : "";

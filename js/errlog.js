@@ -209,7 +209,70 @@
       }
       room = `枠 計 ${all}字 | 自動の控え ${snap}字`;
     } catch (_) { /* 測れない */ }
-    return [head, size, parts, room, ...rows].filter(Boolean).join("\n");
+    return [head, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
+  }
+
+  /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------
+     いちばん新しい自動の控えを、日記の日・ノート・そのほかの記録（鍵ごと）に割って数と字数。いちばん古い控えと
+     同じ中身のものの数も（同じ中身を一度だけ持つ形にしたら、どれだけ減るかの見当）。**読むだけ。** 出すのは数と
+     鍵の名前だけ——中身・題・日付は出さない。重いので、困ったときの記録を開いたときだけ（settings-look.js）。 */
+  let snapLine = "", snapAt = 0, snapRun = null;
+  function snapBody(id) {
+    return KN.idb.run(["snapBodies"], "readonly", (t) => {
+      const r = t.objectStore("snapBodies").get(id);
+      return () => r.result || null;
+    });
+  }
+  function snapSplit(b) {
+    if (!b || typeof b.payload !== "string") return null;
+    const st = JSON.parse(b.payload) || {};
+    const arc = st.archive || {};
+    const rest = new Map();
+    const put = (k, v) => rest.set(k, JSON.stringify(v === undefined ? null : v));
+    Object.keys(st).forEach((k) => { if (k !== "archive") put(k, st[k]); });
+    Object.keys(arc).forEach((k) => { if (k !== "days") put(`archive.${k}`, arc[k]); });
+    let notes = [];
+    if (typeof b.notes === "string") {
+      const book = JSON.parse(b.notes) || {};
+      notes = (book.notes || []).map((n) => JSON.stringify(n));
+      Object.keys(book).forEach((k) => { if (k !== "notes") put(`noteBook.${k}`, book[k]); });
+    }
+    return { days: (arc.days || []).map((d) => JSON.stringify(d)), notes, rest,
+      payload: b.payload.length, nb: typeof b.notes === "string" ? b.notes.length : 0 };
+  }
+  function snapParts() {
+    if (snapRun && Date.now() - snapAt < 60e3) return snapRun;
+    snapAt = Date.now();
+    snapRun = (async () => {
+      try {
+        if (!KN.backup || !KN.idb || !KN.idb.available()) return "";
+        await KN.backup.ready();
+        const heads = KN.backup.list().filter((h) => !h.ls && h.id != null);   // 新しい順
+        if (!heads.length) { snapLine = "控え一件 なし"; return snapLine; }
+        const nw = heads[0], old = heads[heads.length - 1];
+        const A = snapSplit(await snapBody(nw.id));
+        if (!A) { snapLine = "控え一件 読めない"; return snapLine; }
+        const B = old === nw ? null : snapSplit(await snapBody(old.id));
+        const sum = (a) => a.reduce((n, s) => n + s.length, 0);
+        const max = (a) => a.reduce((n, s) => Math.max(n, s.length), 0);
+        const same = (a, b) => { if (!b) return 0; const s = new Set(b); return a.filter((x) => s.has(x)).length; };
+        const ago = B ? Math.round((Date.parse(nw.at) - Date.parse(old.at)) / 864e5 * 10) / 10 : 0;
+        const row = (name, a, b) => ` ${name} ${a.length}件 ${sum(a)}字 最大 ${max(a)}${B ? ` | 同じ ${same(a, b)}件` : ""}`;
+        const keys = [...A.rest].map(([k, v]) => [k, v.length, !!B && B.rest.get(k) === v]).sort((x, y) => y[1] - x[1]);
+        /* 違う鍵は全部（変わるものの大きさ）、同じ鍵は大きい6つ。比べる控えが無ければ大きい8つ。 */
+        const shown = B ? keys.filter((k) => !k[2]).concat(keys.filter((k) => k[2]).slice(0, 6)) : keys.slice(0, 8);
+        snapLine = [
+          `控え一件 計 ${A.payload + A.nb}字（記録 ${A.payload}・ノート ${A.nb}）| 持てている ${heads.length}件 | `
+            + (B ? `比べた控え ${ago}日前` : "比べる控え なし"),
+          row("日記の日", A.days, B && B.days),
+          row("ノート", A.notes, B && B.notes),
+          ` そのほか ${keys.length}鍵 ${keys.reduce((n, k) => n + k[1], 0)}字 | ${B ? `同じ ${keys.filter((k) => k[2]).length}鍵 | ` : ""}`
+            + shown.map(([k, n, s]) => `${k} ${n}${B ? `（${s ? "同じ" : "違う"}）` : ""}`).join("・"),
+        ].join("\n");
+      } catch (_) { snapLine = "控え一件 測れない"; }
+      return snapLine;
+    })();
+    return snapRun;
   }
 
   /** コピーする字。端末の事実のあとに、いちばん新しいものから。 */
@@ -219,5 +282,5 @@
       r.n ? `×${r.n}` : "", r.msg].filter(Boolean).join(" | "))].join("\n");
   }
 
-  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, KEY, LAUNCH_KEY, version };
+  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, snapParts, KEY, LAUNCH_KEY, version };
 })();
