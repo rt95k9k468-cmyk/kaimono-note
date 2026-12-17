@@ -110,8 +110,9 @@
 
   /* 根っこの束：時間割（見方と一日の枠）・見直す日・知らせ（通知・カレンダー）・取り込み（Google・誕生日）・
      置き直しの控え。一日の始まりと終わりを「一日の道」の見出しの下に置くと、道の設定に見える。 */
-  /** tasks の一枚（根っこの入口「tasks」の先）。一枚に：時間割 → 見直す間隔（その場で選ぶ）→ 記録 → 取り込み。
-      通知は「通知・プライバシー」、カレンダーと誕生日のショートカットは「連携・ヘルプ」へ。 */
+  /** daily の一枚（根っこの入口「daily」、id は tasks）。一枚に：時間割 → 見直す間隔（その場で選ぶ）→ 記録 → 取り込み →
+      買うもの（2026年12月17日。前は席の「shopping」の一枚。席を下の帯と同じ五つに）。
+      通知は「通知・ロック」、カレンダーと誕生日のショートカットは「連携」へ。 */
   function tasksPageRows() {
     const s = store.get().settings;
     const timeline = s.todoTimeline !== false;
@@ -137,10 +138,11 @@
         value: (() => { const f = store.slipFacts(); return f.todos ? `${f.todos}件` : ""; })(),
         onTap: () => go("slips") })),
       ...(tasksImportRows().length ? [head("取り込み"), card(tasksImportRows())] : []),
+      ...S.shoppingPageRows(),
     ];
   }
 
-  /** Google から（js/google-import.js）。取り消しは取り込みがあるときだけ。tasks の一枚と「取り込み」の一枚の両方に出す。 */
+  /** Google から（js/google-import.js）。取り消しは取り込みがあるときだけ。daily の一枚だけに出す。 */
   function tasksImportRows() {
     if (KN.util.folded("googleImport") || !KN.googleImport) return [];
     const batches = store.googleBatches();

@@ -18,19 +18,19 @@
      行に出して、中身は「›」の先へ。価格の画面の上にあった「68商品・10店舗」も
      ここへ——あちらでは値札の並びそのものが数を見せていて、その上でもう一度
      数えた結果を書くのは、同じことを二度言うことでした。 */
-  /** shopping の一枚（根っこの入口「shopping」の先）：お店・カテゴリ・おぼえた振り分けと、表示。 */
+  /** 買うものの束（daily の一枚のいちばん下。2026年12月17日。前は席の「shopping」の一枚）：お店・カテゴリ・
+      おぼえた振り分けと、表示。 */
   function shoppingPageRows() {
     const s = store.get();
     const learned = store.learnedList().length;
     return [
-      head("一覧"),
+      head("買うもの"),
       card(
         navRow({ title: "お店", value: `${(s.stores || []).length}件`, onTap: () => go("stores") }),
         navRow({ title: "カテゴリ", value: `${(s.categories || []).length}件`, onTap: () => go("cats") }),
         /* カテゴリの自動判定が覚えたもの。空でも開いて「ありません」と見せる。 */
         navRow({ title: "おぼえた振り分け", value: learned ? `${learned}件` : "なし", onTap: () => go("learned") })
       ),
-      head("表示"),
       /* 既定で畳む（roadmap-3.1 の S4）。 */
       card(
         switchRow({

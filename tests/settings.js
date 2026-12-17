@@ -1,4 +1,4 @@
-/* 設定の主な筋（R20）と、エラーの記録（R23。11月5日まで「困ったときの記録」）・使用量の内訳（R24）。
+/* 設定の主な筋（R20）と、困ったときの記録（R23。根っこの「困ったとき」）・使用量の内訳（R24）。
 
    主な筋：どの歯車からも全部の席が一枚に並ぶ（押した席 → general → 残り）・スイッチを切ると
    記録に入り読み直しても残る・外観で「ダーク」が効いて残る・「›」で潜って戻る。
@@ -34,8 +34,8 @@ const { open, checker } = require("./lib");
   };
 
   /* ---------------- 主な筋 ---------------- */
-  /* 根っこは入口だけの一枚（2026年11月5日。意7a で 控えの一行・見た目と操作・席・記録を守る の四つ・連携・ヘルプ）。
-     どの歯車から開いても同じ並び。入口の先の一枚に中身が全部並ぶ。 */
+  /* 根っこは入口だけの一枚（2026年11月5日。12月17日に Dropbox・バックアップ／見た目と操作／五つの席／連携・困ったとき の十一）。
+     どの歯車から開いても同じ並び。入口の先の一枚に中身が全部並ぶ。どの一枚にも道は一つ（docs/settings.md「一つの道」）。 */
   const into = async (title) => {
     const n = await page.locator(".set-layer").count();
     await rowOf(title).click();
@@ -44,19 +44,19 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(300);
     return page.locator(top).innerText();
   };
-  const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "social", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
+  const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・ロック", "archive", "notes", "daily", "social", "health", "連携", "困ったとき"];
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()));
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();
-  t.check("根っこは入口だけの一枚（十四）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
-  t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・装い・文字") && rootText.includes("時間割・一日の道・見直す間隔"),
+  t.check("根っこは入口だけの一枚（十一）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
+  t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・装い・文字") && rootText.includes("時間割・見直す間隔・買うもの"),
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
-    (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 14);
-  /* 意7a：入口の背は 60px に揃う。端末の外の控えは値で言う（まだ）。 */
+    (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 11);
+  /* 意7a：入口の背は 60px に揃う。Dropbox は値で言う（つないでいない端末は「つないでいません」）。 */
   const hs = await page.$$eval(`${top} .set-row.is-entry`, (rs) => rs.map((r) => Math.round(r.getBoundingClientRect().height)));
-  t.check("入口の背は 60px に揃う", hs.length === 14 && hs.every((h) => h === 60), hs.join());
-  t.check("控えの一行：まだ", (await rowOf("端末の外の控え").locator(".set-val").innerText()).trim() === "まだ");
+  t.check("入口の背は 60px に揃う", hs.length === 11 && hs.every((h) => h === 60), hs.join());
+  t.check("Dropbox の一行：つないでいません", (await rowOf("Dropbox").locator(".set-val").innerText()).trim() === "つないでいません");
   await into("daily");
 
   /* 一日の道は 上・下・出さない（2026年10月19日。前は「一日の道を出す」のスイッチ）。
@@ -142,19 +142,21 @@ const { open, checker } = require("./lib");
     T1.includes("やることの時刻を知らせる") && /ロック/.test(T1), T1.slice(0, 200));
   await back();
   const TT = await into("daily");
-  t.check("tasks の一枚に時間割・見直す間隔（その場で選ぶ）・置き直しの記録・取り込み",
-    ["今日を時間割で見る", "一日の道", "一日の始まり", "これから", "待つ", "いつか", "置き直しの記録", "外部アプリから取り込む"]
+  t.check("daily の一枚に時間割・見直す間隔（その場で選ぶ）・置き直しの記録・取り込み・買うもの（前は席の shopping）",
+    ["今日を時間割で見る", "一日の道", "一日の始まり", "これから", "待つ", "いつか", "置き直しの記録", "外部アプリから取り込む",
+      "買うもの", "お店", "カテゴリ", "おぼえた振り分け", "「そろそろ切れそう」を出す"]
       .every((x) => TT.includes(x)) && (await page.locator(`${top} .set-row.is-pick`, { hasText: "これから" }).count()) === 1, TT.slice(0, 240));
   await back();
-  const HP = await into("連携・ヘルプ");
-  t.check("連携・ヘルプに中継所・誕生日・小窓・エラーの記録・アイコンの報告",
-    ["中継所", "誕生日のショートカット", "小窓の組み方", "エラーの記録", "アイコンの報告"].every((x) => HP.includes(x)), HP.slice(0, 200));
+  const HP = await into("連携");
+  t.check("連携に同期の部屋・中継所・誕生日（小窓の組み方は Dropbox、困ったときは根っこ）",
+    ["同期の部屋", "中継所", "誕生日のショートカット"].every((x) => HP.includes(x)) && !HP.includes("小窓の組み方") && !HP.includes("エラー"), HP.slice(0, 200));
   t.check("「カレンダー ›」はショートカット App のある端末だけ（連携の束）",
     HP.includes("カレンダー") === (await page.evaluate(() => !!(KN.ics && KN.ics.apple()))));
   await back();
 
   await openSettings("archive");
   t.check("daily の歯車からも同じ入口", (await entries()).join() === ENTRIES.join(), (await entries()).join());
+  t.check("出し入れの一枚は無い（書き出し・取り込みは席の一枚だけ）", !(await page.locator(top).innerText()).includes("出し入れ"));
   const D1 = await into("archive");
   /* 構2：「「あの日」を出す」は「いまごろ・年々」に、「月のまとめ」の行は外した。 */
   t.check("daily の一枚に見え方の行（いまごろ・年々・出す範囲・季節。月のまとめは無い）",
@@ -167,9 +169,9 @@ const { open, checker } = require("./lib");
   await back();
 
   await openSettings("list");
-  const SH = await into("shopping");
-  t.check("shopping の一枚に お店・カテゴリ・おぼえた振り分け・「そろそろ切れそう」",
-    ["お店", "カテゴリ", "おぼえた振り分け", "「そろそろ切れそう」を出す"].every((x) => SH.includes(x)), SH.slice(0, 200));
+  const SH = await into("daily");
+  t.check("買うものの歯車からも daily の一枚（お店・カテゴリ・おぼえた振り分け・「そろそろ切れそう」）",
+    ["お店", "カテゴリ", "おぼえた振り分け", "「そろそろ切れそう」を出す"].every((x) => SH.includes(x)), SH.slice(-200));
   /* 何も覚えていなくても「›」の先の一枚（前は知らせが出るだけだった）。 */
   const LR = await into("おぼえた振り分け");
   t.check("おぼえた振り分けは一枚（空なら「ありません」）", LR.includes("ありません"), LR.slice(0, 120));
@@ -178,16 +180,16 @@ const { open, checker } = require("./lib");
 
   await openSettings("diet");
   const H1 = await into("health");
-  t.check("health の一枚に目標・気づいたこと・取り込み（ヘルスケア・中継所）・書き出し（AIに分析も）",
-    ["目標", "「気づいたこと」を出す", "開いたら自動で取り込む", "ヘルスケアから取り込む", "中継所", "記録を書き出す", "AIに分析してもらう"]
-      .every((x) => H1.includes(x)) && !H1.includes("AIの窓口") && !H1.includes("日ごとの表"), H1.slice(0, 300));
+  t.check("health の一枚に目標・気づいたこと・取り込み（ヘルスケア。中継所は連携だけ）・書き出し（AIに分析も）",
+    ["目標", "「気づいたこと」を出す", "開いたら自動で取り込む", "ヘルスケアから取り込む", "記録を書き出す", "AIに分析してもらう"]
+      .every((x) => H1.includes(x)) && !H1.includes("中継所") && !H1.includes("AIの窓口") && !H1.includes("日ごとの表"), H1.slice(0, 300));
   await back();
-  /* 意7b：記録を守るの四枚。束はそのまま振り分け、置きかえる操作は一番下の束で墨の字と絵。 */
-  const B0 = await into("控え");
-  t.check("控え：保存・確かめる・戻す（消す口は無い）",
-    ["バックアップを保存", "Dropbox へ自動で送る", "バックアップを確かめる", "戻す——いまの記録を置きかえる", "控えから戻す", "自動の控えから戻す"]
-      .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("この端末の中"), B0.slice(0, 300));
-  t.check("帯の題は「控え」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "控え");
+  /* 12月17日：バックアップの一枚に 保存・確かめる／この端末／戻す（戻す道は全部ここ。Dropbox から戻すも）。置きかえる操作は一番下の束で墨の字と絵。 */
+  const B0 = await into("バックアップ");
+  t.check("バックアップ：保存・確かめる・この端末・戻す四つ（消す口も Dropbox へ行く行も無い）",
+    ["バックアップを保存", "バックアップを確かめる", "この端末", "戻す——いまの記録を置きかえる", "ファイルから戻す", "自動バックアップから戻す", "Dropbox から戻す"]
+      .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("Dropbox へ") && !B0.includes("控え"), B0.slice(0, 300));
+  t.check("帯の題は「バックアップ」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "バックアップ");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {
     const last = cs[cs.length - 1];
     const rows = [...last.querySelectorAll(".set-row")];
@@ -195,24 +197,14 @@ const { open, checker } = require("./lib");
     return { n: rows.length, lead: rows.every((r) => r.querySelector(".set-lead svg") && !r.classList.contains("is-act")),
       same: act && rows.every((r) => getComputedStyle(r.querySelector(".set-title")).color !== getComputedStyle(act).color) };
   });
-  t.check("戻すは一番下の束・墨の字と絵（朱の字は保存と確かめるだけ）", ink.n >= 2 && ink.lead && ink.same, JSON.stringify(ink));
-  await back();
-  const SY = await into("同期");
-  t.check("同期：ノートの同期", SY.includes("ノートの同期") && !SY.includes("バックアップを保存"), SY.slice(0, 200));
-  await back();
+  t.check("戻すは一番下の束・墨の字と絵（朱の字は保存と確かめるだけ）", ink.n >= 3 && ink.lead && ink.same, JSON.stringify(ink));
   const DV = await into("この端末");
-  t.check("この端末：中身・点検", DV.includes("iPhone の枠") && DV.includes("記録を点検する") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
+  t.check("この端末：中身（点検は困ったとき）", DV.includes("iPhone の枠") && !DV.includes("記録を点検する") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
   await back();
-  await into("出し入れ");
-  const BO = await into("書き出し");
-  t.check("書き出しの一枚はタブごと（archive・notes・health）。同じ行がタブの一枚にもある",
-    ["バックアップを保存", "期間を選んで書き出す", "年の本", "ノートを書き出す", "目次をコピー", "記録を書き出す", "AIに分析してもらう"]
-      .every((x) => BO.includes(x)), BO.slice(0, 300));
   await back();
-  const BI = await into("取り込み");
-  t.check("取り込みの一枚はタブごと（日記・問いの元・ノート・予定・ヘルスケア）",
-    ["日記を取り込む", "問いの元を取り込む", "外部アプリから取り込む", "ヘルスケアから取り込む"].every((x) => BI.includes(x)), BI.slice(0, 300));
-  await back();
+  const DB = await into("Dropbox");
+  t.check("Dropbox：つなぐ前はつなぐ三行だけ（ノートの同期は、つないだあとこの一枚に）",
+    DB.includes("Dropbox でゆるす") && !DB.includes("ノートの同期") && !DB.includes("から戻す"), DB.slice(0, 200));
   await back();
 
   /* ---------------- 困ったときの記録（R23） ---------------- */
@@ -283,18 +275,20 @@ const { open, checker } = require("./lib");
   t.check("文は200字で切る", await page.evaluate(() => KN.errlog.list()[0].msg.length === 200));
 
   await openSettings("list");
-  t.check("根っこの「連携・ヘルプ」の右にエラーの数", /連携・ヘルプ[\s\S]*2件/.test(await page.locator(top).innerText()));
-  await into("連携・ヘルプ");
-  const errRow = rowOf("エラーの記録");
-  t.check("general に「エラーの記録」と件数", /2件/.test(await errRow.innerText()), await errRow.innerText());
-  await errRow.click();
+  /* 12月17日：困ったときは根っこから一押し（前は 連携・ヘルプ › 困ったとき › エラーの記録）。 */
+  const errRow = rowOf("困ったとき");
+  t.check("根っこの「困ったとき」の右にエラーの数", /2件/.test(await errRow.innerText()), await errRow.innerText());
+  await into("困ったとき");
   await page.waitForSelector(`${top} .js-err-row`);
   const E2 = await page.locator(top).innerText();
   t.check("一覧に文・画面・ファイルと行が見える（コピーの前に中身が見える）",
     E2.includes("一覧に出るエラー") && E2.includes("screen-list.js:12"), E2.slice(0, 200));
   t.check("まだ写していないものは「コピーした」に出ない（一度だけ）", !E2.includes("コピーした") && E2.split("一覧に出るエラー").length === 2, E2.slice(0, 300));
   const snapN = await page.evaluate(() => KN.errlog.snapParts().then(() => KN.backup.list().filter((h) => !h.ls).length));
-  await rowOf("コピー").click();
+  t.check("困ったときのいちばん上に「困ったときの記録をコピー」、点検とアイコンの報告も",
+    (await page.locator(`${top} .set-row .set-title`).first().innerText()).trim() === "困ったときの記録をコピー"
+      && E2.includes("記録を点検する") && E2.includes("アイコンの報告"), E2.slice(0, 120));
+  await rowOf("困ったときの記録をコピー").click();
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
   t.check("コピーに控え一件の内訳（計・日記の日・ノート・そのほかの大きい鍵と、古い控えと同じ数。中身は出さない）",
@@ -320,12 +314,12 @@ const { open, checker } = require("./lib");
   t.check("写したあとのものだけを数え、コピーもそれだけ", E4.fresh.length === 1 && E4.text.includes("写したあとのエラー") && !E4.text.includes("一覧に出るエラー"),
     JSON.stringify(E4.fresh));
   await back();
-  await rowOf("エラーの記録").click();
+  await rowOf("困ったとき").click();
   await page.waitForSelector(`${top} .js-err-row`);
-  await rowOf("消す").click();
+  await rowOf("エラーを消す").click();
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(400);
-  t.check("「消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
+  t.check("「エラーを消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
     && (await page.locator(`${top} .js-err-row`).count()) === 0);
   await page.evaluate(() => {
     KN.errlog.note("error", new Error("一覧に出るエラー"), { file: "screen-list.js", line: 12 });
@@ -349,8 +343,7 @@ const { open, checker } = require("./lib");
   t.check("起動の控えは最後の5回だけ・読み直しを覚える・書き出しに乗らない", L2.n === 5 && L2.last && L2.last.reload === true && !L2.ex,
     JSON.stringify(L2));
   await openSettings("list");
-  await into("連携・ヘルプ");
-  await rowOf("エラーの記録").click();
+  await into("困ったとき");
   await page.waitForSelector(`${top} .js-err-row`);
   t.check("上限（50件）だけを一行で言う", E2.includes("50件まで"));
   await back();
@@ -361,6 +354,7 @@ const { open, checker } = require("./lib");
       ai: { kcal: 500, raw: "あ".repeat(3000), analysis: "い".repeat(1500) } });
   });
   await openSettings("list");
+  await into("バックアップ");
   await rowOf("この端末").click();
   await page.waitForFunction(() => /iPhone の枠/.test(document.querySelector(".set-layer:last-child").innerText));
   const U1 = await page.locator(top).innerText();

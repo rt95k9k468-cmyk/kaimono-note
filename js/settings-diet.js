@@ -10,7 +10,7 @@
   const { html, node, icon } = KN.util;
   const store = KN.store;
   const S = KN.settingsParts;
-  const { go, card, head, navRow, switchRow } = S;
+  const { card, head, navRow, switchRow } = S;
 
   /* ---------------- 記録の書き出し ----------------
 
@@ -159,7 +159,7 @@
     ];
   }
 
-  /** 取り込みの行（health の一枚と「取り込み」の一枚の両方に出す）。中継所の一枚は「連携・ヘルプ」にもある。 */
+  /** 取り込みの行（health の一枚だけ）。中継所の一枚は「連携」から（道は一つ。2026年12月17日）。 */
   function healthImportRows() {
     const d = store.get().diet;
     return [
@@ -167,14 +167,10 @@
         title: "ヘルスケアから取り込む", value: d.sync.lastAt ? KN.util.formatStamp(d.sync.lastAt) : "",
         onTap: () => KN.screens.diet && KN.screens.diet.openSyncSheet(),
       }),
-      navRow({
-        title: "中継所", value: KN.healthRelay.configured() ? KN.healthRelay.host() : "未設定",
-        onTap: () => go("relay"),
-      }),
     ];
   }
 
-  /** 書き出しの行（health の一枚と「書き出し」の一枚の両方に出す）。紙の題は「記録を書き出す」。 */
+  /** 書き出しの行（health の一枚だけ）。紙の題は「記録を書き出す」。 */
   function healthExportRows() {
     return [
       navRow({ title: "記録を書き出す", onTap: openRecordExport }),

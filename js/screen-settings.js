@@ -431,8 +431,9 @@
 
   /* ---------------- 入口と中身 ----------------
 
-     根っこは**入口だけの一枚**：控えの一行／表示・操作・通知・ロック／五つの席／記録を守る（四つ）／連携・ヘルプ。
-     どの歯車から開いても同じ並び（どこに何があるかを、開くたびに探し直させない）。
+     根っこは**入口だけの一枚**：Dropbox・バックアップ／表示・操作・通知・ロック／五つの席／連携・困ったとき（十）。
+     どの歯車から開いても同じ並び（どこに何があるかを、開くたびに探し直させない）。**一つの一枚に道は一つ**
+     （同じ一枚へ別の名前・別の場所から行けると、どれが本当の居場所か分からなくなった。2026年12月17日）。
      入口の下の一行は中身の名前（説明ではなく、何が入っているか）。中身は入口の先の一枚に**全部並べる**——一、
      二行だけの一枚は作らない。深さは 根っこ → 入口 → 詳細（お店の一覧・中継所…）まで。
 
@@ -657,8 +658,8 @@
   const SEATS = [
     { id: "daily",    label: "archive",  icon: "book",      sub: "日記・いまごろ・季節" },
     { id: "notes",    label: "notes",    icon: "notes",     sub: "並び・ノートブック・タグ" },
-    { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・一日の道・見直す間隔" },
-    { id: "shopping", label: "shopping", icon: "cart",      sub: "お店・カテゴリ" },
+    /* 買うもの（お店・カテゴリ…）は daily の一枚の下（下の帯と同じ五つの席。2026年12月17日、docs/settings.md「一つの道」）。 */
+    { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・見直す間隔・買うもの" },
     { id: "social",   label: "social",   icon: "users-three",     sub: "地域・今日の件数・見直し" },
     { id: "health",   label: "health",   icon: "heart",     sub: "目標・取り込み" },
   ];
@@ -670,22 +671,18 @@
     daily:    { title: "archive",  art: "daily", build: () => S.dailyPageRows() },
     notes:    { title: "notes",    art: "notes", build: () => S.notesPageRows() },
     tasks:    { title: "daily",    art: "tasks", build: () => S.tasksPageRows() },
-    shopping: { title: "shopping", art: "shopping", build: () => S.shoppingPageRows() },
     social:   { title: "social",   build: () => S.socialPageRows() },
     health:   { title: "health",   art: "health", build: () => S.healthPageRows() },
-    /* 記録を守る の四枚。同期の部屋は `sync` なので、この一枚は `syncing`。 */
-    keep:     { title: "控え",     art: "data", build: () => S.keepRows() },
-    syncing:  { title: "同期",     build: () => S.syncingRows() },
-    io:       { title: "出し入れ", build: () => S.ioRows() },
+    /* **どの一枚にも、行く道は一つだけ**（2026年12月17日、利用者「同じところに複数の場所から行くのがむしろややこしい」）。
+       Dropbox は根っこの頭の一行だけから、バックアップ・連携・困ったときも根っこから。docs/settings.md「一つの道」。 */
+    dropbox: { title: "Dropbox",     build: () => S.dropboxRows() },
+    keep:     { title: "バックアップ", art: "data", build: () => S.keepRows() },
     device:   { title: "この端末", build: () => S.deviceRows() },
-    dataOut:  { title: "書き出し",     build: () => S.dataOutRows() },
-    dataIn:   { title: "取り込み",     build: () => S.dataInRows() },
-    help:     { title: "連携・ヘルプ", art: "help", build: () => helpRows() },
+    links:    { title: "連携", art: "help", build: () => linkRows() },
+    help:     { title: "困ったとき", build: () => S.troubleRows() },
     cal:       { title: "カレンダー", build: () => S.calRows() },
     slips:     { title: "置き直しの記録", build: () => S.slipRows() },
     slipsFine: { title: "細かく",   build: () => S.slipFineRows() },
-    errors: { title: "エラーの記録",          build: () => S.errorRows() },
-    dropbox: { title: "Dropbox へ送る",       build: () => S.dropboxRows() },
     stores: { title: "お店",                 build: () => [S.storesGroup()] },
     cats:   { title: "カテゴリ",              build: () => [S.categoriesGroup()] },
     learned: { title: "おぼえた振り分け",     build: () => S.learnedRows() },
@@ -817,28 +814,38 @@
     render();
   }
 
-  /* 控えの一行の値。端末の外の控えがいつか。古い・送れない（歯車の点）ときだけ知らせの色。 */
-  function keepNow() {
+  /* 頭の Dropbox の一行の値：最後に届いた日。知らせの色は、端末の外のバックアップが古い・送れない（歯車の点）ときだけ
+     ——手の書き出しも外のバックアップに数える（backup.js の offDeviceStale）。写しの端末の困りごとは頭の別の知らせ。 */
+  function dropboxNow() {
     const B = KN.backup;
     const stale = B.offDeviceStale && B.offDeviceStale();
+    const alert = !!stale;
+    if (KN.replica && KN.replica.on()) return { value: "iPhone の写し", alert: false };
+    const s = KN.dropbox.status();
+    if (!s.connected) return { value: s.needsAuth ? "つなぎ直しが要ります" : "つないでいません", alert };
     if (stale && stale.stuck) return { value: `${stale.days}日送れていません`, alert: true };
-    const at = B.offDeviceAt && B.offDeviceAt();
-    if (!at) return { value: "まだ", alert: !!stale };
-    const d = -KN.util.daysUntil(KN.util.dayKey(at));
-    return { value: d <= 0 ? "今日" : d === 1 ? "昨日" : `${d}日前`, alert: !!stale };
+    if (!s.sender) return { value: "ほかの端末から", alert };
+    if (!s.lastAt) return { value: "まだ", alert };
+    const d = -KN.util.daysUntil(KN.util.dayKey(s.lastAt));
+    return { value: d <= 0 ? "今日" : d === 1 ? "昨日" : `${d}日前`, alert };
   }
 
-  /** 根っこの入口。どの歯車から開いても同じ並び（意7a、見本 06・07）：控えの一行／見た目と操作／席／記録を守る／連携・ヘルプ。
-      右の値は、入口を開かずに分かる「いま」だけ（控えの日・基調色の粒・オンのもの・エラーの数）。
-      下の一行は電話の幅で一行に収まる長さ（16字まで）。記録を守るの四つは一枚ずつ（7b）。 */
+  /** 根っこの入口。どの歯車から開いても同じ並び：記録を守る二つ／見た目と操作／席／連携・困ったとき（2026年12月17日）。
+      **一つの一枚に道は一つ**——入口の先を、ほかの一枚から指さない（docs/settings.md「一つの道」）。
+      右の値は、入口を開かずに分かる「いま」だけ（Dropbox に届いた日・基調色の粒・オンのもの・エラーの数）。
+      下の一行は電話の幅で一行に収まる長さ（16字まで）。 */
   function rootRows() {
     const s = store.get();
     const look = KN.app.lookOf(s.settings);
     const a = look.look === "modern" ? null : store.ACCENTS.find((x) => x.id === look.accent);
     const entry = (o) => { const r = navRow({ lead: "icon", entry: true, ...o }); if (o.page) r.dataset.page = o.page; return r; };
-    const keep = keepNow();
+    const dbx = KN.dropbox ? dropboxNow() : null;
     return [
-      card(entry({ ico: "download", tint: "var(--c-text-2)", title: "端末の外の控え", ...keep, onTap: () => go("keep") })),
+      card(
+        /* 下の一行は付けない：値（届いた日・送れていない日数）が長くなっても一行に収まるように。 */
+        dbx ? entry({ ico: "cloud", title: "Dropbox", ...dbx, page: "dropbox", onTap: () => go("dropbox") }) : null,
+        entry({ ico: "download", title: "バックアップ", sub: "保存・戻す・この端末", page: "keep", onTap: () => go("keep") })
+      ),
       head("見た目と操作"),
       card(
         entry({
@@ -851,17 +858,13 @@
       ),
       head("席"),
       card(...SEATS.map((t) => entry({ ico: t.icon, title: t.label, sub: t.sub, page: t.id, onTap: () => go(t.id) }))),
-      head("記録を守る"),
       card(
-        entry({ ico: "download", title: "控え", sub: "保存・Dropbox・戻す", page: "keep", onTap: () => go("keep") }),
-        entry({ ico: "repeat", title: "同期", sub: "部屋・ノートの同期", page: "syncing", onTap: () => go("syncing") }),
-        entry({ ico: "upload", title: "出し入れ", sub: "書き出し・取り込み", page: "io", onTap: () => go("io") }),
-        entry({ ico: "rows", title: "この端末", sub: "中身・点検・外す", page: "device", onTap: () => go("device") })
+        entry({ ico: "link", title: "連携", sub: "同期・中継所・ショートカット", page: "links", onTap: () => go("links") }),
+        entry({
+          ico: "flag", title: "困ったとき", sub: "記録のコピー・点検",
+          value: KN.errlog && S.errCount() ? `${S.errCount()}件` : "", page: "help", onTap: () => go("help"),
+        })
       ),
-      card(entry({
-        ico: "route", title: "連携・ヘルプ", sub: "ショートカット・中継所・エラー",
-        value: KN.errlog && S.errCount() ? `${S.errCount()}件` : "", page: "help", onTap: () => go("help"),
-      })),
     ];
   }
 
@@ -883,41 +886,41 @@
     ];
   }
 
-  /* ---- 連携・ヘルプ：外の道具とのつなぎ方と、困ったときの記録。ふだんの設定とは分ける ---- */
-  function helpRows() {
+  /* ---- 連携：外の道具（同期の部屋・中継所）と、ショートカットの組み方。Dropbox は根っこの頭（使いみちが多いので一枚に）、
+     小窓の組み方は Dropbox の一枚（小窓へ写すの隣）——どれも道は一つ ---- */
+  function linkRows() {
     const s = store.get();
-    const notes = S.collectIconGaps().length + (s.iconReports || []).length;
     const apple = KN.ics && KN.ics.apple();
+    /* 3台の同期の部屋（js/sync.js）。止めてある版（phase が off）では出さない——前の「同期」の一枚と同じ。 */
+    const room = KN.sync && KN.sync.status().phase !== "off";
     return [
-      head("連携"),
       card(
+        room ? navRow({ title: "同期の部屋", value: S.syncValue(), onTap: () => go("sync") }) : null,
         navRow({
           title: "中継所", value: KN.healthRelay && KN.healthRelay.configured() ? KN.healthRelay.host() : "未設定",
           onTap: () => go("relay"),
-        }),
-        /* カレンダーはショートカット App のある端末だけ。畳んだ面（calShortcut）は、入れているあいだは出す。 */
-        apple && !(KN.util.folded("calShortcut") && s.settings.calShortcut !== true) ? navRow({
-          title: "カレンダー", value: s.settings.calShortcut === true ? "オン" : "オフ", onTap: () => go("cal"),
-        }) : null,
-        KN.util.folded("googleImport") ? null : navRow({ title: "誕生日のショートカット", onTap: () => go("birthHow") }),
-        navRow({ title: "小窓の組み方", onTap: () => go("glanceHow") })
+        })
       ),
-      /* ショートカットの作り方集。「URLを開く」は Safari 側（記録が別）に入るので使わず「アプリを開く」
-         （docs/health.md「Siri から買うものへ」）。席は選べない＝居た場所へ戻る。中継所のURLはここに出さない。 */
-      ...(apple ? [
-        head("ショートカット"),
-        more("店に着いたら買うもの", "「ショートカット」App の「オートメーション」→ ＋ →「到着」で店を選び「すぐに実行」→「アプリを開く」でくらしノート。開くのは前に居た席なので、買うもので閉じておく。"),
-        more("寝る前に日記", "「オートメーション」→ ＋ →「睡眠」（集中モード）か「時刻」→「すぐに実行」→「アプリを開く」でくらしノート。daily で閉じておく。"),
-        more("Apple Watch から足す", "中継所の「Siri 用の組み方」で作った「買うものに追加」は Watch でも動く。「Hey Siri、買うものに追加」。"),
-      ] : []),
-      head("困ったとき"),
-      card(
-        KN.errlog ? navRow({
-          title: "エラーの記録", value: S.errCount() ? `${S.errCount()}件` : "なし", onTap: () => go("errors"),
-        }) : null,
-        navRow({ title: "アイコンの報告", value: notes ? `${notes}件` : "", onTap: () => go("icons") })
-      ),
+      ...shortcutRows(s, apple),
     ];
+  }
+
+  function shortcutRows(s, apple) {
+    const cut = card(
+      /* カレンダーはショートカット App のある端末だけ。畳んだ面（calShortcut）は、入れているあいだは出す。 */
+      apple && !(KN.util.folded("calShortcut") && s.settings.calShortcut !== true) ? navRow({
+        title: "カレンダー", value: s.settings.calShortcut === true ? "オン" : "オフ", onTap: () => go("cal"),
+      }) : null,
+      KN.util.folded("googleImport") ? null : navRow({ title: "誕生日のショートカット", onTap: () => go("birthHow") })
+    );
+    /* ショートカットの作り方集。「URLを開く」は Safari 側（記録が別）に入るので使わず「アプリを開く」
+       （docs/health.md「Siri から買うものへ」）。席は選べない＝居た場所へ戻る。中継所のURLはここに出さない。 */
+    const recipes = apple ? [
+      more("店に着いたら買うもの", "「ショートカット」App の「オートメーション」→ ＋ →「到着」で店を選び「すぐに実行」→「アプリを開く」でくらしノート。開くのは前に居た席なので、買うもので閉じておく。"),
+      more("寝る前に日記", "「オートメーション」→ ＋ →「睡眠」（集中モード）か「時刻」→「すぐに実行」→「アプリを開く」でくらしノート。daily で閉じておく。"),
+      more("Apple Watch から足す", "中継所の「Siri 用の組み方」で作った「買うものに追加」は Watch でも動く。「Hey Siri、買うものに追加」。"),
+    ] : [];
+    return cut || recipes.length ? [head("ショートカット"), cut, ...recipes] : [];
   }
 
   /* 直近の保存が容量不足などで失敗したままのとき、直るまでずっと出す行。
@@ -943,7 +946,7 @@
      名乗りは立ち上げたときの面が済ませているし、保存先の話はバックアップの中で、
      必要な文脈と一緒に出てくる。 */
 
-  Object.assign(S, { back, go, TINT, card, head, foot, more, navRow, dangerRow, switchRow, pickRow, timeRow, choose, render, copyText, fieldCard, rootRows, privacyRows, helpRows, PAGES });
+  Object.assign(S, { back, go, TINT, card, head, foot, more, navRow, dangerRow, switchRow, pickRow, timeRow, choose, render, copyText, fieldCard, rootRows, privacyRows, linkRows, PAGES });
 
   KN.screens = KN.screens || {};
   KN.screens.settings = { mount, render, onEnter, where, goTo, canForward, forward };

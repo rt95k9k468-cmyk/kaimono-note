@@ -25,6 +25,24 @@
      自動の控え・Dropbox には乗らない。**コピーする前に、一覧で中身が見える。** */
   /* 数えるのはまだコピーしていないものだけ（写したら片付いた扱い。30日で消える）。 */
   const errCount = () => (KN.errlog ? KN.errlog.unseen().length : 0);
+
+  /** 困ったとき（2026年12月17日。前は 連携・ヘルプ › 困ったとき › エラーの記録 › コピー の四段目）：根っこから一押し。
+      いちばん上に「困ったときの記録をコピー」（エラー・開いた記録・過去のやることの様子をまとめて写す。前の題は「コピー」）、
+      次に点検（前は「この端末」）とアイコンの報告、下にエラーの一覧。 */
+  function troubleRows() {
+    const s = store.get();
+    const icons = S.collectIconGaps().length + (s.iconReports || []).length;
+    const errs = KN.errlog ? errorRows() : { copy: null, list: [] };
+    return [
+      card(errs.copy),
+      card(
+        S.openAudit ? navRow({ title: "記録を点検する", act: true, onTap: S.openAudit }) : null,
+        navRow({ title: "アイコンの報告", value: icons ? `${icons}件` : "", onTap: () => S.go("icons") })
+      ),
+      ...errs.list,
+    ];
+  }
+
   function errorRows() {
     const list = KN.errlog.list();
     const fresh = KN.errlog.unseen();
@@ -45,26 +63,27 @@
         <span class="set-title">${r.msg || r.kind}<span class="set-note">${when(r.at)} · ${r.screen || "—"} · ${r.file ? `${r.file}:${r.line || "?"}` : r.kind}${r.n ? ` · ${r.n}回` : ""} · 版 ${r.ver}</span></span>
       </div>
     `);
-    return [
+    const copy = navRow({ ico: "copy", tint: TINT.data, title: "困ったときの記録をコピー", act: true,
+      onTap: () => {
+        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : ""].filter(Boolean).join("\n\n"), "困ったときの記録");
+        KN.errlog.markSeen();
+        render();
+      } });
+    return { copy, list: [
+      head("エラー"),
       fresh.length ? card(...fresh.map(rowOf)) : foot("新しいものはありません。"),
-      card(navRow({ ico: "copy", tint: TINT.data, title: "コピー", act: true,
-        onTap: () => {
-          copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : ""].filter(Boolean).join("\n\n"), "エラーの記録");
-          KN.errlog.markSeen();
-          render();
-        } })),
       done.length ? [head("コピーした"), card(...done.map(rowOf))] : null,
       list.length ? card(S.dangerRow({
-        title: "消す",
+        title: "エラーを消す",
         onTap: async () => {
-          const ok = await KN.ui.confirm({ title: "エラーの記録を消しますか？", okLabel: "消す", danger: true });
+          const ok = await KN.ui.confirm({ title: "エラーを消しますか？", okLabel: "消す", danger: true });
           if (!ok) return;
           KN.errlog.clear();
           render();
         },
       })) : null,
       foot("50件まで・30日で消えます。"),
-    ];
+    ] };
   }
 
   /* ---------------- 外観（「›」の先） ---------------- */
@@ -539,5 +558,5 @@
     return wrap;
   }
 
-  Object.assign(S, { errCount, errorRows, lookRows, collectIconGaps, iconGapsGroup, iconReportsGroup });
+  Object.assign(S, { errCount, troubleRows, lookRows, collectIconGaps, iconGapsGroup, iconReportsGroup });
 })();

@@ -218,10 +218,8 @@
     const Y = KN.notesSync;
     if (!Y || !KN.dropbox) return [];
     const s = Y.status();
-    if (!KN.dropbox.status().connected) {
-      /* 値は短く（「Dropbox につなぐ」では行の右に入りきらず切れる）。押せばつなぐ一枚へ。 */
-      return [navRow({ title: "ノートの同期", value: "オフ", onTap: () => go("dropbox") })];
-    }
+    /* 行は Dropbox の一枚の「ノート」（2026年12月17日。前は「同期」の一枚）。つなぐ前は、その一枚がつなぐ三行だけ。 */
+    if (!KN.dropbox.status().connected) return [];
     const when = (iso) => {
       const d = new Date(iso);
       return isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;

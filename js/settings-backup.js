@@ -800,12 +800,14 @@
 
   /** 枠までの目安（R24）。控えが記録と同じ枠（localStorage）にあれば、それも数える。
       6割を越えたら一行だけ。色は変えない・催促しない（backup.js の決めごと）。 */
+  const roomShare = (u) => (u.where === "idb" ? u.liveChars : u.liveChars + (u.snapChars || 0)) / IPHONE_CHARS;
+  /** 枠のどれだけか（「約6割」「1割未満」）。バックアップの一枚の「この端末」の値にも。 */
+  function roomPart(u) {
+    const tenths = Math.round(roomShare(u) * 10);
+    return tenths < 1 ? "1割未満" : `約${Math.min(tenths, 10)}割`;
+  }
   function roomText(u) {
-    const used = u.where === "idb" ? u.liveChars : u.liveChars + (u.snapChars || 0);
-    const share = used / IPHONE_CHARS;
-    const tenths = Math.round(share * 10);
-    const part = tenths < 1 ? "1割未満" : `約${Math.min(tenths, 10)}割`;
-    return `iPhone の枠（約260万字）の${part}。${share >= 0.6 ? "記録が大きくなってきました。" : ""}`;
+    return `iPhone の枠（約260万字）の${roomPart(u)}。${roomShare(u) >= 0.6 ? "記録が大きくなってきました。" : ""}`;
   }
 
   /* この端末の中（R24 の使用量。2026年10月24日に一段落から組み直した）。iPhone の「ストレージ」と同じ形：
@@ -1121,39 +1123,43 @@
     return navRow({ ...o, lead: "icon", tint: "var(--c-text-2)" });
   }
 
-  /* 写しの端末（js/replica.js）：この端末の記録は隠れているので、四枚とも控えの行は出さない。切る口だけ。 */
-  const replicaRows = () => (KN.replica && KN.replica.on()
-    ? [card(navRow({ title: "Dropbox", value: "iPhone の写し", onTap: () => go("dropbox") }))] : null);
+  /* 写しの端末（js/replica.js）：この端末の記録は隠れているので、バックアップとこの端末の行は出さない。Dropbox（写しを
+     切る口）は根っこの頭の一行から——ここから指すと道が二つになる（docs/settings.md「一つの道」）。 */
+  const replicaNote = () => (KN.replica && KN.replica.on() ? [foot("iPhone の写しを見ています。")] : null);
 
-  /** 記録を守る の四枚（意7b。前は「データ・同期」の一枚に六つの束）。束は**そのまま振り分けた**だけで、
-      保存・復元・点検の中身（saveBackup・restoreText・openAudit…）は一つも変えていない。
-      一言ずつ違いを言う（利用者が取り違えやすい五つ）：控え＝複製を残す／戻す＝それで置きかえる／
-      同期＝ほかの端末と同じ記録／書き出し＝ファイルで取り出す／取り込み＝外のデータを入れる。 */
+  /** バックアップ（2026年12月17日。前は 控え・同期・出し入れ・この端末 の四枚）：保存・確かめる／この端末／戻す。
+      **戻す道は全部ここ**（ファイル・自動バックアップ・Dropbox・さっき消したもの）。保存・復元の中身
+      （saveBackup・restoreText・openSnapshots・openDropboxBackups…）は一つも変えていない——置き場所と題だけ。
+      言葉はバックアップに揃える（利用者が選んだ）。 */
   function keepRows() {
-    const rep = replicaRows();
+    const rep = replicaNote();
     if (rep) return rep;
     const file = importInput();
     const verify = verifyInput();
     const snaps = KN.backup.list();
     const gone = store.goneList();
     const last = exportSub();
+    const db = KN.dropbox ? KN.dropbox.status() : null;
     return [
       card(
         navRow({ title: "バックアップを保存", act: true, onTap: saveBackup }),
-        KN.dropbox ? navRow({
-          title: "Dropbox へ自動で送る", value: dropboxValue(KN.dropbox.status()), onTap: () => go("dropbox"),
-        }) : null,
         navRow({ title: "バックアップを確かめる", act: true, onTap: () => verify.click() })
       ),
-      foot(`記録の複製を残します。${last ? `${last}。` : ""}`),
+      foot(last ? `${last}。` : ""),
+      card(navRow({ title: "この端末", value: roomPart(KN.backup.usage()), onTap: () => go("device") })),
       head("戻す——いまの記録を置きかえる"),
       card(
-        inkRow({ ico: "undo", title: "控えから戻す", onTap: () => file.click() }),
-        /* この端末の中の控え（自動）。一覧の紙から、選んで戻す。 */
+        inkRow({ ico: "undo", title: "ファイルから戻す", onTap: () => file.click() }),
+        /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。 */
         inkRow({
-          ico: "undo", title: "自動の控えから戻す", off: !snaps.length,
+          ico: "undo", title: "自動バックアップから戻す", off: !snaps.length,
           value: snaps.length ? `${snaps.length}件` : "なし", onTap: openSnapshots,
         }),
+        /* つないでいなければ薄く、押せば先にすることを言う（つなぐのは設定のいちばん上の Dropbox）。 */
+        db ? inkRow({
+          ico: "undo", title: "Dropbox から戻す", off: !db.connected,
+          onTap: db.connected ? openDropboxBackups : () => KN.ui.toast("先に Dropbox をつないでください（設定のいちばん上）"),
+        }) : null,
         gone.length ? inkRow({ ico: "undo", title: "さっき消したもの", value: `${gone.length}件`, onTap: openGone }) : null
       ),
       file,
@@ -1161,77 +1167,21 @@
     ];
   }
 
-  function syncingRows() {
-    const rep = replicaRows();
-    if (rep) return rep;
-    const room = !!(KN.sync && KN.sync.status().phase !== "off");
-    const notesSync = S.notesSyncRowList ? S.notesSyncRowList() : [];
-    return [
-      notesSync.length || room ? card(
-        ...notesSync,
-        /* 3台の同期の部屋（js/sync.js。段2は影：つないだ一台が送るだけ）。 */
-        room ? navRow({ title: "同期の部屋", value: S.syncValue(), onTap: () => go("sync") }) : null
-      ) : null,
-      foot("ほかの端末と、同じ記録を使います。"),
-    ];
-  }
-
-  function ioRows() {
-    const rep = replicaRows();
-    if (rep) return rep;
-    return [
-      card(
-        navRow({ title: "書き出し", sub: "ファイルとして取り出す", onTap: () => go("dataOut") }),
-        navRow({ title: "取り込み", sub: "外のデータを入れる", onTap: () => go("dataIn") })
-      ),
-    ];
-  }
-
+  /** この端末（バックアップの「›」の先）：中身と、記録を軽くする二つ（日記・過去のやることを記録から外す。段2の2b・R26）。
+      点検は「困ったとき」へ移した（troubleRows）。 */
   function deviceRows() {
-    const rep = replicaRows();
+    const rep = replicaNote();
     if (rep) return rep;
     const out = [...diaryOutRows(), ...todoOutRows()];
     return [
       ...usageRows(KN.backup.usage()),
-      /* 点検（数えるだけ）と、記録を軽くする二つ（日記・過去のやることを記録から外す。段2の2b・R26）。 */
-      card(navRow({ title: "記録を点検する", act: true, onTap: openAudit })),
       ...(out.length ? [head("記録から外す"), card(...out)] : []),
       outReadyNow() || pastReadyNow() ? foot("書き出せたら外します。") : null,
     ];
   }
 
-  /** 書き出し（出し入れの「›」の先）：タブごとに。どの行も、そのタブの一枚にもある同じもの。 */
-  function dataOutRows() {
-    return [
-      head("すべての記録"),
-      card(navRow({ title: "バックアップを保存", act: true, onTap: saveBackup })),
-      head("archive"),
-      card(...S.dailyExportRows()),
-      head("notes"),
-      card(...S.notesExportRows()),
-      head("health"),
-      card(...S.healthExportRows()),
-    ];
-  }
-
-  /** 取り込み（出し入れの「›」の先）：タブごとに。 */
-  function dataInRows() {
-    const tasks = S.tasksImportRows();
-    const notes = S.notesImportRows();
-    return [
-      head("archive"),
-      card(...dailyImportRows()),
-      foot(DIARY_IN_NOTE),
-      ...(notes.length ? [head("notes"), card(...notes)] : []),
-      ...(tasks.length ? [head("daily"), card(...tasks)] : []),
-      head("health"),
-      card(...S.healthImportRows()),
-    ];
-  }
-
-  /* 日記の取り込み（D7）。取り込み道具の README が「設定 → データ・同期 → 取り込み → 日記を取り込む」と（いまは 出し入れ → 取り込み）
-     案内している口。daily の一枚と「取り込み」の一枚の両方に出す。ファイルを選ぶ欄は行のあと（行どうしの
-     仕切りを切らないように）。 */
+  /* 日記の取り込み（D7）。取り込み道具の README が「設定 → archive → 日記を取り込む」と案内している口（archive の一枚だけ）。
+     ファイルを選ぶ欄は行のあと（行どうしの仕切りを切らないように）。 */
   const DIARY_IN_NOTE = "日記は、本文の無い日と書き足した日に入れます。";
   function dailyImportRows() {
     const diaryFile = diaryImportInput();
@@ -1247,16 +1197,11 @@
     ].filter(Boolean);
   }
 
-  /* ---------------- Dropbox へ送る（js/dropbox.js） ----------------
+  /* ---------------- Dropbox（js/dropbox.js。根っこの頭の一行から） ----------------
 
      つなぐまでは三行（App key・ゆるす・コードを貼る）。つないだあとは、
-     最後に送った時刻と、いま送る・切る。送る中身と溜まり方は
+     最後に送った時刻と、いま送る・ノートの同期・小窓・職場PC・切る。送る中身と溜まり方は
      docs/storage.md の「Dropbox へ送る」。 */
-
-  function dropboxValue(s) {
-    if (s.connected) return s.error ? "送れていません" : "つないでいます";
-    return s.needsAuth ? "つなぎ直しが要ります" : "";
-  }
 
   function whenText(iso) {
     const d = new Date(iso);
@@ -1298,7 +1243,7 @@
               if (code == null || !String(code).trim()) return;
               try {
                 const r = await db.finish(code);
-                KN.ui.toast(r === "sent" ? "つなぎました。最初の控えを送りました" : "つなぎました");
+                KN.ui.toast(r === "sent" ? "つなぎました。最初のバックアップを送りました" : "つなぎました");
               } catch (err) {
                 KN.ui.toast("つなげませんでした（" + ((err && err.message) || err) + "）");
               }
@@ -1316,8 +1261,9 @@
     const mirror = rep && (rep.on() || !s.sender) ? card(switchRow({
       title: "iPhone の写しを見る", on: rep.on(), onTap: (v) => (v ? rep.enable() : rep.disable()),
     })) : null;
+    /* 同期の部屋は連携から（前はここにも畳んだ入口があった。道は一つ）。 */
     if (rep && rep.on()) {
-      return [mirror, foot(rep.at() ? `${whenText(rep.at())}の控え` : "読んでいます"), card(cutRow()), S.syncReaderEntry ? S.syncReaderEntry() : null];
+      return [mirror, foot(rep.at() ? `${whenText(rep.at())}のバックアップ` : "読んでいます"), card(cutRow())];
     }
     const last = s.lastAt ? `最後に送ったのは${whenText(s.lastAt)}。` : "まだ送っていません。";
     const err = s.error ? `${whenText(s.errorAt)}に送れませんでした（${s.error}）。` : "";
@@ -1330,16 +1276,16 @@
         onTap: async () => {
           const r = await db.sync();
           KN.ui.toast(r === "sent" ? "送りました" : r === "same" ? "前に送ったものと同じです"
-            : r === "empty" ? "記録が空なので送りません" : r === "other" ? "控えはほかの端末から送っています" : "送れませんでした");
+            : r === "empty" ? "記録が空なので送りません" : r === "other" ? "バックアップはほかの端末から送っています" : "送れませんでした");
           render();
         },
       })
       : navRow({
-        ico: "upload", tint: TINT.data, title: "この端末から控えを送る", act: true,
+        ico: "upload", tint: TINT.data, title: "この端末から送る", act: true,
         onTap: async () => {
           const ok = await KN.ui.confirm({
             title: "この端末から送りますか？",
-            message: "Dropbox の最新の控えを、この端末の記録で上書きします。ほかの端末からは送らなくなります。",
+            message: "Dropbox の最新のバックアップを、この端末の記録で上書きします。ほかの端末からは送らなくなります。",
             okLabel: "送る",
           });
           if (!ok) return;
@@ -1348,13 +1294,14 @@
           render();
         },
       });
+    /* Dropbox の使いみちは全部この一枚に（2026年12月17日）：バックアップを送る・ノートの同期・小窓・職場PC。
+       Dropbox から戻すは「バックアップ › 戻す」（戻す道を一か所に）。 */
+    const notes = S.notesSyncRowList ? S.notesSyncRowList() : [];
     return [
-      card(
-        send,
-        navRow({ ico: "undo", tint: TINT.sub, title: "Dropbox の控えから戻す", onTap: openDropboxBackups })
-      ),
-      foot(s.sender ? last + err : "控えはほかの端末から送っています。"),
+      card(send),
+      foot(s.sender ? last + err : "バックアップはほかの端末から送っています。"),
       mirror,
+      ...(notes.length ? [head("ノート"), card(...notes)] : []),
       /* 小窓（ホーム画面のショートカットの小窓。docs/todo-items.md 段4）。「仕事だけ」は写しているときだけ効くので、
          そのときだけ出す。組み方の行は、四角の付く行どうしで別のカードに（字の頭を揃える）。 */
       head("小窓"),
@@ -1495,8 +1442,8 @@
   function senderAlert() {
     const d = KN.dropbox;
     if (!d || !d.status().stepped) return null;
-    return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末から控えを送っていません", alert: true, onTap: () => go("dropbox") }));
+    return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末からバックアップを送っていません", alert: true, onTap: () => go("dropbox") }));
   }
 
-  Object.assign(S, { keepRows, syncingRows, ioRows, deviceRows, dataOutRows, dataInRows, dailyImportRows, diaryGaps, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
+  Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, diaryGaps, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
 })();
