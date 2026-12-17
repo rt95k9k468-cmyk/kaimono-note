@@ -209,7 +209,18 @@
       }
       room = `枠 計 ${all}字 | 自動の控え ${snap}字`;
     } catch (_) { /* 測れない */ }
-    return [head, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
+    /* Dropbox に届いているか（保1）：最後に届いた時刻と大きさ・送りかけの位置・止まっている理由。件数には数えない。 */
+    let dbx = "";
+    try {
+      const d = KN.dropbox && KN.dropbox.status();
+      if (d && d.connected) {
+        const mb = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}MB` : `${Math.round(n / 1e3)}KB`);
+        dbx = `Dropbox | 届いた ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}` : "-"}`
+          + (d.part ? ` | 送りかけ ${mb(d.part.offset)}/${mb(d.part.size)}` : "") + (d.sender ? "" : " | 送る役でない")
+          + (d.error ? ` | ${d.error}` : "");
+      }
+    } catch (_) { /* 測れない */ }
+    return [head, dbx, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
   }
 
   /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------

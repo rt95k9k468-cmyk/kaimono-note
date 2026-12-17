@@ -185,7 +185,7 @@
 
   async function disconnect() {
     const token = cfg.access;
-    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes"]
+    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes", "sent"]
       .forEach((k) => { delete cfg[k]; });
     part = null;
     keepPart();
@@ -731,6 +731,7 @@
       }
       cfg.lastHash = load.state;
       cfg.lastAt = load.at;
+      cfg.sent = { at: new Date().toISOString(), bytes: load.bytes ? load.bytes.length : 0 };   // 届いた時刻と大きさ（困ったときの記録の頭に）
       delete cfg.error;
       delete cfg.errorAt;
       save();
@@ -1016,6 +1017,8 @@
       ready: !!cfg.pending,
       needsAuth: !!cfg.needsAuth,
       lastAt: cfg.lastAt || "",
+      sent: cfg.sent || null,                                                   // { at, bytes } 最後に最新が届いた
+      part: part && part.bytes ? { offset: part.offset || 0, size: part.bytes.length } : null,   // 送りかけの位置
       /* false … 控えはほかの端末が送っている（この端末はノートの画像だけ） */
       sender: cfg.sender !== false,
       /* 控えを送る役と決まった（主の一台。写しの端末の受け箱を取りこむ。js/desk-inbox.js） */

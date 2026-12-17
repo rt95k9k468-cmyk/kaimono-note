@@ -201,6 +201,12 @@ const { open, checker } = require("./lib");
       && !urlOut.includes("k-relay") && !urlOut.includes("k-ai"));
   t.check("日付の名前はローカルの今日", uploads()[1].arg.path.includes(await page.evaluate(() => KN.util.todayKey())));
 
+  /* 保1（12月17日）：届いたことは困ったときの記録の頭（端末の事実）に一行。件数には数えない。 */
+  const seenText = await page.evaluate(() => ({ text: KN.errlog.text(), n: KN.errlog.unseen().length }));
+  const sentLine = seenText.text.split("\n").find((l) => l.startsWith("Dropbox | 届いた ")) || "";
+  t.check("届いた時刻と大きさは困ったときの記録の頭に一行（件数は増えない）",
+    /届いた \d{4}-\d{2}-\d{2} \d{2}:\d{2} \d+(\.\d)?(MB|KB)/.test(sentLine) && seenText.n === 0, `${sentLine} ${seenText.n}`);
+
   // 4. 変わっていなければ送らない
   const r2 = await page.evaluate(() => KN.dropbox.sync());
   t.check("同じ中身なら送らない", r2 === "same" && uploads().length === 2, r2);
