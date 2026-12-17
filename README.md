@@ -199,6 +199,16 @@
   ボタンではなく、そこへ滑り込んできた行の🗑が押されていました
   （「確定」を押さずに足した値段も、そのまま記録されます）
 
+### social（家族・親戚・人づきあい）
+
+上の札は **ホーム／家族・人／予定／贈り物** と、右の「…」（その他）。
+
+- 誕生日・記念日・季節の行事・お礼やお返しの時期は、人と家の記録から毎回組み立てて予定に出します
+- 贈り物は、もらった／あげたを一行ずつ。＋のひとこと（「〇〇さんにお歳暮をあげた」など）からも入ります
+- daily の今日の札に、その日のぶんが重なって出ます
+- AI に渡す文を作り、返ってきた文を貼り戻して読めます（アプリから外の AI は呼びません）
+- 予定は暦（.ics）、人は連絡先（.vcf）で書き出せます。連絡先の読み込みは足すだけ
+
 ### からだ
 
 体重を書くだけのアプリではありません。**体重・食事・活動・睡眠を長く貯めて、
@@ -680,12 +690,12 @@ GET と POST で済みます。
 
 ### 下のタブ
 
-**daily │ ノート │ やること │ 買うもの │ ダイエット** の五つです（帯の字は daily・notes・
-tasks・shopping・health）。
+**archive │ ノート │ daily │ social │ からだ** の五つです（帯の字は archive・notes・
+daily・social・health）。
 
-- **価格は席を持ちません。** 買うものの紙の後ろに敷いてある一枚で、掴み手を
-  下げて行きます。価格を見ているあいだも、帯は「買うもの」のまま。帯の
-  「買うもの」を押せば、紙が戻ってきます
+- **買うもの・価格は席を持ちません。** daily の頭の 今日｜週｜月 の右にある
+  買うもの｜価格 から入ります。見ているあいだも、帯は daily のまま。帯の
+  daily を押せば、daily へ帰ります
 - **設定もタブではありません。** 設定は「場所」ではなく、たまに開いて閉じる
   ものなので、どの画面でも**右上の歯車**から開いて、来た画面へ戻ります
 - 右上に居るのは、どの画面でも同じ二つ——**さがす**と**設定**だけです
@@ -830,11 +840,14 @@ js/                     読み込み順は index.html のとおり
   frame-guard.js        よその頁の枠の中では見せない
   errlog.js / audit.js  困ったときの記録／記録の点検（読むだけ）
   lock.js               daily とノートの鍵
+  yomi.js               変換前の平仮名で漢字の言葉を引く（候補の札）
+  tour.js               吹き出しで一つずつの案内
   保存
   backup.js             自動バックアップ（世代管理・復元・書き出しの催促）
+  snap-parts.js         控えを部品で持つ（同じ部品は一度だけ）
   idb.js / live-idb.js  大きな保存場所（IndexedDB）／記録の写し
   diary-idb.js          日記の本文の写し
-  todo-past.js          過去のやることの棚
+  todo-past.js / diet-past.js  過去のやることの棚／からだの過去の棚
   dropbox.js            Dropbox へ自動で送る
   diary-crypto.js       日記を暗号にして書き出す
   画面の動き
@@ -849,10 +862,14 @@ js/                     読み込み順は index.html のとおり
   screen-archive.js     daily 画面（日記・その日の記録・月のまとめ）
   diary-posts.js        日記を時刻ごとに
   activity.js / entries-note.js  活動／積み上げを一冊のノートへ
-  yearbook.js           年の本
+  day-page.js           一日の頁の並び（計算だけ）
+  weather.js / day-photo.js  天気の一行／今日の一枚
+  yearbook.js / season-book.js  年の本／一年の一冊・月の頁
   season.js / season-art.js / holiday.js / shun.js  季節のひとこと／季節の絵／祝日／旬の表
+  moment.js             暦の日の一度きりの動き（元日・祝日・節気の初日）
   ノート
   screen-notes.js       ノート画面（一覧・書く紙）
+  cards.js              ことばカードと、考えたいのノート
   notes-idb.js          ノートの入れ物（IndexedDB）
   note-live.js / note-format.js  見たままの書く欄／装飾
   note-img.js / note-file.js     画像／ファイル（PDF など）
@@ -874,8 +891,17 @@ js/                     読み込み順は index.html のとおり
   screen-prices.js      商品と価格の一覧（買うものの紙の後ろ）
   product-sheet.js      商品の詳細画面／お店ごとの値段の詳細
   insights.js           値段の記録から「気づいたこと」を組み立てる
-  ダイエット
-  screen-diet.js        ダイエット画面（体重・グラフ・食事・分析・目標）
+  social
+  screen-social.js      social の席
+  social.js / social-rules.js  日付・呼び方の計算／カード×人から出来事と準備の日を出す
+  social-view.js / social-daily.js  ホーム・暦の計算／daily とのつなぎ（どちらも記録に書かない）
+  social-seed.js        知識カード（一般的な目安と公的情報。根拠と確認日つき）
+  social-face.js / social-setup.js  顔（写真か頭文字）／はじめの準備
+  social-kids.js / social-ties.js / social-ops.js  子ども／親戚・友人・季節／運営（夫婦）
+  social-ai.js / social-ai-ui.js  AI に渡す文と貼り戻し（外の AI は呼ばない）／その頁
+  social-io.js          .ics・.vcf の出し入れと知らせ
+  からだ
+  screen-diet.js        からだの画面（体重・グラフ・食事・分析・目標）
   diet.js               ダイエットの計算（移動平均・傾き・合計・統合分析）
   food-data.js          食品成分と、書いた一行の読み取り
   drinks.js             お酒
@@ -885,7 +911,10 @@ js/                     読み込み順は index.html のとおり
   relay-code.js         中継所のコードの写し（自動生成）
   設定
   screen-settings.js    設定画面の土台（紙の重なり・行の部品・PAGES）
-  settings-*.js         設定の中身（look・todo・list・daily・notes・diet・relay・backup）
+  settings-*.js         設定の中身（look・todo・list・daily・notes・diet・social・relay・sync・backup）
+  パソコン・iPad
+  replica.js / desk-inbox.js  写しの端末（Dropbox の控えを読む）／そこから一件ずつ足す道
+  desk-split.js         境目を引いて幅を変える
   絵
   icons.js / icons-phosphor.js  UIアイコン
   icons-v2-keys.js / product-icons.js  商品の絵の言葉・引き方
