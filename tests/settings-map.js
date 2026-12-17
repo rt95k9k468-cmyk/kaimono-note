@@ -127,7 +127,7 @@ const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック
   }));
   t.check("繰り返しても、開けば根っこ一枚・入口は十四のまま", after.layers === 1 && after.entries === 14, JSON.stringify(after));
 
-  /* X4：連携・ヘルプにショートカットの作り方（Apple の端末だけ・畳んで三つ・中継所のURLは出さない）。 */
+  /* X4：連携・ヘルプにショートカットの作り方（Apple の端末だけ・畳んで四つ・中継所のURLは出さない）。 */
   await page.evaluate(() => { KN.ics.apple = () => true; KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "help" }]); });
   await page.waitForTimeout(500);
   const rec = await page.evaluate(() => {
@@ -135,7 +135,7 @@ const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック
     const m = [...L.querySelectorAll("details.set-more")];
     return { sums: m.map((d) => d.querySelector("summary").textContent.trim()), open: m.some((d) => d.open), text: L.textContent };
   });
-  t.check("ショートカットの作り方は畳んで三つ", rec.sums.join() === "店に着いたら買うもの,寝る前に日記,Apple Watch から足す" && !rec.open, rec.sums.join());
+  t.check("ショートカットの作り方は畳んで四つ", rec.sums.join() === "店に着いたら買うもの,寝る前に日記,Apple Watch から足す,ホーム画面のボタン" && !rec.open, rec.sums.join());
   t.check("作り方に中継所のURLは出さない", !/workers\.dev|https?:\/\//.test(rec.text));
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
