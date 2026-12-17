@@ -107,6 +107,16 @@ const { open, checker } = require("./lib");
   s = await look();
   t.check("読めれば消える", !s.trouble && !s.dot && s.titles.startsWith("直った用事"), JSON.stringify(s));
 
+  /* 保1 ⑤：gzip の最新も写せる。頭だけ gzip で解けなければ、届いてはいるので far でなくすぐ fail。 */
+  rev = "r6";
+  latest = require("zlib").gzipSync(Buffer.from(await iphone("縮めた用事")));
+  s = await look();
+  t.check("gzip の最新も写せる", !s.trouble && !s.dot && s.titles.startsWith("縮めた用事"), JSON.stringify(s));
+  rev = "r7";
+  latest = Buffer.from([0x1f, 0x8b, 1, 2, 3, 4]);
+  s = await look();
+  t.check("解けない gzip はすぐ点（fail）・写しはそのまま", s.trouble === "fail" && s.titles.startsWith("縮めた用事"), JSON.stringify(s));
+
   t.check("エラーなし", !errors.length, errors.join(" | "));
   t.done();
   await browser.close();

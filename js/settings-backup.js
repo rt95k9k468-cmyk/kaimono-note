@@ -445,12 +445,16 @@
     file.addEventListener("change", async () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      let text = "";
-      try { text = await f.text(); } catch (err) { text = ""; }
+      const text = await backupText(f);
       file.value = "";
       await restoreText(text);
     });
     return file;
+  }
+
+  /* 選んだ控えの字。Dropbox から写した控えは gzip のことがある（KN.dropbox.unpack）。読めなければ ""。 */
+  async function backupText(f) {
+    try { return KN.dropbox ? await KN.dropbox.unpack(await f.arrayBuffer()) : await f.text(); } catch (err) { return ""; }
   }
 
   /** 読んだバックアップの字を、確かめて見せてから戻します（ファイルと、Dropbox の
@@ -518,8 +522,7 @@
     file.addEventListener("change", async () => {
       const f = file.files && file.files[0];
       if (!f) return;
-      let text = "";
-      try { text = await f.text(); } catch (err) { text = ""; }
+      const text = await backupText(f);
       file.value = "";
       showVerify(f.name, store.inspectBackup(text), auditOfText(text));
     });

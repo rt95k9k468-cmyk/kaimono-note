@@ -342,6 +342,11 @@ const { open, checker } = require("./lib");
     JSON.stringify(list.slice(0, 3)));
   const dl = await page.evaluate(() => KN.dropbox.download("/kurashi-latest.json"));
   t.check("控えを読める（送った中身のまま）", dl === files.get("/kurashi-latest.json"));
+  const plainLatest = files.get("/kurashi-latest.json");   // 保1 ⑤：gzip の控えも、解いて同じ字で
+  files.set("/kurashi-latest.json", require("zlib").gzipSync(Buffer.from(plainLatest)));
+  const dlGz = await page.evaluate(() => KN.dropbox.download("/kurashi-latest.json")).catch((e) => String(e));
+  files.set("/kurashi-latest.json", plainLatest);
+  t.check("gzip の控えも解いて同じ字で読める", dlGz === plainLatest, String(dlGz).slice(0, 80));
   const bad = await page.evaluate(() => KN.dropbox.download("/daily/my-notes.json").then(() => "ok", (e) => e.message));
   t.check("二つの形の名前のほかは読まない", bad !== "ok", bad);
   const before12 = await page.evaluate(() => KN.store.get().todos.length);

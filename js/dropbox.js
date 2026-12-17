@@ -825,7 +825,18 @@
     if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
     const r = await call(CONTENT, "/2/files/download", { arg: { path: p }, raw: true });
     if (!r.res.ok) throw new Error(summary(r));
-    return img ? r.res.arrayBuffer() : r.res.text();
+    return img ? r.res.arrayBuffer() : ft ? r.res.text() : unpack(await r.res.arrayBuffer());
+  }
+
+  /** 控えの字。頭が gzip（1f 8b）なら解いてから、ほかは今までどおり字に。読む側の見分けは外さない
+      （送る側を戻しても、Dropbox と手元のファイルに縮めた控えが残る）。 */
+  async function unpack(buf) {
+    let b = new Uint8Array(buf);
+    if (b.length > 1 && b[0] === 0x1f && b[1] === 0x8b) {
+      if (typeof DecompressionStream !== "function") throw new Error("この端末では縮めた控えを読めません");
+      b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    }
+    return new TextDecoder().decode(b);
   }
 
   /** 書き換えがあった。SOON のあとに一度だけ送る（その間の書き換えはまとめる）。 */
@@ -1098,5 +1109,5 @@
   /* 試験の口：分けて送る一切れの大きさ（台本が小さな中身で一切れずつを確かめる）。 */
   const chunk = (n) => { if (n > 0) CHUNK = n; return CHUNK; };
 
-  KN.dropbox = { status, chunk, putImport, setAppKey, authUrl, prepare, finish, disconnect, sync, soon, claim, onChange, backups, download, glance, glanceRead, inboxPut, inboxOp, inboxDrop, inboxTake, KEEP, api, syncKeyGet, syncKeyPut };
+  KN.dropbox = { status, chunk, putImport, setAppKey, authUrl, prepare, finish, disconnect, sync, soon, claim, onChange, backups, download, unpack, glance, glanceRead, inboxPut, inboxOp, inboxDrop, inboxTake, KEEP, api, syncKeyGet, syncKeyPut };
 })();
