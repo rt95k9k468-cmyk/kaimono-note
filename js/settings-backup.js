@@ -204,6 +204,45 @@
     foot.addEventListener("click", () => h.close());
   }
 
+  /* ---------------- 日記の抜けを探す（日付だけ・記録は変えない） ----------------
+     取り込み道具は、日付の見出しの書き方がその日だけ違うと、その日を切り出せず前の日の終わりに
+     繋ぐ（pickBest が厳しい書式を選ぶので、一割までは黙って起きる）。その跡＝本文の行頭に、
+     この日より後で次の書いた日より前の日付があり、その日の本文が空。もう一つは、本文を外した
+     行で写しに本文が無い日。本文は見せない・数は言わない（daily は数えない）。 */
+  const GAP_HEAD = /^(\d{4})\s*[年/.\-]\s*(\d{1,2})\s*[月/.\-]\s*(\d{1,2})\s*日?(?=$|[\s（(［[]|[日月火水木金土]曜)/;
+  function diaryGaps(days, isOut) {
+    const has = (d) => !!(d && String(d.memo || "").trim());
+    const by = new Map(days.map((d) => [d.date, d]));
+    const written = days.filter(has).map((d) => d.date).sort();
+    const real = (y, m, d) => { const t = new Date(y, m - 1, d); return t.getMonth() === m - 1 && t.getDate() === d; };
+    const p2 = (n) => String(n).padStart(2, "0");
+    const seen = new Map();
+    written.forEach((day, i) => {
+      const next = written[i + 1] || "9999";
+      String(by.get(day).memo).split("\n").forEach((line) => {
+        const m = GAP_HEAD.exec(line.normalize("NFKC").trim());
+        if (!m || !real(+m[1], +m[2], +m[3])) return;
+        const k = `${m[1]}-${p2(+m[2])}-${p2(+m[3])}`;
+        if (k > day && k < next && !seen.has(k) && !isOut(by.get(k))) seen.set(k, { day: k, in: day });
+      });
+    });
+    days.forEach((d) => { if (isOut(d) && !seen.has(d.date)) seen.set(d.date, { day: d.date, out: true }); });
+    return [...seen.values()].sort((a, b) => (a.day < b.day ? -1 : 1));
+  }
+  function openDiaryGaps() {
+    if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
+    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
+    const list = diaryGaps(store.get().archive.days || [], store.memoOut);
+    if (!list.length) { KN.ui.toast("見つかりませんでした"); return; }
+    const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
+    const body = node(html`<table class="verify-table js-gaps">
+      ${list.map((g) => html`<tr data-day="${g.day}"><td>${jp(g.day)}</td><td>${g.out ? "写しに無い" : `${jp(g.in).slice(5)}の中`}</td></tr>`)}
+    </table>`);
+    const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
+    const h = KN.ui.sheet({ title: "日記の抜け", content: body, footer: foot, guard: false, as: "dialog" });
+    foot.addEventListener("click", () => h.close());
+  }
+
   /* ---------------- バックアップ（「›」の先） ---------------- */
 
   /* 保存できたかどうかを、**押した瞬間には記録しません。** 前は押した直後に
@@ -1133,6 +1172,7 @@
     const asks = KN.store.get().asks.length;
     return [
       navRow({ title: "日記を取り込む", act: true, onTap: () => diaryFile.click() }),
+      navRow({ title: "日記の抜けを探す", act: true, onTap: openDiaryGaps }),
       navRow({ title: "問いの元を取り込む", act: true, value: asks ? `${asks}問` : "なし", onTap: () => asksFile.click() }),
       askNoRow(),
       diaryFile,
@@ -1391,5 +1431,5 @@
     return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末から控えを送っていません", alert: true, onTap: () => go("dropbox") }));
   }
 
-  Object.assign(S, { keepRows, syncingRows, ioRows, deviceRows, dataOutRows, dataInRows, dailyImportRows, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
+  Object.assign(S, { keepRows, syncingRows, ioRows, deviceRows, dataOutRows, dataInRows, dailyImportRows, diaryGaps, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
 })();
