@@ -664,7 +664,7 @@
           <b>いまごろ</b>
           ${kou ? html`<i class="arc-then-when">${kou.kou}</i>` : ""}
         </span>
-        ${U.raw(years.map((y) => `<div class="ima-year">${y.pages.length ? "" : yearMark(y.year)}`
+        ${U.raw(years.map((y) => `<div class="ima-year"${y.pages.length || y.same === day ? "" : ` data-go="${U.escapeHtml(y.same)}"`}>${y.pages.length ? "" : yearMark(y.year)}`
           + (y.pages.length ? `<div class="ima-pages">${y.pages.map((d) => {
             const dt = U.dayDate(d.date), l = bodyOf(d);
             return `<button type="button" class="ima-page${d.date === y.same ? " is-same" : ""}" data-day="${U.escapeHtml(d.date)}">`
@@ -675,6 +675,11 @@
           + line("した", y.did) + line("買った", y.got) + `</div>`).join(""))}
       </section>
     `);
+    /* 日記の無い年（した・買ったの行だけ）は、押すとその日へ。 */
+    sec.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+      KN.motion.fire("select");
+      (go || goHere)(b.dataset.go);
+    }));
     /* どの年の頁も、その日へ移らず全文を読む紙（今年と同じ）。 */
     sec.querySelectorAll(".ima-page").forEach((b) => b.addEventListener("click", () => {
       KN.motion.fire("select");
@@ -2250,8 +2255,9 @@
     if (any) el.append(any);
     /* まだ来ていない日は、見るだけ。daily の中からは行けませんが、見ている
        日は全タブで一つなので、やることで来週を見たまま移ってくると、ここに
-       その日が来ます（docs/shared-header.md）。書き込む口は閉じておきます。 */
-    if (day > U.todayKey()) { el.inert = true; el.classList.add("is-ahead"); }
+       その日が来ます（docs/shared-header.md）。書き込む口は閉じておきます。
+       いまごろ（前の年の日記を読むだけ・その日へ移るだけ）は押せる。 */
+    if (day > U.todayKey()) { [...el.children].forEach((c) => { if (c !== then) c.inert = true; }); el.classList.add("is-ahead"); }
     return el;
   }
 

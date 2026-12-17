@@ -8,7 +8,7 @@
    - 本文を外した行（memoOut）は、どのときも触れない
    - 控えにない日には触れない。置き換えても「作成」「更新」は動かない
    - 取り込み前の自動バックアップにくらしノートの文が残る
-   - 日記の抜けを探す：前の日に繋がった見出しの日・写しに無い日を、日付だけ
+   - 日記の抜けを探す：前後の日に繋がった見出しの日・写しに無い日・書いた期間で本文の無い日を、日付だけ
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diary-import.js */
 const { open, checker } = require("./lib");
@@ -125,17 +125,22 @@ async function run(choice) {
   }), DAYS.grow);
   t.check("大きな保存場所の写しにも、置き換えた文が入る", copy === THEIRS.grow, String(copy));
 
-  /* 日記の抜けを探す：前の日に繋がった見出し（次の書いた日より前・本文の空いた日）と、写しに無い日。日付だけ。 */
+  /* 日記の抜けを探す：前後の書いた日のあいだの日付の見出し（年・和暦・年なし。どちら側に繋がっても）、写しに無い日、
+     書いた期間で本文の無い日（続く日は一行）。日付だけ・新しい順。 */
   const gaps = await page.evaluate(() => KN.settingsParts.diaryGaps([
     { date: "2023-04-17", memo: "一\n2023年4月18日\n火曜日\n二\n２０２３年４月１９日 水曜日\n三" },
     { date: "2023-04-20", memo: "2021年8月2日\n2023年4月21日は雨\n2023年5月1日 引っ越し" },
     { date: "2023-04-25", memo: "2023.4.26（水）\n四" },
     { date: "2023-04-27", memo: "", memoOut: true },
     { date: "2023-04-28", memo: "五" },
+    { date: "2023-04-30", memo: "六\n5月1日(月)\n七" },
+    { date: "2023-05-03", memo: "令和5年5月2日 火曜日\n八" },
   ], KN.store.memoOut));
-  t.check("抜け：繋がった見出しの日と写しに無い日（前の日付・後すぎる日・文の中の日付は拾わない）",
-    JSON.stringify(gaps) === JSON.stringify([{ day: "2023-04-18", in: "2023-04-17" }, { day: "2023-04-19", in: "2023-04-17" },
-      { day: "2023-04-26", in: "2023-04-25" }, { day: "2023-04-27", out: true }]), JSON.stringify(gaps));
+  t.check("抜け：繋がった見出しの日（前後とも）・写しに無い日・本文の無い日（文の中の日付・遠い日付は拾わない）",
+    JSON.stringify(gaps) === JSON.stringify([{ day: "2023-05-02", in: "2023-05-03" }, { day: "2023-05-01", in: "2023-04-30" },
+      { day: "2023-04-29", empty: true }, { day: "2023-04-27", out: true }, { day: "2023-04-26", in: "2023-04-25" },
+      { day: "2023-04-21", empty: true, to: "2023-04-24" }, { day: "2023-04-19", in: "2023-04-17" }, { day: "2023-04-18", in: "2023-04-17" }]),
+    JSON.stringify(gaps));
   await page.locator(".set-layer:last-child .set-row", { hasText: "日記の抜けを探す" }).click();
   const gapSheet = page.locator(".sheet, [role=dialog]", { hasText: "日記の抜け" }).last();
   await gapSheet.waitFor({ timeout: 5000 });

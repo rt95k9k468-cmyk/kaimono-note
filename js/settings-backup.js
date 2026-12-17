@@ -205,29 +205,60 @@
   }
 
   /* ---------------- 日記の抜けを探す（日付だけ・記録は変えない） ----------------
-     取り込み道具は、日付の見出しの書き方がその日だけ違うと、その日を切り出せず前の日の終わりに
-     繋ぐ（pickBest が厳しい書式を選ぶので、一割までは黙って起きる）。その跡＝本文の行頭に、
-     この日より後で次の書いた日より前の日付があり、その日の本文が空。もう一つは、本文を外した
-     行で写しに本文が無い日。本文は見せない・数は言わない（daily は数えない）。 */
-  const GAP_HEAD = /^(\d{4})\s*[年/.\-]\s*(\d{1,2})\s*[月/.\-]\s*(\d{1,2})\s*日?(?=$|[\s（(［[]|[日月火水木金土]曜)/;
+     取り込み道具は、日付の見出しの書き方がその日だけ違うと、その日を切り出せず、元の並びで直前の日に
+     繋ぐ（pickBest が厳しい書式を選ぶので、一割までは黙って起きる。元が新しい順なら後の日の側に）。
+     その跡＝本文の行頭に、前後の書いた日のあいだの日付（年・和暦・年なし）があり、その日が空。
+     ほかに、本文を外した行で写しに本文が無い日と、書いた期間で本文の無い日（続く日は一行に）。
+     本文は見せない・数は言わない（daily は数えない）。 */
+  const GAP_END = "(?=$|[\\sT（(［[]|[日月火水木金土]曜)";
+  const GAP_HEADS = [
+    [new RegExp(`^(\\d{4})\\s*[年/.\\-]\\s*(\\d{1,2})\\s*[月/.\\-]\\s*(\\d{1,2})\\s*日?${GAP_END}`), (m) => [+m[1], +m[2], +m[3]]],
+    [new RegExp(`^(令和|平成)\\s*(\\d{1,2}|元)\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日${GAP_END}`),
+      (m) => [(m[1] === "令和" ? 2018 : 1988) + (m[2] === "元" ? 1 : +m[2]), +m[3], +m[4]]],
+    [new RegExp(`^(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日${GAP_END}`), (m) => [0, +m[1], +m[2]]],
+  ];
   function diaryGaps(days, isOut) {
     const has = (d) => !!(d && String(d.memo || "").trim());
     const by = new Map(days.map((d) => [d.date, d]));
-    const written = days.filter(has).map((d) => d.date).sort();
-    const real = (y, m, d) => { const t = new Date(y, m - 1, d); return t.getMonth() === m - 1 && t.getDate() === d; };
+    const written = [...new Set(days.filter(has).map((d) => d.date))].sort();
     const p2 = (n) => String(n).padStart(2, "0");
+    const key = (t) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
+    const at = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+    const real = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? key(t) : null; };
+    /* 年の無い見出しは、その行の日にいちばん近い年。 */
+    const dateOf = (line, day) => {
+      for (const [re, ymd] of GAP_HEADS) {
+        const m = re.exec(line);
+        if (!m) continue;
+        const [y, mo, d] = ymd(m);
+        if (y) return real(y, mo, d);
+        const y0 = +day.slice(0, 4);
+        return [y0 - 1, y0, y0 + 1].map((yy) => real(yy, mo, d)).filter(Boolean)
+          .sort((a, b) => Math.abs(at(a) - at(day)) - Math.abs(at(b) - at(day)))[0] || null;
+      }
+      return null;
+    };
     const seen = new Map();
     written.forEach((day, i) => {
-      const next = written[i + 1] || "9999";
+      const prev = written[i - 1] || "0000", next = written[i + 1] || "9999";
       String(by.get(day).memo).split("\n").forEach((line) => {
-        const m = GAP_HEAD.exec(line.normalize("NFKC").trim());
-        if (!m || !real(+m[1], +m[2], +m[3])) return;
-        const k = `${m[1]}-${p2(+m[2])}-${p2(+m[3])}`;
-        if (k > day && k < next && !seen.has(k) && !isOut(by.get(k))) seen.set(k, { day: k, in: day });
+        const k = dateOf(line.normalize("NFKC").trim(), day);
+        if (k && k !== day && k > prev && k < next && !seen.has(k) && !isOut(by.get(k))) seen.set(k, { day: k, in: day });
       });
     });
     days.forEach((d) => { if (isOut(d) && !seen.has(d.date)) seen.set(d.date, { day: d.date, out: true }); });
-    return [...seen.values()].sort((a, b) => (a.day < b.day ? -1 : 1));
+    /* 書いた期間で本文の無い日。続く日は一行（day 〜 to）。 */
+    const done = new Set(written);
+    let run = null;
+    if (written.length) {
+      for (let t = at(written[0]); key(t) <= written[written.length - 1]; t.setDate(t.getDate() + 1)) {
+        const k = key(t);
+        if (done.has(k) || seen.has(k)) { run = null; continue; }
+        if (run) run.to = k;
+        else { run = { day: k, empty: true }; seen.set(k, run); }
+      }
+    }
+    return [...seen.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
   }
   function openDiaryGaps() {
     if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
@@ -235,8 +266,13 @@
     const list = diaryGaps(store.get().archive.days || [], store.memoOut);
     if (!list.length) { KN.ui.toast("見つかりませんでした"); return; }
     const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
+    const span = (g) => {
+      if (!g.to) return jp(g.day);
+      const to = g.to.slice(0, 4) !== g.day.slice(0, 4) ? jp(g.to) : g.to.slice(0, 7) !== g.day.slice(0, 7) ? jp(g.to).slice(5) : `${+g.to.slice(8)}日`;
+      return `${jp(g.day)}〜${to}`;
+    };
     const body = node(html`<table class="verify-table js-gaps">
-      ${list.map((g) => html`<tr data-day="${g.day}"><td>${jp(g.day)}</td><td>${g.out ? "写しに無い" : `${jp(g.in).slice(5)}の中`}</td></tr>`)}
+      ${list.map((g) => html`<tr data-day="${g.day}"><td>${span(g)}</td><td>${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</td></tr>`)}
     </table>`);
     const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
     const h = KN.ui.sheet({ title: "日記の抜け", content: body, footer: foot, guard: false, as: "dialog" });

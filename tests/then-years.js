@@ -6,7 +6,7 @@
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。どの年の頁も押すと全文を読む紙（その日へ移らない）。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
-   - 先の日（一年あと）にも前の年のいまごろ。
+   - 先の日（一年あと）にも前の年のいまごろ。日記の無い年の行は押すとその日へ。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
    - 日記の鍵のあいだ：つまみもいまごろも組まない（DOM に本文が残らない）。
    - reconcile：鍵の無い保存は quiet が空（移行なし）。前に付いた印は効かない・データは残る。
@@ -94,7 +94,7 @@ const FORBIDDEN = [
   t.check("数を言わない（◯年分・◯件・◯回）", !/年分|件|回/.test(c.text), c.text);
   const hits = FORBIDDEN.filter((w) => c.text.includes(w));
   t.check("daily の禁止語に当たらない", !hits.length, hits.join(","));
-  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html));
+  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html), (c.html.match(/.{0,80}(arc-counts|のまとめ).{0,30}/) || [""])[0]);
 
   /* いまごろの前の年の頁を押す → 今年と同じ全文を読む紙（その日へは移らない）。 */
   await page.click("#screen-archive .ima-page[data-day='2024-09-29']");
@@ -131,6 +131,12 @@ const FORBIDDEN = [
   await page.waitForTimeout(500);
   c = await card();
   t.check("先の日の頁にも前の年のいまごろ（2025・2024）", c.years.includes("2025") && c.years.includes("2024"), c.years.join(","));
+  const fut = await page.evaluate(() => { const s = document.querySelector("#screen-archive .day-slide.is-ahead"); return s && { log: !!(s.querySelector(".day-main") || {}).inert, ima: !(s.querySelector(".arc-then") || {}).inert }; });
+  t.check("先の日は書く口が閉じたまま（いまごろだけ押せる）", !!fut && fut.log && fut.ima, JSON.stringify(fut));
+  /* 日記の無い年（した・買ったの行だけ）は、押すとその日へ。 */
+  await page.click("#screen-archive .is-ima .ima-year[data-go='2022-09-29']");
+  await page.waitForTimeout(500);
+  t.check("先の日でも、日記の無い年の行を押すとその日へ", await page.evaluate(() => (document.querySelector("#screen-archive .arc-log-row") || {}).dataset?.day) === "2022-09-29");
   await page.evaluate(() => { KN.store.setQuietDay("2023-09-29", true); KN.store.setQuietDay("2024-09-29", true); });
   await page.evaluate(() => { KN.util.dayShare.set("2026-09-28"); KN.util.dayShare.set(KN.util.todayKey()); KN.app.showScreen("archive"); });
   await page.waitForTimeout(400);
