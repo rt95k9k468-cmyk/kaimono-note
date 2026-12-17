@@ -383,10 +383,10 @@
   function homeBody(box, t) {
     const all = N().list();
     const two = window.matchMedia(WIDE).matches;
-    const gates = node(html`<div class="notes-books nt-gates" role="list"></div>`);
+    const gates = node(html`<div class="notes-books nt-gates"></div>`);
     /* hide：名前は読み上げだけ（★の札は絵の★が名前。字の「★」も並べると同じ印が二つになる）。 */
     const gate = (label, mark, to, cls, hide) => {
-      const b = node(html`<button type="button" class="nt-gate notes-book ${cls}" role="listitem">${mark}<span class="nt-name${hide ? " sr-only" : ""}">${label}</span></button>`);
+      const b = node(html`<button type="button" class="nt-gate notes-book ${cls}">${mark}<span class="nt-name${hide ? " sr-only" : ""}">${label}</span></button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); go(to); });
       gates.append(b);
     };
@@ -398,9 +398,9 @@
     const shelf = books.childElementCount ? [secTitle("本棚"), books] : [];
     const tags = N().tagNames();
     if (tags.length) {
-      const row = node(html`<div class="chip-row nt-tags" role="list"></div>`);
+      const row = node(html`<div class="chip-row nt-tags"></div>`);
       tags.forEach((v) => {
-        const c = node(html`<button type="button" class="chip" role="listitem">${dot(v)}<span>${v}</span></button>`);
+        const c = node(html`<button type="button" class="chip">${dot(v)}<span>${v}</span></button>`);
         c.addEventListener("click", () => { KN.motion.fire("select"); go({ k: "list", pick: { k: "tag", v } }); });
         row.append(c);
       });
@@ -427,14 +427,14 @@
   /** 本棚：ノートブックを背表紙で（archive の年の棚と同じ部品。意4b）。6つの棚が先、冊の無いノートがあれば終わりに無地の一冊。押すと、頭のある冊は
       頭の紙、無ければその冊の面（中は木）。 */
   function shelfBooks(t) {
-    const box = node(html`<div class="nt-bks arc-shelf m-in" role="list" aria-label="本棚"></div>`);
+    const box = node(html`<div class="nt-bks arc-shelf m-in" role="group" aria-label="本棚"></div>`);
     const all = N().notebooks();
     const order = all.filter((nb) => SHELF[nb]).concat(all.filter((nb) => !SHELF[nb]));
     if (t.tops("").length) order.push("");
     order.forEach((nb) => {
       const h = nb ? t.head(nb) : null;
       const b = node(html`
-        <button type="button" class="nt-bk arc-spine" role="listitem" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "なし"}</b></button>`);
+        <button type="button" class="nt-bk arc-spine" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "なし"}</b></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         if (h) openNote(h.id, b, { back: ".nt-bks .nt-bk" });

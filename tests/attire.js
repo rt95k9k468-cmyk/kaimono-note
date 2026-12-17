@@ -90,7 +90,7 @@ const { open, checker } = require("./lib");
 
   /* ---- 設定で選ぶ ---- */
   await toSettings();
-  t.check("装いのボタンは二つ（手帳・モダン）で、手帳が選ばれている", (await count(".attire-pick[data-pick]")) === 2 && (await pick("techo").getAttribute("aria-pressed")) === "true");
+  t.check("装いのボタンは二つ（手帳・モダン）で、手帳が選ばれている", (await count(".attire-pick[data-pick]")) === 2 && (await pick("techo").getAttribute("aria-checked")) === "true");
   t.check("手帳では基調色（九つ）と見出しの書体が出る", (await count(".js-accents .accent-dot")) === 9 && (await count('.seg-btn[data-head]')) === 2);
 
   /* 本文が明朝のあいだ、見出しの書体は出さない（W9。「明朝×本文と同じ」は「明朝×明朝」と同じ字。保存した値は残す）。 */
@@ -250,7 +250,7 @@ const { open, checker } = require("./lib");
 
   await wear("washi-enji");
   await toSettings();
-  t.check("読み替えた色が、基調色の選んでいる丸になる", (await dot("rose").getAttribute("aria-pressed")) === "true" && (await pick("techo").getAttribute("aria-pressed")) === "true");
+  t.check("読み替えた色が、基調色の選んでいる丸になる", (await dot("rose").getAttribute("aria-pressed")) === "true" && (await pick("techo").getAttribute("aria-checked")) === "true");
   await pick("modern").click();
   await page.waitForTimeout(300);
   await pick("techo").click();

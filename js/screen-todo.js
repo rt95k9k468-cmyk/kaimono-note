@@ -695,7 +695,7 @@
                  autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-yomi
                  aria-label="やること">${editing ? t.title : (opts && opts.title) || ""}</textarea>
           <span class="hero-facts js-hero-facts"></span>
-          <span class="todo-cands js-cands" role="list" aria-label="前に書いたもの" hidden></span>
+          <span class="todo-cands js-cands" role="group" aria-label="前に書いたもの" hidden></span>
           <button type="button" class="dest-chip js-dest" hidden></button>
           <button type="button" class="dest-chip js-act-note" hidden></button>
           <span class="unf-hint js-unfold-hint" hidden>
@@ -1818,7 +1818,7 @@
           : past.filter((e) => e.often);
         candsEl.textContent = "";
         hits.slice(0, 12).forEach((e) => {
-          const b = node(html`<button type="button" class="chip" role="listitem">${e.title}</button>`);
+          const b = node(html`<button type="button" class="chip">${e.title}</button>`);
           /* 押しても欄から focus を外さない（キーボードが一度閉じて開くので）。 */
           b.addEventListener("pointerdown", (ev) => ev.preventDefault());
           b.addEventListener("mousedown", (ev) => ev.preventDefault());

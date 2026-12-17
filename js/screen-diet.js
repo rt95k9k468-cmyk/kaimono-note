@@ -2626,7 +2626,7 @@
     const row = node(html`
       <div class="diet-slot diet-slot-view" data-slot="${sl.id}"
            ${tappable ? U.raw('role="button" tabindex="0"') : ""}
-           aria-label="${sl.label}${text ? "に食べたもの" : "を書く"}">
+           ${text ? "" : html`aria-label="${sl.label}を書く"`}>
         <span class="diet-slot-ico">${icon(sl.ico)}</span>
         <span class="hl-slot-main"><b class="diet-slot-name">${sl.label}</b>${text ? html`<span class="diet-slot-text">${slotTextMarked(day, sl, text, kcal)}</span>` : ""}</span>
         ${kcal ? html`<span class="hl-slot-end"><b class="diet-slot-kcal mono-num">${kcal.toLocaleString()}</b><small>kcal</small></span>`
@@ -2694,7 +2694,7 @@
         <textarea class="textarea diet-slot-memo grow-field" rows="1" spellcheck="false" data-yomi
                   autocapitalize="sentences" aria-label="${sl.label}に食べたもの"
                   placeholder="${SLOT_PLACEHOLDER}">${saved}</textarea>
-        <div class="chip-row diet-slot-cands" role="list" aria-label="前に書いたもの"></div>
+        <div class="chip-row diet-slot-cands" role="group" aria-label="前に書いたもの"></div>
       </div>
     `);
     /* 前に書いた言葉がまだ一つも無い枠では、札の二段ぶん（約94px）を空けて待たない（開いているあいだは増えない）。 */
@@ -2777,7 +2777,7 @@
       cands.textContent = "";
       list.forEach((w) => {
         const k = memK(w);
-        const b = node(html`<button type="button" class="chip" role="listitem">${w}${k ? html`<span class="chip-count mono-num">${k.toLocaleString()}</span>` : ""}</button>`);
+        const b = node(html`<button type="button" class="chip">${w}${k ? html`<span class="chip-count mono-num">${k.toLocaleString()}</span>` : ""}</button>`);
         /* 押しても欄から focus を外しません（キーボードが一度閉じて開くので）。 */
         b.addEventListener("pointerdown", (e) => e.preventDefault());
         b.addEventListener("mousedown", (e) => e.preventDefault());

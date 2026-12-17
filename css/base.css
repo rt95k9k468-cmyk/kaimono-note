@@ -68,7 +68,7 @@
   --c-ai-soft:     #dfe8f2;
   --c-take:        #2a7354;
   --c-take-soft:   #dcebe2;
-  --c-yamabuki:    #8a6410;
+  --c-yamabuki:    #84600f;   /* 淡い山吹の面の上の字で比 4.5 を割らないよう、一段だけ深く */
   --c-yamabuki-fill:#dfa32b;
   --c-yamabuki-soft:#f6ead0;
   --c-fuji:        #5d4c98;

@@ -151,7 +151,7 @@
         <div class="theme-picks" role="radiogroup" aria-label="明るさ">
           ${THEMES.map((t) => html`
             <button type="button" class="theme-pick" data-theme="${t.id}" role="radio"
-                    aria-checked="${String(theme === t.id)}" aria-pressed="${String(theme === t.id)}">
+                    aria-checked="${String(theme === t.id)}">
               <span class="theme-shot is-${t.id}" aria-hidden="true"><i></i><i></i><i></i></span>
               <span class="theme-name">${t.label}</span>
               <span class="theme-mark" aria-hidden="true">${icon("check")}</span>
@@ -249,7 +249,7 @@
         <div class="theme-picks attire-picks" role="radiogroup" aria-label="装い">
           ${LOOKS.map(([id, label]) => html`
             <button type="button" class="theme-pick attire-pick" data-pick="${id}" role="radio"
-                    aria-checked="${String(now.look === id)}" aria-pressed="${String(now.look === id)}">
+                    aria-checked="${String(now.look === id)}">
               <span class="attire-shot" data-look="${id}" style="--shot-p:${swatch}" aria-hidden="true">
                 <i class="as-sky"></i><b class="as-title">今日</b>
                 <i class="as-card"><i class="as-row is-done"></i><i class="as-row"></i><i class="as-row"></i></i>

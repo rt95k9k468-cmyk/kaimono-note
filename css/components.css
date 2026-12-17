@@ -990,8 +990,9 @@ button.hero-node:active { scale: var(--press-dot); }
   margin-bottom: 2px;
   font-size: var(--fs-sm);
   font-weight: var(--fw-bold);
-  /* 「いつ」は種類の色（薄い頭の上で読めるよう墨を少し混ぜる）。 */
-  color: color-mix(in srgb, var(--cat, var(--c-primary)) 72%, var(--c-text));
+  /* 「いつ」は種類の色（薄い頭の上で読めるよう墨を半分混ぜる）。72% では分類の色の多く（緑・水色・山吹）が
+     12.5px の太字で比 4.5 を割った。半分なら分類の色・紙の色・暗い面のどれでも 4.5 以上。 */
+  color: color-mix(in srgb, var(--cat, var(--c-primary)) 50%, var(--c-text));
   font-variant-numeric: tabular-nums;
 }
 /* 打っている字から日付や時刻が読めているあいだの**予告**。
