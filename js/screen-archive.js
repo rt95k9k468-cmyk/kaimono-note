@@ -586,7 +586,8 @@
      （空いた年を置くと、書かなかった年の一覧になる）。頁＝日記か、した・買った（からだ・食事は数えない）。
      出すのは今日の紙だけ、「いまごろ・年々」（showThen）と日記の鍵が効く。日の鍵から引くだけ（KN.dayPage）。 */
   const hasDiary = (d) => !!(d && (String(d.memo || "").trim() || store.memoOut(d)));
-  const showYears = (day, any) => (any ? day <= U.todayKey() : day === U.todayKey()) && S().showThen !== false && !diaryShut();
+  /* any：どの日の頁にも（先の日も。前の年の同じ日は先の日から見ても過ぎている）。 */
+  const showYears = (day, any) => (any || day === U.todayKey()) && S().showThen !== false && !diaryShut();
 
   /** 頁の小さな写しの一行：日記の最初の一行（頭の日付・育休の行は飛ばす）。読めなければその旨。 */
   function leadOf(d) {
@@ -684,7 +685,7 @@
   }
 
   /* 見開きの右の頁（構6・shots/vision/README.md 10。席3 の今日の面の右の段）。年々＝同じ月日のほかの年の頁を新しい順に三つまで、
-     いまごろ＝imaCard（押すと全文を読む紙）。年々を押すと席1 のその日。頁の無い年は出さない・showThen と日記の鍵が効く・先の日は組まない。 */
+     いまごろ＝imaCard（押すと全文を読む紙）。年々を押すと席1 のその日。頁の無い年は出さない・showThen と日記の鍵が効く・先の日にも出す。 */
   const goHere = (day) => {
     if (KN.app.activeScreen && KN.app.activeScreen() !== "archive") KN.app.showScreen("archive");
     goDayTo(day);

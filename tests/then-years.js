@@ -6,6 +6,7 @@
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。どの年の頁も押すと全文を読む紙（その日へ移らない）。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
+   - 先の日（一年あと）にも前の年のいまごろ。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
    - 日記の鍵のあいだ：つまみもいまごろも組まない（DOM に本文が残らない）。
    - reconcile：鍵の無い保存は quiet が空（移行なし）。前に付いた印は効かない・データは残る。
@@ -125,6 +126,11 @@ const FORBIDDEN = [
   t.check("頭の一行を押すと、その日の全文を読む紙", read.includes("試験の一行（その一）"), read.slice(0, 40));
   await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-ok").forEach((b) => b.click()));
   await page.waitForTimeout(400);
+  /* 先の日（一年あと）にも、前の年の同じ日のいまごろ。 */
+  await page.evaluate(() => KN.screens.archive.goDay("2027-09-29"));
+  await page.waitForTimeout(500);
+  c = await card();
+  t.check("先の日の頁にも前の年のいまごろ（2025・2024）", c.years.includes("2025") && c.years.includes("2024"), c.years.join(","));
   await page.evaluate(() => { KN.store.setQuietDay("2023-09-29", true); KN.store.setQuietDay("2024-09-29", true); });
   await page.evaluate(() => { KN.util.dayShare.set("2026-09-28"); KN.util.dayShare.set(KN.util.todayKey()); KN.app.showScreen("archive"); });
   await page.waitForTimeout(400);
