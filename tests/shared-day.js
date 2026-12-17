@@ -39,11 +39,12 @@ const { open, checker } = require("./lib");
 
   await go("archive");
   c.check("daily の題も 18日", (await title("archive")).includes("9月18日"), await title("archive"));
+  /* 先の日の紙は書く口（.day-main）だけ inert。いまごろは押せる（screen-archive.js の is-ahead）。 */
   const ahead = await page.$eval("#screen-archive", (s) => {
     const sl = s.querySelector(".day-track .day-slide.is-ahead");
-    return !!sl && sl.inert === true;
+    return !!sl && (sl.querySelector(".day-main") || {}).inert === true;
   });
-  c.check("daily の未来の紙は見るだけ（inert）", ahead);
+  c.check("daily の未来の紙は見るだけ（書く口は inert）", ahead);
   const back = await page.evaluate(() => {
     // 一日戻る向きは通る（未来から今日へ戻る道）。
     const t = document.querySelector("#head .js-go-today");
