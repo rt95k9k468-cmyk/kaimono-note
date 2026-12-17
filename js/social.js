@@ -355,7 +355,6 @@
   ];
   const HONOR = "(?:さん|くん|君|ちゃん|様|さま)";
   const PARTICLES = "(?:から|より|に|へ|を|の|で|と|が|は|も|や)";
-  const KANA_LEAD = "とやにへをがはの";
 
   /** 「あげた／もらった」のひとことを贈答に読む。
       o = { people, households, today, tag }。tag は ＋の札（もらった・あげた・予定）。

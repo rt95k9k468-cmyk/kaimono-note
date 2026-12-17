@@ -3481,9 +3481,13 @@
        is what writing a time down was for. The ones with no time keep their
        hand-order and follow, since 「いつでも」 cannot be early. */
     const at = (t) => (t.time ? 0 : 1);
-    return get().todos.slice().sort((a, b) =>
-      rank(a) - rank(b)
-      || part(a) - part(b)
+    /* 日の遠さと部は並べる前に一度だけ読む。比べるたびに読むと、千件で日付の読みが約3万回になり、
+       起動の並べ替えだけで CPU 4倍の見立てで約80ms かかっていた。値は同じなので並びも同じ。 */
+    const list = get().todos;
+    const R = new Map(list.map((t) => [t, rank(t)])), P = new Map(list.map((t) => [t, part(t)]));
+    return list.slice().sort((a, b) =>
+      R.get(a) - R.get(b)
+      || P.get(a) - P.get(b)
       || at(a) - at(b)
       || String(a.time || "").localeCompare(String(b.time || ""))
       || (b.flagged === true) - (a.flagged === true)

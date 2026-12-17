@@ -1713,9 +1713,6 @@
     return wrap;
   }
 
-  /** 日の字。期限は「◯/◯(曜)まで」。 */
-  const untilText = (d) => (d ? KN.util.formatDay(d) + "まで" : "");
-
   /* ---------------- 贈る前チェック・相場表（贈答の面の札。どちらも記録ではない） ---------------- */
   let ck = { person: null, occasion: null, item: "", arrive: "", days: 3 };
 
@@ -1726,7 +1723,6 @@
     return sec;
   }
   const dayText = (d) => (d ? KN.util.formatDay(d) : "");
-  const rangeYen = (lo, hi) => (lo == null ? "" : yen(lo) + (hi !== lo ? "〜" + yen(hi).slice(1) : ""));
 
   function checkPart(G, P, H) {
     if (!P.length) return node(html`<p class="sc-none">相手になる人はいません</p>`);

@@ -1056,10 +1056,9 @@
 
   /** ★ marks an item as part of the trip being shopped right now. */
   function toggleFav(itemId) {
-    let on = false;
     store.update((s) => {
       const rec = s.items.find((i) => i.id === itemId);
-      if (rec) { rec.fav = !rec.fav; on = rec.fav; }
+      if (rec) rec.fav = !rec.fav;
     });
     KN.motion.fire("save");
   }
