@@ -693,6 +693,16 @@
         return "held";
       }
     }
+    /* からだの過去の印（保2）も同じ。 */
+    if (store.dietOut && store.dietOut().length) {
+      if (KN.dietPast) { try { await KN.dietPast.ready(); } catch (err) { /* 下で見る */ } }
+      if (store.dietOut().length) {
+        cfg.error = "過去のからだの記録を読めていないので、上書きを見合わせています";
+        cfg.errorAt = new Date().toISOString();
+        save();
+        return "held";
+      }
+    }
     /* ノート（docs/notes.md）も読み終えるのを待ちます。中身は記録とは別の
        一番上の鍵 noteBook。「前と同じなら送らない」にも数えます。 */
     if (KN.notes) {

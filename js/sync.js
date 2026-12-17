@@ -43,7 +43,7 @@
     "social.customs", "social.decisions", "social.areas", "social.inbox", "social.words", "social.playbooks", "social.holds", "social.trips", "social.agenda", "social.info", "social.spots",
   ]);
   /* social.ai はブリーフの全文で大きい（Phase 8 で件数の上限）。social.settings は設定なので端末ごと。 */
-  const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "diet.sync", "social.settings", "social.ai"]);
+  const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "dietOut", "diet.sync", "social.settings", "social.ai"]);
   const BOXES = new Set(["archive", "diet", "social"]);
   const MAPS = new Set(["learned", "iconOverrides"]);   // 鍵ごとに一件
 
@@ -344,6 +344,8 @@
     if (KN.diaryIdb && KN.diaryIdb.status().phase !== "on") return false;
     if (KN.todoPast && KN.todoPast.status().phase !== "on") return false;
     if (store.todoOut().length) return false;
+    if (KN.dietPast && KN.dietPast.status().phase !== "on") return false;
+    if (store.dietOut().length) return false;
     if (KN.backup && KN.backup.lost && KN.backup.lost()) return false;
     const days = (store.get().archive || {}).days || [];
     return !days.some((d) => store.memoOut(d));
@@ -782,6 +784,7 @@
     const go = () => { lockHeld = true; soon(0); };
     /* 起動の途中は比べない：日記の写し・過去のやること・記録の点検が済んでから。 */
     const wait = [KN.diaryIdb && KN.diaryIdb.ready(), KN.todoPast && KN.todoPast.ready(),
+      KN.dietPast && KN.dietPast.ready(),
       KN.backup && KN.backup.checked && KN.backup.checked()].filter(Boolean);
     Promise.all(wait).catch(() => {}).then(() => {
       if (navigator.locks && navigator.locks.request) {

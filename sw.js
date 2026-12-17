@@ -46,6 +46,7 @@ const ASSETS = [
   "js/live-idb.js",
   "js/diary-idb.js",
   "js/todo-past.js",
+  "js/diet-past.js",
   "js/note-format.js",
   "js/note-live.js",
   "js/diary-posts.js",
