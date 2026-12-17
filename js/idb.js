@@ -29,6 +29,7 @@
     snapBodies: { keyPath: "id" },
     meta: { keyPath: "k" },
     todoPast: { keyPath: "id" },   // 過去のやることの棚（js/todo-past.js。R26 の段2）
+    dietPast: { keyPath: "id" },   // からだの過去の棚（js/diet-past.js。保2）
     snapParts: { keyPath: "h" },   // 控えの部品（js/snap-parts.js。案C）
   };
 

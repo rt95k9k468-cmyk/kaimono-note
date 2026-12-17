@@ -463,6 +463,15 @@
     Google の取り込みの上限は外したあとの `liveChars()` のまま（過去の行は届くまで元にも入るが、上限の内）。
     試験 `tests/todo-out.js`（門）。「容量」は `tests/break.js` の9（書けない日・戻す・200万字を超える過去）。
 
+## からだの過去（保2。`js/diet-past.js`・案は `shots/ho2-plan-2026-12-17.md`）
+
+- やることの段2と同じ形の棚 `dietPast`（`{ id: "meals:<id>", kind, day, json }`）。対象は `store.isPastDiet`：その日が30日より前の
+  食事（AI の原文ごと）・お酒・飲みたい。**体重・health・自分の食品は入れない**（体重は小さくグラフの背骨・health は中継所の重複の見分け）。
+- 印は `state.dietOut`（`"種類:id"`）。扱いは todoOut と同じ（reconcile・復元の当て・数・控えは待つ・Dropbox は送らない・同期は比べない・
+  同期の LOCAL）。やることの道（`todo-past.js`）とは分けた——本物の記録を持つ道に触れないため。
+- **2a 済み**（誰も外さない）。2b（設定の「過去のからだの記録を外す」・forLive・prepare・markOut・putBack・deliver）は数日使ってから。
+  からだは並びをずらす処理が無いので、やることの罠d は無い。試験は `tests/todo-past.js` のからだの節。
+
 ## 記録の写し（`js/live-idb.js`・二度目の消失のあと）
 
 元（localStorage の一本）を書くたびに、**同じ文字列**を meta `live`（`{ seq, at, json }`）へ。

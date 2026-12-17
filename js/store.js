@@ -1143,6 +1143,18 @@
     }
 
     out.diet = reconcileDiet(s.diet);
+    /* 元から外したからだの過去の印（保2・js/diet-past.js）。`"meals:<id>"` の形。やることの todoOut と同じく、
+       棚から戻るまで持ち越し、いま記録にある行・知らない種類は落とす。無ければ欄ごと持たない。 */
+    {
+      const kinds = dietPastKinds();
+      const have = new Set();
+      kinds.forEach((k) => out.diet[k].forEach((r) => have.add(`${k}:${r.id}`)));
+      const marks = Array.isArray(s.dietOut)
+        ? [...new Set(s.dietOut.filter((m) => typeof m === "string" && kinds.includes(m.split(":")[0])
+          && m.length > m.indexOf(":") + 1 && !have.has(m)))] : [];
+      if (marks.length) out.dietOut = marks;
+      else delete out.dietOut;
+    }
     /* 前の名前 `living` の記録は、`social` が無いときだけ中身を写す。`living` は消さない（古い版が読んでも壊れない。
        `{ ...base, ...s }` が知らない欄として残す）。 */
     out.social = reconcileSocial((s.social && typeof s.social === "object" && !Array.isArray(s.social)) ? s.social : s.living);
@@ -1491,6 +1503,8 @@
       if (KN.liveIdb) KN.liveIdb.afterWrite(json, seq);
       /* 過去のやることの棚へ（js/todo-past.js。R26 の段2）。同じ理由で、書けなかったときも。 */
       if (KN.todoPast) KN.todoPast.afterWrite();
+      /* からだの過去の棚へ（js/diet-past.js。保2）。同じ理由で、書けなかったときも。 */
+      if (KN.dietPast) KN.dietPast.afterWrite();
     }
   }
 
@@ -1674,6 +1688,7 @@
     if (!wrote) { bulk = true; persist(); }
     if (KN.diaryIdb) KN.diaryIdb.reloaded();
     if (KN.todoPast) KN.todoPast.reloaded();
+    if (KN.dietPast) KN.dietPast.reloaded();
     emit();
     return true;
   }
@@ -1888,6 +1903,7 @@
     version++;
     if (KN.diaryIdb) KN.diaryIdb.reloaded();
     if (KN.todoPast) KN.todoPast.reloaded();
+    if (KN.dietPast) KN.dietPast.reloaded();
     emit();
     sayYield();   // 先の書き出しがほかの窓に譲っていたら（守4）
   }
@@ -2342,6 +2358,62 @@
     });
     if (left.length) next.todoOut = left;
     else delete next.todoOut;
+  }
+
+  /* ---- からだの過去（保2。js/diet-past.js・shots/ho2-plan-2026-12-17.md） ----
+     その日（`day`。ローカルの日）が30日より前の食事（AI の原文ごと）・お酒・飲みたい。体重・中継所から届く
+     health・自分の食品は入らない。印 dietOut は `"種類:id"`。表は関数の中に（TDZ。reconcile が load の途中で呼ぶ）。 */
+  function dietPastKinds() {
+    return ["meals", "drinks", "urges"];
+  }
+  function isPastDiet(r, cut) {
+    return !!(r && r.id && typeof r.day === "string" && r.day && r.day < (cut || pastCutoff()));
+  }
+  /** 元から外したからだの過去の印（`"meals:<id>"`）。 */
+  function dietOut(s) {
+    const st = s || state;
+    return Array.isArray(st && st.dietOut) ? st.dietOut.slice() : [];
+  }
+  /** 棚から読んだ行（`{ kind, rec }`）を記録へ戻して、印を外します。戻した件数。 */
+  function bringDiet(rows) {
+    const kinds = dietPastKinds();
+    const by = {};
+    kinds.forEach((k) => { by[k] = []; });
+    (Array.isArray(rows) ? rows : []).forEach((x) => { if (x && by[x.kind] && x.rec) by[x.kind].push(x.rec); });
+    const clean = reconcileDiet(by);
+    const marks = new Set();
+    const fresh = [];
+    kinds.forEach((k) => clean[k].forEach((r) => {
+      const m = `${k}:${r.id}`;
+      if (!marks.has(m)) { marks.add(m); fresh.push([k, r]); }
+    }));
+    if (!fresh.length) return 0;
+    let n = 0;
+    update((s) => {
+      const have = new Set();
+      kinds.forEach((k) => s.diet[k].forEach((r) => have.add(`${k}:${r.id}`)));
+      fresh.forEach(([k, r]) => { if (!have.has(`${k}:${r.id}`)) { s.diet[k].push(r); n++; } });
+      const left = dietOut(s).filter((m) => !marks.has(m));
+      if (left.length) s.dietOut = left;
+      else delete s.dietOut;
+    });
+    return n;
+  }
+  /* 戻すファイルの印へ、いま記録にある行を当てます（fillTodoOut と同じ。無ければ印のまま）。 */
+  function fillDietOut(next, s) {
+    const marks = dietOut(next);
+    if (!marks.length) return;
+    const left = [];
+    marks.forEach((m) => {
+      const at = m.indexOf(":");
+      const k = m.slice(0, at);
+      const id = m.slice(at + 1);
+      const mine = ((s.diet && s.diet[k]) || []).find((r) => r && r.id === id);
+      if (mine && next.diet && Array.isArray(next.diet[k])) next.diet[k].push(JSON.parse(JSON.stringify(mine)));
+      else left.push(m);
+    });
+    if (left.length) next.dietOut = left;
+    else delete next.dietOut;
   }
 
   /* ---- Google からの取り込み（js/google-import.js。docs/todo-items.md「Google 取り込み」） ----
@@ -5370,7 +5442,7 @@
       days,
       entries: len(arc.entries),
       diet: len(d.weights) + len(d.meals) + len(d.health) + len(d.drinks)
-        + len(d.foods) + len(d.urges),
+        + len(d.foods) + len(d.urges) + len(st && st.dietOut),   // 外したからだの過去（印）も
       /* social の棚ぜんぶ（消した印の一件も）。これだけ書いている人の記録も「空」としないため。 */
       social: Object.keys(socialShelves()).reduce((n, k) => n + len(((st && (st.social || st.living)) || {})[k]), 0),
     };
@@ -5483,7 +5555,7 @@
       Object.keys(next).forEach((k) => { if (!addonKey(k)) kept[k] = next[k]; });
       return {
         ok: true, exportedAt: parsed.exportedAt || null, counts: countsOf(next), bare,
-        pastBare: todoOut(next).length > 0, past, size: JSON.stringify(kept).length,
+        pastBare: todoOut(next).length > 0 || dietOut(next).length > 0, past, size: JSON.stringify(kept).length,
       };
     } catch (err) {
       return { ok: false, reason: String((err && err.message) || err) };
@@ -5553,6 +5625,7 @@
     update((s) => {
       fillMemoOut(next, s);
       fillTodoOut(next, s);
+      fillDietOut(next, s);
       keyUrls().forEach((k) => {
         if (next.settings && !(k in next.settings) && s.settings && s.settings[k]) next.settings[k] = s.settings[k];
       });
@@ -5566,11 +5639,13 @@
       // 外した過去のやることの印（R26 の段2）は emptyState() に無い欄なので、ここで。
       if (next.todoOut) s.todoOut = next.todoOut;
       else delete s.todoOut;
+      if (next.dietOut) s.dietOut = next.dietOut;   // からだの過去の印（保2）も同じ
+      else delete s.dietOut;
       /* emptyState() に無い一番上の鍵（新しい版の棚）も戻す（docs/storage.md「知らない欄」）。
          書き出しの付けたし（addonKey）は戻さない。 */
       const known = emptyState();
       Object.keys(next).forEach((k) => {
-        if (k in known || k === "todoOut" || addonKey(k)) return;
+        if (k in known || k === "todoOut" || k === "dietOut" || addonKey(k)) return;
         s[k] = next[k];
       });
       s.schema = SCHEMA;
@@ -5677,7 +5752,7 @@
     currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,
     addStore, addProduct, addItem, addPrice, setArchived,
     reorderProducts, sortProductsInCategory,
-    addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
+    addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,

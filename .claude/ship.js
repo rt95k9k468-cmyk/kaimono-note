@@ -36,7 +36,7 @@ function push(...ref) {
   }
 }
 
-const DATA_FILES = /^(js\/(app|lock|bell|store|idb|live-idb|diary-idb|todo-past|backup|snap-parts|settings-backup|dropbox|notes-idb|notes-sync|note-img|note-file|sync|replica|desk-inbox|health-relay)\.js|sw\.js|relay\/.+|sync\/.+)$/;
+const DATA_FILES = /^(js\/(app|lock|bell|store|idb|live-idb|diary-idb|todo-past|diet-past|backup|snap-parts|settings-backup|dropbox|notes-idb|notes-sync|note-img|note-file|sync|replica|desk-inbox|health-relay)\.js|sw\.js|relay\/.+|sync\/.+)$/;
 const DATA_TESTS = ["live-idb", "diary-idb", "diary-out", "lost-record", "dropbox", "notes-restore", "notes-sync", "offdevice-watch",
   "backup-notes-only", "note-files", "inbox-take", "siri-inbox", "desk-windows", "diary-import", "lock", "diary-lock"];
 

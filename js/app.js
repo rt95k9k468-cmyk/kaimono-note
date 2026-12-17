@@ -1223,6 +1223,13 @@
         if (document.visibilityState === "visible") KN.todoPast.retry();
       });
     }
+    /* からだの過去の棚（js/diet-past.js。保2）。同じく、読めなかった日は前に出てきたときにもう一度。 */
+    if (KN.dietPast) {
+      KN.dietPast.start();
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") KN.dietPast.retry();
+      });
+    }
     KN.backup.init();
     /* 3台の同期（js/sync.js。段2は影：つないだ一台が送るだけ）。比べるのは日記の写しなどが済んでから（sync が待つ）。 */
     if (KN.sync) KN.sync.start();

@@ -158,6 +158,7 @@
     };
     put(KN.diaryIdb, { ...shelf, body: () => "ok" });
     put(KN.todoPast, shelf);
+    put(KN.dietPast, shelf);
     /* この端末は控えを送らないので、端末の外の控えの見張り（歯車の点）は写しの trouble が受け持つ。 */
     put(KN.backup, {
       offDeviceStale: () => null, exportDue: () => false,
