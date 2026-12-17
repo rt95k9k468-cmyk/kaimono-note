@@ -617,14 +617,58 @@
     texts.forEach((t) => ro.observe(t));
   }
 
-  /** その日の日記の全文を読むだけの紙（いまごろの頭の一行を押すと。書き換えない・鍵が閉じたら閉じる）。 */
+  /** その日の日記の全文を読む紙（いまごろの頭の一行を押すと。鍵が閉じたら閉じる）。
+      一件を押すと、頁と同じ道具（直す・写す）。直すは紙を閉じてその一件の直す紙へ。 */
   function openRead(day) {
     if (diaryShut()) { askDiary(); return; }
     if (bodyBlocked()) return;
+    const P = KN.diaryPosts;
     const d = store.dayLog(day) || {};
-    const items = KN.diaryPosts.parse(d.memo || "").filter((x) => KN.diaryPosts.bare(x.text).trim());
+    const items = P.parse(d.memo || "").filter((x) => P.bare(x.text).trim());
     const dt = U.dayDate(day);
-    const box = node(html`<div class="arc-read">${items.map((x) => html`<p class="arc-read-p">${x.mark ? html`<time>${x.at || ""}</time>` : ""}<span>${KN.diaryPosts.bare(x.text)}</span></p>`)}</div>`);
+    const box = node(html`<div class="arc-read">${items.map((x, k) => {
+      const tools = !(!x.mark && stampOnly(x.text));
+      return html`<p class="arc-read-p ${x.mark ? "" : "is-untimed"}" data-k="${k}">${x.mark ? html`<time>${x.at || ""}</time>` : ""}${tools
+        ? html`<span class="arc-read-t" role="button" tabindex="0" aria-expanded="false">` : html`<span class="arc-read-t">`}${P.bare(x.text)}</span>${tools ? html`<span class="arc-read-acts"
+          ><button type="button" class="arc-post-act js-read-edit">${icon("edit")}<span>直す</span></button
+          ><button type="button" class="arc-post-act js-read-copy">${icon("copy")}<span>写す</span></button></span>` : ""}</p>`;
+    })}</div>`);
+    const selecting = (el) => {
+      const sel = window.getSelection && window.getSelection();
+      return !!(sel && sel.rangeCount && !sel.isCollapsed && el.contains(sel.anchorNode));
+    };
+    const setTools = (el, on) => {
+      el.querySelector(".arc-read-t").setAttribute("aria-expanded", String(on));
+      KN.motion.reveal(el, on, (v) => el.classList.toggle("is-tools", v), el.querySelector(".arc-read-acts"));
+    };
+    box.querySelectorAll(".arc-read-p").forEach((el) => {
+      const x = items[Number(el.dataset.k)];
+      const text = el.querySelector(".arc-read-t");
+      if (!x || !el.querySelector(".arc-read-acts")) return;
+      const toggle = () => {
+        if (selecting(el)) return;
+        const on = text.getAttribute("aria-expanded") !== "true";
+        box.querySelectorAll(".arc-read-p.is-tools").forEach((o) => { if (o !== el) setTools(o, false); });
+        setTools(el, on);
+        KN.motion.fire("select");
+      };
+      text.addEventListener("click", toggle);
+      text.addEventListener("keydown", (e) => { if (!KN.util.isEnter(e) && e.key !== " ") return; e.preventDefault(); toggle(); });
+      el.querySelector(".js-read-edit").addEventListener("click", (e) => {
+        e.stopPropagation();
+        KN.motion.fire("select");
+        h.close();
+        openPost(day, x);
+      });
+      el.querySelector(".js-read-copy").addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (bodyBlocked()) return;
+        copyText(P.outText(x.text)).then((ok) => {
+          KN.motion.fire("select");
+          KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした");
+        });
+      });
+    });
     let unwatch = () => {};
     const h = KN.ui.sheet({
       title: `${dt.getMonth() + 1}月${dt.getDate()}日の日記`,
