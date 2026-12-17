@@ -481,6 +481,40 @@ const { open, checker } = require("./lib");
       && ses15.filter((c) => c.kind === "start").length === 2,
     `${r15a} ${r15b} ${mid15} ${r15c} ${ses15.map((c) => c.kind[0] + c.offset).join(",")}`);
 
+  // 読み直しても送りかけの続きから（12月17日・版の更新や iPhone が閉じ切るたびに、約2,000万バイトをまた0から送っていた）。
+  //   中身は送り始めたときのもの（18）。届いたら送りかけ（IndexedDB）を消し、今の中身（19）はそのあと。
+  const partLeft = () => page.evaluate(() => new Promise((ok) => {
+    const q = indexedDB.open("kaimono-note-dropbox-part");
+    q.onsuccess = () => {
+      const d = q.result;
+      if (!d.objectStoreNames.contains("p")) { d.close(); ok(0); return; }
+      const t = d.transaction("p"), g = t.objectStore("p").count();
+      t.oncomplete = () => { d.close(); ok(g.result); };
+    };
+    q.onerror = () => ok(-1);
+  }));
+  loseAppendAt = appendN + 2;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 18; }));
+  const r18a = await page.evaluate(() => KN.dropbox.sync());
+  await page.waitForTimeout(300);
+  const kept18 = await partLeft();
+  await page.reload();
+  await page.waitForFunction(() => window.KN && KN.dropbox && KN.store);
+  await page.waitForTimeout(300);
+  await bigOn();
+  const s18 = sessionCalls.length;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 19; }));
+  const r18b = await page.evaluate(() => KN.dropbox.sync());
+  const ses18 = sessionCalls.slice(s18);
+  const mid18 = markIn(18) && !markIn(19);
+  await page.waitForTimeout(300);
+  const left18 = await partLeft();
+  const r18c = await page.evaluate(() => KN.dropbox.sync());
+  t.check("読み直しても送りかけ（18）の続きから送り（はじめからでない）、届いたら送りかけを消して今の中身（19）",
+    r18a === "failed" && kept18 === 2 && r18b === "sent" && mid18 && ses18.length > 0 && ses18[0].kind !== "start"
+      && left18 === 0 && r18c === "sent" && markIn(19),
+    `${r18a} ${kept18} ${r18b} ${mid18} ${left18} ${r18c} | ${ses18.map((c) => c.kind[0] + c.offset).join(",")}`);
+
   // 日が変わった最初の回：日付の控えは送り直さず、置いた最新を写す（copy_v2）
   const today = await page.evaluate(() => KN.util.todayKey());
   files.delete(`/daily/kurashi-${today}.json`);

@@ -188,6 +188,7 @@
     ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes"]
       .forEach((k) => { delete cfg[k]; });
     part = null;
+    keepPart();
     save();
     prepare();
     /* 鍵を Dropbox 側でも無効に。届かなくても、こちらはもう持っていない。 */
@@ -429,8 +430,73 @@
      約2,000万バイトの最新を一度に送ると、開いている短い間に送り切れず、閉じると iPhone が止め、毎回はじめから
      送り直して終わらなかった。CHUNK を越えたら upload_session で一切れずつ送り、送れた位置を送りかけ（part）に
      覚えて、次の回は続きから——中身は送り始めたときのもの（書き換えが続く日も、まず一つ届ける）。置くファイルは同じ形。
-     part は記憶だけ（アプリが閉じ切られたら、はじめから）。 */
+     part は下の IndexedDB にも持つ。 */
   let part = null;   // { bytes, hash, state, at, began, id, offset }
+
+  /* 送りかけは読み直しても続ける（12月17日）：版の更新や、iPhone が裏で閉じ切るたびに part（記憶）が消え、
+     約2,000万バイトをまた0から送っていた。中身は始めに一度、位置は一切れごとに IndexedDB `kaimono-note-dropbox-part` へ。
+     届いた・捨てた・切ったら消す。store の外で、書き出し・控え・復元のどれにも乗らない。持てない日は記憶だけ（前と同じ）。 */
+  const PART_DB = "kaimono-note-dropbox-part";
+  let partDb = null, partSaved = null, partBack = null;
+  function partStore(mode, fn, retried) {
+    if (!partDb) partDb = new Promise((ok, ng) => {
+      let q;
+      try { q = indexedDB.open(PART_DB, 1); } catch (err) { ng(err); return; }
+      q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains("p")) q.result.createObjectStore("p"); };
+      q.onsuccess = () => {
+        const d = q.result;
+        d.onversionchange = () => { try { d.close(); } catch (_) { /* もう閉じている */ } partDb = null; };
+        d.onclose = () => { partDb = null; };
+        ok(d);
+      };
+      q.onerror = () => ng(q.error || new Error("開けませんでした"));
+      q.onblocked = () => ng(new Error("開けませんでした"));
+    });
+    return partDb.then((d) => new Promise((ok, ng) => {
+      const t = d.transaction("p", mode);
+      const out = fn(t.objectStore("p"));
+      t.oncomplete = () => ok(typeof out === "function" ? out() : undefined);
+      t.onerror = t.onabort = () => ng(t.error || new Error("書けませんでした"));
+    })).catch((err) => {
+      partDb = null;   // iOS が裏でつなぎを閉じた：開き直して一度だけ
+      if (retried) throw err;
+      return partStore(mode, fn, true);
+    });
+  }
+  /** 今の part を持つ（無ければ消す）。中身は part が替わったときだけ書く。待たない（順は取引の順）。 */
+  function keepPart() {
+    const p = part;
+    if (typeof indexedDB === "undefined" || (!p && partSaved === null)) return;
+    const withBytes = p && partSaved !== p;
+    partSaved = p;
+    const pos = p && { hash: p.hash, state: p.state, at: p.at, began: p.began, id: p.id || "", offset: p.offset || 0, size: p.bytes.length };
+    partStore("readwrite", (s) => {
+      if (!p) { s.delete("bytes"); s.delete("pos"); return; }
+      if (withBytes) s.put(p.bytes, "bytes");
+      s.put(pos, "pos");
+    }).catch(() => { /* 持てなければ記憶だけ（読み直したら0から） */ });
+  }
+  /** 開いて最初の送る回で一度：持っていた送りかけを読む。中身の印が合わない・古いものは消す。 */
+  function partLoad() {
+    if (!partBack) partBack = (async () => {
+      if (part || typeof indexedDB === "undefined") return;
+      partSaved = undefined;   // 何か残っていれば、合わないとき keepPart で消す
+      try {
+        const [pos, raw] = await partStore("readonly", (s) => { const a = s.get("pos"), b = s.get("bytes"); return () => [a.result, b.result]; });
+        if (part) return;   // 読むあいだに始まった
+        const B = raw instanceof Uint8Array ? raw : raw instanceof ArrayBuffer ? new Uint8Array(raw) : null;
+        if (pos && B && B.length === pos.size && Date.now() - pos.began <= PART_KEEP && await dbxHash(B) === pos.hash) {
+          if (part) return;
+          part = { ...pos, bytes: B, text: null };
+          partSaved = part;
+          return;
+        }
+        if (!pos && !raw) { partSaved = null; return; }
+      } catch (err) { /* 読めなければ0から */ }
+      if (!part) keepPart();
+    })();
+    return partBack;
+  }
   const nearBy = (r) => {
     const e = r.body && r.body.error;
     const o = e && (e.correct_offset != null ? e.correct_offset : e.lookup_failed && e.lookup_failed.correct_offset);
@@ -447,6 +513,7 @@
   async function sendBig(load, mode) {
     part = load;
     load.text = null;
+    keepPart();
     const B = load.bytes, piece = (a, b) => new Blob([B.subarray(a, b)], { type: "application/octet-stream" });
     for (let fix = 0; fix < 4; fix++) {
       holdIfHidden();
@@ -455,6 +522,7 @@
         if (!r.res.ok) throw new Error(summary(r));
         load.id = r.body.session_id;
         load.offset = Math.min(CHUNK, B.length);
+        keepPart();
       }
       let r = null;
       while (B.length - load.offset > CHUNK) {
@@ -463,6 +531,7 @@
           { arg: { cursor: { session_id: load.id, offset: load.offset }, close: false }, body: piece(load.offset, load.offset + CHUNK) });
         if (!r.res.ok) break;
         load.offset += CHUNK;
+        keepPart();
         r = null;
       }
       if (!r) {
@@ -470,7 +539,7 @@
         r = await call(CONTENT, "/2/files/upload_session/finish", {
           arg: { cursor: { session_id: load.id, offset: load.offset }, commit: { path: LATEST, mode, autorename: false, mute: true } },
           body: piece(load.offset, B.length) });
-        if (r.res.ok) { part = null; lastRev = (r.body && r.body.rev) || ""; return "ok"; }
+        if (r.res.ok) { part = null; keepPart(); lastRev = (r.body && r.body.rev) || ""; return "ok"; }
       }
       /* 受け取ったのに返事を落とした一切れ：Dropbox の言う位置から続ける。 */
       const at = nearBy(r);
@@ -479,16 +548,19 @@
       if (/lookup_failed|not_found|closed/.test(why) && !/conflict/.test(why)) {
         /* 締めたのに返事を落とした（置けている）か、切れが古くなった。置けていればそれで済み、でなければはじめから。 */
         const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
-        if (m.res.ok && m.body && m.body.content_hash === load.hash) { part = null; lastRev = m.body.rev || ""; return "ok"; }
+        if (m.res.ok && m.body && m.body.content_hash === load.hash) { part = null; keepPart(); lastRev = m.body.rev || ""; return "ok"; }
         load.id = ""; load.offset = 0;
+        keepPart();
         continue;
       }
       part = null;   // 断られた（版が違う等）：この切れは捨て、置き直すならはじめから
+      keepPart();
       load.id = ""; load.offset = 0;
       if (mode === "add" && r.res.status === 409 && /conflict/.test(why)) return "exists";
       throw new Error(why);
     }
     part = null;
+    keepPart();
     load.id = ""; load.offset = 0;
     throw new Error("Dropbox に分けて送れませんでした");
   }
@@ -512,7 +584,7 @@
       const mode = first ? "add" : triedRev ? { ".tag": "update", update: triedRev } : "overwrite";
       let put = true;
       try {
-        const big = load.bytes.length > CHUNK;
+        const big = load.text == null || load.bytes.length > CHUNK;   // 送りかけ（読み直しで持ち越したものも）は分けて
         if ((big ? await sendBig(load, mode) : await upload(LATEST, load.text, mode)) === "exists") put = false;
       } catch (err) {
         if (!/conflict/.test(String(err && err.message))) throw err;
@@ -628,7 +700,8 @@
       + (extra.noteBook ? canon(extra.noteBook) : ""));
     const day = dayKey(new Date());
     const same = hash && hash === cfg.lastHash;
-    if (part && Date.now() - part.began > PART_KEEP) part = null;
+    await partLoad();
+    if (part && Date.now() - part.began > PART_KEEP) { part = null; keepPart(); }
     if (!part && same && cfg.lastDay === day) { await sendImages(); return "same"; }
 
     /* 送りかけ（大きい最新）があれば、その中身を先に送り切る。 */
