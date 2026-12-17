@@ -5342,10 +5342,11 @@
       ときに、同じ時刻を「前回の書き出し」として記録するため）。 */
   /** `extra` は記録の外のもの（ノートの `noteBook`。docs/notes.md）を、呼ぶ側から
       一番上の鍵として足すための口。記録の鍵とぶつかったら記録が勝ちます。 */
-  function exportJSON(at, extra) {
+  /* compact：字下げを外す（Dropbox へ送る中身。約−25%。JSON のままで戻し道は同じ）。手の書き出しは人が読む形のまま。 */
+  function exportJSON(at, extra, compact) {
     const settings = { ...(state.settings || {}) };
     keyUrls().forEach((k) => delete settings[k]);
-    return JSON.stringify({ ...(extra || {}), ...state, settings, exportedAt: at || today(), app: "kaimono-note" }, null, 2);
+    return JSON.stringify({ ...(extra || {}), ...state, settings, exportedAt: at || today(), app: "kaimono-note" }, null, compact ? undefined : 2);
   }
 
   /* 中継所・AI の窓口（外したが、前の版で入れた値が残る）の URL は資格情報。端末の外へ出る控え（書き出し・Dropbox）には

@@ -159,7 +159,7 @@
 端末をなくした・壊れた日のための、端末の外の控え。置き場は Dropbox だけで、
 **暗号にしない**（昔の日記の PDF も同じ Dropbox にそのまま置いている）。
 
-- **中身は `store.exportJSON`**（「バックアップを保存」と同じ）。そのまま復元で読める。
+- **中身は `store.exportJSON`**（「バックアップを保存」と同じ。字下げだけ外す `compact`＝約−25%）。そのまま復元で読める。
 - 置き先は App folder（「アプリ/<アプリ名>」）だけ。権限は `files.metadata.read`・
   `files.content.read`・`files.content.write`。
   - `kurashi-latest.json` … 送るたびに**上書き**。

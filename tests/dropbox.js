@@ -183,6 +183,13 @@ const { open, checker } = require("./lib");
   const sent = JSON.parse(files.get("/kurashi-latest.json"));
   const inspect = await page.evaluate((txt) => { const r = KN.store.inspectBackup(txt); return !!(r && r.ok !== false); }, files.get("/kurashi-latest.json"));
   t.check("送った中身は「バックアップを保存」と同じ形（復元で読める）", sent.app === "kaimono-note" && !!sent.exportedAt && inspect);
+  /* 保1 ③（12月17日）：Dropbox へ送る中身だけ字下げを外す（約−25%）。読み直せば書き出しと同じ。手の書き出しは人が読む形のまま。 */
+  const tight = await page.evaluate((txt) => {
+    const a = JSON.parse(txt), b = JSON.parse(KN.store.exportJSON(a.exportedAt, KN.notes ? KN.notes.forExport() : null));
+    return { same: JSON.stringify(a) === JSON.stringify(b), hand: KN.store.exportJSON().includes("\n  ") };
+  }, files.get("/kurashi-latest.json"));
+  t.check("Dropbox へ送る中身は字下げなし・読み直せば書き出しと同じ。手の書き出しは字下げ付きのまま",
+    !/\n/.test(files.get("/kurashi-latest.json")) && tight.same && tight.hand, JSON.stringify(tight));
   const leak = await page.evaluate(() => {
     const live = localStorage.getItem("kaimono-note-v2") || "";
     return live.includes("ref-1") || KN.store.exportJSON().includes("ref-1");
@@ -381,7 +388,7 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 7; }));
   const r13c = await page.evaluate(() => KN.dropbox.sync());
   t.check("返事を失った自分の最新では降りず、覚え直して上書きを続ける",
-    r13b === "failed" && r13c === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 7")
+    r13b === "failed" && r13c === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\":7")
       && (await page.evaluate(() => KN.dropbox.status().sender)) === true
       && (await page.evaluate(() => KN.dropbox.status().stepped)) === false, `${r13b} ${r13c}`);
 
@@ -395,7 +402,7 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 10; }));
   const r13f = await page.evaluate(() => KN.dropbox.sync());
   t.check("閉じた拍が二度続いても降りず、届いた自分の版から送り続ける",
-    r13d === "failed" && r13e === "failed" && r13f === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 10")
+    r13d === "failed" && r13e === "failed" && r13f === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\":10")
       && (await page.evaluate(() => KN.dropbox.status().stepped)) === false, `${r13d} ${r13e} ${r13f}`);
 
   // 13d. 断られたあとの確かめ（get_metadata）が通らなかっただけでは降りない（失敗として次の回に）
@@ -407,7 +414,7 @@ const { open, checker } = require("./lib");
   const r13h = await page.evaluate(() => KN.dropbox.sync());
   const r13i = await page.evaluate(() => KN.dropbox.sync());
   t.check("確かめが通らなかっただけでは降りず、次の回に送る",
-    r13g === "failed" && r13h === "failed" && r13i === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\": 12")
+    r13g === "failed" && r13h === "failed" && r13i === "sent" && files.get("/kurashi-latest.json").includes("\"dropboxTestMark\":12")
       && (await page.evaluate(() => KN.dropbox.status().sender)) === true, `${r13g} ${r13h} ${r13i}`);
 
   // 13e. 閉じた拍に始めた送りを iPhone が止めた（返事が来ない）→ 前に出たら CALL_WAIT（2分）を待たずに切って送り直す。
@@ -423,7 +430,7 @@ const { open, checker } = require("./lib");
   for (let i = 0; i < 50 && !hung; i++) await page.waitForTimeout(100);
   const back = Date.now();
   await seen("visible");
-  const mark13 = () => (files.get("/kurashi-latest.json") || "").includes("\"dropboxTestMark\": 13");
+  const mark13 = () => (files.get("/kurashi-latest.json") || "").includes("\"dropboxTestMark\":13");
   while (!mark13() && Date.now() - back < 10000) await page.waitForTimeout(200);
   t.check("隠れている間に始めて返事の来ない送りは、前に出たら待たずに切って送り直す",
     hung === 1 && mark13() && (await page.evaluate(() => KN.dropbox.status().error)) === ""
@@ -438,7 +445,7 @@ const { open, checker } = require("./lib");
   //      日付の控えは送り直さず、置いた最新を Dropbox の中で写す（12月16日・約2,000万バイトの最新が、開いている
   //      短い間に送り切れず、毎回はじめからだった。12月17日・閉じた拍に始めた一切れが止められ、毎回「返事が来ませんでした」）。
   const latestNow = () => files.get("/kurashi-latest.json") || "";
-  const markIn = (n) => latestNow().includes(`"dropboxTestMark": ${n}`);
+  const markIn = (n) => latestNow().includes(`"dropboxTestMark":${n},`) || latestNow().includes(`"dropboxTestMark":${n}}`);
   const bigOn = () => page.evaluate(() => (KN.dropbox.chunk ? KN.dropbox.chunk(4096) : 0));
   const settle = async () => { let n = -1; while (n !== sessionCalls.length) { n = sessionCalls.length; await page.waitForTimeout(600); } };
   await bigOn();

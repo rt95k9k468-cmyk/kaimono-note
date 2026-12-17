@@ -717,7 +717,7 @@
 
     /* 送りかけ（大きい最新）があれば、その中身を先に送り切る。 */
     const at = new Date().toISOString();
-    const load = part || { text: store.exportJSON(at, extra), at, state: hash, began: Date.now() };
+    const load = part || { text: store.exportJSON(at, extra, true), at, state: hash, began: Date.now() };
     try {
       /* 中身が同じでも日が変われば置き直す：写しの端末は置いた時刻で古さを見るので、iPhone が
          動いていることが毎日届く。置くのは覚えた版への update なので、ほかの端末が置いていれば前と同じく降りる。 */
