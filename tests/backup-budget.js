@@ -5,6 +5,7 @@
    - 頭打ち（6,000万字）で止まる。それを越える大きさは、これまでどおり細かいほうから間引く
    - 物差しはいちばん大きい控え：記録がごっそり減った直後の小さな控えで上限が縮まない
    - 設定の「◯件まで」（usage の fits）も同じ上限で数える
+   - 背骨（保3）：14日より先は週に一つを3か月・月に一つを1年。延ばしたぶんは空きのぶんだけ（段を先に削らない）
    画面は開くが、触らない（KN.backup の関数を呼ぶだけ）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/backup-budget.js */
@@ -95,6 +96,41 @@ const { open, checker } = require("./lib");
   });
   t.check("人が押して変える前は、同じ時間の離れる前に間引かれない（受け箱は間引く）",
     pin.join() === "取り込む前,整理を戻す前,離れる前,自動", pin.join());
+
+  /* 背骨を延ばす（保3）：14日より先は週に一つを3か月、月に一つを1年（週・月は暦。その中のいちばん新しい一つ）。
+     400日ぶん毎日一つ（昼）を、上限に余裕のある大きさで間引く。 */
+  const sp = await page.evaluate(() => {
+    const D = 86400000, now = Date.now();
+    const l = [];
+    for (let d = 400; d >= 3; d--) l.push({ at: new Date(now - d * D).toISOString(), reason: "自動", size: 1000 });
+    const ages = KN.backup.prune(l, 1e9, (h) => h.size).map((s) => (now - Date.parse(s.at)) / D).reverse();   // 新しい順
+    const gap = (lo, hi) => { let g = 0; for (let i = 1; i < ages.length; i++) if (ages[i] > lo && ages[i] <= hi) g = Math.max(g, ages[i] - ages[i - 1]); return Math.round(g); };
+    const cnt = (lo, hi) => ages.filter((a) => a > lo && a <= hi).length;
+    return { far: Math.round(ages[ages.length - 1]), g14: gap(3, 14), gW: gap(14, 91), gM: gap(91, 400), nW: cnt(14, 91), nM: cnt(91, 400) };
+  });
+  t.check("背骨：14日までは日に一つ", sp.g14 === 1, JSON.stringify(sp));
+  t.check("背骨：3か月までは週に一つ（間は7日まで・数は週の数）", sp.gW <= 7 && sp.nW >= 10 && sp.nW <= 13, JSON.stringify(sp));
+  t.check("背骨：1年までは月に一つ（間は31日まで）・1年より古いものは持たない", sp.gM <= 31 && sp.nM >= 8 && sp.nM <= 11
+    && sp.far >= 335 && sp.far <= 365, JSON.stringify(sp));
+
+  /* 延ばしたぶんは空きのぶんだけ：上限が段（直近2日の一時間おき＋14日）ちょうどなら、14日より先を古いほうから手放し、
+     段は一つも欠けない（一時間おきを先に削らない）。三つぶん空ければ、新しいほうの三つが残る。 */
+  const pr = await page.evaluate(() => {
+    const H = 3600000, D = 86400000, now = Date.now();
+    const sizeOf = (h) => h.size;
+    const ladder = [];
+    for (let d = 13; d >= 3; d--) ladder.push({ at: new Date(now - d * D - H).toISOString(), reason: "自動", size: 100 });
+    for (let i = 46; i >= 0; i--) ladder.push({ at: new Date(now - i * H - 60000).toISOString(), reason: "自動", size: 100 });
+    const far = [];
+    for (let w = 12; w >= 3; w--) far.push({ at: new Date(now - w * 7 * D).toISOString(), reason: "自動", size: 100 });
+    const all = far.concat(ladder);
+    const tight = KN.backup.prune(all, ladder.length * 100, sizeOf);
+    const room = KN.backup.prune(all, ladder.length * 100 + 300, sizeOf);
+    return { n: ladder.length, tight: tight.length, tightLadder: ladder.every((s) => tight.includes(s)),
+      room: room.filter((s) => far.includes(s)).map((s) => Math.round((now - Date.parse(s.at)) / D)).join() };
+  });
+  t.check("背骨：上限が段ちょうどなら、延ばしたぶんから手放し、段は欠けない", pr.tight === pr.n && pr.tightLadder, JSON.stringify(pr));
+  t.check("背骨：三つぶん空ければ、14日より先の新しい三つが残る", pr.room === "35,28,21", JSON.stringify(pr));
 
   /* 設定の「◯件まで」も同じ上限で数える（いまの控えの見出しから）。 */
   const u = await page.evaluate(async () => {

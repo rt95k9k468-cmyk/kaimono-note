@@ -12,6 +12,7 @@
       役が決まる前から「この端末から送る」が出る（守2。「いま送る」は送らずに役を「ほか」にし14日黙る）
    5. 部品から組み直す（案C）：記録もノートも取ったときと一字違わず同じ・丸ごとは最新と前日の二つ・古い形の控えは
       見出しも中身も変えない・同じ部品は一度だけ・部品だけの控えへ戻せて、読み直しても組み直せる
+   6. 背骨を延ばす（保3）：40日たっても週の控えが一つ残り、組み直して戻せる
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/restore-drill.js */
 const { open, checker, fakeDropbox } = require("./lib");
@@ -448,6 +449,30 @@ async function restoreFromDropbox(page, rowText) {
   await fp.reload();
   await settle(fp);
   t.check("5 読み直しても c を部品から組み直せる", (await text5(s5.c.at, { from: "parts" })) === s5.c.text);
+
+  /* 6. 背骨を延ばす（保3）：40日たっても、12月の週（14日の月曜〜）の控えが一つ残り、部品から組み直して戻せる。
+     前は14日で外れていた（Dropbox が止まっていた日の備え）。 */
+  const was6 = await fp.evaluate(async () => {
+    const out = {};
+    for (const h of KN.backup.list()) out[h.at] = await KN.backup.text(h.at).catch(() => null);
+    return out;
+  });
+  await at5(2027, 0, 25, 12, 30);
+  const far6 = await fp.evaluate(async () => {
+    KN.store.addTodo({ title: "40日あとの用事" });
+    const r = await KN.backup.take("自動");
+    await KN.backup.settle();
+    return { r, heads: KN.backup.list().map((h) => ({ at: h.at, r: !!h.r, reason: h.reason })) };
+  });
+  const dec6 = far6.heads.filter((h) => h.at < "2026-12-21");
+  t.check("6 40日あと：12月の週の控えが一つだけ残る", far6.r === "taken" && dec6.length === 1, JSON.stringify(far6.heads));
+  if (dec6[0]) {
+    const o6 = dec6[0].r ? { from: "parts" } : undefined;
+    t.check("6 残った週の控えは、組み直しても取ったときと一字違わず同じ", !!was6[dec6[0].at] && (await text5(dec6[0].at, o6)) === was6[dec6[0].at]);
+    const back6 = await fp.evaluate((at) => KN.backup.restore(at)
+      .then(() => JSON.stringify(KN.store.get().todos.map((x) => x.title)), (e) => "失敗:" + (e.code || e.message)), dec6[0].at);
+    t.check("6 週の控えへ戻せる（40日あとの用事は無い）", !back6.startsWith("失敗") && !back6.includes("40日あとの用事"), back6.slice(0, 200));
+  }
   t.check("エラーが出ていない（F）", !F.errors.length, F.errors.join(" | "));
   await F.browser.close();
   t.done();
