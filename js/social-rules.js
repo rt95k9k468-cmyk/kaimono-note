@@ -23,6 +23,12 @@
   /** a から b までの日数（b が後なら正）。 */
   const daysTo = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
   const add = (key, n) => V().addDays(key, n);
+  /* 作った時刻（UTC の ISO）を手元の日に。頭の10字を切ると、日本の0〜9時に作ったものが前の日になる。 */
+  const localDay = (iso) => {
+    if (parts(iso)) return iso;   // 日だけの字はそのまま（new Date は UTC の0時と読む）
+    const d = new Date(iso || "");
+    return isNaN(d) ? "" : KN.util.dayKey(d);
+  };
   const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
   /** その年のその月日（2/29 は平年なら 2/28。祝う日は前へ寄せる）。 */
   function onYear(md, y) {
@@ -252,7 +258,7 @@
     const y = date.slice(0, 4);
     return X.gifts.find((g) => (g.direction === "given" || g.direction === "planned") && g.occasion === occasion
       && (parts(g.date) ? g.date.slice(0, 4) === y
-        : g.direction === "planned" && (() => { const c = String(g.createdAt || "").slice(0, 10); return parts(c) && c <= (due || date) && date < add(c, 365); })())
+        : g.direction === "planned" && (() => { const c = localDay(g.createdAt); return parts(c) && c <= (due || date) && date < add(c, 365); })())
       && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i)))) || null;
   }
 
@@ -536,7 +542,7 @@
       case "interval": {
         for (const p of X.P.filter((q) => q.keepInTouchDays > 0 && !hasRole(q, "self"))) {
           const seen = [p.lastContact, ...X.interactions.filter((i) => (i.personIds || []).includes(p.id)).map((i) => i.date)]
-            .filter((d) => parts(d)).sort().pop() || (p.createdAt || "").slice(0, 10);
+            .filter((d) => parts(d)).sort().pop() || localDay(p.createdAt);
           if (!parts(seen)) continue;
           const d = add(seen, p.keepInTouchDays), due = d < X.today ? X.today : d;
           const t = { kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) };

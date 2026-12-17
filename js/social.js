@@ -320,8 +320,13 @@
     return { date: keyOf(y, m, d) };
   }
 
-  /** 贈答の年（日の年。日が無ければ作った年）。 */
-  const giftYear = (g) => +String(g.date || g.createdAt || "").slice(0, 4) || null;
+  /** 贈答の年（日の年。日が無ければ作った年——作った時刻は UTC なので手元の日に直してから。元日の0〜9時が前の年にならない）。 */
+  const giftYear = (g) => {
+    const s = String(g.date || g.createdAt || "");
+    if (g.date || !s.includes("T")) return +s.slice(0, 4) || null;
+    const at = new Date(s);
+    return isNaN(at) ? +s.slice(0, 4) || null : at.getFullYear();
+  };
 
   /** 贈答を絞る。f = { dir, person, house, occasion, year, nameOn, wallet }（無い・null は絞らない）。
       家は、その家に属する相手が一人でもいるか、家そのものに贈ったもの。新しい日の順（日の無いものは先頭）。 */

@@ -3277,5 +3277,14 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
     t.check("道の頁：エラーが出ていない", d7.errors.length === 0, d7.errors.join("\n"));
     await d7.browser.close();
   }
+  /* 作った時刻（UTC の ISO）は手元の日で読む：頭の4字・10字を切ると、日本の0〜9時に作ったものが前の日・前の年になる
+     （social.js の giftYear・social-rules.js の localDay）。 */
+  {
+    const tz = await open({ timezoneId: "Asia/Tokyo" });
+    const r = await tz.page.evaluate(() => [{ createdAt: "2026-12-31T16:00:00.000Z" }, { createdAt: "2026-12-31T14:00:00.000Z" },
+      { date: "2025-03-01", createdAt: "2026-12-31T16:00:00.000Z" }, { createdAt: "2026-05-01" }, {}].map((g) => KN.social.giftYear(g)));
+    t.check("贈答の年：日の無いものは作った時刻の手元の年（日本の元日1時は 2027・日があれば日の年）", r.join() === "2027,2026,2025,2026,", r.join());
+    await tz.browser.close();
+  }
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
