@@ -26,7 +26,7 @@
   /* 数えるのはまだコピーしていないものだけ（写したら片付いた扱い。30日で消える）。 */
   const errCount = () => (KN.errlog ? KN.errlog.unseen().length : 0);
 
-  /** 困ったとき（2026年12月17日。前は 連携・ヘルプ › 困ったとき › エラーの記録 › コピー の四段目）：根っこから一押し。
+  /** 困ったとき：根っこから一押し（四段目に埋もれて見つからなかった）。
       いちばん上に「困ったときの記録をコピー」（エラー・開いた記録・過去のやることの様子をまとめて写す。前の題は「コピー」）、
       次に点検（前は「この端末」）とアイコンの報告、下にエラーの一覧。 */
   function troubleRows() {
@@ -74,7 +74,7 @@
       fresh.length ? card(...fresh.map(rowOf)) : foot("新しいものはありません。"),
       done.length ? [head("コピーした"), card(...done.map(rowOf))] : null,
       list.length ? card(S.dangerRow({
-        title: "エラーを消す",
+        title: "すべて消す",
         onTap: async () => {
           const ok = await KN.ui.confirm({ title: "エラーを消しますか？", okLabel: "消す", danger: true });
           if (!ok) return;

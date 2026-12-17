@@ -316,10 +316,10 @@ const { open, checker } = require("./lib");
   await back();
   await rowOf("困ったとき").click();
   await page.waitForSelector(`${top} .js-err-row`);
-  await rowOf("エラーを消す").click();
+  await rowOf("すべて消す").click();
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(400);
-  t.check("「エラーを消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
+  t.check("「すべて消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
     && (await page.locator(`${top} .js-err-row`).count()) === 0);
   await page.evaluate(() => {
     KN.errlog.note("error", new Error("一覧に出るエラー"), { file: "screen-list.js", line: 12 });

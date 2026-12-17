@@ -218,7 +218,7 @@
     const Y = KN.notesSync;
     if (!Y || !KN.dropbox) return [];
     const s = Y.status();
-    /* 行は Dropbox の一枚の「ノート」（2026年12月17日。前は「同期」の一枚）。つなぐ前は、その一枚がつなぐ三行だけ。 */
+    /* 行は Dropbox の一枚の「ノート」（道は一つ）。つなぐ前は、その一枚がつなぐ三行だけ。 */
     if (!KN.dropbox.status().connected) return [];
     const when = (iso) => {
       const d = new Date(iso);

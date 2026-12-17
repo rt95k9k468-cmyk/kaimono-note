@@ -159,7 +159,7 @@
     ];
   }
 
-  /** 取り込みの行（health の一枚だけ）。中継所の一枚は「連携」から（道は一つ。2026年12月17日）。 */
+  /** 取り込みの行（health の一枚だけ）。中継所の一枚は「連携」から（道は一つ）。 */
   function healthImportRows() {
     const d = store.get().diet;
     return [

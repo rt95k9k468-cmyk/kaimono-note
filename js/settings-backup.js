@@ -1127,7 +1127,7 @@
      切る口）は根っこの頭の一行から——ここから指すと道が二つになる（docs/settings.md「一つの道」）。 */
   const replicaNote = () => (KN.replica && KN.replica.on() ? [foot("iPhone の写しを見ています。")] : null);
 
-  /** バックアップ（2026年12月17日。前は 控え・同期・出し入れ・この端末 の四枚）：保存・確かめる／この端末／戻す。
+  /** バックアップ（一枚に）：保存・確かめる／この端末／戻す。
       **戻す道は全部ここ**（ファイル・自動バックアップ・Dropbox・さっき消したもの）。保存・復元の中身
       （saveBackup・restoreText・openSnapshots・openDropboxBackups…）は一つも変えていない——置き場所と題だけ。
       言葉はバックアップに揃える（利用者が選んだ）。 */
@@ -1294,7 +1294,7 @@
           render();
         },
       });
-    /* Dropbox の使いみちは全部この一枚に（2026年12月17日）：バックアップを送る・ノートの同期・小窓・職場PC。
+    /* Dropbox の使いみちは全部この一枚に：バックアップを送る・ノートの同期・小窓・職場PC。
        Dropbox から戻すは「バックアップ › 戻す」（戻す道を一か所に）。 */
     const notes = S.notesSyncRowList ? S.notesSyncRowList() : [];
     return [
