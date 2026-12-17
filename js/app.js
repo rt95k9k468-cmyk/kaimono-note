@@ -191,6 +191,10 @@
     if (was !== root.getAttribute("data-attire") && KN.seasonArt) KN.seasonArt.reapply();   // 候の絵の出どころは装いで替わる
     if (s.headFont === "same") root.setAttribute("data-head", "same");
     else root.removeAttribute("data-head");
+    /* 紙の色は手帳だけ（モダンは自分の地を持つ）。既定の生成りには札を付けない。 */
+    const paper = look === "techo" && s.paper !== "kinari" && (store.PAPERS || []).some((p) => p.id === s.paper) ? s.paper : null;
+    if (paper) root.setAttribute("data-paper", paper);
+    else root.removeAttribute("data-paper");
     applyAccent(accent);
   }
   KN.app.applyLook = applyLook;

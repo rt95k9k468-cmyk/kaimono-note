@@ -459,6 +459,41 @@
 :root[data-head="same"] { --font-display: var(--font); }
 .topbar-title, .sheet-title, .section-title.is-block-head, .arc-log-head h2, .arc-log-day b, .note-head-t, .shelf-head, .note-title-in, .nv-h { font-family: var(--font-display); }
 
+/* ---- 紙の色（設定 → 外観。手帳の明るい面だけ。docs/look.md の「紙の色」）。既定の生成りは札を付けない（:root の素の値）。
+   地と面に合わせて朱・若竹・藍も澄ませる（どれも今の比を下回らない・字は 4.5 以上）。暗い面の規則より前に置く——夜は墨のまま。 */
+:root[data-paper="pale"] {
+  --c-bg: #fbf8f2; --c-rail: #f5f0e6; --c-bg-elev: #ffffff; --c-surface: #ffffff; --c-surface-2: #f1ece2; --c-surface-3: #e5ddcf;
+  --c-sheet: #fbf8f2; --c-sheet-edge: #ffffff; --c-border: #ebe5d9; --c-border-2: #d6cdbd;
+  --c-primary: #c83e22; --c-primary-soft: #fbe9e2; --c-primary-ink: #8e2e1b;
+  --c-take: #1c7650; --c-take-soft: #def0e6; --c-m-steps: #1c7650; --c-ai: #2a60a0; --c-ai-soft: #e3ecf7; --c-cool-soft: #e3ecf7;
+  --shadow-1: 0 1px 2px rgba(60, 40, 15, .04), 0 6px 18px -10px rgba(60, 40, 15, .14);
+}
+:root[data-paper="white"] {
+  --c-bg: #ffffff; --c-rail: #f6f4f0; --c-bg-elev: #ffffff; --c-surface: #ffffff; --c-surface-2: #f2f0ec; --c-surface-3: #e4e0d9;
+  --c-sheet: #ffffff; --c-sheet-edge: #ffffff; --c-border: #ebe8e3; --c-border-2: #d3cec6;
+  --c-text: #1f1d1a; --c-text-2: #55504a; --c-text-3: #6a645c;
+  --c-primary: #d33a1e; --c-primary-soft: #fdece6; --c-primary-ink: #9a2d17;
+  --c-take: #137a4a; --c-take-soft: #def2e7; --c-m-steps: #137a4a; --c-ai: #1f63c6; --c-ai-soft: #e5eefb; --c-cool-soft: #e5eefb;
+  --shadow-1: 0 1px 2px rgba(30, 25, 20, .05), 0 4px 14px -6px rgba(30, 25, 20, .12);
+  --shadow-2: 0 2px 6px rgba(30, 25, 20, .06), 0 12px 28px -12px rgba(30, 25, 20, .2);
+}
+:root[data-paper="sora"] {
+  --c-bg: #eff4f9; --c-rail: #e8eff7; --c-bg-elev: #ffffff; --c-surface: #ffffff; --c-surface-2: #e4ebf3; --c-surface-3: #d4deea;
+  --c-sheet: #eff4f9; --c-sheet-edge: #ffffff; --c-border: #e0e7ef; --c-border-2: #c5d0dc;
+  --c-text: #1b1f24; --c-text-2: #4d5560; --c-text-3: #5c6470;
+  --c-primary: #cc3a1f; --c-primary-soft: #fdebe5; --c-primary-ink: #9a2d17;
+  --c-take: #11764b; --c-take-soft: #dcf0e5; --c-m-steps: #11764b; --c-ai: #1f5fbf; --c-ai-soft: #e1eaf8; --c-cool-soft: #e1eaf8;
+  --shadow-1: 0 1px 2px rgba(20, 35, 60, .05), 0 6px 18px -10px rgba(20, 35, 60, .16);
+  --shadow-2: 0 2px 6px rgba(20, 35, 60, .07), 0 14px 32px -12px rgba(20, 35, 60, .22);
+}
+:root[data-paper="anzu"] {
+  --c-bg: #fff8f1; --c-rail: #fdf0e4; --c-bg-elev: #ffffff; --c-surface: #ffffff; --c-surface-2: #fbebdc; --c-surface-3: #f3d9c4;
+  --c-sheet: #fff8f1; --c-sheet-edge: #ffffff; --c-border: #f6e6d6; --c-border-2: #e3cbb5; --c-text-3: #6a5f52;
+  --c-primary: #d0391f; --c-primary-soft: #fde8e0; --c-primary-ink: #94290f;
+  --c-take: #117549; --c-take-soft: #dcf1e5; --c-m-steps: #117549; --c-ai: #1f63c6; --c-ai-soft: #e3edfb; --c-cool-soft: #e3edfb;
+  --shadow-1: 0 1px 2px rgba(90, 40, 10, .04), 0 6px 18px -10px rgba(90, 40, 10, .14);
+}
+
 /* ---- 暗い面（墨）。システムに従う @media と、自分で選んだ [data-theme="dark"] は一行も違えない（tests/look-tokens.js）。
    塗り（-fill）は --c-primary を引くので、暗い面では明るい朱に白ではなく地の黒が乗る（--c-text-on）。 */
 @media (prefers-color-scheme: dark) {
@@ -1831,7 +1866,7 @@ a { color: var(--c-primary); }
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
    灰の字と線を一段濃く。オフの人には何も変わらない。面は塗ってあるので、ほかに足すものは無い。 */
 @media (prefers-contrast: more) {
-  :root { --c-text-2: #463e34; --c-text-3: #4f463b; --c-border: #bfb39c; --c-border-2: #a89c84; }
+  :root, :root[data-paper] { --c-text-2: #463e34; --c-text-3: #4f463b; --c-border: #bfb39c; --c-border-2: #a89c84; }
   :root[data-attire="modern"] { --c-text-2: #3c3e45; --c-text-3: #474950; --c-border: #c4c1b9; --c-border-2: #a5a29a; }
   :root[data-theme="dark"] { --c-text-2: #d8d0c2; --c-text-3: #c4bbac; --c-border: #5a5247; --c-border-2: #6c6357; }
   :root[data-theme="dark"][data-attire="modern"] { --c-text-2: #d2d3d8; --c-text-3: #bdbec5; --c-border: #4a4c54; --c-border-2: #5e6068; }

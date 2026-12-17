@@ -114,6 +114,29 @@
     });
   }
 
+  /** 紙の色の丸（手帳の明るい面。base.css の「紙の色」）。基調色と同じく、押したその場で画面ぜんぶが変わる。 */
+  function paintPapers(host) {
+    const now = store.get().settings.paper || "kinari";
+    host.innerHTML = "";
+    store.PAPERS.forEach((p) => {
+      const on = p.id === now;
+      const b = node(html`
+        <button type="button" class="accent-dot ${on ? "is-on" : ""}"
+                data-paper="${p.id}" aria-pressed="${String(on)}" title="${p.label}">
+          <span class="accent-swatch" style="background:${p.swatch}"></span>
+          <span class="accent-name">${p.label}</span>
+        </button>
+      `);
+      b.addEventListener("click", () => {
+        store.update((s) => { s.settings.paper = p.id; });
+        KN.app.applyLook();
+        KN.motion.fire("select", b);
+        paintPapers(host);
+      });
+      host.append(b);
+    });
+  }
+
   /* 明るさは、字の札ではなく**小さな画面の絵**で選ぶ（iPhone の「画面表示と明るさ」と同じ形）。
      「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描き、
      いまの基調色の帯を一本入れる（色を選んだ結果も、ここで一緒に見える）。下に丸い印。 */
@@ -203,6 +226,14 @@
       </div>
     `);
     paintAccents(accents.querySelector(".js-accents"));
+    const papers = node(html`
+      <div class="set-card is-pad">
+        <div class="accent-row is-grid is-five js-papers" role="group" aria-label="紙の色"></div>
+      </div>
+    `);
+    paintPapers(papers.querySelector(".js-papers"));
+    /* 紙の色は明るい面だけ（夜は墨のまま）。暗い面で選んでも何も変わらないので、そのときだけ一言。 */
+    const darkFace = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
 
     /* ホーム画面のアイコンの数は、通知の一枚（settings-todo.js の badgeRows）。 */
 
@@ -296,7 +327,7 @@
     return [
       head("明るさ"), seg,
       head("装い"), attires,
-      ...(ownColor ? [] : [head("基調色"), accents]),
+      ...(ownColor ? [] : [head("紙の色"), papers, darkFace ? foot("ライトのときの色") : null, head("基調色"), accents]),
       head("文字の大きさ"), sizes,
       ...(ownColor || font === "mincho" ? [] : [head("見出しの書体"), heads]),
       head("書体"), fonts,

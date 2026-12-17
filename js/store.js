@@ -120,6 +120,8 @@
         attire: "now",
         /* 見出しの書体。"mincho"（明朝）・"same"（本文と同じ）。装い「手帳」のとき（docs/redesign.md 4節）。 */
         headFont: "mincho",
+        /* 紙の色（下の PAPERS）。装い「手帳」の明るい面だけ。既定は生成り（docs/look.md の「紙の色」）。 */
+        paper: "kinari",
         /* 季節のひとこと（二十四節気・七十二候、R2）。既定は出す。設定で消せる。 */
         showSeason: true,
         /* 新しく付ける見直す日を、日数を過ぎた最初の節気の初日に揃える（roadmap-3.1 の K3）。既定は今のまま。 */
@@ -278,6 +280,15 @@
     { id: "season",  label: "季節",   swatch: "conic-gradient(#9f4f6c, #49742f, #186ea0, #935d0d, #59688b, #9f4f6c)" },
   ];
   const cleanAccent = (v) => (ACCENTS.some((a) => a.id === v) ? v : "orange");
+  /* 紙の色（2026年12月17日、利用者「暗いし地味」→ 見比べた四つを「どれも選べるように」）。id は data-paper の値。
+     既定の生成りは札を付けない。見本の色（swatch）は base.css の「紙の色」の --c-bg と同じ数値。 */
+  const PAPERS = [
+    { id: "kinari", label: "生成り", swatch: "#f4efe5" },
+    { id: "pale",   label: "象牙",   swatch: "#fbf8f2" },
+    { id: "white",  label: "白",     swatch: "#ffffff" },
+    { id: "sora",   label: "空色",   swatch: "#eff4f9" },
+    { id: "anzu",   label: "杏色",   swatch: "#fff8f1" },
+  ];
 
   /* 五つの種類。色は「意味」ではなく「見分け」のために持たせます——月の
      一覧で目が種類ごとにまとまるだけで、良し悪しは一切言いません。
@@ -906,6 +917,7 @@
     if (!["gothic", "maru", "mincho"].includes(out.settings.font)) out.settings.font = "gothic";
     if (!ATTIRES.includes(out.settings.attire)) out.settings.attire = "now";
     if (out.settings.headFont !== "same") out.settings.headFont = "mincho";
+    if (!PAPERS.some((p) => p.id === out.settings.paper)) out.settings.paper = "kinari";
     /* 並びの中の物でない一件（null・字・数）は落とす（やることと同じ。2026年11月26日、利用者が選んだ）。前は一つでも
        混ざると下の c.order・p.prices で投げ、読めない記録として保存を止めていた。中身のある一件は動かさない。 */
     const objs = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -5770,7 +5782,7 @@
     addUserFood, findFood,
     putHealth, setHealth, clearHealth, removeHealth, healthOfDay, healthValue, healthSeenAt,
     setGoal, markSynced, markSyncLocked,
-    archiveType, ACCENTS,
+    archiveType, ACCENTS, PAPERS,
     addEntry, removeEntry,
     keepGone, goneList, putBackGone, markGone, takeGoneUp, unrecord, keepRecord, setRecordTime,
     actTitle, actName, actEntry, entryTodo,

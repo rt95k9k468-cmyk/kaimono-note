@@ -6108,6 +6108,7 @@ button.note-when:active { opacity: var(--press-fade); }
   gap: var(--sp-2) 0;
   margin-top: 0;
 }
+.accent-row.is-grid.is-five { grid-template-columns: repeat(5, 1fr); }   /* 紙の色（五つを一段に） */
 
 /* ノートブック・タグの色（設定の notes。docs/notes.md の「設定」）。名前を
    添えない8色なので、折り返さずに一列で端から端まで。 */

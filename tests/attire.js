@@ -6,6 +6,8 @@
    - 前の値（washi-shu・washi-enji・season・polish）は消さずに読み替える（朱・臙脂・季節は手帳の基調色へ、磨きは既定へ）
    - 基調色は九つ（八つ＋季節）。どれも明暗とも、地の上の字 4.5 以上・塗りの上の字 4.5 以上。季節は今日の節気を data-sekki に
    - 見出しの書体（settings.headFont）は「本文と同じ」で data-head="same"
+   - 紙の色（settings.paper）は五つ：生成り（既定・札なし）・象牙・白・空色・杏色（data-paper）。手帳の明るい面だけ——暗い面とモダンでは効かない。
+     四つ×基調色で、地の上の主色・塗りの上の字・-ink（朱のときは灰の字・若竹・藍も）が 4.5 以上
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/attire.js */
 const fs = require("fs");
 const path = require("path");
@@ -169,6 +171,59 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   t.check("朱へ戻すと札も節気も外れる", (await attr("data-accent")) === null && (await attr("data-sekki")) === null && (await v("--c-primary")) === "#bf4128");
 
+  /* ---- 紙の色（手帳の明るい面だけ。docs/look.md の「紙の色」） ---- */
+  const paperDot = (id) => page.locator(`.set-layer:last-child .js-papers .accent-dot[data-paper="${id}"]`);
+  t.check("紙の色は五つ・既定は生成り（札なし）", (await count(".js-papers .accent-dot")) === 5
+    && (await page.evaluate(() => KN.store.get().settings.paper)) === "kinari" && (await attr("data-paper")) === null);
+  await paperDot("anzu").click();
+  await page.waitForTimeout(300);
+  t.check("杏色を押すと札が付き、地と朱（字も塗りも）が替わる", (await attr("data-paper")) === "anzu" && (await v("--c-bg")) === "#fff8f1"
+    && (await v("--c-primary-fill")) === "#d0391f" && (await paperDot("anzu").getAttribute("aria-pressed")) === "true", `${await attr("data-paper")} ${await v("--c-bg")} ${await v("--c-primary-fill")}`);
+  const papers = await page.evaluate(() => {
+    const root = document.documentElement, out = [], leak = [];
+    const probe = document.createElement("i");
+    document.body.append(probe);
+    const rgb = (name) => { probe.style.color = `var(${name})`; const c = getComputedStyle(probe).color, n = (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(/.test(c) ? n.map((x) => x * 255) : n; };
+    const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const k = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const PAIRS = [["--c-primary", "--c-bg"], ["--c-text-on", "--c-primary-fill"], ["--c-primary-ink", "--c-primary-soft"], ["--c-primary-ink", "--c-surface-2"],
+      ["--c-text-3", "--c-bg"], ["--c-text-3", "--c-surface-2"], ["--c-take", "--c-bg"], ["--c-take", "--c-surface-2"], ["--c-take", "--c-take-soft"],
+      ["--c-ai", "--c-bg"], ["--c-ai", "--c-surface-2"], ["--c-ai", "--c-ai-soft"]];
+    const TOK = ["--c-bg", "--c-surface", "--c-surface-2", "--c-border", "--c-text", "--c-text-3", "--c-primary", "--c-take", "--c-ai", "--shadow-1", "--shadow-2"];
+    const vals = () => TOK.map((n) => getComputedStyle(root).getPropertyValue(n).trim()).join(" ");
+    let n = 0;
+    const ids = KN.store.PAPERS.map((x) => x.id).filter((id) => id !== "kinari");
+    root.setAttribute("data-theme", "dark");
+    root.removeAttribute("data-paper");
+    const ink = vals();
+    for (const p of ids) { root.setAttribute("data-paper", p); if (vals() !== ink) leak.push(p); }
+    root.removeAttribute("data-theme");
+    for (const p of ids) {
+      root.setAttribute("data-paper", p);
+      for (const id of KN.store.ACCENTS.map((a) => a.id)) for (let s = 0; s < (id === "season" ? 24 : 1); s++) {
+        if (id === "orange") root.removeAttribute("data-accent"); else root.setAttribute("data-accent", id);
+        if (id === "season") root.setAttribute("data-sekki", String(s)); else root.removeAttribute("data-sekki");
+        n++;
+        const low = (id === "orange" ? PAIRS : PAIRS.slice(0, 3)).filter(([a, b]) => k(a, b) < 4.5);
+        if (low.length) out.push(`${p} ${id}${id === "season" ? s : ""}: ${low.map(([a, b]) => `${a}/${b} ${k(a, b).toFixed(2)}`).join(" ")}`);
+      }
+    }
+    root.removeAttribute("data-accent"); root.removeAttribute("data-sekki");
+    root.setAttribute("data-paper", "anzu");
+    probe.remove();
+    return { out, leak, n };
+  });
+  t.check("紙の四つ×基調色（季節は24）：地の上の主色・塗りの上の字・-ink、朱のときは灰の字・若竹・藍も 4.5 以上", papers.n === 128 && !papers.out.length,
+    `${papers.n} 通り ${papers.out.slice(0, 4).join(" | ")}`);
+  t.check("暗い面では紙の札が効かない（墨のまま）", !papers.leak.length, papers.leak.join(" "));
+  await reload();
+  t.check("読み直しても紙の色は残る", (await attr("data-paper")) === "anzu" && (await page.evaluate(() => KN.store.get().settings.paper)) === "anzu");
+  await page.evaluate(() => { KN.store.update((s) => { s.settings.attire = "modern"; }); KN.app.applyLook(); });
+  t.check("モダンのあいだは紙の札を外す（保存した値は残る）", (await attr("data-paper")) === null && (await v("--c-bg")) === "#f3f2ee"
+    && (await page.evaluate(() => KN.store.get().settings.paper)) === "anzu");
+  await page.evaluate(() => { KN.store.update((s) => { s.settings.attire = "now"; s.settings.paper = "kinari"; }); KN.app.applyLook(); });
+  t.check("生成りへ戻すと札が外れる", (await attr("data-paper")) === null && (await v("--c-bg")) === "#f4efe5");
+
   /* ---- 前の値は消さずに読み替える ---- */
   const wear = async (attire, accent) => {
     await page.evaluate(([a, c]) => { KN.store.update((s) => { s.settings.attire = a; if (c) s.settings.accent = c; }); KN.app.applyLook(); }, [attire, accent]);
@@ -219,9 +274,10 @@ const { open, checker } = require("./lib");
   t.check("明朝へ戻すと札が外れる", (await attr("data-head")) === null && (await headFont()) === "Hiragino Mincho ProN");
 
   /* ---- 知らない値 ---- */
-  await page.evaluate(() => KN.store.update((s) => { s.settings.attire = "fancy"; s.settings.headFont = "fancy"; }));
+  await page.evaluate(() => KN.store.update((s) => { s.settings.attire = "fancy"; s.settings.headFont = "fancy"; s.settings.paper = "neon"; }));
   await reload();
   t.check("知らない値は手帳・明朝へ戻る", JSON.stringify(await set()) === JSON.stringify({ attire: "now", accent: "orange", headFont: "mincho" }) && (await attr()) === null, JSON.stringify(await set()));
+  t.check("知らない紙の値は生成りへ（reconcile）", (await page.evaluate(() => KN.store.get().settings.paper)) === "kinari" && (await attr("data-paper")) === null);
 
   t.check("エラーが出ない", !errors.length, errors.join(" / "));
   await browser.close();
