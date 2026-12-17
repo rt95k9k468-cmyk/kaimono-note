@@ -703,7 +703,17 @@
       return;
     }
     let replace = "grow";
-    if (first.differ) {
+    /* 空いた日だけ（2026年12月17日・利用者）：抜けた日を他のアプリの控えから埋めるとき、本文のある日には
+       一字も触れない。閉じたら今までどおり（このあと「取り込みますか？」で止められる）。 */
+    if (first.grow || first.differ) {
+      const only = await KN.ui.confirm({
+        title: "本文のある日もあります",
+        message: "空いた日だけに入れますか？",
+        okLabel: "空いた日だけ", cancelLabel: "書き足しの日も入れる",
+      });
+      if (only) replace = "";
+    }
+    if (replace && first.differ) {
       const SHOW = 15;
       const days = first.differDays.slice(0, SHOW).map(shortDay).join("・")
         + (first.differDays.length > SHOW ? " ほか" : "");
@@ -716,7 +726,7 @@
     }
     const plan = store.importDiary(list, { dry: true, replace });
     if (!plan.add && !plan.fill && !plan.replaced) {
-      KN.ui.toast("入れるものがありませんでした（何も変えていません）");
+      KN.ui.toast(replace ? "入れるものがありませんでした（何も変えていません）" : "空いた日に入れる文は、この控えにありませんでした（何も変えていません）", { long: true });
       return;
     }
     /* 日記の本文を外してあれば（段2の2b）、入れる本文は大きな保存場所へ先に

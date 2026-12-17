@@ -3,6 +3,7 @@
    - 本文の無い日・行の無い日には入れる
    - 同じ本文（空白・改行・全角半角の違いだけ）の日は何もしない
    - 書き足し（くらしノートの文が控えの中にそのままある）の日は控えの文にする
+   - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
      「控えの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
@@ -87,12 +88,21 @@ async function run(choice) {
   await page.locator(".js-input").fill(PW);
   await page.locator(".sheet .js-ok, .js-ok").last().click();
 
-  const ask = page.locator(".sheet, [role=dialog]", { hasText: "中身の変わった日があります" }).last();
-  await ask.waitFor({ timeout: 15000 });
-  const askText = await ask.innerText();
-  t.check("変わった日は日付で訊く（4月4日）。本文は出さない",
-    askText.includes("4月4日") && !askText.includes(MINE.differ) && !askText.includes(THEIRS.differ), askText.slice(0, 200));
-  await ask.locator(choice === "控えの文にする" ? ".js-ok" : ".js-cancel").click();
+  const only = choice === "空いた日だけ";
+  const first = page.locator(".sheet, [role=dialog]", { hasText: "本文のある日もあります" }).last();
+  await first.waitFor({ timeout: 15000 });
+  await first.locator(only ? ".js-ok" : ".js-cancel").click();
+  if (!only) {
+    const ask = page.locator(".sheet, [role=dialog]", { hasText: "中身の変わった日があります" }).last();
+    await ask.waitFor({ timeout: 15000 });
+    const askText = await ask.innerText();
+    t.check("変わった日は日付で訊く（4月4日）。本文は出さない",
+      askText.includes("4月4日") && !askText.includes(MINE.differ) && !askText.includes(THEIRS.differ), askText.slice(0, 200));
+    await ask.locator(choice === "控えの文にする" ? ".js-ok" : ".js-cancel").click();
+  } else {
+    await page.waitForTimeout(300);
+    t.check("空いた日だけなら、変わった日を訊かない", !(await page.locator(".sheet.is-open", { hasText: "中身の変わった日があります" }).count()));
+  }
 
   const final = page.locator(".sheet, [role=dialog]", { hasText: "日記を取り込みますか" }).last();
   await final.waitFor();
@@ -103,7 +113,7 @@ async function run(choice) {
   const memo = (k) => (got[k] && got[k].memo) || "";
   t.check("行の無い日には入る", memo("add") === THEIRS.add);
   t.check("空白・全角半角だけ違う日は、くらしノートの文のまま", memo("same") === MINE.same, memo("same"));
-  t.check("書き足しの日は控えの文になる", memo("grow") === THEIRS.grow, memo("grow"));
+  t.check(only ? "空いた日だけ：書き足しの日もくらしノートの文のまま" : "書き足しの日は控えの文になる", memo("grow") === (only ? MINE.grow : THEIRS.grow), memo("grow"));
   t.check("書き足しで置き換えても「作成」「更新」は動かない",
     got.grow.createdAt === before.createdAt && got.grow.updatedAt === before.updatedAt);
   t.check(`変わった日は「${choice}」のとおり`,
@@ -123,7 +133,7 @@ async function run(choice) {
     const r = tx.objectStore("diary").get(d);
     return () => (r.result ? r.result.memo : null);
   }), DAYS.grow);
-  t.check("大きな保存場所の写しにも、置き換えた文が入る", copy === THEIRS.grow, String(copy));
+  t.check("大きな保存場所の写しも同じ文", copy === (only ? MINE.grow : THEIRS.grow), String(copy));
 
   /* 日記の抜けを探す：前後の書いた日のあいだの日付の見出し（年・和暦・年なし。どちら側に繋がっても）、写しに無い日、
      書いた期間で本文の無い日（続く日は一行）。日付だけ・新しい順。 */
@@ -168,4 +178,5 @@ async function run(choice) {
 (async () => {
   await run("くらしノートのまま");
   await run("控えの文にする");
+  await run("空いた日だけ");
 })();
