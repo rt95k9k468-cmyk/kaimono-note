@@ -26,7 +26,7 @@ const { open, checker } = require("./lib");
   const sessions = new Map();    // 分けて送る（upload_session）：id → 受け取ったバイト
   const sessionCalls = [];       // { kind, offset, n }
   let sN = 0, appendN = 0;
-  let hangAppendAt = 0;          // n 番目の append_v2 は返事をしない（閉じた拍）
+  let hideAtAppend = 0;          // n 番目の append_v2 を受け取る途中で隠れる（その一切れは届く）
   let loseAppendAt = 0;          // n 番目の append_v2 は受け取ったのに返事を落とす
   const dbxHash = (buf) => {     // Dropbox の content_hash
     const parts = [];
@@ -86,7 +86,13 @@ const { open, checker } = require("./lib");
       }
       if (kind === "append_v2") {
         appendN++;
-        if (hangAppendAt === appendN) { hangAppendAt = 0; hung++; return; }   // 受け取らず、返事もしない
+        if (hideAtAppend === appendN) {
+          hideAtAppend = 0;
+          await page.evaluate(() => {
+            Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+            document.dispatchEvent(new Event("visibilitychange"));
+          });
+        }
         sessions.set(arg.cursor.session_id, Buffer.concat([s, buf]));
         if (loseAppendAt === appendN) { loseAppendAt = 0; return route.abort("failed"); }
         return json(route, 200, null);
@@ -425,28 +431,39 @@ const { open, checker } = require("./lib");
     why.length === 1 && /返事が来ませんでした/.test(why[0]) && /kurashi-latest/.test(why[0]) && /前に出/.test(why[0]), why.join(" / "));
   await page.evaluate(() => { delete document.visibilityState; });
 
-  // 13f. 大きい最新は一切れずつ（upload_session）。閉じた拍に止められても、次の回は続きから（はじめから送り直さない）。
-  //      中身は送り始めたときのもの。日付の控えは送り直さず、置いた最新を Dropbox の中で写す
-  //      （12月16日・約2,000万バイトの最新が、開いている短い間に送り切れず、毎回はじめからで終わらなかった）。
+  // 13f. 大きい最新は一切れずつ（upload_session）。隠れているあいだは一切れも始めず、一切れの途中で隠れたら
+  //      その一切れで止まる。前に出たら続きから（はじめから送り直さない）。中身は送り始めたときのもの。
+  //      日付の控えは送り直さず、置いた最新を Dropbox の中で写す（12月16日・約2,000万バイトの最新が、開いている
+  //      短い間に送り切れず、毎回はじめからだった。12月17日・閉じた拍に始めた一切れが止められ、毎回「返事が来ませんでした」）。
   const latestNow = () => files.get("/kurashi-latest.json") || "";
   const markIn = (n) => latestNow().includes(`"dropboxTestMark": ${n}`);
   const bigOn = () => page.evaluate(() => (KN.dropbox.chunk ? KN.dropbox.chunk(4096) : 0));
+  const settle = async () => { let n = -1; while (n !== sessionCalls.length) { n = sessionCalls.length; await page.waitForTimeout(600); } };
   await bigOn();
-  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestBig = "あい".repeat(5000); s.settings.dropboxTestMark = 14; }));
-  const s0 = sessionCalls.length;
-  hangAppendAt = appendN + 2;
+  await page.evaluate(() => localStorage.removeItem("kaimono-note-errors"));
+  const s0 = sessionCalls.length, hung14 = hung;
   await seen("hidden");
-  for (let i = 0; i < 50 && hung < 2; i++) await page.waitForTimeout(100);
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestBig = "あい".repeat(5000); s.settings.dropboxTestMark = 14; }));
+  const r14a = await page.evaluate(() => KN.dropbox.sync());
+  const hidden14 = sessionCalls.length - s0;
+  hideAtAppend = appendN + 2;
+  await seen("visible");
+  for (let i = 0; i < 50 && hideAtAppend; i++) await page.waitForTimeout(100);
+  await settle();
+  const mid14 = sessionCalls.slice(s0).map((c) => c.kind[0] + c.offset).join(",");
+  const stopped14 = !markIn(14) && sessionCalls.slice(s0).filter((c) => c.kind === "append_v2").length === 2;
   await seen("visible");
   const back14 = Date.now();
   while (!markIn(14) && Date.now() - back14 < 10000) await page.waitForTimeout(200);
   const ses14 = sessionCalls.slice(s0);
   let parsed14 = false;
   try { parsed14 = JSON.parse(latestNow()).settings.dropboxTestBig.length === 10000; } catch (err) { parsed14 = false; }
-  t.check("大きい最新は一切れずつ送り、閉じた拍に止められても、前に出たら続きから（はじめからでない）",
-    hung === 2 && markIn(14) && parsed14 && ses14.filter((c) => c.kind === "start").length === 1
-      && ses14.filter((c) => c.kind === "finish").length === 1 && ses14.every((c) => c.n <= 4096),
-    `${hung} ${markIn(14)} ${parsed14} ${ses14.map((c) => c.kind[0] + c.offset).join(",")}`);
+  const why14 = await page.evaluate(() => KN.errlog.list().filter((r) => r.kind === "dropbox").length);
+  t.check("大きい最新：隠れているあいだは一切れも始めず、途中で隠れたらその一切れで止まり、前に出たら続きから",
+    r14a === "paused" && hidden14 === 0 && stopped14 && markIn(14) && parsed14 && hung === hung14
+      && ses14.filter((c) => c.kind === "start").length === 1 && ses14.filter((c) => c.kind === "finish").length === 1
+      && ses14.every((c) => c.n <= 4096) && why14 === 0 && (await page.evaluate(() => KN.dropbox.status().error)) === "",
+    `${r14a} ${hidden14} ${stopped14} ${markIn(14)} ${parsed14} ${why14} | ${mid14} | ${ses14.map((c) => c.kind[0] + c.offset).join(",")}`);
   await page.evaluate(() => { delete document.visibilityState; });
 
   // 受け取ったのに返事を落とした一切れ：次の回は Dropbox が言う位置から続ける。途中で書き換えても、まず送りかけを届ける。

@@ -436,11 +436,20 @@
     const o = e && (e.correct_offset != null ? e.correct_offset : e.lookup_failed && e.lookup_failed.correct_offset);
     return typeof o === "number" ? o : null;
   };
+  /* 隠れているあいだは一切れも始めない（12月17日）：閉じた拍に始めた一切れは iPhone が止めたまま返事を返さず、
+     前に出て切るまで「返事が来ませんでした」が残り、困ったときの記録も毎回埋まった。位置は part にあり、前に出たら sync で続きから。 */
+  function holdIfHidden() {
+    if (document.visibilityState !== "hidden") return;
+    const e = new Error("隠れているあいだは分けて送らない");
+    e.paused = true;
+    throw e;
+  }
   async function sendBig(load, mode) {
     part = load;
     load.text = null;
     const B = load.bytes, piece = (a, b) => new Blob([B.subarray(a, b)], { type: "application/octet-stream" });
     for (let fix = 0; fix < 4; fix++) {
+      holdIfHidden();
       if (!load.id) {
         const r = await call(CONTENT, "/2/files/upload_session/start", { arg: { close: false }, body: piece(0, Math.min(CHUNK, B.length)) });
         if (!r.res.ok) throw new Error(summary(r));
@@ -449,6 +458,7 @@
       }
       let r = null;
       while (B.length - load.offset > CHUNK) {
+        holdIfHidden();
         r = await call(CONTENT, "/2/files/upload_session/append_v2",
           { arg: { cursor: { session_id: load.id, offset: load.offset }, close: false }, body: piece(load.offset, load.offset + CHUNK) });
         if (!r.res.ok) break;
@@ -456,6 +466,7 @@
         r = null;
       }
       if (!r) {
+        holdIfHidden();
         r = await call(CONTENT, "/2/files/upload_session/finish", {
           arg: { cursor: { session_id: load.id, offset: load.offset }, commit: { path: LATEST, mode, autorename: false, mute: true } },
           body: piece(load.offset, B.length) });
@@ -643,6 +654,7 @@
       await sendImages();
       return "sent";
     } catch (err) {
+      if (err && err.paused) { dirty = true; return "paused"; }   // 前に出たら続きから（visibilitychange の sync）
       return failed(err);
     }
   }
