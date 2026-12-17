@@ -543,11 +543,16 @@ const { open, checker } = require("./lib");
     };
     q.onerror = () => ok(-1);
   }));
+  /* 混んだ機械では、前の段（前に出た・開いて8秒）が始めた送りがまだ走っていて、sync() はそれに相乗りして
+     その回の答え（"same"）を返す。二度続けて "same" になるまで済ませてから始める。 */
+  const drain = async () => { for (let i = 0, same = 0; i < 8 && same < 2; i++) same = (await page.evaluate(() => KN.dropbox.sync())) === "same" ? same + 1 : 0; };
+  /* 送りかけは待たずに IndexedDB へ書く（keepPart）。決め打ちの ms でなく、数が揃うまで待つ（上限5秒）。 */
+  const partUntil = async (n) => { let v = -1; for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(100)) if ((v = await partLeft()) === n) break; return v; };
+  await drain();
   loseAppendAt = appendN + 2;
   await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 18; }));
   const r18a = await page.evaluate(() => KN.dropbox.sync());
-  await page.waitForTimeout(300);
-  const kept18 = await partLeft();
+  const kept18 = await partUntil(2);
   await page.reload();
   await page.waitForFunction(() => window.KN && KN.dropbox && KN.store);
   await page.waitForTimeout(300);
@@ -557,8 +562,7 @@ const { open, checker } = require("./lib");
   const r18b = await page.evaluate(() => KN.dropbox.sync());
   const ses18 = sessionCalls.slice(s18);
   const mid18 = markIn(18) && !markIn(19);
-  await page.waitForTimeout(300);
-  const left18 = await partLeft();
+  const left18 = await partUntil(0);
   const r18c = await page.evaluate(() => KN.dropbox.sync());
   t.check("読み直しても送りかけ（18）の続きから送り（はじめからでない）、届いたら送りかけを消して今の中身（19）",
     r18a === "failed" && kept18 === 2 && r18b === "sent" && mid18 && ses18.length > 0 && ses18[0].kind !== "start"
