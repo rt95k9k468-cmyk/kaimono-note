@@ -7114,7 +7114,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .arc-read { display: flex; flex-direction: column; gap: var(--sp-3); }
 .arc-read-p { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-3); margin: 0; white-space: pre-wrap; word-break: break-word; user-select: text; }
 .arc-read-p > time { color: var(--c-text-2); font-variant-numeric: tabular-nums; }
-.arc-read-p > span:only-child { grid-column: 1 / -1; }
+.arc-read-p.is-untimed > * { grid-column: 1 / -1; }
+.arc-read-t[role="button"] { cursor: pointer; }
+.arc-read-acts { display: none; flex-wrap: wrap; gap: var(--sp-2); grid-column: 2; white-space: normal; }
+.arc-read-p.is-tools > .arc-read-acts { display: flex; }
 
 /* ---------------- social（docs/social/screen.md） ----------------
    上の札（絵＋字、54px）は紙の外。いまの面は地＋影＋朱の絵。 */

@@ -5,6 +5,7 @@
    - 年々のつまみ：読む関数（KN.dayPage.yearTabs）だけ。席1 の今日は扉・棚・いまごろだけで、つまみは出さない（構4b の二つめ）。
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。どの年の頁も押すと全文を読む紙（その日へ移らない）。
+   - 読む紙の一件を押すと 直す・写す（直すは読む紙を閉じて直す紙・開いて閉じただけでは変えない）。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
    - 先の日（一年あと）にも前の年のいまごろ。日記の無い年の行は押すとその日へ。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
@@ -103,6 +104,25 @@ const FORBIDDEN = [
     title: (document.querySelector(".sheet.is-open .sheet-title") || {}).textContent || "", log: !!document.querySelector("#screen-archive .arc-log") }));
   t.check("前の年の頁を押すと、その日の全文を読む紙（その日へは移らない）",
     read0.read.includes("試験の一行（その一）") && read0.title === "9月29日の日記" && !read0.log, JSON.stringify(read0));
+  /* 一件を押すと 直す・写す。写すはトースト、直すは紙を閉じてその一件の直す紙。 */
+  const toolsHid = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .arc-read-acts")).display);
+  await page.click(".sheet.is-open .arc-read-t");
+  await page.waitForTimeout(400);
+  const toolsOn = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .arc-read-acts")).display);
+  t.check("読む紙の一件を押すと 直す・写す が出る", toolsHid === "none" && toolsOn === "flex", `${toolsHid}→${toolsOn}`);
+  await page.click(".sheet.is-open .js-read-copy");
+  await page.waitForTimeout(300);
+  const copied = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|"));
+  t.check("写すでトースト", /コピー/.test(copied), copied);
+  await page.click(".sheet.is-open .js-read-edit");
+  await page.waitForTimeout(600);
+  const edit0 = await page.evaluate(() => ({ memo: (document.querySelector(".sheet.is-open .js-memo") || {}).value || "",
+    read: !!document.querySelector(".sheet.is-open .arc-read") }));
+  t.check("直すで読む紙を閉じ、その一件の直す紙", edit0.memo === "試験の一行（その一）" && !edit0.read, JSON.stringify(edit0));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const keptMemo = await page.evaluate(() => KN.store.dayLog("2024-09-29").memo);
+  t.check("開いて閉じただけでは日記は変わらない", keptMemo === "試験の一行（その一）", keptMemo);
   await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-ok").forEach((b) => b.click()));
   await page.waitForTimeout(400);
   /* 過ぎた日も今日と同じ形（扉 → 机 → Daily Log → 棚、いまごろ）。問いは今日だけ（11月29日）。 */
