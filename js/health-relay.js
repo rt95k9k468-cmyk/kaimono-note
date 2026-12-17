@@ -192,6 +192,8 @@
      本文の一部として運ばれるだけなので、worker の置き直しは要りません。
      印の無い一通は買うもの。 */
   const ANY_MARK = /^\s*[@＠]\s*/;
+  /* @@ は推さずにやること（ホーム画面のウィジェットの「やることに追加」）。 */
+  const TODO_MARK = /^\s*[@＠]\s*[@＠]\s*/;
 
   /* 声は「牛乳と卵」とつなぐ。どの片も品物に当たるときだけ「と」で切ります
      （capture.voiceSplit。「とうもろこし」「さといも」は切らない）。 */
@@ -221,6 +223,13 @@
         if (at <= since) return;
         if (at > top) top = at;
         const text = String(row.text || "");
+        if (TODO_MARK.test(text) && KN.capture) {
+          const body = text.replace(TODO_MARK, "").trim();
+          if (!body) return;
+          const g = KN.capture.guess(body, KN.capture.ctx());
+          todos.push({ text: body, when: g && g.when });
+          return;
+        }
         if (ANY_MARK.test(text) && KN.capture) {
           const body = text.replace(ANY_MARK, "").trim();
           if (!body) return;
