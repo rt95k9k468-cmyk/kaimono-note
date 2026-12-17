@@ -11,7 +11,7 @@
    - 外したあとの復元は、本文を写しへ先に届けてから置き換える
    - 読めない日：書き出しは紙で「本文は入りません」→ ファイル名に「本文なし」、
      前回の書き出しに数えない。確かめる紙も言う。控えに out（案B の4）
-   - 本文の入った最後の控えは、14日を過ぎても残す（案B の6）
+   - 本文の入った最後の控えは、1年（背骨の端。保3 の前は14日）を過ぎても残す（案B の6）
    - 「日記を記録に戻す」で元に本文が戻り、外した記録が消える
    - dist/ がコミットされていない（罠f）
 
@@ -338,18 +338,18 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     });
     t.check("読めない日の控えに、外した行の数（out）", snapOut >= 3, String(snapOut));
 
-    /* 案B の6：本文の入った最後の控えは、14日を過ぎても残す。 */
+    /* 案B の6：本文の入った最後の控えは、背骨の端（1年）を過ぎても残す。 */
     const pr = await page.evaluate(() => {
       const now = Date.now();
       const at = (days) => new Date(now - days * 86400000).toISOString();
-      const list = [{ at: at(20), reason: "自動", out: 0, payload: "full" }];
+      const list = [{ at: at(400), reason: "自動", out: 0, payload: "full" }];
       for (let i = 16; i >= 0; i--) list.push({ at: at(i), reason: "自動", out: 3, payload: "bare" + i });
       const kept = KN.backup.prune(list);
       const plain = KN.backup.prune(list.map((s) => ({ ...s, out: 0 })));
       return { full: kept.some((s) => s.payload === "full"), plain: plain.some((s) => s.payload === "full"), n: kept.length };
     });
-    t.check("本文の入った最後の控えは、14日を過ぎても残す（案B の6）", pr.full, JSON.stringify(pr));
-    t.check("ふだん（全部に本文がある）は、これまでどおり14日で手放す", !pr.plain, JSON.stringify(pr));
+    t.check("本文の入った最後の控えは、1年を過ぎても残す（案B の6）", pr.full, JSON.stringify(pr));
+    t.check("ふだん（全部に本文がある）は、背骨の端（1年）で手放す", !pr.plain, JSON.stringify(pr));
 
     /* 読めるようになったら、戻す。 */
     await page.evaluate(() => localStorage.removeItem("__test_idb_broken"));
