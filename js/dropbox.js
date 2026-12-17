@@ -463,9 +463,17 @@
       return partStore(mode, fn, true);
     });
   }
-  /** 今の part を持つ（無ければ消す）。中身は part が替わったときだけ書く。待たない（順は取引の順）。 */
+  /* 空きが中身の10倍無い日・測れない日は、送りかけを持たない（記録の書き込みに場所を残す。記憶だけで続ける）。 */
+  async function roomFor(n) {
+    try {
+      if (!(navigator.storage && navigator.storage.estimate)) return false;
+      const e = await navigator.storage.estimate();
+      return !!(e && e.quota) && e.quota - (e.usage || 0) >= n * 10;
+    } catch (err) { return false; }
+  }
+  /** 今の part を持つ（無ければ消す。持たないと決めた part も消す）。中身は part が替わったときだけ書く。待たない（順は取引の順）。 */
   function keepPart() {
-    const p = part;
+    const p = part && !part.noKeep ? part : null;
     if (typeof indexedDB === "undefined" || (!p && partSaved === null)) return;
     const withBytes = p && partSaved !== p;
     partSaved = p;
@@ -511,6 +519,7 @@
     throw e;
   }
   async function sendBig(load, mode) {
+    if (partSaved !== load && load.noKeep == null) load.noKeep = !(await roomFor(load.bytes.length));
     part = load;
     load.text = null;
     keepPart();
@@ -553,6 +562,8 @@
         keepPart();
         continue;
       }
+      /* 混んでいる（429）・Dropbox の側の不具合（5xx）：送りかけは捨てず、次の回に同じ位置から。 */
+      if (r.res.status === 429 || r.res.status >= 500) throw new Error(why);
       part = null;   // 断られた（版が違う等）：この切れは捨て、置き直すならはじめから
       keepPart();
       load.id = ""; load.offset = 0;

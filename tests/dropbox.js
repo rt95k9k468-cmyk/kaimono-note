@@ -26,6 +26,7 @@ const { open, checker } = require("./lib");
   const sessions = new Map();    // 分けて送る（upload_session）：id → 受け取ったバイト
   const sessionCalls = [];       // { kind, offset, n }
   let sN = 0, appendN = 0;
+  let busyAppendAt = 0;          // n 番目の append_v2 は混んでいると断る（429。受け取らない）
   let hideAtAppend = 0;          // n 番目の append_v2 を受け取る途中で隠れる（その一切れは届く）
   let loseAppendAt = 0;          // n 番目の append_v2 は受け取ったのに返事を落とす
   const dbxHash = (buf) => {     // Dropbox の content_hash
@@ -86,6 +87,7 @@ const { open, checker } = require("./lib");
       }
       if (kind === "append_v2") {
         appendN++;
+        if (busyAppendAt === appendN) { busyAppendAt = 0; return json(route, 429, { error_summary: "too_many_requests/..", error: { reason: { ".tag": "too_many_requests" }, retry_after: 1 } }); }
         if (hideAtAppend === appendN) {
           hideAtAppend = 0;
           await page.evaluate(() => {
@@ -535,6 +537,33 @@ const { open, checker } = require("./lib");
     r17 === "sent" && markIn(17) && files.get(`/daily/kurashi-${today}.json`) === latestNow()
       && round17.some((c) => c.path === "/2/files/copy_v2") && !round17.some((c) => c.path === "/2/files/upload" && /daily/.test(c.arg.path)),
     `${r17} ${round17.map((c) => c.path.split("/").pop()).join(",")}`);
+
+  // 混んでいる（429）・5xx で断られた一切れは、送りかけを捨てずに同じ位置から（12月17日）。
+  const s20 = sessionCalls.length;
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 20; }));
+  busyAppendAt = appendN + 2;
+  const r20a = await page.evaluate(() => KN.dropbox.sync());
+  const r20b = await page.evaluate(() => KN.dropbox.sync());
+  const ses20 = sessionCalls.slice(s20);
+  t.check("混んでいる（429）と断られた一切れは、送りかけを捨てずに同じ位置から",
+    r20a === "failed" && r20b === "sent" && markIn(20) && ses20.filter((c) => c.kind === "start").length === 1
+      && ses20.filter((c) => c.kind === "append_v2" && c.offset === 8192).length === 2,
+    `${r20a} ${r20b} ${markIn(20)} ${ses20.map((c) => c.kind[0] + c.offset).join(",")}`);
+
+  // 空きが中身の10倍無い日は送りかけを持たない（記録の書き込みに場所を残す）。記憶だけで続ける。
+  await page.evaluate(() => { navigator.storage.estimate = async () => ({ quota: 1000, usage: 0 }); });
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 21; }));
+  loseAppendAt = appendN + 2;
+  const r21a = await page.evaluate(() => KN.dropbox.sync());
+  await page.waitForTimeout(300);
+  const kept21 = await partLeft();
+  const s21 = sessionCalls.length;
+  const r21b = await page.evaluate(() => KN.dropbox.sync());
+  const ses21 = sessionCalls.slice(s21);
+  await page.evaluate(() => { delete navigator.storage.estimate; });
+  t.check("空きが乏しい日は送りかけを持たず、記憶だけで続きから",
+    r21a === "failed" && kept21 === 0 && r21b === "sent" && markIn(21) && ses21.length > 0 && ses21[0].kind !== "start",
+    `${r21a} ${kept21} ${r21b} ${markIn(21)} ${ses21.map((c) => c.kind[0] + c.offset).join(",")}`);
 
   // 14. ほかの端末が役を取った（最新の版が変わった）→ 上書きせずに降りる
   files.set("/kurashi-latest.json", "{\"app\":\"kaimono-note\",\"other\":1}");
