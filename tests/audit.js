@@ -91,7 +91,8 @@ const { open, checker } = require("./lib");
   const before = await page.evaluate(() => JSON.stringify(KN.store.get()));
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForFunction(() => KN.app.activeScreen() === "settings");
-  await page.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
+  /* 点検は根っこの「困ったとき」（2026年12月17日。前は「この端末」）。 */
+  await page.locator(".set-layer:last-child .set-row", { hasText: "困ったとき" }).first().click();
   await page.locator(".set-layer:last-child .set-row", { hasText: "記録を点検する" }).first().click();
   await page.waitForSelector(".js-audit");
   const S1 = await page.evaluate(() => {

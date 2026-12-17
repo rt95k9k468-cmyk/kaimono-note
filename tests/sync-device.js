@@ -150,8 +150,8 @@ async function fakeRoom() {
   });
   await page.click(".js-settings");
   await page.waitForTimeout(600);
-  await page.evaluate(() => KN.settingsParts.go("syncing")); await page.waitForTimeout(600);
-  t.check("同期の一枚に「同期の部屋」の行", (await topText()).includes("同期の部屋"));
+  await page.evaluate(() => KN.settingsParts.go("links")); await page.waitForTimeout(600);
+  t.check("連携の一枚に「同期の部屋」の行（2026年12月17日。前は「同期」の一枚）", (await topText()).includes("同期の部屋"));
   await page.evaluate(() => KN.settingsParts.go("sync")); await page.waitForTimeout(600);
   const paper = await topText();
   t.check("つなぐ前の紙：URL・合言葉をコピー・つなぐ", /部屋のURL/.test(paper) && /合言葉をコピー/.test(paper) && /つなぐ/.test(paper), paper.slice(0, 200));
@@ -860,8 +860,11 @@ async function fakeRoom() {
   await rp.click(".js-settings");
   await rp.waitForTimeout(600);
   await rp.evaluate(() => KN.settingsParts.go("dropbox")); await rp.waitForTimeout(500);
+  /* 道は一つ（2026年12月17日）：写しの端末でも、同期の部屋は連携から。Dropbox の紙に畳んだ入口は置かない。 */
   const dp = await rp.evaluate(() => { const d = [...document.querySelectorAll("#screen-settings details.set-more")].find((e) => /同期の部屋/.test(e.textContent)); return d ? !d.open : null; });
-  t.check("写しの端末の Dropbox の紙に、畳んだ「同期の部屋」", dp === true, String(dp));
+  t.check("写しの端末の Dropbox の紙に「同期の部屋」は無い（連携から）", dp === null, String(dp));
+  await rp.evaluate(() => KN.settingsParts.go("links")); await rp.waitForTimeout(500);
+  t.check("写しの端末の連携に「同期の部屋」", await rp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row")].some((r) => /同期の部屋/.test(r.textContent))));
   await rp.evaluate(() => KN.settingsParts.go("sync")); await rp.waitForTimeout(500);
   const rpaper = await rp.evaluate(() => { const ls = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return ls.length ? ls[ls.length - 1].textContent : ""; });
   t.check("同期の部屋に「部屋から読む」「買うもの／やることを部屋へ書く」", /部屋から読む/.test(rpaper) && /買うものを部屋へ書く/.test(rpaper) && /やることを部屋へ書く/.test(rpaper)

@@ -219,7 +219,7 @@ window.__diff = function (a, b, p) {
   await page.waitForTimeout(300);
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(500);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });
   await page.waitForSelector(".sheet .js-ok, .dialog .js-ok, .js-ok", { timeout: 4000 });
@@ -262,7 +262,7 @@ window.__diff = function (a, b, p) {
   t.check("G. 記録そのものが枠を越える控え：size は枠を越える（今までどおり断る側）", G.bigSize > 2600000, String(G.bigSize));
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(400);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(G.noteText) });
   await page.waitForSelector(".js-ok", { timeout: 6000 });

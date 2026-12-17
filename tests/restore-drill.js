@@ -9,7 +9,7 @@
    3. IndexedDB が壊れる：開けない日も記録は書けて残り、直れば写しが追いつく／写しの中身が途中で切れていても
       元が勝ち、次の書き込みで写しが直る
    4. 空の端末で記録の枠を越える控え：断り → 日記を記録から外す → 復元 → 本文が一字も違わない → 最新を上書きせず
-      役が決まる前から「この端末から控えを送る」が出る（守2。「いま送る」は送らずに役を「ほか」にし14日黙る）
+      役が決まる前から「この端末から送る」が出る（守2。「いま送る」は送らずに役を「ほか」にし14日黙る）
    5. 部品から組み直す（案C）：記録もノートも取ったときと一字違わず同じ・丸ごとは最新と前日の二つ・古い形の控えは
       見出しも中身も変えない・同じ部品は一度だけ・部品だけの控えへ戻せて、読み直しても組み直せる
 
@@ -43,11 +43,11 @@ const truth = (page) => page.evaluate(() => {
     notes: KN.notes.list().map((x) => `${x.id}:${KN.notes.get(x.id).body}`).sort().join("|"),
   };
 });
-/* 設定 → バックアップ → Dropbox → 控えから戻す → 行を押す → 復元する。 */
+/* 設定 → バックアップ → Dropbox から戻す → 行を押す → 復元する（2026年12月17日。戻す道は全部バックアップの一枚）。 */
 async function restoreFromDropbox(page, rowText) {
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  for (const label of ["控え", "Dropbox へ自動で送る", "Dropbox の控えから戻す"]) {
+  for (const label of ["バックアップ", "Dropbox から戻す"]) {
     await page.locator(".set-layer:last-child .set-row", { hasText: label }).first().click();
     await page.waitForTimeout(450);
   }
@@ -287,7 +287,7 @@ async function restoreFromDropbox(page, rowText) {
     }
   };
   const pickLatest = async () => {
-    await openRows(["控え", "Dropbox へ自動で送る", "Dropbox の控えから戻す"]);
+    await openRows(["バックアップ", "Dropbox から戻す"]);
     await ep.locator(".set-layer:last-child button.row", { hasText: "（最新）" }).first().click({ timeout: 5000 });
   };
   let step4 = "断り";
@@ -303,7 +303,7 @@ async function restoreFromDropbox(page, rowText) {
     await ep.keyboard.press("Escape");
 
     step4 = "外す儀式";
-    await openRows(["この端末", "日記を記録から外す"]);
+    await openRows(["バックアップ", "この端末", "日記を記録から外す"]);
     await dlg("日記を記録から外しますか").locator(".js-ok").click({ timeout: 8000 });
     await toast4("準備できました");
     await ep.waitForTimeout(300);
@@ -329,18 +329,18 @@ async function restoreFromDropbox(page, rowText) {
 
     step4 = "送る役";
     /* 役が決まる前（自動で送る時より先）に開く。「いま送る」を押すと送らずに役が「ほか」になり、14日の点まで黙るので出さない。 */
-    await openRows(["控え", "Dropbox へ自動で送る"]);
+    await openRows(["Dropbox"]);
     const rows4 = await ep.locator(".set-layer:last-child .set-row").allTextContents();
-    t.check("4 戻した直後（役が決まる前）は「いま送る」でなく「この端末から控えを送る」", rows4.some((x) => x.includes("この端末から控えを送る"))
+    t.check("4 戻した直後（役が決まる前）は「いま送る」でなく「この端末から送る」", rows4.some((x) => x.includes("この端末から送る"))
       && !rows4.some((x) => x.includes("いま送る")), rows4.join(" / "));
     await ep.keyboard.press("Escape");
     await ep.keyboard.press("Escape");
     /* 自動で送る時（SOON）を待つ代わりに一度送らせる。Dropbox に最新があるので役は「ほか」になり、上書きしない（決まりは同じ）。 */
     const r4 = await ep.evaluate(() => KN.dropbox.sync());
     t.check("4 戻した空の端末は Dropbox の最新を上書きしない", r4 === "other" && !upE.some((x) => /^\/(kurashi-latest|daily\/)/.test(x)), `${r4} ${upE.join(",")}`);
-    await openRows(["控え", "Dropbox へ自動で送る"]);
+    await openRows(["Dropbox"]);
     const rows4b = await ep.locator(".set-layer:last-child .set-row").allTextContents();
-    t.check("4 役が「ほか」と決まったあとも「この端末から控えを送る」", rows4b.some((x) => x.includes("この端末から控えを送る")), rows4b.join(" / "));
+    t.check("4 役が「ほか」と決まったあとも「この端末から送る」", rows4b.some((x) => x.includes("この端末から送る")), rows4b.join(" / "));
   } catch (err) {
     t.check(`4 通しが「${step4}」で止まらない`, false, String((err && err.message) || err).slice(0, 300));
   }

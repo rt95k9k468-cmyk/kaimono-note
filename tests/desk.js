@@ -392,13 +392,13 @@ const { open, checker, pen, toShop } = require("./lib");
   const pair = () => page.evaluate(() => { const L = [...document.querySelectorAll("#screen-settings .set-layer")];
     return { n: L.length, inert: L[0].inert, tf: L[0].style.transform, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page, top: L[L.length - 1].querySelector(".js-nav-title").textContent }; });
   const p1 = await pair();
-  await page.locator("#screen-settings .set-row", { hasText: "この端末" }).first().click();
+  await page.locator("#screen-settings .set-row", { hasText: "バックアップ" }).first().click();
   await wait(600);
   const p2 = await pair();
   await page.locator("#screen-settings .set-row", { hasText: "表示・操作" }).first().click();
   await wait(600);
   t.check("設定：二面の根っこは伏せず、選んだ入口に印。別の入口は右を入れ替える",
-    p1.n === 2 && !p1.inert && !p1.tf && p1.on === "look" && p2.n === 2 && p2.on === "device" && p2.top === "この端末", JSON.stringify({ p1, p2 }));
+    p1.n === 2 && !p1.inert && !p1.tf && p1.on === "look" && p2.n === 2 && p2.on === "keep" && p2.top === "バックアップ", JSON.stringify({ p1, p2 }));
   t.check("設定の表示・操作に「一文字の近道」（指の細かい端末）", await page.locator("#screen-settings .set-layer:last-child .set-row", { hasText: "一文字の近道" }).count() === 1);
   await page.locator("#screen-settings .set-layer:last-child .set-back").click();
   await wait(600);
@@ -408,9 +408,9 @@ const { open, checker, pen, toShop } = require("./lib");
   await wait(500);
   t.check("設定：1280px より狭い desk も二面・まとめない", await page.evaluate(() => !document.querySelector("#screen-settings .is-duo") && document.querySelector("#screen-settings.is-two")));
   /* 読み直しのあと同じ奥へ（goTo）も、左の入口に印（前は次に store が動くまで無かった）。 */
-  const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "device", top: 0 }]);
+  const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "keep", top: 0 }, { id: "device", top: 0 }]);
     const L = document.querySelectorAll("#screen-settings .set-layer"); return { n: L.length, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page || null }; });
-  t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 2 && placed.on === "device", JSON.stringify(placed));
+  t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 3 && placed.on === "keep", JSON.stringify(placed));
   /* 二面の左の「もどる」は画面ごと（右の「もどる」が一枚めくる。左端から引いて右が一枚のときと同じ）。 */
   await page.locator("#screen-settings .set-layer:first-child .set-back").click();
   await wait(600);

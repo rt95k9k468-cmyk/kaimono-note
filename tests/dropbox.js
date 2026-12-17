@@ -136,9 +136,8 @@ const { open, checker } = require("./lib");
   // 1. つなぐ前は何も送らない・紙に三行
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
-  await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox へ自動で送る" }).first().click();
+  /* Dropbox の一枚は根っこの頭の一行から（2026年12月17日。前は 控え › Dropbox へ自動で送る）。 */
+  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox" }).first().click();
   await page.waitForTimeout(400);
   const rows = await page.locator(".set-layer:last-child .set-row").allTextContents();
   t.check("つなぐ前の紙に「Dropbox でゆるす」「出てきたコードを貼る」",
@@ -328,11 +327,10 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.store.addTodo({ title: "戻すと消えるやること" }));
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
+  /* 戻す道は全部バックアップの一枚（2026年12月17日。前は Dropbox の紙の「Dropbox の控えから戻す」）。 */
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox へ自動で送る" }).first().click();
-  await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox の控えから戻す" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox から戻す" }).first().click();
   await page.waitForTimeout(500);
   const sheetRows = await page.locator(".set-layer:last-child .row-title").allTextContents();
   t.check("紙に控えが並び、最新に（最新）", sheetRows.length === nList && /（最新）/.test(sheetRows[0]), sheetRows.slice(0, 2).join(" / "));
@@ -352,13 +350,11 @@ const { open, checker } = require("./lib");
   t.check("二台め：書き換えても控えは送らない", (await page.evaluate(() => KN.dropbox.sync())) === "other" && backupsSent() === n12);
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
-  await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox へ自動で送る" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox" }).first().click();
   await page.waitForTimeout(400);
   const rows13 = await page.locator(".set-layer:last-child .set-row").allTextContents();
-  t.check("二台めの紙は「いま送る」の代わりに「この端末から控えを送る」",
-    rows13.some((r) => r.includes("この端末から控えを送る")) && !rows13.some((r) => r.includes("いま送る")), rows13.join(" / "));
+  t.check("二台めの紙は「いま送る」の代わりに「この端末から送る」",
+    rows13.some((r) => r.includes("この端末から送る")) && !rows13.some((r) => r.includes("いま送る")), rows13.join(" / "));
 
   // 13. 役を取る：最新を上書きし、覚えた版で送り続ける
   const latestBefore = files.get("/kurashi-latest.json");
@@ -502,22 +498,24 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
   /* 降りたことは黙って残らない：設定の頭に一行。押すと Dropbox の紙（取り戻す口）。 */
-  const alertRow = () => page.locator(".set-layer:last-child .set-row.is-alert-row", { hasText: "この端末から控えを送っていません" });
-  t.check("降りた端末は、設定の頭に「この端末から控えを送っていません」が出る",
+  const alertRow = () => page.locator(".set-layer:last-child .set-row.is-alert-row", { hasText: "この端末からバックアップを送っていません" });
+  t.check("降りた端末は、設定の頭に「この端末からバックアップを送っていません」が出る",
     (await page.evaluate(() => KN.dropbox.status().stepped)) === true && (await alertRow().count()) === 1);
   await alertRow().first().click();
   await page.waitForTimeout(400);
   t.check("その知らせを押すと Dropbox の紙が開く（取り戻す口がある）",
-    (await page.locator(".set-layer:last-child .set-row", { hasText: "この端末から控えを送る" }).count()) === 1);
+    (await page.locator(".set-layer:last-child .set-row", { hasText: "この端末から送る" }).count()) === 1);
   await page.evaluate(() => KN.settingsParts.back());
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox・戻す" }).first().click();
-  await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox へ自動で送る" }).first().click();
+  /* 知らせを経ずに、根っこの頭の Dropbox からも同じ一枚（道は一本：根っこ → Dropbox）。 */
+  const dbRow = page.locator(".set-layer:last-child .set-row.is-entry", { hasText: "Dropbox" }).first();
+  t.check("降りた端末の頭の Dropbox の値は「ほかの端末から」", (await dbRow.locator(".set-val").innerText()).trim() === "ほかの端末から",
+    await dbRow.innerText());
+  await dbRow.click();
   await page.waitForTimeout(400);
   const rows14 = await page.locator(".set-layer:last-child .set-row").allTextContents();
-  t.check("送っていた端末が降りたら「いま送る」でなく「この端末から控えを送る」",
-    rows14.some((r) => r.includes("この端末から控えを送る")) && !rows14.some((r) => r.includes("いま送る")), rows14.join(" / "));
+  t.check("送っていた端末が降りたら「いま送る」でなく「この端末から送る」",
+    rows14.some((r) => r.includes("この端末から送る")) && !rows14.some((r) => r.includes("いま送る")), rows14.join(" / "));
 
   // 15. 戻すとき：控えに URL の欄が無ければ、今の端末の値を残す（空で上書きしない）
   const urlKept = await page.evaluate(async () => {

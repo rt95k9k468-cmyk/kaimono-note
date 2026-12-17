@@ -82,6 +82,8 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("1 印も立たず訊かない", (await page.evaluate(() => KN.backup.lost())) === null);
   t.check("1 開いた記録に restored", ((await lastOpen()) || {}).did === "restored");
   await settingsRoot();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();   // この端末はバックアップの先
+  await page.waitForTimeout(400);
   await page.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
   await page.waitForTimeout(400);
   const dataText = await page.locator(".set-layer:last-child").innerText();
@@ -256,6 +258,8 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
     await p9.evaluate(() => KN.app.showScreen("settings"));
     await p9.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
     await p9.waitForTimeout(250);
+    await p9.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
+    await p9.waitForTimeout(400);
     await p9.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
     await p9.waitForTimeout(400);
     const rows = await p9.locator(".set-layer:last-child .set-row").allTextContents();

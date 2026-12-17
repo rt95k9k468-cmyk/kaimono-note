@@ -139,7 +139,7 @@ const { open, checker, toShop } = require("./lib");
   t.check("ノートの歯車：入口だけの根っこ（notes の入口がある・ノートの行は先の一枚）", await page.evaluate(() => {
     const titles = [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row.has-lead .set-title")].map((x) => x.firstChild.textContent.trim());
     const t = document.getElementById("screen-settings").innerText;
-    return titles.length === 14 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
+    return titles.length === 11 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
   }));
   await page.evaluate(() => KN.app.backScreen());
   await settled("notes");
@@ -377,7 +377,7 @@ const { open, checker, toShop } = require("./lib");
   /* ---- 書き出しに noteBook が入る（「バックアップを保存」そのもの） ---- */
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.evaluate(() => KN.settingsParts.go("keep"));   // 根っこの「控え」の一枚（意7b）
+  await page.evaluate(() => KN.settingsParts.go("keep"));   // 根っこの「バックアップ」の一枚
   await page.waitForTimeout(500);
   const [dl] = await Promise.all([
     page.waitForEvent("download", { timeout: 5000 }),

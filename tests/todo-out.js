@@ -67,6 +67,8 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     await page.evaluate(() => KN.app.showScreen("settings"));
     await page.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
     await page.waitForTimeout(250);
+    await tapRow("バックアップ");   // 「この端末」はバックアップの一枚の先（2026年12月17日）
+    await page.waitForTimeout(400);
     await tapRow("この端末");
     await page.waitForTimeout(400);
   };
@@ -197,6 +199,8 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     await page.evaluate(() => KN.store.saveNow());
     t.check("読めない日も印は持ち越す", (await marks()).split(",").length >= 43 && !(await liveIds()).includes("p1"));
     t.check("設定の頭に一行", (await rootTexts()).some((x) => x.includes("過去のやることを読めません")));
+    await tapRow("バックアップ");
+    await page.waitForTimeout(400);
     await tapRow("この端末");
     await page.waitForTimeout(400);
     t.check("読めない日は外す・戻すを出さない", !(await rowTexts()).some((x) => x.includes("過去のやることを記録")));
@@ -230,6 +234,8 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
   await reopen();
   await openBackup();
   t.check("読めた日は頭の一行が消える", !(await rootTexts()).some((x) => x.includes("過去のやること")));
+  await tapRow("バックアップ");
+  await page.waitForTimeout(400);
   await tapRow("この端末");
   await page.waitForTimeout(400);
   await tapRow("過去のやることを記録に戻す");

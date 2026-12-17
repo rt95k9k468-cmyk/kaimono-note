@@ -815,15 +815,16 @@
   }
 
   /* 頭の Dropbox の一行の値：最後に届いた日。知らせの色は、端末の外のバックアップが古い・送れない（歯車の点）ときだけ
-     ——手の書き出しも外のバックアップに数える（backup.js の offDeviceStale）。写しの端末の困りごとは頭の別の知らせ。 */
+     ——手の書き出しも外のバックアップに数える（backup.js の offDeviceStale）。写しの端末の困りごとは頭の別の知らせ。
+     値は7字まで（二面の左の列で 130px。「未接続」は iPhone の設定と同じ言い方。何日かは Dropbox の一枚に）。 */
   function dropboxNow() {
     const B = KN.backup;
     const stale = B.offDeviceStale && B.offDeviceStale();
     const alert = !!stale;
     if (KN.replica && KN.replica.on()) return { value: "iPhone の写し", alert: false };
     const s = KN.dropbox.status();
-    if (!s.connected) return { value: s.needsAuth ? "つなぎ直しが要ります" : "つないでいません", alert };
-    if (stale && stale.stuck) return { value: `${stale.days}日送れていません`, alert: true };
+    if (!s.connected) return { value: s.needsAuth ? "切れています" : "未接続", alert };
+    if (stale && stale.stuck) return { value: "送れていません", alert: true };
     if (!s.sender) return { value: "ほかの端末から", alert };
     if (!s.lastAt) return { value: "まだ", alert };
     const d = -KN.util.daysUntil(KN.util.dayKey(s.lastAt));

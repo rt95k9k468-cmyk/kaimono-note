@@ -8,7 +8,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/settings-map.js */
 const { open, checker } = require("./lib");
 
-const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック", "archive", "notes", "daily", "shopping", "social", "health", "控え", "同期", "出し入れ", "この端末", "連携・ヘルプ"];
+const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・ロック", "archive", "notes", "daily", "social", "health", "連携", "困ったとき"];
 
 (async () => {
   const t = checker("settings-map");
@@ -50,7 +50,7 @@ const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック
   /* ---- 根っこ ---- */
   for (const from of ["todo", "archive", "notes", "list", "prices", "diet"]) {
     await openSettings(from);
-    t.check(`${from} の歯車：入口は十四で同じ並び`, (await entries()) === ENTRIES.join(), await entries());
+    t.check(`${from} の歯車：入口は十一で同じ並び`, (await entries()) === ENTRIES.join(), await entries());
   }
 
   /* ---- 既定でない値を置いて、読み直してから見る ---- */
@@ -89,8 +89,9 @@ const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック
     JSON.stringify(k));
   t.check("tasks：見直す間隔は 1週・2週・3か月（その場で選ぶ行）", k["これから"] === "1週" && k["待つ"] === "2週" && k["いつか"] === "3か月", JSON.stringify(k));
   await back();
-  await go("shopping");
-  t.check("shopping：「そろそろ切れそう」は入", (await rows())["「そろそろ切れそう」を出す"] === "on");
+  /* 買うものは daily の一枚の下（2026年12月17日。前は席の「shopping」）。 */
+  await go("tasks");
+  t.check("daily の買うもの：「そろそろ切れそう」は入", (await rows())["「そろそろ切れそう」を出す"] === "on");
   await back();
   await go("health");
   const h = await rows();
@@ -125,10 +126,10 @@ const ENTRIES = ["端末の外の控え", "表示・操作", "通知・ロック
     layers: document.querySelectorAll("#screen-settings .set-layer").length,
     entries: document.querySelectorAll("#screen-settings .set-layer .set-row.has-lead").length,
   }));
-  t.check("繰り返しても、開けば根っこ一枚・入口は十四のまま", after.layers === 1 && after.entries === 14, JSON.stringify(after));
+  t.check("繰り返しても、開けば根っこ一枚・入口は十一のまま", after.layers === 1 && after.entries === 11, JSON.stringify(after));
 
-  /* X4：連携・ヘルプにショートカットの作り方（Apple の端末だけ・畳んで三つ・中継所のURLは出さない）。 */
-  await page.evaluate(() => { KN.ics.apple = () => true; KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "help" }]); });
+  /* X4：連携にショートカットの作り方（Apple の端末だけ・畳んで三つ・中継所のURLは出さない）。 */
+  await page.evaluate(() => { KN.ics.apple = () => true; KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "links" }]); });
   await page.waitForTimeout(500);
   const rec = await page.evaluate(() => {
     const L = [...document.querySelectorAll("#screen-settings .set-layer")].pop();

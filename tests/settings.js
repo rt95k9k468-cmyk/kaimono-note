@@ -53,10 +53,10 @@ const { open, checker } = require("./lib");
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
     (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 11);
-  /* 意7a：入口の背は 60px に揃う。Dropbox は値で言う（つないでいない端末は「つないでいません」）。 */
+  /* 意7a：入口の背は 60px に揃う。Dropbox は値で言う（つないでいない端末は「未接続」）。 */
   const hs = await page.$$eval(`${top} .set-row.is-entry`, (rs) => rs.map((r) => Math.round(r.getBoundingClientRect().height)));
   t.check("入口の背は 60px に揃う", hs.length === 11 && hs.every((h) => h === 60), hs.join());
-  t.check("Dropbox の一行：つないでいません", (await rowOf("Dropbox").locator(".set-val").innerText()).trim() === "つないでいません");
+  t.check("Dropbox の一行：未接続", (await rowOf("Dropbox").locator(".set-val").innerText()).trim() === "未接続");
   await into("daily");
 
   /* 一日の道は 上・下・出さない（2026年10月19日。前は「一日の道を出す」のスイッチ）。
