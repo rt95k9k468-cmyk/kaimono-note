@@ -3,6 +3,7 @@
    本物の Dropbox には繋がない。api.dropboxapi.com / content.dropboxapi.com を
    page.route で受けて、Dropbox のふりをする。 */
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -34,6 +35,18 @@ const { open, checker } = require("./lib");
     for (let i = 0; i < buf.length; i += 4194304) parts.push(crypto.createHash("sha256").update(buf.subarray(i, i + 4194304)).digest());
     return crypto.createHash("sha256").update(Buffer.concat(parts)).digest("hex");
   };
+  /* 保1 ⑤：最新・日付の控えは gzip で届く。files は解いた字（今までの照らしのまま）、raws は届いたバイト列そのもの
+     （大きさ・content_hash・読み出しはこちら）。台本が files に直に置いた字は、そのままのバイト列として扱う。 */
+  const unz = (buf) => {   // 分けて送る一切れ（gzip の途中）は解けないので、字のまま
+    if (buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b) { try { return zlib.gunzipSync(buf).toString("utf8"); } catch (_) { /* 途中 */ } }
+    return buf.toString("utf8");
+  };
+  const raws = new Map();
+  const put = (p, buf) => { const text = unz(buf); raws.set(p, { buf, text }); files.set(p, text); };
+  const rawOf = (p) => {
+    const v = files.get(p), r = raws.get(p);
+    return r && r.text === v ? r.buf : Buffer.isBuffer(v) ? v : Buffer.from(v, "utf8");
+  };
 
   const cors = {
     "Access-Control-Allow-Origin": "*",
@@ -57,7 +70,7 @@ const { open, checker } = require("./lib");
       if (f.grant_type === "authorization_code") out.refresh_token = "ref-1";
       return json(route, 200, out);
     }
-    calls.push({ path: u.pathname, auth: h.authorization, arg: h["dropbox-api-arg"] ? JSON.parse(h["dropbox-api-arg"]) : null, body: req.postData() });
+    calls.push({ path: u.pathname, auth: h.authorization, arg: h["dropbox-api-arg"] ? JSON.parse(h["dropbox-api-arg"]) : null, body: unz(req.postDataBuffer() || Buffer.alloc(0)) });
     if (u.pathname === "/2/files/upload") {
       if (expireNext) { expireNext = false; return json(route, 401, { error_summary: "expired_access_token/" }); }
       if (dropNext) { dropNext = false; return route.abort("failed"); }
@@ -67,7 +80,7 @@ const { open, checker } = require("./lib");
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) {
         return json(route, 409, { error_summary: "path/conflict/file/.." });
       }
-      files.set(arg.path, req.postData());
+      put(arg.path, req.postDataBuffer() || Buffer.alloc(0));
       if (loseNext) { loseNext = false; bump(arg.path); return route.abort("failed"); }
       return json(route, 200, { name: arg.path.split("/").pop(), rev: bump(arg.path) });
     }
@@ -103,35 +116,37 @@ const { open, checker } = require("./lib");
       if (c.mode === "add" && files.has(c.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
       if (c.mode && c.mode[".tag"] === "update" && revs.get(c.path) !== c.mode.update) return json(route, 409, { error_summary: "path/conflict/file/.." });
       sessions.delete(arg.cursor.session_id);
-      files.set(c.path, Buffer.concat([s, buf]).toString("utf8"));
+      put(c.path, Buffer.concat([s, buf]));
       return json(route, 200, { name: c.path.split("/").pop(), rev: bump(c.path) });
     }
     if (u.pathname === "/2/files/copy_v2") {
       const { from_path: from, to_path: to } = JSON.parse(req.postData());
       if (files.has(to)) return json(route, 409, { error_summary: "to/conflict/file/.." });
       if (!files.has(from)) return json(route, 409, { error_summary: "from_lookup/not_found/.." });
+      if (raws.has(from)) raws.set(to, raws.get(from));
       files.set(to, files.get(from));
       return json(route, 200, { metadata: { ".tag": "file", name: to.split("/").pop(), rev: bump(to) } });
     }
     if (u.pathname === "/2/files/list_folder") {
       const entries = [...files.keys()].filter((p) => p.startsWith("/daily/"))
-        .map((p) => ({ ".tag": "file", name: p.slice(7), server_modified: "2026-10-05T03:00:00Z", size: files.get(p).length }));
+        .map((p) => ({ ".tag": "file", name: p.slice(7), server_modified: "2026-10-05T03:00:00Z", size: rawOf(p).length }));
       return json(route, 200, { entries, has_more: false, cursor: "c" });
     }
     if (u.pathname === "/2/files/get_metadata") {
       const { path } = JSON.parse(req.postData());
       if (metaFailNext) { metaFailNext = false; return json(route, 500, { error_summary: "internal_error/" }); }
       if (!files.has(path)) return json(route, 409, { error_summary: "path/not_found/.." });
-      return json(route, 200, { ".tag": "file", name: path.slice(1), rev: revs.get(path), server_modified: "2026-10-06T03:00:00Z", size: files.get(path).length, content_hash: dbxHash(Buffer.from(files.get(path), "utf8")) });
+      return json(route, 200, { ".tag": "file", name: path.slice(1), rev: revs.get(path), server_modified: "2026-10-06T03:00:00Z", size: rawOf(path).length, content_hash: dbxHash(rawOf(path)) });
     }
     if (u.pathname === "/2/files/download") {
       const arg = JSON.parse(h["dropbox-api-arg"]);
       if (!files.has(arg.path)) return json(route, 409, { error_summary: "path/not_found/.." });
-      return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "application/octet-stream" }, body: files.get(arg.path) });
+      return route.fulfill({ status: 200, headers: { ...cors, "Content-Type": "application/octet-stream" }, body: rawOf(arg.path) });
     }
     if (u.pathname === "/2/files/delete_v2") {
       const { path } = JSON.parse(req.postData());
       files.delete(path);
+      raws.delete(path);
       return json(route, 200, {});
     }
     if (u.pathname === "/2/auth/token/revoke") return json(route, 200, {});
@@ -190,6 +205,13 @@ const { open, checker } = require("./lib");
   }, files.get("/kurashi-latest.json"));
   t.check("Dropbox へ送る中身は字下げなし・読み直せば書き出しと同じ。手の書き出しは字下げ付きのまま",
     !/\n/.test(files.get("/kurashi-latest.json")) && tight.same && tight.hand, JSON.stringify(tight));
+  /* 保1 ⑤：最新も日付の控えも gzip で届く（名前は .json のまま）。届いた大きさと元の字の大きさを覚える。 */
+  const rawL = rawOf("/kurashi-latest.json"), rawD = rawOf(uploads()[1].arg.path);
+  const plainN = Buffer.byteLength(files.get("/kurashi-latest.json"));
+  const sentSt = await page.evaluate(() => KN.dropbox.status().sent);
+  t.check("最新も日付の控えも gzip で届き、字より小さい。届いた大きさと元の大きさを覚える",
+    rawL[0] === 0x1f && rawL[1] === 0x8b && rawD[0] === 0x1f && rawD[1] === 0x8b && rawL.length < plainN
+      && sentSt.bytes === rawL.length && sentSt.raw === plainN, `${rawL.length}/${plainN} ${JSON.stringify(sentSt)}`);
   const leak = await page.evaluate(() => {
     const live = localStorage.getItem("kaimono-note-v2") || "";
     return live.includes("ref-1") || KN.store.exportJSON().includes("ref-1");
@@ -205,7 +227,7 @@ const { open, checker } = require("./lib");
   const seenText = await page.evaluate(() => ({ text: KN.errlog.text(), n: KN.errlog.unseen().length }));
   const sentLine = seenText.text.split("\n").find((l) => l.startsWith("Dropbox | 届いた ")) || "";
   t.check("届いた時刻と大きさは困ったときの記録の頭に一行（件数は増えない）",
-    /届いた \d{4}-\d{2}-\d{2} \d{2}:\d{2} \d+(\.\d)?(MB|KB)/.test(sentLine) && seenText.n === 0, `${sentLine} ${seenText.n}`);
+    /届いた \d{4}-\d{2}-\d{2} \d{2}:\d{2} \d+(\.\d)?(MB|KB)（元 \d+(\.\d)?(MB|KB)）/.test(sentLine) && seenText.n === 0, `${sentLine} ${seenText.n}`);
 
   // 4. 変わっていなければ送らない
   const r2 = await page.evaluate(() => KN.dropbox.sync());
@@ -219,6 +241,14 @@ const { open, checker } = require("./lib");
   t.check("最新は覚えた版で上書き（update）", uploads()[2].arg.mode[".tag"] === "update" && uploads()[2].arg.mode.update === "r1",
     JSON.stringify(uploads()[2].arg.mode));
   t.check("日付の控えはその日はじめての中身のまま", files.get(uploads()[1].arg.path) === dayBody);
+  // 縮められない端末（CompressionStream が無い）は、今までどおり字のまま送る（保1 ⑤。読む側はどちらも読める）
+  await page.evaluate(() => { window.__cs = window.CompressionStream; delete window.CompressionStream; });
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestMark = 22; }));
+  const rPlain = await page.evaluate(() => KN.dropbox.sync());
+  const rawP = rawOf("/kurashi-latest.json");
+  await page.evaluate(() => { window.CompressionStream = window.__cs; });
+  t.check("縮められない端末は字のまま送る", rPlain === "sent" && rawP[0] === 0x7b && files.get("/kurashi-latest.json").includes('"dropboxTestMark":22'),
+    `${rPlain} ${rawP.subarray(0, 2).toString("hex")}`);
 
   // 6. 日が変わる：日付の控えを足し、新しい30個と月の背骨（各月で最初の一つを12か月）と年の背骨（各年で最初の一つ）を残す（ほかの名前は消さない）
   for (let i = 0; i < 34; i++) {
@@ -463,7 +493,7 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => localStorage.removeItem("kaimono-note-errors"));
   const s0 = sessionCalls.length, hung14 = hung;
   await seen("hidden");
-  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestBig = "あい".repeat(5000); s.settings.dropboxTestMark = 14; }));
+  await page.evaluate(() => KN.store.update((s) => { s.settings.dropboxTestBig = Array.from({ length: 12000 }, () => String.fromCharCode(0x4e00 + Math.floor(Math.random() * 4000))).join(""); s.settings.dropboxTestMark = 14; }));
   const r14a = await page.evaluate(() => KN.dropbox.sync());
   const hidden14 = sessionCalls.length - s0;
   hideAtAppend = appendN + 2;
@@ -477,7 +507,7 @@ const { open, checker } = require("./lib");
   while (!markIn(14) && Date.now() - back14 < 10000) await page.waitForTimeout(200);
   const ses14 = sessionCalls.slice(s0);
   let parsed14 = false;
-  try { parsed14 = JSON.parse(latestNow()).settings.dropboxTestBig.length === 10000; } catch (err) { parsed14 = false; }
+  try { parsed14 = JSON.parse(latestNow()).settings.dropboxTestBig.length === 12000; } catch (err) { parsed14 = false; }
   const why14 = await page.evaluate(() => KN.errlog.list().filter((r) => r.kind === "dropbox").length);
   t.check("大きい最新：隠れているあいだは一切れも始めず、途中で隠れたらその一切れで止まり、前に出たら続きから",
     r14a === "paused" && hidden14 === 0 && stopped14 && markIn(14) && parsed14 && hung === hung14
