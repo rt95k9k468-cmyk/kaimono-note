@@ -18,7 +18,7 @@
    覚えた分類・絵の言い換え・問いの元も同じ依頼（鍵ごと。前のままの鍵だけ当てる。多い直しは分ける）
    店・分類も同じ依頼（からだと同じ形。値段の残る店は iPhone で消さない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/desk-inbox.js */
-const { open, checker, URL, pen, toShop } = require("./lib");
+const { open, checker, URL, pen, toShop, unzText } = require("./lib");
 
 (async () => {
   const t = checker("desk-inbox");
@@ -41,7 +41,7 @@ const { open, checker, URL, pen, toShop } = require("./lib");
       server_modified: "2026-10-31T09:00:00Z", size: sizes.get(p) || files.get(p).length });
     if (path === "/2/files/upload") {
       if (arg.mode === "add" && files.has(where)) return json(409, { error_summary: "path/conflict/file/.." });
-      files.set(where, req.postDataBuffer().toString("utf8"));
+      files.set(where, unzText(req.postDataBuffer()));
       puts.push(where);
       if (where === "/kurashi-latest.json") revN++;
       return json(200, { rev: `r${revN}`, name: where });

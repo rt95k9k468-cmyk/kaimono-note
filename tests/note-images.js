@@ -14,7 +14,7 @@
    画像は台本の中で canvas から作る。本物の Dropbox には繋がない（page.route）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/note-images.js */
-const { open, checker } = require("./lib");
+const { open, checker, unzText } = require("./lib");
 
 const IMG_DB = "kaimono-note-images";
 
@@ -517,11 +517,12 @@ const IMG_DB = "kaimono-note-images";
   const r11 = await page.evaluate(() => KN.dropbox.finish("code"));
   const ups = () => calls.filter((c) => c.path === "/2/files/upload");
   const imgUps = () => ups().filter((c) => c.arg.path.startsWith("/images/"));
-  const latest = JSON.parse(files.get("/kurashi-latest.json") || "{}");
+  const latestText = unzText(files.get("/kurashi-latest.json")) || "{}";   // 控えは gzip で届く（保1 ⑤）
+  const latest = JSON.parse(latestText);
   const notesIn = (latest.noteBook && latest.noteBook.notes) || [];
   t.check("Dropbox：JSON はノートの本文に参照の文字だけ（画像の中身は入らない）",
-    r11 === "sent" && notesIn.some((n) => n.body.includes(`![](img:${A})`)) && files.get("/kurashi-latest.json").length < 60000,
-    `${r11} ${files.get("/kurashi-latest.json") && files.get("/kurashi-latest.json").length}`);
+    r11 === "sent" && notesIn.some((n) => n.body.includes(`![](img:${A})`)) && latestText.length < 60000,
+    `${r11} ${latestText.length}`);
   const sent = await page.evaluate(() => KN.noteImg.unsent());
   const localA = await page.evaluate((i) => KN.noteImg.get(i).then((r) => r.bytes.byteLength), A);
   t.check("画像は images/<id>.jpg に add で一枚ずつ・中身はそのまま",
