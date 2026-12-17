@@ -7,7 +7,7 @@
    2倍以上ずれる。10月27日）。落とすのはエラーが出たときだけ。試験のブラウザ（Chromium）の
    数字で、iPhone の Safari とは違う。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/heavy-pace.js（約2分）
-   **SWEEP=1 を付けると、押せるもの全部を一巡り**（約12分。2026年11月10日）：五つの席・価格・設定で、見えている押せるものを
+   **SWEEP=1 を付けると、押せるもの全部を一巡り**（約14分。2026年11月10日）：五つの席・買うもの・価格・設定で、見えている押せるものを
    種類ごとに一つずつ本物の指で押し、開いた紙の中も一巡りして、押して絵まで（Event Timing）と、その一手で紙（`.tl-sheet`）を
    組んだ回数を出す。MINMS=100 より遅い手と、二度以上組んだ手だけを並べる（二度組みは docs/traps.md の「store を書いたあとに」）。
    消す・書き出す・つなぐ類は押さない。SCREENS=todo,diet で席を絞る。 */
@@ -74,7 +74,7 @@ function targets(scopeSel) {
 
 async function sweep(c) {
   const MINMS = Number(process.env.MINMS) || 100;
-  const SCREENS = (process.env.SCREENS || "todo,list,archive,diet,notes,prices,settings").split(",");
+  const SCREENS = (process.env.SCREENS || "todo,list,archive,diet,notes,social,prices,settings").split(",");
   const SKIP = /消す|削除|書き出|取り込|共有|Dropbox|バックアップ|復元|控え|リセット|カレンダーに入れる|ファイル|写真|画像|PDF|通知|鍵|ロック|合言葉|中継|同期|つなぐ|読み直/;
   const { browser, ctx, page, errors } = await open({ touch: true, timezoneId: dayZone() });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -86,10 +86,12 @@ async function sweep(c) {
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
     window.__ev = []; window.__built = [];
+    /* 新しく組んだ紙だけ数える。social の奥へ一歩は前の紙を写し（.sc-ghost）として器に付け直すので、それは数えない。 */
+    const seen = new WeakSet(document.querySelectorAll(".tl-sheet"));
     new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__ev.push({ n: e.name, d: e.duration, s: e.startTime })))
       .observe({ type: "event", durationThreshold: 16 });
     new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
-      if (n.nodeType === 1 && n.classList.contains("tl-sheet")) window.__built.push(1);
+      if (n.nodeType === 1 && n.classList.contains("tl-sheet") && !seen.has(n)) { seen.add(n); window.__built.push(1); }
     }))).observe(document.getElementById("panes"), { childList: true, subtree: true });
   });
   const hands = [];
@@ -151,7 +153,7 @@ async function sweep(c) {
   slow.slice(0, 40).forEach((h) => console.log(`    ${String(Math.round(h.d)).padStart(4)}ms ${h.n}  ${h.where}｜${h.key.slice(0, 60)}「${h.name}」`));
   console.log(`  一手で紙を二度以上組んだ手：${twice.length}`);
   twice.forEach((h) => console.log(`    ${h.built}回  ${h.where}｜${h.key.slice(0, 60)}「${h.name}」`));
-  c.check("押せるものが集まった", hands.length > 30, String(hands.length));
+  c.check("押せるものが集まった", hands.length > (process.env.SCREENS ? 5 : 30), String(hands.length));
   c.check("エラーなし", errors.length === 0, [...new Set(errors)].slice(0, 8).join("\n"));
   await browser.close();
   c.done();

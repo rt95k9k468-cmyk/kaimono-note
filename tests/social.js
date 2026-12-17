@@ -2645,6 +2645,23 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   });
   t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", Math.max(...Object.values(perf)) < 1500, JSON.stringify(perf));
 
+  /* daily の組み直しで提案を引くのは、記録が動いたときに一度だけ（見分けの sig と札で二度引かない・動かなければ引かない。
+     js/social-daily.js の覚え。人400で一度 0.1〜2秒）。 */
+  const pulls = await page.evaluate(async () => {
+    const R = KN.socialRules, real = R.suggestionsOf, frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    let n = 0;
+    R.suggestionsOf = (...a) => { n++; return real(...a); };
+    try {
+      KN.app.showScreen("todo"); await frame();
+      const out = [];
+      n = 0; KN.screens.todo.render(); await frame(); out.push(n);
+      n = 0; KN.store.social.add("gifts", { direction: "given", personIds: [], item: "数える品", occasion: "お土産", date: KN.util.todayKey() }); await frame(); out.push(n);
+      n = 0; KN.screens.todo.render(); await frame(); out.push(n);
+      return out.join();
+    } finally { R.suggestionsOf = real; KN.app.showScreen("social"); }
+  });
+  t.check("daily の組み直しで提案を引くのは記録が動いたときに一度だけ", pulls === "0,1,0", pulls);
+
   /* ---------- 行を払う（右＝済・左＝あとで。設定 swipeAct でオフ。縦・左端・短い払いは何もしない） ---------- */
   await page.evaluate(() => {
     const L = KN.store.social, d = (n) => KN.social.addDays(KN.util.todayKey(), n);

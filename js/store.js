@@ -5742,6 +5742,8 @@
        言えます（黙って動かないのが、いちばん困るので）。 */
     loadError: () => loadError,
     replaced: () => replacedN,
+    /* 記録が動くたびに増える数（読むだけ）。同じなら記録も同じ——外の計算の覚え（js/social-daily.js の今日の札）の鍵に。 */
+    version: () => version,
     // 写しの端末か（docs/desk.md「段15」。js/replica.js）。
     replica: () => !!replica, showReplica, REPLICA_KEY,
     // 書いた回数と、読んだときの様子。日記の写し（js/diary-idb.js）が使います。

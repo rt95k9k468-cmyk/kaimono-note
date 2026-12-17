@@ -165,12 +165,16 @@
     return { g, byId, self, spouse, kids };
   }
 
-  /** 見る人から相手までの近い道（{ kind, id } の列。4歩まで）。 */
-  function pathOf(G, from, to) {
-    if (from === to || !G.byId.has(from) || !G.byId.has(to)) return null;
-    const prev = new Map([[from, null]]), depth = new Map([[from, 0]]), q = [from];
-    while (q.length && !prev.has(to)) {
-      const id = q.shift();
+  /** 見る人から広げた道（prev：届いた人 → 一歩前）。相手が見つかるまで広げ、止めた所は図 G に覚えて次の相手で続きから——
+      提案は札×人×年ごとに続柄を引くので（人400で daily の組み直し 0.5秒）。広げる順は止めても同じなので、道も毎回広げ直したときと同じ。
+      G は組んだあと書き換えない（読むだけ）。 */
+  function reach(G, from, to) {
+    const memo = G.reach || (G.reach = new Map());
+    let r = memo.get(from);
+    if (!r) memo.set(from, (r = { prev: new Map([[from, null]]), depth: new Map([[from, 0]]), q: [from], i: 0 }));
+    const { prev, depth, q } = r;
+    while (r.i < q.length && !prev.has(to)) {
+      const id = q[r.i++];
       if (depth.get(id) >= 4) continue;
       for (const e of G.g.get(id)) {
         if (prev.has(e.to)) continue;
@@ -179,6 +183,12 @@
         q.push(e.to);
       }
     }
+    return prev;
+  }
+  /** 見る人から相手までの近い道（{ kind, id } の列。4歩まで）。 */
+  function pathOf(G, from, to) {
+    if (from === to || !G.byId.has(from) || !G.byId.has(to)) return null;
+    const prev = reach(G, from, to);
     if (!prev.has(to)) return null;
     const steps = [];
     for (let c = to; prev.get(c); c = prev.get(c).from) steps.unshift({ kind: prev.get(c).kind, id: c, from: prev.get(c).from });

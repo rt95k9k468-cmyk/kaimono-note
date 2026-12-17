@@ -110,6 +110,13 @@
 
   const live = (a) => (Array.isArray(a) ? a : []).filter((x) => x && !x.deletedAt);
   const hasRole = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
+  const NONE = Object.freeze([]);
+  /** 鍵ごとの束（元の順のまま）。束は読むだけ（引いた側で書き換えない）。 */
+  function groupBy(list, keyOf) {
+    const m = new Map();
+    for (const x of list) { const k = keyOf(x), a = m.get(k); if (a) a.push(x); else m.set(k, [x]); }
+    return m;
+  }
 
   /** ctx = { people, households, gifts, events, interactions, suggestions, customs, settings }（どれも store の一覧）。 */
   function prep(ctx) {
@@ -119,10 +126,12 @@
     const G = V().graph(all);
     const H = live(c.households);
     const settings = c.settings || {};
+    const gifts = live(c.gifts);
     return {
       all, P, G, H, settings,
       region: settings.region || "九州",
-      gifts: live(c.gifts), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
+      /* byOcc：行事ごとの贈答（gifts の順のまま）。前回・済の引きは札×相手ごとに通るので、全部をなめ直さない（人400・贈答1500で daily の組み直し 140ms）。 */
+      gifts, byOcc: groupBy(gifts, (g) => g.occasion), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
       sugg: Array.isArray(c.suggestions) ? c.suggestions.filter(Boolean) : [],
       customs: live(c.customs).filter((x) => typeof x.key === "string" && !x.key.startsWith(V().RATE_PREFIX)),
       house: new Map(H.map((h) => [h.id, h])),
@@ -130,7 +139,8 @@
     };
   }
   const nameOf = (x) => (x ? x.displayName || x.name || "" : "");
-  const membersOf = (X, hid) => X.P.filter((p) => p.householdId === hid);
+  /** 家の人（X.P の順）。家ごとの束は一度だけ組む（札×家ごとに通るので）。 */
+  const membersOf = (X, hid) => (X.mem || (X.mem = groupBy(X.P, (p) => p.householdId))).get(hid) || NONE;
   const houseOfPerson = (X, p) => (p && p.householdId && X.house.get(p.householdId)) || null;
 
   /** 自分から見た続き（"parent"・"spouse.parent"・"sibling.child" ほか）。 */
@@ -239,12 +249,25 @@
     return YES.test(v) ? false : NO.test(v) ? true : offByDefault(X, card);
   }
 
+  /** 贈答の日の読み：日が正しいか（ok）・その年（y）・日の無い予定が効く間（作った手元の日 from から until の前まで）。
+      札×相手ごとに同じ贈答を読むので、X ごとに一度だけ。 */
+  function dayOf(X, g) {
+    const m = X.gday || (X.gday = new Map());
+    let d = m.get(g);
+    if (!d) {
+      const ok = !!parts(g.date), c = ok ? "" : localDay(g.createdAt), on = !ok && !!parts(c);
+      d = { ok, y: ok ? g.date.slice(0, 4) : "", from: on ? c : "", until: on ? add(c, 365) : "" };
+      m.set(g, d);
+    }
+    return d;
+  }
+
   /** 対象への前回の贈答（あげた・その行事・before より前）。 */
   function lastGiven(X, card, t, before) {
     const occasion = OCCASION[card.id];
     if (!occasion) return null;
     const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
-    return X.gifts.filter((g) => g.direction === "given" && g.occasion === occasion && parts(g.date) && g.date < before
+    return (X.byOcc.get(occasion) || NONE).filter((g) => g.direction === "given" && g.occasion === occasion && dayOf(X, g).ok && g.date < before
       && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i))))
       .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   }
@@ -256,10 +279,12 @@
     if (!occasion) return null;
     const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
     const y = date.slice(0, 4);
-    return X.gifts.find((g) => (g.direction === "given" || g.direction === "planned") && g.occasion === occasion
-      && (parts(g.date) ? g.date.slice(0, 4) === y
-        : g.direction === "planned" && (() => { const c = localDay(g.createdAt); return parts(c) && c <= (due || date) && date < add(c, 365); })())
-      && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i)))) || null;
+    return (X.byOcc.get(occasion) || NONE).find((g) => {
+      if ((g.direction !== "given" && g.direction !== "planned") || g.occasion !== occasion) return false;
+      const d = dayOf(X, g);
+      if (d.ok ? d.y !== y : !(g.direction === "planned" && d.from && d.from <= (due || date) && date < d.until)) return false;
+      return (t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i));
+    }) || null;
   }
 
   /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */

@@ -9,8 +9,20 @@
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
 
+  /* 覚え：daily は組み直すたびに見分け（sig）と札（card）で同じ提案を二度引き、記録が動かなくても組み直す。
+     提案は記録と日だけで決まるので、store の version（記録が動くたびに増える）と日が同じなら前の答え。返すのは読むだけの写し。 */
+  const memo = new Map();
+  function remember(key, make) {
+    const v = KN.store.version(), m = memo.get(key);
+    if (m && m.v === v) return m.val;
+    if (memo.size > 24) memo.clear();
+    const val = make();
+    memo.set(key, { v, val });
+    return val;
+  }
+
   /* social に何も無いなら、何も引かない（daily の組み直しのたびに通る道なので軽く）。 */
-  const used = () => !!L() && (L().list("people").length > 0 || L().list("gifts").length > 0);
+  const used = () => remember("used", () => !!L() && (L().list("people").length > 0 || L().list("gifts").length > 0));
   const overlayOn = () => used() && L().settings().dailyOverlay !== false;
 
   /* ---- 今日の札 ---- */
@@ -18,11 +30,13 @@
   /** 今日出すもの：今日の件数ぶんの提案と、期限が14日以内（過ぎたお礼も）のお礼・お返し。 */
   function todayItems() {
     if (!used()) return [];
-    const today = KN.util.todayKey(), ctx = S().ruleCtx();
-    const list = R().suggestionsOf(ctx, today);
-    const act = R().todayOf(V().nowOf(list), today, L().settings().todayLimit);
-    const wait = V().waitingOf(list).filter((s) => s.startDate <= today && s.dueDate && s.left <= R().NOTICE[0]);
-    return [...act, ...wait];
+    const today = KN.util.todayKey();
+    return remember(`today|${today}`, () => {
+      const list = R().suggestionsOf(S().ruleCtx(), today);
+      const act = R().todayOf(V().nowOf(list), today, L().settings().todayLimit);
+      const wait = V().waitingOf(list).filter((s) => s.startDate <= today && s.dueDate && s.left <= R().NOTICE[0]);
+      return [...act, ...wait];
+    }).slice();
   }
 
   /** 札（無ければ null）。 */
@@ -56,8 +70,11 @@
   const byKey = new Map();
   /** from〜to（両端を含む）の日ごとの印：Map 日 → [{ kind, title, name, done, s, b }]。同じ人・同じ日は束ねて一つ（AUDIT A3）。オフ・無いときは空。 */
   function marks(from, to) {
+    if (!overlayOn()) return new Map();
+    return remember(`marks|${from}|${to}`, () => marksOf(from, to));
+  }
+  function marksOf(from, to) {
     const out = new Map();
-    if (!overlayOn()) return out;
     const ctx = S().ruleCtx();
     const yms = [];
     for (let k = from.slice(0, 7); k <= to.slice(0, 7); k = KN.social.addDays(`${k}-01`, 32).slice(0, 7)) yms.push(k);
