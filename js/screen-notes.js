@@ -2281,7 +2281,7 @@
       onPick: async () => {
         sync();
         const snap = KN.backup && KN.backup.take ? await KN.backup.take("リンク先を中へ移す前", { force: true }).catch(() => "failed") : "failed";
-        if (snap === "failed") { KN.ui.toast("控えを取れなかったので、何も変えていません", { long: true }); return; }
+        if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return; }
         const r = N().gather(note.id);
         if (!r) return;
         KN.motion.fire("drop");
@@ -2295,7 +2295,7 @@
         if (!settle()) return;
         pickBundle(note, async (ids, title) => {
           const snap = KN.backup && KN.backup.take ? await KN.backup.take("束ねる前", { force: true }).catch(() => "failed") : "failed";
-          if (snap === "failed") { KN.ui.toast("控えを取れなかったので、何も変えていません", { long: true }); return; }
+          if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return; }
           const r = N().bundle(ids, title);
           if (!r) return;
           KN.motion.fire("drop");

@@ -722,7 +722,7 @@
       || (p.startsWith(`${FILE_DIR}/`) && FILE_RE.test(p.slice(FILE_DIR.length + 1)));
     const ft = p.startsWith(`${FILE_DIR}/`) && FT_RE.test(p.slice(FILE_DIR.length + 1));
     if (!img && !ft && p !== LATEST && !(p.startsWith(`${DAILY_DIR}/`) && DAILY_RE.test(p.slice(DAILY_DIR.length + 1)))) {
-      throw new Error("戻せる控えの名前ではありません");
+      throw new Error("戻せるバックアップの名前ではありません");
     }
     await recovered;
     if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");

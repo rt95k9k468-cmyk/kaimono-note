@@ -778,11 +778,11 @@
     const doubt = KN.backup.doubt && KN.backup.doubt();
     if (doubt) L.body.append(card(
       doubt.record ? navRow({
-        ico: "undo", tint: TINT.warn, title: "記録が控えより少なくなっています", alert: true,
+        ico: "undo", tint: TINT.warn, title: "記録がバックアップより少なくなっています", alert: true,
         value: stampOf(doubt.record.at), onTap: () => go("keep"),
       }) : null,
       doubt.notes ? navRow({
-        ico: "undo", tint: TINT.warn, title: "ノートが控えより少なくなっています", alert: true,
+        ico: "undo", tint: TINT.warn, title: "ノートがバックアップより少なくなっています", alert: true,
         value: stampOf(doubt.notes.at), onTap: () => mergeNotesFrom(doubt.notes.at),
       }) : null
     ));
@@ -805,7 +805,7 @@
   async function mergeNotesFrom(at) {
     const ok = await KN.ui.confirm({
       title: "ノートを合わせますか？",
-      message: `${stampOf(at)} の控えのノートを、いまのノートに足します。いまのノートは消しません。`,
+      message: `${stampOf(at)} のバックアップのノートを、いまのノートに足します。いまのノートは消しません。`,
       okLabel: "合わせる",
     });
     if (!ok) return;

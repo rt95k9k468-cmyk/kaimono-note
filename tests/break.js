@@ -128,14 +128,14 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("3 ノートの入れ物が消えた", (await page.evaluate(() => KN.notes.list().length)) === 0);
   await page.waitForFunction(() => KN.backup.doubt() && KN.backup.doubt().notes, null, { timeout: 5000 }).catch(() => {});
   const root3 = await settingsRoot();
-  t.check("3 設定の頭に「ノートが控えより少なくなっています」（B4）", root3.includes("ノートが控えより少なくなっています"), root3.slice(0, 120));
-  await page.locator(".set-layer:last-child .set-row", { hasText: "ノートが控えより少なくなっています" }).first().click();
+  t.check("3 設定の頭に「ノートがバックアップより少なくなっています」（B4）", root3.includes("ノートがバックアップより少なくなっています"), root3.slice(0, 120));
+  await page.locator(".set-layer:last-child .set-row", { hasText: "ノートがバックアップより少なくなっています" }).first().click();
   await page.waitForSelector(".js-ok", { timeout: 4000 });
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(600);
   const back = await page.evaluate((id) => KN.notes.get(id), nid);
   t.check("3 押すと控えのノートが戻る（書き足した版）", !!back && back.body === "消えても戻る本文。書き足し", JSON.stringify(back));
-  t.check("3 戻ったら行は消える", !(await page.locator(".set-layer:last-child").innerText()).includes("ノートが控えより少なく"));
+  t.check("3 戻ったら行は消える", !(await page.locator(".set-layer:last-child").innerText()).includes("ノートがバックアップより少なく"));
   await leaveSettings();
 
   /* 4. 元が写しより大きく少ない（古い版が空に近い元を書いた、など） */
@@ -148,7 +148,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("4 元が勝つ（5件）", (await titles()).length === 5);
   await page.waitForFunction(() => KN.backup.doubt() && KN.backup.doubt().record, null, { timeout: 5000 }).catch(() => {});
   const root4 = await settingsRoot();
-  t.check("4 設定の頭に「記録が控えより少なくなっています」（B4）", root4.includes("記録が控えより少なくなっています"), root4.slice(0, 120));
+  t.check("4 設定の頭に「記録がバックアップより少なくなっています」（B4）", root4.includes("記録がバックアップより少なくなっています"), root4.slice(0, 120));
   const doubtLog = await page.evaluate(() => KN.liveIdb.journal().some((e) => e.kind === "doubt"));
   t.check("4 開いた記録に doubt", doubtLog);
   await leaveSettings();

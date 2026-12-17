@@ -316,7 +316,7 @@
   }
   /* 組み直す。印が合わない部品は外す（次に取るとき、同じ中身なら書き直される）。 */
   async function fromParts(root) {
-    if (!root) throw errCode("no-parts", "この控えは部品で持っていません");
+    if (!root) throw errCode("no-parts", "このバックアップは部品で持っていません");
     try {
       return await KN.snapParts.build(root, readParts);
     } catch (err) {
@@ -348,7 +348,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.payload === "string") return b.payload;
       if (from === "whole" || !h.r) {
-        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
         return null;
       }
     }
@@ -363,7 +363,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.notes === "string") return b.notes;
       if (from === "whole" || !h.nr) {
-        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
         return null;
       }
     }
@@ -374,7 +374,7 @@
   async function text(at, o) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw errCode("not-found", "その控えが見つかりません");
+    if (!found) throw errCode("not-found", "そのバックアップが見つかりません");
     return o && o.notes ? notesOf(found, o) : bodyOf(found, o);
   }
 
@@ -409,7 +409,7 @@
         await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
           ids.forEach((id) => { t.objectStore("snaps").delete(id); t.objectStore("snapBodies").delete(id); });
         }).catch(() => { /* 捨てられなくても、一覧には出しません */ });
-        throw new Error(`写した控えを読み直すと、${bad}件違っていたので、写しを捨てました`);
+        throw new Error(`写したバックアップを読み直すと、${bad}件違っていたので、写しを捨てました`);
       }
       // ③ 元は消さない。どこまで写したかだけを覚えます（同じものを二度写さない）。
       const newest = legacy.reduce((m, s) => (String(s.at) > m ? String(s.at) : m), upTo);
@@ -875,16 +875,16 @@
   async function restore(at, opts) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw new Error("その控えが見つかりません");
+    if (!found) throw new Error("そのバックアップが見つかりません");
     const payload = await bodyOf(found);
-    if (typeof payload !== "string") throw new Error("その控えの中身が読めません");
+    if (typeof payload !== "string") throw new Error("そのバックアップの中身が読めません");
     /* ノートも取る前に読む——「復元前」を足す間引きが戻す先を落とすと、あとでは読めない。 */
     let notes = null;
     if (found.nb != null && where === "idb" && !found.ls) {
       notes = await notesOf(found).catch((err) => { console.error("read notes from snapshot", err); return false; });
     }
     if ((await take("復元前")) === "failed" && !(opts && opts.force)) {
-      const err = new Error("いまの状態を控えに残せませんでした");
+      const err = new Error("いまの状態をバックアップに残せませんでした");
       err.code = "keep-failed";
       throw err;
     }
@@ -976,13 +976,13 @@
     const at = lost.at;
     const go = await KN.ui.confirm({
       title: "記録が見当たりません",
-      message: `${stampOf(at)} の控えに戻せます。`,
+      message: `${stampOf(at)} のバックアップに戻せます。`,
       okLabel: "戻す", cancelLabel: "あとで",
     });
     if (!go) {
       const fresh = await KN.ui.confirm({
         title: "このまま始めますか？",
-        message: "控えはそのまま残ります。",
+        message: "バックアップはそのまま残ります。",
         okLabel: "このまま始める", cancelLabel: "あとで",
       });
       if (fresh) await settleLost();
@@ -994,8 +994,8 @@
       } catch (err) {
         if (err.code !== "keep-failed") throw err;
         const anyway = await KN.ui.confirm({
-          title: "控えを取れませんでした",
-          message: "空き容量が足りず、戻す前の状態を控えに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
+          title: "バックアップを取れませんでした",
+          message: "空き容量が足りず、戻す前の状態をバックアップに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
           okLabel: "それでも戻す", cancelLabel: "やめる", danger: true,
         });
         if (!anyway) return;

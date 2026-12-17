@@ -2,10 +2,10 @@
 
    - 本文の無い日・行の無い日には入れる
    - 同じ本文（空白・改行・全角半角の違いだけ）の日は何もしない
-   - 書き足し（くらしノートの文が控えの中にそのままある）の日は控えの文にする
+   - 書き足し（くらしノートの文が控えの中にそのままある）の日はファイルの文にする
    - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
-     「控えの文にする」なら置き換える
+     「ファイルの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
    - 控えにない日には触れない。置き換えても「作成」「更新」は動かない
    - 取り込み前の自動バックアップにくらしノートの文が残る
@@ -98,7 +98,7 @@ async function run(choice) {
     const askText = await ask.innerText();
     t.check("変わった日は日付で訊く（4月4日）。本文は出さない",
       askText.includes("4月4日") && !askText.includes(MINE.differ) && !askText.includes(THEIRS.differ), askText.slice(0, 200));
-    await ask.locator(choice === "控えの文にする" ? ".js-ok" : ".js-cancel").click();
+    await ask.locator(choice === "ファイルの文にする" ? ".js-ok" : ".js-cancel").click();
   } else {
     await page.waitForTimeout(300);
     t.check("空いた日だけなら、変わった日を訊かない", !(await page.locator(".sheet.is-open", { hasText: "中身の変わった日があります" }).count()));
@@ -113,11 +113,11 @@ async function run(choice) {
   const memo = (k) => (got[k] && got[k].memo) || "";
   t.check("行の無い日には入る", memo("add") === THEIRS.add);
   t.check("空白・全角半角だけ違う日は、くらしノートの文のまま", memo("same") === MINE.same, memo("same"));
-  t.check(only ? "空いた日だけ：書き足しの日もくらしノートの文のまま" : "書き足しの日は控えの文になる", memo("grow") === (only ? MINE.grow : THEIRS.grow), memo("grow"));
+  t.check(only ? "空いた日だけ：書き足しの日もくらしノートの文のまま" : "書き足しの日はファイルの文になる", memo("grow") === (only ? MINE.grow : THEIRS.grow), memo("grow"));
   t.check("書き足しで置き換えても「作成」「更新」は動かない",
     got.grow.createdAt === before.createdAt && got.grow.updatedAt === before.updatedAt);
   t.check(`変わった日は「${choice}」のとおり`,
-    memo("differ") === (choice === "控えの文にする" ? THEIRS.differ : MINE.differ), memo("differ"));
+    memo("differ") === (choice === "ファイルの文にする" ? THEIRS.differ : MINE.differ), memo("differ"));
   t.check("本文を外した行には入らない", memo("out") === "" && !JSON.stringify(got.out).includes(THEIRS.out));
   t.check("控えに無い日には触れない", memo("keep") === MINE.keep);
 
@@ -177,6 +177,6 @@ async function run(choice) {
 
 (async () => {
   await run("くらしノートのまま");
-  await run("控えの文にする");
+  await run("ファイルの文にする");
   await run("空いた日だけ");
 })();

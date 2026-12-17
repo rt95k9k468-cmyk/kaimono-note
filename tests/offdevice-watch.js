@@ -31,7 +31,7 @@ const { open, checker } = require("./lib");
     const probe = document.createElement("i"); probe.style.color = want; document.body.append(probe);
     const ok = getComputedStyle(probe).color === bg; probe.remove(); return ok;
   }));
-  t.check("歯車の読み上げも変わる", (await page.getAttribute("#head .js-settings", "aria-label")).includes("控え"));
+  t.check("歯車の読み上げも変わる", (await page.getAttribute("#head .js-settings", "aria-label")).includes("バックアップ"));
 
   await setExport(daysAgo(1));
   t.check("書き出しが昨日なら点は消える", !(await dot()));
@@ -55,7 +55,7 @@ const { open, checker } = require("./lib");
   const keepText = await page.locator(".set-layer:last-child").innerText();
   t.check("バックアップの一枚に保存と前回の書き出し", keepText.includes("バックアップを保存") && keepText.includes("前回の書き出し"), keepText.slice(0, 160));
   t.check("トーストは出さない", (await page.locator(".toast").count()) === 0
-    || !(await page.locator(".toast").allInnerTexts()).some((x) => x.includes("控え")));
+    || !(await page.locator(".toast").allInnerTexts()).some((x) => x.includes("バックアップ")));
 
   /* Dropbox：つないでいて、送れないまま3日。 */
   await setExport(daysAgo(20));

@@ -553,13 +553,13 @@
       busy = true;
       go.disabled = true;
       const word = foot.querySelector(".js-word");
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       const snap = KN.backup && KN.backup.take ? await KN.backup.take("取り込む前", { force: true }).catch(() => "failed") : "failed";
       if (snap === "failed") {
         busy = false;
         go.disabled = false;
         word.textContent = "取り込む";
-        KN.ui.toast("控えを取れなかったので、取り込んでいません", { long: true });
+        KN.ui.toast("バックアップを取れなかったので、取り込んでいません", { long: true });
         return;
       }
       const made = KN.store.importGoogle(plan(sources, have, today, room).all, new Date().toISOString());

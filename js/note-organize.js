@@ -361,7 +361,7 @@
   /** 控えを取ってから。取れなければ断る。 */
   async function guard(reason) {
     const snap = KN.backup && KN.backup.take ? await KN.backup.take(reason, { force: true }).catch(() => "failed") : "failed";
-    if (snap === "failed") { KN.ui.toast("控えを取れなかったので、何も変えていません", { long: true }); return false; }
+    if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return false; }
     return true;
   }
 
@@ -384,7 +384,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       if (!(await guard("整理する前"))) { busy = false; go.disabled = false; word.textContent = "整理する"; return; }
       try {
         /* 控えを待つあいだに変わっていてもよいよう、計画は書く直前に立て直す。 */
@@ -417,7 +417,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       if (!(await guard("リンクのとおりに中へ移す前"))) { busy = false; go.disabled = false; word.textContent = "中へ移す"; return; }
       let done = null;
       try {
@@ -596,7 +596,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       if (!(await guard("使っていない冊を消す前"))) { busy = false; go.disabled = false; word.textContent = "消す"; return; }
       try {
         await oldApply(oldPlan());
@@ -636,7 +636,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       if (!(await guard("6つに分ける前"))) { busy = false; go.disabled = false; word.textContent = "分ける"; return; }
       try {
         await sixApply(sixPlan());
@@ -698,7 +698,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "控えを取っています";
+      word.textContent = "バックアップを取っています";
       if (!(await guard("問いを thinking へ移す前"))) { busy = false; go.disabled = false; word.textContent = "移す"; return; }
       let q = null;
       try {

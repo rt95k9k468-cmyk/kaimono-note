@@ -2,13 +2,13 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-E4SH0CChvKglcgM5/H5g9QgklHaLzckd0bDDlLaAtGE='; worker-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-iBAFcaZOKX15C3ec9LxFY0WxFU2DvjOBrWTBA4zYUmg='; worker-src 'self'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>くらしノート — 日記の取り込み</title>
 
 <!--
   =========================================================
-  日記（PDF・テキスト・ジャーナルの書き出し）を、暗号化した控えに変える道具
+  日記（PDF・テキスト・ジャーナルの書き出し）を、暗号化したファイルに変える道具
   =========================================================
 
   一回きりの引っ越し道具です。アプリ本体には入りません（sw.js の
@@ -33,7 +33,7 @@
   ■ 鍵は、アプリと同じ作りです
 
   ../js/diary-crypto.js を、アプリとこの頁が同じものを読んでいます。
-  ここで作った控えは、同じ合言葉でアプリが開けます。
+  ここで作ったファイルは、同じ合言葉でアプリが開けます。
   =========================================================
 -->
 
@@ -113,7 +113,7 @@
 <main>
   <h1>日記の取り込み</h1>
   <p class="lede">
-    日記（PDF・簡単日記などの <code>.txt</code>・iPhone のジャーナルの書き出し）を読み取って、<b>暗号化した控え</b>を作ります。できたファイルを
+    日記（PDF・簡単日記などの <code>.txt</code>・iPhone のジャーナルの書き出し）を読み取って、<b>暗号化したファイル</b>を作ります。できたファイルを
     くらしノートに読ませると、日記が入ります。
   </p>
 
@@ -186,7 +186,7 @@
     <p><input type="password" id="pw2" placeholder="もう一度" autocomplete="new-password"></p>
     <p class="note" id="pwmsg"></p>
     <div class="row">
-      <button id="go" disabled>暗号化して、控えを作る</button>
+      <button id="go" disabled>暗号化して、ファイルを作る</button>
       <span class="note" id="gomsg"></span>
     </div>
   </section>
@@ -200,7 +200,7 @@
       くらしノートの <b>設定 → general → バックアップ → 日記を取り込む</b> で読ませてください。
       中身は暗号化されているので、途中で誰かの手を経ても読めません。
     </p>
-    <div class="row"><button id="dl">控えを保存する</button></div>
+    <div class="row"><button id="dl">ファイルを保存する</button></div>
   </section>
 </main>
 
@@ -617,7 +617,7 @@ let sealed = null;
 
 $("go").addEventListener("click", async () => {
   /* 押したときの切り分けと合言葉で包みます。包むあいだ（await のたび）に書式や数えの行を押し替えると
-     days は差し替わる——読み直すと、日付と本文がずれた控えになります。 */
+     days は差し替わる——読み直すと、日付と本文がずれたファイルになります。 */
   const list = days, pw = $("pw1").value;
   $("go").disabled = true;
   $("gomsg").textContent = "鍵を作っています（わざと時間がかかります）…";
@@ -638,7 +638,7 @@ $("go").addEventListener("click", async () => {
                 lock: made.lock, days: out, at: new Date().toISOString() };
 
   /* できたものを、その場で開き直して確かめます。**作った直後に一度読む**
-     ——ここを飛ばすと、開けない控えを持って引っ越すことになります。 */
+     ——ここを飛ばすと、開けないファイルを持って引っ越すことになります。 */
   $("gomsg").textContent = "確かめています…";
   const back = await X.openLock(made.lock, pw);
   const first = await X.open(back, out[0]);
@@ -654,7 +654,7 @@ $("go").addEventListener("click", async () => {
   $("s-done").hidden = false;
   $("donekv").innerHTML = [
     ["日数", out.length.toLocaleString() + " 日"],
-    ["控えの大きさ", (json.length / 1048576).toFixed(1) + " MB"],
+    ["ファイルの大きさ", (json.length / 1048576).toFixed(1) + " MB"],
     ["確かめ", "開き直して、中身が一致しました"],
   ].map(([k, v]) => `<div><span>${k}</span><b class="big">${v}</b></div>`).join("");
   $("s-done").scrollIntoView({ behavior: "smooth" });

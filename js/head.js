@@ -641,7 +641,7 @@
     btn.setAttribute("aria-label", !why ? "設定" : `設定（${DOT_SAY[why]}）`);
   }
   const DOT_SAY = {
-    notes: "ノートを合わせられていません", backup: "端末の外の控えが古くなっています",
+    notes: "ノートを合わせられていません", backup: "端末の外のバックアップが古くなっています",
     "replica-fail": "iPhone の写しを読めませんでした", "replica-far": "iPhone の写しが届いていません",
     "replica-old": "iPhone の写しが古いままです", sync: "同期の部屋へ送れていません",
   };
