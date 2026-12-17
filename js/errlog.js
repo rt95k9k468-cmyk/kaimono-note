@@ -215,7 +215,7 @@
       const d = KN.dropbox && KN.dropbox.status();
       if (d && d.connected) {
         const mb = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}MB` : `${Math.round(n / 1e3)}KB`);
-        dbx = `Dropbox | 届いた ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}` : "-"}`
+        dbx = `Dropbox | 届いた ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}${d.sent.raw ? `（元 ${mb(d.sent.raw)}）` : ""}` : "-"}`
           + (d.part ? ` | 送りかけ ${mb(d.part.offset)}/${mb(d.part.size)}` : "") + (d.sender ? "" : " | 送る役でない")
           + (d.error ? ` | ${d.error}` : "");
       }

@@ -7,6 +7,7 @@
 const http = require("http");
 const path = require("path");
 const { spawn } = require("child_process");
+const zlib = require("zlib");
 
 const PORT = 8765;
 const ROOT = path.resolve(__dirname, "..");
@@ -236,6 +237,13 @@ async function pen(page) {
   await b.click();
 }
 
+/** 届いた本文を字に。Dropbox へ送る控えは gzip（保1 ⑤）なので解いてから。分けて送る途中の切れなど解けないものは字のまま。 */
+function unzText(buf) {
+  if (!buf) return "";
+  if (buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b) { try { return zlib.gunzipSync(buf).toString("utf8"); } catch (_) { /* 途中 */ } }
+  return Buffer.from(buf).toString("utf8");
+}
+
 /** 偽の Dropbox（tests/restore-drill.js・desk-windows.js）。`on` は page か context（窓二つで分け合う）。
     files（path → 中身）は端末をまたいで一つ渡す。uploads に置いた path を足す。 */
 async function fakeDropbox(on, files, uploads) {
@@ -247,7 +255,13 @@ async function fakeDropbox(on, files, uploads) {
       if (init && init.body instanceof Blob && /dropboxapi\.com/.test(String(u))) {
         const headers = new Headers(init.headers || {});
         if (!headers.has("Content-Type") && init.body.type) headers.set("Content-Type", init.body.type);
-        init = { ...init, headers, body: await init.body.text() };
+        let blob = init.body;
+        /* 縮めた控え（保1 ⑤）は字に戻して見せる（字にすると gzip のバイト列が崩れる）。 */
+        const h2 = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        if (h2[0] === 0x1f && h2[1] === 0x8b) {
+          try { blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob(); } catch (_) { /* 途中の切れ */ }
+        }
+        init = { ...init, headers, body: await blob.text() };
       }
       return f.call(window, u, init);
     };
@@ -269,7 +283,7 @@ async function fakeDropbox(on, files, uploads) {
     if (u.pathname === "/2/files/upload") {
       if (arg.mode === "add" && files.has(arg.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) return json(route, 409, { error_summary: "path/conflict/file/.." });
-      files.set(arg.path, text(req));
+      files.set(arg.path, unzText(req.postDataBuffer()));
       uploads.push(arg.path);
       revs.set(arg.path, `r${++n}`);
       return json(route, 200, { name: arg.path.split("/").pop(), rev: revs.get(arg.path) });
@@ -307,4 +321,4 @@ async function toShop(page, { to = "list", tap = false } = {}) {
   await page.waitForFunction((to) => KN.app.activeScreen() === to, to);
 }
 
-module.exports = { toShop, abortNoise, fakeDropbox, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };
+module.exports = { toShop, abortNoise, fakeDropbox, unzText, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };

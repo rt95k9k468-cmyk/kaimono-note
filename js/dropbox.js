@@ -6,7 +6,8 @@
 
    - 送り先は Dropbox の「アプリ/<アプリ名>」フォルダだけ（App folder の
      権限）。昔の日記の PDF など、ほかのファイルは見えないし触れません。
-   - 中身は「バックアップを保存」と同じもの（store.exportJSON）。そのまま
+   - 中身は「バックアップを保存」と同じもの（store.exportJSON）を gzip に縮めたもの
+     （名前は .json のまま。読む側は unpack で見分ける）。そのまま
      「バックアップから復元」で読めます。暗号にはしません。
    - `kurashi-latest.json` … 送るたびに**上書き**。いつも一つ。
    - `daily/kurashi-YYYY-MM-DD.json` … その日**はじめて**送った中身。
@@ -477,7 +478,7 @@
     if (typeof indexedDB === "undefined" || (!p && partSaved === null)) return;
     const withBytes = p && partSaved !== p;
     partSaved = p;
-    const pos = p && { hash: p.hash, state: p.state, at: p.at, began: p.began, id: p.id || "", offset: p.offset || 0, size: p.bytes.length };
+    const pos = p && { hash: p.hash, state: p.state, at: p.at, began: p.began, id: p.id || "", offset: p.offset || 0, size: p.bytes.length, raw: p.raw || 0 };
     partStore("readwrite", (s) => {
       if (!p) { s.delete("bytes"); s.delete("pos"); return; }
       if (withBytes) s.put(p.bytes, "bytes");
@@ -581,7 +582,9 @@
   async function putLatest(load, first) {
     if (!load.hash) {
       /* 覚えるのはこの一欄だけ（save() で丸ごと書くと、同じ端末のほかの窓が進めた版を古い版で潰し、siblingRev が効かない）。 */
-      load.bytes = new TextEncoder().encode(load.text);
+      const plain = new TextEncoder().encode(load.text);
+      load.raw = plain.length;
+      load.bytes = await gzip(plain);   // 保1 ⑤：送るのは gzip（名前はそのまま。読む側は unpack で見分ける）
       load.hash = await dbxHash(load.bytes);
       cfg.tryHashes = [...new Set([load.hash, ...tried(read()), ...tried(cfg)])].slice(0, TRIED);
       delete cfg.tryHash;
@@ -596,7 +599,7 @@
       let put = true;
       try {
         const big = load.text == null || load.bytes.length > CHUNK;   // 送りかけ（読み直しで持ち越したものも）は分けて
-        if ((big ? await sendBig(load, mode) : await upload(LATEST, load.text, mode)) === "exists") put = false;
+        if ((big ? await sendBig(load, mode) : await upload(LATEST, load.bytes, mode)) === "exists") put = false;
       } catch (err) {
         if (!/conflict/.test(String(err && err.message))) throw err;
         put = false;
@@ -741,7 +744,7 @@
       }
       cfg.lastHash = load.state;
       cfg.lastAt = load.at;
-      cfg.sent = { at: new Date().toISOString(), bytes: load.bytes ? load.bytes.length : 0 };   // 届いた時刻と大きさ（困ったときの記録の頭に）
+      cfg.sent = { at: new Date().toISOString(), bytes: load.bytes ? load.bytes.length : 0, raw: load.raw || 0 };   // 届いた時刻と大きさ・元の字の大きさ（困ったときの記録の頭に）
       delete cfg.error;
       delete cfg.errorAt;
       save();
@@ -757,7 +760,7 @@
   /** 日付の控え。小さい中身はそのまま送り、大きい中身（送りかけで送ったもの）は置いた最新を Dropbox の中で写す
       （同じ中身をもう一度送らない）。もう在れば "exists"。 */
   async function putDaily(path, load) {
-    if (typeof load.text === "string") return upload(path, load.text, "add");
+    if (typeof load.text === "string") return upload(path, load.bytes || load.text, "add");
     const r = await call(API, "/2/files/copy_v2", { json: { from_path: LATEST, to_path: path, autorename: false } });
     if (r.res.ok) return "ok";
     if (r.res.status === 409 && /conflict/.test(summary(r))) return "exists";
@@ -836,6 +839,14 @@
     const r = await call(CONTENT, "/2/files/download", { arg: { path: p }, raw: true });
     if (!r.res.ok) throw new Error(summary(r));
     return img ? r.res.arrayBuffer() : ft ? r.res.text() : unpack(await r.res.arrayBuffer());
+  }
+
+  /** 送る最新を縮める（保1 ⑤）。縮められない端末・縮めそこねたときは今までどおり字のまま。 */
+  async function gzip(plain) {
+    if (typeof CompressionStream !== "function") return plain;
+    try {
+      return new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    } catch (err) { return plain; }
   }
 
   /** 控えの字。頭が gzip（1f 8b）なら解いてから、ほかは今までどおり字に。読む側の見分けは外さない
