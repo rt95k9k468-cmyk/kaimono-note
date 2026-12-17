@@ -1150,11 +1150,9 @@
       head("戻す——いまの記録を置きかえる"),
       card(
         inkRow({ ico: "undo", title: "ファイルから戻す", onTap: () => file.click() }),
-        /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。 */
-        inkRow({
-          ico: "undo", title: "自動バックアップから戻す", off: !snaps.length,
-          value: snaps.length ? `${snaps.length}件` : "なし", onTap: openSnapshots,
-        }),
+        /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。数は出さない（題が電話の幅で一行に
+           収まるように。数は「この端末」の一枚に）。無ければ薄く、押すと「まだ…ありません」。 */
+        inkRow({ ico: "undo", title: "自動バックアップから戻す", off: !snaps.length, onTap: openSnapshots }),
         /* つないでいなければ薄く、押せば先にすることを言う（つなぐのは設定のいちばん上の Dropbox）。 */
         db ? inkRow({
           ico: "undo", title: "Dropbox から戻す", off: !db.connected,
