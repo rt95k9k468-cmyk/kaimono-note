@@ -8,7 +8,7 @@
    - 本文を外した行（memoOut）は、どのときも触れない
    - 控えにない日には触れない。置き換えても「作成」「更新」は動かない
    - 取り込み前の自動バックアップにくらしノートの文が残る
-   - 日記の抜けを探す：前後の日に繋がった見出しの日・写しに無い日・書いた期間で本文の無い日を、日付だけ
+   - 日記の抜けを探す：前後の日に繋がった見出しの日・写しに無い日・書いた期間で本文の無い日を、日付だけ。「書く」でその日の紙
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diary-import.js */
 const { open, checker } = require("./lib");
@@ -141,11 +141,24 @@ async function run(choice) {
       { day: "2023-04-29", empty: true }, { day: "2023-04-27", out: true }, { day: "2023-04-26", in: "2023-04-25" },
       { day: "2023-04-21", empty: true, to: "2023-04-24" }, { day: "2023-04-19", in: "2023-04-17" }, { day: "2023-04-18", in: "2023-04-17" }]),
     JSON.stringify(gaps));
+  await page.evaluate(() => KN.store.setDayLog("2026-04-08", { memo: "試験の後の日" }));   // 4月7日が空く
   await page.locator(".set-layer:last-child .set-row", { hasText: "日記の抜けを探す" }).click();
   const gapSheet = page.locator(".sheet, [role=dialog]", { hasText: "日記の抜け" }).last();
   await gapSheet.waitFor({ timeout: 5000 });
   const gapText = await gapSheet.innerText();
   t.check("抜けの紙は日付だけ（本文を出さない）", gapText.includes("2026年4月5日") && !gapText.includes(THEIRS.out), gapText.slice(0, 120));
+  t.check("写しに無い日には「書く」が無い", await page.locator(".js-gaps tr[data-day='2026-04-05'] .js-write").count() === 0);
+  /* 「書く」でその日の log の紙が上に重なる。打って閉じると、その行が消えて一覧に戻る（daily へ移らない）。 */
+  await page.locator(".js-gaps tr[data-day='2026-04-07'] .js-write").click();
+  const memoBox = page.locator(".sheet .js-memo").last();
+  await memoBox.waitFor({ timeout: 5000 });
+  await memoBox.fill("試験で書いた日");
+  await page.locator(".sheet.is-open .js-ok").last().click();
+  await page.waitForTimeout(600);
+  const wrote = await page.evaluate(() => ({ memo: (KN.store.dayLog("2026-04-07") || {}).memo || "", row: !!document.querySelector(".js-gaps tr[data-day='2026-04-07']"),
+    open: !!document.querySelector(".sheet.is-open .js-gaps"), screen: KN.app.activeScreen() }));
+  t.check("「書く」：その日に入り、行が消え、一覧は開いたまま・設定のまま",
+    wrote.memo.includes("試験で書いた日") && !wrote.row && wrote.open && wrote.screen === "settings", JSON.stringify(wrote));
 
   t.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();

@@ -1008,12 +1008,14 @@
     return store.swapMemos(plan());
   }
 
-  function openLogSheet(day) {
+  /* opts.over：ほかの紙の上に重ねる（設定の「日記の抜け」から）。設定の中では紙が「設定の一枚」になり、
+     上の紙の下に潜るので、紙のまま開く（as: "dialog" は ui.sheet で一枚へ移さない印。形は変わらない）。 */
+  function openLogSheet(day, opts) {
     /* 開いた直後（写しとの突き合わせの途中）は開きません。大きな保存場所を
        読めなかった日は、本文の欄を出さずに開きます——起きた・寝たは本文では
        ないので、書けます（本文だけ「読めません」）。 */
     if (diaryShut() && (memoOf(day).trim() || store.memoOut(store.dayLog(day) || {}))) {
-      askDiary().then((ok) => { if (ok) openLogSheet(day); });
+      askDiary().then((ok) => { if (ok) openLogSheet(day, opts); });
       return;
     }
     const can = diaryBody();
@@ -1131,6 +1133,7 @@
       guard: false,
       footer: histFoot(memo, node(html`<button class="btn btn-primary btn-block js-ok">閉じる</button>`)),
       onClose: close,
+      ...(opts && opts.over ? { as: "dialog" } : {}),
     });
     /* 書く行のすぐ上（いちばん新しい行）が見える位置から始める。 */
     { const pv = h.el.querySelector(".wr-prev"); if (pv) requestAnimationFrame(() => { pv.scrollTop = pv.scrollHeight; }); }
@@ -2385,7 +2388,8 @@
     midPage, midSig,   // midPage・midSig：tasks の今日の面の頭（構4a）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
-    pen: (day) => openPost(day, null) };   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
+    pen: (day) => openPost(day, null),
+    write: (day) => openLogSheet(day, { over: true }) };   // その日の log の紙（設定の「日記の抜け」から。daily へ移らない）   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
 
   /* 開いたら一度、落ち着いてから（立ち上がりの一拍を重くしない）。 */
   window.addEventListener("load", () => setTimeout(() => {

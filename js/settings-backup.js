@@ -260,22 +260,43 @@
     }
     return [...seen.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
   }
+  /* 一日ずつの行（続く日もほどく）。「書く」でその日の log の紙を上に重ねる（daily へ移らない）。
+     本文が入った日は行ごと消える。写しに無い日は書かせない（openLogSheet も本文の欄を出さない）。 */
   function openDiaryGaps() {
     if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
     if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
     const list = diaryGaps(store.get().archive.days || [], store.memoOut);
     if (!list.length) { KN.ui.toast("見つかりませんでした"); return; }
+    const p2 = (n) => String(n).padStart(2, "0");
+    const rows = [];
+    list.forEach((g) => {
+      if (!g.to) { rows.push(g); return; }
+      const run = [];
+      const [y, m, d] = g.day.split("-").map(Number);
+      for (let t = new Date(y, m - 1, d, 12), k = g.day; k <= g.to; t.setDate(t.getDate() + 1), k = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`) run.push({ day: k, empty: true });
+      rows.push(...run.reverse());
+    });
+    const A = KN.screens && KN.screens.archive;
     const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
-    const span = (g) => {
-      if (!g.to) return jp(g.day);
-      const to = g.to.slice(0, 4) !== g.day.slice(0, 4) ? jp(g.to) : g.to.slice(0, 7) !== g.day.slice(0, 7) ? jp(g.to).slice(5) : `${+g.to.slice(8)}日`;
-      return `${jp(g.day)}〜${to}`;
-    };
     const body = node(html`<table class="verify-table js-gaps">
-      ${list.map((g) => html`<tr data-day="${g.day}"><td>${span(g)}</td><td>${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</td></tr>`)}
+      ${rows.map((g) => html`<tr data-day="${g.day}"><td>${jp(g.day)}</td><td>${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</td>
+        <td>${g.out || !A || !A.write ? "" : html`<button type="button" class="btn btn-soft btn-sm js-write">書く</button>`}</td></tr>`)}
     </table>`);
+    body.addEventListener("click", (e) => {
+      const b = e.target.closest(".js-write");
+      if (!b) return;
+      KN.motion.fire("select");
+      A.write(b.closest("tr").dataset.day);
+    });
+    /* 書いた日は消す（打った先から保存されるので、store の知らせで見る）。 */
+    const off = store.subscribe(() => {
+      body.querySelectorAll("tr[data-day]").forEach((tr) => {
+        const d = store.dayLog(tr.dataset.day);
+        if (d && String(d.memo || "").trim()) tr.remove();
+      });
+    });
     const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
-    const h = KN.ui.sheet({ title: "日記の抜け", content: body, footer: foot, guard: false, as: "dialog" });
+    const h = KN.ui.sheet({ title: "日記の抜け", content: body, footer: foot, guard: false, as: "dialog", onClose: off });
     foot.addEventListener("click", () => h.close());
   }
 
