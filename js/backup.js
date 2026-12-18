@@ -1166,12 +1166,13 @@
     checking.then(() => (lost ? ask() : null));
     checking.then(inspectOpen);
     checking.then(() => maybeHourly());
-    /* 部品の印を開いたあとに一度数えておく（離れる前の控えで、約1,000万字ぶんを数え始めないため）。書かない。 */
+    /* 部品の印を開いたあとに一度数えておく（離れる前の控えで、約1,000万字ぶんを数え始めないため）。書かない。
+       ゆっくり割る（gentle。見えている間は主の糸を区切ってあけ、隠れたら全速。js/snap-parts.js）——答えは捨てるので。 */
     checking.then(() => setTimeout(() => {
       if (where !== "idb" || !KN.snapParts || !KN.snapParts.usable() || !KN.snapParts.cold()) return;
       chain = chain.then(() => {
         const b = notesBook();
-        return KN.snapParts.split(store.get(), b && b.book);
+        return KN.snapParts.split(store.get(), b && b.book, { gentle: true });
       }).catch(() => {});
     }, 4000));
 

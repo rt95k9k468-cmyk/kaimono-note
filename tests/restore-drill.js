@@ -13,6 +13,7 @@
    5. 部品から組み直す（案C）：記録もノートも取ったときと一字違わず同じ・丸ごとは最新と前日の二つ・古い形の控えは
       見出しも中身も変えない・同じ部品は一度だけ・部品だけの控えへ戻せて、読み直しても組み直せる
    6. 背骨を延ばす（保3）：40日たっても週の控えが一つ残り、組み直して戻せる
+   7. 温めはゆっくり割る：答えは同じ・見えている間は主の糸を一続きで止めない・隠れたら全速・控えを取る道は一息
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/restore-drill.js */
 const { open, checker, fakeDropbox } = require("./lib");
@@ -473,6 +474,72 @@ async function restoreFromDropbox(page, rowText) {
       .then(() => JSON.stringify(KN.store.get().todos.map((x) => x.title)), (e) => "失敗:" + (e.code || e.message)), dec6[0].at);
     t.check("6 週の控えへ戻せる（40日あとの用事は無い）", !back6.startsWith("失敗") && !back6.includes("40日あとの用事"), back6.slice(0, 200));
   }
+  /* 7. 温めはゆっくり割る（起動4秒後の split。docs/storage.md「控えを部品で持つ」）：答えは一息に割ったときと同じ・
+     見えている間は主の糸を一続きで止めない・隠れたら息をつかず全速（離れる前の控えが同じ鎖の後ろで温めを待つので）・
+     控えを取る道は今までどおり一息に割る（途中で書かれると、一つの時点の記録にならない）。 */
+  const warm7 = await fp.evaluate(async () => {
+    const P = KN.snapParts, salt = () => Math.random().toString(36).slice(2);
+    const big = (s) => ({ todos: Array.from({ length: 6000 }, (_, i) => ({ id: `w${i}`, title: `温めのやること${s}${i}`, note: "あ".repeat(120) })),
+      archive: { days: Array.from({ length: 1500 }, (_, i) => ({ date: `d${i}`, memo: `温めの日記${s}${i}` + "い".repeat(200) })) } });
+    /* sync：呼んでから最初に戻るまで。gap：割り終えるまでに主の糸がいちばん長く塞がった間（MessageChannel の拍と拍の間。
+       区切りの中に await を挟むだけでは task は分かれない——sync は短く見えても gap は長い）。覚えに無い中身で（salt）。 */
+    const run = async (st, b, o) => {
+      const ch = new MessageChannel();
+      let last = performance.now(), gap = 0, on = true;
+      ch.port1.onmessage = () => { const t = performance.now(); gap = Math.max(gap, t - last); last = t; if (on) ch.port2.postMessage(0); };
+      ch.port2.postMessage(0);
+      const t0 = performance.now(), p = P.split(st, b, o), sync = performance.now() - t0, r = await p;
+      on = false;
+      gap = Math.max(gap, performance.now() - last);
+      ch.port1.close(); ch.port2.close();
+      return { sync, gap, all: performance.now() - t0, r };
+    };
+    const same = (x, y) => x.root === y.root && x.nroot === y.nroot && x.text === y.text && x.notes === y.notes
+      && x.put.size === y.put.size && [...x.put].every(([h, v]) => y.put.get(h) === v);
+    const whole = await run(big(salt())), soft = await run(big(salt()), null, { gentle: true });
+    const hide = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    let hidden;
+    try { hidden = await run(big(salt()), null, { gentle: true }); } finally { if (hide) Object.defineProperty(document, "visibilityState", hide); else delete document.visibilityState; }
+    /* 途中で隠れる（離れる）：そのとき待っていた一息のあとは、もう息をつかない（一息＝MessageChannel を一つ作る）。 */
+    const MC = window.MessageChannel;
+    let made = 0, flip = 0;
+    window.MessageChannel = class extends MC {
+      constructor() {
+        super();
+        made++;
+        if (made === 3) { flip = made; Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); }
+      }
+    };
+    try { await P.split(big(salt()), null, { gentle: true }); } finally { window.MessageChannel = MC; delete document.visibilityState; }
+    const s = salt(), a = await run(big(s)), b = await run(big(s), null, { gentle: true });
+    const book = KN.notes.forExport().noteBook, c = await run(KN.store.get(), book), d = await run(KN.store.get(), book, { gentle: true });
+    const ms = (x) => Math.round(x);
+    return { whole: ms(whole.sync), wholeGap: ms(whole.gap), soft: ms(soft.sync), softGap: ms(soft.gap), softAll: ms(soft.all), hidden: ms(hidden.sync),
+      sameBig: same(a.r, b.r), sameReal: same(c.r, d.r) && !!d.r.nroot, flip, afterFlip: made - flip };
+  });
+  t.check("7 ゆっくり割っても答えは一息に割ったときと一字違わず同じ（合成の記録・本物の記録とノート帳）", warm7.sameBig && warm7.sameReal, JSON.stringify(warm7));
+  t.check("7 見えている間は主の糸を一続きで止めない（初めの一続きは一息の1/3・いちばん長い塞がりは半分より短い）",
+    warm7.soft < Math.max(20, warm7.whole / 3) && warm7.softGap < warm7.wholeGap / 2 && warm7.softAll < 10000, JSON.stringify(warm7));
+  t.check("7 隠れているときは息をつかず全速で割る", warm7.hidden > warm7.soft * 3, JSON.stringify(warm7));
+  t.check("7 途中で隠れたら、そのとき待っていた一息のあとは息をつかない", warm7.flip === 3 && warm7.afterFlip === 0, JSON.stringify(warm7));
+  /* 起動4秒後の温めだけがゆっくり。控えを取る道（take）は一息。 */
+  await fp.reload();
+  await settle(fp);
+  await fp.evaluate(() => {
+    window.__sp = [];
+    const real = KN.snapParts.split;
+    KN.snapParts.split = (s, b, o) => { window.__sp.push(o && o.gentle ? "gentle" : "whole"); return real.call(KN.snapParts, s, b, o); };
+  });
+  await fp.waitForFunction(() => window.__sp.length > 0, null, { timeout: 9000 }).catch(() => {});
+  const sp7 = await fp.evaluate(async () => {
+    const before = window.__sp.slice();
+    await KN.backup.take("自動", { force: true });
+    return { warm: before, take: window.__sp.slice(before.length) };
+  });
+  t.check("7 起動4秒後の温めはゆっくり割る", sp7.warm.join() === "gentle", JSON.stringify(sp7));
+  t.check("7 控えを取る道は一息に割る", sp7.take.join() === "whole", JSON.stringify(sp7));
+
   t.check("エラーが出ていない（F）", !F.errors.length, F.errors.join(" | "));
   await F.browser.close();
   t.done();
