@@ -61,6 +61,10 @@
      区切るあいだに記録が書かれうるので、**ゆっくりの答えは一つの時点の記録ではない**——控えを取る道では使わない
      （温めは答えを捨て、覚え（中身 → 印。中身ごとに正しい）だけを残す）。 */
   const SLICE_MS = 8;
+  /* 離れる（pagehide。読み直し・ほかの頁へ）のも、隠れるのと同じに全速——読み直しは見えたまま離れる。戻れば（pageshow）また。 */
+  let leaving = false;
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", () => { leaving = false; });
   const breathe = () => new Promise((resolve) => {
     if (typeof MessageChannel !== "function") { setTimeout(resolve, 0); return; }
     const ch = new MessageChannel();
@@ -80,7 +84,7 @@
     let until = gentle ? performance.now() + SLICE_MS : Infinity;
     /* 見えていて、区切りの時間を使い切ったか。一息つくのはそのときだけ（区切りの中に await を挟むと、
        仕事は同じ task のまま microtask で続き、主の糸はあかない）。 */
-    const due = () => performance.now() >= until && document.visibilityState !== "hidden";
+    const due = () => performance.now() >= until && !leaving && document.visibilityState !== "hidden";
     const key = async (t, v) => {
       let h = now[t].get(v) || memo[t].get(v);
       if (!h) h = await keyOf(t, v);

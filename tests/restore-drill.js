@@ -512,17 +512,30 @@ async function restoreFromDropbox(page, rowText) {
       }
     };
     try { await P.split(big(salt()), null, { gentle: true }); } finally { window.MessageChannel = MC; delete document.visibilityState; }
+    /* 見えたまま離れる（読み直し＝pagehide）も同じ。戻れば（pageshow）また息をつく。 */
+    let made2 = 0, flip2 = 0;
+    window.MessageChannel = class extends MC {
+      constructor() {
+        super();
+        made2++;
+        if (made2 === 3) { flip2 = made2; dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false })); }
+      }
+    };
+    try { await P.split(big(salt()), null, { gentle: true }); } finally { window.MessageChannel = MC; dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false })); }
+    const back = await run(big(salt()), null, { gentle: true });
     const s = salt(), a = await run(big(s)), b = await run(big(s), null, { gentle: true });
     const book = KN.notes.forExport().noteBook, c = await run(KN.store.get(), book), d = await run(KN.store.get(), book, { gentle: true });
     const ms = (x) => Math.round(x);
     return { whole: ms(whole.sync), wholeGap: ms(whole.gap), soft: ms(soft.sync), softGap: ms(soft.gap), softAll: ms(soft.all), hidden: ms(hidden.sync),
-      sameBig: same(a.r, b.r), sameReal: same(c.r, d.r) && !!d.r.nroot, flip, afterFlip: made - flip };
+      sameBig: same(a.r, b.r), sameReal: same(c.r, d.r) && !!d.r.nroot, flip, afterFlip: made - flip, flip2, afterLeave: made2 - flip2, back: ms(back.sync) };
   });
   t.check("7 ゆっくり割っても答えは一息に割ったときと一字違わず同じ（合成の記録・本物の記録とノート帳）", warm7.sameBig && warm7.sameReal, JSON.stringify(warm7));
   t.check("7 見えている間は主の糸を一続きで止めない（初めの一続きは一息の1/3・いちばん長い塞がりは半分より短い）",
     warm7.soft < Math.max(20, warm7.whole / 3) && warm7.softGap < warm7.wholeGap / 2 && warm7.softAll < 10000, JSON.stringify(warm7));
   t.check("7 隠れているときは息をつかず全速で割る", warm7.hidden > warm7.soft * 3, JSON.stringify(warm7));
   t.check("7 途中で隠れたら、そのとき待っていた一息のあとは息をつかない", warm7.flip === 3 && warm7.afterFlip === 0, JSON.stringify(warm7));
+  t.check("7 見えたまま離れても（pagehide）同じ・戻れば（pageshow）また区切る", warm7.flip2 === 3 && warm7.afterLeave === 0
+    && warm7.back < Math.max(20, warm7.whole / 3), JSON.stringify(warm7));
   /* 起動4秒後の温めだけがゆっくり。控えを取る道（take）は一息。 */
   await fp.reload();
   await settle(fp);
