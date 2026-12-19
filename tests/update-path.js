@@ -13,12 +13,13 @@
       install も失敗し、前の Service Worker のまま（N3）。
    6. D が届く（入口は5秒）：控えの C で開き、D の Service Worker が来ても見えているあいだ・紙が開いているあいだは
       読み直さない。紙を閉じて隠れたら一度だけ読み直して D、居た席へ（N4）。
-   7. 1本だけ変えた E を配る：サーバーへ行く css・js はその1本だけ（N3。ほかは前の控えから写す）。
+   7. 1本だけ変えた E を配る：サーバーへ行く css・js はその1本を含む束だけ（N3。ほかは前の控えから写す）。
 
    A〜D は app.js と base.css の中身が版ごとに違う（`?v=` は中身の印なので、違わないと「新しい css・js」にならない）。
 
    どの場面のあとも「控えの入口が読む css・js は全部同じ控えにある」を見る。
-   刻印（stamp-build.js）は作業用の写しの中だけで走らせる（CLAUDE.md）。 */
+   配る段（pages.yml）と同じく、束ねて（bundle-build.js）から刻印（stamp-build.js）する——どちらも作業用の写しの
+   中だけで走らせる（CLAUDE.md）。 */
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -71,13 +72,14 @@ function swWatch() {
 function stamped(ver, touch) {
   const dir = path.join(work, ver);
   fs.mkdirSync(dir);
-  for (const f of ["index.html", "sw.js", "manifest.webmanifest", "stamp-build.js"]) {
+  for (const f of ["index.html", "sw.js", "manifest.webmanifest", "stamp-build.js", "bundle-build.js"]) {
     fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   }
   for (const d of ["css", "js", "icons"]) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
   for (const [f, tag] of Object.entries(touch)) fs.appendFileSync(path.join(dir, f), `\n/* update-path ${tag} */\n`);
   const sw = path.join(dir, "sw.js");
   fs.writeFileSync(sw, `(${swWatch})();\n${fs.readFileSync(sw, "utf8")}`);
+  execFileSync(process.execPath, ["bundle-build.js", "--deploy"], { cwd: dir, stdio: "ignore" });
   // GITHUB_SHA が引数より先に効くので、CI でも版ごとに付け替える
   execFileSync(process.execPath, ["stamp-build.js"], { cwd: dir, stdio: "ignore", env: { ...process.env, GITHUB_SHA: ver } });
   return dir;
@@ -297,7 +299,9 @@ let browser;
   page.off("response", onRes);
   t.check("4 電波なしでも、揃った一番新しい版（C）で開く", await running(page) === V.C, await running(page));
   const bad = [...served].filter(([, v]) => v !== "200").map(([k, v]) => `${k}（${v}）`);
-  t.check(`4 電波なしの js・css（${served.size}）がどれも控えから 200`, served.size > 50 && !bad.length, bad.slice(0, 5).join(", "));
+  /* 数は C の入口が読む css・js の数（束ねたので js は束の本数）。 */
+  const want = (fs.readFileSync(path.join(DIR.C, "index.html"), "utf8").match(/(?:src|href)="(?:css|js)\/[^"]+"/g) || []).length;
+  t.check(`4 電波なしの js・css（${served.size}/${want}）がどれも控えから 200`, want >= 8 && served.size === want && !bad.length, bad.slice(0, 5).join(", "));
 
   /* 5. D の css・js が取れない（sw.js は届く） */
   Object.assign(srv, { down: false, dir: DIR.D, assetsFail: true, swBlocked: false });
@@ -350,7 +354,8 @@ let browser;
   t.check("7 E で開き、E の Service Worker が入っても読み直さない", loads === 1 && await running(page) === V.E,
     `読み込み ${loads}回・${await running(page)}`);
   const went = [...new Set(srv.code)];
-  t.check("7 1本変えて配ると、サーバーへ行く css・js はその1本", went.length === 1 && went[0] === "js/util.js",
+  const pack = Object.entries(require("../bundle-build").build(ROOT).map).find(([, r]) => r.some((x) => x[2] === "js/util.js"))[0];
+  t.check(`7 1本変えて配ると、サーバーへ行く css・js はその1本を含む束（${pack}）`, went.length === 1 && went[0] === `js/${pack}`,
     `${srv.code.length}回: ${went.slice(0, 5).join(", ")}`);
   await shellIs(V.E, "7");
 

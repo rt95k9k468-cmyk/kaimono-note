@@ -6,7 +6,10 @@
    キーワード（`iconsV2Keys`。言葉だけで絵は無い）は変わらず引けることを見る。
 
    数字は機械で揺れるので、固まりの長さは「前より悪くなっていないか」の目安として
-   出すだけ。落とすのは、昔の絵が残っているときと、絵が引けないとき。 */
+   出すだけ。落とすのは、昔の絵が残っているときと、絵が引けないとき。
+
+   後半は配るときの束（bundle-build.js。docs/dev.md「配るときの束」）：まとめた版を route で開き、
+   起動のエラー0・読む js は束だけ・KN の中身と各画面の要素数が元の版と同じかを見る（門に入っている）。 */
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -55,5 +58,61 @@ const { open, checker } = require("./lib");
   c.check("体重計（Phosphor に無い一枚）は icons-phosphor.js から出る", r.scale);
   c.check("空の絵は使っている5枚だけ（social の house を含む）", r.emptyArt === "basket,donePad,house,notebook,priceTag", r.emptyArt);
   await browser.close();
+
+  /* ---- まとめた版（bundle-build.js。配るときだけ束ねる）----
+     束の中の1本が投げても後ろは走り、投げたものは setTimeout で window の error に届く（頁を開かずに確かめる）。 */
+  const pack = require("../bundle-build");
+  const vm = require("vm");
+  const ran = [];
+  const later = [];
+  vm.runInContext([...pack.wrap("a.js", "ran.push('a'); throw new Error('a 落ちた');"), ...pack.wrap("b.js", "ran.push('b');")].join("\n"),
+    vm.createContext({ ran, setTimeout: (f) => later.push(f) }));
+  let rethrown = "";
+  try { later.forEach((f) => f()); } catch (e) { rethrown = e.message; }
+  c.check("束：1本が投げても次の本は走り、投げたものは後で投げ直す", ran.join() === "a,b" && later.length === 1 && rethrown === "a 落ちた", `${ran} ${later.length} ${rethrown}`);
+
+  /* 元の版とまとめた版を同じように開き、起動のエラー0・KN の中身・各画面の要素数を比べる。
+     まとめた版は頁の route で index.html と js/_pack*.js を差し替える（Service Worker は open() が止めている）。 */
+  const built = pack.build();
+  const SCREENS = ["list", "todo", "archive", "notes", "social", "diet", "prices", "settings"];
+  const look = async (packed) => {
+    let js = 0;
+    const o = await open({
+      before: async (ctx, pg) => {
+        pg.on("request", (q) => { if (/\/js\/[^/?]+\.js/.test(q.url())) js++; });
+        if (!packed) return;
+        await pg.route(/\/index\.html(\?|$)/, (q) => q.fulfill({ contentType: "text/html; charset=utf-8", body: built.html }));
+        await pg.route(/\/js\/_pack\d+\.js(\?|$)/, (q) => {
+          const p = built.packs.find((x) => q.request().url().includes(`/js/${x.name}`));
+          return p ? q.fulfill({ contentType: "text/javascript; charset=utf-8", body: p.text }) : q.fulfill({ status: 404, body: "" });
+        });
+      },
+    });
+    const kn = await o.page.evaluate(() => Object.keys(KN).sort().map((k) => `${k}:${KN[k] && typeof KN[k] === "object" ? Object.keys(KN[k]).length : typeof KN[k]}`).join(" "));
+    const n = {};
+    for (const s of SCREENS) {
+      await o.page.evaluate((s) => KN.app.showScreen(s), s);
+      /* 動きの終わりを決め打ちで待たない：要素数が3回続けて同じになるまで（上限3秒）。 */
+      let last = -1, same = 0;
+      for (let t = 0; t < 30 && same < 3; t++) {
+        await o.page.waitForTimeout(100);
+        const k = await o.page.evaluate((s) => document.querySelector(`.screen[data-screen="${s}"]`).querySelectorAll("*").length, s);
+        same = k === last ? same + 1 : 0;
+        last = k;
+      }
+      n[s] = last;
+    }
+    await o.browser.close();
+    return { js, kn, n, errors: o.errors };
+  };
+  const a = await look(false);
+  const b = await look(true);
+  console.log(`  まとめた版: js ${a.js}本 → ${b.js}本（${built.packs.map((p) => `${p.name} ${pack_kb(p.text)}`).join("・")}）`);
+  c.check("まとめた版：起動でエラーが出ない", b.errors.length === 0, b.errors.join("\n"));
+  c.check("まとめた版：読む js は束だけ", b.js === built.packs.length, `${b.js} 本`);
+  c.check("まとめた版：KN の中身が元と同じ", a.kn === b.kn, `元: ${a.kn}\n      束: ${b.kn}`);
+  for (const s of SCREENS) c.check(`まとめた版：${s} の要素数が元と同じ`, a.n[s] === b.n[s] && a.n[s] > 0, `元 ${a.n[s]}・束 ${b.n[s]}`);
   c.done();
 })();
+
+function pack_kb(s) { return `${Math.round(Buffer.byteLength(s) / 1024)}KB`; }

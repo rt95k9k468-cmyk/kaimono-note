@@ -18,7 +18,7 @@
 | `undo-toast.js` | 「戻す」を揃える（roadmap-2.0 の V18・docs/look.md の「元に戻す」）。 |
 | `undo-gone.js` | さっき消したもの（2026年10月10日、roadmap-seamless の N13 の X18 (c)、docs/… |
 | `top-tap.js` | 上のきわ（状態バー）を押すと上へ（タッチの端末として開く）。画面は送る器、紙が開いていればいちばん上の紙の本体 |
-| `startup.js` | 起動（C3）。4倍遅い CPU で開き、50ms を越える仕事と最初に描けた時刻を出す（数字は目安）。 |
+| `startup.js` | 起動（C3）。4倍遅い CPU の長い仕事と最初の描画・まとめた版（束）が元と同じに開くか。 |
 | `text-size.js` | 文字の大きさ（B11）。既定は標準で倍率を書かない、設定の札で特大にすると本文と設定の字が 1.25 倍・読み直しても… |
 | `arrive.js` | 開いたとき満ちる・押した席の絵が応える（2026年9月29日）。 |
 | `arrive-tabs.js` | 開いたときの一拍を四つのタブへ（roadmap-unify の U16）。 |
@@ -81,7 +81,7 @@
 | `run-all.js` | 台本ではなく回し役（R19）。上の「まとめて回す」 |
 | `registry.js` | 3か所の登録（R21）・SHA と lock（監-10）・大きさ・コメントの日付。ブラウザ不要。 |
 | `offline.js` | 電波なしで開けるか（R21）。**アプリを開かずに Service Worker だけ入れ**（開くと、ネットで取った… |
-| `update-path.js` | 版の入れ替えの道（roadmap-seamless の N1・N2・N3・3節の2）。 |
+| `update-path.js` | 版の入れ替えの道（roadmap-seamless の N1・N2・N3・3節の2）。束ねてから刻印。 |
 | `resume.js` | 読み直し・閉じられたあとも居た場所へ（roadmap-seamless の N4・X14 の (b)、docs/scr… |
 | `audit.js` | 記録の点検（R28）と持ち主の無い品物（R18）。 |
 | `csp.js` | 二つ目の鍵（R29）。CSP の meta（script-src 'self'・object-src 'none'・b… |

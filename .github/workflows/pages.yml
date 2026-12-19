@@ -66,6 +66,12 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
+      # 起動を速くする束（bundle-build.js。docs/dev.md「配るときの束」）：index.html の順に js を7本へつなぎ、
+      # index.html の script と sw.js の ASSETS を束に差し替える（元の js/ は残す）。刻印より先に——束の中身に印を付ける。
+      # 束ねた版は門の tests/startup.js が確かめている（起動・エラー0・各画面の要素数が元と同じ）。
+      - name: Bundle the scripts
+        run: node bundle-build.js --deploy
+
       # Names the worker's cache after the commit and versions every css/js URL.
       # The URL versioning is what reaches an app already carrying an older
       # worker: that worker fetches navigations from the network, so it picks up
