@@ -1143,6 +1143,7 @@
     const gone = store.goneList();
     const last = exportSub();
     const db = KN.dropbox ? KN.dropbox.status() : null;
+    const spares = KN.spare ? KN.spare.list() : [];
     return [
       card(
         navRow({ title: "バックアップを保存", act: true, onTap: saveBackup }),
@@ -1161,6 +1162,8 @@
           ico: "undo", title: "Dropbox から戻す", off: !db.connected,
           onTap: db.connected ? openDropboxBackups : () => KN.ui.toast("先に Dropbox をつないでください（設定のいちばん上）"),
         }) : null,
+        /* 予備（js/spare.js。保4）：端末の中の三つ目の置き場。置けた日があるときだけ。 */
+        spares.length ? inkRow({ ico: "undo", title: "予備から戻す", onTap: openSpares }) : null,
         gone.length ? inkRow({ ico: "undo", title: "さっき消したもの", value: `${gone.length}件`, onTap: openGone }) : null
       ),
       file,
@@ -1388,6 +1391,39 @@
       rows.append(row);
     });
     h = KN.ui.sheet({ title: "Dropbox のバックアップ", content: body });
+  }
+
+  /* 予備（js/spare.js。保4）：日付の一覧から、いつもの確かめの紙（restoreText。Dropbox から戻すのと同じ道）へ。 */
+  function openSpares() {
+    const list = KN.spare.list();
+    if (!list.length) { KN.ui.toast("予備がありません"); return; }
+    const body = node(html`<div class="stack"><div class="rows js-spare"></div></div>`);
+    const rows = body.querySelector(".js-spare");
+    let h = null;
+    list.forEach((f) => {
+      const row = node(html`
+        <button class="row">
+          <span class="row-main"><span class="row-title">${f.at ? snapStamp(f.at) : formatDate(f.day)}</span></span>
+          <span class="row-chevron">${icon("chevron")}</span>
+        </button>
+      `);
+      row.addEventListener("click", async () => {
+        if (rows.dataset.busy) return;
+        rows.dataset.busy = "1";
+        let ok = false;
+        try {
+          ok = await restoreText(await KN.spare.read(f.day));
+        } catch (err) {
+          KN.ui.toast(`読み込めませんでした（${String((err && err.message) || err)}）`, { long: true });
+          return;
+        } finally { delete rows.dataset.busy; }
+        if (!ok) return;
+        if (h) h.close();
+        if (KN.noteImg) KN.noteImg.pullMissing().catch(() => {});
+      });
+      rows.append(row);
+    });
+    h = KN.ui.sheet({ title: "予備のバックアップ", content: body });
   }
 
   /* 「データを消す」の一段（ダイエットの記録を消す・サンプルを入れる・すべて削除）は

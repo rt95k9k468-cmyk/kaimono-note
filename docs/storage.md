@@ -41,6 +41,7 @@
 | 同 `todoPast` | 過去のやること（外したあとは本物） | 外す前は元から。外したあとは Dropbox の控え | todo-past、todo-out |
 | 同 `snaps`・`snapBodies`・`snapParts` | 自動の控え（ノートつき）。部品の形は最新・前日・14日内の最新の PINNED だけ丸ごとも。14日より先は週・月に一つを1年 | 無い（端末の外が代わり）。いちばん新しくない控えへも戻せる。部品が壊れた日は丸ごと | break 2・10、restore-drill 2・5・6 |
 | localStorage `kaimono-note-snapshots` | 大きな保存場所を使えない日の控え | 無い | （無し） |
+| Cache Storage `kurashi-spare`（予備・保4） | 記録まるごと（日記の本文・ノート込み・gzip）を日に一度・3件 | 無い（サイトのデータごと消えた日は一緒に消える。端末の外が代わり） | restore-drill 8 |
 | idb `kaimono-note-notes` | ノート・前の版・同期の覚え | 自動の控え（設定の頭に一行）・Dropbox の `notes/`・書き出し | break 3、notes-restore、notes-sync |
 | idb `kaimono-note-images`・`-files` | ノートの画像・PDF・daily の今日の一枚（日の行の `photo`） | Dropbox の `images/`・`files/`（戻したあと `pullMissing`）。自動の控え・`exportJSON` には載らない。ノートの書き出し「1件ずつ（zip）」には入るが、**zip から戻す道は無い** | note-files |
 | meta `replica`・`kn-replica`・`kn-desk-held` | 写しの端末の写し・印・置く前の受け箱 | 写しは Dropbox から読み直す。置く前の受け箱は失う | desk-replica、desk-inbox |
@@ -156,6 +157,16 @@
   手放す。大きな保存場所の控えは減らないので、知らせない。
 - 離れる瞬間の控えは「あとで返事が来る」ので、止められると残らないことがある。本体は
   `store.flush` がその場で書いているので、次に開いたときの控えが同じ中身を取る。
+
+## 予備（三つ目の置き場。`js/spare.js`・保4、案は `shots/ho4-plan-2026-12-19.md`）
+
+- 中身は Dropbox と同じ（`exportJSON` の字下げなし）を gzip に。Cache Storage `kurashi-spare`・鍵はローカルの日。日に一度
+  （開いて30秒後・前に出て日が変わったとき）・新しいほうから3件。localStorage・IndexedDB には書かない。
+- 罠：名前を `kaimono-note-*`・`kurashi-season-*` にしない（`sw.js` の activate が消す）。書かない日は Dropbox と同じ門
+  （写しの端末・記録が見当たらない・本文／過去を読めていない・空）＋ノートを読めない日——悪い中身で3件を押し出さない。
+- 隠れているあいだは書かない（WebKit が途中で止めうる）。書いたら読み戻して大きさを照らし、違えば消す。容量で断られたら、
+  2件以上あるときだけ古い一件を外して一度やり直す。
+- 戻す：設定 → バックアップ →「予備から戻す」（1件以上のときだけ）→ `restoreText`。困ったときの記録に一行（件数・大きさ）。
 
 ## Dropbox へ送る（`js/dropbox.js`）
 

@@ -65,7 +65,7 @@
     `);
     const copy = navRow({ ico: "copy", tint: TINT.data, title: "困ったときの記録をコピー", act: true,
       onTap: () => {
-        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : "", KN.dietPast ? KN.dietPast.text() : ""].filter(Boolean).join("\n\n"), "困ったときの記録");
+        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : "", KN.dietPast ? KN.dietPast.text() : "", KN.spare ? KN.spare.text() : ""].filter(Boolean).join("\n\n"), "困ったときの記録");
         KN.errlog.markSeen();
         render();
       } });

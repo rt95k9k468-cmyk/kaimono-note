@@ -62,6 +62,7 @@ const ASSETS = [
   "js/snap-parts.js",
   "js/backup.js",
   "js/dropbox.js",
+  "js/spare.js",
   "js/notes-sync.js",
   "js/audit.js",
   "js/insights.js",

@@ -18,7 +18,7 @@
       入れ物と元が消えた端末で「予備から戻す」→ 元と同じ
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/restore-drill.js */
-const { open, checker, fakeDropbox } = require("./lib");
+const { open, checker, fakeDropbox, URL: APP } = require("./lib");
 
 /* 元にあった値が、一つも消えず・変わらない（restore-practice と同じ物差し。足された欄は見ない）。 */
 const LOST = `window.__lost = function lost(a, b, p) {
@@ -633,7 +633,7 @@ async function restoreFromDropbox(page, rowText) {
 
     /* IndexedDB の入れ物と元（localStorage）が消えた日：予備だけが残る。空の端末は予備を書かず、予備から戻る。 */
     await gp.evaluate(() => Promise.all([KN.store.flush(), KN.liveIdb.flush(), KN.notes.flush()]));
-    await gp.goto(URL.replace("index.html", "manifest.webmanifest"));
+    await gp.goto(APP.replace("index.html", "manifest.webmanifest"));
     await gp.evaluate(async () => {
       localStorage.clear();
       const dbs = indexedDB.databases ? await indexedDB.databases() : [{ name: "kaimono-note" }, { name: "kaimono-note-notes" }];
@@ -643,7 +643,7 @@ async function restoreFromDropbox(page, rowText) {
         setTimeout(res, 3000);
       })));
     });
-    await gp.goto(URL);
+    await gp.goto(APP);
     await settleG();
     const blank8 = await gp.evaluate(async () => ({ blank: KN.store.isBlank(KN.store.get()) && !KN.notes.list().length, r: await KN.spare.run(), n: KN.spare.list().length }));
     const p8d = await peek();
