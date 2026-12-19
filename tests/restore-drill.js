@@ -14,6 +14,8 @@
       見出しも中身も変えない・同じ部品は一度だけ・部品だけの控えへ戻せて、読み直しても組み直せる
    6. 背骨を延ばす（保3）：40日たっても週の控えが一つ残り、組み直して戻せる
    7. 温めはゆっくり割る：答えは同じ・見えている間は主の糸を一続きで止めない・隠れたら全速・控えを取る道は一息
+   8. 三つ目の置き場（保4）：日に一度 Cache Storage へ記録まるごと（日記の本文・ノート込み・gzip）・3件・URL は載らない・
+      入れ物と元が消えた端末で「予備から戻す」→ 元と同じ
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/restore-drill.js */
 const { open, checker, fakeDropbox } = require("./lib");
@@ -559,5 +561,119 @@ async function restoreFromDropbox(page, rowText) {
 
   t.check("エラーが出ていない（F）", !F.errors.length, F.errors.join(" | "));
   await F.browser.close();
+
+  /* ================= 8. 三つ目の置き場（保4。shots/ho4-plan-2026-12-19.md） ================= */
+  const G = await open({ before: (c) => c.route(/dropbox(api)?\.com/, (r) => r.abort()) });
+  const gp = G.page;
+  const settleG = () => settle(gp).then(() => gp.evaluate(() => KN.spare && KN.spare.ready()));
+  await settleG();
+  await gp.evaluate(async () => {
+    const S = KN.store;
+    S.loadSample();
+    S.setDayLog("2026-09-01", { memo: "予備の一日目。", wake: "07:00" });
+    S.setDayLog("2026-09-02", { memo: "予備の二日目。" });
+    S.update((s) => Object.assign(s.settings, { dietAiUrl: "https://ai-test.example/k-ai" }));
+    const at = new Date().toISOString();
+    KN.notes.put({ ...KN.notes.draft(), id: "n-spare", body: "予備のノート", createdAt: at, updatedAt: at });
+    await KN.notes.flush();
+    await KN.store.flush();
+  });
+  const v8 = await truth(gp);
+  const has8 = await gp.evaluate(() => !!(window.KN && KN.spare && KN.spare.run && KN.spare.list));
+  t.check("8 KN.spare がある（run・list）", has8);
+  /* 置き場の中身を読む（名前・鍵・頭の二字・解いた字・見出しの時刻）。 */
+  const peek = () => gp.evaluate(async () => {
+    const S = KN.spare;
+    if (!S) return null;
+    const names = await caches.keys();
+    const box = await caches.open(S.NAME);
+    const out = [];
+    for (const req of await box.keys()) {
+      const res = await box.match(req);
+      const b = new Uint8Array(await res.arrayBuffer());
+      const gz = b[0] === 0x1f && b[1] === 0x8b;
+      const text = gz ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(b);
+      out.push({ url: req.url, gz, text, at: res.headers.get("x-kn-at") });
+    }
+    return { name: S.NAME, names, list: S.list(), items: out.sort((x, y) => y.url.localeCompare(x.url)) };
+  });
+  if (has8) {
+    const ls0 = await gp.evaluate(() => Object.keys(localStorage).sort().join());
+    const r8 = await gp.evaluate(() => KN.spare.run());
+    const p8 = await peek();
+    const today = await gp.evaluate(() => KN.util.todayKey());
+    const it = (p8.items || [])[0] || {};
+    let got = null;
+    try { got = JSON.parse(it.text); } catch (err) { got = null; }
+    t.check("8 その日に一件書く（鍵はローカルの日）", r8 === "kept" && p8.items.length === 1 && it.url.endsWith(`/${today}.json`), `${r8} ${p8.items.map((x) => x.url)}`);
+    t.check("8 名前は sw.js の activate が消す形（kaimono-note-*・kurashi-season-*）でない",
+      p8.names.includes(p8.name) && !/^(kaimono-note-|kurashi-season-)/.test(p8.name), p8.name);
+    t.check("8 gzip で縮めてある", it.gz === true);
+    const memo8 = got ? got.archive.days.filter((d) => d.memo).map((d) => `${d.date}:${d.memo}`).sort().join("|") : "";
+    const notes8 = got && got.noteBook ? got.noteBook.notes.map((x) => `${x.id}:${x.body}`).sort().join("|") : "";
+    t.check("8 中身は記録まるごと：日記の本文・ノートまで一字違わない", got && got.app === "kaimono-note" && memo8 === v8.memo && notes8 === v8.notes
+      && JSON.stringify(await gp.evaluate((s) => KN.store.countsOf(JSON.parse(s)), it.text)) === JSON.stringify(v8.counts), `${memo8.length}/${v8.memo.length} ${notes8.length}/${v8.notes.length}`);
+    t.check("8 資格情報の URL は載らない", got && !("dietAiUrl" in (got.settings || {})) && !("healthRelayUrl" in (got.settings || {})));
+    t.check("8 localStorage に何も足さない", (await gp.evaluate(() => Object.keys(localStorage).sort().join())) === ls0);
+    t.check("8 list はその場で返る（新しい順・日と大きさ）", Array.isArray(p8.list) && p8.list.length === 1 && p8.list[0].day === today && p8.list[0].bytes > 0, JSON.stringify(p8.list));
+    /* 二度目は書かない（日に一度）。 */
+    await gp.evaluate(() => KN.store.addTodo({ title: "予備のあとで足した用事" }));
+    const r8b = await gp.evaluate(() => KN.spare.run());
+    const p8b = await peek();
+    t.check("8 同じ日の二度目は書かない（中身も時刻もそのまま）", r8b !== "kept" && p8b.items.length === 1 && p8b.items[0].at === it.at && p8b.items[0].text === it.text, r8b);
+    /* 4日ぶん書くと新しいほうから3件。 */
+    const r8c = await gp.evaluate(async () => {
+      const out = [];
+      for (const day of ["2026-01-01", "2026-01-02", "2026-01-03"]) out.push(await KN.spare.run({ day }));
+      return out;
+    });
+    const p8c = await peek();
+    t.check("8 日が替われば書き、新しいほうから3件だけ残す", r8c.join() === "kept,kept,kept" && p8c.items.length === 3
+      && p8c.items[0].url.endsWith(`/${today}.json`) && !p8c.items.some((x) => x.url.endsWith("/2026-01-01.json")), `${r8c} ${p8c.items.map((x) => x.url.split("/").pop())}`);
+
+    /* IndexedDB の入れ物と元（localStorage）が消えた日：予備だけが残る。空の端末は予備を書かず、予備から戻る。 */
+    await gp.evaluate(() => Promise.all([KN.store.flush(), KN.liveIdb.flush(), KN.notes.flush()]));
+    await gp.goto(URL.replace("index.html", "manifest.webmanifest"));
+    await gp.evaluate(async () => {
+      localStorage.clear();
+      const dbs = indexedDB.databases ? await indexedDB.databases() : [{ name: "kaimono-note" }, { name: "kaimono-note-notes" }];
+      await Promise.all(dbs.map((d) => new Promise((res) => {
+        const r = indexedDB.deleteDatabase(d.name);
+        r.onsuccess = r.onerror = r.onblocked = () => res();
+        setTimeout(res, 3000);
+      })));
+    });
+    await gp.goto(URL);
+    await settleG();
+    const blank8 = await gp.evaluate(async () => ({ blank: KN.store.isBlank(KN.store.get()) && !KN.notes.list().length, r: await KN.spare.run(), n: KN.spare.list().length }));
+    const p8d = await peek();
+    t.check("8 入れ物ごと消えた端末は空で始まり、予備を書かない（3件そのまま）", blank8.blank && blank8.r !== "kept" && blank8.n === 3
+      && p8d.items[0].text === p8c.items[0].text, JSON.stringify(blank8));
+    await gp.evaluate(() => KN.app.showScreen("settings"));
+    await gp.waitForTimeout(400);
+    await gp.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
+    await gp.waitForTimeout(450);
+    const row8 = gp.locator(".set-layer:last-child .set-row", { hasText: "予備から戻す" }).first();
+    t.check("8 設定 → バックアップに「予備から戻す」", (await row8.count()) === 1);
+    if (await row8.count()) {
+      await row8.click();
+      await gp.waitForTimeout(450);
+      await gp.locator(".set-layer:last-child button.row", { hasText: /\d{1,2}:\d\d/ }).first().click({ timeout: 5000 }).catch(() => {});
+      await gp.waitForSelector(".js-ok", { timeout: 4000 }).catch(() => {});
+      await gp.locator(".js-ok").last().click({ timeout: 4000 }).catch(() => {});
+      await gp.waitForFunction(() => /復元しました/.test(document.body.innerText), null, { timeout: 6000 }).catch(() => {});
+      await gp.waitForFunction((n) => KN.notes.list().length >= n, 1, { timeout: 5000 }).catch(() => {});
+      await gp.waitForTimeout(600);
+      const back8 = await truth(gp);
+      t.check("8 予備から戻すと、件数・日記の本文・ノートが元と同じ", JSON.stringify(back8.counts) === JSON.stringify(v8.counts)
+        && back8.memo === v8.memo && back8.notes === v8.notes, `${JSON.stringify(back8.counts)} / ${JSON.stringify(v8.counts)}`);
+      await gp.reload();
+      await settleG();
+      const again8 = await truth(gp);
+      t.check("8 読み直しても残る", again8.memo === v8.memo && again8.notes === v8.notes);
+    }
+  }
+  t.check("エラーが出ていない（G）", !G.errors.length, G.errors.join(" | "));
+  await G.browser.close();
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
