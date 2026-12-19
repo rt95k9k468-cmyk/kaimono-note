@@ -275,7 +275,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await calm(page);
   const setRows = await page.$$eval(".set-layer:last-child .set-title", (es) => es.map((e) => e.textContent.trim()));
   t.check("設定の social：今日に出す件数・静かな時間・見直し・名前の出し方・書き出し",
-    ["ホームに出す件数", "知らせない時間", "曜日", "時刻", "名前の出し方", "季節のひとこと", "social を書き出す"]
+    ["ホームに出す件数", "知らせない時間", "曜日", "時刻", "名前の出し方", "いつもの指示をコピー", "季節のひとこと", "social を書き出す"]
       .every((w) => setRows.some((r) => r.startsWith(w))), setRows.join("／"));
   await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "知らせない時間" }).click();
   await calm(page);
@@ -2438,6 +2438,64 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const apU = await page.evaluate(() => { const L = KN.store.social; return { inbox: L.list("inbox").length, holds: L.list("holds").length,
     due: L.list("suggestions").find((x) => x.title === "試験の手配").dueDate, done: L.list("suggestions").find((x) => x.title === "試験の連絡").status }; });
   t.check("付録C を元に戻す：受信箱・保留・期限・完了が全部もとへ", apU.inbox === 0 && apU.holds === 0 && apU.due === "2099-01-10" && apU.done === "open", JSON.stringify(apU));
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* ---------- AI 区切り4：いつもの指示（一度だけ渡す）・続柄で引く・ひとことに貼る ---------- */
+  const STAND = ["声で話した答えです。", "【取り込み】", "+贈答 | 向き=あげた | 日付=2099-01-02 | 相手=妻 | 品=試験の花 | 行事=誕生日",
+    "+予定 | 日時=2099-01-03 | 内容=試験の食事 | 人=母", "+贈答 | 向き=予定 | 日付=2099-01-04 | 相手=娘 | 品=試験の本 | 行事=クリスマス", "【取り込み終わり】"].join("\n");
+  const sd = await page.evaluate((resp) => {
+    const L = KN.store.social, A = KN.socialAi;
+    KN.store.reset();
+    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const mom = L.add("people", { displayName: "試験の母", aliases: ["おかあさん"], sex: "female" });
+    const d1 = L.add("people", { displayName: "試験の上の娘", sex: "female", householdId: hw.id });
+    const d2 = L.add("people", { displayName: "試験の下の娘", sex: "female", householdId: hw.id });
+    L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id,
+      relations: [{ toPersonId: mom.id, kind: "parent" }, { toPersonId: d1.id, kind: "child" }, { toPersonId: d2.id, kind: "child" }] });
+    const wife = L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: hw.id });
+    const ctx = { people: L.list("people"), households: L.list("households") };
+    const s2 = A.standing(ctx, { level: 2 }), s1 = A.standing(ctx, { level: 1 });
+    const p = A.parse(resp, { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} });
+    const flat = A.parse(resp.split("\n").join(" "), { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} });
+    return { s2, s1, ids: { mom: mom.id, wife: wife.id, d: [d1.id, d2.id].sort().join() },
+      refs: p.items.map((i) => i.refs.map((r) => `${r.status}:${r.status === "ok" ? r.id : r.ids.slice().sort().join()}`).join()), flat: flat.items.map((i) => i.label) };
+  }, STAND);
+  t.check("いつもの指示：日付・T-番号・変える行が無く、足す形・要確認・行事・例・呼び方（呼び名で、名前は出さない）が入る",
+    /^【くらしノート いつもの指示】/.test(sd.s2) && !/\d{4}-\d{2}-\d{2}|T-\d/.test(sd.s2) && !/^[~✓-]やること/m.test(sd.s2) && /^\+贈答 \|/m.test(sd.s2) && /^\?要確認/m.test(sd.s2)
+    && /出産・結婚/.test(sd.s2) && /^呼び方：.*自分.*妻/m.test(sd.s2) && /おかあさん/.test(sd.s2) && !/試験の(本人|妻|母)/.test(sd.s2) && !/知人/.test(sd.s2)
+    && /^家：わが家/m.test(sd.s2) && /試験の本人/.test(sd.s1), sd.s2);
+  t.check("貼り戻しの名前：呼び方の表が無くても 妻・母（続柄）で人に結び、娘が二人なら選ばせる",
+    sd.refs[0] === `ok:${sd.ids.wife}` && sd.refs[1] === `ok:${sd.ids.mom}` && sd.refs[2] === `ambiguous:${sd.ids.d}`, JSON.stringify(sd));
+  t.check("貼り戻し：一行の欄に貼られて改行が落ちても、行の頭で切り直して読む", sd.flat.join("|") === "贈答：試験の花|予定：試験の食事|贈答：試験の本", sd.flat.join("|"));
+  /* ひとことの紙に貼る → 紙が閉じ、AI の「返事を貼る」が読んだ差分つきで開く。 */
+  await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); KN.screens.social.quick(); });
+  await calm(page);
+  await page.evaluate((resp) => {
+    const dt = new DataTransfer(); dt.setData("text/plain", resp);
+    document.querySelector('input[aria-label="ひとこと"]').dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, STAND);
+  await calm(page);
+  const qp = await page.evaluate(() => ({ quick: !!document.querySelector('input[aria-label="ひとこと"]'), face: KN.screens.social.face(),
+    tab: (document.querySelector("#screen-social .sc-ai .js-tab .chip[aria-pressed=true]") || {}).dataset?.id, text: (document.querySelector("#screen-social .js-in") || {}).value || "",
+    rows: document.querySelectorAll("#screen-social .sc-ai-row").length, sum: (document.querySelector("#screen-social .sc-ai-sum") || {}).textContent, inbox: KN.store.social.list("inbox").length }));
+  t.check("ひとことに【取り込み】を貼ると、紙が閉じて AI の「返事を貼る」が読んだ差分つきで開く（受信箱には入れない）",
+    !qp.quick && qp.face === "ai" && qp.tab === "paste" && qp.text.includes("【取り込み】\n+贈答") && qp.rows === 3 && qp.sum === "追加3" && qp.inbox === 0, JSON.stringify(qp));
+  await page.click(`${AI} .js-go`);
+  await calm(page);
+  const qa = await page.evaluate((ids) => { const L = KN.store.social;
+    return { flower: (L.list("gifts").find((g) => g.item === "試験の花") || {}).personIds, meal: (L.list("interactions").find((x) => x.summary === "試験の食事") || {}).personIds,
+      inbox: L.list("inbox").map((x) => x.text), wife: ids.wife, mom: ids.mom }; }, sd.ids);
+  t.check("反映：妻あての贈答と母との予定が入り、娘（二人）の行は受信箱へ",
+    String(qa.flower) === qa.wife && String(qa.meal) === qa.mom && qa.inbox.length === 1 && /試験の本/.test(qa.inbox[0]), JSON.stringify(qa));
+  await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai").slice(-1)[0].id));
+  /* 返事を貼る欄に貼ったときは、「読む」を押さずに差分が出る。 */
+  await page.evaluate((resp) => {
+    const inp = document.querySelector("#screen-social .js-in"); inp.value = resp;
+    inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true }));
+  }, STAND);
+  await calm(page);
+  t.check("返事を貼る欄に貼ると、押さずに読む", (await page.$$eval("#screen-social .sc-ai-row", (rs) => rs.length)) === 3, "");
+  await page.click(`${AI} .js-clear`);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 9：運営（夫婦）— 計算 ---------- */

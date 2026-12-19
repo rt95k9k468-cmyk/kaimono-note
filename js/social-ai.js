@@ -254,6 +254,30 @@
     return { text, ids: keepIds, names, trimmed, purpose: P.id, level };
   }
 
+  /** いつもの指示（AI のプロジェクトに一度だけ貼る。毎回のブリーフの代わりに、話したことを【取り込み】で返させる）。
+      古くならない字だけ（作成日・T-番号・予定は入れない）。呼び方は o.level（既定 2）の表から、「知人」は出さない。戻り 字。 */
+  function standing(ctx, o = {}) {
+    const N = namer(+o.level || 2, live(ctx.people), live(ctx.households));
+    const who = [], homes = [];
+    for (const [label, v] of N.table) if (!/^知人|^家$/.test(label.replace(/（\d+）$/, ""))) (v.kind === "person" ? who : homes).push(label);
+    const rules = [
+      "返事は短く。最後に【取り込み】〜【取り込み終わり】をコード枠に入れて付ける",
+      "1行1件。先頭は記号（+ 追加・? 要確認）と種類、そのあと「 | 」で区切った 項目=値",
+      "日付は YYYY-MM-DD、時刻は HH:MM。「昨日」「来週の土曜」は今日の日付から計算する",
+      "言っていない項目は書かない。分からないことは推測せず「?要確認」の行にする",
+      "金額は数字だけ（円）",
+      "買った贈り物をまだ渡していなければ 向き=予定（日付は渡す日）",
+      `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
+      "人・家は下の呼び方で書く。無い人は言ったまま"];
+    return ["【くらしノート いつもの指示】",
+      "私が話したこと（買った・もらった・あげた・会った・予定・やること・決めたこと・保留・人や家のメモ）を、くらしノートに貼れる形にしてください。",
+      "ルール：", ...rules.map((r) => `- ${r}`),
+      "形式：", ...FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l)),
+      "例：「昨日、妹に出産祝いでスタイを3000円で渡した。来月10日に母と食事」",
+      "【取り込み】", "+贈答 | 向き=あげた | 日付=（昨日の日付） | 相手=妹 | 品=スタイ | 金額=3000 | 行事=出産", "+予定 | 日時=（来月10日の日付） | 内容=食事 | 人=母", "【取り込み終わり】",
+      `呼び方：${who.join("・") || "（まだいない）"}`, ...(homes.length ? [`家：${homes.join("・")}`] : [])].join("\n");
+  }
+
   /* ---------------- 貼り戻しの解析 ---------------- */
 
   const MARK = { "+": "add", "＋": "add", "~": "change", "～": "change", "〜": "change", "✓": "done", "✔": "done", "-": "drop", "－": "drop", "?": "check", "？": "check" };
@@ -263,29 +287,45 @@
   const WALLET = { 共通: "shared", 自分: "self", 妻: "spouse" };
   const KINDS = ["やること", "予定", "贈答", "人メモ", "家メモ", "決定", "保留", "要確認"];
 
+  /* 一行の欄に貼られて改行が落ちたら、行の頭（記号＋種類）で切り直す。 */
+  const HEAD = new RegExp(`\\s*([+＋~～〜✓✔\\-－?？])(?=(?:${KINDS.join("|")})(?:[\\s|｜]|$))`, "g");
+  const relined = (body) => (/\n/.test(body.trim()) ? body : body.replace(HEAD, "\n$1"));
   const between = (text) => {
     const s = String(text || "").indexOf("【取り込み】");
     if (s < 0) return null;
     const from = s + "【取り込み】".length;
     const e = String(text).indexOf("【取り込み終わり】", from);
-    return { body: String(text).slice(from, e < 0 ? undefined : e), open: e < 0 };
+    return { body: relined(String(text).slice(from, e < 0 ? undefined : e)), open: e < 0 };
   };
   const yenOf = (s) => { const m = /^[¥￥]?\s*([\d,，]+)\s*円?$/.exec(String(s || "").normalize("NFKC").trim()); return m ? +m[1].replace(/[,，]/g, "") : null; };
 
-  /** 名前を引く（呼び方の表 → 登録の名前・ふりがな・別名の完全一致）。{ name, kind, status: ok|missing|ambiguous, id, ids }。 */
+  /** 続柄で引く表（「kind:呼び方」→ id の並び）。自分・妻・母・わが家…を、呼び方の表の無い貼り戻し（いつもの指示）でも結ぶ。
+      同じ続柄が二人なら並びのまま（選ばせる）。「知人」「家」は引かない。 */
+  function kinTable(people, households) {
+    const t = {};
+    for (const [label, v] of namer(3, live(people), live(households)).table) {
+      const b = label.replace(/（\d+）$/, "");
+      if (/^知人|^家$/.test(b)) continue;
+      (t[`${v.kind}:${b}`] = t[`${v.kind}:${b}`] || []).push(v.id);
+    }
+    return t;
+  }
+
+  /** 名前を引く（呼び方の表 → 登録の名前・ふりがな・別名の完全一致 → 続柄）。{ name, kind, status: ok|missing|ambiguous, id, ids }。 */
   function look(name, ctx, want) {
     const raw = String(name || "").trim();
-    const key = fk(raw.replace(/(さん|くん|君|ちゃん|様|さま)$/, "")) || fk(raw);
+    const bare = raw.replace(/(さん|くん|君|ちゃん|様|さま)$/, "");
+    const key = fk(bare) || fk(raw);
     const res = { name: raw, kind: want, status: "missing", id: null, ids: [] };
-    const tbl = ctx.names || {};
+    const tbl = ctx.names || {}, kin = ctx.kin || {};
     const hit = (k, kind) => { const v = tbl[k]; return v && v.kind === kind ? v : null; };
     const tryKind = (kind) => {
       const t = hit(raw, kind);
       if (t) return [t.id];
-      if (kind === "person") {
-        return live(ctx.people).filter((p) => [p.displayName, p.kana, ...(p.aliases || [])].some((n) => n && (fk(n) === key || fk(n) === fk(raw)))).map((p) => p.id);
-      }
-      return live(ctx.households).filter((h) => h.name && (fk(h.name) === fk(raw) || fk(h.name) === key)).map((h) => h.id);
+      const reg = kind === "person"
+        ? live(ctx.people).filter((p) => [p.displayName, p.kana, ...(p.aliases || [])].some((n) => n && (fk(n) === key || fk(n) === fk(raw)))).map((p) => p.id)
+        : live(ctx.households).filter((h) => h.name && (fk(h.name) === fk(raw) || fk(h.name) === key)).map((h) => h.id);
+      return reg.length ? reg : kin[`${kind}:${raw}`] || kin[`${kind}:${bare}`] || [];
     };
     for (const kind of want === "any" ? ["person", "household"] : [want]) {
       const ids = tryKind(kind);
@@ -300,6 +340,7 @@
       戻り { found, open（終わりの印が無い）, items, check, inbox, counts }。 */
   function parse(text, ctx) {
     const blk = between(text);
+    if (blk && !ctx.kin) ctx = { ...ctx, kin: kinTable(ctx.people, ctx.households) };
     const out = { found: !!blk, open: !!(blk && blk.open), items: [], check: [], inbox: [], counts: { add: 0, change: 0, done: 0, drop: 0, check: 0, inbox: 0 } };
     if (!blk) return out;
     const today = ctx.today;
@@ -558,5 +599,5 @@
     return { ids, names };
   }
 
-  KN.socialAi = { PURPOSES, purposeOf, FORMAT, LIMIT, KEEP, realDay, dayText, namer, brief, parse, apply, undo, history, remember, tablesOf };
+  KN.socialAi = { PURPOSES, purposeOf, FORMAT, LIMIT, KEEP, realDay, dayText, namer, brief, standing, kinTable, parse, apply, undo, history, remember, tablesOf };
 })();

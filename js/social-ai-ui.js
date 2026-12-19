@@ -221,6 +221,11 @@
     inp.value = st.text;
     const paint = () => diff.replaceChildren(...(st.parsed ? [diffPart(st.parsed)] : []));
     inp.addEventListener("input", () => { st.text = inp.value; if (st.parsed) { st.parsed = null; paint(); } });
+    /* 【取り込み】を貼ったら、読むまで済ませる（「読む」を押す手を省く）。 */
+    inp.addEventListener("paste", () => setTimeout(() => {
+      if (!inp.value.includes("【取り込み】")) return;
+      st.text = inp.value; st.parsed = A().parse(st.text, parseCtx()); paint();
+    }, 0));
     $(".js-clear").addEventListener("click", () => { inp.value = ""; st.text = ""; st.parsed = null; paint(); });
     $(".js-read").addEventListener("click", () => { st.text = inp.value; st.parsed = A().parse(st.text, parseCtx()); KN.motion.fire("select"); paint(); });
     paint();
@@ -288,5 +293,12 @@
     return wrap;
   }
 
-  KN.socialAiUi = { face, undoRec };
+  /** ほかの口（ひとことの紙）に貼られた【取り込み】を持って「返事を貼る」を開き、読んだ差分まで出す。 */
+  function openPaste(text) {
+    tab = "paste"; st.text = String(text || ""); st.parsed = A().parse(st.text, parseCtx());
+    KN.motion.fire("select");
+    if (S().face() === "ai") S().render(); else S().toFace("ai");
+  }
+
+  KN.socialAiUi = { face, undoRec, openPaste };
 })();

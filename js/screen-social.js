@@ -904,9 +904,12 @@
       KN.motion.fire("save");
       KN.ui.toast(say, { action: { label: "元に戻す", onClick: () => { undo(); if (also) also.undo(); } } });
     };
+    /* AI の【取り込み】なら、紙を閉じて AI の「返事を貼る」で読む（docs/social/screen.md「AI」）。 */
+    const toAi = (text) => { h.close(); KN.socialAiUi.openPaste(text); };
     function submit() {
       const text = input.value.trim();
       if (!text) { input.focus(); return; }
+      if (!also && text.includes("【取り込み】")) return toAi(text);
       /* もらった・あげた（札か、ことばの向き）で、向き・品・行事・相手が決まれば贈答に。足りなければ受信箱へ。 */
       if (!tag || tag === "もらった" || tag === "あげた") {
         const g = KN.social.parseGift(text, { ...giftCtx(), tag });
@@ -933,6 +936,13 @@
       fin("メモに入れました", () => L().remove("inbox", rec.id));
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
+    /* 一行の欄は改行を落とすので、貼る前の字で読む。 */
+    input.addEventListener("paste", (e) => {
+      const t = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (also || !t || !t.includes("【取り込み】")) return;
+      e.preventDefault();
+      toAi(t);
+    });
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     if (pre && pre.text) input.value = pre.text;
