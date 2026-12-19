@@ -149,7 +149,11 @@ const { open, checker, toShop } = require("./lib");
     && Math.abs(fromSet.gap) <= 2, JSON.stringify(fromSet));
 
   /* 暦の出入りは横の流れと同じ一拍で（毎フレーム並べ直さない。js/head.js の moveCal） */
+  /* 印は並べ終えた後・描く前に付く（moveCal の laidOut＝ResizeObserver の初回）。押した直後の同じ隙間で読むと、
+     最初のコマの前でまだ無い（CI で二度とも落ちた）。付くまで待ってから読む。 */
+  const marked = (cls) => page.waitForSelector(`#head .head-cal.${cls}`, { state: "attached", timeout: 1500 }).catch(() => {});
   await tab("todo");
+  await marked("is-cal-in");
   const moving = await page.evaluate(() => ({
     cal: document.querySelector("#head .head-cal").className,
     panes: document.getElementById("panes").className,
@@ -164,6 +168,7 @@ const { open, checker, toShop } = require("./lib");
   const back = await headLook();
   t.check("やることへ移ると暦・日付が戻る", back.cal && back.date && !back.name, JSON.stringify(back));
   await tab("notes");
+  await marked("is-cal-out");
   const leaving = await page.evaluate(() => {
     const c = document.querySelector("#head .head-cal");
     return { cls: c.className, kids: c.childElementCount, pos: getComputedStyle(c).position,

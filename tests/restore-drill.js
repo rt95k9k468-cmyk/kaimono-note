@@ -496,7 +496,11 @@ async function restoreFromDropbox(page, rowText) {
     };
     const same = (x, y) => x.root === y.root && x.nroot === y.nroot && x.text === y.text && x.notes === y.notes
       && x.put.size === y.put.size && [...x.put].every(([h, v]) => y.put.get(h) === v);
-    const whole = await run(big(salt())), soft = await run(big(salt()), null, { gentle: true });
+    /* いちばん長い塞がりは一度の止まりで決まる。CI の WebKit はときどき一コマだけ止まる（tests/README.md「動きの長さを壁時計の
+       合計で測らない」）。割れていなければ毎回長いので、ゆっくりのほうは三度のうちいちばん短い塞がりで見る。 */
+    const whole = await run(big(salt()));
+    let soft = null;
+    for (let i = 0; i < 3; i++) { const r = await run(big(salt()), null, { gentle: true }); if (!soft || r.gap < soft.gap) soft = r; }
     const hide = Object.getOwnPropertyDescriptor(document, "visibilityState");
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     let hidden;
