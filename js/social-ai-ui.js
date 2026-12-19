@@ -113,7 +113,7 @@
   function choiceRow(it, r) {
     const row = node(html`<div class="sc-ai-pick"><span class="sc-ai-who">${r.name}</span><div class="js-c"></div></div>`);
     const opts = [{ id: "inbox", label: "メモへ" }];
-    if (r.status === "missing") opts.push({ id: "create", label: "新しく作る" });
+    if (r.status === "missing" && !r.keep) opts.push({ id: "create", label: "新しく作る" });
     for (const id of r.ids || []) {
       const rec = r.kind === "household" ? L().get("households", id) : L().get("people", id);
       opts.push({ id, label: (rec && (rec.displayName || rec.name)) || "名前なし" });
@@ -192,9 +192,10 @@
     let res;
     try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; KN.ui.toast("反映できませんでした"); return; }
     const lines = [...p.items.filter((i) => i.on).map((i) => i.label), ...p.check.filter((c) => c.on).map((c) => `要確認：${c.text}`), ...p.inbox.map((x) => x.text)];
-    Lx.update("ai", rec.id, { response: text, diff: res.diff, counts: res.counts, applied: lines, appliedAt: new Date().toISOString(), undone: false });
+    Lx.update("ai", rec.id, { response: text, diff: res.diff, counts: res.counts, to: res.to, applied: lines, appliedAt: new Date().toISOString(), undone: false });
     KN.motion.fire("save");
-    KN.ui.toast("反映しました", { action: { label: "元に戻す", onClick: () => undoRec(rec.id) } });
+    /* 行き先と件数（「贈り物に1・予定に1」）。 */
+    KN.ui.toast(A().toText(res.to) || "反映しました", { action: { label: "元に戻す", onClick: () => undoRec(rec.id) } });
   }
 
   function undoRec(id) {
@@ -272,7 +273,7 @@
     for (const r of list) {
       const li = node(html`
         <li class="sc-row" data-id="${r.id}">
-          <button type="button" class="sc-row-hit"><span class="sc-row-text">${purposeLabel(r)}<span class="sc-tag">${r.undone ? "戻した" : countText(r.counts) || ""}</span></span>
+          <button type="button" class="sc-row-hit"><span class="sc-row-text">${purposeLabel(r)}<span class="sc-tag">${r.undone ? "戻した" : (r.to ? A().toText(r.to, "") : countText(r.counts)) || ""}</span></span>
             <span class="sc-row-when">${when(r.createdAt)}</span></button>
         </li>
       `);

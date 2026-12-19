@@ -2498,6 +2498,90 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await page.click(`${AI} .js-clear`);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
+  /* ---------- AI 区切り5：足した行き先（ほしい物・出来事・帰省・相談・行きたい所・子ども・daily）・行き先の一言・どの欄に貼っても ---------- */
+  const MORE = ["【取り込み】", "+ほしい物 | 人=母 | 品=試験の膝掛け", "+出来事 | 種類=入院 | 日付=2099-02-01 | 人=母 | メモ=試験の見舞い",
+    "+帰省 | 出発=2099-03-01 | 帰り=2099-03-03 | 名前=試験の帰省 | 持ち物=試験の土産、試験の傘", "+相談 | 内容=試験の相談",
+    "+行きたい所 | 名前=試験の公園 | 種類=遊ぶ | どこ=試験の町", "+ことば | ことば=試験のわんわん | 種類=はじめて | 日付=2099-01-05",
+    "+もらった物 | 相手=母 | 品=試験の積み木 | 日付=2099-01-06 | 金額=3000", "+買うもの | 品=試験の牛乳 | 数=2",
+    "+用事 | 内容=試験の電球を替える | 日付=2099-01-07 | 時刻=19:00", "【取り込み終わり】"].join("\n");
+  const TO = "ほしい物に1・出来事に1・帰省に1・相談に1・行きたい所に1・ことばに1・もらった物に1・買うものに1・daily のやることに1";
+  const seed5 = () => {
+    const L = KN.store.social;
+    KN.store.reset();
+    const hw = L.add("households", { name: "わが家", owner: "both" });
+    const mom = L.add("people", { displayName: "試験の母", sex: "female" });
+    const kid = L.add("people", { displayName: "試験の子", roles: ["child"], householdId: hw.id });
+    L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id, relations: [{ toPersonId: mom.id, kind: "parent" }, { toPersonId: kid.id, kind: "child" }] });
+    return { mom: mom.id, kid: kid.id };
+  };
+  await page.evaluate(`window.__seed5 = ${seed5}`);
+  const m5 = await page.evaluate((resp) => {
+    const L = KN.store.social, A = KN.socialAi, ids = window.__seed5();
+    const ctx = { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} };
+    const p = A.parse(resp, ctx), res = A.apply(p, ctx, L, "x"), D = KN.store.get();
+    const one = (shelf, f) => L.list(shelf).find(f) || {};
+    const prod = D.products.find((x) => x.name === "試験の牛乳") || {};
+    const got = { n: p.items.length, bad: p.check.length + p.inbox.length, to: A.toText(res.to),
+      wish: ((L.get("people", ids.mom).wishes || [])[0] || {}).text, ev: one("events", (x) => x.memo === "試験の見舞い"),
+      trip: one("trips", (x) => x.name === "試験の帰省"), agenda: !!one("agenda", (x) => x.text === "試験の相談").id, spot: one("spots", (x) => x.name === "試験の公園"),
+      word: one("words", (x) => x.text === "試験のわんわん"), gift: one("gifts", (x) => x.item === "試験の積み木"),
+      kidGift: KN.socialKids.giftsOf(L.list("gifts"), L.get("people", ids.kid), 1).length,
+      item: (D.items.find((i) => i.productId === prod.id) || {}).qty, todo: D.todos.find((x) => x.title === "試験の電球を替える") || {} };
+    A.undo(res.diff, L);
+    const D2 = KN.store.get();
+    const back = ["events", "trips", "agenda", "spots", "words", "gifts"].map((s) => L.list(s).length).join() + "|" + (L.get("people", ids.mom).wishes || []).length
+      + "|" + D2.products.some((x) => x.name === "試験の牛乳") + D2.items.length + "|" + D2.todos.some((x) => x.title === "試験の電球を替える");
+    const st = A.standing({ people: L.list("people"), households: L.list("households") }, { level: 2 });
+    return { ids, got, back, st };
+  }, MORE);
+  const a5g = m5.got;
+  t.check("足した行き先9つを読み、反映でそれぞれの棚へ（ほしい物＝人の wishes・出来事・帰省・相談・行きたい所・ことばと もらった物＝子は一人なら省ける）",
+    a5g.n === 9 && a5g.bad === 0 && a5g.wish === "試験の膝掛け" && a5g.ev.kind === "hospital" && String(a5g.ev.personIds) === m5.ids.mom && a5g.ev.date === "2099-02-01"
+    && a5g.trip.start === "2099-03-01" && a5g.trip.end === "2099-03-03" && String(a5g.trip.packing) === "試験の土産,試験の傘" && a5g.agenda
+    && a5g.spot.kind === "play" && a5g.spot.area === "試験の町" && a5g.word.childId === m5.ids.kid && a5g.word.kind === "firstWord" && a5g.word.date === "2099-01-05"
+    && a5g.gift.childId === m5.ids.kid && a5g.gift.nameOn === "child" && a5g.gift.direction === "received" && String(a5g.gift.personIds) === m5.ids.mom && a5g.gift.amount === 3000 && a5g.kidGift === 1,
+    JSON.stringify(a5g));
+  t.check("daily へ：買うもの（品物を作って2こ）とやること（日付・時刻）。元に戻すと品物ごと外れる", a5g.item === 2 && a5g.todo.due === "2099-01-07" && a5g.todo.time === "19:00"
+    && m5.back === "0,0,0,0,0,0|0|false0|false", JSON.stringify({ item: a5g.item, todo: a5g.todo.due, back: m5.back }));
+  t.check("反映の行き先と件数の字", a5g.to === TO, a5g.to);
+  t.check("いつもの指示に足した行き先が載る（形の行・やることと用事の分け方・例に買うもの）",
+    ["+ほしい物 |", "+出来事 | 種類=妊娠|出産", "+帰省 |", "+相談 |", "+行きたい所 |", "+ことば | 子=", "+もらった物 | 子=", "+買うもの |", "+用事 |"].every((x) => m5.st.includes("\n" + x))
+    && /\+用事、買う物は \+買うもの/.test(m5.st) && /^\+買うもの \| 品=牛乳$/m.test(m5.st) && !/\d{4}-\d{2}-\d{2}/.test(m5.st), m5.st);
+  /* どの面の欄に貼っても：相談の紙の欄 → 紙が閉じて「返事を貼る」。反映の一言に行き先と件数。 */
+  const paste5 = (sel, resp) => page.evaluate(([s, r]) => {
+    const dt = new DataTransfer(); dt.setData("text/plain", r);
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.querySelector(s).dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }, [sel, resp]);
+  await page.evaluate(() => { window.__seed5(); KN.app.showScreen("social"); KN.screens.social.toFace("agenda"); KN.socialOps.agendaSheet(null); });
+  await calm(page);
+  await paste5(".sheet.is-open input", MORE);
+  await calm(page);
+  const a5v = await page.evaluate(() => ({ sheets: KN.ui.sheetsOpen(), face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length,
+    agenda: KN.store.social.list("agenda").length }));
+  t.check("相談の紙の欄に【取り込み】を貼ると、紙が閉じて AI の「返事を貼る」が読んだ差分つきで開く（相談は作らない）",
+    a5v.sheets === 0 && a5v.face === "ai" && a5v.rows === 9 && a5v.agenda === 0, JSON.stringify(a5v));
+  await page.click(`${AI} .js-go`);
+  await calm(page);
+  const a5t = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|"));
+  t.check("反映のあとの一言に行き先と件数（「贈り物に1・予定に1」の形）", a5t.includes(TO) && a5t.includes("元に戻す"), a5t);
+  await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai").slice(-1)[0].id));
+  /* 面の中の欄（AI の渡す文の「制約」）でも。ほかの席が前なら拾わない。 */
+  await page.click(`${AI} .js-tab [data-id="brief"]`);
+  await page.evaluate(() => { document.querySelector("#screen-social .sc-ai details").open = true; });
+  await paste5("#screen-social .js-cons", MORE);
+  await calm(page);
+  const a5c = await page.evaluate(() => ({ cons: !!document.querySelector("#screen-social .js-cons"), rows: document.querySelectorAll("#screen-social .sc-ai-row").length }));
+  t.check("面の中の欄（渡す文の制約）に貼っても「返事を貼る」で読む", !a5c.cons && a5c.rows === 9, JSON.stringify(a5c));
+  await page.click(`${AI} .js-clear`);
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await calm(page);
+  const a5off = await paste5("body", MORE);
+  t.check("ほかの席が前のときは拾わない", !a5off && (await page.evaluate(() => KN.store.social.list("ai").length)) === 1, String(a5off));
+  await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
+  await calm(page);
+
   /* ---------- Phase 9：運営（夫婦）— 計算 ---------- */
   const o9 = await page.evaluate(() => {
     const O = KN.socialOps, A = KN.social.addDays;

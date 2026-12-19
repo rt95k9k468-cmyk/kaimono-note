@@ -56,6 +56,18 @@
     els = { nav: root.querySelector(".js-nav"), body: root.querySelector(".js-body") };
     els.nav.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toFace(b.dataset.id); });
     mq.addEventListener("change", render);
+    /* AI の【取り込み】は、どの面・どの欄（紙・上の帯の欄も）に貼っても「返事を貼る」で読む。一行の欄は改行を落とすので貼る前の字で。
+       返事を貼る欄（自分で読む）と、受信箱から移すひとこと（data-ai="off"）は除く。紙は外を押したのと同じに閉じ、閉じきれなければ止まる。 */
+    window.addEventListener("paste", (e) => {
+      if (!root.classList.contains("is-active")) return;
+      const t = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (!t || !t.includes("【取り込み】")) return;
+      if (e.target && e.target.closest && e.target.closest('[data-ai="off"], .sc-ai-in')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (KN.ui.closeSheets()) return;
+      KN.socialAiUi.openPaste(t);
+    }, true);
     /* 頁は左端から引いて戻る（設定・ノートと同じ。AUDIT A5）。引くあいだ一つ前の紙を組んで後ろに置き、戻ると決めたら組み直す。 */
     KN.edgeBack.wire({
       el: root,
@@ -936,13 +948,8 @@
       fin("メモに入れました", () => L().remove("inbox", rec.id));
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
-    /* 一行の欄は改行を落とすので、貼る前の字で読む。 */
-    input.addEventListener("paste", (e) => {
-      const t = e.clipboardData && e.clipboardData.getData("text/plain");
-      if (also || !t || !t.includes("【取り込み】")) return;
-      e.preventDefault();
-      toAi(t);
-    });
+    /* 貼ったときは mount の口が読む（受信箱から移すときは読まない）。 */
+    if (also) input.dataset.ai = "off";
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     if (pre && pre.text) input.value = pre.text;
