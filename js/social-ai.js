@@ -318,6 +318,8 @@
   /* 種類の字 → id（・と空白は見ない）。無ければ null。 */
   const idOf = (list, s) => { const k = String(s || "").replace(/[・\s]/g, ""); const x = list.find((e) => e.label.replace(/・/g, "") === k); return x ? x.id : null; };
   const listOf = (s) => String(s || "").split(/[、,，・]/).map((w) => w.trim()).filter(Boolean);
+  /** 同じ題か（字の幅・かな・空白を見ない）。 */
+  const same = (a, b) => { const k = (x) => fk(x).replace(/\s+/g, ""); return !!k(a) && k(a) === k(b); };
 
   /* 一行の欄に貼られて改行が落ちたら、行の頭（記号＋種類）で切り直す。 */
   const HEAD = new RegExp(`\\s*([+＋~～〜✓✔\\-－?？])(?=(?:${KINDS.join("|")})(?:[\\s|｜]|$))`, "g");
@@ -420,7 +422,10 @@
           const known = ["内容", "期限", "持ち主", "家", "人"];
           const ex = Object.keys(kv).filter((k) => !known.includes(k)).map((k) => `${k}=${kv[k]}`);
           const house = ref("家", "household"), who = ref("人", "person");
-          out.items.push({ ...base, op: "add", fields: { title: kv.内容, dueDate: due.date || null, owner: owner || "both", extra: ex }, refs: [...house.map((r) => ({ ...r, as: "household" })), ...who.map((r) => ({ ...r, as: "person" }))],
+          /* もうある（閉じていない同じ題の提案）は、外して出す（入れたければ印を付ける。plan.md 取3）。 */
+          const dup = sugg.some((x) => !["done", "skipThisYear", "fromNextYear", "never"].includes(x.status) && same(x.title, kv.内容));
+          if (dup) base.warn.push("もうあります");
+          out.items.push({ ...base, on: !dup, op: "add", fields: { title: kv.内容, dueDate: due.date || null, owner: owner || "both", extra: ex }, refs: [...house.map((r) => ({ ...r, as: "household" })), ...who.map((r) => ({ ...r, as: "person" }))],
             label: `やること：${kv.内容}`, show: [due.date ? `期限 ${dayText(due.date)}` : "", owner ? `持ち主 ${kv.持ち主}` : "", need("家") ? `家 ${kv.家}` : "", need("人") ? `人 ${kv.人}` : ""].filter(Boolean) });
           continue;
         }
@@ -574,7 +579,10 @@
         if (need("時刻") && (!tm || +tm[1] > 23 || +tm[2] > 59)) { bad("時刻が読めません"); continue; }
         if (d.date) past(d.date, "日付");
         const time = tm ? `${pad(+tm[1])}:${tm[2]}` : null;
-        out.items.push({ ...base, op: "add", fields: { title: kv.内容, due: d.date || today, time, deadline: dl.date || null }, label: `用事：${kv.内容}`,
+        /* もうある（daily の済んでいない同じ題・同じ日なら済んだものも）は、外して出す（plan.md 取3）。 */
+        const day = d.date || today, dup = (KN.store.get().todos || []).some((t) => same(t.title, kv.内容) && (!(t.done || t.archived) || t.due === day));
+        if (dup) base.warn.push("もうあります");
+        out.items.push({ ...base, on: !dup, op: "add", fields: { title: kv.内容, due: day, time, deadline: dl.date || null }, label: `用事：${kv.内容}`,
           show: [dayText(d.date || today) + (time ? " " + time : ""), dl.date ? `期限 ${dayText(dl.date)}` : ""].filter(Boolean) });
       }
     }

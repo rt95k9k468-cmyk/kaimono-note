@@ -2301,6 +2301,20 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   t.check("いつもの指示：+リスト の形・行きたい所との分け方・日記から拾う物にリスト・今のリストの名前",
     /^\+リスト \| リスト=… \| 内容=… \| メモ=…$/m.test(lsAi.st) && /\+行きたい所、ほかの候補.*\+リスト/.test(lsAi.st) && /リストに入る物だけ/.test(lsAi.st)
     && /^リスト：試験の土産・試験の候補・試験の新しい$/m.test(lsAi.st), lsAi.st);
+  /* 取3：もうある（daily の済んでいない同じ題・同じ日の済んだもの／social の閉じていない同じ題）は外して出す。字の幅・空白は見ない。 */
+  const dupAi = await page.evaluate(() => {
+    const S = KN.store, L = S.social, A = KN.socialAi, U = KN.util;
+    S.addTodo({ title: "試験の電話をかける", due: "2099-02-01" });
+    const old = S.addTodo({ title: "試験の済んだ用事", due: "2099-01-01" });
+    S.update((s) => { const x = s.todos.find((y) => y.id === old.id); x.done = true; x.doneAt = "2099-01-01T10:00:00.000Z"; });
+    L.add("suggestions", { title: "試験のお礼状", source: "manual", status: "open", startDate: U.todayKey(), occurrenceKey: "" });
+    const p = A.parse(["【取り込み】", "+用事 | 内容=試験の 電話をかける | 日付=2099-02-03", "+用事 | 内容=試験の済んだ用事 | 日付=2099-01-01",
+      "+用事 | 内容=試験の済んだ用事 | 日付=2099-01-08", "+用事 | 内容=試験の新しい用事", "+やること | 内容=試験のお礼状", "+やること | 内容=試験の別のお礼", "【取り込み終わり】"].join("\n"),
+      { ...KN.screens.social.ruleCtx(), today: U.todayKey(), ids: {}, names: {} });
+    return p.items.map((i) => `${i.on ? "入" : "外"}:${i.warn.join()}`).join("/");
+  });
+  t.check("取3：もうある用事（済んでいない同じ題・同じ日の済んだもの）とやること（閉じていない同じ題）は「もうあります」で外して出す",
+    dupAi === "外:もうあります/外:もうあります/入:/入:/外:もうあります/入:", dupAi);
 
   /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
   const lg7 = await page.evaluate(() => {
