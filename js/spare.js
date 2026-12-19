@@ -143,7 +143,7 @@
     const hit = known.find((x) => x.day === day);
     const box = can() && (await caches.open(NAME));
     const res = box && (await box.match(hit ? hit.url : urlOf(day)));
-    if (!res) throw new Error("予備が見つかりません");
+    if (!res) throw new Error("予備が見つかりませんでした");
     return unpack(await res.arrayBuffer());
   }
 
