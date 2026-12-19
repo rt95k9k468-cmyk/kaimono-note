@@ -2680,8 +2680,30 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await page.click(`${AI} .js-clear`);
   await page.evaluate(() => KN.app.showScreen("todo"));
   await calm(page);
+  /* 取4：ほかの席（daily）に貼っても social の AI「返事を貼る」が差分つきで開く。道はホームから（‹ でホーム）。 */
   const a5off = await paste5("body", MORE);
-  t.check("ほかの席が前のときは拾わない", !a5off && (await page.evaluate(() => KN.store.social.list("ai").length)) === 1, String(a5off));
+  await calm(page);
+  const a5o = await page.evaluate(() => ({ seat: KN.app.activeScreen(), face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length,
+    up: document.querySelector("#screen-social .sc-page-h .sc-crumb")?.textContent.trim(), ai: KN.store.social.list("ai").length }));
+  t.check("取4：ほかの席に貼っても social の「返事を貼る」が差分つきで開き、道はホームから（反映はまだしない）",
+    a5off && a5o.seat === "social" && a5o.face === "ai" && a5o.rows === 9 && a5o.up === "ホーム" && a5o.ai === 1, JSON.stringify({ a5off, a5o }));
+  await page.click(`${AI} .js-clear`);
+  /* まだ開いていない social でも（見張りは読み込んだときに一つ）。同じ記録の二つ目の頁で、ノートから。 */
+  const paste4Page = await page.context().newPage();
+  await paste4Page.goto(page.url().replace(/#.*$/, ""));
+  await paste4Page.waitForFunction(() => window.KN && KN.app && KN.app.activeScreen && KN.app.activeScreen());
+  const a5n = await paste4Page.evaluate(async (r) => {
+    KN.app.showScreen("notes");
+    await new Promise((ok) => setTimeout(ok, 300));
+    const before = !!document.querySelector("#screen-social .sc-nav");
+    const dt = new DataTransfer(); dt.setData("text/plain", r);
+    const ev = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(ev);
+    await new Promise((ok) => setTimeout(ok, 800));
+    return { before, prevented: ev.defaultPrevented, seat: KN.app.activeScreen(), face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length };
+  }, MORE);
+  await paste4Page.close();
+  t.check("取4：まだ開いていない social でも、ノートに貼ると開いて読む", !a5n.before && a5n.prevented && a5n.seat === "social" && a5n.face === "ai" && a5n.rows === 9, JSON.stringify(a5n));
   await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
   await calm(page);
 
