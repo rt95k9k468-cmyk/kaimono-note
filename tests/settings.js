@@ -327,8 +327,10 @@ const { open, checker } = require("./lib");
   /* 端末の事実（roadmap-seamless の N9）：版・効く機能と最後の5回の起動。時間だけで、日付は残さない。 */
   t.check("コピーの頭に端末の事実（版・ホーム画面・persisted・field-sizing・text-autospace）",
     /^版 \S+ \| ホーム画面 [○×] \| persisted [○×?] \| field-sizing [○×] \| text-autospace [○×]/.test(clip), clip.split("\n")[0]);
-  t.check("最後の起動（入口・組み終わりの時間）がコピーに出る", /起動 (ネット|控え|\?) \| 入口 \d+ms \| 組み終わり \d+ms/.test(clip),
+  t.check("最後の起動（入口・組み終わりの時間）がコピーに出る", /起動 (ネット|控え|\?) \| 入口 \d+ms \| 描画 (\d+ms|\?) \| 組み終わり \d+ms/.test(clip),
     clip.split("\n").slice(0, 3).join(" / "));
+  const P = await page.evaluate(() => KN.errlog.launches().slice(-1)[0] || {});
+  t.check("最後の起動に描画の時間（最初の画面を描き終えるまで）が残る", typeof P.paint === "number" && P.paint >= P.built, JSON.stringify(P));
   const L = await page.evaluate(() => {
     const a = KN.errlog.launches();
     for (let i = 0; i < 7; i++) a.push({ from: "net", entry: 1, built: 2, reload: false });

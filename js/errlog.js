@@ -158,8 +158,20 @@
       openedFrom().then((from) => {
         try {
           const a = launches();
-          a.push({ from, entry, built, reload });
+          a.push({ from, entry, built, reload, paint: null });
           localStorage.setItem(LAUNCH_KEY, JSON.stringify(a.slice(-LAUNCH_MAX)));
+          /* 最初の画面を描き終えた時（二度目の rAF）。隠れた画面では来ない＝「?」のまま。 */
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            try {
+              const paint = Math.round(performance.now());
+              const b = launches();
+              const last = b[b.length - 1];
+              if (last && last.built === built && last.paint == null) {
+                last.paint = paint;
+                localStorage.setItem(LAUNCH_KEY, JSON.stringify(b));
+              }
+            } catch (_) { /* 控えは諦める */ }
+          }));
         } catch (_) { /* 控えは諦める */ }
       });
     } catch (_) { /* 控えで落ちない */ }
@@ -186,6 +198,7 @@
     } catch (_) { /* 測れない */ }
     const from = { net: "ネット", kept: "控え" };
     const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
+      + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}`
       + ` | 組み終わり ${l.built}ms${l.reload ? " | 読み直し" : ""}`);
     /* 記録の大きさと、大きい棚（鍵の名前と字数だけ。中身は出さない）。枠は iPhone でおよそ260万字。 */
     let parts = "";
