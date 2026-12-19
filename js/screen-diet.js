@@ -2089,7 +2089,7 @@
       host.innerHTML = "";
       favs.forEach((t) => {
         const on = picks.has(t.key);
-        const chip = node(html`<button type="button" class="chip ${on ? "is-on" : ""}"
+        const chip = node(html`<button type="button" class="chip ${on ? "is-on" : ""} ${t.wide ? "is-wide" : ""}"
           aria-pressed="${String(on)}" aria-label="${t.detail}">
           <span class="drink-fav-ico">${KN.util.raw(KN.productIcons.byKey(t.icon) || "")}</span>
           <span class="drink-fav-name">${t.label.split(" ")[0]}</span> ${
