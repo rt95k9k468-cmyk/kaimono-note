@@ -215,6 +215,8 @@ const FORBIDDEN = [
   }, days.yest);
   t.check("コピーに先の予定・長期タスクが入らない", copied != null
     && !copied.includes("試験の先の予定") && !copied.includes("試験の長期タスク") && !copied.includes("参考"), String(copied));
+  const stampY = days.yest.replace(/-/g, ".");   // AI が「明日」を日記の日から数える（plan.md 取1）
+  t.check("コピーの頭にその日の日付が一つ", copied != null && copied.startsWith(stampY) && copied.split(stampY).length === 2, String(copied));
 
   /* 問いの元は利用者の記述から書いた字。配る器（js/。GitHub Pages で誰でも読める）に載せず、端末の記録
      （store.asks。設定の「問いの元を取り込む」）にだけ持つ（docs/thinking.md）。出力は場所だけ（字を出さない）。 */

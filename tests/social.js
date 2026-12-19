@@ -2464,6 +2464,8 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
     /^【くらしノート いつもの指示】/.test(sd.s2) && !/\d{4}-\d{2}-\d{2}|T-\d/.test(sd.s2) && !/^[~✓-]やること/m.test(sd.s2) && /^\+贈答 \|/m.test(sd.s2) && /^\?要確認/m.test(sd.s2)
     && /出産・結婚/.test(sd.s2) && /^呼び方：.*自分.*妻/m.test(sd.s2) && /おかあさん/.test(sd.s2) && !/試験の(本人|妻|母)/.test(sd.s2) && !/知人/.test(sd.s2)
     && /^家：わが家/m.test(sd.s2) && /試験の本人/.test(sd.s1), sd.s2);
+  t.check("いつもの指示：日記は日記の日付から数え、拾う物だけ・感想や助言は書かない・無ければ枠なし（取1）",
+    /^- 日記を貼ったら.*日記の日付/m.test(sd.s2) && /^- 日記から拾うのは.*感想・評価・助言は書かない/m.test(sd.s2) && /無ければ枠は付けない/.test(sd.s2), sd.s2);
   t.check("貼り戻しの名前：呼び方の表が無くても 妻・母（続柄）で人に結び、娘が二人なら選ばせる",
     sd.refs[0] === `ok:${sd.ids.wife}` && sd.refs[1] === `ok:${sd.ids.mom}` && sd.refs[2] === `ambiguous:${sd.ids.d}`, JSON.stringify(sd));
   t.check("貼り戻し：一行の欄に貼られて改行が落ちても、行の頭で切り直して読む", sd.flat.join("|") === "贈答：試験の花|予定：試験の食事|贈答：試験の本", sd.flat.join("|"));

@@ -122,7 +122,8 @@
   /** クリップボードへ。断られたら false を返します（写すのは KN.util.copy 一か所）。 */
   function copyText(text) { return U.copy(text); }
 
-  /** その日の日記・起床就寝・やること・買うもの・からだを一つの文に。日付は書かない（本文の頭に本人が書く）。
+  /** その日の日記・起床就寝・やること・買うもの・からだを一つの文に。日付は本文の頭の行（dailyStamp）、無ければ写しの頭にだけ足す
+      （AI が「明日」を日記の日から数える。plan.md 取1）。
       dayFeed は済ませたものだけ（写さず引く）。見出しは「完了したこと」のように済んだと分かる言い方——AIが
       まだの予定と読まないように。 */
   const DIET_SLOTS = [
@@ -137,6 +138,7 @@
     const blocks = [];
     /* よかったことの印は、ここで「よかった：」の字に（本文には書かない。KN.diaryPosts.outText）。 */
     const memo = KN.diaryPosts.outText((cur.memo || "").trim());
+    if (!stampHead(cur.memo).some((l) => STAMP_LINE.test(l))) blocks.push(`${day.replace(/-/g, ".")}（${U.weekdayJa(day)}）`);
     if (memo) blocks.push(memo);
     const wx = KN.weather && KN.weather.of(day);
     if (wx) blocks.push(`気温 最高${wx.max}度 ・ 最低${wx.min}度（${wx.label}）`);
