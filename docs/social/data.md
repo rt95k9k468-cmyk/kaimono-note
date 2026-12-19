@@ -3,8 +3,8 @@
 ## 置き場
 
 - state（localStorage `kaimono-note-v2`）の入れ物 `social`。自動の控え・記録の写し・Dropbox・書き出しにそのまま乗る（利用者が選んだ）。
-- 棚（18）：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
-  `playbooks` `holds` `trips` `ai` `agenda` `info` `spots`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
+- 棚（19）：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
+  `playbooks` `holds` `trips` `ai` `agenda` `info` `spots` `lists`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
 - 写真は state に入れない（ノートの画像の IndexedDB）。人・家は `photo:{id}` だけ（`social-face.js`）。`people[].pinned`（true）＝ホームの家族の帯に出す人。
   どちらも欠けてよい欄（移行なし）。作り直し（REDESIGN）で記録の形はこれだけ足した。掃除と戻すは `socialIds()` で消した印の人・家まで数える。`ai`（ブリーフの全文）は Phase 8 で件数に上限。
 
@@ -103,4 +103,5 @@
 
 - 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。
 - 行きたい所 `spots`（頭 `ly`。`name`・`kind`〔play・stay・izakaya・dinner・takeout・other。知らない kind は残して「ほか」と読む〕・`area`・`url`・`memo`・`wentOn`〔行った日。null で戻る〕）。送る棚。移行なし。棚は全部で18。
+- リスト `lists`（頭 `lr`。`list`〔どのリストか＝名前〕・`text`・`memo`・`doneOn`〔済んだ日。null で戻る〕）。リストの入れ物は無い（並びと件数は描くたびに引く）。送る棚。移行なし（plan.md 取2）。
 - 設定に `lastReview`（見直しを終えた日。端末だけ）。家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。

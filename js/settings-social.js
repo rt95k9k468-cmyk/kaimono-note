@@ -61,7 +61,7 @@
         }),
         /* AI のプロジェクトに一度だけ貼る（毎回のブリーフの代わり。docs/social/screen.md「AI」）。 */
         navRow({ ico: "copy", title: "いつもの指示をコピー", onTap: async () => {
-          const text = KN.socialAi.standing({ people: L().list("people"), households: L().list("households") }, { level: pv.id });
+          const text = KN.socialAi.standing({ people: L().list("people"), households: L().list("households"), lists: KN.socialOps.listNames() }, { level: pv.id });
           const ok = await KN.util.copy(text);
           KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください");
         } }),

@@ -295,6 +295,93 @@
     return w;
   }
 
+  /* ---------------- リスト（棚 lists。一行一件・どのリストかは行の欄 list。並びと件数は描くたびに引く。docs/social/screen.md「リスト」） ----------------
+     リストは名前をつけていくつでも（一件も無いリストは無い）。行きたい所は棚 spots のまま、リストの一つとして頭に。写真は付けない。 */
+  const SPOTS = "行きたい所";
+  const byMade = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt));
+  /** リストの名前（一件目を足した順）。 */
+  const listNames = () => [...new Set(L().list("lists").sort(byMade).map((x) => x.list || "リスト"))];
+  const itemsOf = (name) => L().list("lists").filter((x) => (x.list || "リスト") === name).sort(byMade);
+  const nChev = (n) => node(html`<span class="sc-chev">${n ? html`<span class="sc-n">${String(n)}</span>` : ""}${icon("chevron")}</span>`);
+  /** リストの一覧（上の札の5つ目）：行きたい所と、名前をつけたリスト。件数はまだ済んでいない数。 */
+  function listsPart() {
+    const F = KN.socialFace, go = (to) => () => S().toFace(to);
+    const rows = [F.row({ lead: F.ped("meet", 40, "map-pin"), title: SPOTS, go: go("spots"), attrs: { to: "spots" }, end: nChev(L().list("spots").filter((x) => !x.wentOn).length) }),
+      ...listNames().map((n) => F.row({ lead: F.ped("misc", 40, "list"), title: n, go: () => S().openList(n), attrs: { list: n }, end: nChev(itemsOf(n).filter((x) => !x.doneOn).length) }))];
+    const w = node(html`<div class="sc-ops-part sc-lists"></div>`);
+    w.append(listOf(rows));
+    return w;
+  }
+  /** 済み（丸）・戻す。どちらも「元に戻す」つき。 */
+  function doneTo(x, on) {
+    const was = x.doneOn || null;
+    L().update("lists", x.id, { doneOn: on ? KN.util.todayKey() : null });
+    KN.ui.toast(on ? "済みにしました" : "戻しました", { action: { label: "元に戻す", onClick: () => L().update("lists", x.id, { doneOn: was }) } });
+  }
+  function itemRow(x) {
+    const F = KN.socialFace, li = F.row({ title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
+    if (!x.doneOn) return F.dot(li, x.text, () => doneTo(x, true));
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を済んでいないに戻す">${icon("check")}</button>`);
+    b.addEventListener("click", () => doneTo(x, false));
+    li.append(b);
+    return li;
+  }
+  /** 一つのリスト：まだのもの（足した順）と、畳んだ「済み」（新しい順）。 */
+  function listPart(name) {
+    const xs = itemsOf(name);
+    if (!xs.length) return null;
+    const w = node(html`<div class="sc-ops-part sc-list"></div>`), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
+    if (open.length) w.append(listOf(open.map(itemRow)));
+    if (done.length) {
+      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>済み</summary></details>`);
+      d.append(listOf(done.sort((a, b) => String(b.doneOn).localeCompare(String(a.doneOn))).map(itemRow)));
+      w.append(d);
+    }
+    return w;
+  }
+  /** 一件の紙。name が無い（リストの一覧の＋）ときだけ、どのリストかを選ぶ・新しい名前を打つ。 */
+  function listSheet(id, name) {
+    const d = (id && L().get("lists", id)) || {}, pick = !id && !name, names = listNames();
+    const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
+    const body = node(html`<div class="sc-form">${pick ? html`${f("list", "リスト", "")}${names.length ? html`<div class="js-lists"></div>` : ""}` : ""}
+      ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
+    const $ = (k) => body.querySelector(`[data-k="${k}"]`);
+    const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), names.map((n) => ({ id: n, label: n })),
+      { activeId: $("list").value.trim(), onPick: (k) => { KN.motion.fire("select"); KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); }); } });
+    if (pick && names.length) { paint(); $("list").addEventListener("input", paint); }
+    return S().formSheet({ kind: "lists", id, title: id ? d.text : name ? `${name}に追加` : "リストに追加", body, first: pick ? $("list") : $("text"),
+      read: () => {
+        const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
+        if (!list) { $("list").focus(); return null; }
+        if (!text) { $("text").focus(); return null; }
+        return id ? { text, memo: $("memo").value.trim() } : { list, text, memo: $("memo").value.trim() };
+      } });
+  }
+  /** リストの名前を直す・リストを消す（どの行も印だけ。元に戻すつき）。moved(新しい名前か null)。 */
+  function listNameSheet(name, moved) {
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">リストの名前</span>
+      <input class="input js-name" value="${name}" autocomplete="off" enterkeyhint="done"></label></div>`);
+    const nm = body.querySelector(".js-name"), ids = itemsOf(name).map((x) => x.id);
+    const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
+    let h = null;
+    const menu = KN.ui.delMenu(() => { ids.forEach((id) => L().remove("lists", id)); moved(null); return () => ids.forEach((id) => L().restore("lists", id)); }, { sheet: () => h });
+    h = KN.ui.sheet({ title: name, content: body, footer: foot, guard: true, menu });
+    const rename = (to) => { moved(to); ids.forEach((id) => L().update("lists", id, { list: to })); };
+    const submit = () => {
+      const to = nm.value.trim();
+      if (!to || to === SPOTS) { nm.focus(); return; }
+      h.close();
+      if (to === name) return;
+      rename(to);
+      KN.motion.fire("save");
+      KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => rename(name) } });
+    };
+    nm.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
+    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    return h;
+  }
+
   /** 運営の頁（その他から。id は見直し・相談箱・持ち主・決定・記念日・家の情報・行きたい所）。 */
   function face(id) {
     const part = ({ agenda: agendaPart, anniv: annivPart, info: infoPart, spots: spotsPart }[id] || reviewPart)();
@@ -312,5 +399,5 @@
     return sec;
   }
 
-  KN.socialOps = { agendaSheet, annivSheet, infoSheet, OWNERS, INFO_KINDS, SPOT_KINDS, spotSheet, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
+  KN.socialOps = { agendaSheet, annivSheet, infoSheet, OWNERS, INFO_KINDS, SPOT_KINDS, spotSheet, SPOTS, listNames, listsPart, listPart, listSheet, listNameSheet, nextMd, anniversaries, coupleGifts, weekReceived, dueReview, face, nudge };
 })();

@@ -15,25 +15,29 @@
     { id: "people", label: "家族・人", empty: "家族・人はありません" },
     { id: "cal",    label: "予定",     empty: "予定はありません" },
     { id: "gifts",  label: "贈り物",   empty: "贈り物の記録はありません" },
+    { id: "lists",  label: "リスト",   empty: "リストはありません" },
     { id: "more",   label: "その他" },
     ...[["anniv", "記念日", "heart"], ["info", "連絡先と置き場所", "lock"],
       ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["review", "週のふり返り", "checklist"], ["agenda", "相談したいこと", "thought"],
       ["greet", "年賀状など", "envelope-simple"], ["chart", "家族年表", "steps"], ["trip", "帰省", "map-pin"], ["staple", "毎年のこと", "repeat"],
-      ["know", "ならわし", "book", "ならわしはありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: { events: "people", anniv: "people", chart: "people", greet: "cal", trip: "cal", staple: "cal" }[id] || "more" })),
+      ["know", "ならわし", "book", "ならわしはありません"], ["ai", "AI", "sparkles", "やりとりはありません"], ["events", "出来事", "star"]].map(([id, label, ico, empty]) => ({ id, label, ico, empty, up: { events: "people", anniv: "people", chart: "people", spots: "lists", greet: "cal", trip: "cal", staple: "cal" }[id] || "more" })),
     /* 子ども・家系図は家族・人の、贈る前・相場・交際費は贈り物の頭の札から（その他と重ねない。REDESIGN 4節）。 */
     ...[["kids", "子ども", "sprout", "子どもの記録はありません", "people"], ["tree", "関係図", "tree-structure", "関係図はありません", "people"],
       ["check", "贈る前の確認", "list", "", "gifts"], ["rates", "わが家の相場", "numbers", "", "gifts"], ["expense", "交際費", "trend", "", "gifts"]].map(([id, label, ico, empty, up]) => ({ id, label, ico, empty: empty || undefined, up })),
     { id: "person", label: "人", up: "people", empty: "見つかりませんでした" }, { id: "house", label: "家", up: "people", empty: "見つかりませんでした" },
+    { id: "list", label: "リスト", up: "lists", empty: "リストはありません" },
   ];
   /* その他は 夫婦で と 調べる・道具（色の台は 若竹・山吹）。家族の記録は家族・人、毎年の行事は予定の道具の列へ（REDESIGN-2 10節の1）。 */
-  const MORE = [["夫婦で", "spots review agenda info", "kid"], ["調べる・道具", "know ai tour out", "gift"]];
-  const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"]];
+  const MORE = [["夫婦で", "review agenda info", "kid"], ["調べる・道具", "know ai tour out", "gift"]];
+  const TABS = [["home", "house"], ["people", "users-three"], ["cal", "calendar"], ["gifts", "gift"], ["lists", "list"]];
   const faceOf = (id) => FACES.find((f) => f.id === (id === "ops" ? "review" : id)) || FACES[0];
 
   let root = null;
   let els = {};
   /* いまの面。読み直しのあとはホームから（記録ではないので残さない）。 */
   let face = "home";
+  /* 開いているリストの名前（面 list。記録ではない）。 */
+  let ln = null;
   /* 広い幅（640px〜）は二段：家族・人は左に一覧・右に人か家の頁、予定は左に一覧・右に予定の紙（REDESIGN 4節）。 */
   const mq = matchMedia("(min-width: 640px)");
 
@@ -112,13 +116,13 @@
 
   /** その他：見出しごとの一枚の目次（色の台・名前・件数・›）。 */
   function morePart() {
-    const n = { agenda: L().list("agenda").length, spots: L().list("spots").filter((x) => !x.wentOn).length }, w = node(html`<div class="sc-others"></div>`);
+    const n = { agenda: L().list("agenda").length }, w = node(html`<div class="sc-others"></div>`);
     const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"] };
     const go = (id) => (id === "tour" ? tour() : id === "out" ? outSheet() : toFace(id));
     for (const [h, ids, k] of MORE) {
       const sec = partOf("", h);
       sec.append(rowsOf(ids.split(" ").map((id) => { const [l, ico] = extra[id] || [faceOf(id).label, faceOf(id).ico];
-        return F().row({ lead: F().ped(id === "spots" ? "meet" : k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
+        return F().row({ lead: F().ped(k, 40, ico), title: l, go: () => go(id), attrs: { to: id },
           end: n[id] ? node(html`<span class="sc-chev"><span class="sc-n">${String(n[id])}</span>${icon("chevron")}</span>`) : undefined }); })));
       w.append(sec);
     }
@@ -143,22 +147,22 @@
   function tour() {
     KN.tour.start("social", [["#screen-social .sc-nav", "ここで切り替え", () => toFace("home")], ["#screen-social .sc-family", "押すとその人の頁", ppl],
       ["#screen-social .sc-home-fam ~ .sc-part", "実家・親戚・友人はここ", ppl], ["#screen-social .sc-nav [data-id=gifts]", "もらった・あげたは贈り物"],
-      ["#screen-social .sc-tab.is-more", "行きたい所・使い方は「…」"], ["#screen-social .sc-prep", "済んだら右の丸", () => toFace("home")],
+      ["#screen-social .sc-nav [data-id=lists]", "行きたい所などはリスト"], ["#screen-social .sc-tab.is-more", "使い方は「…」"], ["#screen-social .sc-prep", "済んだら右の丸", () => toFace("home")],
       ["#dock .js-new", "思いついたら＋に一言", () => toFace("home")]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
   /* ---------------- 来た道（docs/social/screen.md「道」） ----------------
      頭は帯の札の面（ROOTS）、いまの頁は含まない。奥へ入ると積み、‹・左端・道の名・いまの札をもう一度で戻り、札を替えると空にする。
      道に居る頁へ入るときは積まずにそこまで戻る（同じ頁を二度置かない＝道の長さが深さ。人↔家で回らない）。記録ではない（読み直すとホームから）。 */
-  const ROOTS = ["home", "people", "cal", "gifts", "more"];
+  const ROOTS = ["home", "people", "cal", "gifts", "lists", "more"];
   let trail = [];
   /** いまの一歩：面と、人・家・関係図の中心・子の段。y は離れたときの送り（戻ると読んでいた所から）。関係図は中心が違っても一つの頁。 */
-  const stepNow = () => ({ f: face, pid, hid, tc, ks: face === "kids" ? KN.socialKids.at() : null });
+  const stepNow = () => ({ f: face, pid, hid, tc, ln, ks: face === "kids" ? KN.socialKids.at() : null });
   const sameStep = (a, b) => a.f === b.f && (a.f !== "person" || a.pid === b.pid) && (a.f !== "house" || a.hid === b.hid)
-    && (a.f !== "kids" || JSON.stringify(a.ks) === JSON.stringify(b.ks));
+    && (a.f !== "kids" || JSON.stringify(a.ks) === JSON.stringify(b.ks)) && (a.f !== "list" || a.ln === b.ln);
   function put(s) {
     face = s.f;
-    if (s.f === "person") pid = s.pid; else if (s.f === "house") hid = s.hid; else if (s.f === "tree") tc = s.tc;
+    if (s.f === "person") pid = s.pid; else if (s.f === "house") hid = s.hid; else if (s.f === "tree") tc = s.tc; else if (s.f === "list") ln = s.ln;
     if (s.f === "kids") KN.socialKids.at(s.ks); else KN.socialKids.leave();
   }
   /** 上の札のどれに居るか（道の頭。いまが札の面ならそれ）。 */
@@ -166,21 +170,21 @@
   /** 一歩の名（道の字・‹ の読み上げ）。 */
   function stepName(s) {
     const x = s.f === "person" ? L().get("people", s.pid) : s.f === "house" ? L().get("households", s.hid) : null, sec = s.f === "kids" && s.ks && s.ks.sec;
-    return (x && (x.displayName || x.name)) || (sec && (KN.socialKids.SECS.find((k) => k[0] === sec) || [])[1]) || faceOf(s.f).label;
+    return (x && (x.displayName || x.name)) || (sec && (KN.socialKids.SECS.find((k) => k[0] === sec) || [])[1]) || (s.f === "list" && s.ln) || faceOf(s.f).label;
   }
 
   /** 頁の頭：‹（一つ前へ）・来た道（押すとそこまで戻る。遠いほど淡い）・いまの題。人・家は題を頁の名前に任せ、右に「直す」。
       split は広い幅の二段の右：家族・人の頭は左の一覧なので道に出さず、‹ は一覧より奥のときだけ。 */
   function pageHead(f, path = trail, split = false) {
     const K = KN.socialKids, ks = f.id === "kids" && K.sec(), prev = path[path.length - 1];
-    const label = ks ? (K.SECS.find((x) => x[0] === ks) || [])[1] : f.id === "person" || f.id === "house" ? "" : f.label;
+    const label = ks ? (K.SECS.find((x) => x[0] === ks) || [])[1] : f.id === "person" || f.id === "house" ? "" : f.id === "list" ? ln : f.label;
     const shown = path.map((s, i) => !(split && !i && s.f === "people")), sep = (i) => (shown.slice(0, i).some(Boolean) ? icon("chevron", "sc-sep") : "");
     const h = node(html`<div class="sc-page-h"><button type="button" class="icon-btn js-up" aria-label="${prev ? stepName(prev) : ""}へ戻る">${icon("chevron-left")}</button><nav class="sc-trail" aria-label="来た道">${path.map((s, i) => html`<button type="button" class="sc-crumb" data-i="${String(i)}">${sep(i)}<span>${stepName(s)}</span></button>`)}${label ? html`<h2>${sep(path.length)}<span>${label}</span></h2>` : ""}</nav></div>`);
     h.querySelector(".js-up").addEventListener("click", () => back());
     h.querySelector(".sc-trail").addEventListener("click", (e) => { const b = e.target.closest(".sc-crumb"); if (b) back(+b.dataset.i); });
     h.querySelectorAll(".sc-crumb").forEach((b, i) => { b.hidden = !shown[i]; });
     if (split) h.querySelector(".js-up").hidden = path.length < 2;
-    const edit = f.id === "person" ? () => personSheet(pid) : f.id === "house" ? () => houseSheet(hid) : null;
+    const edit = f.id === "person" ? () => personSheet(pid) : f.id === "house" ? () => houseSheet(hid) : f.id === "list" ? () => KN.socialOps.listNameSheet(ln, relist) : null;
     if (edit) { const b = node(html`<button type="button" class="btn btn-soft btn-sm js-edit">直す</button>`); b.addEventListener("click", edit); h.append(b); }
     return h;
   }
@@ -229,6 +233,15 @@
   }
   /** 下の帯の social をもう一度：奥に居れば、いまの札の頭へ（受けたら true）。 */
   function again() { if (!trail.length) return false; back(0); return true; }
+  /** リストの頁へ（リストの一覧から）。 */
+  const openList = (name) => enter({ ...stepNow(), f: "list", ln: name });
+  /** リストの名前を直した・消した（null）：いまの頁と道の名を合わせる。消したらリストの一覧へ。 */
+  function relist(to) {
+    const was = ln;
+    if (to == null) { if (face === "list") toFace("lists"); return; }
+    for (const x of trail) if (x.f === "list" && x.ln === was) x.ln = to;
+    ln = to;
+  }
   /** 紙から social の頁へ：ほかの席から来たら、道を家族・人から始める（前に居た social の道に積まない）。 */
   function toSocial() {
     if (KN.app.activeScreen() !== "social") { trail = []; put({ f: "people" }); }
@@ -965,12 +978,13 @@
       anniv: [["記念日", "heart", () => O.annivSheet(null)], sp && ["夫婦の贈り物", "gift", () => giftSheet(null, { direction: "given", personIds: [sp.id] })]].filter(Boolean),
       kids: KN.socialKids.adds() }[face]) || [];
   }
-  const fabLabel = () => { const a = addsOf(); return a.length === 1 ? `${a[0][0]}を追加` : a.length ? "追加" : ({ people: "追加", person: "追加", house: "追加", gifts: "贈り物を追加", spots: "行きたい所を追加" })[face] || "ひとこと入れる"; };
+  const fabLabel = () => { const a = addsOf(); return a.length === 1 ? `${a[0][0]}を追加` : a.length ? "追加" : ({ people: "追加", person: "追加", house: "追加", gifts: "贈り物を追加", spots: "行きたい所を追加", lists: "リストに追加", list: `${ln}に追加` })[face] || "ひとこと入れる"; };
   function dockButton() {
     const fab = node(html`<div class="quick-add"><button class="add-fab js-new" aria-label="${fabLabel()}">${icon("plus")}</button></div>`);
     fab.querySelector(".js-new").addEventListener("click", () => {
       if (face === "gifts") return giftSheet(null, gf.dir && { direction: gf.dir });
       if (face === "spots") return KN.socialOps.spotSheet(null);
+      if (face === "lists" || face === "list") return KN.socialOps.listSheet(null, face === "list" ? ln : null);
       const a = addsOf();
       if (a.length === 1) return a[0][2]();
       if (a.length) return KN.ui.actionSheet(a.map(([label, ico, run]) => ({ label, icon: ico, onPick: run })), "追加");
@@ -2067,7 +2081,7 @@
     const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${f.id}"></div>`);
     const bodyOf = (f) => ({ home: homeFace, people: peopleFace, gifts: giftFace, cal: () => calFace(), more: morePart, know: knowFace,
       kids: KN.socialKids.face, ai: KN.socialAiUi.face, check: () => checkPart(...G()), rates: () => ratePart(...G()), expense: () => expensePart(...G()),
-      greet: () => calFace(1), chart: chartPart, tree: treePart, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage, house: housePage }[f.id] || (() => KN.socialOps.face(f.id)))() || emptyOf(f);
+      greet: () => calFace(1), lists: KN.socialOps.listsPart, list: () => KN.socialOps.listPart(ln), chart: chartPart, tree: treePart, trip: T.tripPart, staple: T.staplePart, events: () => { const w = node(html`<div></div>`); w.append(...T.eventParts()); return w; }, person: personPage, house: housePage }[f.id] || (() => KN.socialOps.face(f.id)))() || emptyOf(f);
     const P = L().list("people").filter((p) => !p.deletedAt);
     if (f.id === "people" && !P.some((p) => p.id === pid)) pid = (P.find((p) => hasRole(p, "self")) || P[0] || {}).id;
     const r = f.id === "people" && pid ? faceOf("person") : /^(person|house)$/.test(f.id) && rootNow() === "people" && f;
@@ -2125,5 +2139,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, again, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, openPlan, bundleSay, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
+  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, again, openList, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, openPlan, bundleSay, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
 })();
