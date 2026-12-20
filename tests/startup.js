@@ -79,6 +79,9 @@ const { open, checker } = require("./lib");
     let js = 0;
     const o = await open({
       before: async (ctx, pg) => {
+        /* でたらめに引くもの（今日の問い・カード）で要素数が変わる（0.999 なら archive が +2。run 1833 で揺れた）。
+           二回とも同じ順の疑似乱数に（id の取り違えが起きないよう、定数ではなく数列）。 */
+        await pg.addInitScript(() => { let s = 12345; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647; });
         pg.on("request", (q) => { if (/\/js\/[^/?]+\.js/.test(q.url())) js++; });
         if (!packed) return;
         await pg.route(/\/index\.html(\?|$)/, (q) => q.fulfill({ contentType: "text/html; charset=utf-8", body: built.html }));
