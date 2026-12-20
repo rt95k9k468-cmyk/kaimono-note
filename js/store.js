@@ -1765,7 +1765,9 @@
     clearTimeout(saveTimer);
     saveDue = 0;
     saveByHand = Date.now() - handAt < HAND_MS;
-    saveTimer = setTimeout(saveWhenStill, typingWait());
+    const wait = typingWait();
+    saveLong = wait > 120;
+    saveTimer = setTimeout(saveWhenStill, wait);
   }
 
   /* **打っているあいだは、前に書いてから TYPE_GAP に一度**（守4・docs/storage.md「書く回数」）。一回書くのは
@@ -1775,6 +1777,7 @@
   const TYPE_GAP = 2000;
   const TYPE_MS = 1500;
   let typeAt = -Infinity;
+  let saveLong = false;   // いまの待ちが打っているあいだの長いほうか（欄を離れたら 120ms へ縮める）
   const isText = (el) => !!el && (el.isContentEditable || el.tagName === "TEXTAREA"
     || (el.tagName === "INPUT" && /^(text|search|url|email|tel|number|password|)$/.test(el.getAttribute("type") || "")));
   function typingWait() {
@@ -1805,6 +1808,14 @@
         handAt = Date.now();
         if (t !== "pointerdown" && isText(e.target)) typeAt = handAt;
       }, { capture: true, passive: true }));
+    /* 欄を離れた（紙を閉じた・ほかを押した）ら、打っているあいだは終わり。長い待ちは 120ms へ。 */
+    window.addEventListener("focusout", (e) => {
+      if (!saveLong || !saveTimer || !isText(e.target)) return;
+      typeAt = -Infinity;
+      saveLong = false;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveWhenStill, 120);
+    }, { capture: true, passive: true });
   }
   function saveWhenStill() {
     const now = Date.now();
