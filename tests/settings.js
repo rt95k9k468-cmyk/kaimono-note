@@ -344,6 +344,23 @@ const { open, checker } = require("./lib");
     ex: KN.store.exportJSON().includes("組み終わり") || KN.store.exportJSON().includes("kaimono-note-launches") }));
   t.check("起動の控えは最後の5回だけ・読み直しを覚える・書き出しに乗らない", L2.n === 5 && L2.last && L2.last.reload === true && !L2.ex,
     JSON.stringify(L2));
+  /* 裏で起動（隠れて読み込み、1.5秒後に見える）。rAF は隠れているあいだ来ない（本物どおり止めておく）。
+     隠れていたあいだは描画に数えず、隠れた秒を印に残す（12/19 の「描画 2506662ms」）。 */
+  const hp = await ctx.newPage();
+  await hp.addInitScript(() => {
+    let vis = "hidden";
+    Object.defineProperty(document, "visibilityState", { get: () => vis, configurable: true });
+    Object.defineProperty(document, "hidden", { get: () => vis === "hidden", configurable: true });
+    const raf = window.requestAnimationFrame.bind(window), q = [];
+    window.requestAnimationFrame = (cb) => { if (vis === "hidden") { q.push(cb); return 0; } return raf(cb); };
+    setTimeout(() => { vis = "visible"; document.dispatchEvent(new Event("visibilitychange")); q.splice(0).forEach((cb) => raf(cb)); }, 1500);
+  });
+  await hp.goto(page.url().replace(/#.*$/, ""));
+  await hp.waitForFunction(() => { const l = window.KN && KN.errlog && KN.errlog.launches().slice(-1)[0]; return l && l.paint != null; }, null, { timeout: 10000 }).catch(() => {});
+  const H = await hp.evaluate(() => ({ last: KN.errlog.launches().slice(-1)[0], line: KN.errlog.text().split("\n").find((s) => s.startsWith("起動")) }));
+  await hp.close();
+  t.check("裏で起動したときは隠れていたあいだを描画に数えず、隠れた秒を印に残す",
+    H.last && H.last.paint < 1500 && H.last.hid >= 1 && /描画 \d+ms（隠れ\d+s除く） \| 組み終わり/.test(H.line), JSON.stringify(H));
   await openSettings("list");
   await into("困ったとき");
   await page.waitForSelector(`${top} .js-err-row`);

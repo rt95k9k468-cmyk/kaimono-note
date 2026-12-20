@@ -145,6 +145,19 @@
     });
   }
 
+  /* 隠れていた時間（描画から引く）。rAF は隠れているあいだ来ないので、裏で起動すると
+     見えるまでが丸ごと描画に入る（2506662ms の一行）。読み込んだときもう隠れていれば最初から。 */
+  let hidMs = 0;
+  let hidAt = null;
+  try {
+    if (document.visibilityState === "hidden") hidAt = 0;
+    document.addEventListener("visibilitychange", () => {
+      const now = performance.now();
+      if (document.visibilityState === "hidden") { if (hidAt == null) hidAt = now; }
+      else if (hidAt != null) { hidMs += now - hidAt; hidAt = null; }
+    });
+  } catch (_) { /* 測れなければ引かない */ }
+
   /** app.js の boot() の終わりで一度。 */
   let launched = false;
   function ready() {
@@ -160,14 +173,17 @@
           const a = launches();
           a.push({ from, entry, built, reload, paint: null });
           localStorage.setItem(LAUNCH_KEY, JSON.stringify(a.slice(-LAUNCH_MAX)));
-          /* 最初の画面を描き終えた時（二度目の rAF）。隠れた画面では来ない＝「?」のまま。 */
+          /* 最初の画面を描き終えた時（二度目の rAF）。隠れていた時間は数えず、その秒を hid に残す。 */
           requestAnimationFrame(() => requestAnimationFrame(() => {
             try {
-              const paint = Math.round(performance.now());
+              const now = performance.now();
+              const hid = hidMs + (hidAt == null ? 0 : now - hidAt);
+              const paint = Math.round(now - hid);
               const b = launches();
               const last = b[b.length - 1];
               if (last && last.built === built && last.paint == null) {
                 last.paint = paint;
+                if (hid >= 1000) last.hid = Math.round(hid / 1000);
                 localStorage.setItem(LAUNCH_KEY, JSON.stringify(b));
               }
             } catch (_) { /* 控えは諦める */ }
@@ -198,7 +214,7 @@
     } catch (_) { /* 測れない */ }
     const from = { net: "ネット", kept: "控え" };
     const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
-      + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}`
+      + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（隠れ${l.hid}s除く）` : ""}`
       + ` | 組み終わり ${l.built}ms${l.reload ? " | 読み直し" : ""}`);
     /* 記録の大きさと、大きい棚（鍵の名前と字数だけ。中身は出さない）。枠は iPhone でおよそ260万字。 */
     let parts = "";
