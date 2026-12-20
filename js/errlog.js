@@ -145,6 +145,17 @@
     });
   }
 
+  /* 読み込んだときに残っていた localStorage の鍵の名（名だけ・中身は読まない・メモリだけ）。いちばん先に
+     読むので、この起動で書いた鍵は混ざらない。live-idb が写しから戻したとき、開いた記録の left へ。 */
+  let keysAtStart = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k != null) keysAtStart.push(String(k).slice(0, 40));
+    }
+    keysAtStart = keysAtStart.sort().slice(0, 30);
+  } catch (_) { /* 読めない端末 */ }
+
   /* 隠れていた時間（描画から引く）。rAF は隠れているあいだ来ないので、裏で起動すると
      見えるまでが丸ごと描画に入る（2506662ms の一行）。読み込んだときもう隠れていれば最初から。 */
   let hidMs = 0;
@@ -320,5 +331,6 @@
       r.n ? `×${r.n}` : "", r.msg].filter(Boolean).join(" | "))].join("\n");
   }
 
-  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, snapParts, KEY, LAUNCH_KEY, version };
+  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, snapParts, KEY, LAUNCH_KEY, version,
+    keysAtStart: () => keysAtStart.slice() };
 })();

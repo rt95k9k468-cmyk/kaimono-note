@@ -177,7 +177,7 @@
 | `unknown-keep.js` | 知らない欄を落とさない（revert の保険）。 |
 | `live-slim.js` | R26 の段1：元と写しへ書くときだけ、やることの既定値の欄を省く。 |
 | `todo-past.js` | 過去のやること・からだ（30日より前）を棚 todoPast・dietPast へ写す（2a）。 |
-| `todo-out.js` | R26 の段2b：過去のやることを記録から外す。 |
+| `todo-out.js` | R26 の段2b：過去のやること・からだ（保2）を記録から外す。 |
 | `security-gate.js` | 配信の守り（セキュリティ S1）：index.html の CSP が決めた形・道具の頁の CSP と直書きスクリプト… |
 | `xss-probe.js` | 画面の中の守り（セキュリティ S2）：記録の字の欄に罠の字（引用符で属性を閉じて要素を差しこむ字）を足して読み直し、五… |
 | `relay-worker.js` | 外との口の守り（セキュリティ S3）：relay/worker.test.mjs を門から回す——中継所のふるまい・押… |

@@ -779,6 +779,8 @@
   let replacedN = 0;
   let lastTotal = null;
   let wroteLive = false;
+  /** 最後に元へ書けた時刻（打っているあいだの間隔。persist の typingWait）。load より上（TDZ）。 */
+  let lastWriteAt = 0;
   /* 守4（二つの窓）：譲ったときに呼ぶもの（app.js が「ほかの窓が書いた」と同じ読み直しを渡す）・
      最後に控えへ入れた中身（同じものを二度入れない）・読み直したあとの一言の印（窓ごと＝sessionStorage）。 */
   let clashHook = null;
@@ -1508,6 +1510,7 @@
       }
       lsSeq = seq;
       wroteLive = true;
+      lastWriteAt = Date.now();
     } finally {
       /* 日記の写しへ（js/diary-idb.js）。**元が書けなかったときも**写しには
          書きます——容量で落ちているあいだに書いた日記を、写しの側に残すため。 */
@@ -1723,6 +1726,10 @@
     if (!(o && o.todosIn) && KN.todoPast && KN.todoPast.forLive) {
       try { s = KN.todoPast.forLive(s); } catch (err) { console.error("live past", err); }
     }
+    // からだの過去（保2 の 2b。js/diet-past.js）。`o.dietIn`：抜かない形（「戻す」を出せるか量るとき）。
+    if (!(o && o.dietIn) && KN.dietPast && KN.dietPast.forLive) {
+      try { s = KN.dietPast.forLive(s); } catch (err) { console.error("live diet past", err); }
+    }
     try { s = slimTodos(s); } catch (err) { console.error("live slim", err); }
     return s;
   }
@@ -1762,7 +1769,26 @@
     clearTimeout(saveTimer);
     saveDue = 0;
     saveByHand = Date.now() - handAt < HAND_MS;
-    saveTimer = setTimeout(saveWhenStill, 120);
+    const wait = typingWait();
+    saveLong = wait > 120;
+    saveTimer = setTimeout(saveWhenStill, wait);
+  }
+
+  /* **打っているあいだは、前に書いてから TYPE_GAP に一度**（守4・docs/storage.md「書く回数」）。一回書くのは
+     記録ぜんぶ（約160万字）で、日記の欄は手が 0.5 秒止まるたびに store へ渡すので、120ms のままだと
+     打っているあいだ 0.6 秒に一回ほど書いていた。打っている＝字の欄に手があり、最後に打ってから TYPE_MS のうち。
+     押す・届いたものは 120ms のまま。隠れる・閉じる瞬間の flush・saveNow・読み直す前の書き出しは待たない。 */
+  const TYPE_GAP = 2000;
+  const TYPE_MS = 1500;
+  let typeAt = -Infinity;
+  let saveLong = false;   // いまの待ちが打っているあいだの長いほうか（欄を離れたら 120ms へ縮める）
+  const isText = (el) => !!el && (el.isContentEditable || el.tagName === "TEXTAREA"
+    || (el.tagName === "INPUT" && /^(text|search|url|email|tel|number|password|)$/.test(el.getAttribute("type") || "")));
+  function typingWait() {
+    try {
+      if (Date.now() - typeAt >= TYPE_MS || typeof document === "undefined" || !isText(document.activeElement)) return 120;
+      return Math.max(120, TYPE_GAP - (Date.now() - lastWriteAt));
+    } catch (_) { return 120; }
   }
 
   /* **書くのは、動きの外で**（docs/motion.md の「押した一拍を軽く」・2026年10月9日）。
@@ -1782,7 +1808,18 @@
   let handAt = -Infinity;
   if (typeof window !== "undefined" && window.addEventListener) {
     ["pointerdown", "keydown", "input"].forEach((t) =>
-      window.addEventListener(t, () => { handAt = Date.now(); }, { capture: true, passive: true }));
+      window.addEventListener(t, (e) => {
+        handAt = Date.now();
+        if (t !== "pointerdown" && isText(e.target)) typeAt = handAt;
+      }, { capture: true, passive: true }));
+    /* 欄を離れた（紙を閉じた・ほかを押した）ら、打っているあいだは終わり。長い待ちは 120ms へ。 */
+    window.addEventListener("focusout", (e) => {
+      if (!saveLong || !saveTimer || !isText(e.target)) return;
+      typeAt = -Infinity;
+      saveLong = false;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveWhenStill, 120);
+    }, { capture: true, passive: true });
   }
   function saveWhenStill() {
     const now = Date.now();
@@ -5632,6 +5669,12 @@
     if (P && P.isOut && P.isOut() && P.status().phase === "on") {
       fillTodoOut(next, state);
       await P.deliver(next.todos);
+    }
+    // 過去のからだの記録を外してあれば、同じく棚へ先に（保2 の 2b）。
+    const Q = KN.dietPast;
+    if (Q && Q.isOut && Q.isOut() && Q.status().phase === "on") {
+      fillDietOut(next, state);
+      await Q.deliver(next.diet);
     }
     applyBackup(next);
   }

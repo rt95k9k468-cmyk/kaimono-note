@@ -52,6 +52,32 @@ const { open, checker, pen } = require("./lib");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   c.check("pagehide の瞬間に保存される", (await memo()).includes("とじる"));
 
+  /* 打っているあいだ、元へ書くのは2秒に一度まで（守4。12/19 は14分で529回＝一回が記録ぜんぶ）。
+     一語ずつ 600ms おき（日記の欄は手が 0.5 秒止まるたびに store へ）に 8 秒 → 前は 13 回ほど書いていた。 */
+  await page.evaluate(() => {
+    window.__writes = 0;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "kaimono-note-v2") window.__writes++; return set.call(this, k, v); };
+  });
+  await page.focus(".sheet.is-card .js-memo");
+  await page.keyboard.press("End");
+  for (let i = 0; i < 13; i++) { await page.keyboard.insertText(` あるく${i}`); await page.waitForTimeout(600); }
+  const typed = await page.evaluate(() => window.__writes);
+  c.check("打っているあいだ、元へ書くのは2秒に一度まで", typed >= 2 && typed <= 6, `${typed}回／8秒`);
+  // store が待っているうちに裏へ回る → 待たずに最後の一語まで
+  await page.keyboard.insertText(" まちかけ");
+  await page.waitForTimeout(700);
+  await hidden(true);
+  c.check("打っている途中で裏へ回ると、待たずに最後の一語まで元へ", (await raw()).includes("まちかけ"));
+  await hidden(false);
+  // 打っていないとき（欄から手を離して）の書き換えは、これまでどおりすぐ
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.waitForTimeout(1600);
+  await page.evaluate(() => KN.store.addTodo({ title: "うたないときの一件" }));
+  await page.waitForTimeout(500);
+  c.check("打っていないときの書き換えは 0.5 秒のうちに元へ", (await raw()).includes("うたないときの一件"));
+  await page.focus(".sheet.is-card .js-memo");
+
   // 閉じたあとは、裏へ回っても何も起きない（聞き手は外れている）
   await page.click(".sheet .js-ok");
   await page.waitForTimeout(500);

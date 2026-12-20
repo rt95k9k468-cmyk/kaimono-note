@@ -105,6 +105,8 @@
       vseq: v ? Number(v.seq) : null, vat: v ? v.at : null, vchars: v ? v.json.length : null,
     };
     if (v && (!info.hadData || (info.seq > 0 && Number(v.seq) > info.seq))) {
+      /* 元が無くて戻すときは、開いたときに残っていた鍵の名も（何が消え、何が残ったかの切り分け。名だけ）。 */
+      if (!info.hadData && KN.errlog && KN.errlog.keysAtStart) entry.left = KN.errlog.keysAtStart();
       entry.did = adopt(v, info.hadData ? "older" : "restored");
     } else {
       /* 元を写しへ。元に番号の無いもの（直に書いた・古い版）も、ここ（元が勝つ）。
