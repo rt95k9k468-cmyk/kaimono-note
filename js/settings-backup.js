@@ -339,8 +339,13 @@
       KN.ui.toast("やることを読み込んでいるところです。少し待ってから、もう一度押してください");
       return;
     }
+    // 過去のからだの記録（保2 の 2b）も同じ。
+    if (KN.dietPast && store.dietOut().length && !KN.dietPast.settled()) {
+      KN.ui.toast("からだの記録を読み込んでいるところです。少し待ってから、もう一度押してください");
+      return;
+    }
     const lack = bareKinds();
-    if (!o.bare && (lack.diary || lack.todo)) {
+    if (!o.bare && (lack.diary || lack.todo || lack.diet)) {
       confirmBare(lack);
       return;
     }
@@ -377,22 +382,25 @@
     if (!o.bare) KN.backup.markExported(at);
     if (o.onSaved) await o.onSaved(at);
     else KN.ui.toast(!o.bare ? "バックアップを書き出しました"
-      : o.lack && o.lack.diary ? "書き出しました（日記の本文なし）" : "書き出しました（過去のやることの一部なし）");
+      : o.lack && o.lack.diary ? "書き出しました（日記の本文なし）"
+        : o.lack && o.lack.todo ? "書き出しました（過去のやることの一部なし）" : "書き出しました（過去のからだの記録の一部なし）");
     render();
   }
 
   /* 記録に、本文を外した行（memoOut）があるか。 */
   const bareNow = () => ((store.get().archive || {}).days || []).some(store.memoOut);
-  /* 書き出しに入らないもの：日記の保存場所を読めない日の外した本文・棚から戻らない過去のやること（印）。 */
+  /* 書き出しに入らないもの：日記の保存場所を読めない日の外した本文・棚から戻らない過去のやること・からだ（印）。 */
   const bareKinds = () => ({
     diary: !!KN.diaryIdb && KN.diaryIdb.body() === "off" && bareNow(),
     todo: store.todoOut().length > 0,
+    diet: store.dietOut().length > 0,
   });
 
   function confirmBare(lack) {
     const say = [
       lack.diary ? "日記の保存場所を読めない日なので、外した日記の本文は入りません。" : "",
       lack.todo ? "過去のやることの一部が入りません。" : "",
+      lack.diet ? "過去のからだの記録の一部が入りません。" : "",
     ].join("");
     const body = node(html`<div class="stack gap-2"><p class="sheet-text">${say}</p></div>`);
     const foot = node(html`
@@ -1071,6 +1079,7 @@
       return;
     }
     pastReady = Date.now();
+    dietReady = 0;   // 「書き出して外す」は一度に一つ
     KN.ui.toast("準備できました");
     render();
   }
@@ -1112,6 +1121,103 @@
     try {
       KN.ui.toast(await KN.todoPast.putBack()
         ? "過去のやることを記録に戻しました"
+        : "記録の置き場に入りきらないので、戻せませんでした（外したままです）", { long: true });
+    } catch (err) {
+      console.error(err);
+      KN.ui.toast("戻しきれませんでした（外したままです）", { long: true });
+    }
+    render();
+  }
+
+  /* ---------------- 過去のからだの記録を外す（保2 の 2b。shots/ho2-plan-2026-12-17.md・js/diet-past.js） ----------------
+     やることと同じ二回：「準備する」（棚と記憶を全件読み比べ → 控え「からだを外す前」）→「書き出して外す」
+     （保存できたときだけ dietPast.markOut）。戻すのは、全件を元へ書いても枠に入るときだけ。 */
+  let dietReady = 0;
+  const dietReadyNow = () => !!dietReady && Date.now() - dietReady < READY_MS
+    && !!KN.dietPast && !KN.dietPast.isOut() && KN.dietPast.status().phase === "on";
+  const dietFits = () => store.liveChars({ dietIn: true }) <= DIARY_LIVE_LIMIT;
+
+  function dietOutRows() {
+    const P = KN.dietPast;
+    if (!P || !P.isOut || P.status().phase !== "on") return [];
+    if (P.isOut()) {
+      if (!dietFits()) return [];
+      return [inkRow({ ico: "undo", title: "過去のからだの記録を戻す", onTap: putBackDiet })];
+    }
+    if (dietReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOutDiet })];
+    return [inkRow({ ico: "check", title: "過去のからだの記録を外す", onTap: prepareDietOut })];
+  }
+
+  async function prepareDietOut() {
+    const P = KN.dietPast;
+    let persisted = null;
+    try {
+      if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist();
+    } catch (err) { persisted = null; }
+    const ok = await KN.ui.confirm({
+      title: "過去のからだの記録を外しますか？",
+      message: `30日より前の食事・お酒・飲みたいを、大きな保存場所だけに置きます。${persisted === false ? "この端末は保存場所を消さない約束をしていないので、書き出しはこまめに。" : ""}`,
+      okLabel: "準備する",
+    });
+    if (!ok) return;
+    let same = false;
+    try {
+      same = await P.prepare();
+    } catch (err) {
+      KN.ui.toast(`準備できませんでした（${String((err && err.message) || err)}）`, { long: true });
+      return;
+    }
+    if (!same) {
+      KN.ui.toast("棚と食い違う行があったので、外しません（何も変えていません）", { long: true });
+      return;
+    }
+    if ((await KN.backup.take("からだを外す前", { force: true })) === "failed") {
+      KN.ui.toast("バックアップを取れなかったので、外しません（何も変えていません）", { long: true });
+      return;
+    }
+    dietReady = Date.now();
+    pastReady = 0;   // 「書き出して外す」は一度に一つ
+    KN.ui.toast("準備できました");
+    render();
+  }
+
+  /* 押した流れのまま共有シートへ（saveBackup の手前で await しない）。 */
+  function exportAndOutDiet() {
+    if (!dietReadyNow()) {
+      dietReady = 0;
+      KN.ui.toast("もう一度「過去のからだの記録を外す」から");
+      render();
+      return;
+    }
+    saveBackup({
+      onSaved: async (at) => {
+        dietReady = 0;
+        try {
+          await KN.dietPast.markOut(at);
+          KN.motion.fire("success");
+          KN.ui.toast("過去のからだの記録を外しました");
+        } catch (err) {
+          console.error(err);
+          KN.ui.toast("書き出しましたが、外せませんでした（何も変えていません）", { long: true });
+        }
+      },
+    });
+  }
+
+  async function putBackDiet() {
+    const ok = await KN.ui.confirm({
+      title: "過去のからだの記録を戻しますか？",
+      message: "記録にも書き戻します。",
+      okLabel: "戻す",
+    });
+    if (!ok) return;
+    if (!dietFits()) {
+      KN.ui.toast("記録の置き場に入りきらないので、戻せません（何も変えていません）", { long: true });
+      return;
+    }
+    try {
+      KN.ui.toast(await KN.dietPast.putBack()
+        ? "過去のからだの記録を戻しました"
         : "記録の置き場に入りきらないので、戻せませんでした（外したままです）", { long: true });
     } catch (err) {
       console.error(err);
@@ -1176,11 +1282,11 @@
   function deviceRows() {
     const rep = replicaNote();
     if (rep) return rep;
-    const out = [...diaryOutRows(), ...todoOutRows()];
+    const out = [...diaryOutRows(), ...todoOutRows(), ...dietOutRows()];
     return [
       ...usageRows(KN.backup.usage()),
       ...(out.length ? [head("記録から外す"), card(...out)] : []),
-      outReadyNow() || pastReadyNow() ? foot("書き出せたら外します。") : null,
+      outReadyNow() || pastReadyNow() || dietReadyNow() ? foot("書き出せたら外します。") : null,
     ];
   }
 

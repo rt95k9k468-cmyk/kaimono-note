@@ -1726,6 +1726,10 @@
     if (!(o && o.todosIn) && KN.todoPast && KN.todoPast.forLive) {
       try { s = KN.todoPast.forLive(s); } catch (err) { console.error("live past", err); }
     }
+    // からだの過去（保2 の 2b。js/diet-past.js）。`o.dietIn`：抜かない形（「戻す」を出せるか量るとき）。
+    if (!(o && o.dietIn) && KN.dietPast && KN.dietPast.forLive) {
+      try { s = KN.dietPast.forLive(s); } catch (err) { console.error("live diet past", err); }
+    }
     try { s = slimTodos(s); } catch (err) { console.error("live slim", err); }
     return s;
   }
@@ -5665,6 +5669,12 @@
     if (P && P.isOut && P.isOut() && P.status().phase === "on") {
       fillTodoOut(next, state);
       await P.deliver(next.todos);
+    }
+    // 過去のからだの記録を外してあれば、同じく棚へ先に（保2 の 2b）。
+    const Q = KN.dietPast;
+    if (Q && Q.isOut && Q.isOut() && Q.status().phase === "on") {
+      fillDietOut(next, state);
+      await Q.deliver(next.diet);
     }
     applyBackup(next);
   }

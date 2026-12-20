@@ -793,6 +793,12 @@
       ico: "undo", tint: TINT.warn, alert: true, onTap: () => go("keep"),
       title: P.status().phase === "off" ? "過去のやることを読めません" : "過去のやることが見つかりませんでした",
     })));
+    // 過去のからだの記録（保2 の 2b）も同じ。
+    const Q = KN.dietPast;
+    if (Q && Q.settled() && store.dietOut().length) L.body.append(card(navRow({
+      ico: "undo", tint: TINT.warn, alert: true, onTap: () => go("keep"),
+      title: Q.status().phase === "off" ? "過去のからだの記録を読めません" : "過去のからだの記録が見つかりませんでした",
+    })));
     put(rootRows());
   }
 

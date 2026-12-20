@@ -7,14 +7,18 @@
    した字で、届いたかは字が `===` かで見ます。体重・中継所から届く health・自分の食品は入れません。
    形は過去のやることの棚（js/todo-past.js）と同じ。決めごとは shots/ho2-plan-2026-12-17.md。
 
-   2a（いま）：写すだけ。元の形は変えない——これだけでは誰も外さない。
+   2a：写すだけ。元の形は変えない——これだけでは誰も外さない。
      ・元を書くたびに、からだの過去の差分を棚へ（diffInto）。元が書けなかったときも。
      ・開くたびに、記憶と棚を全件読み比べる（reconcile）。違えば記憶を棚へ。数は困ったときの
        記録へ（text）。画面には出しません。
      ・棚から消すのは、前に書いたとき記憶にあった行が、利用者の操作で消えたときだけ（罠a）。
        読み込み中・読めない日・開いたときの突き合わせでは消しません。棚にだけある行は数えるだけ。
 
-   印（state.dietOut。元から外した行の "種類:id"。2b で作る。2a では手で作った試験だけ）
+   2b：利用者が設定 → バックアップで押したときだけ外す（prepare → markOut。戻すのは putBack）。
+     外したあとは、元へ書く瞬間だけ（store の liveShape → forLive）、棚に `===` で届いた行を抜く。
+     記憶・画面・書き出し・控え・Dropbox は全件のまま。外したあとの復元は、棚へ先に届ける（deliver）。
+
+   印（state.dietOut。元から外した行の "種類:id"。forLive が作る）
      ・開いたとき、印の行が棚にあれば記録へ戻して印を外す（store.bringDiet）。
      ・印の行は棚から消さない。印が残るあいだ、控えは棚を待ち、Dropbox は送らず、同期は比べない（罠b）。
    ========================================================= */
@@ -45,7 +49,9 @@
   let readyP = new Promise((r) => { settle = r; });
   let retryable = false;
   let lastTry = 0;
-  let outInfo = null;        // 外した記録（meta の dietOut）。2a では誰も書かない
+  let outInfo = null;        // 外した記録（meta の dietOut）。読めていない日は null
+  let idleWaiters = [];
+  let resyncP = null;
   const listeners = new Set();
 
   const say = (err) => String((err && err.message) || err);
@@ -202,6 +208,8 @@
     committed = new Map(next);
     seen = ids;
     info = v;
+    // 外してあれば、戻した行・写し直した行を外した形で書き直す（届いたので）。
+    if (outInfo && (puts.length || back)) store.saveSoon();
   }
 
   /* ---------------- 書くたびに ---------------- */
@@ -258,6 +266,8 @@
         b.puts.forEach((p) => committed.set(p.id, p.json));
         b.dels.forEach((id) => committed.delete(id));
       }
+      // 外してあれば、届いた行を外した形で書き直す（新しく過去になった行・直した過去の行）。
+      if (outInfo && b.puts.size) store.saveSoon();
     }, (err) => {
       // 棚の中身が分からなくなった。次に書くときに読み直す（元は無事）。
       console.error("diet past write failed", err);
@@ -266,19 +276,32 @@
     }).then(() => {
       busy = false;
       drain();
+      wakeIdle();
     });
+  }
+
+  /* 棚への書き足しが済むまで待ちます（済んでいれば、すぐ）。 */
+  function idle() {
+    if (!busy && !batch) return Promise.resolve();
+    return new Promise((r) => idleWaiters.push(r));
+  }
+  function wakeIdle() {
+    if (busy || batch || !idleWaiters.length) return;
+    const w = idleWaiters;
+    idleWaiters = [];
+    w.forEach((r) => r());
   }
 
   function resync() {
     if (resyncing) return;
     resyncing = true;
-    readAll().then((got) => {
+    resyncP = readAll().then((got) => {
       known = new Map(got.rows.map((r) => [r.id, r.json]));
       committed = new Map(known);
       diffInto();
     }, (err) => {
       info.error = say(err);
-    }).then(() => { resyncing = false; });
+    }).then(() => { resyncing = false; resyncP = null; });
   }
 
   /** store.reload()・adoptRaw() のあと。読み直した記録と、棚を読み比べ直します。 */
@@ -300,6 +323,131 @@
     return true;
   }
 
+  /* ---------------- 外す（2b。todo-past.js の同じ名の関数を写したもの） ---------------- */
+
+  /**
+   * 元（localStorage）へ書く形（store の liveShape が呼ぶ）。外したあとは、棚に `===` で届いたと
+   * 確かめた過去の行（committed）を種類ごとに抜き、その "種類:id" を印（dietOut）へ足した浅い複製。
+   * まだ届いていない行・直したばかりの行は、そのまま元にも書く。読み込み中・読めない日は、記憶に
+   * 行が無く印だけがあるので、そのまま書けば印を持ち越す（罠a）。
+   */
+  function forLive(s) {
+    if (!outInfo || !committed) return s;
+    const diet = s && s.diet;
+    if (!diet || typeof diet !== "object") return s;
+    const cut = store.pastCutoff();
+    const drop = [];
+    let nextDiet = null;
+    store.dietPastKinds().forEach((kind) => {
+      const rows = diet[kind];
+      if (!Array.isArray(rows) || !rows.length) return;
+      const first = new Set();
+      let gone = 0;
+      const keep = rows.filter((r) => {
+        if (!r || !r.id || !store.isPastDiet(r, cut)) return true;
+        const k = keyOf(kind, r.id);
+        if (first.has(k)) return true;   // 棚は先の一つしか持たない
+        first.add(k);
+        if (committed.get(k) !== JSON.stringify(r)) return true;
+        drop.push(k);
+        gone++;
+        return false;
+      });
+      if (gone) (nextDiet || (nextDiet = { ...diet }))[kind] = keep;
+    });
+    if (!drop.length) return s;
+    return { ...s, diet: nextDiet, dietOut: [...new Set([...store.dietOut(s), ...drop])] };
+  }
+
+  const notReady = () => new Error(phase === "off"
+    ? "過去のからだの記録の棚を読めない日です" : "過去のからだの記録を読み込んでいるところです");
+
+  /* 書きかけを出して、棚への書き足しが済むまで待つ。 */
+  async function settleWrites() {
+    if (phase !== "on") throw notReady();
+    store.flush();
+    do { await idle(); if (resyncP) await resyncP; } while (busy || batch || resyncing);
+    if (phase !== "on" || !known || !committed) throw new Error("棚への書き足しが止まっています");
+  }
+
+  /**
+   * 1回目「準備する」。棚を読み直して、記憶の過去の行と**全件 `===`** で読み比べます。
+   * 一件でも違えば false（何も変えません）。合えば、読み直した行を committed に。
+   */
+  async function prepare() {
+    await settleWrites();
+    const got = await readAll();
+    const inBox = new Map(got.rows.map((r) => [r.id, r.json]));
+    let same = true;
+    pastOf(store.get()).forEach((p, id) => { if (inBox.get(id) !== p.json) same = false; });
+    if (!same) return false;
+    committed = inBox;
+    return true;
+  }
+
+  /**
+   * 2回目「書き出して外す」の、書き出しを保存できたあと。meta に外したと記録してから、
+   * その場で外した形で元を書き直します。元が書けたら true。
+   */
+  async function markOut(exportedAt) {
+    if (phase !== "on" || !committed) throw notReady();
+    const v = { at: new Date().toISOString(), exportedAt: exportedAt || null };
+    await KN.idb.run(["meta"], "readwrite", (t) => { t.objectStore("meta").put({ k: OUT, v }); });
+    outInfo = v;
+    return store.saveNow();
+  }
+
+  /**
+   * 戻す。**元に全件書けたときだけ**、外した記録を消します。書けなければ外したまま
+   * 書き直して false。記録を消せなかったときも、外したまま書き直して例外。
+   */
+  async function putBack() {
+    if (!outInfo) return true;
+    if (phase !== "on") throw notReady();
+    const was = outInfo;
+    outInfo = null;
+    if (!store.saveNow()) {
+      outInfo = was;
+      store.saveNow();
+      return false;
+    }
+    try {
+      await KN.idb.run(["meta"], "readwrite", (t) => { t.objectStore("meta").delete(OUT); });
+    } catch (err) {
+      outInfo = was;
+      store.saveNow();
+      throw err;
+    }
+    return true;
+  }
+
+  /**
+   * 棚へ先に届けます（外したあとの復元）。`diet` は戻す記録の diet（reconcile した形）。
+   * 取引が済んだら known と committed に入れるので、そのあと元へ書くと、届けた行は外した形で
+   * 書かれます。届けた件数。
+   */
+  async function deliver(diet) {
+    await settleWrites();
+    const list = [];
+    pastOf({ diet: diet && typeof diet === "object" ? diet : {} }).forEach((p) => {
+      if (known.get(p.id) !== p.json) list.push(p);
+    });
+    if (!list.length) return 0;
+    busy = true;
+    try {
+      await KN.idb.run([BOX], "readwrite", (t) => {
+        const box = t.objectStore(BOX);
+        list.forEach((p) => box.put(p));
+      });
+      list.forEach((p) => { known.set(p.id, p.json); committed.set(p.id, p.json); });
+    } finally {
+      busy = false;
+      drain();
+      wakeIdle();
+    }
+    return list.length;
+  }
+
   /* ---------------- 外から ---------------- */
 
   function ready() {
@@ -308,7 +456,7 @@
   }
   const settled = () => phase === "on" || phase === "off";
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-  /** 外してあるか（大きな保存場所の meta に記録がある）。2a では誰も書かないので false。 */
+  /** 外してあるか（大きな保存場所の meta に記録がある）。読めていない日は false。 */
   const isOut = () => !!outInfo;
   function status() {
     return { ...info, phase, rows: known ? known.size : null, busy: busy || !!batch, out: !!outInfo };
@@ -327,5 +475,8 @@
     });
   }
 
-  KN.dietPast = { start, ready, settled, retry, onChange, status, delivered, afterWrite, reloaded, text, isOut };
+  KN.dietPast = {
+    start, ready, settled, retry, onChange, status, delivered, afterWrite, reloaded, text,
+    isOut, forLive, prepare, markOut, putBack, deliver,
+  };
 })();
