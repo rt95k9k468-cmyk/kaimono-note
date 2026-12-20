@@ -2690,6 +2690,8 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await page.click(`${AI} .js-clear`);
   /* まだ開いていない social でも（見張りは読み込んだときに一つ）。同じ記録の二つ目の頁で、ノートから。 */
   const paste4Page = await page.context().newPage();
+  /* 最初の頁が隠れると「戻る席」の控え（social）が置かれ、二つ目が social で起動する（CI で起きた）。控えを捨ててから。 */
+  await paste4Page.addInitScript(() => { try { localStorage.removeItem("kaimono-note-resume"); } catch (_) {} });
   await paste4Page.goto(page.url().replace(/#.*$/, ""));
   await paste4Page.waitForFunction(() => window.KN && KN.app && KN.app.activeScreen && KN.app.activeScreen());
   const a5n = await paste4Page.evaluate(async (r) => {
