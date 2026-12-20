@@ -251,6 +251,19 @@
     return termOf(G, pathOf(G, viewerId, targetId), hasRole(v, "child") ? KID : ADULT);
   }
 
+  /** 生まれた日・性別が空でも当たりうる呼び方（kin が「きょうだい」「親」としか言えない人を 兄・姉・父… で引く。一語の続柄だけ）。 */
+  function kinWords(people, viewerId, targetId, G) {
+    G = G || graph(people);
+    const steps = pathOf(G, viewerId, targetId);
+    const row = steps && steps.length && ADULT[steps.map((s) => s.kind).join(".")];
+    if (!row) return [];
+    const last = steps[steps.length - 1], t = G.byId.get(last.id) || {}, f = G.byId.get(last.from);
+    const a = parts(t.birthDate) && t.birthDate, b = f && parts(f.birthDate) && f.birthDate;
+    const side = a && b && a !== b ? (a < b ? 0 : 1) : -1;
+    const cols = t.sex === "male" ? [0] : t.sex === "female" ? [1] : [0, 1];
+    return [...new Set(cols.flatMap((c) => { const w = row[c].split("|"); return side < 0 || w.length < 2 ? w : [w[side]]; }))];
+  }
+
   /** viewer から見た target の道の名（縮めたあとの "parent"・"sibling.child" ほか。無ければ ""）。家系図の段分けに。 */
   function relKey(people, viewerId, targetId, G) {
     const s = pathOf(G || graph(people), viewerId, targetId);
@@ -770,6 +783,6 @@
     GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, graph, kin, relKey, views, findPeople,
+    ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
   };
 })();

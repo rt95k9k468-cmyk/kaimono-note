@@ -342,6 +342,13 @@
       if (/^知人|^家$/.test(b)) continue;
       (t[`${v.kind}:${b}`] = t[`${v.kind}:${b}`] || []).push(v.id);
     }
+    /* 生まれた日・性別が空の人も 兄・姉・父・義父 で引く。表に無い語だけ（母が引けるのに性別の空な父まで「母」に混ぜない）。 */
+    const P = live(people), self = P.find((p) => hasRole(p, "self")), loose = {};
+    if (self) {
+      const G = KN.social.graph(P);
+      for (const p of P) if (p.id !== self.id) for (const w of KN.social.kinWords(P, self.id, p.id, G)) (loose[`person:${w}`] = loose[`person:${w}`] || []).push(p.id);
+    }
+    for (const k in loose) if (!t[k]) t[k] = loose[k];
     return t;
   }
 

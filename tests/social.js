@@ -2570,6 +2570,22 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   t.check("貼り戻しの名前：呼び方の表が無くても 妻・母（続柄）で人に結び、娘が二人なら選ばせる",
     sd.refs[0] === `ok:${sd.ids.wife}` && sd.refs[1] === `ok:${sd.ids.mom}` && sd.refs[2] === `ambiguous:${sd.ids.d}`, JSON.stringify(sd));
   t.check("貼り戻し：一行の欄に貼られて改行が落ちても、行の頭で切り直して読む", sd.flat.join("|") === "贈答：試験の花|予定：試験の食事|贈答：試験の本", sd.flat.join("|"));
+  const kinw = await page.evaluate(() => {
+    const A = KN.socialAi, S = KN.social;
+    const people = [
+      { id: "me", displayName: "試験の自分", roles: ["self"], relations: [{ toPersonId: "mom", kind: "parent" }, { toPersonId: "dad", kind: "parent" }, { toPersonId: "bro", kind: "sibling" }, { toPersonId: "sis", kind: "sibling" }] },
+      { id: "wife", displayName: "試験の妻", roles: ["spouse"], relations: [{ toPersonId: "wdad", kind: "parent" }] },
+      { id: "mom", displayName: "試験の母", sex: "female" }, { id: "dad", displayName: "試験の父" }, { id: "bro", displayName: "試験の兄", sex: "male" },
+      { id: "sis", displayName: "試験の姉", sex: "female" }, { id: "wdad", displayName: "試験の義父" }];
+    const resp = ["【取り込み】", "+贈答 | 向き=もらった | 日付=2099-01-02 | 相手=兄、姉 | 品=試験の祝い | 金額=10000 | 行事=初誕生",
+      "+贈答 | 向き=もらった | 日付=2099-01-02 | 相手=父 | 品=試験の服 | 行事=初誕生", "+贈答 | 向き=あげた | 日付=2099-01-02 | 相手=義父 | 品=試験の土産 | 行事=お土産",
+      "+予定 | 日時=2099-01-03 | 内容=試験の食事 | 人=母", "+予定 | 日時=2099-01-03 | 内容=試験の電話 | 人=祖母", "【取り込み終わり】"].join("\n");
+    const p = A.parse(resp, { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {}, people, households: [] });
+    const aged = people.map((x) => (x.id === "me" ? { ...x, birthDate: "1990-05-01" } : x.id === "bro" ? { ...x, birthDate: "1985-01-01" } : x));
+    return { refs: p.items.map((i) => i.refs.map((r) => `${r.status}:${r.id || r.ids.join("+")}`).join()), older: S.kinWords(aged, "me", "bro").join(), loose: S.kinWords(people, "me", "bro").join() };
+  });
+  t.check("貼り戻しの名前：生まれた日・性別が空でも 兄・姉・父・義父 で引く（母は母だけ、いない祖母は見つからない）。年が分かれば兄だけ",
+    kinw.refs.join("|") === "ok:bro,ok:sis|ok:dad|ok:wdad|ok:mom|missing:" && kinw.older === "兄" && kinw.loose === "兄,弟", JSON.stringify(kinw));
   /* ひとことの紙に貼る → 紙が閉じ、AI の「返事を貼る」が読んだ差分つきで開く。 */
   await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); KN.screens.social.quick(); });
   await calm(page);
