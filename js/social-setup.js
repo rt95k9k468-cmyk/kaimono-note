@@ -241,7 +241,7 @@
       if (!name && !who) return true;
       if (!name) { $(".js-h").focus(); return false; }
       const id = h ? (name !== h.name && L().update("households", h.id, { name }), h.id) : L().add("households", { name, region: L().settings().region, owner }).id;
-      if (who) L().add("people", { displayName: who, householdId: id });
+      KN.socialIo.splitNames(who.replace(/[・･]/g, "、")).forEach((n) => L().add("people", { displayName: n, householdId: id }));
       KN.motion.fire("save");
       return true;
     }

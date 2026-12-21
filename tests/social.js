@@ -323,8 +323,8 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const fabOn = await page.evaluate(() => ({ small: !!document.querySelector("#screen-social .sc-people .js-add"), label: document.querySelector("#dock .js-new")?.getAttribute("aria-label") }));
   const addMenu = await (async () => { await page.click("#dock .js-new"); await calm(page);
     const m = await page.$$eval(".sheet .act-label", (es) => es.map((e) => e.textContent.trim())); await page.click('.sheet .act-row:has-text("家を追加")'); return m; })();
-  t.check("家族・人の＋は下の一本だけ（さがす欄の横に無い）：人・家・出来事を記録・ひとこと（家族をまとめては自分が居るので無い）",
-    !fabOn.small && fabOn.label === "追加" && addMenu.join("|") === "人を追加|家を追加|出来事を記録|ひとこと", JSON.stringify({ fabOn, addMenu }));
+  t.check("家族・人の＋は下の一本だけ（さがす欄の横に無い）：人・家・人をまとめて・出来事を記録・ひとこと（家族をまとめては自分が居るので無い）",
+    !fabOn.small && fabOn.label === "追加" && addMenu.join("|") === "人を追加|家を追加|人をまとめて|出来事を記録|ひとこと", JSON.stringify({ fabOn, addMenu }));
   await calm(page);
   await page.fill(".sheet .sc-form .js-name", "試験の実家");
   await page.click(".sheet .js-ok");
@@ -693,7 +693,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await calm(page);
   const s5 = await stepOf();
   await page.fill(".sheet .js-h", "試験の実家A");
-  await page.fill(".sheet .js-p", "試験の祖父");
+  await page.fill(".sheet .js-p", "試験の祖父・試験の祖 母");
   await next();
   const none6 = await page.textContent(".sheet .js-none");
   await page.click(".sheet .js-none");
@@ -701,6 +701,8 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const s7 = await stepOf();
   await page.click('.sheet .js-w [data-id="6"]');
   await next();
+  const hs = await page.evaluate(() => KN.store.social.list("people").filter((p) => /^試験の祖/.test(p.displayName)).map((p) => p.displayName).sort().join());
+  t.check("はじめの準備：実家の人は「・」「、」で一人ずつ（空白では切らない）", hs === "試験の祖 母,試験の祖父", hs);
   t.check("一歩ずつの紙：1/7 自分（名前が無ければ進まない）→ 妻 → 子ども（もう一人）→ 顔写真（入れない）→ 実家 → 妻の実家（この家はない）→ 地域 → 閉じる",
     s1 === "self:1 / 7" && stay === s1 && s2 === "spouse:2 / 7" && kids1 === 1 && s4 === "photo:4 / 7" && faces === 4 && none4 === "入れない"
     && s5 === "home-self:5 / 7" && none6 === "この家はない" && s7 === "region:7 / 7" && (await page.evaluate(() => KN.ui.sheetsOpen())) === 0,
@@ -717,7 +719,7 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   });
   t.check("はじめの準備：わが家と自分の実家（地域は設定の地域）・自分・妻・子ども二人・実家の人",
     JSON.stringify(fam.hs) === JSON.stringify(["わが家:both:九州", "試験の実家A:self:九州"].sort())
-    && JSON.stringify(fam.ps) === JSON.stringify(["試験の父役:self:male:true:1990-05-01", "試験の母役:spouse:female:true:", "試験の祖父::undefined:false:",
+    && JSON.stringify(fam.ps) === JSON.stringify(["試験の父役:self:male:true:1990-05-01", "試験の母役:spouse:female:true:", "試験の祖父::undefined:false:", "試験の祖 母::undefined:false:",
       "試験の娘:child:female:true:2025-12-10", "試験の息子:child:male:true:04-01"].sort()), JSON.stringify(fam));
   t.check("飛ばした段も済に数えて100%・印は設定（skip）に・見直しの日",
     fam.pct === 100 && fam.setup.skip.join() === "photo,home-spouse" && fam.wd === 6
@@ -2965,6 +2967,32 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   t.check("vCard の読み込み：居る名前と名前なしは足さず、新しい1人だけ（読み・誕生日つき）。元に戻すで消える（既存は残る）",
     sh10.rows.join() === "試験の新" && /^1人を追加/.test(sh10.ok) && af10.length === 4 && af10.some((x) => x.join("|") === "試験の新|しけんのしん|05-06")
     && un10.length === 3 && !un10.includes("試験の新"), JSON.stringify([sh10, af10, un10]));
+
+  /* まとめて：改行／「、」で並べ、居る名前は外れ、札は全員に、一つずつ外せ、元に戻せる。連絡先は同じ並びへ（ふりがな＝姓＋名） */
+  {
+    await page.evaluate(() => { KN.store.social.add("households", { name: "まとめの家", region: "関東" }); KN.screens.social.toFace("people"); });
+    await calm(page);
+    await page.click("#dock .js-new"); await calm(page);
+    await page.click('.sheet .act-row:has-text("人をまとめて")'); await page.waitForSelector(".sheet .js-names");
+    await page.fill(".sheet .js-names", "試験の一、試験の二\n試験の三 子\n試験の甲、試験の二");
+    const rowsOf = () => page.$$eval(".sheet .sc-row", (es) => es.map((e) => e.textContent.trim()));
+    const r1 = await rowsOf();
+    await page.click('.sheet .js-hh .chip:has-text("まとめの家")');
+    await page.click('.sheet .js-x[aria-label="試験の一を外す"]');
+    const vc = "BEGIN:VCARD\r\nFN:試験の連 絡\r\nX-PHONETIC-LAST-NAME:しけん\r\nX-PHONETIC-FIRST-NAME:れんらく\r\nEND:VCARD\r\n";
+    const [fc] = await Promise.all([page.waitForEvent("filechooser"), page.click(".sheet .js-vcf")]);
+    await fc.setFiles({ name: "b.vcf", mimeType: "text/vcard", buffer: Buffer.from(vc) });
+    await page.waitForFunction(() => document.querySelectorAll(".sheet .sc-row").length === 3);
+    const r2 = await rowsOf(), ok = await page.textContent(".sheet .js-ok");
+    await page.click(".sheet .js-ok"); await calm(page);
+    const got = await page.evaluate(() => { const hid = KN.store.social.list("households").find((h) => h.name === "まとめの家").id;
+      return KN.store.social.list("people").filter((p) => /^試験の(二|三 子|連 絡|一)$/.test(p.displayName)).map((p) => [p.displayName, p.kana || "", p.householdId === hid].join("|")); });
+    await page.click(".toast-action"); await calm(page);
+    const gone = await page.evaluate(() => KN.store.social.list("people").filter((p) => /^試験の(二|三 子|連 絡)$/.test(p.displayName)).length);
+    t.check("まとめて：改行・「、」で並び、居る名前（甲）と重なりは外れ、一つずつ外せ、連絡先も同じ並び（ふりがな姓＋名）、家の札は全員に、元に戻せる",
+      r1.join() === "試験の一,試験の二,試験の三 子" && r2.join() === "試験の二,試験の三 子,試験の連 絡" && /^3人を追加/.test(ok)
+      && got.sort().join() === "試験の三 子||true,試験の二||true,試験の連 絡|しけんれんらく|true" && gone === 0, JSON.stringify([r1, r2, ok, got, gone]));
+  }
 
   /* 見た目：長い名前・長い品名を入れて、スマホ縦(390)とPC(1280)で全8面・暦の6つ・運営の6つが横にあふれない */
   await page.evaluate(() => {

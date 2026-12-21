@@ -1003,6 +1003,7 @@
       if (!["people", "person", "house"].includes(face)) return quick();
       const self = L().list("people").some((p) => hasRole(p, "self"));
       KN.ui.actionSheet([{ label: "人を追加", icon: "plus", onPick: () => personSheet(null) }, { label: "家を追加", icon: "house", onPick: () => houseSheet(null) },
+        { label: "人をまとめて", icon: "users-three", onPick: () => KN.socialIo.bulkSheet() },
         { label: "出来事を記録", icon: "star", onPick: () => KN.socialTies.eventSheet(null) }, ...(self ? [] : [{ label: "家族をまとめて入れる", icon: "users-three", onPick: setup }]),
         { label: "ひとこと", icon: "edit", onPick: () => quick() }], "追加");
     });
