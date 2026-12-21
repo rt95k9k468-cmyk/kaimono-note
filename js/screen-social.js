@@ -495,7 +495,17 @@
     if (!quiet) KN.motion.fire("save");
     const msg = kind === "later" ? `${KN.util.formatDay(r.rec.snoozeUntil)}にまた出します` : kind === "skip" ? "今年は出しません"
       : kind === "nextYear" ? "来年また出します" : kind === "never" ? "この先は出しません" : "済にしました";
-    KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
+    const write = kind === "done" && writeOf(s);
+    KN.ui.toast(msg, { actions: [{ label: "元に戻す", onClick: undo }, ...(write ? [{ label: "書く", onClick: write }] : [])] });
+  }
+
+  /** 一押しで済にしたあと、何をしたかを残す紙（一言の「書く」）。お礼・お返し＝その贈答、贈る行事＝あげた物、帰省＝帰省。無ければ null。 */
+  function writeOf(s) {
+    if (s.giftId) return () => giftSheet(s.giftId);
+    const occasion = R().OCCASION[s.cardId];
+    if (occasion) return () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
+    if (/kisei/.test(s.cardId || "")) return () => KN.socialTies.tripSheet(null, { start: s.date || s.dueDate || null });
+    return null;
   }
 
   /** 提案の棚の一件に書く（元に戻す可）。棚の id を返す。 */
@@ -1709,7 +1719,10 @@
       const back = undoPatch(g, nx.patch);
       L().update("gifts", g.id, nx.patch);
       KN.motion.fire("save");
-      KN.ui.toast(`${V.STAGES.find((s) => s.id === V.stageOf({ ...g, ...nx.patch })).label}にしました`, { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, back) } });
+      /* お礼した・手配した・済んだ のあとは「書く」で紙へ（お礼にしたこと・お返しにしたもの）。 */
+      const write = nx.patch.thanks === "done" || ["arranged", "done"].includes(nx.patch.returnStage);
+      KN.ui.toast(`${V.STAGES.find((s) => s.id === V.stageOf({ ...g, ...nx.patch })).label}にしました`,
+        { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, back) }, ...(write ? [{ label: "書く", onClick: () => giftSheet(g.id) }] : [])] });
     };
     if (L().settings().swipeAct !== false) swipe(li, act);
     return F().dot(li, g.item || occ, () => act("done"));

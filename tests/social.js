@@ -1084,14 +1084,17 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const bd = await thx();
   t.check("お礼・お返し：もらったの済んでいないものを、品と相手・右に期限の丸薬と済ませる丸で", bd === `試ベビー服試験の佐藤・出産・${mdg(rc.date)}お礼${mdg(rc.due)}まで`
     && await page.evaluate(() => !!document.querySelector("#screen-social .sc-thanks .sc-row > .check")), bd);
-  const stages = [];
+  const stages = [], acts = [];
   for (let i = 0; i < 4; i++) {
     const r = await (await page.$("#screen-social .sc-thanks .sc-row")).boundingBox();
     await page.mouse.move(r.x + 60, r.y + r.height / 2); await page.mouse.down();
     await page.mouse.move(r.x + 180, r.y + r.height / 2, { steps: 6 }); await page.mouse.up();
     await calm(page);
     stages.push(await page.evaluate(() => KN.social.stageOf(KN.store.social.list("gifts")[0])) + ":" + (await thx()).replace(/^.*・\d+\/\d+/, ""));
+    acts.push(await page.evaluate(() => { const x = [...document.querySelectorAll(".toast")].pop(); return x ? [...x.querySelectorAll(".toast-action")].map((b) => b.textContent.trim()).join("+") : ""; }));
   }
+  /* 一押しで済にしたら、一言に「書く」（お礼にしたこと・お返しにしたものを残す紙へ）。考える段には無い。 */
+  t.check("お礼した・手配した・済んだ の一言は「元に戻す」と「書く」", acts.join(",") === "元に戻す+書く,元に戻す,元に戻す+書く,元に戻す+書く", acts.join(","));
   t.check("お礼・お返し：右へ払うたび段が進み、済めば段から外れる（お礼 → 検討 → 手配 → 完了）",
     stages.join(",") === `thanked:お返し${mdg(rc.rd)}まで,consider:お返し${mdg(rc.rd)}まで,arranged:手配済,done:`, stages.join(","));
   await page.click(".toast .toast-action");
@@ -1103,6 +1106,15 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await page.click(".toast .toast-action");
   await calm(page);
   t.check("お礼・お返し：済ませる丸でも次の段（元に戻せる）", byDot === "done" && await page.evaluate(() => KN.social.stageOf(KN.store.social.list("gifts")[0]) === "arranged"), byDot);
+  await tick(page, "#screen-social .sc-thanks .sc-row > .check");
+  await page.evaluate(() => [...document.querySelectorAll(".toast .toast-action")].find((b) => b.textContent.trim() === "書く").click());
+  await calm(page);
+  const wr = await page.evaluate(() => ({ title: document.querySelector(".sheet")?.getAttribute("aria-label"), item: !document.querySelector(".sheet .js-ritem-f")?.hidden }));
+  await page.click(".sheet .js-close");
+  await calm(page);
+  await page.evaluate(() => KN.store.social.update("gifts", KN.store.social.list("gifts")[0].id, { returnStage: "arranged" }));
+  await calm(page);
+  t.check("「書く」でその贈答の紙が開き、お返しにしたものを書ける", wr.title === "ベビー服" && wr.item, JSON.stringify(wr));
   await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
   await calm(page);
   const sh = await page.evaluate(() => ({ recv: !document.querySelector(".sheet .js-recv").hidden, pol: document.querySelector('.sheet .js-rpol .chip[aria-pressed="true"]')?.dataset.id,
@@ -1663,8 +1675,10 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   t.check("daily の今日：social の札に、今日の件数と期限の近いお礼", dc.head && dc.rows.some((x) => /^誕生日/.test(x)) && dc.rows.some((x) => /^お礼/.test(x)), JSON.stringify(dc));
   await page.click("#screen-todo .sd-card .sd-row:has-text('お礼') .js-done");
   await calm(page);
-  const dd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()) }));
-  t.check("札の「済」で贈答をお礼済にし、札から外れる（組み直される）", dd.g === "done" && !dd.rows.some((x) => /^お礼/.test(x)) && dd.rows.some((x) => /^誕生日/.test(x)), JSON.stringify(dd));
+  const dd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),
+    acts: [...[...document.querySelectorAll(".toast")].pop().querySelectorAll(".toast-action")].map((b) => b.textContent.trim()).join("+") }));
+  t.check("札の「済」で贈答をお礼済にし、札から外れる（組み直される）。一言に「書く」", dd.g === "done" && !dd.rows.some((x) => /^お礼/.test(x)) && dd.rows.some((x) => /^誕生日/.test(x))
+    && dd.acts === "元に戻す+書く", JSON.stringify(dd));
   await page.click('#screen-todo .seg-btn[data-face="week"]');
   await calm(page);
   const wk = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .wk-ev.is-social .wk-n")].map((e) => e.textContent.trim()));

@@ -106,7 +106,8 @@
         b.addEventListener("click", () => {
           L().update("gifts", g.id, { thanks: "done" });
           KN.motion.fire("save");
-          KN.ui.toast("お礼済にしました", { action: { label: "元に戻す", onClick: () => L().update("gifts", g.id, { thanks: g.thanks || "none" }) } });
+          KN.ui.toast("お礼済にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { thanks: g.thanks || "none" }) },
+            { label: "書く", onClick: () => S().giftSheet(g.id) }] });
         });
         li.append(b);
       }
