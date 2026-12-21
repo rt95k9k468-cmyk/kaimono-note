@@ -2397,6 +2397,24 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   });
   t.check("取3：もうある用事（済んでいない同じ題・同じ日の済んだもの）とやること（閉じていない同じ題）は「もうあります」で外して出す",
     dupAi === "外:もうあります/外:もうあります/入:/入:/外:もうあります/入:", dupAi);
+  /* 書く紙の無い予定を済にしたら、一言に「書く」→ したこと（棚の memo）。予定の紙に出て、押すと直せる。 */
+  await page.evaluate(() => { KN.store.social.add("suggestions", { title: "試験のメモの用事", source: "manual", status: "open", startDate: KN.util.todayKey(), occurrenceKey: "" }); });
+  await calm(page);
+  await page.evaluate(() => { const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey()).find((x) => x.title === "試験のメモの用事"); KN.screens.social.react(s, "done"); });
+  await calm(page);
+  const macts = await page.evaluate(() => [...[...document.querySelectorAll(".toast")].pop().querySelectorAll(".toast-action")].map((b) => b.textContent.trim()).join("+"));
+  await page.evaluate(() => [...document.querySelectorAll(".toast .toast-action")].find((b) => b.textContent.trim() === "書く").click());
+  await calm(page);
+  await page.fill(".sheet .js-input", "試験の電話をした"); await page.press(".sheet .js-input", "Enter");
+  await calm(page);
+  const mmemo = await page.evaluate(() => { const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.title === "試験のメモの用事");
+    KN.screens.social.suggSheet(s); return s.memo; });
+  await calm(page);
+  const mchip = await page.evaluate(() => document.querySelector(".sheet .js-memo")?.textContent.trim());
+  await page.click(".sheet .js-close");
+  await calm(page);
+  t.check("書く紙の無い予定の済：一言に「書く」→ したこと を一言。予定の紙に出る",
+    macts === "元に戻す+書く" && mmemo === "試験の電話をした" && mchip === "試験の電話をした", JSON.stringify({ macts, mmemo, mchip }));
 
   /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
   const lg7 = await page.evaluate(() => {
