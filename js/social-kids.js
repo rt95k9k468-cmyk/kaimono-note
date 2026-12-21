@@ -626,7 +626,12 @@
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     const done = foot.querySelector(".js-done");
-    if (done) done.addEventListener("click", () => put(was.map((x, j) => (j === i ? { ...x, done: true } : x)), "もらった物にしました"));
+    /* もらったら、だれから・お礼を残せるよう、もらった物の紙をそのまま開く（ほしい物は済にしてから）。 */
+    if (done) done.addEventListener("click", () => {
+      const today = KN.util.todayKey();
+      put(was.map((x, j) => (j === i ? { ...x, done: true } : x)), "もらった物にしました");
+      S().giftSheet(null, { direction: "received", nameOn: "child", childId: k.id, item: w.text, url: w.url || "", occasion: occNow(today), date: today });
+    });
     if (!w) setTimeout(() => $(".js-text").focus(), 0);
   }
 

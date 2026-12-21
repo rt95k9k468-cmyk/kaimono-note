@@ -57,7 +57,7 @@
   function weekReceived(ctx, today) {
     const from = V().addDays(today, -6);
     return live(ctx.gifts).filter((g) => g.direction === "received" && g.date && g.date >= from && g.date <= today)
-      .sort((a, b) => (a.thanks === "done") - (b.thanks === "done") || b.date.localeCompare(a.date));
+      .sort((a, b) => V().thanked(a) - V().thanked(b) || b.date.localeCompare(a.date));
   }
 
   /** 見直しの日（設定の曜日）で、まだ今日は終えていない。 */
@@ -96,12 +96,12 @@
     const inbox = S().inboxPart();
     step(1, "書きとめたメモ", L().list("inbox").length, ...take(inbox));
     const got = weekReceived(ctx, t);
-    step(2, "お礼", got.filter((g) => g.thanks !== "done").length, got.length ? listOf(got.map((g) => {
+    step(2, "お礼", got.filter((g) => !V().thanked(g)).length, got.length ? listOf(got.map((g) => {
       /* 右は「お礼済」だけ（日は副の行）。 */
       const li = KN.socialFace.row({ title: g.item || g.occasion, sub: [nameOf(ctx.people, g.personIds[0]), dayText(g.date)].filter(Boolean).join("・"),
-        end: g.thanks === "done" ? null : false, go: () => S().giftSheet(g.id), attrs: { id: g.id } });
-      li.classList.toggle("is-done", g.thanks === "done");
-      if (g.thanks !== "done") {
+        end: V().thanked(g) ? null : false, go: () => S().giftSheet(g.id), attrs: { id: g.id } });
+      li.classList.toggle("is-done", V().thanked(g));
+      if (!V().thanked(g)) {
         const b = node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-thx">お礼済</button>`);
         b.addEventListener("click", () => {
           L().update("gifts", g.id, { thanks: "done" });

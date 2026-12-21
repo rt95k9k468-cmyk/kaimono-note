@@ -1627,6 +1627,9 @@
     }
     return out.slice(0, n);
   }
+  /* お礼（しない＝お礼はしないと決めた。済と同じく段を進める）・お返しの段（空＝まだ。データの returnStage は data.md）。 */
+  const THANKS = [{ id: "none", label: "まだ" }, { id: "done", label: "済み" }, { id: "skip", label: "しない" }];
+  const RSTAGES = [{ id: "", label: "まだ" }, { id: "considering", label: "考え中" }, { id: "arranged", label: "手配済" }, { id: "done", label: "済んだ" }];
   const OCC_TOP = ["誕生日", "クリスマス", "お年玉", "お中元", "お歳暮", "母の日", "父の日", "その他"];
   const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4), ...OCC_TOP])].slice(0, 8);
   /** 相手の「よく使う」：最近の贈り物の人、足りなければ家族の並びから（6人まで）。 */
@@ -1761,8 +1764,8 @@
         .map((i) => ({ id: i, label: houseOf.get(i) }))],
       ["occasion", "行事", used((g) => g.occasion).map((o) => ({ id: o, label: o }))],
       ["year", "年", used(V.giftYear).sort((a, b) => b - a).map((y) => ({ id: y, label: y + "年" }))],
-      ["nameOn", "だれの名で", V.NAME_ON],
-      ["wallet", "支払い", V.WALLETS],
+      ["nameOn", "名義・宛て", V.NAME_ON],
+      ["wallet", "財布", V.WALLETS],
     ];
     for (const [key, label, items] of folds) {
       if (!items.length) continue;
@@ -1999,14 +2002,21 @@
           <input class="input js-date" value="${day0}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <div class="sc-recv js-recv">
           <div class="field is-wrap"><span class="field-label">お礼</span><div class="js-thanks"></div></div>
+          <label class="field js-tnote-f"><span class="field-label">お礼にしたこと</span>
+            <input class="input js-tnote" value="${d.thanksNote || ""}" placeholder="電話・お礼状" autocomplete="off" enterkeyhint="next"></label>
           <div class="field is-wrap"><span class="field-label">お返し</span><div class="js-rpol"></div></div>
           <label class="field js-rdue-f"><span class="field-label">お返しの期限</span>
             <input class="input js-rdue" value="${d.returnDue || ""}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
           <p class="sc-hint js-hint"></p>
+          <div class="field is-wrap js-rstage-f"><span class="field-label">お返しは</span><div class="js-rstage"></div></div>
+          <label class="field js-ritem-f"><span class="field-label">お返しにしたもの</span>
+            <input class="input js-ritem" value="${d.returnItem || ""}" autocomplete="off" enterkeyhint="next"></label>
+          <label class="field js-ramount-f"><span class="field-label">お返しの金額</span>
+            <input class="input js-ramount" value="${typeof d.returnAmount === "number" ? d.returnAmount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
         </div>
         <details class="set-more sc-more"><summary>くわしく</summary>
-          <div class="field is-wrap"><span class="field-label">だれの名で</span><div class="js-nameon"></div></div>
-          <div class="field is-wrap"><span class="field-label">支払い</span><div class="js-wallet"></div></div>
+          <div class="field is-wrap"><span class="field-label js-nameon-l">だれの名義で</span><div class="js-nameon"></div></div>
+          <div class="field is-wrap js-wallet-f"><span class="field-label">どの財布から</span><div class="js-wallet"></div></div>
           <label class="field"><span class="field-label">メモ</span>
             <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">URL</span>
@@ -2019,10 +2029,16 @@
     const $ = (q) => body.querySelector(q);
     /* 日を触っていなければ、向きに合わせて今日と空を行き来する。 */
     $(".js-date").addEventListener("input", () => { dayTouched = true; });
-    pickChips($(".js-dir"), KN.social.DIRECTIONS, () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); }, false);
+    pickChips($(".js-dir"), KN.social.DIRECTIONS, () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
     fewChips($(".js-occ"), KN.social.OCCASIONS.map((o) => ({ id: o, label: o })), occTop(), { get: () => occ, set: (v) => { occ = v; paintRecv(); }, must: true });
+    /* 名義は向きで「だれ宛て」「だれの名義」を言い分け、もらった物に財布は無い（記録の既定が夫婦・共通なので外せない）。 */
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
+    const paintWay = () => {
+      $(".js-nameon-l").textContent = dir === "received" ? "だれ宛てにもらった" : dir === "given" ? "だれの名義で贈った" : "だれの名義で贈る";
+      $(".js-wallet-f").hidden = dir === "received";
+    };
+    paintWay();
     /* 家：相手を選ぶと家は相手から決まるので、相手が空のとき（家ぐるみの贈り物）だけ出す。 */
     const paintHouseF = () => { $(".js-house-f").hidden = ids.size > 0; };
     fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true, add: { ...ADD_PERSON, then: (it) => P.push(it.rec) } });
@@ -2031,7 +2047,7 @@
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId || (id && (nameOn !== "couple" || wallet !== "shared")));
 
     /* もらったときだけ：お礼とお返し。要否・期限・目安は行事と日と金額から自動で付き、直せば直した値が残る。 */
-    let thanks = d.thanks === "done" ? "done" : "none", rpol = d.returnPolicy || null;
+    let thanks = d.thanks === "done" || d.thanks === "skip" ? d.thanks : "none", rpol = d.returnPolicy || null, rstage = d.returnStage || null;
     let polTouched = !!d.returnPolicy, dueTouched = !!d.returnDue;
     const draft = () => {
       const day = KN.social.parseDay($(".js-date").value, KN.util.todayKey());
@@ -2048,12 +2064,16 @@
       if (!polTouched) rpol = f.returnPolicy;
       paintRpol();
       $(".js-rdue-f").hidden = rpol !== "required";
+      $(".js-tnote-f").hidden = thanks !== "done";
+      $(".js-rstage-f").hidden = rpol !== "required";
+      if (rpol === "required") pickChips($(".js-rstage"), RSTAGES, () => rstage || "", (v) => { rstage = v || null; paintRecv(); }, false);
+      $(".js-ritem-f").hidden = $(".js-ramount-f").hidden = rpol !== "required" || !["arranged", "done"].includes(rstage);
       if (!dueTouched) $(".js-rdue").value = f.returnDue || "";
       const hint = [f.lo != null ? `目安 ${yen(f.lo)}${f.hi !== f.lo ? "〜" + yen(f.hi).slice(1) : ""}` : "", f.noshi].filter(Boolean).join("・");
       $(".js-hint").textContent = rpol === "required" ? hint : "";
       $(".js-hint").hidden = !$(".js-hint").textContent;
     }
-    pickChips($(".js-thanks"), [{ id: "none", label: "まだ" }, { id: "done", label: "済み" }], () => thanks, (v) => { thanks = v; }, false);
+    pickChips($(".js-thanks"), THANKS, () => thanks, (v) => { thanks = v; paintRecv(); }, false);
     $(".js-rdue").addEventListener("input", () => { dueTouched = true; });
     for (const q of [".js-date", ".js-amount"]) $(q).addEventListener("change", paintRecv);
     paintRecv();
@@ -2077,8 +2097,18 @@
         const due = KN.social.parseDay($(".js-rdue").value, KN.util.todayKey());
         if (!due) { $(".js-rdue").focus(); KN.ui.toast("日を読めませんでした"); return null; }
         const f = KN.social.followOf(rec, { people: P });
+        const ramount = $(".js-ramount-f").hidden ? null : parseYen($(".js-ramount").value);
+        if (ramount === undefined) { $(".js-ramount").focus(); KN.ui.toast("金額を読めませんでした"); return null; }
         Object.assign(rec, { thanks, thanksDue: f.thanksDue, returnPolicy: rpol || f.returnPolicy,
           returnDue: rpol === "required" ? due.date : null });
+        /* 出ている欄だけ読み、値があるか前に値があったときだけ書く（隠れた欄は触らない・古い記録の形を変えない）。 */
+        const had = (x) => x != null && x !== "", opt = {};
+        if (thanks === "done") opt.thanksNote = $(".js-tnote").value.trim();
+        if (rpol === "required") {
+          opt.returnStage = rstage;
+          if (["arranged", "done"].includes(rstage)) Object.assign(opt, { returnItem: $(".js-ritem").value.trim(), returnAmount: ramount });
+        }
+        for (const [k, v] of Object.entries(opt)) if (had(v) || had(d[k])) rec[k] = v;
       }
       return rec;
     };

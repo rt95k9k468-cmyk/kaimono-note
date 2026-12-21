@@ -561,9 +561,11 @@
      もらったものだけ。お返しが「不要」なら、お礼が済めば完了。段は欄（thanks・returnPolicy・returnStage）から読む。 */
   const STAGES = [{ id: "thanks", label: "お礼まだ" }, { id: "thanked", label: "お礼済" }, { id: "consider", label: "お返し検討" },
     { id: "arranged", label: "手配済" }, { id: "done", label: "完了" }];
+  /** お礼が片づいたか：済んだ（done）か、しないと決めた（skip）。まだ（none・無い）だけが残る。 */
+  const thanked = (g) => !!g && (g.thanks === "done" || g.thanks === "skip");
   function stageOf(g) {
     if (!g || g.direction !== "received") return null;
-    if (g.thanks !== "done") return "thanks";
+    if (!thanked(g)) return "thanks";
     if (g.returnPolicy === "notRequired" || g.returnStage === "done") return "done";
     return g.returnStage === "arranged" ? "arranged" : g.returnStage === "considering" ? "consider" : "thanked";
   }
@@ -781,7 +783,7 @@
 
   KN.social = {
     GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
   };

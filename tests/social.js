@@ -1108,6 +1108,31 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const sh = await page.evaluate(() => ({ recv: !document.querySelector(".sheet .js-recv").hidden, pol: document.querySelector('.sheet .js-rpol .chip[aria-pressed="true"]')?.dataset.id,
     hint: document.querySelector(".sheet .js-hint")?.textContent, due: document.querySelector(".sheet .js-rdue").value }));
   t.check("贈答の紙：もらったには お礼・お返し・期限・目安とのし", sh.recv && sh.pol === "required" && /目安 ¥3,300〜5,000/.test(sh.hint) && /内祝/.test(sh.hint) && !!sh.due, JSON.stringify(sh));
+  /* 済んだら中身を書ける：お礼にしたこと（済みのとき）・お返しの段と、手配済・済んだなら したもの と金額。名義は向きで言い分け、もらった物に財布は出ない。 */
+  const way = await page.evaluate(() => { const q = (x) => document.querySelector(".sheet " + x);
+    return { stage: q('.js-rstage .chip[aria-pressed="true"]')?.textContent.trim(), note: !q(".js-tnote-f").hidden, item: !q(".js-ritem-f").hidden,
+      wallet: q(".js-wallet-f").hidden, lab: q(".js-nameon-l").textContent, thx: [...document.querySelectorAll(".sheet .js-thanks .chip")].map((b) => b.textContent.trim()).join() }; });
+  await page.fill(".sheet .js-tnote", "電話");
+  await page.fill(".sheet .js-ritem", "試験のお返し");
+  await page.fill(".sheet .js-ramount", "2,000円");
+  await page.click('.sheet .js-rstage .chip:has-text("済んだ")');
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  const wrote = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return [g.thanksNote, g.returnItem, g.returnAmount, g.returnStage, KN.social.stageOf(g)].join(); });
+  t.check("贈答の紙：お礼は まだ・済み・しない。済みで「お礼にしたこと」、お返しの段と したもの・金額。名義は「だれ宛て」、財布は出ない",
+    way.stage === "手配済" && way.note && way.item && way.wallet && way.lab === "だれ宛てにもらった" && way.thx === "まだ,済み,しない" && wrote === "電話,試験のお返し,2000,done,done",
+    JSON.stringify({ way, wrote }));
+  await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
+  await calm(page);
+  await page.click('.sheet .js-thanks .chip[data-id="skip"]');
+  const skipNote = await page.evaluate(() => document.querySelector(".sheet .js-tnote-f").hidden);
+  await page.click('.sheet .js-rstage .chip:has-text("考え中")');
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  const skip = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return [g.thanks, g.thanksNote, KN.social.stageOf(g), KN.social.thanked(g)].join(); });
+  t.check("お礼「しない」：お礼の段を抜ける（済と同じ）。書いた「お礼にしたこと」は消さない", skipNote && skip === "skip,電話,consider,true", skip);
+  await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
+  await calm(page);
   await page.click('.sheet .js-rpol .chip[data-id="notRequired"]');
   await page.click(".sheet .js-ok");
   await calm(page);
@@ -1857,6 +1882,16 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const kw = await page.evaluate(() => ({ w: KN.store.social.list("people")[0].wishes, rows: [...document.querySelectorAll("#screen-social .sc-wishes .sc-row")].map((r) => r.textContent.replace(/\s+/g, "")), copy: !!document.querySelector("#screen-social .js-wish-copy") }));
   t.check("ほしい物を足すと人の wishes に（用意する人つき）。段に出て、送る文を写すボタン",
     kw.w.length === 1 && kw.w[0].text === "ブロック" && kw.w[0].by === "架空の祖母" && kw.w[0].done === false && /ブロック架空の祖母/.test(kw.rows[0]) && kw.copy, JSON.stringify(kw));
+  await page.click("#screen-social .sc-wishes .sc-row");
+  await calm(page);
+  await page.click(".sheet .btn.js-done");
+  await calm(page);
+  const kwg = await page.evaluate(() => ({ done: KN.store.social.list("people")[0].wishes[0].done, item: document.querySelector(".sheet .js-item")?.value,
+    dir: document.querySelector('.sheet .js-dir .chip[aria-pressed="true"]')?.dataset.id }));
+  await page.click(".sheet .js-cancel");
+  await calm(page);
+  t.check("ほしい物を「もらった」にすると済になり、もらった物の紙（品つき）が開く——だれから・お礼を残せる",
+    kwg.done === true && kwg.item === "ブロック" && kwg.dir === "received", JSON.stringify(kwg));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 6 区切り4：時期カード・健診と予防接種の予約と付き添い・行事の段取り ---------- */
@@ -2738,8 +2773,11 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
     a5off && a5o.seat === "social" && a5o.face === "ai" && a5o.rows === 9 && a5o.up === "ホーム" && a5o.ai === 1, JSON.stringify({ a5off, a5o }));
   await page.click(`${AI} .js-clear`);
   /* まだ開いていない social でも（見張りは読み込んだときに一つ）。同じ記録の二つ目の頁で、ノートから。 */
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await calm(page);
   const paste4Page = await page.context().newPage();
-  /* 最初の頁が隠れると「戻る席」の控え（social）が置かれ、二つ目が social で起動する（CI で起きた）。控えを捨ててから。 */
+  /* 最初の頁が隠れると「戻る席」の控え（social）が置かれ、二つ目が social で起動する（CI で起きた）。控えを捨ててから。
+     隠れた知らせが二つ目の初期化より遅れると捨てたあとに書かれる——最初の頁は social の外に出しておく。 */
   await paste4Page.addInitScript(() => { try { localStorage.removeItem("kaimono-note-resume"); } catch (_) {} });
   await paste4Page.goto(page.url().replace(/#.*$/, ""));
   await paste4Page.waitForFunction(() => window.KN && KN.app && KN.app.activeScreen && KN.app.activeScreen());

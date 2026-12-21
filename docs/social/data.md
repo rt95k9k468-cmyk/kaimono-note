@@ -46,6 +46,9 @@
 ## 贈答のあとの流れ（Phase 4）
 
 - 贈答の欄は PLAN §4 の Gift に、`returnStage`（'considering'｜'arranged'｜'done'。無ければ「お礼済」）を足しただけ。
+- 足した欄：`thanks` に 'skip'（お礼はしないと決めた。段は済と同じ。読むのは `KN.social.thanked(g)` だけ——`thanks === "done"` で比べない）、
+  `thanksNote`（お礼にしたこと）、`returnItem`・`returnAmount`（お返しにしたもの）。どれも値があるか前に値があったときだけ書く。
+  `nameOn`・`wallet` は棚の既定（夫婦・共通）で埋め直されるので、紙では外せない。
 - もらった贈答は、入れるときに `KN.social.followOf` で `thanksDue`（3日後）・`returnPolicy`（付録A の returnRules）・`returnDue`・目安額
   （半返し〜1/3返し。100円単位）が付く。紙で直した値が残る。家のならわし（householdRule）は「要否は家しだい」の印だけ（期限は付けない）。
 - 香典の返礼期限は命日＋49日。贈り主に命日の人がいなければ、もらった日の前60日以内でいちばん近い命日。無ければ期限なし。

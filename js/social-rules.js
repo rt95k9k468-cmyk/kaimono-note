@@ -603,7 +603,7 @@
         name: ps.length ? ps.map(nameOf).join("・") : house ? house.name : "", personId: ps.length ? ps[0].id : null,
         householdId: house ? house.id : null, label: g.occasion || "", where: "", owner: ownerOf(X, card, t) };
       const item = g.item || g.occasion || "";
-      if (g.thanks !== "done") {
+      if (!V().thanked(g)) {
         const due = parts(g.thanksDue) ? g.thanksDue : parts(g.date) ? add(g.date, 3) : null;
         if (due) {
           out.push({ ...base, key: `${card.id}|g:${g.id}|thanks`, part: "thanks", title: "お礼", text: card.suggestion, noshi: "",
