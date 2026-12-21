@@ -384,6 +384,12 @@
   const HONOR = "(?:さん|くん|君|ちゃん|様|さま)";
   const PARTICLES = "(?:から|より|に|へ|を|の|で|と|が|は|も|や)";
 
+  /** お礼・お返しを束ねる鍵：同じ日に同じ相手（人の並び、無ければ家）からもらった物は一つ。日か相手が無ければ ""（一件ずつ）。 */
+  function giftBundleKey(g) {
+    const ps = (Array.isArray(g.personIds) ? g.personIds : []).filter(Boolean).slice().sort();
+    return g.direction === "received" && parts(g.date) && (ps.length || g.householdId) ? `${g.date}|${ps.length ? ps.join("+") : "h:" + g.householdId}` : "";
+  }
+
   /** 「あげた／もらった」のひとことを贈答に読む。
       o = { people, households, today, tag }。tag は ＋の札（もらった・あげた・予定）。
       ok が真なのは、向き・品・行事・相手（人か家）が一人に決まり、知らない名前が無いときだけ（足りなければ受信箱へ）。
@@ -520,6 +526,73 @@
     out.rec = { direction: out.direction || "given", item: out.item, personIds: out.personIds, ...(out.householdId ? { householdId: out.householdId } : {}),
       ...(out.occasion ? { occasion: out.occasion } : {}), ...(out.amount != null ? { amount: out.amount } : {}),
       date: out.date || (out.direction === "planned" || out.direction === "idea" ? null : today) };
+    return out;
+  }
+
+  /** 一文に何件も（「初誕生会12/20に、兄と姉から1万円、姉から絵本、父から食事代2万円と洋服、妻の実家へワインのおみやげ」）を下書きに分ける。
+      「、」ごとに「◯◯から」＝もらった・「◯◯へ（への）」＝あげた、相手は「と」で何人でも、品も「と」で何件でも（金額は品ごと、金額だけなら お祝い金）。
+      日と行事は文の中の一つを全部に（おみやげ・お土産の句だけ行事をお土産に）。名前は引かない（取り込みの名前引きに任せる）。
+      返すのは { gifts: [{ direction, date, occasion, who: [呼び方], house, item, amount }], left: [読めなかった句] }。札が無いときは贈答らしい字（行事・金額・贈る語）が要る。 */
+  function parseGifts(text, o) {
+    o = o || {};
+    const t = String(text || "").normalize("NFKC").trim(), out = { gifts: [], left: [] };
+    const tagDir = { もらった: "received", あげた: "given" }[o.tag] || null;
+    const giftish = /もらった|もらいました|いただいた|いただきました|頂いた|貰った|くれた|あげた|贈った|渡した|プレゼント|お祝い|お土産|おみやげ|手土産|円/;
+    if (!tagDir && !giftish.test(t) && !OCCASION_WORDS.some(([re]) => re.test(t))) return out;
+    const head = parseGift(t, { today: o.today, tag: o.tag || (/から|より/.test(t) ? "もらった" : "あげた") });
+    const occ0 = head.occasion && !head.guessed && head.occasion !== "その他" ? head.occasion : "", day = head.date || o.today || KN.util.todayKey();
+    const dateRe = /(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?|(\d{1,2})[/月](\d{1,2})日?|一昨日|おととい|昨日|きのう|今日|きょう/g;
+    const occRe = new RegExp(`(?:${OCCASION_WORDS.map(([re]) => re.source).join("|")})(?:会|の?お?祝い|祝い)?`, "gi");
+    const souvenir = /の?(?:お土産|おみやげ|手土産|みやげ)/;
+    const verbs = /(?:を|が)?(?:もらった|もらいました|いただいた|いただきました|頂いた|貰った|くれた|くれました|あげた|あげました|贈った|贈りました|渡した|渡しました|送った|持って(?:い)?った|プレゼントした)$/;
+    const giveVerb = /あげた|あげました|贈った|贈りました|渡した|渡しました|送った|持って(?:い)?った/;
+    const strip = (s) => s.replace(/^[\sのをはもがにへ]+|[\sのをはもがにへ]+$/g, "");
+    const yenOf = (s) => { const m = /(\d+(?:,\d{3})*(?:\.\d+)?)\s*(万|千)?\s*円/.exec(s) || /(\d+(?:\.\d+)?)\s*(万)/.exec(s);
+      return m ? { n: Math.round(+m[1].replace(/,/g, "") * (m[2] === "万" ? 10000 : m[2] === "千" ? 1000 : 1)), hit: m[0] } : null; };
+    const whoOf = (s) => {
+      const w = strip(s.replace(/ご実家/g, "実家")), r = { who: [], house: "" };
+      if (/^(?:妻|嫁|奥さん|家内|夫|旦那)の?実家$|^義実家$/.test(w)) { r.house = /^(?:夫|旦那)/.test(w) ? "夫の実家" : "妻の実家"; return r; }
+      if (/^実家$/.test(w)) { r.house = "実家"; return r; }
+      for (let x of w.split(/と|・|&|、/).map(strip).filter(Boolean)) {
+        x = x.replace(new RegExp(HONOR + "$"), "");
+        if (/^(?:妻|嫁)の(?:ご)?両親$|^義(?:理の)?両親$/.test(x)) r.who.push("義父", "義母");
+        else if (/^(?:ご)?両親$/.test(x)) r.who.push("父", "母");
+        else if (/^祖父母$/.test(x)) r.who.push("祖父", "祖母");
+        else if (/.家$/.test(x) && !r.house && !r.who.length) r.house = x;
+        else r.who.push(x);
+      }
+      return r;
+    };
+    /* 「10,000円」の , では切らない。 */
+    const clauses = t.replace(/とか(の)?/g, "など$1").split(/[、。;；\n]|,(?!\d{3}(?!\d))/).map((c) => c.trim().replace(/^(?:あと(?:は)?|それと|それから|また|ほかに|他に)\s*/, "")).filter(Boolean);
+    for (const c of clauses) {
+      const had = dateRe.test(c) || occRe.test(c);
+      dateRe.lastIndex = occRe.lastIndex = 0;
+      const body = c.replace(dateRe, " ").replace(/\s+/g, " ").trim();
+      dateRe.lastIndex = 0;
+      const rm = /^(.+?)(?:から|より)(?:は|も|の)?(.+)$/.exec(body);
+      const gm = !rm && (/^(.+?)(?:への|へ)(?:は|も)?(.+)$/.exec(body) || (giveVerb.test(body) && /^(.+?)に(?:は|も)?(.+)$/.exec(body)));
+      const m = rm || gm;
+      if (!m) { if (!had) out.left.push(c); continue; }
+      /* 相手の句に行事があれば、その前（「甥の誕生日に」）は相手ではない。 */
+      const w0 = m[1].replace(occRe, " ");
+      occRe.lastIndex = 0;
+      const { who, house } = whoOf(w0 !== m[1] ? w0.replace(/^.*(?:に|で)\s*/, "") : w0);
+      let rest = strip(m[2].replace(verbs, "").replace(/の?プレゼント$/, ""));
+      let occ = occ0;
+      if (souvenir.test(rest)) { occ = "お土産"; rest = strip(rest.replace(souvenir, "")) || "おみやげ"; }
+      if (!occ) { const hit = OCCASION_WORDS.find(([re]) => re.test(rest)); if (hit) occ = hit[1]; }
+      rest = strip(rest.replace(occRe, " ").replace(/\s+/g, " "));
+      occRe.lastIndex = 0;
+      if (!who.length && !house) { out.left.push(c); continue; }
+      const dir = rm ? "received" : "given";
+      const pieces = rest.split("と").map(strip).filter(Boolean);
+      for (const p of pieces.length ? pieces : [""]) {
+        const y = yenOf(p), item = strip(y ? p.replace(y.hit, " ").replace(/\s+/g, " ") : p) || (y ? (occ === "お土産" ? "おみやげ" : "お祝い金") : "");
+        if (!item) continue;
+        out.gifts.push({ direction: dir, date: day, occasion: occ || "その他", who, house, item, amount: y ? y.n : null });
+      }
+    }
     return out;
   }
 
@@ -783,7 +856,7 @@
 
   KN.social = {
     GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
   };

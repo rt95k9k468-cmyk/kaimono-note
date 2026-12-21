@@ -1150,6 +1150,45 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   await calm(page);
   t.check("お返しを不要にすると、お礼が済んでいるので完了になる", await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return g.returnPolicy === "notRequired" && g.returnDue === null && KN.social.stageOf(g) === "done"; }));
 
+  /* ---------- 同じ会を続けて入れる・同じ日に同じ相手のお礼は一行（12月21日） ---------- */
+  await page.evaluate(() => { KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("gifts");
+    KN.store.social.add("people", { displayName: "試験の甲" }); KN.store.social.add("people", { displayName: "試験の乙" }); });
+  await calm(page);
+  await page.evaluate(() => KN.screens.social.giftSheet(null, { direction: "received", occasion: "初誕生" }));
+  await calm(page);
+  const chain = [];
+  for (const [who, item, last] of [["試験の甲", "試験の積み木"], ["試験の甲", "試験の服"], ["試験の乙", "試験の本", true]]) {
+    chain.push(await page.evaluate(() => { const q = (x) => document.querySelector(".sheet " + x);
+      return [q('.js-dir .chip[aria-pressed="true"]')?.dataset.id, q('.js-occ .chip[aria-pressed="true"]')?.textContent.trim(), q(".js-date").value === KN.util.todayKey(),
+        document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]').length, q(".js-item").value, !!q(".js-again")].join(); }));
+    await page.click(`.sheet .js-who .chip:has-text("${who}")`);
+    await page.fill(".sheet .js-item", item);
+    await page.click(last ? ".sheet .js-ok" : ".sheet .js-again");
+    await calm(page);
+  }
+  const cg = await page.evaluate(() => ({ n: KN.store.social.list("gifts").length, open: !!document.querySelector(".sheet .sc-form"),
+    edit: (KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id), !!document.querySelector(".sheet .js-again")) }));
+  await page.click(".sheet .js-close");
+  await calm(page);
+  t.check("続けて：保存して次の紙。向き・行事・日はそのまま、相手と品は空。直す紙には出さない",
+    chain.every((c) => c === "received,初誕生,true,0,,true") && cg.n === 3 && !cg.open && !cg.edit, JSON.stringify({ chain, cg }));
+  await page.click('#screen-social .sc-gifts .seg-btn[data-id="received"]');
+  await calm(page);
+  const tb = await thx();
+  t.check("お礼・お返し：同じ日に同じ相手からの物は一行（品を並べる）、ほかの相手は別の行", tb.split("|").length === 2 && tb.includes("試験の積み木・試験の服") && tb.includes("試験の本"), tb);
+  await tick(page, '#screen-social .sc-thanks .sc-row:has-text("試験の甲") > .check');
+  const tdone = await page.evaluate(() => KN.store.social.list("gifts").map((g) => `${g.item}:${g.thanks}`).sort().join());
+  await page.evaluate(() => [...document.querySelectorAll(".toast")].pop().querySelector(".toast-action").click());
+  await calm(page);
+  const tback = await page.evaluate(() => KN.store.social.list("gifts").map((g) => g.thanks).join());
+  t.check("束の済ませる丸で二件ともお礼済、元に戻すで二件とも戻る", tdone === "試験の服:done,試験の本:none,試験の積み木:done" && tback === "none,none,none", `${tdone}／${tback}`);
+  const rs = await page.evaluate(() => { const S = KN.screens.social, gs = KN.socialRules.suggestionsOf(S.ruleCtx(), KN.util.todayKey(), { all: true }).filter((s) => s.giftId);
+    const two = gs.find((s) => (s.giftIds || []).length === 2);
+    if (two) S.react(two, "done", true);
+    const done = KN.store.social.list("gifts").map((g) => `${g.item}:${g.thanks}`).sort().join();
+    return { n: gs.length, why: two && two.why.join("・"), done }; });
+  t.check("お礼の知らせも同じ日・同じ相手で一つ（品を並べる）。済で二件とも進む", rs.n === 2 && rs.why === "試験の積み木・試験の服" && rs.done === "試験の服:done,試験の本:none,試験の積み木:done", JSON.stringify(rs));
+
   /* ---------- 贈る前チェック・相場表・ほしい物（Phase 4 の区切り5） ---------- */
   const ids = await page.evaluate(() => {
     KN.store.reset(); KN.app.showScreen("social"); KN.screens.social.toFace("gifts");
@@ -2696,6 +2735,44 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   }, STAND);
   await calm(page);
   t.check("返事を貼る欄に貼ると、押さずに読む", (await page.$$eval("#screen-social .sc-ai-row", (rs) => rs.length)) === 3, "");
+  await page.click(`${AI} .js-clear`);
+  await page.evaluate(() => KN.screens.social.toFace("home"));
+
+  /* 一文に何件も：ひとことに書くと、取り込みの形にして「返事を貼る」の確かめへ（12月21日）。 */
+  const ONE = "甥の初誕生会12/5に、兄と姉から5,000円、姉から図鑑のプレゼント、父から食事代3万円と帽子と積み木、あとは妻のご実家へのお菓子とかのおみやげ";
+  const mgP = await page.evaluate((text) => {
+    const L = KN.store.social, S = KN.social;
+    KN.store.reset();
+    const hw = L.add("households", { name: "わが家" }), wh = L.add("households", { name: "試験の向こうの家" });
+    const ids = Object.fromEntries(["dad", "bro", "sis", "wdad", "wmom"].map((k) => [k, L.add("people", { displayName: "試験の" + k, sex: { bro: "male", sis: "female", wmom: "female" }[k],
+      householdId: /^w/.test(k) ? wh.id : null }).id]));
+    L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id,
+      relations: [{ toPersonId: ids.dad, kind: "parent" }, { toPersonId: ids.bro, kind: "sibling" }, { toPersonId: ids.sis, kind: "sibling" }] });
+    L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: hw.id, relations: [{ toPersonId: ids.wdad, kind: "parent" }, { toPersonId: ids.wmom, kind: "parent" }] });
+    const r = S.parseGifts(text, { today: "2026-12-21" });
+    return { ids, wh: wh.id, lines: r.gifts.map((g) => [g.direction, g.date, g.occasion, g.who.join("+") || g.house, g.item, g.amount].join(" ")), left: r.left.length,
+      single: S.parseGifts("12/1 試験の佐藤さんから 出産祝い ベビー服 10000円", { tag: "もらった", today: "2026-12-21" }).gifts.length, chat: S.parseGifts("母から電話と手紙", { today: "2026-12-21" }).gifts.length };
+  }, ONE);
+  t.check("一文に何件も：「から」はもらった・「へ」はあげた、相手も品も「と」で分け、金額は品ごと・金額だけは お祝い金、おみやげの句はお土産",
+    mgP.lines.join("|") === ["received 2026-12-05 初誕生 兄+姉 お祝い金 5000", "received 2026-12-05 初誕生 姉 図鑑 ", "received 2026-12-05 初誕生 父 食事代 30000",
+      "received 2026-12-05 初誕生 父 帽子 ", "received 2026-12-05 初誕生 父 積み木 ", "given 2026-12-05 お土産 妻の実家 お菓子など "].join("|")
+    && mgP.left === 0 && mgP.single === 1 && mgP.chat === 0, JSON.stringify(mgP));
+  await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); KN.screens.social.quick(); });
+  await calm(page);
+  await page.fill('.sheet input[aria-label="ひとこと"]', ONE);
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  const mgQ = await page.evaluate(() => ({ face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length,
+    picks: document.querySelectorAll("#screen-social .sc-ai-pick").length, inbox: KN.store.social.list("inbox").length }));
+  await page.click(`${AI} .js-go`);
+  await calm(page);
+  const mgA = await page.evaluate((x) => { const G = KN.store.social.list("gifts"), by = (i) => G.find((g) => g.item === i) || {};
+    return { n: G.length, pair: by("お祝い金").personIds.slice().sort().join() === [x.ids.bro, x.ids.sis].sort().join(), dad: by("帽子").personIds.join() === x.ids.dad,
+      meal: by("食事代").amount, sweets: [by("お菓子など").direction, by("お菓子など").householdId === x.wh, by("お菓子など").occasion].join(), thanks: by("図鑑").thanksDue }; }, mgP);
+  t.check("ひとことに書くと「返事を貼る」に6件（名前は兄・姉・父・妻の実家で引けて選ぶ行なし）、反映で6件入る（あげたは妻の実家の家へ）",
+    mgQ.face === "ai" && mgQ.rows === 6 && mgQ.picks === 0 && mgQ.inbox === 0 && mgA.n === 6 && mgA.pair && mgA.dad && mgA.meal === 30000 && mgA.sweets === "given,true,お土産" && mgA.thanks === "2026-12-08",
+    JSON.stringify({ mgQ, mgA }));
+  await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai").slice(-1)[0].id));
   await page.click(`${AI} .js-clear`);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 

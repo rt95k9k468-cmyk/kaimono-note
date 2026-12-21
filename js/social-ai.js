@@ -348,8 +348,25 @@
       const G = KN.social.graph(P);
       for (const p of P) if (p.id !== self.id) for (const w of KN.social.kinWords(P, self.id, p.id, G)) (loose[`person:${w}`] = loose[`person:${w}`] || []).push(p.id);
     }
+    /* 家：実家＝自分の親の家、妻の実家・義実家＝妻の親の家、夫の実家（わが家は除く）。 */
+    if (self) {
+      const G = KN.social.graph(P), mine = self.householdId, homes = (key) => [...new Set(P.filter((p) => p.householdId && p.householdId !== mine
+        && KN.social.relKey(P, self.id, p.id, G) === key).map((p) => p.householdId))];
+      for (const [w, key] of [["実家", "parent"], ["妻の実家", "spouse.parent"], ["義実家", "spouse.parent"], ["夫の実家", "spouse.parent"]]) {
+        const hs = homes(key).filter((id) => live(households).some((h) => h.id === id));
+        if (hs.length && !t[`household:${w}`]) loose[`household:${w}`] = hs;
+      }
+    }
     for (const k in loose) if (!t[k]) t[k] = loose[k];
     return t;
+  }
+
+  /** 一文に何件も（KN.social.parseGifts）を【取り込み】の字に。読めなかった句は要確認（捨てない）。 */
+  function giftsText({ gifts, left }) {
+    const v = (x) => String(x == null ? "" : x).replace(/[|｜\n]/g, "／");
+    const line = (g) => ["+贈答", `向き=${g.direction === "received" ? "もらった" : "あげた"}`, g.date && `日付=${g.date}`, g.who.length && `相手=${g.who.map(v).join("、")}`,
+      g.house && `家=${v(g.house)}`, `品=${v(g.item)}`, g.amount != null && `金額=${g.amount}`, `行事=${v(g.occasion)}`].filter(Boolean).join(" | ");
+    return ["【取り込み】", ...gifts.map(line), ...(left || []).map((c) => `?要確認 | 内容=${v(c)}`), "【取り込み終わり】"].join("\n");
   }
 
   /** 名前を引く（呼び方の表 → 登録の名前・ふりがな・別名の完全一致 → 続柄）。{ name, kind, status: ok|missing|ambiguous, id, ids }。 */
@@ -670,7 +687,7 @@
           } else {
             const r = R.reaction(s, it.op === "done" ? "done" : "skip", today);
             if (!r) continue;
-            if (r.gift) edit("gifts", r.gift.id, r.gift.patch);
+            if (r.gift) for (const x of r.gifts || [r.gift]) edit("gifts", x.id, x.patch);
             else if (r.id) edit("suggestions", r.id, r.rec);
             else put("suggestions", r.rec);
           }
@@ -807,5 +824,5 @@
     return { ids, names };
   }
 
-  KN.socialAi = { PURPOSES, purposeOf, FORMAT, MORE, DEST, toText, LIMIT, KEEP, realDay, dayText, namer, brief, standing, kinTable, parse, apply, undo, history, remember, tablesOf };
+  KN.socialAi = { PURPOSES, purposeOf, FORMAT, MORE, DEST, toText, LIMIT, KEEP, realDay, dayText, namer, brief, standing, kinTable, giftsText, parse, apply, undo, history, remember, tablesOf };
 })();

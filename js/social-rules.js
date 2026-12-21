@@ -593,30 +593,37 @@
   const yen = (n) => "¥" + Number(n).toLocaleString("ja-JP");
   function giftOccurrences(X) {
     const card = SEED().cards.find((c) => c.id === GIFT_CARD) || { id: GIFT_CARD, title: "いただき物のお礼", suggestion: "" };
-    const out = [];
+    /* 同じ日に同じ相手からもらった物は一つの知らせ（giftIds に全部。鍵は先頭の一件の鍵のまま＝一件のときと同じ）。 */
+    const groups = new Map();
     for (const g of X.gifts) {
       if (g.direction !== "received") continue;
-      const ps = (Array.isArray(g.personIds) ? g.personIds : []).map((i) => X.G.byId.get(i)).filter(Boolean);
+      const k = V().giftBundleKey(g) || "g:" + g.id;
+      groups.set(k, [...(groups.get(k) || []), g]);
+    }
+    const out = [];
+    for (const gs of [...groups.values()].map((xs) => xs.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))))) {
+      const g = gs[0], ps = (Array.isArray(g.personIds) ? g.personIds : []).map((i) => X.G.byId.get(i)).filter(Boolean);
       const house = (g.householdId && X.house.get(g.householdId)) || houseOfPerson(X, ps[0]) || null;
       const t = { kind: ps.length ? "person" : house ? "household" : "self", person: ps[0] || null, house };
-      const base = { cardId: card.id, source: "gift", giftId: g.id, target: t.kind, targetId: ps.length ? ps[0].id : house ? house.id : null,
+      const base = { cardId: card.id, source: "gift", target: t.kind, targetId: ps.length ? ps[0].id : house ? house.id : null,
         name: ps.length ? ps.map(nameOf).join("・") : house ? house.name : "", personId: ps.length ? ps[0].id : null,
         householdId: house ? house.id : null, label: g.occasion || "", where: "", owner: ownerOf(X, card, t) };
-      const item = g.item || g.occasion || "";
-      if (!V().thanked(g)) {
-        const due = parts(g.thanksDue) ? g.thanksDue : parts(g.date) ? add(g.date, 3) : null;
-        if (due) {
-          out.push({ ...base, key: `${card.id}|g:${g.id}|thanks`, part: "thanks", title: "お礼", text: card.suggestion, noshi: "",
-            why: item ? [item] : [], date: g.date || due, startDate: parts(g.date) ? g.date : due, dueDate: due });
-        }
+      const items = (xs) => xs.map((x) => x.item || x.occasion || "").filter(Boolean);
+      const ids = (xs) => ({ giftId: xs[0].id, ...(xs.length > 1 ? { giftIds: xs.map((x) => x.id) } : {}) });
+      const open = gs.map((x) => ({ x, due: parts(x.thanksDue) ? x.thanksDue : parts(x.date) ? add(x.date, 3) : null })).filter((y) => !V().thanked(y.x) && y.due);
+      if (open.length) {
+        const f = open[0].x, due = open.map((y) => y.due).sort()[0], xs = open.map((y) => y.x);
+        out.push({ ...base, ...ids(xs), key: `${card.id}|g:${f.id}|thanks`, part: "thanks", title: "お礼", text: card.suggestion, noshi: "",
+          why: items(xs), date: f.date || due, startDate: parts(f.date) ? f.date : due, dueDate: due });
       }
-      if (g.returnPolicy === "required" && g.returnStage !== "done" && parts(g.returnDue)) {
-        const f = V().followOf(g, { people: X.all });
-        const why = item ? [item] : [];
-        if (f.lo != null) why.push(f.lo === f.hi ? `目安 ${yen(f.lo)}` : `目安 ${yen(f.lo)}〜${yen(f.hi)}`);
-        if (f.note) why.push(f.note);
-        out.push({ ...base, key: `${card.id}|g:${g.id}|return`, part: "return", title: "お返し", text: "", noshi: f.noshi || "",
-          why, date: g.returnDue, startDate: add(g.returnDue, -NOTICE[0]), dueDate: g.returnDue });
+      const ret = gs.filter((x) => x.returnPolicy === "required" && x.returnStage !== "done" && parts(x.returnDue));
+      if (ret.length) {
+        const fs = ret.map((x) => V().followOf(x, { people: X.all })), due = ret.map((x) => x.returnDue).sort()[0];
+        const lo = fs.reduce((a, f) => a + (f.lo || 0), 0), hi = fs.reduce((a, f) => a + (f.hi || 0), 0), why = items(ret);
+        if (fs.some((f) => f.lo != null)) why.push(lo === hi ? `目安 ${yen(lo)}` : `目安 ${yen(lo)}〜${yen(hi)}`);
+        if (fs[0].note) why.push(fs[0].note);
+        out.push({ ...base, ...ids(ret), key: `${card.id}|g:${ret[0].id}|return`, part: "return", title: "お返し", text: "", noshi: fs[0].noshi || "",
+          why, date: due, startDate: add(due, -NOTICE[0]), dueDate: due });
       }
     }
     return out;
@@ -747,9 +754,12 @@
     return d > today ? d : add(today, 1);
   }
 
-  /** 反応の書き方。{ id（棚の一件。無ければ足す）, rec（棚に書く欄） } か、贈答の済は { gift: { id, patch } }。 */
+  /** 反応の書き方。{ id（棚の一件。無ければ足す）, rec（棚に書く欄） } か、贈答の済は { gift: { id, patch }, gifts（束ねた全部） }。 */
   function reaction(s, kind, today) {
-    if (s.giftId && kind === "done") return { gift: { id: s.giftId, patch: s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" } } };
+    if (s.giftId && kind === "done") {
+      const patch = s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" }, gifts = (s.giftIds || [s.giftId]).map((id) => ({ id, patch }));
+      return { gift: gifts[0], gifts };
+    }
     const status = STATUS[kind];
     if (!status) return null;
     const snoozeUntil = status === "snoozed" ? snoozeTo(s, today) : null;
@@ -759,7 +769,7 @@
   /* 棚に新しく書く一件の土台（反応も、予約・付き添いもこれから）。 */
   const baseRec = (s) => ({
     cardId: s.cardId || null, title: s.title, why: (s.why || []).join("・"),
-    targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftId ? [s.giftId] : [],
+    targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftIds || (s.giftId ? [s.giftId] : []),
     owner: s.owner || "self", startDate: s.startDate, dueDate: s.dueDate || null,
     source: s.source === "gift" ? "event" : "card", occurrenceKey: s.key,
   });

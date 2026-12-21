@@ -481,9 +481,9 @@
     if (!r) return;
     let undo;
     if (r.gift) {
-      const was = L().get("gifts", r.gift.id), back = undoPatch(was || {}, r.gift.patch);
-      L().update("gifts", r.gift.id, r.gift.patch);
-      undo = () => L().update("gifts", r.gift.id, back);
+      const gs = (r.gifts || [r.gift]).map((x) => ({ ...x, back: undoPatch(L().get("gifts", x.id) || {}, x.patch) }));
+      for (const x of gs) L().update("gifts", x.id, x.patch);
+      undo = () => { for (const x of gs) L().update("gifts", x.id, x.back); };
     } else if (r.id) {
       const back = undoPatch(L().get("suggestions", r.id) || {}, r.rec);
       L().update("suggestions", r.id, r.rec);
@@ -501,7 +501,7 @@
 
   /** 一押しで済にしたあと、何をしたかを残す紙（一言の「書く」）。お礼・お返し＝その贈答、贈る行事＝あげた物、帰省＝帰省。無ければ null。 */
   function writeOf(s) {
-    if (s.giftId) return () => giftSheet(s.giftId);
+    if (s.giftId) return (s.giftIds || []).length > 1 ? null : () => giftSheet(s.giftId);
     const occasion = R().OCCASION[s.cardId];
     if (occasion) return () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
     if (/kisei/.test(s.cardId || "")) return () => KN.socialTies.tripSheet(null, { start: s.date || s.dueDate || null });
@@ -639,7 +639,7 @@
     if (care) body.append(care);
     const occasion = R().OCCASION[s.cardId], yr = String(date || "").slice(0, 4);
     if (s.giftId || occasion) {
-      const gs = s.giftId ? [L().get("gifts", s.giftId)].filter(Boolean) : L().list("gifts").filter((g) => !g.deletedAt && g.occasion === occasion && String(g.date || "").slice(0, 4) === yr
+      const gs = s.giftId ? (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter(Boolean) : L().list("gifts").filter((g) => !g.deletedAt && g.occasion === occasion && String(g.date || "").slice(0, 4) === yr
         && (s.personId ? (g.personIds || []).includes(s.personId) : !s.householdId || g.householdId === s.householdId));
       part("贈り物", ...(gs.length ? [rowsOf(gs.map((g) => giftRow(g, true)))] : []),
         ...(s.giftId ? [] : [add("贈り物", () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null }))]));
@@ -947,6 +947,11 @@
       const text = input.value.trim();
       if (!text) { input.focus(); return; }
       if (!also && text.includes("【取り込み】")) return toAi(text);
+      /* 一文に何件も（「◯◯から…、◯◯から…と…、◯◯へ…」）なら、取り込みの形にして「返事を貼る」の確かめへ（1件ずつ外せる・名前を選べる・元に戻せる）。 */
+      if (!also && (!tag || tag === "もらった" || tag === "あげた")) {
+        const many = KN.social.parseGifts(text, { today: KN.util.todayKey(), tag });
+        if (many.gifts.length > 1) return toAi(KN.socialAi.giftsText(many));
+      }
       /* もらった・あげた（札か、ことばの向き）で、向き・品・行事・相手が決まれば贈答に。足りなければ受信箱へ。 */
       if (!tag || tag === "もらった" || tag === "あげた") {
         const g = KN.social.parseGift(text, { ...giftCtx(), tag });
@@ -1379,13 +1384,15 @@
     return back;
   }
   /** 紙を開き、保存で kind に書く。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch, also, nodel }) {
+  function formSheet({ kind, id, title, body, read, first, watch, also, nodel, again }) {
     const was = id ? L().get(kind, id) : null;
     const foot = okFoot();
+    /* 続けて：保存して、同じ向き・行事・日の次の一件の紙へ（新しく入れるときだけ）。 */
+    if (!was && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて</button>`));
     let h = null;
     const menu = was && !nodel ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null;
     h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, menu, watch });
-    function submit() {
+    function submit(next) {
       const rec = read();
       if (!rec) return;
       h.close();
@@ -1398,6 +1405,7 @@
         const r = L().add(kind, rec);
         if (also) also.save();
         KN.ui.toast("足しました", { action: { label: "元に戻す", onClick: () => { L().remove(kind, r.id); if (also) also.undo(); } } });
+        if (next === true) again(rec);
       }
     }
     /* 改行は次の欄へ、見えている最後の欄で保存。 */
@@ -1408,7 +1416,8 @@
       const next = fs[fs.indexOf(e.target) + 1];
       if (next) next.focus(); else submit();
     });
-    foot.querySelector(".js-ok").addEventListener("click", submit);
+    foot.querySelector(".js-ok").addEventListener("click", () => submit());
+    if (foot.querySelector(".js-again")) foot.querySelector(".js-again").addEventListener("click", () => submit(true));
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     if (!was && first) setTimeout(() => first.focus(), 0);
     return h;
@@ -1728,6 +1737,29 @@
     return F().dot(li, g.item || occ, () => act("done"));
   }
 
+  /** お礼・お返しの束（同じ日・同じ相手・同じ段の二件以上）：題は品を並べ、済ませる丸・払いで全部を次の段へ（元に戻すも全部）。押すと一件ずつの紙。 */
+  function giftsRow(gs, fo) {
+    const V = KN.social, g = gs[0], ps = fo.people.filter((p) => (g.personIds || []).includes(p.id)), h = fo.houses.find((x) => x.id === g.householdId);
+    const one = ps.length > 1 && h && ps.every((p) => p.householdId === h.id), x = one ? h : ps[0] || h;
+    const who = one ? h.name : ps.map((p) => p.displayName).join("・") || (h && h.name) || "", title = gs.map((y) => y.item || y.occasion).join("・");
+    const list = () => { let sh = null;
+      const body = rowsOf(gs.map((y) => { const r = giftRow(y, false, false, fo); r.addEventListener("click", () => sh && sh.close(), true); return r; }));
+      sh = KN.ui.sheet({ title: who || "お礼・お返し", content: body }); };
+    const li = F().row({ lead: x ? F().face(x, 40, fo) : F().ped("gift"), title, sub: [who, g.occasion, g.date && md(g.date)].filter(Boolean).join("・"),
+      pill: giftPill(g), end: false, go: list, cls: "sc-gift", attrs: { id: g.id } });
+    const act = (k) => {
+      if (k !== "done") return;
+      const xs = gs.map((y) => ({ y, nx: V.nextStep(y) })).filter((z) => z.nx).map(({ y, nx }) => ({ id: y.id, patch: nx.patch, back: undoPatch(y, nx.patch) }));
+      if (!xs.length) return;
+      for (const z of xs) L().update("gifts", z.id, z.patch);
+      KN.motion.fire("save");
+      KN.ui.toast(`${V.STAGES.find((s) => s.id === V.stageOf({ ...g, ...xs[0].patch })).label}にしました`,
+        { action: { label: "元に戻す", onClick: () => { for (const z of xs) L().update("gifts", z.id, z.back); } } });
+    };
+    if (L().settings().swipeAct !== false) swipe(li, act);
+    return F().dot(li, title, () => act("done"));
+  }
+
   /** 贈り物の頭の道具の列：贈る前・相場・交際費。 */
   const giftTools = () => toolsOf(tilesOf("check rates expense"));
 
@@ -1754,7 +1786,13 @@
       const list = V.filterGifts(G, { ...gf, dir: soon ? null : gf.dir }, P).filter((g) => !soon || g.direction === "planned" || g.direction === "idea"), mon = new Map();
       const open = list.filter((g) => giftPill(g)).sort((a, b) => String(V.dueOf(a) || "9").localeCompare(String(V.dueOf(b) || "9")));
       const th = partOf("sc-thanks", "お礼・お返し");
-      th.append(rowsOf(open.map((g) => giftRow(g, false, true, fo))));
+      /* 同じ日に同じ相手からの物で、段も同じなら一行（social-rules の知らせと同じ鍵）。 */
+      const groups = [], at = new Map();
+      for (const g of open) {
+        const k = V.giftBundleKey(g) && `${V.giftBundleKey(g)}|${V.stageOf(g)}`;
+        if (k && at.has(k)) at.get(k).push(g); else { const a = [g]; groups.push(a); if (k) at.set(k, a); }
+      }
+      th.append(rowsOf(groups.map((gs) => (gs.length > 1 ? giftsRow(gs.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))), fo) : giftRow(gs[0], false, true, fo)))));
       $(".js-thanks").replaceChildren(...(open.length ? [th] : []));
       const bare = (g) => !g.date && (g.direction === "planned" || g.direction === "idea") && g.occasion && g.occasion !== "その他";
       const S = list.some(bare) ? R().suggestionsOf(ruleCtx(), t, { all: true }).filter((s) => s.date && s.title) : [];
@@ -2125,7 +2163,10 @@
       }
       return rec;
     };
-    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also });
+    /* 続けて：向き・行事・日・名義・財布はそのまま、相手・品・金額は空（同じ会でいただいた物を一件ずつ）。 */
+    const again = !id && !also && ((r) => giftSheet(null, { direction: r.direction, occasion: r.occasion, date: r.date, nameOn: r.nameOn, wallet: r.wallet,
+      ...(r.personIds.length ? {} : { householdId: r.householdId }) }));
+    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also, again });
   }
 
   /* はじめの準備（一歩ずつの紙・ホームのカード）は js/social-setup.js。at は段の名。 */
