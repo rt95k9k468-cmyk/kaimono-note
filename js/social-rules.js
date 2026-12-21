@@ -720,7 +720,7 @@
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
       const st = r ? r.status : "open";
       const s = { ...o, status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
-        booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "" };
+        booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "", memo: (r && r.memo) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];
       if (/^\d{4}$/.test(per)) {
@@ -739,7 +739,7 @@
         householdId: r.targetHouseholdId || null, label: "", where: "", why: r.why ? [r.why] : [],
         date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: r.owner || "self",
         status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
-        booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "" };
+        booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "", memo: r.memo || "" };
       s.hidden = closed(s, today);
       if (all || !s.hidden) out.push(s);
     }

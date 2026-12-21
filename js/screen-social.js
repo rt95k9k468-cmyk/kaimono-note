@@ -479,7 +479,7 @@
   function react(s, kind, quiet) {
     const today = KN.util.todayKey(), r = R().reaction(s, kind, today);
     if (!r) return;
-    let undo;
+    let undo, recId = r.id || null;
     if (r.gift) {
       const gs = (r.gifts || [r.gift]).map((x) => ({ ...x, back: undoPatch(L().get("gifts", x.id) || {}, x.patch) }));
       for (const x of gs) L().update("gifts", x.id, x.patch);
@@ -490,12 +490,13 @@
       undo = () => L().update("suggestions", r.id, back);
     } else {
       const x = L().add("suggestions", r.rec);
+      recId = x.id;
       undo = () => L().remove("suggestions", x.id);
     }
     if (!quiet) KN.motion.fire("save");
     const msg = kind === "later" ? `${KN.util.formatDay(r.rec.snoozeUntil)}にまた出します` : kind === "skip" ? "今年は出しません"
       : kind === "nextYear" ? "来年また出します" : kind === "never" ? "この先は出しません" : "済にしました";
-    const write = kind === "done" && writeOf(s);
+    const write = kind === "done" && (writeOf(s) || (recId && (() => memoOf(recId))));
     KN.ui.toast(msg, { actions: [{ label: "元に戻す", onClick: undo }, ...(write ? [{ label: "書く", onClick: write }] : [])] });
   }
 
@@ -506,6 +507,16 @@
     if (occasion) return () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
     if (/kisei/.test(s.cardId || "")) return () => KN.socialTies.tripSheet(null, { start: s.date || s.dueDate || null });
     return null;
+  }
+
+  /** 書く紙の無い済：棚の一件に一言（memo。したこと）。空で保存すれば消える。 */
+  function memoOf(recId) {
+    const was = (L().get("suggestions", recId) || {}).memo || "";
+    return KN.ui.prompt({ title: "したこと", value: was, okLabel: "保存" }).then((v) => {
+      if (v == null || v === was) return;
+      L().update("suggestions", recId, { memo: v });
+      KN.motion.fire("save");
+    });
   }
 
   /** 提案の棚の一件に書く（元に戻す可）。棚の id を返す。 */
@@ -648,6 +659,13 @@
       const T = KN.socialTies, near = tripsNear(s);
       part("帰省", ...(near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))]
         : [add("帰省", () => T.tripSheet(null, { start: date }))]));
+    }
+    if (s.status === "done" && s.recId && !writeOf(s)) {
+      const sec = node(html`<section class="sc-plan-part" aria-label="したこと"><h3 class="sc-wk-h">したこと</h3></section>`);
+      const b = node(html`<button type="button" class="chip js-memo">${s.memo ? s.memo : html`${icon("plus")}メモ`}</button>`);
+      b.addEventListener("click", () => { h.close(); memoOf(s.recId); });
+      sec.append(b);
+      body.append(sec);
     }
     if (s.key) { const sec = node(html`<section class="sc-plan-part" aria-label="準備"><h3 class="sc-wk-h">準備</h3></section>`); sec.append(prepList(s, date)); body.append(sec); }
     const foot = node(html`<div class="sc-reacts"></div>`);
@@ -1008,6 +1026,7 @@
       if (!["people", "person", "house"].includes(face)) return quick();
       const self = L().list("people").some((p) => hasRole(p, "self"));
       KN.ui.actionSheet([{ label: "人を追加", icon: "plus", onPick: () => personSheet(null) }, { label: "家を追加", icon: "house", onPick: () => houseSheet(null) },
+        { label: "人をまとめて", icon: "users-three", onPick: () => KN.socialIo.bulkSheet() },
         { label: "出来事を記録", icon: "star", onPick: () => KN.socialTies.eventSheet(null) }, ...(self ? [] : [{ label: "家族をまとめて入れる", icon: "users-three", onPick: setup }]),
         { label: "ひとこと", icon: "edit", onPick: () => quick() }], "追加");
     });
