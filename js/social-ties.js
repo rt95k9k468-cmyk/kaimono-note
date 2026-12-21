@@ -66,7 +66,7 @@
       if (!f.hidden) KN.ui.chipRow($(".js-mourn"), [{ id: "yes", label: "その家を喪中に" }, { id: "no", label: "しない" }],
         { activeId: mourn ? "yes" : "no", onPick: (v) => { mourn = v === "yes"; KN.motion.fire("select"); paint(); } });
     };
-    S().multiChips($(".js-who"), P.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), ids, paint);
+    S().multiChips($(".js-who"), P.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), ids, paint, { ...S().ADD_PERSON, then: (it) => P.push(it.rec) });
     paint();
     let extra = [];
     const read = () => {
@@ -372,11 +372,16 @@
     const paintWho = () => {
       const first = (p) => (house && p.householdId === house ? 0 : 1);
       const L2 = [...people].sort((a, b) => first(a) - first(b) || byName(a, b));
-      S().multiChips($(".js-sou-who"), L2.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), souIds, paintSou);
-      S().multiChips($(".js-to-who"), L2.filter((p) => toIds.has(p.id) || kidAge(p)).map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), toIds, paintTo);
+      /* 作った人は両方の列に出るよう、手元の一覧へ。 */
+      const add = { ...S().ADD_PERSON, then: (it) => people.push(it.rec) };
+      S().multiChips($(".js-sou-who"), L2.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), souIds, paintSou, add);
+      S().multiChips($(".js-to-who"), L2.filter((p) => toIds.has(p.id) || kidAge(p)).map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), toIds, paintTo, add);
     };
-    const paintHouse = () => KN.ui.chipRow($(".js-house"), houses.map((h) => ({ id: h.id, label: h.name })), { activeId: house,
-      onPick: (v) => { house = house === v ? null : v; KN.motion.fire("select"); paintHouse(); paintWho(); } });
+    const paintHouse = () => {
+      KN.ui.chipRow($(".js-house"), houses.map((h) => ({ id: h.id, label: h.name })), { activeId: house,
+        onPick: (v) => { house = house === v ? null : v; KN.motion.fire("select"); paintHouse(); paintWho(); } });
+      S().addChip($(".js-house"), { ...S().ADD_HOUSE, then: (it) => houses.push(it.rec) }, (it) => { house = it.id; paintHouse(); paintWho(); });
+    };
     paintHouse(); paintWho(); paintSou(); paintTo();
     $(".js-sou-more").open = souIds.size > 0;
     $(".js-to-more").open = toIds.size > 0;

@@ -445,6 +445,39 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
   const uncut = await page.evaluate(() => KN.store.social.list("people").find((p) => p.displayName === "試験の母").relations.length);
   t.check("× で外して保存、「元に戻す」で線が戻る", cut === 0 && uncut === 1, `${cut} ${uncut}`);
 
+  /* 候補に無い家・人は、紙を閉じずに札の「＋追加」から作る（作り直しに戻らせない）。 */
+  const addNew = async (host, name) => {
+    await page.click(`.sheet ${host} .js-new`); await calm(page);
+    await page.fill(".sheet .js-input", name); await page.press(".sheet .js-input", "Enter"); await calm(page);
+  };
+  await page.evaluate(() => KN.screens.social.personSheet());
+  await calm(page);
+  await page.fill(".sheet .js-name", "試験の新顔");
+  await addNew(".js-house", "試験の新しい家");
+  await page.click('.sheet .sc-form .js-kind .chip[data-id="child"]');
+  await addNew(".js-to", "試験の新しい子");
+  const nn = await page.evaluate(() => ({ house: [...document.querySelectorAll('.sheet .js-house .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(),
+    links: [...document.querySelectorAll(".sheet .sc-links li")].map((e) => e.textContent.replace(/\s+/g, "")).join("|"), sheets: document.querySelectorAll(".sheet").length }));
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  const nwSaved = await page.evaluate(() => { const L = KN.store.social, P = L.list("people"), me = P.find((p) => p.displayName === "試験の新顔"),
+    kid = P.find((p) => p.displayName === "試験の新しい子"), h = L.list("households").find((x) => x.name === "試験の新しい家");
+    return { h: !!h && me.householdId === h.id, rel: !!kid && me.relations.length === 1 && me.relations[0].toPersonId === kid.id && me.relations[0].kind === "child" }; });
+  await page.evaluate(() => KN.screens.social.giftSheet());
+  await calm(page);
+  await addNew(".js-who", "試験の初めての人");
+  const gw = await page.evaluate(() => [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
+  await page.fill(".sheet .js-item", "試験の品"); await page.click(".sheet .js-ok");
+  await calm(page);
+  t.check("その場で作る：人の紙の家・つながりの相手、贈り物の相手は「＋追加」で作って選んだ形。紙は開いたまま、保存で家と線が付く",
+    nn.house === "試験の新しい家" && nn.links === "子試験の新しい子" && nn.sheets === 1 && nwSaved.h && nwSaved.rel && gw === "試験の初めての人",
+    JSON.stringify({ nn, nwSaved, gw }));
+  await page.evaluate(() => { const L = KN.store.social;
+    for (const n of ["試験の新顔", "試験の新しい子", "試験の初めての人"]) L.remove("people", L.list("people").find((p) => p.displayName === n).id);
+    L.remove("households", L.list("households").find((x) => x.name === "試験の新しい家").id);
+    L.remove("gifts", L.list("gifts").find((g) => g.item === "試験の品").id); });
+  await calm(page);
+
   /* ---------- 画面：グループと家系図（Phase 3 の区切り4） ---------- */
   await page.evaluate(() => { const L = KN.store.social;
     L.add("people", { displayName: "試験の先生", groups: ["園", "恩師"] });

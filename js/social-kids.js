@@ -410,8 +410,13 @@
     const paint = () => {
       KN.ui.chipRow($(".js-kind"), CIRCLE_KINDS, { activeId: kind, onPick: (id) => { kind = id; KN.motion.fire("select"); paint(); } });
       $(".js-cls-f").hidden = kind === "guardian";
-      $(".js-of-f").hidden = kind !== "guardian" || !pals.length;
-      if (!$(".js-of-f").hidden) KN.ui.chipRow($(".js-of"), pals.map((x) => ({ id: x.p.id, label: x.p.displayName })), { activeId: of, onPick: (id) => { of = of === id ? null : id; KN.motion.fire("select"); paint(); } });
+      $(".js-of-f").hidden = kind !== "guardian";
+      if (!$(".js-of-f").hidden) {
+        KN.ui.chipRow($(".js-of"), pals.map((x) => ({ id: x.p.id, label: x.p.displayName })), { activeId: of, onPick: (id) => { of = of === id ? null : id; KN.motion.fire("select"); paint(); } });
+        /* 友だちがまだ居なければ、ここで名前だけの友だちを作る。 */
+        S().addChip($(".js-of"), { what: "友だち", make: (n) => S().newPerson(n, { roles: ["friend"], circles: [{ childId: k.id, kind: "friend" }] }),
+          then: (it) => pals.push({ p: it.rec, c: it.rec.circles[0] }) }, (it) => { of = it.id; paint(); });
+      }
       const pe = $(".js-past");
       if (pe) KN.ui.chipRow(pe, [{ id: "no", label: "いま" }, { id: "yes", label: "前のクラス" }], { activeId: past ? "yes" : "no", onPick: (id) => { past = id === "yes"; KN.motion.fire("select"); paint(); } });
     };

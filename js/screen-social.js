@@ -1324,13 +1324,36 @@
 
   /* ---------------- 紙（人・家を作る・直す） ---------------- */
 
-  /** 一つだけ選ぶ札。もう一度押すと外れる（none:false なら外れない）。 */
-  function pickChips(host, items, get, set, none = true) {
-    const paint = () => KN.ui.chipRow(host, items, {
-      activeId: get(),
-      onPick: (id) => { set(none && get() === id ? null : id); KN.motion.fire("select"); paint(); },
-    });
+  /** 一つだけ選ぶ札。もう一度押すと外れる（none:false なら外れない）。add があれば終わりに「＋追加」。 */
+  function pickChips(host, items, get, set, none = true, add) {
+    const paint = () => {
+      KN.ui.chipRow(host, items, {
+        activeId: get(),
+        onPick: (id) => { set(none && get() === id ? null : id); KN.motion.fire("select"); paint(); },
+      });
+      if (add) addChip(host, add, (it) => { items.push(it); set(it.id); paint(); });
+    };
     paint();
+  }
+  /* 候補に無い人・家を、紙を閉じずにその場で作る（作り直しに戻らせない）。名前だけで作り、くわしくは後でその人・家の紙で。
+     作るのは「追加」を押した時（外の紙をキャンセルしても残る）。 */
+  const newHouse = (name) => { const r = L().add("households", { name, region: L().settings().region, owner: "both" }); return { id: r.id, label: r.name, rec: r }; };
+  const newPerson = (name, more) => { const r = L().add("people", { displayName: name, aliases: [], roles: [], relations: [], ...(more || {}) }); return { id: r.id, label: r.displayName, rec: r }; };
+  const ADD_HOUSE = { what: "家", make: newHouse }, ADD_PERSON = { what: "人", make: newPerson };
+  /** 札の列に「＋追加」を一つ（first なら頭に）。名前を訊いて make で作り、then（呼び手の手元の一覧へ）→ done（選んで塗り直す）。 */
+  function addChip(host, { what, make, then, first }, done) {
+    const row = host.querySelector(".chip-row") || host.appendChild(node(html`<div class="chip-row"></div>`));
+    if (row.querySelector(".js-new")) return;
+    const b = node(html`<button type="button" class="chip js-new">${icon("plus")}追加</button>`);
+    b.addEventListener("click", async () => {
+      const name = await KN.ui.prompt({ title: `${what}を追加`, label: "名前", okLabel: "追加" });
+      if (!name) return;
+      const it = make(name);
+      KN.motion.fire("save");
+      if (then) then(it);
+      done(it);
+    });
+    if (first) row.prepend(b); else row.append(b);
   }
   const words = (s) => String(s || "").split(/[、,，]/).map((x) => x.trim()).filter(Boolean);
   const okFoot = () => node(html`
@@ -1422,7 +1445,7 @@
         <label class="field"><span class="field-label">誕生日</span>
           <input class="input js-birth" value="${birthText(d)}" placeholder="2020/4/1・4/1" autocomplete="off" enterkeyhint="next"></label>
         <div class="field"><span class="field-label">性別</span><div class="js-sex"></div></div>
-        <div class="field"><span class="field-label">家</span><div class="js-house"></div></div>
+        <div class="field is-wrap"><span class="field-label">家</span><div class="js-house"></div></div>
         <div class="field"><span class="field-label">わが家での役</span><div class="js-role"></div></div>
         <label class="field"><span class="field-label">別名</span>
           <input class="input js-alias" value="${(d.aliases || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
@@ -1465,8 +1488,7 @@
     $(".js-taste").after(ties.el);
     $(".js-taste").open = !!(d.likes || []).length || !!(d.dislikes || []).length || !!(d.considerations || []).length || !!openWishes(d).length;
     pickChips($(".js-sex"), SEXES, () => sex, (v) => { sex = v; paintLinks(); });
-    pickChips($(".js-house"), H.map((x) => ({ id: x.id, label: x.name })), () => hh, (v) => { hh = v; });
-    if (!H.length) $(".js-house").closest(".field").hidden = true;
+    pickChips($(".js-house"), H.map((x) => ({ id: x.id, label: x.name })), () => hh, (v) => { hh = v; }, true, ADD_HOUSE);
     pickChips($(".js-role"), roles, () => role, (v) => { role = v; paintLinks(); });
     const keepRoles = (d.roles || []).filter((r) => !own.includes(r));
     const roleList = () => (role ? [...keepRoles, role] : keepRoles);
@@ -1501,12 +1523,12 @@
     /* 種類を選ぶと、まだつながっていない人の札。選べば線を足して種類は外れる。 */
     function paintTo(linked) {
       const host = $(".js-to"), cand = P.filter((p) => p.id !== me && !linked.has(p.id)).sort(byFamily);
-      host.hidden = !kind || !cand.length;
+      host.hidden = !kind;
       if (host.hidden) return;
-      KN.ui.chipRow(host, cand.map((p) => ({ id: p.id, label: p.displayName })), {
-        activeId: null,
-        onPick: (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; KN.motion.fire("select"); paintKind(); paintLinks(); },
-      });
+      const link = (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; KN.motion.fire("select"); paintKind(); paintLinks(); };
+      KN.ui.chipRow(host, cand.map((p) => ({ id: p.id, label: p.displayName })), { activeId: null, onPick: link });
+      /* 人の多い横送りの列なので、作る口は頭に。 */
+      addChip(host, { ...ADD_PERSON, first: true, then: (it) => { P.push(it.rec); nameOf.set(it.id, it.label); } }, (it) => link(it.id));
     }
     const paintKind = () => pickChips($(".js-kind"), KINDS, () => kind, (v) => { kind = v; paintLinks(); });
     paintKind();
@@ -1579,8 +1601,8 @@
   const yen = (n) => (typeof n === "number" ? "¥" + n.toLocaleString("ja-JP") : "");
   const dirLabel = (d) => (KN.social.DIRECTIONS.find((x) => x.id === d) || { label: "" }).label;
 
-  /** 何人でも選べる札（押すたび入れる・外す）。 */
-  function multiChips(host, items, picked, onChange) {
+  /** 何人でも選べる札（押すたび入れる・外す）。add があれば終わりに「＋追加」（作った人は選んだ形で）。 */
+  function multiChips(host, items, picked, onChange, add) {
     const row = node(html`<div class="chip-row"></div>`);
     for (const c of items) {
       const b = node(html`<button type="button" class="chip" data-id="${c.id}" aria-pressed="${String(picked.has(c.id))}">${c.label}</button>`);
@@ -1593,6 +1615,7 @@
       row.append(b);
     }
     host.replaceChildren(row);
+    if (add) addChip(host, add, (it) => { items.push(it); picked.add(it.id); multiChips(host, items, picked, onChange, add); if (onChange) onChange(); });
   }
 
   /** 最近の贈り物に出た相手・行事（新しい順・重ならない・n 件）。無ければ空。 */
@@ -1612,7 +1635,7 @@
 
   /** 札の壁を縮める：よく使う分と選んだ分だけ出し、「ほか」で全部（人は さがす つき）。
       many＝何人でも。get/set は一つだけ選ぶとき、picked は何人でも。記録ではない（開き・字は組み直しで消える）。 */
-  function fewChips(host, items, top, { picked, get, set, onChange, find, must }) {
+  function fewChips(host, items, top, { picked, get, set, onChange, find, must, add }) {
     let open = false, q = "";
     const on = (id) => (picked ? picked.has(id) : get() === id);
     const fk = (t) => String(t || "").normalize("NFKC").toLowerCase();
@@ -1644,6 +1667,12 @@
         kids.unshift(inp);
       }
       host.replaceChildren(...kids);
+      if (add) addChip(host, add, (it) => {
+        items.push(it);
+        if (picked) picked.add(it.id); else set(it.id);
+        if (onChange) onChange();
+        paint();
+      });
     };
     paint();
   }
@@ -1995,9 +2024,9 @@
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
     /* 家：相手を選ぶと家は相手から決まるので、相手が空のとき（家ぐるみの贈り物）だけ出す。 */
-    const paintHouseF = () => { $(".js-house-f").hidden = !H.length || ids.size > 0; };
-    if (P.length) fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true }); else $(".js-who-f").hidden = true;
-    if (H.length) pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; });
+    const paintHouseF = () => { $(".js-house-f").hidden = ids.size > 0; };
+    fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true, add: { ...ADD_PERSON, then: (it) => P.push(it.rec) } });
+    pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; }, true, ADD_HOUSE);
     paintHouseF();
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId || (id && (nameOn !== "couple" || wallet !== "shared")));
 
@@ -2141,5 +2170,6 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, again, openList, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips, rateSheet, setup, family, tour, suggSheet, openPlan, bundleSay, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
+  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), formSheet, mount, render, dockButton, quick, face: () => face, toFace, again, openList, FACES, personSheet, houseSheet, openPerson, openHouse, giftSheet, multiChips,
+    addChip, ADD_HOUSE, ADD_PERSON, newPerson, rateSheet, setup, family, tour, suggSheet, openPlan, bundleSay, cardSheet, ruleCtx, react, sayOf, writeRec, inboxPart, soonPart, swipeOn };
 })();
