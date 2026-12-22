@@ -153,20 +153,6 @@ const ASSETS = [
   "icons/icon.svg",
   "icons/icon-192.png",
   "icons/icon-512.png",
-  "img/think/diary.webp",
-  "img/think/note.webp",
-  "img/think/think.webp",
-  "img/think/today.webp",
-  "img/set/root.webp",
-  "img/set/look.webp",
-  "img/set/privacy.webp",
-  "img/set/daily.webp",
-  "img/set/notes.webp",
-  "img/set/tasks.webp",
-  "img/set/shopping.webp",
-  "img/set/health.webp",
-  "img/set/data.webp",
-  "img/set/help.webp",
 ];
 
 /* 入口をネットで待つのはここまで。来なければ控えの入口で開く（roadmap-seamless の N2。

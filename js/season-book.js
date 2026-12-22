@@ -66,7 +66,7 @@
     return map;
   }
 
-  /** 小口：頁の束の縁に節気の色。高さは日の数に比例。なぞると日へ（離したところの候の、日記のある最初の日。無ければ候の初日）。
+  /** 小口：頁の束の縁に一年の目盛り（過ぎた候・いまの候・この先）。高さは日の数に比例。なぞると日へ（離したところの候の、日記のある最初の日。無ければ候の初日）。
       一冊の右の縁と、広い幅の見開きの右の縁（構6・screen-todo の facingPage）。 */
   function edgeOf(year, rows) {
     year = String(year);
@@ -78,7 +78,7 @@
     list.forEach((m) => {
       const seg = document.createElement("i");
       seg.style.flex = String(m.days);
-      seg.style.background = KN.seasonArt ? KN.seasonArt.SEKKI_C[Math.floor(m.k / 3)] : "";
+      seg.className = today > m.to ? "is-past" : today >= m.from ? "is-now" : "";
       edge.append(seg);
     });
     edge.append(tip);

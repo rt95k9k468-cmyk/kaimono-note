@@ -567,13 +567,6 @@ button, [role="tab"] {
    ここを直接変えると小見出しまで巻き込みます。
    字は墨、頭の絵だけ主色（2026年10月21日、総点検 Y1 の C。主色は押せる・選んでいる・いまの三つに取っておく。
    見出しは大きさで立てる）。 */
-.section-title.is-block-head {
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
-  color: var(--c-text);
-  letter-spacing: -.01em;
-}
-.section-title.is-block-head svg { width: var(--ico); height: var(--ico); color: var(--c-primary); }
 
 /* ---------------- badges ---------------- */
 
@@ -656,13 +649,13 @@ button, [role="tab"] {
 .tour-block, .tour-ring, .tour-bub { position: fixed; left: 0; top: 0; }
 .tour-block { pointer-events: auto; }
 .tour-ring {
-  border-radius: var(--r-md);
-  box-shadow: 0 0 0 3px var(--c-primary), 0 0 0 100vmax rgba(8, 12, 20, .5);
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 3px var(--c-bg), 0 0 0 100vmax rgba(8, 12, 20, .5);
   transition: transform var(--m-nav) var(--ease);
 }
 .tour-bub {
   pointer-events: auto; width: min(300px, calc(100vw - 24px)); padding: var(--sp-4);
-  background: var(--c-surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--c-border), var(--shadow-2);
+  background: var(--c-sheet); border-radius: var(--r-md);
   transition: transform var(--m-nav) var(--ease);
 }
 .tour-say { margin: 0 0 var(--sp-3); font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.4; text-wrap: balance; }
@@ -1173,7 +1166,6 @@ button.hero-node:active { scale: var(--press-dot); }
   align-items: center;
   vertical-align: middle;
 }
-.sheet-mark-art { width: 34px; height: 34px; border-radius: var(--r-sm); object-fit: cover; }
 
 /* ---------------- reorder (long press to lift) ---------------- */
 
@@ -1303,14 +1295,14 @@ button.hero-node:active { scale: var(--press-dot); }
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
-  border-radius: var(--r-md);
+  min-height: 52px;
+  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
+  border-radius: var(--r-sm);
   position: relative;
   /* 一言は墨の地（暗い面では生成りの地に墨の字）。「元に戻す」は朱（--c-now を地の色で薄めた字。墨の上で 4.9 以上）。 */
   background: var(--c-text);
   color: var(--c-bg);
-  box-shadow: var(--shadow-3);
-  font-size: var(--fs-md);
+  font-size: var(--fs-row);
   font-weight: var(--fw-bold);
   pointer-events: auto;
   /* Anywhere on it dismisses it, so it is never in the way longer than it
@@ -1451,19 +1443,19 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 .keypad.is-open { transform: translate(-50%, 0); }
 
-.keypad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.keypad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 
 .keypad-actions {
   display: grid;
   /* 税抜 · 率 · 確定 · ⌫ — 確定 keeps the width because it is the one pressed without looking. */
   grid-template-columns: 1fr 1fr 2fr 1.1fr;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
+  gap: 2px;
+  margin-top: 2px;
 }
 
 .key {
-  position: relative; height: 52px; border-radius: var(--r-md); background: var(--c-surface-2); color: var(--c-text);
-  font-size: var(--fs-2xl); font-weight: var(--fw-bold); display: grid; place-items: center; line-height: 1;
+  position: relative; height: 54px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text);
+  font-family: var(--font-num); font-size: calc(27px * var(--fs-k)); font-weight: var(--fw-bold); display: grid; place-items: center; line-height: 1;
   transition: background var(--m-press) var(--ease), transform var(--m-press), scale var(--m-press);
 }
 
@@ -1478,27 +1470,27 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 .key:active { background: var(--c-surface-3); scale: var(--press-wide); }
 
-.key-op { color: var(--c-primary); }
+.key-op { color: var(--c-ink); }
 
 /* 税抜と率（keypad.js）。税抜で打っているあいだは塗りで言う。率の無い欄（内容量）は二つとも出さない。 */
-.key-tax { color: var(--c-accent-ink); background: var(--c-accent-soft); font-size: var(--fs-lg); }
-.key-tax[aria-pressed="true"] { background: var(--c-accent); color: var(--c-text-on); }
+.key-tax { background: var(--c-surface-2); font: var(--fw-bold) var(--fs-lg)/1 var(--font); }
+.key-tax[aria-pressed="true"] { background: var(--c-text); color: var(--c-bg); }
 .keypad.no-tax .key-tax { display: none; }
 .keypad.no-tax .keypad-actions { grid-template-columns: 2fr 1.1fr; }
 
 /* 割引: the shelf tag's 「−20%」. Built like the 税 keys because it does the
    same kind of job — a rate applied to what is already typed — but cool
    rather than warm, since this one takes money off. */
-.key-off { color: var(--c-cool-ink); background: var(--c-cool-soft); gap: 0; line-height: 1.05; }
+.key-off { gap: 0; line-height: 1.05; }
 .key-off-cap { font-size: var(--fs-2xs); opacity: .75; }
-.key-off-main { font-size: var(--fs-lg); }
+.key-off-main { font: var(--fw-bold) var(--fs-lg)/1.05 var(--font); }
 
 /* Two states in one slot: ＝ works the sum out, 確定 puts the pad away. Same
    colour and same place, because it is the same "big green key" throughout —
    only the glyph changes, and it changes the moment an operator is typed. */
-.key-ok { background: var(--c-primary); color: var(--c-text-on); font-size: var(--fs-lg); }
+.key-ok { background: var(--c-primary-fill); color: var(--c-text-on); font: var(--fw-bold) var(--fs-lg)/1 var(--font); }
 .key-ok.is-equals { font-size: var(--fs-2xl); }
-.key-ok:active { background: var(--c-primary-2); }
+.key-ok:active { background: var(--c-primary-fill); opacity: var(--press-fade); }
 
 /* キーの中身。キーの大きさが決めます（二段階の外）。 */
 .key-back svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; }  /* 入れもの：キー */
@@ -1709,81 +1701,35 @@ button.hero-node:active { scale: var(--press-dot); }
 /* Face ID が主のときは、大きな「開ける」一つ。番号の鍵盤は「番号」で開きます。 */
 .lock-veil.is-bio-first .lock-dots,
 .lock-veil.is-bio-first .lock-pad { display: none; }
-.lock-open {
-  display: flex; align-items: center; gap: 10px;
-  min-height: 56px;
-  padding: 0 28px;
-  border: 0; border-radius: var(--r-xl);
-  background: var(--c-primary);   /* 白い字を載せるので濃いほう（.btn-primary と同じ） */
-  color: var(--c-text-on);
-  font: inherit;
-  font-size: 20px;
-  font-weight: var(--fw-bold);
-}
+.lock-open { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 28px; border: 0; border-radius: var(--r-sm); background: var(--c-primary-fill); color: var(--c-text-on); font: inherit; font-size: 20px; font-weight: var(--fw-bold); }
 .lock-open svg { width: 26px; height: 26px; }  /* 入れもの：鍵を開けるボタン */
 .lock-num {
   min-height: 44px;
   padding: 0 20px;
   border: 0;
   background: none;
-  color: var(--c-primary);
+  color: var(--c-ink);
   font: inherit;
   font-size: 17px;
+  font-weight: var(--fw-bold);
 }
 .lock-open[hidden], .lock-num[hidden] { display: none; }
 @media print { .lock-veil { display: none !important; } }
-.lock-away {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 16px;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border: 0; border-radius: 50%;
-  background: var(--c-surface);
-  color: var(--c-text-2);
-}
-.lock-away svg { width: 22px; height: 22px; }  /* 入れもの：44の丸 */
-/* 日記だけの鍵（js/lock.js の ask）：画面の上ではなく、日記を開ける一度だけ。やめれば元の画面。 */
-.lock-cancel {
-  position: absolute;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 16px;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border: 0; border-radius: 50%;
-  background: var(--c-surface);
-  color: var(--c-text-2);
-}
-.lock-cancel svg { width: 22px; height: 22px; }  /* 入れもの：44の丸 */
+/* 閉じる（.lock-away）と、訊かれたときの取りやめ（.lock-cancel）。どちらか一つだけ出る。 */
+.lock-away, .lock-cancel { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--c-text); }
+.lock-away svg, .lock-cancel svg { width: 22px; height: 22px; }  /* 入れもの：44の押すところ */
 .lock-veil:not(.is-ask) .lock-cancel,
 .lock-veil.is-ask .lock-away { display: none; }
 /* 閉じた日記の行（Daily Log）。押せば開ける。 */
-.arc-diary-shut { display: inline-flex; align-items: center; gap: 6px; color: var(--c-primary); }
+.arc-diary-shut { display: inline-flex; align-items: center; gap: 6px; color: var(--c-ink); }
 .arc-diary-shut svg { width: 18px; height: 18px; }  /* 入れもの：字の高さ */
-.lock-ico svg { width: 44px; height: 44px; color: var(--c-primary); }  /* 入れもの：鍵の画面の目印 */
+.lock-ico svg { width: 44px; height: 44px; color: var(--c-ink); }  /* 入れもの：鍵の画面の目印 */
 .lock-dots { display: flex; gap: 14px; min-height: 14px; }
-.lock-dot {
-  width: 14px; height: 14px;
-  border-radius: 50%;
-  border: 1.5px solid var(--c-text-2);
-}
-.lock-dot.is-on { background: var(--c-text); border-color: var(--c-text); }
+.lock-dot { width: 14px; height: 14px; border-radius: 3px; background: var(--c-surface-3); }
+.lock-dot.is-on { background: var(--c-text); }
 .lock-dots.is-wrong { --warn-x: 10px; animation: m-warn var(--m-warn) var(--ease); }
-.lock-pad {
-  display: grid;
-  grid-template-columns: repeat(3, 72px);
-  gap: 16px 24px;
-}
-.lock-key {
-  width: 72px; height: 72px;
-  display: grid; place-items: center;
-  border: 0; border-radius: 50%;
-  background: var(--c-surface);
-  color: var(--c-text);
-  font: inherit;
-  font-size: 28px;
-  font-weight: var(--fw-regular);
-}
+.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: min(100%, 320px); }
+.lock-key { height: 72px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font: 600 32px/1 var(--font-num); }
 .lock-key:active { background: var(--c-surface-3); }
 .lock-key.is-back, .lock-key.is-bio { background: transparent; }
 .lock-key.is-bio[hidden] { display: grid; visibility: hidden; }
