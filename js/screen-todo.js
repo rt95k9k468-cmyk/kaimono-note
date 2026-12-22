@@ -3391,12 +3391,12 @@
           ? html`<button type="button" class="pk-review">一件ずつ${icon("chevron")}</button>` : ""}</h3>`));
         g.rows.forEach((t) => box.append(node(html`
           <div class="pk-row" data-id="${t.id}">
-            <div class="pk-top">${wkDot(t)}<span class="pk-name">${t.title}</span>${t.deadline && g.key === "deadline"
+            <div class="pk-top"><span class="pk-name">${t.title}</span>${t.deadline && g.key === "deadline"
               ? html`<span class="wk-fact">${mdJa(t.deadline)}まで</span>` : ""}</div>
             <div class="pk-acts">
-              <button type="button" class="chip" data-to="week">今週へ</button>
-              <button type="button" class="chip" data-to="today">今日へ</button>
-              <button type="button" class="chip" data-to="someday">いつかへ</button>
+              <button type="button" data-to="week">今週へ</button>
+              <button type="button" data-to="today">今日へ</button>
+              <button type="button" data-to="someday">いつかへ</button>
             </div>
           </div>
         `)));
@@ -4451,8 +4451,8 @@
   /* 見直す日が来たもの（これから・待つ・いつか）を一件ずつ。選ばなければ何も変わらない。
      日をまたいでも数が増えるだけで、色は変えない。
      状態名は出さない——「このあとどうするか」を動詞で選ぶ（docs/todo-items.md の「見直す」）。
-     いちばん多い「日を決める」を上に大きく三つ（今日・明日・明後日）、その下に別の日へ・後日計画する・
-     小さく分ける・やめる。押したらどうなるかは右の一言と、知らせの文で言う。
+     いちばん多い「日を決める」を上に大きく三枚（今日・明日・明後日。日の数字をその日の刷り色で）、その下に
+     別の日へ・後日計画する・小さく分ける・やめる。押したらどうなるかは右の一言と、知らせの文で言う。
      下から出る紙ではなく、頭の一行（anchor）からふくらむ小窓（灰色の紙は見づらい）。 */
   function reviewSheet(anchor) {
     const ids = store.reviewDue().map((t) => t.id);
@@ -4480,6 +4480,11 @@
       const d2 = KN.util.shiftDay(today, 2);
       const slot = todaySlot(t);
       const slotJa = slot ? slot.replace(/^0/, "") : "";
+      const wd = (key) => `${KN.util.weekdayJa(key)}曜日`;
+      const dayBtn = (k, key, name, sub, say) => html`
+            <button type="button" class="rv-day" data-k="${k}" data-ink="${KN.util.inkOf(key)}" aria-label="${say}">
+              <b>${name}</b><span class="rv-n">${KN.util.dayDate(key).getDate()}</span><span class="rv-sub">${sub}</span>
+            </button>`;
       box.innerHTML = "";
       box.append(node(html`
         <div class="review-row" data-id="${t.id}">
@@ -4489,16 +4494,9 @@
           </div>
           <p class="rv-facts">${factsOf(t)}</p>
           <div class="rv-days">
-            <button type="button" class="rv-day is-today" data-k="today"
-                    aria-label="${slot ? `今日 ${slotJa} の空きへ` : "今日の道へ（時刻なし）"}">
-              <span class="rv-ic">${icon("sun")}</span><b>今日</b><span class="rv-sub">${slot ? `${slotJa}から` : "時刻なし"}</span>
-            </button>
-            <button type="button" class="rv-day" data-k="d1" aria-label="明日の道へ">
-              <span class="rv-ic">${icon("sunrise")}</span><b>明日</b><span class="rv-sub">${dWeek(d1)}</span>
-            </button>
-            <button type="button" class="rv-day" data-k="d2" aria-label="明後日の道へ">
-              <span class="rv-ic is-two">${icon("sunrise")}${icon("sunrise")}</span><b>明後日</b><span class="rv-sub">${dWeek(d2)}</span>
-            </button>
+            ${dayBtn("today", today, "今日", slot ? `${slotJa}から` : "時刻なし", slot ? `今日 ${slotJa} の空きへ` : "今日の道へ（時刻なし）")}
+            ${dayBtn("d1", d1, "明日", wd(d1), "明日の道へ")}
+            ${dayBtn("d2", d2, "明後日", wd(d2), "明後日の道へ")}
           </div>
           <div class="rv-list">
             <button type="button" class="rv-go is-day" data-k="day">
@@ -4576,7 +4574,7 @@
     r.out.forEach((f) => choice.set(f.todo.id, { to: (f.todo.slips || []).length >= 3 ? "next" : "tomorrow" }));
     const box = node(html`
       <div class="refit">
-        <p class="refit-left">残り <b>${span(r.avail) || "0分"}</b></p>
+        <p class="refit-left"><span>残り</span> <b>${span(r.avail) || "0分"}</b></p>
         <h3 class="refit-h">入るもの <span class="cat-head-count">${r.fit.length}</span></h3>
         <ul class="refit-fit">
           ${r.fit.map((f) => html`<li><span class="refit-t">${f.todo.title}</span><span class="refit-m">${span(f.minutes)}</span></li>`)}
@@ -4673,7 +4671,7 @@
       <div class="fill">
         <div class="fill-opt"><span class="fill-k">始める</span><div class="js-from"></div></div>
         <div class="fill-opt"><span class="fill-k">ゆとり</span><div class="js-gap"></div></div>
-        <div class="fill-opt"><span class="fill-k">長さ未定</span><div class="js-guess"></div></div>
+        <div class="fill-opt"><span class="fill-k">長さ<wbr>未定</span><div class="js-guess"></div></div>
         <ol class="fill-list js-list"></ol>
         <div class="js-fixed"></div>
         <div class="js-out"></div>
@@ -4721,7 +4719,6 @@
       list.replaceChildren(...seq.map((x) => node(html`
         <li class="fill-row ${x.out ? "is-out" : ""}" data-id="${x.todo.id}" role="button" tabindex="0">
           <span class="fill-at">${x.at ? wkClock(x.at) : ""}</span>
-          ${wkDot(x.todo)}
           <span class="fill-t">${x.todo.title}</span>
           <span class="fill-m ${x.guess ? "is-guess" : ""}">${P.humanSpan(x.minutes)}</span>
         </li>
@@ -4738,7 +4735,6 @@
           const li = node(html`
             <li class="fill-row is-fixed ${mine ? "is-mine" : ""}" data-id="${t.id}">
               <span class="fill-at">${wkClock(f.at)}</span>
-              ${wkDot({ kind: toEvent.has(t.id) ? "event" : t.kind })}
               <span class="fill-t">${t.title}</span>
             </li>
           `);

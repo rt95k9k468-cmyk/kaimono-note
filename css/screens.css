@@ -1883,12 +1883,12 @@ button.section-note:active { opacity: var(--press-fade); }
   border-radius: var(--r-sm);
   background: var(--c-surface-2);
   color: var(--c-text);
-  font: 700 calc(24px * var(--fs-k)) / 1 var(--font-num);
+  font: var(--w, 700) calc(24px * var(--fs-k)) / 1 var(--font-num);
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), scale var(--m-press);
 }
 .urge-lv:active { scale: var(--press-wide); }
 /* 強さは数字の太さが言う（暦の「日の重さ」と同じ）。選んだ段は墨。 */
-.urge-lv:nth-child(1) { font-weight: 400; } .urge-lv:nth-child(2) { font-weight: 500; } .urge-lv:nth-child(3) { font-weight: 600; } .urge-lv:nth-child(5) { font-weight: 800; }
+.urge-lv:nth-child(1) { --w: 400; } .urge-lv:nth-child(2) { --w: 500; } .urge-lv:nth-child(3) { --w: 600; } .urge-lv:nth-child(5) { --w: 800; }
 .urge-lv.is-on { background: var(--c-sel); color: var(--c-sel-on); }
 /* 両端の言葉。数だけだと、1 と 5 のどちらが強いのか決まっていません。 */
 .urge-ends {
@@ -2648,40 +2648,36 @@ a.btn { text-decoration: none; }
 button.tl-over { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; text-align: left; }
 button.tl-over svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
 button.tl-over:active { opacity: var(--press-fade); }
-/* 組み直しの紙 */
-.refit-left { margin: 0 0 var(--sp-3); font-size: var(--fs-sm); color: var(--c-text-2); }
-.refit-left b { font-size: var(--fs-lg); color: var(--c-text); font-variant-numeric: tabular-nums; }
-.refit-h { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); color: var(--c-text-2); }
-.refit-fit { list-style: none; margin: 0; padding: 0; }
-.refit-fit li { display: flex; gap: var(--sp-2); padding: 6px 0; font-size: var(--fs-md); }
-.refit-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.refit-m { flex: none; color: var(--c-text-3); font-variant-numeric: tabular-nums; }
-.refit-ok { margin: var(--sp-3) 0 0; color: var(--c-text-2); }
-.refit-row .chip-row { flex-wrap: wrap; }
+/* 組み直す・詰める紙：頁の行と同じ組み（左の列に欄の名か時刻、言葉は言葉の線から、右に長さ、罫は紙の右の端まで）。 */
+.refit-left { display: flex; align-items: baseline; margin: var(--sp-3) 0 0; font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.refit-left span { flex: none; width: var(--col); color: var(--c-text-2); }
+.refit-left b { font: 700 calc(30px * var(--fs-k)) / 1.2 var(--font-num); }
+.refit-h { display: flex; align-items: baseline; justify-content: space-between; margin: var(--sp-6) calc(-1 * var(--gut)) 0 0; padding: 0 var(--gut) 6px 0; border-bottom: 1px solid var(--c-text); font-size: var(--fs-lg); }
+.refit-fit, .fill-list, .fill-fixed { list-style: none; margin: 0 calc(-1 * var(--gut)) 0 0; padding: 0; }
+.refit-fit li, .fill-row { display: flex; align-items: baseline; gap: var(--sp-2); padding: 14px var(--gut) 14px 0; line-height: var(--lh-ui); background: var(--c-sheet); -webkit-user-select: none; user-select: none; }
+.refit-fit li { padding-left: var(--col); }
+.refit-fit li + li, .fill-row + .fill-row { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat var(--c-sheet); }
+.refit-t, .fill-t { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.refit-m, .fill-m { flex: none; font: 400 var(--fs-md) / 1.3 var(--font-num); color: var(--c-text-2); }
+.refit-ok { margin: var(--sp-3) 0 0 var(--col); color: var(--c-text-2); }
+.refit-row { margin-right: calc(-1 * var(--gut)); padding: 14px var(--gut) 14px var(--col); }
+.refit-row + .refit-row { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.refit-row .chip-row { flex-wrap: wrap; margin-top: var(--sp-2); }
+.carry-head { display: flex; align-items: baseline; gap: var(--sp-2); }
+.carry-title { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.carry-was { flex: none; font: 400 var(--fs-md) / 1.3 var(--font-num); color: var(--c-text-2); }
 /* 詰めるの口（畳んだ帯のカードの右下。帯が無い・ひらいたときは時間割の頭。週の「選ぶ」と同じ字）と紙
    （docs/todo-timeline.md の「詰める」）。 */
 .tl-fill { margin: -8px 0; min-height: 44px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-ink); }   /* 一つだけのときは字を左の線に揃える */
 .tl-fill:active { opacity: var(--press-fade); }
-.fill-opt { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
-.fill-k { flex: none; width: 4.4em; white-space: nowrap; font-size: var(--fs-sm); color: var(--c-text-2); }
+.fill-opt { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: center; margin-right: calc(-1 * var(--gut)); padding: var(--sp-2) var(--gut) var(--sp-2) 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+.fill-k { padding-right: 6px; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.35; color: var(--c-text-2); word-break: keep-all; }
 .fill-opt .chip-row { flex-wrap: wrap; }
-.fill-list, .fill-fixed {
-  list-style: none; margin: var(--sp-3) 0 0; padding: 0;
-  background: var(--c-sheet); border-radius: var(--r-md);
-}
-.fill-row {
-  display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); padding: 0 var(--sp-2);
-  font-size: var(--fs-md); -webkit-user-select: none; user-select: none;
-}
-.fill-row + .fill-row { border-top: 1px solid var(--c-border); }
-.fill-row.reorder-lift { background: var(--c-sheet); border-radius: var(--r-md); }
-.fill-at { flex: none; width: 3.2em; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; color: var(--c-text); }
-.fill-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.fill-m { flex: none; font-size: var(--fs-sm); color: var(--c-text-3); font-variant-numeric: tabular-nums; }
+.fill-list { margin-top: var(--sp-5); border-top: 1px solid var(--c-text); }
+.fill-at { flex: none; width: calc(var(--col) - var(--sp-2)); font: 700 var(--fs-lg) / 1.3 var(--font-num); }
 /* 長さを決めていないものは、時間割の「ごろ」の縁と同じく点線で */
 .fill-m.is-guess { text-decoration: underline dotted; text-underline-offset: 3px; }
-.fill-row.is-out .fill-t, .fill-row.is-fixed .fill-t { color: var(--c-text-2); }
-.fill-row.is-fixed .fill-at { font-weight: var(--fw-regular); color: var(--c-text-2); }
+.fill-row:is(.is-out, .is-fixed) :is(.fill-t, .fill-at) { font-weight: var(--fw-regular); color: var(--c-text-2); }
 .fill-row.is-mine { cursor: pointer; }
 
 .tl-list {
@@ -3021,18 +3017,19 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .wk-pick { align-self: center; margin: -8px 0 -8px auto; min-height: 44px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-ink); }
 .wk-pick.is-ask { min-height: 36px; margin-block: -4px; padding: 0 var(--sp-3); border-radius: var(--r-sm); background: var(--c-primary-soft); color: var(--c-primary-ink); }
 .wk-pick:active { opacity: var(--press-fade); }
-.note-pop.is-choose { width: min(380px, calc(100vw - 16px)); padding: var(--sp-2) var(--sp-4) var(--sp-4); }
-.pk-h {
-  display: flex; align-items: center; min-height: 40px; margin: var(--sp-2) 0 0;
-  font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-2);
-}
-.pk-review { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; min-height: 36px; color: var(--c-primary); }
+.note-pop.is-choose { width: min(380px, calc(100vw - 16px)); padding: 0 0 var(--sp-1); }
+.pk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-5) var(--sp-4) 6px; border-bottom: 1px solid var(--c-text); font-size: var(--fs-lg); line-height: var(--lh-ui); }
+.pk-h:first-child { padding-top: var(--sp-4); }
+.pk-review { position: relative; display: inline-flex; align-items: center; gap: 2px; margin-left: auto; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-review::after { content: ""; position: absolute; inset: -12px -8px; }
 .pk-review svg { width: var(--ico-sm); height: var(--ico-sm); }
-.pk-row { padding: var(--sp-2) 0; border-top: 1px solid var(--c-border); }
-.pk-top { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; }
-.pk-name { flex: 1; min-width: 0; font-size: var(--fs-md); color: var(--c-text); overflow-wrap: anywhere; }
-.pk-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-1); }
-.pk-acts .chip { height: 36px; }
+.pk-row { padding: var(--sp-3) var(--sp-4) 0; }
+.pk-row + .pk-row { border-top: 1px solid var(--c-border); }
+.pk-top { display: flex; align-items: baseline; gap: var(--sp-2); }
+.pk-name { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.pk-acts { display: flex; gap: var(--sp-5); }
+.pk-acts button { min-height: 44px; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-acts button:active { opacity: var(--press-fade); }
 /* これから（畳む）。その下の 待つ・いつか は小見出し。 */
 .wk-later { margin-top: var(--sp-2); }
 .wk-later-h { width: 100%; text-align: left; }
@@ -4104,7 +4101,7 @@ textarea.note-title-in {
 :is(.pop-cal-head, .mp-head) { display: flex; align-items: center; padding: var(--sp-2) 4px 0 var(--sp-4); }
 :is(.pop-cal-head, .mp-head) > .icon-btn { order: 1; }
 :is(.pop-cal-head b, .mp-year) { flex: 1; font: 700 calc(26px * var(--fs-k)) / 1.2 var(--font-num); text-align: left; }
-:is(.pop-cal-head b, .mp-year) small { margin-right: 6px; font-size: var(--fs-md); font-weight: 500; color: var(--c-text-2); }
+:is(.pop-cal-head b, .mp-year) small { margin-right: 6px; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--c-text-2); }
 .pop-cal-grid, .mp-grid.is-day { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 var(--sp-2); text-align: center; }
 .pop-cal-wd, .mp-wd { padding: 6px 0; font-size: var(--fs-xs); color: var(--c-text-2); }
 .pop-cal-day {
@@ -4162,7 +4159,7 @@ textarea.note-title-in {
   transition: opacity var(--m-state) var(--ease);
 }
 .note-wheel-row small { margin-left: 2px; font: 400 var(--fs-sm) / 1 var(--font); }
-.note-wheel-row[aria-selected="true"] { color: var(--c-text); font-weight: 700; font-size: calc(24px * var(--fs-k)); }
+.note-wheel-row[aria-selected="true"] { color: var(--c-text); font-weight: var(--fw-bold); font-size: calc(24px * var(--fs-k)); }
 /* 押せばその行へ回る。回す指はたいてい行から始まるので、一拍おいてから薄まる。 */
 .note-wheel-row:active { opacity: var(--press-fade); transition-delay: var(--m-press); }
 /* 時刻の紙（2026年10月2日）。詳細の紙と同じ一行ずつの枠。右に、押せる値。 */
@@ -4827,69 +4824,42 @@ button.note-when:active { opacity: var(--press-fade); }
 .mp-cell:active { scale: var(--press-wide); }
 .mp-cell[disabled] { opacity: var(--press-off); cursor: default; }
 /* いま見ている月・日は塗る、今日のいる月・日は字の色だけ——「どこにいるか」と「今日はどこか」は別のことなので。 */
-.mp-cell.is-now { color: var(--c-ink); font-weight: 700; }
-.mp-cell.is-here { background: var(--c-primary-fill); color: var(--c-text-on); font-weight: 700; }
+.mp-cell.is-now { color: var(--c-ink); font-weight: var(--fw-bold); }
+.mp-cell.is-here { background: var(--c-primary-fill); color: var(--c-text-on); font-weight: var(--fw-bold); }
 /* 日の升：書いた日は太く（暦の数字と同じ言い方）。 */
-.mp-grid.is-day .mp-cell { font-size: var(--fs-lg); font-weight: 400; }
-.mp-grid.is-day .mp-cell:is(.is-log, .is-here) { font-weight: 700; }
+.mp-grid.is-day .mp-cell { font-size: var(--fs-lg); font-weight: var(--fw-regular); }
+.mp-grid.is-day .mp-cell:is(.is-log, .is-here) { font-weight: var(--fw-bold); }
 
-/* 見直しの小窓（一件ずつ。screen-todo.js の reviewSheet）。頭の一行からふくらむ白い小窓。灰色の面は使わない
-   （利用者の声「グレーは見づらい」）。上に日を決める三つを大きく、その下に白い束（右に押したらどうなるかの一言）。
-   絵は行き先ごとに色の札：今日は朝の黄、明日・明後日は空色、別の日は青、後日は紺、分けるは緑、やめるは淡く。 */
-.note-pop.is-review { width: min(380px, calc(100vw - 16px)); padding: var(--sp-4); background: var(--c-surface); }
-.review-one { display: flex; flex-direction: column; }
-.review-row { display: flex; flex-direction: column; gap: var(--sp-3); }
-.rv-head { display: flex; align-items: baseline; gap: var(--sp-2); }
-.rv-title { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; }
-.review-count { flex: none; margin: 0; font-size: var(--fs-xs); color: var(--c-text-3); font-variant-numeric: tabular-nums; }
-.rv-facts { margin: calc(-1 * var(--sp-2)) 0 0; font-size: var(--fs-sm); color: var(--c-text-3); font-variant-numeric: tabular-nums; }
+/* 見直しの小窓（一件ずつ。screen-todo.js の reviewSheet）。日を決める三枚は日めくり——日の数字をその日の刷り色の面に。
+   灰色の面は使わない（利用者の声「グレーは見づらい」）。下は罫の行：左に墨の絵、右に押したらどうなるかの一言。 */
+.note-pop.is-review { width: min(380px, calc(100vw - 16px)); padding: 0; }
+.rv-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-4) var(--sp-4) 0; }
+.rv-title { flex: 1; min-width: 0; font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: var(--lh-tight); overflow-wrap: anywhere; }
+.review-count { flex: none; font: 400 var(--fs-md) / 1 var(--font-num); color: var(--c-text-2); }
+.rv-facts { margin: 4px var(--sp-4) 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .rv-facts:empty { display: none; }
-.rv-ic {
-  --ic: var(--c-accent);
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-md);
-  background: color-mix(in srgb, var(--ic) 14%, transparent); color: var(--ic);
-}
-.rv-ic svg { width: var(--ico); height: var(--ico); }
-.rv-ic.is-two { display: flex; justify-content: center; gap: 0; width: auto; padding: 0 6px; }
-.rv-ic.is-two svg { width: 17px; height: 17px; }  /* 入れもの：32の升に二つ */
-.rv-ic.is-two svg + svg { margin-left: -3px; }
-.rv-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
-.rv-day {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  min-height: 96px; padding: var(--sp-3) 4px; border-radius: var(--r-lg);
-  background: var(--c-surface); border: 1.5px solid var(--c-border); color: var(--c-text);
-  transition: scale var(--m-press) var(--ease);
-}
+.rv-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: var(--sp-4); }
+.rv-day { display: grid; justify-items: start; padding: 10px 12px 12px; background: var(--c-primary-fill); color: var(--c-text-on); text-align: left; transition: scale var(--m-press) var(--ease); }
 .rv-day:active { scale: var(--press-wide); }
-.rv-day .rv-ic { --ic: var(--c-slot-l); }
-.rv-day.is-today .rv-ic { --ic: var(--c-slot-b); }
-.rv-day b { font-size: var(--fs-lg); font-weight: var(--fw-bold); }
-.rv-sub { font-size: var(--fs-xs); color: var(--c-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rv-list { display: flex; flex-direction: column; border-radius: var(--r-lg); border: 1.5px solid var(--c-border); overflow: hidden; }
-.rv-go {
-  display: flex; align-items: center; gap: var(--sp-3); width: 100%;
-  min-height: 54px; padding: 0 var(--sp-3); text-align: left; color: var(--c-text); background: var(--c-surface);
-}
-.rv-list > * + .rv-go { border-top: 1px solid var(--c-border); }
-.rv-go:active { background: var(--press-sink); }
-.rv-go.is-later .rv-ic { --ic: var(--c-m-sleep); }
-.rv-go.is-small .rv-ic { --ic: var(--c-m-steps); }
-.rv-go.is-stop .rv-ic { --ic: var(--c-text-2); }
-.rv-go-t { font-size: var(--fs-md); font-weight: var(--fw-bold); }
-.rv-go-n { margin-left: auto; font-size: var(--fs-sm); color: var(--c-text-2); white-space: nowrap; }
-.rv-go-chev { display: grid; flex: none; color: var(--c-text-3); transition: rotate var(--m-press) var(--ease); }
+.rv-day b { font-size: var(--fs-md); }
+.rv-n { margin: 6px 0; font: 700 calc(58px * var(--fs-k)) / .78 var(--font-num-xl); letter-spacing: -.03em; }
+.rv-sub { font-size: var(--fs-sm); white-space: nowrap; }
+.rv-go, .rv-pick { display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0 var(--sp-4); text-align: left; }
+.rv-go + .rv-go, .rv-pick + .rv-pick, .rv-more + .rv-go { background: linear-gradient(var(--c-border) 0 0) 56px 0 / 100% 1px no-repeat; }
+:is(.rv-go, .rv-pick):active { background-color: var(--press-sink); }
+.rv-ic { flex: none; width: 40px; }
+.rv-ic svg, .rv-pick svg { width: 24px; height: 24px; }
+.rv-pick { padding-left: 56px; }
+.rv-pick svg { flex: none; margin-right: var(--sp-3); }
+.rv-go-t, .rv-pick span { font-weight: var(--fw-bold); }
+.rv-go-n, .rv-pick small { margin-left: auto; font-size: var(--fs-sm); color: var(--c-text-2); white-space: nowrap; }
+.rv-go-chev { display: grid; flex: none; margin: 0 -4px 0 6px; color: var(--c-text-3); transition: rotate var(--m-press) var(--ease); }
 .rv-go-chev svg { width: var(--ico-sm); height: var(--ico-sm); }
 .rv-go[aria-expanded="true"] .rv-go-chev { rotate: 90deg; }
-.rv-more { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-3); }
 .rv-more[hidden] { display: none; }
-.rv-pick {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--sp-2);
-  border-radius: var(--r-md); border: 1.5px solid var(--c-border); color: var(--c-text);
-}
-.rv-pick svg { width: var(--ico); height: var(--ico); color: var(--c-m-steps); }
-.rv-pick span { font-size: var(--fs-md); font-weight: var(--fw-bold); }
-.rv-pick small { font-size: var(--fs-xs); color: var(--c-text-2); }
-.chip-row.wait-for { flex-wrap: wrap; }
+/* 何を待つか：敷いた板（お酒の板と同じ）。 */
+.chip-row.wait-for { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 calc(-1 * var(--gut)); }
+.wait-for .chip { min-height: 72px; font-size: var(--fs-row); }
 
 /* ---------- これからの二週間（R7・js/upcoming.js） ----------
    一日が一段：左の列に日の数字（その曜日の刷り色・太さは日の重さ）、中に時刻と用事、右に今日からの遠さ。どこを押してもその日へ。 */

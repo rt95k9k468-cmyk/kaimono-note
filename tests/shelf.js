@@ -190,11 +190,11 @@ const TODAY = "2026-10-06";
   c.check("状態名・抽象語を出さない（これから・待つへ・いつかへ）", !!sh && !/まだこれから|待つへ|いつかへ|これからへ/.test(sh.text), sh && sh.text);
   const notes = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-review .rv-sub, .note-pop.is-review .rv-go-n")]
     .map((b) => b.textContent.trim()));
-  c.check("押したらどうなるかを添える（9:00から・7日（水）・8日（木）・暦から選ぶ・見直す日を選ぶ・やめるはアーカイブへ）",
-    notes[0] === "9:00から" && notes[1] === "7日（水）" && notes[2] === "8日（木）" && notes[3] === "暦から選ぶ"
+  c.check("押したらどうなるかを添える（9:00から・水曜日・木曜日・暦から選ぶ・見直す日を選ぶ・やめるはアーカイブへ）",
+    notes[0] === "9:00から" && notes[1] === "水曜日" && notes[2] === "木曜日" && notes[3] === "暦から選ぶ"
     && notes[4] === "見直す日を選ぶ" && /アーカイブへ/.test(notes[6]), JSON.stringify(notes));
-  c.check("明後日の絵は明日の絵が二つ", await page.evaluate(() =>
-    document.querySelectorAll('.note-pop.is-review [data-k="d2"] .rv-ic svg').length === 2));
+  c.check("日を決める三枚は日めくり（日の数字と、その日の刷り色）", await page.evaluate(() =>
+    [...document.querySelectorAll(".note-pop.is-review .rv-day")].map((b) => b.querySelector(".rv-n").textContent + "/" + b.dataset.ink).join()) === "6/2,7/3,8/4");
   c.check("見直しの小窓に評価の言葉・!を出さない", !!sh && !/遅れ|期限切れ|先送り|放置|できなかった|!|！/.test(sh.text), sh && sh.text);
   /* 後日計画する：暦で次に見直す日を選ぶ。今日は字でも言う。今日より前（今日を含む）は選べない */
   await page.locator(".note-pop.is-review .rv-go", { hasText: "後日計画する" }).click();

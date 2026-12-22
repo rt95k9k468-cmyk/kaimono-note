@@ -379,9 +379,9 @@
 
   const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
   const weekdayJa = (key) => { const d = dayDate(key); return d ? WEEKDAYS[d.getDay()] : ""; };
-  /** その日の刷り色の番号（0＝日曜・祝日 〜 6＝土曜。base.css の data-accent="d◯" と data-ink）。 */
   /** 数と小さな単位（回す列など）。 */
   const figure = (n, u) => html`${n}<small>${u}</small>`;
+  /** その日の刷り色の番号（0＝日曜・祝日 〜 6＝土曜。base.css の data-accent="d◯" と data-ink）。 */
   const inkOf = (key) => { const d = dayDate(key); return !d || (KN.holiday && KN.holiday.of(key)) ? 0 : d.getDay(); };
   const dayOfWeek = (key) => { const d = dayDate(key); return d ? d.getDay() : null; };
 
