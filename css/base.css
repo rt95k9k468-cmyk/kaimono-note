@@ -682,21 +682,17 @@ a { color: var(--c-primary); }
   pointer-events: none;
 }
 .head.is-notes .head-name { opacity: 1; }
-/* 降りた面（段1）：‹ と面の名前。押せるのはこのときだけ。 */
-.head-name.is-sub { display: inline-flex; align-items: center; gap: var(--sp-1);
-  /* 日付の行（約200px）より広く、右のさがす・設定の手前まで（段1b。道すじ「Notes ›」のぶん）。 */
-  max-width: calc(min(100vw, var(--maxw)) - 128px);
-  left: calc(-1 * var(--sp-2)); }
+/* 降りた面：上の段に「‹ Notes」（押すとホーム）、下の段に面の名前を大きく。押せるのはこのときだけ。
+   幅は右のさがす・設定の手前まで。 */
+.head-name.is-face { max-width: calc(100% - 40px); font: var(--fw-bold) calc(28px * var(--fs-k)) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: 7px; }
+.head-name.is-sub { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .head.is-notes .head-name.is-sub { pointer-events: auto; }
-/* 降りた面の題は一段小さく、道すじとのあいだも詰める（「‹ Notes › すべてのノート」が 390px で「すべてのノ…」と切れていた。
-   2026年10月24日）。 */
-.head-name.is-sub { font: var(--fw-bold) calc(clamp(15px, 5vw, 20px) * var(--fs-k)) / 1.3 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: var(--sp-3); }
-.head-name.is-sub .head-name-t { gap: var(--sp-1); }
-.head-name-t { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; overflow: hidden; }
-.head-name-t > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-/* 道すじ「Notes ›」（段1b）。今の面の名前より小さく薄く。押すとホーム。 */
-.head-crumb { flex: none; font-size: .7em; font-weight: var(--fw-regular); opacity: .86; padding: var(--sp-1) 0; }
-.head-crumb-sep { flex: none; font-size: .7em; font-weight: var(--fw-regular); opacity: .7; }
+.head-name.is-sub .head-name-t { display: contents; }
+.head-name-t { display: inline-flex; min-width: 0; overflow: hidden; }
+.head-back { margin-left: -14px; }
+.head-name.is-sub .head-name-t > span:last-child { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+.head-crumb { justify-self: start; min-height: 44px; margin-left: -6px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: inherit; }
+.head-crumb-sep { display: none; }
 /* 薄れたものには Tab も読み上げも止まらない（visibility。B3）。 */
 .head.is-notes :is(.topbar-day, .js-go-today, .head-eye) { opacity: 0; pointer-events: none; visibility: hidden; }
 .head.is-notes .js-upcoming { display: none; }
@@ -1164,13 +1160,12 @@ a { color: var(--c-primary); }
 /* ---------------- 幅の広い画面（desk・docs/desk.md） ----------------
 
    840px から（Material の expanded。iPad の縦は電話と同じ、横とパソコンはこちら）。620px の列を
-   真ん中に置くのをやめ、下の帯は**左の縦の列**（同じカプセル・同じ席・同じ印）に、中身は残りの幅いっぱいに。
+   真ん中に置くのをやめ、下の帯は**左の縦の列**（同じ席・同じ印）に、中身は残りの幅いっぱいに。
    画面ごとの並べ方は screens.css の終わりの「幅の広い画面」。境目の数は JS（screen-notes.js の WIDE）にもある。
 
    帯は下に居ないので、画面が下に空けていたぶん（`--tabbar-space`）は 0。
-   **帯は窓の背いっぱいの平らな左の列**（段5。Notion・Things の形）：席は絵と名前を横に並べた行、いま居る席は滑る一枚
-   （tab-lens.js。縦に滑る）。ガラスのカプセル・縁の光・屈折・押した光・押してふくらむのは指の下で起きることなので出さない。
-   ノートの席では、席の行の下にノートの木（screens.css の「左の木」。`--side-nav-h` から下）。 */
+   **帯は窓の背いっぱいの平らな左の列**（段5）：席は絵と名前を横に並べた行、いま居る席は左の端の太い一本（tab-lens.js。縦に滑る）。
+   列の底は ＋ の一枚（列の幅いっぱい。電話の角と同じ形）。ノートの席では、席の行の下にノートの木（screens.css の「左の木」。`--side-nav-h` から下）。 */
 .rail-fold-btn, .rail-brand, .rail-find, .rail-mini, .rail-set { display: none; }   /* 左の列の道具と畳む口は広い幅だけ（下） */
 @media (min-width: 840px) {
   :root {
@@ -1196,7 +1191,7 @@ a { color: var(--c-primary); }
     background: var(--c-rail);
     border-right: 1px solid var(--c-border);
   }
-  .tab-lens::before { inset: 9px auto 9px 0; width: 4px; height: auto; }
+  .tab-lens::before { inset: 9px auto 9px calc(-1 * var(--side-pad)); width: 4px; height: auto; }
   .tab {
     flex: none; flex-direction: row; justify-content: flex-start; gap: var(--sp-3);
     height: var(--side-row);
@@ -1215,42 +1210,39 @@ a { color: var(--c-primary); }
   :is(.tab, .rail-find, .rail-set, .rail-mini button):focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
   /* 列の頭：印と名前・さがす（⌘K）。下：小さな暦と settings（docs/redesign.md 5節）。 */
   .rail-brand, .rail-find, .rail-set { display: flex; align-items: center; flex: none; }
-  .rail-brand { gap: 10px; height: 34px; padding: 0 var(--sp-2); font: var(--fw-bold) 17px var(--font-display); letter-spacing: .06em; }
+  .rail-brand { gap: 10px; height: 34px; padding: 0 var(--sp-2); font: var(--fw-bold) 17px var(--font); }
   .rail-brand img { border-radius: var(--r-sm); }
   .rail-find {
     gap: var(--sp-2); height: 38px; margin: var(--sp-2) 0 6px; padding: 0 var(--sp-3);
-    border-radius: var(--r-sm); background: var(--c-surface); border: 1px solid var(--c-border);
-    color: var(--c-text-3); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
+    border-radius: var(--r-sm); background: color-mix(in srgb, var(--c-text) 6%, transparent);
+    color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
   }
   .rail-find svg { width: 17px; height: 17px; }  /* 入れもの：左の列のさがす */
-  .rail-find kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--c-border-2); border-radius: 5px; font: var(--fw-regular) 11px var(--font); }
+  .rail-find kbd { margin-left: auto; font: var(--fw-regular) 11px var(--font); }
   .rail-set {
     gap: var(--sp-3); height: var(--side-row); margin-right: calc(var(--side-row) + var(--sp-1)); padding: 0 var(--sp-3);
     border-radius: var(--r-sm); color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
   }
   .rail-set svg { width: var(--ico); height: var(--ico); }  /* 入れもの：左の列の settings */
-  :root[data-screen="settings"] .rail-set { background: var(--c-surface); box-shadow: var(--shadow-1); color: var(--c-text); }
-  .rail-mini {
-    display: block; flex: none; margin-top: auto; padding: var(--sp-3) 10px 10px; pointer-events: auto;
-    background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
-  }
+  :root[data-screen="settings"] .rail-set { color: var(--c-text); font-weight: var(--fw-bold); }
+  .rail-mini { display: block; flex: none; margin-top: auto; padding: var(--sp-3) 0; pointer-events: auto; }
   .rail-mini + .rail-set { margin-top: var(--sp-1); }
-  /* 棚（構6）：daily の席だけ・背の足りる窓だけ（低い窓は席と暦を優先）。背表紙は頁の棚の小さい形。 */
-  .rail-shelf .arc-shelf { min-height: 0; margin-top: var(--sp-5); padding: 0; gap: 4px; }  /* しおり（::before の -8px）が暦の最後の段に触れない */
-  .rail-shelf .arc-spine, .rail-shelf .arc-spine:hover { width: 28px; height: 60px; background: var(--spine); color: #fff; }
-  .rail-shelf .arc-spine b { font-size: var(--fs-sm); }
+  /* 棚（構6）：daily の席だけ・背の足りる窓だけ（低い窓は席と暦を優先）。 */
+  .rail-shelf .arc-shelf { gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-3) 0; }
+  .rail-shelf .arc-spine b { font-size: 21px; }
   :root:not([data-screen="todo"]) .rail-shelf { display: none; }
   @media (max-height: 859.98px) { .rail-shelf { display: none; } }
-  .rail-mini-h { display: flex; align-items: center; padding: 0 var(--sp-1) 6px; font: var(--fw-bold) var(--fs-md) var(--font-display); }
+  .rail-mini-h { display: flex; align-items: center; padding: 0 0 6px var(--sp-3); font: var(--fw-bold) var(--fs-md) var(--font); }
   .rail-mini-h b { margin-right: auto; }
-  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); color: var(--c-text-3); cursor: pointer; }
+  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--c-text-2); cursor: pointer; }
   .rail-mini-h svg { width: var(--ico-sm); height: var(--ico-sm); }  /* 入れもの：小さな暦の ‹ › */
   .rail-mini-g { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
   .rail-mini-g i { font: var(--fw-regular) 11px/22px var(--font); color: var(--c-text-3); }
-  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-full); font: var(--fw-regular) 12px/28px var(--font-num); text-align: center; cursor: pointer; }
+  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: 600 14px/28px var(--font-num); text-align: center; cursor: pointer; }
   .rail-mini-g .is-out { color: var(--c-border-2); }
-  .rail-mini-g .is-here { box-shadow: inset 0 0 0 2px var(--c-primary); }
-  .rail-mini-g .is-today { background: var(--c-primary); color: var(--c-text-on); font-weight: var(--fw-bold); box-shadow: none; }
+  /* 見ている日は塗り、今日は下線（上の帯の暦と同じ）。 */
+  .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); border-radius: 0; }
+  .rail-mini-g .is-here { background: var(--c-primary-fill); color: var(--c-text-on); border-radius: var(--r-sm); }
   /* ノートの席は木が列を使う。畳んだ列・背の低い窓にも暦は出さない。 */
   :root:is([data-screen="notes"], .rail-fold) .rail-mini { display: none; }
   @media (max-height: 719.98px) { .rail-mini { display: none; } .rail-set { margin-top: auto; } }
@@ -1259,26 +1251,17 @@ a { color: var(--c-primary); }
   :root:not(.rail-fold) .topbar .js-search-btn { display: none; }
   /* 送り棒は細く地の色に（Windows の太い灰の棒が紙と列のあいだに立っていた。Mac の重ねる棒には効かない）。 */
   * { scrollbar-width: thin; scrollbar-color: var(--c-border-2) transparent; }
-  /* ＋は左の列の底（帯と同じ段＝電話の考えのまま。右下の角では右の段の行の端・丸にかぶった——W5）。
-     列はそのぶん底を空け、畳む口・ノートの木も上へ。候補は右へ開く（下の電話の横と同じ）。 */
-  .has-fab { --rail-fab: calc(var(--fab-size) + var(--sp-3)); }
-  /* ノートの席の＋は左の列の「新しいノート」と近道 N（意5。畳んだ列は丸のまま）。開くと絵だけ傾く。 */
-  :root[data-screen="notes"]:not(.rail-fold).has-fab { --rail-fab: calc(44px + var(--sp-3)); }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab {
-    display: flex; gap: var(--sp-2); justify-content: center; width: calc(var(--rail-w) - 1px - var(--side-pad) * 2); height: 44px;
-    border-radius: var(--r-md); font: var(--fw-bold) var(--fs-md) var(--font);
-  }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab.is-open { transform: none; animation: none; }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab svg { width: 20px; height: 20px; transition: rotate var(--m-press) var(--ease); }  /* 入れもの：左の列の新しいノート */
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab.is-open svg { rotate: 45deg; }
+  /* ＋は左の列の底いっぱいの一枚。列はそのぶん底を空け、畳む口・ノートの木も上へ。候補は同じ左の端で上へ開く。 */
+  .has-fab { --rail-fab: calc(var(--fab-size) - var(--side-pad) + var(--sp-2)); }
+  .has-fab .dock, .rail-fold.has-fab .dock { left: 0; right: auto; bottom: 0; width: calc(var(--rail-w) - 1px); height: var(--fab-size); }
+  /* ノートの席の＋は「新しいノート」と近道 N（意5。畳んだ列は絵だけ）。 */
+  :root[data-screen="notes"]:not(.rail-fold) .add-fab { display: flex; align-items: center; gap: var(--sp-2); justify-content: center; font: var(--fw-bold) var(--fs-md) var(--font); }
+  :root[data-screen="notes"]:not(.rail-fold) .add-fab svg { width: 22px; height: 22px; }  /* 入れもの：左の列の新しいノート */
   :root[data-screen="notes"]:not(.rail-fold) .add-fab :is(.fab-name, .fab-key) { display: inline; }
-  .add-fab .fab-key { padding: 0 5px; border: 1px solid color-mix(in srgb, var(--c-text-on) 50%, transparent); border-radius: 5px; font: var(--fw-regular) 11px var(--font); }
+  .add-fab .fab-key { font: var(--fw-regular) 11px var(--font); opacity: .8; }
   .has-fab .tabbar { padding-bottom: calc(var(--side-pad) + var(--rail-fab)); }
-  .has-fab .dock { left: var(--side-pad); right: auto; bottom: var(--side-pad); }
-  .rail-fold.has-fab .dock { left: calc((var(--rail-w) - 1px - var(--fab-size)) / 2); }
-  .has-fab .quick-add { justify-content: flex-start; }
+  .fab-menu { right: auto; left: 0; min-width: 100%; clip-path: inset(100% 0 0); }
   .has-fab .fab-menu { align-items: flex-start; }
-  .head-name.is-sub { max-width: calc(100vw - var(--rail-w) - 128px); }
   /* 画面は帯と同じ向きへ流れる（docs/screens-nav.md）——帯が縦なので縦に。一面ぶん滑らせると大きな画面では
      重いので、少しだけずらして入れ替える（Material の shared axis）。出ていく面は先に薄れる。 */
   .screen.is-active.is-in-r { animation-name: desk-in-dn; }

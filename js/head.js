@@ -693,6 +693,7 @@
     if (!els.name) return;
     els.name.innerHTML = "";
     els.name.classList.toggle("is-sub", !!back);
+    els.name.classList.toggle("is-face", !!inner);   // 面の名前（日本語）はゴシックで。「Notes」だけが特大の欧文
     if (back) {
       const b = node(html`<button class="icon-btn head-back js-notes-back" aria-label="戻る">${icon("chevron-left")}</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); back(); });

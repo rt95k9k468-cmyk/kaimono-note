@@ -274,15 +274,7 @@
 
   const hm = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-  /** カードの日付＝作った日（年月日と時刻）。日だけ選んだノート（`noTime`）は時刻を出しません。 */
-  function whenOf(n) {
-    const d = new Date(n.createdAt);
-    if (isNaN(d.getTime())) return "";
-    const ymd = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
-    return n.noTime ? ymd : `${ymd} ${hm(d)}`;
-  }
-
-  /** 一覧の短い日付（意4a。作った日のまま）：今日は時刻、昨日、今年は月日、前の年は年から。noTime なら時刻なし。 */
+  /** 一覧の短い日付（意4a。作った日のまま）：今日は時刻、昨日、今年は「12/24」、前の年は年から。左の列に収まる形で。noTime なら時刻なし。 */
   function shortOf(n) {
     const d = new Date(n.createdAt);
     if (isNaN(d.getTime())) return "";
@@ -291,8 +283,8 @@
     const y = new Date();
     y.setDate(y.getDate() - 1);
     if (k === U.dayKey(y)) return "昨日";
-    const md = `${d.getMonth() + 1}月${d.getDate()}日`;
-    return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}年${md}`;
+    const md = `${d.getMonth() + 1}/${d.getDate()}`;
+    return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()} ${md}`;
   }
 
   /** 書く紙と前の版の日時（年月日・曜日・時刻）。noTime なら時刻なし。 */
@@ -349,6 +341,7 @@
   /** 面 p の中身を box へ。探しているあいだは、どの面からでも今の一覧（平らに全部）。 */
   function fill(box, t, p, keepX) {
     box.classList.remove("nt-home-two");
+    box.classList.toggle("is-home", !query && !["list", "ask", "sage", "nb"].includes(p.k));
     if (query || p.k === "list") listBody(box, t, keepX);
     else if (p.k === "ask") askBody(box);
     else if (p.k === "sage") sageBody(box);
@@ -427,14 +420,14 @@
   /** 本棚：ノートブックを背表紙で（archive の年の棚と同じ部品。意4b）。6つの棚が先、冊の無いノートがあれば終わりに無地の一冊。押すと、頭のある冊は
       頭の紙、無ければその冊の面（中は木）。 */
   function shelfBooks(t) {
-    const box = node(html`<div class="nt-bks arc-shelf m-in" role="group" aria-label="本棚"></div>`);
+    const box = node(html`<div class="nt-bks m-in" role="group" aria-label="本棚"></div>`);
     const all = N().notebooks();
     const order = all.filter((nb) => SHELF[nb]).concat(all.filter((nb) => !SHELF[nb]));
     if (t.tops("").length) order.push("");
     order.forEach((nb) => {
       const h = nb ? t.head(nb) : null;
       const b = node(html`
-        <button type="button" class="nt-bk arc-spine" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "なし"}</b></button>`);
+        <button type="button" class="nt-bk" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "なし"}</b></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         if (h) openNote(h.id, b, { back: ".nt-bks .nt-bk" });
@@ -460,8 +453,7 @@
     };
     if (nb) bookRows(tree, t, o);
     else treeRows(tree, t.tops(""), 0, { ...o, kids: (n) => t.branch(n.id) });
-    /* 頭に冊の色の帯（意4a）。 */
-    box.append(node(html`<div class="nt-band note-mk" ${cover(nb)} aria-hidden="true"></div>`), tree);
+    box.append(tree);
     carry(tree, { scope: "books", one: !!nb, open: treeOpen, scroller: () => KN.app.scrollerOf(root),
       root: () => root && root.querySelector(TREE_ROW.replace(" .nt-row", "")) });
   }
@@ -833,7 +825,7 @@
           <button class="note-open js-open">
             <span class="note-t">${r.text}</span>
             <span class="note-foot">
-              <span class="note-d">${whenOf(r.n)}</span>
+              <span class="note-d">${shortOf(r.n)}</span>
               ${r.go ? "" : html`<span class="note-nb">${icon("notes")}<span>${headOf(r.n) || "ノート"}</span></span>`}
             </span>
           </button>
@@ -849,7 +841,7 @@
     const yetCard = (a) => {
       const el = node(html`
         <div class="note-row is-card is-ask is-yet" data-ask="${askKey(a.q)}" data-flip="${askKey(a.q)}">
-          <button class="note-open js-answer"><span class="note-t">${a.q}</span>${a.from ? html`<span class="note-foot"><span class="note-d">${a.from}</span></span>` : ""}</button>
+          <button class="note-open js-answer"><span class="note-t">${a.q}</span>${a.from ? html`<span class="note-foot"><span class="note-nb">${a.from}</span></span>` : ""}</button>
           <button type="button" class="note-side js-ask-no" aria-label="考えない">${icon("close")}</button>
         </div>
       `);
@@ -981,7 +973,7 @@
     const card = (n) => {
       const el = node(html`
         <div class="note-row is-card is-ask is-sage">
-          <button class="note-open js-open"><span class="note-t">${headOf(n) || "ノート"}</span><span class="note-foot"><span class="note-d">${whenOf(n)}</span></span></button>
+          <button class="note-open js-open"><span class="note-t">${headOf(n) || "ノート"}</span><span class="note-foot"><span class="note-d">${shortOf(n)}</span></span></button>
         </div>`);
       el.querySelector(".js-open").addEventListener("click", () => { KN.motion.fire("select"); openNote(n.id, el); });
       return el;
