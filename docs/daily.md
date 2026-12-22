@@ -222,8 +222,8 @@ daily の画面ではなく**設定（daily の歯車）→ 書き出し → 年
 - 選べる年は記録のある年だけ（新しい順）。今年に記録があれば今年、無ければいちばん新しい年。
 - **印刷**は別の窓を開かない（ホーム画面のアプリでは Safari へ飛ぶ）。本の一枚
   （`#yearbook-print`）を body の直下に置き、`html.is-printing-book` のあいだの
-  `@media print` でほかを隠す（components.css の「年の本」）。紙は白地に黒い字。日記の章は
-  新しい紙から。`afterprint` で片づける。iPhone では印刷の画面から「PDF に保存」。
+  `@media print` でほかを隠す（components.css の「年の本」）。紙は白地に墨。表紙は大きな年と一年の暦（書いた日の数字だけ太い刷り色。数は言わない）、
+  日記は新しい紙から、月の大きな数字・左の列に日と時刻・右に本文。`afterprint` で片づける。iPhone では印刷の画面から「PDF に保存」。
 - **Markdown** は `kurashi-YYYY.md`。指で触る端末は共有シート、ほかはダウンロード。
 - 本文が入るので、月ぶんと同じ門（`monthExportBlocked`）：読み込み中・読めない日は断る。
 - 試験は `tests/yearbook.js`。

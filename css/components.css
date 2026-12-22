@@ -1612,9 +1612,9 @@ button.hero-node:active { scale: var(--press-dot); }
 .sheet-hero .dest-chip { min-height: 32px; padding: 0; background: none; }
 
 /* ---------------- 年の本（R10、js/yearbook.js） ----------------
-   印刷のあいだだけ、body の直下の本の一枚を出し、ほかを隠します。
-   画面には出ません。紙は白地に黒い字（暗い見た目のままでも紙は白いので、
-   ここだけは色の名前ではなく紙の色を書きます）。 */
+   印刷のあいだだけ、body の直下の本の一枚を出し、ほかを隠します。画面には出ません。暗い見た目のままでも紙は白いので、
+   ここだけは色の名前ではなく紙の色を書きます（日の数字は明るい面の刷り色 --a-g・--a-p）。長い本文が頁をまたぐので、
+   格子でなく余白と absolute で組む（WebKit は格子の途中で頁を割れない）。地の色は刷られないので罫は border。 */
 #yearbook-print { display: none; }
 @media print {
   html.is-printing-book, html.is-printing-book body {
@@ -1623,24 +1623,39 @@ button.hero-node:active { scale: var(--press-dot); }
     overflow: visible !important;
   }
   html.is-printing-book body > *:not(#yearbook-print) { display: none !important; }
-  html.is-printing-book #yearbook-print {
-    display: block;
-    color: #000;
-    font-size: 11pt;
-    line-height: 1.8;
-    font-weight: var(--fw-regular);
-  }
-  #yearbook-print h1 { font-size: 20pt; font-weight: var(--fw-bold); margin: 0 0 4pt; }
-  #yearbook-print h2 { font-size: 14pt; font-weight: var(--fw-bold); margin: 20pt 0 6pt; break-after: avoid; }
-  #yearbook-print h2.yb-diary { break-before: page; }
-  #yearbook-print h3 { font-size: 11pt; font-weight: var(--fw-bold); margin: 12pt 0 2pt; break-after: avoid; }
-  #yearbook-print ul { margin: 0; padding-left: 1.2em; }
-  #yearbook-print li { break-inside: avoid; }
-  #yearbook-print .yb-made { color: #555; margin: 0; }
-  #yearbook-print .yb-day { display: inline-block; min-width: 5.5em; }
-  #yearbook-print .yb-text { white-space: pre-wrap; text-align: justify; }
-  #yearbook-print li .yb-text { color: #333; }
+  html.is-printing-book #yearbook-print { display: block; color: #15171a; font: var(--fw-regular) 10.5pt/1.8 var(--font); }
+  #yearbook-print :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
+  #yearbook-print :is(h2, h3) { break-after: avoid; }
+  #yearbook-print time { font-family: var(--font-num); }
+  .yb-cover { position: relative; break-after: page; }
+  .yb-cover h1 { font-size: 13pt; }
+  .yb-made { position: absolute; top: 0; right: 0; font-size: 9pt; line-height: 23pt; color: #5b6068; }
+  .yb-y { display: block; width: 100%; margin: 14mm 0 12mm; }
+  .yb-y text { font: 800 100px var(--font-num-xl); fill: #15171a; }
+  .yb-year { width: 100%; table-layout: fixed; border-collapse: collapse; border-top: 1pt solid #15171a; font: 400 8pt/1 var(--font-num); color: #9298a0; }
+  .yb-year :is(th, td) { padding: 2.7mm 0; border-bottom: .4pt solid #d9dce0; text-align: left; vertical-align: baseline; }
+  .yb-year th { width: 6.5%; font-size: 12pt; color: #15171a; }
+  .yb-year b { font: 800 9pt/1 var(--font-num); }
+  #yearbook-print [data-ink] b { color: var(--a-g, var(--a-p)); }
+  #yearbook-print h2 { margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: 1pt solid #15171a; font-size: 15pt; }
+  #yearbook-print ul { columns: 2; column-gap: 10mm; margin-bottom: 12mm; list-style: none; }
+  #yearbook-print li { position: relative; padding: 1.2mm 0 1.2mm 17mm; break-inside: avoid; }
+  #yearbook-print li time { position: absolute; left: 0; font-weight: var(--fw-bold); }
+  #yearbook-print li small { font: 8pt var(--font); }
+  #yearbook-print .yb-month { margin-top: 13mm; font-size: 14pt; line-height: 1; }
+  #yearbook-print .yb-month.is-first { margin-top: 0; break-before: page; }
+  .yb-month b { margin-right: 1.5mm; font: 800 58pt/.8 var(--font-num-xl); }
+  .yb-entry { position: relative; padding-left: 17mm; }
+  .yb-entry h3 { position: absolute; left: 0; top: 3.1mm; font-size: 8pt; line-height: 1; white-space: nowrap; color: #5b6068; }
+  .yb-entry h3 b { margin-right: .8mm; font: 700 22pt/1 var(--font-num); }
+  .yb-entry > div { padding: 3mm 0; border-top: .4pt solid #d9dce0; }
+  .yb-month + .yb-entry > div { border-top: 0; padding-top: 0; }
+  .yb-month + .yb-entry h3 { top: .1mm; }
+  .yb-text { position: relative; padding-left: 13mm !important; white-space: pre-wrap; text-wrap: pretty; orphans: 2; widows: 2; }
+  .yb-text + .yb-text { margin-top: 1.6mm !important; }
+  .yb-text time { position: absolute; left: 0; color: #5b6068; }
 }
+@page { margin: 16mm 14mm 17mm; @bottom-right { content: counter(page); font: 9pt sans-serif; color: #5b6068; } }
 
 /* ---------------- ノートの印刷（js/settings-notes.js の printNotes） ----------------
    年の本と同じ手。本文の整え（.nv-*）は screens.css のものを使い、色の名前だけ紙の色に
@@ -1666,8 +1681,8 @@ button.hero-node:active { scale: var(--press-dot); }
     line-height: 1.7;
     font-weight: var(--fw-regular);
   }
-  #notes-print .np-note + .np-note { border-top: 1px solid #bbb; margin-top: 18pt; padding-top: 14pt; }
-  #notes-print h2 { font-size: 15pt; font-weight: var(--fw-bold); margin: 0 0 2pt; break-after: avoid; }
+  #notes-print .np-note + .np-note { border-top: 1pt solid #15171a; margin-top: 24pt; padding-top: 14pt; }
+  #notes-print h2 { font-size: 20pt; line-height: 1.35; font-weight: var(--fw-bold); margin: 0 0 4pt; break-after: avoid; }
   #notes-print .np-meta { color: #555; font-size: 9pt; margin: 0 0 8pt; break-after: avoid; }
   #notes-print .np-body > * { break-inside: avoid; }
   #notes-print .nv-img { aspect-ratio: auto; display: block; background: none; margin: 6pt 0; }
