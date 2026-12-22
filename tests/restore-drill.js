@@ -563,7 +563,7 @@ async function restoreFromDropbox(page, rowText) {
   await F.browser.close();
 
   /* ================= 8. 三つ目の置き場（保4。shots/ho4-plan-2026-12-19.md） ================= */
-  const G = await open({ before: (c) => c.route(/dropbox(api)?\.com/, (r) => r.abort()) });
+  const G = await open({ disk: true, before: (c) => c.route(/dropbox(api)?\.com/, (r) => r.abort()) });
   const gp = G.page;
   const settleG = () => settle(gp).then(() => gp.evaluate(() => KN.spare && KN.spare.ready()));
   await settleG();

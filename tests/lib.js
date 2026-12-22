@@ -4,7 +4,9 @@
    - 文脈は serviceWorkers: "block" で作る——初めて開くと Service Worker が
      入れ替わって一度読み直し、試験の途中で画面が組み直されるので。
    - 立ち上げを待ってから 300ms 置く（CLAUDE.md の「テストの回し方」）。 */
+const fs = require("fs");
 const http = require("http");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 const zlib = require("zlib");
@@ -83,7 +85,7 @@ const abortNoise = (e) => /ResizeObserver loop/i.test(String(e)) ||
     unfold：畳んだ面（js/util.js の FOLDED）のうち、開いて確かめるものの名前。読み直しても開いたまま。
     stamps：時計を止めても、事象の時刻（e.timeStamp）は本物のまま（CDP の timestamp が届く）。playwright の時計は
     e.timeStamp を「頁が初めて読んだ時刻」にすり替えるので、重い機械では指の速さが読み違えられる（tests/README.md）。 */
-async function open({ viewport = { width: 390, height: 844 }, before, touch = false, timezoneId, nudge = false, moment = false, bookFirst = false, weekFirst = false, live = false, unfold = [], scrollbars = false, stamps = false } = {}) {
+async function open({ viewport = { width: 390, height: 844 }, before, touch = false, timezoneId, nudge = false, moment = false, bookFirst = false, weekFirst = false, live = false, unfold = [], scrollbars = false, stamps = false, disk = false } = {}) {
   await ensureServer();
   /* playwright はここで読む——ブラウザの要らない台本（registry）が、playwright の
      無いところでも走れるように。 */
@@ -93,16 +95,19 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   /* 外へは出られない（試験は外に触れない）：外の宛先は空き口を代理にして、つながらずに落ちる。台本の route は先に当たる。
      route は頁が去る瞬間に始まった要求を素通しする（lost-record の鍵の取り直し）——それもここで止まる。WebKit は手元で確かめられないので Chromium だけ。
      KN_NET_GUARD：数えるときは、宛先を書き留めて断る代理をここに渡す。 */
-  const browser = await require("playwright")[webkit ? "webkit" : "chromium"]
-    .launch(webkit ? {} : { proxy: { server: process.env.KN_NET_GUARD || "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
-      ...(scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}) });
+  const engine = require("playwright")[webkit ? "webkit" : "chromium"];
+  const launch = webkit ? {} : { proxy: { server: process.env.KN_NET_GUARD || "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
+    ...(scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}) };
   /* KN_TZ=Asia/Tokyo：頁の時間帯（台本が timezoneId を渡していれば、そちらが勝つ）。機械と門は UTC なので、
      日本の朝（0〜9時。UTC ではまだ前の日）にだけ出る取り違えは、ふだんの回し方では見えない。
      台本の側の日付も揃えるなら、node にも同じ TZ を渡す（`TZ=Asia/Tokyo KN_TZ=Asia/Tokyo KN_CLOCK=07:30`）。 */
   const tz = timezoneId || process.env.KN_TZ;
-  const ctx = await browser.newContext({ serviceWorkers: "block", viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}),
-    ...(tz ? { timezoneId: tz } : {}) });
-  const page = await ctx.newPage();
+  const cx = { serviceWorkers: "block", viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}), ...(tz ? { timezoneId: tz } : {}) };
+  /* disk：端末と同じく、置き場をディスクに持つ文脈で開く（既定の使い捨ては、置き場をメモリに持つ）。 */
+  const dir = disk ? fs.mkdtempSync(path.join(os.tmpdir(), "kn-")) : null;
+  const ctx = dir ? await engine.launchPersistentContext(dir, { ...launch, ...cx }) : await (await engine.launch(launch)).newContext(cx);
+  const browser = dir ? { close: async () => { await ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); } } : ctx.browser();
+  const page = (dir && ctx.pages()[0]) || await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => { if (!abortNoise(e)) errors.push(String(e)); });
   /* CSP（R29）が何かを止めたら、それもエラーとして数える——iPhone で黙って
@@ -163,7 +168,6 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
     見るのは open() の開いた頁だけ（台本があとで開く頁は数えない）。 */
 let coverN = 0;
 async function coverCSS(browser, page, dir) {
-  const fs = require("fs");
   await page.coverage.startCSSCoverage({ resetOnNavigation: false });
   const close = browser.close.bind(browser);
   browser.close = async (...a) => {
