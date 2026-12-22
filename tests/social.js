@@ -3006,6 +3006,12 @@ part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {
     for (const f of ["people", "log", "ideas", "kids", "expense", "know", "home"]) {
       const t0 = performance.now(); KN.screens.social.toFace(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[f] = performance.now() - t0;
     }
+    /* さがすは一字ごとに引くので、打つたびの重さを（多く当たる・一件・当たらない・続柄）。 */
+    const box = document.querySelector("#screen-social .js-search");
+    for (const w of ["速さ", "品777", "どこにもない", "お母さん"]) {
+      const t2 = performance.now(); box.value = w; box.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[`さがす ${w}`] = performance.now() - t2;
+    }
+    box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true }));
     const t1 = performance.now(); KN.socialIo.icsText(KN.screens.social.ruleCtx(), today); out.ics = performance.now() - t1;
     for (const k in out) out[k] = Math.round(out[k]);
     return out;
