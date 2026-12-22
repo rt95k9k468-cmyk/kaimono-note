@@ -198,7 +198,7 @@
     };
   }
   function socialSettingsBase() {
-    return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
+    return { region: null, todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
       privacyDefault: 2, seasonalTips: true, dailyOverlay: true, swipeAct: true, weddingDate: null, annivs: [], lastReview: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
   }
   function emptySocial() {

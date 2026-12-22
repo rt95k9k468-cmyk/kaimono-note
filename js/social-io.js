@@ -24,14 +24,15 @@
     const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//kurashi-note//ja", "CALSCALE:GREGORIAN"];
     /* 時刻のある予定は時刻つき（時間帯は書かない＝見る端末の時刻のまま）、日をまたぐものは終わりの次の日まで（ICS の決まり）。 */
     const ymd = (d) => d.replace(/-/g, ""), ev = (uid, day, title, rr, memo, { time, end } = {}) => out.push("BEGIN:VEVENT", `UID:${E(uid)}@kurashi`, `DTSTAMP:${stamp}`,
-      ...(/^\d\d:\d\d$/.test(time || "") ? [`DTSTART:${ymd(day)}T${time.replace(":", "")}00`, "DURATION:PT1H"] : [`DTSTART;VALUE=DATE:${ymd(day)}`, ...(end > day ? [`DTEND;VALUE=DATE:${ymd(KN.util.shiftDay(end, 1))}`] : [])]), ...(rr ? ["RRULE:FREQ=YEARLY"] : []), `SUMMARY:${E(title)}`,
+      ...(/^\d\d:\d\d$/.test(time || "") ? [`DTSTART:${ymd(day)}T${time.replace(":", "")}00`, "DURATION:PT1H"] : [`DTSTART;VALUE=DATE:${ymd(day)}`, ...(end > day ? [`DTEND;VALUE=DATE:${ymd(KN.util.shiftDay(end, 1))}`] : [])]), ...(rr ? [`RRULE:FREQ=YEARLY${rr === "feb" ? ";BYMONTH=2;BYMONTHDAY=-1" : ""}`] : []), `SUMMARY:${E(title)}`,
       ...(memo ? [`DESCRIPTION:${E(memo)}`] : []), "END:VEVENT");
     for (const s of KN.socialRules.suggestionsOf(ctx, today, { all: true })) {
       if (s.dueDate) ev(`s-${s.key}`, s.dueDate, s.title, false, s.startDate && s.startDate < s.dueDate ? `準備は ${s.startDate} から` : "");
     }
     for (const p of live("people")) {
       const md = p.deathDate ? null : mdOf(p);
-      if (md) ev(`b-${p.id}`, `${(p.birthDate || today).slice(0, 4)}-${md}`, `${p.displayName}の誕生日`, true);
+      /* 2/29 生まれは「2月の末日」で毎年に（平年は 2/28）。 */
+      if (md) ev(`b-${p.id}`, KN.social.onYear(md, +(p.birthDate || today).slice(0, 4)), `${p.displayName}の誕生日`, md === "02-29" ? "feb" : true);
     }
     /* 自分で入れた予定（会う・帰省・記念日）も。渡す物は暦に出さない。 */
     for (const x of KN.socialLog.future(today)) if (x.date && ["meet", "trip", "anniv"].includes(x.kind)) ev(`o-${x.id}`, x.kind === "trip" ? x.rec.start : x.date, KN.socialLog.say(x, KN.socialLog.kit(), true).title, x.kind === "anniv", x.rec.place, { time: x.rec.time, end: x.rec.end });

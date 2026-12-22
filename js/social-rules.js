@@ -29,12 +29,8 @@
     const d = new Date(iso || "");
     return isNaN(d) ? "" : KN.util.dayKey(d);
   };
-  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  /** その年のその月日（2/29 は平年なら 2/28。祝う日は前へ寄せる）。 */
-  function onYear(md, y) {
-    const [m, d] = md.split("-").map(Number);
-    return m === 2 && d === 29 && !isLeap(y) ? keyOf(y, 2, 28) : keyOf(y, m, d);
-  }
+  /** その年のその月日（2/29 は平年なら 2/28）。 */
+  const onYear = (md, y) => V().onYear(md, y);
   /** 月を足す（月末は詰める：1/31 の1か月後は 2/28）。 */
   function addMonths(key, n) {
     const p = parts(key);
@@ -129,7 +125,7 @@
     const gifts = live(c.gifts);
     return {
       all, P, G, H, settings,
-      region: settings.region || "九州",
+      region: settings.region || "",
       /* byOcc：行事ごとの贈答（gifts の順のまま）。前回・済の引きは札×相手ごとに通るので、全部をなめ直さない（人400・贈答1500で daily の組み直し 140ms）。 */
       gifts, byOcc: groupBy(gifts, (g) => g.occasion), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
       sugg: Array.isArray(c.suggestions) ? c.suggestions.filter(Boolean) : [],
@@ -299,11 +295,17 @@
     return !!g && (Array.isArray(h.greetings) ? h.greetings : []).some((x) => x && x[g.key] && (x.year === g.y || (g.key === "kanchuSent" && x.year === +date.slice(0, 4))));
   }
 
-  /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */
+  /** 親等（続柄の道から。親子は1・きょうだいは2・配偶者は0、親の配偶者は親と読む）。線が無い人と、身内でない人
+      （子の配偶者の親・配偶者のきょうだいの配偶者＝配偶者を途中か両端に挟む道）は Infinity。 */
+  const STEP = { parent: 1, child: 1, sibling: 2, spouse: 0 };
+  function degreeOf(key) {
+    const s = String(key || "").replace(/parent\.spouse/g, "parent").split(".");
+    if (!s[0] || s.slice(1, -1).includes("spouse") || (s.length > 2 && s[0] === "spouse" && s[s.length - 1] === "spouse")) return Infinity;
+    return s.reduce((n, k) => n + STEP[k], 0);
+  }
+  /** わが家が喪中の年か（自分か配偶者の二親等までの身内がその年に亡くなった。おじ・おば・甥・姪は入れない）。 */
   function selfMourning(X, y) {
-    const self = X.G.self;
-    return !!self && X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y
-      && (() => { const k = V().relKey(X.all, self.id, q.id, X.G); return k && k.split(".").length <= 2; })());
+    return X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y && degreeOf(relFromSelf(X, q)) <= 2);
   }
   /** 自分の住む家（年賀状・お歳暮の相手にしない）。 */
   const ownHouse = (X, h) => !!(X.G.self && X.G.self.householdId && X.G.self.householdId === h.id);
@@ -350,8 +352,7 @@
         if (tr.regionTable) {
           const table = SEED()[tr.regionTable] || {};
           where = (t.house && t.house.region) || X.region;
-          const row = table[where] || table[X.region];
-          if (!row) return null;
+          const row = table[where] || table[X.region] || table[""];
           s = row.start; e = row.end;
         }
         const ds = dayIn(s, y), de0 = dayIn(e, y);
@@ -821,8 +822,8 @@
       case "annual": return `${tr.month}/${tr.day}`;
       case "annualRange": {
         if (!tr.regionTable) return rangeText(tr.start, tr.end);
-        const row = (SEED()[tr.regionTable] || {})[region];
-        return row ? rangeText(row.start, row.end) : "";
+        const table = SEED()[tr.regionTable] || {}, row = table[region] || table[""];
+        return rangeText(row.start, row.end);
       }
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";

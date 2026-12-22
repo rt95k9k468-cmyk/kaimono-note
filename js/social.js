@@ -19,7 +19,9 @@
     const t = new Date(Date.UTC(p.y, p.m - 1, p.d + n));
     return keyOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
   }
-  /** その年のその月日。2/29 は平年なら 3/1（前日の 2/28 に年を取る）。 */
+  /** 'MM-DD' の y 年の日。2/29 は平年なら 2/28（誕生日・記念日はどの面もこれで引く）。 */
+  const onYear = (md, y) => `${y}-${md === "02-29" && !isLeap(y) ? "02-28" : md}`;
+  /** その年のその月日。2/29 は平年なら 3/1（年齢の計算：その前日の 2/28 に年を取る。祝う日は onYear）。 */
   function sameDayIn(key, y) {
     const p = parts(key);
     if (!p) return "";
@@ -495,7 +497,7 @@
     /* 行事のことばが無いとき：日と相手から推す（誕生日・クリスマス・母の日・父の日・敬老の日）。 */
     if (!out.occasion && out.date) {
       const y = +out.date.slice(0, 4), md2 = out.date.slice(5);
-      if (out.personIds.some((id) => monthDay(people.find((p) => p.id === id)) === md2)) out.occasion = "誕生日";
+      if (out.personIds.some((id) => { const m = monthDay(people.find((p) => p.id === id)); return m && onYear(m, y) === out.date; })) out.occasion = "誕生日";
       else if (md2 === "12-24" || md2 === "12-25") out.occasion = "クリスマス";
       else if (out.date === mothersDay(y)) out.occasion = "母の日";
       else if (out.date === fathersDay(y)) out.occasion = "父の日";
@@ -880,6 +882,6 @@
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
+    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, views, findPeople,
   };
 })();
