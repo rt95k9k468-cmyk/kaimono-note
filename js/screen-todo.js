@@ -3495,7 +3495,7 @@
     "【": "︻", "】": "︼", "、": "︑", "。": "︒", "…": "︙", "：": "︓" };
 
   /** 七日の行の列：日付・帯の筋（n）・名前。 */
-  const wkCols = (n) => `52px ${n ? `repeat(${n}, 26px) ` : ""}minmax(0, 1fr)`;
+  const wkCols = (n) => `calc(var(--gut) + var(--col)) ${n ? `repeat(${n}, 26px) ` : ""}minmax(0, 1fr)`;
   /** 今週と来週の七日の行で、帯の筋の数をそろえる（片方にだけ帯があると、時刻・点・名前の列が週の境で26pxずれた）。 */
   function wkLanes(...grids) {
     const n = Math.max(...grids.map((g) => +g.dataset.lanes || 0));
@@ -3626,15 +3626,16 @@
       box.append(node(html`
         <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
-            <span class="strip-next">${cur ? html`いまは ${cur.todo.title}` : html`次は ${tlClock(next.at)} ${next.todo.title}`}</span>
-            <span class="strip-left">${cur ? `${tlClock(cur.until)}まで` : left > 0 ? `あと${P.humanSpan(left)}` : "いまから"}</span>
+            <span class="strip-k">${cur ? "いま" : html`次<b>${tlClock(next.at)}</b>`}</span>
+            <span class="strip-next">${(cur || next).todo.title}</span>
+            <span class="strip-left">${cur ? html`<b>${tlClock(cur.until)}</b>まで` : left > 0 ? `あと${P.humanSpan(left)}` : "いまから"}</span>
           </span>` : ""}
-          <span class="strip-wrap">
+          <span class="strip-wrap" style="--tick:${pct(60 / (S.to - S.from))};--at:${nowMin != null ? S.x(nowMin).toFixed(4) : 0}">
             <span class="strip-bar">
               ${nowMin != null ? html`<i class="strip-past" style="--w:${S.x(nowMin).toFixed(4)}"></i>` : ""}
               ${S.bars.map((b) => html`<i class="strip-b is-${kind(plan.items[b.id].todo)} ${shut(plan.items[b.id].todo) ? "is-done" : ""}" style="left:${pct(b.left)};width:${pct(b.width)}"></i>`)}
             </span>
-            ${nowMin != null ? html`<i class="strip-pin" style="left:${pct(S.x(nowMin))}"></i>` : ""}
+            ${nowMin != null ? html`<i class="strip-pin"></i>` : ""}
           </span>
           <span class="strip-tk">${S.ticks.map((m) => html`<span style="left:${pct(S.x(m))}">${Math.floor(m / 60) % 24}</span>`)}</span>
           <span class="strip-sum">${sum}</span>
@@ -5416,10 +5417,10 @@
     const t = it && it.todo;
     return !!(t && !it.fixed && it.at && !t.done && !t.archived);
   }
-  /** [上, 下]。低い札は縦中央（「ごろ」が付けば時刻とひとかたまりで）、ほかは頭から 16px（60px の札の題の高さ。css の .tl-time）。 */
+  /** [上, 下]。低い札は縦中央（「ごろ」が付けば時刻とひとかたまりで）、ほかは頭から 11px（題の一行目の高さ。css の .tl-time）。 */
   function clockSpan(c, about, B) {
     const h = B.h + (about ? B.about : 0);
-    const top = c.height < SHORT_CARD ? c.top + c.height / 2 - h / 2 : c.top + 16;
+    const top = c.height < SHORT_CARD ? c.top + c.height / 2 - h / 2 : c.top + 11;
     return [top, top + h];
   }
   const spansMeet = (a, b) => a[0] < b[1] - 1 && b[0] < a[1] - 1;
@@ -6293,18 +6294,20 @@
     const inFold = (m) => L.folds.some((f) => m > f.fromMin && m < f.untilMin);
     const B = clockBox();
     const spans = L.cards.map((c) => clockSpan(c, aboutOf(items && items[c.id]), B));
+    const said = new Set();   // 字の出る目盛り（ここから始まる畳みは点を出さない——字と重なる）
     // 時刻は1時間ごとに振る。用事の時刻（その下の「ごろ」も）にかかるなら、用事のほうを残す。
     for (let h = Math.ceil(L.from / 60) * 60; h <= L.to; h += 60) {
       if (inFold(h)) continue;
       const y = L.y(h);
       const tick = [y + 3, y + 3 + B.h];   // .tl-hour は目盛りの線から 3px 下
       const quiet = spans.some((s) => spansMeet(s, tick));
+      if (!quiet) said.add(h);
       out.push(node(html`<li class="tl-tick${quiet ? " is-quiet" : ""}" aria-hidden="true" data-y="${y.toFixed(1)}"
         style="--top:${y.toFixed(1)}"><span class="tl-hour">${tlClock(KN.plan.toTime(h))}</span></li>`));
     }
     // 背骨は最初の札の頭から最後の札の下端まで（その先に線があると「まだ続く」と読める）。
     // 札が無い（今日の用事をみな済ませた）ときは、畳んだ空きだけ——今日なら、いまから一日の終わりまでの札（restRow）。
-    if (!L.cards.length) { L.folds.forEach((f) => out.push(rest ? restRow(f, rest) : foldRow(f))); return out; }
+    if (!L.cards.length) { L.folds.forEach((f) => out.push(rest ? restRow(f, rest) : foldRow(f, said.has(f.fromMin)))); return out; }
     const top = Math.min(...L.cards.map((c) => c.top));
     const bot = Math.max(...L.cards.map((c) => c.top + c.height));
     const minAt = L.minAt;
@@ -6319,15 +6322,15 @@
       out.push(node(html`<li class="tl-seg" aria-hidden="true" data-at="${String(Math.round(p.min))}"
         data-until="${String(Math.round(q.min))}" style="--top:${p.y.toFixed(1)};--h:${(q.y - p.y).toFixed(1)}"></li>`));
     }
-    L.folds.forEach((f) => out.push(foldRow(f)));
+    L.folds.forEach((f) => out.push(foldRow(f, said.has(f.fromMin))));
     return out;
   }
 
   /** 畳んだ長い空き（90分以上の予定なし）。一定の高さで、物差しは切れる——目盛りは描かず点線で言う。
       字は無い。 */
-  function foldRow(f) {
+  function foldRow(f, said) {
     return node(html`
-      <li class="tl-fold" aria-hidden="true" data-at="${String(f.fromMin)}" data-until="${String(f.untilMin)}"
+      <li class="tl-fold ${said ? "is-said" : ""}" aria-hidden="true" data-at="${String(f.fromMin)}" data-until="${String(f.untilMin)}"
           style="--top:${f.top.toFixed(1)};--h:${f.height.toFixed(1)}">
         <span class="tl-fold-rail"></span>
       </li>
@@ -6534,7 +6537,7 @@
     /* 札の大きさで中身を削る：低い札は題だけ、三列では絵も外す（幅が約90px）。 */
     const size = !c ? "" : c.height < SHORT_CARD ? "is-short is-low" : c.height < LOW_CARD ? "is-low" : "";
     const li = node(html`
-      <li class="tl-row ${closed ? "is-done" : ""} ${rough ? "is-about" : ""} ${size} ${c && c.lanes > 1 ? "is-lane" : ""} ${c && c.lanes > 2 ? "is-narrow" : ""}"
+      <li class="tl-row ${t.kind === "event" ? "is-ev" : ""} ${closed ? "is-done" : ""} ${rough ? "is-about" : ""} ${size} ${c && c.lanes > 1 ? "is-lane" : ""} ${c && c.lanes > 2 ? "is-narrow" : ""}"
           data-todo-id="${t.id}" data-flip="${t.id}"
           data-at="${String(it.atMin)}" data-until="${String(it.untilMin)}"
           ${c ? KN.util.raw(`data-top="${c.top.toFixed(1)}" data-h="${c.height.toFixed(1)}"`) : ""}

@@ -5,7 +5,8 @@
 /* ---- 数字の書体（合成フォント。docs/look.md の「数字の顔」）----
    暮らしの数字（日めくり・時刻表・値札）と同じ、幅の狭い太いゴシック。数字と欧字だけを持つので（Archivo・OFL、
    fonts/OFL.txt）、名前や地名の漢字は端末の書体のまま——一字だけ別の顔にならない。KN Digit は本文の中の数字だけに当たる。 */
-@font-face { font-family: "KN Num"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 100%; font-display: block; }
+@font-face { font-family: "KN Num"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 74%; font-display: block; }
+@font-face { font-family: "KN Num XL"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 67%; font-display: block; }
 @font-face { font-family: "KN Digit"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 100%; font-display: block; size-adjust: 103%; unicode-range: U+30-39; }
 
 :root {
@@ -350,6 +351,9 @@
   --tab-cap: 54px;
   --tab-drop: max(0px, calc(var(--safe-b) - 8px));
   --tabbar-space: calc(var(--tab-cap) + var(--tab-drop));
+  /* 紙の格子（どの席も同じ）：左右の余白 --gut、左の列「いつ」の幅 --col（時刻・日付）。ことばは --gut ＋ --col から始まる。 */
+  --gut: 20px;
+  --col: calc(8px + 44px * var(--fs-k));
   --maxw: 620px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -390,13 +394,14 @@
 }
 .seg-btn[data-font] { font-family: var(--font); }
 
-/* 数字の顔。--font-num は数字を読ませるところ（日付・時刻・値段・体重）で、幅は狭く（--num-w）。本文の数字は --font の先頭の
-   KN Digit が引き受ける。見出しは本文と同じ書体で、大きさだけで立てる（--font-display は名前だけ残す）。 */
-:root { --font-num: "KN Num", var(--font); --font-display: var(--font); --num-w: 75%; }
+/* 数字の顔。--font-num は数字を読ませるところ（日付・時刻・値段・体重）で、幅は狭い（@font-face の font-stretch が一つの値なので、
+   `font:` の一括で書いても幅は戻らない）。題の日にちだけは一段細い --font-num-xl。本文の数字は --font の先頭の KN Digit が
+   引き受ける。見出しは本文と同じ書体で、大きさだけで立てる（--font-display は名前だけ残す）。 */
+:root { --font-num: "KN Num", var(--font); --font-num-xl: "KN Num XL", var(--font); --font-display: var(--font); }
 .mono-num, .cal-n, .day-m, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
 .due-time, .carry-was, .when-btn, .price-amount, .log-price,
 .tl-time, .tl-band-time, .up-time, .urge-row-time,
-.ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); font-stretch: var(--num-w); }
+.ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }
 
 /* ---- 紙の色（設定 → 外観。明るい面だけ。docs/look.md の「紙の色」）。既定の白は札を付けない。
    替わるのは地と、沈んだ面・線だけ（刷り色はそのまま。どれも字は 4.5 以上）。暗い面の規則より前に置く。 */
@@ -669,8 +674,7 @@ a { color: var(--c-primary); }
   position: absolute;
   left: 0;
   bottom: 0;
-  font: 700 calc(70px * var(--fs-k)) / .7 var(--font-num);
-  font-stretch: 72%;
+  font: 700 calc(70px * var(--fs-k)) / .7 var(--font-num-xl);
   letter-spacing: -.035em;
   white-space: nowrap;
   color: var(--head-num);
@@ -1098,8 +1102,9 @@ a { color: var(--c-primary); }
   min-width: 16px; height: 16px;
   padding: 0 5px;
   border-radius: var(--r-full);
-  background: var(--c-accent);
+  background: var(--c-primary-fill);
   color: var(--c-text-on);
+  box-shadow: 0 0 0 2px var(--c-bg);
   font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   display: grid;
