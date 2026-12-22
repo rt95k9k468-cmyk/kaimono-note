@@ -908,7 +908,7 @@
       同じ問いがあればつくらず、その問いを開く。 */
   function makeAsk(from) {
     if (N().state() !== "on") return;
-    const box = node(html`<label class="field"><textarea class="textarea js-q" rows="3" aria-label="問い" placeholder="問い" enterkeyhint="done"></textarea></label>`);
+    const box = node(html`<label class="field is-page"><textarea class="textarea is-ruled js-q" rows="3" aria-label="問い" placeholder="問い" enterkeyhint="done"></textarea></label>`);
     const ta = box.querySelector(".js-q");
     let dup = null;
     const close = async () => {
@@ -2993,7 +2993,7 @@
         <p class="ask-sheet-q">${q}</p>
         ${it.from || it.hint ? html`<div class="ask-ctx">${it.from ? html`<p class="ask-ctx-from">${it.from}</p>` : ""}${it.hint ? html`<p class="ask-ctx-t">${it.hint}</p>` : ""}</div>` : ""}
         ${past ? html`<div class="ask-past js-past"></div>` : ""}
-        <label class="field"><textarea class="textarea js-a" rows="6" aria-label="答え" placeholder="思いついたことから"></textarea></label>
+        <label class="field is-page"><textarea class="textarea is-ruled js-a" rows="8" aria-label="答え" placeholder="思いついたことから"></textarea></label>
       </div>
     `);
     const ta = box.querySelector(".js-a");

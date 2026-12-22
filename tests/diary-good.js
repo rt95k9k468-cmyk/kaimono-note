@@ -1,7 +1,7 @@
 /* よかったこと（docs/thinking.md）。
    - 書く紙の帯に「よかったこと」の札（構3）。押すとその一件に印、押し直せば外れる（書く前でも後でも。カーソルは欄のまま）
    - 中身の頭に見えない印 U+2063 だけ——本文に「よかった」の字は書かない
-   - 頁の行は is-good（温かい地・時刻の前に陽の絵）。印は見せない
+   - 頁の行は is-good（字の下の罫が刷り色・字の頭に陽の絵）。印は見せない
    - 一件ずつ重ならない。札を押して書いた字を空にすれば黙って外れる
    - 直す紙は印を欄に見せず、直しても印は残る
    - コピー・書き出し（月・期間）・ノートへ移すの字にだけ「よかった：」。記録は変わらない
@@ -74,7 +74,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   /* 先に札を押してから書く */
   await page.click(".sheet.is-open .wr-good");
   const c1 = await chipOn();
-  t.check("札を押すと行が温かい地・案内は「よかったこと」・カーソルは欄のまま", c1.on && c1.row && c1.ph === "よかったこと" && c1.focus, JSON.stringify(c1));
+  t.check("札を押すと罫が刷り色・案内は「よかったこと」・カーソルは欄のまま", c1.on && c1.row && c1.ph === "よかったこと" && c1.focus, JSON.stringify(c1));
   await page.keyboard.insertText("よい字");
   await page.waitForTimeout(800);
   const m1 = await memo();

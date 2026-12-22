@@ -1404,19 +1404,20 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await until(page, () => KN.store.social.list("gifts")[0].thanks === "done" && !document.querySelector("#screen-social .sc-todo"));
   t.check("行を押すと予定の紙。「済」でお礼済になり、段ごと静かに外れる", await page.evaluate(() => KN.store.social.list("gifts")[0].thanks === "done" && !document.querySelector("#screen-social .sc-todo")));
   await page.click('#screen-social .sc-plans .sc-row:has-text("誕生日") .sc-row-hit'); await calm(page);
-  const ss = await page.evaluate(() => ({ head: [...document.querySelectorAll(".sheet .sc-plan-h > *")].map((e) => e.className.split(" ")[0]).join(), t: document.querySelector(".sheet .sc-plan-t")?.textContent.trim(),
-    font: getComputedStyle(document.querySelector(".sheet .sc-plan-t")).fontSize, who: [...document.querySelectorAll(".sheet .sc-faces button > span:not(.sc-face)")].map((b) => b.textContent.trim()),
-    k: document.querySelector(".sheet .sc-plan-h").dataset.k, d: document.querySelector(".sheet .sc-plan-d")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .sc-plan-h")).backgroundColor,
-    gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sc-reacts > *")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
-  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
-    ss.head === "sc-ped,sc-plan-w" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
-    && ss.reacts.join() === "done,later,ほかに", JSON.stringify(ss));
+  const ss = await page.evaluate(() => ({ head: [...document.querySelectorAll(".sheet .rec-hero > *")].map((e) => e.className.split(" ")[0]).join(), t: document.querySelector(".sheet .hero-title")?.textContent.trim(),
+    font: getComputedStyle(document.querySelector(".sheet .hero-title")).fontSize, who: [...document.querySelectorAll(".sheet .sc-who button > span:not(.sc-face)")].map((b) => b.textContent.trim()),
+    k: document.querySelector(".sheet .rec-hero").dataset.k, d: document.querySelector(".sheet .hero-cap")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .rec-hero")).backgroundColor,
+    left: [...document.querySelectorAll(".sheet .sc-plan .field > .field-label")].map((e) => e.textContent.trim()).join(),
+    gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sheet-foot .sc-reacts > *, .sheet .sheet-head .js-menu")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
+  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、中は左に項目（相手・すること・贈り物・準備。担当は その人がいるときだけ）、足もとに あとで・済、頭に「…」",
+    ss.head === "hero-mark,hero-text" && ss.left === "相手,すること,贈り物,準備" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "追加"
+    && ss.reacts.join() === "ほかの操作,later,done", JSON.stringify(ss));
   /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。追加・頭の ⋯ で消す（印だけ）。 */
   const prepOf = () => page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-plan-part[aria-label='準備'] .sc-prep-row")].map((r) => [r.querySelector(".sc-row-when").textContent, r.querySelector(".sc-row-text").textContent.trim(), r.classList.contains("is-done")]),
     recs: KN.store.social.list("playbooks").filter((r) => !r.deletedAt).map((r) => ({ key: r.key, steps: r.steps.map((x) => [x.text, x.offsetDays, x.owner, Object.keys(x.done || {}).length, !!x.deletedAt]) })) }));
   const pq0 = await prepOf();
   t.check("準備：誕生日の見本3行（日の順・担当つき）、まだ棚に書かない",
-    pq0.rows.length === 3 && pq0.rows[0][1] === "贈り物を決める二人" && /^\d+\/\d+まで$/.test(pq0.rows[0][0]) && pq0.rows[2][1] === "お祝いを伝える自分" && pq0.recs.length === 0, JSON.stringify(pq0));
+    pq0.rows.length === 3 && pq0.rows[0][1] === "贈り物を決める" && /^\d+\/\d+まで・二人$/.test(pq0.rows[0][0]) && pq0.rows[2][1] === "お祝いを伝える" && /・自分$/.test(pq0.rows[2][0]) && pq0.recs.length === 0, JSON.stringify(pq0));
   await page.click(".sheet .sc-prep-row:first-child .check");
   await calm(page);
   const pq1 = await prepOf();
@@ -1434,17 +1435,17 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const pq3 = await prepOf();
-  t.check("準備：追加すると日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1]).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
+  t.check("準備：追加すると日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1] + r[0].split("・")[1]).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
     && pq3.recs[0].steps.some((x) => x[0] === "カードを書く" && x[1] === -3 && x[2] === "self"), JSON.stringify(pq3));
   await page.click('.sheet .sc-prep-row:has-text("カードを書く") .sc-prep-hit');
   await calm(page);
-  await page.click(".sheet .js-menu");
+  await page.locator(".sheet .js-menu").last().click();
   await calm(page);
   await page.click('.note-pop-item:has-text("消す")');
   await calm(page);
   const pq4 = await prepOf();
   t.check("準備：頭の ⋯ から消す・印だけ（行は消え、記録には残る）", pq4.rows.length === 3 && pq4.recs[0].steps.length === 4 && pq4.recs[0].steps.some((x) => x[0] === "カードを書く" && x[4]), JSON.stringify(pq4));
-  await page.click(".sheet .sc-reacts .js-more");
+  await page.click(".sheet .js-menu");
   await calm(page);
   t.check("「…」に今年はしない・来年から", (await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()).join())) === "今年はしない,来年からにする");
   await page.keyboard.press("Escape");
@@ -1460,9 +1461,9 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("季節の行事：分類ごと・お中元は時期と何日前から", kf.heads.join() === "毎年の行事,年齢,子ども,知らせ・いただき物,連絡,記念日" && /8\/1〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
   await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
   await calm(page);
-  const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .sc-hint")].map((e) => e.textContent.trim()), src: !!document.querySelector(".sheet a.sc-src[target=_blank]") }));
-  t.check("カードの紙：時期・のし・確かさと確認日・根拠・この家の決まり", cs.src && cs.hints.some((x) => /^12\/\d+〜12\/20・21日前から$/.test(x)) && cs.hints.some((x) => /^のし：御歳暮/.test(x))
-    && cs.hints.some((x) => /^一般的な目安・/.test(x)) && cs.hints.includes("試験の家：しない"), JSON.stringify(cs));
+  const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .field > .field-out")].map((e) => `${e.previousElementSibling.textContent}：${e.textContent.trim()}`), src: !!document.querySelector(".sheet .field a.sc-src[target=_blank]") }));
+  t.check("カードの紙：時期・のし・確かさと確認日・根拠・この家の決まり", cs.src && cs.hints.some((x) => /^時期：12\/\d+〜12\/20・21日前から$/.test(x)) && cs.hints.some((x) => /^のし：御歳暮/.test(x))
+    && cs.hints.some((x) => /^確認：一般的な目安・/.test(x)) && cs.hints.includes("家ごと：試験の家：しない"), JSON.stringify(cs));
   await page.click('.sheet .js-use .chip[data-id="off"]');
   await calm(page);
   const co = await page.evaluate(() => KN.store.social.list("customs").map((c) => [c.scope, c.key, c.value].join()));
@@ -3498,8 +3499,8 @@ part("A3", { at: [2026, 12, 12] }, async ({ page, t }) => {
     o.list = rowsOf("#screen-social .sc-plans .sc-row"); o.quiet = rowsOf("#screen-social .sc-quiet .sc-row");
     const fr = [...document.querySelectorAll("#screen-social .sc-plans .sc-row")].find((r) => /試験 父/.test(r.textContent));
     fr && fr.querySelector(".sc-row-hit").click(); await wait(400);
-    const sh = document.querySelector(".sheet .sc-plan");
-    o.sheet = sh ? { t: sh.querySelector(".sc-plan-t").textContent.trim(), rows: [...sh.querySelectorAll(".sc-row")].map((r) => r.querySelector(".sc-row-text").textContent.trim() + (r.querySelector(".check") ? "+丸" : "")) } : null;
+    const sh = document.querySelector(".sheet:has(.sc-plan)");
+    o.sheet = sh ? { t: sh.querySelector(".hero-title").textContent.trim(), rows: [...sh.querySelectorAll(".sc-row")].map((r) => r.querySelector(".sc-row-text").textContent.trim() + (r.querySelector(".check") ? "+丸" : "")) } : null;
     document.querySelector(".sheet .js-close")?.click(); await wait(500);
     document.querySelector("#screen-social .sc-plans .js-mode").click(); await wait();
     const cell = (k) => document.querySelector(`#screen-social .sc-month .cal-day[data-day="${k}"]:not(.is-out)`);

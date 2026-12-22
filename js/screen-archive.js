@@ -1485,13 +1485,14 @@
     return midReadable(d) ? JSON.stringify(midCut(pageOf(d, KN.diaryPosts.parse(d.memo || ""), !MID_DONE))) : "";
   }
 
-  /** 時刻ごとの日記を頁の行に（構1・README 6.1・6.4）。朱の細い縦線の左に時刻、右に中身。言葉は明朝、
-      よかったことは山吹の面、済ませたこと・事実は一行。箱は持たない。言葉の行を押すと道具（直す・写す・ノートへ移す）。
+  /** 時刻ごとの日記を頁の行に（構1・README 6.1・6.4）。左の列に時刻、右に中身。
+      よかったことは字の下の罫が刷り色、済ませたこと・事実は一行。箱は持たない。言葉の行を押すと道具（直す・写す・ノートへ移す）。
       本文の字は足し引きせず、切って並べるだけ。本文がまだ無い日も、一日ぶんなら頭の日付と育休の行。 */
   function chatRow(d, one, mid) {
     const items = KN.diaryPosts.parse(d.memo || "");
     const list = pageOf(d, items, mid && !MID_DONE);
-    const dayCell = html`<span class="arc-log-day">
+    /* 一日ぶんの頁では、日付は頭が言う（天気のある日だけ、左の列に）。 */
+    const dayCell = one && !wxOf(d.date) ? "" : html`<span class="arc-log-day">
           <b>${String((U.dayDate(d.date) || { getDate: () => "" }).getDate())}</b>
           <i>${U.dayDate(d.date) ? U.weekdayJa(d.date) : ""}</i>${wxOf(d.date)}
         </span>`;
@@ -1519,7 +1520,7 @@
     const row = node(html`
       <div class="arc-log-row is-chat is-page ${mid ? "is-mid" : ""} ${d.date === U.todayKey() ? "is-today" : ""}" data-day="${d.date}">
         <span class="arc-log-text">
-          <span class="arc-posts">${firstHead || mid ? "" : html`<span class="pg-row is-day"><span class="pg-at">${dayCell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
+          <span class="arc-posts">${firstHead || mid || (hasPost && !dayCell) ? "" : html`<span class="pg-row is-day"><span class="pg-at">${dayCell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
           ${foot.length ? html`<span class="pg-foot">${foot.join("　")}</span>` : ""}
         </span>
       </div>

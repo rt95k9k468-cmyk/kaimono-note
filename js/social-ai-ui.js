@@ -210,7 +210,7 @@
   function pastePart() {
     const sec = node(html`
       <section class="sc-part sc-ai-part" aria-label="返事を貼る">
-        <textarea class="textarea sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の答え"></textarea>
+        <textarea class="textarea is-ruled sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の答え"></textarea>
         <div class="btn-row">
           <button type="button" class="btn btn-soft js-clear grow">消す</button>
           <button type="button" class="btn btn-primary js-read grow">読む</button>

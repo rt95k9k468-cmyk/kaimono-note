@@ -478,7 +478,7 @@
     const pos = fresh ? 0 : D.chunkAt(item);
     const body = U.node(U.html`
       <label class="field arc-memo-field ${good ? "is-good" : ""}">
-        <textarea class="textarea js-memo" rows="5" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : D.bare(item.text)}</textarea>
+        <textarea class="textarea is-ruled js-memo" rows="5" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : D.bare(item.text)}</textarea>
       </label>
     `);
     const ta = body.querySelector(".js-memo");

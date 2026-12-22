@@ -251,15 +251,15 @@
           <label class="field"><span class="field-label">予約を<wbr>始める日</span>
             <input type="hidden" class="input js-book" data-when="day" data-clear aria-label="予約を始める日" value="${isDay(d.bookOn) ? d.bookOn : ""}"></label>
           <label class="field"><span class="field-label">交通・<wbr>宿</span>
-            <input class="input js-fare" inputmode="numeric" value="${d.fare || ""}" placeholder="円" autocomplete="off" enterkeyhint="next"></label>
+            <input class="input js-fare" inputmode="numeric" value="${d.fare || ""}" autocomplete="off" enterkeyhint="next"><span class="unit">円</span></label>
           <label class="field"><span class="field-label">持ち物</span>
             <input class="input js-pack" value="${(d.packing || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">向こう<wbr>での<wbr>予定</span>
             <input class="input js-plan" value="${(d.plans || []).join("、")}" autocomplete="off" enterkeyhint="next"></label></details>
         <details class="set-more sc-more js-sou-more"><summary>お土産</summary>
-          <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="js-sou-rows"></div></details>
+          <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="sc-form js-sou-rows"></div></details>
         <details class="set-more sc-more js-to-more"><summary>お年玉</summary>
-          <div class="field is-wrap"><div class="js-to-who"></div></div><div class="js-to-rows"></div>
+          <div class="field is-wrap"><div class="js-to-who"></div></div><div class="sc-form js-to-rows"></div>
           <p class="sc-hint js-to-sum" hidden></p></details>
       </div>
     `);
@@ -293,7 +293,7 @@
       rowsOf($(".js-to-rows"), toIds, (pid) => {
         if (!toshi.has(pid)) toshi.set(pid, otoshidamaOf(pid, ctx) || "");
         const r = node(html`<label class="field js-to-row" data-id="${pid}"><span class="field-label">${nameOf(pid)}</span>
-          <input class="input" inputmode="numeric" value="${toshi.get(pid) || ""}" placeholder="円" autocomplete="off" enterkeyhint="next"></label>`);
+          <input class="input" inputmode="numeric" value="${toshi.get(pid) || ""}" autocomplete="off" enterkeyhint="next"><span class="unit">円</span></label>`);
         r.querySelector("input").addEventListener("input", (e) => { toshi.set(pid, e.target.value); paintSum(); });
         return r;
       });

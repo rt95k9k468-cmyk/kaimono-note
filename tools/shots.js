@@ -9,7 +9,7 @@
      --sheet todo             紙を開く：todo（カテゴリの付いた用事）・todo-new・product・log（daily の記録）・cal（小窓の暦）・weight・meal・drink・urge・urges（行）・set-<id>（設定の一枚）・find（さがすの紙）・book（一年の一冊）・month（月の頁）
                               （health）・diary（daily の日記）・note・note-menu（ノートと「⋯」）
      --scroll 400             送る器を下へ（px）
-     --css 'B=.x{…}'          差し替えの style。名前=中身、または 名前=ファイル。何度でも。'B@modern=…' で装いも。「今」（差し替えなし）はいつも撮る
+     --css 'B=.x{…}'          差し替えの style。名前=中身、または 名前=ファイル。何度でも。「今」（差し替えなし）はいつも撮る
      --empty                  試しの記録を入れない
      --view 1440x900          窓の大きさ（既定 393x852）。--dpr 1 で倍率（既定 2）。--touch で指の窓（pointer: coarse。電話を横に ほか）
      --out <dir>              置き場（既定 /tmp/kn-shots）

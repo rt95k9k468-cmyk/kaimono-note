@@ -333,16 +333,16 @@
 
   function playSheet(k, pb, rows, today, basis0) {
     let basis = basis0;
-    const body = node(html`<div class="sc-form sc-play" data-play="${pb.id}"><div class="js-basis" hidden></div><p class="sc-say js-ev"></p><ul class="sc-steps"></ul></div>`);
+    const body = node(html`<div class="sc-form sc-plan" data-play="${pb.id}"><div class="field" hidden><span class="field-label">数え方</span><div class="js-basis"></div></div>
+      <div class="field"><span class="field-label">当日</span><span class="field-out js-ev"></span></div><div class="js-steps"></div></div>`);
     const $ = (q) => body.querySelector(q);
     const paint = () => {
       const ev = playEvent(pb.id, k, rows, today, basis);
       $(".js-ev").textContent = ev ? `${ev.label}・${sayDay(ev.date)}` : "日が決まりません";
-      $(".sc-steps").replaceChildren(...(ev ? playSteps(pb, ev.date) : []).map((x) => node(html`
-        <li class="sc-step-row ${x.date < today ? "is-past" : ""}"><span class="sc-row-when sc-day">${sayDay(x.date)}</span><span class="sc-row-text">${x.text}${x.owner ? html`<span class="sc-tag">${OWNER[x.owner]}</span>` : ""}</span></li>`)));
+      $(".js-steps").replaceChildren(...(ev ? [F().years(playSteps(pb, ev.date).map((x) => [x.date, F().row({ title: x.text, sub: x.owner ? OWNER[x.owner] : "", end: false, cls: `sc-step-row${x.date < today ? " is-past" : ""}` })]), today)] : []));
     };
     if (pb.basis) {
-      $(".js-basis").hidden = false;
+      $(".js-basis").parentElement.hidden = false;
       const paintBasis = () => KN.ui.chipRow($(".js-basis"), [{ id: "man", label: "満年齢" }, { id: "kazoe", label: "数え年" }], {
         activeId: basis, onPick: (id) => { basis = id; KN.motion.fire("select"); paintBasis(); paint(); },
       });
