@@ -4258,7 +4258,7 @@ button.note-when:active { opacity: var(--press-fade); }
    影と大きさだけ——位置は指ではなく**置き場の印**が言うので、行そのものを
    指について動かす必要はありません（そのほうが、どこに入るかが読めます）。 */
 /* 押したら行の地が沈む（U6）。持ち上がったら（.is-lifted）・運んでいるあいだは沈まない。
-   地を --c-surface-2 にしないのは、丸の地（--tl-wait）と同じ色で丸が溶けるから。 */
+   地を --c-surface-2 にしないのは、丸の地と同じ色で丸が溶けるから。 */
 .tl-row { transition: background var(--m-state) var(--ease); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
@@ -4479,13 +4479,7 @@ button.note-when:active { opacity: var(--press-fade); }
    だけで手数が増えます。たたんであるのは、手順を持つ用事が二つ三つあると
    時間割が手順で埋まって「今日は何があるか」が読めなくなるからです。 */
 /* 手順は新しい段に出るので、背骨もそのぶん伸ばします。伸ばさないと、
-   ひらいたぶんだけ線が途切れて、時間がそこで切れて見えます。
-
-   **線は伸ばしますが、レールは伸ばしません。** レールに二段またがせると、
-   その中で上下まん中に置いている丸まで下がって、絵が題ではなく一つめの
-   手順の横に並びました（一度そうなりました）。丸は題と揃っていないと、
-   どの用事の絵なのか言えません。だから伸ばすのは線だけ——手順の側から、
-   レールと同じ位置へ引きます。 */
+   ひらいたぶんだけ線が途切れて、時間がそこで切れて見えます。 */
 .tl-row:has(.tl-sub-wrap) .tl-time { grid-column: 1; grid-row: 1; }
 .tl-row:has(.tl-sub-wrap) .tl-rail { grid-column: 2; grid-row: 1; }
 .tl-row:has(.tl-sub-wrap) .tl-item { grid-column: 3; grid-row: 1; }
@@ -4493,19 +4487,6 @@ button.note-when:active { opacity: var(--press-fade); }
   grid-column: 3; grid-row: 2;
   position: relative;
   padding: 0 var(--sp-4) 10px 8px;
-}
-/* ひらいているあいだは、丸薬がこの段の下まで伸びて背骨を覆う（js の growOf）。 */
-.tl-sub-wrap::before {
-  content: "";
-  position: absolute;
-  /* レールの中心は、行の左から 44px ＋ 56px/2 = 72px。手順の帯は
-     3列目（左から100px）に始まるので、そこから 28px 戻ったところ。 */
-  left: -28px; top: 0; bottom: 0;
-  width: 3.5px;
-  transform: translateX(-50%);
-  /* 手順の段の背骨は一色（--p で切ると、% が段の高さに掛かって線が丸薬を追い越した）。この段は丸薬の下端より下
-     ＝まだ来ていない側の色。 */
-  background: var(--tl-wait);
 }
 .tl-sub-list { display: flex; flex-direction: column; margin-top: 2px; }
 /* 一段ごとに細い罫線を一本（参考画面と同じ）。線は**チェックの右**から

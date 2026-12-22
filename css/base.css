@@ -1018,18 +1018,15 @@ a { color: var(--c-primary); }
     position: fixed;
     inset: 0;
     z-index: var(--z-top);
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-6);
-    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--sp-6) max(var(--gut), env(safe-area-inset-left)) var(--sp-5);
     background: var(--c-bg);
   }
-  /* 画面いっぱいのお知らせに一枚だけ出る絵。文章の脇の印ではないので、
-     二段階の外です。 */
-  .rotate-note svg { width: 34px; height: 34px; color: var(--c-text-3); }  /* 入れもの：向きの案内 */
-  .rotate-note b { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+  /* 立てた電話の輪郭と、大きな一言。左の下から（頭の日付と同じ立ち方）。 */
+  .rotate-note svg { width: 112px; height: 112px; margin-left: -34px; stroke-width: .45; }  /* 入れもの：向きの案内 */
+  .rotate-note b { font-size: 40px; line-height: var(--lh-tight); font-weight: var(--fw-bold); letter-spacing: -.02em; }
 }
 
 .tab {
