@@ -1129,7 +1129,7 @@
     KN.app.onMinute = () => {
       const key = KN.util.todayKey();
       if (key !== dayNow) { store.rescheduleOverdue(); applyLook(store.get().settings); }
-      if (KN.moment) KN.moment.maybe();   // 暦の日の一度きり（js/moment.js）
+      if (KN.moment) { KN.moment.leaf(); KN.moment.maybe(); }   // 一枚めくる・暦の日の一度きり（js/moment.js）
       KN.util.fillDay(KN.head.els.dayRow);
       const due = store.todosDue().length;
       if (key === dayNow && due === dueNow) return;
@@ -1203,6 +1203,7 @@
     registerServiceWorker();
     /* 起動の時間を控える（roadmap-seamless の N9。js/errlog.js）。 */
     if (KN.errlog && KN.errlog.ready) KN.errlog.ready();
+    if (KN.moment) KN.moment.leaf();
   }
 
   /* ---------------- back to the top ----------------

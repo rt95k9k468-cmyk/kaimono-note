@@ -330,6 +330,7 @@
   --m-flash: 1.4s;
   /* 暦の日の一度きり（js/moment.js）：節気の初日に窓を流れる粒の、最初から最後まで。光は --m-flash。 */
   --m-moment: 4.2s;
+  --m-leaf: 1.1s;
   /* 開いたとき、満ちる（health の輪が 0 から満ち、真ん中の数も一緒に数え上がる。
      motion.js の arrive、docs/motion.md の「開いたとき、満ちる」）。「グン」と
      言えるよう、出だしが速く終わりが長い `--ease-out` で使います。
@@ -785,6 +786,11 @@ a { color: var(--c-primary); }
 
 /* 暦の日の一度きり（js/moment.js・docs/motion.md）。帯の上に一枚だけ重ね、終われば外す。動きは WAAPI の transform と opacity。 */
 .moment { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* 一枚めくる（js/moment.js の leaf）：前に開いた日の一枚。上の端は綴じ目の穴（切り取り線と同じ 13px ごと）。 */
+.leaf { position: fixed; right: 0; bottom: 0; z-index: var(--z-top); pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .35)) drop-shadow(0 10px 24px rgba(0, 0, 0, .22)); }
+.leaf > div { height: 100%; padding: var(--sp-6) var(--gut); background: var(--c-bg); -webkit-mask: radial-gradient(circle at 6px 0, transparent 2.5px, #000 3px) 0 0 / 13px 100%; mask: radial-gradient(circle at 6px 0, transparent 2.5px, #000 3px) 0 0 / 13px 100%; }
+.leaf b { display: block; margin-left: -.031em; font: 800 min(111vw, 86vh) / .74 var(--font-num-xl); white-space: nowrap; font-variant-numeric: proportional-nums; letter-spacing: -.045em; color: var(--c-fig); }
+.leaf p { margin-top: var(--sp-6); font-size: var(--fs-2xl); font-weight: var(--fw-bold); color: var(--c-text); }
 .moment-grain { position: absolute; top: 0; border-radius: 50%; will-change: transform, opacity; }
 .moment.is-snow  .moment-grain { background: #fff; box-shadow: 0 0 0 .5px rgba(90, 110, 140, .28); }
 .moment.is-petal .moment-grain { background: #f4c4cf; border-radius: 80% 0 80% 0; }
