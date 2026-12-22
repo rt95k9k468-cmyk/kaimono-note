@@ -1327,7 +1327,7 @@
       db.prepare();
       return [
         fieldCard({
-          label: "App key", value: s.appKey, placeholder: "Dropbox の App Console に出ている英数字",
+          label: "App key", value: s.appKey, placeholder: "App Console の英数字",
           onSave: (v) => { db.setAppKey(v); render(); },
         }),
         card(

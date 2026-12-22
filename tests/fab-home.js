@@ -63,7 +63,7 @@ const { open, checker } = require("./lib");
   const isCard = () => page.evaluate(() => {
     const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
-      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) === 0;
   });
 
   /* ---- 置き場：＋は帯と同じ段の右。帯は＋のぶん右を空ける（docs/tabbar.md の頭・docs/redesign.md 5節） ---- */

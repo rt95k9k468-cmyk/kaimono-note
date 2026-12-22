@@ -22,9 +22,10 @@ const colorOf = (body) => ((/(?:^|[;\s])color:\s*([^;]+)/.exec(body) || [])[1] |
 const HEADS = [".tk-h", ".arc-log-head h2", ".set-head", ".todo-head", "#screen-social .sc-h"];
 const bad = HEADS.filter((h) => !has(h).length || has(h).some((r) => colorOf(r.body) && !/^var\(--c-text\)/.test(colorOf(r.body))));
 t.check("見出しの字は墨（--c-text）", !bad.length, bad.join(" "));
-const RULED = [".set-card", ".price-list", ".sa-rows", ".arc-log-body", ".notes-list", ".hl-mets", ".hl-list", ":is(#screen-social, .sc-plan) .sc-rows"];
+const RULED = [".set-card", ".sa-rows", ".arc-log-body", ".notes-list", ".hl-mets", ".hl-list", ":is(#screen-social, .sc-plan) .sc-rows"];
 const flat = RULED.filter((h) => !has(h).some((r) => /border-top:\s*1px solid var\(--c-text\)/.test(r.body)));
 t.check("表の頭は墨の罫 1px", !flat.length, flat.join(" "));
+t.check("紙の中の見出しも墨の罫", has(".sheet .section-title").some((r) => /inset 0 -1px 0 var\(--c-text\)/.test(r.body)));
 const boxed = [".card", ".set-card", ".sd-card", ".sa-rows", ".arc-log", ".note-row.is-card"].filter((h) => has(h).some((r) => /border-radius:|box-shadow:(?!\s*none)|(?:^|[;\s])border:\s*1px/.test(r.body)));
 t.check("カード（角・影・囲む線）に戻さない", !boxed.length, boxed.join(" "));
 

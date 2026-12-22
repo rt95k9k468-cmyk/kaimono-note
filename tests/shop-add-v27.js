@@ -72,7 +72,7 @@ const { open, checker } = require("./lib");
     await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));   // 育ち終えた箱で見る
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
-      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) === 0;
   }));
   await page.waitForTimeout(600);
   const s0 = await sheet();

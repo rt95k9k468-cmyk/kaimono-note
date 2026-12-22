@@ -67,31 +67,14 @@
         (n, p) => n + p.prices.filter((pr) => pr.storeId === st.id).length, 0
       );
       const row = node(html`
-        <div class="manage-row">
-          <span class="dot" style="background:${st.color};width:14px;height:14px"></span>
+        <button type="button" class="manage-row">
+          <span class="manage-swatch" style="background:${st.color}"></span>
           <span class="manage-name">${st.name}</span>
-          <span class="fine-note">${usage}件の価格</span>
-          <button class="icon-btn js-edit" aria-label="直す">${icon("edit")}</button>
-          <button class="icon-btn is-danger js-del" aria-label="消す">${icon("trash")}</button>
-        </div>
+          <span class="set-val">${usage}件の価格</span>
+          <span class="set-chev">${icon("chevron")}</span>
+        </button>
       `);
-
-      row.querySelector(".js-edit").addEventListener("click", () => editStore(st));
-      row.querySelector(".js-del").addEventListener("click", async () => {
-        const ok = await KN.ui.confirm({
-          title: "お店を消しますか？",
-          message: `「${st.name}」と、この店で登録した${usage}件の価格が消えます。`,
-          okLabel: "消す",
-          danger: true,
-        });
-        if (!ok) return;
-        store.update((s) => {
-          s.stores = s.stores.filter((x) => x.id !== st.id);
-          s.products.forEach((p) => { p.prices = p.prices.filter((pr) => pr.storeId !== st.id); });
-        });
-        KN.ui.toast("消しました");
-      });
-
+      row.addEventListener("click", () => editStore(st, usage));
       rows.append(row);
     });
 
@@ -105,14 +88,24 @@
     return wrap;
   }
 
+  /** お店・カテゴリの紙の ⋯「消す」。ほかの記録も動くので、確かめてから。 */
+  function delMenu(sheet, ask, change) {
+    return [{ id: "delete", label: "消す", icon: "trash", danger: true, onPick: async () => {
+      if (!await KN.ui.confirm({ okLabel: "消す", danger: true, ...ask })) return;
+      store.update(change);
+      sheet().close();
+      KN.ui.toast("消しました");
+    } }];
+  }
+
   /** お店の紙。`st` が null なら「足す」——**編集と同じ一枚**にします。
       名前だけ聞く小さな窓だと、色は足したあとでもう一度開いて選ぶことに
-      なりますし、足すと編集で出てくるものの形が違います。 */
-  function editStore(st) {
+      なりますし、足すと編集で出てくるものの形が違います。消すのは頭の ⋯（価格も一緒に消えるので確かめる）。 */
+  function editStore(st, usage) {
     const body = node(html`
       <div class="stack gap-4">
         <label class="field">
-          <span class="field-label">お店の名前</span>
+          <span class="field-label">お店の<wbr>名前</span>
           <input class="input js-name" value="${st ? st.name : ""}" placeholder="店名">
         </label>
         <div class="field">
@@ -137,6 +130,12 @@
     const foot = node(html`<button class="btn btn-primary btn-block js-save">${st ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({
       title: st ? "お店を直す" : "お店を追加", content: body, footer: foot, guard: true,
+      menu: st ? delMenu(() => h, {
+        title: "お店を消しますか？", message: `「${st.name}」と、この店で登録した${usage}件の価格が消えます。`,
+      }, (s) => {
+        s.stores = s.stores.filter((x) => x.id !== st.id);
+        s.products.forEach((p) => { p.prices = p.prices.filter((pr) => pr.storeId !== st.id); });
+      }) : null,
     });
 
     foot.addEventListener("click", () => {
@@ -178,43 +177,14 @@
     cats.forEach((c) => {
       const used = store.get().products.filter((p) => p.categoryId === c.id).length;
       const row = node(html`
-        <div class="manage-row" style="--cat:${c.color || ""}">
-          ${/* 絵文字の列はやめました（最優先の約束事）。すぐ左の色の帯が
-                同じことを——どの棚か——もう言っています。 */""}
+        <button type="button" class="manage-row">
           <span class="manage-swatch" style="background:${c.color || "transparent"}"></span>
           <span class="manage-name">${c.name}</span>
-          <span class="fine-note">${used}商品</span>
-          <button class="icon-btn js-edit" aria-label="直す">${icon("edit")}</button>
-          ${c.id === store.OTHER_CATEGORY
-            ? ""
-            : html`<button class="icon-btn is-danger js-del" aria-label="消す">${icon("trash")}</button>`}
-        </div>
+          <span class="set-val">${used}商品</span>
+          <span class="set-chev">${icon("chevron")}</span>
+        </button>
       `);
-
-      row.querySelector(".js-edit").addEventListener("click", () => editCategory(c));
-
-      const del = row.querySelector(".js-del");
-      if (del) {
-        del.addEventListener("click", async () => {
-          const ok = await KN.ui.confirm({
-            title: "カテゴリを消しますか？",
-            message: used > 0
-              ? `${used}件の商品は「その他」に移動します。`
-              : "このカテゴリを消します。",
-            okLabel: "消す",
-            danger: true,
-          });
-          if (!ok) return;
-          store.update((s) => {
-            s.categories = s.categories.filter((x) => x.id !== c.id);
-            s.products.forEach((p) => {
-              if (p.categoryId === c.id) p.categoryId = store.OTHER_CATEGORY;
-            });
-          });
-          KN.ui.toast("消しました");
-        });
-      }
-
+      row.addEventListener("click", () => editCategory(c, used));
       rows.append(row);
     });
 
@@ -227,7 +197,7 @@
     return wrap;
   }
 
-  function editCategory(cat) {
+  function editCategory(cat, used) {
     const body = node(html`
       <div class="stack gap-4">
         <label class="field">
@@ -240,7 +210,7 @@
               色です。**保存済みの `emoji` 欄は消していません**（消すと既存の
               値が戻せないので、そのまま持ったまま、描かないだけ）。 */""}
         <div class="field">
-          <span class="field-label">色（このカテゴリの品物の背景になります）</span>
+          <span class="field-label">色</span>
           <div class="swatches js-swatches"></div>
         </div>
       </div>
@@ -260,7 +230,13 @@
     paintSwatches();
 
     const foot = node(html`<button class="btn btn-primary btn-block">${cat ? "保存" : "追加"}</button>`);
-    const h = KN.ui.sheet({ title: cat ? "カテゴリを直す" : "カテゴリを追加", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: cat ? "カテゴリを直す" : "カテゴリを追加", content: body, footer: foot,
+      menu: cat && cat.id !== store.OTHER_CATEGORY ? delMenu(() => h, {
+        title: "カテゴリを消しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを消します。",
+      }, (s) => {
+        s.categories = s.categories.filter((x) => x.id !== cat.id);
+        s.products.forEach((p) => { if (p.categoryId === cat.id) p.categoryId = store.OTHER_CATEGORY; });
+      }) : null });
 
     foot.addEventListener("click", () => {
       const name = body.querySelector(".js-name").value.trim();
@@ -298,7 +274,7 @@
     const rows = node(html`<div class="set-card"></div>`);
     list.forEach((r) => {
       const row = node(html`
-        <div class="manage-row" style="--cat:${(r.category && r.category.color) || ""}">
+        <div class="manage-row">
           <span class="manage-swatch" style="background:${(r.category && r.category.color) || "transparent"}"></span>
           <span class="manage-name">${r.label}</span>
           <span class="set-val">${r.category ? r.category.name : "（消えたカテゴリ）"}</span>

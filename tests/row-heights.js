@@ -32,9 +32,9 @@ const TABLE = [
   ["二行", "--row-h-two", [".arc-log-row", ".price-row", "#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product", ".set-row.is-entry.is-nav", ".note-row.is-card"]],
   /* 名前と添え書きの行（左の列に絵か時刻）：やること・今日の食事・探した結果・飲みたくなったの一件。 */
   ["添え書きつき", "--row-h-card", [".item-wrap.todo-wrap .item.todo", ".diet-slot-view", ".sa-row", ".urge-row"]],
-  ["ふつう", "--row-h", [".row", ".set-row", "#screen-settings .row", "#screen-settings .manage-row", ".manage-row",
+  ["ふつう", "--row-h", [".row", ".set-row", "#screen-settings .row", ".manage-row",
     ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row"]],
-  ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row", ".up-row"]],
+  ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row"]],
 ];
 for (const [name, tok, sels] of TABLE) {
   for (const s of sels) {
@@ -43,7 +43,7 @@ for (const [name, tok, sels] of TABLE) {
     t.check(`${s} は${name}の段（${tok}）`, v === `var(${tok})`, v || "min-height が無い");
   }
 }
-t.check("当て表は二十二", TABLE.reduce((n, x) => n + x[2].length, 0) === 22);
+t.check("当て表は二十", TABLE.reduce((n, x) => n + x[2].length, 0) === 20);
 
 /* 設定のスイッチ行だけ 56 だった——段の外の背丈を、別の名前で戻さない。 */
 t.check(".set-row.is-sw に背丈を持たせない", !rules.some((r) => /\.set-row\.is-sw$/.test(r.sel) && minh(r)));

@@ -89,7 +89,7 @@
 
     return [
       fieldCard({
-        label: "中継所のURL", value: url,
+        label: html`中継所の<wbr>URL`, value: url,
         placeholder: "https://…workers.dev/kn-…",
         onSave: (v, f) => {
           if (relayBad(v)) { KN.ui.toast("https:// で始まるURLにしてください"); return; }
@@ -104,7 +104,7 @@
       card(verify),
       result,
       fieldCard({
-        label: "ショートカットの名前", value: KN.healthRelay.shortcutName(),
+        label: html`ショート<wbr>カットの<wbr>名前`, value: KN.healthRelay.shortcutName(),
         placeholder: "くらしノート健康",
         onSave: (v) => { KN.healthRelay.setShortcutName(v); KN.ui.toast(v ? "覚えました" : "外しました"); },
       }),
@@ -196,7 +196,7 @@
     const joinCard = node(html`
       <div class="set-card is-pad">
         <label class="field">
-          <span class="field-label">WorkerのURL</span>
+          <span class="field-label">Worker<wbr>のURL</span>
           <input class="input js-base" inputmode="url" autocapitalize="off" spellcheck="false"
                  placeholder="https://kurashi-relay.あなた.workers.dev">
         </label>

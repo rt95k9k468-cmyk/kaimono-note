@@ -1869,9 +1869,9 @@
     const grid = box.querySelector(".js-grid");
     const paint = () => {
       const [y, m] = ym.split("-").map(Number);
-      box.querySelector(".js-ym").textContent = `${y}年${m}月`;
+      box.querySelector(".js-ym").replaceChildren(node(html`<small>${y}年</small>`), `${m}月`);
       grid.innerHTML = "";
-      U.WEEKDAY_COLS.forEach((wd) => grid.append(node(html`<span class="pop-cal-wd">${U.WEEKDAYS[wd]}</span>`)));
+      U.WEEKDAY_COLS.forEach((wd) => grid.append(node(html`<span class="pop-cal-wd" data-wd="${wd}">${U.WEEKDAYS[wd]}</span>`)));
       const first = new Date(y, m - 1, 1);
       const lead = (first.getDay() + 6) % 7;
       for (let i = 0; i < lead; i++) grid.append(node(html`<span></span>`));
@@ -1882,6 +1882,7 @@
         const b = node(html`
           <button type="button" class="pop-cal-day ${isToday ? "is-today" : ""}" ${min && key < min ? "disabled" : ""}
                   aria-pressed="${String(key === sel)}" data-day="${key}" data-load="${KN.plan.loadOf(key)}"
+                  data-wd="${U.inkOf(key) || (lead + d - 1) % 7 > 5 ? (lead + d) % 7 : 0}" ${isToday || key === sel ? html`data-ink="${U.inkOf(key)}"` : ""}
                   ${isToday ? html`aria-label="今日 ${String(d)}日"` : ""}>${String(d)}${isToday ? html`<small>今日</small>` : ""}</button>`);
         b.addEventListener("click", () => { haptic(); p.close(); if (onPick) onPick(key); });
         grid.append(b);
@@ -2008,9 +2009,9 @@
     const daysIn = () => new Date(at.y, at.m, 0).getDate();
     const box = node(html`<div class="note-wheels" role="group" aria-label="${label}"></div>`);
     const set = (k) => (v) => { if (at[k] !== v) { at[k] = v; if (k !== "d") fitDays(); } };
-    const yc = wheelCol((v) => `${v}年`, "年", set("y"));
-    const mc = wheelCol((v) => `${v}月`, "月", set("m"));
-    const dc = wheelCol((v) => `${v}日`, "日", set("d"));
+    const yc = wheelCol((v) => KN.util.figure(v, "年"), "年", set("y"));
+    const mc = wheelCol((v) => KN.util.figure(v, "月"), "月", set("m"));
+    const dc = wheelCol((v) => KN.util.figure(v, "日"), "日", set("d"));
     yc.fill(years);
     mc.fill([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     let dn = 0;
@@ -2069,8 +2070,8 @@
     const key = U.isTime(value) ? value : U.nowTime();
     const at = { h: Number(key.slice(0, 2)), m: Number(key.slice(3, 5)) };
     const box = node(html`<div class="note-wheels is-time" role="group" aria-label="${label}"></div>`);
-    const hc = wheelCol((v) => `${v}時`, "時", (v) => { at.h = v; });
-    const mc = wheelCol((v) => `${String(v).padStart(2, "0")}分`, "分", (v) => { at.m = v; });
+    const hc = wheelCol((v) => KN.util.figure(v, "時"), "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => KN.util.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
     hc.fill(Array.from({ length: 24 }, (_, i) => i));
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
     box.append(hc.el, mc.el);
@@ -2117,8 +2118,8 @@
     const stamp = (key, h, m) => `${key} ${h}:${m}`;
     const box = node(html`<div class="note-wheels is-stamp" role="group" aria-label="${label}"></div>`);
     const dc = wheelCol((v) => dayWord(U.shiftDay(today, v)), "日", (v) => { at.n = v; });
-    const hc = wheelCol((v) => `${v}時`, "時", (v) => { at.h = v; });
-    const mc = wheelCol((v) => `${String(v).padStart(2, "0")}分`, "分", (v) => { at.m = v; });
+    const hc = wheelCol((v) => KN.util.figure(v, "時"), "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => KN.util.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
     dc.fill(Array.from({ length: span + 1 }, (_, i) => i - span));
     hc.fill(Array.from({ length: 24 }, (_, i) => i));
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
@@ -2534,14 +2535,17 @@
   function iconPicker(o) {
     const store = KN.store;
     const body = node(html`
-      <div class="stack gap-3">
-        <input class="input js-q" placeholder="絵をさがす"
-               autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="絵をさがす">
-        <button type="button" class="icon-report-toggle js-report-toggle" aria-pressed="false">
-          ${icon("flag")}
+      <div class="stack">
+        <label class="field">
+          <span class="field-label" aria-hidden="true">${icon("search")}</span>
+          <input class="input js-q" placeholder="絵をさがす"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="絵をさがす">
+        </label>
+        <button type="button" class="icon-line js-report-toggle" aria-pressed="false">
+          <span class="icon-line-i">${icon("flag")}</span>
           <span class="icon-report-text">この絵はちがう、と記録する</span>
         </button>
-        <div class="stack js-grids gap-3"></div>
+        <div class="js-grids"></div>
       </div>
     `);
     const grids = body.querySelector(".js-grids");
@@ -2652,7 +2656,7 @@
       if (at < gs.length) requestAnimationFrame(more);
     }
 
-    const heading = (text) => node(html`<span class="field-label">${text}</span>`);
+    const heading = (text) => node(html`<h3 class="icon-h">${text}</h3>`);
 
     function paint() {
       const mark = o.autoMark();
@@ -2668,12 +2672,10 @@
              なので、その場で残せるようにします（腕組みボタンを押す手間を
              飛ばして、いま打った言葉を直接記録する一本道）。 */
           const empty = node(html`
-            <div class="stack gap-2">
-              <p style="color:var(--c-text-3);font-size:var(--fs-sub);padding:8px 0 0">
-                「${query}」に合う絵はありません
-              </p>
-              <button type="button" class="icon-report-toggle js-report-empty">
-                ${icon("flag")}
+            <div>
+              <p class="icon-none">「${query}」に合う絵はありません</p>
+              <button type="button" class="icon-line js-report-empty">
+                <span class="icon-line-i">${icon("flag")}</span>
                 <span class="icon-report-text">「${query}」の絵が無い、と記録する</span>
               </button>
             </div>
@@ -2695,13 +2697,10 @@
          off. */
       const cur = o.current();
       const auto = node(html`
-        <button type="button" class="icon-auto js-auto ${cur ? "" : "is-on"}"
-                aria-pressed="${String(!cur)}">
-          <span class="icon-pick-mark">${mark}</span>
-          <span class="icon-pick-text">
-            <span class="icon-pick-name">おまかせにする</span>
-            ${o.autoSub ? html`<span class="icon-pick-sub">${o.autoSub}</span>` : ""}
-          </span>
+        <button type="button" class="icon-line js-auto" aria-pressed="${String(!cur)}">
+          <span class="icon-line-i">${mark}</span>
+          <span class="icon-report-text">おまかせにする${o.autoSub ? html`<small>${o.autoSub}</small>` : ""}</span>
+          ${cur ? "" : icon("check")}
         </button>
       `);
       auto.addEventListener("click", () => choose(null));

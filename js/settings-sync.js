@@ -54,7 +54,7 @@
     if (!st.joined) {
       return [
         fieldCard({
-          label: "部屋のURL", value: roomUrl, placeholder: "https://kurashi-sync.….workers.dev",
+          label: html`部屋の<wbr>URL`, value: roomUrl, placeholder: "https://kurashi-sync.….workers.dev",
           onSave: (v) => { roomUrl = v; render(); },
         }),
         card(
@@ -119,7 +119,7 @@
     const sync = KN.sync, rep = KN.replica;
     if (!st.joined) {
       return [
-        fieldCard({ label: "部屋のURL", value: roomUrl, placeholder: "https://kurashi-sync.….workers.dev", onSave: (v) => { roomUrl = v; render(); } }),
+        fieldCard({ label: html`部屋の<wbr>URL`, value: roomUrl, placeholder: "https://kurashi-sync.….workers.dev", onSave: (v) => { roomUrl = v; render(); } }),
         fieldCard({ label: "合言葉", value: pairCode, placeholder: "iPhone の「二台めをつなぐ」", onSave: (v) => { pairCode = v; render(); } }),
         card(navRow({
           ico: "check", tint: TINT.data, title: "つなぐ", act: true, off: !roomUrl || !pairCode,

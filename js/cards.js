@@ -185,7 +185,9 @@
     card.classList.toggle("is-long", [...c.text].length > 24);
     box.querySelector(".js-kc-text").textContent = c.text;
     const by = box.querySelector(".js-kc-by");
-    by.textContent = c.by || "";
+    /* 頭の年は紙では左の列に立つ（css の .kc-y）。 */
+    const y = /^(前?\d{1,4}(?:年?頃?)?)\s+(.+)$/.exec(c.by || "");
+    if (y) by.replaceChildren(node(html`<i class="kc-y">${y[1]}</i>`), ` ${y[2]}`); else by.textContent = c.by || "";
     by.hidden = !c.by;
     EX.forEach(([k]) => {
       const row = box.querySelector(`.js-kc-${k}`);
@@ -209,7 +211,7 @@
       if (!list.length) { KN.ui.toast("カードを読めませんでした"); return; }
       const v = visit();
       const box = node(html`<div class="kc">${cardHtml()}</div>`);
-      const foot = node(html`<div class="kc-acts"><button type="button" class="btn js-kc-skip">見送る</button><button type="button" class="btn js-kc-next">次へ</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
+      const foot = node(html`<div class="kc-acts"><button type="button" class="btn btn-soft js-kc-skip">見送る</button><button type="button" class="btn btn-soft js-kc-next">次へ</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
       const paint = () => paintCard(sh.el, v);
       const onSkip = (mark) => () => {
         KN.motion.fire("select");

@@ -162,9 +162,9 @@ button, [role="tab"] {
 }
 
 /* 字は墨へ二割寄せる（淡い地の上で 3.78:1 だった。暗い面では明るい側へ寄る）。 */
-.btn-danger { background: var(--c-danger-soft); color: color-mix(in srgb, var(--c-danger) 80%, var(--c-text)); }
+.btn-danger { background: var(--c-danger); color: var(--c-bg); }
 @media (hover: hover) {
-  .btn-danger:hover { background: color-mix(in srgb, var(--c-danger) 16%, transparent); }
+  .btn-danger:hover { background: color-mix(in srgb, var(--c-danger) 88%, var(--c-text)); }
 }
 
 .btn-block { width: 100%; }
@@ -218,26 +218,27 @@ button, [role="tab"] {
 
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* 紙の欄は、頁の行と同じ一行：左の列に欄の名、中に中身。罫は言葉の頭から紙の右の端まで一本で、打つ字はその上に乗る（欄は自分の線を持たない）。 */
-.sheet .field:not([hidden]) {
+:is(.sheet, .set-scroll) .field:not([hidden]) {
   display: grid; grid-template-columns: var(--col) minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 0;
   min-height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut);
   background: linear-gradient(var(--ln, var(--c-border)) 0 0) var(--col) 100% / 100% var(--lw, 1px) no-repeat;
 }
-.sheet .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
-.sheet .field > * { grid-column: 2 / -1; min-width: 0; }
-.sheet .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
-.sheet .field > .field-label:empty { display: none; }
-.sheet .field :is(.input, .textarea) { border: 0; box-shadow: none; }
-.sheet .field > .input:has(+ .unit) { grid-column: 2; }
-.sheet .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
-.sheet .field:has(> textarea) { align-items: start; }
-.sheet .field > textarea { padding: 15px 0; resize: none; }
-.sheet .field:has(> textarea) > .field-label { padding-top: 20px; }
-.sheet .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
-.sheet .field > .unf-title { margin-bottom: 0; }
+:is(.sheet, .set-scroll) .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
+:is(.sheet, .set-scroll) .field > * { grid-column: 2 / -1; min-width: 0; }
+:is(.sheet, .set-scroll) .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+:is(.sheet, .set-scroll) .field > .field-label:empty { display: none; }
+.field-label > svg { width: 24px; height: 24px; vertical-align: middle; }
+:is(.sheet, .set-scroll) .field :is(.input, .textarea) { border: 0; box-shadow: none; }
+:is(.sheet, .set-scroll) .field > .input:has(+ .unit) { grid-column: 2; }
+:is(.sheet, .set-scroll) .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
+:is(.sheet, .set-scroll) .field:has(> textarea) { align-items: start; }
+:is(.sheet, .set-scroll) .field > textarea { padding: 15px 0; resize: none; }
+:is(.sheet, .set-scroll) .field:has(> textarea) > .field-label { padding-top: 20px; }
+:is(.sheet, .set-scroll) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
+:is(.sheet, .set-scroll) .field > .unf-title { margin-bottom: 0; }
 /* 数を打つ欄は、数を大きく。 */
-.sheet .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
-.sheet .field .is-fig::placeholder { font-weight: var(--fw-regular); }
+:is(.sheet, .set-scroll) .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
+:is(.sheet, .set-scroll) .field .is-fig::placeholder { font-weight: var(--fw-regular); }
 .sheet :is(.stack, .sc-form):has(> :is(.field, .field-row, .sc-two)) { gap: 0; }
 .sheet .field-row { display: block; }
 .sheet .field-row.is-4 { display: grid; padding-left: var(--col); }
@@ -318,52 +319,24 @@ button, [role="tab"] {
 
 /* ---------------- picking a product's picture ---------------- */
 
-.icon-auto {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  text-align: left;
-  padding: var(--sp-3);
-  background: var(--c-surface-2);
-  border: 1.5px solid transparent;
-  border-radius: var(--r-md);
-  transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease);
-}
-.icon-auto.is-on { border-color: var(--c-sel); background: var(--c-surface-2); }
-
-/* 「この絵はちがう、と記録する」。探す欄のすぐ下に置く小さな腕組みボタン
-   ——押すと「次に選ぶ絵と一緒に記録する」腕組み状態になり、そのまま
-   グリッドか「おまかせ」を選ぶと report が書かれる。地の色は icon-auto と
-   同じ考え方（is-on で基調色に染める）。 */
-.icon-report-toggle {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  width: 100%;
-  text-align: left;
-  padding: var(--sp-2) var(--sp-3);
-  background: var(--c-surface-2);
-  border: 1.5px solid transparent;
-  border-radius: var(--r-md);
-  color: var(--c-text-2);
-  font-size: var(--fs-sm);
-  transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease), color var(--m-state) var(--ease);
-}
-.icon-report-toggle svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
-.icon-report-toggle.is-on {
-  border-color: var(--c-primary);
-  background: var(--c-primary-soft);
-  color: var(--c-primary-ink);
-}
+/* 絵を選ぶ紙の頭の行（おまかせ・「ちがう」の記録）：左の列に絵、選んでいるものに ✓。 */
+.icon-line { display: flex; align-items: center; width: calc(100% + var(--gut)); min-height: var(--row-h); padding: 6px var(--gut) 6px 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; text-align: left; }
+.icon-line-i { flex: none; width: var(--col); }
+.icon-line svg { width: 24px; height: 24px; }
+.icon-line > svg { width: var(--ico-sm); height: var(--ico-sm); }
+.icon-line.is-on { color: var(--c-ink); font-weight: var(--fw-bold); }
+.icon-line:active { opacity: var(--press-fade); }
 .icon-report-text { flex: 1; min-width: 0; }
+.icon-report-text small { display: block; color: var(--c-text-2); font-size: var(--fs-sm); }
+.icon-h { margin: var(--sp-6) calc(-1 * var(--gut)) var(--sp-3) 0; padding-bottom: 6px; border-bottom: 1px solid var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+.icon-none { margin: var(--sp-4) 0 var(--sp-2) var(--col); color: var(--c-text-2); }
 
 /* Six across on a phone: big enough to tell a jug from a bottle, small
    enough that the whole set is a few flicks rather than a scroll. */
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
-  gap: var(--sp-2);
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 2px;
 }
 
 .icon-cell {
@@ -371,13 +344,12 @@ button, [role="tab"] {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: var(--sp-2) 0;   /* 名前五字（ケチャップ）が一行に入る幅 */
-  border-radius: var(--r-sm);
-  border: 2px solid transparent;
-  transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease), transform var(--m-press), scale var(--m-press);
+  padding: 10px 0;   /* 名前五字（ケチャップ）が一行に入る幅 */
+  transition: background var(--m-state) var(--ease), scale var(--m-press) var(--ease);
 }
 .icon-cell:active { scale: var(--press-dot); }
-.icon-cell.is-on { border-color: var(--c-sel); background: var(--c-surface-2); }
+.icon-cell.is-on { background: var(--c-sel); }
+.icon-cell.is-on :is(.icon-cell-label, .p-icon) { color: var(--c-sel-on); }
 .icon-cell-mark { display: grid; place-items: center; height: 30px; }
 .icon-cell-mark .p-icon { width: 27px; height: 27px; vertical-align: 0; }  /* 入れもの：絵選びの升 */
 .icon-cell-label {
@@ -402,14 +374,12 @@ button, [role="tab"] {
   display: flex;
   align-items: center;
   align-self: flex-start;
-  gap: var(--sp-2);
-  background: var(--c-surface-2);
-  border-radius: var(--r-sm);
+  gap: 2px;
 }
 .stepper-btn {
   width: 48px; height: 48px;
-  border-radius: var(--r-sm);
-  color: var(--c-ink);
+  background: var(--c-surface-2);
+  color: var(--c-text);
   display: grid;
   place-items: center;
   transition: transform var(--m-press) var(--ease), scale var(--m-press) var(--ease), background var(--m-state) var(--ease);
@@ -596,6 +566,7 @@ button, [role="tab"] {
 
 /* 紙の中の見出しは、頁の見出しと同じ（太い字と墨の罫）。 */
 .sheet .section-title { min-height: 44px; margin: var(--sp-6) calc(-1 * var(--gut)) 0 0; color: var(--c-text); font-size: var(--fs-xl); line-height: 1.3; box-shadow: inset 0 -1px 0 var(--c-text); }
+.sheet .section-title + :is(p, .diet-note, .textarea) { margin-top: var(--sp-3); }
 
 /* An inline icon in a section heading has no box of its own to be sized by —
    without this it inherits the 24-unit viewBox at font size and fills the
@@ -872,7 +843,7 @@ button, [role="tab"] {
   flex: none;
 }
 /* × は左の列、題は言葉の頭（x=72）。下の罫は頁の見出しと同じ墨。 */
-.sheet-head > .js-close { width: 44px; height: 44px; margin: 0 calc(var(--gut) + var(--col) - 53px) 0 9px; }
+.sheet-head > .js-close { width: 44px; height: 44px; margin: 0 calc(var(--gut) + var(--col) - 49px) 0 5px; }
 .sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-head { background: linear-gradient(var(--c-text) 0 0) var(--gut) 100% / 100% 1px no-repeat; }
 
 .sheet-title {
@@ -892,6 +863,7 @@ button, [role="tab"] {
 .hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-text); }
 .hero-node .todo-mark,
 .hero-node svg { width: 38px; height: 38px; }  /* 入れもの：紙の頭の絵 */
+.hero-node > svg, .hero-node > .todo-mark > svg { margin-left: -4px; }   /* 絵の線の端を x=20 に */
 .sheet.is-open .rec-hero.is-pop .hero-node { animation: arrive-pop var(--m-poke) var(--spring) both; }
 /* 行の丸薬から頭の丸薬へ伸びる影武者（ui.js の morphPill。transform だけ）。 */
 .sheet-morph {
@@ -965,7 +937,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .hero-fact.is-fav { color: var(--c-warn); }
 .hero-fact.is-subs i { font-style: normal; font-variant-numeric: tabular-nums; }
 /* 頭を敷いたときは、題の行は無く、閉じるが左・⋯ が右の一段だけ（その下から頭）。 */
-.sheet.has-hero .sheet-head { position: absolute; top: 14px; left: 10px; right: 10px; z-index: 2; padding: 0; gap: 0; }
+.sheet.has-hero .sheet-head { position: absolute; top: 14px; left: 0; right: 8px; z-index: 2; padding: 0; gap: 0; }
 .sheet.has-hero .sheet-title { display: none; }
 .sheet.has-hero .sheet-head .icon-btn { width: 44px; height: 44px; }
 .sheet.has-hero .sheet-head .js-menu { margin-left: auto; }
@@ -1162,7 +1134,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .sheet-foot { --foot-drop: 0px; flex: none; display: flex; margin: auto calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); background: var(--c-sheet); }
 .sheet-foot > * { flex: 1 1 auto; min-width: 0; }
 .sheet-foot > .btn-sm { height: var(--row-h-compact); }
-.sheet-foot > :is(.stack, .btn-row, .ask-foot, .kc-acts, .arc-foot) { gap: 0; }
+.sheet-foot > :is(.stack, .btn-row, .ask-foot, .kc-acts, .arc-foot) { gap: 2px; }
 .sheet-foot .btn:not(.btn-sm) { height: calc(58px + var(--foot-drop)); padding-bottom: var(--foot-drop); }
 .sheet-foot .btn:not(.btn-sm):active { scale: none; box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 :root:not(.kb-open) .sheet-foot { --foot-drop: var(--tab-drop); position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; }
@@ -1322,13 +1294,13 @@ button.hero-node:active { scale: var(--press-dot); }
   position: fixed;
   left: 50%;
   /* ＋ のぶんは上げない——帯のすぐ上の低い位置に。＋ には重なってよい（上に出る）。 */
-  bottom: calc(var(--tabbar-space) + var(--sp-3));
+  bottom: var(--tabbar-space);
   translate: -50% 0;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
-  width: min(100% - 24px, 440px);
+  gap: 1px;
+  width: 100%;
   pointer-events: none;
 }
 
@@ -1336,9 +1308,8 @@ button.hero-node:active { scale: var(--press-dot); }
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  min-height: 52px;
-  padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4);
-  border-radius: var(--r-sm);
+  min-height: 56px;
+  padding: var(--sp-2) calc(var(--gut) - 10px) var(--sp-2) var(--gut);
   position: relative;
   /* 一言は墨の地（暗い面では生成りの地に墨の字）。「元に戻す」は朱（--c-now を地の色で薄めた字。墨の上で 4.9 以上）。 */
   background: var(--c-text);
@@ -1366,7 +1337,6 @@ button.hero-node:active { scale: var(--press-dot); }
   color: color-mix(in srgb, var(--c-now) 50%, var(--c-bg));
   font-weight: var(--fw-bold);
   padding: 6px 10px;
-  border-radius: var(--r-sm);
   flex: none;
 }
 .toast-action:active { opacity: var(--press-fade); }
@@ -1375,9 +1345,9 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 
 /* 紙・小窓の上の一言は画面の上に（ui.js の toast・点検7）。広い幅は下の角のまま（紙は中央の窓）。 */
-@media (max-width: 639.98px) { .toast-root.is-top { top: calc(var(--safe-t) + var(--sp-3)); bottom: auto; } }
-@keyframes toast-in  { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes toast-out { to   { opacity: 0; transform: translateY(8px) scale(.98); } }
+@media (max-width: 639.98px) { .toast-root.is-top { top: var(--safe-t); bottom: auto; } }
+@keyframes toast-in  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to   { opacity: 0; transform: translateY(8px); } }
 
 /* On wide screens the sheet is a centred dialog, so a centred toast would
    sit on top of its footer buttons. Tuck it into the corner instead. */
@@ -1413,6 +1383,7 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 /* Title over subtitle. As a plain inline span the two ran together on one
    line, and the title's ellipsis never had a box to overflow. */
+.row-t { flex: none; width: var(--col); margin-right: calc(-1 * var(--sp-3)); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-sub { font-size: var(--fs-sm); color: var(--c-text-2); margin-top: 1px; }

@@ -1450,10 +1450,9 @@
         <div class="js-want"></div>
         ${/* 時刻は、既定では押した瞬間（addUrge が控える）。あとから思い出して書くときのために、
               押すと車輪で選び直せる。直したときだけ time を渡す。 */""}
-        <div class="rec-when">
-          <label class="rec-when-i">${icon("clock")}<input type="hidden" class="input js-urge-time" data-when="time" aria-label="飲みたくなった時刻"
+        <label class="field"><span class="field-label">時刻</span>
+          <input type="hidden" class="input js-urge-time" data-when="time" aria-label="飲みたくなった時刻"
                  value="${editing ? urgeTime(editing) : U.nowTime()}"></label>
-        </div>
         <button type="button" class="urge-more js-more" aria-expanded="false">
           <span class="urge-more-t"></span>
           <span class="urge-more-c">${icon("chevron")}</span>
@@ -1960,10 +1959,7 @@
       <div class="stack diet-form">
         ${/* RS 2回目：何（札・ほかのお酒）→ いつ（時刻の札）→ 詳細（気分）。日は頭の小さな字。 */""}
         ${editing ? "" : html`
-          <div class="field">
-            <span class="field-label">よく飲むもの</span>
-            <div class="drink-fav js-fav"></div>
-          </div>
+          <div class="drink-fav js-fav" role="group" aria-label="よく飲むもの"></div>
           <div class="drink-picks js-picks"></div>`}
         ${editing ? html`<div class="drink-pick js-step" hidden>
             <span class="drink-pick-name">本数</span>
@@ -1974,8 +1970,8 @@
             </div>
           </div>` : ""}
         <label class="field">
-          ${editing ? html`<span class="field-label">飲んだもの</span>` : ""}
-          <input class="input js-q" placeholder="${editing ? "" : "ほかのお酒"}" aria-label="飲んだもの"
+          <span class="field-label">${editing ? "飲んだ\u200bもの" : "ほかの\u200bお酒"}</span>
+          <input class="input js-q" aria-label="飲んだもの"
                  autocomplete="off" autocapitalize="off" spellcheck="false"
                  value="${editing ? editing.raw || DR.describeItem(editing) : ""}">
         </label>
@@ -1984,16 +1980,15 @@
         ${/* 飲むたびに書き足すものなので、時刻を持たせます。あとで
               「いつ飲みはじめたか」「何時間かけたか」を見るために。
               既定はいま——たいてい、飲んだそのときに書くので。 */""}
-        <div class="rec-when">
-          <label class="rec-when-i">${icon("clock")}<input class="input js-time" type="hidden" data-when="time" data-clear aria-label="時刻"
+        <label class="field"><span class="field-label">時刻</span>
+          <input class="input js-time" type="hidden" data-when="time" data-clear aria-label="時刻"
                  value="${editing ? (editing.time || "") : U.nowTime()}"></label>
-        </div>
         <button type="button" class="urge-more js-more" aria-expanded="false">
           <span class="urge-more-t"></span><span class="urge-more-c">${icon("chevron")}</span>
         </button>
         <div class="stack js-rest" hidden>
           <label class="field">
-            <span class="field-label">そのときの気分</span>
+            <span class="field-label">気分</span>
             <input class="input js-mood"
                    autocomplete="off" autocapitalize="off" spellcheck="false"
                    value="${editing ? editing.mood || "" : ""}">
@@ -2190,12 +2185,12 @@
       mine.forEach((d) => {
         const row = node(html`
           <button class="row">
+            <span class="row-t">${d.time || ""}</span>
             <span class="row-main">
-              <span class="row-title">${d.time ? d.time + "　" : ""}${DR.describeItem(d)}</span>
+              <span class="row-title">${DR.describeItem(d)}</span>
               <span class="row-sub">${d.estimated ? "約" : ""}${KN.util.escapeHtml(d.alcoholG)}g ・ ${d.estimated ? "約" : ""}${d.kcal.toLocaleString()}kcal${
                 moodOf(d) ? "　" + moodOf(d) : ""}</span>
             </span>
-            <span class="row-chevron">${icon("edit")}</span>
           </button>
         `);
         row.addEventListener("click", () => { h.close(); openDrinkSheet(day, d.id); });

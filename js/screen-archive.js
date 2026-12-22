@@ -401,6 +401,7 @@
           handle.close();
           goDayTo(key);
         });
+        if (key === here || key === today) c.dataset.ink = U.inkOf(key);
         c.setAttribute("aria-label", `${month + 1}月${n}日${key === today ? "（今日）" : ""}${logged[key] ? " log あり" : ""}`);
         grid.append(c);
       }
@@ -433,7 +434,7 @@
     function paint(next, dir) {
       if (next) level = next;
       const from = yearsFrom();
-      up.querySelector(".js-up-t").textContent = level === "day" ? `${year}年${month + 1}月` : level === "month" ? `${year}年` : `${from}–${from + 11}`;
+      up.querySelector(".js-up-t").replaceChildren(...(level === "day" ? [node(html`<small>${year}年</small>`), `${month + 1}月`] : [level === "month" ? `${year}年` : `${from}–${from + 11}`]));
       up.disabled = level === "year";
       up.setAttribute("aria-label", level === "day" ? `${year}年${month + 1}月（月を選ぶ）` : level === "month" ? `${year}年（年を選ぶ）` : `${from}年から${from + 11}年`);
       const face = level === "day" ? dayGrid() : level === "month" ? monthGrid() : yearGrid();

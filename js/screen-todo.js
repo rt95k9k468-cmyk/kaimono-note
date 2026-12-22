@@ -1315,8 +1315,8 @@
       if (!mins.includes(bm)) mins.push(bm);
       mins.sort((a, b) => a - b);
       wheelBox.textContent = "";
-      wheels.h = wheelCol(Array.from({ length: 24 }, (_, i) => i), "時", (v) => `${v}時`);
-      wheels.m = wheelCol(mins, "分", (v) => `${String(v).padStart(2, "0")}分`);
+      wheels.h = wheelCol(Array.from({ length: 24 }, (_, i) => i), "時", (v) => KN.util.figure(v, "時"));
+      wheels.m = wheelCol(mins, "分", (v) => KN.util.figure(String(v).padStart(2, "0"), "分"));
       wheels.base = base;
       wheelBox.append(wheels.h.el, wheels.m.el);
     }

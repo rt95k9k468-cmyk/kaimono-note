@@ -273,7 +273,7 @@
      2026年11月10日に八つを同じ濃さの伝統色へ引き直し、「季節」（今日の節気の色）を足した（docs/redesign.md 4節）。
      見本の色（swatch）は明るい面の `--c-primary` と同じ数値。 */
   const ACCENTS = [
-    { id: "day",     label: "曜日",   swatch: "conic-gradient(#e60012 0 14.3%, #4b3fa8 0 28.6%, #ff5a1f 0 42.9%, #007f8c 0 57.1%, #1a8038 0 71.4%, #f2b600 0 85.7%, #0068b7 0)" },
+    { id: "day",     label: "曜日",   swatch: "linear-gradient(90deg, #4b3fa8 14.3%, #ff5a1f 0 28.6%, #007f8c 0 42.9%, #1a8038 0 57.1%, #f2b600 0 71.4%, #0068b7 0 85.7%, #e60012 0)" },
     { id: "sumi",    label: "墨",     swatch: "#15171a" },
     { id: "orange",  label: "朱",     swatch: "#bf4128" },
     { id: "blue",    label: "藍",     swatch: "#2b5a8c" },
@@ -283,7 +283,7 @@
     { id: "sky",     label: "浅葱",   swatch: "#1c6f80" },
     { id: "apricot", label: "柿",     swatch: "#a04d17" },
     { id: "rose",    label: "臙脂",   swatch: "#9e3443" },
-    { id: "season",  label: "季節",   swatch: "conic-gradient(#9f4f6c, #49742f, #186ea0, #935d0d, #59688b, #9f4f6c)" },
+    { id: "season",  label: "季節",   swatch: "linear-gradient(90deg, #9f4f6c 25%, #49742f 0 50%, #935d0d 0 75%, #59688b 0)" },
   ];
   const cleanAccent = (v) => (ACCENTS.some((a) => a.id === v) ? v : "orange");
   /* 紙の色（2026年12月17日、利用者「暗いし地味」→ 見比べた四つを「どれも選べるように」）。id は data-paper の値。

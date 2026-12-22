@@ -137,13 +137,14 @@
   }
 
   /* 明るさは、字の札ではなく**小さな画面の絵**で選ぶ（iPhone の「画面表示と明るさ」と同じ形）。
-     「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描き、
-     いまの刷り色の帯を一本入れる（色を選んだ結果も、ここで一緒に見える）。下に丸い印。 */
+     「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描く頁の見本
+     （空の写真・下辺に立つ日・左の列と行・刷り色の ＋）。「自動」は二枚を半分ずつ。 */
   const THEMES = [
     { id: "auto",  label: "自動" },
     { id: "light", label: "ライト" },
     { id: "dark",  label: "ダーク" },
   ];
+  const shot = (tone) => html`<span class="theme-shot is-${tone}"><b>${new Date().getDate()}</b><i></i><i></i><i></i></span>`;
   function themeCard(theme) {
     const el = node(html`
       <div class="set-card is-pad">
@@ -151,9 +152,8 @@
           ${THEMES.map((t) => html`
             <button type="button" class="theme-pick" data-theme="${t.id}" role="radio"
                     aria-checked="${String(theme === t.id)}">
-              <span class="theme-shot is-${t.id}" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="theme-face" aria-hidden="true">${t.id === "auto" ? html`${shot("light")}${shot("dark")}` : shot(t.id)}</span>
               <span class="theme-name">${t.label}</span>
-              <span class="theme-mark" aria-hidden="true">${icon("check")}</span>
             </button>`)}
         </div>
       </div>
@@ -227,7 +227,7 @@
     paintAccents(accents.querySelector(".js-accents"));
     const papers = node(html`
       <div class="set-card is-pad">
-        <div class="accent-row is-grid is-five js-papers" role="group" aria-label="紙の色"></div>
+        <div class="accent-row is-grid js-papers" role="group" aria-label="紙の色"></div>
       </div>
     `);
     paintPapers(papers.querySelector(".js-papers"));
@@ -441,7 +441,7 @@
         <div class="js-rep-body"></div>
         <h2 class="set-head is-flush">ことばを確かめる</h2>
         <div class="set-card is-pad">
-          <div style="display:flex;gap:8px">
+          <div class="rep-add">
             <input class="input js-rep-text grow" placeholder="例：一本満足バー"
                    autocomplete="off" autocapitalize="off" spellcheck="false">
             <button type="button" class="btn btn-soft js-rep-add">報告する</button>
