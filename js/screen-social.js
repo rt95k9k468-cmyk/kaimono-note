@@ -347,7 +347,7 @@
   /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
   const swipeOn = (li, act) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
-  const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${title}</span>${link || ""}</h2></section>`);
+  const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
   /** 相手の顔（人か家）か絵。 */
   const leadOf = (s, fo) => { const x = (s.personId && fo.people.find((p) => p.id === s.personId)) || (s.householdId && fo.houses.find((h) => h.id === s.householdId));
     return x ? F().face(x, 40, fo) : F().ped(F().kind(s)); };
@@ -1535,7 +1535,7 @@
 
   /** 一段（見出し＋行）。rows は [{ text, tag, when, tap, lead, pill }]。行は F().row（右は when か「›」の一つだけ。AUDIT A2）。 */
   function infoPart(title, rows) {
-    const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${title}</span></h2><ul class="card sc-rows"></ul></section>`);
+    const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${KN.util.figured(title)}</span></h2><ul class="card sc-rows"></ul></section>`);
     sec.lastChild.append(...rows.map((r) => F().row({ lead: r.lead, title: r.text, sub: r.tag, pill: r.pill, end: r.when || null, go: r.tap })));
     return sec;
   }

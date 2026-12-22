@@ -2176,7 +2176,7 @@
     const key = KN.productIcons.findKey(product.name)
       || (cat && KN.productIcons.findKey(cat.name));
     return KN.util.raw(
-      markOf(key) || KN.productIcons.fallback(productColor(product))
+      markOf(key) || KN.productIcons.fallback()
     );
   }
 

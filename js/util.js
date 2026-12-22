@@ -381,6 +381,8 @@
   const weekdayJa = (key) => { const d = dayDate(key); return d ? WEEKDAYS[d.getDay()] : ""; };
   /** 数と小さな単位（回す列など）。 */
   const figure = (n, u) => html`${n}<small>${u}</small>`;
+  /** 日付で始まる見出し（「2026年12月」「12月22日(火)」）も、数字と小さな単位に。 */
+  const figured = (t) => (/^\d+[年月]/.test(t) ? String(t).split(/(\d+[年月日]|\(.\)$)/).map((p) => (/^\d+[年月日]$/.test(p) ? figure(p.slice(0, -1), p.slice(-1)) : /^\(/.test(p) ? html`<small>${p}</small>` : p)) : t);
   /** その日の刷り色の番号（0＝日曜・祝日 〜 6＝土曜。base.css の data-accent="d◯" と data-ink）。 */
   const inkOf = (key) => { const d = dayDate(key); return !d || (KN.holiday && KN.holiday.of(key)) ? 0 : d.getDay(); };
   const dayOfWeek = (key) => { const d = dayDate(key); return d ? d.getDay() : null; };
@@ -973,7 +975,7 @@
   const folded = (k) => FOLDED.has(k);
 
   KN.util = {
-    FOLDED, folded, inkOf, figure,
+    FOLDED, folded, inkOf, figure, figured,
     raw, html, node, frag, escapeHtml,
     uid, clamp, debounce,
     yen, yenFine, parseNum,

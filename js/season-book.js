@@ -208,7 +208,7 @@
         secs.push(sec);
       });
       wrap.replaceChildren(...secs);
-      if (h && h.el) { const t = h.el.querySelector(".sheet-title"); if (t) t.textContent = `${year}年${month}月`; }
+      if (h && h.el) { const t = h.el.querySelector(".sheet-title"); if (t) t.replaceChildren(...node(html`<i>${KN.util.figured(`${year}年${month}月`)}</i>`).childNodes); }
     }
     const step = (d) => { KN.motion.fire("select"); const t = new Date(year, month - 1 + d, 1); year = t.getFullYear(); month = t.getMonth() + 1; paint(); };
     nav.querySelector(".js-prev").addEventListener("click", () => step(-1));

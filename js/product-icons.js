@@ -823,13 +823,8 @@
     return best ? best.icon : "";
   }
 
-  /** Nothing matched the name: a plain package, painted in whatever colour the
-   *  category uses, so the row still belongs to a group by sight. */
-  const fallback = (tint) => S(`
-    <rect x="3.4" y="5.6" width="17.2" height="14.4" rx="2" fill="${KN.util.escapeHtml(tint || "#b9c3be")}"/>
-    <rect x="3.4" y="5.6" width="17.2" height="4.2" rx="2" fill="#000000" opacity=".17"/>
-    <rect x="10.9" y="9.8" width="2.2" height="10.2" fill="#000000" opacity=".13"/>
-  `);
+  /** どの言葉にも当たらない品：箱（ほかの品と同じ、墨の形ひとつ）。 */
+  const fallback = () => S(`<path fill="currentColor" fill-rule="evenodd" d="M3 4h18v4H3zM4 9.4h5.6v4.2h4.8V9.4H20V20H4z"/>`);
 
   /* ---------------- choosing one by hand ---------------- */
 

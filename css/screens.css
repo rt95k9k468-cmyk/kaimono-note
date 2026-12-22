@@ -1175,9 +1175,7 @@
 
 /* ---- 頭（大きな題と、貼りつく帯） ----
 
-   参考画面は大きな「設定」が出ていて、送ると帯のまん中の小さい題に
-   入れ替わります。くらしノートの設定は歯車から開く引き出しなので、
-   左上に丸い戻るが**いつも**居ます（参考画像3の中の画面と同じ形）。 */
+   大きな題は、送ると帯の小さい題に入れ替わる。戻るは左上にいつも居る。 */
 
 .set-nav {
   flex: none;
@@ -1320,8 +1318,7 @@
 .set-title {
   flex: 1;
   min-width: 0;
-  /* **太字にしません。** 参考画面の題は標準の太さです——設定は一行ずつ
-     読んで選ぶ画面なので、全部が太いと、どれが見出しかが言えなくなります。 */
+  /* 太字にしない——一行ずつ読んで選ぶ画面なので、全部が太いと見出しが言えない。 */
   font-weight: var(--fw-regular);
   display: flex;
   flex-direction: column;
@@ -1371,9 +1368,7 @@
 /* 外観の行は、字ではなく**いまの色そのもの**を出します。丸にしない——歯車の知らせの点（控え・同期）と紛れるので、角丸の色札。 */
 .set-dot { display: block; width: 24px; height: 16px; }
 
-/* 戻せない操作。**四角ではなく、赤い絵と赤い字**（参考画面の「アプリを
-   初期化」と同じ）——色の付いた四角は「行き先」の印なので、そのまま
-   着せると、消す操作が普通の行き先と同じ顔になります。 */
+/* 戻せない操作は、赤い絵と赤い字。 */
 .set-row.is-danger { color: var(--c-danger); }
 .set-glyph {
   flex: none;
@@ -1550,7 +1545,7 @@
 .seg-btn.is-seg-slide { position: relative; isolation: isolate; background: transparent; }
 .seg-btn.is-seg-slide::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  border-radius: inherit; background: var(--c-primary-fill);
+  background: var(--c-sel);
   transform-origin: 0 50%;
   animation: seg-slide var(--m-check) var(--ease-settle) both;
 }
@@ -1768,7 +1763,7 @@ button.section-note:active { opacity: var(--press-fade); }
 .diet-drink-row b { flex: 1 1 100%; font-size: var(--fs-md); color: var(--c-text); }
 .diet-drink-row.is-sum { margin-top: var(--sp-1); border-top: 1px solid var(--c-text); }
 .diet-form > .js-read { margin-left: var(--col); }
-.diet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.diet-chips { display: flex; flex-wrap: wrap; gap: 2px; }
 
 /* よく飲むもの（お酒の紙）。4列×2段の格子で、縦に同じ種類（ビール／糖質ゼロ、
    ビール4%／6%、焼酎／焼酎半分、ワイン／ワイン半分）。札の場所が決まっていれば、毎晩同じ
@@ -1843,7 +1838,6 @@ button.section-note:active { opacity: var(--press-fade); }
 .urge-sec-opt { font-size: var(--fs-sm); color: var(--c-text-3); }
 .urge-sec-body { display: flex; flex-direction: column; gap: 10px; padding-left: var(--col); }
 /* 札は段の中では少しゆったり（既定の 6px だと、40pxの札が詰まって見える）。 */
-.urge-sec .diet-chips { gap: var(--sp-2); }
 
 /* ---- 1〜5 ---- */
 
@@ -1916,6 +1910,7 @@ button.section-note:active { opacity: var(--press-fade); }
 .diet-slot-kcal { margin-left: auto; font: 700 calc(23px * var(--fs-k)) / 1.1 var(--font-num); color: var(--c-text); }
 .diet-slot-kcal small { margin-left: 2px; font: 400 calc(12px * var(--fs-k)) var(--font); color: var(--c-text-2); }
 .diet-slot-view { position: relative; flex-direction: row; align-items: center; gap: 0; min-height: var(--row-h-card); padding-block: 7px; cursor: pointer; transition: opacity var(--m-state) var(--ease); }
+.diet-slot-view:not(:has(.diet-slot-text)) { min-height: var(--row-h); }   /* まだ書いていない枠は一行の行 */
 .diet-slot-view[role="button"]:active { opacity: var(--press-fade); transition-delay: var(--m-press); }
 .hl-slot-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .diet-slot-text { font-size: var(--fs-sub); line-height: 1.45; color: var(--c-text-2); overflow-wrap: anywhere; }
@@ -2346,6 +2341,7 @@ a.btn { text-decoration: none; }
 /* その候の日々：日の数字（その日の刷り色）は左の列、書き出しは言葉の線から。 */
 .sb-mpage .ima-pages { display: block; }
 .sb-mpage .ima-page { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: baseline; width: 100%; padding: 10px var(--gut) 6px 0; }
+.sb-mpage .ima-text { padding: 0; }
 .sb-d { font-size: var(--fs-xs); color: var(--c-text-2); white-space: nowrap; }
 .sb-d b { margin-right: 4px; font: 700 calc(23px * var(--fs-k)) / 1 var(--font-num); color: var(--c-fig); }
 .sb-nav { display: flex; align-items: center; justify-content: space-between; }
@@ -4818,7 +4814,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .rv-go[aria-expanded="true"] .rv-go-chev { rotate: 90deg; }
 .rv-more[hidden] { display: none; }
 /* 何を待つか：敷いた板（お酒の板と同じ）。 */
-.chip-row.wait-for { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin: 0 calc(-1 * var(--gut)); }
+.chip-row.wait-for { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(-1 * var(--gut)); }
 .wait-for .chip { min-height: 72px; font-size: var(--fs-row); }
 
 /* ---------- これからの二週間（R7・js/upcoming.js） ----------
@@ -5337,7 +5333,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .hl-hero.is-kg .hl-hero-s { grid-column: 1 / -1; padding-right: var(--gut); }
 .hl-hero.is-kg .hl-spark { grid-area: 1 / 2 / 3 / 3; align-self: end; }
 /* 食事：見出しと計を一行に、下に枠ごとの帯。 */
-.hl-hero.is-kcal .hl-hero-in { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: var(--sp-6) var(--gut) var(--sp-3); }
+.hl-hero.is-kcal .hl-hero-in { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; padding: var(--sp-5) var(--gut) var(--sp-3); }
 .hl-hero.is-kcal .hl-hero-v { font: 700 min(calc(38px * var(--fs-k)), 14cqi) / 1.1 var(--font-num); }
 .hl-hero.is-kcal :is(.hl-hero-s, .hl-foot, .hl-prot) { grid-column: 1 / -1; }
 /* 開いたとき、前の記録から数えて変わる（U16・countWeight）：本当の字は透かし、途中の数を重ねる。 */
@@ -5572,11 +5568,11 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; font-size: var(--fs-md); line-height: 1.45; white-space: nowrap; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
 /* 日付の塊 */
-:is(#screen-social, .sc-plan) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-xs); line-height: 1.4; color: var(--c-text-2); white-space: nowrap; }
-:is(#screen-social, .sc-plan) .sc-dblock b { margin-bottom: calc(12px * var(--fs-k)); font: 800 calc(26px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text); }
-:is(#screen-social, .sc-plan) .sc-dblock[data-ink] b { color: var(--c-fig); }
-:is(#screen-social, .sc-plan) .sc-dblock b small { font: var(--fw-bold) .5em var(--font); }
-:is(#screen-social, .sc-plan) .sc-dblock i { font-style: normal; }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-xs); line-height: 1.4; color: var(--c-text-2); white-space: nowrap; }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock b { margin-bottom: calc(12px * var(--fs-k)); font: 800 calc(26px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text); }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock[data-ink] b { color: var(--c-fig); }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock b small { font: var(--fw-bold) .5em var(--font); }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock i { font-style: normal; }
 :is(#screen-social, .sc-plan) .sc-left { font-size: var(--fs-md); color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-left.is-near { font-weight: var(--fw-bold); color: var(--c-ink); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
@@ -5648,7 +5644,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-ai-part { display: flex; flex-direction: column; border-top: 1px solid var(--c-text); margin: var(--sp-5) 0 0 var(--gut); padding-right: var(--gut); }
 #screen-social .sc-ai-part > .btn-row { gap: 2px; }
 #screen-social .sc-ai-part > :is(.btn, .btn-row, .textarea, .js-diff, .js-undo) { margin-top: var(--sp-4); }
-#screen-social .sc-ai > .js-tab .chip-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 4px var(--gut); }
+#screen-social .sc-ai > .js-tab .chip-row { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px var(--gut); }
 #screen-social .sc-ai > .js-tab .chip { justify-content: center; min-height: 40px; }
 #screen-social .sc-ai-part .chip-row { flex-wrap: wrap; padding-inline: 0; }
 .sc-ai-text { min-height: 8lh; max-height: 32dvh; overflow: auto; resize: none; font-size: var(--fs-sub); }
@@ -5705,7 +5701,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form { display: flex; flex-direction: column; }
 /* 贈り物の向き：紙の頭の、端から端までの板。 */
 .sheet .sc-form > .js-dir { margin: 0 calc(var(--gut) * -1); }
-.sheet .sc-form > .js-dir > .chip-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0; }
+.sheet .sc-form > .js-dir > .chip-row { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; }
 .sc-form > .js-dir .chip { justify-content: center; min-height: var(--row-h); padding: 0; }
 #screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: 0; }
 /* 会の物の一行：だれから（押すと選ぶ）と外す、品物と金額。 */

@@ -461,7 +461,7 @@ button, [role="tab"] {
 
 .chip-row {
   display: flex;
-  gap: var(--sp-2);
+  gap: 2px;   /* 押し板は 2px の隙間で並ぶ（.seg と同じ） */
   overflow-x: auto;
   overflow-y: hidden;   /* 横にだけ送る（.price-add .chip-wrap と同じ。11月26日） */
   scrollbar-width: none;
@@ -487,7 +487,6 @@ button, [role="tab"] {
 .sheet .chip-row, .note-pop:is(.is-form, .is-pick) .chip-row, .pop-cal-chips .chip-row {
   flex-wrap: wrap;
   overflow: visible;
-  row-gap: var(--sp-2);
   padding-inline: 0;
 }
 
@@ -496,11 +495,10 @@ button, [role="tab"] {
 .sheet .chip-row.js-days, .note-pop.is-form .chip-row.js-days {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
 }
 .sheet .chip-row.js-days .chip, .note-pop.is-form .chip-row.js-days .chip { padding: 0; justify-content: center; min-width: 0; }
 
-.chip-wrap { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 2px; }
 
 .chip {
   display: inline-flex;
@@ -865,6 +863,7 @@ p.empty::after { content: none; }
 .sheet-hero { position: relative; display: flex; align-items: flex-start; padding: 0 var(--gut) var(--sp-4); color: var(--c-text); flex: none; }
 .hero-mark { position: relative; flex: none; }
 .hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-text); }
+.sheet-hero:has(.hero-cap[hidden]) .hero-node { height: 44px; padding-top: 0; }   /* 「いつ」の無い頭は、題の一行にそろえる */
 .hero-node .todo-mark,
 .hero-node svg { width: 38px; height: 38px; }  /* 入れもの：紙の頭の絵 */
 .hero-node > svg, .hero-node > .todo-mark > svg { margin-left: -4px; }   /* 絵の線の端を x=20 に */
@@ -942,6 +941,9 @@ button.hero-node:active { scale: var(--press-dot); }
 .hero-fact.is-subs i { font-style: normal; font-variant-numeric: tabular-nums; }
 /* 頭を敷いたときは、題の行は無く、閉じるが左・⋯ が右の一段だけ（その下から頭）。 */
 .sheet.has-hero .sheet-head { position: absolute; top: 14px; left: 0; right: 8px; z-index: 2; padding: 0; gap: 0; }
+/* 日付で始まる見出し（util.js の figured）：数字は細い字、年・月・日は小さく。 */
+:is(.sheet-title, .sc-h > span):has(> small) { font-family: var(--font-num); font-size: calc(24px * var(--fs-k)); line-height: 1.15; letter-spacing: 0; }
+:is(.sheet-title, .sc-h > span) > small { margin-inline: 1px 5px; font: var(--fw-bold) .7em var(--font); }
 .sheet.has-hero .sheet-title { display: none; }
 .sheet.has-hero .sheet-head .icon-btn { width: 44px; height: 44px; }
 .sheet.has-hero .sheet-head .js-menu { margin-left: auto; }
@@ -1027,7 +1029,7 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
 .sheet-detail > div:empty { display: none; }
-.pd-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.pd-chips { display: flex; flex-wrap: wrap; gap: 2px; margin-left: var(--col); }
 .pd-chip { color: var(--c-text); }
 .pd-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
 .pd-chip[hidden] { display: none; }
@@ -1389,8 +1391,10 @@ button.hero-node:active { scale: var(--press-dot); }
 /* Title over subtitle. As a plain inline span the two ran together on one
    line, and the title's ellipsis never had a box to overflow. */
 .row-t { flex: none; width: var(--col); margin-right: calc(-1 * var(--sp-3)); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }
+.row > .sc-dblock { margin-right: calc(-1 * var(--sp-3)); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-title .mono-num { font-family: var(--font-num); font-size: 1.1em; }
 .row-sub { font-size: var(--fs-sm); color: var(--c-text-2); margin-top: 1px; }
 .row-chevron { color: var(--c-text-3); flex: none; display: grid; place-items: center; }
 .row-chevron svg { width: var(--ico); height: var(--ico); stroke-width: var(--ico-w); }

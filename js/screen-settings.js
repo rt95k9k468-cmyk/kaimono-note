@@ -452,12 +452,10 @@
     ai:     "#9a6fae",
   };
 
-  /* ---------------- 行とカード ----------------
+  /* ---------------- 行の組 ----------------
+     頁と同じ格子（docs/settings.md「見た目は頁と同じ格子」）。 */
 
-     参考画面の実測（1284×2778、3倍）を写したものです。カードは左右20px、
-     行は52px、仕切りは**絵の右**から。 */
-
-  /** 白いカード。null は捨てるので、端末で出せない行をそのまま渡せます。 */
+  /** 行の一組。null は捨てるので、端末で出せない行をそのまま渡せます。 */
   function card(...rows) {
     const list = rows.flat().filter(Boolean);
     if (!list.length) return null;
@@ -468,8 +466,8 @@
 
   const head = (text) => node(html`<h2 class="set-head">${text}</h2>`);
 
-  /** カードの**下**に置く説明。行の中に入れると、行の高さを説明が決めて
-      しまい、設定の一覧が読み物になります（参考画面も外に出しています）。 */
+  /** 組の**下**に置く説明。行の中に入れると、行の高さを説明が決めて
+      しまい、設定の一覧が読み物になります。 */
   const foot = (text) => (text ? node(html`<p class="set-foot">${text}</p>`) : null);
 
   /** めったに要らない説明（つまずいたとき・込み入った組み方）。畳んでおき、
@@ -525,9 +523,6 @@
     const row = node(html`
       <button type="button" class="set-row is-sw" role="switch" aria-checked="${String(!!on)}">
         <span class="set-title">${title}</span>
-        ${/* iOSの「オン/オフラベル」に合わせて、棒と丸を中に描きます
-              ——参考画面の実機がそうなっているので、そこだけ素のスイッチだと
-              端末の中で一つだけ顔が違って見えます。 */""}
         <span class="toggle" aria-hidden="true">
           <span class="toggle-mark"></span>
           <span class="toggle-knob"></span>

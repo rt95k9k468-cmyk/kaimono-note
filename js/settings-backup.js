@@ -65,6 +65,26 @@
 
   /** Several snapshots can land on one day (削除前, 復元前…), so the clock
       time is what actually tells them apart when recovering from a slip. */
+  /** 控えの一覧の一行：左の列にその日（同じ日は一度だけ）、まん中に時刻。was … 上の行の日。 */
+  function copyRow(at, day, was, note, sub) {
+    const d = at ? new Date(at) : KN.util.dayDate(day), key = KN.util.dayKey(d);
+    const hm = at ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+    const year = d.getFullYear() === new Date().getFullYear() ? "" : `${d.getFullYear()}年`;
+    const row = node(html`
+      <button class="row" aria-label="${at ? snapStamp(at) : formatDate(day)}">
+        <span class="row-main">
+          <span class="row-title">${year}${hm ? html`<span class="mono-num">${hm}</span>` : "一日分"}${note ? ` ${note}` : ""}</span>
+          ${sub ? html`<span class="row-sub">${sub}</span>` : ""}
+        </span>
+        <span class="row-chevron">${icon("chevron")}</span>
+      </button>
+    `);
+    row.prepend(key === was ? node(html`<span class="sc-dblock"></span>`) : KN.socialFace.dblock(key, KN.util.todayKey()));
+    row.dataset.day = key;
+    return row;
+  }
+  const lastDay = (rows) => (rows.lastElementChild ? rows.lastElementChild.dataset.day : "");
+
   function snapStamp(iso) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "";
@@ -83,7 +103,7 @@
 
     const body = node(html`
       <div class="stack">
-        <p class="set-foot is-flush">この端末の中だけのバックアップです。</p>
+        <p class="set-foot is-flush">この端末の中だけにあります。</p>
         <div class="rows js-snaps"></div>
       </div>
     `);
@@ -97,15 +117,7 @@
       const sub = (s.summary.todos == null
         ? `${s.summary.products}商品・${s.summary.stores}店舗・リスト${s.summary.items}件`
         : countText(s.summary)) + (s.out ? "・本文の無い日あり" : "");
-      const row = node(html`
-        <button class="row">
-          <span class="row-main">
-            <span class="row-title">${snapStamp(s.at)}（${s.reason}）</span>
-            <span class="row-sub">${sub}</span>
-          </span>
-          <span class="row-chevron">${icon("chevron")}</span>
-        </button>
-      `);
+      const row = copyRow(s.at, "", lastDay(rows), s.reason, sub);
       row.addEventListener("click", async () => {
         /* ノートの入った控え（B3。docs/storage.md）は、ノートを置き換えずに合わせる。 */
         const ok = await KN.ui.confirm({
@@ -163,10 +175,8 @@
       const d = new Date(g.t);
       const row = node(html`
         <button class="row">
-          <span class="row-main">
-            <span class="row-title">${goneTitle(g)}</span>
-            <span class="row-sub">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</span>
-          </span>
+          <span class="row-t">${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}</span>
+          <span class="row-main"><span class="row-title">${goneTitle(g)}</span></span>
           <span class="row-chevron">${icon("undo")}</span>
         </button>
       `);
@@ -1469,15 +1479,7 @@
     const rows = body.querySelector(".js-dbx");
     let h = null;
     list.forEach((f) => {
-      const when = f.at ? snapStamp(f.at) : formatDate(f.day);
-      const row = node(html`
-        <button class="row">
-          <span class="row-main">
-            <span class="row-title">${when}${f.latest ? "（最新）" : ""}</span>
-          </span>
-          <span class="row-chevron">${icon("chevron")}</span>
-        </button>
-      `);
+      const row = copyRow(f.at, f.day, lastDay(rows), f.latest ? "最新" : "");
       row.addEventListener("click", async () => {
         if (rows.dataset.busy) return;   // 二度押しで読みと確かめの紙が二度出ていた
         rows.dataset.busy = "1";
@@ -1507,12 +1509,7 @@
     const rows = body.querySelector(".js-spare");
     let h = null;
     list.forEach((f) => {
-      const row = node(html`
-        <button class="row">
-          <span class="row-main"><span class="row-title">${f.at ? snapStamp(f.at) : formatDate(f.day)}</span></span>
-          <span class="row-chevron">${icon("chevron")}</span>
-        </button>
-      `);
+      const row = copyRow(f.at, f.day, lastDay(rows));
       row.addEventListener("click", async () => {
         if (rows.dataset.busy) return;
         rows.dataset.busy = "1";
