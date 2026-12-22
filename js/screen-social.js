@@ -402,10 +402,10 @@
 
   /** 書く紙の無い済：棚の一件に一言（memo。したこと）。空で保存すれば消える。 */
   function memoOf(recId) {
-    const was = (L().get("suggestions", recId) || {}).memo || "";
+    const rec = L().get("suggestions", recId) || {}, was = rec.memo || "";
     return KN.ui.prompt({ title: "したこと", value: was, okLabel: "保存" }).then((v) => {
       if (v == null || v === was) return;
-      L().update("suggestions", recId, { memo: v });
+      L().update("suggestions", recId, { memo: v, doneAt: rec.doneAt || rec.updatedAt });   // 済にした時刻。書き直しても記録の日付を動かさない
       KN.motion.fire("save");
     });
   }

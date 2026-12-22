@@ -2450,6 +2450,15 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   t.check("書く紙の無い予定の済：一言に「書く」→ したこと を一言。予定の紙に出る",
     macts === "元に戻す+書く" && mmemo === "試験の電話をした" && mchip === "試験の電話をした", JSON.stringify({ macts, mmemo, mchip }));
+  /* 5日前に済ませた用事の「したこと」を今日書き直しても、記録の日付は済ませた日のまま */
+  const mday = await page.evaluate(() => { const D = KN.util.shiftDay(KN.util.todayKey(), -5), at = new Date(`${D}T12:00:00`).toISOString(); let id;
+    KN.store.update((s) => { const x = s.social.suggestions.find((y) => y.title === "試験のメモの用事"); x.updatedAt = at; x.doneAt = null; id = x.id; });
+    KN.screens.social.suggSheet(KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.recId === id)); return D; });
+  await calm(page);
+  await page.click(".sheet .js-memo"); await calm(page);
+  await page.fill(".sheet .js-input", "試験の電話を二度した"); await page.press(".sheet .js-input", "Enter"); await calm(page);
+  const mlog = await page.evaluate(() => KN.socialLog.past(KN.util.todayKey()).filter((x) => x.kind === "did" && x.rec.title === "試験のメモの用事").map((x) => `${x.date}|${x.rec.memo}`).join());
+  t.check("「したこと」を後の日に書き直しても、記録の日付は済ませた日のまま", mlog === `${mday}|試験の電話を二度した`, `${mlog} / ${mday}`);
 
   /* ---------- Phase 7 区切り6：長寿（満・数え。ならわしで替わる）と年忌の受け入れ ---------- */
   const lg7 = await page.evaluate(() => {

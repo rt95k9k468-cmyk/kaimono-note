@@ -46,7 +46,7 @@
     for (const e of L().list("events")) if (!(isDay(e.date) && e.date > t)) put("event", e.date, e);
     for (const x of L().list("trips")) if (isDay(x.start) && tripEnd(x) < t) put("trip", x.start, x);
     for (const p of L().list("people")) (p.updates || []).forEach((u, i) => { if (u && u.text) put("note", u.date, p, { i, text: u.text }); });
-    for (const s of L().list("suggestions")) if (s.status === "done" && s.memo) put("did", KN.util.dayKey(new Date(s.updatedAt)), s);
+    for (const s of L().list("suggestions")) if (s.status === "done" && s.memo) put("did", KN.util.dayKey(new Date(s.doneAt || s.updatedAt)), s);
     return out.sort((a, b) => String(b.date || "0").localeCompare(String(a.date || "0")) || String(b.rec.createdAt || "").localeCompare(String(a.rec.createdAt || "")));
   }
   /** その一件に出る人と家。 */
