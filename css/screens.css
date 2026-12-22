@@ -494,18 +494,8 @@
   box-shadow: inset -2px 0 0 var(--c-fig);   /* 締切は、その日の終わりに立つ壁 */
 }
 .head-ghost .cal-span, .head-ghost .cal-due { display: none; }
-/* ---- ダイエットのカレンダー：飲酒の帯 ----
-
-   点を三つ並べるのはやめました。「体重を書いた」「食事を書いた」は
-   カレンダーで見たいことではありません——見たいのは**飲んだ量の流れ**で、
-   休肝日が続いているか、続けて飲んだ日があるか。
-
-   だから一本の帯にします。長さはその日の量（目安に対する割合）、
-   色はその意味——飲まなかった日は青、目安の内は緑、超えた日は赤。
-   色だけで量が分かるわけではないので、長さも一緒に動かします。
-
-   色は**淡く**——地へ 55% 混ぜた色。
-   地のまま（濃い青・赤）だと、暦の中でここだけ強く浮いていました（実機）。 */
+/* ---- からだの暦：飲酒の帯 ----
+   一本の帯。長さはその日の量（目安に対する割合）、色は意味（飲まなかった日・目安の内・超えた日）。 */
 .cal-bar {
   width: 22px; height: 3px;
   background: var(--c-border-2); overflow: hidden;
@@ -1047,26 +1037,9 @@
    .diet-hero-label / .diet-hero-note は名前が似ていますが別物で、
    ダイエットの画面が自分で持っています。 */
 
-/* ================= SETTINGS SCREEN =================
-
-   参考にした画面（Structured）の実測を写したものです（1284×2778＝3倍の
-   実機画面を画素で数え、3で割った値）。
-
-     地              rgb(242,242,245)   ＝ いまの --c-bg とほぼ同じ
-     カードの左右     20px（画面428のうち388）
-     カードの角       18px
-     行の高さ         行き先 52px ／ スイッチ 56px
-     仕切り           1px rgb(231,231,232)、**絵の右**から（カード左端+58px）
-     絵の四角         30px角・角丸7px・白抜き、カード左端から18px
-     題               17px・**標準の太さ**（太字ではない）
-     右の値           17px・灰
-     「›」            7×12px・灰、カード右端から20px
-     節の見出し       15px・灰、カード左端から20px
-     カードの下の説明 13px・灰、同じく20px、カードから10px下
-
-   **字は他の画面より一段大きい**（本文14 → 17px）。設定は一行ずつ読んで
-   選ぶ画面で、一覧を眺める画面ではないからです。ここだけの変数に閉じて
-   あるので、他の画面には出ていきません。 */
+/* ================= 設定の頁 =================
+   行は 行き先 52px ／ スイッチ 56px。絵は左の列、題は --col から、右に値と ›。
+   字はほかの席より一段大きい（一行ずつ読んで選ぶ頁）。ここだけの変数に閉じる。 */
 
 /* 変数は :root に置きます。**設定の中だけに閉じません**——選ぶ紙
    （KN.ui.sheet）は `.sheet` の中に出るので、`#screen-settings` に
@@ -1140,9 +1113,6 @@
 .set-bar {
   flex: none;
   padding: 0 0 var(--tabbar-space);
-  /* 送る箱の上に浮いている一枚なので、材はガラスの一組から（base.css の
-     ガラスの節）。**縁の輪は着せません**——画面いっぱいで角も立っている
-     ので、境目を言うのは前からある上の一本のほうです。 */
   background: var(--set-bg);
 }
 .set-bar > * { width: 100%; }
@@ -1365,7 +1335,7 @@
 }
 .set-tile svg { width: 18px; height: 18px; stroke-width: 2.1; }  /* 入れもの：設定の色の升 */
 
-/* 外観の行は、字ではなく**いまの色そのもの**を出します。丸にしない——歯車の知らせの点（控え・同期）と紛れるので、角丸の色札。 */
+/* 外観の行は、字ではなく**いまの色そのもの**を出します。丸にしない——歯車の知らせの点（控え・同期）と紛れるので、四角い色札。 */
 .set-dot { display: block; width: 24px; height: 16px; }
 
 /* 戻せない操作は、赤い絵と赤い字。 */
@@ -1754,8 +1724,7 @@ button.section-note::after {
 }
 button.section-note:active { opacity: var(--press-fade); }
 
-/* 気づいたことと目標は、ときどき読み返す一枚。ほかのカードと地の色を
-   変えて、「毎日書くところ」と「たまに読むところ」を目で分けます。 */
+/* 気づいたことと目標：ときどき読み返す一枚。 */
 
 /* 読み下し。打つそばから、入る中身を出します。 */
 .diet-drink-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); padding: 6px 0; font-size: var(--fs-sm); color: var(--c-text-2); }
@@ -2161,7 +2130,7 @@ a.btn { text-decoration: none; }
   min-width: 0; font-size: var(--fs-row); line-height: var(--lh-body); color: var(--c-text);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word;
 }
-:is(.ima-text, .ima-tail, .pg-body, .arc-read-t) { text-wrap: pretty; }   /* 終わりの行に一字だけ残さない */
+:is(.ima-text, .ima-tail, .pg-body, .arc-read-t, .set-foot, .sheet-text, .sc-say, .empty-text) { text-wrap: pretty; }   /* 終わりの行に一字だけ残さない */
 .ima-text.is-blank { color: var(--c-text-3); }
 .ima-line { display: flex; gap: var(--sp-2); margin: 0; min-width: 0; font-size: var(--fs-md); line-height: 1.7; color: var(--c-text-2); }
 .ima-line b { flex: none; font-weight: var(--fw-bold); color: var(--c-text-3); }
@@ -3252,16 +3221,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    要らなくなりました**——紙が器そのものになって、画面の下まで届いているので。 */
 /* ---------------- 外枠と、その中を流れる中身 ----------------
 
-   **送る器は、画面ではなく紙です**（やること・daily・買うもの・health）。
-
-   画面を器にすると、紙の丸角の上端が流れて消え、角の隙間を行が通った（health も、器にしないと丸角から中身の角が
-   透けた）。外枠（丸角＋掴み手）と送る器を分け、上のバー・探す欄・暦は紙の外に留める。器に要るのは
-   `overflow-y: auto` と丸角のクリップだけ（地は透明でよい）。送るのは `KN.app.scrollerOf()` の器。
-
-   **価格・設定は、これまでどおり画面が送ります。** どちらも紙を持たない
-   ので（価格は買うものの後ろに敷いた地、設定は目次と中身の入れ替えだけ）。
-   **器がどちらかは、`KN.app.scrollerOf()` が `overflow` を見て答えます**
-   ——決め打ちにしないこと。 */
+   **送る器は、画面ではなく紙です**（やること・daily・買うもの・health）。外枠と送る器を分け、上のバー・
+   探す欄・暦は紙の外に留める。器に要るのは `overflow-y: auto` だけ（地は透明でよい）。
+   **価格・設定は、画面が送ります**（どちらも紙を持たない）。
+   **器がどちらかは、`KN.app.scrollerOf()` が `overflow` を見て答えます**——決め打ちにしないこと。 */
 #screen-todo,
 #screen-archive,
 #screen-list,
@@ -3312,16 +3275,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 /* 価格の一覧が乗るところ。**紙ではありません。**
 
-   ここには `#screen-prices .tl-sheet` が居て、買うものとまったく同じ
-   丸角の白い紙でした。価格は買うものの後ろに敷いてある地なので、紙を
-   持ってはいけません——持つと、めくっている最中に丸角と掴み手が二組
-   出ます（実測でそうなっていた）。
-
-   だから面も丸角も敷きません。行のほうは、もともとこれで読めるように
-   できています（`.product-wrap:not(.is-tile-wrap) .product` は
-   `background: none`、絵の丸の地は
-   `color-mix(--cat 16%, var(--c-bg))` ——**地の色を混ぜてある**）。
-   項目のあいだの線は引きません（余白だけで分かれています）。
+   面は敷かない（価格は画面が送る）。
    下まで伸ばすのは `flex` だけ。**`min-height: 0` は持たせません。**
    持たせていたところ、中身（商品の一覧）が見込みより長いとき、この箱
    だけが見込みの高さに縮んで中身がそこからはみ出し、末尾に置いた
@@ -3749,8 +3703,8 @@ textarea.note-title-in {
     box-shadow: none;
   }
   .sheet-backdrop.is-clear:not(.is-note-cover) { background: transparent; }  /* ノートの紙の後ろは幕（P2-6） */
-  /* 意3：紙は左右と底の端まで（四辺に 8px 覗いていた下の画面が読む邪魔。P2-3 の見本 02）。上だけ空けて丸角。
-     底の角は画面の丸い角が切るので、ホームの棒のぶんは中身の側（--note-safe）で持つ。払う・引くは js（screen-notes.js）。 */
+  /* 意3：紙は左右と底の端まで（四辺に 8px 覗いていた下の画面が読む邪魔。P2-3 の見本 02）。上だけ空ける。
+     ホームの棒のぶんは中身の側（--note-safe）で持つ。払う・引くは js（screen-notes.js）。 */
   .sheet.is-note {
     --note-gap: var(--sp-2);
     width: 100%;
@@ -4191,11 +4145,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .notes-versions > .notes-sec { padding: var(--sp-3) 0 0; }
 .note-read { min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* ダイエットの紙。**面（白い地）は持ちません**——中の「今日のからだ」が
-   すでに端から端までの面を持っていて、その上にもう一枚白を敷くと面が
-   二重になります。出すのは掴み手だけ。丸角そのものは他の三つと同じく
-   `#screen-diet .tl-sheet` が持つので（この紙が器になったので）、ここで
-   打ち消しません。 */
+/* からだの紙。面（地）は持たない——中の段が端から端までの面を持つ。 */
 .tl-sheet.is-bare { background: none; }
 
 /* からだの検索の結果。行は .rows（紙の外なので、頁の縁まで自分で空ける）。 */
@@ -4572,9 +4522,7 @@ button.note-when:active { opacity: var(--press-fade); }
   height: 1px;
   background: var(--c-border);
 }
-/* 手順のチェックは**角丸の四角**です。行そのものの丸い印と形で分けて
-   おくと、「一件を終える」と「手順を一つ終える」を取り違えません
-   （参考画面も同じ分け方をしています）。 */
+/* 手順の丸は、用事の丸と同じ形で一回り小さい。 */
 .tl-sub .check.is-sub { width: 24px; height: 24px; flex: 0 0 auto; }
 .tl-sub .check.is-sub svg { width: 15px; height: 15px; }  /* 入れもの：手順の輪 */
 .tl-sub .check.is-sub[aria-checked="true"] {
@@ -4886,8 +4834,7 @@ button.note-when:active { opacity: var(--press-fade); }
     .is-two > .set-layer + .set-layer :is(.set-scroll, .set-nav) { padding-inline: max(var(--sp-4), (100% - 640px) / 2); }
     #screen-settings.is-two .set-row.is-on { background: var(--c-surface-2); }
   }
-  /* からだの紙は地を持たない（`.is-bare`。中のカードの束が地）。広い幅ではカードが段に並んで束が短くなり、束の下で
-     地が切れていた——紙そのものに地を（ほかの席の紙と同じ）。 */
+  /* からだの紙は地を持たない（`.is-bare`）。広い幅では紙そのものに地を（ほかの席の紙と同じ）。 */
   #screen-diet .tl-sheet.is-bare { background: var(--c-sheet); }
   .notes-tree .nt-quick { display: block; }
   /* 書く紙（ノート・日記・積み上げ）は読む幅の大きな一枚。真ん中のまま、背は窓のほぼいっぱい。 */
@@ -5421,7 +5368,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) div.sc-row-hit { cursor: auto; }
 /* 畳み（ほか◯件・待っている・前のクラス）：字は灰（刷り色は要ることだけ）。 */
 #screen-social .sc-more > summary { color: var(--c-text-2); }
-/* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。盤の点も同じ種類の色。 */
+/* 種類の絵は左の列に墨で。盤の点は刷り色の四角。 */
 #screen-social .sc-month .cal-dots { gap: 3px; }
 #screen-social .sc-pin { flex: none; inline-size: 7px; block-size: 7px; background: var(--c-fig); }
 #screen-social .sc-pin.is-past { background: var(--c-text-3); }
