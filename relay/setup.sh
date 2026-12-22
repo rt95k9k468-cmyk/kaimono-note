@@ -4,7 +4,7 @@
 # =========================================================
 #
 #  iPhoneしか無いなら、これは要りません。アプリの
-#  設定 → ダイエット → 中継所 に、ボタンだけで終わる道があります。
+#  設定 → 連携 → 中継所 に、ボタンだけで終わる道があります。
 #
 #  使い方（この relay/ フォルダの中で）:
 #
@@ -32,7 +32,9 @@ command -v npx >/dev/null || die "npx が見つかりません。Node を入れ�
 # 人が考える「ランダム」はランダムではないので、機械に作らせます。
 # 紛らわしい四文字（l 1 o 0）を落とすと、ちょうど32文字になります。
 say "道を作って、Secret として置きます…"
-secret=$(LC_ALL=C tr -dc 'abcdefghijkmnpqrstuvwxyz23456789' </dev/urandom | head -c 16)
+# （先に決まった量だけ読む。/dev/urandom を流しっぱなしにすると、head が閉じた拍に tr が SIGPIPE で倒れ、pipefail がここで黙って止める）
+secret=$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'abcdefghijkmnpqrstuvwxyz23456789' | cut -c1-16)
+[ "${#secret}" -eq 16 ] || die "道を作れませんでした。もう一度実行してください。"
 relay_path="/kn-$secret"
 printf '%s' "$relay_path" | $WRANGLER secret put RELAY_PATH \
   || die "Secret を置けませんでした（ログインできていない可能性があります）"
@@ -62,7 +64,7 @@ cat <<EOS
    $url
 
  これを、くらしノートの
-   設定 → ダイエット → 中継所
+   設定 → 連携 → 中継所
  の「中継所のURL」に貼って「保存」してください。
 
  そのあとショートカットの最後を「クリップボードにコピー」から
