@@ -368,7 +368,7 @@
         .join("・");
       const row = node(html`
         <button type="button" class="arc-log-row diet-found-row" data-day="${f.day}">
-          <span class="arc-log-day">
+          <span class="arc-log-day" data-ink="${U.inkOf(f.day)}">
             <b>${String(dt ? dt.getDate() : "")}</b>
             <i>${dt ? U.weekdayJa(f.day) : ""}</i>
           </span>

@@ -626,7 +626,7 @@ button, [role="tab"] {
 .empty > .btn { margin-bottom: var(--sp-5); }
 .empty::after {
   content: ""; grid-column: 2; height: calc(var(--row-h-two) * 4); margin-right: calc(var(--gut) * -1);
-  background: repeating-linear-gradient(var(--c-border-2) 0 1px, transparent 1px var(--row-h-two));
+  background: repeating-linear-gradient(var(--rule-c, var(--c-border-2)) 0 1px, transparent 1px var(--row-h-two));
   -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
 }
 .is-m-arrive .empty-art { animation: empty-bloom var(--m-fill) var(--spring) both; }
@@ -638,7 +638,7 @@ button, [role="tab"] {
 
 .empty-title { grid-row: 1; display: grid; align-content: center; min-height: calc(var(--row-h-two) + var(--sp-3)); font: var(--fw-bold) var(--fs-xl)/var(--lh-tight) var(--font-display); text-wrap: balance; }
 /* 上にもう中身がある一段の空き・見つからないとき。 */
-.empty.is-quiet { border-top: 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.empty.is-quiet { --rule-c: var(--c-border); border-top: 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 .empty.is-quiet > .empty-art { height: var(--row-h-two); }
 .empty.is-quiet > .empty-title { min-height: var(--row-h-two); font-size: var(--fs-lg); }
 .empty.is-quiet::after { height: calc(var(--row-h-two) * 2); }

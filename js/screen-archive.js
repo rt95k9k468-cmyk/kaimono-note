@@ -838,7 +838,6 @@
         body.append(cr);   // 済ませたこと・買ったものは頁の行の中（構1）
         return;
       }
-      const dt = U.dayDate(d.date);
       const edited = edits(d);
       const out = unread ? null : outText(d);
       /* **button ではなく div です。** iOS も含め、button の中の字は選べません
@@ -849,10 +848,7 @@
       const row = node(html`
         <div role="button" tabindex="0" class="arc-log-row ${d.date === U.todayKey() ? "is-today" : ""}"
              data-day="${d.date}">
-          <span class="arc-log-day">
-            <b>${String(dt ? dt.getDate() : "")}</b>
-            <i>${dt ? U.weekdayJa(d.date) : ""}</i>${wxOf(d.date)}
-          </span>
+          ${only && !wxOf(d.date) ? "" : dayCell(d.date)}
           <span class="arc-log-text">
             ${/* 何も書いていない日の一行は、**押せば書けることを言います**。
                   「—」だけでは押せる行だと伝わらず、日記のいちばん大事な入口が
@@ -1485,6 +1481,9 @@
     return midReadable(d) ? JSON.stringify(midCut(pageOf(d, KN.diaryPosts.parse(d.memo || ""), !MID_DONE))) : "";
   }
 
+  /** 左の列の日付（その日の刷り色の数字と曜、天気のある日は天気）。 */
+  const dayCell = (key) => { const t = U.dayDate(key); return html`<span class="arc-log-day" data-ink="${U.inkOf(key)}"><b>${t ? String(t.getDate()) : ""}</b><i>${t ? U.weekdayJa(key) : ""}</i>${wxOf(key)}</span>`; };
+
   /** 時刻ごとの日記を頁の行に（構1・README 6.1・6.4）。左の列に時刻、右に中身。
       よかったことは字の下の罫が刷り色、済ませたこと・事実は一行。箱は持たない。言葉の行を押すと道具（直す・写す・ノートへ移す）。
       本文の字は足し引きせず、切って並べるだけ。本文がまだ無い日も、一日ぶんなら頭の日付と育休の行。 */
@@ -1492,10 +1491,7 @@
     const items = KN.diaryPosts.parse(d.memo || "");
     const list = pageOf(d, items, mid && !MID_DONE);
     /* 一日ぶんの頁では、日付は頭が言う（天気のある日だけ、左の列に）。 */
-    const dayCell = one && !wxOf(d.date) ? "" : html`<span class="arc-log-day">
-          <b>${String((U.dayDate(d.date) || { getDate: () => "" }).getDate())}</b>
-          <i>${U.dayDate(d.date) ? U.weekdayJa(d.date) : ""}</i>${wxOf(d.date)}
-        </span>`;
+    const cell = one && !wxOf(d.date) ? "" : dayCell(d.date);
     const post = (x, first) => {
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
       /* まん中（席3）は本文を出さず「時刻 日記」の一行（押すとその一件の直す紙）。 */
@@ -1503,7 +1499,7 @@
       const tools = !(!p.mark && stampOnly(p.text));
       return html`
         <span class="arc-post pg-row is-folded ${p.mark ? "" : "is-head"} ${good ? "is-good" : ""} ${x.brk ? "is-brk" : ""}" data-k="${x.k}" data-key="${d.date}|${p.start}"
-          >${first ? html`<span class="pg-at">${dayCell}</span>` : p.mark ? html`<span class="pg-at arc-post-at ${x.showAt === false ? "is-same" : ""} ${x.brk ? "is-brk" : ""} ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at}</span>` : html`<span class="pg-at"></span>`}<span class="arc-post-body"
+          >${first ? html`<span class="pg-at">${cell}</span>` : p.mark ? html`<span class="pg-at arc-post-at ${x.showAt === false ? "is-same" : ""} ${x.brk ? "is-brk" : ""} ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at}</span>` : html`<span class="pg-at"></span>`}<span class="arc-post-body"
             >${tools ? html`<span class="arc-post-text" role="button" tabindex="0" aria-expanded="false">` : html`<span class="arc-post-text">`}${KN.diaryPosts.bare(p.text)}</span
             ><button type="button" class="arc-post-more" aria-expanded="false" aria-label="全文を読む">${icon("chevron-down")}<span>全文を読む</span></button
             ><span class="arc-post-tail" aria-hidden="true">${KN.diaryPosts.bare(p.text)}</span
@@ -1520,7 +1516,7 @@
     const row = node(html`
       <div class="arc-log-row is-chat is-page ${mid ? "is-mid" : ""} ${d.date === U.todayKey() ? "is-today" : ""}" data-day="${d.date}">
         <span class="arc-log-text">
-          <span class="arc-posts">${firstHead || mid || (hasPost && !dayCell) ? "" : html`<span class="pg-row is-day"><span class="pg-at">${dayCell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
+          <span class="arc-posts">${firstHead || mid || (hasPost && !cell) ? "" : html`<span class="pg-row is-day"><span class="pg-at">${cell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
           ${foot.length ? html`<span class="pg-foot">${foot.join("　")}</span>` : ""}
         </span>
       </div>

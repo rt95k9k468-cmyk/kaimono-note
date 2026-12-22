@@ -3542,7 +3542,7 @@
        見えることにも意味があるので（今日なら、そこに人が立っています）。 */
     // 道は時間割の上か下（設定）。
     const below = store.get().settings.todoRoadAt === "below";
-    const road = roadOn() ? dayStrip(day, rows, done, open) : null;
+    const road = roadOn() && !(day < todayKey() && !rows.length && !done.length) ? dayStrip(day, rows, done, open) : null;   // 何も無かった過ぎた日に、空の物差しは置かない
     if (road && !below) sec.append(road);
     /* 前の日から（今日だけ）は時間割の上に独立した一枚。下の「日付なし」の中では見落とした（12月15日、利用者）。 */
     const prev = day === todayKey() ? prevCard(open) : null;
@@ -3594,7 +3594,7 @@
       const cur = nowMin == null ? null : live.find((it) => Number(it.todo.minutes) && nowMin >= it.atMin && nowMin < it.untilMin);
       const next = nowMin == null ? null : live.find((it) => it.fixed && it.atMin > nowMin);
       const left = next ? next.atMin - nowMin : 0;
-      const sum = [S.planned ? `予定 ${P.humanSpan(S.planned)}` : "", `空き ${P.humanSpan(Math.max(0, S.free))}`].filter(Boolean).join("・");
+      const sum = [S.planned ? `予定 ${P.humanSpan(S.planned)}` : "", day < todayKey() ? "" : `空き ${P.humanSpan(Math.max(0, S.free))}`].filter(Boolean).join("・");   // 過ぎた日の空きは言わない
       /* 読み上げは名だけを読むので、見えている「次は◯◯・予定と空き」も名に入れる。 */
       const said = cur ? `いまは ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}${left > 0 ? `、あと${P.humanSpan(left)}` : ""}。` : "";
       box.append(node(html`
@@ -3612,7 +3612,7 @@
             ${nowMin != null ? html`<i class="strip-pin"></i>` : ""}
           </span>
           <span class="strip-tk">${S.ticks.map((m) => html`<span style="left:${pct(S.x(m))}">${Math.floor(m / 60) % 24}</span>`)}</span>
-          <span class="strip-sum">${sum}</span>
+          ${sum ? html`<span class="strip-sum">${sum}</span>` : ""}
         </div>`));
       /* 詰めるの口は「予定・空き」の行の右。ボタンの中にボタンは置けないので、
          カードの右下へ重ねる。帯が無い・道をひらいているときは、前のまま時間割の頭（.tl-sum）。 */

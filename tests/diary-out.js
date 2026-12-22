@@ -327,7 +327,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     await vf.waitFor();
     t.check("確かめる紙も「本文が無い日」と言う", (await vf.innerText()).includes("日記の本文が無い日があります"));
     t.check("確かめても、前回の書き出しに数えない", (await page.evaluate(() => KN.backup.lastExportAt())) === exp0);
-    await vf.locator(".btn").last().click();
+    await vf.locator(".js-close").click();
     await page.waitForTimeout(300);
 
     /* 読めない日の控えは out を持つ。 */
