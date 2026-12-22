@@ -202,16 +202,16 @@ const FORBIDDEN = [
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
 
-  /* 意6：机は紙色の一枚（朱の塗りが無い）。問いの無い日は行に小さな「考える」・写すは絵だけ。いまごろの年は背表紙の色の印・頁は箱でない。 */
+  /* 机は地も枠も無い行。問いの無い日は行に小さな「考える」・写すは絵だけ。いまごろの年は刷り色の数字（印も札の地も無い）・頁は箱でない。 */
   const desk6 = await page.evaluate(() => {
     const root = document.getElementById("screen-archive"), d = root.querySelector(".day-slide:not(.is-peek) .arc-desk");
     const y = root.querySelector(".is-ima .ima-y"), p = root.querySelector(".is-ima .ima-page"), cs = (e, w) => e && getComputedStyle(e, w);
     return { bg: cs(d).backgroundColor, prim: getComputedStyle(root).getPropertyValue("--c-primary").trim(), ask: !!d.querySelector(".think-today"),
       think: !!d.querySelector(".js-desk-think"), copyT: (d.querySelector(".js-desk-copy") || {}).textContent, mark: y && cs(y, "::before").backgroundColor,
-      spine: y && cs(y).getPropertyValue("--spine").trim(), yBg: y && cs(y).backgroundColor, pBg: p && cs(p).backgroundColor };
+      yInk: !!y && (() => { const i = document.createElement("i"); i.style.color = "var(--c-fig)"; const k = document.createElement("i"); k.style.color = "var(--c-ink)"; y.append(i, k); const c = [cs(i).color, cs(k).color]; i.remove(); k.remove(); return c.includes(cs(y).color); })(), yBg: y && cs(y).backgroundColor, pBg: p && cs(p).backgroundColor };
   });
-  t.check("意6：机は紙色・考えるは問いの無い日だけ・写すは絵だけ", desk6.bg !== "rgba(0, 0, 0, 0)" && desk6.ask !== desk6.think && desk6.copyT === "", JSON.stringify(desk6));
-  t.check("意6：いまごろの年は背表紙の色の印（札の地なし）・頁は箱でない", !!desk6.spine && desk6.mark !== "rgba(0, 0, 0, 0)"
+  t.check("意6：机は地なし・考えるは問いの無い日だけ・写すは絵だけ", desk6.bg === "rgba(0, 0, 0, 0)" && desk6.ask !== desk6.think && desk6.copyT === "", JSON.stringify(desk6));
+  t.check("意6：いまごろの年は刷り色の数字（印・札の地なし）・頁は箱でない", desk6.yInk && desk6.mark === "rgba(0, 0, 0, 0)"
     && desk6.yBg === "rgba(0, 0, 0, 0)" && desk6.pBg === "rgba(0, 0, 0, 0)", JSON.stringify(desk6));
   if (desk6.think) {
     await page.click("#screen-archive .day-slide:not(.is-peek) .js-desk-think");

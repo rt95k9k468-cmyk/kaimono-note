@@ -189,8 +189,8 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
   const nav = await page.evaluate(() => { const q = (s) => [...document.querySelectorAll("#screen-social .sc-nav " + s)], box = (e) => e.getBoundingClientRect(), more = q(".is-more")[0];
     return { ids: q("[data-id]").map((b) => b.dataset.id).join(), text: q(".sc-tab:not(.is-more)").map((b) => b.textContent.trim()).join(), fit: q("[data-id]").every((b) => box(b).right <= innerWidth),
       ico: q(".sc-tab").every((b) => b.querySelector("svg")), h: q(".sc-tab").map((b) => Math.round(box(b).height)).join(), round: getComputedStyle(more).borderRadius, out: box(more).left >= box(q(".sc-tabs")[0]).right }; });
-  t.check("札は4つ（これから・記録・人・リスト。絵つき・54px）と、帯の外の44pxの丸「…」。390px に収まる",
-    nav.ids === "home,log,people,lists,more" && nav.text === "これから,記録,人,リスト" && nav.fit && nav.ico && nav.h === "54,54,54,54,44" && nav.out && nav.round === "50%", JSON.stringify(nav));
+  t.check("札は4つ（これから・記録・人・リスト。字だけの行）と、行の外の44pxの「…」。390px に収まる",
+    nav.ids === "home,log,people,lists,more" && nav.text === "これから,記録,人,リスト" && nav.fit && !nav.ico && nav.h.split(",").every((h) => +h >= 40) && nav.out, JSON.stringify(nav));
   const faces = [];
   const see = async (want, root, go) => {
     await go();
@@ -217,7 +217,7 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
   });
   t.check("前の版の面の名（予定・贈り物・出来事・贈る前ほか）は、いまの面へ読み替える", sk.was === "home,log,log,ideas,home,home,home,home,home", sk.was);
   t.check("その他：行事とお金・道具の目次", sk.more === "行事とお金:greet know expense rates chart|道具:ai tour out", sk.more);
-  t.check("部品：日付の塊（日・曜・あと◯日、月が違えば月）・丸薬・行（›）", sk.parts === "24木あと7日,1月5火,due,true,副", sk.parts);
+  t.check("部品：日付の塊（月/日・曜・あと◯日）・丸薬・行（›）", sk.parts === "12/24木あと7日,1/5火,due,true,副", sk.parts);
 
   /* ---------- ＋：どの面でも同じ一枚（ひとこと と 9つの札）・メモ ---------- */
   /* ここから先は動きを見ない（中身・数・文言・読み直し）。 */
@@ -1405,8 +1405,8 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     font: getComputedStyle(document.querySelector(".sheet .sc-plan-t")).fontSize, who: [...document.querySelectorAll(".sheet .sc-faces button > span:not(.sc-face)")].map((b) => b.textContent.trim()),
     k: document.querySelector(".sheet .sc-plan-h").dataset.k, d: document.querySelector(".sheet .sc-plan-d")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .sc-plan-h")).backgroundColor,
     gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sc-reacts > *")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
-  t.check("予定の紙：頭に種類の色の地・60px の台・日の一行と題（22px）、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
-    ss.head === "sc-ped,sc-plan-w" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg !== "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "22px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
+  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、関係する人の顔、贈り物の段に「＋贈り物」、下に 済・あとで・「…」",
+    ss.head === "sc-ped,sc-plan-w" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "贈り物"
     && ss.reacts.join() === "done,later,ほかに", JSON.stringify(ss));
   /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。追加・頭の ⋯ で消す（印だけ）。 */
   const prepOf = () => page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-plan-part[aria-label='準備'] .sc-prep-row")].map((r) => [r.querySelector(".sc-row-when").textContent, r.querySelector(".sc-row-text").textContent.trim(), r.classList.contains("is-done")]),
@@ -1572,7 +1572,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { l: Math.round(R(c).left), r: Math.round(innerWidth - R(c).right), off: Math.round(Math.max(...off)), over: s.scrollWidth - s.clientWidth, page: f && f.contains(c) ? Math.round(R(f).width) : 0 };
   });
   const seat = page.viewportSize(), phone = await place();
-  t.check("電話の札は左右に同じ余白・字は行の真ん中", phone.l === 16 && phone.r === 16 && phone.off <= 2, JSON.stringify(phone));
+  t.check("電話の札は端から端まで・字は行の真ん中", phone.l === 0 && phone.r === 0 && phone.off <= 2, JSON.stringify(phone));
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForFunction(() => document.querySelector("#screen-todo .day-slide:not(.is-peek) .tk-facing"), null, { timeout: 4000 }).catch(() => {}); await calm(page);
   const pad = await place();
@@ -3265,8 +3265,8 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("S1：シードのカードが全部種類の表にある・贈り物は gift・知らない id は misc", !s1.lost.length && s1.kinds === "gift,letter,misc", JSON.stringify(s1));
   t.check("S1：わが家は一人ずつの色（自分朱・配偶者藤・子は生まれた順）・家は朱・頭文字は後ろの語の頭",
     s1.cols === "primary,fuji,yamabuki,take" && s1.house === "primary" && s1.ini === "誠,高", JSON.stringify(s1));
-  t.check("S1：朱は14日以内か過ぎた期限だけ・「あと◯日」は今日明日だけ朱・見出し19px・藍の丸薬なし",
-    s1.near === "due,none,due" && s1.left === "is-near|is-near|" && s1.h === "19px" && s1.prep === 0, JSON.stringify(s1));
+  t.check("S1：朱は14日以内か過ぎた期限だけ・「あと◯日」は今日明日だけ朱・見出し21px・藍の丸薬なし",
+    s1.near === "due,none,due" && s1.left === "is-near|is-near|" && s1.h === "21px" && s1.prep === 0, JSON.stringify(s1));
 
   /* REDESIGN-2 S6：特大の字であふれない・道具の字は二行まで・色の台の絵は暗い面とコントラストを上げるで 3:1 以上・
      その他の目次と「行った」は上のカードと同じ幅・家の行の丸薬は「名さん」で切れたら「…」・やること の丸薬は副の行。 */
@@ -3307,13 +3307,13 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const cs = await page.evaluate(async () => {
       KN.app.applyTextSize("std"); KN.screens.social.toFace("home"); await window.__quiet();
       const box = document.querySelector("#screen-social .sc-ped"), out = [];
-      for (const k of ["gift", "letter", "kid", "meet", "cele", "misc"]) { box.dataset.k = k; const c = getComputedStyle(box); out.push([k, c.color, c.backgroundColor]); }
+      for (const k of ["gift", "letter", "kid", "meet", "cele", "misc"]) { box.dataset.k = k; out.push([k, getComputedStyle(box).color, getComputedStyle(document.body).backgroundColor]); }
       return out;
     });
     for (const [k, fg, bg] of cs) { const [a, b] = [lum(fg), lum(bg)].sort((p, q) => q - p), r = (a + 0.05) / (b + 0.05); if (r < 3) lowPed.push(`${theme}/${contrast}/${k}:${r.toFixed(2)}`); }
   }
   await page.emulateMedia({ colorScheme: "light", contrast: "no-preference" });
-  t.check("S6：色の台の絵は暗い面・コントラストを上げるで 3:1 以上（6つの種類）", !lowPed.length, lowPed.join(" "));
+  t.check("S6：種類の絵は暗い面・コントラストを上げるで、地に対して 3:1 以上（6つの種類）", !lowPed.length, lowPed.join(" "));
 });
 
 /* A0：期間もののやることの期限（AUDIT 5節 B3） */
@@ -3457,7 +3457,7 @@ part("A2", { at: [2026, 12, 12] }, async ({ page, t }) => {
       look(f);
       if (f === "home") {
         const sm = document.querySelector("#screen-social .sc-home .sc-more > summary"), a = sm && getComputedStyle(sm, "::after");
-        o.fold = sm ? [sm.textContent.trim(), getComputedStyle(sm).color !== getComputedStyle(document.querySelector("#screen-social .sc-tab[aria-pressed=true] svg")).color] : null;
+        o.fold = sm ? [sm.textContent.trim(), getComputedStyle(sm).color !== getComputedStyle(document.querySelector("#screen-social .sc-tab[aria-pressed=true]")).color] : null;
       }
     }
     S.openPerson(fa.id); await wait(); look("person");

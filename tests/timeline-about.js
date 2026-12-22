@@ -47,7 +47,7 @@ const DAY = "2026-10-29";
       about: li.classList.contains("is-about"),
       goro: !!li.querySelector(".tl-about"),
       bg: rgb(getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor),
-      clear: getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor === "rgba(0, 0, 0, 0)",
+      clear: getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor === getComputedStyle(document.body).backgroundColor,   // 目盛りの線を隠すため、地は頁と同じ色
       weight: getComputedStyle(li.querySelector(".item-name")).fontWeight,
       dash: /repeating-linear-gradient/.test(getComputedStyle(li.querySelector(".tl-node")).maskImage
         || getComputedStyle(li.querySelector(".tl-node")).webkitMaskImage || ""),
@@ -87,16 +87,15 @@ const DAY = "2026-10-29";
     wa.length === 2 && wa.every((x) => x.pass === 0 && !x.live && !x.late), JSON.stringify(went));
   c.check("時刻を決めた札は、時計どおり塗る", we.pass === 1, JSON.stringify(we));
 
-  /* 暗い面：紙と札が同じ色でも、沈めた札が紙より濃く浮かない（--c-bg へ寄せると濃くなった）。 */
+  /* 暗い面でも同じ：時刻を決めていない行は地なし・細字。 */
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
   /* 明暗を替えると札の地は移り変わる（途中の色は oklab で読める）。移り終わるまで待つ。 */
   await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running"
     && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest("#screen-todo .tl-list")), null, { timeout: 5000 });
   r = await read();
   const darkAbout = r.rows.filter((x) => x.about);
-  c.check("暗い面でも、沈めた札の地は紙と札のあいだ",
-    darkAbout.length === 2 && darkAbout.every((x) => between(x.bg, r.sheet, r.surface)),
-    JSON.stringify({ rows: darkAbout.map((x) => x.bg), sheet: r.sheet, surface: r.surface }));
+  c.check("暗い面でも、時刻を決めていない行は地なし・細字",
+    darkAbout.length === 2 && darkAbout.every((x) => x.clear && x.weight === "400"), JSON.stringify(darkAbout));
 
   if (process.env.SHOTS) {
     await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));

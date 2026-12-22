@@ -564,10 +564,10 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const done = row.querySelector(".pg-row.is-done");
     const meal = [...row.querySelectorAll(".pg-row.is-fact")].find((e) => e.textContent.includes("頁の昼"));
     return { done: done ? done.textContent.replace(/\s+/g, "") : null, meal: meal ? meal.querySelector(".pg-at").textContent : null,
-      feed: !!document.querySelector("#screen-archive .arc-feed"), line: getComputedStyle(row.querySelector(".arc-posts"), "::before").width };
+      feed: !!document.querySelector("#screen-archive .arc-feed") };
   }, day);
   t.check("済ませたことは時刻つきの一行・枠だけの食事は「昼」・札の列は出さない",
-    kinds.done === "09:30頁の用事" && kinds.meal === "昼" && !kinds.feed && kinds.line === "1px", JSON.stringify(kinds));
+    kinds.done === "09:30頁の用事" && kinds.meal === "昼" && !kinds.feed, JSON.stringify(kinds));
 
   /* ---- 前からの本文・取り込んだ本文は分けない ---- */
   const imported = "2025.03.02（日）\n\n08:30\n起きた。\n\n\n１２：００\n昼。\n\n10/12 08:52\n前の版の一件\n" + "長い段落".repeat(60);

@@ -1189,7 +1189,7 @@ a { color: var(--c-primary); }
     width: var(--rail-w); height: auto;
     display: flex; flex-direction: column; gap: var(--side-gap);
     padding: 20px var(--side-pad) var(--side-pad);
-    background: var(--c-rail);
+    background: var(--c-rail); box-shadow: none;
     border-right: 1px solid var(--c-border);
   }
   .tab-lens::before { inset: 9px auto 9px calc(-1 * var(--side-pad)); width: 4px; height: auto; }

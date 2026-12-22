@@ -192,6 +192,8 @@
       const fling = vx > FLING_V && moved >= FLING_MIN;
       id = null; axis = null;
       if (!wasX || !live) return;
+      /* マウスで引くと下の字が選ばれる。残すと、次の引きが「選んだ字を運ぶ」になって途中で切れる。 */
+      if (e.pointerType === "mouse") window.getSelection().removeAllRanges();
       if (KN.motion && (moved >= w * COMMIT || fling)) KN.motion.fire("nav");
       finish(moved >= w * COMMIT || fling);
     };

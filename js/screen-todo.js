@@ -845,14 +845,16 @@
     /* 押した行（時間割・これから・一覧）。紙はその行から広がって出て、閉じるとその行へ縮んで
        戻る（ui.js の growCard）。 */
     const rowEl = editing && from ? from.closest(".tl-row, .item-wrap") : null;
-    const pill = from && from.classList.contains("tl-node") ? from : null;
+    /* 頭へ飛ぶのは、行に見えている絵。絵を出していない札（横に並ぶ細い札）からは飛ばさない。 */
+    const icoOf = (row) => { const e = row && row.querySelector(".tl-ico"); return e && e.getClientRects().length ? e : null; };
+    const pill = from && from.classList.contains("tl-node") ? icoOf(from.closest(".tl-row")) : null;
     const handle = KN.ui.sheet({
       title: editing ? "やることを直す" : "やることを追加",
       hero,
       /* どこから開いても、四隅の丸いカード（＋から開いたのと同じ形）。 */
       card: true,
       grow: rowEl ? {
-        from: rowEl, hide: ".tl-node", bake: true,
+        from: rowEl, hide: ".tl-ico", bake: true,
         back: () => document.querySelector(`.screen.is-active ${rowEl.matches(".tl-row") ? ".tl-row" : ".item-wrap"}`
           + `[data-todo-id="${CSS.escape(todoId)}"]`),
       } : null,
@@ -861,8 +863,7 @@
          絞って、id から）。 */
       morph: editing && pill ? {
         from: pill, to: hero.querySelector(".js-hero-node"),
-        back: () => document.querySelector(
-          `.screen.is-active .tl-row[data-todo-id="${CSS.escape(todoId)}"] .tl-node`),
+        back: () => icoOf(document.querySelector(`.screen.is-active .tl-row[data-todo-id="${CSS.escape(todoId)}"]`)),
       } : null,
       menu: heroMenu,
       content: body,
@@ -2430,7 +2431,7 @@
     const tl = checkEl && checkEl.closest(".tl-row");
     if (tl) {
       const item = tl.querySelector(".tl-item");
-      const node0 = tl.querySelector(".tl-node");
+      const node0 = tl.querySelector(".tl-ico");
       finishing.add(id);
       checkEl.setAttribute("aria-checked", String(!wasDone));
       let wait = KN.motion.ms("--m-check");
@@ -6551,7 +6552,7 @@
               には付けない。 */""}
         <span class="tl-time ${it.fixed ? "is-fixed" : ""}">${quiet ? "" : html`${tlClock(it.at)}${
           (about == null ? rough : about) ? html`<span class="tl-about">ごろ</span>` : ""}`}</span>
-        <span class="tl-rail" data-grow><span class="tl-node">${tlMark(t)}</span></span>
+        <span class="tl-rail" data-grow><span class="tl-node"></span></span>
         ${more.length ? html`<button type="button" class="tl-more"
             aria-label="同じ時間の用事をあと${more.length}件見る">＋${more.length}</button>` : ""}
         ${/* 上から、前置き・題・事実。参考にした画面と同じ順です。

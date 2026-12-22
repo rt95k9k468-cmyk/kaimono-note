@@ -270,7 +270,15 @@ async function roundTrip(page, sel, same) {
       await page.waitForTimeout(700);
       loose.push(...await page.evaluate(() => [...document.querySelectorAll(`.screen[data-screen="${document.documentElement.dataset.screen}"] *`)]
         .filter((e) => e.children.length === 0 && e.getClientRects().length && /^[¥￥]?\s?\d{1,3}(,\d{3})*([.:]\d{1,2})?\s?(kg|円)?$/.test(e.textContent.trim()) && /\d.*\d/.test(e.textContent))
-        .filter((e) => !/tabular-nums/.test(getComputedStyle(e).fontVariantNumeric))
+        .filter((e) => { // 同じ書き方で 1111 と 0000 と 8888 を組み、幅がそろうか（書体が元から等幅でも、宣言で等幅でも）
+          const cs = getComputedStyle(e), box = document.createElement("span");
+          box.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+          ["fontFamily", "fontSize", "fontWeight", "fontStretch", "fontVariantNumeric", "fontFeatureSettings", "letterSpacing"].forEach((k) => { box.style[k] = cs[k]; });
+          document.body.append(box);
+          const w = ["1111", "0000", "8888"].map((x) => { box.textContent = x; return box.getBoundingClientRect().width; });
+          box.remove();
+          return Math.max(...w) - Math.min(...w) > 0.6;
+        })
         .map((e) => `${e.tagName}.${[...e.classList].join(".") || (e.parentElement && "^" + [...e.parentElement.classList].join("."))}「${e.textContent.trim()}」`)));
     }
     t.check("数字の並ぶ所は等幅の数字", !loose.length, [...new Set(loose)].join(" | "));

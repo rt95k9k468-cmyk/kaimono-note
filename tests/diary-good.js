@@ -67,8 +67,8 @@ const AT = new Date(2026, 9, 6, 12, 34);
       emoji: /\p{Extended_Pictographic}/u.test(s.innerText) };
   });
   t.check("よかったことは帯の札（絵つき・押していない）・欄は一つ", s1.chip && s1.off && !s1.field, JSON.stringify(s1));
-  /* RS 2回目：題の前に日記の絵（img/think/diary）。 */
-  t.check("日記の紙の題に日記の絵", await page.evaluate(() => /think\/diary\.webp$/.test((document.querySelector(".sheet.is-open .sheet-mark-art") || {}).src || "")));
+  /* 題は字だけ（飾りの絵を置かない。docs/redesign.md）。 */
+  t.check("日記の紙の題は字だけ", await page.evaluate(() => { const h = document.querySelector(".sheet.is-open .sheet-title"); return !!h && !h.querySelector("img, svg"); }));
   t.check("カーソルはいまのことの欄・絵文字なし", s1.focus && !s1.emoji, JSON.stringify(s1));
 
   /* 先に札を押してから書く */

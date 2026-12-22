@@ -51,9 +51,9 @@ const { open, checker } = require("./lib");
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     const n = s.querySelector(".pd-hero .js-name").getBoundingClientRect();
     const f = s.querySelector(".pd-hero .pd-fav").getBoundingClientRect();
-    return { right: f.left >= n.right - 1, same: Math.abs((f.top + f.bottom) / 2 - (n.top + n.bottom) / 2) < 12, w: f.width, focus: document.activeElement === s.querySelector(".js-name"), nh: n.height };
+    return { right: f.left >= n.right - 1, same: Math.abs((f.top + f.bottom) / 2 - (n.top + n.bottom) / 2) < 12, w: s.querySelector(".pd-hero .pd-fav svg").getBoundingClientRect().width, focus: document.activeElement === s.querySelector(".js-name"), nh: n.height };
   });
-  t.check("★は名前の右に小さく", lay.right && lay.same && lay.w <= 40, JSON.stringify(lay));
+  t.check("★は名前の右に小さく", lay.right && lay.same && lay.w <= 24, JSON.stringify(lay));
   t.check("名前の欄の当たりは 44px（redesign 11節）", lay.nh >= 44, JSON.stringify(lay));
   t.check("初めの欄は名前", lay.focus);
   await page.keyboard.type("詰め替え洗剤テスト");
@@ -117,7 +117,7 @@ const { open, checker } = require("./lib");
   });
   t.check("直す紙は値段が先、カテゴリ・メモのカードはその下", ord);
   t.check("数量を出さない・値段の欄は下にある", !e1.qty && e1.price, JSON.stringify(e1));
-  /* V26：頭は行と同じ淡い地・字は地の字の色。値段を足す欄は枠の箱なし、お店の札は一列。 */
+  /* 頭は行の続き（地なし）・字は地の字の色。値段を足す欄は枠の箱なし、お店の札は一列。 */
   const look = await page.evaluate(() => {
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     /* color-mix は color(srgb 0〜1) で、ふつうの色は rgb(0〜255) で返る。 */
@@ -125,10 +125,10 @@ const { open, checker } = require("./lib");
     const hero = getComputedStyle(s.querySelector(".pd-hero"));
     const form = s.querySelector(".price-add");
     const chips = [...form.querySelectorAll(".chip")].map((c) => c.getBoundingClientRect().top);
-    return { bg: lum(hero.backgroundColor), fg: lum(getComputedStyle(s.querySelector(".pd-hero .js-name")).color),
+    return { clear: hero.backgroundColor === "rgba(0, 0, 0, 0)", fg: lum(getComputedStyle(s.querySelector(".pd-hero .js-name")).color),
       dashed: getComputedStyle(form).borderStyle.includes("dashed"), oneRow: chips.every((t) => Math.abs(t - chips[0]) < 1), n: chips.length };
   });
-  t.check("頭は淡い地に濃い字", look.bg > 0.7 && look.fg < 0.3, JSON.stringify(look));
+  t.check("頭は地なし（紙のまま）に濃い字", look.clear && look.fg < 0.3, JSON.stringify(look));
   t.check("値段を足す欄は枠の箱なし・お店の札は一列", !look.dashed && look.oneRow && look.n >= 2, JSON.stringify(look));
   const favOn = await page.evaluate(() => document.querySelector(".sheet.is-open .pd-fav").getAttribute("aria-pressed"));
   const rowStar = (id) => page.evaluate((id) => {

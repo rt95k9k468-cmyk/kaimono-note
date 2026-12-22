@@ -1,34 +1,28 @@
-/* 余白の物差し（docs/log/design-review.md 10節の P7）。席ごと・幅ごとに、窓の端からカードまで・段の間・カードの中を測る。
-   - 電話（393）：今の値をそのまま見張る（一画素も変えない）。カードは窓の端から 16px（買うものの棚は 12px、設定は 20px）。
-   - 段を並べる席（840px〜：からだの段組み・ノートのホームの二段）。設定は 1024px〜二面（右の一枚は読む幅に寄せる）：中身は --desk-wide 1180px まで。
-     窓の端からカードまで＝ max(16, (席の幅 − 1180) / 2 + 16)、段の間 16px、札の行の間 16px。
-   - カードの中は電話と同じ（からだのカードは R4 で 14px＝見本の #health）。角は札の5段のまま（ここでは見ない。look-tokens・shape-tokens）。
+/* 余白の物差し（docs/redesign.md「格子」）。左右の余白は --gut の 20px の一種類、字の頭は --gut ＋ --col ＝ 72px、
+   区切りの線は右の端まで抜ける。箱・影・札の間は持たない。
+   - 電話（393）：どの席も、字の左の端は 20px・行の題は 72px・行の線は右の端まで。
+   - 広い幅（1032・1440・1920）：席の中身は左右対称に寄せる（読む幅 --desk-read か --desk-wide）。横に流れない。
+   - 設定の右の一枚（1024px〜は二面）：見出しの字の左の余白と、値の字の右の余白がそろう。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/gutters.js */
 const { open, checker, toShop } = require("./lib");
 
-/** 席（.screen.is-active）か設定の層の左右の端から、見えているカードまで。 */
-function measure(sel, rootSel) {
-  const root = document.querySelector(rootSel);
-  if (!root) return null;
-  const rr = root.getBoundingClientRect();
-  return [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length && e.getBoundingClientRect().top < innerHeight)
-    .map((e) => {
-      const r = e.getBoundingClientRect(), cs = getComputedStyle(e);
-      return { l: Math.round(r.left - rr.left), r: Math.round(rr.right - r.right), t: Math.round(r.top), b: Math.round(r.bottom),
-        x0: Math.round(r.left), x1: Math.round(r.right), pad: parseFloat(cs.paddingLeft), seat: Math.round(rr.width) };
-    });
-}
-/** 並んだカードの、横の段の間と縦の行の間（隣り合うものだけ）。 */
-function gaps(cs) {
-  const h = new Set(), v = new Set();
-  for (const a of cs) for (const b of cs) {
-    if (b.x0 > a.x1 && b.t < a.b && b.b > a.t && !cs.some((c) => c !== a && c !== b && c.x0 >= a.x1 && c.x1 <= b.x0)) h.add(b.x0 - a.x1);
-    if (b.t > a.b && a.x0 === b.x0 && !cs.some((c) => c !== a && c !== b && c.x0 === a.x0 && c.t >= a.b && c.b <= b.t)) v.add(b.t - a.b);
+const near = (a, b, n = 1) => Math.abs(a - b) <= n;
+/** 見えている字の左右の端（席の左の端から・右の端まで）と、箱を持っている要素。 */
+const measure = ([sel, root]) => {
+  const rr = document.querySelector(root).getBoundingClientRect(), L = [], R = [], boxed = [];
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.getClientRects().length) continue;
+    const cs = getComputedStyle(e);
+    if (cs.boxShadow !== "none" || cs.borderLeftStyle !== "none" && parseFloat(cs.borderLeftWidth)) boxed.push(e.className);
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      if (!n.data.trim()) continue;
+      const g = document.createRange(); g.selectNodeContents(n);
+      for (const b of g.getClientRects()) if (b.width > 1 && b.height > 1 && b.right > rr.left && b.left < rr.right) { L.push(b.left - rr.left); R.push(rr.right - b.right); }
+    }
   }
-  return { h: [...h], v: [...v] };
-}
-const edgeOf = (seat) => Math.max(16, (seat - 1180) / 2 + 16);
-const near = (a, b) => Math.abs(a - b) <= 1;
+  return { l: Math.round(Math.min(...L)), r: Math.round(Math.min(...R)), n: L.length, boxed: [...new Set(boxed)].slice(0, 4), wide: document.documentElement.scrollWidth - innerWidth };
+};
 
 (async () => {
   const t = checker("gutters");
@@ -37,68 +31,45 @@ const near = (a, b) => Math.abs(a - b) <= 1;
     const S = KN.store, a = S.addStore("スーパー");
     ["牛乳", "卵"].forEach((name) => { const p = S.addProduct({ name }); if (p) { S.addItem(p.id); S.addPrice(p.id, { storeId: a.id, price: 100, amount: 1, date: KN.util.todayKey() }); } });
     S.addWeight({ day: KN.util.todayKey(), time: "07:00", kg: 60 });
+    S.addTodo({ title: "電球を替える", due: KN.util.todayKey(), time: "20:00", minutes: 60 });
     const at = (n) => new Date(Date.now() - n * 3600e3).toISOString();
     await KN.notes.addMany(["一", "二", "三", "四", "五", "六", "七"].map((title, i) => ({ id: `n-g${i}`, title, body: "本文", notebook: "private",
       tags: [], fav: false, createdAt: at(i), updatedAt: at(i), deletedAt: null })));
   });
   const seat = async (s) => { await (s === "list" ? toShop(page) : page.click(`.tab-${s}`)); await page.waitForTimeout(500); };
-  const M = (sel, root = ".screen.is-active") => page.evaluate(([f, s, r]) => (0, eval)(`(${f})`)(s, r), [measure.toString(), sel, root]);
+  const M = (sel, root = ".screen.is-active") => page.evaluate(measure, [sel, root]);
+  const lefts = (sel) => page.evaluate((q) => [...new Set([...document.querySelectorAll(".screen.is-active " + q)].filter((e) => e.getClientRects().length).map((e) => {
+    const g = document.createRange(); g.selectNodeContents(e); return Math.round(g.getBoundingClientRect().left); }))], sel);
+  const rule = (sel) => page.evaluate((q) => [...document.querySelectorAll(".screen.is-active " + q)].filter((e) => e.getClientRects().length).map((e) => Math.round(innerWidth - e.getBoundingClientRect().right)), sel);
 
-  /* 1. 電話：今の値のまま。 */
-  await seat("diet");
-  /* からだ（R4）：体重・食事・推移のカード。体重と食事は横に二つなので、左右の端はそれぞれ一つが 16px。 */
-  const pd = await M("#screen-diet .js-day-card > .card");
-  t.check("393 からだ：カードは窓の端から 16px・中は 14px", pd.length >= 2 && Math.min(...pd.map((c) => c.l)) === 16
-    && Math.min(...pd.map((c) => c.r)) === 16 && pd.every((c) => c.pad === 14), JSON.stringify(pd.slice(0, 3)));
-  await seat("list");
-  const pl = await M("#screen-list .cat-group");
-  t.check("393 買うもの：棚は窓の端から 12px", pl.length > 0 && pl.every((c) => c.l === 12 && c.r === 12), JSON.stringify(pl.slice(0, 2)));
-  await seat("notes");
-  const pn = await M("#screen-notes .notes-books");
-  t.check("393 ノート：本棚は窓の端から 16px", pn.length > 0 && pn.every((c) => c.l === 16 && c.r === 16), JSON.stringify(pn));
+  /* 1. 電話 */
+  for (const [s, name, title, row] of [["diet", "からだ", null, ".js-day-card > .card"], ["list", "買うもの", ".item-name", ".cat-group"], ["notes", "ノート", ".nt-bks .nt-bk b", null], ["todo", "今日", ".tl-list .item-name", null]]) {
+    await seat(s);
+    const m = await M(".js-body, .tl-sheet");
+    t.check(`393 ${name}：字の左の端は 20px・横に流れない・影と縦の枠の箱は無い`, near(m.l, 20) && m.r >= 0 && m.wide <= 0 && !m.boxed.length, JSON.stringify(m));
+    if (title) { const x = await lefts(title); t.check(`393 ${name}：行の題は一つの縦の線にそろう`, x.length === 1 && x[0] > 20, JSON.stringify(x)); }
+    if (row) { const x = await rule(row); t.check(`393 ${name}：行の線は右の端まで`, x.length > 0 && x.every((v) => v === 0), JSON.stringify(x)); }
+  }
 
-  /* 2. 段を並べる席。1032（二段）・1440（三段・上限の手前）・1920（上限）。 */
+  /* 2. 広い幅：席の中身は、窓（席）の左右から同じだけ寄せる（字は左 20px 内側、線は右の端まで）。 */
   for (const w of [1032, 1440, 1920]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.waitForTimeout(500);
-    await seat("diet");
-    const d = await M("#screen-diet .js-day-card > .card, #screen-diet .js-day-card > .hl-meals");
-    const de = d.length ? edgeOf(d[0].seat) : 0, dl = Math.min(...d.map((c) => c.l)), dr = Math.min(...d.map((c) => c.r));
-    const dg = gaps(d), db = await M("#screen-diet .js-day-card > .card");
-    t.check(`${w} からだ：窓の端からカードまで ${de}px（中身 1180px まで）・段の間 16px・中 14px`,
-      d.length > 1 && near(dl, de) && near(dr, de) && dg.h.length > 0 && dg.h.every((g) => near(g, 16)) && db.length > 0 && db.every((c) => c.pad === 14),
-      JSON.stringify({ dl, dr, de, h: dg.h }));
-    t.check(`${w} からだ：カードの行の間 16px`, dg.v.every((g) => near(g, 16)), JSON.stringify(dg.v));
-
-    await seat("notes");
-    /* ノートのホーム（W6・意4b）：札・最近の行・本棚を全幅の一列に。札は四列で、間は 16px。
-       三面（中身 860px〜＝1440・1920）はホームを挟まない（意5）——1032 だけ。 */
-    if (w < 1116) {
-      const n = await M("#screen-notes .nt-home-two :is(.nt-bks, .nt-gates, .nt-recent)");
-      const ng = gaps(await M("#screen-notes .nt-home-two .nt-gate"));
-      const ne = n.length ? edgeOf(n[0].seat) : 0;
-      t.check(`${w} ノートのホーム：窓の端から ${ne}px・札の間 16px`,
-        n.length > 1 && near(Math.min(...n.map((c) => c.l)), ne) && near(Math.min(...n.map((c) => c.r)), ne) && ng.h.length > 0 && ng.h.every((g) => near(g, 16)),
-        JSON.stringify({ l: Math.min(...n.map((c) => c.l)), r: Math.min(...n.map((c) => c.r)), ne, h: ng.h }));
+    for (const [s, name, box] of [["diet", "からだ", ".js-day-card"], ["todo", "今日", ".day-slide:not(.is-peek)"]]) {
+      await seat(s);
+      const b = await page.evaluate((q) => { const e = document.querySelector(".screen.is-active " + q), r = e.getBoundingClientRect(), p = e.closest(".screen").getBoundingClientRect(); return { l: Math.round(r.left - p.left), r: Math.round(p.right - r.right), wide: document.documentElement.scrollWidth - innerWidth }; }, box);
+      t.check(`${w} ${name}：中身は左右同じだけ寄せる・横に流れない`, near(b.l, b.r, 2) && b.wide <= 0, JSON.stringify(b));
     }
-
-    if (w >= 1280) {
-      await page.keyboard.press(",");
-      await page.waitForTimeout(900);
-      /* 意7c：1024px〜は二面。右の一枚（表示・操作）は二段に組まず、読む幅に寄せて左右の余白がそろう（16px 以上）。 */
-      await page.evaluate(() => KN.settingsParts.go("look"));
-      await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
-      await page.waitForTimeout(400);
-      const s = await M(".set-layer:last-child .js-body .set-card", ".set-layer:last-child");
-      const sl = Math.min(...s.map((c) => c.l)), sr = Math.min(...s.map((c) => c.r));
-      t.check(`${w} 設定の右の一枚：二段に組まず、左右の余白がそろう`,
-        s.length > 1 && !(await page.evaluate(() => document.querySelector(".set-layer:last-child.is-duo"))) && sl >= 16 && near(sl, sr),
-        JSON.stringify({ l: sl, r: sr }));
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(600);
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(600);
-    }
+    if (w < 1280) continue;
+    await page.keyboard.press(",");
+    await page.waitForTimeout(900);
+    await page.evaluate(() => KN.settingsParts.go("look"));
+    await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
+    await page.waitForTimeout(400);
+    const s = await M(".set-layer:last-child .js-body", ".set-layer:last-child");
+    t.check(`${w} 設定の右の一枚：二段に組まず、字の左右の余白がそろう`,
+      !(await page.evaluate(() => document.querySelector(".set-layer:last-child.is-duo"))) && s.l >= 20 && near(s.l, s.r, 2), JSON.stringify(s));
+    for (let i = 0; i < 2; i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(600); }
   }
   t.check("エラーなし", !errors.length, errors.join(" | "));
   await browser.close();

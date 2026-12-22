@@ -192,7 +192,7 @@
   margin-right: 11px;
   overflow: clip;
   overflow-clip-margin: 0px;
-  font: 740 calc(118px * var(--day-k, 1)) / .714 var(--font-num-xl);
+  font: 740 calc(118px * var(--day-k, 1)) / .714 var(--font-num-xl); font-variant-numeric: proportional-nums;
   letter-spacing: -.045em;
   color: var(--head-num);
 }
@@ -2466,7 +2466,7 @@ a.btn { text-decoration: none; }
   .sb-sk { display: block; margin-bottom: var(--sp-2); font-size: var(--fs-2xs); color: var(--c-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sb-grid { grid-template-columns: 1fr; gap: var(--sp-2); }
   .sb-masu { gap: var(--sp-1); }
-  .sb-masu .sb-pic { max-height: calc((var(--vvh, 100dvh) - 300px) / 7 - 24px); }
+  .sb-masu .sb-pic { max-height: calc((var(--vvh, 100dvh) - 308px) / 7 - 24px); }
   .sb-masu.is-now .sb-pic { outline: 3px solid var(--c-primary-fill); }
   .sb-masu .sb-name { flex-direction: column; gap: 0; font-size: var(--fs-sm); line-height: 1.3; }
   .sb-masu .ima-text, .sb-masu .sb-name small { display: none; }
@@ -2474,7 +2474,8 @@ a.btn { text-decoration: none; }
   .sb > .sb-edge { position: relative; top: auto; width: auto; height: 14px; margin-top: var(--sp-6); flex-direction: row; }
   .sb > .sb-edge .sb-tip { right: auto; bottom: calc(100% + 6px); }
   .sb-out { margin: 0 0 0 auto; }
-  .sb-ticks { display: flex; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--c-text-3); }
+  .sb-ticks { display: flex; font: var(--fw-regular) var(--fs-xs) var(--font-num); color: var(--c-text-3); }
+  .sb-ticks i { font-style: normal; }
 }
 /* 電話の最初の一画面は記録へ（W1・docs/redesign.md 2節）：候の札は額 58px・名 22px の一段。順は変えない（daily-rules）。 */
 
@@ -2799,14 +2800,14 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-list > li.tl-row.is-ev.is-done > .item.tl-item { background: var(--c-surface-2); }
 .tl-list > li.tl-row.is-lane > .item.tl-item { padding-right: 8px; gap: 6px; border-radius: var(--r-sm); }
 /* 中身。**block のまま**——flex の子になると .item-name の -webkit-line-clamp が高さ0に畳む（.tl-open も同じ）。 */
-.tl-body { position: relative; flex: 1; min-width: 0; display: block; padding-left: 30px; text-align: left; }
-.tl-ico { position: absolute; left: 0; top: 1px; display: grid; width: 22px; height: 22px; color: var(--c-fig); }
+.tl-body { flex: 1; min-width: 0; display: block; padding-left: 30px; text-align: left; }
+.tl-ico { position: absolute; left: 10px; top: 10px; display: grid; width: 22px; height: 22px; color: var(--c-fig); }
 .tl-ico .todo-mark, .tl-ico .todo-mark svg { width: 22px; height: 22px; }  /* 入れもの：札の絵 */
 .tl-ico .todo-mark.is-split { background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
-.tl-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
-/* 指の的は題の上下の空きまで（44px）。下に押せるもの（済ませた時刻・手順）があるときだけ下へは広げない。 */
-.tl-open::after { content: ""; position: absolute; inset: -13px 0; }
-.tl-row:not(.is-short) .tl-open:has(+ .tl-facts > button)::after { bottom: 0; }
+.tl-open { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+/* 札のどこを押しても紙が開く（的は .tl-item いっぱい）。札の中の押せるものはその上。 */
+.tl-open::after { content: ""; position: absolute; inset: 0; }
+.tl-item :is(.check, .tl-facts > button) { position: relative; z-index: 1; }
 .tl-row .tl-item .item-name {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: none;
   font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.4; color: var(--c-text);
@@ -2847,6 +2848,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-list > li.tl-row.is-low .tl-cap { display: none; }
 .tl-list > li.tl-row.is-low.is-lane .tl-len { display: none; }
 .tl-list > li.tl-row.is-short .tl-body { display: flex; align-items: center; gap: var(--sp-2); }
+.tl-list > li.tl-row.is-short .tl-ico { top: calc(50% - 11px); }
 .tl-list > li.tl-row.is-short .tl-open { flex: 1; min-width: 0; }
 .tl-list > li.tl-row.is-short .tl-facts { flex: none; margin-top: 0; flex-wrap: nowrap; }
 .tl-list > li.tl-row.is-short .tl-item .item-name { -webkit-line-clamp: 1; }
@@ -2857,8 +2859,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-list > li.tl-row.is-narrow > .item.tl-item { padding-left: 8px; padding-right: 4px; gap: 4px; }
 /* 札の左の細い持ち手（押すと詳細・運ぶ）。紙はここから広がる。色は出さない——種類は面が言う。 */
 .tl-rail { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: pointer; }
-.tl-node { position: absolute; inset: 0; display: grid; place-items: center; }
-.tl-node > * { display: none; }
+.tl-node { position: absolute; inset: 0; }
 /* 手順をひらいた札は下の札を押し下げる（高さは JS が継ぎ目を足した --h）。 */
 .tl-list > li.tl-row > .tl-sub-wrap:not(.is-open):has(> .tl-sub-list[hidden]) { display: none; }
 .tl-list > li.tl-row:has(> .tl-sub-wrap.is-open) { background: var(--c-bg); }
@@ -2973,7 +2974,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 .tl-done-row > .check svg { width: calc(var(--ico-sm) * .8); height: calc(var(--ico-sm) * .8); }   /* 輪が 20px なので一回り小さく */
 /* 行の背いっぱいが題の的なので、札の題の的（.tl-open::after）は要らない——広げると上の行の題を取る。 */
-.tl-done-row > .tl-open { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 0 0 10px; font: inherit; color: inherit; }
+.tl-done-row > .tl-open { position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 0 0 10px; font: inherit; color: inherit; }
 .tl-done-row > .tl-open::after { inset: 0; }
 .tl-done-row .item-name {
   display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -3139,12 +3140,12 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 今日は、暦の見ている日と同じ刷り色の四角。 */
 .wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn { margin: -4px 0 -4px -5px; padding: 4px 5px; border-radius: var(--r-sm); background: var(--c-primary-fill); color: var(--c-text-on); }
 .wk-evs { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 44px; }
-.wk-gap + .wk-evs, .wk-week:not([data-lanes="0"]) .wk-evs { padding-left: var(--sp-2); }
+.wk-week .wk-evs { padding-left: var(--sp-2); }
 .wk-evs:not(:has(.wk-ev)) { min-height: 0; padding-block: 0; }   /* 空の日は低い行（日付の背丈まで） */
 /* 一行は週と月で同じ（js の wkLine）：時刻の列（そろえる）→ 名前 → 終わりの時刻（薄く）。 */
 .wk-ev { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 44px; padding: 11px var(--gut) 11px 0; text-align: left; font-size: var(--fs-md); line-height: 22px; color: var(--c-text); }
 .wk-ev + .wk-ev { margin-top: -8px; }
-.wk-t { flex: none; min-width: 2.7em; font: 500 calc(16px * var(--fs-k)) / 1.4 var(--font-num); color: var(--c-text-2); }
+.wk-t { flex: none; min-width: calc(43px * var(--fs-k)); font: 500 calc(16px * var(--fs-k)) / 1.4 var(--font-num); color: var(--c-text-2); }
 .wk-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wk-ev.is-event :is(.wk-n, .wk-t) { font-weight: var(--fw-bold); color: var(--c-ink); }
 .wk-end { flex: none; font-family: var(--font-num); font-size: var(--fs-sm); color: var(--c-text-3); }
@@ -3272,11 +3273,11 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    済ませた瞬間に**指の下ではないところ**が動くので、押した先とは別に
    「その用事が片づいた」ことが見えます。時間割の丸も買うものの絵の丸も、
    共通の m-check 一本（丸の位置は `translate:` にあるので、倍率の `scale:` と取り合わない）。 */
-.tl-node.is-pop,
+.tl-ico.is-pop,
 .item-emoji.is-pop { animation: m-check var(--m-check) var(--spring); }
 
 /* 外すときは、逆に引っ込みます。線は消え、丸は一度縮んで戻ります。 */
-.tl-node.is-unpop { animation: m-uncheck var(--m-check) var(--ease-out); }
+.tl-ico.is-unpop { animation: m-uncheck var(--m-check) var(--ease-out); }
 .tl-item.is-unstriking .item-name,
 .item.is-unstriking .item-name {
   background-image: linear-gradient(var(--c-primary), var(--c-primary));
@@ -5597,7 +5598,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 体重：左に特大の数、右に線。線は紙の右の端まで。 */
 .hl-hero.is-kg .hl-hero-in { grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--sp-5); padding: var(--sp-1) 0 0 var(--gut); }
 .hl-hero.is-kg :is(.hl-hero-h, .hl-hero-v, .hl-hero-s) { grid-column: 1; }
-.hl-hero.is-kg .hl-hero-v { font: 800 min(calc(76px * var(--fs-k)), 25cqi) / 1 var(--font-num-xl); color: var(--c-fig); }
+.hl-hero.is-kg .hl-hero-v { font: 800 min(calc(76px * var(--fs-k)), 25cqi) / 1 var(--font-num-xl); font-variant-numeric: proportional-nums; color: var(--c-fig); }
 .hl-hero.is-kg .hl-hero-s { grid-column: 1 / -1; padding-right: var(--gut); }
 .hl-hero.is-kg .hl-spark { grid-area: 1 / 2 / 3 / 3; align-self: end; }
 /* 食事：見出しと計を一行に、下に枠ごとの帯。 */

@@ -49,13 +49,13 @@ const { open, checker } = require("./lib");
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();
   t.check("根っこは入口だけの一枚（十一）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
-  t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・装い・文字") && rootText.includes("時間割・見直す間隔・買うもの"),
+  t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・色・文字") && rootText.includes("時間割・見直す間隔・買うもの"),
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
     (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 11);
-  /* 意7a：入口の背は 60px に揃う。Dropbox は値で言う（つないでいない端末は「未接続」）。 */
+  /* 意7a：入口の背はそろう（二行の行 --row-h-two）。Dropbox は値で言う（つないでいない端末は「未接続」）。 */
   const hs = await page.$$eval(`${top} .set-row.is-entry`, (rs) => rs.map((r) => Math.round(r.getBoundingClientRect().height)));
-  t.check("入口の背は 60px に揃う", hs.length === 11 && hs.every((h) => h === 60), hs.join());
+  t.check("入口の背はそろう（64px〜、差は 3px まで）", hs.length === 11 && Math.min(...hs) >= 64 && Math.max(...hs) - Math.min(...hs) <= 3, hs.join());
   t.check("Dropbox の一行：未接続", (await rowOf("Dropbox").locator(".set-val").innerText()).trim() === "未接続");
   await into("daily");
 

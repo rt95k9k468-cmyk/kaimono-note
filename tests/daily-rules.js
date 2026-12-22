@@ -103,22 +103,18 @@ const FORBIDDEN = [
     scr.blankIsBlank && scr.blankColor === scr.text3, `${scr.blankColor} / ${scr.text3}`);
   t.check("空の日は起床・就寝も帳簿も出さない", !scr.blankTimes);
 
-  /* ---- 形（R6）：候の札 → Daily Log。空の日は点線（墨の線の色。責める色を当てない）。候の札は数を言わない ---- */
+  /* ---- 形（R6）：候の札 → Daily Log。空の日は字の一行だけ（箱も線も無く、責める色を当てない）。候の札は数を言わない ---- */
   const r6 = await page.evaluate((d) => {
     const root = document.getElementById("screen-archive");
     const kids = [...root.querySelector(".day-slide").children].map((e) => ["arc-season", "arc-desk", "arc-shelf", "day-main", "arc-then"].find((c) => e.classList.contains(c)) || e.className);
     const w = root.querySelector(`.arc-log-row[data-day="${d}"] :is(.is-write, .arc-post.is-blank .arc-post-text)`);
-    const probe = document.createElement("i");
-    probe.style.color = "var(--c-border-2)";
-    root.append(probe);
-    const line = getComputedStyle(probe).color;
-    probe.remove();
+    const ink = (v) => { const i = document.createElement("i"); i.style.color = v; root.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
     const cs = w && getComputedStyle(w);
-    return { kids, dash: cs ? cs.borderTopStyle : "", lineOk: !!cs && cs.borderTopColor === line,
+    return { kids, blank: w ? w.textContent.trim() : "", box: cs ? [cs.borderTopStyle, cs.outlineStyle, cs.backgroundColor].join() : "", warn: !!cs && [ink("var(--c-danger)"), ink("var(--c-ink)"), ink("var(--c-fig)")].includes(cs.color),
       kou: (root.querySelector(".arc-season-main") || {}).textContent || "" };
   }, days.blank);
   t.check("過ぎた日の一枚も今日と同じ 扉 → 机 → 本体（Daily Log）→ 棚（11月29日）", r6.kids.slice(0, 4).join() === "arc-season,arc-desk,day-main,arc-shelf", r6.kids.join(","));
-  t.check("過ぎた日が空なら点線の「この日のことを書く」（線の色は --c-border-2）", r6.dash === "dashed" && r6.lineOk, JSON.stringify(r6));
+  t.check("過ぎた日が空なら字の一行「この日のことを書く」だけ（箱・線・地・警告の色は無い）", /この日のことを書く/.test(r6.blank) && r6.box === "none,none,rgba(0, 0, 0, 0)" && !r6.warn, JSON.stringify(r6));
   t.check("候の札は暦の言葉だけ（評価の言葉なし）", !!r6.kou && !FORBIDDEN.some((x) => r6.kou.includes(x)), r6.kou);
 
   /* ---- 月ぜんぶ：書いていない日を並べない。開いて閉じただけの日は「—」 ---- */

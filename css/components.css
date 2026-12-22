@@ -332,7 +332,7 @@ button, [role="tab"] {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: var(--sp-2) 2px;
+  padding: var(--sp-2) 0;   /* 名前五字（ケチャップ）が一行に入る幅 */
   border-radius: var(--r-sm);
   border: 2px solid transparent;
   transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease), transform var(--m-press), scale var(--m-press);
@@ -993,8 +993,8 @@ button.hero-node:active { scale: var(--press-dot); }
    測って高さを書く。上の限りは置かない（伸びた先は紙が送る）。下の限りは今までの JS と同じ。 */
 @supports (field-sizing: content) {
   .fit-fields .grow-field { field-sizing: content; }
-  /* やることのメモは二行ぶんから（rows="2" は field-sizing では効かない）。上12・下14・上の線1。 */
-  .fit-fields .d-memo.grow-field { min-height: calc(2lh + 27px); }
+  /* やることのメモは二行ぶんから（rows="2" は field-sizing では効かない）。上下 14px。 */
+  .fit-fields .d-memo.grow-field { min-height: calc(2lh + 28px); }
 }
 
 /* 買うものの紙（2.0、roadmap-2.0 の V23・product-sheet.js の frame）。やることの紙の頭と
@@ -1120,6 +1120,7 @@ button.hero-node:active { scale: var(--press-dot); }
    底に貼るのはキーボードが出ていないあいだだけ。打っているあいだ（.kb-open）は中身の最後に並べる——読める所を食べないように。 */
 .sheet-foot { --foot-drop: 0px; flex: none; display: flex; margin: auto calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); background: var(--c-sheet); }
 .sheet-foot > * { flex: 1 1 auto; min-width: 0; }
+.sheet-foot > .btn-sm { height: var(--row-h-compact); border-radius: 0; }
 .sheet-foot > :is(.stack, .btn-row, .ask-foot, .kc-acts, .arc-foot) { gap: 0; }
 .sheet-foot .btn:not(.btn-sm) { height: calc(58px + var(--foot-drop)); padding-bottom: var(--foot-drop); border-radius: 0; }
 .sheet-foot .btn:not(.btn-sm):active { scale: none; box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
