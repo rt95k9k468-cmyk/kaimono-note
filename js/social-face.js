@@ -101,7 +101,7 @@
   /** 日付の塊：日の数字と、その下に月と曜。左の列に立つ。inMonth は月の見出しの下（月は言わない）。 */
   function dblock(date, today, inMonth) {
     const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay();
-    return node(html`<span class="sc-dblock" data-date="${date}"><b>${String(t.getUTCDate())}</b><span>${inMonth ? "" : `${t.getUTCMonth() + 1}月 `}<i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
+    return node(html`<span class="sc-dblock" data-date="${date}" data-ink="${String(KN.util.inkOf(date))}"><b>${String(t.getUTCDate())}</b><span>${inMonth ? "" : `${t.getUTCMonth() + 1}月 `}<i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
   }
   /** 「今日／明日／あと◯日」（14日以内）。一行目の題の下に立つ。 */
   function leftOf(date, today) {

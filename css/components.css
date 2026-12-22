@@ -217,6 +217,43 @@ button, [role="tab"] {
 /* ---------------- fields ---------------- */
 
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }
+/* 紙の欄は、頁の行と同じ一行：左の列に欄の名、中に中身。罫は言葉の頭から紙の右の端まで一本で、打つ字はその上に乗る（欄は自分の線を持たない）。 */
+.sheet .field:not([hidden]) {
+  display: grid; grid-template-columns: var(--col) minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 0;
+  min-height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut);
+  background: linear-gradient(var(--ln, var(--c-border)) 0 0) var(--col) 100% / 100% var(--lw, 1px) no-repeat;
+}
+.sheet .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
+.sheet .field > * { grid-column: 2 / -1; min-width: 0; }
+.sheet .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.sheet .field > .field-label:empty { display: none; }
+.sheet .field :is(.input, .textarea) { border: 0; box-shadow: none; }
+.sheet .field > .input:has(+ .unit) { grid-column: 2; }
+.sheet .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
+.sheet .field:has(> textarea) { align-items: start; }
+.sheet .field > textarea { padding: 15px 0; resize: none; }
+.sheet .field:has(> textarea) > .field-label { padding-top: 20px; }
+.sheet .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
+.sheet .field > .unf-title { margin-bottom: 0; }
+/* 数を打つ欄は、数を大きく。 */
+.sheet .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
+.sheet .field .is-fig::placeholder { font-weight: var(--fw-regular); }
+.sheet :is(.stack, .sc-form):has(> :is(.field, .field-row, .sc-two)) { gap: 0; }
+.sheet .field-row { display: block; }
+.sheet .field-row.is-4 { display: grid; padding-left: var(--col); }
+.sheet .is-4 > .field:not([hidden]) { display: block; padding: 10px 0 0; margin: 0; background-position-x: 0; }
+/* 二つ並びは一行の中の二つ（罫は通しで一本）。 */
+.sheet .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--fs-k))), 1fr)); gap: 0 var(--sp-3); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+.sheet .sc-two > .field:not([hidden]) { margin-right: 0; padding-right: 0; background-size: 100% var(--lw, 0px); }
+/* 紙の中の畳み：これも一行。 */
+.sheet .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
+.sheet .set-more > summary { min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-regular); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+.sheet .set-more > summary::after { margin-left: auto; color: var(--c-text-3); }
+.sheet .set-more > .field:not([hidden]) { margin-right: 0; }
+.sheet .set-more > :not(summary, .field, .field-row, .set-more) { margin: var(--sp-3) var(--gut) var(--sp-3) var(--col); }
+.sheet .sc-form > :not(.field, .set-more, .sc-two, .sc-recv, .btn-row):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
+/* 頭の罫の下が欄でない紙は、一息あける。 */
+.sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-body:not(:has(> * > :is(.field, .field-row, .sc-two, .d-row, .act-row):first-child)) { padding-top: var(--sp-4); }
 
 .field-label {
   font-size: var(--fs-sm);
@@ -225,20 +262,21 @@ button, [role="tab"] {
   letter-spacing: .01em;
 }
 
+/* 書くところは線、押すところは面。打ちこむ欄は一本の線の上に書き、押して選ぶ欄（.select）は駒と同じ面。 */
 .input, .select, .textarea {
   width: 100%;
   height: 48px;
-  padding: 0 var(--sp-4);
-  background: var(--c-surface-2);
+  padding: 0;
+  background: none;
   border: 0;
-  border-radius: var(--r-sm);
+  border-bottom: 1px solid var(--c-text-3);
   font-size: var(--fs-lg);
   color: var(--c-text);
   transition: box-shadow var(--m-state) var(--ease);
   min-width: 0;
 }
 
-.textarea { height: auto; padding: var(--sp-3) var(--sp-4); resize: vertical; line-height: var(--lh-body); }
+.textarea { height: auto; padding: var(--sp-2) 0; resize: vertical; line-height: var(--lh-body); }
 
 .input::placeholder, .textarea::placeholder { color: var(--c-text-3); }
 
@@ -250,9 +288,8 @@ button, [role="tab"] {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-4);
-  background: var(--c-surface-2);
-  border-radius: var(--r-sm);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--c-border);
   min-height: 46px;
 }
 
@@ -260,16 +297,20 @@ button, [role="tab"] {
 
 .input:focus, .select:focus, .textarea:focus {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--c-ink);
+  border-color: var(--c-ink);
+  box-shadow: inset 0 -1px 0 var(--c-ink);
 }
 
 .select {
+  padding-left: var(--sp-3);
+  border: 0;
+  background-color: var(--c-surface-2);
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a655e' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 18px;
-  padding-right: 38px;
+  padding-right: 34px;
 }
 
 .input-group { display: flex; gap: var(--sp-2); }
@@ -553,6 +594,9 @@ button, [role="tab"] {
   text-wrap: balance;
 }
 
+/* 紙の中の見出しは、頁の見出しと同じ（太い字と墨の罫）。 */
+.sheet .section-title { min-height: 44px; margin: var(--sp-6) calc(-1 * var(--gut)) 0 0; color: var(--c-text); font-size: var(--fs-xl); line-height: 1.3; box-shadow: inset 0 -1px 0 var(--c-text); }
+
 /* An inline icon in a section heading has no box of its own to be sized by —
    without this it inherits the 24-unit viewBox at font size and fills the
    card. */
@@ -674,7 +718,7 @@ button, [role="tab"] {
   max-height: min(90dvh, 780px, calc(var(--vvh, 100dvh) - var(--pad, 0px)));
   background: var(--c-sheet);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: var(--shadow-3), inset 0 1px 0 var(--c-sheet-edge);
+  box-shadow: var(--shadow-3), -1px 0 0 var(--c-sheet), 1px 0 0 var(--c-sheet);   /* 左右の 1px：真ん中へ寄せる計算の半端で、後ろの頁が細く透けるのを塞ぐ */
   z-index: calc(var(--z-sheet) + 1);
   display: flex;
   flex-direction: column;
@@ -823,10 +867,13 @@ button, [role="tab"] {
 .sheet-head {
   display: flex;
   align-items: center;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3);
+  gap: 0;
+  padding: var(--sp-3) var(--sp-2) var(--sp-3) 0;
   flex: none;
 }
+/* × は左の列、題は言葉の頭（x=72）。下の罫は頁の見出しと同じ墨。 */
+.sheet-head > .js-close { width: 44px; height: 44px; margin: 0 calc(var(--gut) + var(--col) - 53px) 0 9px; }
+.sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-head { background: linear-gradient(var(--c-text) 0 0) var(--gut) 100% / 100% 1px no-repeat; }
 
 .sheet-title {
   flex: 1;
@@ -842,7 +889,7 @@ button, [role="tab"] {
    行の続き：左の列に絵、右に「いつ」と大きな題（行と同じ格子）。地は敷かない。 */
 .sheet-hero { position: relative; display: flex; align-items: flex-start; padding: 0 var(--gut) var(--sp-4); color: var(--c-text); flex: none; }
 .hero-mark { position: relative; flex: none; }
-.hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-fig); }
+.hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-text); }
 .hero-node .todo-mark,
 .hero-node svg { width: 38px; height: 38px; }  /* 入れもの：紙の頭の絵 */
 .sheet.is-open .rec-hero.is-pop .hero-node { animation: arrive-pop var(--m-poke) var(--spring) both; }
@@ -853,7 +900,7 @@ button, [role="tab"] {
   pointer-events: none;
 }
 .hero-node .todo-dot {
-  width: 22px; height: 22px; border-radius: var(--r-sm); background: currentColor;
+  width: 24px; height: 24px; margin: auto 0; background: none; box-shadow: inset 0 0 0 1.5px var(--c-text);
 }
 /* 絵そのものが「絵を選ぶ」ボタン。 */
 button.hero-node { transition: scale var(--m-press) var(--ease); }
@@ -998,7 +1045,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
 .pd-fav.is-on { color: var(--c-sel); }
 .pd-fav:active { scale: var(--press-dot); }
-.pd-size { padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.pd-size > .field:not([hidden]) { margin-right: 0; background-position-y: 0; }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
 .sheet-detail:has(> .pd-chips) > div:empty { display: none; }
@@ -1009,7 +1056,12 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-memo { padding-left: var(--sp-4); border-radius: var(--r-sm); background: var(--c-surface-2); }
 .pd-memo[hidden] { display: none; }
 /* 値段を足す欄（product-sheet.js の addPriceForm）。枠の箱は無し、お店の札は一列で横に送る。 */
-.price-add { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-1); scroll-margin-bottom: var(--sp-4); }
+.price-add { display: flex; flex-direction: column; scroll-margin-bottom: var(--sp-4); }
+.price-add > p { margin: var(--sp-2) 0 0 var(--col); font-size: var(--fs-md); line-height: 1.5; color: var(--c-warn); }
+.price-add > .calc-row { margin-left: var(--col); }
+.price-add .input-group { align-items: center; }
+.price-add .js-add { flex: none; height: 44px; }
+.sheet-detail > .js-prices > .section-title:first-child { margin-top: 0; }
 /* 横にだけ送る。札の当たり（::after の 44px）が上下へ 4px はみ出し、帯が縦にも動いていた（11月26日、利用者）——
    はみ出しを余白で受け、縦は送らない（縦の指は紙へ渡る）。 */
 .price-add .chip-wrap {
@@ -1017,8 +1069,8 @@ button.hero-node:active { scale: var(--press-dot); }
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  margin: -4px calc(var(--sp-5) * -1);
-  padding: 4px var(--sp-5);
+  margin: -4px calc(-1 * var(--gut)) -4px 0;
+  padding: 4px var(--gut) 4px 0;
 }
 .price-add .chip-wrap::-webkit-scrollbar { display: none; }
 .price-add .chip { flex: none; }
@@ -1042,20 +1094,17 @@ button.hero-node:active { scale: var(--press-dot); }
 
 /* ---------------- 通知から来た用事（js/due-sheet.js・R3） ----------------
    大きな二つ（済ませた／あとで）。指一本で、見ずに押せる大きさに。 */
-.due-list { display: flex; flex-direction: column; }
-.due-row { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) 0; }
+.due-list { display: flex; flex-direction: column; margin: calc(-1 * var(--sp-4)) calc(-1 * var(--gut)) 0 0; }
+.due-row { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: baseline; row-gap: var(--sp-3); padding: var(--sp-4) var(--gut) var(--sp-2) 0; }
 .due-row + .due-row { border-top: 1px solid var(--c-border); }
-.due-head { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
-.due-time { flex: none; font-size: var(--fs-md); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
-.due-title { font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--c-text); overflow-wrap: anywhere; }
-.due-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.due-acts > .btn:only-child { grid-column: 1 / -1; }
-.due-acts > .btn { min-height: 52px; font-size: var(--fs-lg); }
-.due-later { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
-.due-later[hidden] { display: none; }
-.due-later > .btn { min-height: 44px; padding-left: 0; padding-right: 0; }
+.due-row > * { grid-column: 2; }
+.due-time { grid-column: 1; font: 700 var(--fs-lg) / 1 var(--font-num); color: var(--c-text); }
+.due-title { font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.35; color: var(--c-text); overflow-wrap: anywhere; }
+.due-acts, .due-later { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 2px; }
+.due-acts > .btn { min-height: 56px; font-size: var(--fs-lg); }
+.due-later > .btn { min-height: 48px; padding-inline: 0; }
 .due-note { font-size: var(--fs-md); color: var(--c-text-2); line-height: var(--lh-ui); }
-.due-open { align-self: flex-start; }
+.due-open { justify-self: start; padding-inline: 0; }
 
 /* ---------------- 前の日から運んだもの（段3・screen-todo.js の carrySheet） ----------------
    一件ずつ、五つから選ぶ。どれも同じ重さ（「やめる」も赤くしない——やめるのは
@@ -1388,7 +1437,6 @@ button.hero-node:active { scale: var(--press-dot); }
 
 /* ---------------- misc ---------------- */
 
-.divider { height: 1px; background: var(--c-border); }
 
 .spread { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 
@@ -1587,20 +1635,15 @@ button.hero-node:active { scale: var(--press-dot); }
   display: inline-flex; align-items: center;
   margin-top: var(--sp-2);
   min-height: 36px; padding: 0 var(--sp-3);
-  border: 1.5px solid color-mix(in srgb, var(--c-primary) 40%, transparent);
-  background: color-mix(in srgb, var(--c-primary-fill) 10%, var(--c-surface));
-  color: var(--c-primary);
+  background: var(--c-surface-2);
+  color: var(--c-ink);
   font-size: var(--fs-sm); font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   transition: scale var(--m-press) var(--ease);
 }
 .dest-chip[hidden] { display: none; }
 .dest-chip:active { scale: var(--press-wide); }
-.sheet-hero .dest-chip {
-  border-color: color-mix(in srgb, var(--c-primary) 40%, transparent);
-  background: var(--c-surface);
-  color: var(--c-primary);
-}
+.sheet-hero .dest-chip { min-height: 32px; padding: 0; background: none; }
 
 /* ---------------- 年の本（R10、js/yearbook.js） ----------------
    印刷のあいだだけ、body の直下の本の一枚を出し、ほかを隠します。
@@ -1729,10 +1772,8 @@ button.hero-node:active { scale: var(--press-dot); }
 /* ---------------- AI とほどく（3.0 の C1・js/unfold.js） ----------------
    渡す中身（札で外せる）・困っていること一行・畳んだ文・AI の札・コピーして開く。
    下に答えを貼る欄と、読んだ候補（チェックで選ぶ）。説明の文は置かない。 */
-.unf-sec { display: flex; flex-direction: column; gap: var(--sp-2); }
-.unf-sec + .unf-sec { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--c-border); }
-.unf-h { margin: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .unf-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.unfold > .js-copy { margin: var(--sp-4) 0 var(--sp-6); }
 .chip-row.unf-picks { flex-wrap: wrap; }
 .unf-prompt {
   margin: var(--sp-2) 0 0; padding: var(--sp-3); max-height: 40vh; overflow: auto;

@@ -75,10 +75,8 @@
     rows.forEach((t) => {
       const row = node(html`
         <div class="due-row" data-id="${t.id}">
-          <div class="due-head">
-            ${t.time ? html`<span class="due-time">${t.time}</span>` : ""}
-            <span class="due-title">${t.title}</span>
-          </div>
+          <span class="due-time">${t.time || ""}</span>
+          <span class="due-title">${t.title}</span>
           <div class="due-acts">
             <button type="button" class="btn btn-primary js-done">済ませた</button>
             ${t.repeat ? "" : html`<button type="button" class="btn btn-soft js-later" aria-expanded="false">あとで</button>`}
@@ -138,7 +136,7 @@
     });
 
     const first = rows[0];
-    const title = rows.length === 1 ? "時刻になりました" : `${first.time || ""} の用事`.trim();
+    const title = rows.length === 1 ? "時刻になりました" : first.time ? `${first.time} の用事` : "用事";
     handle = KN.ui.sheet({
       title,
       content: box,

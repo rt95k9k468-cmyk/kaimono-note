@@ -23,7 +23,6 @@
   --c-seg-knob:    #ffffff;
   --c-surface-3:   #dfe2e6;
   --c-sheet:       var(--c-bg);
-  --c-sheet-edge:  var(--c-bg);
 
   /* --- 墨 --- */
   --c-text:        #15171a;
@@ -1347,13 +1346,15 @@ a { color: var(--c-primary); }
    その上の字（-i）と、暗い面の 字と塗り（-np）・薄い地（-ns）・その上の字（-ni）。-g・-f・-o が無い色は字の色と白。
    明るい色（火・金）は墨を上に重ねて刷る（白抜きにしない）。どれも字は 4.5・線は 3 以上（tests/attire.js）。
    ========================================================= */
-:root[data-accent="d1"] { --a-p: #4b3fa8; --a-s: #ecebf8; --a-i: #3a3088; --a-np: #aba3ff; --a-ns: #2a2650; --a-ni: #cdc8ff; }  /* 月：月夜 */
-:root[data-accent="d2"] { --a-p: #c23e05; --a-g: #f04e12; --a-f: #ff5a1f; --a-o: #15171a; --a-s: #ffe9df; --a-i: #a03200; --a-np: #ff8a57; --a-ns: #4a2212; --a-ni: #ffbfa0; }  /* 火 */
-:root[data-accent="d3"] { --a-p: #00747f; --a-g: #00899a; --a-f: #007f8c; --a-s: #def1f3; --a-i: #005a63; --a-np: #4fc8d4; --a-ns: #0e363b; --a-ni: #9be3ea; }  /* 水 */
-:root[data-accent="d4"] { --a-p: #15702f; --a-g: #1e9142; --a-f: #1a8038; --a-s: #e0f2e4; --a-i: #0f5a25; --a-np: #63cc82; --a-ns: #14381f; --a-ni: #a6e6b8; }  /* 木 */
-:root[data-accent="d5"] { --a-p: #7e5a00; --a-g: #b27c00; --a-f: #f2b600; --a-o: #15171a; --a-s: #fcf0cb; --a-i: #6b4c00; --a-np: #f2be3a; --a-ns: #3b2f0b; --a-ni: #f9dd93; }  /* 金 */
-:root[data-accent="d6"] { --a-p: #0062ad; --a-g: #0075cc; --a-f: #0068b7; --a-s: #e1eef8; --a-i: #005191; --a-np: #74b8ff; --a-ns: #10304f; --a-ni: #aad3ff; }  /* 土 */
-:root[data-accent="d0"] { --a-p: #d8000f; --a-g: #e60012; --a-f: #e60012; --a-s: #fde6e8; --a-i: #b0000d; --a-np: #ff7a72; --a-ns: #4a1a1c; --a-ni: #ffb3ae; }  /* 日・祝日 */
+/* data-ink … 頁とは別の日を言う数字（これからの二週間・social の日付）は、その日の曜日の色で刷る（util.js の inkOf）。「曜日」のときだけ。 */
+:root[data-accent^="d"] [data-ink] { --a-g: initial; --a-f: initial; --a-o: initial; }
+:root[data-accent="d1"], :root[data-accent^="d"] [data-ink="1"] { --a-p: #4b3fa8; --a-s: #ecebf8; --a-i: #3a3088; --a-np: #aba3ff; --a-ns: #2a2650; --a-ni: #cdc8ff; }  /* 月：月夜 */
+:root[data-accent="d2"], :root[data-accent^="d"] [data-ink="2"] { --a-p: #c23e05; --a-g: #f04e12; --a-f: #ff5a1f; --a-o: #15171a; --a-s: #ffe9df; --a-i: #a03200; --a-np: #ff8a57; --a-ns: #4a2212; --a-ni: #ffbfa0; }  /* 火 */
+:root[data-accent="d3"], :root[data-accent^="d"] [data-ink="3"] { --a-p: #00747f; --a-g: #00899a; --a-f: #007f8c; --a-s: #def1f3; --a-i: #005a63; --a-np: #4fc8d4; --a-ns: #0e363b; --a-ni: #9be3ea; }  /* 水 */
+:root[data-accent="d4"], :root[data-accent^="d"] [data-ink="4"] { --a-p: #15702f; --a-g: #1e9142; --a-f: #1a8038; --a-s: #e0f2e4; --a-i: #0f5a25; --a-np: #63cc82; --a-ns: #14381f; --a-ni: #a6e6b8; }  /* 木 */
+:root[data-accent="d5"], :root[data-accent^="d"] [data-ink="5"] { --a-p: #7e5a00; --a-g: #b27c00; --a-f: #f2b600; --a-o: #15171a; --a-s: #fcf0cb; --a-i: #6b4c00; --a-np: #f2be3a; --a-ns: #3b2f0b; --a-ni: #f9dd93; }  /* 金 */
+:root[data-accent="d6"], :root[data-accent^="d"] [data-ink="6"] { --a-p: #0062ad; --a-g: #0075cc; --a-f: #0068b7; --a-s: #e1eef8; --a-i: #005191; --a-np: #74b8ff; --a-ns: #10304f; --a-ni: #aad3ff; }  /* 土 */
+:root[data-accent="d0"], :root[data-accent^="d"] [data-ink="0"] { --a-p: #d8000f; --a-g: #e60012; --a-f: #e60012; --a-s: #fde6e8; --a-i: #b0000d; --a-np: #ff7a72; --a-ns: #4a1a1c; --a-ni: #ffb3ae; }  /* 日・祝日 */
 :root[data-accent="orange"] { --a-p: #bf4128; --a-s: #f9e6df; --a-i: #8e2e1b; --a-np: #ee8468; --a-ns: #46261d; --a-ni: #f6b29f; }  /* 朱 */
 :root[data-accent="blue"]    { --a-p: #2b5a8c; --a-s: #dfe8f2; --a-i: #1e4268; --a-np: #8db5e2; --a-ns: #1f3147; --a-ni: #b9d2ee; }  /* 藍 */
 :root[data-accent="green"]   { --a-p: #3f6b2f; --a-s: #e3ecd9; --a-i: #2c4d20; --a-np: #9cc487; --a-ns: #26351d; --a-ni: #c3dcb5; }  /* 松葉 */
@@ -1387,14 +1388,14 @@ a { color: var(--c-primary); }
 :root[data-accent="season"][data-sekki="21"] { --a-p: #8f5a66; --a-s: #faeaed; --a-i: #764450; --a-np: #c28c97; --a-ns: #312125; --a-ni: #dbb8bf; }
 :root[data-accent="season"][data-sekki="22"] { --a-p: #4d715d; --a-s: #e8f1eb; --a-i: #375a47; --a-np: #7ea28e; --a-ns: #1f2923; --a-ni: #aec4b7; }
 :root[data-accent="season"][data-sekki="23"] { --a-p: #5e721f; --a-s: #ecf1e1; --a-i: #495b04; --a-np: #8da357; --a-ns: #232914; --a-ni: #b7c598; }
-:root[data-accent] {
+:root[data-accent], :root[data-accent^="d"] [data-ink] {
   --c-primary: var(--a-p, #15171a); --c-primary-soft: var(--a-s, #eceef0); --c-primary-ink: var(--a-i, #15171a);
   --c-ink: var(--a-p, #15171a); --c-fig: var(--a-g, var(--a-p, #15171a)); --c-primary-fill: var(--a-f, var(--a-p, #15171a)); --c-text-on: var(--a-o, #fff);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-accent] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+  :root:not([data-theme="light"])[data-accent], :root:not([data-theme="light"])[data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
 }
-:root[data-theme="dark"][data-accent] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+:root[data-theme="dark"][data-accent], :root[data-theme="dark"][data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
 
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
    灰の字と線を一段濃く。オフの人には何も変わらない。面は塗ってあるので、ほかに足すものは無い。 */

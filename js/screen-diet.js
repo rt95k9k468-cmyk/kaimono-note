@@ -2455,8 +2455,8 @@
         <label class="field"><span class="field-label">種目</span>
           <input class="input js-n" placeholder="例：ウォーキング"></label>
         <div class="field-row">
-          <label class="field grow"><span class="field-label">時間（分）</span>
-            <input class="input js-m" inputmode="numeric" placeholder="42"></label>
+          <label class="field grow"><span class="field-label">時間</span>
+            <input class="input js-m" inputmode="numeric" placeholder="42"><span class="unit">分</span></label>
           <label class="field grow"><span class="field-label">kcal</span>
             <input class="input js-k" inputmode="numeric" placeholder="任意"></label>
           <label class="field grow"><span class="field-label">時刻</span>
@@ -2870,7 +2870,7 @@
           <div class="diet-slot-head">
             <span class="diet-slot-ico">${icon(sl.ico)}</span>
             <b class="diet-slot-name">${sl.label}</b>
-            <span class="diet-slot-kcal mono-num">${kcal ? `${kcal.toLocaleString()}kcal` : ""}</span>
+            <span class="diet-slot-kcal mono-num">${kcal ? html`${kcal.toLocaleString()}<small>kcal</small>` : ""}</span>
           </div>
           <textarea class="textarea diet-slot-memo grow-field js-slot-memo" data-slot="${sl.id}" rows="1"
                     spellcheck="false" autocapitalize="sentences"
@@ -3617,18 +3617,18 @@
       <div class="stack diet-form">
         <div class="field-row">
           <label class="field grow">
-            <span class="field-label">体重 (kg)</span>
-            <input class="input js-kg" inputmode="decimal" placeholder="${last ? String(last.kg) : ""}"
-                   value="${w ? String(w.kg) : ""}">
+            <span class="field-label">体重</span>
+            <input class="input is-fig js-kg" inputmode="decimal" placeholder="${last ? String(last.kg) : ""}"
+                   value="${w ? String(w.kg) : ""}"><span class="unit">kg</span>
           </label>
           <label class="field grow">
-            <span class="field-label">体脂肪率 (%)</span>
-            <input class="input js-fat" inputmode="decimal" placeholder="任意"
-                   value="${w && w.fat != null ? String(w.fat) : ""}">
+            <span class="field-label">体脂肪率</span>
+            <input class="input is-fig js-fat" inputmode="decimal"
+                   value="${w && w.fat != null ? String(w.fat) : ""}"><span class="unit">%</span>
           </label>
         </div>
         <div class="field">
-          <span class="field-label">量ったとき</span>
+          <span class="field-label">量った<wbr>とき</span>
           <div class="seg js-meal" role="group" aria-label="量ったとき">
             ${KN.util.raw(MEAL_CHIPS.map((m) => `<button type="button" class="seg-btn" data-id="${m.id}">${m.label}</button>`).join(""))}
           </div>
@@ -3647,7 +3647,7 @@
             </button>`).join(""))}
           </div>
           ${/* 服の重さ（g）。打つとその場で設定へ。 */""}
-          <details class="diet-why js-wear-set" hidden>
+          <details class="set-more js-wear-set" hidden>
             <summary>服の重さ (g)</summary>
             <div class="wear-set">
               ${KN.util.raw(D.WEAR.filter((L) => !L.old).map((L) => `
@@ -3796,14 +3796,14 @@
       <div class="stack">
         <div class="field-row">
           <label class="field grow">
-            <span class="field-label">身長 (cm)</span>
+            <span class="field-label">身長</span>
             <input class="input js-h" inputmode="decimal"
-                   value="${g.heightCm == null ? "" : String(g.heightCm)}">
+                   value="${g.heightCm == null ? "" : String(g.heightCm)}"><span class="unit">cm</span>
           </label>
           <label class="field grow">
-            <span class="field-label">目標体重 (kg)</span>
+            <span class="field-label">目標体重</span>
             <input class="input js-tw" inputmode="decimal"
-                   value="${g.targetKg == null ? "" : String(g.targetKg)}">
+                   value="${g.targetKg == null ? "" : String(g.targetKg)}"><span class="unit">kg</span>
           </label>
         </div>
         <div class="field">
@@ -3820,7 +3820,6 @@
           <p class="diet-outlook js-td-est" hidden></p>
         </div>
 
-        <div class="divider"></div>
         <div class="section-title">一日の目安</div>
         <div class="field-row is-4">
           <label class="field grow">
@@ -3842,42 +3841,41 @@
         </div>
         <div class="js-suggest-box"></div>
 
-        <div class="divider"></div>
         <div class="section-title">からだの目標</div>
         <div class="field-row">
           <label class="field grow">
             <span class="field-label">歩数</span>
             <input class="input js-steps" inputmode="numeric" placeholder="${STEPS_DEFAULT}"
-                   value="${g.stepsTarget == null ? "" : String(g.stepsTarget)}">
+                   value="${g.stepsTarget == null ? "" : String(g.stepsTarget)}"><span class="unit">歩</span>
           </label>
           <label class="field grow">
-            <span class="field-label">総消費 (kcal)</span>
+            <span class="field-label">総消費</span>
             <input class="input js-burn" inputmode="numeric" placeholder="${BURN_DEFAULT}"
-                   value="${g.burnTarget == null ? "" : String(g.burnTarget)}">
+                   value="${g.burnTarget == null ? "" : String(g.burnTarget)}"><span class="unit">kcal</span>
           </label>
           <label class="field grow">
-            <span class="field-label">睡眠 (時間)</span>
+            <span class="field-label">睡眠</span>
             <input class="input js-sleep" inputmode="decimal" placeholder="${SLEEP_DEFAULT / 60}"
-                   value="${g.sleepTarget == null ? "" : String(Math.round(g.sleepTarget / 6) / 10)}">
+                   value="${g.sleepTarget == null ? "" : String(Math.round(g.sleepTarget / 6) / 10)}"><span class="unit">時間</span>
           </label>
         </div>
 
         <label class="field">
-          <span class="field-label">お酒の目安（純アルコール g/日）</span>
+          <span class="field-label">お酒の<wbr>目安</span>
           <input class="input js-alc" inputmode="decimal" placeholder="20"
-                 value="${g.alcoholG == null ? "" : String(g.alcoholG)}">
+                 value="${g.alcoholG == null ? "" : String(g.alcoholG)}"><span class="unit">純アルコール g/日</span>
         </label>
         ${/* 平均・傾きを何日ぶんで均すか（まれな手順としてここへ畳む）。空なら7日。 */""}
-        <details class="diet-why">
+        <details class="set-more">
           <summary>平均と傾きの日数</summary>
           <div class="field-row">
             <label class="field grow">
-              <span class="field-label">平均（日）</span>
-              <input class="input js-avg-days" inputmode="numeric" placeholder="7" value="${g.avgWindowDays == null ? "" : String(g.avgWindowDays)}">
+              <span class="field-label">平均</span>
+              <input class="input js-avg-days" inputmode="numeric" placeholder="7" value="${g.avgWindowDays == null ? "" : String(g.avgWindowDays)}"><span class="unit">日</span>
             </label>
             <label class="field grow">
-              <span class="field-label">傾き（日）</span>
-              <input class="input js-trend-days" inputmode="numeric" placeholder="7" value="${g.trendWindowDays == null ? "" : String(g.trendWindowDays)}">
+              <span class="field-label">傾き</span>
+              <input class="input js-trend-days" inputmode="numeric" placeholder="7" value="${g.trendWindowDays == null ? "" : String(g.trendWindowDays)}"><span class="unit">日</span>
             </label>
           </div>
         </details>
@@ -4073,7 +4071,6 @@
             </ol>
           </details>` : ""}
 
-        <div class="divider"></div>
         <div class="section-title">① 手で試す</div>
         <p class="diet-note">打つと、読めたものがその場に出ます。</p>
         <textarea class="textarea js-t" rows="4" spellcheck="false"
@@ -4081,7 +4078,6 @@
         <div class="js-preview"></div>
         <button class="btn btn-primary btn-block js-take">これを取り込む</button>
 
-        <div class="divider"></div>
         <div class="section-title">② ショートカットに書かせる</div>
         <p class="diet-note">まず「歩数」だけで作り、動いたら足していきます。</p>
         <ol class="diet-steps">
@@ -4102,7 +4098,6 @@
           <b>ロック中はヘルスケアを読めない</b>ので、ふだん端末を触っている時間に。
         </p>
 
-        <div class="divider"></div>
         <div class="section-title">③ 中継所でコピーも省く</div>
         <p class="diet-note">
           最後を<b>「URLの内容を取得」（POST）</b>に変えると、開いたときに自動で入ります。
@@ -4111,7 +4106,6 @@
             : html`建て方は<b>設定 → 連携 → 中継所</b>。`}
         </p>
 
-        <div class="divider"></div>
         <div class="section-title">書ける言葉</div>
         <div class="diet-keys">
           ${KN.util.raw(keyHelp().map(([k, name, ex]) => `
@@ -4278,7 +4272,7 @@ distance=6.0km</pre>
         <button class="btn btn-primary btn-block js-take2">取り込む</button>
         <button class="btn btn-ghost btn-sm js-retry">自動で読めるか、もう一度試す</button>
         ${diag && diag.why ? html`
-          <details class="diet-why">
+          <details class="set-more">
             <summary>読み取れなかった理由</summary>
             <p class="diet-note">${diag.why}</p>
           </details>` : ""}

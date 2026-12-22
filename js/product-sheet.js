@@ -149,12 +149,12 @@
     const p = store.getProduct(productId);
     const wrap = node(html`
       <div class="field">
-        <span class="field-label">内容量・入数</span>
+        <span class="field-label">内容量・<wbr>入数</span>
         <div class="input-group">
           <input class="input js-amount grow" type="text" inputmode="none"
                  autocomplete="off" autocorrect="off" spellcheck="false"
                  value="${p.amount != null ? p.amount : ""}" placeholder="500">
-          <select class="select js-unit" aria-label="単位" style="flex:0 0 110px">
+          <select class="select js-unit" aria-label="単位" style="flex:0 0 7.4em">
             <option value="">単位なし</option>
             ${UNITS.map((u) => html`<option value="${u}" ${p.unit === u ? KN.util.raw("selected") : ""}>${u}</option>`)}
           </select>
@@ -208,8 +208,8 @@
     const low = p.prices.length > 1 ? store.lowestEver(p) : null;
     const lowAt = low && store.getStore(low.storeId);
     const section = node(html`
-      <div class="stack js-prices gap-2">
-        <span class="field-label">お店ごとの値段</span>
+      <div class="stack js-prices">
+        <div class="section-title">お店ごとの値段</div>
         ${low && lowAt ? html`<p class="pd-low">これまでの最安 <b>${yen(low.price)}</b>（${lowAt.name}・${formatDate(low.date)}）</p>` : ""}
       </div>
     `);
@@ -242,34 +242,12 @@
                 ${up ? html`<span class="price-unit">${up.text}</span>` : ""}
                 <span class="price-date">${relativeDate(pr.date)}</span>
               </span>
-              <span class="price-chevron">${icon("chevron")}</span>
             </button>
-            <button class="icon-btn is-danger js-del" aria-label="この価格を消す">${icon("trash")}</button>
           </div>
         `);
 
         row.querySelector(".js-open").addEventListener("click", () => {
           openPriceDetail(productId, pr.id, () => renderPrices(container, productId));
-        });
-
-        row.querySelector(".js-del").addEventListener("click", () => {
-          store.update((s) => {
-            const rec = s.products.find((x) => x.id === productId);
-            if (rec) rec.prices = rec.prices.filter((x) => x.id !== pr.id);
-          });
-          renderPrices(container, productId);
-          KN.ui.toast("価格を消しました", {
-            action: {
-              label: "元に戻す",
-              onClick: () => {
-                store.update((s) => {
-                  const rec = s.products.find((x) => x.id === productId);
-                  if (rec) rec.prices.push(pr);
-                });
-                renderPrices(container, productId);
-              },
-            },
-          });
         });
 
         list.append(row);
@@ -564,17 +542,17 @@
 
     const form = node(html`
       <form class="price-add" aria-label="値段を追加">
-        <div class="js-stores"></div>
-        <div class="input-group">
+        <div class="field"><span class="field-label">店</span><div class="js-stores"></div></div>
+        <div class="field"><span class="field-label">値段</span><div class="input-group">
           <!-- Text, not number: a number field throws away「198+250」 the moment
                it is typed, and that sum is the whole point of the row of
                operators below. inputmode still asks for the numeric keypad. -->
-          <input class="input js-price" type="text"
+          <input class="input is-fig js-price grow" type="text"
                  autocomplete="off" autocorrect="off" spellcheck="false"
-                 placeholder="値段" style="flex:1.2" required>
-          <button class="btn btn-primary js-add" type="submit" style="flex:0 0 auto">追加</button>
-        </div>
-        <p class="js-store-note" style="font-size:var(--fs-md);color:var(--c-warn);margin:0;line-height:1.5" hidden></p>
+                 aria-label="値段" required>
+          <button class="btn btn-soft js-add" type="submit">追加</button>
+        </div></div>
+        <p class="js-store-note" hidden></p>
         <div class="calc-row js-calc" hidden>
           <span class="calc-out js-calc-out" aria-live="polite"></span>
         </div>

@@ -66,15 +66,8 @@
     return out;
   }
 
-  /** 「今日」「明日」、それより先は「9月30日(水)」。 */
-  function dayName(day) {
-    const d = U.dayDate(day);
-    const k = U.daysUntil(day);
-    const date = `${d.getMonth() + 1}月${d.getDate()}日(${U.WEEKDAYS[d.getDay()]})`;
-    if (k === 0) return { name: "今日", date };
-    if (k === 1) return { name: "明日", date };
-    return { name: date, date: "" };
-  }
+  /** 今日からの遠さ。日付は左の数字が言うので、ここは「今日」「明日」「3日後」だけ。 */
+  const farName = (day) => { const k = U.daysUntil(day); return k === 0 ? "今日" : k === 1 ? "明日" : `${k}日後`; };
 
   function rowHtml(r) {
     const t = r.t;
@@ -100,15 +93,15 @@
       body.append(node(html`<p class="up-empty">この二週間に、日付の決まった用事はありません</p>`));
     }
     list.forEach((g) => {
-      const n = dayName(g.day);
+      const d = U.dayDate(g.day), far = farName(g.day), wd = U.WEEKDAYS[d.getDay()];
       const sec = node(html`
-        <section class="up-day" data-wd="${U.dayOfWeek(g.day)}">
-          <button type="button" class="up-head js-up-day" data-day="${g.day}">
-            <span class="up-name">${n.name}</span>
-            ${n.date ? html`<span class="up-date">${n.date}</span>` : ""}
-            <span class="up-go">${icon("chevron")}</span>
+        <section class="up-day" data-ink="${U.inkOf(g.day)}">
+          <button type="button" class="up-head js-up-day" data-day="${g.day}" aria-label="${far} ${d.getMonth() + 1}月${d.getDate()}日(${wd})">
+            <b class="up-n" data-load="${KN.plan.loadOf(g.day)}">${d.getDate()}</b>
+            <span class="up-m">${d.getMonth() + 1}月 ${wd}</span>
           </button>
           <ul class="up-rows">${g.rows.map(rowHtml)}</ul>
+          <span class="up-name">${far}</span>
         </section>
       `);
       /* 行を押しても、その日へ。行ごとに紙を開く道はやることの画面が持って

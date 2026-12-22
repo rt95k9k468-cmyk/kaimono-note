@@ -5343,7 +5343,7 @@
     axis.textContent = "";
     markPass(list, passAt(list, nowMin), nowMin);
     growLate(list, nowMin);
-    if (at != null) axis.append(nowMark(nowMin, at));
+    if (at != null) axis.append(nowMark(nowMin, at, y));
   }
 
   /** 過ぎてもまだの用事（長さを決めた・まだ・決めた終わりを過ぎた、今日だけ。道の `is-late` と同じ条件）。
@@ -6269,9 +6269,9 @@
       参考にした画面も、ここは太字の時刻ひとつです。
       札のすぐ右に日記の筆（構4c・README 6.5「筆＝いまのことを書く」）。daily の線の筆と同じ紙。線の右端は
       進んでいる用事の札と丸に重なるので、時刻の列と背骨のあいだに。 */
-  function nowMark(nowMin, y) {
+  function nowMark(nowMin, y, real) {
     const el = node(html`
-      <span class="tl-now" style="top:${y.toFixed(1)}px">
+      <span class="tl-now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
         <span class="tl-time is-now">${tlClock(KN.plan.toTime(nowMin))}</span>
         ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
       </span>

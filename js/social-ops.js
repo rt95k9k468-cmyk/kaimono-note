@@ -82,7 +82,7 @@
   /* ---------------- 記念日（わが家の頁の段。年なしでは入れないので手で打つ） ---------------- */
   function weddingSheet() {
     const was = L().settings().weddingDate || null;
-    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">結婚記念日</span>
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">日</span>
       <input class="input js-date" value="${was || ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
     const f = body.querySelector(".js-date"), foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
     const h = KN.ui.sheet({ title: "結婚記念日", content: body, footer: foot, guard: true });
@@ -272,7 +272,7 @@
     const own = [[SPOTS, (v) => spotSheet(null, { name: v })], ["相談したいこと", (v) => agendaSheet(null, { text: v })], ["決めたこと", (v) => decideSheet(null, { text: v })]];
     let h = null;
     const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
-    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どのリスト</span><div class="js-lists"></div></div>${f("list", "新しいリストの名前", "")}` : ""}
+    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", "新しいリストの名前", "")}` : ""}
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {
@@ -293,7 +293,7 @@
   }
   /** リストの名前を直す・リストを消す（どの行も印だけ。元に戻すつき）。moved(新しい名前か null)。 */
   function listNameSheet(name, moved) {
-    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">リストの名前</span>
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">リストの<wbr>名前</span>
       <input class="input js-name" value="${name}" autocomplete="off" enterkeyhint="done"></label></div>`);
     const nm = body.querySelector(".js-name"), ids = itemsOf(name).map((x) => x.id);
     const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);

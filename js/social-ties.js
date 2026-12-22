@@ -46,11 +46,11 @@
       <div class="sc-form sc-event-form">
         <label class="field"><span class="field-label">内容</span>
           <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <div class="field is-wrap"><span class="field-label">だれのこと</span><div class="js-who"></div></div>
+        <div class="field is-wrap"><span class="field-label">だれの<wbr>こと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">日</span>
           <input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || t}"></label>
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
-        <label class="field js-due-f" hidden><span class="field-label">出産予定日</span>
+        <label class="field js-due-f" hidden><span class="field-label">出産<wbr>予定日</span>
           <input type="hidden" class="input js-due" data-when="day" data-clear aria-label="出産予定日" value="${d.dueDate || ""}"></label>
         <div class="field is-wrap js-mourn-f" hidden><span class="field-label">喪中</span><div class="js-mourn"></div></div>
       </div>
@@ -107,9 +107,9 @@
     const el = node(html`
       <details class="set-more sc-more js-ties">
         <summary>次に会ったら・連絡の目安</summary>
-        <label class="field"><span class="field-label">次に会ったら</span>
+        <label class="field"><span class="field-label">次に<wbr>会ったら</span>
           <input class="input js-ask" value="${(d.askNext || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
-        <div class="field is-wrap"><span class="field-label">連絡の目安</span><div class="js-gap"></div></div>
+        <div class="field is-wrap"><span class="field-label">連絡の<wbr>目安</span><div class="js-gap"></div></div>
         ${m.last || m.next ? html`<p class="sc-meet-line">${[m.last ? `前に会った ${KN.util.formatDay(m.last)}` : "", m.next ? `次に会う ${KN.util.formatDay(m.next)}` : ""].filter(Boolean).join("・")}</p>` : ""}
       </details>
     `);
@@ -144,7 +144,7 @@
       <div class="sc-form sc-hold-form">
         <label class="field"><span class="field-label">内容</span>
           <input class="input js-text" value="${d.text || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <label class="field"><span class="field-label">思い出す日</span>
+        <label class="field"><span class="field-label">思い出す<wbr>日</span>
           <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="思い出す日" value="${d.resurfaceOn || ""}"></label>
       </div>
     `), $ = (q) => body.querySelector(q);
@@ -248,13 +248,13 @@
         </div>
         <div class="field is-wrap"><span class="field-label">行き先</span><div class="js-house"></div></div>
         <details class="set-more sc-more js-prep"><summary>予約・持ち物</summary>
-          <label class="field"><span class="field-label">予約を始める日</span>
+          <label class="field"><span class="field-label">予約を<wbr>始める日</span>
             <input type="hidden" class="input js-book" data-when="day" data-clear aria-label="予約を始める日" value="${isDay(d.bookOn) ? d.bookOn : ""}"></label>
-          <label class="field"><span class="field-label">交通・宿</span>
+          <label class="field"><span class="field-label">交通・<wbr>宿</span>
             <input class="input js-fare" inputmode="numeric" value="${d.fare || ""}" placeholder="円" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">持ち物</span>
             <input class="input js-pack" value="${(d.packing || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
-          <label class="field"><span class="field-label">向こうでの予定</span>
+          <label class="field"><span class="field-label">向こう<wbr>での<wbr>予定</span>
             <input class="input js-plan" value="${(d.plans || []).join("、")}" autocomplete="off" enterkeyhint="next"></label></details>
         <details class="set-more sc-more js-sou-more"><summary>お土産</summary>
           <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="js-sou-rows"></div></details>

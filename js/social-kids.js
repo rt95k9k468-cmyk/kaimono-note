@@ -403,7 +403,7 @@
         <label class="field js-cls-f"><span class="field-label">クラス</span>
           <input class="input js-cls" value="${(was && was.cls) || ""}" autocomplete="off" enterkeyhint="done"></label>
         <div class="field is-wrap js-of-f"><span class="field-label">誰の</span><div class="js-of"></div></div>
-        ${was ? html`<div class="field is-wrap"><span class="field-label">前のクラス</span><div class="js-past"></div></div>` : ""}
+        ${was ? html`<div class="field is-wrap"><span class="field-label">前の<wbr>クラス</span><div class="js-past"></div></div>` : ""}
       </div>
     `);
     const $ = (q) => body.querySelector(q);
@@ -594,7 +594,7 @@
           <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">URL</span>
           <input class="input js-url" value="${(w && w.url) || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
-        <label class="field"><span class="field-label">用意する人</span>
+        <label class="field"><span class="field-label">用意<wbr>する人</span>
           <input class="input js-by" value="${(w && w.by) || ""}" autocomplete="off" enterkeyhint="done"></label>
       </div>
     `);

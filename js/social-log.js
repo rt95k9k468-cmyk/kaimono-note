@@ -185,7 +185,7 @@
         <div class="field is-wrap"><span class="field-label">だれと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">場所</span>
           <input class="input js-place" value="${d.place || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <div class="field is-wrap"><span class="field-label">${plan ? "渡す物" : "もらった物・あげた物"}</span><ul class="card sc-rows js-had" hidden></ul><div class="js-lines"></div>
+        <div class="field is-wrap"><span class="field-label">${plan ? "渡す物" : "物"}</span><ul class="card sc-rows js-had" hidden></ul><div class="js-lines"></div>
           <div class="chip-row js-adds">${(plan ? [["planned", "渡す物"]] : [["received", "もらった物"], ["given", "あげた物"]]).map(([k, l]) => html`<button type="button" class="chip" data-dir="${k}">${icon("plus")}${l}</button>`)}</div></div>
         <div class="field is-wrap js-occ-f" hidden><span class="field-label">きっかけ</span><div class="js-occ"></div></div>
         <label class="field"><span class="field-label">メモ</span>

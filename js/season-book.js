@@ -200,7 +200,7 @@
         pageList.forEach((p) => {
           const dt = U.dayDate(p.d);
           const b2 = node(html`<button type="button" class="ima-page" data-day="${p.d}">
-            <span class="ima-d">${dt.getMonth() + 1}月${dt.getDate()}日<small>${U.weekdayJa(p.d)}</small></span>
+            <span class="sb-d" data-ink="${U.inkOf(p.d)}"><b>${dt.getDate()}</b>${U.weekdayJa(p.d)}</span>
             <span class="ima-text${p.blank ? " is-blank" : ""}">${p.text}</span></button>`);
           b2.addEventListener("click", () => jump(p.d));
           grid.append(b2);

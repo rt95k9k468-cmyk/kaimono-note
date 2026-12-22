@@ -1276,8 +1276,8 @@
           <div class="field"><span class="field-label">わが家の</span><div class="js-role"></div></div>
           <label class="field"><span class="field-label">呼び名</span>
             <input class="input js-alias" value="${(d.aliases || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
-          <div class="field js-kin-f"><span class="field-label">だれから見て</span><ul class="sc-kin js-kin"></ul></div>
-          <div class="field"><span class="field-label">ほかの人との関係</span><ul class="sc-links js-links"></ul>
+          <div class="field js-kin-f"><span class="field-label">だれ<wbr>から<wbr>見て</span><ul class="sc-kin js-kin"></ul></div>
+          <div class="field"><span class="field-label">ほかの<wbr>人との<wbr>関係</span><ul class="sc-links js-links"></ul>
             <div class="js-kind"></div><div class="js-to" hidden></div></div>
         </details>
       </div>
@@ -1386,7 +1386,7 @@
       ["customsText", "この家の決まり", rules.map((c) => (c.value ? `${c.key}：${c.value}` : c.key)).join("、")], ["memo", "メモ", d.memo || ""]];
     for (const [k, label, v] of fs) body.append(node(html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v}" autocomplete="off" enterkeyhint="next"></label>`));
     /* 結婚した日：親の家（と値のある家）だけ。親の銀婚式・金婚式のカードが読む。空でよい。 */
-    const wed = d.weddingDate || (id && R().parentsHouse(ruleCtx(), id)) ? node(html`<label class="field"><span class="field-label">結婚した日</span>
+    const wed = d.weddingDate || (id && R().parentsHouse(ruleCtx(), id)) ? node(html`<label class="field"><span class="field-label">結婚<wbr>した日</span>
       <input class="input js-wed" value="${/^\d{4}-\d{2}-\d{2}$/.test(d.weddingDate || "") ? d.weddingDate.replace(/-0?/g, "/") : ""}" placeholder="1980/4/29" autocomplete="off" enterkeyhint="next"></label>`) : null;
     if (wed) body.insertBefore(wed, body.lastElementChild);
     pickChips($(".js-owner"), OWNERS, () => owner, (v) => { owner = v; }, false);
@@ -1681,7 +1681,7 @@
     const day0 = d.date || (!id && dated(dir) ? today : "");
     const body = node(html`
       <div class="sc-form">
-        <div class="js-dir"></div>
+        <div class="field js-dir"></div>
         <div class="field is-wrap js-who-f"><span class="field-label js-who-l"></span><div class="js-who"></div></div>
         <div class="field is-wrap js-house-f"><span class="field-label">家</span><div class="js-house"></div></div>
         <div class="sc-recall js-know" hidden></div>
@@ -1696,21 +1696,21 @@
         <div class="field is-wrap"><span class="field-label">きっかけ</span><div class="js-occ"></div></div>
         <div class="sc-recv js-recv">
           <div class="field is-wrap"><span class="field-label">お礼</span><div class="js-thanks"></div></div>
-          <label class="field js-tnote-f"><span class="field-label">お礼にしたこと</span>
+          <label class="field js-tnote-f"><span class="field-label">お礼に<wbr>したこと</span>
             <input class="input js-tnote" value="${d.thanksNote || ""}" placeholder="電話・お礼状" autocomplete="off" enterkeyhint="next"></label>
           <div class="field is-wrap"><span class="field-label">お返し</span><div class="js-rpol"></div></div>
-          <label class="field js-rdue-f"><span class="field-label">お返しの期限</span>
+          <label class="field js-rdue-f"><span class="field-label">お返しの<wbr>期限</span>
             <input type="hidden" class="input js-rdue" data-when="day" data-clear aria-label="お返しの期限" value="${d.returnDue || ""}"></label>
           <p class="sc-hint js-hint"></p>
           <div class="field is-wrap js-rstage-f"><span class="field-label">お返しは</span><div class="js-rstage"></div></div>
-          <label class="field js-ritem-f"><span class="field-label">お返しにしたもの</span>
+          <label class="field js-ritem-f"><span class="field-label">お返しに<wbr>したもの</span>
             <input class="input js-ritem" value="${d.returnItem || ""}" autocomplete="off" enterkeyhint="next"></label>
-          <label class="field js-ramount-f"><span class="field-label">お返しの金額</span>
+          <label class="field js-ramount-f"><span class="field-label">お返しの<wbr>金額</span>
             <input class="input js-ramount" value="${typeof d.returnAmount === "number" ? d.returnAmount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
         </div>
         <details class="set-more sc-more"><summary>くわしく</summary>
-          <div class="field is-wrap"><span class="field-label js-nameon-l">だれの名義で</span><div class="js-nameon"></div></div>
-          <div class="field is-wrap js-wallet-f"><span class="field-label">どの財布から</span><div class="js-wallet"></div></div>
+          <div class="field is-wrap"><span class="field-label js-nameon-l"></span><div class="js-nameon"></div></div>
+          <div class="field is-wrap js-wallet-f"><span class="field-label">どの<wbr>財布から</span><div class="js-wallet"></div></div>
           <label class="field"><span class="field-label">メモ</span>
             <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">URL</span>
@@ -1730,7 +1730,7 @@
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
     const paintWay = () => {
       $(".js-who-l").textContent = dir === "received" ? "だれから" : "だれへ";
-      $(".js-nameon-l").textContent = dir === "received" ? "だれ宛てにもらった" : dir === "given" ? "だれの名義で贈った" : "だれの名義で贈る";
+      $(".js-nameon-l").textContent = dir === "received" ? "だれ宛て" : "だれの\u200b名義";
       $(".js-wallet-f").hidden = dir === "received";
       $(".js-date").dataset.chips = dated(dir) ? "past" : "next";
       paintKnow();

@@ -1031,7 +1031,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const wrote = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return [g.thanksNote, g.returnItem, g.returnAmount, g.returnStage, KN.social.stageOf(g)].join(); });
   t.check("贈答の紙：お礼は まだ・済み・しない。済みで「お礼にしたこと」、お返しの段と したもの・金額。名義は「だれ宛て」、財布は出ない",
-    way.stage === "手配済" && way.note && way.item && way.wallet && way.lab === "だれ宛てにもらった" && way.thx === "まだ,済み,しない" && wrote === "電話,試験のお返し,2000,done,done",
+    way.stage === "手配済" && way.note && way.item && way.wallet && way.lab === "だれ宛て" && way.thx === "まだ,済み,しない" && wrote === "電話,試験のお返し,2000,done,done",
     JSON.stringify({ way, wrote }));
   await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
   await calm(page);

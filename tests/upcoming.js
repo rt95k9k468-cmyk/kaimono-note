@@ -99,15 +99,15 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
       rep: sh.querySelectorAll(".up-rep").length,
       text: sh.textContent,
       note: !!sh.querySelector(".up-note"),
-      wd: [...sh.querySelectorAll(".up-day")].every((e) => e.dataset.wd !== undefined),
-      tint: getComputedStyle(sh.querySelector(".up-day")).backgroundColor,
+      wd: [...sh.querySelectorAll(".up-day")].every((e) => /^[0-6]$/.test(e.dataset.ink)),
+      tint: new Set([...sh.querySelectorAll(".up-day")].map((e) => `${e.dataset.ink} ${getComputedStyle(e.querySelector(".up-n")).color}`)).size, inks: new Set([...sh.querySelectorAll(".up-day")].map((e) => e.dataset.ink)).size,
     };
   });
   t.check("紙の題は「これからの二週間」", s.title === "これからの二週間", s.title);
   t.check("見出しは今日・明日から", s.heads[0] === "今日" && s.heads[1] === "明日", JSON.stringify(s.heads));
   t.check("9日ぶんの見出し", s.n === 9, s.n);
   t.check("毎日のくり返しは載せていない、の一言", s.note);
-  t.check("日ごとに曜日の色", s.wd && s.tint !== "rgba(0, 0, 0, 0)", s.tint);
+  t.check("日の数字は、その日の曜日の刷り色（同じ曜日は同じ色）", s.wd && s.inks >= 4 && s.tint === s.inks, JSON.stringify([s.tint, s.inks]));
   t.check("期限の札が3つ", s.dl === 3, s.dl);
   t.check("くり返しの印（ごみ出し2・家賃・シーツ）", s.rep === 4, s.rep);
   t.check("絵文字なし", !EMOJI.test(s.text));

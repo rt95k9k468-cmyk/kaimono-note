@@ -118,7 +118,7 @@
     const root = document.documentElement;
     const key = inkDay || KN.util.todayKey();
     let id = store.get().settings.ink || "day";
-    if (id === "day") { const d = KN.util.dayDate(key); id = `d${!d || (KN.holiday && KN.holiday.of(key)) ? 0 : d.getDay()}`; }
+    if (id === "day") id = `d${KN.util.inkOf(key)}`;
     if (id === "sumi") root.removeAttribute("data-accent");
     else if (root.getAttribute("data-accent") !== id) root.setAttribute("data-accent", id);
     const k = id === "season" && KN.season ? KN.season.of(KN.util.todayKey()) : null;
