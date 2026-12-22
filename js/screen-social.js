@@ -686,10 +686,10 @@
   /** 年賀状など：年で送る（年は記録ではない）。 */
   let greetY = 0;
   function greetFace() {
-    const y0 = +KN.util.todayKey().slice(0, 4), y = greetY || y0, part = greetPart(ruleCtx(), y), go = (n) => { greetY = n; render(); };
+    const y0 = KN.social.greetYear(KN.util.todayKey()), y = greetY || y0, part = greetPart(ruleCtx(), y), go = (n) => { greetY = n; render(); };
     if (!part) return null;
     const w = node(html`<div class="sc-cal"></div>`);
-    w.append(calNav(`${y}年`, (n) => go(y + n), () => go(y0)), part);
+    w.append(calNav(`${y + 1}年の年賀状`, (n) => go(y + n), () => go(y0)), part);
     return w;
   }
 
@@ -1098,7 +1098,7 @@
     const X = KN.socialLog.kit(), t = X.t, P = X.fo.people, me = P.find((p) => hasRole(p, "self")), ours = !!me && me.householdId === h.id;
     const ms = P.filter((p) => p.householdId === h.id).sort(byFamily), ids = new Set(ms.map((p) => p.id));
     const w = node(html`<div class="sc-house"></div>`), put = (sec) => { if (sec) w.append(sec); };
-    w.append(hero(h, "households", [[!ours && h.owner && `担当：${ownerLabel(h.owner)}`, "none"], [h.travelTime, "none"]], X.fo));
+    w.append(hero(h, "households", [[!ours && h.owner && `担当：${ownerLabel(h.owner)}`, "none"], [h.travelTime && (/から/.test(h.travelTime) ? h.travelTime : `わが家から${h.travelTime}`), "none"]], X.fo));
     const who = plainPart("この家の人", facesRow(ms.map((p) => [p, p.deathDate ? "故" : ageLine(p, t)]), X.fo));
     const add = node(html`<li><button type="button" class="js-add" aria-label="${h.name}に人を足す"><span class="sc-face" data-size="56">${icon("plus")}</span><span>人</span></button></li>`);
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
@@ -1112,7 +1112,7 @@
       const log = KN.socialLog.logOf(of, X);
       put(log && plainPart("記録", log));
     } else put(KN.socialOps.annivPart());
-    const cs = (Array.isArray(h.customs) ? h.customs : []).filter((c) => c && c.key), g = !ours && KN.social.greetingOf(h, +t.slice(0, 4)), said = g && KN.social.GREETINGS.filter((c) => g[c.id]).map((c) => c.label).join("・");
+    const cs = (Array.isArray(h.customs) ? h.customs : []).filter((c) => c && c.key), g = !ours && KN.social.greetingOf(h, KN.social.greetYear(t)), said = g && KN.social.GREETINGS.filter((c) => g[c.id]).map((c) => c.label).join("・");
     const rows = [...cs.map((c) => F().row({ lead: F().ped("misc", 40, "flag"), title: c.value ? `${c.key}：${c.value}` : c.key, sub: "この家の決まり", go: () => houseSheet(h.id) })),
       ...[["memo", "メモ"], ["hostingNote", "来たときのもてなし"]].filter(([k]) => h[k]).map(([k, l]) => F().row({ lead: F().ped("misc", 40, "notes"), title: h[k], sub: l, go: () => houseSheet(h.id) })),
       ours ? F().row({ lead: F().ped("misc", 40, "steps"), title: "家族年表", go: () => toFace("chart") }) : F().row({ lead: F().ped("letter", 40, "envelope-simple"), title: "年賀状など", sub: said || "", go: () => toFace("greet") })];

@@ -477,7 +477,7 @@
   }
 
   /* 子どもの記録の四つ（子の人の頁の札から一つずつ開く。REDESIGN 4節）。sec が無ければ全部（子どもの面）。 */
-  const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "入学・卒業の年", "steps"]];
+  const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "節目と行事", "flag"], ["future", "入学・卒業の年", "steps"]];
   let kidSec = null;
   function open(id, sec) { kidId = id; kidSec = sec; S().toFace("kids"); }
   /** いまの子と段（social の来た道に残し、戻ったら戻す）。引数なしで読む。 */
@@ -519,7 +519,7 @@
     if (want("plan")) parts.push(playPart(k, rows, today));
     if (want("future") && far.length) {
       const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
-      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: `${U.ageOn(k.birthDate, x.date)}歳` })));
+      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳` })));
       parts.push(sec);
     }
     if (want("circle")) parts.push(circlePart(k, !!sec));

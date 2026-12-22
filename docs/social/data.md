@@ -93,6 +93,7 @@
 
 - 家の `greetings` は `{ year, nengajoSent, nengajoReceived, mourning, kanchuSent, shochuSent }` の年ごとの欄（`shochuSent` は足した。
   知らない欄は残る）。直すのは `KN.social.withGreeting`（ほかの年はそのまま）。`year` は年賀状を出す年（12月の年）。
+  画面で今ひらく年は `greetYear`（6月までは前の暮れのぶん。明けた年に「出した」を付けると、次の暮れの年賀状が済になる）、見出しは「届く年の年賀状」。
 - `mourning` の年と、わが家が喪中の年（`selfMourning`：自分から二歩までが亡くなった年）は年賀状（`sendsNengajo`）を出さない
   （`sends()` が先に外す。ならわしの「送る」より先）。わが家の家は年賀状・贈る家にしない（表にも出さない）。寒中見舞いの条件
   （`needsKanchu`）は相手の喪中か、もらったが出していないか、わが家が喪中で出すはずだった・もらった家。1〜6月の寒中見舞いは

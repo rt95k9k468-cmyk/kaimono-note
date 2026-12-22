@@ -787,6 +787,9 @@
   /** 家の年ごとの欄 greetings の一つ（無ければ { year }）。 */
   const GREETINGS = [{ id: "nengajoSent", label: "出した" }, { id: "nengajoReceived", label: "もらった" }, { id: "mourning", label: "喪中" },
     { id: "kanchuSent", label: "寒中" }, { id: "shochuSent", label: "暑中" }];
+  /** 「年賀状など」で今ひらく年（greetings の year＝暮れに出す年）。年が明けても6月までは前の暮れのぶん——届いた年賀状や寒中を付けるのはこの間で、
+      明けた年に付けると、次の暮れの年賀状が済んだことになる。 */
+  const greetYear = (today) => +today.slice(0, 4) - (+today.slice(5, 7) <= 6 ? 1 : 0);
   const greetingOf = (h, y) => (Array.isArray(h && h.greetings) ? h.greetings : []).find((g) => g && g.year === y) || { year: y };
   /** y 年の欄を patch で直した greetings の全体（ほかの年・知らない欄はそのまま）。 */
   function withGreeting(h, y, patch) {
@@ -836,7 +839,7 @@
   }
 
   KN.social = {
-    GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
+    GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,

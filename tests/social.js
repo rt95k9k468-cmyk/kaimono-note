@@ -3550,6 +3550,20 @@ part("A6", { at: [2026, 12, 8] }, async ({ page, t }) => {
     t.check("A6 亡くなった人：「人」の一覧と検索に出ない（生きている人は出る）", !r6.list && r6.alive && !r6.found, JSON.stringify(r6));
 });
 
+/* 年が明けてから付ける年賀状（greetYear）：1月に付けた印は前の暮れのぶんで、次の暮れの年賀状を済にしない */
+part("年明け", { at: [2027, 1, 3] }, async ({ page, t }) => {
+  await page.evaluate(() => { const L = KN.store.social; KN.store.reset(); L.setSettings({ setup: { doneAt: "2026-01-01T00:00:00.000Z" } });
+    L.add("households", { name: "年賀の家", flags: { sendsNengajo: true } }); KN.app.showScreen("social"); KN.screens.social.toFace("greet"); });
+  await calm(page);
+  const head = await page.textContent("#screen-social .sc-cal-title");
+  for (const id of ["nengajoReceived", "nengajoSent"]) { await page.click(`#screen-social .sc-greet-row .chip[data-id=${id}]`); await calm(page); }
+  const o = await page.evaluate(() => { const L = KN.store.social, h = L.list("households")[0];
+    return { g: h.greetings.map((g) => [g.year, g.nengajoSent, g.nengajoReceived].join()), ys: ["2026-12-08", "2027-06-30", "2027-07-01"].map((d) => KN.social.greetYear(d)).join(),
+      next: KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), "2027-12-10").filter((s) => s.cardId === "annual.nengajo" && s.status !== "done").length }; });
+  t.check("1月に開くと、届いたばかりの年（2027年の年賀状）。付けた印は前の暮れの欄へ、次の暮れの年賀状はまた出る",
+    head.trim() === "2027年の年賀状" && o.g.join("|") === "2026,true,true" && o.ys === "2026,2026,2027" && o.next === 1, JSON.stringify([head, o]));
+});
+
 /* さがす（screen.md「さがす」）：上の帯の虫めがねから、入れたものを一度に */
 part("さがす", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => {

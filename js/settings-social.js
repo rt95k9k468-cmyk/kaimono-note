@@ -44,8 +44,7 @@
           const text = KN.socialAi.standing({ people: L().list("people"), households: L().list("households"), lists: KN.socialOps.listNames() }, { level: pv.id });
           const ok = await KN.util.copy(text);
           KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください");
-        } }),
-        switchRow({ title: "季節のひとこと", on: s.seasonalTips !== false, onTap: (on) => put({ seasonalTips: on }) })
+        } })
       ),
       head("顔"),
       card(switchRow({ title: "写真を出さない", on: s.hidePhotos === true, onTap: (on) => put({ hidePhotos: on }) }),
