@@ -485,7 +485,7 @@
         const met = kind === "会った", key = met && need("日付") ? "日付" : "日時", m = /^(.+?)(?:\s+(\d{1,2}):(\d{2}))?$/.exec((kv[key] || "").normalize("NFKC").trim());
         const d = m && realDay(m[1]);
         const tm = m && m[2] ? `${pad(+m[2])}:${m[3]}` : "";
-        if (!need(key) || !d || (m[2] && (+m[2] > 23 || +m[3] > 59))) { bad(need(key) ? "日時が存在しません" : "日時がありません"); continue; }
+        if (!need(key) || !d || (m[2] && (+m[2] > 23 || +m[3] > 59))) { bad(`${met ? "日付" : "日時"}が${need(key) ? "存在しません" : "ありません"}`); continue; }
         if (!need("内容") && !(met && need("人"))) { bad("内容がありません"); continue; }
         if (!met) past(d, "日時");
         out.items.push({ ...base, op: "add", fields: { date: d, time: tm, summary: kv.内容 || "", place: kv.場所 || "" }, refs: ref("人", "person").map((r) => ({ ...r, as: "person" })),

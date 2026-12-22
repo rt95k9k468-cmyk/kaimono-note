@@ -18,12 +18,13 @@
   const wrap = (lines) => lines.map(KN.ics.fold).join("\r\n") + "\r\n";
   const mdOf = (p) => (/^\d{4}-\d{2}-\d{2}$/.test(p.birthDate || "") ? p.birthDate.slice(5) : MD.test(p.birthMonthDay || "") ? p.birthMonthDay : null);
 
-  /* ---------------- 暦（.ics）：提案の期限・誕生日・結婚記念日。終日。 ---------------- */
+  /* ---------------- 暦（.ics）：提案の期限・誕生日・結婚記念日・自分で入れた予定。 ---------------- */
   function icsText(ctx, today) {
     const E = KN.ics.esc, stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
     const out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//kurashi-note//ja", "CALSCALE:GREGORIAN"];
-    const ev = (uid, day, title, rr, memo) => out.push("BEGIN:VEVENT", `UID:${E(uid)}@kurashi`, `DTSTAMP:${stamp}`,
-      `DTSTART;VALUE=DATE:${day.replace(/-/g, "")}`, ...(rr ? ["RRULE:FREQ=YEARLY"] : []), `SUMMARY:${E(title)}`,
+    /* 時刻のある予定は時刻つき（時間帯は書かない＝見る端末の時刻のまま）、日をまたぐものは終わりの次の日まで（ICS の決まり）。 */
+    const ymd = (d) => d.replace(/-/g, ""), ev = (uid, day, title, rr, memo, { time, end } = {}) => out.push("BEGIN:VEVENT", `UID:${E(uid)}@kurashi`, `DTSTAMP:${stamp}`,
+      ...(/^\d\d:\d\d$/.test(time || "") ? [`DTSTART:${ymd(day)}T${time.replace(":", "")}00`, "DURATION:PT1H"] : [`DTSTART;VALUE=DATE:${ymd(day)}`, ...(end > day ? [`DTEND;VALUE=DATE:${ymd(KN.util.shiftDay(end, 1))}`] : [])]), ...(rr ? ["RRULE:FREQ=YEARLY"] : []), `SUMMARY:${E(title)}`,
       ...(memo ? [`DESCRIPTION:${E(memo)}`] : []), "END:VEVENT");
     for (const s of KN.socialRules.suggestionsOf(ctx, today, { all: true })) {
       if (s.dueDate) ev(`s-${s.key}`, s.dueDate, s.title, false, s.startDate && s.startDate < s.dueDate ? `準備は ${s.startDate} から` : "");
@@ -33,7 +34,7 @@
       if (md) ev(`b-${p.id}`, `${(p.birthDate || today).slice(0, 4)}-${md}`, `${p.displayName}の誕生日`, true);
     }
     /* 自分で入れた予定（会う・帰省・記念日）も。渡す物は暦に出さない。 */
-    for (const x of KN.socialLog.future(today)) if (x.date && ["meet", "trip", "anniv"].includes(x.kind)) ev(`o-${x.id}`, x.date, [x.rec.time, KN.socialLog.say(x, KN.socialLog.kit(), true).title].filter(Boolean).join(" "), x.kind === "anniv");
+    for (const x of KN.socialLog.future(today)) if (x.date && ["meet", "trip", "anniv"].includes(x.kind)) ev(`o-${x.id}`, x.kind === "trip" ? x.rec.start : x.date, KN.socialLog.say(x, KN.socialLog.kit(), true).title, x.kind === "anniv", x.rec.place, { time: x.rec.time, end: x.rec.end });
     const w = (ctx.settings || {}).weddingDate;
     if (/^\d{4}-\d{2}-\d{2}$/.test(w || "")) ev("wedding", w, "結婚記念日", true);
     out.push("END:VCALENDAR");

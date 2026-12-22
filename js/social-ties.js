@@ -119,11 +119,13 @@
     return { el, read: () => ({ keepInTouchDays: +gap || null, askNext: words(el.querySelector(".js-ask").value) }) };
   }
 
-  /** ひとことから、名前だけ・日だけの語を落とした残り（元の字のまま。贈り物の読みはきっかけのことばを食うので item は使わない）。 */
-  function noteOf(text, ctx) {
+  /** ひとことから、名前だけ・日だけの語を落とした残り（元の字のまま。贈り物の読みはきっかけのことばを食うので item は使わない）。
+      meet は会う・会ったの紙：「◯◯さんと会った」も落とす（題が言う）。 */
+  const MEET = /^(と|に)?(会った|会いました|会ってきた|会う|会います|会える)$/;
+  function noteOf(text, ctx, meet) {
     return String(text).normalize("NFKC").split(/\s+/).filter((w) => {
-      const x = w && V().parseGift(w, { ...ctx, tag: null });
-      return x && !((x.personIds.length || x.dateFound) && !x.item);
+      const x = w && V().parseGift(w, { ...ctx, tag: null }), rest = x && x.item && !(meet && MEET.test(x.item));
+      return x && !((x.personIds.length || x.dateFound) && !rest) && !(meet && MEET.test(w));
     }).join(" ").trim();
   }
 

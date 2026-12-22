@@ -17,8 +17,8 @@
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const shift = (d, n) => KN.util.shiftDay(d, n);
 
-  /* やることに必ず出す日数・少なくとも並べる件数・予定に出す日数・見通す日数。 */
-  const NEAR = 14, LEAST = 5, SPAN = 45, FAR = 400;
+  /* やることに必ず出す日数・少なくとも並べる件数・予定に出す日数・見通す日数（一年に一日足りない＝同じ行事の来年の分は出さない）。 */
+  const NEAR = 14, LEAST = 5, SPAN = 45, FAR = 364;
   /* 予定の見方・月・選んだ日。記録ではない（読み直すと一覧から）。 */
   let mode = "list", ym = "", day = "";
 
@@ -39,8 +39,8 @@
 
   const mine = (s) => s.source === "manual" || s.source === "ai";
   const dueOf = (s) => (mine(s) ? s.dueDate : s.dueDate || s.date) || null;
-  /** 始まっていて、まだの用事（季節・手続きは別の段）。 */
-  const started = (s, t) => !s.hidden && s.startDate <= t && W().isTask(s) && !W().quiet(s);
+  /** 始まっていて、まだの用事（季節・手続きは別の段）。お礼・お返しは、もらった日から出しておく（先のお返しがどこにも無い間を作らない）。 */
+  const started = (s, t) => !s.hidden && (s.giftId || s.startDate <= t) && W().isTask(s) && !W().quiet(s);
 
   /** 用事の一行：相手の顔か種類の台・題・相手と期限・右に済ませる丸（払っても同じ）。自分で入れたものは押すと直す紙。 */
   function taskRow(s, H) {
@@ -230,7 +230,7 @@
   /** 書いた字を読めたところまで入れて、本物の紙を開く。way は年の無い日の寄せ方（1＝これからのこと・-1＝済んだこと）。 */
   function openAdd(kind, text, pre, also) {
     const c = ctx(), t = c.today, dir = { received: "もらった", given: "あげた" }[kind], g = text ? V().parseGift(text, { ...c, tag: dir || null }) : null;
-    const ids = g && g.personIds.length ? g.personIds : pre.personIds || [], note = text ? T().noteOf(text, c) : "", year = /\d{4}/.test(text || "");
+    const ids = g && g.personIds.length ? g.personIds : pre.personIds || [], note = text ? T().noteOf(text, c, kind === "meet" || kind === "plan") : "", year = /\d{4}/.test(text || "");
     const on = (way) => { const d = (g && g.dateFound && g.date) || pre.date || null; if (!d || !g || !g.dateFound || year) return d;
       return way > 0 && d < t ? `${+d.slice(0, 4) + 1}${d.slice(4)}` : way < 0 && d > shift(t, 31) ? `${+d.slice(0, 4) - 1}${d.slice(4)}` : d; };
     if (dir) {
@@ -291,7 +291,7 @@
       const met = /会った|会いました|遊んだ|遊びました/.test(text), will = /会う|会います|会える|遊ぶ|約束|予定/.test(text);
       if (sure && (met || (will && g.dateFound))) {
         const d = !g.dateFound ? c.today : !met && g.date < c.today && !/\d{4}/.test(text) ? `${+g.date.slice(0, 4) + 1}${g.date.slice(4)}` : g.date;
-        const r = L().add("interactions", { date: d, personIds: g.personIds, summary: T().noteOf(text, c), ...(!met && d === c.today ? { planned: true } : {}) });
+        const r = L().add("interactions", { date: d, personIds: g.personIds, summary: T().noteOf(text, c, true), ...(!met && d === c.today ? { planned: true } : {}) });
         return done(d > c.today || !met ? "予定に入れました" : "会ったに入れました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
       }
       const p = sure && g.personIds.length === 1 && /ほしい|欲しい/.test(text) && L().get("people", g.personIds[0]), wish = p && g.item.replace(/(が|を)?(ほしい|欲しい)(そう|って|らしい)?.*$/, "").replace(/^ほしい物\s*/, "").trim();

@@ -11,7 +11,7 @@
   const FACES = [
     { id: "home",   label: "これから", empty: "予定はありません" },
     { id: "log",    label: "記録",     empty: "記録はありません" },
-    { id: "people", label: "人",       empty: "人はいません" },
+    { id: "people", label: "人",       empty: "登録はありません" },
     { id: "lists",  label: "リスト",   empty: "リストはありません" },
     { id: "more",   label: "その他" },
     ...[["person", "人", "", "見つかりませんでした"], ["house", "家", "", "見つかりませんでした"], ["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "関係図", "tree-structure", "関係図はありません"]].map((x) => [...x, "people"]),
