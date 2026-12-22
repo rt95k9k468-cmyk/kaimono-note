@@ -41,13 +41,18 @@ const DAY = "2026-10-29";
       d.remove();
       return out;
     };
+    /* 予定の地は言葉の柱から始まる帯（background-image）。いちばん下の帯の色、無ければ頁の色。 */
+    const ground = (li) => {
+      const s = getComputedStyle(li.querySelector(".item.tl-item")), m = s.backgroundImage.match(/(?:rgba?|color)\([^)]+\)/g);
+      return m ? m[m.length - 1] : s.backgroundColor;
+    };
     const list = document.querySelector("#screen-todo .tl-list");
     const rows = [...list.querySelectorAll(":scope > li.tl-row")].map((li) => ({
       title: li.querySelector(".item-name").textContent.trim(),
       about: li.classList.contains("is-about"),
       goro: !!li.querySelector(".tl-about"),
-      bg: rgb(getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor),
-      clear: getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor === getComputedStyle(document.body).backgroundColor,   // 目盛りの線を隠すため、地は頁と同じ色
+      bg: rgb(ground(li)),
+      clear: ground(li) === getComputedStyle(document.body).backgroundColor,   // 目盛りの線を隠すため、地は頁と同じ色
       weight: getComputedStyle(li.querySelector(".item-name")).fontWeight,
       dash: /repeating-linear-gradient/.test(getComputedStyle(li.querySelector(".tl-node")).maskImage
         || getComputedStyle(li.querySelector(".tl-node")).webkitMaskImage || ""),

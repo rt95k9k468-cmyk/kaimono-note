@@ -135,10 +135,10 @@
   }
   /** 書き出し（設定の social と同じ三つ。js/settings-social.js）。 */
   function outSheet() {
-    const body = node(html`<div class="sc-form"></div>`);
+    const body = node(html`<div class="rows"></div>`);
     let h = null;
     for (const o of KN.socialOut || []) {
-      const b = node(html`<button type="button" class="btn btn-soft">${o.title}（${o.sub}）</button>`);
+      const b = node(html`<button type="button" class="row"><span class="row-main"><span class="row-title">${o.title}</span></span><span class="row-sub">${o.sub}</span></button>`);
       b.addEventListener("click", () => { h.close(); o.run(); });
       body.append(b);
     }

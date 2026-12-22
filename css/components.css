@@ -260,7 +260,7 @@ button, [role="tab"] {
 /* 欄の答え（読むだけ）と、書き出しの下見。 */
 .field-out { font-size: var(--fs-lg); }
 .textarea.is-out { margin-left: var(--col); width: calc(100% - var(--col)); border: 0; box-shadow: none; resize: none; font-size: var(--fs-md); color: var(--c-text-2); }
-.sheet .sc-form > :not(.field, .set-more, .sc-two, .sc-recv, .btn-row, .js-dir):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
+.sheet .sc-form > :not(.field, .rows, .set-more, .sc-two, .sc-recv, .btn-row, .js-dir):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
 /* 頭の罫の下が欄でない紙は、一息あける。 */
 .sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-body:not(:has(> * > :is(.field, .field-row, .sc-two, .d-row, .act-row, .set-card):first-child)) { padding-top: var(--sp-4); }
 
@@ -1117,11 +1117,11 @@ button.hero-node:active { scale: var(--press-dot); }
 .set-more > summary::-webkit-details-marker { display: none; }
 .set-more > summary:active { opacity: var(--press-fade); }
 .set-more > summary::after {
-  content: ""; width: 7px; height: 7px;   /* ほかの行の › と同じ細さ */
+  content: ""; width: 7px; height: 7px;   /* ほかの行の › と同じ細さ。下に開くので下向き（› は次の頁へ） */
   border: solid currentColor; border-width: 0 1.5px 1.5px 0;
-  rotate: -45deg;
+  rotate: 45deg; translate: 0 -2px;
 }
-.set-more[open] > summary::after { rotate: 45deg; }
+.set-more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
 .set-more > p, .set-more > ol, .set-more > pre { margin: var(--sp-2) 0 0; }
 /* 畳んだ奥に行を置くとき（外観の「試す」）。ほかのカードと同じ幅に戻す。 */
 .set-more > .set-card { margin: var(--sp-2) calc(-1 * var(--gut)) 0 0; }

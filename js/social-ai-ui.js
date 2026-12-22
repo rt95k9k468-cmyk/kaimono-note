@@ -244,8 +244,8 @@
     const body = node(html`<div class="sc-form sc-ai-rec"></div>`);
     body.append(node(html`<p class="sc-say">${when(r.createdAt)}${r.undone ? "・戻した" : ""}</p>`));
     if (r.applied && r.applied.length) {
-      const ul = node(html`<ul class="card sc-rows"></ul>`);
-      for (const x of r.applied) ul.append(node(html`<li class="sc-row"><span class="sc-row-text">${x}</span></li>`));
+      const ul = node(html`<ul class="rows"></ul>`);
+      for (const x of r.applied) ul.append(node(html`<li class="row"><span class="row-main">${x}</span></li>`));
       body.append(ul);
     }
     const area = (label, text, copyLabel) => {
@@ -270,16 +270,13 @@
   function logPart() {
     const list = A().history(L());
     if (!list.length) return S().emptyOf("ai");
-    const sec = node(html`<section class="sc-part sc-ai-part" aria-label="履歴"><ul class="card sc-rows"></ul></section>`);
+    const F = KN.socialFace, sec = node(html`<section class="sc-part" aria-label="履歴"><ul class="card sc-rows"></ul></section>`);
+    let prev = "";
     for (const r of list) {
-      const li = node(html`
-        <li class="sc-row" data-id="${r.id}">
-          <button type="button" class="sc-row-hit"><span class="sc-row-text">${purposeLabel(r)}<span class="sc-tag">${r.undone ? "戻した" : (r.to ? A().toText(r.to, "") : countText(r.counts)) || ""}</span></span>
-            <span class="sc-row-when">${when(r.createdAt)}</span></button>
-        </li>
-      `);
-      li.querySelector(".sc-row-hit").addEventListener("click", () => recSheet(r.id));
-      sec.querySelector(".sc-rows").append(li);
+      const day = KN.util.dayKey(new Date(r.createdAt));
+      sec.firstChild.append(F.row({ lead: day === prev ? null : F.dblock(day, today()), title: purposeLabel(r), attrs: { id: r.id }, go: () => recSheet(r.id),
+        sub: r.undone ? "戻した" : (r.to ? A().toText(r.to, "") : countText(r.counts)), end: when(r.createdAt).split(" ").pop() }));
+      prev = day;
     }
     return sec;
   }
