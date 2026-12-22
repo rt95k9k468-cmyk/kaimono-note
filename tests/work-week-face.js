@@ -233,6 +233,20 @@ const { open, checker } = require("./lib");
   });
   c.check("週の今日の丸の数字は暦の今日の丸と同じ --c-text-on", todayInk.wk === todayInk.want && todayInk.cal === todayInk.want, JSON.stringify(todayInk));
 
+  /* 罫が物差し：行の上の罫が 5時→23時。時刻のある用事の行だけ帯があり、位置は目盛りと同じ物差し。目盛りは送っても帯の下に残る。 */
+  const rule = await page.evaluate(async () => {
+    const box = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-ruled"), card = (k) => box.querySelector(`.wk-card[data-day="${k}"]`);
+    const g = getComputedStyle(card("2026-10-22")), stop = g.backgroundImage.match(/([\d.]+)%/g).map(parseFloat).find((v) => v > 0);
+    const nine = [...box.querySelectorAll(".wk-ax span span")].find((e) => e.textContent === "8");
+    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo")), ax = box.querySelector(".wk-ax"), bar = document.querySelector("#screen-todo .wk-faces");
+    sc.scrollTop = ax.offsetTop + 260; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return { on: g.backgroundImage !== "none", ink: card("2026-10-22").dataset.ink, stop, want: (9.5 - 5) / 18 * 100, eight: parseFloat(nine.style.left), wantEight: 3 / 18 * 100,
+      off: [...box.querySelectorAll(".wk-card")].filter((e) => getComputedStyle(e).backgroundImage === "none").length,
+      stuck: Math.abs(ax.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) };
+  });
+  c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.eight - rule.wantEight) < .1 && rule.off > 0, JSON.stringify(rule));
+  c.check("目盛りは送っても帯の下に残る", rule.stuck < 1.5, JSON.stringify(rule));
+
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   c.done();

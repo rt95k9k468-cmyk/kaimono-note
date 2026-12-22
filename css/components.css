@@ -40,10 +40,10 @@
 .topbar-day,
 .chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw,   /* 36〜38px の押すもの（R8 の的の総ざらい） */
 .sb-mh,   /* 年の本の月の見出し（27px。上下は月の間と節気の小さな字。点検26） */
-.item-wrap:not(.is-tile-wrap) .item-emoji.js-emoji { position: relative; }
+.item-wrap .item-emoji.js-emoji { position: relative; }
 .topbar-day::after,
 .chip::after, .btn-sm::after, .seg-btn::after, .tl-fill::after, .tw-sw::after, .sb-mh::after,
-.item-wrap:not(.is-tile-wrap) .item-emoji.js-emoji::after {
+.item-wrap .item-emoji.js-emoji::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -254,6 +254,12 @@ button, [role="tab"] {
 :is(.sheet, .sc-ai-part) .set-more > .field:not([hidden]) { margin-right: 0; }
 :is(.sheet, .sc-ai-part) .set-more > :not(summary, .field, .field-row, .set-more, .sc-form) { margin: var(--sp-3) var(--gut) var(--sp-3) var(--col); }
 :is(.sheet, .sc-ai-part) .set-more > .sc-form { margin-right: var(--gut); }
+.sheet .set-more > .diet-steps { margin-left: 0; }
+/* 欄の中の札の列は、罫と同じく x=72 から紙の右の端まで。 */
+:is(.sheet, .set-scroll) .field .chip-row { padding-inline: 0 var(--gut); }
+/* 欄の答え（読むだけ）と、書き出しの下見。 */
+.field-out { font-size: var(--fs-lg); }
+.textarea.is-out { margin-left: var(--col); width: calc(100% - var(--col)); border: 0; box-shadow: none; resize: none; font-size: var(--fs-md); color: var(--c-text-2); }
 .sheet .sc-form > :not(.field, .set-more, .sc-two, .sc-recv, .btn-row, .js-dir):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
 /* 頭の罫の下が欄でない紙は、一息あける。 */
 .sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-body:not(:has(> * > :is(.field, .field-row, .sc-two, .d-row, .act-row, .set-card):first-child)) { padding-top: var(--sp-4); }
@@ -316,7 +322,7 @@ button, [role="tab"] {
   padding-right: 34px;
 }
 
-:is(.sheet, .set-scroll) .field > .select { padding-left: 0; background-color: transparent; background-position-x: 100%; }
+:is(.sheet, .set-scroll) .field .select { padding-left: 0; background-color: transparent; background-position-x: 100%; }
 .input-group { display: flex; gap: var(--sp-2); }
 .input-group > * { min-width: 0; }
 
@@ -876,7 +882,7 @@ p.empty::after { content: none; }
 button.hero-node { transition: scale var(--m-press) var(--ease); }
 button.hero-node:active { scale: var(--press-dot); }
 
-.hero-text { min-width: 0; display: block; flex: 1; }
+.hero-text { min-width: 0; display: block; flex: 1; margin-right: calc(-1 * var(--gut)); }
 .hero-cap {
   display: block;
   min-height: 20px;
@@ -901,7 +907,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .hero-title {
   display: block;
   width: 100%;
-  padding: 2px 0 5px;
+  padding: 2px var(--gut) 5px 0;
   background: none;
   border: 0;
   border-bottom: 1px solid var(--c-border);
@@ -949,8 +955,9 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-row { display: flex; align-items: center; width: 100%; min-height: var(--row-h); padding: 6px var(--sp-5) 6px 0; text-align: left; transition: background var(--m-press) var(--ease); }
 .d-row + .d-row, .d-row + .d-segs, .d-add, .d-memo { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 /* やること｜予定 と、右に「仕事」の札一つ。 */
-.d-segs { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col); }
+.d-segs { display: flex; align-items: stretch; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5) 0 var(--col); }
 .d-segs .seg { flex: 0 1 62%; }
+.d-segs > .chip { height: auto; }
 .d-segs .seg-btn { padding-inline: 2px; white-space: nowrap; }
 .d-row:active { background: var(--press-sink); transition-delay: var(--m-press); }
 .d-row:disabled { opacity: var(--press-off); }
@@ -1008,17 +1015,18 @@ button.hero-node:active { scale: var(--press-dot); }
 
 /* 買うものの紙（2.0、roadmap-2.0 の V23・product-sheet.js の frame）。やることの紙の頭と
    札をそのまま使い、名前の右に小さな★（今回買う）。絵は行の絵と同じ淡い地に。 */
-.pd-name { display: flex; align-items: center; gap: var(--sp-2); }
+.pd-name { display: flex; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--c-border); transition: border-color var(--m-state) var(--ease); }
+.pd-name:focus-within { border-bottom-color: var(--c-ink); }
 /* 名前の欄の当たりは 44px（redesign 11節）。上へ 5px 広げ、同じだけ引き上げる——字と下線の位置は変わらない。 */
-.pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; }
-.pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
+.pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; border: 0; }
+.pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: calc(var(--gut) - 12px); color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
 .pd-fav.is-on { color: var(--c-sel); }
 .pd-fav:active { scale: var(--press-dot); }
 .pd-size > .field:not([hidden]) { margin-right: 0; background-position-y: 0; }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
-.sheet-detail:has(> .pd-chips) > div:empty { display: none; }
+.sheet-detail > div:empty { display: none; }
 .pd-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .pd-chip { color: var(--c-text); }
 .pd-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
@@ -1031,7 +1039,6 @@ button.hero-node:active { scale: var(--press-dot); }
 .price-add > .calc-row { margin-left: var(--col); }
 .price-add .input-group { align-items: center; }
 .price-add .js-add { flex: none; height: 44px; }
-.sheet-detail > .js-prices > .section-title:first-child { margin-top: 0; }
 /* 横にだけ送る。札の当たり（::after の 44px）が上下へ 4px はみ出し、帯が縦にも動いていた（11月26日、利用者）——
    はみ出しを余白で受け、縦は送らない（縦の指は紙へ渡る）。 */
 .price-add .chip-wrap {
@@ -1385,7 +1392,6 @@ button.hero-node:active { scale: var(--press-dot); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-sub { font-size: var(--fs-sm); color: var(--c-text-2); margin-top: 1px; }
-.row-value { color: var(--c-text-2); font-weight: var(--fw-bold); flex: none; }
 .row-chevron { color: var(--c-text-3); flex: none; display: grid; place-items: center; }
 .row-chevron svg { width: var(--ico); height: var(--ico); stroke-width: var(--ico-w); }
 
@@ -1407,7 +1413,6 @@ button.hero-node:active { scale: var(--press-dot); }
 /* ---------------- misc ---------------- */
 
 
-.spread { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 
 .stack { display: flex; flex-direction: column; }
 

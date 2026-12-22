@@ -1047,7 +1047,7 @@
       return [inkRow({ ico: "undo", title: "過去のやることを記録に戻す", onTap: putBackTodos })];
     }
     if (pastReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOutTodos })];
-    return [inkRow({ ico: "check", title: "過去のやることを記録から外す", onTap: prepareTodoOut })];
+    return [inkRow({ ico: "checklist", title: "過去のやることを記録から外す", onTap: prepareTodoOut })];
   }
 
   async function prepareTodoOut() {
@@ -1145,7 +1145,7 @@
       return [inkRow({ ico: "undo", title: "過去のからだの記録を戻す", onTap: putBackDiet })];
     }
     if (dietReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOutDiet })];
-    return [inkRow({ ico: "check", title: "過去のからだの記録を外す", onTap: prepareDietOut })];
+    return [inkRow({ ico: "heart", title: "過去のからだの記録を外す", onTap: prepareDietOut })];
   }
 
   async function prepareDietOut() {

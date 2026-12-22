@@ -264,7 +264,7 @@
       const sc = KN.app.scrollerOf(root);
       if (sc.scrollTop < 4) return;
       // きわは貼りついた「今日｜週｜月」の帯の下（帯の裏に潜った前の日の行を拾わない）。
-      const line = sc.getBoundingClientRect().top + sc.clientTop + faceFloor() + 8;
+      const line = sc.getBoundingClientRect().top + sc.clientTop + faceFloor(true) + 1;
       let at = null;
       for (const r of root.querySelectorAll(".mo-day")) {
         if (r.getBoundingClientRect().top <= line) at = r; else break;
@@ -3021,7 +3021,7 @@
     const first = days[0], at = days.find((e) => e.dataset.day >= today);
     if (!first || !at || first === at) return;
     const sc = KN.app.scrollerOf(root);
-    sc.scrollTop += at.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientTop - faceFloor();
+    sc.scrollTop += at.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientTop - faceFloor(true);
   }
 
   /** 月の面へ。暦は月の段へ、背を高くして開く（月の面の暦は札に書かない——calOpen）。 */
@@ -3160,7 +3160,7 @@
         : a.getMonth() === z.getMonth() ? `${a.getDate()}日〜${z.getDate()}日` : `${mdJa(w.from)}〜${mdJa(zk)}`;
       main.append(node(html`<button type="button" class="wk-past" aria-expanded="${String(pastOpen)}">過ぎた日<span class="wk-range">${span}</span><span class="wk-twist">${icon("chevron")}</span></button>`));
     }
-    main.append(grid);
+    main.append(ruled(grid.__axis, grid));
     if (now) {
       dues = tasks.filter((t) => t.deadline && t.deadline <= w.to)
         .sort((a, b) => (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0));
@@ -3198,7 +3198,7 @@
       main.append(wkHead(nx, false));
       const after = weekDays(nx, open, all, today);
       wkLanes(grid, after);
-      main.append(after);
+      main.append(ruled(after.__axis, after));
       side.append(laterBlock(tasks, dues, marked, w.from, nx.to));
     }
     el.addEventListener("click", (e) => {
@@ -3453,10 +3453,13 @@
     const bands = all.filter((t) => t.endDay && t.due && live(t) && t.due <= to && t.endDay >= from);
     const tally = { ev: bands.length, min: 0, due: 0 };
     const list = node(html`<div class="mo-list"></div>`);
+    const days = new Map();
+    for (let k = from; k <= to; k = U.shiftDay(k, 1)) days.set(k, itemsOn(k, open, all, today));
+    const A = KN.tlLayout.strip(timed([...days.values()].flat()));
     const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
     const soc = KN.socialDaily ? KN.socialDaily.marks(from, to) : new Map();   // social の行事・準備開始日（重ね）
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
-      const rows = itemsOn(k, open, all, today), dues = duesAt(k, open, today);
+      const rows = days.get(k), dues = duesAt(k, open, today);
       const starts = bands.filter((t) => (t.due < from ? from : t.due) === k);
       if (!rows.length && !dues.length && !starts.length && !(soc.get(k) || []).length) continue;
       tally.ev += rows.filter((t) => t.kind === "event").length;
@@ -3464,7 +3467,7 @@
       tally.due += dues.length;
       const dd = U.dayDate(k);
       list.append(node(html`
-        <div class="mo-day ${k === today ? "is-today" : ""}" data-day="${k}">
+        <div class="mo-day ${k === today ? "is-today" : ""}" data-day="${k}" data-ink="${U.inkOf(k)}" style="${ruleBars(rows, A)}">
           <button type="button" class="mo-date js-day ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" data-day="${k}" data-wd="${dd.getDay()}" data-load="${KN.plan.loadOf(k)}" aria-label="${mdJa(k)}">
             <span class="mo-dn">${dd.getDate()}</span><span class="mo-wd">${"日月火水木金土"[dd.getDay()]}</span></button>
           <div class="wk-evs mo-evs ${k < today ? "is-past" : ""}" data-day="${k}">
@@ -3477,7 +3480,7 @@
     }
     const sum = wkSum(tally);
     if (sum) el.append(sum);
-    el.append(list);
+    el.append(ruled(A, list));
     el.addEventListener("click", (e) => {
       const sc = e.target.closest(".js-social");
       if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
@@ -3502,6 +3505,30 @@
     const n = Math.max(...grids.map((g) => +g.dataset.lanes || 0));
     grids.forEach((g) => { if (+g.dataset.lanes !== n) { g.style.gridTemplateColumns = wkCols(n); g.dataset.lanes = n; } });
   }
+
+  /* ---- 罫が物差し（docs/redesign.md） ---- 日の行の上の罫が、その日の 5時→23時。時刻のある用事のところだけ太る
+     （予定は塗り・やることは淡く。その日の刷り色で）。端は今日の面の物差しと同じ位置なので、日どうしも縦に比べられる。 */
+  const timed = (rows) => rows.filter((t) => t.time).map((t) => {
+    const a = KN.plan.toMin(t.time);
+    return { atMin: a, untilMin: a + Math.max(15, Number(t.minutes) || 0), known: true, ev: t.kind === "event" };
+  }).sort((p, q) => p.atMin - q.atMin);
+  function ruleBars(rows, A) {
+    let at = 0;
+    const cut = timed(rows).flatMap((t) => {
+      const l = Math.max(at, A.x(t.atMin) * 100).toFixed(2), r = (A.x(t.untilMin) * 100).toFixed(2);
+      if (+r <= +l) return [];
+      const g = `#0000 ${at}% ${l}%,var(--c-${t.ev ? "primary-fill" : "ink-2"}) ${l}% ${r}%`;
+      at = r;
+      return [g];
+    });
+    return cut.length ? `--bars:linear-gradient(90deg,${cut.join(",")},#0000 ${at}%)` : "";
+  }
+  /** 目盛りと行の一組（目盛りは送っても頭に貼りつき、その週・その月のあいだだけ居る）。 */
+  const ruled = (A, list) => {
+    const box = node(html`<div class="wk-ruled"><div class="wk-ax" aria-hidden="true"><span class="strip-tk">${A.ticks.map((m) => html`<span style="left:${(A.x(m) * 100).toFixed(2)}%">${Math.floor(m / 60) % 24}</span>`)}</span></div></div>`);
+    box.append(list);
+    return box;
+  };
 
   /** from を渡すと、その日より前の行は作らない（今週の過ぎた日を畳んでいるとき）。数える（tally）のは七日ぶん。 */
   function weekDays(w, open, all, today, tally = {}, from = null) {
@@ -3533,23 +3560,25 @@
     /* 一日を一行に（月の面と同じ罫線の行）。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
        日付は数字と曜日を横に一行、行の頭にそろえる（月は見出しの幅にあるので書かない。今日は暦と同じ塗りの丸）。
        名前の列はいつも最後の列（-2）——帯の筋の数を今週と来週でそろえても（wkLanes）、置き直さずに済む。 */
+    const A = KN.tlLayout.strip(timed(each.flat()));
     const grid = node(html`
       <div class="wk-week" data-lanes="${n}" style="grid-template-columns: ${wkCols(n)}">
-        ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1}" data-day="${k}"></i>`)}
+        ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1};${ruleBars(rows[i], A)}" data-day="${k}" data-ink="${U.inkOf(k)}"></i>`)}
         ${ks.map((k, i) => html`
           <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.loadOf(k)}"
                   aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${wd(k)}</span></button>
           ${[...Array(n)].map((_, l) => (covered(l, i) ? "" : html`<i class="wk-gap" style="grid-row:${i + 1};grid-column:${2 + l}"></i>`))}
-          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}">
+          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-ink="${U.inkOf(k)}">
             ${rows[i].map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
             ${duesOn(k).map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
             ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>`)}
         ${placed.map((p) => html`
-          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" aria-label="${p.t.title}"
-                  style="--cat:${KIND(p.t)};grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}">${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</button>`)}
+          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
+                  style="grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}"><b>${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
       </div>
     `);
+    grid.__axis = A;
     return grid;
   }
 
@@ -4230,7 +4259,7 @@
       // またがる予定の帯（日のマスの下の細い筋）と期限の縁。名前は入れない（読み上げにだけ）。
       e.spans.forEach((p) => nodes.push(node(html`
         <i class="cal-span ${p.t.due === key ? "is-s" : ""} ${p.t.endDay === key ? "is-e" : ""}"
-           style="--cat:${KIND(p.t)};--lane:${p.l}"></i>`)));
+           data-ink="${KN.util.inkOf(p.t.due)}" style="--lane:${p.l}"></i>`)));
       if (e.dues.length) nodes.push(node(html`<i class="cal-due"></i>`));
       /* 印は名前だけ（絵の丸は何か分からない）。
          並びは 予定（またがる予定の始まりも）→ やること → 締切。週の段と月の段（ふつう）は先頭の二つ（札は CSS）、
@@ -4874,10 +4903,11 @@
 
   /** 紙の頭に貼りつく「今日｜週｜月」の帯の下のきわ（器の頭から。帯は掴み手の下に貼りつく——sticky の top ＋丈）。
       送った行がその裏に潜らないよう、送り先から引く（引かないと、押した日の行が帯の裏に隠れる）。 */
-  function faceFloor() {
+  function faceFloor(edge) {   // edge … 帯の下の溶かし（--faces-edge）も避ける
     const bar = root && root.querySelector(".wk-faces");
     if (!bar || !bar.getClientRects().length) return 0;
-    return (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
+    const ax = edge && root.querySelector(".day-slide:not(.is-peek) .wk-ax");   // 週・月は、貼りつく時刻の目盛りの下
+    return (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + (ax ? ax.offsetHeight : edge ? 16 : 0);
   }
 
   /** 月の面で押した日：別の月ならその月へ、同じ月ならその日（か次に予定のある日）の行へ送る。題もその日に。 */
@@ -4889,7 +4919,7 @@
       const r = rows.find((x) => x.dataset.day >= day) || rows[rows.length - 1];
       if (!r) return;
       const sc = KN.app.scrollerOf(root);
-      KN.app.glideTo(sc, Math.max(0, sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - faceFloor() - 8));
+      KN.app.glideTo(sc, Math.max(0, sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - faceFloor(true)));
     });
   }
 
@@ -4907,7 +4937,7 @@
       const r = root && root.querySelector(`.wk-day[data-day="${day}"]`);
       if (!r) return;
       const sc = KN.app.scrollerOf(root);
-      KN.app.glideTo(sc, Math.max(0, sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - faceFloor() - 8));
+      KN.app.glideTo(sc, Math.max(0, sc.scrollTop + r.getBoundingClientRect().top - sc.getBoundingClientRect().top - faceFloor(true)));
     });
   }
 
@@ -6290,7 +6320,7 @@
     const said = new Set();   // 字の出る目盛り（ここから始まる畳みは点を出さない——字と重なる）
     // 時刻は1時間ごとに振る。用事の時刻（その下の「ごろ」も）にかかるなら、用事のほうを残す。
     for (let h = Math.ceil(L.from / 60) * 60; h <= L.to; h += 60) {
-      if (inFold(h) || (h === L.to && L.folds.some((f) => f.untilMin === h))) continue;   // 畳んだ先の一日の終わりは言わない（点と重なる）
+      if (inFold(h) || (h === L.to && !rest && L.folds.some((f) => f.untilMin === h))) continue;   // 畳んだ先の一日の終わりは言わない（点と重なる）。みな済んだ日は切り取り線の上に言う
       const y = L.y(h);
       const tick = [y - B.h / 2, y + B.h / 2];   // .tl-hour は目盛りの線の高さに真ん中
       const quiet = spans.some((s) => spansMeet(s, tick)) || L.cards.some((c) => Math.abs(c.top - y) < B.h);   // 用事の頭のそばの時刻は、用事が言う
@@ -6335,7 +6365,7 @@
      いまの時から一日の終わりまでを一枚の札にする（物差しを空にしない）。棒は札と同じ --pass で塗るので、時計と
      ともに上から色が下りる。中は時間帯の絵とひとこと。数・割合・続いた日は出さない（評価しない）。いま最後の
      一件を済ませたときだけ絵が咲いて輪が一度広がる（開いたときは arrive の咲き）。 */
-  const REST_H = 176;   // 札の高さ（時間ではない。絵 64px・題・ひとこと・上下の余白）
+  const REST_H = 176;   // 札の高さ（時間ではない。題・ひとこと・上下の余白）
   let restLeft = 0;     // 前に描いた今日の、まだのものの数（あって 0 になったら咲く）
 
   /** 時間帯の絵とひとこと。夜は21時から、または17時を過ぎて一日の終わりまで1時間を切ったら。 */

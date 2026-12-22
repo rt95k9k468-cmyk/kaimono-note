@@ -61,10 +61,10 @@
 
     const body = node(html`
       <div class="stack">
-        <div class="js-span"></div>
-        <div class="js-form"></div>
-        <p class="diet-note js-count"></p>
-        <textarea class="textarea js-out" rows="10" readonly aria-label="書き出したもの"></textarea>
+        <div class="field"><span class="field-label">期間</span><div class="js-span"></div></div>
+        <div class="field"><span class="field-label">形</span><div class="js-form"></div></div>
+        <div class="field"><span class="field-label">記録</span><span class="field-out js-count"></span></div>
+        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出したもの"></textarea>
       </div>
     `);
     const foot = node(html`
@@ -82,7 +82,7 @@
       const text = form === "csv" ? KN.diet.exportCsv(from, to) : KN.diet.exportText(from, to);
       body.querySelector(".js-out").value = text || "この期間には記録がありません。";
       body.querySelector(".js-count").textContent =
-        `${from} 〜 ${to}　記録のある日：${rows.length}日ぶん（${text.length.toLocaleString()}文字）`;
+        `${rows.length}日ぶん・${text.length.toLocaleString()}文字`;
       return text;
     }
 
@@ -209,19 +209,12 @@
 
     const body = node(html`
       <div class="stack">
-        <p class="set-foot is-flush">コピーしてAIに貼ります。アプリからは送りません。</p>
-        <p class="diet-note">期間</p>
-        <div class="js-span"></div>
-        <p class="diet-note">詳しさ</p>
-        <div class="js-detail"></div>
-        <p class="diet-note">聞きたいこと</p>
-        <div class="js-ask"></div>
-        <textarea class="textarea js-q" rows="2"
-          placeholder="自分で書く"
-          aria-label="聞きたいこと"></textarea>
-        <p class="diet-note js-count"></p>
-        <textarea class="textarea js-out" rows="10" readonly
-          aria-label="書き出したもの"></textarea>
+        <div class="field"><span class="field-label">期間</span><div class="js-span"></div></div>
+        <div class="field"><span class="field-label">詳しさ</span><div class="js-detail"></div></div>
+        <div class="field"><span class="field-label">聞きたい<wbr>こと</span><div class="js-ask"></div></div>
+        <div class="field"><textarea class="textarea js-q" rows="2" placeholder="自分で書く" aria-label="聞きたいこと"></textarea></div>
+        <div class="field"><span class="field-label">長さ</span><span class="field-out js-count"></span></div>
+        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出したもの"></textarea>
       </div>
     `);
     const foot = node(html`
@@ -242,7 +235,7 @@
       /* 長さは、貼る前に知りたいことです。AIによって入る量が違うので、
          こちらで勝手に切らずに、数だけ見せて決めてもらいます。 */
       const n = text.length;
-      body.querySelector(".js-count").textContent = `${from} 〜 ${to}　${n.toLocaleString()}文字`
+      body.querySelector(".js-count").textContent = `${n.toLocaleString()}文字`
         + (n > 100000 ? "　長すぎて入りきらないかもしれません。期間を短くするか、詳しさを下げてください。"
           : n > 30000 ? "　AIによっては長いかもしれません。" : "");
       return text;

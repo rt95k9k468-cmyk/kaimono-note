@@ -854,7 +854,6 @@
   function sectionHead(label, count, kind) {
     return node(html`
       <h2 class="trip-head tk-h trip-head-${kind}">
-        ${kind === "trip" ? icon("star") : ""}
         <span>${label}</span>
         <span class="cat-head-count tk-h-n">${count}</span>
       </h2>
@@ -1173,16 +1172,13 @@
     if (!found.length) return document.createDocumentFragment();
 
     const card = node(html`
-      <section class="insights">
-        <h2 class="insights-head">${icon("sparkles")} 気づいたこと</h2>
-        <div class="insights-list"></div>
-      </section>
+      <section class="insights" aria-label="気づいたこと"></section>
     `);
-    const listEl = card.querySelector(".insights-list");
+    const listEl = card;
     found.forEach((f) => {
       listEl.append(node(html`
         <div class="insight">
-          <span class="insight-ico is-${f.tone || "mute"}">${icon(f.icon, "is-sub")}</span>
+          <span class="insight-ico is-${f.tone || "mute"}">${icon(f.icon)}</span>
           <span class="insight-main">
             <span class="insight-title">${f.title}</span>
             <span class="insight-body">${f.body}</span>

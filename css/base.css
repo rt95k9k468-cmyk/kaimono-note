@@ -1400,6 +1400,7 @@ a { color: var(--c-primary); }
   :root:not([data-theme="light"])[data-accent], :root:not([data-theme="light"])[data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
 }
 :root[data-theme="dark"][data-accent], :root[data-theme="dark"][data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+[data-ink] { --c-ink-2: color-mix(in srgb, var(--c-fig) 58%, var(--c-bg)); }   /* 濃淡もその日の色から引き直す */
 
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
    灰の字と線を一段濃く。オフの人には何も変わらない。面は塗ってあるので、ほかに足すものは無い。 */

@@ -204,15 +204,12 @@
     const prices = store.currentPrices(p);
     const best = prices[0] || null;
 
-    /* これまでの最安（S4）。記録が二つ以上あるときだけ（一つなら下の行と同じことを言う）。 */
+    /* これまでの最安（S4）。記録が二つ以上あるときだけ。いまの最安と同じ記録ならその行の中で言い（同じ数を二度書かない）、
+       前にもっと安かったときは行の終わりに一行。 */
     const low = p.prices.length > 1 ? store.lowestEver(p) : null;
     const lowAt = low && store.getStore(low.storeId);
-    const section = node(html`
-      <div class="stack js-prices">
-        <div class="section-title">お店ごとの値段</div>
-        ${low && lowAt ? html`<p class="pd-low">これまでの最安 <b>${yen(low.price)}</b>（${lowAt.name}・${formatDate(low.date)}）</p>` : ""}
-      </div>
-    `);
+    const now = !!(low && best && low.price === best.price);
+    const section = node(html`<div class="js-prices" role="group" aria-label="お店ごとの値段"></div>`);
 
     if (!prices.length) {
       section.append(node(html`
@@ -228,14 +225,14 @@
         const up = perItemPrice(pr.price, p.amount, p.unit);
         const isBest = best && pr.id === best.id && prices.length > 1;
 
-        /* 店の名前の下に値段の棒（docs/redesign.md R5。比べたときの最安は山吹）。 */
+        /* 行の下の罫が値段のぶん太る（docs/redesign.md。比べたときの最安は刷り色）。 */
         const row = node(html`
-          <div class="price-row ${isBest ? "is-best" : ""}">
+          <div class="price-row ${isBest ? "is-best" : ""}" style="--n:${(pr.price / max).toFixed(3)}">
             <button class="price-main js-open" aria-label="${st.name} ${yen(pr.price)}${up ? ` ${up.text}` : ""} ${relativeDate(pr.date)}${isBest ? " いちばん安い" : ""}。くわしく見る">
               <span class="price-store-wrap">
                 <span class="price-store">${st.name}</span>
                 ${isBest ? html`<span class="crown" aria-label="いちばん安い">最安</span>` : ""}
-                <span class="pbar-b"><i style="--w:${(pr.price / max).toFixed(3)}"></i></span>
+                ${now && low.id === pr.id ? html`<span class="pd-low">これまでの最安</span>` : ""}
               </span>
               <span class="price-figures">
                 <span class="price-amount">${yen(pr.price)}</span>
@@ -252,6 +249,11 @@
 
         list.append(row);
       });
+      if (lowAt && !now) list.append(node(html`
+        <p class="price-row pd-low is-was">
+          <span class="price-store">これまでの最安</span>
+          <span class="price-figures"><span class="price-amount">${yen(low.price)}</span><span class="price-date">${lowAt.name}・${formatDate(low.date)}</span></span>
+        </p>`));
       section.append(list);
     }
 
@@ -294,20 +296,20 @@
       <div class="stack gap-4">
         <label class="field">
           <span class="field-label">値段</span>
-          <input class="input js-price" type="text" autocomplete="off" value="${String(pr.price)}">
+          <input class="input is-fig js-price" type="text" autocomplete="off" value="${String(pr.price)}">
         </label>
 
         <label class="field">
-          <span class="field-label">記録した日</span>
+          <span class="field-label">日付</span>
           <input class="input js-date" type="hidden" data-when="day" aria-label="記録した日" value="${isoToDay(pr.date)}">
         </label>
 
         <div class="field">
           <span class="field-label">くらべる</span>
-          <div class="card js-compare" style="padding:12px"></div>
+          <div class="js-compare"></div>
         </div>
 
-        <div class="field js-log-wrap"></div>
+        <div class="pd-log js-log-wrap"></div>
       </div>
     `);
 
@@ -431,10 +433,10 @@
       .sort((a, b) => new Date(b.date) - new Date(a.date));
 
     host.innerHTML = "";
-    if (log.length < 2) return;
+    host.hidden = log.length < 2;
+    if (host.hidden) return;
 
-    host.append(node(html`<span class="field-label">このお店での記録（${String(log.length)}件）</span>`));
-    const list = node(html`<div class="stack gap-2"></div>`);
+    const list = node(html`<div role="group" aria-label="このお店での記録（${String(log.length)}件）"></div>`);
     log.forEach((x) => {
       const up = perItemPrice(x.price, p.amount, p.unit);
       const row = node(html`
@@ -549,7 +551,7 @@
                operators below. inputmode still asks for the numeric keypad. -->
           <input class="input is-fig js-price grow" type="text"
                  autocomplete="off" autocorrect="off" spellcheck="false"
-                 aria-label="値段" required>
+                 aria-label="値段" placeholder="¥" required>
           <button class="btn btn-soft js-add" type="submit">追加</button>
         </div></div>
         <p class="js-store-note" hidden></p>
@@ -695,32 +697,6 @@
     const box = node(html`<details class="set-more pd-hist"><summary>値段の記録（${String(sorted.length)}件）</summary></details>`);
     if (open) box.open = true;
 
-    if (sorted.length >= 3) {
-      const values = sorted.map((x) => x.price);
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const span = max - min || 1;
-      const W = 300, H = 48, PAD = 4;
-      const pts = sorted.map((pr, i) => [
-        (i / (sorted.length - 1)) * (W - PAD * 2) + PAD,
-        H - PAD - ((pr.price - min) / span) * (H - PAD * 2),
-      ]);
-      const line = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-      const area = `${line} L${pts[pts.length - 1][0].toFixed(1)},${H} L${pts[0][0].toFixed(1)},${H} Z`;
-      box.append(node(html`
-        <div class="card pd-hist-spark">
-          <svg class="spark" viewBox="0 0 ${String(W)} ${String(H)}" preserveAspectRatio="none" aria-hidden="true">
-            <path class="spark-area" d="${area}"></path>
-            <path class="spark-line" d="${line}"></path>
-          </svg>
-          <div class="spread mt-2">
-            <span class="fine-note">安いとき ${yen(min)}</span>
-            <span class="fine-note">高いとき ${yen(max)}</span>
-          </div>
-        </div>
-      `));
-    }
-
     const byStore = new Map();
     sorted.forEach((x) => {
       if (!byStore.has(x.storeId)) byStore.set(x.storeId, []);
@@ -728,6 +704,7 @@
     });
     const groups = [...byStore.entries()]
       .sort((a, b) => new Date(b[1][b[1].length - 1].date) - new Date(a[1][a[1].length - 1].date));
+    if (sorted.length >= 3) box.append(steps(sorted, byStore));
     groups.forEach(([storeId, list]) => {
       const st = store.getStore(storeId);
       const g = node(html`
@@ -750,6 +727,22 @@
       box.append(g);
     });
     host.append(box);
+  }
+
+  /** 値段の移りの線：店ごとに一本の階段（値段は次に見た日まで同じ）。横は日付、左の列にいちばん高い値と安い値。いまの最安の店が刷り色。 */
+  function steps(sorted, byStore) {
+    const ys = sorted.map((x) => x.price), top = Math.max(...ys), low = Math.min(...ys), H = 72;
+    const t0 = +new Date(sorted[0].date), t1 = Math.max(Date.now(), t0 + 864e5);
+    const X = (d) => ((+new Date(d) - t0) / (t1 - t0) * 300).toFixed(1), Y = (v) => (H - 1 - (v - low) / (top - low || 1) * (H - 2)).toFixed(1);
+    const last = [...byStore.values()].map((l) => l[l.length - 1]), best = last.reduce((a, b) => (b.price < a.price ? b : a)).storeId;
+    const d = (l) => l.map((r, i) => (i ? `H${X(r.date)}V${Y(r.price)}` : `M${X(r.date)},${Y(r.price)}`)).join("") + "H300";
+    return node(html`
+      <div class="pd-steps" aria-hidden="true">
+        <span>${yen(top)}</span><span>${top === low ? "" : yen(low)}</span>
+        <svg viewBox="0 0 300 ${String(H)}" preserveAspectRatio="none">${[...byStore].sort((a) => (a[0] === best ? 1 : -1))
+          .map(([id, l]) => html`<path class="${id === best ? "is-best" : ""}" d="${d(l)}"></path>`)}</svg>
+        <small>${formatDate(sorted[0].date)}</small><small>今日</small>
+      </div>`);
   }
 
   /* ---------------- danger ---------------- */

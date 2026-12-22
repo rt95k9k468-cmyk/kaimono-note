@@ -384,7 +384,7 @@
     if (exportBlocked()) return;
     /* 何を書き出すか。一覧のチップと同じく一度に一つ（null はすべて）。 */
     let scope = null;
-    const body = node(html`<div class="stack"><div class="js-scope"></div></div>`);
+    const body = node(html`<div class="stack"><div class="field"><span class="field-label">範囲</span><div class="js-scope"></div></div></div>`);
     const paintScope = () => {
       const host = body.querySelector(".js-scope");
       const all = N().list();
