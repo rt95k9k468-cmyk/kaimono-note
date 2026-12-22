@@ -122,6 +122,9 @@
         headFont: "mincho",
         /* 紙の色（下の PAPERS）。装い「手帳」の明るい面だけ。既定は生成り（docs/look.md の「紙の色」）。 */
         paper: "kinari",
+        /* 刷り色（ACCENTS。既定は「曜日」）と紙の色（PAPERS。既定は白）。上の accent・attire・headFont・paper は前の見た目の値で、
+           もう読まない（消さない）。 */
+        ink: "day", leaf: "white",
         /* 季節のひとこと（二十四節気・七十二候、R2）。既定は出す。設定で消せる。 */
         showSeason: true,
         /* 新しく付ける見直す日を、日数を過ぎた最初の節気の初日に揃える（roadmap-3.1 の K3）。既定は今のまま。 */
@@ -270,6 +273,8 @@
      2026年11月10日に八つを同じ濃さの伝統色へ引き直し、「季節」（今日の節気の色）を足した（docs/redesign.md 4節）。
      見本の色（swatch）は明るい面の `--c-primary` と同じ数値。 */
   const ACCENTS = [
+    { id: "day",     label: "曜日",   swatch: "conic-gradient(#e60012 0 14.3%, #4b3fa8 0 28.6%, #ff5a1f 0 42.9%, #007f8c 0 57.1%, #1a8038 0 71.4%, #f2b600 0 85.7%, #0068b7 0)" },
+    { id: "sumi",    label: "墨",     swatch: "#15171a" },
     { id: "orange",  label: "朱",     swatch: "#bf4128" },
     { id: "blue",    label: "藍",     swatch: "#2b5a8c" },
     { id: "green",   label: "松葉",   swatch: "#3f6b2f" },
@@ -282,12 +287,12 @@
   ];
   const cleanAccent = (v) => (ACCENTS.some((a) => a.id === v) ? v : "orange");
   /* 紙の色（2026年12月17日、利用者「暗いし地味」→ 見比べた四つを「どれも選べるように」）。id は data-paper の値。
-     既定の生成りは札を付けない。見本の色（swatch）は base.css の「紙の色」の --c-bg と同じ数値。 */
+     既定の白は札を付けない。見本の色（swatch）は base.css の「紙の色」の --c-bg と同じ数値。 */
   const PAPERS = [
-    { id: "kinari", label: "生成り", swatch: "#f4efe5" },
-    { id: "pale",   label: "象牙",   swatch: "#fbf8f2" },
     { id: "white",  label: "白",     swatch: "#ffffff" },
-    { id: "sora",   label: "空色",   swatch: "#eff4f9" },
+    { id: "pale",   label: "象牙",   swatch: "#fdfbf6" },
+    { id: "kinari", label: "生成り", swatch: "#faf6ec" },
+    { id: "sora",   label: "空色",   swatch: "#f3f7fb" },
     { id: "anzu",   label: "杏色",   swatch: "#fff8f1" },
   ];
 
@@ -921,6 +926,8 @@
     if (!ATTIRES.includes(out.settings.attire)) out.settings.attire = "now";
     if (out.settings.headFont !== "same") out.settings.headFont = "mincho";
     if (!PAPERS.some((p) => p.id === out.settings.paper)) out.settings.paper = "kinari";
+    if (!ACCENTS.some((a) => a.id === out.settings.ink)) out.settings.ink = "day";
+    if (!PAPERS.some((p) => p.id === out.settings.leaf)) out.settings.leaf = "white";
     /* 並びの中の物でない一件（null・字・数）は落とす（やることと同じ。2026年11月26日、利用者が選んだ）。前は一つでも
        混ざると下の c.order・p.prices で投げ、読めない記録として保存を止めていた。中身のある一件は動かさない。 */
     const objs = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object" && !Array.isArray(x)) : []);

@@ -109,33 +109,23 @@
   }
   KN.app.applyTheme = applyTheme;
 
-  /* 基調色（base.css の「基調色」）。札は data-accent、既定の朱には付けない。装い「モダン」は自分の主色（墨）を
-     持つので、そのあいだは札を外す。「季節」は今日の節気（春分から 0〜23）を data-sekki に——日が替わったら
-     onMinute が付け直す。 */
-  function applyAccent(accent) {
+  /* 刷り色（base.css の「刷り色」・docs/look.md の「七曜」）。札は data-accent。settings.ink の既定は「曜日」——見ている日の
+     曜日の色（d0＝日・祝日 〜 d6＝土）で、題を塗るたび（util.js の paintDayTitleInto）に付け直す。「墨」は札なし、「季節」は
+     今日の節気（春分から 0〜23）を data-sekki に。前の装い・基調色の値（attire・accent・paper・headFont）は消さずに持つだけ。 */
+  let inkDay = null;
+  function applyInk(day) {
+    if (day) inkDay = day;
     const root = document.documentElement;
-    const known = (KN.store && KN.store.ACCENTS) || [];
-    const ok = known.some((a) => a.id === accent);
-    const on = ok && accent !== "orange" && root.getAttribute("data-attire") !== "modern";
-    if (on) root.setAttribute("data-accent", accent);
-    else root.removeAttribute("data-accent");
-    const s = on && accent === "season" && KN.season ? KN.season.of(KN.util.todayKey()) : null;
-    if (s) root.setAttribute("data-sekki", String(Math.floor(s.k / 3)));
+    const key = inkDay || KN.util.todayKey();
+    let id = store.get().settings.ink || "day";
+    if (id === "day") { const d = KN.util.dayDate(key); id = `d${!d || (KN.holiday && KN.holiday.of(key)) ? 0 : d.getDay()}`; }
+    if (id === "sumi") root.removeAttribute("data-accent");
+    else if (root.getAttribute("data-accent") !== id) root.setAttribute("data-accent", id);
+    const k = id === "season" && KN.season ? KN.season.of(KN.util.todayKey()) : null;
+    if (k) root.setAttribute("data-sekki", String(Math.floor(k.k / 3)));
     else root.removeAttribute("data-sekki");
-
-    /* 印も装いと基調色に合わせます（icons/accent/。手帳は生成りに基調色の日、モダンは墨に白。RI）。タブの絵と左の列はすぐ変わり、
-       ホーム画面の絵は「ホーム画面に追加」した時点の絵で焼きつきます——追加済みの絵を後から塗り替える手段は、ウェブアプリには無い。 */
-    const id = root.getAttribute("data-attire") === "modern" ? "modern" : ok && accent !== "season" ? accent : "orange";
-    const fav = document.querySelector('link[rel="icon"]');
-    const touch = document.querySelector('link[rel="apple-touch-icon"]');
-    /* 一枚にまとめた版（build-standalone.js）は絵を data: で抱えていて、
-       icons/ が隣に無いので触りません。 */
-    if (fav && fav.getAttribute("href").startsWith("data:")) return;
-    if (fav) fav.href = id === "orange" ? "icons/icon.svg" : `icons/accent/${id}.svg`;
-    document.querySelectorAll(".rail-brand img").forEach((im) => { im.src = fav ? fav.href : im.src; });
-    if (touch) touch.href = id === "orange" ? "icons/apple-touch-icon.png" : `icons/accent/${id}-180.png`;
   }
-  KN.app.applyAccent = applyAccent;
+  KN.app.applyInk = applyInk;
 
   /* 文字の大きさ（B11）。字の大きさはどれも --fs-k を掛けて書いてあるので
      （base.css）、倍率を一つ書けば画面ぜんぶの字がそろって変わります。
@@ -172,35 +162,15 @@
   }
   KN.app.applyFont = applyFont;
 
-  /* 装いは二つ（docs/redesign.md 4節）：手帳（札なし）とモダン（data-attire="modern"）。替わるのは札の組だけ。
-     前の五つの値は**消さずに読み替える**——朱・臙脂・季節は手帳の基調色へ、いま・磨きは手帳の既定へ（lookOf）。
-     見出しの書体（settings.headFont）は data-head="same" のとき本文と同じ。既定の明朝には札を付けない。 */
-  const ATTIRE_ACCENT = { "washi-shu": "orange", "washi-enji": "rose", season: "season" };
-  function lookOf(settings) {
-    const s = settings || {};
-    return { look: s.attire === "modern" ? "modern" : "techo", accent: ATTIRE_ACCENT[s.attire] || s.accent || "orange" };
-  }
-  KN.app.lookOf = lookOf;
+  /* 見た目（docs/redesign.md）：刷り色と紙の色。紙の色（settings.leaf）は明るい面だけで、既定の白には札を付けない。 */
   function applyLook(settings) {
     const s = settings || store.get().settings;
     const root = document.documentElement;
-    const { look, accent } = lookOf(s);
-    const was = root.getAttribute("data-attire");
-    if (look === "modern") root.setAttribute("data-attire", "modern");
-    else root.removeAttribute("data-attire");
-    if (was !== root.getAttribute("data-attire") && KN.seasonArt) KN.seasonArt.reapply();   // 候の絵の出どころは装いで替わる
-    if (s.headFont === "same") root.setAttribute("data-head", "same");
-    else root.removeAttribute("data-head");
-    /* 紙の色は手帳だけ（モダンは自分の地を持つ）。既定の生成りには札を付けない。 */
-    const paper = look === "techo" && s.paper !== "kinari" && (store.PAPERS || []).some((p) => p.id === s.paper) ? s.paper : null;
-    if (paper) root.setAttribute("data-paper", paper);
+    if (s.leaf && s.leaf !== "white" && (store.PAPERS || []).some((p) => p.id === s.leaf)) root.setAttribute("data-paper", s.leaf);
     else root.removeAttribute("data-paper");
-    applyAccent(accent);
+    applyInk();
   }
   KN.app.applyLook = applyLook;
-  /* 前からの呼び名（道具・試験）。 */
-  function applyAttire() { applyLook(); }
-  KN.app.applyAttire = applyAttire;
 
   /* ---------------- tabs ---------------- */
 
@@ -350,28 +320,9 @@
        また膨らむ。** 押している席の外で離してもタブは変わらない（click
        は押したところと離したところが同じでなければ出ない）ので、膨らんだままだと「ここへ行く」
        という嘘になる。 */
-    const hold = node(html`<i class="tab-hold" aria-hidden="true"></i>`);
-    bar.append(hold);
-
-    /* 光は指の下へ。座標は帯の中の位置で、ボタンの真ん中ではありません
-       ——「押したところ」と言うなら、指の下から出ないと嘘になります。 */
-    function aimHold(e) {
-      const r = hold.getBoundingClientRect();
-      if (!r.width) return;
-      hold.style.setProperty("--gx", `${(e.clientX - r.left).toFixed(1)}px`);
-      hold.style.setProperty("--gy", `${(e.clientY - r.top).toFixed(1)}px`);
-    }
-
     let heldTab = null;
-    /** 押している席を、膨らませる／戻す。光も一緒（同じ一つの状態なので）。 */
-    function paintHeld(on) {
-      if (heldTab) heldTab.classList.toggle("is-held", on);
-      hold.classList.toggle("is-on", on);
-      /* 二段目の膨らみ（`--hold-c`）は、いま居る席では**レンズ**が受け
-         持ちます——席の印がそこへ移ったので。押しているのが別の席なら、
-         レンズは動きません（そこはまだ行き先ではないので）。 */
-      if (KN.tabLens) KN.tabLens.hold(on ? heldTab : null);
-    }
+    /** 押している席を、膨らませる／戻す。 */
+    function paintHeld(on) { if (heldTab) heldTab.classList.toggle("is-held", on); }
     /** 指がその席の上にいるか。箱で見ます（掴んだ指は捕まっているので、
         `pointermove` の target は動かしても押した席のままです）。 */
     function overTab(el, e) {
@@ -385,14 +336,11 @@
       if (!t) return;
       paintHeld(false);
       heldTab = t;
-      aimHold(e);
       paintHeld(true);
     });
     document.addEventListener("pointermove", (e) => {
       if (!heldTab) return;
-      const on = overTab(heldTab, e);
-      paintHeld(on);
-      if (on) aimHold(e);
+      paintHeld(overTab(heldTab, e));
     }, { passive: true });
     /* 離した・取り消された（iOS の長押しメニュー、電話の着信…）。どちらも
        「指がもう居ない」なので、同じところへ帰します。 */
@@ -1885,29 +1833,6 @@
     });
     dock.insertBefore(menu, dock.firstChild);
     dock.classList.add("is-menu");
-
-    /* ---- 札は、＋ から分かれて出る ----
-
-       畳まれている姿は「＋ の中」です（screens.css の `.fab-menu-b`）。
-       そこへ寄せる向きは、**開く直前に測る**しかありません——札の数も
-       高さも呼ぶ側しだいなので、CSS では決め打ちできないからです。
-
-       測るのは**素の位置**なので、いったん transform を外します。外した
-       ぶんが動きとして出てしまわないよう、そのあいだは transition も
-       止めて、畳まれた姿に戻してから一息（`offsetWidth`）置きます。 */
-    const bs = Array.prototype.slice.call(menu.querySelectorAll(".fab-menu-b"));
-    const fr = fab.getBoundingClientRect();
-    bs.forEach((b) => { b.style.transition = "none"; b.style.transform = "none"; });
-    bs.forEach((b) => {
-      const r = b.getBoundingClientRect();
-      b.style.setProperty("--morph-x",
-        ((fr.left + fr.width / 2) - (r.left + r.width / 2)).toFixed(1) + "px");
-      b.style.setProperty("--morph-y",
-        ((fr.top + fr.height / 2) - (r.top + r.height / 2)).toFixed(1) + "px");
-    });
-    bs.forEach((b) => { b.style.transform = ""; });
-    void menu.offsetWidth;
-    bs.forEach((b) => { b.style.transition = ""; });
 
     fab.classList.add("is-open");
     requestAnimationFrame(() => menu.classList.add("is-on"));

@@ -454,7 +454,7 @@
     const sk = KN.season && KN.season.of(key);
     return {
       y: String(d.getFullYear()),
-      k: sk ? ` ・ ${sk.sekki}` : "",
+      k: sk ? sk.sekki : "",
       m: String(d.getMonth() + 1),
       pre: "月",
       d: String(d.getDate()),
@@ -491,10 +491,10 @@
   function dayTitleBar() {
     return html`
       <div class="topbar-dayrow">
-        <span class="head-eye" aria-hidden="true"><span class="day-y"></span><span class="day-k"></span></span>
         <button type="button" class="topbar-day js-day-title">
           <span class="topbar-title"><span class="day-m"></span><span class="day-pre"></span><span
                 class="day-d"></span><span class="day-post"></span><small class="day-w"></small></span>
+          <span class="head-eye" aria-hidden="true"><span class="day-y"></span><span class="day-k"></span></span>
         </button>
         <button type="button" class="topbar-today js-go-today">${icon("back")}</button>
       </div>
@@ -553,6 +553,7 @@
        移るたびに転がると「動かない帯」が動いて見えます。 */
     const prev = row.dataset.dayKey;
     row.dataset.dayKey = key;
+    if (KN.app && KN.app.applyInk) KN.app.applyInk(key);   // その日の刷り色
     const roll = !!prev && prev !== key && row.isConnected
       && !(KN.motion && KN.motion.still());
     const dir = key > prev ? 1 : -1;

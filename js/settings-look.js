@@ -88,10 +88,10 @@
 
   /* ---------------- 外観（「›」の先） ---------------- */
 
-  /** 基調色の丸。押すとその場で画面ぜんぶの色が変わります——設定を出たり
+  /** 刷り色の丸。押すとその場で画面ぜんぶの色が変わります——設定を出たり
       入ったりしないと確かめられない選択は、選びようがないので。 */
   function paintAccents(host) {
-    const now = KN.app.lookOf(store.get().settings).accent;
+    const now = store.get().settings.ink || "day";
     host.innerHTML = "";
     store.ACCENTS.forEach((a) => {
       const on = a.id === now;
@@ -104,8 +104,7 @@
         </button>
       `);
       b.addEventListener("click", () => {
-        /* 前の装い（朱・臙脂・季節）は基調色へ読み替えている。色を選び直したら、装いは手帳（"now"）に据える。 */
-        store.update((s) => { s.settings.accent = a.id; if (s.settings.attire !== "modern") s.settings.attire = "now"; });
+        store.update((s) => { s.settings.ink = a.id; });
         KN.app.applyLook();
         KN.motion.fire("select", b);
         paintAccents(host);
@@ -114,9 +113,9 @@
     });
   }
 
-  /** 紙の色の丸（手帳の明るい面。base.css の「紙の色」）。基調色と同じく、押したその場で画面ぜんぶが変わる。 */
+  /** 紙の色の丸（明るい面。base.css の「紙の色」）。刷り色と同じく、押したその場で画面ぜんぶが変わる。 */
   function paintPapers(host) {
-    const now = store.get().settings.paper || "kinari";
+    const now = store.get().settings.leaf || "white";
     host.innerHTML = "";
     store.PAPERS.forEach((p) => {
       const on = p.id === now;
@@ -128,7 +127,7 @@
         </button>
       `);
       b.addEventListener("click", () => {
-        store.update((s) => { s.settings.paper = p.id; });
+        store.update((s) => { s.settings.leaf = p.id; });
         KN.app.applyLook();
         KN.motion.fire("select", b);
         paintPapers(host);
@@ -139,7 +138,7 @@
 
   /* 明るさは、字の札ではなく**小さな画面の絵**で選ぶ（iPhone の「画面表示と明るさ」と同じ形）。
      「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描き、
-     いまの基調色の帯を一本入れる（色を選んだ結果も、ここで一緒に見える）。下に丸い印。 */
+     いまの刷り色の帯を一本入れる（色を選んだ結果も、ここで一緒に見える）。下に丸い印。 */
   const THEMES = [
     { id: "auto",  label: "自動" },
     { id: "light", label: "ライト" },
@@ -222,7 +221,7 @@
 
     const accents = node(html`
       <div class="set-card is-pad">
-        <div class="accent-row is-grid js-accents" role="group" aria-label="基調色"></div>
+        <div class="accent-row is-grid js-accents" role="group" aria-label="色"></div>
       </div>
     `);
     paintAccents(accents.querySelector(".js-accents"));
@@ -236,64 +235,6 @@
     const darkFace = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
 
     /* ホーム画面のアイコンの数は、通知の一枚（settings-todo.js の badgeRows）。 */
-
-    /* 装いは二つ：手帳とモダン（docs/redesign.md 4節）。押せば画面ぜんぶがその場で変わる。明るさと同じく小さな画面の絵で
-       選ぶ（絵は screens.css の「装いの絵」。絵の札 data-look が、その装いの色を絵の中だけに効かせる）。モダンは自分の
-       主色を持つので、そのあいだ基調色と見出しの書体は出さない。本文が明朝のときも見出しは明朝になるので、見出しの書体は出さない（W9。保存した値は消さない）。前の装いの値は lookOf が読み替える——手帳から
-       モダンへ移るとき、読み替えていた基調色を settings.accent に写して、戻ったときも同じ色にする。 */
-    const now = KN.app.lookOf(s);
-    const LOOKS = [["techo", "手帳"], ["modern", "モダン"]];
-    const swatch = (store.ACCENTS.find((a) => a.id === now.accent) || store.ACCENTS[0]).swatch;
-    const attires = node(html`
-      <div class="set-card is-pad">
-        <div class="theme-picks attire-picks" role="radiogroup" aria-label="装い">
-          ${LOOKS.map(([id, label]) => html`
-            <button type="button" class="theme-pick attire-pick" data-pick="${id}" role="radio"
-                    aria-checked="${String(now.look === id)}">
-              <span class="attire-shot" data-look="${id}" style="--shot-p:${swatch}" aria-hidden="true">
-                <i class="as-sky"></i><b class="as-title">今日</b>
-                <i class="as-card"><i class="as-row is-done"></i><i class="as-row"></i><i class="as-row"></i></i>
-                <i class="as-fab"></i>
-              </span>
-              <span class="theme-name">${label}</span>
-              <span class="theme-mark" aria-hidden="true">${icon("check")}</span>
-            </button>`)}
-        </div>
-      </div>
-    `);
-    attires.querySelectorAll(".attire-pick").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.pick;
-        const cur = KN.app.lookOf(store.get().settings);
-        if (v === cur.look) return;
-        store.update((x) => { x.settings.accent = cur.accent; x.settings.attire = v === "modern" ? "modern" : "now"; });
-        KN.app.applyLook();
-        haptic();
-        render();
-      });
-    });
-    const ownColor = now.look === "modern";
-
-    /* 見出しの書体（帯の日付・小見出し・紙の題）。既定は明朝、「本文と同じ」で下の書体に揃える。 */
-    const headFont = s.headFont === "same" ? "same" : "mincho";
-    const heads = node(html`
-      <div class="set-card is-pad">
-        <div class="seg">
-          <button class="seg-btn" data-head="mincho" aria-pressed="${String(headFont === "mincho")}">明朝</button>
-          <button class="seg-btn" data-head="same" aria-pressed="${String(headFont === "same")}">本文と同じ</button>
-        </div>
-      </div>
-    `);
-    heads.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.head;
-        if (v === (store.get().settings.headFont === "same" ? "same" : "mincho")) return;
-        store.update((x) => { x.settings.headFont = v; });
-        KN.app.applyLook();
-        haptic();
-        render();
-      });
-    });
 
     /* 文字の大きさ。明るさと同じで、動かしたその場で画面ぜんぶが変わる
        ——いま読んでいるこの一枚の字で、大きさを確かめられるように。 */
@@ -326,10 +267,9 @@
        題は出るものの名前だけにする（「〜を出す」を六回くり返さない）。 */
     return [
       head("明るさ"), seg,
-      head("装い"), attires,
-      ...(ownColor ? [] : [head("紙の色"), papers, darkFace ? foot("ライトのときの色") : null, head("基調色"), accents]),
+      head("色"), accents,
+      head("紙の色"), papers, darkFace ? foot("ライトのときの色") : null,
       head("文字の大きさ"), sizes,
-      ...(ownColor || font === "mincho" ? [] : [head("見出しの書体"), heads]),
       head("書体"), fonts,
       head("上の帯"),
       card(

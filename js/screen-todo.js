@@ -3047,8 +3047,7 @@
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
-        ${/* 仕事の青（予定の点と同じ青）は、点にも押したときの地にも使わない——「青＝仕事」と読めてしまう */""}
-        <button type="button" class="chip wk-work" aria-pressed="${String(workOnly)}">仕事だけ</button>
+        <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事だけ">${icon("carryBag")}</button>
       </div>
     `);
     /* 今日｜週｜月 の右に 買うもの｜価格（daily の続きの面。app.js の shopSeg） */
@@ -4244,7 +4243,7 @@
       /* 週の段・月の段（ふつう）で入りきらないときは、最後の札を「+n」に（月の面の fitTall と同じ形。電話は二つ・
          640px から三つ——is-o2・is-o3 がその幅で隠れる名前。黙って切らない）。 */
       const n2 = list.length > 2, n3 = list.length > 3;
-      list.forEach((t, i) => nodes.push(node(html`<i class="cal-name ${past} ${n2 && i >= 1 ? "is-o2" : ""} ${n3 && i >= 2 ? "is-o3" : ""}" style="--cat:${i < starts.length + rows.length ? KIND(t) : "var(--kind-due)"}"><b>${t.title}</b></i>`)));
+      list.forEach((t, i) => nodes.push(node(html`<i class="cal-name ${t.kind === "event" ? "is-ev" : ""} ${past} ${n2 && i >= 1 ? "is-o2" : ""} ${n3 && i >= 2 ? "is-o3" : ""}" style="--cat:${i < starts.length + rows.length ? KIND(t) : "var(--kind-due)"}"><b>${t.title}</b></i>`)));
       if (n2) nodes.push(node(html`<i class="cal-more" aria-hidden="true" data-a="+${list.length - 1}" data-b="${n3 ? `+${list.length - 2}` : ""}"></i>`));
       return {
         cat: dayColor(key),

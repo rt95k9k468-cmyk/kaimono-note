@@ -254,10 +254,9 @@
   const fileOf = (k) => `img/season/k${String(k).padStart(2, "0")}.webp`;
   /* どの画面に、どの一揃いを敷くか。装いで替わる（上の頭）。null は絵を敷かない（候の色だけ）。
      切るスイッチは画面ごと（既定は入。`!== false` なので、足す前の設定もそのまま入）。 */
-  const modern = () => document.documentElement.getAttribute("data-attire") === "modern";
   const WHERE = {
     daily: { set: () => PHOTO, key: "seasonArt" },
-    notes: { set: () => (modern() ? null : ART), key: "notesSeasonArt" },
+    notes: { set: () => ART, key: "notesSeasonArt" },
   };
   const placeOf = (where) => WHERE[where] || WHERE.daily;
   const on = (where) => KN.store.get().settings[placeOf(where).key] !== false;

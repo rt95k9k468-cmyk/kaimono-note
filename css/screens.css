@@ -33,44 +33,23 @@
 .screen[data-screen="social"],
 .screen[data-screen="diet"] { padding-bottom: 0; }
 
-/* The one button on the list screen. Middle and bottom, because that is
-   where a thumb is while the other hand is holding a basket.
-
-   朱の塗りに白い＋（2026年11月10日、docs/redesign.md 2節。前は帯と同じガラスに主色をひとさじ）。 */
+/* ＋は画面の右下の角。角は指がいちばん外さない所で、色はその日の一色。角いっぱいの面なので影も丸も要らない。
+   形と置き場は base.css の「＋ は角」。 */
 .add-fab {
-  width: 56px; height: 56px;
-  border-radius: var(--r-full);
-  /* ＋は朱の塗りに白い字（暗い面は明るい朱に地の黒）。ぼかさない（docs/redesign.md 2節）。 */
-  background: var(--c-primary);
+  width: var(--fab-size); height: 100%;
+  background: var(--c-primary-fill);
   color: var(--c-text-on);
   display: grid;
   place-items: center;
   position: relative;
-  /* Deeper than a card's, because it is genuinely above the page now and the
-     shadow is the only thing saying so. */
-  box-shadow: 0 10px 22px -8px var(--c-primary), var(--shadow-1);
-  /* The one thing in the dock that is meant to be pressed. */
   pointer-events: auto;
-  transition: transform var(--m-press) var(--ease), background var(--m-state) var(--ease);
+  transition: background var(--m-state) var(--ease);
 }
-
-/* 丸ボタン（56px）の中身。入れものが大きさを決めるので、二段階の外です。
-   縁の光（::after）は最後の子として描かれるので、絵を一段上げます。 */
-.add-fab svg { width: 26px; height: 26px; stroke-width: 2.6; position: relative; z-index: 1; }  /* 入れもの：丸ボタン */
-@media (min-width: 840px) { .add-fab { width: 60px; height: 60px; } }   /* 広い幅の＋は一回り大きく（docs/redesign.md 5節） */
+.add-fab svg { width: 30px; height: 30px; stroke-width: 2; position: relative; z-index: 1; transition: rotate var(--m-press) var(--ease), scale var(--m-press) var(--ease); }  /* 入れもの：＋ */
 .add-fab :is(.fab-name, .fab-key) { display: none; }   /* 名と近道はノートの席の広い幅だけ（base.css） */
-/* 押すと、**縮まずに膨らんで明るくなります**。動画（Structured）の実測が
-   これでした——押した瞬間に丸が一回り大きくなり、色が一段明るいほうへ振れる。
-   縮む動きは「引っ込む」ことなので、これから何かが出てくるボタンの合図と
-   しては逆を向いています。 */
-/* 押した／指を乗せたときも、**差し替えるのは材の三枚だけ**です
-   （`background` の式そのものは `.add-fab` の一行のまま）。光を強め、
-   主色を濃くする——つまり「ガラスが、より多くの光を拾った」。 */
-.add-fab:active {
-  transform: scale(1.06);
-}
+.add-fab:active svg { scale: 1.12; }
 @media (hover: hover) {
-  .add-fab:hover { background: var(--c-primary-2); }
+  .add-fab:hover { background: color-mix(in srgb, var(--c-primary-fill) 88%, var(--c-text)); }
 }
 
 /* suggestions, under the name field in the add sheet */
@@ -264,58 +243,55 @@
   z-index: var(--z-stick);
 }
 
-/* 画面の題としての日付（上のバー）。参考にした画面と同じ組みです：
-   年だけ差し色で、月日が黒。右に「›」——押すと暦が月ぜんぶに開きます。
-
-   大きさは幅に合わせて縮みます。「2026年12月31日」は390pxの画面で
-   26pxだと右の四つのボタンとぶつかるので、clamp で折り合いを付けます。 */
-/* 日付の題と、その右の Today の札は、一組で「いま見ている日」を言います。
-   帯の余りを押すのはこの組のほう——札が出たり消えたりするたびに、押す
-   相手が入れ替わらないように。 */
+/* ---- 題 ----
+   日にちの数字を、写真の下の端に立てる。色は紙の色なので、下の紙がそのまま数字の形に伸び上がって見える（暗い面は白）。
+   行の背は数字の背ぴったり（.686em ＝ KN Num の数字の高さ）で、下の端は紙と一本の線になる。右に 月・曜日 と 年・節気。
+   DOM の順（12月22日火曜日）は読み上げと試験のために変えず、置く場所だけ格子で言う。**どの日を見ていても大きさは同じ。** */
 .topbar-dayrow {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  align-items: center;
-  column-gap: 2px;
+  display: flex;
+  align-items: flex-end;
   min-width: 0;
   margin-right: auto;
 }
-/* 「年・節気」の小さな一行（日付の上）。 */
-.head-eye {
-  grid-column: 1 / -1;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
-  letter-spacing: .1em;
-  line-height: 1.4;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 .topbar-day {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto auto auto 1fr;
+  grid-template-rows: auto auto;
+  align-content: end;
+  align-items: baseline;
+  height: 100%;
   min-width: 0;
-  background: none;
-  border: none;
-  padding: 0;
   text-align: left;
   color: inherit;
 }
-/* 日付は明朝 27px（640px から 32・840px から 34。base.css の幅ごと）。狭い端末では右の丸とぶつかるので幅に合わせて
-   縮める。**どの日を見ていても大きさは同じ**（今日へ戻る矢の有無で字を変えない）。 */
-.topbar-day .topbar-title {
-  display: flex;
-  align-items: baseline;
-  min-width: 0;
-  font: var(--fw-bold) calc(clamp(21px, 6.9vw, 27px) * var(--fs-k)) / 1.25 var(--font-display);
-  letter-spacing: .02em;
+.topbar-day .topbar-title { display: contents; }
+.topbar-title { font-variant-numeric: tabular-nums; }
+.day-d {
+  grid-column: 1; grid-row: 1 / -1;
+  align-self: end;
+  height: .7em;
+  margin-right: 11px;
+  overflow: clip;
+  overflow-clip-margin: 0px;
+  font: 740 calc(118px * var(--day-k, 1)) / .714 var(--font-num);
+  font-stretch: 68%;
+  letter-spacing: -.045em;
+  color: var(--head-num);
+}
+.day-m, .day-pre, .day-w { grid-row: 1; font-size: var(--fs-lg); line-height: 1.35; font-weight: var(--fw-bold); white-space: nowrap; }
+.day-m { grid-column: 2; font-size: calc(21px * var(--fs-k)); }
+.day-pre { grid-column: 3; }
+.day-w { grid-column: 4; margin-left: .5em; }
+.day-post { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.head-eye {
+  grid-column: 2 / -1; grid-row: 2;
+  display: flex; gap: .7em;
+  padding-bottom: 13px;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
   white-space: nowrap;
 }
-/* 月と日の数は、字の幅をそろえます——「18」→「19」で後ろの「日」が数px跳ねないように。月の数も日と同じ丸い字（.day-m）。 */
-.day-m, .day-d { font-variant-numeric: tabular-nums; }
-.day-w { margin-left: var(--sp-2); font: var(--fw-bold) var(--fs-lg) var(--font); letter-spacing: .04em; }
-@media (min-width: 640px) { .topbar-day .topbar-title, .head-name { font-size: var(--fs-3xl); } }
+@media (min-width: 640px) { .topbar-day, .head-name { --day-k: 1.2; } .head-name { font-size: calc(84px * var(--fs-k)); } }
 
 /* ---- 題の字が入れ替わる（util.js の rollText） ----
 
@@ -345,6 +321,9 @@
 }
 .topbar-title .roll.is-up   { --roll-from: .5em;  --roll-to: -.5em; }
 .topbar-title .roll.is-down { --roll-from: -.5em; --roll-to: .5em; }
+/* 日にちは紙の中から立ち上がり、紙の中へ沈む（枠が数字の背で切れているので、縁から現れる）。 */
+.day-d .roll.is-up   { --roll-from: .8em;  --roll-to: -.8em; }
+.day-d .roll.is-down { --roll-from: -.8em; --roll-to: .8em; }
 @keyframes roll-in {
   from { transform: translateY(var(--roll-from)); opacity: 0; }
   to   { transform: none; opacity: 1; }
@@ -362,31 +341,16 @@
 .topbar-day:active { opacity: var(--press-fade); }
 
 /* ---- 題の右の「今日へ戻る」 ----
-
-   ここは「›」が居た場所です。あれは `--cal-p` で回って暦の開き具合を
-   言っていましたが、daily では題を押すと**月を選ぶ小窓**が開くので、あそこ
-   では回る意味がありませんでした。やること・health では効いていたものの、
-   開いているかどうかは暦そのものの高さがもう言っています。
-
-   **今日を見ているあいだは隠します**（`hidden`）。押しても行き先が無く、
-   向き（左か右か）も決まらないので、薄く残す理由がありません。動くのは
-   矢の右にある探す・設定の位置だけ——**題そのものは vw基準の clamp なので、
-   この矢の有無とは無関係**です。日によって題の字も帯の高さも動きません。
-
-   絵は 17px（前の「›」と同じ）、指の的は 44px（`::after` が持つ。
-   `.icon-btn` と同じ手で、幅を増やさずに的だけ広げます）。 */
+   今日を見ているあいだは隠す（押しても行き先が無い）。絵は 20px、指の的は 44px。 */
 .topbar-today {
   display: grid; place-items: center;
   flex: none;
   position: relative;
-  width: 26px; height: 26px;
-  margin-left: 2px;
-  padding: 0;
-  border: none;
-  background: none;
+  width: 32px; height: 32px;
+  margin: 0 0 11px var(--sp-2);
   color: inherit;
 }
-.topbar-today svg { width: 17px; height: 17px; }  /* 入れもの：26の丸 */
+.topbar-today svg { width: 20px; height: 20px; }  /* 入れもの：今日へ戻る */
 /* 未来の日からは左向き（時間を遡る）、過去の日からは右向き（時間を進める）。
    絵そのものは左向き一つだけ持ち、右向きは鏡に映すだけ——`arrow-u-up-right`
    はこの絵のちょうど鏡像なので、絵を二つ持つ必要がありません。 */
@@ -524,7 +488,7 @@
   padding-bottom: 1px;
 }
 .cal-wd.is-sun { color: var(--c-sun); }
-.cal-wd.is-sat { color: var(--c-ai); }
+.cal-wd.is-sat { color: var(--c-sat); }
 
 .cal-day {
   position: relative;
@@ -538,7 +502,6 @@
   padding: 2px 0 4px;
   background: none;
   border: 0;
-  border-radius: var(--r-md);
   -webkit-tap-highlight-color: transparent;
   transition: background var(--m-state) var(--ease);
 }
@@ -547,62 +510,47 @@
 .cal-n {
   display: grid;
   place-items: center;
-  /* 数字は太く大きく（17px。docs/redesign.md 5節）、丸は 30px。週と月で同じ大きさ——段を引くあいだに升の背が変わらない。 */
-  width: 30px; height: 30px;
-  border-radius: var(--r-full);
-  font-family: var(--font-num);
-  font-size: var(--fs-row);
-  font-weight: var(--fw-bold);
-  font-variant-numeric: tabular-nums;
+  position: relative;
+  z-index: 1;
+  /* 週と月で同じ大きさ——段を替えるあいだに升の背が変わらない。 */
+  width: 36px; height: 32px;
+  border-radius: var(--r-sm);
+  font-size: calc(22px * var(--fs-k));
+  font-weight: 650;
+  letter-spacing: -.01em;
   line-height: 1;
   color: var(--c-text);
+  transition: color var(--m-state) var(--ease);
 }
 /* 祝日（is-hol。js/holiday.js）は日曜と同じ色。土曜の祝日には is-sat を付けない（cal-grid.js）。 */
 .cal-day.is-sun .cal-n,
 .cal-day.is-hol .cal-n { color: var(--c-sun); }
-.cal-day.is-sat .cal-n { color: var(--c-ai); }
+.cal-day.is-sat .cal-n { color: var(--c-sat); }
 
-/* 今日は朱の丸（塗り）に白い字。「今日はどこ」は読まずに分かること。いま見ている日（今日でない日）は輪（下の .cal-ring）。 */
-.cal-day.is-today .cal-n {
-  background: var(--c-primary);
-  color: var(--c-text-on);
-  box-shadow: 0 4px 10px -4px var(--c-primary);
+/* 見ている日は、その日の色の四角（下の .cal-ring。一つだけ置いて、選んだ日へ滑らせる）。今日は数字の下に線を一本——
+   四角は「どこを見ているか」、線は「今日はどこか」で、二つは別の印。 */
+.cal-day.is-today .cal-n::after {
+  content: ""; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 3px; background: currentColor;
 }
-/* その日はじめて開いたときだけ、今日の丸が一度脈打つ（U16。打つかは head.js の BEAT_KEY）。 */
+.cal-ring.is-on ~ .cal-day.is-here .cal-n { color: var(--c-text-on); }
+.cal-ring.is-on ~ .cal-day.is-here.is-today .cal-n::after { bottom: 2px; height: 2px; }
+/* その日はじめて開いたときだけ、今日が一度脈打つ（U16。打つかは head.js の BEAT_KEY）。 */
 .head.is-m-arrive.is-day-first .cal-day.is-today .cal-n { animation: poke-beat var(--m-poke) var(--ease); }
-
-/* いま下で見ている日。今日の赤丸とは別の印にします——今日は「どこか」で、
-   こちらは「いまどこを見ているか」。二つが同じ塗りだと、今日の位置を
-   探すたびに読み違えます。だから今日は塗りつぶし、こちらは輪郭。
-   スクロールで動くので、色の変わり方はゆっくりにしません（指の下で
-   遅れて追ってくると、ずれて見えます）。 */
-/* 輪は、枠ごとに描くのではなく **一つだけ** 置いて、選んだ日へ滑らせます。
-   枠ごとに出したり消したりすると、離れた日を押したときに「消えて、
-   別のところに現れる」——同じ輪が動いたようには見えません。 */
+/* 位置（moveRing）は .cal-n の左上に合わせるので、大きさは .cal-n と同じに。 */
 .cal-ring {
   position: absolute;
   left: 0; top: 0;
-  /* 日の枠（position:relative のボタン）はこれより後ろに並ぶので、
-     重ね順を上げないと**今日の赤丸の下**に隠れます。輪の中は
-     すき通っているので、上に置いても数字は読めます。 */
-  z-index: 1;
-  /* .cal-n と同じ27pxに。数字の字を大きくしたとき、ここの24pxだけ
-     残っていたので、輪が数字の丸より小さく、字に食い込んで見えました。
-     位置合わせ（moveRing）は .cal-n の左上を基準にしているので、同じ
-     大きさにしておけば揺れずに重なります。 */
-  width: 30px; height: 30px;
-  border-radius: var(--r-full);
-  box-shadow: inset 0 0 0 2px var(--c-primary);
+  width: 36px; height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--c-primary-fill);
   pointer-events: none;
   opacity: 0;
-  transition: transform var(--m-reorder) var(--ease-out), opacity var(--m-state) var(--ease);
+  transition: transform var(--m-reorder) var(--ease-out), opacity var(--m-state) var(--ease), background-color var(--m-reorder) var(--ease-out);
 }
 .cal-ring.is-on { opacity: 1; }
 /* 置き直した直後（月をめくった、画面を組み直した）は滑らせません。
    前にいた場所と関係のないところから飛んでくるので。 */
 .cal-ring.is-jump { transition: opacity var(--m-state) var(--ease); }
-/* 今日を見ているあいだ、輪は朱の丸の外に一回り（丸と同じ色の輪は重ねても見えないので）。 */
-.cal-day.is-here:not(.is-today) .cal-n { color: var(--c-primary-ink); }
 
 /* 日ごとの印（やること・買うものは名前の札、daily は log の点、ダイエットは飲酒の帯）。
    高さは中身が無くても取ります。取らないと、やることが増えた日だけマスが背伸びして、数字の並びが上下に揺れます。 */
@@ -3242,99 +3190,38 @@ a.btn { text-decoration: none; }
 .arc-body { display: flex; flex-direction: column; padding-bottom: var(--sp-4); }
 
 /* ---------------- ＋ の上に出る、行き先の選択 ----------------
-
-   ＋ が二つ以上のことを始められる画面（daily・ダイエット）で使います。
-   親指のすぐ上に立ち上がるので、シートを一枚めくるより一手ぶん近い。
-   下から順に現れます——押した指のいちばん近くが最初に来るように。 */
+   ＋ の角の面が、そのまま上へ伸びて行き先の列になる（同じ色・同じ右の端）。押した指のすぐ上に出るので、紙を一枚めくるより近い。 */
 .dock.is-menu { pointer-events: auto; }
 .fab-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-bottom: var(--sp-3);
+  position: absolute; right: 0; bottom: 100%;
+  width: 216px;
+  background: var(--c-primary-fill);
+  color: var(--c-text-on);
   pointer-events: auto;
+  /* しまうときは迷いなく、出るときだけ .is-on で長く。＋ の幅から始めて、左と上へ開く。 */
+  clip-path: inset(100% 0 0 calc(100% - var(--fab-size)));
+  transition: clip-path var(--m-reorder) var(--ease-out);
 }
+.fab-menu.is-on { clip-path: inset(0); transition: clip-path var(--m-sheet-open) var(--ease-out); }
 .fab-menu-b {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  padding: 9px 12px 9px 16px;
-  border-radius: var(--r-full);
-  position: relative;
-  /* 地は、＋（.add-fab）と下の帯（base.css の .tabbar::before）と
-     まったく同じ材です。この三つは同じ高さに浮いているので、材が違うと
-     同じ高さに見えません。＋ を押して立ち上がるものが不透明な板だと、
-     ガラスの上に紙を置いたように見えていました。 */
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  box-shadow: var(--shadow-3);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
-  color: var(--c-text);
-  /* **立ち上がる前は、＋ の中に畳まれています。**
-
-     ここは `translateY(18px) scale(.9)` でした——「＋ の中に畳まれている」
-     と書いてありましたが、実際には**ただ少し下から出てくる**だけで、
-     ＋ とは何の関わりも見えていませんでした。二つは同じ材のガラスなのに、
-     別々に湧いて出ていた、ということです。
-
-     いまは ＋ の**まん中へ寄せて、丸くすぼめます**。札はもともと丸み
-     いっぱいの形（`--r-full`）なので、縮めるとそのまま ＋ と同じ丸に
-     なります——**だから形を変える必要がありません**。寄せる向きは
-     `--morph-x` / `--morph-y`（`js/app.js` の `fabMenu` が、開く直前に
-     ＋ と札の**実際の位置を測って**書きます。札の数も並びも呼ぶ側しだい
-     なので、CSS では決め打ちできません）。 */
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  width: 100%; min-height: 56px;
+  padding: 0 25px 0 22px;
+  font-size: var(--fs-lg); font-weight: var(--fw-bold);
+  color: inherit;
+  text-align: left;
   opacity: 0;
-  transform: translate(var(--morph-x, 0px), var(--morph-y, 18px)) scale(.28);
-  /* しまうときは、迷いなく。出るときだけ、下の .is-on で長くとります。 */
-  transition: opacity var(--m-state) var(--ease), transform var(--m-reorder) var(--ease-out);
+  transition: opacity var(--m-state) var(--ease);
 }
+.fab-menu-b + .fab-menu-b { box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 24%, transparent); }
+/* 下のもの（指の近く）から順に。 */
+.fab-menu.is-on .fab-menu-b { opacity: 1; transition: opacity var(--m-sheet-open) var(--ease); transition-delay: calc((3 - var(--i)) * var(--m-stagger)); }
+.fab-menu-b:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+.fab-menu-ico { display: grid; place-items: center; }
+.fab-menu-ico svg { width: 24px; height: 24px; }  /* 入れもの：＋の行き先 */
 
-/* 縁の光は base.css の一枚が受け持ちます（帯・＋ と同じ一枚）。丸みは
-   `border-radius: inherit` で器から継ぐので、ここでは何も言いません。 */
-/* 縁の光は最後の子として描かれるので、字と丸を一段上げます。 */
-.fab-menu-label, .fab-menu-ico { position: relative; z-index: 1; }
-
-/* 出てくるところ。**下のものから順に、ゆっくり**。
-
-   ＋ を押してから最後の一つが着くまでを 0.6 秒ほどとります。速いほうが
-   きびきびして見えますが、これは「行き先を選ぶ」ための menu なので、
-   立ち上がりきる前に読み始められるくらいの速さのほうが、選びやすい。 */
-.fab-menu.is-on .fab-menu-b {
-  opacity: 1;
-  transform: none;
-  transition: opacity var(--m-sheet-open) var(--ease), transform var(--m-sheet-grow) var(--ease-out);
-  /* --i は上から数えた番号なので、逆から遅らせます（指のいちばん近くが先）。
-     間は `--m-stagger`（62ms を直に書いていた。速さは名前で持つ）。 */
-  transition-delay: calc((2 - var(--i)) * var(--m-stagger));
-}
-/* 押したときの変形。**`.fab-menu.is-on .fab-menu-b`（0,3,0）に負けて
-   いた**ので、開いているあいだ——つまり押せるあいだ——一度も効いて
-   いませんでした。同じ詳細度まで上げます。 */
-.fab-menu.is-on .fab-menu-b:active { scale: var(--press-wide); }
-.fab-menu-ico {
-  display: grid; place-items: center;
-  width: 30px; height: 30px; flex: none;
-  border-radius: var(--r-full);
-  background: var(--c-primary-soft);
-  color: var(--c-primary-ink);
-}
-/* 丸（30px）の中身。入れものが大きさを決めるので、二段階の外です。 */
-.fab-menu-ico svg { width: 17px; height: 17px; stroke-width: 2; }  /* 入れもの：30の丸 */
-
-/* 開いているあいだの ＋ は、閉じるための × に見えるよう傾けます。
-   傾くだけでなく、**一度ふくらみます**——札は ＋ から分かれて出るので、
-   出す側にも「押し出した」動きが要ります。傾きと膨らみを一つの
-   `@keyframes` にまとめるのは、二つが同じ一回の出来事だからです
-   （transition で別々に書くと、傾きだけが残って膨らみが消えます）。 */
-.add-fab { transition: transform var(--m-press) var(--ease), background var(--m-state) var(--ease); }
-.add-fab.is-open { transform: rotate(45deg); animation: fab-part var(--m-sheet-grow) var(--spring); }
-@keyframes fab-part {
-  0%   { transform: rotate(0deg)  scale(1); }
-  36%  { transform: rotate(26deg) scale(1.11); }
-  100% { transform: rotate(45deg) scale(1); }
-}
+/* 開いているあいだの ＋ は、閉じるための ×。傾けるのは絵だけ（角の面は動かない）。 */
+.add-fab.is-open svg { rotate: 45deg; }
 .add-fab.is-open:active { transform: rotate(45deg) scale(1.06); }
 
 /* ---------------- 済ませたときの動き（やること） ----------------
@@ -4145,7 +4032,8 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
 #screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
-.wk-faces { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-4); }
+/* 面の切り替えは、見出しそのもの（今日・週・月｜買うもの・価格）。選んでいる一つが墨、ほかは灰。箱も丸薬も置かない。 */
+.wk-faces { display: flex; align-items: baseline; padding: var(--sp-1) 20px; }
 /* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
 .wk-faces { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }
@@ -4158,18 +4046,17 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 @supports (animation-timeline: scroll()) {
   .wk-faces::after { animation: edge-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 var(--sp-6); }
 }
-.wk-work { flex: none; }
-/* 今日｜週｜月 の幅は画面の幅だけで決める（daily・買うもの・価格の三つの頭で 買うもの｜価格 が同じ所に来るよう、
-   右の札の有る無しで変えない）。広ければ 186px、電話では右に 買うもの｜価格 が入るだけ縮む。 */
-.wk-faces { flex-wrap: wrap; row-gap: var(--sp-1); justify-content: flex-start; }
-.wk-faces .seg { flex: none; width: clamp(120px, calc(100vw - 290px), 186px); }
-/* 買うもの｜価格（daily の続きの面。docs/shopping.md）。今日｜週｜月 のすぐ右、三つの頭で同じ所。札は字の幅。 */
-.wk-faces .seg.shop-seg { width: auto; grid-auto-columns: auto; }
-/* 仕事だけは右へ。入りきらなければ次の段の右へ（375px の電話）。 */
+/* 仕事だけ（絞り）は見出しと別物なので絵で。入っているあいだは、見ている日と同じその日の色の四角。 */
+.wk-work { display: grid; place-items: center; align-self: center; flex: none; width: 40px; height: 36px; margin-right: -8px; border-radius: var(--r-sm); color: var(--c-text-3); }
+.wk-work svg { width: 22px; height: 22px; }  /* 入れもの：仕事だけ */
+.wk-work[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
+/* 三つの頭（daily・買うもの・価格）で同じ字・同じ所。 */
+.wk-faces { flex-wrap: wrap; justify-content: flex-start; column-gap: clamp(20px, 7vw, 34px); }
+.wk-faces .seg { display: flex; flex: none; gap: clamp(12px, 4vw, 18px); padding: 0; background: none; border-radius: 0; }
+.wk-faces .seg-btn { min-height: 40px; padding: 0; background: none; box-shadow: none; font-size: calc(clamp(18px, 5.1vw, 21px) * var(--fs-k)); color: var(--c-text-3); white-space: nowrap; }
+.wk-faces .seg-btn[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); }
+.wk-faces .seg-btn.is-seg-slide::before { content: none; }
 .wk-faces .wk-work { margin-left: auto; }
-.wk-faces .seg-btn { min-height: 36px; padding: 0 var(--sp-2); white-space: nowrap; }   /* 札の背丈（look.md。34 だった。design-review の Y2） */
-/* 選んでいる面は `.seg` の白い持ち上げのまま（見方の切り替えは一つの形。2026年10月21日、総点検 Y2 の B。
-   前は基調色の塗り）。 */
 .wk .chip-dot { width: 9px; height: 9px; }
 /* 大きな見出しは 今週・来週・これから（月の面は「◯月の予定」）だけ。期限・やること・待つ・いつかはその中の小見出し（.is-sub）。
    前は全部が同じ大きさで、選んだやることの「今週」と時の「来週」が並んで見えた（2026年10月25日、利用者「週が本当に見づらい」）。 */
@@ -4301,16 +4188,16 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    左に寄せ、はみ出しは端を薄く消す（「…」は一字ぶん惜しく、切るだけだと字が欠ける）。 */
 .cal-day { min-width: 0; }   /* 名前の長さで列（1fr）が広がらないように */
 .cal-dots:has(> .cal-name) { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 0 2px; }
-/* 名前は種類の色の札（予定＝藍・やること＝若竹・締切＝山吹・過ぎた＝灰）。薄い塗りに同じ色の濃い字（docs/redesign.md 5節）。 */
+/* やることは字だけ、予定（is-ev）はその日の色の札。種類を色でなく、刷り方で言う。過ぎた日は灰。 */
 .cal-name {
-  display: block; flex: none; min-width: 0; max-width: 100%; padding: 0 1px 0 4px; text-align: left; border-radius: 4px;
-  font-style: normal; font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 15px;   /* 11px（前は 10px。点検8、利用者が選んだ） */
-  color: color-mix(in srgb, var(--cat) 78%, var(--c-text)); background: color-mix(in srgb, var(--cat) 15%, var(--c-bg));
+  display: block; flex: none; min-width: 0; max-width: 100%; padding: 0 1px 0 3px; text-align: left; border-radius: 3px;
+  font-style: normal; font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 15px; color: var(--c-text);
 }
+.cal-name.is-ev { color: var(--c-primary-ink); background: var(--c-primary-soft); font-weight: var(--fw-bold); }
 .cal-name ~ .cal-name ~ .cal-name, .cal-name.is-over { display: none; }
 .cal-name b { display: block; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: inherit;
-  mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* 端は一字ぶん薄れる（月の面も。P2-9） */
-.cal-name.is-past { color: var(--c-text-3); background: var(--c-surface-2); }
+  mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* 端は一字ぶん薄れる */
+.cal-name.is-past { color: var(--c-text-3); background: none; font-weight: var(--fw-regular); }
 /* 月の面は背の高い暦（画面の65%・js の fitTall）。名前は入るだけ縦に、種類の色の札で。 */
 .cal.is-tall .cal-grid { grid-auto-rows: var(--cal-row); }
 .cal.is-tall .cal-dots { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; flex: 1; min-height: 0; padding: 0 2px; }
@@ -4323,10 +4210,8 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 @media (max-width: 639.98px) { .cal:not(.is-tall) .cal-name.is-o2 { display: none; } .cal:not(.is-tall) .cal-more { display: block; } .cal-more::before { content: attr(data-a); } }
 @media (min-width: 640px) { .cal:not(.is-tall) .cal-name ~ .cal-name ~ .cal-name.is-o3 { display: none; } .cal:not(.is-tall) .cal-more:not([data-b=""]) { display: block; line-height: 20px; font-size: var(--fs-sm); } .cal-more::before { content: attr(data-b); } }
 .cal.is-tall .cal-rest { display: block; flex: none; padding-left: 4px; text-align: left; font-style: normal; font-size: var(--fs-xs); line-height: 13px; color: var(--c-text-2); }
-/* 日と日のあいだの、薄い薄い罫線（右と下。右端の列は右を引かない）。 */
-.cal-day { box-shadow: inset 0 -1px 0 var(--cal-line), inset -1px 0 0 var(--cal-line); border-radius: 0; }
-.cal-day[data-wd="6"] { box-shadow: inset 0 -1px 0 var(--cal-line); }
-.cal-grid, .cal-wk-page { --cal-line: var(--c-border); }
+/* 罫は横だけ（月の面の週と週のあいだ）。縦に仕切らない——列は曜日と数字がそろえば読める。 */
+.cal:not(.is-week) .cal-grid > :is(.cal-day, .cal-pad) { box-shadow: inset 0 -1px 0 var(--c-border); }
 .wk-rep { display: grid; flex: none; color: var(--c-text-3); }
 .wk-rep svg { width: var(--ico-sm); height: var(--ico-sm); }
 /* 過ぎた日は予定だけ薄く（やることは過ぎない）。 */

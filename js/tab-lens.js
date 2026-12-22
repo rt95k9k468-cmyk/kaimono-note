@@ -1,25 +1,8 @@
 /* =========================================================
-   くらしノート — 帯の印は、席から席へ滑る一枚（`.tab-lens`）
+   くらしノート — 帯の印は、席から席へ滑る一本（`.tab-lens`）
 
-   下の帯の「いま居る席」の印は**一枚だけ**あって、席から席へ滑る（席ごとの小さな丸だと、
-   前の席の丸が消えて次の席の丸が出るだけで、動いたものが何も無い）。
-   大きさは席ぜんぶ（絵と名前の両方が入る丸薬）——絵の後ろにだけあると、「いまここ」
-   が絵の持ちもので、席の持ちものに見えない。
-
-   持っている仕事は三つだけです：
-
-     ① 行き先の席の箱を測る
-     ② そこへ滑らせる（長さと曲線は `KN.motion.glide` から）
-     ③ 押しているあいだ、いま居る席のぶんだけ膨らむ
-
-   見た目（地の色・丸み・膨らむ倍率）は CSS が持ちます。ここが書くのは
-   位置と大きさ、それと滑る長さだけ。
-
-   ■ 歪ませるレンズは採らない
-
-     参考画面（Structured）の印は**ガラスのレンズ**で、滑っているあいだ帯自身の字を曲げる。
-     作って試したうえで**採らない**。もう一度やるときの落とし穴は CLAUDE.md
-     の「席の印を歪ませるレンズは、試して外した」に。
+   いまの席の印は一枚だけあって、席から席へ滑る。①行き先の席の箱を測る ②そこへ滑らせる（長さと曲線は
+   `KN.motion.glide`）。見た目（上の端の太い一本。左の列では左の端）は CSS が持つ。
    ========================================================= */
 (function () {
   "use strict";
@@ -27,16 +10,9 @@
   const KN = window.KN;
   const M = KN.motion;
 
-  /* 丸薬の丈。参考画面の比（53px／カプセル 70px ＝ 0.757）を、この帯の丈（`--tab-cap` 64px）
-     に写して 48px。 */
-  const REST_H = 52;
-  /* 席の幅から左右に逃がすぶん。 */
-  const INSET_X = 5;
-
   let bar = null;
   let lens = null;
   let at = null;            // いま乗っている席の DOM
-  let held = false;
   let timer = 0;
   let ro = null;            // 帯の幅を見張る（＋の出入りで伸び縮みする）
 
@@ -56,12 +32,7 @@
      汚れているので、読むたびに画面ぜんぶの様式と配置を強いる。
      忘れるのは帯か席の大きさが変わったとき（下の ro）と mount。 */
   let seats = null;
-  /* 幅の広い画面の左の列（docs/desk.md）は、席が丸薬より背の低い横長の行——印は行の箱そのものに敷く。 */
-  const measure = (tab) => {
-    const h = tab.offsetHeight;
-    const ix = h < REST_H ? 0 : INSET_X;
-    return { x: tab.offsetLeft + ix, w: tab.offsetWidth - ix * 2, cy: tab.offsetTop + h / 2, h: Math.min(REST_H, h) };
-  };
+  const measure = (tab) => { const h = tab.offsetHeight; return { x: tab.offsetLeft, w: tab.offsetWidth, cy: tab.offsetTop + h / 2, h }; };
   function seatBox(tab) {
     if (seats && seats.has(tab)) return seats.get(tab);
     seats = new Map();
@@ -130,15 +101,6 @@
     place(seatBox(at));
   }
 
-  /** 押している席がレンズの下なら、レンズも一緒にふくらむ。 */
-  function hold(tab) {
-    if (!lens) return;
-    const on = !!tab && tab === at;
-    if (on === held) return;
-    held = on;
-    lens.classList.toggle("is-held", on);
-  }
-
   /** 帯に一枚だけ置く。`buildTabs` のたびに呼ばれます。 */
   function mount(el) {
     bar = el;
@@ -150,7 +112,6 @@
        丸薬・押した光・そして席の絵と字（z-index 1）。**席の絵と字より前に出してはいけません。** */
     bar.append(lens);
     at = null;
-    held = false;
     seats = null;
     if (timer) { clearTimeout(timer); timer = 0; }
     /* 帯の幅が変わったら置きなおします。回転・キーボードは window の
@@ -170,10 +131,9 @@
     if (!lens) return;
     if (timer) { clearTimeout(timer); timer = 0; }
     at = null;
-    held = false;
     lens.classList.remove("is-held");
     lens.hidden = true;
   }
 
-  KN.tabLens = { mount, to, sync, hold, clear, REST_H };
+  KN.tabLens = { mount, to, sync, clear };
 })();

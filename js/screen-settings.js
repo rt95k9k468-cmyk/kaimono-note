@@ -843,8 +843,7 @@
       下の一行は電話の幅で一行に収まる長さ（16字まで）。 */
   function rootRows() {
     const s = store.get();
-    const look = KN.app.lookOf(s.settings);
-    const a = look.look === "modern" ? null : store.ACCENTS.find((x) => x.id === look.accent);
+    const a = store.ACCENTS.find((x) => x.id === s.settings.ink);
     const entry = (o) => { const r = navRow({ lead: "icon", entry: true, ...o }); if (o.page) r.dataset.page = o.page; return r; };
     const dbx = KN.dropbox ? dropboxNow() : null;
     return [
@@ -856,7 +855,7 @@
       head("見た目と操作"),
       card(
         entry({
-          ico: "palette", title: "表示・操作", sub: "明るさ・装い・文字",
+          ico: "palette", title: "表示・操作", sub: "明るさ・色・文字",
           /* 参考画面と同じで、いまの色をひと粒で。 */
           value: a ? node(html`<span class="set-dot" style="background:${a.swatch}"></span>`) : null,
           page: "look", onTap: () => go("look"),
