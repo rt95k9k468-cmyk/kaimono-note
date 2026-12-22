@@ -22,7 +22,7 @@
   ].map((x) => (Array.isArray(x) ? { id: x[0], label: x[1], ico: x[2], empty: x[3], up: x[4] } : x));
   /* その他：[見出し, 面の並び, 台の色]。 */
   const MORE = [["行事とお金", "greet know expense rates chart", "cele"], ["道具", "ai tour out", "gift"]];
-  const TABS = [["home", "calendar"], ["log", "notebook"], ["people", "users-three"], ["lists", "list"]];
+  const TABS = ["home", "log", "people", "lists"];
   /* 前の版の面の名（札の途中で開いたままの端末・ほかの js から）。 */
   const WAS = { cal: "home", anniv: "home", review: "home", ops: "home", trip: "home", staple: "home", gifts: "log", events: "log", check: "ideas" };
   const faceOf = (id) => FACES.find((f) => f.id === (WAS[id] || id)) || FACES[0];
@@ -53,7 +53,7 @@
           </div>
         </div>
         <nav class="sc-nav js-nav" aria-label="social の頁">
-          <div class="sc-tabs">${TABS.map(([id, ico]) => html`<button type="button" class="sc-tab" data-id="${id}">${icon(ico)}<span>${faceOf(id).label}</span></button>`)}</div>
+          <div class="sc-tabs">${TABS.map((id) => html`<button type="button" class="sc-tab" data-id="${id}"><span>${faceOf(id).label}</span></button>`)}</div>
           <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
         </nav>
         <div class="js-body"></div>

@@ -98,15 +98,15 @@
 
   /* ---- 部品（REDESIGN 5節）：日付の塊・状態の丸薬・行。CSS は .sc-dblock・.sc-pill・.sc-row ---- */
 
-  /** 日付の塊：（月が今と違えば月）・日・曜・「今日／明日／あと◯日」（14日以内）。 */
+  /** 日付の塊：月/日・曜・「今日／明日／あと◯日」（14日以内）。左の列に立つ。 */
   function dblock(date, today) {
-    const t = new Date(date + "T00:00:00Z"), n = Math.round((t - new Date(today + "T00:00:00Z")) / 864e5);
+    const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay(), n = Math.round((t - new Date(today + "T00:00:00Z")) / 864e5);
     const left = n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && n <= 14 ? `あと${n}日` : "";
-    return node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 7) !== today.slice(0, 7) ? html`<small>${`${t.getUTCMonth() + 1}月`}</small>` : ""}<b>${String(t.getUTCDate())}</b><span>${"日月火水木金土"[t.getUTCDay()]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
+    return node(html`<span class="sc-dblock" data-date="${date}"><b>${`${t.getUTCMonth() + 1}/${t.getUTCDate()}`}</b><span data-w="${String(w)}">${"日月火水木金土"[w]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
   }
 
-  /** 月の塊（日の分からない予定・将来）：（年が今と違えば年）・月の数字・「月」。 */
-  const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 4) !== today.slice(0, 4) ? html`<small>${`${+date.slice(0, 4)}年`}</small>` : ""}<b>${String(+date.slice(5, 7))}</b><span>月</span></span>`);
+  /** 月の塊（日の分からない予定・将来）：月の数字・（年が今と違えば年）。 */
+  const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}"><b>${String(+date.slice(5, 7))}<small>月</small></b>${date.slice(0, 4) !== today.slice(0, 4) ? html`<span>${`${+date.slice(0, 4)}年`}</span>` : ""}</span>`);
 
   /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。 */
   function days(list, today) {
