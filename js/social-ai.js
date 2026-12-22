@@ -785,7 +785,7 @@
         /* daily のやること。長さは新しい用事と同じ。 */
         const rec = KN.store.addTodo({ ...f, minutes: KN.plan ? KN.plan.NEW_MINUTES : 60 });
         if (!rec) { toInbox(it.line, ""); continue; }
-        adds.push({ shelf: "daily:todos", id: rec.id });
+        adds.push({ shelf: "daily:todos", id: rec.id, was: wasOf(rec) });
         counts.add++;
       }
     }
@@ -806,6 +806,14 @@
     });
   }
 
+  /** daily に足した一件を、あとから本人が動かしたか（買った・済ませた・題や日時を直した）。 */
+  const wasOf = (x) => [x.title, x.due, x.time].join("|");
+  function moved(a) {
+    if (a.shelf === "daily:items") return KN.store.get().items.some((i) => i.id === a.id && i.checked);
+    const x = KN.store.getTodo(a.id);
+    return !!x && (x.done || (!!a.was && a.was !== wasOf(x)));
+  }
+
   /** 反映を取り消す（足したものに消した印、直したものを前の値へ、消したものを戻す）。daily に足したものは外す。
       履歴からは何日あとでも押せるので、**あとから手で直したものは消さない**：足した一件が at（反映の時刻）より後に
       直されていれば残し、直した欄は unmix で反映のぶんだけ抜く（to の無い古い履歴は、後に直されていれば触らない）。
@@ -815,7 +823,8 @@
     const touched = (x) => { const r = at && L.get(x.shelf, x.id); return !!(r && !r.deletedAt && r.updatedAt > at); };
     let kept = 0;
     for (const a of diff.adds || []) {
-      if (a.shelf === "daily:todos") KN.store.removeTodo(a.id);
+      if (/^daily:/.test(a.shelf) && moved(a)) kept++;
+      else if (a.shelf === "daily:todos") KN.store.removeTodo(a.id);
       else if (a.shelf === "daily:items") dropItem(a);
       else if (touched(a)) kept++;
       else L.remove(a.shelf, a.id);

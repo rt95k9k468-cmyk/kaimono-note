@@ -2887,8 +2887,16 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const back = ["events", "trips", "agenda", "spots", "words", "gifts"].map((s) => L.list(s).length).join() + "|" + (L.get("people", ids.mom).wishes || []).length
       + "|" + D2.products.some((x) => x.name === "試験の牛乳") + D2.items.length + "|" + D2.todos.some((x) => x.title === "試験の電球を替える");
     const st = A.standing({ people: L.list("people"), households: L.list("households") }, { level: 2 });
-    return { ids, got, back, st };
+    /* もう一度反映し、用事を済ませ、牛乳を買ってから戻す → 本人が動かしたものは残る。題を直した用事も */
+    const undoAfter = (act) => { const r = A.apply(A.parse(resp, ctx), ctx, L, "x"); act(); const kept = A.undo(r.diff, L), D3 = KN.store.get();
+      return `${kept}|${D3.todos.map((x) => x.title).filter((x) => /^試験の電球/.test(x)).join()}|${D3.items.filter((i) => (D3.products.find((y) => y.id === i.productId) || {}).name === "試験の牛乳").length}`; };
+    const todo = () => KN.store.get().todos.find((x) => x.title === "試験の電球を替える");
+    const mine = undoAfter(() => { KN.store.toggleTodo(todo().id); KN.store.update((s) => { const m = s.products.find((x) => x.name === "試験の牛乳"); s.items.filter((i) => i.productId === m.id).forEach((i) => { i.checked = true; i.checkedAt = KN.util.today(); }); }); });
+    KN.store.removeTodo(todo().id); KN.store.update((s) => { s.items = []; });
+    const named = undoAfter(() => KN.store.updateTodo(todo().id, { title: "試験の電球を二つ替える" }));
+    return { ids, got, back, st, mine, named };
   }, MORE);
+  t.check("AI の「元に戻す」：あとで済ませた用事・買った物・題を直した用事は残す", m5.mine === "2|試験の電球を替える|1" && m5.named === "1|試験の電球を二つ替える|0", `${m5.mine} / ${m5.named}`);
   const a5g = m5.got;
   t.check("足した行き先9つを読み、反映でそれぞれの棚へ（ほしい物＝人の wishes・出来事・帰省・相談・行きたい所・ことばと もらった物＝子は一人なら省ける）",
     a5g.n === 9 && a5g.bad === 0 && a5g.wish === "試験の膝掛け" && a5g.ev.kind === "hospital" && String(a5g.ev.personIds) === m5.ids.mom && a5g.ev.date === "2099-02-01"
