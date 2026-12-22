@@ -117,12 +117,13 @@ const { open, checker, toShop } = require("./lib");
   c.check("滑り終えたら何も残さない（月）", !left.length, left.join(" / "));
   const mo = await page.evaluate(() => {
     const scr = document.querySelector("#screen-todo");
-    const bar = scr.querySelector(".wk-faces").getBoundingClientRect().bottom;
+    /* 帯の下には、日の行の罫を読む時刻の目盛り（.wk-ax）が貼りついている。その下から。 */
+    const bar = scr.querySelector(".wk-ax").getBoundingClientRect().bottom;
     const today = scr.querySelector('.mo-day[data-day="2026-10-21"]').getBoundingClientRect().top;
     return { gap: Math.round(today - bar), here: (document.querySelector("#head .cal-day.is-here") || {}).dataset?.day || null,
       tall: document.querySelector("#head .cal").classList.contains("is-tall"), open: KN.store.calPrefs("todo").open };
   });
-  c.check("月の面は今日の行が帯のすぐ下・輪は今日", Math.abs(mo.gap) <= 2 && mo.here === "2026-10-21", JSON.stringify(mo));
+  c.check("月の面は今日の行が目盛りのすぐ下・輪は今日", Math.abs(mo.gap) <= 2 && mo.here === "2026-10-21", JSON.stringify(mo));
   c.check("月の面は背の高い月・全タブの札は書かない", mo.tall && !mo.open, JSON.stringify(mo));
 
   // 月の面から買うものへ：買うものの暦は週。盆は先に行き着く背を取り、下の画面が見かけ（translate）で滑る（docs/redesign.md 7節の 1）

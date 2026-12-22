@@ -248,7 +248,7 @@ button, [role="tab"] {
 .sheet .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--fs-k))), 1fr)); gap: 0 var(--sp-3); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
 .sheet .sc-two > .field:not([hidden]) { margin-right: 0; padding-right: 0; background-size: 100% var(--lw, 0px); }
 /* 紙の中の畳み：これも一行。 */
-:is(.sheet, .sc-ai-part) .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
+:is(.sheet, .sc-ai-part) .set-more, .sheet .stack > .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
 :is(.sheet, .sc-ai-part) .set-more > summary { min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-regular); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
 :is(.sheet, .sc-ai-part) .set-more > summary::after { margin: 0 5px 0 auto; color: var(--c-text-3); }
 :is(.sheet, .sc-ai-part) .set-more > .field:not([hidden]) { margin-right: 0; }
@@ -1368,30 +1368,21 @@ button.hero-node:active { scale: var(--press-dot); }
   }
 }
 
-/* ---------------- list rows (generic) ---------------- */
-
+/* ---------------- list rows (generic) ----------------
+   言葉も罫も --col から。左の列に置けるのは時刻（.row-t）か日の塊（.sc-dblock）だけ。 */
 .rows { margin-right: calc(-1 * var(--sp-5)); }
-
 .row {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  width: 100%;
-  padding: var(--sp-3) var(--sp-5) var(--sp-3) 0;
+  display: flex; align-items: center; gap: var(--sp-3);
+  width: 100%; min-height: var(--row-h);
+  padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col);
   text-align: left;
-  border-bottom: 1px solid var(--c-border);
-  transition: background var(--m-state) var(--ease);
-  min-height: var(--row-h);
+  background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat;
+  transition: background-color var(--m-state) var(--ease);
 }
-
-.row:last-child { border-bottom: none; }
-@media (hover: hover) {
-  .row:hover { background: var(--c-surface-2); }
-}
-/* Title over subtitle. As a plain inline span the two ran together on one
-   line, and the title's ellipsis never had a box to overflow. */
-.row-t { flex: none; width: var(--col); margin-right: calc(-1 * var(--sp-3)); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }
-.row > .sc-dblock { margin-right: calc(-1 * var(--sp-3)); }
+.row:last-child { background-image: none; }
+@media (hover: hover) { .row:hover { background-color: var(--c-surface-2); } }
+.row > :is(.row-t, .sc-dblock) { margin: 0 calc(-1 * var(--sp-3)) 0 calc(-1 * var(--col)); }
+.row-t { flex: none; width: var(--col); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-title .mono-num { font-family: var(--font-num); font-size: 1.1em; }

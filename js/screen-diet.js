@@ -4066,14 +4066,14 @@
             </ol>
           </details>` : ""}
 
-        <div class="section-title">① 手で試す</div>
-        <p class="diet-note">打つと、読めたものがその場に出ます。</p>
+        <div class="section-title">手で試す</div>
         <textarea class="textarea js-t" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off">${sampleMin()}</textarea>
         <div class="js-preview"></div>
         <button class="btn btn-primary btn-block js-take">これを取り込む</button>
 
-        <div class="section-title">② ショートカットに書かせる</div>
+        <details class="set-more">
+        <summary>ショートカットの作り方</summary>
         <p class="diet-note">まず「歩数」だけで作り、動いたら足していきます。</p>
         <ol class="diet-steps">
           <li>「ショートカット」アプリ →「＋」で新規作成</li>
@@ -4092,16 +4092,18 @@
           オートメーション（毎朝7時など）に登録すると楽です。
           <b>ロック中はヘルスケアを読めない</b>ので、ふだん端末を触っている時間に。
         </p>
-
-        <div class="section-title">③ 中継所でコピーも省く</div>
+        </details>
+        <details class="set-more">
+        <summary>中継所でコピーも省く</summary>
         <p class="diet-note">
           最後を<b>「URLの内容を取得」（POST）</b>に変えると、開いたときに自動で入ります。
           ${KN.healthRelay.configured()
             ? html`いまの中継所：<b>${KN.healthRelay.host()}</b>`
             : html`建て方は<b>設定 → 連携 → 中継所</b>。`}
         </p>
-
-        <div class="section-title">書ける言葉</div>
+        </details>
+        <details class="set-more">
+        <summary>書ける言葉</summary>
         <div class="diet-keys">
           ${KN.util.raw(keyHelp().map(([k, name, ex]) => `
             <div class="diet-key">
@@ -4111,9 +4113,10 @@
             </div>`).join(""))}
         </div>
         <p class="diet-note">同じ種類が何行もあれば合計します。JSON も読めます。</p>
+        </details>
         <details class="set-more">
           <summary>歩行距離が二重になるとき</summary>
-          <p>Apple Watch と iPhone の両方を足すと倍近くになります。<code>source=</code> で分けて送れば、Apple Watch のほうを採ります。</p>
+          <p class="diet-note">Apple Watch と iPhone の両方を足すと倍近くになります。<code>source=</code> で分けて送れば、Apple Watch のほうを採ります。</p>
           <pre class="diet-code">source=Apple Watch
 distance=7.8km
 source=iPhone
@@ -4130,7 +4133,7 @@ distance=6.0km</pre>
       if (res && res.ok) { h.close(); render(); }
     };
 
-    /* ① 打つそばから「何が読めたか」を出します。ショートカットを直すのは
+    /* 打つそばから「何が読めたか」を出します。ショートカットを直すのは
        だいたいここで、返ってくるのが「取り込めませんでした」の一言だけだと、
        どの行が悪いのか永久に分かりません。 */
     const ta = body.querySelector(".js-t");
@@ -4146,10 +4149,9 @@ distance=6.0km</pre>
         <div class="diet-read">
           ${KN.util.raw(res.rows.map((r) => `
             <div class="diet-read-row">
-              <span class="diet-read-name">${r.label}</span>
+              <span class="diet-read-day">${KN.util.escapeHtml(U.formatDay(r.day))}</span>
+              <span class="diet-read-name">${r.label}${r.extra ? "・" + KN.util.escapeHtml(r.extra) : ""}</span>
               <b class="mono-num">${KN.util.escapeHtml(r.value)}</b>
-              <span class="diet-read-day">${KN.util.escapeHtml(U.formatDay(r.day))}
-                ${r.extra ? "・" + KN.util.escapeHtml(r.extra) : ""}</span>
             </div>`).join(""))}
           ${res.unknown ? `<p class="diet-note">読めなかった行が ${res.unknown} 行あります。</p>` : ""}
         </div>
@@ -4202,7 +4204,7 @@ distance=6.0km</pre>
         if (res.text != null) showGot(res.text);
         if (res.ok) { done(res); return; }
         if (res.text != null) {
-          // 読めたが、中身が取り込めなかった。①の欄に落として、どこが
+          // 読めたが、中身が取り込めなかった。「手で試す」の欄に落として、どこが
           // 悪いのかを読み下しで見せます。
           ta.value = res.text;
           paintPreview();

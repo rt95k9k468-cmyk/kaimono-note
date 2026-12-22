@@ -1504,7 +1504,6 @@
 /* 節の中では、左右の空きは節が持っている——カードが自分でも取ると二重。 */
 #screen-settings .settings-group .set-card { margin-left: 0; margin-right: 0; }
 #screen-settings .rows { margin-right: calc(-1 * var(--gut)); border-top: 1px solid var(--c-text); }
-#screen-settings .row { padding: var(--sp-3) var(--gut) var(--sp-3) 0; min-height: var(--row-h); border-bottom-color: var(--set-line); }
 #screen-settings .section-title { font-size: var(--fs-xl); color: var(--c-text); }
 
 /* 並べ替えられる行（お店・カテゴリ）。**地は持たせること**——持ち上げたときの影だけが宙に浮きます
@@ -1980,13 +1979,12 @@ button.section-note:active { opacity: var(--press-fade); }
 
 /* ---- 取り込みの、読めたもの一覧 ---- */
 
-.diet-read {
-  display: flex; flex-direction: column;
-}
-.diet-read-row { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-sm); }
-.diet-read-name { color: var(--c-text-2); width: 8.5em; flex: none; }
-.diet-read-row b { color: var(--c-text); }
-.diet-read-day { font-size: var(--fs-xs); color: var(--c-text-3); margin-left: auto; text-align: right; }
+.diet-read { margin-right: calc(-1 * var(--gut)); }   /* 左に日、まん中に種類、右に値 */
+.diet-read-row { display: flex; align-items: center; min-height: var(--row-h-compact); padding-right: var(--gut); font-size: var(--fs-md); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+.diet-read-day { flex: none; width: var(--col); font-size: var(--fs-sm); color: var(--c-text-2); }
+.diet-read-name { flex: 1; min-width: 0; }
+.diet-read-row b { font-size: var(--fs-lg); }
+.js-preview + .btn { margin: var(--sp-4) 0 var(--sp-6); }
 
 .diet-keys { display: flex; flex-direction: column; gap: 3px; }
 /* 表なので、行ごとに折り返しても柱はそろっていてほしい。flexだと長い名前が
@@ -2684,7 +2682,10 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-row .item.tl-item.is-checked { opacity: 1; }
 .tl-list > li.tl-row.is-ev > .item.tl-item { background: var(--c-primary-soft); box-shadow: none; border-radius: var(--r-sm) 0 0 var(--r-sm); }
 .tl-list > li.tl-row.is-ev.is-done > .item.tl-item { background: var(--c-surface-2); }
-.tl-list > li.tl-row.is-lane > .item.tl-item { padding-right: 8px; gap: 6px; border-radius: var(--r-sm); }
+/* 重なりの列。右端の丸はほかの行の丸とそろえ、左に立つ罫の長さが、その用事の長さ。 */
+.tl-list > li.tl-row.is-lane { --tl-gap: 2px; --tl-area: calc(100% - var(--tl-gut) + var(--tl-gap) - 14px); }
+.tl-list > li.tl-row.is-lane > .item.tl-item { padding-right: 6px; gap: 6px; }
+.tl-list > li.tl-row.is-lane:not(.is-ev) > .item.tl-item { box-shadow: inset 0 1px 0 var(--c-text-3), inset 1px 0 0 var(--c-text-3); }
 /* 中身。**block のまま**——flex の子になると .item-name の -webkit-line-clamp が高さ0に畳む（.tl-open も同じ）。 */
 .tl-body { flex: 1; min-width: 0; display: block; padding-left: 30px; text-align: left; }
 .tl-ico { position: absolute; left: 10px; top: 10px; display: grid; width: 22px; height: 22px; color: var(--c-text); }
@@ -2742,7 +2743,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-list > li.tl-row.is-lane .tl-ico { display: none; }
 .tl-list > li.tl-row.is-lane .tl-body { padding-left: 0; }
 .tl-list > li.tl-row.is-lane .tl-item .item-name { font-size: var(--fs-md); }
-.tl-list > li.tl-row.is-narrow > .item.tl-item { padding-left: 8px; padding-right: 4px; gap: 4px; }
+.tl-list > li.tl-row.is-narrow > .item.tl-item { padding-left: 7px; gap: 2px; }
 /* 札の左の細い持ち手（押すと詳細・運ぶ）。紙はここから広がる。色は出さない——種類は面が言う。 */
 .tl-rail { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: pointer; }
 .tl-node { position: absolute; inset: 0; }
@@ -2893,16 +2894,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   transition: scale var(--m-press) var(--ease);
 }
 .tl-more:active { scale: var(--press-wide); }
-.tl-more-list { display: flex; flex-direction: column; }
-.tl-more-row {
-  display: flex; align-items: center; gap: var(--sp-3);
-  min-height: var(--row-h); padding: 0 var(--sp-2);
-  text-align: left; background: none; border: 0;
-  transition: background var(--m-state) var(--ease);
-}
-.tl-more-row:active { background: var(--press-sink); }
-.tl-more-row .tl-time { flex: none; width: 44px; }
-.tl-more-row .item-name { color: color-mix(in srgb, var(--cat) 55%, var(--c-text)); font-weight: var(--fw-bold); }
 /* 一日ぶんを、それぞれ独立した層にします。**こうしないと足りません。**
    見出しを前へ出しても（z-index:1）、その上の日の粒や、いまの線（軸の層）
    のほうが大きい数を持っていれば、下の日の見出しを覆ってしまいます。

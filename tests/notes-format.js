@@ -124,7 +124,7 @@ const { open, checker } = require("./lib");
       scrim: bd.classList.contains("sheet-backdrop") && getComputedStyle(bd).backgroundColor !== "rgba(0, 0, 0, 0)"
         && getComputedStyle(bd).backdropFilter === "none" };
   });
-  t.check("上の角が丸い・底は角なし・持ち手がある", look.tl > 0 && look.tr > 0 && look.bl === 0 && look.handle, JSON.stringify(look));
+  t.check("角は四つとも 0（丸は済ませる丸だけ）・持ち手がある", look.tl === 0 && look.tr === 0 && look.bl === 0 && look.handle, JSON.stringify(look));
   t.check("後ろは幕（ぼかさない。P2-6）", look.scrim, JSON.stringify(look));
   const head = await page.$eval(".sheet.is-note .sheet-head", (h) => {
     const b = h.querySelector(".js-close");
@@ -199,7 +199,7 @@ const { open, checker } = require("./lib");
   /* 11 個：取り消す・やり直す・太字（10月7日）・見出し・点・番号・チェック・引用・区切り・上げる・下げる。 */
   /* 12 は段5の画像の絵を足した数（docs/image-design.md）。 */
   t.check("道具の帯はぜんぶ一列（送れば見える）、閉じる口は無い", bar.n === 14 && bar.inside && bar.oneRow && !bar.done, JSON.stringify(bar));
-  t.check("道具の帯は底から少し浮く、角の丸い塗った一本（ぼかさない）", bar.gap === 8 && bar.side === 8 && bar.round && bar.solid && bar.over, JSON.stringify(bar));
+  t.check("道具の帯は底から少し浮く、角の立った塗った一本（ぼかさない）", bar.gap === 8 && bar.side === 8 && !bar.round && bar.solid && bar.over, JSON.stringify(bar));
   /* 右端の＋：縦線で分け、右端に留まる。押すと中に新しいノートが開き、題を付けて閉じるとカーソルの場所へリンクが貼られる。 */
   const plus = await page.$eval(".sheet.is-note", (s) => {
     const tb = s.querySelector(".note-tools").getBoundingClientRect();

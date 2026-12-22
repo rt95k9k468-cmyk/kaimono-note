@@ -389,7 +389,7 @@ const { open, checker } = require("./lib");
   await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox から戻す" }).first().click();
   await page.waitForTimeout(500);
   const sheetRows = await page.locator(".set-layer:last-child .row-title").allTextContents();
-  t.check("紙に控えが並び、最新に（最新）", sheetRows.length === nList && /（最新）/.test(sheetRows[0]), sheetRows.slice(0, 2).join(" / "));
+  t.check("紙に控えが並び、頭の一行に「最新」", sheetRows.length === nList && /最新/.test(sheetRows[0]) && !/最新/.test(sheetRows[1] || ""), sheetRows.slice(0, 2).join(" / "));
   await page.locator(".set-layer:last-child button.row").first().click();
   await page.waitForSelector(".js-ok", { timeout: 4000 });
   const ask = await page.evaluate(() => document.body.innerText);

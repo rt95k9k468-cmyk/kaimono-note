@@ -5,7 +5,7 @@
    - 四つの数：歩数・総消費・睡眠・飲酒。名前はどれも同じ灰の墨（色で種類を言わない）、値は太く、段からはみ出さない、
      下に7日ぶんの棒（その日だけ塗り、前の六日は薄い）
    - 体重は画面でいちばん大きな数と「7日平均・傾き」、食事は合計と入れた枠の濃さの帯。押すとそれぞれの紙
-   - 食事の行は 60px（--row-h-card）で、絵は左の列（52px）。AI推計のひと言と二つのボタンは行の底
+   - 食事の行は、書いた枠が 60px（--row-h-card）、空の枠が 56px（--row-h）で、絵は左の列（52px）。AI推計のひと言と二つのボタンは行の底
    - 「飲みたくなった」・週の一行は画面に無い（お酒の紙の中）。目標の点線と下の札は同じ刷り色
    - 「お酒を足すと」・F と C の数・熱量比は出さない。食事の底はたんぱく質（g と目安の%の棒）。帯の濃さは互いに違い、
      真下の点（凡例）と同じ。絵文字なし
@@ -78,7 +78,7 @@ const { open, checker } = require("./lib");
       keyInk: [...day.querySelectorAll(".hl-hero.is-kcal .hl-key .chip-dot")].map((i) => getComputedStyle(i).backgroundColor),
       prot: (q(".hl-hero.is-kcal .hl-prot") || { textContent: "" }).textContent.replace(/\s+/g, ""),
       protW: q(".hl-prot-bar i") ? q(".hl-prot-bar i").getBoundingClientRect().width : 0,
-      rows: [...day.querySelectorAll(".diet-slot-view")].map((r) => ({ h: Math.round(r.getBoundingClientRect().height),
+      rows: [...day.querySelectorAll(".diet-slot-view")].map((r) => ({ h: Math.round(r.getBoundingClientRect().height), on: !!r.querySelector(".diet-slot-text"),
         tile: Math.round(r.querySelector(".diet-slot-ico").getBoundingClientRect().width) })),
       urgeBg: q(".js-urge") ? rgb(getComputedStyle(q(".js-urge")).backgroundColor) : null,
       goalDash: q(".diet-goal-line") ? getComputedStyle(q(".diet-goal-line")).strokeDasharray : "",
@@ -114,7 +114,8 @@ const { open, checker } = require("./lib");
   t.check("帯の濃さは互いに違い、真下の点と同じ色・同じ数", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
     && JSON.stringify(r.keyInk) === JSON.stringify(r.stackInk), JSON.stringify([r.stackInk, r.keyInk]));
   t.check("底にたんぱく質の量と目安の割合（棒つき）", /^たんぱく質\d+g\d+%$/.test(r.prot) && r.protW > 0, `${r.prot} ${r.protW}`);
-  t.check("食事の行は 60px・絵は左の列（52px）", r.rows.length === 4 && r.rows.every((x) => x.h >= 60 && x.h <= 64 && x.tile === 52), JSON.stringify(r.rows));
+  t.check("食事の行は、書いた枠が 60px・空の枠が 56px・絵は左の列（52px）", r.rows.length === 4 && r.rows.some((x) => x.on)
+    && r.rows.every((x) => (x.on ? x.h >= 60 && x.h <= 64 : x.h === 56) && x.tile === 52), JSON.stringify(r.rows));
   t.check("画面に「飲みたくなった」・週の一行は無い（お酒の紙の中）", r.urgeBg === null && !r.urge && !r.wk, JSON.stringify([r.urge, r.wk]));
   t.check("目標の点線と下の札は同じ刷り色", r.goalDash && r.goalDash !== "none" && r.aiInk === r.ink && r.goalInk === r.ink, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
   t.check("グラフは段の幅いっぱい（左右の余白 20px だけ）", r.chartW >= r.chartInner - 41, `${r.chartW} / ${r.chartInner}`);

@@ -684,8 +684,8 @@
     h.el.querySelector(".js-ok").addEventListener("click", () => { KN.motion.fire("select"); h.close(); });
   }
 
-  /** 年の印：棚の背表紙と同じ色の小さな角と年（藍の札は「予定」の色なので使わない）。 */
-  const yearMark = (y, more) => `<span class="ima-y" data-c="${+y % 6}">${y}${more || ""}</span>`;
+  /** 年の印。その年のその日の、曜日の刷り色。 */
+  const yearMark = (k, more) => `<span class="ima-y" data-ink="${U.inkOf(k)}">${k.slice(0, 4)}${more || ""}</span>`;
   /** いまごろ：同じ候の、ほかの年の頁を年ごとに横へ。同じ月日の頁に朱の栞。下に、その候に した・買った を一行ずつ（あった順・数えない）。 */
   function imaCard(day, go) {
     if (!showYears(day, true) || !KN.dayPage || !KN.season) return null;
@@ -711,11 +711,11 @@
           <b>いまごろ</b>
           ${kou ? html`<i class="arc-then-when">${kou.kou}</i>` : ""}
         </span>
-        ${U.raw(years.map((y) => `<div class="ima-year"${y.pages.length || y.same === day ? "" : ` data-go="${U.escapeHtml(y.same)}"`}>${y.pages.length ? "" : yearMark(y.year)}`
+        ${U.raw(years.map((y) => `<div class="ima-year"${y.pages.length || y.same === day ? "" : ` data-go="${U.escapeHtml(y.same)}"`}>${y.pages.length ? "" : yearMark(y.same)}`
           + (y.pages.length ? `<div class="ima-pages">${y.pages.map((d) => {
             const dt = U.dayDate(d.date), l = bodyOf(d);
             return `<button type="button" class="ima-page${d.date === y.same ? " is-same" : ""}" data-day="${U.escapeHtml(d.date)}">`
-              + `<span class="ima-d">${yearMark(y.year)}${dt.getMonth() + 1}月${dt.getDate()}日<small>${U.escapeHtml(U.weekdayJa(d.date))}</small></span>`
+              + `<span class="ima-d">${yearMark(d.date)}${dt.getMonth() + 1}月${dt.getDate()}日<small>${U.escapeHtml(U.weekdayJa(d.date))}</small></span>`
               + `<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span>`
               + (l.blank ? "" : `<span class="ima-tail" aria-hidden="true">${U.escapeHtml(l.text)}</span>`) + `</button>`;
           }).join("")}</div>` : "")
@@ -757,7 +757,7 @@
           : KN.diaryPosts.parse(d.memo || "").map((p) => ({ at: p.date ? "" : p.at || "", text: firstLine(p.text) })).filter((p) => p.text).slice(0, 4);
       const feed = did(k);
       const tag = (label, src) => { const l = once(feed.filter((f) => f.src === src).map((f) => f.title)); return l.length ? `<p class="ima-line"><b>${label}</b><span>${U.escapeHtml(l.join("・"))}</span></p>` : ""; };
-      return `<button type="button" class="ima-year fc-year" data-day="${U.escapeHtml(k)}">${yearMark(k.slice(0, 4), `<small>${U.escapeHtml(U.weekdayJa(k))}曜日</small>`)}`
+      return `<button type="button" class="ima-year fc-year" data-day="${U.escapeHtml(k)}">${yearMark(k, `<small>${U.escapeHtml(U.weekdayJa(k))}曜日</small>`)}`
         + lines.map((l) => `<span class="fc-line">${l.at ? `<time>${U.escapeHtml(l.at)}</time>` : ""}<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span></span>`).join("")
         + tag("した", "todo") + tag("買った", "item") + "</button>";
     };

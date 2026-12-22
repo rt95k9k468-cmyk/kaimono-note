@@ -6396,11 +6396,11 @@
 
   /** ＋n（列の上限を超えた札）。押すと一覧の紙。 */
   function moreSheet(items) {
-    const box = node(html`<div class="tl-more-list"></div>`);
+    const box = node(html`<div class="rows"></div>`);
     const h = KN.ui.sheet({ title: "同じ時間の用事", content: box, as: "dialog" });
     items.forEach((it) => {
-      const b = node(html`<button type="button" class="tl-more-row" style="--cat:${tlColorOf(it.todo, it.atMin)}">
-        <span class="tl-time">${tlClock(it.at)}</span><span class="item-name">${it.todo.title}</span></button>`);
+      const b = node(html`<button type="button" class="row tl-more-row">
+        <span class="row-t">${tlClock(it.at)}</span><span class="row-main"><span class="row-title item-name">${it.todo.title}</span></span></button>`);
       b.addEventListener("click", () => { h.close(); openSheet(it.todo.id, null); });
       box.append(b);
     });
