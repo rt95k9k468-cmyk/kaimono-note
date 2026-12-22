@@ -81,12 +81,8 @@
       .map((x) => (x.kind === "mark" && /^誕生日（1歳）$/.test(x.label) ? { ...x, label: "初誕生（1歳）" } : x))
       .sort((a, c) => a.date.localeCompare(c.date) || (a.kind === c.kind ? 0 : a.kind === "prep" ? -1 : 1));
   }
-  /* 生まれた月日の y 年の日（2/29 生まれは平年なら 3/1。js/social.js の sameDayIn と同じ）。 */
-  function sameDay(birth, y) {
-    const m = +birth.slice(5, 7), d = +birth.slice(8, 10);
-    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-    return m === 2 && d === 29 && !leap ? keyOf(y, 3, 1) : keyOf(y, m, d);
-  }
+  /* 生まれた月日の y 年の日（2/29 生まれは平年なら 2/28）。 */
+  const sameDay = (birth, y) => V().onYear(birth.slice(5), y);
 
   const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
 

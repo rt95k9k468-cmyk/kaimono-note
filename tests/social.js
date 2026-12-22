@@ -65,8 +65,8 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
       empty: S.social.shelves().every((k) => Array.isArray(l[k]) && !l[k].length) };
   });
   t.check("既定：棚が19（ai・trips・agenda・info・spots・lists を含む）で、どれも空", base.shelves.length === 19 && base.shelves.includes("lists") && base.empty, base.shelves.join(","));
-  t.check("既定：設定は九州・今日に3件・日曜20時・段階2・季節のひとことあり",
-    base.settings.region === "九州" && base.settings.todayLimit === 3 && base.settings.weeklyReview.weekday === 0
+  t.check("既定：設定は地域なし・今日に3件・日曜20時・段階2・季節のひとことあり",
+    base.settings.region === null && base.settings.todayLimit === 3 && base.settings.weeklyReview.weekday === 0
     && base.settings.weeklyReview.time === "20:00" && base.settings.privacyDefault === 2 && base.settings.seasonalTips === true,
     JSON.stringify(base.settings));
 
@@ -314,7 +314,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const h2 = await page.evaluate(() => ({ hs: KN.store.social.list("households").map((h) => `${h.name}:${h.region}:${h.owner}`),
     heads: [...document.querySelectorAll("#screen-social .sc-part .sc-row.is-house")].map((e) => e.closest(".sc-part").getAttribute("aria-label") + ":" + e.querySelector(".sc-row-main").textContent.replace(/\s+/g, "")) }));
-  t.check("家を足す：名前・地域、持ち主は既定の二人。実家・親戚に家の行（名前と地域。わが家は出ない）", h2.hs.join("|") === "試験の家:関東:self|試験の実家:九州:both"
+  t.check("家を足す：名前・地域、持ち主は既定の二人。実家・親戚に家の行（名前と地域。わが家は出ない）", h2.hs.join("|") === "試験の家:関東:self|試験の実家:null:both"
     && h2.heads.join("|") === "実家・親戚:試験の実家", JSON.stringify(h2));
   await page.click("#screen-social .sc-row.is-house .sc-row-hit");
   await calm(page);
@@ -688,7 +688,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     };
   });
   t.check("はじめの準備：わが家と自分の実家（地域は設定の地域）・自分・妻・子ども二人・実家の人",
-    JSON.stringify(fam.hs) === JSON.stringify(["わが家:both:九州", "試験の実家A:self:九州"].sort())
+    JSON.stringify(fam.hs) === JSON.stringify(["わが家:both:null", "試験の実家A:self:null"].sort())
     && JSON.stringify(fam.ps) === JSON.stringify(["試験の父役:self:male:true:1990-05-01", "試験の母役:spouse:female:true:", "試験の祖父::undefined:false:", "試験の祖 母::undefined:false:",
       "試験の娘:child:female:true:2025-12-10", "試験の息子:child:male:true:04-01"].sort()), JSON.stringify(fam));
   t.check("飛ばした段も済に数えて100%・印は設定（skip）に",
@@ -1231,13 +1231,13 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
       { id: "a", displayName: "知人", householdId: "hy" },
     ];
     const H = (c) => [
-      { id: "hw", name: "わが家", region: "九州", owner: "both", customs: c.hw || [], flags: {} },
+      { id: "hw", name: "わが家", region: "東海", owner: "both", customs: c.hw || [], flags: {} },
       { id: "hj", name: "実家", region: "関東", owner: "self", customs: c.hj || [], flags: { sendsOseibo: true } },
       { id: "hg", name: "妻の実家", region: "沖縄", owner: "spouse", customs: c.hg || [], flags: { sendsOchugen: true } },
       { id: "hy", name: "知人の家", owner: "both", customs: [], flags: {} },
     ];
     const gifts = [{ id: "g0", direction: "given", occasion: "お中元", item: "ハム", date: "2026-07-05", personIds: ["m"] }];
-    const ctx = (o) => ({ people, households: H((o && o.c) || {}), gifts: (o && o.gifts) || gifts, customs: (o && o.customs) || [], suggestions: (o && o.sugg) || [], settings: { region: "九州", weddingDate: "2020-06-20" } });
+    const ctx = (o) => ({ people, households: H((o && o.c) || {}), gifts: (o && o.gifts) || gifts, customs: (o && o.customs) || [], suggestions: (o && o.sugg) || [], settings: { region: "東海", weddingDate: "2020-06-20" } });
     const pick = (l, id, name) => l.filter((x) => x.cardId === id && (name == null || x.name === name)).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}`).join(",");
     const l1 = R.occurrences(ctx(), "2027-04-10");
     const l2 = R.occurrences(ctx(), "2027-06-15");
@@ -1299,7 +1299,7 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
       { id: "h2", name: "おととしの家", customs: [], flags: {}, greetings: [{ year: 2024, nengajoSent: true }] },
       { id: "h3", name: "三年前の家", customs: [], flags: {}, greetings: [{ year: 2023, nengajoSent: true }] },
       { id: "hj", name: "試験の実家", customs: [{ key: "年賀状", value: "送る" }], flags: {} }];
-    const ctx = (dead) => ({ people: people(dead), households: H, gifts: [], customs: [], suggestions: [], settings: { region: "九州" } });
+    const ctx = (dead) => ({ people: people(dead), households: H, gifts: [], customs: [], suggestions: [], settings: { region: "東海" } });
     const to = (dead) => R.sendsTo(ctx(dead), "annual.nengajo", "sendsNengajo", 2026).map((h) => h.name).sort().join();
     const names = (l, id) => l.filter((x) => x.cardId === id).map((x) => x.name).sort().join();
     const live = R.occurrences(ctx(false), "2026-11-01", 120), mourn = R.occurrences(ctx(true), "2026-11-01", 120);
@@ -1310,6 +1310,32 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
     a0.to === "おととしの家,去年の家,試験の実家" && a0.nen === a0.to, JSON.stringify(a0));
   t.check("A0 B2：わが家が喪中の年は年賀状の宛名・提案が無く、喪中はがきと、出すはずだった家への寒中見舞い",
     a0.toMourn === "" && a0.nenMourn === "" && a0.mochu && a0.kan === "" && a0.kanMourn === "おととしの家,去年の家,試験の実家", JSON.stringify(a0));
+  /* 喪中は二親等まで（自分か配偶者の）。おじ・甥・いとこ・子の配偶者の親・配偶者のきょうだいの配偶者は止めない。 */
+  const deg = await page.evaluate(() => {
+    const to = (kind, id) => ({ kind, toPersonId: id }), P = (id, relations = [], roles = []) => ({ id, displayName: "試験の" + id, roles, relations, householdId: id === "s" ? "hw" : null });
+    const people = [P("s", [to("parent", "f"), to("sibling", "sb")], ["self"]), P("w", [to("parent", "wf"), to("sibling", "wsb")], ["spouse"]), P("c", [to("spouse", "cw")], ["child"]),
+      P("f", [to("parent", "gf"), to("sibling", "uncle")]), P("gf", [to("parent", "ggf")]), P("ggf"), P("uncle"), P("sb", [to("spouse", "sbw"), to("child", "nephew")]), P("sbw"), P("nephew"),
+      P("wf", [to("parent", "wgf"), to("spouse", "wm")]), P("wm"), P("wgf"), P("wsb", [to("spouse", "wsbw")]), P("wsbw"), P("cw", [to("parent", "cwf")]), P("cwf"), P("gc"), P("friend")];
+    people.find((p) => p.id === "gc").relations.push(to("parent", "c"));
+    const H = [{ id: "hw", name: "わが家" }, { id: "h1", name: "去年の家", flags: {}, greetings: [{ year: 2025, nengajoSent: true }] }];
+    const stops = (id, day) => !KN.socialRules.sendsTo({ people: people.map((p) => (p.id === id ? { ...p, deathDate: day } : p)), households: H, settings: {} }, "annual.nengajo", "sendsNengajo", 2026).length;
+    const ids = people.map((p) => p.id).filter((id) => id !== "s");
+    return { stop: ids.filter((id) => stops(id, "2026-05-01")).join(), last: ids.filter((id) => stops(id, "2025-05-01")).join() };
+  });
+  t.check("喪中で年賀状を止めるのは二親等まで（配偶者・親・子・きょうだい・祖父母・孫と、その配偶者・配偶者の側も）。おじ・甥・曽祖父・身内でない人・前の年は止めない",
+    deg.stop === "w,c,f,gf,sb,sbw,wf,wm,wgf,wsb,cw,gc" && deg.last === "", JSON.stringify(deg));
+  /* 2/29 生まれは、平年はどの面も 2/28（うるう年は 2/29）。 */
+  const feb = await page.evaluate(() => {
+    const b = "2024-02-29", V = KN.social, people = [{ id: "s", displayName: "試験の自分", roles: ["self"] }, { id: "k", displayName: "試験の子", roles: ["child"], birthDate: b, sex: "male" }];
+    const marks = (day) => KN.socialKids.plan({ id: "k", birthDate: b, sex: "male" }, day).filter((x) => /誕生|成人/.test(x.label)).map((x) => `${x.due || x.date} ${x.label}`).join("/");
+    const card = (day) => KN.socialRules.occurrences({ people, households: [], settings: {} }, day, 90).filter((x) => x.cardId === "age.birthday").map((x) => `${x.date} ${x.label}`).join("/");
+    const guess = (d) => V.parseGift(`${d} 試験の子 本`, { people, today: "2027-03-05", tag: "あげた" }).occasion;
+    return { on: [2027, 2028, 2100].map((y) => V.onYear("02-29", y)).join(), zero: marks("2024-12-01"), kid: marks("2027-01-10"), leap: marks("2028-01-10").split("/")[0], card: [card("2027-01-10"), card("2028-01-10")].join("|"),
+      guess: [guess("2027/2/28"), guess("2027/3/1")] };
+  });
+  t.check("2/29 生まれは平年は 2/28 に揃う：子どもの節目（初誕生・誕生日・成人）・予定のカード・贈り物の行事。うるう年は 2/29",
+    feb.on === "2027-02-28,2028-02-29,2100-02-28" && /2025-02-28 初誕生（1歳）/.test(feb.zero) && /^2027-02-28 誕生日（3歳）/.test(feb.kid) && /2042-02-28 成人/.test(feb.kid) && /^2028-02-29 誕生日（4歳）/.test(feb.leap)
+    && feb.card === "2027-02-28 3歳|2028-02-29 4歳" && feb.guess[0] === "誕生日" && feb.guess[1] !== "誕生日", JSON.stringify(feb));
   /* 知識カードの見直し（docs/social/01-calendar-research.md）：節気の日・初節句・二十歳・初盆・選んで使うカード・お歳暮の地域。 */
   const kn = await page.evaluate(() => {
     const R = KN.socialRules, cards = KN.socialSeed.cards;
@@ -1319,8 +1345,8 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
       { id: "o", displayName: "試験の上の子", roles: ["child"], sex: "male", birthDate: "2007-03-01", householdId: "hw" },
       { id: "d", displayName: "試験の故人", deathDate: "2026-07-01", householdId: "hj" },
     ];
-    const H = [{ id: "hw", name: "わが家", region: "九州", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関西", customs: [], flags: { sendsOseibo: true } }];
-    const ctx = (customs, region) => ({ people, households: H, gifts: [], customs: customs || [], suggestions: [], settings: { region: region || "九州" } });
+    const H = [{ id: "hw", name: "わが家", region: "東海", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関西", customs: [], flags: { sendsOseibo: true } }];
+    const ctx = (customs, region) => ({ people, households: H, gifts: [], customs: customs || [], suggestions: [], settings: { region: region || "東海" } });
     const pick = (l, id) => l.filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}`)[0] || "";
     const l = R.occurrences(ctx(), "2026-12-12", 800), on = R.occurrences(ctx([{ scope: "global", key: "厄年", value: "使う" }]), "2026-12-12", 800);
     const card = (id) => cards.find((c) => c.id === id);
@@ -1329,8 +1355,10 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
       higan: pick(l, "annual.higan-haru"), setsubun: pick(l, "annual.setsubun"), first: pick(l, "annual.hatsuzekku-hina"), hina: pick(l, "annual.hinamatsuri"),
       hatachi: pick(l, "age.hatachi"), hatsubon: pick(l, "anniv.hatsubon"), oseibo: pick(l, "annual.oseibo"),
       yaku: [pick(l, "age.yakudoshi"), pick(on, "age.yakudoshi")], off: ["age.yakudoshi", "school.juken", "annual.furusato", "age.jusanmairi"].map((id) => R.offIds(ctx()).has(id)),
-      kansai: R.offIds(ctx([], "関西")).has("age.jusanmairi"), when: cards.filter((c) => !R.whenOf(c, "九州")).map((c) => c.id),
-      text: ["annual.higan-haru", "annual.shochu", "school.hakama"].map((id) => R.whenOf(card(id), "九州")).join("/"),
+      kansai: R.offIds(ctx([], "関西")).has("age.jusanmairi"),
+      none: (() => { const c = { people, households: [{ ...H[0], region: null }, { id: "hn", name: "試験の家", region: null, flags: { sendsOseibo: true, sendsOchugen: true } }], settings: { region: null } }, o = R.occurrences(c, "2026-12-12", 800), w = o.find((x) => x.cardId === "annual.oseibo");
+        return [...["annual.oseibo", "annual.ochugen"].map((id) => `${pick(o, id)} ${R.whenOf(card(id), null)}`), JSON.stringify(w && w.why)].join("|"); })(), when: cards.filter((c) => !R.whenOf(c, "東海")).map((c) => c.id),
+      text: ["annual.higan-haru", "annual.shochu", "school.hakama"].map((id) => R.whenOf(card(id), "東海")).join("/"),
       kakko: cards.filter((c) => !c.lastVerified || !c.confidence).map((c) => c.id),
     };
   });
@@ -1345,6 +1373,8 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("お歳暮は相手の地域で（関西の家は12/13〜12/20）", kn.oseibo === "2026-11-22→2026-12-20", kn.oseibo);
   t.check("選んで使うカード：既定は使わない（厄年・中学受験・ふるさと納税。十三参りは関西だけ使う）。「厄年：使う」で本厄が出る",
     kn.yaku[0] === "" && kn.yaku[1] === "2026-12-02→2027-02-03 本厄（数え42）" && kn.off.join() === "true,true,true,true" && !kn.kansai, JSON.stringify(kn));
+  t.check("地域が無い（設定にも家にも）：お歳暮 12/10〜12/20・お中元 7/15〜8/15 で出て、理由に地域の字は出ない",
+    kn.none === "2026-11-19→2026-12-20 12/10〜12/20|2027-06-24→2027-08-15 7/15〜8/15|[]", kn.none);
   t.check("どのカードにも時期の字・確かさ・確認日がある", !kn.when.length && !kn.kakko.length, JSON.stringify(kn));
   /* §6 の残り：出来事「妊娠」の出産予定日（dueDate）と、親の家の結婚した日（household.weddingDate）。どちらも欄の無い記録は出さない。 */
   const preg = await page.evaluate(() => {
@@ -1361,10 +1391,10 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
       { id: "hy", name: "試験の友だちの家", weddingDate: "2002-02-10" }];
     const events = [{ id: "e1", kind: "pregnancy", date: "2026-12-01", dueDate: "2027-07-10", personIds: ["w"] },
       { id: "e2", kind: "pregnancy", date: "2026-12-01", dueDate: "2027-06-01", personIds: ["x"] }, { id: "e3", kind: "pregnancy", date: "2026-12-01", personIds: ["w"] }];
-    const l = R.occurrences({ people, households: H, events, gifts: [], customs: [], suggestions: [], settings: { region: "九州" } }, "2026-12-12", 800);
+    const l = R.occurrences({ people, households: H, events, gifts: [], customs: [], suggestions: [], settings: { region: "東海" } }, "2026-12-12", 800);
     const all = (id) => l.filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate}${x.label ? " " + x.label : ""}${x.targetId === "e1" || x.targetId === "hp" ? "" : " 違う" + x.targetId}`).join("/");
     const ids = ["event.pregnancy-bunben", "event.pregnancy-obi", "event.pregnancy-rsv", "event.pregnancy-leave", "anniv.parents-25", "anniv.parents-50"];
-    return { got: Object.fromEntries(ids.map((id) => [id, all(id)])), when: ids.map((id) => R.whenOf(cards.find((c) => c.id === id), "九州")).join("/"),
+    return { got: Object.fromEntries(ids.map((id) => [id, all(id)])), when: ids.map((id) => R.whenOf(cards.find((c) => c.id === id), "東海")).join("/"),
       inu: ["2027-01-31", "2027-02-12", "2027-02-01"].map(R.isInu).join() };
   });
   t.check("妊娠：予定日 2027-07-10 から 分娩の予約（12〜20週）・帯祝い（16〜19週の戌の日）・RSウイルス（28w0d〜36w6d、14日前から）・産休（6週間前、60日前から）",
@@ -1458,7 +1488,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const kf = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-know .sc-h")].map((e) => e.textContent.trim()),
     oc: [...document.querySelectorAll("#screen-social .sc-know .sc-row")].find((r) => /^お中元/.test(r.textContent.trim()))?.textContent.replace(/\s+/g, "") }));
-  t.check("季節の行事：分類ごと・お中元は時期と何日前から", kf.heads.join() === "毎年の行事,年齢,子ども,知らせ・いただき物,連絡,記念日" && /8\/1〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
+  t.check("季節の行事：分類ごと・お中元は時期と何日前から", kf.heads.join() === "毎年の行事,年齢,子ども,知らせ・いただき物,連絡,記念日" && /7\/15〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
   await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
   await calm(page);
   const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .field > .field-out")].map((e) => `${e.previousElementSibling.textContent}：${e.textContent.trim()}`), src: !!document.querySelector(".sheet .field a.sc-src[target=_blank]") }));
@@ -2151,7 +2181,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const pwed = await page.evaluate(async () => {
     const S = KN.screens.social, L = KN.store.social, wait = () => window.__quiet(), q = (s) => document.querySelector(".sheet " + s);
     const had = L.list("people").find((p) => (p.roles || []).includes("self")), self = had || L.add("people", { displayName: "架空の自分", roles: ["self"] });
-    const hp = L.add("households", { name: "架空の親の家", region: "九州", owner: "both" }), ho = L.add("households", { name: "架空の他人の家", region: "九州", owner: "both" });
+    const hp = L.add("households", { name: "架空の親の家", region: "東海", owner: "both" }), ho = L.add("households", { name: "架空の他人の家", region: "東海", owner: "both" });
     const dad = L.add("people", { displayName: "架空の父", roles: ["father"], householdId: hp.id });
     S.houseSheet(ho.id); await wait(300); const other = !!q(".js-wed"); q(".js-cancel").click(); await wait(300);
     S.houseSheet(hp.id); await wait(300); const shown = !!q(".js-wed");
@@ -2470,8 +2500,8 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const people = [{ id: "s", displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: "hw" },
       { id: "p", displayName: "試験の還暦", birthDate: "1966-04-20", householdId: "hj" }, { id: "d", displayName: "試験の故人", deathDate: "2025-03-10", householdId: "hj" }];
     const own = [{ id: "t", displayName: "試験の還暦", roles: ["self"], birthDate: "1966-04-20" }, people[2]];
-    const H = (c) => [{ id: "hw", name: "わが家", region: "九州", owner: "both", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関東", owner: "both", customs: c, flags: {} }];
-    const ctx = (c) => ({ people, households: H(c), gifts: [], customs: [], suggestions: [], settings: { region: "九州" } });
+    const H = (c) => [{ id: "hw", name: "わが家", region: "東海", owner: "both", customs: [], flags: {} }, { id: "hj", name: "試験の実家", region: "関東", owner: "both", customs: c, flags: {} }];
+    const ctx = (c) => ({ people, households: H(c), gifts: [], customs: [], suggestions: [], settings: { region: "東海" } });
     const pick = (c, id) => R.occurrences(ctx(c), "2025-01-01").filter((x) => x.cardId === id).map((x) => `${x.startDate}→${x.dueDate} ${x.label || ""}`).join(",");
     const tl = (b) => V.timeline(own, "2025-01-01", 3, b).map((r) => `${r.year}:${r.rows.map((x) => x.marks.join("/")).join()}|${r.memorial.map((m) => m.label).join()}`).join(" ");
     return { man: pick([], "age.choju"), kazoe: pick([{ key: "長寿祝い", value: "数え" }], "age.choju"), tlMan: tl(), tlKazoe: tl(() => "kazoe") };
@@ -2500,7 +2530,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const ai = await page.evaluate(() => {
     const S = KN.store, L = S.social, A = KN.socialAi, today = KN.util.todayKey();
     S.reset();
-    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const hw = L.add("households", { name: "わが家", region: "東海", owner: "both" });
     const hj = L.add("households", { name: "試験の実家", region: "関東", owner: "both", memo: "試験の母は甘い物が好き" });
     const me = L.add("people", { displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: hw.id });
     L.add("people", { displayName: "試験の妻", roles: ["spouse"], householdId: hw.id });
@@ -2637,7 +2667,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => {
     const L = KN.store.social;
     KN.store.reset();
-    const h = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const h = L.add("households", { name: "わが家", region: "東海", owner: "both" });
     L.add("people", { displayName: "試験の本人", roles: ["self"], birthDate: "1990-01-01", householdId: h.id });
     L.add("people", { displayName: "試験の母", aliases: ["おかあさん"] });
     KN.app.showScreen("social"); KN.screens.social.toFace("ai");
@@ -2705,7 +2735,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => {
     const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey();
     KN.store.reset();
-    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const hw = L.add("households", { name: "わが家", region: "東海", owner: "both" });
     L.add("people", { displayName: "試験の本人", roles: ["self"], householdId: hw.id });
     const s2 = L.add("suggestions", { title: "試験の手配", source: "ai", startDate: today, dueDate: A.realDay("2099-01-10"), owner: "self", occurrenceKey: "ai|old|n1", status: "open" });
     const s3 = L.add("suggestions", { title: "試験の連絡", source: "ai", startDate: today, dueDate: A.realDay("2099-01-12"), owner: "self", occurrenceKey: "ai|old|n2", status: "open" });
@@ -2742,7 +2772,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const sd = await page.evaluate((resp) => {
     const L = KN.store.social, A = KN.socialAi;
     KN.store.reset();
-    const hw = L.add("households", { name: "わが家", region: "九州", owner: "both" });
+    const hw = L.add("households", { name: "わが家", region: "東海", owner: "both" });
     const mom = L.add("people", { displayName: "試験の母", aliases: ["おかあさん"], sex: "female" });
     const d1 = L.add("people", { displayName: "試験の上の娘", sex: "female", householdId: hw.id });
     const d2 = L.add("people", { displayName: "試験の下の娘", sex: "female", householdId: hw.id });
@@ -3017,9 +3047,13 @@ part("出し入れ", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { ics, vcf10, back: back.map((c) => [c.displayName, c.kana, c.birth && c.birth.birthDate, c.birth && c.birth.birthMonthDay]), shown,
       q: [KN.socialIo.quiet(["22:00", "07:00"], "23:30"), KN.socialIo.quiet(["22:00", "07:00"], "06:59"), KN.socialIo.quiet(["22:00", "07:00"], "12:00"), KN.socialIo.quiet(null, "12:00")], gid: g.id };
   });
+  const febPage = await page.evaluate(async () => { KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "試験の乙").id);
+    return [...document.querySelectorAll("#screen-social .sc-fact")].map((e) => e.textContent.replace(/\s+/g, "")).join("|"); });
+  await calm(page);
+  t.check("人の頁：2/29 生まれは平年の 2/28 まで数える（12/8 から82日）", /^誕生日2\/29あと82日/.test(febPage), febPage);
   t.check("ICS：誕生日（亡くなった人は除く）と結婚記念日は毎年、お礼の期限・自分で入れた予定・帰省も入り、一行は75オクテット以内",
     /^BEGIN:VCALENDAR\r\n/.test(io10.ics) && /DTSTART;VALUE=DATE:19850304\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:試験の甲の誕生日/.test(io10.ics)
-    && /SUMMARY:結婚記念日/.test(io10.ics) && /DTSTART;VALUE=DATE:\d{4}0229/.test(io10.ics) && !/亡き試験の丙/.test(io10.ics) && /SUMMARY:お礼/.test(io10.ics) && /DTSTART:\d{8}T100000\r\nDURATION:PT1H\r\nSUMMARY:試験の約束/.test(io10.ics) && /DTSTART;VALUE=DATE:20261217\r\nDTEND;VALUE=DATE:20261220\r\nSUMMARY:試験の帰省/.test(io10.ics)
+    && /SUMMARY:結婚記念日/.test(io10.ics) && /DTSTART;VALUE=DATE:20260228\r\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1\r\nSUMMARY:試験の乙の誕生日/.test(io10.ics) && !/亡き試験の丙/.test(io10.ics) && /SUMMARY:お礼/.test(io10.ics) && /DTSTART:\d{8}T100000\r\nDURATION:PT1H\r\nSUMMARY:試験の約束/.test(io10.ics) && /DTSTART;VALUE=DATE:20261217\r\nDTEND;VALUE=DATE:20261220\r\nSUMMARY:試験の帰省/.test(io10.ics)
     && io10.ics.split("\r\n").every((l) => Buffer.byteLength(l) <= 75), io10.ics.slice(0, 400));
   t.check("vCard：名前・読み・誕生日（年なしは年を伏せる）が書かれ、配慮事項は書かれず、読み戻すと同じ",
     /ORG:試験の家/.test(io10.vcf10) && /ADR:;;試験市1-2/.test(io10.vcf10) && /X-APPLE-OMIT-YEAR=1604:1604-02-29/.test(io10.vcf10) && !/試験の卵/.test(io10.vcf10)

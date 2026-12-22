@@ -957,7 +957,7 @@
   function birthNext(p, t) {
     const m = /(\d{2})-(\d{2})$/.exec(p.birthDate || p.birthMonthDay || "");
     if (!m) return null;
-    const at = (y) => Date.UTC(y, +m[1] - 1, +m[2]), now = Date.parse(t), y = +t.slice(0, 4);
+    const at = (y) => Date.parse(KN.social.onYear(`${m[1]}-${m[2]}`, y)), now = Date.parse(t), y = +t.slice(0, 4);
     return { md: `${+m[1]}/${+m[2]}`, n: Math.round(((at(y) >= now ? at(y) : at(y + 1)) - now) / 864e5) };
   }
   /** 写真の口：選ぶ → 位置の紙 → 入れる（js/social-setup.js）。 */

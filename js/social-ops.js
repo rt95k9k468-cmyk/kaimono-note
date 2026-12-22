@@ -16,13 +16,11 @@
   /* ---------------- 計算（画面なし・記録に書かない） ---------------- */
 
   const dayDiff = (a, b) => Math.round((Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 864e5);
-  const leap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
   /** 'MM-DD' が今日以後に初めて来る日。2/29 は平年なら 2/28。 */
   function nextMd(md, today) {
-    const at = (y) => `${y}-${md === "02-29" && !leap(y) ? "02-28" : md}`;
-    const y = +today.slice(0, 4), c = at(y);
-    return c >= today ? c : at(y + 1);
+    const y = +today.slice(0, 4), c = KN.social.onYear(md, y);
+    return c >= today ? c : KN.social.onYear(md, y + 1);
   }
 
   /** 記念日：結婚記念日（無ければ日なしの一行）と、名前をつけた記念日。次に来る順（日なしは最後）。誕生日は人の側。 */
