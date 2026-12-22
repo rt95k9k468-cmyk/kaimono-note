@@ -818,7 +818,7 @@
     const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-ask-new">${icon("plus")}<span class="note-t">問いをつくる</span></button></div></div>`);
     add.querySelector(".js-ask-new").addEventListener("click", () => { KN.motion.fire("select"); makeAsk(add.firstElementChild); });
     box.append(add);
-    if (!rows.length && !yet.length && !restYet.length && !noYet.length) { box.append(node(html`<p class="notes-asks-empty">問いはありません</p>`)); return; }
+    if (!rows.length && !yet.length && !restYet.length && !noYet.length) { box.append(node(html`<div class="empty"><h2 class="empty-title">問いはありません</h2></div>`)); return; }
 
     const card = (r) => {
       const el = node(html`
@@ -2678,10 +2678,12 @@
     let h = null;
     list.forEach((v) => {
       const r = node(html`
-        <button class="note-open note-ver">
-          <span class="note-d">${stampOf(v.at)}${v.two ? "・二つの版" : ""}</span>
+        <button class="note-open note-ver is-old">
+          <span class="note-ver-at" aria-hidden="true"><b>${new Date(v.at).getMonth() + 1}/${new Date(v.at).getDate()}</b><span>${hm(new Date(v.at))}</span></span>
+          <span class="note-d">${stampOf(v.at)}</span>
           <span class="note-t">${headOf(v) || " "}</span>
           ${leadOf(v) ? html`<span class="note-x">${leadOf(v)}</span>` : ""}
+          ${v.two ? html`<span class="note-x">二つの版</span>` : ""}
         </button>
       `);
       r.addEventListener("click", () => { KN.motion.fire("select"); openVersion(id, v, () => { if (h) h.close(); onRevert(v); }); });

@@ -184,12 +184,11 @@
     const el = node(html`
       <div class="sc-step-form">
         ${role === "child" && f.kids.length ? html`<div class="sc-step-kids">${f.kids.map((p) => html`<span class="sc-step-kid" data-id="${p.id}"><span class="js-f"></span><span>${p.displayName}</span></span>`)}</div>` : ""}
-        <div class="sc-step-who"><span class="js-dot"></span><div class="sc-step-fields">
-          ${field("名前", "js-n", "", "")}
-          ${field("誕生日", "js-b", "", "")}
-          <div class="js-s"></div>
-        </div></div>
-        ${role === "child" ? html`<button type="button" class="btn btn-soft js-more">${icon("plus")}<span>もう一人</span></button>` : ""}
+        ${field("名前", "js-n", "", "")}
+        ${field("誕生日", "js-b", "", "")}
+        <div class="field is-wrap"><span class="field-label">性別</span><div class="js-s"></div></div>
+        <div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div>
+        ${role === "child" ? html`<button type="button" class="chip js-more">${icon("plus")}<span>もう一人</span></button>` : ""}
       </div>
     `);
     const $ = (s) => el.querySelector(s);
@@ -230,7 +229,7 @@
   /** 実家の段：家の名前と、この家の人一人。 */
   function houseForm(owner) {
     const P = L().list("people"), H = L().list("households"), h = H.find((x) => x.owner === owner) || null;
-    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field("この家の人", "js-p", "", "")}</div>`);
+    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`この家<wbr>の人`, "js-p", "", "")}</div>`);
     const $ = (s) => el.querySelector(s);
     if (h) $(".js-h").value = h.name || "";
     const inside = h ? P.filter((p) => p.householdId === h.id) : [];

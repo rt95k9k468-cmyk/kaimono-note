@@ -143,7 +143,7 @@
   function years(list, today) {
     const w = node(html`<div class="sc-years"></div>`), ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || ""), dated = list.filter(([d]) => ok(d));
     const ys = [...new Set(dated.map(([d]) => d.slice(0, 4)))], solo = ys.length < 2 && (!ys.length || ys[0] === today.slice(0, 4));
-    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h">${`${y}年`}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
+    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h is-year">${KN.util.figure(y, "年")}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
     const rest = list.filter(([d]) => !ok(d));
     if (rest.length) { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...rest.map((x) => x[1])); w.append(ul); }
     return w;
@@ -156,8 +156,8 @@
     let hit = li.firstChild;
     if (!go) { const d = document.createElement("div"); d.className = hit.className; d.append(...hit.childNodes); hit.replaceWith(d); hit = d; }
     if (pl) { li.classList.add("has-pill"); hit.firstChild.append(...(Array.isArray(pl) && typeof pl[0] !== "string" ? pl : [pl]).filter(Boolean).map((x) => (x.nodeType ? x : pill(...x)))); }
-    if (lead) hit.prepend(lead);
-    if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end">${end}</span>`) : end);
+    if (lead) hit.prepend(lead); else li.classList.add("is-bare");   // 左の列が空でも、言葉は x=72 から
+    if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end ${/\d/.test(end) ? "" : "is-word"}">${end}</span>`) : end);
     else if (go && end !== false) hit.append(node(html`<span class="sc-chev">${KN.util.icon("chevron")}</span>`));
     for (const [k, v] of Object.entries(attrs || {})) li.dataset[k] = v;
     if (go) hit.addEventListener("click", go);

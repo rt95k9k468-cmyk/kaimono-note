@@ -40,7 +40,7 @@
     const P = A().purposeOf(st.purpose);
     const sec = node(html`
       <section class="sc-part sc-ai-part" aria-label="渡す文">
-        <div class="js-purpose"></div>
+        <div class="field is-wrap"><span class="field-label">用途</span><div class="js-purpose"></div></div>
         <div class="sc-form js-params"></div>
         <div class="field is-wrap"><span class="field-label">名前の<wbr>出し方</span><div class="js-level"></div></div>
         <details class="set-more sc-more">

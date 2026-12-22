@@ -488,12 +488,14 @@
   function kidParts(k, sec) {
     const today = KN.util.todayKey(), U = V(), want = (x) => !sec || sec === x;
     const rows = plan(k, today), next = nextMark(rows);
-    const facts = [U.ageText(k, today), U.schoolText(k, today)].filter(Boolean).join("・");
+    /* 左の列に年（大きな数字と単位。か月は下に）。 */
+    const age = /^(\d+)(歳|か月)(.*)$/.exec(U.ageText(k, today)), school = U.schoolText(k, today);
     const card = sec ? node(html`<div></div>`) : node(html`
       <section class="sc-part sc-kid" data-id="${k.id}" aria-label="${k.displayName || "子ども"}">
         <button type="button" class="card sc-kid-card js-open">
           <span class="sc-kid-name">${k.displayName || "名前なし"}</span>
-          ${facts ? html`<span class="sc-kid-facts">${facts}</span>` : ""}
+          ${age ? html`<span class="sc-kid-age"><b>${age[1]}</b>${age[2]}<small>${age[3]}</small></span>` : ""}
+          ${school ? html`<span class="sc-kid-facts">${school}</span>` : ""}
           ${next ? html`<span class="sc-kid-next">次：${next.label}・${whenText(next)}</span>` : ""}
         </button>
       </section>

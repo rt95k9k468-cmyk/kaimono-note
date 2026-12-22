@@ -672,12 +672,11 @@
     const sec = node(html`<section class="sc-part sc-chart" aria-label="家族年表"></section>`);
     for (const x of list) {
       if (!x.rows.length && !x.memorial.length) continue;
-      const box = node(html`<div class="sc-week" data-year="${x.year}"><h3 class="sc-wk-h">${`${x.year}年`}</h3><ul class="card sc-rows"></ul></div>`);
-      const ul = box.querySelector(".sc-rows");
-      /* 行の文法（AUDIT A2）：顔か日付の塊・名前・年齢と学年、節目は灰の丸薬（朱は要ることだけ）。 */
-      for (const r of x.rows) ul.append(F().row({ lead: F().face(r.person, 40, fo), title: r.person.displayName, go: () => openPerson(r.person.id),
-        sub: [`${r.age}歳`, String(r.school || "").replace(/^\d歳児$/, "")].filter(Boolean).join("・"), pill: r.marks.map((m) => [m, "none"]) }));
-      for (const m of x.memorial) ul.append(F().row({ lead: F().dblock(m.date, today), title: m.person.displayName, pill: [m.label, "none"], go: () => openPerson(m.person.id) }));
+      /* 時刻表と同じ組み：年は左の列に一度（送るあいだ留まる）、一人一行で名前・学年と節目・右に年。 */
+      const box = node(html`<div class="sc-week" data-year="${x.year}"><h3 class="sc-wk-h">${String(x.year)}</h3><ul class="sc-rows"></ul></div>`);
+      const ul = box.querySelector(".sc-rows"), said = (r) => [String(r.school || "").replace(/^\d歳児$/, ""), ...r.marks].filter(Boolean).join("・");
+      for (const r of x.rows) ul.append(F().row({ title: r.person.displayName, sub: said(r), end: node(html`<span class="sc-end">${KN.util.figure(r.age, "歳")}</span>`), go: () => openPerson(r.person.id) }));
+      for (const m of x.memorial) ul.append(F().row({ title: m.person.displayName, sub: m.label, end: `${+m.date.slice(5, 7)}/${+m.date.slice(8)}`, go: () => openPerson(m.person.id) }));
       sec.append(box);
     }
     return sec;
@@ -1060,7 +1059,7 @@
       const f = document.createElement(go ? "button" : "div");
       f.className = "card sc-fact";
       f.dataset.k = k;
-      f.append(node(html`<span>${k}</span>`), node(html`<b>${v}</b>`), ...(sub ? [node(html`<small>${sub}</small>`)] : []));
+      f.append(node(html`<span>${k}</span>`), node(html`<b>${/^\d+歳$/.test(v) ? KN.util.figure(parseInt(v, 10), "歳") : v}</b>`), ...(sub ? [node(html`<small>${sub}</small>`)] : []));
       if (go) f.addEventListener("click", go);
       facts.append(f);
     }
@@ -1626,7 +1625,7 @@
     wrap.append(node(html`
       <div class="sc-tools">
         <div class="sc-find js-years"></div>
-        <button type="button" class="btn btn-soft js-csv">${icon("download")}<span>CSV</span></button>
+        <button type="button" class="btn btn-soft btn-sm js-csv">${icon("download")}<span>CSV</span></button>
       </div>
     `));
     pickChips(wrap.querySelector(".js-years"), years.map((y) => ({ id: y, label: y + "年" })), () => year, (v) => { gyear = v; render(); }, false);
@@ -1634,9 +1633,15 @@
       saveCsv(V.giftsCsv(list, { people: P, households: H }, st.csvHeaders, st.csvCategory), `kurashi-social-gifts-${year}.csv`);
       KN.ui.toast("書き出しました");
     });
+    /* 行の下の罫が、額のぶんだけ太る（棒の図を別に描かない）。 */
+    const bars = (title, rows) => {
+      const max = Math.max(1, ...rows.map((r) => r.n)), sec = infoPart(title, rows.map((r) => ({ ...r, when: yen(r.n) })));
+      sec.querySelectorAll(".sc-row").forEach((li, i) => { li.classList.add("has-bar"); li.style.setProperty("--n", rows[i].n / max); });
+      return sec;
+    };
     wrap.append(infoPart(`${year}年`, [{ text: "合計", when: yen(sum.total) }]));
-    wrap.append(infoPart("月別", sum.months.map((v, i) => (v ? { text: `${i + 1}月`, when: yen(v) } : null)).filter(Boolean)));
-    wrap.append(infoPart("家別", sum.houses.map((h) => ({ text: h.name, when: yen(h.total) }))));
+    wrap.append(bars("月別", sum.months.map((n, i) => (n ? { lead: node(html`<b class="sc-lead-n">${KN.util.figure(i + 1, "月")}</b>`), text: "", n } : null)).filter(Boolean)));
+    wrap.append(bars("家別", sum.houses.map((h) => ({ text: h.name, n: h.total }))));
     const cols = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-cols">CSV の列名</button></div>`);
     cols.firstChild.addEventListener("click", csvSheet);
     wrap.append(cols);
@@ -1681,7 +1686,7 @@
     const day0 = d.date || (!id && dated(dir) ? today : "");
     const body = node(html`
       <div class="sc-form">
-        <div class="field js-dir"></div>
+        <div class="js-dir"></div>
         <div class="field is-wrap js-who-f"><span class="field-label js-who-l"></span><div class="js-who"></div></div>
         <div class="field is-wrap js-house-f"><span class="field-label">家</span><div class="js-house"></div></div>
         <div class="sc-recall js-know" hidden></div>

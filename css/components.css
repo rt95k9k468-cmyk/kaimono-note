@@ -218,28 +218,28 @@ button, [role="tab"] {
 
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* 紙の欄は、頁の行と同じ一行：左の列に欄の名、中に中身。罫は言葉の頭から紙の右の端まで一本で、打つ字はその上に乗る（欄は自分の線を持たない）。 */
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field:not([hidden]) {
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:not([hidden]) {
   display: grid; grid-template-columns: var(--col) minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 0;
   min-height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut);
   background: linear-gradient(var(--ln, var(--c-border)) 0 0) var(--col) 100% / 100% var(--lw, 1px) no-repeat;
 }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > * { grid-column: 2 / -1; min-width: 0; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .field-label:empty { display: none; }
-.field-label > svg { width: 24px; height: 24px; vertical-align: middle; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field :is(.input, .textarea) { border: 0; box-shadow: none; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .input:has(+ .unit) { grid-column: 2; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(> textarea) { align-items: start; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > textarea { padding: 15px 0; resize: none; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(> textarea) > .field-label { padding-top: 20px; }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .unf-title { margin-bottom: 0; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > * { grid-column: 2 / -1; min-width: 0; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .field-label:empty { display: none; }
+.field-label > svg { width: var(--ico-col); height: var(--ico-col); vertical-align: middle; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field :is(.input, .textarea) { border: 0; box-shadow: none; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .input:has(+ .unit) { grid-column: 2; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:has(> textarea) { align-items: start; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > textarea { padding: 15px 0; resize: none; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:has(> textarea) > .field-label { padding-top: 20px; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .unf-title { margin-bottom: 0; }
 :is(.sheet, .set-scroll) .field > .input:is([inputmode="numeric"], [inputmode="decimal"]) { font-family: var(--font-num); font-size: var(--fs-xl); }
 /* 数を打つ欄は、数を大きく。 */
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
-:is(.sheet, .set-scroll):where(:not(.is-write)) .field .is-fig::placeholder { font-weight: var(--fw-regular); }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field .is-fig::placeholder { font-weight: var(--fw-regular); }
 .sheet :is(.stack, .sc-form):has(> :is(.field, .field-row, .sc-two)) { gap: 0; }
 .sheet .field-row { display: block; }
 .sheet .field-row.is-4 { display: grid; padding-left: var(--col); }
@@ -248,14 +248,15 @@ button, [role="tab"] {
 .sheet .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--fs-k))), 1fr)); gap: 0 var(--sp-3); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
 .sheet .sc-two > .field:not([hidden]) { margin-right: 0; padding-right: 0; background-size: 100% var(--lw, 0px); }
 /* 紙の中の畳み：これも一行。 */
-.sheet .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
-.sheet .set-more > summary { min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-regular); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
-.sheet .set-more > summary::after { margin-left: auto; color: var(--c-text-3); }
-.sheet .set-more > .field:not([hidden]) { margin-right: 0; }
-.sheet .set-more > :not(summary, .field, .field-row, .set-more) { margin: var(--sp-3) var(--gut) var(--sp-3) var(--col); }
-.sheet .sc-form > :not(.field, .set-more, .sc-two, .sc-recv, .btn-row):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
+:is(.sheet, .sc-ai-part) .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
+:is(.sheet, .sc-ai-part) .set-more > summary { min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-regular); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+:is(.sheet, .sc-ai-part) .set-more > summary::after { margin-left: auto; color: var(--c-text-3); }
+:is(.sheet, .sc-ai-part) .set-more > .field:not([hidden]) { margin-right: 0; }
+:is(.sheet, .sc-ai-part) .set-more > :not(summary, .field, .field-row, .set-more, .sc-form) { margin: var(--sp-3) var(--gut) var(--sp-3) var(--col); }
+:is(.sheet, .sc-ai-part) .set-more > .sc-form { margin-right: var(--gut); }
+.sheet .sc-form > :not(.field, .set-more, .sc-two, .sc-recv, .btn-row, .js-dir):not([hidden]) { margin: var(--sp-3) 0 var(--sp-3) var(--col); }
 /* 頭の罫の下が欄でない紙は、一息あける。 */
-.sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-body:not(:has(> * > :is(.field, .field-row, .sc-two, .d-row, .act-row):first-child)) { padding-top: var(--sp-4); }
+.sheet:not(.has-hero, .is-note, .is-card, .is-write) > .sheet-body:not(:has(> * > :is(.field, .field-row, .sc-two, .d-row, .act-row, .set-card):first-child)) { padding-top: var(--sp-4); }
 
 .field-label {
   font-size: var(--fs-sm);
@@ -315,6 +316,7 @@ button, [role="tab"] {
   padding-right: 34px;
 }
 
+:is(.sheet, .set-scroll) .field > .select { padding-left: 0; background-color: transparent; background-position-x: 100%; }
 .input-group { display: flex; gap: var(--sp-2); }
 .input-group > * { min-width: 0; }
 
@@ -323,7 +325,7 @@ button, [role="tab"] {
 /* 絵を選ぶ紙の頭の行（おまかせ・「ちがう」の記録）：左の列に絵、選んでいるものに ✓。 */
 .icon-line { display: flex; align-items: center; width: calc(100% + var(--gut)); min-height: var(--row-h); padding: 6px var(--gut) 6px 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; text-align: left; }
 .icon-line-i { flex: none; width: var(--col); }
-.icon-line svg { width: 24px; height: 24px; }
+.icon-line svg { width: var(--ico-col); height: var(--ico-col); }
 .icon-line > svg { width: var(--ico-sm); height: var(--ico-sm); }
 .icon-line.is-on { color: var(--c-ink); font-weight: var(--fw-bold); }
 .icon-line:active { opacity: var(--press-fade); }
@@ -602,46 +604,41 @@ button, [role="tab"] {
   vertical-align: middle;
 }
 
-/* ---------------- empty state ---------------- */
-
+/* ---------------- 何も無い面 ----------------
+   まだ何も書いていない用紙：墨の罫の下に一行（左の列に絵・x=72 に言葉）、その続きの罫が下へ薄れていく。
+   真ん中に大きな絵を置かない。開いた一拍、罫は左から引かれる。 */
 .empty {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--col) minmax(0, 1fr);
   align-items: center;
-  text-align: center;
-  gap: var(--sp-3);
-  padding: var(--sp-10) var(--sp-6);
-  color: var(--c-text-2);
+  margin: var(--sp-4) 0 0 var(--gut);
+  padding-right: var(--gut);
+  border-top: 1px solid var(--c-text);
 }
-
-/* 絵は線の一枚（empty-art.js）。額も地も持たず、その日の色で大きく。 */
-.empty-art { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: var(--sp-1); color: var(--c-fig); }
-.empty-art .empty-svg {
-  display: block;
-  width: 100%; height: 100%;  /* 入れもの：空の画面の絵 */
+.empty > * { grid-column: 2; justify-self: start; }
+.empty > .empty-art { grid-area: 1 / 1; display: grid; align-items: center; width: 28px; height: calc(var(--row-h-two) + var(--sp-3)); }
+.empty-art .empty-svg { display: block; width: 28px; height: 28px; }  /* 入れもの：空の画面の絵 */
+.empty > .btn { margin-bottom: var(--sp-5); }
+.empty::after {
+  content: ""; grid-column: 2; height: calc(var(--row-h-two) * 4); margin-right: calc(var(--gut) * -1);
+  background: repeating-linear-gradient(var(--c-border-2) 0 1px, transparent 1px var(--row-h-two));
+  -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent);
 }
-/* 開いた一拍、空の絵は咲いて一度跳ねる（docs/motion.md「✓は描かれる・空の絵は咲く」）。 */
 .is-m-arrive .empty-art { animation: empty-bloom var(--m-fill) var(--spring) both; }
-.is-m-arrive .empty-art .empty-svg {
-  animation: poke-hop var(--m-poke) var(--ease) both;
-  animation-delay: calc(var(--m-fill) * .4);
-  transform-origin: 50% 90%;
-}
+.is-m-arrive .empty::after { transform-origin: 0 0; animation: stack-grow var(--m-fill) var(--ease-out) both; }
 @keyframes empty-bloom { from { opacity: 0; scale: .72; } }
 /* 入り（RM）：.m-in の子が上から順に浮かぶ（docs/motion.md）。子の札 .m-in-i は motion.js の arrive が配る（`> *` と書かない）。 */
 :is(.is-m-arrive .m-in, .m-in.is-m-arrive) > .m-in-i { animation: m-add var(--m-add) var(--ease-out) backwards; animation-delay: calc(var(--in-i, 0) * var(--m-stagger)); }
 .m-in > :nth-child(2) { --in-i: 1; } .m-in > :nth-child(3) { --in-i: 2; } .m-in > :nth-child(4) { --in-i: 3; } .m-in > :nth-child(n+5) { --in-i: 4; }
 
-.empty-title { font: var(--fw-bold) var(--fs-xl)/var(--lh-tight) var(--font-display); color: var(--c-text); text-wrap: balance; }
-.empty-text  { font-size: var(--fs-md); max-width: 30ch; line-height: var(--lh-ui); text-wrap: balance; }
-
-/* 画面の主役ではない空きのとき（daily の積み上げのように、上にもう中身が
-   ある一段）。**同じ大きさで出すと、無いもののほうが大きく見えます。**
-   絵は残しますが、面積はその一段ぶんに収めます。 */
-.empty.is-quiet { padding: var(--sp-6) var(--sp-6); gap: var(--sp-2); }
-.empty.is-quiet .empty-art { width: 64px; height: 64px; }
-.empty.is-quiet .empty-title { font-size: var(--fs-md); }
-.empty.is-quiet .empty-text { font-size: var(--fs-sm); }
+.empty-title { grid-row: 1; display: grid; align-content: center; min-height: calc(var(--row-h-two) + var(--sp-3)); font: var(--fw-bold) var(--fs-xl)/var(--lh-tight) var(--font-display); text-wrap: balance; }
+/* 上にもう中身がある一段の空き・見つからないとき。 */
+.empty.is-quiet { border-top: 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.empty.is-quiet > .empty-art { height: var(--row-h-two); }
+.empty.is-quiet > .empty-title { min-height: var(--row-h-two); font-size: var(--fs-lg); }
+.empty.is-quiet::after { height: calc(var(--row-h-two) * 2); }
+p.empty { display: block; padding: var(--sp-5) var(--gut) var(--sp-5) var(--col); font-weight: var(--fw-bold); }
+p.empty::after { content: none; }
 
 /* ---------------- sheet (bottom modal) ---------------- */
 
@@ -958,7 +955,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-row:active { background: var(--press-sink); transition-delay: var(--m-press); }
 .d-row:disabled { opacity: var(--press-off); }
 .d-ico { display: grid; place-items: center start; flex: none; width: var(--col); height: 26px; color: var(--c-text); }
-.d-ico svg { width: 24px; height: 24px; }  /* 入れもの：左の列の絵 */
+.d-ico svg { width: var(--ico-col); height: var(--ico-col); }
 .d-label {
   flex: 1; min-width: 0;
   font-size: var(--fs-lg);
@@ -980,7 +977,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-card > .d-add:first-child { background: none; }
 .d-add:active { background-color: var(--press-sink); transition-delay: var(--m-press); }
 .d-add-box { display: grid; place-items: center start; flex: none; width: var(--col); color: var(--c-text); }
-.d-add-box svg { width: 24px; height: 24px; }  /* 入れもの：左の列の絵 */
+.d-add-box svg { width: var(--ico-col); height: var(--ico-col); }
 .d-card .sub-edit { padding: var(--sp-2) var(--sp-5) 0 0; }
 .d-card .sub-edit:empty { padding: 0; }
 

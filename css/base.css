@@ -92,6 +92,7 @@
   /* --- 絵の大きさ、二段階（主＝押せるもの・目印／添え＝文字に寄り添うもの）。入れものの中身だけ例外 --- */
   --ico:    20px;
   --ico-w:  2.2;
+  --ico-col: 24px;   /* 左の列（x=20）の絵 */
   --ico-sm: 15px;
   --ico-sm-w: 1.8;
 
@@ -675,7 +676,7 @@ a { color: var(--c-primary); }
    （`.topbar-day` の押した薄れに、この速さを移さないため）。 */
 .head-name {
   position: absolute;
-  left: 0;
+  left: 3px;
   bottom: 0;
   font: 700 calc(70px * var(--fs-k)) / .7 var(--font-num-xl);
   letter-spacing: -.035em;
@@ -687,12 +688,12 @@ a { color: var(--c-primary); }
 .head.is-notes .head-name { opacity: 1; }
 /* 降りた面：上の段に「‹ Notes」（押すとホーム）、下の段に面の名前を大きく。押せるのはこのときだけ。
    幅は右のさがす・設定の手前まで。 */
-.head-name.is-face { max-width: calc(100% - 40px); font: var(--fw-bold) var(--fs-2xl) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: 7px; }
+.head-name.is-face { left: 6px; max-width: calc(100% - 40px); font: var(--fw-bold) var(--fs-2xl) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: 7px; }
 .head-name.is-sub { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .head.is-notes .head-name.is-sub { pointer-events: auto; }
 .head-name.is-sub .head-name-t { display: contents; }
 .head-name-t { display: inline-flex; min-width: 0; overflow: hidden; }
-.head-back { margin-left: -14px; }
+.head-back { margin-left: -17px; }
 .head-name.is-sub .head-name-t > span:last-child { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
 .head-crumb { justify-self: start; min-height: 44px; margin-left: -6px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: inherit; }
 .head-crumb-sep { display: none; }
@@ -941,13 +942,13 @@ a { color: var(--c-primary); }
 
 @media (min-width: 640px) {
   .deck { --head-top: calc(124px + var(--safe-t)); }
-  .topbar { padding: var(--safe-t) var(--sp-5) 0 var(--sp-6); }
+  .topbar { padding-right: var(--sp-5); }
   .head-tray { padding: 14px var(--sp-5) var(--sp-2); }
   .head-cal.is-cal-out { left: var(--sp-5); right: var(--sp-5); }
   .head-cal.is-cal-out::before { inset: -14px calc(-1 * var(--sp-5)) calc(-1 * var(--sp-2)); }
 }
 @media (min-width: 840px) {
-  .topbar { padding: var(--safe-t) 28px 0 32px; }
+  .topbar { padding-right: 28px; padding-left: calc(max(0px, (100% - var(--desk-wide)) / 2) + 14px); }   /* 数字は中身の左の線に */
   .head-tray { padding-inline: 28px; }
   .head-cal.is-cal-out { left: 28px; right: 28px; }
   .head-cal.is-cal-out::before { inset-inline: -28px; }

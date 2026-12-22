@@ -144,7 +144,7 @@
       <div class="sc-form sc-hold-form">
         <label class="field"><span class="field-label">内容</span>
           <input class="input js-text" value="${d.text || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <label class="field"><span class="field-label">思い出す<wbr>日</span>
+        <label class="field"><span class="field-label">思い<wbr>出す日</span>
           <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="思い出す日" value="${d.resurfaceOn || ""}"></label>
       </div>
     `), $ = (q) => body.querySelector(q);

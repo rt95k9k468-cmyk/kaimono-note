@@ -72,7 +72,7 @@
   }
   function decideSheet(id, preset) {
     const d = (id && L().get("decisions", id)) || { date: today(), ...(preset || {}) }, f = (k, label, hint) => html`<label class="field"><span class="field-label">${label}</span><input class="input js-${k}" value="${d[k] || ""}" autocomplete="off" enterkeyhint="${hint}"></label>`;
-    const body = node(html`<div class="sc-form">${f("text", "決めたこと", "next")}
+    const body = node(html`<div class="sc-form">${f("text", "内容", "next")}
       <label class="field"><span class="field-label">日</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || ""}"></label>
       ${f("reason", "理由", "next")}${f("rejected", "見送った案", "done")}</div>`), $ = (k) => body.querySelector(`.js-${k}`);
     return S().formSheet({ kind: "decisions", id, title: "決めたこと", body, first: d.text ? null : $("text"),

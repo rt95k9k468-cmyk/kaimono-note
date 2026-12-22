@@ -199,7 +199,7 @@
         <div class="sc-two">
           <label class="field"><span class="field-label">期限</span>
             <input type="hidden" class="input js-date" data-when="day" data-chips="next" data-clear aria-label="期限" value="${d.dueDate || ""}"></label>
-          <label class="field"><span class="field-label">思い出す<wbr>日</span>
+          <label class="field"><span class="field-label">思い<wbr>出す日</span>
             <input type="hidden" class="input js-from" data-when="day" data-clear aria-label="思い出す日" value="${d.startDate > t ? d.startDate : ""}"></label>
         </div>
         <div class="field is-wrap"><span class="field-label">だれの<wbr>こと</span><div class="js-who"></div></div>
