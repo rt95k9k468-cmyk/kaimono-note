@@ -943,8 +943,8 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 頭を敷いたときは、題の行は無く、閉じるが左・⋯ が右の一段だけ（その下から頭）。 */
 .sheet.has-hero .sheet-head { position: absolute; top: 14px; left: 0; right: 8px; z-index: 2; padding: 0; gap: 0; }
 /* 日付で始まる見出し（util.js の figured）：数字は細い字、年・月・日は小さく。 */
-:is(.sheet-title, .sc-h > span):has(> small) { font-family: var(--font-num); font-size: calc(24px * var(--fs-k)); line-height: 1.15; letter-spacing: 0; }
-:is(.sheet-title, .sc-h > span) > small { margin-inline: 1px 5px; font: var(--fw-bold) .7em var(--font); }
+:is(.sheet-title, .sc-h > span, .rows-h):has(> small) { font-family: var(--font-num); font-size: calc(24px * var(--fs-k)); line-height: 1.15; letter-spacing: 0; }
+:is(.sheet-title, .sc-h > span, .rows-h) > small { margin-inline: 1px 5px; font: var(--fw-bold) .7em var(--font); }
 .sheet.has-hero .sheet-title { display: none; }
 .sheet.has-hero .sheet-head .icon-btn { width: 44px; height: 44px; }
 .sheet.has-hero .sheet-head .js-menu { margin-left: auto; }
@@ -1380,7 +1380,9 @@ button.hero-node:active { scale: var(--press-dot); }
   background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat;
   transition: background-color var(--m-state) var(--ease);
 }
-.row:last-child { background-image: none; }
+.row:is(:last-child, :has(+ .rows-h)) { background-image: none; }
+.rows-h { padding: var(--sp-5) 0 var(--sp-1); font-size: var(--fs-xl); }
+.rows-h:first-child { padding-top: var(--sp-3); }
 @media (hover: hover) { .row:hover { background-color: var(--c-surface-2); } }
 .row > :is(.row-t, .sc-dblock) { margin: 0 calc(-1 * var(--sp-3)) 0 calc(-1 * var(--col)); }
 .row-t { flex: none; width: var(--col); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }

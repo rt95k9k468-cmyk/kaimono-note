@@ -156,16 +156,16 @@ async function run(choice) {
   const gapSheet = page.locator(".sheet, [role=dialog]", { hasText: "日記の抜け" }).last();
   await gapSheet.waitFor({ timeout: 5000 });
   const gapText = await gapSheet.innerText();
-  t.check("抜けの紙は日付だけ（本文を出さない）", gapText.includes("2026年4月5日") && !gapText.includes(THEIRS.out), gapText.slice(0, 120));
-  t.check("写しに無い日には「書く」が無い", await page.locator(".js-gaps tr[data-day='2026-04-05'] .js-write").count() === 0);
+  t.check("抜けの紙は日付だけ（月の見出しと、左の列の日。本文を出さない）", /^2026年\s*4月$/m.test(gapText) && await page.locator(".js-gaps [data-day='2026-04-05'] .sc-dblock b").innerText() === "5" && !gapText.includes(THEIRS.out), gapText.slice(0, 120));
+  t.check("写しに無い日には「書く」が無い", await page.locator(".js-gaps .js-write[data-day='2026-04-05']").count() === 0);
   /* 「書く」でその日の log の紙が上に重なる。打って閉じると、その行が消えて一覧に戻る（daily へ移らない）。 */
-  await page.locator(".js-gaps tr[data-day='2026-04-07'] .js-write").click();
+  await page.locator(".js-gaps .js-write[data-day='2026-04-07']").click();
   const memoBox = page.locator(".sheet .js-memo").last();
   await memoBox.waitFor({ timeout: 5000 });
   await memoBox.fill("試験で書いた日");
   await page.locator(".sheet.is-open .js-ok").last().click();
   await page.waitForTimeout(600);
-  const wrote = await page.evaluate(() => ({ memo: (KN.store.dayLog("2026-04-07") || {}).memo || "", row: !!document.querySelector(".js-gaps tr[data-day='2026-04-07']"),
+  const wrote = await page.evaluate(() => ({ memo: (KN.store.dayLog("2026-04-07") || {}).memo || "", row: !!document.querySelector(".js-gaps [data-day='2026-04-07']"),
     open: !!document.querySelector(".sheet.is-open .js-gaps"), screen: KN.app.activeScreen() }));
   t.check("「書く」：その日に入り、行が消え、一覧は開いたまま・設定のまま",
     wrote.memo.includes("試験で書いた日") && !wrote.row && wrote.open && wrote.screen === "settings", JSON.stringify(wrote));

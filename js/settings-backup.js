@@ -209,9 +209,7 @@
         <p class="sheet-text">記録は変えていません。</p>
       </div>
     `);
-    const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
-    const h = KN.ui.sheet({ title: "記録の点検", content: body, footer: foot, guard: false, as: "dialog" });
-    foot.addEventListener("click", () => h.close());
+    KN.ui.sheet({ title: "記録の点検", content: body, guard: false, as: "dialog" });
   }
 
   /* ---------------- 日記の抜けを探す（日付だけ・記録は変えない） ----------------
@@ -288,26 +286,32 @@
     });
     const A = KN.screens && KN.screens.archive;
     const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
-    const body = node(html`<table class="verify-table js-gaps">
-      ${rows.map((g) => html`<tr data-day="${g.day}"><td>${jp(g.day)}</td><td>${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</td>
-        <td>${g.out || !A || !A.write ? "" : html`<button type="button" class="btn btn-soft btn-sm js-write">書く</button>`}</td></tr>`)}
-    </table>`);
+    /* 月ごとに、一日一行。左の列にその日、行はまだ書いていない罫、右に筆（押す所は行ぜんぶ）。 */
+    const body = node(html`<div class="rows js-gaps"></div>`);
+    let mo = "";
+    rows.forEach((g) => {
+      if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(jp(`${mo}-01`).slice(0, -2))}</h3>`)); }
+      const can = !g.out && A && A.write, row = node(can ? html`<button type="button" class="row js-write" aria-label="${jp(g.day)}を書く"></button>` : html`<div class="row"></div>`);
+      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</span>`));
+      if (can) row.append(node(html`<span class="row-chevron">${icon("edit")}</span>`));
+      row.dataset.day = g.day;
+      body.append(row);
+    });
     body.addEventListener("click", (e) => {
       const b = e.target.closest(".js-write");
       if (!b) return;
       KN.motion.fire("select");
-      A.write(b.closest("tr").dataset.day);
+      A.write(b.dataset.day);
     });
     /* 書いた日は消す（打った先から保存されるので、store の知らせで見る）。 */
     const off = store.subscribe(() => {
-      body.querySelectorAll("tr[data-day]").forEach((tr) => {
-        const d = store.dayLog(tr.dataset.day);
-        if (d && String(d.memo || "").trim()) tr.remove();
+      body.querySelectorAll(".row[data-day]").forEach((el) => {
+        const d = store.dayLog(el.dataset.day);
+        if (d && String(d.memo || "").trim()) el.remove();
       });
+      body.querySelectorAll(".rows-h").forEach((el) => { if (!el.nextElementSibling || !el.nextElementSibling.matches(".row")) el.remove(); });
     });
-    const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
-    const h = KN.ui.sheet({ title: "日記の抜け", content: body, footer: foot, guard: false, as: "dialog", onClose: off });
-    foot.addEventListener("click", () => h.close());
+    KN.ui.sheet({ title: "日記の抜け", content: body, guard: false, as: "dialog", onClose: off });
   }
 
   /* ---------------- バックアップ（「›」の先） ---------------- */
@@ -577,12 +581,7 @@
           ${auditText(audit) ? html`<p class="js-audit-line sheet-text">${auditText(audit)}</p>` : ""}` : ""}
       </div>
     `);
-    const foot = node(html`<button class="btn btn-soft btn-block">閉じる</button>`);
-    const h = KN.ui.sheet({
-      title: r.ok ? "バックアップを確かめました" : "バックアップではありません",
-      content: body, footer: foot, guard: false, as: "dialog",
-    });
-    foot.addEventListener("click", () => h.close());
+    KN.ui.sheet({ title: r.ok ? "バックアップを確かめました" : "バックアップではありません", content: body, guard: false, as: "dialog" });
     render();
   }
 
@@ -1269,18 +1268,18 @@
       card(navRow({ title: "この端末", value: roomPart(KN.backup.usage()), onTap: () => go("device") })),
       head("戻す——いまの記録を置きかえる"),
       card(
-        inkRow({ ico: "undo", title: "ファイルから戻す", onTap: () => file.click() }),
+        inkRow({ ico: "paper", title: "ファイルから戻す", onTap: () => file.click() }),
         /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。数は出さない（題が電話の幅で一行に
            収まるように。数は「この端末」の一枚に）。無ければ薄く、押すと「まだ…ありません」。 */
-        inkRow({ ico: "undo", title: "自動バックアップから戻す", off: !snaps.length, onTap: openSnapshots }),
+        inkRow({ ico: "clock", title: "自動バックアップから戻す", off: !snaps.length, onTap: openSnapshots }),
         /* つないでいなければ薄く、押せば先にすることを言う（つなぐのは設定のいちばん上の Dropbox）。 */
         db ? inkRow({
-          ico: "undo", title: "Dropbox から戻す", off: !db.connected,
+          ico: "cloud", title: "Dropbox から戻す", off: !db.connected,
           onTap: db.connected ? openDropboxBackups : () => KN.ui.toast("先に Dropbox をつないでください（設定のいちばん上）"),
         }) : null,
         /* 予備（js/spare.js。保4）：端末の中の三つ目の置き場。置けた日があるときだけ。 */
-        spares.length ? inkRow({ ico: "undo", title: "予備から戻す", onTap: openSpares }) : null,
-        gone.length ? inkRow({ ico: "undo", title: "さっき消したもの", value: `${gone.length}件`, onTap: openGone }) : null
+        spares.length ? inkRow({ ico: "copy", title: "予備から戻す", onTap: openSpares }) : null,
+        gone.length ? inkRow({ ico: "trash", title: "さっき消したもの", value: `${gone.length}件`, onTap: openGone }) : null
       ),
       file,
       verify,

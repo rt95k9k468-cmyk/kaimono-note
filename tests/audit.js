@@ -108,7 +108,7 @@ const { open, checker } = require("./lib");
     S1.text.slice(0, 120));
   t.check("点検しても記録は一字も変わらない", await page.evaluate((b) => JSON.stringify(KN.store.get()) === b, before));
   t.check("点検の紙に絵文字なし", !/\p{Extended_Pictographic}/u.test(S1.text));
-  await page.locator("button", { hasText: "閉じる" }).last().click();
+  await page.locator(".sheet.is-open .js-close").last().click();
   await page.waitForTimeout(300);
 
   /* ---------------- 後半：復元・確かめで、ファイルの食い違い ---------------- */
@@ -125,7 +125,7 @@ const { open, checker } = require("./lib");
   const V = await page.evaluate(() => document.querySelector(".js-audit-line").textContent);
   t.check("確かめの紙：「このファイルには食い違いが2件」（持ち主の無い品物・日付の欠け）",
     V.includes("食い違いが2件") && V.includes("持ち主の無い品物 1") && V.includes("日付の欠けた記録 1"), V);
-  await page.locator("button", { hasText: "閉じる" }).last().click();
+  await page.locator(".sheet.is-open .js-close").last().click();
   await page.waitForTimeout(300);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });
   await page.waitForSelector(".js-ok");

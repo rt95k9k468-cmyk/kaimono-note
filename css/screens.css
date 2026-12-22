@@ -536,8 +536,8 @@
 .todo-head.is-empty { border-bottom-color: var(--c-border); font-size: var(--fs-row); color: var(--c-text-3); }
 .todo-group.is-empty { margin-bottom: 0; }
 .todo-today-empty { margin: 0; padding: var(--sp-3) var(--gut); color: var(--c-text-2); font-size: var(--fs-md); }
-/* 掴んだ行が落ちる棚 */
-.todo-group.is-drop-target { background: var(--c-primary-soft); }
+/* 運ぶ先の印：その場の罫が刷り色の 3px に太る（囲みも地も敷かない）。まとまりへは頭の罫、行のあいだは行の罫。 */
+:is(.todo-group.is-drop-target, .tl-someday-sec.is-aim) > .todo-head { border-bottom-color: var(--c-fig); box-shadow: inset 0 -3px 0 var(--c-fig); }
 .item-wrap.todo-wrap .item.todo { display: grid; grid-template-columns: var(--col) 30px minmax(0, 1fr) auto 44px; align-items: center; gap: 0; min-height: var(--row-h-card); padding: var(--sp-2) calc(var(--gut) - 8px) var(--sp-2) var(--gut); }
 .todo-lead { display: contents; }
 .todo-lead > .check { grid-area: 1 / 5; justify-self: center; }
@@ -1233,10 +1233,13 @@
 .set-foot .set-nw { white-space: nowrap; }
 
 /* 保存したバックアップを確かめた結果。このファイルといまを、数で並べるだけ。 */
-.verify-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.verify-table th, .verify-table td { padding: var(--sp-1) 0; text-align: right; }
-.verify-table th:first-child, .verify-table td:first-child { text-align: left; color: var(--c-text-2); }
-.verify-table th { font-size: var(--set-fs-foot); font-weight: var(--fw-regular); color: var(--c-text-3); }
+.verify-table { width: calc(100% + var(--gut)); border-collapse: collapse; font: 500 var(--fs-xl) / 1.2 var(--font-num); }
+.verify-table tr { height: var(--row-h-compact); }
+.verify-table tr + tr { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.verify-table :is(th, td) { padding: 0 0 0 var(--sp-4); text-align: right; }
+.verify-table :is(th, td):last-child { padding-right: var(--gut); }
+.verify-table td:first-child { padding-left: var(--col); text-align: left; font: var(--fw-regular) var(--fs-md) / 1.4 var(--font); }
+.verify-table th { font: var(--fw-regular) var(--fs-xs) / 1.4 var(--font); color: var(--c-text-2); }
 
 /* ---- カードと行 ---- */
 
@@ -1254,7 +1257,7 @@
 .set-card + .set-card { margin-top: var(--sp-6); }
 .set-foot + .set-card { margin-top: var(--sp-6); }
 .set-head + .set-foot { padding-top: var(--sp-3); background: linear-gradient(var(--c-text) 0 0) var(--gut) 0 / 100% 1px no-repeat; }
-.set-card.is-pad:has(> .field:only-child) { padding-block: 0; }
+.set-card.is-pad:has(> :is(.field:only-child, .diet-steps:only-child)) { padding-block: 0; }
 
 .set-row {
   display: flex;
@@ -1336,6 +1339,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.35;
 }
 .set-chev {
   flex: none;
@@ -3096,11 +3100,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* 用事を運んでいるあいだ、指の下にある日。ここへ落とすと日付が変わります
    ——棚を縦に積んでいたころ、下の棚へ運んでいたのと同じことです。 */
-.cal-day.is-drop {
-  background: var(--c-primary-soft);
-  outline: 2px solid var(--c-primary-fill);
-  outline-offset: -2px;
-}
+.cal-day.is-drop { background: var(--c-ink-4); box-shadow: inset 0 3px 0 var(--c-fig); }
 
 .tl-shelves > .todo-group { position: relative; z-index: 0; }
 /* 紙の中では、いちばん上の見出しの上の線は要りません（紙のふちが
@@ -3460,12 +3460,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .nt-row.js-tree-note, .nt-row.js-book { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .is-carrying .nt-row.is-stick { position: static; }
 .nt-grp.is-carried { opacity: .35; }
-.nt-row.is-drop-into, .nt-row.is-drop-into.is-stick { background-color: var(--c-primary-soft); box-shadow: inset 0 0 0 2px var(--c-primary-fill); }
+.nt-row.is-drop-into, .nt-row.is-drop-into.is-stick { background-color: var(--c-ink-3); }
 .nt-carry { position: fixed; z-index: var(--z-lift); margin: 0; pointer-events: none; scale: 1.025;
   background-color: var(--c-surface); box-shadow: var(--shadow-3); opacity: .94; transition: none; }
-.nt-drop { position: fixed; z-index: var(--z-lift); height: 2px; background: var(--c-primary-fill); pointer-events: none; }
-.nt-drop::before { content: ""; position: absolute; left: -6px; top: -3px; width: 8px; height: 8px; box-sizing: border-box;
-  border: 2px solid var(--c-primary-fill); border-radius: 50%; background: var(--c-surface); }
+.nt-drop { position: fixed; z-index: var(--z-lift); height: 3px; background: var(--c-fig); pointer-events: none; }
 /* 書く紙の道すじ（題の上）と中のノート（本文の下）。 */
 .note-path { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-1); margin: 0 0 var(--sp-1);
   font-size: var(--fs-sm); color: var(--c-text-2); }
@@ -4320,11 +4318,7 @@ button.note-when:active { opacity: var(--press-fade); }
   transition-delay: var(--m-press);
 }
 .tl-list > li.tl-row.is-sizing { z-index: 2; box-shadow: var(--shadow-2); border-radius: var(--r-md); }
-.tl-row.is-lifted {
-  opacity: .5;
-  transform: scale(.98);
-  transition: opacity var(--m-press) var(--ease), transform var(--m-press) var(--ease);
-}
+.tl-row.is-lifted { opacity: .35; transition: opacity var(--m-press) var(--ease); }
 /* 運んでいるあいだは、指は運ぶためのものです。長押しはふつう文字を
    選ぶ合図なので、そのままだと運びながら題が青く反転していきました。 */
 .tl-list.is-dragging {
@@ -4334,17 +4328,9 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 .tl-list.is-dragging .tl-row { transition: transform var(--m-reorder) var(--ease-out); }
 
-/* 置き場の印。用事のあいだへ入るときは、その境目に線を引きます。 */
 .tl-row.is-aim { position: relative; }
-.tl-row.is-aim::before {
-  content: "";
-  position: absolute;
-  left: 44px; right: var(--sp-4);
-  bottom: -1px;
-  height: 2.5px;
-  background: var(--c-primary);
-}
-.tl-row.is-aim.is-aim-before::before { bottom: auto; top: -1px; }
+.tl-row.is-aim::before { content: ""; position: absolute; left: calc(var(--gut) + var(--col)); right: 0; bottom: -1px; height: 3px; background: var(--c-fig); }
+.tl-row.is-aim.is-aim-before::before { bottom: auto; top: -2px; }
 
 /* ---- 左の列は、一本の時間軸 ----
 
@@ -4365,8 +4351,8 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-aim-line {
   position: absolute;
   left: 0; top: 0;
-  height: 2.5px;
-  background: var(--c-primary);
+  height: 3px;
+  background: var(--c-fig);
   opacity: 0;
   pointer-events: none;
   /* **時間はかけません。** 線が指を追いかけると、狙った高さと線の高さが
@@ -4389,15 +4375,14 @@ button.note-when:active { opacity: var(--press-fade); }
      下の時間割が読めません。要るのは「何を運んでいるか」だけ。 */
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   max-width: min(74vw, 300px);
-  padding: 7px 14px 7px 7px;
+  padding-right: var(--sp-4);
   /* 掴んだ絵の高さに中心を合わせて出します（top は JS が実測）。 */
   transform: translateY(0);
   margin-top: -22px;
   background: var(--c-surface);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .10);
-  opacity: .97;
+  box-shadow: var(--shadow-2);
   /* **持ち上がる動きだけ、時間をかけます。** 運んでいる最中の縦は指の
      ぶんそのままなので、transform に transition を掛けてはいけません
      （掛けると指から遅れて、狙った高さと影の高さがずれます）。 */
@@ -4409,10 +4394,10 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-ghost-mark {
   flex: none;
   display: grid; place-items: center;
-  width: 30px; height: 30px;
+  width: 44px; height: 44px;
   background: var(--cat, var(--c-primary-fill));
 }
-.tl-ghost-mark .todo-mark { width: 18px; height: 18px; }
+.tl-ghost-mark .todo-mark { width: 24px; height: 24px; }
 /* **絵は白抜き（塗りの上の字の色）で塗り直します。** マスクは `.tl-node .todo-mark.is-split` に
    書いてあって、丸薬の中にいることが条件です——札の中の写しはその外なので、
    マスクも地も掛からず、丸が空っぽになっていました。ここは進み具合を
@@ -4425,7 +4410,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-ghost-body { min-width: 0; display: flex; flex-direction: column; }
 .tl-ghost-when { font-size: var(--fs-xs); color: var(--c-text-3); line-height: var(--lh-tight); }
 .tl-ghost-title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -4439,17 +4424,15 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-trash {
   display: grid;
   place-items: center;
-  width: 56px; height: 56px;
+  width: 100%; height: 100%;
+  padding-bottom: var(--tab-drop);
   background: var(--c-danger);
-  color: var(--c-text-on);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .22);
+  color: var(--c-bg);
   pointer-events: none;
-  animation: tl-ghost-in var(--m-state) var(--ease-out) both;
-  transition: transform var(--m-press) var(--ease-out);
 }
-.tl-trash svg { width: 26px; height: 26px; }  /* 入れもの：56の丸 */
-/* 狙いが当たったら、ひとまわり大きく。 */
-.tl-trash.is-armed { transform: scale(1.14); }
+.tl-trash svg { width: 30px; height: 30px; transition: transform var(--m-press) var(--ease-out); }  /* 入れもの：＋と同じ角 */
+/* 狙いが当たったら、絵がひとまわり大きく。 */
+.tl-trash.is-armed svg { transform: scale(1.4); }
 @media (prefers-reduced-motion: reduce) {
   .tl-ghost { animation: none; }
 }
@@ -4469,7 +4452,6 @@ button.note-when:active { opacity: var(--press-fade); }
      そこより上に来るように空けること（実測：18px では 4px かぶった）。 */
   margin-bottom: 30px;
   transform: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 /* 列のいちばん上だけは、上に出す場所がないので下へ返します。 */
 .tl-aim-line.is-under .tl-band-time {
@@ -4477,24 +4459,15 @@ button.note-when:active { opacity: var(--press-fade); }
   top: 100%;
   margin: 30px 0 0;
 }
-/* 長期タスクの欄へ運んでいるあいだ。**受け皿ぜんぶ**を光らせます
-   ——あそこには行が無いこともあるので、行を光らせる手が使えません。 */
-.tl-someday-sec.is-aim {
-  background: color-mix(in srgb, var(--c-primary) 8%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c-primary) 40%, transparent);
-  border-radius: var(--r-md);
-}
 
 .tl-band-time {
   position: absolute;
   left: 0; top: 50%;
   transform: translate(-4px, -50%);
-  padding: 3px 8px;
-  background: var(--c-primary);
+  padding: 6px 8px;
+  background: var(--c-primary-fill);
   color: var(--c-text-on);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  font-variant-numeric: tabular-nums;
+  font: 700 var(--fs-xl) / 1 var(--font-num);
   white-space: nowrap;
 }
 
