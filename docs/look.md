@@ -162,13 +162,14 @@ theme-color・manifest は白と墨のまま。
 | 字 | `--c-text` `--c-text-2` `--c-text-3` `--c-text-on` | #15171a・#4c5056・#666a71・塗りの上 | 変わる |
 | 線 | `--c-border` `--c-border-2` | 行の罫 #e4e6ea・押せる縁 #b7bcc4（表の頭の罫は `--c-text`） | 変わる |
 | 刷り色 | `--c-ink` `--c-fig` `--c-ink-2` `--c-ink-3` `--c-ink-4` `--c-primary` `--c-primary-2` `--c-primary-soft` `--c-primary-ink` `--c-primary-fill` `--c-now` | その日の色。字は -ink（4.5）、図・絵・いまの線・大きな数は -fig（3）、その濃さ違いが 58・30・13%、塗りは -fill、薄い地は -soft | 変わる |
+| 選び | `--c-sel` `--c-sel-on` | 選んでいる駒・札・いまの席の罫は墨（`--c-text`）、その上の字は地 | 変わる |
 | 土日 | `--c-sat` `--c-sun` | 青・赤（暦の約束。刷り色によらない） | 変わる |
 | 役目の色 | `--c-ai` `--c-ai-soft` `--c-take` `--c-take-soft` `--c-yamabuki` `--c-yamabuki-fill` `--c-yamabuki-soft` `--c-fuji` `--c-fuji-soft` `--c-kaki` `--c-kaki-fill` `--c-kaki-soft` | 名前だけ。みな刷り色へ渡す | 同じ |
 | 値札・注意 | `--c-accent` `--c-accent-soft` `--c-accent-ink` `--c-cool-soft` `--c-cool-ink` `--c-danger` `--c-danger-soft` `--c-warn` | 値札は刷り色、注意だけ赤 | 変わる |
 | からだの色 | `--c-m-steps` `--c-m-steps-lit` `--c-m-burn` `--c-m-burn-lit` `--c-m-sleep` `--c-m-sleep-lit` `--c-m-drink` `--c-m-drink-lit` | 刷り色とその 58% | 同じ |
 | 食事の時 | `--c-slot-b` `--c-slot-l` `--c-slot-d` `--c-slot-s` `--c-slot-a` `--c-slot-b-soft` `--c-slot-l-soft` `--c-slot-d-soft` `--c-slot-s-soft` | 朝→間食を刷り色の濃い順に | 同じ |
 | 影 | `--shadow-1` `--shadow-2` `--shadow-3` | なし・小窓・紙 | 変わる |
-| 角 | `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-full` | 駒 6・小窓 10・紙 14・16・999px | 同じ |
+| 角 | `--r-sm` `--r-md` `--r-lg` `--r-xl` `--r-full` | みな 0（断ち切った紙）。`--r-full` だけ 999px＝済ませる丸 | 同じ |
 | 余白 | `--sp-1` `--sp-2` `--sp-3` `--sp-4` `--sp-5` `--sp-6` `--sp-8` `--sp-10` | 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40px | 同じ |
 | 字の大きさ | `--fs-k` `--fs-2xs` `--fs-xs` `--fs-sm` `--fs-sub` `--fs-md` `--fs-lg` `--fs-row` `--fs-xl` `--fs-2xl` `--fs-3xl` | 倍率 / 10 / 11 / 13 / 13 / 15 / 17 / 17 / 21 / 28 / 40px（×倍率） | 同じ |
 | 字の太さ | `--fw-regular` `--fw-bold` | 400 / 700 | 同じ |

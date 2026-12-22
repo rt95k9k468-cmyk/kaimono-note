@@ -98,24 +98,38 @@
 
   /* ---- 部品（REDESIGN 5節）：日付の塊・状態の丸薬・行。CSS は .sc-dblock・.sc-pill・.sc-row ---- */
 
-  /** 日付の塊：月/日・曜・「今日／明日／あと◯日」（14日以内）。左の列に立つ。 */
-  function dblock(date, today) {
-    const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay(), n = Math.round((t - new Date(today + "T00:00:00Z")) / 864e5);
-    const left = n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && n <= 14 ? `あと${n}日` : "";
-    return node(html`<span class="sc-dblock" data-date="${date}"><b>${`${t.getUTCMonth() + 1}/${t.getUTCDate()}`}</b><span data-w="${String(w)}">${"日月火水木金土"[w]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
+  /** 日付の塊：日の数字と、その下に月と曜。左の列に立つ。inMonth は月の見出しの下（月は言わない）。 */
+  function dblock(date, today, inMonth) {
+    const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay();
+    return node(html`<span class="sc-dblock" data-date="${date}"><b>${String(t.getUTCDate())}</b><span>${inMonth ? "" : `${t.getUTCMonth() + 1}月 `}<i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
+  }
+  /** 「今日／明日／あと◯日」（14日以内）。一行目の題の下に立つ。 */
+  function leftOf(date, today) {
+    const n = Math.round((new Date(date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
+    return n < 0 || n > 14 ? null : node(html`<span class="sc-left${n < 2 ? " is-near" : ""}">${n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`}</span>`);
   }
 
   /** 月の塊（日の分からない予定・将来）：月の数字・（年が今と違えば年）。 */
   const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}"><b>${String(+date.slice(5, 7))}<small>月</small></b>${date.slice(0, 4) !== today.slice(0, 4) ? html`<span>${`${+date.slice(0, 4)}年`}</span>` : ""}</span>`);
 
-  /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。 */
-  function days(list, today) {
+  /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。
+      左の列は日だけ。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
+  function days(list, today, inMonth) {
     const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
     for (const [d, li] of list) {
       if (!by.has(d)) ul.append(by.set(d, node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`)).get(d));
+      const hit = li.querySelector(".sc-row-hit"), lead = hit && hit.firstElementChild, end = hit && hit.lastElementChild;
+      if (lead && lead.matches(".sc-ped, .sc-face")) {
+        lead.remove();
+        if (end.matches(".sc-chev")) end.replaceWith(lead); else if (!end.matches(".sc-face, .sc-end") && !li.querySelector(":scope > .check")) hit.append(lead);
+      }
       by.get(d).lastChild.append(li);
     }
-    for (const [d, g] of by) g.prepend(dblock(d, today));
+    for (const [d, g] of by) {
+      const left = leftOf(d, today), main = left && g.querySelector(".sc-row-main");
+      if (main) { main.append(left); main.closest(".sc-row").classList.add("has-pill"); }
+      g.prepend(dblock(d, today, inMonth));
+    }
     return ul;
   }
 

@@ -34,6 +34,9 @@
   --c-border:      #e4e6ea;
   --c-border-2:    #b7bcc4;
 
+  /* --- 選んでいるものは墨（刷り色は時間と「刷る」＋・保存だけ） --- */
+  --c-sel: var(--c-text); --c-sel-on: var(--c-bg);
+
   /* --- その日の一色。primary＝字、-ink＝薄い地の上の字、-fill＝塗り、--c-ink＝線と図 --- */
   --c-primary:     #15171a;
   --c-primary-2:   color-mix(in srgb, var(--c-primary) 88%, #000);
@@ -132,8 +135,8 @@
   --z-pad:   400;
   --z-top:   600;
 
-  /* --- 角：小 6・中 10・小窓 14・紙 16。まるい札（丸薬）は作らない --- */
-  --r-sm: 6px;
+  /* --- 角：立てる（断ち切った紙と活字）。丸い形は「済ませる丸」だけ --- */
+  --r-sm: 0px;
   /* 上に重なる一枚を、下の一枚がどれだけ控えて受けるか。**一つの数から
      出すこと**——js/edge-back.js の PARALLAX と揃っていないと、押して
      戻るのと指で戻るのとで、同じ一段が二通りの遠さに見えます。 */
@@ -141,13 +144,13 @@
   --push-e: cubic-bezier(.32, .72, 0, 1);
   --push-shadow: -10px 0 24px rgba(0, 0, 0, .14);
 
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 16px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --r-xl: 0px;
   --r-full: 999px;
 
   /* --- spacing --- */
-  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
   --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
 
   /* --- 行の背丈（roadmap-unify の U12）---
@@ -177,7 +180,7 @@
      書くこと——掛け忘れた字だけが、大きくしても取り残される（docs/look.md）。 */
   --fs-k: 1;
   --fs-xs: calc(11px * var(--fs-k)); --fs-sm: calc(13px * var(--fs-k)); --fs-md: calc(15px * var(--fs-k));
-  --fs-lg: calc(17px * var(--fs-k)); --fs-xl: calc(21px * var(--fs-k));  --fs-2xl: calc(28px * var(--fs-k));
+  --fs-lg: calc(17px * var(--fs-k)); --fs-xl: calc(21px * var(--fs-k)); --fs-2xl: calc(28px * var(--fs-k));
   --fs-sub: calc(13px * var(--fs-k)); --fs-row: calc(17px * var(--fs-k));  /* 副の一行・行の題（意8。見比べで足した） */
   --fs-2xs: calc(10px * var(--fs-k)); --fs-3xl: calc(40px * var(--fs-k));  /* 小さな印・大きな見出し（意8。同上） */
 
@@ -1038,7 +1041,7 @@ a { color: var(--c-primary); }
 .tab svg, .tab-ico-face svg { width: 24px; height: 24px; stroke-width: 1.7; }  /* 入れもの：下の帯の席 */
 .tab .tab-ico { display: grid; place-items: center; width: 40px; height: 25px; }
 .tab-ico-face { grid-area: 1 / 1; display: grid; place-items: center; }
-.tab[aria-selected="true"] { color: var(--c-ink); font-weight: var(--fw-bold); }
+.tab[aria-selected="true"] { color: var(--c-sel); font-weight: var(--fw-bold); }
 /* いまの席の絵は塗り。塗りと線は同じ座標に重ねてある（util.js）ので、切り替わっても絵は動かない。 */
 .tab[aria-selected="true"] .tab-ico-face.is-on .ui-ico .ico-line { display: none; }
 .tab[aria-selected="true"] .tab-ico-face.is-on .ui-ico .ico-solid { display: block; }
@@ -1055,17 +1058,17 @@ a { color: var(--c-primary); }
 .tab-ico-face.is-poke[data-sig="book"]  { animation-name: poke-rock; transform-origin: 50% 100%; }
 
 @keyframes poke-hop {
-  0%   { translate: 0 0;    scale: 1; }
-  18%  { translate: 0 0;    scale: 1.12 .86; }
+  0%   { translate: 0 0; scale: 1; }
+  18%  { translate: 0 0; scale: 1.12 .86; }
   45%  { translate: 0 -5px; scale: .94 1.08; }
-  72%  { translate: 0 0;    scale: 1.06 .94; }
-  100% { translate: 0 0;    scale: 1; }
+  72%  { translate: 0 0; scale: 1.06 .94; }
+  100% { translate: 0 0; scale: 1; }
 }
 @keyframes poke-roll {
-  0%   { translate: 0 0;    rotate: 0deg; }
-  30%  { translate: 5px 0;  rotate: -9deg; }
+  0%   { translate: 0 0; rotate: 0deg; }
+  30%  { translate: 5px 0; rotate: -9deg; }
   62%  { translate: -2px 0; rotate: 4deg; }
-  100% { translate: 0 0;    rotate: 0deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 @keyframes poke-beat {
   0%   { scale: 1; }
@@ -1076,11 +1079,11 @@ a { color: var(--c-primary); }
   100% { scale: 1; }
 }
 @keyframes poke-rock {
-  0%   { translate: 0 0;    rotate: 0deg; }
+  0%   { translate: 0 0; rotate: 0deg; }
   28%  { translate: 0 -3px; rotate: -11deg; }
-  58%  { translate: 0 0;    rotate: 7deg; }
+  58%  { translate: 0 0; rotate: 7deg; }
   80%  { rotate: -2deg; }
-  100% { translate: 0 0;    rotate: 0deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 
 /* 設定の歯車は、押すと半周まわる（head.js）。歯は8つ（45度ごと）なので、半周で
@@ -1091,22 +1094,13 @@ a { color: var(--c-primary); }
   to   { rotate: 180deg; }
 }
 
-/* 数のバッジ。絵の右上に、少しはみ出して乗る。 */
+/* 残りの数。絵の右肩に、指数のように小さく（丸い札にはしない）。 */
 .tab-badge {
   position: absolute;
-  top: 4px; left: 50%;
-  translate: 7px 0;
-  min-width: 16px; height: 16px;
-  padding: 0 5px;
-  border-radius: var(--r-full);
-  background: var(--c-primary-fill);
-  color: var(--c-text-on);
-  box-shadow: 0 0 0 2px var(--c-bg);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  display: grid;
-  place-items: center;
-  line-height: 1;
+  top: 5px; left: 50%;
+  translate: 13px 0;
+  font: 800 14px / 1 var(--font-num);
+  color: var(--c-ink);
   /* 出てきたとき（0 → 1 件）は、ぽんと膨らんで現れる。数が変わったときの
      持ち上げ（`is-m-number`、app.js）は `transform`、これは `scale:` なので
      取り合わない。付くのは要素ができたときだけ（数が変わっても作り直さない）。 */
@@ -1132,7 +1126,7 @@ a { color: var(--c-primary); }
   --lens-ms: 0ms;
   transition: transform var(--lens-ms) var(--lens-ease, var(--ease-out));
 }
-.tab-lens::before { content: ""; position: absolute; inset: -1px 0 auto; height: 4px; background: var(--c-primary-fill); }
+.tab-lens::before { content: ""; position: absolute; inset: -1px 0 auto; height: 4px; background: var(--c-sel); }
 
 /* ---------------- ＋ は角 ----------------
    画面の右下の角いっぱいの、その日の色の一枚。帯と同じ背で、帯はそのぶん右を空ける。設定では出さず、帯が右端まで。 */
@@ -1242,7 +1236,7 @@ a { color: var(--c-primary); }
   .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: 600 14px/28px var(--font-num); text-align: center; cursor: pointer; }
   .rail-mini-g .is-out { color: var(--c-border-2); }
   /* 見ている日は塗り、今日は下線（上の帯の暦と同じ）。 */
-  .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); border-radius: 0; }
+  .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); }
   .rail-mini-g .is-here { background: var(--c-primary-fill); color: var(--c-text-on); border-radius: var(--r-sm); }
   /* ノートの席は木が列を使う。畳んだ列・背の低い窓にも暦は出さない。 */
   :root:is([data-screen="notes"], .rail-fold) .rail-mini { display: none; }
@@ -1308,7 +1302,7 @@ a { color: var(--c-primary); }
   /* 写真の段は取らない（背が足りない）：地の色の一段に墨の字、盆は形を持たない。 */
   .head, .head[data-sky] { --head-ink: var(--c-text); background: var(--c-bg); }
   .head[data-sky]::before { display: none; }
-  .head-tray { padding: 0; min-height: 0; border-radius: 0; background: none; }
+  .head-tray { padding: 0; min-height: 0; background: none; }
   .head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-columns: auto; column-gap: var(--sp-3);
     align-items: start; padding: var(--sp-1) var(--sp-4) 0 0; }
   .head > .topbar, .topbar-row { display: contents; }
@@ -1405,6 +1399,7 @@ a { color: var(--c-primary); }
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
    灰の字と線を一段濃く。オフの人には何も変わらない。面は塗ってあるので、ほかに足すものは無い。 */
 @media (prefers-contrast: more) {
+  .day-d { --p: 100% !important; }
   :root, :root[data-paper] { --c-text-2: #33363b; --c-text-3: #43474d; --c-border: #a9aeb6; --c-border-2: #8b919a; }
   :root[data-theme="dark"] { --c-text-2: #d5d8dc; --c-text-3: #bcc0c7; --c-border: #50555d; --c-border-2: #6a7079; }
 }

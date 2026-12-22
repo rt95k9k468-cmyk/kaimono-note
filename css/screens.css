@@ -163,9 +163,11 @@
 }
 
 /* ---- 題 ----
-   日にちの数字を、写真の下の端に立てる。色は紙の色なので、下の紙がそのまま数字の形に伸び上がって見える（暗い面は白）。
-   行の背は数字の背ぴったり（.686em ＝ KN Num の数字の高さ）で、下の端は紙と一本の線になる。右に 月・曜日 と 年・節気。
+   日にちの数字を、写真の下の端に立てる。線で組んだ数字に、下の紙が一日をかけて満ちてくる（0時に 0、24時に満ちる。暗い面は白）
+   ——過ぎた日は満ちきり、先の日は線だけ。満ちぐあい --p は util.js の paintDayTitleInto が書く。
+   行の背は数字の背ぴったり（.7em）で、下の端は紙と一本の線になる。右に 月・曜日 と 年・節気。
    DOM の順（12月22日火曜日）は読み上げと試験のために変えず、置く場所だけ格子で言う。**どの日を見ていても大きさは同じ。** */
+@property --p { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
 .topbar-dayrow {
   display: flex;
   align-items: flex-end;
@@ -188,14 +190,16 @@
 .day-d {
   grid-column: 1; grid-row: 1 / -1;
   align-self: end;
-  height: .7em;
-  margin-right: 11px;
+  box-sizing: border-box; height: calc(.73em + 1px);
+  margin: 0 calc(11px - .07em) -1px -1px; padding: .03em .07em 1px 1px;   /* 線の外の半分・丸い字の頭のはみ出し・詰めた字の右の端を切らない */
   overflow: clip;
-  overflow-clip-margin: 0px;
-  font: 740 calc(118px * var(--day-k, 1)) / .714 var(--font-num-xl); font-variant-numeric: proportional-nums;
+  font: var(--w, 400) calc(118px * var(--day-k, 1)) / .714 var(--font-num-xl); font-variant-numeric: proportional-nums;
   letter-spacing: -.045em;
-  color: var(--head-num);
+  color: transparent; -webkit-text-stroke: max(1px, .0135em) var(--head-num);
+  transition: --p var(--m-season) var(--ease-out);
 }
+.day-d, .day-d .roll > .roll-in, .day-d .roll::before { background: linear-gradient(0deg, var(--head-num) var(--p), transparent 0) no-repeat; -webkit-background-clip: text; background-clip: text; }
+@starting-style { .day-d { --p: 0%; } }
 .day-m, .day-pre, .day-w { grid-row: 1; font-size: var(--fs-lg); line-height: 1.35; font-weight: var(--fw-bold); white-space: nowrap; }
 .day-m { grid-column: 2; font-size: var(--fs-xl); }
 .day-pre { grid-column: 3; }
@@ -237,10 +241,10 @@
   pointer-events: none;
   animation: roll-out var(--m-roll) var(--ease-out) var(--roll-d) both;
 }
-.topbar-title .roll.is-up   { --roll-from: .5em;  --roll-to: -.5em; }
+.topbar-title .roll.is-up   { --roll-from: .5em; --roll-to: -.5em; }
 .topbar-title .roll.is-down { --roll-from: -.5em; --roll-to: .5em; }
 /* 日にちは紙の中から立ち上がり、紙の中へ沈む（枠が数字の背で切れているので、縁から現れる）。 */
-.day-d .roll.is-up   { --roll-from: .8em;  --roll-to: -.8em; }
+.day-d .roll.is-up   { --roll-from: .8em; --roll-to: -.8em; }
 .day-d .roll.is-down { --roll-from: -.8em; --roll-to: .8em; }
 @keyframes roll-in {
   from { transform: translateY(var(--roll-from)); opacity: 0; }
@@ -433,11 +437,14 @@
   /* 週と月で同じ大きさ——段を替えるあいだに升の背が変わらない。 */
   width: 36px; height: 32px;
   border-radius: var(--r-sm);
-  font: 650 calc(22px * var(--fs-k)) / 1 var(--font-num);
+  font: var(--w, 400) calc(22px * var(--fs-k)) / 1 var(--font-num);
   letter-spacing: -.01em;
   color: var(--c-text);
   transition: color var(--m-state) var(--ease);
 }
+/* 日の重さは、字の重さ：数字の太さ＝その日の埋まりぐあい（plan.js の loadOf）。印の点も棒も置かない。 */
+[data-load] { --w: 400; } [data-load="1"] { --w: 560; } [data-load="2"] { --w: 660; } [data-load="3"] { --w: 740; } [data-load="4"] { --w: 800; }
+:is(.cal-day, .wk-day, .mo-date)[data-load="0"]:not(.is-sun, .is-hol, .is-sat, .is-holiday, [data-wd="0"], [data-wd="6"]) > span:first-child { color: var(--c-text-2); }
 /* 祝日（is-hol。js/holiday.js）は日曜と同じ色。土曜の祝日には is-sat を付けない（cal-grid.js）。 */
 .cal-day.is-sun .cal-n,
 .cal-day.is-hol .cal-n { color: var(--c-sun); }
@@ -505,11 +512,11 @@
    色は**淡く**——地へ 55% 混ぜた色。
    地のまま（濃い青・赤）だと、暦の中でここだけ強く浮いていました（実機）。 */
 .cal-bar {
-  width: 22px; height: 3px; border-radius: var(--r-full);
+  width: 22px; height: 3px;
   background: var(--c-border-2); overflow: hidden;
 }
 .cal-bar i {
-  display: block; height: 100%; border-radius: var(--r-full);
+  display: block; height: 100%;
   background: color-mix(in srgb, var(--bar) 55%, var(--c-bg));
 }
 .cal-bar i.is-dry  { --bar: var(--c-m-drink); }
@@ -546,7 +553,7 @@
 .todo-mark { display: flex; }
 .item.todo .todo-mark, .item.todo .todo-mark .p-icon { width: 22px; height: 22px; }  /* 入れもの：札の絵 */
 /* 絵の無い用事は、小さな四角。 */
-.todo-dot { display: block; width: 10px; height: 10px; margin: auto; border-radius: 2px; background: var(--c-ink-4); }
+.todo-dot { display: block; width: 10px; height: 10px; margin: auto; background: var(--c-ink-4); }
 .item.is-checked .todo-mark { opacity: .45; filter: grayscale(1); }
 .item.todo .item-body { grid-area: 1 / 3; align-self: center; gap: 0; }
 .item.todo .item-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; line-height: 1.4; }
@@ -573,7 +580,7 @@
 .wear-set { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2) var(--sp-3); padding-top: var(--sp-2); }
 .js-clothed + .wear-grid, .wear-grid + .diet-why { margin-top: var(--sp-2); }
 .wear-g:empty { display: none; }
-.wear-tile[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
+.wear-tile[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 .wear-tile[aria-pressed="true"] .wear-g { color: inherit; }
 
 /* Put away rather than done — worth saying, because the drawer holds both. */
@@ -1038,7 +1045,7 @@
 .price-date { font-size: var(--fs-xs); color: var(--c-text-3); }
 
 /* いちばん安いお店の印（線の絵。🏆 は端末ごとに絵が違った）。最安は山吹（docs/redesign.md 4節）——棒の最安と同じ色。 */
-.crown { flex: none; display: block; padding: 0 4px; border-radius: 3px; background: var(--c-primary-fill); color: var(--c-text-on); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 17px; }
+.crown { flex: none; display: block; padding: 0 4px; background: var(--c-primary-fill); color: var(--c-text-on); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 17px; }
 
 /* one store's price, in full */
 .field-hint { font-size: var(--fs-md); color: var(--c-text-2); line-height: var(--lh-ui); }
@@ -1392,7 +1399,7 @@
 .set-tile svg { width: 18px; height: 18px; stroke-width: 2.1; }  /* 入れもの：設定の色の升 */
 
 /* 外観の行は、字ではなく**いまの色そのもの**を出します。丸にしない——歯車の知らせの点（控え・同期）と紛れるので、角丸の色札。 */
-.set-dot { display: block; width: 24px; height: 16px; border-radius: 5px; }
+.set-dot { display: block; width: 24px; height: 16px; }
 
 /* 戻せない操作。**四角ではなく、赤い絵と赤い字**（参考画面の「アプリを
    初期化」と同じ）——色の付いた四角は「行き先」の印なので、そのまま
@@ -1484,18 +1491,17 @@
 .theme-shot i:nth-child(3) { margin-right: 34px; }
 .theme-shot.is-auto i:not(:first-child) { background: linear-gradient(90deg, #c9cdd2 66%, #4a4e54 66%); }
 .theme-pick:active .theme-shot { scale: var(--press-dot); }
-.theme-pick[aria-checked="true"] .theme-shot { box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 5px var(--c-primary-fill); }
+.theme-pick[aria-checked="true"] .theme-shot { box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 5px var(--c-sel); }
 .theme-mark {
   width: 22px; height: 22px;
   display: grid;
   place-items: center;
-  border-radius: var(--r-full);
   box-shadow: inset 0 0 0 1.5px var(--set-chev);
   color: transparent;
   transition: background var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease);
 }
 .theme-mark svg { width: var(--ico-sm); height: var(--ico-sm); }
-.theme-pick[aria-checked="true"] .theme-mark { background: var(--c-primary-fill); box-shadow: none; color: var(--c-text-on); }
+.theme-pick[aria-checked="true"] .theme-mark { background: var(--c-sel); box-shadow: none; color: var(--c-sel-on); }
 .theme-pick[aria-checked="true"] .theme-name { font-weight: var(--fw-bold); }
 /* ---- 段のある滑り棒（文字の大きさ。2026年10月24日） ----
    iPhone の「文字サイズ」と同じ形：灰の筋に段の目盛り、角のつまみ、左右に小さな「あ」と大きな「あ」。
@@ -1518,8 +1524,8 @@
     linear-gradient(var(--tick), var(--tick)) calc(100% - 15px) 50% / 2px 12px no-repeat;
   cursor: pointer;
 }
-.set-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--c-surface-2); }
-.set-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--c-surface-2); }
+.set-range::-webkit-slider-runnable-track { height: 4px; background: var(--c-surface-2); }
+.set-range::-moz-range-track { height: 4px; background: var(--c-surface-2); }
 .set-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border-radius: var(--r-sm); background: var(--c-primary-fill); }
 .set-range::-moz-range-thumb { width: 28px; height: 28px; border: none; border-radius: var(--r-sm); background: var(--c-primary-fill); }
 .set-range:focus-visible { outline: none; }
@@ -1537,7 +1543,7 @@
 }
 .set-meter > span { flex: none; height: 100%; min-width: 3px; }
 .set-meter-cap { margin: var(--sp-2) 0 0; font-size: var(--set-fs-foot); line-height: var(--lh-ui); color: var(--c-text-2); }
-.set-key { flex: none; width: 10px; height: 10px; border-radius: 2px; }
+.set-key { flex: none; width: 10px; height: 10px; }
 .set-row.is-fact .set-val { font-variant-numeric: tabular-nums; }
 
 /* ---- 「›」の先の、古い組みの面倒を見る ----
@@ -1563,7 +1569,6 @@
    （reorder.js の ghost は cloneNode なので、地が無いと透ける）。 */
 #screen-settings .manage-row {
   border: none;
-  border-radius: 0;
   background: var(--c-surface);
   padding: var(--sp-2) var(--gut) var(--sp-2) 0;
   min-height: var(--row-h);
@@ -1598,7 +1603,7 @@
   color: var(--c-text-2);
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), scale var(--m-press) var(--ease);
 }
-.seg-btn[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
+.seg-btn[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 .seg-btn:active { scale: var(--press-wide); }
 /* 押したところへ地が滑る（motion.js の「セグメント」。--seg-dx / --seg-sx はもといた地の箱）。
    滑るあいだだけ、地をボタンの後ろの一枚に移す。 */
@@ -1620,7 +1625,6 @@
   width: 6px;
   align-self: stretch;
   min-height: 26px;
-  border-radius: var(--r-full);
   margin-right: -2px;
 }
 .manage-name { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1629,7 +1633,6 @@
 .swatches { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .swatch {
   width: 32px; height: 32px;
-  border-radius: var(--r-full);
   border: 3px solid transparent;
   transition: transform var(--m-state) var(--ease), border-color var(--m-state);
 }
@@ -1768,17 +1771,13 @@
    そこだけ地に足を付けます。 */
 .diet-gridline { stroke: var(--c-border); stroke-width: .8; opacity: .75; }
 .diet-gridline.is-base { stroke: var(--c-border-2); opacity: .9; }
-.diet-axis { fill: var(--c-text-3); font-size: 11.5px; font-family: var(--font); }
+.diet-axis { fill: var(--c-text-2); font-size: 13px; font-family: var(--font-num); }
 
 /* 目標は藍の細い点線（R4。docs/redesign.md 6節）。数は下の札（.hl-goal、同じ藍）が言う。 */
 .diet-goal-line { stroke: var(--c-ai); stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .8; }
-.diet-goal-tag { fill: var(--c-accent); font-size: 11.5px; font-family: var(--font); opacity: .9; }
-/* 目標が枠の外にあるとき。線は引けないので、数と向きだけを端に置きます。 */
-.diet-goal-tag.is-off { opacity: .7; }
+.diet-goal-tag { fill: var(--c-accent); font-size: 13px; font-family: var(--font-num); }
 
-.diet-ma7 { fill: none; stroke: var(--c-primary); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-/* 線の下の面。いつも敷きます（濃さは SVG 側の gradient が持ちます）。 */
-.diet-area { pointer-events: none; }
+.diet-ma7 { fill: none; stroke: var(--c-text); stroke-width: 2.4; stroke-linejoin: round; }   /* 均した線は墨、量った点と目標は刷り色 */
 /* 標本が足りている・目標があり・実際にそちらへ向かっているときだけ付く光。
    線そのものの色は変えません（primaryのままにして、代わりに線の下へ太い
    薄緑を重ねます——「良いときだけ線の色が変わる」だと、色が二つの役目を
@@ -1793,9 +1792,7 @@
   opacity: .55; stroke-linecap: round; stroke-dasharray: 3 3;
 }
 
-/* 量った点は線と同じ色。前は灰色で、線とは別のものを指しているように
-   見えていました。今日の点だけは大きく、地の色で縁取ります——線の先が
-   どこで終わっているかは、いちばん知りたいことなので。 */
+/* 量った点は刷り色、均した線は墨。今日の点だけは大きく、地の色で縁取る（線の先がどこで終わるか）。 */
 .diet-dot { fill: var(--c-primary); opacity: .5; }
 /* 食前は白抜き、食後（と未記入）は塗り。抜いた中は地の色で埋め、後ろの線を透かさない。 */
 .diet-dot.is-before { fill: var(--c-surface); stroke: var(--c-primary); stroke-width: 1; opacity: 1; stroke-opacity: .6; }
@@ -1817,13 +1814,13 @@
 
 .diet-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--c-text-2); }
 .diet-legend-item { display: inline-flex; align-items: center; gap: 5px; }
-.diet-legend-item i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.diet-legend-item i { width: 14px; height: 3px; display: inline-block; }
 .diet-legend-item i.dot-actual { background: var(--c-primary); width: 7px; height: 7px; border-radius: 50%; }
 .diet-legend-item i.dot-actual.is-before { background: none; box-shadow: inset 0 0 0 1.5px var(--c-primary); }
-.diet-legend-item i.dot-beer { width: 12px; height: 12px; border-radius: 0; background: none; color: var(--c-accent); line-height: 0; }
+.diet-legend-item i.dot-beer { width: 12px; height: 12px; background: none; color: var(--c-accent); line-height: 0; }
 /* 凡例の粒。これは絵ではなく色見本の大きさに合わせます。 */
 .diet-legend-item i.dot-beer svg { width: 12px; height: 12px; stroke-width: 2; }  /* 入れもの：凡例の粒 */
-.diet-legend-item i.dot-ma7 { background: var(--c-primary); }
+.diet-legend-item i.dot-ma7 { background: var(--c-text); }
 .diet-legend-item i.dot-ma14 { background: var(--c-text-3); opacity: .6; height: 2px; }
 
 .diet-empty { padding: var(--sp-4) var(--sp-2); }
@@ -1913,12 +1910,12 @@ button.section-note:active { opacity: var(--press-fade); }
 .rec-cap { display: inline-flex; gap: .4em; }
 .rec-cap .when-btn {
   width: auto; min-width: 0; height: auto; padding: 0; margin: 0;
-  background: none; border: 0; box-shadow: none; border-radius: 0; font: inherit; color: inherit;
+  background: none; border: 0; box-shadow: none; font: inherit; color: inherit;
 }
 .rec-cap .when-btn.is-empty { opacity: .5; }
 .urge-sec-time .when-btn {
   flex: none; width: auto; min-width: 0; height: auto; padding: 4px 2px; margin: 0;
-  background: none; border: 0; box-shadow: none; border-radius: 0;
+  background: none; border: 0; box-shadow: none;
   font: inherit; color: inherit; text-align: left;
 }
 .urge-sec-time { margin-left: auto; display: inline-flex; color: var(--c-text-3); font-size: var(--fs-sm); }
@@ -2160,7 +2157,7 @@ a.btn { text-decoration: none; }
 /* 説明のなかの短いコード。地の文に混ざっても読めるだけの下地を敷きます。 */
 .diet-note code, .diet-steps code, .diet-key code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: .92em; padding: 1px 5px; border-radius: 5px;
+  font-size: .92em; padding: 1px 5px;
   background: var(--c-surface-3); color: var(--c-text);
 }
 
@@ -2204,9 +2201,9 @@ a.btn { text-decoration: none; }
 .bd-lane { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) 3.6em; align-items: center; gap: var(--sp-2); }
 .bd-lane > span:first-child, .bd-kv > span { font-size: var(--fs-sm); color: var(--c-text-2); }
 .bd-lane > b { font: var(--fw-bold) var(--fs-md) var(--font-num); text-align: right; }
-.bd-track { position: relative; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--mc) 10%, transparent); overflow: clip; }
+.bd-track { position: relative; height: 12px; background: color-mix(in srgb, var(--mc) 10%, transparent); overflow: clip; }
 .bd-track i { position: absolute; inset: 0 auto 0 calc(var(--a) * 100%); width: max(2px, calc(var(--w) * 100%)); background: var(--lc, var(--mc)); }
-.bd-lanes:not(.is-flow) .bd-track i { border-radius: 3px; }
+.bd-lanes:not(.is-flow) .bd-track i { }
 .bd-lane[data-k="active"] { --lc: var(--c-m-burn); }
 .bd-lane[data-k="resting"] { --lc: var(--c-m-burn-lit); }
 .bd-lane[data-k="deep"] { --lc: var(--c-m-sleep); }
@@ -2259,7 +2256,7 @@ a.btn { text-decoration: none; }
 /* 年は左の列、ことばは右。 */
 .ima-year { position: relative; display: flex; flex-direction: column; margin-left: var(--gut); border-top: 1px solid var(--c-text); }
 .ima-year + .ima-year { border-top: 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
-.ima-y { position: absolute; left: 0; top: 12px; color: var(--c-fig); font: 700 var(--fs-xl) / 1 var(--font-num); }
+.ima-y { position: absolute; left: 0; top: 8px; color: var(--c-fig); font: 700 var(--fs-xl) / 1 var(--font-num); }
 .ima-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: var(--sp-3); }
 .is-ima .ima-pages { grid-template-columns: 1fr; }   /* いまごろは各年一日だけ。横いっぱいに */
 /* いまごろの本文は八行まで全部。長い日（.is-long・js の watchLong）は頭の四行と、終わりの四行＝同じ字の写し（11月30日・利用者）。 */
@@ -2282,6 +2279,7 @@ a.btn { text-decoration: none; }
   min-width: 0; font-size: var(--fs-row); line-height: var(--lh-body); color: var(--c-text);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word;
 }
+:is(.ima-text, .ima-tail, .pg-body, .arc-read-t) { text-wrap: pretty; }   /* 終わりの行に一字だけ残さない */
 .ima-text.is-blank { color: var(--c-text-3); }
 .ima-line { display: flex; gap: var(--sp-2); margin: 0; min-width: 0; font-size: var(--fs-md); line-height: 1.7; color: var(--c-text-2); }
 .ima-line b { flex: none; font-weight: var(--fw-bold); color: var(--c-text-3); }
@@ -2305,7 +2303,7 @@ a.btn { text-decoration: none; }
 .arc-season-main { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); line-height: 1.5; color: var(--c-text-2); }
 .arc-season-row { display: block; }
 .arc-season-k { margin-right: var(--sp-2); color: var(--c-text-3); }
-.arc-season-span { display: inline-block; white-space: nowrap; margin-left: var(--sp-2); color: var(--c-text-3); }
+.arc-season-span { display: inline-block; white-space: nowrap; margin-left: var(--sp-2); font-family: var(--font-num); font-size: var(--fs-row); color: var(--c-text-2); }
 .arc-season-row:first-child { color: var(--c-ink); font-weight: var(--fw-bold); }
 .arc-season-row:first-child .arc-season-k { color: inherit; }
 .arc-season-row:nth-child(2) .arc-season-k { display: block; font-size: var(--fs-xs); }
@@ -2431,7 +2429,7 @@ a.btn { text-decoration: none; }
 .arc-spine:active { opacity: var(--press-fade); }
 .arc-spine b { font: 700 calc(34px * var(--fs-k)) / 1 var(--font-num); }
 .arc-spine.is-now { color: var(--c-fig); }
-.arc-shelf .arc-any { flex: 1 0 100%; justify-content: flex-start; padding: 0; background: none; color: var(--c-ink); font-size: var(--fs-md); }
+.arc-shelf .arc-any { margin-left: auto; align-self: center; padding: 0; background: none; color: var(--c-ink); font-size: var(--fs-md); }
 /* 一年の一冊・月の頁・小口（構5・js/season-book.js）。升と頁の写しは .ima-page を使い回す。小口は送る器の中で留まる（sticky）。 */
 .sb { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .sb-pages { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -2791,7 +2789,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 /* 札。上の線は用事のはじまり（右は紙の端まで）。目盛りの線を隠すため地は紙の色。 */
 .tl-row .item.tl-item {
   display: flex; align-items: flex-start; gap: var(--sp-3); box-sizing: border-box; min-height: 0;
-  padding: 9px var(--gut) 6px 10px; border: 0; border-radius: 0; background: var(--c-bg); box-shadow: inset 0 1px 0 var(--c-border);
+  padding: 9px var(--gut) 6px 10px; border: 0; background: var(--c-bg); box-shadow: inset 0 1px 0 var(--c-border);
 }
 .tl-row .tl-item::before { display: none; }
 .tl-list > li.tl-row > .item.tl-item { height: calc(100% - 3px); overflow: clip; }
@@ -2801,7 +2799,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-list > li.tl-row.is-lane > .item.tl-item { padding-right: 8px; gap: 6px; border-radius: var(--r-sm); }
 /* 中身。**block のまま**——flex の子になると .item-name の -webkit-line-clamp が高さ0に畳む（.tl-open も同じ）。 */
 .tl-body { flex: 1; min-width: 0; display: block; padding-left: 30px; text-align: left; }
-.tl-ico { position: absolute; left: 10px; top: 10px; display: grid; width: 22px; height: 22px; color: var(--c-fig); }
+.tl-ico { position: absolute; left: 10px; top: 10px; display: grid; width: 22px; height: 22px; color: var(--c-text); }
 .tl-ico .todo-mark, .tl-ico .todo-mark svg { width: 22px; height: 22px; }  /* 入れもの：札の絵 */
 .tl-ico .todo-mark.is-split { background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 .tl-open { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
@@ -2812,7 +2810,7 @@ button.tl-over:active { opacity: var(--press-fade); }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: none;
   font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.4; color: var(--c-text);
 }
-.tl-row.is-ev:not(.is-done) .tl-item :is(.item-name, .tl-facts, .tl-cap) { color: var(--c-primary-ink); }
+.tl-row.is-ev:not(.is-done) .tl-item :is(.item-name, .tl-facts, .tl-cap, .tl-ico) { color: var(--c-primary-ink); }
 .tl-row.is-about .tl-item .item-name { font-weight: var(--fw-regular); }
 .tl-cap {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden;
@@ -2829,7 +2827,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 手順の口（☑ 2/5 ⌄）。数と入口を一つで。 */
 .tl-subs-chip { display: inline-flex; align-items: center; gap: 4px; margin-block: -3px; padding: 3px 0; color: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .tl-subs-chip:active { opacity: var(--press-fade); }
-.tl-subs-box { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 3px; background: var(--c-text-2); color: var(--c-bg); }
+.tl-subs-box { display: grid; place-items: center; width: 15px; height: 15px; background: var(--c-text-2); color: var(--c-bg); }
 .tl-subs-box svg { width: 11px; height: 11px; stroke-width: 3.4; }  /* 入れもの：15の□ */
 .tl-subs-arrow { display: grid; place-items: center; color: var(--c-text-3); transition: transform var(--dur) var(--ease); }
 .tl-subs-arrow svg { width: var(--ico-sm); height: var(--ico-sm); }
@@ -2869,12 +2867,13 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-list > li.tl-row > .tl-sub-wrap { padding-left: 10px; }
 .tl-list > li.tl-row > .tl-sub-wrap::before { display: none; }
 
-/* 1時間ごとの線と時刻（畳んだ区間には描かない）。札の裏。 */
-.tl-list > .tl-tick { left: var(--tl-gut); right: 0; height: 0; border-top: 1px solid color-mix(in srgb, var(--c-border) 70%, transparent); pointer-events: none; }
-.tl-hour { position: absolute; left: calc(var(--gut) - var(--tl-gut)); top: 3px; font: var(--fw-regular) var(--fs-sm) / 1.4 var(--font-num); color: var(--c-text-3); }
-.tl-tick.is-quiet .tl-hour, .tl-tick.is-near-now .tl-hour { visibility: hidden; }
-/* 過ぎてもまだ（JS の growLate。押せる）：終わるはずだった所から「いま」まで、札の左の端に一本。 */
-.tl-list > .tl-late-line { left: var(--tl-gut); width: 2px; height: calc(var(--h) * 1px); background: var(--c-ink-3); z-index: 1; }
+/* 1時間ごとの時刻（畳んだ区間には描かない）。線は時刻の列の端の短い目盛りだけ——面を横切る線は、用事のはじまりにだけ引く。 */
+.tl-list > .tl-tick { left: calc(var(--tl-gut) - 7px); width: 6px; height: 0; border-top: 1px solid var(--c-border-2); pointer-events: none; }
+.tl-hour { position: absolute; left: calc(var(--gut) - var(--tl-gut) + 7px); top: -9px; font: var(--fw-regular) var(--fs-sm) / 1.4 var(--font-num); color: var(--c-text-3); }
+.tl-tick:is(.is-quiet, .is-near-now) { visibility: hidden; }
+/* 過ぎてもまだ（JS の growLate。押せる）：終わるはずだった所から「いま」まで、頁の左の端に太い一本（印刷物の改訂線）。 */
+.tl-list > .tl-late-line { left: 0; width: 4px; height: calc(var(--h) * 1px); background: var(--c-fig); z-index: 1; cursor: pointer; }
+.tl-late-line::after { content: ""; position: absolute; inset: 0 -16px 0 0; }
 /* 背骨は引かない（つながりは時刻の列が言う）。位置は JS が読むので消さずに伏せる。 */
 .tl-list > .tl-seg { left: var(--tl-gut); width: 1px; height: calc(var(--h) * 1px); visibility: hidden; pointer-events: none; }
 /* 畳んだ長い空き。時刻の列に点を縦に——ここで物差しが飛ぶ。 */
@@ -2885,18 +2884,23 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 .tl-fold.is-said > .tl-fold-rail { display: none; }   /* 畳みの頭に時刻の字があるとき */
 
-/* いま。紙の端から端まで一本の線と、時刻の列に札（時刻と日記の筆。高さ 22px は JS の clockGap も読む）。 */
+/* いま。頁の左の端から時刻の札（時刻と日記の筆。高さ 22px は JS の NOW_H。札の上の端が「いま」）、空いた時間ならそこから右の端まで一本の線。
+   札の途中なら線は引かない——札のほうに、色が上から「いま」まで満ちてくる（字を線が横切らない）。 */
+.tl-row { --tl-dry: var(--c-bg); --tl-wet: var(--c-primary-soft); }
+.tl-row.is-ev { --tl-dry: var(--c-primary-soft); --tl-wet: color-mix(in srgb, var(--c-primary-soft) 76%, var(--c-primary-fill)); }
+.tl-list > li.tl-row.is-live > .item.tl-item { background: linear-gradient(var(--tl-wet) 0 0) 0 0 / 100% calc(var(--pass) * 100%) no-repeat, var(--tl-dry); }
+.tl:has(li.tl-row.is-live) .tl-now::after { display: none; }
 .tl-axis { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tl:has(.tl-list.is-dragging) .tl-axis { display: none; }   /* 運んでいるあいだは帯が時刻を出す */
-.tl-now { position: absolute; left: 0; right: 0; height: 0; z-index: 1; display: flex; align-items: center; }
+.tl-now { position: absolute; left: 0; right: 0; height: 0; z-index: 1; display: flex; align-items: flex-start; }
 .tl-now::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; translate: 0 -50%; background: var(--c-primary-fill); pointer-events: none; }
 .tl-now > * { flex: none; z-index: 1; }   /* 線（::after）より前 */
 .tl-now .tl-time {
-  height: 22px; margin-left: calc(var(--gut) - 6px); padding: 0 2px 0 6px; border-radius: 4px 0 0 4px;
-  background: var(--c-primary-fill); color: var(--c-text-on); font-size: 15px; font-weight: var(--fw-bold); line-height: 22px;
+  height: 22px; padding: 0 3px 0 var(--gut);
+  background: var(--c-primary-fill); color: var(--c-text-on); font: 800 15px / 22px var(--font-num);
 }
-.tl-now .tl-time:last-child { padding-right: 6px; border-radius: 4px; }
-.tl-now-pen { position: relative; display: grid; place-items: center; width: 19px; height: 22px; padding-right: 3px; border-radius: 0 4px 4px 0; background: var(--c-primary-fill); color: var(--c-text-on); pointer-events: auto; }
+.tl-now .tl-time:last-child { padding-right: 6px; }
+.tl-now-pen { position: relative; display: grid; place-items: center; width: 18px; height: 22px; padding-right: 4px; background: var(--c-primary-fill); color: var(--c-text-on); pointer-events: auto; }
 .tl-now-pen::before { content: ""; position: absolute; inset: -11px -4px -11px -21px; }   /* 44×44。左は押せない時刻の札の上 */
 .tl-now-pen svg { width: 14px; height: 14px; }  /* 入れもの：いまの札の筆 */
 
@@ -2922,7 +2926,8 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* ---- 日付なし（前の日から・今週・これから） ---- 時刻の列は空けたまま——いつ、が無いことを列が言う。 */
 .tl-someday-sec { margin: var(--sp-8) 0 0; padding-bottom: var(--sp-5); cursor: pointer; }   /* 欄のどこでも押せば書ける */
-.tl-someday-sec > .todo-head { margin: 0; padding: 0 var(--gut) var(--sp-1); border: 0; font-size: inherit; }
+/* 段の頭（日付なし・前の日の残り・済ませたもの）：墨の罫を左の余白から右の端まで。 */
+.tl-someday-sec > .todo-head, :is(.tl-prev-top, .tl-done-sec) > .tk-h { margin: 0 0 0 var(--gut); padding: 0 var(--gut) var(--sp-1) 0; border: 0; box-shadow: inset 0 -1px 0 var(--c-text); font-size: inherit; }
 .tl-someday-head { display: flex; align-items: center; gap: var(--sp-2); }
 .tl-someday-add { display: flex; align-items: center; gap: var(--sp-2); flex: 1; min-height: 44px; padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tl-someday-add:active { opacity: var(--press-fade); }
@@ -2940,9 +2945,11 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 .tl-row.is-someday .tl-item .item-name { font-size: var(--fs-lg); font-weight: var(--fw-regular); }
 .tl-row.is-someday .check { margin-top: 0; }
+.tl-row.is-someday .tl-body { padding-left: 0; }
+.tl-row.is-someday .tl-ico { left: var(--gut); top: calc(50% - 11px); }
+.tl-row.is-someday:first-child .item.tl-item { background-size: 0; }
 .tl-prev-sec { margin: 0; }
 .tl-prev-top { margin: var(--sp-4) 0 var(--sp-6); }
-.tl-prev-top > .tk-h { padding: 0 var(--gut) var(--sp-2); }
 /* 行き先の札（もとの日。押すとその場で小窓なので印は下向き）。 */
 .tl-move { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-left: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tl-move svg { width: var(--ico-sm); height: var(--ico-sm); rotate: 90deg; }
@@ -2960,7 +2967,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* ---- 済ませたもの（js の doneList） ---- 一行ずつ、灰に取り消し線。「いま」より上の頁（.tk-page）は開くと帯の裏（js の doneRest）。 */
 .tl-done-sec { margin: var(--sp-8) 0 0; }
-.tl-done-sec > .tk-h { padding: 0 var(--gut) var(--sp-2); }
 .tl-done { list-style: none; margin: 0; padding: 0 var(--gut) var(--faces-edge); }
 .tk-page { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--gut) var(--faces-edge); }
 .tl-done-row { display: flex; align-items: center; min-height: var(--row-h-compact); }
@@ -2987,7 +2993,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   right: 4px; bottom: 4px;
   z-index: 1;
   min-width: 28px; padding: 2px 6px;
-  border-radius: var(--r-full);
   background: var(--c-surface);
   color: var(--c-text-2);
   font-size: var(--fs-xs); font-weight: var(--fw-bold);
@@ -3059,10 +3064,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 仕事だけ（絞り）は見出しと別物なので絵で。入っているあいだは、見ている日と同じその日の色の四角。 */
 .wk-work { display: grid; place-items: center; align-self: center; flex: none; width: 40px; height: 36px; margin-right: -8px; border-radius: var(--r-sm); color: var(--c-text-3); }
 .wk-work svg { width: 22px; height: 22px; }  /* 入れもの：仕事だけ */
-.wk-work[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
+.wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 /* 三つの頭（daily・買うもの・価格）で同じ字・同じ所。 */
 .wk-faces { flex-wrap: wrap; justify-content: flex-start; column-gap: clamp(20px, 7vw, 34px); }
-.wk-faces .seg { display: flex; flex: none; gap: clamp(12px, 4vw, 18px); padding: 0; background: none; border-radius: 0; }
+.wk-faces .seg { display: flex; flex: none; gap: clamp(12px, 4vw, 18px); padding: 0; background: none; }
 .wk-faces .seg-btn { min-height: 40px; padding: 0; background: none; box-shadow: none; font-size: calc(clamp(18px, 5.1vw, 21px) * var(--fs-k)); color: var(--c-text-3); white-space: nowrap; }
 .wk-faces .seg-btn[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); }
 .wk-faces .seg-btn.is-seg-slide::before { content: none; }
@@ -3130,17 +3135,16 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .wk-day, .mo-date { position: relative; display: flex; align-items: baseline; gap: 4px; padding: 11px 0 8px; line-height: 1; -webkit-tap-highlight-color: transparent; }
 .wk-day { grid-column: 1; padding-left: var(--gut); }
 :is(.wk-day, .mo-date):active { background: var(--press-sink); }
-.wk-dn, .mo-dn { font: 700 calc(24px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
+.wk-dn, .mo-dn { font: var(--w, 400) calc(24px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
 .wk-wd, .mo-wd { font-size: var(--fs-xs); color: var(--c-text-2); }
-/* 何も無い日は数字を細く・行を低く（透かすと読めなかった）。 */
+/* 何も無い日は行を低く。 */
 .wk-day.is-empty { padding-block: 8px 6px; }
-.wk-day.is-empty .wk-dn { font-weight: var(--fw-regular); color: var(--c-text-2); }
 :is(.wk-day, .mo-date)[data-wd="6"] > span { color: var(--c-sat); }
 :is(.wk-day, .mo-date):is([data-wd="0"], .is-holiday) > span { color: var(--c-sun); }
 /* 今日は、暦の見ている日と同じ刷り色の四角。 */
 .wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn { margin: -4px 0 -4px -5px; padding: 4px 5px; border-radius: var(--r-sm); background: var(--c-primary-fill); color: var(--c-text-on); }
 .wk-evs { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 44px; }
-.wk-week .wk-evs { padding-left: var(--sp-2); }
+.wk-week:not([data-lanes="0"]) .wk-evs { padding-left: var(--sp-2); }
 .wk-evs:not(:has(.wk-ev)) { min-height: 0; padding-block: 0; }   /* 空の日は低い行（日付の背丈まで） */
 /* 一行は週と月で同じ（js の wkLine）：時刻の列（そろえる）→ 名前 → 終わりの時刻（薄く）。 */
 .wk-ev { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 44px; padding: 11px var(--gut) 11px 0; text-align: left; font-size: var(--fs-md); line-height: 22px; color: var(--c-text); }
@@ -3159,7 +3163,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .cal-dots:has(> .cal-name) { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 0 2px; }
 /* やることは字だけ、予定（is-ev）はその日の色の札。種類を色でなく、刷り方で言う。過ぎた日は灰。 */
 .cal-name {
-  display: block; flex: none; min-width: 0; max-width: 100%; padding: 0 1px 0 3px; text-align: left; border-radius: 3px;
+  display: block; flex: none; min-width: 0; max-width: 100%; padding: 0 1px; text-align: center;
   font-style: normal; font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 15px; color: var(--c-text);
 }
 .cal-name.is-ev { color: var(--c-primary-ink); background: var(--c-primary-soft); font-weight: var(--fw-bold); }
@@ -3186,7 +3190,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 過ぎた日は予定だけ薄く（やることは過ぎない）。 */
 .wk-evs.is-past .wk-ev.is-event > span { color: var(--c-text-2); }
 .wk-band {
-  display: flex; flex-direction: column; align-items: center; margin: 5px 3px; padding: 8px 0; border-radius: 4px;
+  display: flex; flex-direction: column; align-items: center; margin: 5px 3px; padding: 8px 0;
   overflow: hidden; line-height: 1.25; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-on); background: var(--c-primary-fill);
 }
 .wk-band.is-past { background: var(--c-surface-3); color: var(--c-text-2); }
@@ -3303,12 +3307,11 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .item-list:not(.is-tiles),
 .product-list:not(.is-tiles) { padding: 0; gap: 0; }
 
-.item-wrap:not(.is-tile-wrap) { border-radius: 0; }
+.item-wrap:not(.is-tile-wrap) { }
 
 .item-wrap:not(.is-tile-wrap) .item {
   background: none;
   border: none;
-  border-radius: 0;
   box-shadow: none;
   padding: 12px var(--sp-4);
   gap: var(--sp-3);
@@ -3343,7 +3346,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* ---- 価格の行も、同じ形に ---- */
 
-.product-wrap:not(.is-tile-wrap) { border-radius: 0; }
+.product-wrap:not(.is-tile-wrap) { }
 
 
 
@@ -3383,7 +3386,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 @property --season-k { syntax: "<color>"; inherits: false; initial-value: transparent; }
 #screen-archive[data-season] .arc-season-art,
 #screen-notes[data-season] { --season-k: var(--season-c); }
-#screen-notes[data-season-img] .notes-ground.is-home::after { content: ""; display: block; margin-top: var(--sp-10); aspect-ratio: 1 / var(--season-ar, .67); background: var(--season-img) center / cover no-repeat; }
+#screen-notes[data-season-img] .notes-ground.is-home::after { content: ""; display: block; margin-top: var(--sp-10); aspect-ratio: 1 / var(--season-ar, .67); background: var(--season-img) center / 107% no-repeat; }   /* 107%：摺りの紙の縁を枠の外へ */
 /* 紙まで、高さの割り当てを通します。途中の箱が `flex:1; min-height:0` を
    持っていないと、紙は中身ぶんに伸びて器になりません。 */
 #screen-todo > .stack,
@@ -3466,7 +3469,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .note-foot { display: flex; align-items: center; gap: var(--sp-3); max-width: 100%; overflow: hidden; white-space: nowrap; }
 .note-nb, .note-tag { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .note-tag { flex: none; }
-.note-mk { flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--deep, var(--cat, var(--c-text-3))); }
+.note-mk { flex: none; width: 8px; height: 8px; background: var(--deep, var(--cat, var(--c-text-3))); }
 .note-mk[data-pt="none"] { background: var(--c-surface-3); }
 .note-nb > span:last-child, .note-tag > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .note-d { flex: none; }
@@ -3475,21 +3478,21 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .notes-sec.is-sub { padding-top: var(--sp-5); }
 .notes-sec.is-sub .section-title { color: var(--c-text-2); font-size: var(--fs-row); }
 .notes-books { padding: var(--sp-3) calc(var(--gut) - 8px) 0; }
-.nt-find { display: flex; align-items: center; gap: 10px; width: calc(100% - var(--gut) * 2); height: 48px; margin: var(--sp-4) var(--gut) 0; padding: 0 var(--sp-3); border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text-2); font-size: var(--fs-lg); }
-.nt-find svg { width: var(--ico); height: var(--ico); color: var(--c-text); }
+.nt-find { position: relative; display: flex; align-items: center; width: calc(100% - var(--gut)); height: 52px; margin: var(--sp-1) 0 0 var(--gut); padding: 0 var(--gut) 0 var(--col); border-bottom: 1px solid var(--c-border-2); color: var(--c-text-3); font-size: var(--fs-lg); }
+.nt-find svg { position: absolute; left: 0; width: var(--ico); height: var(--ico); color: var(--c-text); }
 .search-wrap:not([hidden]) ~ .notes-ground .nt-find { display: none; }
-/* 札は四つ（すべて・★・問い・先哲）。電話の幅で一列に四つは「すべて」が入らないので二段に（広い幅は四列。下の @media）。 */
-.notes-books.nt-gates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: var(--sp-2) var(--gut) 0; padding: 0; }
-.nt-gate { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 48px; padding: 0 var(--sp-1); border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-md); font-weight: var(--fw-bold); transition: background-color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
-.nt-gate:active { background-color: var(--press-sink); transition-delay: var(--m-press); scale: var(--press-wide); }
-.nt-gate .nt-name { flex: 0 1 auto; }
-.nt-gate > svg { width: 20px; height: 20px; flex: none; }  /* 入れもの：札の絵 */
-/* 本棚：冊の名を二列に。頭の四角は冊の色。 */
-.nt-bks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gut); margin-left: var(--gut); padding: 0 var(--gut) 0 0; border-top: 1px solid var(--c-text); }
-.nt-bk { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; color: var(--c-text); text-align: left; background: var(--c-bg); transition: opacity var(--m-state) var(--ease); }
-.nt-bk:nth-child(n+3) { border-top: 1px solid var(--c-border); }
+/* すべて・★・問い・先哲は、ほかの席の「面の名の列」と同じ字・同じ高さ。 */
+.notes-books.nt-gates { display: flex; gap: clamp(12px, 4vw, 18px); padding: var(--sp-1) var(--gut) 0; }
+.nt-gate { position: relative; display: grid; place-items: center; height: 44px; font: var(--fw-bold) calc(clamp(18px, 5.1vw, 21px) * var(--fs-k)) / 1.2 var(--font); color: var(--c-text); white-space: nowrap; }
+.nt-gate::after { content: ""; position: absolute; inset: 0 -7px; }   /* 押せる幅 44px */
+.nt-gate:active { opacity: var(--press-fade); }
+.nt-gate > svg { width: 1.15em; height: 1.15em; }
+/* 本棚：冊ごとに一行、頁の端に爪（辞書の見出しの爪と同じで、色で引く）。 */
+.nt-bks { border-top: 1px solid var(--c-text); margin-left: var(--gut); }
+.nt-bk { position: relative; display: flex; align-items: center; width: 100%; min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); text-align: left; background: var(--c-bg); }
+.nt-bk + .nt-bk { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat var(--c-bg); }
 .nt-bk:active { opacity: var(--press-fade); }
-.nt-bk::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--deep, var(--cat, var(--c-text-3))); }
+.nt-bk::before { content: ""; position: absolute; left: calc(-1 * var(--gut)); top: 0; bottom: 0; width: calc(var(--gut) + var(--col) - 20px); border-bottom: 2px solid var(--c-bg); background: var(--deep, var(--cat, var(--c-text-3))); }
 .nt-bk[data-pt="none"]::before { background: var(--c-surface-3); }
 .nt-bk b { min-width: 0; font-size: var(--fs-lg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nt-bks.is-carrying > .nt-bk { transition: transform var(--m-reorder) var(--ease); }
@@ -3506,7 +3509,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 [data-pt="nami"] { --wv: radial-gradient(circle at 50% 100%, #0000 5px, #fff 0 7px, #0000 0 10px, #fff 0 12px, #0000 0);
   --pt: var(--wv) 0 0 / 26px 13px, var(--wv) 13px 6.5px / 26px 13px; }
 [data-pt="ten"] { --dt: radial-gradient(#fff 2px, #0000 2.5px); --pt: var(--dt) 0 0 / 14px 14px, var(--dt) 7px 7px / 14px 14px; }
-.nt-tags { flex-wrap: wrap; }
+.nt-tags { flex-wrap: wrap; margin-left: var(--gut); padding: var(--sp-3) var(--gut) 0 0; border-top: 1px solid var(--c-text); }
 .nt-tags .chip { max-width: 100%; } .nt-tags .chip > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 長いタグは札の中で…に */
 /* 6つの棚（SHELF）：一冊の面は棚の色の薄いカード（暗い面は塗りを濃く字を白へ）。見出しの字は 60%（66% では暗い thinking が 4.47）。 */
 .nt-shelf + .nt-shelf { margin-top: var(--sp-5); }
@@ -3539,12 +3542,12 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   transition: background-color var(--m-state) var(--ease); }
 @media (pointer: fine) { .nt-row { --nt-base: 4px; --nt-step: 16px; --nt-mid: 12px; --nt-h: 36px; font-size: var(--fs-md); } }
 .nt-row:active { background-color: var(--press-sink); transition-delay: var(--m-press); }
-.nt-row[aria-current="true"] { background-color: var(--c-primary-soft); }
+.nt-row[aria-current="true"] { background-color: var(--c-surface-2); }
 @media (hover: hover) { .nt-row:not([aria-current="true"]):hover { background-color: var(--c-surface-2); } }
 /* 開いた枝の三段までは、その枝を送るあいだ上に留まる（群 .nt-grp の中だけ）。透かさない。 */
 .nt-row.is-stick { position: sticky; top: calc(var(--d, 0) * var(--nt-h)); z-index: calc(var(--z-stick) + 3 - var(--d, 0));
   background-color: var(--c-surface); }
-.nt-row.is-stick[aria-current="true"] { background-color: var(--c-primary-soft); }
+.nt-row.is-stick[aria-current="true"] { background-color: var(--c-surface-2); }
 .nt-row.is-stick:active { background-color: var(--press-sink); }
 .nt-row.is-book, .nt-row.js-all { font-weight: var(--fw-bold); }
 /* 前のもの（docs/notes-structure.md の段1）：畳んだ行と月は一段控えめの字。 */
@@ -3572,7 +3575,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .nt-row.is-drop-into, .nt-row.is-drop-into.is-stick { background-color: var(--c-primary-soft); box-shadow: inset 0 0 0 2px var(--c-primary-fill); }
 .nt-carry { position: fixed; z-index: var(--z-lift); margin: 0; pointer-events: none; scale: 1.025;
   background-color: var(--c-surface); box-shadow: var(--shadow-3); opacity: .94; transition: none; }
-.nt-drop { position: fixed; z-index: var(--z-lift); height: 2px; border-radius: 1px; background: var(--c-primary-fill); pointer-events: none; }
+.nt-drop { position: fixed; z-index: var(--z-lift); height: 2px; background: var(--c-primary-fill); pointer-events: none; }
 .nt-drop::before { content: ""; position: absolute; left: -6px; top: -3px; width: 8px; height: 8px; box-sizing: border-box;
   border: 2px solid var(--c-primary-fill); border-radius: 50%; background: var(--c-surface); }
 /* 書く紙の道すじ（題の上）と中のノート（本文の下）。 */
@@ -3593,7 +3596,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .notes-place-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notes-place-row svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
 .notes-place-row.is-book { font-weight: var(--fw-bold); margin-top: var(--sp-2); }
-.notes-place-row[aria-current="true"] { background: var(--c-primary-soft); }
+.notes-place-row[aria-current="true"] { background: var(--c-surface-2); }
 .notes-place-row[aria-disabled="true"] { color: var(--c-text-3); }
 .notes-place-row:not([aria-disabled="true"]):active { background: var(--press-sink); }
 /* 左の木（段1b・desk 840px〜）：左の列の席の行の下（`--side-nav-h` から底まで）。列の線は覆わない。紙・鍵より下（--z-bar）。 */
@@ -3938,7 +3941,6 @@ textarea.note-title-in {
   align-items: center;
   justify-content: center;
   border: 2px solid var(--c-text-2);
-  border-radius: 5px;
   color: var(--c-text-on);
 }
 .nv-box::after { content: ""; position: absolute; inset: -10px; }
@@ -3958,7 +3960,6 @@ textarea.note-title-in {
   width: 1.15em; height: 1.15em; min-width: 0;
   margin-top: calc((var(--lh-body) * 1em - 1.15em) / 2);
   border: 2px solid var(--c-text-2);
-  border-radius: 5px;
   cursor: pointer;
 }
 .note-live .nv-li.is-task.is-done::before { background: var(--c-primary); border-color: var(--c-primary); }
@@ -4007,7 +4008,7 @@ textarea.note-title-in {
 .nh-done { text-decoration: line-through; }
 /* 行の中の太字（**…**）とマーカー（==…==。山吹の淡い面一つ。書くあいだの写し .nh-hl も同じ面で、字の幅は変えない）。 */
 .nv-b { font-weight: var(--fw-bold); }
-.nv-m, .nh-hl { background: var(--c-yamabuki-soft); color: inherit; border-radius: 2px; }
+.nv-m, .nh-hl { background: var(--c-yamabuki-soft); color: inherit; }
 .nv-hr { padding: .55em 0; }
 .nv-hr hr { margin: 0; border: 0; border-top: 1px solid var(--c-border-2); }
 /* 画像の行（段5。docs/image-design.md）。幅いっぱい・角丸。読み込むまでと、見つからないときは
@@ -4112,7 +4113,7 @@ textarea.note-title-in {
   transition: scale var(--m-press) var(--ease);
 }
 .note-tool svg { width: var(--ico); height: var(--ico); }
-.note-tool[aria-pressed="true"] { background: var(--c-primary-soft); color: var(--c-primary-ink); }
+.note-tool[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 .note-tool[aria-disabled="true"] { opacity: var(--press-off); }
 .note-tool:not([aria-disabled="true"]):active { scale: var(--press-dot); }
 .note-toc, .note-toc-in { display: none; }
@@ -4167,7 +4168,7 @@ textarea.note-title-in {
 .pop-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .pop-cal-wd { font-size: var(--fs-xs); color: var(--c-text-2); padding: var(--sp-1) 0; }
 .pop-cal-day {
-  min-height: 40px; border-radius: var(--r-sm); font: 700 var(--fs-row) / 1.2 var(--font-num); color: var(--c-text);
+  min-height: 40px; border-radius: var(--r-sm); font: var(--w, 400) var(--fs-row) / 1.2 var(--font-num); color: var(--c-text);
 }
 /* 今日は色だけで言わない：頭の一行と、升の「今日」の字。 */
 .pop-cal-now { display: block; margin: 0 auto var(--sp-1); padding: 2px var(--sp-3); min-height: 32px; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-ink); }
@@ -4227,7 +4228,7 @@ textarea.note-title-in {
 .sub-check {
   position: relative;
   display: grid; place-items: center; flex: none;
-  width: 24px; height: 24px; border-radius: 7px;
+  width: 24px; height: 24px;
   border: 2px solid var(--c-border-2); color: transparent;
 }
 .sub-check svg { width: 14px; height: 14px; stroke-width: 3; }  /* 入れもの：24の□ */
@@ -4321,7 +4322,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .wr-cur { flex: 1 0 auto; align-items: stretch; padding-top: 10px; }
 .wr-at { align-self: start; line-height: calc(var(--fs-lg) * 1.85); }
 .wr-cur:not(.is-good) .wr-at > svg { display: none; }
-.sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .sheet.is-write .sheet-body { padding-bottom: 0; }
 .sheet.is-write .sheet-foot { position: sticky; bottom: 0; margin-bottom: 0; }
 .wr-good { flex: none; white-space: nowrap; }
@@ -4422,7 +4423,6 @@ button.note-when:active { opacity: var(--press-fade); }
   left: 44px; right: var(--sp-4);
   bottom: -1px;
   height: 2.5px;
-  border-radius: 2px;
   background: var(--c-primary);
 }
 .tl-row.is-aim.is-aim-before::before { bottom: auto; top: -1px; }
@@ -4447,7 +4447,6 @@ button.note-when:active { opacity: var(--press-fade); }
   position: absolute;
   left: 0; top: 0;
   height: 2.5px;
-  border-radius: 2px;
   background: var(--c-primary);
   opacity: 0;
   pointer-events: none;
@@ -4478,7 +4477,6 @@ button.note-when:active { opacity: var(--press-fade); }
   transform: translateY(0);
   margin-top: -22px;
   background: var(--c-surface);
-  border-radius: var(--r-full);
   box-shadow: 0 10px 28px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .10);
   opacity: .97;
   /* **持ち上がる動きだけ、時間をかけます。** 運んでいる最中の縦は指の
@@ -4493,7 +4491,6 @@ button.note-when:active { opacity: var(--press-fade); }
   flex: none;
   display: grid; place-items: center;
   width: 30px; height: 30px;
-  border-radius: var(--r-full);
   background: var(--cat, var(--c-primary-fill));
 }
 .tl-ghost-mark .todo-mark { width: 18px; height: 18px; }
@@ -4524,7 +4521,6 @@ button.note-when:active { opacity: var(--press-fade); }
   display: grid;
   place-items: center;
   width: 56px; height: 56px;
-  border-radius: var(--r-full);
   background: var(--c-danger);
   color: var(--c-text-on);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .22);
@@ -4575,7 +4571,6 @@ button.note-when:active { opacity: var(--press-fade); }
   left: 0; top: 50%;
   transform: translate(-4px, -50%);
   padding: 3px 8px;
-  border-radius: var(--r-full);
   background: var(--c-primary);
   color: var(--c-text-on);
   font-size: var(--fs-xs);
@@ -4623,7 +4618,6 @@ button.note-when:active { opacity: var(--press-fade); }
   flex: none;
   display: grid; place-items: center;
   width: 40px; height: 40px;
-  border-radius: var(--r-full);
   background: color-mix(in srgb, var(--cat, var(--c-primary)) 16%, var(--c-bg));
   line-height: 1;
 }
@@ -4640,7 +4634,6 @@ button.note-when:active { opacity: var(--press-fade); }
   display: inline-flex; align-items: center; gap: var(--sp-1);
   min-height: 44px;
   padding: 0 var(--sp-3);
-  border-radius: var(--r-full);
   background: var(--c-surface-2);
   color: var(--c-primary-ink);
   font-size: var(--fs-sm);
@@ -4711,7 +4704,6 @@ button.note-when:active { opacity: var(--press-fade); }
    （参考画面も同じ分け方をしています）。 */
 .tl-sub .check.is-sub {
   width: 24px; height: 24px; flex: 0 0 auto;
-  border-radius: 7px;
   border-width: 2px;
 }
 .tl-sub .check.is-sub svg { width: 15px; height: 15px; }  /* 入れもの：手順の輪 */
@@ -4963,7 +4955,7 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 日の升は枠なしの丸。今日は字の色だけ、いま見ている日は塗る（暦と同じ言い方）。
    書いた日には点（暦の log の点と同じ意味）。 */
 .mp-grid.is-day .mp-cell {
-  position: relative; padding: 0; border: 0; border-radius: var(--r-full); background: none;
+  position: relative; padding: 0; border: 0; background: none;
   font-size: var(--fs-lg); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums;
   color: var(--c-text-2);
 }
@@ -4973,7 +4965,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .mp-grid.is-day .mp-cell.is-here { background: var(--c-primary-fill); color: var(--c-text-on); font-weight: var(--fw-bold); }
 .mp-grid.is-day .mp-cell.is-log::after {
   content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px;
-  border-radius: var(--r-full); background: currentColor; opacity: .55;
+ background: currentColor; opacity: .55;
 }
 
 /* 見直しの小窓（一件ずつ。screen-todo.js の reviewSheet）。頭の一行からふくらむ白い小窓。灰色の面は使わない
@@ -5088,7 +5080,7 @@ button.note-when:active { opacity: var(--press-fade); }
   flex: none; min-width: 3.4em; text-align: center;
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-sm); color: var(--c-text);
-  border-radius: var(--r-full); padding: 1px 6px;
+ padding: 1px 6px;
   background: color-mix(in srgb, var(--up-c) 20%, var(--c-surface));
 }
 .up-time:empty { background: none; }
@@ -5098,7 +5090,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .up-rep svg { width: var(--ico-sm); height: var(--ico-sm); }
 .up-dl {
   flex: none; font-size: var(--fs-xs); color: var(--c-primary);
-  border: 1px solid currentColor; border-radius: var(--r-full); padding: 0 .5em;
+  border: 1px solid currentColor; padding: 0 .5em;
 }
 .up-empty { color: var(--c-text-2); margin: var(--sp-4) 0; }
 .up-note { color: var(--c-text-2); font-size: var(--fs-md); margin: var(--sp-2) 0 0; line-height: var(--lh-ui); }
@@ -5185,7 +5177,7 @@ button.note-when:active { opacity: var(--press-fade); }
     .is-two > .set-layer:first-child { right: auto; width: var(--set-l); border-right: 1px solid var(--set-line); z-index: 1; }
     .is-two > .set-layer + .set-layer { left: var(--set-l); }
     .is-two > .set-layer + .set-layer :is(.set-scroll, .set-nav) { padding-inline: max(var(--sp-4), (100% - 640px) / 2); }
-    #screen-settings.is-two .set-row.is-on { background: var(--c-primary-soft); }
+    #screen-settings.is-two .set-row.is-on { background: var(--c-surface-2); }
   }
   /* からだの紙は地を持たない（`.is-bare`。中のカードの束が地）。広い幅ではカードが段に並んで束が短くなり、束の下で
      地が切れていた——紙そのものに地を（ほかの席の紙と同じ）。 */
@@ -5277,7 +5269,6 @@ button.note-when:active { opacity: var(--press-fade); }
   :root.notes-dock[data-screen="notes"] .sheet.is-note:not(.is-wide), :root.notes-dock .sheet.is-note.is-docked:not(.is-wide) {
     left: var(--pane-x); right: 0; top: var(--safe-t); bottom: 0; /* 頭に写真の帯を残さない（P2-6） */
     width: auto; height: auto;
-    border-radius: 0;
     box-shadow: -1px 0 0 var(--c-border);
     transform: translateX(var(--desk-shift)); /* desk のずらす幅は一つ（席の移り・「›」と同じ。docs/desk.md） */
   }
@@ -5306,11 +5297,7 @@ button.note-when:active { opacity: var(--press-fade); }
   }
 }
 .notes-frame { display: none; }
-.notes-frame-art { width: min(70%, 420px, 60vh / var(--season-ar, 0.67)); aspect-ratio: 1 / var(--season-ar, 0.67); background: center / cover no-repeat; }
-/* ノートのホームの広い幅（screen-notes.js の homeBody。840px から。W6）：電話と同じ一列を全幅に。札は四列。 */
-@media (min-width: 840px) {
-  #screen-notes .nt-home-two .notes-books.nt-gates { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-4); }
-}
+.notes-frame-art { width: min(70%, 420px, 60vh / var(--season-ar, 0.67)); aspect-ratio: 1 / var(--season-ar, 0.67); background: center / 107% no-repeat; }
 /* マウスで指した押せる行・カードは薄く塗る（design-review 9節の W4。動きは足さない）。地の色を持つものにも
    重ねられるよう、塗りは background-image の一枚で（色の地はそのまま）。透けるカードは下の色で。 */
 @media (hover: hover) and (pointer: fine) {
@@ -5366,7 +5353,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .tk-facing > .seg { flex-wrap: wrap; }
   .tk-facing > .seg .seg-btn { flex: 1 0 auto; }
   .cal:not(.is-tall) .cal-dots { height: 15px; padding: 0 2px; }
-  .cal:not(.is-tall) .cal-name { font-size: var(--fs-xs); line-height: 15px; padding: 0 1px 0 4px; border-radius: 4px; }
+  .cal:not(.is-tall) .cal-name { font-size: var(--fs-xs); line-height: 15px; padding: 0 1px 0 4px; }
   .cal:not(.is-tall) .cal-name ~ .cal-name { display: none; }
   /* からだ：カードを二段に（desk は中身 768px から。横の窓の中身は 670〜770px）。 */
   /* やることの今日（R3）：左に帯と時間割、右に時刻なしと今週。段組みはどれも、月を右に立てて紙が細い
@@ -5571,6 +5558,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 数は段の幅（cqi）で縮む（五桁の歩数・特大の字）。狭い段では歩数・総消費の単位を畳む（名前が言う）。 */
 .hl-met-v { font: 700 min(calc(27px * var(--fs-k)), 40cqi) / 1.25 var(--font-num); white-space: nowrap; }
 @container (max-width: 96px) { .hl-met:not(.js-drink) .hl-met-v small { display: none; } }
+.hl-met-v .is-about { margin: 0 1px 0 0; }
 .hl-met-v small { margin-left: 2px; font: var(--fw-regular) calc(12px * var(--fs-k)) var(--font); color: var(--c-text-2); }
 .hl-met-v.is-over { color: var(--c-danger); }
 .hl-met.is-blank .hl-met-v { font-weight: var(--fw-regular); color: var(--c-text-3); }
@@ -5584,7 +5572,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .hl-sub { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .hl-hero { container-type: inline-size; display: block; min-width: 0; width: 100%; text-align: left; color: var(--c-text); transition: opacity var(--m-state) var(--ease); }
 .hl-hero-in { display: grid; min-width: 0; }
-.hl-hero-h { font-size: var(--fs-row); font-weight: var(--fw-bold); }
+.hl-hero-h { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
 .hl-hero-h > svg { display: none; }
 .hl-hero-v { white-space: nowrap; }
 .hl-hero-v b { position: relative; font-weight: inherit; }
@@ -5611,17 +5599,17 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .hl-spark, .hl-foot { position: relative; display: block; }
 .hl-foot { padding-top: var(--sp-2); }
 .hl-spark svg { display: block; width: 100%; height: calc(84px * var(--fs-k)); overflow: visible; }
-.hl-spark-a { fill: var(--c-primary-soft); }
-.hl-spark-l { fill: none; stroke: var(--c-primary-fill); stroke-width: 2.5; stroke-linecap: butt; vector-effect: non-scaling-stroke; }
+.hl-spark path { fill: none; stroke: var(--c-ink-2); stroke-width: 4; vector-effect: non-scaling-stroke; }
+.hl-spark .is-now { stroke: var(--c-fig); }
 .hl-stack { display: flex; height: 10px; background: var(--c-surface-2); overflow: hidden; }
 .hl-stack-fill { display: flex; gap: 2px; height: 100%; transform-origin: 0 50%; }
 .hl-stack-fill i { flex: 1 1 0; min-width: 4px; background: var(--c-slot-b); }
 .hl-stack i.is-lunch { background: var(--c-slot-l); } .hl-stack i.is-dinner { background: var(--c-slot-d); }
 .hl-stack i.is-snack { background: var(--c-slot-s); } .hl-stack i.is-other { background: var(--c-text-3); } .hl-stack i.is-drink { background: var(--c-slot-a); }
 /* 帯の真下に四角と名前（凡例）。たんぱく質がある日は、その下にたんぱく質の棒。 */
-.hl-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: var(--fs-sm); color: var(--c-text-2); }
-.hl-key > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.hl-key .chip-dot { width: 9px; height: 9px; border-radius: 2px; --cat: var(--c-slot-b); }
+.hl-key { display: flex; flex-wrap: wrap; gap: 2px; width: max-content; max-width: 100%; margin-top: 6px; font-size: var(--fs-sm); color: var(--c-text-2); }
+.hl-key > span { flex: 0 0 0; min-width: max-content; padding-right: 8px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hl-key .chip-dot { width: 9px; height: 9px; --cat: var(--c-slot-b); }
 .hl-key .is-lunch { --cat: var(--c-slot-l); } .hl-key .is-dinner { --cat: var(--c-slot-d); } .hl-key .is-snack { --cat: var(--c-slot-s); }
 .hl-key .is-other { --cat: var(--c-text-3); } .hl-key .is-drink { --cat: var(--c-slot-a); }
 .hl-prot { display: block; padding-top: 14px; }
@@ -5698,7 +5686,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-tab.is-more { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--c-text); }
 #screen-social .sc-tab svg { width: var(--ico); height: var(--ico); }
 #screen-social .sc-tab[aria-pressed="true"] { color: var(--c-text); }
-#screen-social .sc-tab.is-more[aria-pressed="true"] { color: var(--c-ink); }
+#screen-social .sc-tab.is-more[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }
 /* 広い幅は読む幅（--desk-read）へ寄せる。 */
 @media (min-width: 640px) {
@@ -5719,7 +5707,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-family { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4) 2px; margin: 0; padding: 0; }
 #screen-social .sc-family[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 #screen-social .sc-fam { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-#screen-social .sc-fam .sc-face { inline-size: 100%; block-size: auto; aspect-ratio: 1; margin: 0 0 var(--sp-2); border-radius: 0; }
+#screen-social .sc-fam .sc-face { inline-size: 100%; block-size: auto; aspect-ratio: 1; margin: 0 0 var(--sp-2); }
 #screen-social .sc-fam-name { font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 #screen-social .sc-fam-sub { font-size: var(--fs-sm); color: var(--c-text-2); }
 #screen-social :is(.sc-fam, .sc-fact, .sc-faces button):active { scale: var(--press-dot); }
@@ -5737,12 +5725,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
 /* 色の台（REDESIGN-2 2節の1）：種類の色 17% の地に種類の色の絵。顔は円・台は角丸。盤の点も同じ種類の色。 */
 #screen-social .sc-month .cal-dots { gap: 3px; }
-#screen-social .sc-pin { flex: none; inline-size: 7px; block-size: 7px; border-radius: 2px; background: var(--c-fig); }
+#screen-social .sc-pin { flex: none; inline-size: 7px; block-size: 7px; background: var(--c-fig); }
 #screen-social .sc-pin.is-past { background: var(--c-text-3); }
 #screen-social .sc-pin-n { font-style: normal; font-family: var(--font-num); font-size: var(--fs-xs); line-height: 1; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-ped { flex: none; display: grid; place-items: center start; inline-size: var(--col); block-size: 40px; color: var(--c-text); }
 :is(#screen-social, .sc-plan) .sc-ped svg { width: 24px; height: 24px; }  /* 入れもの：左の列の絵 */
-:is(#screen-social, .sc-plan) .sc-dayg .sc-ped { inline-size: 30px; }
+:is(#screen-social, .sc-plan) .sc-dayg .sc-ped { inline-size: 40px; place-items: center end; }
 :is(#screen-social, .sc-plan) .sc-dayg .sc-ped svg { width: 22px; height: 22px; }  /* 入れもの：時間割の札の絵と同じ */
 #screen-social .sc-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: end; column-gap: var(--sp-4); margin: var(--sp-3) var(--gut) 0; }
 #screen-social .sc-hero-photo { position: relative; grid-area: 1 / 2 / span 2; align-self: end; }
@@ -5750,7 +5738,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-hero .js-photo .sc-face { --f: 112px; }
 #screen-social .sc-hero[data-kind="households"] .sc-hero-photo:not(.is-bare) { grid-area: 1 / 1 / 2 / -1; margin: 0 calc(-1 * var(--gut)) var(--sp-4); }
 #screen-social .sc-hero[data-kind="households"] .sc-hero-photo:not(.is-bare) .js-photo { width: 100%; }
-#screen-social .sc-hero[data-kind="households"] :not(.is-bare) .sc-face { inline-size: 100%; block-size: auto; aspect-ratio: 2; border-radius: 0; }
+#screen-social .sc-hero[data-kind="households"] :not(.is-bare) .sc-face { inline-size: 100%; block-size: auto; aspect-ratio: 2; }
 #screen-social .is-bare > .sc-face { display: none; }
 #screen-social .sc-hero .sc-hero-cam { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); }
 #screen-social .sc-hero-cam svg { width: var(--ico); height: var(--ico); }
@@ -5822,10 +5810,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social :is(.sc-others, .sc-lists) .sc-n { font: 500 var(--fs-row)/1 var(--font-num); color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-chev svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
 :is(#screen-social, .sc-plan) .sc-row-main .sc-tag { margin: 0; }
-/* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。 */
-#screen-social .sc-dayg { display: flex; align-items: flex-start; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+/* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。日の数字と題、月・曜と副は、それぞれ同じ基線に乗る。 */
+#screen-social .sc-dayg { display: flex; align-items: baseline; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 #screen-social .sc-dayg:first-child { background: none; }
-#screen-social .sc-dayg > .sc-dblock { padding-block: 14px 12px; }
+#screen-social .sc-dayg .sc-row-main { justify-content: flex-start; align-content: flex-start; align-self: stretch; row-gap: 1px; padding-block: 11px 5px; }
 #screen-social .sc-dayg-rows { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 #screen-social .sc-more > .sc-rows { margin-top: var(--sp-2); }
 #screen-social .sc-more.sc-pad { margin-inline: var(--gut); }
@@ -5833,13 +5821,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; font-size: var(--fs-md); line-height: 1.45; white-space: nowrap; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
 /* 日付の塊 */
-:is(#screen-social, .sc-plan) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.25; color: var(--c-text-2); white-space: nowrap; }
-:is(#screen-social, .sc-plan) .sc-dblock b { margin-bottom: 4px; font: 700 var(--fs-xl) / 1.1 var(--font-num); color: var(--c-text); }
-:is(#screen-social, .sc-plan) .sc-dblock b small { font: var(--fw-bold) .6em var(--font); }
-:is(#screen-social, .sc-plan) .sc-dblock span[data-w="6"] { color: var(--c-sat); }
-:is(#screen-social, .sc-plan) .sc-dblock span[data-w="0"] { color: var(--c-sun); }
+:is(#screen-social, .sc-plan) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-xs); line-height: 1.4; color: var(--c-text-2); white-space: nowrap; }
+:is(#screen-social, .sc-plan) .sc-dblock b { margin-bottom: calc(12px * var(--fs-k)); font: 800 calc(26px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text); }
+:is(#screen-social, .sc-plan) .sc-dblock b small { font: var(--fw-bold) .5em var(--font); }
 :is(#screen-social, .sc-plan) .sc-dblock i { font-style: normal; }
-:is(#screen-social, .sc-plan) .sc-dblock i.is-near { font-weight: var(--fw-bold); color: var(--c-ink); }
+:is(#screen-social, .sc-plan) .sc-dblock i[data-w="6"] { color: var(--c-sat); }
+:is(#screen-social, .sc-plan) .sc-dblock i[data-w="0"] { color: var(--c-sun); }
+:is(#screen-social, .sc-plan) .sc-left { font-size: var(--fs-md); color: var(--c-text-2); }
+:is(#screen-social, .sc-plan) .sc-left.is-near { font-weight: var(--fw-bold); color: var(--c-ink); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 :is(#screen-social, .sc-plan) .sc-rows { list-style: none; margin: 0 calc(-1 * var(--gut)) 0 0; padding: 0; border-top: 1px solid var(--c-text); }
 :is(#screen-social, .sc-plan) .sc-dayg-rows .sc-row:first-child, :is(#screen-social, .sc-plan) .sc-rows > .sc-row:first-child { background: none; }
@@ -5891,9 +5880,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-place-box img { position: absolute; inset: 0 auto auto 0; max-width: none; user-select: none; }
 /* 顔（social-face.js）：写真か頭文字。家の色の淡い地（data-c）、無ければ灰。 */
 .sc-face { --f: 40px; flex: none; display: inline-grid; place-items: center; inline-size: var(--f); block-size: var(--f);
-  border-radius: var(--r-xs, 4px); overflow: hidden; background: var(--c-surface-2); color: var(--c-text-2); font: var(--fw-bold) calc(var(--f) * .42) / 1 var(--font); }
+  overflow: hidden; background: var(--c-surface-2); color: var(--c-text-2); font: var(--fw-bold) calc(var(--f) * .42) / 1 var(--font); }
 :is(#screen-social, .sc-plan) .sc-row-hit > .sc-face:first-child { margin-inline-end: calc(var(--col) - var(--f)); }
-:is(#screen-social, .sc-plan) .sc-dayg .sc-row-hit > .sc-face:first-child { --f: 24px; margin-inline-end: 6px; }
+:is(#screen-social, .sc-plan) .sc-dayg .sc-row-hit > .sc-face { --f: 32px; margin-inline-start: var(--sp-2); }
 .sc-face img { inline-size: 100%; block-size: 100%; object-fit: cover; }
 .sc-face[data-size="24"] { --f: 24px; } .sc-face[data-size="56"] { --f: 56px; } .sc-face[data-size="76"] { --f: 76px; } .sc-face[data-size="120"] { --f: 120px; }
 #screen-social .sc-none { margin: var(--sp-5) var(--gut); color: var(--c-text-2); }
@@ -5903,7 +5892,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-ops-part { display: flex; flex-direction: column; gap: var(--sp-3); margin: var(--sp-4) var(--gut) 0; }
 #screen-social .sc-ops-part :is(.sc-part, .sc-went) { margin: 0; }
 #screen-social .sc-lists > .sc-lists-home { margin-top: var(--sp-3); }
-#screen-social .sc-went > summary { padding-inline-start: var(--sp-1); }
+#screen-social .sc-ops-part > .sc-went { margin-inline-end: calc(-1 * var(--gut)); }
+#screen-social .sc-went > .sc-rows { margin-inline-end: 0; }
 #screen-social .sc-lens.is-off { display: none; }
 /* AI の面（social-ai-ui.js） */
 #screen-social .sc-ai-part { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -5961,7 +5951,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-rm-set.is-kids { margin-inline-start: calc(var(--k, 0) * (var(--rm-w) + var(--rm-g))); }
 #screen-social .sc-rm-rest { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--rm-g); padding: 0 var(--sp-4); --rm-w: 80px; font-size: var(--fs-sub); }
 .sc-form { display: flex; flex-direction: column; gap: var(--sp-3); }
-#screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: var(--sp-3); }
+#screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: 0; }
 .sc-form .set-more { margin: 0; }
 /* 二つ並べる欄（日と時刻・金額と日・出発と帰り）。字が大きくて入らなければ縦に。 */
 .sc-form .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9rem * var(--fs-k, 1))), 1fr)); gap: var(--sp-3); }
@@ -6008,8 +5998,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-prep-days .input { width: 6em; }
 #screen-social .sc-row-src { flex: none; padding-inline: var(--sp-3); font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-form .sc-next-row { justify-content: space-between; gap: var(--sp-3); text-align: start; }
-#screen-social .sc-part > .sc-more { margin: var(--sp-2) var(--sp-1) 0; }
-#screen-social .sc-mylog > .sc-more { margin: var(--sp-2) var(--sp-1) 0; }
+#screen-social :is(.sc-part, .sc-mylog) > .sc-more { margin: var(--sp-2) 0 0; }
 /* カレンダー（これから・年賀状など）の盤は KN.calGrid、選んだ日は輪。段の中に置くときは段の余白に従う。 */
 #screen-social .sc-part > .sc-cal :is(.sc-cal-nav, .sc-month) { margin-inline: 0; }
 #screen-social .sc-end { display: inline-flex; align-items: center; gap: var(--sp-2); }
@@ -6066,10 +6055,13 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
 .sd-card { margin: var(--sp-8) 0 0; padding: 0 var(--gut); }
 .tk-facing > .sd-card { margin: 0; }
-.sd-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.sd-head { display: flex; align-items: center; justify-content: space-between; width: calc(100% + var(--gut)); min-height: 44px; margin-right: calc(-1 * var(--gut)); padding: 0 var(--gut) 0 0; box-shadow: inset 0 -1px 0 var(--c-text); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .sd-h { font-size: var(--fs-xl); font-weight: var(--fw-bold); color: var(--c-text); }
 .sd-go svg { width: var(--ico-sm); height: var(--ico-sm); }
 .sd-rows { list-style: none; margin: 0; padding: 0; }
-.sd-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h); margin: 0 calc(-1 * var(--gut)) 0 var(--col); padding-right: var(--gut); border-top: 1px solid var(--c-border); }
+.sd-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h); position: relative; margin: 0 calc(-1 * var(--gut)) 0 var(--col); padding-right: var(--gut); }
+.sd-row + .sd-row { border-top: 1px solid var(--c-border); }
+.sd-d { position: absolute; left: calc(-1 * var(--col)); top: 0; bottom: 0; display: grid; align-items: center; font: var(--fw-bold) var(--fs-lg) / 1 var(--font-num); color: var(--c-text); }
+time.sd-d:not([datetime]) { font-family: var(--font); font-size: var(--fs-sm); color: var(--c-ink); }
 .sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }

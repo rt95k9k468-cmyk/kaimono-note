@@ -71,11 +71,38 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   await page.keyboard.press("ArrowRight");
   await page.waitForTimeout(700);
-  const next = await page.evaluate(() => ({ a: document.documentElement.getAttribute("data-accent"), title: document.querySelector(".topbar-title").textContent.trim() }));
+  const next = await page.evaluate(() => ({ a: document.documentElement.getAttribute("data-accent"), title: document.querySelector(".topbar-title").textContent.trim(), p: document.querySelector("#head .day-d").style.getPropertyValue("--p") }));
   t.check("画面で次の日へ送ると、題と一緒に刷り色も替わる", next.a === "d4" && /11/.test(next.title), JSON.stringify(next));
   await page.keyboard.press("ArrowLeft");
   await page.waitForTimeout(700);
   t.check("戻せば今日の色", (await attr()) === "d3");
+
+  /* 日の数字は時間ぶん満ちる（--p：過ぎた日 100%・今日は 分/1440・先の日 0%）。暦の数字の太さは、その日に入っている時間（data-load 0〜4）。
+     済ませたものも数え、毎日のくり返しは数えない（評価ではないので、色でも数でも言わない。docs/redesign.md 4節）。 */
+  const fillNow = () => page.evaluate(() => [document.querySelector("#head .day-d").style.getPropertyValue("--p"), `${Math.round((new Date().getHours() * 60 + new Date().getMinutes()) / 14.4)}%`]);
+  const f0 = await fillNow();
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(700);
+  const f1 = await fillNow();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForTimeout(700);
+  t.check("日の数字：今日はいまの時刻ぶん、先の日は線だけ、過ぎた日は満ちている", f0[0] === f0[1] && next.p === "0%" && f1[0] === "100%", JSON.stringify([f0, next.p, f1]));
+  const load = await page.evaluate(async () => {
+    const S = KN.store, U = KN.util, k = (n) => U.shiftDay(U.todayKey(), n), L = () => [1, 2, 3, 4, 5].map((n) => KN.plan.loadOf(k(n))).join("");
+    const ids = [], add = (x) => { const t = S.addTodo(x); ids.push(t.id); return t; }, out = [L()];
+    add({ title: "甲", due: k(1), time: "10:00", minutes: 60 });
+    add({ title: "乙", due: k(2), time: "10:00", minutes: 240 });
+    add({ title: "丙", due: k(3), time: "10:00", minutes: 240 }); add({ title: "丁", due: k(3), kind: "event" });
+    add({ title: "毎日", due: k(4), time: "08:00", minutes: 60, repeat: "daily" });
+    add({ title: "泊まり", due: k(4), endDay: k(5), kind: "event" });
+    out.push(L()); S.toggleTodo(ids[1]); out.push(L());
+    KN.app.showScreen("todo"); await new Promise((r) => setTimeout(r, 500));
+    const fw = [...document.querySelectorAll("#screen-todo .cal-day[data-load], #cal .cal-day[data-load], .cal-day[data-load]")].filter((e) => e.getClientRects().length).map((e) => `${e.dataset.load}:${getComputedStyle(e.querySelector(".cal-n")).fontWeight}`);
+    ids.forEach((id) => S.removeTodo(id)); out.push(L());
+    return { out, fw: [...new Set(fw)].sort().join(" ") };
+  });
+  t.check("その日の埋まり具合は五段（一時間・三時間・六時間で一段ずつ）。済ませても軽くならず、毎日のくり返しは数えない", load.out.join() === "00000,13433,13433,00000", JSON.stringify(load));
+  t.check("暦の数字の太さが、その段で変わる（400〜800）", /0:400/.test(load.fw) && new Set(load.fw.split(" ").map((x) => x.split(":")[1])).size >= 3, load.fw);
 
   /* ---- どの組み合わせでも読める ---- */
   const low = await page.evaluate(() => {

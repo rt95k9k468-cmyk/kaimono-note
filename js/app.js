@@ -1129,6 +1129,7 @@
       const key = KN.util.todayKey();
       if (key !== dayNow) { store.rescheduleOverdue(); applyLook(store.get().settings); }
       if (KN.moment) KN.moment.maybe();   // 暦の日の一度きり（js/moment.js）
+      KN.util.fillDay(KN.head.els.dayRow);
       const due = store.todosDue().length;
       if (key === dayNow && due === dueNow) return;
       dayNow = key;

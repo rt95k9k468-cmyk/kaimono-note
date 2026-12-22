@@ -121,7 +121,7 @@
       for (const x of cut) { const k = (x.date || "").slice(0, 7); mon.set(k, [...(mon.get(k) || []), x]); }
       const secs = [...mon].map(([ym, xs]) => {
         const sec = S().partOf("sc-log-mon", ym ? ymText(ym, X.t) : "日付なし"), rows = xs.map((x) => rowOf(x, X));
-        sec.append(ym ? F().days(xs.map((x, i) => [x.date, rows[i]]), X.t) : S().rowsOf(rows));
+        sec.append(ym ? F().days(xs.map((x, i) => [x.date, rows[i]]), X.t, true) : S().rowsOf(rows));
         return sec;
       });
       if (!secs.length) secs.push(node(html`<section class="sc-part"><h2 class="sc-h"></h2><p class="sc-none">見つかりませんでした</p></section>`));

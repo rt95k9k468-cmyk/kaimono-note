@@ -29,7 +29,7 @@ const boxed = [".card", ".set-card", ".sd-card", ".sa-rows", ".arc-log", ".note-
 t.check("カード（角・影・囲む線）に戻さない", !boxed.length, boxed.join(" "));
 
 const on = (sel) => has(sel).map((r) => r.body).join(";");
-t.check("選んだ駒（.seg・.chip）は刷り色の塗りに、その上の字の色", ['.seg-btn[aria-pressed="true"]', '.chip[aria-pressed="true"]'].every((x) => /background(?:-color)?:\s*var\(--c-primary-fill\)/.test(on(x)) && /color:\s*var\(--c-text-on\)/.test(on(x))));
+t.check("選んだ駒（.seg・.chip）は墨の塗りに、その上の字の色", ['.seg-btn[aria-pressed="true"]', '.chip[aria-pressed="true"]'].every((x) => /background(?:-color)?:\s*var\(--c-sel\)/.test(on(x)) && /color:\s*var\(--c-sel-on\)/.test(on(x))));
 t.check("面を替える字の列（今日｜週｜月・これから｜記録）は塗らない", /background:\s*none/.test(on('.wk-faces .seg-btn[aria-pressed="true"]')) && !/background/.test(on('#screen-social .sc-tab[aria-pressed="true"]')));
 
 const diet = read("js/screen-diet.js");

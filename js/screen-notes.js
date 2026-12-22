@@ -370,7 +370,7 @@
 
   const secTitle = (text) => node(html`<div class="notes-sec"><div class="section-title" role="heading" aria-level="2">${text}</div></div>`);
 
-  /** ホーム（docs/redesign.md 6節）：さがす → 札（すべて・★・問い）→ 最近（一覧の行を三つ）→ 本棚（背表紙）→ タグ。
+  /** ホーム（docs/redesign.md 6節）：面の名の列（すべて・★・問い・先哲）→ さがす → 最近（一覧の行を三つ）→ 本棚（冊の行）→ タグ。
       広い幅は二段：本棚とタグ｜札と最近直したの一覧。数は出しません（冊数も）。ノートブックの木は本棚の一冊の中
       （{ k: "nb" } の面）と、広い幅の左の列。ノートブックを足すのは設定、新しいノートは右下の＋（docs/notes.md「6つの棚」）。 */
   function homeBody(box, t) {
@@ -383,10 +383,10 @@
       b.addEventListener("click", () => { KN.motion.fire("select"); go(to); });
       gates.append(b);
     };
-    gate("すべて", icon("notes"), { k: "list" }, "js-all");
+    gate("すべて", "", { k: "list" }, "js-all");
     gate("★の付いたノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
-    gate("問い", icon("thought"), { k: "ask" }, "js-asks");
-    if (KN.cards) gate("先哲", icon("quote"), { k: "sage" }, "js-sages");
+    gate("問い", "", { k: "ask" }, "js-asks");
+    if (KN.cards) gate("先哲", "", { k: "sage" }, "js-sages");
     const books = shelfBooks(t);
     const shelf = books.childElementCount ? [secTitle("本棚"), books] : [];
     const tags = N().tagNames();
@@ -406,13 +406,14 @@
     /* ノートが一つも無いときは、ほかの席と同じ額の絵（言葉は足さない。docs/redesign.md 6節「空の画面」）。 */
     const none = all.length ? [] : [node(html`<div class="empty nt-empty"><div class="empty-art">${KN.util.raw(KN.emptyArt.notebook)}</div></div>`)];
     /* 広い幅も同じ一列を全幅に（W6）：さがすは左の列にあるので出さず、最近は横へ送らず四列に折る。 */
+    box.append(gates);
     if (two) box.classList.add("nt-home-two");
     else {
       const find = node(html`<button type="button" class="nt-find">${icon("search")}<span>ノートをさがす</span></button>`);
       find.addEventListener("click", () => els.searchBtn.click());
       box.append(find);
     }
-    box.append(gates, ...meet);
+    box.append(...meet);
     if (recent.length) box.append(secTitle("最近"), cards(recent, t, null, "nt-recent"));
     box.append(...none, ...shelf);
   }

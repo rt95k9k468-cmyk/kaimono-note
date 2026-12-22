@@ -1881,7 +1881,7 @@
         const isToday = key === today;
         const b = node(html`
           <button type="button" class="pop-cal-day ${isToday ? "is-today" : ""}" ${min && key < min ? "disabled" : ""}
-                  aria-pressed="${String(key === sel)}" data-day="${key}"
+                  aria-pressed="${String(key === sel)}" data-day="${key}" data-load="${KN.plan.loadOf(key)}"
                   ${isToday ? html`aria-label="今日 ${String(d)}日"` : ""}>${String(d)}${isToday ? html`<small>今日</small>` : ""}</button>`);
         b.addEventListener("click", () => { haptic(); p.close(); if (onPick) onPick(key); });
         grid.append(b);

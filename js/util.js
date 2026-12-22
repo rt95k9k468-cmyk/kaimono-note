@@ -534,6 +534,12 @@
     };
   })();
 
+  /** 題の数字の満ちぐあい（css の .day-d）：今日は 0時から 24時までの割合、過ぎた日は 100、先の日は 0。毎分 app.js の onMinute も呼ぶ。 */
+  function fillDay(row) {
+    const el = row && row.querySelector(".day-d"), key = row && row.dataset.dayKey, t = todayKey(), d = new Date();
+    if (el && key) setVar(el, "--p", `${key < t ? 100 : key > t ? 0 : Math.round((d.getHours() * 60 + d.getMinutes()) / 14.4)}%`);
+  }
+
   /**
    * 組んだひと組に、その日を書きます。
    * @param {Element} row  .topbar-dayrow（の中を持っているもの）
@@ -562,6 +568,8 @@
     rollText(q(".day-pre"), p.pre, roll, dir, 1);
     rollText(dEl, p.d, roll, dir, 2);
     dEl.classList.toggle("is-today", p.isToday);
+    if (KN.plan) dEl.dataset.load = KN.plan.loadOf(key);   // 数字の太さ（その日の重さ）
+    fillDay(row);
     rollText(q(".day-post"), p.post, roll, dir, 3);
     rollText(q(".day-w"), p.w, roll, dir, 4);
     const kEl = q(".day-k");
@@ -969,7 +977,7 @@
     isTime, partOfTime, nowTime,
     dayKey, todayKey, dayDate, daysUntil, shiftDay, shiftMonth, weekOf, outDays, weekdayJa, formatDay,
     dayOfWeek, WEEKDAYS, WEEKDAY_COLS, nthWeekdayOf, weekdayNth,
-    dayTitleParts, dayTitleText, dayTitleBar, paintDayTitleInto, dayShare, setVar, fitFields,
+    dayTitleParts, dayTitleText, dayTitleBar, paintDayTitleInto, fillDay, dayShare, setVar, fitFields,
     slideWeek, otherWeek,
     perItemPrice, formatSize, UNITS, COUNTED_UNITS, isCounted,
     calc, isExpression,

@@ -115,15 +115,15 @@ for (const k of new Set([...sys.keys(), ...own.keys()])) {
 }
 t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない", !diff.length, diff.slice(0, 5).join("\n      "));
 
-/* 選んだ駒は、どの面・どの刷り色でも、隣の無彩の駒（--c-surface-2）から 3 以上離れる（色だけで選んだと分かる）。
-   塗りは .seg-btn[aria-pressed="true"] の background の札を引く。刷り色の行（--a-f・--a-p・--a-np）は base.css から。 */
+/* 選んだ駒は墨（--c-sel＝字の色）。刷る駒（保存・＋。--c-primary-fill）は、どの面・どの刷り色でも隣の無彩の駒
+   （--c-surface-2）から 3 以上離れる。刷り色の行（--a-f・--a-p・--a-np）は base.css から。 */
 {
   const lum = (hex) => { const c = /^#([0-9a-f]{6})$/i.exec(hex); if (!c) return NaN;
     return [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
       .reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0); };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return +((x + 0.05) / (y + 0.05)).toFixed(2); };
   const pick = (/\.seg-btn\[aria-pressed="true"\]\s*\{[^}]*?background:\s*([^;]+);/.exec(read("css/screens.css")) || [])[1] || "";
-  t.check("選んだ駒は刷り色の塗り", pick === "var(--c-primary-fill)", pick);
+  t.check("選んだ駒は墨の塗り", pick === "var(--c-sel)" && /--c-sel:\s*var\(--c-text\)/.test(base), pick);
   const keys = [...base.matchAll(/--c-surface-2:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]), dark = keys.filter((k) => lum(k) < 0.1), light = keys.filter((k) => lum(k) >= 0.1);
   const low = [];
   for (const m of base.matchAll(/:root\[data-accent="([a-z0-9]+)"\](?:\[data-sekki="(\d+)"\])?\s*\{([^}]*--a-p[^}]*)\}/g)) {
@@ -133,7 +133,7 @@ t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない"
     if (id !== "d5" && id !== "d2") light.forEach((k) => { if (ratio(f, k) < 3) low.push(`${id} ${f}/${k} ${ratio(f, k)}`); });
     dark.forEach((k) => { if (ratio(v("np"), k) < 3) low.push(`${id} 暗 ${v("np")}/${k} ${ratio(v("np"), k)}`); });
   }
-  t.check("選んだ駒は、どの刷り色でも無彩の駒から 3 以上離れる", keys.length > 3 && !low.length, low.slice(0, 5).join(" ") || `面 ${keys.length}`);
+  t.check("刷る駒は、どの刷り色でも無彩の駒から 3 以上離れる", keys.length > 3 && !low.length, low.slice(0, 5).join(" ") || `面 ${keys.length}`);
 }
 
 t.done();

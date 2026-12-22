@@ -822,8 +822,8 @@
     host.append(sec);
   }
 
-  /* 体重のカードの細い線：その日までの14日の N日平均（推移と同じ trendLine。記録の頭から均す）。面は薄い朱、
-     描かれるときは上に被せた紙色の幕が右へ退く（線は scale で。docs/redesign.md 7節）。2日ぶん無ければ引かない。 */
+  /* 体重の右の刻み：その日までの14日の N日平均（推移と同じ trendLine。記録の頭から均す）を、日ごとに短い横の一筆で。
+     終わりの一筆がその日（紙の右の端まで）。描かれるときは紙色の幕が右へ退く（scale）。2日ぶん無ければ引かない。 */
   function spark(day, n) {
     const from = U.shiftDay(day, -13);
     const m = D.trendLine(D.weightPoints(null, day), n || 7).filter((x) => x.day >= from && x.value != null);
@@ -832,11 +832,9 @@
     let lo = Math.min(...vs), hi = Math.max(...vs);
     if (hi - lo < 0.6) { const c = (hi + lo) / 2; lo = c - 0.3; hi = c + 0.3; }
     const t0 = U.dayDate(from).getTime();
-    const ps = m.map((x) => ({ x: (U.dayDate(x.day).getTime() - t0) / 86400000 / 13 * 150, y: 4 + (1 - (x.value - lo) / (hi - lo)) * 32 }));
-    const d = curve(ps);
-    return `<span class="hl-spark" aria-hidden="true"><svg viewBox="0 0 150 40" preserveAspectRatio="none">`
-      + `<path class="hl-spark-a" d="${d} L${ps[ps.length - 1].x.toFixed(1)} 40 L${ps[0].x.toFixed(1)} 40 Z"/>`
-      + `<path class="hl-spark-l" d="${d}"/></svg><i class="hl-wipe"></i></span>`;
+    const at = (x) => `M${(Math.round((U.dayDate(x.day).getTime() - t0) / 86400000) * 10).toFixed(0)} ${(3 + (1 - (x.value - lo) / (hi - lo)) * 34).toFixed(1)}h8.6`;
+    return `<span class="hl-spark" aria-hidden="true"><svg viewBox="0 0 138.6 40" preserveAspectRatio="none">`
+      + `<path d="${m.slice(0, -1).map(at).join("")}"/><path class="is-now" d="${at(m[m.length - 1])}"/></svg><i class="hl-wipe"></i></span>`;
   }
 
   /* ---------------- 食事のカード ----------------
@@ -855,7 +853,7 @@
     const intakeK = t ? t.kcal + drinkK : (drinkK > 0 ? drinkK : null);
     /* 帯の色は帯の真下の点で言う（名前の並びだけでは朝とお酒が読み分けられなかった）。 */
     const KEY = { breakfast: "朝", lunch: "昼", dinner: "夜", snack: "間食", other: "ほか", drink: "お酒" };
-    const key = sp ? sp.parts.map((x) => `<span><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
+    const key = sp ? sp.parts.map((x) => `<span style="flex-grow:${x.kcal}"><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
     /* たんぱく質：目標の P か、無ければ体重×1.6g（目安の札と同じ置き方）に対して。数の無い日は出さない。 */
     const g = store.get().diet.goal, lw = store.latestWeight();
     const pGoal = g.pTarget || (lw ? Math.round(lw.kg * 1.6) : null);
@@ -871,7 +869,7 @@
           ? (sp.known ? `総消費${Math.round(sp.burned).toLocaleString()}kcalのうち、摂取${sp.intake.toLocaleString()}kcal` : `摂取${sp.intake.toLocaleString()}kcalの内わけ`)
           : "まだ"}"><span class="hl-stack-fill" style="width:${fill.toFixed(1)}%">${KN.util.raw(sp ? sp.parts.map((x) =>
             `<i class="is-${x.id}" style="flex-grow:${x.kcal}"></i>`).join("") : "")}</span></span>${key
-          ? html`<span class="hl-key">${KN.util.raw(key)}</span>` : ""}</span>
+          ? html`<span class="hl-key" style="min-width:${fill.toFixed(1)}%">${KN.util.raw(key)}</span>` : ""}</span>
         ${t && t.p > 0 ? html`<span class="hl-prot">
           <span class="hl-prot-h">たんぱく質<b class="mono-num">${Math.round(t.p)}</b><small>g</small>${pPct != null
             ? html`<b class="hl-prot-pct mono-num">${pPct}<small>%</small></b>` : ""}</span>
@@ -1005,7 +1003,7 @@
       .some((d) => store.drinkTotals(d));
     /* AX は軸と目標の字の大きさ（css の .diet-axis・.diet-goal-tag と同じ）。図は 320 の幅で描いて縮むので、
        375 の幅で描かれて 11px を割らない大きさ（design-review の Y7）。左の余白と字の置き場はこれに合わせる。 */
-    const AX = 11.5;
+    const AX = 13;
     const { W, H, padL, padR, padB } = CHART;
     const axW = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.6), 0) * AX;
     const padT = hasMarks ? 22 : 10;
@@ -1111,37 +1109,13 @@
       .filter((m) => m.t);
     const markY = 9;
 
-    /* 面の左の縁を薄く消す幅。線が短いときに消しすぎないよう、線の長さの
-       三割までにします。 */
-    const areaX0 = ma7.length ? x(ma7[0].day) : padL;
-    const areaFade = ma7.length > 1
-      ? Math.max(6, Math.min(42, (x(ma7[ma7.length - 1].day) - areaX0) * 0.3))
-      : 6;
-
     const svg = node(html`
       <svg class="diet-chart" viewBox="0 0 ${W} ${H}" role="img"
            aria-label="体重の推移のグラフ${towardGoal ? "。目標に近づいています" : ""}">
-        ${/* 線の下の面。**いつも敷きます**——線一本だけだと、グラフというより
-              針金の絵に見えます。上を濃く、下へ消えていく一枚を敷くと、
-              「この高さにある」ことが面積として伝わります。 */""}
-        ${/* 面の左の縁は、線が始まる日にできる**垂直の壁**です。7日平均は
-              七日ぶんたまってから始まるので、壁は枠の途中に立ちます。そこに
-              段差があるように見えるのを、左だけ薄く消して逃がします
-              （右の縁は枠の端なので、もともと見えません）。 */""}
-        ${KN.util.raw(`<defs><linearGradient id="weightArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--c-primary)" stop-opacity="0.20"/>
-              <stop offset="100%" stop-color="var(--c-primary)" stop-opacity="0.01"/>
-            </linearGradient>`
-          + `<linearGradient id="areaFade" gradientUnits="userSpaceOnUse"`
-          + ` x1="${areaX0.toFixed(1)}" y1="0" x2="${(areaX0 + areaFade).toFixed(1)}" y2="0">`
-          + `<stop offset="0%" stop-color="#fff" stop-opacity="0"/>`
-          + `<stop offset="100%" stop-color="#fff" stop-opacity="1"/></linearGradient>`
-          + `<mask id="areaEdge"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#areaFade)"/></mask>`
-          + `</defs>`)}
         ${KN.util.raw(gridVals.map((v, i) => {
           const yy = y(v);
           return `<line class="diet-gridline ${i ? "" : "is-base"}" x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}"/>`
-            + `<text class="diet-axis" x="${padL - 6}" y="${(yy + AX * 0.36).toFixed(1)}" text-anchor="end">${kgText(v)}</text>`;
+            + `<text class="diet-axis" x="0" y="${(yy + AX * 0.36).toFixed(1)}">${kgText(v)}</text>`;
         }).join(""))}
         ${/* 目標は藍の点線。数は下の札が言う（同じ色）。枠の外なら、数と向きだけを端に。 */""}
         ${goal == null ? "" : goalIn
@@ -1149,9 +1123,6 @@
           : KN.util.raw(`<text class="diet-goal-tag is-off" x="${W - padR}" y="${
               (goal < lo ? gBot - 3 : gTop + 8).toFixed(1)}" text-anchor="end">目標 ${goal.toFixed(1)} ${
               goal < lo ? "▼" : "▲"}</text>`)}
-        ${ma7.length > 1 ? KN.util.raw(`<path class="diet-area" mask="url(#areaEdge)" d="${
-          path(ma7, (m) => m.value)} L${x(ma7[ma7.length - 1].day).toFixed(1)} ${gBot.toFixed(1)}`
-          + ` L${x(ma7[0].day).toFixed(1)} ${gBot.toFixed(1)} Z" fill="url(#weightArea)"/>`) : ""}
         ${ma14.length > 1 ? KN.util.raw(`<path class="diet-ma14" d="${path(ma14, (m) => m.value)}"/>`) : ""}
         ${/* 目標へ向かっているときは**線そのものを光らせる**（太い薄緑を線の下に一本。線の色は変えない）。 */""}
         ${towardGoal && ma7.length > 1
@@ -1861,14 +1832,14 @@
       const top = Math.max(goals[m.type] || 0, ...vals.filter((x) => x != null)) || 1;
       const shown = v == null ? "—"
         : m.type === "sleep" ? hmm(v)
-        : m.type === "drink" ? `${dt && dt.estimated ? "約" : ""}${v}` : n0(v);
+        : n0(v);
       const over = m.type === "drink" && v != null && v > goals.drink;
       const bars = vals.map((x, i) => (x == null ? "<i class=\"is-none\"></i>"
         : `<i class="${i === 6 ? "is-now" : ""}" style="--h:${Math.max(0.06, x / top).toFixed(3)};--i:${i}"></i>`)).join("");
       return `<button type="button" class="card hl-met js-cell${m.type === "drink" ? " js-drink" : ""}${v == null ? " is-blank" : ""}"`
         + ` data-type="${m.type}" style="--mc:var(${m.mc});--t:${t}">`
         + `<span class="hl-met-h">${icon(m.ico).value}${m.label}${manual[m.type] ? '<i class="diet-hand" title="手入力">' + icon("edit").value + "</i>" : ""}</span>`
-        + `<span class="hl-met-v mono-num${over ? " is-over" : ""}">${KN.util.escapeHtml(shown)}${v != null && m.unit ? `<small>${m.unit}</small>` : ""}</span>`
+        + `<span class="hl-met-v mono-num${over ? " is-over" : ""}">${m.type === "drink" && v != null && dt && dt.estimated ? '<small class="is-about">約</small>' : ""}${KN.util.escapeHtml(shown)}${v != null && m.unit ? `<small>${m.unit}</small>` : ""}</span>`
         + `<span class="hl-bars" aria-hidden="true" style="--g:${Math.min(1, (goals[m.type] || 0) / top).toFixed(3)}">${bars}<b></b></span></button>`;
     }).join("");
     const fresh = freshNoteHtml(card.day, true);

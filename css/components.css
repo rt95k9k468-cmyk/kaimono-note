@@ -180,7 +180,6 @@ button, [role="tab"] {
   display: grid;
   place-items: center;
   width: 40px; height: 40px;
-  border-radius: var(--r-full);
   color: var(--c-text-2);
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), transform var(--m-press), scale var(--m-press);
   flex: none;
@@ -205,9 +204,8 @@ button, [role="tab"] {
 .icon-btn.has-dot::before {
   content: "";
   position: absolute;
-  top: 7px; right: 7px;
-  width: 8px; height: 8px;
-  border-radius: var(--r-full);
+  top: 8px; right: 7px;
+  width: 7px; height: 7px;
   background: var(--c-primary-fill);
   pointer-events: none;
 }
@@ -291,7 +289,7 @@ button, [role="tab"] {
   border-radius: var(--r-md);
   transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease);
 }
-.icon-auto.is-on { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.icon-auto.is-on { border-color: var(--c-sel); background: var(--c-surface-2); }
 
 /* 「この絵はちがう、と記録する」。探す欄のすぐ下に置く小さな腕組みボタン
    ——押すと「次に選ぶ絵と一緒に記録する」腕組み状態になり、そのまま
@@ -338,7 +336,7 @@ button, [role="tab"] {
   transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease), transform var(--m-press), scale var(--m-press);
 }
 .icon-cell:active { scale: var(--press-dot); }
-.icon-cell.is-on { border-color: var(--c-primary); background: var(--c-primary-soft); }
+.icon-cell.is-on { border-color: var(--c-sel); background: var(--c-surface-2); }
 .icon-cell-mark { display: grid; place-items: center; height: 30px; }
 .icon-cell-mark .p-icon { width: 27px; height: 27px; vertical-align: 0; }  /* 入れもの：絵選びの升 */
 .icon-cell-label {
@@ -512,7 +510,7 @@ button, [role="tab"] {
 /* A selected category chip wears that category's own colour, so the filter and
    the rows it leaves on screen say the same thing. Chips with no category
    behind them (「すべて」and the store pickers) keep the app's green. */
-.chip[aria-pressed="true"], .chip.is-on { background: var(--c-primary-fill); color: var(--c-text-on); }
+.chip[aria-pressed="true"], .chip.is-on { background: var(--c-sel); color: var(--c-sel-on); }
 
 .chip-count {
   font-size: var(--fs-xs);
@@ -531,7 +529,6 @@ button, [role="tab"] {
 .chip-dot {
   width: 9px; height: 9px;
   flex: none;
-  border-radius: var(--r-full);
   background: var(--cat, var(--c-text-3));
 }
 /* 選ぶ札の点は出さない（選んだ印は札の塗り一つ。色の意味は持たせない）。 */
@@ -585,7 +582,6 @@ button, [role="tab"] {
 .dot {
   display: inline-block;
   width: 8px; height: 8px;
-  border-radius: var(--r-full);
   flex: none;
   vertical-align: middle;
 }
@@ -762,7 +758,6 @@ button, [role="tab"] {
   position: fixed;
   width: 260px; height: 260px;
   margin: -130px 0 0 -130px;
-  border-radius: var(--r-full);
   background: radial-gradient(circle,
     color-mix(in srgb, var(--c-primary-fill) 70%, transparent) 0%,
     color-mix(in srgb, var(--c-primary-fill) 26%, transparent) 44%,
@@ -808,7 +803,6 @@ button, [role="tab"] {
 .sheet-handle {
   position: relative;
   width: 36px; height: 4px;
-  border-radius: 2px;
   background: var(--c-border-2);
   margin: var(--sp-2) auto 0;
   flex: none;
@@ -894,7 +888,6 @@ button.hero-node:active { scale: var(--press-dot); }
   background: none;
   border: 0;
   border-bottom: 1px solid var(--c-border);
-  border-radius: 0;
   color: var(--c-text);
   font-family: inherit;
   font-size: calc(26px * var(--fs-k));
@@ -977,7 +970,6 @@ button.hero-node:active { scale: var(--press-dot); }
   width: 100%;
   padding: 14px var(--sp-5) 14px var(--col);
   border: 0;
-  border-radius: 0;
   background-color: transparent;
   color: var(--c-text);
   font-family: inherit;
@@ -1004,7 +996,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; }
 .pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
-.pd-fav.is-on { color: var(--c-fig); }
+.pd-fav.is-on { color: var(--c-sel); }
 .pd-fav:active { scale: var(--press-dot); }
 .pd-size { padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
@@ -1120,9 +1112,9 @@ button.hero-node:active { scale: var(--press-dot); }
    底に貼るのはキーボードが出ていないあいだだけ。打っているあいだ（.kb-open）は中身の最後に並べる——読める所を食べないように。 */
 .sheet-foot { --foot-drop: 0px; flex: none; display: flex; margin: auto calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5)); background: var(--c-sheet); }
 .sheet-foot > * { flex: 1 1 auto; min-width: 0; }
-.sheet-foot > .btn-sm { height: var(--row-h-compact); border-radius: 0; }
+.sheet-foot > .btn-sm { height: var(--row-h-compact); }
 .sheet-foot > :is(.stack, .btn-row, .ask-foot, .kc-acts, .arc-foot) { gap: 0; }
-.sheet-foot .btn:not(.btn-sm) { height: calc(58px + var(--foot-drop)); padding-bottom: var(--foot-drop); border-radius: 0; }
+.sheet-foot .btn:not(.btn-sm) { height: calc(58px + var(--foot-drop)); padding-bottom: var(--foot-drop); }
 .sheet-foot .btn:not(.btn-sm):active { scale: none; box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 :root:not(.kb-open) .sheet-foot { --foot-drop: var(--tab-drop); position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; }
 @media (min-width: 640px) { .sheet { overflow: clip; } :root:not(.kb-open) .sheet-foot { --foot-drop: 0px; } }
@@ -1241,7 +1233,6 @@ button.hero-node:active { scale: var(--press-dot); }
   position: absolute;
   width: 5px; height: 5px;
   margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%;
   background: var(--c-primary-fill);
   transform: rotate(var(--a)) translateY(0) scale(0);
   opacity: 0;
@@ -1381,15 +1372,15 @@ button.hero-node:active { scale: var(--press-dot); }
 .row-chevron svg { width: var(--ico); height: var(--ico); stroke-width: var(--ico-w); }
 
 /* ---------------- toggle（オン/オフのスイッチ） ----------------
-   札や升と同じ角のある駒。切は輪郭だけ、入はその日の色の塗り。 */
-.toggle { flex: none; position: relative; width: 50px; height: 28px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--c-text-3); transition: background var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease); }
+   札や升と同じ角の立った駒。切は輪郭だけ、入は墨の塗り。 */
+.toggle { flex: none; position: relative; width: 50px; height: 28px; box-shadow: inset 0 0 0 2px var(--c-text-3); transition: background var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease); }
 /* つまみはわずかに行き過ぎて収まり、押しているあいだ少し伸びる（docs/motion.md「反応を足す」）。 */
-.toggle-knob { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 4px; background: var(--c-text-3); transition: transform var(--m-check) var(--spring), width var(--m-press) var(--ease), background var(--m-state) var(--ease); }
+.toggle-knob { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; background: var(--c-text-3); transition: transform var(--m-check) var(--spring), width var(--m-press) var(--ease), background var(--m-state) var(--ease); }
 [role="switch"]:active .toggle-knob { width: 21px; }
 [role="switch"][aria-checked="true"]:active .toggle .toggle-knob { transform: translateX(17px); }
 .toggle-mark { display: none; }
-[aria-checked="true"] .toggle { background: var(--c-primary-fill); box-shadow: none; }
-[aria-checked="true"] .toggle .toggle-knob { background: var(--c-text-on); transform: translateX(22px); }
+[aria-checked="true"] .toggle { background: var(--c-sel); box-shadow: none; }
+[aria-checked="true"] .toggle .toggle-knob { background: var(--c-sel-on); transform: translateX(22px); }
 
 @media (prefers-reduced-motion: reduce) {
   .toggle, .toggle-knob { transition: none; }
@@ -1596,7 +1587,6 @@ button.hero-node:active { scale: var(--press-dot); }
   display: inline-flex; align-items: center;
   margin-top: var(--sp-2);
   min-height: 36px; padding: 0 var(--sp-3);
-  border-radius: var(--r-full);
   border: 1.5px solid color-mix(in srgb, var(--c-primary) 40%, transparent);
   background: color-mix(in srgb, var(--c-primary-fill) 10%, var(--c-surface));
   color: var(--c-primary);
@@ -1726,7 +1716,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .arc-diary-shut svg { width: 18px; height: 18px; }  /* 入れもの：字の高さ */
 .lock-ico svg { width: 44px; height: 44px; color: var(--c-fig); }  /* 入れもの：鍵の画面の目印 */
 .lock-dots { display: flex; gap: 14px; min-height: 14px; }
-.lock-dot { width: 14px; height: 14px; border-radius: 3px; background: var(--c-surface-3); }
+.lock-dot { width: 14px; height: 14px; background: var(--c-surface-3); }
 .lock-dot.is-on { background: var(--c-text); }
 .lock-dots.is-wrong { --warn-x: 10px; animation: m-warn var(--m-warn) var(--ease); }
 .lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: min(100%, 320px); }

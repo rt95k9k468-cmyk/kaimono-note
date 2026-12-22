@@ -219,7 +219,9 @@ function rgbOf(s) {
         return e.getClientRects().length && cs.visibility !== "hidden" && Number(cs.opacity) > 0;
       }).map((e) => {
         const r = e.getBoundingClientRect();
-        return { sel, zone, color: getComputedStyle(e).color, x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height };
+        const cs = getComputedStyle(e);
+        /* 日の数字は線で組み、下の紙が時間ぶん満ちる（字の色は透明）。いつも見えている線の色で測る。 */
+        return { sel, zone, color: cs.color === "rgba(0, 0, 0, 0)" ? cs.webkitTextStrokeColor : cs.color, x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height };
       }).filter((x) => x.w > 0 && x.h > 0 && x.y >= 0 && x.y + x.h <= hr.height);
       return { bg, w: hr.width, h: hr.height, top: hr.top, list: [
         ...pick(".topbar-title > [class^=\"day-\"]", "title"), ...pick(".topbar .icon-btn svg", "title"),

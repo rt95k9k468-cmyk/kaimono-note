@@ -458,7 +458,34 @@
              fixed: fixed.map(({ todo, at }) => ({ todo, at })), out };
   }
 
+  /* その日の重さ（0〜4）。暦と頭の数字の太さが読む（css の [data-load]。docs/redesign.md「日の重さは字の重さ」）。
+     予定とやることの長さの足し算：長さは minutesOf、時刻の無い予定と何日もの予定は半日ぶん。済ませたものも数える
+     （日の重さは、片づけても変わらない）。毎日のくり返しは数えない（全部の日が太くなるだけ）。 */
+  const HALF = 240, STEPS = [0, 60, 180, 360];
+  let table = null;   // 暦は一度に百日ぶん訊くので、記録が動くまで日ごとの足し算を持っておく
+  function loads() {
+    const v = KN.store.version();
+    if (table && table.v === v) return table;
+    table = { v, day: new Map(), span: [], rep: [] };
+    for (const t of (KN.store.get().todos || [])) {
+      if (!t.due || t.repeat === "daily") continue;
+      if (t.endDay) { table.span.push(t); continue; }
+      table.day.set(t.due, (table.day.get(t.due) || 0) + weight(t));
+      if (t.repeat && !t.done) table.rep.push(t);
+    }
+    return table;
+  }
+  const weight = (t) => (t.kind === "event" && !t.time ? HALF : minutesOf(t));
+  function loadOf(k) {
+    const T = loads(), past = k < U.todayKey();
+    let n = T.day.get(k) || 0;
+    for (const t of T.span) if (t.due <= k && k <= t.endDay) n += HALF;
+    if (!past) for (const t of T.rep) if (t.due < k && KN.store.fallsOn(t, k)) n += weight(t);
+    return STEPS.filter((m) => n > m).length;
+  }
+
   KN.plan = {
+    loadOf,
     buildDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };

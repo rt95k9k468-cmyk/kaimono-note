@@ -3465,7 +3465,7 @@
       const dd = U.dayDate(k);
       list.append(node(html`
         <div class="mo-day ${k === today ? "is-today" : ""}" data-day="${k}">
-          <button type="button" class="mo-date js-day ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" data-day="${k}" data-wd="${dd.getDay()}" aria-label="${mdJa(k)}">
+          <button type="button" class="mo-date js-day ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" data-day="${k}" data-wd="${dd.getDay()}" data-load="${KN.plan.loadOf(k)}" aria-label="${mdJa(k)}">
             <span class="mo-dn">${dd.getDate()}</span><span class="mo-wd">${"日月火水木金土"[dd.getDay()]}</span></button>
           <div class="wk-evs mo-evs ${k < today ? "is-past" : ""}" data-day="${k}">
             ${starts.map((t) => wkLine(t, wkClock(t.time), null, "is-event", md(t.endDay)))}
@@ -3500,7 +3500,7 @@
   /** 今週と来週の七日の行で、帯の筋の数をそろえる（片方にだけ帯があると、時刻・点・名前の列が週の境で26pxずれた）。 */
   function wkLanes(...grids) {
     const n = Math.max(...grids.map((g) => +g.dataset.lanes || 0));
-    grids.forEach((g) => { if (+g.dataset.lanes !== n) g.style.gridTemplateColumns = wkCols(n); });
+    grids.forEach((g) => { if (+g.dataset.lanes !== n) { g.style.gridTemplateColumns = wkCols(n); g.dataset.lanes = n; } });
   }
 
   /** from を渡すと、その日より前の行は作らない（今週の過ぎた日を畳んでいるとき）。数える（tally）のは七日ぶん。 */
@@ -3537,7 +3537,7 @@
       <div class="wk-week" data-lanes="${n}" style="grid-template-columns: ${wkCols(n)}">
         ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1}" data-day="${k}"></i>`)}
         ${ks.map((k, i) => html`
-          <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}"
+          <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.loadOf(k)}"
                   aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${wd(k)}</span></button>
           ${[...Array(n)].map((_, l) => (covered(l, i) ? "" : html`<i class="wk-gap" style="grid-row:${i + 1};grid-column:${2 + l}"></i>`))}
           <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}">
@@ -5354,10 +5354,11 @@
     const L = list.__tl;
     if (!L) return;
     const ny = nowMin == null ? null : L.y(Math.min(L.to, nowMin));
-    const late = [], gap = clockGap();
+    const late = [];
     for (const li of list.children) {
       if (li.classList.contains("tl-tick")) {
-        li.classList.toggle("is-near-now", ny != null && Math.abs(Number(li.dataset.y) + 11 - ny) < gap);
+        const ty = Number(li.dataset.y);   // 目盛りの字は線の高さに真ん中（上下 9px）
+        li.classList.toggle("is-near-now", ny != null && ty + 11 > ny && ty - 11 < ny + NOW_H);
         continue;
       }
       if (!li.classList.contains("tl-row")) continue;
@@ -5399,10 +5400,8 @@
       いて、そこを離れると何を指しているのか言えなくなります。いまの時刻の
       ほうは、境目そのものが色で見えているので、札は近くに居れば足ります。
 
-      逃がす向きは、いま居るほう（上にいるなら上へ、下なら下へ）。 */
-  /* 札の中心どうしの間（札の半分＋時刻の半分＋ひと呼吸）。地のある札（22px）なので、
-     字だけの間では一件目の時刻にかかる。字の大きさ（--fs-k）で伸びる。 */
-  function clockGap() { const B = clockBox(); return (22 / 20 * B.h + B.h) / 2 + 3; }   // 22 は .tl-now の札の高さ
+      札は「いま」の高さから下へ下げる（上の端＝いま）。もう始まっている用事なら時刻の字の下へ、まだなら上へ逃がす。 */
+  const NOW_H = 22;                         // .tl-now の札の高さ
   const SHORT_CARD = 50;                    // これより低い札は一行（.is-short。左の時刻も札の縦中央）
   const LOW_CARD = 76;                      // これより低い札はメモを外す（.is-low。題2行・メモ・事実が入らず、題の頭が欠けた）
 
@@ -5429,7 +5428,7 @@
   /* 用事の時刻の箱は**測らずに**、組んだ高さ（行の data-top・data-h と clockSpan）から出す。開いた一拍は行が
      上から浮かぶ動きの途中で、測ると動く前の位置をよけて、着いた時刻の字に札が乗る。 */
   function clearOfClocks(sec, list, y) {
-    const B = clockBox(), gap = clockGap();
+    const B = clockBox();
     const base = list.offsetTop + list.clientTop + listPad(list);
     let out = y;
     for (const li of list.children) {
@@ -5438,13 +5437,10 @@
       if (!el || !el.textContent.trim()) continue;
       const c = { top: Number(li.dataset.top), height: Number(li.dataset.h) };
       if (!isFinite(c.top) || !isFinite(c.height)) continue;
-      // 「ごろ」は時刻の下に浮いているので、下へ逃がすときはそのぶん先へ。
       const about = !!el.querySelector(".tl-about");
-      const mid = base + clockSpan(c, about, B)[0] + B.h / 2;
-      const below = about ? B.about : 0;
-      const d = out - mid;
-      if (d <= -gap || d >= gap + below) continue;
-      out = mid + (d < 0 ? -gap : gap + below);
+      const [t0, t1] = clockSpan(c, about, B), a = base + t0 - 2, b = base + t1 + 2;
+      if (out + NOW_H <= a || out >= b) continue;
+      out = y >= base + c.top - 0.5 ? b : a - NOW_H;
     }
     return out;
   }
@@ -6298,10 +6294,10 @@
     const said = new Set();   // 字の出る目盛り（ここから始まる畳みは点を出さない——字と重なる）
     // 時刻は1時間ごとに振る。用事の時刻（その下の「ごろ」も）にかかるなら、用事のほうを残す。
     for (let h = Math.ceil(L.from / 60) * 60; h <= L.to; h += 60) {
-      if (inFold(h)) continue;
+      if (inFold(h) || (h === L.to && L.folds.some((f) => f.untilMin === h))) continue;   // 畳んだ先の一日の終わりは言わない（点と重なる）
       const y = L.y(h);
-      const tick = [y + 3, y + 3 + B.h];   // .tl-hour は目盛りの線から 3px 下
-      const quiet = spans.some((s) => spansMeet(s, tick));
+      const tick = [y - B.h / 2, y + B.h / 2];   // .tl-hour は目盛りの線の高さに真ん中
+      const quiet = spans.some((s) => spansMeet(s, tick)) || L.cards.some((c) => Math.abs(c.top - y) < B.h);   // 用事の頭のそばの時刻は、用事が言う
       if (!quiet) said.add(h);
       out.push(node(html`<li class="tl-tick${quiet ? " is-quiet" : ""}" aria-hidden="true" data-y="${y.toFixed(1)}"
         style="--top:${y.toFixed(1)}"><span class="tl-hour">${tlClock(KN.plan.toTime(h))}</span></li>`));

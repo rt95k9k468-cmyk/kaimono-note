@@ -55,7 +55,7 @@
     sec.querySelector(".js-home").addEventListener("click", () => { KN.app.showScreen("social"); S().toFace("home"); });
     const ul = sec.querySelector(".sd-rows");
     for (const x of own) {
-      const y = G().say(x, X, true), li = node(html`<li class="sd-row" data-plan="${x.kind}"><button type="button" class="sd-hit"><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button></li>`);
+      const y = G().say(x, X, true), li = node(html`<li class="sd-row" data-plan="${x.kind}"><button type="button" class="sd-hit"><time class="sd-d">今日</time><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button></li>`);
       li.firstElementChild.addEventListener("click", () => G().openOf(x));
       ul.append(li);
     }
@@ -64,7 +64,7 @@
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
-          <button type="button" class="sd-hit"><span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
+          <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${+b.date.slice(5, 7)}/${+b.date.slice(8)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
           ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を済みにする">${icon("check")}</button>`}
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
