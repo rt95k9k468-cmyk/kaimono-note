@@ -120,7 +120,7 @@
     return el;
   }
 
-  /** その他：見出しごとの一枚の目次（色の台・名前・件数・›）。 */
+  /** その他：見出しごとの一枚の目次（絵・名前・件数・›）。 */
   function morePart() {
     const w = node(html`<div class="sc-others"></div>`);
     const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"] };
@@ -577,7 +577,7 @@
     nav.querySelector(".js-now").addEventListener("click", onNow);
     return nav;
   }
-  /** 行事の一行：種類の色の台・題・副は相手まで（カードの説明は紙の中だけ）と要る丸薬、右は相手の顔だけ（AUDIT A2）。日付は塊（F().days）が言う。
+  /** 行事の一行：種類の絵・題・副は相手まで（カードの説明は紙の中だけ）と要る印、右は相手の顔だけ（AUDIT A2）。日付は塊（F().days）が言う。
       押すと予定の紙。済は薄く線。bare なら右に何も出さない（済ませる丸を付ける行）、me はその人の頁（自分の名と顔は出さない）。 */
   function planRow(m, today, fo, { bare, me } = {}) {
     const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["済", "done"] : stOf(s, m.done, today);

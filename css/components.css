@@ -1319,7 +1319,7 @@ button.hero-node:active { scale: var(--press-dot); }
   min-height: 56px;
   padding: var(--sp-2) calc(var(--gut) - 10px) var(--sp-2) var(--gut);
   position: relative;
-  /* 一言は墨の地（暗い面では生成りの地に墨の字）。「元に戻す」は朱（--c-now を地の色で薄めた字。墨の上で 4.9 以上）。 */
+  /* 一言は墨の地（暗い面では白い地に墨の字）。「元に戻す」は刷り色（--c-now を地の色で薄めた字。墨の上で 4.9 以上）。 */
   background: var(--c-text);
   color: var(--c-bg);
   font-size: var(--fs-row);
@@ -1338,10 +1338,7 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 .toast-msg { flex: 1; min-width: 0; text-wrap: balance; }
 .toast-action {
-  /* 押せる字も、生の薄緑でした。**選んだ基調色から出す**こと——暗い地の
-     上なので、白をひとさじ混ぜます（`.is-on-dark` の席と同じ手。
-     `--c-primary` 自身に混ぜると自分を参照する循環になるので、
-     混ぜるのは `color:` の側で）。 */
+  /* 押せる字は刷り色から。墨の地の上なので、地の色を混ぜて明るくする。 */
   color: color-mix(in srgb, var(--c-now) 50%, var(--c-bg));
   font-weight: var(--fw-bold);
   padding: 6px 10px;

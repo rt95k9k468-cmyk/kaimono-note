@@ -838,7 +838,7 @@
 
 .item-price { flex: none; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding-left: var(--sp-1); }
 
-/* 値段は墨の 17px 太（丸い字）。下に「最安」の王冠を比べたときだけ（docs/redesign.md R5）。 */
+/* 値段は墨の詰まった太い数字。下に「最安」の字を比べたときだけ。 */
 .item-price-amount {
   font-family: var(--font-num); font-size: var(--fs-row); font-weight: var(--fw-bold); line-height: var(--lh-tight);
   color: var(--c-text); font-variant-numeric: tabular-nums;
@@ -1007,7 +1007,7 @@
 .price-unit { font-size: var(--fs-xs); color: var(--c-text-2); font-weight: var(--fw-bold); }
 .price-date { font-size: var(--fs-sm); color: var(--c-text-2); }
 
-/* いちばん安いお店の印（線の絵。🏆 は端末ごとに絵が違った）。最安は山吹（docs/redesign.md 4節）——棒の最安と同じ色。 */
+/* いちばん安いお店の印（字の札）。棒の最安と同じ刷り色。 */
 .crown { flex: none; display: block; padding: 0 4px; background: var(--c-primary-fill); color: var(--c-text-on); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 17px; }
 
 /* one store's price, in full */
@@ -1871,7 +1871,7 @@ button.section-note:active { opacity: var(--press-fade); }
 .urge-more-c svg { width: var(--ico-sm); height: var(--ico-sm); }
 .urge-more.is-open .urge-more-c { transform: rotate(90deg); }
 
-/* 飲みたくなった（R4）：山吹の淡い塗りのボタン、書いた一件は下の行のカード（線で区切る）。 */
+/* 飲みたくなった（R4）：押し板のボタン、書いた一件は下の行。 */
 .urge-bar { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* H2：お酒の週の一行（事実だけ。色で採点しない）。 */
 .hl-urge-btn { background: var(--c-surface-2); color: var(--c-text); }
@@ -2174,7 +2174,7 @@ a.btn { text-decoration: none; }
 .arc-log-head h2 { flex: 1; min-width: 0; font-size: var(--fs-xl); line-height: 1.3; font-weight: var(--fw-bold); color: var(--c-text); }
 .arc-log-body { margin-left: var(--gut); padding: var(--sp-3) var(--gut) var(--sp-1) 0; border-top: 1px solid var(--c-text); }
 .btn-sm { padding: 5px 10px; font-size: var(--fs-xs); gap: var(--sp-1); }
-/* 候の札（R6・docs/redesign.md 6節）：額に入れた候の絵（92px。読めなければ候の色）・節気（朱の小さな字）・候の名（明朝 26px）・
+/* 候の札（R6・docs/redesign.md 6節）：候の写真（92px。読めなければ候の色）・節気・候の名・
    読みと期間・当たる日の雑節と祝日。長い読みは折り返す（切ると言葉が欠ける）。期間は日付の途中で折り返さない。 */
 .arc-season { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--gut) var(--sp-2); }
 .arc-season-art { flex: none; width: 92px; aspect-ratio: 4 / 5; background: var(--season-img, none) center / cover no-repeat, var(--season-k); }
@@ -2278,7 +2278,7 @@ a.btn { text-decoration: none; }
 /* ---- 今日の問い（docs/thinking.md）。ノート・思考の札は notes の＋へ（構4b）。 ---- */
 .think-home { display: flex; flex-direction: column; gap: var(--sp-3); }
 .think-today-go:active, .think-today-other:active { opacity: var(--press-fade); transition-delay: var(--m-press); }
-/* 今日の机（意6・席1 の今日・候の札のすぐ下）：紙色の一枚。一行の書く口｜考える（問いの無い日）｜写す、下に今日の問い。朱は筆の絵だけ。 */
+/* 今日の机（意6・席1 の今日・扉のすぐ下）：一行の書く口｜考える（問いの無い日）｜写す、下に今日の問い。刷り色は筆の絵だけ。 */
 .arc-desk { display: flex; flex-direction: column; }
 .arc-desk-row { display: flex; align-items: center; min-height: var(--row-h-two); padding: 0 10px 0 0; }
 .arc-desk-write { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; padding: 0 var(--sp-2) 0 var(--gut); text-align: left; color: var(--c-text-2); font-size: var(--fs-lg); line-height: 1.4; transition: opacity var(--m-state) var(--ease); }
@@ -3717,7 +3717,7 @@ textarea.note-title-in {
   resize: none;
   overflow: hidden;
 }
-.sheet.is-note .note-title-in { font-size: var(--fs-2xl); line-height: 1.35; }   /* 明朝の字の背が行に収まる（1.2 では欄からはみ出した） */
+.sheet.is-note .note-title-in { font-size: var(--fs-2xl); line-height: 1.35; }   /* 字の背が行に収まる（1.2 では欄からはみ出した） */
 .note-body-in,
 .note-view {
   min-height: 38vh;
@@ -3900,7 +3900,7 @@ textarea.note-title-in {
 .nh-b, .nh-head { -webkit-text-stroke: .045em currentColor; }
 .nh-quote, .nh-done { color: var(--c-text-2); }
 .nh-done { text-decoration: line-through; }
-/* 行の中の太字（**…**）とマーカー（==…==。山吹の淡い面一つ。書くあいだの写し .nh-hl も同じ面で、字の幅は変えない）。 */
+/* 行の中の太字（**…**）とマーカー（==…==。刷り色の淡い面一つ。書くあいだの写し .nh-hl も同じ面で、字の幅は変えない）。 */
 .nv-b { font-weight: var(--fw-bold); }
 .nv-m, .nh-hl { background: var(--c-yamabuki-soft); color: inherit; }
 .nv-hr { padding: .55em 0; }
@@ -4211,7 +4211,7 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 2.0（V21、V5 の画像で選んだ形）：紙の下の端は帯の下に 16px 残るので、
    下の角も丸くして、途中で切れた紙ではなく一枚として終わらせます。
    角は `#screen-archive .tl-sheet`（送る器にした段）も持つので、ID を付けて勝たせます。 */
-/* 日記の書く紙（.sheet.is-card）は四隅の丸い白いカード。背いっぱい、余った高さは欄が取る（10月6日・利用者）。 */
+/* 日記の書く紙（.sheet.is-card）は背いっぱい、余った高さは欄が取る（10月6日・利用者）。 */
 .sheet.is-card {
   height: min(90dvh, 780px, calc(var(--vvh, 100dvh) - var(--pad, 0px)));
   background: var(--c-surface);
@@ -5386,7 +5386,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .arc-read-p.is-tools > .arc-read-acts { display: flex; }
 
 /* ---------------- social（docs/social/screen.md） ----------------
-   上の札（絵＋字、54px）は紙の外。いまの面は地＋影＋朱の絵。 */
+   上の札（絵＋字、54px）は紙の外。いまの面は墨。 */
 /* 「…」は帯の外の 44px の丸（地を塗るとメニューと分かる。REDESIGN-2 4節）。 */
 #screen-social .sc-nav { flex: none; display: flex; align-items: center; padding: var(--sp-1) calc(var(--pad-r) + 10px) var(--sp-1) var(--gut); }
 #screen-social .sc-tabs { flex: 1; min-width: 0; display: flex; gap: clamp(12px, 4vw, 18px); }
@@ -5422,7 +5422,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .has-pill .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: var(--sp-1) var(--sp-2); }
 :is(#screen-social, .sc-plan) .has-pill .sc-row-text { flex-basis: 100%; }
 :is(#screen-social, .sc-plan) div.sc-row-hit { cursor: auto; }
-/* 畳み（ほか◯件・待っている・前のクラス）：下に開くので印は下向き、字は灰（朱は要ることだけ）。 */
+/* 畳み（ほか◯件・待っている・前のクラス）：下に開くので印は下向き、字は灰（刷り色は要ることだけ）。 */
 #screen-social .sc-more > summary { color: var(--c-text-2); }
 #screen-social .sc-more > summary::after { rotate: 45deg; translate: 0 -2px; }
 #screen-social .sc-more[open] > summary::after { rotate: -135deg; translate: 0 2px; }
@@ -5495,7 +5495,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-tile:active { scale: var(--press-dot); }
 #screen-social :is(.sc-part, .sc-pad) { margin: var(--sp-8) var(--gut) 0; }
 #screen-social :is(.sc-part, .sc-pad):first-child { margin-top: var(--sp-4); }
-/* 見出しはほかの席と同じ明朝 19px・墨（REDESIGN-2 2節の5）。 */
+/* 見出しはほかの席と同じ。 */
 #screen-social .sc-h { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-2); font: var(--fw-bold) var(--fs-xl)/1.3 var(--font); color: var(--c-text); }
 #screen-social .sc-h .sc-n { font: 500 var(--fs-row)/1 var(--font-num); color: var(--c-text-2); }
 /* 「すべて見る ›」：44px は上下へはみ出させる。 */
@@ -5522,7 +5522,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-dayg-rows { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; }
 #screen-social .sc-more > .sc-rows { margin-top: var(--sp-2); }
 #screen-social .sc-more.sc-pad { margin-inline: var(--gut); }
-/* 状態の丸薬：朱は要ることだけ（期限14日以内・過ぎた・予約まだ）、ほかは灰（REDESIGN-2 2節の2）。 */
+/* 状態の字：刷り色は要ることだけ（期限14日以内・過ぎた・予約まだ）、ほかは灰（REDESIGN-2 2節の2）。 */
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; font-size: var(--fs-md); line-height: 1.45; white-space: nowrap; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
 /* 日付の塊 */
@@ -5548,7 +5548,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-find { flex: 1; min-width: 0; }
 #screen-social .sc-start { margin-top: var(--sp-4); }
 #screen-social .sc-people > .sc-start { margin: var(--sp-4) var(--gut) 0; }
-/* はじめの準備（social-setup.js）：カード（％・段の棒・段の札）と一歩ずつの紙。済＝若竹・いま＝朱・まだ＝灰。 */
+/* はじめの準備（social-setup.js）：％・段の棒・段の札と、一歩ずつの紙。いまは刷り色、済とまだは灰。 */
 #screen-social .sc-ready { padding: 0; }
 #screen-social .sc-ready-h { display: flex; align-items: baseline; gap: var(--sp-2); }
 #screen-social .sc-ready-h h2 { flex: 1; margin: 0; font-size: var(--fs-xl); }

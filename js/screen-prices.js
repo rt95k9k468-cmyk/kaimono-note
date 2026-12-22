@@ -362,7 +362,7 @@
         </span>
       </div>
     `);
-    /* 二つ以上の店に値段があれば、店ごとの値段を棒で比べる（最安は山吹。docs/redesign.md R5）。 */
+    /* 二つ以上の店に値段があれば、店ごとの値段を棒で比べる（最安は刷り色）。 */
     if (prices.length > 1) card.append(KN.productSheet.bars(product));
     wrap.append(card);
 

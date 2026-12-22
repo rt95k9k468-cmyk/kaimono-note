@@ -664,7 +664,7 @@
 
   /** 年の印。その年のその日の、曜日の刷り色。 */
   const yearMark = (k, more) => `<span class="ima-y" data-ink="${U.inkOf(k)}">${k.slice(0, 4)}${more || ""}</span>`;
-  /** いまごろ：同じ候の、ほかの年の頁を年ごとに横へ。同じ月日の頁に朱の栞。下に、その候に した・買った を一行ずつ（あった順・数えない）。 */
+  /** いまごろ：同じ候の、ほかの年の頁を年ごとに横へ。同じ月日の頁に栞。下に、その候に した・買った を一行ずつ（あった順・数えない）。 */
   function imaCard(day, go) {
     if (!showYears(day, true) || !KN.dayPage || !KN.season) return null;
     const kouOf = (d) => { const r = KN.season.of(d); return r ? r.k : null; };
@@ -2132,7 +2132,7 @@
 
   /** その日ぶんの紙まるごと。横に払うと、この一枚が隣の日のものと
       入れ替わります。 */
-  /** 候の札（R6・docs/redesign.md 6節）：額に入れた候の絵・節気・候の名（明朝）・読みと期間、当たる日は雑節・祝日。
+  /** 候の札（R6・docs/redesign.md 6節）：候の写真・節気・候の名・読みと期間、当たる日は雑節・祝日。
       行の字と並びは `KN.season.rows` のまま
       （試験と同じものを見る）。一日ぶんのときだけ。絵は `season-art.js` がこの画面に置く `--season-img`。 */
   function seasonCard(day) {
@@ -2155,7 +2155,7 @@
     `);
   }
 
-  /** 章の扉（構4b・README 8）：今日と過ぎた日の候の札を大きく。絵を地に、候の名は縦書きの明朝（モダンは横組み）・読み・節気と期間。
+  /** 章の扉（構4b・README 8）：今日と過ぎた日の節気と期間・候の名（横書き）・読み、その下に候の写真を縁まで。
       押すと季節のひとこと（候の札の行）が開く・閉じる。変わり目の日は開いたまま。候の初日は面も is-turn（構7④の扉）。 */
   function seasonDoor(day, s, rows, main) {
     const open = rows.some((_, i) => seasonTurn(day, i));

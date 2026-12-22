@@ -127,14 +127,14 @@
 | `heavy-pace.js` | 大きな記録での重さ（手で回す）。SWEEP=1 で押せるもの全部を一巡り。 |
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
 | `export-nudge.js` | 週に一度の控え。記録が少ないうちは出さない・手の書き出しから7日で「週に一度の控え」（6日は出さない）・「あとで」「保… |
-| `look-1008.js` | 見た目の三つ（2026年10月8日）。体重の数・帯の日付の書体は ui-rounded が先頭、明朝で外れる／買うもの… |
+| `look-1008.js` | 見た目の三つ：数を読ませる所は詰まった数字・買うものは棚ごとの表・「あの日」は地も角も無し。 |
 | `drink-sleep.js` | 気づいたことの「飲んだ晩の睡眠」（docs/health.md）。 |
 | `insights-urges.js` | 気づいたことの「飲みたくなったとき」（docs/health.md の D9）。 |
 | `insights-expenditure.js` | 記録から逆算した消費（docs/health.md）。 |
 | `weight-trend.js` | 体重の線と「平均」（docs/health.md の10月8日）。 |
 | `smooth.js` | なめらかさ（2026年10月9日、docs/motion.md の「押した一拍を軽く」）。**門に入る。 |
 | `scroll-anchor.js` | スクロールの錨（Safari 27）で送りが跳ねないか（2026年10月9日、docs/roadmap-3.1.md … |
-| `task-card.js` | やることの紙は四隅の丸いカード・行から広がって行へ戻る（2026年10月9日、docs/sheet-scroll.md… |
+| `task-card.js` | やることの紙は底と左右に着く一枚（角は 0）・行から広がって行へ戻る（docs/sheet-scroll.md）。 |
 | `fold.js` | 使っていない面を畳む（3.1 の S4、2026年10月10日、docs/settings.md の「畳んだ面」）。 |
 | `ime-enter.js` | 変換を決める改行（2026年10月10日、roadmap-seamless の N5）。**門に入る。 |
 | `shun.js` | 旬の印（3.1 の K4、2026年10月10日、docs/shopping.md の「旬の印」）。 |
@@ -216,7 +216,7 @@
 | `sync-device.js` | 3台の同期 段2・3（docs/sync.md・js/sync.js）：偽の部屋（本物の room.mjs を nod… |
 | `settings-map.js` | 設定の 入口 → 中身（2026年11月5日）：九つの入口がどの歯車からも同じ並び・既定でない値が移した先の一枚で読め… |
 | `one-screen.js` | 一度だけ描く決まり三つ（design-review 12節・2026年11月7日）：393×852で開いたところ——①… |
-| `attire.js` | 装い二つ（手帳・モダン）・紙の色五つ・基調色九つ・前の値の読み替え・見出しの書体。 |
+| `attire.js` | 刷り色（曜日が既定）と紙の色五つ、字と図の濃さ、前の値の読み替え。 |
 | `moment.js` | 暦の日の一度きり（js/moment.js）：節気の初日の粒・祝日の光・一日一度・動きを減らす設定。 |
 | `fill.js` | 詰める（Sorted のオートスケジュールに当たる紙）：並びの順に始める時刻から置く・ゆとり・長さ未定・予定とくり返し… |
 | `social.js` | social：土台・人・贈り物・提案・記録・子ども・親戚・AI・出し入れ・幅（組ごとに回せる） |

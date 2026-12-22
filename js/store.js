@@ -42,8 +42,7 @@
   ];
 
   const OTHER_CATEGORY = "c-other";
-  /* 装い（docs/redesign.md 4節）。いま選べるのは二つ——"now"（手帳）と "modern"。前の四つの値は消さずに持ち、
-     js/app.js の lookOf が読み替える（朱・臙脂・季節は手帳の基調色へ、磨きは手帳の既定へ）。知らない値は "now" へ（reconcile）。 */
+  /* 装い（12月22日で終わり。前の見た目の値として消さずに持つ）。知らない値は "now" へ（reconcile）。 */
   const ATTIRES = ["now", "modern", "washi-shu", "washi-enji", "season", "polish"];
 
   function emptyState() {
@@ -116,11 +115,11 @@
         showInsight: false, searchBar: false, showDigest: true, digestPos: "bottom",
         /* 書体。"gothic"（端末のゴシック）・"maru"・"mincho"（docs/look.md の「書体は三つ」）。 */
         font: "gothic",
-        /* 装い。"now"（手帳）・"modern"。前の値（"washi-shu"・"washi-enji"・"season"・"polish"）は読み替える（上の ATTIRES）。 */
+        /* 装い（前の見た目の値。上の ATTIRES）。 */
         attire: "now",
-        /* 見出しの書体。"mincho"（明朝）・"same"（本文と同じ）。装い「手帳」のとき（docs/redesign.md 4節）。 */
+        /* 見出しの書体（前の見た目の値）。 */
         headFont: "mincho",
-        /* 紙の色（下の PAPERS）。装い「手帳」の明るい面だけ。既定は生成り（docs/look.md の「紙の色」）。 */
+        /* 紙の色（前の見た目の値）。 */
         paper: "kinari",
         /* 刷り色（ACCENTS。既定は「曜日」）と紙の色（PAPERS。既定は白）。上の accent・attire・headFont・paper は前の見た目の値で、
            もう読まない（消さない）。 */
@@ -2123,8 +2122,8 @@
     if (!product) return "";
     return getCategory(product.categoryId).color || "";
   }
-  /* カテゴリの色を描くときだけ手帳の札へ読み替える（docs/redesign.md R5。記録の色は変えない・知らない色はそのまま）。
-     札なので明暗とモダンにも従う。絵の塗り（SVG の fill）は var() を読めないので productColor のまま。 */
+  /* カテゴリの色を描くときだけ札（var()）へ読み替える（記録の色は変えない・知らない色はそのまま）。
+     札なので明暗に従う。絵の塗り（SVG の fill）は var() を読めないので productColor のまま。 */
   const CAT_INK = {
     "#5ea55a": "var(--c-take)", "#d4695f": "var(--c-kaki)", "#d79a4a": "var(--c-yamabuki)", "#5b9bd5": "var(--c-ai)",
     "#4fb3c4": "color-mix(in srgb, var(--c-ai) 55%, var(--c-take))", "#9b7ede": "var(--c-fuji)",

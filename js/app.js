@@ -266,10 +266,7 @@
     bar.innerHTML = "";
 
     TABS.forEach((t) => {
-      /* 仕切りの線（.tab-split）は入れない——浮いた一つのカプセルは外枠が「一まとまり」
-         と言っているので、中を切ると窮屈に見える。 */
-      /* 絵は .tab-ico-face に入れます。丸い下地（.tab-ico）と絵を分けて
-         おくと、選ばれた印（下地）と絵の差し替えが別々に効きます。 */
+      /* 絵は .tab-ico-face に。入れもの（.tab-ico）と分けておくと、絵の差し替えと動きが別々に効く。 */
       const btn = node(html`
         <button class="tab tab-${t.id}" role="tab"
                 data-tab="${t.id}" aria-controls="screen-${t.id}">

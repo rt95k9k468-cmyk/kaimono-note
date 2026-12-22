@@ -654,7 +654,7 @@
 
   /* ---------------- 右の段：選んだ品の値段（docs/redesign.md R5） ----------------
      選んだ品＝最後に押した行の品。まだなら、画面の並びで比べられる（二つの店に値段がある）最初の品、無ければ値段のある最初の品。
-     店ごとの値段を棒で比べ、最安を山吹に（棒は productSheet.bars。価格・品物の紙と同じ一つ）。押せば品物の紙。
+     店ごとの値段を棒で比べ、最安を刷り色に（棒は productSheet.bars。価格・品物の紙と同じ一つ）。押せば品物の紙。
      狭い幅（中身 768px まで）では値段のカードは出さず、そろそろ（設定で出したときだけ）がリストの下に。 */
   let picked = null;
   function pickedProduct(main) {
@@ -863,7 +863,7 @@
   function itemRow(item, product) {
     const best = store.bestPrice(product);
     const bestStore = best ? store.getStore(best.storeId) : null;
-    /* 王冠は比べる相手があるときだけ（二つ以上の店の値段。design-review の Y8）。一つなら店の名前だけ。 */
+    /* 「最安」は比べる相手があるときだけ（二つ以上の店の値段。design-review の Y8）。一つなら店の名前だけ。 */
     const vs = store.currentPrices(product).length > 1;
 
     /* 行を横に払う手つき（右で★・左でアーカイブ）は置かない。紙を横に払うと日が動くので、行の上で指が二つの

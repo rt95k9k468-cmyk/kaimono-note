@@ -47,7 +47,7 @@
   for (const [k, [, ids]] of Object.entries(KIND)) for (const id of ids.split(" ")) BY[id] = k;
   /** 種類：gift・letter・kid・meet・cele・misc。s は予定（cardId・giftId）か cardId。 */
   const kind = (s) => (s && s.giftId ? "gift" : BY[String((s && s.cardId) || s || "").split(".").pop()] || "misc");
-  /** 色の台（34・40・60）。ico を渡せば種類の絵の代わりに。 */
+  /** 種類の絵（34・40・60）。ico を渡せば種類の絵の代わりに。 */
   const ped = (k, size, ico) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${KN.util.icon(ico || (KIND[k] || KIND.misc)[0])}</span>`);
 
   let io = null;
@@ -149,7 +149,7 @@
     return w;
   }
 
-  /** 行（AUDIT A2「行の文法」）：左（顔・色の台か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
+  /** 行（AUDIT A2「行の文法」）：左（顔・絵か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
       丸薬（pill：節か [字, 色]、その並び）は右に置かず副の行へ（右に積むと 390px・特大の字で題が割れる）。go を渡すと押せる（無ければ div）。li を返す。 */
   function row({ lead, title, sub, pill: pl, end, go, cls, attrs }) {
     const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);

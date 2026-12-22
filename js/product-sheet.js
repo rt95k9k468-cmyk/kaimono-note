@@ -264,7 +264,7 @@
     if (hist) paintHistory(hist, productId);
   }
 
-  /** 店ごとの値段を棒で比べる（docs/redesign.md R5）。長さは一番高い値段に対して、最安は比べたときだけ山吹。
+  /** 店ごとの値段を棒で比べる（docs/redesign.md R5）。長さは一番高い値段に対して、最安は比べたときだけ刷り色。
       買うものの右の段・価格の行で同じ一つ（品物の紙は行の中に同じ棒）。押せる器の中に置けるよう span だけ。 */
   function bars(product) {
     const prices = store.currentPrices(product);
