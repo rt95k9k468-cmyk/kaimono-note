@@ -16,10 +16,8 @@
     { id: "photo", label: "顔写真", ask: "顔の写真", none: "入れない" },
     { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "この家はない" },
     { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "この家はない" },
-    { id: "region", label: "ふり返り", ask: "週のふり返りの日" },
   ];
   const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
-  const WEEK = "日月火水木金土";
   const has = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 
@@ -39,9 +37,9 @@
     const f = family(P), all = [f.self, f.spouse, ...f.kids].filter(Boolean);
     const homeOf = (o) => H.some((h) => h.owner === o && P.some((p) => p.householdId === h.id));
     return { self: !!(f.self && (f.self.birthDate || f.self.birthMonthDay)), spouse: !!f.spouse, kids: f.kids.length > 0,
-      photo: all.length > 0 && all.every((p) => p.photo && p.photo.id), "home-self": homeOf("self"), "home-spouse": homeOf("spouse"), region: false };
+      photo: all.length > 0 && all.every((p) => p.photo && p.photo.id), "home-self": homeOf("self"), "home-spouse": homeOf("spouse") };
   }
-  /** { done:[真偽×7], n, pct, now（いまの段の番。そろえば -1）, m（印） } */
+  /** { done:[段ごとの真偽], n, pct, now（いまの段の番。そろえば -1）, m（印） } */
   function status() {
     const m = marks(), j = judge(L().list("people"), L().list("households"));
     const done = STEPS.map((s) => !!j[s.id] || m.skip.includes(s.id) || m.ok.includes(s.id));
@@ -248,29 +246,8 @@
     return { el, save, first: $(".js-h") };
   }
 
-  /** 地域と見直しの日。次へで確かめた印（ok）。 */
-  function regionForm() {
-    const s = L().settings();
-    let wd = s.weeklyReview.weekday;
-    const el = node(html`
-      <div class="sc-step-form">
-        <div class="field"><span class="field-label">見直しの日</span><div class="seg js-w" role="group">${[...WEEK].map((w, i) => html`<button type="button" class="seg-btn" data-id="${String(i)}">${w}</button>`)}</div></div>
-      </div>
-    `);
-    const seg = el.querySelector(".js-w");
-    const paint = () => seg.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.id === wd)));
-    seg.addEventListener("click", (e) => { const b = e.target.closest(".seg-btn"); if (b) { wd = +b.dataset.id; KN.motion.fire("select"); paint(); } });
-    paint();
-    function save() {
-      L().setSettings({ weeklyReview: { weekday: wd } });
-      markOf("ok", "region");
-      return true;
-    }
-    return { el, save };
-  }
-
   const FORMS = { self: () => personForm("self"), spouse: () => personForm("spouse"), kids: () => personForm("child"), photo: photoForm,
-    "home-self": () => houseForm("self"), "home-spouse": () => houseForm("spouse"), region: regionForm };
+    "home-self": () => houseForm("self"), "home-spouse": () => houseForm("spouse") };
 
   let paintAgain = () => {};
 

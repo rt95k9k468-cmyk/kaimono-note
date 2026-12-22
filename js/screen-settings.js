@@ -660,7 +660,7 @@
     { id: "notes",    label: "notes",    icon: "notes",     sub: "並び・ノートブック・タグ" },
     /* 買うもの（お店・カテゴリ…）は daily の一枚の下（下の帯と同じ五つの席。docs/settings.md「一つの道」）。 */
     { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・見直す間隔・買うもの" },
-    { id: "social",   label: "social",   icon: "users-three",     sub: "地域・今日の件数・見直し" },
+    { id: "social",   label: "social",   icon: "users-three",     sub: "家族・知らせ・書き出し" },
     { id: "health",   label: "health",   icon: "heart",     sub: "目標・取り込み" },
   ];
 

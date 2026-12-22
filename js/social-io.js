@@ -32,6 +32,8 @@
       const md = p.deathDate ? null : mdOf(p);
       if (md) ev(`b-${p.id}`, `${(p.birthDate || today).slice(0, 4)}-${md}`, `${p.displayName}の誕生日`, true);
     }
+    /* 自分で入れた予定（会う・帰省・記念日）も。渡す物は暦に出さない。 */
+    for (const x of KN.socialLog.future(today)) if (x.date && ["meet", "trip", "anniv"].includes(x.kind)) ev(`o-${x.id}`, x.date, [x.rec.time, KN.socialLog.say(x, KN.socialLog.kit(), true).title].filter(Boolean).join(" "), x.kind === "anniv");
     const w = (ctx.settings || {}).weddingDate;
     if (/^\d{4}-\d{2}-\d{2}$/.test(w || "")) ev("wedding", w, "結婚記念日", true);
     out.push("END:VCALENDAR");
@@ -61,9 +63,11 @@
     const un = (s) => s.replace(/\\([nN,;\\])/g, (_, c) => (c === "n" || c === "N" ? "\n" : c));
     const out = [];
     for (const card of String(text).replace(/\r?\n[ \t]/g, "").split(/BEGIN:VCARD/i).slice(1)) {
-      const f = {};
+      const f = {}, tel = [];
       for (const ln of card.split(/\r?\n/)) {
-        const m = /^([A-Za-z-]+)((?:;[^:]*)?):(.*)$/.exec(ln);
+        const m = /^(?:[\w-]+\.)?([A-Za-z-]+)((?:;[^:]*)?):(.*)$/.exec(ln);
+        /* 電話は携帯を先に。 */
+        if (m && m[1].toUpperCase() === "TEL") tel[/CELL|IPHONE/i.test(m[2]) ? "unshift" : "push"](m[3].replace(/^tel:/i, "").trim());
         if (m && !f[m[1].toUpperCase()]) f[m[1].toUpperCase()] = { v: m[3], omit: /OMIT-YEAR/i.test(m[2]) };
       }
       const name = f.FN ? un(f.FN.v).trim() : "";
@@ -72,7 +76,8 @@
       if (f.BDAY && (f.BDAY.omit || /^1604/.test(b))) b = b.replace(/^\d{4}-?/, "");
       if (/^\d{4}$/.test(b)) b = `${b.slice(0, 2)}/${b.slice(2)}`;
       const bd = b;
-      out.push({ displayName: name, kana: kanaOf(f, un), birth: KN.social.parseBirth(bd) });
+      const contacts = [["tel", tel.find(Boolean)], ["mail", f.EMAIL && un(f.EMAIL.v).trim()]].filter((c) => c[1]).map(([kind, value]) => ({ kind, value }));
+      out.push({ displayName: name, kana: kanaOf(f, un), birth: KN.social.parseBirth(bd), ...(contacts.length ? { contacts } : {}) });
     }
     return out;
   }
@@ -81,10 +86,12 @@
   const splitNames = (s) => String(s || "").split(/[\n\r、,，]/).map((x) => x.trim()).filter(Boolean);
 
   /** 人をまとめて入れる紙：名前を書く／貼る・連絡先（.vcf）から → 家・グループの札を一度 → 並びから外せる → 一括追加（元に戻す）。
-      居る名前（別名も）は並べない。足すだけで、居る記録は書き換えない。pick＝開いてすぐ連絡先を選ぶ。 */
+      居る名前（呼び名も）は並べない。ただし連絡先の無い人には、電話とメールだけ足せる（ほかの欄は書き換えない）。pick＝開いてすぐ連絡先を選ぶ。 */
   function bulkSheet({ pick } = {}) {
     const S = KN.screens.social, ui = KN.ui;
     const have = new Set(live("people").flatMap((p) => [p.displayName, ...(p.aliases || [])]));
+    /* 連絡先の無い、居る人（名前か呼び名が同じ一人だけ）。 */
+    const lacks = (c) => { const ps = c.contacts ? live("people").filter((p) => p.displayName === c.displayName || (p.aliases || []).includes(c.displayName)) : []; return ps.length === 1 && !(ps[0].contacts || []).length ? ps[0] : null; };
     let typed = [], vcf = [], house = null, grp = null;
     const dropped = new Set(), houses = live("households").map((h) => ({ id: h.id, label: h.name }));
     const gs = [...new Set(live("people").flatMap((p) => (Array.isArray(p.groups) ? p.groups : [])))].map((g) => ({ id: g, label: g }));
@@ -101,7 +108,7 @@
       const seen = new Set();
       return [...typed.map((n) => ({ displayName: n })), ...vcf].filter((c) => {
         const k = c.displayName;
-        if (have.has(k) || dropped.has(k) || seen.has(k)) return false;
+        if ((have.has(k) && !lacks(c)) || dropped.has(k) || seen.has(k)) return false;
         seen.add(k); return true;
       });
     };
@@ -109,7 +116,7 @@
       const list = rows(), ul = $(".js-list");
       ul.hidden = !list.length;
       ul.replaceChildren(...list.map((c) => {
-        const li = node(html`<li class="sc-row"><span class="grow">${c.displayName}</span><button type="button" class="icon-btn is-sm js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
+        const li = node(html`<li class="sc-row"><span class="grow">${c.displayName}${have.has(c.displayName) ? html`<span class="sc-tag">連絡先を足す</span>` : ""}</span><button type="button" class="icon-btn is-sm js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
         li.querySelector(".js-x").addEventListener("click", () => { dropped.add(c.displayName); KN.motion.fire("select"); paint(); });
         return li;
       }));
@@ -149,10 +156,12 @@
       const list = rows();
       if (!list.length) return;
       h.close();
-      const ids = list.map((c) => L().add("people", { displayName: c.displayName, ...(c.kana ? { kana: c.kana } : {}), ...(c.birth || {}),
+      const old = list.filter((c) => have.has(c.displayName)).map((c) => [lacks(c), c]).filter((x) => x[0]);
+      old.forEach(([p, c]) => L().update("people", p.id, { contacts: c.contacts }));
+      const ids = list.filter((c) => !have.has(c.displayName)).map((c) => L().add("people", { displayName: c.displayName, ...(c.kana ? { kana: c.kana } : {}), ...(c.birth || {}), ...(c.contacts ? { contacts: c.contacts } : {}),
         ...(house ? { householdId: house } : {}), ...(grp ? { groups: [grp] } : {}) }).id);
       KN.motion.fire("save");
-      ui.toast(`${ids.length}人を追加しました`, { action: { label: "元に戻す", onClick: () => ids.forEach((id) => L().remove("people", id)) } });
+      ui.toast(ids.length ? `${ids.length}人を追加しました` : "連絡先を足しました", { action: { label: "元に戻す", onClick: () => { ids.forEach((id) => L().remove("people", id)); old.forEach(([p]) => L().update("people", p.id, { contacts: [] })); } } });
     });
     paint();
     if (pick) choose();
@@ -171,7 +180,9 @@
     if (st.socialNotify === false || st.lastRung === today || !live("people").length && !live("gifts").length) return;
     const d = new Date(), now = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     if (quiet(st.quietHours, now)) return;
-    const R = KN.socialRules, list = R.alertsOf(R.suggestionsOf(KN.screens.social.ruleCtx(), today), today);
+    /* 今日の自分の予定 → 期限の近い用事。季節・手続きは鳴らさない（これからに畳んである）。 */
+    const R = KN.socialRules, G = KN.socialLog, own = G.future(today).filter((x) => x.date === today).map((x) => ({ title: G.say(x, G.kit(), true).title }));
+    const list = [...own, ...R.alertsOf(R.suggestionsOf(KN.screens.social.ruleCtx(), today), today).filter((s) => !KN.socialView.quiet(s))];
     if (!list.length) return;
     L().setSettings({ lastRung: today });
     const more = list.length > 3 ? `\nほか${list.length - 3}件` : "";

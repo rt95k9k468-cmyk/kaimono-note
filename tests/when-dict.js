@@ -2,7 +2,7 @@
 
    一、JS に端末の日付欄・時刻欄（`type="date"`・`type="time"`・`datetime-local`）が無い。
    二、`data-when` を書いた欄は隠した <input>（`type="hidden"`）——書きかけの保存（makeGuard）が value を数えるので。
-   三、`data-when` を書いたファイルは `KN.ui.whenFields` を呼ぶ（呼ばないと欄が見えない）。
+   三、`data-when` を書いたファイルは `KN.ui.whenFields` か、それを必ず呼ぶ social の `formSheet` を呼ぶ（呼ばないと欄が見えない）。
    四、ui.js が `popTime`・`whenFields` を出している。
    画面は開かない。
 
@@ -34,7 +34,8 @@ for (const [f, s] of Object.entries(src)) {
 t.check("data-when の欄が十より多くある", tags.length >= 10, `${tags.length} 個`);
 const notHidden = tags.filter((x) => !/type="hidden"/.test(x.tag));
 t.check("data-when の欄はみな type=\"hidden\"", !notHidden.length, notHidden.map((x) => `${x.f}: ${x.tag}`).join("\n      "));
-const noCall = [...new Set(tags.map((x) => x.f))].filter((f) => !/KN\.ui\.whenFields\(/.test(src[f]));
+const form = /function formSheet\([\s\S]{0,1600}?KN\.ui\.whenFields\(body\)/.test(src["screen-social.js"]);
+const noCall = [...new Set(tags.map((x) => x.f))].filter((f) => !/KN\.ui\.whenFields\(/.test(src[f]) && !(form && /\bformSheet\(/.test(src[f])));
 t.check("data-when を書いたファイルは KN.ui.whenFields を呼ぶ", !noCall.length, noCall.join(", "));
 
 const ex = src["ui.js"].slice(src["ui.js"].lastIndexOf("return {"));

@@ -7,8 +7,6 @@
   const { card, head, navRow, switchRow, pickRow, timeRow, choose } = S;
   const L = () => KN.store.social;
 
-  /* 地域は PLAN.md §4 の Region。知らない値（新しい版が書いた）はそのまま見せ、書き換えない。 */
-  const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
   const PRIVACY = [
     { id: 1, label: "実名" },
     { id: 2, label: "呼び名" },
@@ -27,30 +25,12 @@
     const pv = PRIVACY.find((p) => p.id === s.privacyDefault) || PRIVACY[1];
     return [
       card(navRow({ ico: "house", title: "家族の基本", onTap: () => KN.screens.social.family() })),
-      card(
-        pickRow({
-          title: "ホームに出す件数", value: `${s.todayLimit}件`,
-          onTap: () => choose({ title: "ホームに出す件数", value: s.todayLimit,
-            options: [1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}件` })), onPick: (id) => put({ todayLimit: id }) }),
-        })
-      ),
-      head("知らせない時間"),
+      head("知らせ"),
       card(
         switchRow({ title: "期限を知らせる", on: s.socialNotify !== false, onTap: (on) => put({ socialNotify: on }) }),
         switchRow({ title: "知らせない時間", on: !!q, onTap: (on) => put({ quietHours: on ? QUIET.slice() : null }) }),
         q ? timeRow({ title: "始まり", value: q[0], onPick: (v) => put({ quietHours: [v, q[1]] }) }) : null,
         q ? timeRow({ title: "終わり", value: q[1], onPick: (v) => put({ quietHours: [q[0], v] }) }) : null
-      ),
-      head("週のふり返り"),
-      card(
-        pickRow({
-          title: "曜日", value: `${WEEK[s.weeklyReview.weekday] || "日"}曜`,
-          onTap: () => choose({ title: "ふり返りの曜日", value: s.weeklyReview.weekday,
-            options: WEEK.map((w, i) => ({ id: i, label: `${w}曜` })),
-            onPick: (id) => put({ weeklyReview: { ...s.weeklyReview, weekday: id } }) }),
-        }),
-        timeRow({ title: "時刻", value: s.weeklyReview.time,
-          onPick: (v) => put({ weeklyReview: { ...s.weeklyReview, time: v } }) })
       ),
       head("AI に渡すとき"),
       card(
@@ -73,7 +53,14 @@
       head("行を横に滑らせる"),
       card(switchRow({ title: "右＝済・左＝あとで", on: s.swipeAct !== false, onTap: (on) => put({ swipeAct: on }) })),
       head("daily"),
-      card(switchRow({ title: "daily の週・月にも出す", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })),
+      card(
+        pickRow({
+          title: "今日に出す件数", value: `${s.todayLimit}件`,
+          onTap: () => choose({ title: "今日に出す件数", value: s.todayLimit,
+            options: [1, 2, 3, 4, 5].map((n) => ({ id: n, label: `${n}件` })), onPick: (id) => put({ todayLimit: id }) }),
+        }),
+        switchRow({ title: "週・月にも出す", on: s.dailyOverlay !== false, onTap: (on) => put({ dailyOverlay: on }) })
+      ),
       head("書き出し"),
       card(
         ...OUT.map((o) => navRow({ ico: "download", title: o.title, sub: o.sub, onTap: o.run }))

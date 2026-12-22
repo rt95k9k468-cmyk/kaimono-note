@@ -8,6 +8,7 @@
   const V = () => KN.socialView;
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
+  const G = () => KN.socialLog;
 
   /* 覚え：daily は組み直すたびに見分け（sig）と札（card）で同じ提案を二度引き、記録が動かなくても組み直す。
      提案は記録と日だけで決まるので、store の version（記録が動くたびに増える）と日が同じなら前の答え。返すのは読むだけの写し。 */
@@ -22,7 +23,7 @@
   }
 
   /* social に何も無いなら、何も引かない（daily の組み直しのたびに通る道なので軽く）。 */
-  const used = () => remember("used", () => !!L() && (L().list("people").length > 0 || L().list("gifts").length > 0));
+  const used = () => remember("used", () => !!L() && ["people", "gifts", "interactions", "trips"].some((k) => L().list(k).length > 0));
   const overlayOn = () => used() && L().settings().dailyOverlay !== false;
 
   /* ---- 今日の札 ---- */
@@ -39,10 +40,13 @@
     }).slice();
   }
 
-  /** 札（無ければ null）。 */
+  /** 今日の自分の予定（会う・帰省・渡す物・記念日）。 */
+  const ownToday = () => (used() ? remember(`own|${KN.util.todayKey()}`, () => G().future(KN.util.todayKey()).filter((x) => x.date === KN.util.todayKey())) : []);
+
+  /** 札（無ければ null）：今日の予定 → 用事。 */
   function card() {
-    const list = todayItems();
-    if (!list.length) return null;
+    const list = todayItems(), own = ownToday(), X = own.length ? G().kit() : null;
+    if (!list.length && !own.length) return null;
     const sec = node(html`
       <section class="card sd-card" aria-label="social">
         <button type="button" class="sd-head js-home"><span class="sd-h">social</span><span class="sd-go">${icon("chevron")}</span></button>
@@ -50,6 +54,11 @@
       </section>`);
     sec.querySelector(".js-home").addEventListener("click", () => { KN.app.showScreen("social"); S().toFace("home"); });
     const ul = sec.querySelector(".sd-rows");
+    for (const x of own) {
+      const y = G().say(x, X, true), li = node(html`<li class="sd-row" data-plan="${x.kind}"><button type="button" class="sd-hit"><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button></li>`);
+      li.firstElementChild.addEventListener("click", () => G().openOf(x));
+      ul.append(li);
+    }
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
     V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))).forEach((b) => {
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
@@ -85,7 +94,17 @@
         if (!seen.has(id)) { seen.add(id); ms.push(m); }
       }
     }
-    for (const b of V().bundle(ms)) {
+    /* 自分で入れたもの：会う・会った、帰省・旅行（居るあいだの毎日）、渡す物、記念日。季節・手続きは重ねない。 */
+    const t = KN.util.todayKey(), X = G().kit(), own = [...G().future(t).map((x) => [x, true]), ...G().past(t).filter((x) => x.kind === "meet" || x.kind === "trip").map((x) => [x, false])];
+    for (const [x, soon] of own) {
+      const a = x.kind === "trip" ? x.rec.start : x.date, z = (x.kind === "trip" && x.rec.end) || a, y = G().say(x, X, soon);
+      for (let d = a > from ? a : from; a && d <= z && d <= to; d = KN.social.addDays(d, 1)) {
+        const id = `own|${x.kind}|${x.id}`;
+        byKey.set(id, x);
+        out.set(d, [...(out.get(d) || []), { kind: "own", title: y.title, name: x.kind === "trip" ? "" : y.ps.map((p) => p.displayName).slice(0, 2).join("・"), done: false, id }]);
+      }
+    }
+    for (const b of V().bundle(ms.filter((m) => !V().quiet(m.s)))) {
       const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1;
       byKey.set(id, b);
       if (!out.has(b.date)) out.set(b.date, []);
@@ -101,20 +120,20 @@
   /** 押した行の提案の紙。 */
   function open(id) {
     const b = byKey.get(id);
-    if (b) S().openPlan(b);
+    if (b && b.rec) G().openOf(b); else if (b) S().openPlan(b);
   }
 
   /** 組み直すかの見分け（sheetDigest に入れる）。今日の札と、出している週・月の印。 */
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : ""];
+    const out = [day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", day === today ? ownToday().map((x) => [x.kind, x.id, x.rec.updatedAt]) : ""];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
       else { from = `${day.slice(0, 7)}-01`; to = `${day.slice(0, 7)}-31`; }
       const m = marks(from, to);
-      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done])]));
+      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done, x.title])]));
     }
     return JSON.stringify(out);
   }

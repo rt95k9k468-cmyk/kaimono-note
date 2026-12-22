@@ -2196,10 +2196,9 @@
         const opts = { value: inp.value || null, label, onPick };
         const y = new Date().getFullYear();
         const vy = inp.value ? Number(inp.value.slice(0, 4)) : y;
-        /* data-chips="past" … 記録の日（体重）。暦の上に 今日・昨日・おととい（RS 2回目。用事の紙の札と同じ形）。 */
-        const T = KN.util.todayKey(), back = (n) => KN.util.shiftDay(T, -n);
-        const chips = inp.dataset.chips === "past"
-          ? [{ id: T, label: "今日" }, { id: back(1), label: "昨日" }, { id: back(2), label: "おととい" }] : null;
+        /* data-chips … 暦の上の札（用事の紙の札と同じ形）。past＝記録の日（今日・昨日・おととい）、next＝これからの日（今日・明日・あさって）。 */
+        const near = { past: [["今日", 0], ["昨日", -1], ["おととい", -2]], next: [["今日", 0], ["明日", 1], ["あさって", 2]] }[inp.dataset.chips];
+        const chips = near ? near.map(([say, n]) => ({ id: KN.util.shiftDay(KN.util.todayKey(), n), label: say })) : null;
         const p = kind === "time" ? popTime(btn, opts)
           : kind === "far" ? popDate(btn, { ...opts, years: [Math.min(y - 1, vy), Math.max(y + 10, vy)] })
           : popCalendar(btn, { ...opts, chips });

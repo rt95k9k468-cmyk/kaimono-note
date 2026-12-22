@@ -278,7 +278,7 @@
       <div class="sc-care" data-care="${s.cardId}">
         <div class="field is-wrap"><span class="field-label">予約</span><div class="js-booked"></div></div>
         <label class="field js-on-field"><span class="field-label">予約の日</span>
-          <input class="input js-on" value="${st.bookedOn}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="done"></label>
+          <input type="hidden" class="input js-on" data-when="day" data-chips="next" data-clear aria-label="予約の日" value="${st.bookedOn}"></label>
         <div class="field is-wrap"><span class="field-label">付き添い</span><div class="js-escort"></div></div>
       </div>
     `);
@@ -294,14 +294,12 @@
         (id) => put(id === "yes" ? { booked: true } : { booked: false, bookedOn: "" }, id === "yes" ? "予約したにしました" : "予約を外しました"));
       segIn($(".js-escort"), ESCORTS, st.escort || "none", (id) => put({ escort: id === "none" ? "" : id }, id === "none" ? "付き添いを外しました" : `付き添い：${OWNER[id]}`));
       $(".js-on-field").hidden = !st.booked;
-      $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : "";
+      $(".js-on").value = st.bookedOn;
     }
+    KN.ui.whenFields(wrap);
     $(".js-on").addEventListener("change", () => {
-      const raw = $(".js-on").value.trim();
-      if (!raw) { if (st.bookedOn) put({ bookedOn: "" }, "予約の日を外しました"); return; }
-      const day = V().parseDay(raw, KN.util.todayKey());
-      if (!day || !day.date) { KN.ui.toast("日を読めませんでした"); $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : ""; return; }
-      if (day.date !== st.bookedOn) put({ bookedOn: day.date }, `予約の日：${sayDay(day.date)}`);
+      const d = $(".js-on").value;
+      if (d !== st.bookedOn) put({ bookedOn: d }, d ? `予約の日：${sayDay(d)}` : "予約の日を外しました");
     });
     paint();
     return wrap;

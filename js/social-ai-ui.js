@@ -84,7 +84,7 @@
       activeId: levelOf(), onPick: (id) => { st.level = id; KN.motion.fire("select"); paintLevel(); touch(); },
     });
     paintLevel();
-    S().multiChips($(".js-inc"), [{ id: "considerations", label: "配慮" }, { id: "amounts", label: "金額" }], st.inc, touch);
+    S().multiChips($(".js-inc"), [{ id: "considerations", label: "気をつけること" }, { id: "amounts", label: "金額" }], st.inc, touch);
     const people = L().list("people"), houses = L().list("households");
     $(".js-people-f").hidden = !people.length;
     $(".js-houses-f").hidden = !houses.length;

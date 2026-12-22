@@ -287,6 +287,18 @@
     }) || null;
   }
 
+  /* 年賀状・寒中・暑中は、家の年ごとの欄 greetings（「年賀状など」の表）が記録。出したの印があればその発生は済（写さず引く）。
+     表の year は12月の年なので、寒中見舞い（1〜6月）は前の年の欄（1月の表で入れた分も読む）。 */
+  const GREET = { "annual.nengajo": "nengajoSent", "annual.kanchu": "kanchuSent", "annual.shochu": "shochuSent" };
+  /** この発生の済を書く先 { id 家, y, key }。あいさつ状でなければ null。 */
+  function greetOf(s) {
+    const key = GREET[s.cardId], d = s.date || s.dueDate;
+    return key && s.householdId && d ? { id: s.householdId, key, y: +d.slice(0, 4) - (key === "kanchuSent" && +d.slice(5, 7) <= 6 ? 1 : 0) } : null;
+  }
+  function greeted(h, g, date) {
+    return !!g && (Array.isArray(h.greetings) ? h.greetings : []).some((x) => x && x[g.key] && (x.year === g.y || (g.key === "kanchuSent" && x.year === +date.slice(0, 4))));
+  }
+
   /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */
   function selfMourning(X, y) {
     const self = X.G.self;
@@ -478,6 +490,7 @@
     const lead = Number.isFinite(card.leadDays) ? card.leadDays : 0;
     const last = t.kind === "person" || t.kind === "household" ? lastGiven(X, card, t, o.date) : null;
     const paid = t.kind === "person" || t.kind === "household" ? paidBy(X, card, t, o.date, o.due) : null;
+    const sent = t.kind === "household" && t.house && greeted(t.house, greetOf({ cardId: card.id, householdId: t.house.id, date: o.date }), o.date);
     const why = [];
     if (o.where) why.push(o.where);
     if (last) why.push(`前回 ${last.item || last.occasion}（${last.date.slice(0, 4)}）`);
@@ -487,7 +500,7 @@
       target: t.kind, targetId: t.kind === "self" ? null : t.id, name: t.name || "",
       personId: t.person ? t.person.id : null, householdId: t.house ? t.house.id : null,
       label: o.label || "", where: o.where || "", why,
-      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : null,
+      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : sent ? "greet" : null,
     };
   }
 
@@ -760,6 +773,8 @@
       const patch = s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" }, gifts = (s.giftIds || [s.giftId]).map((id) => ({ id, patch }));
       return { gift: gifts[0], gifts };
     }
+    const greet = kind === "done" && greetOf(s);
+    if (greet) return { greet };
     const status = STATUS[kind];
     if (!status) return null;
     const snoozeUntil = status === "snoozed" ? snoozeTo(s, today) : null;
@@ -840,7 +855,7 @@
     return new Set(SEED().cards.filter((c) => cardOff(X, c)).map((c) => c.id));
   }
 
-  KN.socialRules = {
+  KN.socialRules = { greetOf,
     HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, care, isCare, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
     lunar7, termDay, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, YES, whenOf, offIds, isInu,
     /** hid の家が自分か配偶者の親の家か（家の紙に「結婚した日」を出すか）。 */

@@ -8,8 +8,18 @@
   /* 反応で外れたもの（暦・見通しには出さない）。済は出す（行事の日そのものは来る）。 */
   const OFF = ["skipThisYear", "fromNextYear", "never"];
 
+  /* 季節・手続き：暦や制度から来るだけで、だれとの約束でもないもの。これから では畳んだ一段に、daily には出さない。 */
+  const QUIET = new Set(("setsubun hinamatsuri tango higan-haru higan-aki nendomatsu shinnendo shochu zansho kisei-bon kisei-nenmatsu hoikusho tanaoroshi "
+    + "hatachi-nenkin parent-65 parent-70 parent-75 daredemo kodomo-nisa randoseru shugakuji").split(" "));
+  /* 期限までにする用事（ほかは「その日が来る」もの：誕生日・クリスマス・法事）。始まったら やること、まだなら 予定 に。 */
+  const TASK = new Set(("kanchu nyugaku-iwai ochugen mochu oseibo nengajo furusato vaccine-1y kenshin-18m kenshin-3y kenshin-5y juken hakama "
+    + "gift-received birth marriage death hospital moving enrollment stay pregnancy-bunben pregnancy-rsv pregnancy-leave keep-in-touch").split(" "));
+  const tail = (s) => String(s.cardId || "").split(".").pop();
+  const quiet = (s) => QUIET.has(tail(s)) && !s.booked;
+  const isTask = (s) => !!s.giftId || s.source === "manual" || s.source === "ai" || TASK.has(tail(s));
+
   /** いまに出す提案：贈答のあと（お礼・お返し）と「そういえば」は、それぞれの段へ回す。 */
-  const nowOf = (list) => list.filter((s) => !s.giftId && s.cardId !== KEEP);
+  const nowOf = (list) => list.filter((s) => !s.giftId && s.cardId !== KEEP && !quiet(s));
 
   /** お礼・お返し待ち：贈答のあとの提案（閉じていないもの）。並びはエンジンのまま（過ぎたお礼→期限の近い順）。 */
   const waitingOf = (list) => list.filter((s) => s.giftId && !s.hidden);
@@ -107,5 +117,5 @@
     return out;
   }
 
-  KN.socialView = { nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, bundle, KEEP };
+  KN.socialView = { quiet, isTask, nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, bundle, KEEP };
 })();
