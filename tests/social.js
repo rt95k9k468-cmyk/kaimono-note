@@ -203,7 +203,7 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
   const badFace = faces.filter((f) => f.face !== f.want || f.on !== f.root || f.up !== (f.want !== f.root) || f.active !== "social");
   t.check("札を押すとその面へ・リストと「…」の行はその頁へ（戻る ‹ つき、札はそのまま）", !badFace.length && subs.length === 11, JSON.stringify([subs.length, badFace]));
   t.check("面を替えても流れない（同じ席の中）", faces.filter((f) => f.want === f.root).every((f) => !f.slid));
-  t.check("空の面は絵と一言だけ", faces.filter((f) => f.title).every((f) => /^\S+はありません$|^人はいません$/.test(f.title))
+  t.check("空の面は絵と一言だけ", faces.filter((f) => f.title).every((f) => /^\S+はありません$/.test(f.title))
     && ["log", "people", "ideas", "agenda", "decided", "info", "greet", "expense", "chart"].every((id) => faces.find((f) => f.want === id).title), faces.map((f) => `${f.want}:${f.title}`).join("／"));
   const sk = await page.evaluate(() => {
     const S = KN.screens.social, F = KN.socialFace, was = "cal gifts events check trip staple review ops anniv".split(" ").map((x) => (S.toFace(x), S.face())).join();
@@ -1461,7 +1461,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const kf = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-know .sc-h")].map((e) => e.textContent.trim()),
     oc: [...document.querySelectorAll("#screen-social .sc-know .sc-row")].find((r) => /^お中元/.test(r.textContent.trim()))?.textContent.replace(/\s+/g, "") }));
-  t.check("季節の行事：分類ごと・お中元は時期と何日前から", kf.heads.join() === "暦,年齢,子ども,出来事,間隔,記念日" && /8\/1〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
+  t.check("季節の行事：分類ごと・お中元は時期と何日前から", kf.heads.join() === "毎年の行事,年齢,子ども,知らせ・いただき物,連絡,記念日" && /8\/1〜8\/15・21日前から/.test(kf.oc || ""), JSON.stringify(kf));
   await page.click('#screen-social .sc-know .sc-row:has-text("お歳暮") .sc-row-hit');
   await calm(page);
   const cs = await page.evaluate(() => ({ hints: [...document.querySelectorAll(".sheet .sc-hint")].map((e) => e.textContent.trim()), src: !!document.querySelector(".sheet a.sc-src[target=_blank]") }));

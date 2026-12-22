@@ -322,8 +322,6 @@
 
   /* ---------------- 贈答（PLAN.md §2.4・§4 Gift） ---------------- */
 
-  const DIRECTIONS = [{ id: "received", label: "もらった" }, { id: "given", label: "あげた" },
-    { id: "planned", label: "予定" }, { id: "idea", label: "アイデア" }];
   const OCCASIONS = ["出産", "結婚", "入園入学", "卒業", "就職", "新築", "見舞い", "快気", "香典", "法事", "お中元", "お歳暮",
     "誕生日", "クリスマス", "お年玉", "初誕生", "七五三", "節句", "長寿", "母の日", "父の日", "敬老の日", "お土産", "お下がり",
     "もてなし", "その他"];
@@ -601,7 +599,7 @@
   /* お返しの決まり（付録A。数値は js/social-seed.js だけに書く）。 */
   const RETURN_RULES = KN.socialSeed.returnRules;
   const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
-    { id: "householdRule", label: "ホームルールしだい" }, { id: "undecided", label: "未定" }];
+    { id: "householdRule", label: "家の決まりしだい" }, { id: "undecided", label: "未定" }];
   /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */
   const NOTICE_DAYS = [14, 7, 3, 1];
   const round100 = (n) => Math.round(n / 100) * 100;
@@ -856,7 +854,7 @@
 
   KN.social = {
     GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, DIRECTIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
   };

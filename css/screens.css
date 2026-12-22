@@ -7407,7 +7407,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-row > :is(.sc-step, .check) { flex: none; margin-inline-end: var(--sp-3); }
 .sc-form .set-more { margin: 0; }
 /* 二つ並べる欄（日と時刻・金額と日・出発と帰り）。字が大きくて入らなければ縦に。 */
-.sc-form .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); gap: var(--sp-3); }
+.sc-form .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9rem * var(--fs-k, 1))), 1fr)); gap: var(--sp-3); }
 .sc-form .sc-two > .field { min-width: 0; margin: 0; }
 /* 会の物の一行：だれから（押すと選ぶ）と外す、品物と金額。 */
 .sc-form .sc-line { display: grid; grid-template-columns: minmax(0, 1fr) 7em; align-items: center; gap: var(--sp-2); margin-block-end: var(--sp-3); padding-block-end: var(--sp-3); border-bottom: 1px solid var(--c-border); }

@@ -181,7 +181,7 @@
       if (t.start && t.start >= today && t.start <= end) plan.push({ text: `${dayText(t.start)} 帰省 ${S(t.name)}`, key: t.start });
     }
     for (const h of live(ctx.holds)) {
-      if (h.resurfaceOn && h.resurfaceOn >= today && h.resurfaceOn <= end) plan.push({ text: `${dayText(h.resurfaceOn)} 保留を見直す：${S(h.text)}`, key: h.resurfaceOn });
+      if (h.resurfaceOn && h.resurfaceOn >= today && h.resurfaceOn <= end) plan.push({ text: `${dayText(h.resurfaceOn)} あとで：${S(h.text)}`, key: h.resurfaceOn });
     }
     plan.sort((a, b) => a.key.localeCompare(b.key));
 

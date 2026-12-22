@@ -291,9 +291,9 @@
   const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
     customs: L().list("customs"), areas: L().list("areas"), settings: L().settings() });
-  /** 一行の字：題（添え字）と、相手・持ち主・理由。 */
+  /** 一行の字：題（添え字）と、相手・品などの理由（担当は紙で見る。名前と並べると相手に読める）。 */
   const sayOf = (s) => ({ text: s.cardId === KN.socialView.KEEP ? "連絡" : s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
-    tag: [s.name, ownerLabel(s.owner), ...(s.why || [])].filter(Boolean).join("・") });
+    tag: [s.name, ...(s.why || [])].filter(Boolean).join("・") });
 
   /** 行を右へ払う＝済、左＝あとで（設定 swipeAct でオフ）。縦の送り・左端（戻る）・字の選択は邪魔しない。 */
   function swipe(li, act) {
@@ -460,11 +460,11 @@
     wrap.append(add);
     return wrap;
   }
-  /** 一行を直す・追加する紙：すること・何日前（空＝日なし）・担当。直すときは頭の ⋯ から消す（印だけ。元に戻す）。 */
+  /** 一行を直す・追加する紙：やること・何日前（空＝日なし）・担当。直すときは頭の ⋯ から消す（印だけ。元に戻す）。 */
   function prepSheet(s, x, done) {
     let owner = x ? x.owner || null : null;
     const body = node(html`<div class="sc-form">
-      <label class="field"><input class="input js-text" placeholder="すること" aria-label="すること" enterkeyhint="done" autocomplete="off" value="${x ? x.text : ""}"></label>
+      <label class="field"><input class="input js-text" placeholder="やること" aria-label="やること" enterkeyhint="done" autocomplete="off" value="${x ? x.text : ""}"></label>
       <label class="field sc-prep-days"><input class="input js-days" type="text" inputmode="numeric" aria-label="何日前" value="${x && Number.isFinite(x.offsetDays) ? String(-x.offsetDays) : ""}"><span>日前</span></label>
       <div class="js-owner"></div></div>`);
     const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-primary js-ok grow">${x ? "保存" : "追加"}</button></div>`);
@@ -671,9 +671,9 @@
   /** 季節の行事（知識カード）の一覧：分類ごとに、題・時期・何日前から。全体で使わないものは印つき。 */
   function knowFace() {
     const ctx = ruleCtx(), region = ctx.settings.region, off = R().offIds(ctx), cards = KN.socialSeed.cards;
-    const wrap = node(html`<div class="sc-know"></div>`);
+    const wrap = node(html`<div class="sc-know"></div>`), say = { 暦: "毎年の行事", 出来事: "知らせ・いただき物", 間隔: "連絡" };
     for (const cat of [...new Set(cards.map((c) => c.category))]) {
-      wrap.append(infoPart(cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().ped(F().kind(c.id), 34), text: c.title,
+      wrap.append(infoPart(say[cat] || cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().ped(F().kind(c.id), 34), text: c.title,
         tag: [R().whenOf(c, region), c.leadDays ? `${c.leadDays}日前から` : "", off.has(c.id) ? "使わない" : ""].filter(Boolean).join("・"),
         tap: () => cardSheet(c.id) }))));
     }
