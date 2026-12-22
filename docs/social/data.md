@@ -5,8 +5,7 @@
 - state（localStorage `kaimono-note-v2`）の入れ物 `social`。自動の控え・記録の写し・Dropbox・書き出しにそのまま乗る（利用者が選んだ）。
 - 棚（19）：`households` `people` `gifts` `events` `interactions` `suggestions` `customs` `decisions` `areas` `inbox` `words`
   `playbooks` `holds` `trips` `ai` `agenda` `info` `spots` `lists`、と `settings`（`staplesOff`＝今年はしない定番の印「key@年」・`setup`＝はじめの準備 `{skip,ok,doneAt}`）。形は PLAN.md §4。棚の表は `store.js` の `socialShelves()`（関数の中＝TDZ）。
-- 写真は state に入れない（ノートの画像の IndexedDB）。人・家は `photo:{id}` だけ（`social-face.js`）。`people[].pinned`（true）＝ホームの家族の帯に出す人。
-  どちらも欠けてよい欄（移行なし）。作り直し（REDESIGN）で記録の形はこれだけ足した。掃除と戻すは `socialIds()` で消した印の人・家まで数える。`ai`（ブリーフの全文）は Phase 8 で件数に上限。
+- 写真は state に入れない（ノートの画像の IndexedDB）。人・家は `photo:{id}` だけ（`social-face.js`。欠けてよい欄・移行なし）。作り直し（REDESIGN）で記録の形はこれだけ足した。掃除と戻すは `socialIds()` で消した印の人・家まで数える。`ai`（ブリーフの全文）は Phase 8 で件数に上限。
 
 ## 決めごと
 
@@ -22,6 +21,13 @@
 - **見た目は描くたびに引き、記録に書かない**（REDESIGN-2）：種類と色の台（`socialFace.kind`。カードの id の表）・一人ずつの色・名の頭文字・
   日ごとの塊・贈り物の家の名と行事の日・家の行の「名さん」。作り直し（S0〜S6）で足した欄は `spots` の棚だけ（移行なし）。
 
+- **骨組みの作り直しで足した欄**（どれも欠けてよい。移行なし・前の記録は書き換えない）：
+  `gifts.meetId`＝その物をもらった／あげた会（`interactions` の id。会の紙は `meetId` で引く。物の側に会の字を写さない）、
+  `interactions.planned`＝今日の日付で「予定」として入れた印（日が過ぎれば印に関わらず記録と読む）・`time`・`memo`、
+  `people.contacts[]`＝`{ kind, value }`（tel・mail・line。知らない kind は残す）、`suggestions` の手で入れた一件＝`source: "manual"`・`title`・`dueDate`・`startDate`（思い出す日）・`targetPersonId`。
+- やることの「年賀状」の済は、その家の `greetings` の「出した」に書く（`screen-social.js` の `react`。提案の棚には書かない）。表で「出した」にしても済になる。
+- 画面から外した欄は残す：`settings.weeklyReview`・`lastReview`、棚 `areas`（担当の計算 `ownerOf` は読む）、`visibility`、`people.pinned`。
+
 ## 同期（利用者が「はじめから送る」を選んだ）
 
 - 送る：`ai` 以外の棚（`sync.js` の `SEND`）。端末だけ：`social.settings`・`social.ai`（`LOCAL`）。
@@ -29,7 +35,7 @@
 
 ## 試験
 
-- `tests/social.js`（読み書き・読み直し・書き出し・同期の棚・古い記録、画面の席・面・＋と受信箱・設定・読み直しで残る）。`restore-practice.js`・`unknown-keep.js` にも social の材料。
+- `tests/social.js`（読み書き・読み直し・書き出し・同期の棚・古い記録、画面。組ごとに回せる）。`restore-practice.js`・`unknown-keep.js` にも social の材料。
 
 ## 人と家（Phase 3）
 
@@ -107,4 +113,4 @@
 - 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。
 - 行きたい所 `spots`（頭 `ly`。`name`・`kind`〔play・stay・izakaya・dinner・takeout・other。知らない kind は残して「ほか」と読む〕・`area`・`url`・`memo`・`wentOn`〔行った日。null で戻る〕）。送る棚。移行なし。棚は全部で18。
 - リスト `lists`（頭 `lr`。`list`〔どのリストか＝名前〕・`text`・`memo`・`doneOn`〔済んだ日。null で戻る〕）。リストの入れ物は無い（並びと件数は描くたびに引く）。送る棚。移行なし（plan.md 取2）。
-- 設定に `lastReview`（見直しを終えた日。端末だけ）。家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。
+- 家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。
