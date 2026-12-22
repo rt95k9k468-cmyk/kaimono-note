@@ -349,23 +349,6 @@
     return isNaN(at) ? +s.slice(0, 4) || null : at.getFullYear();
   };
 
-  /** 贈答を絞る。f = { dir, person, house, occasion, year, nameOn, wallet }（無い・null は絞らない）。
-      家は、その家に属する相手が一人でもいるか、家そのものに贈ったもの。新しい日の順（日の無いものは先頭）。 */
-  function filterGifts(gifts, f, people) {
-    const home = new Map((people || []).map((p) => [p.id, p.householdId || null]));
-    const ok = (g) => (!f.dir || g.direction === f.dir)
-      && (!f.person || (g.personIds || []).includes(f.person))
-      && (!f.house || g.householdId === f.house || (g.personIds || []).some((i) => home.get(i) === f.house))
-      && (!f.occasion || g.occasion === f.occasion)
-      && (!f.year || giftYear(g) === f.year)
-      && (!f.nameOn || g.nameOn === f.nameOn)
-      && (!f.wallet || g.wallet === f.wallet);
-    return (gifts || []).filter(ok).sort((a, b) => {
-      if (!a.date !== !b.date) return a.date ? 1 : -1;
-      return String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt).localeCompare(String(a.createdAt));
-    });
-  }
-
   /* ---------------- ひとこと → 贈答（PLAN.md §7 Phase 4。「12/24 山田さん 絵本」） ---------------- */
 
   /* 行事のことば（上から先に合ったものを採る）。「祝い」「お礼」までいっしょに外す。 */
@@ -854,7 +837,7 @@
 
   KN.social = {
     GREETINGS, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, filterGifts, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, graph, kin, kinWords, relKey, views, findPeople,
   };

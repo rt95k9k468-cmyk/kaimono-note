@@ -38,46 +38,6 @@
       || String(a.s.title).localeCompare(String(b.s.title), "ja") || String(a.s.key).localeCompare(String(b.s.key)));
   }
 
-  /** 今日の人：誕生日・命日（死亡日の月日）・結婚記念日・年忌の日にあたる人と、「そういえば」の人。
-      人は { person, kind: 'birthday'|'death'|'keep'|'anniv', text }。亡くなった人の誕生日は出さない。 */
-  function peopleToday(people, all, today) {
-    const md = today.slice(5), out = [];
-    const live = (people || []).filter((p) => p && !p.deletedAt && !(p.roles || []).includes("self"));
-    for (const p of live) {
-      const name = p.displayName || "";
-      if (!p.deathDate && V().monthDay(p) === md) {
-        const age = p.birthDate ? V().ageOn(p.birthDate, today) : null;
-        out.push({ person: p, kind: "birthday", text: `${name}の誕生日${age != null ? `（${age}歳）` : ""}` });
-      }
-      if (p.deathDate && String(p.deathDate).slice(5) === md && p.deathDate.slice(0, 4) < today.slice(0, 4)) {
-        out.push({ person: p, kind: "death", text: `${name}の命日（${+today.slice(0, 4) - +p.deathDate.slice(0, 4)}年）` });
-      }
-    }
-    for (const s of all) {
-      if (OFF.includes(s.status)) continue;
-      if (s.cardId === "anniv.wedding" && s.date === today) out.push({ person: null, kind: "anniv", text: s.title, s });
-      if (s.cardId === KEEP && !s.hidden && s.startDate <= today) out.push({ person: live.find((p) => p.id === s.personId) || null, kind: "keep", text: `${s.name}にそういえば`, s });
-    }
-    return out;
-  }
-
-  /** 次に会う人：これから（今日以後）のやりとりに出てくる人の「次に会ったら」。日の近い順。 */
-  function nextMeet(people, interactions, today) {
-    const byId = new Map((people || []).filter((p) => p && !p.deletedAt).map((p) => [p.id, p]));
-    const out = [], seen = new Set();
-    for (const i of (interactions || []).filter((x) => x && !x.deletedAt && x.date >= today).sort((a, b) => a.date.localeCompare(b.date))) {
-      for (const id of i.personIds || []) {
-        const p = byId.get(id);
-        if (!p || seen.has(id)) continue;
-        const asks = (p.askNext || []).filter(Boolean);
-        if (!asks.length) continue;
-        seen.add(id);
-        out.push({ person: p, date: i.date, asks });
-      }
-    }
-    return out;
-  }
-
   /** 月のしるし：その月の日ごとに [{ kind, title, name, done, s }]（暦の月ビュー・daily の月の重ね表示）。
       all は、その月の頭を「今日」にして引いた提案（js/social-rules.js の suggestionsOf(ctx, 月の頭, { all: true })）。 */
   function monthMarks(all, ym) {
@@ -117,5 +77,5 @@
     return out;
   }
 
-  KN.socialView = { quiet, isTask, nowOf, waitingOf, marks, peopleToday, nextMeet, monthMarks, bundle, KEEP };
+  KN.socialView = { quiet, isTask, nowOf, waitingOf, marks, monthMarks, bundle, KEEP };
 })();

@@ -20,7 +20,7 @@
   const ahead = (x, t) => x.date > t || (x.date === t && (x.planned === true || KN.util.dayKey(new Date(x.createdAt)) < t));
   const tripEnd = (x) => (isDay(x.end) ? x.end : x.start);
 
-  /** 自分で入れた これから。[{ kind: meet・trip・gift・event・anniv, id, date（決まっていなければ null）, rec }]、日の近い順（日なしは後ろ）。
+  /** 自分で入れた これから。[{ kind: meet・trip・gift・event・anniv・death（命日）, id, date（決まっていなければ null）, rec }]、日の近い順（日なしは後ろ）。
       渡す物は、日が過ぎても「あげた」にするまで残る。 */
   function future(t) {
     const out = [], put = (kind, date, rec) => out.push({ kind, id: rec.id, date, rec });
@@ -30,6 +30,11 @@
     for (const e of L().list("events")) if (isDay(e.date) && e.date > t) put("event", e.date, e);
     /* 名前をつけた記念日（設定の annivs。家のページで足す）は、次の一度だけ。 */
     for (const a of L().settings().annivs || []) put("anniv", a.date > t ? a.date : KN.socialOps.nextMd(a.date.slice(5), t), a);
+    /* 毎年の命日。年忌（一周忌・三回忌…）の年は行事のほうに出るので重ねない。 */
+    for (const p of L().list("people")) if (isDay(p.deathDate) && p.deathDate < t) {
+      const d = KN.socialOps.nextMd(p.deathDate.slice(5), t);
+      if (!V().memorials(p.deathDate).some((m) => m.date === d)) put("death", d, p);
+    }
     return out.sort((a, b) => String(a.date || "9").localeCompare(String(b.date || "9")) || String(a.rec.time || "9").localeCompare(String(b.rec.time || "9")));
   }
 
@@ -45,7 +50,7 @@
     return out.sort((a, b) => String(b.date || "0").localeCompare(String(a.date || "0")) || String(b.rec.createdAt || "").localeCompare(String(a.rec.createdAt || "")));
   }
   /** その一件に出る人と家。 */
-  const whoOf = (x) => (x.kind === "note" ? [x.rec.id] : x.kind === "did" ? [x.rec.targetPersonId].filter(Boolean) : x.kind === "trip" ? (x.rec.souvenirs || []).map((r) => r.personId) : x.rec.personIds || []);
+  const whoOf = (x) => (x.kind === "note" || x.kind === "death" ? [x.rec.id] : x.kind === "did" ? [x.rec.targetPersonId].filter(Boolean) : x.kind === "trip" ? (x.rec.souvenirs || []).map((r) => r.personId) : x.rec.personIds || []);
   const houseOf = (x) => x.rec.householdId || x.rec.targetHouseholdId || null;
 
   /* ---------------- 一件の字と行 ---------------- */
@@ -72,6 +77,7 @@
       return out(F().kind(`event.${r.kind}`), null, known ? l : r.memo || l, [whoSay(r.personIds, X), known ? r.memo : r.memo && l]); }
     if (x.kind === "note") return out("misc", "chat", x.text, [X.me ? "" : r.displayName, "近況"]);
     if (x.kind === "anniv") { const n = +x.date.slice(0, 4) - +r.date.slice(0, 4); return out("cele", null, r.label, [n > 0 && `${n}年目`]); }
+    if (x.kind === "death") return out("misc", null, "命日", [X.me ? "" : r.displayName, `${+x.date.slice(0, 4) - +r.deathDate.slice(0, 4)}年`]);
     if (x.kind === "did") return out(F().kind(r), null, r.memo, [r.title, whoSay([r.targetPersonId], X)]);
     const home = (X.fo.houses.find((h) => h.id === r.householdId) || {}).name;
     const who = whoSay(r.personIds, X) || (!X.me && home);
@@ -79,7 +85,7 @@
   }
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
-    anniv: () => KN.socialOps.annivSheet(x.id), note: () => S().noteSheet(L().get("people", x.id), x.i), did: () => S().memoOf(x.id) })[x.kind]();
+    anniv: () => KN.socialOps.annivSheet(x.id), death: () => S().openPerson(x.id), note: () => S().noteSheet(L().get("people", x.id), x.i), did: () => S().memoOf(x.id) })[x.kind]();
   /** 一行。soon は これから の形（左に種類の台・右に相手の顔）、無ければ記録の形（左に相手の顔）。 */
   function rowOf(x, X, { soon } = {}) {
     if (x.kind === "gift" && !soon) return S().giftRow(x.rec, { fo: X.fo, bare: true, me: X.me });

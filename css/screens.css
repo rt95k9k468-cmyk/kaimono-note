@@ -7141,6 +7141,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 広い幅は読む幅（--desk-read）へ寄せる。 */
 @media (min-width: 640px) {
   #screen-social .sc-nav { margin-inline: max(var(--sp-4), calc((100% - var(--desk-read)) / 2 + var(--sp-4))); }
+  #screen-social .search-wrap { padding-inline: max(var(--sp-4), calc((100% - var(--desk-read)) / 2 + var(--sp-4))); }
   #screen-social .sc-sheet { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
   /* 二段：人（左に一覧・右に人か家の頁）・これから（左にやること・右に予定）。右の段は紙の背で留まる。 */
   #screen-social .sc-sheet:is(.sc-split, [data-face="home"]) { padding-inline: max(0px, calc((100% - 2 * var(--desk-read)) / 2)); }

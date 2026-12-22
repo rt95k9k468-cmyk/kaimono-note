@@ -72,7 +72,7 @@
 
   /* 書き出しの三つ（social のその他「書き出し」も同じ）。 */
   const OUT = KN.socialOut = [{ title: "social を書き出す", sub: "JSON", run: () => exportSocial() },
-    { title: "暦", sub: "ICS", run: () => IO().put(IO().icsText(KN.screens.social.ruleCtx(), KN.util.todayKey()), `kurashi-social-${KN.util.todayKey()}.ics`, "text/calendar") },
+    { title: "カレンダー", sub: "ICS", run: () => IO().put(IO().icsText(KN.screens.social.ruleCtx(), KN.util.todayKey()), `kurashi-social-${KN.util.todayKey()}.ics`, "text/calendar") },
     { title: "連絡先", sub: "VCF", run: () => IO().put(IO().vcfText(KN.store.social.list("people"), KN.store.social.list("households")), `kurashi-social-${KN.util.todayKey()}.vcf`, "text/vcard") }];
 
   /* social の入れ物を丸ごと一つの JSON に（消した印の一件も。戻すときに要る）。全体の控え・取り込みは「出し入れ」。 */

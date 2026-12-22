@@ -95,7 +95,7 @@
   /* ---------------- 探す ---------------- */
 
   /** いまのタブが受け持つ場所（紙では先頭に、「ほかの場所」の数には入れない）。 */
-  const PLACE_OF = { todo: "todo", list: "shop", prices: "shop", archive: "daily", diet: "body", notes: "notes" };
+  const PLACE_OF = { todo: "todo", list: "shop", prices: "shop", archive: "daily", social: "social", diet: "body", notes: "notes" };
 
   /** 当たった前後を少しだけ（本文・メモの行に）。 */
   function around(text, q) {
@@ -205,12 +205,20 @@
       });
   }
 
+  /** social（docs/social/screen.md「さがす」）。人・家・リストは頁へ、一件は紙をその場で。 */
+  function findSocial(s, q, _ok, raw) {
+    return KN.socialFind.hits(raw).flatMap((g) => g.list.map((x) => ({
+      title: x.title, sub: [x.day && dayLabel(x.day), x.sub || g.label].filter(Boolean).join("・"), go: { run: x.go },
+    })));
+  }
+
   /* 並びは下の帯の席の順（X1。どの席でも同じ並びで、いまの席だけ先頭へ）。名前と印も帯と同じ。 */
   const PLACES = [
     { id: "daily", label: "archive", ico: "book", find: findDaily },
     { id: "notes", label: "notes", ico: "notes", find: findNotes },
     { id: "todo", label: "daily", ico: "checklist", find: findTodo },
     { id: "shop", label: "shopping", ico: "cart", find: findShop },
+    { id: "social", label: "social", ico: "users-three", find: findSocial },
     { id: "body", label: "health", ico: "heart", find: findBody },
   ];
 
@@ -257,7 +265,7 @@
     if (q) {
       PLACES.forEach((p) => {
         if (KN.lock && KN.lock.hides(p.id)) return;   // 鍵のかかった daily・ノート（js/lock.js）
-        const rows = p.find(s, q, bodyState === "ok");
+        const rows = p.find(s, q, bodyState === "ok", raw);
         if (!rows.length) return;
         const here = p.id === mine;
         if (!here) total += rows.length;
@@ -397,6 +405,7 @@
       if (S && S.goTo) S.goTo([{ id: "" }, ...to.set.map((id) => ({ id }))]);
       return;
     }
+    if (to.run) { to.run(); return; }
     const scr = to.screen;
     /* 先に移ってから日を置く——移るとき app.js の show() が、出ていく
        画面の日で共通の日を上書きするので。 */
