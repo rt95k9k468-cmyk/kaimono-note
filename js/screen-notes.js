@@ -2879,8 +2879,9 @@
     const group = note.parent && !t.isHead(note.parent) ? t.kids(note.parent) : t.tops(note.notebook);
     const on = new Set([note.id]);
     const box = node(html`
-      <div class="stack gap-2">
-        <input class="input js-topic" placeholder="話題" aria-label="話題" autocomplete="off" enterkeyhint="done">
+      <div class="stack">
+        <label class="field"><span class="field-label">話題</span>
+          <input class="input js-topic" autocomplete="off" enterkeyhint="done"></label>
         <div class="search-bar">
           ${icon("search")}
           <input class="search-input js-q" placeholder="ノートをさがす" aria-label="ノートをさがす"

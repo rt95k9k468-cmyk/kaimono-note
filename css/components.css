@@ -218,27 +218,28 @@ button, [role="tab"] {
 
 .field { display: flex; flex-direction: column; gap: var(--sp-2); }
 /* 紙の欄は、頁の行と同じ一行：左の列に欄の名、中に中身。罫は言葉の頭から紙の右の端まで一本で、打つ字はその上に乗る（欄は自分の線を持たない）。 */
-:is(.sheet, .set-scroll) .field:not([hidden]) {
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field:not([hidden]) {
   display: grid; grid-template-columns: var(--col) minmax(0, 1fr) auto; align-items: baseline; align-content: center; gap: 0;
   min-height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut);
   background: linear-gradient(var(--ln, var(--c-border)) 0 0) var(--col) 100% / 100% var(--lw, 1px) no-repeat;
 }
-:is(.sheet, .set-scroll) .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
-:is(.sheet, .set-scroll) .field > * { grid-column: 2 / -1; min-width: 0; }
-:is(.sheet, .set-scroll) .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
-:is(.sheet, .set-scroll) .field > .field-label:empty { display: none; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(:is(.input, .textarea):focus) { --ln: var(--c-ink); --lw: 2px; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > * { grid-column: 2 / -1; min-width: 0; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .field-label { grid-column: 1; padding-right: 6px; font-size: var(--fs-xs); line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .field-label:empty { display: none; }
 .field-label > svg { width: 24px; height: 24px; vertical-align: middle; }
-:is(.sheet, .set-scroll) .field :is(.input, .textarea) { border: 0; box-shadow: none; }
-:is(.sheet, .set-scroll) .field > .input:has(+ .unit) { grid-column: 2; }
-:is(.sheet, .set-scroll) .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
-:is(.sheet, .set-scroll) .field:has(> textarea) { align-items: start; }
-:is(.sheet, .set-scroll) .field > textarea { padding: 15px 0; resize: none; }
-:is(.sheet, .set-scroll) .field:has(> textarea) > .field-label { padding-top: 20px; }
-:is(.sheet, .set-scroll) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
-:is(.sheet, .set-scroll) .field > .unf-title { margin-bottom: 0; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field :is(.input, .textarea) { border: 0; box-shadow: none; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .input:has(+ .unit) { grid-column: 2; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .unit { grid-column: 3; font-size: var(--fs-md); color: var(--c-text-2); }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(> textarea) { align-items: start; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > textarea { padding: 15px 0; resize: none; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field:has(> textarea) > .field-label { padding-top: 20px; }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field > .unf-title { margin-bottom: 0; }
+:is(.sheet, .set-scroll) .field > .input:is([inputmode="numeric"], [inputmode="decimal"]) { font-family: var(--font-num); font-size: var(--fs-xl); }
 /* 数を打つ欄は、数を大きく。 */
-:is(.sheet, .set-scroll) .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
-:is(.sheet, .set-scroll) .field .is-fig::placeholder { font-weight: var(--fw-regular); }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field .is-fig { height: 64px; font: 700 calc(38px * var(--fs-k)) / 1 var(--font-num); }
+:is(.sheet, .set-scroll):where(:not(.is-write)) .field .is-fig::placeholder { font-weight: var(--fw-regular); }
 .sheet :is(.stack, .sc-form):has(> :is(.field, .field-row, .sc-two)) { gap: 0; }
 .sheet .field-row { display: block; }
 .sheet .field-row.is-4 { display: grid; padding-left: var(--col); }
@@ -1436,12 +1437,9 @@ button.hero-node:active { scale: var(--press-dot); }
   /* Above every sheet, however deep they are stacked (see the z-index each
      sheet is given as it opens). */
   z-index: var(--z-pad);
-  padding: var(--sp-2) var(--sp-2) calc(var(--sp-2) + var(--safe-b));
-  /* 紙の上に浮いている一枚なので、材はガラスの一組から（base.css）。
-     **縁の輪は着せません**——画面いっぱいの板で、角も立っています。
-     ここが「境目」だと言っているのは、前からある上の一本のほうです。 */
+  /* 隙間 2px で端から端まで敷く板。いちばん下の段は、紙の足もとの板と同じく画面の底まで。 */
   background: var(--c-surface);
-  border-top: 1px solid var(--c-border);
+  border-top: 2px solid var(--c-surface);
   box-shadow: var(--shadow-3);
   transition: transform var(--m-reorder) var(--ease-out);
   /* Fast repeated taps must not be read as a double-tap: without this iOS
@@ -1479,6 +1477,7 @@ button.hero-node:active { scale: var(--press-dot); }
   position: absolute;
   inset: calc(var(--sp-2) / -2);
 }
+.keypad-actions > .key { height: calc(54px + var(--safe-b)); padding-bottom: var(--safe-b); }
 .key:active { background: var(--c-surface-3); scale: var(--press-wide); }
 
 .key-op { color: var(--c-ink); }
@@ -1683,17 +1682,16 @@ button.hero-node:active { scale: var(--press-dot); }
 
 /* ---------------- daily・ノートの鍵（js/lock.js） ----------------
    紙もトーストも隠すので、画面ぜんぶを覆います。下の帯だけは覆いの上に残し、
-   ほかのタブへはそこから（帯の無い設定の上では、左上の絵から）。 */
+   ほかのタブへはそこから（帯の無い設定の上では、左上の絵から）。
+   中身は伏せた一頁：日の数字は線だけで立ち、番号を一つ打つごとに下から満ちる。下は端から端までの板。 */
 .lock-veil {
   position: fixed;
   inset: 0;
   z-index: var(--z-lock);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 28px;
-  padding: env(safe-area-inset-top) 24px var(--tabbar-space);
+  justify-content: flex-end;
+  padding: env(safe-area-inset-top) max(0px, (100% - 420px) / 2) var(--tabbar-space);
   background: var(--c-bg);
   color: var(--c-text);
 }
@@ -1703,42 +1701,43 @@ button.hero-node:active { scale: var(--press-dot); }
 .lock-veil:not(.on-settings) .lock-away { display: none; }
 /* 被せただけのとき（アプリ切り替えの絵）は、錠の絵だけ。 */
 .lock-veil.is-shield > :not(.lock-ico) { visibility: hidden; }
-/* Face ID が主のときは、大きな「開ける」一つ。番号の鍵盤は「番号」で開きます。 */
-.lock-veil.is-bio-first .lock-dots,
-.lock-veil.is-bio-first .lock-pad { display: none; }
-.lock-open { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 28px; border: 0; border-radius: var(--r-sm); background: var(--c-primary-fill); color: var(--c-text-on); font: inherit; font-size: 20px; font-weight: var(--fw-bold); }
-.lock-open svg { width: 26px; height: 26px; }  /* 入れもの：鍵を開けるボタン */
-.lock-num {
-  min-height: 44px;
-  padding: 0 20px;
-  border: 0;
-  background: none;
-  color: var(--c-ink);
-  font: inherit;
-  font-size: 17px;
-  font-weight: var(--fw-bold);
+.lock-ico { position: absolute; top: calc(env(safe-area-inset-top) + 18px); right: var(--gut); }
+.lock-ico svg { width: 24px; height: 24px; }  /* 入れもの：鍵の画面の目印 */
+.lock-face { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 var(--gut); }
+.lock-day {
+  align-self: flex-start; margin-left: -.035em; padding-right: .06em;
+  font: 700 min(250px, 32vh) / .74 var(--font-num-xl); letter-spacing: -.035em;
+  color: transparent; -webkit-text-stroke: 1.5px var(--c-text);
+  background: linear-gradient(0deg, var(--c-text) var(--p), transparent 0) no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  transition: --p var(--m-check) var(--ease-out);
 }
+.lock-date { margin-top: var(--sp-5); font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+.lock-dots { display: flex; gap: var(--sp-2); padding: var(--sp-4) var(--gut) var(--sp-5); }
+.lock-dot { width: 12px; height: 12px; box-shadow: inset 0 0 0 1.5px var(--c-text); }
+.lock-dot.is-on { background: var(--c-text); }
+.lock-dots.is-wrong { --warn-x: 10px; animation: m-warn var(--m-warn) var(--ease); }
+.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-bottom: 2px; }
+.lock-key { height: clamp(52px, 9vh, 76px); display: grid; place-items: center; background: var(--c-surface-2); font: 700 32px/1 var(--font-num); transition: scale var(--m-press); }
+.lock-key:active { background: var(--c-surface-3); scale: var(--press-wide); }
+.lock-key.is-bio[hidden] + .lock-key { grid-column: span 2; }   /* 顔の無いときは 0 を二つぶん（板に穴を空けない） */
+.lock-key svg { width: 28px; height: 28px; }  /* 入れもの：キー */
+/* Face ID が主のときは、紙の足もとと同じ大きな「開ける」一つ。番号の鍵盤は「番号」で開きます。 */
+.lock-veil.is-bio-first :is(.lock-dots, .lock-pad) { display: none; }
+.lock-open { order: 2; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 72px; background: var(--c-primary-fill); color: var(--c-text-on); font-size: 20px; font-weight: var(--fw-bold); }
+.lock-open svg { width: 26px; height: 26px; }  /* 入れもの：鍵を開けるボタン */
+.lock-open:active { opacity: var(--press-fade); }
+.lock-num { order: 1; align-self: flex-start; min-height: 56px; margin: var(--sp-4) 0; padding: 0 var(--gut); color: var(--c-ink); font-size: 17px; font-weight: var(--fw-bold); }
 .lock-open[hidden], .lock-num[hidden] { display: none; }
 @media print { .lock-veil { display: none !important; } }
 /* 閉じる（.lock-away）と、訊かれたときの取りやめ（.lock-cancel）。どちらか一つだけ出る。 */
-.lock-away, .lock-cancel { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 8px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--c-text); }
+.lock-away, .lock-cancel { position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 8px; width: 44px; height: 44px; display: grid; place-items: center; }
 .lock-away svg, .lock-cancel svg { width: 22px; height: 22px; }  /* 入れもの：44の押すところ */
 .lock-veil:not(.is-ask) .lock-cancel,
 .lock-veil.is-ask .lock-away { display: none; }
 /* 閉じた日記の行（Daily Log）。押せば開ける。 */
 .arc-diary-shut { display: inline-flex; align-items: center; gap: 6px; color: var(--c-ink); }
 .arc-diary-shut svg { width: 18px; height: 18px; }  /* 入れもの：字の高さ */
-.lock-ico svg { width: 44px; height: 44px; color: var(--c-fig); }  /* 入れもの：鍵の画面の目印 */
-.lock-dots { display: flex; gap: 14px; min-height: 14px; }
-.lock-dot { width: 14px; height: 14px; background: var(--c-surface-3); }
-.lock-dot.is-on { background: var(--c-text); }
-.lock-dots.is-wrong { --warn-x: 10px; animation: m-warn var(--m-warn) var(--ease); }
-.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: min(100%, 320px); }
-.lock-key { height: 72px; display: grid; place-items: center; border: 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font: 600 32px/1 var(--font-num); }
-.lock-key:active { background: var(--c-surface-3); }
-.lock-key.is-back, .lock-key.is-bio { background: transparent; }
-.lock-key.is-bio[hidden] { display: grid; visibility: hidden; }
-.lock-key svg { width: 28px; height: 28px; }  /* 入れもの：キー */
 
 /* ---------------- AI とほどく（3.0 の C1・js/unfold.js） ----------------
    渡す中身（札で外せる）・困っていること一行・畳んだ文・AI の札・コピーして開く。
@@ -1781,6 +1780,5 @@ button.hero-node:active { scale: var(--press-dot); }
 .keys-row dt { display: flex; flex-wrap: wrap; gap: 4px; }
 .keys-row dd { margin: 0; color: var(--c-text-2); }
 .keys-list kbd {
-  min-width: 1.9em; padding: 2px 7px; border: 1px solid var(--c-border); border-bottom-width: 2px;
-  border-radius: var(--r-sm); background: var(--c-bg); color: var(--c-text); font: inherit; font-size: .88em; text-align: center;
+  min-width: 1.9em; padding: 2px 7px; background: var(--c-surface-2); color: var(--c-text); font: 500 .94em/1.5 var(--font-num); text-align: center;
 }

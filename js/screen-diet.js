@@ -914,8 +914,8 @@
           <span class="diet-legend-item"><i class="dot-ma7"></i>7日平均</span>
           ${range === 0 || range >= 30 ? html`<span class="diet-legend-item"><i class="dot-ma14"></i>14日平均</span>` : ""}
           <span class="diet-legend-item js-leg-beer"><i class="dot-beer">${icon("drink")}</i>飲んだ日</span>
-          <button type="button" class="hl-goal js-goal-stat">${goal == null ? "目標" : `目標 ${goal.toFixed(1)}`}${
-            goal != null && sum.toGoal != null && sum.toGoal > 0 ? html`<span class="mono-num">・あと ${sum.toGoal.toFixed(1)}</span>` : ""}</button>
+          <button type="button" class="hl-goal js-goal-stat">目標${goal == null ? "" : html`<b>${goal.toFixed(1)}</b>${
+            sum.toGoal != null && sum.toGoal > 0 ? html`あと<b>${sum.toGoal.toFixed(1)}</b>` : ""}`}</button>
         </div>
       </div>
     `);

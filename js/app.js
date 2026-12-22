@@ -174,7 +174,7 @@
 
   /* ---------------- tabs ---------------- */
 
-  /* 左の列の小さな暦（広い幅）：日を選ぶ用。字のまま・印は付けない（docs/redesign.md 1節・5節）。出すのは見ている日の月
+  /* 左の列の小さな暦（広い幅）：日を選ぶ用。数字の太さはその日の重さ・土日は暦の色（上の帯の暦と同じ。docs/redesign.md 1節・5節）。出すのは見ている日の月
      （‹ › でめくれる）。見ている日は帯の題（`.topbar-dayrow` の data-day-key）から——席ごとに訊き回らない。 */
   const WIDE = window.matchMedia ? window.matchMedia("(min-width: 840px)") : null;
   function railMini() {
@@ -197,18 +197,21 @@
       if (!WIDE || !WIDE.matches) return;
       const here = cur(), today = U.todayKey();
       const [y, m] = (ym || here.slice(0, 7)).split("-").map(Number);
-      const now = `${y}-${m}|${here}|${today}`;
-      if (now === sig) return;
-      sig = now;
-      el.querySelector(".js-ym").textContent = `${y}年 ${m}月`;
+      el.querySelector(".js-ym").replaceChildren(node(html`<small>${y}年</small>`), `${m}月`);
       const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
       const weeks = Math.ceil((lead + new Date(y, m, 0).getDate()) / 7);
-      const out = ["月", "火", "水", "木", "金", "土", "日"].map((w) => { const i = document.createElement("i"); i.textContent = w; return i; });
-      for (let i = 0; i < weeks * 7; i++) {
-        const d = new Date(y, m - 1, 1 - lead + i), key = U.dayKey(d);
+      const days = Array.from({ length: weeks * 7 }, (_, i) => new Date(y, m - 1, 1 - lead + i));
+      const now = `${here}|${today}|${days.map((d) => U.dayKey(d) + KN.plan.loadOf(U.dayKey(d)))}`;
+      if (now === sig) return;
+      sig = now;
+      const out = ["月", "火", "水", "木", "金", "土", "日"].map((w, n) => { const i = document.createElement("i"); i.textContent = w; i.dataset.wd = (n + 1) % 7; return i; });
+      for (const d of days) {
+        const key = U.dayKey(d);
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.day = key;
+        b.dataset.load = KN.plan.loadOf(key);
+        b.dataset.wd = KN.holiday && KN.holiday.of(key) ? 0 : d.getDay();
         b.textContent = String(d.getDate());
         b.className = (d.getMonth() !== m - 1 ? "is-out " : "") + (key === today ? "is-today " : "") + (key === here ? "is-here" : "");
         if (key === here) b.setAttribute("aria-current", "date");
@@ -252,6 +255,7 @@
       const r = row();
       if (r) new MutationObserver(() => { ym = null; paint(); }).observe(r, { attributes: true, attributeFilter: ["data-day-key"] });
       if (WIDE && WIDE.addEventListener) WIDE.addEventListener("change", paint);
+      store.subscribe(paint);   // 用事が増えれば数字が太る
       paint();
     });
     return el;

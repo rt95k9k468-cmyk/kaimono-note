@@ -939,8 +939,9 @@
 
 .search-wrap { padding: 0 var(--gut) var(--sp-3); }
 
-.search-bar { position: relative; display: flex; align-items: center; gap: var(--sp-2); height: 48px; padding: 0 var(--sp-3); border-radius: var(--r-sm); background: var(--c-surface-2); }
-.search-bar svg { width: var(--ico); height: var(--ico); color: var(--c-text-3); flex: none; stroke-width: var(--ico-w); }
+/* さがす欄は罫の一行：左の列に虫めがね、打つ字は言葉の線から。 */
+.search-bar { position: relative; display: flex; align-items: center; height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); background: linear-gradient(var(--c-text) 0 0) 0 100% / 100% 1px no-repeat; }
+.search-bar > svg:first-child { flex: none; width: 24px; height: 24px; margin-right: calc(var(--col) - 24px); }
 /* 16px is the floor: below it iOS zooms the page in on focus and the
    layout lurches. Every text field in the app sits at or above it. */
 .search-input { flex: 1; min-width: 0; border: none; background: none; outline: none; font-size: var(--fs-lg); height: 100%; }
@@ -3448,7 +3449,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 [data-shelf="learning"] { --shelf: #00A3AF; }
 [data-shelf="living"] { --shelf: #F0908D; }
 [data-shelf="archive"] { --shelf: #949495; --shelf-a: 5%; }
-.nb-ico[data-shelf] { --cat: color-mix(in srgb, var(--shelf) 85%, #888); }
+.nb-ico[data-shelf] { --cat: color-mix(in srgb, var(--shelf) 65%, var(--shelf-to, #000)); }   /* 本棚の面と同じ濃さ */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --shelf-x: 1.8; --shelf-to: #fff; } }
 :root[data-theme="dark"] { --shelf-x: 1.8; --shelf-to: #fff; }
 /* 一冊の面の木は詰め（「Notion くらい狭く」）、字は一回り大きく（10月16日）。 */
@@ -3516,16 +3517,17 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .note-kids:not(:empty) { margin-top: var(--sp-6); }
 .note-edit:has(.note-kids:not(:empty)) .note-view { min-height: 0; }
 .note-kids .nt-tree { display: flex; flex-direction: column; padding-top: var(--sp-2); margin: 0 calc(-1 * var(--sp-2)); }  .note-kids .notes-list { margin-inline: 0; }  /* ここへのリンク（N1）は本文の列に揃える */
-/* 移す先の紙：ノートブックの行と、その中の木。 */
-.notes-place { display: flex; flex-direction: column; }
-.notes-place-row { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: var(--row-h-compact); border-radius: var(--r-sm);
-  padding: 0 var(--sp-2) 0 calc(var(--sp-2) + var(--d, 0) * var(--sp-4)); color: var(--c-text); text-align: left; }
-.notes-place-row > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notes-place-row svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
-.notes-place-row.is-book { font-weight: var(--fw-bold); margin-top: var(--sp-2); }
-.notes-place-row[aria-current="true"] { background: var(--c-surface-2); }
+/* 移す先の紙：ノートブックの行（左の列に絵）と、その中の木。いまの場所は右に墨の四角。 */
+.notes-place { display: flex; flex-direction: column; margin: calc(-1 * var(--sp-4)) calc(-1 * var(--gut)) 0 0; }
+.notes-place-row { display: flex; align-items: center; width: 100%; min-height: var(--row-h-compact); padding: 0 var(--gut) 0 calc(var(--col) + max(0, var(--d, 0) - 1) * var(--sp-4)); text-align: left; }
+.notes-place-row > span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notes-place-row > :is(svg, .nb-ico) { flex: none; width: var(--col); }
+.notes-place-row svg { width: 24px; height: 24px; }
+.notes-place-row.is-book { min-height: var(--row-h); padding-left: 0; font-weight: var(--fw-bold); }
+.notes-place-row.is-book:not(:first-child) { background: linear-gradient(var(--c-border) 0 0) 0 0 / 100% 1px no-repeat; }
+.notes-place-row[aria-current="true"]::after { content: ""; flex: none; width: 8px; height: 8px; margin-left: var(--sp-3); background: var(--c-sel); }
 .notes-place-row[aria-disabled="true"] { color: var(--c-text-3); }
-.notes-place-row:not([aria-disabled="true"]):active { background: var(--press-sink); }
+.notes-place-row:not([aria-disabled="true"]):active { background-color: var(--press-sink); }
 /* 左の木（段1b・desk 840px〜）：左の列の席の行の下（`--side-nav-h` から底まで）。列の線は覆わない。紙・鍵より下（--z-bar）。 */
 .notes-tree { display: none; }
 @media (min-width: 840px) {
@@ -3615,9 +3617,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .note-fresh { flex-direction: row; align-items: center; gap: var(--sp-2); }
 .note-fresh svg { width: var(--ico); height: var(--ico); flex: none; color: var(--c-primary); }
 /* 束ねる紙（docs/notes-structure.md の段2）：選んだ行に印。 */
-.note-bundle-row { flex-direction: row; align-items: center; gap: var(--sp-2); }
-.note-check { display: grid; place-items: center; width: 20px; flex: none; color: var(--c-primary); }
-.note-check svg { width: var(--ico); height: var(--ico); visibility: hidden; }
+.note-open.note-bundle-row { flex-direction: row; align-items: center; width: calc(100% + var(--gut)); min-height: var(--row-h); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+.note-check { display: grid; place-items: center; flex: none; width: 22px; height: 22px; margin-right: calc(var(--col) - 22px); border: 1.5px solid var(--c-border-2); }
+.note-check svg { width: 14px; height: 14px; stroke-width: 3; visibility: hidden; }  /* 入れもの：□ */
+.note-bundle-row[aria-pressed="true"] .note-check { border-color: var(--c-sel); background: var(--c-sel); color: var(--c-sel-on); }
 .note-bundle-row[aria-pressed="true"] .note-check svg { visibility: visible; }
 /* 書く紙の頭の行（段4.2）：‹ の隣にノートブック。下へ送って大きな題が
    隠れたら（.is-folded）、その上に題を小さく（Notion の形）。 */
@@ -5192,7 +5195,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .tk-week > .tk-h { padding: 0 var(--gut) var(--sp-2); }
 /* 見開きの右の頁（構6・docs/desk.md「見開き」）。中身は いまごろ の型（.arc-then・.ima-*）を使い回す。 */
 .tk-facing { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: var(--sp-4) 0 0; }
-.tk-side > .sb-edge { top: var(--sp-4); margin-top: var(--sp-4); }   /* 右の縁の小口 */
+.tk-side > .sb-edge { top: var(--sp-4); margin: var(--sp-4) 0 0 var(--gut); }   /* 右の縁の小口 */
 .tk-facing > .seg { align-self: flex-start; margin: 0 var(--gut) var(--sp-4); }
 .tk-facing > .seg .seg-btn { padding-inline: var(--sp-3); white-space: nowrap; }
 .tk-facing .tk-week { display: block; margin: 0; }
@@ -5425,7 +5428,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .diet-plot-chart { position: relative; }
 .hl-wipe { position: absolute; top: 0; background: var(--c-surface); transform-origin: 100% 50%; scale: 0 1; pointer-events: none; }
 .hl-spark .hl-wipe { inset: 0; }
-.hl-goal { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; font-weight: var(--fw-bold); color: var(--c-ink); }
+.hl-goal { margin-left: auto; min-height: 44px; font-weight: var(--fw-bold); color: var(--c-ink); }
+.hl-goal b { margin: 0 6px 0 3px; font: 700 var(--fs-lg) / 1 var(--font-num); }
+.hl-goal b:last-child { margin-right: 0; }
 .diet-legend { align-items: center; }
 .is-m-arrive :is(.diet-plot-chart, .hl-spark) .hl-wipe { animation: wipe-off var(--m-draw) var(--ease-out) both; }
 .is-m-arrive .hl-bars i { animation: bar-grow var(--m-fill) var(--ease-out) both; animation-delay: calc((var(--t, 0) + var(--i, 0) / 2) * var(--m-stagger)); }
@@ -5448,8 +5453,11 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   }
   @container seat (min-width: 1180px) {
     .diet-day { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; grid-template-areas: "kg kcal chart" "body meals chart" ". meals chart"; }
-    .hl-chart { padding-top: var(--sp-3); }
-    .hl-hero.is-kcal .hl-hero-in { padding-top: var(--sp-3); }
+    /* 三つの列の頭は、同じ一本の線（体重・食事・推移の字の底）に立つ。 */
+    .hl-hero.is-kg .hl-hero-in { padding-top: 10px; }
+    .hl-hero.is-kcal .hl-hero-in { padding-top: 0; }
+    .hl-chart { padding-top: 13px; }
+    .hl-body { padding-top: 0; }
   }
 }
 /* 横にした電話（窓 840px〜・背 520px まで）：二段（買うものの R5 と同じ条件）。 */
@@ -5752,7 +5760,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-recall .chip-row { flex-wrap: wrap; padding: 0 0 var(--sp-1); }
 /* ＋の紙：入れるものの札（3列）。 */
 .sc-add { display: flex; flex-direction: column; gap: var(--sp-4); }
-.sc-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.sc-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 0 calc(-1 * var(--gut)); }
 .sc-add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: var(--sp-2) var(--sp-1); border: 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: inherit; font: inherit; font-size: var(--fs-md); text-align: center; overflow-wrap: anywhere; cursor: pointer; }
 .sc-add-tile svg { width: 24px; height: 24px; }  /* 入れもの：左の列の絵 */
 .sc-add-tile:active { scale: var(--press-dot); }
