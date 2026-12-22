@@ -1147,12 +1147,12 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate((id) => KN.screens.social.personSheet(id), ids.mom);
   await calm(page);
   await page.fill(".sheet .sc-form .js-likes", "和菓子、お茶");
-  await page.fill(".sheet .sc-form .js-wishes", "膝掛け https://example.com/a、本");
+  await page.fill(".sheet .sc-form .js-wishes", "膝掛け https://example.com/a、本 1,500円,傘");
   await page.click(".sheet .js-ok");
   await calm(page);
   const pw = await page.evaluate((id) => { const p = KN.store.social.get("people", id); return { likes: p.likes.join(), w: p.wishes.map((w) => `${w.text}|${w.url || ""}|${w.addedAt}`).join(";"), dislikes: p.dislikes.join() }; }, ids.mom);
-  t.check("人の紙：好き・苦手・ほしい物（前からの物は追加日とURLを残し、新しい物は今日）",
-    pw.likes === "和菓子,お茶" && pw.dislikes === "甘い洋菓子" && pw.w.startsWith("膝掛け|https://example.com/a|2026-01-01;本||") , JSON.stringify(pw));
+  t.check("人の紙：好き・苦手・ほしい物（前からの物は追加日とURLを残し、新しい物は今日。値段の「,」では割らない）",
+    pw.likes === "和菓子,お茶" && pw.dislikes === "甘い洋菓子" && /^膝掛け\|https:\/\/example\.com\/a\|2026-01-01;本 1,500円\|\|[\d-]+;傘\|\|[\d-]+$/.test(pw.w) , JSON.stringify(pw));
   await page.evaluate((id) => KN.screens.social.houseSheet(id), ids.h);
   await calm(page);
   const hv = await page.inputValue('.sheet .sc-form [data-k="customsText"]');
@@ -2175,7 +2175,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await page.click(".sheet .js-ties summary");
   await page.click('.sheet .js-ties .js-gap .chip[data-id="90"]');
-  await page.fill(".sheet .js-ties .js-ask", "旅行の話、本を返す");
+  await page.fill(".sheet .js-ties .js-ask", "旅行の話、2,500円を返す");
   await page.click(".js-ok:visible");
   await calm(page);
   await goFace(page, "home");
@@ -2187,8 +2187,8 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   }, fid);
   const tr = (await rowsIn(page, ".sc-plans")).filter((x) => /架空の友人/.test(x)).join();
   t.check("連絡の目安と次に会ったらが人に入り、予定の行には次に話すことの丸薬。ひとことは日で予定｜会った、近況は人に一行",
-    tie.gap === 90 && tie.ask === "旅行の話|本を返す" && tie.upd === "引っ越した" && /^2026-12-07:公園.*,2026-12-13:ランチ/.test(tie.inter) && tie.meet.last === "2026-12-07" && tie.meet.next === "2026-12-13"
-    && /予定に入れました/.test(says[0]) && /会ったに入れました/.test(says[1]) && /^2026-12-13>ランチ.*\|架空の友人\|旅行の話\+本を返す$/.test(tr), JSON.stringify({ tie, says, tr }));
+    tie.gap === 90 && tie.ask === "旅行の話|2,500円を返す" && tie.upd === "引っ越した" && /^2026-12-07:公園.*,2026-12-13:ランチ/.test(tie.inter) && tie.meet.last === "2026-12-07" && tie.meet.next === "2026-12-13"
+    && /予定に入れました/.test(says[0]) && /会ったに入れました/.test(says[1]) && /^2026-12-13>ランチ.*\|架空の友人\|旅行の話\+2,500円を返す$/.test(tr), JSON.stringify({ tie, says, tr }));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- あとで（棚 holds・思い出す日） ---------- */

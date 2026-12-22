@@ -90,7 +90,7 @@
   /* ---------- 連絡の目安・次に会ったら ---------- */
 
   const GAPS = [{ id: "0", label: "なし" }, { id: "30", label: "1か月" }, { id: "90", label: "3か月" }, { id: "180", label: "半年" }, { id: "365", label: "1年" }];
-  const words = (x) => String(x || "").split(/[、,，]/).map((w) => w.trim()).filter(Boolean);
+  const words = (x) => String(x || "").split(/、|[,，](?!\d{3}(?!\d))/).map((w) => w.trim()).filter(Boolean);
 
   /** 人の最後に会った日と次に会う日（やりとりの棚と lastContact から。今日はまだ「次」）。 */
   function meetOf(p, interactions, today) {

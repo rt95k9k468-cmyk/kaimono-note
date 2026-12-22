@@ -1155,7 +1155,8 @@
     });
     if (first) row.prepend(b); else row.append(b);
   }
-  const words = (s) => String(s || "").split(/[、,，]/).map((x) => x.trim()).filter(Boolean);
+  /* 三桁の数字の前の「,」では区切らない（「本 1,500円」）。social-ties.js の words も同じ。 */
+  const words = (s) => String(s || "").split(/、|[,，](?!\d{3}(?!\d))/).map((x) => x.trim()).filter(Boolean);
   const okFoot = () => node(html`
     <div class="btn-row">
       <button class="btn btn-soft js-cancel grow">キャンセル</button>
