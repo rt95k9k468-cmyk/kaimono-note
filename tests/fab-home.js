@@ -3,9 +3,9 @@
    - ダイエット：＋の上に立ち上がる札から開いた紙も、閉じると札のあった所ではなく＋へ向かう
    - 閉じ終えたら紙は片づく・＋は残る
    - V26：帰りは --m-sheet-close より長く（一瞬で閉じない）、＋の大きさ近くまで縮む
-   - U17：＋の紙は四隅の丸いカード（is-fab-card）
+   - ＋の紙は窓の底と左右の端に着く（上の角だけ丸い。is-fab-card）
    - U17：打っているあいだ（＋が下へ引っ込んでいる）に閉じても、開いたときの＋へ縮んで帰る
-   - ＋は帯と同じ段の右（docs/redesign.md 5節。帯は＋のぶん右を空け、背の真ん中がそろう）。一覧の底とトーストは帯と＋より上
+   - ＋は画面の右下の角（docs/tabbar.md。帯と同じ背で、帯はそのぶん右を空ける）。一覧の底とトーストは帯と＋より上
    - 下へ送っても＋は引っ込まない（行の右端にかぶらないので。前の Y4 を外した）
    - C1：指の端末で、今日の面の＋は押した拍に題へ・＋→「体重」は kg へ（週の面の＋は入らない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/fab-home.js */
@@ -62,8 +62,8 @@ const { open, checker } = require("./lib");
 
   const isCard = () => page.evaluate(() => {
     const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return el.classList.contains("is-fab-card") && r.left >= 6 && innerHeight - r.bottom >= 6
-      && parseFloat(cs.borderBottomLeftRadius) > 10;
+    return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
   });
 
   /* ---- 置き場：＋は帯と同じ段の右。帯は＋のぶん右を空ける（docs/tabbar.md の頭・docs/redesign.md 5節） ---- */
@@ -71,23 +71,22 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(700);
   const geo = await page.evaluate(() => {
     const bar = document.getElementById("tabbar"), b = bar.getBoundingClientRect();
-    const cap = getComputedStyle(bar, "::before");
-    const capR = innerWidth - parseFloat(cap.right), capTop = b.top + parseFloat(cap.top);
+    const last = [...bar.querySelectorAll(".tab")].filter((e) => e.getClientRects().length).pop().getBoundingClientRect();
     const f = document.querySelector("#dock .add-fab").getBoundingClientRect();
     const sc = KN.app.scrollerOf(document.querySelector(".screen.is-active"));
     KN.ui.toast("試験");
     const tEl = document.querySelector("#toast-root .toast");
     tEl.getAnimations().forEach((a) => a.finish());
     const toast = tEl.getBoundingClientRect();
-    return { capR, capTop, padR: getComputedStyle(bar).paddingRight, f: { top: f.top, bottom: f.bottom, right: f.right },
-      floor: innerHeight - parseFloat(getComputedStyle(sc).paddingBottom), toastBottom: toast.bottom, w: innerWidth };
+    return { barTop: b.top, barB: b.bottom, seatR: last.right, padR: parseFloat(getComputedStyle(bar).paddingRight), f: { top: f.top, bottom: f.bottom, left: f.left, right: f.right },
+      floor: innerHeight - parseFloat(getComputedStyle(sc).paddingBottom), toastBottom: toast.bottom, w: innerWidth, h: innerHeight };
   });
-  t.check("置き場：帯は＋のぶん右を空ける（56px＋間 12px）", geo.padR === "80px" && Math.abs(geo.capR - (geo.w - 80)) < 1, JSON.stringify(geo));
-  t.check("置き場：＋は帯の右どなり（右端は窓から 12px）", Math.abs(geo.f.right - (geo.w - 12)) < 1 && geo.f.right - 56 >= geo.capR, JSON.stringify(geo));
-  t.check("置き場：＋は帯と同じ段（背の真ん中がそろう）", Math.abs((geo.f.top + geo.f.bottom) / 2 - (geo.capTop + 31)) < 1.5, JSON.stringify(geo));
-  t.check("置き場：一覧の底は帯と＋より上", geo.floor < Math.min(geo.f.top, geo.capTop), JSON.stringify(geo));
+  t.check("置き場：帯は＋のぶん右を空ける（席は＋に重ならない）", geo.padR === geo.f.right - geo.f.left && geo.seatR <= geo.f.left + 0.5, JSON.stringify(geo));
+  t.check("置き場：＋は画面の右下の角いっぱい", Math.abs(geo.f.right - geo.w) < 1 && Math.abs(geo.f.bottom - geo.h) < 1, JSON.stringify(geo));
+  t.check("置き場：＋は帯と同じ背", Math.abs(geo.f.top - geo.barTop) < 1 && Math.abs(geo.f.bottom - geo.barB) < 1, JSON.stringify(geo));
+  t.check("置き場：一覧の底は帯と＋より上", geo.floor <= Math.min(geo.f.top, geo.barTop), JSON.stringify(geo));
   t.check("置き場：トーストは帯と＋のすぐ上（かからない）",
-    geo.toastBottom <= Math.min(geo.f.top, geo.capTop) + 1 && geo.toastBottom > geo.capTop - 40, JSON.stringify(geo));
+    geo.toastBottom <= Math.min(geo.f.top, geo.barTop) + 1 && geo.toastBottom > geo.barTop - 40, JSON.stringify(geo));
   await page.evaluate(() => document.querySelectorAll("#toast-root .toast").forEach((e) => e.remove()));
 
   /* ---- やること：＋から ---- */
@@ -95,7 +94,7 @@ const { open, checker } = require("./lib");
   await page.mouse.click(fab.x, fab.y);
   await page.waitForTimeout(900);
   t.check("やること：＋で紙が開く", await page.evaluate(() => !!document.querySelector(".sheet.is-open.is-from-origin")));
-  t.check("やること：四隅の丸いカード（U17）", await isCard());
+  t.check("やること：紙は窓の底と左右の端に着く", await isCard());
   const w0 = await page.evaluate(() => document.querySelector(".sheet.is-open").getBoundingClientRect().width);
   const rec = await recordClose();
   await page.keyboard.press("Escape");
@@ -116,7 +115,7 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(900);
     const opened = await page.evaluate(() => !!document.querySelector(".sheet.is-open.is-from-origin"));
     t.check("ダイエット：札から紙が育つ", opened);
-    t.check("ダイエット：四隅の丸いカード（U17）", opened && await isCard());
+    t.check("ダイエット：紙は窓の底と左右の端に着く", opened && await isCard());
     if (opened) {
       const w1 = await page.evaluate(() => document.querySelector(".sheet.is-open").getBoundingClientRect().width);
       const rec2 = await recordClose();
@@ -198,7 +197,7 @@ const { open, checker } = require("./lib");
   /* ＋が隠すものが無い：行の右端の丸は、帯の上では＋に重ならない（＋は帯の段より上へ出ない）。 */
   const clear = await page.evaluate(() => {
     const f = document.querySelector("#dock .add-fab").getBoundingClientRect();
-    const cap = document.getElementById("tabbar").getBoundingClientRect().top + parseFloat(getComputedStyle(document.getElementById("tabbar"), "::before").top);
+    const cap = document.getElementById("tabbar").getBoundingClientRect().top;
     return { fabTop: Math.round(f.top), capTop: Math.round(cap) };
   });
   t.check("送る：＋は帯の段より上へ出ない（行の右端にかぶらない）", clear.fabTop >= clear.capTop, JSON.stringify(clear));

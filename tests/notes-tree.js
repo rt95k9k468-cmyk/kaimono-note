@@ -183,7 +183,7 @@ const { open, checker } = require("./lib");
   t.check("開いた枝の行は上に留まる（三段まで）", stuck.join() === "暮らし,家,台所", stuck.join());
   const sticky = await page.$eval(note("台所"), (e) => getComputedStyle(e).position);
   t.check("留まる行は sticky（箱は送る器にしない）", sticky === "sticky"
-    && (await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)) === "clip", sticky);
+    && ["visible", "clip"].includes(await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)), sticky);
   /* 深い枝：5段目から字下げは半分ずつ */
   await home();
   await page.click(bk("深い"));

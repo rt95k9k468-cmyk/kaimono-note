@@ -2976,8 +2976,8 @@
     const c = cell.getBoundingClientRect(), g = grid.getBoundingClientRect();
     return { left: g.left, width: g.width, top: c.top, height: c.height };
   }
-  function weekHop(a) {
-    KN.head.moveCal(true);
+  function weekHop(a, trayH) {
+    KN.head.moveCal(true, trayH);
     const b = weekBox(), cal = els.cal;
     if (!b || !(b.width > 0)) return;
     const r = cal.getBoundingClientRect(), s = a.width / b.width;
@@ -2992,7 +2992,7 @@
     /* 広い幅で月の面へ出入りするときは、暦が帯と紙のあいだを移るので滑らせない（暦の出入りの一拍が受け持つ）。 */
     const desk = DESK.matches && (face === "month") !== (to === "month");
     const glide = desk ? (o, w) => w() : KN.calPeek.glide;
-    const hop = desk ? weekBox() : null;
+    const hop = desk ? weekBox() : null, trayH = desk ? KN.head.els.tray.offsetHeight : 0;
     glide(peekOpts, () => {
       // 月の面を出たら暦は週へ畳む。月の面の暦は札に書かないので、書くのは札が月を開いていたときだけ（組み直しは subscribe が）。
       const fold = face === "month" && to !== "month" && store.calPrefs("todo").open;
@@ -3003,7 +3003,7 @@
       if (!fold) render();
       keepAim++;
       if (root) KN.app.scrollerOf(root).scrollTop = 0;
-      if (hop) weekHop(hop);
+      if (hop) weekHop(hop, trayH);
     });
     if (to === "today" && shownDay() === todayKey()) requestAnimationFrame(toNow);
   }
@@ -3027,7 +3027,7 @@
   function openMonth() {
     haptic();
     const glide = DESK.matches ? (o, w) => w() : KN.calPeek.glide;
-    const hop = DESK.matches ? weekBox() : null;
+    const hop = DESK.matches ? weekBox() : null, trayH = DESK.matches ? KN.head.els.tray.offsetHeight : 0;
     glide(peekOpts, () => {
       face = "month";
       hereDay = shownDay();
@@ -3035,7 +3035,7 @@
       render();
       if (root) KN.app.scrollerOf(root).scrollTop = 0;
       if (!DESK.matches) hidePastDays();
-      if (hop) weekHop(hop);
+      if (hop) weekHop(hop, trayH);
     });
   }
 

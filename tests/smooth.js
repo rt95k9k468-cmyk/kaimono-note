@@ -222,7 +222,7 @@ const t = checker("smooth");
     const el = document.getElementById("tabbar"), fab = document.querySelector(".add-fab");
     const bf = (e, p) => { const c = getComputedStyle(e, p); return c.backdropFilter || c.webkitBackdropFilter || "none"; };
     const out = { dark: el.classList.contains("is-on-dark"), style: el.getAttribute("style") || "",
-      blur: [bf(el, "::before"), fab ? bf(fab) : "none"].join(), bg: getComputedStyle(el, "::before").backgroundColor };
+      blur: [bf(el), fab ? bf(fab) : "none"].join(), bg: getComputedStyle(el).backgroundColor };
     document.getElementById("darkprobe").remove();
     return out;
   });

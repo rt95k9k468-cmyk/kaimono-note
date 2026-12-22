@@ -603,7 +603,7 @@ button, [role="tab"] {
 }
 
 /* 絵は線の一枚（empty-art.js）。額も地も持たず、その日の色で大きく。 */
-.empty-art { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: var(--sp-1); color: var(--c-ink); }
+.empty-art { display: grid; place-items: center; width: 104px; height: 104px; margin-bottom: var(--sp-1); color: var(--c-fig); }
 .empty-art .empty-svg {
   display: block;
   width: 100%; height: 100%;  /* 入れもの：空の画面の絵 */
@@ -848,7 +848,7 @@ button, [role="tab"] {
    行の続き：左の列に絵、右に「いつ」と大きな題（行と同じ格子）。地は敷かない。 */
 .sheet-hero { position: relative; display: flex; align-items: flex-start; padding: 0 var(--gut) var(--sp-4); color: var(--c-text); flex: none; }
 .hero-mark { position: relative; flex: none; }
-.hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-ink); }
+.hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-fig); }
 .hero-node .todo-mark,
 .hero-node svg { width: 38px; height: 38px; }  /* 入れもの：紙の頭の絵 */
 .sheet.is-open .rec-hero.is-pop .hero-node { animation: arrive-pop var(--m-poke) var(--spring) both; }
@@ -1004,7 +1004,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; }
 .pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
-.pd-fav.is-on { color: var(--c-ink); }
+.pd-fav.is-on { color: var(--c-fig); }
 .pd-fav:active { scale: var(--press-dot); }
 .pd-size { padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
@@ -1723,7 +1723,7 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 閉じた日記の行（Daily Log）。押せば開ける。 */
 .arc-diary-shut { display: inline-flex; align-items: center; gap: 6px; color: var(--c-ink); }
 .arc-diary-shut svg { width: 18px; height: 18px; }  /* 入れもの：字の高さ */
-.lock-ico svg { width: 44px; height: 44px; color: var(--c-ink); }  /* 入れもの：鍵の画面の目印 */
+.lock-ico svg { width: 44px; height: 44px; color: var(--c-fig); }  /* 入れもの：鍵の画面の目印 */
 .lock-dots { display: flex; gap: 14px; min-height: 14px; }
 .lock-dot { width: 14px; height: 14px; border-radius: 3px; background: var(--c-surface-3); }
 .lock-dot.is-on { background: var(--c-text); }

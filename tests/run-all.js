@@ -44,7 +44,7 @@ const GATE = ["registry", "traps", "unknown-keep", "live-slim", "todo-past", "to
   "words",                         // roadmap-unify の U10：表に無い言い方（削除・〜の編集・AIと など）が無い（画面を開かない）
   "del-rule",                      // roadmap-unify の U11：一件の記録は ⋯ から確かめずに消す（画面を開かない）
   "num-fields",                    // roadmap-unify の U9：type="number" の欄が無い（画面を開かない）
-  "row-heights",                   // roadmap-unify の U12：行の背丈は三つの札（画面を開かない）
+  "row-heights",                   // roadmap-unify の U12：行の背丈の札（画面を開かない）
   "inline-style",                  // roadmap-unify の U13：値の決まった style= が増えない・小見出しの字（画面を開かない）
   "chip-icon-size",                // roadmap-unify の U14：札の高さは二つ・絵の直書きは入れものだけ（画面を開かない）
   "smooth",                        // なめらかさ（2026年10月9日）：二度組み・毎フレームの当て・動きの最中の保存が戻らない（数で見る）

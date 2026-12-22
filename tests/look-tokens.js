@@ -41,11 +41,10 @@ t.check("表の札がどれも :root にある", !stale.length, stale.join(" "))
 const files = ["css/base.css", "css/components.css", "css/screens.css",
   ...fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`)];
 const RULES = [
-  ["字の太さは札で（400/700 も直に書かない）", /font-weight:\s*\d/],
-  ["角は札と同じ値を直に書かない", /border-radius:\s*(10|14|20|28|999)px\s*[;}!]/],
+  ["字の太さは札で（400/700 も直に書かない）", /font-weight:\s*\d/, /^@font-face/],
+  ["角は札と同じ値を直に書かない", /border-radius:\s*(6|10|14|16|999)px\s*[;}!]/],
   ["行の高さは札と同じ値を直に書かない", /line-height:\s*(1\.2|1\.6|1\.75)\s*[;}!]/],
-  /* .diet は札を一段上げるので、その中の .hl- は数のまま（意8） */
-  ["札と同じ大きさの字は札で", /calc\((10|11|12\.5|13|14|16|17|19|24|32)px \* var\(--fs-k\)\)/, /^\.hl-/],
+  ["札と同じ大きさの字は札で", /calc\((10|11|13|15|17|21|28|40)px \* var\(--fs-k\)\)/],
 ];
 for (const [name, re, skip] of RULES) {
   const hits = [];
@@ -116,24 +115,25 @@ for (const k of new Set([...sys.keys(), ...own.keys()])) {
 }
 t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない", !diff.length, diff.slice(0, 5).join("\n      "));
 
-/* 選ぶ帯のつまみは、どの面でも帯の地（--c-surface-2）より明るい（総点検 C4。暗い面は前に帯より暗く 1.16）。
-   明暗×装いの4つで、つまみの塗り（.seg-btn[aria-pressed="true"] の background）の札を引いて照らす。 */
+/* 選んだ駒は、どの面・どの刷り色でも、隣の無彩の駒（--c-surface-2）から 3 以上離れる（色だけで選んだと分かる）。
+   塗りは .seg-btn[aria-pressed="true"] の background の札を引く。刷り色の行（--a-f・--a-p・--a-np）は base.css から。 */
 {
-  const blockOf = (sel) => { const i = base.indexOf(`${sel} {`); return i < 0 ? "" : base.slice(i, base.indexOf("}", i)); };
-  const toks = (...sels) => { const m = {}; sels.forEach((s) => (s === ":root" ? root : blockOf(s)).replace(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g, (_, k, v) => { m[k] = v.trim(); })); return m; };
-  const val = (m, v, n = 0) => { const r = /^var\((--[a-z0-9-]+)\s*(?:,\s*(.+))?\)$/.exec(v.trim()); return !r || n > 5 ? v.trim() : m[r[1]] != null ? val(m, m[r[1]], n + 1) : r[2] ? val(m, r[2], n + 1) : v; };
   const lum = (hex) => { const c = /^#([0-9a-f]{6})$/i.exec(hex); if (!c) return NaN;
     return [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
-      .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0); };
-  const knob = (/\.seg-btn\[aria-pressed="true"\]\s*\{[^}]*?background:\s*([^;]+);/.exec(read("css/screens.css")) || [])[1] || "";
-  const faces = {
-    "明": toks(":root"), "明・モダン": toks(":root", ':root[data-attire="modern"]'),
-    "暗": toks(":root", ':root[data-theme="dark"]'), "暗・モダン": toks(":root", ':root[data-theme="dark"]', ':root[data-theme="dark"][data-attire="modern"]'),
-  };
-  const out = Object.entries(faces).map(([k, m]) => { const a = lum(val(m, knob)), b = lum(val(m, "var(--c-surface-2)"));
-    return { k, knob: val(m, knob), bar: val(m, "var(--c-surface-2)"), r: +((a + 0.05) / (b + 0.05)).toFixed(2) }; });
-  t.check("選ぶ帯のつまみは明暗・装いのどれでも帯より明るい（暗い面は 1.3 以上）",
-    out.every((o) => o.r > 1 && (!o.k.startsWith("暗") || o.r >= 1.3)), JSON.stringify(out));
+      .reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return +((x + 0.05) / (y + 0.05)).toFixed(2); };
+  const pick = (/\.seg-btn\[aria-pressed="true"\]\s*\{[^}]*?background:\s*([^;]+);/.exec(read("css/screens.css")) || [])[1] || "";
+  t.check("選んだ駒は刷り色の塗り", pick === "var(--c-primary-fill)", pick);
+  const keys = [...base.matchAll(/--c-surface-2:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]), dark = keys.filter((k) => lum(k) < 0.1), light = keys.filter((k) => lum(k) >= 0.1);
+  const low = [];
+  for (const m of base.matchAll(/:root\[data-accent="([a-z0-9]+)"\](?:\[data-sekki="(\d+)"\])?\s*\{([^}]*--a-p[^}]*)\}/g)) {
+    const v = (n) => (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(m[3]) || [])[1], id = m[1] + (m[2] ? ":" + m[2] : "");
+    const f = v("f") || v("p");
+    /* 金は塗りが明るいので、色の差（黄と灰）と墨の字で分かる。明るさの比だけは求めない。 */
+    if (id !== "d5" && id !== "d2") light.forEach((k) => { if (ratio(f, k) < 3) low.push(`${id} ${f}/${k} ${ratio(f, k)}`); });
+    dark.forEach((k) => { if (ratio(v("np"), k) < 3) low.push(`${id} 暗 ${v("np")}/${k} ${ratio(v("np"), k)}`); });
+  }
+  t.check("選んだ駒は、どの刷り色でも無彩の駒から 3 以上離れる", keys.length > 3 && !low.length, low.slice(0, 5).join(" ") || `面 ${keys.length}`);
 }
 
 t.done();

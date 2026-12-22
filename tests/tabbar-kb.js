@@ -1,7 +1,7 @@
 /* 下の帯とキーボード（2026年9月27日）。
    - 帯は塗った面（2026年11月10日、docs/redesign.md 2節）。紙の足もとの主色のボタンが帯の上に来ても、帯の後ろへ
      暗いものが来ても、帯は替わらない（前は後ろの明るさを読んで夜のガラスへ替えていた）。
-   - 席の印（.tab-lens）は席のあと・押した光（.tab-hold）の前に居る（縁の屈折 .tab-edge は外した）。
+   - 席の印（.tab-lens。帯の上の線に重ねた太い一本）は席のあとに居る（縁の屈折 .tab-edge・押した光 .tab-hold は無い）。
    - キーボード：fixed の床が画面の底に残る端末（iOS 26 のホーム画面アプリ。
      innerHeight と可視は縮むのに床は動かない）でも、紙の底はキーボードの上端に来る。
      床も一緒に上がる端末・innerHeight が縮まない端末（Android）も前と同じ。
@@ -60,7 +60,7 @@ const H = 844;
 
   const darkBehind = await page.evaluate(async () => {
     const el = document.getElementById("tabbar");
-    const bg = () => getComputedStyle(el, "::before").backgroundColor;
+    const bg = () => getComputedStyle(el).backgroundColor;
     const was = bg();
     const d = document.createElement("div");
     d.id = "darkprobe";
@@ -74,7 +74,7 @@ const H = 844;
   });
   c.check("帯の後ろが暗くても、帯は同じ塗った面のまま（見張りは無い）", !darkBehind.on && darkBehind.same && /^rgb\(/.test(darkBehind.bg) && darkBehind.api === "undefined", JSON.stringify(darkBehind));
 
-  /* ---- 帯：印は席のあと・押した光の前 ---- */
+  /* ---- 帯：印は席のあと ---- */
   const order = await page.evaluate(() => {
     const kids = [...document.getElementById("tabbar").children];
     return { edge: kids.findIndex((k) => k.classList.contains("tab-edge")),
@@ -82,8 +82,8 @@ const H = 844;
              lens: kids.findIndex((k) => k.classList.contains("tab-lens")),
              hold: kids.findIndex((k) => k.classList.contains("tab-hold")) };
   });
-  c.check("印（.tab-lens）は席のあと・押した光より前（縁の屈折は無い）",
-    order.edge < 0 && order.lens > order.tab && order.hold > order.lens, JSON.stringify(order));
+  c.check("印（.tab-lens）は席のあと（縁の屈折も、押した光も無い）",
+    order.edge < 0 && order.hold < 0 && order.lens > order.tab, JSON.stringify(order));
   const lensFitsSeat = await page.evaluate(() => {
     const l = document.querySelector(".tab-lens").getBoundingClientRect();
     const t = document.querySelector('.tab[data-tab="todo"]').getBoundingClientRect();

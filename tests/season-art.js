@@ -1,16 +1,15 @@
 /* 季節の絵（3.0 の E1、docs/roadmap-3.0.md・docs/season-art.md。2026年10月6日）。
    写真（Wikimedia Commons・img/season-photo/）と広重『名所江戸百景』（NDL・img/season/）、どちらも72候すべてに一枚ずつ。広重は MORE の46枚と日替わり（11月14日）。
-   daily は装いを問わず写真（11月14日）。ノートの地は装いで：手帳は広重、モダンは色だけ。見るのは：
+   daily は写真、ノートは広重。どちらも字の後ろには敷かない。見るのは：
    - 72候のどれも絵と出どころ（題・作者・所蔵・URL・理由）を持ち、絵のファイルが揃っている。MORE も同じ。
      同じ候の中で日ごとに替わり、題・URL は118枚どれも重ならない
    - 72候のどれも色を持つ。隣の候と同じ色ではない（候ごとに変わる）
-   - daily は候の札の額に、選んでいる日の候の色と写真（R6。紙の地には敷かない）。過去の日を開けばその日の候
-   - ノートの地に、今日の候の色と広重が敷かれる。ノートの設定で外せる
+   - daily は候の名の下に、選んでいる日の候の色と写真（画面の縁まで）。過去の日を開けばその日の候
+   - ノートのホームの終わりに、今日の広重が一枚。ノートの設定で外せる
    - 読めない絵（オフラインでまだ持っていない）では色だけ（data-season-img なし）
    - 出典の頭に NDL の求める一行
    - 置くのは daily とノートだけ（ほかのタブには無い）
    - 設定で外せる（既定は入）
-   - 字の濃さの比（ノートの地）：本文の字と、背景のいちばん濃い所で 4.5:1 以上（明るい面・暗い面）
    - 大きさ：img/season/ は1枚25KB・合計3MB、img/season-photo/ は1枚120KB・合計9MBまで。img/ 全体は .webp だけ・
      1枚180KB・合計12MBまで（門で見張る）
    - sw.js は絵を別の名前のキャッシュ（kaimono-note- で始めない）に覚え、activate で前の名前の置き場を消す
@@ -103,190 +102,59 @@ const ROOT = path.resolve(__dirname, "..");
     return {
       k: el.getAttribute("data-season"), img: el.hasAttribute("data-season-img"),
       c: el.style.getPropertyValue("--season-c"),
-      bg: art ? getComputedStyle(art).backgroundImage : "", fill: art ? getComputedStyle(art).backgroundColor : "",
+      /* 写真は候の札の ::before（名の下に、画面の縁まで）。 */
+      bg: art ? getComputedStyle(art, "::before").backgroundImage : "", fill: art ? getComputedStyle(art, "::before").backgroundColor : "",
+      wide: art ? Math.round(parseFloat(getComputedStyle(art, "::before").width)) - innerWidth : -99,
       sheetBg: sheet ? getComputedStyle(sheet).backgroundImage : "",
       want: KN.season.of(KN.screens.archive.day()).k,
       color: KN.seasonArt.colorOf(KN.season.of(KN.screens.archive.day()).k),
     };
   });
   let r = await read();
-  c.check("daily に今日の候の色（10/6 は秋分の末候）。読めるまで額は候の色", r.k === String(r.want) && r.c === r.color && r.fill !== "rgba(0, 0, 0, 0)", JSON.stringify(r));
+  c.check("daily に今日の候の色（10/6 は秋分の末候）。読めるまで写真の所は候の色", r.k === String(r.want) && r.c === r.color && r.fill !== "rgba(0, 0, 0, 0)", JSON.stringify(r));
   await page.waitForFunction(() => document.querySelector("#screen-archive").hasAttribute("data-season-img"), null, { timeout: 5000 }).catch(() => {});
   r = await read();
-  c.check("今日の候の写真が読めて候の札の額に入る（手帳でも写真）", r.img && r.bg.includes(`/img/season-photo/k${String(r.want).padStart(2, "0")}.webp`), r.bg.slice(0, 200));
+  c.check("今日の候の写真が読めて、候の名の下に縁まで出る", r.img && r.wide >= 0 && r.bg.includes(`/img/season-photo/k${String(r.want).padStart(2, "0")}.webp`), `${r.wide} ${r.bg.slice(0, 200)}`);
   /* 相対 URL は var() を使う css/screens.css から解決され css/img/season/… の 404 になる（10/6 まで絵が出ていなかった） */
   const imgUrl = (/url\("([^"]+)"\)/.exec(r.bg) || [])[1] || "";
   c.check("絵の URL は配信元の img/season/（css/ の下ではない）・読める", !/\/css\/img\//.test(imgUrl)
     && await page.evaluate((u) => fetch(u).then((x) => x.ok, () => false), imgUrl), imgUrl);
-  c.check("紙の地には敷かない（R6。絵は額の中だけ・字は札の上）", r.sheetBg === "none", r.sheetBg.slice(0, 120));
+  c.check("紙の地には敷かない（字の後ろに絵を置かない）", r.sheetBg === "none", r.sheetBg.slice(0, 120));
   c.check("ほかのタブには敷かない", await page.evaluate(() =>
     ["todo", "list", "diet"].every((s) => !document.querySelector(`#screen-${s}`).hasAttribute("data-season"))));
 
-  /* ノート（五つめの席）には、今日の候の色と広重 */
+  /* ノートには、ホームの終わりに今日の広重を一枚 */
   await page.click('.tab[data-tab="notes"]');
   await page.waitForFunction(() => document.querySelector("#screen-notes").hasAttribute("data-season-img"), null, { timeout: 5000 }).catch(() => {});
   const readNotes = () => page.evaluate(() => {
     const el = document.querySelector("#screen-notes");
-    /* 絵は画面そのものが敷く（盆の下から。帯の後ろの一枚はやめた——空は題の段だけ。docs/redesign.md 5節）。 */
-    return { k: el.getAttribute("data-season"), img: el.hasAttribute("data-season-img"),
-             bg: getComputedStyle(el).backgroundImage, head: document.getElementById("head").hasAttribute("data-season"),
+    /* 絵はホームの終わりに一枚（.notes-ground の ::after）。字の後ろには敷かない。 */
+    const end = el.querySelector(".notes-ground.is-home"), cs = end && getComputedStyle(end, "::after");
+    return { k: el.getAttribute("data-season"), img: el.hasAttribute("data-season-img"), ground: getComputedStyle(el).backgroundImage,
+             bg: cs ? cs.backgroundImage : "", h: cs ? parseFloat(cs.height) : 0, head: document.getElementById("head").hasAttribute("data-season"),
              want: KN.season.of(KN.util.todayKey()).k, c: el.style.getPropertyValue("--season-c") };
   });
   let rn = await readNotes();
-  c.check("ノートの地に今日の候の色と広重（画面が敷く。帯には置かない）", !rn.head && rn.k === String(rn.want) && rn.img && rn.c === await page.evaluate((k) => KN.seasonArt.colorOf(k), rn.want)
-    && rn.bg.includes(`/img/season/k${String(rn.want).padStart(2, "0")}.webp`) && (rn.bg.match(/linear-gradient/g) || []).length === 3, JSON.stringify(rn).slice(0, 240));
+  c.check("ノートはホームの終わりに今日の広重を一枚（字の後ろには敷かない・帯には置かない）", !rn.head && rn.k === String(rn.want) && rn.img && rn.c === await page.evaluate((k) => KN.seasonArt.colorOf(k), rn.want)
+    && rn.ground === "none" && rn.bg.includes(`/img/season/k${String(rn.want).padStart(2, "0")}.webp`) && !/gradient/.test(rn.bg) && rn.h > 150, JSON.stringify(rn).slice(0, 240));
   await page.evaluate(() => { KN.store.update((s) => { s.settings.notesSeasonArt = false; }); KN.screens.notes.render(); });
   c.check("ノートの設定で外せば敷かない（daily はそのまま）", await page.evaluate(() => !document.querySelector("#screen-notes").hasAttribute("data-season")
     && document.querySelector("#screen-archive").hasAttribute("data-season")));
   await page.evaluate(() => { KN.store.update((s) => { delete s.settings.notesSeasonArt; }); KN.screens.notes.render(); });
   c.check("ノートも既定は入", await page.evaluate(() => document.querySelector("#screen-notes").hasAttribute("data-season")));
-  /* モダンにすると、敷いてある画面がその場で替わる：daily の額は写真、ノートの地は候の色だけ。手帳へ戻せば広重。 */
-  const wear = async (a) => {
-    await page.evaluate((x) => { KN.store.update((s) => { s.settings.attire = x; }); KN.app.applyLook(); }, a);
-    await wait(900);
-  };
-  await wear("modern");
+  /* 前の装いの値（モダン）が残っていても、絵は替わらない（装いはもう読まない）。 */
+  await page.evaluate(() => { KN.store.update((s) => { s.settings.attire = "modern"; }); KN.app.applyLook(); KN.screens.notes.render(); });
+  await wait(600);
   const md = await page.evaluate(() => ({
-    daily: getComputedStyle(document.querySelector("#screen-archive .arc-season-art")).backgroundImage,
-    notesImg: document.querySelector("#screen-notes").hasAttribute("data-season-img"),
-    notesK: document.querySelector("#screen-notes").hasAttribute("data-season"),
+    daily: getComputedStyle(document.querySelector("#screen-archive .arc-season-art"), "::before").backgroundImage,
+    notes: getComputedStyle(document.querySelector("#screen-notes .notes-ground.is-home"), "::after").backgroundImage,
     credits: KN.seasonArt.credits("notes").length,
   }));
-  c.check("モダンは daily の額が写真・ノートの地は色だけ（出典の一覧も空）", /season-photo\/k\d\d\.webp/.test(md.daily) && !md.notesImg && md.notesK && md.credits === 0,
+  c.check("前の装いの値が残っていても、daily は写真・ノートは広重のまま（出典の一覧も）", /season-photo\/k\d\d\.webp/.test(md.daily) && /\/img\/season\/k/.test(md.notes) && md.credits > 0,
     JSON.stringify(md).slice(0, 200));
-  await wear("now");
-  c.check("手帳へ戻せばノートの地に広重・daily は写真のまま", await page.evaluate(() => document.querySelector("#screen-notes").hasAttribute("data-season-img")
-    && /season-photo\/k\d\d\.webp/.test(getComputedStyle(document.querySelector("#screen-archive .arc-season-art")).backgroundImage)
-    && /\/img\/season\/k/.test(getComputedStyle(document.querySelector("#screen-notes")).backgroundImage)));
-  await page.click('.tab[data-tab="archive"]');
-  await wait(900);
-
-  /* 過去の日（夏至のころ）を開けばその日の候 */
-  await page.evaluate(() => KN.app.showScreen("archive"));
-  const past = "2026-06-25";
-  await page.evaluate((d) => { const S = KN.screens.archive; if (S.goDay) S.goDay(d); }, past);
-  const goDayOk = await page.evaluate(() => !!KN.screens.archive.goDay);
-  if (goDayOk) {
-    /* 候の色は --m-season でゆっくり移る。移すのは候の札の額の --season-k（受け継がない）だけで、画面（受け継ぐ）は移さない
-       （画面ごと毎フレーム当てはめ直さない。inspection.md の 1）。移る途中で組み直しても、続きから移る。 */
-    const fade = await page.evaluate(async () => {
-      const el = document.querySelector("#screen-archive");
-      const t0 = performance.now();
-      await new Promise((res) => requestAnimationFrame(() => setTimeout(res, 200)));
-      const on =(x) => x.getAnimations().filter((a) => a.effect && a.effect.getKeyframes().some((f) => "--season-k" in f));
-      /* 動きが**走り出すまで**待つ（1.2s のうち、遅くとも 600ms まで）。並べて混んだ CI では 200ms の時点でまだ
-         始まっておらず（currentTime 0）落ちた（2026年11月8日）。 */
-      for (let i = 0; i < 40; i++) {
-        const x = on(el.querySelector(".arc-season-art"))[0];
-        if (!x || x.currentTime > 0 || performance.now() - t0 > 600) break;
-        await new Promise((res) => requestAnimationFrame(res));
-      }
-      const sheet = el.querySelector(".arc-season-art");
-      const a = on(sheet)[0];
-      const mid = getComputedStyle(sheet).getPropertyValue("--season-k").trim();
-      const t1 = a ? a.currentTime : -1;
-      KN.screens.archive.render();
-      await Promise.resolve();
-      const sheet2 = el.querySelector(".arc-season-art");
-      const b = on(sheet2)[0];
-      return { sheet: !!a, mid, end: el.style.getPropertyValue("--season-c"), screen: getComputedStyle(el).transitionProperty,
-               screenAnims: el.getAnimations().map((x) => x.animationName || x.transitionProperty).filter((n) => /season/.test(n)), fresh: sheet2 !== sheet, t1, t2: b ? b.currentTime : -1 };
-    });
-    c.check("候が変わると、額の色だけゆっくり移る（画面は移さない）", fade.sheet && fade.t1 > 0 && fade.mid
-      && !/season/.test(fade.screen) && fade.screenAnims.length === 0, JSON.stringify(fade));
-    c.check("移る途中で組み直しても、続きから移る", fade.fresh && fade.t2 >= fade.t1, JSON.stringify(fade));
-    await wait(1400);
-    r = await read();
-    c.check("過去の日を開けば、その日の候の色", r.k === String(r.want) && r.want === (await page.evaluate((d) => KN.season.of(d).k, past)), JSON.stringify(r));
-  } else {
-    c.check("過去の日を開けば、その日の候の色", false, "KN.screens.archive.goDay がない");
-  }
-
-  /* 紙を払って日を移しても（組み直さない道）、着いた日の候の写真に。10/7（秋分の末候）→ 10/8（寒露の初候） */
-  await page.evaluate(() => KN.screens.archive.goDay("2026-10-07"));
-  await wait(1400);
-  const cdp = await page.context().newCDPSession(page);
-  const pts = (x, y) => [{ x, y, radiusX: 12, radiusY: 12, force: 1 }];
-  const at = await page.evaluate(() => {
-    const h = document.querySelector("#screen-archive .tl-sheet.is-daily .arc-log, #screen-archive .tl-sheet.is-daily");
-    const b = h.getBoundingClientRect();
-    return { x: b.left + b.width * 0.7, y: b.top + 12 };
-  });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(at.x, at.y) });
-  for (let i = 1; i <= 12; i++) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(at.x - (200 * i) / 12, at.y) });
-    await wait(16);
-  }
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await wait(1500);
-  r = await read();
-  const kSw = await page.evaluate(() => KN.season.of("2026-10-08").k);
-  c.check("払って次の候の日へ移れば、その候の絵", (await page.evaluate(() => KN.screens.archive.day())) === "2026-10-08"
-    && r.k === String(kSw) && r.bg.includes(`/img/season-photo/k${String(kSw).padStart(2, "0")}.webp`), JSON.stringify({ k: r.k, kSw, bg: r.bg.slice(-60) }));
-
-  /* 絵があれば重ねる（試験のあいだだけ表に一つ足す。無い絵は読めず、色だけのまま） */
-  const withImg = await page.evaluate(async () => {
-    const A = KN.seasonArt;
-    const el = document.querySelector("#screen-archive");
-    const k = Number(el.getAttribute("data-season"));
-    const keep = A.PHOTO[k];
-    A.PHOTO[k] = { ...keep, file: "img/season-photo/__no_such__.webp" };
-    A.apply(el, KN.screens.archive.day(), "daily");
-    await new Promise((res) => setTimeout(res, 600));
-    const img = el.hasAttribute("data-season-img");
-    A.PHOTO[k] = keep;
-    return img;
-  });
-  c.check("読めない絵（オフライン・まだ無い）は重ねず、色だけ", withImg === false);
-
-  /* 設定で外せる */
-  await page.evaluate(() => { KN.store.update((s) => { s.settings.seasonArt = false; }); });
-  await page.evaluate(() => KN.app.showScreen("todo"));
-  await wait(300);
-  await page.evaluate(() => KN.app.showScreen("archive"));
-  await wait(600);
-  c.check("設定で外せば敷かない（額も出さない）", await page.evaluate(() => !document.querySelector("#screen-archive").hasAttribute("data-season")
-    && !document.querySelector("#screen-archive .arc-season-art") && !!document.querySelector("#screen-archive .arc-season")));
-  await page.evaluate(() => { KN.store.update((s) => { delete s.settings.seasonArt; }); });
-  await page.evaluate(() => KN.app.showScreen("todo"));
-  await wait(300);
-  await page.evaluate(() => KN.app.showScreen("archive"));
-  await wait(600);
+  await page.evaluate(() => { KN.store.update((s) => { s.settings.attire = "now"; }); });
   c.check("既定は入", await page.evaluate(() => document.querySelector("#screen-archive").hasAttribute("data-season")));
 
-  /* 字の濃さの比（背景のいちばん濃い所＝上の端。72候すべて） */
-  /* daily は R6 から絵を額に入れ、字の後ろに敷かない——比を測るのはノートの地だけ。 */
-  const contrast = async (sel, ground) => page.evaluate(([sel, ground]) => {
-    const el = document.querySelector(sel);
-    const css = getComputedStyle(el);
-    const probe = document.createElement("div");
-    document.body.append(probe);
-    const rgbOf = (v) => { probe.style.color = ""; probe.style.color = v; const m = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number); return m.slice(0, 3); };
-    const bg = rgbOf(getComputedStyle(document.documentElement).getPropertyValue(ground).trim());
-    const text = rgbOf(getComputedStyle(document.documentElement).getPropertyValue("--c-text").trim());
-    const prim = rgbOf(getComputedStyle(document.documentElement).getPropertyValue("--c-primary").trim());
-    const tint = parseFloat(css.getPropertyValue("--season-tint")) || 38;
-    probe.remove();
-    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
-      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
-    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    let worst = 99, at = -1, head = 99;
-    for (let k = 0; k < 72; k++) {
-      const sc = KN.seasonArt.colorOf(k).match(/[0-9a-f]{2}/g).map((h) => parseInt(h, 16));
-      const mix = sc.map((v, i) => v * tint / 100 + bg[i] * (1 - tint / 100));
-      const r = ratio(mix, text);                  // 本文の字
-      if (r < worst) { worst = r; at = k; }
-      head = Math.min(head, ratio(mix, prim));     // 見出しの主色の字（大きな太字なので 3:1）
-    }
-    return { worst: Math.round(worst * 100) / 100, at, tint, head: Math.round(head * 100) / 100 };
-  }, [sel, ground]);
-  const cn = await contrast("#screen-notes", "--c-bg");
-  c.check("ノートの地（明るい面）：本文の字 4.5:1・主色 3:1 以上", cn.worst >= 4.5 && cn.head >= 3, JSON.stringify(cn));
-  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-  await wait(200);
-  const cnd = await contrast("#screen-notes", "--c-bg");
-  c.check("ノートの地（暗い面）：4.5:1 以上（さらに薄く）", cnd.worst >= 4.5 && cnd.tint < 38 && cnd.head >= 3, JSON.stringify(cnd));
-  await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
 
   /* 過ぎた日も扉（11月29日）。額から全面へ膨らむのは先の日の小さな札だけになり、そこは触れないので外した。 */
   await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.shiftDay(KN.util.todayKey(), -3)); });

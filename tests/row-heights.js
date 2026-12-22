@@ -1,4 +1,4 @@
-/* 行の背丈は三つの見張り（roadmap-unify の U12、docs/look.md の「行の背丈は三つ」）。
+/* 行の背丈の見張り（roadmap-unify の U12、docs/look.md の「行の背丈」）。
 
    一、base.css の :root に --row-h-compact 44・--row-h 56・--row-h-two 64・--row-h-card 60 がある。
    二、当て表の行は、どれも決めた段の札で min-height を持つ（数の直書きでなく）。
@@ -29,12 +29,11 @@ const minh = (r) => (r.body.match(/(?:^|[;\s])min-height\s*:\s*([^;]+)/) || [])[
 
 /* 当て表（docs/look.md と同じ順）。選択子は、その行の背丈を決めている規則そのもの。 */
 const TABLE = [
-  ["二行", "--row-h-two", [".arc-log-row", ".price-row"]],
-  /* カードの行（R5・2026年11月11日）：絵の台 46px の 買うもの・価格 の行。前は二行の段 64。 */
-  /* 飲みたくなったの一件（RS 2回目）も今日の食事と同じカードの行。前は詰めた段。 */
-  ["カード", "--row-h-card", ["#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product", ".urge-row"]],
+  ["二行", "--row-h-two", [".arc-log-row", ".price-row", "#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product", ".set-row.is-entry.is-nav", ".note-row.is-card"]],
+  /* 名前と添え書きの行（左の列に絵か時刻）：やること・今日の食事・探した結果・飲みたくなったの一件。 */
+  ["添え書きつき", "--row-h-card", [".item-wrap.todo-wrap .item.todo", ".diet-slot-view", ".sa-row", ".urge-row"]],
   ["ふつう", "--row-h", [".row", ".set-row", "#screen-settings .row", "#screen-settings .manage-row", ".manage-row",
-    ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row", ".sa-row"]],
+    ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row"]],
   ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row", ".up-row"]],
 ];
 for (const [name, tok, sels] of TABLE) {
@@ -44,7 +43,7 @@ for (const [name, tok, sels] of TABLE) {
     t.check(`${s} は${name}の段（${tok}）`, v === `var(${tok})`, v || "min-height が無い");
   }
 }
-t.check("当て表は十八", TABLE.reduce((n, x) => n + x[2].length, 0) === 18);
+t.check("当て表は二十二", TABLE.reduce((n, x) => n + x[2].length, 0) === 22);
 
 /* 設定のスイッチ行だけ 56 だった——段の外の背丈を、別の名前で戻さない。 */
 t.check(".set-row.is-sw に背丈を持たせない", !rules.some((r) => /\.set-row\.is-sw$/.test(r.sel) && minh(r)));

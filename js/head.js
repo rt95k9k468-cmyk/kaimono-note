@@ -250,7 +250,7 @@
     const ro = new ResizeObserver(() => { ro.disconnect(); fn(); });
     ro.observe(el);
   }
-  function moveCal(slide) {
+  function moveCal(slide, was) {
     const m = calMove;
     calMove = null;
     const from = fromH;
@@ -263,7 +263,7 @@
        一コマ行き先に跳んで見えた（tests/cal-press-glide.js）。知らせは同じコマの描く前に来る。 */
     laidOut(els.tray, () => {
       /* 動く丈は盆の背まるごと（暦の無い席では、下の画面が盆の丈ぶん上がって盆に重なる。is-bare）。 */
-      const h = els.tray.offsetHeight;
+      const h = els.tray.offsetHeight || was || 0;   // was：暦をよそへ移したあとに呼ぶ側（月の面）が、移す前の背を渡す
       if (!(h > 0)) { if (m === "out") els.cal.replaceChildren(); return; }
       els.cal.classList.add(m === "out" ? "is-cal-out" : "is-cal-in");
       slidePanes(m === "out" ? h : -h, els.cal);

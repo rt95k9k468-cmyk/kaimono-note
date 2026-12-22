@@ -121,16 +121,16 @@ const { open, checker } = require("./lib");
   await page.waitForFunction(() => document.querySelector("#screen-notes .nt-bks"));
   const shelf = await page.$$eval("#screen-notes .nt-bks .nt-bk", (bs) => bs.map((b) => b.dataset.nb));
   t.check("本棚は6つの棚が先・この順", shelf.slice(0, 6).join() === "thinking,reading,teaching,learning,living,archive", shelf.join());
-  const cv_ok = (l) => l.spine;
   const look = await page.evaluate(() => {
     const cv = document.querySelector('#screen-notes .nt-bk[data-nb="thinking"]');
     const body = document.querySelector("#screen-notes .js-body");
     const gates = document.querySelector("#screen-notes .notes-books.nt-gates");
-    return { spine: cv.classList.contains("arc-spine"), bg: getComputedStyle(cv).backgroundColor, label: cv.innerText.trim(),
+    const other = document.querySelector('#screen-notes .nt-bk[data-nb="reading"]'), mark = (e) => getComputedStyle(e, "::before").backgroundColor;
+    return { dot: mark(cv), dot2: mark(other), label: cv.innerText.trim(),
       newBook: !!document.querySelector("#screen-notes .js-new-book"), heading: /ノートブック/.test(body.innerText),
       gates: gates ? gates.innerText.replace(/\s+/g, " ").trim() : "", tree: !!document.querySelector("#screen-notes [role=tree]") };
   });
-  t.check("背表紙は棚の色・字は名前だけ（意4b）", cv_ok(look) && look.bg !== "rgba(0, 0, 0, 0)" && look.label === "thinking", JSON.stringify(look));
+  t.check("棚の行は棚の色の四角と名前だけ（意4b）", look.dot !== "rgba(0, 0, 0, 0)" && look.dot !== look.dot2 && look.label === "thinking", JSON.stringify(look));
   t.check("見出し「ノートブック」とその＋は無い・ホームに木は無い", !look.newBook && !look.heading && !look.tree, JSON.stringify(look));
   t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて ★の付いたノート 問い 先哲", look.gates);
   await page.click('#screen-notes .nt-bk[data-nb="thinking"]');
@@ -141,7 +141,7 @@ const { open, checker } = require("./lib");
     return { bg: getComputedStyle(g).backgroundColor, ink: getComputedStyle(head).color, twist: !!head.querySelector(".nt-twist"),
       add: !!head.querySelector(".nt-add"), rows: g.querySelectorAll(".nt-row").length - 1 };
   });
-  t.check("一冊の面は棚の色のカード・冊の行は濃い字・閉じない・＋でその冊に書く", face.bg !== "rgba(0, 0, 0, 0)" && face.ink !== face.bg
+  t.check("一冊の面は地なし・冊の行は墨・閉じない・＋でその冊に書く", face.bg === "rgba(0, 0, 0, 0)" && face.ink === "rgb(21, 23, 26)"
     && !face.twist && face.add && face.rows > 0, JSON.stringify(face));
   await page.click("#head .js-notes-home");
 

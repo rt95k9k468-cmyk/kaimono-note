@@ -58,8 +58,8 @@ const { open, checker, pen, toShop } = require("./lib");
     && ico.r <= lab.l && Math.abs((ico.t + ico.b) / 2 - (lab.t + lab.b) / 2) <= 3, JSON.stringify({ bar, d1, d2, ico, lab }));
   const app = await box("#app"), scr = await box("#screens");
   t.check("中身は帯の右から窓の右端まで", app.w === 1440 && scr.l === 256 && scr.r === 1440, JSON.stringify({ app, scr }));
-  const glass = await page.evaluate(() => getComputedStyle(document.getElementById("tabbar"), "::before").display);
-  t.check("左の列はガラスのカプセルを持たない（平らな地）", glass === "none", glass);
+  const rail = await page.evaluate(() => { const e = document.getElementById("tabbar"), cs = getComputedStyle(e); return { pic: getComputedStyle(e, "::before").content, bg: cs.backgroundColor, sh: cs.boxShadow, r: cs.borderRadius }; });
+  t.check("左の列は平らな地（重ねた面・影・角なし）", rail.pic === "none" && /^rgb\(/.test(rail.bg) && rail.sh === "none" && rail.r === "0px", JSON.stringify(rail));
 
   const lensAt = async (id) => {
     await page.click(`.tab-${id}`);

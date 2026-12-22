@@ -934,7 +934,7 @@
   function recMorph(hero) {
     const to = hero.querySelector(".hero-node");
     const b = pressed && Date.now() - pressed.t < 800 && !pressed.fab ? pressed.el : null;
-    const from = b && b.isConnected && !b.closest(".sheet") && phone() ? b.querySelector(".ui-ico") : null;
+    const from = b && b.isConnected && !b.closest(".sheet") && phone() ? [...b.querySelectorAll(".ui-ico")].find(shownEl) : null;
     if (from && to) return { from, to };
     hero.classList.add("is-pop");
     return null;

@@ -1,16 +1,16 @@
-/* からだの形（R4・2026年11月11日。docs/redesign.md 6節）。
+/* からだの形（docs/redesign.md 6節・docs/health.md）：一日の計測表。
 
-   - 区画の帯（.seg）は無い。上から 四つの札 → 体重と食事（横に二つ）→ 今日の食事 → 体重の推移
-   - どれもカード（角が丸く、地が紙と違う）。輪は無い
-   - 四つの札：歩数・総消費・睡眠・飲酒。名前は四つの別の色、値は太い丸い字で札からはみ出さない、下に7日ぶんの棒
-     （その日だけ濃く、前の六日は薄い）
-   - 体重は 36px の数と「7日平均・傾き」、食事は合計と入れた枠の色の帯。押すとそれぞれの紙
-   - 今日の食事の行は 60px（--row-h-card）で、左に 46px の枠の色の台。AI推計のひと言と二つのボタンはカードの底
-   - 「飲みたくなった」・週の一行は画面に無い（お酒の紙の中）。目標は藍の点線
-   - 「お酒を足すと」・F と C の数・熱量比は出さない。食事のカードの底はたんぱく質（g と目安の%の棒）。帯の色は互いに違い、
-     真下の色の点（凡例）と同じ（朝とお酒が同じ山吹だった）。絵文字なし
-   - iPad 縦（820px）は二段：左に体重・食事と今日の食事、右に推移。体重の下は詰まる（隣の推移に引っぱられない）
-   - 広い幅（1440px＝中身 1184px）は札の下に三段：体重・食事｜今日の食事｜推移
+   - 上から 体重（特大の数と、右の端まで抜ける線）→ 四つの数 → 食事（計と枠の帯、四つの行）→ 推移。区画の帯・輪・カード（角・地の色・影）は無い
+   - 表の頭（四つの数・食事の行）は墨の罫 1px、左の端は体重の数とそろう
+   - 四つの数：歩数・総消費・睡眠・飲酒。名前はどれも同じ灰の墨（色で種類を言わない）、値は太く、段からはみ出さない、
+     下に7日ぶんの棒（その日だけ塗り、前の六日は薄い）
+   - 体重は画面でいちばん大きな数と「7日平均・傾き」、食事は合計と入れた枠の濃さの帯。押すとそれぞれの紙
+   - 食事の行は 60px（--row-h-card）で、絵は左の列（52px）。AI推計のひと言と二つのボタンは行の底
+   - 「飲みたくなった」・週の一行は画面に無い（お酒の紙の中）。目標の点線と下の札は同じ刷り色
+   - 「お酒を足すと」・F と C の数・熱量比は出さない。食事の底はたんぱく質（g と目安の%の棒）。帯の濃さは互いに違い、
+     真下の点（凡例）と同じ。絵文字なし
+   - iPad 縦（820px）は二段：左に体重と食事、右に四つの数と推移。体重の下は詰まる（隣の推移に引っぱられない）
+   - 広い幅（1440px＝中身 1184px）は三段：体重と四つの数｜食事｜推移
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diet-panes.js */
 const { open, checker } = require("./lib");
@@ -57,6 +57,7 @@ const { open, checker } = require("./lib");
     };
     const q = (s) => day.querySelector(s);
     const memo = q(".diet-memo");
+    const col = (n) => { const e = document.createElement("i"); e.style.color = `var(${n})`; day.append(e); const c = getComputedStyle(e).color; e.remove(); return c; };
     return {
       seg: !!document.querySelector("#screen-diet .diet-panes, #screen-diet .js-pane"),
       ring: !!document.querySelector("#screen-diet .diet-ring"),
@@ -65,10 +66,10 @@ const { open, checker } = require("./lib");
       sheetBg: getComputedStyle(day.closest(".tl-sheet")).backgroundColor,
       mets: [...day.querySelectorAll(".hl-met")].map((m) => {
         const v = m.querySelector(".hl-met-v"), bars = [...m.querySelectorAll(".hl-bars i")];
-        return { type: m.dataset.type, card: m.classList.contains("card"), ink: getComputedStyle(m.querySelector(".hl-met-h")).color,
+        return { type: m.dataset.type, ink: getComputedStyle(m.querySelector(".hl-met-h")).color,
                  fs: parseFloat(getComputedStyle(v).fontSize), fw: getComputedStyle(v).fontWeight, over: v.scrollWidth - v.clientWidth,
-                 bars: bars.length, now: bars.length ? Number(getComputedStyle(bars[6]).opacity) : 0,
-                 past: bars.slice(0, 6).filter((b) => !b.classList.contains("is-none")).map((b) => Number(getComputedStyle(b).opacity)) };
+                 bars: bars.length, now: bars.length ? getComputedStyle(bars[6]).backgroundColor : "",
+                 past: [...new Set(bars.slice(0, 6).filter((b) => !b.classList.contains("is-none")).map((b) => getComputedStyle(b).backgroundColor))] };
       }),
       kgFs: parseFloat(getComputedStyle(q(".hl-hero.is-kg .hl-hero-v")).fontSize),
       kgText: q(".hl-hero.is-kg").textContent.replace(/\s+/g, " "),
@@ -81,42 +82,45 @@ const { open, checker } = require("./lib");
         tile: Math.round(r.querySelector(".diet-slot-ico").getBoundingClientRect().width) })),
       urgeBg: q(".js-urge") ? rgb(getComputedStyle(q(".js-urge")).backgroundColor) : null,
       goalDash: q(".diet-goal-line") ? getComputedStyle(q(".diet-goal-line")).strokeDasharray : "",
+      ink: col("--c-ink"), fill: col("--c-primary-fill"), soft: col("--c-ink-3"), text: col("--c-text"),
+      ruled: [q(".hl-mets"), q(".hl-list")].map((e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(); return [cs.borderTopWidth, cs.borderTopColor, Math.round(r.left)]; }),
+      numL: Math.round(q(".hl-hero.is-kg .hl-hero-v").getBoundingClientRect().left),
       goalInk: q(".hl-goal") ? getComputedStyle(q(".hl-goal")).color : "",
       aiInk: q(".diet-goal-line") ? getComputedStyle(q(".diet-goal-line")).stroke : "",
       chartW: (q(".diet-chart") || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width,
       chartInner: q(".hl-chart").clientWidth,
       noteIn: !!(memo && memo.querySelector(".js-ai-paste") && memo.closest(".hl-list")),
       aiOpen: !q(".hl-meals .hl-list .js-ai-open"),
-      text: day.textContent,
+      words: day.textContent,
     };
   });
 
   /* ---- 電話（390px） ---- */
   const r = await read();
   t.check("区画の帯も輪も無い", !r.seg && !r.ring);
-  t.check("上から 札 → 体重と食事 → 今日の食事 → 飲みたくなった → 推移",
-    r.body.b <= r.kg.t && r.kg.t === r.kcal.t && r.kg.r < r.kcal.l && r.kg.b <= r.meals.t && r.meals.b <= r.chart.t,
-    JSON.stringify([r.body, r.kg, r.kcal, r.meals, r.chart].map((x) => x && [x.l, x.t, x.r, x.b])));
-  t.check("どれも丸角のカードで、地は紙と違う", [r.kg, r.kcal, r.list, r.chart].every((x) => x.radius >= 12 && x.bg !== r.sheetBg),
-    r.sheetBg + " " + JSON.stringify([r.kg, r.list, r.chart].map((x) => [x.radius, x.bg])));
-  t.check("四つの札：歩数・総消費・睡眠・飲酒、名前は四つの別の色", r.mets.map((m) => m.type).join() === "steps,burned,sleep,drink"
-    && r.mets.every((m) => m.card) && new Set(r.mets.map((m) => m.ink)).size === 4, JSON.stringify(r.mets.map((m) => [m.type, m.ink])));
-  t.check("値は太い字（17px 以上）で札からはみ出さない（五桁の歩数も）",
+  t.check("上から 体重 → 四つの数 → 食事の計 → 食事の行 → 推移",
+    r.kg.b <= r.body.t + 1 && r.body.b <= r.kcal.t + 1 && r.kcal.b <= r.meals.t + 1 && r.meals.b <= r.chart.t + 1,
+    JSON.stringify([r.kg, r.body, r.kcal, r.meals, r.chart].map((x) => x && [x.l, x.t, x.r, x.b])));
+  t.check("カードにしない（角・地の色なし）。表の頭は墨の罫で、左は体重の数とそろう", [r.kg, r.kcal, r.list, r.chart].every((x) => x.radius === 0 && x.bg === "rgba(0, 0, 0, 0)")
+    && r.ruled.every((x) => x[0] === "1px" && x[1] === r.text && x[2] === r.numL), JSON.stringify([[r.kg, r.kcal, r.list, r.chart].map((x) => [x.radius, x.bg]), r.ruled, r.numL]));
+  t.check("四つの数：歩数・総消費・睡眠・飲酒、名前はどれも同じ灰の墨", r.mets.map((m) => m.type).join() === "steps,burned,sleep,drink"
+    && new Set(r.mets.map((m) => m.ink)).size === 1, JSON.stringify(r.mets.map((m) => [m.type, m.ink])));
+  t.check("値は太い字（17px 以上）で段からはみ出さない（五桁の歩数も）",
     r.mets.every((m) => m.fs >= 17 && Number(m.fw) >= 700 && m.over <= 1), JSON.stringify(r.mets.map((m) => [m.fs, m.fw, m.over])));
-  t.check("7日ぶんの棒：その日だけ濃く、前の日は薄い",
-    r.mets.every((m) => m.bars === 7 && m.now === 1 && m.past.every((o) => o < 0.5)), JSON.stringify(r.mets.map((m) => [m.bars, m.now, m.past])));
-  t.check("体重は 36px の数と「7日平均・傾き」", r.kgFs >= 35 && /7日平均 \d+\.\d・[+−-]?\d+\.\d \/週/.test(r.kgText), `${r.kgFs} ${r.kgText}`);
-  t.check("食事のカードに入れた枠の色の帯", r.stack.length >= 1 && r.stack.every((c) => /is-(breakfast|lunch|dinner|snack|other|drink)/.test(c)), JSON.stringify(r.stack));
-  t.check("帯の色は互いに違い、真下の点と同じ色・同じ数", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
+  t.check("7日ぶんの棒：その日だけ塗り、前の日は薄い",
+    r.mets.every((m) => m.bars === 7 && m.now === r.fill && m.past.every((o) => o === r.soft)), JSON.stringify(r.mets.map((m) => [m.bars, m.now, m.past])));
+  t.check("体重は画面でいちばん大きな数（60px 以上）と「7日平均・傾き」", r.kgFs >= 60 && r.mets.every((m) => m.fs < r.kgFs / 2) && /7日平均 \d+\.\d・[+−-]?\d+\.\d \/週/.test(r.kgText), `${r.kgFs} ${r.kgText}`);
+  t.check("食事の計の下に、入れた枠の濃さの帯", r.stack.length >= 1 && r.stack.every((c) => /is-(breakfast|lunch|dinner|snack|other|drink)/.test(c)), JSON.stringify(r.stack));
+  t.check("帯の濃さは互いに違い、真下の点と同じ色・同じ数", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
     && JSON.stringify(r.keyInk) === JSON.stringify(r.stackInk), JSON.stringify([r.stackInk, r.keyInk]));
   t.check("底にたんぱく質の量と目安の割合（棒つき）", /^たんぱく質\d+g\d+%$/.test(r.prot) && r.protW > 0, `${r.prot} ${r.protW}`);
-  t.check("今日の食事の行は 60px・左に 46px の台", r.rows.length === 4 && r.rows.every((x) => x.h >= 60 && x.tile === 46), JSON.stringify(r.rows));
+  t.check("食事の行は 60px・絵は左の列（52px）", r.rows.length === 4 && r.rows.every((x) => x.h >= 60 && x.h <= 64 && x.tile === 52), JSON.stringify(r.rows));
   t.check("画面に「飲みたくなった」・週の一行は無い（お酒の紙の中）", r.urgeBg === null && !r.urge && !r.wk, JSON.stringify([r.urge, r.wk]));
-  t.check("目標は藍の点線（下の札も藍）", r.goalDash && r.goalDash !== "none" && r.goalInk === r.aiInk, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
-  t.check("グラフはカードの幅いっぱい", r.chartW > r.chartInner - 40, `${r.chartW} / ${r.chartInner}`);
-  t.check("AI推計のひと言と二つのボタンはカードの底、「AI推計」の札は無い", r.noteIn && r.aiOpen);
-  t.check("お酒を足した合計・PFC・熱量比は出さない", !/お酒を足すと|熱量比|繊維/.test(r.text) && !r.text.includes("diet-pfc"));
-  t.check("評価の言葉・絵文字なし", !/\p{Extended_Pictographic}/u.test(r.text));
+  t.check("目標の点線と下の札は同じ刷り色", r.goalDash && r.goalDash !== "none" && r.aiInk === r.ink && r.goalInk === r.ink, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
+  t.check("グラフは段の幅いっぱい（左右の余白 20px だけ）", r.chartW >= r.chartInner - 41, `${r.chartW} / ${r.chartInner}`);
+  t.check("AI推計のひと言と二つのボタンは食事の行の底、「AI推計」の札は無い", r.noteIn && r.aiOpen);
+  t.check("お酒を足した合計・PFC・熱量比は出さない", !/お酒を足すと|熱量比|繊維/.test(r.words) && !r.words.includes("diet-pfc"));
+  t.check("評価の言葉・絵文字なし", !/\p{Extended_Pictographic}/u.test(r.words));
   /* 点検19：食事の欄の名は画面と「食事を書く」の紙で同じ（前は 朝食／朝）。 */
   const names = await page.evaluate(async () => {
     const on = [...document.querySelectorAll("#screen-diet .diet-slot-view .diet-slot-name")].map((e) => e.textContent.trim());
@@ -194,19 +198,19 @@ const { open, checker } = require("./lib");
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForTimeout(500);
   const m = await read();
-  t.check("iPad 縦：左に体重・食事と今日の食事、右に推移", m.kg.r < m.kcal.l && m.kcal.r < m.chart.l && Math.abs(m.chart.t - m.kg.t) <= 2
-    && m.meals.l === m.kg.l && m.meals.r === m.kcal.r && m.meals.r < m.chart.l, JSON.stringify([m.kg, m.kcal, m.meals, m.chart].map((x) => [x.l, x.t, x.r, x.b])));
-  t.check("iPad 縦：体重の下はすぐ今日の食事（推移の背に引っぱられない）", m.meals.t - m.kg.b <= 24 && m.chart.b > m.kg.b + 30,
-    `${m.kg.b} → ${m.meals.t}（推移 ${m.chart.b}）`);
-  t.check("iPad 縦：札は一段（四つ横に）", new Set(m.mets.map((x) => x.type)).size === 4 && m.mets.every((x) => x.over <= 1));
+  t.check("iPad 縦：左に体重と食事、右に四つの数と推移", m.kg.r <= m.body.l + 1 && Math.abs(m.body.t - m.kg.t) <= 2 && m.chart.t >= m.body.b - 1 && m.chart.l === m.body.l
+    && m.kcal.l === m.kg.l && m.meals.l === m.kg.l && m.meals.t >= m.kcal.b - 1 && m.meals.r <= m.chart.l + 1, JSON.stringify([m.kg, m.body, m.kcal, m.meals, m.chart].map((x) => [x.l, x.t, x.r, x.b])));
+  t.check("iPad 縦：体重の下はすぐ食事（推移の背に引っぱられない）", m.kcal.t - Math.max(m.kg.b, m.body.b) <= 24 && m.meals.t - m.kcal.b <= 2,
+    `${m.kg.b} → ${m.kcal.t}（推移 ${m.chart.b}）`);
+  t.check("iPad 縦：四つの数は一段（横に）", new Set(m.mets.map((x) => x.type)).size === 4 && m.mets.every((x) => x.over <= 1));
 
-  /* ---- 広い幅（1440px）：札の下に三段 ---- */
+  /* ---- 広い幅（1440px）：三段 ---- */
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(500);
   const w = await read();
-  t.check("広い幅：体重と食事は左に縦、今日の食事は真ん中、推移は右", w.kg.l === w.kcal.l && w.kcal.t > w.kg.b - 1
-    && w.kg.r < w.meals.l && w.meals.r < w.chart.l && Math.abs(w.meals.t - w.kg.t) <= 2 && Math.abs(w.chart.t - w.kg.t) <= 2,
-    JSON.stringify([w.kg, w.kcal, w.meals, w.chart].map((x) => [x.l, x.t, x.r, x.b])));
+  t.check("広い幅：体重と四つの数は左に縦、食事は真ん中、推移は右", w.kg.l === w.body.l && w.body.t >= w.kg.b - 1
+    && w.kg.r <= w.kcal.l + 1 && w.meals.l === w.kcal.l && w.meals.r <= w.chart.l + 1 && Math.abs(w.kcal.t - w.kg.t) <= 2 && Math.abs(w.chart.t - w.kg.t) <= 2,
+    JSON.stringify([w.kg, w.body, w.kcal, w.meals, w.chart].map((x) => [x.l, x.t, x.r, x.b])));
 
   t.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();

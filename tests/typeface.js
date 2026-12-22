@@ -12,9 +12,9 @@ const { open, checker } = require("./lib");
   const { browser, page, errors } = await open();
 
   const attr = () => page.evaluate(() => document.documentElement.getAttribute("data-font"));
-  /* 本文と、打ちこむ欄（font: inherit）の先頭の書体。 */
+  /* 本文と、打ちこむ欄（font: inherit）の先頭の書体。数字だけの書体（KN Digit。どの書体でも先頭に置く）は飛ばして見る。 */
   const heads = () => page.evaluate(() => {
-    const first = (el) => getComputedStyle(el).fontFamily.split(",")[0].trim().replace(/"/g, "");
+    const first = (el) => getComputedStyle(el).fontFamily.split(",").map((x) => x.trim().replace(/"/g, "")).find((x) => x !== "KN Digit");
     const inp = document.createElement("input");
     document.body.append(inp);
     const r = { body: first(document.body), input: first(inp) };
@@ -22,7 +22,7 @@ const { open, checker } = require("./lib");
     return r;
   });
   const btn = (id) => page.locator(`.set-layer:last-child .seg-btn[data-font="${id}"]`);
-  const btnHead = (id) => btn(id).evaluate((el) => getComputedStyle(el).fontFamily.split(",")[0].trim().replace(/"/g, ""));
+  const btnHead = (id) => btn(id).evaluate((el) => getComputedStyle(el).fontFamily.split(",").map((x) => x.trim().replace(/"/g, "")).find((x) => x !== "KN Digit"));
   const reload = async () => {
     await page.waitForTimeout(300);
     await page.reload();

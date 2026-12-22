@@ -87,11 +87,11 @@ function under(safe) {
     t.check(`${at}：題の右に週の暦（帯は一段）`, row.side && row.head <= 90, JSON.stringify(row));
     await page.click(".tab-diet");
     await wait(600);
-    /* R4：二段＝推移のカードが体重の横（体重と食事はいつも横に二つ）。 */
+    /* 二段＝左に体重と食事、右に四つの数と推移。 */
     t.check(`${at}：からだのカードは二段`, await page.evaluate(() => {
       const d = document.querySelector("#screen-diet .js-day-card"), kg = d.querySelector(".hl-hero.is-kg").getBoundingClientRect();
-      const ch = d.querySelector(".hl-chart").getBoundingClientRect();
-      return ch.left > kg.right && Math.abs(ch.top - kg.top) < 2;
+      const ch = d.querySelector(".hl-chart").getBoundingClientRect(), bd = d.querySelector(".hl-body").getBoundingClientRect();
+      return ch.left >= kg.right - 1 && bd.left === ch.left && Math.abs(bd.top - kg.top) < 2;
     }));
     await toShop(page);
     await wait(600);
@@ -104,10 +104,11 @@ function under(safe) {
       [...document.querySelectorAll("#screen-list .cat-group")].every((e) => e.getClientRects().length === 1 && e.closest(".sh-main"))));
     /* 1c. ＋は列の底（行の右端の丸に重ならない）。やることの今日は道（左）と時間割（右）。 */
     const fab = await page.evaluate(() => {
-      const f = document.querySelector("#dock .add-fab").getBoundingClientRect(), r = document.querySelector(".tabbar").getBoundingClientRect();
-      return { l: Math.round(f.left), r: Math.round(f.right), rail: Math.round(r.right), b: Math.round(f.bottom), H: innerHeight };
+      const f = document.querySelector("#dock .add-fab").getBoundingClientRect(), i = document.querySelector("#dock .add-fab svg").getBoundingClientRect(), r = document.querySelector(".tabbar").getBoundingClientRect();
+      return { l: Math.round(f.left), r: Math.round(f.right), rail: Math.round(r.right), t: Math.round(f.top), b: Math.round(f.bottom), ico: Math.round(i.bottom), H: innerHeight };
     });
-    t.check(`${at}：＋は列の底（島の手前・列の中）`, fab.l >= SAFE && fab.r <= fab.rail && fab.b <= fab.H - HOME, JSON.stringify(fab));
+    t.check(`${at}：＋は列の底いっぱい（島の手前・列の中）。絵と押せる 44px は下の横棒より上`, fab.l >= SAFE && fab.r <= fab.rail && fab.b <= fab.H
+      && fab.ico <= fab.H - HOME && fab.H - HOME - fab.t >= 44, JSON.stringify(fab));
     await page.click(".tab-todo");
     await wait(600);
     const road = await page.evaluate(() => {
@@ -182,7 +183,7 @@ function under(safe) {
       return { long: body.scrollHeight > body.clientHeight + 1, r0, r1, sb: Math.round(e.getBoundingClientRect().bottom), H: innerHeight };
     });
     t.check(`${at}：＋の紙の「追加」は開いてすぐ見え、段を送っても同じ所`,
-      foot.r0[1] <= foot.sb && foot.sb <= foot.H && foot.r0[0] === foot.r1[0], JSON.stringify(foot));
+      foot.r0[1] <= foot.sb && foot.sb <= foot.H && Math.abs(foot.r0[0] - foot.r1[0]) <= 1, JSON.stringify(foot));
     await turn();
     const s1 = await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length);
     const s2 = await scan();

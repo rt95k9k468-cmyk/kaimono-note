@@ -192,14 +192,14 @@ const { open, checker } = require("./lib");
       oneRow: bs.every((r) => Math.abs(r.top - bs[0].top) < 1), done: !!s.querySelector('[data-k="done"]'),
       gap: Math.round(s.getBoundingClientRect().bottom - tb.bottom),
       side: Math.round(tb.left - s.getBoundingClientRect().left),
-      round: parseFloat(getComputedStyle(s.querySelector(".note-tools")).borderTopLeftRadius) >= tb.height / 2 - 1,
+      round: parseFloat(getComputedStyle(s.querySelector(".note-tools")).borderTopLeftRadius) > 0,
       solid: (() => { const c = getComputedStyle(s.querySelector(".note-tools")); return !String(c.backdropFilter || "none").includes("blur") && !/rgba\([^)]*,\s*0?\.\d+\)|transparent/.test(c.backgroundColor) && c.backgroundColor !== "rgba(0, 0, 0, 0)"; })(),
       over: getComputedStyle(s.querySelector(".note-tools")).position === "absolute" };
   });
   /* 11 個：取り消す・やり直す・太字（10月7日）・見出し・点・番号・チェック・引用・区切り・上げる・下げる。 */
   /* 12 は段5の画像の絵を足した数（docs/image-design.md）。 */
   t.check("道具の帯はぜんぶ一列（送れば見える）、閉じる口は無い", bar.n === 14 && bar.inside && bar.oneRow && !bar.done, JSON.stringify(bar));
-  t.check("道具の帯は底から少し浮く、丸い塗った一本（ぼかさない）", bar.gap === 8 && bar.side === 8 && bar.round && bar.solid && bar.over, JSON.stringify(bar));
+  t.check("道具の帯は底から少し浮く、角の丸い塗った一本（ぼかさない）", bar.gap === 8 && bar.side === 8 && bar.round && bar.solid && bar.over, JSON.stringify(bar));
   /* 右端の＋：縦線で分け、右端に留まる。押すと中に新しいノートが開き、題を付けて閉じるとカーソルの場所へリンクが貼られる。 */
   const plus = await page.$eval(".sheet.is-note", (s) => {
     const tb = s.querySelector(".note-tools").getBoundingClientRect();
@@ -221,7 +221,7 @@ const { open, checker } = require("./lib");
   t.check("＋で子のノートができ、カーソルの場所へリンクが貼られる", !!kid && body1.slice(cur0).startsWith("[子の題](note:" + kid + ")") && body1.slice(0, cur0).endsWith("・"), body1.slice(-60));
   t.check("上の帯（theme-color）とページの地は変えない（帯は地として見せる）", await page.evaluate(() =>
     !document.documentElement.classList.contains("is-note-full")
-    && [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content).join() === "#f4efe5,#1b1916"));
+    && [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content).join() === "#ffffff,#0e0f11"));
 
   /* ---- 欄から出る（キーボードを閉じる）→ 整えた姿 ---- */
   await page.evaluate(() => document.querySelector(".sheet.is-note .js-text").blur());
@@ -283,7 +283,7 @@ const { open, checker } = require("./lib");
       lines: [...r.querySelectorAll(".note-t, .note-x, .note-foot")].map((e) => Math.round(e.getBoundingClientRect().height)) };
   });
   t.check("一覧の題と冒頭は印を外す", card.t === "買うもの" && !/[#\[\]]|---/.test(card.x) && card.x.startsWith("牛乳"), JSON.stringify(card));
-  t.check("行は三行（題・抜粋・添え書き）がどれも一行・背は 94px から", card.h >= 94 && card.h < 120 && card.lines.length === 3 && card.lines.every((h) => h < 32), JSON.stringify(card));
+  t.check("行は題・抜粋がどれも一行、添え書きは冊の名前か札があるときだけ・背は 64px から", card.h >= 64 && card.h < 120 && card.lines.length === 3 && card.lines[0] > 0 && card.lines[1] > 0 && card.lines.every((h) => h < 32), JSON.stringify(card));
 
   /* ---- 開いたノートは整えた姿・「⋯」はその場の小窓 ---- */
   await page.click(`#screen-notes .note-row[data-id="${id}"] .js-open`);

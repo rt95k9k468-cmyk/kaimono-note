@@ -246,7 +246,7 @@ function waited(bad, where) {
      帯は塗った面なので、オフでもオンでも透けない（2026年11月10日。前はガラスがオンで塞がるのを見ていた）。 */
   const probe = () => {
     const bar = document.querySelector(".tabbar");
-    const glass = getComputedStyle(bar, "::before").backgroundColor;
+    const glass = getComputedStyle(bar).backgroundColor;
     const root = getComputedStyle(document.documentElement);
     return { glass, t2: root.getPropertyValue("--c-text-2").trim(), t3: root.getPropertyValue("--c-text-3").trim(), line: root.getPropertyValue("--c-border").trim() };
   };
@@ -263,8 +263,8 @@ function waited(bad, where) {
     await page.waitForTimeout(1500);
     const on = await page.evaluate(probe);
     const opaque = (s) => !/rgba|\/ ?0?\.\d|transparent/.test(s) || /\/ ?1\)/.test(s);
-    t.check(`${theme}：オフの灰の字は既定（${theme === "dark" ? "#c2b9aa・#a39a8b" : "#5a5146・#6f6558"}）`,
-      off.t2 === (theme === "dark" ? "#c2b9aa" : "#5a5146") && off.t3 === (theme === "dark" ? "#a39a8b" : "#6f6558"), JSON.stringify(off));
+    t.check(`${theme}：オフの灰の字は既定（${theme === "dark" ? "#b8bcc3・#90959d" : "#4c5056・#666a71"}）`,
+      off.t2 === (theme === "dark" ? "#b8bcc3" : "#4c5056") && off.t3 === (theme === "dark" ? "#90959d" : "#666a71"), JSON.stringify(off));
     t.check(`${theme}：帯は塗った面（オフでもオンでも透けない）`, opaque(off.glass) && opaque(on.glass) && off.glass !== "rgba(0, 0, 0, 0)", `${off.glass} / ${on.glass}`);
     t.check(`${theme}：オンで灰の字と線が変わる`, on.t2 !== off.t2 && on.t3 !== off.t3 && on.line !== off.line, JSON.stringify(on));
     for (const id of SCREENS) {

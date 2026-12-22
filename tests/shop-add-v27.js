@@ -67,10 +67,12 @@ const { open, checker } = require("./lib");
   t.check("名前とメモの欄は一語（例：…を書かない。RS）", await page.evaluate(() =>
     [...document.querySelector(".sheet.is-open").querySelectorAll("[placeholder]")].every((e) => !/例|…/.test(e.placeholder))));
   t.check("紙は＋から育つ", await page.evaluate(() => document.querySelector(".sheet.is-open").classList.contains("is-from-origin")));
-  t.check("＋の紙は四隅の丸いカード（U17）", await page.evaluate(() => {
-    const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return el.classList.contains("is-fab-card") && r.left >= 6 && innerHeight - r.bottom >= 6
-      && parseFloat(cs.borderBottomLeftRadius) > 10;
+  t.check("＋の紙は窓の底と左右の端に着く", await page.evaluate(async () => {
+    const el = document.querySelector(".sheet.is-open");
+    await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => {})));   // 育ち終えた箱で見る
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
   }));
   await page.waitForTimeout(600);
   const s0 = await sheet();

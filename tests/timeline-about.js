@@ -1,12 +1,8 @@
-/* 時刻を決めていない用事の札は、紙に沈む（2026年10月29日、利用者「時刻の決まった予定と、いつでもいいタスクが
+/* 時刻を決めていない用事は、時刻の決まった予定より軽く見える（2026年10月29日、利用者「時刻の決まった予定と、いつでもいいタスクが
    同じ大きさ・同じ重さに見える」。docs/todo-timeline.md の「ごろ」）。
-   - 印（is-about）は「ごろ」と同じ一つの判定：時刻を決めていない・まだの用事だけ。種類（予定・やること）とは別の軸で、
-     時刻を決めたやること（夜のルーティン）は白い札のまま。
-   - 白い札・太字・実線の縁は時刻を決めたものだけ。is-about は地が紙（--c-sheet）寄り、題は細字（400）、縁は点線。
-     棒はどちらも実線（8px の棒を刻むと角丸の太い塊に見えた）。
-   - 地は紙と札のあいだ（明るい面でも暗い面でも、紙より濃くならない）。
-   - 開いたまま時計が目安の時刻に追いついても、始めたことにしない（塗り・is-live・is-late なし）。
-   - 畳んだ空きの点線は前のまま（点線は一つの変数 --tl-dash から）。 */
+   - 印（is-about）は「ごろ」と同じ一つの判定：時刻を決めていない・まだの用事だけ。種類（予定・やること）とは別の軸
+   - 太字は時刻を決めたものだけ。is-about は題が細字（400）で「ごろ」がつく。地を持つのは時間を塞ぐ予定だけ（薄い刷り色）、囲む線は無い
+   - 開いたまま時計が目安の時刻に追いついても、始めたことにしない（塗り・is-live・is-late なし）。 */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-10-29";
@@ -51,18 +47,15 @@ const DAY = "2026-10-29";
       about: li.classList.contains("is-about"),
       goro: !!li.querySelector(".tl-about"),
       bg: rgb(getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor),
+      clear: getComputedStyle(li.querySelector(".item.tl-item")).backgroundColor === "rgba(0, 0, 0, 0)",
       weight: getComputedStyle(li.querySelector(".item-name")).fontWeight,
       dash: /repeating-linear-gradient/.test(getComputedStyle(li.querySelector(".tl-node")).maskImage
         || getComputedStyle(li.querySelector(".tl-node")).webkitMaskImage || ""),
       edge: getComputedStyle(li.querySelector(".item.tl-item")).outlineStyle,
     }));
-    const fold = list.querySelector(".tl-fold-rail");
-    return { rows, sheet: probe("--c-sheet"), surface: probe("--c-surface"),
-      foldDash: !!fold && /repeating-linear-gradient/.test(getComputedStyle(fold).maskImage || getComputedStyle(fold).webkitMaskImage || "") };
+    return { rows, soft: probe("--c-primary-soft") };
   });
-  const lum = (x) => (x ? 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2] : NaN);
   const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= 1);
-  const between = (x, a, b) => lum(x) >= Math.min(lum(a), lum(b)) - 0.5 && lum(x) <= Math.max(lum(a), lum(b)) + 0.5;
 
   let r = await read();
   const find = (w) => r.rows.find((x) => x.title.includes(w)) || {};
@@ -73,15 +66,11 @@ const DAY = "2026-10-29";
   c.check("印は時刻を決めていない二件だけ（時刻を決めたやること＝夜のルーティンには付かない）",
     call.about && book.about && !ev.about && !night.about, JSON.stringify(r.rows.map((x) => [x.title, x.about])));
   c.check("印と「ごろ」は同じ判定", r.rows.every((x) => x.about === x.goro), JSON.stringify(r.rows.map((x) => [x.title, x.about, x.goro])));
-  c.check("時刻を決めた札は白（--c-surface）・太字・実線の縁",
-    [ev, night].every((x) => same(x.bg, r.surface) && x.weight === "700" && x.edge === "solid"), JSON.stringify([ev, night, r.surface]));
-  c.check("時刻を決めていない札は細字・点線の縁",
-    [call, book].every((x) => x.weight === "400" && x.edge === "dashed"), JSON.stringify([call, book]));
+  c.check("時刻を決めた行は太字。予定（時間を塞ぐもの）だけ薄い刷り色の地、やることは地なし",
+    [ev, night].every((x) => x.weight === "700") && same(ev.bg, r.soft) && night.clear, JSON.stringify([ev, night, r.soft]));
+  c.check("時刻を決めていない行は細字・地なし・「ごろ」つき（囲む線は無い）",
+    [call, book].every((x) => x.weight === "400" && x.clear && x.goro && x.edge === "none"), JSON.stringify([call, book]));
   c.check("棒はどれも点線にしない（8px を刻むと太い塊に見えた）", r.rows.every((x) => !x.dash), JSON.stringify(r.rows.map((x) => [x.title, x.dash])));
-  c.check("時刻を決めていない札の地は紙と札のあいだで、白ではない（明るい面）",
-    [call, book].every((x) => between(x.bg, r.sheet, r.surface) && lum(x.bg) < lum(r.surface) - 1),
-    JSON.stringify({ call: call.bg, book: book.bg, sheet: r.sheet, surface: r.surface }));
-  c.check("畳んだ空きの棒は点線のまま", r.foldDash, "");
 
   /* 開いたまま時計が進んでも、時刻を決めていない札は始まらない（目安の時刻に追いついただけ。2026年10月29日、利用者）。
      組み直さずに塗りだけ置き直す（axis.__paint）。12:20 は「本を返す」の終わりを過ぎ、「予約の電話」の途中。 */

@@ -26,7 +26,7 @@ const { open, checker } = require("./lib");
   t.check("既定は標準", (await page.evaluate(() => KN.store.get().settings.textSize)) === "std");
   t.check("標準では倍率を書かない", !(await page.evaluate(() => document.documentElement.style.getPropertyValue("--fs-k"))));
   const base = await bodyPx();
-  t.check("標準の本文は 14px", Math.abs(base - 14) < 0.01, String(base));
+  t.check("標準の本文は 15px", Math.abs(base - 15) < 0.01, String(base));
 
   /* 横にはみ出して切れている字の数（見えている画面の中だけ）。 */
   const clipped = () => page.evaluate(() => {
@@ -66,7 +66,7 @@ const { open, checker } = require("./lib");
   });
   await page.waitForTimeout(250);
   t.check("特大で倍率 1.25", (await k()) === "1.25", await k());
-  t.check("特大の本文は 17.5px", Math.abs((await bodyPx()) - 17.5) < 0.01);
+  t.check("特大の本文は 18.75px", Math.abs((await bodyPx()) - 18.75) < 0.01);
   t.check("記録も特大・組み直した棒も右端（読み上げは「特大」）",
     (await page.evaluate(() => KN.store.get().settings.textSize)) === "xl"
       && (await page.locator(".set-layer:last-child .js-size").inputValue()) === "2"
@@ -106,7 +106,7 @@ const { open, checker } = require("./lib");
 
   /* 端末に合わせる：Chromium は -apple-system-body を知らないので 1。 */
   await page.evaluate(() => { KN.store.update((s) => { s.settings.textSize = "auto"; }); KN.app.applyTextSize("auto"); });
-  t.check("端末（この試験のブラウザ）では標準と同じ", (await k()) === "1" && Math.abs((await bodyPx()) - 14) < 0.01, await k());
+  t.check("端末（この試験のブラウザ）では標準と同じ", (await k()) === "1" && Math.abs((await bodyPx()) - 15) < 0.01, await k());
 
   /* 知らない値は標準へ。 */
   await page.evaluate(() => KN.store.update((s) => { s.settings.textSize = "huge"; }));

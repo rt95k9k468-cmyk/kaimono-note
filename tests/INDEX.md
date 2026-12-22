@@ -116,7 +116,7 @@
 | `words.js` | 言葉の札（roadmap-unify の U10、docs/look.md の「言葉の札」）。 |
 | `del-rule.js` | 消すときの決まり（roadmap-unify の U11、docs/look.md の「消すとき」）。 |
 | `sky.js` | 帯の空（2026年10月7日、docs/sky.md）。**門に入れた。 |
-| `row-heights.js` | 行の背丈は三つ（roadmap-unify の U12、docs/look.md の「行の背丈は三つ」）。 |
+| `row-heights.js` | 行の背丈（roadmap-unify の U12、docs/look.md の「行の背丈」）。 |
 | `inline-style.js` | インラインの style= を増やさない（roadmap-unify の U13、docs/look.md の「小見出… |
 | `chip-icon-size.js` | 札の高さは二つ・絵は二段（roadmap-unify の U14、docs/look.md の「札の高さと絵の大きさ」… |
 | `thing-sheets.js` | 物から生まれる紙の残り（roadmap-unify の U15）。 |

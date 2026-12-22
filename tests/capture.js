@@ -254,7 +254,7 @@ const SEP = "\u001E";
   t.check("筆で二択は出ない", !d.menu);
   t.check("筆で書く紙が開く（種類の札・記録の紙は出ない）", d.n === 1 && !d.pick && !d.rec, JSON.stringify(d));
   t.check("書く紙は欄にカーソル", d.focused);
-  t.check("書く紙は塗りきった四隅の丸いカード（底が浮く）", d.card && d.bottomGap > 0, JSON.stringify({ card: d.card, gap: d.bottomGap }));
+  t.check("書く紙は塗りきった一枚（窓の底に着く）", d.card && d.bottomGap === 0, JSON.stringify({ card: d.card, gap: d.bottomGap }));
   t.check("書く欄は紙の半分より高い", d.memoTall);
   await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()));
   await page.waitForTimeout(500);

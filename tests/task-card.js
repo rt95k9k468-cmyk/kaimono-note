@@ -1,6 +1,6 @@
-/* やることの紙は、四隅の丸いカード。既にある用事は、その行から広がって出て、その行へ縮んで戻る
+/* やることの紙は、窓の底と左右の端に着く一枚（上の角だけ丸い）。既にある用事は、その行から広がって出て、その行へ縮んで戻る
    （2026年10月9日・利用者の希望。ui.js の growCard / shrinkCard / cardShift、sheet の card）。
-   - 行から開いても、＋なしで開いても（KN.screens.todo.open）、四隅の丸いカード（is-fab-card）
+   - 行から開いても、＋なしで開いても（KN.screens.todo.open）、同じ形（is-fab-card）
    - 開きはじめの紙の箱は行の箱（寄せて縮めた transform。clip-path は使わない＝docs/redesign.md 7節）、開ききると紙ぜんぶ
    - 行が紙より上にあっても（紙は中身ぶんの高さで下に浮く）、窓は行から出る（紙ごと寄せる）
    - 閉じると窓は行の箱へ縮み、片づく。行の中に隠したもの（行・丸薬）は残らない
@@ -31,9 +31,8 @@ const { open, checker } = require("./lib");
   });
   const isCard = () => page.evaluate(() => {
     const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return el.classList.contains("is-fab-card") && r.left >= 6 && innerWidth - r.right >= 6
-      && innerHeight - r.bottom >= 6 && parseFloat(cs.borderBottomLeftRadius) > 10
-      && parseFloat(cs.borderTopLeftRadius) > 10;
+    return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
   });
   /* 紙の見えている箱（transform のかかったあとの箱）を毎フレーム控える。紙が片づくまで、
      上限 3 秒。コマはページの中に溜めてあとで読む（fab-home と同じ）。clip … 紙を動かす動き（transform）が掛かっているか。 */
@@ -82,7 +81,7 @@ const { open, checker } = require("./lib");
     if (block === "above") await row.locator(".tl-open").evaluate((el) => el.click());
     else await row.locator(".tl-open").click();
     const opened = await stopRec(900);
-    t.check(`${label}：四隅の丸いカード`, await isCard());
+    t.check(`${label}：窓の底と左右の端に着く`, await isCard());
     const rest = await page.evaluate(() => {
       const r = document.querySelector(".sheet.is-open").getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
@@ -143,7 +142,7 @@ const { open, checker } = require("./lib");
     const id = await rowOf("試験の用事").getAttribute("data-todo-id");
     await page.evaluate((i) => KN.screens.todo.open(i), id);
     await page.waitForTimeout(900);
-    t.check("行を押さずに開いてもカード", await isCard());
+    t.check("行を押さずに開いても同じ形", await isCard());
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
   }
@@ -159,7 +158,7 @@ const { open, checker } = require("./lib");
     await row.locator(".tl-open").click();
     const f = await stopRec(500);
     t.check("動きを減らす設定：窓を動かさない", f.every((x) => !x.clip), String(f.filter((x) => x.clip).length));
-    t.check("動きを減らす設定：カード", await isCard());
+    t.check("動きを減らす設定：同じ形", await isCard());
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -214,13 +213,14 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(700);
   }
 
-  /* ---- RM：記録の紙の頭は、押したカードの絵から飛ぶ ---- */
+  /* ---- RM：記録の紙の頭の絵は、押した所に絵があればそこから飛び、無ければその場で立つ ---- */
   {
     await page.evaluate(() => { KN.store.addWeight({ day: KN.util.todayKey(), kg: 64 }); KN.app.showScreen("diet"); });
     await page.waitForTimeout(900);
     await page.click("#screen-diet .diet-hero-value", { noWaitAfter: true });
     await page.waitForTimeout(60);
-    t.check("記録の頭：体重のカードの絵から飛ぶ", await page.evaluate(() => !!document.querySelector(".sheet-morph.hero-node") && !document.querySelector(".rec-hero.is-pop")));
+    const pop = await page.evaluate(() => ({ fly: !!document.querySelector(".sheet-morph.hero-node"), pop: !!document.querySelector(".rec-hero.is-pop"), ico: !!document.querySelector(".sheet.is-open .hero-node svg") }));
+    t.check("記録の頭：押した所に絵が無い（体重は数だけ）ので、絵はその場で立つ", !pop.fly && pop.pop && pop.ico, JSON.stringify(pop));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
     /* 点検18：からだの記録の紙（歩数ほか）にも頭の絵の台・説明の文なし・本物に見える欄の字なし。 */
