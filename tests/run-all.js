@@ -63,7 +63,7 @@ const opensPage = (name) => /\bopen\(|chromium|launch\(|newContext/.test(fs.read
 
 /* 長くかかるものから始める（並べたときに、最後に一本だけ長いのが残らないように）。
    測った秒（2026年11月7日、6本並べて。KN_TIMES で測り直す）。載っていないものは短いとみなす。 */
-const SLOW = { "scroll-anchor": 110, social: 200, "head-still": 80, legibility: 76, "update-path": 70, "desk-edges": 59, widths: 57,
+const SLOW = { "scroll-anchor": 110, social: 125, "head-still": 80, legibility: 76, "update-path": 70, "desk-edges": 59, widths: 57,
   "notes-labels": 56, sky: 56, "diary-idb": 50, "notes-format": 50, "settings-map": 49, "desk-hand": 48, desk: 44,
   "work-week-face": 43, "desk-windows": 42, arrive: 39, sideways: 39, break: 38, "diary-out": 38, "shop-add-v27": 37,
   "then-years": 37, settings: 35, "diary-chat": 35, notes: 33, "road-labels-clear": 33, asks: 33 };
@@ -110,7 +110,7 @@ function runOne(name) {
   return new Promise((done) => {
     const t0 = Date.now();
     const child = spawn(process.execPath, [path.join(DIR, `${name}.js`)],
-      { cwd: path.resolve(DIR, ".."), env: { KN_LANES: "1", ...process.env } });  // social は組を同時に回す。並べるときは1本（ほかの試験の時計を揺らさない）
+      { cwd: path.resolve(DIR, ".."), env: { KN_LANES: "2", ...process.env } });  // social は組を同時に回す。並べるときは2本（1本では時間切れになる）
     let out = "";
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, LIMIT_SEC * 1000);
