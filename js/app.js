@@ -298,10 +298,7 @@
     set.addEventListener("click", () => { if (active !== "settings") KN.app.showScreen("settings"); });
     bar.append(railMini(), set);
 
-    /* いま居る席の印。**席ごとの丸ではなく、席から席へ滑る一枚のレンズ**
-       です（`js/tab-lens.js`）。ここでは置くだけ——どこへ滑るかは
-       `paintTabs` が言います。縁の屈折の**あと**に入ります（屈折に
-       ぼかされないように。tab-lens.js の mount）。 */
+    /* いま居る席の印。席から席へ滑る一本の墨の棒（`js/tab-lens.js`）。ここでは置くだけ——どこへ滑るかは `paintTabs` が言う。 */
     if (KN.tabLens) KN.tabLens.mount(bar);
 
     /* ---- 押しているあいだ、その席がふくらむ ----

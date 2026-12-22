@@ -66,6 +66,12 @@ const { open, checker } = require("./lib");
     t.check("前に開いた日（8日・日曜日）の一枚が落ちる。頁の刷り色は今日のまま", l && l.d === "8" && l.w === "11月 日曜日" && l.own === "0" && l.pe === "none" && l.hid === "true" && l.icons === 0 && l.only && l.ink === "d2", JSON.stringify(l));
     await page.waitForTimeout(2200);
     t.check("落ちれば外れ、その日は二度めくらない", (await leaf()) === null && (await page.evaluate(() => KN.moment.leaf())) === false);
+    t.check("書いている途中（欄に居る）では、めくらない", await page.evaluate(() => {
+      localStorage.setItem("kn-leaf", "2026-11-08");
+      const i = document.createElement("input"); document.body.append(i); i.focus();
+      const r = KN.moment.leaf(); i.remove();
+      return r === false && !document.querySelector("body > .leaf") && localStorage.getItem("kn-leaf") === "2026-11-10";
+    }));
     await put("2026-11-08", true);
     t.check("動きを減らす設定では、めくらない（日は覚える）", (await leaf()) === null && (await page.evaluate(() => localStorage.getItem("kn-leaf"))) === "2026-11-10");
     all.push(...errors);

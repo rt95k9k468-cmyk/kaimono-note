@@ -98,11 +98,11 @@
     const dropped = new Set(), houses = live("households").map((h) => ({ id: h.id, label: h.name }));
     const gs = [...new Set(live("people").flatMap((p) => (Array.isArray(p.groups) ? p.groups : [])))].map((g) => ({ id: g, label: g }));
     const body = node(html`<div class="sc-bulk">
-      <label class="field"><span class="field-label">名前</span><textarea class="input js-names" rows="4" autocomplete="off"></textarea></label>
+      <label class="field"><span class="field-label">名前</span><textarea class="textarea is-ruled js-names" rows="5" autocomplete="off"></textarea></label>
       <div class="field"><button type="button" class="btn btn-soft js-vcf">${icon("upload")}連絡先から</button></div>
       <div class="field js-house"><span class="field-label">家</span><div class="js-hh"></div></div>
       <div class="field js-grp"><span class="field-label">グループ</span><div class="js-gg"></div></div>
-      <ul class="card sc-rows js-list" hidden></ul>
+      <ul class="rows js-list" hidden></ul>
     </div>`);
     const foot = node(html`<div class="sheet-foot"><button type="button" class="btn btn-soft js-cancel">やめる</button><button type="button" class="btn btn-primary js-ok">0人を追加</button></div>`);
     const $ = (q) => body.querySelector(q), okBtn = foot.querySelector(".js-ok");
@@ -118,7 +118,7 @@
       const list = rows(), ul = $(".js-list");
       ul.hidden = !list.length;
       ul.replaceChildren(...list.map((c) => {
-        const li = node(html`<li class="sc-row"><span class="grow">${c.displayName}${have.has(c.displayName) ? html`<span class="sc-tag">連絡先を足す</span>` : ""}</span><button type="button" class="icon-btn is-sm js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
+        const li = node(html`<li class="row sc-row"><span class="row-main">${c.displayName}${have.has(c.displayName) ? html`<span class="row-sub">連絡先を足す</span>` : ""}</span><button type="button" class="icon-btn js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
         li.querySelector(".js-x").addEventListener("click", () => { dropped.add(c.displayName); KN.motion.fire("select"); paint(); });
         return li;
       }));

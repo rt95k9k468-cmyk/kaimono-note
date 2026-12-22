@@ -4198,14 +4198,8 @@ button.note-when:active { opacity: var(--press-fade); }
    打ち消しません。 */
 .tl-sheet.is-bare { background: none; }
 
-/* 探した結果の数。上のバーに出していましたが、そこは日付の題の場所に
-   なりました。 */
-.diet-found-n {
-  margin: 0 var(--sp-4) var(--sp-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-bold);
-  color: var(--c-text-3);
-}
+/* からだの検索の結果。行は .rows（紙の外なので、頁の縁まで自分で空ける）。 */
+.diet-found { margin: 0 0 var(--sp-6); padding-left: var(--gut); }
 
 /* daily の紙。段どうしの間は日の一枚（.day-slide）が空ける。 */
 .tl-sheet.is-daily {
@@ -5112,6 +5106,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .tk-facing { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: var(--sp-4) 0 0; }
 .tk-side > .sb-edge { top: var(--sp-4); margin: var(--sp-4) 0 0 var(--gut); }   /* 右の縁の小口 */
 .tk-facing > .seg { align-self: flex-start; margin: 0 var(--gut) var(--sp-4); }
+.tk-facing > .sd-card + .seg { margin-top: var(--sp-8); }
 .tk-facing > .seg .seg-btn { padding-inline: var(--sp-3); white-space: nowrap; }
 .tk-facing .tk-week { display: block; margin: 0; }
 .tk-facing > .arc-then { padding-top: 0; }
@@ -5119,8 +5114,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .ima-y small { display: block; margin-top: 3px; font: var(--fw-regular) var(--fs-xs)/1.2 var(--font); color: var(--c-text-2); }
 .fc-line, .fc-row { display: flex; align-items: baseline; min-width: 0; text-align: left; color: inherit; }
 .fc-line time, .fc-row time { flex: none; width: var(--col); font: 500 var(--fs-md) / 1.6 var(--font-num); color: var(--c-text-2); }
-.fc-day, .fc-notes { display: flex; flex-direction: column; margin-left: var(--gut); padding-right: var(--gut); border-top: 1px solid var(--c-text); }
-.fc-row { min-height: var(--row-h-compact); }
+.fc-day, .fc-notes { display: flex; flex-direction: column; margin-left: var(--gut); padding-right: var(--gut); }
+.fc-notes, .tk-week .wk-card:first-child { border-top: 1px solid var(--c-text); }
+.tk-facing .fc-next > .tk-week { margin-top: var(--sp-8); }
+.fc-day > .tk-h { margin-right: calc(-1 * var(--gut)); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--c-text); }
+.fc-row { align-items: center; min-height: var(--row-h-compact); }
+.fc-row + .fc-row { margin-right: calc(-1 * var(--gut)); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 .tk-week > .wk-week { margin: 0; }
 /* 窓 768〜839px（iPad の縦。左の列が無いので窓＝中身）も二列。840px からは desk の器（中身 768px）。 */
 @media (min-width: 768px) and (max-width: 839.98px) {

@@ -108,7 +108,9 @@
     try { was = localStorage.getItem("kn-leaf") || ""; if (was !== day) localStorage.setItem("kn-leaf", day); } catch (_) { return false; }
     const p = was && was < day ? KN.util.dayTitleParts(was) : null;
     const box = head && !head.hidden && head.getBoundingClientRect();   // 頭の段（.topbar）は横にした電話では箱を持たない
-    if (!p || !box || box.height < 1 || KN.motion.still() || document.querySelector(".is-locked")) return false;
+    if (!p || !box || box.height < 1 || KN.motion.still()) return false;
+    /* 鍵の覆いの上と、書いている途中（紙が開いている・欄に居る。真夜中の日記）では、めくらない。 */
+    if (document.querySelector(".is-locked, .sheet.is-open") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return false;
     const el = document.createElement("div");
     el.className = "leaf";
     el.dataset.ink = KN.util.inkOf(was);
@@ -117,6 +119,7 @@
     el.style.top = `${box.top}px`;
     el.innerHTML = `<div><b>${p.d}</b><p>${p.m}月 ${p.w}</p></div>`;
     document.body.append(el);
+    setTimeout(() => el.remove(), KN.motion.ms("--m-leaf") + 400);   // 先に約束する（動きが始まらない端末でも、覆ったまま残さない）
     const a = el.animate([
       { transform: "none" },
       { transform: "none", offset: .26, easing: "cubic-bezier(.4, 0, .6, 1)" },
@@ -124,7 +127,6 @@
       { transform: `translate(-6%, ${window.innerHeight - box.top + 60}px) rotate(13deg)` },
     ], { duration: KN.motion.ms("--m-leaf"), fill: "both" });
     a.onfinish = a.oncancel = () => el.remove();
-    setTimeout(() => el.remove(), KN.motion.ms("--m-leaf") + 400);
     return true;
   }
 

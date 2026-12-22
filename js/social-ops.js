@@ -270,7 +270,7 @@
     const own = [[SPOTS, (v) => spotSheet(null, { name: v })], ["相談したいこと", (v) => agendaSheet(null, { text: v })], ["決めたこと", (v) => decideSheet(null, { text: v })]];
     let h = null;
     const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
-    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", "新しいリストの名前", "")}` : ""}
+    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リストの<wbr>名前`, "")}` : ""}
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {

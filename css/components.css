@@ -1380,6 +1380,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .rows-h:first-child { padding-top: var(--sp-3); }
 @media (hover: hover) { .row:hover { background-color: var(--c-surface-2); } }
 .row > :is(.row-t, .sc-dblock) { margin: 0 calc(-1 * var(--sp-3)) 0 calc(-1 * var(--col)); }
+.sc-bulk .row > .icon-btn { margin-right: -13px; }
 .row-t { flex: none; width: var(--col); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row-title { font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

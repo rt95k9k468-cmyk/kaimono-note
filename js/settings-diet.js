@@ -212,7 +212,7 @@
         <div class="field"><span class="field-label">期間</span><div class="js-span"></div></div>
         <div class="field"><span class="field-label">詳しさ</span><div class="js-detail"></div></div>
         <div class="field"><span class="field-label">聞きたい<wbr>こと</span><div class="js-ask"></div></div>
-        <div class="field"><textarea class="textarea js-q" rows="2" placeholder="自分で書く" aria-label="聞きたいこと"></textarea></div>
+        <div class="field"><textarea class="textarea is-ruled js-q" rows="2" placeholder="自分で書く" aria-label="聞きたいこと"></textarea></div>
         <div class="field"><span class="field-label">長さ</span><span class="field-out js-count"></span></div>
         <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出したもの"></textarea>
       </div>

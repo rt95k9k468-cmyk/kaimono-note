@@ -82,7 +82,7 @@
           render();
         },
       })) : null,
-      foot("50件まで・30日で消えます。"),
+      list.length ? foot("50件まで・30日で消えます。") : null,
     ] };
   }
 

@@ -169,7 +169,7 @@
         <div class="field"><span class="field-label">渡す先</span><div class="js-ai"></div></div>
         <div class="js-preview"></div>
         <button type="button" class="btn btn-primary btn-block js-copy">${icon("copy", "is-sub")}<span>コピーして開く</span></button>
-        <label class="field"><span class="field-label">答えを<wbr>貼る</span><textarea class="textarea js-answer" rows="4"></textarea></label>
+        <label class="field"><span class="field-label">答えを<wbr>貼る</span><textarea class="textarea is-ruled js-answer" rows="4"></textarea></label>
         <div class="js-cands"></div>
       </div>
     `);

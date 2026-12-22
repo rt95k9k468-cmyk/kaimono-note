@@ -2845,8 +2845,7 @@
     const d = KN.util.dayDate(k);
     const list = node(html`<section class="card fc-day" data-day="${k}">
       <h2 class="tk-h">${d.getMonth() + 1}月${d.getDate()}日<span class="tk-h-n">${KN.util.weekdayJa(k)}</span></h2>
-      ${/* 時刻のある行が一つも無ければ、時刻の列を取らない（名前だけ字下げされて間が空く） */""}
-      ${rows.map((t) => html`<button type="button" class="fc-row js-open" data-id="${t.id}">${rows.some((x) => x.time) ? html`<time>${t.time ? tlClock(t.time) : ""}</time>` : ""}<span>${t.title || ""}</span></button>`)}
+      ${rows.map((t) => html`<button type="button" class="fc-row js-open" data-id="${t.id}"><time>${t.time ? tlClock(t.time) : ""}</time><span>${t.title || ""}</span></button>`)}
     </section>`);
     list.addEventListener("click", (e) => { const b = e.target.closest(".js-open"); if (b) { haptic(); openSheet(b.dataset.id, null); } });
     box.append(list, weekCard(day, open));
@@ -2856,7 +2855,7 @@
     const NS = KN.screens.notes, list = NS && NS.recent ? NS.recent(6) : [];
     if (!list.length) return null;
     const sec = node(html`<section class="card fc-notes">
-      ${list.map((n) => html`<button type="button" class="fc-row" data-note="${n.id}"><span>${NS.headOf(n) || "ノート"}</span></button>`)}
+      ${list.map((n) => html`<button type="button" class="fc-row" data-note="${n.id}"><time>${KN.util.dayKey(n.updatedAt).slice(5).split("-").map(Number).join("/")}</time><span>${NS.headOf(n) || "ノート"}</span></button>`)}
     </section>`);
     sec.addEventListener("click", (e) => { const b = e.target.closest("[data-note]"); if (b) { haptic(); NS.open(b.dataset.note); } });
     return sec;
@@ -6987,6 +6986,8 @@
     /* 「いま」より上の頁（.tk-page）を同じ形で送る（済ませたものの一覧は下の一枚で、送らない）。 */
     const page = slide && slide.querySelector(":scope > .tk-page");
     if (!page || !sc) return 0;
+    const side = slide.querySelector(":scope > .tk-side");
+    if (side && side.offsetLeft > page.offsetLeft) return 0;   // 二つの柱では送らない（右の柱の頭まで隠れる）
     /* 測るのは箱の組みの位置（下の余白を引く）。箱は開いた一拍に下から滑ってくる（.m-in-i の translate）ので、
        箱の rect は使わず、紙（滑らない）の頭からの offset で。 */
     const pad = parseFloat(getComputedStyle(page).paddingBottom) || 0;

@@ -149,7 +149,7 @@
     const p = store.getProduct(productId);
     const wrap = node(html`
       <div class="field">
-        <span class="field-label">内容量・<wbr>入数</span>
+        <span class="field-label">内容量</span>
         <div class="input-group">
           <input class="input js-amount grow" type="text" inputmode="none"
                  autocomplete="off" autocorrect="off" spellcheck="false"

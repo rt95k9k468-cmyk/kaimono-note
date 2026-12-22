@@ -986,7 +986,7 @@
   /** 近況の一行を直す・消す紙（i は updates の番。新しく入れるのは「近況」の紙＝js/social-ties.js）。 */
   function noteSheet(p, i) {
     const all = p.updates || [], u = all[i] || { date: KN.util.todayKey(), text: "" }, put = (list) => { L().update("people", p.id, { updates: list }); return () => L().update("people", p.id, { updates: all }); };
-    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">内容</span><textarea class="input js-t" rows="3" autocomplete="off">${u.text}</textarea></label>
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">内容</span><textarea class="textarea is-ruled js-t" rows="3" autocomplete="off">${u.text}</textarea></label>
       <label class="field"><span class="field-label">日</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${u.date || ""}"></label></div>`);
     let h = null;
     const read = () => { const v = body.querySelector(".js-t").value.trim(); return v ? { text: v, date: body.querySelector(".js-date").value || null } : null; };

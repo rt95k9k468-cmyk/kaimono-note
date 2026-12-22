@@ -344,40 +344,21 @@
   function renderFound() {
     const found = store.searchDietDays(query);
     els.body.innerHTML = "";
-    /* 見つかった数は、結果のすぐ上に。上のバーに出していましたが、そこは
-       いま見ている日の題の場所になりました——探しているあいだは日を見て
-       いないので、題のところに数を置くと、二つが同じ場所で入れ替わります。 */
-    if (found.length) {
-      els.body.append(node(html`<p class="diet-found-n">${found.length}日 見つかりました</p>`));
-    }
-
     if (!found.length) {
-      els.body.append(node(html`
-        <section class="card section">
-          <p class="arc-log-empty">見つかりませんでした</p>
-        </section>
-      `));
+      els.body.append(node(html`<p class="empty is-quiet">見つかりませんでした</p>`));
       return;
     }
 
-    const list = node(html`<section class="card section diet-found"></section>`);
+    const list = node(html`<div class="rows diet-found"></div>`), year = U.todayKey().slice(0, 4);
     found.slice(0, 60).forEach((f) => {
-      const dt = U.dayDate(f.day);
-      const slots = f.slots
-        .map((id) => (SLOTS.find((s) => s.id === id) || {}).short || "メモ")
-        .join("・");
+      const sub = [f.day.slice(0, 4) === year ? "" : `${f.day.slice(0, 4)}年`,
+        ...f.slots.map((id) => (SLOTS.find((s) => s.id === id) || {}).short || "メモ")].filter(Boolean).join("・");
       const row = node(html`
-        <button type="button" class="arc-log-row diet-found-row" data-day="${f.day}">
-          <span class="arc-log-day" data-ink="${U.inkOf(f.day)}">
-            <b>${String(dt ? dt.getDate() : "")}</b>
-            <i>${dt ? U.weekdayJa(f.day) : ""}</i>
-          </span>
-          <span class="arc-log-text">
-            <span class="arc-log-memo">${f.text.join(" ／ ")}</span>
-            <span class="arc-log-times">${U.formatDate(f.day)}${slots ? " ・ " + slots : ""}</span>
-          </span>
+        <button type="button" class="row diet-found-row" data-day="${f.day}">
+          <span class="row-main">${f.text.join(" ／ ")}<span class="row-sub">${sub}</span></span>
         </button>
       `);
+      row.prepend(KN.socialFace.dblock(f.day));
       row.addEventListener("click", () => {
         viewDay = f.day === U.todayKey() ? null : f.day;
         calMonth = null;
@@ -391,7 +372,7 @@
       list.append(row);
     });
     if (found.length > 60) {
-      list.append(node(html`<p class="arc-log-empty">ほかにも ${String(found.length - 60)}日 あります。</p>`));
+      list.append(node(html`<p class="row row-sub">ほかに ${String(found.length - 60)}日</p>`));
     }
     els.body.append(list);
   }
@@ -4030,7 +4011,7 @@
           </details>` : ""}
 
         <div class="section-title">手で試す</div>
-        <textarea class="textarea js-t" rows="4" spellcheck="false"
+        <textarea class="textarea is-ruled js-t" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off">${sampleMin()}</textarea>
         <div class="js-preview"></div>
         <button class="btn btn-primary btn-block js-take">これを取り込む</button>
@@ -4224,7 +4205,7 @@ distance=6.0km</pre>
     const b = node(html`
       <div class="stack">
         <p class="diet-note">自動で読めませんでした。<b>下の欄を長押しして「ペースト」</b>してください。</p>
-        <textarea class="textarea js-p" rows="4" spellcheck="false"
+        <textarea class="textarea is-ruled js-p" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off"
                   placeholder="ここに長押し →「ペースト」"></textarea>
         <div class="js-got2"></div>

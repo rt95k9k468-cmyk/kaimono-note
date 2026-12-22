@@ -273,7 +273,7 @@
      見本の色（swatch）は明るい面の `--c-primary` と同じ数値。 */
   const ACCENTS = [
     { id: "day",     label: "曜日",   swatch: "linear-gradient(90deg, #4b3fa8 14.3%, #ff5a1f 0 28.6%, #007f8c 0 42.9%, #1a8038 0 57.1%, #f2b600 0 71.4%, #0068b7 0 85.7%, #e60012 0)" },
-    { id: "sumi",    label: "墨",     swatch: "#15171a" },
+    { id: "sumi",    label: "墨",     swatch: "var(--c-text)" },
     { id: "orange",  label: "朱",     swatch: "#bf4128" },
     { id: "blue",    label: "藍",     swatch: "#2b5a8c" },
     { id: "green",   label: "松葉",   swatch: "#3f6b2f" },
