@@ -889,7 +889,7 @@
       if (repeat) facts.append(node(html`<span class="hero-fact">${icon("repeat")}</span>`));
       const n = subs.filter((x) => x.title.trim()).length;
       if (n) {
-        const done = subs.filter((x) => x.done && x.title.trim()).length;
+        const done = subs.filter((x) => x.title.trim() && (subOn(x) || subSkip(x))).length;   // 一覧の札（store.subCount）と同じ数え方
         facts.append(node(html`
           <span class="hero-fact is-subs">${icon("check")}<i>${done}/${n}</i></span>`));
       }

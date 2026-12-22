@@ -988,8 +988,6 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-add:active { background-color: var(--press-sink); transition-delay: var(--m-press); }
 .d-add-box { display: grid; place-items: center start; flex: none; width: var(--col); color: var(--c-text); }
 .d-add-box svg { width: var(--ico-col); height: var(--ico-col); }
-.d-card .sub-edit { padding: var(--sp-2) var(--sp-5) 0 0; }
-.d-card .sub-edit:empty { padding: 0; }
 
 /* メモ。枠を持ちません——カードの中の、最後の一段です。 */
 .d-memo {

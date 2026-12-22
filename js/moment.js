@@ -107,7 +107,7 @@
     let was = "";
     try { was = localStorage.getItem("kn-leaf") || ""; if (was !== day) localStorage.setItem("kn-leaf", day); } catch (_) { return false; }
     const p = was && was < day ? KN.util.dayTitleParts(was) : null;
-    const bar = head && !head.hidden && head.querySelector(".topbar"), box = bar && bar.getBoundingClientRect();
+    const box = head && !head.hidden && head.getBoundingClientRect();   // 頭の段（.topbar）は横にした電話では箱を持たない
     if (!p || !box || box.height < 1 || KN.motion.still() || document.querySelector(".is-locked")) return false;
     const el = document.createElement("div");
     el.className = "leaf";

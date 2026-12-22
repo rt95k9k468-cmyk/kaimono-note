@@ -2725,8 +2725,8 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 手順の口（☑ 2/5 ⌄）。数と入口を一つで。 */
 .tl-subs-chip { display: inline-flex; align-items: center; gap: 4px; margin-block: -3px; padding: 3px 0; color: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .tl-subs-chip:active { opacity: var(--press-fade); }
-.tl-subs-box { display: grid; place-items: center; width: 15px; height: 15px; background: var(--c-text-2); color: var(--c-bg); }
-.tl-subs-box svg { width: 11px; height: 11px; stroke-width: 3.4; }  /* 入れもの：15の□ */
+.tl-subs-box { display: grid; }
+.tl-subs-box svg { width: 14px; height: 14px; stroke-width: 2.6; }  /* 入れもの：手順の数の印 */
 .tl-subs-arrow { display: grid; place-items: center; color: var(--c-text-3); transition: transform var(--dur) var(--ease); }
 .tl-subs-arrow svg { width: var(--ico-sm); height: var(--ico-sm); }
 .tl-subs-chip[aria-expanded="false"] .tl-subs-arrow { transform: rotate(0deg); }
@@ -4133,9 +4133,9 @@ textarea.note-title-in {
   position: relative;
   display: grid; place-items: center; flex: none;
   width: 24px; height: 24px;
-  border: 2px solid var(--c-border-2); color: transparent;
+  border: 1.5px solid var(--c-text-3); border-radius: var(--r-full); color: transparent;
 }
-.sub-check svg { width: 14px; height: 14px; stroke-width: 3; }  /* 入れもの：24の□ */
+.sub-check svg { width: 14px; height: 14px; stroke-width: 3; }  /* 入れもの：手順の丸 */
 /* 当たりは左右の隙間（掴み手・欄まで 6px）と行の背まで：36×48（見た目 24px。点検26）。 */
 .sub-check::after { content: ""; position: absolute; inset: -12px -6px; }
 .sub-check.is-on { background: var(--c-primary-fill); border-color: var(--c-primary-fill); color: var(--c-text-on); }
@@ -4581,10 +4581,7 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 手順のチェックは**角丸の四角**です。行そのものの丸い印と形で分けて
    おくと、「一件を終える」と「手順を一つ終える」を取り違えません
    （参考画面も同じ分け方をしています）。 */
-.tl-sub .check.is-sub {
-  width: 24px; height: 24px; flex: 0 0 auto;
-  border-width: 2px;
-}
+.tl-sub .check.is-sub { width: 24px; height: 24px; flex: 0 0 auto; }
 .tl-sub .check.is-sub svg { width: 15px; height: 15px; }  /* 入れもの：手順の輪 */
 .tl-sub .check.is-sub[aria-checked="true"] {
   background: var(--cat, var(--c-primary-fill));
@@ -4657,24 +4654,18 @@ button.note-when:active { opacity: var(--press-fade); }
   background: none; border: 0; box-shadow: inset 0 1px 0 var(--c-border); cursor: pointer;
 }
 /* シートの中、手順を書き並べるところ。 */
-.sub-edit { display: flex; flex-direction: column; gap: var(--sp-2); }
+/* 手順の行：左の列に掴み手と丸、字は言葉の柱、右の端に ×。罫は .d-add と同じ（行の上）。 */
+.sub-edit { display: flex; flex-direction: column; }
 .sub-edit:empty { display: none; }
-.sub-line { display: flex; align-items: center; gap: 6px; }
-.sub-line .input { flex: 1 1 auto; min-width: 0; }
-/* 並べ替えの掴み手（四本線）。**この段だけ、押した瞬間から運べます**
-   ——欄の上で指を止めるのは「文字の位置を決める」手つきなので、長押しを
-   待つ作りはここでは使えません。
-
-   見えている絵は 16px ですが、掴めるところは 34px 取ります（指の的）。
-   色は地味に——ここで読むのは手順の文で、掴み手はその脇にある道具です。
-   `touch-action: none` は、掴んだ指をシートのスクロールに取られない
-   ためのもの。 */
+.sub-line { display: grid; grid-template-columns: 20px calc(var(--col) - 20px) minmax(0, 1fr) 44px; align-items: center; min-height: var(--row-h); padding-right: var(--sp-5); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+.sub-line .input { height: var(--row-h); padding: 0; border: 0; background: none; }
+.sub-line .icon-btn { justify-self: end; margin-right: -13px; }
+.sub-line:has(.sub-check.is-on) .input { color: var(--c-text-2); }
+/* 掴み手（四本線）は、押した瞬間から運べる（欄の上で指を止めるのは字の位置を決める手つきなので、長押しは待てない）。
+   絵は 16px、掴める所は紙の端から 42×44。`touch-action: none` は、掴んだ指を紙の送りに取られないため。 */
 .sub-grip {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 30px; height: 34px;
-  margin-left: -6px;
+  display: grid; place-items: center start;
+  width: 42px; height: 44px; margin-left: calc(-1 * var(--gut)); padding-left: var(--gut);
   color: var(--c-text-3);
   cursor: grab;
   touch-action: none;
@@ -4830,7 +4821,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .sa-hint { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2) 0 0; }
 .sa-link, .sa-head, .sa-title { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .sa-link { min-height: 30px; padding: 0 10px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-md); }
-.sa-link.is-here { background: var(--c-primary-fill); color: var(--c-text-on); }
+.sa-link.is-here { background: var(--c-sel); color: var(--c-sel-on); }
 .sa-hint svg, .sa svg { width: var(--ico-sm); height: var(--ico-sm); }
 .sa-none { margin: 0; padding: var(--sp-1); color: var(--c-text-3); font-size: var(--fs-sm); }
 .sa { display: flex; flex-direction: column; gap: var(--sp-6); padding-bottom: var(--sp-4); }
