@@ -105,111 +105,36 @@
 .land-mark svg { width: 28px; height: 28px; }  /* 入れもの：はじめの画面の目印 */
 .land-name { overflow: hidden; text-overflow: ellipsis; }
 
-/* category group — 買うものでは 2026年10月8日から棚のカード（下の #screen-list .cat-group.is-run）。
-   ほかの画面では見出しの無い行の塊で、組と組のあいだは空きだけ。 */
+/* 行の組（棚・前の日から）。組と組のあいだは空きだけ。棚の見出しと行は下の「買うもの・価格」。 */
 .cat-group { margin-bottom: var(--sp-3); }
 .cat-group:last-child { margin-bottom: 0; }
-
-/* B7 のカテゴリの切れ目の線は、2026年9月29日に外しました（利用者：「品目の
-   間の線も要らない」）。組と組のあいだは 12px の空きだけ（docs/shopping.md）。 */
-
-/* 棚ごとのカード（Apple リマインダーの組。2026年10月8日、利用者が見比べの画像で選んだ）。面は .card と
-   同じ材。頭に棚の名前、行と行のあいだは品名の頭から右の端までの細い線（docs/shopping.md）。 */
-#screen-list .cat-group.is-run,
-#screen-prices .cat-group.is-run,
-#screen-list .day-bought > .item-list {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
-}
-#screen-list .cat-group.is-run,
-#screen-prices .cat-group.is-run { margin: 0 var(--sp-3) var(--sp-4); padding-bottom: var(--sp-1); }
-/* 買ったもの（今日・過ぎた日）も同じカードに入れ、行の列を棚と揃える（tests/shop-day.js の「同じ列」）。
-   見出しはカードの外、棚の名前と同じ左に。 */
-#screen-list .day-bought > .item-list { margin: 0 var(--sp-3); }
-#screen-list .day-bought-head { padding-left: calc(var(--sp-3) + var(--sp-4)); }
-.shelf-head {
-  display: flex; align-items: center; gap: var(--sp-2);
-  margin: 0; padding: var(--sp-3) var(--sp-4) 0;
-  font-size: var(--fs-md); font-weight: var(--fw-bold);
-  color: color-mix(in srgb, var(--cat, var(--c-text-2)) 72%, var(--c-text));
-}
-#screen-list :is(.cat-group.is-run, .day-bought) .item-wrap + .item-wrap,
-#screen-prices .cat-group.is-run .product-wrap + .product-wrap {
-  background: linear-gradient(var(--c-border), var(--c-border)) var(--shelf-inset, 104px) 0 / 100% 1px no-repeat;
-}
-/* 価格の棚のカード（1280px〜で買うもの｜価格を並べたときだけ。screen-prices.js）。線は品名の頭から。 */
-#screen-prices .cat-group.is-run { --shelf-inset: 68px; }
-
 .cat-head-count { color: var(--c-text-3); font-weight: var(--fw-bold); }
 
-.item-list { padding: 0 var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
+.item-list { display: flex; flex-direction: column; }
 
-/* Swipe container: both panels sit behind the row, inset:0, and whichever way
-   the row is going is the one made visible. `overflow:hidden` keeps them out
-   of sight until then, so it also owns the rounded corners. */
-.item-wrap {
-  position: relative;
-  border-radius: var(--r-md);
-  overflow: hidden;
-  animation: m-add var(--m-add) var(--ease-out);
-}
+/* 払うと後ろの二枚（済ませた・しまう）が見える器。行は紙の色で塗り、線は次の行の頭に一本。 */
+.item-wrap { position: relative; overflow: hidden; animation: m-add var(--m-add) var(--ease-out); }
+.item-wrap + .item-wrap, .product-wrap + .product-wrap { border-top: 1px solid var(--c-border); }
 
 .item {
   position: relative;
   display: flex;
   align-items: center;
-  /* 10 rather than 12: the icon column below wants a little more room, and the
-     name is what the row is for — this pays for the icon out of the gaps. */
   gap: 10px;
-  /* Tinted with the category's colour — a glance down the list groups itself
-     without reading a word. Mixed into the card surface at a low percentage so
-     the text keeps its full contrast; --cat is set per row by screen-list.js,
-     and `transparent` as the fallback leaves the plain surface untouched. */
-  background: color-mix(in srgb, var(--cat, transparent) var(--cat-fill), var(--c-surface));
-  border: 1px solid color-mix(in srgb, var(--cat, transparent) var(--cat-line), var(--c-border));
-  border-radius: var(--r-md);
-  /* Room down the left for the painted edge above. */
-  padding: var(--sp-3) var(--sp-3) var(--sp-3) 14px;
-  box-shadow: var(--shadow-1);
-  /* The row settling into place is deliberately unhurried — long enough to
-     read as the row gliding, with an easing that keeps almost all the travel
-     up front and lets the last few pixels drift in. */
+  padding: var(--sp-3) var(--gut);
+  background: var(--c-bg);
+  /* 行が元の所へ収まるのは、わざとゆっくり——最初にほとんど進み、最後の数px だけ漂う。 */
   transition: opacity var(--m-state) var(--ease), background var(--m-state) var(--ease),
               transform var(--m-settle) var(--ease-settle);
-  /* Vertical stays with the list so it can still scroll; horizontal comes to
-     the swipe handler. The buttons inside need it too, otherwise a swipe that
-     starts on the star is claimed by the browser as a pan. */
+  /* 縦は一覧の送り、横は払う手へ。中のボタンも同じに（★から始まった払いをブラウザに取られない）。 */
   touch-action: pan-y;
 }
 .item button { touch-action: pan-y; }
 
-/* The product's picture. Every one is drawn (product-icons.js), so this column
-   is never empty — a name that matches nothing still gets a plain package in
-   the category's colour. */
-.item-emoji {
-  flex: none;
-  width: 24px;
-  font-size: var(--fs-xl);
-  line-height: 1;
-  text-align: center;
-}
+/* 品物の絵。どれも描いてある（product-icons.js）ので、この列は空にならない。 */
+.item-emoji { flex: none; width: 24px; font-size: var(--fs-xl); line-height: 1; text-align: center; }
 .item-emoji:empty { display: none; }
 .is-checked .item-emoji { filter: grayscale(1); }
-
-/* The category, written down the edge of the row. Same mark as the price
-   screen uses for「on the list」, in the same place, so the two screens agree
-   about what a painted edge means: this row belongs to that colour. */
-.item::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 6px;
-  border-radius: var(--r-md) 0 0 var(--r-md);
-  background: var(--cat, var(--c-border-2));
-}
-.item.is-checked::before { opacity: .4; }
 /* 押したら、行の地が沈む（roadmap-unify の U6・docs/motion.md の「押したときの返事は三種」）。
    沈むのは題（.item-body）を押したときだけ——★や絵の丸は自分が縮む。一拍おくのは、送り始めの
    指でも :active が立つから。並べ替えているあいだは沈まない。 */
@@ -928,25 +853,8 @@
 /* The card's rounded corners would leave two crescent gaps against a panel's
    straight edge. Square off whichever side it is sliding away from; the
    wrapper keeps the outer silhouette rounded. */
-.is-swiping.is-right .item, .is-swiping.is-right .product {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-.is-swiping.is-left .item, .is-swiping.is-left .product {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-/* No press-scale on the row. Shrinking it by even half a percent pulled its
-   right edge inwards and exposed the delete panel sitting behind — the row
-   must not move until a swipe moves it. The controls inside give their own
-   feedback on press. */
-/* Bought: the colour has done its job, so the row goes quiet and neutral. */
 .item.is-checked {
   opacity: .55;
-  background: var(--c-surface-2);
-  border-color: var(--c-border);
-  box-shadow: none;
 }
 
 /* 済ませる丸。見えるのは 28px、指の的は 48px（::after）。 */
@@ -2104,33 +2012,26 @@
   color: var(--c-text-3);
 }
 
-.seg {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 2px;
-  background: var(--c-surface-2);
-  padding: 3px;
-  border-radius: var(--r-md);
-}
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
 
 .seg-btn {
   padding: var(--sp-2);
-  min-height: 36px;
+  min-height: 40px;
   border-radius: var(--r-sm);
+  background: var(--c-surface-2);
   font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   color: var(--c-text-2);
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), scale var(--m-press) var(--ease);
 }
-.seg-btn[aria-pressed="true"] { background: var(--c-seg-knob); color: var(--c-text); box-shadow: var(--shadow-1); }
+.seg-btn[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
 .seg-btn:active { scale: var(--press-wide); }
 /* 押したところへ地が滑る（motion.js の「セグメント」。--seg-dx / --seg-sx はもといた地の箱）。
    滑るあいだだけ、地をボタンの後ろの一枚に移す。 */
-.seg-btn.is-seg-slide { position: relative; isolation: isolate; background: transparent; box-shadow: none; }
+.seg-btn.is-seg-slide { position: relative; isolation: isolate; background: transparent; }
 .seg-btn.is-seg-slide::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  border-radius: inherit; background: var(--c-seg-knob); box-shadow: var(--shadow-1);
+  border-radius: inherit; background: var(--c-primary-fill);
   transform-origin: 0 50%;
   animation: seg-slide var(--m-check) var(--ease-settle) both;
 }
@@ -3075,7 +2976,7 @@ a.btn { text-decoration: none; }
   .sb > .sb-edge > i { box-shadow: inset -1px 0 0 rgb(255 255 255 / .55); }
   .sb > .sb-edge > i:first-child { border-radius: 3px 0 0 3px; } .sb > .sb-edge > i:nth-last-child(2) { border-radius: 0 3px 3px 0; }
   .sb > .sb-edge .sb-tip { right: auto; bottom: calc(100% + 6px); }
-  .sb-sheet .sheet-foot { border-top: 0; padding-top: 0; } .sb-out { margin: 0 0 0 auto; }
+  .sb-out { margin: 0 0 0 auto; }
   .sb-ticks { display: flex; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; color: var(--c-text-3); }
 }
 /* 電話の最初の一画面は記録へ（W1・docs/redesign.md 2節）：候の札は額 58px・名 22px の一段。順は変えない（daily-rules）。 */
@@ -4788,10 +4689,9 @@ textarea.note-title-in {
   position: fixed;
   min-width: 200px;
   padding: var(--sp-1) 0;
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
-  /* 小窓は札の色・線・影2（docs/redesign.md 5節。紙＝影3 より一段浅く）。線は内側に（箱の寸法を変えない）。 */
-  box-shadow: inset 0 0 0 1px var(--c-border), var(--shadow-2);
+  background: var(--c-sheet);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
   max-height: 60vh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -4829,25 +4729,16 @@ textarea.note-title-in {
 .pop-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .pop-cal-wd { font-size: var(--fs-xs); color: var(--c-text-2); padding: var(--sp-1) 0; }
 .pop-cal-day {
-  min-height: 40px; border-radius: var(--r-full); font-size: var(--fs-md); color: var(--c-text);
-  font-variant-numeric: tabular-nums;
+  min-height: 40px; border-radius: var(--r-sm); font: 700 calc(17px * var(--fs-k)) / 1.2 var(--font-num); color: var(--c-text);
 }
-/* 今日は色だけで言わない：頭の一行と、升の輪と「今日」の字。 */
-.pop-cal-now {
-  display: block; margin: 0 auto var(--sp-1); padding: 2px var(--sp-3); min-height: 28px;
-  border-radius: var(--r-full); background: var(--c-primary-soft);
-  font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-primary-ink);
-}
-.pop-cal-day.is-today {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
-  color: var(--c-primary); font-weight: var(--fw-bold); box-shadow: inset 0 0 0 2px var(--c-primary);
-  border-radius: var(--r-md);
-}
-.pop-cal-day.is-today small { font-size: 11px; font-weight: var(--fw-bold); }
+/* 今日は色だけで言わない：頭の一行と、升の「今日」の字。 */
+.pop-cal-now { display: block; margin: 0 auto var(--sp-1); padding: 2px var(--sp-3); min-height: 32px; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-ink); }
+.pop-cal-day.is-today { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; color: var(--c-ink); }
+.pop-cal-day.is-today small { font: var(--fw-bold) 11px/1.1 var(--font); }
 .pop-cal-day:disabled { color: var(--c-text-3); cursor: default; }
 .pop-cal-day:disabled:not(.is-today) { opacity: var(--press-off); }
-.pop-cal-day.is-today:disabled { color: var(--c-primary); }
-.pop-cal-day[aria-pressed="true"] { background: var(--c-primary); color: var(--c-text-on); font-weight: var(--fw-bold); }
+.pop-cal-day.is-today:disabled { color: var(--c-ink); }
+.pop-cal-day[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
 /* 押したら、暦の升と同じく沈む。選んである日は塗りを残して縮む。 */
 .pop-cal-day { transition: background var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pop-cal-day:not(:disabled):not([aria-pressed="true"]):active { background: var(--press-sink); }
@@ -4995,16 +4886,16 @@ button.note-when:active { opacity: var(--press-fade); }
 .wr-cur:not(.is-good) .wr-at > svg { display: none; }
 .sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .sheet.is-write .sheet-body { padding-bottom: 0; }
-.sheet.is-write .sheet-foot { position: sticky; bottom: 0; padding-bottom: var(--sp-3); background: var(--c-surface); }
+.sheet.is-write .sheet-foot { position: sticky; bottom: 0; margin-bottom: 0; }
 .wr-good { flex: none; white-space: nowrap; }
 .wr-good > svg { color: var(--c-yamabuki); }
 .wr-good[aria-pressed="true"] { background: var(--c-yamabuki-soft); color: var(--c-text); box-shadow: inset 0 0 0 1.5px var(--c-yamabuki); }
-.arc-foot > .wr-go { padding-inline: var(--sp-3); border-radius: var(--r-full); }
 .arc-memo-field.is-good > .textarea { background: color-mix(in srgb, var(--c-warn) 12%, var(--c-surface)); }
 /* 日記の紙の帯（histFoot）：よかったこと・↶ ↷・閉じる。 */
-.arc-foot { display: flex; align-items: center; gap: var(--sp-1); width: 100%; }
-.arc-foot > .note-tool { flex: none; width: 44px; }
-.arc-foot > .btn-block { flex: 1 1 auto; width: auto; margin-inline-start: var(--sp-1); }
+.arc-foot { display: flex; align-items: center; width: 100%; border-top: 1px solid var(--c-border); }
+.arc-foot > .note-tool { flex: none; width: 48px; height: 58px; }
+.arc-foot > .chip { margin-inline-start: var(--sp-4); }
+.arc-foot > .btn-block { flex: 1 1 auto; width: auto; margin-inline-start: auto; }
 /* 一枚の紙で打つあいだは欄だけ（10月6日・利用者「中心に大きく」）。電話の幅だけ（`.kb-open` は欄に触れただけで付く）。 */
 @media (max-width: 639.98px) {
   .kb-open .sheet.is-card:has(.arc-memo-field > .textarea:focus) .sheet-body > .stack > :not(.arc-memo-field),
@@ -5013,19 +4904,8 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 @media (max-width: 639.98px) {
   .sheet.is-card {
-    --card-gap: var(--sp-2);
-    --card-gap-b0: max(var(--card-gap), var(--safe-b));
-    --card-gap-b: clamp(0px, var(--card-gap-b0) - var(--kb, 0px) * 100, var(--card-gap-b0));
-    width: calc(100% - var(--card-gap) * 2);
-    bottom: calc(var(--kb, 0px) + var(--pad, 0px) + var(--card-gap-b));
-    height: calc(var(--vvh, 100dvh) - var(--pad, 0px) - var(--safe-t) - var(--card-gap) - var(--card-gap-b));
+    height: calc(var(--vvh, 100dvh) - var(--pad, 0px) - var(--safe-t) - var(--sp-2));
     max-height: none;
-    padding-bottom: 0;
-    border-radius: var(--r-xl);
-    box-shadow: var(--shadow-2);
-  }
-  .sheet.is-card:not(.is-open):not(.is-from-origin) {
-    transform: translate(-50%, calc(100% + var(--card-gap) + var(--card-gap-b0)));
   }
 }
 
@@ -6084,21 +5964,15 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .sheet.has-hero > :is(.sheet-hero, .sheet-body) { max-height: var(--side-h); }
   .sheet.has-hero > .sheet-hero {
     grid-area: 1 / 1; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain;
-    border-radius: inherit; border-top-right-radius: 0; border-bottom-right-radius: 0;
+    border-right: 1px solid var(--c-border);
   }
   .sheet.has-hero > .sheet-body { grid-area: 1 / 2; min-height: 0; overflow-y: auto; }
   .sheet.has-hero > .sheet-head { right: auto; width: calc(var(--hero-w) - var(--sp-3) * 2); }
   /* 頭の中は印の下に題（題の欄に段の幅を渡す）。 */
   .sheet.has-hero > .sheet-hero { flex-direction: column; gap: var(--sp-3); }
   .sheet.has-hero > .sheet-hero > :not(.hero-mark) { align-self: stretch; }
-  /* ボタンの帯（追加・保存）は右の段の底に留める。縦の紙は中身の最後に並べるだけ（components.css の .sheet-foot）だが、
-     横は右の段が窓より背が高く、左で題を打ったあと段を送らないと「追加」を押せなかった（11月1日）。 */
-  .sheet.has-hero > .sheet-body > .sheet-foot {
-    position: sticky; bottom: calc(var(--sp-5) * -1); z-index: 1;
-    margin: auto calc(var(--sp-5) * -1) calc(var(--sp-5) * -1);   /* 上は auto：中身が短い紙でも段の底に */
-    padding: var(--sp-3) var(--sp-5) var(--sp-5);
-    background: var(--c-sheet);
-    border-bottom-right-radius: var(--r-xl);
+  /* 決めのボタンは右の段の底に留める（段を送らないと「追加」を押せなかった。11月1日）。 */
+  .sheet.has-hero > .sheet-body > .sheet-foot { position: sticky; bottom: calc(var(--sp-5) * -1); z-index: 1;
   }
 }
 
@@ -6146,76 +6020,79 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 }
 
 /* =========================================================
-   R5 shopping の形（docs/redesign.md 6節・2026年11月11日）
+   買うもの・価格
 
-   リスト｜価格と品数 → カテゴリごとのカード（行 60px：絵の台 46px・品名 16px 太と「店・いつ」・値段 17px 太の墨・
-   比べたときだけ最安の王冠・丸 30px）→ 今日買ったもの（一枚の行）。価格も同じカードと行、二つ以上の店は棒で比べ最安を山吹に。
-   中身 768px からは左にリスト、右に選んだ品の値段と「そろそろ」（並べ替えは左の一列の中だけ）。
+   棚ごとの表。棚の頭は墨の線と名前と品数、行は左の列に絵・右に品名と「店・いつ」・右の端に値段（数字の書体で大きく）と丸。
+   比べたときだけ最安の札。価格も同じ行で、二つ以上の店は棒で比べる。中身 768px からは左にリスト、右に選んだ品の値段と「そろそろ」。
    ========================================================= */
-.face-n { margin-left: auto; font-family: var(--font-num); font-size: var(--fs-sm); color: var(--c-text-3); }
-#screen-prices .face-seg { padding-bottom: var(--sp-3); }
-/* 棚のカード：頭は色の点・名前・品数。行の線は端から端まで（見本）。 */
-:is(#screen-list, #screen-prices) .cat-group.is-run { --shelf-inset: 0px; padding-bottom: 0; overflow: clip; }
-:is(#screen-list, #screen-prices) .shelf-head { padding: var(--sp-3) var(--sp-4) var(--sp-1); font: var(--fw-bold) var(--fs-sub) var(--font); color: var(--c-text-2); }
-.shelf-head .chip-dot { width: 9px; height: 9px; background: var(--cat); }
-.shelf-n { margin-left: auto; font-family: var(--font-num); font-weight: var(--fw-regular); color: var(--c-text-3); }
-/* 行（買うもの・価格）：60px、絵は種類の色を 13% 敷いた 46px の台に、絵は札の色そのまま。 */
-#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product { min-height: var(--row-h-card); padding: var(--sp-2) 14px; gap: var(--sp-3); }
-#screen-list .item-wrap .item-emoji, #screen-prices .product-emoji {
-  display: grid; place-items: center; flex: none; align-self: center; width: 46px; height: 46px; margin: 0;
-  border-radius: var(--r-md); background: color-mix(in srgb, var(--cat, var(--c-text-3)) 13%, var(--c-surface)); color: var(--cat, var(--c-text-2));
+.face-n { margin-left: auto; font: 500 var(--fs-md) var(--font-num); color: var(--c-text-2); }
+/* 店・カテゴリの札の当たり（::after の 44px）が送る器の頭で切れないよう上に 4px。 */
+.shop-stores .chip-row, #screen-prices .chip-row { padding: 4px var(--gut) var(--sp-4); }
+:is(#screen-list, #screen-prices) .cat-group.is-run { margin: 0 0 var(--sp-6); }
+.shelf-head {
+  display: flex; align-items: baseline; margin: 0 0 0 var(--gut); padding: 8px var(--gut) 2px 0; border-top: 1px solid var(--c-text);
+  font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.4; color: var(--c-text);
 }
-#screen-list .item-wrap .item-emoji .p-icon, #screen-prices .product-emoji .p-icon { width: 26px; height: 26px; color: var(--cat); }  /* 入れもの：46の台 */
-/* 品名のボタンは行の背いっぱい（字の 22px だけだと行の上下を押しても開かない。R8 の的の総ざらい）。 */
+.shelf-head .chip-dot { display: none; }
+.shelf-n { margin-left: auto; font: 500 var(--fs-md) var(--font-num); color: var(--c-text-3); }
+/* 行の線は品名の頭から右の端まで。 */
+:is(#screen-list, #screen-prices) :is(.item-wrap, .product-wrap) + :is(.item-wrap, .product-wrap) { border-top: 0; }
+:is(#screen-list, #screen-prices) :is(.item-wrap, .product-wrap) + :is(.item-wrap, .product-wrap) > :is(.item, .product) {
+  background: linear-gradient(var(--c-border) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat var(--c-bg);
+}
+#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product { min-height: 66px; padding: var(--sp-2) var(--gut); gap: 0; }
+#screen-list .item-wrap .item-emoji, #screen-prices .product-emoji {
+  display: grid; place-items: center start; flex: none; align-self: center; width: var(--col); height: 48px; margin: 0; background: none; color: var(--c-ink);
+}
+#screen-list .item-wrap .item-emoji .p-icon, #screen-prices .product-emoji .p-icon { width: 32px; height: 32px; color: inherit; }  /* 入れもの：左の列の絵 */
+/* 価格の絵：いまリストにある品だけ刷り色、ほかは灰。 */
+#screen-prices .product:not(.is-listed) .product-emoji { color: var(--c-text-3); }
+/* 品名のボタンは行の背いっぱい（字の 22px だけだと行の上下を押しても開かない）。 */
 #screen-list .item-wrap .item-body, #screen-prices .product-wrap .product-main { align-self: stretch; justify-content: center; gap: 1px; margin-block: calc(-1 * var(--sp-2)); padding-block: var(--sp-2); }
 #screen-list .item-wrap .item-name, #screen-prices .product-name { font-size: var(--fs-lg); line-height: 1.35; }
-.item-fav { flex: none; display: inline-flex; align-self: center; color: var(--c-yamabuki-fill); }
+.item-fav { flex: none; display: inline-flex; align-self: center; color: var(--c-ink); }
 .item-fav .ui-ico { width: 14px; height: 14px; }  /* 入れもの：名前の横の小さな印 */
 .item-fav .ico-line { display: none; }
 .item-fav .ico-solid { display: block; }
-#screen-list .item-meta, #screen-prices .product-meta { min-height: 0; font-size: var(--fs-sub); color: var(--c-text-2); }
-#screen-list .item-price, #screen-prices .item-price { min-width: 3.5em; padding-left: 0; }
-/* docs/shopping.md「S1〜S4」：店の札・買った一拍の値段の欄・これまでの最安。 */
-/* 札の当たり（::after の 44px）が送る器の頭で切れないよう上に 4px。上の貼りつく帯（.wk-faces）の下 4px は上の札の当たりなので、
-   引き上げて重ねない（重ねると帯が上に描かれて取られる）。 */
-.shop-stores .chip-row { padding-block: 4px var(--sp-2); }
-.item-price-in { width: 5.4em; height: 36px; padding: 0 var(--sp-2); text-align: right; font: var(--fw-bold) var(--fs-row) var(--font-num); animation: fade-in var(--m-state) var(--ease-out); }
+#screen-list .item-meta, #screen-prices .product-meta { min-height: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
+.item-where { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 値段は値札の大きさで。¥ は一段小さく（頭の一字）。 */
+:is(#screen-list, #screen-prices) .item-price { flex-direction: row-reverse; align-items: center; gap: 7px; min-width: 3.5em; padding-left: var(--sp-2); }
+:is(#screen-list, #screen-prices) .item-price-amount { font: 700 calc(23px * var(--fs-k)) / 1.1 var(--font-num); letter-spacing: -.01em; }
+:is(#screen-list, #screen-prices) .item-price-amount::first-letter { font-size: .66em; font-weight: 500; }
+#screen-list .item-wrap .check { margin-left: var(--sp-4); }
+.item-price-store .crown { display: block; padding: 0 4px; border-radius: 3px; background: var(--c-primary-fill); color: var(--c-text-on); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 17px; }
+.item-price-store .crown svg { display: none; }
+.item-price-in { width: 5.4em; height: 40px; padding: 0 var(--sp-2); text-align: right; font: 700 calc(21px * var(--fs-k)) var(--font-num); animation: fade-in var(--m-state) var(--ease-out); }
 .pd-low { margin: 0; font-size: var(--fs-md); color: var(--c-text-2); }
 .pd-low b { font-family: var(--font-num); color: var(--c-text); }
 #screen-list .item-wrap .item.is-checked { opacity: .55; }
-/* 価格：二つ以上の店の棒は行の下に、品名の頭から（台 46＋空き 12）。 */
-#screen-prices .product { flex-wrap: wrap; row-gap: 6px; }
-#screen-prices .product > .pbars { flex: 1 0 100%; padding: 0 0 var(--sp-1) 58px; }
-/* 店ごとの値段の棒（productSheet.bars）。長さは scale（transform の原則）、描かれるときは左から伸びる。 */
+/* 店ごとの値段の棒（productSheet.bars）。長さは scale（transform の原則）、描かれるときは左から伸びる。行の下、品名の頭から。 */
+#screen-prices .product { flex-wrap: wrap; row-gap: 2px; }
+#screen-prices .product > .pbars { flex: 1 0 100%; gap: 2px; padding: 0 0 var(--sp-2) var(--col); }
 .pbars { display: flex; flex-direction: column; gap: var(--sp-2); }
-/* 店名の列は 8em（7em では「ドラッグストア」が「ドラッグス…」に切れた。点検14）。 */
-.pbar { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) minmax(4.2em, max-content); gap: 10px; align-items: center; font-size: var(--fs-md); color: var(--c-text); }
+.pbar { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) minmax(3em, max-content); gap: 10px; align-items: center; font-size: var(--fs-md); color: var(--c-text); }
 .pbar-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.pbar-b { display: block; height: 10px; border-radius: 5px; background: var(--c-surface-2); overflow: hidden; }
-.pbar-b > i { display: block; height: 100%; border-radius: 5px; background: var(--c-border-2); transform-origin: left center; scale: var(--w, 1) 1; animation: stack-grow var(--m-fill) var(--ease-out) both; }
-:is(.pbar, .price-row).is-best .pbar-b > i { background: var(--c-yamabuki-fill); }
-.pbar-y { text-align: right; font-family: var(--font-num); font-weight: var(--fw-bold); white-space: nowrap; }
-#screen-prices .pbar { font-size: var(--fs-sub); }
-#screen-prices .pbar-b { height: 6px; }
-/* 今日買ったもの：一枚の行（絵の台・題・品数・＞）。ひらくと下に買った行のカード。 */
-#screen-list .day-bought-head.tk-h { padding: var(--sp-2) calc(var(--sp-3) + var(--sp-1)) var(--sp-2); }
-#screen-list .day-bought-toggle {
-  display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0; text-align: left;
-  background: none; border: 0; box-shadow: none;
-  transition: scale var(--m-press) var(--ease);
-}
-#screen-list .day-bought-toggle > svg { color: var(--c-text-3); }
+.pbar-b { display: block; height: 12px; }
+.pbar-b > i { display: block; height: 100%; background: var(--c-ink-4); transform-origin: left center; scale: var(--w, 1) 1; animation: stack-grow var(--m-fill) var(--ease-out) both; }
+:is(.pbar, .price-row).is-best .pbar-b > i { background: var(--c-primary-fill); }
+.pbar-y { text-align: right; font: 500 calc(17px * var(--fs-k)) var(--font-num); white-space: nowrap; }
+.is-best .pbar-y { font-weight: 700; }
+#screen-prices .pbar { font-size: var(--fs-sm); color: var(--c-text-2); }
+#screen-prices .pbar-b { height: 8px; }
+/* 今日買ったもの：見出しの行を押すと下に買った行。 */
+#screen-list .day-bought { margin-top: var(--sp-8); }
+#screen-list :is(.day-bought-head, .trip-head).tk-h { padding: 0 var(--gut) var(--sp-1); }
+#screen-list .day-bought-toggle { display: flex; align-items: baseline; gap: var(--sp-2); width: 100%; min-height: 44px; padding: 0; text-align: left; background: none; border: 0; }
+#screen-list .day-bought-toggle > svg { align-self: center; color: var(--c-text-3); }
 .got-t { font-size: var(--fs-xl); color: var(--c-text); }
-.got-n { font-size: var(--fs-sub); font-weight: var(--fw-regular); color: var(--c-text-2); }
+.got-n { font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--c-text-2); }
 .got-n .cat-head-count { display: inline-block; color: inherit; font-weight: inherit; }
-#screen-list .day-bought.is-today > .item-list { margin-top: var(--sp-2); }
-/* 小見出し（今回買うもの・そのほか・ほかの日の買ったもの）は明朝 --fs-xl。 */
-#screen-list .trip-head.tk-h { padding: var(--sp-2) calc(var(--sp-3) + var(--sp-1)); }
 /* 右の段：選んだ品の値段（狭い幅は出さない）と、そろそろ。 */
-.sh-cmp { display: none; margin: 0 var(--sp-3) var(--sp-4); }
-.sh-cmp > .tk-h { padding: 0 var(--sp-1) var(--sp-2); }
-.sh-cmp-card { display: block; width: 100%; padding: 14px var(--sp-4); text-align: left; transition: scale var(--m-press) var(--ease); }
-.sh-cmp-card:active { scale: var(--press-wide); }
+.sh-cmp { display: none; margin: 0 var(--gut) var(--sp-8); }
+.sh-cmp > .tk-h { padding: 0 0 var(--sp-2); }
+.sh-cmp-card { display: block; width: 100%; text-align: left; }
+.sh-cmp-card:active { opacity: var(--press-fade); }
 /* 二列：窓 768〜839px（左の列なし）・中身 768px から（desk の器）・横にした電話。 */
 @media (min-width: 768px) and (max-width: 839.98px) {
   #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); align-items: start; padding-inline: var(--sp-2); }
@@ -6235,8 +6112,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .head:not(.is-month) ~ .panes #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(240px, 1fr); align-items: start; }
   .head:not(.is-month) ~ .panes #screen-list .sh-cmp { display: block; }
 }
-#screen-prices .product.is-listed .product-emoji { box-shadow: inset 0 0 0 1.5px var(--cat, var(--c-primary)); }
-.item-where { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* =========================================================
    R4 health の形（docs/redesign.md 6節・2026年11月11日）
