@@ -3048,7 +3048,7 @@
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
-        <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事だけ">${icon("carryBag")}</button>
+        <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事だけ">${icon("briefcase")}</button>
       </div>
     `);
     /* 今日｜週｜月 の右に 買うもの｜価格（daily の続きの面。app.js の shopSeg） */

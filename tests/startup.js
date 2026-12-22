@@ -56,6 +56,13 @@ const { open, checker } = require("./lib");
   c.check("前からの語で引ける（牛乳）", !!r.milk, r.milk);
   c.check("品物の絵が出る", r.mark);
   c.check("体重計（Phosphor に無い一枚）は icons-phosphor.js から出る", r.scale);
+  /* 名前の違う絵は黙って空になる（「仕事だけ」のボタンが、押せるのに見えなかった）。 */
+  const fsx = require("fs"), dir = require("path").join(__dirname, "../js"), used = new Set();
+  for (const f of fsx.readdirSync(dir).filter((x) => x.endsWith(".js") && !/^icons/.test(x))) {
+    for (const m of fsx.readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bicon\(\s*(?:[^()"]*\?\s*"([\w-]+)"\s*:\s*)?"([\w-]+)"/g)) { if (m[1]) used.add(m[1]); used.add(m[2]); }
+  }
+  const blank = await page.evaluate((ns) => ns.filter((n) => !KN.icons.svg(n)), [...used]);
+  c.check("icon(\"…\") で呼ぶ絵は、みな描ける", used.size > 40 && !blank.length, blank.join(" ") || String(used.size));
   c.check("空の絵は使っている5枚だけ（social の house を含む）", r.emptyArt === "basket,donePad,house,notebook,priceTag", r.emptyArt);
   await browser.close();
 

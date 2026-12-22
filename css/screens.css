@@ -2959,9 +2959,9 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .wk-work svg { width: 22px; height: 22px; }  /* 入れもの：仕事だけ */
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 /* 三つの頭（daily・買うもの・価格）で同じ字・同じ所。 */
-.wk-faces { flex-wrap: wrap; justify-content: flex-start; column-gap: clamp(20px, 7vw, 34px); }
-.wk-faces .seg { display: flex; flex: none; gap: clamp(12px, 4vw, 18px); padding: 0; background: none; }
-.wk-faces .seg-btn { min-height: 40px; padding: 0; background: none; box-shadow: none; font-size: calc(clamp(18px, 5.1vw, 21px) * var(--fs-k)); color: var(--c-text-3); white-space: nowrap; }
+.wk-faces { flex-wrap: wrap; justify-content: flex-start; column-gap: calc(clamp(20px, 7vw, 34px) / var(--fs-k) / var(--fs-k)); }   /* 字を大きくしたら、間から先に譲る（二段に折れない） */
+.wk-faces .seg { display: flex; flex: none; gap: calc(clamp(12px, 4vw, 18px) / var(--fs-k)); padding: 0; background: none; }
+.wk-faces .seg-btn { min-height: 40px; padding: 0; background: none; box-shadow: none; font-size: min(clamp(18px, 5.1vw, 21px) * var(--fs-k), max(21px, 6.1vw)); color: var(--c-text-3); white-space: nowrap; }
 .wk-faces .seg-btn[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); }
 .wk-faces .seg-btn.is-seg-slide::before { content: none; }
 .wk-faces .wk-work { margin-left: auto; }
