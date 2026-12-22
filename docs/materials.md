@@ -35,7 +35,7 @@ GitHub Pages で配る＝素材の元のファイルを、誰でも落とせる�
 - こと（108枚）：Phosphor Fill とよそのセット（手描きは無い）。空の画面 4枚（`empty-art.js`）：IconOven 3枚・andrsrxn 1枚（線・MIT）。
 - ノートの地：歌川広重『名所江戸百景』72枚（NDL イメージバンク・PDM）。
 - daily の紙：Wikimedia Commons の写真72枚。帯の空：同じく20枚（季節×時間帯。CC BY／BY-SA ほか）。
-- 水彩の挿絵：`img/think` 4枚・`img/set` 10枚（利用者の素材）。
+- 水彩の挿絵（利用者の素材。`img/think` 4枚・`img/set` 10枚）：使わなくなり、12月23日に外した。戻すなら `git checkout 1310afd -- img/think img/set`。
 
 ## 2. 字
 

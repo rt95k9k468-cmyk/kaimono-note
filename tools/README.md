@@ -105,3 +105,14 @@ Safari 本体にこのページを開かせます。開いたとたんに「カ�
   Apache License 2.0（`pdf.js-LICENSE`）。CDN から読まずに置いてあるのは、
   この道具が扱うのが心の中を書いたもので、**通信する先がそもそも無い**
   という状態にしておきたいからです。
+
+## rig/ — 頁を開いたまま、要る所だけ撮る・測る（使いやすさと見た目の直しに。docs/usability.md）
+
+架空の見本を一度だけ入れた頁を持ち続けるので、一枚 1〜3秒。日本語の字は `fc-list :lang=ja` で見て、無ければ上の Noto を。画と記録は `/tmp/kn` へ。
+- `DPR=2 tools/rig/restart.sh`：立てる・立て直す（css や js を直したあと）。
+- `python3 tools/rig/c.py 出力.png 文脈 席 x,y,w,h js …`：並べて撮る（四つ組で五枚まで。範囲と js は `-` で無し）。
+  文脈は `phone|pad|desk|small|side/light|dark[/日のずれ[/HH:MM]]`、席は `todo`（`+NN` で送る・`:週の面`・`@紙`）。
+- `python3 tools/rig/q.py 文脈 席 js`：測るだけ。`kit.sh`（social を五つ）・`set.sh`（設定の頁）は c.py の近道。
+- `node tools/rig/ux.js`：最初の一画面・押せる所の大きさを数で。前の版と比べるときは `git archive 1a7a3f2 | tar -x -C 別の所`
+  を別の口で配り、`KNURL=http://localhost:8791/` を付ける。
+- `tools/rig/t.sh 台本…`：試験を三本ずつ、要る行だけ。`python3 tools/rig/usage.py`：この会話で使った量。
