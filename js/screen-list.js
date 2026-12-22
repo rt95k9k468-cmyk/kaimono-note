@@ -916,7 +916,7 @@
     if (priceBox && best && bestStore) {
       priceBox.append(frag(html`
         <span class="item-price-amount">${yen(best.price * item.qty)}</span>
-        ${vs ? html`<span class="item-price-store"><span class="crown">${icon("crown", "is-sub")}最安</span></span>` : ""}
+        ${vs ? html`<span class="item-price-store"><span class="crown">最安</span></span>` : ""}
       `));
     }
     /* 値段が無い行は、空のまま（「値段は未登録」「値段はまだ」は出さない）。器は残るので、

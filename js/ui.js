@@ -2414,7 +2414,7 @@
       stores.forEach((s) => {
         const chip = node(html`
           <button type="button" class="chip" aria-pressed="${String(s.id === current)}">
-            <span class="dot" style="background:${s.color}"></span>${s.name}
+            ${s.name}
           </button>
         `);
         chip.addEventListener("click", () => {

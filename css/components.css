@@ -534,8 +534,8 @@ button, [role="tab"] {
   border-radius: var(--r-full);
   background: var(--cat, var(--c-text-3));
 }
-.chip[aria-pressed="true"] .chip-dot,
-.chip.is-on .chip-dot { background: currentColor; }
+/* 選ぶ札の点は出さない（選んだ印は札の塗り一つ。色の意味は持たせない）。 */
+.chip > .chip-dot { display: none; }
 
 /* `.chip-emoji` は**消しました**（描くところがもうありません）。 */
 
@@ -1009,18 +1009,11 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-name { display: flex; align-items: center; gap: var(--sp-2); }
 /* 名前の欄の当たりは 44px（redesign 11節）。上へ 5px 広げ、同じだけ引き上げる——字と下線の位置は変わらない。 */
 .pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; }
-.pd-fav {
-  display: grid; place-items: center; flex: none;
-  width: 36px; height: 36px;
-  border-radius: var(--r-full);
-  color: color-mix(in srgb, #fff 78%, transparent);
-  transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), scale var(--m-press) var(--ease);
-}
+.pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -10px; color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
-.pd-fav.is-on { background: #fff; color: var(--c-warn); }
+.pd-fav.is-on { color: var(--c-ink); }
 .pd-fav:active { scale: var(--press-dot); }
-.pd-hero .hero-node svg { width: 44px; height: 44px; }  /* 入れもの：紙の頭の丸 */
-.pd-size { padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--c-border); }
+.pd-size { padding: var(--sp-3) var(--sp-5) var(--sp-3) var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
 .sheet-detail:has(> .pd-chips) > div:empty { display: none; }
@@ -1028,17 +1021,8 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-chip { color: var(--c-text); }
 .pd-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
 .pd-chip[hidden] { display: none; }
-.pd-memo {
-  border: 1.5px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
-}
+.pd-memo { padding-left: var(--sp-4); border-radius: var(--r-sm); background: var(--c-surface-2); }
 .pd-memo[hidden] { display: none; }
-/* 頭の地・字・閉じる丸は `.sheet-hero` の土台のまま（V26、利用者「開いたときの色が暗い・濃い」10月5日。
-   やることの紙も10月21日に同じ顔へ）。品物の紙だけ、粒が白地にカテゴリの色の絵。 */
-.pd-hero .hero-node { background: var(--c-surface); color: var(--cat); box-shadow: none; }
-.pd-hero .pd-fav { color: var(--c-text-3); }
-.pd-hero .pd-fav.is-on { background: var(--c-surface); color: var(--c-warn); }
 /* 値段を足す欄（product-sheet.js の addPriceForm）。枠の箱は無し、お店の札は一列で横に送る。 */
 .price-add { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-1); scroll-margin-bottom: var(--sp-4); }
 /* 横にだけ送る。札の当たり（::after の 44px）が上下へ 4px はみ出し、帯が縦にも動いていた（11月26日、利用者）——
@@ -1048,8 +1032,8 @@ button.hero-node:active { scale: var(--press-dot); }
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
-  margin: -4px calc(var(--sp-4) * -1);
-  padding: 4px var(--sp-4);
+  margin: -4px calc(var(--sp-5) * -1);
+  padding: 4px var(--sp-5);
 }
 .price-add .chip-wrap::-webkit-scrollbar { display: none; }
 .price-add .chip { flex: none; }

@@ -234,7 +234,7 @@
             <button class="price-main js-open" aria-label="${st.name} ${yen(pr.price)}${up ? ` ${up.text}` : ""} ${relativeDate(pr.date)}${isBest ? " いちばん安い" : ""}。くわしく見る">
               <span class="price-store-wrap">
                 <span class="price-store">${st.name}</span>
-                ${isBest ? html`<span class="crown" aria-label="いちばん安い">${icon("crown", "is-sub")}</span>` : ""}
+                ${isBest ? html`<span class="crown" aria-label="いちばん安い">最安</span>` : ""}
                 <span class="pbar-b"><i style="--w:${(pr.price / max).toFixed(3)}"></i></span>
               </span>
               <span class="price-figures">
@@ -341,7 +341,6 @@
 
     const handle = KN.ui.sheet({
       title: st.name,
-      titleMark: KN.util.raw(`<span class="dot" style="background:${KN.util.escapeHtml(st.color)};width:14px;height:14px"></span>`),
       content: body,
       footer: node(html`<button class="btn btn-primary btn-block js-done">保存</button>`),
       menu: KN.ui.delMenu(removePrice, { sheet: () => handle, after: () => onChanged && onChanged() }),
@@ -755,7 +754,7 @@
       const st = store.getStore(storeId);
       const g = node(html`
         <div class="pd-hist-st">
-          <span class="pd-hist-name"><span class="dot" style="background:${st.color}"></span>${st.name}</span>
+          <span class="pd-hist-name">${st.name}</span>
         </div>
       `);
       list.slice().reverse().forEach((x, i, rev) => {

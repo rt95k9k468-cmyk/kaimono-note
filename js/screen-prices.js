@@ -356,7 +356,7 @@
           ${best && bestStore
             ? html`
                 <span class="item-price-amount">${yen(best.price)}</span>
-                ${prices.length > 1 ? html`<span class="item-price-store"><span class="crown">${icon("crown", "is-sub")}最安</span></span>` : ""}
+                ${prices.length > 1 ? html`<span class="item-price-store"><span class="crown">最安</span></span>` : ""}
               `
             : ""}
         </span>
