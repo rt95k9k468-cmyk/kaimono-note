@@ -2870,9 +2870,10 @@
       /* 右の縁に小口（その日の年。なぞると席1 のその日へ）。 */
       if (KN.seasonBook && KN.seasonBook.edgeOf) side.append(KN.seasonBook.edgeOf(day.slice(0, 4)));
     } else side.append(somedaySection(open));
-    /* social の今日の札（js/social-daily.js）。右の段（電話では時刻なしの上）の頭に。 */
+    /* social の今日の札（js/social-daily.js）。右の段（電話では時刻なしの上）の頭に。見開きでは頁の中へ——
+       段は頁と小口を横に並べるので、外に置くと三つ目の列になって頁が潰れる。 */
     const soc = day === todayKey() && KN.socialDaily ? KN.socialDaily.card() : null;
-    if (soc) side.prepend(soc);
+    if (soc) (side.querySelector(".tk-facing") || side).prepend(soc);
     el.append(side);
     if (sec.__done) el.append(doneSection(sec.__done));
     return el;

@@ -1557,6 +1557,19 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const dc = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),
     head: !!document.querySelector("#screen-todo .sd-card .js-home") }));
   t.check("daily の今日：social の札に、自分で入れた今日の予定・行事・期限の近いお礼", dc.head && dc.rows[0] === "試験の約束" && dc.rows.some((x) => /^誕生日/.test(x)) && dc.rows.some((x) => /^お礼/.test(x)), JSON.stringify(dc));
+  /* 札の置き場：電話は隣の札と同じ左右、見開き（820）は頁の中（段の三つ目の列になると、頁が端の細い帯に潰れる）。 */
+  const place = () => page.evaluate(() => {
+    const c = document.querySelector("#screen-todo .day-slide:not(.is-peek) .sd-card"), s = c.closest(".day-slide"), f = s.querySelector(".tk-facing"), R = (e) => e.getBoundingClientRect();
+    const off = [...c.querySelectorAll(".sd-hit")].map((h) => { const k = [...h.children].map(R); return Math.abs((Math.min(...k.map((x) => x.top)) + Math.max(...k.map((x) => x.bottom)) - R(h).top - R(h).bottom) / 2); });
+    return { l: Math.round(R(c).left), r: Math.round(innerWidth - R(c).right), off: Math.round(Math.max(...off)), over: s.scrollWidth - s.clientWidth, page: f && f.contains(c) ? Math.round(R(f).width) : 0 };
+  });
+  const seat = page.viewportSize(), phone = await place();
+  t.check("電話の札は左右に同じ余白・字は行の真ん中", phone.l === 16 && phone.r === 16 && phone.off <= 2, JSON.stringify(phone));
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.waitForFunction(() => document.querySelector("#screen-todo .day-slide:not(.is-peek) .tk-facing"), null, { timeout: 4000 }).catch(() => {}); await calm(page);
+  const pad = await place();
+  t.check("iPad の縦の見開き：札は右の頁の中で、頁の幅を取らない", pad.page > 260 && pad.over === 0, JSON.stringify(pad));
+  await page.setViewportSize(seat); await calm(page);
   await page.click("#screen-todo .sd-card .sd-row[data-plan] .sd-hit"); await calm(page);
   const dp = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-sum").value].join("|"));
   await page.click(".sheet .js-cancel"); await calm(page);
@@ -3039,6 +3052,9 @@ part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {
 part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => { KN.app.showScreen("social"); });
   await calm(page);
+  /* 送る器は画面の下まで届く（席の外にも余白があると、中身が下の帯の手前で切れて、下が空く）。 */
+  const foot = await page.evaluate(() => { const s = document.querySelector("#screen-social"); return Math.round(s.getBoundingClientRect().bottom - s.querySelector(".sc-sheet").getBoundingClientRect().bottom); });
+  t.check("面の紙は画面の下まで（帯の手前で切れない）", foot === 0, String(foot));
   /* ---------- 行を払う（右＝済・左＝あとで。設定 swipeAct でオフ。縦・左端・短い払いは何もしない） ---------- */
   await page.evaluate(() => {
     const L = KN.store.social, d = (n) => KN.social.addDays(KN.util.todayKey(), n);

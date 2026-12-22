@@ -25,11 +25,12 @@
 
    daily がここに入っていませんでした。＋を付けたときに足し忘れたもので、
    一覧のいちばん下の一件が、丸ボタンの下から出てこなくなっていました。 */
-/* 紙が器になった四つは、下の余白も紙の中が持ちます（器の外に余白を置いても、
-   中身の下には空きができません）。 */
+/* 紙が器になった五つは、下の余白も紙の中が持ちます（器の外に余白を置いても、
+   中身の下には空きができず、中身が帯の手前で切れます）。 */
 .screen[data-screen="archive"],
 .screen[data-screen="todo"],
 .screen[data-screen="list"],
+.screen[data-screen="social"],
 .screen[data-screen="diet"] { padding-bottom: 0; }
 
 /* The one button on the list screen. Middle and bottom, because that is
@@ -7511,11 +7512,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .wk-ev.is-social .wk-n { color: color-mix(in srgb, var(--kind-social), var(--c-text) 30%); }
 .wk-ev.is-social.is-prep .wk-n, .wk-ev.is-social.is-done .wk-n { color: var(--c-text-2); }
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
-.sd-card { margin: 0 0 var(--sp-3); padding: var(--sp-2) var(--sp-3); }
+.sd-card { margin: var(--sp-5) var(--sp-4) var(--sp-3); padding: var(--sp-2) var(--sp-4); }
+.tk-facing > .sd-card { margin: 0; }
 .sd-head { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .sd-h { font-weight: var(--fw-bold); color: var(--c-text-2); }
 .sd-go svg { width: var(--ico-sm); height: var(--ico-sm); }
 .sd-rows { list-style: none; margin: 0; padding: 0; }
 .sd-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h-compact); border-top: 1px solid var(--c-border); }
-.sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
+.sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }
