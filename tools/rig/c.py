@@ -14,5 +14,5 @@ while a:
     if box!="-":
         x,y,w,h=map(int,box.split(",")); j["clip"]={"x":x,"y":y,"width":w,"height":h}
     jobs.append(j)
-r=urllib.request.Request("http://localhost:8790",data=json.dumps({"out":out,"zoom":1,"jobs":jobs}).encode())
+r=urllib.request.Request("http://localhost:"+os.environ.get("RIG","8790"),data=json.dumps({"out":out,"zoom":1,"jobs":jobs}).encode())
 print(urllib.request.urlopen(r,timeout=100).read().decode())

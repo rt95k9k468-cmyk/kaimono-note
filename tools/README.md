@@ -115,4 +115,6 @@ Safari 本体にこのページを開かせます。開いたとたんに「カ�
 - `python3 tools/rig/q.py 文脈 席 js`：測るだけ。`kit.sh`（social を五つ）・`set.sh`（設定の頁）は c.py の近道。
 - `node tools/rig/ux.js`：最初の一画面・押せる所の大きさを数で。前の版と比べるときは `git archive 1a7a3f2 | tar -x -C 別の所`
   を別の口で配り、`KNURL=http://localhost:8791/` を付ける。
+- `node tools/rig/flows.js [名前…]`：毎日する15のことを実際に押して、手数・指の移動・的・待ち・見積もりの秒（`PATHS=1` で道すじ）。
+- 二つ目の台：`RIG=8792 KNURL=http://localhost:8791/ node rig.js`（前の版を並べて撮る。c.py・q.py にも同じ `RIG=`）。
 - `tools/rig/t.sh 台本…`：試験を三本ずつ、要る行だけ。`python3 tools/rig/usage.py`：この会話で使った量。

@@ -768,7 +768,7 @@ const { open, checker } = require("./lib");
         const s = document.querySelector(".sheet.is-note.is-open"), b = s.getBoundingClientRect(), v = s.querySelector(".note-view");
         const toc = s.querySelector(".note-toc-in");
         return { x: b.x, w: b.width, h: b.height, bottom: b.bottom, win: [innerWidth, innerHeight],
-          gap: v.querySelector(".nv-h .nv-t").getBoundingClientRect().top - v.querySelector(".nv-p").getBoundingClientRect().bottom,
+          gap: v.querySelector(".nv-h").getBoundingClientRect().top - v.querySelector(".nv-p").getBoundingClientRect().bottom, /* 行の器で。字の器は端末の字で 2px 動く */
           cover: s.querySelector(".js-cover").getBoundingClientRect().height,
           toc: getComputedStyle(toc).display === "none" ? 0 : toc.children.length };
       });

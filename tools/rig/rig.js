@@ -82,4 +82,4 @@ const launch=async()=>{if(!process.env.KNURL)await ensureServer();return browser
 module.exports={launch,getCtx,mk,shot,U};
 if(require.main===module)(async()=>{await launch();
  http.createServer((q,s)=>{let b="";q.on("data",d=>b+=d);q.on("end",async()=>{try{const r=JSON.parse(b);const t=Date.now();const rs=await Promise.all(r.jobs.map(j=>shot(j).catch(e=>({label:j.ctx+" "+j.screen,errs:[e.message.slice(0,300)]}))));if(r.out)await sheet(rs,r.out,r.zoom||1);
-   s.end(rs.map(x=>`${x.label}${x.out!=null?" → "+(typeof x.out==="string"?x.out:JSON.stringify(x.out)):""}${x.errs&&x.errs.length?" !! "+x.errs.join(" | "):""}`).join("\n")+`\n${Date.now()-t}ms\n`)}catch(e){s.end("ERR "+e.stack+"\n")}})}).listen(8790);console.log("up")})();
+   s.end(rs.map(x=>`${x.label}${x.out!=null?" → "+(typeof x.out==="string"?x.out:JSON.stringify(x.out)):""}${x.errs&&x.errs.length?" !! "+x.errs.join(" | "):""}`).join("\n")+`\n${Date.now()-t}ms\n`)}catch(e){s.end("ERR "+e.stack+"\n")}})}).listen(+process.env.RIG||8790);console.log("up")})();
