@@ -122,18 +122,10 @@
       hlabels.set(h.id, label);
       table.set(label, { kind: "household", id: h.id });
     }
-    /* 自由な字から名前を伏せる（段階2・3）。長い名前から。 */
-    const pairs = [];
-    if (level > 1) {
-      for (const p of people) {
-        for (const n of [p.displayName, p.kana, ...(p.aliases || [])]) {
-          if (n && n.length >= 2 && n !== labels.get(p.id)) pairs.push([n, labels.get(p.id)]);
-        }
-      }
-      for (const h of households) if (h.name && h.name.length >= 2 && level === 3) pairs.push([h.name, hlabels.get(h.id)]);
-      pairs.sort((a, b) => b[0].length - a[0].length);
-    }
-    const scrub = (t) => pairs.reduce((s, [n, l]) => s.split(n).join(l), String(t == null ? "" : t));
+    /* 自由な字から名前を伏せる（段階2・3。下の名・名字だけの字も）。家の名は段階3だけ——2では呼び方そのもの。 */
+    const scrub = level === 1 ? (t) => String(t == null ? "" : t) : KN.social.hider([
+      ...people.map((p) => [[p.displayName, p.kana, ...(p.aliases || [])], labels.get(p.id)]),
+      ...households.map((h) => [level === 3 ? [h.name] : [], hlabels.get(h.id)])]);
     return { label: (id) => labels.get(id) || "", hlabel: (id) => hlabels.get(id) || "", table, scrub };
   }
 
@@ -377,7 +369,8 @@
     const key = fk(bare) || fk(raw);
     const res = { name: raw, kind: want, status: "missing", id: null, ids: [] };
     const tbl = ctx.names || {}, kin = ctx.kin || {};
-    const hit = (k, kind) => { const v = tbl[k]; return v && v.kind === kind ? v : null; };
+    /* 前の依頼文の表には、そのあと消した人も残る。いま居る人・家にだけ結ぶ（居なければ登録の名前で引き直す）。 */
+    const hit = (k, kind) => { const v = tbl[k]; return v && v.kind === kind && live(kind === "person" ? ctx.people : ctx.households).some((x) => x.id === v.id) ? v : null; };
     const tryKind = (kind) => {
       const t = hit(raw, kind);
       if (t) return [t.id];
@@ -410,8 +403,9 @@
     const check = (text, why, line) => out.check.push({ text, why, line, on: true });
 
     for (const rawLine of blk.body.split(/\r?\n/)) {
-      const line = rawLine.trim();
-      if (!line) continue;
+      /* 返事の飾りを外す：コード枠・罫線・太字だけの行は飛ばし、箇条書きの頭（「- +予定」「1. +予定」）と行ごとの太字・枠は中身だけ読む。 */
+      const line = rawLine.trim().replace(/^(?:[-*・•]|\d+[.)])\s+(?=[*`]*[+＋~～〜✓✔?？\-－])/, "").replace(/^(\*\*|`)(.+)\1$/, "$2").trim();
+      if (!line || /^(?:```|~~~)[\w-]*$|^[*_=\-`#]+$/.test(line)) continue;
       const mk = MARK[line[0]];
       if (!mk) { inbox(line, "broken"); continue; }
       const segs = line.slice(1).split(/[|｜]/).map((s) => s.trim());
@@ -623,7 +617,22 @@
 
   /* ---------------- 反映と元に戻す ---------------- */
 
-  const backOf = (before, patch) => { const b = {}; for (const k of Object.keys(patch)) b[k] = Object.prototype.hasOwnProperty.call(before, k) ? before[k] : null; return b; };
+  const pick = (rec, patch) => { const b = {}; for (const k of Object.keys(patch)) b[k] = rec && Object.prototype.hasOwnProperty.call(rec, k) ? rec[k] : null; return b; };
+  const js = (x) => JSON.stringify(x == null ? null : x);
+  /** 一つの欄を戻した値。cur＝いま・back＝反映の前・to＝反映の直後。あとから手で直してあれば、反映が足したぶんだけを抜いて、手のぶんは残す。 */
+  function unmix(cur, back, to) {
+    if (js(cur) === js(to)) return back;
+    if (Array.isArray(cur) && Array.isArray(to)) {
+      const mine = to.map(js);
+      for (const x of (Array.isArray(back) ? back : []).map(js)) if (mine.includes(x)) mine.splice(mine.indexOf(x), 1);
+      return cur.filter((x) => { const i = mine.indexOf(js(x)); if (i >= 0) mine.splice(i, 1); return i < 0; });
+    }
+    if (typeof cur === "string" && typeof to === "string" && to.startsWith(back || "")) {
+      const line = to.slice((back || "").length).replace(/^\n/, ""), rows = cur.split("\n"), i = rows.lastIndexOf(line);
+      if (line && i >= 0) return rows.filter((_, n) => n !== i).join("\n");
+    }
+    return cur;
+  }
 
   /** 反映する。parsed.items のうち on の行、on の要確認（受信箱へ）、受信箱の行を棚に書く。
       ctx：parse と同じ（ruleCtx の材料）。L：KN.store.social。ex：この往復の棚 ai の id（occurrenceKey の頭）。
@@ -639,7 +648,7 @@
     const to = {};
     const hit = (k) => { to[k] = (to[k] || 0) + 1; };
     const put = (shelf, rec) => { const r = L.add(shelf, rec); adds.push({ shelf, id: r.id }); return r; };
-    const edit = (shelf, id, patch) => { const was = L.get(shelf, id) || {}; L.update(shelf, id, patch); edits.push({ shelf, id, back: backOf(was, patch) }); };
+    const edit = (shelf, id, patch) => { const was = L.get(shelf, id); edits.push({ shelf, id, back: pick(was, patch), to: pick(L.update(shelf, id, patch), patch) }); };
     const toInbox = (text, tag) => { put("inbox", { text: tag ? `${tag}：${text}` : text }); counts.inbox++; hit("メモ"); };
 
     /* 名前 → id（作る選びなら作る。同じ名前は一度だけ）。受信箱へなら null。 */
@@ -797,17 +806,30 @@
     });
   }
 
-  /** 反映を取り消す（足したものに消した印、直したものを前の値へ、消したものを戻す）。daily に足したものは外す。 */
-  function undo(diff, L) {
-    if (!diff) return;
+  /** 反映を取り消す（足したものに消した印、直したものを前の値へ、消したものを戻す）。daily に足したものは外す。
+      履歴からは何日あとでも押せるので、**あとから手で直したものは消さない**：足した一件が at（反映の時刻）より後に
+      直されていれば残し、直した欄は unmix で反映のぶんだけ抜く（to の無い古い履歴は、後に直されていれば触らない）。
+      戻り：残した一件の数。 */
+  function undo(diff, L, at) {
+    if (!diff) return 0;
+    const touched = (x) => { const r = at && L.get(x.shelf, x.id); return !!(r && !r.deletedAt && r.updatedAt > at); };
+    let kept = 0;
     for (const a of diff.adds || []) {
       if (a.shelf === "daily:todos") KN.store.removeTodo(a.id);
       else if (a.shelf === "daily:items") dropItem(a);
+      else if (touched(a)) kept++;
       else L.remove(a.shelf, a.id);
     }
     if ((diff.adds || []).some((a) => a.shelf === "daily:todos")) bell();
-    for (const e of (diff.edits || []).slice().reverse()) L.update(e.shelf, e.id, e.back);
+    const late = new Set((diff.edits || []).filter((e) => !e.to && touched(e)).map((e) => e.id));
+    for (const e of (diff.edits || []).slice().reverse()) {
+      if (late.has(e.id)) continue;
+      const cur = L.get(e.shelf, e.id), back = {};
+      for (const k of Object.keys(e.back)) back[k] = e.to ? unmix(cur && cur[k], e.back[k], e.to[k]) : e.back[k];
+      L.update(e.shelf, e.id, back);
+    }
     for (const r of diff.removes || []) L.restore(r.shelf, r.id);
+    return kept + late.size;
   }
 
   /* ---------------- 履歴（棚 ai） ---------------- */

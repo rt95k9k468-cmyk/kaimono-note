@@ -240,7 +240,7 @@
       }
       const rec = { date, personIds: [...ids], summary };
       for (const [k, v] of [["time", $(".js-time").value], ["place", $(".js-place").value.trim()], ["memo", $(".js-memo").value.trim()]]) if (v || d[k]) rec[k] = v;
-      if (!id && plan && date === t) rec.planned = true;
+      if (plan && date === t) rec.planned = true;   // 予定を今日へ直したときも。印が無いと、今日作った一件は「会った」に数える（ahead）
       return rec;
     };
     /* 物は会の一件を書いたあとに（結ぶ id が要る）。会の日を直したら、同じ日だった物の日も合わせる。戻す関数を返す。 */

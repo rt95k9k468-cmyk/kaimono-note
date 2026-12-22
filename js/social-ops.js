@@ -88,7 +88,7 @@
     const h = KN.ui.sheet({ title: "結婚記念日", content: body, footer: foot, guard: true });
     const submit = () => {
       const v = f.value.trim(), day = v ? V().parseDay(v, today()) : { date: null };
-      if (v && (!day || !day.date || !/\d{4}/.test(v))) { f.focus(); KN.ui.toast("年から入れてください"); return; }
+      if (v && (!day || !day.date || !/\d{4}/.test(v.normalize("NFKC")))) { f.focus(); KN.ui.toast("年から入れてください"); return; }
       h.close();
       L().setSettings({ weddingDate: day.date });
       KN.motion.fire("save");
@@ -115,7 +115,7 @@
     const submit = () => {
       const label = nm.value.trim(), day = V().parseDay(f.value.trim(), today());
       if (!label) { nm.focus(); return; }
-      if (!day || !day.date || !/\d{4}/.test(f.value)) { f.focus(); KN.ui.toast("年から入れてください"); return; }
+      if (!day || !day.date || !/\d{4}/.test(f.value.normalize("NFKC"))) { f.focus(); KN.ui.toast("年から入れてください"); return; }
       h.close();
       put(was ? all.map((a) => (a.id === cid ? { ...a, label, date: day.date } : a)) : [...all, { id: `an_${Date.now().toString(36)}`, label, date: day.date }]);
       KN.motion.fire("save");

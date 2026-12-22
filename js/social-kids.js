@@ -349,7 +349,9 @@
       paintBasis();
     }
     paint();
-    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
+    /* 節句は二年目から「初」が付かない。 */
+    const ev0 = pb.id === "sekku" && playEvent(pb.id, k, rows, today, basis);
+    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${ev0 && !/^初/.test(ev0.label) ? "節句" : pb.name}`, content: body });
   }
 
   /** alone（その段だけの頁）で空なら、絵と「〜はありません」。 */
@@ -692,7 +694,7 @@
     const read = () => {
       const text = $(".js-text").value.trim();
       if (!text) { $(".js-text").focus(); return null; }
-      const day = V().parseDay($(".js-date").value, KN.util.todayKey());
+      const day = V().parseDay($(".js-date").value, KN.util.todayKey(), true);
       if (!day) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
       return { childId: k.id, text, kind, date: day.date || KN.util.todayKey(), memo: $(".js-memo").value.trim() };
     };

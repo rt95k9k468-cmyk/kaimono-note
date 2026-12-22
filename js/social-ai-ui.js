@@ -200,10 +200,11 @@
 
   function undoRec(id) {
     const r = L().get("ai", id);
-    if (!r || !r.diff || r.undone) return;
-    A().undo(r.diff, L());
+    if (!r || !r.diff || r.undone) return 0;
+    const kept = A().undo(r.diff, L(), r.appliedAt);
     L().update("ai", id, { undone: true });
     KN.motion.fire("save");
+    return kept;
   }
 
   function pastePart() {
@@ -260,7 +261,7 @@
     const last = A().history(L()).find((x) => x.diff && !x.undone);
     if (last && last.id === r.id) {
       const b = node(html`<button type="button" class="btn btn-soft js-undo">元に戻す</button>`);
-      b.addEventListener("click", () => { undoRec(r.id); h.close(); KN.ui.toast("戻しました"); });
+      b.addEventListener("click", () => { const kept = undoRec(r.id); h.close(); KN.ui.toast(kept ? `戻しました。あとから直した${kept}件は残しました` : "戻しました"); });
       body.append(b);
     }
     const h = KN.ui.sheet({ title: purposeLabel(r), content: body });

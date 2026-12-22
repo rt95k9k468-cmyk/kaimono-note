@@ -329,16 +329,17 @@
     { id: "child", label: "子ども" }];
   const WALLETS = [{ id: "shared", label: "共通" }, { id: "self", label: "自分" }, { id: "spouse", label: "妻" }];
 
-  /** 日の欄を読む：「2026/12/24」「12/24」「12月24日」「20261224」→ { date }（年が無ければ today の年）。空は date:null、読めなければ null。 */
-  function parseDay(s, today) {
+  /** 日の欄を読む：「2026/12/24」「12/24」「12月24日」「20261224」→ { date }（年が無ければ today の年。past＝済んだことの欄なら、先の日は去年）。空は date:null、読めなければ null。 */
+  function parseDay(s, today, past) {
     const t = String(s || "").normalize("NFKC").trim();
     if (!t) return { date: null };
     const ymd = /^(\d{4})\D+(\d{1,2})\D+(\d{1,2})\D*$/.exec(t) || /^(\d{4})(\d{2})(\d{2})$/.exec(t);
     const md = !ymd && /^(\d{1,2})\D+(\d{1,2})\D*$/.exec(t);
     const y0 = +String(today || "").slice(0, 4) || new Date().getFullYear();
     const [y, m, d] = ymd ? [+ymd[1], +ymd[2], +ymd[3]] : md ? [y0, +md[1], +md[2]] : [];
-    if (!m || m > 12 || !d || d > new Date(Date.UTC(y, m, 0)).getUTCDate()) return null;
-    return { date: keyOf(y, m, d) };
+    const has = (yy) => d <= new Date(Date.UTC(yy, m, 0)).getUTCDate();
+    if (!m || m > 12 || !d || !has(y)) return null;
+    return { date: past && md && keyOf(y, m, d) > today && has(y - 1) ? keyOf(y - 1, m, d) : keyOf(y, m, d) };
   }
 
   /** 贈答の年（日の年。日が無ければ作った年——作った時刻は UTC なので手元の日に直してから。元日の0〜9時が前の年にならない）。 */
@@ -414,6 +415,8 @@
         let key = keyOf(y, mo, d);
         /* 年が無くて、過ぎたことのはずなのに一月より先なら、去年のこと。 */
         if (!ymd && (out.direction === "received" || out.direction === "given") && key > addDays(today, 31)) key = keyOf(y - 1, mo, d);
+        /* これから渡す物なのに過ぎた日なら、来年のこと（暮れに書く「1/10」）。来年に無い日（2/29）は動かさない。 */
+        if (!ymd && out.direction === "planned" && key < today && d <= new Date(Date.UTC(y + 1, mo, 0)).getUTCDate()) key = keyOf(y + 1, mo, d);
         out.date = key; out.dateFound = true; t = t.replace((ymd || md)[0], " ");
       }
     }
@@ -838,7 +841,42 @@
     return out;
   }
 
+  /** 名前を伏せる一本（画面の「名前を続柄で出す」と、AI へ渡す文）。rows：[[名の並び], 置き換える字]。戻り (字) => 字。
+      名そのもの・空白を抜いた形・切った語（下の名・名字・敬称の前）を、長いほうから一度で当てる。二人以上に当たる語は「◯◯」。
+      一字の漢字と三字までのかなは、ほかの語の一部（葵祭・りんご・アンケート）を巻きこまないよう、前が同じ種類の字でなく
+      （かなは助詞ならよい）、後ろが助詞・敬称・区切りのときだけ。後読み（?<!）は古い iPhone でファイルごと読めなくなるので、前の一字も掴んで書き戻す。 */
+  const HIDE_AFTER = "さん|くん|ちゃん|さま|たち|君|様|先生|から|より|まで|って|なら|だけ|[とのはがをにもへでや]";
+  const HIDE_TIGHT = [   // [その語か, 前に来てよい字, 後ろに来てよい字]
+    [/^\p{Script=Han}$/u, "[^\\p{Script=Han}々]", "[^\\p{Script=Han}々\\p{Script=Hiragana}]|誕生|入園|入学|卒園|卒業|発表|用|達"],
+    [/^\p{Script=Hiragana}{1,3}$/u, "[^\\p{Script=Hiragana}]|[とやのはがをにもへ]", "[^\\p{Script=Hiragana}]"],
+    [/^[\p{Script=Katakana}ー]{1,3}$/u, "[^\\p{Script=Katakana}ー]", "[^\\p{Script=Katakana}ー\\p{Script=Hiragana}]"],
+  ];
+  function hider(rows) {
+    const to = new Map(), len = (w) => [...w].length, any = (ws) => ws.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+    for (const [names, l] of rows) {
+      const words = new Set();
+      for (const x of names) {
+        const t = String(x || "").trim();
+        for (const w of [t, t.replace(/\s+/g, ""), ...t.split(/[\s（）()・／]+/)]) { words.add(w); words.add(w.replace(/(さん|くん|君|ちゃん|様|さま|先生)$/, "")); }
+      }
+      for (const w of words) if (w) to.set(w, to.has(w) && to.get(w) !== l ? "◯◯" : l);
+    }
+    for (const [, l] of rows) if (l) to.set(l, l);   // 置き換えた先の字（呼び名「健一おじさん」）の中の名には、もう当てない
+    const all = [...to.keys()].sort((a, b) => len(b) - len(a)), tight = HIDE_TIGHT.map(([is]) => all.filter((w) => is.test(w)));
+    const long = any(all.filter((w) => len(w) > 1 && !tight.some((ws) => ws.includes(w))));
+    /* どの組も「前の一字」「名」の二つの括り。長い語は前を見ないので空。 */
+    const src = long ? [`()(${long})`] : [];
+    tight.forEach((ws, i) => { if (ws.length) src.push(`(^|${HIDE_TIGHT[i][1]})${long ? `(?!${long})` : ""}(${any(ws)})(?=$|${HIDE_TIGHT[i][2]}|${HIDE_AFTER})`); });
+    if (!src.length) return (t) => String(t == null ? "" : t);
+    const re = new RegExp(src.join("|"), "gu");
+    return (t) => String(t == null ? "" : t).replace(re, (...g) => {
+      for (let i = 1; i < src.length * 2; i += 2) if (g[i + 1] !== undefined) return g[i] + to.get(g[i + 1]);
+      return g[0];
+    });
+  }
+
   KN.social = {
+    hider,
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,

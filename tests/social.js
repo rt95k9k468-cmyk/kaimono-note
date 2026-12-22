@@ -910,6 +910,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
       h: run("絵本を山田太郎さんに 1万円 クリスマス", "あげた"),
       i: run("12/24 絵本", "あげた"),
       j: run("ただのメモ", "メモ"),
+      k: [run("1/10 佐藤さんに絵本を贈る"), run("12/24 佐藤さんに絵本を贈る"), run("1/10 佐藤さんに絵本を贈った")].map((x) => `${x.dir}:${x.date}`).join("|"),
     };
   });
   t.check("解析：12/24 佐藤さん 絵本 → 向き・日・相手・品、行事はクリスマスと推定",
@@ -922,6 +923,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
     pg.e.ok && pg.e.dir === "given" && pg.e.date === "2026-12-07" && pg.e.item === "お土産" && pg.e.occ === "お土産", JSON.stringify(pg.e));
   t.check("解析：別名で相手が決まり、相手の誕生日の日なら誕生日と推す", pg.f.ok && pg.f.who === "sa" && pg.f.occ === "誕生日" && pg.f.guessed && pg.f.date === "2026-03-05", JSON.stringify(pg.f));
   t.check("解析：家の名前で相手が決まり、あげるは予定", pg.g.ok && pg.g.dir === "planned" && pg.g.house === "h1" && pg.g.item === "お歳暮" && pg.g.date === null, JSON.stringify(pg.g));
+  t.check("解析：年の無い日は、これから渡す物なら来る側の年・済んだことなら過ぎた側", pg.k === "planned:2027-01-10|planned:2026-12-24|given:2026-01-10", pg.k);
   t.check("解析：語順が逆でも読める（品を 名前さんに 1万円）", pg.h.ok && pg.h.who === "ta" && pg.h.item === "絵本" && pg.h.amt === 10000, JSON.stringify(pg.h));
   t.check("解析：相手が無ければ受信箱へ・ただのメモは贈答にならない", !pg.i.ok && !pg.j.ok && !pg.j.dir, JSON.stringify([pg.i, pg.j]));
 
@@ -1731,6 +1733,14 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 10, 9, 0)); await goFace(page, "home");
   const te = await today();
   t.check("今日の「予定」はこれから・今日の「会った」は記録。日が過ぎれば、書き直さずに記録へ移る", td === "12-08>試験の夜|,12-09>試験の昼|／12-08>試験の朝|" && te === "／12-09>試験の昼|,12-08>試験の夜|,12-08>試験の朝|", `${td} → ${te}`);
+  const re = await page.evaluate(async () => {
+    const L = KN.store.social, now = KN.util.todayKey(), r = L.add("interactions", { date: KN.social.addDays(now, 1), summary: "試験の繰り上げ", personIds: [] });
+    KN.socialLog.meetSheet(r.id); await window.__quiet();
+    const f = document.querySelector(".sheet .js-date"); f.value = now; for (const k of ["input", "change"]) f.dispatchEvent(new Event(k, { bubbles: true }));
+    document.querySelector(".sheet .js-ok").click(); await window.__quiet();
+    const x = L.get("interactions", r.id), out = [x.date === now, KN.socialLog.ahead(x, now)].join(); L.remove("interactions", r.id); return out;
+  });
+  t.check("今日つくった予定の日を今日へ直しても、まだ「これから」（会ったに回らない）", re === "true,true", re);
   await goFace(page, "home");
   const gv = (await rowsIn(page, ".sc-todo")).find((x) => /手みやげ/.test(x));
   await tick(page, '#screen-social .sc-todo .sc-row[data-kind="gift"] .check');
@@ -1986,6 +1996,10 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("今の時期：生後12か月の少し前に 1歳の定期接種（公式リンクつき）と初誕生が出て、段取りの段に五つ（男の子は端午）",
     tr.rows.some((r) => r[0] === "age.vaccine-1y" && r[2] && /から|あと/.test(r[1])) && tr.rows.some((r) => r[0] === "age.hatsutanjo")
     && tr.play.length === 5 && tr.play.some((x) => /^sekku:.*端午|^sekku:.*初節句/.test(x)), JSON.stringify(tr));
+  await page.click('#screen-social .sc-kid-play [data-play="sekku"] .sc-row-hit'); await calm(page);
+  const sekku = await page.textContent(".sheet .sheet-title");
+  t.check("段取りの紙：二年目の節句の題に「初」は付かない", /の節句$/.test(sekku.trim()), sekku);
+  await page.keyboard.press("Escape"); await calm(page);
   await page.click('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit');
   await calm(page);
   await page.click('.sheet .sc-care .js-booked .seg-btn[data-id="yes"]');
@@ -2130,7 +2144,9 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const hp = L.add("households", { name: "架空の親の家", region: "九州", owner: "both" }), ho = L.add("households", { name: "架空の他人の家", region: "九州", owner: "both" });
     const dad = L.add("people", { displayName: "架空の父", roles: ["father"], householdId: hp.id });
     S.houseSheet(ho.id); await wait(300); const other = !!q(".js-wed"); q(".js-cancel").click(); await wait(300);
-    S.houseSheet(hp.id); await wait(300); const shown = !!q(".js-wed"); q(".js-wed").value = "1977/4/29"; q(".js-ok").click(); await wait(400);
+    S.houseSheet(hp.id); await wait(300); const shown = !!q(".js-wed");
+    q(".js-wed").value = "4/29"; q(".js-ok").click(); await wait(200); const noYear = !!q(".js-wed") && !L.get("households", hp.id).weddingDate;
+    q(".js-wed").value = "1977/4/29"; q(".js-ok").click(); await wait(400);
     const wd = L.get("households", hp.id).weddingDate;
     KN.socialTies.eventSheet(null); await wait(350); const hidBirth = q(".js-due-f").hidden;
     q('.js-kind .chip[data-id="pregnancy"]').click(); await wait(100); const dueOn = !q(".js-due-f").hidden;
@@ -2138,13 +2154,13 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     q(".js-due").value = `${+today.slice(0, 4) + 1}-01-01`; [...document.querySelectorAll(".sheet .js-who .chip")].find((c) => c.textContent.includes(self.displayName)).click(); await wait(100);
     q(".js-ok").click(); await wait(450);
     const e = L.list("events").find((x) => x.kind === "pregnancy" && !x.deletedAt);
-    const out = { other, shown, wd, hidBirth, dueOn, due: e && e.dueDate, want: `${+today.slice(0, 4) + 1}-01-01` };
+    const out = { other, shown, noYear, wd, hidBirth, dueOn, due: e && e.dueDate, want: `${+today.slice(0, 4) + 1}-01-01` };
     if (e) L.remove("events", e.id);
     [dad, ...(had ? [] : [self])].forEach((p) => L.remove("people", p.id)); [hp, ho].forEach((h) => L.remove("households", h.id));
     return out;
   });
   t.check("入れる紙：近況は「妊娠」で出産予定日の欄が出る・家の紙の結婚した日は親の家だけで、保存すると残る",
-    pwed.hidBirth && pwed.dueOn && pwed.due === pwed.want && !pwed.other && pwed.shown && pwed.wd === "1977-04-29", JSON.stringify(pwed));
+    pwed.hidBirth && pwed.dueOn && pwed.due === pwed.want && !pwed.other && pwed.shown && pwed.wd === "1977-04-29" && pwed.noYear, JSON.stringify(pwed));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- 連絡の目安・次に会ったら、＋の会った・近況 ---------- */
@@ -2554,6 +2570,49 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && ap.back.inbox === 0 && ap.back.holds === 0 && ap.back.due === "2099-01-10" && ap.back.done === "open", JSON.stringify(ap));
   t.check("反映：「作る」を選べば家・人が一度だけ作られて贈答・やることに結ばれ、外した行は入らない。元に戻すで消える",
     ap.afterB.h && ap.afterB.who && ap.afterB.gift && ap.afterB.sg && ap.afterB.holds === 0 && ap.gone === 0, JSON.stringify(ap));
+
+  /* 名前を伏せる一本（画面の「続柄で出す」と AI へ渡す文が同じものを使う）。 */
+  const hd = await page.evaluate(() => {
+    const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey();
+    const h = KN.social.hider([[["試験 花子", "しけん はなこ"], "長女"], [["葵", "あおい"], "次女"], [["見本 健一", "健一おじさん"], "健一おじさん"], [["試験 太郎"], "自分"], [["りん"], "姪"], [["ケン"], "甥"]]);
+    const f = ["花子と葵と健一さんで食事", "葵祭と蓮根とりんごとアンケン", "試験さん", "葵、りんとあおいの誕生日", "健一おじさんへ", "葵誕生日", "試験花子・ケン"].map(h).join("|");
+    KN.store.reset();
+    const hh = L.add("households", { name: "試験の家", memo: "花子は水泳、葵は歌" });
+    L.add("people", { displayName: "試験 太郎", roles: ["self"], householdId: hh.id }); const ko = L.add("people", { displayName: "試験 花子", householdId: hh.id }); L.add("people", { displayName: "葵", householdId: hh.id });
+    L.add("interactions", { date: KN.social.addDays(today, 1), summary: "花子さんと葵で食事", personIds: [ko.id] });
+    const ctx = { ...KN.screens.social.ruleCtx(), today, holds: [], trips: [], ai: [] }, o = { personIds: [ko.id], householdIds: [hh.id] };
+    return { f, b: [1, 2, 3].map((level) => /花子|葵/.test(A.brief("weekly", ctx, { ...o, level }).text)).join() };
+  });
+  t.check("名前を伏せる：下の名・名字・一字の名まで。葵祭・りんごは残し、二人に当たる名字は ◯◯・呼び名の中の名は触らない",
+    hd.f === "長女と次女と健一おじさんさんで食事|葵祭と蓮根とりんごとアンケン|◯◯さん|次女、姪と次女の誕生日|健一おじさんへ|次女誕生日|長女・甥", hd.f);
+  t.check("AI へ渡す文：呼び名・続柄だけなら、メモや予定の中の下の名も出ない（実名のときは出る）", hd.b === "true,false,false", hd.b);
+
+  /* 返事の飾り・前の依頼文の表・あとから手で足したもの。 */
+  const ax = await page.evaluate(() => {
+    const L = KN.store.social, A = KN.socialAi, today = KN.util.todayKey(), out = {};
+    KN.store.reset();
+    const old = L.add("people", { displayName: "試験の友" }); L.remove("people", old.id);
+    const p = L.add("people", { displayName: "試験の友" }), h = L.add("households", { name: "試験の家", memo: "前のメモ" });
+    const ctx = () => ({ ...KN.screens.social.ruleCtx(), today, names: { 試験の友: { kind: "person", id: old.id } }, ids: {} });
+    const deco = A.parse(["**【取り込み】**", "```text", "- +予定 | 日時=2099-01-03 | 内容=試験の一 | 人=試験の友", "* **+相談 | 内容=試験の二**", "1. +相談 | 内容=試験の三", "`+相談 | 内容=試験の四`", "---", "```", "**【取り込み終わり】**"].join("\n"), ctx());
+    out.deco = [deco.items.length, deco.inbox.length, deco.check.length].join(); out.alive = deco.items[0] && deco.items[0].refs[0].id === p.id;
+    const q = A.parse(["【取り込み】", "+人メモ | 人=試験の友 | 内容=AIの近況", "+ほしい物 | 人=試験の友 | 品=AIの品", "+家メモ | 家=試験の家 | 内容=AIのメモ", "+予定 | 日時=2099-01-03 | 内容=AIの予定", "【取り込み終わり】"].join("\n"), ctx());
+    const r = A.apply(q, ctx(), L, "x9"), was = L.get("people", p.id);
+    L.update("people", p.id, { updates: [...was.updates, { date: today, text: "手の近況" }], wishes: [...was.wishes, { text: "手の品", done: false }] });
+    L.update("households", h.id, { memo: L.get("households", h.id).memo + "\n手のメモ" });
+    const kept = A.undo(r.diff, L), now = L.get("people", p.id);
+    out.undo = [now.updates.map((x) => x.text).join("+"), now.wishes.map((x) => x.text).join("+"), L.get("households", h.id).memo.replace(/\n/g, "/"), L.list("interactions").length, kept].join("|");
+    /* 反映の時刻よりあとに直した一件（足したもの）と、欄の控えを持たない古い履歴は、手を付けず数だけ返す。 */
+    const g = L.add("interactions", { date: today, summary: "あとで直した", personIds: [] });
+    const n = A.undo({ adds: [{ shelf: "interactions", id: g.id }], edits: [{ shelf: "people", id: p.id, back: { updates: [] } }], removes: [] }, L, "2020-01-01T00:00:00.000Z");
+    out.late = [n, !L.get("interactions", g.id).deletedAt, L.get("people", p.id).updates.length].join();
+    KN.store.reset();
+    return out;
+  });
+  t.check("返事の飾り（囲み・箇条書き・太字）を外して読み、メモに飾りの字を残さない", ax.deco === "4,0,0", ax.deco);
+  t.check("前の依頼文の表にある名前でも、消した人には結ばない（いま居る同じ名前の人へ）", ax.alive === true, String(ax.alive));
+  t.check("AI の「元に戻す」：反映が足したぶんだけ抜き、あとから手で足した近況・ほしい物・メモは残る", ax.undo === "手の近況|手の品|前のメモ/手のメモ|0|0", ax.undo);
+  t.check("AI の「元に戻す」：あとから直した一件と、控えの無い古い履歴には手を付けない", ax.late === "2,true,1", ax.late);
 
   /* ---------- Phase 8 区切り2：AI の面（ブリーフ・貼り戻し・差分・履歴） ---------- */
   await page.evaluate(() => {
@@ -3578,6 +3637,14 @@ part("年明け", { at: [2027, 1, 3] }, async ({ page, t }) => {
       next: KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), "2027-12-10").filter((s) => s.cardId === "annual.nengajo" && s.status !== "done").length }; });
   t.check("1月に開くと、届いたばかりの年（2027年の年賀状）。付けた印は前の暮れの欄へ、次の暮れの年賀状はまた出る",
     head.trim() === "2027年の年賀状" && o.g.join("|") === "2026,true,true" && o.ys === "2026,2026,2027" && o.next === 1, JSON.stringify([head, o]));
+  /* 済んだことの日は、年を書かずに先の日になるなら去年（screen.md「年の無い日」）。 */
+  await page.evaluate(() => { KN.store.social.add("people", { displayName: "試験の子", roles: ["child"], birthDate: "2025-06-01" }); });
+  await goFace(page, "kids");
+  await page.click("#dock .js-new"); await calm(page);
+  await page.click('.sheet.is-open .act-row:has-text("ことば")'); await calm(page);
+  await page.fill(".sc-word .js-text", "わんわん"); await page.fill(".sc-word .js-date", "12/24"); await page.click(".js-ok:visible"); await calm(page);
+  const wy = await page.evaluate(() => KN.store.social.list("words").map((w) => w.date).join());
+  t.check("年明けに「12/24」と書いた子どものことばは、去年の12月24日", wy === "2026-12-24", wy);
 });
 
 /* さがす（screen.md「さがす」）：上の帯の虫めがねから、入れたものを一度に */

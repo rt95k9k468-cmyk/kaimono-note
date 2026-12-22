@@ -242,6 +242,7 @@
     ["おぼえた振り分け", ["tasks", "learned"], "振り分け"],
     ["ノートブック", ["notes", "notesBooks"], "ノートブック"],
     ["タグ", ["notes", "notesTags"], "タグ"],
+    ["social の設定", ["social"], "social ソーシャル 家族 知らせ 続柄 名前 写真 AI 書き出し 書き出す"],
   ];
   function findSettings(q) {
     if (!q || q.length < 2) return [];

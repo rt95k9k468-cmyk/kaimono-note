@@ -1394,8 +1394,8 @@
       if (!name) { $(".js-name").focus(); return null; }
       const rec = { name, region, owner };
       if (wed) {
-        const w = KN.social.parseDay($(".js-wed").value, KN.util.todayKey());
-        if (!w) { $(".js-wed").focus(); KN.ui.toast("日を読めませんでした"); return null; }
+        const v = $(".js-wed").value.trim(), w = KN.social.parseDay(v, KN.util.todayKey());
+        if (!w || (v && !/\d{4}/.test(v.normalize("NFKC")))) { $(".js-wed").focus(); KN.ui.toast(w ? "年から入れてください" : "日を読めませんでした"); return null; }
         rec.weddingDate = w.date;
       }
       body.querySelectorAll("[data-k]").forEach((f) => { rec[f.dataset.k] = f.value.trim(); });

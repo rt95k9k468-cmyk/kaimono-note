@@ -191,19 +191,11 @@
       return [h, mem.some((p) => has(p, "self") || has(p, "spouse")) ? "わが家" : /^(父|母|親)$/.test(l) ? "実家"
         : /^(義父|義母|義理の親)$/.test(l) ? "義実家" : l ? `${l}の家` : "家"];
     }), hlab);
-    /* 名前・よみ・呼び名と、その空白で切った語。二人以上に当たる語（名字）は「◯◯」。長い語から当てる。 */
-    const pairs = new Map(), shared = new Set();
-    const put = (n, l) => { n = String(n || "").trim(); if ([...n].length < 2 || n === l) return;
-      if (pairs.has(n) && pairs.get(n) !== l) shared.add(n); else pairs.set(n, l); };
-    for (const p of P) for (const n of [p.displayName, p.kana, ...(p.aliases || [])]) {
-      put(n, lab.get(p.id)); for (const w of String(n || "").split(/[\s　]+/)) put(w, lab.get(p.id)); }
-    for (const h of H) { put(h.name, hlab.get(h.id)); put(String(h.name || "").replace(/家$/, ""), hlab.get(h.id)); }
-    for (const n of shared) pairs.set(n, "◯◯");
-    const keys = [...pairs.keys()].sort((a, b) => b.length - a.length);
-    const re = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g") : null;
-    return (mt = { lab, hlab, re, pairs });
+    const hide = KN.social.hider([...P.map((p) => [[p.displayName, p.kana, ...(p.aliases || [])], lab.get(p.id)]),
+      ...H.map((h) => [[h.name, String(h.name || "").replace(/家$/, "")], hlab.get(h.id)])]);
+    return (mt = { lab, hlab, hide });
   }
-  const masked = (t) => { const T = maskTable(); return T.re ? String(t).replace(T.re, (m) => T.pairs.get(m)) : t; };
+  const masked = (t) => maskTable().hide(t);
   /** 続柄の呼び方（人か家の id。仮名でなければ ""）。 */
   const maskLabel = (id) => (maskOn() ? maskTable().lab.get(id) || maskTable().hlab.get(id) || "" : "");
   function scrub(n) {
