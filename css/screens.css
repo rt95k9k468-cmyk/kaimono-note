@@ -2666,8 +2666,6 @@ button.section-note:active { opacity: var(--press-fade); }
 /* キーボードで押し上げたぶんの余白（kbRoom）。しまっても紙が下がらない。 */
 .diet-kb-room { flex: none; pointer-events: none; }
 
-.diet-suggest { margin-top: -4px; }
-
 /* ---- 気づいたこと ---- */
 
 .diet-findings { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -2705,7 +2703,6 @@ button.section-note:active { opacity: var(--press-fade); }
   overflow-x: auto; white-space: pre; color: var(--c-text-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.diet-suggest-box { display: flex; flex-direction: column; gap: var(--sp-2); }
 
 /* 横にならぶ入力欄。iPhoneの幅でも折り返して収まるように。 */
 .field-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
@@ -4495,7 +4492,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* ---- 単色シルエットは、カテゴリの色に字の色を 15% 混ぜて塗る（線の絵が台の上で薄れない）。--cat が無い所は基調色。
    買うもの・価格の行は札の色そのまま（R5。札は字の濃さを持つ）。 ---- */
-.icon-pick-mark .p-icon.is-todo,
 .low-mark .p-icon.is-todo,
 .icon-cell-mark .p-icon.is-todo {
   color: color-mix(in srgb, var(--cat, var(--c-primary)) 85%, var(--c-text));

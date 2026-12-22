@@ -68,7 +68,7 @@
     return true;
   }
 
-  /* ---------------- 買うものの直し（docs/desk.md「買うものを直せる」） ----------------
+  /* ---------------- 買うものの直し（docs/desk.md「写しの端末でも直せる」） ----------------
      store の replicaUpdate が一回の操作を一件の依頼 shop にする（edit）。ops：
        set { t, s: "items"|"products"|"todos", id, was: {欄: 前}, set: {欄: 後} } ／ del { t, s: "items", id, was: { checked } } ／ del { t, s: "products", id, was: 一件 } ／ add { t, id, name, 欄… }
      当てるのは前の値がいまもそのままの欄だけ。無い品は戻さない。ここに無い欄・並べ替え・値段・新しい品物は依頼にしない。

@@ -60,7 +60,7 @@ const { open, checker } = require("./lib");
   await into("daily");
 
   /* 一日の道は 上・下・出さない（2026年10月19日。前は「一日の道を出す」のスイッチ）。
-     短い選択肢は一枚を重ねず、行の値のところに小窓（2026年10月24日。docs/settings.md の「その場で選ぶ」）。 */
+     短い選択肢は一枚を重ねず、行の値のところに小窓（2026年10月24日。docs/settings.md の「行の値のところに小窓」）。 */
   const menu = ".note-pop.set-menu.is-open";
   const pickIn = async (row, item) => {
     await rowOf(row).click();

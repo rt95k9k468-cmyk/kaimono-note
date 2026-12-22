@@ -1,5 +1,5 @@
 /* ノートの取り込み：原本・PDF の字・imports/（js/note-import.js・note-notion.js・note-file.js・
-   docs/notes-unify.md「取り込みで決めたこと」）。
+   docs/notes-unify.md「取り込み（Notion・Evernote。パソコンで）」）。
 
    画像は縮めた行のすぐ下に原本の行（files/<SHA>.png・中身はそのまま）／読む姿では原本の行を畳み、画像を押すと
    原本に差しかえる／冒頭は空・検索に名前／PDF の字を pdf.js で一度だけ（meta `ft:<id>`・検索に当たる）／

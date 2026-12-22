@@ -130,7 +130,7 @@ const away = async (page, tab) => {
     await browser.close();
   }
 
-  /* ---- RM：棒は左の札から順に・日を替えたら描き直す・入りは上から順に（docs/motion.md「入りと順送り」） ---- */
+  /* ---- RM：棒は左の札から順に・日を替えたら描き直す・入りは上から順に（docs/motion.md「入りは」） ---- */
   {
     const { browser, page, errors } = await open({ before: async (cx, p) => { await p.clock.setFixedTime(AT); } });
     await page.evaluate(() => {

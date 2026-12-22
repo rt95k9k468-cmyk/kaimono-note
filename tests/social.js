@@ -721,6 +721,12 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { id: p.photo && p.photo.id, img: !!document.querySelector('.sheet .sc-step-face[data-id="' + p.id + '"] img'), step: document.querySelector(".sheet .sc-step").dataset.step }; });
   t.check("写真の丸：選ぶ→位置の紙（指で寄せると端で止まる）→決めると人に写真の id・紙の顔に写る",
     /^0px 0px$|^0px$/.test(tx) && /^[0-9a-f]{16}$/.test(ph.id || "") && ph.img && ph.step === "photo", `${tx}|${JSON.stringify(ph)}`);
+  /* 開けない写真（パソコンの HEIC など）：位置の紙が空の丸のまま残らない */
+  const dead = await page.evaluate(async () => {
+    const got = await Promise.race([KN.socialSetup.placeSheet(new File([new Uint8Array(64)], "x.heic", { type: "image/heic" })), new Promise((r) => setTimeout(r, 3000, "閉じない"))]);
+    return { got, say: [...document.querySelectorAll(".toast")].map((e) => e.textContent).join() };
+  });
+  t.check("開けない写真は、位置の紙を閉じて知らせる", dead.got === null && /写真を開けませんでした/.test(dead.say), JSON.stringify(dead));
   await page.keyboard.press("Escape");
   await calm(page);
   await page.evaluate(() => KN.store.social.setSettings({ setup: { skip: ["spouse", "kids", "photo", "home-self", "home-spouse", "region"] } }));
@@ -2741,6 +2747,22 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     /^【くらしノート いつもの指示】/.test(sd.s2) && !/\d{4}-\d{2}-\d{2}|T-\d/.test(sd.s2) && !/^[~✓-]やること/m.test(sd.s2) && /^\+贈答 \|/m.test(sd.s2) && /^\?要確認/m.test(sd.s2)
     && /出産・結婚/.test(sd.s2) && /^呼び方：.*自分.*妻/m.test(sd.s2) && /おかあさん/.test(sd.s2) && !/試験の(本人|妻|母)/.test(sd.s2) && !/知人/.test(sd.s2)
     && /^家：わが家/m.test(sd.s2) && /試験の本人/.test(sd.s1), sd.s2);
+  /* 写せなかったとき：言葉のとおり、選んだ字が画面に出ている */
+  const cpNo = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), ex = document.execCommand;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: () => Promise.reject(new Error("no")) } });
+    document.execCommand = () => false;
+    KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "social" }]);
+    await wait(500);
+    [...document.querySelectorAll(".set-layer:last-child .set-row")].find((e) => /いつもの指示をコピー/.test(e.textContent)).click();
+    await wait(300);
+    const ta = document.querySelector("body > textarea[readonly]"), out = { say: [...document.querySelectorAll(".toast")].map((e) => e.textContent).join(), all: !!ta && ta.value.length > 100 && ta.selectionEnd - ta.selectionStart === ta.value.length };
+    if (ta) ta.blur();   // 欄を離れると、自分で消える
+    document.execCommand = ex; delete navigator.clipboard;
+    KN.app.showScreen("social");
+    return out;
+  });
+  t.check("いつもの指示：写せないときは、選んだ字を画面に出す", cpNo.all && /字を選びました/.test(cpNo.say), JSON.stringify(cpNo));
   t.check("いつもの指示：日記は日記の日付から数え、拾う物だけ・感想や助言は書かない・無ければ枠なし（取1）",
     /^- 日記を貼ったら.*日記の日付/m.test(sd.s2) && /^- 日記から拾うのは.*感想・評価・助言は書かない/m.test(sd.s2) && /無ければ枠は付けない/.test(sd.s2), sd.s2);
   t.check("貼り戻しの名前：呼び方の表が無くても 妻・母（続柄）で人に結び、娘が二人なら選ばせる",

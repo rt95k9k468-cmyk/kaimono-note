@@ -162,7 +162,7 @@ CLAUDE.md から見出しごと移した、詳しい決めごと（2026年9月26
 - **字は大きく、薄くしない**：残した説明は 15px 前後（`--set-fs-foot` 15px、
   `.diet-note` `.field-hint` `.diet-steps` は `--fs-md`）、色は `--c-text-2`。
   小さく薄く長く書くのが、いちばん読まれない形だった。
-- 空の欄（`.field-hint:empty` / `.icon-pick-sub:empty`）は出さない。
+- 空の欄（`.field-hint:empty`）は出さない。
 
 ### 色
 

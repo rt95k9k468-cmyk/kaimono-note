@@ -349,15 +349,6 @@
   --m-flash: 1.4s;
   /* 暦の日の一度きり（js/moment.js）：節気の初日に窓を流れる粒の、最初から最後まで。光は --m-flash。 */
   --m-moment: 4.2s;
-  /* 道の人の一歩（やることを開いたとき、前に見た点から「いま」まで四歩で
-     追いつく。day-road.js の「歩く」）。上がり下がりの台形を足して、全体で
-     1.5s（2.0s から。2.0 の roadmap の V6「長くても約1.5秒」）。 */
-  --m-walk: .3s;
-  /* 寝床の z Z がのぼる一回（道を外れた時間に開いているあいだ、くり返す。
-     day-road.js の「寝床」）。寝息の一息くらい、ゆっくり。 */
-  --m-snore: 2.6s;
-  /* いつかの丸がゆっくり浮き沈みする一回（道の外に置いた丸を見落とさないように。くり返す）。 */
-  --m-float: 3.2s;
   /* 開いたとき、満ちる（health の輪が 0 から満ち、真ん中の数も一緒に数え上がる。
      motion.js の arrive、docs/motion.md の「開いたとき、満ちる」）。「グン」と
      言えるよう、出だしが速く終わりが長い `--ease-out` で使います。
@@ -448,7 +439,7 @@
 :root { --font-num: ui-rounded, var(--font); }
 :root[data-font="mincho"] { --font-num: var(--font); }
 .mono-num, .cal-n, .day-m, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
-.due-time, .carry-was, .carry-n, .row-times, .when-btn, .price-amount, .log-price,
+.due-time, .carry-was, .when-btn, .price-amount, .log-price,
 .tl-time, .tl-band-time, .up-time, .urge-row-time,
 .ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }
 
@@ -594,16 +585,6 @@
   :root:not([data-theme="light"]) { --cat-fill: 32%; --cat-line: 46%; }
 }
 :root[data-theme="dark"] { --cat-fill: 32%; --cat-line: 46%; }
-
-/* 絵の輪郭線。純黒ではなく茶を含んだ暗色——食べものと
-   日用品が並ぶ画面で、純黒は硬く、すべてがプラスチックに見えます。
-   暗い画面では少し沈めます。明るい面と同じ濃さのままだと、暗い地の上で
-   線だけが浮いて、絵が切り抜きに見えるので。 */
-:root { --ic-line: #4a423b; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ic-line: #37312c; }
-}
-:root[data-theme="dark"] { --ic-line: #37312c; }
 
 /* ---------------- reset ---------------- */
 

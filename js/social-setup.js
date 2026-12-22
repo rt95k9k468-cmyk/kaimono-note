@@ -116,6 +116,7 @@
         v.x = (v.S - v.w * v.k0) / 2; v.y = (v.S - v.h * v.k0) / 2;
         clamp();
       };
+      img.onerror = () => { h.close(); KN.ui.toast("写真を開けませんでした"); };
       img.src = url;
       const pts = new Map();
       let last = null;

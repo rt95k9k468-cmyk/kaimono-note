@@ -986,8 +986,8 @@
     if (SIDEWAYS && SIDEWAYS.addEventListener) SIDEWAYS.addEventListener("change", applyRail);
     watchGlass();
     watchWriting();
-    /* アプリへ戻ってきたときも、開いたときと同じく満ちます（道の人が歩くのと
-       同じ二つの入口。docs/todo-timeline.md の「歩く」）。bfcache から戻った
+    /* アプリへ戻ってきたときも、開いたときと同じく満ちます
+       （docs/motion.md の「開いたとき、満ちる」）。bfcache から戻った
        ときは visibilitychange が来ないことがあるので、pageshow も聞きます。 */
     const arriveHere = () => {
       KN.motion.arrive(document.querySelector(`.screen[data-screen="${active}"]`));
