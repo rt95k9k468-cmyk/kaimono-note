@@ -255,28 +255,6 @@
     return { year: d.getFullYear(), month: d.getMonth() };
   }
 
-  function moveRing(grid, cell, jump) {
-    if (!grid) return;
-    let ring = grid.querySelector(".cal-ring");
-    if (!ring) {
-      ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
-      grid.prepend(ring);
-    }
-    if (!cell) { ring.classList.remove("is-on"); return; }
-    const n = cell.querySelector(".cal-n");
-    if (!n) return;
-    const g = grid.getBoundingClientRect();
-    const b = n.getBoundingClientRect();
-    if (!g.width || !b.width) return;
-    const first = !ring.classList.contains("is-on");
-    ring.classList.toggle("is-jump", !!jump || first);
-    ring.style.transform = `translate(${(b.left - g.left).toFixed(1)}px, ${(b.top - g.top).toFixed(1)}px)`;
-    ring.classList.add("is-on");
-    if (jump || first) {
-      requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("is-jump")));
-    }
-  }
-
   function calendar() {
     /* 見出しの行（月・年・「週」の札・‹ ›）は、まるごと上のバーへ移しました
        ——やることと同じ組みです。日付の題そのものが「押すと暦が開く」
@@ -513,7 +491,7 @@
          置き直します（やることの commit と同じ）。 */
       const crossed = U.otherWeek(was, here);
       if (crossed) U.slideWeek(els.cal, here > was ? 1 : -1);
-      if (grid) moveRing(grid, cell, crossed);
+      if (grid) KN.calGrid.ring(grid, cell, crossed);
     }
   }
 
@@ -571,13 +549,13 @@
         viewDay = key === U.todayKey() ? null : key;
         const at = String(key).slice(0, 7);
         viewMonth = at === ymOf(new Date()) ? null : at;
-        if (!out) moveRing(grid, cell);
+        if (!out) KN.calGrid.ring(grid, cell);
         render();
       },
     });
     if (only) return;                     // 離れたところへ組んだぶん（上を参照）
     markWeek(sec, viewDay || today);
-    moveRing(grid, grid.querySelector(`.cal-day[data-day="${viewDay || today}"]`), true);
+    KN.calGrid.ring(grid, grid.querySelector(`.cal-day[data-day="${viewDay || today}"]`), true);
   }
 
 

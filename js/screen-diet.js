@@ -693,46 +693,10 @@
     live: () => els.cal, shown: () => shownMonth(), fill: (tmp, only) => fillCalendar(tmp, only),
   });
 
-  /* ---------------- 選んでいる日の輪 ----------------
-
-     輪は枠ごとに描かず、一つだけ置いて滑らせます。日を押したとき、
-     消えて別の場所に現れるのではなく、**そこまで動いて**ほしいので。
-     月をめくったときや、画面を組み直したときは滑らせません（前にいた
-     場所と関係のないところから飛んでくるため）。 */
-  function moveRing(grid, cell, jump) {
-    if (!grid) return;
-    let ring = grid.querySelector(".cal-ring");
-    if (!ring) {
-      ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
-      grid.prepend(ring);
-    }
-    const k = (ring._k = (ring._k || 0) + 1);   // 待つあいだに次が来たら、古い一拍は置かない
-    if (!cell) { ring.classList.remove("is-on"); return; }
-    /* 測るのは並べ終えた後・描く前で（総点検 速2。head.js の laidOut と同じ）。組んだ同じ拍で測ると、
-       からだの席まるごとを描く前にもう一度並べ直す。ResizeObserver は見はじめに必ず一度、同じコマの描く前に知らせる。 */
-    const ro = new ResizeObserver(() => { ro.disconnect(); if (ring._k === k && grid.isConnected && cell.isConnected) ringAt(grid, ring, cell, jump); });
-    ro.observe(grid);
-  }
-  function ringAt(grid, ring, cell, jump) {
-    const n = cell.querySelector(".cal-n");
-    if (!n) return;
-    const g = grid.getBoundingClientRect();
-    const b = n.getBoundingClientRect();
-    if (!g.width || !b.width) return;              // まだ並んでいない
-    const first = !ring.classList.contains("is-on");
-    ring.classList.toggle("is-jump", !!jump || first);
-    ring.style.transform = `translate(${(b.left - g.left).toFixed(1)}px, ${(b.top - g.top).toFixed(1)}px)`;
-    ring.classList.add("is-on");
-    if (jump || first) {
-      // 次からは滑らせます（描き直した直後の一回だけ跳ばせたいので）。
-      requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("is-jump")));
-    }
-  }
-
   /** いま見ている日へ、輪を置きます。 */
   function placeRing(jump) {
     if (!els.cal) return;
-    moveRing(els.cal.querySelector(".cal-grid"),
+    KN.calGrid.ring(els.cal.querySelector(".cal-grid"),
       els.cal.querySelector(".cal-day.is-here"), jump);
   }
 
@@ -766,7 +730,7 @@
         const on = U.dayDate(key);
         if (on) calMonth = { year: on.getFullYear(), month: on.getMonth() };
         KN.motion.fire("select");
-        if (!out) moveRing(grid, cell);
+        if (!out) KN.calGrid.ring(grid, cell);
         render();
       },
     });
@@ -774,7 +738,7 @@
     // 隠すぶんを先に決めます——輪は並んだ位置から測るので、隠したあとで。
     markWeek(sec, here);
     // 描いたあとに、選んでいる日へ置きます（並んでいないと測れません）。
-    moveRing(grid, grid.querySelector(".cal-day.is-here"), true);
+    KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   }
 
 
@@ -2546,7 +2510,7 @@
   /* 枠の高さを、中身のぶんに合わせます。
 
      **紙に置かれるまでは測れない。** どこにも置かれていない枠の scrollHeight は 0 で、
-     そのまま下限の38px（一行ぶん）に落ち着く。食事の枠は組み立てたあとで画面へ差し込まれるので、
+     そのまま下限の34px（一行ぶん）に落ち着く。食事の枠は組み立てたあとで画面へ差し込まれるので、
      その場で測ると必ず一行になり、保存した二行目から先が開くたびに隠れる。
 
      測れないうちは、一枚あとの絵で測り直します。それでも置かれていない
@@ -2559,7 +2523,7 @@
       return;
     }
     ta.style.height = "auto";
-    ta.style.height = `${Math.max(ta.scrollHeight, 38)}px`;
+    ta.style.height = `${Math.max(ta.scrollHeight, 34)}px`;
   }
 
   /** 書きかけを、画面を組み直す前に落とします（render の頭で呼びます）。 */

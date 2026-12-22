@@ -1,7 +1,7 @@
 /* 幅の物差し（docs/log/design-review.md 10節の P1）。iPhone・iPad・パソコン（Windows）の幅で、五つの席を見る：
    - はみ出し：頁が横に伸びない。窓の外へ出た字・押すところが無い（中で送る列・切る箱の中は数えない）
    - 灰の帯：アプリの地は窓いっぱい（640〜839px は前は 620px の一列＋左右に灰の帯だった＝W1）
-   - 読む幅：640px から中身は真ん中の一列（640〜839 は 680px、840〜 は 760px）
+   - 中身の幅：839px までは窓いっぱい。840px〜 は二段なら 1600px まで、一列だけの面は左から読む幅 760px まで（余りは右）
    - 帯と＋：下の帯（〜839px）は窓の底に端から端まで、＋は右下の角（帯と同じ背）。
      左の列（840px〜）は窓の背いっぱい、＋は列の底
    - 11px 未満の字が無い（WAIT は段を待っているもの。数えて出すが落とさない）
@@ -86,7 +86,7 @@ const frameFn = () => {
     return rs.length ? { l: Math.round(Math.min(...rs.map((r) => r.left))), r: Math.round(Math.max(...rs.map((r) => r.right))), n: rs.length } : null;
   })();
   const fab = R(document.querySelector(".has-fab .dock .quick-add > button, .has-fab .dock button"));
-  /* 読む幅：daily の日の一枚の中身の幅（padding を除いた箱）。一枚が 768px からは二段（R6）で、幅は 1180px まで・端から 16px。 */
+  /* 読む幅：daily の日の一枚の中身の幅（padding を除いた箱）。一枚が 768px からは二段（R6）で、幅は 1600px まで。 */
   const slide = document.querySelector("#screen-archive .day-slide");
   let read = null, slideW = null;
   if (slide && slide.getClientRects().length) {
@@ -164,8 +164,8 @@ async function seed(page) {
       if (w >= 640) {
         /* 右の段（いまごろ）の無い今日は一列で読む幅（点検24）。二段の幅を見るのは右の段があるときだけ。 */
         const two = !!fr && fr.slideW >= 768 && !fr.alone;
-        const want = two ? Math.min(1180, fr.slideW - 32) : w >= 840 ? 760 : 680;
-        t.check(`${at}：中身は読む幅 ${want}px に寄る${two ? "（daily の二段）" : ""}`, !!fr && fr.read != null && fr.read <= want + 1 && fr.read >= Math.min(want, fr.vw - (w >= 840 ? 300 : 0)) - 1,
+        const want = !fr ? 0 : two ? Math.min(1600, fr.slideW) : w >= 840 ? Math.min(760, fr.slideW) : fr.slideW;
+        t.check(`${at}：中身の幅は ${want}px${two ? "（daily の二段）" : ""}`, !!fr && fr.read != null && Math.abs(fr.read - want) <= 1,
           JSON.stringify(fr && { read: fr.read, slide: fr.slideW }));
       }
       if (w < 840) {

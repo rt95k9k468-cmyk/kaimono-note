@@ -357,6 +357,9 @@
   --tabbar-space: calc(var(--tab-cap) + var(--tab-drop));
   /* 紙の格子（どの席も同じ）：左右の余白 --gut、左の列「いつ」の幅 --col（時刻・日付）。ことばは --gut ＋ --col から始まる。 */
   --gut: 20px;
+  /* 広い窓でも左の端は動かない（紙の端から --gut）。余りは右に空ける：--pad-r は段を並べる面、--pad-one は一列の面。 */
+  --pad-r: max(0px, calc(100% - 1600px));
+  --pad-one: max(0px, calc(100% - var(--desk-read, 100%)));
   --col: calc(8px + 44px * var(--fs-k));
   --maxw: 620px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -948,7 +951,7 @@ a { color: var(--c-primary); }
   .head-cal.is-cal-out::before { inset: -14px calc(-1 * var(--sp-5)) calc(-1 * var(--sp-2)); }
 }
 @media (min-width: 840px) {
-  .topbar { padding-right: 28px; padding-left: calc(max(0px, (100% - var(--desk-wide)) / 2) + 14px); }   /* 数字は中身の左の線に */
+  .topbar { padding-right: 28px; padding-left: 14px; }   /* 数字は中身の左の線に */
   .head-tray { padding-inline: 28px; }
   .head-cal.is-cal-out { left: 28px; right: 28px; }
   .head-cal.is-cal-out::before { inset-inline: -28px; }
@@ -1146,10 +1149,9 @@ a { color: var(--c-primary); }
   transform-origin: 50% 100%;
   transition: opacity var(--m-nav) var(--ease), transform var(--m-nav) var(--ease-out);
 }
-/* 640〜839px：席は真ん中へ寄せる（窓の端から端まで散らさない）。＋は角のまま。 */
+/* 640〜839px：＋の角を大きく（席は電話と同じく左の端から）。 */
 @media (min-width: 640px) and (max-width: 839.98px) {
   :root { --fab-size: 92px; }
-  .tabbar { padding-left: var(--fab-room); }
 }
 
 /* ---------------- 幅の広い画面（desk・docs/desk.md） ----------------

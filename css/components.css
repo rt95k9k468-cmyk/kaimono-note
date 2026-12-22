@@ -622,6 +622,7 @@ button, [role="tab"] {
 .empty > * { grid-column: 2; justify-self: start; }
 .empty > .empty-art { grid-area: 1 / 1; display: grid; align-items: center; width: 28px; height: calc(var(--row-h-two) + var(--sp-3)); }
 .empty-art .empty-svg { display: block; width: 28px; height: 28px; }  /* 入れもの：空の画面の絵 */
+.empty > .empty-text:first-child { display: grid; align-content: center; min-height: calc(var(--row-h-two) + var(--sp-3)); }   /* 題が無ければ、一行目の罫と罫のあいだに */
 .empty > .btn { margin-bottom: var(--sp-5); }
 .empty::after {
   content: ""; grid-column: 2; height: calc(var(--row-h-two) * 4); margin-right: calc(var(--gut) * -1);

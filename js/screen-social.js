@@ -293,7 +293,7 @@
   function emptyOf(f) {
     return node(html`
       <div class="empty">
-        <div class="empty-art">${raw(KN.emptyArt.house)}</div>
+        <div class="empty-art">${f.ico ? icon(f.ico, "empty-svg") : raw(KN.emptyArt.house)}</div>
         <h2 class="empty-title">${f.empty}</h2>
       </div>
     `);
@@ -1535,7 +1535,7 @@
 
   /** 一段（見出し＋行）。rows は [{ text, tag, when, tap, lead, pill }]。行は F().row（右は when か「›」の一つだけ。AUDIT A2）。 */
   function infoPart(title, rows) {
-    const sec = node(html`<section class="sc-part"><h2 class="sc-h"><span>${KN.util.figured(title)}</span></h2><ul class="card sc-rows"></ul></section>`);
+    const sec = node(html`<section class="sc-part">${title ? html`<h2 class="sc-h"><span>${KN.util.figured(title)}</span></h2>` : ""}<ul class="card sc-rows"></ul></section>`);
     sec.lastChild.append(...rows.map((r) => F().row({ lead: r.lead, title: r.text, sub: r.tag, pill: r.pill, end: r.when || null, go: r.tap })));
     return sec;
   }
@@ -1639,7 +1639,7 @@
       sec.querySelectorAll(".sc-row").forEach((li, i) => { li.classList.add("has-bar"); li.style.setProperty("--n", rows[i].n / max); });
       return sec;
     };
-    wrap.append(infoPart(`${year}年`, [{ text: "合計", when: yen(sum.total) }]));
+    wrap.append(infoPart("", [{ text: "合計", when: yen(sum.total) }]));   // 年は上の札が言う
     wrap.append(bars("月別", sum.months.map((n, i) => (n ? { lead: node(html`<b class="sc-lead-n">${KN.util.figure(i + 1, "月")}</b>`), text: "", n } : null)).filter(Boolean)));
     wrap.append(bars("家別", sum.houses.map((h) => ({ text: h.name, n: h.total }))));
     const cols = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-cols">CSV の列名</button></div>`);

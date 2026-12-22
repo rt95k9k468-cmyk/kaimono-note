@@ -1,7 +1,8 @@
 /* 余白の物差し（docs/redesign.md「格子」）。左右の余白は --gut の 20px の一種類、字の頭は --gut ＋ --col ＝ 72px、
    区切りの線は右の端まで抜ける。箱・影・札の間は持たない。
    - 電話（393）：どの席も、字の左の端は 20px・行の題は 72px・行の線は右の端まで。
-   - 広い幅（1032・1440・1920）：席の中身は左右対称に寄せる（読む幅 --desk-read か --desk-wide）。横に流れない。
+   - 広い幅（820・1032・1440・1920）：左の端は一本。頭の数字・面の名・中身が、どの面でも紙の端から 20px の縦にそろう
+     （寄せない。余りは右に空ける：--pad-r・--pad-one）。横に流れない。
    - 設定の右の一枚（1024px〜は二面）：見出しの字の左の余白と、値の字の右の余白がそろう。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/gutters.js */
 const { open, checker, toShop } = require("./lib");
@@ -51,8 +52,15 @@ const measure = ([sel, root]) => {
     if (row) { const x = await rule(row); t.check(`393 ${name}：行の線は右の端まで`, x.length > 0 && x.every((v) => v === 0), JSON.stringify(x)); }
   }
 
-  /* 2. 広い幅：席の中身は、窓（席）の左右から同じだけ寄せる（字は左 20px 内側、線は右の端まで）。 */
-  for (const w of [1032, 1440, 1920]) {
+  /* 2. 広い幅：左の端は一本（字は紙の端から 20px、線は右の端まで）。面を替えても動かない。 */
+  const line = async (face, sels) => {
+    await page.evaluate((f) => { const b = f && [...document.querySelectorAll(".screen.is-active .wk-faces .seg-btn")].find((e) => e.dataset.face === f); if (b) b.click(); }, face);
+    await page.waitForTimeout(500);
+    return page.evaluate((qs) => { const scr = document.querySelector(".screen.is-active"), x0 = scr.getBoundingClientRect().left;
+      return qs.map((q) => { const e = [...scr.querySelectorAll(q)].find((n) => n.getClientRects().length); if (!e) return q;
+        const g = document.createRange(); g.selectNodeContents(e); return Math.round(g.getBoundingClientRect().left - x0); }); }, sels);
+  };
+  for (const w of [820, 1032, 1440, 1920]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.waitForTimeout(500);
     for (const [s, name, box] of [["diet", "からだ", ".js-day-card"], ["todo", "今日", ".day-slide:not(.is-peek)"]]) {
@@ -60,6 +68,18 @@ const measure = ([sel, root]) => {
       const b = await page.evaluate((q) => { const e = document.querySelector(".screen.is-active " + q), r = e.getBoundingClientRect(), p = e.closest(".screen").getBoundingClientRect(); return { l: Math.round(r.left - p.left), r: Math.round(p.right - r.right), wide: document.documentElement.scrollWidth - innerWidth }; }, box);
       t.check(`${w} ${name}：中身は左右同じだけ寄せる・横に流れない`, near(b.l, b.r, 2) && b.wide <= 0, JSON.stringify(b));
     }
+    const at = {};
+    await seat("todo");
+    at.today = await line("today", [".wk-faces .seg-btn", ".tl-time"]);
+    at.week = await line("week", [".wk-faces .seg-btn", ".wk-h"]);
+    at.month = await line("month", [".wk-faces .seg-btn"]);
+    await line("today", []);
+    await seat("list"); at.list = await line("", [".wk-faces .seg-btn", ".shelf-head"]);
+    await page.evaluate(() => KN.app.showScreen("prices")); at.prices = await line("", [".wk-faces .seg-btn", ".shelf-head"]);
+    await seat("social"); at.social = await line("", [".sc-tab", ".sc-h"]);
+    await seat("diet"); at.diet = await line("", [".hl-hero-v"]);
+    const off = Object.entries(at).filter(([, v]) => v.some((x) => typeof x !== "number" || !near(x, 20, 2)));
+    t.check(`${w}：左の端は一本（面の名も中身も紙の端から 20px）`, !off.length, JSON.stringify(at));
     if (w < 1280) continue;
     await page.keyboard.press(",");
     await page.waitForTimeout(900);

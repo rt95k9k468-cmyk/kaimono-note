@@ -55,7 +55,9 @@ async function restoreFromDropbox(page, rowText) {
     await page.locator(".set-layer:last-child .set-row", { hasText: label }).first().click();
     await page.waitForTimeout(450);
   }
-  await page.locator(".set-layer:last-child button.row", { hasText: rowText }).first().click({ timeout: 5000 });
+  /* 日で選ぶときは行の data-day で（行の字は、左に日の塊「20／10月 火」・まん中に時刻）。 */
+  const row = /^\d{4}-/.test(rowText) ? page.locator(`.set-layer:last-child button.row[data-day="${rowText}"]`) : page.locator(".set-layer:last-child button.row", { hasText: rowText });
+  await row.first().click({ timeout: 5000 });
   await page.waitForSelector(".js-ok", { timeout: 4000 });
   await page.locator(".js-ok").last().click();
   await page.waitForFunction(() => /復元しました/.test(document.body.innerText), null, { timeout: 6000 }).catch(() => {});
@@ -108,7 +110,7 @@ async function restoreFromDropbox(page, rowText) {
   const rB = await connect(B.page);
   t.check("1 空の端末は二台めとしてつながり、控えを送らない", ["other", "empty"].includes(rB)
     && !upB.some((p) => /^\/(kurashi-latest|daily\/)/.test(p)), `${rB} ${upB.join(",")}`);
-  await restoreFromDropbox(B.page, "（最新）");
+  await restoreFromDropbox(B.page, "最新");
   await B.page.waitForFunction((n) => KN.notes.list().length >= n, 3, { timeout: 5000 }).catch(() => {});
   const b1 = await truth(B.page);
   t.check("1 件数が元の端末と同じ", JSON.stringify(b1.counts) === JSON.stringify(v2.counts), `${JSON.stringify(b1.counts)} / ${JSON.stringify(v2.counts)}`);
@@ -126,7 +128,7 @@ async function restoreFromDropbox(page, rowText) {
 
   /* ================= 2. 前の控えへ ================= */
   /* Dropbox の日付の控え（古いほう）。 */
-  await restoreFromDropbox(B.page, "10/20");
+  await restoreFromDropbox(B.page, "2026-10-20");
   const b2 = await truth(B.page);
   t.check("2 日付の控え：件数がその日と同じ", JSON.stringify(b2.counts) === JSON.stringify(v1.counts), `${JSON.stringify(b2.counts)} / ${JSON.stringify(v1.counts)}`);
   const lost2 = await B.page.evaluate((a) => window.__lost(a, JSON.parse(JSON.stringify(KN.store.get())), ""), v1.st);
@@ -292,7 +294,7 @@ async function restoreFromDropbox(page, rowText) {
   };
   const pickLatest = async () => {
     await openRows(["バックアップ", "Dropbox から戻す"]);
-    await ep.locator(".set-layer:last-child button.row", { hasText: "（最新）" }).first().click({ timeout: 5000 });
+    await ep.locator(".set-layer:last-child button.row", { hasText: "最新" }).first().click({ timeout: 5000 });
   };
   let step4 = "断り";
   try {

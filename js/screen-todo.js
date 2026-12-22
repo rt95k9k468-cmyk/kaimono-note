@@ -415,66 +415,10 @@
     if (!els.cal) return;
     els.cal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
     const grid = els.cal.querySelector(".cal-grid");
-    if (!hereDay) { moveRing(grid, null); return; }
+    if (!hereDay) { KN.calGrid.ring(grid, null); return; }
     const cell = els.cal.querySelector(`.cal-day[data-day="${hereDay}"]`);
     if (cell) cell.classList.add("is-here");
-    moveRing(grid, cell, jump);
-  }
-
-  /* ---------------- 選んでいる日の輪 ----------------
-
-     輪は枠ごとに描かず、一つだけ置いて滑らせます。日を押したとき、
-     消えて別の場所に現れるのではなく、**そこまで動いて**ほしいので。
-     月をめくったときや、画面を組み直したときは滑らせません（前にいた
-     場所と関係のないところから飛んでくるため）。 */
-  /* **置き場所を測るのは、一拍あと。**
-
-     輪の居場所は、そのマスを測らないと決まらない。ところがここは組み立ての**途中**から呼ばれるの
-     で、測った瞬間にブラウザは画面ぜんぶのレイアウトをやり直す（組み直しの重さのかなりを占める）。
-
-     一拍おけば、ブラウザがどのみち一度やるレイアウトに相乗りできます。
-     **絵は変わりません**——`.cal-ring` は `is-on` が付くまで透明なので、
-     その一拍のあいだ輪は出ていない（前の場所に出たままにはならない）。
-     組み直した直後は跳ばせる決めごとなので、一拍あとに跳んでも同じです。
-     日を押して滑らせる場合も、transform が変わるのは一拍あとというだけで、
-     滑り自体はそこから始まります。 */
-  let ringAt = 0, ringWant = null;
-
-  function moveRing(grid, cell, jump) {
-    if (!grid) return;
-    let ring = grid.querySelector(".cal-ring");
-    if (!ring) {
-      ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
-      grid.prepend(ring);
-    }
-    if (!cell) { ring.classList.remove("is-on"); ringWant = null; return; }
-    ringWant = { grid, ring, cell, jump: !!jump };
-    if (ringAt) return;                            // すでに一拍ぶん待っている
-    ringAt = requestAnimationFrame(() => { ringAt = 0; placeRing(); });
-  }
-
-  function placeRing() {
-    const w = ringWant;
-    ringWant = null;
-    if (!w) return;
-    /* 待っているあいだに組み直されていたら、その盤はもう画面にいません。
-       新しい盤のぶんは、そちらの `paintHere` があらためて頼みます。 */
-    if (!w.grid.isConnected || !w.cell.isConnected || !w.ring.isConnected) return;
-    const n = w.cell.querySelector(".cal-n");
-    if (!n) return;
-    const g = w.grid.getBoundingClientRect();
-    const b = n.getBoundingClientRect();
-    if (!g.width || !b.width) return;              // まだ並んでいない
-    const first = !w.ring.classList.contains("is-on");
-    w.ring.classList.toggle("is-jump", w.jump || first);
-    w.ring.style.transform =
-      `translate(${(b.left - g.left).toFixed(1)}px, ${(b.top - g.top).toFixed(1)}px)`;
-    w.ring.classList.add("is-on");
-    if (w.jump || first) {
-      // 次からは滑らせます（描き直した直後の一回だけ跳ばせたいので）。
-      const ring = w.ring;
-      requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("is-jump")));
-    }
+    KN.calGrid.ring(grid, cell, jump);
   }
 
   /** いまカレンダーが出している月。 */
@@ -4307,9 +4251,6 @@
     if (row <= lo) return;
     sec.style.setProperty("--cal-row", row + "px");
     sec.classList.add("is-tall");
-    // 輪は px で置いてあるので、マスの背が変わったら置き直す。
-    const here = grid.querySelector(":scope > .cal-day.is-here");
-    if (here && grid.querySelector(".cal-ring.is-on")) moveRing(grid, here, true);
     const name = grid.querySelector(".cal-name");
     if (!name) return;
     const line = name.offsetHeight + 2;   // 名前と名前のあいだ 2px

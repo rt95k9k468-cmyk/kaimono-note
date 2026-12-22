@@ -153,6 +153,17 @@ const { open, checker, toShop } = require("./lib");
   c.check("写しの道は残る：先の日は押しても書かない", await page.evaluate(() => KN.store.toggleMark(
     KN.store.get().todos.find((t) => t.title === "朝の体操" && !t.trace).id, "2026-10-25") === null));
 
+  /* 広い幅：帯の暦が左の大きな盤へ縮んで寄る。その途中で測っても、見ている日の四角は数字の上に居る（KN.calGrid.ring）。 */
+  await page.click('#screen-todo .wk-faces [data-face="week"]');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(900);
+  const ringOff = async (f) => { await page.click(`#screen-todo .wk-faces [data-face="${f}"]`); await page.waitForTimeout(1000);
+    return page.evaluate(() => { const g = [...document.querySelectorAll(".cal-grid")].find((x) => x.getBoundingClientRect().width > 300 && x.querySelector(".cal-ring.is-on"));
+      if (!g) return null; const r = g.querySelector(".cal-ring").getBoundingClientRect(), n = g.querySelector(".cal-day.is-here .cal-n").getBoundingClientRect();
+      return Math.max(Math.abs(r.left - n.left), Math.abs(r.top - n.top)); }); };
+  const offs = [await ringOff("month"), await ringOff("week"), await ringOff("month")];
+  c.check("広い幅で週⇄月を行き来しても、見ている日の四角は数字の上", offs.every((v) => v != null && v <= 1), JSON.stringify(offs));
+
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   c.done();

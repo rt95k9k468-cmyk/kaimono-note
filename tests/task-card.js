@@ -1,4 +1,4 @@
-/* やることの紙は、窓の底と左右の端に着く一枚（上の角だけ丸い）。既にある用事は、その行から広がって出て、その行へ縮んで戻る
+/* やることの紙は、窓の底と左右の端に着く一枚（角は 0）。既にある用事は、その行から広がって出て、その行へ縮んで戻る
    （2026年10月9日・利用者の希望。ui.js の growCard / shrinkCard / cardShift、sheet の card）。
    - 行から開いても、＋なしで開いても（KN.screens.todo.open）、同じ形（is-fab-card）
    - 開きはじめの紙の箱は行の箱（寄せて縮めた transform。clip-path は使わない＝docs/redesign.md 7節）、開ききると紙ぜんぶ
@@ -32,7 +32,7 @@ const { open, checker } = require("./lib");
   const isCard = () => page.evaluate(() => {
     const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
-      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) >= 8;
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) === 0;
   });
   /* 紙の見えている箱（transform のかかったあとの箱）を毎フレーム控える。紙が片づくまで、
      上限 3 秒。コマはページの中に溜めてあとで読む（fab-home と同じ）。clip … 紙を動かす動き（transform）が掛かっているか。 */
@@ -271,8 +271,7 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(700);
   }
 
-  /* ---- 暗い面の紙の頭：絵の無い用事の点は、丸の中の絵と同じ字の色（--c-text-on。暗い面では明るい塗りに暗い点）。
-     #fff の直書きで、暗い面だけ明るい朱に白（約2.6:1）が残っていた（2026年12月の精読） ---- */
+  /* ---- 暗い面の紙の頭：絵の無い用事の印は、字の色の四角い枠（白の直書きにしない。暗い面では明るい枠） ---- */
   {
     await page.emulateMedia({ colorScheme: "dark" });
     const dot = await page.evaluate(async () => {
@@ -281,9 +280,9 @@ const { open, checker } = require("./lib");
       const id = KN.store.addTodo({ title: "ああ", due: KN.util.todayKey(), time: "17:00", minutes: 30 }).id;
       KN.screens.todo.open(id); await wait(900);
       const n = document.querySelector(".sheet.is-open .hero-node"), d = n && n.querySelector(".todo-dot");
-      return d ? [getComputedStyle(d).backgroundColor, getComputedStyle(n).color] : null;
+      return d ? [getComputedStyle(d).boxShadow, getComputedStyle(n).color] : null;
     });
-    t.check("暗い面：頭の丸の点は丸の中の絵と同じ色", dot && dot[0] === dot[1], JSON.stringify(dot));
+    t.check("暗い面：頭の印の枠は字と同じ色", dot && dot[0].includes(dot[1]), JSON.stringify(dot));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
     await page.emulateMedia({ colorScheme: "light" });

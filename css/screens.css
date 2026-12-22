@@ -318,7 +318,7 @@
 
    その月のぶんではないことは、**字を薄くして**言います（場所を取るだけの
    空白より、薄い「1」のほうが多くを言う）。押せばその日へ行けます。 */
-.cal-day.is-out { opacity: .42; }
+.cal-day.is-out > * { opacity: .42; }   /* 薄めるのは中身だけ。罫は薄めない */
 .cal-day.is-out .cal-n { color: var(--c-text-2); }
 
 .cal-grid {
@@ -377,16 +377,12 @@
    数（--cal-ms・--cal-ease・--cal-o0・--cal-o1・--cal-ds）は JS が暦へ一度だけ書く。 */
 /* 窓は上と左右だけ切る。週へ畳むあいだ、ほかの段は盆の下へはみ出して、上がってくる下の画面に覆われる。 */
 .cal.is-peek .cal-clip { overflow: visible; clip-path: inset(0 0 -100vh); }
-/* 滑らせるあいだは、隠していた週も場所を取ります。濃さは元の姿（--cal-o0）から行き先（--cal-o1）へ。
-   隣の月の日（ふだん .42）は、そのぶん薄いまま。 */
+/* 滑らせるあいだは、隠していた週も場所を取ります。濃さは元の姿（--cal-o0）から行き先（--cal-o1）へ。 */
 .cal.is-peek.is-week .cal-day.is-off-week { display: flex; }
 .cal.is-peek.is-week .cal-pad.is-off-week { display: block; }
 .cal.is-peek .cal-day.is-off-week { opacity: var(--cal-o0, 1); }
-.cal.is-peek .cal-day.is-off-week.is-out { opacity: calc(var(--cal-o0, 1) * .42); }
 .cal.is-settling .cal-day.is-off-week { animation: cal-off var(--cal-ms, var(--m-grow)) var(--cal-ease, var(--ease-out)) both; }
-.cal.is-settling .cal-day.is-off-week.is-out { animation-name: cal-off-out; }
 @keyframes cal-off { from { opacity: var(--cal-o0, 1); } to { opacity: var(--cal-o1, 1); } }
-@keyframes cal-off-out { from { opacity: calc(var(--cal-o0, 1) * .42); } to { opacity: calc(var(--cal-o1, 1) * .42); } }
 /* 段の刻みが変わるとき（背の高い月 ⇄ ふつうの背。`is-rows`）は、段ごとに元の所から寄る（--cal-ds＝一段ぶんの差）。
    輪は px で置いてあるので伏せる（収まれば画面が置き直す）。段の番号は輪を数えない（`of`）。 */
 .cal.is-rows .cal-grid > :nth-child(n + 8 of .cal-day, .cal-pad) { --cal-r: 1; }
@@ -397,7 +393,6 @@
 .cal.is-rows .cal-grid > :is(.cal-day, .cal-pad) { translate: 0 calc(var(--cal-r, 0) * var(--cal-ds, 0px)); }
 .cal.is-rows.is-settling .cal-grid > :is(.cal-day, .cal-pad) { animation: cal-row var(--cal-ms, var(--m-grow)) var(--cal-ease, var(--ease-out)) both; }
 .cal.is-rows.is-settling .cal-grid > .cal-day.is-off-week { animation-name: cal-row, cal-off; }
-.cal.is-rows.is-settling .cal-grid > .cal-day.is-off-week.is-out { animation-name: cal-row, cal-off-out; }
 @keyframes cal-row { from { translate: 0 calc(var(--cal-r, 0) * var(--cal-ds, 0px)); } to { translate: 0 0; } }
 .cal.is-rows .cal-ring { opacity: 0; }
 
@@ -459,7 +454,7 @@
 .cal-ring.is-on ~ .cal-day.is-here.is-today .cal-n::after { bottom: 2px; height: 2px; }
 /* その日はじめて開いたときだけ、今日が一度脈打つ（U16。打つかは head.js の BEAT_KEY）。 */
 .head.is-m-arrive.is-day-first .cal-day.is-today .cal-n { animation: poke-beat var(--m-poke) var(--ease); }
-/* 位置（moveRing）は .cal-n の左上に合わせるので、大きさは .cal-n と同じに。 */
+/* 位置（KN.calGrid.ring）は .cal-n の左上に合わせるので、大きさは .cal-n と同じに。 */
 .cal-ring {
   position: absolute;
   left: 0; top: 0;
@@ -908,7 +903,7 @@
 
 /* ================= PRICES SCREEN ================= */
 
-.search-wrap { padding: 0 var(--gut) var(--sp-3); }
+.search-wrap { padding: 0 calc(var(--pad-r) + var(--gut)) var(--sp-3) var(--gut); }
 
 /* さがす欄は罫の一行：左の列に虫めがね、打つ字は言葉の線から。 */
 .search-bar { position: relative; display: flex; align-items: center; height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding-right: var(--gut); background: linear-gradient(var(--c-text) 0 0) 0 100% / 100% 1px no-repeat; }
@@ -1738,7 +1733,7 @@
 .diet-legend-item i.dot-ma7 { background: var(--c-text); }
 .diet-legend-item i.dot-ma14 { background: var(--c-text-3); opacity: .6; height: 2px; }
 
-.diet-empty { padding: var(--sp-4) var(--sp-2); }
+.diet-empty { margin-inline: 0 calc(-1 * var(--gut)); }
 .diet-empty .empty-text { font-size: var(--fs-md); line-height: var(--lh-ui); }
 
 /* 見出しの右に添える一言（この数字は何時時点か、など）。 */
@@ -2932,7 +2927,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
 #screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
 /* 面の切り替えは、見出しそのもの（今日・週・月｜買うもの・価格）。選んでいる一つが墨、ほかは灰。箱も丸薬も置かない。 */
-.wk-faces { display: flex; align-items: baseline; padding: var(--sp-1) 20px; }
+.wk-faces { display: flex; align-items: baseline; padding: var(--sp-1) calc(var(--pad-r) + var(--gut)) var(--sp-1) var(--gut); }
 /* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
 .wk-faces { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }
@@ -4859,26 +4854,19 @@ button.note-when:active { opacity: var(--press-fade); }
    幅の広い画面（desk・840px〜。docs/desk.md）
 
    帯と中身の骨組みは base.css の「幅の広い画面」。ここは画面ごとの並べ方。
-   - 読む幅（`--desk-read`）：一覧と記録は真ん中の一列に。日本語は一行40字まで（WCAG 1.4.8）。
+   - 左の端は一本：頭の数字・面の名・中身は、どの幅・どの席でも同じ縦の線（紙の端から `--gut`）。余りは右に（`--pad-r`・`--pad-one`。base.css）。
      紙（`.tl-sheet`）と日の一枚（`.day-slide`、払う器の 100%）は幅いっぱいのまま、**内側の余白で**寄せる
      （padding の % は器の幅）。一枚の幅を変えると、隣の日へ払う道のりが狂う。
+   - 一列だけの面は左から読む幅（`--desk-read`）まで。日本語は一行40字まで（WCAG 1.4.8）。
    - 中身の幅 768px から（@container seat）：やることの今日は道と時間割を左右に、からだはカードを段組みに。
    - 1200px から：やることの週を左右に。
    ========================================================= */
-/* 640px から（iPad の縦・並べた窓）：読む幅は 680px。地と帯は窓いっぱい（base.css）。840px からは 760px。 */
-@media (min-width: 640px) {
-  :root { --desk-read: 680px; }
-  #screen-todo .day-slide,
-  #screen-list .tl-sheet > .js-body,
-  #screen-prices .prices-ground,
-  #screen-notes .notes-ground,
-  #screen-notes .search-wrap,
-  .set-scroll { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
-  #screen-todo .wk-faces { padding-inline: max(var(--sp-4), calc((100% - var(--desk-read)) / 2 + var(--sp-4))); }
-  /* 設定の帯（‹・題）も読む列にそろえる（‹ が窓の左端に離れていた）。 */
-  .set-nav { padding-inline: max(8px, calc((100% - var(--desk-read)) / 2 - 12px)); }
-  .tl-sheet.is-daily .day-slide { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
-}
+#screen-todo .day-slide,
+#screen-list .tl-sheet > .js-body,
+#screen-prices .prices-ground,
+#screen-notes .notes-ground,
+#screen-social .sc-sheet,
+.tl-sheet.is-daily .day-slide { padding-right: var(--pad-r); }
 /* 640px から、暦の札は全文に近く（12px・三段。docs/redesign.md 5節）。 */
 @media (min-width: 640px) {
   .cal-name { font-size: var(--fs-sm); line-height: 20px; padding: 0 3px 0 7px; border-radius: var(--r-sm); }
@@ -4887,7 +4875,10 @@ button.note-when:active { opacity: var(--press-fade); }
   .cal:not(.is-tall) .cal-name ~ .cal-name ~ .cal-name ~ .cal-name { display: none; }
 }
 @media (min-width: 840px) {
-  :root { --desk-read: 760px; --desk-wide: 1180px; }
+  :root { --desk-read: 760px; }
+  #screen-prices .prices-ground, .tl-sheet.is-daily .day-slide.is-alone, #screen-social .sc-sheet:not(.sc-split, [data-face="home"]) { padding-right: var(--pad-one); }
+  #screen-prices .wk-faces { padding-right: calc(var(--pad-one) + var(--gut)); }
+  #screen-social:not(:has(.sc-sheet:is(.sc-split, [data-face="home"]))) .sc-nav { padding-right: calc(var(--pad-one) + 10px); }
   /* 帯の暦の用事の札は 11px（W5。電話の 10px は七つ並べるマスの幅から。マスの背 27px＝行 13px×2 は変えない）。 */
 
   /* 横にした電話は、見出しごとのまとまり（`.set-sec`、screen-settings.js の `duo`）を二段に。段の頭は揃える：
@@ -4934,7 +4925,6 @@ button.note-when:active { opacity: var(--press-fade); }
     .tl-sheet.is-daily .day-slide {
       display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); grid-template-rows: auto auto 1fr;
       align-items: start; align-content: start;
-      padding-inline: max(0px, calc((100% - var(--desk-wide, 1180px)) / 2));
     }
     .day-slide > .arc-season { grid-column: 2; grid-row: 1; }
     .day-slide.is-front > .arc-season { grid-column: 1; }
@@ -4945,8 +4935,7 @@ button.note-when:active { opacity: var(--press-fade); }
     /* 過ぎた日（11月29日）：左に扉・机・Daily Log・棚。いまごろが左より長いぶんは棚の行が持つ（Daily Log の下に隙を作らない）。 */
     .tl-sheet.is-daily .day-slide.is-past { grid-template-rows: auto auto auto 1fr; }
     .day-slide.is-front > .day-main { grid-row: auto; }
-    /* 右の段が無い今日は、読む幅の一列を真ん中に（点検24）。 */
-    .tl-sheet.is-daily .day-slide.is-alone { grid-template-columns: minmax(0, 1fr); padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
+    .tl-sheet.is-daily .day-slide.is-alone { grid-template-columns: minmax(0, 1fr); }   /* 右の段が無い今日は、読む幅の一列 */
   }
 }
 /* P3a：やることの今日（道｜時間割）とからだ（段組み）は、窓でなく**中身の幅**（席の器＝窓から左の列を引いた幅）で決める
@@ -4954,8 +4943,6 @@ button.note-when:active { opacity: var(--press-fade); }
 @media (min-width: 840px) {
   #screen-todo, #screen-diet { container: seat / inline-size; }
   @container seat (min-width: 768px) {
-    #screen-todo[data-face="today"] .day-slide { padding-inline: max(0px, calc((100% - var(--desk-wide)) / 2)); }
-    #screen-todo[data-face="today"] .wk-faces { padding-inline: max(var(--sp-4), calc((100% - var(--desk-wide)) / 2 + var(--sp-4))); }
     /* 今日の面の二列（R3）：左に帯と時間割・済ませたもの、右に時刻なしと今週。境目 768px は窓 1024px の中身（左の列 256px）。 */
     /* 右の列は1行目（「いま」より上の頁 .tk-page の高さ）から。2行目からだと頁のぶん下がる（総点検 C5）。 */
     #screen-todo[data-face="today"] .tk-day {
@@ -4969,8 +4956,6 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 @media (min-width: 1200px) {
   :root { --side-w: 380px; }
-  #screen-todo[data-face="week"] .day-slide { padding-inline: max(0px, calc((100% - var(--desk-wide)) / 2)); }
-  #screen-todo[data-face="week"] .wk-faces { padding-inline: max(var(--sp-4), calc((100% - var(--desk-wide)) / 2 + var(--sp-4))); }
   /* 週の面：左に日の行（今週・来週）、右に期限・やること・これから（screen-todo.js の weekSlide が分けて組む）。
      今週でない週も同じ二段（右は空）——払って週を替えても日の行が同じ場所に居るように。窓の幅のまま（P3a の外）。 */
   .wk.is-two { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); column-gap: var(--sp-8); align-items: start; }
@@ -5024,7 +5009,7 @@ button.note-when:active { opacity: var(--press-fade); }
   /* 真ん中の一覧は「すべてのノート」「問い」・探すときだけ（screen-notes.js の paintMid が .notes-mid）。ホームは
      木｜本文の二列：本文の段に最近直したの札（開いたノートはその上に据わる）。畳んだ列には木が無いので、ホームも出す。 */
   :root.notes-dock:not(.notes-mid, .rail-fold) #screen-notes .search-wrap { display: none; }
-  :root.notes-dock:not(.notes-mid, .rail-fold) #screen-notes .notes-ground { padding-inline: max(0px, calc((100% - var(--desk-wide)) / 2)); }
+  :root.notes-dock:not(.notes-mid, .rail-fold) #screen-notes .notes-ground { padding-right: var(--pad-r); }
   /* ＋はほかの席と同じ左の列の底（base.css。木はそのぶん底を空ける）。 */
   /* 何も開いていない読む面には額に入れた広重（意5。screen-notes.js が絵を写す。読めなければ出さない）。紙の下。 */
   html:not(.is-locked).notes-three:is(.notes-mid, .rail-fold)[data-screen="notes"] .notes-frame:not(.is-blank) {
@@ -5154,9 +5139,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 @media (min-width: 768px) and (max-width: 839.98px) {
   #screen-todo[data-face="today"] .tk-day {
     display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); grid-template-rows: auto auto 1fr;
-    column-gap: var(--sp-3); align-items: start; padding-inline: var(--sp-3);
+    column-gap: var(--sp-3); align-items: start;
   }
-  #screen-todo[data-face="today"] .wk-faces { padding-inline: var(--sp-6); }
   #screen-todo[data-face="today"] .tk-day > .todo-day { grid-column: 1; grid-row: 2; }
   #screen-todo[data-face="today"] .tk-day > .tk-side { grid-column: 2; grid-row: 1 / span 3; }
   #screen-todo[data-face="today"] .tk-day > .tl-done-sec { grid-column: 1; grid-row: 3; }
@@ -5165,16 +5149,13 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 広い幅（840px〜）の月の面：左に大きな暦のカード、右にその月の予定（js の deskMonth。見本 ?face=month）。 */
 .mo-cols {
   display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); column-gap: var(--sp-6); align-items: start;
-  padding: var(--sp-2) max(var(--sp-4), calc((100% - var(--desk-wide, 1180px)) / 2 + var(--sp-4))) var(--sp-6);
+  padding: var(--sp-2) calc(var(--pad-r) + var(--gut)) var(--sp-6) var(--gut);
 }
-.mo-cols > .mo-cal { padding: var(--sp-2) var(--sp-3) var(--sp-1); overflow: clip; }
+.mo-cols > .mo-cal { padding: var(--sp-2) 0 var(--sp-1); overflow: clip; }
 .mo-cols > .day-car { min-width: 0; }
 .mo-cols .day-slide.mo { padding-inline: 0; }
 .mo-cols .day-slide.mo > .wk-h { padding-top: 0; }
 .mo-cols .mo-list { margin-inline: 0; }
-@media (min-width: 840px) {
-  #screen-todo[data-face="month"] .wk-faces { padding-inline: max(var(--sp-4), calc((100% - var(--desk-wide)) / 2 + var(--sp-4))); }
-}
 
 /* =========================================================
    買うもの・価格
@@ -5184,7 +5165,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
    ========================================================= */
 .face-n { margin-left: auto; font: 500 var(--fs-md) var(--font-num); color: var(--c-text-2); }
 /* 店・カテゴリの札の当たり（::after の 44px）が送る器の頭で切れないよう上に 4px。 */
-.shop-stores .chip-row, #screen-prices .chip-row { padding: 4px var(--gut) var(--sp-4); }
+.shop-stores .chip-row { padding: 4px calc(var(--pad-r) + var(--gut)) var(--sp-4) var(--gut); }
+#screen-prices .chip-row { padding: 4px calc(var(--pad-one) + var(--gut)) var(--sp-4) var(--gut); }
 :is(#screen-list, #screen-prices) .cat-group.is-run { margin: 0 0 var(--sp-3); }
 .shelf-head {
   display: flex; align-items: baseline; margin: 0 0 0 var(--gut); padding: 10px var(--gut) 0 0; border-top: 1px solid var(--c-border-2);
@@ -5248,17 +5230,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sh-cmp-card:active { opacity: var(--press-fade); }
 /* 二列：窓 768〜839px（左の列なし）・中身 768px から（desk の器）・横にした電話。 */
 @media (min-width: 768px) and (max-width: 839.98px) {
-  #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); align-items: start; padding-inline: var(--sp-2); }
+  #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 1fr); align-items: start; }
   #screen-list .js-body > :not(.sh-main, .sh-side) { grid-column: 1 / -1; }
   #screen-list .sh-cmp { display: block; }
 }
 @media (min-width: 840px) {
   #screen-list { container: seat / inline-size; }
   @container seat (min-width: 768px) {
-    #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); align-items: start; padding-inline: max(var(--sp-2), calc((100% - var(--desk-wide)) / 2)); }
+    #screen-list .tl-sheet > .js-body { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); align-items: start; }
     #screen-list .js-body > :not(.sh-main, .sh-side) { grid-column: 1 / -1; }
     #screen-list .sh-cmp { display: block; }
-    #screen-list :is(.face-seg, .shop-stores .chip-row) { padding-inline: max(var(--sp-4), calc((100% - var(--desk-wide)) / 2 + var(--sp-4))); }
   }
 }
 @media (min-width: 840px) and (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
@@ -5382,15 +5363,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 @keyframes stack-grow { from { scale: 0 1; } }
 @keyframes arrive-pop { from { opacity: 0; scale: 0; } }
 /* 幅（中身 768px＝窓 768〜839px と、840px からの席の器）：左に体重と食事、右に四つの数と推移。1180px から三段。 */
-@media (min-width: 640px) and (max-width: 767.98px) { .diet-day { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); } }
 @media (min-width: 768px) and (max-width: 839.98px) {
   .diet-day { grid-template-rows: auto auto 1fr; grid-template-areas: "kg body" "kcal chart" "meals chart"; }
 }
 @media (min-width: 840px) {
   @container seat (min-width: 768px) {
     .diet-day { grid-template-rows: auto auto 1fr; grid-template-areas: "kg body" "kcal chart" "meals chart";
-      padding-inline: max(0px, calc((100% - var(--desk-wide)) / 2)); }
-    .diet > .diet-look { margin-inline: max(var(--gut), calc((100% - var(--desk-wide)) / 2 + var(--gut))); }
+      padding-right: var(--pad-r); }
+    .diet > .diet-look { margin-inline: var(--gut); }
   }
   @container seat (min-width: 1180px) {
     .diet-day { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; grid-template-areas: "kg kcal chart" "body meals chart" ". meals chart"; }
@@ -5398,7 +5378,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
     .hl-hero.is-kg .hl-hero-in { padding-top: 10px; }
     .hl-hero.is-kcal .hl-hero-in { padding-top: 0; }
     .hl-chart { padding-top: 13px; }
-    .hl-body { padding-top: 0; }
+    .hl-body { padding-top: var(--sp-5); }
   }
 }
 /* 横にした電話（窓 840px〜・背 520px まで）：二段（買うものの R5 と同じ条件）。 */
@@ -5418,7 +5398,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* ---------------- social（docs/social/screen.md） ----------------
    上の札（絵＋字、54px）は紙の外。いまの面は地＋影＋朱の絵。 */
 /* 「…」は帯の外の 44px の丸（地を塗るとメニューと分かる。REDESIGN-2 4節）。 */
-#screen-social .sc-nav { flex: none; display: flex; align-items: center; padding: var(--sp-1) calc(var(--gut) - 10px) var(--sp-1) var(--gut); }
+#screen-social .sc-nav { flex: none; display: flex; align-items: center; padding: var(--sp-1) calc(var(--pad-r) + 10px) var(--sp-1) var(--gut); }
 #screen-social .sc-tabs { flex: 1; min-width: 0; display: flex; gap: clamp(12px, 4vw, 18px); }
 #screen-social .sc-tab { min-height: 40px; padding: 0; border: 0; background: none; color: var(--c-text-3); font: var(--fw-bold) calc(clamp(18px, 5.1vw, 21px) * var(--fs-k)) / 1.2 var(--font); white-space: nowrap; cursor: pointer; }
 /* 特大の字で「これから」が札の幅を越えるときだけ、字を札の幅に合わせる（四字＋余白）。 */
@@ -5427,14 +5407,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-tab[aria-pressed="true"] { color: var(--c-text); }
 #screen-social .sc-tab.is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }
-/* 広い幅は読む幅（--desk-read）へ寄せる。 */
 @media (min-width: 640px) {
-  #screen-social .sc-nav { padding-inline: max(var(--gut), calc((100% - var(--desk-read)) / 2 + var(--gut))) max(10px, calc((100% - var(--desk-read)) / 2 + 10px)); }
-  #screen-social .search-wrap { padding-inline: max(var(--gut), calc((100% - var(--desk-read)) / 2 + var(--gut))); }
-  #screen-social:has(.sc-sheet:is(.sc-split, [data-face="home"])) .sc-nav { padding-inline: max(var(--gut), calc((100% - 2 * var(--desk-read)) / 2 + var(--gut))) max(10px, calc((100% - 2 * var(--desk-read)) / 2 + 10px)); }
-  #screen-social .sc-sheet { padding-inline: max(0px, calc((100% - var(--desk-read)) / 2)); }
   /* 二段：人（左に一覧・右に人か家の頁）・これから（左にやること・右に予定）。右の段は紙の背で留まる。 */
-  #screen-social .sc-sheet:is(.sc-split, [data-face="home"]) { padding-inline: max(0px, calc((100% - 2 * var(--desk-read)) / 2)); }
   #screen-social .sc-split { container-type: size; }
   #screen-social :is(.sc-split, .sc-home) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   #screen-social .sc-home > :not(.sc-home-col) { grid-column: 1 / -1; }

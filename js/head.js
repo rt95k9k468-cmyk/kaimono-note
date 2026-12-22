@@ -374,7 +374,7 @@
   /** 買うもの・価格の題を押して段を替えるとき、cal-peek の glide へ渡す口（やることの peekOpts と同じ形）。 */
   const shopRing = () => {
     const grid = sCal && sCal.querySelector(".cal-grid");
-    if (grid) moveRing(grid, grid.querySelector(".cal-day.is-here"), true);
+    if (grid) KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   };
   const shopPeek = {
     get root() { return document.getElementById(`screen-${owner}`); },
@@ -418,28 +418,6 @@
     if (!shopMine()) return;       // よそのタブの題を上書きしない
     U.paintDayTitleInto(els.dayRow, sCur(), `押すと暦を${calOpen() ? "たたむ" : "ひらく"}`);
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
-  }
-
-  /** 輪は一つだけ置いて滑らせます（ほかの三つの暦と同じ）。 */
-  function moveRing(grid, cell, jump) {
-    if (!grid) return;
-    let ring = grid.querySelector(".cal-ring");
-    if (!ring) {
-      ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
-      grid.prepend(ring);
-    }
-    const n = cell && cell.querySelector(".cal-n");
-    if (!n) { ring.classList.remove("is-on"); return; }
-    const g = grid.getBoundingClientRect();
-    const b = n.getBoundingClientRect();
-    if (!g.width || !b.width) return;              // まだ並んでいない
-    const first = !ring.classList.contains("is-on");
-    ring.classList.toggle("is-jump", !!jump || first);
-    ring.style.transform = `translate(${(b.left - g.left).toFixed(1)}px, ${(b.top - g.top).toFixed(1)}px)`;
-    ring.classList.add("is-on");
-    if (jump || first) {
-      requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("is-jump")));
-    }
   }
 
   /** いま出している週の外のマスに印を付けます（週で見ているときは CSS が
@@ -529,7 +507,7 @@
     if (m.year !== cur.year || m.month !== cur.month) { fill(sCal); dayMoved(); return; }
     sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
     b.classList.add("is-here");
-    moveRing(sCal.querySelector(".cal-grid"), b);
+    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b);
     paintTitle();
     dayMoved();
   }
@@ -551,7 +529,7 @@
     markWeek(sCal);
     const crossed = U.otherWeek(was, key);
     if (crossed) U.slideWeek(sCal, key > was ? 1 : -1);
-    moveRing(sCal.querySelector(".cal-grid"), b, crossed);
+    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b, crossed);
     paintTitle();
     dayMoved();
   }
@@ -571,7 +549,7 @@
     if (only) return;
     markWeek(sec);
     paintTitle();
-    moveRing(grid, grid.querySelector(".cal-day.is-here"), true);
+    KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   }
 
   /** その月ぶんの盤。いま出している月なら、生きている盤をそのまま（KN.calGrid）。 */

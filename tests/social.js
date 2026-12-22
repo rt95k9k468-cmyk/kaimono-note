@@ -1198,7 +1198,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const eu = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-expense .sc-h")].map((e) => e.textContent.trim()),
     years: [...document.querySelectorAll("#screen-social .sc-expense .js-years .chip")].map((e) => e.textContent.trim()),
     total: document.querySelector("#screen-social .sc-expense .sc-end")?.textContent.trim() }));
-  t.check("交際費（画面）：年の札・年の合計・月別・家別", eu.heads.join() === "2026年,月別,家別" && eu.years.join() === "2026年,2025年" && eu.total === "¥6,500", JSON.stringify(eu));
+  t.check("交際費（画面）：年の札・年の合計・月別・家別", eu.heads.join() === "月別,家別" && eu.years.join() === "2026年,2025年" && eu.total === "¥6,500", JSON.stringify(eu));
   await page.click('#screen-social .sc-expense .js-years .chip:has-text("2025年")');
   await calm(page);
   t.check("年の札で切り替わる", await page.evaluate(() => document.querySelector("#screen-social .sc-expense .sc-end")?.textContent.trim() === "¥999"));
