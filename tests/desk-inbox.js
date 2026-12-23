@@ -115,6 +115,8 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
     await A.waitForTimeout(900);
   };
   await viaFab("todo", "写しで足したやること");
+  await viaFab("todo", "写しの研修 11/10〜11/12");
+  await viaFab("todo", "写しのごみ出し 毎週火曜 7:30");
   await viaFab("list", "たまご");
   await viaFab("list", "写しの品");
   /* 今日の一件：席3 の「いま」の筆（構4b。席1 に＋は無い）。 */
@@ -158,10 +160,10 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
       held: held.length, sent: held.filter((h) => h.sent).length, kinds: held.map((h) => h.o.kind).join(),
     };
   });
-  t.check("写し：足したものは写しの上に重ねて見える", rep.titles.includes("写しで足したやること") && rep.names.includes("写しの品")
+  t.check("写し：足したものは写しの上に重ねて見える", rep.titles.includes("写しで足したやること") && rep.titles.includes("写しの研修") && rep.names.includes("写しの品")
     && rep.names.filter((n) => n === "たまご").length === 1 && rep.today.includes("写しで書いた日記") && rep.d20.includes("朝のこと（直した）")
     && !rep.d20.includes("夜のこと") && !rep.d23.includes("ノートへ移す字"), JSON.stringify(rep));
-  t.check("写し：依頼は一件一ファイル、端末の入れ物へ add で置く", box().length === 10 && rep.held === 10 && rep.sent === 10
+  t.check("写し：依頼は一件一ファイル、端末の入れ物へ add で置く", box().length === 12 && rep.held === 12 && rep.sent === 12
     && box().every((p) => /^\/inbox\/desk-[0-9a-f]{8}\/\d{13}-[0-9a-f]{6}\.json$/.test(p)), box().join(" ") + " " + JSON.stringify(rep));
   const own1 = await A.evaluate(() => localStorage.getItem("kaimono-note-v2"));
   t.check("写し：記録（kaimono-note-v2）は一字も変わらない", own1 === own0);
@@ -223,7 +225,7 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
     const n = await KN.deskInbox.take();
     return { n, open: KN.ui.sheetsOpen() };
   });
-  t.check("主：紙が開いているあいだは当てない", held.n === 0 && held.open > 0 && box().length === 14 && (await snap(B)) === JSON.stringify(pre), JSON.stringify(held));
+  t.check("主：紙が開いているあいだは当てない", held.n === 0 && held.open > 0 && box().length === 16 && (await snap(B)) === JSON.stringify(pre), JSON.stringify(held));
   await B.keyboard.press("Escape");
   await B.waitForTimeout(600);
 
@@ -243,18 +245,21 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
     && pre.items.length + 1 === got.items.length
     && got.d["2026-10-21"].includes("元の字（iPhoneで直した）") && got.d["2026-10-22"].includes("残す字（iPhoneで直した）")
     && got.d["2026-10-20"].includes("10/20 頭の行"), JSON.stringify(got));
-  t.check("主：やること・品・今日の日記を足す（同じ品は寄せる）", n1 === 7
+  t.check("主：やること・品・今日の日記を足す（同じ品は寄せる）", n1 === 9
     && got.todos.some((x) => x[1] === "写しで足したやること") && got.items.filter((x) => x === "たまご").length === 1 && got.items.includes("写しの品")
     && Object.values(got.d).some((m) => m.includes("写しで書いた日記")), JSON.stringify({ n1, todos: got.todos, items: got.items }));
+  const sent2 = await B.evaluate(() => ["写しの研修", "写しのごみ出し"].map((n) => KN.store.get().todos.find((x) => x.title === n)).map((x) => x && [x.kind, x.due.slice(5), x.endDay && x.endDay.slice(5), x.time, x.repeat, (x.repeatDays || []).join()]));
+  t.check("主：打った「11/10〜11/12」「毎週火曜 7:30」が、そのまま届く（題から消えた字が記録に残る）", JSON.stringify(sent2[0]) === '["event","11-10","11-12",null,null,""]'
+    && sent2[1] && sent2[1][3] === "07:30" && sent2[1][4] === "weekly" && sent2[1][5] === "2", JSON.stringify(sent2));
   const d20 = got.d["2026-10-20"];
   t.check("主：直す・時刻の順に入れる・外す（10/20）", d20.includes("朝のこと（直した）") && !d20.includes("\n朝のこと\n")
     && d20.indexOf("朝のこと（直した）") < d20.indexOf("昼のこと") && !d20.includes("夜のこと"), JSON.stringify(d20));
   t.check("主：元が変わっていた直しは両方残る・外さない", got.d["2026-10-21"].includes("写しで直した字")
     && got.d["2026-10-22"] === `09:00⁠\n残す字（iPhoneで直した）`, JSON.stringify([got.d["2026-10-21"], got.d["2026-10-22"]]));
-  t.check("主：ノートが届くまでは移さない（ファイルはそのまま）", got.d["2026-10-23"].includes("ノートへ移す字") && got.seen === 9, String(got.seen));
+  t.check("主：ノートが届くまでは移さない（ファイルはそのまま）", got.d["2026-10-23"].includes("ノートへ移す字") && got.seen === 11, String(got.seen));
   const inBox = box();
   t.check("主：済んだものは .done へ。読めない・知らない・大きい・古い形は動かさない・消さない",
-    done().length === 9 && inBox.length === 5 && Object.keys(odd).every((p) => files.has(p)), JSON.stringify({ inBox, done: done().length }));
+    done().length === 11 && inBox.length === 5 && Object.keys(odd).every((p) => files.has(p)), JSON.stringify({ inBox, done: done().length }));
   t.check("主：取りこんだら控えを早めに送る", puts.slice(sent).includes("/kurashi-latest.json"), puts.slice(sent).join(" "));
 
   /* 二度当てない：もう一度・同じファイルが戻っても。 */
@@ -262,7 +267,7 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
   const back = done().slice(0, 3);
   back.forEach((p) => { files.set(p.replace("/inbox/.done/", "/inbox/"), files.get(p)); files.delete(p); });
   const n2 = await B.evaluate(() => KN.deskInbox.take());
-  t.check("主：戻ってきた済みのファイルは移すだけ（二度当てない）", n2 === 0 && (await snap(B)) === mid && done().length === 9 && box().length === 5,
+  t.check("主：戻ってきた済みのファイルは移すだけ（二度当てない）", n2 === 0 && (await snap(B)) === mid && done().length === 11 && box().length === 5,
     JSON.stringify({ n2, box: box().length }));
 
   /* ノートが届いたら外す。 */
@@ -272,14 +277,14 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
     return KN.deskInbox.take();
   });
   const d23 = await B.evaluate(() => (KN.store.dayLog("2026-10-23") || {}).memo || "");
-  t.check("主：ノートが届いたら外して .done へ", n3 === 1 && !d23.includes("ノートへ移す字") && done().length === 10 && box().length === 4, JSON.stringify({ n3, d23 }));
+  t.check("主：ノートが届いたら外して .done へ", n3 === 1 && !d23.includes("ノートへ移す字") && done().length === 12 && box().length === 4, JSON.stringify({ n3, d23 }));
 
   /* 開き直しても済んだ id は残る（reconcile）。 */
   const end = await snap(B);
   await B.reload();
   await booted(B);
   const after = await B.evaluate(() => ({ seen: Object.keys(KN.store.get().inboxSeen || {}).length }));
-  t.check("主：開き直しても inboxSeen と記録はそのまま", after.seen === 10 && (await snap(B)) === end, JSON.stringify(after));
+  t.check("主：開き直しても inboxSeen と記録はそのまま", after.seen === 12 && (await snap(B)) === end, JSON.stringify(after));
   const n4 = await B.evaluate(() => KN.deskInbox.take());
   t.check("主：開き直してもう一度取りこんでも何も当てない", n4 === 0 && (await snap(B)) === end, String(n4));
 

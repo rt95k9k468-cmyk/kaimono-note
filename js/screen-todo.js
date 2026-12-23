@@ -910,7 +910,7 @@
         const n = daysUntil(due);
         const near = n === 0 ? "今日" : n === 1 ? "明日" : n === 2 ? "明後日"
           : n === -1 ? "昨日" : (n < 0 ? `${-n}日前` : `${n}日後`);
-        const full = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`;
+        const full = `${d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? "" : d.getFullYear() + "年"}${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`;   // 年は formatDay と同じ決まり
         row(".js-row-due", full, near);
       } else {
         row(".js-row-due", "日付なし", "");
@@ -1006,11 +1006,15 @@
       { id: "", label: "なし" },
     ];
 
+    /** 日を動かす。何日にもまたがる予定は長さのまま。 */
+    function moveDue(day) {
+      endDay = endDay && day && due ? shiftDay(endDay, daysUntil(day) - daysUntil(due)) : null;
+      due = day;
+    }
     /** 日を決める（札・暦）。日付を外すと、毎朝・毎晩の立つ場所が無くなるので、くりかえしの列も塗り直す。 */
     function setDue(day) {
       const dropped = !day && isBookend(part);
-      if (endDay) endDay = day && shiftDay(endDay, daysUntil(day) - daysUntil(due));   // 長さのまま動く
-      due = day;
+      moveDue(day);
       if (!due) { part = null; time = null; }
       /* 第◯◯曜は選んだ日から読む（札は日から組むので、曜日が古いままだと別の札が点いたまま保存で日が戻る）。 */
       if (due && repeatNth) {
@@ -1626,7 +1630,7 @@
       const back = { title: titleEl.value, due, endDay, time, minutes, part, deadline,
         repeat, repeatDays: repeatDays.slice(), repeatNth, repeatEvery, repeatWeeks, kind };
       setTitle(res.title);
-      if (res.due) { due = res.due; endDay = res.endDay || null; }
+      if (res.due) { moveDue(res.due); endDay = res.endDay || endDay; }
       if (res.time) time = res.time;
       if (res.minutes) { minutes = res.minutes; minsPicked = true; }
       if (res.deadline) deadline = res.deadline;

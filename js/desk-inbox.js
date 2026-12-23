@@ -44,6 +44,9 @@
     return [...a].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, n);
   };
   const str = (v, max) => typeof v === "string" && v.length <= max;
+  /* やることの一件が運ぶ欄（打った字から読んだもの全部。落とすと「毎週」が題からも記録からも消える）。中身は buildTodo が確かめる。 */
+  const TODO = ["title", "due", "time", "minutes", "deadline", "repeat", "repeatDays", "repeatNth", "repeatEvery", "repeatWeeks", "endDay", "kind"];
+  const pick = (o) => Object.fromEntries(TODO.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 
   /* ---------------- 依頼の形 ---------------- */
 
@@ -273,7 +276,7 @@
     const D = P();
     if (o.kind === "todo") {
       if (s.todos.some((t) => t.id === o.todo.id)) return "kept";
-      const rec = store.buildTodo({ title: o.todo.title, due: o.todo.due || null, time: o.todo.time || null });
+      const rec = store.buildTodo(pick(o.todo));
       if (!rec) return "kept";
       rec.id = o.todo.id;
       const cut = store.pastCutoff();
@@ -457,7 +460,7 @@
     if (!text) return;
     const w = KN.whenParse ? KN.whenParse.parse(text) : { title: text };
     const title = String(w.title || text).trim();
-    if (put("todo", { todo: { id: U.uid("t"), title, due: w.due || U.todayKey(), time: w.time || null } })) KN.ui.toast("足しました");
+    if (put("todo", { todo: { ...pick(w), id: U.uid("t"), title, due: w.due || U.todayKey(), ...(w.time || w.endDay ? { kind: "event" } : {}) } })) KN.ui.toast("足しました");
   }
   async function addItem() {
     const v = await KN.ui.prompt({ title: "買うもの", okLabel: "足す" });

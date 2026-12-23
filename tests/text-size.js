@@ -125,6 +125,24 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   t.check("読み直しても特大のまま", (await k()) === "1.25");
 
+  /* いちばん狭い画面（320px＝拡大表示の iPhone SE）に特大：頭の曜日が虫めがねの下へ入らず、紙の行の名は切れない（足りなければ右の値が折れる）。 */
+  const full = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 568 });
+  const tight = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+    KN.app.showScreen("todo"); await wait(500);
+    const day = document.querySelector("#head .day-w").getBoundingClientRect(), find = document.querySelector("#head .js-search-btn svg, .js-search-btn svg").getBoundingClientRect();
+    out.gap = Math.round(find.left - day.right);
+    const cut = async (open) => { open(); await wait(700); const sh = [...document.querySelectorAll(".sheet.is-open")].pop();
+      const r = [...sh.querySelectorAll(".d-label")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim());
+      out.wide = Math.max(out.wide || 0, sh.scrollWidth - sh.clientWidth); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(500); return r; };
+    out.todo = await cut(() => KN.screens.todo.open(KN.store.addTodo({ title: "泊まりの研修", due: KN.util.shiftDay(KN.util.todayKey(), 9), endDay: KN.util.shiftDay(KN.util.todayKey(), 11), kind: "event" }).id));
+    out.goods = await cut(() => KN.productSheet.open(KN.store.addProduct({ name: "ほうれん草", categoryId: KN.store.guessCategory("ほうれん草") }).id));
+    return out;
+  });
+  t.check("320px に特大：曜日が虫めがねにかからない・紙の行の名が切れない・横へはみ出さない", tight.gap >= 2 && !tight.todo.length && !tight.goods.length && tight.wide <= 0, JSON.stringify(tight));
+  await page.setViewportSize(full);
+
   /* 端末に合わせる：Chromium は -apple-system-body を知らないので 1。 */
   await page.evaluate(() => { KN.store.update((s) => { s.settings.textSize = "auto"; }); KN.app.applyTextSize("auto"); });
   t.check("端末（この試験のブラウザ）では標準と同じ", (await k()) === "1" && Math.abs((await bodyPx()) - 15) < 0.01, await k());

@@ -578,4 +578,5 @@
   }
 
   KN.whenParse = { parse, describe, days, found, readTime, flatten };
+  if (window.document) setTimeout(() => parse("あ い"), 4000);   // 規則の組み立ては最初の一回だけ重い（一打目がつかえる）。起きて落ち着いたころに済ませておく
 })();

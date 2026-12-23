@@ -982,13 +982,13 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-ico { display: grid; place-items: center start; flex: none; width: var(--col); height: 26px; color: var(--c-text); }
 .d-ico svg { width: var(--ico-col); height: var(--ico-col); }
 .d-label {
-  flex: 1; min-width: 0;
+  flex: 1 0 auto; max-width: calc(100% - var(--col) - 3em);   /* 足りなければ右の値のほうが折れる */
   font-size: var(--fs-lg);
   color: var(--c-text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .d-value {
-  flex: none;
+  flex: 0 4 auto; min-width: 2em; text-align: right; text-wrap: balance;
   font-size: var(--fs-md);
   color: var(--c-text-2);
   font-variant-numeric: tabular-nums;
