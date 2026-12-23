@@ -6,6 +6,7 @@
    3. 買うものを追加・体重・食事を書く：同じく戻る。体重・食事は記録に入っていない。
    4. 戻さないもの：何も変えていない紙は控えない／閉じられずに戻ってきたら控えを捨てる／16分たった控え。
    5. 控えは記録の外（書き出しに乗らない）。
+   8. social の紙：字と、押して選んだ札（向き・人・きっかけ・物の行）も戻る。＋の一言は払って閉じても残る。
    7. 閉じる守りの取り直し（makeGuard の settle）：60ms の時計より先の指でも、変えていなければ保存せず、先の一押しは呑まない。 */
 const { open, checker, URL } = require("./lib");
 
@@ -203,6 +204,78 @@ const { open, checker, URL } = require("./lib");
   await shut();
   const g2 = await page.evaluate(() => ({ saved: window.__saved, open: document.querySelectorAll(".sheet.is-open").length }));
   t.check("7 時計の前に押した一押しは、遅れた取り直しに呑まれない（閉じると保存）", g2.saved === 1 && g2.open === 0, JSON.stringify(g2));
+
+  /* 8. social の紙：ほかのアプリから住所や URL を写しているあいだに閉じられても、字も札（向き・人・きっかけ・物の行）も戻る。 */
+  const ppl = await page.evaluate(() => ["試しの母", "試しの父"].map((n) => KN.store.social.add("people", { displayName: n, aliases: [], roles: [], relations: [] }).id));
+  const on = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .chip[aria-pressed=true]")].filter((c) => c.getClientRects().length).map((c) => c.textContent.trim()));
+  const esc = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300); };
+  const chip = (x) => page.evaluate((n) => [...document.querySelectorAll(".sheet.is-open .chip")].find((c) => c.getClientRects().length && c.textContent.trim() === n).click(), x);
+  await goScreen("social");
+  await page.evaluate(() => KN.screens.social.giftSheet(null, { direction: "given" }));
+  await sheetOpen(".js-item");
+  for (const x of ["もらった", "試しの母", "お歳暮"]) await chip(x);
+  await page.fill(".sheet .js-item", "みかん");
+  await page.evaluate(() => { document.querySelector(".sheet.is-open details").open = true; });
+  await page.fill(".sheet .js-url", "https://example.com/mikan");
+  await hide();
+  const g8 = [await coldOpen(".js-item", "みかん"), await page.evaluate(() => document.querySelector(".sheet .js-url").value), await on()];
+  t.check("8 贈り物：品・URL・向き・人・きっかけが戻る", g8[0] === "みかん" && /mikan/.test(g8[1]) && ["もらった", "試しの母", "お歳暮"].every((x) => g8[2].includes(x)), JSON.stringify(g8));
+  t.check("8 贈り物はまだ記録に入っていない。閉じれば入る", (await page.evaluate(() => KN.store.social.list("gifts").length)) === 0
+    && (await esc(), await page.evaluate(([m]) => { const g = KN.store.social.list("gifts")[0]; return !!g && g.item === "みかん" && g.direction === "received" && g.personIds[0] === m; }, ppl)));
+
+  await page.evaluate(() => KN.socialLog.meetSheet(null, {}));
+  await sheetOpen(".js-sum");
+  await chip("試しの父");
+  await page.click(".sheet.is-open .js-adds [data-dir=received]");
+  await page.fill(".sheet .js-li", "りんご");
+  await page.click(".sheet.is-open .js-adds [data-dir=given]");
+  await page.evaluate(() => { const f = [...document.querySelectorAll(".sheet.is-open .js-li")].pop(); f.value = "お茶"; f.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.fill(".sheet .js-sum", "夕食");
+  await hide();
+  const m8 = [await coldOpen(".js-sum", "夕食"), await on(), await page.evaluate(() => [...document.querySelectorAll(".sheet .sc-line")].map((l) => `${l.dataset.dir}:${l.querySelector(".js-li").value}`).join())];
+  t.check("8 会った：人と、物の行ごと戻る", m8[0] === "夕食" && m8[1].includes("試しの父") && m8[2] === "received:りんご,given:お茶", JSON.stringify(m8));
+  await esc();
+
+  await page.evaluate(([m]) => KN.screens.social.personSheet(m), ppl);
+  await sheetOpen(".js-kana");
+  await page.fill(".sheet .js-kana", "ためしのはは");
+  await hide();
+  t.check("8 人の紙（直す）：その人の紙に戻る", (await coldOpen(".js-kana", "ためしのはは")) === "ためしのはは"
+    && (await page.evaluate(() => document.querySelector(".sheet .js-name").value)) === "試しの母");
+  await esc();
+
+  /* ほかの紙も、開き直す道が一つずつある（落ちたときに別の紙・空の紙を開かない）。字は、見えている最初の打つ欄へ。 */
+  const kid8 = await page.evaluate(() => KN.store.social.add("people", { displayName: "試しの子", roles: ["child"], aliases: [], relations: [] }).id);
+  const kinds8 = { 家: () => KN.screens.social.houseSheet(null), 予定: () => KN.socialLog.meetSheet(null, { planned: true }), 近況: () => KN.socialTies.eventSheet(null), 帰省: () => KN.socialTies.tripSheet(null),
+    やること: () => KN.socialHome.todoSheet(null), 相談: () => KN.socialOps.agendaSheet(null), 決めた: () => KN.socialOps.decideSheet(null), 連絡先: () => KN.socialOps.infoSheet(null), 所: () => KN.socialOps.spotSheet(null),
+    リスト: () => KN.socialOps.listSheet(null, "試しのリスト"), ことば: (k) => KN.socialKids.wordSheet(KN.store.social.get("people", k)), 物: (k) => KN.socialKids.wishSheet(KN.store.social.get("people", k), -1) };
+  const bad8 = [];
+  for (const [n, fn] of Object.entries(kinds8)) {
+    await page.evaluate(`(${fn})(${JSON.stringify(kid8)})`);
+    await page.waitForTimeout(450);
+    const title = await page.evaluate(() => { const f = [...document.querySelectorAll(".sheet.is-open input:not([type=hidden]), .sheet.is-open textarea")].find((x) => x.getClientRects().length); f.value = "写した字"; f.dispatchEvent(new Event("input", { bubbles: true })); return document.querySelector(".sheet.is-open .sheet-title").textContent; });
+    await hide();
+    await page.goto(URL); await booted();
+    await page.waitForFunction(() => document.querySelector(".sheet.is-open"), null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(350);
+    const got = await page.evaluate(() => { const h = document.querySelector(".sheet.is-open"); return h ? [h.querySelector(".sheet-title").textContent, ([...h.querySelectorAll("input:not([type=hidden]), textarea")].find((x) => x.getClientRects().length) || {}).value] : []; });
+    if (got[0] !== title || got[1] !== "写した字") bad8.push(`${n} ${title}→${got.join(":")}`);
+    await page.evaluate(() => { const c = document.querySelector(".sheet.is-open .js-cancel"); if (c) c.click(); });
+    await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
+  }
+  t.check("8 social の紙はどれも、同じ紙に打った字が戻る", !bad8.length, bad8.join(" / "));
+
+  /* ＋の一言：閉じられても戻り、払って閉じれば「入れる」と同じ（前は黙って消えた）。キャンセルは捨てる。 */
+  const add8 = async (text) => { await page.evaluate(() => KN.socialHome.addSheet({})); await sheetOpen(".js-text"); await page.fill(".sheet .js-text", text); };
+  await add8("押し入れの布団のこと");
+  await hide();
+  t.check("8 ＋の一言が戻る", (await coldOpen(".js-text", "押し入れの布団のこと")) === "押し入れの布団のこと");
+  await esc();
+  t.check("8 ＋の紙を払って閉じても、書いた字はメモに入る", await page.evaluate(() => KN.store.social.list("inbox").some((x) => x.text === "押し入れの布団のこと")));
+  await add8("捨てる字");
+  await page.click(".sheet.is-open .js-cancel");
+  await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
+  t.check("8 キャンセルは捨てる", !(await page.evaluate(() => KN.store.social.list("inbox").some((x) => x.text === "捨てる字"))));
 
   t.check("エラー0", !errors.length, errors.join(" / "));
   await browser.close();

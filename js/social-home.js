@@ -214,7 +214,7 @@
       const rec = { title, dueDate: due, startDate: due && due < from ? due : from, targetPersonId: who };
       return id ? rec : { ...rec, why: "", owner: "self", status: "open", source: "manual" };
     };
-    return S().formSheet({ kind: "suggestions", id, title: "やること", body, read, also, first: d.title ? null : $(".js-text"), watch: () => String(who) });
+    return S().formSheet({ kind: "suggestions", id, title: "やること", body, read, also, first: d.title ? null : $(".js-text"), watch: () => String(who), draft: () => ({ ...preset, targetPersonId: who }) });
   }
 
   /* ---------------- ＋（どの面でも同じ一枚） ---------------- */
@@ -268,7 +268,8 @@
     const input = body.querySelector(".js-text"), undoMemo = () => L().restore("inbox", memo.id);
     let h = null;
     const menu = memo ? KN.ui.delMenu(() => { L().remove("inbox", memo.id); return undoMemo; }, { sheet: () => h }) : null;
-    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: false, as: "dialog", menu });
+    /* 払って閉じても、書いた字は「入れる」と同じ（読めたところへ、読めなければメモへ。元に戻せる）。捨てるのは「キャンセル」。 */
+    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, as: "dialog", menu, draft: { kind: "social", id: ["add", null, pre] } });
     /* メモの字を直して選ぶときは貼る口を読まない（一行のまま）。 */
     if (memo) input.dataset.ai = "off";
     const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "直す", onClick: edit }] : [])] }); };
@@ -311,6 +312,14 @@
 
   /** ＋が引き継ぐもの：カレンダーで選んだ日。 */
   const picked = () => (mode === "month" && day ? { date: day } : {});
+
+  /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft）。札で選んだものは紙ごとの draft が種として渡す。 */
+  KN.ui.reopen("social", ([kind, id, seed]) => {
+    const O = KN.socialOps, C = KN.socialKids, kid = (x) => L().get("people", x);
+    ({ add: (_, pre) => addSheet(pre), wish: (k, i) => C.wishSheet(kid(k), i), words: (w, p) => C.wordSheet(kid(p.childId), w && L().get("words", w)), suggestions: todoSheet,
+      gifts: S().giftSheet, people: S().personSheet, households: S().houseSheet, interactions: G().meetSheet, events: T().eventSheet, trips: T().tripSheet, holds: T().holdSheet,
+      agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list) }[kind])(id, seed == null ? undefined : seed);
+  });
 
   KN.socialHome = { fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, ADDS };
 })();

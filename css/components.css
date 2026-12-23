@@ -523,7 +523,7 @@ button, [role="tab"] {
 }
 
 /* 紙・小窓の札は折り返して何段にも並ぶ。42 ＋ 隙間 2 ＝ 44 の刻み（上下の段の当たりが食い合わない）。 */
-:is(.sheet, .note-pop) :is(.chip-row, .chip-wrap) > .chip { height: 42px; }
+:is(.sheet, .note-pop) :is(.chip-row, .chip-wrap, .pd-chips) > .chip { height: 42px; }
 
 .chip:active { scale: var(--press-wide); }
 @media (hover: hover) {
@@ -1043,7 +1043,7 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
 .sheet-detail > div:empty { display: none; }
-.pd-chips { display: flex; flex-wrap: wrap; gap: 2px; margin-left: var(--col); }
+.pd-chips { display: flex; flex-wrap: wrap; gap: 2px; margin-left: var(--col); padding-top: 1px; }   /* 1px … 当たりの上の端が紙の頭に食われないぶん */
 .pd-chip { color: var(--c-text); }
 .pd-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
 .pd-chip[hidden] { display: none; }

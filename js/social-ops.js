@@ -59,7 +59,7 @@
     const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">内容</span>
       <input class="input js-text" value="${d.text || ""}" autocomplete="off" enterkeyhint="done"></label></div>`);
     const f = body.querySelector(".js-text");
-    return S().formSheet({ kind: "agenda", id, title: "相談したいこと", body, first: d.text ? null : f,
+    return S().formSheet({ kind: "agenda", id, title: "相談したいこと", body, first: d.text ? null : f, draft: () => preset,
       read: () => { const text = f.value.trim(); if (!text) { f.focus(); return null; } return { text }; } });
   }
   /** 決めたこと：年ごとに新しい順。理由と、見送った案は副の行。 */
@@ -73,7 +73,7 @@
     const body = node(html`<div class="sc-form">${f("text", "内容", "next")}
       <label class="field"><span class="field-label">日</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || ""}"></label>
       ${f("reason", "理由", "next")}${f("rejected", "見送った案", "done")}</div>`), $ = (k) => body.querySelector(`.js-${k}`);
-    return S().formSheet({ kind: "decisions", id, title: "決めたこと", body, first: d.text ? null : $("text"),
+    return S().formSheet({ kind: "decisions", id, title: "決めたこと", body, first: d.text ? null : $("text"), draft: () => preset,
       read: () => { const text = $("text").value.trim(); if (!text) { $("text").focus(); return null; } return { text, date: $("date").value || null, reason: $("reason").value.trim(), rejected: $("rejected").value.trim() }; } });
   }
 
@@ -133,8 +133,8 @@
   }
 
   /* 連絡先と置き場所：行には名前だけ。内容は押した紙に（AI のブリーフには入れない）。 */
-  function infoSheet(id) {
-    const d = (id && L().get("info", id)) || { kind: "emergency" };
+  function infoSheet(id, preset) {
+    const d = (id && L().get("info", id)) || { kind: "emergency", ...preset };
     let kind = d.kind;
     const body = node(html`<div class="sc-form">
       <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
@@ -142,7 +142,7 @@
       <label class="field"><span class="field-label">内容</span><input class="input js-value" value="${d.value || ""}" autocomplete="off" enterkeyhint="done"></label></div>`);
     const $ = (q) => body.querySelector(q);
     chips($(".js-kind"), INFO_KINDS, () => kind, (v) => { kind = v; });
-    return S().formSheet({ kind: "info", id, title: "連絡先と置き場所", body, first: $(".js-label"),
+    return S().formSheet({ kind: "info", id, title: "連絡先と置き場所", body, first: $(".js-label"), draft: () => ({ kind }),
       read: () => {
         const label = $(".js-label").value.trim();
         if (!label) { $(".js-label").focus(); return null; }
@@ -178,7 +178,7 @@
     if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
     const paint = () => KN.ui.chipRow(body.querySelector(".js-kind"), SPOT_KINDS, { activeId: spotKind(kind).id, onPick: (k) => { KN.motion.fire("select"); kind = k; paint(); } });
     paint();
-    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"),
+    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"), draft: () => ({ ...preset, kind }),
       read: () => { const name = $("name").value.trim(); if (!name) { $("name").focus(); return null; }
         return { name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim() }; } });
   }
@@ -280,7 +280,7 @@
       KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); });
     } });
     if (pick) { paint(); $("list").addEventListener("input", paint); }
-    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"),
+    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), draft: () => ({ list: name }),
       read: () => {
         const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
         if (!list) { $("list").focus(); return null; }

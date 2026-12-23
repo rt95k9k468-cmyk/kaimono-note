@@ -604,7 +604,7 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: false, as: "dialog" });
+    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: true, edit: !!w, as: "dialog", draft: { kind: "social", id: ["wish", k.id, i] } });
     /* 書くのは人の wishes の一件だけ（ほかの物と、知らない欄はそのまま）。 */
     const put = (next, msg) => {
       h.close();
@@ -696,7 +696,7 @@
       if (!day) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
       return { childId: k.id, text, kind, date: day.date || KN.util.todayKey(), memo: $(".js-memo").value.trim() };
     };
-    return S().formSheet({ kind: "words", id: w ? w.id : null, title: `${k.displayName || "子ども"}のことば`, body, read, first: $(".js-text") });
+    return S().formSheet({ kind: "words", id: w ? w.id : null, title: `${k.displayName || "子ども"}のことば`, body, read, first: $(".js-text"), draft: () => ({ childId: k.id }) });
   }
 
 

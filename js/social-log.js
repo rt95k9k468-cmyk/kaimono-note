@@ -207,9 +207,9 @@
       S().fewChips($(".js-occ"), V().OCCASIONS.map((o) => ({ id: o, label: o })), S().occTop(), { get: () => occ, set: (v) => { occ = v; occMine = true; } });
     };
     /** 物を一行：だれから／へ（押すと選び直す）・品物・金額。もらった物は、まだ行の無い人から順に。 */
-    function addLine(way) {
+    function addLine(way, who) {
       const same = lines.filter((x) => x.dir === way), free = [...ids].find((i) => !same.some((x) => x.who === i));
-      const x = { dir: way, who: way === "received" ? free || (same.length ? same[same.length - 1].who : ALL) : ALL };
+      const x = { dir: way, who: who || way === "received" ? who || free || (same.length ? same[same.length - 1].who : ALL) : ALL };
       x.el = node(html`<div class="sc-line" data-dir="${way}"><button type="button" class="chip js-lw"></button><input class="input js-li" placeholder="品物" aria-label="品物" autocomplete="off" enterkeyhint="next">
         <input class="input js-la" placeholder="金額" aria-label="金額" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" class="icon-btn is-sm js-lx" aria-label="この行を外す">${icon("close")}</button></div>`);
       x.el.querySelector(".js-lw").addEventListener("click", (e) => {
@@ -225,6 +225,7 @@
     $(".js-adds").addEventListener("click", (e) => { const b = e.target.closest("[data-dir]"); if (b) { KN.motion.fire("select"); addLine(b.dataset.dir); } });
     $(".js-sum").addEventListener("change", paintOcc);
     S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paintWho, find: true, add: { ...S().ADD_PERSON, then: (it) => P.push(it.rec) } });
+    for (const x of (preset || {}).lines || []) addLine(...x);   // 書きかけを戻すとき（下の draft）
     paintOcc();
 
     let made = [];
@@ -255,7 +256,8 @@
       return () => { add.forEach((g) => L().remove("gifts", g)); for (const g of move) L().update("gifts", g.id, { date: g.date }); };
     };
     h = S().formSheet({ kind: "interactions", id, title: plan ? "予定" : "会った", body, read, also, after, first: d.summary ? null : $(".js-sum"),
-      watch: () => JSON.stringify([[...ids], occ, lines.map((x) => [x.who, x.el.querySelector(".js-li").value, x.el.querySelector(".js-la").value])]) });
+      watch: () => JSON.stringify([[...ids], occ, lines.map((x) => [x.who, x.el.querySelector(".js-li").value, x.el.querySelector(".js-la").value])]),
+      draft: () => ({ ...preset, personIds: [...ids], lines: lines.map((x) => [x.dir, x.who]) }) });
     return h;
   }
 

@@ -84,7 +84,7 @@
     };
     const also = { save: () => extra.forEach((x) => L().update(x.kind, x.id, x.patch)), undo: () => extra.forEach((x) => L().update(x.kind, x.id, x.back)) };
     return S().formSheet({ kind: "events", id, title: id ? kindLabel(d.kind) : "近況", body, read, also, ...(id ? {} : { write }),
-      first: d.memo ? null : $(".js-memo"), watch: () => JSON.stringify([kind, mourn, [...ids]]) });
+      first: d.memo ? null : $(".js-memo"), watch: () => JSON.stringify([kind, mourn, [...ids]]), draft: () => ({ ...preset, kind, personIds: [...ids] }) });
   }
 
   /* ---------- 連絡の目安・次に会ったら ---------- */
@@ -148,7 +148,7 @@
           <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="思い出す日" value="${d.resurfaceOn || ""}"></label>
       </div>
     `), $ = (q) => body.querySelector(q);
-    return S().formSheet({ kind: "holds", id, title: "あとで", body,
+    return S().formSheet({ kind: "holds", id, title: "あとで", body, draft: () => 0,
       read: () => { const text = $(".js-text").value.trim(); if (!text) { $(".js-text").focus(); return null; } return { text, resurfaceOn: $(".js-date").value || d.resurfaceOn }; } });
   }
 
@@ -327,7 +327,8 @@
         toshidama: [...toIds].map((personId) => ({ personId, amount: parseInt(String(toshi.get(personId) || "").replace(/\D/g, ""), 10) || 0 })) };
     };
     return S().formSheet({ kind: "trips", id, title: id ? d.name || "帰省" : "帰省・旅行", body, read, first: d.name ? null : $(".js-name"),
-      watch: () => JSON.stringify([house, [...souIds], [...toIds]]) });
+      watch: () => JSON.stringify([house, [...souIds], [...toIds]]),
+      draft: () => ({ ...preset, householdId: house, souvenirs: [...souIds].map((personId) => ({ personId, item: sou.get(personId) })), toshidama: [...toIds].map((personId) => ({ personId, amount: toshi.get(personId) })) }) });
   }
 
   /** 帰省・旅行の行に出すぶん：予約の日・お土産とお年玉の数・費用の合計（交通・宿＋お年玉）。 */

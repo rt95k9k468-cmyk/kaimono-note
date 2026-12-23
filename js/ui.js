@@ -828,7 +828,7 @@
       const list = g.fields();
       const keys = fieldKeys(list);
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        at: Date.now(), seat, kind: top.draft.kind, id: top.draft.id == null ? null : top.draft.id,
+        at: Date.now(), seat, kind: top.draft.kind, id: (typeof top.draft.id === "function" ? top.draft.id() : top.draft.id) || null,
         vals: list.map((f, i) => [keys[i], isTick(f) ? f.checked : String(f.value)]),
       }));
     } catch (_) { /* 置けなくても、隠れることは妨げない */ }

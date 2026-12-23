@@ -499,7 +499,7 @@
     const paintOwner = () => KN.ui.chipRow(body.querySelector(".js-owner"), OWNERS, { activeId: owner, onPick: (id) => { owner = owner === id ? null : id; KN.motion.fire("select"); paintOwner(); } });
     paintOwner();
     const menu = x ? KN.ui.delMenu(() => prepWrite(s, (steps, idOf) => { const y = steps.find((z) => z.id === idOf(x.id)); if (y) y.deletedAt = new Date().toISOString(); }), { sheet: () => h, after: done }) : null;
-    const h = KN.ui.sheet({ title: x ? "準備を直す" : "準備を追加", content: body, footer: foot, guard: false, as: "dialog", menu });
+    const h = KN.ui.sheet({ title: x ? "準備を直す" : "準備を追加", content: body, footer: foot, guard: true, edit: !!x, as: "dialog", menu });
     const text = body.querySelector(".js-text");
     const fin = (undo, say) => { h.close(); done(); KN.motion.fire("save"); KN.ui.toast(say, { action: { label: "元に戻す", onClick: () => { undo(); done(); } } }); };
     const ok = () => {
@@ -1160,14 +1160,14 @@
   let carry = null;
   function carrying(also, fn) { carry = also || null; try { return fn(); } finally { carry = null; } }
   /** 紙を開き、保存で kind に書く（write があればそれで。戻す関数を返す）。after は一緒に書くもの（同じく戻す関数を返す）。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu }) {
+  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu, draft }) {
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
     const foot = okFoot();
     /* 続けて：保存して、同じ向き・きっかけ・日の次の一件の紙へ（新しく入れるときだけ）。 */
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch,
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch, draft: draft && { kind: "social", id: () => [kind, id || null, draft()] },
       menu: menu || (was && !nodel ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null) });
     function submit(next) {
       const rec = read();
@@ -1348,7 +1348,7 @@
         ...tasteRead(d, $), ...ties.read(), ...((d.contacts || []).length || REACH.some(([k]) => $(`.js-c-${k}`).value.trim()) ? { contacts: reachRead(d, $) } : {}) };
     };
     return formSheet({ kind: "people", id, title: id ? d.displayName : "人を追加", body, read, first: $(".js-name"),
-      watch: () => JSON.stringify(rels) });
+      watch: () => JSON.stringify(rels), draft: () => ({ ...preset, sex, householdId: hh, roles: roleList(), relations: rels }) });
   }
 
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
@@ -1356,8 +1356,8 @@
     ["hostingNote", "来たときのもてなし"], ["memo", "メモ"]];
   /* 家の紙は 名前・担当・住所・この家の決まり・メモ。ほかの4つ（時間・宗派・菩提寺・もてなし）は値のある家だけ出す。
      出さない欄は rec に入れない（update は足し合わせなので記録は残る。REDESIGN-2 11節）。 */
-  function houseSheet(id) {
-    const d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both" };
+  function houseSheet(id, preset) {
+    const d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both", ...preset };
     let region = d.region || L().settings().region, owner = d.owner || "both";
     const body = node(html`
       <div class="sc-form">
@@ -1394,7 +1394,7 @@
       delete rec.customsText;
       return rec;
     };
-    return formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, first: $(".js-name") });
+    return formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, first: $(".js-name"), draft: () => ({ owner }) });
   }
 
   /* ---------------- 贈答（PLAN.md §2.4・docs/social/screen.md） ---------------- */
@@ -1821,7 +1821,8 @@
     /* 続けて：向き・きっかけ・日・名義・財布はそのまま、相手・品・金額は空（同じ会でいただいた物を一件ずつ）。 */
     const again = !id && !also && ((r) => giftSheet(null, { direction: r.direction, occasion: r.occasion, date: r.date, nameOn: r.nameOn, wallet: r.wallet,
       ...(r.personIds.length ? {} : { householdId: r.householdId }) }));
-    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also, again });
+    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also, again,
+      draft: () => ({ ...preset, direction: dir, personIds: [...ids], householdId: hh, occasion: occ, nameOn, wallet, thanks, returnPolicy: polTouched ? rpol : null, returnStage: rstage }) });
   }
 
   /* はじめの準備（一歩ずつの紙・ホームのカード）は js/social-setup.js。at は段の名。 */
