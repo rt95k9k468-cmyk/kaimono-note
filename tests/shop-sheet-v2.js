@@ -107,6 +107,7 @@ const { open, checker } = require("./lib");
     const ids = [put("だいこん"), put("みりん"), put("ナゾの品"), put("綿棒", 1)], at = () => ids.map((id) => S.getProduct(id).categoryId.slice(2)).join();
     await wait(300); const btn = () => document.querySelector("#screen-list .shelf-sort"), was = at();
     btn().scrollIntoView({ block: "center" }); await wait(200);
+    await Promise.all(btn().closest(".shelf-head").getAnimations().map((m) => m.finished.catch(() => 0)));   // 動き（520ms）の終わり際に測ると、丸めで 43.99997 になって時々赤い
     const r = btn().getBoundingClientRect(), hit = [r.top + 1, r.bottom - 2].every((y) => document.elementFromPoint(r.left + r.width / 2, y) === btn());   // 隣の行に覆われず、箱の全部が効く
     btn().click(); await wait(500); const now = at(), gone = !btn();
     [...document.querySelectorAll(".toast button")].pop().click(); await wait(500); const back = at(), again = !!btn();
