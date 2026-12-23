@@ -272,7 +272,7 @@
       if (many.length >= 2) { submitMany(typed, many, keep); return; }
       /* 名前の後ろの「3個」「298円」は品名に入れない。数はメモへ、値段は一言の「◯円を記録」から品物の紙の値段の欄へ
          （店は紙で選ぶ——店の無い値段はどこにも出ないので、黙って記録しない。点検4）。 */
-      const cut = picked ? { name: typed, qty: "", price: null } : KN.splitItems.tail(typed);
+      const cut = picked ? { name: typed, qty: "", price: null } : KN.splitItems.tail(typed, store.findProductByName);
       const name = cut.name;
 
       const product = picked || store.findProductByName(name)
@@ -384,7 +384,8 @@
       const made = [];      // この一押しで作った品物（ひとつにするとき片づける）
       const added = [];     // この一押しで足した行
       let dup = 0;
-      names.forEach((name) => {
+      names.forEach((one) => {
+        const cut = KN.splitItems.tail(one, store.findProductByName), name = cut.name;
         let product = store.findProductByName(name);
         if (!product) {
           product = store.addProduct({ name,
@@ -393,7 +394,7 @@
           made.push(product.id);
         }
         if (store.get().items.some((i) => i.productId === product.id && !i.checked)) { dup++; return; }
-        const rec = store.addItem(product.id, { memo });
+        const rec = store.addItem(product.id, { memo: [cut.memo, memo].filter(Boolean).join(" ") });
         if (fav) store.update((s) => {
           const it = s.items.find((i) => i.id === rec.id);
           if (it) it.fav = true;
@@ -522,11 +523,11 @@
     /* Searching narrows the rows, not the header: the counts above still
        describe the whole trip, because a search is a way of looking at the
        list rather than a change to it. 店で絞るのも同じ（数は旅ぜんぶ）。 */
-    const today = KN.head.shopDay() === KN.util.todayKey();
-    paintStores(today && !query && items.some((i) => !i.checked));
+    const today = !(KN.head.shopDay() < KN.util.todayKey());   // 先の日もリストのまま
+    paintStores(today && !query && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
     const at = today && shopAt;
     renderBody((query ? items.filter(matchesQuery) : items).filter((i) => !at || i.checked || atShop(i, at)));
-    const n = items.filter((i) => !i.checked).length;
+    const n = today ? items.filter((i) => !i.checked).length : 0;   // 前の日の紙は、その日に買った数だけ
     els.count.textContent = n ? `${n} 品` : "";
     awake.recheck();
   }
@@ -582,22 +583,20 @@
     /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。探しているあいだは、日に
        関係なくリストを探します（探した結果によその日を混ぜないので）。 */
     const day = KN.head.shopDay();
-    if (!query && day && day !== KN.util.todayKey()) {
+    if (!query && day && day < KN.util.todayKey()) {
       els.body.append(dayBought(items.filter((i) => i.checked), day));
       settle();
       return;
     }
 
     if (!items.length) {
-      // An empty search is not an empty list, and offering 「サンプルを入れて
-      // 試す」 to someone who just typed a name would be answering the wrong
-      // question entirely.
+      // An empty search is not an empty list.
       els.body.append(query || shopAt
         ? node(html`
             <p class="empty is-quiet">
               見つかりませんでした
             </p>`)
-        : emptyState());
+        : emptyState(true));
       return;
     }
 
@@ -609,6 +608,7 @@
     const main = node(html`<div class="sh-main"></div>`);
     els.body.append(main);
     const done = () => { main.after(sideCol(main)); settle(); };
+    if (!query && (!active.length || restock)) main.append(emptyState(!active.length));
 
     if (!trip.length) {
       /* Nothing starred: just the list. A total and a 「今回は◯◯だけで足ります」
@@ -900,8 +900,9 @@
                  time is what separates them. */""}
             ${item.checked && item.checkedAt
               ? html`<span class="item-when">${KN.util.formatStamp(item.checkedAt)}</span>` : ""}
-            ${best && bestStore ? html`<span class="item-where">${bestStore.name}・${KN.util.relativeDate(best.date)}</span>` : ""}
+            ${/* 自分で書いた数とメモが先（店で要るのはこちら）。墨で。 */""}
             ${item.memo ? html`<span class="item-memo">${item.memo}</span>` : ""}
+            ${best && bestStore ? html`<span class="item-where">${bestStore.name}・${KN.util.relativeDate(best.date)}</span>` : ""}
           </span>
         </button>
         <div class="item-price"></div>
@@ -1189,21 +1190,33 @@
     return card;
   }
 
-  function emptyState() {
+  /* 買い終えて何も残っていないとき（none）：よく買う物の札。押せば足し、もう一度で外す。一枚押したら、その並びのまま
+     出しておく（次の札が逃げない）。席を離れたら片づける（onLeave）。 */
+  let restock = null;                    // 押しはじめた札の並び（品の id）
+  function emptyState(none) {
+    const ids = restock || KN.insights.oftenBought().map((p) => p.id);
+    const on = new Map(store.get().items.filter((i) => !i.checked).map((i) => [i.productId, i.id]));
     const wrap = node(html`
-      <div class="empty">
+      <div class="empty ${none ? "" : "is-stock"}">
         <div class="empty-art">${KN.util.raw(KN.emptyArt.basket)}</div>
-        <h2 class="empty-title">買うものはありません</h2>
-        <button class="btn btn-soft js-sample mt-2">サンプルを入れて試す</button>
+        <h2 class="empty-title">${none ? "買うものはありません" : "よく買う物"}</h2>
+        <div class="empty-chips"></div>
       </div>
     `);
-    wrap.querySelector(".js-sample").addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({
-        title: "サンプルを入れますか？",
-        message: "お試し用のお店と商品を入れます。",
-        okLabel: "入れる",
+    ids.map(store.getProduct).filter(Boolean).forEach((p) => {
+      const had = on.get(p.id);
+      const chip = node(html`
+        <button type="button" class="chip ac-chip" aria-pressed="${String(!!had)}" aria-label="${p.name} を追加">
+          <span class="ac-mark" aria-hidden="true">${store.productMark(p)}</span><span>${p.name}</span>${icon(had ? "check" : "plus")}
+        </button>
+      `);
+      chip.addEventListener("click", () => {
+        restock = ids;
+        KN.motion.fire(had ? "select" : "save");
+        if (had) store.update((s) => { s.items = s.items.filter((i) => i.id !== had); });
+        else flashRow(store.addItem(p.id).id);
       });
-      if (ok) { store.loadSample(); KN.ui.toast("サンプルを読み込みました"); }
+      wrap.querySelector(".empty-chips").append(chip);
     });
     return wrap;
   }
@@ -1288,5 +1301,5 @@
     if (root) paint();
   }
 
-  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, day: () => KN.head.shopDay() };
+  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; }, day: () => KN.head.shopDay() };
 })();

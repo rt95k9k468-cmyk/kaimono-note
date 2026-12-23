@@ -447,6 +447,17 @@ const { open, checker } = require("./lib");
   t.check("木の「すべてのノート」は★の絞りも外す", await page.waitForSelector('#screen-notes .notes-chips .js-pick[data-k="all"][aria-pressed="true"]', { timeout: 2000 }).then(() => true, () => false));
   await page.setViewportSize({ width: 390, height: 844 });
 
+  /* 開いた面に一つも無くても、真っ白にしない（★の無い★）。 */
+  await page.evaluate(async () => { for (const n of KN.notes.list()) if (n.fav) await KN.notes.setFav(n.id, false); KN.app.showScreen("todo"); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.app.showScreen("notes"));
+  await page.waitForTimeout(400);
+  if (await page.$("#head .js-notes-back:visible")) { await page.click("#head .js-notes-back"); await page.waitForTimeout(400); }
+  await page.click("#screen-notes .js-favs");
+  await page.waitForTimeout(500);
+  const none = await page.evaluate(() => [...document.querySelectorAll("#screen-notes .empty-title")].map((e) => e.textContent).join());
+  t.check("★が一つも無いときに★を開くと「ノートはありません」", none === "ノートはありません", none);
+
   t.check("localStorage が変わらない", (await lsSize()) === ls0);
   t.check("落ちない", !errors.length, errors.join(" / "));
   await browser.close();

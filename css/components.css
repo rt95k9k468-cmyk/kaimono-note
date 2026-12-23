@@ -629,6 +629,10 @@ button, [role="tab"] {
 .empty-art .empty-svg { display: block; width: 28px; height: 28px; }  /* 入れもの：空の画面の絵 */
 .empty > .empty-text:first-child { display: grid; align-content: center; min-height: calc(var(--row-h-two) + var(--sp-3)); }   /* 題が無ければ、一行目の罫と罫のあいだに */
 .empty > .btn { margin-bottom: var(--sp-5); }
+/* 空の買うものの「よく買う物」の札（screen-list.js の emptyState）。足しはじめたら続きの罫は要らない。 */
+.empty-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-1) 0 var(--sp-5); }
+.empty-chips:empty { display: none; }
+:is(.empty.is-stock, .empty:has(+ .day-bought))::after { content: none; }   /* 下に続き（足した行・今日買ったもの）がある */
 .empty::after {
   content: ""; grid-column: 2; height: calc(var(--row-h-two) * 4); margin-right: calc(var(--gut) * -1);
   background: repeating-linear-gradient(var(--rule-c, var(--c-border-2)) 0 1px, transparent 1px var(--row-h-two));

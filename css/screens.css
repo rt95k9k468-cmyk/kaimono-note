@@ -643,6 +643,10 @@
   width: 48px; height: 48px;
   transform: translate(-50%, -50%);
 }
+/* 行の右の端の丸は、当たりを画面の端まで・行の高さいっぱいに（端を外して押すと、済まずに紙が開いた）。 */
+:is(#screen-list .item, .tl-row > .tl-item, #screen-social .sc-row) > .check::after { left: calc(50% + 3px); width: 62px; }
+:is(#screen-list .item, #screen-social .sc-row) > .check::after { height: 60px; }
+.tl-row:not(.is-low) > .tl-item > .check::after { top: calc(50% + 6px); height: 60px; }   /* 丸は一行目に。高い札は下へ */
 /* 大きさは輪（18px）が決めます。太さ 3.2 は白い✓が緑に沈まないための
    もので、二段階の外です——輪の中身なので、輪と一緒に決まります。 */
 .check svg { width: var(--ico-sm); height: var(--ico-sm); stroke-width: 3.2; color: var(--c-text-on); opacity: 0; transform: scale(.5); transition: opacity var(--m-state), transform var(--m-state) var(--ease-out); }
@@ -5133,6 +5137,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .item-fav .ico-line { display: none; }
 .item-fav .ico-solid { display: block; }
 #screen-list .item-meta, #screen-prices .product-meta { min-height: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
+#screen-list .item:not(.is-checked) .item-memo { color: var(--c-text); }
 .item-where { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 値段は値札の大きさで。¥ は一段小さく（頭の一字）。 */
 :is(#screen-list, #screen-prices) .item-price { flex-direction: row-reverse; align-items: center; gap: 7px; min-width: 3.5em; padding-left: var(--sp-2); }

@@ -50,6 +50,12 @@ const measure = ([sel, root]) => {
     t.check(`393 ${name}：字の左の端は 20px・横に流れない・影と縦の枠の箱は無い`, near(m.l, 20) && m.r >= 0 && m.wide <= 0 && !m.boxed.length, JSON.stringify(m));
     if (title) { const x = await lefts(title); t.check(`393 ${name}：行の題は一つの縦の線にそろう`, x.length === 1 && x[0] > 20, JSON.stringify(x)); }
     if (row) { const x = await rule(row); t.check(`393 ${name}：行の線は右の端まで`, x.length > 0 && x.every((v) => v === 0), JSON.stringify(x)); }
+    /* 済ませる丸の当たりは画面の端まで（端を外して押すと、済まずに紙が開く）。幅は 56px より広く——店で続けて押す所。 */
+    const wide = await page.evaluate(() => [...document.querySelectorAll(".screen.is-active :is(.item, .tl-item, .sc-row) > .check")].filter((e) => {
+      const b = e.getBoundingClientRect(); return b.width && b.top > 200 && b.bottom < innerHeight - 100; }).map((e) => {
+      const b = e.getBoundingClientRect(), y = b.top + b.height / 2, mine = (x) => { const h = document.elementFromPoint(x, y); return !!h && (h === e || e.contains(h)); };
+      return mine(innerWidth - 3) && mine(b.left - 12); }));
+    if (wide.length) t.check(`393 ${name}：済ませる丸の当たりは右の端まで`, wide.every(Boolean), JSON.stringify(wide));
   }
 
   /* 2. 広い幅：左の端は一本（字は紙の端から 20px、線は右の端まで）。面を替えても動かない。 */

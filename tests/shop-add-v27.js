@@ -7,8 +7,10 @@
    - 改行キー：足して紙は開いたまま空になる（次を打てる）
    - 「リストに追加」：閉じて、紙の頭がその行へ飛んで入り、行が光る。トーストは出さない。紙は＋へ帰る（U17）
    - 記録の形は変えない（足した行は前と同じ欄）
+   - 何も残っていない面：「買うものはありません」と、よく買う物の札（押せば足し、もう一度で外す）
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shop-add-v27.js */
+const fs = require("fs"), path = require("path");
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -157,6 +159,38 @@ const { open, checker } = require("./lib");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   t.check("足した行の欄は前と同じ（形を変えない）", soy && !/fly|land|often/.test(soy.keys), soy && soy.keys);
+  /* 買い終えて何も残っていない面：真っ白にしない。よく買う物の札は押せば足し、もう一度で外す。足しても札の場所は動かず、席を離れたら片づく。
+     記録を丸ごと置き換える釦（前の「サンプルを入れて試す」）は、どの画面にも無い。 */
+  const bare = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const chips = () => [...document.querySelectorAll("#screen-list .empty-chips .chip")];
+    const at = () => chips().map((c) => { const r = c.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; }).join(" ");
+    const live = () => S.get().items.filter((i) => !i.checked).length;
+    S.update((s) => { s.items.forEach((i) => { if (!i.checked) { i.checked = true; i.checkedAt = new Date(Date.now() - 86400000).toISOString(); } }); });
+    await wait(500);
+    const o = { title: document.querySelector("#screen-list .empty-title").textContent, n: chips().length, before: at() };
+    chips()[1].click(); await wait(300);
+    o.added = live(); o.same = at() === o.before; o.on = chips()[1].getAttribute("aria-pressed"); o.row = document.querySelectorAll("#screen-list .item-wrap").length;
+    chips()[1].click(); await wait(300);
+    o.back = live(); chips()[0].click(); await wait(300);
+    KN.app.showScreen("diet"); await wait(400); KN.app.showScreen("list"); await wait(500);
+    o.later = [live(), chips().length].join();
+    return o;
+  });
+  t.check("何も残っていない買うもの：「買うものはありません」とよく買う物の札", bare.title === "買うものはありません" && bare.n >= 3, JSON.stringify(bare));
+  t.check("札を押すと足せて、札の場所は動かない・もう一度で外れる", bare.added === 1 && bare.row === 1 && bare.same && bare.on === "true" && bare.back === 0, JSON.stringify(bare));
+  t.check("席を離れて戻れば、足した行だけ（札は片づく）", bare.later === "1,0", bare.later);
+  const fresh = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    S.update((s) => { s.items.forEach((i) => { if (!i.checked) { i.checked = true; i.checkedAt = new Date().toISOString(); } }); });
+    await wait(500);
+    const now = S.get().items.filter((i) => KN.util.dayKey(new Date(i.checkedAt)) === KN.util.todayKey()).map((i) => S.getProduct(i.productId).name);
+    const chips = [...document.querySelectorAll("#screen-list .empty-chips .chip")].map((c) => c.textContent.trim());
+    return { now, chips };
+  });
+  t.check("今日買ったばかりの物は、よく買う物に出さない", fresh.now.length === 1 && fresh.chips.length >= 1 && !fresh.chips.some((c) => fresh.now.includes(c)), JSON.stringify(fresh));
+  const wipe = fs.readdirSync(path.join(__dirname, "../js")).filter((f) => f !== "store.js" && /\bloadSample\(|\b(?:store|S|S\(\))\.reset\(/.test(fs.readFileSync(path.join(__dirname, "../js", f), "utf8")));
+  t.check("記録を丸ごと置き換える釦が、どの画面にも無い", !wipe.length, wipe.join());
   t.check("絵文字なし", await page.evaluate(() => !/\p{Extended_Pictographic}/u.test(document.body.innerText)));
   t.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();

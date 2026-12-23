@@ -195,7 +195,7 @@
 
   /**
    * よく買う物（買うものの足す紙で、打つ前に札で出す。V27）。買った日の数が多い順、
-   * 並べば最後に買ったのが新しい順。いまリストにあるもの・アーカイブしたものは出さない。
+   * 並べば最後に買ったのが新しい順。いまリストにあるもの・今日買ったばかりのもの・アーカイブしたものは出さない。
    * 読むだけで、記録には何も足さない。
    * @returns {Array<object>} 品物
    */
@@ -212,9 +212,9 @@
       days.get(i.productId).add(KN.util.dayKey(t));
       last.set(i.productId, Math.max(last.get(i.productId) || 0, t.getTime()));
     });
-    const out = [];
+    const out = [], today = KN.util.todayKey();
     days.forEach((set, pid) => {
-      if (onList.has(pid)) return;
+      if (onList.has(pid) || set.has(today)) return;
       const p = store.getProduct(pid);
       if (!p || p.archived) return;
       out.push({ p, n: set.size, at: last.get(pid) || 0 });

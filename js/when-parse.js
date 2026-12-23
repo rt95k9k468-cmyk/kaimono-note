@@ -124,7 +124,7 @@
    * 5:00〜23:00 の一日で、深夜3時に用事を置く人はまず居ません。「深夜3時」
    * 「午前3時」と書いてあれば、書いてあるほうを採ります。
    * **「:」で書いてあるときは、いつも書いてあるとおり**（10:00 は 10:00）。 */
-  const T_PRE = "(?:午前|午後|ごぜん|ごご|AM|PM|am|pm|朝|昼|夕方|夕|夜|晩|深夜|未明)";
+  const T_PRE = "(?:午前|午後|ごぜん|ごご|AM|PM|am|pm|今朝|今夜|今晩|朝|お?昼|夕方|夕|夜|晩|深夜|未明)";
   const T_ONE = "(?:正午|" + T_PRE + "?[ \\u3000]?\\d{1,2}(?::\\d{2}|時(?:\\d{1,2}分|半)?))";
 
   function readTime(src) {
@@ -146,11 +146,24 @@
     return pad2(h) + ":" + pad2(mi);
   }
 
+  /** 「今夜8時」「今朝7時」は今日。 */
+  const tonight = (s, c) => (/^今[朝夜晩]/.test(s) ? { due: c.today } : {});
+
   const toMin = (hhmm) => {
     const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || ""));
     return m ? Number(m[1]) * 60 + Number(m[2]) : null;
   };
   const toTime = (min) => pad2(Math.floor(min / 60) % 24) + ":" + pad2(min % 60);
+
+  /** はじめ a と終わり b から。「午後5時〜7時」「夜8時〜10時」の終わりは、書いていない午後。 */
+  function between(a, b, src, c) {
+    if (!a) return null;
+    const from = toMin(a);
+    let to = b ? toMin(b) : null;
+    if (to != null && to <= from && to < 720) to += 720;
+    const span = to != null ? cleanSpan(to - from) : null;
+    return { ...tonight(src, c), time: a, ...(span ? { minutes: span } : {}) };
+  }
 
   /** 長さは store の cleanMinutes と同じ丸め（5分きざみ・12時間まで）。 */
   function cleanSpan(n) {
@@ -165,26 +178,36 @@
   const RE_WD = "([日月火水木金土])曜日?";
   const RE_WEEK = "(今週|来週|再来週)";
 
+  /* 日付のあとに添えた曜日（「25日(金)」「12/25（金・祝）」「1月8日金曜」。知らせやメールの書き方）。読まずに食べる
+     ——日は数字のほうが言っている。かっこの無いものは、あとが空き・時刻・「の」「に」・まで・端のときだけ。 */
+  const WD_IN = "[ \\u3000]?[(（][日月火水木金土](?:曜日?)?(?:[・･]?[祝休])?[)）]";
+  const WD_NOTE = "(?:" + WD_IN + "|[ \\u3000]?[日月火水木金土]曜日?(?=[\\s　\\dのに]|まで|迄|$))?";
+
   /* 日付を言う語。**期限（まで）にも同じ語を使う**ので、
      ここへ切り出してあります——二か所に書くと、片方だけ日付の言葉を
      増やした日に、期限のほうだけ古いままになります。 */
   const DATE_RAW = [
-    { re: "(\\d{4})[/-](\\d{1,2})[/-](\\d{1,2})",
+    { re: "(\\d{4})[/-](\\d{1,2})[/-](\\d{1,2})" + WD_NOTE,
       read: (m) => { const d = ymd(+m[1], +m[2], +m[3]); return d ? { due: d } : null; } },
-    { re: "(\\d{4})年(\\d{1,2})月(\\d{1,2})日",
+    { re: "(\\d{4})年(\\d{1,2})月(\\d{1,2})日" + WD_NOTE,
       read: (m) => { const d = ymd(+m[1], +m[2], +m[3]); return d ? { due: d } : null; } },
-    { re: "(\\d{1,2})月(\\d{1,2})日",
+    { re: "(\\d{1,2})月(\\d{1,2})日" + WD_NOTE,
       read: (m, c) => { const d = nextMd(+m[1], +m[2], c); return d ? { due: d } : null; } },
-    { re: "(\\d{1,2})/(\\d{1,2})",
+    { re: "(\\d{1,2})/(\\d{1,2})" + WD_NOTE,
       read: (m, c) => { const d = nextMd(+m[1], +m[2], c); return d ? { due: d } : null; } },
-    { re: "(?:今日|本日|きょう)", read: (m, c) => ({ due: c.today }) },
+    { re: "(?:今日|本日|きょう)(?:" + WD_IN + ")?", read: (m, c) => ({ due: c.today }) },
     { re: "(?:明々後日|明明後日|しあさって)", read: (m, c) => ({ due: U.shiftDay(c.today, 3) }) },
-    { re: "(?:明後日|あさって)", read: (m, c) => ({ due: U.shiftDay(c.today, 2) }) },
-    { re: "(?:明日|あした|あす)", read: (m, c) => ({ due: U.shiftDay(c.today, 1) }) },
+    { re: "(?:明後日|あさって)(?:" + WD_IN + ")?", read: (m, c) => ({ due: U.shiftDay(c.today, 2) }) },
+    { re: "(?:明日|あした|あす)(?:" + WD_IN + ")?", read: (m, c) => ({ due: U.shiftDay(c.today, 1) }) },
     { re: "(\\d{1,3})日後", read: (m, c) => ({ due: U.shiftDay(c.today, Number(m[1])) }) },
     { re: "(\\d{1,2})週間後", read: (m, c) => ({ due: U.shiftDay(c.today, Number(m[1]) * 7) }) },
     { re: "(\\d{1,2})[ヶケかカ箇]?月後",
       read: (m, c) => ({ due: U.shiftMonth(c.today, Number(m[1])) }) },
+    { re: "(今月|来月|再来月)の?(\\d{1,2})日" + WD_NOTE, read: (m, c) => {
+        const p = U.dayDate(c.today), first = new Date(p.getFullYear(), p.getMonth() + (m[1] === "来月" ? 1 : m[1] === "再来月" ? 2 : 0), 1);
+        const d = ymd(first.getFullYear(), first.getMonth() + 1, +m[2]);
+        return d && d >= c.today ? { due: d } : null;
+      } },
     { re: "(今月|来月|再来月)末",
       read: (m, c) => ({ due: endOfMonth(c.today, m[1] === "来月" ? 1 : m[1] === "再来月" ? 2 : 0) }) },
     { re: "月末", read: (m, c) => ({ due: endOfMonth(c.today, 0) }) },
@@ -205,7 +228,7 @@
     { re: "(来週|再来週)", read: (m, c) => ({
         due: U.shiftDay(weekTop(c.today), m[1] === "来週" ? 7 : 14) }) },
     { re: RE_WD, read: (m, c) => ({ due: nextWd(WDS.indexOf(m[1]), c.today) }) },
-    { re: "(\\d{1,2})日", read: (m, c) => { const d = nextDom(+m[1], c); return d ? { due: d } : null; } },
+    { re: "(\\d{1,2})日" + WD_NOTE, read: (m, c) => { const d = nextDom(+m[1], c); return d ? { due: d } : null; } },
   ];
 
   /* すぐ後ろに何かが続くと別の意味になってしまう言葉（「30分」の直後に
@@ -276,7 +299,11 @@
     { kind: "repeat", re: "毎月", read: () => ({ repeat: "monthly" }) },
     /* 「毎週月曜」「毎週月・金曜」「毎週火曜日と金曜日」（WD_LIST の決めごと）。 */
     { kind: "repeat", re: "毎週" + WD_LIST, read: (m, c) => weeklyOn(m[0].slice(2), c) },
+    /* 「毎週土日」「毎週月水金」：曜の字の無い並びは、二つ以上でそこで切れるときだけ（「毎週水やり」の水は食べない）。 */
+    { kind: "repeat", re: "毎週([日月火水木金土]{2,7})(?:曜日?)?(?=[\\s　のには]|$)", read: (m, c) => weeklyOn(m[1], c) },
     { kind: "repeat", re: "毎週", read: () => ({ repeat: "weekly", repeatDays: [] }) },
+    /* 平日：毎平日か、すぐあとに時刻があるときだけ（「平日の過ごし方」は題）。 */
+    { kind: "repeat", re: "(?:毎平日|平日毎日|平日(?=[はのに]?[ \\u3000]*" + T_ONE + "))", read: (m, c) => weeklyOn("月火水木金", c) },
     /* 隔週は暦の二週ごと（月曜はじまりの週を due から数える。store.planField の repeatWeeks）。 */
     { kind: "repeat", re: "隔週(" + WD_LIST + ")?",
       read: (m, c) => ({ ...(m[1] ? weeklyOn(m[1], c) : { repeat: "weekly", repeatDays: [] }), repeatWeeks: 2 }) },
@@ -325,16 +352,22 @@
     ...DATE_RAW.map((r) => ({ kind: "date", re: r.re, read: r.read })),
 
     /* ---- 時刻 ---- */
-    { kind: "time", re: "(" + T_ONE + ")[ \\u3000]?(?:〜|-|から)[ \\u3000]?(" + T_ONE + ")(?:まで)?",
-      read: (m) => {
-        const a = readTime(m[1]);
-        const b = readTime(m[2]);
-        if (!a) return null;
-        const span = a && b ? cleanSpan(toMin(b) - toMin(a)) : null;
-        return span ? { time: a, minutes: span } : { time: a };
+    /* 「30分後」「1時間半後」：いまから。5分きざみに切り上げ、日をまたげば明日。 */
+    { kind: "time", re: "(?:(\\d{1,2})時間(?:(半)|(\\d{1,2})分)?|(\\d{1,3})分)後",
+      read: (m, c) => {
+        const add = m[4] ? +m[4] : +m[1] * 60 + (m[2] ? 30 : +(m[3] || 0));
+        if (!add || add > 1440) return null;
+        const at = Math.ceil((c.now + add) / 5) * 5;
+        return { due: U.shiftDay(c.today, Math.floor(at / 1440)), time: toTime(at % 1440) };
       } },
-    { kind: "time", re: "(" + T_ONE + ")",
-      read: (m) => { const t = readTime(m[1]); return t ? { time: t } : null; } },
+    { kind: "time", re: "(" + T_ONE + ")[ \\u3000]?(?:〜|-|から)[ \\u3000]?(" + T_ONE + ")(?:まで)?",
+      read: (m, c) => between(readTime(m[1]), readTime(m[2]), m[1], c) },
+    /* 「13〜15時」「午後1〜3時」：頭の「時」は省いて書く。 */
+    { kind: "time", re: "(" + T_PRE + "?)[ \\u3000]?(\\d{1,2})[ \\u3000]?(?:〜|-)[ \\u3000]?(\\d{1,2}時(?:\\d{1,2}分|半)?)(?:まで)?",
+      read: (m, c) => between(readTime(m[1] + m[2] + "時"), readTime(m[1] + m[3]), m[1], c) },
+    /* 終わりを言わない「15時〜」の〜も食べる（あとに時刻が続くなら、読めなかった範囲なので残す）。 */
+    { kind: "time", re: "(" + T_ONE + ")(?:[ \\u3000]?〜(?![ \\u3000]?\\d{1,2}(?::|/|日|月|時(?!間))))?",
+      read: (m, c) => { const t = readTime(m[1]); return t ? { ...tonight(m[1], c), time: t } : null; } },
 
     /* ---- 長さ（分）----
      *
@@ -447,7 +480,7 @@
    * 打った字から「いつ」を読む。
    *
    * @param {string} text  題の欄に打たれた字
-   * @param {{today?: string}} [opts]  今日（試験のために外から渡せる）
+   * @param {{today?: string, now?: number}} [opts]  今日・いま（0時からの分。試験のために外から渡せる）
    * @returns {{title: string, hits: Array, due?: string, time?: string,
    *            minutes?: number, repeat?: string, repeatDays?: number[],
    *            repeatNth?: object, repeatWeeks?: number, deadline?: string}}
@@ -456,7 +489,8 @@
    */
   function parse(text, opts) {
     const o = opts || {};
-    const ctx = { today: o.today || U.todayKey() };
+    const at = new Date();
+    const ctx = { today: o.today || U.todayKey(), now: o.now != null ? o.now : at.getHours() * 60 + at.getMinutes() };
     const out = { title: String(text == null ? "" : text).trim(), hits: [] };
     const taken = {};
     let cur = String(text == null ? "" : text);
@@ -467,7 +501,7 @@
       const hit = takeOne(cur, taken, ctx);
       if (!hit) break;
       cur = hit.rest;
-      Object.keys(hit.patch).forEach((k) => { out[k] = hit.patch[k]; });
+      Object.keys(hit.patch).forEach((k) => { if (k !== "due" || hit.kind !== "time" || !taken.date) out[k] = hit.patch[k]; });   // 日を言っていれば、そちら
       if (hit.patch.due) taken.date = true;
       if (hit.patch.time) taken.time = true;
       if (hit.patch.repeat) taken.repeat = true;
@@ -500,7 +534,7 @@
     if (res.repeat === "weekly") {
       const d = res.repeatDays || [];
       const w = res.repeatWeeks > 1 ? (res.repeatWeeks === 2 ? "隔週" : `${res.repeatWeeks}週ごと`) : "毎週";
-      return d.length ? w + " " + d.map((n) => WDS[n]).join("・") : w;
+      return d.length ? w + " " + d.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((n) => WDS[n]).join("・") : w;   // 紙と同じ月曜はじまり
     }
     if (res.repeat === "monthly") {
       const n = res.repeatNth;
@@ -524,7 +558,8 @@
     if (at) {
       const len = res.minutes || e.minutes;
       const end = len != null && toMin(at) != null ? toTime(toMin(at) + len) : null;
-      bits.push(end ? `${at}〜${end}` : at);
+      const bare = (s) => s.replace(/^0/, "");   // 紙と同じ 9:00
+      bits.push(end ? `${bare(at)}〜${bare(end)}` : bare(at));
     }
     const deadline = res.deadline || e.deadline;
     if (deadline) bits.push(`${U.formatDay(deadline)}まで`);

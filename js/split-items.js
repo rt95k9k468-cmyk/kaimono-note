@@ -88,21 +88,35 @@
     return lines.length >= 2 ? lines : [lines.join(" ")];
   }
 
-  /** 品名の後ろに空白で区切った数と値段を外す（買うものの足す紙。点検4）。「トマト 3個 298円」→
+  /** 品名の後ろの数と値段を外す（買うものの足す紙・価格・ほかの席の＋）。「トマト 3個 298円」「にんじん3本 98円」→
       { name: "トマト", qty: "3個", price: 298 }。数は単位か「×」の付いたもの、値段は「円」か「¥」の付いたものだけ
-      （「単3 4本」の「単3」は残る）。全角も読む。外すものが無ければ打ったまま。 */
-  const QTY = /^(?:[x×]\d+|\d+(?:個|本|袋|パック|枚|缶|箱|玉|束|株|切れ|尾|房|g|kg|ml|L|l))$/;
-  const YEN = /^(?:[¥￥](\d[\d,]*)|(\d[\d,]*)円)$/;
-  function tail(text) {
+      （「単3 4本」の「単3」・「食パン 6枚切り」は残る）。全角も読む。`known(名前)` が真なら、数の付いた登録済みの名前なので外さない。
+      `memo` は数と、記録しなかった値段（行のメモへ。打った字を失わない）。 */
+  const UNIT = "個|本|つ|袋|パック|枚|缶|箱|玉|束|株|切れ|尾|房|丁|斤|合|匹|杯|瓶|巻|冊|足|粒|錠|包|人分|人前|ロール|セット|ケース|ダース|g|kg|ml|cc|L|l";
+  const NUM = "(?:[x×][0-9０-９]+|[0-9０-９]+(?:" + UNIT + ")(?:[x×][0-9０-９]+(?:" + UNIT + ")?)?|半分|半玉|1/[24](?:玉|個|本)?)";
+  const QTY = new RegExp("^" + NUM + "(?:で[0-9０-９,]+円)?$");
+  const STUCK = new RegExp("^(.*[^0-9０-９/.,．，・x×〜～-])(" + NUM + ")$");
+  const YEN = /^(?:税込)?(?:[¥￥](\d[\d,]*)|(\d[\d,]*)円)(?:\(?税込\)?)?$/;
+  function tail(text, known) {
     const words = String(text || "").trim().split(/[\s\u3000]+/);
+    const is = (list) => !!(known && known(list.join(" ")));
     let qty = "", price = null;
-    while (words.length > 1) {
-      const w = words[words.length - 1].normalize("NFKC"), m = YEN.exec(w);
-      if (price == null && m) { price = Number((m[1] || m[2]).replace(/,/g, "")); words.pop(); continue; }
-      if (!qty && QTY.test(w)) { qty = w; words.pop(); continue; }
+    const yen = (w) => {
+      const m = price == null && YEN.exec(w.normalize("NFKC"));
+      if (m) price = Number((m[1] || m[2]).replace(/,/g, ""));
+      return !!m;
+    };
+    while (words.length > 1 && !is(words)) {
+      const w = words[words.length - 1];
+      if (yen(w) || (price != null && w === "税込")) { words.pop(); continue; }
+      if (!qty && QTY.test(w)) { qty = w.normalize("NFKC"); words.pop(); continue; }
       break;
     }
-    return { name: words.join(" "), qty, price: price > 0 ? price : null };
+    if (words.length > 1 && yen(words[0])) words.shift();
+    const m = !qty && !is(words) && STUCK.exec(words[words.length - 1]);
+    if (m && m[1] !== "単") { words[words.length - 1] = m[1]; qty = m[2].normalize("NFKC"); }
+    price = price > 0 ? price : null;
+    return { name: words.join(" "), qty, price, memo: [qty, price ? `${price}円` : ""].filter(Boolean).join(" ") };
   }
 
   KN.splitItems = { shop, todo, tail };

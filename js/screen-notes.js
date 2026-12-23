@@ -354,6 +354,9 @@
     else homeBody(box, t);
   }
 
+  /** 開いた面に一つも無いとき（★など）。真っ白にしない。 */
+  const noNotes = () => node(html`<div class="empty"><div class="empty-art">${KN.util.raw(KN.emptyArt.notebook)}</div><h2 class="empty-title">ノートはありません</h2></div>`);
+
   /** 今の一覧そのまま（すべてのノート）：絞り込みのチップ・カード・最近削除した項目。 */
   function listBody(box, t, keepX) {
     let all = N().list();
@@ -361,7 +364,8 @@
     const chips = chipRow(all);
     if (chips) { box.append(chips); chips.scrollLeft = keepX; }
 
-    months(box, all.filter((n) => picked(n) && hit(n, query)), t);
+    const rows = all.filter((n) => picked(n) && hit(n, query));
+    if (rows.length || query) months(box, rows, t); else box.append(noNotes());
 
     /* 最近削除した項目は、探していないときだけ、いちばん下に一行。 */
     if (!query && N().trash().length) {
@@ -1094,11 +1098,11 @@
      名前が出ます。件数は出しません（daily の席なので）。「すべて」のほかに選べる
      ものが無ければ、列ごと出しません。 */
   function chipRow(all) {
-    const hasFav = all.some((n) => n.fav);
+    const onFav = !!pick && pick.k === "fav", hasFav = onFav || all.some((n) => n.fav);   // ★を押して一つも無ければ、無いと言う（すべてを出すと、★が全部に見える）
     const books = N().notebooks({ used: true });
     const tags = N().tagNames();
-    /* 選んでいたものが無くなっていたら（最後の★を外した・名前を消した）、すべてへ。 */
-    if (pick && !(pick.k === "fav" ? hasFav : pick.k === "nb" ? books.includes(pick.v) : tags.includes(pick.v))) pick = null;
+    /* 選んでいた名前が無くなっていたら（消した・付け替えた）、すべてへ。 */
+    if (pick && !(onFav || (pick.k === "nb" ? books.includes(pick.v) : tags.includes(pick.v)))) pick = null;
     if (!hasFav && !books.length && !tags.length) return null;
 
     const chip = (k, inner, on, label) => html`

@@ -72,7 +72,9 @@
 
     if (isProduct(raw)) return { dest: "list", why: "product", title: raw };
     if (TASK_SHAPE.test(raw)) return null;
-    if (learnedCat(raw) || iconKey(raw)) return { dest: "list", why: "item", title: raw };
+    const name = KN.splitItems ? KN.splitItems.tail(raw).name : raw;   // 「牛乳2本」は牛乳で引く
+    if (isProduct(name)) return { dest: "list", why: "product", title: raw };
+    if (learnedCat(name) || iconKey(name)) return { dest: "list", why: "item", title: raw };
     return null;
   }
 
@@ -158,13 +160,13 @@
       `undo()` は足した行と、そのとき作った品物（値段が付いていなければ）を片づける。 */
   function toList(name) {
     const store = S();
-    const n = String(name || "").trim();
+    const cut = KN.splitItems.tail(name, store.findProductByName), n = cut.name;
     if (!n) return null;
     const had = store.findProductByName(n);
     const product = had || store.addProduct({ name: n, categoryId: store.guessCategory(n) });
     if (!product) return null;
     if (store.get().items.some((i) => i.productId === product.id && !i.checked)) return { product, item: null, undo: () => {} };
-    const item = store.addItem(product.id);
+    const item = store.addItem(product.id, { memo: cut.memo });
     const undo = () => store.update((s) => {
       s.items = s.items.filter((i) => i.id !== item.id);
       if (had) return;

@@ -75,23 +75,25 @@
   }
 
   async function createProduct() {
-    const name = await KN.ui.prompt({
+    const typed = await KN.ui.prompt({
       title: "商品を追加",
       label: "商品名",
       placeholder: "品名",
       okLabel: "追加",
     });
-    if (!name) return;
+    if (!typed) return;
 
+    /* 「牛乳 238円」は、品名と、値段の欄の 238 に。 */
+    const { name, price } = KN.splitItems.tail(typed, store.findProductByName);
     const existing = store.findProductByName(name);
     if (existing) {
-      KN.ui.toast("すでに登録されています");
-      KN.productSheet.open(existing.id);
+      if (!price) KN.ui.toast("すでに登録されています");
+      KN.productSheet.open(existing.id, { price });
       return;
     }
     const p = store.addProduct({ name, categoryId: store.guessCategory(name) });
     KN.motion.fire("save");
-    KN.productSheet.open(p.id);
+    KN.productSheet.open(p.id, { price });
   }
 
   function render() {
