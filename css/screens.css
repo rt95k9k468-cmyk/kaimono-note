@@ -4152,7 +4152,7 @@ textarea.note-title-in {
 .tw-sw { flex: none; display: grid; place-items: center; min-height: 38px; }
 .note-pop-item { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--row-h-compact);
   padding: 0 var(--sp-4); font-size: var(--fs-lg); color: var(--c-text); text-align: left; }
-.note-pop-item.is-over { background-color: var(--c-surface-2); }   /* 押したままなぞっている行（ui.js の slideMenu） */
+.note-pop-item:is(.is-over, .is-act) { background-color: var(--press-sink); }   /* 指の下の行（ui.js の slideMenu） */
 .note-pop-item.has-line { border-top: 1px solid var(--c-border); }
 .note-pop-item svg { width: var(--ico); height: var(--ico); flex: none; }
 .note-pop-item.is-danger { color: var(--c-danger); }
@@ -4987,7 +4987,7 @@ button.note-when:active { opacity: var(--press-fade); }
   :is(.item-wrap .item, .tl-item, .arc-log-row, .topbar-day, .cal-day,
       .seg-btn:not([aria-pressed="true"]), .tl-open, .tl-someday-add, .wk-day, .wk-ev, .wk-work, .tl-now-pen,
       .sh-cmp-card, .rail-find, .btn:not(.btn-primary), .hl-met, .hl-hero, .arc-desk-write, .arc-desk-ic,
-      .think-today-go, .think-today-other, .set-back):hover, #screen-social :is(.sc-tab, .sc-h-link):hover {
+      .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, #screen-social :is(.sc-tab, .sc-h-link):hover {
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);
     background-image: linear-gradient(var(--tint), var(--tint));
   }

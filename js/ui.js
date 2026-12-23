@@ -1887,6 +1887,11 @@
     };
     pops.push(close);
     popEls.push(pop);
+    /* 縦に並べた行（⋯ の中身）は、行から行へ指を滑らせて選べる。長くて中で送る小窓は、送るほう。 */
+    pop.addEventListener("pointerdown", (e) => {
+      const b = e.pointerType === "touch" && e.isPrimary && e.target.closest(".note-pop-item");
+      if (b && pop.scrollHeight <= pop.clientHeight + 1) slideMenu(pop, e.pointerId, b);
+    }, { passive: true });
     cover.addEventListener("click", (e) => {
       close();
       /* 紙の足もとのボタンの上を押したなら、小窓で決めた値のまま、そのボタンも押す（時刻を回して「保存」が一手）。 */
@@ -2036,13 +2041,13 @@
   }
 
   /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
-      開いたまま。id … その指の pointerId。 */
-  function slideMenu(pop, id) {
+      開いたまま。id … その指の pointerId。from … 開いた小窓の中で触れた行（行から行へ滑らせられる）。 */
+  function slideMenu(pop, id, from) {
     let on = null;
     const mark = (b) => {
       if (b === on) return;
       if (on) on.classList.remove("is-over");
-      if (b) { b.classList.add("is-over"); haptic(); }
+      if (b) { b.classList.add("is-over"); if (b !== from) haptic(); }
       on = b;
     };
     /* この指はもう小窓のもの：後ろの物（紙を引く・日をめくる・送る）には動きを渡さない。 */
@@ -2052,6 +2057,7 @@
       const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.closest(".note-pop-item");
       mark(b && pop.contains(b) ? b : null);
     };
+    mark(from);
     const still = (e) => { if (e.cancelable) e.preventDefault(); if (e.type === "touchmove") e.stopPropagation(); };   // touchend は、あとの click を出させないため
     /* 指は touchend で決める：写真を選ぶ・写すは、iPhone では touchend か click の中でしか動かない。 */
     const end = (e) => {
@@ -2069,7 +2075,7 @@
      手つきを持つ（app.js の holdAdd）。 */
   document.addEventListener("pointerdown", (e) => {
     const b = e.isPrimary && !e.button && e.target.closest && e.target.closest('[aria-haspopup="menu"]:not(.add-fab)');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || (b.matches(".set-row") && !e.target.closest(".set-pick"))) return;   // 設定の行は、値の所だけ（送る前に休めた指で開かない）
     const { PEEK, HOLD_SLOP } = KN.gesture, WATCH = ["pointermove", "pointerup", "pointercancel"];
     const off = () => { clearTimeout(tm); WATCH.forEach((t) => document.removeEventListener(t, watch, true)); };
     const watch = (ev) => {

@@ -427,6 +427,13 @@ const { open, checker, toShop } = require("./lib.js");
   c.check("⋯：押さえたままでも開き、なぞって離した行に決まる（紙は動かない）", opened.n > 3 && lined.over === 0 && (await menu()).n === 0 && star, JSON.stringify({ opened, lined, star }));
   await T("touchStart", q); await wait(60); await T("touchEnd"); await wait(500);
   c.check("⋯：ただ押せば、今までどおり開いて残る", (await menu()).n > 3);
+  /* 開いた小窓の行から行へ滑らせて選ぶ。触れた行のままなら、その行。 */
+  const i0 = await spotOf(".note-pop.is-open .note-pop-item", 0), i3 = await spotOf(".note-pop.is-open .note-pop-item", 3);
+  await tp.evaluate(() => { window.__hit = []; document.addEventListener("click", window.__stop = (e) => { const b = e.target.closest(".note-pop-item"); if (b) { e.stopPropagation(); e.preventDefault(); window.__hit.push([...b.parentElement.querySelectorAll(".note-pop-item")].indexOf(b)); } }, true); });
+  await T("touchStart", i3); await wait(60); await trail(i3, i0); await T("touchEnd"); await wait(200);
+  await T("touchStart", i3); await wait(60); await T("touchEnd"); await wait(400);
+  const hit = await tp.evaluate(() => { document.removeEventListener("click", window.__stop, true); return window.__hit.join(); });
+  c.check("小窓の中：滑らせれば離した行、ただ押せばその行が一度だけ", hit === "0,3", hit);
   await tp.keyboard.press("Escape"); await wait(300); await tp.keyboard.press("Escape"); await wait(600);
   await tp.evaluate(() => KN.app.showScreen("notes")); await wait(800);
   q = await spotOf("#screen-notes .note-row .js-open, #screen-notes .js-open");
