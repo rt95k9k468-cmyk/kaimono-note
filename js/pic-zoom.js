@@ -49,7 +49,7 @@
     const stage = node(html`<div class="pz"><div class="pz-bg"></div><img class="pz-img" alt="" draggable="false"></div>`);
     const bg = stage.querySelector(".pz-bg"), im = stage.querySelector(".pz-img");
     const p = { x: 0, y: 0, s: 1 };           // 絵の中心のずれと倍率（1＝画面に収まる大きさ）
-    let W = 0, H = 0, w = 1, h = 1, max = FAR, raf = 0, aim = null, gone = false, tapT = 0;
+    let W = 0, H = 0, w = 1, h = 1, max = FAR, raf = 0, left = 0, aim = null, gone = false, tapT = 0;   // left … 目に見えて残っている動き（px）
 
     const put = () => { im.style.transform = `translate(-50%, -50%) translate3d(${p.x}px, ${p.y}px, 0) scale(${p.s})`; };
     const room = (s) => ({ s: 0, x: Math.max(0, (w * s - W) / 2), y: Math.max(0, (h * s - H) / 2) });
@@ -67,9 +67,9 @@
     const at = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left - W / 2, y: e.clientY - r.top - H / 2 }; };
     const state = (name, on) => { stage.classList.toggle(name, on); sheet.el.classList.toggle(name, on); };
 
-    /** 止める。飛んでいる途中なら、その姿を今の値にする。動いていたか、を返す。 */
+    /** 止める。飛んでいる途中なら、その姿を今の値にする。目に見えて動いていたか、を返す（ばねの尻尾の数px は、止まって見える）。 */
     const stop = () => {
-      const was = !!raf, fly = im.getAnimations();
+      const was = !!raf && left > 3, fly = im.getAnimations();
       cancelAnimationFrame(raf);
       raf = 0;
       if (fly.length) {
@@ -85,6 +85,8 @@
     /** 動かす。v … いまの速さ（px/ms）、goal … 行き先の決まっている軸。決まっていない軸は、範囲の中なら慣性、外なら縁へ。 */
     const run = (v, goal) => {
       const to = { s: clamp(p.s, 1, max), ...goal }, lim = room(to.s), vel = { x: 0, y: 0, s: 0, ...v };
+      cancelAnimationFrame(raf);
+      raf = 0;
       aim = goal || null;
       const edge = (a) => (to[a] != null ? to[a] : Math.abs(p[a]) > lim[a] ? Math.sign(p[a]) * lim[a] : null);
       if (M.still()) {
@@ -98,6 +100,7 @@
         const dt = clamp(now - last, 1, 32);
         let busy = false;
         last = now;
+        left = 0;
         AXES.forEach((a) => {
           const b = edge(a);
           if (b == null) {
@@ -105,11 +108,13 @@
             p[a] += (vel[a] * (k - 1)) / Math.log(DECAY);
             vel[a] = Math.abs(vel[a] * k) < 0.01 ? 0 : vel[a] * k;
             busy = busy || vel[a] !== 0;
+            left = Math.max(left, Math.abs(vel[a]) * 60);
             return;
           }
           const d = p[a] - b, c = vel[a] + STIFF * d, e = Math.exp(-STIFF * dt), eps = a === "s" ? 0.0005 : 0.2;
           p[a] = b + (d + c * dt) * e;
           vel[a] = (vel[a] - STIFF * c * dt) * e;
+          left = Math.max(left, Math.abs(p[a] - b) * (a === "s" ? w : 1));
           if (Math.abs(p[a] - b) < eps && Math.abs(vel[a]) < eps) { p[a] = b; vel[a] = 0; } else busy = true;
         });
         put();
@@ -226,9 +231,9 @@
         run(null, { s: 1, x: 0, y: 0 });
         return;
       }
-      if (tap && !was && !off && e.timeStamp - tap.t < 300) { tapped(c, e.timeStamp); return; }
       if (bg.style.opacity !== "") unveil();
       if (!was && aim) run(null, aim); else settle(c, v);      // 寄っていく途中に触れただけなら、続きへ
+      if (tap && !was && !off && e.timeStamp - tap.t < 300) tapped(c, e.timeStamp);
     };
     stage.addEventListener("pointerup", up);
     stage.addEventListener("pointercancel", up);
