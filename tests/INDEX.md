@@ -56,7 +56,6 @@
 | `look-tokens.js` | 見た目の札（V12、docs/look.md の「見た目の札の表」）。 |
 | `shape-tokens.js` | 形の札（docs/look.md「形の札」、総点検 Y1〜Y3・2026年10月21日）。門・画面を開かない。 |
 | `one-part.js` | 同じ部品が一本のまま（roadmap-unify の U2）。 |
-| `diary-import.js` | 日記を取り込む（D7）の上掛け（2026年9月30日、docs/storage.md）。 |
 | `diary-idb.js` | 日記の本文の写し（2026年9月28日、docs/storage.md の「写しが正しい」）。 |
 | `live-idb.js` | 記録の写し（docs/storage.md）。 |
 | `backup-budget.js` | 自動の控えの上限（docs/log/data-check.md の案B）。 |

@@ -1,12 +1,12 @@
 /* 日記の本文を記録から外す（段2の2b、2026年10月4日）。docs/storage.md の「段2の案」。
 
    - 外す前は、元（localStorage）に本文がある（これまでどおり）
-   - 外していないと、大きな日記の取り込み・大きなファイルの復元は断り、「先に外す」と言う
+   - 外していないと、大きなファイルの復元は断り、「先に外す」と言う
    - 設定：「日記を記録から外す」→ 準備する（読み比べ・控え「日記を外す前」）→
      「書き出して外す」→ 保存できたら外す（大きな保存場所の meta に記録）
    - 外したあと：元は印の行（memo ""・memoOut）、記憶・画面・書き出しは本文つき
    - 新しく書いた本文は、写しに届いてから元から外れる
-   - 大きな日記の取り込みは、写しへ先に届けてから元へ（罠b）。元は小さいまま
+   - 大きな日記を入れても（store.importDiary・写しへ先に届けてから元へ）、元は小さいまま（罠b）
    - 開き直しても、写しから戻した本文を元へ書かない（罠a）。食い違いに数えない
    - 外したあとの復元は、本文を写しへ先に届けてから置き換える
    - 読めない日：書き出しは紙で「本文は入りません」→ ファイル名に「本文なし」、
@@ -23,7 +23,6 @@ const { open, checker, ROOT } = require("./lib");
 const KEY = "kaimono-note-v2";
 const A = "2026-02-01", B = "2026-02-02", C = "2026-02-03", D = "2026-02-04";
 const BODY = { [A]: "外す試験の一日目", [B]: "外す試験の二日目", [C]: "外す試験の三日目" };
-const PW = "test pass";
 const BIG_DAYS = 220;           // 一日1万字 × 220日 ＝ 約220万字（取り込みの上限 200万字を越える）
 const bigDate = (i) => new Date(Date.UTC(2019, 0, 1 + i)).toISOString().slice(0, 10);
 const bigBody = (i, tag) => `${tag}${i}:` + "x".repeat(10000);
@@ -69,39 +68,12 @@ async function openBackup(page, entry = "この端末") {
   }
 }
 
-/* 取り込み道具と同じ形の控え。 */
-const sealed = (page, days) => page.evaluate(async ({ days, PW }) => {
-  const X = KN.diaryCrypto;
-  const made = await X.makeLock(PW);
-  const out = [];
-  for (const [date, body] of days) {
-    const b = await X.seal(made.key, body);
-    out.push({ date, iv: b.iv, ct: b.ct, at: new Date().toISOString() });
-  }
-  return JSON.stringify({ app: "kaimono-note", kind: "diary-sealed", v: 1, lock: made.lock, days: out, at: new Date().toISOString() });
-}, { days, PW });
-
-/* 設定 → daily →「日記を取り込む」で合言葉まで（2026年11月5日まで バックアップの一枚。日記を記録から外す行は
-   データ・同期の「この端末の中」のまま）。いま居る一枚にファイルの欄が無ければ、根っこへ戻って daily を開く。 */
-async function pickDiary(page, text) {
-  if (!(await page.locator(".set-layer:last-child .js-diary-file").count())) {
-    await page.evaluate(() => KN.app.showScreen("settings"));
-    await page.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
-    while ((await page.locator(".set-layer").count()) > 1) {
-      await page.waitForFunction(() => !document.querySelector(".set-layer.is-edge-lift"));
-      await page.locator(".set-layer:last-child .set-back").click();
-      await page.waitForTimeout(400);
-    }
-    await tapRow(page, "archive");
-    await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
-    await page.waitForTimeout(300);
-  }
-  await page.locator(".set-layer:last-child .js-diary-file").setInputFiles({ name: "kurashi-diary.json", mimeType: "application/json", buffer: Buffer.from(text) });
-  await page.locator(".js-input").waitFor();
-  await page.locator(".js-input").fill(PW);
-  await page.locator(".sheet .js-ok, .js-ok").last().click();
-}
-
+/* 大きな日記を入れる（取り込みの口は外した。外したあとは写しへ先に届けてから元へ＝取り込みと同じ順）。 */
+const putDiary = (page, days) => page.evaluate(async (days) => {
+  const list = days.map(([date, body]) => ({ date, body }));
+  if (KN.diaryIdb.isOut()) await KN.diaryIdb.deliver(KN.store.importDiary(list, { dry: true }).bodies);
+  KN.store.importDiary(list);
+}, days);
 const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i), bigBody(i, tag)]);
 
 (async () => {
@@ -125,18 +97,8 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     let lv = await liveRows(page);
     t.check("外す前は、元に本文がある", lv[A].memo === BODY[A] && !lv[A].out, JSON.stringify(lv[A]));
 
-    /* 外していないと、大きな日記は断る（何も変えない）。 */
     await openBackup(page);
     t.check("設定に「日記を記録から外す」", (await rowTexts(page)).some((x) => x.includes("日記を記録から外す")));
-    const big1 = await sealed(page, bigDays("一回目"));
-    await pickDiary(page, big1);
-    const refuse = dialog(page, "入りきりません");
-    await refuse.waitFor({ timeout: 20000 });
-    t.check("外していないと、大きな日記は断り「先に外す」と言う", (await refuse.innerText()).includes("日記を記録から外す"));
-    await refuse.locator(".js-ok").click();
-    await page.waitForTimeout(300);
-    t.check("断ったときは何も入らない", (await memOf(page, bigDate(0))) === "");
-
     /* 大きなファイルの復元も、外していなければ断る。 */
     const bigFile = await page.evaluate(({ days }) => {
       const s = JSON.parse(KN.store.exportJSON());
@@ -199,12 +161,8 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     bx = await box(page);
     t.check("新しく書いた本文は写しに入り、元からは外れる", bx.rows[D] === "あとから書いた四日目" && lv[D].memo === "" && lv[D].out, JSON.stringify(lv[D]));
 
-    /* 大きな日記（約220万字）を取り込む：写しへ先に、元は小さいまま（罠b）。 */
-    await pickDiary(page, big1);
-    const go = dialog(page, "日記を取り込みますか");
-    await go.waitFor({ timeout: 20000 });
-    await go.locator(".js-ok").click();
-    await waitToast(page, "取り込みました", 30000);
+    /* 大きな日記（約220万字）を入れる：写しへ先に、元は小さいまま（罠b）。 */
+    await putDiary(page, bigDays("一回目"));
     await page.waitForTimeout(1200);
     const raw1 = await liveRaw(page);
     bx = await box(page);
