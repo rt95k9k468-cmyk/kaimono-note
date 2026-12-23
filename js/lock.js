@@ -161,7 +161,7 @@
   function build() {
     veil = node(html`
       <div class="lock-veil" role="dialog" aria-modal="true" aria-label="ロック" hidden>
-        <button type="button" class="lock-away" aria-label="tasks へ">${icon("checklist")}</button>
+        <button type="button" class="lock-away" aria-label="daily へ">${icon("checklist")}</button>
         <button type="button" class="lock-cancel" aria-label="やめる">${icon("close")}</button>
         <div class="lock-ico">${icon("lock")}</div>
         <div class="lock-face" aria-hidden="true"><b class="lock-day"></b><span class="lock-date"></span></div>

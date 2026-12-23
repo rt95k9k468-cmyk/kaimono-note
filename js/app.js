@@ -50,12 +50,12 @@
   const FACES = {
     todo:     { label: "daily",    icon: "checklist" },
     archive:  { label: "archive",  icon: "book" },
-    list:     { label: "shopping", icon: "cart" },
-    prices:   { label: "prices",   icon: "tag" },
+    list:     { label: "買うもの", icon: "cart" },
+    prices:   { label: "価格",     icon: "tag" },
     notes:    { label: "notes",    icon: "notes" },
     social:   { label: "social",   icon: "users-three" },
     diet:     { label: "health",   icon: "heart" },
-    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。 */
+    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。daily の続きの面（買うもの・価格）は面の名で。 */
     settings: { label: "Settings", icon: "gear" },
   };
 

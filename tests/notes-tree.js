@@ -356,6 +356,7 @@ const { open, checker } = require("./lib");
   t.check("足したノートは親と同じノートブック", pan === "暮らし", String(pan));
 
   /* 移す：自分と自分の中は選べない */
+  const wasAt = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
   await menu("移す");
   await page.waitForSelector(".notes-place");
   const off = await page.$$eval(".notes-place-row[aria-disabled=true]", (r) => r.map((e) => e.textContent.trim()));
@@ -366,6 +367,12 @@ const { open, checker } = require("./lib");
   t.check("ノートブックの行を選ぶと、その一番上へ（子孫もついてくる）", after === "true,仕事,仕事", after);
   const pathNow = await page.$eval(".sheet.is-note .note-path", (e) => e.hidden);
   t.check("一番上へ移したら道すじは消える", pathNow);
+  /* 元に戻す：移す前の親・冊・子孫まで。このあとの確かめは移した姿で続ける。 */
+  await page.click(".toast .toast-action");
+  const undone = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
+  const pathBack = await page.$eval(".sheet.is-note .note-path", (e) => !e.hidden);
+  t.check("移したのを元に戻すと、前の親と冊へ（道すじも）", undone === wasAt && pathBack, `${wasAt} → ${undone} ${pathBack}`);
+  await page.evaluate((i) => KN.notes.move(i.kid, null, "仕事"), ids);
   await page.click(".sheet.is-note .js-close");
   await openPapers(0);
 

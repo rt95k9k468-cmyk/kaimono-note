@@ -240,11 +240,11 @@ const { open, checker, pen, toShop } = require("./lib");
     return { r: c && [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius].join(" "), head: ((R && R.querySelector(".shelf-head") || {}).textContent || "").trim() };
   });
   t.check("価格も棚のカードと棚の名前（W3）", !!shelf.r && shelf.head, JSON.stringify(shelf));
-  t.check("窓の題は prices", (await page.title()) === "prices — くらしノート", await page.title());
+  t.check("窓の題は 価格", (await page.title()) === "価格 — くらしノート", await page.title());
   await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "list", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
-  t.check("窓の題に席の名前（W4）", (await page.title()) === "shopping — くらしノート", await page.title());
+  t.check("窓の題に席の名前（W4）", (await page.title()) === "買うもの — くらしノート", await page.title());
   /* W4：マウスで指した行は薄く塗る（動きは足さない）。 */
   const tint = async () => page.evaluate(() => getComputedStyle(document.querySelector("#screen-list .item-wrap .item")).backgroundImage);
   const before = await tint();

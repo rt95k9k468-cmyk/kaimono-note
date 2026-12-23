@@ -496,7 +496,7 @@
       今日とそれ以外で題の大きさが変わって見える）。 */
   function dayTitleBar() {
     return html`
-      <div class="topbar-dayrow">
+      <div class="topbar-dayrow" role="heading" aria-level="1">
         <button type="button" class="topbar-day js-day-title">
           <span class="topbar-title"><span class="day-m"></span><span class="day-pre"></span><span
                 class="day-d"></span><span class="day-post"></span><small class="day-w"></small></span>

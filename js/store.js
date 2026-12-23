@@ -5572,7 +5572,7 @@
      買うものしか拾わない migrateV1 が**空の state** を返して、全部を
      置き換えていました（しかも「復元しました」と出ました）。 */
   const NOT_BACKUP = {
-    "daily-month": "daily の月の書き出しです",
+    "daily-month": "日記の月の書き出しです",
     "diary-sealed": "日記の取り込み道具で作ったファイルです",
   };
 

@@ -554,7 +554,7 @@
   function showVerify(name, r, audit) {
     const now = store.countsOf();
     const kinds = [
-      ["商品", "products"], ["やること", "todos"], ["daily（日）", "days"],
+      ["商品", "products"], ["やること", "todos"], ["日記（日）", "days"],
       ["積み上げ", "entries"], ["からだ", "diet"],
     ];
     let lead = `「${name}」は、戻せるバックアップではありません。${r.reason || ""}。`;

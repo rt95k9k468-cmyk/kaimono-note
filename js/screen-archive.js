@@ -380,7 +380,7 @@
           goDayTo(key);
         });
         if (key === here || key === today) c.dataset.ink = U.inkOf(key);
-        c.setAttribute("aria-label", `${month + 1}月${n}日${key === today ? "（今日）" : ""}${logged[key] ? " log あり" : ""}`);
+        c.setAttribute("aria-label", `${month + 1}月${n}日${key === today ? "（今日）" : ""}${logged[key] ? " 日記あり" : ""}`);
         grid.append(c);
       }
       wrap.append(wds, grid);
@@ -541,7 +541,7 @@
       year, month, here: viewDay || today,
       mark: (key, out) => {
         if (out) return { html: "" };
-        return { html: logged[key] ? '<i class="is-log"></i>' : "", label: logged[key] ? " log あり" : "" };
+        return { html: logged[key] ? '<i class="is-log"></i>' : "", label: logged[key] ? " 日記あり" : "" };
       },
       /* 押せば、その日へ移ります。その月のマスは先に輪だけ動かします。 */
       pick: (key, cell, out) => {
@@ -1145,7 +1145,7 @@
     };
 
     const h = KN.ui.sheet({
-      title: `${label} の log`,
+      title: `${label} の日記`,
       content: body,
       /* 日記・積み上げの書く紙は、ノートと同じ四隅の丸い白いカード。後ろは暗くしない。 */
       cls: "is-card",

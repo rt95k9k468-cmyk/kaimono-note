@@ -218,7 +218,7 @@
     { id: "daily", label: "archive", ico: "book", find: findDaily },
     { id: "notes", label: "notes", ico: "notes", find: findNotes },
     { id: "todo", label: "daily", ico: "checklist", find: findTodo },
-    { id: "shop", label: "shopping", ico: "cart", find: findShop },
+    { id: "shop", label: "買うもの", ico: "cart", find: findShop },
     { id: "social", label: "social", ico: "users-three", find: findSocial },
     { id: "body", label: "health", ico: "heart", find: findBody },
   ];

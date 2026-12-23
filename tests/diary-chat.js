@@ -444,13 +444,13 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await sheetOpen();
   const viaTimes = await page.evaluate(() => ({ t: document.querySelector(".sheet.is-open .sheet-title").textContent,
     wake: !!document.querySelector(".sheet.is-open .js-wake"), v: document.querySelector(".sheet.is-open .js-memo").value }));
-  t.check("起床・就寝の行を押すと一枚の紙（時刻の欄・本文ぜんぶ）", / の log/.test(viaTimes.t) && viaTimes.wake && viaTimes.v === base, JSON.stringify(viaTimes));
+  t.check("起床・就寝の行を押すと一枚の紙（時刻の欄・本文ぜんぶ）", / の日記/.test(viaTimes.t) && viaTimes.wake && viaTimes.v === base, JSON.stringify(viaTimes));
   await closeSheet();
   await tool(1, "edit");
   await sheetOpen();
   await page.click(".sheet.is-open .js-menu");
   await page.locator(".note-pop.is-open .note-pop-item", { hasText: "一枚で開く" }).click();
-  await page.waitForFunction(() => { const x = document.querySelector(".sheet.is-open .sheet-title"); return !!x && / の log/.test(x.textContent); }, null, { timeout: 4000 }).catch(() => {});
+  await page.waitForFunction(() => { const x = document.querySelector(".sheet.is-open .sheet-title"); return !!x && / の日記/.test(x.textContent); }, null, { timeout: 4000 }).catch(() => {});
   const viaMenu = await page.evaluate(() => document.querySelector(".sheet.is-open .js-memo").value);
   t.check("「⋯」の「一枚で開く」で本文ぜんぶの紙", viaMenu === base, JSON.stringify(viaMenu));
   await closeSheet();
@@ -626,7 +626,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await page.click(`#screen-archive .arc-log-row[data-day="${YEST}"]`);
   await sheetOpen();
   const pgSheet = await page.evaluate(() => ({ v: document.querySelector(".sheet.is-open .js-memo").value, t: document.querySelector(".sheet.is-open .sheet-title").textContent }));
-  t.check("一枚：行を押すとその日の日記の紙（本文ぜんぶ）", pgSheet.v === tag("2026.10.06（火）\n\n08:00\n朝の一件") && / の log/.test(pgSheet.t), JSON.stringify(pgSheet));
+  t.check("一枚：行を押すとその日の日記の紙（本文ぜんぶ）", pgSheet.v === tag("2026.10.06（火）\n\n08:00\n朝の一件") && / の日記/.test(pgSheet.t), JSON.stringify(pgSheet));
   await closeSheet();
   t.check("一枚の紙を開いて閉じても本文は同じ", (await memo()) === tag("2026.10.06（火）\n\n08:00\n朝の一件"));
 

@@ -176,6 +176,7 @@
     }
     root.classList.toggle("is-notes", notes);
     els.name.setAttribute("aria-hidden", String(!notes));
+    els.name.setAttribute("aria-hidden", String(!notes));
     /* 虫めがねは一つなので、光るかどうかは入ってくるタブの窓で決めます
        （光るのは「いま絞り込んでいる」ときだけ——ui.js の wireSearch）。 */
     const input = document.querySelector(`#screen-${id} .js-search`);

@@ -1208,6 +1208,9 @@
   }
 
 
+  /** 移したと言う。元に戻すは、移す前の親・冊・並びへ（was … move の返す控え）。 */
+  const sayMoved = (was, then) => was && KN.ui.toast("移しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
+
   /** 行の右クリック（docs/desk.md「右クリック」）：紙の ⋯ のうち開かずに済むもの。開いているノートは★だけ
       （移す・消すは開いた紙の ⋯ から——書きかけと食い違わないように）。 */
   function rowMenuOf(id) {
@@ -1216,7 +1219,7 @@
     const items = [{ icon: "star", label: n.fav ? "★を外す" : "★を付ける", onPick: () => N().setFav(id, !n.fav) }];
     if (N().isOpen(id)) return items;
     return items.concat(
-      { icon: "indent", label: "移す", onPick: () => pickPlace(n, (to, nb) => { if (N().move(id, to, nb)) KN.ui.toast("移しました"); }) },
+      { icon: "indent", label: "移す", onPick: () => pickPlace(n, (to, nb) => sayMoved(N().move(id, to, nb))) },
       { icon: "trash", label: "消す", danger: true, onPick: () => {
         N().remove(id);
         KN.ui.toast("最近削除した項目へ移しました", { action: { label: "元に戻す", onClick: () => N().restore(id) } });
@@ -2264,10 +2267,10 @@
         onPick: () => {
           if (!settle()) return;
           pickPlace(note, (to, nb) => {
-            if (!N().move(note.id, to, nb)) return;
-            paintLabels();
-            paintPath();
-            KN.ui.toast("移しました");
+            const was = N().move(note.id, to, nb), show = () => { paintLabels(); paintPath(); };
+            if (!was) return;
+            show();
+            sayMoved(was, show);
           });
         } },
       { icon: "trash", label: "消す", danger: true,
