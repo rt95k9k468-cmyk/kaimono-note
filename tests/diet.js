@@ -32,7 +32,13 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(250);
   };
   const saveSheet = async () => {
-    await page.locator(`${sheet} .js-save`).click();
+    /* 打つと、一拍おいて足もとの帯が隠れ、頭の右に同じ釦が出る（ui.js の topOk）。どちらに居るかが落ち着いてから押す。 */
+    for (let was = -1, same = 0; same < 3; await page.waitForTimeout(80)) {
+      const up = await page.locator(`${sheet} .sheet-ok:visible`).count();
+      same = up === was ? same + 1 : 0;
+      was = up;
+    }
+    await page.locator(`${sheet} .sheet-ok:visible, ${sheet} .js-save:visible`).first().click();
     await page.waitForFunction(() => !document.querySelector(".sheet.is-open"), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(300);
   };
