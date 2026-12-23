@@ -464,6 +464,19 @@ const { open, checker } = require("./lib");
     const more = await tap(".js-sub-add"), less = await tap(".js-sub-del");
     t.check("手順を足すと、紙も段も押す前の所から寄せる（跳ばない）", more.n > 1 && near(more.from, more.head) && !near(more.from, more.end) && !more.left, JSON.stringify(more));
     t.check("手順を消しても、押す前の所から寄せる。帯は紙の下の端のまま", less.n > 1 && near(less.from, less.head) && !near(less.from, less.end) && less.foot <= 2 && !less.left, JSON.stringify(less));
+    /* 開いた拍に鍵盤が引っこんで紙ごと動いても、小窓は口に付いて行く（元の高さに取り残された）。 */
+    const pops = [];
+    for (const up of [0, 70]) {
+      pops.push(await page.evaluate(async (d) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms)), s = document.querySelector(".sheet.is-open");
+        s.style.translate = `0 ${-d}px`; await wait(400);
+        s.querySelector(".js-row-due").click(); await wait(80);
+        s.style.translate = ""; await wait(700);
+        return Math.round(document.querySelector(".note-pop.is-open").getBoundingClientRect().top);
+      }, up));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+    }
+    t.check("小窓は、開いた拍に紙が動いても口に付いて行く", Math.abs(pops[0] - pops[1]) <= 1, JSON.stringify(pops));
     /* 打って Enter：打った字はその場に残り（薄れて入り直さない）、次の空の欄が下に現れる。 */
     await page.click(".sheet.is-open .js-sub-add"); await page.waitForTimeout(500);
     await page.keyboard.type("一つめ");

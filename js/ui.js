@@ -1705,13 +1705,9 @@
 
   /* ---------------- 押したところに出る小窓 ----------------
 
-     押したもののすぐ下に出る小さな一枚（ノートの「⋯」・タグ・ノートブック・作った日、
-     やることの詳細の紙の「⋯」・日付・時刻・くりかえし・期限の暦）。下から出る紙では
-     なく、そこにポッと出る。
-     どれも押したものの中の最後の絵（無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る。
-     side は揃える側（左の口なら left、右の口なら right）。外を押す・Escape で閉じ、
-     閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ、口の上に
-     出す（place() は中身を足したあとに呼ぶ）。 */
+     押したもののすぐ下に出る小さな一枚（⋯・タグ・日付・時刻・くりかえし・暦）。押したものの中の最後の絵
+     （無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る。side は揃える側。外を押す・Escape で閉じ、
+     閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ口の上（place() は中身を足したあとに）。 */
   const pops = [];   // 開いている小窓の close（上が後ろ）
   const popEls = []; // その小窓（Tab はいちばん上の小窓の中だけを回る）
   function popOver(anchor, { role = "dialog", side = "right", label = "", cls = "", lift = false, follow = false, at = null, onClose } = {}) {
@@ -1852,6 +1848,16 @@
       return `${Math.round(ox)}px ${Math.round(oy)}px`;
     }
     place();
+    /* 開いた拍に鍵盤（値段の盤も）が引っこむと、口のある紙ごと下がる。着くまで口に付いて動く。見える高さは遅れて戻るので、それも見る。 */
+    const till = performance.now() + 1200, seen = () => (window.visualViewport || {}).height;
+    let vh0 = seen();
+    const ride = () => {
+      if (gone || at || !anchor.isConnected) return;
+      const n = anchor.getBoundingClientRect(), v = seen();
+      if (n.width && (Math.abs(n.top - r.top) >= 1 || v !== vh0)) { r = n; vh0 = v; place(); }
+      if (performance.now() < till) requestAnimationFrame(ride);
+    };
+    if (sheetEl) requestAnimationFrame(ride);
     requestAnimationFrame(() => {
       if (gone) return;
       pop.classList.add("is-open");
