@@ -460,7 +460,7 @@ button, [role="tab"] {
   right: 0;
   width: 40px;
   height: 100%;
-  cursor: pointer;
+  cursor: var(--cur);
 }
 .input[type="date"], .input[type="time"] { position: relative; }
 
@@ -1092,7 +1092,7 @@ button.hero-node:active { scale: var(--press-dot); }
   padding: var(--sp-1) 0;
   color: var(--c-ink);
   font-weight: var(--fw-bold);
-  cursor: pointer;
+  cursor: var(--cur);
   list-style: none;
 }
 .set-more > summary::-webkit-details-marker { display: none; }
@@ -1294,7 +1294,7 @@ button.hero-node:active { scale: var(--press-dot); }
   pointer-events: auto;
   /* Anywhere on it dismisses it, so it is never in the way longer than it
      takes to read. */
-  cursor: pointer;
+  cursor: var(--cur);
   animation: toast-in var(--m-add) var(--ease-out);
 }
 

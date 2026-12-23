@@ -11,6 +11,7 @@
 
 :root {
   color-scheme: light;
+  --cur: pointer;   /* 押せる物の上の矢印。置いたアプリでは手の形にしない（純正のアプリと同じ。リンクだけ手のまま） */
 
   /* --- 札は「七曜」（docs/redesign.md。ここが正）---
      白い紙に、その日の一色だけで刷る。主色は js が data-accent に付ける曜日の色（下の「刷り色」）。札なしは墨。
@@ -482,7 +483,7 @@ html, body {
 }
 .is-act { transition-delay: 0s !important; }   /* 押したと決まったあとは、待たずに沈む（上の --press-*） */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にしたとき、iPhone に字を大きくさせない（大きさは設定の「文字」） */
-@media (display-mode: standalone) { html { touch-action: pan-x pan-y; } }   /* 置いたアプリは、つまんで拡大しない（index.html の viewport を聞かない Windows のぶん） */
+@media (display-mode: standalone) { html { touch-action: pan-x pan-y; --cur: default; } }   /* 置いたアプリは、つまんで拡大しない（index.html の viewport を聞かない Windows のぶん） */
 
 /* Except for one pixel, once the app is running.
 
@@ -572,7 +573,7 @@ button, input, select, textarea {
   color: inherit;
 }
 
-button { cursor: pointer; background: none; border: none; padding: 0; }
+button { cursor: var(--cur); background: none; border: none; padding: 0; }
 
 /* The `hidden` attribute is a UA style, so any `display` set by a class would
    otherwise win and leave the element visible. */
@@ -1225,7 +1226,7 @@ a { color: var(--c-primary); }
     height: var(--side-row);
     padding: 0 var(--sp-3); border-radius: var(--r-sm);
     font-size: var(--fs-md); font-weight: var(--fw-regular); letter-spacing: 0;
-    cursor: pointer;
+    cursor: var(--cur);
   }
   .tab[aria-selected="true"] { color: var(--c-text); }
   .tab .tab-ico { width: var(--ico); height: var(--ico); flex: none; }
@@ -1243,13 +1244,13 @@ a { color: var(--c-primary); }
   .rail-find {
     gap: var(--sp-2); height: 38px; margin: var(--sp-2) 0 6px; padding: 0 var(--sp-3);
     border-radius: var(--r-sm); background: color-mix(in srgb, var(--c-text) 6%, transparent);
-    color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
+    color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: var(--cur);
   }
   .rail-find svg { width: 17px; height: 17px; }  /* 入れもの：左の列のさがす */
   .rail-find kbd { margin-left: auto; font: var(--fw-regular) 11px var(--font); }
   .rail-set {
     gap: var(--sp-3); height: var(--side-row); margin-right: calc(var(--side-row) + var(--sp-1)); padding: 0 var(--sp-3);
-    border-radius: var(--r-sm); color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
+    border-radius: var(--r-sm); color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: var(--cur);
   }
   .rail-set svg { width: var(--ico); height: var(--ico); }  /* 入れもの：左の列の settings */
   :root[data-screen="settings"] .rail-set { color: var(--c-text); font-weight: var(--fw-bold); }
@@ -1263,11 +1264,11 @@ a { color: var(--c-primary); }
   .rail-mini-h { display: flex; align-items: center; padding: 0 0 6px var(--sp-3); font: 700 20px var(--font-num); }
   .rail-mini-h small { margin-right: 5px; font-size: 13px; font-weight: var(--fw-regular); color: var(--c-text-2); }
   .rail-mini-h b { margin-right: auto; }
-  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--c-text-2); cursor: pointer; }
+  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--c-text-2); cursor: var(--cur); }
   .rail-mini-h svg { width: var(--ico-sm); height: var(--ico-sm); }  /* 入れもの：小さな暦の ‹ › */
   .rail-mini-g { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
   .rail-mini-g i { font: var(--fw-regular) 11px/22px var(--font); color: var(--c-text-3); }
-  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: var(--w, 400) 15px/28px var(--font-num); text-align: center; cursor: pointer; }
+  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: var(--w, 400) 15px/28px var(--font-num); text-align: center; cursor: var(--cur); }
   .rail-mini-g [data-wd="6"] { color: var(--c-sat); }
   .rail-mini-g [data-wd="0"] { color: var(--c-sun); }
   .rail-mini-g .is-out { color: var(--c-text-3); }
@@ -1303,7 +1304,7 @@ a { color: var(--c-primary); }
     display: flex; align-items: center; justify-content: center;
     position: absolute; left: calc(var(--rail-w) - var(--side-pad) - var(--side-row)); bottom: var(--side-pad); z-index: calc(var(--z-bar) + 1);
     width: var(--side-row); height: var(--side-row);
-    border-radius: var(--r-sm); color: var(--c-text-3); cursor: pointer;
+    border-radius: var(--r-sm); color: var(--c-text-3); cursor: var(--cur);
   }
   .rail-fold-btn svg { width: var(--ico-sm); height: var(--ico-sm); }
   .rail-fold-btn:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }

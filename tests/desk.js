@@ -254,6 +254,14 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.mouse.move(600, 880);
   await wait(100);
   t.check("指した行は薄く塗り、離れれば戻る（W4）", before === "none" && /gradient/.test(over) && (await tint()) === "none", JSON.stringify({ before, over }));
+  /* 置いたアプリでは、押せる物の上でも矢印のまま（手の形はウェブの頁のしるし）。形は --cur 一つで決まる。 */
+  const hands = await page.evaluate(() => {
+    const root = document.documentElement, on = () => [...document.querySelectorAll("body *")].filter((e) => !e.closest("a[href]") && getComputedStyle(e).cursor === "pointer").map((e) => e.className || e.tagName);
+    const web = on().length; root.style.setProperty("--cur", "default"); const app = on(); root.style.removeProperty("--cur");
+    const rule = [...document.styleSheets].some((s) => { try { return [...s.cssRules].some((r) => r.conditionText === "(display-mode: standalone)" && /--cur:\s*default/.test(r.cssText)); } catch (_) { return false; } });
+    return { web: web > 10, app: app.slice(0, 4), rule };
+  });
+  t.check("置いたアプリでは、押せる物の上でも矢印のまま", hands.web && !hands.app.length && hands.rule, JSON.stringify(hands));
 
   /* 右クリック：行の払う操作を小窓で。 */
   await page.click("#screen-list .item-wrap .item-name", { button: "right" });

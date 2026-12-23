@@ -98,7 +98,8 @@ settings（`.rail-set`）。畳む口は settings の右。右上は設定だけ
   幅をまたいだら組み直す。「›」と戻るは一面ぶん滑らせず 32px ずらして薄く入れ替える（`edgeBack.push` の `swap`）。
   左端から指で引いたあとは指の続きなので滑らせる。
 - リスト｜価格 はどの幅もめくる（左右の `duo` は R5 で外した。shopping「R5 の形」）。
-- **P4 の手ざわり**：マウスで指した押せる行・カードは薄く塗る（`(hover: hover) and (pointer: fine)`、background-image の一枚で
+- **P4 の手ざわり**：置いたアプリでは、押せる物の上でも矢印のまま（手の形はウェブの頁のしるし。押せる物は
+  `cursor: var(--cur)` と書く）。そのぶん、マウスで指した押せる行・カードは薄く塗る（`(hover: hover) and (pointer: fine)`、background-image の一枚で
   色の地に重ねる。動きは足さない）。窓の題は「席の名前 — くらしノート」（`paintTabs`）。暦の用事の札は 840px から 11px
   （マスの背 27px は同じ）。道の列は 580px まで（窓 1276px から道の絵ごと一回り大きく、時の数字が 11px）。指の広い画面
   （`pointer: coarse`）は左の列の行と畳む口が 44px（`--side-row`）。
