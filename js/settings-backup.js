@@ -624,16 +624,72 @@
   }
 
   function diaryImportInput() {
-    const file = node(html`<input type="file" accept="application/json,.json" class="js-diary-file" hidden>`);
+    const file = node(html`<input type="file" accept="application/json,.json,application/zip,.zip" class="js-diary-file" hidden>`);
     file.addEventListener("change", async () => {
       const f = file.files && file.files[0];
       if (!f) return;
+      if (/\.zip$/i.test(f.name) || /zip/.test(f.type || "")) { file.value = ""; importJournalZip(f); return; }
       let text = "";
       try { text = await f.text(); } catch (err) { text = ""; }
       file.value = "";
       importDiaryFile(text);
     });
     return file;
+  }
+
+  /* 日記の写しの突き合わせが済む前に書くと、写しから戻るはずの本文と
+     行き違います（書き出しと同じ門）。大きな保存場所を読めなかった日も
+     入れません——daily の本文は書かせない日なので（docs/storage.md）。 */
+  function diaryGate() {
+    const diaryNow = KN.diaryIdb ? KN.diaryIdb.body() : "ok";
+    if (diaryNow === "loading") {
+      KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度選んでください");
+      return false;
+    }
+    if (diaryNow === "off") {
+      KN.diaryIdb.retry();
+      KN.ui.toast("日記の保存場所を読めない日なので、取り込めません（何も変えていません）", { long: true });
+      return false;
+    }
+    return true;
+  }
+
+  /* ジャーナルの zip（書き出したフォルダを「圧縮」したもの）を、取り込み道具を通さずに（2026年12月23日・利用者）。
+     読み方は道具の journalDay と同じ：日付はファイル名、無ければ .pageHeader。.pageHeader と写真・地図
+     （.assetGrid）の字は入れない。同じ日の二つは空行で繋ぐ（名前の順）。zip は KN.noteNotion で必要なところだけ読む。 */
+  const JOURNAL_DROP = ".pageHeader, .assetGrid, .gridItem, script, style, img, video, audio, picture, svg, figure, noscript";
+  function journalEntry(src, name) {
+    const b = new DOMParser().parseFromString(src, "text/html").body;
+    if (!b) return null;
+    let m = /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop());
+    const head = b.querySelector(".pageHeader");
+    if (!m && head) m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(head.textContent || "");
+    if (!m) return null;
+    b.querySelectorAll(JOURNAL_DROP).forEach((e) => e.remove());
+    b.querySelectorAll("br").forEach((e) => e.replaceWith("\n"));
+    b.querySelectorAll("p, div, li, h1, h2, h3, h4, h5, h6, tr, blockquote").forEach((e) => e.append("\n"));
+    const body = (b.textContent || "").replace(/\u00a0/g, " ").replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { date: `${m[1]}-${String(+m[2]).padStart(2, "0")}-${String(+m[3]).padStart(2, "0")}`, body };
+  }
+  async function importJournalZip(f) {
+    const Z = KN.noteNotion;
+    if (!Z || !Z.listOf || !diaryGate()) return;
+    KN.ui.toast("ジャーナルを読んでいます…");
+    let all = null;
+    try { all = await Z.listOf(f); } catch (err) { all = null; }
+    if (!all) { KN.ui.toast("zip を開けませんでした（何も変えていません）", { long: true }); return; }
+    const pages = all.filter((e) => /\.html?$/i.test(e.name) && !/(^|\/)index\.html?$/i.test(e.name) && !/(^|\/)(__MACOSX\/|\.)/.test(e.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const by = new Map();
+    let broken = 0;
+    for (const e of pages) {
+      let r = null;
+      try { r = journalEntry(await (await Z.openOf(f, e)).text(), e.name); } catch (err) { r = null; }
+      if (!r) { broken++; continue; }
+      if (r.body) by.set(r.date, by.has(r.date) ? `${by.get(r.date)}\n\n${r.body}` : r.body);
+    }
+    if (!by.size) { KN.ui.toast("ジャーナルの日記が見つかりませんでした（何も変えていません）", { long: true }); return; }
+    importDiaryList([...by].map(([date, body]) => ({ date, body })), broken);
   }
 
   async function importDiaryFile(text) {
@@ -650,19 +706,7 @@
       KN.ui.toast("この端末では、控えを開けません（何も変えていません）");
       return;
     }
-    /* 日記の写しの突き合わせが済む前に書くと、写しから戻るはずの本文と
-       行き違います（書き出しと同じ門）。大きな保存場所を読めなかった日も
-       入れません——daily の本文は書かせない日なので（docs/storage.md）。 */
-    const diaryNow = KN.diaryIdb ? KN.diaryIdb.body() : "ok";
-    if (diaryNow === "loading") {
-      KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度選んでください");
-      return;
-    }
-    if (diaryNow === "off") {
-      KN.diaryIdb.retry();
-      KN.ui.toast("日記の保存場所を読めない日なので、取り込めません（何も変えていません）", { long: true });
-      return;
-    }
+    if (!diaryGate()) return;
 
     let key = null;
     for (;;) {
@@ -693,6 +737,11 @@
       KN.ui.toast("控えを開けませんでした（何も変えていません）");
       return;
     }
+    importDiaryList(list, broken);
+  }
+
+  /* 開いた日記（控え・ジャーナルの zip）を入れる。broken：開けなかった・日付の読めなかったものの数（言うのは有無だけ）。 */
+  async function importDiaryList(list, broken) {
 
     /* 上掛け（2026年9月30日）。くらしノートの文がそのまま入っている日（書き足し）は
        控えの本文にします。中身が変わった日だけは、日付を見せて利用者に決めてもらう

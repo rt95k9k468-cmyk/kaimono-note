@@ -4,6 +4,7 @@
    - 同じ本文（空白・改行・全角半角の違いだけ）の日は何もしない
    - 書き足し（くらしノートの文が控えの中にそのままある）の日は控えの文にする
    - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
+   - ジャーナルの zip を設定からそのまま選べる（道具を通さない）
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
      「控えの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
@@ -13,6 +14,35 @@
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diary-import.js */
 const { open, checker } = require("./lib");
+const zlib = require("zlib");
+
+/* ジャーナルの zip を作る（tests/diary-import-tool.js と同じ）。 */
+function zipOf(files) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const loc = [], cen = [];
+  let at = 0;
+  files.forEach(([name, text, deflate]) => {
+    const raw = Buffer.from(text, "utf8");
+    const data = deflate ? zlib.deflateRawSync(raw) : raw;
+    const nm = Buffer.from(name, "utf8");
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6); h.writeUInt16LE(deflate ? 8 : 0, 8);
+    h.writeUInt32LE(crc(raw), 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(nm.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8); c.writeUInt16LE(deflate ? 8 : 0, 10);
+    c.writeUInt32LE(crc(raw), 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(nm.length, 28);
+    c.writeUInt32LE(at, 42);
+    loc.push(h, nm, data);
+    cen.push(c, nm);
+    at += 30 + nm.length + data.length;
+  });
+  const cd = Buffer.concat(cen);
+  const e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10);
+  e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(at, 16);
+  return Buffer.concat([...loc, cd, e]);
+}
 
 const PW = "test pass";
 const DAYS = {
@@ -169,6 +199,34 @@ async function run(choice) {
     open: !!document.querySelector(".sheet.is-open .js-gaps"), screen: KN.app.activeScreen() }));
   t.check("「書く」：その日に入り、行が消え、一覧は開いたまま・設定のまま",
     wrote.memo.includes("試験で書いた日") && !wrote.row && wrote.open && wrote.screen === "settings", JSON.stringify(wrote));
+
+  /* ジャーナルの zip を設定からそのまま（道具を通さない）。空いた日だけなら本文のある日に触れない。 */
+  if (only) {
+    await page.locator(".sheet.is-open", { hasText: "日記の抜け" }).locator("button", { hasText: "閉じる" }).last().click();
+    await page.waitForTimeout(400);
+    const page1 = (day, text) => `<html><body><div class="pageHeader">${day}</div><p>${text}</p><div class="assetGrid"><div class="gridItem">写真の字</div></div></body></html>`;
+    const zip = zipOf([
+      ["Journal/index.html", "<html><body>一覧</body></html>"],
+      ["Journal/Entries/2026-04-10.html", page1("2026年4月10日", "ジャーナルの一日"), true],
+      ["Journal/Entries/2026-04-10_1.html", page1("2026年4月10日", "ふたつめ")],
+      ["Journal/Entries/2026-04-02.html", page1("2026年4月2日", "ジャーナルで違う文")],
+      ["Journal/Entries/memo.html", "<html><body><p>日付の無いもの</p></body></html>"],
+    ]);
+    await page.locator(".set-layer:last-child .js-diary-file").setInputFiles({ name: "journal.zip", mimeType: "application/zip", buffer: zip });
+    const z1 = page.locator(".sheet, [role=dialog]", { hasText: "本文のある日もあります" }).last();
+    await z1.waitFor({ timeout: 15000 });
+    await z1.locator(".js-ok").click();
+    const z2 = page.locator(".sheet, [role=dialog]", { hasText: "日記を取り込みますか" }).last();
+    await z2.waitFor({ timeout: 15000 });
+    const z2text = await z2.innerText();
+    await z2.locator(".js-ok").click();
+    await page.waitForTimeout(800);
+    const zgot = await page.evaluate(() => ({ a: (KN.store.dayLog("2026-04-10") || {}).memo || "", b: (KN.store.dayLog("2026-04-02") || {}).memo || "" }));
+    t.check("zip：空いた日に入る（同じ日の二つは空行で繋ぐ・並びは道具と同じ名前の順・写真の字と見出しは入れない）",
+      zgot.a.split("\n\n").sort().join() === ["ジャーナルの一日", "ふたつめ"].sort().join() && !/写真の字|4月10日/.test(zgot.a), JSON.stringify(zgot.a));
+    t.check("zip：空いた日だけなら本文のある日はそのまま", zgot.b === MINE.same, zgot.b);
+    t.check("zip：日付の読めないものがあったと言う", z2text.includes("開けなかった日がありました"), z2text.slice(0, 160));
+  }
 
   t.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
