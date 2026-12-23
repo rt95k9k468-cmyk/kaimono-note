@@ -155,9 +155,10 @@ const ASSETS = [
   "icons/icon-512.png",
 ];
 
-/* 入口をネットで待つのはここまで。来なければ控えの入口で開く（roadmap-seamless の N2。
-   店の中の、つながっているのに返事の来ない電波）。 */
-const SHELL_WAIT = 1500;
+/* 入口は控えからすぐ出し、版の確かめは関所（下の gate）で待つ。待つのは SHELL_WAIT まで（つながっているのに返事の
+   来ない電波）。新しい版と分かったら、その css・js が揃うのを NEW_WAIT まで。どちらも、開きはじめてからの ms。 */
+const SHELL_WAIT = 700;
+const NEW_WAIT = 3000;
 
 /* 変わったファイルだけ取りに行く（roadmap-seamless の N3）。css・js の `?v=` は stamp-build.js が付ける中身の印
    （sha-256 の頭12桁）なので、同じ URL が前の控えにあれば中身も同じ——写すだけで、取りに行かない。
@@ -233,22 +234,18 @@ self.addEventListener("fetch", (event) => {
       event.respondWith(fetch(req).catch(() => caches.match(req)));
       return;
     }
-    /* 入口（N2）：ネットは `no-cache`（HTTP の10分の控えを越えて確かめ直す。変わっていなければ小さな返事）。
-       SHELL_WAIT 待って来なければ控えの入口で開き、ネットの返事は後から控えに入れる（次に開くとき新しい版）。 */
+    /* 入口（N2）：控えがあれば、ネットを待たずに出す（関所つき）。ネットは `no-cache`（HTTP の10分の控えを越えて確かめ直す。
+       変わっていなければ小さな返事）。控えが無い初めての一度だけ、ネットの返事をそのまま出す。 */
+    const at = Date.now();
     const net = fetch(new Request(req, { cache: "no-cache" }));
-    const kept = () => caches.match("index.html").then((r) => r || caches.match("./"));
-    event.waitUntil(net.then((res) => (res && res.ok ? keepShell(res.clone()) : null)).catch(() => {}));
-    event.respondWith(new Promise((resolve) => {
-      let done = false;
-      const give = (r, from) => { if (r && !done) { done = true; openedAs(event.resultingClientId, from); resolve(r); } };
-      const timer = setTimeout(() => kept().then((r) => give(r, "kept")), SHELL_WAIT);
-      /* 404/5xx の返事は出さず控えの入口へ（控えが無ければその返事のまま）。 */
-      net.then((res) => {
-        clearTimeout(timer);
-        if (res && res.ok) give(res, "net");
-        else kept().then((r) => give(r || res, r ? "kept" : "net"));
-      },
-        () => { clearTimeout(timer); kept().then((r) => give(r || Response.error(), r ? "kept" : "net")); });
+    const shelf = kept();
+    const check = shelf.then((r) => (r ? r.clone().text() : "")).then((had) => newer(net, had));
+    event.waitUntil(check.then((c) => c.done).catch(() => {}));
+    event.respondWith(shelf.then((r) => {
+      if (!r) { openedAs(event.resultingClientId, "net"); return net; }
+      /* いま入れ替えたばかりの読み直し：確かめ済みなので関所は無し（入口の控えが配り口ごとに食い違っても、回り続けない）。 */
+      if (at - swapped < 5000) { openedAs(event.resultingClientId, "net"); return r; }
+      return gated(r, { at, check });
     }));
     return;
   }
@@ -264,6 +261,11 @@ self.addEventListener("fetch", (event) => {
         return res;
       })))
     );
+    return;
+  }
+
+  if (url.pathname.endsWith("/js/_gate.js")) {
+    event.respondWith(gate(url.searchParams.get("k"), event.clientId));
     return;
   }
 
@@ -285,6 +287,54 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+const kept = () => caches.match("index.html").then((r) => r || caches.match("./"));
+
+/* ---------------- 関所：控えの入口で開きながら、版を確かめる ----------------
+
+   入口をネットで待つと、待つあいだ画面は白い。控えからすぐ出すだけだと、配ったものが一回遅れて届く。そこで
+   控えの入口の、組み立てる束（app.js の入った最後の一本）の手前に `js/_gate.js` を一つ挟む。頁は前の束まで読み進め、
+   ここで確かめの返事を待つ。同じ版なら空の返事（そのまま組む）、新しい版なら控えを差し替えてから読み直し
+   ——組む前なので、記録にも中継所にも触れていない。返事が来なければ控えの版で組む。
+   Service Worker が途中で落ちても、頁には script が一本取れないだけで、そのまま開く。 */
+const gates = new Map();
+let gateNo = 0;
+let swapped = 0;   // 新しい版へ入れ替えた時
+
+/** 入口の束の並びに関所を挟む。挟む所が見つからなければ、そのまま出す。 */
+async function gated(r, g) {
+  const html = await r.clone().text();
+  const at = Math.max(html.lastIndexOf('<script src="js/_pack'), html.lastIndexOf('<script src="js/app.js'));
+  if (at < 0) return r;
+  const k = `${g.at.toString(36)}-${++gateNo}`;
+  gates.set(k, g);
+  while (gates.size > 3) gates.delete(gates.keys().next().value);
+  return new Response(`${html.slice(0, at)}<script src="js/_gate.js?k=${k}"></script>\n${html.slice(at)}`,
+    { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+/** ネットの入口は、控え（had）と違う版か。違えば done が、css・js を揃えて控えを差し替える（揃わなければ投げる）。 */
+async function newer(net, had) {
+  const res = await net;
+  if (!res || !res.ok) throw new Error(`入口 ${res && res.status}`);
+  const differs = (await res.clone().text()) !== had;
+  return { differs, done: keepShell(res) };
+}
+
+async function gate(k, clientId) {
+  const g = gates.get(k);
+  gates.delete(k);
+  let go = false;
+  if (g) {
+    const by = (ms, p) => Promise.race([p.catch(() => null), new Promise((ok) => setTimeout(ok, Math.max(0, g.at + ms - Date.now()), null))]);
+    const c = await by(SHELL_WAIT, g.check);
+    if (c && c.differs) go = !!(await by(NEW_WAIT, c.done.then(() => true)));
+    if (go) swapped = Date.now();
+    openedAs(clientId, c && (go || !c.differs) ? "net" : "kept");
+  }
+  return new Response(go ? "window.KN_LEAVING = true; location.reload();" : "",
+    { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+}
 
 /* 控えの入口を差し替えるのは、その入口が読む css・js が全部この控えに揃ってから。
    揃わないうちは前の入口のまま——電波の無いときに、半分しか無い版で開かないように。足りないものはここで取る。 */

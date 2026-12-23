@@ -2054,6 +2054,8 @@
   /** 読み直す。その前に居た場所を置きます（組んだあと boot が戻す）。 */
   KN.app.reloadHere = () => { keepPlace(true); location.reload(); };
 
+  /* 新しい版へ入れ替わる途中の頁（sw.js の gate）は組まない——読み直しが来るまでに記録や中継所へ触れない。 */
+  if (window.KN_LEAVING) return;
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
   } else {

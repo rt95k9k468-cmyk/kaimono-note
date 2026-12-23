@@ -179,10 +179,13 @@
       const nav = performance.getEntriesByType("navigation")[0];
       const entry = nav ? Math.round(nav.responseEnd) : null;
       const reload = !!(nav && nav.type === "reload");
+      /* 関所（sw.js の gate）が版を確かめ終えた時と、最初の絵（顔か、組んだ画面）が出た時。 */
+      const at = (e, k) => (e ? Math.round(e[k]) : null);
+      const check = at(performance.getEntriesByType("resource").find((e) => /\/_gate\.js/.test(e.name)), "responseEnd");
       openedFrom().then((from) => {
         try {
           const a = launches();
-          a.push({ from, entry, built, reload, paint: null });
+          a.push({ from, entry, check, built, reload, paint: null, first: null });
           localStorage.setItem(LAUNCH_KEY, JSON.stringify(a.slice(-LAUNCH_MAX)));
           /* 最初の画面を描き終えた時（二度目の rAF）。隠れていた時間は数えず、その秒を hid に残す。 */
           requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -194,6 +197,7 @@
               const last = b[b.length - 1];
               if (last && last.built === built && last.paint == null) {
                 last.paint = paint;
+                last.first = at(performance.getEntriesByName("first-contentful-paint")[0], "startTime");
                 if (hid >= 1000) last.hid = Math.round(hid / 1000);
                 localStorage.setItem(LAUNCH_KEY, JSON.stringify(b));
               }
@@ -225,8 +229,9 @@
     } catch (_) { /* 測れない */ }
     const from = { net: "ネット", kept: "控え" };
     const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
+      + (l.check == null ? "" : ` | 確かめ ${l.check}ms`)
       + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（隠れ${l.hid}s除く）` : ""}`
-      + ` | 組み終わり ${l.built}ms${l.reload ? " | 読み直し" : ""}`);
+      + ` | 組み終わり ${l.built}ms${l.first == null ? "" : ` | 最初の絵 ${l.first}ms`}${l.reload ? " | 読み直し" : ""}`);
     /* 鍵盤の寸法が届いた時（app.js の kbLog）：出＝欄に入った・入＝離れた。ms・可視の高さ・窓のずれ。 */
     const keys = ((KN.app && KN.app.kbLog) || []).filter((r) => r.length > 1)
       .map((r) => `${r[0]} ${r.slice(1, 9).map(([t, h, o]) => `${t}ms ${h}${o ? "+" + o : ""}`).join("・")}`).join(" ／ ");

@@ -5,13 +5,14 @@
    どのファイルにも `max-age=600`（HTTP の10分の控え）を付ける。
 
    1. 初めて開く（A）：Service Worker が入っても読み直さない（読み込み1回）。
-   2. B を配ってすぐ開く：10分の控えを越えて B で開き、B の Service Worker が入っても読み直さない。
-   3. 入口だけ5秒黙る：2秒以内に控えから開く。
-   4. C を配ったが入口は5秒・sw.js は届かない：控えの B で開き、後から来た C の入口は読むものを
+   2. B を配ってすぐ開く：10分の控えを越えて B で開く。控えの A は関所（sw.js の gate）で止まり、組まないまま B に
+      入れ替わる——組むのは一度だけ。B の Service Worker が入っても読み直さない。
+   3. 入口だけ3秒黙る：待たずに控えの入口が出て、関所の限り（SHELL_WAIT）で控えから組む。
+   4. C を配ったが入口は3秒・sw.js は届かない：控えの B で開き、後から来た C の入口は読むものを
       揃えてから控えに入る。電波を切っても C で開く。
    5. D を配ったが D の css・js が取れない：控えの入口は C のまま（揃わないうちは前の版）。D の Service Worker の
       install も失敗し、前の Service Worker のまま（N3）。
-   6. D が届く（入口は5秒）：控えの C で開き、D の Service Worker が来ても見えているあいだ・紙が開いているあいだは
+   6. D が届く（入口は3秒）：控えの C で開き、D の Service Worker が来ても見えているあいだ・紙が開いているあいだは
       読み直さない。紙を閉じて隠れたら一度だけ読み直して D、居た席へ（N4）。
    7. 1本だけ変えた E を配る：サーバーへ行く css・js はその1本を含む束だけ（N3。ほかは前の控えから写す）。
 
@@ -227,6 +228,13 @@ let browser;
   });
   let loads = 0;
   page.on("domcontentloaded", () => { loads++; });
+  /* 組んだ数（app.js の boot が席を立てると data-screen が付く）。入れ替わる途中の頁は、読んでも組まない。 */
+  let boots = 0;
+  await ctx.exposeBinding("__booted", () => { boots++; });
+  await ctx.addInitScript(() => {
+    new MutationObserver((_, me) => { me.disconnect(); window.__booted(); })
+      .observe(document, { attributes: true, subtree: true, attributeFilter: ["data-screen"] });
+  });
 
   async function shellIs(ver, label) {
     const s = await shellState(page);
@@ -258,40 +266,42 @@ let browser;
   await shellIs(V.A, "1");
 
   /* 2. B を配ってすぐ（10分の控えの内） */
-  srv.dir = DIR.B; loads = 0;
-  await page.goto(APP);
+  srv.dir = DIR.B; loads = boots = 0;
+  await page.goto(APP).catch(() => {});   // 入れ替わりで途中の読み込みは捨てられる
   await ready(page);
   t.check("2 配ってすぐ開いても新しい版（B）", await running(page) === V.B, await running(page));
   await settled(V.B, "2");
-  t.check("2 新しい版で開いたら、その版の Service Worker が入っても読み直さない", loads === 1, `読み込み ${loads}回`);
+  t.check("2 組むのは一度だけ（控えの A は組まずに入れ替わる）。その版の Service Worker が入っても読み直さない",
+    boots === 1 && loads <= 2, `組んだ ${boots}回・読み込み ${loads}回`);
   t.check("2 起動の控え（N9）：入口はネット", (await lastLaunch()).from === "net", JSON.stringify(await lastLaunch()));
   await shellIs(V.B, "2");
 
-  /* 3. 入口だけ5秒黙る */
-  srv.shellDelay = 5000; loads = 0;
+  /* 3. 入口だけ3秒黙る */
+  srv.shellDelay = 3000; loads = 0;
+  const t3 = Date.now();
   let ms = await openTimed();
   await ready(page);
-  t.check("3 入口が5秒黙っても2秒以内に開く", ms < 2000, `${ms}ms`);
+  t.check("3 入口が3秒黙っても、控えの入口はすぐ・2秒以内に組み終わる", ms < 1000 && Date.now() - t3 < 2000, `${ms}ms・${Date.now() - t3}ms`);
   t.check("3 控えの B で開く", await running(page) === V.B);
-  await wait(5000);
+  await wait(3000);
   t.check("3 読み直さない", loads === 1, `読み込み ${loads}回`);
   const L3 = await lastLaunch();
   t.check("3 起動の控え（N9）：入口は控え・入口まで・組み終わりまでの時間がある", L3.from === "kept" && L3.entry > 0
     && L3.built >= L3.entry && !L3.reload, JSON.stringify(L3));
   await shellIs(V.B, "3");
 
-  /* 4. C を配ったが入口は5秒・sw.js は届かない */
+  /* 4. C を配ったが入口は3秒・sw.js は届かない */
   srv.dir = DIR.C; srv.swBlocked = true; loads = 0;
   ms = await openTimed();
   await ready(page);
   t.check("4 2秒以内に控えの B で開く", ms < 2000 && await running(page) === V.B, `${ms}ms ${await running(page)}`);
-  await wait(6000);
+  await wait(4000);
   await shellIs(V.C, "4 後から来た入口は揃えてから控えへ");
   srv.down = true; loads = 0;
   const served = new Map();
   const onRes = (r) => {
     const p = new URL(r.url()).pathname.replace(/^\//, "");
-    if (/^(js|css)\//.test(p)) served.set(p, `${r.status()}${r.fromServiceWorker() ? "" : " ネットから"}`);
+    if (/^(js|css)\//.test(p) && p !== "js/_gate.js") served.set(p, `${r.status()}${r.fromServiceWorker() ? "" : " ネットから"}`);
   };
   page.on("response", onRes);
   await page.goto(APP);
@@ -308,7 +318,7 @@ let browser;
   await openTimed();
   await ready(page);
   t.check("5 控えの C で開く", await running(page) === V.C);
-  await wait(6000);
+  await wait(4000);
   await shellIs(V.C, "5 揃わない入口は控えに入れない");
   t.check("5 css・js が取れない版の Service Worker は入らない（前の B のまま）", await workerVer(page) === V.B, await workerVer(page));
 
@@ -346,18 +356,31 @@ let browser;
   await shellIs(V.D, "6");
 
   /* 7. 1本だけ変えた E を配る */
-  Object.assign(srv, { dir: DIR.E, shellDelay: 0, code: [] }); loads = 0;
-  await page.goto(APP);
+  Object.assign(srv, { dir: DIR.E, shellDelay: 0, code: [] }); loads = boots = 0;
+  await page.goto(APP).catch(() => {});
   await ready(page);
   await settled(V.E, "7");
   await wait(2000);
-  t.check("7 E で開き、E の Service Worker が入っても読み直さない", loads === 1 && await running(page) === V.E,
-    `読み込み ${loads}回・${await running(page)}`);
+  t.check("7 E で開き、E の Service Worker が入っても読み直さない", boots === 1 && loads <= 2 && await running(page) === V.E,
+    `組んだ ${boots}回・読み込み ${loads}回・${await running(page)}`);
   const went = [...new Set(srv.code)];
   const pack = Object.entries(require("../bundle-build").build(ROOT).map).find(([, r]) => r.some((x) => x[2] === "js/util.js"))[0];
   t.check(`7 1本変えて配ると、サーバーへ行く css・js はその1本を含む束（${pack}）`, went.length === 1 && went[0] === `js/${pack}`,
     `${srv.code.length}回: ${went.slice(0, 5).join(", ")}`);
   await shellIs(V.E, "7");
+
+  /* 8. 関所の控えが無い（Service Worker が途中で落ちて起き直した）：空の返事で、そのまま組める。
+        何も配っていないときは、確かめて同じ版——読み直さず、起動の控えは「ネット」（最新と確かめた）。 */
+  const lost = await page.evaluate(() => fetch("js/_gate.js?k=none").then(async (r) => [r.status, await r.text(), r.headers.get("content-type")]));
+  t.check("8 覚えの無い関所は空の返事", lost[0] === 200 && lost[1] === "" && /javascript/.test(lost[2]), JSON.stringify(lost));
+  await wait(1500);   // 入れ替えたばかりの読み直し（関所なし）の5秒を越える
+  loads = boots = 0;
+  await page.goto(APP);
+  await ready(page);
+  await wait(500);
+  const gate = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => /_gate\.js/.test(e.name)).length);
+  t.check("8 変わっていなければ、確かめても読み直さない（関所は一つ・起動の控えはネット）",
+    loads === 1 && boots === 1 && gate === 1 && (await lastLaunch()).from === "net", `読み込み ${loads}・組んだ ${boots}・関所 ${gate}・${JSON.stringify(await lastLaunch())}`);
 
   t.check("エラー0", !errors.length, errors.join(" / "));
   await browser.close();
