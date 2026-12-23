@@ -18,7 +18,7 @@
 | `undo-toast.js` | 「戻す」を揃える（roadmap-2.0 の V18・docs/look.md の「元に戻す」）。 |
 | `undo-gone.js` | さっき消したもの（2026年10月10日、roadmap-seamless の N13 の X18 (c)、docs/… |
 | `top-tap.js` | 上のきわ（状態バー）を押すと上へ（タッチの端末として開く）。画面は送る器、紙が開いていればいちばん上の紙の本体 |
-| `startup.js` | 起動（C3）。4倍遅い CPU で開き、50ms を越える仕事と最初に描けた時刻を出す（数字は目安）。 |
+| `startup.js` | 起動（C3）。4倍遅い CPU の長い仕事と最初の描画・まとめた版（束）が元と同じに開くか。 |
 | `text-size.js` | 文字の大きさ（B11）。既定は標準で倍率を書かない、設定の札で特大にすると本文と設定の字が 1.25 倍・読み直しても… |
 | `arrive.js` | 開いたとき満ちる・押した席の絵が応える（2026年9月29日）。 |
 | `arrive-tabs.js` | 開いたときの一拍を四つのタブへ（roadmap-unify の U16）。 |
@@ -81,7 +81,7 @@
 | `run-all.js` | 台本ではなく回し役（R19）。上の「まとめて回す」 |
 | `registry.js` | 3か所の登録（R21）・SHA と lock（監-10）・大きさ・コメントの日付。ブラウザ不要。 |
 | `offline.js` | 電波なしで開けるか（R21）。**アプリを開かずに Service Worker だけ入れ**（開くと、ネットで取った… |
-| `update-path.js` | 版の入れ替えの道（roadmap-seamless の N1・N2・N3・3節の2）。 |
+| `update-path.js` | 版の入れ替えの道（roadmap-seamless の N1・N2・N3・3節の2）。束ねてから刻印。 |
 | `resume.js` | 読み直し・閉じられたあとも居た場所へ（roadmap-seamless の N4・X14 の (b)、docs/scr… |
 | `audit.js` | 記録の点検（R28）と持ち主の無い品物（R18）。 |
 | `csp.js` | 二つ目の鍵（R29）。CSP の meta（script-src 'self'・object-src 'none'・b… |
@@ -116,7 +116,7 @@
 | `words.js` | 言葉の札（roadmap-unify の U10、docs/look.md の「言葉の札」）。 |
 | `del-rule.js` | 消すときの決まり（roadmap-unify の U11、docs/look.md の「消すとき」）。 |
 | `sky.js` | 帯の空（2026年10月7日、docs/sky.md）。**門に入れた。 |
-| `row-heights.js` | 行の背丈は三つ（roadmap-unify の U12、docs/look.md の「行の背丈は三つ」）。 |
+| `row-heights.js` | 行の背丈（roadmap-unify の U12、docs/look.md の「行の背丈」）。 |
 | `inline-style.js` | インラインの style= を増やさない（roadmap-unify の U13、docs/look.md の「小見出… |
 | `chip-icon-size.js` | 札の高さは二つ・絵は二段（roadmap-unify の U14、docs/look.md の「札の高さと絵の大きさ」… |
 | `thing-sheets.js` | 物から生まれる紙の残り（roadmap-unify の U15）。 |
@@ -127,14 +127,14 @@
 | `heavy-pace.js` | 大きな記録での重さ（手で回す）。SWEEP=1 で押せるもの全部を一巡り。 |
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
 | `export-nudge.js` | 週に一度の控え。記録が少ないうちは出さない・手の書き出しから7日で「週に一度の控え」（6日は出さない）・「あとで」「保… |
-| `look-1008.js` | 見た目の三つ（2026年10月8日）。体重の数・帯の日付の書体は ui-rounded が先頭、明朝で外れる／買うもの… |
+| `look-1008.js` | 見た目の三つ：数を読ませる所は詰まった数字・買うものは棚ごとの表・「あの日」は地も角も無し。 |
 | `drink-sleep.js` | 気づいたことの「飲んだ晩の睡眠」（docs/health.md）。 |
 | `insights-urges.js` | 気づいたことの「飲みたくなったとき」（docs/health.md の D9）。 |
 | `insights-expenditure.js` | 記録から逆算した消費（docs/health.md）。 |
 | `weight-trend.js` | 体重の線と「平均」（docs/health.md の10月8日）。 |
 | `smooth.js` | なめらかさ（2026年10月9日、docs/motion.md の「押した一拍を軽く」）。**門に入る。 |
 | `scroll-anchor.js` | スクロールの錨（Safari 27）で送りが跳ねないか（2026年10月9日、docs/roadmap-3.1.md … |
-| `task-card.js` | やることの紙は四隅の丸いカード・行から広がって行へ戻る（2026年10月9日、docs/sheet-scroll.md… |
+| `task-card.js` | やることの紙は底と左右に着く一枚（角は 0）・行から広がって行へ戻る（docs/sheet-scroll.md）。 |
 | `fold.js` | 使っていない面を畳む（3.1 の S4、2026年10月10日、docs/settings.md の「畳んだ面」）。 |
 | `ime-enter.js` | 変換を決める改行（2026年10月10日、roadmap-seamless の N5）。**門に入る。 |
 | `shun.js` | 旬の印（3.1 の K4、2026年10月10日、docs/shopping.md の「旬の印」）。 |
@@ -176,8 +176,8 @@
 | `traps.js` | 罠を試験で止める。ブラウザ不要。js/ の起動の道（即時関数・すぐ呼ぶ関数・同期メソッドの引数・Promise の e… |
 | `unknown-keep.js` | 知らない欄を落とさない（revert の保険）。 |
 | `live-slim.js` | R26 の段1：元と写しへ書くときだけ、やることの既定値の欄を省く。 |
-| `todo-past.js` | R26 の段2a：過去のやること（閉じて30日より前の単発）を棚 todoPast へ写す。 |
-| `todo-out.js` | R26 の段2b：過去のやることを記録から外す。 |
+| `todo-past.js` | 過去のやること・からだ（30日より前）を棚 todoPast・dietPast へ写す（2a）。 |
+| `todo-out.js` | R26 の段2b：過去のやること・からだ（保2）を記録から外す。 |
 | `security-gate.js` | 配信の守り（セキュリティ S1）：index.html の CSP が決めた形・道具の頁の CSP と直書きスクリプト… |
 | `xss-probe.js` | 画面の中の守り（セキュリティ S2）：記録の字の欄に罠の字（引用符で属性を閉じて要素を差しこむ字）を足して読み直し、五… |
 | `relay-worker.js` | 外との口の守り（セキュリティ S3）：relay/worker.test.mjs を門から回す——中継所のふるまい・押… |
@@ -216,7 +216,7 @@
 | `sync-device.js` | 3台の同期 段2・3（docs/sync.md・js/sync.js）：偽の部屋（本物の room.mjs を nod… |
 | `settings-map.js` | 設定の 入口 → 中身（2026年11月5日）：九つの入口がどの歯車からも同じ並び・既定でない値が移した先の一枚で読め… |
 | `one-screen.js` | 一度だけ描く決まり三つ（design-review 12節・2026年11月7日）：393×852で開いたところ——①… |
-| `attire.js` | 装い二つ（手帳・モダン）と基調色九つ・前の値の読み替え・見出しの書体。 |
-| `moment.js` | 暦の日の一度きり（js/moment.js）：節気の初日の粒・祝日の光・一日一度・動きを減らす設定。 |
+| `attire.js` | 刷り色（曜日が既定）と紙の色五つ、字と図の濃さ、前の値の読み替え。 |
+| `moment.js` | 暦の日の一度きり（js/moment.js）：節気の粒・祝日の光・一枚めくる・一日一度・動きを減らす設定。 |
 | `fill.js` | 詰める（Sorted のオートスケジュールに当たる紙）：並びの順に始める時刻から置く・ゆとり・長さ未定・予定とくり返し… |
-| `social.js` | social：データ層・面・設定・人と家・贈答・提案・いま・知識・ホーム・暦・年表・daily の札 |
+| `social.js` | social：土台・人・贈り物・提案・記録・子ども・親戚・AI・出し入れ・幅（組ごとに回せる） |

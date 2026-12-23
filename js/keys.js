@@ -37,20 +37,23 @@
   /** 近道の一覧（?）。決める紙ではないが、設定の中でも一枚を押しのけず紙のまま出す（as: "dialog"）。 */
   function help() {
     if (!KN.ui || !KN.ui.sheet) return false;
-    const { html, node } = KN.util;
+    const { html } = KN.util;
     const mod = MAC ? "⌘" : "Ctrl";
     /* 並びは使う順（X2）。畳まず、短く。 */
     const rows = [
-      [[`1〜${TABS.length}`], "席"], [["n"], "書く（daily）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [["Enter"], "開く"],
+      [[`1〜${TABS.length}`], "席"], [["n"], "書く（archive）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [["Enter"], "開く"],
       [["/"], "さがす"], [[mod, "K"], "さがす"], [["←", "→"], "前・次の日"], [["k", "j"], "前・次の頁"], [["Shift", "←", "→"], "前・次の週"], [["t"], "今日"],
       [["g"], "一年の一冊"],
       [[","], "設定"], [[mod, "\\"], "左の列を畳む"], [["?"], "この一覧"],
     ];
-    const body = node(html`<dl class="keys-list">${rows.map(([ks, what]) =>
-      html`<div class="keys-row"><dt>${ks.map((k) => html`<kbd>${k}</kbd>`)}</dt><dd>${what}</dd></div>`)}</dl>`);
-    KN.ui.sheet({ title: "キーボード", content: body, as: "dialog" });
+    list("キーボード", rows.map(([ks, what]) => [ks.map((k) => html`<kbd>${k}</kbd>`), what]));
     return true;
   }
+  const list = (title, rows) => KN.ui.sheet({ title, as: "dialog", content: KN.util.node(KN.util.html`<dl class="keys-list">${rows.map(([dt, dd]) =>
+    KN.util.html`<div class="keys-row"><dt>${dt}</dt><dd>${dd}</dd></div>`)}</dl>`) });
+  /** 指の動きの一覧（設定 → 表示・操作。画面に書いていない手つきの、引ける所。docs/screens-nav.md「身ぶりと紙の表」）。 */
+  const fingers = () => list("指の動き", [["＋を押したまま上へ", "書く物を選ぶ"], ["席をもう一度", "今日・いちばん上"], ["左右に払う", "前・次の日"], ["日付を押す", "暦を開く"],
+    ["行を長押し", "動かす・メニュー"], ["紙を下へ引く", "閉じる"], ["左の端から右へ", "戻る"]]);
 
   /** 打っているところ（欄・本文・選ぶ欄）。util.js の TEXT_FIELD と同じ見分け（チェック・ボタンの input は欄ではない）。 */
   const FIELD = "textarea, select, [contenteditable]:not([contenteditable='false']), input:not([type=checkbox])"
@@ -270,5 +273,5 @@
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
   }, true);
 
-  KN.keys = { TABS, on, setOn, help };
+  KN.keys = { TABS, on, setOn, help, fingers };
 })();

@@ -44,7 +44,7 @@ const GATE = ["registry", "traps", "unknown-keep", "live-slim", "todo-past", "to
   "words",                         // roadmap-unify の U10：表に無い言い方（削除・〜の編集・AIと など）が無い（画面を開かない）
   "del-rule",                      // roadmap-unify の U11：一件の記録は ⋯ から確かめずに消す（画面を開かない）
   "num-fields",                    // roadmap-unify の U9：type="number" の欄が無い（画面を開かない）
-  "row-heights",                   // roadmap-unify の U12：行の背丈は三つの札（画面を開かない）
+  "row-heights",                   // roadmap-unify の U12：行の背丈の札（画面を開かない）
   "inline-style",                  // roadmap-unify の U13：値の決まった style= が増えない・小見出しの字（画面を開かない）
   "chip-icon-size",                // roadmap-unify の U14：札の高さは二つ・絵の直書きは入れものだけ（画面を開かない）
   "smooth",                        // なめらかさ（2026年10月9日）：二度組み・毎フレームの当て・動きの最中の保存が戻らない（数で見る）
@@ -63,7 +63,7 @@ const opensPage = (name) => /\bopen\(|chromium|launch\(|newContext/.test(fs.read
 
 /* 長くかかるものから始める（並べたときに、最後に一本だけ長いのが残らないように）。
    測った秒（2026年11月7日、6本並べて。KN_TIMES で測り直す）。載っていないものは短いとみなす。 */
-const SLOW = { "scroll-anchor": 110, social: 94, "head-still": 80, legibility: 76, "update-path": 70, "desk-edges": 59, widths: 57,
+const SLOW = { "scroll-anchor": 110, social: 125, "head-still": 80, legibility: 76, "update-path": 70, "desk-edges": 59, widths: 57,
   "notes-labels": 56, sky: 56, "diary-idb": 50, "notes-format": 50, "settings-map": 49, "desk-hand": 48, desk: 44,
   "work-week-face": 43, "desk-windows": 42, arrive: 39, sideways: 39, break: 38, "diary-out": 38, "shop-add-v27": 37,
   "then-years": 37, settings: 35, "diary-chat": 35, notes: 33, "road-labels-clear": 33, asks: 33 };
@@ -110,7 +110,7 @@ function runOne(name) {
   return new Promise((done) => {
     const t0 = Date.now();
     const child = spawn(process.execPath, [path.join(DIR, `${name}.js`)],
-      { cwd: path.resolve(DIR, ".."), env: process.env });
+      { cwd: path.resolve(DIR, ".."), env: { KN_LANES: "2", ...process.env } });  // social は組を同時に回す。並べるときは2本（1本では時間切れになる）
     let out = "";
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, LIMIT_SEC * 1000);

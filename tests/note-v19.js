@@ -106,8 +106,8 @@ const { open, checker } = require("./lib");
   t.check("膨らむ動きは transform と opacity だけ", !!grownBy && grownBy.every((k) => /^(transform\+opacity|opacity\+transform|opacity|transform)$/.test(k)), JSON.stringify(grownBy));
   await page.waitForTimeout(700);
   const on = await box();
-  /* 意3（11月22日）：左右と底は端まで、上だけ空けて丸角（前は四隅の丸いカード）。 */
-  t.check("上の角が丸く、底は角なし", on.tl > 0 && on.br === 0 && on.bl === 0, JSON.stringify(on));
+  /* 左右と底は端まで、上だけ空ける。角は四つとも 0（docs/look.md。丸は済ませる丸だけ）。 */
+  t.check("左右と底は端まで・角は四つとも 0", on.left === 0 && on.right === 0 && on.bottom === 0 && on.tl === 0 && on.br === 0 && on.bl === 0, JSON.stringify(on));
   t.check("左右と底は端まで", on.left === 0 && on.right === 0 && on.bottom === 0, JSON.stringify(on));
   t.check("上だけ空く", on.top > 0, JSON.stringify(on));
 

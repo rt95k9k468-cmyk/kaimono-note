@@ -217,6 +217,9 @@ async function roundTrip(page, sel, same) {
         return e.closest("#head") ? "帯" : e.closest("#dock .add-fab") ? "＋" : e.closest("#tabbar") ? "列" : e.closest(".screen") ? "中身" : null; }));
     }
     const order = seq.filter(Boolean).filter((x, i, a) => x !== a[i - 1]).join("→");
+    const mute = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea")]
+      .filter((e) => e.getClientRects().length && e.tabIndex >= 0 && getComputedStyle(e).visibility !== "hidden" && e.closest("[aria-hidden=true]")).map((e) => e.className));
+    t.check("読み上げに出ない釦へは止まらない（aria-hidden の中に押せるものが無い）", !mute.length, mute.join(" / "));
     t.check("Tab は 帯→中身→＋→列 の順で回る", /帯→中身→＋→列→帯/.test(order) && !/中身→帯|＋→中身|列→＋/.test(order), order);
 
     await page.click(".tab-notes");
@@ -224,6 +227,24 @@ async function roundTrip(page, sel, same) {
     await page.locator("#screen-notes .note-row .js-open").first().click();
     await page.waitForSelector(".js-note-more", { timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(500);
+    /* 横に並べたノートは覆いではない：Tab は紙の外（一覧・席の列・木）へも出る。通りがかりの Tab で木の段は動かない。
+       読む姿の本文にも止まり、Enter で書ける。 */
+    const shape = () => page.evaluate(() => JSON.stringify(KN.notes.list().map((n) => [n.id, (KN.notes.tree().parentOf(n.id) || {}).id || ""]).sort()));
+    const shape0 = await shape();
+    await page.evaluate(() => document.querySelector(".sheet.is-note .js-title").focus());
+    const met = new Set();
+    for (let i = 0; i < 70; i++) {
+      await page.keyboard.press("Tab");
+      met.add(await page.evaluate(() => { const e = document.activeElement;
+        return e.matches(".js-view") ? "本文" : e.closest(".sheet.is-note") ? "紙" : e.closest(".nt-row") ? "木" : e.closest("#screen-notes") ? "一覧" : e.closest("#tabbar") ? "列" : "他"; }));
+    }
+    const beside = await page.evaluate(() => document.querySelector(".sheet.is-note").getAttribute("aria-modal"));
+    t.check("横に並べたノート：Tab は囲われず、本文・木・一覧・列を回る（木の段は動かない）",
+      ["本文", "木", "一覧", "列"].every((x) => met.has(x)) && beside === "false" && shape0 === await shape(), JSON.stringify({ met: [...met], beside }));
+    await page.evaluate(() => document.querySelector(".sheet.is-note .js-view").focus());
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    t.check("本文で Enter を押すと書ける", await page.evaluate(() => { const e = document.activeElement; return !!e.closest(".sheet.is-note") && (e.isContentEditable || e.matches(".js-text")); }));
     let popBack = null;
     if (await page.evaluate(() => { const e = document.querySelector(".js-note-more"); if (e) e.focus(); return !!e && document.activeElement === e; })) {
       await page.keyboard.press("Enter");
@@ -270,7 +291,15 @@ async function roundTrip(page, sel, same) {
       await page.waitForTimeout(700);
       loose.push(...await page.evaluate(() => [...document.querySelectorAll(`.screen[data-screen="${document.documentElement.dataset.screen}"] *`)]
         .filter((e) => e.children.length === 0 && e.getClientRects().length && /^[¥￥]?\s?\d{1,3}(,\d{3})*([.:]\d{1,2})?\s?(kg|円)?$/.test(e.textContent.trim()) && /\d.*\d/.test(e.textContent))
-        .filter((e) => !/tabular-nums/.test(getComputedStyle(e).fontVariantNumeric))
+        .filter((e) => { // 同じ書き方で 1111 と 0000 と 8888 を組み、幅がそろうか（書体が元から等幅でも、宣言で等幅でも）
+          const cs = getComputedStyle(e), box = document.createElement("span");
+          box.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+          ["fontFamily", "fontSize", "fontWeight", "fontStretch", "fontVariantNumeric", "fontFeatureSettings", "letterSpacing"].forEach((k) => { box.style[k] = cs[k]; });
+          document.body.append(box);
+          const w = ["1111", "0000", "8888"].map((x) => { box.textContent = x; return box.getBoundingClientRect().width; });
+          box.remove();
+          return Math.max(...w) - Math.min(...w) > 0.6;
+        })
         .map((e) => `${e.tagName}.${[...e.classList].join(".") || (e.parentElement && "^" + [...e.parentElement.classList].join("."))}「${e.textContent.trim()}」`)));
     }
     t.check("数字の並ぶ所は等幅の数字", !loose.length, [...new Set(loose)].join(" | "));

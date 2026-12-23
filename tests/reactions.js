@@ -80,21 +80,22 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
     });
     t.check("health の紙（is-bare）には縁を付けない", bare === "none", bare);
 
-    /* ---- 済ませた輪に、波を一つ ---- */
-    const wave = await page.evaluate(() => {
+    /* ---- 済ませた丸のまわりに、時計の目盛りが十二 ---- */
+    const tick = await page.evaluate(() => {
       const row = document.createElement("div");
       row.style.cssText = "position:fixed;left:0;top:300px;width:360px;height:56px";
+      row.innerHTML = '<span class="item-name" style="display:block;width:300px">短い題</span>';
       document.body.append(row);
       KN.ui.burst(row);
-      const b = document.querySelector(".kn-burst b");
-      const cs = b && getComputedStyle(b);
-      const out = b ? { name: cs.animationName, w: parseFloat(cs.width), dots: b.parentNode.querySelectorAll("i").length } : null;
+      const all = [...document.querySelectorAll(".kn-burst i")], cs = all[0] && getComputedStyle(all[0]);
+      const ms = KN.ui.strike(row), s = row.querySelector(".item-name > s");
+      const out = { n: all.length, name: cs && cs.animationName, long: all.filter((i) => parseFloat(getComputedStyle(i).height) > 7).length,
+        line: s && s.getBoundingClientRect().width, box: row.firstElementChild.getBoundingClientRect().width, ms, text: row.textContent };
       row.remove();
       return out;
     });
-    t.check("火花に波がある（m-success）", !!wave && wave.name === "m-success", JSON.stringify(wave));
-    t.check("行ごと渡されても、波は丸の大きさ", !!wave && wave.w <= 36, JSON.stringify(wave));
-    t.check("火花の点の輪はそのまま", !!wave && wave.dots === 12, JSON.stringify(wave));
+    t.check("済ませた丸のまわりに目盛りが十二、三時間ごとに長い", tick.n === 12 && tick.long === 4 && tick.name === "kn-spark", JSON.stringify(tick));
+    t.check("取り消し線は題の字の幅だけ（箱の幅ではない）", tick.line > 20 && tick.line < tick.box / 2 && tick.text === "短い題", JSON.stringify(tick));
 
     /* ---- スイッチ・考えている字 ---- */
     const look = await page.evaluate(() => {

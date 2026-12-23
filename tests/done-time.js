@@ -243,7 +243,7 @@ const { open, checker } = require("./lib");
   await page.click(".diet-slot-cands .chip >> text=ご飯");
   await page.waitForTimeout(100);
   const head2 = await page.evaluate(() => document.querySelector(".diet-slot-edit .diet-slot-kcal").textContent);
-  c.check("打つ・札を押すたびに見出しの kcal を当て直す", live.head === "90kcal" && head2 === "340kcal", `${live.head} → ${head2}`);
+  c.check("打つ・札を押すたびに見出しの kcal を当て直す", live.head === "90" && head2 === "340", `${live.head} → ${head2}`);
   await page.evaluate(() => document.activeElement.blur());
   await page.waitForTimeout(300);
   const pasted = await page.evaluate(() => {

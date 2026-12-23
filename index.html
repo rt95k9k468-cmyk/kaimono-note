@@ -13,13 +13,14 @@
      pinch-zoom away from people who need to enlarge the text. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>くらしノート</title>
-<meta name="description" content="daily・ノート・やること・買うもの・からだを一冊に。日記、読み返すノート、時間割のTodo、買い物リストと店ごとの値段くらべ、体重と食事の記録。">
-<meta name="theme-color" content="#f4efe5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
+<meta name="description" content="daily・ノート・やること・買うもの・social・からだを一冊に。日記、読み返すノート、時間割のTodo、買い物リストと店ごとの値段くらべ、家族と人づきあい、体重と食事の記録。">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="くらしノート">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/kn-num.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/base.css">
@@ -63,12 +64,10 @@
      base.css for why an app that asks for portrait in its manifest still
      needs this. -->
 <div class="rotate-note">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <rect x="7" y="2" width="10" height="20" rx="2.4"/>
-    <path d="M10.4 18.8h3.2"/>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M7.5 2h9v20h-9zM10.5 19.6h3"/>
   </svg>
-  <b>縦向きでお使いください</b>
+  <b>縦向きで</b>
 </div>
 
 <div id="sheet-root"></div>
@@ -106,6 +105,7 @@
 <script src="js/live-idb.js"></script>
 <script src="js/diary-idb.js"></script>
 <script src="js/todo-past.js"></script>
+<script src="js/diet-past.js"></script>
 <script src="js/note-format.js"></script>
 <script src="js/note-live.js"></script>
 <script src="js/diary-posts.js"></script>
@@ -121,6 +121,7 @@
 <script src="js/snap-parts.js"></script>
 <script src="js/backup.js"></script>
 <script src="js/dropbox.js"></script>
+<script src="js/spare.js"></script>
 <script src="js/notes-sync.js"></script>
 <script src="js/audit.js"></script>
 <script src="js/insights.js"></script>
@@ -166,6 +167,9 @@
 <script src="js/social-ai.js"></script>
 <script src="js/social-kids.js"></script>
 <script src="js/social-ties.js"></script>
+<script src="js/social-log.js"></script>
+<script src="js/social-find.js"></script>
+<script src="js/social-home.js"></script>
 <script src="js/social-ai-ui.js"></script>
 <script src="js/social-ops.js"></script>
 <script src="js/social-io.js"></script>

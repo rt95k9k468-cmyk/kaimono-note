@@ -131,13 +131,16 @@ const FORBIDDEN = [
       printed: window.__printed,
       shown: !!book && getComputedStyle(book).display !== "none",
       text: book ? book.innerText : "",
+      cover: book && [(book.querySelector(".yb-y") || { getAttribute() {} }).getAttribute("aria-label"), book.querySelectorAll(".yb-year tr").length,
+        [...book.querySelectorAll(".yb-year b")].map((b) => b.closest("tr").firstChild.textContent + "/" + b.textContent).join()].join(" "),
       hidden: others.every((c) => getComputedStyle(c).display === "none"),
       bg: getComputedStyle(document.body).backgroundColor,
     };
   });
   t.check("印刷を押すと print が呼ばれる", pr.printed === 1);
   t.check("印刷のあいだは本だけが出る", pr.shown && pr.hidden);
-  t.check("印刷の本に 2025 年の中身", pr.text.includes("くらしノート 2025年") && pr.text.includes("晴れの試験の一行"));
+  t.check("印刷の本に 2025 年の中身（表紙は年の数字と十二か月の暦。書いた日だけ太い）", pr.text.includes("くらしノート") && pr.cover === "2025年 12 1/5,7/2"
+    && pr.text.includes("晴れの試験の一行"), pr.cover);
   t.check("紙は白地", pr.bg === "rgb(255, 255, 255)", pr.bg);
   await page.emulateMedia({ media: "screen" });
   await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));

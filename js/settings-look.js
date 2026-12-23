@@ -25,6 +25,24 @@
      自動の控え・Dropbox には乗らない。**コピーする前に、一覧で中身が見える。** */
   /* 数えるのはまだコピーしていないものだけ（写したら片付いた扱い。30日で消える）。 */
   const errCount = () => (KN.errlog ? KN.errlog.unseen().length : 0);
+
+  /** 困ったとき：根っこから一押し（四段目に埋もれて見つからなかった）。
+      いちばん上に「困ったときの記録をコピー」（エラー・開いた記録・過去のやることの様子をまとめて写す。前の題は「コピー」）、
+      次に点検（前は「この端末」）とアイコンの報告、下にエラーの一覧。 */
+  function troubleRows() {
+    const s = store.get();
+    const icons = S.collectIconGaps().length + (s.iconReports || []).length;
+    const errs = KN.errlog ? errorRows() : { copy: null, list: [] };
+    return [
+      card(errs.copy),
+      card(
+        S.openAudit ? navRow({ title: "記録を点検する", act: true, onTap: S.openAudit }) : null,
+        navRow({ title: "アイコンの報告", value: icons ? `${icons}件` : "", onTap: () => S.go("icons") })
+      ),
+      ...errs.list,
+    ];
+  }
+
   function errorRows() {
     const list = KN.errlog.list();
     const fresh = KN.errlog.unseen();
@@ -45,34 +63,35 @@
         <span class="set-title">${r.msg || r.kind}<span class="set-note">${when(r.at)} · ${r.screen || "—"} · ${r.file ? `${r.file}:${r.line || "?"}` : r.kind}${r.n ? ` · ${r.n}回` : ""} · 版 ${r.ver}</span></span>
       </div>
     `);
-    return [
+    const copy = navRow({ ico: "copy", tint: TINT.data, title: "困ったときの記録をコピー", act: true,
+      onTap: () => {
+        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : "", KN.dietPast ? KN.dietPast.text() : "", KN.spare ? KN.spare.text() : ""].filter(Boolean).join("\n\n"), "困ったときの記録");
+        KN.errlog.markSeen();
+        render();
+      } });
+    return { copy, list: [
+      head("エラー"),
       fresh.length ? card(...fresh.map(rowOf)) : foot("新しいものはありません。"),
-      card(navRow({ ico: "copy", tint: TINT.data, title: "コピー", act: true,
-        onTap: () => {
-          copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : ""].filter(Boolean).join("\n\n"), "エラーの記録");
-          KN.errlog.markSeen();
-          render();
-        } })),
       done.length ? [head("コピーした"), card(...done.map(rowOf))] : null,
       list.length ? card(S.dangerRow({
-        title: "消す",
+        title: "すべて消す",
         onTap: async () => {
-          const ok = await KN.ui.confirm({ title: "エラーの記録を消しますか？", okLabel: "消す", danger: true });
+          const ok = await KN.ui.confirm({ title: "エラーを消しますか？", okLabel: "消す", danger: true });
           if (!ok) return;
           KN.errlog.clear();
           render();
         },
       })) : null,
-      foot("50件まで・30日で消えます。"),
-    ];
+      list.length ? foot("50件まで・30日で消えます。") : null,
+    ] };
   }
 
   /* ---------------- 外観（「›」の先） ---------------- */
 
-  /** 基調色の丸。押すとその場で画面ぜんぶの色が変わります——設定を出たり
+  /** 刷り色の丸。押すとその場で画面ぜんぶの色が変わります——設定を出たり
       入ったりしないと確かめられない選択は、選びようがないので。 */
   function paintAccents(host) {
-    const now = KN.app.lookOf(store.get().settings).accent;
+    const now = store.get().settings.ink || "day";
     host.innerHTML = "";
     store.ACCENTS.forEach((a) => {
       const on = a.id === now;
@@ -85,8 +104,7 @@
         </button>
       `);
       b.addEventListener("click", () => {
-        /* 前の装い（朱・臙脂・季節）は基調色へ読み替えている。色を選び直したら、装いは手帳（"now"）に据える。 */
-        store.update((s) => { s.settings.accent = a.id; if (s.settings.attire !== "modern") s.settings.attire = "now"; });
+        store.update((s) => { s.settings.ink = a.id; });
         KN.app.applyLook();
         KN.motion.fire("select", b);
         paintAccents(host);
@@ -95,24 +113,47 @@
     });
   }
 
+  /** 紙の色の丸（明るい面。base.css の「紙の色」）。刷り色と同じく、押したその場で画面ぜんぶが変わる。 */
+  function paintPapers(host) {
+    const now = store.get().settings.leaf || "white";
+    host.innerHTML = "";
+    store.PAPERS.forEach((p) => {
+      const on = p.id === now;
+      const b = node(html`
+        <button type="button" class="accent-dot ${on ? "is-on" : ""}"
+                data-paper="${p.id}" aria-pressed="${String(on)}" title="${p.label}">
+          <span class="accent-swatch" style="background:${p.swatch}"></span>
+          <span class="accent-name">${p.label}</span>
+        </button>
+      `);
+      b.addEventListener("click", () => {
+        store.update((s) => { s.settings.leaf = p.id; });
+        KN.app.applyLook();
+        KN.motion.fire("select", b);
+        paintPapers(host);
+      });
+      host.append(b);
+    });
+  }
+
   /* 明るさは、字の札ではなく**小さな画面の絵**で選ぶ（iPhone の「画面表示と明るさ」と同じ形）。
-     「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描き、
-     いまの基調色の帯を一本入れる（色を選んだ結果も、ここで一緒に見える）。下に丸い印。 */
+     「ライト」「ダーク」の字より、どう見えるかを先に見せるほうが早い。絵は CSS だけで描く頁の見本
+     （空の写真・下辺に立つ日・左の列と行・刷り色の ＋）。「自動」は二枚を半分ずつ。 */
   const THEMES = [
     { id: "auto",  label: "自動" },
     { id: "light", label: "ライト" },
     { id: "dark",  label: "ダーク" },
   ];
+  const shot = (tone) => html`<span class="theme-shot is-${tone}"><b>${new Date().getDate()}</b><i></i><i></i><i></i></span>`;
   function themeCard(theme) {
     const el = node(html`
       <div class="set-card is-pad">
         <div class="theme-picks" role="radiogroup" aria-label="明るさ">
           ${THEMES.map((t) => html`
             <button type="button" class="theme-pick" data-theme="${t.id}" role="radio"
-                    aria-checked="${String(theme === t.id)}" aria-pressed="${String(theme === t.id)}">
-              <span class="theme-shot is-${t.id}" aria-hidden="true"><i></i><i></i><i></i></span>
+                    aria-checked="${String(theme === t.id)}">
+              <span class="theme-face" aria-hidden="true">${t.id === "auto" ? html`${shot("light")}${shot("dark")}` : shot(t.id)}</span>
               <span class="theme-name">${t.label}</span>
-              <span class="theme-mark" aria-hidden="true">${icon("check")}</span>
             </button>`)}
         </div>
       </div>
@@ -180,70 +221,20 @@
 
     const accents = node(html`
       <div class="set-card is-pad">
-        <div class="accent-row is-grid js-accents" role="group" aria-label="基調色"></div>
+        <div class="accent-row is-grid js-accents" role="group" aria-label="色"></div>
       </div>
     `);
     paintAccents(accents.querySelector(".js-accents"));
+    const papers = node(html`
+      <div class="set-card is-pad">
+        <div class="accent-row is-grid js-papers" role="group" aria-label="紙の色"></div>
+      </div>
+    `);
+    paintPapers(papers.querySelector(".js-papers"));
+    /* 紙の色は明るい面だけ（夜は墨のまま）。暗い面で選んでも何も変わらないので、そのときだけ一言。 */
+    const darkFace = theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
 
     /* ホーム画面のアイコンの数は、通知の一枚（settings-todo.js の badgeRows）。 */
-
-    /* 装いは二つ：手帳とモダン（docs/redesign.md 4節）。押せば画面ぜんぶがその場で変わる。明るさと同じく小さな画面の絵で
-       選ぶ（絵は screens.css の「装いの絵」。絵の札 data-look が、その装いの色を絵の中だけに効かせる）。モダンは自分の
-       主色を持つので、そのあいだ基調色と見出しの書体は出さない。本文が明朝のときも見出しは明朝になるので、見出しの書体は出さない（W9。保存した値は消さない）。前の装いの値は lookOf が読み替える——手帳から
-       モダンへ移るとき、読み替えていた基調色を settings.accent に写して、戻ったときも同じ色にする。 */
-    const now = KN.app.lookOf(s);
-    const LOOKS = [["techo", "手帳"], ["modern", "モダン"]];
-    const swatch = (store.ACCENTS.find((a) => a.id === now.accent) || store.ACCENTS[0]).swatch;
-    const attires = node(html`
-      <div class="set-card is-pad">
-        <div class="theme-picks attire-picks" role="radiogroup" aria-label="装い">
-          ${LOOKS.map(([id, label]) => html`
-            <button type="button" class="theme-pick attire-pick" data-pick="${id}" role="radio"
-                    aria-checked="${String(now.look === id)}" aria-pressed="${String(now.look === id)}">
-              <span class="attire-shot" data-look="${id}" style="--shot-p:${swatch}" aria-hidden="true">
-                <i class="as-sky"></i><b class="as-title">今日</b>
-                <i class="as-card"><i class="as-row is-done"></i><i class="as-row"></i><i class="as-row"></i></i>
-                <i class="as-fab"></i>
-              </span>
-              <span class="theme-name">${label}</span>
-              <span class="theme-mark" aria-hidden="true">${icon("check")}</span>
-            </button>`)}
-        </div>
-      </div>
-    `);
-    attires.querySelectorAll(".attire-pick").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.pick;
-        const cur = KN.app.lookOf(store.get().settings);
-        if (v === cur.look) return;
-        store.update((x) => { x.settings.accent = cur.accent; x.settings.attire = v === "modern" ? "modern" : "now"; });
-        KN.app.applyLook();
-        haptic();
-        render();
-      });
-    });
-    const ownColor = now.look === "modern";
-
-    /* 見出しの書体（帯の日付・小見出し・紙の題）。既定は明朝、「本文と同じ」で下の書体に揃える。 */
-    const headFont = s.headFont === "same" ? "same" : "mincho";
-    const heads = node(html`
-      <div class="set-card is-pad">
-        <div class="seg">
-          <button class="seg-btn" data-head="mincho" aria-pressed="${String(headFont === "mincho")}">明朝</button>
-          <button class="seg-btn" data-head="same" aria-pressed="${String(headFont === "same")}">本文と同じ</button>
-        </div>
-      </div>
-    `);
-    heads.querySelectorAll(".seg-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const v = btn.dataset.head;
-        if (v === (store.get().settings.headFont === "same" ? "same" : "mincho")) return;
-        store.update((x) => { x.settings.headFont = v; });
-        KN.app.applyLook();
-        haptic();
-        render();
-      });
-    });
 
     /* 文字の大きさ。明るさと同じで、動かしたその場で画面ぜんぶが変わる
        ——いま読んでいるこの一枚の字で、大きさを確かめられるように。 */
@@ -276,10 +267,9 @@
        題は出るものの名前だけにする（「〜を出す」を六回くり返さない）。 */
     return [
       head("明るさ"), seg,
-      head("装い"), attires,
-      ...(ownColor ? [] : [head("基調色"), accents]),
+      head("色"), accents,
+      head("紙の色"), papers, darkFace ? foot("ライトのときの色") : null,
       head("文字の大きさ"), sizes,
-      ...(ownColor || font === "mincho" ? [] : [head("見出しの書体"), heads]),
       head("書体"), fonts,
       head("上の帯"),
       card(
@@ -303,6 +293,7 @@
       ),
       KN.sky ? S.more("空の写真の出典", "Wikimedia Commons ／ " + KN.sky.credits()
         .map((c) => `${c.name}：${c.author}「${c.title}」${c.license}（${c.url}）`).join(" ／ ")) : null,
+      ...(KN.keys && matchMedia("(any-pointer: coarse)").matches ? [head("指"), card(navRow({ title: "動きの一覧", onTap: () => KN.keys.fingers() }))] : []),
       /* 一文字の近道（js/keys.js。WCAG 2.1.4）。指だけの端末には出さない。 */
       ...(KN.keys && matchMedia("(any-pointer: fine)").matches ? [head("キーボード"), card(switchRow({
         title: "一文字の近道", on: KN.keys.on(),
@@ -421,22 +412,16 @@
     return wrap;
   }
 
-  /* 「この絵はちがう」の報告。書き込む先は買うもの・やることの絵を
-     タップして開く紙（`screen-list.js` / `screen-todo.js`）ですが、
-     ここではその置き場所を出すだけです。食事メモの絵は出さないので、この二画面ぶんです。
+  /* 「この絵はちがう」の報告（絵を選ぶ紙＝`screen-list.js` / `screen-todo.js` から）。
+     ここは置き場所を出すだけ。
 
-     **困りごとは二種類あって、見出しも二つに割ります**（`kind`）。
-     「言葉が無い」は上の「絵が見つからない言葉」と近い話に見えますが、
-     あちらは辞書に一度も当たらなかった記録を**自動で**拾ったもの、
-     こちらは**手で**「この言葉には、まだ正しい絵が無い」と残したもの
-     ——絵選び紙で「おまかせにする」を選びながら報告すると、ここに載ります。
-     「絵がちがう」は自動では拾えません（辞書は当たっているので）。
-     選び直した絵があれば、そのまま次の直しの入力として使えます。
+     **困りごとは二種類、見出しも二つ**（`kind`）。「言葉が無い」
+     は手で残したもの（辞書に当たらなかった記録を自動で拾う
+     「絵が見つからない言葉」とは別）、「絵がちがう」は自動では拾えない（辞書は当たっている）。
 
-     **送り先はありません。** このアプリが外と話す唯一の口は中継所URLで、
-     それは資格情報なので触れません（このファイルの最優先の約束事）。
-     だから報告は**この端末に溜まるだけ**——見返す、またはコピーして
-     次にお願いするときに渡す先です。 */
+     **送り先はありません。** 外と話す唯一の口は中継所URLで、資格情報なので触れない。
+     報告は**この端末に溜まるだけ**
+     ——見返すか、コピーして次に頼むときに渡す。 */
   function iconReportsGroup() {
     const screenLabel = { meal: "食事", shop: "買うもの", todo: "やること" };
     const iconLabel = (key) => key ? (KN.productIcons.LABELS[key] || key) : "（絵ナシ）";
@@ -451,7 +436,7 @@
         <div class="js-rep-body"></div>
         <h2 class="set-head is-flush">ことばを確かめる</h2>
         <div class="set-card is-pad">
-          <div style="display:flex;gap:8px">
+          <div class="rep-add">
             <input class="input js-rep-text grow" placeholder="例：一本満足バー"
                    autocomplete="off" autocapitalize="off" spellcheck="false">
             <button type="button" class="btn btn-soft js-rep-add">報告する</button>
@@ -539,5 +524,5 @@
     return wrap;
   }
 
-  Object.assign(S, { errCount, errorRows, lookRows, collectIconGaps, iconGapsGroup, iconReportsGroup });
+  Object.assign(S, { errCount, troubleRows, lookRows, collectIconGaps, iconGapsGroup, iconReportsGroup });
 })();

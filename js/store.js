@@ -42,8 +42,7 @@
   ];
 
   const OTHER_CATEGORY = "c-other";
-  /* 装い（docs/redesign.md 4節）。いま選べるのは二つ——"now"（手帳）と "modern"。前の四つの値は消さずに持ち、
-     js/app.js の lookOf が読み替える（朱・臙脂・季節は手帳の基調色へ、磨きは手帳の既定へ）。知らない値は "now" へ（reconcile）。 */
+  /* 装い（12月22日で終わり。前の見た目の値として消さずに持つ）。知らない値は "now" へ（reconcile）。 */
   const ATTIRES = ["now", "modern", "washi-shu", "washi-enji", "season", "polish"];
 
   function emptyState() {
@@ -116,10 +115,15 @@
         showInsight: false, searchBar: false, showDigest: true, digestPos: "bottom",
         /* 書体。"gothic"（端末のゴシック）・"maru"・"mincho"（docs/look.md の「書体は三つ」）。 */
         font: "gothic",
-        /* 装い。"now"（手帳）・"modern"。前の値（"washi-shu"・"washi-enji"・"season"・"polish"）は読み替える（上の ATTIRES）。 */
+        /* 装い（前の見た目の値。上の ATTIRES）。 */
         attire: "now",
-        /* 見出しの書体。"mincho"（明朝）・"same"（本文と同じ）。装い「手帳」のとき（docs/redesign.md 4節）。 */
+        /* 見出しの書体（前の見た目の値）。 */
         headFont: "mincho",
+        /* 紙の色（前の見た目の値）。 */
+        paper: "kinari",
+        /* 刷り色（ACCENTS。既定は「曜日」）と紙の色（PAPERS。既定は白）。上の accent・attire・headFont・paper は前の見た目の値で、
+           もう読まない（消さない）。 */
+        ink: "day", leaf: "white",
         /* 季節のひとこと（二十四節気・七十二候、R2）。既定は出す。設定で消せる。 */
         showSeason: true,
         /* 新しく付ける見直す日を、日数を過ぎた最初の節気の初日に揃える（roadmap-3.1 の K3）。既定は今のまま。 */
@@ -192,10 +196,11 @@
       agenda: { p: "lq", d: { text: "" } },
       info: { p: "lv", d: { kind: "other", label: "", value: "" } },
       spots: { p: "ly", d: { name: "", kind: "other", wentOn: null } },
+      lists: { p: "lr", d: { list: "", text: "", doneOn: null } },
     };
   }
   function socialSettingsBase() {
-    return { region: "九州", todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
+    return { region: null, todayLimit: 3, quietHours: null, weeklyReview: { weekday: 0, time: "20:00" },
       privacyDefault: 2, seasonalTips: true, dailyOverlay: true, swipeAct: true, weddingDate: null, annivs: [], lastReview: null, csvHeaders: null, csvCategory: "交際費", staplesOff: [] };
   }
   function emptySocial() {
@@ -267,6 +272,8 @@
      2026年11月10日に八つを同じ濃さの伝統色へ引き直し、「季節」（今日の節気の色）を足した（docs/redesign.md 4節）。
      見本の色（swatch）は明るい面の `--c-primary` と同じ数値。 */
   const ACCENTS = [
+    { id: "day",     label: "曜日",   swatch: "linear-gradient(90deg, #4b3fa8 14.3%, #ff5a1f 0 28.6%, #007f8c 0 42.9%, #1a8038 0 57.1%, #f2b600 0 71.4%, #0068b7 0 85.7%, #e60012 0)" },
+    { id: "sumi",    label: "墨",     swatch: "var(--c-text)" },
     { id: "orange",  label: "朱",     swatch: "#bf4128" },
     { id: "blue",    label: "藍",     swatch: "#2b5a8c" },
     { id: "green",   label: "松葉",   swatch: "#3f6b2f" },
@@ -275,9 +282,18 @@
     { id: "sky",     label: "浅葱",   swatch: "#1c6f80" },
     { id: "apricot", label: "柿",     swatch: "#a04d17" },
     { id: "rose",    label: "臙脂",   swatch: "#9e3443" },
-    { id: "season",  label: "季節",   swatch: "conic-gradient(#9f4f6c, #49742f, #186ea0, #935d0d, #59688b, #9f4f6c)" },
+    { id: "season",  label: "季節",   swatch: "linear-gradient(90deg, #9f4f6c 25%, #49742f 0 50%, #935d0d 0 75%, #59688b 0)" },
   ];
   const cleanAccent = (v) => (ACCENTS.some((a) => a.id === v) ? v : "orange");
+  /* 紙の色（2026年12月17日、利用者「暗いし地味」→ 見比べた四つを「どれも選べるように」）。id は data-paper の値。
+     既定の白は札を付けない。見本の色（swatch）は base.css の「紙の色」の --c-bg と同じ数値。 */
+  const PAPERS = [
+    { id: "white",  label: "白",     swatch: "#ffffff" },
+    { id: "pale",   label: "象牙",   swatch: "#fdfbf6" },
+    { id: "kinari", label: "生成り", swatch: "#faf6ec" },
+    { id: "sora",   label: "空色",   swatch: "#f3f7fb" },
+    { id: "anzu",   label: "杏色",   swatch: "#fff8f1" },
+  ];
 
   /* 五つの種類。色は「意味」ではなく「見分け」のために持たせます——月の
      一覧で目が種類ごとにまとまるだけで、良し悪しは一切言いません。
@@ -767,6 +783,8 @@
   let replacedN = 0;
   let lastTotal = null;
   let wroteLive = false;
+  /** 最後に元へ書けた時刻（打っているあいだの間隔。persist の typingWait）。load より上（TDZ）。 */
+  let lastWriteAt = 0;
   /* 守4（二つの窓）：譲ったときに呼ぶもの（app.js が「ほかの窓が書いた」と同じ読み直しを渡す）・
      最後に控えへ入れた中身（同じものを二度入れない）・読み直したあとの一言の印（窓ごと＝sessionStorage）。 */
   let clashHook = null;
@@ -906,6 +924,9 @@
     if (!["gothic", "maru", "mincho"].includes(out.settings.font)) out.settings.font = "gothic";
     if (!ATTIRES.includes(out.settings.attire)) out.settings.attire = "now";
     if (out.settings.headFont !== "same") out.settings.headFont = "mincho";
+    if (!PAPERS.some((p) => p.id === out.settings.paper)) out.settings.paper = "kinari";
+    if (!ACCENTS.some((a) => a.id === out.settings.ink)) out.settings.ink = "day";
+    if (!PAPERS.some((p) => p.id === out.settings.leaf)) out.settings.leaf = "white";
     /* 並びの中の物でない一件（null・字・数）は落とす（やることと同じ。2026年11月26日、利用者が選んだ）。前は一つでも
        混ざると下の c.order・p.prices で投げ、読めない記録として保存を止めていた。中身のある一件は動かさない。 */
     const objs = (a) => (Array.isArray(a) ? a.filter((x) => x && typeof x === "object" && !Array.isArray(x)) : []);
@@ -1070,7 +1091,7 @@
       /* 出る時刻（段7・2026年9月29日）。時刻の何分前に出るか（15・30・60）。
          持っていない古い記録は null——「前の時間なし」。移し替えは要りません。 */
       lead: cleanLead(t.lead),
-      /* 前の日から運んだ印（段3。docs/todo-timeline.md「崩れたときの置き直し」）。
+      /* 前の日から運んだ印（段3）。
          ここに無かったので、同じ日に二回目に開くと印が落ち、「前の日から運んだ
          もの」が黙って消えていました。持っていない記録には欄を足しません。 */
       ...carriedField(t.carried),
@@ -1143,6 +1164,18 @@
     }
 
     out.diet = reconcileDiet(s.diet);
+    /* 元から外したからだの過去の印（保2・js/diet-past.js）。`"meals:<id>"` の形。やることの todoOut と同じく、
+       棚から戻るまで持ち越し、いま記録にある行・知らない種類は落とす。無ければ欄ごと持たない。 */
+    {
+      const kinds = dietPastKinds();
+      const have = new Set();
+      kinds.forEach((k) => out.diet[k].forEach((r) => have.add(`${k}:${r.id}`)));
+      const marks = Array.isArray(s.dietOut)
+        ? [...new Set(s.dietOut.filter((m) => typeof m === "string" && kinds.includes(m.split(":")[0])
+          && m.length > m.indexOf(":") + 1 && !have.has(m)))] : [];
+      if (marks.length) out.dietOut = marks;
+      else delete out.dietOut;
+    }
     /* 前の名前 `living` の記録は、`social` が無いときだけ中身を写す。`living` は消さない（古い版が読んでも壊れない。
        `{ ...base, ...s }` が知らない欄として残す）。 */
     out.social = reconcileSocial((s.social && typeof s.social === "object" && !Array.isArray(s.social)) ? s.social : s.living);
@@ -1483,6 +1516,7 @@
       }
       lsSeq = seq;
       wroteLive = true;
+      lastWriteAt = Date.now();
     } finally {
       /* 日記の写しへ（js/diary-idb.js）。**元が書けなかったときも**写しには
          書きます——容量で落ちているあいだに書いた日記を、写しの側に残すため。 */
@@ -1491,6 +1525,8 @@
       if (KN.liveIdb) KN.liveIdb.afterWrite(json, seq);
       /* 過去のやることの棚へ（js/todo-past.js。R26 の段2）。同じ理由で、書けなかったときも。 */
       if (KN.todoPast) KN.todoPast.afterWrite();
+      /* からだの過去の棚へ（js/diet-past.js。保2）。同じ理由で、書けなかったときも。 */
+      if (KN.dietPast) KN.dietPast.afterWrite();
     }
   }
 
@@ -1674,6 +1710,7 @@
     if (!wrote) { bulk = true; persist(); }
     if (KN.diaryIdb) KN.diaryIdb.reloaded();
     if (KN.todoPast) KN.todoPast.reloaded();
+    if (KN.dietPast) KN.dietPast.reloaded();
     emit();
     return true;
   }
@@ -1694,6 +1731,10 @@
     }
     if (!(o && o.todosIn) && KN.todoPast && KN.todoPast.forLive) {
       try { s = KN.todoPast.forLive(s); } catch (err) { console.error("live past", err); }
+    }
+    // からだの過去（保2 の 2b。js/diet-past.js）。`o.dietIn`：抜かない形（「戻す」を出せるか量るとき）。
+    if (!(o && o.dietIn) && KN.dietPast && KN.dietPast.forLive) {
+      try { s = KN.dietPast.forLive(s); } catch (err) { console.error("live diet past", err); }
     }
     try { s = slimTodos(s); } catch (err) { console.error("live slim", err); }
     return s;
@@ -1734,7 +1775,26 @@
     clearTimeout(saveTimer);
     saveDue = 0;
     saveByHand = Date.now() - handAt < HAND_MS;
-    saveTimer = setTimeout(saveWhenStill, 120);
+    const wait = typingWait();
+    saveLong = wait > 120;
+    saveTimer = setTimeout(saveWhenStill, wait);
+  }
+
+  /* **打っているあいだは、前に書いてから TYPE_GAP に一度**（守4・docs/storage.md「書く回数」）。一回書くのは
+     記録ぜんぶ（約160万字）で、日記の欄は手が 0.5 秒止まるたびに store へ渡すので、120ms のままだと
+     打っているあいだ 0.6 秒に一回ほど書いていた。打っている＝字の欄に手があり、最後に打ってから TYPE_MS のうち。
+     押す・届いたものは 120ms のまま。隠れる・閉じる瞬間の flush・saveNow・読み直す前の書き出しは待たない。 */
+  const TYPE_GAP = 2000;
+  const TYPE_MS = 1500;
+  let typeAt = -Infinity;
+  let saveLong = false;   // いまの待ちが打っているあいだの長いほうか（欄を離れたら 120ms へ縮める）
+  const isText = (el) => !!el && (el.isContentEditable || el.tagName === "TEXTAREA"
+    || (el.tagName === "INPUT" && /^(text|search|url|email|tel|number|password|)$/.test(el.getAttribute("type") || "")));
+  function typingWait() {
+    try {
+      if (Date.now() - typeAt >= TYPE_MS || typeof document === "undefined" || !isText(document.activeElement)) return 120;
+      return Math.max(120, TYPE_GAP - (Date.now() - lastWriteAt));
+    } catch (_) { return 120; }
   }
 
   /* **書くのは、動きの外で**（docs/motion.md の「押した一拍を軽く」・2026年10月9日）。
@@ -1754,7 +1814,18 @@
   let handAt = -Infinity;
   if (typeof window !== "undefined" && window.addEventListener) {
     ["pointerdown", "keydown", "input"].forEach((t) =>
-      window.addEventListener(t, () => { handAt = Date.now(); }, { capture: true, passive: true }));
+      window.addEventListener(t, (e) => {
+        handAt = Date.now();
+        if (t !== "pointerdown" && isText(e.target)) typeAt = handAt;
+      }, { capture: true, passive: true }));
+    /* 欄を離れた（紙を閉じた・ほかを押した）ら、打っているあいだは終わり。長い待ちは 120ms へ。 */
+    window.addEventListener("focusout", (e) => {
+      if (!saveLong || !saveTimer || !isText(e.target)) return;
+      typeAt = -Infinity;
+      saveLong = false;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveWhenStill, 120);
+    }, { capture: true, passive: true });
   }
   function saveWhenStill() {
     const now = Date.now();
@@ -1888,6 +1959,7 @@
     version++;
     if (KN.diaryIdb) KN.diaryIdb.reloaded();
     if (KN.todoPast) KN.todoPast.reloaded();
+    if (KN.dietPast) KN.dietPast.reloaded();
     emit();
     sayYield();   // 先の書き出しがほかの窓に譲っていたら（守4）
   }
@@ -1922,29 +1994,32 @@
     return [...state.stores].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }
 
-  /* Keyword hints so a freshly typed item lands in a sensible category. */
-  const CATEGORY_HINTS = [
-    ["c-veg",    ["野菜", "やさい", "トマト", "きゅうり", "キュウリ", "レタス", "キャベツ", "玉ねぎ", "たまねぎ", "じゃがいも", "ジャガイモ", "にんじん", "ニンジン", "人参", "ねぎ", "ネギ", "白菜", "もやし", "きのこ", "しめじ", "りんご", "リンゴ", "バナナ", "みかん", "いちご", "ぶどう", "果物", "フルーツ", "サラダ"]],
-    ["c-meat",   ["肉", "にく", "牛", "豚", "鶏", "とり", "ひき肉", "ミンチ", "ハム", "ベーコン", "ソーセージ", "ウインナー", "魚", "さかな", "鮭", "さけ", "まぐろ", "マグロ", "刺身", "さしみ", "えび", "エビ", "いか", "イカ", "貝"]],
-    ["c-cold",   ["牛乳", "ぎゅうにゅう", "ミルク", "卵", "たまご", "タマゴ", "ヨーグルト", "チーズ", "バター", "豆腐", "とうふ", "納豆", "なっとう", "アイス", "冷凍", "れいとう", "冷蔵", "プリン", "生クリーム"]],
-    ["c-drink",  ["水", "みず", "お茶", "おちゃ", "茶", "コーヒー", "珈琲", "ジュース", "ビール", "酒", "さけ", "ワイン", "炭酸", "コーラ", "牛乳パック", "飲料", "ドリンク"]],
-    ["c-clean",  ["洗剤", "せんざい", "掃除", "そうじ", "トイレットペーパー", "ティッシュ", "ゴミ袋", "ごみ袋", "漂白", "柔軟剤", "スポンジ", "ワイパー", "クリーナー", "キッチンペーパー"]],
-    ["c-health", ["薬", "くすり", "マスク", "絆創膏", "ばんそうこう", "消毒", "サプリ", "ビタミン", "湿布", "体温計", "生理用品", "オムツ", "おむつ"]],
-    ["c-daily",  ["シャンプー", "リンス", "石鹸", "せっけん", "ボディソープ", "歯ブラシ", "歯磨き", "はみがき", "タオル", "電池", "ラップ", "アルミホイル", "洗顔", "化粧", "髭剃り", "ひげそり", "カミソリ"]],
-    ["c-food",   ["米", "こめ", "パン", "麺", "めん", "パスタ", "うどん", "そば", "ラーメン", "醤油", "しょうゆ", "味噌", "みそ", "砂糖", "塩", "しお", "油", "あぶら", "小麦粉", "サラダ油", "缶詰", "レトルト", "カレー", "お菓子", "おかし", "スナック", "調味料", "だし", "ソース", "マヨネーズ", "ケチャップ", "シリアル"]],
-    /* 家具・文房具・台所道具・家電。買うものは食品と消耗品だけではないので、
-       このあたりが揃って「その他」に落ちないように。いつもどおり、自分で
-       選び直せばその振り分けを覚える。 */
-    ["c-daily",  ["家具", "椅子", "いす", "机", "つくえ", "テーブル", "ソファ", "ベッド", "布団", "ふとん", "枕", "まくら",
-                  "毛布", "シーツ", "マットレス", "カーテン", "カーペット", "ラグ", "収納", "本棚", "たんす",
-                  "クッション", "座布団", "時計", "照明", "電球", "鏡", "花瓶",
-                  "文房具", "ノート", "鉛筆", "えんぴつ", "ペン", "消しゴム", "ファイル", "封筒", "付箋", "ふせん",
-                  "ホチキス", "テープ", "クリップ", "カレンダー", "手帳", "印鑑", "はんこ", "画用紙", "コピー用紙",
-                  "フライパン", "包丁", "まな板", "弁当箱", "水筒", "タッパー", "保存容器", "やかん", "ざる",
-                  "マグカップ", "コップ", "急須", "しゃもじ", "菜箸", "お玉",
-                  "家電", "レンジ", "冷蔵庫", "洗濯機", "掃除機", "ドライヤー", "アイロン", "扇風機", "エアコン",
-                  "加湿器", "テレビ", "パソコン", "スマホ", "充電", "ケーブル", "リモコン", "炊飯器", "トースター"]],
-  ];
+  /* 名前 → 棚。**絵の引き当てが先**：product-icons.js の見出し（野菜・菓子…）を棚に読み替える（言葉の表を二つ持たない）。
+     見出しと棚がずれる鍵は KEY_SHELF、絵が黙る言葉と銘柄だけ CATEGORY_HINTS。当たりは tests/shop-sheet-v2.js が数える。 */
+  const SECTION_SHELF = { "野菜": "c-veg", "果物": "c-veg", "肉・魚": "c-meat", "パン・主食": "c-food", "調味料・粉": "c-food", "菓子": "c-food",
+    "乳製品・卵": "c-cold", "大豆製品・和のもの": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
+    "衛生・美容": "c-daily", "キッチン道具": "c-daily", "文具・書類": "c-daily", "衣類": "c-daily", "家具・寝具": "c-daily", "家電・機器": "c-daily",
+    "工具・DIY": "c-daily", "ベビー・こども": "c-daily" };
+  const keysOf = (o) => Object.entries(o).flatMap(([to, ks]) => ks.split(" ").map((k) => [k, to]));
+  const KEY_SHELF = Object.fromEntries(keysOf({
+    "c-food": "nori furikake dashiPack mochi tuna katsuobushi driedShiitake koyaTofu fu cannedFruit cannedCorn cannedFish driedSeaweedSoup instantSoup condensedMilk driedFruit formula babyFood groceries beans",
+    "c-cold": "frozen dumpling kamaboko chikuwa", "c-veg": "saladPack", "c-health": "mask diaper babyWipes",
+    "c-daily": "shampoo rinse bodySoap handSoap soapBar toothpaste toothbrush faceWash sunscreen wrap foil razor cottonSwab battery bulb socks petFood zipBag stationery household toner milkyLotion baby insect catLitter petSheet paperPlate paperCup chopsticks straw toothpick container icePack ecoBag coolerBag hanger clothespin laundryNet",
+  }));
+  /* 自分で作った棚の名前に、見出しの言葉か下の言葉が入っていれば、そちらが先（お菓子・お酒・ペット用品）。 */
+  const OWN_SHELF = keysOf({ "酒": "beer sake wine whisky plum cocktail", "魚": "fish sushi shrimp squid octopus shellfish roe eel crab shirasu scallop grilledFish",
+    "パン": "bread croissant baguette sandwich toast bagel sweetBun melonBun", "麺": "noodles pasta soba udon somen yakisoba driedNoodle cupNoodle",
+    "ペット": "petFood catLitter petSheet", "アイス": "iceCream icePop shavedIce" });
+  const CATEGORY_HINTS = keysOf({
+    "c-veg": "やさい 果物 フルーツ 山菜 ビーツ ふきのとう トマト りんご バナナ",
+    "c-meat": "とり さけ シーフード チャーシュー",
+    "c-cold": "絹ごし 木綿 ミルク チーズ",
+    "c-drink": "コーヒー ドリンク ティー ポカリ ノンアル ネスカフェ いろはす ウィルキンソン",
+    "c-food": "めん 麦 醤 ソルト シナモン エッセンス コーンスターチ いりこ サッポロ一番 アンチョビ オリーブ ピクルス ヌテラ ハッピーターン えびせん ピューレ ソース カレー パン",
+    "c-clean": "せんざい 漂白 アリエール ナノックス ボールド ファーファ チャーミー オキシ スクラビング リセッシュ 消臭 スコッティ エリエール ネピア クリネックス 激落ち ユニッシュ セスキ クリーナー ワイパー",
+    "c-health": "ムーニー メリーズ パンパース グーン マミーポコ ソフィ ロリエ おりもの バファリン ロキソニン パブロン 正露丸 ムヒ オロナイン サロンパス アンメルツ ビオフェルミン 虫刺され テーピング のどスプレー コンドーム マスク",
+    "c-daily": "家具 家電 充電 カップ ボウル マット ホッチキス 芯 ペンシル じょうろ リボン 包装 ろうそく 線香 ライター マッチ チャッカマン 花 プランター つっぱり 結束 制汗 メリット いち髪 ビオレ ニベア パンテーン ペット シャンプー タオル ケース",
+  });
 
   /** Best-guess category id for a product name; falls back to その他.
    *  The longest matching keyword wins rather than the first category listed,
@@ -1992,7 +2067,7 @@
   /**
    * Best-guess category id for a product name; falls back to その他.
    *
-   * Three sources, in order of how much they know:
+   * Four sources, in order of how much they know:
    *
    *  1. What the user corrected by hand. If they once moved 「コンソメ」 into
    *     調味料, that is not a guess any more, and nothing below may overrule it.
@@ -2000,7 +2075,7 @@
    *     this is what makes renaming work for someone who threw the built-in
    *     categories away and wrote their own — the keyword table below is keyed
    *     to the default ids and knows nothing about a category called 調味料.
-   *  3. The built-in keyword table.
+   *  3. 品物の絵（product-icons.js の見出し）。4. 絵が黙る言葉だけの表。
    *
    * Within each source the longest match wins rather than the first listed, so
    * 「牛乳」 beats 「牛」 and 「化粧水」 beats 「水」.
@@ -2019,30 +2094,51 @@
       const key = KN.util.foldKana(c.name);
       // One character is too little to go on — a category called 「肉」 would
       // claim 「肉まん」 and everything else that happens to contain it.
-      if (key.length >= 2 && key.length > namedLen && folded.includes(key)) {
+      // はじめからある名前（食品）は手がかりにしない——「食品ラップ」「冷凍食品」を食品に取るので。
+      if (key.length >= 2 && key.length > namedLen && folded.includes(key) && !DEFAULT_CATEGORIES.some((d) => d.id === c.id && d.name === c.name)) {
         namedId = c.id;
         namedLen = key.length;
       }
     });
     if (namedId) return namedId;
 
-    let bestId = OTHER_CATEGORY;
-    let bestLen = 0;
-    /* カタカナだけの手がかり（バナナ）は、ひらがなで打った品（ばなな）にも当てる。絵はバナナなのにカテゴリが
-       その他だった（2026年11月25日の点検5）。逆（ひらがなの「とり」をトリートメントに当てる）はしない。 */
     const text = raw.normalize("NFKC");
+    const has = (id) => state.categories.some((c) => c.id === id);
+    const key = KN.productIcons.findKey(raw), sec = KN.productIcons.sectionOf(key);
+    if (key) {
+      const said = [...OWN_SHELF.filter(([k]) => k === key).map(([, w]) => w), ...sec.split("・").filter((w) => w !== "パン")];
+      const own = state.categories.find((c) => !DEFAULT_CATEGORIES.some((d) => d.id === c.id) && said.some((w) => c.name.includes(w)));
+      if (own) return own.id;
+    }
+    /* 冷凍うどんは冷凍の棚、桃缶・天ぷら粉・りんご酢は食品、食洗機用洗剤は洗剤。 */
+    const by = KEY_SHELF[key] || SECTION_SHELF[sec] || "";
+    const food = !by || FOOD_CATS.has(by);
+    const shelf = food && /冷凍|れいとう/.test(text) ? "c-cold"
+      : food && by !== "c-drink" && /(の素|缶|粉|酢|たれ)(?=$|[\s\d])/.test(text) ? "c-food"
+      : /洗剤/.test(text) ? "c-clean" : by;
+    if (has(shelf)) return shelf;
+
+    let bestId = OTHER_CATEGORY, bestLen = 0;
+    /* カタカナだけの手がかり（バナナ）は、ひらがなで打った品（ばなな）にも当てる。
+       逆（ひらがなの「とり」をトリートメントに当てる）はしない。 */
     const hira = (w) => (/^[ァ-ヶー]+$/.test(w) ? w.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)) : null);
-    for (const [catId, words] of CATEGORY_HINTS) {
+    for (const [w, id] of CATEGORY_HINTS) {
       // A category the user deleted must not shadow a still-valid match.
-      if (!state.categories.some((c) => c.id === catId)) continue;
-      for (const w of words) {
-        if (w.length > bestLen && (text.includes(w) || (hira(w) && text.includes(hira(w))))) {
-          bestId = catId;
-          bestLen = w.length;
-        }
-      }
+      if (w.length > bestLen && has(id) && (text.includes(w) || (hira(w) && text.includes(hira(w))))) { bestId = id; bestLen = w.length; }
     }
     return bestId;
+  }
+
+  /** 表の言葉そのもの（銘柄「アリエール」・「花」）か。一言の行き先（capture.js）が使う。 */
+  const knownWord = (name) => { const k = KN.util.foldKana(String(name || "")); return CATEGORY_HINTS.some(([w]) => KN.util.foldKana(w) === k); };
+
+  /** 「その他」に居て、名前から棚が分かる品（手で「その他」を選んだ品は除く）。押されたときだけ移し、元に戻す口を返す。 */
+  const isStray = (p) => p.categoryId === OTHER_CATEGORY && !p.catManual && guessCategory(p.name) !== OTHER_CATEGORY;
+  function sortStrays() {
+    const ids = new Set(state.products.filter(isStray).map((p) => p.id));
+    const put = (to) => update((s) => s.products.forEach((p) => { if (ids.has(p.id)) p.categoryId = to(p); }));
+    put((p) => guessCategory(p.name));
+    return { n: ids.size, undo: () => put(() => OTHER_CATEGORY) };
   }
 
   /** The colour a product's rows are tinted with — its category's. */
@@ -2050,8 +2146,8 @@
     if (!product) return "";
     return getCategory(product.categoryId).color || "";
   }
-  /* カテゴリの色を描くときだけ手帳の札へ読み替える（docs/redesign.md R5。記録の色は変えない・知らない色はそのまま）。
-     札なので明暗とモダンにも従う。絵の塗り（SVG の fill）は var() を読めないので productColor のまま。 */
+  /* カテゴリの色を描くときだけ札（var()）へ読み替える（記録の色は変えない・知らない色はそのまま）。
+     札なので明暗に従う。絵の塗り（SVG の fill）は var() を読めないので productColor のまま。 */
   const CAT_INK = {
     "#5ea55a": "var(--c-take)", "#d4695f": "var(--c-kaki)", "#d79a4a": "var(--c-yamabuki)", "#5b9bd5": "var(--c-ai)",
     "#4fb3c4": "color-mix(in srgb, var(--c-ai) 55%, var(--c-take))", "#9b7ede": "var(--c-fuji)",
@@ -2103,7 +2199,7 @@
     const key = KN.productIcons.findKey(product.name)
       || (cat && KN.productIcons.findKey(cat.name));
     return KN.util.raw(
-      markOf(key) || KN.productIcons.fallback(productColor(product))
+      markOf(key) || KN.productIcons.fallback()
     );
   }
 
@@ -2342,6 +2438,62 @@
     });
     if (left.length) next.todoOut = left;
     else delete next.todoOut;
+  }
+
+  /* ---- からだの過去（保2。js/diet-past.js・shots/ho2-plan-2026-12-17.md） ----
+     その日（`day`。ローカルの日）が30日より前の食事（AI の原文ごと）・お酒・飲みたい。体重・中継所から届く
+     health・自分の食品は入らない。印 dietOut は `"種類:id"`。表は関数の中に（TDZ。reconcile が load の途中で呼ぶ）。 */
+  function dietPastKinds() {
+    return ["meals", "drinks", "urges"];
+  }
+  function isPastDiet(r, cut) {
+    return !!(r && r.id && typeof r.day === "string" && r.day && r.day < (cut || pastCutoff()));
+  }
+  /** 元から外したからだの過去の印（`"meals:<id>"`）。 */
+  function dietOut(s) {
+    const st = s || state;
+    return Array.isArray(st && st.dietOut) ? st.dietOut.slice() : [];
+  }
+  /** 棚から読んだ行（`{ kind, rec }`）を記録へ戻して、印を外します。戻した件数。 */
+  function bringDiet(rows) {
+    const kinds = dietPastKinds();
+    const by = {};
+    kinds.forEach((k) => { by[k] = []; });
+    (Array.isArray(rows) ? rows : []).forEach((x) => { if (x && by[x.kind] && x.rec) by[x.kind].push(x.rec); });
+    const clean = reconcileDiet(by);
+    const marks = new Set();
+    const fresh = [];
+    kinds.forEach((k) => clean[k].forEach((r) => {
+      const m = `${k}:${r.id}`;
+      if (!marks.has(m)) { marks.add(m); fresh.push([k, r]); }
+    }));
+    if (!fresh.length) return 0;
+    let n = 0;
+    update((s) => {
+      const have = new Set();
+      kinds.forEach((k) => s.diet[k].forEach((r) => have.add(`${k}:${r.id}`)));
+      fresh.forEach(([k, r]) => { if (!have.has(`${k}:${r.id}`)) { s.diet[k].push(r); n++; } });
+      const left = dietOut(s).filter((m) => !marks.has(m));
+      if (left.length) s.dietOut = left;
+      else delete s.dietOut;
+    });
+    return n;
+  }
+  /* 戻すファイルの印へ、いま記録にある行を当てます（fillTodoOut と同じ。無ければ印のまま）。 */
+  function fillDietOut(next, s) {
+    const marks = dietOut(next);
+    if (!marks.length) return;
+    const left = [];
+    marks.forEach((m) => {
+      const at = m.indexOf(":");
+      const k = m.slice(0, at);
+      const id = m.slice(at + 1);
+      const mine = ((s.diet && s.diet[k]) || []).find((r) => r && r.id === id);
+      if (mine && next.diet && Array.isArray(next.diet[k])) next.diet[k].push(JSON.parse(JSON.stringify(mine)));
+      else left.push(m);
+    });
+    if (left.length) next.dietOut = left;
+    else delete next.dietOut;
   }
 
   /* ---- Google からの取り込み（js/google-import.js。docs/todo-items.md「Google 取り込み」） ----
@@ -2813,6 +2965,8 @@
          （終わりの日が due より前・毎週でない◯週ごと）も一緒に落とす。 */
       const PLAN = ["kind", "side", "endDay", "repeatWeeks", "weekMark"];
       const merged = { ...t };
+      /* 日だけを動かしたら、何日にもまたがる予定は長さのまま動く（終わりの日を置いていくと、越えた途端に一日の予定になる）。 */
+      if (t.endDay && t.due && dueWas) merged.endDay = KN.util.shiftDay(t.endDay, KN.util.daysUntil(t.due) - KN.util.daysUntil(dueWas));
       PLAN.forEach((k) => { if (k in patch) merged[k] = patch[k]; });
       const plan = planField(merged);
       PLAN.forEach((k) => { if (k in plan) t[k] = plan[k]; else delete t[k]; });
@@ -3211,7 +3365,7 @@
     return () => put(prev);
   }
 
-  /* 自分の速さ（段4。docs/todo-timeline.md の「自分の速さ」）。
+  /* 自分の速さ（段4）。
 
      くり返しの用事の「いつもは25分くらい」を、済ませた記録（写し）から
      そのつど引きます。**記録は増やしません**——始めた時刻は持っていないので、
@@ -3397,9 +3551,13 @@
        is what writing a time down was for. The ones with no time keep their
        hand-order and follow, since 「いつでも」 cannot be early. */
     const at = (t) => (t.time ? 0 : 1);
-    return get().todos.slice().sort((a, b) =>
-      rank(a) - rank(b)
-      || part(a) - part(b)
+    /* 日の遠さと部は並べる前に一度だけ読む。比べるたびに読むと、千件で日付の読みが約3万回になり、
+       起動の並べ替えだけで CPU 4倍の見立てで約80ms かかっていた。値は同じなので並びも同じ。 */
+    const list = get().todos;
+    const R = new Map(list.map((t) => [t, rank(t)])), P = new Map(list.map((t) => [t, part(t)]));
+    return list.slice().sort((a, b) =>
+      R.get(a) - R.get(b)
+      || P.get(a) - P.get(b)
       || at(a) - at(b)
       || String(a.time || "").localeCompare(String(b.time || ""))
       || (b.flagged === true) - (a.flagged === true)
@@ -3762,7 +3920,7 @@
     });
   }
 
-  /* ---- 段3：運んだものの置き直し（docs/todo-timeline.md「崩れたときの置き直し」） ----
+  /* ---- 段3：運んだものの置き直し ----
 
      運ぶのは上の rescheduleOverdue が黙ってやります（9月27日の決めごとのまま）。
      ここは、運んできたものを朝に一度「今日のどこか・明日・今週・長期タスクへ・
@@ -3819,7 +3977,7 @@
     });
   }
 
-  /* ---- 段5：その日のうちの置き直し（docs/todo-timeline.md「その日のうちの置き直し」） ----
+  /* ---- 段5：その日のうちの置き直し ----
 
      段3は日をまたいだ崩れを拾います。ここは**その日のうちに**崩れたもの——10:00 に
      やるつもりの用事が、11時を過ぎてもまだ、という場面。道では時計が通った停留所は
@@ -5342,10 +5500,11 @@
       ときに、同じ時刻を「前回の書き出し」として記録するため）。 */
   /** `extra` は記録の外のもの（ノートの `noteBook`。docs/notes.md）を、呼ぶ側から
       一番上の鍵として足すための口。記録の鍵とぶつかったら記録が勝ちます。 */
-  function exportJSON(at, extra) {
+  /* compact：字下げを外す（Dropbox へ送る中身。約−25%。JSON のままで戻し道は同じ）。手の書き出しは人が読む形のまま。 */
+  function exportJSON(at, extra, compact) {
     const settings = { ...(state.settings || {}) };
     keyUrls().forEach((k) => delete settings[k]);
-    return JSON.stringify({ ...(extra || {}), ...state, settings, exportedAt: at || today(), app: "kaimono-note" }, null, 2);
+    return JSON.stringify({ ...(extra || {}), ...state, settings, exportedAt: at || today(), app: "kaimono-note" }, null, compact ? undefined : 2);
   }
 
   /* 中継所・AI の窓口（外したが、前の版で入れた値が残る）の URL は資格情報。端末の外へ出る控え（書き出し・Dropbox）には
@@ -5369,7 +5528,7 @@
       days,
       entries: len(arc.entries),
       diet: len(d.weights) + len(d.meals) + len(d.health) + len(d.drinks)
-        + len(d.foods) + len(d.urges),
+        + len(d.foods) + len(d.urges) + len(st && st.dietOut),   // 外したからだの過去（印）も
       /* social の棚ぜんぶ（消した印の一件も）。これだけ書いている人の記録も「空」としないため。 */
       social: Object.keys(socialShelves()).reduce((n, k) => n + len(((st && (st.social || st.living)) || {})[k]), 0),
     };
@@ -5439,7 +5598,7 @@
      買うものしか拾わない migrateV1 が**空の state** を返して、全部を
      置き換えていました（しかも「復元しました」と出ました）。 */
   const NOT_BACKUP = {
-    "daily-month": "daily の月の書き出しです",
+    "daily-month": "日記の月の書き出しです",
     "diary-sealed": "日記の取り込み道具で作ったファイルです",
   };
 
@@ -5482,7 +5641,7 @@
       Object.keys(next).forEach((k) => { if (!addonKey(k)) kept[k] = next[k]; });
       return {
         ok: true, exportedAt: parsed.exportedAt || null, counts: countsOf(next), bare,
-        pastBare: todoOut(next).length > 0, past, size: JSON.stringify(kept).length,
+        pastBare: todoOut(next).length > 0 || dietOut(next).length > 0, past, size: JSON.stringify(kept).length,
       };
     } catch (err) {
       return { ok: false, reason: String((err && err.message) || err) };
@@ -5543,6 +5702,12 @@
       fillTodoOut(next, state);
       await P.deliver(next.todos);
     }
+    // 過去のからだの記録を外してあれば、同じく棚へ先に（保2 の 2b）。
+    const Q = KN.dietPast;
+    if (Q && Q.isOut && Q.isOut() && Q.status().phase === "on") {
+      fillDietOut(next, state);
+      await Q.deliver(next.diet);
+    }
     applyBackup(next);
   }
 
@@ -5552,6 +5717,7 @@
     update((s) => {
       fillMemoOut(next, s);
       fillTodoOut(next, s);
+      fillDietOut(next, s);
       keyUrls().forEach((k) => {
         if (next.settings && !(k in next.settings) && s.settings && s.settings[k]) next.settings[k] = s.settings[k];
       });
@@ -5565,11 +5731,13 @@
       // 外した過去のやることの印（R26 の段2）は emptyState() に無い欄なので、ここで。
       if (next.todoOut) s.todoOut = next.todoOut;
       else delete s.todoOut;
+      if (next.dietOut) s.dietOut = next.dietOut;   // からだの過去の印（保2）も同じ
+      else delete s.dietOut;
       /* emptyState() に無い一番上の鍵（新しい版の棚）も戻す（docs/storage.md「知らない欄」）。
          書き出しの付けたし（addonKey）は戻さない。 */
       const known = emptyState();
       Object.keys(next).forEach((k) => {
-        if (k in known || k === "todoOut" || addonKey(k)) return;
+        if (k in known || k === "todoOut" || k === "dietOut" || addonKey(k)) return;
         s[k] = next[k];
       });
       s.schema = SCHEMA;
@@ -5650,6 +5818,8 @@
        言えます（黙って動かないのが、いちばん困るので）。 */
     loadError: () => loadError,
     replaced: () => replacedN,
+    /* 記録が動くたびに増える数（読むだけ）。同じなら記録も同じ——外の計算の覚え（js/social-daily.js の今日の札）の鍵に。 */
+    version: () => version,
     // 写しの端末か（docs/desk.md「段15」。js/replica.js）。
     replica: () => !!replica, showReplica, REPLICA_KEY,
     // 書いた回数と、読んだときの様子。日記の写し（js/diary-idb.js）が使います。
@@ -5670,13 +5840,13 @@
     saveError: () => saveError,
     getProduct, getStore, getCategory,
     sortedCategories, sortedStores,
-    findProductByName, findStoreByName, guessCategory,
+    findProductByName, findStoreByName, guessCategory, knownWord, isStray, sortStrays,
     learnCategory, forgetCategory, forgetAllCategories, learnedList,
     productMark, autoMark, productColor, catInk, productInk: (p) => catInk(productColor(p)),
     currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,
     addStore, addProduct, addItem, addPrice, setArchived,
     reorderProducts, sortProductsInCategory,
-    addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
+    addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,
@@ -5694,7 +5864,7 @@
     addUserFood, findFood,
     putHealth, setHealth, clearHealth, removeHealth, healthOfDay, healthValue, healthSeenAt,
     setGoal, markSynced, markSyncLocked,
-    archiveType, ACCENTS,
+    archiveType, ACCENTS, PAPERS,
     addEntry, removeEntry,
     keepGone, goneList, putBackGone, markGone, takeGoneUp, unrecord, keepRecord, setRecordTime,
     actTitle, actName, actEntry, entryTodo,

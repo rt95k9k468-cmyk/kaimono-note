@@ -2,123 +2,104 @@
    くらしノート — design tokens, reset, base layout
    ========================================================= */
 
-/* ---------------- 書体 ----------------
-
-   ここには BIZ UDPゴシックを自前で持っていました（fonts/ に woff2 を二本）。
-   UD書体は判読性のために作られていて、長く画面を見る記録アプリに合う。
-   考え方は正しかったのですが、**持ち方が間違っていました。**
-
-   フルセットは一本 4.4MB あるので、アプリのソースに実際に出てくる文字
-   ＋かな・半角英数だけに削って 1611字・229KB にしてありました。ソースに
-   出てくる字は、それで足ります。**足りないのは、人が打つ字のほうです。**
-
-   人の名前には、ソースに出てこない漢字がふつうに使われます。地名も、
-   店の名前も、書き留めたい一言も。そういう字は書体が持っていないので、
-   端末の日本語ゴシックが一字だけ引き受けます——これは web フォントの
-   正しい振る舞いですが、**画面には「その字だけ太さと形が違う」として
-   出ます。** 一つの文の中で書体が入れ替わる。持ち主の子の名前だけが
-   違う顔で出る、というのがいちばん起きてほしくない形でした。
-
-   だから、**全部の字を持っているほうに揃えます。** 端末の書体です。
-   iPhone なら -apple-system が欧文に SF Pro、和文に ヒラギノ角ゴシックを
-   自動で組み合わせます。どちらも Apple が自分の UI に使っている面で、
-   足りない字がありません。「揃っていること」は、書体の質より先に来ます。
-
-   ついでに 458KB（配布物では base64 で 611KB）が要らなくなりました。
-
-   同じ約束のまま、ヒラギノの丸ゴ・明朝にも切り替えられます（設定 → 外観
-   → 書体。:root を閉じたすぐ下の規則・docs/look.md の「書体は三つ」）。 */
+/* ---- 数字の書体（合成フォント。docs/look.md の「数字の顔」）----
+   暮らしの数字（日めくり・時刻表・値札）と同じ、幅の狭い太いゴシック。数字と欧字だけを持つので（Archivo・OFL、
+   fonts/OFL.txt）、名前や地名の漢字は端末の書体のまま——一字だけ別の顔にならない。KN Digit は本文の中の数字だけに当たる。 */
+@font-face { font-family: "KN Num"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 74%; font-display: block; }
+@font-face { font-family: "KN Num XL"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 67%; font-display: block; }
+@font-face { font-family: "KN Digit"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 100%; font-display: block; size-adjust: 103%; unicode-range: U+30-39; }
 
 :root {
   color-scheme: light;
 
-  /* --- 札は「一冊の手帳」（docs/redesign.md 4節。ここが正）---
-     生成りの紙・墨の字・朱の一色。面は塗る（ぼかさない）。装い「モダン」は下で同じ名前を差し替えるだけ。 */
-  --c-bg:          #f4efe5;   /* 地：生成り */
-  --c-rail:        #eee7d9;   /* 左の列（広い画面） */
-  --c-bg-elev:     #fffdf8;
-  --c-surface:     #fffdf8;   /* 札・カード：温かい白（地との比 1.13） */
-  --c-surface-2:   #ebe4d6;   /* 沈んだ面（選ぶ帯の地・絵の台） */
-  --c-seg-knob:    var(--c-surface);   /* 選ぶ帯のつまみ。暗い面は線の色（帯より明るく） */
-  --c-surface-3:   #ded5c3;
-  --c-sheet:       #f4efe5;   /* 紙の地は地と同じ */
-  --c-sheet-edge:  #fffdf8;
+  /* --- 札は「七曜」（docs/redesign.md。ここが正）---
+     白い紙に、その日の一色だけで刷る。主色は js が data-accent に付ける曜日の色（下の「刷り色」）。札なしは墨。
+     役目の色（予定・済・からだ・食事）は別の色を持たず、一色の濃さ（網点。--c-ink-2〜4）で言い分ける。 */
+  --c-bg:          #ffffff;
+  --c-rail:        #f4f5f7;   /* 左の列（広い画面） */
+  --c-bg-elev:     #ffffff;
+  --c-surface:     var(--c-bg);   /* カードは面を持たない（紙に直に刷る） */
+  --c-surface-2:   #f1f2f4;   /* 沈んだ面（欄・選ぶ帯） */
+  --c-seg-knob:    #ffffff;
+  --c-surface-3:   #dfe2e6;
+  --c-sheet:       var(--c-bg);
 
   /* --- 墨 --- */
-  --c-text:        #25201a;
-  --c-text-2:      #5a5146;
-  --c-text-3:      #6f6558;
-  --c-text-on:     #ffffff;   /* 塗った札の上の字。暗い面は地の黒 */
+  --c-text:        #15171a;
+  --c-text-2:      #4c5056;
+  --c-text-3:      #666a71;
+  --c-text-on:     #ffffff;   /* 塗りの上の字。明るい色（火・金）は墨、暗い面は地の黒 */
 
-  --c-border:      #e5ddce;
-  --c-border-2:    #cfc5b2;
+  --c-border:      #e4e6ea;
+  --c-border-2:    #b7bcc4;
 
-  /* --- 朱。**字にも塗りにも同じ一色**（地の上 4.6・白字 5.3）。-fill は名前だけ残して同じ値。
-     薄い朱（-soft）・沈んだ面の上の朱い字は -ink（朱のままだと 4.2）。基調色は下の「基調色」で差し替える。 */
-  --c-primary:     #bf4128;
+  /* --- 選んでいるものは墨（刷り色は時間と「刷る」＋・保存だけ） --- */
+  --c-sel: var(--c-text); --c-sel-on: var(--c-bg);
+
+  /* --- その日の一色。primary＝字、-ink＝薄い地の上の字、-fill＝塗り、--c-ink＝線と図 --- */
+  --c-primary:     #15171a;
   --c-primary-2:   color-mix(in srgb, var(--c-primary) 88%, #000);
-  --c-primary-soft:#f7e3da;
-  --c-primary-ink: #8e2e1b;
-  --c-primary-fill:var(--c-primary);
-  --c-now:         var(--c-primary);   /* いまの線。モダンは赤 */
-  --c-sun:         var(--c-primary);   /* 日曜・祝日。モダンは赤 */
+  --c-primary-soft:#eceef0;
+  --c-primary-ink: #15171a;
+  --c-primary-fill:#15171a;
+  --c-ink:         #15171a;   /* 字（4.5） */
+  --c-fig:         #15171a;   /* 図・絵・いまの線・大きな数（3） */
+  --c-ink-2:       color-mix(in srgb, var(--c-fig) 58%, var(--c-bg));
+  --c-ink-3:       color-mix(in srgb, var(--c-fig) 30%, var(--c-bg));
+  --c-ink-4:       color-mix(in srgb, var(--c-fig) 13%, var(--c-bg));
+  --c-now:         var(--c-fig);   /* いまの線 */
+  --c-sun:         #d8000f;   /* 日曜・祝日 */
+  --c-sat:         #0062ad;
 
-  /* --- 役目の色（字／-fill は塗り／-soft は薄い地）。藍＝予定・値段、若竹＝やること・済、山吹＝お酒・最安、藤＝睡眠、柿＝消費 --- */
-  --c-ai:          #2b5a8c;
-  --c-ai-soft:     #dfe8f2;
-  --c-take:        #2a7354;
-  --c-take-soft:   #dcebe2;
-  --c-yamabuki:    #8a6410;
-  --c-yamabuki-fill:#dfa32b;
-  --c-yamabuki-soft:#f6ead0;
-  --c-fuji:        #5d4c98;
-  --c-fuji-soft:   #e7e2f2;
-  --c-kaki:        #a04d17;
-  --c-kaki-fill:   #d9732e;
-  --c-kaki-soft:   #f8e4d3;
+  /* --- 役目の名前は残し、値は一色から引く --- */
+  --c-ai:          var(--c-primary);
+  --c-ai-soft:     var(--c-primary-soft);
+  --c-take:        var(--c-primary);
+  --c-take-soft:   var(--c-primary-soft);
+  --c-yamabuki:    var(--c-primary);
+  --c-yamabuki-fill:var(--c-fig);
+  --c-yamabuki-soft:var(--c-primary-soft);
+  --c-fuji:        var(--c-primary);
+  --c-fuji-soft:   var(--c-primary-soft);
+  --c-kaki:        var(--c-primary);
+  --c-kaki-fill:   var(--c-fig);
+  --c-kaki-soft:   var(--c-primary-soft);
+  --c-accent:      var(--c-primary);
+  --c-accent-soft: var(--c-primary-soft);
+  --c-accent-ink:  var(--c-primary);
+  --c-cool-soft:   var(--c-surface-2);
+  --c-cool-ink:    var(--c-text);
 
-  /* 値札（いちばん安い）と割引は藍から引く。基調色が藍のときは藍と朱が入れ替わる（下）。 */
-  --c-accent:      var(--c-ai);
-  --c-accent-soft: var(--c-ai-soft);
-  --c-accent-ink:  var(--c-ai);
-  --c-cool-soft:   #dfe8f2;
-  --c-cool-ink:    #1e4268;
+  --c-danger:      #c4001a;
+  --c-danger-soft: #fdeaec;
+  --c-warn:        #a85a00;
 
-  --c-danger:      #b3261e;
-  --c-danger-soft: #fbe4e0;
-  --c-warn:        #c98a12;
+  /* --- からだの四つ。-lit は目標を超えたぶん --- */
+  --c-m-steps: var(--c-fig); --c-m-steps-lit: var(--c-ink-2);
+  --c-m-burn:  var(--c-fig); --c-m-burn-lit:  var(--c-ink-2);
+  --c-m-sleep: var(--c-fig); --c-m-sleep-lit: var(--c-ink-2);
+  --c-m-drink: var(--c-fig); --c-m-drink-lit: var(--c-ink-2);
 
-  /* --- からだの四つ（歩数＝若竹・総消費＝柿・睡眠＝藤・飲酒＝山吹）。-lit は目標を超えたぶん --- */
-  --c-m-steps:     #2a7354;
-  --c-m-steps-lit: #6fb596;
-  --c-m-burn:      #cf6a25;
-  --c-m-burn-lit:  #eda070;
-  --c-m-sleep:     #5d4c98;
-  --c-m-sleep-lit: #9a8bd0;
-  --c-m-drink:     #b9820f;
-  --c-m-drink-lit: #dfa32b;
-
-  /* --- 食事の区分（朝・昼・夜・間食）。山吹・浅葱・藍・薄紅（意8。帯の中で隣り合うので色相を離す） --- */
-  --c-slot-b:      #dfa32b;
-  --c-slot-l:      #3d8c97;
-  --c-slot-d:      #2b5a8c;
-  --c-slot-s:      #b06a7a;
-  --c-slot-a:      #7d4a1c;  /* お酒（帯で朝の山吹と並ぶので、焦げ茶に離す） */
-  --c-slot-b-soft: #f6ead0;
-  --c-slot-l-soft: #dcecee;
-  --c-slot-d-soft: #dfe8f2;
-  --c-slot-s-soft: #f4e3e6;
+  /* --- 食事の区分。帯の中で隣り合うので、濃さを一段ずつ --- */
+  --c-slot-b: var(--c-fig);
+  --c-slot-l: var(--c-ink-2);
+  --c-slot-d: color-mix(in srgb, var(--c-fig) 40%, var(--c-bg));
+  --c-slot-s: color-mix(in srgb, var(--c-fig) 24%, var(--c-bg));
+  --c-slot-a: var(--c-text-3);
+  --c-slot-b-soft: var(--c-surface-2); --c-slot-l-soft: var(--c-surface-2);
+  --c-slot-d-soft: var(--c-surface-2); --c-slot-s-soft: var(--c-surface-2);
 
   /* --- 絵の大きさ、二段階（主＝押せるもの・目印／添え＝文字に寄り添うもの）。入れものの中身だけ例外 --- */
   --ico:    20px;
   --ico-w:  2.2;
+  --ico-col: 24px;   /* 左の列（x=20）の絵 */
   --ico-sm: 15px;
   --ico-sm-w: 1.8;
 
-  /* --- 影。カードは 1、浮くもの（帯・＋・紙）だけ 2・3 --- */
-  --shadow-1: 0 1px 2px rgba(60, 40, 15, .05), 0 6px 18px -10px rgba(60, 40, 15, .18);
-  --shadow-2: 0 2px 6px rgba(60, 40, 15, .08), 0 14px 32px -12px rgba(60, 40, 15, .26);
-  --shadow-3: 0 10px 40px rgba(40, 25, 10, .22);
+  /* --- 影。紙に刷ったものは影を持たない（1 は無し）。浮くもの（小窓・紙）だけ 2・3 --- */
+  --shadow-1: none;
+  --shadow-2: 0 0 0 1px rgba(16, 20, 28, .07), 0 10px 32px -8px rgba(16, 20, 28, .26);
+  --shadow-3: 0 -6px 40px rgba(16, 20, 28, .16);
 
   /* ---- 重なりの順。**名前で持ちます** ----
 
@@ -154,8 +135,8 @@
   --z-pad:   400;
   --z-top:   600;
 
-  /* --- 角：小 10・中 14・カード 20・紙 28 --- */
-  --r-sm: 10px;
+  /* --- 角：立てる（断ち切った紙と活字）。丸い形は「済ませる丸」だけ --- */
+  --r-sm: 0px;
   /* 上に重なる一枚を、下の一枚がどれだけ控えて受けるか。**一つの数から
      出すこと**——js/edge-back.js の PARALLAX と揃っていないと、押して
      戻るのと指で戻るのとで、同じ一段が二通りの遠さに見えます。 */
@@ -163,17 +144,17 @@
   --push-e: cubic-bezier(.32, .72, 0, 1);
   --push-shadow: -10px 0 24px rgba(0, 0, 0, .14);
 
-  --r-md: 14px;
-  --r-lg: 20px;
-  --r-xl: 28px;
+  --r-md: 0px;
+  --r-lg: 0px;
+  --r-xl: 0px;
   --r-full: 999px;
 
   /* --- spacing --- */
-  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
   --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
 
   /* --- 行の背丈（roadmap-unify の U12）---
-     一覧の行は三つのどれか（docs/look.md の「行の背丈は三つ」に当て表）。どれも
+     一覧の行は四つのどれか（docs/look.md の「行の背丈」に当て表）。どれも
      min-height——字を大きくした行は、そのぶん伸びる。上下の余白は段に収まる量
      （二行の行は --sp-2。二行＋12×2 では 64 を越える）。tests/row-heights.js が見張る。 */
   --row-h-compact: 44px; --row-h: 56px; --row-h-two: 64px; --row-h-card: 60px;
@@ -198,10 +179,10 @@
      applyTextSize が :root に一度だけ書く）。字の大きさは**どれもこれを掛けて**
      書くこと——掛け忘れた字だけが、大きくしても取り残される（docs/look.md）。 */
   --fs-k: 1;
-  --fs-xs: calc(11px * var(--fs-k)); --fs-sm: calc(12.5px * var(--fs-k)); --fs-md: calc(14px * var(--fs-k));
-  --fs-lg: calc(16px * var(--fs-k)); --fs-xl: calc(19px * var(--fs-k));  --fs-2xl: calc(24px * var(--fs-k));
+  --fs-xs: calc(11px * var(--fs-k)); --fs-sm: calc(13px * var(--fs-k)); --fs-md: calc(15px * var(--fs-k));
+  --fs-lg: calc(17px * var(--fs-k)); --fs-xl: calc(21px * var(--fs-k)); --fs-2xl: calc(28px * var(--fs-k));
   --fs-sub: calc(13px * var(--fs-k)); --fs-row: calc(17px * var(--fs-k));  /* 副の一行・行の題（意8。見比べで足した） */
-  --fs-2xs: calc(10px * var(--fs-k)); --fs-3xl: calc(32px * var(--fs-k));  /* 小さな印・大きな見出し（意8。同上） */
+  --fs-2xs: calc(10px * var(--fs-k)); --fs-3xl: calc(40px * var(--fs-k));  /* 小さな印・大きな見出し（意8。同上） */
 
   --fw-regular: 400;
   --fw-bold:    700;
@@ -349,15 +330,7 @@
   --m-flash: 1.4s;
   /* 暦の日の一度きり（js/moment.js）：節気の初日に窓を流れる粒の、最初から最後まで。光は --m-flash。 */
   --m-moment: 4.2s;
-  /* 道の人の一歩（やることを開いたとき、前に見た点から「いま」まで四歩で
-     追いつく。day-road.js の「歩く」）。上がり下がりの台形を足して、全体で
-     1.5s（2.0s から。2.0 の roadmap の V6「長くても約1.5秒」）。 */
-  --m-walk: .3s;
-  /* 寝床の z Z がのぼる一回（道を外れた時間に開いているあいだ、くり返す。
-     day-road.js の「寝床」）。寝息の一息くらい、ゆっくり。 */
-  --m-snore: 2.6s;
-  /* いつかの丸がゆっくり浮き沈みする一回（道の外に置いた丸を見落とさないように。くり返す）。 */
-  --m-float: 3.2s;
+  --m-leaf: 1.1s;
   /* 開いたとき、満ちる（health の輪が 0 から満ち、真ん中の数も一緒に数え上がる。
      motion.js の arrive、docs/motion.md の「開いたとき、満ちる」）。「グン」と
      言えるよう、出だしが速く終わりが長い `--ease-out` で使います。
@@ -378,30 +351,17 @@
 
   /* --- layout --- */
 
-  /* 下の帯（浮いたカプセル）の寸法。三つに分けてあります——カプセルの
-     高さ・画面の下端からの浮き・上の隙間。混ぜて一つの数にすると、
-     「もう少し細く」と「もう少し下へ」が同じ数字の取り合いになります。 */
-
-  /* カプセルそのものの高さ（docs/redesign.md 5節。塗った面・62px）。数のバッジは絵の右上にはみ出すので、上に
-     絵の外の高さが要る（60px だと縁に食い込んだ）。 */
-  --tab-cap: 62px;
-
-  /* 画面の下端から、カプセルの底までの浮き。
-
-     safe-b（iPhone では 34px）をそのまま使うと、下がずいぶん空きます。
-     あれは「画面の端いっぱいに敷いたもの」がホームバーに食われないための
-     取り分で、**浮いているものには広すぎます**。ホームバー自体は下端から
-     20pxほどのところに居るので、そこを踏まない範囲で下げます。
-     safe-b の無い画面（PCやAndroidの一部）では、ただの 10px。 */
-  --tab-drop: max(10px, calc(var(--safe-b) - 14px));
-
-  /* 帯としての高さ（浮きを除いた、上の隙間 2px 込み）。 */
-  --tabbar-h: calc(var(--tab-cap) + 2px);
-
-  /* 帯そのものは画面に浮いていて、中身はその下を流れていくので、
-     どの画面もこれだけ下に余白を持ちます。
-     一か所で決めておかないと、画面ごとにずれます。 */
-  --tabbar-space: calc(var(--tabbar-h) + var(--tab-drop));
+  /* 下の帯の寸法。--tab-cap は絵と名前の段、--tab-drop はその下（ホームバーのぶん。safe-b を丸ごと取ると空きすぎる）。
+     帯は画面に重なっているので、どの画面も --tabbar-space だけ下に余白を持つ。 */
+  --tab-cap: 54px;
+  --tab-drop: max(0px, calc(var(--safe-b) - 8px));
+  --tabbar-space: calc(var(--tab-cap) + var(--tab-drop));
+  /* 紙の格子（どの席も同じ）：左右の余白 --gut、左の列「いつ」の幅 --col（時刻・日付）。ことばは --gut ＋ --col から始まる。 */
+  --gut: 20px;
+  /* 広い窓でも左の端は動かない（紙の端から --gut）。余りは右に空ける：--pad-r は段を並べる面、--pad-one は一列の面。 */
+  --pad-r: max(0px, calc(100% - 1600px));
+  --pad-one: max(0px, calc(100% - var(--desk-read, 100%)));
+  --col: calc(8px + 44px * var(--fs-k));
   --maxw: 620px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
@@ -432,123 +392,56 @@
 @font-face { font-family: "KN Yu Gothic"; src: local("Yu Gothic Medium"), local("YuGothic-Medium"); font-weight: normal; }
 @font-face { font-family: "KN Yu Gothic"; src: local("Yu Gothic Bold"), local("YuGothic-Bold"); font-weight: bold; }
 :root, .seg-btn[data-font="gothic"] {
-  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+  --font: "KN Digit", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
           "KN Yu Gothic", "Yu Gothic Medium", "Noto Sans JP", "Segoe UI", Roboto, sans-serif;
 }
 /* 丸ゴの無い端末（Windows ほか）はゴシックの顔で（ブラウザ任せの sans-serif だとメイリオなどに落ちていた）。 */
-:root[data-font="maru"], .seg-btn[data-font="maru"] { --font: "Hiragino Maru Gothic ProN", "KN Yu Gothic", "Yu Gothic Medium", "Noto Sans JP", sans-serif; }
+:root[data-font="maru"], .seg-btn[data-font="maru"] { --font: "KN Digit", "Hiragino Maru Gothic ProN", "KN Yu Gothic", "Yu Gothic Medium", "Noto Sans JP", sans-serif; }
 :root[data-font="mincho"], .seg-btn[data-font="mincho"] {
-  --font: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
+  --font: "KN Digit", "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif;
 }
 .seg-btn[data-font] { font-family: var(--font); }
 
-/* 数字は丸い字（SF Pro Rounded＝ui-rounded。2026年10月8日、利用者が見比べの画像で選んだ・docs/look.md）。
-   日付・時刻・体重など、数字を読ませるところだけ。漢字・かなは後ろの --font へ落ちる。ui-rounded を
-   読めない環境（Safari のほか）は --font のまま。明朝を選んだ人には効かせない。 */
-:root { --font-num: ui-rounded, var(--font); }
-:root[data-font="mincho"] { --font-num: var(--font); }
+/* 数字の顔。--font-num は数字を読ませるところ（日付・時刻・値段・体重）で、幅は狭い（@font-face の font-stretch が一つの値なので、
+   `font:` の一括で書いても幅は戻らない）。題の日にちだけは一段細い --font-num-xl。本文の数字は --font の先頭の KN Digit が
+   引き受ける。見出しは本文と同じ書体で、大きさだけで立てる（--font-display は名前だけ残す）。 */
+:root { --font-num: "KN Num", var(--font); --font-num-xl: "KN Num XL", var(--font); --font-display: var(--font); }
 .mono-num, .cal-n, .day-m, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
-.due-time, .carry-was, .carry-n, .row-times, .when-btn, .price-amount, .log-price,
+.due-time, .carry-was, .when-btn, .price-amount, .log-price,
 .tl-time, .tl-band-time, .up-time, .urge-row-time,
 .ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }
 
-/* 見出しは明朝（docs/redesign.md 4節）：帯の日付・小見出し・紙の題・ノートの題・日記の日にち。本文と押すものは --font、
-   数は --font-num。設定の「見出しの書体」を「本文と同じ」にした人（data-head="same"）と装い「モダン」は本文の書体に揃う。
-   明朝の太字は端末の W6（取りに行かない。字が欠けない、は本文と同じ約束）。 */
-:root { --font-display: "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "Noto Serif JP", serif; }
-:root[data-head="same"] { --font-display: var(--font); }
-.topbar-title, .sheet-title, .section-title.is-block-head, .arc-log-head h2, .arc-log-day b, .note-head-t, .shelf-head, .note-title-in, .nv-h { font-family: var(--font-display); }
+/* ---- 紙の色（設定 → 外観。明るい面だけ。docs/look.md の「紙の色」）。既定の白は札を付けない。
+   替わるのは地と、沈んだ面・線だけ（刷り色はそのまま。どれも字は 4.5 以上）。暗い面の規則より前に置く。 */
+:root[data-paper="kinari"] { --c-bg: #faf6ec; --c-rail: #f3ecdd; --c-bg-elev: #fffdf7; --c-surface-2: #f2ebdc; --c-surface-3: #e3d9c4; --c-border: #e8dfcd; --c-border-2: #c6baa2; --c-text-3: #625d54; }
+:root[data-paper="pale"] { --c-bg: #fdfbf6; --c-rail: #f7f3ea; --c-surface-2: #f5f1e8; --c-surface-3: #e6e0d3; --c-border: #ebe6db; --c-border-2: #c8c1b2; --c-text-3: #64615a; }
+:root[data-paper="sora"] { --c-bg: #f3f7fb; --c-rail: #e9f0f7; --c-surface-2: #e6edf5; --c-surface-3: #d3deea; --c-border: #dbe4ee; --c-border-2: #aebccb; --c-text-3: #5b626c; }
+:root[data-paper="anzu"] { --c-bg: #fff8f1; --c-rail: #fdf0e4; --c-surface-2: #fbeee1; --c-surface-3: #f0dac6; --c-border: #f3e4d5; --c-border-2: #d3bba5; --c-text-3: #665c51; }
 
-/* ---- 暗い面（墨）。システムに従う @media と、自分で選んだ [data-theme="dark"] は一行も違えない（tests/look-tokens.js）。
-   塗り（-fill）は --c-primary を引くので、暗い面では明るい朱に白ではなく地の黒が乗る（--c-text-on）。 */
+/* ---- 暗い面。システムに従う @media と、自分で選んだ [data-theme="dark"] は一行も違えない（tests/look-tokens.js）。 */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --c-bg: #1b1916; --c-rail: #161412; --c-bg-elev: #262320; --c-surface: #262320; --c-surface-2: #322e29; --c-surface-3: #403a33;
-    --c-sheet: #1b1916; --c-sheet-edge: #37322c;
-    --c-text: #f1ebdf; --c-text-2: #c2b9aa; --c-text-3: #a39a8b; --c-text-on: #1b1916;
-    --c-border: #37322c; --c-border-2: #4b443b; --c-seg-knob: var(--c-border-2);
-    --c-primary: #ee8468; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #46261d; --c-primary-ink: #f6b29f;
-    --c-ai: #8db5e2; --c-ai-soft: #1f3147; --c-take: #7cc7a2; --c-take-soft: #1d3a2d;
-    --c-yamabuki: #e3b95a; --c-yamabuki-soft: #3d3118; --c-fuji: #b3a5e6; --c-fuji-soft: #2e2848; --c-kaki: #eb9a62; --c-kaki-soft: #43291a;
-    --c-cool-soft: #1f3147; --c-cool-ink: #a9c8ea;
-    --c-danger: #f08a7c; --c-danger-soft: #3d1f1b; --c-warn: #dcae4a;
-    --c-m-steps: #7cc7a2; --c-m-steps-lit: #b0e2c9; --c-m-burn: #eb9a62; --c-m-burn-lit: #f6c4a0;
-    --c-m-sleep: #b3a5e6; --c-m-sleep-lit: #d3caf3; --c-m-drink: #e3b95a; --c-m-drink-lit: #f0d596;
-    --c-slot-b: #e8b258; --c-slot-l: #7cc3cc; --c-slot-d: #8db5e2; --c-slot-s: #dc9aa8; --c-slot-a: #b9814f;
-    --c-slot-b-soft: #332a1a; --c-slot-l-soft: #173236; --c-slot-d-soft: #1f3147; --c-slot-s-soft: #3a2228;
-    --push-shadow: -1px 0 0 rgba(255, 255, 255, .14), -14px 0 28px rgba(0, 0, 0, .5);
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 8px 24px rgba(0, 0, 0, .45); --shadow-3: 0 10px 40px rgba(0, 0, 0, .55);
+    --c-bg: #0e0f11; --c-rail: #08090a; --c-bg-elev: #1a1c1f; --c-surface-2: #1f2226; --c-surface-3: #33373d; --c-seg-knob: #454a52;
+    --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
+    --c-border: #282b30; --c-border-2: #4a4f57;
+    --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
+    --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #ff7a72; --c-sat: #74b8ff;
+    --c-danger: #ff7a72; --c-danger-soft: #3f1a1b; --c-warn: #f0b65a;
+    --push-shadow: -1px 0 0 rgba(255, 255, 255, .12), -14px 0 28px rgba(0, 0, 0, .5);
+    --shadow-2: 0 0 0 1px rgba(255, 255, 255, .1), 0 12px 32px rgba(0, 0, 0, .6); --shadow-3: 0 0 0 1px rgba(255, 255, 255, .08), 0 -6px 40px rgba(0, 0, 0, .6);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --c-bg: #1b1916; --c-rail: #161412; --c-bg-elev: #262320; --c-surface: #262320; --c-surface-2: #322e29; --c-surface-3: #403a33;
-  --c-sheet: #1b1916; --c-sheet-edge: #37322c;
-  --c-text: #f1ebdf; --c-text-2: #c2b9aa; --c-text-3: #a39a8b; --c-text-on: #1b1916;
-  --c-border: #37322c; --c-border-2: #4b443b; --c-seg-knob: var(--c-border-2);
-  --c-primary: #ee8468; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #46261d; --c-primary-ink: #f6b29f;
-  --c-ai: #8db5e2; --c-ai-soft: #1f3147; --c-take: #7cc7a2; --c-take-soft: #1d3a2d;
-  --c-yamabuki: #e3b95a; --c-yamabuki-soft: #3d3118; --c-fuji: #b3a5e6; --c-fuji-soft: #2e2848; --c-kaki: #eb9a62; --c-kaki-soft: #43291a;
-  --c-cool-soft: #1f3147; --c-cool-ink: #a9c8ea;
-  --c-danger: #f08a7c; --c-danger-soft: #3d1f1b; --c-warn: #dcae4a;
-  --c-m-steps: #7cc7a2; --c-m-steps-lit: #b0e2c9; --c-m-burn: #eb9a62; --c-m-burn-lit: #f6c4a0;
-  --c-m-sleep: #b3a5e6; --c-m-sleep-lit: #d3caf3; --c-m-drink: #e3b95a; --c-m-drink-lit: #f0d596;
-  --c-slot-b: #e8b258; --c-slot-l: #7cc3cc; --c-slot-d: #8db5e2; --c-slot-s: #dc9aa8; --c-slot-a: #b9814f;
-  --c-slot-b-soft: #332a1a; --c-slot-l-soft: #173236; --c-slot-d-soft: #1f3147; --c-slot-s-soft: #3a2228;
-  --push-shadow: -1px 0 0 rgba(255, 255, 255, .14), -14px 0 28px rgba(0, 0, 0, .5);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 8px 24px rgba(0, 0, 0, .45); --shadow-3: 0 10px 40px rgba(0, 0, 0, .55);
-}
-
-/* ---- 装い「モダン」（設定 → 外観 → 装い。js/app.js の applyLook が data-attire="modern" を付ける）----
-   形・働き・動きは「手帳」と同じで、**替わるのは札の組だけ**——ここで形を変える規則を書かない（docs/redesign.md 4節）。
-   主色は墨（白字）、いまの線と日曜は赤、見出しはゴシック。基調色は効かせない（applyLook が data-accent を外す）。
-   暗い面より後ろに置く（同じ詳細度なので、あとに書いたほうが効く）。 */
-:root[data-attire="modern"] {
-  --c-bg: #f3f2ee; --c-rail: #eceae5; --c-bg-elev: #ffffff; --c-surface: #ffffff; --c-surface-2: #e9e7e1; --c-surface-3: #dbd8d0;
-  --c-sheet: #f3f2ee; --c-sheet-edge: #ffffff;
-  --c-text: #16171a; --c-text-2: #50525a; --c-text-3: #686a72;
-  --c-border: #e8e6e0; --c-border-2: #cdcac2;
-  --c-primary: #1c1d21; --c-primary-soft: #e6e5e0; --c-primary-ink: #1c1d21; --c-now: #c93636; --c-sun: #c93636;
-  --c-ai: #2b59d9; --c-ai-soft: #e3eafc; --c-take: #17734c; --c-take-soft: #dcefe5;
-  --c-yamabuki: #8a5a00; --c-yamabuki-fill: #e2a81f; --c-yamabuki-soft: #f8edcf; --c-fuji: #5b45c9; --c-fuji-soft: #e8e4fa;
-  --c-kaki: #a8480f; --c-kaki-fill: #e0672a; --c-kaki-soft: #fbe6d8;
-  --c-cool-soft: #e3eafc; --c-cool-ink: #1f3f9c;
-  --c-m-steps: #17734c; --c-m-steps-lit: #62b890; --c-m-burn: #d05f22; --c-m-burn-lit: #f0a274;
-  --c-m-sleep: #5b45c9; --c-m-sleep-lit: #9c8cf0; --c-m-drink: #b98408; --c-m-drink-lit: #e2a81f;
-  --shadow-1: 0 1px 2px rgba(20, 20, 30, .05), 0 6px 20px -10px rgba(20, 20, 30, .16);
-  --shadow-2: 0 2px 6px rgba(20, 20, 30, .07), 0 16px 36px -14px rgba(20, 20, 30, .24);
-  --r-lg: 22px; --r-xl: 30px; --font-display: var(--font);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-attire="modern"] {
-    color-scheme: dark;
-    --c-bg: #131416; --c-rail: #0f1012; --c-bg-elev: #1e1f23; --c-surface: #1e1f23; --c-surface-2: #2a2b30; --c-surface-3: #383a40;
-    --c-sheet: #131416; --c-sheet-edge: #2c2e33;
-    --c-text: #f2f2f3; --c-text-2: #b9bac0; --c-text-3: #9a9ca4; --c-text-on: #131416;
-    --c-border: #2c2e33; --c-border-2: #44464d;
-    --c-primary: #f2f2f3; --c-primary-soft: #2f3136; --c-primary-ink: #f2f2f3; --c-now: #ff6b6b; --c-sun: #ff8a8a;
-    --c-ai: #8fb0ff; --c-ai-soft: #1c2a4d; --c-take: #6fd0a0; --c-take-soft: #17362a;
-    --c-yamabuki: #f0c458; --c-yamabuki-soft: #3b3013; --c-fuji: #b1a3ff; --c-fuji-soft: #2a2550; --c-kaki: #ff9a62; --c-kaki-soft: #45261a;
-    --c-cool-soft: #1c2a4d; --c-cool-ink: #b3c8ff;
-    --c-m-steps: #6fd0a0; --c-m-steps-lit: #a8e6c8; --c-m-burn: #ff9a62; --c-m-burn-lit: #ffc4a0;
-    --c-m-sleep: #b1a3ff; --c-m-sleep-lit: #d2c9ff; --c-m-drink: #f0c458; --c-m-drink-lit: #f7dd98;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 8px 24px rgba(0, 0, 0, .45);
-  }
-}
-:root[data-theme="dark"][data-attire="modern"] {
-  color-scheme: dark;
-  --c-bg: #131416; --c-rail: #0f1012; --c-bg-elev: #1e1f23; --c-surface: #1e1f23; --c-surface-2: #2a2b30; --c-surface-3: #383a40;
-  --c-sheet: #131416; --c-sheet-edge: #2c2e33;
-  --c-text: #f2f2f3; --c-text-2: #b9bac0; --c-text-3: #9a9ca4; --c-text-on: #131416;
-  --c-border: #2c2e33; --c-border-2: #44464d;
-  --c-primary: #f2f2f3; --c-primary-soft: #2f3136; --c-primary-ink: #f2f2f3; --c-now: #ff6b6b; --c-sun: #ff8a8a;
-  --c-ai: #8fb0ff; --c-ai-soft: #1c2a4d; --c-take: #6fd0a0; --c-take-soft: #17362a;
-  --c-yamabuki: #f0c458; --c-yamabuki-soft: #3b3013; --c-fuji: #b1a3ff; --c-fuji-soft: #2a2550; --c-kaki: #ff9a62; --c-kaki-soft: #45261a;
-  --c-cool-soft: #1c2a4d; --c-cool-ink: #b3c8ff;
-  --c-m-steps: #6fd0a0; --c-m-steps-lit: #a8e6c8; --c-m-burn: #ff9a62; --c-m-burn-lit: #ffc4a0;
-  --c-m-sleep: #b1a3ff; --c-m-sleep-lit: #d2c9ff; --c-m-drink: #f0c458; --c-m-drink-lit: #f7dd98;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3); --shadow-2: 0 8px 24px rgba(0, 0, 0, .45);
+  --c-bg: #0e0f11; --c-rail: #08090a; --c-bg-elev: #1a1c1f; --c-surface-2: #1f2226; --c-surface-3: #33373d; --c-seg-knob: #454a52;
+  --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
+  --c-border: #282b30; --c-border-2: #4a4f57;
+  --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
+  --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #ff7a72; --c-sat: #74b8ff;
+  --c-danger: #ff7a72; --c-danger-soft: #3f1a1b; --c-warn: #f0b65a;
+  --push-shadow: -1px 0 0 rgba(255, 255, 255, .12), -14px 0 28px rgba(0, 0, 0, .5);
+  --shadow-2: 0 0 0 1px rgba(255, 255, 255, .1), 0 12px 32px rgba(0, 0, 0, .6); --shadow-3: 0 0 0 1px rgba(255, 255, 255, .08), 0 -6px 40px rgba(0, 0, 0, .6);
 }
 
 /* Category tints: the same mix reads as almost nothing against a dark surface,
@@ -559,16 +452,6 @@
   :root:not([data-theme="light"]) { --cat-fill: 32%; --cat-line: 46%; }
 }
 :root[data-theme="dark"] { --cat-fill: 32%; --cat-line: 46%; }
-
-/* 絵の輪郭線。純黒ではなく茶を含んだ暗色——食べものと
-   日用品が並ぶ画面で、純黒は硬く、すべてがプラスチックに見えます。
-   暗い画面では少し沈めます。明るい面と同じ濃さのままだと、暗い地の上で
-   線だけが浮いて、絵が切り抜きに見えるので。 */
-:root { --ic-line: #4a423b; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ic-line: #37312c; }
-}
-:root[data-theme="dark"] { --ic-line: #37312c; }
 
 /* ---------------- reset ---------------- */
 
@@ -745,37 +628,31 @@ a { color: var(--c-primary); }
   pointer-events: none;
   /* 帯の外へは出さない。背の高い月から縮むとき（head.js の resizeCal）、下の段の印の写しが紙の上に浮いていた。 */
   overflow: clip;
-  animation: head-marks-out var(--m-marks) var(--ease-in) forwards;
+  animation: head-marks-out var(--m-marks) var(--ease-out) forwards;   /* 押した拍から薄れる（ゆっくり始めると、下の画面が替わりきったあとに取り残されて消えた） */
 }
 .head-ghost .cal-dots { position: absolute; }
 .cal.is-marks-in .cal-dots { animation: fade-in var(--m-marks) var(--ease-out) calc(var(--m-marks) / 2) both; }
+.head:not(:has(> .head-ghost)) .cal.is-marks-in .cal-dots { animation: fade-in var(--m-marks) var(--ease-out) both; }   /* 出ていく印が無ければ待たない */
 @keyframes head-marks-out { to { opacity: 0; } }
 /* 薄いところから出るだけ。暦の印・ダイエットの線ほか、同じ中身は名前を一つに（U5）。 */
 @keyframes fade-in { from { opacity: 0; } }
 
-/* ---- 盆（docs/redesign.md 5節） ----
-   暦は紙色の盆（.head-tray）の上。盆は写真へ --tray-lap かぶさり、暦の置き場（.head-cal）を載せる。ノートは盆だけ。
-   取っ手は置かない（段は題で。docs/shared-header.md の頭）。 */
-.head-tray {
-  position: relative;
-  min-height: var(--tray-lap);
-  padding: var(--sp-3) var(--sp-2) var(--sp-2);
-  background: var(--c-bg);
-  border-radius: 24px 24px 0 0;
-}
-/* 暦の無い席（ノート・daily）：盆は透かし、下の画面が盆に重なって角を持つ（季節の絵が角まで）。 */
-.head.is-bare > .head-tray { background: none; }
-.head.is-bare ~ .panes { margin-top: calc(-1 * var(--tray-lap)); border-radius: 24px 24px 0 0; overflow: clip; }
+/* ---- 盆 ----
+   写真の下は、まっすぐ紙。盆（.head-tray）は紙の頭で、暦の置き場（.head-cal）を載せる。角も重なりも持たない——
+   題の数字が紙から立ち上がって見えるのは、写真と紙が一本の線で接しているから。取っ手は置かない（段は題で）。 */
+.head-tray { position: relative; padding: var(--sp-3) 10px var(--sp-1); background: var(--c-bg); }
+/* 暦の無い席（ノート・daily）は、写真のすぐ下から紙。 */
+.head.is-bare > .head-tray { padding: 0; }
 
 /* ---- 暦の出入り（ノートの席は暦を持たない。js/head.js の moveCal） ----
    暦のある席 ⇄ ノートを横に流すあいだ、暦は盆の中を上がって（下りて）薄れ、下の画面（#panes）は同じだけ上がり
    （下がり）ます。並びは最初の一拍で行き着く先、動かすのは見かけ（translate・opacity）だけ。丈（--cal-move）は
    head.js が一度だけ測る。背が違う暦へ替わるとき（月の面 ⇄ ほかの席）も、下の画面だけを同じ仕掛けで滑らせる。
    上がった暦が写真の上に出ないよう、動くあいだだけ盆の形で切る（動かない切り抜き）。 */
-.head.is-cal-moving > .head-tray { clip-path: inset(0 0 -100vh 0 round 24px 24px 0 0); }
+.head.is-cal-moving > .head-tray { clip-path: inset(0 0 -100vh 0); }
 .head-cal.is-cal-out {
   position: absolute;
-  left: var(--sp-2); right: var(--sp-2);
+  left: 10px; right: 10px;
   pointer-events: none;
   animation: cal-out var(--m-nav) var(--ease-out) forwards;
 }
@@ -784,10 +661,9 @@ a { color: var(--c-primary); }
 .head-cal.is-cal-out::before {
   content: "";
   position: absolute;
-  inset: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2)) calc(-1 * var(--sp-2));
+  inset: calc(-1 * var(--sp-3)) -10px calc(-1 * var(--sp-1));
   z-index: -1;
   background: var(--c-bg);
-  border-radius: 24px 24px 0 0;
 }
 /* 入ってくるほうは、同じ道を逆に。`reverse` にしないこと——曲線まで裏返って `--ease-in` になり、横の流れとずれます。 */
 .head-cal.is-cal-in { animation: cal-in var(--m-nav) var(--ease-out); }
@@ -805,30 +681,27 @@ a { color: var(--c-primary); }
    （`.topbar-day` の押した薄れに、この速さを移さないため）。 */
 .head-name {
   position: absolute;
-  left: 0;
+  left: 3px;
   bottom: 0;
-  font: var(--fw-bold) calc(clamp(21px, 6.9vw, 27px) * var(--fs-k)) / 1.25 var(--font-display);
-  letter-spacing: .02em;
+  font: 700 calc(70px * var(--fs-k)) / .7 var(--font-num-xl);
+  letter-spacing: -.035em;
   white-space: nowrap;
+  color: var(--head-num);
   opacity: 0;
   pointer-events: none;
 }
 .head.is-notes .head-name { opacity: 1; }
-/* 降りた面（段1）：‹ と面の名前。押せるのはこのときだけ。 */
-.head-name.is-sub { display: inline-flex; align-items: center; gap: var(--sp-1);
-  /* 日付の行（約200px）より広く、右のさがす・設定の手前まで（段1b。道すじ「Notes ›」のぶん）。 */
-  max-width: calc(min(100vw, var(--maxw)) - 128px);
-  left: calc(-1 * var(--sp-2)); }
+/* 降りた面：上の段に「‹ Notes」（押すとホーム）、下の段に面の名前を大きく。押せるのはこのときだけ。
+   幅は右のさがす・設定の手前まで。 */
+.head-name.is-face { left: 6px; max-width: calc(100% - 40px); font: var(--fw-bold) var(--fs-2xl) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: -4px; }
+.head-name.is-sub { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 11px; align-items: center; }
 .head.is-notes .head-name.is-sub { pointer-events: auto; }
-/* 降りた面の題は一段小さく、道すじとのあいだも詰める（「‹ Notes › すべてのノート」が 390px で「すべてのノ…」と切れていた。
-   2026年10月24日）。 */
-.head-name.is-sub { font-size: calc(clamp(15px, 5vw, 21px) * var(--fs-k)); bottom: 2px; }
-.head-name.is-sub .head-name-t { gap: var(--sp-1); }
-.head-name-t { display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; overflow: hidden; }
-.head-name-t > span:last-child { overflow: hidden; text-overflow: ellipsis; }
-/* 道すじ「Notes ›」（段1b）。今の面の名前より小さく薄く。押すとホーム。 */
-.head-crumb { flex: none; font-size: .7em; font-weight: var(--fw-regular); opacity: .86; padding: var(--sp-1) 0; }
-.head-crumb-sep { flex: none; font-size: .7em; font-weight: var(--fw-regular); opacity: .7; }
+.head-name.is-sub .head-name-t { display: contents; }
+.head-name-t { display: inline-flex; min-width: 0; overflow: hidden; }
+.head-back { margin-left: -17px; }
+.head-name.is-sub .head-name-t > span:last-child { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+.head-crumb { justify-self: start; min-height: 44px; margin-left: -6px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: inherit; }
+.head-crumb-sep { display: none; }
 /* 薄れたものには Tab も読み上げも止まらない（visibility。B3）。 */
 .head.is-notes :is(.topbar-day, .js-go-today, .head-eye) { opacity: 0; pointer-events: none; visibility: hidden; }
 .head.is-notes .js-upcoming { display: none; }
@@ -844,12 +717,14 @@ a { color: var(--c-primary); }
    色（描いた空）は札が替わると --m-season でゆっくり移る（@property で色として登録）。 */
 @property --sky-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @property --sky-c { syntax: "<color>"; inherits: true; initial-value: transparent; }
-.deck { --head-top: calc(76px + var(--safe-t)); --tray-lap: 26px; }
-.head { --head-ink: var(--c-text); --head-disc: var(--c-surface-2); --head-ring: transparent; }
+.deck { --head-top: calc(100px + var(--safe-t)); }
+/* 題の数字の色（--head-num）は、写真の上では紙の色＝紙が数字の形に立ち上がる。空を切った帯では、その日の色。 */
+.head { --head-ink: var(--c-text); --head-num: var(--c-fig); }
 .head[data-sky] {
-  --head-ink: #fff; --head-disc: rgba(30, 22, 14, .42); --head-ring: rgba(255, 255, 255, .28);
-  --sky-veil: linear-gradient(90deg, rgba(20, 14, 8, .56), rgba(20, 14, 8, .4) 56%, rgba(20, 14, 8, 0) 88%),
-    linear-gradient(180deg, rgba(20, 14, 8, .3), rgba(20, 14, 8, 0) 60%);
+  --head-ink: #fff; --head-num: var(--c-bg);
+  /* 幕：左下（数字と月日）と右上（押す絵）だけ沈める。写真のまん中は素のまま見せる。 */
+  --sky-veil: radial-gradient(320px 190px at 96px 76%, rgba(8, 12, 20, .68), rgba(8, 12, 20, .58) 50%, rgba(8, 12, 20, 0)),
+    radial-gradient(58% 120% at 100% 0, rgba(8, 12, 20, .56), rgba(8, 12, 20, .22) 56%, rgba(8, 12, 20, 0));
   background: none;
   transition: --sky-a var(--m-season) var(--ease), --sky-c var(--m-season) var(--ease);
 }
@@ -858,11 +733,13 @@ a { color: var(--c-primary); }
   content: "";
   position: absolute;
   top: 0; left: 0; right: 0;
-  height: calc(var(--head-top) + var(--tray-lap));
+  height: var(--head-top);
   z-index: -1;
   pointer-events: none;
   background: var(--sky-veil), linear-gradient(to bottom, var(--sky-a), var(--sky-c));
 }
+:root[data-theme="dark"] .head[data-sky] { --head-num: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .head[data-sky] { --head-num: #fff; } }
 .head[data-sky="dawn"]    { --sky-a: #4d6f9c; --sky-c: #a7798a; }
 .head[data-sky="morning"] { --sky-a: #3a7fa8; --sky-c: #5d9cba; }
 .head[data-sky="day"]     { --sky-a: #2f6fb6; --sky-c: #5b97d2; }
@@ -910,6 +787,11 @@ a { color: var(--c-primary); }
 
 /* 暦の日の一度きり（js/moment.js・docs/motion.md）。帯の上に一枚だけ重ね、終われば外す。動きは WAAPI の transform と opacity。 */
 .moment { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* 一枚めくる（js/moment.js の leaf）：前に開いた日の一枚。上の端は綴じ目の穴（切り取り線と同じ 13px ごと）。 */
+.leaf { position: fixed; right: 0; bottom: 0; z-index: var(--z-top); pointer-events: none; transform-origin: 0 0; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .35)) drop-shadow(0 10px 24px rgba(0, 0, 0, .22)); }
+.leaf > div { height: 100%; padding: var(--sp-6) var(--gut); background: var(--c-bg); -webkit-mask: radial-gradient(circle at 6px 0, transparent 2.5px, #000 3px) 0 0 / 13px 100%; mask: radial-gradient(circle at 6px 0, transparent 2.5px, #000 3px) 0 0 / 13px 100%; }
+.leaf b { display: block; margin-left: -.031em; font: 800 min(111vw, 86vh) / .74 var(--font-num-xl); white-space: nowrap; font-variant-numeric: proportional-nums; letter-spacing: -.045em; color: var(--c-fig); }
+.leaf p { margin-top: var(--sp-6); font-size: var(--fs-2xl); font-weight: var(--fw-bold); color: var(--c-text); }
 .moment-grain { position: absolute; top: 0; border-radius: 50%; will-change: transform, opacity; }
 .moment.is-snow  .moment-grain { background: #fff; box-shadow: 0 0 0 .5px rgba(90, 110, 140, .28); }
 .moment.is-petal .moment-grain { background: #f4c4cf; border-radius: 80% 0 80% 0; }
@@ -964,15 +846,8 @@ a { color: var(--c-primary); }
   background: var(--c-bg);
 }
 
-.screen.is-active {
-  display: flex;
-  animation: screen-in var(--m-nav) var(--ease-out);
-}
-
-@keyframes screen-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: none; }
-}
+/* 出すだけ。面ごと薄く入れない（同じ席の面の移りで、面の名の帯までまばたきする。中身は motion.js の turn が寄せる）。 */
+.screen.is-active { display: flex; }
 
 /* ---------------- 帯と同じ向きへ流れる ----------------
 
@@ -1048,230 +923,65 @@ a { color: var(--c-primary); }
 
 /* ---------------- top bar ---------------- */
 
-/* 題の段（docs/redesign.md 5節）。空の帯の上に「年・節気」の小さな一行と日付（明朝・白い字）、右に さがす・設定 の
-   40px の丸。背は --head-top（電話 76px＋safe-area／640px から 96px／840px から 104px）で、字は下に揃える。
-   どの画面の題（「買い物リスト」…）も置かない——同じ名前を下の帯が言っている。 */
+/* 題の段。写真の下の端に日にちの数字が立ち（screens.css の「題」）、その右に 月・曜日 と 年・節気。押す絵は右上に、台を持たせず
+   じかに置く（読めるのは幕が受け持つ。tests/sky.js が 20枚で見張る）。背は --head-top（電話 100px＋safe-area／640px から 124px）。 */
 .topbar {
   position: relative;
   z-index: var(--z-head);
   display: flex;
-  align-items: flex-end;
   height: var(--head-top);
-  padding: var(--safe-t) var(--sp-3) 10px var(--sp-5);
+  padding: var(--safe-t) 6px 0 14px;
   color: var(--head-ink);
 }
 .topbar-row {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: flex-end;
-  gap: var(--sp-2);
 }
-/* 帯の丸いボタン。写真の上では暗い丸に白い絵（丸が字の比を持つ）。 */
-.topbar .icon-btn {
-  width: 40px; height: 40px;
-  color: var(--head-ink);
-  background: var(--head-disc);
-  box-shadow: inset 0 0 0 1px var(--head-ring);
-}
-.topbar .icon-btn.is-on { background: var(--c-primary); color: var(--c-text-on); }
-.head[data-sky] .topbar-dayrow { text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+.topbar .icon-btn { flex: none; width: 44px; height: 44px; margin-top: 6px; color: var(--head-ink); background: none; }
+.topbar .icon-btn svg { width: 24px; height: 24px; }  /* 入れもの：題の段の押す絵 */
+.topbar .icon-btn.is-on { color: var(--head-ink); background: rgba(255, 255, 255, .2); }
 
-/* 頭の幅ごと：題の段 96px（640px から）・104px（840px から）。盆の左右は中身の余白に合わせる。日付の大きさは screens.css。 */
 @media (min-width: 640px) {
-  .deck { --head-top: calc(96px + var(--safe-t)); }
-  .topbar { padding: var(--safe-t) var(--sp-6) var(--sp-3) var(--sp-8); }
-  .head-tray { padding: 14px var(--sp-6) var(--sp-2); }
-  .head-cal.is-cal-out { left: var(--sp-6); right: var(--sp-6); }
-  .head-cal.is-cal-out::before { inset: -14px calc(-1 * var(--sp-6)) calc(-1 * var(--sp-2)); }
+  .deck { --head-top: calc(124px + var(--safe-t)); }
+  .topbar { padding-right: var(--sp-5); }
+  .head-tray { padding: 14px var(--sp-5) var(--sp-2); }
+  .head-cal.is-cal-out { left: var(--sp-5); right: var(--sp-5); }
+  .head-cal.is-cal-out::before { inset: -14px calc(-1 * var(--sp-5)) calc(-1 * var(--sp-2)); }
 }
 @media (min-width: 840px) {
-  .deck { --head-top: calc(104px + var(--safe-t)); }
-  .topbar { padding: var(--safe-t) 28px 14px 36px; }
+  .topbar { padding-right: 28px; padding-left: 14px; }   /* 数字は中身の左の線に */
   .head-tray { padding-inline: 28px; }
   .head-cal.is-cal-out { left: 28px; right: 28px; }
   .head-cal.is-cal-out::before { inset-inline: -28px; }
 }
 
-/* ---------------- tab bar ---------------- */
-
-/* 下の帯は、画面いっぱいの板ではなく、**浮いた一つのカプセル**です。
-
-   板だったころ、帯は画面の一番下に貼りつき、上に細い線を一本引いて、
-   四つの持ち場を仕切りの線で切っていました。線が三本、外枠が一本。
-   「ここからここまでが行き先です」を、四本の線で言っていたことになります。
-
-   カプセルは、外枠ひとつでそれを言います。中の仕切りは要りません
-   （app.js の buildTabs から外しました）。そして帯の下と左右に地が見える
-   ので、**中身がその下を流れていく**ことが目に見えます——貼りついた板は、
-   画面がそこで終わっているように見えていました。
-
-   場所の取り方も変わります。板は列の一員として高さを取っていましたが、
-   カプセルは浮いているので取りません。そのぶんは、どの画面も下の余白
-   （--tabbar-space）として自分で持ちます。 */
+/* ---------------- 下の帯 ----------------
+   画面の下の端に据えた一段。地は紙、上の端に線を一本。いまの席は、その線の上に重ねた太い一本（.tab-lens。席から席へ滑る）と
+   塗りの絵で言う。右下の角は ＋（下の「＋ は角」）——帯はそのぶん右を空ける（--fab-room）。 */
 .tabbar {
   position: absolute;
   left: 0; right: 0; bottom: 0;
-  /* 五等分。行き先は daily・ノート・やること・買うもの・からだ の五つで、買うものの
-     ふた面は一つのボタンを分け合います（一つずつ取りません）。 */
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   align-items: stretch;
   height: var(--tabbar-space);
-  /* カプセルの内側だけを、押せる場所にします。 */
-  padding: 2px calc(var(--bar-x) + var(--fab-room)) var(--tab-drop) var(--bar-x);
-  /* 地はここではなく ::before（カプセル本体）が持ちます。帯そのものは
-     ただの枠なので、指も素通りさせます——カプセルの外の左右と下は、
-     下の一覧に触れたままにしておきたいので。幕は下の規則の言い分。 */
-  background: linear-gradient(to top, var(--bar-veil, var(--c-sheet)) 30%, transparent);
-  pointer-events: none;
+  padding: 0 var(--fab-room) var(--tab-drop) 0;
+  background: var(--c-bg);
+  box-shadow: 0 -1px 0 var(--c-border);
   z-index: var(--z-bar);
 }
-/* 帯の裏の幕（上の .tabbar の background。design-review の Y7・柱F）。地の色から透明への一枚で、下三割だけ地のまま。
-   上へ行くほど透けるので「まだ続きがある」は残る。ノートと設定は紙を持たないので地の色（--c-bg）。 */
-/* 印は js（`.head.is-…` と `data-screen`）。大きな入れ物に :has を掛けない——中の出入りのたびに入れ物ごと見直しになる。 */
-:root:is([data-screen="notes"], [data-screen="settings"]) .tabbar { --bar-veil: var(--c-bg); }
 
-/* カプセル本体。**塗った面**（札の色＋線＋影2。ぼかさない——送るたびの描き直しを無くす。docs/redesign.md 2節）。 */
-.tabbar::before {
-  content: "";
-  position: absolute;
-  inset: 2px calc(var(--bar-x) + var(--fab-room)) var(--tab-drop) var(--bar-x);
-  border-radius: var(--r-full);
-  background: var(--c-surface);
-  box-shadow: inset 0 0 0 1px var(--c-border), var(--shadow-2);
-}
-
-/* ---- 押しているあいだ、その席がふくらむ ----
-
-   ここは長いこと**一度だけ出る絵**でした。はじめは中心から広がる閃光
-   （波紋。Android の作法で、ガラスの言い方ではない）、次がその作り直しで、
-   押したところに窪みが立ち上がって戻る `tab-dimple` ——**絵としては
-   そこまで来ていました**。それでも直っていなかったのは、絵の中身ではなく
-   **時計を誰が持っているか**のほうです。
-
-   一度だけ出るものは「**まだ押している**」を言えません。0.46秒で終わるので、
-   長く押しても、押したまま指を滑らせても、絵はもう終わっている。指はまだ
-   そこに居るのに、画面のほうが先に離れている——**指と絵が切れている**、
-   というのが紙の節（`ui.js` の「紙は、指につく」）で三つとも同じ形で
-   直したことでした。帯にも同じことが残っていた、というだけです。
-
-   だから**動きではなく状態**にします。押しているあいだ膨らんだまま、
-   離すと戻る。時計を持っているのは指のほうで、こちらではありません。
-
-   膨らむのは二段：
-
-     ① **席ぜんぶ**（`.tab`、1.09倍）… 絵も字も点も一緒に。押されているのは
-        「絵」ではなく**その席**なので、まとまりごと動かないと、部品の一つを
-        押したように見えます。
-     ② **選択カプセル**（`.tab-ico`、さらに 1.05倍 ＝ 合わせて 1.14倍）…
-        選ばれている席では、これが色の付いた丸そのもの。席よりわずかに
-        大きく膨らむので、**カプセルが押されている**と読めます。
-
-   **倍率は `scale:` 独立プロパティで書くこと。`transform` ではありません。**
-   `.tab-ico` の `transform` は選ばれている印（`translateY(-1px)`）が
-   すでに使っていて、しかも `.tab[aria-selected="true"] .tab-ico` と
-   `.tab.is-held .tab-ico` は**詳細度が同じ**（0,3,0）です——同じ
-   プロパティに書くと、あとに書いたほうだけが効いて、選ばれている席では
-   膨らまない／選ばれていない席では 1px 落ちる、のどちらかになります
-   （時間割の `is-clash-above` でまったく同じ踏み方をしました）。
-   `scale:` は `transform` と**掛け算で重なる**別のプロパティなので、
-   二つは取り合いません。
-
-   **行きと帰りで速さを分けます**（class の付け外しで分ける、動きの節の
-   決めごと）。行きは `--m-press`（指の下で起きること）を `--ease-out` で
-   ——指に遅れない。帰りは `--m-state` を `--spring` で——わずかに行き過ぎて
-   から収まるのが、押していたものを離した手ごたえです。 */
-.tabbar { --hold-s: 1.09; --hold-c: 1.05; }
-
+/* 押しているあいだ、その席がふくらむ（時計は指が持つ。app.js の paintHeld）。倍率は `scale:` で——transform は席の印と
+   取り合う。行きは --m-press、帰りは --m-state の弾み（.tab の transition）。 */
+.tabbar { --hold-s: 1.09; }
 .tab.is-held { scale: var(--hold-s); transition: scale var(--m-press) var(--ease-out); }
-.tab.is-held .tab-ico { scale: var(--hold-c); transition: scale var(--m-press) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .tabbar { --hold-s: 1; } }
 
-/* ---- 押しているあいだ、ガラスが光を集める ----
-
-   膨らむだけだと、ガラスではなく**絵を拡大した**ように見えます。本物の
-   ガラスは、押されて形が変わったところに光が寄る。だから指の下（--gx /
-   --gy）にうすい光を**置いたままにします**——広がりません（広がるのが
-   波紋、その場に居るのが変形）。
-
-   **タブごとに分けません。** カプセルは一枚のガラスなので、光も一枚の上に
-   出ます——分けると、隣との境目で光が四角く切れます。だからカプセルと
-   同じ形に切り抜いた一枚（inset も丸みも ::before と同じ）です。
-
-   **指が動けば、光も動きます。**`--gx/--gy` に transition は置きません
-   ——遅れて追うと、そこでまた指と絵が切れます。
-
-   重ね順は 0。カプセルの地と縁の光（どちらも z-index: auto の擬似要素）
-   より後、ボタン（z-index: 1）より前に入ります。だから絵と字は光に
-   埋もれません。 */
-.tab-hold {
-  position: absolute;
-  inset: 2px calc(var(--bar-x) + var(--fab-room)) var(--tab-drop) var(--bar-x);
-  border-radius: var(--r-full);
-  overflow: hidden;
-  pointer-events: none;
-  z-index: 0;
-}
-.tab-hold::after {
-  content: "";
-  position: absolute;
-  left: var(--gx, 50%);
-  top: var(--gy, 50%);
-  /* **丸ではなく、カプセルに収まる楕円**です。132px の丸は、60px の
-     カプセルの中では上下が切り落とされて**まっすぐな縁**になり、さらに
-     左右は隣の席まで届いていました——実測で、押した席の左右に一つずつ、
-     合わせて三席ぶんが染まった（絵としては「光」ではなく染み）。
-     一席ぶんの幅（カプセル 302px ÷ 4 ＝ 76px）に合わせ、丈はカプセルの
-     中に収まる 46px。これなら切り落とされる縁がありません。 */
-  width: 96px; height: 46px;
-  margin: -23px 0 0 -48px;
-  border-radius: var(--r-full);
-  /* 白い閃光にはしません。ガラスが拾うのは**色を含んだ光**なので、白の芯の
-     まわりに主色をひとさじ置きます。真っ白だけだと、ガラスではなく
-     ストロボです。**閃光だったころよりずっと薄く**してあります
-     （白 .62 → .20、主色 18% → 7%）——一度きりなら強くても消えますが、
-     **押しているあいだ居座るもの**が同じ濃さだと、そこだけ染みに見えます。
-     言いたいのは「ここに光が寄った」であって、「ここが光っている」では
-     ありません。 */
-  background: radial-gradient(closest-side,
-    rgba(255, 255, 255, .2) 0%,
-    rgba(255, 255, 255, .08) 38%,
-    color-mix(in srgb, var(--c-primary) 7%, transparent) 64%,
-    transparent 100%);
-  opacity: 0;
-  scale: .88;
-  transition: opacity var(--m-state) var(--ease-in), scale var(--m-state) var(--ease-in);
-}
-.tab-hold.is-on::after {
-  opacity: 1;
-  scale: 1;
-  transition: opacity var(--m-press) var(--ease-out), scale var(--m-press) var(--ease-out);
-}
-
-/* 動きを減らす設定では、**膨らませません**（倍率を 1 に戻すだけ——
-   `is-held` の行そのものは残すので、光のほうは静かな状態変化として
-   そのまま残ります。押した手ごたえがまるごと消えるほうが不親切なので）。 */
-@media (prefers-reduced-motion: reduce) {
-  .tabbar { --hold-s: 1; --hold-c: 1; }
-}
-
-/* ボタンだけが指を受けます。z-index を一つ持たせるのは、縁の光（::after）が
-   要素の**最後の子**として、ボタンより後に描かれるからです——放っておくと
-   光の輪が絵と字の上に乗ります。
-
-   **`touch-action: none` は、押した指を最後まで見とどけるため。** 無いと、
-   押したまま指を動かした瞬間にブラウザが「送るつもりだな」と判断して
-   `pointercancel` を投げ、以後の `pointermove` も `pointerup` も来ません
-   ——実測で、隣の席へ滑らせたところで見張りが黙り、**離さずに戻っても
-   膨らみ直しませんでした**（そして光も指についてきませんでした）。
-   帯は送る面ではないので、ここで渡すものは何もありません。
-
-   **`.tabbar` を足して詳細度を上げてあります。** `.tab` だけだと、
-   `components.css` の `button, [role="tab"], …{ touch-action: manipulation }`
-   と同じ詳細度（0,1,0）で、あちらが後ろに読み込まれるぶん勝ちます
-   ——実測で `touch-action` は `manipulation` のままでした（`manipulation` は
-   送りを許すので、指が滑った瞬間にブラウザが持っていきます）。 */
-.tabbar .tab { pointer-events: auto; z-index: 1; touch-action: none; }
+/* `touch-action: none` は、押した指を最後まで見とどけるため（無いと指が滑った瞬間に pointercancel が来る）。`.tabbar` を
+   足してあるのは、components.css の `button { touch-action: manipulation }` に勝つため。 */
+.tabbar .tab { z-index: 1; touch-action: none; }
 
 .tab-label {
   display: flex;
@@ -1302,112 +1012,43 @@ a { color: var(--c-primary); }
     position: fixed;
     inset: 0;
     z-index: var(--z-top);
-    display: grid;
-    place-content: center;
-    justify-items: center;
-    gap: var(--sp-3);
-    padding: var(--sp-6);
-    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: var(--sp-6) max(var(--gut), env(safe-area-inset-left)) var(--sp-5);
     background: var(--c-bg);
   }
-  /* 画面いっぱいのお知らせに一枚だけ出る絵。文章の脇の印ではないので、
-     二段階の外です。 */
-  .rotate-note svg { width: 34px; height: 34px; color: var(--c-text-3); }  /* 入れもの：向きの案内 */
-  .rotate-note b { font-size: var(--fs-xl); font-weight: var(--fw-bold); }
+  /* 立てた電話の輪郭と、大きな一言。左の下から（頭の日付と同じ立ち方）。 */
+  .rotate-note svg { width: 112px; height: 112px; margin-left: -34px; stroke-width: .45; }  /* 入れもの：向きの案内 */
+  .rotate-note b { font-size: 40px; line-height: var(--lh-tight); font-weight: var(--fw-bold); letter-spacing: -.02em; }
 }
 
 .tab {
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* 絵と字の隙間。3px から詰めました——この2pxぶん、帯ぜんぶが薄くなります。
-     0 にすると字が絵にぶら下がって見えるので、1px は残します。 */
-  gap: 1px;
-  /* いちばん薄い墨（--c-text-3）から一段濃くしました。帯がすりガラスに
-     なって、字の下を色つきの札が流れていくようになったので、そこで
-     読めなくならないための一段です。 */
+  gap: 2px;
+  padding-top: 3px;
   color: var(--c-text-2);
-  font-size: var(--fs-xs);   /* 見本は 10.5px。字の下限 11px（tests/legibility.js）に合わせる */
-  font-weight: var(--fw-regular);
-  letter-spacing: .01em;
-  /* `scale` の帰り道（離したときに戻る速さ）はここ。行き道は
-     `.tab.is-held` が持ちます——開く速さと閉じる速さを class の付け外しで
-     分ける、動きの節の決めごとです。 */
+  font-size: var(--fs-xs);
+  letter-spacing: .005em;
+  line-height: 1.3;
   transition: color var(--m-state) var(--ease), scale var(--m-state) var(--spring);
   position: relative;
 }
-
-/* タブの絵は、丸い下地（40×26px）の中身です。入れものが大きさを決めるので
-   二段階の外——そのかわり、選ばれた一つは塗りになります（下）。 */
-.tab svg { width: 23px; height: 23px; stroke-width: 1.9; }  /* 入れもの：下の帯のタブ */
-
-.tab .tab-ico {
-  display: grid;
-  place-items: center;
-  width: 40px; height: 26px;
-  border-radius: var(--r-full);
-  transition: background var(--m-state) var(--ease), transform var(--m-state) var(--ease-out),
-              scale var(--m-state) var(--spring);
-}
-
-/* 一枚しか無いボタンは、いままでどおり真ん中に一つ。 */
+.tab svg, .tab-ico-face svg { width: 24px; height: 24px; stroke-width: 1.7; }  /* 入れもの：下の帯の席 */
+.tab .tab-ico { display: grid; place-items: center; width: 40px; height: 25px; }
 .tab-ico-face { grid-area: 1 / 1; display: grid; place-items: center; }
-.tab-ico-face svg { width: 22px; height: 22px; }  /* 入れもの：下の帯のタブ */
-
-/* ふた面のボタン。表は真ん中で大きく、裏は脇で小さく灰色。押すと
-   二つが中心を通ってすれ違います——同じ持ち場を分け合っていることが、
-   その動きで分かります。
-
-   脇に置くぶんは、**表に重ねません**。11pxでは表の絵（22px）の縁に
-   食い込んで、二つが重なった一つの絵に見えていました。22px離して
-   0.52倍まで落とすと、あいだに5pxの隙ができます。丸い下地（40px）から
-   はみ出しますが、それでいい——下地は「いま居るほう」の印なので、
-   待っているほうが外にいるのは正しい絵です。 */
-
-.tab[aria-selected="true"] { color: var(--c-primary-ink); font-weight: var(--fw-bold); }   /* 薄い朱（席の印）の上の字は -ink。絵は朱 */
-/* **地はもうここが持ちません。** いま居る席の印は、席ごとの丸ではなく
-   **席から席へ滑る一枚**（`.tab-lens`、下の節）になりました。
-   ここに `background` を戻すと、レンズの下にもう一枚の丸が出ます
-   ——滑っているあいだ、置いてきたほうの席に丸が残ったままになります。
-
-   持ち上げ（`translateY(-1px)`）と、押しているあいだの倍率
-   （`.tab.is-held .tab-ico`）はそのまま残します。前者は絵の座りの話、
-   後者は**指の下で起きること**で、どちらもレンズとは別の仕事です。 */
-.tab[aria-selected="true"] .tab-ico { transform: translateY(-1px); }
-.tab[aria-selected="true"] svg { stroke-width: 2.3; color: var(--c-primary); }
-
-/* いま居るところは、線ではなく面で言います。
-
-   三つのタブが同じ細さの線で並んでいると、どれが選ばれているかは緑の丸
-   （下地）だけが持っていました。下地は薄い緑なので、明るいところで見ると
-   ほとんど消えます。塗った絵なら、色が飛んでも形の重さが残ります。
-
-   塗りと線は同じ座標に重ねてあるので（util.js）、切り替わっても絵は
-   動きません。太らせるのではなく、面になる。 */
+.tab[aria-selected="true"] { color: var(--c-sel); font-weight: var(--fw-bold); }
+/* いまの席の絵は塗り。塗りと線は同じ座標に重ねてある（util.js）ので、切り替わっても絵は動かない。 */
 .tab[aria-selected="true"] .tab-ico-face.is-on .ui-ico .ico-line { display: none; }
 .tab[aria-selected="true"] .tab-ico-face.is-on .ui-ico .ico-solid { display: block; }
 
 /* ---- 押した席の絵が、一度だけ応える（docs/tabbar.md の「押した席の絵が応える」）----
-
-   押しているあいだの膨らみ（`.tab.is-held`）は**指が時計を持つ状態**で、これは
-   **離して席が決まった**という出来事への返事です。だから click で一度だけ
-   （`KN.motion.fire("poke")`）。絵ごとに違う動きをします——同じ跳ねが四つ
-   並ぶより、押した席が「その席らしく」返るほうが、どこを押したかが残るので。
-
-   - やること（checklist）… しゃがんで跳ねる
-   - 買うもの（cart）…… 押し出されて前輪が浮く（価格を見ているあいだも席の絵は
-     カートのまま——帯が言うのは席の名前なので。app.js の paintTabs）
-   - health（heart）…… 二拍打つ
-   - daily（book）……… 持ち上げられて傾く
-
-   **`translate` / `rotate` / `scale` の独立プロパティで書くこと。** 外側の
-   `.tab-ico` は `transform`（選ばれた席の持ち上げ）と `scale:`（押しているあいだの
-   膨らみ）を使っていて、ここはその内側の一枚なので取り合いは起きないが、
-   いつか `transform` を足す日のために。見分けは絵の名前（`data-sig`）——席の
-   絵が差し替わる日が来ても、動きは絵についていくように。 */
+   離して席が決まったことへの返事（KN.motion.fire("poke")）。絵ごとに違う動き。`translate`/`rotate`/`scale` の独立
+   プロパティで。見分けは絵の名前（data-sig）。 */
 .tab-ico-face.is-poke {
   animation: poke-hop var(--m-poke) var(--ease);
   transform-origin: 50% 85%;
@@ -1417,17 +1058,17 @@ a { color: var(--c-primary); }
 .tab-ico-face.is-poke[data-sig="book"]  { animation-name: poke-rock; transform-origin: 50% 100%; }
 
 @keyframes poke-hop {
-  0%   { translate: 0 0;    scale: 1; }
-  18%  { translate: 0 0;    scale: 1.12 .86; }
+  0%   { translate: 0 0; scale: 1; }
+  18%  { translate: 0 0; scale: 1.12 .86; }
   45%  { translate: 0 -5px; scale: .94 1.08; }
-  72%  { translate: 0 0;    scale: 1.06 .94; }
-  100% { translate: 0 0;    scale: 1; }
+  72%  { translate: 0 0; scale: 1.06 .94; }
+  100% { translate: 0 0; scale: 1; }
 }
 @keyframes poke-roll {
-  0%   { translate: 0 0;    rotate: 0deg; }
-  30%  { translate: 5px 0;  rotate: -9deg; }
+  0%   { translate: 0 0; rotate: 0deg; }
+  30%  { translate: 5px 0; rotate: -9deg; }
   62%  { translate: -2px 0; rotate: 4deg; }
-  100% { translate: 0 0;    rotate: 0deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 @keyframes poke-beat {
   0%   { scale: 1; }
@@ -1438,11 +1079,11 @@ a { color: var(--c-primary); }
   100% { scale: 1; }
 }
 @keyframes poke-rock {
-  0%   { translate: 0 0;    rotate: 0deg; }
+  0%   { translate: 0 0; rotate: 0deg; }
   28%  { translate: 0 -3px; rotate: -11deg; }
-  58%  { translate: 0 0;    rotate: 7deg; }
+  58%  { translate: 0 0; rotate: 7deg; }
   80%  { rotate: -2deg; }
-  100% { translate: 0 0;    rotate: 0deg; }
+  100% { translate: 0 0; rotate: 0deg; }
 }
 
 /* 設定の歯車は、押すと半周まわる（head.js）。歯は8つ（45度ごと）なので、半周で
@@ -1453,26 +1094,13 @@ a { color: var(--c-primary); }
   to   { rotate: 180deg; }
 }
 
-/* 数のバッジ。絵の右上に、少しはみ出して乗ります。
-
-   上端をカプセルから 3px 下げるのは、縁に食い込ませないためです——
-   浮いているカプセルの縁は形そのものなので、そこに何かが掛かると
-   「切れている」に見えます。カプセルを 64px にして、この 3px を
-   作りました（--tab-cap の注記）。 */
+/* 残りの数。絵の右肩に、指数のように小さく（丸い札にはしない）。 */
 .tab-badge {
   position: absolute;
-  top: 3px; left: 50%;
-  translate: 7px 0;
-  min-width: 16px; height: 16px;
-  padding: 0 5px;
-  border-radius: var(--r-full);
-  background: var(--c-accent);
-  color: var(--c-text-on);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  display: grid;
-  place-items: center;
-  line-height: 1;
+  top: 5px; left: 50%;
+  translate: 13px 0;
+  font: 800 14px / 1 var(--font-num);
+  color: var(--c-ink);
   /* 出てきたとき（0 → 1 件）は、ぽんと膨らんで現れる。数が変わったときの
      持ち上げ（`is-m-number`、app.js）は `transform`、これは `scale:` なので
      取り合わない。付くのは要素ができたときだけ（数が変わっても作り直さない）。 */
@@ -1487,97 +1115,51 @@ a { color: var(--c-primary); }
   animation: badge-in var(--m-poke) var(--spring) both, m-number var(--m-number) var(--ease-out);
 }
 
-/* ---------------- いま居る席の印は、滑る一枚 ----------------
-
-   席ごとの小さな丸（`.tab-ico` の地）をやめ、**席から席へ滑る一枚**に
-   しました（`js/tab-lens.js`）。大きさも席ぜんぶ——絵と名前の両方が入る
-   丸薬——に広げてあります。小さな丸が絵の後ろにだけあったころは、
-   「いまここ」が**絵の持ちもの**に見えて、席の持ちものに見えていません
-   でした。
-
-   **位置と大きさは JS が書き、見た目はここが持ちます。** 動くのは
-   `transform` だけなので、滑ってもレイアウトは一度も動きません。 */
+/* ---------------- いま居る席の印は、滑る一本 ----------------
+   位置と大きさは JS（js/tab-lens.js）が席の箱ぶん書き、見た目はここ。印そのものは箱の上の端の太い一本（::before）。
+   滑る長さは JS が --lens-ms へ書く。既定は 0ms ＝ 跳ぶ（組み直しや回転で置きなおすとき）。 */
 .tab-lens {
   position: absolute;
   left: 0; top: 0;
-  border-radius: var(--r-full);
-  background: var(--c-primary-soft);
   pointer-events: none;
-  /* **席の絵と字の後ろ**（あちらは z-index 1）。印は地であって、
-     字の上に乗るものではありません。 */
   z-index: 0;
-
-  /* 滑る長さは JS が `--lens-ms` へ書きます。**既定は 0ms ＝ 跳ぶ**
-     ——組み直しや画面の回転で置きなおすときに滑ってほしくないので。
-     `transition` の宣言そのものは CSS に置くこと（どこがどう動くかは
-     CSS が持つ、という決めごと。`cal-peek` の `--cal-ms` と同じ手）。
-
-     **二つを一本の宣言に並べてあります。** 別々の規則に分けると、
-     滑りと膨らみが重なったときに**あとに書いたほうだけ**が効いて、
-     もう片方が跳びます（`.tab-ico` の `transform` で一度踏んだ、
-     同じ詳細度どうしの取り合い）。 */
   --lens-ms: 0ms;
-  scale: 1;
-  transition: transform var(--lens-ms) var(--lens-ease, var(--ease-out)),
-              scale var(--m-state) var(--spring);
+  transition: transform var(--lens-ms) var(--lens-ease, var(--ease-out));
 }
+.tab-lens::before { content: ""; position: absolute; inset: -1px 0 auto; height: 4px; background: var(--c-sel); }
 
-/* 押しているあいだの二段目の膨らみ（`.tab-ico` から引き継いだぶん）。
-   **`scale:` の独立プロパティで書くこと。`transform` ではありません**
-   ——`transform` は位置に使っているので、同じところに書くと取り合います
-   （「帯を押しているあいだ、その席がふくらむ」の節）。 */
-.tab-lens.is-held {
-  scale: var(--hold-c);
-  transition: transform var(--lens-ms) var(--lens-ease, var(--ease-out)),
-              scale var(--m-press) var(--ease-out);
-}
-
-/* ---------------- ＋ は帯と同じ段の右に ----------------
-
-   ＋ は帯の右どなり（docs/redesign.md 2節・5節）。帯はそのぶん右を空ける（`--fab-room`）。前は帯の右端の上に
-   立っていて、行の右端の丸・値段にかぶった（W5）——同じ段に並べたので、送るあいだ引っ込める仕掛け（`.is-away`）も
-   外した。一覧の底の余白は帯のぶんだけ。
-   ＋ の無い画面（設定）では帯が右端まで。`--bar-x` は帯と＋のひと組の左右の空き。 */
-:root { --fab-size: 56px; --fab-room: 0px; --bar-x: var(--sp-3); }
-.has-fab { --fab-room: calc(var(--fab-size) + var(--sp-3)); }
-
-/* ＋ の置き場。カプセルの背の真ん中に揃える。 */
+/* ---------------- ＋ は角 ----------------
+   画面の右下の角いっぱいの、その日の色の一枚。帯と同じ背で、帯はそのぶん右を空ける。設定では出さず、帯が右端まで。 */
+:root { --fab-size: 74px; --fab-room: 0px; }
+.has-fab { --fab-room: var(--fab-size); }
 .has-fab .dock {
-  left: auto;
-  right: var(--bar-x);
-  bottom: calc(var(--tab-drop) + (var(--tab-cap) - var(--fab-size)) / 2);
-  z-index: calc(var(--z-bar) + 1);   /* 帯の裏の幕より前 */
+  left: auto; right: 0; bottom: 0;
+  width: var(--fab-size); height: var(--tabbar-space);
+  z-index: calc(var(--z-bar) + 1);
 }
-.has-fab .quick-add { justify-content: flex-end; }
-/* ＋ から立ち上がる候補も、右端にそろえます（＋ の真上から出るように）。 */
-.has-fab .fab-menu { align-items: flex-end; }
+.quick-add { height: 100%; }
+.add-fab { padding-bottom: var(--tab-drop); }
 
-/* キーボードが出ているあいだは、＋ も**引っ込みます**。
-
-   帯だけが消えて ＋ が残ると、書いている
-   欄の上に丸だけが浮きます（ダイエットの食事欄で実際にそうなりました）。
-   打っている最中に足すものは無いので、一緒に下がってもらいます。 */
+/* キーボードが出ているあいだは、＋ も帯と一緒に引っこむ（打っている欄の上に浮かない）。 */
 .has-fab.kb-open .dock { opacity: 0; pointer-events: none; transform: translateY(120%); }
 .has-fab .dock {
   transform-origin: 50% 100%;
   transition: opacity var(--m-nav) var(--ease), transform var(--m-nav) var(--ease-out);
 }
-/* 640〜839px：帯は窓いっぱいの幕のまま、カプセル（520px）と＋のひと組を真ん中に（窓の端から端まで伸ばさない）。
-   % は帯（＝窓の幅）に対して。840px からは左の列（下）。 */
+/* 640〜839px：＋の角を大きく（席は電話と同じく左の端から）。 */
 @media (min-width: 640px) and (max-width: 839.98px) {
-  :root { --bar-x: max(var(--sp-3), calc((100% - 588px) / 2)); }
+  :root { --fab-size: 92px; }
 }
 
 /* ---------------- 幅の広い画面（desk・docs/desk.md） ----------------
 
    840px から（Material の expanded。iPad の縦は電話と同じ、横とパソコンはこちら）。620px の列を
-   真ん中に置くのをやめ、下の帯は**左の縦の列**（同じカプセル・同じ席・同じ印）に、中身は残りの幅いっぱいに。
+   真ん中に置くのをやめ、下の帯は**左の縦の列**（同じ席・同じ印）に、中身は残りの幅いっぱいに。
    画面ごとの並べ方は screens.css の終わりの「幅の広い画面」。境目の数は JS（screen-notes.js の WIDE）にもある。
 
    帯は下に居ないので、画面が下に空けていたぶん（`--tabbar-space`）は 0。
-   **帯は窓の背いっぱいの平らな左の列**（段5。Notion・Things の形）：席は絵と名前を横に並べた行、いま居る席は滑る一枚
-   （tab-lens.js。縦に滑る）。ガラスのカプセル・縁の光・屈折・押した光・押してふくらむのは指の下で起きることなので出さない。
-   ノートの席では、席の行の下にノートの木（screens.css の「左の木」。`--side-nav-h` から下）。 */
+   **帯は窓の背いっぱいの平らな左の列**（段5）：席は絵と名前を横に並べた行、いま居る席は左の端の太い一本（tab-lens.js。縦に滑る）。
+   列の底は ＋ の一枚（列の幅いっぱい。電話の角と同じ形）。ノートの席では、席の行の下にノートの木（screens.css の「左の木」。`--side-nav-h` から下）。 */
 .rail-fold-btn, .rail-brand, .rail-find, .rail-mini, .rail-set { display: none; }   /* 左の列の道具と畳む口は広い幅だけ（下） */
 @media (min-width: 840px) {
   :root {
@@ -1585,7 +1167,7 @@ a { color: var(--c-primary); }
     --side-row: 42px; --side-gap: 4px; --side-pad: 14px;
     /* 席の行の下の端（ノートの木はここから）。上から 余白 20・印 34・さがす 12＋38＋10・席五つ。 */
     --side-nav-h: calc(114px + var(--side-row) * 5 + var(--side-gap) * 4 + var(--sp-2));
-    --fab-size: 60px;
+    --fab-size: 64px; --tab-drop: 0px;
   }
   /* 指で触る広い画面（iPad の横）は、席の行と畳む口を 44px に（W6。マウスの 36px は詰めた行）。 */
   @media (pointer: coarse) { :root { --side-row: 44px; } }
@@ -1600,10 +1182,10 @@ a { color: var(--c-primary); }
     width: var(--rail-w); height: auto;
     display: flex; flex-direction: column; gap: var(--side-gap);
     padding: 20px var(--side-pad) var(--side-pad);
-    background: var(--c-rail);
+    background: var(--c-rail); box-shadow: none;
     border-right: 1px solid var(--c-border);
   }
-  .tabbar::before, .tab-hold { display: none; }
+  .tab-lens::before { inset: 9px auto 9px calc(-1 * var(--side-pad)); width: 4px; height: auto; }
   .tab {
     flex: none; flex-direction: row; justify-content: flex-start; gap: var(--sp-3);
     height: var(--side-row);
@@ -1614,10 +1196,7 @@ a { color: var(--c-primary); }
   .tab[aria-selected="true"] { color: var(--c-text); }
   .tab .tab-ico { width: var(--ico); height: var(--ico); flex: none; }
   .tab svg, .tab-ico-face svg { width: var(--ico); height: var(--ico); }  /* 入れもの：左の列の席 */
-  .tab[aria-selected="true"] .tab-ico { transform: none; }
-  .tab.is-held, .tab.is-held .tab-ico, .tab-lens.is-held { scale: none; }
-  /* いまの席は札の色の一枚（影1）。印は滑る（tab-lens.js）。 */
-  .tab-lens { border-radius: var(--r-sm); background: var(--c-surface); box-shadow: var(--shadow-1); }
+  .tab.is-held { scale: none; }
   .tab-badge { position: static; translate: none; margin-left: auto; }
   @media (hover: hover) {
     :is(.tab:not([aria-selected="true"]), .rail-set, .rail-mini button):hover { background: color-mix(in srgb, var(--c-surface) 60%, transparent); color: var(--c-text); }
@@ -1625,42 +1204,42 @@ a { color: var(--c-primary); }
   :is(.tab, .rail-find, .rail-set, .rail-mini button):focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
   /* 列の頭：印と名前・さがす（⌘K）。下：小さな暦と settings（docs/redesign.md 5節）。 */
   .rail-brand, .rail-find, .rail-set { display: flex; align-items: center; flex: none; }
-  .rail-brand { gap: 10px; height: 34px; padding: 0 var(--sp-2); font: var(--fw-bold) 17px var(--font-display); letter-spacing: .06em; }
-  .rail-brand img { border-radius: var(--r-sm); }
+  .rail-brand { gap: 10px; height: 34px; padding: 0 var(--sp-2); font: var(--fw-bold) 17px var(--font); }
+  .rail-brand img { clip-path: inset(8%); }   /* 絵の角の丸みを切る */
   .rail-find {
     gap: var(--sp-2); height: 38px; margin: var(--sp-2) 0 6px; padding: 0 var(--sp-3);
-    border-radius: var(--r-sm); background: var(--c-surface); border: 1px solid var(--c-border);
-    color: var(--c-text-3); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
+    border-radius: var(--r-sm); background: color-mix(in srgb, var(--c-text) 6%, transparent);
+    color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
   }
   .rail-find svg { width: 17px; height: 17px; }  /* 入れもの：左の列のさがす */
-  .rail-find kbd { margin-left: auto; padding: 0 5px; border: 1px solid var(--c-border-2); border-radius: 5px; font: var(--fw-regular) 11px var(--font); }
+  .rail-find kbd { margin-left: auto; font: var(--fw-regular) 11px var(--font); }
   .rail-set {
     gap: var(--sp-3); height: var(--side-row); margin-right: calc(var(--side-row) + var(--sp-1)); padding: 0 var(--sp-3);
     border-radius: var(--r-sm); color: var(--c-text-2); font-size: var(--fs-md); pointer-events: auto; cursor: pointer;
   }
   .rail-set svg { width: var(--ico); height: var(--ico); }  /* 入れもの：左の列の settings */
-  :root[data-screen="settings"] .rail-set { background: var(--c-surface); box-shadow: var(--shadow-1); color: var(--c-text); }
-  .rail-mini {
-    display: block; flex: none; margin-top: auto; padding: var(--sp-3) 10px 10px; pointer-events: auto;
-    background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
-  }
+  :root[data-screen="settings"] .rail-set { color: var(--c-text); font-weight: var(--fw-bold); }
+  .rail-mini { display: block; flex: none; margin-top: auto; padding: var(--sp-3) 0; pointer-events: auto; }
   .rail-mini + .rail-set { margin-top: var(--sp-1); }
-  /* 棚（構6）：daily の席だけ・背の足りる窓だけ（低い窓は席と暦を優先）。背表紙は頁の棚の小さい形。 */
-  .rail-shelf .arc-shelf { min-height: 0; margin-top: var(--sp-5); padding: 0; gap: 4px; }  /* しおり（::before の -8px）が暦の最後の段に触れない */
-  .rail-shelf .arc-spine, .rail-shelf .arc-spine:hover { width: 28px; height: 60px; background: var(--spine); color: #fff; }
-  .rail-shelf .arc-spine b { font-size: var(--fs-sm); }
+  /* 棚（構6）：daily の席だけ・背の足りる窓だけ（低い窓は席と暦を優先）。 */
+  .rail-shelf .arc-shelf { gap: 0 var(--sp-4); padding: var(--sp-2) var(--sp-3) 0; }
+  .rail-shelf .arc-spine b { font-size: 21px; }
   :root:not([data-screen="todo"]) .rail-shelf { display: none; }
   @media (max-height: 859.98px) { .rail-shelf { display: none; } }
-  .rail-mini-h { display: flex; align-items: center; padding: 0 var(--sp-1) 6px; font: var(--fw-bold) var(--fs-md) var(--font-display); }
+  .rail-mini-h { display: flex; align-items: center; padding: 0 0 6px var(--sp-3); font: 700 20px var(--font-num); }
+  .rail-mini-h small { margin-right: 5px; font-size: 13px; font-weight: var(--fw-regular); color: var(--c-text-2); }
   .rail-mini-h b { margin-right: auto; }
-  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-full); color: var(--c-text-3); cursor: pointer; }
+  .rail-mini-h button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--c-text-2); cursor: pointer; }
   .rail-mini-h svg { width: var(--ico-sm); height: var(--ico-sm); }  /* 入れもの：小さな暦の ‹ › */
   .rail-mini-g { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
   .rail-mini-g i { font: var(--fw-regular) 11px/22px var(--font); color: var(--c-text-3); }
-  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-full); font: var(--fw-regular) 12px/28px var(--font-num); text-align: center; cursor: pointer; }
-  .rail-mini-g .is-out { color: var(--c-border-2); }
-  .rail-mini-g .is-here { box-shadow: inset 0 0 0 2px var(--c-primary); }
-  .rail-mini-g .is-today { background: var(--c-primary); color: var(--c-text-on); font-weight: var(--fw-bold); box-shadow: none; }
+  .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: var(--w, 400) 15px/28px var(--font-num); text-align: center; cursor: pointer; }
+  .rail-mini-g [data-wd="6"] { color: var(--c-sat); }
+  .rail-mini-g [data-wd="0"] { color: var(--c-sun); }
+  .rail-mini-g .is-out { color: var(--c-text-3); }
+  /* 見ている日は塗り、今日は下線（上の帯の暦と同じ）。 */
+  .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); }
+  .rail-mini-g .is-here { background: var(--c-primary-fill); color: var(--c-text-on); border-radius: var(--r-sm); }
   /* ノートの席は木が列を使う。畳んだ列・背の低い窓にも暦は出さない。 */
   :root:is([data-screen="notes"], .rail-fold) .rail-mini { display: none; }
   @media (max-height: 719.98px) { .rail-mini { display: none; } .rail-set { margin-top: auto; } }
@@ -1669,26 +1248,16 @@ a { color: var(--c-primary); }
   :root:not(.rail-fold) .topbar .js-search-btn { display: none; }
   /* 送り棒は細く地の色に（Windows の太い灰の棒が紙と列のあいだに立っていた。Mac の重ねる棒には効かない）。 */
   * { scrollbar-width: thin; scrollbar-color: var(--c-border-2) transparent; }
-  /* ＋は左の列の底（帯と同じ段＝電話の考えのまま。右下の角では右の段の行の端・丸にかぶった——W5）。
-     列はそのぶん底を空け、畳む口・ノートの木も上へ。候補は右へ開く（下の電話の横と同じ）。 */
-  .has-fab { --rail-fab: calc(var(--fab-size) + var(--sp-3)); }
-  /* ノートの席の＋は左の列の「新しいノート」と近道 N（意5。畳んだ列は丸のまま）。開くと絵だけ傾く。 */
-  :root[data-screen="notes"]:not(.rail-fold).has-fab { --rail-fab: calc(44px + var(--sp-3)); }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab {
-    display: flex; gap: var(--sp-2); justify-content: center; width: calc(var(--rail-w) - 1px - var(--side-pad) * 2); height: 44px;
-    border-radius: var(--r-md); font: var(--fw-bold) var(--fs-md) var(--font);
-  }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab.is-open { transform: none; animation: none; }
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab svg { width: 20px; height: 20px; transition: rotate var(--m-press) var(--ease); }  /* 入れもの：左の列の新しいノート */
-  :root[data-screen="notes"]:not(.rail-fold) .add-fab.is-open svg { rotate: 45deg; }
+  /* ＋は左の列の底いっぱいの一枚。列はそのぶん底を空け、畳む口・ノートの木も上へ。候補は同じ左の端で上へ開く。 */
+  .has-fab { --rail-fab: calc(var(--fab-size) - var(--side-pad) + var(--sp-2)); }
+  .has-fab .dock, .rail-fold.has-fab .dock { left: 0; right: auto; bottom: 0; width: calc(var(--rail-w) - 1px); height: var(--fab-size); }
+  /* ノートの席の＋は「新しいノート」と近道 N（意5。畳んだ列は絵だけ）。 */
+  :root[data-screen="notes"]:not(.rail-fold) .add-fab { display: flex; align-items: center; gap: var(--sp-2); justify-content: center; font: var(--fw-bold) var(--fs-md) var(--font); }
+  :root[data-screen="notes"]:not(.rail-fold) .add-fab svg { width: 22px; height: 22px; }  /* 入れもの：左の列の新しいノート */
   :root[data-screen="notes"]:not(.rail-fold) .add-fab :is(.fab-name, .fab-key) { display: inline; }
-  .add-fab .fab-key { padding: 0 5px; border: 1px solid color-mix(in srgb, var(--c-text-on) 50%, transparent); border-radius: 5px; font: var(--fw-regular) 11px var(--font); }
+  .add-fab .fab-key { font: var(--fw-regular) 11px var(--font); opacity: .8; }
   .has-fab .tabbar { padding-bottom: calc(var(--side-pad) + var(--rail-fab)); }
-  .has-fab .dock { left: var(--side-pad); right: auto; bottom: var(--side-pad); }
-  .rail-fold.has-fab .dock { left: calc((var(--rail-w) - 1px - var(--fab-size)) / 2); }
-  .has-fab .quick-add { justify-content: flex-start; }
-  .has-fab .fab-menu { align-items: flex-start; }
-  .head-name.is-sub { max-width: calc(100vw - var(--rail-w) - 128px); }
+  .fab-menu { right: auto; left: 0; min-width: 100%; clip-path: inset(100% 0 0); }
   /* 画面は帯と同じ向きへ流れる（docs/screens-nav.md）——帯が縦なので縦に。一面ぶん滑らせると大きな画面では
      重いので、少しだけずらして入れ替える（Material の shared axis）。出ていく面は先に薄れる。 */
   .screen.is-active.is-in-r { animation-name: desk-in-dn; }
@@ -1726,25 +1295,20 @@ a { color: var(--c-primary); }
   .tabbar, .rail-fold .tabbar { padding: var(--sp-2) var(--sp-2) 0 calc(var(--sp-2) + var(--safe-l)); }
   .rail-fold-btn, .rail-brand, .rail-find, .rail-set { display: none; }
   .app { padding-right: var(--safe-r); }
-  /* ＋は列の底（右下の角では行の右端の丸に重なった）。行を隠さないので送るあいだも引っ込まない。 */
-  .has-fab .dock, .rail-fold.has-fab .dock { left: calc(var(--safe-l) + (64px - var(--fab-size)) / 2); right: auto;
-    bottom: calc(var(--sp-3) + var(--safe-b)); z-index: calc(var(--z-bar) + 1); }
-  .has-fab .quick-add { justify-content: flex-start; }
-  .has-fab .fab-menu { align-items: flex-start; }
+  /* ＋は列の底いっぱい（右下の角では行の右端の丸に重なった）。行を隠さないので送るあいだも引っ込まない。 */
+  :root { --fab-size: 58px; }
+  .has-fab .dock, .rail-fold.has-fab .dock { height: calc(var(--fab-size) + var(--safe-b)); padding-left: var(--safe-l); z-index: calc(var(--z-bar) + 1); }
   .toast-root { left: calc(var(--rail-w) + var(--sp-4)); bottom: calc(var(--sp-3) + var(--safe-b)); }
   /* 窓の背が低い：題・暦・道具を一段に（題の右に週。月を開いても題は左上のまま）。帯と行の器は外し、
      中の題とボタンを .head の格子に並べる。暦の詰めは screens.css の同じ名前の節。 */
   /* 写真の段は取らない（背が足りない）：地の色の一段に墨の字、盆は形を持たない。 */
-  .deck { --tray-lap: 0px; }
-  .head, .head[data-sky] { --head-ink: var(--c-text); --head-disc: var(--c-surface-2); --head-ring: transparent; background: var(--c-bg); }
-  .head[data-sky]::before, .head-eye { display: none; }
-  .head[data-sky] .topbar-dayrow { text-shadow: none; }
-  .topbar-day .topbar-title, .head-name { font-size: var(--fs-2xl); }
-  .head-tray { padding: 0; min-height: 0; border-radius: 0; background: none; }
+  .head, .head[data-sky] { --head-ink: var(--c-text); background: var(--c-bg); }
+  .head[data-sky]::before { display: none; }
+  .head-tray { padding: 0; min-height: 0; background: none; }
   .head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-auto-columns: auto; column-gap: var(--sp-3);
     align-items: start; padding: var(--sp-1) var(--sp-4) 0 0; }
   .head > .topbar, .topbar-row { display: contents; }
-  .topbar-dayrow { grid-row: 1; grid-column: 1; align-self: start; margin-top: var(--sp-2); margin-left: var(--sp-4); }
+  .topbar-dayrow { grid-row: 1; grid-column: 1; align-self: start; margin: 6px 0 0 var(--gut); }
   .topbar-row > .icon-btn { grid-row: 1; margin-top: var(--sp-1); }
   .head > .head-tray { grid-row: 1; grid-column: 2; min-width: 0; }
   /* 月を開いたら暦は右に立て（道具の下）、紙は題の下の左へ（月の背ぶん紙を下げると、題の下が空いて紙は窓の
@@ -1753,7 +1317,7 @@ a { color: var(--c-primary); }
   .head.is-month { position: absolute; inset: 0; }
   .head.is-month .topbar-dayrow { grid-column: 1 / 3; justify-self: start; }   /* 道具は右上のまま */
   .head.is-month > .head-tray { grid-area: auto; position: absolute; top: calc(var(--sp-1) * 2 + 40px); right: var(--sp-4); width: var(--side-cal-w); }
-  .head.is-month ~ .panes { margin: calc(var(--sp-3) + 40px) calc(var(--side-cal-w) + var(--sp-4) * 2) 0 0; }
+  .head.is-month ~ .panes { margin: 60px calc(var(--side-cal-w) + var(--sp-4) * 2) 0 0; }
 }
 /* 境目（js/desk-split.js）：左の列・ノートの一覧の右の線を引く口。マウスの端末の広い幅だけ。線の上に 8px の口、
    指したとき・引くあいだ・カーソルがあるときだけ線を太く。一覧の口は screens.css の「ノートの右の段」。 */
@@ -1778,14 +1342,23 @@ a { color: var(--c-primary); }
 @keyframes desk-out-dn { 40%, 100% { opacity: 0; transform: translateY(var(--desk-shift)); } }
 
 /* =========================================================
-   基調色（設定 → 外観 → 基調色。装い「手帳」のとき）
+   刷り色（設定 → 外観 → 色。docs/look.md の「七曜」）
 
-   明暗とは別の軸。差し替えるのは主色の三つ（primary・-soft・-ink。-2 と -fill はそこから出る）。
-   今の八つの id のまま、同じ濃さの伝統色に引き直した（地の上の字 4.5 以上・白字 5 以上）。「季節」は今日の節気の色
-   （js/app.js が data-sekki を付ける）。既定の朱には規則が無い（:root の素の値）。
-   明るい面の値（--a-p・-s・-i）と暗い面の値（--a-np・-ns・-ni）を一行で持ち、下の三つの規則が面に合うほうを渡す
-   ——基調ごとに暗い面を二度書かない。
+   既定は「曜日」：見ている日の曜日の字が、そのまま色になる（d0＝日・祝日 〜 d6＝土。js/app.js の applyInk が付ける）。
+   土日は暦の約束どおり青と赤。一行に、明るい面の 字（--a-p）・線と図（-g）・塗り（-f）・塗りの上の字（-o）・薄い地（-s）・
+   その上の字（-i）と、暗い面の 字と塗り（-np）・薄い地（-ns）・その上の字（-ni）。-g・-f・-o が無い色は字の色と白。
+   明るい色（火・金）は墨を上に重ねて刷る（白抜きにしない）。どれも字は 4.5・線は 3 以上（tests/attire.js）。
    ========================================================= */
+/* data-ink … 頁とは別の日を言う数字（これからの二週間・social の日付）は、その日の曜日の色で刷る（util.js の inkOf）。「曜日」のときだけ。 */
+:root[data-accent^="d"] [data-ink] { --a-g: initial; --a-f: initial; --a-o: initial; }
+:root[data-accent="d1"], :root[data-accent^="d"] [data-ink="1"] { --a-p: #4b3fa8; --a-s: #ecebf8; --a-i: #3a3088; --a-np: #aba3ff; --a-ns: #2a2650; --a-ni: #cdc8ff; }  /* 月：月夜 */
+:root[data-accent="d2"], :root[data-accent^="d"] [data-ink="2"] { --a-p: #c23e05; --a-g: #f04e12; --a-f: #ff5a1f; --a-o: #15171a; --a-s: #ffe9df; --a-i: #a03200; --a-np: #ff8a57; --a-ns: #4a2212; --a-ni: #ffbfa0; }  /* 火 */
+:root[data-accent="d3"], :root[data-accent^="d"] [data-ink="3"] { --a-p: #00747f; --a-g: #00899a; --a-f: #007f8c; --a-s: #def1f3; --a-i: #005a63; --a-np: #4fc8d4; --a-ns: #0e363b; --a-ni: #9be3ea; }  /* 水 */
+:root[data-accent="d4"], :root[data-accent^="d"] [data-ink="4"] { --a-p: #15702f; --a-g: #1e9142; --a-f: #1a8038; --a-s: #e0f2e4; --a-i: #0f5a25; --a-np: #63cc82; --a-ns: #14381f; --a-ni: #a6e6b8; }  /* 木 */
+:root[data-accent="d5"], :root[data-accent^="d"] [data-ink="5"] { --a-p: #7e5a00; --a-g: #b27c00; --a-f: #f2b600; --a-o: #15171a; --a-s: #fcf0cb; --a-i: #6b4c00; --a-np: #f2be3a; --a-ns: #3b2f0b; --a-ni: #f9dd93; }  /* 金 */
+:root[data-accent="d6"], :root[data-accent^="d"] [data-ink="6"] { --a-p: #0062ad; --a-g: #0075cc; --a-f: #0068b7; --a-s: #e1eef8; --a-i: #005191; --a-np: #74b8ff; --a-ns: #10304f; --a-ni: #aad3ff; }  /* 土 */
+:root[data-accent="d0"], :root[data-accent^="d"] [data-ink="0"] { --a-p: #d8000f; --a-g: #e60012; --a-f: #e60012; --a-s: #fde6e8; --a-i: #b0000d; --a-np: #ff7a72; --a-ns: #4a1a1c; --a-ni: #ffb3ae; }  /* 日・祝日 */
+:root[data-accent="orange"] { --a-p: #bf4128; --a-s: #f9e6df; --a-i: #8e2e1b; --a-np: #ee8468; --a-ns: #46261d; --a-ni: #f6b29f; }  /* 朱 */
 :root[data-accent="blue"]    { --a-p: #2b5a8c; --a-s: #dfe8f2; --a-i: #1e4268; --a-np: #8db5e2; --a-ns: #1f3147; --a-ni: #b9d2ee; }  /* 藍 */
 :root[data-accent="green"]   { --a-p: #3f6b2f; --a-s: #e3ecd9; --a-i: #2c4d20; --a-np: #9cc487; --a-ns: #26351d; --a-ni: #c3dcb5; }  /* 松葉 */
 :root[data-accent="violet"]  { --a-p: #6b4a94; --a-s: #ebe3f3; --a-i: #4d3370; --a-np: #b9a2e0; --a-ns: #30264a; --a-ni: #d5c6ee; }  /* 江戸紫 */
@@ -1818,25 +1391,23 @@ a { color: var(--c-primary); }
 :root[data-accent="season"][data-sekki="21"] { --a-p: #8f5a66; --a-s: #faeaed; --a-i: #764450; --a-np: #c28c97; --a-ns: #312125; --a-ni: #dbb8bf; }
 :root[data-accent="season"][data-sekki="22"] { --a-p: #4d715d; --a-s: #e8f1eb; --a-i: #375a47; --a-np: #7ea28e; --a-ns: #1f2923; --a-ni: #aec4b7; }
 :root[data-accent="season"][data-sekki="23"] { --a-p: #5e721f; --a-s: #ecf1e1; --a-i: #495b04; --a-np: #8da357; --a-ns: #232914; --a-ni: #b7c598; }
-:root[data-accent] { --c-primary: var(--a-p, #bf4128); --c-primary-soft: var(--a-s, #f7e3da); --c-primary-ink: var(--a-i, #8e2e1b); }
-/* 藍を主色にしたら、予定・値段の藍は朱へ（主色と役目の色が同じにならない）。 */
-:root[data-accent="blue"] { --c-ai: #bf4128; --c-ai-soft: #f7e3da; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-accent] { --c-primary: var(--a-np, #ee8468); --c-primary-soft: var(--a-ns, #46261d); --c-primary-ink: var(--a-ni, #f6b29f); }
-  :root:not([data-theme="light"])[data-accent="blue"] { --c-ai: #ee8468; --c-ai-soft: #46261d; }
+:root[data-accent], :root[data-accent^="d"] [data-ink] {
+  --c-primary: var(--a-p, #15171a); --c-primary-soft: var(--a-s, #eceef0); --c-primary-ink: var(--a-i, #15171a);
+  --c-ink: var(--a-p, #15171a); --c-fig: var(--a-g, var(--a-p, #15171a)); --c-primary-fill: var(--a-f, var(--a-p, #15171a)); --c-text-on: var(--a-o, #fff);
 }
-:root[data-theme="dark"][data-accent] { --c-primary: var(--a-np, #ee8468); --c-primary-soft: var(--a-ns, #46261d); --c-primary-ink: var(--a-ni, #f6b29f); }
-:root[data-theme="dark"][data-accent="blue"] { --c-ai: #ee8468; --c-ai-soft: #46261d; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent], :root:not([data-theme="light"])[data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+}
+:root[data-theme="dark"][data-accent], :root[data-theme="dark"][data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+[data-ink] { --c-ink-2: color-mix(in srgb, var(--c-fig) 58%, var(--c-bg)); --c-ink-4: color-mix(in srgb, var(--c-fig) 13%, var(--c-bg)); }   /* 濃淡もその日の色から引き直す */
 
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
    灰の字と線を一段濃く。オフの人には何も変わらない。面は塗ってあるので、ほかに足すものは無い。 */
 @media (prefers-contrast: more) {
-  :root { --c-text-2: #463e34; --c-text-3: #4f463b; --c-border: #bfb39c; --c-border-2: #a89c84; }
-  :root[data-attire="modern"] { --c-text-2: #3c3e45; --c-text-3: #474950; --c-border: #c4c1b9; --c-border-2: #a5a29a; }
-  :root[data-theme="dark"] { --c-text-2: #d8d0c2; --c-text-3: #c4bbac; --c-border: #5a5247; --c-border-2: #6c6357; }
-  :root[data-theme="dark"][data-attire="modern"] { --c-text-2: #d2d3d8; --c-text-3: #bdbec5; --c-border: #4a4c54; --c-border-2: #5e6068; }
+  .day-d { --p: 100% !important; }
+  :root, :root[data-paper] { --c-text-2: #33363b; --c-text-3: #43474d; --c-border: #a9aeb6; --c-border-2: #8b919a; }
+  :root[data-theme="dark"] { --c-text-2: #d5d8dc; --c-text-3: #bcc0c7; --c-border: #50555d; --c-border-2: #6a7079; }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --c-text-2: #d8d0c2; --c-text-3: #c4bbac; --c-border: #5a5247; --c-border-2: #6c6357; }
-  :root:not([data-theme="light"])[data-attire="modern"] { --c-text-2: #d2d3d8; --c-text-3: #bdbec5; --c-border: #4a4c54; --c-border-2: #5e6068; }
+  :root:not([data-theme="light"]) { --c-text-2: #d5d8dc; --c-text-3: #bcc0c7; --c-border: #50555d; --c-border-2: #6a7079; }
 }

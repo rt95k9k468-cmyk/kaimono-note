@@ -65,9 +65,11 @@
   ];
 
   const byId = (id) => KINDS.find((k) => k.id === id) || KINDS[KINDS.length - 1];
-  /* ビールの糖質オフ・ゼロ系は 30kcal/100ml、度数4%は 26kcal/100ml（ふつうは kind の目安）。 */
+  /* ビールの糖質オフ・ゼロ系は 30kcal/100ml、度数4%は 26kcal/100ml（ふつうは kind の目安）。
+     ウイスキーは糖質がほぼ無いので度数に比例（目安は40%向け。50%を237で数えると2割低い）。 */
   const kcal100Of = (kind, text, abv) =>
-    kind.id !== "beer" ? kind.kcal100
+    kind.id === "whisky" && abv > 0 ? kind.kcal100 * abv / kind.abv
+      : kind.id !== "beer" ? kind.kcal100
       : /糖質\s*(オフ|ゼロ|0|ｾﾞﾛ|off)/i.test(String(text || "").normalize("NFKC")) ? 30
       : abv === 4 ? 26 : kind.kcal100;
 
@@ -375,18 +377,19 @@
      毎晩書くのは、たいてい同じもの。それを毎回キーボードで打たせるより、
      札を押して本数を −/＋ で変えるだけにします。
 
-     **札は固定の8つ**です（ビール・糖質ゼロ・ビール4%・ビール6%・
-     焼酎・焼酎半分・ワイン・ワイン半分）。記録から札を作ると、銘柄や度数ごとに
+     **札は固定の10**です（ビール・糖質ゼロ・ビール4%・ビール6%・
+     焼酎・焼酎半分・ワイン・ワイン半分・ウイスキー50%の30ml／15ml）。記録から札を作ると、銘柄や度数ごとに
      札が増えて多すぎる。
-     札の字は名前だけ（量は押したあとの行と読み下しに出る）。
-     並びは 縦に同じ種類：
+     札の字は名前だけ（量は押したあとの行と読み下しに出る）。ウイスキーだけは量の違いなので量を出す。
+     並びは 縦に同じ種類。ウイスキーは3段目に横長で二つ（wide。5列にすると字が切れる）：
          ビール  ビール4%  焼酎  ワイン
          糖質0   ビール6%  焼酎半  ワイン半
+         ウイスキー30ml   ウイスキー15ml
      **保存の形は書いたときと同じ一件**です（新しい欄は足しません）。
      raw には、読み直せば同じ中身になる文を入れておきます——「直す」の紙は
      raw を欄に出して読み直すので。 */
 
-  const FAV_MAX = 8;
+  const FAV_MAX = 10;
   // 並びは「縦に同じ種類」＝ 列ごとに二つ。画面側は grid-auto-flow: column で置く。
   const FAV = [
     { kind: "beer",   name: "",         ml: 350, abv: 5,  unit: "本", label: "ビール",       icon: "beer" },
@@ -397,21 +400,23 @@
     { kind: "shochu", name: "",         ml: 35,  abv: 25, unit: "杯", label: "焼酎 半分",    icon: "drink" },
     { kind: "wine",   name: "",         ml: 700, abv: 12, unit: "本", label: "ワイン",       icon: "wine" },
     { kind: "wine",   name: "",         ml: 350, abv: 12, unit: "本", label: "ワイン 半分",  icon: "wine" },
+    { kind: "whisky", name: "",         ml: 30,  abv: 50, unit: "杯", label: "ウイスキー 30ml", icon: "whisky", wide: true },
+    { kind: "whisky", name: "",         ml: 15,  abv: 50, unit: "杯", label: "ウイスキー 15ml", icon: "whisky", wide: true },
   ];
   const round1 = (n) => Math.round(n * 10) / 10;
   const favKey = (t) => [t.kind, t.name || "", t.ml, t.abv].join("|");
 
   /**
-   * よく飲むものの札（固定の8つ）。引数は今までの呼び出しと合わせるために残してある。
-   * @returns {Array<{key,kind,kindLabel,name,ml,abv,unit,estimated,label,detail,icon}>}
+   * よく飲むものの札（固定の10）。引数は今までの呼び出しと合わせるために残してある。
+   * @returns {Array<{key,kind,kindLabel,name,ml,abv,unit,estimated,label,detail,icon,wide}>}
    */
   function favorites() {
     return FAV.map((f) => {
       const k = byId(f.kind);
       return {
         kind: f.kind, kindLabel: k.label, name: f.name, ml: f.ml, abv: f.abv,
-        unit: f.unit, estimated: true, label: f.label, icon: f.icon,
-        detail: `${f.label} ${trim(f.ml)}ml`, key: favKey(f),
+        unit: f.unit, estimated: true, label: f.label, icon: f.icon, wide: !!f.wide,
+        detail: /\dml$/.test(f.label) ? f.label : `${f.label} ${trim(f.ml)}ml`, key: favKey(f),
       };
     });
   }

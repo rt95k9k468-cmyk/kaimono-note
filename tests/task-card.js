@@ -1,18 +1,69 @@
-/* やることの紙は、四隅の丸いカード。既にある用事は、その行から広がって出て、その行へ縮んで戻る
+/* やることの紙は、窓の底と左右の端に着く一枚（角は 0）。既にある用事は、その行から広がって出て、その行へ縮んで戻る
    （2026年10月9日・利用者の希望。ui.js の growCard / shrinkCard / cardShift、sheet の card）。
-   - 行から開いても、＋なしで開いても（KN.screens.todo.open）、四隅の丸いカード（is-fab-card）
+   - 行から開いても、＋なしで開いても（KN.screens.todo.open）、同じ形（is-fab-card）
    - 開きはじめの紙の箱は行の箱（寄せて縮めた transform。clip-path は使わない＝docs/redesign.md 7節）、開ききると紙ぜんぶ
    - 行が紙より上にあっても（紙は中身ぶんの高さで下に浮く）、窓は行から出る（紙ごと寄せる）
    - 閉じると窓は行の箱へ縮み、片づく。行の中に隠したもの（行・丸薬）は残らない
    - 閉じてすぐ別の行を押せる（縮んで帰るあいだ、覆いが指を食べない）
    - 動きを減らす設定では窓を動かさない（カードのまま）
    - 貼った帯（保存）の地は紙の地と同じ（＋のカード・.is-card）。暗い面の頭の点は丸の中の絵と同じ色
+   - 足もとの「保存」は、変えるまで「閉じる」。中身が一番上なら、紙のどこを下へ引いても閉じる（指）
+   - 手順を足しても消しても、紙と段は跳ばずに寄せる（ui.js の flow）
    - 席1 に線の下の札は無い（構4b の二つめ。構3 の札は外した）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/task-card.js */
 const { open, checker } = require("./lib");
 
 (async () => {
   const t = checker("task-card");
+  /* ---- 中身が一番上なら、紙のどこを下へ引いても閉じる（iPhone の紙と同じ。ui.js の freeAt）。本物の指で。
+     別の窓なので、下の確かめと同時に流して最後に待つ ---- */
+  const finger = (async () => {
+    const p = await open({ touch: true }), pg = p.page, cdp = await pg.context().newCDPSession(pg);
+    const T = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1 }] });
+    const pull = async (x, y, d) => { await T("touchStart", x, y); for (let i = 1; i <= 8; i++) { await T("touchMove", x, y + d * i / 8); await pg.waitForTimeout(12); } await T("touchEnd"); await pg.waitForTimeout(800); };
+    const id = await pg.evaluate(() => { KN.app.showScreen("todo"); return KN.store.addTodo({ title: "引く用事", due: KN.util.todayKey(), time: "10:00", minutes: 30, memo: "一行\n".repeat(40) }).id; });
+    const openT = async () => { await pg.evaluate((i) => KN.screens.todo.open(i), id); await pg.waitForTimeout(900); };
+    const n = () => pg.locator(".sheet.is-open").count();
+    const at = (sel) => pg.evaluate((s) => { const r = document.querySelector(`.sheet.is-open ${s}`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    await openT();
+    let q = await at(".js-row-time");
+    await T("touchStart", q[0], q[1]); await T("touchMove", q[0], q[1] + 4); await T("touchEnd");
+    await pg.waitForTimeout(500);
+    t.check("押すつもりの指が少しふるえても、押したことになる", await pg.locator(".note-pop.is-open").count() === 1 && await n() === 1);
+    await pg.keyboard.press("Escape");
+    await pg.waitForTimeout(400);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 120; });
+    await pull(q[0], 500, 220);
+    t.check("送ってある中身を下へ引いても、閉じずに送る", await n() === 1);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], -160);
+    t.check("上へ送る指では閉じない", await n() === 1);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("一番上で中身を下へ引くと閉じる", await n() === 0);
+    await openT();
+    await pg.evaluate(() => { const e = document.querySelector(".sheet.is-open .js-title"); e.value = "引いた用事"; e.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    await pg.waitForTimeout(900);
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("書きかけは、引いて閉じても残る", await n() === 0 && await pg.evaluate((i) => KN.store.getTodo(i).title, id) === "引いた用事");
+    await openT();
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .js-title").focus(); visualViewport.dispatchEvent(new Event("resize")); });
+    await pg.waitForTimeout(400);
+    const kb = () => pg.evaluate(() => document.documentElement.classList.contains("kb-open"));
+    const was = await kb();
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 200);
+    const one = [was, await n(), await kb()].join();
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("打っているあいだの一払いはキーボードを下げるだけ、次の一払いで閉じる", one === "true,1,false" && await n() === 0, one);
+    t.check("エラーなし（指）", p.errors.length === 0, p.errors.join("\n"));
+    await p.browser.close();
+  })();
+
   const { browser, page, errors } = await open();
 
   await page.evaluate(() => {
@@ -31,9 +82,8 @@ const { open, checker } = require("./lib");
   });
   const isCard = () => page.evaluate(() => {
     const el = document.querySelector(".sheet.is-open"), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return el.classList.contains("is-fab-card") && r.left >= 6 && innerWidth - r.right >= 6
-      && innerHeight - r.bottom >= 6 && parseFloat(cs.borderBottomLeftRadius) > 10
-      && parseFloat(cs.borderTopLeftRadius) > 10;
+    return el.classList.contains("is-fab-card") && Math.abs(r.left) < 1 && Math.abs(innerWidth - r.right) < 1 && Math.abs(innerHeight - r.bottom) < 1
+      && parseFloat(cs.borderBottomLeftRadius) === 0 && parseFloat(cs.borderTopLeftRadius) === 0;
   });
   /* 紙の見えている箱（transform のかかったあとの箱）を毎フレーム控える。紙が片づくまで、
      上限 3 秒。コマはページの中に溜めてあとで読む（fab-home と同じ）。clip … 紙を動かす動き（transform）が掛かっているか。 */
@@ -82,7 +132,7 @@ const { open, checker } = require("./lib");
     if (block === "above") await row.locator(".tl-open").evaluate((el) => el.click());
     else await row.locator(".tl-open").click();
     const opened = await stopRec(900);
-    t.check(`${label}：四隅の丸いカード`, await isCard());
+    t.check(`${label}：窓の底と左右の端に着く`, await isCard());
     const rest = await page.evaluate(() => {
       const r = document.querySelector(".sheet.is-open").getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
@@ -143,7 +193,7 @@ const { open, checker } = require("./lib");
     const id = await rowOf("試験の用事").getAttribute("data-todo-id");
     await page.evaluate((i) => KN.screens.todo.open(i), id);
     await page.waitForTimeout(900);
-    t.check("行を押さずに開いてもカード", await isCard());
+    t.check("行を押さずに開いても同じ形", await isCard());
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
   }
@@ -159,7 +209,7 @@ const { open, checker } = require("./lib");
     await row.locator(".tl-open").click();
     const f = await stopRec(500);
     t.check("動きを減らす設定：窓を動かさない", f.every((x) => !x.clip), String(f.filter((x) => x.clip).length));
-    t.check("動きを減らす設定：カード", await isCard());
+    t.check("動きを減らす設定：同じ形", await isCard());
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -214,13 +264,14 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(700);
   }
 
-  /* ---- RM：記録の紙の頭は、押したカードの絵から飛ぶ ---- */
+  /* ---- RM：記録の紙の頭の絵は、押した所に絵があればそこから飛び、無ければその場で立つ ---- */
   {
     await page.evaluate(() => { KN.store.addWeight({ day: KN.util.todayKey(), kg: 64 }); KN.app.showScreen("diet"); });
     await page.waitForTimeout(900);
     await page.click("#screen-diet .diet-hero-value", { noWaitAfter: true });
     await page.waitForTimeout(60);
-    t.check("記録の頭：体重のカードの絵から飛ぶ", await page.evaluate(() => !!document.querySelector(".sheet-morph.hero-node") && !document.querySelector(".rec-hero.is-pop")));
+    const pop = await page.evaluate(() => ({ fly: !!document.querySelector(".sheet-morph.hero-node"), pop: !!document.querySelector(".rec-hero.is-pop"), ico: !!document.querySelector(".sheet.is-open .hero-node svg") }));
+    t.check("記録の頭：押した所に絵が無い（体重は数だけ）ので、絵はその場で立つ", !pop.fly && pop.pop && pop.ico, JSON.stringify(pop));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
     /* 点検18：からだの記録の紙（歩数ほか）にも頭の絵の台・説明の文なし・本物に見える欄の字なし。 */
@@ -252,6 +303,27 @@ const { open, checker } = require("./lib");
       return out;
     });
     t.check("点検13：長い用事の紙でも「保存」は下に見える・打っているあいだは貼らない", foot.seen && foot.pos === "sticky" && foot.typing === "static", JSON.stringify(foot));
+    /* 打っているあいだ足もとが隠れていれば、頭の右に同じ釦（鍵盤を閉じる一手を省く）。変えていない紙（閉じる）には出さない。
+       送って足もとが見えたら引っこむ。押せば足もとを押したのと同じ。 */
+    const ok = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.documentElement;
+      const sh = [...document.querySelectorAll(".sheet.is-open")].pop(), up = sh.querySelector(".sheet-ok"), body = sh.querySelector(".sheet-body");
+      /* 台本では欄に触れていないと .kb-open がすぐ外れるので、見る拍ごとに付け直す。 */
+      const seen = async () => { root.classList.add("kb-open"); await wait(90); return up.getClientRects().length ? up.textContent : ""; };
+      const out = { rest: up.getClientRects().length ? up.textContent : "" };
+      root.classList.add("kb-open"); body.scrollTop = 0; await wait(200);
+      out.same = await seen();                                                    // 変えていない（足もとは「閉じる」）
+      const t = sh.querySelector(".js-title"); t.value = "長い用事を直す"; t.dispatchEvent(new Event("input", { bubbles: true })); await wait(250);
+      out.typing = await seen(); out.h = Math.round(up.getBoundingClientRect().height);
+      body.scrollTop = body.scrollHeight; await wait(200);
+      out.end = await seen(); body.scrollTop = 0; await wait(200);
+      await seen(); up.click(); await wait(500);
+      root.classList.remove("kb-open");
+      out.saved = KN.store.get().todos.some((x) => x.title === "長い用事を直す");
+      return out;
+    });
+    t.check("打っているあいだ、隠れた「保存」は頭の右に（変えていなければ出さない・足もとが見えたら引っこむ・押せば保存）",
+      !ok.rest && !ok.same && ok.typing === "保存" && ok.h >= 44 && !ok.end && ok.saved, JSON.stringify(ok));
     /* 貼った帯の地は紙の地と同じ（四隅の丸いカードは --c-surface。帯だけ --c-sheet の四角が「保存」の後ろに出ていた。2026年12月の精読） */
     t.check("貼った帯の地は紙の地と同じ（＋のカード）", foot.bg[0] === foot.bg[1], JSON.stringify(foot.bg));
     await page.keyboard.press("Escape");
@@ -269,10 +341,25 @@ const { open, checker } = require("./lib");
     t.check("貼った帯の地は紙の地と同じ（背いっぱいのカード .is-card）", cardBg[0] === cardBg[1], JSON.stringify(cardBg));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
+    /* 鍵盤の上にはみ出すのが足もとの帯だけなら、帯は場所も取らない（白い空きが残った）。閉じれば戻る。体重の数は大きい（38px）。 */
+    const out = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.documentElement;
+      KN.screens.diet.openWeightSheet(null, KN.util.todayKey()); await wait(700);
+      const sh = [...document.querySelectorAll(".sheet.is-open")].pop(), f = sh.querySelector(".sheet-foot"), b = sh.querySelector(".sheet-body");
+      const big = parseFloat(getComputedStyle(b.querySelector(".field > .input")).fontSize), h = sh.offsetHeight - parseFloat(getComputedStyle(f.querySelector(".btn")).paddingBottom);
+      const hold = setInterval(() => { root.classList.add("kb-open"); root.style.setProperty("--vvh", `${h - 34}px`); }, 16);
+      await wait(500);
+      const typing = { foot: f.getClientRects().length, scroll: b.scrollHeight - b.clientHeight };
+      clearInterval(hold); root.classList.remove("kb-open"); root.style.removeProperty("--vvh"); await wait(400);
+      return { big, typing, back: f.getBoundingClientRect().height };
+    });
+    t.check("はみ出すのが足もとの帯だけなら場所も取らない・閉じれば戻る", !out.typing.foot && out.typing.scroll <= 1 && out.back >= 44, JSON.stringify(out));
+    t.check("体重の紙の数は大きい", out.big >= 32, String(out.big));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
   }
 
-  /* ---- 暗い面の紙の頭：絵の無い用事の点は、丸の中の絵と同じ字の色（--c-text-on。暗い面では明るい塗りに暗い点）。
-     #fff の直書きで、暗い面だけ明るい朱に白（約2.6:1）が残っていた（2026年12月の精読） ---- */
+  /* ---- 暗い面の紙の頭：絵の無い用事の印は、字の色の四角い枠（白の直書きにしない。暗い面では明るい枠） ---- */
   {
     await page.emulateMedia({ colorScheme: "dark" });
     const dot = await page.evaluate(async () => {
@@ -281,12 +368,128 @@ const { open, checker } = require("./lib");
       const id = KN.store.addTodo({ title: "ああ", due: KN.util.todayKey(), time: "17:00", minutes: 30 }).id;
       KN.screens.todo.open(id); await wait(900);
       const n = document.querySelector(".sheet.is-open .hero-node"), d = n && n.querySelector(".todo-dot");
-      return d ? [getComputedStyle(d).backgroundColor, getComputedStyle(n).color] : null;
+      return d ? [getComputedStyle(d).boxShadow, getComputedStyle(n).color] : null;
     });
-    t.check("暗い面：頭の丸の点は丸の中の絵と同じ色", dot && dot[0] === dot[1], JSON.stringify(dot));
+    t.check("暗い面：頭の印の枠は字と同じ色", dot && dot[0].includes(dot[1]), JSON.stringify(dot));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
     await page.emulateMedia({ colorScheme: "light" });
+  }
+
+  /* ---- 毎日の手数（docs/usability.md）：「明日へ」は紙の足もとで二手、時刻の小窓は開いたまま「保存」を押せる ---- */
+  {
+    await page.evaluate(() => KN.app.showScreen("todo"));
+    await page.waitForTimeout(500);
+    const dueOf = (title) => page.evaluate((x) => { const v = KN.store.get().todos.find((z) => z.title === x); return [v.due, v.minutes]; }, title);
+    const [today, tomorrow] = await page.evaluate(() => [KN.util.todayKey(), KN.util.shiftDay(KN.util.todayKey(), 1)]);
+    const openIt = async () => { await rowOf("間の用事").locator(".tl-open").click(); await page.waitForTimeout(800); };
+    await openIt();
+    const foot = await page.locator(".sheet.is-open .sheet-foot .btn").allTextContents();
+    t.check("今日の用事の紙の足もとは「明日へ」と「閉じる」（変えるまで）", foot.map((x) => x.trim()).join() === "明日へ,閉じる", foot.join());
+    /* 変えるまでは「閉じる」（× と同じ・知らせも書きこみも無い）。変えた拍に「保存」、戻せばまた「閉じる」。 */
+    const word = () => page.locator(".sheet.is-open .js-save").evaluate((b) => [b.textContent.trim(), b.classList.contains("is-rest")].join());
+    await page.locator(".sheet.is-open .js-title").fill("間の用事と");
+    await page.waitForTimeout(200);
+    const typed = await word();
+    await page.locator(".sheet.is-open .js-title").fill("間の用事");
+    await page.waitForTimeout(200);
+    const back = await word();
+    await page.locator(".sheet.is-open .js-row-time").click();
+    await page.waitForTimeout(400);
+    await page.locator(".note-pop.is-open .chip", { hasText: "15分" }).first().click();
+    await page.waitForTimeout(250);
+    const picked = await word();
+    await page.locator(".note-pop.is-open .chip", { hasText: "30分" }).first().click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    t.check("題を変えた拍・小窓で長さを選んだ拍に「保存」、戻せば「閉じる」", typed === "保存,false" && back === "閉じる,true" && picked === "保存,false", [typed, back, picked].join(" / "));
+    if (await page.locator(".sheet.is-open").count() === 0) await openIt();
+    await page.evaluate(() => document.querySelectorAll(".toast").forEach((x) => x.remove()));
+    const at0 = await page.evaluate(() => JSON.stringify(KN.store.get().todos));
+    await page.locator(".sheet.is-open .js-save").click();
+    await page.waitForTimeout(700);
+    t.check("何も変えずに「閉じる」：知らせも書きこみも無い", await page.evaluate((x) => !document.querySelector(".sheet.is-open") && !document.querySelector(".toast") && JSON.stringify(KN.store.get().todos) === x, at0));
+    /* くり返しも、変えていなければ「どこまで直す」を訊かない。 */
+    await page.evaluate(() => KN.screens.todo.open(KN.store.addTodo({ title: "毎週のこと", due: KN.util.todayKey(), repeat: "weekly" }).id));
+    await page.waitForTimeout(800);
+    await page.locator(".sheet.is-open .js-save").click();
+    await page.waitForTimeout(700);
+    t.check("くり返しを開いて閉じるだけなら、何も訊かない", !(await page.locator(".sheet.is-open").count()));
+    await openIt();
+    await page.locator(".sheet.is-open .js-hop").click();
+    await page.waitForTimeout(900);
+    t.check("「明日へ」は一押しで日が移って紙が閉じる", (await dueOf("間の用事"))[0] === tomorrow && !(await page.locator(".sheet.is-open").count()), (await dueOf("間の用事"))[0]);
+    await page.locator(".toast button", { hasText: "元に戻す" }).click();
+    await page.waitForTimeout(600);
+    t.check("「元に戻す」で今日へ帰る", (await dueOf("間の用事"))[0] === today, (await dueOf("間の用事"))[0]);
+    await openIt();
+    await page.locator(".sheet.is-open .js-row-time").click();
+    await page.waitForTimeout(500);
+    await page.locator(".note-pop.is-open .chip", { hasText: "45分" }).first().click();
+    const save = await page.locator(".sheet.is-open .js-save").boundingBox(), pop = await page.locator(".note-pop.is-open").boundingBox();
+    t.check("時刻の小窓は「保存」を隠さない", pop.y + pop.height <= save.y + 1, JSON.stringify([pop, save]));
+    await page.mouse.click(save.x + save.width / 2, save.y + 20);
+    await page.waitForTimeout(900);
+    t.check("小窓を開いたまま「保存」を一押しで、決めた長さで閉じる", (await dueOf("間の用事"))[1] === 45 && !(await page.locator(".sheet.is-open").count()), String(await dueOf("間の用事")));
+    const quiet = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+      const look = async (id) => { KN.screens.todo.open(id); await wait(700); const x = [...document.querySelectorAll(".sheet.is-open .sheet-foot .btn")].map((b) => b.textContent.trim()).join(); document.querySelector(".sheet.is-open .js-close, .sheet.is-open .sheet-x, .sheet.is-open [aria-label='閉じる']").click(); await wait(700); return x; };
+      out.repeat = await look(KN.store.addTodo({ title: "毎日のこと", due: KN.util.todayKey(), repeat: "daily" }).id);
+      out.event = await look(KN.store.addTodo({ title: "予定のこと", due: KN.util.todayKey(), time: "20:00", minutes: 30, kind: "event" }).id);
+      out.later = await look(KN.store.addTodo({ title: "先のこと", due: null }).id);
+      return out;
+    });
+    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "閉じる" && quiet.event === "閉じる" && quiet.later === "今日へ,閉じる", JSON.stringify(quiet));
+  }
+
+  /* ---- 紙の中で段が増えても減っても、跳ばない（ui.js の flow）：動きの頭では押す前の所に居て、終わりには印が残らない ---- */
+  {
+    await page.evaluate(() => KN.screens.todo.open(KN.store.addTodo({ title: "段の用事", due: KN.util.todayKey() }).id));
+    await page.waitForTimeout(900);
+    const tap = (sel) => page.evaluate(async (q) => {
+      const s = document.querySelector(".sheet.is-open"), add = s.querySelector(".js-sub-add"), frame = () => new Promise((r) => requestAnimationFrame(r));
+      const at = () => [s, add].map((e) => Math.round(e.getBoundingClientRect().top));
+      const from = at();
+      s.querySelector(q).click();
+      await frame(); await frame();
+      const an = [s, ...s.querySelectorAll("*")].flatMap((e) => e.getAnimations()).filter((a) => a.constructor === Animation);
+      an.forEach((a) => { a.pause(); a.currentTime = 0; });
+      const head = at(), line = s.querySelector(".js-sub"), dim = line ? +getComputedStyle(line.closest(".js-subs > *, .d-card > *") || line).opacity : null;
+      const foot = Math.abs(s.getBoundingClientRect().bottom - s.querySelector(".sheet-foot").getBoundingClientRect().bottom);
+      an.forEach((a) => a.finish());
+      await new Promise((r) => setTimeout(r, 120));
+      return { n: an.length, from, head, end: at(), dim, foot, left: s.classList.contains("is-flow") };
+    }, sel);
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+    const more = await tap(".js-sub-add"), less = await tap(".js-sub-del");
+    t.check("手順を足すと、紙も段も押す前の所から寄せる（跳ばない）", more.n > 1 && near(more.from, more.head) && !near(more.from, more.end) && !more.left, JSON.stringify(more));
+    t.check("手順を消しても、押す前の所から寄せる。帯は紙の下の端のまま", less.n > 1 && near(less.from, less.head) && !near(less.from, less.end) && less.foot <= 2 && !less.left, JSON.stringify(less));
+    /* 開いた拍に鍵盤が引っこんで紙ごと動いても、小窓は口に付いて行く（元の高さに取り残された）。 */
+    const pops = [];
+    for (const up of [0, 70]) {
+      pops.push(await page.evaluate(async (d) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms)), s = document.querySelector(".sheet.is-open");
+        s.style.translate = `0 ${-d}px`; await wait(400);
+        s.querySelector(".js-row-due").click(); await wait(80);
+        s.style.translate = ""; await wait(700);
+        return Math.round(document.querySelector(".note-pop.is-open").getBoundingClientRect().top);
+      }, up));
+      await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+    }
+    t.check("小窓は、開いた拍に紙が動いても口に付いて行く", Math.abs(pops[0] - pops[1]) <= 1, JSON.stringify(pops));
+    /* 打って Enter：打った字はその場に残り（薄れて入り直さない）、次の空の欄が下に現れる。 */
+    await page.click(".sheet.is-open .js-sub-add"); await page.waitForTimeout(500);
+    await page.keyboard.type("一つめ");
+    const y0 = await page.evaluate(() => document.activeElement.getBoundingClientRect().top);
+    await page.keyboard.press("Enter");
+    const next = await page.evaluate(async (y) => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const L = [...document.querySelectorAll(".sheet.is-open .js-sub")], up = (e) => { let o = 1; for (let n = e; n && !n.matches(".sheet"); n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
+      return { n: L.length, typed: L[0].value, dim: up(L[0]), off: Math.round(L[0].getBoundingClientRect().top - y), next: up(L[L.length - 1]) };
+    }, y0);
+    t.check("打って Enter：打った字はその場に残り、次の欄が下に現れる", next.n === 2 && next.typed === "一つめ" && next.dim === 1 && next.off <= 2 && next.next < 1, JSON.stringify(next));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
   }
 
   /* ---- 構4b の二つめ：席1 の線の下の札は外した（今日の用事は席3 の時間割で済ませる） ---- */
@@ -294,6 +497,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   t.check("席1 に線の下の札は無い", await page.evaluate(() => !document.querySelector("#screen-archive .pg-row.is-plan, #screen-archive .pg-now")));
 
+  await finger;
   t.check("エラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

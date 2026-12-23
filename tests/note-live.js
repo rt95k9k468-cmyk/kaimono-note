@@ -123,6 +123,9 @@ const BODY = [
   const off = live0.map((y, i) => y - shift - view0[i]).filter((d) => Math.abs(d) > 1);
   t.check("書く姿は読む姿と行の高さが同じ", live0.length === view0.length && !off.length, JSON.stringify({ view0, live0 }));
   t.check("字の始まり（印のあと）も同じ", eq(viewL, liveL), JSON.stringify({ viewL, liveL }));
+  const col = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-note .js-live .nv-li")].filter((e) => !+e.style.getPropertyValue("--lv") && e.textContent)
+    .map((e) => { const r = document.createRange(); r.selectNodeContents(e.querySelector(".nv-t")); return Math.round(r.getBoundingClientRect().left); }));
+  t.check("・ 1. □ の字の頭は一本に揃う", col.length > 2 && new Set(col).size === 1, JSON.stringify(col));
   const looks = await page.evaluate(() => {
     const L = document.querySelector(".sheet.is-note .js-live");
     const cs = (el, p) => getComputedStyle(el, p);

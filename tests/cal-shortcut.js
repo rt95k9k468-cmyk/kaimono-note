@@ -27,6 +27,9 @@ async function fresh(page) {
     const url = await page.evaluate(() => KN.ics.shortcutURL({ title: "a", day: KN.util.todayKey(), time: "9:00" }));
     c.check("URL に back が載る", decodeURIComponent(url).includes('"back":'));
 
+    const long = await page.evaluate(() => { const ev = { uid: "x", title: "出張", day: "2027-01-15", endDay: "2027-01-17" }, at = { ...ev, time: "09:00", minutes: 60 };
+      return [JSON.parse(KN.ics.shortcutText(ev)).end, KN.ics.make(ev).match(/DTEND[^\r]+/)[0], JSON.parse(KN.ics.shortcutText(at)).end, KN.ics.make(at).match(/DTEND[^\r]+/)[0]]; });
+    c.check("何日にもまたがる予定は、終わりの日まで渡す", long[0] === "2027/01/17" && long[1] === "DTEND;VALUE=DATE:20270118" && long[2] === "2027/01/17 10:00" && /20270117T100000/.test(long[3]), JSON.stringify(long));
     // 2. 開いたままのところへ戻ってきた：画面も紙もそのまま、印だけ戻る
     await page.evaluate(() => { location.hash = "todo"; });
     await page.waitForTimeout(400);

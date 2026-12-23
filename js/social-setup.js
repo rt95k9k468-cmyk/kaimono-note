@@ -16,10 +16,8 @@
     { id: "photo", label: "顔写真", ask: "顔の写真", none: "入れない" },
     { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "この家はない" },
     { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "この家はない" },
-    { id: "region", label: "ふり返り", ask: "週のふり返りの日" },
   ];
   const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
-  const WEEK = "日月火水木金土";
   const has = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 
@@ -39,9 +37,9 @@
     const f = family(P), all = [f.self, f.spouse, ...f.kids].filter(Boolean);
     const homeOf = (o) => H.some((h) => h.owner === o && P.some((p) => p.householdId === h.id));
     return { self: !!(f.self && (f.self.birthDate || f.self.birthMonthDay)), spouse: !!f.spouse, kids: f.kids.length > 0,
-      photo: all.length > 0 && all.every((p) => p.photo && p.photo.id), "home-self": homeOf("self"), "home-spouse": homeOf("spouse"), region: false };
+      photo: all.length > 0 && all.every((p) => p.photo && p.photo.id), "home-self": homeOf("self"), "home-spouse": homeOf("spouse") };
   }
-  /** { done:[真偽×7], n, pct, now（いまの段の番。そろえば -1）, m（印） } */
+  /** { done:[段ごとの真偽], n, pct, now（いまの段の番。そろえば -1）, m（印） } */
   function status() {
     const m = marks(), j = judge(L().list("people"), L().list("households"));
     const done = STEPS.map((s) => !!j[s.id] || m.skip.includes(s.id) || m.ok.includes(s.id));
@@ -64,8 +62,7 @@
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
         <div class="sc-ready-h"><h2>${end ? "そろいました" : "はじめの準備"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
-        <div class="sc-bar" aria-hidden="true">${STEPS.map((_, i) => html`<i data-s="${stOf(i)}"></i>`)}</div>
-        <div class="sc-steps">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}">${st.done[i] ? icon("check") : ""}<span>${x.label}</span></button>`)}</div>
+        <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・済"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
         ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を入れる</button>`}
       </section>
     `);
@@ -118,6 +115,7 @@
         v.x = (v.S - v.w * v.k0) / 2; v.y = (v.S - v.h * v.k0) / 2;
         clamp();
       };
+      img.onerror = () => { h.close(); KN.ui.toast("写真を開けませんでした"); };
       img.src = url;
       const pts = new Map();
       let last = null;
@@ -185,12 +183,11 @@
     const el = node(html`
       <div class="sc-step-form">
         ${role === "child" && f.kids.length ? html`<div class="sc-step-kids">${f.kids.map((p) => html`<span class="sc-step-kid" data-id="${p.id}"><span class="js-f"></span><span>${p.displayName}</span></span>`)}</div>` : ""}
-        <div class="sc-step-who"><span class="js-dot"></span><div class="sc-step-fields">
-          ${field("名前", "js-n", "", "")}
-          ${field("誕生日", "js-b", "", "")}
-          <div class="js-s"></div>
-        </div></div>
-        ${role === "child" ? html`<button type="button" class="btn btn-soft js-more">${icon("plus")}<span>もう一人</span></button>` : ""}
+        ${field("名前", "js-n", "", "")}
+        ${field("誕生日", "js-b", "", "")}
+        <div class="field is-wrap"><span class="field-label">性別</span><div class="js-s"></div></div>
+        <div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div>
+        ${role === "child" ? html`<button type="button" class="chip js-more">${icon("plus")}<span>もう一人</span></button>` : ""}
       </div>
     `);
     const $ = (s) => el.querySelector(s);
@@ -231,7 +228,7 @@
   /** 実家の段：家の名前と、この家の人一人。 */
   function houseForm(owner) {
     const P = L().list("people"), H = L().list("households"), h = H.find((x) => x.owner === owner) || null;
-    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field("この家の人", "js-p", "", "")}</div>`);
+    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`この家<wbr>の人`, "js-p", "", "")}</div>`);
     const $ = (s) => el.querySelector(s);
     if (h) $(".js-h").value = h.name || "";
     const inside = h ? P.filter((p) => p.householdId === h.id) : [];
@@ -241,36 +238,15 @@
       if (!name && !who) return true;
       if (!name) { $(".js-h").focus(); return false; }
       const id = h ? (name !== h.name && L().update("households", h.id, { name }), h.id) : L().add("households", { name, region: L().settings().region, owner }).id;
-      if (who) L().add("people", { displayName: who, householdId: id });
+      KN.socialIo.splitNames(who.replace(/[・･]/g, "、")).forEach((n) => L().add("people", { displayName: n, householdId: id }));
       KN.motion.fire("save");
       return true;
     }
     return { el, save, first: $(".js-h") };
   }
 
-  /** 地域と見直しの日。次へで確かめた印（ok）。 */
-  function regionForm() {
-    const s = L().settings();
-    let wd = s.weeklyReview.weekday;
-    const el = node(html`
-      <div class="sc-step-form">
-        <div class="field"><span class="field-label">見直しの日</span><div class="seg js-w" role="group">${[...WEEK].map((w, i) => html`<button type="button" class="seg-btn" data-id="${String(i)}">${w}</button>`)}</div></div>
-      </div>
-    `);
-    const seg = el.querySelector(".js-w");
-    const paint = () => seg.querySelectorAll(".seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.id === wd)));
-    seg.addEventListener("click", (e) => { const b = e.target.closest(".seg-btn"); if (b) { wd = +b.dataset.id; KN.motion.fire("select"); paint(); } });
-    paint();
-    function save() {
-      L().setSettings({ weeklyReview: { weekday: wd } });
-      markOf("ok", "region");
-      return true;
-    }
-    return { el, save };
-  }
-
   const FORMS = { self: () => personForm("self"), spouse: () => personForm("spouse"), kids: () => personForm("child"), photo: photoForm,
-    "home-self": () => houseForm("self"), "home-spouse": () => houseForm("spouse"), region: regionForm };
+    "home-self": () => houseForm("self"), "home-spouse": () => houseForm("spouse") };
 
   let paintAgain = () => {};
 

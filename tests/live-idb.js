@@ -58,7 +58,8 @@ const KEY = "kaimono-note-v2";
     await page.evaluate(() => KN.store.flush());
     await page.evaluate(() => KN.liveIdb.flush());
     await page.goto(URL.replace("index.html", "manifest.webmanifest"));
-    await page.evaluate(() => localStorage.clear());
+    /* 消え残った鍵が一つある形（12/19 は keys 4）。名は開いた記録の left に出る。中身は出さない。 */
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem("kn-left-probe", "消え残った中身"); });
     await page.goto(URL);
     await ready();
   };
@@ -91,6 +92,11 @@ const KEY = "kaimono-note-v2";
   t.check("Dropbox の設定も戻る", s2.dbx);
   t.check("元にも書き戻る", JSON.parse((await lsRaw()) || "{}").todos.length === 31);
   t.check("開いた記録に restored", ((await lastOpen()) || {}).did === "restored", JSON.stringify(await lastOpen()));
+  const J2 = await page.evaluate(() => KN.liveIdb.journal().filter((e) => e.kind === "open"));
+  const left2 = (J2[J2.length - 1] || {}).left;
+  t.check("戻したときは、開いたときに残っていた鍵の名を記録へ（名だけ・元の鍵は無い）",
+    Array.isArray(left2) && left2.includes("kn-left-probe") && !left2.includes(KEY) && !JSON.stringify(left2).includes("消え残った"), JSON.stringify(left2));
+  t.check("ふだんの開いた記録に鍵の名は付かない", J2.length > 1 && J2.slice(0, -1).every((e) => !("left" in e)), JSON.stringify(J2.map((e) => e.did)));
 
   /* 3. 元の保存が落ちていた（写しが新しい）→ 写しが勝つ。 */
   await page.evaluate((K) => {

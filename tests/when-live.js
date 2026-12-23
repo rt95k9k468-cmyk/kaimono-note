@@ -7,11 +7,14 @@ const { open, checker } = require("./lib");
   const { browser, page, errors } = await open();
   await page.evaluate(() => { KN.store.update((s) => { s.todos = []; }); KN.app.showScreen("todo"); });
   await page.waitForTimeout(300);
-  await page.evaluate(() => document.querySelector('button[aria-label="やることを追加"]').click());
-  await page.waitForSelector(".js-title");
-  await page.waitForTimeout(300);
   const title = page.locator(".js-title");
-  await title.click();
+  const add = async () => {
+    await page.evaluate(() => document.querySelector('button[aria-label="やることを追加"]').click());
+    await page.waitForSelector(".js-title");
+    await page.waitForTimeout(300);
+    await title.click();
+  };
+  await add();
   await page.keyboard.type("10:00");
   t.check("空きを打つ前は題のまま", await title.inputValue() === "10:00");
   await page.keyboard.type(" 病院");
@@ -25,6 +28,21 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   const r = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "病院"));
   t.check("保存すると 10:00", r && r.time === "10:00", JSON.stringify(r));
+  /* 「いつ」だけで空きを打っても手が止まっても、語を割らない（「来週」だけ欄へ移って「木曜」が残り、次の一字で明日になっていた）。
+     題は折り返して全部見える（一行で横へ送ると頭の字が半分に切れた）。 */
+  await add();
+  await page.keyboard.type("来週木曜");
+  await page.waitForTimeout(900);
+  const kept = await title.inputValue();
+  await page.keyboard.type(" 9時 会議の資料を三人分印刷して持っていく");
+  await page.waitForTimeout(900);
+  t.check("「来週木曜 9時 会議」は、途中で止まっても来週の木曜9時", kept === "来週木曜" && await page.evaluate(() => {
+    const w = KN.whenParse.parse("来週の木曜 会議"), b = document.querySelector(".sheet.is-open");
+    return b.querySelector(".js-title").value === "会議の資料を三人分印刷して持っていく"
+      && b.querySelector(".js-row-due .d-label").textContent.startsWith(`${+w.due.slice(5, 7)}月${+w.due.slice(8)}日`)
+      && b.querySelector(".js-row-time .d-label").textContent.startsWith("9:00");
+  }), `${kept} → ${await title.inputValue()}`);
+  t.check("長い題は折り返して全部見える", await title.evaluate((x) => x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 1 && x.clientHeight > 60));
   /* 週の語は暦と同じ月曜はじまりで読む（2026年11月26日、利用者が選んだ。前は日曜はじまり）。
      2026-11-28 は土曜・11-29 は日曜・11-30 は月曜。 */
   const weeks = await page.evaluate(() => {

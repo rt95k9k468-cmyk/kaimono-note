@@ -6,7 +6,8 @@
 
    - 送り先は Dropbox の「アプリ/<アプリ名>」フォルダだけ（App folder の
      権限）。昔の日記の PDF など、ほかのファイルは見えないし触れません。
-   - 中身は「バックアップを保存」と同じもの（store.exportJSON）。そのまま
+   - 中身は「バックアップを保存」と同じもの（store.exportJSON）を gzip に縮めたもの
+     （名前は .json のまま。読む側は unpack で見分ける）。そのまま
      「バックアップから復元」で読めます。暗号にはしません。
    - `kurashi-latest.json` … 送るたびに**上書き**。いつも一つ。
    - `daily/kurashi-YYYY-MM-DD.json` … その日**はじめて**送った中身。
@@ -185,9 +186,10 @@
 
   async function disconnect() {
     const token = cfg.access;
-    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes"]
+    ["refresh", "access", "expires", "lastHash", "lastDay", "lastAt", "error", "errorAt", "needsAuth", "pending", "sender", "latestRev", "tryHash", "tryHashes", "sent"]
       .forEach((k) => { delete cfg[k]; });
     part = null;
+    keepPart();
     save();
     prepare();
     /* 鍵を Dropbox 側でも無効に。届かなくても、こちらはもう持っていない。 */
@@ -429,37 +431,125 @@
      約2,000万バイトの最新を一度に送ると、開いている短い間に送り切れず、閉じると iPhone が止め、毎回はじめから
      送り直して終わらなかった。CHUNK を越えたら upload_session で一切れずつ送り、送れた位置を送りかけ（part）に
      覚えて、次の回は続きから——中身は送り始めたときのもの（書き換えが続く日も、まず一つ届ける）。置くファイルは同じ形。
-     part は記憶だけ（アプリが閉じ切られたら、はじめから）。 */
+     part は下の IndexedDB にも持つ。 */
   let part = null;   // { bytes, hash, state, at, began, id, offset }
+
+  /* 送りかけは読み直しても続ける（12月17日）：版の更新や、iPhone が裏で閉じ切るたびに part（記憶）が消え、
+     約2,000万バイトをまた0から送っていた。中身は始めに一度、位置は一切れごとに IndexedDB `kaimono-note-dropbox-part` へ。
+     届いた・捨てた・切ったら消す。store の外で、書き出し・控え・復元のどれにも乗らない。持てない日は記憶だけ（前と同じ）。 */
+  const PART_DB = "kaimono-note-dropbox-part";
+  let partDb = null, partSaved = null, partBack = null;
+  function partStore(mode, fn, retried) {
+    if (!partDb) partDb = new Promise((ok, ng) => {
+      let q;
+      try { q = indexedDB.open(PART_DB, 1); } catch (err) { ng(err); return; }
+      q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains("p")) q.result.createObjectStore("p"); };
+      q.onsuccess = () => {
+        const d = q.result;
+        d.onversionchange = () => { try { d.close(); } catch (_) { /* もう閉じている */ } partDb = null; };
+        d.onclose = () => { partDb = null; };
+        ok(d);
+      };
+      q.onerror = () => ng(q.error || new Error("開けませんでした"));
+      q.onblocked = () => ng(new Error("開けませんでした"));
+    });
+    return partDb.then((d) => new Promise((ok, ng) => {
+      const t = d.transaction("p", mode);
+      const out = fn(t.objectStore("p"));
+      t.oncomplete = () => ok(typeof out === "function" ? out() : undefined);
+      t.onerror = t.onabort = () => ng(t.error || new Error("書けませんでした"));
+    })).catch((err) => {
+      partDb = null;   // iOS が裏でつなぎを閉じた：開き直して一度だけ
+      if (retried) throw err;
+      return partStore(mode, fn, true);
+    });
+  }
+  /* 空きが中身の10倍無い日・測れない日は、送りかけを持たない（記録の書き込みに場所を残す。記憶だけで続ける）。 */
+  async function roomFor(n) {
+    try {
+      if (!(navigator.storage && navigator.storage.estimate)) return false;
+      const e = await navigator.storage.estimate();
+      return !!(e && e.quota) && e.quota - (e.usage || 0) >= n * 10;
+    } catch (err) { return false; }
+  }
+  /** 今の part を持つ（無ければ消す。持たないと決めた part も消す）。中身は part が替わったときだけ書く。待たない（順は取引の順）。 */
+  function keepPart() {
+    const p = part && !part.noKeep ? part : null;
+    if (typeof indexedDB === "undefined" || (!p && partSaved === null)) return;
+    const withBytes = p && partSaved !== p;
+    partSaved = p;
+    const pos = p && { hash: p.hash, state: p.state, at: p.at, began: p.began, id: p.id || "", offset: p.offset || 0, size: p.bytes.length, raw: p.raw || 0 };
+    partStore("readwrite", (s) => {
+      if (!p) { s.delete("bytes"); s.delete("pos"); return; }
+      if (withBytes) s.put(p.bytes, "bytes");
+      s.put(pos, "pos");
+    }).catch(() => { /* 持てなければ記憶だけ（読み直したら0から） */ });
+  }
+  /** 開いて最初の送る回で一度：持っていた送りかけを読む。中身の印が合わない・古いものは消す。 */
+  function partLoad() {
+    if (!partBack) partBack = (async () => {
+      if (part || typeof indexedDB === "undefined") return;
+      partSaved = undefined;   // 何か残っていれば、合わないとき keepPart で消す
+      try {
+        const [pos, raw] = await partStore("readonly", (s) => { const a = s.get("pos"), b = s.get("bytes"); return () => [a.result, b.result]; });
+        if (part) return;   // 読むあいだに始まった
+        const B = raw instanceof Uint8Array ? raw : raw instanceof ArrayBuffer ? new Uint8Array(raw) : null;
+        if (pos && B && B.length === pos.size && Date.now() - pos.began <= PART_KEEP && await dbxHash(B) === pos.hash) {
+          if (part) return;
+          part = { ...pos, bytes: B, text: null };
+          partSaved = part;
+          return;
+        }
+        if (!pos && !raw) { partSaved = null; return; }
+      } catch (err) { /* 読めなければ0から */ }
+      if (!part) keepPart();
+    })();
+    return partBack;
+  }
   const nearBy = (r) => {
     const e = r.body && r.body.error;
     const o = e && (e.correct_offset != null ? e.correct_offset : e.lookup_failed && e.lookup_failed.correct_offset);
     return typeof o === "number" ? o : null;
   };
+  /* 隠れているあいだは一切れも始めない（12月17日）：閉じた拍に始めた一切れは iPhone が止めたまま返事を返さず、
+     前に出て切るまで「返事が来ませんでした」が残り、困ったときの記録も毎回埋まった。位置は part にあり、前に出たら sync で続きから。 */
+  function holdIfHidden() {
+    if (document.visibilityState !== "hidden") return;
+    const e = new Error("隠れているあいだは分けて送らない");
+    e.paused = true;
+    throw e;
+  }
   async function sendBig(load, mode) {
+    if (partSaved !== load && load.noKeep == null) load.noKeep = !(await roomFor(load.bytes.length));
     part = load;
     load.text = null;
+    keepPart();
     const B = load.bytes, piece = (a, b) => new Blob([B.subarray(a, b)], { type: "application/octet-stream" });
     for (let fix = 0; fix < 4; fix++) {
+      holdIfHidden();
       if (!load.id) {
         const r = await call(CONTENT, "/2/files/upload_session/start", { arg: { close: false }, body: piece(0, Math.min(CHUNK, B.length)) });
         if (!r.res.ok) throw new Error(summary(r));
         load.id = r.body.session_id;
         load.offset = Math.min(CHUNK, B.length);
+        keepPart();
       }
       let r = null;
       while (B.length - load.offset > CHUNK) {
+        holdIfHidden();
         r = await call(CONTENT, "/2/files/upload_session/append_v2",
           { arg: { cursor: { session_id: load.id, offset: load.offset }, close: false }, body: piece(load.offset, load.offset + CHUNK) });
         if (!r.res.ok) break;
         load.offset += CHUNK;
+        keepPart();
         r = null;
       }
       if (!r) {
+        holdIfHidden();
         r = await call(CONTENT, "/2/files/upload_session/finish", {
           arg: { cursor: { session_id: load.id, offset: load.offset }, commit: { path: LATEST, mode, autorename: false, mute: true } },
           body: piece(load.offset, B.length) });
-        if (r.res.ok) { part = null; lastRev = (r.body && r.body.rev) || ""; return "ok"; }
+        if (r.res.ok) { part = null; keepPart(); lastRev = (r.body && r.body.rev) || ""; return "ok"; }
       }
       /* 受け取ったのに返事を落とした一切れ：Dropbox の言う位置から続ける。 */
       const at = nearBy(r);
@@ -468,16 +558,21 @@
       if (/lookup_failed|not_found|closed/.test(why) && !/conflict/.test(why)) {
         /* 締めたのに返事を落とした（置けている）か、切れが古くなった。置けていればそれで済み、でなければはじめから。 */
         const m = await call(API, "/2/files/get_metadata", { json: { path: LATEST } });
-        if (m.res.ok && m.body && m.body.content_hash === load.hash) { part = null; lastRev = m.body.rev || ""; return "ok"; }
+        if (m.res.ok && m.body && m.body.content_hash === load.hash) { part = null; keepPart(); lastRev = m.body.rev || ""; return "ok"; }
         load.id = ""; load.offset = 0;
+        keepPart();
         continue;
       }
+      /* 混んでいる（429）・Dropbox の側の不具合（5xx）：送りかけは捨てず、次の回に同じ位置から。 */
+      if (r.res.status === 429 || r.res.status >= 500) throw new Error(why);
       part = null;   // 断られた（版が違う等）：この切れは捨て、置き直すならはじめから
+      keepPart();
       load.id = ""; load.offset = 0;
       if (mode === "add" && r.res.status === 409 && /conflict/.test(why)) return "exists";
       throw new Error(why);
     }
     part = null;
+    keepPart();
     load.id = ""; load.offset = 0;
     throw new Error("Dropbox に分けて送れませんでした");
   }
@@ -487,7 +582,9 @@
   async function putLatest(load, first) {
     if (!load.hash) {
       /* 覚えるのはこの一欄だけ（save() で丸ごと書くと、同じ端末のほかの窓が進めた版を古い版で潰し、siblingRev が効かない）。 */
-      load.bytes = new TextEncoder().encode(load.text);
+      const plain = new TextEncoder().encode(load.text);
+      load.raw = plain.length;
+      load.bytes = await gzip(plain);   // 保1 ⑤：送るのは gzip（名前はそのまま。読む側は unpack で見分ける）
       load.hash = await dbxHash(load.bytes);
       cfg.tryHashes = [...new Set([load.hash, ...tried(read()), ...tried(cfg)])].slice(0, TRIED);
       delete cfg.tryHash;
@@ -501,8 +598,8 @@
       const mode = first ? "add" : triedRev ? { ".tag": "update", update: triedRev } : "overwrite";
       let put = true;
       try {
-        const big = load.bytes.length > CHUNK;
-        if ((big ? await sendBig(load, mode) : await upload(LATEST, load.text, mode)) === "exists") put = false;
+        const big = load.text == null || load.bytes.length > CHUNK;   // 送りかけ（読み直しで持ち越したものも）は分けて
+        if ((big ? await sendBig(load, mode) : await upload(LATEST, load.bytes, mode)) === "exists") put = false;
       } catch (err) {
         if (!/conflict/.test(String(err && err.message))) throw err;
         put = false;
@@ -599,6 +696,16 @@
         return "held";
       }
     }
+    /* からだの過去の印（保2）も同じ。 */
+    if (store.dietOut && store.dietOut().length) {
+      if (KN.dietPast) { try { await KN.dietPast.ready(); } catch (err) { /* 下で見る */ } }
+      if (store.dietOut().length) {
+        cfg.error = "過去のからだの記録を読めていないので、上書きを見合わせています";
+        cfg.errorAt = new Date().toISOString();
+        save();
+        return "held";
+      }
+    }
     /* ノート（docs/notes.md）も読み終えるのを待ちます。中身は記録とは別の
        一番上の鍵 noteBook。「前と同じなら送らない」にも数えます。 */
     if (KN.notes) {
@@ -617,12 +724,13 @@
       + (extra.noteBook ? canon(extra.noteBook) : ""));
     const day = dayKey(new Date());
     const same = hash && hash === cfg.lastHash;
-    if (part && Date.now() - part.began > PART_KEEP) part = null;
+    await partLoad();
+    if (part && Date.now() - part.began > PART_KEEP) { part = null; keepPart(); }
     if (!part && same && cfg.lastDay === day) { await sendImages(); return "same"; }
 
     /* 送りかけ（大きい最新）があれば、その中身を先に送り切る。 */
     const at = new Date().toISOString();
-    const load = part || { text: store.exportJSON(at, extra), at, state: hash, began: Date.now() };
+    const load = part || { text: store.exportJSON(at, extra, true), at, state: hash, began: Date.now() };
     try {
       /* 中身が同じでも日が変われば置き直す：写しの端末は置いた時刻で古さを見るので、iPhone が
          動いていることが毎日届く。置くのは覚えた版への update なので、ほかの端末が置いていれば前と同じく降りる。 */
@@ -636,6 +744,7 @@
       }
       cfg.lastHash = load.state;
       cfg.lastAt = load.at;
+      cfg.sent = { at: new Date().toISOString(), bytes: load.bytes ? load.bytes.length : 0, raw: load.raw || 0 };   // 届いた時刻と大きさ・元の字の大きさ（困ったときの記録の頭に）
       delete cfg.error;
       delete cfg.errorAt;
       save();
@@ -643,6 +752,7 @@
       await sendImages();
       return "sent";
     } catch (err) {
+      if (err && err.paused) { dirty = true; return "paused"; }   // 前に出たら続きから（visibilitychange の sync）
       return failed(err);
     }
   }
@@ -650,7 +760,7 @@
   /** 日付の控え。小さい中身はそのまま送り、大きい中身（送りかけで送ったもの）は置いた最新を Dropbox の中で写す
       （同じ中身をもう一度送らない）。もう在れば "exists"。 */
   async function putDaily(path, load) {
-    if (typeof load.text === "string") return upload(path, load.text, "add");
+    if (typeof load.text === "string") return upload(path, load.bytes || load.text, "add");
     const r = await call(API, "/2/files/copy_v2", { json: { from_path: LATEST, to_path: path, autorename: false } });
     if (r.res.ok) return "ok";
     if (r.res.status === 409 && /conflict/.test(summary(r))) return "exists";
@@ -722,13 +832,32 @@
       || (p.startsWith(`${FILE_DIR}/`) && FILE_RE.test(p.slice(FILE_DIR.length + 1)));
     const ft = p.startsWith(`${FILE_DIR}/`) && FT_RE.test(p.slice(FILE_DIR.length + 1));
     if (!img && !ft && p !== LATEST && !(p.startsWith(`${DAILY_DIR}/`) && DAILY_RE.test(p.slice(DAILY_DIR.length + 1)))) {
-      throw new Error("戻せる控えの名前ではありません");
+      throw new Error("戻せるバックアップの名前ではありません");
     }
     await recovered;
     if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
     const r = await call(CONTENT, "/2/files/download", { arg: { path: p }, raw: true });
     if (!r.res.ok) throw new Error(summary(r));
-    return img ? r.res.arrayBuffer() : r.res.text();
+    return img ? r.res.arrayBuffer() : ft ? r.res.text() : unpack(await r.res.arrayBuffer());
+  }
+
+  /** 送る最新を縮める（保1 ⑤）。縮められない端末・縮めそこねたときは今までどおり字のまま。 */
+  async function gzip(plain) {
+    if (typeof CompressionStream !== "function") return plain;
+    try {
+      return new Uint8Array(await new Response(new Blob([plain]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+    } catch (err) { return plain; }
+  }
+
+  /** 控えの字。頭が gzip（1f 8b）なら解いてから、ほかは今までどおり字に。読む側の見分けは外さない
+      （送る側を戻しても、Dropbox と手元のファイルに縮めた控えが残る）。 */
+  async function unpack(buf) {
+    let b = new Uint8Array(buf);
+    if (b.length > 1 && b[0] === 0x1f && b[1] === 0x8b) {
+      if (typeof DecompressionStream !== "function") throw new Error("この端末では縮めた控えを読めません");
+      b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+    }
+    return new TextDecoder().decode(b);
   }
 
   /** 書き換えがあった。SOON のあとに一度だけ送る（その間の書き換えはまとめる）。 */
@@ -920,6 +1049,8 @@
       ready: !!cfg.pending,
       needsAuth: !!cfg.needsAuth,
       lastAt: cfg.lastAt || "",
+      sent: cfg.sent || null,                                                   // { at, bytes } 最後に最新が届いた
+      part: part && part.bytes ? { offset: part.offset || 0, size: part.bytes.length } : null,   // 送りかけの位置
       /* false … 控えはほかの端末が送っている（この端末はノートの画像だけ） */
       sender: cfg.sender !== false,
       /* 控えを送る役と決まった（主の一台。写しの端末の受け箱を取りこむ。js/desk-inbox.js） */
@@ -999,5 +1130,5 @@
   /* 試験の口：分けて送る一切れの大きさ（台本が小さな中身で一切れずつを確かめる）。 */
   const chunk = (n) => { if (n > 0) CHUNK = n; return CHUNK; };
 
-  KN.dropbox = { status, chunk, putImport, setAppKey, authUrl, prepare, finish, disconnect, sync, soon, claim, onChange, backups, download, glance, glanceRead, inboxPut, inboxOp, inboxDrop, inboxTake, KEEP, api, syncKeyGet, syncKeyPut };
+  KN.dropbox = { status, chunk, putImport, setAppKey, authUrl, prepare, finish, disconnect, sync, soon, claim, onChange, backups, download, unpack, glance, glanceRead, inboxPut, inboxOp, inboxDrop, inboxTake, KEEP, api, syncKeyGet, syncKeyPut };
 })();

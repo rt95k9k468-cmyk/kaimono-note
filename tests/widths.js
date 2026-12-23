@@ -1,8 +1,8 @@
 /* 幅の物差し（docs/log/design-review.md 10節の P1）。iPhone・iPad・パソコン（Windows）の幅で、五つの席を見る：
    - はみ出し：頁が横に伸びない。窓の外へ出た字・押すところが無い（中で送る列・切る箱の中は数えない）
    - 灰の帯：アプリの地は窓いっぱい（640〜839px は前は 620px の一列＋左右に灰の帯だった＝W1）
-   - 読む幅：640px から中身は真ん中の一列（640〜839 は 680px、840〜 は 760px）
-   - 帯と＋：下の帯（〜839px）のカプセルは窓の中、640px から 600px で真ん中、＋はカプセルの上でその右端にそろう。
+   - 中身の幅：839px までは窓いっぱい。840px〜 は二段なら 1600px まで、一列だけの面は左から読む幅 760px まで（余りは右）
+   - 帯と＋：下の帯（〜839px）は窓の底に端から端まで、＋は右下の角（帯と同じ背）。
      左の列（840px〜）は窓の背いっぱい、＋は列の底
    - 11px 未満の字が無い（WAIT は段を待っているもの。数えて出すが落とさない）
    送り棒が場所を取る道（Windows。試験の Chromium は既定で棒を隠すので `open({ scrollbars: true })`）：
@@ -79,19 +79,14 @@ const frameFn = () => {
   const app = R(document.querySelector(".app"));
   const bodyBg = getComputedStyle(document.body).backgroundColor;
   const appBg = getComputedStyle(document.querySelector(".app")).backgroundColor;
-  /* カプセルは帯の ::before（塗った面）。箱は帯の箱から inset を引いて出す（前は縁の屈折 .tab-edge の箱を読んでいた）。 */
   const bar = R(document.getElementById("tabbar"));
-  const cap = (() => {
-    const el = document.getElementById("tabbar");
-    if (!bar || !el) return null;
-    const cs = getComputedStyle(el, "::before");
-    if (cs.display === "none" || cs.content === "none") return null;
-    const r = el.getBoundingClientRect(), n = (v) => parseFloat(v) || 0;
-    const l = Math.round(r.left + n(cs.left)), rr = Math.round(r.right - n(cs.right));
-    return { l, r: rr, t: Math.round(r.top + n(cs.top)), b: Math.round(r.bottom - n(cs.bottom)), w: rr - l };
+  /* 五つの席のぶん（＋の手前まで）。 */
+  const seats = (() => {
+    const rs = [...document.querySelectorAll("#tabbar .tab")].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+    return rs.length ? { l: Math.round(Math.min(...rs.map((r) => r.left))), r: Math.round(Math.max(...rs.map((r) => r.right))), n: rs.length } : null;
   })();
   const fab = R(document.querySelector(".has-fab .dock .quick-add > button, .has-fab .dock button"));
-  /* 読む幅：daily の日の一枚の中身の幅（padding を除いた箱）。一枚が 768px からは二段（R6）で、幅は 1180px まで・端から 16px。 */
+  /* 読む幅：daily の日の一枚の中身の幅（padding を除いた箱）。一枚が 768px からは二段（R6）で、幅は 1600px まで。 */
   const slide = document.querySelector("#screen-archive .day-slide");
   let read = null, slideW = null;
   if (slide && slide.getClientRects().length) {
@@ -99,7 +94,7 @@ const frameFn = () => {
     slideW = Math.round(slide.getBoundingClientRect().width);
     read = Math.round(slideW - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
   }
-  return { vw, vh, app, bodyBg, appBg, cap, bar, fab, read, slideW, alone: !!(slide && slide.classList.contains("is-alone")) };
+  return { vw, vh, app, bodyBg, appBg, seats, bar, fab, read, slideW, alone: !!(slide && slide.classList.contains("is-alone")) };
 };
 
 /** 中で送る器が、棒のぶん狭くなって横に送れるようになっていない。 */
@@ -169,17 +164,16 @@ async function seed(page) {
       if (w >= 640) {
         /* 右の段（いまごろ）の無い今日は一列で読む幅（点検24）。二段の幅を見るのは右の段があるときだけ。 */
         const two = !!fr && fr.slideW >= 768 && !fr.alone;
-        const want = two ? Math.min(1180, fr.slideW - 32) : w >= 840 ? 760 : 680;
-        t.check(`${at}：中身は読む幅 ${want}px に寄る${two ? "（daily の二段）" : ""}`, !!fr && fr.read != null && fr.read <= want + 1 && fr.read >= Math.min(want, fr.vw - (w >= 840 ? 300 : 0)) - 1,
+        const want = !fr ? 0 : two ? Math.min(1600, fr.slideW) : w >= 840 ? Math.min(760, fr.slideW) : fr.slideW;
+        t.check(`${at}：中身の幅は ${want}px${two ? "（daily の二段）" : ""}`, !!fr && fr.read != null && Math.abs(fr.read - want) <= 1,
           JSON.stringify(fr && { read: fr.read, slide: fr.slideW }));
       }
       if (w < 840) {
-        const c = fabFrame && fabFrame.cap, p = fabFrame && fabFrame.fab;
-        /* 帯と＋はひと組で窓の中（docs/redesign.md 5節）。640px からは 帯 520px＋間 12px＋＋ 56px を真ん中に。 */
-        const capOk = !!c && !!p && c.l >= 0 && p.r <= fr.vw && c.b <= fr.vh && (w < 640 || (c.w <= 520 && Math.abs(c.l - (fr.vw - p.r)) <= 1));
-        t.check(`${at}：下の帯と＋は窓の中${w >= 640 ? "・ひと組で真ん中（帯は 520px まで）" : ""}`, capOk, JSON.stringify({ c, p }));
-        t.check(`${at}：＋は帯と同じ段の右（重ならない・背の真ん中がそろう）`, !!c && !!p && p.l >= c.r && p.l - c.r <= 16
-          && Math.abs((p.t + p.b) / 2 - (c.t + c.b) / 2) <= 2, JSON.stringify({ c, p }));
+        const c = fabFrame && fabFrame.bar, p = fabFrame && fabFrame.fab, q = fabFrame && fabFrame.seats;
+        /* 帯は画面の下の端に、右下の角は＋（docs/tabbar.md）。 */
+        t.check(`${at}：下の帯は端から端まで・窓の底に着く`, !!c && c.l === 0 && c.r === fr.vw && c.b === fr.vh, JSON.stringify({ c }));
+        t.check(`${at}：＋は右下の角（帯と同じ背・席に重ならない）`, !!c && !!p && !!q && q.n === 5 && p.r === fr.vw && p.b === fr.vh && Math.abs(p.t - c.t) <= 1
+          && q.l >= 0 && q.r <= p.l + 1, JSON.stringify({ c, p, q }));
       } else {
         const b = fabFrame && fabFrame.bar, p = fabFrame && fabFrame.fab;
         /* ＋は列の底（右下の角では右の段の行の端にかぶった。docs/redesign.md の W5）。 */

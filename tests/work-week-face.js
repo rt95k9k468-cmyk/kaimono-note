@@ -233,6 +233,39 @@ const { open, checker } = require("./lib");
   });
   c.check("週の今日の丸の数字は暦の今日の丸と同じ --c-text-on", todayInk.wk === todayInk.want && todayInk.cal === todayInk.want, JSON.stringify(todayInk));
 
+  /* 罫が物差し：行の上の罫が 5時→23時。時刻のある用事の行だけ帯があり、位置は目盛りと同じ物差し。目盛りは送っても帯の下に残る。 */
+  const rule = await page.evaluate(async () => {
+    const box = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-ruled"), card = (k) => box.querySelector(`.wk-card[data-day="${k}"]`);
+    const g = getComputedStyle(card("2026-10-22")), stop = g.backgroundImage.match(/([\d.]+)%/g).map(parseFloat).find((v) => v > 0);
+    const nine = [...box.querySelectorAll(".wk-ax span span")].find((e) => e.textContent === "8");
+    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo")), ax = box.querySelector(".wk-ax"), bar = document.querySelector("#screen-todo .wk-faces");
+    sc.scrollTop = ax.offsetTop + 260; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return { on: g.backgroundImage !== "none", ink: card("2026-10-22").dataset.ink, stop, want: (9.5 - 5) / 18 * 100, eight: parseFloat(nine.style.left), wantEight: 3 / 18 * 100,
+      off: [...box.querySelectorAll(".wk-card")].filter((e) => getComputedStyle(e).backgroundImage === "none").length,
+      stuck: Math.abs(ax.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) };
+  });
+  c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.eight - rule.wantEight) < .1 && rule.off > 0, JSON.stringify(rule));
+  c.check("目盛りは送っても帯の下に残る", rule.stuck < 1.5, JSON.stringify(rule));
+
+  /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、物差し（「ごろ」）でなく頭の「終日」の行に。押せばその紙。 */
+  const whole = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), scr = document.querySelector("#screen-todo");
+    S.addTodo({ title: "展示会", due: "2026-10-23", kind: "event" });
+    S.addTodo({ title: "研修", due: "2026-10-22", endDay: "2026-10-24", time: "09:00", kind: "event" });
+    const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-whole .wk-ev")].map((e) => e.textContent.trim());
+    const scale = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row .item-name")].map((e) => e.textContent.trim());
+    KN.screens.todo.toFace("today"); await wait(700); KN.screens.todo.goDay("2026-10-22"); await wait(900);
+    const first = [rows(), scale()];
+    KN.screens.todo.goDay("2026-10-23"); await wait(900);
+    const second = [rows(), scale()];
+    scr.querySelector(".day-slide:not(.is-peek) .tl-whole .wk-ev").click(); await wait(800);
+    const sheet = document.querySelector(".sheet.is-open"), txt = (s) => sheet.querySelector(s).textContent.replace(/\s+/g, " ").trim();
+    return { first, second, end: txt(".js-row-end"), time: txt(".js-row-time") };
+  });
+  c.check("初日：出張は終日の行・時刻のある研修は物差しに", whole.first[0].join() === "終日出張〜10/23" && whole.first[1].includes("研修"), JSON.stringify(whole.first));
+  c.check("二日目：出張・研修・展示会とも終日の行（終わりの日つき）", ["終日出張〜10/23", "終日展示会", "終日研修〜10/24"].every((x) => whole.second[0].includes(x)) && !whole.second[1].some((x) => ["出張", "展示会", "研修"].includes(x)), JSON.stringify(whole.second));
+  c.check("押すと紙。終わりの日と「終日」", /10月23日\(金\)まで ?2日間/.test(whole.end) && whole.time === "終日", JSON.stringify([whole.end, whole.time]));
+
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   c.done();

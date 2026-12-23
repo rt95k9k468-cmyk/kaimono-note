@@ -71,6 +71,19 @@ const DAY = "2026-10-28";
   c.check("並びは 時間割 → 時刻なし → 済ませたもの（一覧は紙のいちばん下）", r.order === "todo-day>tk-side>tl-done-sec" && r.done && r.done.top > r.list.bottom, JSON.stringify(r));
   c.check("入ると紙の頭から（一覧を帯の裏へ送らない）", r.top === 0 && r.list.top >= r.band - 1, JSON.stringify(r));
 
+  /* 自分で送ってから離れ、すぐ戻れば同じ場所。3分たてば「いま」から（docs/todo-timeline.md）。 */
+  const sendTo = (y) => page.evaluate((v) => { const sc = KN.app.scrollerOf(document.querySelector("#screen-todo")); sc.scrollTop = v; return sc.scrollTop; }, y);
+  const at = await sendTo(180);
+  await page.waitForTimeout(200);
+  await enter();
+  c.check("自分で送ってから席を離れ、すぐ戻ると同じ場所", at > 60 && near((await read()).top, at, 2), `${at} → ${(await read()).top}`);
+  await page.evaluate(() => { const n = Date.now; let late = 0; Date.now = () => n() + late; window.__late = (v) => { late = v; }; });
+  await toShop(page);
+  await page.evaluate(() => window.__late(4 * 60 * 1000));
+  await enter();
+  c.check("3分を過ぎて戻ると「いま」から", (await read()).top === 0, String((await read()).top));
+  await page.evaluate(() => window.__late(0));
+
   const was = r;
   await page.click(`#screen-todo .tl-list > .tl-row[data-todo-id="${ids.e}"] button.check`);
   await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-done-row[data-todo-id="${id}"]`), ids.e, { timeout: 5000 });

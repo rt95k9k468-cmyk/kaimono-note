@@ -1,4 +1,4 @@
-/* 週に一度の控え（settings-backup.js の nudge、2026年10月8日）。
+/* 週に一度のバックアップ（settings-backup.js の nudge、2026年10月8日）。
 
    記録が少ないうちは出さない・手の書き出しから7日で出す・押すまで残る・一日に一度・
    開いて待てばひとりでに出る・「保存」で共有シート（押した流れのまま）→ 前回の書き出しが今日に・
@@ -41,7 +41,7 @@ const { open, checker } = require("./lib");
   await setExport(daysAgo(8));
   await nudge();
   const shown = await toastText();
-  t.check("8日前なら「週に一度の控え」", shown.includes("週に一度の控え"), shown);
+  t.check("8日前なら「週に一度のバックアップ」", shown.includes("週に一度のバックアップ"), shown);
   t.check("押せるのは「あとで」と「保存」", await page.evaluate(() =>
     [...document.querySelectorAll(".toast .toast-action")].map((b) => b.textContent.trim()).join(",") === "あとで,保存"));
   await page.waitForTimeout(6000);

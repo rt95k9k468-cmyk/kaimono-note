@@ -232,17 +232,9 @@
     let from = `${to.slice(0, 7)}-01`;
     const body = node(html`
       <div class="stack">
-        <div class="rows">
-          <button type="button" class="row js-from">
-            <span class="row-main"><span class="row-title">始まり</span></span>
-            <span class="row-value js-v"></span>
-          </button>
-          <button type="button" class="row js-to">
-            <span class="row-main"><span class="row-title">終わり</span></span>
-            <span class="row-value js-v"></span>
-          </button>
-        </div>
-        <p class="set-foot is-flush js-n"></p>
+        <div class="field"><span class="field-label">始まり</span><button type="button" class="input when-btn js-from"><span class="js-v"></span></button></div>
+        <div class="field"><span class="field-label">終わり</span><button type="button" class="input when-btn js-to"><span class="js-v"></span></button></div>
+        <div class="field"><span class="field-label">Daily Log</span><span class="field-out js-n"></span></div>
       </div>
     `);
     const fromEl = body.querySelector(".js-from");
@@ -252,7 +244,7 @@
       fromEl.querySelector(".js-v").textContent = U.formatDay(from);
       toEl.querySelector(".js-v").textContent = U.formatDay(to);
       const n = store.exportRange(from, to);
-      body.querySelector(".js-n").textContent = `Daily Log ${n.days.length}日`;
+      body.querySelector(".js-n").textContent = `${n.days.length}日`;
       foot.disabled = !n.days.length;
     };
     const span = [Math.min(1990, Number(from.slice(0, 4))), Number(to.slice(0, 4))];
@@ -284,8 +276,8 @@
     const list = KN.yearbook.years();
     const body = node(html`
       <div class="stack">
+        <div class="field"><span class="field-label">年</span><div class="js-years"></div></div>
         <p class="set-foot is-flush">PDF は印刷の画面の「PDF に保存」から。</p>
-        <div class="js-years"></div>
       </div>
     `);
     if (!list.length) {

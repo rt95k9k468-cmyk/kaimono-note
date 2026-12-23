@@ -34,7 +34,10 @@
      「ぶどう」「こしょう」は仮名だけなので当たらない。 */
   /* 「田中さんに電話」「駅で待ち合わせ」の「に・へ・で」も用事の形（「にんじん」の
      ように仮名が続くものは当たらない）。 */
-  const TASK_SHAPE = /を|[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|する$|します$|(さん|[一-龯々ァ-ヶー])[にへで][一-龯々ァ-ヶ]/;
+  const TASK_SHAPE = /を|[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|洗い$|の(掃除|片[付づ]け|準備|用意|手入れ|交換|修理|点検|返却|整理)$|お?迎え$|する$|します$|(さん|[一-龯々ァ-ヶー])[にへで][一-龯々ァ-ヶ]/;
+
+  /** 用事の形か（動詞で終わる）。social の一言も使う。「泣いている」は様子。 */
+  const isTask = (t) => /[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|する$|します$/.test(t) && !/[てで]いる$/.test(t);
 
   /**
    * @param {string} text 打った字
@@ -72,7 +75,9 @@
 
     if (isProduct(raw)) return { dest: "list", why: "product", title: raw };
     if (TASK_SHAPE.test(raw)) return null;
-    if (learnedCat(raw) || iconKey(raw)) return { dest: "list", why: "item", title: raw };
+    const name = KN.splitItems ? KN.splitItems.tail(raw).name : raw;   // 「牛乳2本」は牛乳で引く
+    if (isProduct(name)) return { dest: "list", why: "product", title: raw };
+    if (learnedCat(name) || iconKey(name)) return { dest: "list", why: "item", title: raw };
     return null;
   }
 
@@ -129,7 +134,7 @@
     const P = KN.productIcons;
     const learnedCat = (name) => {
       const k = fold(name);
-      return !!(st.learned && st.learned[k]);
+      return !!(st.learned && st.learned[k]) || S().knownWord(name);
     };
     return {
       today: KN.util.todayKey(),
@@ -158,13 +163,13 @@
       `undo()` は足した行と、そのとき作った品物（値段が付いていなければ）を片づける。 */
   function toList(name) {
     const store = S();
-    const n = String(name || "").trim();
+    const cut = KN.splitItems.tail(name, store.findProductByName), n = cut.name;
     if (!n) return null;
     const had = store.findProductByName(n);
     const product = had || store.addProduct({ name: n, categoryId: store.guessCategory(n) });
     if (!product) return null;
     if (store.get().items.some((i) => i.productId === product.id && !i.checked)) return { product, item: null, undo: () => {} };
-    const item = store.addItem(product.id);
+    const item = store.addItem(product.id, { memo: cut.memo });
     const undo = () => store.update((s) => {
       s.items = s.items.filter((i) => i.id !== item.id);
       if (had) return;
@@ -186,6 +191,7 @@
     const due = found && res.due ? res.due : KN.util.todayKey();
     const rec = S().addTodo({
       title, due, time: found ? res.time || null : null,
+      ...(found && (res.time || res.endDay) ? { kind: "event", endDay: res.endDay } : {}),   // 時刻か期間があれば予定（やることの＋と同じく）
       // 新しい用事は30分（くり返しは null のまま。docs/todo-items.md「時間の札」）。
       minutes: (found && res.minutes) || (found && res.repeat ? null : (KN.plan ? KN.plan.NEW_MINUTES : 60)),
       deadline: found ? res.deadline || null : null,
@@ -239,5 +245,5 @@
     return paint;
   }
 
-  KN.capture = { guess, voiceSplit, ctx, learn, toList, toTodo, label, bindChip };
+  KN.capture = { guess, isTask, voiceSplit, ctx, learn, toList, toTodo, label, bindChip };
 })();

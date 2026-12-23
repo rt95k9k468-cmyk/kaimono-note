@@ -66,7 +66,7 @@
     return map;
   }
 
-  /** 小口：頁の束の縁に節気の色。高さは日の数に比例。なぞると日へ（離したところの候の、日記のある最初の日。無ければ候の初日）。
+  /** 小口：頁の束の縁に一年の目盛り（過ぎた候・いまの候・この先）。高さは日の数に比例。なぞると日へ（離したところの候の、日記のある最初の日。無ければ候の初日）。
       一冊の右の縁と、広い幅の見開きの右の縁（構6・screen-todo の facingPage）。 */
   function edgeOf(year, rows) {
     year = String(year);
@@ -78,7 +78,7 @@
     list.forEach((m) => {
       const seg = document.createElement("i");
       seg.style.flex = String(m.days);
-      seg.style.background = KN.seasonArt ? KN.seasonArt.SEKKI_C[Math.floor(m.k / 3)] : "";
+      seg.className = today > m.to ? "is-past" : today >= m.from ? "is-now" : "";
       edge.append(seg);
     });
     edge.append(tip);
@@ -200,7 +200,7 @@
         pageList.forEach((p) => {
           const dt = U.dayDate(p.d);
           const b2 = node(html`<button type="button" class="ima-page" data-day="${p.d}">
-            <span class="ima-d">${dt.getMonth() + 1}月${dt.getDate()}日<small>${U.weekdayJa(p.d)}</small></span>
+            <span class="sb-d" data-ink="${U.inkOf(p.d)}"><b>${dt.getDate()}</b>${U.weekdayJa(p.d)}</span>
             <span class="ima-text${p.blank ? " is-blank" : ""}">${p.text}</span></button>`);
           b2.addEventListener("click", () => jump(p.d));
           grid.append(b2);
@@ -208,7 +208,7 @@
         secs.push(sec);
       });
       wrap.replaceChildren(...secs);
-      if (h && h.el) { const t = h.el.querySelector(".sheet-title"); if (t) t.textContent = `${year}年${month}月`; }
+      if (h && h.el) { const t = h.el.querySelector(".sheet-title"); if (t) t.replaceChildren(...node(html`<i>${KN.util.figured(`${year}年${month}月`)}</i>`).childNodes); }
     }
     const step = (d) => { KN.motion.fire("select"); const t = new Date(year, month - 1 + d, 1); year = t.getFullYear(); month = t.getMonth() + 1; paint(); };
     nav.querySelector(".js-prev").addEventListener("click", () => step(-1));

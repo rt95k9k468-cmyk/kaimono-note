@@ -5,7 +5,7 @@
    測る。icon-eval.json と同じく、外れてほしい言葉＝null の列が本体）と、声の
    「と」切り（voiceSplit）。後半は画面：買うものの＋で「明日 19:00 歯医者」に札が
    出て、押すとやることへ・やることの＋で「牛乳」に札が出て買うものへ・用事の形には
-   出さない・覚えた言葉・reconcile（鍵の無い保存）・受け箱の @ 印・daily の＋（書く紙）。
+   出さない・覚えた言葉・reconcile（鍵の無い保存）・受け箱の @ 印（@@ はやること）・daily の＋（書く紙）。
 
    中継所には繋がない（relay.invalid を page.route で受ける）。
 
@@ -61,6 +61,12 @@ const SEP = "\u001E";
     // 用事の形・知らない字 → 出さない
     ["電球を替える", null],
     ["洗濯物を干す", null],
+    ["皿洗い", null],
+    ["冷蔵庫の掃除", null],
+    ["保育園のお迎え", null],
+    ["アリエール", "list"],
+    ["ろうそく", "list"],
+    ["らっきょう", "list"],
     ["部屋を掃除する", null],
     ["田中さんに電話", null],
     ["振込", null],
@@ -203,10 +209,12 @@ const SEP = "\u001E";
     { at: 2002, text: "牛乳と洗剤" },
     { at: 2003, text: "とうもろこし" },
     { at: 2004, text: "@田中さんに電話" },
+    { at: 2005, text: "@@卵を買う" },
+    { at: 2006, text: "＠＠明日9時 散髪" },
   ];
-  ver = 2004;
+  ver = 2006;
   await page.evaluate((u) => KN.healthRelay.setUrl(u), FAKE);
-  await page.waitForFunction(() => Number(KN.store.get().settings.relayInboxAt) === 2004, null, { timeout: 5000 })
+  await page.waitForFunction(() => Number(KN.store.get().settings.relayInboxAt) === 2006, null, { timeout: 5000 })
     .catch(() => {});
   const after = await page.evaluate(() => {
     const s = KN.store.get();
@@ -224,6 +232,9 @@ const SEP = "\u001E";
   t.check("@「明日10時 歯医者の予約」はやること 10:00", yoyaku && yoyaku.time === "10:00", JSON.stringify(after.todos));
   const tel = after.todos.find((x) => /田中/.test(x.title));
   t.check("@ で推せない字は、今日のやること", tel && tel.due === after.today, JSON.stringify(after.todos));
+  t.check("@@「卵を買う」は推さずにやること", after.todos.some((x) => /卵/.test(x.title)), JSON.stringify(after.todos));
+  const cut = after.todos.find((x) => /散髪/.test(x.title));
+  t.check("＠＠「明日9時 散髪」はやること 9:00", cut && cut.time === "09:00", JSON.stringify(after.todos));
 
   /* ---- 今日の筆：種類を選ばずに書く紙（思考のホーム。docs/thinking.md）。席1 の＋は日記の紙（11月24日に戻した） ---- */
   await tab("archive");
@@ -249,7 +260,7 @@ const SEP = "\u001E";
   t.check("筆で二択は出ない", !d.menu);
   t.check("筆で書く紙が開く（種類の札・記録の紙は出ない）", d.n === 1 && !d.pick && !d.rec, JSON.stringify(d));
   t.check("書く紙は欄にカーソル", d.focused);
-  t.check("書く紙は塗りきった四隅の丸いカード（底が浮く）", d.card && d.bottomGap > 0, JSON.stringify({ card: d.card, gap: d.bottomGap }));
+  t.check("書く紙は塗りきった一枚（窓の底に着く）", d.card && d.bottomGap === 0, JSON.stringify({ card: d.card, gap: d.bottomGap }));
   t.check("書く欄は紙の半分より高い", d.memoTall);
   await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()));
   await page.waitForTimeout(500);

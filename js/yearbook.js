@@ -122,25 +122,40 @@
      body の直下に置き、印刷のあいだだけそれ以外を隠します（components.css の
      「年の本」）。画面には出ません。 */
 
+  /** 表紙の一年：月の行に日の数字。書いた日はその日の刷り色で太く、ほかは細い灰（数は言わない）。 */
+  function yearHtml(year, wrote) {
+    let out = "";
+    for (let m = 1; m <= 12; m++) {
+      out += `<tr><th>${m}</th>`;
+      const n = new Date(+year, m, 0).getDate();
+      for (let d = 1; d <= n; d++) {
+        const day = `${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        out += wrote.has(day) ? `<td data-ink="${U.inkOf(day)}"><b>${d}</b></td>` : `<td>${d}</td>`;
+      }
+      out += `${n < 31 ? `<td colspan="${31 - n}"></td>` : ""}</tr>`;
+    }
+    return `<table class="yb-year" aria-hidden="true">${out}</table>`;
+  }
+
+  /** 表紙（大きな年と一年の暦）→ 買ったもの → 日記。日記は月の数字を頭に、左の列へ日と時刻、右に本文（頁と同じ組み）。 */
   function printHtml(year) {
     const b = build(year);
     const e = U.escapeHtml;
-    const parts = [`<h1>くらしノート ${e(b.year)}年</h1>`, `<p class="yb-made">書き出した日：${e(fullDay(b.madeOn))}</p>`];
-    if (b.firsts.length) {
-      parts.push("<h2>初めて買ったもの</h2><ul>");
-      b.firsts.forEach((f) => parts.push(`<li><span class="yb-day">${e(md(f.day))}</span>${e(f.name)}</li>`));
-      parts.push("</ul>");
-    }
-    if (b.often.length) {
-      parts.push("<h2>よく買ったもの</h2><ul>");
-      b.often.forEach((o) => parts.push(`<li>${e(o.name)}（${o.times}回）</li>`));
-      parts.push("</ul>");
-    }
-    if (b.diary.length) {
-      parts.push('<h2 class="yb-diary">日記</h2>');
-      b.diary.forEach((d) => parts.push(`<section class="yb-entry"><h3>${e(mdw(d.day))}</h3>`
-        + `<div class="yb-text">${e(d.text == null ? MISSING : d.text)}</div></section>`));
-    }
+    const parts = [`<header class="yb-cover"><h1>くらしノート</h1><p class="yb-made">書き出した日：${e(fullDay(b.madeOn))}</p>`,
+      `<svg class="yb-y" viewBox="3 -1 180 76" role="img" aria-label="${e(b.year)}年"><text y="72.5" textLength="186" lengthAdjust="spacingAndGlyphs">${e(b.year)}</text></svg>`,
+      `${yearHtml(b.year, new Set(b.diary.map((d) => d.day)))}</header>`];
+    const list = (title, rows) => rows.length && parts.push(`<h2>${title}</h2><ul>${rows.join("")}</ul>`);
+    list("初めて買ったもの", b.firsts.map((f) => `<li><time>${e(f.day.slice(5).split("-").map(Number).join("/"))}</time>${e(f.name)}</li>`));
+    list("よく買ったもの", b.often.map((o) => `<li><time>${o.times}<small>回</small></time>${e(o.name)}</li>`));
+    let month = 0;
+    b.diary.forEach((d) => {
+      const [y, m, n] = d.day.split("-").map(Number);
+      if (m !== month) parts.push(`<h2 class="yb-month${month ? "" : " is-first"}"><b>${m}</b>月</h2>`);
+      month = m;
+      const posts = d.text == null ? [{ text: MISSING }] : KN.diaryPosts.parse(d.text);
+      parts.push(`<section class="yb-entry"><h3 data-ink="${U.inkOf(d.day)}"><b>${n}</b>${WEEK[new Date(y, m - 1, n).getDay()]}</h3>`
+        + `<div>${posts.map((p) => `<p class="yb-text">${p.at ? `<time>${e(p.at)}</time>` : ""}${e(p.text)}</p>`).join("")}</div></section>`);
+    });
     return parts.join("");
   }
 

@@ -47,7 +47,7 @@
   for (const [k, [, ids]] of Object.entries(KIND)) for (const id of ids.split(" ")) BY[id] = k;
   /** 種類：gift・letter・kid・meet・cele・misc。s は予定（cardId・giftId）か cardId。 */
   const kind = (s) => (s && s.giftId ? "gift" : BY[String((s && s.cardId) || s || "").split(".").pop()] || "misc");
-  /** 色の台（34・40・60）。ico を渡せば種類の絵の代わりに。 */
+  /** 種類の絵（34・40・60）。ico を渡せば種類の絵の代わりに。 */
   const ped = (k, size, ico) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${KN.util.icon(ico || (KIND[k] || KIND.misc)[0])}</span>`);
 
   let io = null;
@@ -98,24 +98,38 @@
 
   /* ---- 部品（REDESIGN 5節）：日付の塊・状態の丸薬・行。CSS は .sc-dblock・.sc-pill・.sc-row ---- */
 
-  /** 日付の塊：（月が今と違えば月）・日・曜・「今日／明日／あと◯日」（14日以内）。 */
-  function dblock(date, today) {
-    const t = new Date(date + "T00:00:00Z"), n = Math.round((t - new Date(today + "T00:00:00Z")) / 864e5);
-    const left = n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && n <= 14 ? `あと${n}日` : "";
-    return node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 7) !== today.slice(0, 7) ? html`<small>${`${t.getUTCMonth() + 1}月`}</small>` : ""}<b>${String(t.getUTCDate())}</b><span>${"日月火水木金土"[t.getUTCDay()]}</span>${left ? html`<i class="${n < 2 ? "is-near" : ""}">${left}</i>` : ""}</span>`);
+  /** 日付の塊：日の数字と、その下に月と曜。左の列に立つ。inMonth は月の見出しの下（月は言わない）。 */
+  function dblock(date, today, inMonth) {
+    const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay();
+    return node(html`<span class="sc-dblock" data-date="${date}" data-ink="${String(KN.util.inkOf(date))}"><b>${String(t.getUTCDate())}</b><span>${inMonth ? "" : `${t.getUTCMonth() + 1}月 `}<i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
+  }
+  /** 「今日／明日／あと◯日」（14日以内）。一行目の題の下に立つ。 */
+  function leftOf(date, today) {
+    const n = Math.round((new Date(date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
+    return n < 0 || n > 14 ? null : node(html`<span class="sc-left${n < 2 ? " is-near" : ""}">${n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`}</span>`);
   }
 
-  /** 月の塊（日の分からない予定・将来）：（年が今と違えば年）・月の数字・「月」。 */
-  const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}">${date.slice(0, 4) !== today.slice(0, 4) ? html`<small>${`${+date.slice(0, 4)}年`}</small>` : ""}<b>${String(+date.slice(5, 7))}</b><span>月</span></span>`);
+  /** 月の塊（日の分からない予定・将来）：月の数字・（年が今と違えば年）。 */
+  const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}"><b>${String(+date.slice(5, 7))}<small>月</small></b>${date.slice(0, 4) !== today.slice(0, 4) ? html`<span>${`${+date.slice(0, 4)}年`}</span>` : ""}</span>`);
 
-  /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。 */
-  function days(list, today) {
+  /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。
+      左の列は日だけ。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
+  function days(list, today, inMonth) {
     const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
     for (const [d, li] of list) {
       if (!by.has(d)) ul.append(by.set(d, node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`)).get(d));
+      const hit = li.querySelector(".sc-row-hit"), lead = hit && hit.firstElementChild, end = hit && hit.lastElementChild;
+      if (lead && lead.matches(".sc-ped, .sc-face")) {
+        lead.remove();
+        if (end.matches(".sc-chev")) end.replaceWith(lead); else if (!end.matches(".sc-face, .sc-end") && !li.querySelector(":scope > .check")) hit.append(lead);
+      }
       by.get(d).lastChild.append(li);
     }
-    for (const [d, g] of by) g.prepend(dblock(d, today));
+    for (const [d, g] of by) {
+      const left = leftOf(d, today), main = left && g.querySelector(".sc-row-main");
+      if (main) { main.append(left); main.closest(".sc-row").classList.add("has-pill"); }
+      g.prepend(dblock(d, today, inMonth));
+    }
     return ul;
   }
 
@@ -129,21 +143,21 @@
   function years(list, today) {
     const w = node(html`<div class="sc-years"></div>`), ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || ""), dated = list.filter(([d]) => ok(d));
     const ys = [...new Set(dated.map(([d]) => d.slice(0, 4)))], solo = ys.length < 2 && (!ys.length || ys[0] === today.slice(0, 4));
-    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h">${`${y}年`}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
+    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h is-year">${KN.util.figure(y, "年")}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
     const rest = list.filter(([d]) => !ok(d));
     if (rest.length) { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...rest.map((x) => x[1])); w.append(ul); }
     return w;
   }
 
-  /** 行（AUDIT A2「行の文法」）：左（顔・色の台か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
+  /** 行（AUDIT A2「行の文法」）：左（顔・絵か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
       丸薬（pill：節か [字, 色]、その並び）は右に置かず副の行へ（右に積むと 390px・特大の字で題が割れる）。go を渡すと押せる（無ければ div）。li を返す。 */
   function row({ lead, title, sub, pill: pl, end, go, cls, attrs }) {
     const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);
     let hit = li.firstChild;
     if (!go) { const d = document.createElement("div"); d.className = hit.className; d.append(...hit.childNodes); hit.replaceWith(d); hit = d; }
     if (pl) { li.classList.add("has-pill"); hit.firstChild.append(...(Array.isArray(pl) && typeof pl[0] !== "string" ? pl : [pl]).filter(Boolean).map((x) => (x.nodeType ? x : pill(...x)))); }
-    if (lead) hit.prepend(lead);
-    if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end">${end}</span>`) : end);
+    if (lead) hit.prepend(lead); else li.classList.add("is-bare");   // 左の列が空でも、言葉は x=72 から
+    if (end) hit.append(typeof end === "string" ? node(html`<span class="sc-end ${/\d/.test(end) ? "" : "is-word"}">${end}</span>`) : end);
     else if (go && end !== false) hit.append(node(html`<span class="sc-chev">${KN.util.icon("chevron")}</span>`));
     for (const [k, v] of Object.entries(attrs || {})) li.dataset[k] = v;
     if (go) hit.addEventListener("click", go);
@@ -191,19 +205,11 @@
       return [h, mem.some((p) => has(p, "self") || has(p, "spouse")) ? "わが家" : /^(父|母|親)$/.test(l) ? "実家"
         : /^(義父|義母|義理の親)$/.test(l) ? "義実家" : l ? `${l}の家` : "家"];
     }), hlab);
-    /* 名前・よみ・呼び名と、その空白で切った語。二人以上に当たる語（名字）は「◯◯」。長い語から当てる。 */
-    const pairs = new Map(), shared = new Set();
-    const put = (n, l) => { n = String(n || "").trim(); if ([...n].length < 2 || n === l) return;
-      if (pairs.has(n) && pairs.get(n) !== l) shared.add(n); else pairs.set(n, l); };
-    for (const p of P) for (const n of [p.displayName, p.kana, ...(p.aliases || [])]) {
-      put(n, lab.get(p.id)); for (const w of String(n || "").split(/[\s　]+/)) put(w, lab.get(p.id)); }
-    for (const h of H) { put(h.name, hlab.get(h.id)); put(String(h.name || "").replace(/家$/, ""), hlab.get(h.id)); }
-    for (const n of shared) pairs.set(n, "◯◯");
-    const keys = [...pairs.keys()].sort((a, b) => b.length - a.length);
-    const re = keys.length ? new RegExp(keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g") : null;
-    return (mt = { lab, hlab, re, pairs });
+    const hide = KN.social.hider([...P.map((p) => [[p.displayName, p.kana, ...(p.aliases || [])], lab.get(p.id)]),
+      ...H.map((h) => [[h.name, String(h.name || "").replace(/家$/, "")], hlab.get(h.id)])]);
+    return (mt = { lab, hlab, hide });
   }
-  const masked = (t) => { const T = maskTable(); return T.re ? String(t).replace(T.re, (m) => T.pairs.get(m)) : t; };
+  const masked = (t) => maskTable().hide(t);
   /** 続柄の呼び方（人か家の id。仮名でなければ ""）。 */
   const maskLabel = (id) => (maskOn() ? maskTable().lab.get(id) || maskTable().hlab.get(id) || "" : "");
   function scrub(n) {

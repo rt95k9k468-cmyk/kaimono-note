@@ -50,12 +50,12 @@
   const FACES = {
     todo:     { label: "daily",    icon: "checklist" },
     archive:  { label: "archive",  icon: "book" },
-    list:     { label: "shopping", icon: "cart" },
-    prices:   { label: "prices",   icon: "tag" },
+    list:     { label: "買うもの", icon: "cart" },
+    prices:   { label: "価格",     icon: "tag" },
     notes:    { label: "notes",    icon: "notes" },
     social:   { label: "social",   icon: "users-three" },
     diet:     { label: "health",   icon: "heart" },
-    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。 */
+    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。daily の続きの面（買うもの・価格）は面の名で。 */
     settings: { label: "Settings", icon: "gear" },
   };
 
@@ -109,33 +109,23 @@
   }
   KN.app.applyTheme = applyTheme;
 
-  /* 基調色（base.css の「基調色」）。札は data-accent、既定の朱には付けない。装い「モダン」は自分の主色（墨）を
-     持つので、そのあいだは札を外す。「季節」は今日の節気（春分から 0〜23）を data-sekki に——日が替わったら
-     onMinute が付け直す。 */
-  function applyAccent(accent) {
+  /* 刷り色（base.css の「刷り色」・docs/look.md の「七曜」）。札は data-accent。settings.ink の既定は「曜日」——見ている日の
+     曜日の色（d0＝日・祝日 〜 d6＝土）で、題を塗るたび（util.js の paintDayTitleInto）に付け直す。「墨」は札なし、「季節」は
+     今日の節気（春分から 0〜23）を data-sekki に。前の装い・基調色の値（attire・accent・paper・headFont）は消さずに持つだけ。 */
+  let inkDay = null;
+  function applyInk(day) {
+    if (day) inkDay = day;
     const root = document.documentElement;
-    const known = (KN.store && KN.store.ACCENTS) || [];
-    const ok = known.some((a) => a.id === accent);
-    const on = ok && accent !== "orange" && root.getAttribute("data-attire") !== "modern";
-    if (on) root.setAttribute("data-accent", accent);
-    else root.removeAttribute("data-accent");
-    const s = on && accent === "season" && KN.season ? KN.season.of(KN.util.todayKey()) : null;
-    if (s) root.setAttribute("data-sekki", String(Math.floor(s.k / 3)));
+    const key = inkDay || KN.util.todayKey();
+    let id = store.get().settings.ink || "day";
+    if (id === "day") id = `d${KN.util.inkOf(key)}`;
+    if (id === "sumi") root.removeAttribute("data-accent");
+    else if (root.getAttribute("data-accent") !== id) root.setAttribute("data-accent", id);
+    const k = id === "season" && KN.season ? KN.season.of(KN.util.todayKey()) : null;
+    if (k) root.setAttribute("data-sekki", String(Math.floor(k.k / 3)));
     else root.removeAttribute("data-sekki");
-
-    /* 印も装いと基調色に合わせます（icons/accent/。手帳は生成りに基調色の日、モダンは墨に白。RI）。タブの絵と左の列はすぐ変わり、
-       ホーム画面の絵は「ホーム画面に追加」した時点の絵で焼きつきます——追加済みの絵を後から塗り替える手段は、ウェブアプリには無い。 */
-    const id = root.getAttribute("data-attire") === "modern" ? "modern" : ok && accent !== "season" ? accent : "orange";
-    const fav = document.querySelector('link[rel="icon"]');
-    const touch = document.querySelector('link[rel="apple-touch-icon"]');
-    /* 一枚にまとめた版（build-standalone.js）は絵を data: で抱えていて、
-       icons/ が隣に無いので触りません。 */
-    if (fav && fav.getAttribute("href").startsWith("data:")) return;
-    if (fav) fav.href = id === "orange" ? "icons/icon.svg" : `icons/accent/${id}.svg`;
-    document.querySelectorAll(".rail-brand img").forEach((im) => { im.src = fav ? fav.href : im.src; });
-    if (touch) touch.href = id === "orange" ? "icons/apple-touch-icon.png" : `icons/accent/${id}-180.png`;
   }
-  KN.app.applyAccent = applyAccent;
+  KN.app.applyInk = applyInk;
 
   /* 文字の大きさ（B11）。字の大きさはどれも --fs-k を掛けて書いてあるので
      （base.css）、倍率を一つ書けば画面ぜんぶの字がそろって変わります。
@@ -172,35 +162,19 @@
   }
   KN.app.applyFont = applyFont;
 
-  /* 装いは二つ（docs/redesign.md 4節）：手帳（札なし）とモダン（data-attire="modern"）。替わるのは札の組だけ。
-     前の五つの値は**消さずに読み替える**——朱・臙脂・季節は手帳の基調色へ、いま・磨きは手帳の既定へ（lookOf）。
-     見出しの書体（settings.headFont）は data-head="same" のとき本文と同じ。既定の明朝には札を付けない。 */
-  const ATTIRE_ACCENT = { "washi-shu": "orange", "washi-enji": "rose", season: "season" };
-  function lookOf(settings) {
-    const s = settings || {};
-    return { look: s.attire === "modern" ? "modern" : "techo", accent: ATTIRE_ACCENT[s.attire] || s.accent || "orange" };
-  }
-  KN.app.lookOf = lookOf;
+  /* 見た目（docs/redesign.md）：刷り色と紙の色。紙の色（settings.leaf）は明るい面だけで、既定の白には札を付けない。 */
   function applyLook(settings) {
     const s = settings || store.get().settings;
     const root = document.documentElement;
-    const { look, accent } = lookOf(s);
-    const was = root.getAttribute("data-attire");
-    if (look === "modern") root.setAttribute("data-attire", "modern");
-    else root.removeAttribute("data-attire");
-    if (was !== root.getAttribute("data-attire") && KN.seasonArt) KN.seasonArt.reapply();   // 候の絵の出どころは装いで替わる
-    if (s.headFont === "same") root.setAttribute("data-head", "same");
-    else root.removeAttribute("data-head");
-    applyAccent(accent);
+    if (s.leaf && s.leaf !== "white" && (store.PAPERS || []).some((p) => p.id === s.leaf)) root.setAttribute("data-paper", s.leaf);
+    else root.removeAttribute("data-paper");
+    applyInk();
   }
   KN.app.applyLook = applyLook;
-  /* 前からの呼び名（道具・試験）。 */
-  function applyAttire() { applyLook(); }
-  KN.app.applyAttire = applyAttire;
 
   /* ---------------- tabs ---------------- */
 
-  /* 左の列の小さな暦（広い幅）：日を選ぶ用。字のまま・印は付けない（docs/redesign.md 1節・5節）。出すのは見ている日の月
+  /* 左の列の小さな暦（広い幅）：日を選ぶ用。数字の太さはその日の重さ・土日は暦の色（上の帯の暦と同じ。docs/redesign.md 1節・5節）。出すのは見ている日の月
      （‹ › でめくれる）。見ている日は帯の題（`.topbar-dayrow` の data-day-key）から——席ごとに訊き回らない。 */
   const WIDE = window.matchMedia ? window.matchMedia("(min-width: 840px)") : null;
   function railMini() {
@@ -223,18 +197,21 @@
       if (!WIDE || !WIDE.matches) return;
       const here = cur(), today = U.todayKey();
       const [y, m] = (ym || here.slice(0, 7)).split("-").map(Number);
-      const now = `${y}-${m}|${here}|${today}`;
-      if (now === sig) return;
-      sig = now;
-      el.querySelector(".js-ym").textContent = `${y}年 ${m}月`;
+      el.querySelector(".js-ym").replaceChildren(node(html`<small>${y}年</small>`), `${m}月`);
       const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
       const weeks = Math.ceil((lead + new Date(y, m, 0).getDate()) / 7);
-      const out = ["月", "火", "水", "木", "金", "土", "日"].map((w) => { const i = document.createElement("i"); i.textContent = w; return i; });
-      for (let i = 0; i < weeks * 7; i++) {
-        const d = new Date(y, m - 1, 1 - lead + i), key = U.dayKey(d);
+      const days = Array.from({ length: weeks * 7 }, (_, i) => new Date(y, m - 1, 1 - lead + i));
+      const now = `${here}|${today}|${days.map((d) => U.dayKey(d) + KN.plan.loadOf(U.dayKey(d)))}`;
+      if (now === sig) return;
+      sig = now;
+      const out = ["月", "火", "水", "木", "金", "土", "日"].map((w, n) => { const i = document.createElement("i"); i.textContent = w; i.dataset.wd = (n + 1) % 7; return i; });
+      for (const d of days) {
+        const key = U.dayKey(d);
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.day = key;
+        b.dataset.load = KN.plan.loadOf(key);
+        b.dataset.wd = KN.holiday && KN.holiday.of(key) ? 0 : d.getDay();
         b.textContent = String(d.getDate());
         b.className = (d.getMonth() !== m - 1 ? "is-out " : "") + (key === today ? "is-today " : "") + (key === here ? "is-here" : "");
         if (key === here) b.setAttribute("aria-current", "date");
@@ -269,7 +246,7 @@
       const key = b.dataset.day, scr = KN.screens[active];
       /* その席の「その日へ」。日を持たない席・口の無い席は、共通の日に置いて組み直させる（入る画面が引き取るのと同じ道）。 */
       if (active === "list" || active === "prices") KN.head.shopGo(key);
-      else if (scr && scr.goDay) scr.goDay(key);
+      else if (scr && scr.goDay) scr.goDay(key, true);
       else { U.dayShare.set(key); if (scr && scr.day) scr.render(); }
       paint();
     });
@@ -278,9 +255,19 @@
       const r = row();
       if (r) new MutationObserver(() => { ym = null; paint(); }).observe(r, { attributes: true, attributeFilter: ["data-day-key"] });
       if (WIDE && WIDE.addEventListener) WIDE.addEventListener("change", paint);
+      store.subscribe(paint);   // 用事が増えれば数字が太る
       paint();
     });
     return el;
+  }
+
+  /** いる席のはじめへ：ほかの日なら今日、送ってあればいちばん上。どちらでもなければ false。 */
+  function toStart() {
+    const day = document.querySelector("#head .js-go-today"), el = scrollerOf(activeScreen());
+    const away = !!day && day.getClientRects().length > 0, down = !!el && el.scrollTop > 8;
+    if (away) day.click();
+    if (down) glideToTop(el);
+    return away || down;
   }
 
   function buildTabs() {
@@ -288,10 +275,7 @@
     bar.innerHTML = "";
 
     TABS.forEach((t) => {
-      /* 仕切りの線（.tab-split）は入れない——浮いた一つのカプセルは外枠が「一まとまり」
-         と言っているので、中を切ると窮屈に見える。 */
-      /* 絵は .tab-ico-face に入れます。丸い下地（.tab-ico）と絵を分けて
-         おくと、選ばれた印（下地）と絵の差し替えが別々に効きます。 */
+      /* 絵は .tab-ico-face に。入れもの（.tab-ico）と分けておくと、絵の差し替えと動きが別々に効く。 */
       const btn = node(html`
         <button class="tab tab-${t.id}" role="tab"
                 data-tab="${t.id}" aria-controls="screen-${t.id}">
@@ -302,9 +286,8 @@
       btn.addEventListener("click", () => {
         /* 続きの面（買うもの・価格）に居るときは、その席へ帰る。 */
         if (t.holds && t.holds.indexOf(active) >= 0) show(t.id);
-        /* いま居る席をもう一度押したら、その画面に言います（やること：
-           時間割 ⇄ 一日の道。docs/todo-timeline.md）。断られたら今までどおり。 */
-        else if (active === t.id && KN.screens[t.id].again && KN.screens[t.id].again()) { /* 画面が受けた */ }
+        /* いる席をもう一度＝はじめへ。まず画面が受け（daily は「いま」、notes・social は面を戻る）、次に今日へ、送ってあれば上へ。 */
+        else if (active === t.id && ((KN.screens[t.id].again && KN.screens[t.id].again()) || toStart())) { /* 受けた */ }
         else show(t.id);
         /* 押した席の絵が、一度だけその絵らしく応える（base.css の「押した席の
            絵が応える」）。いま居る席をもう一度押しても応えます——押したことへの
@@ -323,10 +306,7 @@
     set.addEventListener("click", () => { if (active !== "settings") KN.app.showScreen("settings"); });
     bar.append(railMini(), set);
 
-    /* いま居る席の印。**席ごとの丸ではなく、席から席へ滑る一枚のレンズ**
-       です（`js/tab-lens.js`）。ここでは置くだけ——どこへ滑るかは
-       `paintTabs` が言います。縁の屈折の**あと**に入ります（屈折に
-       ぼかされないように。tab-lens.js の mount）。 */
+    /* いま居る席の印。席から席へ滑る一本の墨の棒（`js/tab-lens.js`）。ここでは置くだけ——どこへ滑るかは `paintTabs` が言う。 */
     if (KN.tabLens) KN.tabLens.mount(bar);
 
     /* ---- 押しているあいだ、その席がふくらむ ----
@@ -346,28 +326,9 @@
        また膨らむ。** 押している席の外で離してもタブは変わらない（click
        は押したところと離したところが同じでなければ出ない）ので、膨らんだままだと「ここへ行く」
        という嘘になる。 */
-    const hold = node(html`<i class="tab-hold" aria-hidden="true"></i>`);
-    bar.append(hold);
-
-    /* 光は指の下へ。座標は帯の中の位置で、ボタンの真ん中ではありません
-       ——「押したところ」と言うなら、指の下から出ないと嘘になります。 */
-    function aimHold(e) {
-      const r = hold.getBoundingClientRect();
-      if (!r.width) return;
-      hold.style.setProperty("--gx", `${(e.clientX - r.left).toFixed(1)}px`);
-      hold.style.setProperty("--gy", `${(e.clientY - r.top).toFixed(1)}px`);
-    }
-
     let heldTab = null;
-    /** 押している席を、膨らませる／戻す。光も一緒（同じ一つの状態なので）。 */
-    function paintHeld(on) {
-      if (heldTab) heldTab.classList.toggle("is-held", on);
-      hold.classList.toggle("is-on", on);
-      /* 二段目の膨らみ（`--hold-c`）は、いま居る席では**レンズ**が受け
-         持ちます——席の印がそこへ移ったので。押しているのが別の席なら、
-         レンズは動きません（そこはまだ行き先ではないので）。 */
-      if (KN.tabLens) KN.tabLens.hold(on ? heldTab : null);
-    }
+    /** 押している席を、膨らませる／戻す。 */
+    function paintHeld(on) { if (heldTab) heldTab.classList.toggle("is-held", on); }
     /** 指がその席の上にいるか。箱で見ます（掴んだ指は捕まっているので、
         `pointermove` の target は動かしても押した席のままです）。 */
     function overTab(el, e) {
@@ -381,14 +342,11 @@
       if (!t) return;
       paintHeld(false);
       heldTab = t;
-      aimHold(e);
       paintHeld(true);
     });
     document.addEventListener("pointermove", (e) => {
       if (!heldTab) return;
-      const on = overTab(heldTab, e);
-      paintHeld(on);
-      if (on) aimHold(e);
+      paintHeld(overTab(heldTab, e));
     }, { passive: true });
     /* 離した・取り消された（iOS の長押しメニュー、電話の着信…）。どちらも
        「指がもう居ない」なので、同じところへ帰します。 */
@@ -888,21 +846,23 @@
        Rebuilt on every switch rather than kept per screen: one dock, one
        button, and no chance of the list's ＋ opening over the price screen. */
     const dock = document.getElementById("dock");
+    let glide = null;
     if (dock) {
       /* 開いていた行き先の札も閉じる（外を押さずに移る道：キーボード・通知）。捨てるだけだと `is-menu` と外の見張りが残る。 */
       closeFabMenu();
+      const old = dock.firstElementChild;
       dock.innerHTML = "";
       const make = KN.screens[id] && KN.screens[id].dockButton;
       const fab = make ? make() : null;
       if (fab) dock.append(fab);
       dock.hidden = !dock.childElementCount;
-      /* ＋ は帯と同じ段の右に立ちます（base.css の「＋ は帯と同じ段の右に」）。
-         一覧の底とトーストがそのぶん上がるので、あるかないかを根に
-         書いておいて、CSS がそこから余白を決めます。 */
+      if (from && from !== id && !old !== dock.hidden) glide = glideBar(old);
+      /* ＋ のぶん、帯の右と一覧の底が空く（余白は CSS）。 */
       document.documentElement.classList.toggle("has-fab", !dock.hidden);
     }
 
     paintTabs();
+    if (glide) glide();
     /* 暦の出入り（ノートの席は暦を持たない）。横の流れと同じ一拍で動かします。
        測るのは組み終えたここで一度だけ——直前の paintTabs が席の箱を測って
        並べ直したばかりなので、もう一度は並べ直しません（js/head.js の moveCal）。 */
@@ -913,6 +873,24 @@
     if (location.hash.slice(1) !== id) {
       history.replaceState(null, "", "#" + id);
     }
+  }
+
+  /** 設定への出入り（＋ が無くなる・立つ）：席は前の場所から滑り、＋ は下へ沈む・下から立つ。組み替える前に測り、返す関数で動かす。 */
+  function glideBar(old) {
+    if (KN.motion.still()) return null;
+    const bar = document.getElementById("tabbar"), tabs = [...bar.querySelectorAll(".tab")], mid = (t) => t.offsetLeft + t.offsetWidth / 2, xs = tabs.map(mid);
+    return () => {
+      const run = (el, a, b) => el && el.animate([{ translate: a }, { translate: b }], { duration: KN.motion.ms("--m-push"), easing: KN.motion.ease("--push-e") });
+      const dx = tabs.map((t, i) => `${xs[i] - mid(t)}px`), on = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true"), fab = document.querySelector("#dock > *");
+      if (parseFloat(dx[4]) === 0) return;   // 左の列（幅の広い画面）は席が動かない
+      tabs.forEach((t, i) => run(t, dx[i], "0"));
+      if (on >= 0) run(bar.querySelector(".tab-lens"), dx[on], "0");
+      if (fab) { run(fab, "0 100%", "0"); return; }
+      old.inert = true;
+      old.style.cssText = "position:absolute;right:0;bottom:0;width:var(--fab-size);height:100%;z-index:2";
+      bar.append(old);
+      run(old, "0", "0 100%").onfinish = () => old.remove();
+    };
   }
 
   /* 通知から来た用事の紙。画面が組み上がってから開きます。先に、閉じている
@@ -982,8 +960,8 @@
     if (SIDEWAYS && SIDEWAYS.addEventListener) SIDEWAYS.addEventListener("change", applyRail);
     watchGlass();
     watchWriting();
-    /* アプリへ戻ってきたときも、開いたときと同じく満ちます（道の人が歩くのと
-       同じ二つの入口。docs/todo-timeline.md の「歩く」）。bfcache から戻った
+    /* アプリへ戻ってきたときも、開いたときと同じく満ちます
+       （docs/motion.md の「開いたとき、満ちる」）。bfcache から戻った
        ときは visibilitychange が来ないことがあるので、pageshow も聞きます。 */
     const arriveHere = () => {
       KN.motion.arrive(document.querySelector(`.screen[data-screen="${active}"]`));
@@ -1160,23 +1138,15 @@
     store.sayYield();
     if (KN.notes && KN.notes.onOther) KN.notes.onOther(otherWindow);   // ノートを書いた合図も（js/notes-idb.js。P6d）
 
-    /* The clock moving is a thing that changes the screen.
-
-       Midnight is the obvious one: a due date is only 「今日」 until it is not,
-       and a phone left open on the kitchen counter overnight would otherwise
-       still be showing yesterday's groupings and yesterday's badge.
-
-       19:30 is the other. A todo with a time on it is not counted until its
-       time comes round, so the number on the icon has to change by itself when
-       it does — nobody is going to be holding the phone at the moment that
-       matters. Both are checked by looking at what the answer *is* rather than
-       by arithmetic on when it should next change. */
+    /* 時計だけで画面が変わるのは二つ：日付が替わったとき（「今日」の組と数）と、用事の時刻が来たとき（それまで数えない）。
+       次がいつかは計算せず、答えが変わったかで見る。 */
     let dayNow = KN.util.todayKey();
     let dueNow = store.todosDue().length;
     KN.app.onMinute = () => {
       const key = KN.util.todayKey();
       if (key !== dayNow) { store.rescheduleOverdue(); applyLook(store.get().settings); }
-      if (KN.moment) KN.moment.maybe();   // 暦の日の一度きり（js/moment.js）
+      if (KN.moment) { KN.moment.leaf(); KN.moment.maybe(); }   // 一枚めくる・暦の日の一度きり（js/moment.js）
+      KN.util.fillDay(KN.head.els.dayRow);
       const due = store.todosDue().length;
       if (key === dayNow && due === dueNow) return;
       dayNow = key;
@@ -1223,6 +1193,13 @@
         if (document.visibilityState === "visible") KN.todoPast.retry();
       });
     }
+    /* からだの過去の棚（js/diet-past.js。保2）。同じく、読めなかった日は前に出てきたときにもう一度。 */
+    if (KN.dietPast) {
+      KN.dietPast.start();
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") KN.dietPast.retry();
+      });
+    }
     KN.backup.init();
     /* 3台の同期（js/sync.js。段2は影：つないだ一台が送るだけ）。比べるのは日記の写しなどが済んでから（sync が待つ）。 */
     if (KN.sync) KN.sync.start();
@@ -1242,30 +1219,13 @@
     registerServiceWorker();
     /* 起動の時間を控える（roadmap-seamless の N9。js/errlog.js）。 */
     if (KN.errlog && KN.errlog.ready) KN.errlog.ready();
+    if (KN.moment) KN.moment.leaf();
   }
 
-  /* ---------------- back to the top ----------------
-
-     Tapping the status bar — the strip beside the notch — sends you to the top
-     of a list. It is the oldest gesture on the phone and it is free, except
-     that this app cannot hear it.
-
-     What iOS actually does is scroll *the document* to the top, and this
-     document does not scroll: the shell is exactly viewport height and every
-     list scrolls inside its own screen (see base.css, which pins it on purpose
-     — a scrollable document rubber-banded under every gesture and kept the
-     scroll iOS applied to reveal a focused field). There is no event for the
-     tap itself; nothing is delivered to a page under the status bar.
-
-     So the document is given one pixel of travel and parked on it. That single
-     pixel is the only thing iOS can take, and taking it is the signal. The
-     pixel is hidden under the status bar, the keyboard handler still owns
-     window.scrollY while a field is focused, and if the tap never arrives the
-     app is exactly as it was.
-
-     The header does the same thing on purpose, for every other device and as
-     the one that certainly works: a tap on the title, away from the buttons,
-     goes to the top. */
+  /* ---------------- 上のきわを押すと、頭へ ----------------
+     状態バーを押すと、iOS は**文書**を頭へ送る。この文書は送らない作り（一覧は画面ごとの器が送る。base.css）で、押したこと自体の
+     知らせも来ない。だから文書に 1px だけ送る余地を与えて留めておき、それが 0 へ取られたら「押された」と読む。1px は状態バーの裏。
+     欄に入っているあいだの window.scrollY はキーボードの側が持つ。帯の題の空きを押しても同じ（ほかの端末はこちら）。 */
 
   /* The one pixel the document is given, and where it rests. */
   const TOP_TAP_PARK = 1;
@@ -1567,7 +1527,8 @@
       // clear of the keyboard — which is the shift that kept coming back.
       //
       // A focused text field, on a phone, *is* the keyboard being up.
-      root.classList.toggle("kb-open", typing);
+      // 自前の電卓が出ているあいだも（欄から先に指が離れると、閉じる前の一瞬だけ紙の足の釦が画面のまん中に出た）。
+      root.classList.toggle("kb-open", typing || KN.keypad.isOpen());
     };
 
     vv.addEventListener("resize", fit);
@@ -1856,7 +1817,7 @@
     const dock = document.getElementById("dock");
     if (!dock || dock.querySelector(".fab-menu")) return closeFabMenu();
 
-    const menu = node(html`<div class="fab-menu" role="menu"></div>`);
+    const menu = node(html`<div class="fab-menu" role="menu" style="--n:${String(items.length)}"></div>`);
     items.forEach((it, i) => {
       const b = node(html`
         <button type="button" class="fab-menu-b" role="menuitem" style="--i:${String(i)}" ${it.k ? html`data-k="${it.k}"` : ""}>
@@ -1875,29 +1836,6 @@
     dock.insertBefore(menu, dock.firstChild);
     dock.classList.add("is-menu");
 
-    /* ---- 札は、＋ から分かれて出る ----
-
-       畳まれている姿は「＋ の中」です（screens.css の `.fab-menu-b`）。
-       そこへ寄せる向きは、**開く直前に測る**しかありません——札の数も
-       高さも呼ぶ側しだいなので、CSS では決め打ちできないからです。
-
-       測るのは**素の位置**なので、いったん transform を外します。外した
-       ぶんが動きとして出てしまわないよう、そのあいだは transition も
-       止めて、畳まれた姿に戻してから一息（`offsetWidth`）置きます。 */
-    const bs = Array.prototype.slice.call(menu.querySelectorAll(".fab-menu-b"));
-    const fr = fab.getBoundingClientRect();
-    bs.forEach((b) => { b.style.transition = "none"; b.style.transform = "none"; });
-    bs.forEach((b) => {
-      const r = b.getBoundingClientRect();
-      b.style.setProperty("--morph-x",
-        ((fr.left + fr.width / 2) - (r.left + r.width / 2)).toFixed(1) + "px");
-      b.style.setProperty("--morph-y",
-        ((fr.top + fr.height / 2) - (r.top + r.height / 2)).toFixed(1) + "px");
-    });
-    bs.forEach((b) => { b.style.transform = ""; });
-    void menu.offsetWidth;
-    bs.forEach((b) => { b.style.transition = ""; });
-
     fab.classList.add("is-open");
     requestAnimationFrame(() => menu.classList.add("is-on"));
 
@@ -1913,6 +1851,7 @@
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", esc);
     };
+    return menu;
   }
 
   function closeFabMenu() {
@@ -1931,6 +1870,79 @@
 
   KN.app.fabMenu = fabMenu;
   KN.app.closeFabMenu = closeFabMenu;
+
+  /* ---- ＋ を押したまま上へ：どの席からでも足す（docs/usability.md） ----
+
+     押し続けるか上へ滑らせると、全部の席の「足す」が一列に立ち、なぞった行が濃くなり、離した行が開く
+     （席は移らない。閉じれば元の所）。なぞらずに離せば列は残り、押して選べる。ただ押すのは前のまま、その席の「足す」。
+     並びは指に近いほどよく使うもの。さがすは、頭の虫めがねと同じ口。 */
+  const ADDS = () => {
+    const S = KN.screens, day = KN.util.todayKey(), at = (id, run) => () => { ensureMounted(id); run(); };
+    return [
+      { label: "さがす", icon: "search", onPick: () => { const b = document.querySelector(".js-search-btn"); if (b) b.click(); } },
+      { label: "もらった・会った", icon: "gift", onPick: at("social", () => KN.socialHome.addSheet({})) },
+      KN.notes && KN.notes.state() === "on" ? { label: "ノート", icon: "notebook", onPick: at("notes", () => S.notes.open(null, null, null)) } : null,
+      { label: "体重", icon: "scale", onPick: at("diet", () => S.diet.openWeightSheet(null, day)) },
+      { label: "食事", icon: "meal", onPick: at("diet", () => S.diet.openMealMemoSheet(day, null, "now")) },
+      { label: "日記", icon: "edit", onPick: at("archive", () => S.archive.pen(day)) },
+      { label: "買うもの", icon: "cart", onPick: at("list", () => S.list.openAdd()) },
+      { label: "やること", icon: "check", onPick: at("todo", () => S.todo.openNew()) },
+    ].filter(Boolean);
+  };
+  (function holdAdd() {
+    const SLIDE = 16;   // これだけ上か左へ動いたら、待たずに立つ
+    let on = null;
+    const inBox = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    const heat = (b) => {
+      if (on.hot === b) return;
+      if (on.hot) on.hot.classList.remove("is-hot");
+      if (b) { b.classList.add("is-hot"); haptic(4); }
+      on.hot = b;
+    };
+    const rise = () => {
+      clearTimeout(on.timer);
+      on.menu = fabMenu(on.fab, ADDS());
+      if (!on.menu) { on = null; return; }
+      on.menu.classList.add("is-all");
+      haptic(12);
+    };
+    const end = (e, cancel) => {
+      const s = on;
+      on = null;
+      if (!s) return;
+      clearTimeout(s.timer);
+      if (!s.menu) return;
+      /* 離した拍の click が＋に落ちると、その席の「足す」まで開く。 */
+      const eat = (x) => { if (x.target.closest && x.target.closest(".add-fab")) { x.stopPropagation(); x.preventDefault(); } };
+      document.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", eat, true), 400);
+      if (s.hot && !cancel) { KN.ui.pressAt(s.x, s.y); s.hot.click(); }
+      else if (cancel || !(inBox(s.fab, s.last) || inBox(s.menu, s.last))) closeFabMenu();
+    };
+    document.addEventListener("pointerdown", (e) => {
+      const fab = e.target.closest && e.target.closest("#dock .add-fab");
+      if (!fab || on || e.button || !e.isPrimary || document.querySelector("#dock .fab-menu") || (KN.store.replica && KN.store.replica())) return;
+      on = { fab, id: e.pointerId, x: e.clientX, y: e.clientY, last: e, touch: e.pointerType === "touch", menu: null, hot: null, timer: 0 };
+      on.timer = setTimeout(rise, KN.gesture.HOLD);
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (!on || e.pointerId !== on.id) return;
+      on.last = e;
+      if (!on.menu) { if (on.y - e.clientY > SLIDE || on.x - e.clientX > SLIDE) rise(); return; }
+      const b = document.elementFromPoint(e.clientX, e.clientY);
+      heat(b && b.closest ? b.closest("#dock .fab-menu-b") : null);
+    }, true);
+    /* 指は touchend で開く（iOS は touchend の中の focus でしかキーボードを出さない）。 */
+    document.addEventListener("pointerup", (e) => { if (on && e.pointerId === on.id && !on.touch) end(e); }, true);
+    document.addEventListener("touchend", (e) => { if (on && on.touch) { if (on.menu && e.cancelable) e.preventDefault(); end(e); } }, { capture: true, passive: false });
+    document.addEventListener("pointercancel", (e) => { if (on && e.pointerId === on.id) end(e, true); }, true);
+    document.addEventListener("contextmenu", (e) => {
+      const fab = e.target.closest && e.target.closest("#dock .add-fab");
+      if (!fab) return;
+      e.preventDefault();
+      if (!on && !document.querySelector("#dock .fab-menu") && !(KN.store.replica && KN.store.replica())) { on = { fab, timer: 0 }; rise(); on = null; }   // 右クリック
+    });
+  })();
 
   /** True while the user is part-way through something a reload would lose. */
   /* 設定の中の紙は、押しのける一枚（`.is-sheetish`）として出ます。 */

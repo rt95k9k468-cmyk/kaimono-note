@@ -114,6 +114,7 @@
   async function look() {
     const db = KN.dropbox && KN.dropbox.api;
     let text = null;
+    let got = false;   // 中身まで届いた（あとで解けない・読めないのは fail）
     try {
       if (!db || !(await db.ready())) { ended("far", true); return false; }
       const m = await db.call(db.API, "/2/files/get_metadata", { json: { path: LATEST } });
@@ -122,7 +123,9 @@
       if (info && info.rev === rev) { ended(""); return false; }
       const d = await db.call(db.CONTENT, "/2/files/download", { arg: { path: LATEST }, raw: true });
       if (!d.res.ok) { ended("far"); return false; }
-      text = await d.res.text();
+      const buf = await d.res.arrayBuffer();
+      got = true;
+      text = await KN.dropbox.unpack(buf);   // gzip の最新も（保1 ⑤）
       if (fromRoom && roomLast) { JSON.parse(text); dbText = text; show(compose(roomLast), roomN); }
       else { show(text); dbText = text; }
       info = { rev, at: m.body.server_modified || "" };
@@ -135,7 +138,7 @@
     } catch (err) {
       console.warn("replica not read", err);
       /* 字まで届いて写せなかった（壊れた控え）は待っても直らない。届かないのは3日待つ。 */
-      ended(text === null ? "far" : "fail");
+      ended(got ? "fail" : "far");
       return false;
     }
   }
@@ -155,6 +158,7 @@
     };
     put(KN.diaryIdb, { ...shelf, body: () => "ok" });
     put(KN.todoPast, shelf);
+    put(KN.dietPast, shelf);
     /* この端末は控えを送らないので、端末の外の控えの見張り（歯車の点）は写しの trouble が受け持つ。 */
     put(KN.backup, {
       offDeviceStale: () => null, exportDue: () => false,

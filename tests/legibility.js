@@ -8,7 +8,7 @@
    （docs/log/design-review.md の Y7）。
    名札（B3）：同じ巡りで一度、読み上げの木（ブラウザが組んだもの）を引き、押せるもの・打つ欄・絵・紙に名前が無いもの、
    記号だけの名前のものが 0（7画面と紙。からだの紙・ノート・さがすも開く）。Chromium だけ（CDP）。
-   装い×書体の巡り（W9）：手帳5通り・モダン3通りを 393px・明・todo/list/archive で同じく数える。
+   装い×書体の巡り（W9）：手帳5通り・モダン3通りを 393px・明・todo/list/archive で同じく数える。紙の色の四つも（health を足して）。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/legibility.js
    VIEW=375 で幅を変える（既定 375×667、10月10日の総点検と同じ）。 */
 const { open, checker } = require("./lib");
@@ -246,7 +246,7 @@ function waited(bad, where) {
      帯は塗った面なので、オフでもオンでも透けない（2026年11月10日。前はガラスがオンで塞がるのを見ていた）。 */
   const probe = () => {
     const bar = document.querySelector(".tabbar");
-    const glass = getComputedStyle(bar, "::before").backgroundColor;
+    const glass = getComputedStyle(bar).backgroundColor;
     const root = getComputedStyle(document.documentElement);
     return { glass, t2: root.getPropertyValue("--c-text-2").trim(), t3: root.getPropertyValue("--c-text-3").trim(), line: root.getPropertyValue("--c-border").trim() };
   };
@@ -263,8 +263,8 @@ function waited(bad, where) {
     await page.waitForTimeout(1500);
     const on = await page.evaluate(probe);
     const opaque = (s) => !/rgba|\/ ?0?\.\d|transparent/.test(s) || /\/ ?1\)/.test(s);
-    t.check(`${theme}：オフの灰の字は既定（${theme === "dark" ? "#c2b9aa・#a39a8b" : "#5a5146・#6f6558"}）`,
-      off.t2 === (theme === "dark" ? "#c2b9aa" : "#5a5146") && off.t3 === (theme === "dark" ? "#a39a8b" : "#6f6558"), JSON.stringify(off));
+    t.check(`${theme}：オフの灰の字は既定（${theme === "dark" ? "#b8bcc3・#90959d" : "#4c5056・#666a71"}）`,
+      off.t2 === (theme === "dark" ? "#b8bcc3" : "#4c5056") && off.t3 === (theme === "dark" ? "#90959d" : "#666a71"), JSON.stringify(off));
     t.check(`${theme}：帯は塗った面（オフでもオンでも透けない）`, opaque(off.glass) && opaque(on.glass) && off.glass !== "rgba(0, 0, 0, 0)", `${off.glass} / ${on.glass}`);
     t.check(`${theme}：オンで灰の字と線が変わる`, on.t2 !== off.t2 && on.t3 !== off.t3 && on.line !== off.line, JSON.stringify(on));
     for (const id of SCREENS) {
@@ -282,18 +282,20 @@ function waited(bad, where) {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.evaluate(() => { document.documentElement.removeAttribute("data-theme"); KN.store.update((st) => { st.settings.textSize = "std"; }); KN.app.applyTextSize("std"); });
     const COMBOS = [["now", "gothic", "mincho"], ["now", "gothic", "same"], ["now", "maru", "mincho"], ["now", "maru", "same"], ["now", "mincho", "mincho"],
-      ["modern", "gothic", "mincho"], ["modern", "maru", "mincho"], ["modern", "mincho", "mincho"]];
-    for (const [attire, font, head] of COMBOS) {
-      await page.evaluate(({ attire, font, head }) => {
-        KN.store.update((st) => { st.settings.attire = attire; st.settings.font = font; st.settings.headFont = head; });
+      ["modern", "gothic", "mincho"], ["modern", "maru", "mincho"], ["modern", "mincho", "mincho"],
+      /* 紙の色（手帳の明るい面。docs/look.md の「紙の色」）。色の多い health も見る。 */
+      ["now", "gothic", "mincho", "pale"], ["now", "gothic", "mincho", "white"], ["now", "gothic", "mincho", "sora"], ["now", "gothic", "mincho", "anzu"]];
+    for (const [attire, font, head, paper = "kinari"] of COMBOS) {
+      await page.evaluate(({ attire, font, head, paper }) => {
+        KN.store.update((st) => { st.settings.attire = attire; st.settings.font = font; st.settings.headFont = head; st.settings.paper = paper; });
         KN.app.applyLook(); KN.app.applyFont(font);
-      }, { attire, font, head });
+      }, { attire, font, head, paper });
       await page.waitForTimeout(1200);
-      for (const id of ["todo", "list", "archive"]) {
+      for (const id of paper === "kinari" ? ["todo", "list", "archive"] : ["todo", "list", "archive", "diet"]) {
         await page.evaluate((id) => KN.app.showScreen(id), id);
         await page.waitForTimeout(500);
         const bad = (await page.evaluate(measure)).filter((b) => !waitOf(b));
-        t.check(`装い×書体・${attire}・${font}・見出し${head}・${id}：コントラスト・11px・潰れが0`, !bad.length,
+        t.check(`装い×書体・${attire}・${font}・見出し${head}${paper === "kinari" ? "" : `・紙${paper}`}・${id}：コントラスト・11px・潰れが0`, !bad.length,
           bad.map((b) => `${b.kind} ${b.name}「${b.text}」${b.v}`).join(" / "));
       }
     }

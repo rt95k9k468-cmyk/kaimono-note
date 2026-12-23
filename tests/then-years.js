@@ -5,6 +5,7 @@
    - 年々のつまみ：読む関数（KN.dayPage.yearTabs）だけ。席1 の今日は扉・棚・いまごろだけで、つまみは出さない（構4b の二つめ）。
    - いまごろ：同じ候の、ほかの年の頁を年ごとに。本文は八行まで・長い日は頭の四行と終わりの四行。日記の無い年は した／買った だけで出る。何も無い年・からだだけの年は出ない。
      同じ月日の頁に栞。数を言わない・禁止語に当たらない。空の升が無い。どの年の頁も押すと全文を読む紙（その日へ移らない）。
+   - 読む紙の一件を押すと 直す・写す（直すは読む紙を閉じて直す紙・開いて閉じただけでは変えない）。
    - 過ぎた日（11月29日）：今日と同じ形で机の下に Daily Log。いまごろはその日が頭、後の年も今日まで。頭の一行は全文を読む紙。
    - 先の日（一年あと）にも前の年のいまごろ。日記の無い年の行は押すとその日へ。
    - 1月2日（2027年）：いまごろに前の年の12月31日が入る（年の札は続きが始まる年＝2025）。
@@ -103,6 +104,25 @@ const FORBIDDEN = [
     title: (document.querySelector(".sheet.is-open .sheet-title") || {}).textContent || "", log: !!document.querySelector("#screen-archive .arc-log") }));
   t.check("前の年の頁を押すと、その日の全文を読む紙（その日へは移らない）",
     read0.read.includes("試験の一行（その一）") && read0.title === "9月29日の日記" && !read0.log, JSON.stringify(read0));
+  /* 一件を押すと 直す・写す。写すはトースト、直すは紙を閉じてその一件の直す紙。 */
+  const toolsHid = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .arc-read-acts")).display);
+  await page.click(".sheet.is-open .arc-read-t");
+  await page.waitForTimeout(400);
+  const toolsOn = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .arc-read-acts")).display);
+  t.check("読む紙の一件を押すと 直す・写す が出る", toolsHid === "none" && toolsOn === "flex", `${toolsHid}→${toolsOn}`);
+  await page.click(".sheet.is-open .js-read-copy");
+  await page.waitForTimeout(300);
+  const copied = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|"));
+  t.check("写すでトースト", /コピー/.test(copied), copied);
+  await page.click(".sheet.is-open .js-read-edit");
+  await page.waitForTimeout(600);
+  const edit0 = await page.evaluate(() => ({ memo: (document.querySelector(".sheet.is-open .js-memo") || {}).value || "",
+    read: !!document.querySelector(".sheet.is-open .arc-read") }));
+  t.check("直すで読む紙を閉じ、その一件の直す紙", edit0.memo === "試験の一行（その一）" && !edit0.read, JSON.stringify(edit0));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const keptMemo = await page.evaluate(() => KN.store.dayLog("2024-09-29").memo);
+  t.check("開いて閉じただけでは日記は変わらない", keptMemo === "試験の一行（その一）", keptMemo);
   await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-ok").forEach((b) => b.click()));
   await page.waitForTimeout(400);
   /* 過ぎた日も今日と同じ形（扉 → 机 → Daily Log → 棚、いまごろ）。問いは今日だけ（11月29日）。 */
@@ -163,12 +183,12 @@ const FORBIDDEN = [
     const root = document.getElementById("screen-archive");
     const r = (q) => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
     const log = r(".arc-log"), then = r(".arc-then"), kou = r(".arc-season"), main = r(".day-main"), shelf = r(".arc-shelf"), desk = r(".arc-desk");
-    return { log, then, kou, main, shelf, desk, slide: r(".day-slide"), any: r(".arc-any"), anyIn: !!root.querySelector(".arc-shelf .arc-any") };
+    return { log, then, kou, main, shelf, desk, slide: r(".day-slide"), any: r(".arc-any"), spine: r(".arc-shelf .arc-spine:last-of-type"), anyIn: !!root.querySelector(".arc-shelf .arc-any") };
   });
   let at = await place();
   t.check("電話：いまごろは棚の下・同じ列", at.then && at.shelf && at.then.top > at.shelf.bottom && Math.abs(at.then.left - at.kou.left) < 2, JSON.stringify(at));
-  t.check("構4b：今日は扉 → 棚 → いまごろ（Daily Log は無い）。どこかの一日は棚の右の端", at.shelf && at.shelf.top >= at.kou.bottom && !at.log
-    && at.anyIn && at.any.right > at.shelf.right - 40, JSON.stringify({ shelf: at.shelf, any: at.any }));
+  t.check("構4b：今日は扉 → 棚 → いまごろ（Daily Log は無い）。どこかの一日は棚の右の端（年と並んで入らなければ次の段の頭）", at.shelf && at.shelf.top >= at.kou.bottom && !at.log
+    && at.anyIn && (at.any.top < at.spine.bottom ? at.any.right > at.shelf.right - 40 : Math.abs(at.any.left - at.shelf.left - 20) < 2), JSON.stringify({ shelf: at.shelf, any: at.any }));
   for (const [w, h] of [[820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(400);
@@ -182,16 +202,16 @@ const FORBIDDEN = [
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
 
-  /* 意6：机は紙色の一枚（朱の塗りが無い）。問いの無い日は行に小さな「考える」・写すは絵だけ。いまごろの年は背表紙の色の印・頁は箱でない。 */
+  /* 机は地も枠も無い行。問いの無い日は行に小さな「考える」・写すは絵だけ。いまごろの年は刷り色の数字（印も札の地も無い）・頁は箱でない。 */
   const desk6 = await page.evaluate(() => {
     const root = document.getElementById("screen-archive"), d = root.querySelector(".day-slide:not(.is-peek) .arc-desk");
     const y = root.querySelector(".is-ima .ima-y"), p = root.querySelector(".is-ima .ima-page"), cs = (e, w) => e && getComputedStyle(e, w);
     return { bg: cs(d).backgroundColor, prim: getComputedStyle(root).getPropertyValue("--c-primary").trim(), ask: !!d.querySelector(".think-today"),
       think: !!d.querySelector(".js-desk-think"), copyT: (d.querySelector(".js-desk-copy") || {}).textContent, mark: y && cs(y, "::before").backgroundColor,
-      spine: y && cs(y).getPropertyValue("--spine").trim(), yBg: y && cs(y).backgroundColor, pBg: p && cs(p).backgroundColor };
+      yInk: !!y && (() => { const i = document.createElement("i"); i.style.color = "var(--c-fig)"; const k = document.createElement("i"); k.style.color = "var(--c-ink)"; y.append(i, k); const c = [cs(i).color, cs(k).color]; i.remove(); k.remove(); return c.includes(cs(y).color); })(), yBg: y && cs(y).backgroundColor, pBg: p && cs(p).backgroundColor };
   });
-  t.check("意6：机は紙色・考えるは問いの無い日だけ・写すは絵だけ", desk6.bg !== "rgba(0, 0, 0, 0)" && desk6.ask !== desk6.think && desk6.copyT === "", JSON.stringify(desk6));
-  t.check("意6：いまごろの年は背表紙の色の印（札の地なし）・頁は箱でない", !!desk6.spine && desk6.mark !== "rgba(0, 0, 0, 0)"
+  t.check("意6：机は地なし・考えるは問いの無い日だけ・写すは絵だけ", desk6.bg === "rgba(0, 0, 0, 0)" && desk6.ask !== desk6.think && desk6.copyT === "", JSON.stringify(desk6));
+  t.check("意6：いまごろの年は刷り色の数字（印・札の地なし）・頁は箱でない", desk6.yInk && desk6.mark === "rgba(0, 0, 0, 0)"
     && desk6.yBg === "rgba(0, 0, 0, 0)" && desk6.pBg === "rgba(0, 0, 0, 0)", JSON.stringify(desk6));
   if (desk6.think) {
     await page.click("#screen-archive .day-slide:not(.is-peek) .js-desk-think");

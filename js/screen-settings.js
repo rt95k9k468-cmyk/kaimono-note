@@ -17,19 +17,15 @@
 
   /* ---------------- 一段は、紙の重なり ----------------
 
-     一枚の中身を入れ替えて「›」の先を出すと、**奥へ行く動きが絵に出ない**——押した瞬間に別の中身に化
-     けるだけで、どちらへ進んだのか、戻る道がどちらにあるのかを、動きが何も言わない。
-     戻ったときに読んでいた場所（scrollTop）も失われる。
+     一段ごとに**本物の紙**（`.set-layer`）を重ねる。中身を入れ替えるだけだと、
+     奥へ行く動きも戻る道も絵に出ず、
+     読んでいた場所（scrollTop）も失う。奥へは右から一枚入り、下の一枚は -28% まで引いて控える。
+     戻ると右へ抜ける。
+     左端から指で引いても同じ（`js/edge-back.js`）。
 
-     いまは、一段ごとに**本物の紙**（`.set-layer`）を重ねます。奥へ行けば
-     右から一枚入ってきて、下の一枚は -28% まで引いて控える。戻れば、その
-     一枚が右へ抜けて、下が戻ってくる。**左端から指で引いても同じこと**が
-     起きます（`js/edge-back.js`）——押して動かすのと、指で動かすのとで、
-     絵が一致している、ということです。
-
-     紙が器になったので、送るのは紙のほう（画面ではない）。`scrollerOf()` に
-     そのことを教えてあります——教えないと `pull-refresh` が「上端にも下端にも
-     同時に居る」と読んで、縦の指を毎回取ります（CLAUDE.md）。 */
+     送るのは画面でなく紙のほう。`scrollerOf()` に教えてあるのは、
+     教えないと `pull-refresh` が「上端にも下端にも
+     同時に居る」と読んで、縦の指を毎回取るから（CLAUDE.md）。 */
 
   /** いま重なっている紙。[0] が根っこで、最後が上に見えている一枚。 */
   let stack = [];
@@ -70,9 +66,6 @@
   /** 動いている最中は、次の一手を取らない（重ねて押されると紙が迷子になる）。 */
   let moving = false;
 
-  /* 根っこと入口の先の頭に置く挿絵（img/set/）。飾りなので読み上げない。 */
-  const art = (id) => html`<img class="set-art" src="img/set/${id}.webp" alt="" aria-hidden="true" decoding="async">`;
-
   /** 一枚を組む。`opts.title` を渡すと、`PAGES` に載っていない一枚
       （紙のかわりに押しのけるもの）になります。`opts.bar` は下の帯。 */
   function makeLayer(pageId, opts) {
@@ -91,8 +84,7 @@
           <span class="set-nav-pad" aria-hidden="true"></span>
         </header>
         <div class="set-scroll js-scroll">
-          ${root2 ? html`<div class="set-top"><h1 class="set-hero js-hero">Settings</h1>${art("root")}</div>`
-            : page && page.art ? html`<div class="set-top is-page">${art(page.art)}</div>` : ""}
+          ${root2 ? html`<h1 class="set-hero js-hero">Settings</h1>` : ""}
           <div class="js-body"></div>
         </div>
       </div>
@@ -118,8 +110,6 @@
       bar.append(opts.bar);
       el.append(bar);
     }
-    /* 絵が読めない（一つにまとめた版は img/ を持たない）なら、空きごと外す。 */
-    el.querySelectorAll(".set-art").forEach((im) => im.addEventListener("error", () => (im.parentNode.classList.contains("is-page") ? im.parentNode : im).remove(), { once: true }));
     el.querySelector(".js-back").addEventListener("click", () => (root2 && two() ? leave() : back()));
     L.scroll.addEventListener("scroll", () => paintNav(L), { passive: true });
     return L;
@@ -307,14 +297,13 @@
 
   /* ---------------- 紙のかわりに、一枚を押しのける ----------------
 
-     設定の中で `KN.ui.sheet(...)` を呼ぶと、下から出る紙ではなく**全画面の
-     一枚**が右から入ってきます。呼ぶ側は同じ handle を受け取るので、
-     `h.close()` はそのまま効きます——十数か所ある呼び出しを一つも書き
-     換えずに、設定の中だけが押しのけになる、ということです。
+     設定の中の `KN.ui.sheet(...)` は、下からの紙でなく**全画面の一枚**が右から入る。
+     呼ぶ側は同じ handle
+     （`h.close()`）なので、呼び出しは書き換えない。
 
-     **閉じかたは紙と同じ**（`KN.ui.makeGuard`）。書きかけがあれば、戻るを
-     押しても左端から引いても保存されます。二か所に書くと、片方だけ直した日に
-     「下へ払うと消えるが、左端から引くと残る」が起きます。 */
+     **閉じかたは紙と同じ**（`KN.ui.makeGuard`。戻るでも左端から引いても保存）。二か所に書くと、
+     片方だけ直した日に
+     「下へ払うと消えるが、左端から引くと残る」が起きる。 */
   function openAsPage(opts) {
     ahead = [];
     const under = top();
@@ -431,8 +420,9 @@
 
   /* ---------------- 入口と中身 ----------------
 
-     根っこは**入口だけの一枚**：控えの一行／表示・操作・通知・ロック／五つの席／記録を守る（四つ）／連携・ヘルプ。
-     どの歯車から開いても同じ並び（どこに何があるかを、開くたびに探し直させない）。
+     根っこは**入口だけの一枚**：Dropbox・バックアップ／表示・操作・通知・ロック／五つの席／連携・困ったとき（十）。
+     どの歯車から開いても同じ並び（どこに何があるかを、開くたびに探し直させない）。**一つの一枚に道は一つ**
+     （同じ一枚へ別の名前・別の場所から行けると、どれが本当の居場所か分からなくなった）。
      入口の下の一行は中身の名前（説明ではなく、何が入っているか）。中身は入口の先の一枚に**全部並べる**——一、
      二行だけの一枚は作らない。深さは 根っこ → 入口 → 詳細（お店の一覧・中継所…）まで。
 
@@ -457,12 +447,10 @@
     ai:     "#9a6fae",
   };
 
-  /* ---------------- 行とカード ----------------
+  /* ---------------- 行の組 ----------------
+     頁と同じ格子（docs/settings.md「見た目は頁と同じ格子」）。 */
 
-     参考画面の実測（1284×2778、3倍）を写したものです。カードは左右20px、
-     行は52px、仕切りは**絵の右**から。 */
-
-  /** 白いカード。null は捨てるので、端末で出せない行をそのまま渡せます。 */
+  /** 行の一組。null は捨てるので、端末で出せない行をそのまま渡せます。 */
   function card(...rows) {
     const list = rows.flat().filter(Boolean);
     if (!list.length) return null;
@@ -473,8 +461,8 @@
 
   const head = (text) => node(html`<h2 class="set-head">${text}</h2>`);
 
-  /** カードの**下**に置く説明。行の中に入れると、行の高さを説明が決めて
-      しまい、設定の一覧が読み物になります（参考画面も外に出しています）。 */
+  /** 組の**下**に置く説明。行の中に入れると、行の高さを説明が決めて
+      しまい、設定の一覧が読み物になります。 */
   const foot = (text) => (text ? node(html`<p class="set-foot">${text}</p>`) : null);
 
   /** めったに要らない説明（つまずいたとき・込み入った組み方）。畳んでおき、
@@ -530,9 +518,6 @@
     const row = node(html`
       <button type="button" class="set-row is-sw" role="switch" aria-checked="${String(!!on)}">
         <span class="set-title">${title}</span>
-        ${/* iOSの「オン/オフラベル」に合わせて、棒と丸を中に描きます
-              ——参考画面の実機がそうなっているので、そこだけ素のスイッチだと
-              端末の中で一つだけ顔が違って見えます。 */""}
         <span class="toggle" aria-hidden="true">
           <span class="toggle-mark"></span>
           <span class="toggle-knob"></span>
@@ -657,35 +642,31 @@
   const SEATS = [
     { id: "daily",    label: "archive",  icon: "book",      sub: "日記・いまごろ・季節" },
     { id: "notes",    label: "notes",    icon: "notes",     sub: "並び・ノートブック・タグ" },
-    { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・一日の道・見直す間隔" },
-    { id: "shopping", label: "shopping", icon: "cart",      sub: "お店・カテゴリ" },
-    { id: "social",   label: "social",   icon: "users-three",     sub: "地域・今日の件数・見直し" },
+    /* 買うもの（お店・カテゴリ…）は daily の一枚の下（下の帯と同じ五つの席。docs/settings.md「一つの道」）。 */
+    { id: "tasks",    label: "daily",    icon: "checklist", sub: "時間割・見直す間隔・買うもの" },
+    { id: "social",   label: "social",   icon: "users-three",     sub: "家族・知らせ・書き出し" },
     { id: "health",   label: "health",   icon: "heart",     sub: "目標・取り込み" },
   ];
 
   /** 「›」の先。入口の一枚と、その先の詳細。 */
   const PAGES = {
-    look:     { title: "表示・操作",         art: "look", build: () => S.lookRows() },
-    privacy:  { title: "通知・ロック", art: "privacy", build: () => privacyRows() },
-    daily:    { title: "archive",  art: "daily", build: () => S.dailyPageRows() },
-    notes:    { title: "notes",    art: "notes", build: () => S.notesPageRows() },
-    tasks:    { title: "daily",    art: "tasks", build: () => S.tasksPageRows() },
-    shopping: { title: "shopping", art: "shopping", build: () => S.shoppingPageRows() },
+    look:     { title: "表示・操作",         build: () => S.lookRows() },
+    privacy:  { title: "通知・ロック", build: () => privacyRows() },
+    daily:    { title: "archive",  build: () => S.dailyPageRows() },
+    notes:    { title: "notes",    build: () => S.notesPageRows() },
+    tasks:    { title: "daily",    build: () => S.tasksPageRows() },
     social:   { title: "social",   build: () => S.socialPageRows() },
-    health:   { title: "health",   art: "health", build: () => S.healthPageRows() },
-    /* 記録を守る の四枚。同期の部屋は `sync` なので、この一枚は `syncing`。 */
-    keep:     { title: "控え",     art: "data", build: () => S.keepRows() },
-    syncing:  { title: "同期",     build: () => S.syncingRows() },
-    io:       { title: "出し入れ", build: () => S.ioRows() },
+    health:   { title: "health",   build: () => S.healthPageRows() },
+    /* **どの一枚にも、行く道は一つだけ**（同じところへ二か所から行けると、かえって迷う）。
+       Dropbox は根っこの頭の一行だけから、バックアップ・連携・困ったときも根っこから。docs/settings.md「一つの道」。 */
+    dropbox: { title: "Dropbox",     build: () => S.dropboxRows() },
+    keep:     { title: "バックアップ", build: () => S.keepRows() },
     device:   { title: "この端末", build: () => S.deviceRows() },
-    dataOut:  { title: "書き出し",     build: () => S.dataOutRows() },
-    dataIn:   { title: "取り込み",     build: () => S.dataInRows() },
-    help:     { title: "連携・ヘルプ", art: "help", build: () => helpRows() },
+    links:    { title: "連携", build: () => linkRows() },
+    help:     { title: "困ったとき", build: () => S.troubleRows() },
     cal:       { title: "カレンダー", build: () => S.calRows() },
     slips:     { title: "置き直しの記録", build: () => S.slipRows() },
     slipsFine: { title: "細かく",   build: () => S.slipFineRows() },
-    errors: { title: "エラーの記録",          build: () => S.errorRows() },
-    dropbox: { title: "Dropbox へ送る",       build: () => S.dropboxRows() },
     stores: { title: "お店",                 build: () => [S.storesGroup()] },
     cats:   { title: "カテゴリ",              build: () => [S.categoriesGroup()] },
     learned: { title: "おぼえた振り分け",     build: () => S.learnedRows() },
@@ -781,11 +762,11 @@
     const doubt = KN.backup.doubt && KN.backup.doubt();
     if (doubt) L.body.append(card(
       doubt.record ? navRow({
-        ico: "undo", tint: TINT.warn, title: "記録が控えより少なくなっています", alert: true,
+        ico: "undo", tint: TINT.warn, title: "記録がバックアップより少なくなっています", alert: true,
         value: stampOf(doubt.record.at), onTap: () => go("keep"),
       }) : null,
       doubt.notes ? navRow({
-        ico: "undo", tint: TINT.warn, title: "ノートが控えより少なくなっています", alert: true,
+        ico: "undo", tint: TINT.warn, title: "ノートがバックアップより少なくなっています", alert: true,
         value: stampOf(doubt.notes.at), onTap: () => mergeNotesFrom(doubt.notes.at),
       }) : null
     ));
@@ -795,6 +776,12 @@
     if (P && P.settled() && store.todoOut().length) L.body.append(card(navRow({
       ico: "undo", tint: TINT.warn, alert: true, onTap: () => go("keep"),
       title: P.status().phase === "off" ? "過去のやることを読めません" : "過去のやることが見つかりませんでした",
+    })));
+    // 過去のからだの記録（保2 の 2b）も同じ。
+    const Q = KN.dietPast;
+    if (Q && Q.settled() && store.dietOut().length) L.body.append(card(navRow({
+      ico: "undo", tint: TINT.warn, alert: true, onTap: () => go("keep"),
+      title: Q.status().phase === "off" ? "過去のからだの記録を読めません" : "過去のからだの記録が見つかりませんでした",
     })));
     put(rootRows());
   }
@@ -808,7 +795,7 @@
   async function mergeNotesFrom(at) {
     const ok = await KN.ui.confirm({
       title: "ノートを合わせますか？",
-      message: `${stampOf(at)} の控えのノートを、いまのノートに足します。いまのノートは消しません。`,
+      message: `${stampOf(at)} のバックアップのノートを、いまのノートに足します。いまのノートは消しません。`,
       okLabel: "合わせる",
     });
     if (!ok) return;
@@ -817,32 +804,42 @@
     render();
   }
 
-  /* 控えの一行の値。端末の外の控えがいつか。古い・送れない（歯車の点）ときだけ知らせの色。 */
-  function keepNow() {
+  /* 頭の Dropbox の一行の値：最後に届いた日。知らせの色は、端末の外のバックアップが古い・送れない（歯車の点）ときだけ
+     ——手の書き出しも外のバックアップに数える（backup.js の offDeviceStale）。写しの端末の困りごとは頭の別の知らせ。
+     値は7字まで（二面の左の列で 130px。「未接続」は iPhone の設定と同じ言い方。何日かは Dropbox の一枚に）。 */
+  function dropboxNow() {
     const B = KN.backup;
     const stale = B.offDeviceStale && B.offDeviceStale();
-    if (stale && stale.stuck) return { value: `${stale.days}日送れていません`, alert: true };
-    const at = B.offDeviceAt && B.offDeviceAt();
-    if (!at) return { value: "まだ", alert: !!stale };
-    const d = -KN.util.daysUntil(KN.util.dayKey(at));
-    return { value: d <= 0 ? "今日" : d === 1 ? "昨日" : `${d}日前`, alert: !!stale };
+    const alert = !!stale;
+    if (KN.replica && KN.replica.on()) return { value: "iPhone の写し", alert: false };
+    const s = KN.dropbox.status();
+    if (!s.connected) return { value: s.needsAuth ? "切れています" : "未接続", alert };
+    if (stale && stale.stuck) return { value: "送れていません", alert: true };
+    if (!s.sender) return { value: "ほかの端末から", alert };
+    if (!s.lastAt) return { value: "まだ", alert };
+    const d = -KN.util.daysUntil(KN.util.dayKey(s.lastAt));
+    return { value: d <= 0 ? "今日" : d === 1 ? "昨日" : `${d}日前`, alert };
   }
 
-  /** 根っこの入口。どの歯車から開いても同じ並び（意7a、見本 06・07）：控えの一行／見た目と操作／席／記録を守る／連携・ヘルプ。
-      右の値は、入口を開かずに分かる「いま」だけ（控えの日・基調色の粒・オンのもの・エラーの数）。
-      下の一行は電話の幅で一行に収まる長さ（16字まで）。記録を守るの四つは一枚ずつ（7b）。 */
+  /** 根っこの入口。どの歯車から開いても同じ並び：記録を守る二つ／見た目と操作／席／連携・困ったとき。
+      **一つの一枚に道は一つ**——入口の先を、ほかの一枚から指さない（docs/settings.md「一つの道」）。
+      右の値は、入口を開かずに分かる「いま」だけ（Dropbox に届いた日・基調色の粒・オンのもの・エラーの数）。
+      下の一行は電話の幅で一行に収まる長さ（16字まで）。 */
   function rootRows() {
     const s = store.get();
-    const look = KN.app.lookOf(s.settings);
-    const a = look.look === "modern" ? null : store.ACCENTS.find((x) => x.id === look.accent);
+    const a = store.ACCENTS.find((x) => x.id === s.settings.ink);
     const entry = (o) => { const r = navRow({ lead: "icon", entry: true, ...o }); if (o.page) r.dataset.page = o.page; return r; };
-    const keep = keepNow();
+    const dbx = KN.dropbox ? dropboxNow() : null;
     return [
-      card(entry({ ico: "download", tint: "var(--c-text-2)", title: "端末の外の控え", ...keep, onTap: () => go("keep") })),
+      card(
+        /* 下の一行は付けない：値（届いた日・送れていない日数）が長くなっても一行に収まるように。 */
+        dbx ? entry({ ico: "cloud", title: "Dropbox", ...dbx, page: "dropbox", onTap: () => go("dropbox") }) : null,
+        entry({ ico: "download", title: "バックアップ", sub: "保存・戻す・この端末", page: "keep", onTap: () => go("keep") })
+      ),
       head("見た目と操作"),
       card(
         entry({
-          ico: "palette", title: "表示・操作", sub: "明るさ・装い・文字",
+          ico: "palette", title: "表示・操作", sub: "明るさ・色・文字",
           /* 参考画面と同じで、いまの色をひと粒で。 */
           value: a ? node(html`<span class="set-dot" style="background:${a.swatch}"></span>`) : null,
           page: "look", onTap: () => go("look"),
@@ -851,17 +848,13 @@
       ),
       head("席"),
       card(...SEATS.map((t) => entry({ ico: t.icon, title: t.label, sub: t.sub, page: t.id, onTap: () => go(t.id) }))),
-      head("記録を守る"),
       card(
-        entry({ ico: "download", title: "控え", sub: "保存・Dropbox・戻す", page: "keep", onTap: () => go("keep") }),
-        entry({ ico: "repeat", title: "同期", sub: "部屋・ノートの同期", page: "syncing", onTap: () => go("syncing") }),
-        entry({ ico: "upload", title: "出し入れ", sub: "書き出し・取り込み", page: "io", onTap: () => go("io") }),
-        entry({ ico: "rows", title: "この端末", sub: "中身・点検・外す", page: "device", onTap: () => go("device") })
+        entry({ ico: "link", title: "連携", sub: "同期・中継所・ショートカット", page: "links", onTap: () => go("links") }),
+        entry({
+          ico: "flag", title: "困ったとき", sub: "記録のコピー・点検",
+          value: KN.errlog && S.errCount() ? `${S.errCount()}件` : "", page: "help", onTap: () => go("help"),
+        })
       ),
-      card(entry({
-        ico: "route", title: "連携・ヘルプ", sub: "ショートカット・中継所・エラー",
-        value: KN.errlog && S.errCount() ? `${S.errCount()}件` : "", page: "help", onTap: () => go("help"),
-      })),
     ];
   }
 
@@ -883,41 +876,43 @@
     ];
   }
 
-  /* ---- 連携・ヘルプ：外の道具とのつなぎ方と、困ったときの記録。ふだんの設定とは分ける ---- */
-  function helpRows() {
+  /* ---- 連携：外の道具（同期の部屋・中継所）と、ショートカットの組み方。Dropbox は根っこの頭（使いみちが多いので一枚に）、
+     小窓の組み方は Dropbox の一枚（小窓へ写すの隣）——どれも道は一つ ---- */
+  function linkRows() {
     const s = store.get();
-    const notes = S.collectIconGaps().length + (s.iconReports || []).length;
     const apple = KN.ics && KN.ics.apple();
+    /* 3台の同期の部屋（js/sync.js）。止めてある版（phase が off）では出さない——前の「同期」の一枚と同じ。 */
+    const room = KN.sync && KN.sync.status().phase !== "off";
     return [
-      head("連携"),
       card(
+        room ? navRow({ title: "同期の部屋", value: S.syncValue(), onTap: () => go("sync") }) : null,
         navRow({
           title: "中継所", value: KN.healthRelay && KN.healthRelay.configured() ? KN.healthRelay.host() : "未設定",
           onTap: () => go("relay"),
-        }),
-        /* カレンダーはショートカット App のある端末だけ。畳んだ面（calShortcut）は、入れているあいだは出す。 */
-        apple && !(KN.util.folded("calShortcut") && s.settings.calShortcut !== true) ? navRow({
-          title: "カレンダー", value: s.settings.calShortcut === true ? "オン" : "オフ", onTap: () => go("cal"),
-        }) : null,
-        KN.util.folded("googleImport") ? null : navRow({ title: "誕生日のショートカット", onTap: () => go("birthHow") }),
-        navRow({ title: "小窓の組み方", onTap: () => go("glanceHow") })
+        })
       ),
-      /* ショートカットの作り方集。「URLを開く」は Safari 側（記録が別）に入るので使わず「アプリを開く」
-         （docs/health.md「Siri から買うものへ」）。席は選べない＝居た場所へ戻る。中継所のURLはここに出さない。 */
-      ...(apple ? [
-        head("ショートカット"),
-        more("店に着いたら買うもの", "「ショートカット」App の「オートメーション」→ ＋ →「到着」で店を選び「すぐに実行」→「アプリを開く」でくらしノート。開くのは前に居た席なので、買うもので閉じておく。"),
-        more("寝る前に日記", "「オートメーション」→ ＋ →「睡眠」（集中モード）か「時刻」→「すぐに実行」→「アプリを開く」でくらしノート。daily で閉じておく。"),
-        more("Apple Watch から足す", "中継所の「Siri 用の組み方」で作った「買うものに追加」は Watch でも動く。「Hey Siri、買うものに追加」。"),
-      ] : []),
-      head("困ったとき"),
-      card(
-        KN.errlog ? navRow({
-          title: "エラーの記録", value: S.errCount() ? `${S.errCount()}件` : "なし", onTap: () => go("errors"),
-        }) : null,
-        navRow({ title: "アイコンの報告", value: notes ? `${notes}件` : "", onTap: () => go("icons") })
-      ),
+      ...shortcutRows(s, apple),
     ];
+  }
+
+  function shortcutRows(s, apple) {
+    const cut = card(
+      /* カレンダーはショートカット App のある端末だけ。畳んだ面（calShortcut）は、入れているあいだは出す。 */
+      apple && !(KN.util.folded("calShortcut") && s.settings.calShortcut !== true) ? navRow({
+        title: "カレンダー", value: s.settings.calShortcut === true ? "オン" : "オフ", onTap: () => go("cal"),
+      }) : null,
+      KN.util.folded("googleImport") ? null : navRow({ title: "誕生日のショートカット", onTap: () => go("birthHow") })
+    );
+    /* ショートカットの作り方集。「URLを開く」は Safari 側（記録が別）に入るので使わず「アプリを開く」
+       （docs/health.md「Siri から買うものへ」）。席は選べない＝居た場所へ戻る。中継所のURLはここに出さない。 */
+    const recipes = apple ? [
+      more("店に着いたら買うもの", "「ショートカット」App の「オートメーション」→ ＋ →「到着」で店を選び「すぐに実行」→「アプリを開く」でくらしノート。開くのは前に居た席なので、買うもので閉じておく。"),
+      more("寝る前に日記", "「オートメーション」→ ＋ →「睡眠」（集中モード）か「時刻」→「すぐに実行」→「アプリを開く」でくらしノート。archive で閉じておく。"),
+      more("Apple Watch から足す", "中継所の「Siri 用の組み方」で作った「買うものに追加」は Watch でも動く。「Hey Siri、買うものに追加」。"),
+      /* 開く席は選べないので、ウィジェットは「足す」ボタン。@@ はやること（health-relay.js の TODO_MARK）。 */
+      more("ホーム画面のボタン", "「買うものに追加」を複製して名前を「やることに追加」にし、送る前に「テキスト」の動作で「@@」＋入力を足す。二つを一つのフォルダに入れ、ホーム画面を長押し →「編集」→「ウィジェットを追加」→「ショートカット」の中サイズでそのフォルダを選ぶ。"),
+    ] : [];
+    return cut || recipes.length ? [head("ショートカット"), cut, ...recipes] : [];
   }
 
   /* 直近の保存が容量不足などで失敗したままのとき、直るまでずっと出す行。
@@ -935,15 +930,11 @@
     `);
   }
 
-  /* 目次のいちばん下に、アプリの名乗り（かごの絵・「くらしノート」・「データはこの端末の中だけ
-     に」・使い方の案内）は置かない。
+  /* 目次のいちばん下に、アプリの名乗り（絵・名前・「データはこの端末の中だけに」・案内）
+     は置かない。
+     設定を開く人は直したいものを探している。保存先の話はバックアップの中で、要る文脈と一緒に出す。 */
 
-     設定を開く人は、直したいものがあって開く。探しものの列が名乗りで終わると、
-     目次が「行き先の一覧」であることが、そこで途切れる。
-     名乗りは立ち上げたときの面が済ませているし、保存先の話はバックアップの中で、
-     必要な文脈と一緒に出てくる。 */
-
-  Object.assign(S, { back, go, TINT, card, head, foot, more, navRow, dangerRow, switchRow, pickRow, timeRow, choose, render, copyText, fieldCard, rootRows, privacyRows, helpRows, PAGES });
+  Object.assign(S, { back, go, TINT, card, head, foot, more, navRow, dangerRow, switchRow, pickRow, timeRow, choose, render, copyText, fieldCard, rootRows, privacyRows, linkRows, PAGES });
 
   KN.screens = KN.screens || {};
   KN.screens.settings = { mount, render, onEnter, where, goTo, canForward, forward };

@@ -29,7 +29,7 @@ const { open, checker } = require("./lib");
 
   await page.click(".add-fab");
   await page.waitForTimeout(500);
-  const input = page.locator(".sheet input").first();
+  const input = page.locator(".sheet .js-name").first();
   await input.fill("カレー");
   await page.waitForTimeout(300);
   t.check("＋で組の名前を打っても「組：…」の札は出ない", !(await page.locator(".sheet").innerText()).includes("組："));

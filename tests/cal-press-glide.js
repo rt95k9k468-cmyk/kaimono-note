@@ -85,17 +85,17 @@ const { open, checker, toShop } = require("./lib");
     const head = scr.querySelector(".wk > .wk-h");
     const first = scr.querySelector(".wk-week .wk-day");
     const xs = [...scr.querySelectorAll(".wk-week .wk-ev .wk-t")].filter((t) => t.textContent.trim()).map((t) => Math.round(t.getBoundingClientRect().left));
-    const dots = [...scr.querySelectorAll(".wk-week .wk-ev .chip-dot")].map((t) => Math.round(t.getBoundingClientRect().left));
+    const names = [...scr.querySelectorAll(".wk-week .wk-ev > .wk-n")].map((t) => Math.round(t.getBoundingClientRect().left));
     const dn = (k) => getComputedStyle(scr.querySelector(`.wk-week .wk-day[data-day="${k}"] .wk-dn`));
     const work = scr.querySelector(".wk-work");
     return { gap: Math.round(head.getBoundingClientRect().top - bar), head: head.firstChild.textContent.trim(), first: first.dataset.day,
       fold: (scr.querySelector(".wk-past") || {}).textContent || "", top: Math.round(KN.app.scrollerOf(scr).scrollTop),
-      xs: [...new Set(xs)], dots: [...new Set(dots)], todayBg: dn("2026-10-21").backgroundColor, sunBg: dn("2026-10-25").backgroundColor,
+      xs: [...new Set(xs)], names: [...new Set(names)], todayBg: dn("2026-10-21").backgroundColor, sunBg: dn("2026-10-25").backgroundColor,
       dot: !!work.querySelector(".chip-dot"), cat: work.style.getPropertyValue("--cat") };
   });
   c.check("週の面は頭から：今週の見出しが帯のすぐ下・過ぎた日は畳んで今日の行が最初", Math.abs(wk.gap) <= 2 && wk.head === "今週"
     && wk.first === "2026-10-21" && /過ぎた日/.test(wk.fold) && wk.top === 0, JSON.stringify(wk));
-  c.check("週の面の時刻の列と点の列がそろう", wk.xs.length === 1 && wk.dots.length === 1 && wk.dots[0] > wk.xs[0], JSON.stringify([wk.xs, wk.dots]));
+  c.check("週の面の時刻の列と題の列がそろう", wk.xs.length === 1 && wk.names.length === 1 && wk.names[0] > wk.xs[0], JSON.stringify([wk.xs, wk.names]));
   c.check("今日の日付は塗り・日曜は塗らない", !/rgba\(0, 0, 0, 0\)|transparent/.test(wk.todayBg) && /rgba\(0, 0, 0, 0\)|transparent/.test(wk.sunBg), JSON.stringify([wk.todayBg, wk.sunBg]));
   c.check("「仕事だけ」に青い点も色も無い", !wk.dot && !wk.cat, JSON.stringify([wk.dot, wk.cat]));
 
@@ -117,12 +117,13 @@ const { open, checker, toShop } = require("./lib");
   c.check("滑り終えたら何も残さない（月）", !left.length, left.join(" / "));
   const mo = await page.evaluate(() => {
     const scr = document.querySelector("#screen-todo");
-    const bar = scr.querySelector(".wk-faces").getBoundingClientRect().bottom;
+    /* 帯の下には、日の行の罫を読む時刻の目盛り（.wk-ax）が貼りついている。その下から。 */
+    const bar = scr.querySelector(".wk-ax").getBoundingClientRect().bottom;
     const today = scr.querySelector('.mo-day[data-day="2026-10-21"]').getBoundingClientRect().top;
     return { gap: Math.round(today - bar), here: (document.querySelector("#head .cal-day.is-here") || {}).dataset?.day || null,
       tall: document.querySelector("#head .cal").classList.contains("is-tall"), open: KN.store.calPrefs("todo").open };
   });
-  c.check("月の面は今日の行が帯のすぐ下・輪は今日", Math.abs(mo.gap) <= 2 && mo.here === "2026-10-21", JSON.stringify(mo));
+  c.check("月の面は今日の行が目盛りのすぐ下・輪は今日", Math.abs(mo.gap) <= 2 && mo.here === "2026-10-21", JSON.stringify(mo));
   c.check("月の面は背の高い月・全タブの札は書かない", mo.tall && !mo.open, JSON.stringify(mo));
 
   // 月の面から買うものへ：買うものの暦は週。盆は先に行き着く背を取り、下の画面が見かけ（translate）で滑る（docs/redesign.md 7節の 1）

@@ -144,11 +144,27 @@ const { open, checker } = require("./lib");
   t.check("日付：足した値段の日を昨日へ、元に戻すで今日へ", moved === yest && (await bDay()) === today, `${moved} → ${await bDay()}`);
   await page.keyboard.press("Escape");
   await wait(600);
-  /* S4 底値の一言：記録が二つ以上なら「これまでの最安 ¥◯（店・日）」。 */
+  /* S4 底値の一言：いまの最安と同じ記録ならその行の中で言い（同じ数を二度書かない）、前にもっと安かったら終わりに一行（店・日）。 */
   await page.evaluate((id) => { KN.productSheet.open(id); }, ids.one);
   await wait(700);
-  const low = await page.$eval(".sheet.is-open .pd-low", (e) => e.textContent.replace(/\s+/g, " ")).catch(() => "");
-  t.check("S4：これまでの最安（店・日）", low.includes(`これまでの最安 ¥${saved.price}`) && low.includes("試しの店B"), low);
+  const lows = () => page.$$eval(".sheet.is-open .pd-low", (es) => es.map((e) => {
+    const r = e.closest(".price-row");
+    return { best: r.classList.contains("is-best"), text: r.textContent.replace(/\s+/g, " ") };
+  }));
+  const low = await lows();
+  t.check("S4：いまがこれまでの最安なら、その店の行の中で言う", low.length === 1 && low[0].best && low[0].text.includes("これまでの最安")
+    && low[0].text.includes(`¥${saved.price}`) && low[0].text.includes("試しの店B"), JSON.stringify(low));
+  await page.evaluate((id) => {
+    const S = KN.store, a = S.get().stores.find((x) => x.name === "試しの店A");
+    S.update((s) => { s.products.find((x) => x.id === id).prices.unshift({ id: "low0", storeId: a.id, price: 88, amount: null, date: new Date(Date.now() - 40 * 864e5).toISOString() }); });
+    KN.productSheet.open(id);
+  }, ids.one);
+  await wait(700);
+  const was = await lows();
+  t.check("S4：前にもっと安かったら、行の終わりに店と日", was.some((x) => !x.best && /これまでの最安.*¥88.*試しの店A・\d+\/\d+/.test(x.text)), JSON.stringify(was));
+  await page.keyboard.press("Escape");
+  await wait(500);
+  await page.evaluate((id) => { KN.store.update((s) => { const p = s.products.find((x) => x.id === id); p.prices = p.prices.filter((x) => x.id !== "low0"); }); }, ids.one);
   /* 店の札の帯は横にだけ送る（11月26日：当たりのはみ出しで縦にも動いていた）。 */
   const wrap = await page.$eval(".sheet.is-open .price-add .chip-wrap", (e) => ({ oy: getComputedStyle(e).overflowY, sh: e.scrollHeight, ch: e.clientHeight }));
   t.check("店の札の帯は縦に送れない", wrap.oy === "hidden" && wrap.sh <= wrap.ch, JSON.stringify(wrap));

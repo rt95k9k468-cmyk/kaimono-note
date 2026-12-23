@@ -5,7 +5,7 @@
    「その日の印」（マスの中の絵や帯と、読み上げに足す一言）と、押したときに
    何をするかだけ。だから各タブはその二つだけを渡します（roadmap-unify の U2）。
 
-   週の印・選んでいる日の輪・題は、これまでどおり各タブが組んだあとに置きます
+   週の印・見ている日の四角（下の ring）・題は、各タブが組んだあとに置きます
    （`only` を渡した離れた盤には置かない——calendar-swipe.md の決めごと）。
    ========================================================= */
 (function () {
@@ -35,7 +35,7 @@
     const cell = node(html`
       <button class="cal-day ${out ? "is-out" : ""} ${isToday ? "is-today" : ""} ${isHere ? "is-here" : ""}
                      ${hol ? "is-hol" : (wd === 0 ? "is-sun" : (wd === 6 ? "is-sat" : ""))}"
-              data-day="${key}" data-wd="${wd}" ${isToday ? raw('aria-current="date"') : ""}
+              data-day="${key}" data-wd="${wd}" data-ink="${U.inkOf(key)}" data-load="${KN.plan.loadOf(key)}" ${isToday ? raw('aria-current="date"') : ""}
               ${out && !o.outFocus ? raw('tabindex="-1"') : ""}
               aria-label="${d ? `${d.getMonth() + 1}月${d.getDate()}日` : key}${hol ? ` ${hol}` : ""}${isToday ? "（今日）" : ""}${m.label || ""}">
         <span class="cal-n">${d ? String(d.getDate()) : ""}</span>
@@ -118,5 +118,45 @@
       ? U.todayKey() : U.dayKey(new Date(year, month, 1));
   }
 
-  KN.calGrid = { fill, monthGridFor, landing };
+  /** 見ている日の四角。枠ごとに描かず、盤に一つだけ置いて滑らせる（四つの暦で一つ）。
+      jump … 滑らせずに置く（月をめくった・画面を組み直した。前にいた所と関係のない所から飛んでくるので）。
+      測るのは並べ終えた後・描く前：ResizeObserver は見はじめに必ず一度、同じコマの描く前に知らせる。見張りは残す——
+      盤の幅や段の高さが変わったら（月の面へ広がる・窓の幅）、四角もその場で付いていく。 */
+  function ring(grid, cell, jump) {
+    if (!grid) return;
+    let r = grid.querySelector(".cal-ring");
+    if (!r) {
+      r = document.createElement("i");
+      r.className = "cal-ring is-jump";
+      r.setAttribute("aria-hidden", "true");
+      grid.prepend(r);
+    }
+    r.__to = cell && cell.querySelector(".cal-n");
+    if (r.__ro) r.__ro.disconnect();
+    if (!r.__to) { r.classList.remove("is-on"); return; }
+    let leap = !!jump;
+    r.__ro = new ResizeObserver(() => { putRing(grid, r, leap); leap = true; });
+    r.__ro.observe(grid);
+  }
+  function putRing(grid, r, jump) {
+    if (!r.isConnected || !r.__to || !r.__to.isConnected) return;   // 待つあいだに組み直された
+    if (!r.__to.offsetWidth) return;   // まだ並んでいない
+    /* 並びの上の位置で測る。getBoundingClientRect は動きの途中（広い幅の月の面は盤ごと縮んで寄る）の見かけを返す。 */
+    let x = 0, y = 0;
+    for (let e = r.__to; e && e !== grid; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; }
+    const first = !r.classList.contains("is-on");
+    r.classList.toggle("is-jump", jump || first);
+    r.style.transform = `translate(${x}px, ${y}px)`;
+    r.classList.add("is-on");
+    if (jump || first) requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove("is-jump")));
+  }
+
+  /** 盤ごと組み直す画面で日を押した：四角は、前に見ていた日の升から滑ってくる（輪の px は transform なので translate で足す）。 */
+  function ringFrom(grid, day) {
+    const r = grid && grid.querySelector(".cal-ring"), a = grid && grid.querySelector(`[data-day="${day}"]`), b = grid && grid.querySelector(".is-here");
+    if (r && a && b && a.offsetWidth && !KN.motion.still()) r.animate([{ translate: `${a.offsetLeft - b.offsetLeft}px ${a.offsetTop - b.offsetTop}px` }, { translate: "0 0" }],
+      { duration: KN.motion.ms("--m-reorder"), easing: KN.motion.ease("--ease-out") });
+  }
+
+  KN.calGrid = { fill, monthGridFor, landing, ring, ringFrom };
 })();

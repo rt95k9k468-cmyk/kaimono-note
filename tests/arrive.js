@@ -307,6 +307,8 @@ const readBars = (page) => page.evaluate(() => {
     });
     /* ★の付け外しは長押し（持ち上げて、その場で離す。R5——行の左の★は外した）→ 行の小窓の一行目（X3）。 */
     const holdStill = async () => {
+      /* ★で組を移った行は見出しと一緒に滑る（flipRows）。止まってから狙う。 */
+      await page.waitForFunction(() => { const i = document.querySelector("#screen-list .item-wrap"); return i && !i.style.transform && !i.getAnimations().length; });
       const b = await page.locator("#screen-list .item .item-name").first().boundingBox();
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
       await page.mouse.down();

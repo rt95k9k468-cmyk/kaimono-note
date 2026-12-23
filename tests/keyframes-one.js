@@ -4,7 +4,7 @@
    二、一本に寄せた別名（元の tl-pop・mark-pop・row-arrive ほか）が @keyframes として戻っていない。
    三、共通の動き（m-check・m-uncheck・m-add・m-delete・m-warn・m-glow）は `transform` に書かない
       ——位置を transform に持つ物（時間割の丸）や FLIP の行に重ねると、位置が飛ぶ。
-   四、時間割の丸の位置は `translate:` にある（`transform` に戻すと、m-check の倍率で丸がずれる）。
+   四、時間割の絵（済ませると咲く）の位置は `transform` に持たない（m-check の倍率で絵がずれる）。
    画面は開かない。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/keyframes-one.js */
@@ -50,8 +50,7 @@ t.check("共通の動きがそろっている", !lost.length, lost.join(" "));
 const tf = SHARED.filter((n) => /(^|[{;])transform:/.test(frames.get(n) || ""));
 t.check("共通の動きは transform に書かない（scale: / translate:）", !tf.length, tf.join(" "));
 
-const node = (src.match(/(?:^|\})\s*\.tl-node\s*\{([^}]*)\}/) || [])[1] || "";
-t.check("時間割の丸の位置は translate: にある", /(^|;)\s*translate:\s*-50%/.test(node) &&
-  !/(^|;)\s*transform:/.test(node), node.replace(/\s+/g, " ").slice(0, 120));
+const ico = (src.match(/(?:^|\})\s*\.tl-ico\s*\{([^}]*)\}/) || [])[1] || "";
+t.check("時間割の絵の位置は transform にも translate にも持たない", /position:\s*absolute/.test(ico) && !/(^|;)\s*(transform|translate):/.test(ico), ico.replace(/\s+/g, " ").slice(0, 200));
 
 t.done();

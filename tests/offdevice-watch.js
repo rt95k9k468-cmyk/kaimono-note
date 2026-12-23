@@ -31,7 +31,7 @@ const { open, checker } = require("./lib");
     const probe = document.createElement("i"); probe.style.color = want; document.body.append(probe);
     const ok = getComputedStyle(probe).color === bg; probe.remove(); return ok;
   }));
-  t.check("歯車の読み上げも変わる", (await page.getAttribute("#head .js-settings", "aria-label")).includes("控え"));
+  t.check("歯車の読み上げも変わる", (await page.getAttribute("#head .js-settings", "aria-label")).includes("バックアップ"));
 
   await setExport(daysAgo(1));
   t.check("書き出しが昨日なら点は消える", !(await dot()));
@@ -44,14 +44,18 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
   await page.waitForTimeout(250);
-  const first = await page.locator(".set-layer:last-child .set-row").first().innerText();
-  t.check("設定の頭の控えの一行が「15日前」（意7a）", first.includes("端末の外の控え") && first.includes("15日前"), first);
-  await page.locator(".set-layer:last-child .set-row").first().click();
+  /* 12月17日：頭は Dropbox の一行（値は Dropbox のこと）。外のバックアップが古いことは知らせの色で言い、手の書き出しの日はバックアップの一枚。 */
+  const firstRow = page.locator(".set-layer:last-child .set-row").first();
+  const first = await firstRow.innerText();
+  t.check("設定の頭の Dropbox の一行が知らせの色（つないでいない端末）", first.includes("Dropbox") && first.includes("未接続")
+    && (await firstRow.getAttribute("class")).includes("is-alert-row"), first);
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2);
   await page.waitForTimeout(300);
-  t.check("押すとバックアップへ", (await page.locator(".set-layer:last-child").innerText()).includes("バックアップを保存"));
+  const keepText = await page.locator(".set-layer:last-child").innerText();
+  t.check("バックアップの一枚に保存と前回の書き出し", keepText.includes("バックアップを保存") && keepText.includes("前回の書き出し"), keepText.slice(0, 160));
   t.check("トーストは出さない", (await page.locator(".toast").count()) === 0
-    || !(await page.locator(".toast").allInnerTexts()).some((x) => x.includes("控え")));
+    || !(await page.locator(".toast").allInnerTexts()).some((x) => x.includes("バックアップ")));
 
   /* Dropbox：つないでいて、送れないまま3日。 */
   await setExport(daysAgo(20));

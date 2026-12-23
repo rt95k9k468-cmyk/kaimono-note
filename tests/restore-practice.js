@@ -219,7 +219,7 @@ window.__diff = function (a, b, p) {
   await page.waitForTimeout(300);
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(500);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });
   await page.waitForSelector(".sheet .js-ok, .dialog .js-ok, .js-ok", { timeout: 4000 });
@@ -240,6 +240,23 @@ window.__diff = function (a, b, p) {
      入れたファイルは tests/audit.js。 */
   const au = await page.evaluate(() => KN.audit.check(KN.store.get()));
   t.check("F. 戻した記録を点検すると、食い違いは0件", au.total === 0, JSON.stringify(au));
+
+  /* E2. Dropbox から写した gzip の控え（名前は .json のまま。保1 ⑤）も、ファイルから同じように戻せる。 */
+  await page.evaluate(() => { KN.store.reset(); KN.store.addTodo({ title: "縮めた控えの前の用事" }); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.app.showScreen("settings"));
+  await page.waitForTimeout(400);
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
+  await page.waitForTimeout(400);
+  await page.locator(".js-file").setInputFiles({ name: "kurashi-latest.json", mimeType: "application/json",
+    buffer: require("zlib").gzipSync(Buffer.from(fileText)) });
+  await page.waitForSelector(".js-ok", { timeout: 4000 });
+  await page.locator(".js-ok").last().click();
+  await page.waitForTimeout(800);
+  const lostGz = await page.evaluate((b) => window.__lost(JSON.parse(b), KN.store.get(), ""), beforeUi);
+  const gzGone = await page.evaluate(() => !KN.store.get().todos.some((x) => x.title === "縮めた控えの前の用事"));
+  t.check("E2. gzip の控えもファイルから戻せる（欠けず・変わらない・置き換え）", lostGz.length === 0 && gzGone,
+    lostGz.slice(0, 5).join("\n      "));
 
   /* ================= G. 大きさは元へ戻す欄だけで量る（守2） =================
      ノート（noteBook）は元に書かないので、小さな記録＋300万字のノートの控えは断らない。
@@ -262,7 +279,7 @@ window.__diff = function (a, b, p) {
   t.check("G. 記録そのものが枠を越える控え：size は枠を越える（今までどおり断る側）", G.bigSize > 2600000, String(G.bigSize));
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "控え" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(400);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(G.noteText) });
   await page.waitForSelector(".js-ok", { timeout: 6000 });

@@ -164,20 +164,13 @@
 
     const body = node(html`
       <div class="stack unfold">
-        <div class="unf-sec">
-          <h3 class="unf-h">渡す中身</h3>
-          <p class="unf-title">${t.title}</p>
-          <div class="chip-row unf-picks js-picks"></div>
-          <input type="text" class="input js-trouble" placeholder="困っていること（一行）" enterkeyhint="done" autocomplete="off">
-          <div class="js-preview"></div>
-          <div class="js-ai"></div>
-          <button type="button" class="btn btn-primary btn-block js-copy">${icon("copy", "is-sub")}<span>コピーして開く</span></button>
-        </div>
-        <div class="unf-sec">
-          <h3 class="unf-h">答えを貼る</h3>
-          <textarea class="textarea js-answer" rows="4" placeholder="AI の答え"></textarea>
-          <div class="js-cands"></div>
-        </div>
+        <div class="field"><span class="field-label">渡す<wbr>中身</span><p class="unf-title">${t.title}</p><div class="chip-row unf-picks js-picks"></div></div>
+        <label class="field"><span class="field-label">困って<wbr>いること</span><input type="text" class="input js-trouble" enterkeyhint="done" autocomplete="off"></label>
+        <div class="field"><span class="field-label">渡す先</span><div class="js-ai"></div></div>
+        <div class="js-preview"></div>
+        <button type="button" class="btn btn-primary btn-block js-copy">${icon("copy", "is-sub")}<span>コピーして開く</span></button>
+        <label class="field"><span class="field-label">答えを<wbr>貼る</span><textarea class="textarea is-ruled js-answer" rows="4"></textarea></label>
+        <div class="js-cands"></div>
       </div>
     `);
     const pickHost = body.querySelector(".js-picks");

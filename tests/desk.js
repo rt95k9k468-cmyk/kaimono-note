@@ -58,8 +58,8 @@ const { open, checker, pen, toShop } = require("./lib");
     && ico.r <= lab.l && Math.abs((ico.t + ico.b) / 2 - (lab.t + lab.b) / 2) <= 3, JSON.stringify({ bar, d1, d2, ico, lab }));
   const app = await box("#app"), scr = await box("#screens");
   t.check("中身は帯の右から窓の右端まで", app.w === 1440 && scr.l === 256 && scr.r === 1440, JSON.stringify({ app, scr }));
-  const glass = await page.evaluate(() => getComputedStyle(document.getElementById("tabbar"), "::before").display);
-  t.check("左の列はガラスのカプセルを持たない（平らな地）", glass === "none", glass);
+  const rail = await page.evaluate(() => { const e = document.getElementById("tabbar"), cs = getComputedStyle(e); return { pic: getComputedStyle(e, "::before").content, bg: cs.backgroundColor, sh: cs.boxShadow, r: cs.borderRadius }; });
+  t.check("左の列は平らな地（重ねた面・影・角なし）", rail.pic === "none" && /^rgb\(/.test(rail.bg) && rail.sh === "none" && rail.r === "0px", JSON.stringify(rail));
 
   const lensAt = async (id) => {
     await page.click(`.tab-${id}`);
@@ -153,31 +153,34 @@ const { open, checker, pen, toShop } = require("./lib");
 
   /* やることの今日：道が時間割の左。 */
   // R3：左に帯と時間割、右に時刻なしと今週（docs/redesign.md 6節）。
-  /* 左の頭は、時間割に「いま」の札が立たない時刻だけ「いま」より上の頁（.tk-page）——右の列はその頁の高さから（C5）。 */
   const road = await box("#screen-todo .tk-day > .todo-day"), tl = await box("#screen-todo .tk-day > .tk-side");
-  const lead = (await box("#screen-todo .tk-day > .tk-page")) || road;
   const face = await page.evaluate(() => document.getElementById("screen-todo").dataset.face);
-  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(lead.t - tl.t) < 40,
-    JSON.stringify({ face, lead, road, tl }));
-  /* C5（総点検）：「いま」より上の頁（.tk-page）があっても、右の列はその頁と同じ高さから（一行ぶん下がらない）。
-     頁の中身は日記の有る無しで変わるので、背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
+  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40,
+    JSON.stringify({ face, road, tl }));
+  /* 左はこれから・右は記録：今日の記録（.tk-page）は右の頁の頭に入り、左の「いま」を下へ押さない。DOM の順も左から（Tab と読み上げ）。
+     頁の中身は日記の有る無しで変わるので、無ければ背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
   const sideTop = async (w, h) => {
     await page.setViewportSize({ width: w, height: h });
     await wait(400);
     return page.evaluate(() => {
       const day = document.querySelector("#screen-todo .tk-day");
-      let pg = day.querySelector(":scope > .tk-page");
-      if (!pg) { pg = document.createElement("div"); pg.className = "tk-page"; day.prepend(pg); }
+      const had = day.querySelector(".tk-page"), pg = had || document.createElement("div");
+      if (!had) { pg.className = "tk-page"; day.querySelector(".tk-facing").prepend(pg); }
       pg.style.minHeight = "120px";
-      const a = pg.getBoundingClientRect(), b = day.querySelector(":scope > .tk-side").getBoundingClientRect();
+      const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), r: Math.round(r.right), y: Math.round(r.top), b: Math.round(r.bottom) }; };
+      const main = day.querySelector(":scope > .todo-day");
+      const out = { w: innerWidth, page: box(pg), main: box(main), next: pg.nextElementSibling && box(pg.nextElementSibling),
+        lead: !!pg.closest(".tk-facing") && pg === pg.parentElement.firstElementChild,
+        after: !!(main.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_FOLLOWING) };
       pg.style.minHeight = "";
-      if (!pg.childNodes.length) pg.remove();
-      return { w: innerWidth, page: Math.round(a.top), side: Math.round(b.top), left: Math.round(b.left), pageR: Math.round(a.right) };
+      if (!had) pg.remove();
+      return out;
     });
   };
   for (const [w, h] of [[1440, 900], [820, 1180]]) {
     const s = await sideTop(w, h);
-    t.check(`やることの今日（${w}px）：右の列は「いま」より上の頁と同じ高さから`, s.left >= s.pageR - 1 && Math.abs(s.side - s.page) <= 4, JSON.stringify(s));
+    t.check(`やることの今日（${w}px）：左は「いま」から、右の頭に今日の記録（左と同じ高さ・DOM でも左のあと）`,
+      s.lead && s.after && s.page.x >= s.main.r - 1 && Math.abs(s.page.y - s.main.y) <= 4 && !!s.next && s.next.y >= s.page.b - 1, JSON.stringify(s));
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await wait(400);
@@ -230,18 +233,18 @@ const { open, checker, pen, toShop } = require("./lib");
   await toShop(page, { to: "prices" });
   await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
   t.check("広い幅でも頭の「価格」で価格へ", await page.evaluate(() => document.documentElement.dataset.screen === "prices"));
-  /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も）。 */
+  /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も。見出しは名前だけ）。 */
   const shelf = await page.evaluate(() => {
     const R = document.querySelector("#screen-prices .cat-group.is-run");
     const c = R && getComputedStyle(R);
-    return { r: c && [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius].join(" "), head: !!(R && R.querySelector(".shelf-head .chip-dot")) };
+    return { r: c && [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius].join(" "), head: ((R && R.querySelector(".shelf-head") || {}).textContent || "").trim() };
   });
   t.check("価格も棚のカードと棚の名前（W3）", !!shelf.r && shelf.head, JSON.stringify(shelf));
-  t.check("窓の題は prices", (await page.title()) === "prices — くらしノート", await page.title());
+  t.check("窓の題は 価格", (await page.title()) === "価格 — くらしノート", await page.title());
   await toShop(page);
   await page.waitForFunction(() => document.documentElement.dataset.screen === "list", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
-  t.check("窓の題に席の名前（W4）", (await page.title()) === "shopping — くらしノート", await page.title());
+  t.check("窓の題に席の名前（W4）", (await page.title()) === "買うもの — くらしノート", await page.title());
   /* W4：マウスで指した行は薄く塗る（動きは足さない）。 */
   const tint = async () => page.evaluate(() => getComputedStyle(document.querySelector("#screen-list .item-wrap .item")).backgroundImage);
   const before = await tint();
@@ -392,13 +395,13 @@ const { open, checker, pen, toShop } = require("./lib");
   const pair = () => page.evaluate(() => { const L = [...document.querySelectorAll("#screen-settings .set-layer")];
     return { n: L.length, inert: L[0].inert, tf: L[0].style.transform, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page, top: L[L.length - 1].querySelector(".js-nav-title").textContent }; });
   const p1 = await pair();
-  await page.locator("#screen-settings .set-row", { hasText: "この端末" }).first().click();
+  await page.locator("#screen-settings .set-row", { hasText: "バックアップ" }).first().click();
   await wait(600);
   const p2 = await pair();
   await page.locator("#screen-settings .set-row", { hasText: "表示・操作" }).first().click();
   await wait(600);
   t.check("設定：二面の根っこは伏せず、選んだ入口に印。別の入口は右を入れ替える",
-    p1.n === 2 && !p1.inert && !p1.tf && p1.on === "look" && p2.n === 2 && p2.on === "device" && p2.top === "この端末", JSON.stringify({ p1, p2 }));
+    p1.n === 2 && !p1.inert && !p1.tf && p1.on === "look" && p2.n === 2 && p2.on === "keep" && p2.top === "バックアップ", JSON.stringify({ p1, p2 }));
   t.check("設定の表示・操作に「一文字の近道」（指の細かい端末）", await page.locator("#screen-settings .set-layer:last-child .set-row", { hasText: "一文字の近道" }).count() === 1);
   await page.locator("#screen-settings .set-layer:last-child .set-back").click();
   await wait(600);
@@ -408,9 +411,9 @@ const { open, checker, pen, toShop } = require("./lib");
   await wait(500);
   t.check("設定：1280px より狭い desk も二面・まとめない", await page.evaluate(() => !document.querySelector("#screen-settings .is-duo") && document.querySelector("#screen-settings.is-two")));
   /* 読み直しのあと同じ奥へ（goTo）も、左の入口に印（前は次に store が動くまで無かった）。 */
-  const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "device", top: 0 }]);
+  const placed = await page.evaluate(() => { const S = KN.screens.settings; S.onEnter(); S.goTo([{ id: "", top: 0 }, { id: "keep", top: 0 }, { id: "device", top: 0 }]);
     const L = document.querySelectorAll("#screen-settings .set-layer"); return { n: L.length, on: (L[0].querySelector(".set-row.is-on") || {}).dataset?.page || null }; });
-  t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 2 && placed.on === "device", JSON.stringify(placed));
+  t.check("設定：読み直して二面の右へ戻ると、左の入口に印", placed.n === 3 && placed.on === "keep", JSON.stringify(placed));
   /* 二面の左の「もどる」は画面ごと（右の「もどる」が一枚めくる。左端から引いて右が一枚のときと同じ）。 */
   await page.locator("#screen-settings .set-layer:first-child .set-back").click();
   await wait(600);

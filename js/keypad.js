@@ -109,6 +109,7 @@
       if (!isOpen()) return;
       if (pad.contains(e.target)) return;
       if (field && (e.target === field || field.contains(e.target))) return;
+      if (field && field.form && field.form.contains(e.target) && e.target.closest(".chip")) return;   // 同じ欄の店の札：選んでも電卓はそのまま
       closeAfterTap();
     }, true);
 
@@ -223,13 +224,7 @@
       fire();
     }
     haptic(12);
-    const done = opts.onCommit;
-    const input = field;
-    close();
-    // Let the caret go too. Otherwise the field is still focused, and the next
-    // tap on it fires no `focus` — the pad would refuse to come back.
-    input.blur();
-    done && done();
+    close(opts.onCommit);
   }
 
   function setCaret(i) {
@@ -242,6 +237,7 @@
     if (!pad) build();
     field = input;
     opts = options || {};
+    up = true;
     if (input.dataset.rate && !input.value) input.dataset.net = lastNet ? "1" : "";
     pad.hidden = false;
     refreshOk();
@@ -258,8 +254,9 @@
 
   /* 紙は鍵盤と同じ長さ・曲線で上がる。--pad を書くと紙は一拍で鍵盤の上の
      背丈へ跳び、滑って上がる鍵盤とのあいだに地と下の帯が透ける。書く前と後の上端・背丈を測り、
-     前の姿から送る。transition は紙の開け閉め（is-from-origin ほか）と取り合うので、Web Animations で上に重ねる。 */
-  function follow(write) {
+     前の姿から送る。transition は紙の開け閉め（is-from-origin ほか）と取り合うので、Web Animations で上に重ねる。
+     閉じるとき（down）は背丈を先に仕上げ、上端だけを送る：紙の下は退いていく電卓が隠す（背丈も送ると電卓に一拍遅れ、あいだに後ろの頁が見えた）。 */
+  function follow(write, down) {
     const sheets = [...document.querySelectorAll(".sheet.is-open")];
     const box = (el) => { const cs = getComputedStyle(el); return { top: cs.top, height: cs.height }; };
     const from = sheets.map(box);
@@ -268,28 +265,33 @@
     if (KN.motion.still() || dur < 1) return;
     const easing = KN.motion.ease("--ease-out");
     sheets.forEach((el, i) => {
-      const to = box(el);
-      if (to.top === from[i].top && to.height === from[i].height) return;
-      el.animate([{ ...from[i], maxHeight: "none" }, { ...to, maxHeight: "none" }], { duration: dur, easing });
+      const a = from[i], to = box(el), dy = parseFloat(a.top) - parseFloat(to.top);
+      if (down) {
+        if (dy) el.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: dur, easing });
+      } else if (dy || to.height !== a.height) {
+        el.animate([{ top: a.top, height: a.height, maxHeight: "none" }, { top: to.top, height: to.height, maxHeight: "none" }], { duration: dur, easing });
+      }
     });
   }
 
-  function close() {
-    if (!pad || pad.hidden) return;
-    pad.classList.remove("is-open");
-    pad.hidden = true;
-    // The field is what the app reads to decide whether a keyboard is up (and
-    // whether to hide the tab bar behind it). Let it go with the pad — if it
-    // is still there. A form that has been rebuilt underneath us has not.
+  /* 閉じるときも同じ長さで下へ滑り、紙は前の姿から新しい背丈へ（follow）。then … 決めたあとの仕事（値段を足して段を組み直す）。
+     測り終わりの前に済ませる——あとだと、増えた一行ぶん紙がもう一度跳ぶ。 */
+  function close(then) {
+    if (!isOpen()) return;
+    up = false;
+    /* 欄は「鍵盤が出ているか」の目印（app.js）。電卓と一緒に放す——放さないと、次に押しても focus が来ず開かない。 */
     const was = field;
     field = null;
     opts = {};
     if (was && was.isConnected && document.activeElement === was) was.blur();
-    document.documentElement.style.setProperty("--pad", "0px");
+    follow(() => {
+      pad.classList.remove("is-open");
+      document.documentElement.style.setProperty("--pad", "0px");
+      if (KN.app.remeasure) KN.app.remeasure();
+      if (then) then();
+    }, true);
+    setTimeout(() => { if (!up) pad.hidden = true; }, KN.motion.ms("--m-reorder") + 20);
     guardGhostClick();
-    // The pad standing in for the keyboard means the app's idea of one has to
-    // be re-read now, whether or not a blur was there to announce it.
-    KN.app.remeasure && KN.app.remeasure();
   }
 
   /* ---------------- the click that lands somewhere else ----------------
@@ -368,7 +370,8 @@
     e.preventDefault();
   }, true);
 
-  const isOpen = () => !!(pad && !pad.hidden);
+  let up = false;
+  const isOpen = () => up;
 
   /* Focus left the field — but where did it go? Onto another control is a
      real exit and the pad goes away. Nowhere at all (activeElement back on

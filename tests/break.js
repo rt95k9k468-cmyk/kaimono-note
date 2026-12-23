@@ -11,7 +11,8 @@
    8. 両方消える（新しい端末と同じ）→ 空で始まり、訊かない・Dropbox に空を送らない
    9. 容量・過去のやることを外したあと（R26）→ 元に書けない日も失わず外したまま・戻すのは書けて枠に入るときだけ
   10. 控えの部品（案C）→ 欠けた・印が合わない控えへは戻さず記録も変えない・印の合わない部品は外す・次に取ると
-      同じ中身は書き直される・入れ物ごと消えても最新の丸ごとへ戻せる・どこからも引かれない部品だけ外す
+      同じ中身は書き直される・入れ物ごと消えても最新の丸ごとへ戻せる・どこからも引かれない部品だけ外す・
+      いちばん新しい削除前は、あとの控えが来ても丸ごとを持ち、入れ物が消えてもそこへ戻せる（保3）
    Dropbox への通信は全部止めてある。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/break.js */
@@ -82,6 +83,8 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("1 印も立たず訊かない", (await page.evaluate(() => KN.backup.lost())) === null);
   t.check("1 開いた記録に restored", ((await lastOpen()) || {}).did === "restored");
   await settingsRoot();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();   // この端末はバックアップの先
+  await page.waitForTimeout(400);
   await page.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
   await page.waitForTimeout(400);
   const dataText = await page.locator(".set-layer:last-child").innerText();
@@ -126,14 +129,14 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("3 ノートの入れ物が消えた", (await page.evaluate(() => KN.notes.list().length)) === 0);
   await page.waitForFunction(() => KN.backup.doubt() && KN.backup.doubt().notes, null, { timeout: 5000 }).catch(() => {});
   const root3 = await settingsRoot();
-  t.check("3 設定の頭に「ノートが控えより少なくなっています」（B4）", root3.includes("ノートが控えより少なくなっています"), root3.slice(0, 120));
-  await page.locator(".set-layer:last-child .set-row", { hasText: "ノートが控えより少なくなっています" }).first().click();
+  t.check("3 設定の頭に「ノートがバックアップより少なくなっています」（B4）", root3.includes("ノートがバックアップより少なくなっています"), root3.slice(0, 120));
+  await page.locator(".set-layer:last-child .set-row", { hasText: "ノートがバックアップより少なくなっています" }).first().click();
   await page.waitForSelector(".js-ok", { timeout: 4000 });
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(600);
   const back = await page.evaluate((id) => KN.notes.get(id), nid);
   t.check("3 押すと控えのノートが戻る（書き足した版）", !!back && back.body === "消えても戻る本文。書き足し", JSON.stringify(back));
-  t.check("3 戻ったら行は消える", !(await page.locator(".set-layer:last-child").innerText()).includes("ノートが控えより少なく"));
+  t.check("3 戻ったら行は消える", !(await page.locator(".set-layer:last-child").innerText()).includes("ノートがバックアップより少なく"));
   await leaveSettings();
 
   /* 4. 元が写しより大きく少ない（古い版が空に近い元を書いた、など） */
@@ -146,7 +149,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   t.check("4 元が勝つ（5件）", (await titles()).length === 5);
   await page.waitForFunction(() => KN.backup.doubt() && KN.backup.doubt().record, null, { timeout: 5000 }).catch(() => {});
   const root4 = await settingsRoot();
-  t.check("4 設定の頭に「記録が控えより少なくなっています」（B4）", root4.includes("記録が控えより少なくなっています"), root4.slice(0, 120));
+  t.check("4 設定の頭に「記録がバックアップより少なくなっています」（B4）", root4.includes("記録がバックアップより少なくなっています"), root4.slice(0, 120));
   const doubtLog = await page.evaluate(() => KN.liveIdb.journal().some((e) => e.kind === "doubt"));
   t.check("4 開いた記録に doubt", doubtLog);
   await leaveSettings();
@@ -256,6 +259,8 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
     await p9.evaluate(() => KN.app.showScreen("settings"));
     await p9.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
     await p9.waitForTimeout(250);
+    await p9.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
+    await p9.waitForTimeout(400);
     await p9.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
     await p9.waitForTimeout(400);
     const rows = await p9.locator(".set-layer:last-child .set-row").allTextContents();
@@ -449,6 +454,23 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
       (await textOf(D.at, { from: "parts" })) === D.text && (await textOf(D.at, { from: "whole" })) === D.text);
     t.check("10 丸ごとは最新だけに戻る（C・E は部品だけ）",
       (await p.evaluate(() => KN.backup.list().filter((x) => x.r && x.w).length)) === 1);
+
+    /* いちばん新しい PINNED（D＝削除前）は、あとの控え（自動）が来ても丸ごとを持つ（保3）——部品の入れ物が壊れた日にも
+       消す前へ戻れる。前は次の控えで丸ごとを外されていた。 */
+    await p.evaluate(() => KN.store.addTodo({ title: "削除前のあとの用事" }));
+    const X = await p.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+      return KN.backup.take("自動", { force: true });
+    });
+    const w10 = await p.evaluate(() => KN.backup.list().filter((x) => x.r && x.w).map((x) => [x.reason, x.at]));
+    t.check("10 あとの自動が来ても、いちばん新しい削除前は丸ごとを持つ（丸ごとは最新と削除前の二つ）",
+      X === "taken" && w10.length === 2 && w10.some((x) => x[1] === D.at), `${X} ${JSON.stringify(w10)}`);
+    await p.evaluate(() => KN.idb.run(["snapParts"], "readwrite", (t) => { t.objectStore("snapParts").clear(); }));
+    t.check("10 部品が全部消えても、削除前の丸ごとは中身を返す", (await textOf(D.at)) === D.text);
+    const rD = await p.evaluate((at) => KN.backup.restore(at).then(() => "ok", (e) => e.code || e.message), D.at);
+    const tD = await p.evaluate(() => KN.store.get().todos.map((x) => x.title));
+    t.check("10 削除前の丸ごとへ戻せる（あとの用事は無い）", rD === "ok" && tD.includes("入れ物が消えたあとの用事")
+      && !tD.includes("削除前のあとの用事"), `${rD} ${tD.length}`);
     t.check("10 ページのエラーが無い", P.errors.length === 0, P.errors.join("\n"));
     await P.browser.close();
   }

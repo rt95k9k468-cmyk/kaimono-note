@@ -444,13 +444,13 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await sheetOpen();
   const viaTimes = await page.evaluate(() => ({ t: document.querySelector(".sheet.is-open .sheet-title").textContent,
     wake: !!document.querySelector(".sheet.is-open .js-wake"), v: document.querySelector(".sheet.is-open .js-memo").value }));
-  t.check("起床・就寝の行を押すと一枚の紙（時刻の欄・本文ぜんぶ）", / の log/.test(viaTimes.t) && viaTimes.wake && viaTimes.v === base, JSON.stringify(viaTimes));
+  t.check("起床・就寝の行を押すと一枚の紙（時刻の欄・本文ぜんぶ）", / の日記/.test(viaTimes.t) && viaTimes.wake && viaTimes.v === base, JSON.stringify(viaTimes));
   await closeSheet();
   await tool(1, "edit");
   await sheetOpen();
   await page.click(".sheet.is-open .js-menu");
   await page.locator(".note-pop.is-open .note-pop-item", { hasText: "一枚で開く" }).click();
-  await page.waitForFunction(() => { const x = document.querySelector(".sheet.is-open .sheet-title"); return !!x && / の log/.test(x.textContent); }, null, { timeout: 4000 }).catch(() => {});
+  await page.waitForFunction(() => { const x = document.querySelector(".sheet.is-open .sheet-title"); return !!x && / の日記/.test(x.textContent); }, null, { timeout: 4000 }).catch(() => {});
   const viaMenu = await page.evaluate(() => document.querySelector(".sheet.is-open .js-memo").value);
   t.check("「⋯」の「一枚で開く」で本文ぜんぶの紙", viaMenu === base, JSON.stringify(viaMenu));
   await closeSheet();
@@ -564,10 +564,10 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const done = row.querySelector(".pg-row.is-done");
     const meal = [...row.querySelectorAll(".pg-row.is-fact")].find((e) => e.textContent.includes("頁の昼"));
     return { done: done ? done.textContent.replace(/\s+/g, "") : null, meal: meal ? meal.querySelector(".pg-at").textContent : null,
-      feed: !!document.querySelector("#screen-archive .arc-feed"), line: getComputedStyle(row.querySelector(".arc-posts"), "::before").width };
+      feed: !!document.querySelector("#screen-archive .arc-feed") };
   }, day);
   t.check("済ませたことは時刻つきの一行・枠だけの食事は「昼」・札の列は出さない",
-    kinds.done === "09:30頁の用事" && kinds.meal === "昼" && !kinds.feed && kinds.line === "1px", JSON.stringify(kinds));
+    kinds.done === "09:30頁の用事" && kinds.meal === "昼" && !kinds.feed, JSON.stringify(kinds));
 
   /* ---- 前からの本文・取り込んだ本文は分けない ---- */
   const imported = "2025.03.02（日）\n\n08:30\n起きた。\n\n\n１２：００\n昼。\n\n10/12 08:52\n前の版の一件\n" + "長い段落".repeat(60);
@@ -626,7 +626,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await page.click(`#screen-archive .arc-log-row[data-day="${YEST}"]`);
   await sheetOpen();
   const pgSheet = await page.evaluate(() => ({ v: document.querySelector(".sheet.is-open .js-memo").value, t: document.querySelector(".sheet.is-open .sheet-title").textContent }));
-  t.check("一枚：行を押すとその日の日記の紙（本文ぜんぶ）", pgSheet.v === tag("2026.10.06（火）\n\n08:00\n朝の一件") && / の log/.test(pgSheet.t), JSON.stringify(pgSheet));
+  t.check("一枚：行を押すとその日の日記の紙（本文ぜんぶ）", pgSheet.v === tag("2026.10.06（火）\n\n08:00\n朝の一件") && / の日記/.test(pgSheet.t), JSON.stringify(pgSheet));
   await closeSheet();
   t.check("一枚の紙を開いて閉じても本文は同じ", (await memo()) === tag("2026.10.06（火）\n\n08:00\n朝の一件"));
 
@@ -683,9 +683,17 @@ const AT = new Date(2026, 9, 6, 12, 34);
     await page.waitForTimeout(500);
     const kb = await page.evaluate(() => {
       const s = document.querySelector(".sheet.is-open"), b = (q) => s.querySelector(q).getBoundingClientRect();
-      return { ok: Math.round(b(".js-ok").bottom), good: Math.round(b(".wr-good").bottom), memo: Math.round(b(".js-memo").top) };
+      /* 書いている行（空きの二行を除いた欄の終わり）は、頭と足のあいだに見えている。欄は中で送らず、紙ごと送る（罫も一緒に動く）。 */
+      const m = s.querySelector(".js-memo"), lh = parseFloat(getComputedStyle(m).lineHeight), end = m.getBoundingClientRect().bottom - parseFloat(getComputedStyle(m).paddingBottom);
+      return { ok: Math.round(b(".js-ok").bottom), good: Math.round(b(".wr-good").bottom), line: [Math.round(end - lh), Math.round(end)],
+        room: [Math.round(b(".sheet-body").top), Math.round(b(".sheet-foot").top)], inner: m.scrollHeight - m.clientHeight, rows: b(".wr-prev").height };
     });
-    t.check("鍵盤が出ても「書き終える」とよかったことの札は鍵盤の上", kb.ok <= 464 && kb.good <= 464 && kb.memo > 0, JSON.stringify(kb));
+    t.check("鍵盤が出ても「書き終える」とよかったことの札は鍵盤の上", kb.ok <= 464 && kb.good <= 464, JSON.stringify(kb));
+    t.check("長く書いても、書いている行は頭と足のあいだ。欄は中で送らない（罫と字がずれない）",
+      kb.line[0] >= kb.room[0] && kb.line[1] <= kb.room[1] && kb.inner <= 1, JSON.stringify(kb));
+    const back = await page.evaluate(() => { const p = document.querySelector(".sheet.is-open .wr-prev"); p.style.maxHeight = "40px"; p.scrollTop = -30;
+      const got = p.scrollTop; p.scrollTop = 0; p.style.maxHeight = ""; return got; });
+    t.check("前の行は、上へ指で送って読める", back === -30, String(back));
     const top0 = await page.evaluate(() => document.querySelector(".sheet.is-open").getBoundingClientRect().top);
     const field0 = await page.evaluate(() => document.querySelector(".sheet.is-open .js-memo").getBoundingClientRect().top);
     await page.click(".sheet.is-open .js-ok");

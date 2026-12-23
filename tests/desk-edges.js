@@ -45,19 +45,18 @@ const { open, checker, pen, toShop } = require("./lib");
   const roadBeside = async () => {
     await page.evaluate(() => { const b = document.querySelector('#screen-todo .wk-faces .seg-btn[data-face="today"]'); if (b) b.click(); });
     await wait(450);
-    // R3：左に帯と時間割、右に時刻なしと今週。左の頭は、時間割に「いま」が立たない時刻だけ「いま」より上の頁
-    // （.tk-page。07:00 の体重が過ぎると出る）で、右の列はその頁の高さから（C5。desk.js と同じ見方）。
+    // R3：左に帯と時間割、右に今日の記録と social ほか。頭の高さはそろう（desk.js と同じ見方）。
     const road = await box("#screen-todo .tk-day > .todo-day"), tl = await box("#screen-todo .tk-day > .tk-side");
-    const lead = (await box("#screen-todo .tk-day > .tk-page")) || road;
-    return { on: !!(road && tl && road.r <= tl.l && lead.r <= tl.l && Math.abs(lead.t - tl.t) < 40), lead, road, tl };
+    return { on: !!(road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40), road, tl };
   };
-  /** からだが段組み（R4：体重と食事はいつも横に二つなので、推移のカードが体重の横に並ぶかで見る）。 */
+  /** からだが段組み（推移が体重の右の段にあり、その段の頭——四つの数か推移——が体重と同じ高さか）。 */
   const dietCols = () => page.evaluate(() => {
     const d = document.querySelector("#screen-diet .js-day-card");
-    const kg = d && d.querySelector(".hl-hero.is-kg"), ch = d && d.querySelector(".hl-chart");
+    const kg = d && d.querySelector(".hl-hero.is-kg"), ch = d && d.querySelector(".hl-chart"), bd = d && d.querySelector(".hl-body");
     if (!kg || !ch || !kg.getClientRects().length) return { on: false, tops: [] };
-    const a = kg.getBoundingClientRect(), c = ch.getBoundingClientRect();
-    return { on: c.left > a.right && Math.abs(c.top - a.top) < 2, tops: [Math.round(a.top), Math.round(c.top)] };
+    const a = kg.getBoundingClientRect(), c = ch.getBoundingClientRect(), b = bd.getBoundingClientRect();
+    const head = b.left >= a.right - 1 ? b : c;
+    return { on: c.left >= a.right - 1 && Math.abs(head.top - a.top) < 2, tops: [Math.round(a.top), Math.round(head.top)] };
   });
   /** ノートの席で「すべてのノート」から一つめを開き、開いた紙の箱と覆いを見て閉じる。 */
   const notePane = async () => {

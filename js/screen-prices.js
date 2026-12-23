@@ -75,23 +75,25 @@
   }
 
   async function createProduct() {
-    const name = await KN.ui.prompt({
+    const typed = await KN.ui.prompt({
       title: "商品を追加",
       label: "商品名",
       placeholder: "品名",
       okLabel: "追加",
     });
-    if (!name) return;
+    if (!typed) return;
 
+    /* 「牛乳 238円」は、品名と、値段の欄の 238 に。 */
+    const { name, price } = KN.splitItems.tail(typed, store.findProductByName);
     const existing = store.findProductByName(name);
     if (existing) {
-      KN.ui.toast("すでに登録されています");
-      KN.productSheet.open(existing.id);
+      if (!price) KN.ui.toast("すでに登録されています");
+      KN.productSheet.open(existing.id, { price });
       return;
     }
     const p = store.addProduct({ name, categoryId: store.guessCategory(name) });
     KN.motion.fire("save");
-    KN.productSheet.open(p.id);
+    KN.productSheet.open(p.id, { price });
   }
 
   function render() {
@@ -157,7 +159,7 @@
        それぞれを並べ、あとで繋ぎ直します。 */
     const picked = all
       .filter((p) => !categoryFilter || p.categoryId === categoryFilter)
-      .filter((p) => !query || KN.util.foldKana(p.name).includes(query));
+      .filter((p) => !query || KN.yomi.has(p.name, query));
 
     const byCat = new Map();
     picked.forEach((p) => {
@@ -199,7 +201,7 @@
         const cat = store.getCategory(key);
         const group = node(html`
           <section class="cat-group is-run" style="--cat:${store.catInk(cat && cat.color)}">
-            ${cat ? html`<h3 class="shelf-head"><span class="chip-dot"></span>${cat.name}<span class="shelf-n">${rows.length}</span></h3>` : ""}
+            ${cat ? html`<h3 class="shelf-head">${cat.name}</h3>` : ""}
             <div class="product-list"></div>
           </section>
         `);
@@ -356,13 +358,13 @@
           ${best && bestStore
             ? html`
                 <span class="item-price-amount">${yen(best.price)}</span>
-                ${prices.length > 1 ? html`<span class="item-price-store"><span class="crown">${icon("crown", "is-sub")}最安</span></span>` : ""}
+                ${prices.length > 1 ? html`<span class="item-price-store"><span class="crown">最安</span></span>` : ""}
               `
             : ""}
         </span>
       </div>
     `);
-    /* 二つ以上の店に値段があれば、店ごとの値段を棒で比べる（最安は山吹。docs/redesign.md R5）。 */
+    /* 二つ以上の店に値段があれば、店ごとの値段を棒で比べる（最安は刷り色）。 */
     if (prices.length > 1) card.append(KN.productSheet.bars(product));
     wrap.append(card);
 

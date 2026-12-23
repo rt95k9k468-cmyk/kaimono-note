@@ -62,17 +62,16 @@ const PX_MIN = 1.2;
   let r = await read();
   c.check("過ぎてもまだの区間は is-late、色は橙にしない", r.routine.late && !/240, 163, 94|f0a35e/i.test(r.routine.bg),
     JSON.stringify([r.routine.late, r.routine.bg]));
-  /* y(7:33)：6:00 の札の頭から 93分ぶん。「いま」の札は 7:20 の字から逃げるので、式で比べる。 */
-  const want = r.routine.cardTop + 93 * PX_MIN;
-  c.check("線は一本、水やりの棒の下端から y(いま) まで",
-    (r.line && Math.abs(r.line.top - r.water.bottom) < 2 && Math.abs(r.line.bottom - want) < 2),
-    JSON.stringify([r.line, r.water.bottom, want]));
+  /* 頁の左の端の一本：いちばん上のまだの用事の頭から、「いま」の札の頭まで（途中で切れない）。 */
+  c.check("線は一本、水やりの頭から「いま」の札まで",
+    (r.line && Math.abs(r.line.top - r.water.cardTop) < 2 && Math.abs(r.line.bottom - r.now) < 2),
+    JSON.stringify([r.line, r.water.cardTop, r.now]));
   c.check("棒は伸ばさない：札の高さのまま（60分＝72px・短い札は最低の高さ）",
     Math.abs(r.routine.h - 60 * PX_MIN) < 2 && Math.abs(r.routine.cardH - 60 * PX_MIN) < 1 && Math.abs(r.water.h - r.water.dataH) < 2,
     JSON.stringify([r.routine, r.water]));
-  c.check("次の札（7:20〜7:50）は y(7:20) のまま（30分の札は 60px・R3）",
-    !r.mail.late && Math.abs(r.mail.cardTop - (r.routine.cardTop + 80 * PX_MIN)) < 1 && Math.abs(r.mail.cardH - 60) < 1,
-    JSON.stringify(r.mail));
+  c.check("次の札（7:20〜7:50）は y(7:20) のまま。進んでいるので、時刻の字の下に「いま」の札が入る高さ（48 → 65px）",
+    !r.mail.late && Math.abs(r.mail.cardTop - (r.routine.cardTop + 80 * PX_MIN)) < 1 && Math.abs(r.mail.cardH - 65) < 1
+      && r.now >= r.mail.cardTop + 31 && r.now + 22 <= r.mail.cardTop + r.mail.cardH, JSON.stringify([r.mail, r.now]));
   c.check("時刻は1時間ごと。用事の時刻（5:00・6:00・9:00）と「いま」のそばは出さない",
     r.hours.includes("8:00") && r.hours.includes("7:00") && !r.hours.includes("6:00") && !r.hours.includes("9:00") && !r.hours.includes("5:00"),
     JSON.stringify(r.hours));
@@ -138,7 +137,7 @@ const PX_MIN = 1.2;
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".note-pop.is-subs"), null, { timeout: 5000 });
   r = await read();
-  c.check("閉じても45分＝60px（最低の高さ・R3）のまま", Math.abs(r.prep.h - 60) < 2, JSON.stringify(r.prep));
+  c.check("閉じても45分＝54px（一行に収まる札は比例のまま）", Math.abs(r.prep.h - 54) < 2, JSON.stringify(r.prep));
   /* 残りを続けて済ませると、ずれずに押せて、ぜんぶ済んだら小窓は自分で閉じる。 */
   await page.click(`#screen-todo .tl-row[data-todo-id="${ids.prep}"] .tl-subs-chip`);
   await page.waitForSelector(".note-pop.is-subs.is-open .tl-sub", { timeout: 5000 });
@@ -168,11 +167,11 @@ const PX_MIN = 1.2;
     const scr = document.querySelector("#screen-todo");
     const ln = scr.querySelector(".tl-list > .tl-late-line");
     const nd = scr.querySelector(`.tl-row[data-todo-id="${id}"] .tl-node`);
-    return ln && nd && Math.abs(ln.getBoundingClientRect().top - nd.getBoundingClientRect().bottom) < 2;
+    return ln && nd && Math.abs(ln.getBoundingClientRect().top - nd.getBoundingClientRect().top) < 2;
   }, ids.routine, { timeout: 3000 }).catch(() => {});
   r = await read();
-  c.check("水やりを済ませると、物差しを出て、線はルーティンの下端から",
-    !r.water && r.line && Math.abs(r.line.top - r.routine.bottom) < 2, JSON.stringify([r.line, r.routine]));
+  c.check("水やりを済ませると、物差しを出て、線はルーティンの頭から",
+    r.line && !r.water && Math.abs(r.line.top - r.routine.cardTop) < 2, JSON.stringify([r.line, r.routine]));
   r = await done(ids.routine);
   /* したくは手順をぜんぶ済ませたときに済んでいる（親も済む）。三件とも 7:33 なので、並びは予定の順。 */
   c.check("全部済ませると線が消える（済ませたものは上の一覧）",

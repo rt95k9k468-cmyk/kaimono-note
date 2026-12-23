@@ -5,15 +5,15 @@
    - 次に替わる時刻は、その区切りちょうど（夜なら翌朝）
    - 端末の時間帯が日本でなければ、その時間帯の経度で測る（UTC の昼は昼・夜中は夜）
    - #head に札（data-sky）だけ。:root にも #head にもカスタムプロパティを書かない
-   - 空は題の段の後ろだけ（題の段＋盆がかぶさる 26px。docs/redesign.md 5節）。暦は紙色の盆の上。札の無いとき（設定で
-     外した）は空を敷かず、題は墨の字
+   - 空は題の段の後ろだけ。暦の段は地の色（写真のすぐ下から端から端まで）。札の無いとき（設定で外した）は空を敷かず、
+     題は刷り色と墨の字
    - 戻ってきたとき（visibilitychange）に測り直す
    - 時計の帯（theme-color）は空に合わせて変えない
    - 設定で外せる（既定は入）
    - 字の濃さの比（画面の画素で）：題の白い字とボタンの絵（暗い丸の上）は 3:1 以上、「年・節気」の小さな一行は 4.5:1 以上。
      暦の字は盆（地の色）の上で、空の無いときと同じ。五つの時間帯 × 明るい面・暗い面 × 週・月
    - ノートへ移るとき、盆の中を上がった暦は写真の上に見えない
-   - 盆の丸角の外は空、盆の中と下は地の色（紙は盆からそのまま続く＝角を持たない）。タブを流す途中、二枚は並んで流れる
+   - 段の境目の上は空、下は地の色（丸角も、紙の角も無い）。タブを流す途中、二枚は並んで流れる
    - いちばん上で引いて紙が下がっても、すき間は紙の色（空は題の段だけ）
    - 写真（段2）：季節×時間帯の20枚が img/sky/ にあり1枚180KBまで・出典（作者・ライセンス・URL）がそろう・sw.js は
      別の名前のキャッシュへ（ASSETS に入れない）。季節は立春・立夏・立秋・立冬で替わる（夜中の0時に替われば、夜の
@@ -128,7 +128,7 @@ function rgbOf(s) {
     return { sky: parseFloat(getComputedStyle(h, "::before").height), top: h.querySelector(".topbar").offsetHeight,
       tray: getComputedStyle(h.querySelector(".head-tray")).backgroundColor, bg: getComputedStyle(document.getElementById("app")).backgroundColor };
   });
-  c.check("空は題の段の後ろだけ（題の段＋盆がかぶさる 26px）、盆は地の色", Math.abs(band.sky - band.top - 26) < 1 && band.tray === band.bg, JSON.stringify(band));
+  c.check("空は題の段の後ろだけ（題の段と同じ背）、暦の段は地の色", Math.abs(band.sky - band.top) < 1 && band.tray === band.bg, JSON.stringify(band));
   const imgAttr = () => page.evaluate(() => document.getElementById("head").getAttribute("data-sky-img"));
   await page.waitForFunction(() => document.getElementById("head").getAttribute("data-sky-img") === "autumn-day", null, { timeout: 5000 }).catch(() => {});
   c.check("写真が読めたら data-sky-img に写真の札（10/7 の昼は秋の昼）、写真が敷かれる", await imgAttr() === "autumn-day"
@@ -142,7 +142,7 @@ function rgbOf(s) {
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   c.check("戻ってきたら測り直す（17時は夕方）", await attr() === "evening", String(await attr()));
   const bar = () => page.$$eval('meta[name="theme-color"]', (ms) => ms.map((m) => m.content).join());
-  c.check("時計の帯（theme-color）は空に合わせて変えない（iPhone に映らなかった。docs/sky.md）", await bar() === "#f4efe5,#1b1916", await bar());
+  c.check("時計の帯（theme-color）は空に合わせて変えない（iPhone に映らなかった。docs/sky.md）", await bar() === "#ffffff,#0e0f11", await bar());
 
   await page.evaluate(() => KN.store.update((s) => { s.settings.sky = false; }));
   await wait(150);
@@ -219,7 +219,9 @@ function rgbOf(s) {
         return e.getClientRects().length && cs.visibility !== "hidden" && Number(cs.opacity) > 0;
       }).map((e) => {
         const r = e.getBoundingClientRect();
-        return { sel, zone, color: getComputedStyle(e).color, x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height };
+        const cs = getComputedStyle(e);
+        /* 日の数字は線で組み、下の紙が時間ぶん満ちる（字の色は透明）。いつも見えている線の色で測る。 */
+        return { sel, zone, color: cs.color === "rgba(0, 0, 0, 0)" ? cs.webkitTextStrokeColor : cs.color, x: r.left - hr.left, y: r.top - hr.top, w: r.width, h: r.height };
       }).filter((x) => x.w > 0 && x.h > 0 && x.y >= 0 && x.y + x.h <= hr.height);
       return { bg, w: hr.width, h: hr.height, top: hr.top, list: [
         ...pick(".topbar-title > [class^=\"day-\"]", "title"), ...pick(".topbar .icon-btn svg", "title"),
@@ -314,7 +316,7 @@ function rgbOf(s) {
     c.style.removeProperty("--cal-move");
   });
 
-  /* ---- 盆の丸角の外は空、盆の中と下は地の色（紙は盆からそのまま続く。角も掴み手も持たない） ---- */
+  /* ---- 写真のすぐ下から地の色（端から端まで。角も掴み手も持たない） ---- */
   for (const theme of ["light", "dark"]) {
     await page.evaluate((t) => { if (t === "dark") document.documentElement.setAttribute("data-theme", "dark"); else document.documentElement.removeAttribute("data-theme"); }, theme);
     await page.evaluate(async () => {
@@ -335,10 +337,10 @@ function rgbOf(s) {
         tt: document.querySelector("#head .head-tray").getBoundingClientRect().top, rad: getComputedStyle(sheet).borderTopLeftRadius };
     });
     const px = await pixels(await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: Math.ceil(k.hb) + 30 } }),
-      [[1, k.tt + 1.5], [388, k.tt + 1.5], [195, k.tt + 3], [1, k.hb + 1.5], [388, k.hb + 1.5], [1, k.hb - 3]]);
+      [[1, k.tt - 2], [388, k.tt - 2], [1, k.tt + 1.5], [388, k.tt + 1.5], [195, k.tt + 3], [1, k.hb + 1.5], [388, k.hb + 1.5], [1, k.hb - 3]]);
     const bgc = rgbOf(k.bg);
     const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-    c.check(`${theme === "dark" ? "暗い面" : "明るい面"}：盆の丸角の外は空（地の色でない）、盆の中と下は地の色（紙は角を持たない）`,
+    c.check(`${theme === "dark" ? "暗い面" : "明るい面"}：段の境目の上は空、下は端から端まで地の色（丸角も、紙の角も無い）`,
       far(px[0], bgc) > 6 && far(px[1], bgc) > 6 && px.slice(2).every((p) => far(p, bgc) <= 3) && k.rad === "0px", JSON.stringify({ px, bg: bgc, rad: k.rad }));
   }
   await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));

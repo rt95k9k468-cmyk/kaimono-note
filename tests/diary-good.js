@@ -1,7 +1,7 @@
 /* よかったこと（docs/thinking.md）。
    - 書く紙の帯に「よかったこと」の札（構3）。押すとその一件に印、押し直せば外れる（書く前でも後でも。カーソルは欄のまま）
    - 中身の頭に見えない印 U+2063 だけ——本文に「よかった」の字は書かない
-   - 頁の行は is-good（温かい地・時刻の前に陽の絵）。印は見せない
+   - 頁の行は is-good（字の下の罫が刷り色・字の頭に陽の絵）。印は見せない
    - 一件ずつ重ならない。札を押して書いた字を空にすれば黙って外れる
    - 直す紙は印を欄に見せず、直しても印は残る
    - コピー・書き出し（月・期間）・ノートへ移すの字にだけ「よかった：」。記録は変わらない
@@ -67,14 +67,14 @@ const AT = new Date(2026, 9, 6, 12, 34);
       emoji: /\p{Extended_Pictographic}/u.test(s.innerText) };
   });
   t.check("よかったことは帯の札（絵つき・押していない）・欄は一つ", s1.chip && s1.off && !s1.field, JSON.stringify(s1));
-  /* RS 2回目：題の前に日記の絵（img/think/diary）。 */
-  t.check("日記の紙の題に日記の絵", await page.evaluate(() => /think\/diary\.webp$/.test((document.querySelector(".sheet.is-open .sheet-mark-art") || {}).src || "")));
+  /* 題は字だけ（飾りの絵を置かない。docs/redesign.md）。 */
+  t.check("日記の紙の題は字だけ", await page.evaluate(() => { const h = document.querySelector(".sheet.is-open .sheet-title"); return !!h && !h.querySelector("img, svg"); }));
   t.check("カーソルはいまのことの欄・絵文字なし", s1.focus && !s1.emoji, JSON.stringify(s1));
 
   /* 先に札を押してから書く */
   await page.click(".sheet.is-open .wr-good");
   const c1 = await chipOn();
-  t.check("札を押すと行が温かい地・案内は「よかったこと」・カーソルは欄のまま", c1.on && c1.row && c1.ph === "よかったこと" && c1.focus, JSON.stringify(c1));
+  t.check("札を押すと罫が刷り色・案内は「よかったこと」・カーソルは欄のまま", c1.on && c1.row && c1.ph === "よかったこと" && c1.focus, JSON.stringify(c1));
   await page.keyboard.insertText("よい字");
   await page.waitForTimeout(800);
   const m1 = await memo();

@@ -51,8 +51,6 @@
   /* いま、どこかの暦が指を持っているか。cal-peek（紙を引いて暦を開く）が
      見ます——同じ指を二つが取ると、盤を運んでいる最中に高さまで動きます。 */
   let active = false;
-  /* 結んだ暦（flipIn が出ている暦を探すため）。外れた暦は探すたびに落とす。 */
-  const wired = new Set();
 
   function wire(o) {
     const sec = o.sec, grid = o.grid;
@@ -288,17 +286,13 @@
       else o.go(delta);
       return true;
     }
-    wired.forEach((w) => { if (w.sec === sec || !w.sec.isConnected) wired.delete(w); });
-    wired.add({ sec, flip });
+    sec.__flip = flip;   // 暦に持たせる（名簿だと、ほかの席に居るあいだに外れた暦が消える）
   }
 
   /** root の中の、見えている暦を一つ送る。暦が無ければ false。 */
   function flipIn(root, dir) {
-    for (const w of wired) {
-      if (!w.sec.isConnected) { wired.delete(w); continue; }
-      if (root.contains(w.sec) && w.sec.getClientRects().length && !w.sec.closest("[hidden], .is-cal-out")) return w.flip(dir);
-    }
-    return false;
+    const sec = [...root.querySelectorAll(".cal")].find((c) => c.__flip && c.getClientRects().length && !c.closest("[hidden], .is-cal-out"));
+    return !!sec && sec.__flip(dir);
   }
 
   KN.calSwipe = { wire, flipIn, isActive: () => active };

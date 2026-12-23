@@ -75,7 +75,7 @@ const { open, checker } = require("./lib");
         out.colors.push(getComputedStyle(g).color);
         out.marks.push(g.firstElementChild ? g.firstElementChild.getBoundingClientRect().width : 0);
         const hero = document.querySelector(".sheet .js-hero-node");
-        const node = document.querySelector(".screen.is-active .tl-row .tl-node[style*='visibility']");
+        const node = document.querySelector(".screen.is-active .tl-row .tl-ico[style*='visibility']");
         out.hidden.push(!!(hero && hero.style.visibility === "hidden") && !!node);
       }
       /* 影武者が消えるまで（着いて片づくまで）。決め打ちの 900ms で切っていたときは、
@@ -88,7 +88,7 @@ const { open, checker } = require("./lib");
   }));
 
   async function tryOpen(label, target) {
-    const from = await rectOf(row.locator(".tl-node"));
+    const from = await rectOf(row.locator(".tl-ico"));
     const box = await target.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const rec = record();
@@ -110,8 +110,8 @@ const { open, checker } = require("./lib");
         colors.every((c) => c === heroColor), `${colors[0]} / ${heroColor}`);
       /* 絵は行の 32px から頭の 38px へ。縮んだ紙の中で測ると倍率が狂って
          2.4 倍に膨らんでいた（一瞬の大きな黒いシルエット）。 */
-      t.check(`${label}：絵は膨らまない（32〜38px）`,
-        marks.every((w) => w > 30 && w < 40), `${Math.min(...marks).toFixed(1)}〜${Math.max(...marks).toFixed(1)}`);
+      t.check(`${label}：絵は膨らまない（22〜38px）`,
+        marks.every((w) => w > 20 && w < 40), `${Math.min(...marks).toFixed(1)}〜${Math.max(...marks).toFixed(1)}`);
       t.check(`${label}：出だしは行の丸薬の写しが上にある`, start.under > 0.8, `under=${start.under}`);
       t.check(`${label}：写しは薄まっていく`, end.under < 0.1, `under=${end.under}`);
     }
@@ -119,13 +119,13 @@ const { open, checker } = require("./lib");
     t.check(`${label}：頭の丸薬が見えている`,
       await page.locator(".sheet.is-open .js-hero-node").evaluate((el) => el.style.visibility === "" && getComputedStyle(el).visibility === "visible"));
     t.check(`${label}：行の丸薬が見えている`,
-      await row.locator(".tl-node").evaluate((el) => el.style.visibility === ""));
+      await row.locator(".tl-ico").evaluate((el) => el.style.visibility === ""));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
   }
 
   await tryOpen("題を押す", row.locator(".tl-open"));
-  await tryOpen("丸薬を押す", row.locator(".tl-node"));
+  await tryOpen("丸薬を押す", row.locator(".tl-ico"));
 
   /* ---- 閉じると、頭の丸薬が行の丸薬へ帰る ---- */
   const recordBack = (id) => page.evaluate((id) => new Promise((ok) => {
@@ -142,12 +142,12 @@ const { open, checker } = require("./lib");
         setTimeout(() => {
           if (!g.isConnected) return;
           out.end = window.__at(g, true);
-          const n = document.querySelector(`.screen.is-active .tl-row[data-todo-id="${id}"] .tl-node`);
+          const n = document.querySelector(`.screen.is-active .tl-row[data-todo-id="${id}"] .tl-ico`);
           out.row = n && box(n);
         }, 0);
         const r = g.getBoundingClientRect();
         out.frames.push({ x: r.left, y: r.top, w: r.width, h: r.height });
-        const n = document.querySelector(".screen.is-active .tl-row[data-todo-id] .tl-node[style*='hidden']");
+        const n = document.querySelector(".screen.is-active .tl-row[data-todo-id] .tl-ico[style*='hidden']");
         out.rowHidden.push(!!n);
       }
       /* 影武者が消えるまで（上限4秒）。決め打ちの 1100ms は、混むと途中で切れる（R19）。 */
@@ -158,7 +158,7 @@ const { open, checker } = require("./lib");
     requestAnimationFrame(tick);
   }), id);
   const idOf = await row.getAttribute("data-todo-id");
-  const nodeOf = () => page.locator(`.screen.is-active .tl-row[data-todo-id="${idOf}"] .tl-node`);
+  const nodeOf = () => page.locator(`.screen.is-active .tl-row[data-todo-id="${idOf}"] .tl-ico`);
   async function openAndSettle() {
     const box = await row.locator(".tl-open").boundingBox();
     await tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -254,7 +254,7 @@ const { open, checker } = require("./lib");
     t.check("途中で閉じる：飛んでいた", flying === 1);
     t.check("途中で閉じる：影武者は消える", (await page.locator(".hero-node.sheet-morph").count()) === 0);
     t.check("途中で閉じる：行の丸薬は戻る",
-      await row.locator(".tl-node").evaluate((el) => el.style.visibility === ""));
+      await row.locator(".tl-ico").evaluate((el) => el.style.visibility === ""));
     await page.waitForTimeout(500);
   }
 

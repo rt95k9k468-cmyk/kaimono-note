@@ -139,7 +139,7 @@ const { open, checker, toShop } = require("./lib");
   t.check("ノートの歯車：入口だけの根っこ（notes の入口がある・ノートの行は先の一枚）", await page.evaluate(() => {
     const titles = [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row.has-lead .set-title")].map((x) => x.firstChild.textContent.trim());
     const t = document.getElementById("screen-settings").innerText;
-    return titles.length === 14 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
+    return titles.length === 11 && titles.includes("notes") && !/目次をコピー/.test(t) && !/「あの日」を出す/.test(t);
   }));
   await page.evaluate(() => KN.app.backScreen());
   await settled("notes");
@@ -149,7 +149,11 @@ const { open, checker, toShop } = require("./lib");
     && Math.abs(fromSet.gap) <= 2, JSON.stringify(fromSet));
 
   /* 暦の出入りは横の流れと同じ一拍で（毎フレーム並べ直さない。js/head.js の moveCal） */
+  /* 印は並べ終えた後・描く前に付く（moveCal の laidOut＝ResizeObserver の初回）。押した直後の同じ隙間で読むと、
+     最初のコマの前でまだ無い（CI で二度とも落ちた）。付くまで待ってから読む。 */
+  const marked = (cls) => page.waitForSelector(`#head .head-cal.${cls}`, { state: "attached", timeout: 1500 }).catch(() => {});
   await tab("todo");
+  await marked("is-cal-in");
   const moving = await page.evaluate(() => ({
     cal: document.querySelector("#head .head-cal").className,
     panes: document.getElementById("panes").className,
@@ -164,6 +168,7 @@ const { open, checker, toShop } = require("./lib");
   const back = await headLook();
   t.check("やることへ移ると暦・日付が戻る", back.cal && back.date && !back.name, JSON.stringify(back));
   await tab("notes");
+  await marked("is-cal-out");
   const leaving = await page.evaluate(() => {
     const c = document.querySelector("#head .head-cal");
     return { cls: c.className, kids: c.childElementCount, pos: getComputedStyle(c).position,
@@ -377,7 +382,7 @@ const { open, checker, toShop } = require("./lib");
   /* ---- 書き出しに noteBook が入る（「バックアップを保存」そのもの） ---- */
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.evaluate(() => KN.settingsParts.go("keep"));   // 根っこの「控え」の一枚（意7b）
+  await page.evaluate(() => KN.settingsParts.go("keep"));   // 根っこの「バックアップ」の一枚
   await page.waitForTimeout(500);
   const [dl] = await Promise.all([
     page.waitForEvent("download", { timeout: 5000 }),

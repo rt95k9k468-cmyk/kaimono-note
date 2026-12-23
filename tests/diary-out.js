@@ -11,7 +11,7 @@
    - 外したあとの復元は、本文を写しへ先に届けてから置き換える
    - 読めない日：書き出しは紙で「本文は入りません」→ ファイル名に「本文なし」、
      前回の書き出しに数えない。確かめる紙も言う。控えに out（案B の4）
-   - 本文の入った最後の控えは、14日を過ぎても残す（案B の6）
+   - 本文の入った最後の控えは、1年（背骨の端。保3 の前は14日）を過ぎても残す（案B の6）
    - 「日記を記録に戻す」で元に本文が戻り、外した記録が消える
    - dist/ がコミットされていない（罠f）
 
@@ -60,8 +60,13 @@ async function openBackup(page, entry = "この端末") {
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
   await page.waitForTimeout(250);
-  await tapRow(page, entry);
+  /* 「この端末」はバックアップの一枚の先（2026年12月17日）。 */
+  await tapRow(page, "バックアップ");
   await page.waitForTimeout(400);
+  if (entry !== "バックアップ") {
+    await tapRow(page, entry);
+    await page.waitForTimeout(400);
+  }
 }
 
 /* 取り込み道具と同じ形の控え。 */
@@ -139,8 +144,8 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
       for (let i = 0; i < 60; i++) s.archive.days.push({ date: `2018-0${1 + (i % 9)}-${String(1 + (i % 28)).padStart(2, "0")}`, memo: "y".repeat(10000), wake: null, sleep: null });
       return JSON.stringify(s);
     }, { days: bigDays("復元") });
-    /* 日記の取り込みは daily の一枚、復元は「控え」、「日記を記録から外す」は「この端末」の一枚（意7b）。 */
-    await openBackup(page, "控え");
+    /* 日記の取り込みは daily の一枚、復元は「バックアップ」、「日記を記録から外す」はその先の「この端末」。 */
+    await openBackup(page, "バックアップ");
     await page.locator(".js-file").setInputFiles({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(bigFile) });
     const refuse2 = dialog(page, "入りきりません");
     await refuse2.waitFor();
@@ -293,7 +298,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     t.check("読めない日", await page.evaluate(() => KN.diaryIdb.body()) === "off");
     const exp0 = await page.evaluate(() => KN.backup.lastExportAt());
 
-    await openBackup(page, "控え");
+    await openBackup(page, "バックアップ");
     await tapRow(page, "バックアップを保存");
     const warn = dialog(page, "日記の本文は入りません");
     await warn.waitFor();
@@ -322,7 +327,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     await vf.waitFor();
     t.check("確かめる紙も「本文が無い日」と言う", (await vf.innerText()).includes("日記の本文が無い日があります"));
     t.check("確かめても、前回の書き出しに数えない", (await page.evaluate(() => KN.backup.lastExportAt())) === exp0);
-    await vf.locator(".btn").last().click();
+    await vf.locator(".js-close").click();
     await page.waitForTimeout(300);
 
     /* 読めない日の控えは out を持つ。 */
@@ -333,18 +338,18 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     });
     t.check("読めない日の控えに、外した行の数（out）", snapOut >= 3, String(snapOut));
 
-    /* 案B の6：本文の入った最後の控えは、14日を過ぎても残す。 */
+    /* 案B の6：本文の入った最後の控えは、背骨の端（1年）を過ぎても残す。 */
     const pr = await page.evaluate(() => {
       const now = Date.now();
       const at = (days) => new Date(now - days * 86400000).toISOString();
-      const list = [{ at: at(20), reason: "自動", out: 0, payload: "full" }];
+      const list = [{ at: at(400), reason: "自動", out: 0, payload: "full" }];
       for (let i = 16; i >= 0; i--) list.push({ at: at(i), reason: "自動", out: 3, payload: "bare" + i });
       const kept = KN.backup.prune(list);
       const plain = KN.backup.prune(list.map((s) => ({ ...s, out: 0 })));
       return { full: kept.some((s) => s.payload === "full"), plain: plain.some((s) => s.payload === "full"), n: kept.length };
     });
-    t.check("本文の入った最後の控えは、14日を過ぎても残す（案B の6）", pr.full, JSON.stringify(pr));
-    t.check("ふだん（全部に本文がある）は、これまでどおり14日で手放す", !pr.plain, JSON.stringify(pr));
+    t.check("本文の入った最後の控えは、1年を過ぎても残す（案B の6）", pr.full, JSON.stringify(pr));
+    t.check("ふだん（全部に本文がある）は、背骨の端（1年）で手放す", !pr.plain, JSON.stringify(pr));
 
     /* 読めるようになったら、戻す。 */
     await page.evaluate(() => localStorage.removeItem("__test_idb_broken"));

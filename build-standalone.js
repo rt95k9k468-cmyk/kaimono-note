@@ -62,6 +62,7 @@ const JS = [
   "js/live-idb.js",
   "js/diary-idb.js",
   "js/todo-past.js",
+  "js/diet-past.js",
   "js/note-format.js",
   "js/note-live.js",
   "js/diary-posts.js",
@@ -77,6 +78,7 @@ const JS = [
   "js/snap-parts.js",
   "js/backup.js",
   "js/dropbox.js",
+  "js/spare.js",
   "js/notes-sync.js",
   "js/audit.js",
   "js/insights.js",
@@ -122,6 +124,9 @@ const JS = [
   "js/social-ai.js",
   "js/social-kids.js",
   "js/social-ties.js",
+  "js/social-log.js",
+  "js/social-find.js",
+  "js/social-home.js",
   "js/social-ai-ui.js",
   "js/social-ops.js",
   "js/social-io.js",
@@ -158,10 +163,9 @@ const readB64 = (p) => fs.readFileSync(path.join(ROOT, p)).toString("base64");
 /** Keep a literal "</script>" inside JS from closing the tag it lives in. */
 const safeForScriptTag = (js) => js.replace(/<\/(script)/gi, "<\\/$1");
 
-/* 書体は端末のもの（css/base.css の「書体」）なので、埋め込むファイルは無い。
-   この一枚だけのビルドは「どこに置いても、そのまま開ける」約束なので、
-   外に置いたファイルへの参照が css に入ったら、data URI に差し替える仕掛けが要る。 */
-const css = CSS.map((f) => `/* ---- ${f} ---- */\n${read(f)}`).join("\n");
+/* 数字の書体（fonts/）は data URI に差し替えて埋める——この一枚だけのビルドは「どこに置いても、そのまま開ける」約束。 */
+const css = CSS.map((f) => `/* ---- ${f} ---- */\n${read(f)}`).join("\n")
+  .replace(/url\("\.\.\/(fonts\/[\w-]+\.woff2)"\)/g, (_, f) => `url("data:font/woff2;base64,${readB64(f)}")`);
 /* ことばカード（data/cards/。docs/cards-spec.md）は一枚の中に焼きこむ——file:// からは fetch できない。 */
 const CARDS_DIR = path.join(ROOT, "data/cards");
 const cards = fs.existsSync(CARDS_DIR) ? fs.readdirSync(CARDS_DIR).filter((f) => f.endsWith(".json")).sort()
@@ -228,7 +232,7 @@ const sha = (code) => `'sha256-${crypto.createHash("sha256").update(code, "utf8"
 const cspFor = (scripts) => '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; '
   + `script-src ${scripts.map(sha).join(" ")}; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:; `
   + "style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss://*.workers.dev; form-action 'none'; worker-src 'self'; "
-  + "manifest-src 'self' data:\">";
+  + "manifest-src 'self' data:; font-src data:\">";
 
 const fullDoc = `<!DOCTYPE html>
 <html lang="ja">

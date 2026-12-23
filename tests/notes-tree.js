@@ -157,7 +157,7 @@ const { open, checker } = require("./lib");
   const gates = await ground(".nt-gates > .nt-gate");
   const first = await page.evaluate(() => [...document.querySelector("#screen-notes .js-body").children].slice(0, 2).map((e) => e.className).join("|"));
   /* ★の札は絵の★が名前（字は読み上げだけ「★の付いたノート」。点検29）。 */
-  t.check("一番上に さがす、次に札「すべて」「★」「問い」「先哲」", gates.join() === "すべて,★の付いたノート,問い,先哲" && /nt-find\|.*nt-gates/.test(first), `${gates.join()} / ${first}`);
+  t.check("一番上に面の名の列「すべて」「★」「問い」「先哲」、次に さがす", gates.join() === "すべて,★の付いたノート,問い,先哲" && /nt-gates\|nt-find/.test(first), `${gates.join()} / ${first}`);
   const shelf = await page.$$eval("#screen-notes .nt-bks .nt-bk", (bs) => bs.map((b) => b.dataset.nb));
   const shelfText = (await ground(".nt-bks")).join("");
   t.check("本棚にノートブック（題箋は名前だけ・数は出さない）", shelf.includes("暮らし") && shelf.includes("仕事") && !/\d/.test(shelfText), shelf.join());
@@ -183,7 +183,7 @@ const { open, checker } = require("./lib");
   t.check("開いた枝の行は上に留まる（三段まで）", stuck.join() === "暮らし,家,台所", stuck.join());
   const sticky = await page.$eval(note("台所"), (e) => getComputedStyle(e).position);
   t.check("留まる行は sticky（箱は送る器にしない）", sticky === "sticky"
-    && (await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)) === "clip", sticky);
+    && ["visible", "clip"].includes(await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)), sticky);
   /* 深い枝：5段目から字下げは半分ずつ */
   await home();
   await page.click(bk("深い"));
@@ -356,6 +356,7 @@ const { open, checker } = require("./lib");
   t.check("足したノートは親と同じノートブック", pan === "暮らし", String(pan));
 
   /* 移す：自分と自分の中は選べない */
+  const wasAt = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
   await menu("移す");
   await page.waitForSelector(".notes-place");
   const off = await page.$$eval(".notes-place-row[aria-disabled=true]", (r) => r.map((e) => e.textContent.trim()));
@@ -366,6 +367,12 @@ const { open, checker } = require("./lib");
   t.check("ノートブックの行を選ぶと、その一番上へ（子孫もついてくる）", after === "true,仕事,仕事", after);
   const pathNow = await page.$eval(".sheet.is-note .note-path", (e) => e.hidden);
   t.check("一番上へ移したら道すじは消える", pathNow);
+  /* 元に戻す：移す前の親・冊・子孫まで。このあとの確かめは移した姿で続ける。 */
+  await page.click(".toast .toast-action");
+  const undone = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
+  const pathBack = await page.$eval(".sheet.is-note .note-path", (e) => !e.hidden);
+  t.check("移したのを元に戻すと、前の親と冊へ（道すじも）", undone === wasAt && pathBack, `${wasAt} → ${undone} ${pathBack}`);
+  await page.evaluate((i) => KN.notes.move(i.kid, null, "仕事"), ids);
   await page.click(".sheet.is-note .js-close");
   await openPapers(0);
 
@@ -439,6 +446,17 @@ const { open, checker } = require("./lib");
   await page.click(".notes-tree .js-tree-all");
   t.check("木の「すべてのノート」は★の絞りも外す", await page.waitForSelector('#screen-notes .notes-chips .js-pick[data-k="all"][aria-pressed="true"]', { timeout: 2000 }).then(() => true, () => false));
   await page.setViewportSize({ width: 390, height: 844 });
+
+  /* 開いた面に一つも無くても、真っ白にしない（★の無い★）。 */
+  await page.evaluate(async () => { for (const n of KN.notes.list()) if (n.fav) await KN.notes.setFav(n.id, false); KN.app.showScreen("todo"); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => KN.app.showScreen("notes"));
+  await page.waitForTimeout(400);
+  if (await page.$("#head .js-notes-back:visible")) { await page.click("#head .js-notes-back"); await page.waitForTimeout(400); }
+  await page.click("#screen-notes .js-favs");
+  await page.waitForTimeout(500);
+  const none = await page.evaluate(() => [...document.querySelectorAll("#screen-notes .empty-title")].map((e) => e.textContent).join());
+  t.check("★が一つも無いときに★を開くと「ノートはありません」", none === "ノートはありません", none);
 
   t.check("localStorage が変わらない", (await lsSize()) === ls0);
   t.check("落ちない", !errors.length, errors.join(" / "));

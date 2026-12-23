@@ -115,6 +115,11 @@
     return { dawn, dusk, middle: timed.concat(loose) };
   }
 
+  /** 一日じゅうの予定：時刻の無い予定と、何日にもまたがる予定の二日目から。「15:30 ごろ」と置くと作り話になるので、
+      物差しには乗せず、頭の「終日」の行へ（screen-todo の wholeRows）。 */
+  const wholeDay = (t, day) => t.kind === "event" && t.part !== "dawn" && t.part !== "dusk"
+    && (!U.isTime(t.time) || (!!t.endDay && t.due < day));
+
   /** ふさがっている時間帯（[start,end) の並び、開始順）に対して、
       `from` 以降でいちばん早い、`len` 分入る場所を返します。 */
   function firstGap(from, len, blocks) {
@@ -166,7 +171,8 @@
        責めるのではなく、**残りを数え直すだけ**です。 */
     const now = toMin(o.now);
 
-    const { dawn, dusk, middle } = ordered(todos || []);
+    // 今日済ませた終日の予定だけは残す（「済ませたもの」の一覧が拾う）。
+    const { dawn, dusk, middle } = ordered((todos || []).filter((t) => !wholeDay(t, day) || (now != null && (t.done || t.archived))));
     const items = [];
     const blocks = [];   // ふさがっている時間帯
 
@@ -458,8 +464,35 @@
              fixed: fixed.map(({ todo, at }) => ({ todo, at })), out };
   }
 
+  /* その日の重さ（0〜4）。暦と頭の数字の太さが読む（css の [data-load]。docs/redesign.md「日の重さは字の重さ」）。
+     予定とやることの長さの足し算：長さは minutesOf、時刻の無い予定と何日もの予定は半日ぶん。済ませたものも数える
+     （日の重さは、片づけても変わらない）。毎日のくり返しは数えない（全部の日が太くなるだけ）。 */
+  const HALF = 240, STEPS = [0, 60, 180, 360];
+  let table = null;   // 暦は一度に百日ぶん訊くので、記録が動くまで日ごとの足し算を持っておく
+  function loads() {
+    const v = KN.store.version();
+    if (table && table.v === v) return table;
+    table = { v, day: new Map(), span: [], rep: [] };
+    for (const t of (KN.store.get().todos || [])) {
+      if (!t.due || t.repeat === "daily") continue;
+      if (t.endDay) { table.span.push(t); continue; }
+      table.day.set(t.due, (table.day.get(t.due) || 0) + weight(t));
+      if (t.repeat && !t.done) table.rep.push(t);
+    }
+    return table;
+  }
+  const weight = (t) => (t.kind === "event" && !t.time ? HALF : minutesOf(t));
+  function loadOf(k) {
+    const T = loads(), past = k < U.todayKey();
+    let n = T.day.get(k) || 0;
+    for (const t of T.span) if (t.due <= k && k <= t.endDay) n += HALF;
+    if (!past) for (const t of T.rep) if (t.due < k && KN.store.fallsOn(t, k)) n += weight(t);
+    return STEPS.filter((m) => n > m).length;
+  }
+
   KN.plan = {
-    buildDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
+    loadOf,
+    buildDay, wholeDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };
 })();

@@ -39,9 +39,7 @@
           </div>
         </div>
 
-        ${/* 進み具合の帯は外しました。「何件買ったか」は下の見出しが数で
-             言っていて、帯はそれを絵にし直しているだけ——しかも買い物の
-             途中で見るのは「あと何を買うか」であって、達成率ではないので。 */""}
+        ${/* 進み具合の帯は置かない（数は下の見出しが言う。見るのは「あと何を買うか」）。 */""}
 
         ${/* カテゴリで絞る札の帯は置かない。札があると、
               暦と掴み手のあいだに一段はさまって、ほかのタブと同じ「引くと
@@ -173,7 +171,7 @@
       if (!picked && !catTouched) cat.set(typed ? store.guessCategory(typed) : store.OTHER_CATEGORY);
       /* 分けて入れるときは、押す前にボタンがそう言う。 */
       const n = pieces().length;
-      addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "リストに追加";
+      addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "追加";
       renderSuggestions(nameEl, acHost, typed, choose, addOften);
       paintMark();
     }
@@ -226,7 +224,7 @@
     nameEl.setAttribute("enterkeyhint", "enter");
     memoEl.setAttribute("enterkeyhint", "enter");
     /* 改行キーは、足して紙を開いたまま空にし、続けて次を打てる。
-       「リストに追加」を押したら、足して閉じ、紙の頭が一覧のその行へ飛んで入る。 */
+       「追加」を押したら、足して閉じ、紙の頭が一覧のその行へ飛んで入る。 */
     nameEl.addEventListener("keydown", (e) => {
       if (!KN.util.isEnter(e)) return;
       e.preventDefault();
@@ -272,7 +270,7 @@
       if (many.length >= 2) { submitMany(typed, many, keep); return; }
       /* 名前の後ろの「3個」「298円」は品名に入れない。数はメモへ、値段は一言の「◯円を記録」から品物の紙の値段の欄へ
          （店は紙で選ぶ——店の無い値段はどこにも出ないので、黙って記録しない。点検4）。 */
-      const cut = picked ? { name: typed, qty: "", price: null } : KN.splitItems.tail(typed);
+      const cut = picked ? { name: typed, qty: "", price: null } : KN.splitItems.tail(typed, store.findProductByName);
       const name = cut.name;
 
       const product = picked || store.findProductByName(name)
@@ -325,7 +323,7 @@
         again();
         return;
       }
-      /* 「リストに追加」：閉じて、紙の頭がその行へ飛んで入る（トーストは出さない——
+      /* 「追加」：閉じて、紙の頭がその行へ飛んで入る（トーストは出さない——
          行そのものが、どこに入ったかを言う）。行が見つからなければ、前のとおりトースト。 */
       const from = f.hero.getBoundingClientRect();
       const ghost = { mark: store.productMark(product), name: product.name,
@@ -384,7 +382,8 @@
       const made = [];      // この一押しで作った品物（ひとつにするとき片づける）
       const added = [];     // この一押しで足した行
       let dup = 0;
-      names.forEach((name) => {
+      names.forEach((one) => {
+        const cut = KN.splitItems.tail(one, store.findProductByName), name = cut.name;
         let product = store.findProductByName(name);
         if (!product) {
           product = store.addProduct({ name,
@@ -393,7 +392,7 @@
           made.push(product.id);
         }
         if (store.get().items.some((i) => i.productId === product.id && !i.checked)) { dup++; return; }
-        const rec = store.addItem(product.id, { memo });
+        const rec = store.addItem(product.id, { memo: [cut.memo, memo].filter(Boolean).join(" ") });
         if (fav) store.update((s) => {
           const it = s.items.find((i) => i.id === rec.id);
           if (it) it.fav = true;
@@ -516,17 +515,19 @@
 
   /** 暦より下（店の札・紙・品数）。日を払ったとき（dayMoved）もここ——紙だけ組むと、店の札が前の日に残り、
       今日へ戻ると札は店のまま一覧は全部になる。 */
+  let paintedDay = "";
   function paint() {
     const items = drawable();
+    paintedDay = KN.head.shopDay() || "";
 
     /* Searching narrows the rows, not the header: the counts above still
        describe the whole trip, because a search is a way of looking at the
        list rather than a change to it. 店で絞るのも同じ（数は旅ぜんぶ）。 */
-    const today = KN.head.shopDay() === KN.util.todayKey();
-    paintStores(today && !query && items.some((i) => !i.checked));
+    const today = !(KN.head.shopDay() < KN.util.todayKey());   // 先の日もリストのまま
+    paintStores(today && !query && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
     const at = today && shopAt;
     renderBody((query ? items.filter(matchesQuery) : items).filter((i) => !at || i.checked || atShop(i, at)));
-    const n = items.filter((i) => !i.checked).length;
+    const n = today ? items.filter((i) => !i.checked).length : 0;   // 前の日の紙は、その日に買った数だけ
     els.count.textContent = n ? `${n} 品` : "";
     awake.recheck();
   }
@@ -556,9 +557,9 @@
     const p = store.getProduct(item.productId);
     if (!p) return false;
     const cat = store.getCategory(p.categoryId);
-    return KN.util.foldKana(p.name).includes(query)
-      || KN.util.foldKana(item.memo || "").includes(query)
-      || (!!cat && KN.util.foldKana(cat.name).includes(query));
+    return KN.yomi.has(p.name, query)
+      || KN.yomi.has(item.memo, query)
+      || (!!cat && KN.yomi.has(cat.name, query));
   }
 
   function renderBody(items) {
@@ -566,10 +567,8 @@
        settle() を呼ぶと、動いた行が「もといた場所」から滑ってきます
        （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
        は、向こうが自分で見送ります。 */
-    const flip = KN.ui.flipRows(els.body, ".item-wrap");
-    /* 前の絵に居た行は、入ってくる動き（m-add）を見送ります。組み直すたびに
-       全部の行が薄い所から現れ直して一覧ごと瞬き、しかも動き中は FLIP の
-       transform に勝つので、行が動いたことが見えませんでした（V17）。 */
+    const flip = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
+    /* 前の絵に居た行は、入ってくる動き（m-add）を見送る（組み直すたびに一覧ごと瞬き、FLIP の transform にも勝つ）。 */
     const seen = new Set([...els.body.querySelectorAll(".item-wrap[data-flip]")].map((e) => e.dataset.flip));
     const settle = () => {
       els.body.querySelectorAll(".item-wrap[data-flip]").forEach((e) => {
@@ -582,22 +581,20 @@
     /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。探しているあいだは、日に
        関係なくリストを探します（探した結果によその日を混ぜないので）。 */
     const day = KN.head.shopDay();
-    if (!query && day && day !== KN.util.todayKey()) {
+    if (!query && day && day < KN.util.todayKey()) {
       els.body.append(dayBought(items.filter((i) => i.checked), day));
       settle();
       return;
     }
 
     if (!items.length) {
-      // An empty search is not an empty list, and offering 「サンプルを入れて
-      // 試す」 to someone who just typed a name would be answering the wrong
-      // question entirely.
+      // An empty search is not an empty list.
       els.body.append(query || shopAt
         ? node(html`
             <p class="empty is-quiet">
               見つかりませんでした
             </p>`)
-        : emptyState());
+        : emptyState(true));
       return;
     }
 
@@ -609,6 +606,7 @@
     const main = node(html`<div class="sh-main"></div>`);
     els.body.append(main);
     const done = () => { main.after(sideCol(main)); settle(); };
+    if (!query && (!active.length || restock)) main.append(emptyState(!active.length));
 
     if (!trip.length) {
       /* Nothing starred: just the list. A total and a 「今回は◯◯だけで足ります」
@@ -654,7 +652,7 @@
 
   /* ---------------- 右の段：選んだ品の値段（docs/redesign.md R5） ----------------
      選んだ品＝最後に押した行の品。まだなら、画面の並びで比べられる（二つの店に値段がある）最初の品、無ければ値段のある最初の品。
-     店ごとの値段を棒で比べ、最安を山吹に（棒は productSheet.bars。価格・品物の紙と同じ一つ）。押せば品物の紙。
+     店ごとの値段を棒で比べ、最安を刷り色に（棒は productSheet.bars。価格・品物の紙と同じ一つ）。押せば品物の紙。
      狭い幅（中身 768px まで）では値段のカードは出さず、そろそろ（設定で出したときだけ）がリストの下に。 */
   let picked = null;
   function pickedProduct(main) {
@@ -807,7 +805,7 @@
          組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
         <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
-          <h3 class="shelf-head"><span class="chip-dot"></span>${cat.name}<span class="shelf-n">${entries.length}</span></h3>
+          <h3 class="shelf-head" data-flip=":${into === els.body ? "" : into.className}${cat.id}">${cat.name}</h3>
           <div class="item-list"></div>
         </section>
       `);
@@ -815,6 +813,15 @@
       entries.forEach(({ item, product }) => listEl.append(itemRow(item, product)));
       wireReorder(listEl);
       into.append(group);
+      /* 名前から棚が分かる品が「その他」に居るあいだだけ、頭の右に口（前の推しで入った品を一押しで。記録を勝手に書きかえない）。 */
+      if (!entries.some((e) => store.isStray(e.product))) return;
+      const sort = node(html`<button type="button" class="shelf-sort">棚に分ける</button>`);
+      sort.addEventListener("click", () => {
+        const did = store.sortStrays();
+        KN.motion.fire("save");
+        KN.ui.toast(`${did.n}品を棚に分けました`, { action: { label: "元に戻す", onClick: did.undo } });
+      });
+      group.querySelector(".shelf-head").append(sort);
     });
   }
 
@@ -853,8 +860,7 @@
 
   function sectionHead(label, count, kind) {
     return node(html`
-      <h2 class="trip-head tk-h trip-head-${kind}">
-        ${kind === "trip" ? icon("star") : ""}
+      <h2 class="trip-head tk-h trip-head-${kind}" data-flip=":${kind}">
         <span>${label}</span>
         <span class="cat-head-count tk-h-n">${count}</span>
       </h2>
@@ -864,7 +870,7 @@
   function itemRow(item, product) {
     const best = store.bestPrice(product);
     const bestStore = best ? store.getStore(best.storeId) : null;
-    /* 王冠は比べる相手があるときだけ（二つ以上の店の値段。design-review の Y8）。一つなら店の名前だけ。 */
+    /* 「最安」は比べる相手があるときだけ（二つ以上の店の値段。design-review の Y8）。一つなら店の名前だけ。 */
     const vs = store.currentPrices(product).length > 1;
 
     /* 行を横に払う手つき（右で★・左でアーカイブ）は置かない。紙を横に払うと日が動くので、行の上で指が二つの
@@ -901,8 +907,9 @@
                  time is what separates them. */""}
             ${item.checked && item.checkedAt
               ? html`<span class="item-when">${KN.util.formatStamp(item.checkedAt)}</span>` : ""}
-            ${best && bestStore ? html`<span class="item-where">${bestStore.name}・${KN.util.relativeDate(best.date)}</span>` : ""}
+            ${/* 自分で書いた数とメモが先（店で要るのはこちら）。墨で。 */""}
             ${item.memo ? html`<span class="item-memo">${item.memo}</span>` : ""}
+            ${best && bestStore ? html`<span class="item-where">${bestStore.name}・${KN.util.relativeDate(best.date)}</span>` : ""}
           </span>
         </button>
         <div class="item-price"></div>
@@ -916,7 +923,7 @@
     if (priceBox && best && bestStore) {
       priceBox.append(frag(html`
         <span class="item-price-amount">${yen(best.price * item.qty)}</span>
-        ${vs ? html`<span class="item-price-store"><span class="crown">${icon("crown", "is-sub")}最安</span></span>` : ""}
+        ${vs ? html`<span class="item-price-store"><span class="crown">最安</span></span>` : ""}
       `));
     }
     /* 値段が無い行は、空のまま（「値段は未登録」「値段はまだ」は出さない）。器は残るので、
@@ -953,14 +960,8 @@
       e.currentTarget.setAttribute("aria-checked", "true");
       KN.ui.burst(e.currentTarget);
       const mark = row.querySelector(".item-emoji");
-      if (mark) KN.ui.burst(mark);
-
-      const nameEl = row.querySelector(".item-name");
-      const w = nameEl ? nameEl.getBoundingClientRect().width : 120;
-      const SPEED = 620;   // px/秒。時間割と同じ筆の速さ。
-      const draw = Math.round(Math.min(620, Math.max(220, (w / SPEED) * 1000)));
-      row.style.setProperty("--strike-ms", draw + "ms");
-      row.classList.add("is-striking", "is-flash");
+      const draw = KN.ui.strike(row);
+      row.classList.add("is-flash");
       if (mark) mark.classList.add("is-pop");
 
       const go = (price, rate) => {
@@ -1056,10 +1057,9 @@
 
   /** ★ marks an item as part of the trip being shopped right now. */
   function toggleFav(itemId) {
-    let on = false;
     store.update((s) => {
       const rec = s.items.find((i) => i.id === itemId);
-      if (rec) { rec.fav = !rec.fav; on = rec.fav; }
+      if (rec) rec.fav = !rec.fav;
     });
     KN.motion.fire("save");
   }
@@ -1096,7 +1096,7 @@
       <section class="day-bought ${isToday ? "is-today" : ""}" aria-label="${label}">
         ${/* 今日は地の文の小見出し（題・品数・＞。行のカードにしない：ほかの品の枠と紛らわしい）。押すと下に開く。 */""}
         ${isToday
-          ? html`<h2 class="day-bought-head tk-h"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
+          ? html`<h2 class="day-bought-head tk-h" data-flip=":got"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
           : html`<h2 class="day-bought-head tk-h">${label} <span class="cat-head-count tk-h-n">${bought.length}</span></h2>`}
         <div class="item-list" ${open ? "" : KN.util.raw("hidden")}></div>
       </section>
@@ -1174,16 +1174,13 @@
     if (!found.length) return document.createDocumentFragment();
 
     const card = node(html`
-      <section class="insights">
-        <h2 class="insights-head">${icon("sparkles")} 気づいたこと</h2>
-        <div class="insights-list"></div>
-      </section>
+      <section class="insights" aria-label="気づいたこと"></section>
     `);
-    const listEl = card.querySelector(".insights-list");
+    const listEl = card;
     found.forEach((f) => {
       listEl.append(node(html`
         <div class="insight">
-          <span class="insight-ico is-${f.tone || "mute"}">${icon(f.icon, "is-sub")}</span>
+          <span class="insight-ico is-${f.tone || "mute"}">${icon(f.icon)}</span>
           <span class="insight-main">
             <span class="insight-title">${f.title}</span>
             <span class="insight-body">${f.body}</span>
@@ -1194,21 +1191,33 @@
     return card;
   }
 
-  function emptyState() {
+  /* 買い終えて何も残っていないとき（none）：よく買う物の札。押せば足し、もう一度で外す。一枚押したら、その並びのまま
+     出しておく（次の札が逃げない）。席を離れたら片づける（onLeave）。 */
+  let restock = null;                    // 押しはじめた札の並び（品の id）
+  function emptyState(none) {
+    const ids = restock || KN.insights.oftenBought().map((p) => p.id);
+    const on = new Map(store.get().items.filter((i) => !i.checked).map((i) => [i.productId, i.id]));
     const wrap = node(html`
-      <div class="empty">
+      <div class="empty ${none ? "" : "is-stock"}">
         <div class="empty-art">${KN.util.raw(KN.emptyArt.basket)}</div>
-        <h2 class="empty-title">買うものはありません</h2>
-        <button class="btn btn-soft js-sample mt-2">サンプルを入れて試す</button>
+        <h2 class="empty-title">${none ? "買うものはありません" : "よく買う物"}</h2>
+        <div class="empty-chips"></div>
       </div>
     `);
-    wrap.querySelector(".js-sample").addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({
-        title: "サンプルを入れますか？",
-        message: "お試し用のお店と商品を入れます。",
-        okLabel: "入れる",
+    ids.map(store.getProduct).filter(Boolean).forEach((p) => {
+      const had = on.get(p.id);
+      const chip = node(html`
+        <button type="button" class="chip ac-chip" aria-pressed="${String(!!had)}" aria-label="${p.name} を追加">
+          <span class="ac-mark" aria-hidden="true">${store.productMark(p)}</span><span>${p.name}</span>${icon(had ? "check" : "plus")}
+        </button>
+      `);
+      chip.addEventListener("click", () => {
+        restock = ids;
+        KN.motion.fire(had ? "select" : "save");
+        if (had) store.update((s) => { s.items = s.items.filter((i) => i.id !== had); });
+        else flashRow(store.addItem(p.id).id);
       });
-      if (ok) { store.loadSample(); KN.ui.toast("サンプルを読み込みました"); }
+      wrap.querySelector(".empty-chips").append(chip);
     });
     return wrap;
   }
@@ -1234,19 +1243,15 @@
 
   /* ---------------- 買い物中は、画面を消さない ----------------
 
-     買うものの画面が出ていて、まだ買うものが残っているあいだは、画面を
-     暗くしません（Screen Wake Lock。docs/improvements.md の D5）。カゴを
-     持った手で、消えた画面をもう一度起こすのは手間なので。設定は置きません
-     ——効くのはこの画面を見ているあいだだけで、放っておけば消えるので。
+     買うものが残っているあいだは画面を暗くしない（Screen Wake Lock。docs/improvements.md の D5）。
+     設定は置かない
+     ——この画面を見ているあいだだけで、放っておけば消えるので。
 
-     - **最後に触ってから5分で手放します。** 机に置いたままの画面を、電池が
-       尽きるまで点けておかないために。触れば、また持ちます。
-     - 持つのは触ったとき・画面に入ったとき・戻ってきたとき。組み直し
-       （買った・消した）では**延ばさず**、要らなくなっていたら手放すだけ
-       ——延ばすのは人の手だけにしないと、5分が数えられません。
-     - 隠れるとブラウザが自分で手放すので、戻ってきたら持ち直します。
-     - 使えない端末では何もしません（iOS のホーム画面アプリで効くのは
-       18.4 からとされます。実機では未確認）。 */
+     - 最後に触ってから5分で手放す（机に置いたままの電池）。触れば、また持つ。
+     - 持つのは触ったとき・画面に入ったとき・戻ってきたとき。組み直しでは延ばさず、
+       要らなくなっていたら手放すだけ
+       ——延ばすのは人の手だけにしないと、5分が数えられない。
+     - 隠れるとブラウザが手放すので、戻ったら持ち直す。使えない端末では何もしない。 */
   const awake = (() => {
     const IDLE_MS = 5 * 60 * 1000;
     let lock = null, asking = false, idleT = 0, pend = 0;
@@ -1290,8 +1295,11 @@
   /* 暦で日が動いた（head.js の dayMoved）。組み直すのは紙の中身だけ——
      `render()` だと暦まで組み直して、いま動いている輪が跳ぶので。 */
   function dayMoved() {
-    if (root) paint();
+    if (!root) return;
+    const was = paintedDay;
+    paint();
+    if ([was, paintedDay].some((d) => d < KN.util.todayKey())) KN.motion.turn(els.body, paintedDay.localeCompare(was));   // 先の日はリストのまま（動くものが無い）
   }
 
-  KN.screens.list = { mount, render, dockButton, dayMoved, onEnter: awake.touched, day: () => KN.head.shopDay() };
+  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; }, day: () => KN.head.shopDay() };
 })();

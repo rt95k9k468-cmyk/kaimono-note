@@ -51,8 +51,8 @@
     const bm = Number(base.slice(3, 5));
     const mins = Array.from({ length: 12 }, (_, i) => i * 5);
     if (!mins.includes(bm)) mins.push(bm), mins.sort((a, b) => a - b);
-    const h = wheel(Array.from({ length: 24 }, (_, i) => i), "時", (v) => `${v}時`);
-    const m = wheel(mins, "分", (v) => `${String(v).padStart(2, "0")}分`);
+    const h = wheel(Array.from({ length: 24 }, (_, i) => i), "時", (v) => KN.util.figure(v, "時"));
+    const m = wheel(mins, "分", (v) => KN.util.figure(String(v).padStart(2, "0"), "分"));
     const body = node(html`
       <div class="d-card tw-card act-span">
         <div class="d-row tw-row">

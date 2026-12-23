@@ -187,6 +187,27 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   t.check("くり返しの行の小窓に「写す」は無い（二件目はできない）", pop.length > 0 && !pop.some((x) => x === "写す") && twins === 1, JSON.stringify({ pop, twins }));
   await page.keyboard.press("Escape");
 
+  /* 何日にもまたがる予定：打てば終わりの日の行が出て、そのまま入る。題に新しい日を打って動かしても、長さは残る。 */
+  await page.waitForTimeout(400);
+  await addOpen();
+  await page.fill(".js-title", "合宿 来月10日〜12日");
+  await page.waitForTimeout(400);
+  const peek = await page.evaluate(() => document.querySelector(".sheet .js-hero-when").textContent.replace(/\s+/g, ""));
+  await page.evaluate(() => document.activeElement.blur());   // 打った字は、題から離れたときに行へ移る
+  await page.waitForTimeout(400);
+  const endRow = await page.evaluate(() => { const r = document.querySelector(".sheet .js-row-end"); return r && !r.hidden ? r.textContent.replace(/\s+/g, "") : ""; });
+  await save();
+  const camp = await page.evaluate(() => { const x = KN.store.get().todos.find((y) => y.title === "合宿"); return x && [x.id, x.kind, x.due.slice(8), (x.endDay || "").slice(8)]; });
+  t.check("「合宿 来月10日〜12日」：終わりの日の行が出て、予定で入る", /10\(.\)〜.*12\(.\)/.test(peek) && /12日.*3日間/.test(endRow) && camp && camp.slice(1).join() === "event,10,12", JSON.stringify([peek, endRow, camp]));
+  await page.evaluate((x) => KN.screens.todo.open(x), camp[0]);
+  await page.waitForSelector(".js-title");
+  await page.waitForTimeout(500);
+  await page.fill(".js-title", "合宿 来月20日");
+  await page.waitForTimeout(400);
+  await save();
+  const moved = await page.evaluate((x) => { const y = KN.store.getTodo(x); return [y.title, y.due.slice(8), (y.endDay || "").slice(8)]; }, camp[0]);
+  t.check("題に新しい日を打って動かしても、三日のまま", moved.join() === "合宿,20,22", JSON.stringify(moved));
+
   t.check("ページの例外なし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

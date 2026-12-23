@@ -13,17 +13,15 @@
 
   /* ---------------- 中継所 ----------------
 
-     二枚に分ける。**中継所**（いま建っているか・確かめる・名前）と、その「›」
-     の先の**建てかた**（①〜③）——建ててしまった人が開くのは「届いているか確かめる」
-     「ショートカットの名前を直す」ときで、手順書は要らない。
-     確かめると名前は手順ではなく**設定**なので、状態の紙に置く。
+     二枚：**中継所**（いま建っているか・確かめる・名前）と、「›」の先の**建てかた**（①〜③）
+     ——建てた人が開くのは確かめる・
+     名前を直すときで、手順書は要らない。名前は手順ではなく**設定**なので、状態の紙に置く。
 
-     残す言葉は「押して何が起きるか分からないこと」と「つまずいたときの
-     逃げ道」だけ。安心させるための言い回し（「〜する必要はありません」
-     「〜という意味になります」）は置かない。
+     残す言葉は「押して何が起きるか分からないこと」と「つまずいたときの逃げ道」
+     だけ（安心させる言い回しは置かない）。
 
      **中継所URLには触れません。** 読むのは `KN.healthRelay` だけで、
-     ここは欄に出して預かるだけです（このファイルから fetch もしません）。 */
+     ここは欄に出して預かるだけ（このファイルから fetch もしない）。 */
 
   /* 道（合言葉）は、作ってから②で貼り、③でつなぐまで持ち歩きます。紙が
      組み直されても消えないように、**紙の外**に置きます——中継所を覗く拍
@@ -89,7 +87,7 @@
 
     return [
       fieldCard({
-        label: "中継所のURL", value: url,
+        label: html`中継所の<wbr>URL`, value: url,
         placeholder: "https://…workers.dev/kn-…",
         onSave: (v, f) => {
           if (relayBad(v)) { KN.ui.toast("https:// で始まるURLにしてください"); return; }
@@ -104,7 +102,7 @@
       card(verify),
       result,
       fieldCard({
-        label: "ショートカットの名前", value: KN.healthRelay.shortcutName(),
+        label: html`ショート<wbr>カットの<wbr>名前`, value: KN.healthRelay.shortcutName(),
         placeholder: "くらしノート健康",
         onSave: (v) => { KN.healthRelay.setShortcutName(v); KN.ui.toast(v ? "覚えました" : "外しました"); },
       }),
@@ -146,17 +144,11 @@
 
   /* ---------------- 建てかた（三段目） ----------------
 
-     確かめると名前は手順ではなく設定なので、一つ手前の紙にある。
-
-     iPhoneだけで建てるとき、難所は二つ。
-
-       1. **90行のコードをクリップボードに載せる。** GitHubを開いて、rawを
-          出して、全部を選んで、コピーして——指ではここで落ちる。
-          だから「コードをコピー」の一つボタン。
-       2. **当てられない合言葉を作る。** iPhoneに openssl は無く、
-          人が思いつく「適当な文字列」は適当ではない。だからアプリが作る。
-
-     残りは、Cloudflareの画面で貼るだけの作業。 */
+     iPhoneだけで建てるときの難所は二つ：90行のコードをクリップボードに載せる（だから「コードをコ
+     ピー」の一つボタン）、
+     当てられない合言葉を作る（openssl は無く、人の思いつく字は適当ではない。だからアプリが作る）。
+     残りは貼るだけ。
+     確かめると名前は設定なので、一つ手前の紙にある。 */
   function relayHowRows() {
     const pathCard = node(html`
       <div class="set-card is-pad">
@@ -196,7 +188,7 @@
     const joinCard = node(html`
       <div class="set-card is-pad">
         <label class="field">
-          <span class="field-label">WorkerのURL</span>
+          <span class="field-label">Worker<wbr>のURL</span>
           <input class="input js-base" inputmode="url" autocapitalize="off" spellcheck="false"
                  placeholder="https://kurashi-relay.あなた.workers.dev">
         </label>

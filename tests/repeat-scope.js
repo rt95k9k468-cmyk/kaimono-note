@@ -54,13 +54,14 @@ const t = checker("repeat-scope");
   t.check("以後すべて：跡は触らない", r.future[0] === "薬B" && r.future[1] === "朝,水2" && r.future[2] === 1 && r.future[3] === 0 && r.future[4] === "朝,水", JSON.stringify(r.future));
   t.check("全部：跡にも移り、済みは保つ", r.all[0] === "薬C" && r.all[1] === 2 && r.all[2] === true && r.all[3] === true && r.all[4].includes("朝,水3"), JSON.stringify(r.all));
 
-  // 紙：保存で三択
+  // 紙：変えて保存すると三択（変えずに閉じるだけなら訊かない——tests/task-card.js）
   await page.evaluate(() => {
     const m = KN.store.addTodo({ title: "紙の薬", due: KN.util.todayKey(), repeat: "daily" });
     window.__id = m.id;
   });
   await page.evaluate(() => { KN.app.show && KN.app.show("todo"); KN.screens.todo.open(window.__id); });
   await page.waitForTimeout(800);
+  await page.fill(".sheet.is-open .js-title", "紙の薬と水");
   await page.evaluate(() => document.querySelector(".sheet.is-open .js-save").click());
   await page.waitForTimeout(500);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".act-label")].map((e) => e.textContent.trim()));

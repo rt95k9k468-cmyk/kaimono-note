@@ -1,10 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-<!-- くらしノートの印（RI・2026年11月12日。水平線の日の出）。手帳は生成りの地に基調色の日、モダンは墨の地に白い日。
-     icons/accent/ に基調色ぶんとモダン、app.js の applyAccent がタブの絵とホーム画面用の絵を差し替える。PNG はこの絵を焼いたもの。 -->
-<defs><clipPath id="c"><rect width="512" height="512" rx="114"/></clipPath></defs><g clip-path="url(#c)">
-<rect width="512" height="512" fill="#f4efe5"/>
-<path d="M164 292a92 92 0 0 1 184 0z" fill="#bf4128"/>
-<rect x="96" y="290" width="320" height="10" rx="5" fill="#25201a"/>
-<rect x="176" y="326" width="160" height="10" rx="5" fill="#bf4128" opacity=".55"/>
-<rect x="216" y="360" width="80" height="10" rx="5" fill="#bf4128" opacity=".3"/>
-</g></svg>
+<!-- くらしノートの印：「日」の字。上の窓が空、下の窓が紙。画面の日の数字と同じく、下の端に立つ。PNG はこの絵を焼いたもの（角は端末が丸める。maskable は字を一回り小さく）。 -->
+<defs><clipPath id="c"><rect width="512" height="512" rx="114"/></clipPath></defs><g clip-path="url(#c)"><path d="M0 0h512v512H0z" fill="#fff"/><path d="M104 84h304v428H104z" fill="#15171a"/><path d="M166 146h180v116h-180z" fill="#2f7fd1"/><path d="M166 324h180v116h-180z" fill="#fff"/></g></svg>

@@ -6,8 +6,7 @@
    2. 絵をごく薄く。読めてから重ねる。NN は春分の初候から数えた候の番号 00〜71（js/season.js の `k`）。
       - daily：写真 `img/season-photo/kNN.webp`（Wikimedia Commons。`PHOTO`）
       - ノート：浮世絵 `img/season/kNN.webp`（歌川広重『名所江戸百景』、国立国会図書館・NDL イメージバンク。`ART`）
-      daily は装いを問わず写真。
-      ノートの地は装いで替える：手帳は広重、モダンは敷かない（候の色だけ）。
+      ノートの版画はホームの終わりに一枚（字の後ろには敷かない）。
 
    どちらも72候すべてに一枚ずつ（広重は MORE で日替わりに二〜三枚）。出どころは `PHOTO`・`ART`・`MORE`。
    出どころの分からない絵は置かない。直リンクはしない（同じ配信元の img/ から）。
@@ -254,10 +253,9 @@
   const fileOf = (k) => `img/season/k${String(k).padStart(2, "0")}.webp`;
   /* どの画面に、どの一揃いを敷くか。装いで替わる（上の頭）。null は絵を敷かない（候の色だけ）。
      切るスイッチは画面ごと（既定は入。`!== false` なので、足す前の設定もそのまま入）。 */
-  const modern = () => document.documentElement.getAttribute("data-attire") === "modern";
   const WHERE = {
     daily: { set: () => PHOTO, key: "seasonArt" },
-    notes: { set: () => (modern() ? null : ART), key: "notesSeasonArt" },
+    notes: { set: () => ART, key: "notesSeasonArt" },
   };
   const placeOf = (where) => WHERE[where] || WHERE.daily;
   const on = (where) => KN.store.get().settings[placeOf(where).key] !== false;
@@ -286,8 +284,7 @@
   }
 
   /* 色の移り（--m-season）。画面の --season-c（受け継ぐ）はすぐ替え、移すのは背景を塗る要素の --season-k
-     （受け継がない）だけ——毎フレーム当てはめ直すのがその一つで済む（docs/log/inspection.md の 1）。CSS の
-     transition にしないのは、.tl-sheet の紙を滑らせる transition を上書きするから。daily の紙は描き直すたびに
+     （受け継がない）だけ——毎フレーム当てはめ直すのがその一つで済む（docs/log/inspection.md の 1）。daily の紙は描き直すたびに
      作り直されるので、移っているあいだに描き直されたら、新しい紙にも同じ時刻から付け直す（途切れない）。 */
   const fades = new WeakMap();   // 画面 → { from, to, t0, dur, on: [[塗る要素, 動き]] }
   const paintersOf = (el, where) => where === "notes" ? [el] : [...el.querySelectorAll(".arc-season-art")];

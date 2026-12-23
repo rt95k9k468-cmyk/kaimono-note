@@ -379,6 +379,12 @@
 
   const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
   const weekdayJa = (key) => { const d = dayDate(key); return d ? WEEKDAYS[d.getDay()] : ""; };
+  /** 数と小さな単位（回す列など）。 */
+  const figure = (n, u) => html`${n}<small>${u}</small>`;
+  /** 日付で始まる見出し（「2026年12月」「12月22日(火)」）も、数字と小さな単位に。 */
+  const figured = (t) => (/^\d+[年月]/.test(t) ? String(t).split(/(\d+[年月日]|\(.\)$)/).map((p) => (/^\d+[年月日]$/.test(p) ? figure(p.slice(0, -1), p.slice(-1)) : /^\(/.test(p) ? html`<small>${p}</small>` : p)) : t);
+  /** その日の刷り色の番号（0＝日曜・祝日 〜 6＝土曜。base.css の data-accent="d◯" と data-ink）。 */
+  const inkOf = (key) => { const d = dayDate(key); return !d || (KN.holiday && KN.holiday.of(key)) ? 0 : d.getDay(); };
   const dayOfWeek = (key) => { const d = dayDate(key); return d ? d.getDay() : null; };
 
   /* ---------- 第◯◯曜日 ----------
@@ -421,31 +427,20 @@
     if (n === -1) return "昨日";
     const md = `${d.getMonth() + 1}/${d.getDate()}`;
     const wd = `(${WEEKDAYS[d.getDay()]})`;
-    return d.getFullYear() === new Date().getFullYear() ? md + wd : `${d.getFullYear()}/${md}${wd}`;
+    /* 年は、違う年のときだけ。先の日は10か月までなら省く（年末の「1/15」は来月のこと）。 */
+    return d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? md + wd : `${d.getFullYear()}/${md}${wd}`;
   }
 
   /* ---------- 上の帯の、日付の題 ----------
 
-     やること・daily・ダイエットの三画面が、同じ一つの書式を使います
-     （年・月・日と曜日）。**書式をここに置くのは、三か所に書き写すと
-     片方だけ直した日に三つの題が違う顔をするから**です。三つの画面が
-     答えるのは「ここでの『いま見ている日』は何か」だけ。
+     三画面が同じ一つの書式を使う（書き写すと、片方だけ直した日に題の顔が違う）。
+     画面が答えるのは「いま見ている日」だけ。
+     四つに割って返すのは、**色を当てる相手が二つある**から——年（いつも差し色）と、
+     日にちの数（**当日のときだけ**差し色）。
 
-     四つに割って返すのは、**色を当てる相手が二つある**からです——年
-     （いつも差し色）と、日にちの数（**当日のときだけ**差し色）。参考に
-     した画面が暦の帯で当日の数だけ色を変えているのと同じ理屈で、
-     「いま開いているのは今日だ」を、字の色そのものが言います。
-
-     曜日まで書くのは、日付だけでは「その日が何曜だったか」を数えないと
-     分からないからです。予定を組むときに要るのは、たいてい曜日のほう。
-
-     **括弧は半角**（`(火)`）。全角の `（火）` は前後に見えない余白を抱えて
-     いて、実測で 3文字ぶん——半角なら 1.6文字ぶんです。浮いた 1.4文字ぶんが、
-     右の「今日へ戻る」に回ります（題の字は狭い画面ほど小さくなる clamp な
-     ので、ここを詰めないと 320px 級で字が欠ける）。
-     **もし実機で括弧が上下にずれて見えたら、ここの一行を全角へ戻すこと**
-     ——ASCIIの括弧はラテン字の中心に合わせて描かれているので、漢字と
-     並べたときの座りは書体しだいです。 */
+     **括弧は半角**（`(火)`）。全角は前後に見えない余白を抱え、
+     320px 級で題の字が欠ける。**もし実機で括弧が上下にずれて見えたら、
+     ここの一行を全角へ戻すこと**（ASCII の括弧はラテン字の中心に合わせて描かれている）。 */
   function dayTitleParts(key) {
     const d = dayDate(key);
     if (!d) return null;
@@ -454,7 +449,7 @@
     const sk = KN.season && KN.season.of(key);
     return {
       y: String(d.getFullYear()),
-      k: sk ? ` ・ ${sk.sekki}` : "",
+      k: sk ? sk.sekki : "",
       m: String(d.getMonth() + 1),
       pre: "月",
       d: String(d.getDate()),
@@ -490,11 +485,11 @@
       今日とそれ以外で題の大きさが変わって見える）。 */
   function dayTitleBar() {
     return html`
-      <div class="topbar-dayrow">
-        <span class="head-eye" aria-hidden="true"><span class="day-y"></span><span class="day-k"></span></span>
+      <div class="topbar-dayrow" role="heading" aria-level="1">
         <button type="button" class="topbar-day js-day-title">
           <span class="topbar-title"><span class="day-m"></span><span class="day-pre"></span><span
                 class="day-d"></span><span class="day-post"></span><small class="day-w"></small></span>
+          <span class="head-eye" aria-hidden="true"><span class="day-y"></span><span class="day-k"></span></span>
         </button>
         <button type="button" class="topbar-today js-go-today">${icon("back")}</button>
       </div>
@@ -534,6 +529,12 @@
     };
   })();
 
+  /** 題の数字の満ちぐあい（css の .day-d）：今日は 0時から 24時までの割合、過ぎた日は 100、先の日は 0。毎分 app.js の onMinute も呼ぶ。 */
+  function fillDay(row) {
+    const el = row && row.querySelector(".day-d"), key = row && row.dataset.dayKey, t = todayKey(), d = new Date();
+    if (el && key) setVar(el, "--p", `${key < t ? 100 : key > t ? 0 : Math.round((d.getHours() * 60 + d.getMinutes()) / 14.4)}%`);
+  }
+
   /**
    * 組んだひと組に、その日を書きます。
    * @param {Element} row  .topbar-dayrow（の中を持っているもの）
@@ -553,6 +554,7 @@
        移るたびに転がると「動かない帯」が動いて見えます。 */
     const prev = row.dataset.dayKey;
     row.dataset.dayKey = key;
+    if (KN.app && KN.app.applyInk) KN.app.applyInk(key);   // その日の刷り色
     const roll = !!prev && prev !== key && row.isConnected
       && !(KN.motion && KN.motion.still());
     const dir = key > prev ? 1 : -1;
@@ -561,6 +563,8 @@
     rollText(q(".day-pre"), p.pre, roll, dir, 1);
     rollText(dEl, p.d, roll, dir, 2);
     dEl.classList.toggle("is-today", p.isToday);
+    if (KN.plan) dEl.dataset.load = KN.plan.loadOf(key);   // 数字の太さ（その日の重さ）
+    fillDay(row);
     rollText(q(".day-post"), p.post, roll, dir, 3);
     rollText(q(".day-w"), p.w, roll, dir, 4);
     const kEl = q(".day-k");
@@ -614,8 +618,8 @@
     inner.className = "roll-in";
     inner.textContent = text.slice(a, text.length - b);
     r.append(inner);
-    el.textContent = text.slice(0, a);
-    el.append(r, text.slice(text.length - b));
+    const stay = (s) => { const x = document.createElement("span"); x.className = "roll-stay"; x.textContent = s; return x; };
+    el.replaceChildren(...[stay(text.slice(0, a)), r, stay(text.slice(text.length - b))].filter((x) => x === r || x.textContent));
     const M = KN.motion;
     const wait = M ? M.ms("--m-roll") + order * M.ms("--m-roll-step") : 0;
     el._rollT = setTimeout(() => {
@@ -960,7 +964,7 @@
   const folded = (k) => FOLDED.has(k);
 
   KN.util = {
-    FOLDED, folded,
+    FOLDED, folded, inkOf, figure, figured,
     raw, html, node, frag, escapeHtml,
     uid, clamp, debounce,
     yen, yenFine, parseNum,
@@ -968,7 +972,7 @@
     isTime, partOfTime, nowTime,
     dayKey, todayKey, dayDate, daysUntil, shiftDay, shiftMonth, weekOf, outDays, weekdayJa, formatDay,
     dayOfWeek, WEEKDAYS, WEEKDAY_COLS, nthWeekdayOf, weekdayNth,
-    dayTitleParts, dayTitleText, dayTitleBar, paintDayTitleInto, dayShare, setVar, fitFields,
+    dayTitleParts, dayTitleText, dayTitleBar, paintDayTitleInto, fillDay, dayShare, setVar, fitFields,
     slideWeek, otherWeek,
     perItemPrice, formatSize, UNITS, COUNTED_UNITS, isCounted,
     calc, isExpression,

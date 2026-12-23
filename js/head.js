@@ -176,6 +176,7 @@
     }
     root.classList.toggle("is-notes", notes);
     els.name.setAttribute("aria-hidden", String(!notes));
+    els.name.setAttribute("aria-hidden", String(!notes));
     /* 虫めがねは一つなので、光るかどうかは入ってくるタブの窓で決めます
        （光るのは「いま絞り込んでいる」ときだけ——ui.js の wireSearch）。 */
     const input = document.querySelector(`#screen-${id} .js-search`);
@@ -250,7 +251,7 @@
     const ro = new ResizeObserver(() => { ro.disconnect(); fn(); });
     ro.observe(el);
   }
-  function moveCal(slide) {
+  function moveCal(slide, was) {
     const m = calMove;
     calMove = null;
     const from = fromH;
@@ -263,7 +264,7 @@
        一コマ行き先に跳んで見えた（tests/cal-press-glide.js）。知らせは同じコマの描く前に来る。 */
     laidOut(els.tray, () => {
       /* 動く丈は盆の背まるごと（暦の無い席では、下の画面が盆の丈ぶん上がって盆に重なる。is-bare）。 */
-      const h = els.tray.offsetHeight;
+      const h = els.tray.offsetHeight || was || 0;   // was：暦をよそへ移したあとに呼ぶ側（月の面）が、移す前の背を渡す
       if (!(h > 0)) { if (m === "out") els.cal.replaceChildren(); return; }
       els.cal.classList.add(m === "out" ? "is-cal-out" : "is-cal-in");
       slidePanes(m === "out" ? h : -h, els.cal);
@@ -334,8 +335,13 @@
       if (!d.childElementCount) return;
       const r = d.getBoundingClientRect();
       if (!r.width || r.bottom <= clip.top || r.top >= clip.bottom) return;   // 伏せてある週
-      out.push({ el: d.cloneNode(true), x: r.left - base.left, y: r.top - base.top, w: r.width });
+      const el = d.cloneNode(true);
+      const day = d.parentNode;   // 札の色は升の曜日から。隣の月の升は薄いまま
+      el.dataset.ink = day.dataset.ink || "";
+      if (day.classList.contains("is-out")) el.style.opacity = getComputedStyle(d).opacity;
+      out.push({ el, x: r.left - base.left, y: r.top - base.top, w: r.width });
     });
+    out.tall = old.classList.contains("is-tall");
     return out;
   }
 
@@ -345,7 +351,7 @@
     if (fading) fading.classList.remove("is-marks-in");
     let ghost = null;
     if (s.length) {
-      ghost = node(html`<div class="head-ghost" aria-hidden="true"></div>`);
+      ghost = node(html`<div class="head-ghost${s.tall ? " is-tall" : ""}" aria-hidden="true"></div>`);
       s.forEach((m) => {
         m.el.style.left = `${m.x.toFixed(1)}px`;
         m.el.style.top = `${m.y.toFixed(1)}px`;
@@ -374,7 +380,7 @@
   /** 買うもの・価格の題を押して段を替えるとき、cal-peek の glide へ渡す口（やることの peekOpts と同じ形）。 */
   const shopRing = () => {
     const grid = sCal && sCal.querySelector(".cal-grid");
-    if (grid) moveRing(grid, grid.querySelector(".cal-day.is-here"), true);
+    if (grid) KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   };
   const shopPeek = {
     get root() { return document.getElementById(`screen-${owner}`); },
@@ -418,28 +424,6 @@
     if (!shopMine()) return;       // よそのタブの題を上書きしない
     U.paintDayTitleInto(els.dayRow, sCur(), `押すと暦を${calOpen() ? "たたむ" : "ひらく"}`);
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
-  }
-
-  /** 輪は一つだけ置いて滑らせます（ほかの三つの暦と同じ）。 */
-  function moveRing(grid, cell, jump) {
-    if (!grid) return;
-    let ring = grid.querySelector(".cal-ring");
-    if (!ring) {
-      ring = node(html`<i class="cal-ring is-jump" aria-hidden="true"></i>`);
-      grid.prepend(ring);
-    }
-    const n = cell && cell.querySelector(".cal-n");
-    if (!n) { ring.classList.remove("is-on"); return; }
-    const g = grid.getBoundingClientRect();
-    const b = n.getBoundingClientRect();
-    if (!g.width || !b.width) return;              // まだ並んでいない
-    const first = !ring.classList.contains("is-on");
-    ring.classList.toggle("is-jump", !!jump || first);
-    ring.style.transform = `translate(${(b.left - g.left).toFixed(1)}px, ${(b.top - g.top).toFixed(1)}px)`;
-    ring.classList.add("is-on");
-    if (jump || first) {
-      requestAnimationFrame(() => requestAnimationFrame(() => ring.classList.remove("is-jump")));
-    }
   }
 
   /** いま出している週の外のマスに印を付けます（週で見ているときは CSS が
@@ -529,7 +513,7 @@
     if (m.year !== cur.year || m.month !== cur.month) { fill(sCal); dayMoved(); return; }
     sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
     b.classList.add("is-here");
-    moveRing(sCal.querySelector(".cal-grid"), b);
+    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b);
     paintTitle();
     dayMoved();
   }
@@ -551,7 +535,7 @@
     markWeek(sCal);
     const crossed = U.otherWeek(was, key);
     if (crossed) U.slideWeek(sCal, key > was ? 1 : -1);
-    moveRing(sCal.querySelector(".cal-grid"), b, crossed);
+    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b, crossed);
     paintTitle();
     dayMoved();
   }
@@ -571,7 +555,7 @@
     if (only) return;
     markWeek(sec);
     paintTitle();
-    moveRing(grid, grid.querySelector(".cal-day.is-here"), true);
+    KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   }
 
   /** その月ぶんの盤。いま出している月なら、生きている盤をそのまま（KN.calGrid）。 */
@@ -641,7 +625,7 @@
     btn.setAttribute("aria-label", !why ? "設定" : `設定（${DOT_SAY[why]}）`);
   }
   const DOT_SAY = {
-    notes: "ノートを合わせられていません", backup: "端末の外の控えが古くなっています",
+    notes: "ノートを合わせられていません", backup: "端末の外のバックアップが古くなっています",
     "replica-fail": "iPhone の写しを読めませんでした", "replica-far": "iPhone の写しが届いていません",
     "replica-old": "iPhone の写しが古いままです", sync: "同期の部屋へ送れていません",
   };
@@ -693,6 +677,7 @@
     if (!els.name) return;
     els.name.innerHTML = "";
     els.name.classList.toggle("is-sub", !!back);
+    els.name.classList.toggle("is-face", !!inner);   // 面の名前（日本語）はゴシックで。「Notes」だけが特大の欧文
     if (back) {
       const b = node(html`<button class="icon-btn head-back js-notes-back" aria-label="戻る">${icon("chevron-left")}</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); back(); });

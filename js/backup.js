@@ -62,7 +62,7 @@
 
        ・直近 2日ぶんは、一時間に一つ（＝細かく戻せる）
        ・それより古いものは、一日一つだけ（＝遠くまで戻れる）
-       ・全部で 14日ぶんまで
+       ・14日より先は週に一つを3か月、月に一つを1年（保3。暦の週・月の、いちばん新しい一つ）
        ・いちばん新しいものは、いつでも必ず残す
 
      **取るのと、残すのを分けます。** 取るほうは遠慮しません——アプリを
@@ -72,11 +72,14 @@
      「書いて、すぐ閉じた」ぶんが取れません。
 
      近いところは細かく、遠いところは粗く。写真の縮小版と同じ考え方です。
-     容量にも上限を置いて、超えたら**細かいほうから**間引きます——
-     一日一つの背骨は最後まで残します。 */
+     容量にも上限を置いて、超えたら**14日より先（延ばしたぶん）を古いほうから**、
+     次に**細かいほうから**間引きます——延ばしたぶんは空きのぶんだけで、14日の段を
+     削ってまでは持たない。一日一つの背骨は最後まで残します。 */
   const EVERY_MS = 60 * 60 * 1000;     // 開いているあいだは、一時間おき
   const FINE_DAYS = 2;                 // ここまでは一時間おきで残す
-  const KEEP_DAYS = 14;                // これより古いものは捨てる
+  const KEEP_DAYS = 14;                // ここまでは日に一つ（PINNED を間引かないのも、ここまで）
+  const WEEK_DAYS = 91;                // ここまでは週に一つ（約3か月）
+  const MONTH_DAYS = 365;              // ここまでは月に一つ。これより古いものは捨てる
   const BUDGET = 1_500_000;            // 控え全部で、だいたいこのバイト数まで（localStorage に置くとき）
   /* 大きな保存場所に置くときの上限（字数）。本体と枠を分け合わなくなったので、
      ふつうの大きさなら上の段（直近2日は一時間おき・14日）がそのまま全部入り
@@ -123,6 +126,14 @@
     const d = new Date(iso);
     return `${KN.util.dayKey(d)}T${d.getHours()}`;
   };
+  /* 週（月曜から）と月も、ローカルの暦で。 */
+  const weekOf = (iso) => {
+    const d = new Date(iso);
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return KN.util.dayKey(d);
+  };
+  const monthOf = (iso) => dayOf(iso).slice(0, 7);
 
   /* 戻せない操作の直前に取った控え。確認の文が「直前の状態は自動
      バックアップに残る」と約束しているものです。**時・日の間引きに
@@ -133,7 +144,8 @@
      食い違いを直す前に、置き換わる側の本文を残したもの。これも戻せない
      書き換えの直前なので、同じく間引きません。 */
   /* 「日記を外す前」は、日記の本文を元（localStorage）から外す直前（段2の2b）。
-     「やることを外す前」は、過去のやることを元から外す直前（R26 の段2b）。 */
+     「やることを外す前」は、過去のやることを元から外す直前（R26 の段2b）。
+     「からだを外す前」は、過去のからだの記録を元から外す直前（保2 の 2b）。 */
   /* 「写しから戻す前」「写しを置き換える前」「大きく減る前」は、記録の写し
      （js/live-idb.js）と store の writeLive が、置き換わる側・減る前の中身を
      残したもの（docs/storage.md の「記録の写し」）。
@@ -141,7 +153,7 @@
   /* 人が押して変える前（取り込む・ノートの整理・束ねる…）も。同じ一時間に「離れる前」が取れると、
      一時間に一つの間引きで消えていた——気づいてすぐ戻したいときに。数の多い「受け箱の取り込み前」は入れない。
      PINNED は記録の見当たらない日（lost）も見合わせず、見比べ（checking）も待たない（take・takeNow）。 */
-  const PINNED = new Set(["削除前", "復元前", "サンプル読込前", "日記の突き合わせ前", "日記を外す前", "やることを外す前",
+  const PINNED = new Set(["削除前", "復元前", "サンプル読込前", "日記の突き合わせ前", "日記を外す前", "やることを外す前", "からだを外す前",
     "写しから戻す前", "写しを置き換える前", "大きく減る前", "育休の数え直し前", "ほかの窓を読む前",
     "取り込む前", "取り消す前", "束ねる前", "リンク先を中へ移す前", "ノートを合わせる前",
     "整理する前", "リンクのとおりに中へ移す前", "使っていない冊を消す前", "整理を戻す前", "thinking へ移したのを戻す前"]);
@@ -151,7 +163,7 @@
      外したあと、日記の保存場所を読めない日の控えには、外した日の本文が
      入りません（`out` はその行の数。前の控えは持たない＝0）。読めない日が
      続くと、本文の入った控えが段と14日の決まりで押し出されるので、**本文の
-     欠けがいちばん少ない控えのうち、いちばん新しい一つ**は、14日を過ぎても・
+     欠けがいちばん少ない控えのうち、いちばん新しい一つ**は、1年を過ぎても・
      容量で間引くときも残します。ふだんは、いちばん新しい控えがそれです。 */
   function fullest(list) {
     let best = null;
@@ -161,7 +173,8 @@
     return best;
   }
 
-  /* 容量が足りないときに、次に手放す一つ。**細かいほう（直近の一時間おき）
+  /* 容量が足りないときに、次に手放す一つ。まず**14日より先（延ばした背骨）の
+     古いものから**——延ばしたぶんは空きのぶんだけ（保3）。次に**細かいほう（直近の一時間おき）
      の古いものから**、それが無くなったら古い日から。戻せない操作の直前の
      控えは、そのあと。いちばん新しい一つは最後まで残します。prune の上限と、
      本体の保存を通すための makeRoom が、同じ順番で手放すように一つにして
@@ -177,7 +190,12 @@
     const seed = new Set();
     const days = new Set();
     list.forEach((s) => { const d = dayOf(s.at); if (!days.has(d)) { days.add(d); seed.add(s); } });
+    const dayFrom = Date.now() - KEEP_DAYS * 86400000;
     let cut = -1;
+    for (let i = 0; i < last && cut < 0; i++) {
+      const t = new Date(list[i].at).getTime();
+      if (list[i] !== full && !(t >= dayFrom)) cut = i;
+    }
     for (let i = 0; i < last && cut < 0; i++) {
       if (!held(list[i]) && !seed.has(list[i]) && new Date(list[i].at).getTime() >= fineFrom) cut = i;
     }
@@ -191,13 +209,15 @@
     return list.slice(0, cut).concat(list.slice(cut + 1));
   }
 
-  /** 残すものを選びます。近いところは一時間おき、遠いところは一日一つ。
+  /** 残すものを選びます。近いところは一時間おき、14日までは日に一つ、3か月までは週に一つ、1年までは月に一つ。
       `budget` と `sizeOf` を渡さなければ localStorage の上限で、丸ごとの字数で量ります。 */
   function prune(list, budget, sizeOf) {
     if (list.length <= 1) return list.slice();
     const now = Date.now();
     const fineFrom = now - FINE_DAYS * 86400000;
-    const oldest = now - KEEP_DAYS * 86400000;
+    const dayFrom = now - KEEP_DAYS * 86400000;
+    const weekFrom = now - WEEK_DAYS * 86400000;
+    const oldest = now - MONTH_DAYS * 86400000;
 
     const newest = list[list.length - 1];
     const full = fullest(list);
@@ -213,8 +233,8 @@
         if (s === full) keep.push(s);
         continue;
       }
-      // 戻せない操作の直前の控えは、間引かない（上の PINNED）。
-      if (pinned(s)) { keep.push(s); continue; }
+      // 戻せない操作の直前の控えは、14日までは間引かない（上の PINNED）。過ぎたら週・月の一つとして。
+      if (pinned(s) && t >= dayFrom) { keep.push(s); continue; }
       /* 細かい窓の中は、一時間に一つだけ（新しいほうから見ているので、
          その時間のいちばん新しいものが残ります）。ただし、いちばん新しい
          一つは無条件で残します——「たった今の状態」は必ず要るので。 */
@@ -226,7 +246,8 @@
         }
         continue;
       }
-      const d = dayOf(s.at);
+      /* 鍵は段ごとに別（週の段は日の段の残したものを数えない）——段の境で間が7日・31日より広がらない。 */
+      const d = t >= dayFrom ? dayOf(s.at) : t >= weekFrom ? "w:" + weekOf(s.at) : "m:" + monthOf(s.at);
       if (dailyTaken.has(d) && s !== full) continue;
       dailyTaken.add(d);
       keep.push(s);
@@ -316,7 +337,7 @@
   }
   /* 組み直す。印が合わない部品は外す（次に取るとき、同じ中身なら書き直される）。 */
   async function fromParts(root) {
-    if (!root) throw errCode("no-parts", "この控えは部品で持っていません");
+    if (!root) throw errCode("no-parts", "このバックアップは部品で持っていません");
     try {
       return await KN.snapParts.build(root, readParts);
     } catch (err) {
@@ -348,7 +369,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.payload === "string") return b.payload;
       if (from === "whole" || !h.r) {
-        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
         return null;
       }
     }
@@ -363,7 +384,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.notes === "string") return b.notes;
       if (from === "whole" || !h.nr) {
-        if (from === "whole") throw errCode("no-whole", "この控えは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
         return null;
       }
     }
@@ -374,7 +395,7 @@
   async function text(at, o) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw errCode("not-found", "その控えが見つかりません");
+    if (!found) throw errCode("not-found", "そのバックアップが見つかりません");
     return o && o.notes ? notesOf(found, o) : bodyOf(found, o);
   }
 
@@ -409,7 +430,7 @@
         await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
           ids.forEach((id) => { t.objectStore("snaps").delete(id); t.objectStore("snapBodies").delete(id); });
         }).catch(() => { /* 捨てられなくても、一覧には出しません */ });
-        throw new Error(`写した控えを読み直すと、${bad}件違っていたので、写しを捨てました`);
+        throw new Error(`写したバックアップを読み直すと、${bad}件違っていたので、写しを捨てました`);
       }
       // ③ 元は消さない。どこまで写したかだけを覚えます（同じものを二度写さない）。
       const newest = legacy.reduce((m, s) => (String(s.at) > m ? String(s.at) : m), upTo);
@@ -555,6 +576,10 @@
               const prev = parts.filter((h) => h.w && dayOf(h.at) < dayOf(top.at)).pop();
               if (prev) keepW.add(prev);
             }
+            /* いちばん新しい PINNED（削除前・復元前…）も、14日までは丸ごとを持つ（保3）——部品の棚が壊れた日にも
+               戻せない操作の前へ戻れるように。前は次の控えが来ると外していた。 */
+            const pin = list.filter(pinned).pop();
+            if (pin && pin.r && pin.w && Date.parse(pin.at) >= Date.now() - KEEP_DAYS * 86400000) keepW.add(pin);
             const cost = (h) => (h.r ? (h.w && keepW.has(h) ? h.size || 0 : 0) + add.get(h) + 300 : headSize(h));
             const next = prune(list, budgetIdb(list), cost);
             if (next.length === list.length) break;
@@ -657,6 +682,8 @@
     if (!o.now && KN.diaryIdb) gates.push(KN.diaryIdb.ready());
     /* 元から外した過去のやること（印）が残っていれば、棚から戻るのを待つ（R26 の罠b）。 */
     if (!o.now && KN.todoPast && store.todoOut().length) gates.push(KN.todoPast.ready());
+    /* からだの過去の印（保2）も同じ。 */
+    if (!o.now && KN.dietPast && store.dietOut().length) gates.push(KN.dietPast.ready());
     /* 間引く控えは、見比べ（checking）を鎖の外で待つ。鎖の中で待つと、写しの立ち上がりが
        頼む控え（写しを置き換える前）が後ろに並び、互いを待ちあって止まる。 */
     const gate = Promise.all(gates)
@@ -875,16 +902,16 @@
   async function restore(at, opts) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw new Error("その控えが見つかりません");
+    if (!found) throw new Error("そのバックアップが見つかりません");
     const payload = await bodyOf(found);
-    if (typeof payload !== "string") throw new Error("その控えの中身が読めません");
+    if (typeof payload !== "string") throw new Error("そのバックアップの中身が読めません");
     /* ノートも取る前に読む——「復元前」を足す間引きが戻す先を落とすと、あとでは読めない。 */
     let notes = null;
     if (found.nb != null && where === "idb" && !found.ls) {
       notes = await notesOf(found).catch((err) => { console.error("read notes from snapshot", err); return false; });
     }
     if ((await take("復元前")) === "failed" && !(opts && opts.force)) {
-      const err = new Error("いまの状態を控えに残せませんでした");
+      const err = new Error("いまの状態をバックアップに残せませんでした");
       err.code = "keep-failed";
       throw err;
     }
@@ -976,13 +1003,13 @@
     const at = lost.at;
     const go = await KN.ui.confirm({
       title: "記録が見当たりません",
-      message: `${stampOf(at)} の控えに戻せます。`,
+      message: `${stampOf(at)} のバックアップに戻せます。`,
       okLabel: "戻す", cancelLabel: "あとで",
     });
     if (!go) {
       const fresh = await KN.ui.confirm({
         title: "このまま始めますか？",
-        message: "控えはそのまま残ります。",
+        message: "バックアップはそのまま残ります。",
         okLabel: "このまま始める", cancelLabel: "あとで",
       });
       if (fresh) await settleLost();
@@ -994,8 +1021,8 @@
       } catch (err) {
         if (err.code !== "keep-failed") throw err;
         const anyway = await KN.ui.confirm({
-          title: "控えを取れませんでした",
-          message: "空き容量が足りず、戻す前の状態を控えに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
+          title: "バックアップを取れませんでした",
+          message: "空き容量が足りず、戻す前の状態をバックアップに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
           okLabel: "それでも戻す", cancelLabel: "やめる", danger: true,
         });
         if (!anyway) return;
@@ -1140,12 +1167,13 @@
     checking.then(() => (lost ? ask() : null));
     checking.then(inspectOpen);
     checking.then(() => maybeHourly());
-    /* 部品の印を開いたあとに一度数えておく（離れる前の控えで、約1,000万字ぶんを数え始めないため）。書かない。 */
+    /* 部品の印を開いたあとに一度数えておく（離れる前の控えで、約1,000万字ぶんを数え始めないため）。書かない。
+       ゆっくり割る（gentle。見えている間は主の糸を区切ってあけ、隠れたら全速。js/snap-parts.js）——答えは捨てるので。 */
     checking.then(() => setTimeout(() => {
       if (where !== "idb" || !KN.snapParts || !KN.snapParts.usable() || !KN.snapParts.cold()) return;
       chain = chain.then(() => {
         const b = notesBook();
-        return KN.snapParts.split(store.get(), b && b.book);
+        return KN.snapParts.split(store.get(), b && b.book, { gentle: true });
       }).catch(() => {});
     }, 4000));
 
@@ -1170,7 +1198,7 @@
   }
 
   KN.backup = {
-    SNAP_KEY, KEEP, EVERY_MS, FINE_DAYS, KEEP_DAYS, BUDGET, BUDGET_IDB, BUDGET_IDB_MAX, budgetIdb,
+    SNAP_KEY, KEEP, EVERY_MS, FINE_DAYS, KEEP_DAYS, WEEK_DAYS, MONTH_DAYS, BUDGET, BUDGET_IDB, BUDGET_IDB_MAX, budgetIdb,
     snapshot, take, makeRoom, usage, text, settle,
     maybeDaily, maybeHourly, maybeEvery, prune, list, restore,
     lastExportAt, markExported, exportDue, offDeviceAt, offDeviceStale, worthKeeping,

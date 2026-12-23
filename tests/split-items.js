@@ -22,6 +22,19 @@ async function plus(page, label, field) {
   await page.waitForTimeout(300);
 }
 
+/* ---- 表：品名の後ろの数と値段（くっついていても外す。型・規格の数と、登録済みの名前は残す） ---- [打った字, 品名, 数, 値段] */
+[
+  ["トマト 3個 298円", "トマト", "3個", 298], ["にんじん3本 98円", "にんじん", "3本", 98], ["牛乳2つ", "牛乳", "2つ"], ["ヨーグルトx2", "ヨーグルト", "x2"],
+  ["豚こま300g ¥398", "豚こま", "300g", 398], ["コーラ500ml×24本", "コーラ", "500ml×24本"], ["トイレットペーパー 12ロール 税込450円", "トイレットペーパー", "12ロール", 450],
+  ["キャベツ半分", "キャベツ", "半分"], ["白菜 1/4", "白菜", "1/4"], ["¥98 もやし", "もやし", "", 98], ["もやし 2袋で100円", "もやし", "2袋で100円"],
+  ["単3 4本", "単3", "4本"], ["単3電池4本", "単3電池", "4本"], ["単34本", "単34本"], ["食パン 6枚切り", "食パン 6枚切り"], ["たまご10個入り", "たまご10個入り"],
+  ["りんご 3", "りんご 3"], ["7本指ソックス", "7本指ソックス"], ["3本", "3本"], ["100円", "100円"],
+].forEach(([text, name, qty = "", price = null]) => {
+  const r = S.tail(text);
+  t.check(`品名「${text}」→ ${[name, qty, price].filter(Boolean).join(" | ")}`, r.name === name && r.qty === qty && r.price === price, JSON.stringify(r));
+});
+t.check("数の付いた登録済みの名前は、そのまま", S.tail("水2L 6本", (n) => n === "水2L 6本").name === "水2L 6本" && S.tail("豚こま300g 398円", (n) => n === "豚こま300g").name === "豚こま300g");
+
 /* ---- 表：買うもの ---- */
 const SHOP = [
   ["牛乳、卵、パン", [], ["牛乳", "卵", "パン"]],
@@ -129,6 +142,28 @@ TODO.forEach(([text, want]) => {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
 
+  /* 並べて打った中の数と値段は、品名に入れず行のメモへ。ほかの席の＋（capture.toList）も同じ。 */
+  const amounts = await page.evaluate(async () => {
+    const S = KN.store;
+    S.update((s) => { s.items = []; s.products = []; });
+    KN.capture.toList("にんじん3本 98円");
+    document.querySelector('button[aria-label="買うものを追加"]').click();
+    await new Promise((r) => setTimeout(r, 500));
+    const el = document.querySelector(".sheet.is-open .js-name");
+    el.value = "牛乳2つ、卵 238円"; el.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector(".sheet.is-open .js-add").click();
+    await new Promise((r) => setTimeout(r, 500));
+    const s = S.get(), egg = s.products.find((p) => p.name === "卵");
+    const shop = S.addStore("試しの店");
+    S.addPrice(egg.id, { storeId: shop.id, price: 238 });
+    await new Promise((r) => setTimeout(r, 300));
+    const row = document.querySelector(`#screen-list [data-item-id="${s.items.find((i) => i.productId === egg.id).id}"] .item-meta`);
+    window.__first = [...row.children].map((e) => e.className).join();
+    return s.items.map((i) => `${s.products.find((p) => p.id === i.productId).name}（${i.memo}）`).sort();
+  });
+  t.check("行は、自分で書いた数が先・店と日があと", await page.evaluate(() => window.__first) === "item-memo,item-where", await page.evaluate(() => window.__first));
+  t.check("数と値段は品名に入れず、行のメモへ（並べて打つ・ほかの席の＋）", same(amounts, ["にんじん（3本 98円）", "卵（238円）", "牛乳（2つ）"].sort()), amounts.join(" | "));
+
   /* ---- 画面：やること ---- */
   await page.evaluate(() => {
     KN.store.update((s) => { s.todos = []; });
@@ -153,7 +188,7 @@ TODO.forEach(([text, want]) => {
   });
   const tl = await page.evaluate(() => ({
     value: document.querySelector(".js-title").value,
-    rows: document.querySelector(".js-title").rows,
+    rows: ((x) => Math.round((x.clientHeight - 7) / parseFloat(getComputedStyle(x).lineHeight)))(document.querySelector(".js-title")),
     label: document.querySelector(".js-save").textContent.trim(),
   }));
   t.check("新しい紙では改行が残る", tl.value.split("\n").length === 3, JSON.stringify(tl.value));

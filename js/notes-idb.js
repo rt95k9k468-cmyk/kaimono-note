@@ -643,13 +643,14 @@
   }
 
   /** 移す。to … 親にするノートの id、null なら nb の一番上へ。自分・自分の子孫の下へは移さない。
-      子孫まで同じノートブックに。★・ラベルと同じく、更新日も並びも動かさず、前の版も取りません。 */
+      子孫まで同じノートブックに。★・ラベルと同じく、更新日も並びも動かさず、前の版も取りません。戻すための控え（unplace へ）を返す。 */
   function move(id, to, nb) {
     const n = byId.get(id);
     if (!n || phase !== "on") return false;
     const p = to ? byId.get(to) : null;
     if (to && (!p || p.deletedAt || to === id || under(id).some((k) => k.id === to))) return false;
     const book = p ? p.notebook : String(nb == null ? n.notebook : nb).trim();
+    const was = snapOf([n].concat(under(id)));
     if (p || book !== n.notebook) unhead(n);
     if (p) n.parent = p.id; else delete n.parent;
     n.notebook = book;
@@ -658,7 +659,7 @@
     under(id).forEach((k) => { k.notebook = book; dirty.add(k.id); });
     touch(id);
     emit();
-    return true;
+    return was;
   }
 
   /* ---------------- 並び（docs/notes-unify.md「並び」） ----------------

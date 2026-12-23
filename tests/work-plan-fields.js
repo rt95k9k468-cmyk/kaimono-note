@@ -63,6 +63,10 @@ const t = checker("work-plan-fields");
     out.wMonthly = "repeatWeeks" in S.getTodo(w.id);
     S.updateTodo(w.id, { kind: "event", side: "work", weekMark: today });
     S.updateTodo(w.id, { due: U.shiftDay(today, 3) });
+    out.wEnd = S.getTodo(w.id).endDay === U.shiftDay(today, 4);
+    S.updateTodo(w.id, { due: today });
+    out.wEndBack = S.getTodo(w.id).endDay === U.shiftDay(today, 1);
+    S.updateTodo(w.id, { endDay: today });
     out.wEndGone = "endDay" in S.getTodo(w.id);
     S.updateTodo(w.id, { kind: null });
     const wt = S.getTodo(w.id);
@@ -87,7 +91,8 @@ const t = checker("work-plan-fields");
   t.check("今週の印は今週だけ", st.inWeek && !st.lastWeek);
   t.check("addTodo が◯週ごと・終わりの日を持つ", st.wAdd[0] === 2 && !!st.wAdd[1], JSON.stringify(st.wAdd));
   t.check("毎週でなくなれば◯週ごとは落ちる", st.wMonthly === false);
-  t.check("due が終わりの日を越えたら終わりの日は落ちる", st.wEndGone === false);
+  t.check("日を動かすと、終わりの日も同じだけ動く（戻せば戻る）", st.wEnd && st.wEndBack);
+  t.check("終わりの日が due より後でなければ落ちる", st.wEndGone === false);
   t.check("kind を外すと欄ごと消え、ほかは残る", JSON.stringify(st.wAfter) === '[false,"work",true]', JSON.stringify(st.wAfter));
 
   /* ---- 読み込み（reconcile） ---- */

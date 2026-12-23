@@ -71,7 +71,7 @@ const { open, checker, toShop } = require("./lib");
   c.check("時刻 → 名前の順（時刻の順）", JSON.stringify(a.d22) === JSON.stringify(["9:30定例", "13:00書類〜14:30", "電球を替える"]), JSON.stringify(a.d22));
   // またがる予定の終わりの日も名前のあと（時刻の列に入れると列からはみ出し、名前が右へずれていた）
   c.check("締切とまたがる予定", /締切経費の精算/.test(a.d23.join()) && /出張〜10\/28/.test(a.d27.join()), JSON.stringify([a.d23, a.d27]));
-  const sumFirst = await page.evaluate(() => { const s = document.querySelector("#screen-todo .mo .wk-sum"); return !!s && s.previousElementSibling.matches(".wk-h") && s.nextElementSibling.matches(".mo-list"); });
+  const sumFirst = await page.evaluate(() => { const s = document.querySelector("#screen-todo .mo .wk-sum"); return !!s && s.previousElementSibling.matches(".wk-h") && s.nextElementSibling.matches(".wk-ruled") && !!s.nextElementSibling.querySelector(".wk-ax + .mo-list"); });
   c.check("今月のまとめ（予定の数・作業時間・締切）は見出しのすぐ下の一行", sumFirst && /予定 4件/.test(a.sum) && /作業時間 1時間30分/.test(a.sum) && /締切 1件/.test(a.sum), a.sum);
   c.check("暦の月の段に名前（代表は予定）", a.n22 === "定例" && a.n23 === "経費の精算" && a.n27 === "出張" && a.n24 === "", JSON.stringify([a.n22, a.n23, a.n27, a.n24]));
   /* 週の升は数字 30px＋札二段で 70px（R2）。背の高い月の升は、65% に六週を収めるので約 87px。 */
@@ -93,13 +93,13 @@ const { open, checker, toShop } = require("./lib");
   const pos = await page.evaluate(() => {
     const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
     const r = document.querySelector('#screen-todo .mo-day[data-day="2026-10-30"]').getBoundingClientRect();
-    const bar = document.querySelector("#screen-todo .wk-faces").getBoundingClientRect().bottom - sc.getBoundingClientRect().top;   // 貼りつく「今日｜週｜月」の帯の下のきわ（掴み手の下）
+    const bar = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-ax").getBoundingClientRect().bottom - sc.getBoundingClientRect().top;   // 貼りつく「今日｜週｜月」の帯と時刻の目盛りの下のきわ
     return { top: r.top - sc.getBoundingClientRect().top, scroll: sc.scrollTop, bar };
   });
   a = await look();
-  /* 帯の下から 8px（帯の裏に隠れない。前は器の頭から 8px で、押した日の行が帯に隠れていた。2026年10月24日）。 */
+  /* 目盛りのすぐ下（帯と目盛りの裏に隠れない。前は器の頭から 8px で、押した日の行が帯に隠れていた。2026年10月24日）。 */
   c.check("暦の日を押すと、その日の行へ（面は月のまま・帯に隠れない）", a.face === "月" && pos.scroll > 0 && pos.bar > 0
-    && Math.abs(pos.top - pos.bar - 8) < 4, JSON.stringify(pos));
+    && Math.abs(pos.top - pos.bar) < 2, JSON.stringify(pos));
   c.check("輪と題もその日", a.here === "2026-10-30" && /30日/.test(a.title), JSON.stringify([a.here, a.title]));
 
   // 紙を頭へ送り戻すと、輪がついてくる
@@ -152,6 +152,17 @@ const { open, checker, toShop } = require("./lib");
   c.check("月の面に「しるし」の札は無い", !(await page.$("#screen-todo .wk-marks")) && !(await page.$("#screen-todo .mk-t")));
   c.check("写しの道は残る：先の日は押しても書かない", await page.evaluate(() => KN.store.toggleMark(
     KN.store.get().todos.find((t) => t.title === "朝の体操" && !t.trace).id, "2026-10-25") === null));
+
+  /* 広い幅：帯の暦が左の大きな盤へ縮んで寄る。その途中で測っても、見ている日の四角は数字の上に居る（KN.calGrid.ring）。 */
+  await page.click('#screen-todo .wk-faces [data-face="week"]');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(900);
+  const ringOff = async (f) => { await page.click(`#screen-todo .wk-faces [data-face="${f}"]`); await page.waitForTimeout(1000);
+    return page.evaluate(() => { const g = [...document.querySelectorAll(".cal-grid")].find((x) => x.getBoundingClientRect().width > 300 && x.querySelector(".cal-ring.is-on"));
+      if (!g) return null; const r = g.querySelector(".cal-ring").getBoundingClientRect(), n = g.querySelector(".cal-day.is-here .cal-n").getBoundingClientRect();
+      return Math.max(Math.abs(r.left - n.left), Math.abs(r.top - n.top)); }); };
+  const offs = [await ringOff("month"), await ringOff("week"), await ringOff("month")];
+  c.check("広い幅で週⇄月を行き来しても、見ている日の四角は数字の上", offs.every((v) => v != null && v <= 1), JSON.stringify(offs));
 
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();

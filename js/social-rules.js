@@ -23,12 +23,14 @@
   /** a から b までの日数（b が後なら正）。 */
   const daysTo = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
   const add = (key, n) => V().addDays(key, n);
-  const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-  /** その年のその月日（2/29 は平年なら 2/28。祝う日は前へ寄せる）。 */
-  function onYear(md, y) {
-    const [m, d] = md.split("-").map(Number);
-    return m === 2 && d === 29 && !isLeap(y) ? keyOf(y, 2, 28) : keyOf(y, m, d);
-  }
+  /* 作った時刻（UTC の ISO）を手元の日に。頭の10字を切ると、日本の0〜9時に作ったものが前の日になる。 */
+  const localDay = (iso) => {
+    if (parts(iso)) return iso;   // 日だけの字はそのまま（new Date は UTC の0時と読む）
+    const d = new Date(iso || "");
+    return isNaN(d) ? "" : KN.util.dayKey(d);
+  };
+  /** その年のその月日（2/29 は平年なら 2/28）。 */
+  const onYear = (md, y) => V().onYear(md, y);
   /** 月を足す（月末は詰める：1/31 の1か月後は 2/28）。 */
   function addMonths(key, n) {
     const p = parts(key);
@@ -104,6 +106,13 @@
 
   const live = (a) => (Array.isArray(a) ? a : []).filter((x) => x && !x.deletedAt);
   const hasRole = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
+  const NONE = Object.freeze([]);
+  /** 鍵ごとの束（元の順のまま）。束は読むだけ（引いた側で書き換えない）。 */
+  function groupBy(list, keyOf) {
+    const m = new Map();
+    for (const x of list) { const k = keyOf(x), a = m.get(k); if (a) a.push(x); else m.set(k, [x]); }
+    return m;
+  }
 
   /** ctx = { people, households, gifts, events, interactions, suggestions, customs, settings }（どれも store の一覧）。 */
   function prep(ctx) {
@@ -113,10 +122,12 @@
     const G = V().graph(all);
     const H = live(c.households);
     const settings = c.settings || {};
+    const gifts = live(c.gifts);
     return {
       all, P, G, H, settings,
-      region: settings.region || "九州",
-      gifts: live(c.gifts), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
+      region: settings.region || "",
+      /* byOcc：行事ごとの贈答（gifts の順のまま）。前回・済の引きは札×相手ごとに通るので、全部をなめ直さない（人400・贈答1500で daily の組み直し 140ms）。 */
+      gifts, byOcc: groupBy(gifts, (g) => g.occasion), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
       sugg: Array.isArray(c.suggestions) ? c.suggestions.filter(Boolean) : [],
       customs: live(c.customs).filter((x) => typeof x.key === "string" && !x.key.startsWith(V().RATE_PREFIX)),
       house: new Map(H.map((h) => [h.id, h])),
@@ -124,7 +135,8 @@
     };
   }
   const nameOf = (x) => (x ? x.displayName || x.name || "" : "");
-  const membersOf = (X, hid) => X.P.filter((p) => p.householdId === hid);
+  /** 家の人（X.P の順）。家ごとの束は一度だけ組む（札×家ごとに通るので）。 */
+  const membersOf = (X, hid) => (X.mem || (X.mem = groupBy(X.P, (p) => p.householdId))).get(hid) || NONE;
   const houseOfPerson = (X, p) => (p && p.householdId && X.house.get(p.householdId)) || null;
 
   /** 自分から見た続き（"parent"・"spouse.parent"・"sibling.child" ほか）。 */
@@ -233,12 +245,25 @@
     return YES.test(v) ? false : NO.test(v) ? true : offByDefault(X, card);
   }
 
+  /** 贈答の日の読み：日が正しいか（ok）・その年（y）・日の無い予定が効く間（作った手元の日 from から until の前まで）。
+      札×相手ごとに同じ贈答を読むので、X ごとに一度だけ。 */
+  function dayOf(X, g) {
+    const m = X.gday || (X.gday = new Map());
+    let d = m.get(g);
+    if (!d) {
+      const ok = !!parts(g.date), c = ok ? "" : localDay(g.createdAt), on = !ok && !!parts(c);
+      d = { ok, y: ok ? g.date.slice(0, 4) : "", from: on ? c : "", until: on ? add(c, 365) : "" };
+      m.set(g, d);
+    }
+    return d;
+  }
+
   /** 対象への前回の贈答（あげた・その行事・before より前）。 */
   function lastGiven(X, card, t, before) {
     const occasion = OCCASION[card.id];
     if (!occasion) return null;
     const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
-    return X.gifts.filter((g) => g.direction === "given" && g.occasion === occasion && parts(g.date) && g.date < before
+    return (X.byOcc.get(occasion) || NONE).filter((g) => g.direction === "given" && g.occasion === occasion && dayOf(X, g).ok && g.date < before
       && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i))))
       .sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   }
@@ -250,17 +275,37 @@
     if (!occasion) return null;
     const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
     const y = date.slice(0, 4);
-    return X.gifts.find((g) => (g.direction === "given" || g.direction === "planned") && g.occasion === occasion
-      && (parts(g.date) ? g.date.slice(0, 4) === y
-        : g.direction === "planned" && (() => { const c = String(g.createdAt || "").slice(0, 10); return parts(c) && c <= (due || date) && date < add(c, 365); })())
-      && ((t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i)))) || null;
+    return (X.byOcc.get(occasion) || NONE).find((g) => {
+      if ((g.direction !== "given" && g.direction !== "planned") || g.occasion !== occasion) return false;
+      const d = dayOf(X, g);
+      if (d.ok ? d.y !== y : !(g.direction === "planned" && d.from && d.from <= (due || date) && date < d.until)) return false;
+      return (t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i));
+    }) || null;
   }
 
-  /** わが家が喪中の年か（自分から二歩までの身内がその年に亡くなった）。 */
+  /* 年賀状・寒中・暑中は、家の年ごとの欄 greetings（「年賀状など」の表）が記録。出したの印があればその発生は済（写さず引く）。
+     表の year は12月の年なので、寒中見舞い（1〜6月）は前の年の欄（1月の表で入れた分も読む）。 */
+  const GREET = { "annual.nengajo": "nengajoSent", "annual.kanchu": "kanchuSent", "annual.shochu": "shochuSent" };
+  /** この発生の済を書く先 { id 家, y, key }。あいさつ状でなければ null。 */
+  function greetOf(s) {
+    const key = GREET[s.cardId], d = s.date || s.dueDate;
+    return key && s.householdId && d ? { id: s.householdId, key, y: +d.slice(0, 4) - (key === "kanchuSent" && +d.slice(5, 7) <= 6 ? 1 : 0) } : null;
+  }
+  function greeted(h, g, date) {
+    return !!g && (Array.isArray(h.greetings) ? h.greetings : []).some((x) => x && x[g.key] && (x.year === g.y || (g.key === "kanchuSent" && x.year === +date.slice(0, 4))));
+  }
+
+  /** 親等（続柄の道から。親子は1・きょうだいは2・配偶者は0、親の配偶者は親と読む）。線が無い人と、身内でない人
+      （子の配偶者の親・配偶者のきょうだいの配偶者＝配偶者を途中か両端に挟む道）は Infinity。 */
+  const STEP = { parent: 1, child: 1, sibling: 2, spouse: 0 };
+  function degreeOf(key) {
+    const s = String(key || "").replace(/parent\.spouse/g, "parent").split(".");
+    if (!s[0] || s.slice(1, -1).includes("spouse") || (s.length > 2 && s[0] === "spouse" && s[s.length - 1] === "spouse")) return Infinity;
+    return s.reduce((n, k) => n + STEP[k], 0);
+  }
+  /** わが家が喪中の年か（自分か配偶者の二親等までの身内がその年に亡くなった。おじ・おば・甥・姪は入れない）。 */
   function selfMourning(X, y) {
-    const self = X.G.self;
-    return !!self && X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y
-      && (() => { const k = V().relKey(X.all, self.id, q.id, X.G); return k && k.split(".").length <= 2; })());
+    return X.all.some((q) => q.deathDate && +q.deathDate.slice(0, 4) === y && degreeOf(relFromSelf(X, q)) <= 2);
   }
   /** 自分の住む家（年賀状・お歳暮の相手にしない）。 */
   const ownHouse = (X, h) => !!(X.G.self && X.G.self.householdId && X.G.self.householdId === h.id);
@@ -307,8 +352,7 @@
         if (tr.regionTable) {
           const table = SEED()[tr.regionTable] || {};
           where = (t.house && t.house.region) || X.region;
-          const row = table[where] || table[X.region];
-          if (!row) return null;
+          const row = table[where] || table[X.region] || table[""];
           s = row.start; e = row.end;
         }
         const ds = dayIn(s, y), de0 = dayIn(e, y);
@@ -447,6 +491,7 @@
     const lead = Number.isFinite(card.leadDays) ? card.leadDays : 0;
     const last = t.kind === "person" || t.kind === "household" ? lastGiven(X, card, t, o.date) : null;
     const paid = t.kind === "person" || t.kind === "household" ? paidBy(X, card, t, o.date, o.due) : null;
+    const sent = t.kind === "household" && t.house && greeted(t.house, greetOf({ cardId: card.id, householdId: t.house.id, date: o.date }), o.date);
     const why = [];
     if (o.where) why.push(o.where);
     if (last) why.push(`前回 ${last.item || last.occasion}（${last.date.slice(0, 4)}）`);
@@ -456,7 +501,7 @@
       target: t.kind, targetId: t.kind === "self" ? null : t.id, name: t.name || "",
       personId: t.person ? t.person.id : null, householdId: t.house ? t.house.id : null,
       label: o.label || "", where: o.where || "", why,
-      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : null,
+      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : sent ? "greet" : null,
     };
   }
 
@@ -536,7 +581,7 @@
       case "interval": {
         for (const p of X.P.filter((q) => q.keepInTouchDays > 0 && !hasRole(q, "self"))) {
           const seen = [p.lastContact, ...X.interactions.filter((i) => (i.personIds || []).includes(p.id)).map((i) => i.date)]
-            .filter((d) => parts(d)).sort().pop() || (p.createdAt || "").slice(0, 10);
+            .filter((d) => parts(d)).sort().pop() || localDay(p.createdAt);
           if (!parts(seen)) continue;
           const d = add(seen, p.keepInTouchDays), due = d < X.today ? X.today : d;
           const t = { kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) };
@@ -562,30 +607,37 @@
   const yen = (n) => "¥" + Number(n).toLocaleString("ja-JP");
   function giftOccurrences(X) {
     const card = SEED().cards.find((c) => c.id === GIFT_CARD) || { id: GIFT_CARD, title: "いただき物のお礼", suggestion: "" };
-    const out = [];
+    /* 同じ日に同じ相手からもらった物は一つの知らせ（giftIds に全部。鍵は先頭の一件の鍵のまま＝一件のときと同じ）。 */
+    const groups = new Map();
     for (const g of X.gifts) {
       if (g.direction !== "received") continue;
-      const ps = (Array.isArray(g.personIds) ? g.personIds : []).map((i) => X.G.byId.get(i)).filter(Boolean);
+      const k = V().giftBundleKey(g) || "g:" + g.id;
+      groups.set(k, [...(groups.get(k) || []), g]);
+    }
+    const out = [];
+    for (const gs of [...groups.values()].map((xs) => xs.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))))) {
+      const g = gs[0], ps = (Array.isArray(g.personIds) ? g.personIds : []).map((i) => X.G.byId.get(i)).filter(Boolean);
       const house = (g.householdId && X.house.get(g.householdId)) || houseOfPerson(X, ps[0]) || null;
       const t = { kind: ps.length ? "person" : house ? "household" : "self", person: ps[0] || null, house };
-      const base = { cardId: card.id, source: "gift", giftId: g.id, target: t.kind, targetId: ps.length ? ps[0].id : house ? house.id : null,
+      const base = { cardId: card.id, source: "gift", target: t.kind, targetId: ps.length ? ps[0].id : house ? house.id : null,
         name: ps.length ? ps.map(nameOf).join("・") : house ? house.name : "", personId: ps.length ? ps[0].id : null,
         householdId: house ? house.id : null, label: g.occasion || "", where: "", owner: ownerOf(X, card, t) };
-      const item = g.item || g.occasion || "";
-      if (g.thanks !== "done") {
-        const due = parts(g.thanksDue) ? g.thanksDue : parts(g.date) ? add(g.date, 3) : null;
-        if (due) {
-          out.push({ ...base, key: `${card.id}|g:${g.id}|thanks`, part: "thanks", title: "お礼", text: card.suggestion, noshi: "",
-            why: item ? [item] : [], date: g.date || due, startDate: parts(g.date) ? g.date : due, dueDate: due });
-        }
+      const items = (xs) => xs.map((x) => x.item || x.occasion || "").filter(Boolean);
+      const ids = (xs) => ({ giftId: xs[0].id, ...(xs.length > 1 ? { giftIds: xs.map((x) => x.id) } : {}) });
+      const open = gs.map((x) => ({ x, due: parts(x.thanksDue) ? x.thanksDue : parts(x.date) ? add(x.date, 3) : null })).filter((y) => !V().thanked(y.x) && y.due);
+      if (open.length) {
+        const f = open[0].x, due = open.map((y) => y.due).sort()[0], xs = open.map((y) => y.x);
+        out.push({ ...base, ...ids(xs), key: `${card.id}|g:${f.id}|thanks`, part: "thanks", title: "お礼", text: card.suggestion, noshi: "",
+          why: items(xs), date: f.date || due, startDate: parts(f.date) ? f.date : due, dueDate: due });
       }
-      if (g.returnPolicy === "required" && g.returnStage !== "done" && parts(g.returnDue)) {
-        const f = V().followOf(g, { people: X.all });
-        const why = item ? [item] : [];
-        if (f.lo != null) why.push(f.lo === f.hi ? `目安 ${yen(f.lo)}` : `目安 ${yen(f.lo)}〜${yen(f.hi)}`);
-        if (f.note) why.push(f.note);
-        out.push({ ...base, key: `${card.id}|g:${g.id}|return`, part: "return", title: "お返し", text: "", noshi: f.noshi || "",
-          why, date: g.returnDue, startDate: add(g.returnDue, -NOTICE[0]), dueDate: g.returnDue });
+      const ret = gs.filter((x) => x.returnPolicy === "required" && x.returnStage !== "done" && parts(x.returnDue));
+      if (ret.length) {
+        const fs = ret.map((x) => V().followOf(x, { people: X.all })), due = ret.map((x) => x.returnDue).sort()[0];
+        const lo = fs.reduce((a, f) => a + (f.lo || 0), 0), hi = fs.reduce((a, f) => a + (f.hi || 0), 0), why = items(ret);
+        if (fs.some((f) => f.lo != null)) why.push(lo === hi ? `目安 ${yen(lo)}` : `目安 ${yen(lo)}〜${yen(hi)}`);
+        if (fs[0].note) why.push(fs[0].note);
+        out.push({ ...base, ...ids(ret), key: `${card.id}|g:${ret[0].id}|return`, part: "return", title: "お返し", text: "", noshi: fs[0].noshi || "",
+          why, date: due, startDate: add(due, -NOTICE[0]), dueDate: due });
       }
     }
     return out;
@@ -682,7 +734,7 @@
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
       const st = r ? r.status : "open";
       const s = { ...o, status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
-        booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "" };
+        booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "", memo: (r && r.memo) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];
       if (/^\d{4}$/.test(per)) {
@@ -701,7 +753,7 @@
         householdId: r.targetHouseholdId || null, label: "", where: "", why: r.why ? [r.why] : [],
         date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: r.owner || "self",
         status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
-        booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "" };
+        booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "", memo: r.memo || "" };
       s.hidden = closed(s, today);
       if (all || !s.hidden) out.push(s);
     }
@@ -716,9 +768,14 @@
     return d > today ? d : add(today, 1);
   }
 
-  /** 反応の書き方。{ id（棚の一件。無ければ足す）, rec（棚に書く欄） } か、贈答の済は { gift: { id, patch } }。 */
+  /** 反応の書き方。{ id（棚の一件。無ければ足す）, rec（棚に書く欄） } か、贈答の済は { gift: { id, patch }, gifts（束ねた全部） }。 */
   function reaction(s, kind, today) {
-    if (s.giftId && kind === "done") return { gift: { id: s.giftId, patch: s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" } } };
+    if (s.giftId && kind === "done") {
+      const patch = s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" }, gifts = (s.giftIds || [s.giftId]).map((id) => ({ id, patch }));
+      return { gift: gifts[0], gifts };
+    }
+    const greet = kind === "done" && greetOf(s);
+    if (greet) return { greet };
     const status = STATUS[kind];
     if (!status) return null;
     const snoozeUntil = status === "snoozed" ? snoozeTo(s, today) : null;
@@ -728,7 +785,7 @@
   /* 棚に新しく書く一件の土台（反応も、予約・付き添いもこれから）。 */
   const baseRec = (s) => ({
     cardId: s.cardId || null, title: s.title, why: (s.why || []).join("・"),
-    targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftId ? [s.giftId] : [],
+    targetPersonId: s.personId || null, targetHouseholdId: s.householdId || null, relatedGiftIds: s.giftIds || (s.giftId ? [s.giftId] : []),
     owner: s.owner || "self", startDate: s.startDate, dueDate: s.dueDate || null,
     source: s.source === "gift" ? "event" : "card", occurrenceKey: s.key,
   });
@@ -765,8 +822,8 @@
       case "annual": return `${tr.month}/${tr.day}`;
       case "annualRange": {
         if (!tr.regionTable) return rangeText(tr.start, tr.end);
-        const row = (SEED()[tr.regionTable] || {})[region];
-        return row ? rangeText(row.start, row.end) : "";
+        const table = SEED()[tr.regionTable] || {}, row = table[region] || table[""];
+        return rangeText(row.start, row.end);
       }
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";
@@ -799,7 +856,7 @@
     return new Set(SEED().cards.filter((c) => cardOff(X, c)).map((c) => c.id));
   }
 
-  KN.socialRules = {
+  KN.socialRules = { greetOf,
     HORIZON, NOTICE, OCCASION, REACTIONS, occurrences, suggestionsOf, reaction, care, isCare, snoozeTo, rankOf, noticeOf, todayOf, alertsOf, GIFT_CARD,
     lunar7, termDay, dayIn, daysTo, addMonths, roleIs, keyHits, bareTitle, NO, YES, whenOf, offIds, isInu,
     /** hid の家が自分か配偶者の親の家か（家の紙に「結婚した日」を出すか）。 */

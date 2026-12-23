@@ -55,13 +55,36 @@
   /* 前に取ったときの印（中身 → 印）。同じ中身は数え直さない。 */
   let memo = { j: new Map(), o: new Map(), a: new Map(), c: new Map() };
 
+  /* ゆっくり割る（opts.gentle。起動4秒後の温めだけ）：見えている間は、配列の要素を SLICE_MS ごとに区切って主の糸をあける
+     （押す・描くを先に。一息だと CPU 4倍で 0.27秒止まった）。隠れたら息をつかず全速——離れる前の控えは同じ鎖（backup.js の
+     chain）の後ろで温めを待つので。息は MessageChannel（setTimeout は隠れると1秒に間引かれ、requestAnimationFrame は止まる）。
+     区切るあいだに記録が書かれうるので、**ゆっくりの答えは一つの時点の記録ではない**——控えを取る道では使わない
+     （温めは答えを捨て、覚え（中身 → 印。中身ごとに正しい）だけを残す）。 */
+  const SLICE_MS = 8;
+  /* 離れる（pagehide。読み直し・ほかの頁へ）のも、隠れるのと同じに全速——読み直しは見えたまま離れる。戻れば（pageshow）また。 */
+  let leaving = false;
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", () => { leaving = false; });
+  const breathe = () => new Promise((resolve) => {
+    if (typeof MessageChannel !== "function") { setTimeout(resolve, 0); return; }
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => { ch.port1.close(); ch.port2.close(); resolve(); };
+    ch.port2.postMessage(0);
+  });
+
   /**
    * 記録（とノート帳）を部品に割る（約束で）。
    * `{ root, nroot, text, notes, put }`——text は JSON.stringify(state) と同じ字、put は印 → 中身（全部品）。
+   * opts.gentle：上の「ゆっくり割る」（答えは捨てる道だけ）。無ければ葉の字はみな呼んだ一続きの中で取る（一つの時点）。
    */
-  async function split(state, book) {
+  async function split(state, book, opts) {
     const now = { j: new Map(), o: new Map(), a: new Map(), c: new Map() };
     const put = new Map();
+    const gentle = !!(opts && opts.gentle);
+    let until = gentle ? performance.now() + SLICE_MS : Infinity;
+    /* 見えていて、区切りの時間を使い切ったか。一息つくのはそのときだけ（区切りの中に await を挟むと、
+       仕事は同じ task のまま microtask で続き、主の糸はあかない）。 */
+    const due = () => performance.now() >= until && !leaving && document.visibilityState !== "hidden";
     const key = async (t, v) => {
       let h = now[t].get(v) || memo[t].get(v);
       if (!h) h = await keyOf(t, v);
@@ -84,7 +107,11 @@
       }
       if (spec && spec.arr && Array.isArray(x)) {
         const jobs = [];
-        for (let i = 0; i < x.length; i++) jobs.push(part(x[i], spec.el).then((r) => r || part(null, null)));
+        for (let i = 0; i < x.length; i++) {
+          /* 一息に割る道は await を挟まない（葉の字を呼んだ一続きの中で取る＝一つの時点）。 */
+          if (gentle && due()) { await breathe(); until = performance.now() + SLICE_MS; }
+          jobs.push(part(x[i], spec.el).then((r) => r || part(null, null)));
+        }
         const subs = await Promise.all(jobs);
         const chunks = [];
         let cur = [];
@@ -133,10 +160,10 @@
       if (!want.length) break;
       const m = await read(want);
       const missing = want.filter((h) => typeof m.get(h) !== "string");
-      if (missing.length) throw fail("part-missing", `控えの部品が${missing.length}件欠けています`);
+      if (missing.length) throw fail("part-missing", `バックアップの部品が${missing.length}件欠けています`);
       const keys = await Promise.all(want.map((h) => keyOf(h[0], m.get(h))));
       const bad = want.filter((h, i) => keys[i] !== h);
-      if (bad.length) throw fail("part-bad", `控えの部品が${bad.length}件、印と合いません`, bad);
+      if (bad.length) throw fail("part-bad", `バックアップの部品が${bad.length}件、印と合いません`, bad);
       const next = [];
       want.forEach((h) => {
         got.set(h, m.get(h));

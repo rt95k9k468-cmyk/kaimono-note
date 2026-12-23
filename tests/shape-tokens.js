@@ -1,9 +1,9 @@
-/* 形の札の見張り（docs/look.md の「形の札」。総点検 Y1・Y2・Y3、2026年10月21日）。門。画面は開かない。
+/* 形の札の見張り（docs/look.md の「形の札」。2026年12月22日に「日めくり」の形へ）。門。画面は開かない。
 
-   - 見出しは墨（主色は押せる・選んでいる・いまの三つ）。頭の絵だけ主色
-   - 見方の切り替え（`.seg`）の選んでいる札を、主色で塗り直さない
+   - 見出しは墨。節の下（表の頭）は墨の罫。カード（囲む線・影・地の色）に戻さない
+   - 面を替える字の列は塗らない、見方の切り替え（`.seg`）と絞る札（`.chip`）は選ぶと刷り色の塗り
    - 体重の期間は `.seg`（丸札の chipRow に戻さない）
-   - 紙の頭（`.sheet-hero`）は一つの顔：淡い地（--cat-fill）に墨の字。黒を混ぜた地・白い字に戻さない
+   - 紙の頭（`.sheet-hero`）は一つの顔：地を持たず墨の字
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shape-tokens.js */
 const fs = require("fs");
@@ -16,27 +16,30 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s
 const css = ["css/base.css", "css/components.css", "css/screens.css"].map(read).join("\n");
 /* 規則の一覧（@media の中も一段だけ平らに）。 */
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1].trim().replace(/\s+/g, " "), body: m[2] }));
-const has = (sel) => rules.filter((r) => r.sel.split(",").some((s) => s.trim() === sel));
+const has = (sel) => rules.filter((r) => r.sel === sel || r.sel.split(",").some((s) => s.trim() === sel));
 const colorOf = (body) => ((/(?:^|[;\s])color:\s*([^;]+)/.exec(body) || [])[1] || "").trim();
 
-/* からだの小見出し（今日の食事・体重の推移）は R4 から .tk-h。体重・食事のカードの名前は薄墨の札（見出しではない）。 */
-const HEADS = [".section-title.is-block-head", ".tk-h", ".arc-log-head h2",
-  ".notes-tree .nt-row.is-head"];
+const HEADS = [".tk-h", ".arc-log-head h2", ".set-head", ".todo-head", "#screen-social .sc-h"];
 const bad = HEADS.filter((h) => !has(h).length || has(h).some((r) => colorOf(r.body) && !/^var\(--c-text\)/.test(colorOf(r.body))));
 t.check("見出しの字は墨（--c-text）", !bad.length, bad.join(" "));
-t.check("見出しの頭の絵は主色", has(".section-title.is-block-head svg").some((r) => colorOf(r.body) === "var(--c-primary)"));
+const RULED = [".set-card", ".sa-rows", ".arc-log-body", ".notes-list", ".hl-mets", ".hl-list", ":is(#screen-social, .sc-plan) .sc-rows"];
+const flat = RULED.filter((h) => !has(h).some((r) => /border-top:\s*1px solid var\(--c-text\)/.test(r.body)));
+t.check("表の頭は墨の罫 1px", !flat.length, flat.join(" "));
+t.check("紙の中の見出しも墨の罫", has(".sheet .section-title").some((r) => /inset 0 -1px 0 var\(--c-text\)/.test(r.body)));
+const boxed = [".card", ".set-card", ".sd-card", ".sa-rows", ".arc-log", ".note-row.is-card"].filter((h) => has(h).some((r) => /border-radius:|box-shadow:(?!\s*none)|(?:^|[;\s])border:\s*1px/.test(r.body)));
+t.check("カード（角・影・囲む線）に戻さない", !boxed.length, boxed.join(" "));
 
-const fill = rules.filter((r) => /\.seg-btn\[aria-pressed="?true"?\]/.test(r.sel) && /background[^;]*--c-primary/.test(r.body));
-t.check("選んでいる `.seg` の札を主色で塗らない", !fill.length, fill.map((r) => r.sel).join(" | "));
+const on = (sel) => has(sel).map((r) => r.body).join(";");
+t.check("選んだ駒（.seg・.chip）は墨の塗りに、その上の字の色", ['.seg-btn[aria-pressed="true"]', '.chip[aria-pressed="true"]'].every((x) => /background(?:-color)?:\s*var\(--c-sel\)/.test(on(x)) && /color:\s*var\(--c-sel-on\)/.test(on(x))));
+t.check("面の切り替え（今日｜週｜月・これから｜記録）は塗らず、いまの面を 4px の墨の罫で言う", /background:\s*none/.test(on(':is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"]'))
+  && /height:\s*4px/.test(on(':is(.wk-faces .seg-btn, #screen-social .sc-tabs .sc-tab)[aria-pressed="true"]::before')) && /min-width:\s*44px/.test(on(".wk-faces .seg-btn")));
 
 const diet = read("js/screen-diet.js");
 t.check("体重の期間は `.seg`（丸札に戻さない）",
   /class="seg diet-range js-range"/.test(diet) && !/chipRow\([^)]*js-range/.test(diet));
 
 const hero = has(".sheet-hero");
-t.check("紙の頭は種類の色を 13% 敷いた淡い地に墨の字（docs/redesign.md 5節）",
-  hero.some((r) => /background:[^;]*var\(--cat[^;]*13%[^;]*var\(--c-sheet\)/.test(r.body) && colorOf(r.body) === "var(--c-text)")
-    && !hero.some((r) => /#000/.test(r.body)), hero.map((r) => r.body.trim()).join(" | "));
+t.check("紙の頭は地を持たず墨の字", hero.length && !hero.some((r) => /background/.test(r.body)) && hero.some((r) => colorOf(r.body) === "var(--c-text)"), hero.map((r) => r.body.trim()).join(" | "));
 const white = rules.filter((r) => /\.(sheet-hero|hero-cap|hero-title|hero-facts|hero-fact)\b/.test(r.sel)
   && !/hero-node|todo-dot/.test(r.sel) && /(?:^|[;\s])color:\s*#fff\b/.test(r.body));
 t.check("紙の頭の字を白に戻さない（粒の中の絵だけ白）", !white.length, white.map((r) => r.sel).join(" | "));

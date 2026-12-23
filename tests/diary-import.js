@@ -2,11 +2,11 @@
 
    - 本文の無い日・行の無い日には入れる
    - 同じ本文（空白・改行・全角半角の違いだけ）の日は何もしない
-   - 書き足し（くらしノートの文が控えの中にそのままある）の日は控えの文にする
+   - 書き足し（くらしノートの文が控えの中にそのままある）の日はファイルの文にする
    - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
    - ジャーナルの zip を設定からそのまま選べる（道具を通さない）
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
-     「控えの文にする」なら置き換える
+     「ファイルの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
    - 控えにない日には触れない。置き換えても「作成」「更新」は動かない
    - 取り込み前の自動バックアップにくらしノートの文が残る
@@ -128,7 +128,7 @@ async function run(choice) {
     const askText = await ask.innerText();
     t.check("変わった日は日付で訊く（4月4日）。本文は出さない",
       askText.includes("4月4日") && !askText.includes(MINE.differ) && !askText.includes(THEIRS.differ), askText.slice(0, 200));
-    await ask.locator(choice === "控えの文にする" ? ".js-ok" : ".js-cancel").click();
+    await ask.locator(choice === "ファイルの文にする" ? ".js-ok" : ".js-cancel").click();
   } else {
     await page.waitForTimeout(300);
     t.check("空いた日だけなら、変わった日を訊かない", !(await page.locator(".sheet.is-open", { hasText: "中身の変わった日があります" }).count()));
@@ -143,11 +143,11 @@ async function run(choice) {
   const memo = (k) => (got[k] && got[k].memo) || "";
   t.check("行の無い日には入る", memo("add") === THEIRS.add);
   t.check("空白・全角半角だけ違う日は、くらしノートの文のまま", memo("same") === MINE.same, memo("same"));
-  t.check(only ? "空いた日だけ：書き足しの日もくらしノートの文のまま" : "書き足しの日は控えの文になる", memo("grow") === (only ? MINE.grow : THEIRS.grow), memo("grow"));
+  t.check(only ? "空いた日だけ：書き足しの日もくらしノートの文のまま" : "書き足しの日はファイルの文になる", memo("grow") === (only ? MINE.grow : THEIRS.grow), memo("grow"));
   t.check("書き足しで置き換えても「作成」「更新」は動かない",
     got.grow.createdAt === before.createdAt && got.grow.updatedAt === before.updatedAt);
   t.check(`変わった日は「${choice}」のとおり`,
-    memo("differ") === (choice === "控えの文にする" ? THEIRS.differ : MINE.differ), memo("differ"));
+    memo("differ") === (choice === "ファイルの文にする" ? THEIRS.differ : MINE.differ), memo("differ"));
   t.check("本文を外した行には入らない", memo("out") === "" && !JSON.stringify(got.out).includes(THEIRS.out));
   t.check("控えに無い日には触れない", memo("keep") === MINE.keep);
 
@@ -186,16 +186,16 @@ async function run(choice) {
   const gapSheet = page.locator(".sheet, [role=dialog]", { hasText: "日記の抜け" }).last();
   await gapSheet.waitFor({ timeout: 5000 });
   const gapText = await gapSheet.innerText();
-  t.check("抜けの紙は日付だけ（本文を出さない）", gapText.includes("2026年4月5日") && !gapText.includes(THEIRS.out), gapText.slice(0, 120));
-  t.check("写しに無い日には「書く」が無い", await page.locator(".js-gaps tr[data-day='2026-04-05'] .js-write").count() === 0);
+  t.check("抜けの紙は日付だけ（月の見出しと、左の列の日。本文を出さない）", /^2026年\s*4月$/m.test(gapText) && await page.locator(".js-gaps [data-day='2026-04-05'] .sc-dblock b").innerText() === "5" && !gapText.includes(THEIRS.out), gapText.slice(0, 120));
+  t.check("写しに無い日には「書く」が無い", await page.locator(".js-gaps .js-write[data-day='2026-04-05']").count() === 0);
   /* 「書く」でその日の log の紙が上に重なる。打って閉じると、その行が消えて一覧に戻る（daily へ移らない）。 */
-  await page.locator(".js-gaps tr[data-day='2026-04-07'] .js-write").click();
+  await page.locator(".js-gaps .js-write[data-day='2026-04-07']").click();
   const memoBox = page.locator(".sheet .js-memo").last();
   await memoBox.waitFor({ timeout: 5000 });
   await memoBox.fill("試験で書いた日");
   await page.locator(".sheet.is-open .js-ok").last().click();
   await page.waitForTimeout(600);
-  const wrote = await page.evaluate(() => ({ memo: (KN.store.dayLog("2026-04-07") || {}).memo || "", row: !!document.querySelector(".js-gaps tr[data-day='2026-04-07']"),
+  const wrote = await page.evaluate(() => ({ memo: (KN.store.dayLog("2026-04-07") || {}).memo || "", row: !!document.querySelector(".js-gaps [data-day='2026-04-07']"),
     open: !!document.querySelector(".sheet.is-open .js-gaps"), screen: KN.app.activeScreen() }));
   t.check("「書く」：その日に入り、行が消え、一覧は開いたまま・設定のまま",
     wrote.memo.includes("試験で書いた日") && !wrote.row && wrote.open && wrote.screen === "settings", JSON.stringify(wrote));
@@ -235,6 +235,6 @@ async function run(choice) {
 
 (async () => {
   await run("くらしノートのまま");
-  await run("控えの文にする");
+  await run("ファイルの文にする");
   await run("空いた日だけ");
 })();

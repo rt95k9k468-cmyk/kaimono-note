@@ -81,12 +81,8 @@
       .map((x) => (x.kind === "mark" && /^誕生日（1歳）$/.test(x.label) ? { ...x, label: "初誕生（1歳）" } : x))
       .sort((a, c) => a.date.localeCompare(c.date) || (a.kind === c.kind ? 0 : a.kind === "prep" ? -1 : 1));
   }
-  /* 生まれた月日の y 年の日（2/29 生まれは平年なら 3/1。js/social.js の sameDayIn と同じ）。 */
-  function sameDay(birth, y) {
-    const m = +birth.slice(5, 7), d = +birth.slice(8, 10);
-    const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-    return m === 2 && d === 29 && !leap ? keyOf(y, 3, 1) : keyOf(y, m, d);
-  }
+  /* 生まれた月日の y 年の日（2/29 生まれは平年なら 2/28）。 */
+  const sameDay = (birth, y) => V().onYear(birth.slice(5), y);
 
   const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
 
@@ -278,7 +274,7 @@
       <div class="sc-care" data-care="${s.cardId}">
         <div class="field is-wrap"><span class="field-label">予約</span><div class="js-booked"></div></div>
         <label class="field js-on-field"><span class="field-label">予約の日</span>
-          <input class="input js-on" value="${st.bookedOn}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="done"></label>
+          <input type="hidden" class="input js-on" data-when="day" data-chips="next" data-clear aria-label="予約の日" value="${st.bookedOn}"></label>
         <div class="field is-wrap"><span class="field-label">付き添い</span><div class="js-escort"></div></div>
       </div>
     `);
@@ -294,14 +290,12 @@
         (id) => put(id === "yes" ? { booked: true } : { booked: false, bookedOn: "" }, id === "yes" ? "予約したにしました" : "予約を外しました"));
       segIn($(".js-escort"), ESCORTS, st.escort || "none", (id) => put({ escort: id === "none" ? "" : id }, id === "none" ? "付き添いを外しました" : `付き添い：${OWNER[id]}`));
       $(".js-on-field").hidden = !st.booked;
-      $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : "";
+      $(".js-on").value = st.bookedOn;
     }
+    KN.ui.whenFields(wrap);
     $(".js-on").addEventListener("change", () => {
-      const raw = $(".js-on").value.trim();
-      if (!raw) { if (st.bookedOn) put({ bookedOn: "" }, "予約の日を外しました"); return; }
-      const day = V().parseDay(raw, KN.util.todayKey());
-      if (!day || !day.date) { KN.ui.toast("日を読めませんでした"); $(".js-on").value = st.bookedOn ? sayDay(st.bookedOn) : ""; return; }
-      if (day.date !== st.bookedOn) put({ bookedOn: day.date }, `予約の日：${sayDay(day.date)}`);
+      const d = $(".js-on").value;
+      if (d !== st.bookedOn) put({ bookedOn: d }, d ? `予約の日：${sayDay(d)}` : "予約の日を外しました");
     });
     paint();
     return wrap;
@@ -335,23 +329,25 @@
 
   function playSheet(k, pb, rows, today, basis0) {
     let basis = basis0;
-    const body = node(html`<div class="sc-form sc-play" data-play="${pb.id}"><div class="js-basis" hidden></div><p class="sc-say js-ev"></p><ul class="sc-steps"></ul></div>`);
+    const body = node(html`<div class="sc-form sc-plan" data-play="${pb.id}"><div class="field" hidden><span class="field-label">数え方</span><div class="js-basis"></div></div>
+      <div class="field"><span class="field-label">当日</span><span class="field-out js-ev"></span></div><div class="js-steps"></div></div>`);
     const $ = (q) => body.querySelector(q);
     const paint = () => {
       const ev = playEvent(pb.id, k, rows, today, basis);
       $(".js-ev").textContent = ev ? `${ev.label}・${sayDay(ev.date)}` : "日が決まりません";
-      $(".sc-steps").replaceChildren(...(ev ? playSteps(pb, ev.date) : []).map((x) => node(html`
-        <li class="sc-step-row ${x.date < today ? "is-past" : ""}"><span class="sc-row-when sc-day">${sayDay(x.date)}</span><span class="sc-row-text">${x.text}${x.owner ? html`<span class="sc-tag">${OWNER[x.owner]}</span>` : ""}</span></li>`)));
+      $(".js-steps").replaceChildren(...(ev ? [F().years(playSteps(pb, ev.date).map((x) => [x.date, F().row({ title: x.text, sub: x.owner ? OWNER[x.owner] : "", end: false, cls: `sc-step-row${x.date < today ? " is-past" : ""}` })]), today)] : []));
     };
     if (pb.basis) {
-      $(".js-basis").hidden = false;
+      $(".js-basis").parentElement.hidden = false;
       const paintBasis = () => KN.ui.chipRow($(".js-basis"), [{ id: "man", label: "満年齢" }, { id: "kazoe", label: "数え年" }], {
         activeId: basis, onPick: (id) => { basis = id; KN.motion.fire("select"); paintBasis(); paint(); },
       });
       paintBasis();
     }
     paint();
-    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${pb.name}`, content: body });
+    /* 節句は二年目から「初」が付かない。 */
+    const ev0 = pb.id === "sekku" && playEvent(pb.id, k, rows, today, basis);
+    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${ev0 && !/^初/.test(ev0.label) ? "節句" : pb.name}`, content: body });
   }
 
   /** alone（その段だけの頁）で空なら、絵と「〜はありません」。 */
@@ -403,15 +399,20 @@
         <label class="field js-cls-f"><span class="field-label">クラス</span>
           <input class="input js-cls" value="${(was && was.cls) || ""}" autocomplete="off" enterkeyhint="done"></label>
         <div class="field is-wrap js-of-f"><span class="field-label">誰の</span><div class="js-of"></div></div>
-        ${was ? html`<div class="field is-wrap"><span class="field-label">前のクラス</span><div class="js-past"></div></div>` : ""}
+        ${was ? html`<div class="field is-wrap"><span class="field-label">前の<wbr>クラス</span><div class="js-past"></div></div>` : ""}
       </div>
     `);
     const $ = (q) => body.querySelector(q);
     const paint = () => {
       KN.ui.chipRow($(".js-kind"), CIRCLE_KINDS, { activeId: kind, onPick: (id) => { kind = id; KN.motion.fire("select"); paint(); } });
       $(".js-cls-f").hidden = kind === "guardian";
-      $(".js-of-f").hidden = kind !== "guardian" || !pals.length;
-      if (!$(".js-of-f").hidden) KN.ui.chipRow($(".js-of"), pals.map((x) => ({ id: x.p.id, label: x.p.displayName })), { activeId: of, onPick: (id) => { of = of === id ? null : id; KN.motion.fire("select"); paint(); } });
+      $(".js-of-f").hidden = kind !== "guardian";
+      if (!$(".js-of-f").hidden) {
+        KN.ui.chipRow($(".js-of"), pals.map((x) => ({ id: x.p.id, label: x.p.displayName })), { activeId: of, onPick: (id) => { of = of === id ? null : id; KN.motion.fire("select"); paint(); } });
+        /* 友だちがまだ居なければ、ここで名前だけの友だちを作る。 */
+        S().addChip($(".js-of"), { what: "友だち", make: (n) => S().newPerson(n, { roles: ["friend"], circles: [{ childId: k.id, kind: "friend" }] }),
+          then: (it) => pals.push({ p: it.rec, c: it.rec.circles[0] }) }, (it) => { of = it.id; paint(); });
+      }
       const pe = $(".js-past");
       if (pe) KN.ui.chipRow(pe, [{ id: "no", label: "いま" }, { id: "yes", label: "前のクラス" }], { activeId: past ? "yes" : "no", onPick: (id) => { past = id === "yes"; KN.motion.fire("select"); paint(); } });
     };
@@ -474,7 +475,7 @@
   }
 
   /* 子どもの記録の四つ（子の人の頁の札から一つずつ開く。REDESIGN 4節）。sec が無ければ全部（子どもの面）。 */
-  const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "行事の段取り", "flag"], ["future", "入学・卒業の年", "steps"]];
+  const SECS = [["words", "ことばの記録", "quote"], ["circle", "先生・友だち", "users-three"], ["plan", "節目と行事", "flag"], ["future", "入学・卒業の年", "steps"]];
   let kidSec = null;
   function open(id, sec) { kidId = id; kidSec = sec; S().toFace("kids"); }
   /** いまの子と段（social の来た道に残し、戻ったら戻す）。引数なしで読む。 */
@@ -483,12 +484,14 @@
   function kidParts(k, sec) {
     const today = KN.util.todayKey(), U = V(), want = (x) => !sec || sec === x;
     const rows = plan(k, today), next = nextMark(rows);
-    const facts = [U.ageText(k, today), U.schoolText(k, today)].filter(Boolean).join("・");
+    /* 左の列に年（大きな数字と単位。か月は下に）。 */
+    const age = /^(\d+)(歳|か月)(.*)$/.exec(U.ageText(k, today)), school = U.schoolText(k, today);
     const card = sec ? node(html`<div></div>`) : node(html`
       <section class="sc-part sc-kid" data-id="${k.id}" aria-label="${k.displayName || "子ども"}">
         <button type="button" class="card sc-kid-card js-open">
           <span class="sc-kid-name">${k.displayName || "名前なし"}</span>
-          ${facts ? html`<span class="sc-kid-facts">${facts}</span>` : ""}
+          ${age ? html`<span class="sc-kid-age"><b>${age[1]}</b>${age[2]}<small>${age[3]}</small></span>` : ""}
+          ${school ? html`<span class="sc-kid-facts">${school}</span>` : ""}
           ${next ? html`<span class="sc-kid-next">次：${next.label}・${whenText(next)}</span>` : ""}
         </button>
       </section>
@@ -516,7 +519,7 @@
     if (want("plan")) parts.push(playPart(k, rows, today));
     if (want("future") && far.length) {
       const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
-      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: `${U.ageOn(k.birthDate, x.date)}歳` })));
+      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳` })));
       parts.push(sec);
     }
     if (want("circle")) parts.push(circlePart(k, !!sec));
@@ -586,10 +589,10 @@
     const body = node(html`
       <div class="sc-form sc-wish">
         <label class="field"><span class="field-label">品</span>
-          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-text", w && w.text, "next")}</label>
         <label class="field"><span class="field-label">URL</span>
           <input class="input js-url" value="${(w && w.url) || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
-        <label class="field"><span class="field-label">用意する人</span>
+        <label class="field"><span class="field-label">用意<wbr>する人</span>
           <input class="input js-by" value="${(w && w.by) || ""}" autocomplete="off" enterkeyhint="done"></label>
       </div>
     `);
@@ -601,7 +604,7 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: false, as: "dialog" });
+    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: true, edit: !!w, as: "dialog", draft: { kind: "social", id: ["wish", k.id, i] } });
     /* 書くのは人の wishes の一件だけ（ほかの物と、知らない欄はそのまま）。 */
     const put = (next, msg) => {
       h.close();
@@ -621,7 +624,12 @@
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     const done = foot.querySelector(".js-done");
-    if (done) done.addEventListener("click", () => put(was.map((x, j) => (j === i ? { ...x, done: true } : x)), "もらった物にしました"));
+    /* もらったら、だれから・お礼を残せるよう、もらった物の紙をそのまま開く（ほしい物は済にしてから）。 */
+    if (done) done.addEventListener("click", () => {
+      const today = KN.util.todayKey();
+      put(was.map((x, j) => (j === i ? { ...x, done: true } : x)), "もらった物にしました");
+      S().giftSheet(null, { direction: "received", nameOn: "child", childId: k.id, item: w.text, url: w.url || "", occasion: occNow(today), date: today });
+    });
     if (!w) setTimeout(() => $(".js-text").focus(), 0);
   }
 
@@ -666,12 +674,12 @@
     const body = node(html`
       <div class="sc-form sc-word">
         <label class="field"><span class="field-label">ことば</span>
-          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-text", w && w.text, "next")}</label>
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field"><span class="field-label">日</span>
           <input class="input js-date" value="${(w && w.date) || ""}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">メモ</span>
-          <input class="input js-memo" value="${(w && w.memo) || ""}" autocomplete="off" enterkeyhint="done"></label>
+          ${KN.ui.line("js-memo", w && w.memo)}</label>
       </div>
     `);
     const $ = (q) => body.querySelector(q);
@@ -684,11 +692,11 @@
     const read = () => {
       const text = $(".js-text").value.trim();
       if (!text) { $(".js-text").focus(); return null; }
-      const day = V().parseDay($(".js-date").value, KN.util.todayKey());
+      const day = V().parseDay($(".js-date").value, KN.util.todayKey(), true);
       if (!day) { $(".js-date").focus(); KN.ui.toast("日を読めませんでした"); return null; }
       return { childId: k.id, text, kind, date: day.date || KN.util.todayKey(), memo: $(".js-memo").value.trim() };
     };
-    return S().formSheet({ kind: "words", id: w ? w.id : null, title: `${k.displayName || "子ども"}のことば`, body, read, first: $(".js-text") });
+    return S().formSheet({ kind: "words", id: w ? w.id : null, title: `${k.displayName || "子ども"}のことば`, body, read, first: $(".js-text"), draft: () => ({ childId: k.id }) });
   }
 
 

@@ -198,8 +198,8 @@ const { open, checker } = require("./lib");
   });
   const gm = Object.fromEntries(tx.got);
   t.check(".txt の一覧：七人だけ・年が一桁（1/10/18）も月日を取り違えない・日付なしと名前なしは読まない", tx.kind === "contacts" && tx.got.length === 7 && gm["テスト太郎の誕生日"] === "04-12" && gm["テスト 花子の誕生日"] === "07-05" && gm["年なしの誕生日"] === "12-25" && gm["月日だけの誕生日"] === "03-09" && gm["引用の誕生日"] === "11-30" && gm["年一桁の誕生日"] === "10-18" && gm["月日の順の誕生日"] === "04-12", JSON.stringify(tx));
-  /* 誕生日のショートカットは「連携・ヘルプ」の連携の束（2026年11月5日）。 */
-  const how = await page.evaluate(() => KN.settingsParts.helpRows().flatMap((c) => [...(c ? c.querySelectorAll(".set-title") : [])].map((e) => e.textContent)));
+  /* 誕生日のショートカットは「連携」のショートカットの束（2026年12月17日）。 */
+  const how = await page.evaluate(() => KN.settingsParts.linkRows().flatMap((c) => [...(c ? c.querySelectorAll(".set-title") : [])].map((e) => e.textContent)));
   t.check("設定に誕生日のショートカットの行", how.includes("誕生日のショートカット"), how.join());
   t.check("組み方の紙が開く", (await page.evaluate(() => KN.settingsParts.birthHowRows().length)) >= 2);
 

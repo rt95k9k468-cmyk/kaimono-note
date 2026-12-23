@@ -5,16 +5,15 @@
    どの席でも同じ並びの札：いまの席 → ほかの席
    （帯の順・席の印と件数）→ 過去の日付の言葉 → 設定の入口。札を押すと
    同じ並びの紙が開き（押した席まで送る）、行を押せばその日・その品へ。
+   いまの席の一覧に出るものが無ければ、札でなく当たりそのものをその場に並べる（行を一度押せば着く）。
 
    - 一行を窓の下に置くのは、タブの一覧の「終わり」だと長い一覧では
      指が届かないから（そして、タブの中に一件も無いときほど要る）。
    - 場所：やること（済んだものも）・買うもの（品物と価格）・daily
      （日記の本文・積み上げ）・からだ（食べたもの・メモ・お酒）・ノート
      （題・本文・ノートブック・タグ。行を押すとノートの席でそのノートを開く）。
-   - 「2025年9月」「去年の夏」「先月」のような**過去の**日付の言葉は、
-     daily のその月へ飛ぶ口として出します。`when-parse` は先の日しか
-     読まない決めごとなので、ここに過去だけを読む別の読み方（`pastWhen`）
-     を持ちます。先の日になる言葉は出しません。
+   - 日付の言葉は、その月・その日へ飛ぶ口として出します。`when-parse` は先の日しか読まない決めごとなので、
+     過ぎた月（`pastWhen`）と過ぎた日（`daysWhen`）はここで読み、先の日だけ借ります。
    - **記録は増やさない。** 数えて並べるだけ（Daily Log の「写さず引く」）。
    - 日記の本文は照合にだけ使い、行には当たった前後を少しだけ出します
      （利用者が自分の端末で自分の日記を探すための表示）。本文を読めない
@@ -92,16 +91,55 @@
     return { ym: `${y}-${String(m).padStart(2, "0")}`, label: `${y}年${m}月` };
   }
 
+  const DAY_WORD = { 今日: 0, きょう: 0, 昨日: -1, きのう: -1, おととい: -2, 一昨日: -2 }, WEEK_WORD = { 先々週: -14, 先週: -7, 今週: 0 };
+  /**
+   * 日の言葉を日の並びに：年月日・「去年の5/3」「きのう」「3日前」「先週の金曜」「1年前の今日」。年の無い「5/3」「15日」「金曜」は
+   * 前のと次の二つ。先の日（来週の木曜・来月10日）は when-parse に読ませる。前の日が先。
+   */
+  function daysWhen(q, now) {
+    const s = String(q || "").normalize("NFKC").replace(/\s+/g, ""), d = now || new Date(), today = U.dayKey(d);
+    const Y = d.getFullYear(), M = d.getMonth() + 1, D = d.getDate(), out = new Set();
+    const at = (y, m, x) => { const v = new Date(y, m - 1, x); return v.getDate() === x ? U.dayKey(v) : null; };
+    const last = (f) => { for (let i = 0; i < 9; i++) { const k = f(i); if (k && k <= today) return k; } return null; };   // 2/29・31日は、ある年・ある月まで戻る
+    let r;
+    if (s in DAY_WORD) out.add(U.shiftDay(today, DAY_WORD[s]));
+    else if ((r = s.match(/^(?:(\d{4})[年/.-]|(今年|ことし|去年|昨年|きょねん|おととし|一昨年)の?)?(\d{1,2})[月/.-](\d{1,2})日?$/))) {
+      out.add(r[1] || r[2] ? at(r[1] ? +r[1] : Y + YEAR_WORD[r[2]], +r[3], +r[4]) : last((i) => at(Y - i, +r[3], +r[4])));
+    } else if ((r = s.match(/^(\d{1,2})日$/))) out.add(last((i) => at(Y, M - i, +r[1])));
+    else if ((r = s.match(/^(\d{1,3})(日|週間|年)前(?:の今日)?$/))) out.add(r[2] === "年" ? at(Y - r[1], M, D) : U.shiftDay(today, -r[1] * (r[2] === "日" ? 1 : 7)));
+    else if ((r = s.match(/^(去年|昨年|おととし|一昨年)の今日$/))) out.add(at(Y + YEAR_WORD[r[1]], M, D));
+    else if ((r = s.match(/^(先々週|先週|今週)の?([月火水木金土日])曜?日?$/))) out.add(U.shiftDay(today, WEEK_WORD[r[1]] - (d.getDay() + 6) % 7 + "月火水木金土日".indexOf(r[2])));
+    else if ((r = s.match(/^(?:この前の|前の)?([日月火水木金土])曜日?$/))) out.add(U.shiftDay(today, -((d.getDay() - "日月火水木金土".indexOf(r[1]) + 6) % 7 + 1)));
+    const w = s && !/週の?[^間]/.test(s) || /^来週/.test(s) ? KN.whenParse.parse(`${s} あ`, { today }) : {};
+    if (w.title === "あ" && !w.time && !w.repeat) out.add(w.due);
+    return [...out].filter(Boolean);
+  }
+
+  /** 日付の言葉の行き先。過ぎた日は archive（からだの席なら、からだ）、今日からは daily。先の日には、その日の用事の名を添える。 */
+  function jumpsOf(raw, from, s) {
+    const today = U.todayKey(), m = pastWhen(raw), days = daysWhen(raw);
+    if (PLACE_OF[from] !== "daily" && PLACE_OF[from] !== "body") days.reverse();
+    return days.map((day) => {
+      const seat = day >= today ? "todo" : from === "diet" ? "diet" : "archive";
+      const plan = seat !== "todo" ? "" : s.todos.filter((t) => !t.trace && !t.done && t.due && t.due <= day && (t.endDay || t.due) >= day)
+        .sort((a, b) => ((a.time || "99") < (b.time || "99") ? -1 : 1)).slice(0, 3).map((t) => (t.time ? t.time.replace(/^0/, "") + " " : "") + t.title).join("・");
+      return { title: dayLabel(day), sub: plan || `${{ todo: "daily", diet: "health" }[seat] || seat} のその日へ`, go: { screen: seat, day } };
+    }).concat(m ? { title: m.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(m.ym) } } : []);
+  }
+
   /* ---------------- 探す ---------------- */
 
   /** いまのタブが受け持つ場所（紙では先頭に、「ほかの場所」の数には入れない）。 */
-  const PLACE_OF = { todo: "todo", list: "shop", prices: "shop", archive: "daily", diet: "body", notes: "notes" };
+  const PLACE_OF = { todo: "todo", list: "shop", prices: "shop", archive: "daily", social: "social", diet: "body", notes: "notes" };
+
+  /* q は当て方の並び（KN.yomi.alts：打った字と、その仮名で始まる覚えた言葉）。 */
+  const has = (s, q) => { const f = fold(s); return q.some((a) => f.includes(a)); };
 
   /** 当たった前後を少しだけ（本文・メモの行に）。 */
   function around(text, q) {
-    const t = String(text || "").replace(/\s+/g, " ").trim();
+    const t = String(text || "").replace(/\d{1,2}:\d{2}\u2060/g, " ").replace(/\s+/g, " ").trim();   // 日記の時刻の印は、途中で切れると読めない
     const f = fold(t);
-    const at = f.indexOf(q);
+    const at = Math.max(...q.map((a) => f.indexOf(a)));
     if (at < 0) return t.slice(0, 40);
     /* 畳みで字数がずれることがある（ﾏ→マは同じ、㍑→リットルは増える）。
        ずれても前後が少し動くだけなので、そのまま使います。 */
@@ -121,7 +159,7 @@
     const out = [];
     (s.todos || []).forEach((t) => {
       if (!t || t.trace) return;
-      if (!fold(t.title).includes(q) && !fold(t.memo).includes(q)) return;
+      if (!has(t.title, q) && !has(t.memo, q)) return;
       const day = t.done ? (t.doneAt ? U.dayKey(t.doneAt) : null) : (t.due || null);
       out.push({
         title: t.title || "（題なし）",
@@ -136,7 +174,7 @@
   function findShop(s, q) {
     const onList = new Set((s.items || []).map((i) => i.productId));
     return (s.products || [])
-      .filter((p) => p && fold(p.name).includes(q))
+      .filter((p) => p && has(p.name, q))
       .map((p) => {
         const has = onList.has(p.id);
         const n = (p.prices || []).length;
@@ -155,8 +193,8 @@
     const arc = s.archive || {};
     if (bodyOk) {
       (arc.days || []).forEach((d) => {
-        if (d && d.memo && fold(d.memo).includes(q)) {
-          out.push({ title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
+        if (d && d.memo && has(d.memo, q)) {
+          out.push({ text: true, title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
             go: { screen: "archive", day: d.date } });
         }
       });
@@ -170,14 +208,14 @@
     const diet = s.diet || {};
     (diet.meals || []).forEach((m) => {
       if (!m) return;
-      const names = (m.items || []).map((i) => i.name).filter((n) => fold(n).includes(q));
-      const memo = fold(m.memo).includes(q);
+      const names = (m.items || []).map((i) => i.name).filter((n) => has(n, q));
+      const memo = has(m.memo, q);
       if (!names.length && !memo) return;
       out.push({ title: names.length ? names.join("・") : around(m.memo, q), sub: `${dayLabel(m.day)}・食事`,
         day: m.day, go: { screen: "diet", day: m.day } });
     });
     (diet.drinks || []).forEach((d) => {
-      if (!d || !(fold(d.name).includes(q) || fold(d.kindLabel).includes(q))) return;
+      if (!d || !(has(d.name, q) || has(d.kindLabel, q))) return;
       out.push({ title: d.name || d.kindLabel, sub: `${dayLabel(d.day)}・お酒`, day: d.day,
         go: { screen: "diet", day: d.day } });
     });
@@ -190,19 +228,26 @@
     const N = KN.notes;
     if (!N || N.state() !== "on") return [];
     /* 画像の参照の行は探さない。 */
-    const text = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
+    const bodyOf = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
     return N.list()
-      .filter((n) => fold(`${n.title}\n${text(n)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q))
+      .filter((n) => has(`${n.title}\n${bodyOf(n)}\n${n.notebook}\n${n.tags.join("\n")}`, q))
       .map((n) => {
         const head = N.headOf(n);
-        const inHead = fold(head).includes(q);
+        const text = !has(head, q) && has(bodyOf(n), q);
         const d = new Date(n.updatedAt);
         return {
-          title: inHead || !fold(text(n)).includes(q) ? (head || "（題なし）") : around(text(n), q),
+          text, title: text ? around(bodyOf(n), q) : head || "（題なし）",
           sub: [isNaN(d.getTime()) ? "" : dayLabel(U.dayKey(d)), n.notebook].filter(Boolean).join("・"),
           go: { screen: "notes", note: n.id },
         };
       });
+  }
+
+  /** social（docs/social/screen.md「さがす」）。人・家・リストは頁へ、一件は紙をその場で。 */
+  function findSocial(s, q, _ok, raw) {
+    return KN.socialFind.hits(raw).flatMap((g) => g.list.map((x) => ({
+      title: x.title, sub: [x.day && dayLabel(x.day), x.sub || g.label].filter(Boolean).join("・"), go: { run: x.go },
+    })));
   }
 
   /* 並びは下の帯の席の順（X1。どの席でも同じ並びで、いまの席だけ先頭へ）。名前と印も帯と同じ。 */
@@ -210,34 +255,44 @@
     { id: "daily", label: "archive", ico: "book", find: findDaily },
     { id: "notes", label: "notes", ico: "notes", find: findNotes },
     { id: "todo", label: "daily", ico: "checklist", find: findTodo },
-    { id: "shop", label: "shopping", ico: "cart", find: findShop },
+    { id: "shop", label: "買うもの", ico: "cart", find: findShop },
+    { id: "social", label: "social", ico: "users-three", find: findSocial },
     { id: "body", label: "health", ico: "heart", find: findBody },
   ];
 
-  /* 設定の入口（X1）。打った字が名前か言葉に当たれば、その一枚へ（`goTo` の道。中身は読まない）。 */
+  /* 設定の入口（X1）。打った字が名前か言葉に当たれば、その一枚へ（`goTo` の道。中身は読まない）。
+     言葉は設定の行の名前と、人が探すときの言い方。設定に行を足したら、ここにも。 */
   const SETTINGS = [
-    ["表示・操作", ["look"], "表示 操作 外観 キーボード 近道 字 文字 暗い 明るい 色"],
-    ["通知・プライバシー", ["privacy"], "通知 ロック 鍵 プライバシー"],
-    ["控え", ["keep"], "データ バックアップ 控え 復元 戻す"],
-    ["同期", ["syncing"], "同期"],
-    ["出し入れ", ["io"], "出し入れ"],
-    ["書き出し", ["io", "dataOut"], "書き出し 書き出す"],
-    ["取り込み", ["io", "dataIn"], "取り込み 取り込む"],
-    ["この端末", ["device"], "この端末 容量 点検 外す"],
-    ["連携・ヘルプ", ["help"], "連携 ヘルプ"],
-    ["ショートカットの作り方", ["help"], "ショートカット 作り方 オートメーション Siri Watch ウォッチ"],
-    ["中継所", ["help", "relay"], "中継所 健康 ヘルスケア"],
-    ["エラーの記録", ["help", "errors"], "エラー"],
-    ["お店", ["shopping", "stores"], "お店 店"],
-    ["カテゴリ", ["shopping", "cats"], "カテゴリ 棚"],
-    ["おぼえた振り分け", ["shopping", "learned"], "振り分け"],
+    ["表示・操作", ["look"], "表示 操作 指の動き 手つき ジェスチャ 長押し 払う 外観 キーボード 近道 文字の大きさ 字の大きさ 文字 書体 フォント 明朝 明るさ 暗い 明るい ダークモード 夜 色 紙の色 背景 上の帯 空の写真 これからの二週間"],
+    ["通知・ロック", ["privacy"], "通知 知らせる お知らせ 音 バッジ 数を出す ロック 鍵 暗証 パスコード 顔認証 Face ID プライバシー"],
+    /* 道は設定の木と同じ一本（docs/settings.md「一つの道」）。 */
+    ["Dropbox", ["dropbox"], "Dropbox ドロップボックス 送る ノートの同期 小窓 職場 写し"],
+    ["バックアップ", ["keep"], "データ バックアップ 控え 保存 復元 戻す 消えた 機種変更"],
+    ["この端末", ["keep", "device"], "この端末 容量 ストレージ 外す 過去の記録"],
+    ["連携", ["links"], "連携"],
+    ["同期の部屋", ["links", "sync"], "同期 部屋"],
+    ["ショートカットの作り方", ["links"], "ショートカット 作り方 オートメーション Siri Watch ウォッチ ウィジェット ホーム画面"],
+    ["中継所", ["links", "relay"], "中継所 健康 ヘルスケア"],
+    ["困ったとき", ["help"], "困った ヘルプ エラー 点検"],
+    ["archive の設定", ["daily"], "archive アーカイブ 日記 見せ方 時刻ごと いまごろ 起床 就寝 天気 季節の絵 季節のひとこと"],
+    ["daily の設定", ["tasks"], "daily デイリー 時間割 一日の始まり 一日の終わり 見直す間隔 いつか 待つ 切れそう Google カレンダー リマインダー 外部アプリ 取り込み 取り込む"],
+    ["notes の設定", ["notes"], "notes ノート 並び 並べ替え 先哲 見送れる 片付ける"],
+    ["health の設定", ["health"], "health ヘルス 体重 目標 気づいたこと ヘルスケア 分析 書き出し 書き出す 取り込み 取り込む"],
+    ["日記の書き出し・取り込み", ["daily"], "書き出し 書き出す 取り込み 取り込む 日記 年の本"],
+    ["ノートの書き出し・取り込み", ["notes"], "書き出し 書き出す 取り込み 取り込む"],
+    ["お店", ["tasks", "stores"], "お店 店"],
+    ["カテゴリ", ["tasks", "cats"], "カテゴリ 棚"],
+    ["おぼえた振り分け", ["tasks", "learned"], "振り分け"],
     ["ノートブック", ["notes", "notesBooks"], "ノートブック"],
     ["タグ", ["notes", "notesTags"], "タグ"],
+    ["social の設定", ["social"], "social ソーシャル 家族 知らせ 続柄 名前 写真 AI 書き出し 書き出す"],
   ];
-  function findSettings(q) {
+  /* 記録がどこにも無いとき（alone）は、打った字のほうが長くても当てる（「文字を大きくしたい」→ 文字）。 */
+  function findSettings(q, alone) {
     if (!q || q.length < 2) return [];
-    return SETTINGS.filter(([label, , words]) => fold(`${label} ${words}`).includes(q))
-      .slice(0, 2).map(([label, path]) => ({ label, path }));
+    let hit = SETTINGS.filter(([label, , words]) => fold(`${label} ${words}`).includes(q));
+    if (!hit.length && alone) hit = SETTINGS.filter(([, , words]) => words.split(" ").some((w) => w.length > 1 && q.includes(fold(w))));
+    return hit.slice(0, alone ? 5 : 2).map(([label, path]) => ({ label, path }));
   }
 
   /**
@@ -256,18 +311,18 @@
     if (q) {
       PLACES.forEach((p) => {
         if (KN.lock && KN.lock.hides(p.id)) return;   // 鍵のかかった daily・ノート（js/lock.js）
-        const rows = p.find(s, q, bodyState === "ok");
+        const rows = p.find(s, KN.yomi.alts(raw), bodyState === "ok", raw);
         if (!rows.length) return;
         const here = p.id === mine;
         if (!here) total += rows.length;
-        const g = { id: p.id, label: p.label, ico: p.ico, here, count: rows.length, rows: rows.slice(0, LIMIT), more: Math.max(0, rows.length - LIMIT) };
+        const g = { id: p.id, label: p.label, ico: p.ico, here, count: rows.length, rows: rows.slice(0, LIMIT) };
         if (here) groups.unshift(g); else groups.push(g);
       });
     }
     return {
       groups, total,
-      when: pastWhen(raw),
-      settings: findSettings(q),
+      when: jumpsOf(raw, from, s),
+      settings: findSettings(q, !groups.length),
       /* daily を探したのに、本文だけは探せなかった */
       bodyNote: q && bodyState !== "ok" && !(KN.lock && KN.lock.hides("daily")) ? bodyState : null,
     };
@@ -283,6 +338,8 @@
     clearTimeout(timers.get(wrap));
     const raw = els.search.value;
     if (!raw.trim()) { paintHint(wrap, null); return; }
+    /* 札の一段は、打った拍に空けておく（探し終えてから出すと、下の一覧が一段ずれる）。 */
+    if (!wrap.querySelector(".sa-hint")) wrap.append(node(html`<div class="sa-hint"></div>`));
     /* 打ち終わるまで少し待つ（一字ごとに日記ぜんぶを見ないように）。 */
     timers.set(wrap, setTimeout(() => {
       const scr = wrap.closest(".screen");
@@ -294,12 +351,22 @@
   /** 札の並び（X1・どの席でも同じ）：いまの席 → ほかの席 → 日付の言葉 → 設定の入口。 */
   function paintHint(wrap, r, raw, from) {
     let row = wrap.querySelector(".sa-hint");
-    const any = !!r && (r.groups.length || r.when || r.settings.length);
+    /* この席に無ければ（archive は画面を絞らないので、いつも）ほかの席の当たりをその場に。席の中身は css が伏せる。 */
+    const scr = wrap.parentElement, old = scr.querySelector(":scope > .sa-in");
+    const any = !!r && (r.groups.length > 0 || r.when.length > 0 || r.settings.length > 0);
+    const here = any && (from === "archive" || !r.groups.some((g) => g.here));
+    if (old) old.remove();
+    wrap.classList.toggle("is-found", here);
+    if (here) {
+      const box = node(html`<div class="sa sa-in"></div>`);
+      r.groups.concat(jumps(r)).forEach((g) => box.append(groupEl(g, raw, 5, () => open(raw, from, g.id))));
+      wrap.after(box);
+    }
     /* daily はこの画面では絞らない（字はここへ渡すだけ）ので、どこにも無いときに何も出ないと、
        探せたのかが分からない。
        ほかの画面は自分の一覧が「見つかりませんでした」と言う。 */
     const none = !!r && !any && from === "archive";
-    if (!r || (!any && !none)) { if (row) row.remove(); return; }
+    if (!r || here || (!any && !none)) { if (row) row.remove(); return; }
     if (!row) {
       row = node(html`<div class="sa-hint"></div>`);
       wrap.append(row);
@@ -311,11 +378,11 @@
       b.addEventListener("click", () => { U.haptic(); open(raw, from, g.id); });
       row.append(b);
     });
-    if (r.when) {
-      const b = node(html`<button type="button" class="sa-link sa-when">${icon("calendar")}${r.when.label}の daily へ</button>`);
-      b.addEventListener("click", () => go({ screen: "archive", day: monthDay(r.when.ym) }, raw));
+    r.when.forEach((x) => {
+      const b = node(html`<button type="button" class="sa-link">${icon("calendar")}${x.title}</button>`);
+      b.addEventListener("click", () => go(x.go, raw));
       row.append(b);
-    }
+    });
     r.settings.forEach((x) => {
       const b = node(html`<button type="button" class="sa-link sa-set">${icon("gear")}${x.label}</button>`);
       b.addEventListener("click", () => go({ set: x.path }, raw));
@@ -333,46 +400,57 @@
 
   let handle = null;
 
+  /** 当たった字に印を付ける。畳みは字数を変えるので（… → ...）、元の字の上で頭と終わりを探す。 */
+  function marked(t, raw) {
+    const f = U.foldKana, q = KN.yomi.alts(raw).find((a) => f(t).includes(a)) || fold(String(raw).trim());
+    let i = 0;
+    while (i < t.length && !f(t.slice(i)).startsWith(q)) i++;
+    if (i === t.length) return t;
+    let j = i + 1;
+    while (j < t.length && f(t.slice(i, j)).length < q.length) j++;
+    return html`${t.slice(0, i)}<mark>${t.slice(i, j)}</mark>${t.slice(j)}`;
+  }
+
+  /** 一つの場所のまとまり。more があれば、残りの件数を押せる（紙で開く）。 */
+  function groupEl(g, raw, max, more) {
+    const rest = (g.count || 0) - Math.min(max, g.rows.length);
+    const sec = node(html`
+      <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}">
+        <h3 class="sa-head">${icon(g.ico)}${g.label}${g.count ? html`<b>${g.count}</b>` : ""}</h3>
+        <div class="sa-rows"></div>
+        ${rest > 0 ? (more ? html`<button type="button" class="sa-link sa-more">ほか ${rest}件</button>` : html`<p class="sa-note">ほか ${rest}件</p>`) : ""}
+      </section>`);
+    const box = sec.querySelector(".sa-rows");
+    g.rows.slice(0, max).forEach((x) => {
+      const b = node(html`
+        <button type="button" class="sa-row${x.text ? " is-text" : ""}">
+          <span class="sa-title">${marked(x.title, raw)}</span>
+          ${x.sub ? html`<span class="sa-sub">${x.sub}</span>` : ""}
+        </button>`);
+      b.addEventListener("click", () => go(x.go, raw));
+      box.append(b);
+    });
+    if (rest > 0 && more) sec.querySelector(".sa-more").addEventListener("click", more);
+    return sec;
+  }
+
+  /** 日付の言葉と設定の入口も、記録と同じまとまりで（数は出さない）。 */
+  const jumps = (r) => [
+    ...(r.when.length ? [{ id: "when", ico: "calendar", label: "カレンダー", rows: r.when }] : []),
+    ...(r.settings.length ? [{ id: "set", ico: "gear", label: "設定", rows: r.settings.map((x) => ({ title: x.label, go: { set: x.path } })) }] : []),
+  ];
+
   /** 窓の下と同じ並びの紙。at の場所があれば、そこまで送って開きます。 */
   function open(raw, from, at) {
     const r = find(raw, from);
     const body = node(html`<div class="sa"></div>`);
-    r.groups.forEach((g) => {
-      const sec = node(html`
-        <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}">
-          <h3 class="sa-head">${icon(g.ico)}${g.label}<b>${g.count}</b></h3>
-          <div class="sa-rows"></div>
-          ${g.more ? html`<p class="sa-note">ほか ${g.more}件</p>` : ""}
-        </section>`);
-      const box = sec.querySelector(".sa-rows");
-      g.rows.forEach((x) => {
-        const b = node(html`
-          <button type="button" class="sa-row">
-            <span class="sa-title">${x.title}</span>
-            <span class="sa-sub">${x.sub}</span>
-          </button>`);
-        b.addEventListener("click", () => go(x.go, raw));
-        box.append(b);
-      });
-      body.append(sec);
-    });
-    const jump = (ico, title, sub, fn) => {
-      const b = node(html`
-        <button type="button" class="sa-row sa-jump">
-          <span class="sa-title">${icon(ico)}${title}</span>
-          <span class="sa-sub">${sub}</span>
-        </button>`);
-      b.addEventListener("click", fn);
-      body.append(b);
-    };
-    if (r.when) jump("calendar", r.when.label, "daily のその月へ", () => go({ screen: "archive", day: monthDay(r.when.ym) }, raw));
-    r.settings.forEach((x) => jump("gear", x.label, "設定", () => go({ set: x.path }, raw)));
+    r.groups.concat(jumps(r)).forEach((g) => body.append(groupEl(g, raw, LIMIT)));
     if (r.bodyNote) {
       body.append(node(html`<p class="sa-note">${r.bodyNote === "loading"
         ? "日記の本文は読み込み中です"
         : "日記の本文はいま読めません"}</p>`));
     }
-    if (!r.groups.length && !r.when && !r.settings.length) {
+    if (!r.groups.length && !r.when.length && !r.settings.length) {
       body.append(node(html`<p class="sa-note">見つかりませんでした</p>`));
     }
     handle = KN.ui.sheet({ title: `「${raw.trim()}」をぜんぶから`, content: body });
@@ -396,6 +474,7 @@
       if (S && S.goTo) S.goTo([{ id: "" }, ...to.set.map((id) => ({ id }))]);
       return;
     }
+    if (to.run) { to.run(); return; }
     const scr = to.screen;
     /* 先に移ってから日を置く——移るとき app.js の show() が、出ていく
        画面の日で共通の日を上書きするので。 */
@@ -408,6 +487,9 @@
     if (KN.app.activeScreen() !== scr) KN.app.showScreen(scr);
     const S = KN.screens[scr];
     if (to.day) {
+      /* 着いた席の探す窓は閉じる。開いたままだと、その日が結果の下に隠れて「押しても何も起きない」に見える。 */
+      const box = document.querySelector(`#screen-${scr} .js-search`);
+      if (box) box.dispatchEvent(new Event("kn-close"));
       if (scr === "todo" && S.goDay) S.goDay(to.day);
       else { U.dayShare.set(to.day); if (S && S.render) S.render(); }
       return;
@@ -422,5 +504,5 @@
     }
   }
 
-  KN.searchAll = { find, pastWhen, hint, open, go, LIMIT };
+  KN.searchAll = { find, pastWhen, daysWhen, hint, open, go, LIMIT };
 })();

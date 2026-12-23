@@ -697,12 +697,18 @@
      どの画面も押すと丸ごと組み直すので、選んだ地は一瞬で跳ぶ。押す前の地の箱を覚えておき、
      組み直したあと（面の移りで遅れることもあるので数フレーム待つ）新しく選ばれたボタンの地
      （`::before`）を、もといた箱から滑らせる。書くのはそのボタンの上だけ（--seg-dx / --seg-sx）。
+     面の札（.wk-faces・.sc-nav）は組をまたいでも一本の下線で、札の下の中身も同じ向きから寄る（turn）。
      --------------------------------------------------------------- */
+  /** 面が替わった：中身が行く向きから少しだけ寄って入る。dir … 1＝右の札・奥へ、-1＝左の札・戻る。
+      `translate` で動かす（指につく器が握る transform と取り合わない。docs/traps.md）。 */
+  function turn(el, dir) {
+    if (el && dir && !still()) el.animate([{ opacity: .3, translate: `${dir * 24}px 0` }, { opacity: 1, translate: "0 0" }], { duration: ms("--m-nav"), easing: ease("--ease-out") });
+  }
   document.addEventListener("click", (e) => {
-    const b = e.target && e.target.closest && e.target.closest(".seg > .seg-btn");
+    const b = e.target && e.target.closest && e.target.closest(".seg > .seg-btn, .sc-tabs > .sc-tab");
     if (!b || still() || b.getAttribute("aria-pressed") === "true") return;
-    const seg = b.parentElement;
-    const was = seg.querySelector(':scope > .seg-btn[aria-pressed="true"]');
+    const FACES = ".wk-faces, .sc-nav", seg = b.closest(FACES) || b.parentElement;
+    const was = seg.querySelector(':is(.seg-btn, .sc-tab)[aria-pressed="true"]');
     if (!was) return;
     const a = was.getBoundingClientRect(), at = b.getBoundingClientRect();
     const cx = at.left + at.width / 2, cy = at.top + at.height / 2;
@@ -710,7 +716,7 @@
     const look = () => {
       /* 組み直されていれば、押した場所にいるのは新しいボタン。 */
       const hit = document.elementFromPoint(cx, cy);
-      const now = hit && hit.closest && hit.closest('.seg > .seg-btn[aria-pressed="true"]');
+      const now = hit && hit.closest && hit.closest(':is(.seg > .seg-btn, .sc-tabs > .sc-tab)[aria-pressed="true"]');
       if (!now) { if (++tries < 30) requestAnimationFrame(look); return; }
       const r = now.getBoundingClientRect();
       if (!r.width) return;
@@ -720,13 +726,14 @@
       void now.offsetWidth;
       now.classList.add("is-seg-slide");
       now.addEventListener("animationend", () => now.classList.remove("is-seg-slide"), { once: true });
+      for (let n = now.closest(FACES); n && (n = n.nextElementSibling);) turn(n, at.left > a.left ? 1 : -1);
     };
     requestAnimationFrame(look);
   }, true);
 
   /** 送りの behavior。JS で "smooth" と書いた送りはブラウザが「動きを減らす」でも止めないので、ここを通す（P7）。 */
   const smooth = () => (still() ? "auto" : "smooth");
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, EVENTS };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

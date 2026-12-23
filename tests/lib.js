@@ -4,11 +4,14 @@
    - 文脈は serviceWorkers: "block" で作る——初めて開くと Service Worker が
      入れ替わって一度読み直し、試験の途中で画面が組み直されるので。
    - 立ち上げを待ってから 300ms 置く（CLAUDE.md の「テストの回し方」）。 */
+const fs = require("fs");
 const http = require("http");
+const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const zlib = require("zlib");
 
-const PORT = 8765;
+const PORT = Number(process.env.KN_PORT) || 8765;  // KN_PORT：別の置き場の写しを、手元の編集とぶつからずに試す（tools/rig/snap.sh）
 const ROOT = path.resolve(__dirname, "..");
 const URL = `http://localhost:${PORT}/index.html`;
 
@@ -82,7 +85,7 @@ const abortNoise = (e) => /ResizeObserver loop/i.test(String(e)) ||
     unfold：畳んだ面（js/util.js の FOLDED）のうち、開いて確かめるものの名前。読み直しても開いたまま。
     stamps：時計を止めても、事象の時刻（e.timeStamp）は本物のまま（CDP の timestamp が届く）。playwright の時計は
     e.timeStamp を「頁が初めて読んだ時刻」にすり替えるので、重い機械では指の速さが読み違えられる（tests/README.md）。 */
-async function open({ viewport = { width: 390, height: 844 }, before, touch = false, timezoneId, nudge = false, moment = false, bookFirst = false, weekFirst = false, live = false, unfold = [], scrollbars = false, stamps = false } = {}) {
+async function open({ viewport = { width: 390, height: 844 }, before, touch = false, timezoneId, nudge = false, moment = false, bookFirst = false, weekFirst = false, live = false, unfold = [], scrollbars = false, stamps = false, disk = false } = {}) {
   await ensureServer();
   /* playwright はここで読む——ブラウザの要らない台本（registry）が、playwright の
      無いところでも走れるように。 */
@@ -92,16 +95,19 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   /* 外へは出られない（試験は外に触れない）：外の宛先は空き口を代理にして、つながらずに落ちる。台本の route は先に当たる。
      route は頁が去る瞬間に始まった要求を素通しする（lost-record の鍵の取り直し）——それもここで止まる。WebKit は手元で確かめられないので Chromium だけ。
      KN_NET_GUARD：数えるときは、宛先を書き留めて断る代理をここに渡す。 */
-  const browser = await require("playwright")[webkit ? "webkit" : "chromium"]
-    .launch(webkit ? {} : { proxy: { server: process.env.KN_NET_GUARD || "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
-      ...(scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}) });
+  const engine = require("playwright")[webkit ? "webkit" : "chromium"];
+  const launch = webkit ? {} : { proxy: { server: process.env.KN_NET_GUARD || "http://127.0.0.1:9", bypass: "localhost,127.0.0.1" },
+    ...(scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}) };
   /* KN_TZ=Asia/Tokyo：頁の時間帯（台本が timezoneId を渡していれば、そちらが勝つ）。機械と門は UTC なので、
      日本の朝（0〜9時。UTC ではまだ前の日）にだけ出る取り違えは、ふだんの回し方では見えない。
      台本の側の日付も揃えるなら、node にも同じ TZ を渡す（`TZ=Asia/Tokyo KN_TZ=Asia/Tokyo KN_CLOCK=07:30`）。 */
   const tz = timezoneId || process.env.KN_TZ;
-  const ctx = await browser.newContext({ serviceWorkers: "block", viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}),
-    ...(tz ? { timezoneId: tz } : {}) });
-  const page = await ctx.newPage();
+  const cx = { serviceWorkers: "block", viewport, ...(touch ? { hasTouch: true, isMobile: true } : {}), ...(tz ? { timezoneId: tz } : {}) };
+  /* disk：端末と同じく、置き場をディスクに持つ文脈で開く（既定の使い捨ては、置き場をメモリに持つ）。 */
+  const dir = disk ? fs.mkdtempSync(path.join(os.tmpdir(), "kn-")) : null;
+  const ctx = dir ? await engine.launchPersistentContext(dir, { ...launch, ...cx }) : await (await engine.launch(launch)).newContext(cx);
+  const browser = dir ? { close: async () => { await ctx.close(); fs.rmSync(dir, { recursive: true, force: true }); } } : ctx.browser();
+  const page = (dir && ctx.pages()[0]) || await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => { if (!abortNoise(e)) errors.push(String(e)); });
   /* CSP（R29）が何かを止めたら、それもエラーとして数える——iPhone で黙って
@@ -162,7 +168,6 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
     見るのは open() の開いた頁だけ（台本があとで開く頁は数えない）。 */
 let coverN = 0;
 async function coverCSS(browser, page, dir) {
-  const fs = require("fs");
   await page.coverage.startCSSCoverage({ resetOnNavigation: false });
   const close = browser.close.bind(browser);
   browser.close = async (...a) => {
@@ -236,6 +241,13 @@ async function pen(page) {
   await b.click();
 }
 
+/** 届いた本文を字に。Dropbox へ送る控えは gzip（保1 ⑤）なので解いてから。分けて送る途中の切れなど解けないものは字のまま。 */
+function unzText(buf) {
+  if (!buf) return "";
+  if (buf.length > 1 && buf[0] === 0x1f && buf[1] === 0x8b) { try { return zlib.gunzipSync(buf).toString("utf8"); } catch (_) { /* 途中 */ } }
+  return Buffer.from(buf).toString("utf8");
+}
+
 /** 偽の Dropbox（tests/restore-drill.js・desk-windows.js）。`on` は page か context（窓二つで分け合う）。
     files（path → 中身）は端末をまたいで一つ渡す。uploads に置いた path を足す。 */
 async function fakeDropbox(on, files, uploads) {
@@ -247,7 +259,13 @@ async function fakeDropbox(on, files, uploads) {
       if (init && init.body instanceof Blob && /dropboxapi\.com/.test(String(u))) {
         const headers = new Headers(init.headers || {});
         if (!headers.has("Content-Type") && init.body.type) headers.set("Content-Type", init.body.type);
-        init = { ...init, headers, body: await init.body.text() };
+        let blob = init.body;
+        /* 縮めた控え（保1 ⑤）は字に戻して見せる（字にすると gzip のバイト列が崩れる）。 */
+        const h2 = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        if (h2[0] === 0x1f && h2[1] === 0x8b) {
+          try { blob = await new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob(); } catch (_) { /* 途中の切れ */ }
+        }
+        init = { ...init, headers, body: await blob.text() };
       }
       return f.call(window, u, init);
     };
@@ -269,7 +287,7 @@ async function fakeDropbox(on, files, uploads) {
     if (u.pathname === "/2/files/upload") {
       if (arg.mode === "add" && files.has(arg.path)) return json(route, 409, { error_summary: "path/conflict/file/.." });
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) return json(route, 409, { error_summary: "path/conflict/file/.." });
-      files.set(arg.path, text(req));
+      files.set(arg.path, unzText(req.postDataBuffer()));
       uploads.push(arg.path);
       revs.set(arg.path, `r${++n}`);
       return json(route, 200, { name: arg.path.split("/").pop(), rev: revs.get(arg.path) });
@@ -307,4 +325,4 @@ async function toShop(page, { to = "list", tap = false } = {}) {
   await page.waitForFunction((to) => KN.app.activeScreen() === to, to);
 }
 
-module.exports = { toShop, abortNoise, fakeDropbox, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };
+module.exports = { toShop, abortNoise, fakeDropbox, unzText, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };

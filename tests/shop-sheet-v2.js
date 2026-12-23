@@ -51,9 +51,9 @@ const { open, checker } = require("./lib");
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     const n = s.querySelector(".pd-hero .js-name").getBoundingClientRect();
     const f = s.querySelector(".pd-hero .pd-fav").getBoundingClientRect();
-    return { right: f.left >= n.right - 1, same: Math.abs((f.top + f.bottom) / 2 - (n.top + n.bottom) / 2) < 12, w: f.width, focus: document.activeElement === s.querySelector(".js-name"), nh: n.height };
+    return { right: f.left >= n.right - 1, same: Math.abs((f.top + f.bottom) / 2 - (n.top + n.bottom) / 2) < 12, w: s.querySelector(".pd-hero .pd-fav svg").getBoundingClientRect().width, focus: document.activeElement === s.querySelector(".js-name"), nh: n.height };
   });
-  t.check("★は名前の右に小さく", lay.right && lay.same && lay.w <= 40, JSON.stringify(lay));
+  t.check("★は名前の右に小さく", lay.right && lay.same && lay.w <= 24, JSON.stringify(lay));
   t.check("名前の欄の当たりは 44px（redesign 11節）", lay.nh >= 44, JSON.stringify(lay));
   t.check("初めの欄は名前", lay.focus);
   await page.keyboard.type("詰め替え洗剤テスト");
@@ -66,8 +66,30 @@ const { open, checker } = require("./lib");
   /* 点検5：カタカナの手がかりはひらがなで打った品にも当たる。逆（ひらがなの「とり」→ トリートメント）は当てない。 */
   const kana = await page.evaluate(() => { const g = KN.store.guessCategory; return [g("ばなな"), g("ﾊﾞﾅﾅ"), g("トリートメント")]; });
   t.check("点検5：ばなな・ﾊﾞﾅﾅ は野菜・くだもの、トリートメントは肉に当たらない", kana[0] === "c-veg" && kana[1] === "c-veg" && kana[2] !== "c-meat", JSON.stringify(kana));
+  /* 名前から棚：絵の見出しを読み替える（store.js の SECTION_SHELF）。前の言葉の表は、よくある品の半分を「その他」に入れていた。 */
+  const shelf = await page.evaluate(() => {
+    const X = { veg: "大根 ごぼう ほうれん草 水菜 にんにく オレンジ なす 梨 枝豆 ミニトマト カット野菜 ベビーリーフ", meat: "ささみ さば たこ たらこ ほたて はまぐり カルビ 豚こま 鯛",
+      cold: "牛乳 豆腐 厚揚げ こんにゃく キムチ ちくわ プリン 冷凍うどん 冷凍ブロッコリー 冷凍食品 餃子", food: "米 食パン 餅 みりん 料理酒 酢 すし酢 天ぷら粉 桃缶 さば缶 キムチ鍋の素 のり ツナ缶 コンソメ ポテチ せんべい ガム ペンネ ナッツ",
+      drink: "水 お茶 コーヒー ビール 玄米茶 シャンパン スーパードライ ポカリスエット", daily: "ラップ 食品ラップ 電池 石けん 綿棒 歯磨き粉 化粧水 猫の砂 犬のおやつ 封筒 フライパン 洗濯ネット",
+      clean: "洗剤 食洗機用洗剤 ティッシュ ゴミ袋 重曹 トイレマジックリン アリエール", health: "マスク おむつ おしりふき 目薬 カイロ 湿布 パンパース 痛み止め", other: "ナゾの品" };
+    const bad = [], S = KN.store; let n = 0;
+    Object.entries(X).forEach(([c, v]) => v.split(" ").forEach((w) => { n++; if (S.guessCategory(w) !== `c-${c}`) bad.push(`${w}→${S.guessCategory(w)}`); }));
+    const own = ["お菓子", "お酒", "パン", "ペット用品"].map((name, i) => ({ id: `c-own${i}`, name, emoji: "", color: "", order: 30 + i }));
+    S.update((s) => { s.categories.push(...own); });
+    const mine = ["ポテチ", "ワイン", "クロワッサン", "猫の砂", "米", "大根"].map((w) => S.getCategory(S.guessCategory(w)).name).join();
+    S.update((s) => { s.categories = s.categories.filter((c) => !/^c-own/.test(c.id)); });
+    return { n, bad, mine };
+  });
+  t.check("名前から棚：よくある品がぜんぶ、店の棚どおり", shelf.bad.length === 0, `${shelf.n}品 ${shelf.bad.join(" ")}`);
+  t.check("自分で作った棚（お菓子・お酒・パン・ペット用品）があれば、そちらへ", shelf.mine === "お菓子,お酒,パン,ペット用品,食品,野菜・くだもの", shelf.mine);
   await page.click(".sheet.is-open .pd-fav");
-  await page.click(".sheet.is-open .js-memo-chip");   // V27：足す紙のメモは札を押すと欄が出る
+  const hop = await page.evaluate(async () => {   // V27：足す紙のメモは札を押すと欄が出る
+    const s = document.querySelector(".sheet.is-open"), b = s.querySelector(".sheet-body"); let top = 0;
+    s.querySelector(".js-memo-chip").click();
+    for (let i = 0; i < 30; i++) { await new Promise((r) => requestAnimationFrame(r)); top = Math.max(top, b.scrollTop); }
+    return { top, add: s.querySelector(".js-add").getClientRects().length };
+  });
+  t.check("メモの欄が開いて紙が伸びるあいだ、中身は跳ね上がらず「追加」も残る", hop.top < 2 && hop.add === 1, JSON.stringify(hop));
   await page.fill(".sheet.is-open .js-memo", "大きいほう");
   await page.click(".sheet.is-open .js-add");
   await page.waitForTimeout(600);
@@ -78,6 +100,20 @@ const { open, checker } = require("./lib");
     return p && it ? { cat: S.getCategory(p.categoryId).name, fav: !!it.fav, memo: it.memo, id: it.id } : null;
   });
   t.check("★とメモを付けて足せる", added && added.fav && added.memo === "大きいほう" && added.cat === "掃除・洗剤", JSON.stringify(added));
+  /* 前の推しで「その他」に入った品：記録は勝手に変えない。棚の頭の「棚に分ける」を押したときだけ移し、元に戻せる。手で「その他」を選んだ品は動かさない。 */
+  const stray = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const put = (name, o) => { const p = S.addProduct({ name, categoryId: "c-other" }); if (o) S.update((s) => { s.products.find((x) => x.id === p.id).catManual = true; }); S.addItem(p.id); return p.id; };
+    const ids = [put("だいこん"), put("みりん"), put("ナゾの品"), put("綿棒", 1)], at = () => ids.map((id) => S.getProduct(id).categoryId.slice(2)).join();
+    await wait(300); const btn = () => document.querySelector("#screen-list .shelf-sort"), was = at();
+    btn().scrollIntoView({ block: "center" }); await wait(200);
+    const r = btn().getBoundingClientRect(), hit = [r.top + 1, r.bottom - 2].every((y) => document.elementFromPoint(r.left + r.width / 2, y) === btn());   // 隣の行に覆われず、箱の全部が効く
+    btn().click(); await wait(500); const now = at(), gone = !btn();
+    [...document.querySelectorAll(".toast button")].pop().click(); await wait(500); const back = at(), again = !!btn();
+    S.update((s) => { s.items = s.items.filter((i) => !ids.includes(i.productId)); s.products = s.products.filter((p) => !ids.includes(p.id)); }); await wait(200);
+    return { was, now, gone, back, again, h: hit && r.height };
+  });
+  t.check("「その他」の品は、押したときだけ棚に分かれ、元に戻せる", stray.was === "other,other,other,other" && stray.now === "veg,food,other,other" && stray.gone && stray.back === stray.was && stray.again && stray.h >= 44, JSON.stringify(stray));
 
   /* 点検4：「トマト 3個 298円」は品名トマト・数はメモ・値段は一言の「298円を記録」から品物の紙の値段の欄へ（店は紙で選ぶ）。 */
   await page.waitForTimeout(400);
@@ -117,7 +153,7 @@ const { open, checker } = require("./lib");
   });
   t.check("直す紙は値段が先、カテゴリ・メモのカードはその下", ord);
   t.check("数量を出さない・値段の欄は下にある", !e1.qty && e1.price, JSON.stringify(e1));
-  /* V26：頭は行と同じ淡い地・字は地の字の色。値段を足す欄は枠の箱なし、お店の札は一列。 */
+  /* 頭は行の続き（地なし）・字は地の字の色。値段を足す欄は枠の箱なし、お店の札は一列。 */
   const look = await page.evaluate(() => {
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     /* color-mix は color(srgb 0〜1) で、ふつうの色は rgb(0〜255) で返る。 */
@@ -125,10 +161,10 @@ const { open, checker } = require("./lib");
     const hero = getComputedStyle(s.querySelector(".pd-hero"));
     const form = s.querySelector(".price-add");
     const chips = [...form.querySelectorAll(".chip")].map((c) => c.getBoundingClientRect().top);
-    return { bg: lum(hero.backgroundColor), fg: lum(getComputedStyle(s.querySelector(".pd-hero .js-name")).color),
+    return { clear: hero.backgroundColor === "rgba(0, 0, 0, 0)", fg: lum(getComputedStyle(s.querySelector(".pd-hero .js-name")).color),
       dashed: getComputedStyle(form).borderStyle.includes("dashed"), oneRow: chips.every((t) => Math.abs(t - chips[0]) < 1), n: chips.length };
   });
-  t.check("頭は淡い地に濃い字", look.bg > 0.7 && look.fg < 0.3, JSON.stringify(look));
+  t.check("頭は地なし（紙のまま）に濃い字", look.clear && look.fg < 0.3, JSON.stringify(look));
   t.check("値段を足す欄は枠の箱なし・お店の札は一列", !look.dashed && look.oneRow && look.n >= 2, JSON.stringify(look));
   const favOn = await page.evaluate(() => document.querySelector(".sheet.is-open .pd-fav").getAttribute("aria-pressed"));
   const rowStar = (id) => page.evaluate((id) => {
@@ -213,6 +249,29 @@ const { open, checker } = require("./lib");
       kana: ["トマト", "キャベツ", "パン", "テレビ", "きゅうり", "かぼちゃ"].every((w) => names.includes(w)) && !names.includes("とまと") };
   });
   t.check("点検16：絵の名前は 11px 以上・一字だけ落ちない・欄に例なし・外来語は片仮名", pick.n > 100 && pick.fs >= 11 && !pick.lone.length && !/例/.test(pick.ph) && pick.kana, JSON.stringify(pick));
+  /* 打ったまま「追加」を押していない値段：保存でも × でも記録される（前は「保存」が値段だけ捨てた）。店が決まらなければ紙に留まる。 */
+  const typed = async (how, pick) => {
+    await page.evaluate(() => { document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()); }); await page.waitForTimeout(600);
+    await page.evaluate((k) => { const p = KN.store.addProduct({ name: `値段の試し${k}` });
+      if (k.endsWith("店なし")) KN.store.get().stores.forEach((x) => KN.store.addPrice(p.id, { storeId: x.id, price: 200 }));
+      window.__pid = p.id; window.__n = KN.store.getProduct(p.id).prices.length; KN.productSheet.open(p.id); }, how + (pick || "")); await page.waitForTimeout(800);
+    await page.locator(".sheet.is-open .js-price").click(); await page.waitForTimeout(500);
+    for (const k of ["1", "4", "8"]) await page.locator(".keypad .key", { hasText: new RegExp(`^${k}$`) }).first().click();
+    await page.waitForTimeout(300);
+    const main = await page.evaluate(() => { const u = document.querySelector(".sheet.is-open .sheet-ok"); return u ? u.getClientRects().length : 0; });
+    await page.evaluate((h) => { const s = document.querySelector(".sheet.is-open"); s.querySelector(h === "×" ? ".js-close" : ".sheet-foot .btn-primary").click(); }, how); await page.waitForTimeout(700);
+    return page.evaluate((m) => { const ps = KN.store.getProduct(window.__pid).prices; return { add: ps.length - window.__n, has: ps.some((x) => x.price === 148), open: document.querySelectorAll(".sheet.is-open").length, two: m,
+      say: [...document.querySelectorAll(".toast")].map((x) => x.textContent.trim()).join("|") }; }, main);
+  };
+  const p1 = await typed("保存");
+  t.check("値段を打って「保存」＝値段も記録（元に戻すつき）。鍵盤の上に主の釦は一つ", p1.add === 1 && p1.has && !p1.open && /¥148/.test(p1.say) && /元に戻す/.test(p1.say) && !p1.two, JSON.stringify(p1));
+  await page.locator(".toast button", { hasText: "元に戻す" }).last().click(); await page.waitForTimeout(300);
+  t.check("その「元に戻す」で外れる", await page.evaluate(() => KN.store.getProduct(window.__pid).prices.length === window.__n));
+  const p2 = await typed("×");
+  t.check("値段を打って × でも記録される", p2.add === 1 && p2.has && !p2.open, JSON.stringify(p2));
+  const p3 = await typed("保存", "店なし");
+  t.check("店が決まっていなければ、捨てずに紙に留まる", p3.add === 0 && p3.open === 1 && /お店を選んで/.test(p3.say), JSON.stringify(p3));
+
   t.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   t.done();

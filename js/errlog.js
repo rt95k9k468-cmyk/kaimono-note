@@ -145,6 +145,30 @@
     });
   }
 
+  /* 読み込んだときに残っていた localStorage の鍵の名（名だけ・中身は読まない・メモリだけ）。いちばん先に
+     読むので、この起動で書いた鍵は混ざらない。live-idb が写しから戻したとき、開いた記録の left へ。 */
+  let keysAtStart = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k != null) keysAtStart.push(String(k).slice(0, 40));
+    }
+    keysAtStart = keysAtStart.sort().slice(0, 30);
+  } catch (_) { /* 読めない端末 */ }
+
+  /* 隠れていた時間（描画から引く）。rAF は隠れているあいだ来ないので、裏で起動すると
+     見えるまでが丸ごと描画に入る（2506662ms の一行）。読み込んだときもう隠れていれば最初から。 */
+  let hidMs = 0;
+  let hidAt = null;
+  try {
+    if (document.visibilityState === "hidden") hidAt = 0;
+    document.addEventListener("visibilitychange", () => {
+      const now = performance.now();
+      if (document.visibilityState === "hidden") { if (hidAt == null) hidAt = now; }
+      else if (hidAt != null) { hidMs += now - hidAt; hidAt = null; }
+    });
+  } catch (_) { /* 測れなければ引かない */ }
+
   /** app.js の boot() の終わりで一度。 */
   let launched = false;
   function ready() {
@@ -158,8 +182,23 @@
       openedFrom().then((from) => {
         try {
           const a = launches();
-          a.push({ from, entry, built, reload });
+          a.push({ from, entry, built, reload, paint: null });
           localStorage.setItem(LAUNCH_KEY, JSON.stringify(a.slice(-LAUNCH_MAX)));
+          /* 最初の画面を描き終えた時（二度目の rAF）。隠れていた時間は数えず、その秒を hid に残す。 */
+          requestAnimationFrame(() => requestAnimationFrame(() => {
+            try {
+              const now = performance.now();
+              const hid = hidMs + (hidAt == null ? 0 : now - hidAt);
+              const paint = Math.round(now - hid);
+              const b = launches();
+              const last = b[b.length - 1];
+              if (last && last.built === built && last.paint == null) {
+                last.paint = paint;
+                if (hid >= 1000) last.hid = Math.round(hid / 1000);
+                localStorage.setItem(LAUNCH_KEY, JSON.stringify(b));
+              }
+            } catch (_) { /* 控えは諦める */ }
+          }));
         } catch (_) { /* 控えは諦める */ }
       });
     } catch (_) { /* 控えで落ちない */ }
@@ -186,6 +225,7 @@
     } catch (_) { /* 測れない */ }
     const from = { net: "ネット", kept: "控え" };
     const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
+      + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（隠れ${l.hid}s除く）` : ""}`
       + ` | 組み終わり ${l.built}ms${l.reload ? " | 読み直し" : ""}`);
     /* 記録の大きさと、大きい棚（鍵の名前と字数だけ。中身は出さない）。枠は iPhone でおよそ260万字。 */
     let parts = "";
@@ -209,7 +249,18 @@
       }
       room = `枠 計 ${all}字 | 自動の控え ${snap}字`;
     } catch (_) { /* 測れない */ }
-    return [head, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
+    /* Dropbox に届いているか（保1）：最後に届いた時刻と大きさ・送りかけの位置・止まっている理由。件数には数えない。 */
+    let dbx = "";
+    try {
+      const d = KN.dropbox && KN.dropbox.status();
+      if (d && d.connected) {
+        const mb = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}MB` : `${Math.round(n / 1e3)}KB`);
+        dbx = `Dropbox | 届いた ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}${d.sent.raw ? `（元 ${mb(d.sent.raw)}）` : ""}` : "-"}`
+          + (d.part ? ` | 送りかけ ${mb(d.part.offset)}/${mb(d.part.size)}` : "") + (d.sender ? "" : " | 送る役でない")
+          + (d.error ? ` | ${d.error}` : "");
+      }
+    } catch (_) { /* 測れない */ }
+    return [head, dbx, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
   }
 
   /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------
@@ -280,5 +331,6 @@
       r.n ? `×${r.n}` : "", r.msg].filter(Boolean).join(" | "))].join("\n");
   }
 
-  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, snapParts, KEY, LAUNCH_KEY, version };
+  KN.errlog = { note, list, unseen, markSeen, clear, text, ready, launches, snapParts, KEY, LAUNCH_KEY, version,
+    keysAtStart: () => keysAtStart.slice() };
 })();

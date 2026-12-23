@@ -161,9 +161,10 @@
   function build() {
     veil = node(html`
       <div class="lock-veil" role="dialog" aria-modal="true" aria-label="ロック" hidden>
-        <button type="button" class="lock-away" aria-label="tasks へ">${icon("checklist")}</button>
+        <button type="button" class="lock-away" aria-label="daily へ">${icon("checklist")}</button>
         <button type="button" class="lock-cancel" aria-label="やめる">${icon("close")}</button>
         <div class="lock-ico">${icon("lock")}</div>
+        <div class="lock-face" aria-hidden="true"><b class="lock-day"></b><span class="lock-date"></span></div>
         <button type="button" class="lock-open">${icon("face-id")}<span>開ける</span></button>
         <div class="lock-dots" aria-hidden="true"></div>
         <div class="lock-pad">
@@ -197,6 +198,8 @@
     const n = Math.max(c && c.len ? c.len : 4, typed.length);
     veil.querySelector(".lock-dots").innerHTML =
       Array.from({ length: n }, (_, i) => `<span class="lock-dot${i < typed.length ? " is-on" : ""}"></span>`).join("");
+    /* 一つ打つごとに、日の数字が下から満ちる（頭の数字と同じ --p）。 */
+    veil.querySelector(".lock-day").style.setProperty("--p", `${(typed.length / n) * 100}%`);
     /* Face ID があれば、それを主に。番号の鍵盤は「番号」を押すまで畳みます。 */
     const bioFirst = !!devId() && !padOpen;
     veil.classList.toggle("is-bio-first", bioFirst);
@@ -269,7 +272,13 @@
     const on = shut || (enabled() && shield && (guards(here) || diaryShown(here)));
     if (on && !veil) build();
     if (!veil) return;
-    if (on && veil.hidden) { typed = ""; dots(); }
+    if (on && veil.hidden) {
+      typed = "";
+      dots();
+      const d = new Date();
+      veil.querySelector(".lock-day").textContent = d.getDate();
+      veil.querySelector(".lock-date").textContent = `${d.getMonth() + 1}月 ${KN.util.WEEKDAYS[d.getDay()]}曜日`;
+    }
     veil.hidden = !on;
     /* 被せただけ（閉じてはいない）ときは、鍵盤も出しません。 */
     veil.classList.toggle("is-shield", on && !shut);
@@ -377,7 +386,7 @@
 
   /* 新しく決める番号は 4桁か6桁。前に決めた番号（4〜12桁）は、そのまま通します。 */
   async function askCode(title, fresh) {
-    const v = await KN.ui.prompt({ title, label: fresh ? "4桁か6桁" : "番号", inputMode: "numeric", secret: true, okLabel: "OK" });
+    const v = await KN.ui.prompt({ title, label: fresh ? "4・6桁" : "番号", inputMode: "numeric", secret: true, okLabel: "OK" });
     if (v == null) return null;
     const code = String(v).replace(/\D/g, "");
     if (fresh ? !(code.length === 4 || code.length === 6) : (code.length < 4 || code.length > 12)) {

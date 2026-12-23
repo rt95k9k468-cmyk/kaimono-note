@@ -3,6 +3,7 @@
 
    節気の初日（年24回）は、その日いちばん最初に帯（#head）が見えたとき一度だけ、窓に季節の粒が
    流れる（春は花びら・夏は青葉・秋は紅葉・冬は雪）。元日と祝日は、窓に一度だけ光が渡る。
+   - ふつうの日も、その日はじめて見たときは一枚めくる（leaf）：前に開いた日の一枚が綴じ目からちぎれて落ち、下が今日の頁。
    - 一日一度。見たことは記録の外の鍵（`kn-moment-seen`＝その日）に置く。書き出し・控えに乗らない。
    - 帯が見えていないとき（設定の上・裏にいる）は見せず、印も付けない——次に見えたときに。
    - 動きを減らす設定では出さない。動かすのは transform と opacity だけ（WAAPI）。
@@ -99,7 +100,37 @@
     return true;
   }
 
+  /** 一枚めくる。前に開いた日（記録の外の鍵 kn-leaf）の一枚をかぶせ、右の角からちぎって落とす。起動の終わりと、毎分の拍で呼ぶ。 */
+  function leaf() {
+    const day = KN.util.todayKey(), head = document.getElementById("head");
+    if (document.visibilityState !== "visible" || seen() > day) return false;
+    let was = "";
+    try { was = localStorage.getItem("kn-leaf") || ""; if (was !== day) localStorage.setItem("kn-leaf", day); } catch (_) { return false; }
+    const p = was && was < day ? KN.util.dayTitleParts(was) : null;
+    const box = head && !head.hidden && head.getBoundingClientRect();   // 頭の段（.topbar）は横にした電話では箱を持たない
+    if (!p || !box || box.height < 1 || KN.motion.still()) return false;
+    /* 鍵の覆いの上と、書いている途中（紙が開いている・欄に居る。真夜中の日記）では、めくらない。 */
+    if (document.querySelector(".is-locked, .sheet.is-open") || /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) return false;
+    const el = document.createElement("div");
+    el.className = "leaf";
+    el.dataset.ink = KN.util.inkOf(was);
+    el.setAttribute("aria-hidden", "true");
+    el.style.left = `${box.left}px`;
+    el.style.top = `${box.top}px`;
+    el.innerHTML = `<div><b>${p.d}</b><p>${p.m}月 ${p.w}</p></div>`;
+    document.body.append(el);
+    setTimeout(() => el.remove(), KN.motion.ms("--m-leaf") + 400);   // 先に約束する（動きが始まらない端末でも、覆ったまま残さない）
+    const a = el.animate([
+      { transform: "none" },
+      { transform: "none", offset: .26, easing: "cubic-bezier(.4, 0, .6, 1)" },
+      { transform: "translateY(4px) rotate(2.2deg)", offset: .5, easing: "cubic-bezier(.55, 0, .9, .55)" },
+      { transform: `translate(-6%, ${window.innerHeight - box.top + 60}px) rotate(13deg)` },
+    ], { duration: KN.motion.ms("--m-leaf"), fill: "both" });
+    a.onfinish = a.oncancel = () => el.remove();
+    return true;
+  }
+
   window.addEventListener("load", () => setTimeout(maybe, KN.motion.ms("--m-flash")));
 
-  KN.moment = { maybe, kindOf, grainOf };
+  KN.moment = { maybe, leaf, kindOf, grainOf };
 })();

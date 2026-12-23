@@ -44,13 +44,18 @@
       fab: !!b.closest(".add-fab, .fab-menu-b") } : null;
   }, true);
 
+  /** 押してから時間のたった手つき（＋を押したまま選ぶ）でも、紙はその指の所から育つ。 */
+  function pressAt(x, y) { const el = document.querySelector("#dock .add-fab"); pressed = { x, y, t: Date.now(), el, fab: true }; }
+
   const still = () => !!(window.matchMedia
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  /* 欄の中のカーソルの行が見えるよう、欄の送り位置だけを動かす。行の高さは同じ幅・同じ字の
-     写し（見えない div）で測る。 */
+  /* カーソルの行を見せる。中で送る欄は欄を、中身ぶん伸びる欄（.grow-field）は紙を、隠れたぶんだけ送る。
+     行の高さは同じ幅・同じ字の写し（見えない div）で測る。 */
   function keepCaretInView(ta) {
-    if (document.activeElement !== ta || ta.scrollHeight <= ta.clientHeight) return;
+    if (document.activeElement !== ta) return;
+    const own = ta.scrollHeight > ta.clientHeight, sc = own ? ta : ta.closest(".sheet-body");
+    if (!sc || sc.scrollHeight <= sc.clientHeight) return;
     const cs = getComputedStyle(ta);
     const m = document.createElement("div");
     ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textAlign",
@@ -65,9 +70,27 @@
     document.body.appendChild(m);
     const top = at.offsetTop, bottom = top + at.offsetHeight;
     m.remove();
-    const pad = parseFloat(cs.paddingBottom) || 0;
-    if (bottom + pad > ta.scrollTop + ta.clientHeight) ta.scrollTop = bottom + pad - ta.clientHeight;
-    else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
+    if (own) {
+      const pad = Math.min(parseFloat(cs.paddingBottom) || 0, 16);
+      if (bottom + pad > ta.scrollTop + ta.clientHeight) ta.scrollTop = bottom + pad - ta.clientHeight;
+      else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
+      return;
+    }
+    /* 紙は開く途中で縮んで見える（scale）ので、縮みを戻した長さで比べる。底は、底に貼った帯の上端。 */
+    const s = sc.getBoundingClientRect(), k = s.height / sc.offsetHeight || 1, foot = sc.querySelector(".sheet-foot");
+    const y = (el) => (el.getBoundingClientRect().top - s.top) / k;
+    const air = (bottom - top) / 2, at0 = y(ta), floor = Math.min(sc.clientHeight, foot ? y(foot) : 1e9) - air;
+    if (at0 + bottom > floor) sc.scrollTop += at0 + bottom - floor;
+    else if (at0 + top < air) sc.scrollTop -= air - at0 - top;
+  }
+
+  /** 紙の閉じた姿を、箱 b（押した物・帰り先）へ重ねる。cx・cy … 開いた紙の真ん中。 */
+  function layOn(el, cx, cy, b) {
+    const put = (k, v) => el.style.setProperty(k, v);
+    put("--sx", `${(b.left + b.width / 2 - cx).toFixed(1)}px`);
+    put("--sy", `${(b.top + b.height / 2 - cy).toFixed(1)}px`);
+    put("--kx", (b.width / el.offsetWidth).toFixed(4));
+    put("--ky", (b.height / el.offsetHeight).toFixed(4));
   }
 
   /** 押されたところから育てる支度。育てないなら null。 */
@@ -79,12 +102,11 @@
     if (still()) return null;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    /* いまの transform は translate(-50%, 100%)——**100% ＝ 自分の高さ**
+    /* いまの transform は translate(0, 100%)——**100% ＝ 自分の高さ**
        なので、開いたときの箱は、いま測った箱を高さぶん上へ戻したもの。 */
-    const cx = r.left + r.width / 2;
-    const cy = r.top - r.height / 2;
-    el.style.setProperty("--sx", `${(pressed.x - cx).toFixed(1)}px`);
-    el.style.setProperty("--sy", `${(pressed.y - cy).toFixed(1)}px`);
+    const o = pressed.el && pressed.el.getBoundingClientRect();
+    layOn(el, r.left + r.width / 2, r.top - r.height / 2, o && o.width ? o : { left: pressed.x - 22, top: pressed.y - 22, width: 44, height: 44 });
+    el.classList.toggle("is-ink", pressed.fab);
     /* 畳んだ姿は、**動きを止めたまま**確定させます。三行とも要ります。
 
        ここを一行でも落とすと、これまでどおり下からせり上がるだけになります
@@ -130,7 +152,7 @@
     const f = fab && fab.getBoundingClientRect();
     const y = f && f.top + f.height / 2;
     if (!f || !f.width || y >= window.innerHeight || y <= 0) return null;
-    return { fab, x: f.left + f.width / 2, y };
+    return { fab, box: f };
   }
   function aimHome(el, seen, homeOf) {
     let live = fabAt();
@@ -141,12 +163,13 @@
       const t = homeOf();
       const b = t && t.isConnected && t.getBoundingClientRect();
       const y = b && b.top + b.height / 2;
-      at = b && b.width && y > 0 && y < window.innerHeight ? { fab: t, x: b.left + b.width / 2, y } : null;
+      at = b && b.width && y > 0 && y < window.innerHeight ? { fab: t, box: b } : null;
+      el.classList.remove("is-ink");   // ＋の四角ではない所へは、薄れて帰る
       live = at && !document.documentElement.classList.contains("kb-open") ? at : null;
     }
     if (!at) return null;
     let r = el.getBoundingClientRect();
-    /* いまの姿は translate(-50%, 0)（開いた姿）。ずれていればそのぶんを引いて、
+    /* いまの姿は translate(0, 0)（開いた姿）。ずれていればそのぶんを引いて、
        --sx/--sy が測る相手（開いた箱の真ん中）を出します。 */
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
     if (!live) {
@@ -157,10 +180,7 @@
       el.style.maxHeight = "none";
       r = el.getBoundingClientRect();
     }
-    const cx = r.left + r.width / 2 - (m.e + el.offsetWidth / 2);
-    const cy = r.top + r.height / 2 - m.f;
-    el.style.setProperty("--sx", `${(at.x - cx).toFixed(1)}px`);
-    el.style.setProperty("--sy", `${(at.y - cy).toFixed(1)}px`);
+    layOn(el, r.left + r.width / 2 - m.e, r.top + r.height / 2 - m.f, at.box);
     return at.fab;
   }
 
@@ -424,11 +444,10 @@
     const t = getComputedStyle(el).transform;
     const m = t && t !== "none" ? new DOMMatrixReadOnly(t) : null;
     const dy = m ? m.m42 : 0;
-    /* 横は、真ん中に置く translate(-50%) から外れたぶん（左端から払っていた紙。V19）。 */
-    const dx = m ? m.m41 + r.width / 2 : 0;
+    const dx = m ? m.m41 : 0;   // 左端から払っていた紙（V19）
     return { left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy };
   }
-  const REST = "translate(-50%, 0px)";
+  const REST = "translate(0, 0px)";
   /* カードの箱へ重ねる transform（紙の真ん中を軸に、寄せて縮める）。 */
   function cardShift(s, b) {
     const W = s.right - s.left, H = s.bottom - s.top;
@@ -443,7 +462,7 @@
      右へ寄り、丸は赤く、閉じ終わる一コマで本物へ跳ぶ。全部を写すと重いので、
      外へ出すと食い違う項目だけ（行のふつう・いま・ごろ・済みで洗い出した）。 */
   const BAKE = ["position", "left", "top", "right", "bottom", "display", "grid-template-columns", "grid-template-rows",
-    "width", "height", "min-width", "min-height", "font-size", "line-height", "font-weight", "letter-spacing",
+    "width", "height", "min-width", "min-height", "font-size", "line-height", "background-repeat", "font-weight", "letter-spacing",
     "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius",
     "overflow-x", "overflow-y", "z-index", "background-color", "background-image", "background-size", "background-position",
@@ -510,7 +529,7 @@
        置き直す。頭の丸薬の行き先（morphPill）も、この箱から出す。 */
     el._rest = s;
     el._refit = () => {
-      const l = el.offsetLeft - el.offsetWidth / 2, t = el.offsetTop;
+      const l = el.offsetLeft, t = el.offsetTop;
       el._rest = { left: l, top: t, right: l + el.offsetWidth, bottom: t + el.offsetHeight };
       if (run.playState === "running") run.effect.setKeyframes(frames(el._rest));
     };
@@ -577,7 +596,7 @@
     const frames = (r) => [{ transform: from.transform, opacity: 1 }, { opacity: 1, offset: .6 }, { transform: cardShift(s, r), opacity: 0 }];
     const timing = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle"), fill: "forwards" };
     const run = el.animate(frames(b), timing);
-    kids(el).forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0, offset: .5 }, { opacity: 0 }], timing));
+    kids(el).forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0, offset: .16 }, { opacity: 0 }], timing));   // 縮む前に消える（字をつぶして見せない）
     const g = cardGhost(card, b, z + 1, grow.hide, grow.bake);
     const fade = g.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], timing);
     card.style.visibility = "hidden";
@@ -655,27 +674,49 @@
      列に混ぜると、毎回そこを通ることになります。 */
   /* ---- 書きかけのまま閉じようとしたとき ----
 
-     ×、下へ払う、外を押す、左端から引く——どれも「やめる」の合図ですが、
-     **書いたものを捨てる合図ではありません**。開いたときの中身を覚えて
-     おいて、変わっていれば**そのまま保存します**。聞きません——保存の
-     ボタンがそこにあって、押せる状態で、中身が変わっているなら、答えは
-     もう決まっているので。
+     ×、下へ払う、外を押す、左端から引く——どれも「やめる」
+     の合図だが、**書いたものを捨てる合図ではない**。開いたときの中身を
+     覚えておき、変わっていれば**そのまま保存する**（聞かない）。
+     聞くのは、**押しても保存が通らなかったとき**だけ（体重が空、のような
+     検算で止まる紙）——「保存しない」を選ぶ道が無いと、直せない欄を抱えたまま出られなくなる。
 
-     聞くのは、**押しても保存が通らなかったとき**だけです（体重が空、の
-     ような検算で止まる紙）。そのときは閉じないので、それを合図に一度だけ
-     聞きます——「保存しない」を選ぶ道が無いと、直せない欄を抱えたまま
-     出られなくなるので。
-
-     **紙でも、設定の中の押しのける一枚でも、同じことをします。**だから
-     ここに一つだけ置いて、両方が借ります——二か所に書くと、片方だけ
-     直した日に「下へ払うと消えるが、左端から引くと残る」が起きます。
+     紙でも、設定の中の押しのける一枚でも同じものを借りる（二か所に書くと「下へ払うと消えるが、
+     左端から引くと残る」が起きる）。
 
      見張る範囲は**入れものぜんぶ**。`.sheet-body` の中だけを数えると、
-     やることの題の欄（hero にいる）を打ち替えただけだと「何も変わっていない」と判定され、
-     黙って捨てられる。欄がどの段にあるかは、書いた人にとって何の意味も持たない。
-     数えないのは帯（footer）の中だけ——押せば決まるものなので。 */
+     やることの題の欄（hero にいる）を打ち替えただけだと
+     「何も変わっていない」と判定され、黙って捨てられる。数えないのは帯（footer）の中だけ。 */
   /* watch … 欄に持たない値（小窓で決める日付・時刻・くりかえし）を字にして返す。見張りに足す（足さないと、
-     用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）は欄だけのまま。 */
+     用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）には draft.more で渡す。 */
+  /** edit … いまある記録を直す紙。変えるまで足もとの「保存」は色の無い「閉じる」（× と同じ）。変えた拍に「保存」へ
+      戻る——閉じる口が親指の所に来て、何も変えていないのに「直しました」と言わない（docs/usability.md）。 */
+  function restFoot(el, footer, tryClose, close) {
+    const b = footer && (footer.matches(".btn-primary") ? footer : footer.querySelector(".btn-primary"));
+    if (!b) return;
+    const word = b.textContent.trim(), lone = !footer.querySelector(".js-cancel");
+    let rest = null;
+    const paint = () => {
+      if (!el.isConnected && rest !== null) { EV.forEach((t) => document.removeEventListener(t, later, true)); return; }
+      const now = tryClose.rest(true);
+      if (now === rest) return;
+      rest = now;
+      b.classList.toggle("is-rest", rest);
+      if (lone) b.textContent = rest ? "閉じる" : word;
+    };
+    /* 小窓（紙の外）で決める値もあるので、画面ぜんぶの押し・打ちのあとに見る。 */
+    const later = () => { setTimeout(paint, 0); setTimeout(paint, 90); };
+    const EV = ["input", "change", "click", "keyup"];
+    EV.forEach((t) => document.addEventListener(t, later, true));
+    setTimeout(paint, 70);   // 見張りが落ち着いてから（makeGuard の settle）
+    el.addEventListener("click", (e) => {
+      if (!b.contains(e.target) || b.disabled || !tryClose.rest()) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      close();
+    }, true);
+    paint();
+  }
+
   function makeGuard({ el, footer, guard, watch, close, isClosed }) {
     const inFoot = (n) => !!(footer && footer.contains && footer.contains(n));
     const fields = () => [...el.querySelectorAll("input, textarea, select")]
@@ -707,9 +748,15 @@
        変えずに閉じても「保存できませんでした」が出る（お酒の紙。よく飲むものの札は紙を作ったあとに描く）。
        遅れた取り直しが先の一押しを呑めば、閉じると黙って捨てうる。 */
     let settled = false;
+    /* 取り直す前に欄や札が動いていたら、紙が自分で埋めたのか人が変えたのか判らない。「閉じる」（restFoot）には数えない
+       ——判らないときは、いつも保存する側へ。 */
+    const born = baseline;
+    let early = false, unsure = false;
+    ["input", "change", "click"].forEach((t) => el.addEventListener(t, () => { if (!settled) early = true; }, true));
     const settle = () => {
       if (settled) return;
       settled = true;
+      unsure = early && snapshot() !== born;
       clearTimeout(settleT);
       window.removeEventListener("pointerdown", settle, true);
       window.removeEventListener("keydown", settle, true);
@@ -719,8 +766,14 @@
     window.addEventListener("pointerdown", settle, true);
     window.addEventListener("keydown", settle, true);
 
+    /* 保存がまだ押せない（題の無い用事）のに字は書いてあるとき。黙って捨てず、下の問いへ。 */
+    const OFF = ".js-save:disabled, .btn-primary:disabled";
+    const stuck = () => guard === true && !!footer && ((footer.matches && footer.matches(OFF)) || (footer.querySelector && footer.querySelector(OFF)))
+      && fields().some((f) => !isTick(f) && f.type !== "hidden" && f.tagName !== "SELECT" && f.value.trim() && f.value !== f.defaultValue);
+
     /* 同じ見張りを、隠れる瞬間の書きかけの控え（下の keepDraft）も借ります。 */
     tryClose.changed = () => !isClosed() && snapshot() !== baseline;
+    tryClose.rest = (look) => (settled || look) && !unsure && !tryClose.changed();   // look … 見た目だけ（落ち着く前から「閉じる」で開く）
     tryClose.fields = fields;
     tryClose.settle = settle;   // 書きかけを埋め直す前に（reopen）
     return tryClose;
@@ -728,20 +781,21 @@
     function tryClose() {
       if (isClosed()) return;
       const btn = guard === false ? null : primary();
-      if (!btn || snapshot() === baseline) { close(); return; }
+      if (snapshot() === baseline || (!btn && !stuck())) { close(); return; }
       /* 保存のボタンを、そのまま押します。うまくいった紙は自分で閉じるので
          （どの保存も最後に handle.close() を呼びます）、**閉じたかどうか**が
          そのまま「保存できたか」の返事になります。
 
          保存が非同期な紙のために、返事は一拍おいて聞きます。 */
-      btn.click();
+      const before = new Set(toasts);
+      if (btn) btn.click();
       setTimeout(() => {
         if (isClosed()) return;
-        /* 「捨てる」ほうを ok に置くのは、confirm が**流された（外を押した・
-           Escape）ときに false を返す**からです。false ＝ 何もしない＝紙は
-           開いたまま、が安全側になります。 */
+        const why = [...toasts].find((t) => !before.has(t) && !t.acts);   // 「お店を選んでください」などは、この問いの裏に隠れて読めなかった
+        if (why) why.drop();
+        /* 「捨てる」ほうを ok に：confirm は流された（外を押した・Escape）ときに false を返し、紙は開いたまま＝安全側。 */
         confirm({
-          title: "保存できませんでした",
+          title: why ? why.text : "保存できませんでした",
           message: "書きかけのものが残っています。",
           okLabel: "保存しない",
           cancelLabel: "書きつづける",
@@ -789,7 +843,8 @@
       const list = g.fields();
       const keys = fieldKeys(list);
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        at: Date.now(), seat, kind: top.draft.kind, id: top.draft.id == null ? null : top.draft.id,
+        at: Date.now(), seat, kind: top.draft.kind, id: (typeof top.draft.id === "function" ? top.draft.id() : top.draft.id) || null,
+        more: top.draft.more && top.draft.more(),   // 欄に無い値（札や小窓で決めたこと）。戻すのは draft.put
         vals: list.map((f, i) => [keys[i], isTick(f) ? f.checked : String(f.value)]),
       }));
     } catch (_) { /* 置けなくても、隠れることは妨げない */ }
@@ -819,6 +874,7 @@
     setTimeout(() => {
       if (!h.el.isConnected) return;
       if (h.tryClose.settle) h.tryClose.settle();
+      if (d.more && h.draft.put) h.draft.put(d.more);
       d.vals.forEach((kv) => {
         if (!Array.isArray(kv)) return;
         const list = h.tryClose.fields();
@@ -934,10 +990,32 @@
   function recMorph(hero) {
     const to = hero.querySelector(".hero-node");
     const b = pressed && Date.now() - pressed.t < 800 && !pressed.fab ? pressed.el : null;
-    const from = b && b.isConnected && !b.closest(".sheet") && phone() ? b.querySelector(".ui-ico") : null;
+    const from = b && b.isConnected && !b.closest(".sheet") && phone() ? [...b.querySelectorAll(".ui-ico")].find(shownEl) : null;
     if (from && to) return { from, to };
     hero.classList.add("is-pop");
     return null;
+  }
+
+  /** 打っているあいだ（.kb-open）、足もとの主の釦が鍵盤の下に隠れている紙は、頭の右に同じ釦を出す——鍵盤を閉じる一手を省く。
+      見えているあいだと「閉じる」（変えていない直す紙。× がある）、値段の鍵盤（決める釦が盤の上に一つある）、まだ押せないうちは出さない。字は足もとの写し。 */
+  function topOk(el, foot) {
+    const main = foot.querySelector(".btn-primary");
+    if (!main || typeof IntersectionObserver !== "function") return;
+    const up = node(html`<button type="button" class="sheet-ok" hidden></button>`), box = el.querySelector(".sheet-body");
+    let seen = true;
+    const say = () => {
+      const w = main.textContent.trim(), busy = el.classList.contains("is-flow"), out = !seen && !busy;   // 伸び縮みの途中（flow）の背では決めない
+      if (busy) setTimeout(say, KN.motion.ms("--m-grow"));
+      if (up.textContent !== w) up.textContent = w;
+      up.hidden = !out || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
+      foot.classList.toggle("is-up", out);   // 隠れきらない帯の頭を、鍵盤の上にのぞかせない
+      foot.classList.toggle("is-out", out && box.scrollHeight - box.clientHeight < foot.offsetHeight + 16);   // はみ出すのが帯だけなら、場所も取らない
+    };
+    el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
+    up.addEventListener("click", () => main.click());
+    el.querySelector(".sheet-title").after(up);
+    new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: box, threshold: [0, .6, 1] }).observe(main);
+    new MutationObserver(say).observe(main, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   }
 
   function sheet(opts) {
@@ -961,7 +1039,7 @@
                 同じ並びです——色の面の上では、閉じるほうが先に目に入る側に
                 あったほうが、迷わずに出られます。 */""}
           <button class="icon-btn js-close" aria-label="閉じる">${icon("close")}</button>
-          <h2 class="sheet-title">${titleMark ? html`<span class="sheet-mark">${titleMark}</span>` : ""}${title || ""}</h2>
+          <h2 class="sheet-title">${titleMark ? html`<span class="sheet-mark">${titleMark}</span>` : ""}${KN.util.figured(title || "")}</h2>
           ${menu && menu.length
             ? html`<button class="icon-btn js-menu" aria-label="ほかの操作">${icon("more")}</button>`
             : ""}
@@ -999,6 +1077,7 @@
       const foot = node(html`<div class="sheet-foot"></div>`);
       foot.append(footer);
       el.querySelector(".sheet-body").append(foot);
+      topOk(el, foot);
     }
 
     /* Each sheet opened over another gets its own storey. Without this every
@@ -1014,33 +1093,14 @@
     el.style.zIndex = String(floor + 1 + depth * 2);
 
     sheetRoot().append(backdrop, el);
+    if (!KN.util.fitFields) el.querySelectorAll(".is-line").forEach((t) => fit(t));
     document.body.style.overflow = "hidden";
-    /* 出来事の名前を鳴らします。**いままで呼ばれていませんでした**
-       ——`sheetOpen` / `sheetClose` は motion.js に用意だけしてあって、
-       どこからも呼ばれない名前でした（--m-sheet-close が誰にも読まれて
-       いなかったのと同じ形です）。いまは震えも絵も持たない出来事ですが、
-       名前が現に呼ばれていれば、あとで手ごたえを足すのはここ一か所です。 */
+    /* 出来事の名前を鳴らす（いまは震えも絵も持たない。手ごたえを足すならここ一か所）。 */
     KN.motion.fire("sheetOpen");
 
     /* 押されたところから育てます（育てないなら null で、これまでどおり
        下からせり上がります）。 */
     const seed = grow && grow.from ? null : seedFrom(el);
-    if (seed) {
-      /* 押した丸から、いちど光がにじみ出ます。紙が育ちきるまでの一拍を、
-         ＋のあった場所が受け持つためのものです——紙が小さいあいだ、画面に
-         「どこから来たのか」を言うものが他にありません。
-         重ね順は覆いと同じ数にして、DOM の順で覆いの上・紙の下に置きます。 */
-      const bloom = node(html`<i class="sheet-bloom" aria-hidden="true"></i>`);
-      bloom.style.left = `${seed.x}px`;
-      bloom.style.top = `${seed.y}px`;
-      bloom.style.zIndex = String(floor + depth * 2);
-      sheetRoot().append(bloom);
-      /* 光は紙が育ちきるまでのあいだだけ。長さは CSS 側（--m-sheet-grow）
-         から出します——光は「紙より先に終わる」ことが決めごとなので、
-         紙の速さを直したら一緒についてこないと意味がありません。 */
-      setTimeout(() => bloom.remove(), KN.motion.ms("--m-sheet-grow") + 100);
-    }
-
     // Next frame so the transition runs.
     let unmorph = null;
     /* カードから膨らむときは、紙はカードの箱へ重ねたところから開いた場所へ広がります（growCard）。 */
@@ -1049,7 +1109,7 @@
     const begin = () => {
       if (grown && !closed && el._refit) el._refit();
       /* 行の丸薬から伸びるのは、押した点から育つときと、行から広がるとき（やること）。 */
-      if ((seed || grown) && morph && !closed) unmorph = morphPill(morph, el, floor + 1 + depth * 2);
+      if ((seed || grown) && morph && !closed) unmorph = morphPill(morph, el, floor + 3 + depth * 2);   // 絵は行の写しより上
       backdrop.classList.add("is-open");
       el.classList.add("is-open");
       if (!closed) toastsAside();
@@ -1058,7 +1118,7 @@
        足し終えたあと＝microtask）——次のコマで丸薬の影武者を組むと、動き出しの一コマが落ちる。 */
     if (grown) queueMicrotask(begin); else requestAnimationFrame(begin);
 
-    let closed = false;
+    let closed = false, thrown = false;
     function close() {
       if (closed) return;
       closed = true;
@@ -1067,7 +1127,7 @@
       const flying = unmorph && unmorph.flying();
       if (unmorph) unmorph();
       if ((seed || grown) && opts && opts.morph && opts.morph.back && !flying && !still()) {
-        morphBack(opts.morph, floor + 1 + depth * 2);
+        morphBack(opts.morph, floor + 3 + depth * 2);
       }
       /* カードへ縮んで帰る紙は、CSS の帰り道を走らせません（帰り道は
          onClose のあと、一覧を組み直してから決める。下の shrinkCard）。 */
@@ -1080,6 +1140,9 @@
         el.style.transition = "none";
       }
       /* カードへ縮む紙（ノート）は、＋ではなくカードへ帰る。 */
+      /* × を指で押すと、頭を掴んだ後始末（release の戻す滑り）が style に残っている。外さないと CSS の帰り道が効かず、
+         紙がその場で消える（指の端末だけ）。下へ払って閉じるときは、その滑りのまま。 */
+      if (!thrown && !shrinks && el.style.transition.startsWith("transform")) el.style.transition = "";   // 自分で消え方を決めた紙（書き終えた日記）はそのまま
       const home = seed && (seed.fab || homeOf) && !shrinks && !still() && el.classList.contains("is-from-origin")
         ? aimHome(el, seed.home, homeOf) : null;
       if (home) el.classList.add("is-homing");
@@ -1090,9 +1153,9 @@
       backdrop.classList.remove("is-open");
       el.classList.remove("is-open");
       KN.motion.fire("sheetClose");
-      /* 着いたところで＋が一度だけ受け止める。 */
+      /* 着いたところで＋の印が一度だけ受け止める（四角は紙がそのまま化けたものなので動かさない）。 */
       if (home) {
-        setTimeout(() => home.isConnected && home.animate(
+        setTimeout(() => home.isConnected && (home.querySelector("svg") || home).animate(
           [{ transform: "none" }, { transform: "scale(1.1)" }, { transform: "none" }],
           { duration: KN.motion.ms("--m-number"), easing: KN.motion.ease("--ease-out"), composite: "add" },
         ), KN.motion.ms("--m-sheet-home"));
@@ -1123,43 +1186,26 @@
       giveBack(opener, el);
     }
 
-    /* ---- 書きかけのまま閉じようとしたとき ----
-
-       ×、下へ払う、外を押す——どれも「やめる」の合図ですが、**書いたものを
-       捨てる合図ではありません**。開いたときの中身を覚えておいて、変わって
-       いれば**そのまま保存します**。聞きません——保存のボタンがそこにあって、
-       押せる状態で、中身が変わっているなら、答えはもう決まっているので。
-
-       聞くのは、**押しても保存が通らなかったとき**だけです（体重が空、
-       のような検算で止まる紙）。そのときは紙が閉じないので、それを合図に
-       従来どおり一度だけ聞きます——「保存しない」を選ぶ道が無いと、直せない
-       欄を抱えた紙から出られなくなるので。
-
-       ---- 見張る範囲は、紙ぜんぶ ----
-
-       ここは `.sheet-body` の中しか数えていませんでした。ところが**やること
-       の題の欄は頭（hero）にいます**——題を打ち替えただけだと「何も変わって
-       いない」と判定され、下へ払うと**黙って捨てられていました**。欄がどの
-       段にあるかは、書いた人にとって何の意味も持ちません。紙ぜんぶを見ます
-       （帯の中は押せば決まるものなので、そこだけ数えません）。 */
+    /* 書きかけのまま閉じようとしたとき：×・下へ払う・外を押すは「やめる」の合図で、**書いたものを捨てる合図ではない**。
+       開いたときの中身から変わっていれば、聞かずに**そのまま保存する**。聞くのは**押しても保存が通らなかったとき**だけ
+       （体重が空、のような検算で止まる紙。「保存しない」の道が無いと紙から出られない）。
+       見張る範囲は紙ぜんぶ——やることの題の欄は頭（hero）にいる。`.sheet-body` だけだと黙って捨てる。帯の中は数えない。 */
     const tryClose = makeGuard({ el, footer, guard, watch: opts && opts.watch, close, isClosed: () => closed });
+    if (opts && opts.edit) restFoot(el, footer, tryClose, close);
 
     backdrop.addEventListener("click", tryClose);
     el.querySelector(".js-close").addEventListener("click", tryClose);
 
-    /* Capping the sheet at the visible height (see --vvh) keeps it on screen,
-       but the field you tapped can end up below the fold of the sheet's own
-       scroller — which is exactly what happens entering a price near the
-       bottom of a long product. Bring it back into view once the keyboard has
-       finished arriving; it takes a few hundred milliseconds, and the sheet is
-       still resizing the whole time, so this checks back rather than trusting
-       one moment of it. */
+    /* 紙を見えている高さに収めても、押した欄が紙の中の送りの下に隠れることがある（長い品の値段）。鍵盤が出きって
+       紙が落ち着くまで数百ミリ秒かかるので、間を置いて何度か見て戻す。 */
     const scrollFieldIntoView = (field) => {
       const scroller = el.querySelector(".sheet-body");
       if (!scroller) return;
       const f = field.getBoundingClientRect();
       const s = scroller.getBoundingClientRect();
       if (f.top >= s.top + 4 && f.bottom <= s.bottom - 4) return;   // already visible
+      /* 伸びた長い欄は真ん中へ寄せない（書いている行が飛ぶ）。カーソルの行だけ見せる。 */
+      if (field.tagName === "TEXTAREA" && f.height > s.height * .6) { keepCaretInView(field); return; }
       field.scrollIntoView({ block: "center", behavior: KN.motion.smooth() });
     };
 
@@ -1169,15 +1215,18 @@
       /* 自分で送る欄（ノートの本文：中身ぶん伸びるので、真ん中へ寄せると
          題ごと飛ぶ。screen-notes.js の reveal）は任せてもらう。 */
       if (field.hasAttribute("data-own-scroll")) return;
+      /* 紙が伸びている途中（flow）の背では送らない——中身が跳ね上がって戻った。もう伸びられない背なら送る。 */
+      const still = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
       [140, 340, 620].forEach((ms) => setTimeout(() => {
-        if (document.activeElement === field) scrollFieldIntoView(field);
+        if (document.activeElement === field && still()) scrollFieldIntoView(field);
       }, ms));
       /* 長い本文の下のほうを押すと、カーソルは押した行に入るが、キーボードが上がって欄が
          縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見える。縮むたび、
          カーソルの行を欄の中へ戻す。 */
       if (field.tagName === "TEXTAREA" && window.ResizeObserver) {
-        const ro = new ResizeObserver(() => keepCaretInView(field));
+        const ro = new ResizeObserver(() => still() && keepCaretInView(field));
         ro.observe(field);
+        ro.observe(el.querySelector(".sheet-body"));
         field.addEventListener("blur", () => ro.disconnect(), { once: true });
       }
     });
@@ -1208,7 +1257,7 @@
     const head = el.querySelector(".sheet-head");
     const handleBar = el.querySelector(".sheet-handle");
 
-    const dragTo = (y) => { el.style.transform = `translate(-50%, ${y}px)`; };
+    const dragTo = (y) => { el.style.transform = `translate(0, ${y}px)`; };
     /** 戻す／閉じきる、どちらも「残りの道のりと指の勢い」から。 */
     const slideTo = (y) => {
       const h = el.getBoundingClientRect().height || 1;
@@ -1241,7 +1290,8 @@
       /* 下へ払って閉じるときは、**下へ帰します**。指が下へ送ったものが
          ＋のほうへ飛んで戻るのは、いま自分がした動きと逆なので。
          そのまま下まで滑らせながら閉じにいきます。 */
-      el.classList.remove("is-from-origin");
+      el.classList.remove("is-from-origin", "is-ink");
+      thrown = true;
       /* カードへ縮んで帰る紙は、払った場所から縮みます（shrinkCard）。 */
       const ms = grow && grow.back && !still() ? 0 : slideTo(h);
       tryClose();
@@ -1250,6 +1300,7 @@
          居ることになります。 */
       setTimeout(() => {
         if (closed || !el.isConnected) return;
+        thrown = false;
         dy = h; vy = 0;
         const back = slideTo(0);
         setTimeout(() => { if (!closed) el.style.transition = ""; }, back + 20);
@@ -1276,16 +1327,28 @@
       zone.addEventListener("touchcancel", () => release(false));
     });
 
-    /* pull … () => true のあいだ、中身が一番上まで送ってあれば、中身を下へ
-       引いても閉じる（ノートの書く紙）。一番上に居ない・上へ
-       送る指は、ふつうの送りのまま。取ると決めたら紙の払いと同じ扱い
-       （指につく・勢い・保存してから閉じる）。引いて更新ではない。 */
+    /* 中身が一番上まで送ってあれば、中身のどこを下へ引いても閉じる（iPhone の紙と同じ。頭まで指を伸ばさせない）。
+       一番上に居ない・上へ送る指は、ふつうの送りのまま。取ると決めたら紙の払いと同じ扱い
+       （指につく・勢い・保存してから閉じる）。引いて更新ではない。
+       退くのは、打っているあいだ（一度目の払いはキーボードを下げる。app.js）と、自分で縦に動く物（回し車・長い欄・
+       切り抜きの枠）。pull … () => true で、紙ごとに決める（ノートの書く紙）。 */
     const body = el.querySelector(".sheet-body");
-    if (opts && typeof opts.pull === "function" && body) {
+    const ownPull = opts && typeof opts.pull === "function" ? opts.pull : null;
+    const freeAt = (t) => {
+      if (document.documentElement.classList.contains("kb-open")) return false;
+      for (let n = t; n && n !== body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.touchAction === "none" || (/auto|scroll/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1)) return false;
+      }
+      return true;
+    };
+    /* 押すつもりの指のふるえで取らない（取ると click が出ない）。iOS が送りを始める 10px より手前で決める。 */
+    const TAKE = ownPull ? 2 : 7;
+    if (body) {
       let p0 = null, px0 = 0;
       body.addEventListener("touchstart", (e) => {
         p0 = null;
-        if (e.touches.length !== 1 || !isBottomSheet() || !opts.pull()) return;
+        if (e.touches.length !== 1 || !isBottomSheet() || !(ownPull ? ownPull() : freeAt(e.target))) return;
         if (KN.util.selecting(e)) return;
         if (body.scrollTop > 0) return;
         p0 = e.touches[0].clientY; px0 = e.touches[0].clientX;
@@ -1298,7 +1361,7 @@
         const y = e.touches[0].clientY;
         if (startY == null) {
           const my = y - p0, mx = e.touches[0].clientX - px0;
-          if (Math.abs(my) < 2 && Math.abs(mx) < 2) return;
+          if (Math.abs(my) < TAKE && Math.abs(mx) < TAKE) return;
           /* 下向きの縦で、まだ一番上に居るときだけ取る。早く決める——iOS は
              送りが始まってからの preventDefault を聞かない。 */
           if (!(my > 0 && my > Math.abs(mx) && body.scrollTop <= 0)) { p0 = null; return; }
@@ -1344,8 +1407,8 @@
   function focusableIn(el) {
     return [...el.querySelectorAll(
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
-      'textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )].filter((f) => f.offsetParent !== null);
+      'textarea:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]'
+    )].filter((f) => f.offsetParent !== null && f.getAttribute("tabindex") !== "-1");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -1356,6 +1419,7 @@
     }
     if (e.key === "Tab" && (popEls.length || openSheets.length)) {
       const box = popEls.length ? popEls[popEls.length - 1] : openSheets[openSheets.length - 1].el;
+      if (box.getAttribute("aria-modal") === "false") return;   // 横に並べた紙（パソコンのノート）は囲わない——一覧と席の列へ出られない
       const list = focusableIn(box);
       if (!list.length) return;
       const first = list[0], last = list[list.length - 1];
@@ -1445,26 +1509,17 @@
 
   /* ---------------- 行が動くところを見せる（FLIP） ----------------
 
-     この app の画面は、何かが変わるたびに**丸ごと組み直します**。作りとしては
-     正しい（画面が state のうつしになる）のですが、そのぶん、起きたことが
-     全部「瞬間移動」として出ます。一件足すと、上から二番目だった行がいつの
-     まにか三番目にいる。並び替えを押すと、一覧が別のものに置き換わっている。
-     何が起きたのかは、二枚の絵を見比べて自分で当てるしかありません。
-
-     組み直しの**前後**で同じ行がどこに居たかを測って、「もといた場所」から
-     いまの場所へ滑らせます。行そのものは新しい要素ですが、目には同じ行が
-     動いたように見えます——これが FLIP（First / Last / Invert / Play）です。
+     画面は変わるたびに**丸ごと組み直す**ので、起きたことが全部「瞬間移動」として出る。
+     組み直しの**前後**で同じ行の居場所を測り、
+     もといた場所からいまの場所へ滑らせる（First / Last / Invert / Play）。
 
        const settle = KN.ui.flipRows(host, ".item-wrap");  // 組む前に測る
        ...組み直す...
        settle();                                          // 測って、滑らせる
 
-     行は data-flip に自分の id を持ちます。持っていない行は素通りします。
-
-     **行き先が変わるときは動かしません。** 月をめくる・日を選ぶ・タブを移る
-     ときは一覧が丸ごと入れ替わるので、全部の行がいっせいに現れることに
-     なります。それは「編集の手ごたえ」ではなく、ただのちらつきです。
-     新しい行が半分を超えたら、動かさずに黙って置き換えます。
+     行は data-flip に自分の id を持つ（無い行は素通り）。**行き先が変わるときは動かさない**（月をめ
+     くる・日を選ぶ・タブを移る）——
+     全部の行がいっせいに現れて、ただのちらつきになる。新しい行が半分を超えたら黙って置き換える。
      長さと曲線は辞書の `--m-settle`・`--ease-settle`（docs/motion.md）。 */
 
   function flipRows(host, selector) {
@@ -1486,16 +1541,17 @@
     const first = new Map();
     const top0 = frame();
     host.querySelectorAll(selector).forEach((el) => {
-      const id = el.dataset.flip;
-      if (id) first.set(id, el.getBoundingClientRect().top - top0);
+      const id = el.dataset.flip, held = el.__from;   // __from … 手で運んできた行は、離した所から（時間割の drop）
+      if (held != null) delete el.__from;
+      if (id) first.set(id, (held != null ? held : el.getBoundingClientRect().top) - top0);
     });
 
     return () => {
       const rows = [...host.querySelectorAll(selector)].filter((el) => el.dataset.flip);
       if (!rows.length || !first.size) return;
-      const fresh = rows.filter((el) => !first.has(el.dataset.flip));
-      // 半分より多くが新顔なら、これは編集ではなく行き先の変更です。
-      if (fresh.length > rows.length / 2) return;
+      // 半分より多くが新顔なら、これは編集ではなく行き先の変更です（数えるのは行だけ。頭と旗の印は : で始まる）。
+      const own = rows.filter((el) => el.dataset.flip[0] !== ":");
+      if (own.filter((el) => !first.has(el.dataset.flip)).length > own.length / 2) return;
 
       /* **測るのを先に、まとめて。** 一行ずつ「測って→ずらして」と交互にすると、ずらした
          行のせいで次の行を測るたびに並べ直しが入ります（四十行で四十回。docs/motion.md の
@@ -1545,42 +1601,74 @@
     };
   }
 
-  /* ---------------- 弾み（済ませた瞬間だけの、短い火花） ----------------
+  /* 紙の中で段が増える・減るとき、跳ばずに寄せる。押した拍の前後で居場所を測り、紙の背を伸び縮みさせ、動いた段は
+     前の所から滑らせ、新しい段は薄れて入る。辿るのは背が変わった入れものの中だけ。作り直された行は、同じ字・同じ順の
+     前の行とみなす（みなさないと、変わっていない行まで点滅する）。 */
+  let flowing = [];
+  function flow() {
+    const s = [...document.querySelectorAll("#sheet-root > .sheet.is-open")].pop();
+    if (!s || KN.motion.still() || s.matches(".is-write, .is-note") || s.getAnimations().some((a) => a.transitionProperty)) return;
+    const seen = (e) => e.getClientRects().length > 0, was = new Map();
+    const at = (e) => { const r = e.getBoundingClientRect(); return { y: r.top, h: r.height, p: e.parentElement, c: e.classList[0] }; };
+    [s, ...s.querySelectorAll(":not(svg *)")].forEach((e) => { if (seen(e)) was.set(e, at(e)); });
+    requestAnimationFrame(() => {
+      if (!s.classList.contains("is-open")) return;
+      flowing.forEach((a) => a.cancel());
+      s.classList.remove("is-flow");
+      const A = was.get(s), B = at(s), tall = Math.abs(A.h - B.h) >= 1, go = [], walk = (p, up) => {
+        const kids = [...p.children].filter(seen), old = [...was].filter(([o, v]) => v.p === p && !o.isConnected);
+        if (kids.length > 60) return;   // 長い一覧（絵を選ぶ紙）は、入れ替わりを追わない
+        [1, 0].forEach((same) => kids.forEach((e) => {
+          const i = was.has(e) ? -1 : old.findIndex(([o, v]) => v.c === e.classList[0] && (!same || o.textContent === e.textContent));
+          if (i >= 0) was.set(e, old.splice(i, 1)[0][1]);
+        }));
+        /* 打っていた行が次の段へ下り、跡に打ち終えた行が座る（手順の Enter）：字はその場に残し、欄のほうを薄れて入れる。 */
+        const pen = kids.find((e) => was.has(e) && e.contains(document.activeElement)), y0 = pen && at(p).y + was.get(pen).y - was.get(p).y;
+        const left = pen && at(pen).y - y0 > 9 && kids.find((e) => !was.has(e) && Math.abs(at(e).y - y0) < 2);
+        if (left) was.delete(pen);
+        kids.forEach((e) => {
+          if (e === left) return;
+          const foot = e.matches(".sheet-foot");
+          if (foot && (B.h < A.h || getComputedStyle(e).position === "sticky")) return;   // 帯は組みのほうで下の端に付いている
+          const a = was.get(e), b = at(e), d = a && a.y - b.y;
+          if (!a || Math.abs(d - up) >= 1) go.push([e, a ? [{ translate: `0 ${d - up}px` }, {}] : [{ opacity: 0 }, { opacity: 0, offset: .7 }, {}]]);
+          if (a && !foot && (e.matches(".sheet-body, .sheet-body > *") || (Math.abs(a.h - b.h) >= 1 && !e.matches("button, .input, svg")))) walk(e, d);
+        });
+      };
+      s.classList.toggle("is-flow", tall);   // 帯の貼り付き（広い画面）を決めてから測る
+      walk(s, A.y - B.y);
+      const o = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
+      flowing = go.map(([e, k]) => e.animate(k, o));
+      if (!tall) return;
+      const h = s.animate([{ height: `${A.h}px` }, { height: `${B.h}px` }], o);
+      h.onfinish = () => s.classList.remove("is-flow");
+      flowing.push(h);
+    });
+  }
+  ["click", "change", "input"].forEach((n) => document.addEventListener(n, flow, true));
 
-     やることを済ませた・買うものを買った、その指の下だけに、小さな星が
-     一瞬散って消えます。褒賞ではなく、**その場で起きたことへの相槌**の
-     つもりなので、一度きり・250ms前後で終わり、居座りません。
-     鳴らすのは「済ませた」ときだけ——チェックを外す・取り消すときは
-     呼びません（本当に起きたことにしか反応しない、という約束のため）。
+  /* ---------------- 済ませた瞬間（docs/motion.md「済ませる」） ---------------- */
 
-     動きを減らす設定の端末では、base.css の全体ルールがこの動きも
-     瞬時にします。ここで個別に分岐は要りません。 */
+  /** 押した丸のまわりに、時計の目盛りが十二、外へ伸びて消える。褒賞ではなく相槌——済ませたときだけ。 */
   function burst(el) {
     if (!el || typeof el.getBoundingClientRect !== "function") return;
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const wrap = document.createElement("div");
-    wrap.className = "kn-burst";
-    wrap.style.left = cx + "px";
-    wrap.style.top = cy + "px";
-    /* **輪。** 丸い点を等間隔にきれいな輪で広げる——散らすと「弾けた」だが、揃えると「一周した」
-       になって、済ませたことの区切りらしく収まる。 */
-    const n = 12;
-    const dist = 19;
-    for (let i = 0; i < n; i++) {
-      const spark = document.createElement("i");
-      spark.style.setProperty("--a", ((360 / n) * i).toFixed(1) + "deg");
-      spark.style.setProperty("--d", dist + "px");
-      wrap.appendChild(spark);
-    }
-    /* 波を一つ。押した丸のふちから、やわらかな光の輪が一度だけ広がって
-       消える——「一周した」を点の輪に加えて面でも言う。大きさは押した丸に合わせる（行ごと
-       渡されても輪が行の幅にならないよう、丸の大きさの範囲に収める）。 */
-    const wave = document.createElement("b");
-    wave.style.setProperty("--s", Math.max(20, Math.min(36, r.width, r.height)).toFixed(1) + "px");
-    wrap.appendChild(wave);
-    document.body.appendChild(wrap);
-    setTimeout(() => wrap.remove(), 700);
+    const r = el.getBoundingClientRect(), w = node(html`<div class="kn-burst" aria-hidden="true"></div>`);
+    w.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+    for (let i = 0; i < 12; i++) w.appendChild(document.createElement("i")).style.setProperty("--a", `${30 * i}deg`);
+    document.body.appendChild(w);
+    setTimeout(() => w.remove(), 700);
+  }
+  /** 題に線を引く（off … 線を消す）。線は字の幅ちょうどで、折れた題は行から行へ走る。返すのは長さ（ms。筆の速さは一定）。 */
+  function strike(row, off) {
+    const t = row.querySelector(".item-name"), s = document.createElement("s");
+    if (!t) return KN.motion.ms("--m-check");
+    s.append(...t.childNodes);
+    t.append(s);
+    const w = [...s.getClientRects()].reduce((n, r) => n + r.width, 0);
+    const ms = off ? KN.motion.ms("--m-check") : Math.round(Math.min(620, Math.max(220, w / .62)));
+    row.style.setProperty("--strike-ms", `${ms}ms`);
+    row.classList.add(off ? "is-unstriking" : "is-striking");
+    return ms;
   }
 
   /* ---------------- ほかの操作（⋯ の中身） ----------------
@@ -1617,13 +1705,9 @@
 
   /* ---------------- 押したところに出る小窓 ----------------
 
-     押したもののすぐ下に出る小さな一枚（ノートの「⋯」・タグ・ノートブック・作った日、
-     やることの詳細の紙の「⋯」・日付・時刻・くりかえし・期限の暦）。下から出る紙では
-     なく、そこにポッと出る。
-     どれも押したものの中の最後の絵（無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る。
-     side は揃える側（左の口なら left、右の口なら right）。外を押す・Escape で閉じ、
-     閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ、口の上に
-     出す（place() は中身を足したあとに呼ぶ）。 */
+     押したもののすぐ下に出る小さな一枚（⋯・タグ・日付・時刻・くりかえし・暦）。押したものの中の最後の絵
+     （無ければ真ん中）からふくらんで出て、同じ点へ縮んで帰る。side は揃える側。外を押す・Escape で閉じ、
+     閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ口の上（place() は中身を足したあとに）。 */
   const pops = [];   // 開いている小窓の close（上が後ろ）
   const popEls = []; // その小窓（Tab はいちばん上の小窓の中だけを回る）
   function popOver(anchor, { role = "dialog", side = "right", label = "", cls = "", lift = false, follow = false, at = null, onClose } = {}) {
@@ -1700,7 +1784,13 @@
     };
     pops.push(close);
     popEls.push(pop);
-    cover.addEventListener("click", close);
+    cover.addEventListener("click", (e) => {
+      close();
+      /* 紙の足もとのボタンの上を押したなら、小窓で決めた値のまま、そのボタンも押す（時刻を回して「保存」が一手）。 */
+      const sheet = anchor.closest && anchor.closest(".sheet"), at2 = sheet && document.elementFromPoint(e.clientX, e.clientY);
+      const b = at2 && at2.closest(".sheet-foot .btn");
+      if (b && sheet.contains(b) && !b.disabled) b.click();
+    });
     cover.addEventListener("contextmenu", (e) => { e.preventDefault(); close(); });
     if (follow) document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("keydown", onKey, true);
@@ -1719,6 +1809,12 @@
       if (bar && !anchor.closest("#sheet-root") && !document.documentElement.classList.contains("kb-open")) {
         const t = bar.getBoundingClientRect().top;
         if (t > 0 && t < vh) vh = t;
+      }
+      /* 紙の足もと（保存）は隠さない——決めたらそのまま押せる。入りきらない背の高いものだけ、かぶってよい。 */
+      const foot = vw < 640 && !document.documentElement.classList.contains("kb-open") && anchor.closest(".sheet") && anchor.closest(".sheet").querySelector(".sheet-foot");
+      if (foot) {
+        const t = foot.getBoundingClientRect().top;
+        if (t > 0 && t < vh && pop.scrollHeight <= t - 16) vh = t;
       }
       const w = Math.min(pop.offsetWidth, vw - 16);
       const want = side === "left" ? r.left : r.right - w;
@@ -1752,6 +1848,16 @@
       return `${Math.round(ox)}px ${Math.round(oy)}px`;
     }
     place();
+    /* 開いた拍に鍵盤（値段の盤も）が引っこむと、口のある紙ごと下がる。着くまで口に付いて動く。見える高さは遅れて戻るので、それも見る。 */
+    const till = performance.now() + 1200, seen = () => (window.visualViewport || {}).height;
+    let vh0 = seen();
+    const ride = () => {
+      if (gone || at || !anchor.isConnected) return;
+      const n = anchor.getBoundingClientRect(), v = seen();
+      if (n.width && (Math.abs(n.top - r.top) >= 1 || v !== vh0)) { r = n; vh0 = v; place(); }
+      if (performance.now() < till) requestAnimationFrame(ride);
+    };
+    if (sheetEl) requestAnimationFrame(ride);
     requestAnimationFrame(() => {
       if (gone) return;
       pop.classList.add("is-open");
@@ -1768,12 +1874,13 @@
   function closePops() { pops.slice().reverse().forEach((c) => c()); }
 
   /** 「⋯」の中身を、押した ⋯ のすぐ下に縦に並べる。選ぶか外を押すと閉じる。 */
-  function popMenu(anchor, items, at) {
-    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at });
+  function popMenu(anchor, items, at, row) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
+    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, onClose: row && (() => row.classList.remove("has-menu")) });
+    if (row) row.classList.add("has-menu");
     (items || []).forEach((it) => {
       const label = typeof it.label === "function" ? it.label() : it.label;
       const b = node(html`
-        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
+        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${it.icon === "star" && /^★を/.test(label) ? html`<span class="sr-only">★を</span>${label.slice(2)}` : label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         p.close();
@@ -1801,7 +1908,7 @@
       e.preventDefault();
       /* キーボードの「メニュー」キーは点を持たない（0,0）——そのときは行の下に。 */
       const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
-      popMenu(el, list, at);
+      popMenu(el, list, at, el);
     });
   }
   /** 長押しで持ち上げて、動かさずに離した行（reorder の onStill・時間割の drop）：その行の小窓を行の下に。 */
@@ -1818,7 +1925,7 @@
       window.addEventListener("click", eat, true);
       window.addEventListener("pointerdown", off, true);
       setTimeout(off, 600);
-      popMenu(n, list);
+      popMenu(n, list, null, n);
       return true;
     }
     return false;
@@ -1869,9 +1976,9 @@
     const grid = box.querySelector(".js-grid");
     const paint = () => {
       const [y, m] = ym.split("-").map(Number);
-      box.querySelector(".js-ym").textContent = `${y}年${m}月`;
+      box.querySelector(".js-ym").replaceChildren(node(html`<small>${y}年</small>`), `${m}月`);
       grid.innerHTML = "";
-      U.WEEKDAY_COLS.forEach((wd) => grid.append(node(html`<span class="pop-cal-wd">${U.WEEKDAYS[wd]}</span>`)));
+      U.WEEKDAY_COLS.forEach((wd) => grid.append(node(html`<span class="pop-cal-wd" data-wd="${wd}">${U.WEEKDAYS[wd]}</span>`)));
       const first = new Date(y, m - 1, 1);
       const lead = (first.getDay() + 6) % 7;
       for (let i = 0; i < lead; i++) grid.append(node(html`<span></span>`));
@@ -1881,7 +1988,8 @@
         const isToday = key === today;
         const b = node(html`
           <button type="button" class="pop-cal-day ${isToday ? "is-today" : ""}" ${min && key < min ? "disabled" : ""}
-                  aria-pressed="${String(key === sel)}" data-day="${key}"
+                  aria-pressed="${String(key === sel)}" data-day="${key}" data-load="${KN.plan.loadOf(key)}"
+                  data-wd="${U.inkOf(key) || (lead + d - 1) % 7 > 5 ? (lead + d) % 7 : 0}" ${isToday || key === sel ? html`data-ink="${U.inkOf(key)}"` : ""}
                   ${isToday ? html`aria-label="今日 ${String(d)}日"` : ""}>${String(d)}${isToday ? html`<small>今日</small>` : ""}</button>`);
         b.addEventListener("click", () => { haptic(); p.close(); if (onPick) onPick(key); });
         grid.append(b);
@@ -2008,9 +2116,9 @@
     const daysIn = () => new Date(at.y, at.m, 0).getDate();
     const box = node(html`<div class="note-wheels" role="group" aria-label="${label}"></div>`);
     const set = (k) => (v) => { if (at[k] !== v) { at[k] = v; if (k !== "d") fitDays(); } };
-    const yc = wheelCol((v) => `${v}年`, "年", set("y"));
-    const mc = wheelCol((v) => `${v}月`, "月", set("m"));
-    const dc = wheelCol((v) => `${v}日`, "日", set("d"));
+    const yc = wheelCol((v) => KN.util.figure(v, "年"), "年", set("y"));
+    const mc = wheelCol((v) => KN.util.figure(v, "月"), "月", set("m"));
+    const dc = wheelCol((v) => KN.util.figure(v, "日"), "日", set("d"));
     yc.fill(years);
     mc.fill([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     let dn = 0;
@@ -2069,8 +2177,8 @@
     const key = U.isTime(value) ? value : U.nowTime();
     const at = { h: Number(key.slice(0, 2)), m: Number(key.slice(3, 5)) };
     const box = node(html`<div class="note-wheels is-time" role="group" aria-label="${label}"></div>`);
-    const hc = wheelCol((v) => `${v}時`, "時", (v) => { at.h = v; });
-    const mc = wheelCol((v) => `${String(v).padStart(2, "0")}分`, "分", (v) => { at.m = v; });
+    const hc = wheelCol((v) => KN.util.figure(v, "時"), "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => KN.util.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
     hc.fill(Array.from({ length: 24 }, (_, i) => i));
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
     box.append(hc.el, mc.el);
@@ -2117,8 +2225,8 @@
     const stamp = (key, h, m) => `${key} ${h}:${m}`;
     const box = node(html`<div class="note-wheels is-stamp" role="group" aria-label="${label}"></div>`);
     const dc = wheelCol((v) => dayWord(U.shiftDay(today, v)), "日", (v) => { at.n = v; });
-    const hc = wheelCol((v) => `${v}時`, "時", (v) => { at.h = v; });
-    const mc = wheelCol((v) => `${String(v).padStart(2, "0")}分`, "分", (v) => { at.m = v; });
+    const hc = wheelCol((v) => KN.util.figure(v, "時"), "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => KN.util.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
     dc.fill(Array.from({ length: span + 1 }, (_, i) => i - span));
     hc.fill(Array.from({ length: 24 }, (_, i) => i));
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
@@ -2196,10 +2304,9 @@
         const opts = { value: inp.value || null, label, onPick };
         const y = new Date().getFullYear();
         const vy = inp.value ? Number(inp.value.slice(0, 4)) : y;
-        /* data-chips="past" … 記録の日（体重）。暦の上に 今日・昨日・おととい（RS 2回目。用事の紙の札と同じ形）。 */
-        const T = KN.util.todayKey(), back = (n) => KN.util.shiftDay(T, -n);
-        const chips = inp.dataset.chips === "past"
-          ? [{ id: T, label: "今日" }, { id: back(1), label: "昨日" }, { id: back(2), label: "おととい" }] : null;
+        /* data-chips … 暦の上の札（用事の紙の札と同じ形）。past＝記録の日（今日・昨日・おととい）、next＝これからの日（今日・明日・あさって）。 */
+        const near = { past: [["今日", 0], ["昨日", -1], ["おととい", -2]], next: [["今日", 0], ["明日", 1], ["あさって", 2]] }[inp.dataset.chips];
+        const chips = near ? near.map(([say, n]) => ({ id: KN.util.shiftDay(KN.util.todayKey(), n), label: say })) : null;
         const p = kind === "time" ? popTime(btn, opts)
           : kind === "far" ? popDate(btn, { ...opts, years: [Math.min(y - 1, vy), Math.max(y + 10, vy)] })
           : popCalendar(btn, { ...opts, chips });
@@ -2274,9 +2381,11 @@
     const duration = until ? TOAST_UNTIL_MS : long ? TOAST_LONG_MS : acts.length ? TOAST_ACT_MS : TOAST_MS;
     root.classList.remove("is-top"); /* 紙が開いていても下に出す */
 
+    /* 「…」を の助詞は、かぎ括弧から離さない（次の行の頭に「を」だけが立った）。 */
+    const words = KN.util.raw(KN.util.escapeHtml(message).replace(/」[ぁ-ん]+/g, "<span class='toast-nb'>$&</span>"));
     const el = node(html`
       <div class="toast">
-        <span class="toast-msg">${say ? html`<span aria-hidden="true">${message}</span><span class="sr-only">${say}</span>` : message}</span>
+        <span class="toast-msg">${say ? html`<span aria-hidden="true">${words}</span><span class="sr-only">${say}</span>` : words}</span>
         ${acts.map((a) => html`<button class="toast-action">${a.label}</button>`)}
       </div>
     `);
@@ -2300,7 +2409,7 @@
 
     let gone = false, timer = null, left = duration, since = 0;
     const self = {
-      acts: acts.length > 0, at: Date.now(), brief: duration === TOAST_MS && !stay,
+      acts: acts.length > 0, text: message, at: Date.now(), brief: duration === TOAST_MS && !stay,
       /* 見えていないあいだは数えない。戻ったら残りから。 */
       pause() { if (timer) { clearTimeout(timer); timer = null; left -= Date.now() - since; } },
       resume() { if (!gone && !stay && !timer) { since = Date.now(); timer = setTimeout(dismiss, Math.max(left, 0)); } },
@@ -2415,20 +2524,20 @@
       stores.forEach((s) => {
         const chip = node(html`
           <button type="button" class="chip" aria-pressed="${String(s.id === current)}">
-            <span class="dot" style="background:${s.color}"></span>${s.name}
+            ${s.name}
           </button>
         `);
         chip.addEventListener("click", () => {
           current = s.id;
+          wrap.querySelectorAll("[aria-pressed]").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));   // 組み直すと送りが頭へ戻った
           onSelect(current);
-          render();
         });
         wrap.append(chip);
       });
 
-      const addChip = node(html`<button type="button" class="chip">＋ お店を追加</button>`);
+      const addChip = node(html`<button type="button" class="chip" aria-label="お店を追加">${icon("plus")}${stores.length ? "" : " お店を追加"}</button>`);
       addChip.addEventListener("click", async () => {
-        const name = await prompt({ title: "お店を追加", label: "お店の名前", placeholder: "店名" });
+        const name = await prompt({ title: "お店を追加", label: "名前", placeholder: "店名" });
         if (!name) return;
         const rec = KN.store.addStore(name);
         stores.length = 0;
@@ -2436,6 +2545,8 @@
         current = rec.id;
         onSelect(current);
         render();
+        const mine = container.querySelector('[aria-pressed="true"]');
+        if (mine) mine.parentNode.scrollLeft = mine.offsetLeft;
       });
       wrap.append(addChip);
       container.append(wrap);
@@ -2449,16 +2560,8 @@
   /* ---------------- horizontal chip filter ---------------- */
 
   /**
-   * A sideways-scrolling row of filter chips that survives a re-render.
-   *
-   * Rebuilding the row from scratch on every tap threw its scroll position
-   * away, so choosing a category that had been scrolled into view sent the
-   * whole row back to the left and the chip just pressed could end up off
-   * the screen. Here the row is kept: while the chips themselves are
-   * unchanged only `aria-pressed` moves, and the scroller is never touched.
-   * A real change — a category gaining items, or disappearing — does rebuild,
-   * and puts the scroll position back where it was.
-   *
+   * 横に送る絞り込みの札の列。札が同じなら `aria-pressed` だけ替え、送りの位置に触れない
+   * （組み直すと頭へ戻り、押した札が画面の外へ出た）。中身が変わったら組み直して、送りを戻す。
    * @param {HTMLElement} host
    * @param {Array<{id:string,label:string,emoji?:string,color?:string,count?:number}>} chips
    * @param {{activeId:string, onPick:Function}} opts
@@ -2535,14 +2638,17 @@
   function iconPicker(o) {
     const store = KN.store;
     const body = node(html`
-      <div class="stack gap-3">
-        <input class="input js-q" placeholder="絵をさがす"
-               autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="絵をさがす">
-        <button type="button" class="icon-report-toggle js-report-toggle" aria-pressed="false">
-          ${icon("flag")}
+      <div class="stack">
+        <label class="field">
+          <span class="field-label" aria-hidden="true">${icon("search")}</span>
+          <input class="input js-q" placeholder="絵をさがす"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="絵をさがす">
+        </label>
+        <button type="button" class="icon-line js-report-toggle" aria-pressed="false">
+          <span class="icon-line-i">${icon("flag")}</span>
           <span class="icon-report-text">この絵はちがう、と記録する</span>
         </button>
-        <div class="stack js-grids gap-3"></div>
+        <div class="js-grids"></div>
       </div>
     `);
     const grids = body.querySelector(".js-grids");
@@ -2621,17 +2727,9 @@
       return g;
     }
 
-    /* 「ぜんぶ」は見出しで束ねて出します。見出しの無い一本の格子で流れて
-       いたので、探す欄で当たらなかった人には、そこから先の手がかりが
-       ありませんでした。
-
-       **刻むのは見出し単位で、`grid()` は使いません。** `grid()` の流し込みは
-       `painting` の札で「最後の一本だけを生かす」作りなので、見出しごとに
-       呼ぶと、二つ目が始まった時点で一つ目の流し込みが死にます。しかも
-       どの見出しも120枚（CHUNK）未満なので、そもそも刻まれず 707枚が
-       まるごと同期で入ります——**実機でシートが開く手が止まる**、あの形に
-       戻ってしまう。だから流し込みは一本のまま、切り口を見出しへ移します
-       （やることの「こと」も、この一本に先頭の見出しとして乗せます）。 */
+    /* 「ぜんぶ」は見出しで束ねる（探す欄で当たらなかった人の手がかり）。**`grid()` は使わない**：流し込みは `painting` の札で
+       最後の一本だけが生きるので、見出しごとに呼ぶと前が死に、しかも707枚が同期で入って**実機でシートが開く手が止まる**。
+       流し込みは一本のまま、切り口を見出しへ（やることの「こと」も先頭の見出しとして乗せる）。 */
     function paintGroups(gs, into) {
       const mine = ++painting;
       const put = (g) => {
@@ -2653,7 +2751,7 @@
       if (at < gs.length) requestAnimationFrame(more);
     }
 
-    const heading = (text) => node(html`<span class="field-label">${text}</span>`);
+    const heading = (text) => node(html`<h3 class="icon-h">${text}</h3>`);
 
     function paint() {
       const mark = o.autoMark();
@@ -2669,12 +2767,10 @@
              なので、その場で残せるようにします（腕組みボタンを押す手間を
              飛ばして、いま打った言葉を直接記録する一本道）。 */
           const empty = node(html`
-            <div class="stack gap-2">
-              <p style="color:var(--c-text-3);font-size:var(--fs-sub);padding:8px 0 0">
-                「${query}」に合う絵はありません
-              </p>
-              <button type="button" class="icon-report-toggle js-report-empty">
-                ${icon("flag")}
+            <div>
+              <p class="icon-none">「${query}」に合う絵はありません</p>
+              <button type="button" class="icon-line js-report-empty">
+                <span class="icon-line-i">${icon("flag")}</span>
                 <span class="icon-report-text">「${query}」の絵が無い、と記録する</span>
               </button>
             </div>
@@ -2696,13 +2792,10 @@
          off. */
       const cur = o.current();
       const auto = node(html`
-        <button type="button" class="icon-auto js-auto ${cur ? "" : "is-on"}"
-                aria-pressed="${String(!cur)}">
-          <span class="icon-pick-mark">${mark}</span>
-          <span class="icon-pick-text">
-            <span class="icon-pick-name">おまかせにする</span>
-            ${o.autoSub ? html`<span class="icon-pick-sub">${o.autoSub}</span>` : ""}
-          </span>
+        <button type="button" class="icon-line js-auto" aria-pressed="${String(!cur)}">
+          <span class="icon-line-i">${mark}</span>
+          <span class="icon-report-text">おまかせにする${o.autoSub ? html`<small>${o.autoSub}</small>` : ""}</span>
+          ${cur ? "" : icon("check")}
         </button>
       `);
       auto.addEventListener("click", () => choose(null));
@@ -2763,18 +2856,9 @@
 
   /* ---------------- swipe: right to take, left to archive ---------------- */
 
-  /* One gesture for both screens. Right is the tab's own
-     positive action — ★ on the list, onto the list on the price screen — and
-     left is always the archive. Nothing stays open, because neither has a
-     second step to confirm; the card springs back and the change lands as it
-     goes, with the toast holding the undo.
-
-     Past the trigger the card only creeps, so the finger can feel where the
-     edge is instead of watching for it.
-
-     @param wrap  the positioned container holding the panels
-     @param card  the part that moves
-     @param opts  {onRight, onLeft} */
+  /* 両方の画面で同じ一払い：右＝その面の前向きの操作（★・リストへ）、左＝しまう。開いたままにはならず、札は戻り、
+     知らせの「元に戻す」が受ける。引き金を越えたら札はわずかしか進まない（指が端を感じる）。
+     @param wrap 面を持つ箱  @param card 動くもの  @param opts {onRight, onLeft} */
   function swipeActions(wrap, card, { onRight, onLeft }) {
     const TRIGGER = 68;
     const MAX = 104;
@@ -2888,19 +2972,9 @@
 
   /* ---------------- 文字でさがす：上に隠してあるバー ----------------
 
-     バーは**いつもそこにあります**が、いつもは見えません。題（.topbar）の
-     すぐ下、画面のいちばん上に置いてあって、その画面を開いた時点で、
-     ちょうどその一段ぶんだけ先へ送ってあります。.topbar は貼りついて
-     いるので、送られたバーはその裏に隠れます。少し下へ引けば出てくる
-     ——iOS のメールや写真と同じ、「上に隠してある」やり方です。
-
-     隠すのに hidden を使っていたころは、虫めがねを押さないと在ることが
-     分かりませんでした。いまは押さなくても、下へ引けば出てきます。
-     虫めがねはそのまま残します——出すのに一番速い道でもあるので。
-
-     引ける余地が無い画面（中身が一画面に収まっている）では、送れないので
-     出したままになります。探すものが無いくらい短い一覧なので、それで
-     困りません。
+     バーは**いつもそこにある**が、いつもは見えない。題（.topbar）のすぐ下に置き、画面を開いた時点でその一段ぶん
+     先へ送ってある——貼りついた題の裏に隠れ、少し下へ引けば出てくる（iOS のメールや写真と同じ）。虫めがねは
+     一番速い道なので残す。引ける余地が無い画面（中身が一画面に収まる）では、送れないので出したまま。
 
      @param els  { screen, searchBtn, searchWrap, search, searchClear, mine? }
                  mine … 虫めがねを他の画面と分け合うとき、押されたのが自分の番か
@@ -2967,6 +3041,13 @@
       els.searchWrap.hidden = false;
       els.searchWrap.style.opacity = "";
       paintClear();
+      shift(-els.searchWrap.offsetHeight);
+    };
+    /* 開け閉めの一段は跳ばさない：窓は帯の下から引き出され、中身がそのぶん滑る（器の頭に居るときだけ）。 */
+    const shift = (h) => {
+      if (!h || !scroller || scroller.scrollTop > Math.abs(h) || KN.motion.still()) return;
+      [...scroller.children].forEach((c) => c.animate([{ translate: `0 ${h}px` }, { translate: "0" }],
+        { duration: KN.motion.ms("--m-nav"), easing: KN.motion.ease("--ease-out") }));
     };
     tuck();
 
@@ -2974,9 +3055,11 @@
     const isOpen = () => !!els.searchWrap && !els.searchWrap.hidden;
     /* 閉じる：字を消し、キーボードを下ろし、畳む。 */
     const close = () => {
+      const h = isOpen() && els.searchWrap.offsetHeight;
       if (els.search.value) clear();
       els.search.blur();
       tuck();
+      if (h && !isOpen()) shift(h);
     };
     /* ×は、字があれば消す・空なら閉じる。だから開いているあいだは出しておく。 */
     const paintClear = () => {
@@ -2999,6 +3082,8 @@
       KN.util.haptic();
     });
 
+    els.search.addEventListener("kn-close", close);   // 当たりからこの席の日へ飛ぶとき（js/search-all.js の go）
+    els.search.setAttribute("data-yomi", "");   // さがすときの変換も覚える（次からは変換の前に当たる）
     els.search.addEventListener("input", () => {
       // Folded, so 「え」 finds 「エマール」 — the same rule the suggestions use.
       paintClear();
@@ -3030,12 +3115,8 @@
       }
     });
 
-    /* 送られていくあいだ、薄くなっていきます。
-
-       題（.topbar）は少しだけ透けているので、裏に回ったバーがそのまま
-       残ると、題の後ろに丸い帯が影のように見えていました。出てくる途中で
-       濃くなるほうが「引き出している」感じにも合います。使っている最中
-       （打った字が入っている・指が入っている）は、薄くしません。 */
+    /* 送られていくあいだ薄くなる（題は少し透けているので、裏に回ったバーが影のように見える）。使っている最中
+       （打った字が入っている・指が入っている）は薄くしない。 */
     if (scroller) {
       const fade = () => {
         if (els.search.value || document.activeElement === els.search) {
@@ -3056,19 +3137,9 @@
   }
 
   /**
-   * Put the cursor in a field and bring the keyboard with it.
-   *
-   * Must be called synchronously from the tap that opened the sheet. iOS only
-   * raises the keyboard for a focus it can trace back to a gesture, and a
-   * setTimeout — even one frame — has already broken that trail: the field
-   * takes the caret and the keyboard stays down, so the first thing you do
-   * after tapping ＋ is tap again.
-   *
-   * The second call, after the sheet has finished sliding, is for the browsers
-   * that have no such rule and would otherwise focus a moving element.
-   * Once the field has had the caret and let it go (the user moved to another
-   * field or closed the keyboard), the second call stands down — it used to
-   * pull the caret back.
+   * 欄にカーソルを置き、鍵盤も一緒に出す。**紙を開いた一押しの中で同期で呼ぶこと**——iOS は押した流れの中の focus でしか
+   * 鍵盤を出さず、setTimeout を一つ挟むだけで出なくなる。二度目の呼び出し（紙が止まってから）はほかの端末のため。
+   * 一度カーソルが離れた欄へは戻さない。
    */
   function focusNow(el) {
     if (!el) return;
@@ -3083,10 +3154,35 @@
   /** 設定の画面が「紙のかわりに一枚を押しのける」と名乗り出るための口。 */
   function setPageHost(host) { pageHost = host; }
 
+  /** 中身ぶん伸びる欄（.grow-field）。伸ばすのは css、効かない端末ではここで測る（紙の送りは動かさない）。
+      紙に置かれるまでは測れない（0）ので、一度だけ次の拍に。 */
+  function fit(ta, again) {
+    if (KN.util.fitFields) return;
+    if (!ta.scrollHeight) { if (!again) requestAnimationFrame(() => fit(ta, true)); return; }
+    const sc = ta.closest(".sheet-body"), y = sc && sc.scrollTop;
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+    if (sc) sc.scrollTop = y;
+  }
+
+  /** 一行のことばを、折り返して全部見せる欄（textarea.is-line）。改行は入れず、Enter は紙が受けなければ鍵盤をしまう。 */
+  const line = (cls, v, hint, more) => html`<textarea class="input grow-field is-line ${cls}" rows="1" autocomplete="off" enterkeyhint="${hint || "done"}" ${KN.util.raw(more || "")}>${v || ""}</textarea>`;
+  const isLine = (e) => e.target.matches && e.target.matches("textarea.is-line");
+  document.addEventListener("keydown", (e) => {
+    if (!e.defaultPrevented && isLine(e) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
+  });
+  document.addEventListener("input", (e) => {
+    if (!isLine(e)) return;
+    if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " ");
+    fit(e.target);
+  }, true);
+
   KN.ui = {
-    sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
-    swipeActions, wireSearch, focusNow,
-    burst, flipRows, sendToDay, parkSearch, revealSearch,
+    /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
+    closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
+    swipeActions, wireSearch, focusNow, pressAt,
+    burst, strike, flipRows, sendToDay, parkSearch, revealSearch,
   };
 })();
