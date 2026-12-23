@@ -2965,6 +2965,8 @@
          （終わりの日が due より前・毎週でない◯週ごと）も一緒に落とす。 */
       const PLAN = ["kind", "side", "endDay", "repeatWeeks", "weekMark"];
       const merged = { ...t };
+      /* 日だけを動かしたら、何日にもまたがる予定は長さのまま動く（終わりの日を置いていくと、越えた途端に一日の予定になる）。 */
+      if (t.endDay && t.due && dueWas) merged.endDay = KN.util.shiftDay(t.endDay, KN.util.daysUntil(t.due) - KN.util.daysUntil(dueWas));
       PLAN.forEach((k) => { if (k in patch) merged[k] = patch[k]; });
       const plan = planField(merged);
       PLAN.forEach((k) => { if (k in plan) t[k] = plan[k]; else delete t[k]; });

@@ -160,12 +160,38 @@ const { open, checker, URL } = require("./lib");
   await coldOpen(".js-title", "棚を組む");
   await page.waitForTimeout(300);
   const subs6 = await page.evaluate(() => [...document.querySelectorAll(".sheet .js-sub")].map((f) => f.value));
-  t.check("6 打ち替えた字は、その手順の欄へ（消した手順の欄へ入らない）",
-    subs6.length === 2 && subs6[0] === "板を出す" && subs6[1] === "ねじを全部留める", JSON.stringify(subs6));
+  t.check("6 消した手順は消えたまま、打ち替えた字はその手順の欄へ",
+    subs6.length === 1 && subs6[0] === "ねじを全部留める", JSON.stringify(subs6));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
   const rec6 = await page.evaluate((id) => (KN.store.getTodo(id).subs || []).map((x) => `${x.id}:${x.title}`), id6);
-  t.check("6 閉じても、ほかの手順の題は書き換わらない", rec6.includes("s6a:板を出す"), JSON.stringify(rec6));
+  t.check("6 閉じると、消したものは消え、直したものだけ直る（ほかの手順の題は書き換わらない）", rec6.join() === "s6b:ねじを全部留める", JSON.stringify(rec6));
+
+  /* 6b. 欄に無い値：日付・時刻・終わりの日・種類・★・足した手順も戻り、閉じるとそのまま入る。前は題だけ戻って、日は今日になっていた。 */
+  await page.waitForTimeout(400);
+  const want6 = await page.evaluate(() => ({ due: KN.util.shiftDay(KN.util.todayKey(), 9), end: KN.util.shiftDay(KN.util.todayKey(), 11) }));
+  await page.evaluate(() => KN.screens.todo.open(null));
+  await sheetOpen(".js-title");
+  await page.fill(".sheet .js-title", "泊まりの支度");
+  await page.click('.sheet .js-kind [data-v="event"]');
+  await page.click(".sheet .js-row-due");
+  await page.waitForTimeout(300);
+  while (!(await page.$(`.pop-cal-day[data-day="${want6.due}"]`))) { await page.click(".pop-cal .js-next"); await page.waitForTimeout(120); }
+  await page.click(`.pop-cal-day[data-day="${want6.due}"]`);
+  await page.waitForTimeout(400);
+  await page.click(".sheet .js-row-end");
+  await page.waitForTimeout(300);
+  await page.click(".pop-cal-chips .chip:nth-child(3)");
+  await page.waitForTimeout(500);
+  await page.click(".sheet .js-sub-add");
+  await page.fill(".sheet .js-sub", "着替えを出す");
+  await hide();
+  await coldOpen(".js-title", "泊まりの支度");
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
+  const got6 = await page.evaluate(() => { const x = KN.store.get().todos.find((y) => y.title === "泊まりの支度"); return x && { due: x.due, end: x.endDay, kind: x.kind, subs: x.subs.map((s) => s.title).join() }; });
+  t.check("6b 日付・終わりの日・種類・足した手順も戻る", got6 && got6.due === want6.due && got6.end === want6.end && got6.kind === "event" && got6.subs === "着替えを出す", JSON.stringify([want6, got6]));
 
   /* 7. 閉じる守りの取り直し（makeGuard の settle）は、60ms か最初の指の早いほう。混むと時計が遅れて指が先に通る：
      前は何も変えずに閉じても保存を押し（お酒の紙で「保存できませんでした」。urge-quick が10本並べで落ちた）、遅れた

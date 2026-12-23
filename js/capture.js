@@ -191,6 +191,7 @@
     const due = found && res.due ? res.due : KN.util.todayKey();
     const rec = S().addTodo({
       title, due, time: found ? res.time || null : null,
+      ...(found && (res.time || res.endDay) ? { kind: "event", endDay: res.endDay } : {}),   // 時刻か期間があれば予定（やることの＋と同じく）
       // 新しい用事は30分（くり返しは null のまま。docs/todo-items.md「時間の札」）。
       minutes: (found && res.minutes) || (found && res.repeat ? null : (KN.plan ? KN.plan.NEW_MINUTES : 60)),
       deadline: found ? res.deadline || null : null,

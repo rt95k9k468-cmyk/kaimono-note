@@ -175,7 +175,7 @@
     { re: "大晦日|大みそか", read: (m, c) => ({ due: nextMd(12, 31, c) }) },
     { re: "(\\d{1,2})月(\\d{1,2})日" + WD_NOTE,
       read: (m, c) => { const d = nextMd(+m[1], +m[2], c); return d ? { due: d } : null; } },
-    { re: "(\\d{1,2})/(\\d{1,2})" + WD_NOTE,
+    { re: "(\\d{1,2})/(\\d{1,2})(?!カップ|個|本|枚|丁|束|株|玉|量)" + WD_NOTE,
       read: (m, c) => { const d = nextMd(+m[1], +m[2], c); return d ? { due: d } : null; } },
     { re: "(?:今日|本日|きょう)(?:" + WD_IN + ")?", read: (m, c) => ({ due: c.today }) },
     { re: "(?:明々後日|明明後日|しあさって)", read: (m, c) => ({ due: U.shiftDay(c.today, 3) }) },
@@ -213,6 +213,25 @@
     { re: RE_WD, read: (m, c) => ({ due: nextWd(WDS.indexOf(m[1]), c.today) }) },
     { re: "(\\d{1,2})日" + WD_NOTE, read: (m, c) => { const d = nextDom(+m[1], c); return d ? { due: d } : null; } },
   ];
+
+  /* 何日にもまたがる：1/15〜1/17・1/15-17・1月15〜17日・明日から3日間・1/15 2泊3日・金曜〜日曜。終わりは始まりより後だけ。
+     「2〜3日」は長さの言い方なので読まない。期限より先に試す（「1/15〜1/17まで」）。 */
+  const TO = "[ \\u3000]?(?:〜|-|から)[ \\u3000]?";
+  const TILL = "(?:(?:" + TO + "|[ \\u3000])(?:(\\d{1,2})(日|週)間|(\\d{1,2})泊(?:\\d{1,2}日)?)(?:で(?![ぁ-ん]))?|"
+    + TO + "(?:(?:(?:\\d{4}[/年])?(\\d{1,2})[月/])?(\\d{1,2})日?" + WD_NOTE + "(?![\\d:時分/月週年人回個件])|([日月火水木金土])曜日?)(?:まで)?)";
+  const SPANS = DATE_RAW.concat({ re: "(?:(\\d{1,2})月)?(\\d{1,2})(?=" + TO + "\\d{1,2}日)",
+    read: (m, c) => ({ due: m[1] ? nextMd(+m[1], +m[2], c) : +m[2] > 9 ? nextDom(+m[2], c) : null }) }).map((r) => ({
+    kind: "date", re: "(?:" + r.re + ")" + TILL, read: (m, c) => {
+      const [days, unit, nights, mon, dom, wd] = m.slice(-6);
+      let { due } = r.read(m, c) || {};
+      if (!due) return null;
+      const on = mon && nextMd(+mon, +dom, c);
+      if (on && on < due && +mon * 100 + +dom > +due.slice(5).replace("-", "")) due = +due.slice(0, 4) - 1 + due.slice(4);   // もう始まっている（12/20〜12/25 を23日に）
+      const end = days ? U.shiftDay(due, days * (unit === "週" ? 7 : 1) - 1) : nights ? U.shiftDay(due, +nights)
+        : wd ? nextWd(WDS.indexOf(wd), due) : mon ? nextMd(+mon, +dom, { today: due }) : nextDom(+dom, { today: due });
+      return end > due ? { due, endDay: end } : null;
+    },
+  }));
 
   /* すぐ後ろに何かが続くと別の意味になってしまう言葉（「30分」の直後に
      「休憩」と続けば、それは長さではなく活動の名前）を締め出すための
@@ -315,6 +334,8 @@
       read: (m, c) => everyWeeks(Number(m[1]), m[2], c) },
     { kind: "repeat", re: "毎日", read: () => ({ repeat: "daily" }) },
 
+    ...SPANS,
+
     /* ---- 期限（まで）----
      *
      * 「明日まで レポート」は**期限**（`deadline`）で、いつやるか（`due`）
@@ -399,7 +420,7 @@
   function seamHead(s) {
     let i = 0;
     while (i < s.length && /[\s　]/.test(s[i])) i++;
-    const m = /^(から|より|の|に|は|、|,|・|:|-)/.exec(s.slice(i));
+    const m = /^(から|より|の|に|は|、|,|・|:|-|〜(?![ \u3000]?\d))/.exec(s.slice(i));
     if (m) {
       const nx = s[i + m[0].length];
       /* 次が仮名なら、それは助詞ではなく語の頭かもしれない
@@ -470,7 +491,7 @@
    * @param {{today?: string, now?: number}} [opts]  今日・いま（0時からの分。試験のために外から渡せる）
    * @returns {{title: string, hits: Array, due?: string, time?: string,
    *            minutes?: number, repeat?: string, repeatDays?: number[],
-   *            repeatNth?: object, repeatWeeks?: number, deadline?: string}}
+   *            repeatNth?: object, repeatWeeks?: number, deadline?: string, endDay?: string}}
    *          見つからなかった欄は**置きません**（null と「言っていない」を
    *          分けるため。画面の側は、来た欄だけを書き換えます）。
    */
@@ -531,6 +552,9 @@
     return "";
   }
 
+  /** 「2027/1/15(金)〜1/17(日)」（end が無ければ始まりの日だけ）。 */
+  const days = (day, end) => U.formatDay(day) + (end ? `〜${U.formatDay(end).replace(day.slice(0, 4) + "/", "")}` : "");
+
   /**
    * 読めたものを一行で。予告にもトーストにも**同じもの**を使います
    * ——二か所で書くと、片方だけ直した日に違うことを言います。
@@ -541,7 +565,7 @@
     if (res.repeat) bits.push(repeatWord(res));
     const day = res.due || e.due;
     const at = res.time || e.time;
-    if (day) bits.push(U.formatDay(day));
+    if (day) bits.push(days(day, res.endDay));
     if (at) {
       const len = res.minutes || e.minutes;
       const end = len != null && toMin(at) != null ? toTime(toMin(at) + len) : null;
@@ -553,5 +577,5 @@
     return bits.join(" ");
   }
 
-  KN.whenParse = { parse, describe, found, readTime, flatten };
+  KN.whenParse = { parse, describe, days, found, readTime, flatten };
 })();

@@ -427,7 +427,8 @@
     if (n === -1) return "昨日";
     const md = `${d.getMonth() + 1}/${d.getDate()}`;
     const wd = `(${WEEKDAYS[d.getDay()]})`;
-    return d.getFullYear() === new Date().getFullYear() ? md + wd : `${d.getFullYear()}/${md}${wd}`;
+    /* 年は、違う年のときだけ。先の日は10か月までなら省く（年末の「1/15」は来月のこと）。 */
+    return d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? md + wd : `${d.getFullYear()}/${md}${wd}`;
   }
 
   /* ---------- 上の帯の、日付の題 ----------

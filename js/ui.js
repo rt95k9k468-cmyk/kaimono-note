@@ -671,7 +671,7 @@
      やることの題の欄（hero にいる）を打ち替えただけだと
      「何も変わっていない」と判定され、黙って捨てられる。数えないのは帯（footer）の中だけ。 */
   /* watch … 欄に持たない値（小窓で決める日付・時刻・くりかえし）を字にして返す。見張りに足す（足さないと、
-     用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）は欄だけのまま。 */
+     用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）には draft.more で渡す。 */
   /** edit … いまある記録を直す紙。変えるまで足もとの「保存」は色の無い「閉じる」（× と同じ）。変えた拍に「保存」へ
       戻る——閉じる口が親指の所に来て、何も変えていないのに「直しました」と言わない（docs/usability.md）。 */
   function restFoot(el, footer, tryClose, close) {
@@ -827,6 +827,7 @@
       const keys = fieldKeys(list);
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
         at: Date.now(), seat, kind: top.draft.kind, id: (typeof top.draft.id === "function" ? top.draft.id() : top.draft.id) || null,
+        more: top.draft.more && top.draft.more(),   // 欄に無い値（札や小窓で決めたこと）。戻すのは draft.put
         vals: list.map((f, i) => [keys[i], isTick(f) ? f.checked : String(f.value)]),
       }));
     } catch (_) { /* 置けなくても、隠れることは妨げない */ }
@@ -856,6 +857,7 @@
     setTimeout(() => {
       if (!h.el.isConnected) return;
       if (h.tryClose.settle) h.tryClose.settle();
+      if (d.more && h.draft.put) h.draft.put(d.more);
       d.vals.forEach((kv) => {
         if (!Array.isArray(kv)) return;
         const list = h.tryClose.fields();

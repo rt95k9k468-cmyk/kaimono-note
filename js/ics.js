@@ -72,8 +72,10 @@
    * @param {string} ev.day     "YYYY-MM-DD"（ローカルの日。dayKey の形）
    * @param {string} [ev.time]  "HH:MM"。無ければ終日
    * @param {number} [ev.minutes] 長さ。無ければ plan の既定（30分）
+   * @param {string} [ev.endDay] 何日にもまたがる予定の終わりの日
    * @returns {string}
    */
+  const span = (ev) => (ev.endDay ? KN.util.daysUntil(ev.endDay) - KN.util.daysUntil(ev.day) : 0);
   function make(ev) {
     const day = KN.util.dayDate(ev.day);
     const lines = [
@@ -90,7 +92,7 @@
     if (at == null) {
       /* 終日は、終わりの日を**含まない**書き方（次の日）。 */
       const next = new Date(day);
-      next.setDate(next.getDate() + 1);
+      next.setDate(next.getDate() + 1 + span(ev));
       lines.push(`DTSTART;VALUE=DATE:${ymd(day)}`, `DTEND;VALUE=DATE:${ymd(next)}`);
     } else {
       const start = new Date(day);
@@ -99,6 +101,7 @@
          30分の用事は時計の上で30分になります。 */
       const end = new Date(start);
       end.setMinutes(end.getMinutes() + (ev.minutes || KN.plan.DEFAULT_MINUTES));
+      end.setDate(end.getDate() + span(ev));
       lines.push(`DTSTART:${local(start)}`, `DTEND:${local(end)}`);
     }
     lines.push(`SUMMARY:${esc(ev.title)}`);
@@ -200,7 +203,7 @@
          "allday": "no", "memo": "…" }
 
      ・日時は「2026/09/27 17:00」の形。ショートカットは日付の欄に入れた字を
-       日付として読みます。終日なら時刻を付けず、始まりも終わりも同じ日。
+       日付として読みます。終日なら時刻を付けず、終わりはその日（何日にもまたがれば終わりの日）。
      ・ショートカットは**二つ**：時刻のある予定は `SHORTCUT`、終日は `SHORTCUT_DAY`。
        一つにして中で「if文」で分けると組み方が分かりにくい。二つなら、
        どちらも「辞書を取得 → 新規予定を追加」の一本道で、
@@ -237,12 +240,14 @@
     const dt = (x) => `${d(x)} ${pad(x.getHours())}:${pad(x.getMinutes())}`;
     let start, end;
     if (at == null) {
-      start = end = d(day);
+      start = d(day);
+      end = d(KN.util.dayDate(ev.endDay || ev.day));
     } else {
       const s = new Date(day);
       s.setHours(0, at, 0, 0);
       const e = new Date(s);
       e.setMinutes(e.getMinutes() + (ev.minutes || KN.plan.DEFAULT_MINUTES));
+      e.setDate(e.getDate() + span(ev));
       start = dt(s);
       end = dt(e);
     }

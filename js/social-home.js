@@ -318,7 +318,7 @@
           return done("やることに入れました", () => L().remove("suggestions", r.id), () => todoSheet(r.id));
         }
         if (due >= c.today && due && !g.direction) {
-          const item = V().parseGift(w.title, c), r = L().add("interactions", { date: due, personIds: sure ? g.personIds : [], summary: sure && !item.occasion ? item.item : w.title, ...(w.time ? { time: w.time } : {}), ...(due === c.today ? { planned: true } : {}) });
+          const item = V().parseGift(w.title, c), r = L().add("interactions", { date: due, personIds: sure ? g.personIds : [], summary: (sure && !item.occasion ? item.item : w.title) + (w.endDay ? `（${KN.whenParse.days(due, w.endDay)}）` : ""), ...(w.time ? { time: w.time } : {}), ...(due === c.today ? { planned: true } : {}) });
           return done("予定に入れました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
         }
       }

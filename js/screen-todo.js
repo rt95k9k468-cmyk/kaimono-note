@@ -457,6 +457,7 @@
     /* 「これから」の欄から開いたもの（opts.noDue）は日を持たない。 */
     let due = editing ? t.due : (opts && opts.noDue) ? null : (opts && opts.due) || (oneDay() ? shownDay() : todayKey());
     const dueAtOpen = due;
+    let endDay = (editing && t.endDay) || null;   // 何日にもまたがる予定の終わりの日
     let part = editing ? t.part : null;
     let time = editing ? t.time : null;
     let repeat = editing ? t.repeat : null;
@@ -500,24 +501,10 @@
       <div class="sheet-detail">
         ${/* ---- 決めごと ---- */""}
         <div class="d-card">
-          <button type="button" class="d-row js-row-due">
-            <span class="d-ico">${icon("calendar")}</span>
-            <span class="d-label js-due-label"></span>
-            <span class="d-value js-due-value"></span>
-            <span class="d-go">${icon("chevron")}</span>
-          </button>
-          <button type="button" class="d-row js-row-time">
-            <span class="d-ico">${icon("clock")}</span>
-            <span class="d-label js-time-label"></span>
-            <span class="d-value js-time-value"></span>
-            <span class="d-go">${icon("chevron")}</span>
-          </button>
-          <button type="button" class="d-row js-row-repeat">
-            <span class="d-ico">${icon("repeat")}</span>
-            <span class="d-label js-repeat-label"></span>
-            <span class="d-value js-repeat-value"></span>
-            <span class="d-go">${icon("chevron")}</span>
-          </button>
+          ${[["due", "calendar"], ["end", ""], ["time", "clock"], ["repeat", "repeat"]].map(([k, i]) => html`
+          <button type="button" class="d-row js-row-${k}">
+            <span class="d-ico">${i && icon(i)}</span><span class="d-label"></span><span class="d-value"></span><span class="d-go">${icon("chevron")}</span>
+          </button>`)}
           ${editing ? "" : html`
           <div class="d-row tw-row js-row-done">
             <span class="d-ico">${icon("check")}</span>
@@ -811,10 +798,17 @@
       guard: true,
       edit: !!editing,
       /* 小窓で決める値は欄に無い——見張りに足す（でないと、日付だけ変えて閉じたら黙って捨てる）。hop は「明日へ」。 */
-      watch: () => JSON.stringify([hop, due, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
+      watch: () => JSON.stringify([hop, due, endDay, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
         deadline, kind, side, flagged, lead, iconKey]),
       /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft・N8）。 */
-      draft: { kind: "todo", id: [todoId || null, !!(opts && opts.noDue)] },
+      draft: { kind: "todo", id: [todoId || null, !!(opts && opts.noDue)],
+        more: () => ({ due, endDay, time, part, minutes, minsPicked, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
+          deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt }),
+        put: (m) => {
+          ({ due, endDay, time, part, minutes, minsPicked, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
+            deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt } = m);
+          repaintWhen(); paintPlan(); paintIcon(); paintSubs(); paintDone();
+        } },
       /* 別の日へ移したら、行はこの日から消えます。頭の丸薬が暦のその日へ
          飛んでいく（V15、ui.js の sendToDay）。 */
       onClose: () => {
@@ -875,7 +869,7 @@
         cap.textContent = `${formatDay(peek.deadline)}まで`;
       } else {
         cap.textContent =
-          [capDay ? formatDay(capDay) : "日付なし", capAt ? tlClock(capAt) : ""].filter(Boolean).join("　");
+          [capDay ? KN.whenParse.days(capDay, peek && peek.due ? peek.endDay : endDay) : "日付なし", capAt ? tlClock(capAt) : ""].filter(Boolean).join("　");
       }
       const facts = hero.querySelector(".js-hero-facts");
       facts.innerHTML = "";
@@ -921,13 +915,17 @@
       } else {
         row(".js-row-due", "日付なし", "");
       }
+      /* 終わりの日：終日の予定だけ（時刻のある予定ではまず要らない。もう持っていれば出す）。 */
+      body.querySelector(".js-row-end").hidden = !(due && kind === "event" && (endDay || !(time || repeat)));
+      const end = endDay && KN.util.dayDate(endDay);
+      row(".js-row-end", end ? `${end.getMonth() + 1}月${end.getDate()}日(${WD[end.getDay()]})まで` : "終わりの日", end ? `${daysUntil(endDay) - daysUntil(due) + 1}日間` : "なし");
       /* 時刻と時間と期限は一つの札。左が時刻（長さが決まっていれば
          「9:00 〜 9:30」）、右が長さと期限。長さが「なし」なら長さは言わない。 */
       const len = minutes || usual || null;
       const dl = deadline ? (() => { const d = KN.util.dayDate(deadline); return `${d.getMonth() + 1}/${d.getDate()}まで`; })() : "";
       row(".js-row-time",
-          time ? (len ? `${tlClock(time)} 〜 ${tlClock(KN.plan.toTime(KN.plan.toMin(time) + len))}` : tlClock(time)) : "時刻なし",
-          [minutes ? KN.plan.humanSpan(minutes) : usual ? KN.plan.humanSpan(usual) : "", dl].filter(Boolean).join("　"));
+          time ? (len ? `${tlClock(time)} 〜 ${tlClock(KN.plan.toTime(KN.plan.toMin(time) + len))}` : tlClock(time)) : kind === "event" ? "終日" : "時刻なし",
+          [kind === "event" && !time ? "" : minutes ? KN.plan.humanSpan(minutes) : usual ? KN.plan.humanSpan(usual) : "", dl].filter(Boolean).join("　"));
       /* 毎朝・毎晩（part が端）は毎日として言います（札に無い "dawn" を引くと空になる）。 */
       const rid = repeatChipId();
       const rw = (REPEATS.find((r) => (r.id || "") === rid) || {}).label;
@@ -948,6 +946,12 @@
     body.querySelector(".js-row-due").addEventListener("click", (e) => {
       pickHandle = KN.ui.popCalendar(e.currentTarget, { value: due, month: due || todayKey(), label: "日付",
         chips: DUE_CHIPS(), onPick: (day) => setDue(day || null), onClose: () => { pickHandle = null; } });
+    });
+    body.querySelector(".js-row-end").addEventListener("click", (e) => {
+      const at = (n) => shiftDay(due, n - 1);
+      pickHandle = KN.ui.popCalendar(e.currentTarget, { value: endDay, month: at(2), min: at(2), label: "終わりの日",
+        chips: [{ id: "", label: "なし" }, { id: at(2), label: "2日間" }, { id: at(3), label: "3日間" }, { id: at(7), label: "1週間" }],
+        onPick: (day) => { endDay = day || null; paintRows(); }, onClose: () => { pickHandle = null; } });
     });
     body.querySelector(".js-row-time").addEventListener("click", (e) => {
       /* 車輪はここで組む（paintPart は組まない）。小窓を置く前に——置き場は背で決まる。 */
@@ -982,7 +986,7 @@
         uid: `${todoId || "new-" + Date.now()}-${day}@kurashi-note`,
         title: due ? name : `${name}（期限）`,
         memo: memoBox ? memoBox.value : (t && t.memo) || "",
-        day,
+        day, endDay: due && kind === "event" ? endDay : null,
         time: due ? time : null,
         minutes,
       });
@@ -1005,6 +1009,7 @@
     /** 日を決める（札・暦）。日付を外すと、毎朝・毎晩の立つ場所が無くなるので、くりかえしの列も塗り直す。 */
     function setDue(day) {
       const dropped = !day && isBookend(part);
+      if (endDay) endDay = day && shiftDay(endDay, daysUntil(day) - daysUntil(due));   // 長さのまま動く
       due = day;
       if (!due) { part = null; time = null; }
       /* 第◯◯曜は選んだ日から読む（札は日から組むので、曜日が古いままだと別の札が点いたまま保存で日が戻る）。 */
@@ -1582,11 +1587,12 @@
     function paintPlan() {
       body.querySelectorAll(".js-kind .seg-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === kind)));
       body.querySelector(".js-side").setAttribute("aria-pressed", String(side === "work"));
+      paintRows();
     }
     /** しまう欄。既定（やること・くらし・毎週）は null で渡し、planField に落とさせる。 */
     function planPick(rep, weeks, k) {
       const w = weeks === undefined ? repeatWeeks : weeks;
-      return { kind: (k || kind) === "event" ? "event" : null, side: side === "work" ? "work" : null,
+      return { kind: (k || kind) === "event" ? "event" : null, endDay: (k || kind) === "event" ? endDay : null, side: side === "work" ? "work" : null,
         repeatWeeks: rep === "weekly" && w > 1 ? w : null };
     }
     body.querySelector(".js-kind").addEventListener("click", (e) => {
@@ -1617,10 +1623,10 @@
       if (!W || !titleTouched || hasBreak()) return;
       const res = W.parse(titleEl.value);
       if (!W.found(res)) return;
-      const back = { title: titleEl.value, due, time, minutes, part, deadline,
+      const back = { title: titleEl.value, due, endDay, time, minutes, part, deadline,
         repeat, repeatDays: repeatDays.slice(), repeatNth, repeatEvery, repeatWeeks, kind };
       setTitle(res.title);
-      if (res.due) due = res.due;
+      if (res.due) { due = res.due; endDay = res.endDay || null; }
       if (res.time) time = res.time;
       if (res.minutes) { minutes = res.minutes; minsPicked = true; }
       if (res.deadline) deadline = res.deadline;
@@ -1638,7 +1644,7 @@
          時刻を持たせると、保存のところで時刻ごと落ちます
          （`const at = fixed ? time : null`）。 */
       if (time && !due) due = (oneDay() ? shownDay() : todayKey()) || todayKey();
-      if (!kindHand && res.time) kind = "event";
+      if (res.endDay || (!kindHand && res.time)) kind = "event";
       repaintWhen();
       paintPlan();
       /* 保存のときは黙って移します——すぐ後ろに「◯◯を9/14 15:00までに」が
@@ -1650,7 +1656,7 @@
           label: "元に戻す",
           onClick: () => {
             setTitle(back.title);
-            due = back.due; time = back.time; minutes = back.minutes; part = back.part;
+            due = back.due; endDay = back.endDay; time = back.time; minutes = back.minutes; part = back.part;
             deadline = back.deadline;
             repeat = back.repeat; repeatDays = back.repeatDays; repeatNth = back.repeatNth;
             repeatEvery = back.repeatEvery; repeatWeeks = back.repeatWeeks; kind = back.kind;
@@ -1800,7 +1806,7 @@
       /* 打ちっぱなしで押されたぶんも、ここで読みます（欄から離れる前に
          押されたら、change はまだ来ていません）。 */
       whenApply({ quiet: true });
-      if (hop) due = hop;
+      if (hop) setDue(hop);
       const memo = body.pick(".js-memo").value;
       const lines = hop ? null : splitLines();
       /* 受け箱へ置く端末（settings.inboxPost）は、足すものを用事にせず受け箱へ一件ずつ（取り込む側が weekAdd で読む）。 */
@@ -1822,7 +1828,7 @@
       const rule = { repeat, repeatDays, repeatNth };
       const fixed = due ? store.snapToRule(rule, due) : due;
       const at = fixed ? time : null;
-      const when = fixed ? formatDay(fixed) + (at ? ` ${at}` : "") : "";
+      const when = fixed ? KN.whenParse.days(fixed, kind === "event" && endDay) + (at ? ` ${at}` : "") : "";
       /* 毎朝・毎晩は、時刻を書いても**残す**。毎朝・毎晩は「その日のどこに並ぶか」、
          時刻は「いつ報せるか」——別の問い
          （paintPart も store の todoPart もそう読む）。
@@ -1883,7 +1889,7 @@
         const res = W ? W.parse(line) : null;
         if (res && W.found(res)) {
           v.title = res.title;
-          if (res.due) v.due = res.due;
+          if (res.due) { v.due = res.due; v.endDay = res.endDay; }
           if (res.time) v.time = res.time;
           if (res.minutes) v.minutes = res.minutes;
           if (res.deadline) v.deadline = res.deadline;
@@ -1896,14 +1902,14 @@
             if (isBookend(v.part)) v.part = null;
           }
           if (v.time && !v.due) v.due = (oneDay() ? shownDay() : todayKey()) || todayKey();
-          if (!kindHand && res.time) v.kind = "event";
+          if (v.endDay || (!kindHand && res.time)) v.kind = "event";
         }
         const fx = v.due ? store.snapToRule(v, v.due) : v.due;
         const rec = store.addTodo({ title: v.title, due: fx, deadline: v.deadline,
           part: fx ? v.part : null, time: fx ? v.time : null,
           repeat: v.repeat, repeatDays: v.repeatDays, repeatNth: v.repeatNth,
           repeatEvery: v.repeatEvery, memo, flagged, minutes: v.minutes || (v.repeat ? null : KN.plan.NEW_MINUTES),
-          ...planPick(v.repeat, v.repeatWeeks, v.kind) });
+          ...planPick(v.repeat, v.repeatWeeks, v.kind), ...(v.endDay ? { endDay: v.endDay } : {}) });
         if (rec) { doneNow(rec); made.push(rec.id); }
       });
       haptic(12);
@@ -2996,6 +3002,7 @@
   /* 色は種類で分ける（予定・時間を取ったやること・締切）。仕事とくらしは「仕事だけ」で絞る。 */
   const KIND = (t) => (t.kind === "event" ? "var(--kind-event)" : "var(--kind-task)");
   const wkDot = (t, c) => html`<span class="chip-dot" style="--cat:${c || KIND(t)}"></span>`;
+  const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
   const wkClock = (hm) => (KN.util.isTime(hm) ? hm.replace(/^0/, "") : "");
   /** 終わりの時刻（「10:00」）。時刻と長さのあるものだけ。 */
   const wkEndOf = (t) => {
@@ -3379,7 +3386,6 @@
     const days = new Map();
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) days.set(k, itemsOn(k, open, all, today));
     const A = KN.tlLayout.strip(timed([...days.values()].flat()));
-    const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
     const soc = KN.socialDaily ? KN.socialDaily.marks(from, to) : new Map();   // social の行事・準備開始日（重ね）
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
       const rows = days.get(k), dues = duesAt(k, open, today);
@@ -3515,8 +3521,12 @@
        だけ**そうします——過ぎた日には済ませた跡（trace）がもう並んでいて、
        そこへ生きている一件を重ねると、同じ用事が二行になるので。 */
     const ahead = day >= todayKey();
-    const rows = open.filter((t) => (ahead ? store.fallsOn(t, day) : t.due === day));
-    const done = store.get().todos.filter((t) => doneOn(t, day));
+    const all = open.filter((t) => (t.endDay ? t.due <= day && day <= t.endDay : ahead ? store.fallsOn(t, day) : t.due === day));
+    const closed = store.get().todos.filter((t) => doneOn(t, day));
+    /* 終日の予定は物差しの上に一行ずつ（今日済ませたものは「済ませたもの」へ）。 */
+    const isWhole = (t) => KN.plan.wholeDay(t, day);
+    const whole = (day === todayKey() ? all : all.concat(closed)).filter(isWhole);
+    const rows = all.filter((t) => !isWhole(t)), done = closed.filter((t) => !whole.includes(t));
     /* 一日の道は、何も無い日にも出します。空いた一日が、道の長さそのままで
        見えることにも意味があるので（今日なら、そこに人が立っています）。 */
     // 道は時間割の上か下（設定）。
@@ -3526,6 +3536,7 @@
     /* 前の日から（今日だけ）は時間割の上に独立した一枚。下の「日付なし」の中では見落とした（12月15日、利用者）。 */
     const prev = day === todayKey() ? prevCard(open) : null;
     if (prev) sec.append(prev);
+    if (whole.length) sec.append(wholeRows(whole));
     if (!rows.length && !done.length) {
       /* 空の日も、全く無いときと同じ形（絵と題。一段ぶんの大きさ）。 */
       sec.append(node(html`
@@ -3624,6 +3635,13 @@
 
   /* 「これから」（3.0 の B1。前の「長期タスク」）。日の無い用事の欄で、下に「待つ n」「いつか n」を
      畳んで置く（docs/todo-items.md の「五つの状態」）。状態は due と shelf から読むだけ。 */
+  /** 終日の予定の行（KN.plan.wholeDay）。何日にもまたがるものは終わりの日を右に。 */
+  function wholeRows(list) {
+    const el = node(html`<div class="tl-whole">${list.map((t) => wkLine(t, "終日", null, "is-event", t.endDay && md(t.endDay)))}</div>`);
+    el.addEventListener("click", (e) => { const b = e.target.closest(".js-open"); if (b) { haptic(); openSheet(b.dataset.id, null); } });
+    return el;
+  }
+
   /** 日付なし（docs/redesign.md 6節）：今週の印・これから を一枚のカードに。前の日からは時間割の上（prevCard）。 */
   function somedaySection(open) {
     const all = open.filter((t) => !t.due && !t.done && !t.archived && !t.trace);
@@ -3825,14 +3843,14 @@
       repeatNth: found ? res.repeatNth || null : null, repeatEvery: found ? res.repeatEvery || null : null };
     if ((v.time || v.repeat) && !v.due) v.due = today;
     const due = v.due ? store.snapToRule(v, v.due) : null;
-    const event = !!v.time;
+    const endDay = (found && res.endDay) || null, event = !!(v.time || endDay);
     const wk = KN.util.weekOf(today);
     const mark = !event && !v.repeat && due && wk.from <= due && due <= wk.to ? due : null;
     const rec = store.addTodo({ title: v.title, due, time: due ? v.time : null,
       minutes: (found && res.minutes) || (v.repeat ? null : KN.plan.NEW_MINUTES),
       deadline: found ? res.deadline || null : null,
       repeat: v.repeat, repeatDays: v.repeatDays, repeatNth: v.repeatNth, repeatEvery: v.repeatEvery,
-      kind: event ? "event" : null, side,
+      kind: event ? "event" : null, side, endDay,
       repeatWeeks: v.repeat === "weekly" && res.repeatWeeks > 1 ? res.repeatWeeks : null, weekMark: mark });
     if (!rec) return;
     if (quiet) return rec;

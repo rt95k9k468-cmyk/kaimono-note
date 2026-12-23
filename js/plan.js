@@ -115,6 +115,11 @@
     return { dawn, dusk, middle: timed.concat(loose) };
   }
 
+  /** 一日じゅうの予定：時刻の無い予定と、何日にもまたがる予定の二日目から。「15:30 ごろ」と置くと作り話になるので、
+      物差しには乗せず、頭の「終日」の行へ（screen-todo の wholeRows）。 */
+  const wholeDay = (t, day) => t.kind === "event" && t.part !== "dawn" && t.part !== "dusk"
+    && (!U.isTime(t.time) || (!!t.endDay && t.due < day));
+
   /** ふさがっている時間帯（[start,end) の並び、開始順）に対して、
       `from` 以降でいちばん早い、`len` 分入る場所を返します。 */
   function firstGap(from, len, blocks) {
@@ -166,7 +171,8 @@
        責めるのではなく、**残りを数え直すだけ**です。 */
     const now = toMin(o.now);
 
-    const { dawn, dusk, middle } = ordered(todos || []);
+    // 今日済ませた終日の予定だけは残す（「済ませたもの」の一覧が拾う）。
+    const { dawn, dusk, middle } = ordered((todos || []).filter((t) => !wholeDay(t, day) || (now != null && (t.done || t.archived))));
     const items = [];
     const blocks = [];   // ふさがっている時間帯
 
@@ -486,7 +492,7 @@
 
   KN.plan = {
     loadOf,
-    buildDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
+    buildDay, wholeDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };
 })();
