@@ -455,17 +455,17 @@
   /* ---------------- 写しの端末：足す紙 ---------------- */
 
   async function addTodo() {
-    const v = await KN.ui.prompt({ title: "やること", okLabel: "足す" });
+    const v = await KN.ui.prompt({ title: "やること", okLabel: "追加" });
     const text = String(v || "").trim();
     if (!text) return;
     const w = KN.whenParse ? KN.whenParse.parse(text) : { title: text };
     const title = String(w.title || text).trim();
-    if (put("todo", { todo: { ...pick(w), id: U.uid("t"), title, due: w.due || U.todayKey(), ...(w.time || w.endDay ? { kind: "event" } : {}) } })) KN.ui.toast("足しました");
+    if (put("todo", { todo: { ...pick(w), id: U.uid("t"), title, due: w.due || U.todayKey(), ...(w.time || w.endDay ? { kind: "event" } : {}) } })) KN.ui.toast("追加しました");
   }
   async function addItem() {
-    const v = await KN.ui.prompt({ title: "買うもの", okLabel: "足す" });
+    const v = await KN.ui.prompt({ title: "買うもの", okLabel: "追加" });
     const name = String(v || "").trim();
-    if (name && put("item", { item: { id: U.uid("i"), name } })) KN.ui.toast("足しました");
+    if (name && put("item", { item: { id: U.uid("i"), name } })) KN.ui.toast("追加しました");
   }
 
   /**
@@ -481,7 +481,7 @@
     const pos = fresh ? 0 : D.chunkAt(item);
     const body = U.node(U.html`
       <label class="field arc-memo-field ${good ? "is-good" : ""}">
-        <textarea class="textarea is-ruled js-memo" rows="5" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : D.bare(item.text)}</textarea>
+        <textarea class="textarea is-ruled js-memo" rows="5" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "今のことを書く"}">${fresh ? seed || "" : D.bare(item.text)}</textarea>
       </label>
     `);
     const ta = body.querySelector(".js-memo");
@@ -494,7 +494,7 @@
         return;
       }
       if (how === "drop" || (how === "keep" && !t)) {
-        if (put("drop", { day, pos, was })) KN.ui.toast("消しました");
+        if (put("drop", { day, pos, was })) KN.ui.toast("削除しました");
         return;
       }
       if (how === "note") { moveToNote(day, item, pos, was); return; }
@@ -502,8 +502,8 @@
     };
     let h = null;
     const menu = fresh ? null : [
-      { icon: "notes", label: "ノートへ移す", onPick: () => { how = "note"; h.close(); } },
-      { icon: "trash", label: "消す", danger: true, onPick: () => { how = "drop"; h.close(); } },
+      { icon: "notes", label: "ノートに移動", onPick: () => { how = "note"; h.close(); } },
+      { icon: "trash", label: "削除", danger: true, onPick: () => { how = "drop"; h.close(); } },
     ];
     h = KN.ui.sheet({
       title, content: body, menu, cls: "is-card", clear: true, guard: false,
@@ -524,7 +524,7 @@
     if (!N.put(note)) { KN.ui.toast("ノートを開けませんでした"); return; }
     await N.flush();
     if (N.pending(note.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
-    if (put("toNote", { day, pos, was, note: note.id })) KN.ui.toast("ノートへ移しました");
+    if (put("toNote", { day, pos, was, note: note.id })) KN.ui.toast("ノートに移動しました");
   }
 
   /* ---------------- 主の一台：取りこむ ---------------- */

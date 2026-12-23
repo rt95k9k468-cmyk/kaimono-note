@@ -82,7 +82,7 @@
         resolve(d);
       };
       req.onerror = () => reject(req.error || new Error("開けませんでした"));
-      req.onblocked = () => reject(new Error("開けませんでした（ほかの窓が使っています）"));
+      req.onblocked = () => reject(new Error("開けませんでした（ほかのウィンドウで使用中です）"));
     });
   }
 
@@ -117,7 +117,7 @@
       const lab = t.objectStore("meta").get("labels");
       const bk = t.objectStore("meta").get("books");
       t.oncomplete = () => resolve({ rows: req.result || [], labels: lab.result || null, books: bk.result || null });
-      t.onerror = t.onabort = () => reject(t.error || new Error("読めませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("読み込めませんでした"));
     }));
   }
 
@@ -227,7 +227,7 @@
         };
       });
       t.oncomplete = () => resolve();
-      t.onerror = t.onabort = () => reject(t.error || new Error("書けませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("保存できませんでした"));
     })).then(() => {
       wrote.forEach((list, id) => verCache.set(id, list));
       ids.forEach((id) => { if (!byId.has(id)) verCache.delete(id); });
@@ -296,7 +296,7 @@
       const t = d.transaction(["meta"], "readonly");
       const req = t.objectStore("meta").get(`ver:${id}`);
       t.oncomplete = () => resolve((req.result && req.result.list) || []);
-      t.onerror = t.onabort = () => reject(t.error || new Error("読めませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("読み込めませんでした"));
     })).then((list) => {
       verCache.set(id, list);
       return mergeVers(pendVer.get(id) || [], list);
@@ -306,12 +306,12 @@
   /** すべてのノートの前の版の本文（画像の掃除が参照を数える。js/note-img.js）。読むだけ。
       読めなければ断ります——数えそこねた参照を「無い」と読まないため。 */
   function versionBodies() {
-    if (phase !== "on") return Promise.reject(new Error("ノートを読めていません"));
+    if (phase !== "on") return Promise.reject(new Error("ノートを読み込めていません"));
     return conn().then((d) => new Promise((resolve, reject) => {
       const t = d.transaction(["meta"], "readonly");
       const req = t.objectStore("meta").getAll();
       t.oncomplete = () => resolve(req.result || []);
-      t.onerror = t.onabort = () => reject(t.error || new Error("読めませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("読み込めませんでした"));
     })).then((rows) => {
       const out = [];
       rows.forEach((r) => {
@@ -397,7 +397,7 @@
       null は本当に消す）。meta … [k, 記録|null]。どれも同じ取引で書き、送り返しの合図は出しません。
       ノートは置きかえず、同じ入れ物の欄を直します（開いている紙が同じ一件を持っている）。 */
   function absorb(notes, meta) {
-    if (phase !== "on") return Promise.reject(new Error("ノートを読めていません"));
+    if (phase !== "on") return Promise.reject(new Error("ノートを読み込めていません"));
     (notes || []).forEach(([id, patch, ver]) => {
       const n = byId.get(id);
       if (!patch) { byId.delete(id); verCache.delete(id); }
@@ -409,7 +409,7 @@
     });
     (meta || []).forEach(([k, rec]) => pendMeta.set(k, rec));
     return writeNow().then(() => {
-      if ((notes || []).some(([id]) => dirty.has(id)) || (meta || []).some(([k]) => pendMeta.has(k))) throw new Error("書けませんでした");
+      if ((notes || []).some(([id]) => dirty.has(id)) || (meta || []).some(([k]) => pendMeta.has(k))) throw new Error("保存できませんでした");
       if (notes && notes.length) emit();
     });
   }
@@ -418,10 +418,10 @@
 
   /** 新しいノートをまとめて足します（一つの取引。ほかの端末へも行く）。書けなければ断る。 */
   function addMany(list) {
-    if (phase !== "on") return Promise.reject(new Error("ノートを読めていません"));
+    if (phase !== "on") return Promise.reject(new Error("ノートを読み込めていません"));
     const ids = list.map((raw) => { const n = shape(raw); byId.set(n.id, n); quiet.delete(n.id); dirty.add(n.id); return n.id; });
     return writeNow().then(() => {
-      if (ids.some((id) => dirty.has(id))) throw new Error("書けませんでした");
+      if (ids.some((id) => dirty.has(id))) throw new Error("保存できませんでした");
       emit();
     });
   }
@@ -442,7 +442,7 @@
   /** 整理（js/note-organize.js）：新しいノート（made）と、欄の直し（patches … [id, patch]。undefined は欄を外す）を
       一つの取引で。移すと同じく、更新日は動かさず、前の版も取りません。書けなければ断る。 */
   function reshape(made, patches) {
-    if (phase !== "on") return Promise.reject(new Error("ノートを読めていません"));
+    if (phase !== "on") return Promise.reject(new Error("ノートを読み込めていません"));
     const ids = [];
     (made || []).forEach((raw) => { const n = shape(raw); byId.set(n.id, n); ids.push(n.id); });
     (patches || []).forEach(([id, patch]) => {
@@ -453,19 +453,19 @@
     });
     ids.forEach((id) => { quiet.delete(id); dirty.add(id); });
     return writeNow().then(() => {
-      if (ids.some((id) => dirty.has(id))) throw new Error("書けませんでした");
+      if (ids.some((id) => dirty.has(id))) throw new Error("保存できませんでした");
       emit();
     });
   }
 
   /** meta の記録を、頭の字で（`sync:` など）。 */
   function metaAll(prefix) {
-    if (phase !== "on") return Promise.reject(new Error("ノートを読めていません"));
+    if (phase !== "on") return Promise.reject(new Error("ノートを読み込めていません"));
     return conn().then((d) => new Promise((resolve, reject) => {
       const t = d.transaction(["meta"], "readonly");
       const req = t.objectStore("meta").getAll(IDBKeyRange.bound(prefix, prefix + "\uffff"));
       t.oncomplete = () => resolve(req.result || []);
-      t.onerror = t.onabort = () => reject(t.error || new Error("読めませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("読み込めませんでした"));
     })).then((rows) => {
       const out = new Map(rows.map((r) => [r.k, r]));
       pendMeta.forEach((rec, k) => { if (k.startsWith(prefix)) { if (rec) out.set(k, rec); else out.delete(k); } });

@@ -32,7 +32,7 @@
      書かせない・書き出させない。"off" は大きな保存場所を読めなかった日で、
      本文だけ「読めません」と出して書かせない（docs/storage.md）。 */
   const diaryBody = () => (KN.diaryIdb ? KN.diaryIdb.body() : "ok");
-  const UNREAD = "読めません";
+  const UNREAD = "読み込めません";
   const MISSING = "本文が見つかりません";
   /* notes へ移って開いた紙を閉じたら、ここへ帰る。 */
   function backHere() { if (KN.app.activeScreen() === "notes") KN.app.showScreen("archive"); }
@@ -47,7 +47,7 @@
   /* 日記だけの鍵（js/lock.js）。閉じているあいだ本文は出さず、読む・写す手前で開けてもらう。 */
   const diaryShut = () => !!(KN.lock && KN.lock.hides("diary"));
   const askDiary = () => (KN.lock ? KN.lock.ask() : Promise.resolve(true));
-  const SHUT = html`<span class="arc-diary-shut">${icon("lock")}開ける</span>`;
+  const SHUT = html`<span class="arc-diary-shut">${icon("lock")}ロックを解除</span>`;
 
   /** 本文に触る操作の前に。できないときは理由を言って true を返します。 */
   /* 頭の「日付」「育休完了まであと◯日」の行は、鍵が閉じていても出す（定型の字で、秘密が無い）。 */
@@ -68,11 +68,11 @@
     const b = diaryBody();
     if (b === "ok") return false;
     if (b === "loading") {
-      KN.ui.toast("日記を読み込んでいるところです");
+      KN.ui.toast("日記を読み込み中です");
     } else {
       const again = KN.diaryIdb.retry();
-      KN.ui.toast(again ? "日記の保存場所を、もう一度読みにいっています"
-        : "日記の本文を読めません");
+      KN.ui.toast(again ? "日記の保存領域を再読み込みしています"
+        : "日記の本文を読み込めません");
     }
     return true;
   }
@@ -246,7 +246,7 @@
   function paintDayTitle() {
     // 帯は全タブで一つ。持ち主でないときに塗ると、よそのタブの題を上書きします。
     if (!els.dayRow || !mine()) return;
-    KN.util.paintDayTitleInto(els.dayRow, bound || focusDay(), "押すと月を選ぶ");
+    KN.util.paintDayTitleInto(els.dayRow, bound || focusDay(), "タップで月を選択");
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
@@ -345,7 +345,7 @@
     `);
 
     /* 一つを選ぶだけなので小窓。帯の暦より上に出す（lift）。 */
-    const handle = KN.ui.popOver(o.anchor || els.dayTitle, { side: "left", label: "日を選ぶ", cls: "is-month", lift: true });
+    const handle = KN.ui.popOver(o.anchor || els.dayTitle, { side: "left", label: "日付を選択", cls: "is-month", lift: true });
     handle.el.append(body);
 
     const pane = body.querySelector(".js-pane");
@@ -415,7 +415,7 @@
       const from = yearsFrom();
       up.querySelector(".js-up-t").replaceChildren(...(level === "day" ? [node(html`<small>${year}年</small>`), `${month + 1}月`] : [level === "month" ? `${year}年` : `${from}–${from + 11}`]));
       up.disabled = level === "year";
-      up.setAttribute("aria-label", level === "day" ? `${year}年${month + 1}月（月を選ぶ）` : level === "month" ? `${year}年（年を選ぶ）` : `${from}年から${from + 11}年`);
+      up.setAttribute("aria-label", level === "day" ? `${year}年${month + 1}月（月を選択）` : level === "month" ? `${year}年（年を選択）` : `${from}年から${from + 11}年`);
       const face = level === "day" ? dayGrid() : level === "month" ? monthGrid() : yearGrid();
       if (dir) face.classList.add(dir > 0 ? "is-in" : "is-out");
       pane.replaceChildren(face);
@@ -614,8 +614,8 @@
       const tools = !(!x.mark && stampOnly(x.text));
       return html`<p class="arc-read-p ${x.mark ? "" : "is-untimed"}" data-k="${k}">${x.mark ? html`<time>${x.at || ""}</time>` : ""}${tools
         ? html`<span class="arc-read-t" role="button" tabindex="0" aria-expanded="false">` : html`<span class="arc-read-t">`}${P.bare(x.text)}</span>${tools ? html`<span class="arc-read-acts"
-          ><button type="button" class="arc-post-act js-read-edit">${icon("edit")}<span>直す</span></button
-          ><button type="button" class="arc-post-act js-read-copy">${icon("copy")}<span>写す</span></button></span>` : ""}</p>`;
+          ><button type="button" class="arc-post-act js-read-edit">${icon("edit")}<span>編集</span></button
+          ><button type="button" class="arc-post-act js-read-copy">${icon("copy")}<span>コピー</span></button></span>` : ""}</p>`;
     })}</div>`);
     const selecting = (el) => {
       const sel = window.getSelection && window.getSelection();
@@ -689,7 +689,7 @@
     const sec = node(html`
       <section class="card arc-then is-ima">
         <span class="arc-then-head" role="heading" aria-level="2">
-          <b>いまごろ</b>
+          <b>過去の同じ時期</b>
           ${kou ? html`<i class="arc-then-when">${kou.kou}</i>` : ""}
         </span>
         ${U.raw(years.map((y) => `<div class="ima-year"${y.pages.length || y.same === day ? "" : ` data-go="${U.escapeHtml(y.same)}"`}>${y.pages.length ? "" : yearMark(y.same)}`
@@ -700,7 +700,7 @@
               + `<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span>`
               + (l.blank ? "" : `<span class="ima-tail" aria-hidden="true">${U.escapeHtml(l.text)}</span>`) + `</button>`;
           }).join("")}</div>` : "")
-          + line("した", y.did) + line("買った", y.got) + `</div>`).join(""))}
+          + line("完了", y.did) + line("購入", y.got) + `</div>`).join(""))}
       </section>
     `);
     /* 日記の無い年は、押すとその日へ。 */
@@ -740,7 +740,7 @@
       const tag = (label, src) => { const l = once(feed.filter((f) => f.src === src).map((f) => f.title)); return l.length ? `<p class="ima-line"><b>${label}</b><span>${U.escapeHtml(l.join("・"))}</span></p>` : ""; };
       return `<button type="button" class="ima-year fc-year" data-day="${U.escapeHtml(k)}">${yearMark(k, `<small>${U.escapeHtml(U.weekdayJa(k))}曜日</small>`)}`
         + lines.map((l) => `<span class="fc-line">${l.at ? `<time>${U.escapeHtml(l.at)}</time>` : ""}<span class="ima-text${l.blank ? " is-blank" : ""}">${U.escapeHtml(l.text)}</span></span>`).join("")
-        + tag("した", "todo") + tag("買った", "item") + "</button>";
+        + tag("完了", "todo") + tag("購入", "item") + "</button>";
     };
     const sec = node(html`<section class="card arc-then is-years">${U.raw(days.map(block).join(""))}</section>`);
     sec.querySelectorAll(".fc-year").forEach((b) => b.addEventListener("click", () => { KN.motion.fire("select"); goHere(b.dataset.day); }));
@@ -798,7 +798,7 @@
             </button>` : ""}
           ${/* 今日の一枚（F6 の D2）を付ける・替える・外す。一日ぶん・鍵が開いている・写真の入れ物が使える日だけ。 */
               oneDayLog() && !diaryShut() && logMore(only).length ? html`
-            <button type="button" class="icon-btn js-log-more" aria-label="ほかの操作">${icon("more")}</button>` : ""}
+            <button type="button" class="icon-btn js-log-more" aria-label="その他の操作">${icon("more")}</button>` : ""}
         </header>
         <div class="arc-log-body"></div>
       </section>
@@ -1063,7 +1063,7 @@
         </label>` : html`
         <div class="field">
           <p class="field-hint js-memo-unread">${missing
-            ? `${MISSING}（バックアップから戻せることがあります）`
+            ? `${MISSING}（バックアップから復元できる場合があります）`
             : UNREAD}</p>
         </div>`}
         <div class="arc-times">
@@ -1270,7 +1270,7 @@
           <div class="think-today-acts">
             <button type="button" class="think-today-go js-think-today">${icon("thought")}<span>考える</span></button>
             <button type="button" class="think-today-other js-think-other">${icon("shuffle")}<span>別の問い</span></button>
-            <button type="button" class="think-today-other js-think-no" aria-label="考えない">${icon("close")}</button>
+            <button type="button" class="think-today-other js-think-no" aria-label="この問いを表示しない">${icon("close")}</button>
           </div>
         </section>
       </div>
@@ -1324,7 +1324,7 @@
       });
       askTurns.set(day, askPick(day, past, cur.text));
       put(true);
-      KN.ui.toast("考えない問いにしました", { action: { label: "元に戻す", onClick: () => put(false) } });
+      KN.ui.toast("この問いを表示しないようにしました", { action: { label: "元に戻す", onClick: () => put(false) } });
       if (el.isConnected) { paint(); askSaw(cur.text); turnIn(); }
       if (!cur.text && el.isConnected) { const t = el.querySelector(".think-today"); if (t) t.remove(); }
     });
@@ -1370,7 +1370,7 @@
   function setFold(p, folded) {
     p.classList.toggle("is-folded", folded);
     const more = p.querySelector(".arc-post-more");
-    if (more) { more.setAttribute("aria-expanded", String(!folded)); more.setAttribute("aria-label", folded ? "全文を読む" : "たたむ"); }
+    if (more) { more.setAttribute("aria-expanded", String(!folded)); more.setAttribute("aria-label", folded ? "全文を読む" : "閉じる"); }
     if (folded) postOpen.delete(p.dataset.key); else if (p.classList.contains("can-more")) postOpen.add(p.dataset.key);
   }
   /* 頭が日付と育休の行だけ（日記の下書きの字）なら、直す・コピーのボタンは出さない（直す要が無い）。 */
@@ -1384,7 +1384,7 @@
     if (chatView() && d && (d.createdAt || d.wake || d.sleep || String(d.memo || "").trim())) {
       const sub = S().showStamps === false || !d.createdAt ? ""
         : `作成 ${U.formatStamp(d.createdAt)}${edits(d) ? ` ・ 更新 ${U.formatStamp(d.updatedAt)}` : ""}`;
-      out.push({ icon: "edit", label: "一枚で開く", sub, onPick: () => openLogSheet(day) });
+      out.push({ icon: "edit", label: "1日分をまとめて開く", sub, onPick: () => openLogSheet(day) });
     }
     return out;
   }
@@ -1437,12 +1437,12 @@
   /** 頁の事実の行（起床・就寝・体重・食事・済ませた・買った）。頁と書く紙の直前の行で同じもの。 */
   function pgFact(x) {
     switch (x.kind) {
-      case "wake": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0">${pgAt(x)}<span class="pg-body">起床${x.sleepMin != null ? `　眠り ${sleepLabel(x.sleepMin)}` : ""}</span></span>`;
+      case "wake": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0">${pgAt(x)}<span class="pg-body">起床${x.sleepMin != null ? `　睡眠 ${sleepLabel(x.sleepMin)}` : ""}</span></span>`;
       case "sleep": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0">${pgAt(x)}<span class="pg-body">就寝</span></span>`;
       case "weight": return html`<span class="pg-row is-fact">${pgAt(x)}<span class="pg-body">体重 ${x.kg}kg</span></span>`;
       case "meal": return html`<span class="pg-row is-fact ${x.brk ? "is-brk" : ""}">${pgAt(x)}<span class="pg-body">${x.text}</span></span>`;
       case "done": case "bought": return html`<button type="button" class="pg-row is-${x.kind} ${x.many ? "is-many" : ""} ${x.brk ? "is-brk" : ""}" data-src="${x.kind === "done" ? "todo" : "item"}"
-          aria-label="${x.kind === "done" ? "済ませたこと" : "買ったもの"} ${x.at} ${pgTitles(x)}">${pgAt(x)}<span class="pg-body">${icon(x.kind === "done" ? "check" : "cart")}<span class="pg-title">${pgTitles(x)}</span></span></button>`;
+          aria-label="${x.kind === "done" ? "完了したこと" : "買ったもの"} ${x.at} ${pgTitles(x)}">${pgAt(x)}<span class="pg-body">${icon(x.kind === "done" ? "check" : "cart")}<span class="pg-title">${pgTitles(x)}</span></span></button>`;
       default: return "";
     }
   }
@@ -1495,7 +1495,7 @@
     const post = (x, first) => {
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
       /* まん中（席3）は本文を出さず「時刻 日記」の一行（押すとその一件の直す紙）。 */
-      if (mid) return html`<button type="button" class="pg-row is-fact is-diary-at ${x.brk ? "is-brk" : ""}" data-k="${x.k}" aria-label="${p.mark ? x.at : ""} 日記を直す"><span class="pg-at">${p.mark ? x.at : ""}</span><span class="pg-body">日記</span></button>`;
+      if (mid) return html`<button type="button" class="pg-row is-fact is-diary-at ${x.brk ? "is-brk" : ""}" data-k="${x.k}" aria-label="${p.mark ? x.at : ""} 日記を編集"><span class="pg-at">${p.mark ? x.at : ""}</span><span class="pg-body">日記</span></button>`;
       const tools = !(!p.mark && stampOnly(p.text));
       return html`
         <span class="arc-post pg-row is-folded ${p.mark ? "" : "is-head"} ${good ? "is-good" : ""} ${x.brk ? "is-brk" : ""}" data-k="${x.k}" data-key="${d.date}|${p.start}"
@@ -1504,13 +1504,13 @@
             ><button type="button" class="arc-post-more" aria-expanded="false" aria-label="全文を読む">${icon("chevron-down")}<span>全文を読む</span></button
             ><span class="arc-post-tail" aria-hidden="true">${KN.diaryPosts.bare(p.text)}</span
             >${tools ? html`<span class="arc-post-acts"
-              ><button type="button" class="arc-post-act js-post-edit">${icon("edit")}<span>直す</span></button
-              ><button type="button" class="arc-post-act js-post-copy">${icon("copy")}<span>写す</span></button
-              ><button type="button" class="arc-post-act js-post-move">${icon("notes")}<span>ノートへ移す</span></button></span>` : ""}</span></span>`;
+              ><button type="button" class="arc-post-act js-post-edit">${icon("edit")}<span>編集</span></button
+              ><button type="button" class="arc-post-act js-post-copy">${icon("copy")}<span>コピー</span></button
+              ><button type="button" class="arc-post-act js-post-move">${icon("notes")}<span>ノートに移動</span></button></span>` : ""}</span></span>`;
     };
     const rows = mid ? midCut(list) : list.filter((x) => x.zone !== "foot");
     const foot = list.filter((x) => !mid && x.zone === "foot").map((x) => x.kind === "steps" ? `歩数 ${Math.round(x.steps).toLocaleString()}歩`
-      : x.kind === "weight" ? `体重 ${x.kg}kg` : `眠り ${sleepLabel(x.sleepMin)}`);
+      : x.kind === "weight" ? `体重 ${x.kg}kg` : `睡眠 ${sleepLabel(x.sleepMin)}`);
     const hasPost = items.length > 0;
     const firstHead = !mid && rows.length && rows[0].kind === "head";
     const row = node(html`
@@ -1577,7 +1577,7 @@
         setTools(el, false);
         if (diaryShut() || bodyBlocked()) return;
         const m = memoOf(d.date);
-        if (!KN.diaryPosts.still(m, x)) { KN.ui.toast("日記が変わっていました"); render(); return; }
+        if (!KN.diaryPosts.still(m, x)) { KN.ui.toast("日記が更新されていました"); render(); return; }
         moveToNote(d.date, { at: KN.diaryPosts.chunkAt(x), chunk: KN.diaryPosts.chunkOf(m, x), mark: x.mark, text: x.text });
       });
       el.querySelector(".arc-post-more").addEventListener("click", (e) => {
@@ -1689,7 +1689,7 @@
     }
     const fresh = !item;
     /* 開いたときの一件が、もう同じ場所に無い（ほかで直した）なら、開かずに組み直す。 */
-    if (!fresh && !P.still(memoOf(day), item)) { KN.ui.toast("日記が変わっていました"); render(); return; }
+    if (!fresh && !P.still(memoOf(day), item)) { KN.ui.toast("日記が更新されていました"); render(); return; }
     /* 紙は頁と同じ組み（構3・README 6.5）：直前の行を薄く、いま書く行は時刻の列と枠の無い欄。
        よかったこと（docs/thinking.md）は帯の札で、この一件の印を付け外す（印は欄に見せない）。 */
     const good = !fresh && P.isGood(item.text);
@@ -1704,7 +1704,7 @@
         <div class="pg-row wr-cur ${good ? "is-good" : ""}">
           <span class="pg-at arc-post-at wr-at ${atText.includes("/") ? "is-later" : ""}">${icon("sun")}<span class="js-at">${atText}</span></span>
           <label class="field arc-memo-field wr-field">
-            <textarea class="textarea grow-field js-memo" rows="3" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : P.bare(item.text)}</textarea>
+            <textarea class="textarea grow-field js-memo" rows="3" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "今のことを書く"}">${fresh ? seed || "" : P.bare(item.text)}</textarea>
           </label>
         </div>
       </div>
@@ -1802,7 +1802,7 @@
       U.haptic();
       chip.setAttribute("aria-pressed", String(on));
       cur.classList.toggle("is-good", on);
-      memo.placeholder = on ? "よかったこと" : "いまのことを一行から";
+      memo.placeholder = on ? "よかったこと" : "今のことを書く";
       memo.setAttribute("aria-label", on ? "よかったこと" : "日記");
       main.lead = on ? P.GOOD : "";
       main.touched = true;
@@ -1831,7 +1831,7 @@
       store.setDayLog(day, { memo: out });
       /* 新しく書いて空にしたのは、書かなかったのと同じ（黙って戻す）。それ以外は「元に戻す」。 */
       if (fresh && !loud) return;
-      KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => {
+      KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: () => {
         if (memoOf(day) === out) store.setDayLog(day, { memo: m });
       } } });
     };
@@ -1871,9 +1871,9 @@
 
     let h = null;
     const menu = [
-      { icon: "notes", label: "ノートへ移す", onPick: () => { toNote = true; h.close(); } },
-      { icon: "edit", label: "一枚で開く", onPick: () => { toPage = true; h.close(); } },
-      { icon: "trash", label: "消す", danger: true, onPick: () => { saveAll(); drop(true, pens); h.close(); } },
+      { icon: "notes", label: "ノートに移動", onPick: () => { toNote = true; h.close(); } },
+      { icon: "edit", label: "1日分をまとめて開く", onPick: () => { toPage = true; h.close(); } },
+      { icon: "trash", label: "削除", danger: true, onPick: () => { saveAll(); drop(true, pens); h.close(); } },
     ];
     h = KN.ui.sheet({
       title: dayLabel(day),
@@ -1884,7 +1884,7 @@
       clear: true,
       // 打った先から残しているので、閉じるときに引き止めません。
       guard: false,
-      footer: histFoot(memo, node(html`<button class="btn btn-primary btn-block wr-go js-ok">書き終える</button>`), chip),
+      footer: histFoot(memo, node(html`<button class="btn btn-primary btn-block wr-go js-ok">完了</button>`), chip),
       onClose: close,
     });
     /* 日記だけの鍵が閉じたら、この紙も閉じる（閉じれば残す）。 */
@@ -1962,14 +1962,14 @@
       if (N.pending(note.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
       const m = memoOf(day);
       const out = KN.diaryPosts.take(m, c.at, c.chunk);
-      if (out == null || diaryBody() !== "ok") { KN.ui.toast("ノートに写しました"); return; }
+      if (out == null || diaryBody() !== "ok") { KN.ui.toast("ノートにコピーしました"); return; }
       store.setDayLog(day, { memo: out });
-      KN.ui.toast("ノートへ移しました", { actions: [
+      KN.ui.toast("ノートに移動しました", { actions: [
         { label: "開く", onClick: () => NS.open(note.id) },
         { label: "元に戻す", onClick: () => { if (memoOf(day) === out) store.setDayLog(day, { memo: m }); back(); } },
       ] });
     };
-    NS.pick((id) => { put(id); }, { title: "ノートへ移す", fresh: "新しいノート", topics: "thinking" });
+    NS.pick((id) => { put(id); }, { title: "ノートに移動", fresh: "新規ノート", topics: "thinking" });
   }
 
   /* ================================================================
@@ -1992,7 +1992,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="文字でさがす" aria-label="文字でさがす"
+            <input class="search-input js-search" placeholder="日記を検索" aria-label="日記を検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -2198,8 +2198,8 @@
     el.querySelectorAll(".arc-spine").forEach((b) => b.addEventListener("click", () => {
       const y = b.dataset.year;
       const menu = () => KN.ui.popMenu(b, [
-        { label: "月ぜんぶ", icon: "calendar", onPick: () => KN.seasonBook.openMonth(y, KN.seasonBook.monthFor(y)) },
-        { label: "年の本", icon: "book", onPick: () => KN.seasonBook.openBook(y) },
+        { label: "月ごとに表示", icon: "calendar", onPick: () => KN.seasonBook.openMonth(y, KN.seasonBook.monthFor(y)) },
+        { label: "1年をまとめて表示", icon: "book", onPick: () => KN.seasonBook.openBook(y) },
       ]);
       KN.motion.fire("select");
       if (diaryShut()) askDiary().then((ok) => { if (ok && b.isConnected) menu(); });
@@ -2213,7 +2213,7 @@
   /* 偶然の一日（F6 の D1）：押すたびに書いてある過ぎた日のどれかへ（いまの日は除く）。今日は棚の右端、過ぎた日は頁の足もと。 */
   function anyDay(day) {
     if (day > U.todayKey() || S().showThen === false || diaryShut() || !store.archiveAny(day)) return null;
-    const any = node(html`<button type="button" class="btn btn-soft btn-sm arc-any">${icon("shuffle")}どこかの一日</button>`);
+    const any = node(html`<button type="button" class="btn btn-soft btn-sm arc-any">${icon("shuffle")}ランダムな1日</button>`);
     any.addEventListener("click", () => {
       KN.motion.fire("select");
       const was = focusDay(), to = store.archiveAny(was);
@@ -2235,7 +2235,7 @@
     const el = node(html`
       <section class="arc-desk">
         <div class="arc-desk-row">
-          <button type="button" class="arc-desk-write js-desk-write">${icon("edit")}<span>いまのことを一行から</span></button>
+          <button type="button" class="arc-desk-write js-desk-write">${icon("edit")}<span>今のことを書く</span></button>
           <button type="button" class="arc-desk-ic is-word js-desk-think">考える</button>
           <button type="button" class="arc-desk-ic js-desk-copy" aria-label="${day === U.todayKey() ? "今日" : "この日"}の日記をコピー">${icon("copy")}</button>
         </div>

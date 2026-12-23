@@ -172,9 +172,9 @@
     if (!meta.key) {
       let got;
       try { got = KN.dropbox ? await KN.dropbox.syncKeyGet() : undefined; }
-      catch (_) { throw new Error("Dropbox から鍵を読めませんでした"); }
+      catch (_) { throw new Error("Dropbox から暗号化キーを読み込めませんでした"); }
       const there = got ? keyOf(got) : null;
-      if (got && !there) throw new Error("Dropbox の鍵が読めない形です");
+      if (got && !there) throw new Error("Dropbox の暗号化キーの形式が正しくありません");
       if (!there && !make) return null;
       await putMeta({ key: there || b64u(random(32)), keyOut: !!there });
     }
@@ -949,21 +949,21 @@
   /** つなぐ。url は https の部屋。code は ROOM_SETUP（二台めからは /pair の合言葉）。 */
   async function join(url, code) {
     if (phase !== "on") throw new Error("この端末では同期を使えません");
-    if (meta.token) throw new Error("もうつないであります");
+    if (meta.token) throw new Error("すでに接続しています");
     let u;
-    try { u = new URL(String(url || "").trim()); } catch (_) { throw new Error("URL の形ではありません"); }
-    if (u.protocol !== "https:") throw new Error("https:// で始まる URL にしてください");
+    try { u = new URL(String(url || "").trim()); } catch (_) { throw new Error("URL の形式が正しくありません"); }
+    if (u.protocol !== "https:") throw new Error("https:// で始まる URL を入力してください");
     if (!reader) await ensureKey();
     else { try { await ensureKey(false); } catch (_) { /* 鍵はあとで（読むときに Dropbox から） */ } }
     const prev = meta.url;
     meta.url = u.origin;
     let r;
     try { r = await call("POST", "/join", { code: String(code || "").trim(), name: deviceName(), schema: SCHEMA }); }
-    catch (_) { meta.url = prev; throw new Error("部屋に届きませんでした"); }
+    catch (_) { meta.url = prev; throw new Error("サーバーに接続できませんでした"); }
     if (r.status !== 200 || !r.body.token) {
       meta.url = prev;
       const why = r.body.why;
-      throw new Error(why === "code" ? "合言葉が合いません" : why === "wait" ? "しばらく待ってから" : why === "old" ? "アプリが古い版です" : "つなげませんでした");
+      throw new Error(why === "code" ? "合言葉が一致しません" : why === "wait" ? "しばらく待ってから、もう一度お試しください" : why === "old" ? "アプリのバージョンが古くなっています" : "接続できませんでした");
     }
     await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined });
     if (reader) { tell(); return true; }
@@ -974,10 +974,10 @@
   }
   /** 二台めをつなぐ合言葉（/pair。10字・10分・一回だけ）。つないである端末で。 */
   async function pair() {
-    if (phase !== "on" || !meta.token) throw new Error("先にこの端末をつないでください");
+    if (phase !== "on" || !meta.token) throw new Error("先にこの端末を接続してください");
     let r;
-    try { r = await call("POST", "/pair"); } catch (_) { throw new Error("部屋に届きませんでした"); }
-    if (r.status !== 200 || !r.body.code) throw new Error("合言葉を出せませんでした");
+    try { r = await call("POST", "/pair"); } catch (_) { throw new Error("サーバーに接続できませんでした"); }
+    if (r.status !== 200 || !r.body.code) throw new Error("合言葉を作成できませんでした");
     return r.body.code;
   }
   /** 品物の無い一件（held）を捨てて iPhone の版へ（歯車の点から）。 */

@@ -299,7 +299,7 @@
 
     /* 左の列（広い幅。docs/redesign.md 5節）：印と名前・さがす・席・小さな暦・settings。電話では CSS が隠す。
        さがすは帯の虫めがねと同じ口（その席のさがす。⌘K・Ctrl+K も同じ）。 */
-    const find = node(html`<button type="button" class="rail-find">${icon("search")}<span>さがす</span><kbd>${/Mac|iP(hone|ad|od)/.test(navigator.platform || "") ? "⌘K" : "Ctrl K"}</kbd></button>`);
+    const find = node(html`<button type="button" class="rail-find">${icon("search")}<span>検索</span><kbd>${/Mac|iP(hone|ad|od)/.test(navigator.platform || "") ? "⌘K" : "Ctrl K"}</kbd></button>`);
     find.addEventListener("click", () => { const b = document.querySelector("#head .js-search-btn"); if (b) b.click(); });
     bar.prepend(node(html`<div class="rail-brand" aria-hidden="true"><img src="${(document.querySelector('link[rel="icon"]') || { href: "icons/icon.svg" }).href}" alt="" width="34" height="34"><b>くらしノート</b></div>`), find);
     const set = node(html`<button type="button" class="rail-set">${icon("gear")}<span>settings</span></button>`);
@@ -640,7 +640,7 @@
   KN.app.faceSeg = function faceSeg(id) {
     const el = node(html`
       <div class="wk-faces face-seg">
-        <div class="seg" role="group" aria-label="面">
+        <div class="seg" role="group" aria-label="表示の切り替え">
           <button type="button" class="seg-btn" data-face="today" aria-pressed="false">今日</button>
           <button type="button" class="seg-btn" data-face="week" aria-pressed="false">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="false">月</button>
@@ -923,7 +923,7 @@
     document.documentElement.classList.toggle("rail-fold", on);
     const btn = document.getElementById("rail-fold");
     if (btn) {
-      btn.setAttribute("aria-label", on ? "左の列をひらく" : "左の列を畳む");
+      btn.setAttribute("aria-label", on ? "サイドバーを開く" : "サイドバーを閉じる");
       btn.setAttribute("aria-expanded", String(!on));
     }
     document.querySelectorAll("#tabbar .tab").forEach((b) => {
@@ -1003,7 +1003,7 @@
     if (calBack) KN.ics.cameBack();
     if (dueIds) {
       openDue(dueIds);
-      if (KN.dueSheet.trail) KN.dueSheet.trail(`印（#due=）から開いた（id ${dueIds.length}件）`);
+      if (KN.dueSheet.trail) KN.dueSheet.trail(`URL（#due=）から開きました（${dueIds.length}件）`);
     }
 
     /* 押したことの控え（sw.js・js/due-sheet.js の take）。`#due=` が届かなかった
@@ -1014,7 +1014,7 @@
         if (!ids) return;
         if (active !== "todo") show("todo");
         if (ids.length) openDue(ids);
-        else KN.ui.toast("その時刻の用事は、もう片づいています");
+        else KN.ui.toast("その時刻のやることは、すでに完了しています");
       });
     };
     /* 起動の直後は、sw.js が控えを置くより先に見に行くことがある（閉じていた
@@ -1101,7 +1101,7 @@
         if (active !== "todo") show("todo");
         else history.replaceState(null, "", "#todo");
         openDue(dueIds);
-        if (KN.dueSheet.trail) KN.dueSheet.trail(`印（#due=）が開いたところへ届いた（id ${dueIds.length}件）`);
+        if (KN.dueSheet.trail) KN.dueSheet.trail(`開いている画面に URL（#due=）が届きました（${dueIds.length}件）`);
         return;
       }
       if (KN.screens[id] && id !== active) show(id);
@@ -1128,7 +1128,7 @@
       Promise.all([upTo(notes, 1500), store.yielded()]).then(([, kept]) => {
         if (kept) { KN.app.reloadHere(); return; }
         otherWrote = false;
-        if (!keptToast) { keptToast = true; KN.ui.toast("この窓の分を保存できませんでした"); }
+        if (!keptToast) { keptToast = true; KN.ui.toast("このウィンドウの変更を保存できませんでした"); }
       });
     };
     window.addEventListener("storage", (e) => { if (e.key === store.KEY) otherWindow(); });
@@ -1919,7 +1919,7 @@
   const ADDS = () => {
     const S = KN.screens, day = KN.util.todayKey(), at = (id, run) => () => { ensureMounted(id); run(); };
     return [
-      { label: "さがす", icon: "search", onPick: () => { const b = document.querySelector(".js-search-btn"); if (b) b.click(); } },
+      { label: "検索", icon: "search", onPick: () => { const b = document.querySelector(".js-search-btn"); if (b) b.click(); } },
       { label: "もらった・会った", icon: "gift", onPick: at("social", () => KN.socialHome.addSheet({})) },
       KN.notes && KN.notes.state() === "on" ? { label: "ノート", icon: "notebook", onPick: at("notes", () => S.notes.open(null, null, null)) } : null,
       { label: "体重", icon: "scale", onPick: at("diet", () => S.diet.openWeightSheet(null, day)) },

@@ -37,7 +37,7 @@
     const dv = await viewOf(blob, size - tail, size);
     let e = -1;
     for (let i = tail - 22; i >= 0; i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
-    if (e < 0) throw new Error("zip ではありません");
+    if (e < 0) throw new Error("zip ファイルではありません");
     let count = dv.getUint16(e + 10, true);
     let cdSize = dv.getUint32(e + 12, true);
     let cdAt = dv.getUint32(e + 16, true);
@@ -69,13 +69,13 @@
 
   /** 一つのファイルの中身（Blob）。 */
   async function openOf(blob, e) {
-    if (e.flag & 1) throw new Error("鍵のかかった zip");
+    if (e.flag & 1) throw new Error("パスワード付きの zip");
     const h = await viewOf(blob, e.at, e.at + 30);
-    if (h.getUint32(0, true) !== 0x04034b50) throw new Error("壊れた zip");
+    if (h.getUint32(0, true) !== 0x04034b50) throw new Error("破損した zip");
     const from = e.at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
     const raw = blob.slice(from, from + e.csize);
     if (e.method === 0) return raw;
-    if (e.method !== 8 || typeof DecompressionStream !== "function") throw new Error("読めない縮め方");
+    if (e.method !== 8 || typeof DecompressionStream !== "function") throw new Error("対応していない圧縮形式");
     return new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
   }
 

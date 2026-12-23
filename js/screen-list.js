@@ -33,7 +33,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="リストの中を探す" aria-label="リストの中を探す"
+            <input class="search-input js-search" placeholder="リスト内を検索" aria-label="リスト内を検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -171,7 +171,7 @@
       if (!picked && !catTouched) cat.set(typed ? store.guessCategory(typed) : store.OTHER_CATEGORY);
       /* 分けて入れるときは、押す前にボタンがそう言う。 */
       const n = pieces().length;
-      addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "追加";
+      addBtn.textContent = n >= 2 ? `${n}件に分けて追加` : "追加";
       renderSuggestions(nameEl, acHost, typed, choose, addOften);
       paintMark();
     }
@@ -301,7 +301,7 @@
           if (fav) rec.fav = true;
         });
         itemId = already.id;
-        said = `「${product.name}」はもうリストにあります`;
+        said = `「${product.name}」はすでにリストにあります`;
       } else {
         const rec = store.addItem(product.id, { memo });
         if (fav) store.update((s) => {
@@ -403,11 +403,11 @@
       if (keep) again(); else handle.close();
 
       if (!added.length) {
-        KN.ui.toast("どれも、もうリストにあります");
+        KN.ui.toast("すべてリストに追加済みです");
         return;
       }
-      KN.ui.toast(`${added.length}つに分けて入れました${dup ? `（${dup}つはもうリストに）` : ""}`, {
-        action: { label: "ひとつにする", onClick: () => joinBack(whole, added, made, memo, kept) },
+      KN.ui.toast(`${added.length}件に分けて追加しました${dup ? `（${dup}件は追加済み）` : ""}`, {
+        action: { label: "1つにまとめる", onClick: () => joinBack(whole, added, made, memo, kept) },
       });
     }
 
@@ -431,7 +431,7 @@
         const it = s.items.find((i) => i.id === rec.id);
         if (it) it.fav = true;
       });
-      KN.ui.toast(`「${product.name}」ひとつにしました`);
+      KN.ui.toast(`「${product.name}」1つにまとめました`);
     }
 
     renderSuggestions(nameEl, acHost, "", choose, addOften);
@@ -643,7 +643,7 @@
     main.append(insightsCard(trip));
 
     if (rest.length) {
-      main.append(sectionHead("そのほか", rest.length, "rest"));
+      main.append(sectionHead("その他", rest.length, "rest"));
       appendGroups(rest, main);
     }
     if (!query) main.append(dayBought(checked, KN.util.todayKey()));
@@ -669,7 +669,7 @@
     if (p && store.currentPrices(p).length) {
       const sec = node(html`
         <section class="sh-cmp" data-product-id="${p.id}">
-          <h2 class="tk-h">${p.name}<span class="tk-h-n">お店ごとの値段</span></h2>
+          <h2 class="tk-h">${p.name}<span class="tk-h-n">お店ごとの価格</span></h2>
           <button type="button" class="card sh-cmp-card" aria-label="${p.name} を開く"></button>
         </section>
       `);
@@ -720,17 +720,17 @@
           <span class="low-mark" aria-hidden="true">${store.productMark(product)}</span>
           <span class="low-main">
             <span class="low-name">${product.name}</span>
-            <span class="low-meta">だいたい${every}日ごと・前は${since}日前</span>
+            <span class="low-meta">約${every}日ごと・前回は${since}日前</span>
           </span>
-          <button type="button" class="low-add" aria-label="${product.name} を買うものに入れる">
-            ${icon("plus")}<span>入れる</span>
+          <button type="button" class="low-add" aria-label="${product.name} を買うものに追加">
+            ${icon("plus")}<span>追加</span>
           </button>
         </div>
       `);
       row.querySelector(".low-add").addEventListener("click", (e) => {
         KN.motion.fire("add", e.currentTarget);
         const rec = store.addItem(product.id);
-        KN.ui.toast(`「${product.name}」を買うものに入れました`, {
+        KN.ui.toast(`「${product.name}」を買うものに追加しました`, {
           action: {
             label: "元に戻す",
             onClick: () => store.update((s) => { s.items = s.items.filter((i) => i.id !== rec.id); }),
@@ -758,7 +758,7 @@
       <div class="trip-plan">
         <button type="button" class="trip-plan-btn ${planned ? "is-on" : ""}">
           ${icon(planned ? "check" : "plus")}
-          <span>${planned ? "今日の予定にあります" : "今日の予定に入れる"}</span>
+          <span>${planned ? "今日の予定に追加済み" : "今日の予定に追加"}</span>
         </button>
       </div>
     `);
@@ -771,8 +771,8 @@
       } else {
         store.planTrip(day);
         KN.motion.fire("add", btn);
-        KN.ui.toast("今日の予定に入れました", {
-          action: { label: "見る", onClick: () => KN.app.showScreen("todo") },
+        KN.ui.toast("今日の予定に追加しました", {
+          action: { label: "表示", onClick: () => KN.app.showScreen("todo") },
         });
       }
       render();
@@ -815,11 +815,11 @@
       into.append(group);
       /* 名前から棚が分かる品が「その他」に居るあいだだけ、頭の右に口（前の推しで入った品を一押しで。記録を勝手に書きかえない）。 */
       if (!entries.some((e) => store.isStray(e.product))) return;
-      const sort = node(html`<button type="button" class="shelf-sort">棚に分ける</button>`);
+      const sort = node(html`<button type="button" class="shelf-sort">カテゴリに分類</button>`);
       sort.addEventListener("click", () => {
         const did = store.sortStrays();
         KN.motion.fire("save");
-        KN.ui.toast(`${did.n}品を棚に分けました`, { action: { label: "元に戻す", onClick: did.undo } });
+        KN.ui.toast(`${did.n}品をカテゴリに分類しました`, { action: { label: "元に戻す", onClick: did.undo } });
       });
       group.querySelector(".shelf-head").append(sort);
     });
@@ -893,7 +893,7 @@
       <div class="item ${item.checked ? "is-checked" : ""}">
         ${/* 絵の台そのものが押せます（絵を選ぶ紙へ）——題の連れ（.item-body）の外に居るので、独立した的が作れます。 */""}
         <button type="button" class="item-emoji js-emoji"
-                aria-label="${product.name} の絵を選ぶ">${store.productMark(product)}</button>
+                aria-label="${product.name} のアイコンを選択">${store.productMark(product)}</button>
         <button class="item-body">
           <span class="item-name-row">
             <span class="item-name">${product.name}</span>
@@ -975,7 +975,7 @@
           const name = (store.getProduct(item.productId) || {}).name || "";
           /* 今日買ったとは限らない——［日時］で買った日と時刻を直す（やることの［時刻］と同じ形）。
              元に戻すは、その拍に打った値段も一緒に。 */
-          KN.ui.toast((name ? `「${name}」を買いました` : "買いました") + (price != null ? `　${yen(price)}` : ""), {
+          KN.ui.toast((name ? `「${name}」を購入済みにしました` : "購入済みにしました") + (price != null ? `　${yen(price)}` : ""), {
             actions: [
               { label: "日時", onClick: (b) => KN.productSheet.editBoughtAt(item.id, b) },
               { label: "元に戻す", onClick: () => store.update((s) => {
@@ -1012,7 +1012,7 @@
       const more = KN.screens.prices ? KN.screens.prices.menuOf(product) : [];
       return [
         ...(rec.checked ? [] : [{ label: rec.fav ? "今回から外す" : "今回買う", icon: "star", onPick: () => toggleFav(item.id) }]),
-        { label: rec.checked ? "まだ買っていない" : "買った", icon: "check", onPick: () => row.querySelector(".check").click() },
+        { label: rec.checked ? "未購入に戻す" : "購入済みにする", icon: "check", onPick: () => row.querySelector(".check").click() },
         ...(rec.checked ? more.slice(1) : more),   // 買った行の「リストへ」は「まだ買っていない」と同じ
       ];
     });
@@ -1028,7 +1028,7 @@
     const box = row.querySelector(".item-price");
     const st = store.getStore(at);
     if (!box || !st) { go(null); return; }
-    const input = node(html`<input class="input item-price-in" type="text" placeholder="¥" aria-label="${st.name}での値段">`);
+    const input = node(html`<input class="input item-price-in" type="text" placeholder="¥" aria-label="${st.name}での価格">`);
     input.dataset.rate = String(store.taxRate(product));
     box.replaceChildren(input);
     let over = false;
@@ -1200,7 +1200,7 @@
     const wrap = node(html`
       <div class="empty ${none ? "" : "is-stock"}">
         <div class="empty-art">${KN.util.raw(KN.emptyArt.basket)}</div>
-        <h2 class="empty-title">${none ? "買うものはありません" : "よく買う物"}</h2>
+        <h2 class="empty-title">${none ? "買うものはありません" : "よく買うもの"}</h2>
         <div class="empty-chips"></div>
       </div>
     `);

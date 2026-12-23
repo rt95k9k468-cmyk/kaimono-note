@@ -51,7 +51,7 @@
   function frame(d, small) {
     const p = store.photoOf(d);
     if (!p) return null;
-    const el = node(html`<button type="button" class="nv-img arc-photo ${small ? "is-s" : ""}" data-id="${small ? p.s : p.id}" aria-label="この日の一枚"></button>`);
+    const el = node(html`<button type="button" class="nv-img arc-photo ${small ? "is-s" : ""}" data-id="${small ? p.s : p.id}" aria-label="この日の写真"></button>`);
     el.addEventListener("click", (e) => { e.stopPropagation(); view(p.id, el); });
     seen().observe(el);
     return el;
@@ -59,7 +59,7 @@
 
   /** 写真の画面で全体を（js/pic-zoom.js。ノートの画像と同じ画面）。from … 押した額（そこから飛び、そこへ帰る）。 */
   function view(id, from) {
-    urlOf(id).then((u) => u && KN.pic.open({ url: u, label: "この日の一枚", from,
+    urlOf(id).then((u) => u && KN.pic.open({ url: u, label: "この日の写真", from,
       back: () => document.querySelector(`.screen.is-active .arc-photo[data-id="${CSS.escape(from.dataset.id)}"]`) }));
   }
 
@@ -84,8 +84,8 @@
     if (!I() || I().state() === "off") return [];
     const has = !!store.photoOf(store.dayLog(day));
     return [
-      { icon: "image", label: has ? "一枚を替える" : "一枚を選ぶ", onPick: () => pick(day) },
-      has ? { icon: "trash", label: "一枚を外す", danger: true, onPick: () => store.setDayPhoto(day, null) } : null,
+      { icon: "image", label: has ? "写真を変更" : "写真を選択", onPick: () => pick(day) },
+      has ? { icon: "trash", label: "写真を削除", danger: true, onPick: () => store.setDayPhoto(day, null) } : null,
     ].filter(Boolean);
   }
 

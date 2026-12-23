@@ -52,7 +52,7 @@
 
     if (moved) {
       onRecategorised && onRecategorised();
-      KN.ui.toast(`「${store.getCategory(moved).name}」に移しました`);
+      KN.ui.toast(`「${store.getCategory(moved).name}」に移動しました`);
       haptic();
     }
   }
@@ -134,7 +134,7 @@
     const known = store.learnedList().some((l) => l.key === KN.util.foldKana(rec.name) && l.categoryId === categoryId);
     store.learnCategory(rec.name, categoryId);
     if (!known) {
-      KN.ui.toast(`「${rec.name}」は${store.getCategory(categoryId).name}、と覚えました`);
+      KN.ui.toast(`次から「${rec.name}」を「${store.getCategory(categoryId).name}」に分類します`);
     }
   }
 
@@ -164,7 +164,7 @@
        見分けがつくというだけで、値段は 1本ぶんの値段のまま。 */
     function paintHint() {
       hintEl.textContent = isCounted(unitEl.value)
-        ? `1${unitEl.value}あたりの値段も出します`
+        ? `1${unitEl.value}あたりの価格も表示します`
         : "";
     }
 
@@ -202,7 +202,7 @@
     const low = p.prices.length > 1 ? store.lowestEver(p) : null;
     const lowAt = low && store.getStore(low.storeId);
     const now = !!(low && best && low.price === best.price);
-    const section = node(html`<div class="js-prices" role="group" aria-label="お店ごとの値段"></div>`);
+    const section = node(html`<div class="js-prices" role="group" aria-label="お店ごとの価格"></div>`);
 
     if (!prices.length) {
       section.append(node(html`
@@ -221,11 +221,11 @@
         /* 行の下の罫が値段のぶん太る（docs/redesign.md。比べたときの最安は刷り色）。 */
         const row = node(html`
           <div class="price-row ${isBest ? "is-best" : ""}" style="--n:${prices.length > 1 ? (pr.price / max).toFixed(3) : 0}">
-            <button class="price-main js-open" aria-label="${st.name} ${yen(pr.price)}${up ? ` ${up.text}` : ""} ${relativeDate(pr.date)}${isBest ? " いちばん安い" : ""}。くわしく見る">
+            <button class="price-main js-open" aria-label="${st.name} ${yen(pr.price)}${up ? ` ${up.text}` : ""} ${relativeDate(pr.date)}${isBest ? " 最安値" : ""}。詳しく見る">
               <span class="price-store-wrap">
                 <span class="price-store">${st.name}</span>
-                ${isBest ? html`<span class="crown" aria-label="いちばん安い">最安</span>` : ""}
-                ${now && low.id === pr.id ? html`<span class="pd-low">これまでの最安</span>` : ""}
+                ${isBest ? html`<span class="crown" aria-label="最安値">最安</span>` : ""}
+                ${now && low.id === pr.id ? html`<span class="pd-low">これまでの最安値</span>` : ""}
               </span>
               <span class="price-figures">
                 <span class="price-amount">${yen(pr.price)}</span>
@@ -244,7 +244,7 @@
       });
       if (lowAt && !now) list.append(node(html`
         <p class="price-row pd-low is-was">
-          <span class="price-store">これまでの最安</span>
+          <span class="price-store">これまでの最安値</span>
           <span class="price-figures"><span class="price-amount">${yen(low.price)}</span><span class="price-date">${lowAt.name}・${formatDate(low.date)}</span></span>
         </p>`));
       section.append(list);
@@ -284,7 +284,7 @@
     const body = node(html`
       <div class="stack gap-4">
         <label class="field">
-          <span class="field-label">値段</span>
+          <span class="field-label">価格</span>
           <input class="input is-fig js-price" type="text" autocomplete="off" value="${String(pr.price)}">
         </label>
 
@@ -294,7 +294,7 @@
         </label>
 
         <div class="field">
-          <span class="field-label">くらべる</span>
+          <span class="field-label">比較</span>
           <div class="js-compare"></div>
         </div>
 
@@ -392,21 +392,21 @@
     if (mine && cheapest && others.length > 1) {
       const diff = pr.price - cheapest.price;
       rows.push(diff === 0
-        ? html`<span class="cmp-good">いちばん安い値段です</span>`
-        : html`<span>いちばん安い ${store.getStore(cheapest.storeId).name} より
+        ? html`<span class="cmp-good">最安値です</span>`
+        : html`<span>最安の ${store.getStore(cheapest.storeId).name} より
                  <b class="cmp-bad">${yen(diff)} 高い</b></span>`);
     }
 
     const up = perItemPrice(pr.price, p.amount, p.unit);
     if (up) {
-      rows.push(html`<span>${formatSize(p.amount, p.unit)}入りなので <b>${up.text}</b></span>`);
+      rows.push(html`<span>${formatSize(p.amount, p.unit)}入りで、<b>${up.text}</b></span>`);
     } else if (isCounted(p.unit)) {
-      rows.push(html`<span style="color:var(--c-text-3)">入数を入れると、1${p.unit}あたりの値段も出ます</span>`);
+      rows.push(html`<span style="color:var(--c-text-3)">内容量を入力すると、1${p.unit}あたりの価格も表示されます</span>`);
     }
 
     host.innerHTML = "";
     host.append(node(html`
-      <div class="stack cmp gap-2">${rows.length ? rows : html`<span style="color:var(--c-text-3)">ほかのお店の値段がまだありません</span>`}</div>
+      <div class="stack cmp gap-2">${rows.length ? rows : html`<span style="color:var(--c-text-3)">ほかのお店の価格はまだありません</span>`}</div>
     `));
   }
 
@@ -430,8 +430,8 @@
           <span class="log-price">${yen(x.price)}</span>
           <span class="log-unit">${up ? up.text : ""}</span>
           ${x.id === currentId
-            ? html`<span class="log-tag">いま見ている</span>`
-            : html`<button class="icon-btn is-danger js-drop" aria-label="この記録を消す">${icon("close")}</button>`}
+            ? html`<span class="log-tag">表示中</span>`
+            : html`<button class="icon-btn is-danger js-drop" aria-label="この記録を削除">${icon("close")}</button>`}
         </div>
       `);
       const drop = row.querySelector(".js-drop");
@@ -524,15 +524,15 @@
     const hasStores = store.get().stores.length > 0;
 
     const form = node(html`
-      <form class="price-add" aria-label="値段を追加">
-        <div class="field"><span class="field-label">店</span><div class="js-stores"></div></div>
-        <div class="field"><span class="field-label">値段</span><div class="input-group">
+      <form class="price-add" aria-label="価格を追加">
+        <div class="field"><span class="field-label">お店</span><div class="js-stores"></div></div>
+        <div class="field"><span class="field-label">価格</span><div class="input-group">
           <!-- Text, not number: a number field throws away「198+250」 the moment
                it is typed, and that sum is the whole point of the row of
                operators below. inputmode still asks for the numeric keypad. -->
           <input class="input is-fig js-price grow" type="text"
                  autocomplete="off" autocorrect="off" spellcheck="false"
-                 aria-label="値段" placeholder="¥" required>
+                 aria-label="価格" placeholder="¥" required>
           <button class="btn btn-soft js-add" type="submit">追加</button>
         </div></div>
         <div class="calc-row js-calc" hidden>
@@ -586,12 +586,12 @@
         KN.ui.toast("先にお店を追加してください");
         return;
       }
-      if (!selectedStore) { KN.ui.toast("お店を選んでください"); return; }
+      if (!selectedStore) { KN.ui.toast("お店を選択してください"); return; }
       // `price == null` is the empty field and the half-typed sum alike —
       // and it has to be checked on its own, because isFinite(null) is true
       // and would have let a priceless price through.
       if (price == null || !isFinite(price) || price < 0) {
-        KN.ui.toast("値段を入力してください");
+        KN.ui.toast("価格を入力してください");
         return;
       }
 
@@ -613,7 +613,7 @@
       // Which shop it went to, out loud. A price is only ever meaningful with
       // a shop attached, and this is the moment the wrong one would be caught.
       /* 見た日が今日とは限らない——［日付］は暦の小窓（値段の詳細の「記録した日」と同じ）。元に戻すは足した一件を外す。 */
-      const shop = st ? st.name : "この店";
+      const shop = st ? st.name : "このお店";
       KN.ui.toast((had
         ? `${shop} ${yen(had.price)} → ${yen(price)}`
         : `${shop} ${yen(price)}`) + (vs && !had ? `　${vs}` : ""), { actions: [
@@ -653,7 +653,7 @@
     if (all.length < 2) return;
 
     const sorted = [...all].sort((a, b) => new Date(a.date) - new Date(b.date));
-    const box = node(html`<details class="set-more pd-hist"><summary>値段の記録（${String(sorted.length)}件）</summary></details>`);
+    const box = node(html`<details class="set-more pd-hist"><summary>価格の記録（${String(sorted.length)}件）</summary></details>`);
     if (open) box.open = true;
 
     const byStore = new Map();
@@ -711,9 +711,9 @@
     return (async () => {
       const p = store.getProduct(productId);
       const ok = await KN.ui.confirm({
-        title: "この商品を消しますか？",
-        message: `「${p.name}」の価格記録と、買い物リストの項目もまとめて消えます。`,
-        okLabel: "消す",
+        title: "この商品を削除しますか？",
+        message: `「${p.name}」の価格の記録と、買い物リストの項目も削除されます。`,
+        okLabel: "削除",
         danger: true,
       });
       if (!ok) return;
@@ -728,7 +728,7 @@
       });
       /* 写しの端末：受けつけなければ言わない（store が「iPhoneで操作できます」）。消しは依頼なので戻す口は出さない。 */
       if (store.getProduct(productId)) return;
-      KN.ui.toast("消しました", gone.prod && !store.replica() ? { action: { label: "元に戻す", onClick: () => {
+      KN.ui.toast("削除しました", gone.prod && !store.replica() ? { action: { label: "元に戻す", onClick: () => {
         store.update((s) => {
           if (s.products.some((x) => x.id === productId)) return;
           const prods = s.products.slice();
@@ -765,12 +765,12 @@
         <span class="hero-mark">
           ${/* 足す紙では、まだ品物が無いので絵は推すだけ（ボタンにしない＝最初の欄は名前）。 */""}
           ${add ? html`<span class="hero-node js-icon-pick" aria-hidden="true"></span>`
-            : html`<button type="button" class="hero-node js-icon-pick" aria-label="絵を選ぶ"></button>`}
+            : html`<button type="button" class="hero-node js-icon-pick" aria-label="アイコンを選択"></button>`}
         </span>
         <span class="hero-text">
           <span class="hero-cap js-cap" hidden></span>
           <span class="pd-name">
-            <textarea class="hero-title grow-field is-line js-name" rows="1" placeholder="品名" enterkeyhint="done"
+            <textarea class="hero-title grow-field is-line js-name" rows="1" placeholder="商品名" enterkeyhint="done"
                       autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="商品名">${name}</textarea>
             ${fav == null ? "" : html`<button type="button" class="pd-fav js-fav ${fav ? "is-on" : ""}"
                     aria-pressed="${String(!!fav)}" aria-label="今回買う">${icon("star")}</button>`}
@@ -929,7 +929,7 @@
       const row = node(html`
         <button type="button" class="d-row js-row-bought">
           <span class="d-ico">${icon("clock")}</span>
-          <span class="d-label">買った</span>
+          <span class="d-label">購入<wbr>日時</span>
           <span class="d-value js-bought-v"></span>
           <span class="d-go">${icon("chevron")}</span>
         </button>
@@ -968,7 +968,7 @@
     }
     const menu = [{
       id: "delete",
-      label: () => "この商品を消す",
+      label: () => "この商品を削除",
       icon: "trash",
       danger: true,
       onPick: () => deleteProduct(productId, () => handle.close()),
@@ -1008,7 +1008,7 @@
     const it = store.get().items.find((i) => i.id === itemId);
     if (!it || !it.checked || !it.checkedAt) return;
     const name = (store.getProduct(it.productId) || {}).name || "";
-    KN.ui.popStamp(anchor, { value: it.checkedAt, label: "買った日時", onPick: (d) => {
+    KN.ui.popStamp(anchor, { value: it.checkedAt, label: "購入日時", onPick: (d) => {
       const undo = store.setBoughtAt(itemId, d);
       if (!undo) return;
       haptic();

@@ -161,19 +161,19 @@
   function build() {
     veil = node(html`
       <div class="lock-veil" role="dialog" aria-modal="true" aria-label="ロック" hidden>
-        <button type="button" class="lock-away" aria-label="daily へ">${icon("checklist")}</button>
-        <button type="button" class="lock-cancel" aria-label="やめる">${icon("close")}</button>
+        <button type="button" class="lock-away" aria-label="daily を開く">${icon("checklist")}</button>
+        <button type="button" class="lock-cancel" aria-label="キャンセル">${icon("close")}</button>
         <div class="lock-ico">${icon("lock")}</div>
         <div class="lock-face" aria-hidden="true"><b class="lock-day"></b><span class="lock-date"></span></div>
-        <button type="button" class="lock-open">${icon("face-id")}<span>開ける</span></button>
+        <button type="button" class="lock-open">${icon("face-id")}<span>ロックを解除</span></button>
         <div class="lock-dots" aria-hidden="true"></div>
         <div class="lock-pad">
           ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => html`<button type="button" class="lock-key" data-k="${n}">${n}</button>`)}
           <button type="button" class="lock-key is-bio" aria-label="Face ID">${icon("face-id")}</button>
           <button type="button" class="lock-key" data-k="0">0</button>
-          <button type="button" class="lock-key is-back" aria-label="1文字消す">${icon("backspace")}</button>
+          <button type="button" class="lock-key is-back" aria-label="1文字削除">${icon("backspace")}</button>
         </div>
-        <button type="button" class="lock-num">番号</button>
+        <button type="button" class="lock-num">パスコードを入力</button>
       </div>
     `);
     veil.querySelectorAll("[data-k]").forEach((b) =>
@@ -386,11 +386,11 @@
 
   /* 新しく決める番号は 4桁か6桁。前に決めた番号（4〜12桁）は、そのまま通します。 */
   async function askCode(title, fresh) {
-    const v = await KN.ui.prompt({ title, label: fresh ? "4・6桁" : "番号", inputMode: "numeric", secret: true, okLabel: "OK" });
+    const v = await KN.ui.prompt({ title, label: fresh ? "4桁か6桁" : "パスコード", inputMode: "numeric", secret: true, okLabel: "OK" });
     if (v == null) return null;
     const code = String(v).replace(/\D/g, "");
     if (fresh ? !(code.length === 4 || code.length === 6) : (code.length < 4 || code.length > 12)) {
-      KN.ui.toast(fresh ? "4桁か6桁の数字で" : "数字で");
+      KN.ui.toast(fresh ? "4桁か6桁の数字を入力してください" : "数字で入力してください");
       return null;
     }
     return code;
@@ -398,21 +398,21 @@
 
   async function turnOn() {
     if (!supported()) return false;
-    const a = await askCode("番号", true);
+    const a = await askCode("パスコードを設定", true);
     if (!a) return false;
-    const b = await askCode("もう一度");
+    const b = await askCode("もう一度入力");
     if (b == null) return false;
-    if (a !== b) { KN.ui.toast("合いませんでした"); return false; }
+    if (a !== b) { KN.ui.toast("パスコードが一致しません"); return false; }
     await setCode(a);
     locked = false;
     return true;
   }
 
   async function verify() {
-    const v = await askCode("いまの番号");
+    const v = await askCode("現在のパスコード");
     if (v == null) return false;
     if (await check(v)) return true;
-    KN.ui.toast("違います");
+    KN.ui.toast("パスコードが違います");
     return false;
   }
 
@@ -425,10 +425,10 @@
 
   async function changeCode() {
     if (!(await verify())) return false;
-    const a = await askCode("新しい番号", true);
+    const a = await askCode("新しいパスコード", true);
     if (!a) return false;
-    const b = await askCode("もう一度");
-    if (a !== b) { if (b != null) KN.ui.toast("合いませんでした"); return false; }
+    const b = await askCode("もう一度入力");
+    if (a !== b) { if (b != null) KN.ui.toast("パスコードが一致しません"); return false; }
     await setCode(a);
     return true;
   }

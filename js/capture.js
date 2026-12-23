@@ -111,7 +111,7 @@
   /* 品物の絵の辞書には、**場所と用事の絵**も入っています（銀行・病院・ごみ出し・
      電話…）。それに当たった字は品物ではないので、買うものへは推しません。
      見出しごと外すものと、品物の見出しに混ざっている一枚ずつ。 */
-  const PLACE_SECTIONS = ["お店", "おでかけ", "役所・お金", "趣味・スポーツ", "行事・そのほか"];
+  const PLACE_SECTIONS = ["お店", "おでかけ", "役所・お金", "趣味・スポーツ", "行事・その他"];
   const ITEM_KEEP = ["catLitter", "petSheet", "present", "receipt", "ticket", "guidebook", "map"];
   const PLACE_KEYS = ["broom", "trashOut", "hospital", "dentist", "pharmacy", "drugstore",
     "healthCheck", "vaccination", "document", "stationery", "groceries", "household", "baby"];

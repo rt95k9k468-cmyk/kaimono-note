@@ -337,7 +337,7 @@
   }
   /* 組み直す。印が合わない部品は外す（次に取るとき、同じ中身なら書き直される）。 */
   async function fromParts(root) {
-    if (!root) throw errCode("no-parts", "このバックアップは部品で持っていません");
+    if (!root) throw errCode("no-parts", "このバックアップは分割形式ではありません");
     try {
       return await KN.snapParts.build(root, readParts);
     } catch (err) {
@@ -369,7 +369,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.payload === "string") return b.payload;
       if (from === "whole" || !h.r) {
-        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップには完全なデータがありません");
         return null;
       }
     }
@@ -384,7 +384,7 @@
       const b = await readBody(h.id);
       if (b && typeof b.notes === "string") return b.notes;
       if (from === "whole" || !h.nr) {
-        if (from === "whole") throw errCode("no-whole", "このバックアップは丸ごとでは持っていません");
+        if (from === "whole") throw errCode("no-whole", "このバックアップには完全なデータがありません");
         return null;
       }
     }
@@ -395,7 +395,7 @@
   async function text(at, o) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw errCode("not-found", "そのバックアップが見つかりません");
+    if (!found) throw errCode("not-found", "バックアップが見つかりませんでした");
     return o && o.notes ? notesOf(found, o) : bodyOf(found, o);
   }
 
@@ -403,7 +403,7 @@
      localStorage へ取ったぶん）。**元は消しません。** 失敗したら例外で、
      呼ぶ側（ensure）が前のまま localStorage に置くと決めます。 */
   async function moveIn() {
-    if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、大きな保存場所が使えません");
+    if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、容量の大きい保存領域を使用できません");
     const got = await KN.idb.run(["meta"], "readonly", (t) => {
       const m = t.objectStore("meta").get("snaps");
       return () => (m.result ? m.result.v : null);
@@ -430,7 +430,7 @@
         await KN.idb.run(["snaps", "snapBodies"], "readwrite", (t) => {
           ids.forEach((id) => { t.objectStore("snaps").delete(id); t.objectStore("snapBodies").delete(id); });
         }).catch(() => { /* 捨てられなくても、一覧には出しません */ });
-        throw new Error(`写したバックアップを読み直すと、${bad}件違っていたので、写しを捨てました`);
+        throw new Error(`コピーしたバックアップを確認したところ、${bad}件が一致しなかったため、コピーを破棄しました`);
       }
       // ③ 元は消さない。どこまで写したかだけを覚えます（同じものを二度写さない）。
       const newest = legacy.reduce((m, s) => (String(s.at) > m ? String(s.at) : m), upTo);
@@ -814,7 +814,7 @@
       try { tryWrite(); } catch (err) { continue; }
       if (where !== "idb") {
         heads = read();
-        if (KN.ui) KN.ui.toast(`空きが足りないので、自動バックアップを${dropped}件減らして保存しました`);
+        if (KN.ui) KN.ui.toast(`空き容量が足りないため、自動バックアップを${dropped}件減らして保存しました`);
       }
       return true;
     }
@@ -902,16 +902,16 @@
   async function restore(at, opts) {
     await ensure();
     const found = (where === "idb" ? heads : read()).find((s) => s.at === at);
-    if (!found) throw new Error("そのバックアップが見つかりません");
+    if (!found) throw new Error("バックアップが見つかりませんでした");
     const payload = await bodyOf(found);
-    if (typeof payload !== "string") throw new Error("そのバックアップの中身が読めません");
+    if (typeof payload !== "string") throw new Error("バックアップの内容を読み込めませんでした");
     /* ノートも取る前に読む——「復元前」を足す間引きが戻す先を落とすと、あとでは読めない。 */
     let notes = null;
     if (found.nb != null && where === "idb" && !found.ls) {
       notes = await notesOf(found).catch((err) => { console.error("read notes from snapshot", err); return false; });
     }
     if ((await take("復元前")) === "failed" && !(opts && opts.force)) {
-      const err = new Error("いまの状態をバックアップに残せませんでした");
+      const err = new Error("現在の状態をバックアップに保存できませんでした");
       err.code = "keep-failed";
       throw err;
     }
@@ -1002,15 +1002,15 @@
     if (!lost || !KN.ui || !KN.ui.confirm) return;
     const at = lost.at;
     const go = await KN.ui.confirm({
-      title: "記録が見当たりません",
-      message: `${stampOf(at)} のバックアップに戻せます。`,
-      okLabel: "戻す", cancelLabel: "あとで",
+      title: "データが見つかりませんでした",
+      message: `${stampOf(at)} のバックアップから復元できます。`,
+      okLabel: "復元", cancelLabel: "あとで",
     });
     if (!go) {
       const fresh = await KN.ui.confirm({
-        title: "このまま始めますか？",
-        message: "バックアップはそのまま残ります。",
-        okLabel: "このまま始める", cancelLabel: "あとで",
+        title: "復元せずに始めますか？",
+        message: "バックアップは削除されません。",
+        okLabel: "復元せずに始める", cancelLabel: "あとで",
       });
       if (fresh) await settleLost();
       return;
@@ -1021,17 +1021,17 @@
       } catch (err) {
         if (err.code !== "keep-failed") throw err;
         const anyway = await KN.ui.confirm({
-          title: "バックアップを取れませんでした",
-          message: "空き容量が足りず、戻す前の状態をバックアップに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
-          okLabel: "それでも戻す", cancelLabel: "やめる", danger: true,
+          title: "バックアップを作成できませんでした",
+          message: "空き容量が足りないため、復元前の状態をバックアップに保存できませんでした。このまま復元すると、現在の状態には戻せません。",
+          okLabel: "復元", cancelLabel: "キャンセル", danger: true,
         });
         if (!anyway) return;
         await restore(at, { force: true });
       }
-      KN.ui.toast(`${stampOf(at)} の状態に戻しました`);
+      KN.ui.toast(`${stampOf(at)} の状態に復元しました`);
     } catch (err) {
       console.error(err);
-      KN.ui.toast("戻せませんでした");
+      KN.ui.toast("復元できませんでした");
     }
   }
 

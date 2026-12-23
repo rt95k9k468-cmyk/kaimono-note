@@ -60,7 +60,7 @@
       .filter((t) => t && !t.done && !t.archived && !t.trace);
     if (handle) { handle.close(); handle = null; }
     if (!rows.length) {
-      if ((ids || []).length) KN.ui.toast("その用事は、もう片づいています");
+      if ((ids || []).length) KN.ui.toast("このやることは、すでに完了しています");
       return null;
     }
 
@@ -78,14 +78,14 @@
           <span class="due-time">${t.time || ""}</span>
           <span class="due-title">${t.title}</span>
           <div class="due-acts">
-            <button type="button" class="btn btn-primary js-done">済ませた</button>
+            <button type="button" class="btn btn-primary js-done">完了</button>
             ${t.repeat ? "" : html`<button type="button" class="btn btn-soft js-later" aria-expanded="false">あとで</button>`}
           </div>
           ${t.repeat ? "" : html`<div class="due-later" hidden>
             ${LATER.map((x) => html`<button type="button" class="btn btn-soft js-pick" data-key="${x.key}">${x.label}</button>`)}
           </div>`}
-          ${t.repeat ? html`<p class="due-note">くり返す用事は「あとで」にできません。</p>` : ""}
-          <button type="button" class="btn btn-ghost due-open js-open">用事の紙を開く</button>
+          ${t.repeat ? html`<p class="due-note">繰り返しのやることは「あとで」にできません。</p>` : ""}
+          <button type="button" class="btn btn-ghost due-open js-open">詳細を開く</button>
         </div>
       `);
 
@@ -120,7 +120,7 @@
           row.remove();
           finish(t.id);
           const when = next.due === KN.util.todayKey() ? next.time : `${KN.util.formatDay(next.due)} ${next.time || ""}`.trim();
-          KN.ui.toast(`「${t.title}」は ${when} に`, {
+          KN.ui.toast(`「${t.title}」を ${when} に変更しました`, {
             action: { label: "元に戻す", onClick: () => { store.updateTodo(t.id, was); syncBell(); } },
           });
         }));
@@ -137,7 +137,7 @@
     });
 
     const first = rows[0];
-    const title = rows.length === 1 ? "時刻になりました" : first.time ? `${first.time} の用事` : "用事";
+    const title = rows.length === 1 ? "時刻になりました" : first.time ? `${first.time} のやること` : "やること";
     handle = KN.ui.sheet({
       title,
       content: box,
@@ -184,12 +184,12 @@
       const t = now == null ? Date.now() : now;
       const secs = rec ? Math.round((t - rec.at) / 1000) : null;
       if (!rec || !(t - rec.at < FRESH)) {
-        trail(`控えが古いので使わない（押して${secs}秒）`);
+        trail(`記録が古いため使用しませんでした（タップから${secs}秒）`);
         return null;
       }
       const ids = Array.isArray(rec.due) ? rec.due.filter((x) => typeof x === "string" && x) : [];
       const got = ids.length ? ids : dueNear(rec.at);
-      trail(`控えを読んだ（押して${secs}秒・道 ${rec.via || "?"}・id ${ids.length}件→開く${got.length}件）`);
+      trail(`記録を読み込みました（タップから${secs}秒・経路 ${rec.via || "?"}・${ids.length}件→表示${got.length}件）`);
       return got;
     } catch (err) {
       return null;

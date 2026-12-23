@@ -88,7 +88,7 @@
     return { year: y, madeOn: U.todayKey(), firsts, often, diary };
   }
 
-  const MISSING = "（本文を読めませんでした）";
+  const MISSING = "（本文を読み込めませんでした）";
 
   /* ---------------- Markdown ---------------- */
 

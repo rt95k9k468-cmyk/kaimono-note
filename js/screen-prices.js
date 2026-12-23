@@ -29,7 +29,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="商品名で探す" aria-label="商品名で探す"
+            <input class="search-input js-search" placeholder="商品名で検索" aria-label="商品名で検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -78,7 +78,7 @@
     const typed = await KN.ui.prompt({
       title: "商品を追加",
       label: "商品名",
-      placeholder: "品名",
+      placeholder: "例：牛乳",
       okLabel: "追加",
     });
     if (!typed) return;
@@ -240,7 +240,7 @@
         const first = store.reorderProducts(shelf.map((id) => (seen.has(id) ? want[k++] : id)));
         KN.motion.fire("save");
         // 初めてその棚に手を入れたときだけ、これから何が起きるかを言います。
-        if (first) KN.ui.toast("この並びで覚えました");
+        if (first) KN.ui.toast("並び順を保存しました");
       },
     });
   }
@@ -319,10 +319,10 @@
                data-product-id="${product.id}"
                style="--cat:${store.productInk(product)}">
         <div class="swipe-yes">
-          ${listed ? icon("minus") : icon("plus")}<span>${listed ? "リストから外す" : "リストへ"}</span>
+          ${listed ? icon("minus") : icon("plus")}<span>${listed ? "リストから外す" : "リストに追加"}</span>
         </div>
         <div class="swipe-arch">
-          <span>${product.archived ? "戻す" : "アーカイブ"}</span>${icon(product.archived ? "undo" : "download")}
+          <span>${product.archived ? "解除" : "アーカイブ"}</span>${icon(product.archived ? "undo" : "download")}
         </div>
       </article>
     `);
@@ -337,7 +337,7 @@
         <span class="product-emoji" aria-hidden="true">${store.productMark(product)}</span>
         <button class="product-main js-open">
           <span class="product-name">${product.name}</span>
-          ${listed ? html`<span class="sr-only">買うものリストに入っています</span>` : ""}
+          ${listed ? html`<span class="sr-only">買い物リストに追加済み</span>` : ""}
           ${/* Only facts about the product itself. 「3店舗で比較中」 counted the
                 app's own records rather than saying anything about the thing on
                 the shelf, and 「値段は未登録」 repeated the — already sitting in
@@ -400,7 +400,7 @@
         const rec = s.items.find((i) => i.id === item.id);
         if (rec) rec.checked = false;
       });
-      KN.ui.toast(`「${product.name}」をまた買うものに戻しました`, {
+      KN.ui.toast(`「${product.name}」を買い物リストに戻しました`, {
         action: {
           label: "元に戻す",
           onClick: () => store.update((s) => {
@@ -436,7 +436,7 @@
     const said = to
       ? (wasListed ? `「${product.name}」をアーカイブし、リストから外しました`
                    : `「${product.name}」をアーカイブしました`)
-      : `「${product.name}」を戻しました`;
+      : `「${product.name}」のアーカイブを解除しました`;
     KN.ui.toast(said, { action: { label: "元に戻す", onClick: undo } });
   }
 
@@ -445,8 +445,8 @@
     const p = store.getProduct(product.id) || product;
     const listed = !!buying(p.id);
     return [
-      { label: listed ? "リストから外す" : "リストへ", icon: listed ? "minus" : "plus", onPick: () => toggleListed(p) },
-      { label: p.archived ? "戻す" : "アーカイブ", icon: p.archived ? "undo" : "download", onPick: () => toggleArchived(p) },
+      { label: listed ? "リストから外す" : "リストに追加", icon: listed ? "minus" : "plus", onPick: () => toggleListed(p) },
+      { label: p.archived ? "アーカイブを解除" : "アーカイブ", icon: p.archived ? "undo" : "download", onPick: () => toggleArchived(p) },
     ];
   }
 

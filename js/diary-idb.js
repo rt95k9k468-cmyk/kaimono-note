@@ -176,8 +176,8 @@
     const seqNow = store.loadInfo().seq;
     retryable = false;
     try {
-      if (store.loadError()) throw new Error("記録が読めなかった日なので、写しには触れません");
-      if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、大きな保存場所が使えません");
+      if (store.loadError()) throw new Error("データを読み込めなかったため、複製は更新しません");
+      if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、容量の大きい保存領域を使用できません");
       retryable = true;
       const got = await readAll();
       // 外したか（段2の2b）。突き合わせで本文を戻したあとの保存から、外した形で書きます。
@@ -228,7 +228,7 @@
         t.objectStore("diary").clear();
         t.objectStore("meta").put({ k: META, v: { phase: "failed", at, days: days.size, bad } });
       }).catch(() => { /* 捨てられなくても、verified でなければ使いません */ });
-      throw new Error(`写した日記を読み直すと、${bad}日ぶん違っていたので、写しを捨てました`);
+      throw new Error(`コピーした日記を確認したところ、${bad}日分が一致しなかったため、コピーを破棄しました`);
     }
 
     const v = { phase: "verified", at, days: days.size, opens: 0, matched: 0, fixed: 0,
@@ -561,7 +561,7 @@
   }
 
   const notReady = () => new Error(phase === "off"
-    ? "日記の保存場所を読めない日です" : "日記を読み込んでいるところです");
+    ? "日記の保存領域を読み込めません" : "日記を読み込み中です");
 
   /**
    * 1回目「準備する」。書きかけを出し、写しへの書き足しが済むのを待ってから、
@@ -572,7 +572,7 @@
     if (phase !== "on") throw notReady();
     store.flush();
     do { await idle(); } while (busy || batch);
-    if (phase !== "on" || !known) throw new Error("写しへの書き足しが止まっています");
+    if (phase !== "on" || !known) throw new Error("複製の更新が止まっています");
     const got = await readAll();
     const inBox = new Map(got.rows.map((r) => [r.date, r.memo]));
     const days = daysOf(store.get());
@@ -631,7 +631,7 @@
   async function deliver(rows) {
     if (phase !== "on") throw notReady();
     do { await idle(); } while (busy || batch);
-    if (phase !== "on" || !known || !committed) throw new Error("写しへの書き足しが止まっています");
+    if (phase !== "on" || !known || !committed) throw new Error("複製の更新が止まっています");
     const list = [];
     const seen = new Set();
     (Array.isArray(rows) ? rows : []).forEach((r) => {

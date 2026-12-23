@@ -117,7 +117,7 @@
     if (size !== bytes.length) {
       await box.delete(url);
       await scan();
-      throw new Error(`読み戻した大きさが違う（${size}/${bytes.length}）`);
+      throw new Error(`保存後のサイズが一致しません（${size}/${bytes.length}）`);
     }
     await scan();
     for (const x of known.slice(KEEP)) await box.delete(x.url);
@@ -134,7 +134,7 @@
   }
 
   function fail(err) {
-    if (KN.errlog) KN.errlog.note("spare", `予備を置けず：${String((err && err.message) || err)}`, { file: "spare.js" });
+    if (KN.errlog) KN.errlog.note("spare", `予備を保存できませんでした：${String((err && err.message) || err)}`, { file: "spare.js" });
   }
 
   /** 選んだ日の中身（字）。 */
@@ -143,7 +143,7 @@
     const hit = known.find((x) => x.day === day);
     const box = can() && (await caches.open(NAME));
     const res = box && (await box.match(hit ? hit.url : urlOf(day)));
-    if (!res) throw new Error("予備が見つかりませんでした");
+    if (!res) throw new Error("予備のバックアップが見つかりませんでした");
     return unpack(await res.arrayBuffer());
   }
 
@@ -152,11 +152,11 @@
 
   /** 困ったときの記録の一行（数と大きさだけ）。 */
   function text() {
-    if (!can()) return "予備：Cache Storage が使えない";
+    if (!can()) return "予備：Cache Storage を使用できません";
     const top = known[0];
     if (!top) return "予備：なし";
     const mb = (n) => `${(n / 1048576).toFixed(1)}MB`;
-    return `予備：${known.length}件・新しいのは ${top.at || top.day}・${mb(top.bytes)}（元 ${Math.round(top.raw / 1e4)}万字）`;
+    return `予備：${known.length}件・最新 ${top.at || top.day}・${mb(top.bytes)}（元 ${Math.round(top.raw / 1e4)}万文字）`;
   }
 
   function later(ms) {

@@ -362,7 +362,7 @@
         if (r.ok) return r.body;
         if (!/conflict/.test(r.err)) throw new Error(r.err);
       }
-      throw new Error("置く名前がありません");
+      throw new Error("保存先の名前がありません");
     }
     let path = at.path;
     const want = namesFor(n);
@@ -430,7 +430,7 @@
     if (N().state() !== "on") return "off";
     const api = D();
     if (!api) return "off";
-    if (!(await api.ready())) throw new Error("Dropbox につながっていません");
+    if (!(await api.ready())) throw new Error("Dropbox に接続していません");
 
     /* つないだ Dropbox が替わっていたら、覚えたものを捨ててここから（足し合わせ）。 */
     if (!checked) {

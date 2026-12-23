@@ -48,12 +48,12 @@
       head("表示"),
       card(
         pickRow({
-          title: "並び", value: created ? "作った日" : "直した日",
+          title: "並び順", value: created ? "作成日" : "更新日",
           onTap: () => choose({
-            title: "ノートの並び", value: created ? "created" : "updated",
+            title: "ノートの並び順", value: created ? "created" : "updated",
             options: [
-              { id: "updated", label: "直した日" },
-              { id: "created", label: "作った日" },
+              { id: "updated", label: "更新日" },
+              { id: "created", label: "作成日" },
             ],
             onPick: (v) => {
               store.update((s) => { s.settings.notesOrder = v; });
@@ -73,9 +73,9 @@
         .map((c) => `${c.kou}：${c.author}『${c.title}』（${c.holder}）`).join(" ／ ")) : null,
       /* 先哲の紙で一度に見送れる枚数（docs/cards-spec.md。設定 cardSkips。reconcile に足さず読むところで既定 3）。 */
       ...(KN.cards ? [head("先哲"), card(pickRow({
-        title: "見送れる枚数", value: `${KN.cards.limit()}枚`,
+        title: "スキップできる枚数", value: `${KN.cards.limit()}枚`,
         onTap: () => choose({
-          title: "見送れる枚数", value: String(KN.cards.limit()),
+          title: "スキップできる枚数", value: String(KN.cards.limit()),
           options: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: `${n}枚` })),
           onPick: (v) => { store.update((s) => { s.settings.cardSkips = Number(v); }); render(); },
         }),
@@ -169,7 +169,7 @@
     return [
       field,
       colors,
-      card(dangerRow({ title: `この${KIND[kind].word}を外す`, onTap: () => removeLabel(kind, name) })),
+      card(dangerRow({ title: `この${KIND[kind].word}を削除`, onTap: () => removeLabel(kind, name) })),
     ];
   }
 
@@ -180,7 +180,7 @@
     if (!to || to === from) { f.value = from; return; }
     const merge = names(kind).includes(to);
     const ask = merge
-      ? KN.ui.confirm({ title: `「${to}」にまとめますか？`, okLabel: "まとめる" })
+      ? KN.ui.confirm({ title: `「${to}」はすでにあります。統合しますか？`, okLabel: "統合" })
       : Promise.resolve(true);
     ask.then((ok) => {
       if (!ok) { f.value = from; return; }
@@ -196,9 +196,9 @@
   /** 外す。ノートは消えません（その名前だけを外す）。 */
   function removeLabel(kind, name) {
     KN.ui.confirm({
-      title: `「${name}」を外しますか？`,
-      message: "ノートは消えません。",
-      okLabel: "外す", danger: true,
+      title: `「${name}」を削除しますか？`,
+      message: "ノートは削除されません。",
+      okLabel: "削除", danger: true,
     }).then((ok) => {
       if (!ok) return;
       N().renameLabel(kind, name, "");
@@ -224,10 +224,10 @@
       const d = new Date(iso);
       return isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
     };
-    const rest = (t) => (t.error ? "合わせられません" : t.miss ? `${t.miss}件取れていません` : t.at ? when(t.at) : "");
-    const valueOf = (p) => (p ? `${p.kind === "pull" ? "取っています" : "送っています"} ${p.done}／${p.all}` : rest(Y.status()));
+    const rest = (t) => (t.error ? "同期できません" : t.miss ? `${t.miss}件未受信` : t.at ? when(t.at) : "");
+    const valueOf = (p) => (p ? `${p.kind === "pull" ? "受信中" : "送信中"} ${p.done}／${p.all}` : rest(Y.status()));
     const now = s.on && !s.halt ? pickRow({
-      title: "今すぐ合わせる", value: valueOf(s.step),
+      title: "今すぐ同期", value: valueOf(s.step),
       onTap: () => { haptic(); Y.now().then(render, render); },
     }) : null;
     if (now && Y.onStep) {
@@ -239,16 +239,16 @@
     }
     return [
       switchRow({ title: "ノートの同期", on: s.on, onTap: (v) => { Y.setOn(v).then(render, render); render(); } }),
-      s.on && s.halt ? pickRow({ title: "合わせ直す", value: "止めています", onTap: askRestart }) : null,
+      s.on && s.halt ? pickRow({ title: "同期を再開", value: "停止中", onTap: askRestart }) : null,
       now,
     ].filter(Boolean);
   }
 
   function askRestart() {
     KN.ui.confirm({
-      title: "Dropbox のノートが一度にたくさん無くなっています",
-      message: "手元のノートは消さずに、足し合わせます。",
-      okLabel: "合わせ直す",
+      title: "Dropbox のノートが大量に削除されています",
+      message: "この端末のノートを残したまま、Dropbox のノートと統合します。",
+      okLabel: "同期を再開",
     }).then((ok) => { if (ok) KN.notesSync.restart().then(render, render); });
   }
 
@@ -258,7 +258,7 @@
     const x = Y && Y.stale && Y.stale();
     if (!x) return null;
     return card(navRow({
-      ico: "upload", tint: TINT.warn, title: `ノートを${x.days}日合わせられていません`, alert: true,
+      ico: "upload", tint: TINT.warn, title: `ノートが${x.days}日間同期されていません`, alert: true,
       onTap: () => {
         if (!KN.dropbox.status().connected) go("dropbox");
         else if (x.halt) askRestart();
@@ -329,9 +329,9 @@
     const st = N() ? N().state() : "off";
     if (st === "on") return false;
     if (st === "loading" || st === "idle") {
-      KN.ui.toast("ノートを読み込んでいるところです。少し待ってから、もう一度押してください");
+      KN.ui.toast("ノートを読み込み中です。少し待ってから、もう一度お試しください");
     } else {
-      KN.ui.toast("ノートを開けない日なので、書き出せません（何も書き出していません）", { long: true });
+      KN.ui.toast("ノートを読み込めないため、書き出せませんでした", { long: true });
     }
     return true;
   }
@@ -345,7 +345,7 @@
     const line = (n, d) => {
       const tail = [n.id.slice(-6),String(n.body || "").trim() ? "" : "□", t.isHead(n.id) ? "頭" : "",
         n.src && n.src.from ? n.src.from : ""].filter(Boolean).join(" ");
-      out.push("  ".repeat(d) + (n.title || "（題なし）") + " ·" + tail);
+      out.push("  ".repeat(d) + (n.title || "（無題）") + " ·" + tail);
     };
     const walk = (ns, d) => ns.forEach((n) => { line(n, d); walk(t.kids(n.id), d + 1); });
     N().notebooks().concat("").forEach((nb) => {
@@ -364,14 +364,14 @@
     const O = KN.noteOrganize;
     if (!ready() || !O || !O.sixPlan) return [];
     const out = [];
-    if (O.sixPlan().moved) out.push(navRow({ ico: "book", tint: TINT.cat, title: "6つに分ける", onTap: () => O.sixPreview(render) }));
-    else if (O.oldPlan().books.length) out.push(navRow({ ico: "trash", tint: TINT.cat, title: "使っていない冊を片付ける", onTap: () => O.oldPreview(render) }));
+    if (O.sixPlan().moved) out.push(navRow({ ico: "book", tint: TINT.cat, title: "6つのノートブックに分類", onTap: () => O.sixPreview(render) }));
+    else if (O.oldPlan().books.length) out.push(navRow({ ico: "trash", tint: TINT.cat, title: "使っていないノートブックを整理", onTap: () => O.oldPreview(render) }));
     const at = O.sixRuns()[0];
-    if (at) out.push(dangerRow({ title: "6つに分けたのを戻す", onTap: () => O.undo(at, render) }));
+    if (at) out.push(dangerRow({ title: "6つの分類を元に戻す", onTap: () => O.undo(at, render) }));
     /* 冊なしの問いのノートを thinking へ（docs/thinking.md「考えたことは thinking へ」）。対象が無ければ出さない。 */
-    if (O.askPlan().moved.length) out.push(navRow({ ico: "book", tint: TINT.cat, title: "問いのノートを thinking へ", onTap: () => O.askPreview(render) }));
+    if (O.askPlan().moved.length) out.push(navRow({ ico: "book", tint: TINT.cat, title: "問いのノートを thinking に移動", onTap: () => O.askPreview(render) }));
     const ask = O.askRuns()[0];
-    if (ask) out.push(dangerRow({ title: "thinking へ移したのを戻す", onTap: () => O.askUndo(ask, render) }));
+    if (ask) out.push(dangerRow({ title: "thinking への移動を元に戻す", onTap: () => O.askUndo(ask, render) }));
     return out;
   }
 
@@ -450,8 +450,8 @@
       if (exportBlocked()) return;
       const list = notesIn(scope);
       if (!list.length) { KN.ui.toast("書き出すノートがありません"); return; }
-      if (fmt === "zip" && !docs) { KN.ui.toast("ファイルを読み込んでいるところです。少し待ってから、もう一度押してください"); return; }
-      if (fmt !== "md" && !pics) { KN.ui.toast("画像を読み込んでいるところです。少し待ってから、もう一度押してください"); return; }
+      if (fmt === "zip" && !docs) { KN.ui.toast("ファイルを読み込み中です。少し待ってから、もう一度お試しください"); return; }
+      if (fmt !== "md" && !pics) { KN.ui.toast("画像を読み込み中です。少し待ってから、もう一度お試しください"); return; }
       if (fmt === "pdf") { printNotes(list, pics); return; }
       const name = fileName(scope, fmt === "zip" ? "zip" : "md");
       if (fmt === "zip") hand(name, zipNotes(list, pics, docs, !scope), "application/zip");

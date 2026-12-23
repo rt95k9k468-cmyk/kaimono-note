@@ -939,7 +939,7 @@
        すーぷ・貼るかいろが衣類の棚に並んでいました。**一続きの見出しは、
        コメントの見出しをそのまま写さないこと**——「・そのほか」が付いて
        いたら、そこで切れています。 */
-    catLitter: "行事・そのほか",  flower: "家具・寝具",
+    catLitter: "行事・その他",  flower: "家具・寝具",
     refillPouchGreen: "掃除・洗濯", handWarmerBox: "薬・健康",
     driedSeaweedSoup: "惣菜・冷凍・乾物",
     pencil: "文具・書類",       saucepan: "キッチン道具",  spoon: "キッチン道具",
@@ -948,7 +948,7 @@
     hospital: "薬・健康",       hairBrush: "衛生・美容",  bathScale: "薬・健康",
     nailFile: "衛生・美容",     school: "ベビー・こども",  document: "文具・書類",
     cityHall: "役所・お金",     convenienceStore: "お店", suitcase: "おでかけ",
-    phone: "行事・そのほか",     sdCard: "家電・機器",     coat: "衣類",
+    phone: "行事・その他",     sdCard: "家電・機器",     coat: "衣類",
     dustpan: "掃除・洗濯",      doorStopper: "工具・DIY", denture: "薬・健康",
     disc: "家電・機器",         gardenTrowel: "工具・DIY", guitar: "趣味・スポーツ",
     blackPepper: "調味料・粉",  superMarket: "お店",      bank: "役所・お金",
@@ -964,7 +964,7 @@
     "調味料・粉", "惣菜・冷凍・乾物", "菓子", "飲みもの",
     "掃除・洗濯", "キッチン道具", "衛生・美容", "薬・健康", "文具・書類",
     "衣類", "家具・寝具", "家電・機器", "工具・DIY", "ベビー・こども",
-    "お店", "おでかけ", "役所・お金", "趣味・スポーツ", "行事・そのほか",
+    "お店", "おでかけ", "役所・お金", "趣味・スポーツ", "行事・その他",
   ];
 
   /** The icon a key names, or "" for a key that is not one.
@@ -991,7 +991,7 @@
      歩かせると、境界の鍵を直したときに片方だけ直る日が来ます。 */
   const sectionByKey = (() => {
     const m = new Map();
-    let at = "そのほか";
+    let at = "その他";
     ORDER.forEach((key) => {
       if (SECTIONS[key]) at = SECTIONS[key];
       m.set(key, at);

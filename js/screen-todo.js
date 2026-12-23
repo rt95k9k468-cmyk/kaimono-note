@@ -45,7 +45,7 @@
     { id: "monthly", label: "毎月" },
     { id: "yearly",  label: "毎年" },
     /* 暦ではなく、済ませた日から数える。「14日ごと（済ませた日から）」。 */
-    { id: "after",   label: "済ませてから" },
+    { id: "after",   label: "完了後" },
   ];
   /* 「済ませてから◯日」の◯の早見。これ以外は −／＋ で。 */
   const EVERY_PICKS = [3, 7, 10, 14, 30, 60, 90];
@@ -62,7 +62,7 @@
   const isBookend = (id) => id === "dawn" || id === "dusk";
 
   /** 毎週の◯週ごと（store.planField の repeatWeeks）。二週は「隔週」。 */
-  const weeksWord = (n) => (n === 2 ? "隔週" : `${n}週ごと`);
+  const weeksWord = (n) => (n === 2 ? "隔週" : `${n}週間ごと`);
 
   /** The rule in as few characters as fit under a circle: 火・金, 第2火, 毎日. */
   function repeatShort(t) {
@@ -79,7 +79,7 @@
     }
     const n = t.repeatNth;
     if (!n) return "毎月";
-    return n.nth === -1 ? `最終${WD[n.weekday]}` : `第${n.nth}${WD[n.weekday]}`;
+    return n.nth === -1 ? `最終${WD[n.weekday]}曜` : `第${n.nth}${WD[n.weekday]}曜`;
   }
 
   /* ---------------- mount ---------------- */
@@ -103,7 +103,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="やることを探す" aria-label="やることを探す"
+            <input class="search-input js-search" placeholder="やることを検索" aria-label="やることを検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -386,7 +386,7 @@
     if (!els.dayRow || !mine()) return;
     const key = titleDay();
     KN.util.paintDayTitleInto(els.dayRow, key,
-      `押すと暦を${calOpen() ? "たたむ" : "ひらく"}`);
+      `タップでカレンダーを${calOpen() ? "閉じる" : "開く"}`);
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
@@ -493,11 +493,11 @@
           ${editing ? "" : html`
           <div class="d-row tw-row js-row-done">
             <span class="d-ico">${icon("check")}</span>
-            <span class="d-label">済ませた</span>
+            <span class="d-label">完了</span>
             <span class="tw-field js-done-cell" hidden>
-              <button type="button" class="tw-input js-done-at" aria-label="済ませた時刻"></button>
+              <button type="button" class="tw-input js-done-at" aria-label="完了時刻"></button>
             </span>
-            <button type="button" class="tw-sw js-done-sw" role="switch" aria-checked="false" aria-label="済ませた">
+            <button type="button" class="tw-sw js-done-sw" role="switch" aria-checked="false" aria-label="完了">
               <span class="toggle" aria-hidden="true"><span class="toggle-mark"></span><span class="toggle-knob"></span></span>
             </button>
           </div>`}
@@ -516,7 +516,7 @@
           <div class="sub-edit js-subs"></div>
           <button type="button" class="d-add js-sub-add">
             <span class="d-add-box">${icon("plus")}</span>
-            <span>手順を足す</span>
+            <span>手順を追加</span>
           </button>
           <textarea class="d-memo grow-field js-memo" rows="2"
                     placeholder="メモ">${editing ? t.memo || "" : ""}</textarea>
@@ -539,19 +539,19 @@
           <span class="d-ico">${icon("clock")}</span>
           <span class="d-label">時刻</span>
           <span class="tw-val js-time-v"></span>
-          <button type="button" class="tw-x js-time-clear" aria-label="時刻をはずす" hidden>${icon("close")}</button>
+          <button type="button" class="tw-x js-time-clear" aria-label="時刻を削除" hidden>${icon("close")}</button>
         </div>
         <div class="note-wheels tw js-time-wheels"></div>
         <div class="d-row tw-row">
           <span class="d-ico">${icon("hourglass")}</span>
-          <span class="d-label">時間</span>
+          <span class="d-label">所要<wbr>時間</span>
         </div>
         <div class="chip-row tw-mins js-mins"></div>
         <div class="d-row tw-row">
           <span class="d-ico">${icon("flag")}</span>
           <span class="d-label">期限</span>
           <span class="tw-field js-limit-cell" hidden>
-            <button type="button" class="tw-input js-limit" aria-label="期限を選ぶ"></button>
+            <button type="button" class="tw-input js-limit" aria-label="期限を選択"></button>
           </span>
           <button type="button" class="tw-sw js-limit-sw" role="switch" aria-checked="false" aria-label="期限">
             <span class="toggle" aria-hidden="true"><span class="toggle-mark"></span><span class="toggle-knob"></span></span>
@@ -586,7 +586,7 @@
         <span class="hero-mark">
           ${/* 粒そのものが「絵を選ぶ」ボタン（C2）。 */""}
           <button type="button" class="hero-node js-hero-node js-icon-pick"
-                  aria-label="絵を選ぶ"></button>
+                  aria-label="アイコンを選択"></button>
         </span>
         <span class="hero-text">
           <span class="hero-cap js-hero-when"></span>
@@ -627,7 +627,7 @@
     const hopDay = editing && !t.done && !t.archived && !t.repeat && t.kind !== "event" && !store.replica()
       ? (t.due && t.due <= todayKey() ? shiftDay(todayKey(), 1) : todayKey()) : null;
     let hop = null;
-    const footRow = hopDay ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hop">${hopDay === todayKey() ? "今日" : "明日"}へ</button></div>`) : null;
+    const footRow = hopDay ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hop">${hopDay === todayKey() ? "今日" : "明日"}に変更</button></div>`) : null;
     if (footRow) {
       footRow.append(foot);
       footRow.firstElementChild.addEventListener("click", () => { hop = hopDay; foot.click(); hop = null; });
@@ -651,11 +651,11 @@
       {
         id: "notify",
         label: () => (KN.notify && KN.notify.supported() && KN.notify.enabled() && !KN.notify.blocked()
-          ? "時刻に知らせる：オン" : "時刻に知らせる：オフ"),
+          ? "時刻に通知：オン" : "時刻に通知：オフ"),
         icon: "bell",
         onPick: () => toggleNotify(),
       },
-      { id: "cal", label: () => "カレンダーに入れる", icon: "upload", onPick: () => sendToCalendar() },
+      { id: "cal", label: () => "カレンダーに追加", icon: "upload", onPick: () => sendToCalendar() },
     ];
     if (editing) {
       /* 写しを作ります。似たものを続けて足すとき——同じ手順を持つ用事を
@@ -670,7 +670,7 @@
          **済ませた印は写しません。** 写しはこれからやることで、
          元がもう済んでいるかどうかとは関わりがないので。 */
       heroMenu.push({
-        id: "copy", label: () => "このやることをコピー", icon: "copy",
+        id: "copy", label: () => "このやることを複製", icon: "copy",
         onPick: () => {
           const src = store.getTodo(todoId);
           if (!src) return;
@@ -695,7 +695,7 @@
          記録で、しまった日もその一部。時間割からもしまえる。 */
       /* AI とほどく（3.0 の C1）。外の AI と往復して、選んだものだけ取り込む（js/unfold.js）。 */
       if (KN.unfold) heroMenu.push({
-        id: "unfold", label: () => "AIにほどいてもらう", icon: "sparkles",
+        id: "unfold", label: () => "AIに手順を考えてもらう", icon: "sparkles",
         onPick: () => {
           handle.tryClose();
           setTimeout(() => { if (store.getTodo(todoId)) KN.unfold.open(todoId); }, 120);
@@ -705,7 +705,7 @@
          くり返しは移さない（日を外すと回が消える）。直しかけがあれば先に保存してから。 */
       if (!t.repeat) {
         const st = store.stateOf(t);
-        [["next", "これからへ", "list"], ["wait", "待つへ", "hourglass"], ["someday", "いつかへ", "sprout"]]
+        [["next", "「日付なし」に移動", "list"], ["wait", "「待ち」に移動", "hourglass"], ["someday", "「いつか」に移動", "sprout"]]
           .filter(([k]) => k !== st).forEach(([k, label, ic]) => heroMenu.push({
             id: `shelf-${k}`, label: () => label, icon: ic,
             onPick: () => {
@@ -717,7 +717,7 @@
       heroMenu.push({
         id: "archive",
         label: () => (store.getTodo(todoId) && store.getTodo(todoId).archived
-          ? "アーカイブから戻す" : "アーカイブする"),
+          ? "アーカイブを解除" : "アーカイブ"),
         icon: "download",
         onPick: () => {
           const cur = store.getTodo(todoId);
@@ -727,19 +727,19 @@
           if (back && cur.done) store.toggleTodo(todoId);
           haptic(14);
           handle.close();
-          KN.ui.toast(`「${cur.title}」を${back ? "戻しました" : "アーカイブしました"}`, {
+          KN.ui.toast(`「${cur.title}」${back ? "のアーカイブを解除しました" : "をアーカイブしました"}`, {
             action: { label: "元に戻す", onClick: undo },
           });
         },
       });
       heroMenu.push({
-        id: "delete", label: () => "このやることを消す", icon: "trash", danger: true,
+        id: "delete", label: () => "このやることを削除", icon: "trash", danger: true,
         onPick: () => {
           const undo = store.removeTodo(todoId);
           store.keepGone(undo);
           haptic(14);
           handle.close();
-          KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: undo } });
+          KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: undo } });
         },
       });
     }
@@ -751,7 +751,7 @@
     const icoOf = (row) => { const e = row && row.querySelector(".tl-ico"); return e && e.getClientRects().length ? e : null; };
     const pill = from && from.classList.contains("tl-node") ? icoOf(from.closest(".tl-row")) : null;
     const handle = KN.ui.sheet({
-      title: editing ? "やることを直す" : "やることを追加",
+      title: editing ? "やることを編集" : "やることを追加",
       hero,
       /* どこから開いても、四隅の丸いカード（＋から開いたのと同じ形）。 */
       card: true,
@@ -883,7 +883,7 @@
       /* 終わりの日：終日の予定だけ（時刻のある予定ではまず要らない。もう持っていれば出す）。 */
       body.querySelector(".js-row-end").hidden = !(due && kind === "event" && (endDay || !(time || repeat)));
       const end = endDay && KN.util.dayDate(endDay);
-      row(".js-row-end", end ? `${end.getMonth() + 1}月${end.getDate()}日(${WD[end.getDay()]})まで` : "終わりの日", end ? `${daysUntil(endDay) - daysUntil(due) + 1}日間` : "なし");
+      row(".js-row-end", end ? `${end.getMonth() + 1}月${end.getDate()}日(${WD[end.getDay()]})まで` : "終了日", end ? `${daysUntil(endDay) - daysUntil(due) + 1}日間` : "なし");
       /* 時刻と時間と期限は一つの札。左が時刻（長さが決まっていれば
          「9:00 〜 9:30」）、右が長さと期限。長さが「なし」なら長さは言わない。 */
       const len = minutes || usual || null;
@@ -900,7 +900,7 @@
         .sort((a, b) => KN.util.WEEKDAY_COLS.indexOf(a) - KN.util.WEEKDAY_COLS.indexOf(b));
       /* 左は「くりかえし」、右に決まり（無ければ「なし」）。右を空けると、
          決めていないのか読み取れない。 */
-      row(".js-row-repeat", "くりかえし",
+      row(".js-row-repeat", "繰り返し",
           [rid ? (repeat === "weekly" && repeatWeeks > 1 ? weeksWord(repeatWeeks) : rw) : "なし",
             repeat === "weekly" && repeatDays.length
             ? orderedRepeatDays.map((d) => WD[d]).join("・")
@@ -914,7 +914,7 @@
     });
     body.querySelector(".js-row-end").addEventListener("click", (e) => {
       const at = (n) => shiftDay(due, n - 1);
-      pickHandle = KN.ui.popCalendar(e.currentTarget, { value: endDay, month: at(2), min: at(2), label: "終わりの日",
+      pickHandle = KN.ui.popCalendar(e.currentTarget, { value: endDay, month: at(2), min: at(2), label: "終了日",
         chips: [{ id: "", label: "なし" }, { id: at(2), label: "2日間" }, { id: at(3), label: "3日間" }, { id: at(7), label: "1週間" }],
         onPick: (day) => { endDay = day || null; paintRows(); }, onClose: () => { pickHandle = null; } });
     });
@@ -925,14 +925,14 @@
       /* 車輪は紙が組まれてから合わせる（組む前は高さが無い）。 */
       syncWheels(); requestAnimationFrame(syncWheels);
     });
-    body.querySelector(".js-row-repeat").addEventListener("click", (e) => openPick("くりかえし", pickRepeat, e.currentTarget));
+    body.querySelector(".js-row-repeat").addEventListener("click", (e) => openPick("繰り返し", pickRepeat, e.currentTarget));
     /* 時刻に知らせる（「⋯」の中）。入り切りは端末ぜんたいの設定。 */
     function toggleNotify() {
       const nt = KN.notify;
-      if (!nt || !nt.supported()) { KN.ui.toast("この端末では知らせられません"); return; }
-      if (nt.blocked()) { KN.ui.toast("端末の設定で、通知が止められています"); return; }
+      if (!nt || !nt.supported()) { KN.ui.toast("この端末では通知を使用できません"); return; }
+      if (nt.blocked()) { KN.ui.toast("端末の設定で、通知がオフになっています"); return; }
       haptic();
-      if (nt.enabled()) { nt.disable(); paintHint(); KN.ui.toast("お知らせを止めました"); return; }
+      if (nt.enabled()) { nt.disable(); paintHint(); KN.ui.toast("通知をオフにしました"); return; }
       nt.enable().then(() => { paintHint(); }).catch(() => {});
     }
     /* 端末のカレンダーへ（js/ics.js。「⋯」の中）。日付が無ければ期限の日に、終日で。
@@ -941,10 +941,10 @@
        端末の読み方とずれた日に二か所で違う日に立つ）。 */
     function sendToCalendar() {
       const day = due || deadline;
-      if (!day) { KN.ui.toast("日付を決めると、カレンダーに入れられます"); return; }
+      if (!day) { KN.ui.toast("日付を設定すると、カレンダーに追加できます"); return; }
       if (!KN.ics || !KN.util.dayDate(day)) return;
       const name = titleEl.value.trim() || (t && t.title) || "";
-      if (!name) { KN.ui.toast("題を書くと、カレンダーに入れられます"); return; }
+      if (!name) { KN.ui.toast("タイトルを入力すると、カレンダーに追加できます"); return; }
       haptic();
       const memoBox = body.querySelector(".js-memo");
       KN.ics.send({
@@ -1064,11 +1064,11 @@
                   無くなりました。 */""}
             <span class="sub-grip js-sub-grip" aria-hidden="true">${icon("grip")}</span>
             <button type="button" class="sub-check js-sub-check ${subOn(s) || subSkip(s) ? "is-on" : ""}" role="checkbox"
-                    aria-checked="${subOn(s) ? "true" : subSkip(s) ? "mixed" : "false"}" aria-label="${i + 1}つめの手順を済ませる${subSkip(s) ? "（できなかった）" : ""}">${subSkip(s) && !subOn(s) ? icon("minus") : icon("check")}</button>
+                    aria-checked="${subOn(s) ? "true" : subSkip(s) ? "mixed" : "false"}" aria-label="${i + 1}つ目の手順を完了にする${subSkip(s) ? "（できなかった）" : ""}">${subSkip(s) && !subOn(s) ? icon("minus") : icon("check")}</button>
             <textarea class="input grow-field js-sub" rows="1" placeholder="手順" data-blank-ok data-draft="sub:${s.id}"
-                   aria-label="${i + 1}つめの手順" autocomplete="off" enterkeyhint="enter">${s.title}</textarea>
+                   aria-label="${i + 1}つ目の手順" autocomplete="off" enterkeyhint="enter">${s.title}</textarea>
             <button type="button" class="icon-btn js-sub-del"
-                    aria-label="この手順を消す">${icon("close")}</button>
+                    aria-label="この手順を削除">${icon("close")}</button>
           </div>
         `);
         const field = line.querySelector(".js-sub");
@@ -1298,7 +1298,7 @@
     if (doneSw) {
       doneSw.addEventListener("click", () => { doneAt = doneAt ? null : KN.util.nowTime(); haptic(); paintDone(); });
       body.pick(".js-done-at").addEventListener("click", (e) => KN.ui.popTime(e.currentTarget, {
-        value: doneAt, label: "済ませた時刻", cls: "done-at-pop", onPick: (v) => { doneAt = v; paintDone(); } }));
+        value: doneAt, label: "完了時刻", cls: "done-at-pop", onPick: (v) => { doneAt = v; paintDone(); } }));
     }
     /** 足した用事を、決めた時刻に済ませる。元に戻すは、済ませたのと足したのを両方。 */
     function doneNow(rec) {
@@ -1376,7 +1376,7 @@
           paintRepeatDetail();
           haptic();
         };
-        const minus = node(html`<button type="button" class="chip js-every-minus" aria-label="1日へらす">−</button>`);
+        const minus = node(html`<button type="button" class="chip js-every-minus" aria-label="1日減らす">−</button>`);
         minus.disabled = repeatEvery <= 1;
         minus.addEventListener("click", () => setEvery(repeatEvery - 1));
         row.append(minus);
@@ -1390,12 +1390,12 @@
           chip.addEventListener("click", () => setEvery(n));
           row.append(chip);
         });
-        const plus = node(html`<button type="button" class="chip js-every-plus" aria-label="1日ふやす">＋</button>`);
+        const plus = node(html`<button type="button" class="chip js-every-plus" aria-label="1日増やす">＋</button>`);
         plus.disabled = repeatEvery >= 365;
         plus.addEventListener("click", () => setEvery(repeatEvery + 1));
         row.append(plus);
         detailEl.append(row);
-        repeatHint.textContent = `済ませた日から${repeatEvery}日後に次が立ちます`;
+        repeatHint.textContent = `完了した日の${repeatEvery}日後に、次回分が作成されます`;
         return;
       }
 
@@ -1430,8 +1430,8 @@
         const orderedDays = repeatDays.slice()
           .sort((a, b) => KN.util.WEEKDAY_COLS.indexOf(a) - KN.util.WEEKDAY_COLS.indexOf(b));
         repeatHint.textContent = repeatDays.length
-          ? `毎週 ${orderedDays.map((n) => KN.util.WEEKDAYS[n]).join("・")} にくり返します`
-          : "選ばなければ、いまの日付と同じ曜日で";
+          ? `毎週${orderedDays.map((n) => KN.util.WEEKDAYS[n]).join("・")}曜日に繰り返します`
+          : "曜日を選択しない場合は、設定した日付と同じ曜日に繰り返します";
         return;
       }
 
@@ -1459,7 +1459,7 @@
         row.append(chip);
       });
       detailEl.append(row);
-      repeatHint.textContent = repeatNth ? "" : "無い月は月末になります";
+      repeatHint.textContent = repeatNth ? "" : "該当する日がない月は、月末になります";
     }
 
     paintRepeat();
@@ -1608,7 +1608,7 @@
          続くので、同じことを二枚のトーストで言うことになります。 */
       if (opts && opts.quiet) return;
       haptic(10);
-      KN.ui.toast(`${W.describe(res, { due, time, minutes, deadline })}にしました`, {
+      KN.ui.toast(`${W.describe(res, { due, time, minutes, deadline })}に変更しました`, {
         action: {
           label: "元に戻す",
           onClick: () => {
@@ -1636,8 +1636,8 @@
           handle.close();
           if (!got) return;
           haptic(12);
-          if (!got.item) { KN.ui.toast(`「${got.product.name}」はもうリストにあります`); return; }
-          KN.ui.toast(`買うものに「${got.product.name}」を入れました`, {
+          if (!got.item) { KN.ui.toast(`「${got.product.name}」はすでにリストにあります`); return; }
+          KN.ui.toast(`買うものに「${got.product.name}」を追加しました`, {
             action: { label: "元に戻す", onClick: got.undo },
           });
         },
@@ -1660,8 +1660,8 @@
     if (editing && KN.unfold && KN.unfold.suggest(t)) {
       const hint = node(html`
         <div class="unf-hint js-unfold-hint">
-          <button type="button" class="dest-chip js-unfold-go">AIにほどいてもらう</button>
-          <button type="button" class="unf-hint-x js-unfold-hush" aria-label="出さない">${icon("close")}</button>
+          <button type="button" class="dest-chip js-unfold-go">AIに手順を考えてもらう</button>
+          <button type="button" class="unf-hint-x js-unfold-hush" aria-label="表示しない">${icon("close")}</button>
         </div>`);
       body.prepend(hint);   // 中身の一行め（頭に置くと、送った行が線の無い所で切れた）
       hint.querySelector(".js-unfold-go").addEventListener("click", () => {
@@ -1708,7 +1708,7 @@
     if (!editing) {
       let lent = "";
       const subsKey = () => subs.map((x) => x.title).join("\n");
-      const candsEl = node(html`<div class="todo-cands js-cands" role="group" aria-label="前に書いたもの" hidden></div>`);
+      const candsEl = node(html`<div class="todo-cands js-cands" role="group" aria-label="入力候補" hidden></div>`);
       handle.el.append(candsEl);   // 鍵盤のすぐ上（css）。題の下に置くと、打つたびに下の行が跳んだ
       const past = store.todoTitles();
       const paintCands = () => {
@@ -1780,8 +1780,8 @@
         if (!texts.length) return;
         handle.close();
         Promise.all(texts.map((x) => KN.dropbox.inboxPut(x))).then(
-          () => KN.ui.toast(texts.length > 1 ? `${texts.length}件を受け箱へ` : `「${texts[0]}」を受け箱へ`),
-          () => KN.ui.toast("受け箱へ置けませんでした"));
+          () => KN.ui.toast(texts.length > 1 ? `${texts.length}件を iPhone に送信しました` : `「${texts[0]}」を iPhone に送信しました`),
+          () => KN.ui.toast("iPhone に送信できませんでした"));
         return;
       }
       if (lines) { addMany(lines, memo); return; }
@@ -1809,7 +1809,7 @@
              知らない欄を混ぜると黙って落ちます。 */
           const p2 = scope === "this" && fixed === cur.due ? { ...patch, due: onDay } : patch;
           const undo = store.editRepeating(todoId, p2, subs, scope, onDay);
-          KN.ui.toast(hop ? `「${title}」を${hop === todayKey() ? "今日" : "明日"}へ` : fixed !== due ? `${when}にしました` : "直しました",
+          KN.ui.toast(hop ? `「${title}」を${hop === todayKey() ? "今日" : "明日"}に変更しました` : fixed !== due ? `${when}に変更しました` : "保存しました",
             scope === "future" && !hop ? undefined : { action: { label: "元に戻す", onClick: undo } });
           haptic(12);
           handle.close();
@@ -1818,10 +1818,10 @@
           /* くり返しは、どこまで効かせるかを訊く（この回だけ／以後すべて／これまでも含めて）。 */
           const onDay = store.fallsOn(cur, subDay) ? subDay : cur.due;
           KN.ui.actionSheet([
-            { label: "この回だけ", sub: formatDay(onDay), onPick: () => finish("this", onDay) },
-            { label: "以後すべて", onPick: () => finish("future", onDay) },
-            { label: "これまでも含めて全部", onPick: () => finish("all", onDay) },
-          ], "どこまで直す");
+            { label: "この回のみ", sub: formatDay(onDay), onPick: () => finish("this", onDay) },
+            { label: "この回以降すべて", onPick: () => finish("future", onDay) },
+            { label: "すべて（過去の分も含む）", onPick: () => finish("all", onDay) },
+          ], "変更する範囲");
           return;
         }
         finish("future", null);
@@ -1831,10 +1831,10 @@
           repeat, repeatDays, repeatNth, repeatEvery, memo, flagged, minutes: newMins(repeat),
           lead: at ? lead : null, subs, icon: iconKey, ...planPick(repeat) });
         const undoDone = doneNow(rec);
-        if (undoDone) KN.ui.toast(`「${title}」を済ませました ${tlClock(doneAt)}`, { action: { label: "元に戻す", onClick: undoDone } });
+        if (undoDone) KN.ui.toast(`「${title}」を完了しました ${tlClock(doneAt)}`, { action: { label: "元に戻す", onClick: undoDone } });
         /* 「までに」は締切の言い方で、10時の予定や「明日やる」に合わなかった（点検28）。日と時刻は「に」で。 */
         else KN.ui.toast(fixed
-          ? `「${title}」を${when}に`
+          ? `「${title}」を${when}に追加しました`
           : `「${title}」を追加しました`,
           rec ? { action: { label: "元に戻す", onClick: () => store.removeTodo(rec.id) } } : undefined);
       }
@@ -1880,9 +1880,9 @@
       haptic(12);
       handle.close();
       if (!made.length) return;
-      KN.ui.toast(`${made.length}件に分けて入れました`, {
+      KN.ui.toast(`${made.length}件に分けて追加しました`, {
         action: {
-          label: "ひとつにする",
+          label: "1つにまとめる",
           /* 分けて足した行を片づけ、打ったとおりの一件に（行は「、」でつなぐ）。
              行ごとに読んだ「いつ」は使わず、紙で決めたことだけで入れ直します。 */
           onClick: () => {
@@ -1892,7 +1892,7 @@
             doneNow(store.addTodo({ title, due: fixed, deadline, part: fixed ? part : null,
               time: fixed ? time : null, repeat, repeatDays, repeatNth, repeatEvery,
               memo, flagged, minutes: newMins(repeat), icon: iconKey, ...planPick(repeat) }));
-            KN.ui.toast(`「${title}」ひとつにしました`);
+            KN.ui.toast(`「${title}」1つにまとめました`);
           },
         },
       });
@@ -1924,7 +1924,7 @@
     const out = [];
 
     /* 日の過ぎたまだのやること。書き換えずに元の日のまま居る（決めごと1）。赤くしない。 */
-    out.push({ id: "late", label: "前の日から", color: NONE_COLOR, late: true, drop: null });
+    out.push({ id: "late", label: "前日までのやること", color: NONE_COLOR, late: true, drop: null });
 
     /* 今日は一枚。毎朝と毎晩は、かつてそれぞれ見出しを持っていましたが、
        やめました——ほかの日はどれも見出しが一つで、今日だけ三つあるのは、
@@ -1976,7 +1976,7 @@
 
     const lastMonth = out[out.length - 1];
     out.push({
-      id: "far", label: "もっと先", color: MONTH_COLOR, far: true, onlyWhenFull: true,
+      id: "far", label: "それ以降", color: MONTH_COLOR, far: true, onlyWhenFull: true,
       drop: () => ({ due: U.dayKey(new Date(lastMonth.year, lastMonth.month + 1, 1)) }),
     });
 
@@ -2140,7 +2140,7 @@
       reportOf: () => ({ text: titleText || "", gotIcon: guess(titleText) }),
       guess,
       autoMark: () => iconMarkHtml(titleText, null),
-      autoSub: "題から選びます",
+      autoSub: "タイトルから自動で選びます",
       search: (query) => KN.iconsTodo.search(query).concat(KN.productIcons.search(query).map(art)),
       /* 「もしかして」は こと を先に。用事の題を書いているところなので。 */
       maybe: () => {
@@ -2156,7 +2156,7 @@
          **流し込みは「こと」も込みで一本。** 別の格子で流し込むと、
          見出しの流し込みがそれを降ろす（こと が CHUNK を
          超えた日に黙って壊れる）。だから「こと」は先頭の見出しとして同じ一本に乗せる。 */
-      groups: () => [{ label: "こと", items: KN.iconsTodo.list() }].concat(
+      groups: () => [{ label: "やること", items: KN.iconsTodo.list() }].concat(
         KN.productIcons.groups().map((g) => ({ label: g.label, items: g.items.map(art) }))),
       onChoose: (key) => {
         KN.motion.fire("select");
@@ -2205,7 +2205,7 @@
        shorter memo, so the memo takes the squeeze. */
     const meta = [];
     if (t.memo) meta.push(html`<span class="item-memo">${t.memo}</span>`);
-    if (t.archived && !t.done) meta.push(html`<span class="todo-tag">しまった</span>`);
+    if (t.archived && !t.done) meta.push(html`<span class="todo-tag">アーカイブ済み</span>`);
     if (closed && when) meta.push(html`<span class="item-when">${KN.util.formatStamp(when)}</span>`);
     else if (t.due && !sameDay) {
       meta.push(html`<span class="item-when">${formatDay(t.due)}</span>`);
@@ -2227,14 +2227,14 @@
           ${at ? html`<span class="todo-at">${at}</span>` : ""}
           <button class="check ${t.repeat ? "is-repeat" : ""}" role="checkbox"
                   aria-checked="${String(!!t.done)}"
-                  aria-label="${t.title} を終わりにする">${checkMark()}</button>
+                  aria-label="${t.title} を完了にする">${checkMark()}</button>
           ${every ? html`<span class="todo-every">${every}</span>` : ""}
         </span>
         ${/* 一覧（棚）だけ：丸そのものを押すと、詳細の紙を経由せずアイコン
               選びへ直行します——買うものの一覧（screen-list.js の js-emoji）
               と同じ揃え。時間割の丸薬（.tl-node）はここには来ません、
               あちらは時刻を持っている絵なので詳細の紙のままです。 */""}
-        <button type="button" class="todo-mark-btn js-icon-pick" aria-label="${t.title} の絵を選ぶ">
+        <button type="button" class="todo-mark-btn js-icon-pick" aria-label="${t.title} のアイコンを選択">
           ${todoMark(t)}
         </button>
         <button class="item-body">
@@ -2300,8 +2300,8 @@
         const res = store.skipTodo(id);
         if (!res) return;
         const acts = [{ label: "元に戻す", onClick: res.undo }];
-        KN.ui.toast(`「${t.title}」${res.repeated ? `は次は ${formatDay(res.due)}` : "を、できなかったことに"}`, { actions: acts,
-          say: `「${t.title}」を、できなかったことにしました` });
+        KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, { actions: acts,
+          say: `「${t.title}」を「できなかった」にしました` });
       }, 500);
     });
     btn.addEventListener("pointerup", clear);
@@ -2390,7 +2390,7 @@
     const undo = store.undoTrace(t.id);
     if (!undo) return;
     KN.motion.fire("uncheck");
-    KN.ui.toast(`「${t.title}」を、済ませていないことにしました`, {
+    KN.ui.toast(`「${t.title}」を未完了に戻しました`, {
       action: { label: "元に戻す", onClick: undo },
     });
   }
@@ -2401,13 +2401,13 @@
     const d = res.doneId && store.getTodo(res.doneId);
     const at = d ? doneClock(d.doneAt) : "";
     const msg = res.repeated
-      ? `「${t.title}」は次は ${formatDay(res.due)}`
+      ? `「${t.title}」の次回は ${formatDay(res.due)} です`
       : `「${t.title}」${at ? ` ${at}` : ""}`;
     const acts = [];
     if (at) acts.push({ label: "時刻", onClick: (b) => editDoneAt(res.doneId, b) });
     acts.push({ label: "元に戻す", onClick: res.undo });
     /* 見える字は短いまま、読み上げには何をしたかを言う（B3）。 */
-    const say = `「${t.title}」を済ませました${res.repeated ? `。次は ${formatDay(res.due)}` : at ? ` ${at}` : ""}`;
+    const say = `「${t.title}」を完了しました${res.repeated ? `。次回は ${formatDay(res.due)} です` : at ? ` ${at}` : ""}`;
     KN.ui.toast(msg, { actions: acts, say });
   }
 
@@ -2418,7 +2418,7 @@
     if (!t0 || !doneClock(t0.doneAt)) return;
     const was = new Date(t0.doneAt);
     const hm = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-    KN.ui.popTime(anchor, { value: hm(was.getHours(), was.getMinutes()), label: "済ませた時刻", cls: "done-at-pop",
+    KN.ui.popTime(anchor, { value: hm(was.getHours(), was.getMinutes()), label: "完了時刻", cls: "done-at-pop",
       onPick: (v) => {
         const h = Number(v.slice(0, 2)), m = Number(v.slice(3, 5));
         const undo = store.setDoneTime(id, h, m);
@@ -2726,7 +2726,7 @@
     if (!A) return null;
     const parts = [A.midPage(day)].filter(Boolean);
     if (pen && A.pen) {
-      const row = node(html`<p class="tk-now"><b>いま</b><button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button></p>`);
+      const row = node(html`<p class="tk-now"><b>いま</b><button type="button" class="tl-now-pen" aria-label="今のことを書く">${icon("edit")}</button></p>`);
       row.querySelector(".tl-now-pen").addEventListener("click", (e) => { e.stopPropagation(); A.pen(day); });
       parts.push(row);
     }
@@ -2773,7 +2773,7 @@
 
   /** 済ませたもの（今日）。一行ずつ、済ませた順（doneList）。 */
   function doneSection(list) {
-    const sec = node(html`<section class="todo-group tl-done-sec" data-group="done"><h2 class="tk-h">済ませたもの</h2></section>`);
+    const sec = node(html`<section class="todo-group tl-done-sec" data-group="done"><h2 class="tk-h">完了済み</h2></section>`);
     list.classList.add("card");
     sec.append(list);
     return sec;
@@ -2783,7 +2783,7 @@
   /* ---- 見開きの右の頁（shots/vision/README.md 10・docs/desk.md「見開き」） ----
      相手は 年々・いまごろ（screen-archive の facing）・あした（次の日の予定とやること・今週）・ノート（最近直した）。
      中身の無い相手は札ごと出さない（無い過去は言わない）。選んだ相手はこの窓のあいだだけ（sessionStorage・記録に入れない）。 */
-  const FACING = [["years", "年々"], ["ima", "いまごろ"], ["next", "あした"], ["notes", "ノート"]];
+  const FACING = [["years", "過去の今日"], ["ima", "過去の同じ時期"], ["next", "明日"], ["notes", "ノート"]];
   let facingPick = (() => { try { return sessionStorage.getItem("kn-facing") || "years"; } catch (_) { return "years"; } })();
   function facingNext(day, open) {
     const k = KN.util.shiftDay(day, 1), today = todayKey();
@@ -2813,7 +2813,7 @@
     const have = FACING.filter(([id]) => parts[id]);
     const pick = parts[facingPick] ? facingPick : have[0][0];
     const el = node(html`<div class="tk-facing">
-      <div class="seg" role="group" aria-label="となりの頁">
+      <div class="seg" role="group" aria-label="表示する内容">
         ${have.map(([id, label]) => html`<button type="button" class="seg-btn" data-facing="${id}" aria-pressed="${String(id === pick)}">${label}</button>`)}
       </div>
     </div>`);
@@ -2937,12 +2937,12 @@
   function faceTabs() {
     const el = node(html`
       <div class="wk-faces">
-        <div class="seg" role="group" aria-label="面">
+        <div class="seg" role="group" aria-label="表示の切り替え">
           <button type="button" class="seg-btn" data-face="today" aria-pressed="${String(face === "today")}">今日</button>
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
-        <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事だけ">仕事</button>
+        <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
       </div>
     `);
     /* 今日｜週｜月 の右に 買うもの｜価格（daily の続きの面。app.js の shopSeg） */
@@ -2996,7 +2996,7 @@
       済まなかった数は出さない（決めごと4）。何も無ければ出さない。 */
   function wkSum(tally) {
     const parts = [tally.ev ? ["event", `予定 ${tally.ev}件`] : null, tally.min ? ["task", `作業時間 ${wkHours(tally.min)}`] : null,
-      tally.due ? ["due", `締切 ${tally.due}件`] : null].filter(Boolean);
+      tally.due ? ["due", `期限 ${tally.due}件`] : null].filter(Boolean);
     if (!parts.length) return null;
     return node(html`<div class="wk-sum">${parts.map(([k, s]) => html`<span>${wkDot(null, `var(--kind-${k})`)}${s}</span>`)}</div>`);
   }
@@ -3023,7 +3023,7 @@
           ${wkDot(t, c)}<button type="button" class="wk-name js-open">${t.title}</button>
           ${fact ? html`<span class="wk-fact">${fact}</span>` : ""}
           <button class="check ${t.repeat ? "is-repeat" : ""}" role="checkbox" aria-checked="false"
-                  aria-label="${t.title} を終わりにする">${icon("check")}</button>
+                  aria-label="${t.title} を完了にする">${icon("check")}</button>
         </div>
       `);
       r.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); tick(t.id, e.currentTarget); });
@@ -3053,7 +3053,7 @@
       const zk = U.shiftDay(today, -1), a = U.dayDate(w.from), z = U.dayDate(zk);
       const span = w.from === zk ? `${a.getDate()}日`
         : a.getMonth() === z.getMonth() ? `${a.getDate()}日〜${z.getDate()}日` : `${mdJa(w.from)}〜${mdJa(zk)}`;
-      main.append(node(html`<button type="button" class="wk-past" aria-expanded="${String(pastOpen)}">過ぎた日<span class="wk-range">${span}</span><span class="wk-twist">${icon("chevron")}</span></button>`));
+      main.append(node(html`<button type="button" class="wk-past" aria-expanded="${String(pastOpen)}">過去の日<span class="wk-range">${span}</span><span class="wk-twist">${icon("chevron")}</span></button>`));
     }
     main.append(ruled(grid.__axis, grid));
     if (now) {
@@ -3071,7 +3071,7 @@
       const picks = pickGroups(today).length > 0;
       const ask = picks && !tasks.some((t) => store.inWeek(t, today));
       if (marked.length || picks) {
-        const h = node(html`<h3 class="wk-h is-sub">やること<button type="button" class="wk-pick ${ask ? "is-ask" : ""}">選ぶ</button></h3>`);
+        const h = node(html`<h3 class="wk-h is-sub">やること<button type="button" class="wk-pick ${ask ? "is-ask" : ""}">選択</button></h3>`);
         h.querySelector(".wk-pick").addEventListener("click", (e) => { haptic(); pickSheet(e.currentTarget); });
         side.append(h);
       }
@@ -3079,7 +3079,7 @@
         const box = list((weekMore ? marked : marked.slice(0, 5))
           .map((t) => row(t, t.due === today ? "今日" : "")));
         if (marked.length > 5) {
-          const more = node(html`<button type="button" class="wk-more">${weekMore ? "畳む" : `ほか ${marked.length - 5}`}</button>`);
+          const more = node(html`<button type="button" class="wk-more">${weekMore ? "閉じる" : `ほか${marked.length - 5}件`}</button>`);
           more.addEventListener("click", () => { haptic(); weekMore = !weekMore; render(); });
           box.append(more);
         }
@@ -3133,7 +3133,7 @@
       const it = (lists[kind] || []).find((x) => x && x.id === id);
       if (!it || (it.due || null) !== s.due || +at - s.at > COPY_WAIT) copySent.delete(k);
     });
-    const when = Number.isFinite(+at) ? `${at.getMonth() + 1}/${at.getDate()} ${at.getHours()}時${String(at.getMinutes()).padStart(2, "0")}分の写し` : "";
+    const when = Number.isFinite(+at) ? `${at.getMonth() + 1}/${at.getDate()} ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")} 時点のデータ` : "";
     const box = node(html`<div class="wk-copy"><h2 class="wk-h">iPhone<span class="wk-range">${when}</span></h2><div class="wk-list"></div></div>`);
     const lst = box.querySelector(".wk-list");
     const line = (to, kind, it, fact) => {
@@ -3143,7 +3143,7 @@
       const r = node(html`
         <div class="wk-row ${sent ? "is-sent" : ""}">${wkDot({ kind: kind === "event" ? "event" : null })}
         <button type="button" class="wk-name">${name}</button>${fact ? html`<span class="wk-fact">${fact}</span>` : ""}
-        ${kind === "todo" && live ? html`<button class="check" role="checkbox" aria-checked="${String(sent)}" aria-label="${name} を終わりにする">${icon("check")}</button>` : ""}</div>`);
+        ${kind === "todo" && live ? html`<button class="check" role="checkbox" aria-checked="${String(sent)}" aria-label="${name} を完了にする">${icon("check")}</button>` : ""}</div>`);
       const b = r.querySelector(".wk-name");
       b.disabled = !live || sent || (kind !== "later" && it.rep);
       b.addEventListener("click", () => copyPop(b, kind, it, name));
@@ -3157,7 +3157,7 @@
     d.events.forEach((e) => line(lst, "event", e, e.time ? wkClock(e.time) : ""));
     todo.forEach((t) => line(lst, "todo", t, t.due === d.day ? "今日" : ""));
     if (later.length) {
-      const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(copyLaterOpen)}">これから<span class="wk-twist">${icon("chevron")}</span></button>`);
+      const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(copyLaterOpen)}">今後のやること<span class="wk-twist">${icon("chevron")}</span></button>`);
       head.addEventListener("click", () => { haptic(); copyLaterOpen = !copyLaterOpen; render(); });
       box.append(head);
       if (copyLaterOpen) {
@@ -3173,10 +3173,10 @@
     haptic();
     const today = todayKey();
     const box = node(html`<div class="pk-acts">
-      ${kind === "later" ? html`<button type="button" class="chip" data-op="week">今週へ</button>` : ""}
+      ${kind === "later" ? html`<button type="button" class="chip" data-op="week">今週</button>` : ""}
       ${it.rep ? "" : html`<button type="button" class="chip" data-day="${today}">今日</button>
         <button type="button" class="chip" data-day="${KN.util.shiftDay(today, 1)}">明日</button>
-        <button type="button" class="chip" data-op="pick">日を選ぶ</button>`}
+        <button type="button" class="chip" data-op="pick">日付を選択</button>`}
     </div>`);
     const pop = KN.ui.popOver(anchor, { side: "left", label: name, cls: "is-choose" });
     const go = (op, day) => { pop.close(); copySend(op, kind, it, name, day); };
@@ -3185,7 +3185,7 @@
       if (!b) return;
       if (b.dataset.op !== "pick") { go(b.dataset.op || "day", b.dataset.day); return; }
       pop.close();
-      KN.ui.popCalendar(anchor, { value: null, min: today, label: "日を選ぶ",
+      KN.ui.popCalendar(anchor, { value: null, min: today, label: "日付を選択",
         onPick: (day) => { if (COPY_DAY.test(day || "")) copySend("day", kind, it, name, day); } });
     });
     pop.el.append(box);
@@ -3198,17 +3198,17 @@
       copySent.set(k, { at: Date.now(), due: it.due || null });
       KN.motion.fire("save");
       render();
-      KN.ui.toast(`「${name}」を受け箱へ`, { action: { label: "元に戻す", onClick: () => KN.dropbox.inboxDrop(path).then((ok) => {
-        if (ok) { copySent.delete(k); render(); } else KN.ui.toast("もう iPhone に届いています");
+      KN.ui.toast(`「${name}」を iPhone に送信しました`, { action: { label: "元に戻す", onClick: () => KN.dropbox.inboxDrop(path).then((ok) => {
+        if (ok) { copySent.delete(k); render(); } else KN.ui.toast("すでに iPhone に届いています");
       }) } });
-    }, () => KN.ui.toast("受け箱へ置けませんでした"));
+    }, () => KN.ui.toast("iPhone に送信できませんでした"));
   }
 
   /** これから（畳む。開いたかは保存しない）。上の期限・今週・二週の行に出ていないやること。
      日の決まったものは日を、期限は期限を、待つものは何を待つかを小さく。その下に 待つ・いつか。 */
   function laterBlock(tasks, dues, marked, from, to) {
     const box = node(html`<div class="wk-later"></div>`);
-    const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(laterOpen)}">これから<span class="wk-twist">${icon("chevron")}</span></button>`);
+    const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(laterOpen)}">今後のやること<span class="wk-twist">${icon("chevron")}</span></button>`);
     head.addEventListener("click", () => { haptic(); laterOpen = !laterOpen; render(); });
     box.append(head);
     if (!laterOpen) return box;
@@ -3221,7 +3221,7 @@
         <div class="wk-row" data-id="${t.id}">
           ${wkDot(t)}<button type="button" class="wk-name js-open">${t.title}</button>
           ${fact(t) ? html`<span class="wk-fact">${fact(t)}</span>` : ""}
-          <button class="check" role="checkbox" aria-checked="false" aria-label="${t.title} を終わりにする">${icon("check")}</button>
+          <button class="check" role="checkbox" aria-checked="false" aria-label="${t.title} を完了にする">${icon("check")}</button>
         </div>
       `);
       r.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); tick(t.id, e.currentTarget); });
@@ -3239,7 +3239,7 @@
       box.append(l);
     };
     part(rest.filter((t) => !t.shelf), "");
-    part(rest.filter((t) => t.shelf === "wait"), "待つ");
+    part(rest.filter((t) => t.shelf === "wait"), "待ち");
     part(rest.filter((t) => t.shelf === "someday"), "いつか");
     return box;
   }
@@ -3258,11 +3258,11 @@
     const seen = new Set();
     const take = (rows) => rows.filter((t) => !seen.has(t.id) && seen.add(t.id));
     const groups = [
-      ["deadline", "期限が近い", take(pool.filter((t) => t.deadline && t.deadline <= soon)
+      ["deadline", "期限が近いもの", take(pool.filter((t) => t.deadline && t.deadline <= soon)
         .sort((a, b) => (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0)))],
-      ["review", "見直す", take(store.reviewDue().filter((t) => ids.has(t.id)))],
-      ["last", "先週選んだ", take(pool.filter((t) => !t.due && t.weekMark && U.weekOf(t.weekMark).from === lastFrom))],
-      ["new", "新しい", take(pool.filter((t) => !t.due && !t.shelf && dayOfStamp(t.createdAt) >= weekAgo))],
+      ["review", "見直し", take(store.reviewDue().filter((t) => ids.has(t.id)))],
+      ["last", "先週選んだもの", take(pool.filter((t) => !t.due && t.weekMark && U.weekOf(t.weekMark).from === lastFrom))],
+      ["new", "最近追加したもの", take(pool.filter((t) => !t.due && !t.shelf && dayOfStamp(t.createdAt) >= weekAgo))],
     ];
     return groups.filter((g) => g[2].length).map(([key, title, rows]) => ({ key, title, rows }));
   }
@@ -3283,15 +3283,15 @@
       box.innerHTML = "";
       groups.forEach((g) => {
         box.append(node(html`<h3 class="pk-h" data-group="${g.key}">${g.title}${g.key === "review"
-          ? html`<button type="button" class="pk-review">一件ずつ${icon("chevron")}</button>` : ""}</h3>`));
+          ? html`<button type="button" class="pk-review">1件ずつ確認${icon("chevron")}</button>` : ""}</h3>`));
         g.rows.forEach((t) => box.append(node(html`
           <div class="pk-row" data-id="${t.id}">
             <div class="pk-top"><span class="pk-name">${t.title}</span>${t.deadline && g.key === "deadline"
               ? html`<span class="wk-fact">${mdJa(t.deadline)}まで</span>` : ""}</div>
             <div class="pk-acts">
-              <button type="button" data-to="week">今週へ</button>
-              <button type="button" data-to="today">今日へ</button>
-              <button type="button" data-to="someday">いつかへ</button>
+              <button type="button" data-to="week">今週</button>
+              <button type="button" data-to="today">今日</button>
+              <button type="button" data-to="someday">いつか</button>
             </div>
           </div>
         `)));
@@ -3308,13 +3308,13 @@
       const t = b && store.getTodo(b.closest("[data-id]").dataset.id);
       if (!t) return;
       const to = b.dataset.to;
-      if (to === "someday") say(`「${t.title}」をいつかへ`, store.pickSomeday(t.id));
-      else say(`「${t.title}」を${to === "today" ? "今日" : "今週"}へ`, store.pickWeek(t.id, to === "today"));
+      if (to === "someday") say(`「${t.title}」を「いつか」に移動しました`, store.pickSomeday(t.id));
+      else say(`「${t.title}」を${to === "today" ? "今日" : "今週"}に追加しました`, store.pickWeek(t.id, to === "today"));
       paint();
     });
     paint();
     if (!box.childElementCount) return;
-    pop = KN.ui.popOver(anchor, { side: "left", label: "選ぶ", cls: "is-choose", lift: true, onClose: () => { pop = null; } });
+    pop = KN.ui.popOver(anchor, { side: "left", label: "選択", cls: "is-choose", lift: true, onClose: () => { pop = null; } });
     pop.el.append(box);
     pop.place();
   }
@@ -3367,7 +3367,7 @@
           <div class="wk-evs mo-evs ${k < today ? "is-past" : ""}" data-day="${k}">
             ${starts.map((t) => wkLine(t, wkClock(t.time), null, "is-event", md(t.endDay)))}
             ${rows.map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
-            ${dues.map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
+            ${dues.map((t) => wkLine(t, "期限", "var(--kind-due)", "is-due"))}
             ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>
         </div>`));
@@ -3464,7 +3464,7 @@
           ${[...Array(n)].map((_, l) => (covered(l, i) ? "" : html`<i class="wk-gap" style="grid-row:${i + 1};grid-column:${2 + l}"></i>`))}
           <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-flip=":e${k}" data-ink="${U.inkOf(k)}">
             ${rows[i].map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
-            ${duesOn(k).map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
+            ${duesOn(k).map((t) => wkLine(t, "期限", "var(--kind-due)", "is-due"))}
             ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>`)}
         ${placed.map((p) => html`
@@ -3549,10 +3549,10 @@
       const cur = nowMin == null ? null : live.find((it) => Number(it.todo.minutes) && nowMin >= it.atMin && nowMin < it.untilMin);
       const next = nowMin == null ? null : live.find((it) => it.fixed && it.atMin > nowMin);
       const left = next ? next.atMin - nowMin : 0;
-      const wait = left > 0 ? `あと${P.humanSpan(left)}` : "いまから";
+      const wait = left > 0 ? `あと${P.humanSpan(left)}` : "今から";
       const sum = [S.planned ? `予定 ${P.humanSpan(S.planned)}` : "", day < todayKey() ? "" : `空き ${P.humanSpan(Math.max(0, S.free))}`].filter(Boolean).join("・");   // 過ぎた日の空きは言わない
       /* 読み上げは名だけを読むので、見えている「次は◯◯・予定と空き」も名に入れる。 */
-      const said = cur ? `いまは ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}${left > 0 ? `、あと${P.humanSpan(left)}` : ""}。` : "";
+      const said = cur ? `現在は ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}${left > 0 ? `、あと${P.humanSpan(left)}` : ""}。` : "";
       box.append(node(html`
         <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
@@ -3574,7 +3574,7 @@
          カードの右下へ重ねる。帯が無い・道をひらいているときは、前のまま時間割の頭（.tl-sum）。 */
       if (fillInStrip(day, rows)) {
         box.classList.add("has-fill");
-        const fb = node(html`<button type="button" class="tl-fill strip-fill js-fill">詰める</button>`);
+        const fb = node(html`<button type="button" class="tl-fill strip-fill js-fill">自動配置</button>`);
         fb.addEventListener("click", () => { haptic(); fillSheet(day); });
         box.append(fb);
       }
@@ -3621,7 +3621,7 @@
         <h2 class="todo-head tl-someday-head">
           ${/* 見出しは中身（日の無い用事・前の日から・今週の印）に合わせて「日付なし」（「時刻なし」だと、その日の
              時刻の無い用事に読める） */""}
-          <button type="button" class="tl-someday-add" aria-label="日付なしに足す">
+          <button type="button" class="tl-someday-add" aria-label="「日付なし」に追加">
             <span class="tk-h">日付なし</span>
             ${n ? html`<span class="cat-head-count">${n}</span>` : ""}
             <span class="tl-someday-plus">${icon("plus")}</span>
@@ -3656,7 +3656,7 @@
        まだどの日のものでもないので、落とした先が日を決めます。 */
     wireDrag(list, null);
     /* 待つ・いつかは畳んで「待つ n」「いつか n」。押せば開く。 */
-    [["wait", "待つ", waits], ["someday", "いつか", somes]].forEach(([key, label, items]) => {
+    [["wait", "待ち", waits], ["someday", "いつか", somes]].forEach(([key, label, items]) => {
       if (!items.length) return;
       const on = shelfOpen.has(key);
       const fold = node(html`
@@ -3703,7 +3703,7 @@
         const li = somedayRow(t);
         const item = li.querySelector(".tl-item");
         const move = node(html`<button type="button" class="tl-move" aria-haspopup="menu"
-          aria-label="${formatDay(t.due)}・行き先を選ぶ">${formatDay(t.due)}${icon("chevron")}</button>`);
+          aria-label="${formatDay(t.due)}・移動先を選択">${formatDay(t.due)}${icon("chevron")}</button>`);
         move.addEventListener("click", (e) => { e.stopPropagation(); haptic(); prevMenu(t, move); });
         /* 札は丸の左に（丸は時間割のカードと同じく右端）。 */
         const chk = item && item.querySelector(":scope > .check");
@@ -3719,7 +3719,7 @@
   function prevCard(open) {
     const prev = prevSection(open);
     if (!prev) return null;
-    const box = node(html`<section class="tl-prev-top" data-group="prev-top"><h2 class="tk-h">前の日から</h2></section>`);
+    const box = node(html`<section class="tl-prev-top" data-group="prev-top"><h2 class="tk-h">前日までのやること</h2></section>`);
     const card = node(html`<div class="card tl-any"></div>`);
     card.append(prev);
     box.append(card);
@@ -3733,18 +3733,18 @@
       const undo = store.movePrev(t.id, where, day);
       haptic();
       KN.motion.fire("save");
-      const to = { today: "今日", tomorrow: "明日", week: "今週", later: "これから" }[where] || formatDay(day);
-      KN.ui.toast(where === "stop" ? `「${t.title}」をアーカイブしました` : `「${t.title}」を${to}へ`,
+      const to = { today: "今日", tomorrow: "明日", week: "今週", later: "日付なし" }[where] || formatDay(day);
+      KN.ui.toast(where === "stop" ? `「${t.title}」をアーカイブしました` : `「${t.title}」を${to}に変更しました`,
         { action: { label: "元に戻す", onClick: undo } });
     };
     const items = [
       { label: "今日", onPick: () => go("today") },
       { label: "明日", onPick: () => go("tomorrow") },
-      { label: "日を選ぶ", onPick: () => KN.ui.popCalendar(anchor, { min: today,
+      { label: "日付を選択", onPick: () => KN.ui.popCalendar(anchor, { min: today,
         onPick: (d) => go(d === today ? "today" : "day", d) }) },
     ];
     if (KN.util.weekOf(today).to > today) items.push({ label: "今週", onPick: () => go("week") });
-    items.push({ label: "これから", onPick: () => go("later") }, { label: "やめる", onPick: () => go("stop") });
+    items.push({ label: "日付なし", onPick: () => go("later") }, { label: "アーカイブ", onPick: () => go("stop") });
     KN.ui.popMenu(anchor, items);
   }
 
@@ -3761,13 +3761,13 @@
       const back = was.due || null;
       store.updateTodo(id, { due: day });
       haptic(14);
-      KN.ui.toast(`「${was.title}」を${day === tomorrow ? "明日へ" : KN.util.formatDate(`${day}T00:00`) + "へ"}`, { action: { label: "元に戻す", onClick: () => store.updateTodo(id, { due: back }, { slip: false }) } });
+      KN.ui.toast(`「${was.title}」を${day === tomorrow ? "明日" : KN.util.formatDate(`${day}T00:00`)}に変更しました`, { action: { label: "元に戻す", onClick: () => store.updateTodo(id, { due: back }, { slip: false }) } });
     };
     return [
-      movable && t.due !== tomorrow ? { icon: "chevron", label: "明日へ", onPick: () => moveTo(tomorrow) } : null,
-      movable ? { icon: "calendar", label: "日を選ぶ", onPick: () => KN.ui.popCalendar(el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"]`) || document.body, { value: t.due, onPick: (d) => moveTo(d) }) } : null,
+      movable && t.due !== tomorrow ? { icon: "chevron", label: "明日に変更", onPick: () => moveTo(tomorrow) } : null,
+      movable ? { icon: "calendar", label: "日付を選択", onPick: () => KN.ui.popCalendar(el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"]`) || document.body, { value: t.due, onPick: (d) => moveTo(d) }) } : null,
       /* くり返しには出さない：長押しで開くと指のすぐ下が「写す」になり、決まりごと二件目ができていた。紙の ⋯ のコピーは残る。 */
-      t.repeat ? null : { icon: "copy", label: "写す", onPick: () => {
+      t.repeat ? null : { icon: "copy", label: "複製", onPick: () => {
         const cur = store.getTodo(id);
         if (!cur) return;
         // 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。
@@ -3778,22 +3778,22 @@
           subs: (cur.subs || []).map((x) => ({ title: x.title })) });
         if (!n) return;
         haptic(14);
-        KN.ui.toast("写しました", { action: { label: "元に戻す", onClick: () => store.removeTodo(n.id) } });
+        KN.ui.toast("複製しました", { action: { label: "元に戻す", onClick: () => store.removeTodo(n.id) } });
       } },
-      { icon: "download", label: t.archived ? "アーカイブから戻す" : "アーカイブする", onPick: () => {
+      { icon: "download", label: t.archived ? "アーカイブを解除" : "アーカイブ", onPick: () => {
         const cur = store.getTodo(id);
         if (!cur) return;
         const back = !!cur.archived;
         const undo = store.archiveTodo(id, !back);
         if (back && cur.done) store.toggleTodo(id);
         haptic(14);
-        KN.ui.toast(`「${cur.title}」を${back ? "戻しました" : "アーカイブしました"}`, { action: { label: "元に戻す", onClick: undo } });
+        KN.ui.toast(`「${cur.title}」${back ? "のアーカイブを解除しました" : "をアーカイブしました"}`, { action: { label: "元に戻す", onClick: undo } });
       } },
-      { icon: "trash", label: "このやることを消す", danger: true, onPick: () => {
+      { icon: "trash", label: "このやることを削除", danger: true, onPick: () => {
         const undo = store.removeTodo(id);
         store.keepGone(undo);
         haptic(14);
-        KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: undo } });
+        KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: undo } });
       } },
     ].filter(Boolean);
   }
@@ -3820,8 +3820,8 @@
     if (!rec) return;
     if (quiet) return rec;
     haptic(12);
-    const where = !due ? "これから" : due === today ? "今日" : mark ? "今週" : formatDay(due);
-    KN.ui.toast(`「${rec.title}」を${where}へ`, { action: { label: "元に戻す", onClick: () => store.removeTodo(rec.id) } });
+    const where = !due ? "日付なし" : due === today ? "今日" : mark ? "今週" : formatDay(due);
+    KN.ui.toast(`「${rec.title}」を${where}に追加しました`, { action: { label: "元に戻す", onClick: () => store.removeTodo(rec.id) } });
   }
 
   /** 長期タスクの一行。時間割の行と同じ組みで、時刻の列だけが空。 */
@@ -4290,19 +4290,19 @@
   }
 
   /* ---------------- 五つの状態・見直す（3.0 の B1。docs/todo-items.md の「五つの状態」） ---------------- */
-  const SHELF_TO = { next: "これからへ", wait: "待つへ", someday: "いつかへ" };
+  const SHELF_TO = { next: "「日付なし」に移動しました", wait: "「待ち」に移動しました", someday: "「いつか」に移動しました" };
   /* 何を待つか。打たせず札から（決めなくてもよい）。 */
-  const WAIT_FOR = ["返事", "届く", "連絡", "順番"];
+  const WAIT_FOR = ["返事", "届く", "連絡", "順番"], waitSay = (w) => (w === "届く" ? "到着" : w);   // 保存する値は「届く」のまま、見せる字だけ
   function askWaitFor(go) {
     const box = node(html`<div class="chip-row wait-for"></div>`);
     WAIT_FOR.forEach((w) => {
-      const b = node(html`<button type="button" class="chip">${w}</button>`);
+      const b = node(html`<button type="button" class="chip">${waitSay(w)}</button>`);
       b.addEventListener("click", () => { h.close(); setTimeout(() => go(w), 40); });
       box.append(b);
     });
-    const foot = node(html`<button type="button" class="btn btn-soft btn-block js-none">決めない</button>`);
+    const foot = node(html`<button type="button" class="btn btn-soft btn-block js-none">指定しない</button>`);
     foot.addEventListener("click", () => { h.close(); setTimeout(() => go(null), 40); });
-    const h = KN.ui.sheet({ title: "何を待つ", content: box, footer: foot, as: "dialog" });
+    const h = KN.ui.sheet({ title: "何を待っていますか？", content: box, footer: foot, as: "dialog" });
   }
   /** 棚を移す（これから・待つ・いつか）。元に戻すつき。 */
   function moveShelf(id, shelf, then) {
@@ -4330,7 +4330,7 @@
   function factsOf(t) {
     const bits = [];
     if (t.deadline) bits.push(`期限 ${mdJa(t.deadline)}`);
-    if (t.shelf === "wait" && t.waitFor) bits.push(`待つ：${t.waitFor}`);
+    if (t.shelf === "wait" && t.waitFor) bits.push(`待ち：${waitSay(t.waitFor)}`);
     return bits.join(" · ");
   }
 
@@ -4400,29 +4400,29 @@
           </div>
           <p class="rv-facts">${factsOf(t)}</p>
           <div class="rv-days">
-            ${dayBtn("today", today, "今日", slot ? `${slotJa}から` : "時刻なし", slot ? `今日 ${slotJa} の空きへ` : "今日の道へ（時刻なし）")}
-            ${dayBtn("d1", d1, "明日", wd(d1), "明日の道へ")}
-            ${dayBtn("d2", d2, "明後日", wd(d2), "明後日の道へ")}
+            ${dayBtn("today", today, "今日", slot ? `${slotJa}から` : "時刻なし", slot ? `今日 ${slotJa} に設定` : "今日に設定（時刻なし）")}
+            ${dayBtn("d1", d1, "明日", wd(d1), "明日に設定")}
+            ${dayBtn("d2", d2, "明後日", wd(d2), "明後日に設定")}
           </div>
           <div class="rv-list">
             <button type="button" class="rv-go is-day" data-k="day">
-              <span class="rv-ic">${icon("calendar")}</span><span class="rv-go-t">別の日へ</span><span class="rv-go-n">暦から選ぶ</span>
+              <span class="rv-ic">${icon("calendar")}</span><span class="rv-go-t">別の日</span><span class="rv-go-n">カレンダーから選択</span>
               <span class="rv-go-chev">${icon("chevron")}</span>
             </button>
             <button type="button" class="rv-go is-later" data-k="later">
-              <span class="rv-ic">${icon("hourglass")}</span><span class="rv-go-t">後日計画する</span><span class="rv-go-n">見直す日を選ぶ</span>
+              <span class="rv-ic">${icon("hourglass")}</span><span class="rv-go-t">あとで決める</span><span class="rv-go-n">見直す日を選択</span>
               <span class="rv-go-chev">${icon("chevron")}</span>
             </button>
             <button type="button" class="rv-go is-small" data-k="small" ${KN.unfold ? html`aria-expanded="false"` : ""}>
-              <span class="rv-ic">${icon("checklist")}</span><span class="rv-go-t">小さく分ける</span><span class="rv-go-n">${KN.unfold ? "AIか手で" : "手順を書く"}</span>
+              <span class="rv-ic">${icon("checklist")}</span><span class="rv-go-t">小さく分ける</span><span class="rv-go-n">${KN.unfold ? "AI または自分で" : "手順を入力"}</span>
               <span class="rv-go-chev">${icon("chevron")}</span>
             </button>
             ${KN.unfold ? html`<div class="rv-more" data-for="small" hidden>
-              <button type="button" class="rv-pick" data-small="ai">${icon("sparkles")}<span>AIに分けてもらう</span><small>手順にして取り込む</small></button>
-              <button type="button" class="rv-pick" data-small="hand">${icon("edit")}<span>自分で分ける</span><small>手順を書く</small></button>
+              <button type="button" class="rv-pick" data-small="ai">${icon("sparkles")}<span>AIに分けてもらう</span><small>手順として取り込む</small></button>
+              <button type="button" class="rv-pick" data-small="hand">${icon("edit")}<span>自分で分ける</span><small>手順を入力</small></button>
             </div>` : ""}
             <button type="button" class="rv-go is-stop" data-k="stop">
-              <span class="rv-ic">${icon("download")}</span><span class="rv-go-t">やめる</span><span class="rv-go-n">アーカイブへ（消さない）</span>
+              <span class="rv-ic">${icon("download")}</span><span class="rv-go-t">アーカイブ</span><span class="rv-go-n">削除せずに保管</span>
             </button>
           </div>
         </div>
@@ -4431,19 +4431,19 @@
       row.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => {
         const k = b.dataset.k;
         if (k === "today") {
-          say(slot ? `「${t.title}」を今日 ${slotJa} に` : `「${t.title}」を今日の道へ`, store.planOn(t.id, today, slot));
+          say(slot ? `「${t.title}」を今日 ${slotJa} に設定しました` : `「${t.title}」を今日に設定しました`, store.planOn(t.id, today, slot));
           next();
         } else if (k === "d1" || k === "d2") {
-          say(`「${t.title}」を${k === "d1" ? "明日" : "明後日"}の道へ`, store.planOn(t.id, k === "d1" ? d1 : d2));
+          say(`「${t.title}」を${k === "d1" ? "明日" : "明後日"}に設定しました`, store.planOn(t.id, k === "d1" ? d1 : d2));
           next();
         } else if (k === "day") {
-          KN.ui.popCalendar(b, { value: null, min: today, label: "別の日へ", onPick: (day) => {
-            say(`「${t.title}」を${formatDay(day)}の道へ`, store.planOn(t.id, day)); next();
+          KN.ui.popCalendar(b, { value: null, min: today, label: "別の日", onPick: (day) => {
+            say(`「${t.title}」を${formatDay(day)}に設定しました`, store.planOn(t.id, day)); next();
           } });
         } else if (k === "later") {
           /* 日は決めず、次に見直す日だけ暦から（棚はそのまま）。 */
           KN.ui.popCalendar(b, { value: null, min: d1, label: "次に見直す日", onPick: (day) => {
-            say(`「${t.title}」は${mdJa(day)}にまた見直します`, store.keepShelf(t.id, KN.util.daysUntil(day))); next();
+            say(`「${t.title}」は${mdJa(day)}にもう一度見直します`, store.keepShelf(t.id, KN.util.daysUntil(day))); next();
           } });
         } else if (k === "small") {
           if (!KN.unfold) { leave(() => openSheet(t.id, null, { addSub: true })); return; }
@@ -4460,7 +4460,7 @@
       }));
     }
     paint();
-    pop = KN.ui.popOver(anchor, { side: "left", label: "見直す", cls: "is-review", lift: true, onClose: () => { pop = null; } });
+    pop = KN.ui.popOver(anchor, { side: "left", label: "見直し", cls: "is-review", lift: true, onClose: () => { pop = null; } });
     pop.el.append(box);
     pop.place();
   }
@@ -4480,13 +4480,13 @@
     r.out.forEach((f) => choice.set(f.todo.id, { to: (f.todo.slips || []).length >= 3 ? "next" : "tomorrow" }));
     const box = node(html`
       <div class="refit">
-        <p class="refit-left"><span>残り</span> <b>${span(r.avail) || "0分"}</b></p>
-        <h3 class="refit-h">入るもの <span class="cat-head-count">${r.fit.length}</span></h3>
+        <p class="refit-left"><span>残り時間</span> <b>${span(r.avail) || "0分"}</b></p>
+        <h3 class="refit-h">間に合うもの <span class="cat-head-count">${r.fit.length}</span></h3>
         <ul class="refit-fit">
           ${r.fit.map((f) => html`<li><span class="refit-t">${f.todo.title}</span><span class="refit-m">${span(f.minutes)}</span></li>`)}
         </ul>
-        ${r.out.length ? html`<h3 class="refit-h">入らないもの <span class="cat-head-count">${r.out.length}</span></h3>
-          <div class="refit-out"></div>` : html`<p class="refit-ok">今日の残りに入ります</p>`}
+        ${r.out.length ? html`<h3 class="refit-h">間に合わないもの <span class="cat-head-count">${r.out.length}</span></h3>
+          <div class="refit-out"></div>` : html`<p class="refit-ok">すべて今日中に収まります</p>`}
       </div>
     `);
     const outHost = box.querySelector(".refit-out");
@@ -4496,15 +4496,15 @@
       outPicks(row, f.todo, f.minutes, choice, day, { half: true, split: true, close: () => { if (handle) handle.close(); } });
       outHost.append(row);
     });
-    const foot = r.out.length ? node(html`<button type="button" class="btn btn-primary btn-block js-apply">この形にする</button>`) : null;
-    handle = KN.ui.sheet({ title: "組み直す", content: box, footer: foot, onClose: () => { handle = null; } });
+    const foot = r.out.length ? node(html`<button type="button" class="btn btn-primary btn-block js-apply">この内容で変更</button>`) : null;
+    handle = KN.ui.sheet({ title: "予定を組み直す", content: box, footer: foot, onClose: () => { handle = null; } });
     if (foot) foot.addEventListener("click", () => {
       const moves = [...choice.entries()].map(([id, c]) => ({ id, to: c.to, day: c.day }));
       const undo = store.applyRefit(moves);
       haptic([16, 40, 16]);
       KN.motion.fire("save");
       if (handle) handle.close();
-      KN.ui.toast(`${moves.length}件を組み直しました`, { action: { label: "元に戻す", onClick: undo } });
+      KN.ui.toast(`${moves.length}件の予定を変更しました`, { action: { label: "元に戻す", onClick: undo } });
     });
   }
 
@@ -4527,11 +4527,11 @@
       const c = choice.get(t.id);
       const opts = [
         { id: "tomorrow", label: "明日" },
-        { id: "day", label: c.to === "day" && c.day ? formatDay(c.day) : "後日" },
-        { id: "next", label: "これから" },
+        { id: "day", label: c.to === "day" && c.day ? formatDay(c.day) : "別の日" },
+        { id: "next", label: "日付なし" },
         { id: "someday", label: "いつか" },
-        o.half && !t.repeat && minutes >= 45 ? { id: "half", label: "今日は半分" } : null,
-        o.split && KN.unfold ? { id: "split", label: "分ける" } : null,
+        o.half && !t.repeat && minutes >= 45 ? { id: "half", label: "今日は半分だけ" } : null,
+        o.split && KN.unfold ? { id: "split", label: "手順に分ける" } : null,
       ].filter(Boolean);
       KN.ui.chipRow(row.querySelector(".js-to"), opts, {
         activeId: c.to,
@@ -4539,7 +4539,7 @@
           if (id === "split") { if (o.close) o.close(); setTimeout(() => KN.unfold.open(t.id), 40); return; }
           if (id === "day") {
             const b = row.querySelector('.chip[data-id="day"]');
-            KN.ui.popCalendar(b || row, { value: c.day || null, label: "後日", onPick: (d) => {
+            KN.ui.popCalendar(b || row, { value: c.day || null, label: "別の日", onPick: (d) => {
               if (d <= day) return;
               choice.set(t.id, { to: "day", day: d }); KN.motion.fire("select"); paint();
             } });
@@ -4575,30 +4575,30 @@
     const fromOf = () => (fromId === "now" ? now : fromId === "pick" ? picked : fromId);
     const box = node(html`
       <div class="fill">
-        <div class="fill-opt"><span class="fill-k">始める</span><div class="js-from"></div></div>
-        <div class="fill-opt"><span class="fill-k">ゆとり</span><div class="js-gap"></div></div>
-        <div class="fill-opt"><span class="fill-k">長さ<wbr>未定</span><div class="js-guess"></div></div>
+        <div class="fill-opt"><span class="fill-k">開始</span><div class="js-from"></div></div>
+        <div class="fill-opt"><span class="fill-k">間隔</span><div class="js-gap"></div></div>
+        <div class="fill-opt"><span class="fill-k">所要時間<wbr>未設定</span><div class="js-guess"></div></div>
         <ol class="fill-list js-list"></ol>
         <div class="js-fixed"></div>
         <div class="js-out"></div>
       </div>
     `);
     const list = box.querySelector(".js-list");
-    const foot = node(html`<button type="button" class="btn btn-primary btn-block js-apply">この時刻にする</button>`);
+    const foot = node(html`<button type="button" class="btn btn-primary btn-block js-apply">この時刻で設定</button>`);
     let handle = null, r = null;
 
     function chips() {
       const later = FILL_FROM.filter((x) => !isToday || P.toMin(x) > P.toMin(now));
       KN.ui.chipRow(box.querySelector(".js-from"), [
-        isToday ? { id: "now", label: `いま ${wkClock(now)}` } : null,
+        isToday ? { id: "now", label: `今 ${wkClock(now)}` } : null,
         ...later.map((x) => ({ id: x, label: wkClock(x) })),
-        { id: "pick", label: fromId === "pick" ? wkClock(picked) : "ほか" },
+        { id: "pick", label: fromId === "pick" ? wkClock(picked) : "その他" },
       ].filter(Boolean), {
         activeId: fromId,
         onPick: (id) => {
           if (id === "pick") {
             const b = box.querySelector('.js-from .chip[data-id="pick"]');
-            KN.ui.popTime(b || box, { value: fromOf(), label: "始める", onPick: (v) => {
+            KN.ui.popTime(b || box, { value: fromOf(), label: "開始", onPick: (v) => {
               picked = v; fromId = "pick"; KN.motion.fire("select"); paint();
             } });
             return;
@@ -4650,14 +4650,14 @@
           }
           ul.append(li);
         });
-        fx.append(node(html`<h3 class="refit-h">動かさない <span class="cat-head-count">${r.fixed.length}</span></h3>`), ul);
+        fx.append(node(html`<h3 class="refit-h">変更しない <span class="cat-head-count">${r.fixed.length}</span></h3>`), ul);
       }
 
       /* 入らないもの。行き先は組み直しと同じ札（既定は明日、3回以上置き直したものは「これから」）。 */
       const oh = box.querySelector(".js-out");
       oh.replaceChildren();
       if (r.out.length) {
-        oh.append(node(html`<h3 class="refit-h">入らない <span class="cat-head-count">${r.out.length}</span></h3>`));
+        oh.append(node(html`<h3 class="refit-h">収まらない <span class="cat-head-count">${r.out.length}</span></h3>`));
         r.out.forEach((f) => {
           const t = f.todo;
           if (!choice.has(t.id)) choice.set(t.id, { to: (t.slips || []).length >= 3 ? "next" : "tomorrow" });
@@ -4687,13 +4687,13 @@
       if (!t) return;
       haptic();
       KN.ui.popMenu(li, [
-        { label: "今回は動かさない", onPick: () => { keep.add(t.id); paint(); } },
-        KN.util.isTime(t.time) ? { label: "予定にする", onPick: () => { toEvent.add(t.id); paint(); } } : null,
+        { label: "今回は変更しない", onPick: () => { keep.add(t.id); paint(); } },
+        KN.util.isTime(t.time) ? { label: "予定に変更", onPick: () => { toEvent.add(t.id); paint(); } } : null,
       ].filter(Boolean));
     });
 
     paint();
-    handle = KN.ui.sheet({ title: "詰める", content: box, footer: foot, onClose: () => { handle = null; } });
+    handle = KN.ui.sheet({ title: "自動配置", content: box, footer: foot, onClose: () => { handle = null; } });
     foot.addEventListener("click", () => {
       if (!r || foot.disabled) return;
       const outIds = new Set(r.out.map((f) => f.todo.id));
@@ -4708,7 +4708,7 @@
       haptic([16, 40, 16]);
       KN.motion.fire("save");
       if (handle) handle.close();
-      KN.ui.toast(n ? `${n}件を詰めました` : "組み直しました", { action: { label: "元に戻す", onClick: undo } });
+      KN.ui.toast(n ? `${n}件を自動配置しました` : "予定を変更しました", { action: { label: "元に戻す", onClick: undo } });
     });
   }
 
@@ -4984,7 +4984,7 @@
       top.append(box);
       wireReorder(box, plain);
     } else {
-      top.append(node(html`<p class="todo-today-empty">今日のぶんはありません</p>`));
+      top.append(node(html`<p class="todo-today-empty">今日のやることはありません</p>`));
     }
     panel.append(top);
     return panel;
@@ -5048,10 +5048,10 @@
           ? html`<div class="tl-sum">
               ${/* 押せば組み直しの紙（3.0 の B3）。今日だけ。 */""}
               ${plan.over ? (isToday
-                ? html`<button type="button" class="tl-over js-refit">寝る時刻を ${P.humanSpan(plan.over)} すぎます${icon("chevron")}</button>`
-                : html`<span class="tl-over">寝る時刻を ${P.humanSpan(plan.over)} すぎます</span>`)
+                ? html`<button type="button" class="tl-over js-refit">1日の終わりを ${P.humanSpan(plan.over)} 過ぎます${icon("chevron")}</button>`
+                : html`<span class="tl-over">1日の終わりを ${P.humanSpan(plan.over)} 過ぎます</span>`)
                 : ""}
-              ${fillable ? html`<button type="button" class="tl-fill js-fill">詰める</button>` : ""}
+              ${fillable ? html`<button type="button" class="tl-fill js-fill">自動配置</button>` : ""}
             </div>` : ""}
         <ol class="tl-list js-tl"></ol>
       </div>
@@ -5993,7 +5993,7 @@
       const was = { due: t.due };
       store.updateTodo(d.id, { due: d.target.day });
       KN.motion.fire("save");
-      KN.ui.toast(`「${t.title}」を ${formatDay(d.target.day)} へ`, {
+      KN.ui.toast(`「${t.title}」を ${formatDay(d.target.day)} に移動しました`, {
         action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was) },
       });
       return;
@@ -6006,7 +6006,7 @@
       store.keepGone(undo);
       KN.motion.fire("save");
       haptic(14);
-      KN.ui.toast(`「${t.title}」を消しました`, {
+      KN.ui.toast(`「${t.title}」を削除しました`, {
         action: { label: "元に戻す", onClick: undo },
       });
       return;
@@ -6018,7 +6018,7 @@
       const was = { minutes: t.minutes };
       store.updateTodo(d.id, { minutes: m });
       KN.motion.fire("save");
-      KN.ui.toast(`「${t.title}」を ${KN.plan.humanSpan(m)}に`, {
+      KN.ui.toast(`「${t.title}」を ${KN.plan.humanSpan(m)}に変更しました`, {
         action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was) },
       });
       return;
@@ -6038,18 +6038,18 @@
         const go = (scope) => {
           const undo = store.editRepeating(d.id, { time: at }, null, scope, onDay);
           KN.motion.fire("save");
-          KN.ui.toast(`「${t.title}」を ${at} に`, { action: { label: "元に戻す", onClick: undo } });
+          KN.ui.toast(`「${t.title}」を ${at} に変更しました`, { action: { label: "元に戻す", onClick: undo } });
         };
         KN.ui.actionSheet([
-          { label: "この回だけ", sub: formatDay(onDay), onPick: () => go("this") },
-          { label: "以後すべて", onPick: () => go("future") },
-        ], "どこまで直す");
+          { label: "この回のみ", sub: formatDay(onDay), onPick: () => go("this") },
+          { label: "この回以降すべて", onPick: () => go("future") },
+        ], "変更する範囲");
         return;
       }
       const was = { time: t.time, due: t.due };   // 日付なしの欄から運んだものは、日も外して戻す
       store.updateTodo(d.id, moveDay ? { time: at, due: d.day } : { time: at });
       KN.motion.fire("save");
-      KN.ui.toast(`「${t.title}」を ${at} に`, {
+      KN.ui.toast(`「${t.title}」を ${at} に変更しました`, {
         action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was, { slip: false }) },
       });
       return;
@@ -6064,7 +6064,7 @@
       const was = { due: t.due, time: t.time };
       store.updateTodo(d.id, { due: null, time: null });
       KN.motion.fire("save");
-      KN.ui.toast(`「${t.title}」をこれからへ`, {
+      KN.ui.toast(`「${t.title}」を「日付なし」に移動しました`, {
         action: { label: "元に戻す", onClick: () => store.updateTodo(d.id, was) },
       });
       return;
@@ -6089,7 +6089,7 @@
         });
       });
       KN.motion.fire("save");
-      KN.ui.toast(`「${t.title}」を動かしました`, {
+      KN.ui.toast(`「${t.title}」を移動しました`, {
         action: {
           label: "元に戻す",
           onClick: () => store.update((s) => {
@@ -6147,7 +6147,7 @@
     const el = node(html`
       <span class="tl-now" data-flip=":now" style="top:${y.toFixed(1)}px">
         <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(nowMin))}</span>
-        ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
+        ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="今のことを書く">${icon("edit")}</button>` : ""}
       </span>
     `);
     const pen = el.querySelector(".tl-now-pen");
@@ -6219,7 +6219,7 @@
   function restOf(nowMin, endMin) {
     if (nowMin >= 21 * 60 || nowMin < 4 * 60 || (nowMin >= 17 * 60 && nowMin >= endMin - 60)) return { art: "moon", say: "おやすみなさい" };
     if (nowMin >= 17 * 60) return { art: "sunrise", say: "おつかれさまでした" };
-    return { art: "sun", say: "あとは、ごゆっくり" };
+    return { art: "sun", say: "あとはごゆっくり" };
   }
 
   function restRow(f, rest) {
@@ -6229,7 +6229,7 @@
         <span class="tl-rest-bar" aria-hidden="true"></span>
         <div class="tl-rest-card">
           <span class="tl-rest-art" aria-hidden="true">${icon(rest.art)}</span>
-          <p class="tl-rest-title">ぜんぶ済みました</p>
+          <p class="tl-rest-title">すべて完了しました</p>
           <p class="tl-rest-say">${rest.say}</p>
         </div>
       </li>
@@ -6244,7 +6244,7 @@
   /** ＋n（列の上限を超えた札）。押すと一覧の紙。 */
   function moreSheet(items) {
     const box = node(html`<div class="rows"></div>`);
-    const h = KN.ui.sheet({ title: "同じ時間の用事", content: box, as: "dialog" });
+    const h = KN.ui.sheet({ title: "同じ時刻のやること", content: box, as: "dialog" });
     items.forEach((it) => {
       const b = node(html`<button type="button" class="row tl-more-row">
         <span class="row-t">${tlClock(it.at)}</span><span class="row-main"><span class="row-title item-name">${it.todo.title}</span></span></button>`);
@@ -6270,7 +6270,7 @@
       const d = doneClock(it.todo.doneAt) ? new Date(it.todo.doneAt) : null;
       return d ? d.getHours() * 60 + d.getMinutes() : it.atMin;
     };
-    const ol = node(html`<ol class="tl-done" aria-label="済ませたこと"></ol>`);
+    const ol = node(html`<ol class="tl-done" aria-label="完了したやること"></ol>`);
     items.slice().sort((a, b) => at(a) - at(b)).forEach((it) => ol.append(doneRow(it)));
     return ol;
   }
@@ -6283,13 +6283,13 @@
     const li = node(html`
       <li class="tl-done-row" data-todo-id="${t.id}" data-flip="${t.id}" style="--cat:${tlColorOf(t, it.atMin)}">
         ${c
-          ? html`<button type="button" class="tl-doneat" aria-label="${t.title} の済ませた時刻 ${c} を直す"><i>${c}</i></button>`
+          ? html`<button type="button" class="tl-doneat" aria-label="${t.title} の完了時刻 ${c} を変更"><i>${c}</i></button>`
           : html`<span class="tl-doneat">${it.at ? tlClock(it.at) : ""}</span>`}
         ${t.trace
           ? html`<button class="check is-trace" role="checkbox" aria-checked="true"
-                  aria-label="${t.title} を、済ませていないことにする">${icon(t.skipped ? "minus" : "check")}</button>`
+                  aria-label="${t.title} を未完了に戻す">${icon(t.skipped ? "minus" : "check")}</button>`
           : html`<button class="check" role="checkbox" aria-checked="${String(!!t.done)}"
-                  aria-label="${t.title} を終わりにする">${icon(t.done && t.skipped ? "minus" : "check")}</button>`}
+                  aria-label="${t.title} を完了にする">${icon(t.done && t.skipped ? "minus" : "check")}</button>`}
         <button class="tl-open" type="button"><span class="item-name">${t.title}</span></button>
       </li>
     `);
@@ -6372,7 +6372,7 @@
     if ((t.done || t.archived) && t.doneAt) {
       const c = doneClock(t.doneAt);
       if (c) facts.push(html`<button type="button" class="tl-doneat"
-        aria-label="${t.title} の済ませた時刻 ${c} を直す">${icon("check")}<i>${c}</i></button>`);
+        aria-label="${t.title} の完了時刻 ${c} を変更">${icon("check")}<i>${c}</i></button>`);
     }
     /* 買い物の一件だけは、**いま何個ぶんか**をその場で数えます。置いた
        ときの数を写しておくと、★をひとつ足した瞬間に古くなるので。 */
@@ -6388,7 +6388,7 @@
     if (sc.total && !t.trace) {
       facts.push(html`
         <button type="button" class="tl-subs-chip" aria-expanded="${String(subsOpen)}"
-                aria-label="${t.title} の手順 ${sc.done}/${sc.total}、${subsOpen ? "たたむ" : "ひらく"}">
+                aria-label="${t.title} の手順 ${sc.done}/${sc.total}、${subsOpen ? "閉じる" : "開く"}">
           <span class="tl-subs-box">${icon("check")}</span>
           <span class="tl-subs-n">${sc.done}/${sc.total}</span>
           <span class="tl-subs-arrow">${icon("chevron")}</span>
@@ -6423,7 +6423,7 @@
           (about == null ? rough : about) ? html`<span class="tl-about">ごろ</span>` : ""}`}</span>
         <span class="tl-rail" data-grow><span class="tl-node"></span></span>
         ${more.length ? html`<button type="button" class="tl-more"
-            aria-label="同じ時間の用事をあと${more.length}件見る">＋${more.length}</button>` : ""}
+            aria-label="同じ時刻のやることをあと${more.length}件見る">＋${more.length}</button>` : ""}
         ${/* 上から、前置き・題・事実。参考にした画面と同じ順です。
 
               前置き（メモ）が上にあるのは、それが**題を読むための文脈**
@@ -6455,10 +6455,10 @@
                 押すと記録を消して、元を今日へ戻す。 */""}
           ${t.trace
             ? html`<button class="check is-trace" role="checkbox" aria-checked="true"
-                    aria-label="${t.title} を、済ませていないことにする">${icon(t.skipped ? "minus" : "check")}</button>`
+                    aria-label="${t.title} を未完了に戻す">${icon(t.skipped ? "minus" : "check")}</button>`
             : html`<button class="check ${t.repeat ? "is-repeat" : ""}" role="checkbox"
                     aria-checked="${String(!!t.done)}"
-                    aria-label="${t.title} を終わりにする">
+                    aria-label="${t.title} を完了にする">
                 ${t.repeat
                   ? html`${icon("check")}<span class="check-repeat">${icon("repeat")}</span>`
                   : icon(t.done && t.skipped ? "minus" : "check")}
@@ -6527,7 +6527,7 @@
           <li class="tl-sub ${s.done ? "is-done" : ""} ${s.skipped ? "is-skipped" : ""}">
             <button type="button" class="check is-sub" role="checkbox"
                     aria-checked="${s.done ? "true" : s.skipped ? "mixed" : "false"}"
-                    aria-label="${s.title}${s.skipped ? "（できなかった）" : ""} を終わりにする（長押しでできなかったことにする）">${s.skipped ? icon("minus") : icon("check")}</button>
+                    aria-label="${s.title}${s.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）">${s.skipped ? icon("minus") : icon("check")}</button>
             <span class="tl-sub-name">${s.title}</span>
           </li>
         `);
@@ -6544,7 +6544,7 @@
           line.classList.toggle("is-skipped", !!cur.skipped);
           btn.setAttribute("aria-checked", cur.done ? "true" : cur.skipped ? "mixed" : "false");
           btn.setAttribute("aria-label",
-            `${raw.title}${cur.skipped ? "（できなかった）" : ""} を終わりにする（長押しでできなかったことにする）`);
+            `${raw.title}${cur.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）`);
           btn.innerHTML = KN.icons.svg(cur.skipped ? "minus" : "check");
         }
 
@@ -6688,7 +6688,7 @@
         });
         pop.el.append(more);
       }
-      more.textContent = `済み ${done.length}`;
+      more.textContent = `完了 ${done.length}`;
     };
     if (rest.length && done.length) {
       done.forEach((l) => { l.hidden = true; });
@@ -6775,8 +6775,8 @@
         haptic(14);
         if (t) {
           KN.ui.toast(target.none
-            ? `「${t.title}」の日付をはずしました`
-            : `「${t.title}」を${target.label}に`);
+            ? `「${t.title}」の日付を削除しました`
+            : `「${t.title}」を${target.label}に移動しました`);
         }
       },
     });

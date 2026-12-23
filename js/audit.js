@@ -91,11 +91,11 @@
 
   /** 人に見せる並び。数が0のものも並べる（「無い」ことも答えなので）。 */
   const LABELS = [
-    ["orphanItems", "持ち主の無い品物"],
-    ["orphanPrices", "無い店を指す値段"],
-    ["badDates", "読めない日付"],
-    ["dupIds", "同じ id の二重"],
-    ["noDate", "日付の欠けた記録"],
+    ["orphanItems", "商品が見つからないリスト項目"],
+    ["orphanPrices", "お店が見つからない価格"],
+    ["badDates", "読み取れない日付"],
+    ["dupIds", "ID の重複"],
+    ["noDate", "日付のない記録"],
   ];
 
   KN.audit = { check, LABELS };

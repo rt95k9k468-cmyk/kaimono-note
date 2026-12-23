@@ -12,8 +12,8 @@
     stop();
     try { if (!seen(id)) localStorage.setItem(KEY, [...list(), id].join(" ").trim()); } catch (_) {}
     const w = KN.util.node(KN.util.html`<div class="tour">${[0, 1, 2, 3].map(() => KN.util.html`<div class="tour-block"></div>`)}<div class="tour-ring"></div>
-      <div class="tour-bub" role="dialog" aria-label="案内"><p class="tour-say" aria-live="polite"></p><div class="tour-foot">
-      <button type="button" class="btn btn-ghost js-stop">やめる</button><button type="button" class="btn btn-primary js-next">次へ</button></div></div></div>`);
+      <div class="tour-bub" role="dialog" aria-label="使い方"><p class="tour-say" aria-live="polite"></p><div class="tour-foot">
+      <button type="button" class="btn btn-ghost js-stop">スキップ</button><button type="button" class="btn btn-primary js-next">次へ</button></div></div></div>`);
     const $ = (s) => w.querySelector(s);
     T = { steps, i: 0, w, ring: $(".tour-ring"), bub: $(".tour-bub"), say: $(".tour-say"), next: $(".js-next"), blocks: [...w.querySelectorAll(".tour-block")] };
     $(".js-stop").addEventListener("click", stop);
@@ -34,7 +34,7 @@
     T.el = el;
     el.scrollIntoView({ block: "nearest" });
     T.say.textContent = s.say;
-    T.next.textContent = i === T.steps.length - 1 ? "終わる" : "次へ";
+    T.next.textContent = i === T.steps.length - 1 ? "完了" : "次へ";
     T.w.hidden = false;
     place();
     T.next.focus({ preventScroll: true });

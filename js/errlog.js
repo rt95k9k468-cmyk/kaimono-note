@@ -214,7 +214,7 @@
     let home = false, sizing = false, autospace = false;
     try { home = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (_) { /* 無い */ }
     try { sizing = CSS.supports("field-sizing", "content"); autospace = CSS.supports("text-autospace", "normal"); } catch (_) { /* 無い */ }
-    const head = `版 ${version} | ホーム画面 ${yes(home)} | persisted ${persisted == null ? "?" : yes(persisted)}`
+    const head = `バージョン ${version} | ホーム画面 ${yes(home)} | persisted ${persisted == null ? "?" : yes(persisted)}`
       + ` | field-sizing ${yes(sizing)} | text-autospace ${yes(autospace)}`;
     /* 寸法（題のぼやけの切り分け。端数があれば層が半端な画素に乗っている）。 */
     let size = "";
@@ -223,17 +223,17 @@
       const bar = document.querySelector("#head > .topbar");
       const r = bar ? bar.getBoundingClientRect() : null;
       const n = (v) => (v == null ? "?" : Math.round(v * 100) / 100);
-      size = `寸法 | dpr ${n(window.devicePixelRatio)} | scrollY ${n(window.scrollY)} | inner ${n(window.innerHeight)}`
+      size = `画面サイズ | dpr ${n(window.devicePixelRatio)} | scrollY ${n(window.scrollY)} | inner ${n(window.innerHeight)}`
         + ` | vv ${vv ? `${n(vv.offsetTop)}+${n(vv.height)}×${n(vv.scale)}` : "?"}`
-        + ` | 帯 ${r ? `${n(r.left)},${n(r.top)} ${n(r.width)}×${n(r.height)}` : "?"}`
+        + ` | ヘッダー ${r ? `${n(r.left)},${n(r.top)} ${n(r.width)}×${n(r.height)}` : "?"}`
         + ` | ${bar ? getComputedStyle(bar).position : "?"}`;
     } catch (_) { /* 測れない */ }
-    const from = { net: "ネット", kept: "控え" };
-    const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
-      + (l.check == null ? "" : ` | 確かめ ${l.check}ms`)
-      + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（隠れ${l.hid}s除く）` : ""}`
-      + ` | 組み終わり ${l.built}ms${l.first == null ? "" : ` | 最初の絵 ${l.first}ms`}${l.reload ? " | 読み直し" : ""}`
-      + (l.face == null ? "" : ` | 顔 ${{ whole: "まるごと", home: "骨組み" }[l.face] || "無し"}`));
+    const from = { net: "ネットワーク", kept: "キャッシュ" };
+    const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 初期化 ${l.entry == null ? "?" : l.entry + "ms"}`
+      + (l.check == null ? "" : ` | 確認 ${l.check}ms`)
+      + ` | 初回描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（非表示${l.hid}秒を除く）` : ""}`
+      + ` | 構築完了 ${l.built}ms${l.first == null ? "" : ` | 最初の画像 ${l.first}ms`}${l.reload ? " | 再読み込み" : ""}`
+      + (l.face == null ? "" : ` | 起動画面 ${{ whole: "全体", home: "枠のみ" }[l.face] || "なし"}`));
     /* 鍵盤の寸法が届いた時（app.js の kbLog）：出＝欄に入った・入＝離れた。ms・可視の高さ・窓のずれ。 */
     const keys = ((KN.app && KN.app.kbLog) || []).filter((r) => r.length > 1)
       .map((r) => `${r[0]} ${r.slice(1, 9).map(([t, h, o]) => `${t}ms ${h}${o ? "+" + o : ""}`).join("・")}`).join(" ／ ");
@@ -244,7 +244,7 @@
       if (raw) {
         const o = JSON.parse(raw);
         const top = Object.keys(o).map((k) => [k, JSON.stringify(o[k] ?? null).length]).sort((a, b) => b[1] - a[1]).slice(0, 5);
-        parts = `記録 ${raw.length}字 | ` + top.map(([k, n]) => `${k} ${n}`).join(" | ");
+        parts = `データ ${raw.length}文字 | ` + top.map(([k, n]) => `${k} ${n}`).join(" | ");
       }
     } catch (_) { /* 測れない */ }
     /* 枠を分け合う鍵の合計（記録・自動の控え・そのほか）。読むだけ。 */
@@ -257,7 +257,7 @@
         all += n;
         if (k === "kaimono-note-snapshots") snap = n;
       }
-      room = `枠 計 ${all}字 | 自動の控え ${snap}字`;
+      room = `使用量 計 ${all}文字 | 自動バックアップ ${snap}文字`;
     } catch (_) { /* 測れない */ }
     /* Dropbox に届いているか（保1）：最後に届いた時刻と大きさ・送りかけの位置・止まっている理由。件数には数えない。 */
     let dbx = "";
@@ -265,12 +265,12 @@
       const d = KN.dropbox && KN.dropbox.status();
       if (d && d.connected) {
         const mb = (n) => (n >= 1e6 ? `${Math.round(n / 1e5) / 10}MB` : `${Math.round(n / 1e3)}KB`);
-        dbx = `Dropbox | 届いた ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}${d.sent.raw ? `（元 ${mb(d.sent.raw)}）` : ""}` : "-"}`
-          + (d.part ? ` | 送りかけ ${mb(d.part.offset)}/${mb(d.part.size)}` : "") + (d.sender ? "" : " | 送る役でない")
+        dbx = `Dropbox | 送信済み ${d.sent ? `${local(d.sent.at)} ${mb(d.sent.bytes)}${d.sent.raw ? `（元 ${mb(d.sent.raw)}）` : ""}` : "-"}`
+          + (d.part ? ` | 送信途中 ${mb(d.part.offset)}/${mb(d.part.size)}` : "") + (d.sender ? "" : " | この端末からは送信しない")
           + (d.error ? ` | ${d.error}` : "");
       }
     } catch (_) { /* 測れない */ }
-    return [head, dbx, size, parts, room, snapLine, ...rows, keys && `鍵盤 | ${keys}`].filter(Boolean).join("\n");
+    return [head, dbx, size, parts, room, snapLine, ...rows, keys && `キーボード | ${keys}`].filter(Boolean).join("\n");
   }
 
   /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------
@@ -303,32 +303,32 @@
         if (!KN.backup || !KN.idb || !KN.idb.available()) return "";
         await KN.backup.ready();
         const heads = KN.backup.list().filter((h) => !h.ls && h.id != null);   // 新しい順
-        if (!heads.length) { snapLine = "控え一件 なし"; return snapLine; }
+        if (!heads.length) { snapLine = "最新のバックアップ なし"; return snapLine; }
         const nw = heads[0], old = heads[heads.length - 1];
         /* 部品の形（案C）の控えは組み直して読む（KN.backup.text）。 */
         const bodyAt = async (h) => ({ payload: await KN.backup.text(h.at).catch(() => null),
           notes: h.nb != null ? await KN.backup.text(h.at, { notes: true }).catch(() => null) : null });
         const A = snapSplit(await bodyAt(nw));
-        if (!A) { snapLine = "控え一件 読めない"; return snapLine; }
+        if (!A) { snapLine = "最新のバックアップ 読み込み不可"; return snapLine; }
         const B = old === nw ? null : snapSplit(await bodyAt(old));
         const sum = (a) => a.reduce((n, s) => n + s.length, 0);
         const max = (a) => a.reduce((n, s) => Math.max(n, s.length), 0);
         const same = (a, b) => { if (!b) return 0; const s = new Set(b); return a.filter((x) => s.has(x)).length; };
         const ago = B ? Math.round((Date.parse(nw.at) - Date.parse(old.at)) / 864e5 * 10) / 10 : 0;
-        const row = (name, a, b) => ` ${name} ${a.length}件 ${sum(a)}字 最大 ${max(a)}${B ? ` | 同じ ${same(a, b)}件` : ""}`;
+        const row = (name, a, b) => ` ${name} ${a.length}件 ${sum(a)}文字 最大 ${max(a)}${B ? ` | 同一 ${same(a, b)}件` : ""}`;
         const keys = [...A.rest].map(([k, v]) => [k, v.length, !!B && B.rest.get(k) === v]).sort((x, y) => y[1] - x[1]);
         /* 違う鍵は全部（変わるものの大きさ）、同じ鍵は大きい6つ。比べる控えが無ければ大きい8つ。 */
         const shown = B ? keys.filter((k) => !k[2]).concat(keys.filter((k) => k[2]).slice(0, 6)) : keys.slice(0, 8);
         snapLine = [
-          `控え一件 計 ${A.payload + A.nb}字（記録 ${A.payload}・ノート ${A.nb}）| 持てている ${heads.length}件 | `
-            + (B ? `比べた控え ${ago}日前` : "比べる控え なし"),
-          row("日記の日", A.days, B && B.days),
+          `最新のバックアップ 計 ${A.payload + A.nb}文字（データ ${A.payload}・ノート ${A.nb}）| 保存数 ${heads.length}件 | `
+            + (B ? `比較対象 ${ago}日前` : "比較対象 なし"),
+          row("日記", A.days, B && B.days),
           row("ノート", A.notes, B && B.notes),
-          ` 部品の形 ${heads.filter((h) => h.r).length}件（丸ごとも ${heads.filter((h) => h.r && h.w).length}件）| 部品 ${heads.reduce((n, h) => n + (h.add || 0), 0)}字`,
-          ` そのほか ${keys.length}鍵 ${keys.reduce((n, k) => n + k[1], 0)}字 | ${B ? `同じ ${keys.filter((k) => k[2]).length}鍵 | ` : ""}`
-            + shown.map(([k, n, s]) => `${k} ${n}${B ? `（${s ? "同じ" : "違う"}）` : ""}`).join("・"),
+          ` 分割形式 ${heads.filter((h) => h.r).length}件（完全なデータもあり ${heads.filter((h) => h.r && h.w).length}件）| 分割データ ${heads.reduce((n, h) => n + (h.add || 0), 0)}文字`,
+          ` その他 ${keys.length}項目 ${keys.reduce((n, k) => n + k[1], 0)}文字 | ${B ? `同一 ${keys.filter((k) => k[2]).length}項目 | ` : ""}`
+            + shown.map(([k, n, s]) => `${k} ${n}${B ? `（${s ? "同一" : "相違"}）` : ""}`).join("・"),
         ].join("\n");
-      } catch (_) { snapLine = "控え一件 測れない"; }
+      } catch (_) { snapLine = "最新のバックアップ 測定不可"; }
       return snapLine;
     })();
     return snapRun;

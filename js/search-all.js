@@ -123,8 +123,8 @@
       const seat = day >= today ? "todo" : from === "diet" ? "diet" : "archive";
       const plan = seat !== "todo" ? "" : s.todos.filter((t) => !t.trace && !t.done && t.due && t.due <= day && (t.endDay || t.due) >= day)
         .sort((a, b) => ((a.time || "99") < (b.time || "99") ? -1 : 1)).slice(0, 3).map((t) => (t.time ? t.time.replace(/^0/, "") + " " : "") + t.title).join("・");
-      return { title: dayLabel(day), sub: plan || `${{ todo: "daily", diet: "health" }[seat] || seat} のその日へ`, go: { screen: seat, day } };
-    }).concat(m ? { title: m.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(m.ym) } } : []);
+      return { title: dayLabel(day), sub: plan || `${{ todo: "daily", diet: "health" }[seat] || seat} でこの日を開く`, go: { screen: seat, day } };
+    }).concat(m ? { title: m.label, sub: "archive でこの月を開く", go: { screen: "archive", day: monthDay(m.ym) } } : []);
   }
 
   /* ---------------- 探す ---------------- */
@@ -162,8 +162,8 @@
       if (!has(t.title, q) && !has(t.memo, q)) return;
       const day = t.done ? (t.doneAt ? U.dayKey(t.doneAt) : null) : (t.due || null);
       out.push({
-        title: t.title || "（題なし）",
-        sub: [day ? dayLabel(day) : "日付なし", t.done ? "済" : ""].filter(Boolean).join("・"),
+        title: t.title || "（無題）",
+        sub: [day ? dayLabel(day) : "日付なし", t.done ? "完了" : ""].filter(Boolean).join("・"),
         day, go: day ? { screen: "todo", day } : { screen: "todo", query: true },
       });
     });
@@ -180,7 +180,7 @@
         const n = (p.prices || []).length;
         return {
           title: p.name,
-          sub: has ? "リストにある" : n ? `価格の記録 ${n}件` : "品物",
+          sub: has ? "リストに追加済み" : n ? `価格の記録 ${n}件` : "商品",
           go: { screen: has ? "list" : "prices", query: true },
           rank: has ? 0 : 1,
         };
@@ -236,7 +236,7 @@
         const text = !has(head, q) && has(bodyOf(n), q);
         const d = new Date(n.updatedAt);
         return {
-          text, title: text ? around(bodyOf(n), q) : head || "（題なし）",
+          text, title: text ? around(bodyOf(n), q) : head || "（無題）",
           sub: [isNaN(d.getTime()) ? "" : dayLabel(U.dayKey(d)), n.notebook].filter(Boolean).join("・"),
           go: { screen: "notes", note: n.id },
         };
@@ -263,29 +263,29 @@
   /* 設定の入口（X1）。打った字が名前か言葉に当たれば、その一枚へ（`goTo` の道。中身は読まない）。
      言葉は設定の行の名前と、人が探すときの言い方。設定に行を足したら、ここにも。 */
   const SETTINGS = [
-    ["表示・操作", ["look"], "表示 操作 指の動き 手つき ジェスチャ 長押し 払う 外観 キーボード 近道 文字の大きさ 字の大きさ 文字 書体 フォント 明朝 明るさ 暗い 明るい ダークモード 夜 色 紙の色 背景 上の帯 空の写真 これからの二週間"],
-    ["通知・ロック", ["privacy"], "通知 知らせる お知らせ 音 バッジ 数を出す ロック 鍵 暗証 パスコード 顔認証 Face ID プライバシー"],
+    ["表示と操作", ["look"], "表示 操作 操作方法 指の動き 手つき ジェスチャ スワイプ 長押し 払う 外観 外観モード キーボード ショートカットキー 近道 文字サイズ 文字の大きさ 字の大きさ 文字 書体 フォント 明朝 明るさ 暗い 明るい ダークモード 夜 色 テーマカラー 背景色 紙の色 背景 上の帯 空の写真 2週間の予定 これからの二週間"],
+    ["通知とロック", ["privacy"], "通知 知らせる お知らせ 音 バッジ 数を出す ロック 鍵 暗証 パスコード 顔認証 Face ID プライバシー"],
     /* 道は設定の木と同じ一本（docs/settings.md「一つの道」）。 */
-    ["Dropbox", ["dropbox"], "Dropbox ドロップボックス 送る ノートの同期 小窓 職場 写し"],
+    ["Dropbox", ["dropbox"], "Dropbox ドロップボックス 送る ノートの同期 ウィジェット 小窓 職場 写し 閲覧専用 接続 送信"],
     ["バックアップ", ["keep"], "データ バックアップ 控え 保存 復元 戻す 消えた 機種変更"],
-    ["この端末", ["keep", "device"], "この端末 容量 ストレージ 外す 過去の記録"],
+    ["ストレージ", ["keep", "device"], "ストレージ この端末 容量 空き容量 外す 移動 過去の記録"],
     ["連携", ["links"], "連携"],
-    ["同期の部屋", ["links", "sync"], "同期 部屋"],
+    ["端末間の同期", ["links", "sync"], "端末間の同期 同期 部屋 サーバー"],
     ["ショートカットの作り方", ["links"], "ショートカット 作り方 オートメーション Siri Watch ウォッチ ウィジェット ホーム画面"],
-    ["中継所", ["links", "relay"], "中継所 健康 ヘルスケア"],
-    ["困ったとき", ["help"], "困った ヘルプ エラー 点検"],
-    ["archive の設定", ["daily"], "archive アーカイブ 日記 見せ方 時刻ごと いまごろ 起床 就寝 天気 季節の絵 季節のひとこと"],
-    ["daily の設定", ["tasks"], "daily デイリー 時間割 一日の始まり 一日の終わり 見直す間隔 いつか 待つ 切れそう Google カレンダー リマインダー 外部アプリ 取り込み 取り込む"],
-    ["notes の設定", ["notes"], "notes ノート 並び 並べ替え 先哲 見送れる 片付ける"],
+    ["中継サーバー", ["links", "relay"], "中継サーバー 中継所 健康 ヘルスケア"],
+    ["困ったときは", ["help"], "困った ヘルプ エラー 診断情報 不具合 点検 チェック"],
+    ["archive の設定", ["daily"], "archive アーカイブ 日記 表示形式 表示範囲 見せ方 時刻ごと 過去の同じ時期 いまごろ 起床 就寝 天気 現在地 季節の写真 季節の絵 季節のひとこと"],
+    ["daily の設定", ["tasks"], "daily デイリー タイムライン 時間割 1日の概要 1日の開始時刻 1日の終了時刻 一日の始まり 一日の終わり 見直しの間隔 見直す間隔 日付なし いつか 待ち 待つ 切れそう Google カレンダー リマインダー 外部アプリ 取り込み 取り込む"],
+    ["notes の設定", ["notes"], "notes ノート 並び 並び順 並べ替え 先哲 スキップ 見送れる 整理 片付ける"],
     ["health の設定", ["health"], "health ヘルス 体重 目標 気づいたこと ヘルスケア 分析 書き出し 書き出す 取り込み 取り込む"],
-    ["日記の書き出し・取り込み", ["daily"], "書き出し 書き出す 取り込み 取り込む 日記 年の本"],
+    ["日記の書き出し・取り込み", ["daily"], "書き出し 書き出す 取り込み 取り込む 日記 1年分 年の本"],
     ["ノートの書き出し・取り込み", ["notes"], "書き出し 書き出す 取り込み 取り込む"],
     ["お店", ["tasks", "stores"], "お店 店"],
-    ["カテゴリ", ["tasks", "cats"], "カテゴリ 棚"],
-    ["おぼえた振り分け", ["tasks", "learned"], "振り分け"],
+    ["カテゴリ", ["tasks", "cats"], "カテゴリ 分類 棚"],
+    ["学習した分類", ["tasks", "learned"], "学習した分類 自動分類 振り分け"],
     ["ノートブック", ["notes", "notesBooks"], "ノートブック"],
     ["タグ", ["notes", "notesTags"], "タグ"],
-    ["social の設定", ["social"], "social ソーシャル 家族 知らせ 続柄 名前 写真 AI 書き出し 書き出す"],
+    ["social の設定", ["social"], "social ソーシャル 家族 通知 知らせ 続柄 名前 写真 AI 書き出し 書き出す"],
   ];
   /* 記録がどこにも無いとき（alone）は、打った字のほうが長くても当てる（「文字を大きくしたい」→ 文字）。 */
   function findSettings(q, alone) {
@@ -448,12 +448,12 @@
     if (r.bodyNote) {
       body.append(node(html`<p class="sa-note">${r.bodyNote === "loading"
         ? "日記の本文は読み込み中です"
-        : "日記の本文はいま読めません"}</p>`));
+        : "日記の本文は現在読み込めません"}</p>`));
     }
     if (!r.groups.length && !r.when.length && !r.settings.length) {
       body.append(node(html`<p class="sa-note">見つかりませんでした</p>`));
     }
-    handle = KN.ui.sheet({ title: `「${raw.trim()}」をぜんぶから`, content: body });
+    handle = KN.ui.sheet({ title: `「${raw.trim()}」をすべてから検索`, content: body });
     const sec = at && body.querySelector(`.sa-group[data-place="${at}"]`);
     if (sec && sec.previousElementSibling) requestAnimationFrame(() => sec.scrollIntoView({ block: "start" }));
     return handle;

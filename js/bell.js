@@ -113,7 +113,7 @@
         if (lead && leave > at0) {
           const d = new Date(leave);
           const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-          out.push({ at: leave, time: hm, title: `出る時刻 · ${t.time} ${String(t.title || "")}`,
+          out.push({ at: leave, time: hm, title: `出発時刻 · ${t.time} ${String(t.title || "")}`,
                      id: t.id, occ: `${o} 出る` });
         }
       }
@@ -335,7 +335,7 @@
     const miss = list.filter((x) => x.at > away && x.at <= now - GRACE && x.at > now - 86400 * 1000
       && !said.has(`${x.id} ${x.occ}`)).length;
     if (!miss) return 0;
-    if (KN.errlog) KN.errlog.note("notice", `閉じていても鳴らす：鳴らなかった回 ${miss}件`, { file: "bell.js" });
+    if (KN.errlog) KN.errlog.note("notice", `アプリを閉じていても通知：届かなかった通知 ${miss}件`, { file: "bell.js" });
     if (lsGet(RENEW) !== KN.util.todayKey() && !armed && !renewing) {
       let key = null;
       try { key = await relayKey(); } catch (err) { /* 次に戻ったとき */ }
@@ -373,7 +373,7 @@
     } catch (err) {
       /* 捨てたのに作れなかった。作り直した日にはしない——開いているあいだの sync も作り直しを試み、
          次に戻って鳴らなかった回があれば、また押したときに。 */
-      if (KN.errlog) KN.errlog.note("notice", "閉じていても鳴らす：押し先を作り直せなかった", { file: "bell.js" });
+      if (KN.errlog) KN.errlog.note("notice", "アプリを閉じていても通知：送信先を再作成できませんでした", { file: "bell.js" });
       lastSub = null;
       return;
     } finally {
