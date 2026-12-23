@@ -1362,7 +1362,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 
 /* ---------------- toggle（オン/オフのスイッチ） ----------------
    札や升と同じ角の立った駒。切は輪郭だけ、入は墨の塗り。 */
-.toggle { flex: none; position: relative; width: 50px; height: 28px; box-shadow: inset 0 0 0 2px var(--c-text-3); transition: background var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease); }
+.toggle { flex: none; position: relative; width: 50px; height: 28px; touch-action: pan-y; /* 払って切り替える（motion.js） */ box-shadow: inset 0 0 0 2px var(--c-text-3); transition: background var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease); }
 /* つまみはわずかに行き過ぎて収まり、押しているあいだ少し伸びる（docs/motion.md「反応を足す」）。 */
 .toggle-knob { position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; background: var(--c-text-3); transition: transform var(--m-check) var(--spring), width var(--m-press) var(--ease), background var(--m-state) var(--ease); }
 [role="switch"]:active .toggle-knob { width: 21px; }

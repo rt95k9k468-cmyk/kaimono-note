@@ -383,6 +383,7 @@
     "button.fab-menu-b",   // ＋ から出る行き先
     "button.key",          // 数字キー
     "button.low-add",      // そろそろ切れそう → 入れる
+    '[role="switch"] .toggle', // スイッチのつまみ（行ぜんぶには重ねない——送る指が乗る）
   ].join(",");
 
   const appleTouch = (() => {
@@ -749,7 +750,7 @@
   /* 箱の札は、押したままなぞっても選べる（iPhone の区切り札と同じ）。横へ動き出したら、選んだ地が指の下の札へ滑って
      付いてくる。決まるのは離した札で、上下へ大きく外れたら元の札へ戻る。面の札（.wk-faces・.sc-tabs。下線の一本）は
      頁の題なので入れない——そこの横は、今までどおり日をめくる。 */
-  const SCRUB = ".seg:not(.wk-faces .seg)", OFF = 56;
+  const SEG = ".seg:not(.wk-faces .seg)", SCRUB = `${SEG}, [role="switch"] .toggle`, OFF = 56;
   const HAND = ["pointermove", "pointerup", "pointercancel"];
   let scrub = null;
   const light = (b, on) => b && b.setAttribute("aria-pressed", String(on));   // まだ何も選んでいない札もある（b が無い）
@@ -782,12 +783,61 @@
     eatClick();                                // 少しだけ滑らせて離した指には、ブラウザも click を出す
   }
   document.addEventListener("pointerdown", (e) => {
-    const b = !scrub && e.isPrimary && !e.button && e.target.closest && e.target.closest(".seg > .seg-btn"), seg = b && b.closest(SCRUB);
+    const b = !scrub && e.isPrimary && !e.button && e.target.closest && e.target.closest(".seg > .seg-btn"), seg = b && b.closest(SEG);
     const all = seg ? [...seg.querySelectorAll(":scope > .seg-btn")] : [], was = all.find((x) => x.getAttribute("aria-pressed") === "true");
     if (!all.length) return;
     scrub = { id: e.pointerId, x: e.clientX, y: e.clientY, all, was, at: was, box: null };
     HAND.forEach((t) => document.addEventListener(t, follow, { capture: true, passive: true }));
   }, { capture: true, passive: true });
+
+  /* スイッチも、払って切り替えられる（iPhone と同じ）：右へ払えば入、左へ払えば切、指を戻せば元へ。決まるのは離したとき。 */
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.isPrimary && !e.button && e.target.closest && e.target.closest(".toggle"), b = t && t.closest('[role="switch"]');
+    if (!b || b.disabled) return;
+    const { AXIS } = KN.gesture, is = () => b.getAttribute("aria-checked") === "true", put = (v) => b.setAttribute("aria-checked", String(v)), was = is();
+    let x = e.clientX, live = false;
+    const off = () => HAND.forEach((n) => document.removeEventListener(n, hand, true));
+    function hand(ev) {
+      if (ev.pointerId !== e.pointerId) return;
+      if (ev.type === "pointermove") {
+        const dx = ev.clientX - x;
+        if (!live && Math.abs(ev.clientY - e.clientY) > Math.max(AXIS, Math.abs(dx))) { off(); return; }   // 縦は紙の送り
+        if (Math.abs(dx) < AXIS) return;
+        live = true; x = ev.clientX;           // 戻すときは、いちばん遠い所から測る
+        if (is() !== dx > 0) put(dx > 0);
+        return;
+      }
+      off();
+      if (!live) return;
+      const go = ev.type === "pointerup" && is() !== was;
+      put(was);
+      if (go) b.click();                       // 決めるのは、押したときと同じ道
+      eatClick();
+    }
+    HAND.forEach((n) => document.addEventListener(n, hand, { capture: true, passive: true }));
+  }, { capture: true, passive: true });
+
+  /* 設定の行は切り替えるたびに組み直されるので、そのままではつまみが跳ぶ。新しいつまみを、押した拍の姿から滑り出させる。
+     その場で変わる行（やることの紙）は、css の移り変わりが動かす。 */
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest && e.target.closest('[role="switch"]'), knob = b && b.querySelector(".toggle-knob");
+    if (!knob || still()) return;
+    const look = (el, ...ps) => { const c = getComputedStyle(el); return Object.fromEntries(ps.map((p) => [p, c[p]])); };
+    const PAD = ["backgroundColor", "boxShadow"], KNOB = ["backgroundColor", "transform"];
+    const top = (el) => el.getBoundingClientRect().top, y = top(b), pad0 = look(knob.parentElement, ...PAD), knob0 = look(knob, ...KNOB);
+    let tries = 0;
+    const find = () => {
+      if (b.isConnected) { if (++tries < 30) requestAnimationFrame(find); return; }
+      /* 同じ名の、いちばん近い行。文字の大きさのように、押すと行の場所がずれる物もある。 */
+      const now = [...document.querySelectorAll('[role="switch"]')].filter((n) => n.textContent === b.textContent && n.getClientRects().length)
+        .sort((p, q) => Math.abs(top(p) - y) - Math.abs(top(q) - y))[0], k = now && now.querySelector(".toggle-knob");
+      if (!k) return;
+      const pad1 = look(k.parentElement, ...PAD), knob1 = look(k, ...KNOB);
+      k.parentElement.animate([pad0, pad1], { duration: ms("--m-state"), easing: ease("--ease") });
+      k.animate([knob0, knob1], { duration: ms("--m-check"), easing: ease("--spring") });
+    };
+    requestAnimationFrame(find);
+  }, true);
 
   /** 送りの behavior。JS で "smooth" と書いた送りはブラウザが「動きを減らす」でも止めないので、ここを通す（P7）。 */
   const smooth = () => (still() ? "auto" : "smooth");

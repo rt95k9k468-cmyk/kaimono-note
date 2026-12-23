@@ -9,6 +9,7 @@
    - どこからでも戻る面（設定・social・ノート）・動いている途中の面と紙をつかむ、押す（捨てない・跳ばない）。
    - 箱の札（期間ほか）は、押したままなぞっても選べる。外れて離せば元のまま。
    - 押さえたまま止まれば小窓が出る：行は動かせば引っ込んで運べ、⋯ とノートの行はなぞって離した行に決まる。
+   - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -450,6 +451,34 @@ const { open, checker, toShop } = require("./lib.js");
   const ntOver = q && await menu();
   if (q) { await T("touchEnd"); await wait(600); }
   c.check("ノートの行：押さえたまま出た小窓を、なぞって選べる", !!nt && nt.n > 1 && ntOver.over === 0 && (await menu()).n === 0, JSON.stringify({ q, nt, ntOver }));
+
+  /* スイッチ（設定の「暦」）：払って切り替える・押すとつまみが滑る。 */
+  await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
+  await tp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes("表示・操作")).click()); await wait(700);
+  const sw = (center) => tp.evaluate((center) => {
+    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length);
+    if (!b) return { gone: true };
+    if (center) b.scrollIntoView({ block: "center" });
+    const p = b.querySelector(".toggle"), k = p.querySelector(".toggle-knob"), r = p.getBoundingClientRect();
+    return { on: b.getAttribute("aria-checked") === "true", x: r.x + r.width / 2, y: r.y + r.height / 2, knob: Math.round(k.getBoundingClientRect().x - r.x), layers: document.querySelectorAll("#screen-settings .set-layer").length };
+  }, center);
+  await sw(true); await wait(300);
+  const sw0 = await sw(), swipeSw = async (dxs) => { const s = await sw(); await T("touchStart", s); await wait(20); for (const d of dxs) { await T("touchMove", { x: s.x + d, y: s.y }); await wait(16); } await T("touchEnd"); await wait(700); return sw(); };
+  const swL = await swipeSw([-10, -20, -30, -40]), swBack = await swipeSw([10, 20, 30, 16, 2]), swR = await swipeSw([15, 40, 80, 120]);
+  c.check("スイッチ：左へ払えば切・行って戻せばそのまま・右へ払えば入（前の画面へは戻らない）",
+    sw0.on === true && swL.on === false && swBack.on === false && swR.on === true && swR.layers === sw0.layers, JSON.stringify({ sw0, swL, swBack, swR }));
+  await tp.evaluate(() => {
+    window.__knob = [];
+    const go = () => {
+      const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length), k = b && b.querySelector(".toggle-knob");
+      if (k) window.__knob.push(Math.round(k.getBoundingClientRect().x - k.parentElement.getBoundingClientRect().x));
+      if (window.__knob.length < 60) requestAnimationFrame(go);
+    };
+    document.addEventListener("click", () => setTimeout(() => requestAnimationFrame(go), 20), { once: true, capture: true });
+  });
+  const sp = await sw(); await T("touchStart", sp); await wait(40); await T("touchEnd"); await wait(900);
+  const slid = await tp.evaluate(() => [...new Set(window.__knob)]);
+  c.check("スイッチ：押すとつまみが滑る（組み直された行でも跳ばない）", (await sw()).on === false && slid.length >= 4, JSON.stringify(slid));
 
   errors.push(...t.errors);
   await t.browser.close();
