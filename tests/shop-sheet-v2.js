@@ -213,6 +213,29 @@ const { open, checker } = require("./lib");
       kana: ["トマト", "キャベツ", "パン", "テレビ", "きゅうり", "かぼちゃ"].every((w) => names.includes(w)) && !names.includes("とまと") };
   });
   t.check("点検16：絵の名前は 11px 以上・一字だけ落ちない・欄に例なし・外来語は片仮名", pick.n > 100 && pick.fs >= 11 && !pick.lone.length && !/例/.test(pick.ph) && pick.kana, JSON.stringify(pick));
+  /* 打ったまま「追加」を押していない値段：保存でも × でも記録される（前は「保存」が値段だけ捨てた）。店が決まらなければ紙に留まる。 */
+  const typed = async (how, pick) => {
+    await page.evaluate(() => { document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()); }); await page.waitForTimeout(600);
+    await page.evaluate((k) => { const p = KN.store.addProduct({ name: `値段の試し${k}` });
+      if (k.endsWith("店なし")) KN.store.get().stores.forEach((x) => KN.store.addPrice(p.id, { storeId: x.id, price: 200 }));
+      window.__pid = p.id; window.__n = KN.store.getProduct(p.id).prices.length; KN.productSheet.open(p.id); }, how + (pick || "")); await page.waitForTimeout(800);
+    await page.locator(".sheet.is-open .js-price").click(); await page.waitForTimeout(500);
+    for (const k of ["1", "4", "8"]) await page.locator(".keypad .key", { hasText: new RegExp(`^${k}$`) }).first().click();
+    await page.waitForTimeout(300);
+    const main = await page.evaluate(() => { const u = document.querySelector(".sheet.is-open .sheet-ok"); return u ? u.getClientRects().length : 0; });
+    await page.evaluate((h) => { const s = document.querySelector(".sheet.is-open"); s.querySelector(h === "×" ? ".js-close" : ".sheet-foot .btn-primary").click(); }, how); await page.waitForTimeout(700);
+    return page.evaluate((m) => { const ps = KN.store.getProduct(window.__pid).prices; return { add: ps.length - window.__n, has: ps.some((x) => x.price === 148), open: document.querySelectorAll(".sheet.is-open").length, two: m,
+      say: [...document.querySelectorAll(".toast")].map((x) => x.textContent.trim()).join("|") }; }, main);
+  };
+  const p1 = await typed("保存");
+  t.check("値段を打って「保存」＝値段も記録（元に戻すつき）。鍵盤の上に主の釦は一つ", p1.add === 1 && p1.has && !p1.open && /148 を記録/.test(p1.say) && /元に戻す/.test(p1.say) && !p1.two, JSON.stringify(p1));
+  await page.locator(".toast button", { hasText: "元に戻す" }).last().click(); await page.waitForTimeout(300);
+  t.check("その「元に戻す」で外れる", await page.evaluate(() => KN.store.getProduct(window.__pid).prices.length === window.__n));
+  const p2 = await typed("×");
+  t.check("値段を打って × でも記録される", p2.add === 1 && p2.has && !p2.open, JSON.stringify(p2));
+  const p3 = await typed("保存", "店なし");
+  t.check("店が決まっていなければ、捨てずに紙に留まる", p3.add === 0 && p3.open === 1 && /お店を選んで/.test(p3.say), JSON.stringify(p3));
+
   t.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   t.done();

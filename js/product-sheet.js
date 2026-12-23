@@ -1018,7 +1018,9 @@
        名前とメモは打ち終わりを待って書くので、まだ書いていない字も比べる。 */
     const seen = () => JSON.stringify([store.getProduct(productId), itemOf()]);
     const opened = seen();
+    let told = false;   // 値段の知らせ（元に戻す）を「更新しました」で消さない
     const updated = () => {
+      if (told) return;
       const p = store.getProduct(productId);
       const it = itemOf();
       // 消した・リストから外したときは、そちらの知らせ（元に戻す）を残す。
@@ -1030,9 +1032,14 @@
 
     const foot = node(html`<button class="btn btn-primary btn-block">保存</button>`);
     /* 物から生まれる紙（roadmap-unify の U15）：押した行の絵が頭の絵へ伸び、閉じると行へ帰る。 */
-    const handle = KN.ui.sheet({ title: product.name, hero: f.hero, menu, content: f.body, footer: foot, edit: true, watch: seen,
+    const handle = KN.ui.sheet({ title: product.name, hero: f.hero, menu, content: f.body, footer: foot, guard: true, edit: true, watch: seen,
       morph: from ? { from, to: f.mark, back } : null, onClose: updated });
-    foot.addEventListener("click", () => handle.close());
+    /* 打ったまま「追加」を押していない値段も、保存・閉じるで記録する（前は黙って消えた）。読めない・店が無いなら紙に留まる。 */
+    foot.addEventListener("click", () => {
+      const form = f.body.querySelector(".price-add"), v = form && form.querySelector(".js-price");
+      if (v && v.value.trim()) { form.requestSubmit(); if (v.value.trim()) return; told = true; }
+      handle.close();
+    });
     return handle;
   }
 

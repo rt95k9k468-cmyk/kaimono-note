@@ -757,6 +757,11 @@
     window.addEventListener("pointerdown", settle, true);
     window.addEventListener("keydown", settle, true);
 
+    /* 保存がまだ押せない（題の無い用事）のに字は書いてあるとき。黙って捨てず、下の問いへ。 */
+    const OFF = ".js-save:disabled, .btn-primary:disabled";
+    const stuck = () => guard === true && !!footer && ((footer.matches && footer.matches(OFF)) || (footer.querySelector && footer.querySelector(OFF)))
+      && fields().some((f) => !isTick(f) && f.type !== "hidden" && f.tagName !== "SELECT" && f.value.trim() && f.value !== f.defaultValue);
+
     /* 同じ見張りを、隠れる瞬間の書きかけの控え（下の keepDraft）も借ります。 */
     tryClose.changed = () => !isClosed() && snapshot() !== baseline;
     tryClose.rest = (look) => (settled || look) && !unsure && !tryClose.changed();   // look … 見た目だけ（落ち着く前から「閉じる」で開く）
@@ -767,13 +772,13 @@
     function tryClose() {
       if (isClosed()) return;
       const btn = guard === false ? null : primary();
-      if (!btn || snapshot() === baseline) { close(); return; }
+      if (snapshot() === baseline || (!btn && !stuck())) { close(); return; }
       /* 保存のボタンを、そのまま押します。うまくいった紙は自分で閉じるので
          （どの保存も最後に handle.close() を呼びます）、**閉じたかどうか**が
          そのまま「保存できたか」の返事になります。
 
          保存が非同期な紙のために、返事は一拍おいて聞きます。 */
-      btn.click();
+      if (btn) btn.click();
       setTimeout(() => {
         if (isClosed()) return;
         /* 「捨てる」ほうを ok に置くのは、confirm が**流された（外を押した・
@@ -980,7 +985,7 @@
   }
 
   /** 打っているあいだ（.kb-open）、足もとの主の釦が鍵盤の下に隠れている紙は、頭の右に同じ釦を出す——鍵盤を閉じる一手を省く。
-      見えているあいだと「閉じる」（変えていない直す紙。× がある）には出さない。字と押せるかは足もとの写し。 */
+      見えているあいだと「閉じる」（変えていない直す紙。× がある）、値段の鍵盤（決める釦が盤の上に一つある）には出さない。字と押せるかは足もとの写し。 */
   function topOk(el, foot) {
     const main = foot.querySelector(".btn-primary");
     if (!main || typeof IntersectionObserver !== "function") return;
@@ -990,8 +995,9 @@
       const w = main.textContent.trim();
       if (up.textContent !== w) up.textContent = w;
       up.disabled = main.disabled;
-      up.hidden = seen || !w || w === "閉じる";
+      up.hidden = seen || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
     };
+    el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());
     el.querySelector(".sheet-title").after(up);
     new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: el.querySelector(".sheet-body"), threshold: [0, .6, 1] }).observe(main);

@@ -205,6 +205,30 @@ const { open, checker, URL } = require("./lib");
   const g2 = await page.evaluate(() => ({ saved: window.__saved, open: document.querySelectorAll(".sheet.is-open").length }));
   t.check("7 時計の前に押した一押しは、遅れた取り直しに呑まれない（閉じると保存）", g2.saved === 1 && g2.open === 0, JSON.stringify(g2));
 
+  /* 題がまだ無くて「追加」が押せない用事に、メモだけ打って閉じたとき：黙って捨てない。字を書いていなければ、いままでどおり閉じる。 */
+  await goScreen("todo");
+  const half = async (fill) => {
+    await page.evaluate(() => KN.screens.todo.open(null));
+    await sheetOpen(".js-memo");
+    if (fill) await page.fill(".sheet .js-memo", "持ち物は保険証");
+    else await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .seg-btn, .sheet.is-open .chip")].find((b) => b.getClientRects().length && b.getAttribute("aria-pressed") === "false").click());
+    await page.click(".sheet.is-open .js-close");
+    await page.waitForTimeout(700);
+    return page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].map((s) => s.textContent.replace(/\s+/g, "")).join("|"));
+  };
+  const h7 = await half(true);
+  t.check("7 題の無い用事にメモだけ打って閉じる＝聞く", /書きかけのものが残っています/.test(h7), h7.slice(-80));
+  await page.locator(".sheet.is-open button", { hasText: "書きつづける" }).click();
+  await page.waitForTimeout(500);
+  t.check("7 「書きつづける」でメモはそのまま", await page.evaluate(() => document.querySelector(".sheet.is-open .js-memo").value) === "持ち物は保険証");
+  await page.click(".sheet.is-open .js-close");
+  await page.waitForTimeout(500);
+  await page.locator(".sheet.is-open button", { hasText: "保存しない" }).click();
+  await shut();
+  await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
+  t.check("7 字を書いていなければ聞かずに閉じる", (await half(false)) === "");
+  await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
+
   /* 8. social の紙：ほかのアプリから住所や URL を写しているあいだに閉じられても、字も札（向き・人・きっかけ・物の行）も戻る。 */
   const ppl = await page.evaluate(() => ["試しの母", "試しの父"].map((n) => KN.store.social.add("people", { displayName: n, aliases: [], roles: [], relations: [] }).id));
   const on = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .chip[aria-pressed=true]")].filter((c) => c.getClientRects().length).map((c) => c.textContent.trim()));
