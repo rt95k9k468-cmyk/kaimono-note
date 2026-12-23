@@ -222,9 +222,23 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   const stOf = (title) => page.evaluate((title) => { const t = KN.store.get().todos.find((x) => x.title === title); return t && { done: t.done, skipped: !!t.skipped }; }, title);
   await page.waitForTimeout(400);
   let bx = await boxOf("用事3");
+  /* 押した行は − になってその場に残り、下の行も動かない（✓と同じ待ち）。もう一度押せば元の丸へ。 */
+  const seen = (title) => page.evaluate((title) => { const r = [...document.querySelectorAll("#screen-todo .tl-row")].find((x) => x.querySelector(".item-name") && x.querySelector(".item-name").textContent === title);
+    return r ? { y: Math.round(r.getBoundingClientRect().top), on: r.querySelector(".check").getAttribute("aria-checked"), ico: r.querySelector(".check svg").innerHTML.length } : null; }, title);
+  const wasNext = await seen("用事4"), was3 = await seen("用事3");
   await tap(bx.x, bx.y, 750);
   await page.waitForTimeout(500);
   c.check("やることの丸：長押しは −（できなかった）で終わる", JSON.stringify(await stOf("用事3")) === '{"done":true,"skipped":true}', JSON.stringify(await stOf("用事3")));
+  const now3 = await seen("用事3"), nowNext = await seen("用事4");
+  c.check("やることの丸：長押しした行は − でその場に残り、下の行も動かない", !!now3 && now3.y === was3.y && now3.on === "true" && now3.ico !== was3.ico && nowNext.y === wasNext.y, JSON.stringify({ was3, now3, wasNext, nowNext }));
+  await tap(bx.x, bx.y, 60);
+  await page.waitForTimeout(500);
+  const back3 = await seen("用事3");
+  c.check("やることの丸：すぐもう一度押せば元の丸に戻る", JSON.stringify(await stOf("用事3")) === '{"done":false,"skipped":false}' && !!back3 && back3.on === "false" && back3.ico === was3.ico && back3.y === was3.y, JSON.stringify({ st: await stOf("用事3"), back3 }));
+  bx = await boxOf("用事3");
+  await tap(bx.x, bx.y, 750);
+  await page.waitForTimeout(2200);
+  c.check("やることの丸：手が止まれば片づく", !(await seen("用事3")) && JSON.stringify(await stOf("用事3")) === '{"done":true,"skipped":true}', JSON.stringify(await seen("用事3")));
   bx = await boxOf("用事4");
   await tap(bx.x, bx.y, 60);
   await page.waitForTimeout(1200);

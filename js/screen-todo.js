@@ -2294,14 +2294,15 @@
       timer = setTimeout(() => {
         clear();   // 決まったら揺れはもう見ない（丸が描き直しで消えると pointerup が届かず、document の見張りが残った）
         const t = store.getTodo(id);
-        if (!t || t.done || finishing.has(id) || KN.app.heldTick(rowOfCheck(btn))) return;
+        const row = rowOfCheck(btn);
+        if (!t || t.done || finishing.has(id) || KN.app.heldTick(row)) return;
         todoHoldAt.set(id, Date.now());
         KN.motion.fire("warn", btn);
-        const res = store.skipTodo(id);
-        if (!res) return;
-        const acts = [{ label: "元に戻す", onClick: res.undo }];
-        KN.ui.toast(`「${t.title}」${res.repeated ? `は次は ${formatDay(res.due)}` : "を、できなかったことに"}`, { actions: acts,
-          say: `「${t.title}」を、できなかったことにしました` });
+        const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `は次は ${formatDay(res.due)}` : "を、できなかったことに"}`, {
+          actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を、できなかったことにしました` });
+        if (!row) { say(store.skipTodo(id)); return; }
+        btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
+        finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
       }, 500);
     });
     btn.addEventListener("pointerup", clear);
@@ -2324,11 +2325,10 @@
     const row = checkEl && rowOfCheck(checkEl), held = row && KN.app.heldTick(row);
     if (held) { if (!held.twice) takeBack(held, checkEl); return; }
     const t = store.getTodo(id);
-    const wasDone = t.done;
-    const item = row && lineOf(row), ico = row && row.querySelector(".tl-ico");
 
     /* 外すとき：札は線を引き戻してから、ほかの行はその場で。 */
-    if (wasDone) {
+    if (t.done) {
+      const item = row && lineOf(row), ico = row && row.querySelector(".tl-ico");
       const back = () => { finishing.delete(id); store.toggleTodo(id); };
       if (!ico) { haptic(12); back(); return; }
       finishing.add(id);
@@ -2342,24 +2342,29 @@
 
     if (!row) { sayDone(t, store.toggleTodo(id)); return; }
 
-    /* 済ませるとき：題に線が走り、丸がひと回りして、行はその場に残る。書くのは押した拍、しまうのは最後の✓から
-       一拍おいて（app.js の holdTick）。くり返しも同じ（今日に記録が残り、元は次の日へ）。 */
-    checkEl.setAttribute("aria-checked", "true");
+    /* 済ませるとき：丸がひと回りして、下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
     KN.motion.fire("check");
-    /* 下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
     KN.app.pokeTab("todo");
     KN.ui.burst(checkEl);
-    const ms = KN.ui.strike(item);
+    const ico = row.querySelector(".tl-ico");
     if (ico) ico.classList.add("is-pop");
     row.classList.add(ico ? "is-flash" : "is-glow");
+    finish(row, checkEl, () => store.toggleTodo(id), { id }, (res) => sayDone(t, res));
+  }
+
+  /** 押した行をその場で済ませる（✓も、長押しの −も）：題に線が走り、行は残る。書くのは押した拍、しまうのは最後に押して
+      から一拍おいて（app.js の holdTick）。くり返しも同じ（今日に記録が残り、元は次の日へ）。 */
+  function finish(row, checkEl, write, more, say) {
+    const item = lineOf(row), ms = KN.ui.strike(item);
+    checkEl.setAttribute("aria-checked", "true");
     sheetSig = null;   // 行に手を入れたので、次は組み直す（取り消して元どおりでも）
-    const h = KN.app.holdTick(row, () => store.toggleTodo(id), { ms, away: putAway, id });
+    const h = KN.app.holdTick(row, write, { ms, away: putAway, ...more });
     h.say = setTimeout(() => {
       KN.ui.unstrike(item);
       row.classList.remove("is-flash", "is-glow");
       item.classList.add("is-checked");
-      if (ico) row.classList.add("is-done");
-      sayDone(t, h.res);
+      if (row.querySelector(".tl-ico")) row.classList.add("is-done");
+      say(h.res);
     }, ms);
   }
 
@@ -2368,6 +2373,7 @@
     const item = lineOf(h.row), ico = h.row.querySelector(".tl-ico");
     clearTimeout(h.say);
     checkEl.setAttribute("aria-checked", "false");
+    if (h.res.skipped) checkEl.querySelector("svg").outerHTML = KN.icons.svg("check");
     KN.motion.fire("uncheck");
     item.classList.remove("is-checked");
     h.row.classList.remove("is-flash", "is-glow", "is-done");

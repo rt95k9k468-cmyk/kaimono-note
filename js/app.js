@@ -134,8 +134,9 @@
     });
   }
   /** row の✓を write で書き、絵は待たせる。ms … 線を引き終えるまで。away(控えの並び, paint) … しまい方。
-      off … 待っている行をもう一度押した（書き戻して、行は元の姿で残る）。返すのはその行の控え（res は write の返り）。 */
-  KN.app.holdTick = (row, write, { ms = 0, away, off, ...more }) => {
+      off … 待っている行をもう一度押した（書き戻して、行は元の姿で残る）。down … 指はまだ載っている（長押しで決まった）。
+      返すのはその行の控え（res は write の返り）。 */
+  KN.app.holdTick = (row, write, { ms = 0, away, off, down, ...more }) => {
     ticking = true;
     let res;
     try { res = write(); } finally { ticking = false; }
@@ -146,6 +147,7 @@
     const h = { row, res, at: performance.now(), ...more };
     if (off) ticked.rows.delete(row); else ticked.rows.set(row, h);
     if (away) ticked.away = away;
+    if (down) ticked.down = true;
     clearTimeout(ticked.timer);
     ticked.timer = setTimeout(settleTicks, ms + REST);
     return h;
