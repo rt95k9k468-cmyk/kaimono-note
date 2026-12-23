@@ -468,6 +468,12 @@ iOS の Safari は `navigator.vibrate` を持たない。iOS 18 から、
 - **空の絵は、開いたとき咲いて一度跳ねる**（components.css、`is-m-arrive` のあいだだけ）。
 - ＋から出る行き先の遅れを `62ms` の直書きから `--m-stagger` へ。
 
+### 箱の札は、なぞっても選べる（`motion.js` の `SCRUB`・`tests/gesture-weight.js`）
+
+`.seg` は、指を置いて横へ滑らせると選んだ地が付いてきて、離した札に決まる（上下に 56px 外れたら元の札。純正の区切り札と
+同じ）。決めるのは押したときと同じ道（`click()`）なので、画面の側に書くものは無い。面の札（`.wk-faces`・`.sc-tabs`）は頁の題
+なので入れない——そこの横は日をめくる。`SCRUB` は日めくり（`day-swipe.js`）と戻る手つき（`edge-back.js`）が指を取らない目印。
+
 ### ✓は、続けて押せる（`app.js` の `KN.app.holdTick`・`tests/shop-tuck.js`）
 
 ✓を押した行は、線を引いてその場に残り、下の行も動かない。最後の✓から約1秒（`REST`）おいて、指が離れ送りも止まって

@@ -66,7 +66,7 @@
       `data-sideways` と名乗る物（払って済ませる行）・指を渡さない物（`touch-action: none`）。 */
   const sidesOf = (t, host) => {
     for (let n = t; n && n !== host && n.nodeType === 1; n = n.parentElement) {
-      if (n.matches('input[type="range"], .cal, .day-car, [data-sideways]')) return true;
+      if (n.matches(`input[type="range"], .cal, .day-car, [data-sideways], ${KN.motion.SCRUB}`)) return true;
       const cs = getComputedStyle(n);
       if (n.scrollWidth > n.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) return true;
       if (cs.touchAction === "none") return true;

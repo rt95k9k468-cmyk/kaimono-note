@@ -1507,7 +1507,7 @@
   color: var(--c-text-3);
 }
 
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; touch-action: pan-y; }   /* 横は、なぞって選ぶ（motion.js） */
 
 .seg-btn {
   padding: var(--sp-2);
