@@ -846,21 +846,23 @@
        Rebuilt on every switch rather than kept per screen: one dock, one
        button, and no chance of the list's ＋ opening over the price screen. */
     const dock = document.getElementById("dock");
+    let glide = null;
     if (dock) {
       /* 開いていた行き先の札も閉じる（外を押さずに移る道：キーボード・通知）。捨てるだけだと `is-menu` と外の見張りが残る。 */
       closeFabMenu();
+      const old = dock.firstElementChild;
       dock.innerHTML = "";
       const make = KN.screens[id] && KN.screens[id].dockButton;
       const fab = make ? make() : null;
       if (fab) dock.append(fab);
       dock.hidden = !dock.childElementCount;
-      /* ＋ は帯と同じ段の右に立ちます（base.css の「＋ は帯と同じ段の右に」）。
-         一覧の底とトーストがそのぶん上がるので、あるかないかを根に
-         書いておいて、CSS がそこから余白を決めます。 */
+      if (from && from !== id && !old !== dock.hidden) glide = glideBar(old);
+      /* ＋ のぶん、帯の右と一覧の底が空く（余白は CSS）。 */
       document.documentElement.classList.toggle("has-fab", !dock.hidden);
     }
 
     paintTabs();
+    if (glide) glide();
     /* 暦の出入り（ノートの席は暦を持たない）。横の流れと同じ一拍で動かします。
        測るのは組み終えたここで一度だけ——直前の paintTabs が席の箱を測って
        並べ直したばかりなので、もう一度は並べ直しません（js/head.js の moveCal）。 */
@@ -871,6 +873,24 @@
     if (location.hash.slice(1) !== id) {
       history.replaceState(null, "", "#" + id);
     }
+  }
+
+  /** 設定への出入り（＋ が無くなる・立つ）：席は前の場所から滑り、＋ は下へ沈む・下から立つ。組み替える前に測り、返す関数で動かす。 */
+  function glideBar(old) {
+    if (KN.motion.still()) return null;
+    const bar = document.getElementById("tabbar"), tabs = [...bar.querySelectorAll(".tab")], mid = (t) => t.offsetLeft + t.offsetWidth / 2, xs = tabs.map(mid);
+    return () => {
+      const run = (el, a, b) => el && el.animate([{ translate: a }, { translate: b }], { duration: KN.motion.ms("--m-push"), easing: KN.motion.ease("--push-e") });
+      const dx = tabs.map((t, i) => `${xs[i] - mid(t)}px`), on = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true"), fab = document.querySelector("#dock > *");
+      if (parseFloat(dx[4]) === 0) return;   // 左の列（幅の広い画面）は席が動かない
+      tabs.forEach((t, i) => run(t, dx[i], "0"));
+      if (on >= 0) run(bar.querySelector(".tab-lens"), dx[on], "0");
+      if (fab) { run(fab, "0 100%", "0"); return; }
+      old.inert = true;
+      old.style.cssText = "position:absolute;right:0;bottom:0;width:var(--fab-size);height:100%;z-index:2";
+      bar.append(old);
+      run(old, "0", "0 100%").onfinish = () => old.remove();
+    };
   }
 
   /* 通知から来た用事の紙。画面が組み上がってから開きます。先に、閉じている
@@ -1118,17 +1138,8 @@
     store.sayYield();
     if (KN.notes && KN.notes.onOther) KN.notes.onOther(otherWindow);   // ノートを書いた合図も（js/notes-idb.js。P6d）
 
-    /* The clock moving is a thing that changes the screen.
-
-       Midnight is the obvious one: a due date is only 「今日」 until it is not,
-       and a phone left open on the kitchen counter overnight would otherwise
-       still be showing yesterday's groupings and yesterday's badge.
-
-       19:30 is the other. A todo with a time on it is not counted until its
-       time comes round, so the number on the icon has to change by itself when
-       it does — nobody is going to be holding the phone at the moment that
-       matters. Both are checked by looking at what the answer *is* rather than
-       by arithmetic on when it should next change. */
+    /* 時計だけで画面が変わるのは二つ：日付が替わったとき（「今日」の組と数）と、用事の時刻が来たとき（それまで数えない）。
+       次がいつかは計算せず、答えが変わったかで見る。 */
     let dayNow = KN.util.todayKey();
     let dueNow = store.todosDue().length;
     KN.app.onMinute = () => {
@@ -1211,28 +1222,10 @@
     if (KN.moment) KN.moment.leaf();
   }
 
-  /* ---------------- back to the top ----------------
-
-     Tapping the status bar — the strip beside the notch — sends you to the top
-     of a list. It is the oldest gesture on the phone and it is free, except
-     that this app cannot hear it.
-
-     What iOS actually does is scroll *the document* to the top, and this
-     document does not scroll: the shell is exactly viewport height and every
-     list scrolls inside its own screen (see base.css, which pins it on purpose
-     — a scrollable document rubber-banded under every gesture and kept the
-     scroll iOS applied to reveal a focused field). There is no event for the
-     tap itself; nothing is delivered to a page under the status bar.
-
-     So the document is given one pixel of travel and parked on it. That single
-     pixel is the only thing iOS can take, and taking it is the signal. The
-     pixel is hidden under the status bar, the keyboard handler still owns
-     window.scrollY while a field is focused, and if the tap never arrives the
-     app is exactly as it was.
-
-     The header does the same thing on purpose, for every other device and as
-     the one that certainly works: a tap on the title, away from the buttons,
-     goes to the top. */
+  /* ---------------- 上のきわを押すと、頭へ ----------------
+     状態バーを押すと、iOS は**文書**を頭へ送る。この文書は送らない作り（一覧は画面ごとの器が送る。base.css）で、押したこと自体の
+     知らせも来ない。だから文書に 1px だけ送る余地を与えて留めておき、それが 0 へ取られたら「押された」と読む。1px は状態バーの裏。
+     欄に入っているあいだの window.scrollY はキーボードの側が持つ。帯の題の空きを押しても同じ（ほかの端末はこちら）。 */
 
   /* The one pixel the document is given, and where it rests. */
   const TOP_TAP_PARK = 1;

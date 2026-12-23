@@ -2171,7 +2171,9 @@
     const face = el.querySelector(".arc-door-face");
     face.addEventListener("click", () => {
       KN.motion.fire("select");
-      face.setAttribute("aria-expanded", String(el.classList.toggle("is-open")));
+      const on = face.getAttribute("aria-expanded") !== "true";
+      face.setAttribute("aria-expanded", String(on));
+      KN.motion.reveal(el, on, (v) => el.classList.toggle("is-open", v), el.querySelector(".arc-season-main"));
     });
     return el;
   }

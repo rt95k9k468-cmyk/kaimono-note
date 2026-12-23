@@ -1142,9 +1142,9 @@
       backdrop.classList.remove("is-open");
       el.classList.remove("is-open");
       KN.motion.fire("sheetClose");
-      /* 着いたところで＋が一度だけ受け止める。 */
+      /* 着いたところで＋の印が一度だけ受け止める（四角は紙がそのまま化けたものなので動かさない）。 */
       if (home) {
-        setTimeout(() => home.isConnected && home.animate(
+        setTimeout(() => home.isConnected && (home.querySelector("svg") || home).animate(
           [{ transform: "none" }, { transform: "scale(1.1)" }, { transform: "none" }],
           { duration: KN.motion.ms("--m-number"), easing: KN.motion.ease("--ease-out"), composite: "add" },
         ), KN.motion.ms("--m-sheet-home"));
@@ -3022,6 +3022,13 @@
       els.searchWrap.hidden = false;
       els.searchWrap.style.opacity = "";
       paintClear();
+      shift(-els.searchWrap.offsetHeight);
+    };
+    /* 開け閉めの一段は跳ばさない：窓は帯の下から引き出され、中身がそのぶん滑る（器の頭に居るときだけ）。 */
+    const shift = (h) => {
+      if (!h || !scroller || scroller.scrollTop > Math.abs(h) || KN.motion.still()) return;
+      [...scroller.children].forEach((c) => c.animate([{ translate: `0 ${h}px` }, { translate: "0" }],
+        { duration: KN.motion.ms("--m-nav"), easing: KN.motion.ease("--ease-out") }));
     };
     tuck();
 
@@ -3029,9 +3036,11 @@
     const isOpen = () => !!els.searchWrap && !els.searchWrap.hidden;
     /* 閉じる：字を消し、キーボードを下ろし、畳む。 */
     const close = () => {
+      const h = isOpen() && els.searchWrap.offsetHeight;
       if (els.search.value) clear();
       els.search.blur();
       tuck();
+      if (h && !isOpen()) shift(h);
     };
     /* ×は、字があれば消す・空なら閉じる。だから開いているあいだは出しておく。 */
     const paintClear = () => {

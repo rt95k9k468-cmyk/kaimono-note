@@ -114,7 +114,7 @@
     w.append(S().segOf(DIRS, dir, (v) => { dir = v; shown = STEP; S().render(); }));
     const box = node(html`<div class="sc-filter" hidden></div>`), host = node(html`<div class="js-list"></div>`);
     const btn = node(html`<button type="button" class="sc-h-link sc-filter-btn" aria-expanded="${String(open)}">絞り込み${icon("chevron-down")}</button>`);
-    btn.addEventListener("click", () => { open = box.hidden; box.hidden = !open; btn.setAttribute("aria-expanded", String(open)); });
+    btn.addEventListener("click", () => { open = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(open)); KN.motion.reveal(box.parentElement, open, (v) => { box.hidden = !v; }, box); });
     box.hidden = !open;
     const paint = () => {
       const list = all.filter((x) => pass(x, home)), cut = list.slice(0, shown), mon = new Map();

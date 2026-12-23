@@ -105,8 +105,9 @@
       if (laterBtn) {
         laterBtn.addEventListener("click", () => {
           haptic();
-          pane.hidden = !pane.hidden;
-          laterBtn.setAttribute("aria-expanded", String(!pane.hidden));
+          const on = laterBtn.getAttribute("aria-expanded") !== "true";
+          laterBtn.setAttribute("aria-expanded", String(on));
+          KN.motion.reveal(row, on, (v) => { pane.hidden = !v; }, pane);
         });
         pane.querySelectorAll(".js-pick").forEach((b) => b.addEventListener("click", () => {
           const cur = store.getTodo(t.id);
