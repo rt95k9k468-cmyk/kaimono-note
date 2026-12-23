@@ -257,12 +257,12 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   c.check("やることの丸：指が少し揺れても長押しは −", JSON.stringify(await stOf("用事5")) === '{"done":true,"skipped":true}', JSON.stringify(await stOf("用事5")));
 
   /* スイッチ：見えないつまみが重なっていても、押す・払うで一度ずつ。 */
-  const openSet = async (word) => {
+  const openSet = async (id) => {
     await page.evaluate(() => KN.app.showScreen("todo")); await page.waitForTimeout(150);
     await page.evaluate(() => KN.app.showScreen("settings")); await page.waitForTimeout(450);
-    await page.evaluate((w) => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes(w)).click(), word); await page.waitForTimeout(650);
+    await page.evaluate((i) => document.querySelector(`#screen-settings .set-row[data-page="${i}"]`).click(), id); await page.waitForTimeout(650);
   };
-  await openSet("表示と操作");
+  await openSet("look");
   /* 器だけを送る。scrollIntoView は頁ごと動かし、「時計の帯を押すと上へ」が働いてつまみが逃げる。 */
   const knobAt = (bring) => page.evaluate((bring) => {
     const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length);
@@ -296,7 +296,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     }
     return false;
   };
-  await openSet("タイムライン・買うもの");
+  await openSet("tasks");
   const early = { 設定の値: await ready("#screen-settings .set-pick") };
   await page.evaluate(() => { const N = KN.notes; N.put(Object.assign(N.draft({}), { title: "見本", md: "# 見本" })); KN.app.showScreen("notes"); }); await page.waitForTimeout(600);
   early.ノートの行 = await ready("#screen-notes .note-open");

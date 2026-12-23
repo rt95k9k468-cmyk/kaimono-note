@@ -454,7 +454,7 @@ const { open, checker, toShop } = require("./lib.js");
 
   /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
-  await tp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes("表示と操作")).click()); await wait(700);
+  await tp.evaluate(() => document.querySelector('#screen-settings .set-row[data-page="look"]').click()); await wait(700);
   const sw = (center) => tp.evaluate((center) => {
     const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length);
     if (!b) return { gone: true };
