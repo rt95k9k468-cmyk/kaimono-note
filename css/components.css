@@ -240,7 +240,7 @@ button, [role="tab"] {
 :is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:has(> :is(.input, .date-row)):not(:has(> textarea)) > :is(.field-label, .unit) { align-self: center; }
 /* 一行のことばの欄（ui.js の line）：入りきらなければ折り返して伸びる。一行のときの背はほかの欄と同じ。名は一行目の横に。 */
 :is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field:has(> .is-line) > .field-label { align-self: start; padding-top: 0; align-content: center; min-height: var(--row-h); }
-:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .is-line { height: auto; min-height: var(--row-h); padding: calc((var(--row-h) - 1lh) / 2) 0; line-height: 1.6; }
+:is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .is-line { height: auto; min-height: var(--row-h); padding: calc((var(--row-h) - 1lh) / 2) 0; line-height: var(--lh-ui); }
 :is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > :not(.field-label, .input, .textarea, .unit, .date-row, .input-group) { margin-block: var(--sp-2); }
 :is(.sheet, .set-scroll, .sc-ai-part):where(:not(.is-write)) .field > .unf-title { margin-bottom: 0; }
 :is(.sheet, .set-scroll) .field > .input:is([inputmode="numeric"], [inputmode="decimal"]) { font-family: var(--font-num); font-size: var(--fs-xl); }

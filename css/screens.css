@@ -2691,14 +2691,15 @@ button.tl-over:active { opacity: var(--press-fade); }
 /* 札。上の線は用事のはじまり（右は紙の端まで）。目盛りの線を隠すため地は紙の色。 */
 .tl-row .item.tl-item {
   display: flex; align-items: flex-start; gap: var(--sp-3); box-sizing: border-box; min-height: 0;
-  padding: 9px var(--gut) 6px 10px; border: 0; background: var(--c-bg); box-shadow: inset 0 1px 0 var(--c-border);
+  padding: 9px var(--gut) 6px 10px; border: 0; background: var(--tl-bg, var(--c-bg)); box-shadow: inset 0 1px 0 var(--c-border);
+  transition: background-color var(--m-state) var(--ease);   /* --tl-bg … 押した行の沈み（札の地が li の地を隠すので、札の地ごと） */
 }
 .tl-row .tl-item::before { display: none; }
 .tl-list > li.tl-row > .item.tl-item { height: calc(100% - 3px); overflow: clip; }
 .tl-row .item.tl-item.is-checked { opacity: 1; }
 /* 予定の地は、時刻の字から 6px 離して始まる（--tl-in）。二つめからの列は端から。 */
 .tl-list > li.tl-row { --tl-in: calc(4px * max(0, 1 - var(--lane, 0))); }
-.tl-list > li.tl-row.is-ev > .item.tl-item { background: linear-gradient(var(--tl-dry) 0 0) var(--tl-in) 0 / 100% no-repeat var(--c-bg); box-shadow: none; }
+.tl-list > li.tl-row.is-ev > .item.tl-item { background: linear-gradient(var(--tl-dry) 0 0) var(--tl-in) 0 / 100% no-repeat var(--tl-bg, var(--c-bg)); box-shadow: none; }
 .tl-list > li.tl-row.is-ev.is-done { --tl-dry: var(--c-surface-2); }
 /* 重なりの列。右端の丸はほかの行の丸とそろえ、左に立つ罫の長さが、その用事の長さ。 */
 .tl-list > li.tl-row.is-lane { --tl-gap: 2px; --tl-area: calc(100% - var(--tl-gut) + var(--tl-gap) - 14px); }
@@ -4269,9 +4270,12 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
 .tl-row:not(.is-lifted):not(.is-dragging *):active:not(:has(.check:active, .tl-subs-chip:active, .tl-doneat:active, .tl-sub-wrap:active)) {
-  background: var(--press-sink);
+  background: var(--press-sink); --tl-bg: var(--press-sink);
   transition-delay: var(--m-press);
 }
+/* 行の小窓が出ているあいだ、どの行のものかが見えるように沈めたまま（ui.js の popMenu）。 */
+.has-menu { background-color: var(--press-sink) !important; --tl-bg: var(--press-sink); }
+.tl-row.is-ev:is(:active, .has-menu) { --tl-dry: color-mix(in srgb, var(--c-text) 8%, var(--c-primary-soft)); }
 .tl-list > li.tl-row.is-sizing { z-index: 2; box-shadow: var(--shadow-2); border-radius: var(--r-md); }
 .tl-row.is-lifted { opacity: .35; transition: opacity var(--m-press) var(--ease); }
 /* 運んでいるあいだは、指は運ぶためのものです。長押しはふつう文字を
@@ -4750,7 +4754,7 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 
 /* ---------- さがす（X1・js/search-all.js）：窓の下の札と、同じ並びの紙 ---------- */
-.sa-hint { display: flex; flex-wrap: wrap; gap: 14px var(--sp-2); padding: var(--sp-3) 0 0; }
+.sa-hint { display: flex; flex-wrap: wrap; gap: 14px var(--sp-2); min-height: calc(30px + var(--sp-3)); padding: var(--sp-3) 0 0; }
 .sa-link, .sa-head { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .sa-link { position: relative; min-height: 30px; padding: 0 10px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-md); }
 .sa-link::after { content: ""; position: absolute; inset: -7px 0; }   /* 当たりは 44px */
@@ -5742,3 +5746,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 time.sd-d:not([datetime]) { font-family: var(--font); font-size: var(--fs-sm); color: var(--c-ink); }
 .sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }
+/* social の席も、押したら返事をする：行は一拍おいて沈み、面の札は縮み、見出しと字だけの口は薄れる（tests/press-dict.js）。 */
+:is(#screen-social, .sc-plan) .sc-row:has(> button.sc-row-hit:active), .sd-row:has(> .sd-hit:active) { background-color: var(--press-sink); transition: background-color var(--m-state) var(--ease) var(--m-press); }
+#screen-social .sc-tab:active { scale: var(--press-wide); }
+.sd-head:active, #screen-social :is(.sc-h-link, .sc-step-chip):active, .nt-find:active, .shelf-sort:active, .wk-work:active, .arc-door-face:active { opacity: var(--press-fade); transition: opacity var(--m-press) var(--ease); }

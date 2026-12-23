@@ -42,6 +42,10 @@ const off = rules.filter((r) => /:disabled|\[disabled\]|\[aria-disabled="true"\]
   && /(^|[;\s])opacity\s*:/.test(r.body) && !/opacity\s*:\s*var\(--press-off\)/.test(r.body));
 t.check("押せないときの薄さは --press-off 一つ", !off.length, off.map((r) => r.sel).join(" / "));
 
+/* 時間割の札は白い地を持つので、li の地だけ沈めても見えない（2026年12月まで、押しても何も変わらなかった）。札の地ごと沈める。 */
+const tl = rules.find((r) => /^\.tl-row:not\(\.is-lifted\).*:active/.test(r.sel)), card = rules.find((r) => r.sel === ".tl-row .item.tl-item" && /background/.test(r.body));
+t.check("時間割の行は、札の地ごと沈む（--tl-bg）", !!tl && /--tl-bg\s*:\s*var\(--press-sink\)/.test(tl.body) && !!card && /var\(--tl-bg/.test(card.body));
+
 const surf = active.filter((r) => /background\s*:\s*var\(--c-surface-2\)/.test(r.body) && !/is-years/.test(r.sel));
 t.check(":active の地は --c-surface-2 でなく --press-sink", !surf.length, surf.map((r) => r.sel).join(" / "));
 
@@ -51,6 +55,7 @@ const ROWS = [
   ["ノート", /\.note-row\.is-card:has\(> \.note-open:active\)/],
   ["設定", /^\.set-row:active$/],
   ["暦の升", /^\.cal-day:active$/],
+  ["social", /\.sc-row:has\(> button\.sc-row-hit:active\)/], ["daily の中の social", /\.sd-row:has\(> \.sd-hit:active\)/],
 ];
 for (const [name, re] of ROWS) {
   const r = rules.find((x) => re.test(x.sel));
@@ -77,6 +82,8 @@ const QUIET = [
   ["待つ・いつかの見出し", /\.tl-shelf-head:active/], ["アーカイブの見出し", /\.done-head:active/],
   ["小窓の暦の日", /\.pop-cal-day:not\(:disabled\):not\(\[aria-pressed="true"\]\):active/],
   ["小窓の暦の選んである日", /\.pop-cal-day\[aria-pressed="true"\]:active/],
+  ["social の面の札", /\.sc-tab:active/], ["social の見出しの口・手順の札", /\.sc-h-link.*:active/], ["daily の social の見出し", /\.sd-head:active/],
+  ["ノートをさがす", /\.nt-find:active/], ["仕事", /\.wk-work:active/], ["棚に分ける", /\.shelf-sort:active/], ["季節の扉", /\.arc-door-face:active/],
 ];
 for (const [name, re] of QUIET) {
   const r = rules.find((x) => re.test(x.sel));

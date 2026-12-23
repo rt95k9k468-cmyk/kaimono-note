@@ -5593,13 +5593,8 @@
       KN.motion.wakeSound();
       let timer = setTimeout(() => { timer = null; lift(row, id, list, day, y0, edge); }, DRAG_HOLD);
 
-      /* **待っているあいだの見張りは document で。** 一覧に付けていました
-         が、紙を横に払うと day-swipe.js が外枠でポインタを捕まえます
-         （setPointerCapture）——捕まえた先はこの一覧より**外**なので、
-         以後の pointermove も pointerup も、ここまで降りてきません。
-         見張りが黙ると長押しの時計は止まらず、払い終わったあとに行が
-         持ち上がりました。document なら、捕まえた先がどこでも届きます
-         （reorder.js も同じ作りです）。 */
+      /* 待つあいだの見張りは document で。横に払うと day-swipe.js が外枠でポインタを捕まえ、一覧まで降りて
+         こない（長押しの時計が止まらず、払い終わったあとに行が持ち上がる）。 */
       const cancel = () => {
         if (timer) { clearTimeout(timer); timer = null; }
         document.removeEventListener("pointermove", moved);
@@ -5623,21 +5618,8 @@
     const len = KN.plan.minutesOf(t);
     if (edge && sizeLift(row, t, list, day, y0, len)) return;
 
-    /* 持ち上げた指の位置を控えます。**動かさずに離したら、何もしません**
-       ——下の drop() を見ること。 */
-    /* 落とし先の一覧。ふつうは掴んだのと同じ一覧ですが、**長期タスクから
-       運ぶときだけは違います**——あの欄には時刻の軸が無いので、置き場は
-       その日の時間割のほうにあります。日付も、その日のものになります
-       （長期タスクはまだどの日のものでもないので）。
-
-       **探すのは `.tl-list` です。** ここは `.tl:not(.tl-someday)` でした
-       が、`.tl` は**二つの別物**に付いています——行を並べる
-       `<ul class="tl tl-someday">`（somedaySection）と、その日の時間割を
-       囲む `<div class="tl">`（timeline）。`:not(.tl-someday)` が拾うのは
-       後者の**囲い**で、中の `<ol class="tl-list">` ではありません。
-       囲いの子は `.tl-sum` と `<ol>` だけなので、行を数えると 0 件
-       ——長期タスクから運ぶと**時刻が一度も取れませんでした**（実測：
-       列の真上 x=20 でも、y 160〜710 の全点で時刻が null）。 */
+    /* 落とし先の一覧。ふつうは掴んだ一覧、日付なしの欄から運ぶときだけその日の時間割（日付もその日になる）。
+       探すのは `.tl-list`——`.tl` は囲いと欄の二つに付いていて、囲いを拾うと行が 0 件になる。 */
     const someday = list.classList.contains("tl-someday");
     const dayList = someday
       ? (root && root.querySelector(".todo-day .tl-list")) || list
@@ -5661,14 +5643,8 @@
     list.addEventListener("click", eatClick, { capture: true, once: true });
     tlDrag.eatClick = eatClick;
 
-    /* **行は、いっさい動かさない。**
-
-       空きの行を広げて画面をずらし返すと、掴んだ行は指の下に留まるが、**狙っていた先のほうが動く**—
-       —組み替わった軸の上で狙い直すことになる。
-
-       狙いの線は、行の中ではなく**一枚の層**に乗せます。列ぜんぶが一本の
-       軸なので、線の置き場を行で分ける理由がありません。行に仕込むと、
-       線は必ず行の境目に吸い寄せられます。 */
+    /* 行はいっさい動かさない（狙っていた先が逃げる）。狙いの線は行の中ではなく一枚の層に乗せる
+       ——行に仕込むと、必ず行の境目に吸い寄せられる。 */
     const aimLayer = node(html`
       <div class="tl-aim" aria-hidden="true">
         <span class="tl-aim-line"><span class="tl-band-time"></span></span>
@@ -5677,21 +5653,10 @@
     (dayList.closest(".tl") || dayList).append(aimLayer);
     tlDrag.aimLayer = aimLayer;
 
-    /* **持ち上げた行は、指についてくる。**
-
-       行がその場に残って薄くなるだけだと、何を運んでいるのかが手の中に無く、
-       狙いを合わせているあいだ「いま何を動かしているか」を覚えていないといけない。
-
-       写しを一枚、画面の上に浮かせて指の高さへ運びます。**縦だけ**——
-       時間軸は縦なので、横に振れると狙いが揺れて見えます。もとの行は
-       薄いまま残します（どこから来たかが見える）。 */
+    /* 写しを一枚浮かせ、指に合わせて縦だけ運ぶ（時間軸は縦）。もとの行は薄いまま残す（どこから来たか）。 */
     const gb = row.getBoundingClientRect();
-    /* **原寸の写しではなく、縮めたカードにします。** 行をそのまま持ち上げると
-       指の下が広く塞がって、下の時間割が読めません。要るのは「何を運んで
-       いるか」だけなので、絵と題と長さの三つに削ります。 */
+    // 原寸だと指の下が広く塞がる。絵と題と長さだけの小さな札に。
     const mark0 = row.querySelector(".todo-mark");
-    /* 題は `.item-name`。`.tl-title` は無いので、行ぜんぶの字（時刻＋題＋
-       事実）が札に入っていました。 */
     const title0 = (row.querySelector(".item-name") || row).textContent.trim();
     const span0 = t.minutes ? KN.plan.humanSpan(t.minutes) : "";
     const ghost = node(html`
@@ -5739,14 +5704,8 @@
       moveGhost();
       aim(ev.clientX, ev.clientY);
     };
-    /* 運んでいるあいだ、画面のほうは動かしません。
-
-       **これは pointermove では止まりません。** そちらで preventDefault
-       しても、指で画面を送るのを止めるのは touchmove のほうです。止め
-       そこねるとブラウザが画面を送りはじめ、そのとき指の追跡ごと取り
-       上げられます（pointercancel）——指はまだ触れているのに、運ぶのが
-       終わる。touch-action: none は持ち上げたあとに付けているので、
-       すでに始まっている指の動きには効きません。ここで押さえます。 */
+    /* 運ぶあいだ画面を送らせない。止めるのは pointermove ではなく touchmove——止めそこねると
+       pointercancel が来て、触れているのに運びが終わる（touch-action は始まった指には効かない）。 */
     const hold = (ev) => { if (tlDrag) ev.preventDefault(); };
     const off = () => {
       document.removeEventListener("pointermove", move);

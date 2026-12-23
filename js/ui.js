@@ -1837,8 +1837,9 @@
   function closePops() { pops.slice().reverse().forEach((c) => c()); }
 
   /** 「⋯」の中身を、押した ⋯ のすぐ下に縦に並べる。選ぶか外を押すと閉じる。 */
-  function popMenu(anchor, items, at) {
-    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at });
+  function popMenu(anchor, items, at, row) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
+    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, onClose: row && (() => row.classList.remove("has-menu")) });
+    if (row) row.classList.add("has-menu");
     (items || []).forEach((it) => {
       const label = typeof it.label === "function" ? it.label() : it.label;
       const b = node(html`
@@ -1870,7 +1871,7 @@
       e.preventDefault();
       /* キーボードの「メニュー」キーは点を持たない（0,0）——そのときは行の下に。 */
       const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : null;
-      popMenu(el, list, at);
+      popMenu(el, list, at, el);
     });
   }
   /** 長押しで持ち上げて、動かさずに離した行（reorder の onStill・時間割の drop）：その行の小窓を行の下に。 */
@@ -1887,7 +1888,7 @@
       window.addEventListener("click", eat, true);
       window.addEventListener("pointerdown", off, true);
       setTimeout(off, 600);
-      popMenu(n, list);
+      popMenu(n, list, null, n);
       return true;
     }
     return false;

@@ -365,7 +365,8 @@
     if (chips) { box.append(chips); chips.scrollLeft = keepX; }
 
     const rows = all.filter((n) => picked(n) && hit(n, query));
-    if (rows.length || query) months(box, rows, t); else box.append(noNotes());
+    if (rows.length) months(box, rows, t);
+    else box.append(query ? node(html`<p class="empty is-quiet">見つかりませんでした</p>`) : noNotes());
 
     /* 最近削除した項目は、探していないときだけ、いちばん下に一行。 */
     if (!query && N().trash().length) {

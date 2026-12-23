@@ -338,6 +338,8 @@
     clearTimeout(timers.get(wrap));
     const raw = els.search.value;
     if (!raw.trim()) { paintHint(wrap, null); return; }
+    /* 札の一段は、打った拍に空けておく（探し終えてから出すと、下の一覧が一段ずれる）。 */
+    if (!wrap.querySelector(".sa-hint")) wrap.append(node(html`<div class="sa-hint"></div>`));
     /* 打ち終わるまで少し待つ（一字ごとに日記ぜんぶを見ないように）。 */
     timers.set(wrap, setTimeout(() => {
       const scr = wrap.closest(".screen");
