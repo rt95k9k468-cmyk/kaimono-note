@@ -675,9 +675,7 @@
   const sheetScrolls = new WeakMap();
   KN.app.scrollerOf = function scrollerOf(el) {
     if (!el) return null;
-    /* 設定は紙の重なり（.set-layer）で、送るのはいちばん上の一枚です。
-       画面そのものは `overflow: hidden` なので、ここを教えないと
-       pull-refresh が「上端にも下端にも同時に居る」と読みます。 */
+    /* 設定は紙の重なり（.set-layer）で、送るのはいちばん上の一枚です（画面そのものは `overflow: hidden`）。 */
     const layer = el.querySelector(".set-layer:last-child .set-scroll");
     if (layer) return layer;
     const sheet = el.querySelector(".tl-sheet");
@@ -1275,7 +1273,7 @@
      着く前に大きく緩めて、ふわっと止まる（6乗の ease-out。跳ね返りは付けない）。
      長さのつまみは `--m-to-top`。 */
   const glideToTop = (el) => {
-    if (!el || el.scrollTop < 1) return;
+    if (!el || el.scrollTop <= 1) return;
     if (KN.motion && KN.motion.still()) { el.scrollTop = 0; return; }
     const screens = el.scrollTop / Math.max(1, el.clientHeight || window.innerHeight);
     const k = Math.min(1.6, Math.max(0.7, 0.7 + 0.35 * Math.log2(1 + screens)));
@@ -1352,7 +1350,7 @@
       const el = quiet ? (sheets.length ? top : scrollerOf(activeScreen())) : null;
       // The pixel goes back either way, so the next tap has something to take.
       window.scrollTo(0, TOP_TAP_PARK);
-      if (el && el.scrollTop > 0) { glideToTop(el); haptic(); }
+      if (el && el.scrollTop > 1) { glideToTop(el); haptic(); }   // 1px は端の余り（base.css の「送る器の端」）
     }, { passive: true });
 
     window.addEventListener("resize", () => { turned(); park(); });

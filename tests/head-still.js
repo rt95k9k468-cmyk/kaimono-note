@@ -8,7 +8,7 @@
      下の帯のボタンは CDP の本物のタッチで押す。
    - 暦の下に取っ手は無い（docs/shared-header.md の頭）。題を本物のタッチで押すと帯の暦が月へ開き（帯の題は
      動かない）、紙の上端は帯（盆）の下端に来る。月のまま daily へ移っても帯は動かない。
-     **紙は引かない**：紙の本体を上端で下へ引くと送る器に transform が付く（端の give）だけで、暦の段は変わらない。
+     **紙は引かない**：紙の本体を上端で下へ引いても、指を取らず（端の跳ね返りは iPhone に任せる）、暦の段は変わらない。
    - 暦のマスの印はタブごと（ダイエットの飲酒の帯が daily・やることに出ない）。
      席を移るときは印だけ重ねて替わる（出ていく印の写しが同じ位置で薄れ、
      入ってきた印が浮かぶ。写しは `.cal` の外・押せない）。買うものの暦には
@@ -156,11 +156,15 @@ const { open, checker } = require("./lib");
   await go("todo");
   await page.waitForTimeout(300);
 
-  /* 紙は引かない：紙の本体を上端で下へ引くと、送る器に transform が付く（端の give）だけ。
-     付かないなら、この試験は端の give を動かせていない。暦の段は変わらない。 */
+  /* 紙は引かない：端の跳ね返りは iPhone に任せる（css/base.css の「送る器の端」）ので、紙の本体を上端で下へ引いても、
+     指を取らず（preventDefault しない）・送る器に transform も書かない。暦の段も変わらない。 */
   const body = await page.evaluate(() => {
     const g = document.querySelector(".panes > .screen.is-active .tl-sheet").getBoundingClientRect();
     return { x: g.left + g.width / 2, y: g.top + 110 };
+  });
+  await page.evaluate(() => {
+    window.__mv = { n: 0, taken: 0 };
+    addEventListener("touchmove", (e) => { window.__mv.n++; if (e.defaultPrevented) window.__mv.taken++; }, { passive: true });
   });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(body.x, body.y) });
   let gave = false;
@@ -174,7 +178,8 @@ const { open, checker } = require("./lib");
   }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(600);
-  c.check("当たり判定：紙の本体を上端で引くと送る器に transform が付く", gave);
+  const mv = await page.evaluate(() => window.__mv);
+  c.check("紙の本体を上端で引いても、指を取らない・送る器に transform を書かない（跳ね返りは iPhone 本来のもの）", mv.n > 0 && mv.taken === 0 && !gave, JSON.stringify({ ...mv, gave }));
   c.check("紙をいちばん上で下へ引いても、暦の段は変わらない（紙は引かない）", await page.evaluate(() =>
     KN.store.calPrefs("todo").open === false && KN.store.calPrefs("todo").shown === true));
   c.check("紙の本体を引いても暦は開かない",

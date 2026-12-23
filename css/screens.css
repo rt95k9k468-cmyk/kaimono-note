@@ -1100,16 +1100,11 @@
    仕掛け（sticky）は要りません——上の帯はいつもそこに居て、下の帯（保存・
    外す）も中身の長さに関わらず同じところに居ます。 */
 .set-scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  /* **ブラウザ本来の跳ね返りは切りません**（紙 `.tl-sheet` と同じ）。
-     `overscroll-behavior-y: none` にしていたころは、勢いで端に着くと一度
-     ぴたりと止まり、そのあと pull-refresh の小さな帯（最大 46px）が
-     別に動くだけで、跳ね返りが甘かった——中身が画面より長い health と
-     daily の設定で目立った。端から外へ引き始めた指の give は、紙と同じく
-     pull-refresh が返します。 */
   -webkit-overflow-scrolling: touch;
   /* 縦はブラウザに残し、横だけこちらで取ります（day-swipe.js と同じ手）。
      `preventDefault` は投げません——投げると、戻らないと決めたあとの縦送り
@@ -3976,7 +3971,7 @@ textarea.note-title-in {
 .note-toc-in { flex-direction: column; max-height: 100%; overflow-y: auto; pointer-events: auto; }
 @container (min-width: 160px) { .note-toc-in { display: flex; } }
 .note-toc-a { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-sm); text-align: start; font-size: var(--fs-sm); color: var(--c-text-2); }
-.note-toc-a:hover { color: var(--c-text); }
+@media (hover: hover) { .note-toc-a:hover { color: var(--c-text); } }
 
 /* 「⋯」の小窓（押した ⋯ のすぐ下。js/screen-notes.js の popMenu）。 */
 .note-pop-cover { position: fixed; inset: 0; }

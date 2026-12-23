@@ -90,7 +90,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | ぱらぱら（`screen-archive.js` の `anyDay`・css `kn-riffle`・構7③） | 移る | daily の「どこかの一日」 | 紙が二枚、上から払われ（過ぎた日へは右へ・先の日へは左へ。影は払う向きの後ろ）、行き先の頁が `scale` .95・`opacity` .45 から着く。紙は器と track の `::after`（z-index を使わず木の順）。印 `data-riffle` は下の一枚が払い終えたら外す（`display: none` から戻ると CSS の動きはやり直すので） | `--m-swipe`（glide）・`--m-stagger` | — | 払わない（行き先の頁がそのまま） |
 | 扉（`seasonDoor` の面の `is-turn`・css `kn-door`・構7④） | 状態 | 候の初日、その日はじめて daily を開く（`kn-season-beat`。行が満ちるのと同じ一度） | 扉の絵にかかった紙（面の `::after`・`--c-sheet`）が一枚めくれて去る。縦組みは右綴じ・横組みは左綴じ（`--door-hinge`・`--door-turn`）。arrive の札のあいだに終わる | `--m-fill`・`--m-stagger` | — | めくらない（紙を出さない） |
 | 買った行をしまう（`screen-list.js` の `tuck`・V17） | 変わる | 買うものを✓ | 束が開いていれば行（`flipRows`）、閉じていれば行が束の頭へ縮む | `--m-settle` | — | その場で組み直す |
-| 引くと、空が近づく（`pull-refresh.js` の `sky`） | 押す | いちばん上で紙を下へ引く（上の端の give） | 帯の空（`.head::before`）が上の端を軸に最大 1.1 倍 | 指のまま | — | 指のまま |
+| 引くと、空が近づく（`pull-refresh.js` の `sky`） | 押す | いちばん上で紙を下へ引く（iPhone の跳ね返りの負の `scrollTop`） | 帯の空（`.head::before`）が上の端を軸に最大 1.1 倍 | 指のまま | — | 指のまま |
 
 **送りに連れる動き**（時計を持たない。送った量がそのまま進み具合＝CSS の `scroll()`）
 
@@ -297,8 +297,7 @@ JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書�
 
 - 払いが二つなのは身ぶりの意味が違うから（送るは軽く、閉じる・戻るは少し重く）。それ以上は分けない。
 - 同じ名前でも別の意味のものは残す：手順の丸の長押し 500（screen-todo の `HOLD_MS`）・キーボードを
-  下げる払いと文字選びの見分け 260（app.js）・day-swipe の縦と決める 10（`AXIS_Y`）・端の帯の勢い
-  （pull-refresh の `FLING_*`）。`tests/gesture-dict.js` の EXEMPT に理由つきで並ぶ。
+  下げる払いと文字選びの見分け 260（app.js）・day-swipe の縦と決める 10（`AXIS_Y`）。`tests/gesture-dict.js` の EXEMPT に理由つきで並ぶ。
 - 見張りは `tests/gesture-dict.js`（門）、手触りは `tests/gesture-weight.js`（並べ替え・左端から）。
 
 ### 手ざわりの表（出来事 × 絵・震え・音。roadmap-seamless の N6）
@@ -502,7 +501,7 @@ daily には置かない。動きの足し方は上の二つ（`is-m-arrive` の
 （引く・送る・待つ・スイッチ）にだけ足した。どれも上の表に行がある。試験は `tests/reactions.js`。
 
 - **引くと、空が近づく**（Apple Music・Spotify の伸びる見出し）：いちばん上で紙を下へ引くと、引いたぶんだけ
-  空が上の端を軸にふくらむ（最大 1.1 倍）。`pull-refresh.js` の `paint` が帯（`#head`）へ `--sky-pull`（0〜1）を
+  空が上の端を軸にふくらむ（最大 1.1 倍）。`pull-refresh.js` が帯（`#head`）へ `--sky-pull`（0〜1）を
   書き、引いているあいだだけ `.is-sky-pull` で空を一枚にする（写真と幕を毎フレーム描き直さない）。
 - **送ると、紙の頭がやわらかく**（iOS 26 の送りの端）：下へ送ると、行は掴み手の下で溶けて入る。いちばん上では
   出さない。`animation-timeline: scroll()` を読めない端末（iOS 26 より前の Safari）では出ないだけ。
@@ -595,9 +594,8 @@ daily には置かない。動きの足し方は上の二つ（`is-m-arrive` の
 - 起動直後にテーマを当てる小さな台本——設定は大きな記録の中にあり、読むだけで 2〜3MB を解く。端末に合わせる
   （既定）なら要らない。
 - View Transitions（V14 で採らなかったまま）。
-- 送る指を待たせない（`touchmove` を `passive` に）——`#screens`（pull-refresh の端の give）と紙（day-swipe の横払い）が
-  `passive: false` で聞いていて、iPhone では送り始めに主の糸の返事を待ちうる。どちらも `preventDefault` が要る身ぶりで、
-  組み替えは大きい。主の糸を空けておく（上の決めごと）ほうで受ける。
+- 紙の横払い（day-swipe）の `touchmove` を `passive` に——横と決めたら `preventDefault` が要る（斜めの指で縦の送りが始まる）。
+  画面ぜんぶに掛かっていたほう（端の跳ね返りの真似）は外した（sheet-scroll の「端の跳ね返りは iPhone 本来のもの」）。
 - 自動の控え（`backup.js` の `maybeHourly`）は、開いて数秒後に一度、主の糸で 100ms 前後（1年ぶん・CPU 1倍）。
   backup.js は要るとき以外触らない約束なので、そのまま。
 - 押した拍を削る（実機 30ms 前後・縮む返事が先）——`content-visibility` は FLIP と影に、先に組むは「中身 0」に触れる。

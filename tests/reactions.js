@@ -1,7 +1,10 @@
 /* 反応を足す（docs/motion.md の「反応を足す」・2026年10月8日）。
-   - 引くと、空が近づく：いちばん上で紙を下へ引くと（本物のタッチ）、帯に --sky-pull と
-     is-sky-pull が付き、空（.head::before）が 1 より大きくなる。離して戻れば、どちらも外れる。
-     下の端で上へ引いたときは付かない
+   - 端の跳ね返りは iPhone 本来のもの：どの席・設定の器も overscroll-behavior-y が contain で、中身が短くても
+     1px 余る（指の端末だけ。余りが無いと iPhone は跳ね返さない）
+   - 指の端末では、札・見出し・行の字を選ばせない（長押しで青い選択と虫めがねが出ない）。選べるのは欄と、読む文章だけ
+   - 引くと、空が近づく：いちばん上で引くと（iPhone は scrollTop を負で知らせる。Chromium は跳ね返らないので、
+     負の値を返す器のふりで）、帯に --sky-pull と is-sky-pull が付き、空（.head::before）が 1 より大きくなる。
+     戻れば、どちらも外れる。下の端で上へ引いたときは付かない
    - 送ると、紙の頭がやわらかく：いちばん上では縁が出ない（最初の行を薄めない）。送ると出る。
      health の紙（is-bare）には置かない
    - 済ませた輪に、波を一つ：burst の中に波（m-success）がある。行ごと渡されても丸の大きさに収まる
@@ -11,12 +14,9 @@ const { open, checker, toShop } = require("./lib");
 
 const t = checker("reactions");
 
-const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
-  { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1 }] });
-
 (async () => {
   {
-    const { browser, ctx, page, errors } = await open({ touch: true });
+    const { browser, page, errors } = await open({ touch: true });
     await page.evaluate(() => {
       const S = KN.store;
       for (let i = 0; i < 24; i++) { const p = S.addProduct({ name: `品物${i}` }); S.addItem(p.id); }
@@ -27,12 +27,12 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
     await page.waitForSelector(sc);
 
     /* ---- 引くと、空が近づく ---- */
-    const cdp = await ctx.newCDPSession(page);
-    const box = await page.$eval(sc, (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 120 }; });
-    let y = box.y;
-    await touch(cdp, "touchStart", box.x, y);
-    for (let i = 0; i < 16; i++) { y += 12; await touch(cdp, "touchMove", box.x, y); await page.waitForTimeout(16); }
-    await page.waitForTimeout(200);
+    const over = (top) => page.$eval(sc, (el, v) => {
+      if (v == null) delete el.scrollTop; else Object.defineProperty(el, "scrollTop", { configurable: true, get: () => v });
+      el.dispatchEvent(new Event("scroll"));
+    }, top);
+    await over(-90);
+    await page.waitForTimeout(80);
     const mid = await page.evaluate(() => {
       const h = document.getElementById("head");
       return { p: parseFloat(h.style.getPropertyValue("--sky-pull")) || 0, on: h.classList.contains("is-sky-pull"),
@@ -41,13 +41,12 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
     t.check("引いているあいだ、帯に --sky-pull が付く", mid.p > 0.3 && mid.p <= 1, JSON.stringify(mid));
     t.check("引いているあいだ、空を一枚にする（is-sky-pull）", mid.on);
     t.check("空が 1 より大きい", parseFloat(mid.scale) > 1.02 && parseFloat(mid.scale) <= 1.1, String(mid.scale));
-    await touch(cdp, "touchEnd");
-    await page.waitForFunction(() => !document.getElementById("head").classList.contains("is-sky-pull"), null, { timeout: 4000 })
-      .catch(() => {});
+    await over(0);
     const after = await page.evaluate(() => {
       const h = document.getElementById("head");
       return { v: h.style.getPropertyValue("--sky-pull"), on: h.classList.contains("is-sky-pull") };
     });
+    await over(null);
     t.check("離して戻れば、--sky-pull も is-sky-pull も外れる", after.v === "" && !after.on, JSON.stringify(after));
 
     /* ---- 送ると、紙の頭に貼りついた札の帯（リスト｜価格）の下のきわがやわらかく（掴み手は無くなった。docs/redesign.md 5節） ---- */
@@ -58,18 +57,47 @@ const touch = async (cdp, type, x, y) => cdp.send("Input.dispatchTouchEvent",
     t.check("送ると縁が出る", parseFloat(await edge()) > 0.9, await edge());
 
     /* 下の端で上へ引いても、空は動かない */
-    await page.$eval(sc, (el) => { el.scrollTop = el.scrollHeight; });
-    await page.waitForTimeout(150);
-    y = box.y + 200;
-    await touch(cdp, "touchStart", box.x, y);
-    for (let i = 0; i < 12; i++) { y -= 12; await touch(cdp, "touchMove", box.x, y); await page.waitForTimeout(16); }
-    await page.waitForTimeout(150);
-    const bottom = await page.evaluate(() => ({
-      moved: !!(KN.app.scrollerOf(document.querySelector(".screen.is-active")) || {}).style?.transform,
-      v: document.getElementById("head").style.getPropertyValue("--sky-pull"),
+    await over(await page.$eval(sc, (el) => el.scrollHeight - el.clientHeight + 90));
+    const bottom = await page.evaluate(() => document.getElementById("head").style.getPropertyValue("--sky-pull"));
+    await over(null);
+    t.check("下の端の跳ね返りでは空は動かない", bottom === "", bottom);
+
+    /* ---- 端の跳ね返りは iPhone 本来のもの ---- */
+    const READ = "input, textarea, [contenteditable], pre, code, .arc-log-memo, .arc-log-stamp, .arc-post-text, .arc-post-tail, .arc-read-p, .note-view, .note-read, .ima-text, .ima-tail, .ask-past";
+    const ends = [], picks = [];
+    for (const id of ["todo", "archive", "social", "diet", "notes", "list", "settings"]) {
+      await page.evaluate((i) => KN.app.showScreen(i), id);
+      await page.waitForTimeout(60);
+      ends.push(await page.evaluate((i) => {
+        const el = KN.app.scrollerOf(document.querySelector(".screen.is-active"));
+        const kids = [...el.children].filter((k) => getComputedStyle(k).position !== "absolute").map((k) => [k, k.style.display]);
+        kids.forEach(([k]) => { k.style.display = "none"; });          // 中身が何も無い日のつもり
+        const room = el.scrollHeight - el.clientHeight;
+        kids.forEach(([k, d]) => { k.style.display = d; });
+        return { id: i, over: getComputedStyle(el).overscrollBehaviorY, room };
+      }, id));
+      picks.push(...await page.evaluate((read) => {
+        const out = [], w = document.createTreeWalker(document.getElementById("app"), NodeFilter.SHOW_TEXT);
+        while (w.nextNode()) {
+          const el = w.currentNode.parentElement;
+          if (w.currentNode.data.trim() && el.getClientRects().length && !el.closest(read) && getComputedStyle(el).userSelect !== "none") out.push(el.className || el.tagName);
+        }
+        return out;
+      }, READ));
+    }
+    t.check("画面の字は選べない（どの席でも）", picks.length === 0, picks.slice(0, 6).join(" / "));
+    const prose = await page.evaluate(() => ["textarea", "input", "div.note-view", "p.arc-read-p", "span.arc-post-text"].map((q) => {
+      const [tag, cls] = q.split("."), el = document.createElement(tag);
+      if (cls) el.className = cls;
+      document.body.append(el);
+      const v = getComputedStyle(el).userSelect;
+      el.remove();
+      return v;
     }));
-    t.check("下の端の give では空は動かない", bottom.v === "", JSON.stringify(bottom));
-    await touch(cdp, "touchEnd");
+    t.check("欄と、読む文章は選べる", prose.every((v) => v === "text"), prose.join(" "));
+    t.check("どの席・設定の器も、端は iPhone の跳ね返り（contain）", ends.every((e) => e.over === "contain"), JSON.stringify(ends));
+    t.check("中身が短くても引ける（1px だけ余る）", ends.every((e) => e.room === 1), JSON.stringify(ends));
+    await toShop(page);
 
     /* health の紙には置かない */
     await page.click('.tab[data-tab="diet"]');
