@@ -3323,6 +3323,12 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.toFace("people"));
   await calm(page);
   t.check("電話の幅は一段のまま", await page.evaluate(() => !document.querySelector("#screen-social .sc-split")));
+  const keep = await page.evaluate(async () => {
+    const sc = () => document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)"), T = KN.screens.social.toFace;
+    sc().scrollTop = 300; T("home"); await window.__quiet(); T("people"); await window.__quiet();
+    return sc().scrollTop;
+  });
+  t.check("札を替えて戻ると、見ていた所から", keep === 300, String(keep));
 
   /* REDESIGN-2 S1：種類の表・一人ずつの色・頭文字・朱の決め・見出し。 */
   const s1 = await page.evaluate(() => {

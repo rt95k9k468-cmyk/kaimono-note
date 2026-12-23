@@ -200,12 +200,18 @@
   /** いま出ている紙（動きの間だけ居る前の紙 .sc-ghost は除く）。 */
   const sheetNow = () => els.body && els.body.querySelector(":scope > .sc-sheet:not(.sc-ghost)");
 
+  /* 札の面ごとの、見ていた所（送り）。札を行き来しても、一覧の途中から続けられる。 */
+  const seen = new Map();
   /** 面を替える（ほかの js からも）。札の面へは横へ（道を空に。流さない）、いまの札ならその頭へ戻る。ほかの頁は奥へ一歩。 */
   function toFace(id, o = {}) {
     const f = faceOf(id);
     if (!ROOTS.includes(f.id)) return enter({ ...stepNow(), f: f.id, ks: f.id === "kids" ? KN.socialKids.at() : null }, o);
     if (trail.length && trail[0].f === f.id) return go(plainStep(trail[0]), [], -1, o);
-    if (f.id !== face || q) go({ f: f.id }, [], 0, o);
+    if (f.id !== face || q) {
+      const root0 = trail[0], old = sheetNow();
+      if (root0) seen.set(root0.f, root0.y || 0); else if (!q && old) seen.set(face, old.scrollTop);
+      go({ f: f.id, y: q ? 0 : seen.get(f.id) }, [], 0, o);
+    }
     return undefined;
   }
   /** 奥へ一歩。道に居る頁なら、積まずにそこまで戻る（関係図は新しい中心で）。いまの頁なら中心だけ替える。 */
@@ -231,7 +237,7 @@
     render();
     const now = sheetNow(), sc = KN.app.scrollerOf(root);
     if (sc && sc !== now) sc.scrollTop = 0;
-    else if (now && dir < 0 && !now.matches(".sc-split")) now.scrollTop = s.y || 0;
+    else if (now && (dir < 0 || s.y) && !now.matches(".sc-split")) now.scrollTop = s.y || 0;
     if (dir && !o.still && old && now && ![old, now].some((x) => x.matches(".sc-split"))) slide(old, now, dir, y, top - els.body.getBoundingClientRect().top);
   }
   /** 一歩 s の紙を組む（いまは替えない。左端で引くあいだ後ろに見せる一枚）。 */
