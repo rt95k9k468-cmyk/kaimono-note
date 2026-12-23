@@ -571,7 +571,6 @@
      （空いた年を置くと、書かなかった年の一覧になる）。頁＝日記か、した・買った（からだ・食事は数えない）。
      出すのは今日の紙だけ、「いまごろ・年々」（showThen）と日記の鍵が効く。日の鍵から引くだけ（KN.dayPage）。 */
   const hasDiary = (d) => !!(d && (String(d.memo || "").trim() || store.memoOut(d)));
-  /* any：どの日の頁にも（先の日も。前の年の同じ日は先の日から見ても過ぎている）。 */
   const showYears = (day, any) => (any || day === U.todayKey()) && S().showThen !== false && !diaryShut();
 
   /** 頁の小さな写しの一行：日記の最初の一行（頭の日付・育休の行は飛ばす）。読めなければその旨。 */
@@ -704,7 +703,7 @@
           + line("した", y.did) + line("買った", y.got) + `</div>`).join(""))}
       </section>
     `);
-    /* 日記の無い年（した・買ったの行だけ）は、押すとその日へ。 */
+    /* 日記の無い年は、押すとその日へ。 */
     sec.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
       KN.motion.fire("select");
       (go || goHere)(b.dataset.go);
@@ -1033,8 +1032,7 @@
     return store.swapMemos(plan());
   }
 
-  /* opts.over：ほかの紙の上に重ねる（設定の「日記の抜け」から）。設定の中では紙が「設定の一枚」になり、
-     上の紙の下に潜るので、紙のまま開く（as: "dialog" は ui.sheet で一枚へ移さない印。形は変わらない）。 */
+  /* opts.over：紙の上に重ねる（設定の中でも一枚に移さず紙のまま）。 */
   function openLogSheet(day, opts) {
     /* 開いた直後（写しとの突き合わせの途中）は開きません。大きな保存場所を
        読めなかった日は、本文の欄を出さずに開きます——起きた・寝たは本文では
@@ -2291,8 +2289,7 @@
     if (any) el.append(any);
     /* まだ来ていない日は、見るだけ。daily の中からは行けませんが、見ている
        日は全タブで一つなので、やることで来週を見たまま移ってくると、ここに
-       その日が来ます（docs/shared-header.md）。書き込む口は閉じておきます。
-       いまごろ（前の年の日記を読むだけ・その日へ移るだけ）は押せる。 */
+       その日が来ます（docs/shared-header.md）。書き込む口は閉じておきます（いまごろは押せる）。 */
     if (day > U.todayKey()) { [...el.children].forEach((c) => { if (c !== then) c.inert = true; }); el.classList.add("is-ahead"); }
     return el;
   }
@@ -2421,8 +2418,8 @@
     midPage, midSig,   // midPage・midSig：tasks の今日の面の頭（構4a）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
-    pen: (day) => openPost(day, null),
-    write: (day) => openLogSheet(day, { over: true }) };   // その日の log の紙（設定の「日記の抜け」から。daily へ移らない）   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
+    pen: (day) => openPost(day, null),   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
+    write: (day) => openLogSheet(day, { over: true }) };   // 設定の「日記の抜け」から
 
   /* 開いたら一度、落ち着いてから（立ち上がりの一拍を重くしない）。 */
   window.addEventListener("load", () => setTimeout(() => {

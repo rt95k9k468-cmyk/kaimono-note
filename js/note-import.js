@@ -713,5 +713,5 @@
   setTimeout(takeInbox, 9000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") takeInbox(); });
 
-  KN.noteImport = { md5, enml, parse, keysOf, count, run, batches, open, show, pdfText, keepOriginals, takeInbox, inboxText };
+  KN.noteImport = { md5, enml, parse, keysOf, count, run, batches, open, show, pdfText, keepOriginals, takeInbox, inboxText, decode };
 })();

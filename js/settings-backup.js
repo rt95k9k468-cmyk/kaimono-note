@@ -212,78 +212,21 @@
     KN.ui.sheet({ title: "記録の点検", content: body, guard: false, as: "dialog" });
   }
 
-  /* ---------------- 日記の抜けを探す（日付だけ・記録は変えない） ----------------
-     取り込み道具は、日付の見出しの書き方がその日だけ違うと、その日を切り出せず、元の並びで直前の日に
-     繋ぐ（pickBest が厳しい書式を選ぶので、一割までは黙って起きる。元が新しい順なら後の日の側に）。
-     その跡＝本文の行頭に、前後の書いた日のあいだの日付（年・和暦・年なし）があり、その日が空。
-     ほかに、本文を外した行で写しに本文が無い日と、書いた期間で本文の無い日（続く日は一行に）。
-     本文は見せない・数は言わない（daily は数えない）。 */
-  const GAP_END = "(?=$|[\\sT（(［[]|[日月火水木金土]曜)";
-  const GAP_HEADS = [
-    [new RegExp(`^(\\d{4})\\s*[年/.\\-]\\s*(\\d{1,2})\\s*[月/.\\-]\\s*(\\d{1,2})\\s*日?${GAP_END}`), (m) => [+m[1], +m[2], +m[3]]],
-    [new RegExp(`^(令和|平成)\\s*(\\d{1,2}|元)\\s*年\\s*(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日${GAP_END}`),
-      (m) => [(m[1] === "令和" ? 2018 : 1988) + (m[2] === "元" ? 1 : +m[2]), +m[3], +m[4]]],
-    [new RegExp(`^(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*日${GAP_END}`), (m) => [0, +m[1], +m[2]]],
-  ];
+  /* ---- 日記の抜けを探す（日付だけ・記録は変えない。docs/storage.md）---- */
+  /* 書いた期間で本文の無い日と、本文を外した行で写しに本文の無い日（out）。新しい順。 */
   function diaryGaps(days, isOut) {
-    const has = (d) => !!(d && String(d.memo || "").trim());
-    const by = new Map(days.map((d) => [d.date, d]));
-    const written = [...new Set(days.filter(has).map((d) => d.date))].sort();
-    const p2 = (n) => String(n).padStart(2, "0");
-    const key = (t) => `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`;
-    const at = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
-    const real = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? key(t) : null; };
-    /* 年の無い見出しは、その行の日にいちばん近い年。 */
-    const dateOf = (line, day) => {
-      for (const [re, ymd] of GAP_HEADS) {
-        const m = re.exec(line);
-        if (!m) continue;
-        const [y, mo, d] = ymd(m);
-        if (y) return real(y, mo, d);
-        const y0 = +day.slice(0, 4);
-        return [y0 - 1, y0, y0 + 1].map((yy) => real(yy, mo, d)).filter(Boolean)
-          .sort((a, b) => Math.abs(at(a) - at(day)) - Math.abs(at(b) - at(day)))[0] || null;
-      }
-      return null;
-    };
-    const seen = new Map();
-    written.forEach((day, i) => {
-      const prev = written[i - 1] || "0000", next = written[i + 1] || "9999";
-      String(by.get(day).memo).split("\n").forEach((line) => {
-        const k = dateOf(line.normalize("NFKC").trim(), day);
-        if (k && k !== day && k > prev && k < next && !seen.has(k) && !isOut(by.get(k))) seen.set(k, { day: k, in: day });
-      });
-    });
-    days.forEach((d) => { if (isOut(d) && !seen.has(d.date)) seen.set(d.date, { day: d.date, out: true }); });
-    /* 書いた期間で本文の無い日。続く日は一行（day 〜 to）。 */
-    const done = new Set(written);
-    let run = null;
-    if (written.length) {
-      for (let t = at(written[0]); key(t) <= written[written.length - 1]; t.setDate(t.getDate() + 1)) {
-        const k = key(t);
-        if (done.has(k) || seen.has(k)) { run = null; continue; }
-        if (run) run.to = k;
-        else { run = { day: k, empty: true }; seen.set(k, run); }
-      }
+    const U = KN.util, done = new Set(days.filter((d) => String(d.memo || "").trim()).map((d) => d.date));
+    const out = new Set(days.filter(isOut).map((d) => d.date)), keys = [...done].sort(), list = [...out].map((day) => ({ day, out: true }));
+    for (let t = keys.length ? U.dayDate(keys[0]) : null; t && U.dayKey(t) <= keys[keys.length - 1]; t.setDate(t.getDate() + 1)) {
+      if (!done.has(U.dayKey(t)) && !out.has(U.dayKey(t))) list.push({ day: U.dayKey(t) });
     }
-    return [...seen.values()].sort((a, b) => (a.day < b.day ? 1 : -1));
+    return list.sort((a, b) => (a.day < b.day ? 1 : -1));
   }
-  /* 一日ずつの行（続く日もほどく）。「書く」でその日の log の紙を上に重ねる（daily へ移らない）。
-     本文が入った日は行ごと消える。写しに無い日は書かせない（openLogSheet も本文の欄を出さない）。 */
   function openDiaryGaps() {
     if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
     if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
-    const list = diaryGaps(store.get().archive.days || [], store.memoOut);
-    if (!list.length) { KN.ui.toast("見つかりませんでした"); return; }
-    const p2 = (n) => String(n).padStart(2, "0");
-    const rows = [];
-    list.forEach((g) => {
-      if (!g.to) { rows.push(g); return; }
-      const run = [];
-      const [y, m, d] = g.day.split("-").map(Number);
-      for (let t = new Date(y, m - 1, d, 12), k = g.day; k <= g.to; t.setDate(t.getDate() + 1), k = `${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`) run.push({ day: k, empty: true });
-      rows.push(...run.reverse());
-    });
+    const rows = diaryGaps(store.get().archive.days || [], store.memoOut);
+    if (!rows.length) { KN.ui.toast("見つかりませんでした"); return; }
     const A = KN.screens && KN.screens.archive;
     const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
     /* 月ごとに、一日一行。左の列にその日、行はまだ書いていない罫、右に筆（押す所は行ぜんぶ）。 */
@@ -292,7 +235,7 @@
     rows.forEach((g) => {
       if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(jp(`${mo}-01`).slice(0, -2))}</h3>`)); }
       const can = !g.out && A && A.write, row = node(can ? html`<button type="button" class="row js-write" aria-label="${jp(g.day)}を書く"></button>` : html`<div class="row"></div>`);
-      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${g.out ? "写しに無い" : g.in ? `${jp(g.in).slice(5)}の中` : ""}</span>`));
+      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${g.out ? "写しに無い" : ""}</span>`));
       if (can) row.append(node(html`<span class="row-chevron">${icon("edit")}</span>`));
       row.dataset.day = g.day;
       body.append(row);
@@ -303,7 +246,7 @@
       KN.motion.fire("select");
       A.write(b.dataset.day);
     });
-    /* 書いた日は消す（打った先から保存されるので、store の知らせで見る）。 */
+    /* 書いた日は消す。 */
     const off = store.subscribe(() => {
       body.querySelectorAll(".row[data-day]").forEach((el) => {
         const d = store.dayLog(el.dataset.day);
@@ -643,116 +586,69 @@
     } });
   }
 
-  /* 控え（.json）のほか、ほかのアプリの日記もそのまま（2026年12月23日・利用者）：簡単日記などの .txt、
-     ジャーナルの書き出し（フォルダを「圧縮」した .zip か Entries の .html）。いくつでも、混ぜても。 */
+  /* 控え（.json）か、ほかのアプリの日記（.txt・ジャーナルの .zip／.html。いくつでも）。 */
   function diaryImportInput() {
-    const file = node(html`<input type="file" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt,text/html,.html,.htm" class="js-diary-file" hidden>`);
+    const file = node(html`<input type="file" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt,.html,.htm" class="js-diary-file" hidden>`);
     file.addEventListener("change", async () => {
-      const fs = [...(file.files || [])];
+      const fs = [...(file.files || [])], j = fs.filter((f) => /\.json$/i.test(f.name));
       file.value = "";
-      if (!fs.length) return;
-      const sealed = fs.filter((f) => /\.json$/i.test(f.name) || /json/.test(f.type || ""));
-      if (!sealed.length) { importDiarySources(fs); return; }
-      if (fs.length > 1) { KN.ui.toast("控え（.json）は一つずつ選んでください（何も変えていません）", { long: true }); return; }
+      if (!j.length) { if (fs.length) importDiarySources(fs); return; }
+      if (fs.length > 1) { KN.ui.toast("控え（.json）は一つずつ選んでください"); return; }
       let text = "";
-      try { text = await sealed[0].text(); } catch (err) { text = ""; }
+      try { text = await j[0].text(); } catch (err) { text = ""; }
       importDiaryFile(text);
     });
     return file;
   }
 
-  /* 日記の写しの突き合わせが済む前に書くと、写しから戻るはずの本文と
-     行き違います（書き出しと同じ門）。大きな保存場所を読めなかった日も
-     入れません——daily の本文は書かせない日なので（docs/storage.md）。 */
+  /* 写しの突き合わせの前と、大きな保存場所を読めない日は入れない。 */
   function diaryGate() {
-    const diaryNow = KN.diaryIdb ? KN.diaryIdb.body() : "ok";
-    if (diaryNow === "loading") {
-      KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度選んでください");
-      return false;
-    }
-    if (diaryNow === "off") {
-      KN.diaryIdb.retry();
-      KN.ui.toast("日記の保存場所を読めない日なので、取り込めません（何も変えていません）", { long: true });
-      return false;
-    }
-    return true;
+    const now = KN.diaryIdb ? KN.diaryIdb.body() : "ok";
+    if (now === "loading") KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度選んでください");
+    else if (now === "off") { KN.diaryIdb.retry(); KN.ui.toast("日記の保存場所を読めない日なので、取り込めません（何も変えていません）", { long: true }); }
+    return now === "ok";
   }
 
-  /* ほかのアプリの日記を、取り込み道具を通さずに（合言葉なし）。**いつも空いた日だけ**——本文のある日には
-     一字も触れない（すでにたくさん入っているので、全部渡しても抜けた日だけ埋めたい・利用者）。
-     - ジャーナル（.zip・.html）：読み方は道具の journalDay と同じ。日付はファイル名、無ければ .pageHeader。
-       .pageHeader と写真・地図（.assetGrid）の字は入れない。zip は KN.noteNotion で要るところだけ読む（Zip64 も）。
-     - .txt（簡単日記など）：その行が日付だけ（「2021年8月3日 火曜日」。曜日は無くても・括弧でも）の行で切る。
-       道具の厳しい書式と違い、曜日の有無が混ざっても前の日に繋がらない。字の符号は道具の textOf と同じ見分け。
-     - 同じ日が二つ以上（同じ日の記事・別のファイル）は名前の順に空行で繋ぐ（同じ文の二度目は足さない）。 */
-  const JOURNAL_DROP = ".pageHeader, .assetGrid, .gridItem, script, style, img, video, audio, picture, svg, figure, noscript";
-  const p2d = (n) => String(n).padStart(2, "0");
-  const realDay = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? `${y}-${p2d(m)}-${p2d(d)}` : null; };
+  /* ほかのアプリの日記はいつも空いた日だけ（docs/storage.md）。ジャーナルは道具の journalDay と同じ読み方。 */
+  const realDay = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? KN.util.dayKey(t) : null; };
+  const tidyBody = (t) => t.replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   function journalEntry(src, name) {
     const b = new DOMParser().parseFromString(src, "text/html").body;
-    if (!b) return null;
-    let m = /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop());
-    const head = b.querySelector(".pageHeader");
-    if (!m && head) m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(head.textContent || "");
+    const m = /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop()) || /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec((b.querySelector(".pageHeader") || {}).textContent || "");
     const date = m && realDay(+m[1], +m[2], +m[3]);
     if (!date) return null;
-    b.querySelectorAll(JOURNAL_DROP).forEach((e) => e.remove());
+    b.querySelectorAll(".pageHeader,.assetGrid,script,style,noscript").forEach((e) => e.remove());
     b.querySelectorAll("br").forEach((e) => e.replaceWith("\n"));
-    b.querySelectorAll("p, div, li, h1, h2, h3, h4, h5, h6, tr, blockquote").forEach((e) => e.append("\n"));
-    const body = (b.textContent || "").replace(/\u00a0/g, " ").replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    return { date, body };
+    b.querySelectorAll("p,div,li,h1,h2,h3,h4,h5,h6,tr,blockquote").forEach((e) => e.append("\n"));
+    return { date, body: tidyBody(b.textContent.replace(/\u00a0/g, " ")) };
   }
-  const TXT_HEAD = /^[ \t\u3000]*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[ \t\u3000]*(?:[（(]?\s*[日月火水木金土](?:曜日?)?\s*[)）]?)?[ \t\u3000]*$/;
+  const TXT_HEAD = /^[ \t\u3000]*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[ \t\u3000]*(?:[（(]?[日月火水木金土](?:曜日?)?[)）]?)?[ \t\u3000]*$/;
   function textDays(text) {
     const out = [];
-    let cur = null;
-    String(text).replace(/^\ufeff/, "").split(/\r?\n/).forEach((line) => {
-      const m = TXT_HEAD.exec(line);
-      const d = m && realDay(+m[1], +m[2], +m[3]);
-      if (d) { cur = { date: d, lines: [] }; out.push(cur); } else if (cur) cur.lines.push(line);
+    text.replace(/^\ufeff/, "").split(/\r?\n/).forEach((l) => {
+      const m = TXT_HEAD.exec(l), d = m && realDay(+m[1], +m[2], +m[3]);
+      if (d) out.push({ date: d, body: "" }); else if (out.length) out[out.length - 1].body += `${l}\n`;
     });
-    return out.map((c) => ({ date: c.date, body: c.lines.join("\n").replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() }));
-  }
-  function textOfBytes(buf) {
-    const b = new Uint8Array(buf);
-    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
-    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
-    try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (_) { /* 次へ */ }
-    try { return new TextDecoder("shift_jis").decode(b); } catch (_) { return new TextDecoder().decode(b); }
+    return out.map((c) => ({ date: c.date, body: tidyBody(c.body) }));
   }
   async function importDiarySources(files) {
     if (!diaryGate()) return;
     KN.ui.toast("日記を読んでいます…");
-    const Z = KN.noteNotion;
-    const flat = (t) => String(t).normalize("NFKC").replace(/\s+/g, "");
-    const by = new Map();
+    const Z = KN.noteNotion, by = new Map(), flat = (t) => t.normalize("NFKC").replace(/\s+/g, ""), byName = (a, b) => a.name.localeCompare(b.name);
     let broken = 0;
     const add = (r) => {
-      if (!r) { broken++; return; }
-      if (!r.body) return;
-      const cur = by.get(r.date);
-      if (!cur) by.set(r.date, r.body);
-      else if (!flat(cur).includes(flat(r.body))) by.set(r.date, `${cur}\n\n${r.body}`);
+      const cur = r && by.get(r.date);
+      if (!r) broken++;
+      else if (r.body && !(cur && flat(cur).includes(flat(r.body)))) by.set(r.date, cur ? `${cur}\n\n${r.body}` : r.body);
     };
-    const byName = (a, b) => a.name.localeCompare(b.name);
-    for (const f of files.slice().sort(byName)) {
+    for (const f of files.sort(byName)) {
       try {
-        if (/\.zip$/i.test(f.name) || /zip/.test(f.type || "")) {
-          const all = Z && Z.listOf ? await Z.listOf(f) : null;
-          if (!all) { broken++; continue; }
-          const pages = all.filter((e) => /\.html?$/i.test(e.name) && !/(^|\/)index\.html?$/i.test(e.name) && !/(^|\/)(__MACOSX\/|\.)/.test(e.name)).sort(byName);
-          for (const e of pages) {
-            let r = null;
-            try { r = journalEntry(await (await Z.openOf(f, e)).text(), e.name); } catch (err) { r = null; }
-            add(r);
+        if (/\.zip$/i.test(f.name)) {
+          for (const e of (await Z.listOf(f)).filter((x) => /\.html?$/i.test(x.name) && !/(^|\/)(index\.html?$|__MACOSX\/|\.)/i.test(x.name)).sort(byName)) {
+            add(await Z.openOf(f, e).then((x) => x.text()).then((t) => journalEntry(t, e.name)).catch(() => null));
           }
-        } else if (/\.html?$/i.test(f.name)) {
-          if (!/^index\.html?$/i.test(f.name)) add(journalEntry(await f.text(), f.name));
-        } else {
-          const days = textDays(textOfBytes(await f.arrayBuffer()));
-          if (!days.length) broken++;
-          days.forEach(add);
-        }
+        } else if (/\.html?$/i.test(f.name)) add(journalEntry(await f.text(), f.name));
+        else { const d = textDays(KN.noteImport.decode(new Uint8Array(await f.arrayBuffer())) || ""); if (!d.length) broken++; d.forEach(add); }
       } catch (err) { broken++; }
     }
     if (!by.size) { KN.ui.toast("日記が見つかりませんでした（何も変えていません）", { long: true }); return; }
@@ -807,7 +703,6 @@
     importDiaryList(list, broken);
   }
 
-  /* 開いた日記（控え・ジャーナルの zip）を入れる。broken：開けなかった・日付の読めなかったものの数（言うのは有無だけ）。 */
   async function importDiaryList(list, broken, opts) {
     const onlyEmpty = !!(opts && opts.onlyEmpty);
 
@@ -820,8 +715,6 @@
       return;
     }
     let replace = "grow";
-    /* 空いた日だけ（2026年12月17日・利用者）：抜けた日を他のアプリの控えから埋めるとき、本文のある日には
-       一字も触れない。閉じたら今までどおり（このあと「取り込みますか？」で止められる）。 */
     if (onlyEmpty) replace = "";
     else if (first.grow || first.differ) {
       const only = await KN.ui.confirm({

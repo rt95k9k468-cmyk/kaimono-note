@@ -165,22 +165,16 @@ async function run(choice) {
   }), DAYS.grow);
   t.check("大きな保存場所の写しも同じ文", copy === (only ? MINE.grow : THEIRS.grow), String(copy));
 
-  /* 日記の抜けを探す：前後の書いた日のあいだの日付の見出し（年・和暦・年なし。どちら側に繋がっても）、写しに無い日、
-     書いた期間で本文の無い日（続く日は一行）。日付だけ・新しい順。 */
+  /* 日記の抜けを探す：書いた期間で本文の無い日と、写しに無い日。日付だけ・新しい順。 */
   const gaps = await page.evaluate(() => KN.settingsParts.diaryGaps([
-    { date: "2023-04-17", memo: "一\n2023年4月18日\n火曜日\n二\n２０２３年４月１９日 水曜日\n三" },
-    { date: "2023-04-20", memo: "2021年8月2日\n2023年4月21日は雨\n2023年5月1日 引っ越し" },
-    { date: "2023-04-25", memo: "2023.4.26（水）\n四" },
-    { date: "2023-04-27", memo: "", memoOut: true },
-    { date: "2023-04-28", memo: "五" },
-    { date: "2023-04-30", memo: "六\n5月1日(月)\n七" },
-    { date: "2023-05-03", memo: "令和5年5月2日 火曜日\n八" },
-  ], KN.store.memoOut));
-  t.check("抜け：繋がった見出しの日（前後とも）・写しに無い日・本文の無い日（文の中の日付・遠い日付は拾わない）",
-    JSON.stringify(gaps) === JSON.stringify([{ day: "2023-05-02", in: "2023-05-03" }, { day: "2023-05-01", in: "2023-04-30" },
-      { day: "2023-04-29", empty: true }, { day: "2023-04-27", out: true }, { day: "2023-04-26", in: "2023-04-25" },
-      { day: "2023-04-21", empty: true, to: "2023-04-24" }, { day: "2023-04-19", in: "2023-04-17" }, { day: "2023-04-18", in: "2023-04-17" }]),
-    JSON.stringify(gaps));
+    { date: "2023-04-17", memo: "一" },
+    { date: "2023-04-20", memo: "二" },
+    { date: "2023-04-22", memo: "", memoOut: true },
+    { date: "2023-04-23", memo: "  " },
+    { date: "2023-04-24", memo: "三" },
+  ], KN.store.memoOut).map((g) => g.day + (g.out ? "*" : "")));
+  t.check("抜け：書いた期間で本文の無い日（空白だけも）と写しに無い日（*）・新しい順",
+    gaps.join() === "2023-04-23,2023-04-22*,2023-04-21,2023-04-19,2023-04-18", gaps.join());
   await page.evaluate(() => KN.store.setDayLog("2026-04-08", { memo: "試験の後の日" }));   // 4月7日が空く
   await page.locator(".set-layer:last-child .set-row", { hasText: "日記の抜けを探す" }).click();
   const gapSheet = page.locator(".sheet, [role=dialog]", { hasText: "日記の抜け" }).last();
