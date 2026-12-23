@@ -361,20 +361,20 @@
   /** 控えを取ってから。取れなければ断る。 */
   async function guard(reason) {
     const snap = KN.backup && KN.backup.take ? await KN.backup.take(reason, { force: true }).catch(() => "failed") : "failed";
-    if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return false; }
+    if (snap === "failed") { KN.ui.toast("バックアップを作成できなかったため、変更を中止しました", { long: true }); return false; }
     return true;
   }
 
   /** 先に見せる紙 → 控え → 整理する。数を出すのはこの紙の中だけ。 */
   function preview() {
     const p = plan();
-    if (empty(p)) { KN.ui.toast("整理するものはありません"); return null; }
+    if (empty(p)) { KN.ui.toast("整理するノートはありません"); return null; }
     const P = S();
     const body = node(html`<div class="stack"></div>`);
-    if (p.books.length) body.append(P.card(row("Notion：ノートブックに", p.books.length)), P.more("ノートブックの名前", p.books.join(" ／ ")));
-    if (p.ev.length) body.append(P.card(row("Evernote：一冊に", p.ev.length)), P.more("Evernote の中", p.ev.join(" ／ ")));
-    if (p.order) body.append(P.card(row("Notion の並びに", p.order)));
-    if (p.fixed) body.append(P.card(row("ノートブックの頭", p.fixed)));
+    if (p.books.length) body.append(P.card(row("Notion：ノートブックに分類", p.books.length)), P.more("ノートブックの名前", p.books.join(" ／ ")));
+    if (p.ev.length) body.append(P.card(row("Evernote：1つのノートブックに統合", p.ev.length)), P.more("Evernote の内訳", p.ev.join(" ／ ")));
+    if (p.order) body.append(P.card(row("Notion と同じ並び順に変更", p.order)));
+    if (p.fixed) body.append(P.card(row("ノートブックのトップページ", p.fixed)));
     const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">整理する</span></button></div>`);
     const go = foot.querySelector(".js-tidy");
     const word = foot.querySelector(".js-word");
@@ -384,7 +384,7 @@
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "バックアップを取っています";
+      word.textContent = "バックアップを作成しています";
       if (!(await guard("整理する前"))) { busy = false; go.disabled = false; word.textContent = "整理する"; return; }
       try {
         /* 控えを待つあいだに変わっていてもよいよう、計画は書く直前に立て直す。 */
@@ -403,22 +403,22 @@
   /** リンクのとおりに中へ：先に見せる紙 → 控え → 移す。戻すのは「…の整理を戻す」（その場の「元に戻す」も）。 */
   function linkPreview() {
     const p = linkPlan();
-    if (empty(p)) { KN.ui.toast("中へ移すものはありません"); return null; }
+    if (empty(p)) { KN.ui.toast("子ノートにするノートはありません"); return null; }
     const P = S();
     const body = node(html`<div class="stack"></div>`);
-    body.append(P.card(row("中へ移す", p.moved)), P.more("どこへ", p.pairs.map(([c, up]) => `${up} › ${c}`).join(" ／ ")));
-    if (p.unsure.length) body.append(P.card(row("迷うのでそのまま", p.unsure.length)), P.more("いくつもから指されている・輪になる", p.unsure.join(" ／ ")));
-    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">中へ移す</span></button></div>`);
+    body.append(P.card(row("子ノートにする", p.moved)), P.more("移動先", p.pairs.map(([c, up]) => `${up} › ${c}`).join(" ／ ")));
+    if (p.unsure.length) body.append(P.card(row("変更しないノート", p.unsure.length)), P.more("複数のノートからリンクされている・リンクが循環している", p.unsure.join(" ／ ")));
+    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">子ノートにする</span></button></div>`);
     const go = foot.querySelector(".js-tidy");
     const word = foot.querySelector(".js-word");
     let busy = false;
-    const h = KN.ui.sheet({ title: "リンクのとおりに中へ", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "リンクに沿って階層化", content: body, footer: foot });
     go.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "バックアップを取っています";
-      if (!(await guard("リンクのとおりに中へ移す前"))) { busy = false; go.disabled = false; word.textContent = "中へ移す"; return; }
+      word.textContent = "バックアップを作成しています";
+      if (!(await guard("リンクのとおりに中へ移す前"))) { busy = false; go.disabled = false; word.textContent = "子ノートにする"; return; }
       let done = null;
       try {
         done = await apply(linkPlan());
@@ -428,17 +428,17 @@
         return;
       }
       h.close();
-      KN.ui.toast("中へ移しました", { action: { label: "元に戻す", onClick: () => undo(done.at) } });
+      KN.ui.toast("子ノートにしました", { action: { label: "元に戻す", onClick: () => undo(done.at) } });
     });
     return h;
   }
 
   /** 「整理を戻す」：訊いてから、控えを取って戻す。 */
   function undo(at, done, o) {
-    const w = o || { title: "整理を戻す", message: "整理する前の場所と並びに戻します。" };
-    return KN.ui.confirm({ title: w.title, message: w.message, okLabel: "戻す" }).then(async (ok) => {
+    const w = o || { title: "整理を元に戻す", reason: "整理を戻す前", message: "整理する前の場所と並び順に戻します。" };
+    return KN.ui.confirm({ title: w.title, message: w.message, okLabel: "元に戻す" }).then(async (ok) => {
       if (!ok) return false;
-      if (!(await guard(`${w.title}前`))) return false;
+      if (!(await guard(w.reason))) return false;
       try {
         await KN.notes.reshape([], undoPlan(at));
       } catch (_) {
@@ -446,7 +446,7 @@
         return false;
       }
       if (done) done();
-      KN.ui.toast("戻しました");
+      KN.ui.toast("元に戻しました");
       return true;
     });
   }
@@ -586,18 +586,18 @@
     const P = S();
     const body = node(html`<div class="stack"></div>`);
     body.append(P.card(p.books.map((nb) => node(html`<div class="set-row"><span class="set-title">${nb}</span></div>`))));
-    if (p.moved.length) body.append(P.card(row("archive へ", p.moved.length)), P.more("どれ", p.moved.join(" ／ ")));
-    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">消す</span></button></div>`);
+    if (p.moved.length) body.append(P.card(row("archive に移動", p.moved.length)), P.more("対象のノート", p.moved.join(" ／ ")));
+    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">削除</span></button></div>`);
     const go = foot.querySelector(".js-tidy");
     const word = foot.querySelector(".js-word");
     let busy = false;
-    const h = KN.ui.sheet({ title: "使っていない冊を消しますか？", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "使っていないノートブックを削除しますか？", content: body, footer: foot });
     go.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "バックアップを取っています";
-      if (!(await guard("使っていない冊を消す前"))) { busy = false; go.disabled = false; word.textContent = "消す"; return; }
+      word.textContent = "バックアップを作成しています";
+      if (!(await guard("使っていない冊を消す前"))) { busy = false; go.disabled = false; word.textContent = "削除"; return; }
       try {
         await oldApply(oldPlan());
       } catch (_) {
@@ -607,7 +607,7 @@
       }
       h.close();
       if (done) done();
-      KN.ui.toast("消しました");
+      KN.ui.toast("削除しました");
     });
     return h;
   }
@@ -622,22 +622,22 @@
   /** 先に見せる紙 → 控え → 分ける。 */
   function sixPreview(done) {
     const p = sixPlan();
-    if (!p.moved) { KN.ui.toast("分けるものはありません"); return null; }
+    if (!p.moved) { KN.ui.toast("分類するノートはありません"); return null; }
     const P = S();
     const body = node(html`<div class="stack"></div>`);
     body.append(P.card(SHELVES.filter((nb) => p.by[nb]).map((nb) => row(nb, p.by[nb]))));
-    if (p.missing.length) body.append(P.card(row("見つからないのでそのまま", p.missing.length)), P.more("どれ", p.missing.join(" ／ ")));
-    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">分ける</span></button></div>`);
+    if (p.missing.length) body.append(P.card(row("見つからなかったノート", p.missing.length)), P.more("対象のノート", p.missing.join(" ／ ")));
+    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">分類する</span></button></div>`);
     const go = foot.querySelector(".js-tidy");
     const word = foot.querySelector(".js-word");
     let busy = false;
-    const h = KN.ui.sheet({ title: "6つに分ける", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "6つのノートブックに分類", content: body, footer: foot });
     go.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "バックアップを取っています";
-      if (!(await guard("6つに分ける前"))) { busy = false; go.disabled = false; word.textContent = "分ける"; return; }
+      word.textContent = "バックアップを作成しています";
+      if (!(await guard("6つに分ける前"))) { busy = false; go.disabled = false; word.textContent = "分類する"; return; }
       try {
         await sixApply(sixPlan());
       } catch (_) {
@@ -647,7 +647,7 @@
       }
       h.close();
       if (done) done();
-      KN.ui.toast("分けました");
+      KN.ui.toast("分類しました");
     });
     return h;
   }
@@ -682,24 +682,24 @@
     KN.notes.list().forEach((n) => { if (n.org && n.org.k === "ask") set.add(n.org.at); });
     return [...set].sort().reverse();
   }
-  const askUndo = (at, done) => undo(at, done, { title: "thinking へ移したのを戻す", message: "ノートブックなしに戻します。" });
+  const askUndo = (at, done) => undo(at, done, { title: "thinking への移動を元に戻す", reason: "thinking へ移したのを戻す前", message: "未分類に戻します。" });
   function askPreview(done) {
     const p = askPlan();
-    if (!p.moved.length) { KN.ui.toast("移すものはありません"); return null; }
+    if (!p.moved.length) { KN.ui.toast("移動するノートはありません"); return null; }
     const P = S();
     const body = node(html`<div class="stack"></div>`);
     body.append(P.card(p.moved.map((t) => node(html`<div class="set-row"><span class="set-title">${t}</span></div>`))));
-    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">移す</span></button></div>`);
+    const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-tidy"><span class="js-word">移動</span></button></div>`);
     const go = foot.querySelector(".js-tidy");
     const word = foot.querySelector(".js-word");
     let busy = false;
-    const h = KN.ui.sheet({ title: `${p.moved.length}件を thinking へ`, content: body, footer: foot });
+    const h = KN.ui.sheet({ title: `${p.moved.length}件を thinking に移動`, content: body, footer: foot });
     go.addEventListener("click", async () => {
       if (busy) return;
       busy = true;
       go.disabled = true;
-      word.textContent = "バックアップを取っています";
-      if (!(await guard("問いを thinking へ移す前"))) { busy = false; go.disabled = false; word.textContent = "移す"; return; }
+      word.textContent = "バックアップを作成しています";
+      if (!(await guard("問いを thinking へ移す前"))) { busy = false; go.disabled = false; word.textContent = "移動"; return; }
       let q = null;
       try {
         q = await askApply(askPlan());
@@ -710,7 +710,7 @@
       }
       h.close();
       if (done) done();
-      KN.ui.toast("移しました", { action: { label: "元に戻す", onClick: () => askUndo(q.at, done) } });
+      KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => askUndo(q.at, done) } });
     });
     return h;
   }

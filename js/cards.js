@@ -151,7 +151,7 @@
     v.cur = null;
     v.end = true;
     const had = N.list().find((n) => isSage(n) && headOf(n) === c.text);
-    if (had) { KN.ui.toast("すでに「先哲」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
+    if (had) { KN.ui.toast("すでに「先哲の言葉」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
     const n = N.draft();
     n.notebook = THINK;
     n.tags = [TAG];
@@ -160,7 +160,7 @@
     await N.flush();
     if (N.pending(n.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
     if (onTake) onTake(n);
-    KN.ui.toast("「先哲」に追加しました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
+    KN.ui.toast("「先哲の言葉」に追加しました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
   }
 
   /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説と出典が下に開く（その場で広げる）。 */
@@ -211,7 +211,7 @@
       if (!list.length) { KN.ui.toast("カードを読み込めませんでした"); return; }
       const v = visit();
       const box = node(html`<div class="kc">${cardHtml()}</div>`);
-      const foot = node(html`<div class="kc-acts"><button type="button" class="btn btn-soft js-kc-skip">スキップ</button><button type="button" class="btn btn-soft js-kc-next">次へ</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考えたい</span></button></div>`);
+      const foot = node(html`<div class="kc-acts"><button type="button" class="btn btn-soft js-kc-skip">スキップ</button><button type="button" class="btn btn-soft js-kc-next">次へ</button><button type="button" class="btn btn-primary js-kc-take"><span class="js-kc-take-t">考える</span></button></div>`);
       const paint = () => paintCard(sh.el, v);
       const onSkip = (mark) => () => {
         KN.motion.fire("select");
@@ -230,7 +230,7 @@
         return t;
       });
       const sh = KN.ui.sheet({
-        title: "先哲",
+        title: "先哲の言葉",
         content: box,
         clear: true,
         guard: false,
@@ -271,7 +271,7 @@
     if (!N || N.state() !== "on" || (KN.lock && KN.lock.hides && KN.lock.hides("notes"))) return null;
     const el = node(html`
       <section class="kc-desk" hidden>
-        <span class="kc-desk-t">先哲</span>
+        <span class="kc-desk-t">先哲の言葉</span>
         ${cardHtml("is-desk")}
         <p class="kc-end js-kc-end" hidden>今はここまで</p>
         <div class="kc-desk-acts">

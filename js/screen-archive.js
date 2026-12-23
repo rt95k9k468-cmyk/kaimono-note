@@ -1969,7 +1969,7 @@
         { label: "元に戻す", onClick: () => { if (memoOf(day) === out) store.setDayLog(day, { memo: m }); back(); } },
       ] });
     };
-    NS.pick((id) => { put(id); }, { title: "ノートに移動", fresh: "新規ノート", topics: "thinking" });
+    NS.pick((id) => { put(id); }, { title: "ノートに移動", fresh: "新しいノート", topics: "thinking" });
   }
 
   /* ================================================================

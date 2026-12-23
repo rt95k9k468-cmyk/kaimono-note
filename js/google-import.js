@@ -206,7 +206,7 @@
     const endDay = endDn > dnOf(day) ? dayOf(endDn) : null;
     const past = (endDay || day) < today;
     return {
-      title: ev.title.trim() || "（題なし）", kind: "event", side, due: day, endDay, time: ev.start.time,
+      title: ev.title.trim() || "（無題）", kind: "event", side, due: day, endDay, time: ev.start.time,
       minutes: minutes > 0 ? minutes : null,
       memo: [ev.loc, ev.desc].filter(Boolean).join("\n").slice(0, 2000),
       done: past, doneAt: past ? noon(endDay || day) : null, gid,
@@ -272,7 +272,7 @@
       return s && s.start ? day(s.start) : "";
     };
     (list.items || []).forEach((t) => {
-      const title = String(t.title || "").trim() || "（題なし）";
+      const title = String(t.title || "").trim() || "（無題）";
       const on = sched(t);
       const base = { title, side, memo: String(t.notes || "").slice(0, 2000), flagged: !!t.starred, gid: "t:" + t.id };
       if (t.status === "completed") {
@@ -303,7 +303,7 @@
       const next = occurrences(rule, first, todayDn, todayDn + 800)[0];
       if (!next) return;
       live++;
-      items.push({ title: String(r.title || "").trim() || "（題なし）", side, due: next, gid: "r:" + id, ...form });
+      items.push({ title: String(r.title || "").trim() || "（無題）", side, due: next, gid: "r:" + id, ...form });
     });
     return { items, live };
   }
@@ -495,13 +495,13 @@
     if (!KN.store.todoOut().length) return true;
     if (KN.todoPast) await KN.todoPast.ready().catch(() => {});
     if (!KN.store.todoOut().length) return true;
-    KN.ui.toast("過去のやることを読めていません", { long: true });
+    KN.ui.toast("過去のやることを読み込めていないため、取り込めません", { long: true });
     return false;
   }
 
   async function show(files) {
     if (!(await pastReady())) return;
-    KN.ui.toast("読んでいます");
+    KN.ui.toast("読み込んでいます");
     const { sources, bad } = await read(files).catch(() => ({ sources: [], bad: files.map((f) => f.name) }));
     const have = KN.store.googleIds();
     const today = U.todayKey();
@@ -530,36 +530,36 @@
         sel.addEventListener("change", () => { s.side = sel.value; });
         body.append(pick, P.card(
           s.kind === "calendar" ? row("予定", c.ev) : null,
-          s.kind === "calendar" && c.evPast ? row("　うち過ぎたもの", c.evPast) : null,
-          s.kind === "calendar" && r.live ? row("くり返し", r.live) : null,
-          s.kind === "calendar" && r.expanded ? row("一回ずつにしたくり返し", r.expanded) : null,
+          s.kind === "calendar" && c.evPast ? row("　うち過去の予定", c.evPast) : null,
+          s.kind === "calendar" && r.live ? row("繰り返し", r.live) : null,
+          s.kind === "calendar" && r.expanded ? row("1回ずつに分けた繰り返し", r.expanded) : null,
           s.kind === "contacts" ? row("誕生日", c.ev) : null,
           s.kind === "tasks" ? row("タスク", c.task) : null,
-          s.kind === "tasks" && c.taskDone ? row("　うち済み", c.taskDone) : null,
-          s.kind === "tasks" && r.live ? row("くり返し", r.live) : null,
+          s.kind === "tasks" && c.taskDone ? row("　うち完了済み", c.taskDone) : null,
+          s.kind === "tasks" && r.live ? row("繰り返し", r.live) : null,
           r.had ? row("取り込み済み", r.had) : null
         ));
       });
-      if (p.cut) body.append(P.card(row("入りきらず省いた古い分", p.cut)));
-      if (bad.length) body.append(P.card(row("読めないもの", bad.length)), P.more("読めないもの", bad.join(" ／ ")));
+      if (p.cut) body.append(P.card(row("容量のため省いた古い項目", p.cut)));
+      if (bad.length) body.append(P.card(row("読み込めないもの", bad.length)), P.more("読み込めないもの", bad.join(" ／ ")));
       go.disabled = !total;
     };
     draw();
     body.addEventListener("change", (e) => { if (e.target.matches("select")) draw(); });
-    const h = KN.ui.sheet({ title: "外部アプリから", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "外部アプリから取り込む", content: body, footer: foot });
     let busy = false;
     go.addEventListener("click", async () => {
       if (busy || !total) return;
       busy = true;
       go.disabled = true;
       const word = foot.querySelector(".js-word");
-      word.textContent = "バックアップを取っています";
+      word.textContent = "バックアップを作成しています";
       const snap = KN.backup && KN.backup.take ? await KN.backup.take("取り込む前", { force: true }).catch(() => "failed") : "failed";
       if (snap === "failed") {
         busy = false;
         go.disabled = false;
         word.textContent = "取り込む";
-        KN.ui.toast("バックアップを取れなかったので、取り込んでいません", { long: true });
+        KN.ui.toast("バックアップを作成できなかったため、取り込みを中止しました", { long: true });
         return;
       }
       const made = KN.store.importGoogle(plan(sources, have, today, room).all, new Date().toISOString());
@@ -573,11 +573,11 @@
     const list = KN.store.googleBatches();
     if (!list.length || !(await pastReady())) return;
     const b = list[0];
-    const ok = await KN.ui.confirm({ title: "取り込みを取り消す", message: `${b.n}件を元に戻します。取り込んだあとに直したものは残します。`, okLabel: "取り消す", danger: true });
+    const ok = await KN.ui.confirm({ title: "取り込みを取り消す", message: `${b.n}件を削除します。取り込んだ後に編集した項目は残ります。`, okLabel: "取り消す", danger: true });
     if (!ok) return;
     if (KN.backup && KN.backup.take) await KN.backup.take("取り消す前", { force: true }).catch(() => null);
     const r = KN.store.unimportGoogle(b.batch);
-    KN.ui.toast(r.kept ? `${r.gone}件を戻しました（直した${r.kept}件は残しました）` : `${r.gone}件を戻しました`, { long: !!r.kept });
+    KN.ui.toast(r.kept ? `${r.gone}件を取り消しました（編集済みの${r.kept}件は残しました）` : `${r.gone}件を取り消しました`, { long: !!r.kept });
   }
 
   KN.googleImport = { open: pick, roomLeft, show, undo, read, plan, parseIcs, parseVcf, parseBirthdayText, fromContacts, fromCalendar, fromTaskList, occurrences, rruleOf };

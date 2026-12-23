@@ -274,8 +274,8 @@
       const bits = [];
       if (added.length) bits.push("買うものに" + q(added));
       if (made.length) bits.push("やることに" + q(made));
-      if (bits.length) KN.ui.toast("Siri から" + bits.join("、") + "を入れました");
-      else if (had.length) KN.ui.toast(q(had) + "はもうリストにあります");
+      if (bits.length) KN.ui.toast("Siri から" + bits.join("、") + "を追加しました");
+      else if (had.length) KN.ui.toast(q(had) + "はすでにリストにあります");
     }
     return names.length + todos.length;
   }
@@ -337,7 +337,7 @@
   function pull() {
     if (!configured()) {
       return Promise.resolve({ ok: false, text: null, ver: null, parts: 0,
-                               modern: false, error: "中継所が設定されていません" });
+                               modern: false, error: "中継サーバーが設定されていません" });
     }
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT) : null;
@@ -356,7 +356,7 @@
         if (res.status === 204) return { ok: true, text: null, ver, parts: 0, modern };
         if (!res.ok) {
           return { ok: false, text: null, ver, parts: 0, modern,
-                   error: `中継所が ${res.status} を返しました` };
+                   error: `中継サーバーからエラーが返されました（${res.status}）` };
         }
         return res.text().then((t) => ({
           ok: true, text: String(t == null ? "" : t), ver, parts, modern,
@@ -365,8 +365,8 @@
       .catch((err) => ({
         ok: false, text: null, ver: null, parts: 0, modern: false,
         error: err && err.name === "AbortError"
-          ? "中継所が時間内に答えませんでした"
-          : "中継所に繋がりませんでした（電波か、URLか、中継所の設定）",
+          ? "中継サーバーから時間内に応答がありませんでした"
+          : "中継サーバーに接続できませんでした。通信状況、URL、サーバーの設定を確認してください",
       }))
       .finally(() => { if (timer) clearTimeout(timer); });
   }
@@ -400,7 +400,7 @@
         text = split.rest;
       }
 
-      const nothing = { ok: false, empty: true, error: "中継所に新しいデータはありません",
+      const nothing = { ok: false, empty: true, error: "中継サーバーに新しいデータはありません",
                         added: 0, updated: 0, skipped: 0, modern: res.modern, inbox };
       if (text == null || !text.trim()) { rememberVer(res.ver); return nothing; }
 
@@ -416,7 +416,7 @@
         out = { ...KN.healthSync.importText(fresh, { auto: true }),
                 text, parts: res.parts, modern: res.modern, inbox };
       } catch (err) {
-        out = { ok: false, error: "取り込みの途中で落ちました", added: 0, updated: 0, skipped: 0 };
+        out = { ok: false, error: "取り込み中にエラーが発生しました", added: 0, updated: 0, skipped: 0 };
       }
       /* 版は「受け取ったこと」の印で、「うまく入ったこと」の印ではありません。
          断った便をもう一度取りに行っても、同じものが同じように断られるだけ
@@ -512,11 +512,11 @@
     step = 0;
     idle();
     if (!configured()) {
-      return Promise.resolve({ ok: false, error: "中継所が設定されていません",
+      return Promise.resolve({ ok: false, error: "中継サーバーが設定されていません",
                                added: 0, updated: 0, skipped: 0 });
     }
     if (!force && store.get().settings.dietAutoSync === false) {
-      return Promise.resolve({ ok: false, off: true, error: "自動での取り込みは切ってあります",
+      return Promise.resolve({ ok: false, off: true, error: "自動での取り込みはオフになっています",
                                added: 0, updated: 0, skipped: 0 });
     }
     return once().then((res) => { plan(); return res; });
@@ -594,7 +594,7 @@
     const done = (ok, message) => ({ ok, message, steps });
 
     if (!/^https:\/\/\S+$/.test(target)) {
-      return Promise.resolve(done(false, "https:// で始まるURLを入れてください"));
+      return Promise.resolve(done(false, "https:// で始まる URL を入力してください"));
     }
     const ask = (path, opts) => {
       const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -620,8 +620,8 @@
         modern = res.headers.get("X-Kn-Ver") != null;
         ver0 = res.headers.get("X-Kn-Ver") || "";
         inbox = res.headers.get("X-Kn-Inbox") === "1";
-        note("中継所が新しい形（渡しても消えない）", modern,
-          modern ? "" : "古い形です。設定の「中継所のコードをコピー」から置き直してください");
+        note("サーバーが新しい形式（受信してもデータが残る）", modern,
+          modern ? "" : "古い形式です。設定の「中継サーバーのコードをコピー」から設置し直してください");
         return res.status === 204 ? null : res.text();
       })
       .then((waiting) => {
@@ -638,19 +638,19 @@
         return ask(slot(target), { method: "POST", body: probe });
       })
       .then((res) => {
-        if (!note("置けた", res.ok, "POST " + res.status)) {
+        if (!note("データの送信", res.ok, "POST " + res.status)) {
           throw new Error(res.status === 404
-            ? "道が違います（RELAY_PATH と、アプリのURLの終わりを見比べてください）"
+            ? "合言葉が一致していません（RELAY_PATH と、アプリに設定した URL の末尾を確認してください）"
             : res.status === 500
-              ? "中継所の設定が足りません（RELAY_PATH か、KVの結び付け）"
-              : `中継所が ${res.status} を返しました`);
+              ? "サーバーの設定が不足しています（RELAY_PATH または KV のバインディング）"
+              : `サーバーからエラーが返されました（${res.status}）`);
         }
         // ③ 取る
         return ask(modern ? withSince(target, ver0) : target, { method: "GET" });
       })
       .then((res) => res.text().then((body) => ({ res, body })))
       .then(({ res, body }) => {
-        note("置いたものがそのまま取れた",
+        note("送信したデータの受信",
           res.status === 200 && body.split(SEP).indexOf(probe) >= 0,
           res.status === 200 ? "" : "GET " + res.status);
         const ver1 = res.headers.get("X-Kn-Ver") || "";
@@ -658,36 +658,36 @@
         return ask(modern ? withSince(target, ver1) : target, { method: "GET" });
       })
       .then((res) => {
-        note(modern ? "版が同じなら渡してこない" : "渡したら消えた", res.status === 204,
-          res.status === 204 ? "" : `二度目が ${res.status}（同じ便が二度届きます）`);
+        note(modern ? "同じデータを二重に送らない" : "受信後にデータが削除される", res.status === 204,
+          res.status === 204 ? "" : `2回目の応答が ${res.status}（同じデータが2回届きます）`);
         // ⑤ 試しの便を片づける（新しい形は消えないので、こちらから捨てます）
         return modern ? ask(slot(target), { method: "DELETE" })
                       : Promise.resolve({ ok: true, status: 200 });
       })
       .then((res) => {
         if (modern) {
-          note("試した便を片づけられた", res.ok, res.ok ? "" : "DELETE " + res.status);
+          note("テスト用データの削除", res.ok, res.ok ? "" : "DELETE " + res.status);
         }
         // ⑥ 道が合言葉になっている
         return ask(target + "x", { method: "GET" });
       })
       .then((res) => {
-        note("道が違えば渡さない", res.status === 404, `${res.status}`);
+        note("合言葉が違うときは受信できない", res.status === 404, `${res.status}`);
         const bad = steps.filter((s) => !s.ok);
         return done(bad.length === 0,
           bad.length === 0
-            ? "中継所は正しく動いています" + (imported && imported.ok
-                ? "（待っていたデータも取り込みました：" + KN.healthSync.describe(imported) + "）"
+            ? "中継サーバーは正しく動作しています" + (imported && imported.ok
+                ? "（未受信のデータも取り込みました：" + KN.healthSync.describe(imported) + "）"
                 : "")
               /* 健康データは古いコードでも届くので、止まったことにはしません。
                  Siri から足したい人にだけ要る置き直しです。 */
-              + (inbox ? "" : "。ただし Siri から買うものへ足す受け箱がまだありません——「建てかた」の「中継所のコードをコピー」から置き直すと使えます")
-            : bad[0].name + "…で止まりました" + (bad[0].detail ? "（" + bad[0].detail + "）" : ""));
+              + (inbox ? "" : "。ただし、Siri で買うものを追加するには、「設置方法」の「中継サーバーのコードをコピー」から設置し直してください")
+            : "テストに失敗しました：" + bad[0].name + (bad[0].detail ? "（" + bad[0].detail + "）" : ""));
       })
       .catch((err) => done(false,
         err && err.name === "AbortError"
-          ? "中継所が時間内に答えませんでした"
-          : (err && err.message) || "中継所に繋がりませんでした"));
+          ? "中継サーバーから時間内に応答がありませんでした"
+          : (err && err.message) || "中継サーバーに接続できませんでした"));
   }
 
   KN.healthRelay = { configured, url, setUrl, host, pull, pullAndImport,

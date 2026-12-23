@@ -72,7 +72,7 @@
       KN.seasonArt && KN.seasonArt.credits("notes").length ? S.more("絵の出典", `${KN.seasonArt.SOURCE} ／ ` + KN.seasonArt.credits("notes")
         .map((c) => `${c.kou}：${c.author}『${c.title}』（${c.holder}）`).join(" ／ ")) : null,
       /* 先哲の紙で一度に見送れる枚数（docs/cards-spec.md。設定 cardSkips。reconcile に足さず読むところで既定 3）。 */
-      ...(KN.cards ? [head("先哲"), card(pickRow({
+      ...(KN.cards ? [head("先哲の言葉"), card(pickRow({
         title: "スキップできる枚数", value: `${KN.cards.limit()}枚`,
         onTap: () => choose({
           title: "スキップできる枚数", value: String(KN.cards.limit()),
@@ -343,7 +343,7 @@
     const t = N().tree();
     const out = [];
     const line = (n, d) => {
-      const tail = [n.id.slice(-6),String(n.body || "").trim() ? "" : "□", t.isHead(n.id) ? "頭" : "",
+      const tail = [n.id.slice(-6),String(n.body || "").trim() ? "" : "□", t.isHead(n.id) ? "トップページ" : "",
         n.src && n.src.from ? n.src.from : ""].filter(Boolean).join(" ");
       out.push("  ".repeat(d) + (n.title || "（無題）") + " ·" + tail);
     };
@@ -401,7 +401,7 @@
       const row = node(html`
         <div class="chip-row notes-chips" role="group" aria-label="書き出すノート">
           ${chip("all", "", "すべて")}
-          ${hasFav ? chip("fav", "", icon("star"), "★") : ""}
+          ${hasFav ? chip("fav", "", icon("star"), "スター付き") : ""}
           ${books.map((b) => chip("nb", b, html`<span class="nb-ico" style="--cat:${NS().inkOf("nb", b)}">${icon("book")}</span><span>${b}</span>`))}
           ${tags.map((t) => chip("tag", t, html`${dotOf("tag", t)}<span>${t}</span>`))}
         </div>

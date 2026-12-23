@@ -332,7 +332,7 @@
 
   function landed(undo) {
     KN.motion.fire("drop");
-    KN.ui.toast("移しました", { action: { label: "元に戻す", onClick: () => undo() } });
+    KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => undo() } });
   }
 
   /* ---------------- キー（パソコン） ----------------

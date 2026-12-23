@@ -644,7 +644,7 @@
     const heroMenu = [
       {
         id: "flag",
-        label: () => (flagged ? "★を外す" : "★を付ける"),
+        label: () => (flagged ? "スターを外す" : "スターを付ける"),
         icon: "star",
         onPick: () => { flagged = !flagged; paintHeroFacts(); },
       },
@@ -2242,7 +2242,7 @@
           ${meta.length ? html`<span class="item-meta">${meta}</span>` : ""}
         </button>
         <button class="fav ${t.flagged ? "is-on" : ""}" aria-pressed="${String(!!t.flagged)}"
-                aria-label="${t.title} に★を付ける">${icon("star")}</button>
+                aria-label="${t.title} にスターを付ける">${icon("star")}</button>
       </div>
     `);
     wrap.append(row);
@@ -6397,7 +6397,7 @@
     }
     if (t.shop) {
       const n = store.tripCount();
-      if (n) facts.push(html`<span class="tl-shop">★${n}つ</span>`);
+      if (n) facts.push(html`<span class="tl-shop">買うもの${n}品</span>`);
     }
     if (t.minutes) facts.push(html`<span class="tl-len">${KN.plan.humanSpan(it.minutes)}</span>`);
     if (t.side === "work") facts.push(html`<span class="tl-side">仕事</span>`);
