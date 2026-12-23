@@ -985,7 +985,7 @@
   }
 
   /** 打っているあいだ（.kb-open）、足もとの主の釦が鍵盤の下に隠れている紙は、頭の右に同じ釦を出す——鍵盤を閉じる一手を省く。
-      見えているあいだと「閉じる」（変えていない直す紙。× がある）、値段の鍵盤（決める釦が盤の上に一つある）には出さない。字と押せるかは足もとの写し。 */
+      見えているあいだと「閉じる」（変えていない直す紙。× がある）、値段の鍵盤（決める釦が盤の上に一つある）、まだ押せないうちは出さない。字は足もとの写し。 */
   function topOk(el, foot) {
     const main = foot.querySelector(".btn-primary");
     if (!main || typeof IntersectionObserver !== "function") return;
@@ -994,8 +994,7 @@
     const say = () => {
       const w = main.textContent.trim();
       if (up.textContent !== w) up.textContent = w;
-      up.disabled = main.disabled;
-      up.hidden = seen || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
+      up.hidden = seen || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
     };
     el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());

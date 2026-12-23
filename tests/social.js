@@ -1583,6 +1583,17 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const c5 = (await cal()).title;
   await page.click("#screen-social .sc-plans .js-mode"); await calm(page);
   t.check("カレンダー：次の月・題で今月へ、「一覧」で戻る", c4 === "2027年1月" && c5 === "2026年12月" && !(await page.$("#screen-social .sc-cal")), `${c4}|${c5}`);
+  /* 上の日付を押す＝暦（どの席でも同じ）。ほかの面からでも これから の盤が開いてそこまで送り、もう一度で一覧へ。 */
+  const c6 = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), press = () => document.querySelector("#head .js-day-title").click();
+    KN.screens.social.toFace("log"); await wait(900); press(); await wait(1500);
+    const cal = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-cal"), box = cal && cal.closest(".sc-sheet").getBoundingClientRect(), r = cal && cal.querySelector(".cal-grid").getBoundingClientRect();
+    const out = { face: KN.screens.social.face(), seen: !!r && r.top >= box.top && r.bottom <= box.bottom + 1, label: document.querySelector("#head .js-day-title").getAttribute("aria-label") };
+    press(); await wait(700);
+    out.back = !document.querySelector("#screen-social .sc-cal"); KN.app.scrollerOf(document.querySelector("#screen-social")).scrollTop = 0;
+    return out;
+  });
+  t.check("上の日付を押すと予定の暦が開いて目の前に、もう一度で一覧", c6.face === "home" && c6.seen && c6.back && /押すと予定の暦/.test(c6.label), JSON.stringify(c6));
 
   /* ---------- Phase 5B：daily との連携（今日の札・週と月の重ね・オフ） ---------- */
   await page.evaluate(() => {

@@ -61,6 +61,7 @@
     `));
     els = { nav: root.querySelector(".js-nav"), body: root.querySelector(".js-body"), screen: root, searchBtn: KN.head.els.searchBtn, searchWrap: root.querySelector(".js-search-wrap"),
       search: root.querySelector(".js-search"), searchClear: root.querySelector(".js-search-clear"), mine };
+    KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
     /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
     els.nav.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toFace(b.dataset.id); });
@@ -95,10 +96,10 @@
     KN.socialAiUi.openPaste(t);
   }, true);
 
-  /* 題は今日（曜日つき）。social は日を選ばない席なので、押しても何も起きない。 */
+  /* 題は今日（曜日つき）。押すと、ほかの席と同じく暦＝これからの「カレンダー」（KN.socialHome.calendar）。 */
   function paintTitle() {
     if (!mine()) return;
-    KN.util.paintDayTitleInto(KN.head.els.dayRow, KN.util.todayKey());
+    KN.util.paintDayTitleInto(KN.head.els.dayRow, KN.util.todayKey(), "押すと予定の暦");
   }
 
   function paintNav() {

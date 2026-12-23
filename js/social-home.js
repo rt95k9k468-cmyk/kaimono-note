@@ -310,6 +310,16 @@
     return h;
   }
 
+  /** 上の日付を押す：これからの「カレンダー」を開いてそこまで送る。もう一度で一覧へ（ほかの席の暦と同じ）。 */
+  function calendar() {
+    const home = S().face() === "home", open = !(home && mode === "month");
+    mode = open ? "month" : "list"; ym = day = "";
+    KN.motion.fire("select");
+    if (home) S().render(); else S().toFace("home");
+    const sec = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-plans"), sc = sec && sec.closest(".sc-sheet");
+    if (open && sc) KN.app.glideTo(sc, sc.scrollTop + sec.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8);
+  }
+
   /** ＋が引き継ぐもの：カレンダーで選んだ日。 */
   const picked = () => (mode === "month" && day ? { date: day } : {});
 
@@ -321,5 +331,5 @@
       agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list) }[kind])(id, seed == null ? undefined : seed);
   });
 
-  KN.socialHome = { fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, ADDS };
+  KN.socialHome = { calendar, fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, ADDS };
 })();
