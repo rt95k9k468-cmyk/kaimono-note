@@ -227,6 +227,9 @@
     const rows = launches().slice().reverse().map((l) => `起動 ${from[l.from] || "?"} | 入口 ${l.entry == null ? "?" : l.entry + "ms"}`
       + ` | 描画 ${l.paint == null ? "?" : l.paint + "ms"}${l.hid ? `（隠れ${l.hid}s除く）` : ""}`
       + ` | 組み終わり ${l.built}ms${l.reload ? " | 読み直し" : ""}`);
+    /* 鍵盤の寸法が届いた時（app.js の kbLog）：出＝欄に入った・入＝離れた。ms・可視の高さ・窓のずれ。 */
+    const keys = ((KN.app && KN.app.kbLog) || []).filter((r) => r.length > 1)
+      .map((r) => `${r[0]} ${r.slice(1, 9).map(([t, h, o]) => `${t}ms ${h}${o ? "+" + o : ""}`).join("・")}`).join(" ／ ");
     /* 記録の大きさと、大きい棚（鍵の名前と字数だけ。中身は出さない）。枠は iPhone でおよそ260万字。 */
     let parts = "";
     try {
@@ -260,7 +263,7 @@
           + (d.error ? ` | ${d.error}` : "");
       }
     } catch (_) { /* 測れない */ }
-    return [head, dbx, size, parts, room, snapLine, ...rows].filter(Boolean).join("\n");
+    return [head, dbx, size, parts, room, snapLine, ...rows, keys && `鍵盤 | ${keys}`].filter(Boolean).join("\n");
   }
 
   /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------

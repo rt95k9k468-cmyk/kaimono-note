@@ -368,7 +368,7 @@ function rgbOf(s) {
   await wait(400);
   await page.emulateMedia({ reducedMotion: "reduce" });
 
-  /* ---- いちばん上でさらに引いて紙が下がっても（pull-refresh の give、最大 76px）、すき間は紙の色（空は題の段だけ。
+  /* ---- いちばん上でさらに引いて中身が下がっても（iPhone の跳ね返り。動くのは器の中身だけ）、すき間は紙の色（空は題の段だけ。
      紙は盆から続く一色なので、下がった跡に別の色が出ない）。月に開いていても ---- */
   const bgc = await page.evaluate(() => {
     const probe = document.createElement("i");
@@ -385,13 +385,13 @@ function rgbOf(s) {
       await page.evaluate((i) => KN.app.showScreen(i), id);
       await wait(300);
       const hb = await page.evaluate((i) => {
-        KN.app.scrollerOf(document.getElementById("screen-" + i)).style.transform = "translate3d(0, 76px, 0)";
+        for (const k of KN.app.scrollerOf(document.getElementById("screen-" + i)).children) k.style.transform = "translate3d(0, 76px, 0)";
         return document.getElementById("head").getBoundingClientRect().bottom;
       }, id);
       await wait(80);
       const gp = await pixels(await page.screenshot({ clip: { x: 0, y: 0, width: 390, height: Math.ceil(hb) + 90 } }),
         [[195, hb + 40], [20, hb + 72], [370, hb + 72]]);
-      await page.evaluate((i) => { KN.app.scrollerOf(document.getElementById("screen-" + i)).style.transform = ""; }, id);
+      await page.evaluate((i) => { for (const k of KN.app.scrollerOf(document.getElementById("screen-" + i)).children) k.style.transform = ""; }, id);
       const far = (a, b) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
       c.check(`${month ? "月" : "週"}・${id}：上で引いて紙が下がっても、すき間は紙の色`,
         gp.every((p) => far(p, rgbOf(sl.sheet)) <= 3), JSON.stringify(gp));

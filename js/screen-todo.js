@@ -2627,10 +2627,8 @@
 
     const rowsOf = (id) => open.filter((t) => groupIdOf(t, groups) === id);
 
-    /* 棚は紙の中の一枚（.tl-shelves）に入れます。紙は送る器なので、横払いで
-       指につかせる相手（transform）は紙そのものではなく中身——縦の端の
-       give（pull-refresh）が紙に transform を書くので、取り合わないように。
-       探しているあいだは紙が無いので、これまでどおり直に並べます。 */
+    /* 棚は紙の中の一枚（.tl-shelves）に入れます。紙は送る器なので、横払いで指につかせる相手（transform）は
+       紙そのものではなく中身。探しているあいだは紙が無いので、直に並べます。 */
     const shelves = sheet === els.body ? sheet : node(html`<div class="tl-shelves"></div>`);
     if (shelves !== sheet) sheet.append(shelves);
 

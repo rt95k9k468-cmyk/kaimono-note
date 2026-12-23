@@ -39,10 +39,6 @@ const EXEMPT = {
   "js/app.js:HOLD": "キーボードを下げる払いと文字選びの見分け（じっとしていた時間）。持ち上げではない",
   "js/screen-todo.js:HOLD_MS": "手順の丸の長押し 500（roadmap-unify の 7節：別の意味）",
   "js/day-swipe.js:AXIS_Y": "縦と決めるのを急がない 10（calendar-swipe の「向き」）",
-  "js/pull-refresh.js:FLING_MIN": "端の帯の勢い（身ぶりを決める数ではない）",
-  "js/pull-refresh.js:FLING_GAIN": "同上",
-  "js/pull-refresh.js:FLING_MAX": "同上",
-  "js/pull-refresh.js:FLING_OUT": "同上",
 };
 const NAME = /\b(?:const|let|var)\s+(\w*?(?:HOLD|FLING_V|FLING_MIN|FLING|AXIS|WHEEL_ROW)\w*)\s*=\s*[-\d.(]/g;
 const files = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js") && f !== "motion.js")

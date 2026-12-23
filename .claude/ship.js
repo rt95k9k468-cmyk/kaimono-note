@@ -20,7 +20,11 @@ const git = (...a) => sh("git", a);
 const stop = (msg) => { console.log(msg); process.exit(1); };
 
 const names = process.argv.slice(2);
-const branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+/* 裏の作業場（tools/rig/ship-bg.sh）は枝から離した HEAD で回し、枝の名だけ KN_SHIP_BRANCH でもらう。枝を共用すると、
+   ここでの取りこみが手元の足もとで枝を進め、次のコミットが取りこんだ人の変更を黙って巻き戻す。 */
+const away = process.env.KN_SHIP_BRANCH || "";
+const branch = away || git("rev-parse", "--abbrev-ref", "HEAD").stdout.trim();
+const at = () => git("rev-parse", "HEAD").stdout.trim();
 if (!branch || branch === "main" || branch === "HEAD") stop(`止めた：作業ブランチで回す（今：${branch || "?"}）`);
 if (git("status", "--porcelain", "--untracked-files=no").stdout.trim()) stop("止めた：コミットしていない変更がある");
 
@@ -81,9 +85,13 @@ for (let round = 0; round < 3; round++) {
     const files = git("diff", "--name-only", "--diff-filter=U").stdout.trim().split("\n").join(" ");
     stop(`取りこみが競合：${files || m.stderr.trim()}\n解いてコミットしてから、もう一度。`);
   }
+  const tried = at();
   const passed = gate(plan());
-  if (push("-u", "origin", branch) === "behind") stop(`止めた：origin/${branch} が先に進んでいる`);
-  if (push("origin", `${branch}:main`) === "ok") {
+  if (at() !== tried) stop("止めた：門のあいだにコミットが増えた（押すのは門を通った姿だけ）");
+  /* 裏からは、枝が先に進んでいてもよい（手元が次を積んでいる）。 */
+  const ref = away ? ["origin", `HEAD:refs/heads/${branch}`] : ["-u", "origin", branch];
+  if (push(...ref) === "behind" && !away) stop(`止めた：origin/${branch} が先に進んでいる`);
+  if (push("origin", "HEAD:main") === "ok") {
     console.log(`流した：${git("log", "--oneline", "-1").stdout.trim()}（門 ${passed}）${left ? `\n${left}` : ""}`);
     process.exit(0);
   }

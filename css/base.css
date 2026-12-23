@@ -264,6 +264,8 @@
   /* 紙。開くのはゆっくり、閉じるのは速く。 */
   --m-sheet-open: .34s;
   --m-sheet-close: .2s;
+  /* 本物の鍵盤に連れて、紙が上がる・下がる（ui.js の ride。曲線は --push-e）。iPhone の鍵盤の長さに合わせる。 */
+  --m-kb: .34s;
   /* 画面が変わる。 */
   --m-nav: .26s;
   /* 席を移るとき、暦の印を替える。出ていく印が半ばまで薄れたところで、
@@ -475,6 +477,7 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にしたとき、iPhone に字を大きくさせない（大きさは設定の「文字」） */
 
 /* Except for one pixel, once the app is running.
 
@@ -517,6 +520,7 @@ body {
   background: var(--c-bg);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  caret-color: var(--c-ink); accent-color: var(--c-primary-fill);   /* iPhone は、選んだ字の色と両端の印もカーソルの色で塗る */
   /* 禁則は厳しいほうで。既定（normal）だと、長音・小さい仮名の前でも
      折り返すので、「トイレットペーパ／ー」のように**「ー」一字だけが
      次の行へ落ちます**（品名の欄は値段と店名に押されて狭いので、よく
@@ -538,6 +542,15 @@ body {
     transition-duration: .001ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* 指の端末では、札・見出し・行の字を選ばせない（純正の画面と同じ。長押しで青い選択と虫めがねが出ない・絵が指で浮かない）。
+   選べるのは欄と、読む文章だけ。新しい「読む文章」の箱はここへ足す（tests/feel-touch.js が見張る）。 */
+@media (hover: none) and (pointer: coarse) {
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  img, a { -webkit-user-drag: none; }
+  :is(input, textarea, [contenteditable="true"], pre, .is-prose, .note-view, .note-read, .arc-read-p, .arc-log-stamp, .arc-post-tail,
+    .ima-text, .ima-tail, .ask-past) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 }
 
 h1, h2, h3, h4, p, figure { margin: 0; }
@@ -775,8 +788,8 @@ a { color: var(--c-primary); }
 .head[data-sky="night"][data-sky-img$="-night"]::before {
   background: var(--sky-veil), var(--sky-photo) 50% 60% / cover no-repeat, linear-gradient(to bottom, var(--sky-a), var(--sky-c));
 }
-/* 引くと、空が近づく（docs/motion.md の「反応を足す」）。いちばん上で紙を下へ引くと
-   （pull-refresh の give）、引いたぶんだけ空が上の端を軸に少しふくらむ——紙を引く指に、
+/* 引くと、空が近づく（docs/motion.md の「反応を足す」）。いちばん上で紙を下へ引くと、
+   引いたぶんだけ空が上の端を軸に少しふくらむ——紙を引く指に、
    後ろの景色もついてくる。`--sky-pull`（0〜1）は pull-refresh.js が帯（#head）へ書く。
    引いているあいだだけ一枚にしておく（写真と幕を毎フレーム描き直さないため）。 */
 .head[data-sky]::before {
@@ -825,11 +838,7 @@ a { color: var(--c-primary); }
   inset: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  /* The browser's own bounce is off at both ends: at the top it once fought
-     the pull-to-refresh chip and the list wobbled under it. The chip is gone;
-     pull-refresh.js hands both edges the same plain band instead, so nothing
-     here stops dead against nothing. */
-  overscroll-behavior-y: none;
+  overscroll-behavior-y: contain;   /* 端の跳ね返りは iPhone 本来のもの（下の「送る器の端」） */
   -webkit-overflow-scrolling: touch;
   display: none;
   flex-direction: column;
@@ -844,6 +853,16 @@ a { color: var(--c-primary); }
   /* Opaque, so nothing behind a screen shows through while the band at
      either end slides it. */
   background: var(--c-bg);
+}
+
+/* 送る器の端（docs/sheet-scroll.md）：`contain` で、跳ね返りは iPhone のゴム・後ろの文書へは渡さない。`none` は壁、`auto` は
+   文書の 1px（.has-top-tap）へ渡って壁。中身が短い器は iPhone が跳ね返さないので、指の端末だけ 1px 余らせて、いつでも引けるように
+   （純正の alwaysBounceVertical）。置くのは器の中の絶対配置なので、中身の並びは動かない。 */
+.tl-sheet, .set-scroll { overscroll-behavior-y: contain; }
+@media (hover: none) and (pointer: coarse) {
+  :is(.tl-sheet, .set-scroll, #screen-notes, #screen-prices)::after {
+    content: ""; position: absolute; top: 0; left: 0; width: 1px; height: calc(100% + 1px); visibility: hidden; pointer-events: none;
+  }
 }
 
 /* 出すだけ。面ごと薄く入れない（同じ席の面の移りで、面の名の帯までまばたきする。中身は motion.js の turn が寄せる）。 */

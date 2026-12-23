@@ -39,7 +39,7 @@ async function extra(){
    L.add("gifts",{direction:"given",date:day(-34),item:"花",occasion:"その他",amount:2200,personIds:[mom.id]});L.add("interactions",{date:day(-3),type:"meet",personIds:[fr.id],memo:"川沿いの店で昼を食べた"});
    L.add("trips",{title:"帰省",start:day(7),end:day(11),personIds:[mom.id]});}catch(e){console.log("social",e.message)}
 }
-const VIEWS={phone:{w:393,h:793,top:0,bottom:34,touch:1,bar:59},pad:{w:820,h:1180,top:24,bottom:20,touch:1},desk:{w:1440,h:900,top:0,bottom:0},small:{w:375,h:647,top:0,bottom:0,touch:1,bar:20},side:{w:852,h:393,top:0,bottom:21,l:59,touch:1}};
+const VIEWS={phone:{w:393,h:793,top:0,bottom:34,touch:1,bar:59},plus:{w:428,h:879,top:0,bottom:34,touch:1,bar:47},pad:{w:820,h:1180,top:24,bottom:20,touch:1},desk:{w:1440,h:900,top:0,bottom:0},small:{w:375,h:647,top:0,bottom:0,touch:1,bar:20},side:{w:852,h:393,top:0,bottom:21,l:59,touch:1}};
 let browser;const ctxs={};
 async function getCtx(key){ // key: phone/light/0/14:20/xl  (view/theme/dayoffset/時刻/字の大きさ)
   if(ctxs[key])return ctxs[key];

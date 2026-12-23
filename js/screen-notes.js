@@ -2407,6 +2407,8 @@
       pull: () => !writing,
       onClose: finish,
     });
+    /* 鍵盤に連れて紙の底が上がるあいだ、カーソルの行は押されたぶんだけ付いてくる（ui.js の ride）。 */
+    h.el.addEventListener("kn-ride", () => { if (!closed && writing) showCaret(); });
     /* V19：右へ払って戻る（edge-back.js）。左端でなくても、紙のどこからでも（V26）。
        紙は払った場所からカードへ縮む（here）。字を選んでいる指は取らない。 */
     if (KN.edgeBack) {

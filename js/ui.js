@@ -84,6 +84,49 @@
     else if (at0 + top < air) sc.scrollTop -= air - at0 - top;
   }
 
+  /* ---- 紙を、鍵盤と一緒に送る（自前の電卓は keypad.js・本物の鍵盤は app.js の fit） ----
+
+     write が鍵盤の寸法（--pad・--kb・--vvh）を書くと、紙は一拍で鍵盤の上の姿へ跳び、滑って上がる鍵盤とのあいだに地と
+     下の帯が透ける。書く前の見えている姿を測り、そこから送る。transition は紙の開け閉め（is-from-origin ほか）と取り合うので、
+     Web Animations で上に重ねる。続けて来たら（本物の鍵盤は寸法を何度か言い直す）、いま見えている所から継ぐ。
+     - 背丈が同じ紙・下がるとき（down）… translate だけ。下がるときは背丈を先に仕上げる：紙の下は退いていく鍵盤が隠す
+       （背丈も送ると鍵盤に一拍遅れ、あいだに後ろの頁が見えた）。
+     - 縮みながら上がる背の高い紙 … top と height。中身は鍵盤が来るまで見えている。毎コマ `kn-ride` を出すので、
+       カーソルの行を持つ側が、縮む底に押されるぶんだけ送れる（着いてから一度に送ると跳ぶ）。
+     - fill … 上がるあいだ、紙の下を紙の色で埋める（本物の鍵盤は出だしが数コマずれる）。 */
+  const rides = new WeakMap();
+  function ride(write, { ms, ease, down = false, fill = false }) {
+    const sheets = [...document.querySelectorAll(".sheet.is-open")];
+    const look = (el) => {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      const shift = parseFloat((cs.translate || "").split(" ")[1]) || 0;
+      return { y: r.top, end: r.bottom, top: parseFloat(cs.top) + shift, h: parseFloat(cs.height), sh: cs.boxShadow, bg: cs.backgroundColor };
+    };
+    const from = sheets.map(look);
+    sheets.forEach((el) => (rides.get(el) || []).forEach((x) => x.cancel()));
+    write();
+    const time = { duration: KN.motion.ms(ms), easing: KN.motion.ease(ease) };
+    if (still() || time.duration < 1) return;
+    sheets.forEach((el, i) => {
+      const a = from[i], b = look(el), dy = a.y - b.y, runs = [];
+      if (!down && Math.abs(a.h - b.h) >= 1) {
+        const run = el.animate([{ top: `${a.top}px`, height: `${a.h}px`, maxHeight: "none" }, { top: `${b.top}px`, height: `${b.h}px`, maxHeight: "none" }], time);
+        const step = () => {
+          el.dispatchEvent(new Event("kn-ride"));
+          if (run.playState === "running") requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        runs.push(run);
+      } else if (Math.abs(dy) >= 1) runs.push(el.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], time));
+      if (fill && runs.length && a.end - b.end > 1 && b.h > 1) {
+        const sh = b.sh && b.sh !== "none" ? [b.sh] : [];
+        for (let y = a.end - b.end; y > 0; y -= b.h) sh.push(`${b.bg} 0 ${y}px 0 0`);
+        runs.push(el.animate([{ boxShadow: sh.join(", ") }, { boxShadow: sh.join(", ") }], time.duration));
+      }
+      rides.set(el, runs);
+    });
+  }
+
   /** 紙の閉じた姿を、箱 b（押した物・帰り先）へ重ねる。cx・cy … 開いた紙の真ん中。 */
   function layOn(el, cx, cy, b) {
     const put = (k, v) => el.style.setProperty(k, v);
@@ -3187,6 +3230,6 @@
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
     swipeActions, wireSearch, focusNow, pressAt,
-    burst, strike, flipRows, sendToDay, parkSearch, revealSearch,
+    burst, strike, flipRows, sendToDay, parkSearch, revealSearch, ride,
   };
 })();

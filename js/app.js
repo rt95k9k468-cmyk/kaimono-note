@@ -675,9 +675,7 @@
   const sheetScrolls = new WeakMap();
   KN.app.scrollerOf = function scrollerOf(el) {
     if (!el) return null;
-    /* 設定は紙の重なり（.set-layer）で、送るのはいちばん上の一枚です。
-       画面そのものは `overflow: hidden` なので、ここを教えないと
-       pull-refresh が「上端にも下端にも同時に居る」と読みます。 */
+    /* 設定は紙の重なり（.set-layer）で、送るのはいちばん上の一枚です（画面そのものは `overflow: hidden`）。 */
     const layer = el.querySelector(".set-layer:last-child .set-scroll");
     if (layer) return layer;
     const sheet = el.querySelector(".tl-sheet");
@@ -1275,7 +1273,7 @@
      着く前に大きく緩めて、ふわっと止まる（6乗の ease-out。跳ね返りは付けない）。
      長さのつまみは `--m-to-top`。 */
   const glideToTop = (el) => {
-    if (!el || el.scrollTop < 1) return;
+    if (!el || el.scrollTop <= 1) return;
     if (KN.motion && KN.motion.still()) { el.scrollTop = 0; return; }
     const screens = el.scrollTop / Math.max(1, el.clientHeight || window.innerHeight);
     const k = Math.min(1.6, Math.max(0.7, 0.7 + 0.35 * Math.log2(1 + screens)));
@@ -1352,7 +1350,7 @@
       const el = quiet ? (sheets.length ? top : scrollerOf(activeScreen())) : null;
       // The pixel goes back either way, so the next tap has something to take.
       window.scrollTo(0, TOP_TAP_PARK);
-      if (el && el.scrollTop > 0) { glideToTop(el); haptic(); }
+      if (el && el.scrollTop > 1) { glideToTop(el); haptic(); }   // 1px は端の余り（base.css の「送る器の端」）
     }, { passive: true });
 
     window.addEventListener("resize", () => { turned(); park(); });
@@ -1452,6 +1450,21 @@
       + "visibility:hidden;pointer-events:none";
     document.body.append(floor);
 
+    const KB_STEP = 40;
+    let seen = null;   // 前に書いた寸法
+    /* 鍵盤の寸法がいつ届くか（困ったときの記録の「鍵盤」の行。数だけ・メモリだけ）。欄に入る・離れるごとに一行、
+       [経った ms, 可視の高さ, 窓のずれ]。 */
+    const kbLog = KN.app.kbLog = [];
+    let kbRow = null, kbAt = 0;
+    const kbStart = (e) => {
+      if (!e.target.matches || !e.target.matches("input, textarea, [contenteditable]")) return;
+      kbAt = performance.now();
+      kbLog.push(kbRow = [e.type === "focusin" ? "出" : "入"]);
+      if (kbLog.length > 6) kbLog.shift();
+    };
+    window.addEventListener("focusin", kbStart, true);
+    window.addEventListener("focusout", kbStart, true);
+
     const fit = () => {
       /* 他のアプリから戻ったとき、タブ欄の下にキーボードひとつぶんの
          空白が残ることがありました。iOS はページを眠らせているあいだの
@@ -1480,6 +1493,11 @@
       const sunk = typing
         ? Math.round(floor.getBoundingClientRect().top - (vv.offsetTop + vv.height))
         : 0;
+      const kb = stale ? 0 : Math.max(0, full - visible, sunk);
+      const off = Math.round(vv.offsetTop);
+      const now = { shell, kb, w: window.innerWidth };
+      if (kbRow && (!seen || seen.shell !== shell || seen.kb !== kb || off > 1)) kbRow.push([Math.round(performance.now() - kbAt), visible, off]);
+      const write = () => {
       app.style.height = shell + "px";
 
       /* Publish the same two numbers to CSS, for the things that are not the
@@ -1498,7 +1516,7 @@
       // --kb も同じ値から。古い値を弾いたなら、空けるべき隙間もありません
       // （空けたままだと、下に貼る棒がその高さだけ浮きます）。
       // 床が画面の底に残る端末（iOS 26 のホーム画面アプリ）では、その差のぶん。
-      root.style.setProperty("--kb", stale ? "0px" : Math.max(0, full - visible, sunk) + "px");
+      root.style.setProperty("--kb", kb + "px");
 
       /* Then put the document back. iOS scrolls it to reveal the focused
          field while the shell is still full height; once it is not, that
@@ -1529,6 +1547,13 @@
       // A focused text field, on a phone, *is* the keyboard being up.
       // 自前の電卓が出ているあいだも（欄から先に指が離れると、閉じる前の一瞬だけ紙の足の釦が画面のまん中に出た）。
       root.classList.toggle("kb-open", typing || KN.keypad.isOpen());
+      };
+      /* 鍵盤の出入りほど動いたなら、開いている紙は前の姿から滑る（ui.js の ride）。小さな言い直しはそのまま書く。iPhone が欄を
+         見せようと窓を押し上げている拍（off）は、見えている所が組みの数とずれているので送らない。 */
+      const step = seen && seen.w === now.w && off <= 1 ? seen.shell - shell : 0;
+      seen = now;
+      if (Math.abs(step) >= KB_STEP) KN.ui.ride(write, { ms: "--m-kb", ease: "--push-e", down: step < 0, fill: true });
+      else write();
     };
 
     vv.addEventListener("resize", fit);

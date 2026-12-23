@@ -140,9 +140,7 @@
   （Chromium だけ）。偽の宛先（中継所など）も route で塞ぐ。数えるのは `KN_NET_GUARD` に書き留める代理を渡して。
 - **指の手つきは、本物のタッチで試すこと。** `new PointerEvent(...)` を
   自分で投げるやり方では、`touchstart` / `touchmove` を見ているものが
-  **まるごと動きません**——`pull-refresh.js` がそれです。買うものの掴み手に
-  `data-pull-own` が無い不具合（帯まで一緒に降りてくる）は、PointerEvent の
-  試験を何度通しても出ませんでした。**「テストが通ったのに実機で崩れる」の
+  **まるごと動きません**（`day-swipe.js`・`ui.js` の紙の引き）。**「テストが通ったのに実機で崩れる」の
   正体がこれ**です。
   ```js
   const cdp = await ctx.newCDPSession(page);
@@ -150,7 +148,4 @@
     touchPoints: [{ x, y, radiusX: 12, radiusY: 12, force: 1 }] });
   // touchMove … / touchEnd は touchPoints: []
   ```
-  対になる**当たり判定**も一緒に置くこと：掴み手ではないところ（紙の本体）を
-  上端で下へ引いたら、送る器（`KN.app.scrollerOf()` の返すもの）に transform が
-  付く——付かないなら、その試験はそもそも端の give を動かせていない、と
-  分かります（引いて更新はもう無い。sheet-scroll）。
+  対になる**当たり判定**も一緒に置くこと：指が本当に届いたか（`touchmove` を数える。`tests/head-still.js` の `__mv`）。

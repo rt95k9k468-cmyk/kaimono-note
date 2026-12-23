@@ -219,15 +219,9 @@ CLAUDE.md から見出しごと移した、詳しい決めごと（2026年9月26
 - **縦は `touch-action: pan-y` がブラウザに残す**（day-swipe.js と同じ手）。
   `preventDefault` は投げません——投げると、戻らないと決めたあとの縦送りまで
   止まります。
-- **紙の中の送る箱（`.set-scroll`）が器。** `KN.app.scrollerOf()` に教えてあります——教えないと
-  `pull-refresh` が「上端にも下端にも同時に居る」と読んで、縦の指を毎回取り、
-  設定が一切スクロールできなくなります（「送る器を変えたら〜」の節）。
-  `reorder.js` の `findScroller` は `overflow` を見て登るので、こちらは自動で
-  紙のほうを掴みます。
-  **`.set-scroll` にブラウザ本来の跳ね返りを切らせないこと**
-  （`overscroll-behavior-y: none` を付けない）。付けていたころは health と
-  daily の設定で跳ね返りが甘かった（sheet-scroll の「引いて更新は、もうどこにも
-  無い」）。
+- **紙の中の送る箱（`.set-scroll`）が器。** `KN.app.scrollerOf()` に教えてある（sheet-scroll の「測る前に、送る器を引く」）。
+  `reorder.js` の `findScroller` は `overflow` を見て登るので、こちらは自動で紙のほうを掴みます。
+  端の跳ね返りは iPhone 本来のもの（sheet-scroll の同じ名の節。`none` も `auto` も付けない）。
 - **重なっている紙は、store が動いたら全部組み直す**（`render()` →
   `paintLayer`）。上の一枚だけにすると、戻ったときに古い数字が出ます
   （お店を足した直後の「3件」など。実測で、隠れている根っこも 3件 → 4件へ
