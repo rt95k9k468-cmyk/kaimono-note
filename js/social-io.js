@@ -99,12 +99,12 @@
     const gs = [...new Set(live("people").flatMap((p) => (Array.isArray(p.groups) ? p.groups : [])))].map((g) => ({ id: g, label: g }));
     const body = node(html`<div class="sc-bulk">
       <label class="field"><span class="field-label">名前</span><textarea class="textarea is-ruled js-names" rows="5" autocomplete="off"></textarea></label>
-      <div class="field"><button type="button" class="btn btn-soft js-vcf">${icon("upload")}連絡先から</button></div>
+      <div class="field"><button type="button" class="btn btn-soft js-vcf">${icon("upload")}連絡先から追加</button></div>
       <div class="field js-house"><span class="field-label">家</span><div class="js-hh"></div></div>
       <div class="field js-grp"><span class="field-label">グループ</span><div class="js-gg"></div></div>
       <ul class="rows js-list" hidden></ul>
     </div>`);
-    const foot = node(html`<div class="sheet-foot"><button type="button" class="btn btn-soft js-cancel">やめる</button><button type="button" class="btn btn-primary js-ok">0人を追加</button></div>`);
+    const foot = node(html`<div class="sheet-foot"><button type="button" class="btn btn-soft js-cancel">キャンセル</button><button type="button" class="btn btn-primary js-ok">0人を追加</button></div>`);
     const $ = (q) => body.querySelector(q), okBtn = foot.querySelector(".js-ok");
     const rows = () => {
       const seen = new Set();
@@ -118,7 +118,7 @@
       const list = rows(), ul = $(".js-list");
       ul.hidden = !list.length;
       ul.replaceChildren(...list.map((c) => {
-        const li = node(html`<li class="row sc-row"><span class="row-main">${c.displayName}${have.has(c.displayName) ? html`<span class="row-sub">連絡先を足す</span>` : ""}</span><button type="button" class="icon-btn js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
+        const li = node(html`<li class="row sc-row"><span class="row-main">${c.displayName}${have.has(c.displayName) ? html`<span class="row-sub">連絡先を追加</span>` : ""}</span><button type="button" class="icon-btn js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
         li.querySelector(".js-x").addEventListener("click", () => { dropped.add(c.displayName); KN.motion.fire("select"); paint(); });
         return li;
       }));
@@ -152,7 +152,7 @@
       inp.click();
     };
     $(".js-vcf").addEventListener("click", choose);
-    const h = ui.sheet({ title: "人をまとめて", content: body, footer: foot, guard: true });
+    const h = ui.sheet({ title: "複数人を追加", content: body, footer: foot, guard: true });
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     okBtn.addEventListener("click", () => {
       const list = rows();
@@ -163,14 +163,14 @@
       const ids = list.filter((c) => !have.has(c.displayName)).map((c) => L().add("people", { displayName: c.displayName, ...(c.kana ? { kana: c.kana } : {}), ...(c.birth || {}), ...(c.contacts ? { contacts: c.contacts } : {}),
         ...(house ? { householdId: house } : {}), ...(grp ? { groups: [grp] } : {}) }).id);
       KN.motion.fire("save");
-      ui.toast(ids.length ? `${ids.length}人を追加しました` : "連絡先を足しました", { action: { label: "元に戻す", onClick: () => { ids.forEach((id) => L().remove("people", id)); old.forEach(([p]) => L().update("people", p.id, { contacts: [] })); } } });
+      ui.toast(ids.length ? `${ids.length}人を追加しました` : "連絡先を追加しました", { action: { label: "元に戻す", onClick: () => { ids.forEach((id) => L().remove("people", id)); old.forEach(([p]) => L().update("people", p.id, { contacts: [] })); } } });
     });
     paint();
     if (pick) choose();
     return h;
   }
 
-  /** 設定「連絡先から読み込む」：同じ紙を開き、すぐ連絡先を選ぶ。 */
+  /** 設定「連絡先から取り込む」：同じ紙を開き、すぐ連絡先を選ぶ。 */
   const importVcf = () => bulkSheet({ pick: true });
 
   /* ---------------- 知らせ：notify.js の tick から。1日1回・3件まで・静かな時間は鳴らさない ---------------- */

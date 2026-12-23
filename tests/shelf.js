@@ -161,7 +161,7 @@ const TODAY = "2026-10-06";
   });
   let s = await sec();
   c.check("欄の名は「日付なし」（R3 の「時刻なし」から点検2 で改名。その前は「これから」）", /^日付なし/.test(s.head), s.head);
-  c.check("待つ・いつかは畳んで「待つ1」「いつか1」", JSON.stringify(s.folds) === '["待つ1","いつか1"]' && !s.wait.length, JSON.stringify(s));
+  c.check("待つ・いつかは畳んで「待つ1」「いつか1」", JSON.stringify(s.folds) === '["待ち1","いつか1"]' && !s.wait.length, JSON.stringify(s));
   c.check("これからの行に待つ・いつかは混ざらない", !s.next.includes("見積もりの返事") && !s.next.includes("ギターを習う")
     && s.next.includes("押し入れの整理"), JSON.stringify(s.next));
   await page.locator('#screen-todo .tl-shelf[data-shelf="wait"] .tl-shelf-head').click();
@@ -186,18 +186,18 @@ const TODAY = "2026-10-06";
   const labels = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-review .rv-day b, .note-pop.is-review .rv-go-t")]
     .map((b) => b.textContent.trim()));
   c.check("選択肢は行動で：今日・明日・明後日・別の日へ・後日計画する・小さく分ける・やめる",
-    JSON.stringify(labels) === JSON.stringify(["今日", "明日", "明後日", "別の日へ", "後日計画する", "小さく分ける", "やめる"]), JSON.stringify(labels));
+    JSON.stringify(labels) === JSON.stringify(["今日", "明日", "明後日", "別の日", "あとで決める", "小さく分ける", "アーカイブ"]), JSON.stringify(labels));
   c.check("状態名・抽象語を出さない（これから・待つへ・いつかへ）", !!sh && !/まだこれから|待つへ|いつかへ|これからへ/.test(sh.text), sh && sh.text);
   const notes = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-review .rv-sub, .note-pop.is-review .rv-go-n")]
     .map((b) => b.textContent.trim()));
   c.check("押したらどうなるかを添える（9:00から・水曜日・木曜日・暦から選ぶ・見直す日を選ぶ・やめるはアーカイブへ）",
-    notes[0] === "9:00から" && notes[1] === "水曜日" && notes[2] === "木曜日" && notes[3] === "暦から選ぶ"
-    && notes[4] === "見直す日を選ぶ" && /アーカイブへ/.test(notes[6]), JSON.stringify(notes));
+    notes[0] === "9:00から" && notes[1] === "水曜日" && notes[2] === "木曜日" && notes[3] === "カレンダーから選択"
+    && notes[4] === "見直す日を選択" && /削除せずに保管/.test(notes[6]), JSON.stringify(notes));
   c.check("日を決める三枚は日めくり（日の数字と、その日の刷り色）", await page.evaluate(() =>
     [...document.querySelectorAll(".note-pop.is-review .rv-day")].map((b) => b.querySelector(".rv-n").textContent + "/" + b.dataset.ink).join()) === "6/2,7/3,8/4");
   c.check("見直しの小窓に評価の言葉・!を出さない", !!sh && !/遅れ|期限切れ|先送り|放置|できなかった|!|！/.test(sh.text), sh && sh.text);
   /* 後日計画する：暦で次に見直す日を選ぶ。今日は字でも言う。今日より前（今日を含む）は選べない */
-  await page.locator(".note-pop.is-review .rv-go", { hasText: "後日計画する" }).click();
+  await page.locator(".note-pop.is-review .rv-go", { hasText: "あとで決める" }).click();
   await wait(500);
   let t = await get("t-old");
   const cal = await page.evaluate(() => {
@@ -217,7 +217,7 @@ const TODAY = "2026-10-06";
   t = await get("t-old");
   c.check("11月5日：日は決めず、次の見直しを11月5日に（棚はそのまま）", t.review === "2026-11-05" && !t.due && !t.shelf, JSON.stringify(t));
   const toast = await page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
-  c.check("知らせに次に見直す日と「元に戻す」", /11月5日にまた見直します/.test(toast) && /元に戻す/.test(toast), toast);
+  c.check("知らせに次に見直す日と「元に戻す」", /11月5日にもう一度見直します/.test(toast) && /元に戻す/.test(toast), toast);
   await page.locator(".toast-action", { hasText: "元に戻す" }).click();
   await wait(500);
   t = await get("t-old");
@@ -249,11 +249,11 @@ const TODAY = "2026-10-06";
   await page.locator(".sheet.is-open .js-menu").last().click();
   await wait(300);
   const menu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  c.check("詳細の紙の「⋯」に「待つへ」「いつかへ」", menu.includes("待つへ") && menu.includes("いつかへ") && !menu.includes("これからへ"), JSON.stringify(menu));
-  await page.locator(".note-pop-item", { hasText: "待つへ" }).click();
+  c.check("詳細の紙の「⋯」に「「待ち」に移動」「「いつか」に移動」", menu.includes("「待ち」に移動") && menu.includes("「いつか」に移動") && !menu.includes("「日付なし」に移動"), JSON.stringify(menu));
+  await page.locator(".note-pop-item", { hasText: "「待ち」に移動" }).click();
   await wait(700);
   sh = await topSheet();
-  c.check("何を待つかは札から（打つ欄なし）", !!sh && sh.title === "何を待つ" && await page.evaluate(() =>
+  c.check("何を待っていますか？かは札から（打つ欄なし）", !!sh && sh.title === "何を待っていますか？" && await page.evaluate(() =>
     ![...document.querySelectorAll(".sheet.is-open")].pop().querySelector("input, textarea")), JSON.stringify(sh));
   await page.locator(".sheet.is-open .wait-for .chip", { hasText: "連絡" }).click();
   await wait(600);
@@ -336,7 +336,7 @@ const TODAY = "2026-10-06";
   await closeAll();
   await page.click("#screen-todo .tl-someday-sec .tl-any > .tl-someday .tl-row .item-name");
   await wait(450);
-  c.check("行を押せば、その行の紙（足す紙ではない）", (await openTitle()) === "やることを直す", await openTitle());
+  c.check("行を押せば、その行の紙（足す紙ではない）", (await openTitle()) === "やることを編集", await openTitle());
   await closeAll();
   await page.mouse.move(box.x, box.y);
   await page.mouse.down();
@@ -349,24 +349,24 @@ const TODAY = "2026-10-06";
      オンで、いま入れたら付く日を一行。 */
   await page.evaluate(() => KN.app.showScreen("settings"));
   await wait(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "見直す間隔" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "タイムライン" }).first().click();   // 根っこの「daily」の行（副題に「タイムライン」）
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2);
   await page.waitForFunction(() => !document.querySelector(".set-layer.is-edge-lift"));
   await wait(300);
-  const swRow = page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "節気の初日に揃える" });
+  const swRow = page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "二十四節気の初日に合わせる" });
   const layerText = () => page.locator(".set-layer:last-child").innerText();
   c.check("K3：設定に「節気の初日に揃える」（オフ・日付の行なし）", (await swRow.count()) === 1
-    && (await swRow.getAttribute("aria-checked")) === "false" && !/これから \d/.test(await layerText()));
+    && (await swRow.getAttribute("aria-checked")) === "false" && !/日付なし \d/.test(await layerText()));
   await swRow.click();
   await wait(400);
   const t2 = await layerText();
   c.check("K3：押すとオン・保存・いま入れたら付く日（これから 10/23・待つ 10/23・いつか 11/7）",
     (await page.evaluate(() => KN.store.get().settings.reviewSekki)) === true
-    && (await swRow.getAttribute("aria-checked")) === "true" && t2.includes("これから 10/23・待つ 10/23・いつか 11/7"), t2.slice(0, 400));
+    && (await swRow.getAttribute("aria-checked")) === "true" && t2.includes("日付なし 10/23・待ち 10/23・いつか 11/7"), t2.slice(0, 400));
   await swRow.click();
   await wait(400);
   c.check("K3：もう一度押すとオフに戻る", (await page.evaluate(() => KN.store.get().settings.reviewSekki)) === false
-    && !/これから \d/.test(await layerText()));
+    && !/日付なし \d/.test(await layerText()));
 
   c.check("ページのエラーが無い", errors.length === 0, errors.join(" / "));
   await browser.close();

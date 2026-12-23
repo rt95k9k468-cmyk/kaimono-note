@@ -67,8 +67,8 @@
       <header class="topbar">
         <div class="topbar-row">
           ${KN.util.dayTitleBar()}
-          <button class="icon-btn js-upcoming" aria-label="これからの二週間">${icon("calendar")}</button>
-          <button class="icon-btn js-search-btn" aria-label="さがす">${icon("search")}</button>
+          <button class="icon-btn js-upcoming" aria-label="2週間の予定">${icon("calendar")}</button>
+          <button class="icon-btn js-search-btn" aria-label="検索">${icon("search")}</button>
           <button class="icon-btn head-gear js-settings" aria-label="設定">${icon("gear")}</button>
         </div>
       </header>
@@ -183,7 +183,7 @@
     const on = !!(input && input.value);
     els.searchBtn.classList.toggle("is-on", on);
     els.searchBtn.setAttribute("aria-expanded", String(on));
-    if (input) els.searchBtn.setAttribute("aria-label", input.getAttribute("aria-label") || "さがす");
+    if (input) els.searchBtn.setAttribute("aria-label", input.getAttribute("aria-label") || "検索");
   }
 
   /** 持ち主の暦を置き場に据えます。持ち主でなければ何もしません。
@@ -422,7 +422,7 @@
 
   function paintTitle() {
     if (!shopMine()) return;       // よそのタブの題を上書きしない
-    U.paintDayTitleInto(els.dayRow, sCur(), `押すと暦を${calOpen() ? "たたむ" : "ひらく"}`);
+    U.paintDayTitleInto(els.dayRow, sCur(), `タップでカレンダーを${calOpen() ? "閉じる" : "開く"}`);
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
@@ -485,7 +485,7 @@
     const esc = KN.util.escapeHtml, n2 = list.length > 2, n3 = list.length > 3;
     const html = list.map((p, i) => `<i class="cal-name${n2 && i >= 1 ? " is-o2" : ""}${n3 && i >= 2 ? " is-o3" : ""}" style="--cat:${esc(KN.store.productColor(p) || "var(--c-primary-fill)")}"><b>${esc(p.name)}</b></i>`).join("")
       + (n2 ? `<i class="cal-more" aria-hidden="true" data-a="+${list.length - 1}" data-b="${n3 ? `+${list.length - 2}` : ""}"></i>` : "");
-    return { html, label: ` 買った ${list.map((p) => p.name).join("・")}` };
+    return { html, label: ` 購入 ${list.map((p) => p.name).join("・")}` };
   }
 
   /* 日のマスは KN.calGrid が組みます。`.cal-dots` は、買ったものが無い日も
@@ -625,9 +625,9 @@
     btn.setAttribute("aria-label", !why ? "設定" : `設定（${DOT_SAY[why]}）`);
   }
   const DOT_SAY = {
-    notes: "ノートを合わせられていません", backup: "端末の外のバックアップが古くなっています",
-    "replica-fail": "iPhone の写しを読めませんでした", "replica-far": "iPhone の写しが届いていません",
-    "replica-old": "iPhone の写しが古いままです", sync: "同期の部屋へ送れていません",
+    notes: "ノートが同期されていません", backup: "Dropbox やファイルへのバックアップが古くなっています",
+    "replica-fail": "iPhone のデータを読み込めませんでした", "replica-far": "iPhone のデータが届いていません",
+    "replica-old": "iPhone のデータが更新されていません", sync: "端末間の同期でデータを送信できていません",
   };
   function queueDot() {
     if (dotQueued) return;

@@ -101,8 +101,8 @@ const importBtn = (page) => page.evaluate(() => {
   const has = (list, s) => list.includes(s.replace(/\s+/g, ""));
   t.check("先に見せる：ノート3・画像1・PDF1", has(first, "ノート 3") && has(first, "画像 1") && has(first, "PDF 1"), JSON.stringify(first));
   t.check("先に見せる：落ちるもの（添付・暗号化・リマインダー）",
-    has(first, "落ちる：ほかの添付 1") && has(first, "落ちる：暗号化した文 1") && has(first, "落ちる：リマインダー 1"), JSON.stringify(first));
-  t.check("先に見せる：読めないもの1", has(first, "読めないもの 1"), JSON.stringify(first));
+    has(first, "取り込めないもの：その他の添付ファイル 1") && has(first, "取り込めないもの：暗号化されたテキスト 1") && has(first, "取り込めないもの：リマインダー 1"), JSON.stringify(first));
+  t.check("先に見せる：読めないもの1", has(first, "読み込めないもの 1"), JSON.stringify(first));
   t.check("ノートブックはファイルの名前", (await page.inputValue(".field .input")) === "旅のノート");
   await page.fill(".field .input", "Evernote 旅");
   await page.click(".js-go");
@@ -134,7 +134,7 @@ const importBtn = (page) => page.evaluate(() => {
   /* ---- 二度目は飛ばす ---- */
   const [fc2] = await Promise.all([
     page.waitForEvent("filechooser"),
-    page.evaluate(() => KN.noteImport.open()).then(() => page.locator(".set-row", { hasText: "ファイルを選ぶ" }).last().click()),
+    page.evaluate(() => KN.noteImport.open()).then(() => page.locator(".set-row", { hasText: "ファイルを選択" }).last().click()),
   ]);
   await fc2.setFiles({ name: "旅のノート.enex", mimeType: "application/xml", buffer: Buffer.from(ENEX) });
   await page.waitForSelector(".js-go");

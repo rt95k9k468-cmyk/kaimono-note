@@ -155,7 +155,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="ノートをさがす" aria-label="ノートをさがす"
+            <input class="search-input js-search" placeholder="ノートを検索" aria-label="ノートを検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -394,11 +394,11 @@
       gates.append(b);
     };
     gate("すべて", "", { k: "list" }, "js-all");
-    gate("★の付いたノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
+    gate("スター付きのノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
     gate("問い", "", { k: "ask" }, "js-asks");
-    if (KN.cards) gate("先哲", "", { k: "sage" }, "js-sages");
+    if (KN.cards) gate("先哲の言葉", "", { k: "sage" }, "js-sages");
     const books = shelfBooks(t);
-    const shelf = books.childElementCount ? [secTitle("本棚"), books] : [];
+    const shelf = books.childElementCount ? [secTitle("ノートブック"), books] : [];
     const tags = N().tagNames();
     if (tags.length) {
       const row = node(html`<div class="chip-row nt-tags"></div>`);
@@ -419,7 +419,7 @@
     box.append(gates);
     if (two) box.classList.add("nt-home-two");
     else {
-      const find = node(html`<button type="button" class="nt-find">${icon("search")}<span>ノートをさがす</span></button>`);
+      const find = node(html`<button type="button" class="nt-find">${icon("search")}<span>ノートを検索</span></button>`);
       find.addEventListener("click", () => els.searchBtn.click());
       box.append(find);
     }
@@ -431,14 +431,14 @@
   /** 本棚：ノートブックを背表紙で（archive の年の棚と同じ部品。意4b）。6つの棚が先、冊の無いノートがあれば終わりに無地の一冊。押すと、頭のある冊は
       頭の紙、無ければその冊の面（中は木）。 */
   function shelfBooks(t) {
-    const box = node(html`<div class="nt-bks m-in" role="group" aria-label="本棚"></div>`);
+    const box = node(html`<div class="nt-bks m-in" role="group" aria-label="ノートブック"></div>`);
     const all = N().notebooks();
     const order = all.filter((nb) => SHELF[nb]).concat(all.filter((nb) => !SHELF[nb]));
     if (t.tops("").length) order.push("");
     order.forEach((nb) => {
       const h = nb ? t.head(nb) : null;
       const b = node(html`
-        <button type="button" class="nt-bk" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "なし"}</b></button>`);
+        <button type="button" class="nt-bk" data-nb="${nb}" data-grp="${SHELF[nb] ? "s" : "b"}" ${h ? html`data-id="${h.id}"` : ""} ${cover(nb)}><b>${nb || "未分類"}</b></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         if (h) openNote(h.id, b, { back: ".nt-bks .nt-bk" });
@@ -453,7 +453,7 @@
 
   /** 本棚の一冊の面：その冊の木（ホームの木と同じ行・運ぶ・前のもの。冊の行は頭に一つ、閉じない）。 */
   function bookBody(box, t, nb) {
-    const tree = node(html`<div class="notes-books ${SHELF[nb] ? "has-shelves" : ""}" role="tree" aria-label="${nb || "なし"}"></div>`);
+    const tree = node(html`<div class="notes-books ${SHELF[nb] ? "has-shelves" : ""}" role="tree" aria-label="${nb || "未分類"}"></div>`);
     const c = homeCur ? N().get(homeCur) : null;
     const o = {
       open: treeOpen, stick: true, only: nb,
@@ -510,7 +510,7 @@
     if (year.length) return { n: one(year), label: "去年の今ごろ" };
     const m = seenMap();
     const old = live.filter((n) => n.fav && now - Math.max(Date.parse(n.updatedAt) || 0, m[n.id] || 0) >= 90 * DAY);
-    return old.length ? { n: one(old), label: "しばらく開いていない" } : null;
+    return old.length ? { n: one(old), label: "しばらく開いていないノート" } : null;
   }
 
 
@@ -626,7 +626,7 @@
       const r = node(html`
         <button type="button" class="nt-row is-book js-book ${look.cls}" role="treeitem" data-nb="${nb}" ${h ? html`data-id="${h.id}"` : ""} data-d="0" style="${look.style}"
                 ${o.curNb === nb ? html`aria-current="true"` : ""} ${tops.length && !one ? html`aria-expanded="${String(open)}"` : ""}>
-          ${one ? "" : twistOf(tops.length, open)}${book(nb)}<span class="nt-name">${nb}</span><span class="nt-add" role="button" aria-label="${nb} に書く">${icon("plus")}</span>
+          ${one ? "" : twistOf(tops.length, open)}${book(nb)}<span class="nt-name">${nb}</span><span class="nt-add" role="button" aria-label="${nb} にノートを追加">${icon("plus")}</span>
         </button>`);
       r.addEventListener("click", (e) => {
         KN.motion.fire("select");
@@ -696,7 +696,7 @@
       if (open) fill(g);
       into.append(g);
     };
-    fold(box, key, 1, "前のもの", "is-fold", (g) => {
+    fold(box, key, 1, "以前のノート", "is-fold", (g) => {
       [...months.values()].sort((a, b) => (a.key < b.key ? 1 : -1)).forEach((m) => {
         fold(g, `${key}:${m.key}`, 2, m.label, "is-month", (mg) => m.list.forEach((n) => mg.append(oldRow(n, o))));
       });
@@ -825,7 +825,7 @@
     const restYet = askItems().filter((a) => !seen.has(askKey(a.q)) && rest[askKey(a.q)] && !no[askKey(a.q)]);
     const noYet = Object.values(no).filter((x) => x && x.q).sort((x, y) => String(y.t).localeCompare(String(x.t)));
 
-    const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-ask-new">${icon("plus")}<span class="note-t">問いをつくる</span></button></div></div>`);
+    const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-ask-new">${icon("plus")}<span class="note-t">問いを追加</span></button></div></div>`);
     add.querySelector(".js-ask-new").addEventListener("click", () => { KN.motion.fire("select"); makeAsk(add.firstElementChild); });
     box.append(add);
     if (!rows.length && !yet.length && !restYet.length && !noYet.length) { box.append(node(html`<div class="empty"><h2 class="empty-title">問いはありません</h2></div>`)); return; }
@@ -853,7 +853,7 @@
       const el = node(html`
         <div class="note-row is-card is-ask is-yet" data-ask="${askKey(a.q)}" data-flip="${askKey(a.q)}">
           <button class="note-open js-answer"><span class="note-t">${a.q}</span>${a.from ? html`<span class="note-foot"><span class="note-nb">${a.from}</span></span>` : ""}</button>
-          <button type="button" class="note-side js-ask-no" aria-label="考えない">${icon("close")}</button>
+          <button type="button" class="note-side js-ask-no" aria-label="この問いを非表示にする">${icon("close")}</button>
         </div>
       `);
       el.querySelector(".js-answer").addEventListener("click", () => { KN.motion.fire("select"); answer(a.q, { from: el }); });
@@ -863,7 +863,7 @@
            自分でも組み直すと二度組みになり、滑りかけた行が跳ぶ）。 */
         const put = () => {
           setNo(a, true);
-          KN.ui.toast("考えない問いにしました", { action: { label: "元に戻す", onClick: () => setNo(a, false) } });
+          KN.ui.toast("この問いを非表示にしました", { action: { label: "元に戻す", onClick: () => setNo(a, false) } });
         };
         if (KN.motion.still()) { put(); return; }
         el.classList.add("is-m-delete");
@@ -876,7 +876,7 @@
       const el = node(html`
         <div class="note-row is-card is-ask is-no" data-flip="no:${askKey(x.q)}">
           <span class="note-open"><span class="note-t">${x.q}</span></span>
-          <button type="button" class="note-side js-ask-back" aria-label="戻す">${icon("undo")}</button>
+          <button type="button" class="note-side js-ask-back" aria-label="この問いを再表示">${icon("undo")}</button>
         </div>
       `);
       el.querySelector(".js-ask-back").addEventListener("click", () => { KN.motion.fire("select"); setNo(x, false); });
@@ -886,7 +886,7 @@
 
     if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go, card));
     if (made.length || yet.length) {
-      box.append(secTitle("まだの問い"));
+      box.append(secTitle("これから考える"));
       if (made.length) box.append(listOf("is-yet is-made", made, card));
       /* 分け（g）ごとに小さな見出し。出典（from）があれば足に。 */
       let more = null, g = null;
@@ -900,15 +900,15 @@
         more.append(yetCard(a));
       });
     }
-    if (left.length) box.append(secTitle("ノートに残した問い"), listOf("is-left", left, card));
+    if (left.length) box.append(secTitle("ノート内の問い"), listOf("is-left", left, card));
     if (resting.length || restYet.length) {
-      const d = keepFold("rest", node(html`<details class="notes-rest"><summary class="notes-sec"><span class="section-title">一区切り</span>${icon("chevron")}</summary></details>`));
+      const d = keepFold("rest", node(html`<details class="notes-rest"><summary class="notes-sec"><span class="section-title">区切りをつけた問い</span>${icon("chevron")}</summary></details>`));
       d.append(listOf("is-rest", resting, card));
       restYet.forEach((a) => d.lastElementChild.append(yetCard(a)));
       box.append(d);
     }
     if (noYet.length) {
-      const d = keepFold("no", node(html`<details class="notes-rest is-no"><summary class="notes-sec"><span class="section-title">考えない</span>${icon("chevron")}</summary></details>`));
+      const d = keepFold("no", node(html`<details class="notes-rest is-no"><summary class="notes-sec"><span class="section-title">非表示の問い</span>${icon("chevron")}</summary></details>`));
       d.append(listOf("is-no", noYet, noCard));
       box.append(d);
     }
@@ -950,7 +950,7 @@
     const own = (k) => root && root.querySelector(`.notes-asks .note-row[data-ask="${CSS.escape(k)}"]`);
     /* 中身は一つの欄なので、背いっぱいのカード（is-card）にしない（画面いっぱいに空きが出る）。 */
     const h = KN.ui.sheet({
-      title: "問いをつくる",
+      title: "問いを追加",
       content: box,
       clear: true,
       guard: false,
@@ -971,7 +971,7 @@
   /** 先哲（docs/cards-spec.md）：頭に「一枚ひく」、下へ考えたいのノート——自分の行を足したもの（最後に書いた順）と、まだのもの。
       数は出さない。ノートは冊 thinking・タグ「先哲」のまま（棚に並べないのは見せ方だけ）。 */
   function sageBody(box) {
-    const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-card-draw">${icon("quote")}<span class="note-t">一枚ひく</span></button></div></div>`);
+    const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-card-draw">${icon("quote")}<span class="note-t">カードを引く</span></button></div></div>`);
     add.querySelector(".js-card-draw").addEventListener("click", () => {
       KN.motion.fire("select");
       KN.cards.open({ from: add.firstElementChild, onTake: () => { if (root && page().k === "sage") renderBody(); } });
@@ -991,7 +991,7 @@
     };
     const listOf = (cls, items) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((n) => l.append(card(n))); return l; };
     if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go));
-    if (yet.length) box.append(secTitle("まだ"), listOf("is-yet", yet));
+    if (yet.length) box.append(secTitle("これから考える"), listOf("is-yet", yet));
   }
 
   /** 問いの面へ（daily の思考のホームの札から）。 */
@@ -1040,8 +1040,8 @@
     if (!KN.head.notesTitle) return;
     const p = page();
     KN.head.notesTitle(p.k === "list" ? html`<span>すべてのノート</span>` : p.k === "ask" ? html`<span>問い</span>`
-      : p.k === "sage" ? html`<span>先哲</span>`
-      : p.k === "nb" ? html`<span>${p.v || "なし"}</span>` : "",
+      : p.k === "sage" ? html`<span>先哲の言葉</span>`
+      : p.k === "nb" ? html`<span>${p.v || "未分類"}</span>` : "",
       pages.length > 1 ? back : null, again);
     paintMid();
   }
@@ -1111,7 +1111,7 @@
     const el = node(html`
       <div class="chip-row notes-chips" role="group" aria-label="絞り込み">
         ${chip("all", "すべて", !pick)}
-        ${hasFav ? chip("fav", icon("star"), !!pick && pick.k === "fav", "★") : ""}
+        ${hasFav ? chip("fav", icon("star"), !!pick && pick.k === "fav", "スター付き") : ""}
         ${books.length ? menu("nb", "ノートブック", book) : ""}
         ${tags.length ? menu("tag", "タグ", dot) : ""}
       </div>
@@ -1167,7 +1167,7 @@
     const el = node(html`
       <div class="note-row is-card" data-id="${n.id}">
         <button class="note-open js-open">
-          <span class="note-hd"><span class="note-t">${head}</span>${n.fav ? html`<span class="note-star" aria-label="★">${icon("star")}</span>` : ""}</span>
+          <span class="note-hd"><span class="note-t">${head}</span>${n.fav ? html`<span class="note-star" aria-label="スター付き">${icon("star")}</span>` : ""}</span>
           ${lead ? html`<span class="note-x">${lead}</span>` : ""}
           <span class="note-foot">
             ${where ? html`<span class="note-nb"><span class="note-mk" ${cover(n.notebook)}></span><span>${where}</span></span>` : ""}
@@ -1215,20 +1215,20 @@
 
 
   /** 移したと言う。元に戻すは、移す前の親・冊・並びへ（was … move の返す控え）。 */
-  const sayMoved = (was, then) => was && KN.ui.toast("移しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
+  const sayMoved = (was, then) => was && KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
 
   /** 行の右クリック（docs/desk.md「右クリック」）：紙の ⋯ のうち開かずに済むもの。開いているノートは★だけ
       （移す・消すは開いた紙の ⋯ から——書きかけと食い違わないように）。 */
   function rowMenuOf(id) {
     const n = N().get(id);
     if (!n) return [];
-    const items = [{ icon: "star", label: n.fav ? "★を外す" : "★を付ける", onPick: () => N().setFav(id, !n.fav) }];
+    const items = [{ icon: "star", label: n.fav ? "スターを外す" : "スターを付ける", onPick: () => N().setFav(id, !n.fav) }];
     if (N().isOpen(id)) return items;
     return items.concat(
-      { icon: "indent", label: "移す", onPick: () => pickPlace(n, (to, nb) => sayMoved(N().move(id, to, nb))) },
-      { icon: "trash", label: "消す", danger: true, onPick: () => {
+      { icon: "indent", label: "移動", onPick: () => pickPlace(n, (to, nb) => sayMoved(N().move(id, to, nb))) },
+      { icon: "trash", label: "削除", danger: true, onPick: () => {
         N().remove(id);
-        KN.ui.toast("最近削除した項目へ移しました", { action: { label: "元に戻す", onClick: () => N().restore(id) } });
+        KN.ui.toast("「最近削除した項目」に移動しました", { action: { label: "元に戻す", onClick: () => N().restore(id) } });
       } });
   }
 
@@ -1244,7 +1244,7 @@
     o = o || {};
     const st = N().state();
     if (st !== "on") {
-      KN.ui.toast(st === "off" ? "ノートを開けませんでした" : "ノートを読み込んでいるところです");
+      KN.ui.toast(st === "off" ? "ノートを開けませんでした" : "ノートを読み込み中です");
       return;
     }
     const F = KN.noteFormat;
@@ -1284,12 +1284,12 @@
        タグは日時と同じ行。題のまわりで一行ぶん浮く（キーボードが出ると、書く場所が狭い）。 */
     const body = node(html`
       <div class="note-edit">
-        <nav class="note-path js-path" aria-label="道すじ" hidden></nav>
+        <nav class="note-path js-path" aria-label="階層" hidden></nav>
         <div class="note-cover js-cover" aria-hidden="true"></div>
         <textarea class="note-title-in grow-field js-title" placeholder="タイトル" aria-label="タイトル"
                   rows="1" autocomplete="off" enterkeyhint="next"></textarea>
         <div class="note-sub">
-          <button type="button" class="note-when js-when" aria-label="作った日 ${stampOf(note.createdAt, note.noTime)}">${stampOf(note.createdAt, note.noTime)}</button>
+          <button type="button" class="note-when js-when" aria-label="作成日 ${stampOf(note.createdAt, note.noTime)}">${stampOf(note.createdAt, note.noTime)}</button>
           <div class="note-labels js-labels"></div>
         </div>
         <div class="note-view js-view" hidden></div>
@@ -1676,7 +1676,7 @@
       const doc = e.target.closest(".nv-file");
       if (doc) {
         e.stopPropagation();
-        if (!openFile(doc.dataset.file, doc.textContent)) KN.ui.toast("まだ届いていません");
+        if (!openFile(doc.dataset.file, doc.textContent)) KN.ui.toast("まだ同期されていません");
         return;
       }
       /* チェックの四角は、整えた姿のまま付け外し（書く欄へは入らない）。 */
@@ -1864,7 +1864,7 @@
       },
       paint: paintPic,
       pic: (el) => { KN.motion.fire("select"); openPicture(el); },
-      file: (el) => { if (!openFile(el.dataset.file, el.textContent)) KN.ui.toast("まだ届いていません"); },
+      file: (el) => { if (!openFile(el.dataset.file, el.textContent)) KN.ui.toast("まだ同期されていません"); },
       /* パソコンで ⌘／Ctrl を押しながら：中のノートは紙を重ねる、外は新しい窓。 */
       link: (a) => {
         const href = a.dataset.href || "";
@@ -1919,7 +1919,7 @@
         const c = s + text.length;
         apply({ from: s, to: e, text, s: c, e: c }, "tool");
         if (!writing) toWrite(c);
-      }, { title: "リンク", skip: note.id });
+      }, { title: "リンク先を選択", skip: note.id });
     };
     /* 帯の＋：親を入れ物へ置き、中に新しいノートを開く。題を付けて閉じたら、押した場所へリンクを貼る
        （何も書かずに閉じたら貼らない。選んでいるあいだ親の字は動かない）。 */
@@ -1976,22 +1976,22 @@
         } },
       { k: "head", ico: "heading", label: "見出し" },
       { k: "bullet", ico: "list", label: "箇条書き" },
-      { k: "num", ico: "numbers", label: "番号" },
-      { k: "task", ico: "checkbox", label: "チェック" },
+      { k: "num", ico: "numbers", label: "番号付きリスト" },
+      { k: "task", ico: "checkbox", label: "チェックリスト" },
       { k: "quote", ico: "quote", label: "引用" },
-      { k: "rule", ico: "minus", label: "区切り",
+      { k: "rule", ico: "minus", label: "区切り線",
         run: () => apply(F.rule(val(), selNow()[0]), "tool") },
-      { k: "outdent", ico: "outdent", label: "上げる",
+      { k: "outdent", ico: "outdent", label: "インデントを減らす",
         run: () => apply(F.shift(val(), ...selNow(), -1), "tool") },
-      { k: "indent", ico: "indent", label: "下げる",
+      { k: "indent", ico: "indent", label: "インデントを増やす",
         run: () => apply(F.shift(val(), ...selNow(), 1), "tool") },
       { k: "image", ico: "image", label: "画像", run: () => pickImage() },
       { k: "link", ico: "link", label: "リンク", run: () => linkAt(...selNow(), "sel") },
       /* 右端の＋（縦線で分ける）：中に新しいノートを足し、書いて閉じたらカーソルの場所へ `[題](note:id)` を貼る。 */
-      { k: "child", ico: "plus", label: "中にノートを足す", run: () => addChild(selNow()) },
+      { k: "child", ico: "plus", label: "子ノートを追加", run: () => addChild(selNow()) },
     ];
     const tools = node(html`
-      <div class="note-tools" role="toolbar" aria-label="装飾">
+      <div class="note-tools" role="toolbar" aria-label="書式">
         ${TOOLS.map((t) => html`<button type="button" class="note-tool js-tool${t.k === "child" ? " note-tool-add" : ""}" data-k="${t.k}" aria-label="${t.label}">${icon(t.ico)}</button>`)}
       </div>
     `);
@@ -2132,7 +2132,7 @@
         if (stored) N().setCreated(note.id, iso, true);
         else { note.createdAt = iso; note.noTime = true; }
         whenBtn.textContent = stampOf(note.createdAt, note.noTime);
-        whenBtn.setAttribute("aria-label", `作った日 ${whenBtn.textContent}`);
+        whenBtn.setAttribute("aria-label", `作成日 ${whenBtn.textContent}`);
       });
     });
 
@@ -2154,7 +2154,7 @@
       if (!pathOpen && parts.length > 3) parts = [parts[0], { more: true }, parts[parts.length - 1]];
       parts.forEach((x, i) => {
         if (i) pathEl.append(node(html`<span class="note-path-sep" aria-hidden="true">›</span>`));
-        const b = x.more ? node(html`<button type="button" aria-label="道すじをすべて出す"><span>…</span></button>`)
+        const b = x.more ? node(html`<button type="button" aria-label="階層をすべて表示"><span>…</span></button>`)
           : x.nb ? node(html`<button type="button">${book(x.nb)}<span>${x.nb}</span></button>`)
             : node(html`<button type="button"><span>${headOf(x.n) || "ノート"}</span></button>`);
         b.addEventListener("click", () => {
@@ -2175,8 +2175,8 @@
       const t = stored ? N().tree() : null;
       const kids = t ? t.kids(note.id) : [];
       if (!kids.length) return;
-      kidsEl.append(node(html`<div class="section-title">中のノート</div>`));
-      const box = node(html`<div class="nt-tree" role="tree" aria-label="中のノート"></div>`);
+      kidsEl.append(node(html`<div class="section-title">子ノート</div>`));
+      const box = node(html`<div class="nt-tree" role="tree" aria-label="子ノート"></div>`);
       treeRows(box, kids, 0, {
         open: kidsOpen, kids: (n) => t.branch(n.id), cur: null, stick: true, redraw: paintKids,
         onNote: (n, el) => { sync(); openNote(n.id, el, { within: kidsEl, after: paintKids, back: ".nt-row" }); },
@@ -2192,7 +2192,7 @@
       const key = `](note:${note.id})`;
       const from = stored ? N().list().filter((n) => n.id !== note.id && String(n.body || "").includes(key)) : [];
       if (!from.length) return;
-      backEl.append(node(html`<div class="section-title">ここへのリンク</div>`), cards(from, N().tree(), { open: (n) => { sync(); toNote(n.id); } }));
+      backEl.append(node(html`<div class="section-title">このノートへのリンク</div>`), cards(from, N().tree(), { open: (n) => { sync(); toNote(n.id); } }));
     };
     /* ★・消した・戻した・移したら（打つたびには来ません）。 */
     const offKids = N().onChange(() => { if (!closed) { paintKids(); paintPath(); paintBack(); } });
@@ -2247,14 +2247,14 @@
        行って戻る）。★・前の版・削除。ノートブックは頭の行に出ている。 */
     const menu = [
       { icon: "star",
-        label: () => (note.fav ? "★を外す" : "★を付ける"),
+        label: () => (note.fav ? "スターを外す" : "スターを付ける"),
         onPick: () => {
           if (stored) N().setFav(note.id, !note.fav);
           else note.fav = !note.fav;
         } },
-      { icon: "clock", label: "前の版",
+      { icon: "clock", label: "以前のバージョン",
         onPick: () => {
-          if (!stored) { KN.ui.toast("前の版はありません"); return; }
+          if (!stored) { KN.ui.toast("以前のバージョンはありません"); return; }
           sync();
           openVersions(note.id, (v) => {
             hist.note("revert", true);
@@ -2264,12 +2264,12 @@
             changed();
           });
         } },
-      { icon: "plus", label: "中にノートを足す",
+      { icon: "plus", label: "子ノートを追加",
         onPick: () => {
           if (!settle()) return;
           openNote(null, null, { parent: note.id, within: kidsEl, after: paintKids, back: ".nt-row" });
         } },
-      { icon: "indent", label: "移す",
+      { icon: "indent", label: "移動",
         onPick: () => {
           if (!settle()) return;
           pickPlace(note, (to, nb) => {
@@ -2279,12 +2279,12 @@
             sayMoved(was, show);
           });
         } },
-      { icon: "trash", label: "消す", danger: true,
+      { icon: "trash", label: "削除", danger: true,
         onPick: () => {
           if (stored && !blank()) {
             sync();
             N().remove(note.id);
-            KN.ui.toast("最近削除した項目へ移しました", {
+            KN.ui.toast("「最近削除した項目」に移動しました", {
               action: { label: "元に戻す", onClick: () => N().restore(note.id) },
             });
           }
@@ -2295,36 +2295,36 @@
     /* リンク先を中へ（docs/notes-unify.md「並び」）：目次の行（リンクだけの行）が指すノートを、このノートの中へ
        行の順に。まだ中に無いものがあるときだけ出す。控えを取ってから・「元に戻す」で戻る。 */
     const gatherItem = () => (!stored || !N().linked(note.id).some((k) => k.parent !== note.id) ? [] : [{
-      icon: "indent", label: "リンク先を中へ",
+      icon: "indent", label: "リンク先を子ノートにする",
       onPick: async () => {
         sync();
         const snap = KN.backup && KN.backup.take ? await KN.backup.take("リンク先を中へ移す前", { force: true }).catch(() => "failed") : "failed";
-        if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return; }
+        if (snap === "failed") { KN.ui.toast("バックアップを作成できなかったため、変更を中止しました", { long: true }); return; }
         const r = N().gather(note.id);
         if (!r) return;
         KN.motion.fire("drop");
-        KN.ui.toast(`${r.moved}件を中へ移しました`, { action: { label: "元に戻す", onClick: () => N().ungather(r.was) } });
+        KN.ui.toast(`${r.moved}件を子ノートにしました`, { action: { label: "元に戻す", onClick: () => N().ungather(r.was) } });
       } }]);
 
     /* 束ねる（docs/notes-structure.md の段2）：同じ段のノートを選び、新しい話題の下へ。控えを取ってから・「元に戻す」で戻る。 */
     const bundleItem = () => (!stored || blank() ? [] : [{
-      icon: "rows", label: "束ねる",
+      icon: "rows", label: "親ノートにまとめる",
       onPick: () => {
         if (!settle()) return;
         pickBundle(note, async (ids, title) => {
           const snap = KN.backup && KN.backup.take ? await KN.backup.take("束ねる前", { force: true }).catch(() => "failed") : "failed";
-          if (snap === "failed") { KN.ui.toast("バックアップを取れなかったので、何も変えていません", { long: true }); return; }
+          if (snap === "failed") { KN.ui.toast("バックアップを作成できなかったため、変更を中止しました", { long: true }); return; }
           const r = N().bundle(ids, title);
           if (!r) return;
           KN.motion.fire("drop");
           paintPath();
-          KN.ui.toast("束ねました", { action: { label: "元に戻す", onClick: () => { N().unbundle(r); paintPath(); } } });
+          KN.ui.toast("親ノートにまとめました", { action: { label: "元に戻す", onClick: () => { N().unbundle(r); paintPath(); } } });
         });
       } }]);
 
     /* 写して新しく（F7 の N5。ひな形はこれで）：題・本文・冊・タグ・親を写した新しいノートを置いて、上に重ねて開く。★と日付は写さない。 */
     const copyItem = () => (!stored || blank() ? [] : [{
-      icon: "copy", label: "写して新しく",
+      icon: "copy", label: "複製",
       onPick: () => {
         if (!settle()) return;
         const c = N().draft();
@@ -2332,7 +2332,7 @@
         if (note.parent) c.parent = note.parent;
         if (!N().put(c)) return;
         N().flush();
-        KN.ui.toast("写しました");
+        KN.ui.toast("複製しました");
         openNote(c.id, null, { within: kidsEl });
       } }]);
 
@@ -2344,7 +2344,7 @@
       if (!live) return [];
       const marks = marksPref();
       if (!KN.noteLive.fits(textIn.value)) return [];
-      return [{ icon: "edit", label: marks ? "見たままで書く" : "印で書く",
+      return [{ icon: "edit", label: marks ? "見たままで編集" : "Markdown で編集",
         onPick: () => {
           try { localStorage.setItem(MARKS, marks ? "" : "1"); } catch (_) {}
           if (!writing) return;
@@ -2354,7 +2354,7 @@
         } }];
     };
     const wideItem = () => (!matchMedia("(min-width: 640px)").matches ? [] : [{
-      icon: "tiles", label: () => (h.el.classList.contains("is-wide") ? "元の大きさ" : "画面いっぱい"),
+      icon: "tiles", label: () => (h.el.classList.contains("is-wide") ? "元のサイズに戻す" : "全画面で表示"),
       onPick: () => {
         const on = h.el.classList.toggle("is-wide");
         asides();
@@ -2376,7 +2376,7 @@
       }));
     };
     /* 右の余白の見出し（意3 ⑥）。「⋯」の目次と同じ headingItems。出すのは広い幅の据えた紙だけ（screens.css の .note-toc）。 */
-    const tocEl = node(html`<nav class="note-toc" aria-label="見出し"><div class="note-toc-in"></div></nav>`);
+    const tocEl = node(html`<nav class="note-toc" aria-label="目次"><div class="note-toc-in"></div></nav>`);
     const paintToc = () => {
       const items = KN.lock && KN.lock.hides("notes") ? [] : headingItems();
       tocEl.firstElementChild.replaceChildren(...items.map((x) => {
@@ -2449,7 +2449,7 @@
     const closeBtn = h.el.querySelector(".js-close");
     closeBtn.innerHTML = icon("chevron-left");
     closeBtn.setAttribute("aria-label", "戻る");
-    const moreBtn = node(html`<button class="icon-btn js-note-more" aria-label="ほかの操作" aria-haspopup="menu">${icon("more")}</button>`);
+    const moreBtn = node(html`<button class="icon-btn js-note-more" aria-label="その他の操作" aria-haspopup="menu">${icon("more")}</button>`);
     moreBtn.addEventListener("click", () => { U.haptic(); /* 消すは動作の最後、目次は線の下（P2-8）。 */
       const toc = headingItems();
       if (toc.length) toc[0].line = true;
@@ -2460,7 +2460,7 @@
     h.el.append(tools, tocEl);
     /* 右下の薄い「一番下へ」。下にまだ半画面より多く残っているときだけ。
        押しても欄から出ない（帯と同じ keep）。着き方は上へと同じ緩め（app.js の glideToTop）。 */
-    const toEnd = node(html`<button type="button" class="note-to-end" aria-label="一番下へ" tabindex="-1">${icon("chevron-down")}</button>`);
+    const toEnd = node(html`<button type="button" class="note-to-end" aria-label="一番下へ移動" tabindex="-1">${icon("chevron-down")}</button>`);
     toEnd.addEventListener("pointerdown", keep);
     toEnd.addEventListener("mousedown", keep);
     toEnd.addEventListener("click", () => {
@@ -2654,7 +2654,7 @@
     names.concat([""]).forEach((nb) => {
       const b = node(html`
         <button class="chip" aria-pressed="${String(note.notebook === nb && !(then && !nb))}">
-          ${nb ? html`${book(nb)}<span>${nb}</span>` : "なし"}
+          ${nb ? html`${book(nb)}<span>${nb}</span>` : "未分類"}
         </button>`);
       b.addEventListener("click", () => { U.haptic(); choose(nb); });
       chipsEl.append(b);
@@ -2677,10 +2677,10 @@
   function pickDate(anchor, iso, done) {
     const was = new Date(iso);
     const base = isNaN(was.getTime()) ? new Date() : was;
-    const dd = KN.ui.dateDrums(base, { label: "作った日" });
+    const dd = KN.ui.dateDrums(base, { label: "作成日" });
     const p = popOver(anchor, {
       side: "left",
-      label: "作った日",
+      label: "作成日",
       onClose: () => {
         const at = dd.value();
         const next = new Date(at.y, at.m - 1, at.d, base.getHours(), base.getMinutes(), base.getSeconds());
@@ -2702,7 +2702,7 @@
   async function openVersions(id, onRevert) {
     let list = [];
     try { list = await N().versions(id); } catch (err) { list = []; }
-    if (!list.length) { KN.ui.toast("前の版はありません"); return; }
+    if (!list.length) { KN.ui.toast("以前のバージョンはありません"); return; }
     const box = node(html`<div class="notes-versions"></div>`);
     let h = null;
     list.forEach((v) => {
@@ -2712,13 +2712,13 @@
           <span class="note-d">${stampOf(v.at)}</span>
           <span class="note-t">${headOf(v) || " "}</span>
           ${leadOf(v) ? html`<span class="note-x">${leadOf(v)}</span>` : ""}
-          ${v.two ? html`<span class="note-x">二つの版</span>` : ""}
+          ${v.two ? html`<span class="note-x">競合</span>` : ""}
         </button>
       `);
       r.addEventListener("click", () => { KN.motion.fire("select"); openVersion(id, v, () => { if (h) h.close(); onRevert(v); }); });
       box.append(r);
     });
-    h = KN.ui.sheet({ title: "前の版", content: box });
+    h = KN.ui.sheet({ title: "以前のバージョン", content: box });
   }
 
   function openVersion(id, v, done) {
@@ -2730,14 +2730,14 @@
       </div>
     `);
     box.querySelector(".note-read").textContent = v.body;
-    const foot = node(html`<button class="btn btn-primary btn-block js-revert">この版に戻す</button>`);
+    const foot = node(html`<button class="btn btn-primary btn-block js-revert">このバージョンに戻す</button>`);
     const h = KN.ui.sheet({ title: "", content: box, footer: foot });
     foot.addEventListener("click", () => {
       U.haptic();
       if (!N().revert(id, v)) return;
       h.close();
       done();
-      KN.ui.toast("戻しました");
+      KN.ui.toast("このバージョンに戻しました");
     });
   }
 
@@ -2774,7 +2774,7 @@
     if (!window.matchMedia(WIDE).matches) return;
     if (carrying()) { owedPaint = true; return; }
     if (!treeEl) {
-      treeEl = node(html`<nav class="notes-tree" aria-label="ノートの木"><div role="tree"></div></nav>`);
+      treeEl = node(html`<nav class="notes-tree" aria-label="ノートの一覧"><div role="tree"></div></nav>`);
       document.body.append(treeEl);
       carry(treeEl.firstElementChild, { scope: "books", open: treeOpen, scroller: () => treeEl, root: () => treeEl.firstElementChild });
     }
@@ -2809,13 +2809,13 @@
       closePapers();
       if (page().k !== "ask") go({ k: "ask" });
     }, "is-all js-tree-asks");
-    if (KN.cards) line(html`${icon("quote")}<span class="nt-name">先哲</span>`, !cur && !query && p.k === "sage", () => {
+    if (KN.cards) line(html`${icon("quote")}<span class="nt-name">先哲の言葉</span>`, !cur && !query && p.k === "sage", () => {
       closePapers();
       if (page().k !== "sage") go({ k: "sage" });
     }, "is-all js-tree-sages");
     /* ★は木の上へ（desk のホームは最近直したの札なので、木には出さない＝二度出さない。docs/desk.md 段7）。 */
     const all = N().list();
-    [["★", all.filter((n) => n.fav)]].forEach(([title, list]) => {
+    [["スター付き", all.filter((n) => n.fav)]].forEach(([title, list]) => {
       if (!list.length) return;
       const sec = node(html`<div class="nt-quick" role="group" aria-label="${title}"><div class="section-title">${title}</div></div>`);
       list.forEach((n) => {
@@ -2893,13 +2893,13 @@
       const self = !!h && h.id === note.id;
       const b = node(html`
         <button class="notes-place-row is-book" role="treeitem" ${top ? html`aria-current="true"` : ""} ${self ? html`aria-disabled="true"` : ""}>
-          ${nb ? book(nb) : icon("notes")}<span>${nb || "ノートブックなし"}</span>
+          ${nb ? book(nb) : icon("notes")}<span>${nb || "未分類"}</span>
         </button>`);
       if (!self) b.addEventListener("click", () => pick(h ? h.id : null, nb));
       box.append(b);
       t.tops(nb).forEach((n) => line(n, 1, n.id === note.id));
     });
-    h = KN.ui.sheet({ title: "移す先", content: box });
+    h = KN.ui.sheet({ title: "移動先", content: box });
     return h;
   }
 
@@ -2911,11 +2911,11 @@
     const on = new Set([note.id]);
     const box = node(html`
       <div class="stack">
-        <label class="field"><span class="field-label">話題</span>
+        <label class="field"><span class="field-label">親ノートのタイトル</span>
           <input class="input js-topic" autocomplete="off" enterkeyhint="done"></label>
         <div class="search-bar">
           ${icon("search")}
-          <input class="search-input js-q" placeholder="ノートをさがす" aria-label="ノートをさがす"
+          <input class="search-input js-q" placeholder="ノートを検索" aria-label="ノートを検索"
                  autocomplete="off" spellcheck="false" enterkeyhint="search">
         </div>
         <div class="notes-versions js-rows"></div>
@@ -2924,7 +2924,7 @@
     const topic = box.querySelector(".js-topic");
     const q = box.querySelector(".js-q");
     const rows = box.querySelector(".js-rows");
-    const ok = node(html`<button class="btn btn-primary btn-block js-ok" disabled>束ねる</button>`);
+    const ok = node(html`<button class="btn btn-primary btn-block js-ok" disabled>まとめる</button>`);
     const ready = () => { ok.disabled = !topic.value.trim() || !on.size; };
     const paint = () => {
       rows.innerHTML = "";
@@ -2949,7 +2949,7 @@
     onEnter(topic, () => topic.blur());
     q.addEventListener("input", paint);
     paint();
-    const h = KN.ui.sheet({ title: "束ねる", content: box, footer: ok });
+    const h = KN.ui.sheet({ title: "親ノートにまとめる", content: box, footer: ok });
     ok.addEventListener("click", () => {
       if (ok.disabled) return;
       KN.motion.fire("select");
@@ -2975,7 +2975,7 @@
               <span class="note-t">${headOf(n)}</span>
               <span class="note-d">${stampOf(n.deletedAt)}</span>
             </div>
-            <button class="btn btn-soft btn-sm js-back">戻す</button>
+            <button class="btn btn-soft btn-sm js-back">復元</button>
           </div>
         `);
         r.querySelector(".js-back").addEventListener("click", () => {
@@ -3068,7 +3068,7 @@
       /* 一区切り・再開は押したとき。続きを書いたら再開（一区切りを押して閉じたときは別）。 */
       if (wrote && resting && !flip) setRest(q, false);
       if (!wrote) {
-        if (flip) KN.ui.toast(flip === "rest" ? "一区切りにしました" : "再開しました", { action: { label: "元に戻す", onClick: () => setRest(q, flip !== "rest") } });
+        if (flip) KN.ui.toast(flip === "rest" ? "区切りをつけました" : "再開しました", { action: { label: "元に戻す", onClick: () => setRest(q, flip !== "rest") } });
         if (root && page().k === "ask") renderBody();
         return;
       }
@@ -3092,7 +3092,7 @@
         from,
         back: (o && o.back) || (() => (root && root.querySelector(`.notes-asks .note-row[data-ask="${CSS.escape(askKey(q))}"]`)) || null),
       } : null,
-      footer: node(html`<div class="ask-foot"><button class="btn btn-ghost js-rest">${resting ? "再開する" : "一区切り"}</button><button class="btn btn-primary js-ok">保存</button></div>`),
+      footer: node(html`<div class="ask-foot"><button class="btn btn-ghost js-rest">${resting ? "再開する" : "区切りをつける"}</button><button class="btn btn-primary js-ok">保存</button></div>`),
       onClose: close,
     });
     h.el.querySelector(".js-ok").addEventListener("click", () => { KN.motion.fire("select"); h.close(); });
@@ -3134,7 +3134,7 @@
         ${hidden ? "" : html`
         <div class="search-bar">
           ${icon("search")}
-          <input class="search-input js-q" placeholder="ノートをさがす" aria-label="ノートをさがす"
+          <input class="search-input js-q" placeholder="ノートを検索" aria-label="ノートを検索"
                  autocomplete="off" spellcheck="false" enterkeyhint="search">
         </div>`}
         <div class="notes-versions js-rows"></div>
@@ -3163,7 +3163,7 @@
       const tops = o.topics && !w ? topicsOf(o.topics) : [];
       if (tops.length) {
         const mine = new Set(tops.map((x) => x.n.id));
-        rows.append(secTitle("話題"));
+        rows.append(secTitle("トピック"));
         tops.forEach((x) => row(x.n, x.at));
         rows.append(secTitle("すべて"));
         all.filter((n) => !mine.has(n.id)).forEach((n) => row(n));
@@ -3171,7 +3171,7 @@
     };
     if (q) q.addEventListener("input", paint);
     paint();
-    h = KN.ui.sheet({ title: o.title || "ノートにつなぐ", content: box });
+    h = KN.ui.sheet({ title: o.title || "リンクするノートを選択", content: box });
     return h;
   }
 
@@ -3185,10 +3185,10 @@
     fab.querySelector(".js-open-add").addEventListener("click", (e) => {
       e.stopPropagation();
       KN.app.fabMenu(e.currentTarget, [
-        { k: "ask", label: "問いをつくる", icon: "thought", onPick: () => makeAsk(null) },
+        { k: "ask", label: "問いを追加", icon: "thought", onPick: () => makeAsk(null) },
         { k: "think", label: "考える", icon: "sparkles", onPick: think },
         /* ノートブックに書くのは、木のノートブックの行の＋から（③）。 */
-        { k: "note", label: "ノート", icon: "edit", onPick: () => openNote(null, null, null) },
+        { k: "note", label: "ノートを追加", icon: "edit", onPick: () => openNote(null, null, null) },
       ]);
     });
     return fab;

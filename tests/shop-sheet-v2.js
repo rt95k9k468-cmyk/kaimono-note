@@ -204,13 +204,13 @@ const { open, checker } = require("./lib");
 
   await page.click(".sheet.is-open .pd-hero .js-icon-pick");
   await page.waitForTimeout(700);
-  t.check("絵を押すと絵を選ぶ紙", await page.evaluate(() => /絵をさがす/.test([...document.querySelectorAll(".sheet.is-open")].pop().innerHTML)));
+  t.check("絵を押すと絵を選ぶ紙", await page.evaluate(() => /アイコンを検索/.test([...document.querySelectorAll(".sheet.is-open")].pop().innerHTML)));
   await closeTop();
 
   const delInMenu = await (async () => {
     await page.click(".sheet.is-open .js-menu");
     await page.waitForTimeout(400);
-    return page.locator(".pop-menu button, .note-pop button", { hasText: "この商品を消す" }).count();
+    return page.locator(".pop-menu button, .note-pop button", { hasText: "この商品を削除" }).count();
   })();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
@@ -271,7 +271,7 @@ const { open, checker } = require("./lib");
   const p2 = await typed("×");
   t.check("値段を打って × でも記録される", p2.add === 1 && p2.has && !p2.open, JSON.stringify(p2));
   const p3 = await typed("保存", "店なし");
-  t.check("店が決まっていなければ、捨てずに紙に留まる", p3.add === 0 && p3.open === 1 && /お店を選んで/.test(p3.say), JSON.stringify(p3));
+  t.check("店が決まっていなければ、捨てずに紙に留まる", p3.add === 0 && p3.open === 1 && /お店を選択して/.test(p3.say), JSON.stringify(p3));
 
   t.check("ページのエラーなし", !errors.length, errors.join("\n"));
   await browser.close();

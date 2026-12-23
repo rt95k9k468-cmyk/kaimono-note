@@ -55,7 +55,7 @@ const WORD = "しおかぜ";
   await show("archive");
   await show("settings");
   await page.waitForFunction(() => document.querySelector(".set-layer .set-row"));
-  await page.locator(`${top} .set-row`, { hasText: "通知・ロック" }).first().click();
+  await page.locator(`${top} .set-row`, { hasText: "通知とロック" }).first().click();
   await page.waitForTimeout(400);
   await page.locator(`${top} .set-row.is-sw`, { hasText: "ロック" }).click();
   await answer("1234");
@@ -147,7 +147,7 @@ const WORD = "しおかぜ";
   /* 設定の上では、紙は一枚として押しのけて出る（docs/traps.md）。 */
   const layers = () => page.evaluate(() => document.querySelectorAll(".set-layer, .sheet.is-open").length);
   const n0 = await layers();
-  await page.locator(`${top} .set-row`, { hasText: "年の本" }).first().click();
+  await page.locator(`${top} .set-row`, { hasText: "1年分の日記" }).first().click();
   await page.waitForTimeout(300);
   t.check("年の本を押すと覆い", (await veil()).ask);
   t.check("年の本の紙はまだ出ない", (await layers()) === n0);

@@ -94,8 +94,8 @@
 
   async function boot() {
     const info = store.loadInfo();
-    if (store.loadError()) throw new Error("記録が読めなかった日なので、写しには触れません");
-    if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、大きな保存場所が使えません");
+    if (store.loadError()) throw new Error("データを読み込めなかったため、複製は更新しません");
+    if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、容量の大きい保存領域を使用できません");
     const got = await read();
     journal = got.journal.concat(journal).slice(-JOURNAL_MAX);   // 読み終える前に来た note() は、前の記録のあとへ
     const v = valid(got.live) ? got.live : null;
@@ -136,7 +136,7 @@
     if (KN.backup && !store.isBlank(before)) {
       KN.backup.take("写しから戻す前", { state: before, now: true }).catch(() => {});
     }
-    if (why === "restored" && KN.ui && KN.ui.toast) KN.ui.toast(`記録を ${stamp(v.at)} の状態に戻しました`);
+    if (why === "restored" && KN.ui && KN.ui.toast) KN.ui.toast(`データを ${stamp(v.at)} の状態に復元しました`);
     return why;
   }
 

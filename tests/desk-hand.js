@@ -197,11 +197,11 @@ async function roundTrip(page, sel, same) {
     await page.click(".tab-todo");
     await page.waitForTimeout(700);
     rc = await rightClick("#screen-todo .tl-open");
-    t.check("右クリック：やることの行も行の小窓（しまう・消す）", rc.menu && rc.items.some((x) => /アーカイブする/.test(x)) && rc.items.some((x) => /消す/.test(x)), JSON.stringify(rc));
+    t.check("右クリック：やることの行も行の小窓（しまう・削除）", rc.menu && rc.items.some((x) => /アーカイブ/.test(x)) && rc.items.some((x) => /削除/.test(x)), JSON.stringify(rc));
     await page.click(".tab-notes");
     await page.waitForTimeout(700);
     rc = await rightClick('#screen-notes .note-row[data-id="n-hand1"]');
-    t.check("右クリック：ノートの行も行の小窓（★・移す・消す）", rc.menu && ["★を付ける", "移す", "消す"].every((w) => rc.items.some((x) => x.includes(w))), JSON.stringify(rc));
+    t.check("右クリック：ノートの行も行の小窓（★・移動・削除）", rc.menu && ["スターを付ける", "移動", "削除"].every((w) => rc.items.some((x) => x.includes(w))), JSON.stringify(rc));
 
     /* 2 閉じたら押したものへ：やることの行・小窓（⋯）。 */
     await page.click(".tab-todo");
@@ -334,7 +334,7 @@ async function roundTrip(page, sel, same) {
       const seen = m.querySelector('[aria-hidden="true"]'), say = m.querySelector(".sr-only");
       return { seen: seen && seen.textContent.trim(), say: say && say.textContent.trim(), live: document.getElementById("toast-root").getAttribute("aria-live") }; });
     t.check("済ませた知らせ：見える字は短いまま、読み上げには「済ませました」",
-      !!said && /^「用事い」/.test(said.seen || "") && !/済ませ/.test(said.seen) && /「用事い」を済ませました/.test(said.say || "") && said.live === "polite", JSON.stringify(said));
+      !!said && /^「用事い」/.test(said.seen || "") && !/済ませ/.test(said.seen) && /「用事い」を完了しました/.test(said.say || "") && said.live === "polite", JSON.stringify(said));
 
     await page.click('#screen-todo .check[aria-checked="false"]');
     await page.waitForFunction(() => document.querySelectorAll('#screen-todo .check[aria-checked="true"]').length === 2

@@ -36,7 +36,7 @@
     return [
       card(errs.copy),
       card(
-        S.openAudit ? navRow({ title: "記録を点検する", act: true, onTap: S.openAudit }) : null,
+        S.openAudit ? navRow({ title: "データをチェック", act: true, onTap: S.openAudit }) : null,
         navRow({ title: "アイコンの報告", value: icons ? `${icons}件` : "", onTap: () => S.go("icons") })
       ),
       ...errs.list,
@@ -60,29 +60,29 @@
     };
     const rowOf = (r) => node(html`
       <div class="set-row js-err-row">
-        <span class="set-title">${r.msg || r.kind}<span class="set-note">${when(r.at)} · ${r.screen || "—"} · ${r.file ? `${r.file}:${r.line || "?"}` : r.kind}${r.n ? ` · ${r.n}回` : ""} · 版 ${r.ver}</span></span>
+        <span class="set-title">${r.msg || r.kind}<span class="set-note">${when(r.at)} · ${r.screen || "—"} · ${r.file ? `${r.file}:${r.line || "?"}` : r.kind}${r.n ? ` · ${r.n}回` : ""} · バージョン ${r.ver}</span></span>
       </div>
     `);
-    const copy = navRow({ ico: "copy", tint: TINT.data, title: "困ったときの記録をコピー", act: true,
+    const copy = navRow({ ico: "copy", tint: TINT.data, title: "診断情報をコピー", act: true,
       onTap: () => {
-        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : "", KN.dietPast ? KN.dietPast.text() : "", KN.spare ? KN.spare.text() : ""].filter(Boolean).join("\n\n"), "困ったときの記録");
+        copyText([KN.errlog.text(), journal, KN.todoPast ? KN.todoPast.text() : "", KN.dietPast ? KN.dietPast.text() : "", KN.spare ? KN.spare.text() : ""].filter(Boolean).join("\n\n"), "診断情報");
         KN.errlog.markSeen();
         render();
       } });
     return { copy, list: [
       head("エラー"),
-      fresh.length ? card(...fresh.map(rowOf)) : foot("新しいものはありません。"),
-      done.length ? [head("コピーした"), card(...done.map(rowOf))] : null,
+      fresh.length ? card(...fresh.map(rowOf)) : foot("新しいエラーはありません。"),
+      done.length ? [head("コピー済み"), card(...done.map(rowOf))] : null,
       list.length ? card(S.dangerRow({
-        title: "すべて消す",
+        title: "すべて削除",
         onTap: async () => {
-          const ok = await KN.ui.confirm({ title: "エラーを消しますか？", okLabel: "消す", danger: true });
+          const ok = await KN.ui.confirm({ title: "エラーをすべて削除しますか？", okLabel: "削除", danger: true });
           if (!ok) return;
           KN.errlog.clear();
           render();
         },
       })) : null,
-      list.length ? foot("50件まで・30日で消えます。") : null,
+      list.length ? foot("最新の50件を30日間保存します。") : null,
     ] };
   }
 
@@ -148,7 +148,7 @@
   function themeCard(theme) {
     const el = node(html`
       <div class="set-card is-pad">
-        <div class="theme-picks" role="radiogroup" aria-label="明るさ">
+        <div class="theme-picks" role="radiogroup" aria-label="外観モード">
           ${THEMES.map((t) => html`
             <button type="button" class="theme-pick" data-theme="${t.id}" role="radio"
                     aria-checked="${String(theme === t.id)}">
@@ -181,7 +181,7 @@
     const auto = size === "auto";
     const at = Math.max(0, SIZES.indexOf(size));
     const sw = switchRow({
-      title: "iPhone に合わせる", on: auto,
+      title: "iPhone の設定に合わせる", on: auto,
       onTap: (v) => {
         const next = v ? "auto" : "std";
         KN.app.applyTextSize(next);
@@ -193,7 +193,7 @@
       <div class="set-row is-slider">
         <span class="set-slide-a is-small" aria-hidden="true">あ</span>
         <input type="range" class="set-range js-size" min="0" max="${SIZES.length - 1}" step="1" value="${at}"
-               aria-label="文字の大きさ" aria-valuetext="${SIZE_NAMES[SIZES[at]]}">
+               aria-label="文字サイズ" aria-valuetext="${SIZE_NAMES[SIZES[at]]}">
         <span class="set-slide-a is-large" aria-hidden="true">あ</span>
       </div>
     `);
@@ -221,13 +221,13 @@
 
     const accents = node(html`
       <div class="set-card is-pad">
-        <div class="accent-row is-grid js-accents" role="group" aria-label="色"></div>
+        <div class="accent-row is-grid js-accents" role="group" aria-label="テーマカラー"></div>
       </div>
     `);
     paintAccents(accents.querySelector(".js-accents"));
     const papers = node(html`
       <div class="set-card is-pad">
-        <div class="accent-row is-grid js-papers" role="group" aria-label="紙の色"></div>
+        <div class="accent-row is-grid js-papers" role="group" aria-label="背景色"></div>
       </div>
     `);
     paintPapers(papers.querySelector(".js-papers"));
@@ -266,17 +266,17 @@
        これからの二週間・空）と、**一覧**（並べ方・探す窓）。見出しが効く場所を言うので、スイッチの
        題は出るものの名前だけにする（「〜を出す」を六回くり返さない）。 */
     return [
-      head("明るさ"), seg,
-      head("色"), accents,
-      head("紙の色"), papers, darkFace ? foot("ライトのときの色") : null,
-      head("文字の大きさ"), sizes,
+      head("外観モード"), seg,
+      head("テーマカラー"), accents,
+      head("背景色"), papers, darkFace ? foot("ライトモードのときの背景色です。") : null,
+      head("文字サイズ"), sizes,
       head("書体"), fonts,
-      head("上の帯"),
+      head("画面上部に表示"),
       card(
         calSwitch(),
         /* 上の帯の「これからの二週間」。既定で畳む（roadmap-3.1 の S4）。 */
         switchRow({
-          title: "これからの二週間", on: s.showUpcoming === true,
+          title: "2週間の予定", on: s.showUpcoming === true,
           onTap: (v) => {
             store.update((x) => { x.settings.showUpcoming = v; });
             render();
@@ -293,12 +293,12 @@
       ),
       KN.sky ? S.more("空の写真の出典", "Wikimedia Commons ／ " + KN.sky.credits()
         .map((c) => `${c.name}：${c.author}「${c.title}」${c.license}（${c.url}）`).join(" ／ ")) : null,
-      ...(KN.keys && matchMedia("(any-pointer: coarse)").matches ? [head("指"), card(navRow({ title: "動きの一覧", onTap: () => KN.keys.fingers() }))] : []),
+      ...(KN.keys && matchMedia("(any-pointer: coarse)").matches ? [head("操作"), card(navRow({ title: "操作方法の一覧", onTap: () => KN.keys.fingers() }))] : []),
       /* 一文字の近道（js/keys.js。WCAG 2.1.4）。指だけの端末には出さない。 */
       ...(KN.keys && matchMedia("(any-pointer: fine)").matches ? [head("キーボード"), card(switchRow({
-        title: "一文字の近道", on: KN.keys.on(),
+        title: "1文字のショートカット", on: KN.keys.on(),
         onTap: (v) => { KN.keys.setOn(v); render(); },
-      })), foot("? で一覧")] : []),
+      })), foot("「?」キーで一覧を表示します。")] : []),
     ];
   }
 
@@ -315,7 +315,7 @@
   function calSwitch() {
     const on = store.calPrefs().shown;
     return switchRow({
-      title: "暦", on,
+      title: "カレンダー", on,
       onTap: (v) => { store.setCalPref(null, { shown: v }); render(); },
     });
   }
@@ -377,7 +377,7 @@
     const gaps = collectIconGaps();
     const wrap = node(html`
       <section class="settings-group">
-        <h2 class="set-head is-flush">絵が見つからない言葉</h2>
+        <h2 class="set-head is-flush">アイコンが見つからない言葉</h2>
         ${gaps.length ? html`
           <div class="set-card js-gap-rows"></div>
           <div class="set-card" style="margin-top:12px">
@@ -424,7 +424,7 @@
      ——見返すか、コピーして次に頼むときに渡す。 */
   function iconReportsGroup() {
     const screenLabel = { meal: "食事", shop: "買うもの", todo: "やること" };
-    const iconLabel = (key) => key ? (KN.productIcons.LABELS[key] || key) : "（絵ナシ）";
+    const iconLabel = (key) => key ? (KN.productIcons.LABELS[key] || key) : "（アイコンなし）";
 
     const wrap = node(html`
       <section class="settings-group">
@@ -434,12 +434,12 @@
               一つの要素のまま、中を repaint のたびに詰め替えます（要素ごと差し替えると、
               二回目の repaint がもう外れた要素を触る）。 */""}
         <div class="js-rep-body"></div>
-        <h2 class="set-head is-flush">ことばを確かめる</h2>
+        <h2 class="set-head is-flush">言葉を報告</h2>
         <div class="set-card is-pad">
           <div class="rep-add">
             <input class="input js-rep-text grow" placeholder="例：一本満足バー"
                    autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button type="button" class="btn btn-soft js-rep-add">報告する</button>
+            <button type="button" class="btn btn-soft js-rep-add">報告</button>
           </div>
         </div>
       </section>
@@ -470,13 +470,13 @@
       const rows = node(html`<div class="set-card"></div>`);
       reports.forEach((r) => {
         const detail = kind === "wrong"
-          ? `${screenLabel[r.screen] || r.screen || "？"}・いま出る絵：${iconLabel(r.gotIcon)}`
-              + (r.chosen ? `・正しくは：${iconLabel(r.chosen)}` : "")
+          ? `${screenLabel[r.screen] || r.screen || "？"}・現在のアイコン：${iconLabel(r.gotIcon)}`
+              + (r.chosen ? `・正しいアイコン：${iconLabel(r.chosen)}` : "")
           : `${screenLabel[r.screen] || r.screen || "？"}`;
         const row = node(html`
           <div class="set-row">
             <span class="set-title">${r.text}<span class="set-note">${detail}</span></span>
-            <button type="button" class="icon-btn js-rep-del" aria-label="「${r.text}」の報告を消す">${icon("close")}</button>
+            <button type="button" class="icon-btn js-rep-del" aria-label="「${r.text}」の報告を削除">${icon("close")}</button>
           </div>
         `);
         row.querySelector(".js-rep-del").addEventListener("click", () => {
@@ -502,8 +502,8 @@
 
     function paint() {
       body.innerHTML = "";
-      body.append(kindBlock("wrong", "報告した「絵がちがう」", "ありません。"));
-      body.append(kindBlock("missing", "報告した「言葉が無い」", "ありません。"));
+      body.append(kindBlock("wrong", "「アイコンが違う」の報告", "報告はありません。"));
+      body.append(kindBlock("missing", "「アイコンがない」の報告", "報告はありません。"));
     }
     paint();
 

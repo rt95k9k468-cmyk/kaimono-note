@@ -51,7 +51,7 @@ const KEY = "kaimono-note-v2";
   const todos = () => page.evaluate(() => KN.store.get().todos.length);
   const reasons = () => page.evaluate(() => KN.backup.list().map((s) => s.reason));
   const lastOpen = () => page.evaluate(() => KN.liveIdb.journal().filter((e) => e.kind === "open").pop() || null);
-  const lostDialog = () => page.locator(".sheet-title, [class*=title]").filter({ hasText: "記録が見当たりません" });
+  const lostDialog = () => page.locator(".sheet-title, [class*=title]").filter({ hasText: "データが見つかりませんでした" });
   /* 別の頁へ離れてから、localStorage だけを消して戻る（大きな保存場所は残る）。 */
   const wipeLs = async () => {
     await page.goto(URL + "#away");

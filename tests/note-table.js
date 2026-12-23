@@ -89,7 +89,7 @@ const BODY = [
     await item.click();
     await page.waitForTimeout(600);
   };
-  await pick("画面いっぱい");
+  await pick("全画面で表示");
   const w1 = await width();
   const box = await page.$eval(".sheet.is-note", (s) => { const r = s.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(innerHeight - r.bottom) }; });
   /* 元の大きさは、広い画面（840px〜）では読む幅の一枚（docs/desk.md）。 */
@@ -100,7 +100,7 @@ const BODY = [
   await page.waitForSelector(".sheet.is-note.is-open");
   await page.waitForTimeout(600);
   t.check("開き直しても画面いっぱいのまま（端末に覚える）", (await width()) === 1280 - 32);
-  await pick("元の大きさ");
+  await pick("元のサイズに戻す");
   t.check("「元の大きさ」で戻る", (await width()) === w0);
   t.check("記録には入れない（本文も変えない）", await page.evaluate((b) => localStorage.getItem("kaimono-note-v2") === b, ls0)
     && await page.evaluate((i) => KN.notes.get(i).body, id) === BODY);
@@ -109,7 +109,7 @@ const BODY = [
   await page.waitForTimeout(300);
   await page.click(".sheet.is-note .js-note-more");
   await page.waitForSelector(".note-pop-item");
-  t.check("電話の幅では出ない", !(await page.locator(".note-pop-item", { hasText: "画面いっぱい" }).count()));
+  t.check("電話の幅では出ない", !(await page.locator(".note-pop-item", { hasText: "全画面で表示" }).count()));
   await page.keyboard.press("Escape");
 
   t.check("エラーなし", errors.length === 0, errors.join("\n"));

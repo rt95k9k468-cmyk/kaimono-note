@@ -164,7 +164,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   const rows = await page.locator(".set-layer:last-child .set-row").allTextContents();
   t.check("つなぐ前の紙に「Dropbox でゆるす」「出てきたコードを貼る」",
-    rows.some((r) => r.includes("Dropbox でゆるす")) && rows.some((r) => r.includes("出てきたコードを貼る")), rows.join(" / "));
+    rows.some((r) => r.includes("Dropbox で許可")) && rows.some((r) => r.includes("表示されたコードを貼り付け")), rows.join(" / "));
   t.check("つなぐ前は送らない", (await page.evaluate(() => KN.dropbox.sync())) === "off" && calls.length === 0);
 
   // 2. App key を入れると、ゆるす URL（PKCE・offline）ができる
@@ -225,9 +225,9 @@ const { open, checker } = require("./lib");
 
   /* 保1（12月17日）：届いたことは困ったときの記録の頭（端末の事実）に一行。件数には数えない。 */
   const seenText = await page.evaluate(() => ({ text: KN.errlog.text(), n: KN.errlog.unseen().length }));
-  const sentLine = seenText.text.split("\n").find((l) => l.startsWith("Dropbox | 届いた ")) || "";
+  const sentLine = seenText.text.split("\n").find((l) => l.startsWith("Dropbox | 送信済み ")) || "";
   t.check("届いた時刻と大きさは困ったときの記録の頭に一行（件数は増えない）",
-    /届いた \d{4}-\d{2}-\d{2} \d{2}:\d{2} \d+(\.\d)?(MB|KB)（元 \d+(\.\d)?(MB|KB)）/.test(sentLine) && seenText.n === 0, `${sentLine} ${seenText.n}`);
+    /送信済み \d{4}-\d{2}-\d{2} \d{2}:\d{2} \d+(\.\d)?(MB|KB)（元 \d+(\.\d)?(MB|KB)）/.test(sentLine) && seenText.n === 0, `${sentLine} ${seenText.n}`);
 
   // 4. 変わっていなければ送らない
   const r2 = await page.evaluate(() => KN.dropbox.sync());
@@ -386,14 +386,14 @@ const { open, checker } = require("./lib");
   /* 戻す道は全部バックアップの一枚（2026年12月17日。前は Dropbox の紙の「Dropbox の控えから戻す」）。 */
   await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox から戻す" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "Dropbox から復元" }).first().click();
   await page.waitForTimeout(500);
   const sheetRows = await page.locator(".set-layer:last-child .row-title").allTextContents();
   t.check("紙に控えが並び、頭の一行に「最新」", sheetRows.length === nList && /最新/.test(sheetRows[0]) && !/最新/.test(sheetRows[1] || ""), sheetRows.slice(0, 2).join(" / "));
   await page.locator(".set-layer:last-child button.row").first().click();
   await page.waitForSelector(".js-ok", { timeout: 4000 });
   const ask = await page.evaluate(() => document.body.innerText);
-  t.check("戻す前に中身を見せて訊く", /復元しますか/.test(ask) && /いまの記録/.test(ask), "");
+  t.check("戻す前に中身を見せて訊く", /復元しますか/.test(ask) && /現在のデータ/.test(ask), "");
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(800);
   const after12 = await page.evaluate(() => ({
@@ -410,7 +410,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   const rows13 = await page.locator(".set-layer:last-child .set-row").allTextContents();
   t.check("二台めの紙は「いま送る」の代わりに「この端末から送る」",
-    rows13.some((r) => r.includes("この端末から送る")) && !rows13.some((r) => r.includes("いま送る")), rows13.join(" / "));
+    rows13.some((r) => r.includes("この端末から送信")) && !rows13.some((r) => r.includes("今すぐ送信")), rows13.join(" / "));
 
   // 13. 役を取る：最新を上書きし、覚えた版で送り続ける
   const latestBefore = files.get("/kurashi-latest.json");
@@ -478,7 +478,7 @@ const { open, checker } = require("./lib");
       && (await page.evaluate(() => KN.dropbox.status().sender)) === true, `${hung} ${mark13()} ${Date.now() - back}ms`);
   const why = await page.evaluate(() => KN.errlog.list().filter((r) => r.kind === "dropbox").map((r) => r.msg));
   t.check("送れなかった理由（どの送り・隠れて始めた・前に出て切った）は困ったときの記録に残る",
-    why.length === 1 && /返事が来ませんでした/.test(why[0]) && /kurashi-latest/.test(why[0]) && /前に出/.test(why[0]), why.join(" / "));
+    why.length === 1 && /応答がありませんでした/.test(why[0]) && /kurashi-latest/.test(why[0]) && /画面に戻った/.test(why[0]), why.join(" / "));
   await page.evaluate(() => { delete document.visibilityState; });
 
   // 13f. 大きい最新は一切れずつ（upload_session）。隠れているあいだは一切れも始めず、一切れの途中で隠れたら
@@ -630,24 +630,24 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
   /* 降りたことは黙って残らない：設定の頭に一行。押すと Dropbox の紙（取り戻す口）。 */
-  const alertRow = () => page.locator(".set-layer:last-child .set-row.is-alert-row", { hasText: "この端末からバックアップを送っていません" });
+  const alertRow = () => page.locator(".set-layer:last-child .set-row.is-alert-row", { hasText: "この端末からバックアップが送信されていません" });
   t.check("降りた端末は、設定の頭に「この端末からバックアップを送っていません」が出る",
     (await page.evaluate(() => KN.dropbox.status().stepped)) === true && (await alertRow().count()) === 1);
   await alertRow().first().click();
   await page.waitForTimeout(400);
   t.check("その知らせを押すと Dropbox の紙が開く（取り戻す口がある）",
-    (await page.locator(".set-layer:last-child .set-row", { hasText: "この端末から送る" }).count()) === 1);
+    (await page.locator(".set-layer:last-child .set-row", { hasText: "この端末から送信" }).count()) === 1);
   await page.evaluate(() => KN.settingsParts.back());
   await page.waitForTimeout(400);
   /* 知らせを経ずに、根っこの頭の Dropbox からも同じ一枚（道は一本：根っこ → Dropbox）。 */
   const dbRow = page.locator(".set-layer:last-child .set-row.is-entry", { hasText: "Dropbox" }).first();
-  t.check("降りた端末の頭の Dropbox の値は「ほかの端末から」", (await dbRow.locator(".set-val").innerText()).trim() === "ほかの端末から",
+  t.check("降りた端末の頭の Dropbox の値は「別の端末で送信」", (await dbRow.locator(".set-val").innerText()).trim() === "別の端末で送信",
     await dbRow.innerText());
   await dbRow.click();
   await page.waitForTimeout(400);
   const rows14 = await page.locator(".set-layer:last-child .set-row").allTextContents();
   t.check("送っていた端末が降りたら「いま送る」でなく「この端末から送る」",
-    rows14.some((r) => r.includes("この端末から送る")) && !rows14.some((r) => r.includes("いま送る")), rows14.join(" / "));
+    rows14.some((r) => r.includes("この端末から送信")) && !rows14.some((r) => r.includes("今すぐ送信")), rows14.join(" / "));
 
   // 15. 戻すとき：控えに URL の欄が無ければ、今の端末の値を残す（空で上書きしない）
   const urlKept = await page.evaluate(async () => {

@@ -73,16 +73,16 @@ const { open, checker } = require("./lib");
   let a = await look();
   c.check("開いたときは週", a.pressed === "週" && !!a.week && !a.road, JSON.stringify(a));
   c.check("見出しは 今週 → 期限 → やること → 来週 → これから（数は出さない）",
-    JSON.stringify(a.heads.map((h) => h.replace(/\d.*$|選ぶ$/, ""))) === JSON.stringify(["今週", "期限", "やること", "来週", "これから"])
+    JSON.stringify(a.heads.map((h) => h.replace(/\d.*$|選択$/, ""))) === JSON.stringify(["今週", "期限", "やること", "来週", "今後のやること"])
     && /10月19日〜25日/.test(a.heads[0]) && /10月26日〜11月1日/.test(a.heads[3]), JSON.stringify(a.heads));
   c.check("大きな見出しは 今週・来週・これから だけ（期限・やることは今週の中の小見出し）",
-    JSON.stringify(a.big) === JSON.stringify(["今週", "来週", "これから"]), JSON.stringify(a.big));
+    JSON.stringify(a.big) === JSON.stringify(["今週", "来週", "今後のやること"]), JSON.stringify(a.big));
   c.check("期限は日まで（赤くしない）", a.rows[0] === "経費の精算" && /23日（金）まで/.test(a.facts[0]) && !a.red, JSON.stringify(a.facts));
-  c.check("今週のやることは5行まで・ほかは畳む", a.rows.length === 6 && a.more[0] === "ほか 3", JSON.stringify([a.rows, a.more]));
+  c.check("今週のやることは5行まで・ほかは畳む", a.rows.length === 6 && a.more[0] === "ほか3件", JSON.stringify([a.rows, a.more]));
   c.check("今週の過ぎた日は畳む（今日からの五日と来週の七日・畳みに日付の幅）",
-    a.days === 12 && a.past === "過ぎた日19日〜20日" && a.pastOpen === "false" && !a.evs.some((e) => e.day < "2026-10-21"), JSON.stringify([a.days, a.past]));
+    a.days === 12 && a.past === "過去の日19日〜20日" && a.pastOpen === "false" && !a.evs.some((e) => e.day < "2026-10-21"), JSON.stringify([a.days, a.past]));
   c.check("まとめは見出しのすぐ下の一行（予定の数・締切の数。長さが無ければ作業時間は出さない。畳んだ日も数える）",
-    a.sumAt && a.sum[0] === "予定 3件締切 1件", JSON.stringify(a.sum));
+    a.sumAt && a.sum[0] === "予定 3件期限 1件", JSON.stringify(a.sum));
   await page.click(".wk-past");
   await page.waitForTimeout(300);
   a = await look();
@@ -107,7 +107,7 @@ const { open, checker } = require("./lib");
     && JSON.stringify(a.later.slice(3)) === JSON.stringify(["返事を待つ件", "いつか読む本"]), JSON.stringify(a.later));
   c.check("これからに今週・期限・二週の行のものは出さない",
     !a.later.some((n) => /今週の|経費|電球|昨日/.test(n)), JSON.stringify(a.later));
-  c.check("見出しは 待つ・いつか", a.heads.includes("待つ") && a.heads.includes("いつか"), JSON.stringify(a.heads));
+  c.check("見出しは 待つ・いつか", a.heads.includes("待ち") && a.heads.includes("いつか"), JSON.stringify(a.heads));
   c.check("先の日と待つものを小さく", a.laterFacts.includes("11月20日") && a.laterFacts.includes("返事"), JSON.stringify(a.laterFacts));
 
   await page.click(".wk-work");
@@ -129,7 +129,7 @@ const { open, checker } = require("./lib");
   await page.click(".wk-more");
   await page.waitForTimeout(300);
   a = await look();
-  c.check("ほかを開くと全部", a.rows.length === 9 && a.more[0] === "畳む", JSON.stringify(a.rows));
+  c.check("ほかを開くと全部", a.rows.length === 9 && a.more[0] === "閉じる", JSON.stringify(a.rows));
   c.check("昨日のまだのやることは今週に（日は書き換えない）", a.rows.includes("昨日の用事")
     && await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "昨日の用事").due === "2026-10-20"), JSON.stringify(a.rows));
 

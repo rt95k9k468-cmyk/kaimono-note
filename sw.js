@@ -429,7 +429,7 @@ function openedAs(id, from) {
    当たるものを探して題を出します。
 
    出す形は notify.js の tick() と同じ（「19:30 題 ほか◯件」）。見つからなければ
-   「やることの時刻です」。**押されたら必ず何か出すこと**——出さない押しが
+   「やることの時刻になりました」。**押されたら必ず何か出すこと**——出さない押しが
    続くと、iPhone は押し先を取り上げます（userVisibleOnly の約束）。
 
    開き方と棚の形は js/bell.js と同じ。変えるときは両方を。 */
@@ -473,7 +473,7 @@ function bellMark(db, rows, now) {
 
 /** いまの押しで出すもの。{ title, body, renotify, ids }（ids は押したときに開く用事） */
 async function bellNotice(now) {
-  const plain = { title: "やることの時刻です", body: "", renotify: true, ids: [] };
+  const plain = { title: "やることの時刻になりました", body: "", renotify: true, ids: [] };
   let db;
   try { db = await bellDb(); } catch (err) { return plain; }
   try {
@@ -490,7 +490,7 @@ async function bellNotice(now) {
       ? `${first.time} ${first.title}`
       : `${first.time} ${first.title} ほか${show.length - 1}件`;
     const body = show.length === 1
-      ? "やることの時刻です"
+      ? "時刻になりました"
       : show.map((x) => `${x.time} ${x.title}`).join("\n");
     if (fresh.length) await bellMark(db, fresh, now);
     return { title, body, renotify: fresh.length > 0, ids: show.map((x) => x.id) };

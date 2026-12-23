@@ -212,8 +212,8 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(500);
   /* 運んだら紙と同じく範囲を訊く。この回だけ＝その日だけ単発の写し、元はその日を飛ばす（時刻もやる日もそのまま）。 */
   const scopes = await page.evaluate(() => [...document.querySelectorAll(".act-label")].map((e) => e.textContent.trim()).join("|"));
-  c.check("くり返しを運ぶと範囲を訊く", scopes === "この回だけ|以後すべて", scopes);
-  await page.locator(".act-label", { hasText: "この回だけ" }).click();
+  c.check("くり返しを運ぶと範囲を訊く", scopes === "この回のみ|この回以降すべて", scopes);
+  await page.locator(".act-label", { hasText: "この回のみ" }).click();
   await page.waitForTimeout(500);
   const wm = () => page.evaluate(() => {
     const all = KN.store.get().todos.filter((x) => x.title === "水やり" && !x.trace);
@@ -257,7 +257,7 @@ const DAY = "2026-10-20";
     const li = document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"]`);
     return li && KN.ui.openRowMenu(li) !== false ? [...document.querySelectorAll(".pop-menu button, [role=menuitem]")].map((b) => b.textContent.trim()) : null;
   });
-  c.check("くり返しの行の小窓に「写す」は無い", !!menu && menu.length > 0 && !menu.includes("写す"), JSON.stringify(menu));
+  c.check("くり返しの行の小窓に「複製」は無い", !!menu && menu.length > 0 && !menu.includes("複製"), JSON.stringify(menu));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 

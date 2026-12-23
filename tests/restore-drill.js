@@ -51,7 +51,7 @@ const truth = (page) => page.evaluate(() => {
 async function restoreFromDropbox(page, rowText) {
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(400);
-  for (const label of ["バックアップ", "Dropbox から戻す"]) {
+  for (const label of ["バックアップ", "Dropbox から復元"]) {
     await page.locator(".set-layer:last-child .set-row", { hasText: label }).first().click();
     await page.waitForTimeout(450);
   }
@@ -293,15 +293,15 @@ async function restoreFromDropbox(page, rowText) {
     }
   };
   const pickLatest = async () => {
-    await openRows(["バックアップ", "Dropbox から戻す"]);
+    await openRows(["バックアップ", "Dropbox から復元"]);
     await ep.locator(".set-layer:last-child button.row", { hasText: "最新" }).first().click({ timeout: 5000 });
   };
   let step4 = "断り";
   try {
     await pickLatest();
-    const refuse = dlg("入りきりません");
+    const refuse = dlg("容量が足りません");
     await refuse.waitFor({ timeout: 8000 });
-    t.check("4 枠を越える控えは断り「先に外す」と言う", (await refuse.innerText()).includes("日記を記録から外す"));
+    t.check("4 枠を越える控えは断り「先に外す」と言う", (await refuse.innerText()).includes("日記を移動"));
     await refuse.locator(".js-ok").click();
     await ep.waitForTimeout(300);
     t.check("4 断ったときは何も入らない", await ep.evaluate(() => KN.store.isBlank(KN.store.get())));
@@ -309,15 +309,15 @@ async function restoreFromDropbox(page, rowText) {
     await ep.keyboard.press("Escape");
 
     step4 = "外す儀式";
-    await openRows(["バックアップ", "この端末", "日記を記録から外す"]);
-    await dlg("日記を記録から外しますか").locator(".js-ok").click({ timeout: 8000 });
-    await toast4("準備できました");
+    await openRows(["バックアップ", "ストレージ", "日記を移動"]);
+    await dlg("日記を移動しますか").locator(".js-ok").click({ timeout: 8000 });
+    await toast4("準備ができました");
     await ep.waitForTimeout(300);
     const dl = ep.waitForEvent("download");
-    await ep.locator(".set-layer:last-child .set-row", { hasText: "書き出して外す" }).first().click();
+    await ep.locator(".set-layer:last-child .set-row", { hasText: "書き出して移動" }).first().click();
     await dl;
     await dlg("保存できましたか").locator(".js-ok").click({ timeout: 8000 });
-    await toast4("日記を記録から外しました");
+    await toast4("日記を移動しました");
     t.check("4 空の端末でも、日記を記録から外せる", await ep.evaluate(() => KN.diaryIdb.isOut()));
     await ep.keyboard.press("Escape");
     await ep.keyboard.press("Escape");
@@ -337,8 +337,8 @@ async function restoreFromDropbox(page, rowText) {
     /* 役が決まる前（自動で送る時より先）に開く。「いま送る」を押すと送らずに役が「ほか」になり、14日の点まで黙るので出さない。 */
     await openRows(["Dropbox"]);
     const rows4 = await ep.locator(".set-layer:last-child .set-row").allTextContents();
-    t.check("4 戻した直後（役が決まる前）は「いま送る」でなく「この端末から送る」", rows4.some((x) => x.includes("この端末から送る"))
-      && !rows4.some((x) => x.includes("いま送る")), rows4.join(" / "));
+    t.check("4 戻した直後（役が決まる前）は「いま送る」でなく「この端末から送信」", rows4.some((x) => x.includes("この端末から送信"))
+      && !rows4.some((x) => x.includes("今すぐ送信")), rows4.join(" / "));
     await ep.keyboard.press("Escape");
     await ep.keyboard.press("Escape");
     /* 自動で送る時（SOON）を待つ代わりに一度送らせる。Dropbox に最新があるので役は「ほか」になり、上書きしない（決まりは同じ）。 */
@@ -346,7 +346,7 @@ async function restoreFromDropbox(page, rowText) {
     t.check("4 戻した空の端末は Dropbox の最新を上書きしない", r4 === "other" && !upE.some((x) => /^\/(kurashi-latest|daily\/)/.test(x)), `${r4} ${upE.join(",")}`);
     await openRows(["Dropbox"]);
     const rows4b = await ep.locator(".set-layer:last-child .set-row").allTextContents();
-    t.check("4 役が「ほか」と決まったあとも「この端末から送る」", rows4b.some((x) => x.includes("この端末から送る")), rows4b.join(" / "));
+    t.check("4 役が「ほか」と決まったあとも「この端末から送信」", rows4b.some((x) => x.includes("この端末から送信")), rows4b.join(" / "));
   } catch (err) {
     t.check(`4 通しが「${step4}」で止まらない`, false, String((err && err.message) || err).slice(0, 300));
   }
@@ -655,7 +655,7 @@ async function restoreFromDropbox(page, rowText) {
     await gp.waitForTimeout(400);
     await gp.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
     await gp.waitForTimeout(450);
-    const row8 = gp.locator(".set-layer:last-child .set-row", { hasText: "予備から戻す" }).first();
+    const row8 = gp.locator(".set-layer:last-child .set-row", { hasText: "予備のバックアップから復元" }).first();
     t.check("8 設定 → バックアップに「予備から戻す」", (await row8.count()) === 1);
     if (await row8.count()) {
       await row8.click();

@@ -39,7 +39,7 @@ const { open, checker } = require("./lib");
   /* 点検2：日の無い用事の欄の見出しは「日付なし」（前は「時刻なし」で、その日の時刻の無い用事に読めた）。 */
   const head = await page.evaluate(() => { const b = document.querySelector("#screen-todo .tl-someday-add");
     return b ? [b.querySelector(".tk-h").textContent.trim(), b.getAttribute("aria-label")] : null; });
-  c.check("点検2：日の無い用事の欄は「日付なし」", !!head && head[0] === "日付なし" && head[1] === "日付なしに足す", JSON.stringify(head));
+  c.check("点検2：日の無い用事の欄は「日付なし」", !!head && head[0] === "日付なし" && head[1] === "「日付なし」に追加", JSON.stringify(head));
 
   const id = await page.evaluate(() => KN.store.addTodo({ title: "牛乳", due: KN.util.todayKey() }).id);
   await page.waitForTimeout(300);

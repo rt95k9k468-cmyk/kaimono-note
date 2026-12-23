@@ -24,7 +24,7 @@
 
   /** 記録の数を一行で。控えの一覧・復元の確認・書き出しの確かめで使います。 */
   function countText(c) {
-    return `商品 ${c.products}・やること ${c.todos}・daily ${c.days}日・積み上げ ${c.entries}・からだ ${c.diet}`;
+    return `商品${c.products}件・やること${c.todos}件・日記${c.days}日・積み上げ${c.entries}件・からだ${c.diet}件`;
   }
 
   /* 記録の点検（R28、js/audit.js）。数えるだけで、記録は変えません。
@@ -41,13 +41,13 @@
   function auditText(a) {
     if (!a || !a.total) return "";
     const parts = KN.audit.LABELS.filter(([k]) => a[k]).map(([k, label]) => `${label} ${a[k]}`);
-    return `このファイルには食い違いが${a.total}件あります（${parts.join("・")}）。`;
+    return `このファイルには不整合が${a.total}件あります（${parts.join("・")}）。`;
   }
 
   /** 字数を「約◯万字」で。小さいときは、細かく言わない。 */
   function charText(n) {
-    if (n < 10000) return "1万字未満";
-    return `約${(n / 10000).toFixed(n < 100000 ? 1 : 0)}万字`;
+    if (n < 10000) return "1万文字未満";
+    return `約${(n / 10000).toFixed(n < 100000 ? 1 : 0)}万文字`;
   }
 
   /* 戻せない操作の前の控え。**取れなかったら、進む前に知らせます。**
@@ -57,9 +57,9 @@
   async function keepBefore(reason) {
     if ((await KN.backup.take(reason)) !== "failed") return true;
     return KN.ui.confirm({
-      title: "バックアップを取れませんでした",
-      message: "空き容量が足りず、いまの状態を自動バックアップに残せませんでした。このまま進むと、元に戻せません。先に「バックアップを保存」でファイルに書き出すことをおすすめします。",
-      okLabel: "それでも進む", cancelLabel: "やめる", danger: true,
+      title: "バックアップを作成できませんでした",
+      message: "空き容量が足りないため、現在の状態を自動バックアップに保存できませんでした。このまま続けると、元に戻せません。先に「バックアップを保存」でファイルに書き出すことをおすすめします。",
+      okLabel: "続ける", cancelLabel: "キャンセル", danger: true,
     });
   }
 
@@ -73,7 +73,7 @@
     const row = node(html`
       <button class="row" aria-label="${at ? snapStamp(at) : formatDate(day)}">
         <span class="row-main">
-          <span class="row-title">${year}${hm ? html`<span class="mono-num">${hm}</span>` : "一日分"}${note ? ` ${note}` : ""}</span>
+          <span class="row-title">${year}${hm ? html`<span class="mono-num">${hm}</span>` : "1日分"}${note ? ` ${note}` : ""}</span>
           ${sub ? html`<span class="row-sub">${sub}</span>` : ""}
         </span>
         <span class="row-chevron">${icon("chevron")}</span>
@@ -93,6 +93,19 @@
     return `${formatDate(iso)} ${hh}:${mm}`;
   }
 
+  /* 控えの理由の見せる字。**保存する値（KN.backup.take の理由）は変えない**——間引かない印（PINNED）が名前で見るので。 */
+  const REASON = {
+    "サンプル読込前": "サンプルデータの読み込み前", "離れる前": "アプリを閉じる前", "日記の突き合わせ前": "日記の照合前",
+    "日記を外す前": "日記の移動前", "やることを外す前": "やることの移動前", "からだを外す前": "からだの記録の移動前",
+    "写しから戻す前": "データの自動復元前", "写しを置き換える前": "複製データの更新前", "大きく減る前": "データが大きく減る前",
+    "育休の数え直し前": "育休の再計算前", "ほかの窓を読む前": "ほかのウィンドウの変更を読み込む前",
+    "取り込む前": "取り込み前", "取り消す前": "取り込みの取り消し前", "受け箱の取り込み前": "別の端末からの取り込み前", "部屋からの取りこみ前": "端末間の同期前",
+    "束ねる前": "ノートをまとめる前", "リンク先を中へ移す前": "リンク先を子ノートにする前", "ノートを合わせる前": "ノートの統合前",
+    "整理する前": "ノートの整理前", "リンクのとおりに中へ移す前": "リンクに沿った階層化前", "使っていない冊を消す前": "ノートブックの削除前",
+    "整理を戻す前": "整理を元に戻す前", "6つに分ける前": "ノートブックの分類前", "問いを thinking へ移す前": "thinking への移動前",
+    "thinking へ移したのを戻す前": "thinking への移動を元に戻す前", "問いの元の入れ替え前": "問いのデータの入れ替え前",
+  };
+
   /** Pick one of the app's own rolling snapshots and roll back to it. */
   function openSnapshots() {
     const snaps = KN.backup.list();
@@ -103,7 +116,7 @@
 
     const body = node(html`
       <div class="stack">
-        <p class="set-foot is-flush">この端末の中だけにあります。</p>
+        <p class="set-foot is-flush">この端末にのみ保存されています。</p>
         <div class="rows js-snaps"></div>
       </div>
     `);
@@ -115,15 +128,15 @@
       /* out：日記の保存場所を読めない日の控えで、外した日の本文が入っていない
          （docs/storage.md の案B の4）。件数は言いません。 */
       const sub = (s.summary.todos == null
-        ? `${s.summary.products}商品・${s.summary.stores}店舗・リスト${s.summary.items}件`
-        : countText(s.summary)) + (s.out ? "・本文の無い日あり" : "");
-      const row = copyRow(s.at, "", lastDay(rows), s.reason, sub);
+        ? `商品${s.summary.products}件・店舗${s.summary.stores}件・リスト${s.summary.items}件`
+        : countText(s.summary)) + (s.out ? "・本文のない日あり" : "");
+      const row = copyRow(s.at, "", lastDay(rows), REASON[s.reason] || s.reason, sub);
       row.addEventListener("click", async () => {
         /* ノートの入った控え（B3。docs/storage.md）は、ノートを置き換えずに合わせる。 */
         const ok = await KN.ui.confirm({
-          title: "この時点に戻しますか？",
-          message: `いまのデータは置き換わります${s.nb != null ? "（ノートは消さずに合わせます）" : ""}。戻す直前の状態もバックアップに残すので、やり直せます。`,
-          okLabel: "戻す",
+          title: "この時点に復元しますか？",
+          message: `現在のデータは置き換わります${s.nb != null ? "（ノートは削除せずに統合します）" : ""}。復元する直前の状態もバックアップに保存するため、元に戻せます。`,
+          okLabel: "復元",
           danger: true,
         });
         if (!ok) return;
@@ -135,19 +148,19 @@
             if (err.code !== "keep-failed") throw err;
             // 戻す前の控えが取れなかった。黙って戻すと、いまの状態へは戻れない。
             const go = await KN.ui.confirm({
-              title: "バックアップを取れませんでした",
-              message: "空き容量が足りず、戻す前の状態をバックアップに残せませんでした。このまま戻すと、いまの状態へはやり直せません。",
-              okLabel: "それでも戻す", cancelLabel: "やめる", danger: true,
+              title: "バックアップを作成できませんでした",
+              message: "空き容量が足りないため、復元前の状態をバックアップに保存できませんでした。このまま復元すると、現在の状態には戻せません。",
+              okLabel: "復元", cancelLabel: "キャンセル", danger: true,
             });
             if (!go) return;
             res = await KN.backup.restore(s.at, { force: true });
           }
-          KN.ui.toast(`${snapStamp(s.at)} の状態に戻しました${res && res.notes === "failed" ? "（ノートは合わせられませんでした）" : ""}`);
+          KN.ui.toast(`${snapStamp(s.at)} の状態に復元しました${res && res.notes === "failed" ? "（ノートは統合できませんでした）" : ""}`);
           if (sheetHandle) sheetHandle.close();
         } catch (err) {
           console.error(err);
           /* 部品の形の控え（案C）で、部品が欠けた・印が合わない。記録は変えていない。 */
-          KN.ui.toast(err && /^part-/.test(err.code || "") ? "このバックアップは欠けていて戻せません" : "戻せませんでした");
+          KN.ui.toast(err && /^part-/.test(err.code || "") ? "このバックアップは破損しているため、復元できません" : "復元できませんでした");
         }
       });
       rows.append(row);
@@ -161,7 +174,7 @@
      本人が消した一件を、最後の5件・15分。押すと同じ場所へ戻す。daily は中身を出さない（鍵の外なので）。 */
   const GONE_NAMES = {
     "todos": "やること", "diet.weights": "体重", "diet.meals": "食事", "diet.drinks": "お酒",
-    "diet.urges": "衝動", "diet.health": "運動", "archive.entries": "daily",
+    "diet.urges": "飲みたい気持ち", "diet.health": "運動", "archive.entries": "読書・学習の記録",
   };
   function goneTitle(g) {
     if (g.path === "todos" && g.item.title) return String(g.item.title);
@@ -183,13 +196,13 @@
       row.addEventListener("click", () => {
         store.putBackGone(g);
         row.remove();
-        KN.ui.toast("戻しました");
+        KN.ui.toast("元に戻しました");
         if (!body.childElementCount && h) h.close();
       });
       body.append(row);
     });
-    if (!body.childElementCount) { KN.ui.toast("ありません"); return; }
-    h = KN.ui.sheet({ title: "さっき消したもの", content: body });
+    if (!body.childElementCount) { KN.ui.toast("最近削除したものはありません"); return; }
+    h = KN.ui.sheet({ title: "最近削除したもの", content: body });
   }
 
   /* ---------------- 記録を点検する（R28、js/audit.js） ----------------
@@ -201,15 +214,15 @@
     const body = node(html`
       <div class="stack gap-3">
         <p class="sheet-text">${a.total
-          ? `食い違いが${a.total}件ありました。`
-          : "食い違いは見つかりませんでした"}</p>
+          ? `不整合が${a.total}件見つかりました。`
+          : "不整合は見つかりませんでした"}</p>
         <table class="verify-table js-audit">
           ${KN.audit.LABELS.map(([k, label]) => html`<tr><td>${label}</td><td>${String(a[k])}</td></tr>`)}
         </table>
-        <p class="sheet-text">記録は変えていません。</p>
+        <p class="sheet-text">データは変更していません。</p>
       </div>
     `);
-    KN.ui.sheet({ title: "記録の点検", content: body, guard: false, as: "dialog" });
+    KN.ui.sheet({ title: "データのチェック", content: body, guard: false, as: "dialog" });
   }
 
   /* ---------------- バックアップ（「›」の先） ---------------- */
@@ -233,13 +246,13 @@
        一瞬だけのことなので、待たずに断ります（ここで await すると、下の
        共有シートが「人が押した」流れから外れます）。 */
     if (KN.diaryIdb && !KN.diaryIdb.settled()) {
-      KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度押してください");
+      KN.ui.toast("日記を読み込み中です。少し待ってから、もう一度お試しください");
       return;
     }
     /* ノート（docs/notes.md）も同じ門。読み終える前の書き出しは、ノートを
        取りこぼします。 */
     if (KN.notes && !KN.notes.settled()) {
-      KN.ui.toast("ノートを読み込んでいるところです。少し待ってから、もう一度押してください");
+      KN.ui.toast("ノートを読み込み中です。少し待ってから、もう一度お試しください");
       return;
     }
     /* 日記を元から外したあと、日記の保存場所を読めない日は、外した日の本文が
@@ -248,12 +261,12 @@
     /* 過去のやることを外したあと、棚から戻る前・棚を読めない日は、外した行が記録に無い
        （R26 の罠b）。戻る前は待たずに断り、読めない日は日記と同じ紙で言います。 */
     if (KN.todoPast && store.todoOut().length && !KN.todoPast.settled()) {
-      KN.ui.toast("やることを読み込んでいるところです。少し待ってから、もう一度押してください");
+      KN.ui.toast("やることを読み込み中です。少し待ってから、もう一度お試しください");
       return;
     }
     // 過去のからだの記録（保2 の 2b）も同じ。
     if (KN.dietPast && store.dietOut().length && !KN.dietPast.settled()) {
-      KN.ui.toast("からだの記録を読み込んでいるところです。少し待ってから、もう一度押してください");
+      KN.ui.toast("からだの記録を読み込み中です。少し待ってから、もう一度お試しください");
       return;
     }
     const lack = bareKinds();
@@ -278,7 +291,7 @@
         shared = true;
       } catch (err) {
         if (err && err.name === "AbortError") {
-          KN.ui.toast("書き出しをやめました（記録していません）");
+          KN.ui.toast("書き出しをキャンセルしました");
           return;
         }
         // 共有そのものが使えなかったときだけ、ダウンロードの道へ。
@@ -294,8 +307,8 @@
     if (!o.bare) KN.backup.markExported(at);
     if (o.onSaved) await o.onSaved(at);
     else KN.ui.toast(!o.bare ? "バックアップを書き出しました"
-      : o.lack && o.lack.diary ? "書き出しました（日記の本文なし）"
-        : o.lack && o.lack.todo ? "書き出しました（過去のやることの一部なし）" : "書き出しました（過去のからだの記録の一部なし）");
+      : o.lack && o.lack.diary ? "書き出しました（日記の本文は含まれていません）"
+        : o.lack && o.lack.todo ? "書き出しました（過去のやることの一部は含まれていません）" : "書き出しました（過去のからだの記録の一部は含まれていません）");
     render();
   }
 
@@ -310,17 +323,17 @@
 
   function confirmBare(lack) {
     const say = [
-      lack.diary ? "日記の保存場所を読めない日なので、外した日記の本文は入りません。" : "",
-      lack.todo ? "過去のやることの一部が入りません。" : "",
-      lack.diet ? "過去のからだの記録の一部が入りません。" : "",
+      lack.diary ? "日記の保存領域を読み込めないため、移動した日記の本文は含まれません。" : "",
+      lack.todo ? "過去のやることの一部は含まれません。" : "",
+      lack.diet ? "過去のからだの記録の一部は含まれません。" : "",
     ].join("");
     const body = node(html`<div class="stack gap-2"><p class="sheet-text">${say}</p></div>`);
     const foot = node(html`
       <div class="btn-row">
-        <button class="btn btn-soft js-cancel grow">やめる</button>
+        <button class="btn btn-soft js-cancel grow">キャンセル</button>
         <button class="btn btn-primary js-ok grow">書き出す</button>
       </div>`);
-    const h = KN.ui.sheet({ title: lack.diary ? "日記の本文は入りません" : "一部が入りません", content: body, footer: foot, guard: false, as: "dialog" });
+    const h = KN.ui.sheet({ title: lack.diary ? "日記の本文は含まれません" : "一部の記録は含まれません", content: body, footer: foot, guard: false, as: "dialog" });
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     // 押した流れのまま共有する（手前で await しない）。
     foot.querySelector(".js-ok").addEventListener("click", () => { saveBackup({ bare: true }); h.close(); });
@@ -340,15 +353,15 @@
     setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
     const ok = await KN.ui.confirm({
       title: "保存できましたか？",
-      message: `「${name}」がファイルやダウンロードにあれば、保存できています。`,
+      message: `「${name}」が「ファイル」アプリや「ダウンロード」フォルダにあれば、保存できています。`,
       okLabel: "保存できた", cancelLabel: "できなかった",
     });
     if (ok && (o.bare || o.onSaved)) { await saved(at, o); return; }
     if (ok) {
       KN.backup.markExported(at);
-      KN.ui.toast("前回の書き出しとして記録しました");
+      KN.ui.toast("書き出し日時を記録しました");
     } else {
-      KN.ui.toast("記録していません。もう一度お試しください");
+      KN.ui.toast("保存を確認できませんでした。もう一度お試しください");
     }
     render();
   }
@@ -382,7 +395,7 @@
   async function restoreText(text) {
     const r = store.inspectBackup(text);
     if (!r.ok) {
-      KN.ui.toast(`復元できません：${r.reason}（何も変えていません）`, { long: true });
+      KN.ui.toast(`復元できません：${r.reason}（データは変更されていません）`, { long: true });
       return false;
     }
     /* 記録の置き場（localStorage）に入りきらない大きさなら、戻す前に断ります。
@@ -395,22 +408,22 @@
     const pastOk = !!(P && P.isOut && P.isOut() && P.status().phase === "on");
     if (r.size - (pastOk ? r.past || 0 : 0) > IPHONE_CHARS && !outOk) {
       await KN.ui.confirm({
-        title: "入りきりません",
+        title: "容量が足りません",
         message: D && D.isOut && D.isOut()
-          ? "日記の保存場所を読めない日なので、この大きさのファイルは戻せません（何も変えていません）。"
-          : `このファイルは${charText(r.size)}あり、この端末の記録の置き場に入りきりません（何も変えていません）。先に「日記を記録から外す」を。`,
-        okLabel: "わかった", cancelLabel: "閉じる",
+          ? "日記の保存領域を読み込めないため、このサイズのファイルは復元できません（データは変更されていません）。"
+          : `このファイルは${charText(r.size)}あり、この端末の保存領域に収まりません（データは変更されていません）。先に「ストレージ」で「日記を移動」をタップしてください。`,
+        okLabel: "OK", cancelLabel: "閉じる",
       });
       return false;
     }
-    const when = r.exportedAt ? `${snapStamp(r.exportedAt)} の書き出し` : "書き出し日時の無いファイル";
+    const when = r.exportedAt ? `${snapStamp(r.exportedAt)} に書き出し` : "書き出し日時不明";
     /* ノート（記録の外。docs/notes.md の段2）は置き換えずに合わせます。 */
     let book = null;
     try { book = JSON.parse(text).noteBook || null; } catch (err) { book = null; }
     const ok = await KN.ui.confirm({
       title: "復元しますか？",
-      message: `このファイル（${when}）：${countText(r.counts)}。いまの記録：${countText(store.countsOf())}。${auditText(auditOfText(text))}${r.bare ? "日記の本文が無い日があります（いま持っている本文を当てます）。" : ""}${r.pastBare ? "入っていない過去のやることがあります（いま持っているものを当てます）。" : ""}いまのデータはすべて置き換わります${book ? "（ノートは消さずに合わせます）" : ""}。直前の状態は自動バックアップに残ります。`,
-      okLabel: "復元する",
+      message: `このファイル（${when}）：${countText(r.counts)}。現在のデータ：${countText(store.countsOf())}。${auditText(auditOfText(text))}${r.bare ? "日記の本文が含まれていない日があります（この端末にある本文を使用します）。" : ""}${r.pastBare ? "過去のやることの一部が含まれていません（この端末にあるものを使用します）。" : ""}現在のデータはすべて置き換わります${book ? "（ノートは削除せずに統合します）" : ""}。直前の状態は自動バックアップに保存されます。`,
+      okLabel: "復元",
       danger: true,
     });
     if (!ok) return false;
@@ -429,7 +442,7 @@
     } catch (err) {
       console.error(err);
     }
-    KN.ui.toast("復元しました（ノートは合わせられませんでした）", { long: true });
+    KN.ui.toast("復元しました（ノートは統合できませんでした）", { long: true });
     return true;
   }
 
@@ -452,19 +465,19 @@
   function showVerify(name, r, audit) {
     const now = store.countsOf();
     const kinds = [
-      ["商品", "products"], ["やること", "todos"], ["日記（日）", "days"],
+      ["商品", "products"], ["やること", "todos"], ["日記（日数）", "days"],
       ["積み上げ", "entries"], ["からだ", "diet"],
     ];
-    let lead = `「${name}」は、戻せるバックアップではありません。${r.reason || ""}。`;
+    let lead = `「${name}」は、復元できるバックアップではありません。${r.reason || ""}。`;
     let verdict = "";
     if (r.ok) {
-      lead = `「${name}」は読めました。${r.exportedAt ? `${snapStamp(r.exportedAt)} の書き出しです。` : ""}`;
+      lead = `「${name}」を確認しました。${r.exportedAt ? `${snapStamp(r.exportedAt)} に書き出したファイルです。` : ""}`;
       verdict = kinds.every(([, k]) => r.counts[k] === now[k])
-        ? "数は、いまの記録と同じです。"
-        : "このあと増減した記録があります。新しく書き出しておくと安心です。";
+        ? "件数は現在のデータと同じです。"
+        : "書き出したあとに増減したデータがあります。新しく書き出しておくと安心です。";
       // 本文の無い書き出しは、前回の書き出しに数えません（docs/storage.md の案B の4）。
-      if (r.bare) verdict += "日記の本文が無い日があります。";
-      if (r.pastBare) verdict += "入っていない過去のやることがあります。";
+      if (r.bare) verdict += "日記の本文が含まれていない日があります。";
+      if (r.pastBare) verdict += "過去のやることの一部が含まれていません。";
       if (!r.bare && !r.pastBare && r.exportedAt) KN.backup.markExported(r.exportedAt);
     }
     const body = node(html`
@@ -472,14 +485,14 @@
         <p class="sheet-text">${lead}</p>
         ${r.ok ? html`
           <table class="verify-table">
-            <tr><th></th><th>このファイル</th><th>いま</th></tr>
+            <tr><th></th><th>このファイル</th><th>現在</th></tr>
             ${kinds.map(([label, k]) => html`<tr><td>${label}</td><td>${r.counts[k]}</td><td>${now[k]}</td></tr>`)}
           </table>
           <p class="sheet-text">${verdict}</p>
           ${auditText(audit) ? html`<p class="js-audit-line sheet-text">${auditText(audit)}</p>` : ""}` : ""}
       </div>
     `);
-    KN.ui.sheet({ title: r.ok ? "バックアップを確かめました" : "バックアップではありません", content: body, guard: false, as: "dialog" });
+    KN.ui.sheet({ title: r.ok ? "バックアップを確認しました" : "バックアップファイルではありません", content: body, guard: false, as: "dialog" });
     render();
   }
 
@@ -502,10 +515,10 @@
       try { p = JSON.parse(text); } catch (err) { p = null; }
       const list = Array.isArray(p) ? p : p && p.kind === "asks" && Array.isArray(p.asks) ? p.asks : null;
       const n = list ? list.filter((a) => a && typeof a.q === "string" && a.q.trim()).length : 0;
-      if (!n) { KN.ui.toast("問いの元のファイルではありません（何も変えていません）", { long: true }); return; }
-      const ok = await KN.ui.confirm({ title: "問いの元を入れ替える", message: `${n}問にします。`, okLabel: "入れ替える" });
+      if (!n) { KN.ui.toast("問いのデータファイルではありません（データは変更されていません）", { long: true }); return; }
+      const ok = await KN.ui.confirm({ title: "問いのデータを入れ替えますか？", message: `${n}問のデータに置き換わります。`, okLabel: "入れ替える" });
       if (!ok || !(await keepBefore("問いの元の入れ替え前"))) return;
-      KN.ui.toast(`問いの元を${KN.store.setAsks(list)}問にしました`);
+      KN.ui.toast(`問いのデータを${KN.store.setAsks(list)}問に入れ替えました`);
     });
     return file;
   }
@@ -516,7 +529,7 @@
     const m = (KN.store.get().settings || {}).askNo;
     const list = m && typeof m === "object" ? Object.values(m).filter((x) => x && x.q) : [];
     if (!list.length) return null;
-    return navRow({ ico: "copy", tint: TINT.sub, title: "考えない問いをコピー", act: true, onTap: () => {
+    return navRow({ ico: "copy", tint: TINT.sub, title: "非表示の問いをコピー", act: true, onTap: () => {
       const text = JSON.stringify({ kind: "askNo", asks: list.map((x) => ({ q: x.q, g: x.g || "" })) }, null, 1);
       KN.util.copy(text, { show: true }).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした"));
     } });
@@ -546,7 +559,7 @@
     return tenths < 1 ? "1割未満" : `約${Math.min(tenths, 10)}割`;
   }
   function roomText(u) {
-    return `iPhone の枠（約260万字）の${roomPart(u)}。${roomShare(u) >= 0.6 ? "記録が大きくなってきました。" : ""}`;
+    return `iPhone の保存上限（約260万文字）の${roomPart(u)}を使用しています。${roomShare(u) >= 0.6 ? "データが増えてきました。" : ""}`;
   }
 
   /* この端末の中（R24 の使用量。2026年10月24日に一段落から組み直した）。iPhone の「ストレージ」と同じ形：
@@ -573,7 +586,7 @@
           <span style="width:${pct(rest)};background:${USE_TINT.live}"></span>
           ${snapIn ? html`<span style="width:${pct(snapIn)};background:${USE_TINT.snap}"></span>` : ""}
         </div>
-        <p class="set-meter-cap">${roomText(u).replace(/記録が大きくなってきました。$/, "")}</p>
+        <p class="set-meter-cap">${roomText(u).replace(/データが増えてきました。$/, "")}</p>
       </div>
     `);
     const fact = (tint, title, value, note) => node(html`
@@ -583,26 +596,26 @@
       </div>`);
     const rows = [
       bar,
-      fact(USE_TINT.live, "記録", charText(u.liveChars)),
+      fact(USE_TINT.live, "データ", charText(u.liveChars)),
       diary ? fact(USE_TINT.diary, "うち日記", charText(diary)) : null,
-      ai ? fact(USE_TINT.ai, "うち AI の原文", charText(ai)) : null,
-      out && u.diaryChars ? fact("", "日記", charText(u.diaryChars), "別の保存場所") : null,
+      ai ? fact(USE_TINT.ai, "うち AI の回答", charText(ai)) : null,
+      out && u.diaryChars ? fact("", "日記", charText(u.diaryChars), "別の保存領域") : null,
       u.where === "idb"
-        ? fact("", "自動バックアップ", `${u.count}件`, "別の保存場所")
+        ? fact("", "自動バックアップ", `${u.count}件`, "別の保存領域")
         : fact(USE_TINT.snap, "自動バックアップ", `${u.count}件・${charText(u.snapChars)}`),
     ];
     let t = liveCopyText() + diaryCopyText(u.diary);
-    if ((u.where === "idb" ? u.liveChars : u.liveChars + (u.snapChars || 0)) / IPHONE_CHARS >= 0.6) t += "記録が大きくなってきました。";
-    if (u.tight) t += `自動バックアップは${u.fits}件まで。こまめに「バックアップを保存」を。`;
+    if ((u.where === "idb" ? u.liveChars : u.liveChars + (u.snapChars || 0)) / IPHONE_CHARS >= 0.6) t += "データが増えてきました。";
+    if (u.tight) t += `自動バックアップは${u.fits}件まで保存できます。こまめにバックアップを保存してください。`;
     /* 保存場所の全体（写真・画像を含む。今日の一枚 F6 の D2）。足りなくなる前に一言（書くときは note-img の roomFor が断る）。 */
-    const disk = KN.noteImg && KN.noteImg.space ? fact("", "保存場所の全体", "…", "写真・画像を含む") : null;
+    const disk = KN.noteImg && KN.noteImg.space ? fact("", "ストレージ全体", "…", "写真・画像を含む") : null;
     if (disk) rows.push(disk);
     const ft = foot(t || "-");
     ft.hidden = !t;
     if (disk) KN.noteImg.space().then((sp) => {
       if (!sp) { disk.remove(); return; }
       disk.querySelector(".set-val").textContent = sp.usage >= 1e9 ? `約${(sp.usage / 1e9).toFixed(1)}GB` : `約${Math.max(1, Math.round(sp.usage / 1e6))}MB`;
-      if (sp.low) { ft.textContent = `${t}保存場所の空きが少なくなってきました。`; ft.hidden = false; }
+      if (sp.low) { ft.textContent = `${t}端末の空き容量が少なくなっています。`; ft.hidden = false; }
     });
     return [card(rows), ft];
   }
@@ -612,10 +625,10 @@
   function liveCopyText() {
     if (!KN.liveIdb) return "";
     const s = KN.liveIdb.status();
-    if (s.phase === "off") return "記録の写しは止まっています。";
+    if (s.phase === "off") return "データの複製は停止しています。";
     if (s.phase !== "on") return "";
-    if (s.failed) return "記録の写しへ書けていません。";
-    return s.last ? `記録の写し：${whenText(s.last.at)}の状態。` : "";
+    if (s.failed) return "データの複製を更新できていません。";
+    return s.last ? `データの複製：${whenText(s.last.at)} 時点。` : "";
   }
 
   /* 日記の写し（js/diary-idb.js）の様子。**元（記録の中）を消していない**
@@ -628,27 +641,27 @@
        あるか。あれば「本文は記録の中に残っています」は事実でないので言いません（罠c）。 */
     const outs = ((store.get().archive || {}).days || []).some(store.memoOut);
     if (d.phase === "off") {
-      return `日記の保存場所を読めないため、本文は書けません（${outs
-        ? "外した日の本文は出せません"
-        : "本文は記録の中にあります"}）。`;
+      return `日記の保存領域を読み込めないため、本文は編集できません（${outs
+        ? "移動した日の本文は表示できません"
+        : "本文は保存されています"}）。`;
     }
     const n = d.opens || 0;
     /* 直した向き。向きは2026年9月28日から数えているので、それより前に直した
        回は「向きを数える前」として分けます。一度に両方の向きを直した回は、
        両方に数えます。 */
     const dir = [];
-    if (d.fixedCopy) dir.push(`写しから記録へ${d.fixedCopy}回`);
-    if (d.fixedLive) dir.push(`記録から写しへ${d.fixedLive}回`);
-    if (dir.length && d.fixedBefore) dir.push(`向きを数える前に${d.fixedBefore}回`);
-    const how = !n ? "確かめ済み"
-      : d.fixed ? `${n}回のうち${d.fixed}回直しました${dir.length ? `（${dir.join("・")}）` : ""}`
-      : `${n}回とも食い違いなし`;
-    const stuck = d.error ? "写しへの書き足しが止まっています。" : "";
+    if (d.fixedCopy) dir.push(`複製から復元${d.fixedCopy}回`);
+    if (d.fixedLive) dir.push(`複製を更新${d.fixedLive}回`);
+    if (dir.length && d.fixedBefore) dir.push(`それ以前に${d.fixedBefore}回`);
+    const how = !n ? "確認済み"
+      : d.fixed ? `${n}回の確認のうち${d.fixed}回修正しました${dir.length ? `（${dir.join("・")}）` : ""}`
+      : `${n}回の確認ですべて一致`;
+    const stuck = d.error ? "複製の更新が止まっています。" : "";
     const notes = [
-      d.unverified ? "写しの確認記録が無いまま突き合わせています。" : "",
-      d.missing ? "写しにも本文が無い日があります（バックアップから戻せることがあります）。" : "",
+      d.unverified ? "複製の確認記録がないまま照合しています。" : "",
+      d.missing ? "複製にも本文がない日があります（バックアップから復元できる場合があります）。" : "",
     ].join("");
-    return `日記の写し：${how}。${d.out ? "本文は記録から外しています。" : ""}${stuck}${notes}`;
+    return `日記の複製：${how}。${d.out ? "本文は別の保存領域にあります。" : ""}${stuck}${notes}`;
   }
 
   /* ---------------- 日記を記録から外す（段2の2b。docs/storage.md） ----------------
@@ -671,16 +684,16 @@
     const st = D.status();
     if (st.out) {
       if (st.phase !== "on" || JSON.stringify(store.get()).length > DIARY_LIVE_LIMIT) return [];
-      return [inkRow({ ico: "undo", title: "日記を記録に戻す", onTap: putBackDiary })];
+      return [inkRow({ ico: "undo", title: "日記を元の場所に戻す", onTap: putBackDiary })];
     }
     if (st.phase !== "on") return [];
-    if (outReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOut })];
-    return [inkRow({ ico: "book", title: "日記を記録から外す", onTap: prepareOut })];
+    if (outReadyNow()) return [inkRow({ ico: "download", title: "書き出して移動", onTap: exportAndOut })];
+    return [inkRow({ ico: "book", title: "日記を移動", onTap: prepareOut })];
   }
 
   async function prepareOut() {
     const D = KN.diaryIdb;
-    if (D.body() !== "ok") { D.retry(); KN.ui.toast("日記を読めないので、外せません（何も変えていません）"); return; }
+    if (D.body() !== "ok") { D.retry(); KN.ui.toast("日記を読み込めないため、移動できません（データは変更されていません）"); return; }
     /* 外したあと、本文は大きな保存場所（写しと控え）とファイルにしかありません
        （罠g）。消さない約束（永続）を、押した流れのまま頼みなおします。 */
     let persisted = null;
@@ -688,9 +701,9 @@
       if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist();
     } catch (err) { persisted = null; }
     const ok = await KN.ui.confirm({
-      title: "日記を記録から外しますか？",
-      message: `日記の本文を記録から外し、大きな保存場所だけに置きます。写しと読み比べてから自動バックアップを取り、ファイルに書き出せたら外します。${persisted === false ? "この端末は保存場所を消さない約束をしていないので、書き出しはこまめに。" : ""}`,
-      okLabel: "準備する",
+      title: "日記を移動しますか？",
+      message: `日記の本文を、容量の大きい別の保存領域に移します。複製と照合して自動バックアップを作成したあと、ファイルへの書き出しが完了すると移動します。${persisted === false ? "この端末では、ブラウザがデータを自動で削除することがあります。こまめに書き出してください。" : ""}`,
+      okLabel: "準備を始める",
     });
     if (!ok) return;
     let same = false;
@@ -701,15 +714,15 @@
       return;
     }
     if (!same) {
-      KN.ui.toast("写しと食い違う日があったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("複製と内容が異なる日があるため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     if ((await KN.backup.take("日記を外す前", { force: true })) === "failed") {
-      KN.ui.toast("バックアップを取れなかったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("バックアップを作成できなかったため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     outReady = Date.now();
-    KN.ui.toast("準備できました");
+    KN.ui.toast("準備ができました");
     render();
   }
 
@@ -717,7 +730,7 @@
   function exportAndOut() {
     if (!outReadyNow()) {
       outReady = 0;
-      KN.ui.toast("もう一度「日記を記録から外す」から");
+      KN.ui.toast("もう一度「日記を移動」からやり直してください");
       render();
       return;
     }
@@ -727,10 +740,10 @@
         try {
           await KN.diaryIdb.markOut(at);
           KN.motion.fire("success");
-          KN.ui.toast("日記を記録から外しました");
+          KN.ui.toast("日記を移動しました");
         } catch (err) {
           console.error(err);
-          KN.ui.toast("書き出しましたが、外せませんでした（何も変えていません）", { long: true });
+          KN.ui.toast("書き出しましたが、移動できませんでした（データは変更されていません）", { long: true });
         }
       },
     });
@@ -738,22 +751,22 @@
 
   async function putBackDiary() {
     const ok = await KN.ui.confirm({
-      title: "日記を記録に戻しますか？",
-      message: "日記の本文を、記録にも書き戻します。",
+      title: "日記を元の場所に戻しますか？",
+      message: "日記の本文を、通常の保存領域にも保存します。",
       okLabel: "戻す",
     });
     if (!ok) return;
     if (JSON.stringify(store.get()).length > DIARY_LIVE_LIMIT) {
-      KN.ui.toast("記録の置き場に入りきらないので、戻せません（何も変えていません）", { long: true });
+      KN.ui.toast("保存領域の空きが足りないため、戻せません（データは変更されていません）", { long: true });
       return;
     }
     try {
       KN.ui.toast(await KN.diaryIdb.putBack()
-        ? "日記を記録に戻しました"
-        : "記録の置き場に入りきらないので、戻せませんでした（外したままです）", { long: true });
+        ? "日記を元の場所に戻しました"
+        : "保存領域の空きが足りないため、戻せませんでした（移動後のままです）", { long: true });
     } catch (err) {
       console.error(err);
-      KN.ui.toast("戻しきれませんでした（外したままです）", { long: true });
+      KN.ui.toast("元の場所に戻せませんでした（移動後のままです）", { long: true });
     }
     render();
   }
@@ -772,10 +785,10 @@
     if (!P || !P.isOut || P.status().phase !== "on") return [];
     if (P.isOut()) {
       if (!pastFits()) return [];
-      return [inkRow({ ico: "undo", title: "過去のやることを記録に戻す", onTap: putBackTodos })];
+      return [inkRow({ ico: "undo", title: "過去のやることを元の場所に戻す", onTap: putBackTodos })];
     }
-    if (pastReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOutTodos })];
-    return [inkRow({ ico: "checklist", title: "過去のやることを記録から外す", onTap: prepareTodoOut })];
+    if (pastReadyNow()) return [inkRow({ ico: "download", title: "書き出して移動", onTap: exportAndOutTodos })];
+    return [inkRow({ ico: "checklist", title: "過去のやることを移動", onTap: prepareTodoOut })];
   }
 
   async function prepareTodoOut() {
@@ -786,9 +799,9 @@
       if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist();
     } catch (err) { persisted = null; }
     const ok = await KN.ui.confirm({
-      title: "過去のやることを記録から外しますか？",
-      message: `30日より前に済ませたものを、大きな保存場所だけに置きます。${persisted === false ? "この端末は保存場所を消さない約束をしていないので、書き出しはこまめに。" : ""}`,
-      okLabel: "準備する",
+      title: "過去のやることを移動しますか？",
+      message: `30日より前に完了したものを、容量の大きい別の保存領域に移します。${persisted === false ? "この端末では、ブラウザがデータを自動で削除することがあります。こまめに書き出してください。" : ""}`,
+      okLabel: "準備を始める",
     });
     if (!ok) return;
     let same = false;
@@ -799,16 +812,16 @@
       return;
     }
     if (!same) {
-      KN.ui.toast("棚と食い違う行があったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("複製と内容が異なる記録があるため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     if ((await KN.backup.take("やることを外す前", { force: true })) === "failed") {
-      KN.ui.toast("バックアップを取れなかったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("バックアップを作成できなかったため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     pastReady = Date.now();
     dietReady = 0;   // 「書き出して外す」は一度に一つ
-    KN.ui.toast("準備できました");
+    KN.ui.toast("準備ができました");
     render();
   }
 
@@ -816,7 +829,7 @@
   function exportAndOutTodos() {
     if (!pastReadyNow()) {
       pastReady = 0;
-      KN.ui.toast("もう一度「過去のやることを記録から外す」から");
+      KN.ui.toast("もう一度「過去のやることを移動」からやり直してください");
       render();
       return;
     }
@@ -826,10 +839,10 @@
         try {
           await KN.todoPast.markOut(at);
           KN.motion.fire("success");
-          KN.ui.toast("過去のやることを記録から外しました");
+          KN.ui.toast("過去のやることを移動しました");
         } catch (err) {
           console.error(err);
-          KN.ui.toast("書き出しましたが、外せませんでした（何も変えていません）", { long: true });
+          KN.ui.toast("書き出しましたが、移動できませんでした（データは変更されていません）", { long: true });
         }
       },
     });
@@ -837,22 +850,22 @@
 
   async function putBackTodos() {
     const ok = await KN.ui.confirm({
-      title: "過去のやることを記録に戻しますか？",
-      message: "記録にも書き戻します。",
+      title: "過去のやることを元の場所に戻しますか？",
+      message: "通常の保存領域にも保存します。",
       okLabel: "戻す",
     });
     if (!ok) return;
     if (!pastFits()) {
-      KN.ui.toast("記録の置き場に入りきらないので、戻せません（何も変えていません）", { long: true });
+      KN.ui.toast("保存領域の空きが足りないため、戻せません（データは変更されていません）", { long: true });
       return;
     }
     try {
       KN.ui.toast(await KN.todoPast.putBack()
-        ? "過去のやることを記録に戻しました"
-        : "記録の置き場に入りきらないので、戻せませんでした（外したままです）", { long: true });
+        ? "過去のやることを元の場所に戻しました"
+        : "保存領域の空きが足りないため、戻せませんでした（移動後のままです）", { long: true });
     } catch (err) {
       console.error(err);
-      KN.ui.toast("戻しきれませんでした（外したままです）", { long: true });
+      KN.ui.toast("元の場所に戻せませんでした（移動後のままです）", { long: true });
     }
     render();
   }
@@ -870,10 +883,10 @@
     if (!P || !P.isOut || P.status().phase !== "on") return [];
     if (P.isOut()) {
       if (!dietFits()) return [];
-      return [inkRow({ ico: "undo", title: "過去のからだの記録を戻す", onTap: putBackDiet })];
+      return [inkRow({ ico: "undo", title: "過去のからだの記録を元の場所に戻す", onTap: putBackDiet })];
     }
-    if (dietReadyNow()) return [inkRow({ ico: "download", title: "書き出して外す", onTap: exportAndOutDiet })];
-    return [inkRow({ ico: "heart", title: "過去のからだの記録を外す", onTap: prepareDietOut })];
+    if (dietReadyNow()) return [inkRow({ ico: "download", title: "書き出して移動", onTap: exportAndOutDiet })];
+    return [inkRow({ ico: "heart", title: "過去のからだの記録を移動", onTap: prepareDietOut })];
   }
 
   async function prepareDietOut() {
@@ -883,9 +896,9 @@
       if (navigator.storage && navigator.storage.persist) persisted = await navigator.storage.persist();
     } catch (err) { persisted = null; }
     const ok = await KN.ui.confirm({
-      title: "過去のからだの記録を外しますか？",
-      message: `30日より前の食事・お酒・飲みたいを、大きな保存場所だけに置きます。${persisted === false ? "この端末は保存場所を消さない約束をしていないので、書き出しはこまめに。" : ""}`,
-      okLabel: "準備する",
+      title: "過去のからだの記録を移動しますか？",
+      message: `30日より前の食事・お酒・飲みたい気持ちの記録を、容量の大きい別の保存領域に移します。${persisted === false ? "この端末では、ブラウザがデータを自動で削除することがあります。こまめに書き出してください。" : ""}`,
+      okLabel: "準備を始める",
     });
     if (!ok) return;
     let same = false;
@@ -896,16 +909,16 @@
       return;
     }
     if (!same) {
-      KN.ui.toast("棚と食い違う行があったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("複製と内容が異なる記録があるため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     if ((await KN.backup.take("からだを外す前", { force: true })) === "failed") {
-      KN.ui.toast("バックアップを取れなかったので、外しません（何も変えていません）", { long: true });
+      KN.ui.toast("バックアップを作成できなかったため、移動を中止しました（データは変更されていません）", { long: true });
       return;
     }
     dietReady = Date.now();
     pastReady = 0;   // 「書き出して外す」は一度に一つ
-    KN.ui.toast("準備できました");
+    KN.ui.toast("準備ができました");
     render();
   }
 
@@ -913,7 +926,7 @@
   function exportAndOutDiet() {
     if (!dietReadyNow()) {
       dietReady = 0;
-      KN.ui.toast("もう一度「過去のからだの記録を外す」から");
+      KN.ui.toast("もう一度「過去のからだの記録を移動」からやり直してください");
       render();
       return;
     }
@@ -923,10 +936,10 @@
         try {
           await KN.dietPast.markOut(at);
           KN.motion.fire("success");
-          KN.ui.toast("過去のからだの記録を外しました");
+          KN.ui.toast("過去のからだの記録を移動しました");
         } catch (err) {
           console.error(err);
-          KN.ui.toast("書き出しましたが、外せませんでした（何も変えていません）", { long: true });
+          KN.ui.toast("書き出しましたが、移動できませんでした（データは変更されていません）", { long: true });
         }
       },
     });
@@ -934,22 +947,22 @@
 
   async function putBackDiet() {
     const ok = await KN.ui.confirm({
-      title: "過去のからだの記録を戻しますか？",
-      message: "記録にも書き戻します。",
+      title: "過去のからだの記録を元の場所に戻しますか？",
+      message: "通常の保存領域にも保存します。",
       okLabel: "戻す",
     });
     if (!ok) return;
     if (!dietFits()) {
-      KN.ui.toast("記録の置き場に入りきらないので、戻せません（何も変えていません）", { long: true });
+      KN.ui.toast("保存領域の空きが足りないため、戻せません（データは変更されていません）", { long: true });
       return;
     }
     try {
       KN.ui.toast(await KN.dietPast.putBack()
-        ? "過去のからだの記録を戻しました"
-        : "記録の置き場に入りきらないので、戻せませんでした（外したままです）", { long: true });
+        ? "過去のからだの記録を元の場所に戻しました"
+        : "保存領域の空きが足りないため、戻せませんでした（移動後のままです）", { long: true });
     } catch (err) {
       console.error(err);
-      KN.ui.toast("戻しきれませんでした（外したままです）", { long: true });
+      KN.ui.toast("元の場所に戻せませんでした（移動後のままです）", { long: true });
     }
     render();
   }
@@ -962,7 +975,7 @@
 
   /* 写しの端末（js/replica.js）：この端末の記録は隠れているので、バックアップとこの端末の行は出さない。Dropbox（写しを
      切る口）は根っこの頭の一行から——ここから指すと道が二つになる（docs/settings.md「一つの道」）。 */
-  const replicaNote = () => (KN.replica && KN.replica.on() ? [foot("iPhone の写しを見ています。")] : null);
+  const replicaNote = () => (KN.replica && KN.replica.on() ? [foot("iPhone のデータを表示しています（閲覧専用）。")] : null);
 
   /** バックアップ（一枚に）：保存・確かめる／この端末／戻す。
       **戻す道は全部ここ**（ファイル・自動バックアップ・Dropbox・さっき消したもの）。保存・復元の中身
@@ -981,24 +994,24 @@
     return [
       card(
         navRow({ title: "バックアップを保存", act: true, onTap: saveBackup }),
-        navRow({ title: "バックアップを確かめる", act: true, onTap: () => verify.click() })
+        navRow({ title: "バックアップを確認", act: true, onTap: () => verify.click() })
       ),
       foot(last ? `${last}。` : ""),
-      card(navRow({ title: "この端末", value: roomPart(KN.backup.usage()), onTap: () => go("device") })),
-      head("戻す——いまの記録を置きかえる"),
+      card(navRow({ title: "ストレージ", value: roomPart(KN.backup.usage()), onTap: () => go("device") })),
+      head("復元（データを上書き）"),
       card(
-        inkRow({ ico: "paper", title: "ファイルから戻す", onTap: () => file.click() }),
+        inkRow({ ico: "paper", title: "ファイルから復元", onTap: () => file.click() }),
         /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。数は出さない（題が電話の幅で一行に
            収まるように。数は「この端末」の一枚に）。無ければ薄く、押すと「まだ…ありません」。 */
-        inkRow({ ico: "clock", title: "自動バックアップから戻す", off: !snaps.length, onTap: openSnapshots }),
+        inkRow({ ico: "clock", title: "自動バックアップから復元", off: !snaps.length, onTap: openSnapshots }),
         /* つないでいなければ薄く、押せば先にすることを言う（つなぐのは設定のいちばん上の Dropbox）。 */
         db ? inkRow({
-          ico: "cloud", title: "Dropbox から戻す", off: !db.connected,
-          onTap: db.connected ? openDropboxBackups : () => KN.ui.toast("先に Dropbox をつないでください（設定のいちばん上）"),
+          ico: "cloud", title: "Dropbox から復元", off: !db.connected,
+          onTap: db.connected ? openDropboxBackups : () => KN.ui.toast("先に Dropbox に接続してください（設定のいちばん上にあります）"),
         }) : null,
         /* 予備（js/spare.js。保4）：端末の中の三つ目の置き場。置けた日があるときだけ。 */
-        spares.length ? inkRow({ ico: "copy", title: "予備から戻す", onTap: openSpares }) : null,
-        gone.length ? inkRow({ ico: "trash", title: "さっき消したもの", value: `${gone.length}件`, onTap: openGone }) : null
+        spares.length ? inkRow({ ico: "copy", title: "予備のバックアップから復元", onTap: openSpares }) : null,
+        gone.length ? inkRow({ ico: "trash", title: "最近削除したもの", value: `${gone.length}件`, onTap: openGone }) : null
       ),
       file,
       verify,
@@ -1013,8 +1026,8 @@
     const out = [...diaryOutRows(), ...todoOutRows(), ...dietOutRows()];
     return [
       ...usageRows(KN.backup.usage()),
-      ...(out.length ? [head("記録から外す"), card(...out)] : []),
-      outReadyNow() || pastReadyNow() || dietReadyNow() ? foot("書き出せたら外します。") : null,
+      ...(out.length ? [head("空き容量を増やす"), card(...out)] : []),
+      outReadyNow() || pastReadyNow() || dietReadyNow() ? foot("ファイルへの書き出しが完了すると移動します。") : null,
     ];
   }
 
@@ -1023,7 +1036,7 @@
     const asksFile = asksImportInput();
     const asks = KN.store.get().asks.length;
     return [
-      navRow({ title: "問いの元を取り込む", act: true, value: asks ? `${asks}問` : "なし", onTap: () => asksFile.click() }),
+      navRow({ title: "問いのデータを取り込む", act: true, value: asks ? `${asks}問` : "なし", onTap: () => asksFile.click() }),
       askNoRow(),
       asksFile,
     ].filter(Boolean);
@@ -1056,71 +1069,71 @@
           /* App key が無いあいだの二行は薄く（前は値の欄に「App key が要ります」と書き、題が二行に割れていた）。
              押せば何が先かを知らせる。 */
           navRow({
-            ico: "route", tint: TINT.data, title: "Dropbox でゆるす", off: !s.appKey,
+            ico: "route", tint: TINT.data, title: "Dropbox で許可", off: !s.appKey,
             onTap: () => {
               const url = db.authUrl();
               if (!url) {
-                KN.ui.toast(s.appKey ? "用意しています。少し待ってから、もう一度押してください" : "先に App key を入れてください");
+                KN.ui.toast(s.appKey ? "準備中です。少し待ってから、もう一度お試しください" : "先に App key を入力してください");
                 return;
               }
               window.open(url, "_blank", "noopener");
             },
           }),
           navRow({
-            ico: "check", tint: TINT.data, title: "出てきたコードを貼る", off: !s.appKey, act: true,
+            ico: "check", tint: TINT.data, title: "表示されたコードを貼り付け", off: !s.appKey, act: true,
             onTap: async () => {
-              if (!s.appKey) { KN.ui.toast("先に App key を入れてください"); return; }
-              if (!db.authUrl()) { KN.ui.toast("先に「Dropbox でゆるす」を"); return; }
-              const code = await KN.ui.prompt({ title: "Dropbox のコード", label: "コード", okLabel: "つなぐ" });
+              if (!s.appKey) { KN.ui.toast("先に App key を入力してください"); return; }
+              if (!db.authUrl()) { KN.ui.toast("先に「Dropbox で許可」をタップしてください"); return; }
+              const code = await KN.ui.prompt({ title: "Dropbox のコード", label: "コード", okLabel: "接続" });
               if (code == null || !String(code).trim()) return;
               try {
                 const r = await db.finish(code);
-                KN.ui.toast(r === "sent" ? "つなぎました。最初のバックアップを送りました" : "つなぎました");
+                KN.ui.toast(r === "sent" ? "接続しました。最初のバックアップを送信しました" : "接続しました");
               } catch (err) {
-                KN.ui.toast("つなげませんでした（" + ((err && err.message) || err) + "）");
+                KN.ui.toast("接続できませんでした（" + ((err && err.message) || err) + "）");
               }
               render();
             },
           })
         ),
-        ...(s.needsAuth ? [foot("Dropbox の側でつながりが外れました。もう一度ゆるして、コードを貼ってください。")] : []),
+        ...(s.needsAuth ? [foot("Dropbox 側で接続が解除されました。もう一度許可して、コードを貼り付けてください。")] : []),
       ];
     }
     /* 写しの端末（docs/desk.md「段15」）。入れるのは控えを送っていない端末だけ。写しのあいだは送る・戻すを出さない。 */
     const rep = KN.replica;
     const mirror = rep && (rep.on() || !s.sender) ? card(switchRow({
-      title: "iPhone の写しを見る", on: rep.on(), onTap: (v) => (v ? rep.enable() : rep.disable()),
+      title: "iPhone のデータを表示", on: rep.on(), onTap: (v) => (v ? rep.enable() : rep.disable()),
     })) : null;
     /* 同期の部屋は連携から（前はここにも畳んだ入口があった。道は一つ）。 */
     if (rep && rep.on()) {
-      return [mirror, foot(rep.at() ? `${whenText(rep.at())}のバックアップ` : "読んでいます"), card(cutRow())];
+      return [mirror, foot(rep.at() ? `${whenText(rep.at())}のバックアップ` : "読み込み中です"), card(cutRow())];
     }
-    const last = s.lastAt ? `最後に送ったのは${whenText(s.lastAt)}。` : "まだ送っていません。";
-    const err = s.error ? `${whenText(s.errorAt)}に送れませんでした（${s.error}）。` : "";
+    const last = s.lastAt ? `前回の送信：${whenText(s.lastAt)}。` : "まだ送信していません。";
+    const err = s.error ? `${whenText(s.errorAt)}に送信できませんでした（${s.error}）。` : "";
     /* 控えを送るのは一台だけ（js/dropbox.js「控えを送る端末は一台だけ」）。ほかの端末は役を取れるだけ。
        役が決まる前（戻した直後の空の端末など）に「いま送る」を押すと、送らずに役が「ほか」になり14日黙るので出さない（守2）。
        降りた端末（sender が false）は、前に送っていても取り戻す口を出す（「いま送る」では取り戻せない）。 */
     const send = s.main || (s.lastAt && s.sender)
       ? navRow({
-        ico: "upload", tint: TINT.data, title: "いま送る", act: true,
+        ico: "upload", tint: TINT.data, title: "今すぐ送信", act: true,
         onTap: async () => {
           const r = await db.sync();
-          KN.ui.toast(r === "sent" ? "送りました" : r === "same" ? "前に送ったものと同じです"
-            : r === "empty" ? "記録が空なので送りません" : r === "other" ? "バックアップはほかの端末から送っています" : "送れませんでした");
+          KN.ui.toast(r === "sent" ? "送信しました" : r === "same" ? "前回から変更はありません"
+            : r === "empty" ? "データがないため、送信しませんでした" : r === "other" ? "バックアップは別の端末から送信しています" : "送信できませんでした");
           render();
         },
       })
       : navRow({
-        ico: "upload", tint: TINT.data, title: "この端末から送る", act: true,
+        ico: "upload", tint: TINT.data, title: "この端末から送信", act: true,
         onTap: async () => {
           const ok = await KN.ui.confirm({
-            title: "この端末から送りますか？",
-            message: "Dropbox の最新のバックアップを、この端末の記録で上書きします。ほかの端末からは送らなくなります。",
-            okLabel: "送る",
+            title: "この端末から送信しますか？",
+            message: "Dropbox にある最新のバックアップを、この端末のデータで上書きします。別の端末からは送信されなくなります。",
+            okLabel: "送信",
           });
           if (!ok) return;
           const r = await db.claim();
-          KN.ui.toast(r === "sent" ? "送りました" : r === "empty" ? "記録が空なので送りません" : "送れませんでした");
+          KN.ui.toast(r === "sent" ? "送信しました" : r === "empty" ? "データがないため、送信しませんでした" : "送信できませんでした");
           render();
         },
       });
@@ -1129,28 +1142,28 @@
     const notes = S.notesSyncRowList ? S.notesSyncRowList() : [];
     return [
       card(send),
-      foot(s.sender ? last + err : "バックアップはほかの端末から送っています。"),
+      foot(s.sender ? last + err : "バックアップは別の端末から送信しています。"),
       mirror,
       ...(notes.length ? [head("ノート"), card(...notes)] : []),
       /* 小窓（ホーム画面のショートカットの小窓。docs/todo-items.md 段4）。「仕事だけ」は写しているときだけ効くので、
          そのときだけ出す。組み方の行は、四角の付く行どうしで別のカードに（字の頭を揃える）。 */
-      head("小窓"),
+      head("ウィジェット"),
       card(
         switchRow({
-          title: "小窓へ写す", on: store.get().settings.glance === true,
+          title: "ウィジェットに表示", on: store.get().settings.glance === true,
           onTap: (v) => { store.update((x) => { x.settings.glance = v; }); if (v) db.glance(true); },
         }),
         store.get().settings.glance === true ? switchRow({
-          title: "仕事のやることだけ", on: store.get().settings.glanceWork !== false,
+          title: "仕事のやることのみ", on: store.get().settings.glanceWork !== false,
           onTap: (v) => { store.update((x) => { x.settings.glanceWork = v; }); db.glance(true); },
         }) : null
       ),
-      card(navRow({ ico: "calendar", tint: TINT.sync, title: "小窓の組み方", onTap: () => go("glanceHow") })),
+      card(navRow({ ico: "calendar", tint: TINT.sync, title: "ウィジェットの作り方", onTap: () => go("glanceHow") })),
       /* PC から（docs/todo-items.md 段4の③）。入れた端末で足したやることは、用事にせず受け箱へ。
          題は「受け箱へ置く」だと何の行か分からなかった（2026年10月24日、利用者）——PC で入れる行だと言う。 */
       head("PC"),
       card(switchRow({
-        title: "この端末は職場PC", on: store.get().settings.inboxPost === true,
+        title: "この端末を職場の PC として使う", on: store.get().settings.inboxPost === true,
         onTap: (v) => { store.update((x) => { x.settings.inboxPost = v; }); },
       })),
       card(cutRow()),
@@ -1159,12 +1172,12 @@
 
   function cutRow() {
     return dangerRow({
-      ico: "close", title: "Dropbox とのつながりを切る",
+      ico: "close", title: "Dropbox との接続を解除",
       onTap: async () => {
         const ok = await KN.ui.confirm({
-          title: "つながりを切りますか？",
-          message: "これからは送りません。Dropbox に置いたファイルはそのまま残ります。",
-          okLabel: "切る", danger: true,
+          title: "Dropbox との接続を解除しますか？",
+          message: "今後はバックアップが送信されません。Dropbox に保存されているファイルは残ります。",
+          okLabel: "解除", danger: true,
         });
         if (!ok) return;
         await KN.dropbox.disconnect();
@@ -1181,7 +1194,7 @@
     try {
       list = await KN.dropbox.backups();
     } catch (err) {
-      KN.ui.toast(`Dropbox を読めませんでした（${String((err && err.message) || err)}）`, { long: true });
+      KN.ui.toast(`Dropbox を読み込めませんでした（${String((err && err.message) || err)}）`, { long: true });
       return;
     }
     if (!list.length) { KN.ui.toast("Dropbox にバックアップがありません"); return; }
@@ -1214,7 +1227,7 @@
   /* 予備（js/spare.js。保4）：日付の一覧から、いつもの確かめの紙（restoreText。Dropbox から戻すのと同じ道）へ。 */
   function openSpares() {
     const list = KN.spare.list();
-    if (!list.length) { KN.ui.toast("予備がありません"); return; }
+    if (!list.length) { KN.ui.toast("予備のバックアップがありません"); return; }
     const body = node(html`<div class="stack"><div class="rows js-spare"></div></div>`);
     const rows = body.querySelector(".js-spare");
     let h = null;
@@ -1292,7 +1305,7 @@
   function senderAlert() {
     const d = KN.dropbox;
     if (!d || !d.status().stepped) return null;
-    return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末からバックアップを送っていません", alert: true, onTap: () => go("dropbox") }));
+    return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末からバックアップが送信されていません", alert: true, onTap: () => go("dropbox") }));
   }
 
   Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, dropboxRows, nudge, senderAlert });

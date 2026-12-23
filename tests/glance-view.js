@@ -40,7 +40,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(800);
   await page.waitForSelector(".wk-copy", { timeout: 5000 }).catch(() => {});
   const txt = await page.evaluate(() => (document.querySelector(".wk-copy") || {}).textContent || "");
-  t.check("週の面に写しが出る（予定・印・何時の写しか）", /写しの会議/.test(txt) && /写しの資料/.test(txt) && /の写し/.test(txt), txt);
+  t.check("週の面に写しが出る（予定・印・何時の写しか）", /写しの会議/.test(txt) && /写しの資料/.test(txt) && /時点のデータ/.test(txt), txt);
 
   /* 戻す道（段4の②）：丸は済ませる、これからの名前は 今週へ。どちらも受け箱に op- を一件置く。 */
   const ops = () => calls.filter((c) => /^W:.*\/inbox\/op-/.test(c));
@@ -53,7 +53,7 @@ const { open, checker } = require("./lib");
   await page.click('.wk-copy .wk-name:has-text("写しのこれから")');
   await page.waitForTimeout(400);
   const chips = await page.evaluate(() => [...document.querySelectorAll(".note-pop .pk-acts .chip")].map((b) => b.textContent.trim()));
-  t.check("これからの小窓に 今週へ・今日・明日・日を選ぶ", /今週へ/.test(chips.join()) && /明日/.test(chips.join()) && chips.includes("日を選ぶ"), chips.join());
+  t.check("これからの小窓に 今週へ・今日・明日・日付を選択", /今週/.test(chips.join()) && /明日/.test(chips.join()) && chips.includes("日付を選択"), chips.join());
   await page.click('.note-pop .chip[data-op="week"]');
   await page.waitForTimeout(600);
   t.check("今週へで命令をもう一件", ops().length === 2, calls.join());

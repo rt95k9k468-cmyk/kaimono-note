@@ -47,8 +47,8 @@
         <label class="field"><span class="field-label">内容</span>
           ${KN.ui.line("js-memo", d.memo)}</label>
         <div class="field is-wrap"><span class="field-label">だれの<wbr>こと</span><div class="js-who"></div></div>
-        <label class="field"><span class="field-label">日</span>
-          <input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || t}"></label>
+        <label class="field"><span class="field-label">日付</span>
+          <input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日付" value="${d.date || t}"></label>
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field js-due-f" hidden><span class="field-label">出産<wbr>予定日</span>
           <input type="hidden" class="input js-due" data-when="day" data-clear aria-label="出産予定日" value="${d.dueDate || ""}"></label>
@@ -63,14 +63,14 @@
       /* 喪中にするかは、新しい訃報で家のある人を選んだときだけ訊く。 */
       const f = $(".js-mourn-f");
       f.hidden = !!id || kind !== "death" || ![...ids].some((i) => (P.find((p) => p.id === i) || {}).householdId);
-      if (!f.hidden) S().pickChips($(".js-mourn"), [{ id: "yes", label: "その家を喪中に" }, { id: "no", label: "しない" }], () => (mourn ? "yes" : "no"), (v) => { mourn = v === "yes"; }, false);
+      if (!f.hidden) S().pickChips($(".js-mourn"), [{ id: "yes", label: "その家を喪中にする" }, { id: "no", label: "しない" }], () => (mourn ? "yes" : "no"), (v) => { mourn = v === "yes"; }, false);
     };
     S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paint, find: true, add: { ...S().ADD_PERSON, then: (it) => P.push(it.rec) } });
     paint();
     const read = () => {
       const memo = $(".js-memo").value.trim();
       if (!kind && !memo) { $(".js-memo").focus(); return null; }
-      if (!ids.size) { KN.ui.toast("人を選んでください"); return null; }
+      if (!ids.size) { KN.ui.toast("人物を選択してください"); return null; }
       const rec = { kind, date: $(".js-date").value || t, personIds: [...ids], memo, ...(kind === "pregnancy" ? { dueDate: $(".js-due").value || null } : {}) };
       extra = id ? [] : deathPatches(rec, L().list("people"), L().list("households")).filter((x) => mourn || x.kind === "people");
       return rec;
@@ -110,7 +110,7 @@
         <label class="field"><span class="field-label">次に<wbr>会ったら</span>
           ${KN.ui.line("js-ask", (d.askNext || []).join("、"), "next")}</label>
         <div class="field is-wrap"><span class="field-label">連絡の<wbr>目安</span><div class="js-gap"></div></div>
-        ${m.last || m.next ? html`<p class="sc-meet-line">${[m.last ? `前に会った ${KN.util.formatDay(m.last)}` : "", m.next ? `次に会う ${KN.util.formatDay(m.next)}` : ""].filter(Boolean).join("・")}</p>` : ""}
+        ${m.last || m.next ? html`<p class="sc-meet-line">${[m.last ? `前回 ${KN.util.formatDay(m.last)}` : "", m.next ? `次回 ${KN.util.formatDay(m.next)}` : ""].filter(Boolean).join("・")}</p>` : ""}
       </details>
     `);
     el.open = gap !== "0" || !!(d.askNext || []).length;
@@ -144,8 +144,8 @@
       <div class="sc-form sc-hold-form">
         <label class="field"><span class="field-label">内容</span>
           ${KN.ui.line("js-text", d.text)}</label>
-        <label class="field"><span class="field-label">思い<wbr>出す日</span>
-          <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="思い出す日" value="${d.resurfaceOn || ""}"></label>
+        <label class="field"><span class="field-label">表示<wbr>する日</span>
+          <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="表示する日" value="${d.resurfaceOn || ""}"></label>
       </div>
     `), $ = (q) => body.querySelector(q);
     return S().formSheet({ kind: "holds", id, title: "あとで", body, draft: () => 0,
@@ -157,10 +157,10 @@
     if (!quiet) KN.motion.fire("save");
     if (kind === "done") {
       L().remove("holds", x.id);
-      return KN.ui.toast("済にしました", { action: { label: "元に戻す", onClick: () => L().restore("holds", x.id) } });
+      return KN.ui.toast("完了にしました", { action: { label: "元に戻す", onClick: () => L().restore("holds", x.id) } });
     }
     L().update("holds", x.id, { resurfaceOn: V().addDays(KN.util.todayKey(), 7) });
-    KN.ui.toast("1週間あとに出します", { action: { label: "元に戻す", onClick: () => L().update("holds", x.id, { resurfaceOn: x.resurfaceOn }) } });
+    KN.ui.toast("1週間後にもう一度表示します", { action: { label: "元に戻す", onClick: () => L().update("holds", x.id, { resurfaceOn: x.resurfaceOn }) } });
   }
   /** あとで の一行（やることの中）：相手の顔か砂時計の台・内容・思い出す日。戻ってきたものは右に済ませる丸と払い。 */
   function holdRow(x, live2) {
@@ -204,12 +204,12 @@
     for (const r of rows) {
       const why = [], w = fk(r.item), h = hid(r.personId);
       const c = V().checkOf({ personId: r.personId, occasion: "お土産", item: r.item }, ctx);
-      c.dupes.slice(0, 2).forEach((g) => why.push(`${KN.util.formatDay(g.date) || "前に"} ${g.item}`));
+      c.dupes.slice(0, 2).forEach((g) => why.push(`${KN.util.formatDay(g.date) || "以前"} ${g.item}`));
       const same = (x) => x.personId === r.personId || (h && hid(x.personId) === h);
-      for (const o of rows) if (o !== r && same(o) && near(fk(o.item), w)) why.push("同じ家に持っていく物");
+      for (const o of rows) if (o !== r && same(o) && near(fk(o.item), w)) why.push("同じ家へのお土産と重複");
       for (const t of live(ctx.trips || [])) {
         if (t.id === trip.id) continue;
-        for (const o of t.souvenirs || []) if (o && same(o) && near(fk(o.item), w)) why.push(`${t.name || "前の帰省"}にも`);
+        for (const o of t.souvenirs || []) if (o && same(o) && near(fk(o.item), w)) why.push(`${t.name || "前回の帰省"}でも贈ったもの`);
       }
       if (why.length) out[r.personId] = [...new Set(why)];
     }
@@ -248,13 +248,13 @@
         </div>
         <div class="field is-wrap"><span class="field-label">行き先</span><div class="js-house"></div></div>
         <details class="set-more sc-more js-prep"><summary>予約・持ち物</summary>
-          <label class="field"><span class="field-label">予約を<wbr>始める日</span>
-            <input type="hidden" class="input js-book" data-when="day" data-clear aria-label="予約を始める日" value="${isDay(d.bookOn) ? d.bookOn : ""}"></label>
-          <label class="field"><span class="field-label">交通・<wbr>宿</span>
+          <label class="field"><span class="field-label">予約<wbr>開始日</span>
+            <input type="hidden" class="input js-book" data-when="day" data-clear aria-label="予約開始日" value="${isDay(d.bookOn) ? d.bookOn : ""}"></label>
+          <label class="field"><span class="field-label">交通費・<wbr>宿泊費</span>
             <input class="input js-fare" inputmode="numeric" value="${d.fare || ""}" autocomplete="off" enterkeyhint="next"><span class="unit">円</span></label>
           <label class="field"><span class="field-label">持ち物</span>
             ${KN.ui.line("js-pack", (d.packing || []).join("、"), "next")}</label>
-          <label class="field"><span class="field-label">向こう<wbr>での<wbr>予定</span>
+          <label class="field"><span class="field-label">現地での<wbr>予定</span>
             ${KN.ui.line("js-plan", (d.plans || []).join("、"), "next")}</label></details>
         <details class="set-more sc-more js-sou-more"><summary>お土産</summary>
           <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="sc-form js-sou-rows"></div></details>
@@ -271,7 +271,7 @@
       body.querySelectorAll(".js-sou-row").forEach((r) => {
         const w = bad[r.dataset.id], p = r.querySelector(".sc-hint");
         p.hidden = !w;
-        p.textContent = w ? `前にも贈った物：${w.join("、")}` : "";
+        p.textContent = w ? `以前贈ったもの：${w.join("、")}` : "";
       });
     };
     const paintSum = () => {
@@ -318,8 +318,8 @@
     $(".js-to-more").open = toIds.size > 0;
     const read = () => {
       const name = $(".js-name").value.trim() || "帰省", start = $(".js-start").value, end = $(".js-end").value || null, book = $(".js-book").value || null;
-      if (!start) { KN.ui.toast("出発の日を選んでください"); return null; }
-      if (end && end < start) { KN.ui.toast("帰りが出発より前になっています"); return null; }
+      if (!start) { KN.ui.toast("出発日を選択してください"); return null; }
+      if (end && end < start) { KN.ui.toast("帰りの日付が出発日より前になっています"); return null; }
       const fare = parseInt($(".js-fare").value.replace(/\D/g, ""), 10);
       return { name, start, end, householdId: house, bookOn: book, fare: fare > 0 ? fare : null,
         packing: words($(".js-pack").value), plans: words($(".js-plan").value),
@@ -384,16 +384,16 @@
     return staplesOf(stapleCtx(), KN.util.todayKey(), off).map((c) => {
       /* 右に積まず、しない・入れるは副の行（AUDIT A2）。 */
       const li = F().row({ lead: F().ped("meet", 40, c.kind === "trip" ? "suitcase" : "users-three"), title: c.label, attrs: { key: c.key },
-        pill: [node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-no">しない</button>`), node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-put">入れる</button>`)] });
+        pill: [node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-no">しない</button>`), node(html`<button type="button" class="btn btn-soft btn-sm sc-step js-put">追加</button>`)] });
       li.querySelector(".js-put").addEventListener("click", () => {
         const back = staplePut(c);
         KN.motion.fire("save");
-        KN.ui.toast("今年に入れました", { action: { label: "元に戻す", onClick: back } });
+        KN.ui.toast("今年の予定に追加しました", { action: { label: "元に戻す", onClick: back } });
       });
       li.querySelector(".js-no").addEventListener("click", () => {
         L().setSettings({ staplesOff: [...off, c.mark] });
         KN.motion.fire("save");
-        KN.ui.toast("今年はしません", { action: { label: "元に戻す", onClick: () => L().setSettings({ staplesOff: off }) } });
+        KN.ui.toast("今年は表示しません", { action: { label: "元に戻す", onClick: () => L().setSettings({ staplesOff: off }) } });
       });
       return [c.date, li];
     });

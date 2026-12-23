@@ -113,7 +113,7 @@ const { open, checker, URL } = require("./lib");
   await B.waitForTimeout(1200);
   const after = await B.evaluate(() => ({ due: KN.store.get().todos.find((x) => x.id === "t-ip1").due === KN.util.todayKey(), n: KN.store.get().todos.length,
     toast: [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|") }));
-  t.check("くり返しの丸を押しても済まない・「iPhoneで操作できます」", after.due && after.n === 1 && after.toast.includes("iPhoneで操作できます"), JSON.stringify(after));
+  t.check("くり返しの丸を押しても済まない・「この操作は iPhone で行ってください」", after.due && after.n === 1 && after.toast.includes("この操作は iPhone で行ってください"), JSON.stringify(after));
   /* 右クリック：やることの行は行の小窓を出さない（直したと言って戻るだけになるので。ブラウザの小窓のまま）。 */
   const row = await B.evaluate(() => { const e = [...document.querySelectorAll("#screen-todo .tl-row, #screen-todo .todo-wrap, #screen-todo .wk-row")].find((x) => x.getClientRects().length); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   if (row) { await B.mouse.click(row.x, row.y, { button: "right" }); await B.waitForTimeout(400); }

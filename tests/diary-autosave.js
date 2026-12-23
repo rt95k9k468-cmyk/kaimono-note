@@ -48,9 +48,9 @@ const { open, checker, pen } = require("./lib");
   await hidden(false);
 
   // 保存待ちのうちに閉じられる（pagehide）
-  await page.keyboard.insertText(" とじる");
+  await page.keyboard.insertText(" 閉じる");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-  c.check("pagehide の瞬間に保存される", (await memo()).includes("とじる"));
+  c.check("pagehide の瞬間に保存される", (await memo()).includes("閉じる"));
 
   /* 打っているあいだ、元へ書くのは2秒に一度まで（守4。12/19 は14分で529回＝一回が記録ぜんぶ）。
      一語ずつ 600ms おき（日記の欄は手が 0.5 秒止まるたびに store へ）に 8 秒 → 前は 13 回ほど書いていた。 */

@@ -589,7 +589,7 @@
   /* お返しの決まり（付録A。数値は js/social-seed.js だけに書く）。 */
   const RETURN_RULES = KN.socialSeed.returnRules;
   const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
-    { id: "householdRule", label: "家の決まりしだい" }, { id: "undecided", label: "未定" }];
+    { id: "householdRule", label: "家の決まりによる" }, { id: "undecided", label: "未定" }];
   /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */
   const NOTICE_DAYS = [14, 7, 3, 1];
   const round100 = (n) => Math.round(n / 100) * 100;
@@ -735,7 +735,7 @@
 
   /* CSV の列。列名は設定で家計簿の区分に合わせて変えられる（空にすると、その列は出さない）。 */
   const CSV_COLUMNS = [{ id: "date", label: "日付" }, { id: "who", label: "相手" }, { id: "house", label: "家" }, { id: "occasion", label: "行事" },
-    { id: "item", label: "品" }, { id: "amount", label: "金額" }, { id: "nameOn", label: "名義" }, { id: "wallet", label: "財布" },
+    { id: "item", label: "品物" }, { id: "amount", label: "金額" }, { id: "nameOn", label: "名義" }, { id: "wallet", label: "財布" },
     { id: "memo", label: "メモ" }, { id: "category", label: "区分" }];
 
   /** 交際費にあたるもの：あげた贈答で、金額と日があるもの。year を渡せばその年だけ。日の古い順。 */
@@ -793,7 +793,7 @@
 
   /** 家の年ごとの欄 greetings の一つ（無ければ { year }）。 */
   const GREETINGS = [{ id: "nengajoSent", label: "出した" }, { id: "nengajoReceived", label: "もらった" }, { id: "mourning", label: "喪中" },
-    { id: "kanchuSent", label: "寒中" }, { id: "shochuSent", label: "暑中" }];
+    { id: "kanchuSent", label: "寒中見舞い" }, { id: "shochuSent", label: "暑中見舞い" }];
   /** 「年賀状など」で今ひらく年（greetings の year＝暮れに出す年）。年が明けても6月までは前の暮れのぶん——届いた年賀状や寒中を付けるのはこの間で、
       明けた年に付けると、次の暮れの年賀状が済んだことになる。 */
   const greetYear = (today) => +today.slice(0, 4) - (+today.slice(5, 7) <= 6 ? 1 : 0);
@@ -821,7 +821,7 @@
     const homeIds = new Set(live.filter((p) => hasRole(p, "self") || hasRole(p, "spouse")).map((p) => p.householdId).filter(Boolean));
     const fam = live.filter((p) => !p.deathDate && (hasRole(p, "self") || hasRole(p, "spouse") || hasRole(p, "child") || homeIds.has(p.householdId)));
     const y0 = +today.slice(0, 4), out = [];
-    const STAGE = { 年少: "入園", 小1: "小学入学", 中1: "中学入学", 高1: "高校入学" };
+    const STAGE = { 年少: "入園", 小1: "小学校入学", 中1: "中学校入学", 高1: "高校入学" };
     for (let y = y0; y < y0 + (n || 10); y++) {
       const rows = [];
       for (const p of fam) {

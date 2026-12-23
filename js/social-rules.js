@@ -414,7 +414,7 @@
       case "kazoe": {
         if (!birth || p.deathDate) break;
         const d = keyOf(+birth.slice(0, 4) + tr.age - 1, tr.month, tr.day);
-        out.push({ date: d, due: d, label: `数え${tr.age}` });
+        out.push({ date: d, due: d, label: `数え${tr.age}歳` });
         break;
       }
       /* 本厄（数え年）：その年の元日から節分まで。性別が無ければ出さない。 */
@@ -422,7 +422,7 @@
         if (!birth || p.deathDate) break;
         for (const a of (tr.ages[p.sex] || [])) {
           const y = +birth.slice(0, 4) + a - 1;
-          out.push({ date: keyOf(y, 1, 1), due: dayIn("term-315-1", y), label: `本厄（数え${a}）` });
+          out.push({ date: keyOf(y, 1, 1), due: dayIn("term-315-1", y), label: `本厄（数え${a}歳）` });
         }
         break;
       }
@@ -450,7 +450,7 @@
         const basis = basisOf(X, card, p, "longevity");
         for (const l of V().longevity(birth, basis).filter((x) => tr.ages.includes(x.age))) {
           const d = onYear(birth.slice(5), l.year);
-          out.push({ date: d, due: d, label: `${l.name}（${basis === "kazoe" ? "数え" : "満"}${l.age}）` });
+          out.push({ date: d, due: d, label: `${l.name}（${basis === "kazoe" ? "数え" : "満"}${l.age}歳）` });
         }
         break;
       }
@@ -586,7 +586,7 @@
           const d = add(seen, p.keepInTouchDays), due = d < X.today ? X.today : d;
           const t = { kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) };
           const o = occ(X, card, t, { date: due, due, start: due }, seen);
-          o.why.push(`前は${md(seen)}`);
+          o.why.push(`前回は${md(seen)}`);
           out.push(o);
         }
         break;
@@ -699,7 +699,7 @@
 
   /* ---------------- 反応（PLAN.md §5.3） ----------------
      反応だけを suggestions の棚に書く（occurrenceKey で発生と突き合わせる）。発生そのものは毎回計算する（写さず引く）。 */
-  const REACTIONS = [{ id: "done", label: "済" }, { id: "later", label: "あとで" },
+  const REACTIONS = [{ id: "done", label: "完了" }, { id: "later", label: "あとで" },
     { id: "skip", label: "今年はしない" }, { id: "nextYear", label: "来年からにする" }];
   const STATUS = { done: "done", later: "snoozed", skip: "skipThisYear", nextYear: "fromNextYear", never: "never" };
   const CLOSED = ["done", "skipThisYear", "fromNextYear", "never"];
@@ -828,12 +828,12 @@
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";
       case "age": return tr.months ? `生後${tr.months}か月` : `${tr.years}歳`;
-      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "の前の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
+      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "になる年の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
       case "comingOfAge": return "20歳になる年度の成人の日";
       case "kazoe": return `数え${tr.age}歳の${tr.month}/${tr.day}ごろ`;
-      case "yakudoshi": return `本厄の年（数え。男${tr.ages.male.join("・")}・女${tr.ages.female.join("・")}）の元日〜節分`;
-      case "hatsubon": return "忌明けのあとの最初のお盆";
-      case "shichigosan": return `女の子${tr.ages.female.join("・")}歳・男の子${tr.ages.male.join("・")}歳の11/15`;
+      case "yakudoshi": return `本厄の年の元日〜節分（数え年で男性${tr.ages.male.join("・")}歳、女性${tr.ages.female.join("・")}歳）`;
+      case "hatsubon": return "忌明け後の最初のお盆";
+      case "shichigosan": return `女の子${tr.ages.female.join("・")}歳、男の子${tr.ages.male.join("・")}歳の11/15`;
       case "longevity": return `${tr.ages.join("・")}歳`;
       case "memorial": return tr.nths.map((n) => (n === 1 ? "一周忌" : `${n}回忌`)).join("・");
       case "anniversary": return "記念日";
@@ -843,7 +843,7 @@
         if (tr.inu) return `妊娠${w(tr.from)}〜${w(tr.to)}週の戌の日`;
         return tr.to == null || tr.to === tr.from ? `出産予定日の${(280 - tr.from) / 7}週間前` : `妊娠${w(tr.from)}〜${w(tr.to)}週`;
       }
-      case "event": return "知らせのあと";
+      case "event": return "知らせを受けた後";
       case "giftReceived": return "もらったあと";
       case "interval": return "しばらく会っていないとき";
       case "once": return tr.date.replace(/-0?/g, "/");

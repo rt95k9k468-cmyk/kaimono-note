@@ -74,8 +74,8 @@
     return html`
       <li class="up-row${r.deadline && !r.due ? " is-dl" : ""}">
         <span class="up-time">${r.due && t.time ? t.time : ""}</span>
-        <span class="up-title">${t.title || "（題なし）"}</span>
-        ${r.due && t.repeat ? html`<span class="up-rep" aria-label="くり返し">${icon("repeat")}</span>` : ""}
+        <span class="up-title">${t.title || "（無題）"}</span>
+        ${r.due && t.repeat ? html`<span class="up-rep" aria-label="繰り返し">${icon("repeat")}</span>` : ""}
         ${r.deadline ? html`<span class="up-dl">期限</span>` : ""}
       </li>
     `;
@@ -90,7 +90,7 @@
     const hidden = todos.some((t) => t && !t.done && !t.archived && routine(t));
     const body = node(html`<div class="up"></div>`);
     if (!list.length) {
-      body.append(node(html`<p class="up-empty">この二週間に、日付の決まった用事はありません</p>`));
+      body.append(node(html`<p class="up-empty">今後2週間の予定はありません</p>`));
     }
     list.forEach((g) => {
       const d = U.dayDate(g.day), far = farName(g.day), wd = U.WEEKDAYS[d.getDay()];
@@ -110,9 +110,9 @@
       body.append(sec);
     });
     if (hidden) {
-      body.append(node(html`<p class="up-note">毎日のくり返しは載せていません</p>`));
+      body.append(node(html`<p class="up-note">毎日の繰り返しは表示していません</p>`));
     }
-    handle = KN.ui.sheet({ title: "これからの二週間", content: body });
+    handle = KN.ui.sheet({ title: "2週間の予定", content: body });
     return handle;
   }
 

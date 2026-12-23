@@ -61,7 +61,7 @@
         resolve(d);
       };
       req.onerror = () => reject(req.error || new Error("開けませんでした"));
-      req.onblocked = () => reject(new Error("開けませんでした（ほかの窓が使っています）"));
+      req.onblocked = () => reject(new Error("開けませんでした（ほかのウィンドウで使用中です）"));
     });
   }
 
@@ -82,7 +82,7 @@
       }
       const out = fn(t);
       t.oncomplete = () => resolve(typeof out === "function" ? out() : out);
-      t.onerror = t.onabort = () => reject(t.error || new Error("書けませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("保存できませんでした"));
     }));
   }
 

@@ -8,7 +8,7 @@
    - ＋は画面の右下の角（docs/tabbar.md。帯と同じ背で、帯はそのぶん右を空ける）。一覧の底とトーストは帯と＋より上
    - 下へ送っても＋は引っ込まない（行の右端にかぶらないので。前の Y4 を外した）
    - C1：指の端末で、今日の面の＋は押した拍に題へ・＋→「体重」は kg へ（週の面の＋は入らない）
-   - ＋→「今日の食事」は、いまの時刻の枠が空ならそこへ
+   - ＋→「食事」は、いまの時刻の枠が空ならそこへ
    - ＋を押したまま上へ：全部の席の「足す」が立ち、なぞって離した行の紙が開く（席は移らない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/fab-home.js */
 const { open, checker } = require("./lib");
@@ -259,7 +259,7 @@ const { open, checker } = require("./lib");
     return { at, in: box ? box.dataset.slot : "" };
   }, wrote);
   let m1 = await meal(false);
-  t.check("指：＋ →「今日の食事」は、いまの時刻の枠が空ならそこへ", m1.in === m1.at, JSON.stringify(m1));
+  t.check("指：＋ →「食事」は、いまの時刻の枠が空ならそこへ", m1.in === m1.at, JSON.stringify(m1));
   await closeAll();
   m1 = await meal(true);
   t.check("指：書いてある枠には勝手に入らない", m1.in === "", JSON.stringify(m1));
@@ -322,7 +322,7 @@ const { open, checker } = require("./lib");
   t.check("外で離すと何も開かずに閉じる", !s.menu && s.sheet === 0 && s.seat === "archive", JSON.stringify(s));
 
   f = await downOn("archive", true);
-  await slide(f, await menuB("さがす"));
+  await slide(f, await menuB("検索"));
   await touch("touchEnd");
   await page.waitForTimeout(300);
   t.check("「さがす」は頭の虫めがねと同じ（欄に入っている）", await page.evaluate(() => document.activeElement.matches(".js-search")));

@@ -29,12 +29,12 @@
         navRow({ title: "お店", value: `${(s.stores || []).length}件`, onTap: () => go("stores") }),
         navRow({ title: "カテゴリ", value: `${(s.categories || []).length}件`, onTap: () => go("cats") }),
         /* カテゴリの自動判定が覚えたもの。空でも開いて「ありません」と見せる。 */
-        navRow({ title: "おぼえた振り分け", value: learned ? `${learned}件` : "なし", onTap: () => go("learned") })
+        navRow({ title: "学習した分類", value: learned ? `${learned}件` : "なし", onTap: () => go("learned") })
       ),
       /* 既定で畳む（roadmap-3.1 の S4）。 */
       card(
         switchRow({
-          title: "「そろそろ切れそう」を出す", on: s.settings.showLow === true,
+          title: "「そろそろ切れそう」を表示", on: s.settings.showLow === true,
           onTap: (v) => { store.update((x) => { x.settings.showLow = v; }); },
         })
       ),
@@ -70,7 +70,7 @@
         <button type="button" class="manage-row">
           <span class="manage-swatch" style="background:${st.color}"></span>
           <span class="manage-name">${st.name}</span>
-          <span class="set-val">${usage}件の価格</span>
+          <span class="set-val">価格 ${usage}件</span>
           <span class="set-chev">${icon("chevron")}</span>
         </button>
       `);
@@ -90,11 +90,11 @@
 
   /** お店・カテゴリの紙の ⋯「消す」。ほかの記録も動くので、確かめてから。 */
   function delMenu(sheet, ask, change) {
-    return [{ id: "delete", label: "消す", icon: "trash", danger: true, onPick: async () => {
-      if (!await KN.ui.confirm({ okLabel: "消す", danger: true, ...ask })) return;
+    return [{ id: "delete", label: "削除", icon: "trash", danger: true, onPick: async () => {
+      if (!await KN.ui.confirm({ okLabel: "削除", danger: true, ...ask })) return;
       store.update(change);
       sheet().close();
-      KN.ui.toast("消しました");
+      KN.ui.toast("削除しました");
     } }];
   }
 
@@ -105,8 +105,8 @@
     const body = node(html`
       <div class="stack gap-4">
         <label class="field">
-          <span class="field-label">お店の<wbr>名前</span>
-          <input class="input js-name" value="${st ? st.name : ""}" placeholder="店名">
+          <span class="field-label">店名</span>
+          <input class="input js-name" value="${st ? st.name : ""}" placeholder="例：近所のスーパー">
         </label>
         <div class="field">
           <span class="field-label">色</span>
@@ -129,9 +129,9 @@
 
     const foot = node(html`<button class="btn btn-primary btn-block js-save">${st ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({
-      title: st ? "お店を直す" : "お店を追加", content: body, footer: foot, guard: true, edit: !!st,
+      title: st ? "お店を編集" : "お店を追加", content: body, footer: foot, guard: true, edit: !!st,
       menu: st ? delMenu(() => h, {
-        title: "お店を消しますか？", message: `「${st.name}」と、この店で登録した${usage}件の価格が消えます。`,
+        title: "お店を削除しますか？", message: `「${st.name}」と、このお店で登録した${usage}件の価格が削除されます。`,
       }, (s) => {
         s.stores = s.stores.filter((x) => x.id !== st.id);
         s.products.forEach((p) => { p.prices = p.prices.filter((pr) => pr.storeId !== st.id); });
@@ -180,7 +180,7 @@
         <button type="button" class="manage-row">
           <span class="manage-swatch" style="background:${c.color || "transparent"}"></span>
           <span class="manage-name">${c.name}</span>
-          <span class="set-val">${used}商品</span>
+          <span class="set-val">${used}品</span>
           <span class="set-chev">${icon("chevron")}</span>
         </button>
       `);
@@ -230,9 +230,9 @@
     paintSwatches();
 
     const foot = node(html`<button class="btn btn-primary btn-block">${cat ? "保存" : "追加"}</button>`);
-    const h = KN.ui.sheet({ title: cat ? "カテゴリを直す" : "カテゴリを追加", content: body, footer: foot,
+    const h = KN.ui.sheet({ title: cat ? "カテゴリを編集" : "カテゴリを追加", content: body, footer: foot,
       menu: cat && cat.id !== store.OTHER_CATEGORY ? delMenu(() => h, {
-        title: "カテゴリを消しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを消します。",
+        title: "カテゴリを削除しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを削除します。",
       }, (s) => {
         s.categories = s.categories.filter((x) => x.id !== cat.id);
         s.products.forEach((p) => { if (p.categoryId === cat.id) p.categoryId = store.OTHER_CATEGORY; });
@@ -270,37 +270,37 @@
      store が動けば設定ごと組み直されるので、ここで描き直しは持たない。 */
   function learnedRows() {
     const list = store.learnedList();
-    if (!list.length) return [node(html`<div class="set-card"><p class="set-empty">ありません。</p></div>`)];
+    if (!list.length) return [node(html`<div class="set-card"><p class="set-empty">学習した分類はありません。</p></div>`)];
     const rows = node(html`<div class="set-card"></div>`);
     list.forEach((r) => {
       const row = node(html`
         <div class="manage-row">
           <span class="manage-swatch" style="background:${(r.category && r.category.color) || "transparent"}"></span>
           <span class="manage-name">${r.label}</span>
-          <span class="set-val">${r.category ? r.category.name : "（消えたカテゴリ）"}</span>
-          <button class="icon-btn js-forget" aria-label="「${r.label}」の振り分けを忘れる">${icon("close")}</button>
+          <span class="set-val">${r.category ? r.category.name : "（削除されたカテゴリ）"}</span>
+          <button class="icon-btn js-forget" aria-label="「${r.label}」の学習内容を削除">${icon("close")}</button>
         </div>
       `);
       row.querySelector(".js-forget").addEventListener("click", () => {
         store.forgetCategory(r.key);
-        KN.ui.toast(`「${r.label}」を忘れました`);
+        KN.ui.toast(`「${r.label}」の学習内容を削除しました`);
       });
       rows.append(row);
     });
     return [
       rows,
       card(dangerRow({
-        ico: "close", title: "すべて忘れる",
+        ico: "close", title: "すべてリセット",
         onTap: async () => {
           const ok = await KN.ui.confirm({
-            title: "おぼえた振り分けを全部忘れますか？",
-            message: "商品そのものは消えません。カテゴリの自動判定が、はじめの状態に戻ります。",
-            okLabel: "忘れる",
+            title: "学習した分類をリセットしますか？",
+            message: "商品は削除されません。カテゴリの自動分類が初期状態に戻ります。",
+            okLabel: "リセット",
             danger: true,
           });
           if (!ok) return;
           store.forgetAllCategories();
-          KN.ui.toast("忘れました");
+          KN.ui.toast("リセットしました");
         },
       })),
     ];

@@ -1,4 +1,4 @@
-/* 気づいたことの「飲んだ晩の睡眠」（docs/health.md）。
+/* 気づいたことの「飲んだ日の睡眠」（docs/health.md）。
 
    時計を 2026年9月29日に止め、30日の窓（8月31日〜）で。前半と後半の境は 9月15日。
    睡眠は起きた日に付くので、d の日に飲んだ晩は d+1 の睡眠と組む。
@@ -69,11 +69,11 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const a = await run({ sleep: SLEEP_A, stage: STAGE_A });
   const f = a.f;
   t.check("飲んだ晩は平均 -40分（d に飲んだ晩 ＝ d+1 の睡眠）", f && f.value === -40, JSON.stringify(f));
-  t.check("回数を添える（飲んだ晩 10回 / そうでない晩 20回）",
-    f && /睡眠が平均 -40分/.test(f.text) && /飲んだ晩 10回 \/ そうでない晩 20回/.test(f.text), f && f.text);
-  t.check("純アルコールの平均", f && /純アルコール 平均20g/.test(f.text), f && f.text);
-  t.check("型の分かる晩：レムの差", f && /レム -25分/.test(f.text), f && f.text);
-  t.check("言い切っても原因とは言わない", f && f.steady === true && /飲酒が原因だとは言えません/.test(f.text)
+  t.check("日数を添える（飲んだ日 10日・そうでない日 20日）",
+    f && /睡眠が平均 40分短くなっていました/.test(f.text) && /飲んだ日 10日・そうでない日 20日/.test(f.text), f && f.text);
+  t.check("純アルコールの平均", f && /純アルコールは平均 20g/.test(f.text), f && f.text);
+  t.check("型の分かる晩：レムの差", f && /レム睡眠の差は -25分/.test(f.text), f && f.text);
+  t.check("言い切っても原因とは言わない", f && f.steady === true && /飲酒が原因とは限りません/.test(f.text)
     && !/傾向とまでは言えません/.test(f.text), f && f.text);
   t.check("色を付けない（tone は info）・n は 30", f && f.tone === "info" && f.n === 30, f && `${f.tone} ${f.n}`);
   t.check("記録を変えない（読むだけ）", a.same);
@@ -85,19 +85,19 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- C：前半と後半で向きが逆 ---- */
   const c = await run({ sleep: "return b ? (c ? 460 : 340) : 420;" });
   t.check("向きが逆なら数は残して「向きがそろわない」", c.f && c.f.steady === false
-    && /平均 -20分/.test(c.f.text) && /前半と後半に分けると向きがそろわない/.test(c.f.text), c.f && c.f.text);
-  t.check("型の無い晩ばかりなら型の一文は無い", c.f && !/型の分かる晩/.test(c.f.text));
+    && /平均 20分短くなっていました/.test(c.f.text) && /前半と後半で増減の向きが異なる/.test(c.f.text), c.f && c.f.text);
+  t.check("型の無い晩ばかりなら型の一文は無い", c.f && !/睡眠ステージの記録がある日/.test(c.f.text));
 
   /* ---- D：飲んだ晩が後半だけ ---- */
   const dd = await run({ drink: "return b && Number(a.slice(8)) % 3 === 0;", sleep: SLEEP_A });
   t.check("片方の半分に飲んだ晩が無ければ「確かめられない」", dd.f && dd.f.steady === false
-    && /確かめられない/.test(dd.f.text), dd.f && dd.f.text);
+    && /前半または後半の記録が少ない/.test(dd.f.text), dd.f && dd.f.text);
 
   /* ---- E：差が無い ---- */
   const e = await run({ sleep: "return 420;", stage: "return { deep: 50, rem: 80 };" });
   t.check("差が無ければ「目立った差はありません」（steady は null）", e.f && e.f.steady === null
-    && /睡眠の長さに目立った差はありません/.test(e.f.text)
-    && /深い睡眠とレムに目立った差はありません/.test(e.f.text), e.f && e.f.text);
+    && /睡眠時間に目立った差はありません/.test(e.f.text)
+    && /深い睡眠とレム睡眠に目立った差はありません/.test(e.f.text), e.f && e.f.text);
   t.check("差が無いときは前半後半も原因も言わない", e.f && !/前半と後半|原因/.test(e.f.text));
 
   /* ---- F：飲んだ晩が少ない ---- */
@@ -107,18 +107,18 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- G：寝ている途中に取った晩（今日だけ見る） ---- */
   const g = await run({ sleep: SLEEP_A,
     stage: "return { deep: 50, rem: b ? 60 : 85, provisional: a === '2026-09-29' };" });
-  t.check("今日起きた晩を寝ている途中に取ったなら数えない", g.f && /そうでない晩 19回/.test(g.f.text) && g.f.n === 29,
+  t.check("今日起きた晩を寝ている途中に取ったなら数えない", g.f && /そうでない日 19日/.test(g.f.text) && g.f.n === 29,
     g.f && `${g.f.n} ${g.f.text}`);
   const g2 = await run({ sleep: SLEEP_A,
     stage: "return { deep: 50, rem: b ? 60 : 85, provisional: a === '2026-09-28' };" });
   t.check("前の日に残った印では落とさない（取り込みは同じ晩を書き直さない）",
-    g2.f && /飲んだ晩 10回/.test(g2.f.text) && g2.f.n === 30, g2.f && `${g2.f.n} ${g2.f.text}`);
+    g2.f && /飲んだ日 10日/.test(g2.f.text) && g2.f.n === 30, g2.f && `${g2.f.n} ${g2.f.text}`);
 
   /* ---- H：型だけの差も前半後半で確かめる ---- */
   const h = await run({ sleep: "return 420;", stage: "return { deep: 50, rem: b ? (c ? 95 : 35) : 80 };" });
   t.check("型だけの差も、向きがそろわなければ言い切らない", h.f && h.f.steady === false
-    && /睡眠の長さに目立った差はありません/.test(h.f.text) && /レム -15分/.test(h.f.text)
-    && /向きがそろわない/.test(h.f.text), h.f && h.f.text);
+    && /睡眠時間に目立った差はありません/.test(h.f.text) && /レム睡眠の差は -15分/.test(h.f.text)
+    && /増減の向きが異なる/.test(h.f.text), h.f && h.f.text);
 
   /* ---- I：並び ---- */
   const i = await run({ sleep: SLEEP_A, stage: STAGE_A, weights: true });
@@ -132,14 +132,14 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   await page.waitForFunction(() => document.querySelector(".diet-findings"), null, { timeout: 5000 }).catch(() => {});
   const ui = await page.evaluate(() => {
     const row = [...document.querySelectorAll(".diet-finding")]
-      .find((el) => (el.querySelector("b") || {}).textContent === "飲んだ晩の睡眠");
+      .find((el) => (el.querySelector("b") || {}).textContent === "飲んだ日の睡眠");
     return row ? {
       text: row.innerText,
       ico: (row.querySelector("[data-ico]") || {}).dataset.ico || "",
       warn: row.classList.contains("is-warn"),
     } : null;
   });
-  t.check("気づいたことに出る（題と一文）", ui && /睡眠が平均 -40分/.test(ui.text), JSON.stringify(ui));
+  t.check("気づいたことに出る（題と一文）", ui && /睡眠が平均 40分短くなっていました/.test(ui.text), JSON.stringify(ui));
   t.check("絵は bed", ui && ui.ico === "bed", ui && ui.ico);
   t.check("警告の色なし", ui && !ui.warn);
   t.check("絵文字なし", ui && !EMOJI.test(ui.text));
@@ -169,13 +169,13 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   });
   const by = (id) => h3.f.find((x) => x.id === id) || {};
   t.check("歩いた日の夜の睡眠：そろった日数と二つの平均だけ",
-    by("walk-sleep").text === "30日のうち、歩数とその夜の睡眠がそろった日は 29日。5,000歩以上の日（14日）の夜は平均 7時間0分、そうでない日（15日）の夜は 6時間30分。",
+    by("walk-sleep").text === "30日のうち、歩数とその夜の睡眠がそろった日は 29日です。5,000歩以上の日（14日）の夜は平均 7時間0分、そうでない日（15日）の夜は平均 6時間30分でした。",
     by("walk-sleep").text);
   t.check("予定の多い日と飲みたくなった：日数だけ",
-    by("busy-urge").text === "30日のうち、予定と飲みたくなったの記録がそろった日は 29日。予定が2件以上の日（14日）のうち飲みたくなった日は 14日、そうでない日（15日）では 0日。",
+    by("busy-urge").text === "30日のうち、予定と「飲みたくなった」の記録がそろった日は 29日です。予定が2件以上の日（14日）のうち、飲みたくなった日は 14日、そうでない日（15日）では 0日でした。",
     by("busy-urge").text);
   t.check("夕食の時刻と翌朝の体重：7日平均からのずれ",
-    /^30日のうち、夕食の時刻と翌朝の体重がそろった日は 29日。21時からの夕食（\d+日）の翌朝は 7日平均から平均 \+0\.\dkg、それより前（\d+日）は −0\.\dkg。$/.test(by("dinner-time").text || ""),
+    /^30日のうち、夕食の時刻と翌朝の体重がそろった日は 29日です。翌朝の体重は7日平均と比べて、21時以降の夕食（\d+日）で平均 \+0\.\dkg、それより前の夕食（\d+日）で平均 −0\.\dkg でした。$/.test(by("dinner-time").text || ""),
     by("dinner-time").text);
   t.check("助言・原因・採点の言葉が無い（tone は info）", h3.f.length === 3 && h3.f.every((x) => x.tone === "info"
     && !/しましょう|おすすめ|原因|良い|悪い|べき|控え/.test(x.text)), JSON.stringify(h3.f.map((x) => x.text)));

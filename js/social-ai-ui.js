@@ -8,9 +8,9 @@
   const S = () => KN.screens.social;
   const A = () => KN.socialAi;
 
-  const TABS = [{ id: "brief", label: "渡す文" }, { id: "paste", label: "返事を貼る" }, { id: "log", label: "履歴" }];
-  const LEVELS = [{ id: "1", label: "実名" }, { id: "2", label: "呼び名" }, { id: "3", label: "続柄だけ" }];
-  const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "消す"], ["check", "要確認"], ["inbox", "メモ"]];
+  const TABS = [{ id: "brief", label: "プロンプト" }, { id: "paste", label: "回答を貼り付け" }, { id: "log", label: "履歴" }];
+  const LEVELS = [{ id: "1", label: "実名" }, { id: "2", label: "呼び名" }, { id: "3", label: "続柄のみ" }];
+  const COUNTS = [["add", "追加"], ["change", "変更"], ["done", "完了"], ["drop", "削除"], ["check", "要確認"], ["inbox", "メモ"]];
 
   /* 札・打ちかけ・読んだ結果。store を書くと面が組み直されるので、組み直しても残るよう外に置く。 */
   let tab = "brief";
@@ -39,22 +39,22 @@
   function briefPart() {
     const P = A().purposeOf(st.purpose);
     const sec = node(html`
-      <section class="sc-part sc-ai-part" aria-label="渡す文">
+      <section class="sc-part sc-ai-part" aria-label="プロンプト">
         <div class="field is-wrap"><span class="field-label">用途</span><div class="js-purpose"></div></div>
         <div class="sc-form js-params"></div>
-        <div class="field is-wrap"><span class="field-label">名前の<wbr>出し方</span><div class="js-level"></div></div>
+        <div class="field is-wrap"><span class="field-label">名前の<wbr>表記</span><div class="js-level"></div></div>
         <details class="set-more sc-more">
           <summary>範囲</summary>
           <div class="sc-form">
-            <div class="field is-wrap"><span class="field-label">入れる</span><div class="js-inc"></div></div>
-            <div class="field is-wrap js-people-f"><span class="field-label">人</span><div class="js-people"></div></div>
+            <div class="field is-wrap"><span class="field-label">含める<wbr>内容</span><div class="js-inc"></div></div>
+            <div class="field is-wrap js-people-f"><span class="field-label">人物</span><div class="js-people"></div></div>
             <div class="field is-wrap js-houses-f"><span class="field-label">家</span><div class="js-houses"></div></div>
             <label class="field"><span class="field-label">制約</span>
               <input class="input js-cons" autocomplete="off" enterkeyhint="done"></label>
           </div>
         </details>
         <button type="button" class="btn btn-primary js-copy">コピー</button>
-        <textarea class="textarea sc-ai-text js-out" readonly rows="10" aria-label="渡す文"></textarea>
+        <textarea class="textarea sc-ai-text js-out" readonly rows="10" aria-label="プロンプト"></textarea>
         <p class="sc-ai-note js-note"></p>
       </section>
     `);
@@ -63,7 +63,7 @@
     const paintText = () => {
       const b = st.frozen ? null : build();
       out.value = st.frozen || b.text;
-      $(".js-note").textContent = [`${out.value.length}字`, b && b.trimmed ? `省いた${b.trimmed}件` : ""].filter(Boolean).join("・");
+      $(".js-note").textContent = [`${out.value.length}字`, b && b.trimmed ? `${b.trimmed}件を省略` : ""].filter(Boolean).join("・");
     };
     const touch = () => { st.frozen = ""; paintText(); };
 
@@ -102,7 +102,7 @@
       /* 渡した往復を残す（T-番号と呼び方の表が、貼り戻しの読みに要る）。書くと面が組み直される。 */
       st.cur = A().remember(L(), b).id;
       KN.motion.fire("save");
-      KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください");
+      KN.ui.toast(ok ? "コピーしました" : "自動でコピーできませんでした。選択した文章をコピーしてください");
     });
     return sec;
   }
@@ -112,8 +112,8 @@
   /** 名前の選び（見つからない・複数）：受信箱へ／新しく作る／候補。 */
   function choiceRow(it, r) {
     const row = node(html`<div class="sc-ai-pick"><span class="sc-ai-who">${r.name}</span><div class="js-c"></div></div>`);
-    const opts = [{ id: "inbox", label: "メモへ" }];
-    if (r.status === "missing" && !r.keep) opts.push({ id: "create", label: "新しく作る" });
+    const opts = [{ id: "inbox", label: "メモに追加" }];
+    if (r.status === "missing" && !r.keep) opts.push({ id: "create", label: "新規作成" });
     for (const id of r.ids || []) {
       const rec = r.kind === "household" ? L().get("households", id) : L().get("people", id);
       opts.push({ id, label: (rec && (rec.displayName || rec.name)) || "名前なし" });
@@ -133,12 +133,12 @@
 
   function diffPart(p, after) {
     const box = node(html`<div class="sc-ai-diff"></div>`);
-    if (!p.found) { box.append(node(html`<p class="sc-none">取り込みはありません</p>`)); return box; }
+    if (!p.found) { box.append(node(html`<p class="sc-none">取り込める内容はありません</p>`)); return box; }
     const n = () => p.items.filter((i) => i.on).length + p.check.filter((c) => c.on).length + p.inbox.length;
     const head = node(html`<p class="sc-ai-sum"></p>`);
     const go = node(html`<button type="button" class="btn btn-primary js-go">反映</button>`);
     const sync = () => {
-      head.textContent = [countText(p.counts), p.open ? "終わりの印なし" : ""].filter(Boolean).join("・") || "読める行はありません";
+      head.textContent = [countText(p.counts), p.open ? "終了の印がありません" : ""].filter(Boolean).join("・") || "読み取れる行がありません";
       go.textContent = `反映（${n()}件）`;
       go.disabled = n() === 0;
     };
@@ -156,7 +156,7 @@
         const picks = li.querySelector(".sc-ai-picks");
         for (const r of it.refs) if (r.status !== "ok") picks.append(choiceRow(it, r));
         const paintPicks = () => { picks.hidden = !it.on || !picks.childElementCount; li.classList.toggle("is-off", !it.on); };
-        li.prepend(toggle(it.on, `${it.label}を入れる`, (v) => { it.on = v; paintPicks(); sync(); }));
+        li.prepend(toggle(it.on, `${it.label}を取り込む`, (v) => { it.on = v; paintPicks(); sync(); }));
         paintPicks();
         ul.append(li);
       }
@@ -166,13 +166,13 @@
       const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="要確認"></ul>`);
       for (const c of p.check) {
         const li = node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">要確認：${c.text}<span class="sc-tag">${c.why}</span></span></div></li>`);
-        li.prepend(toggle(c.on, `${c.text}をメモへ`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
+        li.prepend(toggle(c.on, `${c.text}をメモに追加`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
         ul.append(li);
       }
       box.append(ul);
     }
     if (p.inbox.length) {
-      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="メモへ"></ul>`);
+      const ul = node(html`<ul class="card sc-rows sc-ai-rows" aria-label="メモに追加"></ul>`);
       for (const x of p.inbox) ul.append(node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">${x.text}</span></div></li>`));
       box.append(ul);
     }
@@ -209,11 +209,11 @@
 
   function pastePart() {
     const sec = node(html`
-      <section class="sc-part sc-ai-part" aria-label="返事を貼る">
-        <textarea class="textarea is-ruled sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の答え"></textarea>
+      <section class="sc-part sc-ai-part" aria-label="回答を貼り付け">
+        <textarea class="textarea is-ruled sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の回答"></textarea>
         <div class="btn-row">
-          <button type="button" class="btn btn-soft js-clear grow">消す</button>
-          <button type="button" class="btn btn-primary js-read grow">読む</button>
+          <button type="button" class="btn btn-soft js-clear grow">クリア</button>
+          <button type="button" class="btn btn-primary js-read grow">読み取る</button>
         </div>
         <div class="js-diff"></div>
       </section>
@@ -236,13 +236,13 @@
 
   /* ---------------- 履歴 ---------------- */
 
-  const purposeLabel = (r) => (r.purpose === "paste" ? "返事を貼る" : A().purposeOf(r.purpose).label);
+  const purposeLabel = (r) => (r.purpose === "paste" ? "回答を貼り付け" : A().purposeOf(r.purpose).label);
 
   function recSheet(id) {
     const r = L().get("ai", id);
     if (!r) return;
     const body = node(html`<div class="sc-form sc-ai-rec"></div>`);
-    body.append(node(html`<p class="sc-say">${when(r.createdAt)}${r.undone ? "・戻した" : ""}</p>`));
+    body.append(node(html`<p class="sc-say">${when(r.createdAt)}${r.undone ? "・取り消し済み" : ""}</p>`));
     if (r.applied && r.applied.length) {
       const ul = node(html`<ul class="rows"></ul>`);
       for (const x of r.applied) ul.append(node(html`<li class="row"><span class="row-main">${x}</span></li>`));
@@ -253,15 +253,15 @@
         <button type="button" class="btn btn-soft js-cp">${copyLabel}</button></details>`);
       const ta = d.querySelector("textarea");
       ta.value = text;
-      d.querySelector(".js-cp").addEventListener("click", async () => { const ok = await KN.util.copy(text, { field: ta }); KN.ui.toast(ok ? "コピーしました" : "字を選びました。コピーしてください"); });
+      d.querySelector(".js-cp").addEventListener("click", async () => { const ok = await KN.util.copy(text, { field: ta }); KN.ui.toast(ok ? "コピーしました" : "自動でコピーできませんでした。選択した文章をコピーしてください"); });
       return d;
     };
-    if (r.brief) body.append(area("渡した文", r.brief, "コピー"));
-    if (r.response) body.append(area("貼った返答", r.response, "コピー"));
+    if (r.brief) body.append(area("送ったプロンプト", r.brief, "コピー"));
+    if (r.response) body.append(area("貼り付けた回答", r.response, "コピー"));
     const last = A().history(L()).find((x) => x.diff && !x.undone);
     if (last && last.id === r.id) {
       const b = node(html`<button type="button" class="btn btn-soft js-undo">元に戻す</button>`);
-      b.addEventListener("click", () => { const kept = undoRec(r.id); h.close(); KN.ui.toast(kept ? `戻しました。あとから直した${kept}件は残しました` : "戻しました"); });
+      b.addEventListener("click", () => { const kept = undoRec(r.id); h.close(); KN.ui.toast(kept ? `元に戻しました。あとから編集した${kept}件は残しました` : "元に戻しました"); });
       body.append(b);
     }
     const h = KN.ui.sheet({ title: purposeLabel(r), content: body });
@@ -275,7 +275,7 @@
     for (const r of list) {
       const day = KN.util.dayKey(new Date(r.createdAt));
       sec.firstChild.append(F.row({ lead: day === prev ? null : F.dblock(day, today()), title: purposeLabel(r), attrs: { id: r.id }, go: () => recSheet(r.id),
-        sub: r.undone ? "戻した" : (r.to ? A().toText(r.to, "") : countText(r.counts)), end: when(r.createdAt).split(" ").pop() }));
+        sub: r.undone ? "取り消し済み" : (r.to ? A().toText(r.to, "") : countText(r.counts)), end: when(r.createdAt).split(" ").pop() }));
       prev = day;
     }
     return sec;

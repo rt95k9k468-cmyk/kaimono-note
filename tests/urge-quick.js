@@ -54,7 +54,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     };
     return {
       visible: secs.filter(vis).map((s) => s.querySelector(".urge-sec-title").textContent),
-      want: chipsOf("いま何を求めている？"), scene: chipsOf("場面"), tried: chipsOf("試したこと"),
+      want: chipsOf("今、何を求めていますか？"), scene: chipsOf("場面"), tried: chipsOf("試したこと"),
       saveOff: sh.querySelector(".js-save").disabled,
       text: sh.innerText,
     };
@@ -69,7 +69,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- A：はじめの紙 ---- */
   await openSheet();
   const a = await sheetInfo();
-  t.check("はじめに見える段は二つ（強さ・求めているもの）", JSON.stringify(a.visible) === JSON.stringify(["いま、どれくらい飲みたいか", "いま何を求めている？"]), a.visible.join(","));
+  t.check("はじめに見える段は二つ（強さ・求めているもの）", JSON.stringify(a.visible) === JSON.stringify(["今、どれくらい飲みたいですか？", "今、何を求めていますか？"]), a.visible.join(","));
   t.check("求めているものは六つの札", JSON.stringify(a.want) === JSON.stringify(
     ["ストレス・疲れをほぐしたい", "ご褒美・区切りがほしい", "暇・手持ちぶさた", "習慣・いつもの流れ", "喉の渇き・空腹", "その他"]), String(a.want));
   t.check("場面は七つ・試したことは八つ（詳細の中）", a.scene && a.scene.length === 7 && a.tried && a.tried.length === 8);
@@ -88,9 +88,9 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- C：「その他」の一言は残すが、札にはならない ---- */
   await openSheet();
   await page.click('.sheet.is-open .urge-lv[aria-label="3"]');
-  await chip("いま何を求めている？", "その他");
+  await chip("今、何を求めていますか？", "その他");
   await page.fill(".sheet.is-open .js-want .js-other", "退屈");
-  await chip("いま何を求めている？", "暇・手持ちぶさた");
+  await chip("今、何を求めていますか？", "暇・手持ちぶさた");
   await page.click(".sheet.is-open .js-more");
   await chip("場面", "その他");
   await chip("場面", "帰宅後");
@@ -118,7 +118,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     && !c2.want.includes("退屈") && !c2.scene.includes("散歩の帰り"), [c2.want, c2.scene].join(" / "));
   /* 一度打った言葉は、「その他」を開くと候補に出る（打った頭で絞る）。札にはまだならない。 */
   await page.click('.sheet.is-open .urge-lv[aria-label="2"]');
-  await chip("いま何を求めている？", "その他");
+  await chip("今、何を求めていますか？", "その他");
   const sg = async (v) => { await page.fill(".sheet.is-open .js-want .js-other", v);
     return page.$$eval(".sheet.is-open .js-want .js-sugg .chip", (e) => e.map((x) => x.textContent.trim())); };
   t.check("打った言葉が候補に出る・頭で絞れる", (await sg("")).includes("退屈") && (await sg("あ")).length === 0);

@@ -39,15 +39,15 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const wkSame = await run({ kg: "return 70 + ((dow === 0 || dow === 6) ? 1 : 0);" });
   const ws = pick(wkSame, "weekend");
   t.check("休日がどちらの半分でも重い：数を言い、但し書きなし",
-    ws && ws.steady === true && /休日は平日より平均 \+/.test(ws.text) && !/言えません/.test(ws.text),
+    ws && ws.steady === true && /休日の体重は、平日より平均 [\d.]+kg 重くなっていました/.test(ws.text) && !/言えません/.test(ws.text),
     JSON.stringify(ws));
 
   /* ---- 休日：前半は重く、後半は軽い → 言わない ---- */
   const wkFlip = await run({ kg: "return 70 + ((dow === 0 || dow === 6) ? (late ? -0.5 : 1.2) : 0);" });
   const wf = pick(wkFlip, "weekend");
   t.check("休日の向きが前半と後半で逆：数は残し「向きがそろわない」",
-    wf && wf.steady === false && /休日は平日より平均/.test(wf.text)
-      && /前半と後半に分けると向きがそろわない/.test(wf.text),
+    wf && wf.steady === false && /休日の体重は、平日より平均/.test(wf.text)
+      && /前半と後半で増減の向きが異なる/.test(wf.text),
     JSON.stringify(wf));
 
   /* ---- 食後：どちらでも重い → 量り方の差と言う ---- */
@@ -57,7 +57,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   });
   const ms = pick(mSame, "meal");
   t.check("食後がどちらの半分でも重い：「量り方の差として読めます」",
-    ms && ms.steady === true && /量り方の差として読めます/.test(ms.text), JSON.stringify(ms));
+    ms && ms.steady === true && /測定条件の違いによる差と考えられます/.test(ms.text), JSON.stringify(ms));
 
   /* ---- 食後：後半は軽い → 言わない ---- */
   const mFlip = await run({
@@ -66,7 +66,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   });
   const mf = pick(mFlip, "meal");
   t.check("食後の向きが逆：「量り方の差」とは言わず、向きがそろわないと言う",
-    mf && mf.steady === false && !/量り方の差として読めます/.test(mf.text) && /向きがそろわない/.test(mf.text),
+    mf && mf.steady === false && !/測定条件の違いによる差と考えられます/.test(mf.text) && /増減の向きが異なる/.test(mf.text),
     JSON.stringify(mf));
 
   /* ---- 食後の記録が後半にしか無い → 確かめられない ---- */
@@ -76,7 +76,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   });
   const mh = pick(mShort, "meal");
   t.check("片方の半分に食後が無い：「確かめられない」",
-    mh && mh.steady === false && /確かめられない/.test(mh.text), JSON.stringify(mh));
+    mh && mh.steady === false && /前半または後半の記録が少ない/.test(mh.text), JSON.stringify(mh));
 
   /* ---- 差が小さい項目には何も足さない ---- */
   const flat = await run({
@@ -104,7 +104,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     return scr ? scr.innerText : "";
   });
   t.check("ダイエットの「気づいたこと」に、向きがそろわない一文が出る",
-    /休日は平日より平均/.test(ui) && /前半と後半に分けると向きがそろわない/.test(ui), ui.slice(0, 300));
+    /休日の体重は、平日より平均/.test(ui) && /前半と後半で増減の向きが異なる/.test(ui), ui.slice(0, 300));
   t.check("絵文字なし", ui && !EMOJI.test(ui));
   t.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
 

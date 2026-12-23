@@ -10,7 +10,7 @@
   const F = () => KN.socialFace;
 
   const INFO_KINDS = [{ id: "emergency", label: "緊急連絡先" }, { id: "doctor", label: "かかりつけ" }, { id: "school", label: "園・学校" },
-    { id: "docs", label: "書類の置き場所" }, { id: "other", label: "ほか" }];
+    { id: "docs", label: "書類の置き場所" }, { id: "other", label: "その他" }];
   const infoKind = (id) => (INFO_KINDS.find((k) => k.id === id) || INFO_KINDS[4]);
 
   /* ---------------- 計算（画面なし・記録に書かない） ---------------- */
@@ -51,7 +51,7 @@
     if (!list.length) return null;
     return boxOf(listOf(list.map((x) => F().dot(F().row({ title: x.text, sub: dayText(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => agendaSheet(x.id), attrs: { id: x.id } }), x.text, () => {
       L().remove("agenda", x.id);
-      KN.ui.toast("済にしました", { actions: [{ label: "元に戻す", onClick: () => L().restore("agenda", x.id) }, { label: "書く", onClick: () => decideSheet(null, { text: x.text }) }] });
+      KN.ui.toast("完了にしました", { actions: [{ label: "元に戻す", onClick: () => L().restore("agenda", x.id) }, { label: "記録する", onClick: () => decideSheet(null, { text: x.text }) }] });
     }))));
   }
   function agendaSheet(id, preset) {
@@ -71,7 +71,7 @@
   function decideSheet(id, preset) {
     const d = (id && L().get("decisions", id)) || { date: today(), ...(preset || {}) }, f = (k, label, hint) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line(`js-${k}`, d[k], hint)}</label>`;
     const body = node(html`<div class="sc-form">${f("text", "内容", "next")}
-      <label class="field"><span class="field-label">日</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || ""}"></label>
+      <label class="field"><span class="field-label">日付</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日付" value="${d.date || ""}"></label>
       ${f("reason", "理由", "next")}${f("rejected", "見送った案", "done")}</div>`), $ = (k) => body.querySelector(`.js-${k}`);
     return S().formSheet({ kind: "decisions", id, title: "決めたこと", body, first: d.text ? null : $("text"), draft: () => preset,
       read: () => { const text = $("text").value.trim(); if (!text) { $("text").focus(); return null; } return { text, date: $("date").value || null, reason: $("reason").value.trim(), rejected: $("rejected").value.trim() }; } });
@@ -80,17 +80,17 @@
   /* ---------------- 記念日（わが家の頁の段。年なしでは入れないので手で打つ） ---------------- */
   function weddingSheet() {
     const was = L().settings().weddingDate || null;
-    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">日</span>
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">日付</span>
       <input class="input js-date" value="${was || ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
     const f = body.querySelector(".js-date"), foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
     const h = KN.ui.sheet({ title: "結婚記念日", content: body, footer: foot, guard: true });
     const submit = () => {
       const v = f.value.trim(), day = v ? V().parseDay(v, today()) : { date: null };
-      if (v && (!day || !day.date || !/\d{4}/.test(v.normalize("NFKC")))) { f.focus(); KN.ui.toast("年から入れてください"); return; }
+      if (v && (!day || !day.date || !/\d{4}/.test(v.normalize("NFKC")))) { f.focus(); KN.ui.toast("年も入力してください"); return; }
       h.close();
       L().setSettings({ weddingDate: day.date });
       KN.motion.fire("save");
-      KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => L().setSettings({ weddingDate: was }) } });
+      KN.ui.toast("保存しました", { action: { label: "元に戻す", onClick: () => L().setSettings({ weddingDate: was }) } });
     };
     foot.querySelector(".js-ok").addEventListener("click", submit);
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
@@ -102,7 +102,7 @@
     const all = L().settings().annivs || [], was = all.find((a) => a.id === cid) || null;
     const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">名前</span>
       <input class="input js-name" value="${was ? was.label : ""}" autocomplete="off" enterkeyhint="next"></label>
-      <label class="field"><span class="field-label">日</span>
+      <label class="field"><span class="field-label">日付</span>
       <input class="input js-date" value="${was ? was.date : ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
     const nm = body.querySelector(".js-name"), f = body.querySelector(".js-date");
     const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
@@ -113,7 +113,7 @@
     const submit = () => {
       const label = nm.value.trim(), day = V().parseDay(f.value.trim(), today());
       if (!label) { nm.focus(); return; }
-      if (!day || !day.date || !/\d{4}/.test(f.value.normalize("NFKC"))) { f.focus(); KN.ui.toast("年から入れてください"); return; }
+      if (!day || !day.date || !/\d{4}/.test(f.value.normalize("NFKC"))) { f.focus(); KN.ui.toast("年も入力してください"); return; }
       h.close();
       put(was ? all.map((a) => (a.id === cid ? { ...a, label, date: day.date } : a)) : [...all, { id: `an_${Date.now().toString(36)}`, label, date: day.date }]);
       KN.motion.fire("save");
@@ -127,7 +127,7 @@
   function annivPart() {
     const t = today(), sec = S().partOf("sc-annivs sc-pad", "記念日", html`<button type="button" class="sc-h-link js-anniv">追加${icon("chevron")}</button>`);
     sec.querySelector(".js-anniv").addEventListener("click", () => annivSheet(null));
-    sec.append(listOf(anniversaries(L().settings(), t).map((a) => F().row({ lead: F().ped("cele", 40), title: a.label, sub: a.date ? [dayText(a.date), a.years > 0 && `${a.years}年目`].filter(Boolean).join("・") : "日を入れる",
+    sec.append(listOf(anniversaries(L().settings(), t).map((a) => F().row({ lead: F().ped("cele", 40), title: a.label, sub: a.date ? [dayText(a.date), a.years > 0 && `${a.years}年目`].filter(Boolean).join("・") : "日付を入力",
       go: () => (a.customId ? annivSheet(a.customId) : weddingSheet()), attrs: { id: a.key } }))));
     return sec;
   }
@@ -164,7 +164,7 @@
 
   /* ---------------- 行きたい所（棚 spots。REDESIGN-2 11-2）：星・点数・回数・写真・地図は作らない ---------------- */
   const SPOT_KINDS = [["play", "遊ぶ", "sun"], ["stay", "泊まる", "bed"], ["izakaya", "居酒屋", "drink"], ["dinner", "ディナー", "meal"],
-    ["takeout", "テイクアウト", "snack"], ["other", "ほか", "map-pin"]].map(([id, label, ico]) => ({ id, label, ico }));
+    ["takeout", "テイクアウト", "snack"], ["other", "その他", "map-pin"]].map(([id, label, ico]) => ({ id, label, ico }));
   /** 知らない kind は記録に残したまま「ほか」として読む。 */
   const spotKind = (id) => SPOT_KINDS.find((k) => k.id === id) || SPOT_KINDS[5];
   const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
@@ -173,7 +173,7 @@
     let kind = d.kind || "play";
     const f = (k, label, v, ty = "text") => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" type="${ty}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
     const body = node(html`<div class="sc-form">${f("name", "名前", d.name)}<div class="field"><span class="field-label">種類</span><div class="js-kind"></div></div>
-      ${f("area", "どこ", d.area)}${f("url", "リンク", d.url, "url")}${f("memo", "メモ", d.memo)}</div>`);
+      ${f("area", "場所", d.area)}${f("url", "リンク", d.url, "url")}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`), url = webUrl(d.url);
     if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
     const paint = () => KN.ui.chipRow(body.querySelector(".js-kind"), SPOT_KINDS, { activeId: spotKind(kind).id, onPick: (k) => { KN.motion.fire("select"); kind = k; paint(); } });
@@ -186,13 +186,13 @@
   function wentTo(x, on) {
     const was = x.wentOn || null;
     L().update("spots", x.id, { wentOn: on ? KN.util.todayKey() : null });
-    KN.ui.toast(on ? "行ったにしました" : "戻しました", { action: { label: "元に戻す", onClick: () => L().update("spots", x.id, { wentOn: was }) } });
+    KN.ui.toast(on ? "「行った」に変更しました" : "「行きたい所」に戻しました", { action: { label: "元に戻す", onClick: () => L().update("spots", x.id, { wentOn: was }) } });
   }
   function spotRow(x) {
     const k = spotKind(x.kind);
     const li = F().row({ lead: F().ped("meet", 40, k.ico), title: x.name, sub: [x.area, x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => spotSheet(x.id), attrs: { id: x.id } });
     if (!x.wentOn) return F().dot(li, x.name, () => wentTo(x, true));
-    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を行っていないに戻す">${icon("check")}</button>`);
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「行きたい所」に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => wentTo(x, false));
     li.append(b);
     return li;
@@ -209,7 +209,7 @@
       w.append(sec);
     }
     if (went.length) {
-      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った</summary></details>`);
+      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った所</summary></details>`);
       d.append(listOf(went.sort((a, b) => String(b.wentOn).localeCompare(String(a.wentOn))).map(spotRow)));
       w.append(d);
     }
@@ -240,12 +240,12 @@
   function doneTo(x, on) {
     const was = x.doneOn || null;
     L().update("lists", x.id, { doneOn: on ? KN.util.todayKey() : null });
-    KN.ui.toast(on ? "済みにしました" : "戻しました", { action: { label: "元に戻す", onClick: () => L().update("lists", x.id, { doneOn: was }) } });
+    KN.ui.toast(on ? "完了にしました" : "未完了に戻しました", { action: { label: "元に戻す", onClick: () => L().update("lists", x.id, { doneOn: was }) } });
   }
   function itemRow(x) {
     const li = F().row({ title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
-    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を済んでいないに戻す">${icon("check")}</button>`);
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => doneTo(x, false));
     li.append(b);
     return li;
@@ -257,7 +257,7 @@
     const w = node(html`<div class="sc-ops-part sc-list"></div>`), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
     if (open.length) w.append(listOf(open.map(itemRow)));
     if (done.length) {
-      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>済み</summary></details>`);
+      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>完了済み</summary></details>`);
       d.append(listOf(done.sort((a, b) => String(b.doneOn).localeCompare(String(a.doneOn))).map(itemRow)));
       w.append(d);
     }
@@ -270,7 +270,7 @@
     const own = [[SPOTS, (v) => spotSheet(null, { name: v })], ["相談したいこと", (v) => agendaSheet(null, { text: v })], ["決めたこと", (v) => decideSheet(null, { text: v })]];
     let h = null;
     const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}"`)}</label>`;
-    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
+    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">追加先の<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {
@@ -306,7 +306,7 @@
       if (to === name) return;
       rename(to);
       KN.motion.fire("save");
-      KN.ui.toast("直しました", { action: { label: "元に戻す", onClick: () => rename(name) } });
+      KN.ui.toast("保存しました", { action: { label: "元に戻す", onClick: () => rename(name) } });
     };
     nm.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);

@@ -163,7 +163,7 @@ const { open, checker } = require("./lib");
     return { best: r.classList.contains("is-best"), text: r.textContent.replace(/\s+/g, " ") };
   }));
   const low = await lows();
-  t.check("S4：いまがこれまでの最安なら、その店の行の中で言う", low.length === 1 && low[0].best && low[0].text.includes("これまでの最安")
+  t.check("S4：いまがこれまでの最安値なら、その店の行の中で言う", low.length === 1 && low[0].best && low[0].text.includes("これまでの最安値")
     && low[0].text.includes(`¥${saved.price}`) && low[0].text.includes("試しの店B"), JSON.stringify(low));
   await page.evaluate((id) => {
     const S = KN.store, a = S.get().stores.find((x) => x.name === "試しの店A");
@@ -172,7 +172,7 @@ const { open, checker } = require("./lib");
   }, ids.one);
   await wait(700);
   const was = await lows();
-  t.check("S4：前にもっと安かったら、行の終わりに店と日", was.some((x) => !x.best && /これまでの最安.*¥88.*試しの店A・\d+\/\d+/.test(x.text)), JSON.stringify(was));
+  t.check("S4：前にもっと安かったら、行の終わりに店と日", was.some((x) => !x.best && /これまでの最安値.*¥88.*試しの店A・\d+\/\d+/.test(x.text)), JSON.stringify(was));
   await page.keyboard.press("Escape");
   await wait(500);
   await page.evaluate((id) => { KN.store.update((s) => { const p = s.products.find((x) => x.id === id); p.prices = p.prices.filter((x) => x.id !== "low0"); }); }, ids.one);
@@ -199,7 +199,7 @@ const { open, checker } = require("./lib");
     const g = [...d.querySelectorAll(".pd-hist-st")].map((x) => x.textContent.replace(/\s+/g, " ").trim());
     return { closed, sum: d.querySelector("summary").textContent.trim(), g, n: KN.store.getProduct(pid).prices.length };
   }, ids.two);
-  t.check("値段の記録：畳んだ一行に件数", !!hist && hist.closed && hist.sum === `値段の記録（${hist.n}件）`, JSON.stringify(hist));
+  t.check("値段の記録：畳んだ一行に件数", !!hist && hist.closed && hist.sum === `価格の記録（${hist.n}件）`, JSON.stringify(hist));
   t.check("値段の記録：店ごとに新しい順と前回との差", !!hist && hist.g.some((x) => x.startsWith("試しの店A") && /¥215.*−¥15.*¥230/.test(x)), JSON.stringify(hist && hist.g));
   await page.keyboard.press("Escape");
   await wait(600);

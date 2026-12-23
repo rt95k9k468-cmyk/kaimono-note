@@ -126,7 +126,7 @@ const { open, checker } = require("./lib");
   t.check("目標の点線と下の札は同じ刷り色", r.goalDash && r.goalDash !== "none" && r.aiInk === r.ink && r.goalInk === r.ink, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
   t.check("グラフは段の幅いっぱい（左右の余白 20px だけ）", r.chartW >= r.chartInner - 41, `${r.chartW} / ${r.chartInner}`);
   t.check("AI推計のひと言と二つのボタンは食事の行の底、「AI推計」の札は無い", r.noteIn && r.aiOpen);
-  t.check("お酒を足した合計・PFC・熱量比は出さない", !/お酒を足すと|熱量比|繊維/.test(r.words) && !r.words.includes("diet-pfc"));
+  t.check("お酒を足した合計・PFC・熱量比は出さない", !/お酒を足すと|熱量比|エネルギー比|繊維/.test(r.words) && !r.words.includes("diet-pfc"));
   t.check("評価の言葉・絵文字なし", !/\p{Extended_Pictographic}/u.test(r.words));
   /* 点検19：食事の欄の名は画面と「食事を書く」の紙で同じ（前は 朝食／朝）。 */
   const names = await page.evaluate(async () => {

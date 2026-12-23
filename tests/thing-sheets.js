@@ -61,7 +61,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(100);
   t.check("アイコンを選ぶ：大きな紙が押した絵の点から育つ", await page.evaluate(() => {
     const s = [...document.querySelectorAll(".sheet")].pop();
-    return !!s && s.getAttribute("aria-label") === "アイコンを選ぶ" && s.classList.contains("is-from-origin");
+    return !!s && s.getAttribute("aria-label") === "アイコンを選択" && s.classList.contains("is-from-origin");
   }));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(700);

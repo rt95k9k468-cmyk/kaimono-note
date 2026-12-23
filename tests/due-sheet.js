@@ -73,7 +73,7 @@ const { open, checker, URL: APP } = require("./lib");
   await page.evaluate((id) => { location.hash = "due=" + id; }, ids.a);
   await page.waitForTimeout(700);
   let txt = await sheetText();
-  t.check("開いたままでも、その用事の紙が開く", txt.includes("用事A") && txt.includes("済ませた") && txt.includes("あとで"), txt);
+  t.check("開いたままでも、その用事の紙が開く", txt.includes("用事A") && txt.includes("完了") && txt.includes("あとで"), txt);
   t.check("やることが出て、印は #todo に戻る",
     await page.evaluate(() => location.hash === "#todo" && !document.getElementById("screen-todo").hidden));
   t.check("四択はまだ出ていない", await page.evaluate(() => document.querySelector(".due-later").hidden));
@@ -110,7 +110,7 @@ const { open, checker, URL: APP } = require("./lib");
   txt = await sheetText();
   const rows = await page.evaluate(() => [...document.querySelectorAll(".due-row")].map((r) => ({
     id: r.dataset.id, later: !!r.querySelector(".js-later"), note: !!r.querySelector(".due-note") })));
-  t.check("何件もあれば一枚に並ぶ", rows.length === 3 && txt.includes(`${ids.time} の用事`), txt);
+  t.check("何件もあれば一枚に並ぶ", rows.length === 3 && txt.includes(`${ids.time} のやること`), txt);
   const rb = rows.find((r) => r.id === ids.b) || {};
   t.check("くり返す用事には「あとで」が無く、わけを一行", !rb.later && rb.note, JSON.stringify(rows));
   t.check("一回きりには「あとで」がある", rows.filter((r) => r.id !== ids.b).every((r) => r.later));
@@ -140,7 +140,7 @@ const { open, checker, URL: APP } = require("./lib");
   await page.waitForTimeout(600);
   t.check("済んだ用事なら紙は出さず、ひとこと",
     !(await dueOpen())
-    && (await page.evaluate(() => (document.querySelector(".toast") || {}).innerText || "")).includes("もう片づいています"));
+    && (await page.evaluate(() => (document.querySelector(".toast") || {}).innerText || "")).includes("すでに完了しています"));
 
   /* 閉じていたところを通知が起こした（起動の道）。 */
   const d = await page.evaluate(() => {

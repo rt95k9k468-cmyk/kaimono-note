@@ -13,11 +13,11 @@
     { id: "self", label: "自分", ask: "あなたのこと" },
     { id: "spouse", label: "妻", ask: "妻のこと", none: "いない" },
     { id: "kids", label: "子ども", ask: "子どものこと", none: "いない" },
-    { id: "photo", label: "顔写真", ask: "顔の写真", none: "入れない" },
-    { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "この家はない" },
-    { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "この家はない" },
+    { id: "photo", label: "顔写真", ask: "顔の写真", none: "登録しない" },
+    { id: "home-self", label: "自分の実家", ask: "あなたの実家", none: "該当なし" },
+    { id: "home-spouse", label: "妻の実家", ask: "妻の実家", none: "該当なし" },
   ];
-  const SEXES = [{ id: "female", label: "女" }, { id: "male", label: "男" }];
+  const SEXES = [{ id: "female", label: "女性" }, { id: "male", label: "男性" }];
   const has = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
   const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 
@@ -61,9 +61,9 @@
     const stOf = (i) => (st.done[i] ? "done" : i === st.now ? "now" : "todo");
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
-        <div class="sc-ready-h"><h2>${end ? "そろいました" : "はじめの準備"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
-        <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・済"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
-        ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を入れる</button>`}
+        <div class="sc-ready-h"><h2>${end ? "設定が完了しました" : "初期設定"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
+        <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・完了"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
+        ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を登録</button>`}
       </section>
     `);
     el.addEventListener("click", (e) => {
@@ -90,7 +90,7 @@
       const url = URL.createObjectURL(file);
       let out = null;
       const body = node(html`<div class="sc-place"><div class="sc-place-box"><img alt="" draggable="false"></div></div>`);
-      const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-soft grow js-cancel">やめる</button><button type="button" class="btn btn-primary grow js-ok">決める</button></div>`);
+      const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-soft grow js-cancel">キャンセル</button><button type="button" class="btn btn-primary grow js-ok">決定</button></div>`);
       const h = KN.ui.sheet({ title: "写真の位置", content: body, footer: foot, as: "dialog", onClose: () => { URL.revokeObjectURL(url); res(out); } });
       const box = body.firstChild, img = box.firstChild;
       const v = { w: 0, h: 0, S: 0, k0: 1, z: 1, x: 0, y: 0 };
@@ -160,7 +160,7 @@
   }
   async function putPhoto(kind, id, blob) {
     if (!blob) return;
-    try { await F().setPhoto(kind, id, blob); } catch (_) { KN.ui.toast("写真を入れられませんでした"); }
+    try { await F().setPhoto(kind, id, blob); } catch (_) { KN.ui.toast("写真を保存できませんでした"); }
   }
 
   /* ---------------- 一歩ずつの紙 ---------------- */
@@ -187,7 +187,7 @@
         ${field("誕生日", "js-b", "", "")}
         <div class="field is-wrap"><span class="field-label">性別</span><div class="js-s"></div></div>
         <div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div>
-        ${role === "child" ? html`<button type="button" class="chip js-more">${icon("plus")}<span>もう一人</span></button>` : ""}
+        ${role === "child" ? html`<button type="button" class="chip js-more">${icon("plus")}<span>もう1人追加</span></button>` : ""}
       </div>
     `);
     const $ = (s) => el.querySelector(s);
@@ -198,7 +198,7 @@
     chips();
     async function save() {
       const name = $(".js-n").value.trim(), b = KN.social.parseBirth($(".js-b").value);
-      if (!b) { $(".js-b").focus(); KN.ui.toast("誕生日を読めませんでした"); return false; }
+      if (!b) { $(".js-b").focus(); KN.ui.toast("誕生日を読み取れませんでした"); return false; }
       if (!name) { if (role === "self" && !rec) { $(".js-n").focus(); return false; } return true; }
       let id;
       if (rec) { L().update("people", rec.id, { displayName: name, sex, ...(b.birthDate || b.birthMonthDay || !birth ? b : {}) }); id = rec.id; }
@@ -215,7 +215,7 @@
   function photoForm() {
     const f = family(L().list("people")), all = [f.self, f.spouse, ...f.kids].filter(Boolean);
     const el = node(html`<div class="sc-step-form sc-step-faces"></div>`);
-    if (!all.length) el.append(node(html`<p class="sc-none">家族を入れると、ここに顔が並びます</p>`));
+    if (!all.length) el.append(node(html`<p class="sc-none">家族を登録すると、ここに顔写真が表示されます</p>`));
     for (const p of all) {
       const b = node(html`<button type="button" class="sc-step-face" data-id="${p.id}"><span class="js-f"></span><span>${p.displayName}</span></button>`);
       b.querySelector(".js-f").replaceWith(p.photo ? F().face(p, 76) : node(html`<span class="sc-face" data-size="76">${icon("camera-plus")}</span>`));
@@ -228,7 +228,7 @@
   /** 実家の段：家の名前と、この家の人一人。 */
   function houseForm(owner) {
     const P = L().list("people"), H = L().list("households"), h = H.find((x) => x.owner === owner) || null;
-    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`この家<wbr>の人`, "js-p", "", "")}</div>`);
+    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`家族の<wbr>名前`, "js-p", "", "")}</div>`);
     const $ = (s) => el.querySelector(s);
     if (h) $(".js-h").value = h.name || "";
     const inside = h ? P.filter((p) => p.householdId === h.id) : [];
@@ -257,7 +257,7 @@
     if (!at) i = Math.max(0, st0.now);
     const body = node(html`<div class="sc-step"></div>`);
     const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-soft grow js-later">あとで</button><button type="button" class="btn btn-primary grow js-next">次へ</button></div>`);
-    const h = KN.ui.sheet({ title: "はじめの準備", content: body, footer: foot, cls: "sc-step-sheet", onClose: () => { paintAgain = () => {}; } });
+    const h = KN.ui.sheet({ title: "初期設定", content: body, footer: foot, cls: "sc-step-sheet", onClose: () => { paintAgain = () => {}; } });
     let cur = null, busy = false;
     function paint() {
       const s = STEPS[i], st = status();

@@ -161,7 +161,7 @@
   async function finish(code) {
     const c = String(code || "").trim();
     if (!c) throw new Error("コードが空です");
-    if (!cfg.appKey || !cfg.pending) throw new Error("先に App key を入れてください");
+    if (!cfg.appKey || !cfg.pending) throw new Error("先に App key を入力してください");
     const { res, body } = await form("/oauth2/token", {
       code: c,
       grant_type: "authorization_code",
@@ -169,7 +169,7 @@
       client_id: cfg.appKey,
     });
     if (!res.ok || !body || !body.refresh_token) {
-      throw new Error((body && (body.error_description || body.error)) || `Dropbox が ${res.status} を返しました`);
+      throw new Error((body && (body.error_description || body.error)) || `Dropbox からエラー ${res.status} が返されました`);
     }
     cfg.refresh = body.refresh_token;
     cfg.access = body.access_token;
@@ -217,9 +217,9 @@
         cfg.needsAuth = true;
         save();
         prepare();
-        throw new Error("Dropbox とのつながりが切れました。つなぎ直してください");
+        throw new Error("Dropbox との接続が解除されました。もう一度接続してください");
       }
-      throw new Error((body && (body.error_description || body.error)) || `Dropbox が ${res.status} を返しました`);
+      throw new Error((body && (body.error_description || body.error)) || `Dropbox からエラー ${res.status} が返されました`);
     }
     cfg.access = body.access_token;
     cfg.expires = Date.now() + (Number(body.expires_in) || 0) * 1000;
@@ -263,9 +263,9 @@
         done();
         /* 困ったときの記録へ：どの送りか（決まった名前の頭だけ。取り込んだファイルの名前は出さない）と、待った長さ。 */
         const to = String((arg && arg.path) || (json && json.path) || "").split("/")[1] || "";
-        const where = [`${path.split("/").pop()} ${to}`.trim(), slot && "隠れて始めた",
-          slot && slot.shown ? "前に出たので切った" : "", `${Math.round((Date.now() - began) / 1000)}秒`].filter(Boolean).join("・");
-        const out = ctl && ctl.signal.aborted ? new Error("Dropbox から返事が来ませんでした") : err;
+        const where = [`${path.split("/").pop()} ${to}`.trim(), slot && "バックグラウンドで開始",
+          slot && slot.shown ? "画面に戻ったため中断" : "", `${Math.round((Date.now() - began) / 1000)}秒`].filter(Boolean).join("・");
+        const out = ctl && ctl.signal.aborted ? new Error("Dropbox から応答がありませんでした") : err;
         try { out.where = where; } catch (_) { /* 書けない例外はそのまま */ }
         throw out;
       }
@@ -279,7 +279,7 @@
     return { res: { ok: false, status: 401 }, body: null };
   }
 
-  const summary = (r) => (r.body && (r.body.error_summary || r.body.error)) || `Dropbox が ${r.res.status} を返しました`;
+  const summary = (r) => (r.body && (r.body.error_summary || r.body.error)) || `Dropbox からエラー ${r.res.status} が返されました`;
 
   async function upload(path, text, mode) {
     const r = await call(CONTENT, "/2/files/upload", {
@@ -457,7 +457,7 @@
       const t = d.transaction("p", mode);
       const out = fn(t.objectStore("p"));
       t.oncomplete = () => ok(typeof out === "function" ? out() : undefined);
-      t.onerror = t.onabort = () => ng(t.error || new Error("書けませんでした"));
+      t.onerror = t.onabort = () => ng(t.error || new Error("保存できませんでした"));
     })).catch((err) => {
       partDb = null;   // iOS が裏でつなぎを閉じた：開き直して一度だけ
       if (retried) throw err;
@@ -515,7 +515,7 @@
      前に出て切るまで「返事が来ませんでした」が残り、困ったときの記録も毎回埋まった。位置は part にあり、前に出たら sync で続きから。 */
   function holdIfHidden() {
     if (document.visibilityState !== "hidden") return;
-    const e = new Error("隠れているあいだは分けて送らない");
+    const e = new Error("バックグラウンドでは分割して送信しません");
     e.paused = true;
     throw e;
   }
@@ -574,7 +574,7 @@
     part = null;
     keepPart();
     load.id = ""; load.offset = 0;
-    throw new Error("Dropbox に分けて送れませんでした");
+    throw new Error("Dropbox に分割して送信できませんでした");
   }
 
   /** 送る役として kurashi-latest.json を置く。ほかの端末が置いていたら false。
@@ -665,7 +665,7 @@
       await KN.backup.checked();
       if (KN.backup.lost()) {
         dirty = true;
-        cfg.error = "記録が見当たらないので、上書きを見合わせています";
+        cfg.error = "データが見つからないため、上書きを保留しています";
         cfg.errorAt = new Date().toISOString();
         save();
         await sendImages();   // 上書きしない形なので、送ってよい
@@ -681,7 +681,7 @@
        戻せなかったとき。そのまま送ると、本文の無い中身で上書きしてしまう。 */
     const days = ((store.get().archive || {}).days || []);
     if (store.memoOut && days.some(store.memoOut)) {
-      cfg.error = "日記の本文を読めていないので、上書きを見合わせています";
+      cfg.error = "日記の本文を読み込めていないため、上書きを保留しています";
       cfg.errorAt = new Date().toISOString();
       save();
       return "held";
@@ -690,7 +690,7 @@
     if (store.todoOut && store.todoOut().length) {
       if (KN.todoPast) { try { await KN.todoPast.ready(); } catch (err) { /* 下で見る */ } }
       if (store.todoOut().length) {
-        cfg.error = "過去のやることを読めていないので、上書きを見合わせています";
+        cfg.error = "過去のやることを読み込めていないため、上書きを保留しています";
         cfg.errorAt = new Date().toISOString();
         save();
         return "held";
@@ -700,7 +700,7 @@
     if (store.dietOut && store.dietOut().length) {
       if (KN.dietPast) { try { await KN.dietPast.ready(); } catch (err) { /* 下で見る */ } }
       if (store.dietOut().length) {
-        cfg.error = "過去のからだの記録を読めていないので、上書きを見合わせています";
+        cfg.error = "過去のからだの記録を読み込めていないため、上書きを保留しています";
         cfg.errorAt = new Date().toISOString();
         save();
         return "held";
@@ -772,9 +772,9 @@
     const msg = String((err && err.message) || err);
     /* 困ったときの記録にも（理由が変わったとき・切ったときだけ。同じ理由が続く日に50件の枠を埋めない）。 */
     const mb = (n) => Math.round(n / 1e5) / 10;
-    const where = [(err && err.where) || "", part && part.bytes ? `送れた ${mb(part.offset || 0)}/${mb(part.bytes.length)}MB` : ""].filter(Boolean).join("・");
-    if (KN.errlog && (msg !== cfg.error || /切った/.test(where))) {
-      KN.errlog.note("dropbox", `Dropbox に送れず：${msg}${where ? `（${where}）` : ""}`, { file: "dropbox.js" });
+    const where = [(err && err.where) || "", part && part.bytes ? `送信済み ${mb(part.offset || 0)}/${mb(part.bytes.length)}MB` : ""].filter(Boolean).join("・");
+    if (KN.errlog && (msg !== cfg.error || /中断/.test(where))) {
+      KN.errlog.note("dropbox", `Dropbox に送信できませんでした：${msg}${where ? `（${where}）` : ""}`, { file: "dropbox.js" });
     }
     cfg.error = msg;
     cfg.errorAt = new Date().toISOString();
@@ -811,7 +811,7 @@
       `{ path, day, at, size }`。 */
   async function backups() {
     await recovered;
-    if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
+    if (!connected() || !cfg.appKey) throw new Error("Dropbox に接続していません");
     const out = (await dailyFiles())
       .map((e) => ({ path: `${DAILY_DIR}/${e.name}`, day: DAILY_RE.exec(e.name)[1], at: e.server_modified || "", size: e.size || 0 }))
       .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
@@ -832,10 +832,10 @@
       || (p.startsWith(`${FILE_DIR}/`) && FILE_RE.test(p.slice(FILE_DIR.length + 1)));
     const ft = p.startsWith(`${FILE_DIR}/`) && FT_RE.test(p.slice(FILE_DIR.length + 1));
     if (!img && !ft && p !== LATEST && !(p.startsWith(`${DAILY_DIR}/`) && DAILY_RE.test(p.slice(DAILY_DIR.length + 1)))) {
-      throw new Error("戻せるバックアップの名前ではありません");
+      throw new Error("復元できるバックアップの名前ではありません");
     }
     await recovered;
-    if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
+    if (!connected() || !cfg.appKey) throw new Error("Dropbox に接続していません");
     const r = await call(CONTENT, "/2/files/download", { arg: { path: p }, raw: true });
     if (!r.res.ok) throw new Error(summary(r));
     return img ? r.res.arrayBuffer() : ft ? r.res.text() : unpack(await r.res.arrayBuffer());
@@ -854,7 +854,7 @@
   async function unpack(buf) {
     let b = new Uint8Array(buf);
     if (b.length > 1 && b[0] === 0x1f && b[1] === 0x8b) {
-      if (typeof DecompressionStream !== "function") throw new Error("この端末では縮めた控えを読めません");
+      if (typeof DecompressionStream !== "function") throw new Error("この端末では圧縮されたバックアップを読み込めません");
       b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
     }
     return new TextDecoder().decode(b);
@@ -939,16 +939,16 @@
     text = String(text || "").trim().slice(0, 500);
     if (!text) return "empty";
     await recovered;
-    if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
+    if (!connected() || !cfg.appKey) throw new Error("Dropbox に接続していません");
     return upload(`${INBOX}/${stamp()}.json`, JSON.stringify({ v: 1, text }), "add");
   }
 
   /** PC から写しの一件へ命令を置く（done・day・week）。返すのは置いた道（取り消しに使う）。 */
   async function inboxOp(op, item, day) {
-    if (!item || typeof item.id !== "string" || !["done", "day", "week"].includes(op)) throw new Error("宛先がありません");
-    if (op === "day" && !DAY_RE.test(day || "")) throw new Error("日がありません");
+    if (!item || typeof item.id !== "string" || !["done", "day", "week"].includes(op)) throw new Error("送信先がありません");
+    if (op === "day" && !DAY_RE.test(day || "")) throw new Error("日付がありません");
     await recovered;
-    if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
+    if (!connected() || !cfg.appKey) throw new Error("Dropbox に接続していません");
     const path = `${INBOX}/op-${stamp()}.json`;
     const o = { v: 2, op, id: item.id, seen: item.due || null };
     if (op === "day") o.day = day;
@@ -1106,7 +1106,7 @@
       Dropbox が番号を足す（同じ中身なら置いた扱い）。大きいものは分けて送る。429 は retry_after だけ待つ。 */
   async function putImport(day, file) {
     await recovered;
-    if (!connected() || !cfg.appKey) throw new Error("Dropbox とつながっていません");
+    if (!connected() || !cfg.appKey) throw new Error("Dropbox に接続していません");
     const name = String(file.name || "").normalize("NFC").replace(/[\\/:*?"<>|]/g, "_").replace(/^[\s.]+|[\s.]+$/g, "") || "file";
     const commit = { path: `${IMPORT_DIR}/${day}/${name}`, mode: "add", autorename: true, mute: true };
     const post = async (path, arg, body) => {

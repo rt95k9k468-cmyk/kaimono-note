@@ -58,7 +58,7 @@
         resolve(d);
       };
       req.onerror = () => reject(req.error || new Error("開けませんでした"));
-      req.onblocked = () => reject(new Error("開けませんでした（ほかの窓が使っています）"));
+      req.onblocked = () => reject(new Error("開けませんでした（ほかのウィンドウで使用中です）"));
     });
   }
 
@@ -80,7 +80,7 @@
       }
       const out = fn(t);
       t.oncomplete = () => resolve(typeof out === "function" ? out() : out);
-      t.onerror = t.onabort = () => reject(t.error || new Error("書けませんでした"));
+      t.onerror = t.onabort = () => reject(t.error || new Error("保存できませんでした"));
     }));
   }
 
@@ -188,7 +188,7 @@
     g.fillRect(0, 0, cv.width, cv.height);
     g.drawImage(pic.src, (pic.w - sw) / 2, (pic.h - sh) / 2, sw, sh, 0, 0, cv.width, cv.height);
     const blob = await new Promise((resolve) => cv.toBlob(resolve, "image/jpeg", q || QUALITY));
-    if (!blob) throw new Error("画像を縮められませんでした");
+    if (!blob) throw new Error("画像を縮小できませんでした");
     return { bytes: await bytesOf(blob), w: cv.width, h: cv.height };
   }
   async function shrink(file, sides = [SIDE]) {

@@ -48,9 +48,9 @@
         <div class="keypad-grid js-grid"></div>
         <div class="keypad-actions">
           <button type="button" class="key key-tax js-net" aria-pressed="false">税抜</button>
-          <button type="button" class="key key-tax js-rate" aria-label="税の率を替える"></button>
+          <button type="button" class="key key-tax js-rate" aria-label="税率を変更"></button>
           <button type="button" class="key key-ok js-ok" aria-label="確定">確定</button>
-          <button type="button" class="key key-back js-back" aria-label="1文字消す">${icon("backspace")}</button>
+          <button type="button" class="key key-back js-back" aria-label="1文字削除">${icon("backspace")}</button>
         </div>
       </div>
     `);
@@ -59,7 +59,7 @@
     KEYS.forEach((row) => row.forEach((k) => {
       if (k && k.pct) {
         const btn = node(html`
-          <button type="button" class="key key-off js-off" aria-label="割引の率を入れる">
+          <button type="button" class="key key-off js-off" aria-label="割引率を入力">
             <span class="key-off-cap">割引</span><span class="key-off-main">−％</span>
           </button>
         `);

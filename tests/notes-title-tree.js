@@ -29,7 +29,7 @@ const { open, checker } = require("./lib");
   t.check("一番上は字下げ一つ・空は □", lines[1] === `  棚 ·${ids.f.slice(-6)} □`, lines[1]);
   t.check("子は字下げ二つ", lines[2] === `    読んだ本 ·${ids.a.slice(-6)}`, lines[2]);
   t.check("孫は字下げ三つ", lines[3].startsWith("      孫 ·"), lines[3]);
-  t.check("ノートブックなしは終わり", lines.includes("[ノートブックなし]") && lines.at(-1).startsWith("  ひとり ·"), txt);
+  t.check("未分類は終わり", lines.includes("[未分類]") && lines.at(-1).startsWith("  ひとり ·"), txt);
   t.check("本文は入らない", !/本文|x$|y$/.test(txt.replace(/ ·\S+.*$/gm, "")) && !/ひみつ/.test(txt), txt);
   t.check("消したノートは入らない", !/消した/.test(txt), txt);
 

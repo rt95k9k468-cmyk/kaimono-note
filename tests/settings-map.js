@@ -8,7 +8,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/settings-map.js */
 const { open, checker } = require("./lib");
 
-const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・ロック", "archive", "notes", "daily", "social", "health", "連携", "困ったとき"];
+const ENTRIES = ["Dropbox", "バックアップ", "表示と操作", "通知とロック", "archive", "notes", "daily", "social", "health", "連携", "困ったときは"];
 
 (async () => {
   const t = checker("settings-map");
@@ -73,29 +73,29 @@ const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・�
   await openSettings("todo");
   await go("daily");
   const d = await rows();
-  t.check("daily：日記は一枚・出す範囲は月ぜんぶ・行数は3行", d["日記"] === "一枚" && d["出す範囲"] === "月ぜんぶ" && d["行数"] === "3行", JSON.stringify(d));
+  t.check("daily：日記は1日まとめて・表示範囲は1か月・表示行数は3行", d["表示形式"] === "1日まとめて" && d["表示範囲"] === "1か月" && d["表示行数"] === "3行", JSON.stringify(d));
   t.check("daily：いまごろ・起床就寝・ひとこと・季節の絵は切、月のまとめの行は無い",
-    d["いまごろ・年々"] === "off" && d["起床・就寝の時刻"] === "off" && d["季節のひとこと"] === "off" && d["季節の絵"] === "off"
+    d["過去の同じ時期の記録"] === "off" && d["起床・就寝の時刻"] === "off" && d["季節のひとこと"] === "off" && d["季節の写真"] === "off"
       && !("月のまとめ" in d) && !("まとめの位置" in d), JSON.stringify(d));
   await back();
   await go("notes");
   const n = await rows();
-  t.check("notes：並びは作った日・季節の絵は切・「道に置く」の行は無い", n["並び"] === "作った日" && n["季節の絵"] === "off" && !("「道に置く」を出す" in n),
+  t.check("notes：並び順は作成日・季節の絵は切・「道に置く」の行は無い", n["並び順"] === "作成日" && n["季節の絵"] === "off" && !("「道に置く」を出す" in n),
     JSON.stringify(n));
   await back();
   await go("tasks");
   const k = await rows();
-  t.check("tasks：一日の道は下・始まり 6:30・終わり 22:00", k["一日の道"] === "時間割の下" && k["一日の始まり"] === "6:30" && k["一日の終わり"] === "22:00",
+  t.check("tasks：1日の概要は下・始まり 6:30・終わり 22:00", k["1日の概要"] === "下に表示" && k["1日の開始時刻"] === "6:30" && k["1日の終了時刻"] === "22:00",
     JSON.stringify(k));
-  t.check("tasks：見直す間隔は 1週・2週・3か月（その場で選ぶ行）", k["これから"] === "1週" && k["待つ"] === "2週" && k["いつか"] === "3か月", JSON.stringify(k));
+  t.check("tasks：見直す間隔は 1週間・2週間・3か月（その場で選ぶ行）", k["日付なし"] === "1週間" && k["待ち"] === "2週間" && k["いつか"] === "3か月", JSON.stringify(k));
   await back();
   /* 買うものは daily の一枚の下（2026年12月17日。前は席の「shopping」）。 */
   await go("tasks");
-  t.check("daily の買うもの：「そろそろ切れそう」は入", (await rows())["「そろそろ切れそう」を出す"] === "on");
+  t.check("daily の買うもの：「そろそろ切れそう」は入", (await rows())["「そろそろ切れそう」を表示"] === "on");
   await back();
   await go("health");
   const h = await rows();
-  t.check("health：「気づいたこと」は入・自動で取り込むは切", h["「気づいたこと」を出す"] === "on" && h["開いたら自動で取り込む"] === "off", JSON.stringify(h));
+  t.check("health：「気づいたこと」は入・自動で取り込むは切", h["「気づいたこと」を表示"] === "on" && h["開いたときに自動で取り込む"] === "off", JSON.stringify(h));
   await back();
 
   /* ---- 「›」の先の一枚が全部組める ---- */
@@ -136,7 +136,7 @@ const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・�
     const m = [...L.querySelectorAll("details.set-more")];
     return { sums: m.map((d) => d.querySelector("summary").textContent.trim()), open: m.some((d) => d.open), text: L.textContent };
   });
-  t.check("ショートカットの作り方は畳んで四つ", rec.sums.join() === "店に着いたら買うもの,寝る前に日記,Apple Watch から足す,ホーム画面のボタン" && !rec.open, rec.sums.join());
+  t.check("ショートカットの作り方は畳んで四つ", rec.sums.join() === "お店に着いたら「買うもの」を開く,寝る前に日記を開く,Apple Watch から追加する,ホーム画面から追加する" && !rec.open, rec.sums.join());
   t.check("作り方に中継所のURLは出さない", !/workers\.dev|https?:\/\//.test(rec.text));
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));

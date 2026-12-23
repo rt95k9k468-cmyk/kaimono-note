@@ -26,7 +26,7 @@
     { id: "30", label: "30日" },
     { id: "month", label: "今月" },
     { id: "last", label: "先月" },
-    { id: "all", label: "全部" },
+    { id: "all", label: "すべて" },
   ];
 
   function spanRange(id) {
@@ -62,9 +62,9 @@
     const body = node(html`
       <div class="stack">
         <div class="field"><span class="field-label">期間</span><div class="js-span"></div></div>
-        <div class="field"><span class="field-label">形</span><div class="js-form"></div></div>
+        <div class="field"><span class="field-label">形式</span><div class="js-form"></div></div>
         <div class="field"><span class="field-label">記録</span><span class="field-out js-count"></span></div>
-        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出したもの"></textarea>
+        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出した内容"></textarea>
       </div>
     `);
     const foot = node(html`
@@ -82,7 +82,7 @@
       const text = form === "csv" ? KN.diet.exportCsv(from, to) : KN.diet.exportText(from, to);
       body.querySelector(".js-out").value = text || "この期間には記録がありません。";
       body.querySelector(".js-count").textContent =
-        `${rows.length}日ぶん・${text.length.toLocaleString()}文字`;
+        `${rows.length}日分・${text.length.toLocaleString()}文字`;
       return text;
     }
 
@@ -90,7 +90,7 @@
       KN.ui.chipRow(body.querySelector(".js-span"), EXPORT_SPANS,
         { activeId: span, onPick: (id) => { span = String(id); paint(); } });
       KN.ui.chipRow(body.querySelector(".js-form"),
-        [{ id: "text", label: "文" }, { id: "csv", label: "CSV" }],
+        [{ id: "text", label: "テキスト" }, { id: "csv", label: "CSV" }],
         { activeId: form, onPick: (id) => { form = String(id); paint(); } });
       build();
     }
@@ -141,7 +141,7 @@
       card(
         navRow({ title: "目標", value: goal, onTap: () => KN.screens.diet && KN.screens.diet.openGoalSheet() }),
         switchRow({
-          title: "「気づいたこと」を出す", on: s.settings.showInsight === true,
+          title: "「気づいたこと」を表示", on: s.settings.showInsight === true,
           onTap: (v) => { store.update((x) => { x.settings.showInsight = v; }); },
         })
       ),
@@ -149,7 +149,7 @@
       /* 開いたときに、中継所とコピーした記録を読む（health-relay.js・screen-diet.js の onEnter）。 */
       card(
         switchRow({
-          title: "開いたら自動で取り込む", on: s.settings.dietAutoSync !== false,
+          title: "開いたときに自動で取り込む", on: s.settings.dietAutoSync !== false,
           onTap: (v) => { store.update((x) => { x.settings.dietAutoSync = v; }); },
         }),
         ...healthImportRows()
@@ -174,7 +174,7 @@
   function healthExportRows() {
     return [
       navRow({ title: "記録を書き出す", onTap: openRecordExport }),
-      navRow({ title: "AIに分析してもらう", onTap: openAiAnalyze }),
+      navRow({ title: "AI に分析してもらう", onTap: openAiAnalyze }),
     ];
   }
 
@@ -193,13 +193,13 @@
     { id: "30", label: "30日" },
     { id: "90", label: "90日" },
     { id: "month", label: "今月" },
-    { id: "all", label: "全部" },
+    { id: "all", label: "すべて" },
   ];
 
   const AI_DETAILS = [
-    { id: "summary", label: "合計だけ" },
-    { id: "named", label: "品目つき" },
-    { id: "full", label: "ぜんぶ" },
+    { id: "summary", label: "合計のみ" },
+    { id: "named", label: "品目も含む" },
+    { id: "full", label: "すべて" },
   ];
 
   function openAiAnalyze() {
@@ -212,9 +212,9 @@
         <div class="field"><span class="field-label">期間</span><div class="js-span"></div></div>
         <div class="field"><span class="field-label">詳しさ</span><div class="js-detail"></div></div>
         <div class="field"><span class="field-label">聞きたい<wbr>こと</span><div class="js-ask"></div></div>
-        <div class="field"><textarea class="textarea is-ruled js-q" rows="2" placeholder="自分で書く" aria-label="聞きたいこと"></textarea></div>
-        <div class="field"><span class="field-label">長さ</span><span class="field-out js-count"></span></div>
-        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出したもの"></textarea>
+        <div class="field"><textarea class="textarea is-ruled js-q" rows="2" placeholder="自由に入力" aria-label="聞きたいこと"></textarea></div>
+        <div class="field"><span class="field-label">文字数</span><span class="field-out js-count"></span></div>
+        <textarea class="textarea is-out js-out" rows="14" readonly aria-label="書き出した内容"></textarea>
       </div>
     `);
     const foot = node(html`
@@ -223,7 +223,7 @@
         <button class="btn btn-primary js-copy grow">${icon("copy")}コピー</button>
       </div>
     `);
-    const h = KN.ui.sheet({ title: "AIに分析してもらう", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "AI に分析してもらう", content: body, footer: foot });
 
     /** 打ちかけの問いも拾うので、コピーする直前にも呼びます。 */
     function build() {
@@ -236,8 +236,8 @@
          こちらで勝手に切らずに、数だけ見せて決めてもらいます。 */
       const n = text.length;
       body.querySelector(".js-count").textContent = `${n.toLocaleString()}文字`
-        + (n > 100000 ? "　長すぎて入りきらないかもしれません。期間を短くするか、詳しさを下げてください。"
-          : n > 30000 ? "　AIによっては長いかもしれません。" : "");
+        + (n > 100000 ? "　長すぎて入力しきれない可能性があります。期間を短くするか、詳しさを下げてください。"
+          : n > 30000 ? "　AI によっては長すぎる場合があります。" : "");
       return text;
     }
 

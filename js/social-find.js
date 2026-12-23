@@ -53,7 +53,7 @@
     const live = X.fo.people.filter((p) => !p.deathDate), me = live.find((p) => (p.roles || []).includes("self")), gr = me && V().graph(X.fo.people), kws = said.map((w) => fk(w.replace(/^お/, "") || w));
     const kin = (p) => (me && me.id !== p.id && V().kin(X.fo.people, me.id, p.id, gr)) || "", kins = (p, k) => (k ? [k, ...V().kinWords(X.fo.people, me.id, p.id, gr)].map(fk) : []);
     const seen = new Set(), once = (xs) => xs.filter(([p]) => !seen.has(p.id) && seen.add(p.id));
-    put("人", [...once(V().findPeople(live, raw).map((x) => [x.person, x.hit || homeName(x.person.householdId)])),
+    put("人物", [...once(V().findPeople(live, raw).map((x) => [x.person, x.hit || homeName(x.person.householdId)])),
       ...once(live.map((p) => [p, kin(p)]).filter(([p, k]) => kins(p, k).some((x) => kws.every((w) => x.includes(w))))),
       ...once(live.filter((p) => all([...texts(p), homeName(p.householdId)])).map((p) => [p, why(p) || homeName(p.householdId)]))]
       .map(([p, sub]) => plain(() => F().face(p, 40, X.fo), p.displayName, sub || "", page(() => S().openPerson(p.id)), p.id)));
@@ -67,7 +67,7 @@
     /* 一件の行は これから・記録 と同じ。渡した物の行は自前の字なので、題と副はここで引く。 */
     const one = (soon) => (x) => { const y = G().say(x, X, soon); return { title: y.title, sub: y.sub, day: x.date, go: () => G().openOf(x), row: () => G().rowOf(x, X, { soon }) }; };
     const fits = (soon) => (x) => { const y = G().say(x, X, soon); return all([y.title, y.sub, ...(x.kind === "note" ? [] : texts(x.rec)), ...names(G().whoOf(x)), homeName(G().houseOf(x))]); };
-    put("これから", G().future(X.t).filter((x) => x.kind !== "death" && fits(true)(x)).map(one(true)), true);
+    put("今後の予定", G().future(X.t).filter((x) => x.kind !== "death" && fits(true)(x)).map(one(true)), true);
     put("記録", G().past(X.t).filter(fits(false)).map(one(false)), true);
 
     const idea = L().list("gifts").filter((g) => g.direction === "idea" && all([...texts(g), ...names(g.personIds), homeName(g.householdId)]))

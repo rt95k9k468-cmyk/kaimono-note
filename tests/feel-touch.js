@@ -262,10 +262,10 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     await page.evaluate(() => KN.app.showScreen("settings")); await page.waitForTimeout(450);
     await page.evaluate((w) => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes(w)).click(), word); await page.waitForTimeout(650);
   };
-  await openSet("表示・操作");
+  await openSet("表示と操作");
   /* 器だけを送る。scrollIntoView は頁ごと動かし、「時計の帯を押すと上へ」が働いてつまみが逃げる。 */
   const knobAt = (bring) => page.evaluate((bring) => {
-    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length);
+    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length);
     if (bring) b.closest(".set-scroll").scrollTop += b.getBoundingClientRect().top - innerHeight / 2;
     const p = b.querySelector(".toggle"), r = p.getBoundingClientRect();
     return { on: b.getAttribute("aria-checked") === "true", sw: !!p.querySelector(":scope > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -296,7 +296,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     }
     return false;
   };
-  await openSet("時間割・見直す間隔");
+  await openSet("タイムライン・買うもの");
   const early = { 設定の値: await ready("#screen-settings .set-pick") };
   await page.evaluate(() => { const N = KN.notes; N.put(Object.assign(N.draft({}), { title: "見本", md: "# 見本" })); KN.app.showScreen("notes"); }); await page.waitForTimeout(600);
   early.ノートの行 = await ready("#screen-notes .note-open");

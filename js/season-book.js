@@ -137,7 +137,7 @@
     const pages = body.querySelector(".sb-pages");
     ml.forEach((ms, mo) => {
       const sec = node(html`<section class="sb-month">
-        <button type="button" class="sb-mh" aria-label="${mo}月の頁">${mo}月${icon("chevron")}</button>
+        <button type="button" class="sb-mh" aria-label="${mo}月を開く">${mo}月${icon("chevron")}</button>
         <small class="sb-sk">${ms.filter((m) => m.k % 3 === 0).map((m) => m.sekki).join("・")}</small>
         <div class="ima-pages sb-grid"></div></section>`);
       sec.querySelector(".sb-mh").addEventListener("click", () => { KN.motion.fire("select"); openMonth(year, mo); });
@@ -172,7 +172,7 @@
     const wrap = node(html`<div class="sb-mpage"></div>`);
     const nav = node(html`<div class="sb-nav">
       <button type="button" class="icon-btn flip-x js-prev" aria-label="前の月">${icon("chevron")}</button>
-      <button type="button" class="btn btn-soft btn-sm js-book">${icon("book")}一冊</button>
+      <button type="button" class="btn btn-soft btn-sm js-book">${icon("book")}1年を表示</button>
       <button type="button" class="icon-btn js-next" aria-label="次の月">${icon("chevron")}</button></div>`);
     let h = null;
 

@@ -92,10 +92,10 @@ const touch = (cdp) => async (x, y, dx) => {
     }
     return { ok, items };
   };
-  const a1 = await pick("アーカイブする");
+  const a1 = await pick("アーカイブ");
   c.check("用事の紙の ⋯ に「アーカイブする」", a1.ok, JSON.stringify(a1.items));
   c.check("押すとしまわれる", await page.evaluate((id) => !!KN.store.getTodo(id).archived, id));
-  const a2 = await pick("アーカイブから戻す");
+  const a2 = await pick("アーカイブを解除");
   c.check("しまったものの ⋯ には「アーカイブから戻す」", a2.ok, JSON.stringify(a2.items));
   c.check("押すと戻る", await page.evaluate((id) => !KN.store.getTodo(id).archived, id));
 
@@ -115,9 +115,9 @@ const touch = (cdp) => async (x, y, dx) => {
     return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim()));
   };
   const m1 = await holdAt(`#screen-todo .item-wrap[data-todo-id="${id}"] .item-body`);
-  c.check("一覧：長押しで小窓（明日へ・日を選ぶ・写す・アーカイブ・消す）", m1.join() === "明日へ,日を選ぶ,写す,アーカイブする,このやることを消す", m1.join());
+  c.check("一覧：長押しで小窓（明日へ・日を選ぶ・写す・アーカイブ・消す）", m1.join() === "明日に変更,日付を選択,複製,アーカイブ,削除", m1.join());
   c.check("小窓が出ても用事の紙は開かない", !(await page.$(".sheet.is-open")));
-  await page.locator(".note-pop-item", { hasText: "明日へ" }).click();
+  await page.locator(".note-pop-item", { hasText: "明日に変更" }).click();
   await page.waitForTimeout(400);
   c.check("「明日へ」で日が明日に", await page.evaluate((i) => KN.store.getTodo(i).due === KN.util.shiftDay(KN.util.todayKey(), 1), id));
   const t2 = await page.evaluate(() => {
@@ -126,9 +126,9 @@ const touch = (cdp) => async (x, y, dx) => {
   });
   await page.waitForTimeout(700);
   const m2 = await holdAt(`#screen-todo .tl-row[data-todo-id="${t2}"] .tl-open`);
-  c.check("時間割：長押しで同じ小窓", m2.includes("写す") && m2.includes("明日へ"), m2.join());
+  c.check("時間割：長押しで同じ小窓", m2.includes("複製") && m2.includes("明日に変更"), m2.join());
   const n0 = await page.evaluate(() => KN.store.get().todos.length);
-  await page.locator(".note-pop-item", { hasText: "写す" }).click();
+  await page.locator(".note-pop-item", { hasText: "複製" }).click();
   await page.waitForTimeout(400);
   c.check("「写す」で同じ題がもう一つ", await page.evaluate((n) => KN.store.get().todos.length === n + 1
     && KN.store.get().todos.filter((x) => x.title === "時間割の試し").length === 2, n0));

@@ -79,8 +79,8 @@ const BROKEN = [
   const preview = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .unf-prompt")].pop().textContent);
   let p = await preview();
   c.check("文に題・メモ・手順・期限・長さ・置き直した回数",
-    /題：押し入れの整理/.test(p) && /メモ：冬物が多い/.test(p) && /すでにある手順：写真を撮る/.test(p)
-    && /期限：10月31日/.test(p) && /見込みの長さ：2時間/.test(p) && /置き直した回数：3回/.test(p), p);
+    /タイトル：押し入れの整理/.test(p) && /メモ：冬物が多い/.test(p) && /すでにある手順：写真を撮る/.test(p)
+    && /期限：10月31日/.test(p) && /見込みの所要時間：2時間/.test(p) && /日時を変更した回数：3回/.test(p), p);
   c.check("文に日記の字が混ざらない", !/秘密の日記/.test(p));
   c.check("文は進め方と枠を持つ", /まず質問だけ/.test(p) && /<<くらしノート>>/.test(p) && /<<\/くらしノート>>/.test(p));
   await page.locator('.sheet.is-open .unf-picks .chip[data-f="memo"]').click();
@@ -120,7 +120,7 @@ const BROKEN = [
   c.check("読んだだけでは何も変わらない", (await snap()) === before);
   const cands = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .unf-pick .unf-pt")].map((x) => x.textContent.trim()));
   c.check("候補：メモに残す・次の一歩・今日の道に置く・手順3つ",
-    cands.includes("メモに残す") && cands.includes("次の一歩：箱を3つ用意する") && cands.includes("今日の道に置く")
+    cands.includes("メモに保存") && cands.includes("次の一歩：箱を3つ用意する") && cands.includes("今日のやることに追加")
     && cands.filter((x) => /^\d\. /.test(x)).length === 3, JSON.stringify(cands));
   /* 3番目の手順は外す・次の一歩は今日の道へ */
   await page.locator('.sheet.is-open .js-step[data-i="2"]').uncheck();
@@ -150,7 +150,7 @@ const BROKEN = [
   got = await page.evaluate(() => window.__copied.slice(-1)[0]);
   c.check("ほかの AI にも相談する：文に「ここまでの結果」を足す", /## ここまでの結果/.test(got) && /申込書を印刷する/.test(got)
     && /<<くらしノート>>/.test(got.split("## ここまでの結果")[1] || ""), got.slice(-200));
-  await page.locator(".sheet.is-open .js-dest .chip", { hasText: "別の用事としてこれからへ" }).click();
+  await page.locator(".sheet.is-open .js-dest .chip", { hasText: "別のやることとして追加" }).click();
   await page.locator(".sheet.is-open .js-take").click();
   await wait(500);
   const made = await page.evaluate(() => KN.store.get().todos.filter((x) => ["申込書を印刷する", "記入する", "写しをとる"].includes(x.title))
@@ -200,14 +200,14 @@ const BROKEN = [
   if (hasReview) {
     await page.locator(".note-pop.is-review .rv-go", { hasText: "小さく分ける" }).first().click();
     await page.waitForTimeout(300);
-    await page.locator(".note-pop.is-review .rv-pick", { hasText: "AIに分けてもらう" }).first().click();
+    await page.locator(".note-pop.is-review .rv-pick", { hasText: "AI に分けてもらう" }).first().click();
     await wait(700);
   }
   const title = await page.evaluate(() => {
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     return s ? s.querySelector(".sheet-title").textContent.trim() : null;
   });
-  c.check("見直しの紙の「小さく分ける」→「AIに分けてもらう」で AIにほどいてもらう が開く", hasReview && title === "AIにほどいてもらう", JSON.stringify([hasReview, title]));
+  c.check("見直しの紙の「小さく分ける」→「AIに分けてもらう」で AIに手順を考えてもらう が開く", hasReview && title === "AI に手順を考えてもらう", JSON.stringify([hasReview, title]));
 
   /* 「自分で分ける」：詳細の紙が、手順を一つ足した形で開く */
   await page.keyboard.press("Escape");
@@ -223,7 +223,7 @@ const BROKEN = [
       return s ? { title: s.querySelector(".sheet-title").textContent.trim(), subs: s.querySelectorAll(".sub-line").length } : null;
     });
   }
-  c.check("「自分で分ける」で詳細の紙が手順を一つ足して開く", !!hand && hand.title === "やることを直す" && hand.subs >= 1, JSON.stringify(hand));
+  c.check("「自分で分ける」で詳細の紙が手順を一つ足して開く", !!hand && hand.title === "やることを編集" && hand.subs >= 1, JSON.stringify(hand));
 
   c.check("ページのエラーが無い", errors.length === 0, errors.join(" / "));
   await browser.close();

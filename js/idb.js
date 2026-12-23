@@ -58,7 +58,7 @@
         });
       };
       req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error || new Error("開けませんでした"));
+      req.onerror = () => reject(req.error || new Error("データベースを開けませんでした"));
     });
   }
 
@@ -76,7 +76,7 @@
     if (dbp) return dbp;
     const p = new Promise((resolve, reject) => {
       let late = false;
-      const timer = setTimeout(() => { late = true; reject(new Error("大きな保存場所が返事をしません")); }, OPEN_WAIT_MS);
+      const timer = setTimeout(() => { late = true; reject(new Error("保存領域が応答しません")); }, OPEN_WAIT_MS);
       openDb().then((db) => {
         clearTimeout(timer);
         // 見切ったあとで開けたものは、使わずに閉じます（次に呼ばれたとき開き直す）。
@@ -124,7 +124,7 @@
       const fail = () => {
         if (done) return;
         done = true;
-        const err = t.error || new Error("取引が取り消されました");
+        const err = t.error || new Error("処理が取り消されました");
         if (!retried && lost(err)) { dbp = null; resolve(run(names, mode, fn, true)); return; }
         reject(err);
       };

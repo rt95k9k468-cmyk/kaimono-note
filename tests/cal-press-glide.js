@@ -94,7 +94,7 @@ const { open, checker, toShop } = require("./lib");
       dot: !!work.querySelector(".chip-dot"), cat: work.style.getPropertyValue("--cat") };
   });
   c.check("週の面は頭から：今週の見出しが帯のすぐ下・過ぎた日は畳んで今日の行が最初", Math.abs(wk.gap) <= 2 && wk.head === "今週"
-    && wk.first === "2026-10-21" && /過ぎた日/.test(wk.fold) && wk.top === 0, JSON.stringify(wk));
+    && wk.first === "2026-10-21" && /過去の日/.test(wk.fold) && wk.top === 0, JSON.stringify(wk));
   c.check("週の面の時刻の列と題の列がそろう", wk.xs.length === 1 && wk.names.length === 1 && wk.names[0] > wk.xs[0], JSON.stringify([wk.xs, wk.names]));
   c.check("今日の日付は塗り・日曜は塗らない", !/rgba\(0, 0, 0, 0\)|transparent/.test(wk.todayBg) && /rgba\(0, 0, 0, 0\)|transparent/.test(wk.sunBg), JSON.stringify([wk.todayBg, wk.sunBg]));
   c.check("「仕事だけ」に青い点も色も無い", !wk.dot && !wk.cat, JSON.stringify([wk.dot, wk.cat]));

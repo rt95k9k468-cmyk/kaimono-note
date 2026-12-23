@@ -95,7 +95,7 @@
         title: `今回は${top.st.name}だけで足ります`,
         body: extra <= 0
           ? `${priced.length}品を ${yen(top.total)} で買えます。`
-          : `${priced.length}品を ${yen(top.total)}。店を分けても ${yen(extra)} しか変わりません。`,
+          : `${priced.length}品を ${yen(top.total)} で買えます。お店を分けても ${yen(extra)} しか変わりません。`,
       }];
     }
     return [{
@@ -103,8 +103,8 @@
       weight: 95,
       icon: "shopCompare",
       tone: "note",
-      title: `店を分けると ${yen(extra)} 安くなります`,
-      body: `${top.st.name}中心なら ${yen(top.total)}、それぞれ最安の店で買うと ${yen(cheapest)} です。`,
+      title: `お店を分けると ${yen(extra)} 安くなります`,
+      body: `${top.st.name}を中心に買うと ${yen(top.total)}、それぞれ最安のお店で買うと ${yen(cheapest)} です。`,
     }];
   }
 
@@ -121,7 +121,7 @@
         weight: 40 + Math.min(age / 10, 20),
         icon: "clock",
         tone: "mute",
-        title: `${p.name}の値段が古くなっています`,
+        title: `${p.name}の価格が古くなっています`,
         body: `最後の記録は ${formatDate(best.date)}。`,
       });
     });
@@ -293,9 +293,9 @@
     if (walk.length >= MIN && rest.length >= MIN) {
       out.push({
         id: "walk-sleep", title: "歩いた日の夜の睡眠", tone: "info", n: walk.length + rest.length,
-        text: `${win}日のうち、歩数とその夜の睡眠がそろった日は ${walk.length + rest.length}日。`
+        text: `${win}日のうち、歩数とその夜の睡眠がそろった日は ${walk.length + rest.length}日です。`
           + `${thr.toLocaleString()}歩以上の日（${walk.length}日）の夜は平均 ${hm(avg(walk))}、`
-          + `そうでない日（${rest.length}日）の夜は ${hm(avg(rest))}。`,
+          + `そうでない日（${rest.length}日）の夜は平均 ${hm(avg(rest))}でした。`,
       });
     }
 
@@ -313,10 +313,10 @@
       if (busy.length >= MIN && calm.length >= MIN) {
         const yes = (xs) => xs.filter(Boolean).length;
         out.push({
-          id: "busy-urge", title: "予定の多い日と飲みたくなった", tone: "info", n: busy.length + calm.length,
-          text: `${win}日のうち、予定と飲みたくなったの記録がそろった日は ${busy.length + calm.length}日。`
-            + `予定が${BUSY_MIN}件以上の日（${busy.length}日）のうち飲みたくなった日は ${yes(busy)}日、`
-            + `そうでない日（${calm.length}日）では ${yes(calm)}日。`,
+          id: "busy-urge", title: "予定の多い日と飲みたい気持ち", tone: "info", n: busy.length + calm.length,
+          text: `${win}日のうち、予定と「飲みたくなった」の記録がそろった日は ${busy.length + calm.length}日です。`
+            + `予定が${BUSY_MIN}件以上の日（${busy.length}日）のうち、飲みたくなった日は ${yes(busy)}日、`
+            + `そうでない日（${calm.length}日）では ${yes(calm)}日でした。`,
         });
       }
     }
@@ -338,9 +338,9 @@
     if (late.length >= MIN && early.length >= MIN) {
       out.push({
         id: "dinner-time", title: "夕食の時刻と翌朝の体重", tone: "info", n: late.length + early.length,
-        text: `${win}日のうち、夕食の時刻と翌朝の体重がそろった日は ${late.length + early.length}日。`
-          + `${LATE_DINNER.replace(/^0/, "").replace(":00", "時")}からの夕食（${late.length}日）の翌朝は 7日平均から平均 ${kg(avg(late))}、`
-          + `それより前（${early.length}日）は ${kg(avg(early))}。`,
+        text: `${win}日のうち、夕食の時刻と翌朝の体重がそろった日は ${late.length + early.length}日です。`
+          + `翌朝の体重は7日平均と比べて、${LATE_DINNER.replace(/^0/, "").replace(":00", "時")}以降の夕食（${late.length}日）で平均 ${kg(avg(late))}、`
+          + `それより前の夕食（${early.length}日）で平均 ${kg(avg(early))} でした。`,
       });
     }
     return out;

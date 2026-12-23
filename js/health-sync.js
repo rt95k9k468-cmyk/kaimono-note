@@ -81,7 +81,7 @@
     "ヘルスケア(の)?データ(に|へ)?アクセス(でき|出来)ません",
   ].join("|"), "i");
 
-  const LOCKED_MSG = "iPhoneのロック中でヘルスケアを読めませんでした。少し待ってから取りにいきます。";
+  const LOCKED_MSG = "iPhone がロック中のため、ヘルスケアを読み取れませんでした。しばらくしてからもう一度取得します。";
 
   /** その便は「読めなかった」と言っているか。 */
   function locked(text) {
@@ -230,7 +230,7 @@
     return { samples: out, unknown, badDay };
   }
 
-  const BAD_DAY = "日付が読めませんでした（day=2026-11-26 の形で）";
+  const BAD_DAY = "日付を読み取れませんでした（例：day=2026-11-26）";
 
   /* ---------------- 睡眠のステージ ----------------
 
@@ -278,7 +278,7 @@
     const SS = KN.sleepStages;
     const nights = SS.nightsFrom(rows);
     if (!nights.length) {
-      return { ok: false, error: "睡眠の区間が読めませんでした", added: 0, updated: 0, skipped: 0 };
+      return { ok: false, error: "睡眠の記録を読み取れませんでした", added: 0, updated: 0, skipped: 0 };
     }
 
     let added = 0, updated = 0, kept = 0, skipped = 0;
@@ -488,12 +488,12 @@
   /** 保存せずに「何が読めたか」だけ返す。ショートカットを直すための窓です。 */
   function preview(text) {
     const raw = String(text || "").trim();
-    if (!raw) return { ok: false, error: "中身がありません", rows: [] };
+    if (!raw) return { ok: false, error: "内容がありません", rows: [] };
     if (locked(raw)) return { ok: false, locked: true, error: LOCKED_MSG, rows: [] };
     let parsed = null;
     if (/^[[{]/.test(raw)) {
       try { parsed = parseJson(JSON.parse(raw)); } catch (err) { parsed = null; }
-      if (!parsed) return { ok: false, error: "JSONの形が読めません", rows: [] };
+      if (!parsed) return { ok: false, error: "JSON の形式が正しくありません", rows: [] };
     } else {
       parsed = parsePlain(raw);
     }
@@ -508,7 +508,7 @@
         ? (s.label || "") + (s.kcal != null ? ` ・ ${s.kcal}kcal` : "") : "",
     }));
     if (!rows.length) {
-      return { ok: false, error: parsed.badDay ? BAD_DAY : "読めるものがありませんでした", rows: [], unknown: parsed.unknown || 0 };
+      return { ok: false, error: parsed.badDay ? BAD_DAY : "読み取れるデータがありませんでした", rows: [], unknown: parsed.unknown || 0 };
     }
     return { ok: true, rows, unknown: parsed.unknown || 0, badDay: parsed.badDay || 0 };
   }
@@ -559,7 +559,7 @@
        一字も変わりません。 */
     const auto = !!(opts && opts.auto);
     const raw = String(text || "").trim();
-    if (!raw) return { ok: false, error: "中身がありません", added: 0, updated: 0, skipped: 0 };
+    if (!raw) return { ok: false, error: "内容がありません", added: 0, updated: 0, skipped: 0 };
 
     /* 「読めなかった」と書いてある便は、どこから来ても入れません
        （中身がないので、断っても失うものがありません）。 */
@@ -586,7 +586,7 @@
     let parsed = null;
     if (/^[[{]/.test(raw)) {
       try { parsed = parseJson(JSON.parse(raw)); } catch (err) { parsed = null; }
-      if (!parsed) return { ok: false, error: "JSONの形が読めません", added: 0, updated: 0, skipped: 0 };
+      if (!parsed) return { ok: false, error: "JSON の形式が正しくありません", added: 0, updated: 0, skipped: 0 };
     } else {
       parsed = parsePlain(raw);
     }
@@ -739,12 +739,12 @@
   /** 条件を、そのまま画面に出せる一行に。 */
   function explain(state, err) {
     const bits = [];
-    if (!state.api) bits.push("このブラウザに読み取りのAPIがありません");
-    else if (err) bits.push(`${err.name || "エラー"}：${err.message || "理由なし"}`);
-    if (state.secure === false) bits.push("保護されていない接続（http）では読めません");
-    if (state.focused === false) bits.push("画面に焦点がありません");
-    if (state.standalone) bits.push("ホーム画面から起動したアプリでは、iOSが読み取りを断ることがあります");
-    if (state.permission === "denied") bits.push("貼り付けの許可が拒否されています");
+    if (!state.api) bits.push("このブラウザはクリップボードの読み取りに対応していません");
+    else if (err) bits.push(`${err.name || "エラー"}：${err.message || "理由不明"}`);
+    if (state.secure === false) bits.push("保護されていない接続（http）では読み取れません");
+    if (state.focused === false) bits.push("アプリの画面が操作対象になっていません");
+    if (state.standalone) bits.push("ホーム画面から起動したアプリでは、iOS に読み取りを拒否されることがあります");
+    if (state.permission === "denied") bits.push("貼り付けが許可されていません");
     return bits.join(" / ");
   }
 
@@ -778,7 +778,7 @@
       .then((t) => {
         const text = String(t == null ? "" : t);
         if (!text.trim()) {
-          return { ok: false, error: "クリップボードが空でした", why: "読み取れましたが、中身がありません",
+          return { ok: false, error: "クリップボードが空でした", why: "読み取れましたが、内容がありません",
                    state, text, added: 0, updated: 0, skipped: 0 };
         }
         // 手入力とまったく同じ道を通します。
@@ -823,7 +823,7 @@
     if (res.updated) parts.push(`${res.updated}件を更新`);
     /* 手で書いた値を守って入れなかったぶんは、黙って落とさずに言います。
        言わないと「取り込んだのに変わらない」に見えます。 */
-    if (res.kept) parts.push(`${res.kept}件は手入力のまま`);
+    if (res.kept) parts.push(`${res.kept}件は手入力を優先`);
     if (!parts.length) parts.push("新しいデータはありません");
     const days = res.days || [];
     const span = days.length === 1 ? U.formatDay(days[0])

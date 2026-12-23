@@ -72,7 +72,7 @@ const { open, checker } = require("./lib");
   /* 設定 → 外観 → 特大 を指で押す。 */
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "表示・操作" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "表示と操作" }).first().click();
   await page.waitForTimeout(600);
   /* 文字の大きさは段のある滑り棒（2026年10月24日。前は四つの札）。右端の段へ動かして離す。 */
   const range = page.locator(".set-layer:last-child .js-size");
@@ -90,12 +90,12 @@ const { open, checker } = require("./lib");
       && (await page.locator(".set-layer:last-child .js-size").inputValue()) === "2"
       && (await page.locator(".set-layer:last-child .js-size").getAttribute("aria-valuetext")) === "特大");
   /* 「iPhone に合わせる」を入れると棒はしまう（端末に任せているあいだ、段は効かない）。 */
-  await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "iPhone に合わせる" }).click();
+  await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "iPhone の設定に合わせる" }).click();
   await page.waitForTimeout(250);
   t.check("「iPhone に合わせる」で記録は auto・棒は出ない",
     (await page.evaluate(() => KN.store.get().settings.textSize)) === "auto"
       && (await page.locator(".set-layer:last-child .js-size").count()) === 0);
-  await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "iPhone に合わせる" }).click();
+  await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "iPhone の設定に合わせる" }).click();
   await page.waitForTimeout(250);
   await page.locator(".set-layer:last-child .js-size").evaluate((r) => {
     r.value = "2";

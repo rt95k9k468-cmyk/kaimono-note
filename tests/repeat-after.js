@@ -65,7 +65,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   const r = W.parse("明日 3日ごとに 水やり", { today: TODAY });
   t.check("日付といっしょにも読める（明日から3日ごと）",
     r.due === "2026-09-29" && r.repeat === "after" && r.repeatEvery === 3 && r.title === "水やり", JSON.stringify(r));
-  t.check("describe は「済ませてから3日ごと」", W.describe(r).startsWith("済ませてから3日ごと"), W.describe(r));
+  t.check("describe は「済ませてから3日ごと」", W.describe(r).startsWith("完了してから3日ごと"), W.describe(r));
 }
 
 (async () => {
@@ -174,7 +174,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   await page.evaluate(() => document.querySelector(".js-row-repeat").click());
   await page.waitForTimeout(300);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].map((b) => b.textContent.trim()));
-  t.check("くりかえしに「済ませてから」がある", labels.includes("済ませてから"), labels.join(","));
+  t.check("くりかえしに「完了後」がある", labels.includes("完了後"), labels.join(","));
   /* 紙・小窓の札の列は折り返すだけで、送る器にしない（素の .chip-row の overflow-y: hidden が残ると
      visible の横は auto になり、曜日の列が指の的のぶん横へ送れた。2026年12月の精読） */
   await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "毎週").click());
@@ -183,7 +183,7 @@ TABLE.forEach(([text, title, rep, every]) => {
     .map((c) => { c.scrollLeft = 10; const cs = getComputedStyle(c); return `${c.className}:${cs.overflowX}/${cs.overflowY}/${c.scrollLeft}`; })
     .filter((s) => !s.endsWith(":visible/visible/0")));
   t.check("紙・小窓の札の列（曜日も）は横へ送れない", !rowsScroll.length, rowsScroll.join(" "));
-  await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "済ませてから").click());
+  await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "完了後").click());
   await page.waitForTimeout(200);
   const det = await page.evaluate(() => ({
     chips: [...document.querySelectorAll(".js-every [data-every]")].map((b) => b.textContent.trim()).join(","),
@@ -194,7 +194,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   }));
   t.check("◯の早見が出る（既定は7日）", det.chips === "3日,7日,10日,14日,30日,60日,90日" && det.on && det.on.trim() === "7日", JSON.stringify(det));
   t.check("打ちこむ欄は置かない", !det.input);
-  t.check("ヒントが「済ませた日から7日後に」", det.hintShown && det.hint.includes("済ませた日から7日後"), det.hint);
+  t.check("ヒントが「済ませた日から7日後に」", det.hintShown && det.hint.includes("完了した日の7日後"), det.hint);
   await page.click('.js-every [data-every="14"]');
   await page.click(".js-every-plus");
   await page.click(".js-every-minus");
@@ -204,7 +204,7 @@ TABLE.forEach(([text, title, rep, every]) => {
     row: document.querySelector(".js-row-repeat").textContent.replace(/\s+/g, " ").trim(),
   }));
   t.check("14日を選び、＋−で戻る", after14.on === "14日", after14.on);
-  t.check("詳細の行に「済ませてから 14日ごと」", after14.row.includes("済ませてから") && after14.row.includes("14日ごと"), after14.row);
+  t.check("詳細の行に「完了後 14日ごと」", after14.row.includes("完了後") && after14.row.includes("14日ごと"), after14.row);
   await page.evaluate(() => document.querySelector(".js-save").click());
   await page.waitForTimeout(400);
   const saved = await page.evaluate(() => {

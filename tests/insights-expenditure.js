@@ -59,14 +59,14 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   });
   const f = base.f30;
   t.check("30日の窓：1日およそ 2,200kcal 使っている計算",
-    f && f.value === 2200 && /1日およそ 2,200kcal 使っている計算になります。/.test(f.text), JSON.stringify(f));
+    f && f.value === 2200 && /1日約 2,200kcal を消費している計算です。/.test(f.text), JSON.stringify(f));
   t.check("日数を添える（そろった日・体重の日）",
-    f && /食事の数がそろった 29日/.test(f.text) && /体重 30日ぶん/.test(f.text), f && f.text);
+    f && /食事の記録がそろっている 29日/.test(f.text) && /体重の記録 30日分/.test(f.text), f && f.text);
   t.check("摂取と傾きの数を出す",
-    f && /平均 1日 1,840kcal/.test(f.text) && /7日平均で週 -0\.35kg/.test(f.text), f && f.text);
+    f && /1日平均 1,840kcal/.test(f.text) && /体重（7日平均）の変化は1週間あたり -0\.35kg/.test(f.text), f && f.text);
   t.check("今日の書きかけは数えない（29日・1,840kcal のまま）", f && f.n === 29 && f.intake === 1840);
   t.check("端末の総消費を隣に（同じ期間の日数と平均）",
-    f && f.burned === 2300 && /端末の総消費は、同じ期間の 29日の平均で 2,300kcal です。/.test(f.text), f && f.text);
+    f && f.burned === 2300 && /ヘルスケアの総消費カロリーは、同じ期間の 29日の平均で 2,300kcal です。/.test(f.text), f && f.text);
   t.check("色を付けない（tone は info）・前半後半の確かめは無い", f && f.tone === "info" && f.steady === undefined);
   t.check("原因と言わない", f && !/原因|せい|ため、/.test(f.text) && /計算/.test(f.text));
   t.check("14日の窓では出さない（傾きが三週間に満たない）", base.f14 === null, JSON.stringify(base.f14));
@@ -126,10 +126,10 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   await page.waitForFunction(() => document.querySelector(".diet-findings"), null, { timeout: 5000 }).catch(() => {});
   const ui = await page.evaluate(() => {
     const row = [...document.querySelectorAll(".diet-finding")]
-      .find((el) => (el.querySelector("b") || {}).textContent === "記録から逆算した消費");
+      .find((el) => (el.querySelector("b") || {}).textContent === "記録から推定した消費カロリー");
     return row ? { text: row.innerText, ico: (row.querySelector("[data-ico]") || {}).dataset.ico || "" } : null;
   });
-  t.check("気づいたことに出る（題と一文）", ui && /1日およそ 2,200kcal 使っている計算になります/.test(ui.text), JSON.stringify(ui));
+  t.check("気づいたことに出る（題と一文）", ui && /1日約 2,200kcal を消費している計算です/.test(ui.text), JSON.stringify(ui));
   t.check("絵は炎", ui && ui.ico === "flame", ui && ui.ico);
   t.check("絵文字なし", ui && !EMOJI.test(ui.text));
   t.check("ページのエラーなし", errors.length === 0, errors.join("\n"));

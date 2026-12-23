@@ -63,11 +63,11 @@
 
     /* URL が無いあいだは薄く。押せば先にすることを知らせる。 */
     const verify = navRow({
-      ico: "check", tint: TINT.sync, title: "確かめる", off: !on, act: true,
+      ico: "check", tint: TINT.sync, title: "接続を確認", off: !on, act: true,
       onTap: () => {
         const v = KN.healthRelay.url();
-        if (!v) { KN.ui.toast("先に「建てかた」でURLをつなげてください"); return; }
-        relayTest = { message: "確かめています…", steps: [] };
+        if (!v) { KN.ui.toast("先に「設置方法」で URL を設定してください"); return; }
+        relayTest = { message: "確認しています…", steps: [] };
         paintResult();
         KN.healthRelay.selfTest(v).then((r) => {
           relayTest = { message: r.message, steps: r.steps || [] };
@@ -79,7 +79,7 @@
           if (r.ok) KN.motion.fire("success", shown.firstElementChild);
           if (r.ok && KN.screens.diet) KN.screens.diet.render();
         }).catch((err) => {
-          relayTest = { message: "確かめられませんでした（" + (err && err.message || err) + "）", steps: [] };
+          relayTest = { message: "確認できませんでした（" + (err && err.message || err) + "）", steps: [] };
           paintResult(true);
         });
       },
@@ -87,16 +87,16 @@
 
     return [
       fieldCard({
-        label: html`中継所の<wbr>URL`, value: url,
+        label: html`中継<wbr>サーバー<wbr>の URL`, value: url,
         placeholder: "https://…workers.dev/kn-…",
         onSave: (v, f) => {
-          if (relayBad(v)) { KN.ui.toast("https:// で始まるURLにしてください"); return; }
+          if (relayBad(v)) { KN.ui.toast("https:// で始まる URL を入力してください"); return; }
           /* **空にしても外しません。** ここは合言葉を含んだURLで、消すと
              Cloudflare を見に行かないと戻せません。外すのは下の行から。 */
           if (!v) { f.value = KN.healthRelay.url(); return; }
           KN.healthRelay.setUrl(v);
           render();
-          KN.ui.toast("中継所を覚えました");
+          KN.ui.toast("中継サーバーを設定しました");
         },
       }),
       card(verify),
@@ -104,33 +104,33 @@
       fieldCard({
         label: html`ショート<wbr>カットの<wbr>名前`, value: KN.healthRelay.shortcutName(),
         placeholder: "くらしノート健康",
-        onSave: (v) => { KN.healthRelay.setShortcutName(v); KN.ui.toast(v ? "覚えました" : "外しました"); },
+        onSave: (v) => { KN.healthRelay.setShortcutName(v); KN.ui.toast(v ? "保存しました" : "削除しました"); },
       }),
-      foot("「◯:◯◯ 時点」を押すと走らせます。名前は一字たがえずに。"),
+      foot("health の「◯:◯◯ 時点」をタップすると実行されます。ショートカットの名前は正確に入力してください。"),
       /* Siri から買うものへ。置き先は中継所のURLに ?slot=add を足した
          もので、組み立ては KN.healthRelay がします（ここは渡すだけ）。 */
       on ? card(navRow({
-        ico: "copy", tint: TINT.sub, title: "Siri 用のURLをコピー", act: true,
-        onTap: () => copyText(KN.healthRelay.inboxUrl(), "Siri 用のURL"),
+        ico: "copy", tint: TINT.sub, title: "Siri 用の URL をコピー", act: true,
+        onTap: () => copyText(KN.healthRelay.inboxUrl(), "Siri 用の URL"),
       })) : null,
-      on ? more("Siri 用の組み方", "ショートカットを「入力を要求 → URLの内容を取得（方法 POST・本文を要求 ファイル・ファイル＝入力）」で組み、このURLを入れます。名前を「買うものに追加」にすると、「Hey Siri、買うものに追加」で入れられます。いくつかなら「牛乳、卵」のように区切って。") : null,
+      on ? more("Siri 用ショートカットの作り方", "ショートカットに「入力を要求」「URLの内容を取得」の順でアクションを追加し、コピーした URL を設定します（方法：POST、本文を要求：ファイル、ファイル：入力）。名前を「買うものに追加」にすると、「Hey Siri、買うものに追加」と話しかけて追加できます。複数ある場合は「牛乳、卵」のように区切ってください。") : null,
       card(navRow({
-        ico: "route", tint: TINT.relay, title: "建てかた",
+        ico: "route", tint: TINT.relay, title: "設置方法",
         onTap: () => go("relayHow"),
       })),
       on ? card(dangerRow({
-        ico: "close", title: "中継所を外す",
+        ico: "close", title: "中継サーバーの設定を削除",
         onTap: async () => {
           const ok = await KN.ui.confirm({
-            title: "中継所を外しますか？",
-            message: "このURLはCloudflareの画面を見ないと作り直せません。控えてから外してください。",
-            okLabel: "外す", danger: true,
+            title: "中継サーバーの設定を削除しますか？",
+            message: "削除したあとにこの URL を確認するには、Cloudflare の管理画面を開く必要があります。先に控えておいてください。",
+            okLabel: "削除", danger: true,
           });
           if (!ok) return;
           KN.healthRelay.setUrl("");
           relayTest = null;
           render();
-          KN.ui.toast("外しました");
+          KN.ui.toast("削除しました");
         },
       })) : null,
     ];
@@ -153,11 +153,11 @@
     const pathCard = node(html`
       <div class="set-card is-pad">
         <div class="diet-relaykey">
-          <code class="js-path">${relayPath || "（まだ作っていません）"}</code>
+          <code class="js-path">${relayPath || "（未作成）"}</code>
         </div>
         <div class="btn-row mt-2">
-          <button type="button" class="btn btn-soft js-newpath grow">道をつくる</button>
-          <button type="button" class="btn btn-soft js-copypath grow">道をコピー</button>
+          <button type="button" class="btn btn-soft js-newpath grow">合言葉を作成</button>
+          <button type="button" class="btn btn-soft js-copypath grow">合言葉をコピー</button>
         </div>
       </div>
     `);
@@ -165,22 +165,22 @@
     pathCard.querySelector(".js-newpath").addEventListener("click", () => {
       relayPath = KN.healthRelay.makePath();
       label.textContent = relayPath;
-      copyText(relayPath, "道");
+      copyText(relayPath, "合言葉");
     });
     pathCard.querySelector(".js-copypath").addEventListener("click", () => {
-      if (!relayPath) { KN.ui.toast("先に「道をつくる」を押してください"); return; }
-      copyText(relayPath, "道");
+      if (!relayPath) { KN.ui.toast("先に「合言葉を作成」をタップしてください"); return; }
+      copyText(relayPath, "合言葉");
     });
 
     const deployCard = node(html`
       <div class="set-card is-pad">
         <a class="btn btn-primary btn-block js-deploy"
-           href="${DEPLOY_URL}" target="_blank" rel="noopener">Cloudflareに置く</a>
+           href="${DEPLOY_URL}" target="_blank" rel="noopener">Cloudflare に設置</a>
         <ol class="diet-steps mt-3">
-          <li>Cloudflareに登録（カード不要）</li>
-          <li>GitHubとつなぐ画面が出たら許可する</li>
-          <li><b>RELAY_PATH</b> を聞かれたら、①でコピーした道を<b>ペースト</b></li>
-          <li><b>Deploy</b>（Create and deploy）を押す</li>
+          <li>Cloudflare に登録します（クレジットカード不要）</li>
+          <li>GitHub との連携画面が表示されたら、許可します</li>
+          <li><b>RELAY_PATH</b> の入力を求められたら、①でコピーした合言葉を<b>ペースト</b>します</li>
+          <li><b>Deploy</b>（Create and deploy）をタップします</li>
         </ol>
       </div>
     `);
@@ -188,50 +188,50 @@
     const joinCard = node(html`
       <div class="set-card is-pad">
         <label class="field">
-          <span class="field-label">Worker<wbr>のURL</span>
+          <span class="field-label">Worker<wbr>の URL</span>
           <input class="input js-base" inputmode="url" autocapitalize="off" spellcheck="false"
                  placeholder="https://kurashi-relay.あなた.workers.dev">
         </label>
         <button type="button" class="btn btn-primary btn-block js-join mt-3">
-          道をつなげて保存
+          合言葉を付けて保存
         </button>
       </div>
     `);
     joinCard.querySelector(".js-join").addEventListener("click", () => {
       const base = joinCard.querySelector(".js-base").value.trim();
-      if (!base) { KN.ui.toast("WorkerのURLを貼ってください"); return; }
-      if (relayBad(base)) { KN.ui.toast("https:// で始まるURLにしてください"); return; }
+      if (!base) { KN.ui.toast("Worker の URL を貼り付けてください"); return; }
+      if (relayBad(base)) { KN.ui.toast("https:// で始まる URL を入力してください"); return; }
       if (!relayPath && !/\/\S/.test(base.replace(/^https:\/\/[^/]+/, ""))) {
-        KN.ui.toast("先に「道をつくる」を押してください"); return;
+        KN.ui.toast("先に「合言葉を作成」をタップしてください"); return;
       }
       KN.healthRelay.setUrl(KN.healthRelay.joinUrl(base, relayPath));
       /* つないだら、ここで終わりです。**一つ手前へ返します**——次にすること
          （確かめる）はあちらにあるので、戻る道を探させません。 */
       back();
-      KN.ui.toast("つなげました。「確かめる」を押してください");
+      KN.ui.toast("設定しました。「接続を確認」をタップしてください");
     });
 
     const codeCard = card(navRow({
-      ico: "copy", tint: TINT.sub, title: "中継所のコードをコピー", act: true,
+      ico: "copy", tint: TINT.sub, title: "中継サーバーのコードをコピー", act: true,
       onTap: () => copyText(KN.relayCode, "コード"),
     }));
 
     return [
-      foot("iPhone の Safari だけで建てられます（無料）。"),
-      head("① 道（合言葉）をつくる"),
+      foot("iPhone の Safari だけで設置できます（無料）。"),
+      head("① 合言葉を作成"),
       pathCard,
-      foot("合言葉です。人に見せないでください。"),
-      head("② 中継所を置く"),
+      foot("合言葉は、ほかの人に見せないでください。"),
+      head("② 中継サーバーを設置"),
       deployCard,
       /* 逃げ道は一段にまとめます。三つに割ると、どれも同じ重さの手順に
          見えて、**まっすぐ進める人にも三段ぶん読ませる**ことになります。 */
-      more("つまずいたら", "RELAY_PATH を聞かれなかったら、置いたあとに Settings → Variables and Secrets → Add で Type を Secret、名前を RELAY_PATH にして Deploy。置く画面が出なければ Create → Import a repository → kaimono-note を選び、Root directory に relay。置き場（KV）が用意されなかったときだけ Storage & Databases → KV で作り、Settings → Bindings で MAIL に結びます。"),
+      more("うまくいかないとき", "RELAY_PATH の入力を求められなかった場合は、設置後に Settings → Variables and Secrets → Add を開き、Type を Secret、名前を RELAY_PATH にして Deploy をタップします。設置画面が表示されない場合は、Create → Import a repository で kaimono-note を選び、Root directory に relay と入力します。保存領域（KV）が作成されなかった場合のみ、Storage & Databases → KV で作成し、Settings → Bindings で MAIL に割り当てます。"),
       codeCard,
-      foot("建て済みの方も、ここから貼り直してください（URLはそのまま）。"),
-      head("③ URLをつなげる"),
+      foot("設置済みの場合も、コードを貼り直すと更新できます（URL は変わりません）。"),
+      head("③ URL を設定"),
       joinCard,
-      foot("…workers.dev を貼ると、①の道が後ろに付きます。"),
-      more("ショートカットを3本以上にするとき", "URLの末尾に ?slot=名前 を付けます（例：?slot=weight）。付けないと、同じ書式どうしが上書きし合います。"),
+      foot("「…workers.dev」を貼り付けると、末尾に①の合言葉が付きます。"),
+      more("ショートカットを3つ以上使うとき", "URL の末尾に ?slot=名前 を付けます（例：?slot=weight）。付けないと、同じ形式のデータが上書きされます。"),
     ];
   }
 

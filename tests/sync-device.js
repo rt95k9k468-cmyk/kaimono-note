@@ -151,17 +151,17 @@ async function fakeRoom() {
   await page.click(".js-settings");
   await page.waitForTimeout(600);
   await page.evaluate(() => KN.settingsParts.go("links")); await page.waitForTimeout(600);
-  t.check("連携の一枚に「同期の部屋」の行（2026年12月17日。前は「同期」の一枚）", (await topText()).includes("同期の部屋"));
+  t.check("連携の一枚に「端末間の同期」の行（2026年12月17日。前は「同期」の一枚）", (await topText()).includes("端末間の同期"));
   await page.evaluate(() => KN.settingsParts.go("sync")); await page.waitForTimeout(600);
   const paper = await topText();
-  t.check("つなぐ前の紙：URL・合言葉をコピー・つなぐ", /部屋のURL/.test(paper) && /合言葉をコピー/.test(paper) && /つなぐ/.test(paper), paper.slice(0, 200));
+  t.check("つなぐ前の紙：URL・合言葉をコピー・つなぐ", /サーバーの URL/.test(paper) && /合言葉をコピー/.test(paper) && /接続/.test(paper), paper.slice(0, 200));
 
   /* ---- つなぐ ---- */
   const code = await page.evaluate(() => KN.sync.setupCode());
   t.check("合言葉は端末が作る（20字以上）", typeof code === "string" && code.length >= 20);
   room.core.setup = code;
   const bad = await page.evaluate((h) => KN.sync.join(h, "ちがう合言葉ちがう合言葉ちがう合言葉").then(() => "ok", (e) => e.message), HOST);
-  t.check("合言葉が違えばつながない", bad === "合言葉が合いません", bad);
+  t.check("合言葉が違えばつながない", bad === "合言葉が一致しません", bad);
   const joined = await page.evaluate(async (h) => { if (!KN.sync.status().joined) await KN.sync.join(h, await KN.sync.setupCode()); return KN.sync.status().joined; }, HOST);
   t.check("つながる", joined);
   await page.waitForFunction(() => KN.sync.status().lock);
@@ -172,7 +172,7 @@ async function fakeRoom() {
   let s = await st();
   t.check("つないだだけでは送らない（最初の中身を訊く）", s.ask && s.ask.kind === "first" && s.ask.n > 20
     && !calls.some((c) => c === "POST /push"), JSON.stringify(s.ask));
-  t.check("紙に「最初の中身を置く」", /最初の中身を置く/.test(await topText()));
+  t.check("紙に「最初のデータを送信」", /最初のデータを送信/.test(await topText()));
   await page.evaluate(() => KN.sync.go());
   await tick();
   s = await st();
@@ -861,14 +861,14 @@ async function fakeRoom() {
   await rp.waitForTimeout(600);
   await rp.evaluate(() => KN.settingsParts.go("dropbox")); await rp.waitForTimeout(500);
   /* 道は一つ（2026年12月17日）：写しの端末でも、同期の部屋は連携から。Dropbox の紙に畳んだ入口は置かない。 */
-  const dp = await rp.evaluate(() => { const d = [...document.querySelectorAll("#screen-settings details.set-more")].find((e) => /同期の部屋/.test(e.textContent)); return d ? !d.open : null; });
+  const dp = await rp.evaluate(() => { const d = [...document.querySelectorAll("#screen-settings details.set-more")].find((e) => /端末間の同期/.test(e.textContent)); return d ? !d.open : null; });
   t.check("写しの端末の Dropbox の紙に「同期の部屋」は無い（連携から）", dp === null, String(dp));
   await rp.evaluate(() => KN.settingsParts.go("links")); await rp.waitForTimeout(500);
-  t.check("写しの端末の連携に「同期の部屋」", await rp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row")].some((r) => /同期の部屋/.test(r.textContent))));
+  t.check("写しの端末の連携に「同期の部屋」", await rp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row")].some((r) => /端末間の同期/.test(r.textContent))));
   await rp.evaluate(() => KN.settingsParts.go("sync")); await rp.waitForTimeout(500);
   const rpaper = await rp.evaluate(() => { const ls = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return ls.length ? ls[ls.length - 1].textContent : ""; });
-  t.check("同期の部屋に「部屋から読む」「買うもの／やることを部屋へ書く」", /部屋から読む/.test(rpaper) && /買うものを部屋へ書く/.test(rpaper) && /やることを部屋へ書く/.test(rpaper)
-    && !/送り待ち|照らした/.test(rpaper), rpaper.slice(0, 160));
+  t.check("端末間の同期に「サーバーから読み込む」「買うもの／やることをサーバーに書き込む」", /サーバーから読み込む/.test(rpaper) && /買うものをサーバーに書き込む/.test(rpaper) && /やることをサーバーに書き込む/.test(rpaper)
+    && !/送信待ち|照合/.test(rpaper), rpaper.slice(0, 160));
 
   /* 送り待ちのまま「この端末を切る」：直しは依頼に作り直してから切る。部屋から切られて（401）くり返しの済みが届かないなら、
      捨てるかを訊き、捨てれば切れる（依頼にできる直しは依頼へ）。 */
@@ -881,9 +881,9 @@ async function fakeRoom() {
   await rNow();
   const who2 = (await rs()).trouble, left0 = await rp.evaluate(() => KN.sync.leave());
   const okN = async () => { await rp.waitForSelector(".js-ok", { timeout: 4000 }).catch(() => {}); const n = await rp.locator(".js-ok").count(); await rp.locator(".js-ok").last().click().catch(() => {}); await rp.waitForTimeout(500); return n; };
-  await rp.locator("#screen-settings button.is-danger", { hasText: "この端末を切る" }).last().click();
+  await rp.locator("#screen-settings button.is-danger", { hasText: "この端末の接続を解除" }).last().click();
   await okN();
-  const ask2 = await rp.evaluate(() => document.body.textContent.includes("届いていない直しを捨てて切る"));
+  const ask2 = await rp.evaluate(() => document.body.textContent.includes("未送信の変更を破棄して解除しますか？"));
   await okN();
   await rp.waitForFunction(() => !KN.sync.status().joined, null, { timeout: 4000 }).catch(() => {});
   const held2 = await rp.evaluate(() => JSON.parse(localStorage.getItem("kn-desk-held") || "[]"));
@@ -915,8 +915,8 @@ async function fakeRoom() {
     await page.waitForTimeout(400);
     return n;
   };
-  const asked = await swOff("買うものを部屋から取りこむ"), asked2 = await swOff("やることを部屋から取りこむ");
-  t.check("iPhone の紙に「買うもの／やることを部屋から取りこむ」・切るときは訊く", /買うものを部屋から取りこむ/.test(tk) && /やることを部屋から取りこむ/.test(tk)
+  const asked = await swOff("買うものをサーバーから取り込む"), asked2 = await swOff("やることをサーバーから取り込む");
+  t.check("iPhone の紙に「買うもの／やることをサーバーから取り込む」・切るときは訊く", /買うものをサーバーから取り込む/.test(tk) && /やることをサーバーから取り込む/.test(tk)
     && asked > 0 && asked2 > 0 && !(await st()).take.length, tk.slice(0, 160));
 
   /* 取りこまないあいだも、ほかの端末の版を上書きしない（歯車の点で訊く）。「取りこむ」で合わせる。 */

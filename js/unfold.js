@@ -40,22 +40,22 @@
     const subs = (t.subs || []).map((x) => x.title).filter(Boolean);
     if (subs.length) f.push({ id: "subs", label: "手順", line: `すでにある手順：${subs.join("、")}` });
     if (t.deadline) f.push({ id: "deadline", label: "期限", line: `期限：${mdJa(t.deadline)}` });
-    if (Number(t.minutes) > 0) f.push({ id: "minutes", label: "長さ", line: `見込みの長さ：${KN.plan.humanSpan(Number(t.minutes))}` });
+    if (Number(t.minutes) > 0) f.push({ id: "minutes", label: "所要時間", line: `見込みの所要時間：${KN.plan.humanSpan(Number(t.minutes))}` });
     const since = dayOf(t.createdAt);
-    if (since) f.push({ id: "since", label: "いつから", line: `いつから：${mdJa(since)}` });
+    if (since) f.push({ id: "since", label: "登録日", line: `登録日：${mdJa(since)}` });
     const n = (t.slips || []).length;
-    if (n) f.push({ id: "slips", label: "置き直した回数", line: `置き直した回数：${n}回` });
+    if (n) f.push({ id: "slips", label: "日時を変更した回数", line: `日時を変更した回数：${n}回` });
     return f;
   }
 
   /** 相談文（roadmap-3.0 の C1 の見本）。picks は入れる欄の id の Set、trouble は一行。 */
   function prompt(t, picks, trouble) {
-    const lines = [`題：${t.title}`];
+    const lines = [`タイトル：${t.title}`];
     fieldsOf(t).forEach((f) => { if (!picks || picks.has(f.id)) lines.push(f.line); });
     const tr = String(trouble || "").trim();
     if (tr) lines.push(`困っていること：${tr}`);
     return [
-      "あなたは、大きすぎて進まないタスクを一緒にほどく相手です。いきなり分解しないでください。",
+      "あなたは、大きすぎて手をつけられないタスクを、一緒に整理する相談相手です。いきなり分解しないでください。",
       "",
       "## タスク",
       ...lines,
@@ -64,14 +64,14 @@
       "1. まず質問だけをしてください。一度に3つまで。聞くのは「どうなったら終わりか」「まだ分かっていないこと」",
       "   「使える時間・お金・人などの制約」。私の答えを待ってください。",
       "2. 答えがそろったら、「こういう背景・目的・完了条件だと理解した」を5行以内でまとめ、合っているか",
-      "   私に確かめてください。違っていれば私が直します。",
+      "   私に確認してください。違っていれば私が訂正します。",
       "3. 私が「それで合っている」と言ってから、初めて分けてください。",
       "4. 分け方の決まり：",
-      "   - 一つの手順は、だいたい15〜60分。やり始め方が分かる動詞で書く（「調べる」「考える」だけで終わらせない）",
-      "   - 全部で7つまで。細かく刻みすぎない",
-      "   - 60分を超えそうなもの、中身がまだあいまいなものは「さらに分ける」に番号を書く",
+      "   - 1つの手順は15〜60分程度。何から始めるかが分かる動詞で書く（「調べる」「考える」だけで終わらせない）",
+      "   - 全部で7つまで。細かく分けすぎない",
+      "   - 60分を超えそうなもの、内容がまだあいまいなものは「さらに分ける」に番号を書く",
       "   - 今日やるのは「次の一歩」の1件だけでよい",
-      "5. 最後の答えは、下の枠の形だけで出してください（アプリに貼り戻します）。",
+      "5. 最後の回答は、下の形式だけで出力してください（アプリに貼り付けます）。",
       "",
       "<<くらしノート>>",
       "完了条件：…",
@@ -164,12 +164,12 @@
 
     const body = node(html`
       <div class="stack unfold">
-        <div class="field"><span class="field-label">渡す<wbr>中身</span><p class="unf-title">${t.title}</p><div class="chip-row unf-picks js-picks"></div></div>
+        <div class="field"><span class="field-label">渡す<wbr>内容</span><p class="unf-title">${t.title}</p><div class="chip-row unf-picks js-picks"></div></div>
         <label class="field"><span class="field-label">困って<wbr>いること</span><input type="text" class="input js-trouble" enterkeyhint="done" autocomplete="off"></label>
-        <div class="field"><span class="field-label">渡す先</span><div class="js-ai"></div></div>
+        <div class="field"><span class="field-label">使う AI</span><div class="js-ai"></div></div>
         <div class="js-preview"></div>
         <button type="button" class="btn btn-primary btn-block js-copy">${icon("copy", "is-sub")}<span>コピーして開く</span></button>
-        <label class="field"><span class="field-label">答えを<wbr>貼る</span><textarea class="textarea is-ruled js-answer" rows="4"></textarea></label>
+        <label class="field"><span class="field-label">回答を<wbr>貼り付け</span><textarea class="textarea is-ruled js-answer" rows="4"></textarea></label>
         <div class="js-cands"></div>
       </div>
     `);
@@ -195,7 +195,7 @@
       if (was) previewOpen = was.open;
       previewHost.innerHTML = "";
       previewHost.append(node(html`<details class="set-more unf-more" ${previewOpen ? "open" : ""}>
-        <summary>文を見る</summary><pre class="unf-prompt">${prompt(t, picks, trouble)}</pre></details>`));
+        <summary>プロンプトを表示</summary><pre class="unf-prompt">${prompt(t, picks, trouble)}</pre></details>`));
     }
     paintPreview();
     const paintAi = () => KN.ui.chipRow(body.querySelector(".js-ai"), AIS.map((a) => ({ id: a.id, label: a.label })), {
@@ -232,19 +232,19 @@
       if (!parsed) return;
       const p = parsed;
       if (!p.steps.length && !p.next && !p.done && !p.premise) {
-        candHost.append(node(html`<p class="unf-none">読み取れるものがありませんでした</p>`));
+        candHost.append(node(html`<p class="unf-none">読み取れる内容がありませんでした</p>`));
         return;
       }
       const span = (m) => (m ? KN.plan.humanSpan(m) : "");
       const box = node(html`
         <div class="unf-cands">
           ${p.done || p.premise ? html`<label class="unf-pick"><input type="checkbox" class="js-memo" checked>
-            <span class="unf-pt">メモに残す</span>
+            <span class="unf-pt">メモに保存</span>
             <small class="unf-ps">${[p.done && `完了条件：${p.done}`, p.premise && `前提：${p.premise}`].filter(Boolean).join(" / ")}</small></label>` : ""}
           ${p.next ? html`<div class="unf-next">
             <label class="unf-pick"><input type="checkbox" class="js-next" checked>
               <span class="unf-pt">次の一歩：${p.next.title}</span><small class="unf-ps">${span(p.next.minutes)}</small></label>
-            <label class="unf-pick is-sub"><input type="checkbox" class="js-next-today"><span class="unf-pt">今日の道に置く</span></label>
+            <label class="unf-pick is-sub"><input type="checkbox" class="js-next-today"><span class="unf-pt">今日のやることに追加</span></label>
           </div>` : ""}
           ${p.steps.length ? html`<div class="unf-steps">
             ${p.steps.map((x, i) => html`<label class="unf-pick"><input type="checkbox" class="js-step" data-i="${i}" checked>
@@ -253,12 +253,12 @@
           </div>` : ""}
           <div class="js-dest"></div>
           <button type="button" class="btn btn-primary btn-block js-take">取り込む</button>
-          <button type="button" class="btn btn-soft btn-block js-again">${icon("copy", "is-sub")}<span>ほかの AI にも相談する</span></button>
+          <button type="button" class="btn btn-soft btn-block js-again">${icon("copy", "is-sub")}<span>別の AI にも相談</span></button>
         </div>
       `);
       let dest = "subs";
       const paintDest = () => KN.ui.chipRow(box.querySelector(".js-dest"),
-        [{ id: "subs", label: "この用事の手順" }, { id: "todos", label: "別の用事としてこれからへ" }], {
+        [{ id: "subs", label: "手順として追加" }, { id: "todos", label: "別のやることとして追加" }], {
           activeId: dest, onPick: (id) => { dest = id; KN.motion.fire("select"); paintDest(); },
         });
       if (p.steps.length || p.next) paintDest(); else box.querySelector(".js-dest").remove();
@@ -276,7 +276,7 @@
           today: today ? { title: p.next.title, minutes: p.next.minutes } : null,
         };
         const n = o.subs.length + o.todos.length + (o.today ? 1 : 0) + (o.memo ? 1 : 0);
-        if (!n) { KN.ui.toast("選んだものがありません"); return; }
+        if (!n) { KN.ui.toast("項目が選択されていません"); return; }
         const undo = KN.store.importUnfold(t.id, o);
         KN.motion.fire("save");
         h.close();
@@ -285,13 +285,13 @@
       box.querySelector(".js-again").addEventListener("click", () => {
         const sum = pastedBlock || [p.done && `完了条件：${p.done}`, p.next && `次の一歩：${p.next.title}`]
           .concat(p.steps.map((x) => `${x.n}. ${x.title}`)).filter(Boolean).join("\n");
-        const text = `${prompt(t, picks, trouble)}\n\n## ここまでの結果（別の AI と話して出たもの。見直して、足りないところを質問してください）\n${sum}`;
+        const text = `${prompt(t, picks, trouble)}\n\n## ここまでの結果（別の AI との会話で出た結果です。見直して、不足している点を質問してください）\n${sum}`;
         copy(text).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした"));
       });
       candHost.append(box);
     }
 
-    const h = KN.ui.sheet({ title: "AIにほどいてもらう", content: body, cls: "is-unfold" });
+    const h = KN.ui.sheet({ title: "AI に手順を考えてもらう", content: body, cls: "is-unfold" });
     return h;
   }
 

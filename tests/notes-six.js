@@ -131,8 +131,8 @@ const { open, checker } = require("./lib");
       gates: gates ? gates.innerText.replace(/\s+/g, " ").trim() : "", tree: !!document.querySelector("#screen-notes [role=tree]") };
   });
   t.check("棚の行は棚の色の四角と名前だけ（意4b）", look.dot !== "rgba(0, 0, 0, 0)" && look.dot !== look.dot2 && look.label === "thinking", JSON.stringify(look));
-  t.check("見出し「ノートブック」とその＋は無い・ホームに木は無い", !look.newBook && !look.heading && !look.tree, JSON.stringify(look));
-  t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて ★の付いたノート 問い 先哲", look.gates);
+  t.check("棚の見出しは「ノートブック」・その＋は無い・ホームに木は無い", !look.newBook && look.heading && !look.tree, JSON.stringify(look));
+  t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて スター付きのノート 問い 先哲の言葉", look.gates);
   await page.click('#screen-notes .nt-bk[data-nb="thinking"]');
   await page.waitForSelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
   const face = await page.evaluate(() => {
@@ -152,10 +152,10 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.settingsParts.go("notes"));
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
   const rows = await page.locator(".set-layer:last-child").innerText();
-  t.check("設定：分けたあとは「戻す」だけ", /6つに分けたのを戻す/.test(rows) && !/6つに分ける\n/.test(rows + "\n"), rows);
+  t.check("設定：分けたあとは「戻す」だけ", /6つの分類を元に戻す/.test(rows) && !/6つのノートブックに分類\n/.test(rows + "\n"), rows);
 
   /* 使っていない冊を消す：残りのノートは archive の終わりへ・冊は並びから外す */
-  t.check("設定：「使っていない冊を片付ける」", /使っていない冊を片付ける/.test(rows), rows);
+  t.check("設定：「使っていない冊を片付ける」", /使っていないノートブックを整理/.test(rows), rows);
   await page.waitForTimeout(5);
   const old = await page.evaluate(async () => {
     const O = KN.noteOrganize;

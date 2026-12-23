@@ -38,7 +38,7 @@ const { open, checker } = require("./lib");
   const toSettings = async () => {
     await page.evaluate(() => KN.app.showScreen("settings"));
     await page.waitForTimeout(500);
-    await page.locator(".set-layer:last-child .set-row", { hasText: "表示・操作" }).first().click();
+    await page.locator(".set-layer:last-child .set-row", { hasText: "表示と操作" }).first().click();
     await page.waitForTimeout(600);
   };
   const reload = async () => {

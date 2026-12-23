@@ -114,7 +114,7 @@ const PX_MIN = 1.2;
     more: (document.querySelector(".note-pop.is-subs .tl-subs-more") || {}).textContent || "",
   }));
   c.check("開き直すと、済ませた手順は「済み 1」に畳まれ、残りは二つ",
-    refold.shown === 2 && /済み 1/.test(refold.more), JSON.stringify(refold));
+    refold.shown === 2 && /完了 1/.test(refold.more), JSON.stringify(refold));
   /* 他のタブへ移れば、手順の小窓は閉じる（帯は覆いより手前なので、覆いでは閉じない）。 */
   await page.evaluate(() => KN.app.showScreen("notes"));
   await page.waitForFunction(() => !document.querySelector(".note-pop.is-subs"), null, { timeout: 5000 });

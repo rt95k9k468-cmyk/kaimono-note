@@ -55,7 +55,7 @@ const dialog = (page, text) => page.locator(".sheet, [role=dialog]", { hasText: 
 const rowTexts = (page) => page.locator(".set-layer:last-child .set-row").allTextContents();
 const tapRow = (page, text) => page.locator(".set-layer:last-child .set-row", { hasText: text }).first().click();
 
-async function openBackup(page, entry = "この端末") {
+async function openBackup(page, entry = "ストレージ") {
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForFunction(() => KN.app.activeScreen() === "settings" && document.querySelector(".set-layer .set-row"));
   await page.waitForTimeout(250);
@@ -98,7 +98,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     t.check("外す前は、元に本文がある", lv[A].memo === BODY[A] && !lv[A].out, JSON.stringify(lv[A]));
 
     await openBackup(page);
-    t.check("設定に「日記を記録から外す」", (await rowTexts(page)).some((x) => x.includes("日記を記録から外す")));
+    t.check("設定に「日記を移動」", (await rowTexts(page)).some((x) => x.includes("日記を移動")));
     /* 大きなファイルの復元も、外していなければ断る。 */
     const bigFile = await page.evaluate(({ days }) => {
       const s = JSON.parse(KN.store.exportJSON());
@@ -109,33 +109,33 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     /* 日記の取り込みは daily の一枚、復元は「バックアップ」、「日記を記録から外す」はその先の「この端末」。 */
     await openBackup(page, "バックアップ");
     await page.locator(".js-file").setInputFiles({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(bigFile) });
-    const refuse2 = dialog(page, "入りきりません");
+    const refuse2 = dialog(page, "容量が足りません");
     await refuse2.waitFor();
-    t.check("外していないと、記録の枠を越えるファイルの復元は断る", (await refuse2.innerText()).includes("先に「日記を記録から外す」"));
+    t.check("外していないと、記録の枠を越えるファイルの復元は断る", (await refuse2.innerText()).includes("「日記を移動」をタップしてください"));
     await refuse2.locator(".js-ok").click();
     await page.waitForTimeout(300);
 
     /* 外す：準備する → 書き出して外す（この端末の一枚）。 */
     await page.evaluate(() => KN.settingsParts.go("device"));
     await page.waitForTimeout(400);
-    await tapRow(page, "日記を記録から外す");
-    const ask = dialog(page, "日記を記録から外しますか");
+    await tapRow(page, "日記を移動");
+    const ask = dialog(page, "日記を移動しますか");
     await ask.waitFor();
     await ask.locator(".js-ok").click();
-    await waitToast(page, "準備できました");
+    await waitToast(page, "準備ができました");
     await page.waitForTimeout(300);
     const pinned = await page.evaluate(() => KN.backup.list().some((s) => s.reason === "日記を外す前"));
     t.check("準備すると「日記を外す前」の控えが取れる", pinned);
     t.check("準備しただけでは外さない", (await liveRows(page))[A].memo === BODY[A] && !(await box(page)).out);
-    t.check("「書き出して外す」が出る", (await rowTexts(page)).some((x) => x.includes("書き出して外す")));
+    t.check("「書き出して移動」が出る", (await rowTexts(page)).some((x) => x.includes("書き出して移動")));
 
     const dl = page.waitForEvent("download");
-    await tapRow(page, "書き出して外す");
+    await tapRow(page, "書き出して移動");
     const file = await dl;
     const saved = dialog(page, "保存できましたか");
     await saved.waitFor();
     await saved.locator(".js-ok").click();
-    await waitToast(page, "日記を記録から外しました");
+    await waitToast(page, "日記を移動しました");
     await page.waitForTimeout(400);
     const fileText = fs.readFileSync(await file.path(), "utf8");
     t.check("外す前の書き出しには本文が入っている", fileText.includes(BODY[A]) && !file.suggestedFilename().includes("本文なし"), file.suggestedFilename());
@@ -151,8 +151,8 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
       KN.store.exportJSON().includes(M) && !KN.store.get().archive.days.some(KN.store.memoOut), BODY[C]));
     t.check("前回の書き出しとして記録", !!(await page.evaluate(() => KN.backup.lastExportAt())));
     const usage = await page.evaluate(() => document.querySelector(".set-layer:last-child").textContent);
-    t.check("設定に「本文は記録から外しています」", usage.includes("本文は記録から外しています"));
-    t.check("外したあとは「日記を記録に戻す」が出る", (await rowTexts(page)).some((x) => x.includes("日記を記録に戻す")));
+    t.check("設定に「本文は別の保存領域にあります」", usage.includes("本文は別の保存領域にあります"));
+    t.check("外したあとは「日記を元の場所に戻す」が出る", (await rowTexts(page)).some((x) => x.includes("日記を元の場所に戻す")));
 
     /* 新しく書いた本文：写しに届いてから元から外れる。 */
     await page.evaluate((D) => KN.store.setDayLog(D, { memo: "あとから書いた四日目" }), D);
@@ -187,7 +187,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     const raw3 = await liveRaw(page);
     t.check("ほかの記録は書ける・元は小さいまま", raw3.includes("外したあとのやること") && raw3.length < 1000000);
     await openBackup(page);
-    t.check("書き戻すと枠に入らないときは「日記を記録に戻す」を出さない", !(await rowTexts(page)).some((x) => x.includes("日記を記録に戻す")));
+    t.check("書き戻すと枠に入らないときは「日記を元の場所に戻す」を出さない", !(await rowTexts(page)).some((x) => x.includes("日記を元の場所に戻す")));
 
     /* 外したあとの復元：本文を写しへ先に届けてから置き換える。 */
     const restoreText = await page.evaluate((N) => {
@@ -258,7 +258,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
 
     await openBackup(page, "バックアップ");
     await tapRow(page, "バックアップを保存");
-    const warn = dialog(page, "日記の本文は入りません");
+    const warn = dialog(page, "日記の本文は含まれません");
     await warn.waitFor();
     /* 付けた名前は a.download から見る（試験の Chromium は日本語の名前を
        「download」に置き換えて保存するので、保存された名前では見られない）。 */
@@ -275,15 +275,15 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     const savedQ = dialog(page, "保存できましたか");
     await savedQ.waitFor();
     await savedQ.locator(".js-ok").click();
-    await waitToast(page, "日記の本文なし");
+    await waitToast(page, "日記の本文は含まれていません");
     t.check("本文なしの書き出しは、前回の書き出しに数えない", (await page.evaluate(() => KN.backup.lastExportAt())) === exp0);
     const bareText = fs.readFileSync(await file.path(), "utf8");
     t.check("本文なしのファイルに、本文は入っていない", !bareText.includes(BODY[A]));
 
     await page.locator(".js-verify").setInputFiles({ name: "bare.json", mimeType: "application/json", buffer: Buffer.from(bareText) });
-    const vf = dialog(page, "バックアップを確かめました");
+    const vf = dialog(page, "バックアップを確認しました");
     await vf.waitFor();
-    t.check("確かめる紙も「本文が無い日」と言う", (await vf.innerText()).includes("日記の本文が無い日があります"));
+    t.check("確かめる紙も「本文が無い日」と言う", (await vf.innerText()).includes("日記の本文が含まれていない日があります"));
     t.check("確かめても、前回の書き出しに数えない", (await page.evaluate(() => KN.backup.lastExportAt())) === exp0);
     await vf.locator(".js-close").click();
     await page.waitForTimeout(300);
@@ -315,11 +315,11 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     await settled(page);
     t.check("読めるようになると本文が戻る", (await memOf(page, A)) === BODY[A]);
     await openBackup(page);
-    await tapRow(page, "日記を記録に戻す");
-    const back = dialog(page, "日記を記録に戻しますか");
+    await tapRow(page, "日記を元の場所に戻す");
+    const back = dialog(page, "日記を元の場所に戻しますか");
     await back.waitFor();
     await back.locator(".js-ok").click();
-    await waitToast(page, "日記を記録に戻しました");
+    await waitToast(page, "日記を元の場所に戻しました");
     await page.waitForTimeout(400);
     let lv = await liveRows(page);
     t.check("戻すと、元に本文がある", [A, B, C].every((d) => lv[d].memo === BODY[d] && !lv[d].out), JSON.stringify(lv));
@@ -329,7 +329,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     await page.waitForTimeout(600);
     lv = await liveRows(page);
     t.check("戻したあと開き直しても、元に本文がある", lv[B].memo === BODY[B] && !lv[B].out);
-    t.check("戻したあとは「日記を記録から外す」が出る", await (async () => { await openBackup(page); return (await rowTexts(page)).some((x) => x.includes("日記を記録から外す")); })());
+    t.check("戻したあとは「日記を移動」が出る", await (async () => { await openBackup(page); return (await rowTexts(page)).some((x) => x.includes("日記を移動")); })());
 
     const real = errors.filter((e) => !e.includes("reading 'update'"));
     t.check("ページのエラーが無い（読めない日）", !real.length, real.join(" | "));

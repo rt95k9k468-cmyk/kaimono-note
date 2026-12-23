@@ -122,7 +122,7 @@
       ? `${first.time} ${first.title}`
       : `${first.time} ${first.title} ほか${due.length - 1}件`;
     const body = due.length === 1
-      ? (first.memo || "やることの時刻です")
+      ? (first.memo || "時刻になりました")
       : due.map((t) => `${t.time} ${t.title}`).join("\n");
 
     store.markAnnounced(due.map((t) => t.id));

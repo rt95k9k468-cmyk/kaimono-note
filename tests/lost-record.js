@@ -38,7 +38,7 @@ const { open, checker, URL } = require("./lib");
     await page.waitForTimeout(300);
     await page.evaluate(() => KN.backup.checked());
   };
-  const dialog = () => page.locator(".sheet-title, [class*=title]").filter({ hasText: "記録が見当たりません" });
+  const dialog = () => page.locator(".sheet-title, [class*=title]").filter({ hasText: "データが見つかりませんでした" });
   const press = (name) => page.getByRole("button", { name, exact: true }).last().click();
   /* 消す：アプリから離れて（離れる拍の書き出しを済ませて）から、同じ出どころの別の頁で消す。
      記録の写しも消す（写しの無い日の退路を見るため）。 */
@@ -96,7 +96,7 @@ const { open, checker, URL } = require("./lib");
   await dialog().first().waitFor({ timeout: 3000 }).catch(() => {});
   t.check("開き直すとまた訊く", (await dialog().count()) > 0);
   if (process.env.KN_SHOT) await page.screenshot({ path: process.env.KN_SHOT });
-  await press("戻す");
+  await press("復元");
   await page.waitForFunction(() => KN.store.get().todos.length === 5, null, { timeout: 5000 }).catch(() => {});
   const s2 = await page.evaluate(async () => ({
     todos: KN.store.get().todos.length,

@@ -87,7 +87,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.evaluate(() => KN.app.showScreen("list"));
   await page.waitForTimeout(400);
   t.check("帯に「これからの二週間」の絵（買うもの）",
-    await page.$eval("#head .js-upcoming", (b) => b.offsetWidth > 0 && b.getAttribute("aria-label") === "これからの二週間"));
+    await page.$eval("#head .js-upcoming", (b) => b.offsetWidth > 0 && b.getAttribute("aria-label") === "2週間の予定"));
   await openSheet();
   const s = await page.evaluate(() => {
     const sh = [...document.querySelectorAll(".sheet")].pop();
@@ -103,7 +103,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
       tint: new Set([...sh.querySelectorAll(".up-day")].map((e) => `${e.dataset.ink} ${getComputedStyle(e.querySelector(".up-n")).color}`)).size, inks: new Set([...sh.querySelectorAll(".up-day")].map((e) => e.dataset.ink)).size,
     };
   });
-  t.check("紙の題は「これからの二週間」", s.title === "これからの二週間", s.title);
+  t.check("紙の題は「2週間の予定」", s.title === "2週間の予定", s.title);
   t.check("見出しは今日・明日から", s.heads[0] === "今日" && s.heads[1] === "明日", JSON.stringify(s.heads));
   t.check("9日ぶんの見出し", s.n === 9, s.n);
   t.check("毎日のくり返しは載せていない、の一言", s.note);
@@ -138,7 +138,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.waitForTimeout(200);
   await openSheet();
   t.check("空なら一言", await page.$eval(".sheet .up", (e) =>
-    e.textContent.includes("この二週間に、日付の決まった用事はありません")));
+    e.textContent.includes("今後2週間の予定はありません")));
 
   t.check("ページのエラーなし", !errors.length, errors.join(" / "));
   await browser.close();

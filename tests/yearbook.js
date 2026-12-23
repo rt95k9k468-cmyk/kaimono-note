@@ -100,7 +100,7 @@ const FORBIDDEN = [
   await page.waitForTimeout(500);
   await page.locator(".set-layer:last-child .set-row", { hasText: "archive" }).first().click();
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "年の本" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "1年分の日記を書き出す" }).first().click();
   await page.waitForTimeout(500);
   const ui = await page.evaluate(() => {
     const chips = [...document.querySelectorAll(".js-years button, .js-years [role=tab], .js-years .chip")]
@@ -154,7 +154,7 @@ const FORBIDDEN = [
   page.on("download", () => { dl2 = true; });
   await page.locator(".js-md").click();
   /* 一言は出るまで待つ（決め打ちの 400ms は混んだ CI で足りなかった。2026年11月8日、西の列）。 */
-  const said = await page.waitForFunction(() => document.body.innerText.includes("年の本は書き出せません"), null, { timeout: 3000 })
+  const said = await page.waitForFunction(() => document.body.innerText.includes("1年分の日記を書き出せませんでした"), null, { timeout: 3000 })
     .then(() => true, () => false);
   await page.waitForTimeout(200);   // 書き出すなら、ここまでに download が来る
   t.check("日記を読めない日は書き出さず、そう言う", !dl2 && said);

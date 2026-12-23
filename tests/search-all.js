@@ -86,7 +86,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   t.check("いまの席（買うもの）が先頭に", JSON.stringify(r.first) === '["shop",true]', JSON.stringify(r.first));
   t.check("並びは いまの席 → 帯の順（daily・tasks・shopping・health）", r.order.join() === "todo,daily,shop,body", r.order.join());
   t.check("設定の入口：バックアップ → 控え", r.set.join() === "keep", r.set.join());
-  t.check("やることは済んだものも（と日付の無いもの）", r.done.length === 2 && r.done.some((x) => x.includes("済"))
+  t.check("やることは済んだものも（と日付の無いもの）", r.done.length === 2 && r.done.some((x) => x.includes("完了"))
     && r.done.some((x) => x.includes("日付なし")), JSON.stringify(r.done));
   t.check("やることから：やることは数えない・品物は2つ・かなの違いも拾う",
     !has(r.todo, "todo") && r.todo.some((x) => x[0] === "shop" && x[1] === 2), JSON.stringify(r.todo));
@@ -117,7 +117,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     return { title: s.querySelector(".sheet-title").textContent.trim(),
       heads: [...s.querySelectorAll(".sa-head")].map((e) => e.textContent.trim()), text: s.textContent };
   });
-  t.check("紙の題", sh.title === "「しおかぜ」をぜんぶから", sh.title);
+  t.check("紙の題", sh.title === "「しおかぜ」の検索結果", sh.title);
   t.check("紙も同じ並び（いまの席が先頭）", sh.heads.join() === "daily2,archive1,買うもの2,health1", sh.heads.join());
   t.check("絵文字なし", !EMOJI.test(sh.text));
   await page.click('.sheet .sa-group[data-place="daily"] .sa-row');
@@ -128,7 +128,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   // daily から日付の言葉
   await typeIn("archive", "2025年9月");
   const when = await page.$eval('#screen-archive .sa-in [data-place="when"] .sa-row', (b) => b.textContent.replace(/\s+/g, "")).catch(() => null);
-  t.check("日付の言葉でその月への行（archive のその月へ）", when === "2025年9月archiveのその月へ", when);
+  t.check("日付の言葉でその月への行（archive のその月へ）", when === "2025年9月archiveでこの月を開く", when);
   await page.click('#screen-archive .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(600);
   t.check("daily のその月（1日）へ（窓は閉じて、その日が見える）", await page.evaluate(() => KN.screens.archive.day() === "2025-09-01"
@@ -139,7 +139,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.evaluate(() => KN.app.showScreen("todo"));
   await typeIn("todo", far.md);
   const dayRows = await page.$$eval('#screen-todo .sa-in [data-place="when"] .sa-row', (bs) => bs.map((b) => [...b.children].map((x) => x.textContent)));
-  t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "9:30 朝の用事・先の約束" && dayRows[1][1] === "archive のその日へ", JSON.stringify(dayRows));
+  t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "9:30 朝の用事・先の約束" && dayRows[1][1] === "archive でこの日を開く", JSON.stringify(dayRows));
   await page.click('#screen-todo .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(700);
   const landed = await page.evaluate(() => [KN.app.activeScreen(), KN.screens.todo.day(), !!document.querySelector("#screen-todo .sa-in")]);
@@ -204,7 +204,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.waitForTimeout(200);
   t.check("キーボードを下ろした空の窓にも ×（閉じる）が出ている",
-    !(await wrapHidden()) && await page.$eval("#screen-list .js-search-clear", (e) => !e.hidden && e.getAttribute("aria-label") === "探す窓を閉じる"));
+    !(await wrapHidden()) && await page.$eval("#screen-list .js-search-clear", (e) => !e.hidden && e.getAttribute("aria-label") === "検索を閉じる"));
   await page.click("#screen-list .js-search-clear");
   await page.waitForTimeout(300);
   t.check("空の窓で × を押すと閉じる", await wrapHidden());
@@ -239,8 +239,8 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await typeIn("todo", "文字を大きくしたい");
   const only = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#screen-todo .sa-in [data-place="set"] .sa-title')].map((e) => e.textContent.trim()),
     none: [...document.querySelectorAll("#screen-todo .empty")].filter((e) => e.getClientRects().length).length }));
-  t.check("「文字を大きくしたい」で 表示・操作 の行だけ（見つかりませんでした と言わない）", only.rows[0] === "表示・操作" && only.none === 0, JSON.stringify(only));
-  const says = { "ダークモード": "表示・操作", "パスコード": "通知・ロック", "機種変更": "バックアップ", "目標": "health の設定", "天気": "archive の設定", "一日の始まり": "daily の設定" };
+  t.check("「文字を大きくしたい」で 表示と操作 の行だけ（見つかりませんでした と言わない）", only.rows[0] === "表示と操作" && only.none === 0, JSON.stringify(only));
+  const says = { "ダークモード": "表示と操作", "パスコード": "通知とロック", "機種変更": "バックアップ", "目標": "health の設定", "天気": "archive の設定", "一日の始まり": "daily の設定" };
   const got = await page.evaluate((w) => w.map((q) => (KN.searchAll.find(q, "todo").settings[0] || {}).label), Object.keys(says));
   t.check("人の言い方で設定に当たる", got.join() === Object.values(says).join(), got.join());
 

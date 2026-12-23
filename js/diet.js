@@ -610,9 +610,10 @@
       return { ok, why: ok ? null : "flip", first: round(d[0], 2), second: round(d[1], 2) };
     };
     const UNSTEADY = {
-      short: "ただ、前半か後半の記録が足りず確かめられないので、傾向とまでは言えません。",
-      flip: "ただ、前半と後半に分けると向きがそろわないので、傾向とまでは言えません。",
+      short: "ただし、前半または後半の記録が少ないため、傾向とまでは言えません。",
+      flip: "ただし、前半と後半で増減の向きが異なるため、傾向とまでは言えません。",
     };
+    const STEADY = "期間の前半・後半とも、同じ傾向が見られます。";
     const vals = (xs) => xs.map((x) => x.v);
 
     /* --- 期間の増減 --- */
@@ -626,8 +627,8 @@
         id: "change",
         title: `${win}日間の変化`,
         text: diff === 0
-          ? `${basis}で見て、ほぼ変わっていません（${pts.length}日ぶんの記録）。`
-          : `${basis}で ${diff > 0 ? "+" : ""}${diff}kg です（${pts.length}日ぶんの記録）。`,
+          ? `${basis}では、ほとんど変化がありません（${pts.length}日分の記録）。`
+          : `${basis}で ${diff > 0 ? "+" : ""}${diff}kg です（${pts.length}日分の記録）。`,
         value: diff, tone: diff < 0 ? "good" : diff > 0 ? "warn" : "flat", n: pts.length,
       });
     }
@@ -660,9 +661,9 @@
       out.push({
         id: "steps-weeks",
         title: "歩数と体重の動き",
-        text: `体重が減った週の平均は ${ds.toLocaleString()}歩、増えた週は ${us.toLocaleString()}歩でした`
-          + `（減った週 ${down.length}週 / 増えた週 ${up.length}週）。`
-          + (flat ? "差はほとんどありません。" : (st.ok ? "関連が見られます。" : UNSTEADY[st.why])),
+        text: `1日の歩数は、体重が減った週が平均 ${ds.toLocaleString()}歩、増えた週が平均 ${us.toLocaleString()}歩でした`
+          + `（減った週 ${down.length}週・増えた週 ${up.length}週）。`
+          + (flat ? "差はほとんどありません。" : (st.ok ? STEADY : UNSTEADY[st.why])),
         tone: "info", n: weekRows.length, steady: st ? st.ok : null,
       });
       const dk = down.filter((r) => r.kcal != null).map((r) => ({ day: r.day, v: r.kcal }));
@@ -672,9 +673,9 @@
         out.push({
           id: "kcal-weeks",
           title: "摂取カロリーと体重の動き",
-          text: `減った週の平均は ${Math.round(mean(vals(dk))).toLocaleString()}kcal/日、`
-            + `増えた週は ${Math.round(mean(vals(uk))).toLocaleString()}kcal/日でした`
-            + `（食事を記録した日だけの平均）。`
+          text: `1日の摂取カロリーは、体重が減った週が平均 ${Math.round(mean(vals(dk))).toLocaleString()}kcal、`
+            + `増えた週が平均 ${Math.round(mean(vals(uk))).toLocaleString()}kcal でした`
+            + `（食事を記録した日のみの平均）。`
             + (sk.ok ? "" : UNSTEADY[sk.why]),
           tone: "info", n: dk.length + uk.length, steady: sk.ok,
         });
@@ -701,10 +702,10 @@
         title: "睡眠と体重",
         text: !st
           ? `睡眠6時間未満の日（${short.length}日）と、それ以外の日（${normal.length}日）で、`
-            + `その週の平均からのずれに目立った差はありません。`
-          : `睡眠6時間未満の日は、その週の平均より ${diff > 0 ? "+" : ""}${diff}kg でした`
-            + `（6時間未満 ${short.length}日 / それ以外 ${normal.length}日）。`
-            + (st.ok ? "傾向が見られます。" : UNSTEADY[st.why]),
+            + `体重に目立った差はありません（7日平均との差で比較）。`
+          : `睡眠6時間未満の日の体重は、それ以外の日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
+            + `（6時間未満 ${short.length}日・それ以外 ${normal.length}日）。`
+            + (st.ok ? STEADY : UNSTEADY[st.why]),
         tone: "info", n: short.length + normal.length, steady: st ? st.ok : null,
       });
     }
@@ -759,10 +760,10 @@
         id, title,
         text: !st
           ? `${nameA}（${a.length}日）と${nameB}（${b.length}日）で、`
-            + `その週の平均からのずれに目立った差はありません。`
-          : `${nameA}は${nameB}より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
-            + `（${nameA} ${a.length}日 / ${nameB} ${b.length}日）。`
-            + (st.ok ? `体の変化ではなく、量り方の差として読めます。` : UNSTEADY[st.why]),
+            + `体重に目立った差はありません。`
+          : `${nameA}の体重は、${nameB}より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
+            + `（${nameA} ${a.length}日・${nameB} ${b.length}日）。`
+            + (st.ok ? `体の変化ではなく、測定条件の違いによる差と考えられます。` : UNSTEADY[st.why]),
         value: diff, tone: "info", n: a.length + b.length, steady: st ? st.ok : null,
       });
     };
@@ -784,9 +785,9 @@
       const rate = (xs) => (xs.length ? xs.filter((p) => p.clothed).length / xs.length : null);
       const ra = rate(after), rb = rate(before);
       if (ra != null && rb != null && Math.abs(ra - rb) > 0.5) {
-        const note = `なお、食前・食後と服装がほぼ一緒に動いているので`
-          + `（着衣あり：食後${Math.round(ra * 100)}%・食前${Math.round(rb * 100)}%）、`
-          + `上の二つの差は多めに出ています。`;
+        const note = `なお、食前・食後の違いと服装の違いが重なりやすいため`
+          + `（着衣の割合：食後 ${Math.round(ra * 100)}%・食前 ${Math.round(rb * 100)}%）、`
+          + `どちらの差も、実際より大きく出ている可能性があります。`;
         ["meal", "clothed"].forEach((id) => {
           const f = out.find((x) => x.id === id);
           if (f) { f.text += note; f.tone = "warn"; f.entangled = true; }
@@ -819,15 +820,15 @@
       const changed = out.find((f) => f.id === "change");
       out.push({
         id: "balance",
-        title: "食べたぶんと、使ったぶん",
-        text: `両方そろっている ${balDays.length}日の平均で、摂取は総消費より`
+        title: "摂取カロリーと消費カロリー",
+        text: `両方の記録がある ${balDays.length}日の平均では、摂取が総消費より`
           + `1日 ${Math.abs(Math.round(gap)).toLocaleString()}kcal ${gap >= 0 ? "多め" : "少なめ"}です`
-          + `（摂取 ${Math.round(mean(balDays.map((r) => r.intake))).toLocaleString()}kcal / `
+          + `（摂取 ${Math.round(mean(balDays.map((r) => r.intake))).toLocaleString()}kcal・`
           + `総消費 ${Math.round(mean(balDays.map((r) => r.burned))).toLocaleString()}kcal）。`
-          + `体脂肪1kgをおよそ7,200kcalとすると、この差が続けば1週間で `
-          + `${perWeek > 0 ? "+" : ""}${perWeek}kg ぶんの計算になります。`
+          + `体脂肪1kg を約7,200kcal とすると、1週間あたり `
+          + `${perWeek > 0 ? "+" : ""}${perWeek}kg に相当します。`
           + (changed
-            ? `実測は同じ期間で ${changed.value > 0 ? "+" : ""}${changed.value}kg でした。`
+            ? `同じ期間の体重の変化は ${changed.value > 0 ? "+" : ""}${changed.value}kg です。`
             : ""),
         value: round(gap, 0), tone: gap > 0 ? "warn" : "good", n: balDays.length,
       });
@@ -882,13 +883,13 @@
     if (back) {
       out.push({
         id: "expenditure",
-        title: "記録から逆算した消費",
-        text: `食事の数がそろった ${backDays.length}日の摂取は平均 1日 ${back.intake.toLocaleString()}kcal、`
-          + `体重は7日平均で週 ${back.perWeek > 0 ? "+" : ""}${back.perWeek}kg でした（体重 ${back.weighed}日ぶん）。`
-          + `体脂肪1kgをおよそ7,200kcalとして逆算すると、`
-          + `1日およそ ${back.spent.toLocaleString()}kcal 使っている計算になります。`
+        title: "記録から推定した消費カロリー",
+        text: `食事の記録がそろっている ${backDays.length}日の摂取カロリーは1日平均 ${back.intake.toLocaleString()}kcal、`
+          + `体重（7日平均）の変化は1週間あたり ${back.perWeek > 0 ? "+" : ""}${back.perWeek}kg でした（体重の記録 ${back.weighed}日分）。`
+          + `体脂肪1kg を約7,200kcal として逆算すると、`
+          + `1日約 ${back.spent.toLocaleString()}kcal を消費している計算です。`
           + (back.burned != null
-            ? `端末の総消費は、同じ期間の ${back.burnedDays}日の平均で ${back.burned.toLocaleString()}kcal です。`
+            ? `ヘルスケアの総消費カロリーは、同じ期間の ${back.burnedDays}日の平均で ${back.burned.toLocaleString()}kcal です。`
             : ""),
         value: back.spent, tone: "info", n: backDays.length,
         intake: back.intake, perWeek: back.perWeek, burned: back.burned,
@@ -909,11 +910,11 @@
       const heavy = MEAL_SLOTS.slice().sort((a, b) => avg[b] - avg[a])[0];
       out.push({
         id: "slot",
-        title: "どの食事が重いか",
-        text: `区分の分かる ${slotDays.length}日の平均は、`
+        title: "食事ごとの割合",
+        text: `食事の区分を記録した ${slotDays.length}日の平均は、1日 `
           + MEAL_SLOTS.map((k) => `${SLOT_LABEL[k]} ${Math.round(avg[k]).toLocaleString()}kcal（${pct(k)}%）`).join("・")
           + (avg.other >= 1 ? `、区分なし ${Math.round(avg.other).toLocaleString()}kcal（${pct("other")}%）` : "")
-          + `。いちばん重いのは${SLOT_LABEL[heavy]}で、一日の${pct(heavy)}%です。`,
+          + ` です。最も多いのは${SLOT_LABEL[heavy]}で、1日の${pct(heavy)}%を占めています。`,
         tone: "info", n: slotDays.length,
       });
     }
@@ -946,16 +947,16 @@
         const st = Math.abs(diff) < 0.1 ? null : steadyOf(heavy, light);
         out.push({
           id: "dinner",
-          title: "夕食が重かった日の翌朝",
+          title: "夕食が多かった日の翌朝の体重",
           text: !st
             ? `夕食の割合が高かった日（${heavy.length}日）と、そうでない日（${light.length}日）で、`
-              + `翌朝の体重に、7日平均からのずれの差はほとんどありません。`
-            : `夕食の割合が高かった日の翌朝は、そうでない日より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
-              + `（分け目はこの期間の真ん中、夕食 ${Math.round(med * 100)}%。`
-              + `高いほう ${heavy.length}日 / 低いほう ${light.length}日）。`
+              + `翌朝の体重に目立った差はありません（7日平均との差で比較）。`
+            : `夕食の割合が高かった日の翌朝の体重は、そうでない日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
+              + `（高い日 ${heavy.length}日・低い日 ${light.length}日、`
+              + `基準は期間中の中央値 ${Math.round(med * 100)}%）。`
               + (st.ok
-                ? `並びの差であって、夕食が原因だとは言えません`
-                  + `——重い夕食の日は、外食や飲酒と重なりやすいところです。`
+                ? `ただし、夕食が原因とは限りません。`
+                  + `夕食が多い日は、外食や飲酒と重なりやすいためです。`
                 : UNSTEADY[st.why]),
           value: diff, tone: "info", n: heavy.length + light.length, steady: st ? st.ok : null,
         });
@@ -975,11 +976,11 @@
       out.push({
         id: "fiber",
         title: "食物繊維",
-        text: `記録のある ${fibers.length}日の平均は 1日 ${avg}g です。`
+        text: `記録のある ${fibers.length}日の平均は、1日 ${avg}g です。`
           + (avg >= target
-            ? `目安（成人男性21g・女性18g以上）には届いています。`
-            : `目安の21g（成人男性、女性は18g以上）まで、あと ${round(target - avg, 1)}g です。`)
-          + `AIの推計なので、数そのものより日ごとの上下を見てください。`,
+            ? `目安（成人男性21g以上・女性18g以上）を満たしています。`
+            : `成人男性の目安 21g まで、あと ${round(target - avg, 1)}g です（女性の目安は18g以上）。`)
+          + `AI による推定のため、数値そのものより日ごとの増減を参考にしてください。`,
         value: avg, tone: avg >= target ? "good" : "info", n: fibers.length,
       });
     }
@@ -1012,13 +1013,13 @@
         title: "飲んだ翌日の体重",
         text: !st
           ? `飲んだ翌日（${dr.length}日）と、そうでない日（${so.length}日）で、`
-            + `7日平均からのずれに目立った差はありません。`
-          : `飲んだ翌日は、そうでない日より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
-            + `（飲んだ翌日 ${dr.length}日 / そうでない日 ${so.length}日、`
-            + `純アルコール 平均${round(gTotal / dr.length, 1)}g）。`
+            + `体重に目立った差はありません（7日平均との差で比較）。`
+          : `飲んだ翌日の体重は、そうでない日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
+            + `（飲んだ翌日 ${dr.length}日・そうでない日 ${so.length}日、`
+            + `純アルコールは平均 ${round(gTotal / dr.length, 1)}g）。`
             + (st.ok
-              ? `並びに差があるということで、飲酒が原因だとは言えません`
-                + `——飲む日は外食の日でもあり、塩分も水分も一緒に動きます。`
+              ? `ただし、飲酒が原因とは限りません。`
+                + `飲む日は外食と重なることが多く、塩分や水分の影響も受けるためです。`
               : UNSTEADY[st.why]),
         value: diff, tone: "info", n: dr.length + so.length, steady: st ? st.ok : null,
       });
@@ -1070,35 +1071,35 @@
       const checks = [];
       let text;
       if (Math.abs(diff) < SLEEP_FLAT_MIN) {
-        text = `飲んだ晩（${slD.length}回）と、そうでない晩（${slS.length}回）で、`
-          + `睡眠の長さに目立った差はありません。`;
+        text = `飲んだ日（${slD.length}日）と、そうでない日（${slS.length}日）で、`
+          + `睡眠時間に目立った差はありません。`;
       } else {
         checks.push(steadyOf(slD, slS));
-        text = `飲んだ晩は、そうでない晩より睡眠が平均 ${signedMin(diff)}分でした`
-          + `（飲んだ晩 ${slD.length}回 / そうでない晩 ${slS.length}回、`
-          + `純アルコール 平均${round(gNights / slD.length, 1)}g）。`;
+        text = `飲んだ日の夜は、そうでない日より睡眠が平均 ${Math.abs(diff)}分${diff > 0 ? "長く" : "短く"}なっていました`
+          + `（飲んだ日 ${slD.length}日・そうでない日 ${slS.length}日、`
+          + `純アルコールは平均 ${round(gNights / slD.length, 1)}g）。`;
       }
       if (deepD.length >= MIN_GROUP && deepS.length >= MIN_GROUP) {
         const dDeep = Math.round(mean(vals(deepD)) - mean(vals(deepS)));
         const dRem = Math.round(mean(vals(remD)) - mean(vals(remS)));
-        const cnt = `（飲んだ晩 ${deepD.length}回 / そうでない晩 ${deepS.length}回）`;
+        const cnt = `（飲んだ日 ${deepD.length}日・そうでない日 ${deepS.length}日）`;
         if (Math.abs(dDeep) < STAGE_FLAT_MIN && Math.abs(dRem) < STAGE_FLAT_MIN) {
-          text += `型の分かる晩${cnt}では、深い睡眠とレムに目立った差はありません。`;
+          text += `睡眠ステージの記録がある日${cnt}では、深い睡眠とレム睡眠に目立った差はありません。`;
         } else {
           if (Math.abs(dDeep) >= STAGE_FLAT_MIN) checks.push(steadyOf(deepD, deepS));
           if (Math.abs(dRem) >= STAGE_FLAT_MIN) checks.push(steadyOf(remD, remS));
-          text += `型の分かる晩では、深い睡眠 ${signedMin(dDeep)}分・レム ${signedMin(dRem)}分でした${cnt}。`;
+          text += `睡眠ステージの記録がある日では、深い睡眠の差は ${signedMin(dDeep)}分、レム睡眠の差は ${signedMin(dRem)}分でした${cnt}。`;
         }
       }
       const bad = checks.find((c) => !c.ok);
       if (checks.length) {
         text += bad ? UNSTEADY[bad.why]
-          : `並びに差があるということで、飲酒が原因だとは言えません`
-            + `——飲む日は、寝る時刻も次の日の予定も一緒に動きます。`;
+          : `ただし、飲酒が原因とは限りません。`
+            + `飲む日は、寝る時刻や翌日の予定も変わりやすいためです。`;
       }
       out.push({
         id: "drink-sleep",
-        title: "飲んだ晩の睡眠",
+        title: "飲んだ日の睡眠",
         text, value: diff, tone: "info", n: slD.length + slS.length,
         steady: checks.length ? !bad : null,
       });
@@ -1133,8 +1134,8 @@
       out.push({
         id: "urge-cause",
         title: "飲みたくなったとき",
-        text: (sc ? `場面を書いた ${sc.rows}件で多かったのは ${words(sc.top)}。` : "")
-          + (tg ? `求めているものを書いた ${tg.rows}件では ${words(tg.top)}でした。` : ""),
+        text: (sc ? `場面を記録した ${sc.rows}件で多かったのは、${words(sc.top)}です。` : "")
+          + (tg ? `求めているものを記録した ${tg.rows}件で多かったのは、${words(tg.top)}です。` : ""),
         tone: "info", n: Math.max(sc ? sc.rows : 0, tg ? tg.rows : 0),
       });
     }
@@ -1143,14 +1144,14 @@
     if (settled.length >= URGE_MIN) {
       const mb = mean(settled.map((u) => u.before)), ma = mean(settled.map((u) => u.after));
       const moved = [
-        ["下がった", settled.filter((u) => u.after < u.before).length],
+        ["弱まった", settled.filter((u) => u.after < u.before).length],
         ["変わらない", settled.filter((u) => u.after === u.before).length],
-        ["上がった", settled.filter((u) => u.after > u.before).length],
+        ["強まった", settled.filter((u) => u.after > u.before).length],
       ].filter(([, c]) => c > 0);
       out.push({
         id: "urge-shift",
-        title: "飲みたさの強さ、そのあと",
-        text: `あとの強さまで書いた ${settled.length}件の平均は ${lv1(mb)} → ${lv1(ma)}`
+        title: "飲みたい気持ちの変化",
+        text: `しばらく後の強さも記録した ${settled.length}件の平均は、${lv1(mb)} → ${lv1(ma)} です`
           + `（${moved.map(([k, c]) => `${k} ${c}件`).join("・")}）。`,
         value: round(ma - mb, 1), tone: "info", n: settled.length,
       });
@@ -1166,10 +1167,10 @@
     if (settled.length >= URGE_MIN && tried.length) {
       out.push({
         id: "urge-tried",
-        title: "試したことと、そのあと",
-        text: tried.map(([w, xs]) => `「${w}」${xs.length}回 平均 `
-            + `${lv1(mean(xs.map((u) => u.before)))} → ${lv1(mean(xs.map((u) => u.after)))}`).join("・")
-          + `。飲みたさは時間とともに引いていくので、どれが効いたかまでは言えません。`,
+        title: "試したことと気持ちの変化",
+        text: tried.map(([w, xs]) => `「${w}」（${xs.length}回）は平均 `
+            + `${lv1(mean(xs.map((u) => u.before)))} → ${lv1(mean(xs.map((u) => u.after)))}`).join("、")
+          + ` です。飲みたい気持ちは時間とともに弱まるため、どれに効果があったかまでは分かりません。`,
         tone: "info", n: tried.reduce((a, [, xs]) => a + xs.length, 0),
       });
     }
@@ -1189,9 +1190,9 @@
         id: "weekend",
         title: "平日と休日",
         text: !st
-          ? `休日（${we.length}日）と平日（${wd.length}日）で、平均からのずれはほぼ同じです。`
-          : `休日は平日より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
-            + `（休日 ${we.length}日 / 平日 ${wd.length}日）。`
+          ? `休日（${we.length}日）と平日（${wd.length}日）で、体重に目立った差はありません（7日平均との差で比較）。`
+          : `休日の体重は、平日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
+            + `（休日 ${we.length}日・平日 ${wd.length}日）。`
             + (st.ok ? "" : UNSTEADY[st.why]),
         tone: "info", n: wd.length + we.length, steady: st ? st.ok : null,
       });
@@ -1224,9 +1225,9 @@
           const W = U.WEEKDAYS;
           out.push({
             id: "weekday",
-            title: "曜日の揺れ",
-            text: `${W[heavy]}曜の朝は、${W[light]}曜より ${round(diff, 1).toFixed(1)}kg ほど重く出ます`
-              + `（直近12週の ${n}日）。`,
+            title: "曜日による体重の違い",
+            text: `${W[heavy]}曜日の朝の体重は、${W[light]}曜日より ${round(diff, 1).toFixed(1)}kg ほど重い傾向です`
+              + `（直近12週間の ${n}日分）。`,
             value: round(diff, 2), tone: "info", n, steady: true,
           });
         }
@@ -1246,11 +1247,11 @@
       const r = pfcRatio(avg);
       out.push({
         id: "pfc",
-        title: "直近7日のPFC",
-        text: `1日あたり ${Math.round(avg.kcal).toLocaleString()}kcal、`
-          + `P ${Math.round(avg.p)}g・F ${Math.round(avg.f)}g・C ${Math.round(avg.c)}g`
-          + (r ? `（熱量比 P${r.p}% F${r.f}% C${r.c}%）` : "")
-          + `。記録があったのは ${week.length}日ぶんです。`,
+        title: "直近7日の PFC",
+        text: `記録のある ${week.length}日の平均は、1日 ${Math.round(avg.kcal).toLocaleString()}kcal、`
+          + `P ${Math.round(avg.p)}g・F ${Math.round(avg.f)}g・C ${Math.round(avg.c)}g です`
+          + (r ? `（エネルギー比 P${r.p}%・F${r.f}%・C${r.c}%）` : "")
+          + `。`,
         tone: "info", n: week.length,
       });
     }
@@ -1408,7 +1409,7 @@
         + (r.low != null && r.high != null ? `（${r.low}〜${r.high}）` : "")
         + `／P${r.p} F${r.f} C${r.c}` + (r.fiber != null ? ` 繊維${r.fiber}` : ""));
       if (r.kBreakfast != null) {
-        bits.push(`内わけ 朝${r.kBreakfast}／昼${r.kLunch}／夜${r.kDinner}／間食${r.kSnack}`);
+        bits.push(`内訳 朝${r.kBreakfast}／昼${r.kLunch}／夜${r.kDinner}／間食${r.kSnack}`);
       }
     }
     if (r.alcoholG != null) bits.push(`飲酒 純アルコール${r.alcoholG}g（${r.drinks || ""}）`);
@@ -1434,10 +1435,10 @@
     const rows = exportRows(fromDay, toDay).filter(hasSomething);
     if (!rows.length) return "";
     return [
-      `くらしノート 記録の書き出し（${rows[0].day}〜${rows[rows.length - 1].day}／${rows.length}日ぶん）`,
-      "※ 摂取カロリーとPFCはAIによる推定を含みます。飲酒は摂取カロリーに含めていません。",
-      "※ 書いていない項目は「未測定」です（0ではありません）。"
-        + "体重は測った時刻・食前後・着衣のあるなしで動くので、分かっているものは添えてあります。",
+      `くらしノート 記録の書き出し（${rows[0].day}〜${rows[rows.length - 1].day}／${rows.length}日分）`,
+      "※ 摂取カロリーと PFC は AI による推定を含みます。飲酒は摂取カロリーに含めていません。",
+      "※ 記録のない項目は「未測定」です（0ではありません）。"
+        + "体重は測定した時刻、食前・食後、着衣の有無によって変わるため、分かるものは併記しています。",
       "",
     ].concat(rows.map((r) => dayLine(r, null))).join("\n");
   }
@@ -1460,17 +1461,17 @@
   /** 聞きかたの下書き。文言をここに置くのは、貼る文の一部だからです。 */
   const AI_ASKS = [
     { id: "overview", label: "総合",
-      text: "この記録から読み取れることを教えてください。目立つ傾向と、気をつけたほうがよいことを。" },
+      text: "この記録から読み取れることを教えてください。目立つ傾向と、注意したほうがよい点も教えてください。" },
     { id: "weight", label: "体重",
       text: "体重と体脂肪の動きについて、この記録から読み取れることを教えてください。" },
     { id: "sleep", label: "睡眠",
-      text: "睡眠の長さと型が、食事・体重・歩数とどう関わっているか教えてください。" },
+      text: "睡眠時間と睡眠ステージが、食事・体重・歩数とどう関わっているか教えてください。" },
     { id: "meal", label: "食事",
-      text: "食事の内容とカロリー・PFCのバランスについて、気づいたことを教えてください。" },
+      text: "食事の内容とカロリー・PFC のバランスについて、気づいたことを教えてください。" },
     { id: "drink", label: "飲酒",
       text: "飲酒が、体重・睡眠・食事にどう関わっているか教えてください。" },
     { id: "energy", label: "消費",
-      text: "摂取カロリーと総消費カロリーの差が、体重の動きとどう合っているか教えてください。" },
+      text: "摂取カロリーと総消費カロリーの差が、体重の変化とどう対応しているか教えてください。" },
   ];
 
   /* 分を「N時間M分」に。1時間を超えたものだけ分を二桁にします——同じ行に
@@ -1493,6 +1494,9 @@
     const clock = s.bedTime && s.wakeTime ? `${s.bedTime}就寝 ${s.wakeTime}起床` : "";
     return [parts.join("・"), clock].filter(Boolean).join("／");
   }
+
+  /** 食べたものの名の見せ方。合計だけの AI の回答は "AI推計" の名で保存してある（名は変えず、見せる字だけ）。 */
+  const foodName = (n) => (n === "AI推計" ? "AI による推定" : n);
 
   /** 食べたもの。`full` なら分量とPFCまで。区分は変わり目にだけ書きます。 */
   function foodText(foods, full) {
@@ -1547,7 +1551,7 @@
       out.push({
         slot: MEAL_SLOTS.includes(it.slot) ? it.slot
           : (MEAL_SLOTS.includes(m.slot) ? m.slot : null),
-        name: it.name, grams: it.grams, kcal: it.kcal,
+        name: foodName(it.name), grams: it.grams, kcal: it.kcal,
         p: it.p, f: it.f, c: it.c, fiber: it.fiber,
       });
     }));
@@ -1601,7 +1605,7 @@
       g.heightCm != null ? `身長${g.heightCm}cm` : "",
       g.targetKg != null ? `目標${g.targetKg}kg${g.targetDay ? `（${g.targetDay}まで）` : ""}` : "",
       g.kcalTarget != null ? `1日${g.kcalTarget}kcal${pfcTarget}`
-        : (pfcTarget ? `1日のPFC${pfcTarget}` : ""),
+        : (pfcTarget ? `1日の PFC${pfcTarget}` : ""),
     ].filter(Boolean).join("／");
 
     /* 「目標まで 10.4kg」だけだと、増やすのか減らすのかが書いてありません。
@@ -1609,7 +1613,7 @@
     const toGoal = sum.toGoal;
     const toGoalText = toGoal == null ? ""
       : toGoal > 0 ? `目標まで あと${round(toGoal, 1)}kg`
-        : toGoal < 0 ? `目標より ${round(-toGoal, 1)}kg 下` : "目標ちょうど";
+        : toGoal < 0 ? `目標より ${round(-toGoal, 1)}kg 少ない` : "目標と同じ";
 
     const sumBits = [
       sum.latest ? `最新 ${sum.latest.kg}kg` : "",
@@ -1619,7 +1623,7 @@
       toGoalText,
     ].filter(Boolean).join("／");
 
-    const detailLabel = { summary: "1日の合計まで", named: "食べたものの名前まで", full: "分量とPFCまで" };
+    const detailLabel = { summary: "1日の合計まで", named: "食べたものの名前まで", full: "分量と PFC まで" };
     const out = [
       "くらしノート 健康記録の書き出し",
       `期間：${fromDay} 〜 ${toDay}（${span}日間・記録のある日 ${rows.length}日）`,
@@ -1630,11 +1634,11 @@
       out.push("【聞きたいこと】", String(o.question).trim(), "");
     }
     out.push(
-      "【読むときの約束】",
-      "・書いていない項目は「未測定」です（0ではありません）。測っていない日を0として平均しないでください。",
-      "・摂取カロリーとPFCは推定を含みます。細かい差を、意味のあるものとして扱わないでください。",
+      "【読み取るときの注意】",
+      "・記録のない項目は「未測定」です（0ではありません）。測定していない日を0として平均に含めないでください。",
+      "・摂取カロリーと PFC は推定を含みます。細かい差を、意味のあるものとして扱わないでください。",
       "・飲酒のカロリーは摂取カロリーに含めていません（別に「飲酒」として書いてあります）。",
-      "・体重は測った時刻・食前後・着衣のあるなしで動きます。条件の違う日どうしの差を、体の変化として読まないでください。",
+      "・体重は測定した時刻、食前・食後、着衣の有無によって変わります。条件の違う日どうしの差を、体の変化として扱わないでください。",
       "・睡眠時間は 深い＋コア＋レム です（覚醒は含みません）。",
       "・相関を因果と断定しないでください。データが足りないことは「わからない」と言ってください。",
       "",
@@ -1704,7 +1708,7 @@
     dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, countedWord, energySplit, countedIntake,
     analyze, coverage,
     EXPORT_COLS, exportRows, exportCsv, exportText,
-    AI_DETAIL, AI_ASKS, aiRows, aiText,
+    AI_DETAIL, AI_ASKS, aiRows, aiText, foodName,
     MIN_GROUP,
   };
 })();

@@ -160,10 +160,10 @@
       if (!want.length) break;
       const m = await read(want);
       const missing = want.filter((h) => typeof m.get(h) !== "string");
-      if (missing.length) throw fail("part-missing", `バックアップの部品が${missing.length}件欠けています`);
+      if (missing.length) throw fail("part-missing", `バックアップの分割データが${missing.length}件不足しています`);
       const keys = await Promise.all(want.map((h) => keyOf(h[0], m.get(h))));
       const bad = want.filter((h, i) => keys[i] !== h);
-      if (bad.length) throw fail("part-bad", `バックアップの部品が${bad.length}件、印と合いません`, bad);
+      if (bad.length) throw fail("part-bad", `バックアップの分割データが${bad.length}件、一致しません`, bad);
       const next = [];
       want.forEach((h) => {
         got.set(h, m.get(h));

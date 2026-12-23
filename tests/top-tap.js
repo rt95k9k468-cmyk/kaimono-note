@@ -166,13 +166,13 @@ const { open, checker } = require("./lib");
   const list = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "look" }]); await wait(700);
-    const row = [...document.querySelectorAll("#screen-settings .set-row")].find((b) => b.textContent.trim() === "動きの一覧");
+    const row = [...document.querySelectorAll("#screen-settings .set-row")].find((b) => b.textContent.trim() === "操作方法の一覧");
     if (!row) return "行が無い";
     row.click(); await wait(700);
     const rows = [...document.querySelectorAll(".sheet.is-open .keys-row")];
-    return `${rows.length} ${rows.every((r) => r.children[0].textContent && r.children[1].textContent && r.scrollWidth <= r.clientWidth)} ${rows[0] && rows[0].textContent}`;
+    return `${rows.length} ${rows.every((r) => r.children[0].textContent && r.children[1].textContent && r.scrollWidth <= r.clientWidth)} ${rows[0] && rows[0].textContent.replace(/\u200b/g, "")}`;
   });
-  t.check("指の動きの一覧：七つ・はみ出さない", list === "7 true ＋を押したまま上へ書く物を選ぶ", list);
+  t.check("指の動きの一覧：七つ・はみ出さない", list === "7 true ＋を長押しして上へ追加するものを選択", list);
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();

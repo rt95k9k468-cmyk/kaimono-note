@@ -92,13 +92,13 @@ const t = checker("fold");
     return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
   };
   const off = await menuOf();
-  t.check("ノートの「⋯」に「道に置く」が出ない", off.length > 0 && !off.includes("道に置く"), JSON.stringify(off));
+  t.check("ノートの「⋯」に「今日のやることに追加」が出ない", off.length > 0 && !off.includes("今日のやることに追加"), JSON.stringify(off));
   await page.reload();
   await page.waitForFunction(() => window.KN && KN.store && KN.app);
   await page.evaluate(() => KN.store.update((s) => { s.settings.noteRoad = true; }));
   await wait(300);
   const on = await menuOf();
-  t.check("鍵（noteRoad）を入れても「道に置く」は出ない（M3で口ごと外した。保存済みの欄は残る）", !on.includes("道に置く"), JSON.stringify(on));
+  t.check("鍵（noteRoad）を入れても「今日のやることに追加」は出ない（M3で口ごと外した。保存済みの欄は残る）", !on.includes("今日のやることに追加"), JSON.stringify(on));
   t.check("ノートの「⋯」に「読んだところ」が出ない", !on.includes("読んだところ"), JSON.stringify(on));
   await page.reload();
   await page.waitForFunction(() => window.KN && KN.store && KN.app);
@@ -114,7 +114,7 @@ const t = checker("fold");
   const T = await textOf("tasksPageRows");
   const H = await textOf("linkRows");
   t.check("連携にカレンダーが出ない（他は出る。置き直しの記録は D1 の見直しで、Google・誕生日は11月5日に戻した）",
-    !/カレンダー/.test(H) && !/カレンダー/.test(T) && T.includes("外部アプリから取り込む") && T.includes("置き直しの記録") && H.includes("誕生日"),
+    !/カレンダー/.test(H) && !/カレンダー/.test(T) && T.includes("外部アプリから取り込む") && T.includes("日時変更の記録") && H.includes("誕生日"),
     T.slice(0, 200));
   const R = T;
   t.check("見直すに「節気の初日に揃える」が出ない", !R.includes("節気") && R.includes("いつか"), R.slice(0, 120));
@@ -128,7 +128,7 @@ const t = checker("fold");
   }));
   const T2 = await textOf("linkRows"), R2 = await textOf("tasksPageRows"), L2 = await textOf("lookRows");
   t.check("オンのあいだはカレンダー・節気が出る（並べ方・探す窓は11月7日に外した＝鍵があっても出ない）",
-    T2.includes("カレンダー") && R2.includes("節気の初日に揃える") && !L2.includes("並べ方") && !L2.includes("探す窓"),
+    T2.includes("カレンダー") && R2.includes("二十四節気の初日に合わせる") && !L2.includes("並べ方") && !L2.includes("探す窓"),
     [T2.slice(0, 80), R2.slice(0, 80), L2.slice(-80)].join(" | "));
   await page.evaluate(() => KN.store.update((s) => {
     s.settings.calShortcut = false; s.settings.reviewSekki = false; s.settings.layout = "rows"; s.settings.searchBar = false;

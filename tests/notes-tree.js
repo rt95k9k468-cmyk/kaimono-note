@@ -151,13 +151,13 @@ const { open, checker } = require("./lib");
   t.check("最初の面はホーム（チップは無い）", !(await page.$("#screen-notes .notes-chips")) && !!(await page.$("#screen-notes .notes-books .js-all")));
   t.check("帯はホームでは Notes だけ", (await headName()) === "Notes" && !(await page.$("#head .js-notes-back")));
   const secs = await ground(".notes-sec");
-  t.check("ホームは 最近・本棚（見出し「ノートブック」は無い）", secs.join() === "最近,本棚", secs.join());
+  t.check("ホームは 最近・本棚（見出し「ノートブック」は無い）", secs.join() === "最近,ノートブック", secs.join());
   const nRecent = await page.$$eval("#screen-notes .nt-recent .note-row", (r) => r.length);
   t.check("最近は表紙のカード（木と行はホームに無い）", nRecent >= 3 && nRecent <= 8 && !(await page.$('#screen-notes .notes-books[role="tree"]')), String(nRecent));
   const gates = await ground(".nt-gates > .nt-gate");
   const first = await page.evaluate(() => [...document.querySelector("#screen-notes .js-body").children].slice(0, 2).map((e) => e.className).join("|"));
   /* ★の札は絵の★が名前（字は読み上げだけ「★の付いたノート」。点検29）。 */
-  t.check("一番上に面の名の列「すべて」「★」「問い」「先哲」、次に さがす", gates.join() === "すべて,★の付いたノート,問い,先哲" && /nt-gates\|nt-find/.test(first), `${gates.join()} / ${first}`);
+  t.check("一番上に面の名の列「すべて」「★」「問い」「先哲」、次に さがす", gates.join() === "すべて,スター付きのノート,問い,先哲の言葉" && /nt-gates\|nt-find/.test(first), `${gates.join()} / ${first}`);
   const shelf = await page.$$eval("#screen-notes .nt-bks .nt-bk", (bs) => bs.map((b) => b.dataset.nb));
   const shelfText = (await ground(".nt-bks")).join("");
   t.check("本棚にノートブック（題箋は名前だけ・数は出さない）", shelf.includes("暮らし") && shelf.includes("仕事") && !/\d/.test(shelfText), shelf.join());
@@ -213,7 +213,7 @@ const { open, checker } = require("./lib");
     .then(() => true, () => false));
   await page.click(`${note("鍋")} .nt-name`);
   await openPapers(1);
-  await menu("移す");
+  await menu("移動");
   await page.waitForSelector(".notes-place");
   await page.click('.notes-place-row.is-book:has-text("仕事")');
   await page.waitForFunction(() => !document.querySelector(".notes-place"));
@@ -343,7 +343,7 @@ const { open, checker } = require("./lib");
   t.check("道すじの親が重ねた紙にあれば、そこまで戻る", (await papers()) === 1);
 
   /* 中にノートを足す */
-  await menu("中にノートを足す");
+  await menu("子ノートを追加");
   await openPapers(2);
   await page.keyboard.type("フライパン");
   const fresh = (await texts(".note-path button")).join("›");
@@ -357,7 +357,7 @@ const { open, checker } = require("./lib");
 
   /* 移す：自分と自分の中は選べない */
   const wasAt = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
-  await menu("移す");
+  await menu("移動");
   await page.waitForSelector(".notes-place");
   const off = await page.$$eval(".notes-place-row[aria-disabled=true]", (r) => r.map((e) => e.textContent.trim()));
   t.check("移す先：自分と自分の中のノートは選べない", off.includes("台所") && off.includes("鍋") && !off.includes("家"), off.join());

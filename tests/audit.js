@@ -92,8 +92,8 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForFunction(() => KN.app.activeScreen() === "settings");
   /* 点検は根っこの「困ったとき」（2026年12月17日。前は「この端末」）。 */
-  await page.locator(".set-layer:last-child .set-row", { hasText: "困ったとき" }).first().click();
-  await page.locator(".set-layer:last-child .set-row", { hasText: "記録を点検する" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "困ったときは" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "データをチェック" }).first().click();
   await page.waitForSelector(".js-audit");
   const S1 = await page.evaluate(() => {
     const tb = document.querySelector(".js-audit");
@@ -102,9 +102,9 @@ const { open, checker } = require("./lib");
       text: box.textContent };
   });
   t.check("点検の紙：五種の表で、持ち主の無い品物が1",
-    S1.rows.length === 5 && S1.rows.some((r) => /持ち主の無い品物\s*1/.test(r)), JSON.stringify(S1.rows));
+    S1.rows.length === 5 && S1.rows.some((r) => /商品が見つからないリスト項目\s*1/.test(r)), JSON.stringify(S1.rows));
   t.check("点検の紙：「記録は変えていません」と言う・直すボタンは無い",
-    S1.text.includes("記録は変えていません") && !/直す|消す/.test(S1.text.replace("記録は変えていません", "")),
+    S1.text.includes("データは変更していません") && !/直す|消す/.test(S1.text.replace("データは変更していません", "")),
     S1.text.slice(0, 120));
   t.check("点検しても記録は一字も変わらない", await page.evaluate((b) => JSON.stringify(KN.store.get()) === b, before));
   t.check("点検の紙に絵文字なし", !/\p{Extended_Pictographic}/u.test(S1.text));
@@ -124,13 +124,13 @@ const { open, checker } = require("./lib");
   await page.waitForSelector(".js-audit-line");
   const V = await page.evaluate(() => document.querySelector(".js-audit-line").textContent);
   t.check("確かめの紙：「このファイルには食い違いが2件」（持ち主の無い品物・日付の欠け）",
-    V.includes("食い違いが2件") && V.includes("持ち主の無い品物 1") && V.includes("日付の欠けた記録 1"), V);
+    V.includes("不整合が2件") && V.includes("商品が見つからないリスト項目 1") && V.includes("日付のない記録 1"), V);
   await page.locator(".sheet.is-open .js-close").last().click();
   await page.waitForTimeout(300);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });
   await page.waitForSelector(".js-ok");
   const C = await page.evaluate(() => document.body.innerText);
-  t.check("復元の確認：「このファイルには食い違いが2件」", C.includes("このファイルには食い違いが2件"), "");
+  t.check("復元の確認：「このファイルには食い違いが2件」", C.includes("このファイルには不整合が2件"), "");
   await page.locator("button", { hasText: "キャンセル" }).last().click().catch(() => {});
   await page.waitForTimeout(300);
   /* 確かめは、読めたファイルの日時を「前回の書き出し」にする決まり（docs/settings.md）。

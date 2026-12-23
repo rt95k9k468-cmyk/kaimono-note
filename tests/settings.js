@@ -44,12 +44,12 @@ const { open, checker, URL: HOME } = require("./lib");
     await page.waitForTimeout(300);
     return page.locator(top).innerText();
   };
-  const ENTRIES = ["Dropbox", "バックアップ", "表示・操作", "通知・ロック", "archive", "notes", "daily", "social", "health", "連携", "困ったとき"];
+  const ENTRIES = ["Dropbox", "バックアップ", "表示と操作", "通知とロック", "archive", "notes", "daily", "social", "health", "連携", "困ったときは"];
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()));
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();
   t.check("根っこは入口だけの一枚（十一）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
-  t.check("入口の下に中身の名前（一行）", rootText.includes("明るさ・色・文字") && rootText.includes("時間割・見直す間隔・買うもの"),
+  t.check("入口の下に中身の名前（一行）", rootText.includes("外観モード・色・文字サイズ") && rootText.includes("タイムライン・買うもの"),
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
     (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 11);
@@ -72,16 +72,16 @@ const { open, checker, URL: HOME } = require("./lib");
     await page.waitForTimeout(250);
     return seen;
   };
-  const roadRow = await rowOf("一日の道").innerText();
-  const items = await pickIn("一日の道", "時間割の下");
+  const roadRow = await rowOf("1日の概要").innerText();
+  const items = await pickIn("1日の概要", "下に表示");
   const below = await page.evaluate(() => KN.store.get().settings.todoRoadAt === "below");
   t.check("一日の道は行の値のところに小窓（三つ・いまのものに ✓・一枚は重ねない）",
-    /時間割の上/.test(roadRow) && items.join() === "時間割の上✓,時間割の下,出さない"
+    /上に表示/.test(roadRow) && items.join() === "上に表示✓,下に表示,表示しない"
       && (await page.locator(".set-layer").count()) === 2, `${roadRow} / ${items.join()}`);   // 根っこ・tasks の一枚
-  await pickIn("一日の道", "出さない");
+  await pickIn("1日の概要", "表示しない");
   t.check("押すと記録に入る（一日の道：既定は上 → 下 → 出さない）",
     below && await page.evaluate(() => KN.store.get().settings.todoRoad === false)
-      && /出さない/.test(await rowOf("一日の道").innerText()));
+      && /表示しない/.test(await rowOf("1日の概要").innerText()));
 
   /* 一日の始まりと終わりは、行の値を押すと車輪（前は「›」の先の紙と「保存」）。決めればその場で預かる。 */
   const spin = async (title, h, m) => {
@@ -100,17 +100,17 @@ const { open, checker, URL: HOME } = require("./lib");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
   };
-  await spin("一日の始まり", 6, 30);
+  await spin("1日の開始時刻", 6, 30);
   const span1 = await page.evaluate(() => [KN.store.get().settings.dayStart, KN.store.get().settings.dayEnd]);
   t.check("一日の始まりを車輪で 6:30 に（その場で預かる・行の値も変わる）", span1[0] === "06:30"
-    && /6:30/.test(await page.locator(`${top} .set-row.is-time`, { hasText: "一日の始まり" }).innerText()), JSON.stringify(span1));
-  await spin("一日の終わり", 5, 0);
+    && /6:30/.test(await page.locator(`${top} .set-row.is-time`, { hasText: "1日の開始時刻" }).innerText()), JSON.stringify(span1));
+  await spin("1日の終了時刻", 5, 0);
   t.check("終わりを始まりより前にはできない（記録は変わらない）",
     (await page.evaluate(() => KN.store.get().settings.dayEnd)) === span1[1]);
   await page.evaluate(() => KN.store.update((s) => { delete s.settings.dayStart; delete s.settings.dayEnd; }));
 
   await back();
-  await into("表示・操作");
+  await into("表示と操作");
   t.check("明るさは三枚の絵（自動・ライト・ダーク。いまのものに印）",
     (await page.locator(`${top} .theme-pick[data-theme]`).count()) === 3
       && (await page.locator(`${top} .theme-pick[data-theme="auto"]`).getAttribute("aria-checked")) === "true");
@@ -136,20 +136,20 @@ const { open, checker, URL: HOME } = require("./lib");
   const T0 = await page.locator(top).innerText();
   const notifyOn = await page.evaluate(() => KN.notify.enabled());
   t.check("通知・ロックの値がいまの状態（オンのものだけ・無ければオフ）",
-    (await rowOf("通知・ロック").locator(".set-val").innerText()).trim() === (notifyOn ? "通知" : "オフ") && !T0.includes("やることの時刻を知らせる"), T0.slice(0, 200));
-  const T1 = await into("通知・ロック");
+    (await rowOf("通知とロック").locator(".set-val").innerText()).trim() === (notifyOn ? "通知" : "オフ") && !T0.includes("やることの時刻に通知"), T0.slice(0, 200));
+  const T1 = await into("通知とロック");
   t.check("通知・ロックの一枚に、通知のスイッチとロックが並ぶ（前は一、二行ずつの二枚）",
-    T1.includes("やることの時刻を知らせる") && /ロック/.test(T1), T1.slice(0, 200));
+    T1.includes("やることの時刻に通知") && /ロック/.test(T1), T1.slice(0, 200));
   await back();
   const TT = await into("daily");
   t.check("daily の一枚に時間割・見直す間隔（その場で選ぶ）・置き直しの記録・取り込み・買うもの（前は席の shopping）",
-    ["今日を時間割で見る", "一日の道", "一日の始まり", "これから", "待つ", "いつか", "置き直しの記録", "外部アプリから取り込む",
-      "買うもの", "お店", "カテゴリ", "おぼえた振り分け", "「そろそろ切れそう」を出す"]
-      .every((x) => TT.includes(x)) && (await page.locator(`${top} .set-row.is-pick`, { hasText: "これから" }).count()) === 1, TT.slice(0, 240));
+    ["今日をタイムラインで表示", "1日の概要", "1日の開始時刻", "日付なし", "待ち", "いつか", "日時変更の記録", "外部アプリから取り込む",
+      "買うもの", "お店", "カテゴリ", "学習した分類", "「そろそろ切れそう」を表示"]
+      .every((x) => TT.includes(x)) && (await page.locator(`${top} .set-row.is-pick`, { hasText: "日付なし" }).count()) === 1, TT.slice(0, 240));
   await back();
   const HP = await into("連携");
   t.check("連携に同期の部屋・中継所・誕生日（小窓の組み方は Dropbox、困ったときは根っこ）",
-    ["同期の部屋", "中継所", "誕生日のショートカット"].every((x) => HP.includes(x)) && !HP.includes("小窓の組み方") && !HP.includes("エラー"), HP.slice(0, 200));
+    ["端末間の同期", "中継サーバー", "誕生日のショートカット"].every((x) => HP.includes(x)) && !HP.includes("ウィジェットの作り方") && !HP.includes("エラー"), HP.slice(0, 200));
   t.check("「カレンダー ›」はショートカット App のある端末だけ（連携の束）",
     HP.includes("カレンダー") === (await page.evaluate(() => !!(KN.ics && KN.ics.apple()))));
   await back();
@@ -160,20 +160,20 @@ const { open, checker, URL: HOME } = require("./lib");
   const D1 = await into("archive");
   /* 構2：「「あの日」を出す」は「いまごろ・年々」に、「月のまとめ」の行は外した。 */
   t.check("daily の一枚に見え方の行（いまごろ・年々・出す範囲・季節。月のまとめは無い）",
-    ["いまごろ・年々", "日記", "出す範囲", "起床・就寝の時刻", "作成・更新の時刻", "季節のひとこと", "季節の絵"]
+    ["過去の同じ時期の記録", "日記", "表示範囲", "起床・就寝の時刻", "作成・更新の時刻", "季節のひとこと", "季節の写真"]
       .every((x) => D1.includes(x)) && !/積み上げ|月のまとめ|「あの日」/.test(D1), D1.slice(0, 200));
   /* 「行数」（全文・3行・5行）は一枚の紙のときだけ効くので、時刻ごと（既定）では出さない（docs/thinking.md）。 */
-  t.check("日記は時刻ごと（既定）・行数は一枚のときだけ", /日記\s*時刻ごと/.test(D1) && !D1.includes("行数"), D1.slice(0, 200));
+  t.check("日記は時刻ごと（既定）・表示行数は一枚のときだけ", /表示形式\s*時刻ごと/.test(D1) && !D1.includes("表示行数"), D1.slice(0, 200));
   t.check("daily の一枚に書き出し（期間・年の本。月ぶんは外した）。日記を取り込む口は外した",
-    !D1.includes("月ぶんを書き出す") && D1.includes("期間を選んで書き出す") && D1.includes("年の本") && !D1.includes("日記を取り込む") && !D1.includes("一年ぶんの積み上げ"), D1.slice(-200));
+    !D1.includes("月ぶんを書き出す") && D1.includes("期間を選んで書き出す") && D1.includes("1年分の日記を書き出す") && !D1.includes("日記を取り込む") && !D1.includes("一年ぶんの積み上げ"), D1.slice(-200));
   await back();
 
   await openSettings("list");
   const SH = await into("daily");
   t.check("買うものの歯車からも daily の一枚（お店・カテゴリ・おぼえた振り分け・「そろそろ切れそう」）",
-    ["お店", "カテゴリ", "おぼえた振り分け", "「そろそろ切れそう」を出す"].every((x) => SH.includes(x)), SH.slice(-200));
+    ["お店", "カテゴリ", "学習した分類", "「そろそろ切れそう」を表示"].every((x) => SH.includes(x)), SH.slice(-200));
   /* 何も覚えていなくても「›」の先の一枚（前は知らせが出るだけだった）。 */
-  const LR = await into("おぼえた振り分け");
+  const LR = await into("学習した分類");
   t.check("おぼえた振り分けは一枚（空なら「ありません」）", LR.includes("ありません"), LR.slice(0, 120));
   await back();
   await back();
@@ -181,13 +181,13 @@ const { open, checker, URL: HOME } = require("./lib");
   await openSettings("diet");
   const H1 = await into("health");
   t.check("health の一枚に目標・気づいたこと・取り込み（ヘルスケア。中継所は連携だけ）・書き出し（AIに分析も）",
-    ["目標", "「気づいたこと」を出す", "開いたら自動で取り込む", "ヘルスケアから取り込む", "記録を書き出す", "AIに分析してもらう"]
-      .every((x) => H1.includes(x)) && !H1.includes("中継所") && !H1.includes("AIの窓口") && !H1.includes("日ごとの表"), H1.slice(0, 300));
+    ["目標", "「気づいたこと」を表示", "開いたときに自動で取り込む", "ヘルスケアから取り込む", "記録を書き出す", "AI に分析してもらう"]
+      .every((x) => H1.includes(x)) && !H1.includes("中継サーバー") && !H1.includes("AIの窓口") && !H1.includes("日ごとの表"), H1.slice(0, 300));
   await back();
   /* 12月17日：バックアップの一枚に 保存・確かめる／この端末／戻す（戻す道は全部ここ。Dropbox から戻すも）。置きかえる操作は一番下の束で墨の字と絵。 */
   const B0 = await into("バックアップ");
   t.check("バックアップ：保存・確かめる・この端末・戻す四つ（消す口も Dropbox へ行く行も無い）",
-    ["バックアップを保存", "バックアップを確かめる", "この端末", "戻す——いまの記録を置きかえる", "ファイルから戻す", "自動バックアップから戻す", "Dropbox から戻す"]
+    ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（データを上書き）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
       .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("Dropbox へ") && !B0.includes("控え"), B0.slice(0, 300));
   t.check("帯の題は「バックアップ」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "バックアップ");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {
@@ -200,13 +200,13 @@ const { open, checker, URL: HOME } = require("./lib");
   });
   t.check("戻すは一番下の束・墨の字と絵（朱の字は保存と確かめるだけ）", ink.n >= 3 && ink.lead && ink.same, JSON.stringify(ink));
   t.check("操作の行は、押していないあいだ沈んで見えない（ふつうの行と同じ地）", ink.flat, JSON.stringify(ink));
-  const DV = await into("この端末");
-  t.check("この端末：中身（点検は困ったとき）", DV.includes("iPhone の枠") && !DV.includes("記録を点検する") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
+  const DV = await into("ストレージ");
+  t.check("この端末：中身（点検は困ったとき）", DV.includes("iPhone の保存上限") && !DV.includes("データをチェック") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
   await back();
   await back();
   const DB = await into("Dropbox");
   t.check("Dropbox：つなぐ前はつなぐ三行だけ（ノートの同期は、つないだあとこの一枚に）",
-    DB.includes("Dropbox でゆるす") && !DB.includes("ノートの同期") && !DB.includes("から戻す"), DB.slice(0, 200));
+    DB.includes("Dropbox で許可") && !DB.includes("ノートの同期") && !DB.includes("から戻す"), DB.slice(0, 200));
   await back();
 
   /* ---------------- 困ったときの記録（R23） ---------------- */
@@ -234,10 +234,10 @@ const { open, checker, URL: HOME } = require("./lib");
   const parts = await page.evaluate(async () => {
     KN.store.update((s) => { s.todos.push({ id: "t-errlog", title: "大きさの試験の中身" }); });
     await new Promise((r) => setTimeout(r, 1200));
-    return KN.errlog.text().split("\n").find((l) => l.startsWith("記録 ")) || "";
+    return KN.errlog.text().split("\n").find((l) => l.startsWith("データ ")) || "";
   });
   t.check("コピーに記録の大きさと大きい棚の字数（鍵の名前と数だけ・中身は出さない）",
-    /^記録 \d+字 \| \w+ \d+/.test(parts) && !parts.includes("大きさの試験の中身"), parts);
+    /^データ \d+文字 \| \w+ \d+/.test(parts) && !parts.includes("大きさの試験の中身"), parts);
   t.check("控えは store の外の鍵（記録にも書き出しにも乗らない）",
     await page.evaluate(() => !JSON.stringify(KN.store.get()).includes("試験のエラー")
       && !KN.store.exportJSON().includes("試験のエラー") && !(localStorage.getItem("kaimono-note-v2") || "").includes("試験のエラー")));
@@ -278,33 +278,33 @@ const { open, checker, URL: HOME } = require("./lib");
 
   await openSettings("list");
   /* 12月17日：困ったときは根っこから一押し（前は 連携・ヘルプ › 困ったとき › エラーの記録）。 */
-  const errRow = rowOf("困ったとき");
+  const errRow = rowOf("困ったときは");
   t.check("根っこの「困ったとき」の右にエラーの数", /2件/.test(await errRow.innerText()), await errRow.innerText());
-  await into("困ったとき");
+  await into("困ったときは");
   await page.waitForSelector(`${top} .js-err-row`);
   const E2 = await page.locator(top).innerText();
   t.check("一覧に文・画面・ファイルと行が見える（コピーの前に中身が見える）",
     E2.includes("一覧に出るエラー") && E2.includes("screen-list.js:12"), E2.slice(0, 200));
-  t.check("まだ写していないものは「コピーした」に出ない（一度だけ）", !E2.includes("コピーした") && E2.split("一覧に出るエラー").length === 2, E2.slice(0, 300));
+  t.check("まだ写していないものは「コピー済み」に出ない（一度だけ）", !E2.includes("コピー済み") && E2.split("一覧に出るエラー").length === 2, E2.slice(0, 300));
   const snapN = await page.evaluate(() => KN.errlog.snapParts().then(() => KN.backup.list().filter((h) => !h.ls).length));
   t.check("困ったときのいちばん上に「困ったときの記録をコピー」、点検とアイコンの報告も",
-    (await page.locator(`${top} .set-row .set-title`).first().innerText()).trim() === "困ったときの記録をコピー"
-      && E2.includes("記録を点検する") && E2.includes("アイコンの報告"), E2.slice(0, 120));
-  await rowOf("困ったときの記録をコピー").click();
+    (await page.locator(`${top} .set-row .set-title`).first().innerText()).trim() === "診断情報をコピー"
+      && E2.includes("データをチェック") && E2.includes("アイコンの報告"), E2.slice(0, 120));
+  await rowOf("診断情報をコピー").click();
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
   t.check("コピーに控え一件の内訳（計・日記の日・ノート・そのほかの大きい鍵と、古い控えと同じ数。中身は出さない）",
-    snapN >= 2 && new RegExp(`^控え一件 計 \\d+字（記録 \\d+・ノート \\d+）\\| 持てている ${snapN}件 \\| 比べた控え [\\d.]+日前$`, "m").test(clip)
-      && /^ 日記の日 \d+件 \d+字 最大 \d+ \| 同じ \d+件$/m.test(clip) && /^ ノート \d+件 \d+字 最大 \d+ \| 同じ \d+件$/m.test(clip)
-      && /^ そのほか \d+鍵 \d+字 \| 同じ \d+鍵 \| .*todos \d+（違う）/m.test(clip) && !clip.includes("控えの差の試験"),
-    clip.split("\n").filter((l) => /^(控え一件| )/.test(l)).join(" / "));
+    snapN >= 2 && new RegExp(`^最新のバックアップ 計 \\d+文字（データ \\d+・ノート \\d+）\\| 保存数 ${snapN}件 \\| 比較対象 [\\d.]+日前$`, "m").test(clip)
+      && /^ 日記 \d+件 \d+文字 最大 \d+ \| 同一 \d+件$/m.test(clip) && /^ ノート \d+件 \d+文字 最大 \d+ \| 同一 \d+件$/m.test(clip)
+      && /^ その他 \d+項目 \d+文字 \| 同一 \d+項目 \| .*todos \d+（相違）/m.test(clip) && !clip.includes("控えの差の試験"),
+    clip.split("\n").filter((l) => /^(最新のバックアップ| )/.test(l)).join(" / "));
   t.check("コピーすると、一覧の中身が字になる", clip.includes("一覧に出るエラー") && clip.includes("screen-list.js:12"), clip.slice(0, 120));
   /* 写したら片付いた扱い：数から外れ、一覧の下へ。時刻は端末の時刻。枠の合計と自動の控えの大きさ。30日で消える（11月29日）。 */
   t.check("コピーの時刻は端末の時刻（UTC の Z ではない）", /^\d{4}-\d\d-\d\d \d\d:\d\d \| /m.test(clip) && !/\d\dZ \|/.test(clip), clip.slice(0, 160));
-  t.check("コピーに枠の合計と自動の控えの大きさ", /^枠 計 \d+字 \| 自動の控え \d+字$/m.test(clip));
+  t.check("コピーに枠の合計と自動の控えの大きさ", /^使用量 計 \d+文字 \| 自動バックアップ \d+文字$/m.test(clip));
   const E3 = await page.locator(top).innerText();
   t.check("コピーしたら数から外れ、「コピーした」の下に残る",
-    (await page.evaluate(() => KN.errlog.unseen().length)) === 0 && /コピーした[\s\S]*一覧に出るエラー/.test(E3), E3.slice(0, 200));
+    (await page.evaluate(() => KN.errlog.unseen().length)) === 0 && /コピー済み[\s\S]*一覧に出るエラー/.test(E3), E3.slice(0, 200));
   await page.evaluate(() => {
     const a = JSON.parse(localStorage.getItem(KN.errlog.KEY));
     a.unshift({ at: new Date(Date.now() - 31 * 864e5).toISOString(), ver: "x", kind: "error", msg: "古いエラー", file: "x.js" });
@@ -316,9 +316,9 @@ const { open, checker, URL: HOME } = require("./lib");
   t.check("写したあとのものだけを数え、コピーもそれだけ", E4.fresh.length === 1 && E4.text.includes("写したあとのエラー") && !E4.text.includes("一覧に出るエラー"),
     JSON.stringify(E4.fresh));
   await back();
-  await rowOf("困ったとき").click();
+  await rowOf("困ったときは").click();
   await page.waitForSelector(`${top} .js-err-row`);
-  await rowOf("すべて消す").click();
+  await rowOf("すべて削除").click();
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(400);
   t.check("「すべて消す」で一覧が空になる", (await page.evaluate(() => KN.errlog.list().length)) === 0
@@ -328,8 +328,8 @@ const { open, checker, URL: HOME } = require("./lib");
   });
   /* 端末の事実（roadmap-seamless の N9）：版・効く機能と最後の5回の起動。時間だけで、日付は残さない。 */
   t.check("コピーの頭に端末の事実（版・ホーム画面・persisted・field-sizing・text-autospace）",
-    /^版 \S+ \| ホーム画面 [○×] \| persisted [○×?] \| field-sizing [○×] \| text-autospace [○×]/.test(clip), clip.split("\n")[0]);
-  t.check("最後の起動（入口・組み終わりの時間）がコピーに出る", /起動 (ネット|控え|\?) \| 入口 \d+ms \| 描画 (\d+ms|\?) \| 組み終わり \d+ms/.test(clip),
+    /^バージョン \S+ \| ホーム画面 [○×] \| persisted [○×?] \| field-sizing [○×] \| text-autospace [○×]/.test(clip), clip.split("\n")[0]);
+  t.check("最後の起動（入口・組み終わりの時間）がコピーに出る", /起動 (ネットワーク|キャッシュ|\?) \| 初期化 \d+ms \| 初回描画 (\d+ms|\?) \| 構築完了 \d+ms/.test(clip),
     clip.split("\n").slice(0, 3).join(" / "));
   const P = await page.evaluate(() => KN.errlog.launches().slice(-1)[0] || {});
   t.check("最後の起動に描画の時間（最初の画面を描き終えるまで）が残る", typeof P.paint === "number" && P.paint >= P.built, JSON.stringify(P));
@@ -343,7 +343,7 @@ const { open, checker, URL: HOME } = require("./lib");
   await page.reload();
   await page.waitForFunction(() => KN.errlog && KN.errlog.launches().length === 5 && KN.errlog.launches()[4].entry !== 1, null, { timeout: 5000 }).catch(() => {});
   const L2 = await page.evaluate(() => ({ n: KN.errlog.launches().length, last: KN.errlog.launches()[4],
-    ex: KN.store.exportJSON().includes("組み終わり") || KN.store.exportJSON().includes("kaimono-note-launches") }));
+    ex: KN.store.exportJSON().includes("構築完了") || KN.store.exportJSON().includes("kaimono-note-launches") }));
   t.check("起動の控えは最後の5回だけ・読み直しを覚える・書き出しに乗らない", L2.n === 5 && L2.last && L2.last.reload === true && !L2.ex,
     JSON.stringify(L2));
   /* 裏で起動（隠れて読み込み、1.5秒後に見える）。rAF は隠れているあいだ来ない（本物どおり止めておく）。
@@ -362,11 +362,11 @@ const { open, checker, URL: HOME } = require("./lib");
   const H = await hp.evaluate(() => ({ last: KN.errlog.launches().slice(-1)[0], line: KN.errlog.text().split("\n").find((s) => s.startsWith("起動")) }));
   await hp.close();
   t.check("裏で起動したときは隠れていたあいだを描画に数えず、隠れた秒を印に残す",
-    H.last && H.last.paint < 1500 && H.last.hid >= 1 && /描画 \d+ms（隠れ\d+s除く） \| 組み終わり/.test(H.line), JSON.stringify(H));
+    H.last && H.last.paint < 1500 && H.last.hid >= 1 && /初回描画 \d+ms（非表示\d+秒を除く） \| 構築完了/.test(H.line), JSON.stringify(H));
   await openSettings("list");
-  await into("困ったとき");
+  await into("困ったときは");
   await page.waitForSelector(`${top} .js-err-row`);
-  t.check("上限（50件）だけを一行で言う", E2.includes("50件まで"));
+  t.check("上限（50件）だけを一行で言う", E2.includes("最新の50件"));
   await back();
 
   /* ---------------- 使用量（R24） ---------------- */
@@ -376,26 +376,26 @@ const { open, checker, URL: HOME } = require("./lib");
   });
   await openSettings("list");
   await into("バックアップ");
-  await rowOf("この端末").click();
-  await page.waitForFunction(() => /iPhone の枠/.test(document.querySelector(".set-layer:last-child").innerText));
+  await rowOf("ストレージ").click();
+  await page.waitForFunction(() => /iPhone の保存上限/.test(document.querySelector(".set-layer:last-child").innerText));
   const U1 = await page.locator(top).innerText();
-  t.check("使用量に AI の原文の字数が並ぶ", /AI の原文/.test(U1), U1.slice(0, 120));
-  t.check("iPhone の枠の何割か（目安）を言う", /iPhone の枠（約260万字）の(1割未満|約\d+割)/.test(U1));
-  t.check("6割に届かなければ「大きくなってきました」は出ない", !U1.includes("記録が大きくなってきました"));
+  t.check("使用量に AI の回答の字数が並ぶ", /AI の回答/.test(U1), U1.slice(0, 120));
+  t.check("iPhone の枠の何割か（目安）を言う", /iPhone の保存上限（約260万文字）の(1割未満|約\d+割)/.test(U1));
+  t.check("6割に届かなければ「大きくなってきました」は出ない", !U1.includes("データが増えてきました"));
   await back();
   const big = await page.evaluate(() => {
     const real = KN.backup.usage;
     KN.backup.usage = () => ({ ...real(), liveChars: 1700000, where: "idb" });
     return true;
   });
-  await rowOf("この端末").click();
-  await page.waitForFunction(() => /iPhone の枠/.test(document.querySelector(".set-layer:last-child").innerText));
+  await rowOf("ストレージ").click();
+  await page.waitForFunction(() => /iPhone の保存上限/.test(document.querySelector(".set-layer:last-child").innerText));
   const U2 = await page.locator(top).innerText();
   const warnColor = await page.evaluate(() => {
-    const f = [...document.querySelectorAll(".set-layer:last-child .set-foot")].find((x) => x.textContent.includes("大きくなってきました"));
+    const f = [...document.querySelectorAll(".set-layer:last-child .set-foot")].find((x) => x.textContent.includes("データが増えてきました"));
     return f ? getComputedStyle(f).color === getComputedStyle(document.querySelector(".set-layer:last-child .set-foot")).color : null;
   });
-  t.check("6割を越えたら一行「記録が大きくなってきました」（約7割）", big && U2.includes("約7割") && U2.includes("記録が大きくなってきました"),
+  t.check("6割を越えたら一行「データが増えてきました」（約7割）", big && U2.includes("約7割") && U2.includes("データが増えてきました"),
     (U2.match(/iPhone[^\n。]*。[^\n。]*。?/) || [""])[0]);
   t.check("その一行で色を変えない", warnColor === true, String(warnColor));
   await back();
@@ -403,11 +403,11 @@ const { open, checker, URL: HOME } = require("./lib");
   /* 速い一押しでも行は必ず一度沈んで見え、奥へ入った行は沈んだまま待ち、戻るとすっと消える（iPhone の設定と同じ。
      motion.js の .is-act・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
   while (await page.locator(`${top} .js-back`).isVisible() && await page.locator("#screen-settings .set-layer").count() > 1) await back();
-  const inRow = rowOf("表示・操作");
+  const inRow = rowOf("表示と操作");
   await inRow.scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
   await page.evaluate(() => {
-    const row = [...document.querySelectorAll("#screen-settings .set-layer:first-child .set-row")].find((r) => r.textContent.includes("表示・操作"));
+    const row = [...document.querySelectorAll("#screen-settings .set-layer:first-child .set-row")].find((r) => r.textContent.includes("表示と操作"));
     const none = getComputedStyle(row).backgroundColor;
     window.__sink = { act: 0, seen: 0, went: () => row.classList.contains("is-went") && getComputedStyle(row).backgroundColor !== none,
       clear: () => !/is-(act|went|came)/.test(row.className) && getComputedStyle(row).backgroundColor === none };

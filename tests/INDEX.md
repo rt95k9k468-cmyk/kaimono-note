@@ -112,7 +112,7 @@
 | `when-live.js` | やること紙で、打った字の「いつ」を空きを打った時点で欄へ移す（「10:00 病」→ 題は病院・時刻10:00） |
 | `tl-layout.js` | 今日の面の物差し（純関数）：列・短い札は60pxの継ぎ目・長さ未定・畳み・y・一日の帯とT2 |
 | `when-fields.js` | 日付と時刻の欄を画面で、欄ごとに（U8）。 |
-| `words.js` | 言葉の札（roadmap-unify の U10、docs/look.md の「言葉の札」）。 |
+| `words.js` | 言葉の札（docs/look.md）。内輪語・もう使わない言い方が画面の字に戻らない。 |
 | `del-rule.js` | 消すときの決まり（roadmap-unify の U11、docs/look.md の「消すとき」）。 |
 | `sky.js` | 帯の空（2026年10月7日、docs/sky.md）。**門に入れた。 |
 | `row-heights.js` | 行の背丈（roadmap-unify の U12、docs/look.md の「行の背丈」）。 |
@@ -127,7 +127,7 @@
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
 | `export-nudge.js` | 週に一度の控え。記録が少ないうちは出さない・手の書き出しから7日で「週に一度の控え」（6日は出さない）・「あとで」「保… |
 | `look-1008.js` | 見た目の三つ：数を読ませる所は詰まった数字・買うものは棚ごとの表・「あの日」は地も角も無し。 |
-| `drink-sleep.js` | 気づいたことの「飲んだ晩の睡眠」（docs/health.md）。 |
+| `drink-sleep.js` | 気づいたことの「飲んだ日の睡眠」（docs/health.md）。 |
 | `insights-urges.js` | 気づいたことの「飲みたくなったとき」（docs/health.md の D9）。 |
 | `insights-expenditure.js` | 記録から逆算した消費（docs/health.md）。 |
 | `weight-trend.js` | 体重の線と「平均」（docs/health.md の10月8日）。 |

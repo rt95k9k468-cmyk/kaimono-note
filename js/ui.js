@@ -839,9 +839,9 @@
         /* 「捨てる」ほうを ok に：confirm は流された（外を押した・Escape）ときに false を返し、紙は開いたまま＝安全側。 */
         confirm({
           title: why ? why.text : "保存できませんでした",
-          message: "書きかけのものが残っています。",
-          okLabel: "保存しない",
-          cancelLabel: "書きつづける",
+          message: "入力した内容が残っています。",
+          okLabel: "破棄",
+          cancelLabel: "編集を続ける",
           danger: true,
         }).then((drop) => { if (drop) close(); });
       }, 80);
@@ -1100,7 +1100,7 @@
           <button class="icon-btn js-close" aria-label="閉じる">${icon("close")}</button>
           <h2 class="sheet-title">${titleMark ? html`<span class="sheet-mark">${titleMark}</span>` : ""}${KN.util.figured(title || "")}</h2>
           ${menu && menu.length
-            ? html`<button class="icon-btn js-menu" aria-label="ほかの操作" aria-haspopup="menu">${icon("more")}</button>`
+            ? html`<button class="icon-btn js-menu" aria-label="その他の操作" aria-haspopup="menu">${icon("more")}</button>`
             : ""}
         </header>
         <div class="sheet-body"></div>
@@ -1784,7 +1784,7 @@
      背景の作法が同じであるほうが、覚え直しがありません。 */
   function actionSheet(items, title) {
     const box = node(html`<div class="act-list"></div>`);
-    const handle = sheet({ title: title || "ほかの操作", content: box, as: "dialog" });
+    const handle = sheet({ title: title || "その他の操作", content: box, as: "dialog" });
     (items || []).forEach((it) => {
       const row = node(html`
         <button type="button" class="act-row ${it.danger ? "is-danger" : ""}">
@@ -1989,7 +1989,7 @@
     (items || []).forEach((it) => {
       const label = typeof it.label === "function" ? it.label() : it.label;
       const b = node(html`
-        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${it.icon === "star" && /^★を/.test(label) ? html`<span class="sr-only">★を</span>${label.slice(2)}` : label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
+        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         p.close();
@@ -2096,13 +2096,13 @@
       remove() は store の remove* と同じく、戻す関数を返す。sheet() はその紙、after() は描き直し。
       確かめの紙を出すのは、まとめて消す・戻せない・設定の奥だけ（docs/look.md の「消すとき」）。 */
   function delMenu(remove, { sheet, after } = {}) {
-    return [{ id: "delete", label: "消す", icon: "trash", danger: true, onPick: () => {
+    return [{ id: "delete", label: "削除", icon: "trash", danger: true, onPick: () => {
       const undo = remove();
       /* さっき消したもの（store の keepGone）。 */
       if (KN.store.keepGone) KN.store.keepGone(undo);
       if (sheet) sheet().close();
       if (after) after();
-      toast("消しました", { action: { label: "元に戻す", onClick: () => { undo(); if (after) after(); } } });
+      toast("削除しました", { action: { label: "元に戻す", onClick: () => { undo(); if (after) after(); } } });
     } }];
   }
 
@@ -2466,7 +2466,7 @@
         const y = new Date().getFullYear();
         const vy = inp.value ? Number(inp.value.slice(0, 4)) : y;
         /* data-chips … 暦の上の札（用事の紙の札と同じ形）。past＝記録の日（今日・昨日・おととい）、next＝これからの日（今日・明日・あさって）。 */
-        const near = { past: [["今日", 0], ["昨日", -1], ["おととい", -2]], next: [["今日", 0], ["明日", 1], ["あさって", 2]] }[inp.dataset.chips];
+        const near = { past: [["今日", 0], ["昨日", -1], ["おととい", -2]], next: [["今日", 0], ["明日", 1], ["明後日", 2]] }[inp.dataset.chips];
         const chips = near ? near.map(([say, n]) => ({ id: KN.util.shiftDay(KN.util.todayKey(), n), label: say })) : null;
         const p = kind === "time" ? popTime(btn, opts)
           : kind === "far" ? popDate(btn, { ...opts, years: [Math.min(y - 1, vy), Math.max(y + 10, vy)] })
@@ -2513,7 +2513,7 @@
   function takeGone(back) {
     const g = KN.store.takeGoneUp();
     if (!g || !back) return;
-    toast("消しました", { action: { label: "元に戻す", onClick: () => KN.store.putBackGone(g) } });
+    toast("削除しました", { action: { label: "元に戻す", onClick: () => KN.store.putBackGone(g) } });
   }
 
   /* 押せるもの（「元に戻す」ほか）が付くトーストは、次にほかを押すまで残す。上限だけ持つ——
@@ -2802,19 +2802,19 @@
       <div class="stack">
         <label class="field">
           <span class="field-label" aria-hidden="true">${icon("search")}</span>
-          <input class="input js-q" placeholder="絵をさがす"
-                 autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="絵をさがす">
+          <input class="input js-q" placeholder="アイコンを検索"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="アイコンを検索">
         </label>
         <button type="button" class="icon-line js-report-toggle" aria-pressed="false">
           <span class="icon-line-i">${icon("flag")}</span>
-          <span class="icon-report-text">この絵はちがう、と記録する</span>
+          <span class="icon-report-text">アイコンが違うと報告</span>
         </button>
         <div class="js-grids"></div>
       </div>
     `);
     const grids = body.querySelector(".js-grids");
     const q = body.querySelector(".js-q");
-    const handle = sheet({ title: "アイコンを選ぶ", content: body });
+    const handle = sheet({ title: "アイコンを選択", content: body });
 
     let armed = false;
     const reportBtn = body.querySelector(".js-report-toggle");
@@ -2823,8 +2823,8 @@
       reportBtn.classList.toggle("is-on", armed);
       reportBtn.setAttribute("aria-pressed", String(armed));
       reportBtn.querySelector(".icon-report-text").textContent = armed
-        ? "次に選ぶ絵を「ちがう」として記録します"
-        : "この絵はちがう、と記録する";
+        ? "正しいアイコンを選んでください"
+        : "アイコンが違うと報告";
     });
 
     function choose(key) {
@@ -2834,7 +2834,7 @@
           text: text || "", screen: o.screen, gotIcon: gotIcon || "",
           kind: gotIcon ? "wrong" : "missing", chosen: key || "",
         });
-        toast("記録しました");
+        toast("報告を保存しました");
       }
       o.onChoose(key || null);
       handle.close();
@@ -2929,17 +2929,17 @@
              飛ばして、いま打った言葉を直接記録する一本道）。 */
           const empty = node(html`
             <div>
-              <p class="icon-none">「${query}」に合う絵はありません</p>
+              <p class="icon-none">「${query}」に一致するアイコンはありません</p>
               <button type="button" class="icon-line js-report-empty">
                 <span class="icon-line-i">${icon("flag")}</span>
-                <span class="icon-report-text">「${query}」の絵が無い、と記録する</span>
+                <span class="icon-report-text">「${query}」のアイコンがないと報告</span>
               </button>
             </div>
           `);
           empty.querySelector(".js-report-empty").addEventListener("click", () => {
             const gotIcon = o.guess(query) || "";
             store.addIconReport({ text: query, screen: o.screen, gotIcon, kind: gotIcon ? "wrong" : "missing" });
-            toast("記録しました");
+            toast("報告を保存しました");
           });
           grids.append(empty);
           return;
@@ -2955,7 +2955,7 @@
       const auto = node(html`
         <button type="button" class="icon-line js-auto" aria-pressed="${String(!cur)}">
           <span class="icon-line-i">${mark}</span>
-          <span class="icon-report-text">おまかせにする${o.autoSub ? html`<small>${o.autoSub}</small>` : ""}</span>
+          <span class="icon-report-text">自動で選ぶ${o.autoSub ? html`<small>${o.autoSub}</small>` : ""}</span>
           ${cur ? "" : icon("check")}
         </button>
       `);
@@ -3226,7 +3226,7 @@
     const paintClear = () => {
       const open = !els.searchWrap || !els.searchWrap.hidden;
       els.searchClear.hidden = !(els.search.value || open);
-      els.searchClear.setAttribute("aria-label", els.search.value ? "検索をクリア" : "探す窓を閉じる");
+      els.searchClear.setAttribute("aria-label", els.search.value ? "検索をクリア" : "検索を閉じる");
     };
 
     els.searchBtn.addEventListener("click", () => {

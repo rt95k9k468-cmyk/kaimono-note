@@ -148,7 +148,7 @@
   function hold() {
     const done = () => Promise.resolve();
     const nop = () => {};
-    const no = () => Promise.reject(new Error("iPhoneで操作できます"));
+    const no = () => Promise.reject(new Error("この操作は iPhone で行ってください"));
     const put = (M, over) => { if (M) Object.assign(M, over); };
     put(KN.liveIdb, { start: done, ready: done, afterWrite: nop, note: nop, flush: done });
     const shelf = {
@@ -166,7 +166,7 @@
       prune: done, restore: no, clear: no, markExported: nop, settleLost: nop, mergeNotes: no,
       lost: () => null, doubt: () => null, checked: done,
     });
-    const off = () => Promise.resolve({ ok: false, off: true, error: "iPhoneで操作できます", added: 0, updated: 0, skipped: 0 });
+    const off = () => Promise.resolve({ ok: false, off: true, error: "この操作は iPhone で行ってください", added: 0, updated: 0, skipped: 0 });
     put(KN.healthRelay, { watch: nop, pull: off, pullAndImport: off, pullNow: off, takeInbox: off });
     put(KN.bell, { init: nop, sync: done, flush: nop, start: done, absorb: nop, noteRung: nop, active: () => false });
     put(KN.notify, { init: nop, tick: nop });
@@ -199,7 +199,7 @@
         else I.post(KN.util.todayKey(), null, "", "今日");
         return;
       }
-      KN.ui.toast("iPhoneで操作できます");
+      KN.ui.toast("この操作は iPhone で行ってください");
     };
     ["pointerdown", "click"].forEach((t) => document.addEventListener(t, stop, true));
   }

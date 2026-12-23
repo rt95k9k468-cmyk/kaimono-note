@@ -55,7 +55,7 @@
 
   async function deriveKey(passphrase, salt, iter) {
     const s = subtle();
-    if (!s) throw new Error("この端末は WebCrypto を持っていません");
+    if (!s) throw new Error("この端末は WebCrypto に対応していません");
     const material = await s.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
     return s.deriveKey(
       { name: "PBKDF2", salt, iterations: iter || ITER, hash: "SHA-256" },

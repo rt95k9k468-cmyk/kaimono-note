@@ -221,14 +221,14 @@
       const a = src.indexOf("<note>", i);
       if (a < 0) break;
       const b = src.indexOf("</note>", a);
-      if (b < 0) { book.bad.push(`${fileName} の終わり`); break; }
+      if (b < 0) { book.bad.push(`${fileName} の末尾`); break; }
       i = b + 7;
       const piece = src.slice(a, i);
       const doc = new DOMParser().parseFromString(piece, "application/xml");
       const el = doc.documentElement;
       if (!el || el.localName !== "note" || doc.getElementsByTagName("parsererror").length) {
         const t = /<title>([\s\S]*?)<\/title>/.exec(piece);
-        book.bad.push(t ? t[1].trim() : `${book.notes.length + book.bad.length + 1}件め`);
+        book.bad.push(t ? t[1].trim() : `${book.notes.length + book.bad.length + 1}件目`);
         continue;
       }
       const got = { table: 0, crypt: 0 };
@@ -239,7 +239,7 @@
         data: textIn(r, "data"),
       }));
       let body;
-      try { body = enml(textIn(el, "content"), got); } catch (_) { book.bad.push(textIn(el, "title").trim() || `${book.notes.length + 1}件め`); continue; }
+      try { body = enml(textIn(el, "content"), got); } catch (_) { book.bad.push(textIn(el, "title").trim() || `${book.notes.length + 1}件目`); continue; }
       const created = enDate(textIn(el, "created"));
       book.notes.push({
         title: textIn(el, "title").replace(/\s+/g, " ").trim(),
@@ -431,7 +431,7 @@
     const books = [];
     const zips = files.filter((f) => /\.zip$/i.test(f.name));
     if (zips.length && KN.noteNotion) {
-      KN.ui.toast("読んでいます");
+      KN.ui.toast("読み込んでいます");
       books.push(await KN.noteNotion.read(zips).catch(() => ({ kind: "notion", notebook: "", notes: [], bad: zips.map((f) => f.name) })));
     }
     for (const f of files) {
@@ -442,7 +442,7 @@
       books.push(b);
     }
     await KN.notes.ready();
-    if (KN.notes.state() !== "on") { KN.ui.toast("ノートを開けない日なので、取り込めません"); return; }
+    if (KN.notes.state() !== "on") { KN.ui.toast("ノートを開けないため、取り込めません"); return; }
     const have = haveKeys();
     const P = S();
     const body = node(html`<div class="stack"></div>`);
@@ -453,7 +453,7 @@
     if (books.some((b) => b.kind !== "notion" && b.notes.length) && KN.notes.notebooks().includes("archive")) {
       const f = node(html`
         <label class="field">
-          <span class="field-label">archive の中へ</span>
+          <span class="field-label">archive 内の保存先</span>
           <input class="input" value="${into.name}" enterkeyhint="done" autocomplete="off" spellcheck="false">
         </label>`);
       f.querySelector("input").addEventListener("input", (e) => { into.name = e.target.value; });
@@ -473,48 +473,48 @@
         row("ノート", c.notes),
         c.img ? row("画像", c.img) : null,
         c.pdf ? row("PDF", c.pdf) : null,
-        c.table ? row(b.kind === "notion" ? "表" : "表のあるノート", c.table) : null,
+        c.table ? row(b.kind === "notion" ? "表" : "表を含むノート", c.table) : null,
         c.had ? row("取り込み済み", c.had) : null
       ));
       const drop = P.card(
-        b.flat ? row("落ちる：階層", "") : null,
-        c.other ? row("落ちる：ほかの添付", c.other) : null,
-        c.crypt ? row("落ちる：暗号化した文", c.crypt) : null,
-        c.reminder ? row("落ちる：リマインダー", c.reminder) : null
+        b.flat ? row("取り込めないもの：階層", "") : null,
+        c.other ? row("取り込めないもの：その他の添付ファイル", c.other) : null,
+        c.crypt ? row("取り込めないもの：暗号化されたテキスト", c.crypt) : null,
+        c.reminder ? row("取り込めないもの：リマインダー", c.reminder) : null
       );
       if (drop) body.append(drop);
       /* フォルダ無しの書き出し（js/note-notion.js の flatOf）。取り込んでから書き出し直すと、取り込み済みは飛ばすので
          階層は直らない——先に言う。 */
-      if (b.flat) body.append(P.more("階層ごと取り込むには", "Notion の書き出しで「サブページ用のフォルダを作成（Create folders for subpages）」を入れて書き出し直し、zip は開かずにそのまま選ぶ"));
-      if (c.others.length) body.append(P.more("ほかの添付", c.others.join(" ／ ")));
+      if (b.flat) body.append(P.more("階層も取り込むには", "Notion の書き出しで「サブページ用のフォルダーを作成（Create folders for subpages）」をオンにし、もう一度書き出してください。zip ファイルは、解凍せずにそのまま選択してください。"));
+      if (c.others.length) body.append(P.more("その他の添付ファイル", c.others.join(" ／ ")));
     });
-    if (bad.length) body.append(P.card(row("読めないもの", bad.length)), P.more("読めないもの", bad.join(" ／ ")));
+    if (bad.length) body.append(P.card(row("読み込めないもの", bad.length)), P.more("読み込めないもの", bad.join(" ／ ")));
     const foot = node(html`<div class="stack gap-2"><button class="btn btn-primary js-go">${icon("download")}<span class="js-word">取り込む</span></button></div>`);
     const go = foot.querySelector(".js-go");
     if (!total) go.disabled = true;
     let closed = false;
     let busy = false;
-    const h = KN.ui.sheet({ title: "取り込む", content: body, footer: foot, onClose: () => { closed = true; } });
+    const h = KN.ui.sheet({ title: "ノートを取り込む", content: body, footer: foot, onClose: () => { closed = true; } });
     go.addEventListener("click", async () => {
       if (busy || !total) return;
-      if (books.some((b) => b.notes.length && !b.notebook.trim())) { KN.ui.toast("ノートブックの名前を入れてください"); return; }
+      if (books.some((b) => b.notes.length && !b.notebook.trim())) { KN.ui.toast("ノートブックの名前を入力してください"); return; }
       busy = true;
       go.disabled = true;
       const word = foot.querySelector(".js-word");
-      word.textContent = "バックアップを取っています";
+      word.textContent = "バックアップを作成しています";
       const snap = KN.backup && KN.backup.take ? await KN.backup.take("取り込む前", { force: true }).catch(() => "failed") : "failed";
       if (snap === "failed") {
         busy = false;
         go.disabled = false;
         word.textContent = "取り込む";
-        KN.ui.toast("バックアップを取れなかったので、取り込んでいません", { long: true });
+        KN.ui.toast("バックアップを作成できなかったため、取り込みを中止しました", { long: true });
         return;
       }
       let res;
       try {
         res = await run(books, (d, all) => { word.textContent = `取り込んでいます ${d} / ${all}`; }, () => closed);
       } catch (_) {
-        KN.ui.toast("ノートを保存できませんでした。同じファイルをもう一度選ぶと続きから取り込みます", { long: true });
+        KN.ui.toast("ノートを保存できませんでした。同じファイルをもう一度選択すると、続きから取り込みます", { long: true });
         if (!closed) h.close();
         return;
       }
@@ -528,9 +528,9 @@
         KN.ui.toast(res.done < res.total ? "途中まで取り込みました" : "取り込みました");
         return;
       }
-      if (closed) { KN.ui.toast("取り込みました（読めない添付がありました）", { long: true }); return; }
+      if (closed) { KN.ui.toast("取り込みました（一部の添付ファイルを除く）", { long: true }); return; }
       body.innerHTML = "";
-      body.append(P.card(row("読めない添付", res.fails.length)), P.more("読めない添付", res.fails.join(" ／ ")));
+      body.append(P.card(row("読み込めない添付ファイル", res.fails.length)), P.more("読み込めない添付ファイル", res.fails.join(" ／ ")));
       word.textContent = "取り込みました";
     });
   }
@@ -541,7 +541,7 @@
     if (!D || !D.putImport || !D.status().connected) return;
     const day = U.dayKey(new Date(batch));
     (async () => { for (const f of files) await D.putImport(day, f); })()
-      .catch(() => KN.ui.toast("元のファイルを Dropbox に置けませんでした", { long: true }));
+      .catch(() => KN.ui.toast("元のファイルを Dropbox に保存できませんでした", { long: true }));
   }
 
   /** 取り込みの一覧（取り消せるノートのあるものだけ。新しい順）。名前は冊の名前（Evernote の入れ物の中は、
@@ -573,7 +573,7 @@
 
   /** 設定の「取り込む」。取り消せる取り込みも、整理するもの・戻せる整理も無ければ、そのままファイルを選ぶ。 */
   function open() {
-    if (!KN.notes || KN.notes.state() !== "on") { KN.ui.toast("ノートを読み込んでいるところです。少し待ってから、もう一度押してください"); return; }
+    if (!KN.notes || KN.notes.state() !== "on") { KN.ui.toast("ノートを読み込み中です。少し待ってから、もう一度お試しください"); return; }
     const list = batches();
     const O = KN.noteOrganize;
     const tidy = !!O && !O.empty(O.plan());
@@ -584,23 +584,23 @@
     let h = null;
     const shut = () => { if (h) h.close(); };
     const body = node(html`<div class="stack"></div>`);
-    body.append(P.card(P.navRow({ ico: "paper", tint: P.TINT.sub, title: "ファイルを選ぶ", onTap: () => { shut(); pick(); } })));
-    if (tidy) body.append(P.card(P.navRow({ ico: "book", tint: P.TINT.cat, title: "取り込んだノートを整理する", onTap: () => { shut(); O.preview(); } })));
-    if (linkable) body.append(P.card(P.navRow({ ico: "indent", tint: P.TINT.cat, title: "リンクのとおりに中へ", onTap: () => { shut(); O.linkPreview(); } })));
-    if (runs.length) body.append(P.card(runs.map((at) => P.dangerRow({ ico: "undo", title: `${whenOf(at)}の整理を戻す`, onTap: () => O.undo(at, shut) }))));
+    body.append(P.card(P.navRow({ ico: "paper", tint: P.TINT.sub, title: "ファイルを選択", onTap: () => { shut(); pick(); } })));
+    if (tidy) body.append(P.card(P.navRow({ ico: "book", tint: P.TINT.cat, title: "取り込んだノートを整理", onTap: () => { shut(); O.preview(); } })));
+    if (linkable) body.append(P.card(P.navRow({ ico: "indent", tint: P.TINT.cat, title: "リンクに沿って階層化", onTap: () => { shut(); O.linkPreview(); } })));
+    if (runs.length) body.append(P.card(runs.map((at) => P.dangerRow({ ico: "undo", title: `${whenOf(at)}の整理を元に戻す`, onTap: () => O.undo(at, shut) }))));
     const named = (bs) => (bs.length > 3 ? `${bs.slice(0, 3).join("・")} ほか` : bs.join("・"));
     if (list.length) body.append(P.card(list.map((b) => P.dangerRow({
-      ico: "undo", title: `${whenOf(b.batch)}${b.books.length ? `（${named(b.books)}）` : ""}${b.n}件を取り消す`,
+      ico: "undo", title: `${whenOf(b.batch)}${b.books.length ? `（${named(b.books)}）` : ""} の${b.n}件を取り消す`,
       onTap: () => KN.ui.confirm({
-        title: "この取り込みを取り消す", message: "取り込んだあと直したノートは残します。", okLabel: "取り消す", danger: true,
+        title: "取り込みを取り消す", message: "取り込んだ後に編集したノートは残ります。", okLabel: "取り消す", danger: true,
       }).then((ok) => {
         if (!ok) return;
         KN.notes.unimport(b.batch);
         if (h) h.close();
-        KN.ui.toast("最近削除へ移しました");
+        KN.ui.toast("「最近削除した項目」に移動しました");
       }),
     }))));
-    h = KN.ui.sheet({ title: "取り込む", content: body });
+    h = KN.ui.sheet({ title: "ノートを取り込む", content: body });
   }
 
   /* ---------------- 受け口 inbox-notes/（notes.md「F7 後半」） ----------------

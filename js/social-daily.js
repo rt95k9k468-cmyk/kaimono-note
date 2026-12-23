@@ -65,7 +65,7 @@
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
           <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${+b.date.slice(5, 7)}/${+b.date.slice(8)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
-          ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を済みにする">${icon("check")}</button>`}
+          ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>`}
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
       if (!many) li.querySelector(".js-done").addEventListener("click", () => S().react(s, "done"));

@@ -1577,7 +1577,7 @@
       }
       if (!taken && Date.now() - handAt < HAND_MS && Date.now() - refusedAt > 1500 && KN.ui) {
         refusedAt = Date.now();
-        KN.ui.toast("iPhoneで操作できます");
+        KN.ui.toast("この操作は iPhone で行ってください");
       }
     }
     version++;
@@ -1669,7 +1669,7 @@
       if (!sessionStorage.getItem(YIELD_KEY)) return;
       sessionStorage.removeItem(YIELD_KEY);
     } catch (_) { return; }
-    if (KN.ui && KN.ui.toast) KN.ui.toast("ほかの窓の分を読みこみました");
+    if (KN.ui && KN.ui.toast) KN.ui.toast("ほかのウィンドウでの変更を読み込みました");
   }
 
   /* 記録の数（countsOf の合計）。 */
@@ -1997,7 +1997,7 @@
   /* 名前 → 棚。**絵の引き当てが先**：product-icons.js の見出し（野菜・菓子…）を棚に読み替える（言葉の表を二つ持たない）。
      見出しと棚がずれる鍵は KEY_SHELF、絵が黙る言葉と銘柄だけ CATEGORY_HINTS。当たりは tests/shop-sheet-v2.js が数える。 */
   const SECTION_SHELF = { "野菜": "c-veg", "果物": "c-veg", "肉・魚": "c-meat", "パン・主食": "c-food", "調味料・粉": "c-food", "菓子": "c-food",
-    "乳製品・卵": "c-cold", "大豆製品・和のもの": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
+    "乳製品・卵": "c-cold", "大豆製品・和食材": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
     "衛生・美容": "c-daily", "キッチン道具": "c-daily", "文具・書類": "c-daily", "衣類": "c-daily", "家具・寝具": "c-daily", "家電・機器": "c-daily",
     "工具・DIY": "c-daily", "ベビー・こども": "c-daily" };
   const keysOf = (o) => Object.entries(o).flatMap(([to, ks]) => ks.split(" ").map((k) => [k, to]));
@@ -3681,8 +3681,8 @@
 
      **並べるだけ**で、多い・少ない・原因は言わない。daily には出さない（daily は評価しない）。
      時刻は控えの「前に置いていた時刻」、長さは用事の「決めていた長さ」（控えは長さを持たないので、いまの長さ）。 */
-  const PARTS = [["朝", 5 * 60, 11 * 60], ["昼", 11 * 60, 15 * 60], ["夕", 15 * 60, 18 * 60], ["夜", 18 * 60, 29 * 60]];
-  const LENS_D1 = [["15分まで", 0, 15], ["30分まで", 16, 30], ["1時間まで", 31, 60], ["1時間より長い", 61, 1e9]];
+  const PARTS = [["朝", 5 * 60, 11 * 60], ["昼", 11 * 60, 15 * 60], ["夕方", 15 * 60, 18 * 60], ["夜", 18 * 60, 29 * 60]];
+  const LENS_D1 = [["15分以内", 0, 15], ["16〜30分", 16, 30], ["31〜60分", 31, 60], ["1時間超", 61, 1e9]];
   function slipFacts(days = 28) {
     const from = KN.util.shiftDay(KN.util.todayKey(), -(days - 1));
     /* fine は分け方を見直す材料（D1 の見直し・2026年10月27日）。区切らない生の数：時（0–23）・曜日（0=日。
@@ -3692,7 +3692,7 @@
     PARTS.forEach(([k]) => { out.parts[k] = 0; });
     out.parts["時刻なし"] = 0;
     LENS_D1.forEach(([k]) => { out.lens[k] = 0; });
-    out.lens["決めていない"] = 0;
+    out.lens["未設定"] = 0;
     get().todos.forEach((t) => {
       if (t.trace) return;
       const recent = (t.slips || []).filter((x) => x.on >= from);
@@ -3712,7 +3712,7 @@
       });
       const len = Number(t.minutes) > 0 ? Number(t.minutes) : 0;
       const lh = len ? LENS_D1.find(([, a, b]) => len >= a && len <= b) : null;
-      out.lens[lh ? lh[0] : "決めていない"]++;
+      out.lens[lh ? lh[0] : "未設定"]++;
       fine.mins[len] = (fine.mins[len] || 0) + 1;
     });
     return out;
@@ -5539,7 +5539,7 @@
      list は消した一件を除く（{ all: true } で含める）。返す一件は写し（直すのは update で）。 */
   function socialShelf(kind) {
     const sh = socialShelves()[kind];
-    if (!sh) throw new Error("social: 知らない棚 " + kind);
+    if (!sh) throw new Error("social: 不明な種類 " + kind);
     return sh;
   }
   const socialCopy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
@@ -5598,23 +5598,23 @@
      買うものしか拾わない migrateV1 が**空の state** を返して、全部を
      置き換えていました（しかも「復元しました」と出ました）。 */
   const NOT_BACKUP = {
-    "daily-month": "日記の月の書き出しです",
-    "diary-sealed": "日記の取り込み道具で作ったファイルです",
+    "daily-month": "日記の書き出しファイルです",
+    "diary-sealed": "日記の取り込み用ファイルです",
   };
 
   /** 読んで、確かめて、戻せる形にします。**何も書き換えません。**
       バックアップでなければ、理由を言う Error を投げます。 */
   function readBackup(text) {
     let parsed;
-    try { parsed = JSON.parse(text); } catch (err) { throw new Error("JSON として読めないファイルです"); }
+    try { parsed = JSON.parse(text); } catch (err) { throw new Error("JSON 形式のファイルではありません"); }
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("形式が正しくありません");
     // 丸ごとのバックアップ（書き出し・自動の控え）は kind を持ちません。
-    if (parsed.kind) throw new Error(`${NOT_BACKUP[parsed.kind] || "丸ごとのバックアップではないファイルです"}。バックアップではありません`);
+    if (parsed.kind) throw new Error(`${NOT_BACKUP[parsed.kind] || "完全なバックアップのファイルではありません"}。バックアップではありません`);
     if (parsed.app && parsed.app !== "kaimono-note") throw new Error("くらしノートのファイルではありません");
     if (parsed.schema >= 2) return { parsed, next: reconcile(parsed) };
     // 古い形（v1）は、買うものを必ず持っていました。
     if (Array.isArray(parsed.products)) return { parsed, next: migrateV1(parsed) };
-    throw new Error("バックアップの形をしていません");
+    throw new Error("バックアップの形式ではありません");
   }
 
   /* 控えの付けたし（元に書かない欄）：exportedAt・app・lsSeq と、名前が …Book で終わるもの

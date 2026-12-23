@@ -136,8 +136,8 @@
     lastTry = Date.now();
     retryable = false;
     try {
-      if (store.loadError()) throw new Error("記録が読めなかった日なので、棚には触れません");
-      if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、大きな保存場所が使えません");
+      if (store.loadError()) throw new Error("データを読み込めなかったため、保存領域は更新しません");
+      if (!KN.idb || !KN.idb.available()) throw new Error("この端末では、容量の大きい保存領域を使用できません");
       retryable = true;
       await reconcile(await readAll());
       phase = "on";
@@ -356,7 +356,7 @@
   }
 
   const notReady = () => new Error(phase === "off"
-    ? "過去のやることの棚を読めない日です" : "過去のやることを読み込んでいるところです");
+    ? "過去のやることの保存領域を読み込めません" : "過去のやることを読み込み中です");
 
   /* 書きかけを出して、棚への書き足しが済むまで待つ。 */
   async function settleWrites() {
@@ -364,7 +364,7 @@
     store.flush();
     /* 読み直しは idle() に入らない——約束を待つ（すぐ果たされる idle() だけで回すと、IDB の返事を受けられず頁ごと止まる）。 */
     do { await idle(); if (resyncP) await resyncP; } while (busy || batch || resyncing);
-    if (phase !== "on" || !known || !committed) throw new Error("棚への書き足しが止まっています");
+    if (phase !== "on" || !known || !committed) throw new Error("保存領域の更新が止まっています");
   }
 
   /**

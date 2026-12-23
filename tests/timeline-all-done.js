@@ -69,7 +69,7 @@ const DAY = "2026-10-28";
   let r = await read();
   c.check("みな済ませたら、物差しの中に一枚の札（まだの札・畳んだ空きは無い）", r.rest && r.tl && !r.rows && !r.folds && r.done === 3, JSON.stringify(r));
   c.check("札は「ぜんぶ済みました」と、夜は月「おやすみなさい」。数は出さない",
-    r.title === "ぜんぶ済みました" && r.say === "おやすみなさい" && r.art === "moon" && r.digits === false, JSON.stringify(r));
+    r.title === "すべて完了しました" && r.say === "おやすみなさい" && r.art === "moon" && r.digits === false, JSON.stringify(r));
   c.check("「いま」の時刻の札が出て、札の高さの中に居る", r.now && r.nowIn, JSON.stringify(r));
   c.check("棒は時計が通ったところまで色（22:00〜23:00 の 1/3）", Math.abs(r.pass - 1 / 3) < 0.01, String(r.pass));
   c.check("札の頭と下に時刻（22:00・23:00）", r.hours.join("/") === "22:00/23:00", JSON.stringify(r.hours));
@@ -79,7 +79,7 @@ const DAY = "2026-10-28";
   await page.clock.setFixedTime(new Date(2026, 9, 28, 14, 5));
   await enter();
   r = await read();
-  c.check("昼は日「あとは、ごゆっくり」", r.rest && r.say === "あとは、ごゆっくり" && r.art === "sun" && r.nowIn, JSON.stringify(r));
+  c.check("昼は日「あとはごゆっくり」", r.rest && r.say === "あとはごゆっくり" && r.art === "sun" && r.nowIn, JSON.stringify(r));
   await page.clock.setFixedTime(new Date(2026, 9, 28, 18, 40));
   await enter();
   r = await read();

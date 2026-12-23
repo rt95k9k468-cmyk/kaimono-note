@@ -452,11 +452,11 @@ const { open, checker, toShop } = require("./lib.js");
   if (q) { await T("touchEnd"); await wait(600); }
   c.check("ノートの行：押さえたまま出た小窓を、なぞって選べる", !!nt && nt.n > 1 && ntOver.over === 0 && (await menu()).n === 0, JSON.stringify({ q, nt, ntOver }));
 
-  /* スイッチ（設定の「暦」）：払って切り替える・押すとつまみが滑る。 */
+  /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
-  await tp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes("表示・操作")).click()); await wait(700);
+  await tp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes("表示と操作")).click()); await wait(700);
   const sw = (center) => tp.evaluate((center) => {
-    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length);
+    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length);
     if (!b) return { gone: true };
     if (center) b.scrollIntoView({ block: "center" });
     const p = b.querySelector(".toggle"), k = p.querySelector(".toggle-knob"), r = p.getBoundingClientRect();
@@ -470,7 +470,7 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => {
     window.__knob = [];
     const go = () => {
-      const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length), k = b && b.querySelector(".toggle-knob");
+      const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length), k = b && b.querySelector(".toggle-knob");
       if (k) window.__knob.push(Math.round(k.getBoundingClientRect().x - k.parentElement.getBoundingClientRect().x));
       if (window.__knob.length < 60) requestAnimationFrame(go);
     };

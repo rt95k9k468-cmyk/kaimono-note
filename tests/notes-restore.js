@@ -115,7 +115,7 @@ const { open, checker } = require("./lib");
   await toNotes();
   await openRow(id);
   await page.click(".sheet.is-note .js-note-more");
-  await page.locator(".note-pop-item", { hasText: "前の版" }).click();
+  await page.locator(".note-pop-item", { hasText: "以前のバージョン" }).click();
   await page.waitForSelector(".notes-versions");
   const rowsShown = await page.$$eval(".notes-versions .note-ver", (rs) => rs.length);
   t.check("前の版の並びが出る（日時つき）", rowsShown === 3
@@ -163,7 +163,7 @@ const { open, checker } = require("./lib");
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });
   await page.waitForSelector(".js-ok");
   const ask = await page.evaluate(() => document.body.innerText);
-  t.check("復元の確認に「ノートは消さずに合わせます」", ask.includes("ノートは消さずに合わせます"), "");
+  t.check("復元の確認に「ノートは削除せずに統合します」", ask.includes("ノートは削除せずに統合します"), "");
   await page.click(".js-ok");
   await page.waitForFunction(() => KN.notes.get("n-file"), null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(400);

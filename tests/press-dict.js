@@ -92,7 +92,7 @@ const QUIET = [
   ["小窓の暦の日", /\.pop-cal-day:not\(:disabled\):not\(\[aria-pressed="true"\]\):active/],
   ["小窓の暦の選んである日", /\.pop-cal-day\[aria-pressed="true"\]:active/],
   ["social の面の札", /\.sc-tab:active/], ["social の見出しの口・手順の札", /\.sc-h-link.*:active/], ["daily の social の見出し", /\.sd-head:active/],
-  ["ノートをさがす", /\.nt-find:active/], ["仕事", /\.wk-work:active/], ["棚に分ける", /\.shelf-sort:active/], ["季節の扉", /\.arc-door-face:active/],
+  ["ノートを検索", /\.nt-find:active/], ["仕事", /\.wk-work:active/], ["カテゴリに分類", /\.shelf-sort:active/], ["季節の扉", /\.arc-door-face:active/],
 ];
 for (const [name, re] of QUIET) {
   const r = rules.find((x) => re.test(x.sel));

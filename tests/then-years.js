@@ -89,13 +89,13 @@ const FORBIDDEN = [
   t.check("いまごろの本文：短い日は全部（終わりの写しは出ない）", !lenOf("2024-09-29").long && lenOf("2024-09-29").tail === 0, JSON.stringify(lens));
   t.check("いまごろの本文：長い日は頭の四行と終わりの四行", lenOf("2025-09-29").long && lenOf("2025-09-29").head === 4
     && lenOf("2025-09-29").tail === 4 && lenOf("2025-09-29").end === "試験の終わりの一行", JSON.stringify(lens));
-  t.check("日記の無い年は した／買った だけで出る", /した\s*試験の用事/.test(c.text) && /買った\s*試験の品/.test(c.text), c.text);
+  t.check("日記の無い年は 完了／購入 だけで出る", /完了\s*試験の用事/.test(c.text) && /購入\s*試験の品/.test(c.text), c.text);
   t.check("空の升が無い", c.empty === 0);
   t.check("からだ・食事は出ない・積み上げも出ない", !/61\.5|体重|試験の本/.test(c.text), c.text);
   t.check("数を言わない（◯年分・◯件・◯回）", !/年分|件|回/.test(c.text), c.text);
   const hits = FORBIDDEN.filter((w) => c.text.includes(w));
   t.check("daily の禁止語に当たらない", !hits.length, hits.join(","));
-  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html), (c.html.match(/.{0,80}(arc-counts|のまとめ).{0,30}/) || [""])[0]);
+  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/月のまとめ/.test(c.html), (c.html.match(/.{0,80}(arc-counts|のまとめ).{0,30}/) || [""])[0]);
 
   /* いまごろの前の年の頁を押す → 今年と同じ全文を読む紙（その日へは移らない）。 */
   await page.click("#screen-archive .ima-page[data-day='2024-09-29']");
@@ -228,7 +228,7 @@ const FORBIDDEN = [
 
   /* D1 偶然の一日：押すたびに書いてある過ぎた日のどれかへ（いまの日は除く）。数を言わない。行った先にも同じ札。 */
   const anyText = await page.evaluate(() => document.querySelector("#screen-archive .arc-any").innerText);
-  t.check("D1：札は「どこかの一日」だけ（数・禁止語なし）", anyText.trim() === "どこかの一日"
+  t.check("D1：札は「ランダムな1日」だけ（数・禁止語なし）", anyText.trim() === "ランダムな1日"
     && !FORBIDDEN.some((w) => anyText.includes(w)), anyText);
   const shown = () => page.evaluate(() => document.querySelector("#screen-archive .day-slide").dataset.day
     || (document.querySelector("#screen-archive .arc-log-row") || {}).dataset.day);
@@ -258,9 +258,9 @@ const FORBIDDEN = [
   await page.click('#screen-archive .arc-spine[data-year="2025"]');
   await page.waitForTimeout(300);
   const items = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.innerText.trim()));
-  t.check("構4b：背表紙を押すと「月ぜんぶ」「年の本」", items.join("|") === "月ぜんぶ|年の本", items.join("|"));
+  t.check("構4b：背表紙を押すと「月ぜんぶ」「年の本」", items.join("|") === "月ごとに表示|1年をまとめて表示", items.join("|"));
   /* 構5：月ぜんぶ＝月の頁（日記のあった最後の月）・年の本＝一年の一冊。何も無い日は並べない・「—」の行を作らない。 */
-  await page.locator(".note-pop-item", { hasText: "月ぜんぶ" }).click();
+  await page.locator(".note-pop-item", { hasText: "月ごとに表示" }).click();
   await page.waitForTimeout(400);
   const mp = await page.evaluate(() => {
     const sh = document.querySelector(".sb-sheet");

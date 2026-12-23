@@ -104,7 +104,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="食べたものを探す" aria-label="食べたものを探す"
+            <input class="search-input js-search" placeholder="食べたものを検索" aria-label="食べたものを検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -372,7 +372,7 @@
       list.append(row);
     });
     if (found.length > 60) {
-      list.append(node(html`<p class="row row-sub">ほかに ${String(found.length - 60)}日</p>`));
+      list.append(node(html`<p class="row row-sub">ほか${String(found.length - 60)}日</p>`));
     }
     els.body.append(list);
   }
@@ -582,7 +582,7 @@
     // 帯は全タブで一つ。持ち主でないときに塗ると、よそのタブの題を上書きします。
     if (!els.dayRow || !mine()) return;
     U.paintDayTitleInto(els.dayRow, curDay(),
-      `押すと暦を${calOpen() ? "たたむ" : "ひらく"}`);
+      `タップでカレンダーを${calOpen() ? "閉じる" : "開く"}`);
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
@@ -793,7 +793,7 @@
     const drinkK = card.drinkTotals ? card.drinkTotals.kcal : 0;
     const intakeK = t ? t.kcal + drinkK : (drinkK > 0 ? drinkK : null);
     /* 行の無いものだけ、帯の下に名前。 */
-    const KEY = { other: "ほか", drink: "お酒" };
+    const KEY = { other: "その他", drink: "お酒" };
     const key = sp ? sp.parts.filter((x) => KEY[x.id]).map((x) => `<span><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
     /* たんぱく質：目標の P か、無ければ体重×1.6g（目安の札と同じ置き方）に対して。数の無い日は出さない。 */
     const g = store.get().diet.goal, lw = store.latestWeight();
@@ -805,8 +805,8 @@
           ? `残り ${rem.kcal.toLocaleString()}` : `${Math.abs(rem.kcal).toLocaleString()} 超過`}</span>` : ""}</span>
         <span class="hl-hero-v">${t && (t.estimated || t.low != null) ? html`<small class="is-about">約</small>` : ""}<b class="mono-num">${intakeK != null ? Math.round(intakeK).toLocaleString() : "—"}</b><small>kcal</small></span>
         <span class="hl-foot ${t && t.p > 0 ? "is-mid" : ""}"><span class="hl-stack ${sp && sp.over ? "is-over" : ""}" role="img" aria-label="${sp
-          ? (sp.known ? `総消費${Math.round(sp.burned).toLocaleString()}kcalのうち、摂取${sp.intake.toLocaleString()}kcal` : `摂取${sp.intake.toLocaleString()}kcalの内わけ`)
-          : "まだ"}"><span class="hl-stack-fill" style="width:${fill.toFixed(1)}%">${KN.util.raw(sp ? sp.parts.map((x) =>
+          ? (sp.known ? `総消費${Math.round(sp.burned).toLocaleString()}kcalのうち、摂取${sp.intake.toLocaleString()}kcal` : `摂取${sp.intake.toLocaleString()}kcalの内訳`)
+          : "記録はありません"}"><span class="hl-stack-fill" style="width:${fill.toFixed(1)}%">${KN.util.raw(sp ? sp.parts.map((x) =>
             `<i class="is-${x.id}" style="flex-grow:${x.kcal}"></i>`).join("") : "")}</span></span>${key
           ? html`<span class="hl-key" style="width:${fill.toFixed(1)}%">${KN.util.raw(key)}</span>` : ""}</span>
         ${t && t.p > 0 ? html`<span class="hl-prot">
@@ -824,7 +824,7 @@
 
   const RANGES = [
     { id: 7, label: "7日" }, { id: 30, label: "30日" }, { id: 90, label: "90日" },
-    { id: 365, label: "1年" }, { id: 0, label: "全部" },
+    { id: 365, label: "1年" }, { id: 0, label: "すべて" },
   ];
 
 
@@ -931,7 +931,7 @@
     if (pts.length < 2) {
       return node(html`
         <div class="empty diet-empty">
-          <div class="empty-text">${pts.length ? "線は2日ぶんから引けます。" : "記録はありません"}</div>
+          <div class="empty-text">${pts.length ? "グラフは2日分の記録から表示されます" : "記録はありません"}</div>
         </div>
       `);
     }
@@ -1144,7 +1144,7 @@
        ボタンが黙って効かなくなります（一度そうしていました）。 */
     const foot = node(html`
       <div style="width:100%">
-        <button class="btn btn-soft btn-block js-edit">${icon("edit")}この日の記録を直す</button>
+        <button class="btn btn-soft btn-block js-edit">${icon("edit")}この日の記録を編集</button>
       </div>
     `);
     const h = KN.ui.sheet({ title: U.formatDay(day) + " のお酒", content: body, footer: foot });
@@ -1254,7 +1254,7 @@
       row.append(b);
     }
     host.append(row);
-    host.append(node(html`<div class="urge-ends"><span>すこし</span><span>とても</span></div>`));
+    host.append(node(html`<div class="urge-ends"><span>少し</span><span>とても</span></div>`));
   }
 
   /**
@@ -1411,7 +1411,7 @@
     const hero = KN.ui.recHero({ ico: "clock", ink: "var(--c-yamabuki-fill)", title: editing ? "飲みたくなったとき" : "飲みたくなった" });
     const paintCap = () => {
       hero.querySelector(".js-hero-cap").textContent = `${U.formatDay(editing ? editing.day : day)} ${timeIn.nextElementSibling.textContent}${
-        editing && !outcome && elapsed != null ? `・${urgeSpan(elapsed)}たちました` : ""}`;
+        editing && !outcome && elapsed != null ? `・${urgeSpan(elapsed)}経過` : ""}`;
     };
     timeIn.addEventListener("change", () => { timeTouched = true; paintCap(); });
     paintCap();
@@ -1425,15 +1425,15 @@
     const syncSave = () => { foot.disabled = before == null; };
 
     /* ---- 強さ（これだけが必須） ---- */
-    const nowSec = urgeSec(editing ? "そのとき、どれくらい飲みたかったか" : "いま、どれくらい飲みたいか", "drop");
+    const nowSec = urgeSec(editing ? "そのとき、どれくらい飲みたかったですか？" : "今、どれくらい飲みたいですか？", "drop");
     body.querySelector(".js-now").append(nowSec);
     const paintBefore = () => urgeScale(nowSec.querySelector(".urge-sec-body"), before, (v) => {
       before = v; paintBefore(); syncSave();
-    }, { label: "飲みたい強さ" });
+    }, { label: "飲みたい気持ちの強さ" });
     paintBefore();
     syncSave();
 
-    const wantField = urgePick("trigger", trigger, { title: "いま何を求めている？", ico: "heart",
+    const wantField = urgePick("trigger", trigger, { title: "今、何を求めていますか？", ico: "heart",
       other: editing ? editing.triggerOther || "" : "" });
     body.querySelector(".js-want").append(wantField.sec);
 
@@ -1469,13 +1469,13 @@
       rest.hidden = !open;
       more.setAttribute("aria-expanded", String(open));
       more.classList.toggle("is-open", open);
-      more.querySelector(".urge-more-t").textContent = open ? "詳細をとじる" : "詳細";
+      more.querySelector(".urge-more-t").textContent = open ? "詳細を閉じる" : "詳細";
     }
     more.addEventListener("click", () => { open = !open; paintMore(); KN.motion.fire("select"); });
     paintMore();
 
     function save(opts) {
-      if (before == null) { KN.ui.toast("飲みたい強さを選んでください"); return; }
+      if (before == null) { KN.ui.toast("飲みたい気持ちの強さを選択してください"); return; }
       /* `time` は渡しません。新規なら addUrge が押した瞬間の時計を控え、
          書き足すだけなら元の時刻（＝飲みたくなった瞬間）が残ります。 */
       const patch = {
@@ -1492,7 +1492,7 @@
       render();
       KN.motion.fire("save");
       if (opts && opts.then) { opts.then(); return; }
-      said(editing ? "書きました" : "記録しました", { recs: id ? [{ path: "diet.urges", id }] : [], undo, name: "飲みたくなった" });
+      said(editing ? "保存しました" : "記録しました", { recs: id ? [{ path: "diet.urges", id }] : [], undo, name: "飲みたくなった" });
     }
     foot.addEventListener("click", () => save());
   }
@@ -1583,7 +1583,7 @@
       const undo = store.keepRecord("diet.urges", u.id);
       store.updateUrge(u.id, { after, afterTime, ...waitPatch(u, outcome, tried, false) });
       h.close(); render(); KN.motion.fire("save");
-      if (then) then(); else said("書きました", { undo });
+      if (then) then(); else said("保存しました", { undo });
     };
     const res = urgeResultFields(body, { after, afterTime, outcome,
       onAfter: (v) => { after = v; }, onAfterTime: (v) => { afterTime = v; },
@@ -1670,7 +1670,7 @@
 
   /* ---------------- からだ ---------------- */
 
-  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
+  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「歩数・睡眠など」は六つ。直せる場所は減らさない
      （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
     /* 欄の字（8432・6.1・62）は本物の値に見えるので置かない（睡眠だけ形の「--:--」）。 */
@@ -1824,14 +1824,14 @@
       const d = new Date(at);
       label = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")} 時点`;
     } else {
-      label = store.get().diet.sync.lockedAt ? "まだ読めていません" : "まだ届いていません";
+      label = store.get().diet.sync.lockedAt ? "まだ読み込めていません" : "まだ届いていません";
     }
     if (!here) {
       return `<span class="section-note">${KN.util.escapeHtml(label)}</span>`;
     }
     const name = KN.healthRelay.shortcutName();
     return `<button type="button" class="section-note js-fresh"
-      aria-label="${KN.util.escapeHtml(label + "。押すと" + (name ? "ショートカットを走らせて" : "") + "取りに行きます")}"
+      aria-label="${KN.util.escapeHtml(label + "。タップすると" + (name ? "ショートカットを実行して" : "") + "データを取得します")}"
       >${KN.util.escapeHtml(label)}</button>`;
   }
 
@@ -1852,17 +1852,17 @@
     }
     KN.healthRelay.pullNow({ force: true }).then((res) => {
       if (res && res.ok && (res.added || res.updated)) {
-        KN.ui.toast("中継所：" + KN.healthSync.describe(res));
+        KN.ui.toast("中継サーバー：" + KN.healthSync.describe(res));
         return;
       }
       if (res && res.locked) { KN.ui.toast(res.error); return; }
       // Siri から買うものが届いたときは、そちらの知らせを上書きしない。
       if (res && res.inbox) return;
       if (res && res.empty) {
-        KN.ui.toast("中継所に新しいデータはありません");
+        KN.ui.toast("中継サーバーに新しいデータはありません");
         return;
       }
-      KN.ui.toast((res && res.error) || "取りに行けませんでした");
+      KN.ui.toast((res && res.error) || "データを取得できませんでした");
     });
   }
 
@@ -1902,13 +1902,13 @@
         ${editing ? html`<div class="drink-pick js-step" hidden>
             <span class="drink-pick-name">本数</span>
             <div class="stepper">
-              <button type="button" class="stepper-btn js-minus" aria-label="一つ減らす">${icon("minus")}</button>
+              <button type="button" class="stepper-btn js-minus" aria-label="1つ減らす">${icon("minus")}</button>
               <span class="stepper-value mono-num js-n"></span>
-              <button type="button" class="stepper-btn js-plus" aria-label="一つ増やす">${icon("plus")}</button>
+              <button type="button" class="stepper-btn js-plus" aria-label="1つ増やす">${icon("plus")}</button>
             </div>
           </div>` : ""}
         <label class="field">
-          <span class="field-label">${editing ? "飲んだ\u200bもの" : "ほかの\u200bお酒"}</span>
+          <span class="field-label">${editing ? "飲んだ\u200bもの" : "その他の\u200bお酒"}</span>
           <input class="input js-q" aria-label="飲んだもの"
                  autocomplete="off" autocapitalize="off" spellcheck="false"
                  value="${editing ? editing.raw || DR.describeItem(editing) : ""}">
@@ -1949,8 +1949,8 @@
     KN.ui.whenFields(body);
     /* 背いっぱいの丸角カード（日記の書く紙と同じ .is-card）。高さが決まっているので、
        札を押して行が増えても札が上へ逃げない（中身ぶんの紙だと上へ伸び、続けて押すと下の札に当たる）。 */
-    const hero = KN.ui.recHero({ ico: "drink", ink: "var(--c-yamabuki-fill)", title: editing ? "お酒を直す" : "お酒を記録" });
-    const h = KN.ui.sheet({ title: editing ? "お酒を直す" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true, edit: !!editing,
+    const hero = KN.ui.recHero({ ico: "drink", ink: "var(--c-yamabuki-fill)", title: editing ? "お酒の記録を編集" : "お酒を記録" });
+    const h = KN.ui.sheet({ title: editing ? "お酒の記録を編集" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true, edit: !!editing,
       menu: editing ? KN.ui.delMenu(() => store.removeDrink(editing.id), { sheet: () => h, after: render }) : null });
     const paintCap = () => {
       const t = body.querySelector(".js-time").value ? body.querySelector(".js-time + .when-btn").textContent : "";
@@ -1964,7 +1964,7 @@
       restEl.hidden = !open;
       moreEl.setAttribute("aria-expanded", String(open));
       moreEl.classList.toggle("is-open", open);
-      moreEl.querySelector(".urge-more-t").textContent = open ? "詳細をとじる" : "詳細";
+      moreEl.querySelector(".urge-more-t").textContent = open ? "詳細を閉じる" : "詳細";
     };
     moreEl.addEventListener("click", () => { open = !open; paintMore(); KN.motion.fire("select"); });
     paintMore();
@@ -2009,9 +2009,9 @@
           <div class="drink-pick">
             <span class="drink-pick-name">${t.detail}</span>
             <div class="stepper">
-              <button type="button" class="stepper-btn js-minus" aria-label="${t.detail}を一つ減らす">${icon("minus")}</button>
+              <button type="button" class="stepper-btn js-minus" aria-label="${t.detail}を1つ減らす">${icon("minus")}</button>
               <span class="stepper-value mono-num">${String(n)}<small>${t.unit}</small></span>
-              <button type="button" class="stepper-btn js-plus" aria-label="${t.detail}を一つ増やす">${icon("plus")}</button>
+              <button type="button" class="stepper-btn js-plus" aria-label="${t.detail}を1つ増やす">${icon("plus")}</button>
             </div>
           </div>`);
         row.querySelector(".js-minus").addEventListener("click", () => bump(t.key, -1));
@@ -2055,8 +2055,8 @@
       if (q.value.trim() && !typed.length) {
         /* ノンアルは量があっても数えない（drinks.js の NA）。読めなかったのではないので、警告にしない。 */
         readBox.append(DR.nonAlc && DR.nonAlc(q.value)
-          ? node(html`<p class="diet-note">ノンアルは数えません</p>`)
-          : node(html`<p class="diet-note is-warn">読めませんでした（例：ビール350ml 2本）</p>`));
+          ? node(html`<p class="diet-note">ノンアルコール飲料は集計に含まれません</p>`)
+          : node(html`<p class="diet-note is-warn">読み取れませんでした（例：ビール350ml 2本）</p>`));
         if (!picked.length) return;
       }
       const t = DR.totals(items);
@@ -2139,7 +2139,7 @@
     paintList();
 
     foot.querySelector(".js-save").addEventListener("click", () => {
-      if (!items.length) { KN.ui.toast("読めませんでした。書き方を変えてみてください"); return; }
+      if (!items.length) { KN.ui.toast("読み取れませんでした。書き方を変えてみてください"); return; }
       const time = body.querySelector(".js-time").value || null;
       const mood = body.querySelector(".js-mood").value.trim();
       const extra = { day, raw: q.value.trim(), time, mood, moodTags: tags };
@@ -2174,7 +2174,7 @@
 
      一枚で、見る・直す・消す・別の日へ移る、を全部やります。別々の画面に
      割ると「昨日の歩数を直したい」がどこにあるのか分からなくなるので。 */
-  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「今日のからだ」は六つの欄 ---- */
+  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「歩数・睡眠など」は六つの欄 ---- */
   const BODY_KINDS = {
     steps:  { title: "歩数",   ico: "steps", ink: "var(--c-m-steps)", rows: ["steps", "distance"] },
     burned: { title: "総消費", ico: "flame", ink: "var(--c-m-burn)",  rows: ["activeEnergy", "restingEnergy", "heartRate"] },
@@ -2208,7 +2208,7 @@
     const asleep = min != null ? min : (st && st.asleepMin > 0 ? st.asleepMin : null);
     if (asleep == null) return "";
     const span = st && st.bedTime && st.wakeTime ? `${esc(st.bedTime)} – ${esc(st.wakeTime)}` : "";
-    const sub = [span, st && st.inBedMin > 0 ? `ベッド ${hmm(st.inBedMin)}` : ""].filter(Boolean).join("　");
+    const sub = [span, st && st.inBedMin > 0 ? `ベッドにいた時間 ${hmm(st.inBedMin)}` : ""].filter(Boolean).join("　");
     if (!st || !SLEEP_LANES.some(([k]) => st[k] > 0)) return big(hmm(asleep), "", sub);
     const flow = KN.sleepStages.flowRuns(st.flow), top = Math.max(...SLEEP_LANES.map(([k]) => st[k] || 0));
     return big(hmm(asleep), "", sub) + `<div class="bd-lanes${flow ? " is-flow" : ""}">`
@@ -2244,7 +2244,7 @@
             <button class="icon-btn js-prev" aria-label="前の日">${icon("chevron", "flip-x")}</button>
             <b>${U.formatDay(day)}</b>
             <button class="icon-btn js-next" aria-label="次の日" ${isToday ? "disabled" : ""}>${icon("chevron")}</button>
-            ${isToday ? "" : html`<button class="btn btn-soft btn-sm js-today">今日へ</button>`}
+            ${isToday ? "" : html`<button class="btn btn-soft btn-sm js-today">今日に戻る</button>`}
           </div>
 
           ${sum ? html`<div class="bd-sum" data-kind="${kind}" style="--mc:${K.ink}">${KN.util.raw(sum)}</div>` : ""}
@@ -2253,7 +2253,7 @@
 
           ${fold ? html`
             <button type="button" class="urge-more js-more${open ? " is-open" : ""}" aria-expanded="${String(open)}">
-              <span class="urge-more-t">${open ? "とじる" : "手で直す"}</span>
+              <span class="urge-more-t">${open ? "閉じる" : "手入力で修正"}</span>
               <span class="urge-more-c">${icon("chevron")}</span>
             </button>` : ""}
           <div class="stack js-edit" ${open ? "" : "hidden"}>
@@ -2292,7 +2292,7 @@
         edit.hidden = !editOpen;
         more.classList.toggle("is-open", editOpen);
         more.setAttribute("aria-expanded", String(editOpen));
-        more.querySelector(".urge-more-t").textContent = editOpen ? "とじる" : "手で直す";
+        more.querySelector(".urge-more-t").textContent = editOpen ? "閉じる" : "手入力で修正";
         KN.motion.fire("select");
         const first = editOpen && edit.querySelector(".js-v");
         if (first) KN.ui.focusNow(first);
@@ -2309,7 +2309,7 @@
         store.keepGone(undo);
         paint();
         render();
-        KN.ui.toast("消しました", { action: { label: "元に戻す", onClick: () => { undo(); paint(); render(); } } });
+        KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: () => { undo(); paint(); render(); } } });
       }));
       const wadd = el.querySelector(".js-wadd");
       if (wadd) wadd.addEventListener("click", () => addWorkout(day, paint));
@@ -2334,7 +2334,7 @@
         });
         h.close();
         render();
-        KN.ui.toast(changed ? `${changed}件を直しました` : "変わりはありません");
+        KN.ui.toast(changed ? `${changed}件を変更しました` : "変更はありません");
       });
 
       // 何も届いていない日だけ欄へ（中身のある日に鍵盤を出すと隠れる）
@@ -2349,7 +2349,7 @@
         return `<div class="section-title">ワークアウト</div>` + (workouts.length ? `<div class="rows">${workouts.map((w) => `<div class="row">`
           + `<span class="row-main"><span class="row-title">${e(w.label || "ワークアウト")}</span><span class="row-sub">${Math.round(w.value)}分`
           + `${w.kcal != null ? ` ・ ${Math.round(w.kcal)}kcal` : ""}${w.time ? ` ・ ${e(w.time)}` : ""}</span></span>`
-          + `<button class="icon-btn js-wdel" data-id="${e(w.id)}" aria-label="消す">${icon("trash").value}</button></div>`).join("")}</div>` : "")
+          + `<button class="icon-btn js-wdel" data-id="${e(w.id)}" aria-label="削除">${icon("trash").value}</button></div>`).join("")}</div>` : "")
           + `<button class="btn btn-soft btn-sm js-wadd">${icon("plus").value}ワークアウトを記録</button>`;
       }
     }
@@ -2403,7 +2403,7 @@
     f.addEventListener("click", () => {
       const numIn = (sel) => parseFloat(String(b.querySelector(sel).value).normalize("NFKC").replace(/[^\d.]/g, ""));   // 全角の数も
       const min = numIn(".js-m");
-      if (!(min > 0)) { KN.ui.toast("時間を入れてください"); return; }
+      if (!(min > 0)) { KN.ui.toast("時間を入力してください"); return; }
       const kcal = numIn(".js-k");
       const time = b.querySelector(".js-t2").value || null;
       const ext = `manual:${day}:${time || "?"}:${min}`;
@@ -2533,7 +2533,7 @@
     const row = node(html`
       <div class="diet-slot diet-slot-view ${pct ? "is-k" : ""}" data-slot="${sl.id}" ${pct ? U.raw(`style="--k:${(pct / 100).toFixed(3)}"`) : ""}
            ${tappable ? U.raw('role="button" tabindex="0"') : ""}
-           ${text ? "" : html`aria-label="${sl.label}を書く"`}>
+           ${text ? "" : html`aria-label="${sl.label}を記録"`}>
         <span class="diet-slot-ico">${icon(sl.ico)}</span>
         <span class="hl-slot-main"><b class="diet-slot-name">${sl.label}</b>${text ? html`<span class="diet-slot-text">${slotTextMarked(day, sl, text, kcal)}</span>` : ""}</span>
         ${kcal ? html`<span class="hl-slot-end"><b class="diet-slot-kcal mono-num">${kcal.toLocaleString()}</b><small>kcal</small></span>`
@@ -2600,7 +2600,7 @@
         <textarea class="textarea diet-slot-memo grow-field" rows="1" spellcheck="false" data-yomi
                   autocapitalize="sentences" aria-label="${sl.label}に食べたもの"
                   placeholder="${SLOT_PLACEHOLDER}">${saved}</textarea>
-        <div class="chip-row diet-slot-cands" role="group" aria-label="前に書いたもの" hidden></div>
+        <div class="chip-row diet-slot-cands" role="group" aria-label="入力候補" hidden></div>
       </div>
     `);
     row.replaceWith(box);
@@ -2885,7 +2885,7 @@
     "食物繊維: 数値",
     "区分: 朝",
     "根拠: 何を見て決めたか（例: 商品ページの栄養成分表示／標準的な食品成分データ）",
-    "情報源: サイト名とURL（検索していなければ「AIの推定」）",
+    "情報源: サイト名と URL（検索していなければ「AI の推定」）",
     "確度: 高・中・低のいずれか",
   ];
   /* 区分ごとの小計。食品の行に「区分」が付いていれば足せば出せますが、
@@ -2919,7 +2919,7 @@
     const c = ctx || {};
     const lines = [
       "次の「食事メモ」から、その日に食べたものの栄養を推定してください。",
-      "適当に概算で済ませず、必ず先に調べて（Web検索・公式の栄養成分表示・標準成分表で確認して）から答えてください。"
+      "適当に概算で済ませず、必ず事前に調べて（Web検索・公式の栄養成分表示・標準成分表で確認して）から答えてください。"
         + "調べずに思いつきで数字を出すことはしないでください。",
       "",
       "【条件】",
@@ -2933,16 +2933,16 @@
       "・お酒（アルコール飲料）は、食品ごとの行と『摂取カロリー』の合計には"
         + "含めないでください（アプリ側で別に加算しています）。",
       "・ただし【今日の記録】の「飲酒」に、その日のお酒の量とカロリーが書いてあります。"
-        + "エネルギー収支の評価と気づいたことでは、**お酒のぶんも合わせた一日**として"
-        + "見てください（食事だけの評価にしないでください）。",
+        + "エネルギー収支の評価と気づいたことでは、**お酒の分も含めた1日全体**として"
+        + "評価してください（食事だけの評価にしないでください）。",
       "・食品の区切りは、スペース・読点（、）・中黒（・）・カンマ・スラッシュ・改行など、"
         + "どれでもかまいません。区切り記号にかかわらず、別々の食品として扱ってください。",
       "・商品名やメーカー名など、具体的な市販食品はWeb検索して栄養成分を確認してください。"
         + "可能な限り、公式サイト・メーカーの商品ページ・パッケージの栄養成分表示を優先してください。",
       "・銘柄の分からない一般的な食品は、日本食品標準成分表など信頼できる標準的な"
         + "食品成分データを使ってください。",
-      "・検索して確認できた食品は、情報源（サイト名とURL）を書いてください。"
-        + "確認できなかった食品は、根拠にAIによる推定であることを明示してください。",
+      "・検索して確認できた食品は、情報源（サイト名と URL）を書いてください。"
+        + "確認できなかった食品は、根拠に AI による推定であることを明示してください。",
       "・分量が書いていないものは、一般的な一人前として妥当な量を推定してください。",
       "・細かすぎる値にはせず、妥当な範囲の概数で答えてください。",
       "・カロリーは kcal、ほかは g で答えてください（数値のほかに単位は付けず、"
@@ -2965,13 +2965,13 @@
       "・「今日はまだ終わっていません」と書かれている場合、**まだ記録の無いもの**"
         + "（お酒、これから食べる区分など）について、評価・称賛・助言をしないでください。"
         + "「まだ飲んでいない」「夜を抜いている」といった書き方もしないでください——"
-        + "その時点で無いのは当たり前で、判断の材料になりません。",
+        + "その時点で記録がないのは当然であり、判断材料にはなりません。",
       "・その場合は、**すでに記録されているもの**だけを見てください。"
-        + "一日の合計や収支も「この時点まで」の話として扱ってください。",
+        + "1日の合計や収支も「この時点まで」のものとして扱ってください。",
       "",
-      "【返し方】まず食品ごとに次の行を繰り返し、次に区分ごとの合計、"
-        + "そのあとに一日の合計、最後に「評価」を上の指定どおりに書いてください。",
-      "この形だけを返してください（前置きは要りません）。",
+      "【回答の形式】まず食品ごとに次の行を繰り返し、次に区分ごとの合計、"
+        + "そのあとに1日の合計、最後に「評価」を上の指定どおりに書いてください。",
+      "この形式だけで回答してください（前置きは不要です）。",
       "",
       AI_ITEM_LINES.join("\n"),
       "",
@@ -2979,7 +2979,7 @@
       "",
       AI_SLOT_LINES.join("\n"),
       "",
-      "（そのあとに一日の合計）",
+      "（そのあとに1日の合計）",
       "",
       AI_LINES.join("\n"),
       "",
@@ -3211,9 +3211,9 @@
         <div class="card diet-slots js-slots"></div>
         ${legacyText ? html`
           <div class="field">
-            <span class="field-label">前に一日ぶんで書いたもの</span>
+            <span class="field-label">以前に1日分をまとめて書いたもの</span>
             <div class="diet-read"><div class="diet-drink-row"><b>${legacyText}</b></div></div>
-            <button type="button" class="btn btn-soft js-legacy">この文を消す（推計は残ります）</button>
+            <button type="button" class="btn btn-soft js-legacy">この文章を削除（推定値は残ります）</button>
           </div>` : ""}
       </div>
     `);
@@ -3221,8 +3221,8 @@
     const foot = node(html`
       <button class="btn btn-primary btn-block js-save">保存</button>
     `);
-    const hero = KN.ui.recHero({ ico: "meal", ink: "var(--c-kaki-fill)", title: "食事を書く", cap: U.formatDay(day) });
-    const h = KN.ui.sheet({ title: "食事を書く", hero, content: body, footer: foot, guard: true, edit: true,
+    const hero = KN.ui.recHero({ ico: "meal", ink: "var(--c-kaki-fill)", title: "食事を記録", cap: U.formatDay(day) });
+    const h = KN.ui.sheet({ title: "食事を記録", hero, content: body, footer: foot, guard: true, edit: true,
       draft: existing ? null : { kind: "meal", id: day } });
 
     const built = buildSlotBoxes(body.querySelector(".js-slots"), day, D.slotTotals(day), { sheet: true });
@@ -3251,18 +3251,18 @@
       KN.motion.fire("save");
       h.close();
       render();
-      KN.ui.toast("書きました");
+      KN.ui.toast("保存しました");
     });
 
     const leg = body.querySelector(".js-legacy");
     if (leg) leg.addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({ title: "この文を消しますか？", message: "AIの推計は残ります。",
-                                       okLabel: "消す", danger: true });
+      const ok = await KN.ui.confirm({ title: "この文章を削除しますか？", message: "AI の推定値は残ります。",
+                                       okLabel: "削除", danger: true });
       if (!ok) return;
       store.setDayMemo(day, "");
       h.close();
       render();
-      KN.ui.toast("消しました");
+      KN.ui.toast("削除しました");
     });
   }
 
@@ -3356,7 +3356,7 @@
   /** ①プロンプトを作ってコピー。 */
   function copyAiPrompt(day) {
     const memoText = dayMemoText(day);
-    if (!memoText) { KN.ui.toast("先に食べたものを書いてください"); return; }
+    if (!memoText) { KN.ui.toast("先に食べたものを入力してください"); return; }
     const text = aiPrompt(memoText, { body: dayBodyText(day), recent: recentText(day, 7) });
     copyText(text).then((ok) => {
       KN.motion.fire("select");
@@ -3370,11 +3370,11 @@
   function openAiCopyFallback(text) {
     const b = node(html`
       <div class="stack">
-        <p class="diet-note">自動でコピーできませんでした。下の文を長押しでコピーしてください。</p>
-        <textarea class="textarea js-out" rows="10" readonly aria-label="AIに渡す文">${text}</textarea>
+        <p class="diet-note">自動でコピーできませんでした。下の文章を長押ししてコピーしてください。</p>
+        <textarea class="textarea js-out" rows="10" readonly aria-label="AI に送るプロンプト">${text}</textarea>
       </div>
     `);
-    KN.ui.sheet({ title: "AIに渡す文", content: b });
+    KN.ui.sheet({ title: "AI に送るプロンプト", content: b });
     const out = b.querySelector(".js-out");
     KN.ui.focusNow(out);
     try { out.setSelectionRange(0, out.value.length); } catch (err) { /* 選べなくても読めます */ }
@@ -3384,7 +3384,7 @@
   function saveAiReply(day, text) {
     const res = readAiReply(text);
     if (!res.found) {
-      KN.ui.toast("読み取れませんでした。AIの返事をそのまま貼ってください");
+      KN.ui.toast("読み取れませんでした。AI の回答をそのまま貼り付けてください");
       return false;
     }
     const ai = { ...res, raw: text, at: new Date().toISOString() };
@@ -3466,7 +3466,7 @@
           </div>
         ` : html`
           <div class="empty diet-empty">
-            <div class="empty-text">まだ言えることがありません。<br>
+            <div class="empty-text">分析に必要な記録がまだありません。<br>
               直近${cov.days}日：体重 ${cov.weight}日・食事 ${cov.meals}日・歩数 ${cov.steps}日</div>
           </div>`}
       </div>
@@ -3571,8 +3571,8 @@
           </label>
         </div>
         <div class="field">
-          <span class="field-label">量った<wbr>とき</span>
-          <div class="seg js-meal" role="group" aria-label="量ったとき">
+          <span class="field-label">測定時</span>
+          <div class="seg js-meal" role="group" aria-label="測定時">
             ${KN.util.raw(MEAL_CHIPS.map((m) => `<button type="button" class="seg-btn" data-id="${m.id}">${m.label}</button>`).join(""))}
           </div>
         </div>
@@ -3591,7 +3591,7 @@
           </div>
           ${/* 服の重さ（g）。打つとその場で設定へ。 */""}
           <details class="set-more js-wear-set" hidden>
-            <summary>服の重さ (g)</summary>
+            <summary>服の重さ（g）</summary>
             <div class="wear-set">
               ${KN.util.raw(D.WEAR.filter((L) => !L.old).map((L) => `
               <label class="field">
@@ -3606,7 +3606,7 @@
           <input class="input js-memo" value="${w ? w.memo : ""}">
         </label>
         ${w && w.source === "health" ? html`
-          <p class="diet-note">ヘルスケアから入った記録です。直すと手入力になります。</p>` : ""}
+          <p class="diet-note">ヘルスケアから取り込んだ記録です。編集すると、手入力の記録になります。</p>` : ""}
       </div>
     `);
 
@@ -3617,14 +3617,14 @@
     `);
 
     /* いつ（日付・時刻）は頭の小さな字そのもの。押すと暦・車輪。 */
-    const hero = KN.ui.recHero({ ico: "scale", ink: "var(--c-ai)", title: w ? "体重を直す" : "体重を記録" });
+    const hero = KN.ui.recHero({ ico: "scale", ink: "var(--c-ai)", title: w ? "体重を編集" : "体重を記録" });
     hero.querySelector(".js-hero-cap").append(node(html`<span class="rec-cap">
       <input type="hidden" data-when="day" data-chips="past" class="input js-day" aria-label="日付" value="${w ? w.day : (dayHint || U.todayKey())}">
       <input type="hidden" data-when="time" data-clear class="input js-time" aria-label="時刻" value="${w && w.time ? w.time : U.nowTime()}">
     </span>`));
     KN.ui.whenFields(hero);
     const dayEl = hero.querySelector(".js-day"), timeEl = hero.querySelector(".js-time");
-    const h = KN.ui.sheet({ title: w ? "体重を直す" : "体重を記録", hero, content: body, footer: foot, guard: true, edit: !!w,
+    const h = KN.ui.sheet({ title: w ? "体重を編集" : "体重を記録", hero, content: body, footer: foot, guard: true, edit: !!w,
       draft: { kind: "weight", id: w ? w.id : null },
       menu: w ? KN.ui.delMenu(() => store.removeWeight(w.id), { sheet: () => h, after: render }) : null });
     const kgEl = body.querySelector(".js-kg");
@@ -3705,7 +3705,7 @@
       let kgText = String(kgEl.value).normalize("NFKC").replace(/[^\d.]/g, "");
       if (/^\d{3}$/.test(kgText)) kgText = `${kgText.slice(0, 2)}.${kgText.slice(2)}`;
       const val = parseFloat(kgText);
-      if (!(val > 0)) { KN.ui.toast("体重を入れてください"); return; }
+      if (!(val > 0)) { KN.ui.toast("体重を入力してください"); return; }
       // 体脂肪も同じ（全角・三桁）。百を超えないので三桁はいつも小数。
       let fatText = String(fatEl.value).normalize("NFKC").replace(/[^\d.]/g, "");
       if (/^\d{3}$/.test(fatText)) fatText = `${fatText.slice(0, 2)}.${fatText.slice(2)}`;
@@ -3727,7 +3727,7 @@
       KN.motion.fire("save");
       h.close();
       render();
-      said(w ? "直しました" : "記録しました", { recs: id ? [{ path: "diet.weights", id }] : [], undo, name: "体重" });
+      said(w ? "保存しました" : "記録しました", { recs: id ? [{ path: "diet.weights", id }] : [], undo, name: "体重" });
     });
   }
 
@@ -3756,14 +3756,14 @@
               <input class="input js-td" type="hidden" data-when="far" value="${g.targetDay || ""}"
                      aria-label="目標日">
             </span>
-            <button type="button" class="icon-btn js-td-clear" aria-label="目標日をはずす" hidden>
+            <button type="button" class="icon-btn js-td-clear" aria-label="目標日を削除" hidden>
               ${icon("close")}
             </button>
           </div>
           <p class="diet-outlook js-td-est" hidden></p>
         </div>
 
-        <div class="section-title">一日の目安</div>
+        <div class="section-title">1日の目安</div>
         <div class="field-row is-4">
           <label class="field grow">
             <span class="field-label">kcal</span>
@@ -3810,14 +3810,14 @@
         </label>
         ${/* 平均・傾きを何日ぶんで均すか（まれな手順としてここへ畳む）。空なら7日。 */""}
         <details class="set-more">
-          <summary>平均と傾きの日数</summary>
+          <summary>平均と傾向の計算日数</summary>
           <div class="field-row">
             <label class="field grow">
               <span class="field-label">平均</span>
               <input class="input js-avg-days" inputmode="numeric" placeholder="7" value="${g.avgWindowDays == null ? "" : String(g.avgWindowDays)}"><span class="unit">日</span>
             </label>
             <label class="field grow">
-              <span class="field-label">傾き</span>
+              <span class="field-label">傾向</span>
               <input class="input js-trend-days" inputmode="numeric" placeholder="7" value="${g.trendWindowDays == null ? "" : String(g.trendWindowDays)}"><span class="unit">日</span>
             </label>
           </div>
@@ -3842,7 +3842,7 @@
       if (tdClear) tdClear.hidden = !tdEl.value;
       const kg = ol && tdEl.value ? ol.kgOn(tdEl.value) : null;
       tdEst.hidden = kg == null;
-      tdEst.textContent = kg == null ? "" : `その日はおよそ ${kg.toFixed(1)}kg`;
+      tdEst.textContent = kg == null ? "" : `目標日の予測：約${kg.toFixed(1)}kg`;
     }
     tdEl.addEventListener("change", paintTargetDay);
     if (tdClear) {
@@ -3908,7 +3908,7 @@
     if (suggest == null) return;
     const el = node(html`
       <div class="diet-suggest-box">
-        <button class="btn btn-soft btn-sm js-use">目安 ${Math.round(suggest).toLocaleString()}kcal を入れる</button>
+        <button class="btn btn-soft btn-sm js-use">目安の ${Math.round(suggest).toLocaleString()}kcal を入力</button>
       </div>
     `);
     const use = el.querySelector(".js-use");
@@ -3925,7 +3925,7 @@
         body.querySelector(".js-p").value = String(p);
         body.querySelector(".js-f").value = String(f);
         body.querySelector(".js-c").value = String(c);
-        KN.ui.toast("P=体重×1.6g、F=熱量の25%、残りをCにしました");
+        KN.ui.toast("P を体重×1.6g、F を総カロリーの25%、残りを C に設定しました");
       }
     });
     host.append(el);
@@ -3968,8 +3968,8 @@
     ["bodyFat", "体脂肪率", "21.3"],
     ["heartRate", "心拍数", "62"],
     ["workout", "ワークアウト", "ウォーキング,42,210"],
-    ["day", "どの日のぶんか", U.todayKey()],
-    ["source", "どの機械のぶんか", "Apple Watch"],
+    ["day", "記録の日付", U.todayKey()],
+    ["source", "計測した機器", "Apple Watch"],
   ];
 
   function openSyncSheet() {
@@ -3980,21 +3980,21 @@
         <div class="rows">
           <button class="row js-relay">
             <span class="row-main">
-              <span class="row-title">中継所から取り込む</span>
+              <span class="row-title">中継サーバーから取り込む</span>
               ${KN.healthRelay.configured() ? "" : html`<span class="row-sub">未設定</span>`}
             </span>
             <span class="row-chevron">${icon("download")}</span>
           </button>
           <button class="row js-paste">
             <span class="row-main">
-              <span class="row-title">コピーしたものを取り込む</span>
+              <span class="row-title">コピーした内容を取り込む</span>
             </span>
             <span class="row-chevron">${icon("chevron")}</span>
           </button>
           <button class="row js-file">
             <span class="row-main">
               <span class="row-title">ファイルから取り込む</span>
-              <span class="row-sub">テキストや JSON</span>
+              <span class="row-sub">テキスト・JSON</span>
             </span>
             <span class="row-chevron">${icon("chevron")}</span>
           </button>
@@ -4003,55 +4003,55 @@
         ${sync.lastAt ? html`<p class="diet-note">最後の取り込み：${U.formatStamp(sync.lastAt)}</p>` : ""}
         ${sync.lockedAt ? html`
           <p class="diet-note is-warn">
-            ${U.formatStamp(sync.lockedAt)} の便は、iPhone のロック中で読めなかったので取り込んでいません。
+            ${U.formatStamp(sync.lockedAt)} のデータは、iPhone がロック中で読み取れなかったため、取り込まれていません。
           </p>
           <details class="set-more">
-            <summary>ロック中でも取れるようにする</summary>
+            <summary>iPhone のロック中に取り込めない場合</summary>
             <ol class="diet-steps">
-              <li>オートメーションの<b>「実行前に尋ねる」を切り</b>、時刻を<b>ふだん端末を使う時間</b>に寄せる</li>
-              <li>先頭に<b>「待機 30秒」→ もう一度ヘルスサンプルを検索</b>を足す</li>
-              <li><b>「If 歩数 が 0 でない」</b>で囲み、読めなかった日は送らない</li>
+              <li>オートメーションを<b>「すぐに実行」</b>にし、時刻を<b>iPhone を使っていることが多い時間帯</b>に設定する</li>
+              <li>先頭に<b>「待機」（30秒）</b>を追加し、そのあとにもう一度<b>「ヘルスケアサンプルを検索」</b>を追加する</li>
+              <li><b>「if文」</b>で「歩数が 0 でない場合」だけ送信するようにする</li>
             </ol>
           </details>` : ""}
 
-        <div class="section-title">手で試す</div>
+        <div class="section-title">手動で試す</div>
         <textarea class="textarea is-ruled js-t" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off">${sampleMin()}</textarea>
         <div class="js-preview"></div>
-        <button class="btn btn-primary btn-block js-take">これを取り込む</button>
+        <button class="btn btn-primary btn-block js-take">この内容を取り込む</button>
 
         <details class="set-more">
         <summary>ショートカットの作り方</summary>
-        <p class="diet-note">まず「歩数」だけで作り、動いたら足していきます。</p>
+        <p class="diet-note">まず「歩数」だけで作成し、動作を確認してから、ほかの項目を追加してください。</p>
         <ol class="diet-steps">
-          <li>「ショートカット」アプリ →「＋」で新規作成</li>
-          <li><b>「ヘルスサンプルを検索」</b>を追加。
-            <b>種類</b>を「歩数」、<b>フィルタ</b>を「開始日」が「今日」に</li>
-          <li><b>「統計を計算」</b>を追加。<b>合計</b>を選び、対象は上の結果</li>
-          <li><b>「テキスト」</b>を追加して、こう打つ：<br>
-            <code>steps=</code> と打ち、その右に一つ前の結果の変数を差し込む</li>
-          <li><b>「クリップボードにコピー」</b>を追加</li>
-          <li>実行 → このアプリに戻って、上の<b>「コピーしたものを取り込む」</b></li>
+          <li>「ショートカット」アプリを開き、「＋」で新規作成する</li>
+          <li><b>「ヘルスケアサンプルを検索」</b>を追加し、
+            <b>種類</b>を「歩数」、<b>フィルタ</b>を「開始日」が「今日」にする</li>
+          <li><b>「統計を計算」</b>を追加し、<b>「合計」</b>を選択する（対象は1つ前の結果）</li>
+          <li><b>「テキスト」</b>を追加し、次のように入力する：<br>
+            <code>steps=</code> の右に、1つ前の結果の変数を挿入する</li>
+          <li><b>「クリップボードにコピー」</b>を追加する</li>
+          <li>ショートカットを実行し、このアプリに戻って、上の<b>「コピーした内容を取り込む」</b>をタップする</li>
         </ol>
-        <p class="diet-note">「テキスト」は一つにまとめ、行ごとに並べます。全部そろうとこうなります。</p>
+        <p class="diet-note">「テキスト」は1つにまとめ、項目ごとに改行します。すべて追加すると、次のようになります。</p>
         <pre class="diet-code">${shortcutSample()}</pre>
-        <button class="btn btn-soft btn-sm js-copy">この形をコピー</button>
+        <button class="btn btn-soft btn-sm js-copy">この例をコピー</button>
         <p class="diet-note">
-          オートメーション（毎朝7時など）に登録すると楽です。
-          <b>ロック中はヘルスケアを読めない</b>ので、ふだん端末を触っている時間に。
+          オートメーション（毎朝7時など）に登録すると、自動で実行できます。
+          <b>ロック中はヘルスケアを読み取れない</b>ため、iPhone を使っていることが多い時間帯に設定してください。
         </p>
         </details>
         <details class="set-more">
-        <summary>中継所でコピーも省く</summary>
+        <summary>コピーせずに自動で取り込む</summary>
         <p class="diet-note">
-          最後を<b>「URLの内容を取得」（POST）</b>に変えると、開いたときに自動で入ります。
+          最後のアクションを<b>「URLの内容を取得」（POST）</b>に変更すると、アプリを開いたときに自動で取り込まれます。
           ${KN.healthRelay.configured()
-            ? html`いまの中継所：<b>${KN.healthRelay.host()}</b>`
-            : html`建て方は<b>設定 → 連携 → 中継所</b>。`}
+            ? html`現在の中継サーバー：<b>${KN.healthRelay.host()}</b>`
+            : html`設置方法は<b>「設定」＞「連携」＞「中継サーバー」</b>を確認してください。`}
         </p>
         </details>
         <details class="set-more">
-        <summary>書ける言葉</summary>
+        <summary>使用できる項目</summary>
         <div class="diet-keys">
           ${KN.util.raw(keyHelp().map(([k, name, ex]) => `
             <div class="diet-key">
@@ -4060,11 +4060,11 @@
               <span class="diet-key-ex">${KN.util.escapeHtml(ex)}</span>
             </div>`).join(""))}
         </div>
-        <p class="diet-note">同じ種類が何行もあれば合計します。JSON も読めます。</p>
+        <p class="diet-note">同じ項目が複数行ある場合は合計されます。JSON にも対応しています。</p>
         </details>
         <details class="set-more">
-          <summary>歩行距離が二重になるとき</summary>
-          <p class="diet-note">Apple Watch と iPhone の両方を足すと倍近くになります。<code>source=</code> で分けて送れば、Apple Watch のほうを採ります。</p>
+          <summary>歩行距離が重複する場合</summary>
+          <p class="diet-note">Apple Watch と iPhone の距離を合計すると、実際の2倍近くになります。<code>source=</code> で機器を分けて送信すると、Apple Watch の値が優先されます。</p>
           <pre class="diet-code">source=Apple Watch
 distance=7.8km
 source=iPhone
@@ -4101,7 +4101,7 @@ distance=6.0km</pre>
               <span class="diet-read-name">${r.label}${r.extra ? "・" + KN.util.escapeHtml(r.extra) : ""}</span>
               <b class="mono-num">${KN.util.escapeHtml(r.value)}</b>
             </div>`).join(""))}
-          ${res.unknown ? `<p class="diet-note">読めなかった行が ${res.unknown} 行あります。</p>` : ""}
+          ${res.unknown ? `<p class="diet-note">読み取れなかった行が ${res.unknown}行あります。</p>` : ""}
         </div>
       `));
     }
@@ -4115,7 +4115,7 @@ distance=6.0km</pre>
        押したのに何も言われないのが、いちばん困ります。 */
     body.querySelector(".js-relay").addEventListener("click", () => {
       if (!KN.healthRelay.configured()) {
-        KN.ui.toast("設定 → 連携 → 中継所 でURLを入れてください");
+        KN.ui.toast("「設定」＞「連携」＞「中継サーバー」で URL を設定してください");
         return;
       }
       const btn = body.querySelector(".js-relay");
@@ -4131,7 +4131,7 @@ distance=6.0km</pre>
         }
         KN.ui.toast(res.error || "取り込めませんでした");
       }).catch((err) => {
-        KN.ui.toast("中継所につなげませんでした（" + (err && err.message || err) + "）");
+        KN.ui.toast("中継サーバーに接続できませんでした（" + (err && err.message || err) + "）");
       }).finally(() => { btn.disabled = false; });
     });
 
@@ -4144,7 +4144,7 @@ distance=6.0km</pre>
          覚えて、次からは貼り付けの欄をまっすぐ開きます（欄の中に、また
          自動で読めるか試す口を残してあります——iOSは変わるので）。 */
       if (store.get().settings.clipboardBlocked) {
-        openPasteSheet({ why: "この端末では前に断られています" }, done);
+        openPasteSheet({ why: "この端末では、以前に読み取りを拒否されています" }, done);
         return;
       }
       KN.healthSync.importFromClipboard().then((res) => {
@@ -4191,7 +4191,7 @@ distance=6.0km</pre>
           if (!res.ok) { ta.value = text.slice(0, 4000); paintPreview(); }
           done(res);
         };
-        r.onerror = () => KN.ui.toast("ファイルを読めませんでした");
+        r.onerror = () => KN.ui.toast("ファイルを読み込めませんでした");
         r.readAsText(f);
       });
       input.click();
@@ -4208,14 +4208,14 @@ distance=6.0km</pre>
   function openPasteSheet(diag, done) {
     const b = node(html`
       <div class="stack">
-        <p class="diet-note">自動で読めませんでした。<b>下の欄を長押しして「ペースト」</b>してください。</p>
+        <p class="diet-note">自動で読み取れませんでした。<b>下の欄を長押しして「ペースト」</b>して貼り付けてください。</p>
         <textarea class="textarea is-ruled js-p" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off"
-                  placeholder="ここに長押し →「ペースト」"></textarea>
+                  placeholder="ここを長押しして「ペースト」"></textarea>
         <div class="js-got2"></div>
         <div class="js-pv"></div>
         <button class="btn btn-primary btn-block js-take2">取り込む</button>
-        <button class="btn btn-ghost btn-sm js-retry">自動で読めるか、もう一度試す</button>
+        <button class="btn btn-ghost btn-sm js-retry">自動での読み取りをもう一度試す</button>
         ${diag && diag.why ? html`
           <details class="set-more">
             <summary>読み取れなかった理由</summary>
@@ -4368,8 +4368,8 @@ distance=6.0km</pre>
     fab.querySelector(".js-open-add").addEventListener("click", (e) => {
       e.stopPropagation();
       KN.app.fabMenu(e.currentTarget, [
-        { label: "今日の食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
-        { label: "今日のからだ", icon: "steps", onPick: () => openBodySheet(writeDay()) },
+        { label: "食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
+        { label: "歩数・睡眠", icon: "steps", onPick: () => openBodySheet(writeDay()) },
         { label: "体重", icon: "scale", onPick: () => openWeightSheet(null, writeDay()) },
       ]);
     });
