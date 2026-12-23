@@ -51,23 +51,8 @@
   const EVERY_PICKS = [3, 7, 10, 14, 30, 60, 90];
   const WD = KN.util.WEEKDAYS;
 
-  /* 今日 is one shelf, not four.
-
-     It used to be split into 朝・午後・夜, from a time when that was the only
-     way to say when in the day something belonged. Two things replaced it: a
-     todo can carry the clock itself (19:30 rather than 「夜」), and rows can be
-     picked up and put where you want them. Three headings that a row could
-     only be sorted into, in a panel you can now simply arrange, were three
-     lines of furniture — 「午後」 with nothing under it, every day.
-
-     What is left is the two ends of the day. 毎朝 and 毎晩 are not parts of it:
-     not 「今日の朝に」 but 「起きてすること」 and 「寝る前にすること」, which is
-     why everything else for the day is listed *between* them rather than among
-     them. Both are daily by definition, and the store holds them to it (a
-     「毎朝」 that happens once is not a 毎朝).
-
-     Grey, like every other repeat: the ramp says how near a deadline is, and a
-     thing you do every morning has no deadline to be near. */
+  /* 今日は一つの棚（朝・午後・夜には分けない。時刻は用事が持ち、並びは運んで決める）。両端だけ別：毎朝＝起きてすること・
+     毎晩＝寝る前にすること。どちらも必ず毎日で、ほかの用事はそのあいだに並ぶ。色は灰——坂の色は締切までの近さで、毎日のことに締切は無い。 */
   const BOOKEND_COLOR = "#9aa4a0";
   const BOOKENDS = [
     { id: "dawn", label: "毎朝", color: BOOKEND_COLOR },
@@ -487,7 +472,7 @@
        手が入ったときだけ**です（下の「打った字から『いつ』を読む」）。
        ここに置くのは、組み立ての途中（paintRows → paintHeroFacts）から
        読まれるから——下に let で書くと、そこで TDZ で落ちます。 */
-    let titleTouched = !editing;
+    let titleTouched = !editing, readBare = null;
     haptic(10);
 
     /* ---------------- 詳細の紙 ----------------
@@ -605,21 +590,14 @@
         </span>
         <span class="hero-text">
           <span class="hero-cap js-hero-when"></span>
-          ${/* 一行の textarea です。input は貼りつけた改行を黙って消すので、
-                「牛乳を買う⏎銀行」が「牛乳を買う銀行」という一件になります。
-                Enter は下で止めてあるので、打って改行はできません——改行が
-                入るのは貼りつけたときだけ。wrap="off" で、一行のあいだは
-                input と同じく横へ流れます。 */""}
-          <textarea class="hero-title js-title" rows="1" wrap="off" placeholder="やること"
+          ${/* 長い題は折り返す。textarea なのは、貼りつけた改行（何件かに分ける）を持てるように。Enter は下で止める。 */""}
+          <textarea class="hero-title grow-field js-title" rows="1" placeholder="やること"
                  autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-yomi
                  aria-label="やること">${editing ? t.title : (opts && opts.title) || ""}</textarea>
-          <span class="hero-facts js-hero-facts"></span>
-          <span class="todo-cands js-cands" role="group" aria-label="前に書いたもの" hidden></span>
-          <button type="button" class="dest-chip js-dest" hidden></button>
-          <button type="button" class="dest-chip js-act-note" hidden></button>
-          <span class="unf-hint js-unfold-hint" hidden>
-            <button type="button" class="dest-chip js-unfold-go">AIにほどいてもらう</button>
-            <button type="button" class="unf-hint-x js-unfold-hush" aria-label="出さない">${icon("close")}</button>
+          <span class="hero-side">
+            <button type="button" class="dest-chip js-dest" hidden></button>
+            <button type="button" class="dest-chip js-act-note" hidden></button>
+            <span class="hero-facts js-hero-facts"></span>
           </span>
         </span>
       </div>
@@ -666,7 +644,7 @@
     const heroMenu = [
       {
         id: "flag",
-        label: () => (flagged ? "★をはずす" : "★をつける"),
+        label: () => (flagged ? "★を外す" : "★を付ける"),
         icon: "star",
         onPick: () => { flagged = !flagged; paintHeroFacts(); },
       },
@@ -1057,7 +1035,7 @@
       if (minutes && !list.includes(minutes)) list.push(minutes), list.sort((a, b) => a - b);
       KN.ui.chipRow(body.pick(".js-mins"),
         [{ id: "", label: "なし" }]
-          .concat(list.map((m) => ({ id: String(m), label: KN.plan.humanSpan(m) }))), {
+          .concat(list.map((m) => ({ id: String(m), label: m > 60 && m % 60 === 30 ? `${m / 60}時間` : KN.plan.humanSpan(m) }))), {   // 五つ×三段の升に入るよう「1.5時間」
           activeId: minutes ? String(minutes) : "",
           onPick: (id) => {
             minutes = id ? Number(id) : null;
@@ -1100,25 +1078,30 @@
             <span class="sub-grip js-sub-grip" aria-hidden="true">${icon("grip")}</span>
             <button type="button" class="sub-check js-sub-check ${subOn(s) || subSkip(s) ? "is-on" : ""}" role="checkbox"
                     aria-checked="${subOn(s) ? "true" : subSkip(s) ? "mixed" : "false"}" aria-label="${i + 1}つめの手順を済ませる${subSkip(s) ? "（できなかった）" : ""}">${subSkip(s) && !subOn(s) ? icon("minus") : icon("check")}</button>
-            <input class="input js-sub" value="${s.title}" placeholder="手順" data-blank-ok data-draft="sub:${s.id}"
-                   aria-label="${i + 1}つめの手順" autocomplete="off" enterkeyhint="enter">
+            <textarea class="input grow-field js-sub" rows="1" placeholder="手順" data-blank-ok data-draft="sub:${s.id}"
+                   aria-label="${i + 1}つめの手順" autocomplete="off" enterkeyhint="enter">${s.title}</textarea>
             <button type="button" class="icon-btn js-sub-del"
                     aria-label="この手順を消す">${icon("close")}</button>
           </div>
         `);
         const field = line.querySelector(".js-sub");
         field.addEventListener("input", () => {
+          const many = field.value.split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean);   // 貼りつけた何行かは、一行ずつの手順に
+          if (many.length > 1) {
+            subs.splice(i, 1, { ...subs[i], title: many[0] }, ...many.slice(1).map((title, k) => ({ id: "s" + Date.now() + i + k, title, done: false })));
+            paintSubs(i + many.length - 1);
+            return;
+          }
+          growMemo(field);
           /* 空⇄字ありが変わったら頭の「☑ 0/1」も（改行せずにほかを押すと数が増えなかった。点検31）。 */
           const had = !!subs[i].title.trim();
           subs[i].title = field.value;
           if (had !== !!field.value.trim()) paintHeroFacts();
-          /* 運んでいるあいだの控え（reorder.js の ghost）は cloneNode で
-             作るので、打った字は **value 属性**にも書いておきます
-             ——属性を更新しないと、控えだけが打つ前の字を出します。 */
-          field.setAttribute("value", field.value);
+
         });
-        /* 改行で次の手順へ。続けて書くときに、いちいち「足す」を押しに
-           戻らなくて済みます。 */
+        /* 運ぶあいだの控え（cloneNode）が打つ前の字を出さないように、掴んだ拍に中身へ写す。 */
+        line.querySelector(".js-sub-grip").addEventListener("pointerdown", () => { field.textContent = field.value; });
+        /* 改行で次の手順へ。 */
         field.addEventListener("keydown", (ev) => {
           if (!KN.util.isEnter(ev)) return;
           ev.preventDefault();
@@ -1157,6 +1140,7 @@
           paintSubs();
         });
         subHost.append(line);
+        growMemo(field);
       });
       if (focusAt != null) {
         const el = subHost.querySelectorAll(".js-sub")[focusAt];
@@ -1500,27 +1484,9 @@
     titleEl.addEventListener("input", () => { foot.disabled = !titleEl.value.trim(); });
     if (!editing && titleEl.value.trim()) foot.disabled = false;   // 足す小窓の「詳しく」から、打った題ごと
 
-    /* ---------------- 打った字から「いつ」を読む ----------------
-
-       「10:00 病院」と打ったら、10:00 の時間割に「病院」が立つ。読むのは
-       `js/when-parse.js`（DOM も store も触らない部品）で、ここが持つのは
-       **読めたものを欄へ移すこと**だけです。決めごと（どこまで読むか・
-       何を読まないか）は向こうに書いてあります。
-
-       **移すのは、題の欄から離れたとき。** 打っているあいだは頭に点線で
-       予告するだけです。一文字ごとに落としていくと、「10:00くらいに」と
-       続けて打つ人の字が、打っている最中に消えます。
-
-       読み違えたときのために、トーストに「戻す」を置きます——落とした字も、
-       入った欄も、押せば元どおりになります。
-
-       **直しに来ただけの紙では、読みません。** 「9/15 資料」という題の
-       用事を開いて保存を押しただけで日付が動く、というのは、書いていない
-       ことを勝手に決めているのと同じです。読むのは、この紙で題に手を
-       入れた人がいるときだけ（`titleTouched`。宣言は紙の頭にあります——
-       組み立ての途中で読まれるので、ここに let で書くと落ちます）。
-       新しく足す紙は、題が空から始まるので、打った時点で必ず手が
-       入っています。 */
+    /* ---- 打った字から「いつ」を読む ---- 読むのは js/when-parse.js、ここは読めたものを欄へ移すだけ（知らせに「元に戻す」）。
+       この紙で題に手を入れたときだけ（titleTouched）——「9/15 資料」を開いて保存しただけで日付が動かないように。
+       readBare … 「いつ」だけの題（bare）を移したときの字。題に字が残るので、同じ字は二度読まない（手で直した日が戻るため）。 */
     titleEl.addEventListener("input", () => { titleTouched = true; });
 
     /* ---- 一行に並べたものを、分けて入れる（docs/roadmap.md の R1） ----
@@ -1543,10 +1509,9 @@
       return String(v).trim().split(/\s*(?:\r?\n|\r)+\s*/).filter(Boolean).join("、");
     }
 
-    /* ボタンが先に言います（「3件に分けて追加」）。欄も行の数だけ伸ばします。 */
+    /* ボタンが先に言います（「3件に分けて追加」）。 */
     function paintSplit() {
-      const rows = Math.min(6, Math.max(1, titleEl.value.split(/\r?\n|\r/).length));
-      if (titleEl.rows !== rows) titleEl.rows = rows;
+      growMemo(titleEl);
       if (editing) return;
       const lines = splitLines();
       const label = lines ? `${lines.length}件に分けて追加` : "追加";
@@ -1570,7 +1535,7 @@
       const W = KN.whenParse;
       if (!W || !titleTouched || hasBreak()) return null;
       const res = W.parse(titleEl.value);
-      return W.found(res) ? res : null;
+      return W.found(res) && !(res.bare && readBare === titleEl.value) ? res : null;
     }
 
     /* 題を差し替えます。**中身（textContent）にも書く**こと——運んでいる
@@ -1626,7 +1591,8 @@
       const W = KN.whenParse;
       if (!W || !titleTouched || hasBreak()) return;
       const res = W.parse(titleEl.value);
-      if (!W.found(res)) return;
+      if (!W.found(res) || (res.bare && ((opts && opts.live) || readBare === titleEl.value))) return;
+      if (res.bare) readBare = res.title;
       const back = { title: titleEl.value, due, endDay, time, minutes, part, deadline,
         repeat, repeatDays: repeatDays.slice(), repeatNth, repeatEvery, repeatWeeks, kind };
       setTitle(res.title);
@@ -1705,15 +1671,19 @@
     }
     /* AI とほどく（3.0 の C1）。当てはまる用事だけ、頭に札を一つ（割り込まない）。×で二度と出さない。 */
     if (editing && KN.unfold && KN.unfold.suggest(t)) {
-      const hint = hero.querySelector(".js-unfold-hint");
-      hint.hidden = false;
+      const hint = node(html`
+        <div class="unf-hint js-unfold-hint">
+          <button type="button" class="dest-chip js-unfold-go">AIにほどいてもらう</button>
+          <button type="button" class="unf-hint-x js-unfold-hush" aria-label="出さない">${icon("close")}</button>
+        </div>`);
+      body.prepend(hint);   // 中身の一行め（頭に置くと、送った行が線の無い所で切れた）
       hint.querySelector(".js-unfold-go").addEventListener("click", () => {
         handle.tryClose();
         setTimeout(() => { if (store.getTodo(todoId)) KN.unfold.open(todoId); }, 120);
       });
       hint.querySelector(".js-unfold-hush").addEventListener("click", () => {
         KN.unfold.hush(todoId);
-        hint.hidden = true;
+        hint.remove();
         haptic(10);
       });
     }
@@ -1729,7 +1699,7 @@
     const liveApply = () => {
       clearTimeout(liveTimer);
       if (composing || titleEl.selectionStart !== titleEl.value.length) return;
-      whenApply();
+      whenApply({ live: true });
     };
     let composing = false;
     titleEl.addEventListener("compositionstart", () => { composing = true; clearTimeout(liveTimer); });
@@ -1751,7 +1721,8 @@
     if (!editing) {
       let lent = "";
       const subsKey = () => subs.map((x) => x.title).join("\n");
-      const candsEl = hero.querySelector(".js-cands");
+      const candsEl = node(html`<div class="todo-cands js-cands" role="group" aria-label="前に書いたもの" hidden></div>`);
+      handle.el.append(candsEl);   // 鍵盤のすぐ上（css）。題の下に置くと、打つたびに下の行が跳んだ
       const past = store.todoTitles();
       const paintCands = () => {
         const v = titleEl.value;
@@ -3945,17 +3916,8 @@
     `);
   }
 
-  /* ---------------- この月 ----------------
-
-     The shelves below are a calendar unrolled downwards: excellent at 「次は
-     何か」, useless at 「今月のどのあたりにいるのか」. A month is a shape —
-     which week today falls in, how much of it is left, where the busy days
-     sit — and a shape is the one thing a list cannot draw.
-
-     Today is circled, and the months turn — 「来月の第2週」 is a thing the
-     shelves name but cannot show you the shape of. Which month is on screen is
-     kept between renders, so ticking something off does not snap you back to
-     August while you are looking at October. */
+  /* ---- この月 ---- 棚が言えない「今月のどのあたりか」を形で見せる。見ている月は描き直しても覚えている
+     （10月を見ながら一つ済ませても今月へ戻らない）。 */
 
   let calMonth = null;    // {year, month}, or null for 「this one」
 
@@ -4038,11 +4000,7 @@
   function jumpToDay(day) {
     const target = els.body.querySelector(`.todo-group[data-group="${groupIdOfDay(day)}"]`)
       || els.body.querySelector(".trip.todo-today");
-    /* Scrolled by hand rather than with scrollIntoView. That asks *every*
-       ancestor to bring the row into view, the document included — and the
-       document's one spare pixel is what the status-bar tap listens on, so
-       revealing a row here would read as 「上へ戻れ」 and do the opposite
-       (app.js). Setting the screen's own scrollTop leaves the document alone. */
+    /* scrollIntoView は使わない：文書まで送ってしまい、上の端を押したとき用の1画素（app.js）が「上へ戻れ」と読む。 */
     if (target) scrollToSection(target);
 
     const ids = new Set(store.openTodos().filter((t) => t.due === day).map((t) => t.id));
@@ -4294,13 +4252,7 @@
     const today = todayKey();
     const { year, month } = only || shownMonth();
 
-    /* How many are wanted on each day. Dots rather than numerals: at a glance
-       it is 「その週は詰まっている」 that reads, not 「3件」.
-
-       Repeats are left out. 「ゴミ出し」 every Tuesday and Friday would put a
-       dot on nine days of the month, which is true and useless — the dots are
-       for spotting the days that are unlike the others, and a thing that
-       happens every week is exactly what all the days have in common. */
+    /* その日の数は点で（詰まっている週が一目で分かる）。くり返しは数えない——毎週のことは、日を見分ける役に立たない。 */
     const load = new Map();
     (open || []).forEach((t) => {
       if (!t.due || t.repeat) return;
@@ -4792,14 +4744,7 @@
     return section;
   }
 
-  /* 今日 gets the panel 今回買うもの has on the shopping list: the rows sit
-     *inside* something rather than under a heading that scrolls away.
-
-     Inside, the day runs top to bottom the way it is lived: 毎朝 first, then
-     whatever is for today without being for any particular part of it, then
-     朝・午後・夜, then 毎晩. The two ends are only drawn when something is
-     standing in them — an empty 「毎朝」 line every morning is a shelf for a
-     routine nobody has. */
+  /* 今日は枠の中に行が並ぶ：毎朝 → 時刻を決めていない今日のこと → 朝・午後・夜 → 毎晩。両端の見出しは、中身があるときだけ。 */
   /* 過ぎた日。その日の時間割は、持っているやること（due がその日のもの）
      から**そのつど組み立てる**——済ませたもの・済ませなかった
      もの・くり返しの写し・手順の印まで、元のデータが持っている（写しを作れば、

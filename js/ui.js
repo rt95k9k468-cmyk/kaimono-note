@@ -91,7 +91,7 @@
     if (still()) return null;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    /* いまの transform は translate(-50%, 100%)——**100% ＝ 自分の高さ**
+    /* いまの transform は translate(0, 100%)——**100% ＝ 自分の高さ**
        なので、開いたときの箱は、いま測った箱を高さぶん上へ戻したもの。 */
     const o = pressed.el && pressed.el.getBoundingClientRect();
     layOn(el, r.left + r.width / 2, r.top - r.height / 2, o && o.width ? o : { left: pressed.x - 22, top: pressed.y - 22, width: 44, height: 44 });
@@ -158,7 +158,7 @@
     }
     if (!at) return null;
     let r = el.getBoundingClientRect();
-    /* いまの姿は translate(-50%, 0)（開いた姿）。ずれていればそのぶんを引いて、
+    /* いまの姿は translate(0, 0)（開いた姿）。ずれていればそのぶんを引いて、
        --sx/--sy が測る相手（開いた箱の真ん中）を出します。 */
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
     if (!live) {
@@ -169,7 +169,7 @@
       el.style.maxHeight = "none";
       r = el.getBoundingClientRect();
     }
-    layOn(el, r.left + r.width / 2 - (m.e + el.offsetWidth / 2), r.top + r.height / 2 - m.f, at.box);
+    layOn(el, r.left + r.width / 2 - m.e, r.top + r.height / 2 - m.f, at.box);
     return at.fab;
   }
 
@@ -433,11 +433,10 @@
     const t = getComputedStyle(el).transform;
     const m = t && t !== "none" ? new DOMMatrixReadOnly(t) : null;
     const dy = m ? m.m42 : 0;
-    /* 横は、真ん中に置く translate(-50%) から外れたぶん（左端から払っていた紙。V19）。 */
-    const dx = m ? m.m41 + r.width / 2 : 0;
+    const dx = m ? m.m41 : 0;   // 左端から払っていた紙（V19）
     return { left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy };
   }
-  const REST = "translate(-50%, 0px)";
+  const REST = "translate(0, 0px)";
   /* カードの箱へ重ねる transform（紙の真ん中を軸に、寄せて縮める）。 */
   function cardShift(s, b) {
     const W = s.right - s.left, H = s.bottom - s.top;
@@ -777,14 +776,15 @@
          そのまま「保存できたか」の返事になります。
 
          保存が非同期な紙のために、返事は一拍おいて聞きます。 */
+      const before = new Set(toasts);
       if (btn) btn.click();
       setTimeout(() => {
         if (isClosed()) return;
-        /* 「捨てる」ほうを ok に置くのは、confirm が**流された（外を押した・
-           Escape）ときに false を返す**からです。false ＝ 何もしない＝紙は
-           開いたまま、が安全側になります。 */
+        const why = [...toasts].find((t) => !before.has(t) && !t.acts);   // 「お店を選んでください」などは、この問いの裏に隠れて読めなかった
+        if (why) why.drop();
+        /* 「捨てる」ほうを ok に：confirm は流された（外を押した・Escape）ときに false を返し、紙は開いたまま＝安全側。 */
         confirm({
-          title: "保存できませんでした",
+          title: why ? why.text : "保存できませんでした",
           message: "書きかけのものが残っています。",
           okLabel: "保存しない",
           cancelLabel: "書きつづける",
@@ -996,6 +996,7 @@
       const w = main.textContent.trim();
       if (up.textContent !== w) up.textContent = w;
       up.hidden = seen || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
+      foot.classList.toggle("is-up", !up.hidden);
     };
     el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());
@@ -1200,13 +1201,8 @@
     backdrop.addEventListener("click", tryClose);
     el.querySelector(".js-close").addEventListener("click", tryClose);
 
-    /* Capping the sheet at the visible height (see --vvh) keeps it on screen,
-       but the field you tapped can end up below the fold of the sheet's own
-       scroller — which is exactly what happens entering a price near the
-       bottom of a long product. Bring it back into view once the keyboard has
-       finished arriving; it takes a few hundred milliseconds, and the sheet is
-       still resizing the whole time, so this checks back rather than trusting
-       one moment of it. */
+    /* 紙を見えている高さに収めても、押した欄が紙の中の送りの下に隠れることがある（長い品の値段）。鍵盤が出きって
+       紙が落ち着くまで数百ミリ秒かかるので、間を置いて何度か見て戻す。 */
     const scrollFieldIntoView = (field) => {
       const scroller = el.querySelector(".sheet-body");
       if (!scroller) return;
@@ -1261,7 +1257,7 @@
     const head = el.querySelector(".sheet-head");
     const handleBar = el.querySelector(".sheet-handle");
 
-    const dragTo = (y) => { el.style.transform = `translate(-50%, ${y}px)`; };
+    const dragTo = (y) => { el.style.transform = `translate(0, ${y}px)`; };
     /** 戻す／閉じきる、どちらも「残りの道のりと指の勢い」から。 */
     const slideTo = (y) => {
       const h = el.getBoundingClientRect().height || 1;
@@ -2357,7 +2353,7 @@
 
     let gone = false, timer = null, left = duration, since = 0;
     const self = {
-      acts: acts.length > 0, at: Date.now(), brief: duration === TOAST_MS && !stay,
+      acts: acts.length > 0, text: message, at: Date.now(), brief: duration === TOAST_MS && !stay,
       /* 見えていないあいだは数えない。戻ったら残りから。 */
       pause() { if (timer) { clearTimeout(timer); timer = null; left -= Date.now() - since; } },
       resume() { if (!gone && !stay && !timer) { since = Date.now(); timer = setTimeout(dismiss, Math.max(left, 0)); } },
@@ -2477,13 +2473,13 @@
         `);
         chip.addEventListener("click", () => {
           current = s.id;
+          wrap.querySelectorAll("[aria-pressed]").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));   // 組み直すと送りが頭へ戻った
           onSelect(current);
-          render();
         });
         wrap.append(chip);
       });
 
-      const addChip = node(html`<button type="button" class="chip">${icon("plus")} お店を追加</button>`);
+      const addChip = node(html`<button type="button" class="chip" aria-label="お店を追加">${icon("plus")}${stores.length ? "" : " お店を追加"}</button>`);
       addChip.addEventListener("click", async () => {
         const name = await prompt({ title: "お店を追加", label: "お店の名前", placeholder: "店名" });
         if (!name) return;
@@ -2493,6 +2489,8 @@
         current = rec.id;
         onSelect(current);
         render();
+        const mine = container.querySelector('[aria-pressed="true"]');
+        if (mine) mine.parentNode.scrollLeft = mine.offsetLeft;
       });
       wrap.append(addChip);
       container.append(wrap);
@@ -2506,16 +2504,8 @@
   /* ---------------- horizontal chip filter ---------------- */
 
   /**
-   * A sideways-scrolling row of filter chips that survives a re-render.
-   *
-   * Rebuilding the row from scratch on every tap threw its scroll position
-   * away, so choosing a category that had been scrolled into view sent the
-   * whole row back to the left and the chip just pressed could end up off
-   * the screen. Here the row is kept: while the chips themselves are
-   * unchanged only `aria-pressed` moves, and the scroller is never touched.
-   * A real change — a category gaining items, or disappearing — does rebuild,
-   * and puts the scroll position back where it was.
-   *
+   * 横に送る絞り込みの札の列。札が同じなら `aria-pressed` だけ替え、送りの位置に触れない
+   * （組み直すと頭へ戻り、押した札が画面の外へ出た）。中身が変わったら組み直して、送りを戻す。
    * @param {HTMLElement} host
    * @param {Array<{id:string,label:string,emoji?:string,color?:string,count?:number}>} chips
    * @param {{activeId:string, onPick:Function}} opts
@@ -2818,18 +2808,9 @@
 
   /* ---------------- swipe: right to take, left to archive ---------------- */
 
-  /* One gesture for both screens. Right is the tab's own
-     positive action — ★ on the list, onto the list on the price screen — and
-     left is always the archive. Nothing stays open, because neither has a
-     second step to confirm; the card springs back and the change lands as it
-     goes, with the toast holding the undo.
-
-     Past the trigger the card only creeps, so the finger can feel where the
-     edge is instead of watching for it.
-
-     @param wrap  the positioned container holding the panels
-     @param card  the part that moves
-     @param opts  {onRight, onLeft} */
+  /* 両方の画面で同じ一払い：右＝その面の前向きの操作（★・リストへ）、左＝しまう。開いたままにはならず、札は戻り、
+     知らせの「元に戻す」が受ける。引き金を越えたら札はわずかしか進まない（指が端を感じる）。
+     @param wrap 面を持つ箱  @param card 動くもの  @param opts {onRight, onLeft} */
   function swipeActions(wrap, card, { onRight, onLeft }) {
     const TRIGGER = 68;
     const MAX = 104;
@@ -3122,19 +3103,9 @@
   }
 
   /**
-   * Put the cursor in a field and bring the keyboard with it.
-   *
-   * Must be called synchronously from the tap that opened the sheet. iOS only
-   * raises the keyboard for a focus it can trace back to a gesture, and a
-   * setTimeout — even one frame — has already broken that trail: the field
-   * takes the caret and the keyboard stays down, so the first thing you do
-   * after tapping ＋ is tap again.
-   *
-   * The second call, after the sheet has finished sliding, is for the browsers
-   * that have no such rule and would otherwise focus a moving element.
-   * Once the field has had the caret and let it go (the user moved to another
-   * field or closed the keyboard), the second call stands down — it used to
-   * pull the caret back.
+   * 欄にカーソルを置き、鍵盤も一緒に出す。**紙を開いた一押しの中で同期で呼ぶこと**——iOS は押した流れの中の focus でしか
+   * 鍵盤を出さず、setTimeout を一つ挟むだけで出なくなる。二度目の呼び出し（紙が止まってから）はほかの端末のため。
+   * 一度カーソルが離れた欄へは戻さない。
    */
   function focusNow(el) {
     if (!el) return;
@@ -3149,8 +3120,24 @@
   /** 設定の画面が「紙のかわりに一枚を押しのける」と名乗り出るための口。 */
   function setPageHost(host) { pageHost = host; }
 
+  /** 一行のことばを、折り返して全部見せる欄（textarea）。改行は入れず、Enter で鍵盤をしまう。
+      伸びるのは css（.grow-field）、効かない端末ではここで測る。 */
+  function oneLine(ta) {
+    const fit = () => {
+      if (KN.util.fitFields || !ta.scrollHeight) return;
+      ta.style.height = "auto";
+      ta.style.height = `${ta.scrollHeight}px`;
+    };
+    ta.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); ta.blur(); } });
+    ta.addEventListener("input", () => {
+      if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/\s*[\r\n]+\s*/g, " ");
+      fit();
+    });
+    requestAnimationFrame(fit);
+  }
+
   KN.ui = {
-    sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    oneLine, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

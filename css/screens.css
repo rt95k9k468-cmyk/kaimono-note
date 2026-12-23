@@ -965,6 +965,7 @@
   text-align: left;
   border: none; background: none; padding: 0;
 }
+.product-main::after { content: ""; position: absolute; inset: 0; }   /* 行のどこを押しても開く（値段・棒・余白も） */
 /* 押したら、行は買うものの行と同じく一拍おいて沈み、タイルは縮む（docs/motion.md の「押したときの返事は三種」）。 */
 .product-wrap:not(.is-tile-wrap) .product:has(> .product-main:active) {
   background: var(--press-sink);
@@ -978,6 +979,7 @@
 
 .price-row { position: relative; display: flex; align-items: center; min-height: var(--row-h-two); margin: 0; padding: var(--sp-2) var(--gut) var(--sp-3) var(--col); background: linear-gradient(var(--bar, var(--c-ink-4)) 0 0) var(--col) 100% / calc((100% - var(--col) - var(--gut)) * var(--n, 0)) 5px no-repeat, linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
 .price-row.is-best { --bar: var(--c-primary-fill); }
+.js-unit { padding-right: 28px; text-align: right; text-align-last: right; }   /* 値はどの行も右の印のとなり */
 .price-row.is-was { align-items: baseline; }
 .price-row.is-was .price-store { flex: 1; font-weight: var(--fw-regular); }
 .price-row.is-was .price-amount { font-weight: var(--fw-regular); }
@@ -3696,7 +3698,7 @@ textarea.note-title-in {
      touch-action は送る器で途切れるので、器と書く欄にも。 */
   .sheet.is-note,
   .sheet.is-note :is(.sheet-body, textarea, .note-live) { touch-action: pan-y; }
-  .sheet.is-note:not(.is-open):not(.is-from-origin) { transform: translate(-50%, 100%); }
+  .sheet.is-note:not(.is-open):not(.is-from-origin) { transform: translate(0, 100%); }
   /* 左端から払っているあいだは指につく（紙の transition を着たままだと遅れて追う）。 */
   .sheet.is-note.is-edge { transition: none; }
 }
@@ -3960,7 +3962,7 @@ textarea.note-title-in {
 .note-pop-cover { position: fixed; inset: 0; }
 .note-pop {
   position: fixed;
-  min-width: 200px;
+  width: max-content; min-width: 200px; max-width: calc(100vw - 16px);   /* auto だと、置いた left しだいで縮み、字が一、二字だけ折れた */
   padding: var(--sp-1) 0;
   background: var(--c-sheet);
   border-radius: var(--r-md);
@@ -3998,7 +4000,7 @@ textarea.note-title-in {
 /* 日を選ぶ暦（ui.js の popCalendar）と、日を選ぶ小窓（screen-archive.js の openDayPicker）は同じ一枚：左に月、右に ‹ ›、下に七列。
    数字の太さはその日の重さ、選んだ日と今日はその日の刷り色（data-ink）。 */
 .note-pop:is(.is-cal, .is-month) { width: min(336px, calc(100vw - 16px)); padding: 0 0 var(--sp-2); }
-.pop-cal-chips { padding: var(--sp-3) var(--sp-3) 0; }
+.pop-cal-chips { padding: var(--sp-3) var(--sp-4) 0; }
 :is(.pop-cal-head, .mp-head) { display: flex; align-items: center; padding: var(--sp-2) 4px 0 var(--sp-4); }
 :is(.pop-cal-head, .mp-head) > .icon-btn { order: 1; width: 44px; }
 :is(.pop-cal-head b, .mp-year) { flex: 1; font: 700 calc(26px * var(--fs-k)) / 1.2 var(--font-num); text-align: left; }
@@ -4097,8 +4099,11 @@ textarea.note-title-in {
 /* 時間の札。行の下に、折り返して全部見せる。 */
 .sheet .chip-row.tw-mins { padding: 0 var(--gut) var(--sp-3) var(--col); }
 .note-pop .chip-row.tw-mins { padding: 0 0 var(--sp-3); }
-.tw-mins { gap: 2px; }
-.tw-mins .chip { flex: 1 0 auto; padding-inline: 10px; }
+.note-pop .tw-card { margin-right: 0; }   /* 紙の中の行は右の端まで。小窓では左と同じだけ空ける */
+.note-pop .tw-row { padding-right: 0; }
+.tw-mins { display: block; }
+.tw-mins > .chip-row { display: grid; grid-template-columns: repeat(5, 1fr); }
+.tw-mins .chip { justify-content: center; min-width: 0; padding: 0; }
 .tw-sw { flex: none; display: grid; place-items: center; min-height: 38px; }
 .note-pop-item { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--row-h-compact);
   padding: 0 var(--sp-4); font-size: var(--fs-lg); color: var(--c-text); text-align: left; }
@@ -4561,15 +4566,18 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 手順の行：左の列に掴み手と丸、字は言葉の柱、右の端に ×。罫は .d-add と同じ（行の上）。 */
 .sub-edit { display: flex; flex-direction: column; }
 .sub-edit:empty { display: none; }
-.sub-line { display: grid; grid-template-columns: 20px calc(var(--col) - 20px) minmax(0, 1fr) 44px; align-items: center; min-height: var(--row-h); padding-right: var(--sp-5); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
-.sub-line .input { height: var(--row-h); padding: 0; border: 0; background: none; }
-.sub-line .icon-btn { justify-self: end; margin-right: -13px; }
+.sub-line { position: relative; display: grid; grid-template-columns: 20px calc(var(--col) - 20px) minmax(0, 1fr) 44px; align-items: start; min-height: var(--row-h); padding-right: var(--sp-5); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
+/* 長い手順は折り返す。掴み手・丸・× は一行目にそろう。打っている線は、次の行の罫の上に端まで。 */
+.sub-line .input { height: auto; min-height: var(--row-h); padding: calc((var(--row-h) - 1.45em) / 2) 0; border: 0; box-shadow: none; background: none; line-height: 1.45; resize: none; }
+.sub-line:has(.input:focus)::after { content: ""; position: absolute; inset: auto 0 -1px var(--col); height: 2px; background: var(--c-ink); z-index: 1; }
+.sub-line > .sub-check { margin-top: calc((var(--row-h) - 24px) / 2); }
+.sub-line .icon-btn { justify-self: end; margin: calc((var(--row-h) - 44px) / 2) -13px 0 0; }
 .sub-line:has(.sub-check.is-on) .input { color: var(--c-text-2); }
 /* 掴み手（四本線）は、押した瞬間から運べる（欄の上で指を止めるのは字の位置を決める手つきなので、長押しは待てない）。
    絵は 16px、掴める所は紙の端から 42×44。`touch-action: none` は、掴んだ指を紙の送りに取られないため。 */
 .sub-grip {
   display: grid; place-items: center start;
-  width: 42px; height: 44px; margin-left: calc(-1 * var(--gut)); padding-left: var(--gut);
+  width: 42px; height: var(--row-h); margin-left: calc(-1 * var(--gut)); padding-left: var(--gut);
   color: var(--c-text-3);
   cursor: grab;
   touch-action: none;
@@ -5004,9 +5012,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .sheet.has-hero > :is(.sheet-hero, .sheet-body) { max-height: var(--side-h); }
   .sheet.has-hero > .sheet-hero {
     grid-area: 1 / 1; align-items: flex-start; overflow-y: auto; overscroll-behavior: contain;
-    border-right: 1px solid var(--c-border);
+    border-right: 1px solid var(--c-border); padding-bottom: var(--sp-4);
   }
-  .sheet.has-hero > .sheet-body { grid-area: 1 / 2; min-height: 0; overflow-y: auto; }
+  .sheet.has-hero > .sheet-body { grid-area: 1 / 2; min-height: 0; overflow-y: auto; margin-top: 0; background: none; }
   .sheet.has-hero > .sheet-head { right: auto; width: calc(var(--hero-w) - var(--sp-3) * 2); }
   /* 頭の中は印の下に題（題の欄に段の幅を渡す）。 */
   .sheet.has-hero > .sheet-hero { flex-direction: column; gap: var(--sp-3); }

@@ -48,13 +48,7 @@
   /** 後ろの一枚が、上の一枚の位置（dx）に対して居るところ。 */
   const underAt = (dx, w) => -(w - dx) * PARALLAX;
 
-  /* `data-edge-base` … もとから着ている transform（真ん中に置く紙の
-     translate(-50%, 0) など）。その上に重ねて動かします。 */
-  const put = (el, px) => {
-    if (!el) return;
-    const base = el.dataset.edgeBase ? el.dataset.edgeBase + " " : "";
-    el.style.transform = px ? `${base}translate3d(${px}px,0,0)` : "";
-  };
+  const put = (el, px) => { if (el) el.style.transform = px ? `translate3d(${px}px,0,0)` : ""; };
 
   /* 止まっているときの後ろの一枚は、**百分率**で置きます——器の幅が変わって
      も（回転・キーボード）、自分の幅から出た数なのでついてきます。指で

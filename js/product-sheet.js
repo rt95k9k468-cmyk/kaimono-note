@@ -32,15 +32,8 @@
 
   /* 名前を付け替える（紙の頭の欄から）。 */
   function renameProduct(productId, v, onRecategorised, onRenamed) {
-    /* A rename is very often a correction. 「コンソメ」 came out as その他,
-       so it gets renamed 「コンソメ(調味料)」 — and the new name now says
-       plainly where it goes. Re-reading it costs nothing and saves a second
-       trip to the picker.
-
-       Two limits. A category picked by hand is never overruled: that was a
-       decision, and this is a guess. And a guess that lands on その他 is
-       thrown away rather than applied — a name we cannot place must not
-       demote a category that is already right. */
+    /* 名を変えるのは、たいてい直し（「コンソメ」→「コンソメ(調味料)」）なので、棚を推し直す。手で選んだ棚は変えない。
+       その他に当たった推測は捨てる（合っていた棚を外さない）。 */
     let moved = null;
     store.update((s) => {
       const rec = s.products.find((x) => x.id === productId);
@@ -227,7 +220,7 @@
 
         /* 行の下の罫が値段のぶん太る（docs/redesign.md。比べたときの最安は刷り色）。 */
         const row = node(html`
-          <div class="price-row ${isBest ? "is-best" : ""}" style="--n:${(pr.price / max).toFixed(3)}">
+          <div class="price-row ${isBest ? "is-best" : ""}" style="--n:${prices.length > 1 ? (pr.price / max).toFixed(3) : 0}">
             <button class="price-main js-open" aria-label="${st.name} ${yen(pr.price)}${up ? ` ${up.text}` : ""} ${relativeDate(pr.date)}${isBest ? " いちばん安い" : ""}。くわしく見る">
               <span class="price-store-wrap">
                 <span class="price-store">${st.name}</span>
@@ -262,6 +255,7 @@
     /* 足す・消す・直すのどれでも、同じ紙の「値段の記録」が追う。 */
     const hist = container.closest(".sheet") && container.closest(".sheet").querySelector(".pd-hist-host");
     if (hist) paintHistory(hist, productId);
+    if (container.paintCap) container.paintCap();   // 紙の頭の「最安 …」も
   }
 
   /** 店ごとの値段を棒で比べる（docs/redesign.md R5）。長さは一番高い値段に対して、最安は比べたときだけ刷り色。
@@ -279,12 +273,7 @@
 
   /* ---------------- one store's price, in full ---------------- */
 
-  /* The row in 「お店ごとの値段」 shows what fits on a line: the price, the
-     price of one, how long ago. Everything else about that record — the day
-     it was seen, how far off the cheapest it is, what it used to cost there
-     — needs a page of its own, and this is it. Also the only place any of it
-     can be corrected: until now a wrong price could only be deleted and
-     typed again. */
+  /* 店ごとの値段の一行に入りきらないこと（見た日・最安との差・前の値段）を出す一枚。値段を直せるのもここだけ。 */
   function openPriceDetail(productId, priceId, onChanged) {
     const p = store.getProduct(productId);
     const pr = p && p.prices.find((x) => x.id === priceId);
@@ -391,11 +380,7 @@
     return handle;
   }
 
-  /* How this record stands against the others. The comparison is on the price
-     as it is — what you actually hand over at the till — because the same
-     thing in the same size is what gets bought week after week. When it is
-     sold by the pack the price of one is shown underneath, but it never
-     changes which shop is cheapest: every shop is divided by the same count. */
+  /* ほかの記録との比べ。比べるのは払う値段そのもの。何個入りかの一つぶんは下に添えるだけで、最安の店は変えない。 */
   function paintCompare(host, productId, priceId) {
     const p = store.getProduct(productId);
     const pr = p.prices.find((x) => x.id === priceId);
@@ -501,11 +486,7 @@
       out.classList.toggle("is-idle", n == null);
     }
 
-    /* The readout sits under the field, which is exactly where the sheet's
-       own scroller runs out — opening the pad on the last field in a long
-       product left the running total below the fold, so the sum was being
-       worked out somewhere the user could not see. Bring it up as the pad
-       arrives, and again once the sheet has finished resizing around it. */
+    /* 読みは欄の下に出るので、長い品の最後の欄で電卓を開くと紙の送りの下に隠れた。電卓が出る拍と、紙が落ち着いたあとに送って見せる。 */
     /* 送るのは欄と読みの一組（.price-add）。広い幅では紙が鍵盤の上へ縮むので、欄ごと見せる（redesign 11節の案A）。 */
     const revealStrip = () => [180, 400, 680].forEach((ms) => setTimeout(() => {
       if (!strip.hidden) form.scrollIntoView({ block: "nearest", behavior: KN.motion.smooth() });
@@ -554,53 +535,31 @@
                  aria-label="値段" placeholder="¥" required>
           <button class="btn btn-soft js-add" type="submit">追加</button>
         </div></div>
-        <p class="js-store-note" hidden></p>
         <div class="calc-row js-calc" hidden>
           <span class="calc-out js-calc-out" aria-live="polite"></span>
         </div>
       </form>
     `);
 
-    /* Which shop this form should start on.
-       Not simply the first one. The form is rebuilt after every add, and the
-       first shop is usually the one whose price was just entered — so the
-       next price would land on it again, quietly, and 「イオン ¥298」 would
-       turn into 「イオン ¥248」 in front of someone who believed they were
-       recording a second shop. (The ¥298 is still in the history; the row
-       list only ever shows each shop's current price. But the row vanishing
-       is not something to learn by watching it happen.)
-       So: start on the first shop that has no price for this product yet,
-       and if they all have one, start on none and let the tap say it. */
+    /* 値段を足す欄がはじめに選んでいる店。足すたびに組み直すので、いつも一つめだと、いま入れた店に次の値段が黙って上書きされる。
+       この品の値段がまだ無い店の一つめ。ぜんぶ有れば選ばずに待つ。 */
     const already = new Set(store.currentPrices(p).map((x) => x.storeId));
     const firstFree = store.sortedStores().find((s) => !already.has(s.id));
 
     let selectedStore = firstFree ? firstFree.id : null;
 
-    /* Choosing a shop that already has a price is a perfectly good thing to
-       do — it is how a price gets updated — but it should be the thing you
-       meant, so the button and the line under it say which one it is.
-       Declared before the picker: the picker announces its starting choice
-       as it is built, and this is what listens. */
-    const note = form.querySelector(".js-store-note");
+    /* もう値段のある店を選んだら、釦は「更新」、欄はいまの値段を薄く。店の札（picker）は組む拍にはじめの店を知らせるので、その前に。 */
     const addBtn = form.querySelector(".js-add");
     function paintStore() {
       const has = selectedStore
         ? store.currentPrices(p).find((x) => x.storeId === selectedStore)
         : null;
       addBtn.textContent = has ? "更新" : "追加";
-      note.hidden = !has;
-      if (has) {
-        const st = store.getStore(selectedStore);
-        note.textContent = `${st ? st.name : "この店"}は ${yen(has.price)}。新しい記録として足します`;
-      }
+      form.querySelector(".js-price").placeholder = has ? yen(has.price) : "¥";
     }
     paintStore();
 
-    /* Pressing a button in this form must not first take the caret off the
-       price field: that closes the pad, the pad closing hands back a third of
-       the screen, and everything moves before the click has been delivered.
-       Keeping focus keeps the geometry still — the pad goes away afterwards,
-       once the button has done what it was pressed for. */
+    /* この欄の釦を押しても、値段の欄からカーソルを外さない：外れると電卓が閉じて画面が動き、押しが届く前に釦が逃げる。 */
     ["pointerdown", "mousedown"].forEach((type) => {
       form.addEventListener(type, (e) => {
         if (e.target.closest("button")) e.preventDefault();
@@ -624,7 +583,7 @@
       const price = KN.keypad.price(priceEl);
 
       if (!hasStores && !selectedStore) {
-        KN.ui.toast("先に「＋ お店を追加」でお店を登録してください");
+        KN.ui.toast("先にお店を追加してください");
         return;
       }
       if (!selectedStore) { KN.ui.toast("お店を選んでください"); return; }
@@ -656,8 +615,8 @@
       /* 見た日が今日とは限らない——［日付］は暦の小窓（値段の詳細の「記録した日」と同じ）。元に戻すは足した一件を外す。 */
       const shop = st ? st.name : "この店";
       KN.ui.toast((had
-        ? `${shop}を ${yen(had.price)} → ${yen(price)} にしました`
-        : `${shop}に ${yen(price)} を記録しました`) + (vs && !had ? `　${vs}` : ""), { actions: [
+        ? `${shop} ${yen(had.price)} → ${yen(price)}`
+        : `${shop} ${yen(price)}`) + (vs && !had ? `　${vs}` : ""), { actions: [
         { label: "日付", onClick: (b) => KN.ui.popCalendar(b, { value: isoToDay(rec.date), label: "記録した日", onPick: (day) => {
           const undo = store.setPriceDate(productId, rec.id, dayToIso(day, rec.date));
           if (!undo) return;
@@ -811,8 +770,8 @@
         <span class="hero-text">
           <span class="hero-cap js-cap" hidden></span>
           <span class="pd-name">
-            <input class="hero-title js-name" value="${name}" placeholder="品名"
-                   autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="商品名">
+            <textarea class="hero-title grow-field js-name" rows="1" placeholder="品名" enterkeyhint="done"
+                      autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="商品名">${name}</textarea>
             ${fav == null ? "" : html`<button type="button" class="pd-fav js-fav ${fav ? "is-on" : ""}"
                     aria-pressed="${String(!!fav)}" aria-label="今回買う">${icon("star")}</button>`}
           </span>
@@ -882,6 +841,7 @@
       p.place();
     });
 
+    KN.ui.oneLine(hero.querySelector(".js-name"));
     const fav0 = hero.querySelector(".js-fav");
     if (fav0) fav0.addEventListener("click", () => {
       const on = !fav0.classList.contains("is-on");
@@ -927,7 +887,8 @@
     });
     const pricesWrap = node(html`<div class="stack gap-3"></div>`);
     const histWrap = historySection(productId);
-    const rerenderPrices = () => { renderPrices(pricesWrap, productId); paintHistory(histWrap, productId); paintCap(); };   // 初めの一度は紙の外なので、ここでも描く
+    pricesWrap.paintCap = paintCap;
+    const rerenderPrices = () => { renderPrices(pricesWrap, productId); paintHistory(histWrap, productId); };   // 初めの一度は紙の外なので、ここでも描く
 
     const paintMark = () => { f.mark.innerHTML = store.productMark(store.getProduct(productId)); paintCap(); };
     function paintCap() {

@@ -528,6 +528,12 @@
       delete out.weeks;
     }
     out.title = cur.trim();
+    /* 字がぜんぶ「いつ」の言葉（「来週木曜」「あした15時」）：一語だけ題に残すと「来週」と「木曜」に割れ、次の一字で
+       別の日になる。題は打ったまま、読みは丸ごと返す（bare。画面は次の字を待ってから移す）。 */
+    if (out.hits.length && !o.bare) {
+      const all = parse(`${text} あ`, { ...o, bare: true });
+      if (all.title === "あ") return { ...all, title: String(text).trim(), bare: true };
+    }
     return out;
   }
 

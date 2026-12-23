@@ -188,7 +188,7 @@ TODO.forEach(([text, want]) => {
   });
   const tl = await page.evaluate(() => ({
     value: document.querySelector(".js-title").value,
-    rows: document.querySelector(".js-title").rows,
+    rows: ((x) => Math.round((x.clientHeight - 7) / parseFloat(getComputedStyle(x).lineHeight)))(document.querySelector(".js-title")),
     label: document.querySelector(".js-save").textContent.trim(),
   }));
   t.check("新しい紙では改行が残る", tl.value.split("\n").length === 3, JSON.stringify(tl.value));

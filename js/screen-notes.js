@@ -2409,7 +2409,6 @@
     /* V19：右へ払って戻る（edge-back.js）。左端でなくても、紙のどこからでも（V26）。
        紙は払った場所からカードへ縮む（here）。字を選んでいる指は取らない。 */
     if (KN.edgeBack) {
-      h.el.dataset.edgeBase = "translate(-50%, 0)";
       KN.edgeBack.wire({
         el: h.el,
         edge: Infinity,

@@ -691,21 +691,21 @@ p.empty::after { content: none; }
 
 .sheet {
   position: fixed;
-  left: 50%;
+  left: 0;   /* 電話は左端から（left: 50% と -50% では、393px の幅で紙ぜんぶが半画素右へずれ、縁に後ろの頁や紙の白が筋になって透けた） */
   /* Both of these keep the sheet inside what the keyboard leaves. See --vvh
      and --kb in app.js: dvh does not shrink for a keyboard, so without the cap
      a sheet stays 90% of the whole screen tall and the fields near its top —
      「値段を追加」 among them — sit above the top edge, unreachable. */
   bottom: calc(var(--kb, 0px) + var(--pad, 0px));
-  width: min(100%, var(--maxw));
+  width: 100%;
   max-height: min(90dvh, 780px, calc(var(--vvh, 100dvh) - var(--pad, 0px)));
   background: var(--c-sheet);
   border-radius: var(--r-lg) var(--r-lg) 0 0;
-  box-shadow: var(--shadow-3), -1px 0 0 var(--c-sheet), 1px 0 0 var(--c-sheet);   /* 左右の 1px：真ん中へ寄せる計算の半端で、後ろの頁が細く透けるのを塞ぐ */
+  box-shadow: var(--shadow-3);
   z-index: calc(var(--z-sheet) + 1);
   display: flex;
   flex-direction: column;
-  transform: translate(-50%, 100%);
+  transform: translate(0, 100%);
   /* **開くのはゆっくり、閉じるのは速く。**
      その決めごとのために `--m-sheet-open` / `--m-sheet-close` という名前を
      二つ用意してありましたが、**どちらも読まれておらず**、紙は開くのも
@@ -720,7 +720,7 @@ p.empty::after { content: none; }
 }
 
 .sheet.is-open {
-  transform: translate(-50%, 0);
+  transform: translate(0, 0);
   transition: transform var(--m-sheet-open) var(--ease-out);
 }
 
@@ -748,7 +748,7 @@ p.empty::after { content: none; }
     opacity var(--m-state) var(--ease);
 }
 .sheet.is-from-origin:not(.is-open) {
-  transform: translate(-50%, 0) translate(var(--sx, 0px), var(--sy, 0px)) scale(var(--kx, .3), var(--ky, .3));
+  transform: translate(var(--sx, 0px), var(--sy, 0px)) scale(var(--kx, .3), var(--ky, .3));
   opacity: 0;
 }
 .sheet.is-ink.is-open { transition: transform var(--m-sheet-grow) var(--push-e); }
@@ -760,7 +760,7 @@ p.empty::after { content: none; }
 
 @media (min-width: 640px) {
   .sheet {
-    bottom: auto;
+    left: 50%; bottom: auto;
     /* 鍵盤（--pad）が出たら、その上の空きの真ん中へ（redesign 11節の案A）。欄と読みは product-sheet.js が送って見せる。 */
     top: calc((var(--vvh, 100dvh) - var(--pad, 0px)) / 2);
     transform: translate(-50%, -46%) scale(.96);
@@ -823,7 +823,7 @@ p.empty::after { content: none; }
 
 /* ---------------- 紙の頭 ----------------
    行の続き：左の列に絵、右に「いつ」と大きな題（行と同じ格子）。地は敷かない。 */
-.sheet-hero { position: relative; display: flex; align-items: flex-start; padding: 0 var(--gut) var(--sp-4); color: var(--c-text); flex: none; }
+.sheet-hero { position: relative; display: flex; align-items: flex-start; padding: 0 var(--gut); color: var(--c-text); flex: none; }
 .hero-mark { position: relative; flex: none; }
 .hero-node { display: grid; place-items: center start; width: var(--col); height: 58px; padding-top: 4px; color: var(--c-text); }
 .sheet-hero:has(.hero-cap[hidden]) .hero-node { height: 44px; padding-top: 0; }   /* 「いつ」の無い頭は、題の一行にそろえる */
@@ -844,7 +844,7 @@ p.empty::after { content: none; }
 button.hero-node { transition: scale var(--m-press) var(--ease); }
 button.hero-node:active { scale: var(--press-dot); }
 
-.hero-text { min-width: 0; display: block; flex: 1; margin-right: calc(-1 * var(--gut)); }
+.hero-text { position: relative; min-width: 0; display: block; flex: 1; margin-right: calc(-1 * var(--gut)); }
 .hero-cap {
   display: block;
   min-height: 20px;
@@ -879,22 +879,24 @@ button.hero-node:active { scale: var(--press-dot); }
   font-weight: var(--fw-bold);
   line-height: 1.35;
   transition: border-color var(--m-state) var(--ease);
-  /* 一行の textarea（R1。貼りつけた改行を持てるように）。input と同じ顔に。 */
+  /* 長い題は折り返して四行まで（textarea。横へ送ると、打つほど頭の字が半分に切れた）。 */
   -webkit-appearance: none;
   appearance: none;
   resize: none;
-  overflow: hidden;
+  overflow: hidden auto;
   min-height: 0;
+  max-height: calc(4lh + 8px);
   vertical-align: top;
 }
 .hero-title::placeholder { color: var(--c-text-3); }
-.hero-title:focus { outline: none; border-bottom-color: var(--c-ink); }
+.hero-title:focus { outline: none; border-bottom-color: var(--c-ink); box-shadow: 0 1px var(--c-ink); }
 
-/* 題の下の印。★・くりかえし・手順の数。 */
+/* 印（★・くりかえし・手順の数）と行き先の札は「いつ」の行の右の端。題の下に置くと、出入りのたびに紙の中身が上下に跳んだ。 */
+.hero-side { position: absolute; right: var(--gut); top: 0; display: flex; align-items: center; gap: 10px; height: 20px; max-width: 64%; }
+.hero-side > .dest-chip { display: block; flex: 0 1 auto; min-width: 0; min-height: 0; margin: -4px 0 -12px; padding: 4px 0 12px; background: none; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-side > .dest-chip[hidden] { display: none; }
 .hero-facts {
   display: flex; align-items: center; gap: 10px;
-  margin-top: 6px;
-  min-height: 16px;
   color: color-mix(in srgb, var(--c-text) 85%, transparent);
 }
 .hero-facts:empty { display: none; }
@@ -915,9 +917,15 @@ button.hero-node:active { scale: var(--press-dot); }
 .kb-open .sheet-ok:not([hidden]) { display: grid; place-items: center; flex: none; height: 44px; margin-left: auto; padding: 0 var(--sp-4); background: var(--c-primary-fill); color: var(--c-text-on); font: var(--fw-bold) var(--fs-md)/1 var(--font); }
 .kb-open .sheet-ok:not([hidden]):last-child { margin-right: calc(var(--gut) - var(--sp-2)); }
 .kb-open .sheet.has-hero .sheet-ok:not([hidden]) + .js-menu { margin-left: 0; }
+.kb-open .sheet-foot.is-up { visibility: hidden; }   /* 同じ釦が頭に出ている（鍵盤の上に、上の半分だけのぞいた） */
 .sheet-ok:active { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 .sheet.has-hero .sheet-handle { position: absolute; top: var(--sp-2); left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
 .sheet.has-hero .sheet-hero { padding-top: 62px; }
+/* 送った行は、題の下の線へ消える（余白は中身の側に）。左の列は線が無いので、送ったあいだだけ同じ高さに一本引く——絵が何も無い所で切れて見えた。 */
+.sheet.has-hero > .sheet-body {
+  margin-top: -1px; padding-top: calc(var(--sp-4) + 1px);
+  background: linear-gradient(var(--c-sheet) 0 0) 0 0 / calc(var(--gut) + var(--col)) 1px no-repeat local, linear-gradient(var(--c-border) 0 0) 0 0 / calc(var(--gut) + var(--col)) 1px no-repeat;
+}
 
 /* ---------------- 決めごとの行 ----------------
    決めごとは一行ずつ、押すとその一つだけの紙。左の列に絵、右にことば、右の端に値。線はことばの頭から紙の右の端まで。 */
@@ -985,9 +993,9 @@ button.hero-node:active { scale: var(--press-dot); }
 /* 買うものの紙（2.0、roadmap-2.0 の V23・product-sheet.js の frame）。やることの紙の頭と
    札をそのまま使い、名前の右に小さな★（今回買う）。絵は行の絵と同じ淡い地に。 */
 .pd-name { display: flex; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--c-border); transition: border-color var(--m-state) var(--ease); }
-.pd-name:focus-within { border-bottom-color: var(--c-ink); }
+.pd-name:focus-within { border-bottom-color: var(--c-ink); box-shadow: 0 1px var(--c-ink); }
 /* 名前の欄の当たりは 44px（redesign 11節）。上へ 5px 広げ、同じだけ引き上げる——字と下線の位置は変わらない。 */
-.pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; border: 0; }
+.pd-name .hero-title { flex: 1; min-width: 0; padding-top: 7px; margin-top: -5px; border: 0; box-shadow: none; }
 .pd-fav { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: calc(var(--gut) - 12px); color: var(--c-text-3); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
 .pd-fav.is-on { color: var(--c-sel); }
@@ -1004,7 +1012,6 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-memo[hidden] { display: none; }
 /* 値段を足す欄（product-sheet.js の addPriceForm）。枠の箱は無し、お店の札は一列で横に送る。 */
 .price-add { display: flex; flex-direction: column; scroll-margin-bottom: var(--sp-4); }
-.price-add > p { margin: var(--sp-2) 0 0 var(--col); font-size: var(--fs-md); line-height: 1.5; color: var(--c-warn); }
 .price-add > .calc-row { margin-left: var(--col); }
 .price-add .input-group { align-items: center; }
 .price-add .js-add { flex: none; height: 44px; }
@@ -1250,10 +1257,9 @@ button.hero-node:active { scale: var(--press-dot); }
 
 .toast-root {
   position: fixed;
-  left: 50%;
+  left: 0;
   /* ＋ のぶんは上げない——帯のすぐ上の低い位置に。＋ には重なってよい（上に出る）。 */
   bottom: var(--tabbar-space);
-  translate: -50% 0;
   z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
@@ -1286,7 +1292,7 @@ button.hero-node:active { scale: var(--press-dot); }
   /* 消えていく途中は押しを受けない——下を押した指が、消えかけの一枚に取られて効かなくなるので。 */
   pointer-events: none;
 }
-.toast-msg { flex: 1; min-width: 0; text-wrap: balance; }
+.toast-msg { flex: 1; min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }   /* 折るのは空き・かぎ括弧・読点で（語の途中で折れた） */
 .toast-action {
   /* 押せる字は刷り色から。墨の地の上なので、地の色を混ぜて明るくする。 */
   color: color-mix(in srgb, var(--c-now) 50%, var(--c-bg));
@@ -1311,7 +1317,6 @@ button.hero-node:active { scale: var(--press-dot); }
   .toast-root {
     left: var(--sp-4);
     right: auto;
-    translate: none;
     bottom: var(--sp-4);
     width: min(100% - 32px, 380px);
   }
@@ -1379,9 +1384,8 @@ button.hero-node:active { scale: var(--press-dot); }
    exactly as it sits on top of a real keyboard. */
 .keypad {
   position: fixed;
-  left: 50%;
-  bottom: 0;
-  transform: translate(-50%, 100%);
+  inset: auto 0 0; margin-inline: auto;
+  transform: translate(0, 100%);
   width: min(100%, var(--maxw));
   /* Above every sheet, however deep they are stacked (see the z-index each
      sheet is given as it opens). */
@@ -1389,7 +1393,7 @@ button.hero-node:active { scale: var(--press-dot); }
   /* 隙間 2px で端から端まで敷く板。いちばん下の段は、紙の足もとの板と同じく画面の底まで。 */
   background: var(--c-surface);
   border-top: 2px solid var(--c-surface);
-  box-shadow: var(--shadow-3);
+  box-shadow: 0 -1px var(--c-border);   /* 紙との境は罫一本（ぼかした影だと、紙の下の四十画素がくもった） */
   transition: transform var(--m-reorder) var(--ease-out);
   /* Fast repeated taps must not be read as a double-tap: without this iOS
      holds each press back to see whether a zoom is coming, and a quick
@@ -1399,7 +1403,8 @@ button.hero-node:active { scale: var(--press-dot); }
   user-select: none;
   -webkit-user-select: none;
 }
-.keypad.is-open { transform: translate(-50%, 0); }
+.keypad:not(.is-open) { pointer-events: none; }
+.keypad.is-open { transform: translate(0, 0); }
 
 .keypad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 
@@ -1562,7 +1567,7 @@ button.hero-node:active { scale: var(--press-dot); }
 }
 .dest-chip[hidden] { display: none; }
 .dest-chip:active { scale: var(--press-wide); }
-.sheet-hero .dest-chip { min-height: 32px; padding: 0; background: none; }
+.unf-hint .dest-chip { margin: 0; min-height: 44px; padding: 0; background: none; }
 
 /* ---------------- 年の本（R10、js/yearbook.js） ----------------
    印刷のあいだだけ、body の直下の本の一枚を出し、ほかを隠します。画面には出ません。暗い見た目のままでも紙は白いので、
@@ -1723,18 +1728,20 @@ button.hero-node:active { scale: var(--press-dot); }
 .unf-none { margin: var(--sp-2) 0 0; color: var(--c-text-2); }
 .unf-cands .chip-row { flex-wrap: wrap; }
 /* 詳細の紙の静かなすすめ（一つだけ）。 */
-.unf-hint { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.unf-hint { display: flex; align-items: center; gap: var(--sp-1); margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-3)) var(--col); }
 .unf-hint-x { position: relative; display: grid; place-items: center; width: 28px; height: 28px; color: inherit; opacity: .8; }
 .unf-hint-x::after { content: ""; position: absolute; inset: -8px -12px -8px -4px; }   /* 44×44。左は札との隙間まで（点検26） */
 .unf-hint-x svg { width: var(--ico-sm); height: var(--ico-sm); }
 
-/* やることの足す紙の、前に書いた題（screen-todo.js の paintCands）。題の下に横一列、横へ送る。 */
+/* やることの足す紙の、前に書いた題（screen-todo.js の paintCands）。題を打っているあいだだけ、紙の底（鍵盤のすぐ上・決めるボタンの上）に
+   横一列を重ねる——中身の列に入れると、出入りのたびに下の行が跳んだ。 */
 .todo-cands {
-  display: flex; gap: var(--sp-2);
-  margin-top: var(--sp-2);
+  position: absolute; inset: auto 0 0; z-index: 2; display: none; gap: 2px;
+  padding: 5px var(--gut); background: var(--c-sheet); border-top: 1px solid var(--c-border);
   overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
-.todo-cands[hidden] { display: none; }
+:root:not(.kb-open) .todo-cands { bottom: 58px; }
+.sheet:has(.hero-title:focus) > .todo-cands:not([hidden]) { display: flex; }
 .todo-cands::-webkit-scrollbar { display: none; }
 .todo-cands .chip { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

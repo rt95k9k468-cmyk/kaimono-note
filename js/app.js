@@ -1527,7 +1527,8 @@
       // clear of the keyboard — which is the shift that kept coming back.
       //
       // A focused text field, on a phone, *is* the keyboard being up.
-      root.classList.toggle("kb-open", typing);
+      // 自前の電卓が出ているあいだも（欄から先に指が離れると、閉じる前の一瞬だけ紙の足の釦が画面のまん中に出た）。
+      root.classList.toggle("kb-open", typing || KN.keypad.isOpen());
     };
 
     vv.addEventListener("resize", fit);
