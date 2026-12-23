@@ -212,6 +212,10 @@ async function run(choice) {
     await page.locator(".set-layer:last-child .js-diary-file").setInputFiles([
       { name: "journal.zip", mimeType: "application/zip", buffer: zip },
       { name: "簡単日記.txt", mimeType: "text/plain", buffer: Buffer.from(txt, "utf8") },
+      /* UTF-16（頭の印つき。小さい順・大きい順）と、印の無い Shift_JIS も同じに読む。 */
+      { name: "le.txt", mimeType: "text/plain", buffer: Buffer.from("\ufeff2026年4月16日\n十六の小さい順", "utf16le") },
+      { name: "be.txt", mimeType: "text/plain", buffer: Buffer.from("\ufeff2026年4月17日\n十六の大きい順", "utf16le").swap16() },
+      { name: "sjis.txt", mimeType: "text/plain", buffer: Buffer.concat([Buffer.from("2026"), Buffer.from([0x94, 0x4e]), Buffer.from("4"), Buffer.from([0x8c, 0x8e]), Buffer.from("18"), Buffer.from([0x93, 0xfa]), Buffer.from("\n"), Buffer.from([0x93, 0xfa, 0x8b, 0x4c])]) },
     ]);
     const z2 = page.locator(".sheet, [role=dialog]", { hasText: "日記を取り込みますか" }).last();
     await z2.waitFor({ timeout: 15000 });
@@ -225,6 +229,8 @@ async function run(choice) {
       zgot["2026-04-10"].split("\n\n").sort().join() === ["ジャーナルの一日", "ふたつめ"].sort().join() && !/写真の字|4月10日/.test(zgot["2026-04-10"]), JSON.stringify(zgot["2026-04-10"]));
     t.check(".txt：日付だけの行で切る（曜日が無くても前の日に繋がらない）",
       zgot["2026-04-11"] === "12:31\n簡単の一日" && zgot["2026-04-12"] === "曜日の無い日付の日", JSON.stringify([zgot["2026-04-11"], zgot["2026-04-12"]]));
+    const enc = await page.evaluate(() => ["16", "17", "18"].map((d) => (KN.store.dayLog(`2026-04-${d}`) || {}).memo || "").join());
+    t.check(".txt：UTF-16 と Shift_JIS でも化けない", enc === "十六の小さい順,十六の大きい順,日記", enc);
     const late = await page.evaluate(() => [(KN.store.dayLog("2026-04-14") || {}).memo || "", (KN.store.dayLog("2026-04-15") || {}).memo || ""]);
     t.check("zip：日付はファイル名より見出し（ジャーナルで見える日付）", late[0] === "翌朝に書いた前の日" && !late[1], JSON.stringify(late));
     t.check("本文のある日はそのまま（zip にも .txt にも違う文があっても）", zgot["2026-04-02"] === MINE.same, zgot["2026-04-02"]);
