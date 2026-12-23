@@ -173,7 +173,7 @@
       if (!picked && !catTouched) cat.set(typed ? store.guessCategory(typed) : store.OTHER_CATEGORY);
       /* 分けて入れるときは、押す前にボタンがそう言う。 */
       const n = pieces().length;
-      addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "リストに追加";
+      addBtn.textContent = n >= 2 ? `${n}つに分けて追加` : "追加";
       renderSuggestions(nameEl, acHost, typed, choose, addOften);
       paintMark();
     }
@@ -226,7 +226,7 @@
     nameEl.setAttribute("enterkeyhint", "enter");
     memoEl.setAttribute("enterkeyhint", "enter");
     /* 改行キーは、足して紙を開いたまま空にし、続けて次を打てる。
-       「リストに追加」を押したら、足して閉じ、紙の頭が一覧のその行へ飛んで入る。 */
+       「追加」を押したら、足して閉じ、紙の頭が一覧のその行へ飛んで入る。 */
     nameEl.addEventListener("keydown", (e) => {
       if (!KN.util.isEnter(e)) return;
       e.preventDefault();
@@ -325,7 +325,7 @@
         again();
         return;
       }
-      /* 「リストに追加」：閉じて、紙の頭がその行へ飛んで入る（トーストは出さない——
+      /* 「追加」：閉じて、紙の頭がその行へ飛んで入る（トーストは出さない——
          行そのものが、どこに入ったかを言う）。行が見つからなければ、前のとおりトースト。 */
       const from = f.hero.getBoundingClientRect();
       const ghost = { mark: store.productMark(product), name: product.name,

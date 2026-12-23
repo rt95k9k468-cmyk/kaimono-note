@@ -71,8 +71,8 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  margin: 0 calc(-1 * var(--sp-4));
-  padding: var(--sp-1) var(--sp-4);
+  margin: 0 calc(-1 * var(--gut));
+  padding: var(--sp-1) var(--gut) var(--sp-1) calc(var(--gut) + var(--col));   /* 頭は名前・ほかの札と同じ線 */
 }
 .ac-chips::-webkit-scrollbar { display: none; }
 .ac-chip.is-listed { opacity: .45; }

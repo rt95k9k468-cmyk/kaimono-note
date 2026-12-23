@@ -1721,6 +1721,9 @@
             .filter((x) => x.h >= 0 && KN.util.foldKana(x.e.title) !== fq)
             .sort((a, b) => a.h - b.h).map((x) => x.e)
           : past.filter((e) => e.often);
+        /* 「病院 明日10時」の「明」まで打ったあいだだけ当たらない。すぐ引くと帯が瞬くので、一拍は残す。 */
+        clearTimeout(candsEl.__t);
+        if (!hits.length && q && !candsEl.hidden) { candsEl.__t = setTimeout(() => { candsEl.hidden = true; }, 500); return; }
         candsEl.textContent = "";
         hits.slice(0, 12).forEach((e) => {
           const b = node(html`<button type="button" class="chip">${e.title}</button>`);

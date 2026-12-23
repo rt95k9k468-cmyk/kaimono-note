@@ -1655,7 +1655,7 @@
       flowing.push(tall);
     });
   }
-  ["click", "change"].forEach((n) => document.addEventListener(n, flow, true));
+  ["click", "change", "input"].forEach((n) => document.addEventListener(n, flow, true));
 
   /* ---------------- 済ませた瞬間（docs/motion.md「済ませる」） ---------------- */
 

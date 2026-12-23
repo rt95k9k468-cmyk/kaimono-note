@@ -5,7 +5,7 @@
    - 打つと候補は名前の下に横一列の札。リストにあるものは薄い。押すと選ぶ
    - カテゴリとメモは札一列。メモは札を押すと欄が出る
    - 改行キー：足して紙は開いたまま空になる（次を打てる）
-   - 「リストに追加」：閉じて、紙の頭がその行へ飛んで入り、行が光る。トーストは出さない。紙は＋へ帰る（U17）
+   - 「追加」：閉じて、紙の頭がその行へ飛んで入り、行が光る。トーストは出さない。紙は＋へ帰る（U17）
    - 記録の形は変えない（足した行は前と同じ欄）
    - 何も残っていない面：「買うものはありません」と、よく買う物の札（押せば足し、もう一度で外す）
 
@@ -121,7 +121,7 @@ const { open, checker } = require("./lib");
   t.check("改行で足し、紙は開いたまま空になる", s4 && s4.name === "" && s4.focus && soy && soy.memo === "濃口", JSON.stringify({ s4, soy }));
   t.check("空に戻るとメモは札に戻り、よく買う物の札が出る", s4.memoChip && !s4.memoShown && s4.often, JSON.stringify(s4));
 
-  /* ---- 「リストに追加」で行へ飛んで入る ---- */
+  /* ---- 「追加」で行へ飛んで入る ---- */
   await page.evaluate(() => { document.querySelectorAll(".toast").forEach((x) => x.remove()); });
   await page.fill(".sheet.is-open .js-name", "みりん");
   await page.click(".sheet.is-open .js-add");
@@ -146,7 +146,7 @@ const { open, checker } = require("./lib");
     };
   });
   t.check("着くと行が光り、写しは片づく", landed.row && landed.flash && landed.visible && !landed.ghost && !landed.sheet, JSON.stringify(landed));
-  t.check("「リストに追加」ではトーストを出さない", !/追加しました/.test(landed.toast), landed.toast);
+  t.check("「追加」ではトーストを出さない", !/追加しました/.test(landed.toast), landed.toast);
 
   /* ---- 動きを減らす ---- */
   await page.emulateMedia({ reducedMotion: "reduce" });

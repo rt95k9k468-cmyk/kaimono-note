@@ -5,7 +5,7 @@
    - 「いま」の時刻の札が出て（前は出なかった）札の高さの中に居る。棒は時計が通ったところまで色（--pass＝1/3）。頭と下に 22:00・23:00
    - 昼は日「あとは、ごゆっくり」、夕方は日の入り「おつかれさまでした」（時計を替えて入り直す）
    - 開いただけでは咲かない。一覧の ✓ で一件戻すと札は消えて物差しに札が戻り、その札を済ませると札が咲く（is-fresh）・輪が一度
-   - 長期タスクを札へ運ぶと、いまから一日の終わりのあいだの時刻（指の高さ）で今日に入り、札は消える
+   - 長期タスクを札へ運ぶと、いまから一日の終わりのあいだの時刻（運ぶ札の頭の高さ）で今日に入り、札は消える
    - ほかの日（昨日）をみな済ませていても札は出ない。やめた（archived）だけの日も出ない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-all-done.js */
@@ -101,7 +101,7 @@ const DAY = "2026-10-28";
   const after = await page.evaluate(() => window.__burst);
   c.check("最後の一件を済ませると札が咲き（is-fresh）、絵から輪が一度", r.rest && r.fresh && after > before, JSON.stringify({ r, before, after }));
 
-  /* 長期タスクを札へ運ぶ → 指の高さの時刻（いま〜一日の終わり）で今日に入り、札は消える。 */
+  /* 長期タスクを札へ運ぶ → 運ぶ札の頭の高さの時刻（いま〜一日の終わり）で今日に入り、札は消える。 */
   await page.evaluate(() => {
     const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
     const list = document.querySelector("#screen-todo .day-slide:not(.is-peek) .todo-day .tl-list");
@@ -118,6 +118,7 @@ const DAY = "2026-10-28";
   await page.mouse.move(g.x, g.y);
   await page.mouse.down();
   await page.waitForTimeout(520);
+  g.ty += g.y - await page.evaluate(() => document.querySelector(".tl-ghost").getBoundingClientRect().top);   // 手の中の札の頭を、狙いの高さへ
   for (let k = 1; k <= 8; k++) {
     await page.mouse.move(g.tx, g.y + (g.ty - g.y) * k / 8);
     await page.waitForTimeout(30);
@@ -126,7 +127,7 @@ const DAY = "2026-10-28";
   await page.waitForTimeout(500);
   const moved = await page.evaluate((id) => { const t = KN.store.getTodo(id); return { due: t.due, time: t.time }; }, ids.s);
   r = await read();
-  c.check("長期タスクを札へ運ぶと、指の高さの時刻で今日に入り、札は消える",
+  c.check("長期タスクを札へ運ぶと、札の頭の高さの時刻で今日に入り、札は消える",
     moved.due === DAY && moved.time === "22:40" && !r.rest && r.rows === 1, JSON.stringify({ moved, r }));
 
   /* やめた（archived）だけの日は札を出さない。 */
