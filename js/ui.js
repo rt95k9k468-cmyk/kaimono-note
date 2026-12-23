@@ -2765,7 +2765,7 @@
       reportBtn.classList.toggle("is-on", armed);
       reportBtn.setAttribute("aria-pressed", String(armed));
       reportBtn.querySelector(".icon-report-text").textContent = armed
-        ? "正しいアイコンを選んでください"
+        ? "正しいアイコンを選択してください"
         : "アイコンが違うと報告";
     });
 

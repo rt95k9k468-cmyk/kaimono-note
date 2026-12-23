@@ -128,7 +128,7 @@
       /* out：日記の保存場所を読めない日の控えで、外した日の本文が入っていない
          （docs/storage.md の案B の4）。件数は言いません。 */
       const sub = (s.summary.todos == null
-        ? `商品${s.summary.products}件・店舗${s.summary.stores}件・リスト${s.summary.items}件`
+        ? `商品${s.summary.products}件・お店${s.summary.stores}件・リスト${s.summary.items}件`
         : countText(s.summary)) + (s.out ? "・本文のない日あり" : "");
       const row = copyRow(s.at, "", lastDay(rows), REASON[s.reason] || s.reason, sub);
       row.addEventListener("click", async () => {
