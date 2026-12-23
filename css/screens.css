@@ -2691,6 +2691,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-list > li.tl-row.is-lane { --tl-gap: 2px; --tl-area: calc(100% - var(--tl-gut) + var(--tl-gap) - 14px); }
 .tl-list > li.tl-row.is-lane > .item.tl-item { padding-right: 6px; gap: 6px; }
 .tl-list > li.tl-row.is-lane:not(.is-ev) > .item.tl-item { box-shadow: inset 0 1px 0 var(--c-text-3), inset 1px 0 0 var(--c-text-3); }
+.tl-list > li.tl-row.is-lane.is-live:not(.is-ev) > .item.tl-item { box-shadow: inset 0 1px 0 var(--c-text-3); }   /* 左は進みの柱が兼ねる（二重の縦線） */
 /* 中身。**block のまま**——flex の子になると .item-name の -webkit-line-clamp が高さ0に畳む（.tl-open も同じ）。 */
 .tl-body { flex: 1; min-width: 0; display: block; padding-left: 30px; text-align: left; }
 .tl-ico { position: absolute; left: 10px; top: 10px; display: grid; width: 22px; height: 22px; color: var(--c-text); }
@@ -2783,13 +2784,12 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* いま。頁の左の端から時刻の札（時刻と日記の筆。高さ 22px は JS の NOW_H。札の上の端が「いま」）、空いた時間ならそこから右の端まで一本の線。
    札の途中なら線は引かない——札の左の柱が、上から「いま」まで満ちてくる（字を線も地も横切らない）。 */
 .tl-row.is-ev { --tl-dry: var(--c-primary-soft); }
-.tl-list > li.tl-row.is-live > .item.tl-item { background-image: linear-gradient(var(--c-primary-fill) calc(var(--pass) * 100%), var(--c-border-2) 0), linear-gradient(var(--tl-dry, transparent) 0 0); background-position: var(--tl-in) 0; background-size: 3px 100%, 100% 100%; background-repeat: no-repeat; }
+.tl-list > li.tl-row.is-live > .item.tl-item { background-image: linear-gradient(var(--c-primary-fill) calc(var(--live) * 1px), var(--c-border-2) 0), linear-gradient(var(--tl-dry, transparent) 0 0); background-position: var(--tl-in) 0; background-size: 3px var(--bar), 100% 100%; background-repeat: no-repeat; }
 .tl:has(li.tl-row.is-live) .tl-now::after { display: none; }
 .tl-axis { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tl:has(.tl-list.is-dragging) .tl-axis { display: none; }   /* 運んでいるあいだは帯が時刻を出す */
 .tl-now { position: absolute; left: 0; right: 0; height: 0; z-index: 1; display: flex; align-items: flex-start; }
 .tl-now::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; translate: 0 -50%; background: var(--c-primary-fill); pointer-events: none; }
-.tl-now::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 4px; height: calc(max(var(--up, 0), 0) * 1px); background: var(--c-primary-fill); }   /* 時刻の字をよけて下がったぶん、本当の高さまで伸びる柄 */
 .tl-now > * { flex: none; z-index: 1; }   /* 線（::after）より前 */
 .tl-now .tl-time {   /* 右の端は、札の左の柱の右の端（柱に付いた旗） */
   box-sizing: border-box; width: calc(var(--gut) + var(--col) - 3px); height: 22px; padding-left: var(--gut);

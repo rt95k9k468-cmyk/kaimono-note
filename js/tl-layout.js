@@ -5,8 +5,11 @@
    位置へ直します。**DOM も store も触らない純粋な部品**——当たり外れは
    node の表で測れます（tests/tl-layout.js）。
 
-   入力：[{ id, atMin, untilMin, known, least }]（known＝長さを決めた用事か、least＝重ならないときの最低の高さ px）、opts.open＝{ id: 足す px }
-   出力：{ cards, folds, height, y(min), minAt(px) }
+   入力：[{ id, atMin, untilMin, known, least, clock }]（known＝長さを決めた用事か、least＝重ならないときの最低の高さ px、clock＝札の頭から
+         時刻の字の下端まで）、opts.open＝{ id: 足す px }、opts.now＝{ min, h }（いまの札）
+   出力：{ cards, folds, height, y(min), minAt(px), now }
+     now … いまの札の { top, key }。空きの中なら上下を空け、用事の途中なら時刻の字の下に、入る高さを確かめて置く——次の行の時刻・罫・空きの
+             目盛りに重ねない。key は居る所（変わったら組み直す）
    strip(items, opts)：同じ物差しを横一本に（畳んだ「一日の帯」。docs/redesign.md 6節）。
      { from, to, x(min)（0〜1）, bars: [{ id, left, width }]（0〜1）, ticks, planned, free }
      cards … 各札の { id, top, height, lane, lanes, more }（px）。
@@ -27,6 +30,7 @@
     minUnknownH: 60,     // 長さ未定の札（長さは言わない）
     foldMin: 90,         // これ以上の予定なしは畳む
     foldH: 18,           // 畳んだ区間の高さ（字なしの点線）
+    air: 9,              // いまの札の上下の空き
     maxLanes: 3,
   };
 
@@ -49,7 +53,7 @@
       len = Math.max(len, 1);
       const alone = !list.some((b) => b !== it && b.atMin < it.atMin + len && (Number(b.untilMin) || b.atMin) > it.atMin);
       const least = (alone && it.least) || (it.known ? o.minH : o.minUnknownH);
-      return { it, at: it.atMin, end: it.atMin + len, lift: Math.max(0, least - len * o.pxMin) };
+      return { it, at: it.atMin, end: it.atMin + len, alone, lift: Math.max(0, least - len * o.pxMin) };
     }).sort((a, b) => a.at - b.at || b.end - a.end);
 
     // 一日の範囲は、はみ出す札のぶん広げる（寝る時刻をすぎる用事など）。
@@ -69,6 +73,12 @@
     if (to > cur) gaps.push({ from: cur, to });
     const foldGaps = gaps.filter((g) => g.to - g.from >= o.foldMin);
 
+    const N = o.now, nm = N && Math.min(to, Math.max(from, N.min)), room = N && N.h + o.air * 2;
+    const hole = N && gaps.find((g) => nm >= g.from && (nm < g.to || nm === to));
+    const on = N && !hole ? drawn.filter((d) => d.at <= nm && nm < d.end) : [];
+    const sole = on.length === 1 && on[0].alone && on[0].it.clock ? on[0] : null;
+    if (sole) sole.lift = Math.max(sole.lift, sole.it.clock + 3 + N.h + o.air - (sole.end - sole.at) * o.pxMin);
+
     /* 手順をひらいた札（opts.open＝{ id: 足す px }）は、札の下端（描いた終わり）に継ぎ目を入れて
        下を押し下げる——継ぎ目は時間を持たない高さ（§6-3 の (a)。ひらいた間だけ比例を外す）。 */
     const open = o.open || {};
@@ -79,6 +89,8 @@
       const same = seams.find((s) => s.min === d.end);
       if (same) same.px = Math.max(same.px, px); else seams.push({ min: d.end, px });
     });
+    const tight = hole && !foldGaps.includes(hole) ? room - (hole.to - hole.from) * o.pxMin : 0;
+    if (tight > 0) seams.push({ min: hole.to, px: tight });
 
     // 区間の並び（物差し・畳み・継ぎ目）。上からの px を積む。同じ分なら継ぎ目が先（札の下端の直後）。
     const segs = [];
@@ -95,8 +107,9 @@
         return;
       }
       line(at, m.fold.from);
-      segs.push({ kind: "fold", from: m.fold.from, to: m.fold.to, px, h: o.foldH });
-      px += o.foldH;
+      const h = m.fold === hole ? Math.max(o.foldH, room) : o.foldH;
+      segs.push({ kind: "fold", from: m.fold.from, to: m.fold.to, px, h });
+      px += h;
       at = m.fold.to;
     });
     line(at, to);
@@ -154,8 +167,14 @@
       i = j;
     }
 
-    const folds = segs.filter((s) => s.kind === "fold").map((s) => ({ fromMin: s.from, untilMin: s.to, top: s.px, height: s.h }));
-    return { cards, folds, height, y, minAt, from, to };
+    const folds = segs.filter((s) => s.kind === "fold").map((s) => ({ fromMin: s.from, untilMin: s.to, top: s.px, height: s.h, now: !!hole && s.from === hole.from }));
+    let now = null;
+    if (N) {
+      const p = y(nm), c = sole && cards.find((x) => x.id === sole.it.id);
+      now = hole ? { key: "g" + hole.from, top: Math.min(Math.max(p, y(hole.from) + o.air), y(hole.to) - o.air - N.h) }
+        : c ? { key: "c" + c.id, top: Math.min(Math.max(p, c.top + sole.it.clock + 3), c.top + c.height - o.air - N.h) } : { key: "", top: p };
+    }
+    return { cards, folds, height, y, minAt, now, from, to };
   }
 
   /* 畳んだ「一日の帯」：同じ一日（DEFAULTS の 5〜23時、はみ出す用事のぶん広げる）を横一本の 0〜1 に。

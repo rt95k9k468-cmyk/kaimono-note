@@ -518,7 +518,7 @@
        置き直す。頭の丸薬の行き先（morphPill）も、この箱から出す。 */
     el._rest = s;
     el._refit = () => {
-      const l = el.offsetLeft - el.offsetWidth / 2, t = el.offsetTop;
+      const l = el.offsetLeft, t = el.offsetTop;
       el._rest = { left: l, top: t, right: l + el.offsetWidth, bottom: t + el.offsetHeight };
       if (run.playState === "running") run.effect.setKeyframes(frames(el._rest));
     };

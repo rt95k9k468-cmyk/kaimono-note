@@ -37,11 +37,15 @@ const DAY = "2026-10-25";
       found: !!f, n: all.length,
       heights: all.map((x) => Math.round(x.getBoundingClientRect().height)),
       text: all.map((x) => x.textContent.trim()).join(""),
-      rail: all.every((x) => !!x.querySelector(".tl-fold-rail")),
+      rail: all.map((x) => (getComputedStyle(x.querySelector(".tl-fold-rail")).display === "none" ? 0 : 1)),
+      here: all.indexOf(f),
+      gap: f && now ? [now.getBoundingClientRect().top - f.getBoundingClientRect().top, f.getBoundingClientRect().bottom - now.getBoundingClientRect().top - 22] : null,
     };
   });
   c.check("線が畳んだ空きの中にある場面", r.found, JSON.stringify(r));
-  c.check("畳みは字なし・点線あり・背 18px", r.n > 0 && r.text === "" && r.rail && r.heights.every((h) => h === 18), JSON.stringify(r));
+  c.check("畳みは字なし・背 18px に目盛り。「いま」のいる畳みだけ 40px で、目盛りは札にゆずる",
+    r.n > 0 && r.text === "" && r.heights.every((h, i) => h === (i === r.here ? 40 : 18)) && r.rail[r.here] === 0, JSON.stringify(r));
+  c.check("いまの札は、畳みの中で上下に 9px ずつ空く（次の行の罫・時刻に触れない）", r.gap && r.gap.every((g) => Math.abs(g - 9) < 1), JSON.stringify(r.gap));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   c.check("エラーなし", !errors.length, errors.join("\n"));
   await browser.close();

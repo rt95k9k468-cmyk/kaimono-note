@@ -72,7 +72,8 @@ const DAY = "2026-10-20";
   await page.click('.tab[data-tab="todo"]');
   await page.waitForTimeout(500);
 
-  /* 長押しで動かす。会議（いま押し下がっている）を、指の高さ＝12:35 あたりへ。
+  /* 長押しで動かす。会議を、指の高さ＝11:20 あたり（ふつうの空き。5分きざみ）を通って、12:36（畳んだ空き）へ。
+     畳んだ空きは 18px に何時間も入り、1px で十数分とぶので、正時に吸いつく。
      端で送らないよう、先に一覧の頭を画面の上のほうへ。 */
   await page.evaluate(() => {
     const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
@@ -84,7 +85,7 @@ const DAY = "2026-10-20";
     const list = document.querySelector("#screen-todo .tl-list");
     const L = list.__tl, r = list.getBoundingClientRect();
     const pad = parseFloat(getComputedStyle(list).paddingTop);
-    return { x: r.left + 200, y: r.top + pad + L.y(12 * 60 + 36) };
+    return { x: r.left + 200, y: r.top + pad + L.y(12 * 60 + 36), open: r.top + pad + L.y(11 * 60 + 21) };
   });
   const sc = await page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop);
   const g = await box("会議");
@@ -96,13 +97,17 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(140);   // 持ち上がってから動かすまでの間は前と同じ
   const lifted = await page.evaluate(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"));
   c.check("長押しで持ち上がる", lifted);
+  await page.mouse.move(target.x, target.open);
+  await page.waitForTimeout(60);
+  const fine = await page.evaluate(() => (document.querySelector(".tl-aim .tl-band-time") || {}).textContent || "");
+  c.check("狙いの札は5分きざみで、指の高さの時刻（11:20）", fine === "11:20", fine);
   for (let k = 1; k <= 8; k++) {
     await page.mouse.move(target.x, g.y + 20 + (target.y - (g.y + 20)) * k / 8);
     await page.waitForTimeout(30);
   }
   const label = await page.evaluate(() => (document.querySelector(".tl-aim .tl-band-time") || {}).textContent || "");
   const sc2 = await page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop);
-  c.check("狙いの札は5分きざみで、指の高さの時刻（12:35）", sc === sc2 && label === "12:35", `${label} scroll ${sc}→${sc2}`);
+  c.check("畳んだ空きでは正時に吸いつく（13:00）", sc === sc2 && label === "13:00", `${label} scroll ${sc}→${sc2}`);
   // 滑りの印：並びが変わった札に translate が入るかを見張る。
   await page.evaluate(() => {
     window.__flip = [];
@@ -115,7 +120,7 @@ const DAY = "2026-10-20";
   await page.mouse.up();
   await page.waitForTimeout(400);
   const moved = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "会議").time);
-  c.check("離すと、狙いの時刻に置く（5分きざみ）", moved === "12:35", String(moved));
+  c.check("離すと、狙いの時刻に置く", moved === "13:00", String(moved));
   const flips = await page.evaluate(() => window.__flip);
   c.check("置き直した札は、もといた場所から滑る（flipRows）", flips.length > 0, JSON.stringify(flips));
 
@@ -196,7 +201,7 @@ const DAY = "2026-10-20";
     return { due: m.due, time: m.time, skip: (m.skipDays || []).join(","), one: one ? [one.due, one.time].join(" ") : null };
   });
   const w1 = await wm();
-  c.check("この回だけ：その日だけ 8:45 の単発、元は 8:00 のまま", w1.due === DAY && w1.time === "08:00" && w1.skip === "2026-10-22" && w1.one === "2026-10-22 08:45", JSON.stringify(w1));
+  c.check("この回だけ：その日だけ 9:00 の単発（畳んだ空きは正時）、元は 8:00 のまま", w1.due === DAY && w1.time === "08:00" && w1.skip === "2026-10-22" && w1.one === "2026-10-22 09:00", JSON.stringify(w1));
   await page.click(".toast button");
   await page.waitForTimeout(300);
   const w2 = await wm();

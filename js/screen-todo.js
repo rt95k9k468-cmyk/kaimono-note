@@ -5080,8 +5080,10 @@
     /* 縦軸は時間（docs/timeline-scale-design.md）。位置・高さ・列は tl-layout が決め、
        ここは札に CSS 変数（--top・--h・--lane・--lanes。px）を置くだけ。重なりは列が言う。
        済んだ札もいつも出す。 */
+    const B = clockBox();
     list.__in = plan.items.map((it, k) => ({
       id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), least: leastOf(it, day),
+      clock: 11 + B.h + (aboutOf(it) ? B.about : 0),
     }));
     /* 今日の物差しは、いまの時（正時に切り捨て）から——過ぎた時間は下の済ませたものが受け持つ。過ぎても
        まだの用事があれば、layout がその札の頭まで広げる。正時にそろえるのは、組み直すたびに頭が分ごとにずれないため。 */
@@ -5091,13 +5093,14 @@
        区間へ比例で割るので、「いま」はその中を下り、長期タスクを運んで落とせばその時刻に入る）。一日の終わりを
        過ぎていれば、いままで（棒は塗りきって、「いま」は札の下のきわ）。 */
     if (rest) Object.assign(list.__opt, { end: Math.max(plan.endMin, nowMin + 1), foldMin: 0, foldH: REST_H });
+    list.__today = isToday && !rest;
+    list.__day = day;
     list.__keys = plan.items.map((it) => subsKeyOf(it.todo, day));
     list.__items = plan.items;
     list.__rest = rest;
     const L = tlRelayout(list);
     tlScale(L, plan.items, rest).forEach((el) => list.append(el));
     const heads = [];
-    const B = clockBox();
     L.cards.forEach((c) => {
       /* 時刻の字が先の札の字（「ごろ」も）にかかるなら、あとの札は字を出さない（列の隣どうし）。
          かかるのが自分の「ごろ」だけなら、時刻だけ出す。 */
@@ -5133,13 +5136,14 @@
 
   /** 物差しを組み直して、札・目盛り・背骨・畳みの CSS 変数を書き直す（要素は作り直さない
       ——押し下げの滑りは CSS の top／height の移り変わり）。返すのは新しい物差し。 */
-  function tlRelayout(list) {
+  function tlRelayout(list, peek) {
     const open = {};
     (list.__keys || []).forEach((key, k) => {
       if (openSubs.has(key) && subsPush.get(key) > 0) open[k] = subsPush.get(key);
     });
-    const L = KN.tlLayout.layout(list.__in || [], Object.assign({ open }, list.__opt));
+    const L = KN.tlLayout.layout(list.__in || [], { ...list.__opt, open, now: list.__today ? { min: KN.plan.toMin(KN.util.nowTime()), h: NOW_H } : null });
     const was = list.__tl;
+    if (peek && was && was.now && was.now.key === L.now.key) { list.__tl = L; return L; }   // 居る所は同じ：置き場は変わらない
     list.__tl = L;
     KN.util.setVar(list, "--tl-total", L.height.toFixed(1));
     if (!was) return L;
@@ -5155,6 +5159,7 @@
         KN.util.setVar(li, "--h", c.height.toFixed(1));
         li.dataset.top = c.top.toFixed(1);
         li.dataset.h = c.height.toFixed(1);
+        sizeOf(c, list.__items[c.id], list.__day).forEach((on, i) => li.classList.toggle(i ? "is-low" : "is-short", on));
       } else if (same && old.includes(li)) {
         const n = scale[old.indexOf(li)];
         KN.util.setVar(li, "--top", n.style.getPropertyValue("--top"));
@@ -5218,7 +5223,7 @@
     const L = list.__tl;
     if (!L || (!L.cards.length && !L.folds.length)) return null;
     const m = Math.min(L.to, Math.max(L.from, nowMin));
-    return list.offsetTop + list.clientTop + listPad(list) + L.y(m);
+    return list.offsetTop + list.clientTop + listPad(list) + (L.now ? L.now.top : L.y(m));
   }
   function listPad(list) {
     if (list.__pad == null) list.__pad = parseFloat(getComputedStyle(list).paddingTop) || 0;
@@ -5231,37 +5236,41 @@
        持ち回ると、線が置かれた時刻のまま固まるので。 */
     const nowMin = isToday ? KN.plan.toMin(KN.util.nowTime()) : null;
 
-    // ⓪ ひらいた札の高さを合わせる（測って、違えば組み直す）
+    // ⓪ ひらいた札の高さを合わせる（測って、違えば組み直す）。「いま」が次の空き・用事へ移った分には、札の居場所も。
     fitOpen(list);
+    if (list.__today && !list.classList.contains("is-dragging")) {
+      const was = list.__tl, L = tlRelayout(list, true);
+      if (L.now.key !== was.now.key && !KN.motion.still()) {
+        list.classList.add("is-push-open");
+        setTimeout(() => list.classList.remove("is-push-open"), KN.motion.ms("--m-sheet-open"));
+      }
+    }
 
     // ① 測る（まだ何も書かない）
     let at = null, y = null;
     if (nowMin != null) {
       y = nowY(sec, list, nowMin);
-      if (y != null) at = clearOfClocks(sec, list, y);
+      if (y != null) at = list.__tl.now && list.__tl.now.key ? y : clearOfClocks(sec, list, y);
     }
 
     // ② 書く
     markPass(list, passAt(list, nowMin), nowMin);
-    growLate(list, nowMin);
+    growLate(list, nowMin, at == null ? null : at - (y - (list.__tl.now ? list.__tl.now.top : list.__tl.y(Math.min(list.__tl.to, nowMin)))));
     const had = axis.firstElementChild;   // 旗は使い回す（滑っている途中の旗を捨てない）
     if (at == null) axis.textContent = "";
-    else if (!had) axis.append(nowMark(nowMin, at, y));
+    else if (!had) axis.append(nowMark(nowMin, at));
     else {
       had.style.top = `${at.toFixed(1)}px`;
-      KN.util.setVar(had, "--up", (at - y).toFixed(1));
       had.firstElementChild.textContent = tlClock(KN.plan.toTime(nowMin));
     }
   }
 
   /** 過ぎてもまだの用事（長さを決めた・まだ・決めた終わりを過ぎた、今日だけ。道の `is-late` と同じ条件）。
-      棒は札の高さのまま。いちばん早く終わるはずだった一件の下端から「いま」まで、背骨に一本だけ重ねる
-      （`.tl-late-line`）——一件ずつ伸ばすと、背骨のそばに何本も並ぶ。色は変えない（橙は道だけ）。
+      いちばん上の一件の頭から「いま」の札まで、頁の左の端に一本だけ（`.tl-late-line`）——一件ずつ引くと何本も並び、
+      終わりの時刻から引くと、畳んだ空きでは札の上に短い切れ端が残る。色は変えない（橙は道だけ）。
       押すとその用事、二件以上なら一覧の紙。「いま」に近い時刻の目盛りの字は引っこめる。 */
-  function growLate(list, nowMin) {
-    const L = list.__tl;
-    if (!L) return;
-    const ny = nowMin == null ? null : L.y(Math.min(L.to, nowMin));
+  function growLate(list, nowMin, ny) {   // ny … 旗の頭（一覧の中の高さ）
+    if (!list.__tl) return;
     const late = [];
     for (const li of list.children) {
       if (li.classList.contains("tl-tick")) {
@@ -5276,9 +5285,9 @@
       if (on) late.push(li);
     }
     let line = list.querySelector(":scope > .tl-late-line");
-    const bot = (li) => Number(li.dataset.top) + Number(li.dataset.h);
-    const first = late.reduce((a, li) => (!a || bot(li) < bot(a) ? li : a), null);
-    const top = first ? bot(first) : 0;
+    const head = (li) => Number(li.dataset.top);
+    const first = late.sort((a, b) => head(a) - head(b))[0];
+    const top = first ? head(first) : 0;
     if (!first || ny - top < 0.5) { if (line) line.remove(); return; }
     if (!line) {
       line = node(html`<li class="tl-late-line"></li>`);
@@ -5290,7 +5299,7 @@
       });
       list.append(line);
     }
-    line.__ids = late.sort((a, b) => bot(a) - bot(b)).map((li) => li.dataset.todoId);
+    line.__ids = late.map((li) => li.dataset.todoId);
     const it = (list.__items || [])[first.__k];
     if (it) KN.util.setVar(line, "--cat", tlColorOf(it.todo, it.atMin));
     KN.util.setVar(line, "--top", top.toFixed(1));
@@ -5318,6 +5327,8 @@
   /** 札の最低の高さ：題と右の事実（長さ・手順の数ほか）が一行に並べば低く、題が折れて下に事実が付くなら高く（60px だと長さの字が
       半分に切れた）。測らず字の数で（全角 1・半角 .56）。電話の幅で見て、広い器でも同じ高さに。
       「ごろ」が付く用事は左の列が二段なので並べない（続くと「いま」の札の入るすき間が無くなる）。 */
+  /** [一行にする, メモを外す]。 */
+  const sizeOf = (c, it, day) => [c.height < cardH(SHORT_CARD), c.height < cardH(LOW_CARD + (leastOf(it, day) > cardH(SHORT_CARD) ? LINE : 0))];
   const ems = (s) => [...String(s || "")].reduce((n, c) => n + (c > "\u02ff" ? 1 : .56), 0);
   function leastOf(it, day) {
     const t = it.todo, k = clockBox().h / 20;
@@ -5456,6 +5467,12 @@
       const live = !about && liveMin != null && known && liveMin > a && liveMin < end
         && !li.classList.contains("is-done");
       li.classList.toggle("is-live", live);
+      /* 柱の色は、いまの札の頭まで（札は時刻の字の下へ下がるので、割合のままだと手前で切れる）。札の下に残りが少しなら柱も札まで。 */
+      if (live) {
+        const n = list.__tl.now, h = Number(li.dataset.h), d = n && n.key === "c" + li.__k ? n.top - li.dataset.top : 0;
+        KN.util.setVar(li, "--live", (d ? d * pass * (end - a) / (liveMin - a) : pass * h).toFixed(1));
+        KN.util.setVar(li, "--bar", d && h - d < NOW_H + 14 ? `${(d + NOW_H).toFixed(1)}px` : "100%");
+      }
       if (live) li.setAttribute("aria-current", "time");
       else li.removeAttribute("aria-current");
     }
@@ -5873,7 +5890,10 @@
     const L = a.L;
     const yy = Math.min(L.height, Math.max(0, y - box.top - a.pad));
     const m = Math.min(L.to, Math.max(L.from, L.minAt(yy)));
-    const t = Math.round(m / SLOT_MIN) * SLOT_MIN;
+    /* 畳んだ空き（18px に何時間も入る）では、1px で十数分とび半端な時刻になる。指の 4px に足りる刻みへ。 */
+    const per = (L.minAt(Math.min(L.height, yy + 1)) - L.minAt(Math.max(0, yy - 1))) / 2;
+    const step = [SLOT_MIN, 15, 30].find((s) => s >= per * 4) || 60;
+    const t = Math.min(L.to, Math.max(L.from, Math.round(m / step) * step));
 
     const layer = d.aimLayer;
     const line = layer && layer.querySelector(".tl-aim-line");
@@ -6195,9 +6215,9 @@
       参考にした画面も、ここは太字の時刻ひとつです。
       札のすぐ右に日記の筆（構4c・README 6.5「筆＝いまのことを書く」）。daily の線の筆と同じ紙。線の右端は
       進んでいる用事の札と丸に重なるので、時刻の列と背骨のあいだに。 */
-  function nowMark(nowMin, y, real) {
+  function nowMark(nowMin, y) {
     const el = node(html`
-      <span class="tl-now" data-flip=":now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
+      <span class="tl-now" data-flip=":now" style="top:${y.toFixed(1)}px">
         <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(nowMin))}</span>
         ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
       </span>
@@ -6252,7 +6272,7 @@
   /** 畳んだ長い空き（90分以上の予定なし）。一定の高さ。字は無く、長さは寝かせた目盛り（--n＝時間の数）が言う。 */
   function foldRow(f, said) {
     return node(html`
-      <li class="tl-fold ${said ? "is-said" : ""}" aria-hidden="true" data-at="${String(f.fromMin)}" data-until="${String(f.untilMin)}"
+      <li class="tl-fold ${said || f.now ? "is-said" : ""}" aria-hidden="true" data-at="${String(f.fromMin)}" data-until="${String(f.untilMin)}"
           style="--top:${f.top.toFixed(1)};--h:${f.height.toFixed(1)};--n:${((f.untilMin - f.fromMin) / 60).toFixed(1)}">
         <span class="tl-fold-rail"></span>
       </li>
@@ -6457,7 +6477,7 @@
     /* 時刻を決めていない（組み立てが詰めた目安の）用事。「ごろ」と、紙に沈めた札（is-about）の両方がこれを見る。 */
     const rough = !it.fixed && !closed && !!it.at;
     /* 札の大きさで中身を削る：低い札は題だけ、三列では絵も外す（幅が約90px）。 */
-    const size = !c ? "" : c.height < cardH(SHORT_CARD) ? "is-short is-low" : c.height < cardH(LOW_CARD + (leastOf(it, day) > cardH(SHORT_CARD) ? LINE : 0)) ? "is-low" : "";
+    const size = c ? sizeOf(c, it, day).map((on, i) => (on ? (i ? "is-low" : "is-short") : "")).join(" ") : "";
     const li = node(html`
       <li class="tl-row ${t.kind === "event" ? "is-ev" : ""} ${closed ? "is-done" : ""} ${rough ? "is-about" : ""} ${size} ${c && c.lanes > 1 ? "is-lane" : ""} ${c && c.lanes > 2 ? "is-narrow" : ""}"
           data-todo-id="${t.id}" data-flip="${t.id}"
