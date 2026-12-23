@@ -99,11 +99,13 @@ const { open, checker } = require("./lib");
     const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const put = (name, o) => { const p = S.addProduct({ name, categoryId: "c-other" }); if (o) S.update((s) => { s.products.find((x) => x.id === p.id).catManual = true; }); S.addItem(p.id); return p.id; };
     const ids = [put("だいこん"), put("みりん"), put("ナゾの品"), put("綿棒", 1)], at = () => ids.map((id) => S.getProduct(id).categoryId.slice(2)).join();
-    await wait(300); const btn = () => document.querySelector("#screen-list .shelf-sort"), was = at(), r = btn() && btn().getBoundingClientRect();
+    await wait(300); const btn = () => document.querySelector("#screen-list .shelf-sort"), was = at();
+    btn().scrollIntoView({ block: "center" }); await wait(200);
+    const r = btn().getBoundingClientRect(), hit = [r.top + 1, r.bottom - 2].every((y) => document.elementFromPoint(r.left + r.width / 2, y) === btn());   // 隣の行に覆われず、箱の全部が効く
     btn().click(); await wait(500); const now = at(), gone = !btn();
     [...document.querySelectorAll(".toast button")].pop().click(); await wait(500); const back = at(), again = !!btn();
     S.update((s) => { s.items = s.items.filter((i) => !ids.includes(i.productId)); s.products = s.products.filter((p) => !ids.includes(p.id)); }); await wait(200);
-    return { was, now, gone, back, again, h: r && r.height };
+    return { was, now, gone, back, again, h: hit && r.height };
   });
   t.check("「その他」の品は、押したときだけ棚に分かれ、元に戻せる", stray.was === "other,other,other,other" && stray.now === "veg,food,other,other" && stray.gone && stray.back === stray.was && stray.again && stray.h >= 44, JSON.stringify(stray));
 

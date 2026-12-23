@@ -5127,7 +5127,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .cat-group.is-run:first-child > .shelf-head { border-top-color: var(--c-text); }
 /* 「その他」の頭の右の口。44px は上下へはみ出させ、頭の背は変えない。 */
 .shelf-head:has(.shelf-sort) { display: flex; align-items: center; }
-.shelf-sort { margin: -14px 0 -14px auto; min-height: 44px; padding: 0 0 0 var(--sp-4); color: var(--c-ink); font: var(--fw-bold) var(--fs-md) var(--font); }
+.shelf-sort { position: relative; z-index: 1; margin: -17px 0 -11px auto; min-height: 44px; padding: 0 0 0 var(--sp-4); color: var(--c-ink); font: var(--fw-bold) var(--fs-md) var(--font); }
 /* 行の線は品名の頭から右の端まで。 */
 :is(#screen-list, #screen-prices) :is(.item-wrap, .product-wrap) + :is(.item-wrap, .product-wrap) { border-top: 0; }
 :is(#screen-list, #screen-prices) :is(.item-wrap, .product-wrap) + :is(.item-wrap, .product-wrap) > :is(.item, .product) {
