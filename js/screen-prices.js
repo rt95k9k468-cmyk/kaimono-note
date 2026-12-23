@@ -242,6 +242,7 @@
         // 初めてその棚に手を入れたときだけ、これから何が起きるかを言います。
         if (first) KN.ui.toast("並び順を保存しました");
       },
+      onStill: KN.ui.openRowMenu,
     });
   }
 

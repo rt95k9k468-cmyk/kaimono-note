@@ -472,8 +472,12 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => document.querySelector('#screen-todo .wk-faces [data-face="today"]').click()); await wait(500);
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
   const who = await press1(await spotOf("#screen-social .sc-row-hit"));
+  const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
+  await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
+  const price = await press1(await spotOf("#screen-prices .product-wrap"));
+  c.check("価格の行も、押さえたままで小窓が出て残る", !!price && price.n > 1 && price.stays === 1 && !price.sheets, JSON.stringify(price));
   c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・記録する・編集"
-    && await tp.evaluate(() => !document.querySelector("#screen-social .js-up")), JSON.stringify({ line, who }));
+    && !upped, JSON.stringify({ line, who, upped }));
 
   /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
