@@ -9,8 +9,8 @@ const FLOWS={
   "次の予定を見る":[],
   "用事を済ませる":[{tap:"#screen-todo .tl-row .check"}],
   "用事を足す":[{tap:FAB},{type:"牛乳を買う"},{tap:OK,m:0}],
-  "明日へ送る":{now:[{tap:ROW},{tap:".sheet.is-open .js-row-due"},{tap:"text=.chip=明日"},{tap:OK,m:0}]},
-  "時刻を直す":[{tap:ROW},{tap:".sheet.is-open .js-row-time"},{swipe:[0,-40],on:".note-wheel"},{out:1,m:0},{tap:OK,m:0}],
+  "明日へ送る":[{tap:ROW},{tap:".sheet.is-open .js-hop"}],
+  "時刻を直す":[{tap:ROW},{tap:".sheet.is-open .js-row-time"},{swipe:[0,-40],on:".note-wheel"},{tap:OK,m:0}],
   "買うものを足す":[{tap:SEG("買うもの")},{tap:FAB},{type:"みそ"},{tap:OK,m:0}],
   "店で印を付ける・戻す":[{tap:SEG("買うもの")},{tap:"#screen-list .check"},{tap:".toast button"}],
   "日記を一行書く":[{tap:SEAT("archive")},{tap:".js-desk-write"},{type:"川沿いを歩いた"},{tap:".sheet.is-open .btn-primary",m:0}],
@@ -30,7 +30,7 @@ const find=async([sel,limit])=>{
   while(performance.now()-t0<limit){
     const e=pick();
     if(e){const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,h=document.elementFromPoint(x,y);
-      if(h&&(e===h||e.contains(h)||h.closest(sel.startsWith("text=")?"button,a,[role=button]":sel)===e)&&!e.disabled){
+      if(h&&(e===h||e.contains(h)||(h.classList.contains("note-pop-cover")&&e.closest(".sheet-foot"))||h.closest(sel.startsWith("text=")?"button,a,[role=button]":sel)===e)&&!e.disabled){
         const k=[Math.round(x),Math.round(y),Math.round(r.width)].join();still=k===last&&!document.getAnimations().some(n=>n.playState==="running"&&n.effect&&n.effect.target&&n.effect.target.contains(e)&&n.effect.target!==document.documentElement&&n.effect.getComputedTiming().iterations!==Infinity)?still+1:0;if(still>=3){
           const own=(a,b)=>{const q=document.elementFromPoint(a,b);return !!q&&(q===e||e.contains(q)||(q.closest("button,a,[role=button],[role=checkbox],input,textarea")===e))};
           const far=(dx,dy)=>{let n=0;while(n<400&&own(x+dx*(n+1),y+dy*(n+1)))n++;return n};

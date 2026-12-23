@@ -288,6 +288,42 @@ const { open, checker } = require("./lib");
     await page.emulateMedia({ colorScheme: "light" });
   }
 
+  /* ---- 毎日の手数（docs/usability.md）：「明日へ」は紙の足もとで二手、時刻の小窓は開いたまま「保存」を押せる ---- */
+  {
+    await page.evaluate(() => KN.app.showScreen("todo"));
+    await page.waitForTimeout(500);
+    const dueOf = (title) => page.evaluate((x) => { const v = KN.store.get().todos.find((z) => z.title === x); return [v.due, v.minutes]; }, title);
+    const [today, tomorrow] = await page.evaluate(() => [KN.util.todayKey(), KN.util.shiftDay(KN.util.todayKey(), 1)]);
+    const openIt = async () => { await rowOf("間の用事").locator(".tl-open").click(); await page.waitForTimeout(800); };
+    await openIt();
+    const foot = await page.locator(".sheet.is-open .sheet-foot .btn").allTextContents();
+    t.check("今日の用事の紙の足もとは「明日へ」と「保存」", foot.map((x) => x.trim()).join() === "明日へ,保存", foot.join());
+    await page.locator(".sheet.is-open .js-hop").click();
+    await page.waitForTimeout(900);
+    t.check("「明日へ」は一押しで日が移って紙が閉じる", (await dueOf("間の用事"))[0] === tomorrow && !(await page.locator(".sheet.is-open").count()), (await dueOf("間の用事"))[0]);
+    await page.locator(".toast button", { hasText: "元に戻す" }).click();
+    await page.waitForTimeout(600);
+    t.check("「元に戻す」で今日へ帰る", (await dueOf("間の用事"))[0] === today, (await dueOf("間の用事"))[0]);
+    await openIt();
+    await page.locator(".sheet.is-open .js-row-time").click();
+    await page.waitForTimeout(500);
+    await page.locator(".note-pop.is-open .chip", { hasText: "45分" }).first().click();
+    const save = await page.locator(".sheet.is-open .js-save").boundingBox(), pop = await page.locator(".note-pop.is-open").boundingBox();
+    t.check("時刻の小窓は「保存」を隠さない", pop.y + pop.height <= save.y + 1, JSON.stringify([pop, save]));
+    await page.mouse.click(save.x + save.width / 2, save.y + 20);
+    await page.waitForTimeout(900);
+    t.check("小窓を開いたまま「保存」を一押しで、決めた長さで閉じる", (await dueOf("間の用事"))[1] === 45 && !(await page.locator(".sheet.is-open").count()), String(await dueOf("間の用事")));
+    const quiet = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+      const look = async (id) => { KN.screens.todo.open(id); await wait(700); const x = [...document.querySelectorAll(".sheet.is-open .sheet-foot .btn")].map((b) => b.textContent.trim()).join(); document.querySelector(".sheet.is-open .js-close, .sheet.is-open .sheet-x, .sheet.is-open [aria-label='閉じる']").click(); await wait(700); return x; };
+      out.repeat = await look(KN.store.addTodo({ title: "毎日のこと", due: KN.util.todayKey(), repeat: "daily" }).id);
+      out.event = await look(KN.store.addTodo({ title: "予定のこと", due: KN.util.todayKey(), time: "20:00", minutes: 30, kind: "event" }).id);
+      out.later = await look(KN.store.addTodo({ title: "先のこと", due: null }).id);
+      return out;
+    });
+    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "保存" && quiet.event === "保存" && quiet.later === "今日へ,保存", JSON.stringify(quiet));
+  }
+
   /* ---- 構4b の二つめ：席1 の線の下の札は外した（今日の用事は席3 の時間割で済ませる） ---- */
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(500);

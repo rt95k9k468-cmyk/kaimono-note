@@ -29,10 +29,10 @@ const minh = (r) => (r.body.match(/(?:^|[;\s])min-height\s*:\s*([^;]+)/) || [])[
 
 /* 当て表（docs/look.md と同じ順）。選択子は、その行の背丈を決めている規則そのもの。 */
 const TABLE = [
-  ["二行", "--row-h-two", [".arc-log-row", ".price-row", "#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product", ".set-row.is-entry.is-nav", ".note-row.is-card"]],
+  ["二行", "--row-h-two", [".arc-log-row", ".price-row", ".set-row.is-entry.is-nav", ".note-row.is-card"]],
   /* 名前と添え書きの行（左の列に絵か時刻）：やること・探した結果・飲みたくなったの一件。 */
   ["添え書きつき", "--row-h-card", [".item-wrap.todo-wrap .item.todo", ".sa-row", ".urge-row"]],
-  ["ふつう", "--row-h", [".row", ".set-row", ".manage-row",
+  ["ふつう", "--row-h", [".row", ".set-row", ".manage-row", "#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product",
     ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row"]],
   ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row", ".diet-read-row", ".diet-slot-view"]],
 ];

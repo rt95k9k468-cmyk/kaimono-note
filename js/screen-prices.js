@@ -199,7 +199,7 @@
         const cat = store.getCategory(key);
         const group = node(html`
           <section class="cat-group is-run" style="--cat:${store.catInk(cat && cat.color)}">
-            ${cat ? html`<h3 class="shelf-head"><span class="chip-dot"></span>${cat.name}<span class="shelf-n">${rows.length}</span></h3>` : ""}
+            ${cat ? html`<h3 class="shelf-head">${cat.name}</h3>` : ""}
             <div class="product-list"></div>
           </section>
         `);

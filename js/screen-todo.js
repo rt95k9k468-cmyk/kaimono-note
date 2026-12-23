@@ -669,6 +669,16 @@
         ${editing ? "保存" : "追加"}
       </button>
     `);
+    /* 日を一つ送る口を、主のボタンの左に（明日へが二手）。今日までのものは明日へ、先の日と日の無いものは今日へ。
+       くり返し（この回だけ、を訊く）・予定・済んだものには置かない。 */
+    const hopDay = editing && !t.done && !t.archived && !t.repeat && t.kind !== "event" && !store.replica()
+      ? (t.due && t.due <= todayKey() ? shiftDay(todayKey(), 1) : todayKey()) : null;
+    let hop = null;
+    const footRow = hopDay ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hop">${hopDay === todayKey() ? "今日" : "明日"}へ</button></div>`) : null;
+    if (footRow) {
+      footRow.append(foot);
+      footRow.firstElementChild.addEventListener("click", () => { hop = hopDay; foot.click(); hop = null; });
+    }
 
     /* 紙の頭は、時間割の行の**続き**です。
 
@@ -811,7 +821,7 @@
       } : null,
       menu: heroMenu,
       content: body,
-      footer: foot,
+      footer: footRow || foot,
       /* 「これから」の欄から：何も書かずに閉じたらその＋へ帰る。 */
       home: (opts && opts.home) || null,
       /* 書きかけのまま閉じようとしたら、一度だけ聞きます。 */
@@ -1808,8 +1818,9 @@
       /* 打ちっぱなしで押されたぶんも、ここで読みます（欄から離れる前に
          押されたら、change はまだ来ていません）。 */
       whenApply({ quiet: true });
+      if (hop) due = hop;
       const memo = body.pick(".js-memo").value;
-      const lines = splitLines();
+      const lines = hop ? null : splitLines();
       /* 受け箱へ置く端末（settings.inboxPost）は、足すものを用事にせず受け箱へ一件ずつ（取り込む側が weekAdd で読む）。 */
       if (!editing && store.get().settings.inboxPost === true && KN.dropbox) {
         const texts = lines || [flatTitle(titleEl.value)].filter(Boolean);
@@ -1847,8 +1858,8 @@
              知らない欄を混ぜると黙って落ちます。 */
           const p2 = scope === "this" && fixed === cur.due ? { ...patch, due: onDay } : patch;
           const undo = store.editRepeating(todoId, p2, subs, scope, onDay);
-          KN.ui.toast(fixed !== due ? `${when}にしました` : "直しました",
-            scope === "future" ? undefined : { action: { label: "元に戻す", onClick: undo } });
+          KN.ui.toast(hop ? `「${title}」を${hop === todayKey() ? "今日" : "明日"}へ` : fixed !== due ? `${when}にしました` : "直しました",
+            scope === "future" && !hop ? undefined : { action: { label: "元に戻す", onClick: undo } });
           haptic(12);
           handle.close();
         };
@@ -3599,7 +3610,7 @@
       box.append(node(html`
         <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
-            <span class="strip-k">${cur ? "いま" : html`次<b>${tlClock(next.at)}</b>`}</span>
+            <span class="strip-k">${cur ? "いま" : html`<b>${tlClock(next.at)}</b>`}</span>
             <span class="strip-next">${(cur || next).todo.title}</span>
             <span class="strip-left">${cur ? html`<b>${tlClock(cur.until)}</b>まで` : left > 0 ? `あと${P.humanSpan(left)}` : "いまから"}</span>
           </span>` : ""}
@@ -5145,7 +5156,7 @@
        ここは札に CSS 変数（--top・--h・--lane・--lanes。px）を置くだけ。重なりは列が言う。
        済んだ札もいつも出す。 */
     list.__in = plan.items.map((it, k) => ({
-      id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes),
+      id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), least: oneLine(it, day) ? ONE_CARD : 0,
     }));
     /* 今日の物差しは、いまの時（正時に切り捨て）から——過ぎた時間は下の済ませたものが受け持つ。過ぎても
        まだの用事があれば、layout がその札の頭まで広げる。正時にそろえるのは、組み直すたびに頭が分ごとにずれないため。 */
@@ -5368,8 +5379,21 @@
 
       札は「いま」の高さから下へ下げる（上の端＝いま）。もう始まっている用事なら時刻の字の下へ、まだなら上へ逃がす。 */
   const NOW_H = 22;                         // .tl-now の札の高さ
-  const SHORT_CARD = 50;                    // これより低い札は一行（.is-short。左の時刻も札の縦中央）
+  const ONE_CARD = 48;                      // 題と長さが一行に収まる札の高さ（tl-layout の least）
+  const SHORT_CARD = 60;                    // これより低い札は一行（.is-short。左の時刻も札の縦中央）
   const LOW_CARD = 76;                      // これより低い札はメモを外す（.is-low。題2行・メモ・事実が入らず、題の頭が欠けた）
+
+  /** 題と右の事実（長さ・手順の数ほか）が一行に並ぶか。測らず字の数で（全角 1・半角 .56）。電話の幅で見て、広い器でも同じ高さに。
+      「ごろ」が付く用事は左の列が二段なので並べない（続くと「いま」の札の入るすき間が無くなる）。 */
+  const ems = (s) => [...String(s || "")].reduce((n, c) => n + (c > "\u02ff" ? 1 : .56), 0);
+  function oneLine(it, day) {
+    if (aboutOf(it)) return false;
+    const t = it.todo, k = clockBox().h / 20;
+    const room = (Math.min((els.body && els.body.clientWidth) || 393, 430) - 170) / k;
+    const facts = (t.minutes ? ems(KN.plan.humanSpan(it.minutes)) * 14 : 0) + (t.side === "work" ? 34 : 0)
+      + (store.subCount(t, day).total ? 62 : 0) + (t.shop ? 36 : 0) + ((t.done || t.archived) && t.doneAt ? 58 : 0);
+    return ems(t.title) * 17 + facts <= room;
+  }
 
   /* 左の時刻の字が列の中で占める縦の幅（CSS の .tl-time と同じ置き方）。「ごろ」（.tl-about）は時刻の下に
      浮くので、札の高さや隣の時刻を見るときはそのぶんも数える——数えないと、30分の札の「ごろ」が次の札の

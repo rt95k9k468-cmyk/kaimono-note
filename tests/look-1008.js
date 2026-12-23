@@ -41,14 +41,12 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   const shelf = await page.$$eval("#screen-list .cat-group.is-run", (gs) => gs.map((g) => {
     const cs = getComputedStyle(g), h = g.querySelector(":scope > .shelf-head");
-    /* 頭は 名前・品数（.shelf-n）。 */
-    const n = h && h.querySelector(".shelf-n");
-    return { r: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, head: h && h.textContent.replace(n ? n.textContent : "", "").trim(), n: n && n.textContent, rows: g.querySelectorAll(".item-wrap").length };
+    return { r: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, head: h && h.textContent.trim(), rows: g.querySelectorAll(".item-wrap").length };
   }));
   t.check("棚は二つ（野菜・冷蔵）。箱（角・地の色）を持たない",
     shelf.length === 2 && shelf.every((g) => g.r === 0 && g.bg === "rgba(0, 0, 0, 0)"), JSON.stringify(shelf));
-  t.check("棚の頭に名前と品数", shelf.length === 2 && shelf[0].head === "野菜・くだもの" && shelf[1].head === "冷蔵・冷凍"
-    && shelf.every((g) => g.n === String(g.rows)), JSON.stringify(shelf));
+  t.check("棚の頭は名前だけ（品数は行が言う）", shelf.length === 2 && shelf[0].head === "野菜・くだもの" && shelf[1].head === "冷蔵・冷凍"
+    && shelf.every((g) => g.rows > 0), JSON.stringify(shelf));
   t.check("二つ目の行から細い罫（言葉の頭から右の端まで）", await page.$eval("#screen-list .cat-group.is-run:nth-child(n) .item-wrap + .item-wrap", (w) => {
     const has = [w, ...w.querySelectorAll(".item")].map((e) => getComputedStyle(e)).find((cs) => /gradient/.test(cs.backgroundImage) || cs.borderTopWidth === "1px");
     return !!has;

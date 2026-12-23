@@ -1700,7 +1700,13 @@
     };
     pops.push(close);
     popEls.push(pop);
-    cover.addEventListener("click", close);
+    cover.addEventListener("click", (e) => {
+      close();
+      /* 紙の足もとのボタンの上を押したなら、小窓で決めた値のまま、そのボタンも押す（時刻を回して「保存」が一手）。 */
+      const sheet = anchor.closest && anchor.closest(".sheet"), at2 = sheet && document.elementFromPoint(e.clientX, e.clientY);
+      const b = at2 && at2.closest(".sheet-foot .btn");
+      if (b && sheet.contains(b) && !b.disabled) b.click();
+    });
     cover.addEventListener("contextmenu", (e) => { e.preventDefault(); close(); });
     if (follow) document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("keydown", onKey, true);
@@ -1719,6 +1725,12 @@
       if (bar && !anchor.closest("#sheet-root") && !document.documentElement.classList.contains("kb-open")) {
         const t = bar.getBoundingClientRect().top;
         if (t > 0 && t < vh) vh = t;
+      }
+      /* 紙の足もと（保存）は隠さない——決めたらそのまま押せる。入りきらない背の高いものだけ、かぶってよい。 */
+      const foot = vw < 640 && !document.documentElement.classList.contains("kb-open") && anchor.closest(".sheet") && anchor.closest(".sheet").querySelector(".sheet-foot");
+      if (foot) {
+        const t = foot.getBoundingClientRect().top;
+        if (t > 0 && t < vh && pop.scrollHeight <= t - 16) vh = t;
       }
       const w = Math.min(pop.offsetWidth, vw - 16);
       const want = side === "left" ? r.left : r.right - w;

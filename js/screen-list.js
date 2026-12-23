@@ -807,7 +807,7 @@
          組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
         <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
-          <h3 class="shelf-head"><span class="chip-dot"></span>${cat.name}<span class="shelf-n">${entries.length}</span></h3>
+          <h3 class="shelf-head">${cat.name}</h3>
           <div class="item-list"></div>
         </section>
       `);

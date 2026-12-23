@@ -5,7 +5,7 @@
    位置へ直します。**DOM も store も触らない純粋な部品**——当たり外れは
    node の表で測れます（tests/tl-layout.js）。
 
-   入力：[{ id, atMin, untilMin, known }]（known＝長さを決めた用事か）、opts.open＝{ id: 足す px }
+   入力：[{ id, atMin, untilMin, known, least }]（known＝長さを決めた用事か、least＝重ならないときの最低の高さ px）、opts.open＝{ id: 足す px }
    出力：{ cards, folds, height, y(min), minAt(px) }
    strip(items, opts)：同じ物差しを横一本に（畳んだ「一日の帯」。docs/redesign.md 6節）。
      { from, to, x(min)（0〜1）, bars: [{ id, left, width }]（0〜1）, ticks, planned, free }
@@ -47,7 +47,8 @@
         if (next != null && next < until) len = next - it.atMin;
       }
       len = Math.max(len, 1);
-      const least = it.known ? o.minH : o.minUnknownH;
+      const alone = !list.some((b) => b !== it && b.atMin < it.atMin + len && (Number(b.untilMin) || b.atMin) > it.atMin);
+      const least = (alone && it.least) || (it.known ? o.minH : o.minUnknownH);
       return { it, at: it.atMin, end: it.atMin + len, lift: Math.max(0, least - len * o.pxMin) };
     }).sort((a, b) => a.at - b.at || b.end - a.end);
 

@@ -258,9 +258,9 @@ theme-color・manifest は白と墨のまま。
 
 | 段 | 行 |
 |---|---|
-| 64 二行 | 買うもの・価格の行・`.price-row`・設定の入口・ノートの行・social の行・`.arc-log-row` |
+| 64 二行 | `.price-row`・設定の入口・ノートの行・social の行・`.arc-log-row` |
 | 60 添え書きつき | やること・探した結果 `.sa-row`・飲みたくなった `.urge-row` |
-| 56 ふつう | 設定 `.set-row`・`.row`・`.manage-row`・詳細の紙 `.d-row`・⋯ `.act-row`・時刻の紙 `.tw-row`・ごみ箱 `.notes-trash-row`・`.log-row` |
+| 56 ふつう | 買うもの・価格の行・設定 `.set-row`・`.row`・`.manage-row`・詳細の紙 `.d-row`・⋯ `.act-row`・時刻の紙 `.tw-row`・ごみ箱 `.notes-trash-row`・`.log-row` |
 | 44 詰めた | 小窓の項目 `.note-pop-item`・補充 `.low-row`・これから `.up-row`・済んだ行 `.tl-done-row`・今日の食事（四つとも最初の一画面に入れる。書いた枠は中身で約 52） |
 
 - **当てない行**：時間割の行（`.tl-row`・`.tl-free-row`。道の目盛りで、`screen-todo.js` の `TL_FREE_H` と組）・
