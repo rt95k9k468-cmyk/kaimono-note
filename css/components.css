@@ -944,7 +944,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .d-segs .seg { flex: 0 1 62%; }
 .d-segs > .chip { height: auto; }
 .d-segs .seg-btn { padding-inline: 2px; white-space: nowrap; }
-.d-row:active { background: var(--press-sink); transition-delay: var(--m-press); }
+.d-row:is(:active, .is-act) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 .d-row:disabled { opacity: var(--press-off); }
 .d-ico { display: grid; place-items: center start; flex: none; width: var(--col); height: 26px; color: var(--c-text); }
 .d-ico svg { width: var(--ico-col); height: var(--ico-col); }
@@ -967,7 +967,7 @@ button.hero-node:active { scale: var(--press-dot); }
    置いてあります——押せば一つ増える、が形で分かるように。 */
 .d-add { display: flex; align-items: center; width: 100%; min-height: var(--row-h); padding: 0 var(--sp-5) 0 0; color: var(--c-text-2); font-size: var(--fs-md); text-align: left; }
 .d-card > .d-add:first-child { background: none; }
-.d-add:active { background-color: var(--press-sink); transition-delay: var(--m-press); }
+.d-add:is(:active, .is-act) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 .d-add-box { display: grid; place-items: center start; flex: none; width: var(--col); color: var(--c-text); }
 .d-add-box svg { width: var(--ico-col); height: var(--ico-col); }
 
@@ -1349,7 +1349,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .rows-h { padding: var(--sp-5) 0 var(--sp-1); font-size: var(--fs-xl); }
 .rows-h:first-child { padding-top: var(--sp-3); }
 @media (hover: hover) { .row:hover { background-color: var(--c-surface-2); } }
-button.row:active { background-color: var(--press-sink); transition-delay: var(--m-press); }
+button.row:is(:active, .is-act) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 .row > :is(.row-t, .sc-dblock) { margin: 0 calc(-1 * var(--sp-3)) 0 calc(-1 * var(--col)); }
 .sc-bulk .row > .icon-btn { margin-right: -13px; }
 .row-t { flex: none; width: var(--col); align-self: flex-start; font: 500 var(--fs-lg) / 1.6 var(--font-num); color: var(--c-text); }

@@ -145,6 +145,30 @@ const H = 844;
   }));
   c.check("閉じたら --kb は 0・帯が戻る", after.kb === "0px" && !after.open && after.barShown, JSON.stringify(after));
 
+  /* ---- 帯が退く拍・戻る拍 ----
+     欄に入っただけでは残る（紙や鍵盤が覆うより先に消えると、下の一覧が一瞬のぞく）。鍵盤が窓を縮めた拍に退き、
+     欄を離れても、窓が戻るまでは出ない（縮んだ窓の底＝画面のまん中に立つ）。 */
+  await sheetWithField();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.waitForTimeout(1000);
+  const bar4 = await page.evaluate(() => {
+    const shown = () => { const s = getComputedStyle(document.getElementById("tabbar")); return s.display !== "none" && s.visibility === "visible"; };
+    const out = [shown()];
+    document.querySelector(".sheet .js-t").focus(); KN.app.remeasure(); out.push(shown());
+    window.__kb({ h: 470, inner: 470 }); out.push(shown());
+    document.activeElement.blur(); KN.app.remeasure(); out.push(shown());
+    window.__kb(null); out.push(shown());
+    return out;
+  });
+  c.check("帯：欄に入った拍は残り、窓が縮んだ拍に退き、窓が戻るまで出ない", bar4.join() === "true,true,false,false,true", bar4.join());
+  /* 窓が縮んだまま戻らない端末でも、隠れきりにはしない（欄を離れて1秒で出る）。 */
+  await page.evaluate(() => { document.querySelector(".sheet .js-t").focus(); window.__kb({ h: 470, inner: 470 }); document.activeElement.blur(); });
+  c.check("帯：窓が戻らないときも、1秒で出る", await page.waitForFunction(() => {
+    const s = getComputedStyle(document.getElementById("tabbar"));
+    return s.display !== "none" && s.visibility === "visible" && !document.documentElement.classList.contains("kb-up");
+  }, null, { timeout: 2500 }).then(() => true, () => false));
+  await closeSheet();
+
   /* ---- 紙は鍵盤に連れて滑る ---- */
   const open2 = async (tall) => {
     await page.evaluate((t) => {

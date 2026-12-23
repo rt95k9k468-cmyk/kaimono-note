@@ -398,6 +398,28 @@ const { open, checker, URL: HOME } = require("./lib");
   t.check("その一行で色を変えない", warnColor === true, String(warnColor));
   await back();
 
+  /* 速い一押しでも行は必ず一度沈んで見え、奥へ入った行は沈んだまま待ち、戻るとすっと消える（iPhone の設定と同じ。
+     motion.js の .is-act・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
+  while (await page.locator(`${top} .js-back`).isVisible() && await page.locator("#screen-settings .set-layer").count() > 1) await back();
+  const inRow = rowOf("表示・操作");
+  await inRow.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  await page.evaluate(() => {
+    const row = [...document.querySelectorAll("#screen-settings .set-layer:first-child .set-row")].find((r) => r.textContent.includes("表示・操作"));
+    const none = getComputedStyle(row).backgroundColor;
+    window.__sink = { act: 0, seen: 0, went: () => row.classList.contains("is-went") && getComputedStyle(row).backgroundColor !== none,
+      clear: () => !/is-(act|went|came)/.test(row.className) && getComputedStyle(row).backgroundColor === none };
+    const step = () => { window.__sink.act += row.classList.contains("is-act") ? 1 : 0; window.__sink.seen += getComputedStyle(row).backgroundColor === none ? 0 : 1; requestAnimationFrame(step); };
+    step();
+  });
+  await inRow.click();      // 押して離すまで、ほとんど間が無い
+  await page.waitForFunction(() => document.querySelectorAll("#screen-settings .set-layer").length === 2 && window.__sink.act > 0, null, { timeout: 3000 }).catch(() => {});
+  await layerStill();
+  const sunk = await page.evaluate(() => ({ act: window.__sink.act, seen: window.__sink.seen, went: window.__sink.went() }));
+  t.check("速い一押しでも行は沈んで見え、奥へ入った行は沈んだまま待つ", sunk.act > 0 && sunk.seen > 2 && sunk.went, JSON.stringify(sunk));
+  await back();
+  t.check("戻ると、押した行はすっと元の地へ", await page.waitForFunction(() => window.__sink.clear(), null, { timeout: 3000 }).then(() => true, () => false));
+
   const bad = errors.filter((e) => !/試験のエラー|試験の断り/.test(e));
   t.check("（わざと投げたもののほか）ページのエラーなし", !bad.length, bad.join(" / "));
   await browser.close();

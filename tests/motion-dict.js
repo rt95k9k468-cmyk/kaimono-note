@@ -36,7 +36,7 @@ t.check("base.css の名前がどれも表にある", !missing.length, missing.j
 const stale = [...listed].filter((n) => !defined.has(n));
 t.check("表の名前がどれも base.css にある", !stale.length, stale.join(" "));
 
-/* 直書きの見張り。.01ms・.001ms は「瞬時」（動きを減らす設定）なので数えない。 */
+/* 直書きの見張り。0s と .01ms・.001ms は「瞬時」なので数えない。 */
 /* 註は外すが、行の数は残す（落ちた場所を行で言うため）。 */
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ""));
@@ -48,7 +48,7 @@ const scan = (files, test) => {
 const TIME = /(?<![\w.-])(\d*\.?\d+)(ms|s)\b/g;
 const cssHits = scan(["css/base.css", "css/components.css", "css/screens.css"], (l) =>
   [...l.matchAll(/(?:transition|animation)[a-z-]*\s*:([^;}]*)/g)].some((d) =>
-    [...d[1].matchAll(TIME)].some((m) => m[2] === "s" || Number(m[1]) >= 1)));
+    [...d[1].matchAll(TIME)].some((m) => (m[2] === "s" ? Number(m[1]) > 0 : Number(m[1]) >= 1))));
 t.check("CSS の transition / animation に秒の直書きが無い", !cssHits.length, cssHits.slice(0, 5).join(" "));
 
 const js = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`);

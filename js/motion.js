@@ -733,6 +733,19 @@
 
   /** 送りの behavior。JS で "smooth" と書いた送りはブラウザが「動きを減らす」でも止めないので、ここを通す（P7）。 */
   const smooth = () => (still() ? "auto" : "smooth");
+  /* 速い一押しでも、行は必ず一度沈んで見える（iPhone の一覧と同じ）。行が沈むのは一拍（--m-press）おいてからで、
+     :active は指が離れた瞬間に消える——ふだんの一押しでは何も返っていなかった。押したと決まった拍（click）に、同じ姿
+     （css の .is-act）を一拍だけ。付けるのは次に描く拍：行から広がる紙（ui.js の growCard）は、押した瞬間の行を写す。 */
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || !e.detail || !(e.target instanceof Element)) return;      // 手で押したときだけ
+    const on = [];
+    for (let n = e.target; n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
+    requestAnimationFrame(() => {
+      on.forEach((n) => n.classList.add("is-act"));
+      setTimeout(() => on.forEach((n) => n.classList.remove("is-act")), ms("--m-press"));
+    });
+  }, true);
+
   KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは

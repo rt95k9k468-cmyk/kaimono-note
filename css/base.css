@@ -231,7 +231,9 @@
   /* 押したときの返事は三種（roadmap-unify の U6・docs/motion.md の「押したときの返事は三種」）。
      縮む＝幅のあるもの（ボタン・札・カード）と小さい丸（✓・★・±・絵ボタン）。
      沈む＝行・升の地。一拍（--m-press）おいてから——送り始めの指で行が瞬かないように。
-     薄まる＝字だけの押すもの。押せないときは一つの薄さ。数は :active に書かない。 */
+     薄まる＝字だけの押すもの。押せないときは一つの薄さ。数は :active に書かない。
+     一拍おくものは、速い一押しでは指が先に離れて何も見えない。押したと決まった拍に js が .is-act を一拍だけ付け、
+     同じ姿を見せる（motion.js）。おく規則は :is(:active, .is-act) と並べて書く。 */
   --press-wide: .97;
   --press-dot: .9;
   --press-sink: color-mix(in srgb, var(--c-text) 8%, var(--c-surface));
@@ -478,6 +480,7 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+.is-act { transition-delay: 0s !important; }   /* 押したと決まったあとは、待たずに沈む（上の --press-*） */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にしたとき、iPhone に字を大きくさせない（大きさは設定の「文字」） */
 @media (display-mode: standalone) { html { touch-action: pan-x pan-y; } }   /* 置いたアプリは、つまんで拡大しない（index.html の viewport を聞かない Windows のぶん） */
 
@@ -1019,8 +1022,12 @@ a { color: var(--c-primary); }
 
 /* Nobody switches tabs mid-word, and the room is better spent on the list
    while the keyboard has the bottom half of the screen.
+   欄に入った拍（kb-open）には消さず、紙が覆ったころに退く。鍵盤が窓を縮めたら（kb-up。app.js の fit）その拍で。
    広い幅の左の列は残す（kb-open は欄に触れただけで付く。docs/desk.md）。 */
-@media (max-width: 839.98px) { .kb-open .tabbar { display: none; } }
+@media (max-width: 839.98px) {
+  .kb-open .tabbar { visibility: hidden; transition: visibility 0s var(--m-sheet-grow); }
+  .kb-up .tabbar { display: none; }
+}
 
 /* ---------------- portrait only ---------------- */
 
@@ -1168,7 +1175,7 @@ a { color: var(--c-primary); }
 .add-fab { padding-bottom: var(--tab-drop); }
 
 /* キーボードが出ているあいだは、＋ も帯と一緒に引っこむ（打っている欄の上に浮かない）。 */
-.has-fab.kb-open .dock { opacity: 0; pointer-events: none; transform: translateY(120%); }
+.has-fab:is(.kb-open, .kb-up) .dock { opacity: 0; pointer-events: none; transform: translateY(120%); }
 .has-fab .dock {
   transform-origin: 50% 100%;
   transition: opacity var(--m-nav) var(--ease), transform var(--m-nav) var(--ease-out);

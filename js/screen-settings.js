@@ -120,6 +120,7 @@
     root.append(stack[0].el);
     root.classList.toggle("is-two", two());
     stack[0].el.addEventListener("click", () => { fromRoot = true; setTimeout(() => { fromRoot = false; }); }, true);
+    root.addEventListener("click", (e) => { const r = e.target.closest(".set-row, .row"); hit = r ? { el: r, t: Date.now() } : null; }, true);
     if (DUO) DUO.addEventListener("change", () => stack.forEach(paintLayer));
     if (TWO) TWO.addEventListener("change", reflow);
     /* Dropbox へ送った・送れなかったは store の外で動くので、別に聞きます。 */
@@ -198,8 +199,29 @@
   /* 下に敷かれた一枚は、Tab も読み上げも通さない（見えない行に止まる）。重なりを変えたら呼ぶ。 */
   function cover() { stack.forEach((L, i) => { L.el.inert = i < stack.length - 1 && !!behind(L); }); }
   const STOPS = "button, a[href], input, select, textarea, [tabindex]";
+  /* 奥へ入った行は沈んだまま待ち、戻る動きに連れてすっと戻る（iPhone の設定と同じ。どこから入ったかが見える）。
+     左端から引いているあいだも、下の一枚に見えている。二面では右が入れ替わるだけなので付けない。 */
+  let hit = null;
+  const rowsOf = (el) => [...el.querySelectorAll(".set-row, .row")];
+  function sinkRow(L, under) {
+    const el = hit && Date.now() - hit.t < 600 && !two() && under.el.contains(hit.el) ? hit.el : null;
+    hit = null;
+    if (!el) return;
+    L.went = { el, at: rowsOf(under.el).indexOf(el) };
+    el.classList.add("is-went");
+  }
+  function riseRow(L, under) {
+    const w = L.went, el = w && (w.el.isConnected ? w.el : rowsOf(under.el)[w.at]);
+    if (!el) return;
+    el.classList.remove("is-went");
+    if (KN.motion.still()) return;
+    el.classList.add("is-came");
+    el.addEventListener("animationend", () => el.classList.remove("is-came"), { once: true });
+  }
+
   /** 奥へ入る：カーソルが下の一枚に居たら、新しい一枚へ移す（押した口は覚えておく）。 */
   function carry(L, under) {
+    sinkRow(L, under);
     const a = document.activeElement;
     L.opener = a && under.el.contains(a) ? { el: a, at: [...under.el.querySelectorAll(STOPS)].indexOf(a) } : null;
     cover();
@@ -207,6 +229,7 @@
   }
   /** 戻る：押した口へ返す（組み直しで入れ替わっていたら、同じ順番の口へ）。 */
   function giveRow(L, under) {
+    riseRow(L, under);
     cover();
     const a = document.activeElement, o = L.opener;
     if (!o || !(!a || a === document.body || L.el.contains(a))) return;

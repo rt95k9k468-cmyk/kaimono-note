@@ -1426,6 +1426,7 @@
   /* 「キーボードでは起こり得ない縮み方」の境目。道具棚は高々100pxほど、
      キーボードは250px以上。数の役目はそれだけで、高さの計算には使いません。 */
   const KB_MIN = 180;
+  const KB_TAIL = 900;   // 欄を離れてから、鍵盤のぶん縮んだ窓が戻るのを待つ長さ（ms）
 
   function trackKeyboard() {
     const vv = window.visualViewport;
@@ -1454,6 +1455,7 @@
 
     const KB_STEP = 40;
     let seen = null;   // 前に書いた寸法
+    let tall = null, typedAt = -1e9;   // 鍵盤の無いときの丈・最後に打っていた時
     /* 鍵盤の寸法がいつ届くか（困ったときの記録の「鍵盤」の行。数だけ・メモリだけ）。欄に入る・離れるごとに一行、
        [経った ms, 可視の高さ, 窓のずれ]。 */
     const kbLog = KN.app.kbLog = [];
@@ -1499,7 +1501,15 @@
       const off = Math.round(vv.offsetTop);
       const now = { shell, kb, w: window.innerWidth };
       if (kbRow && (!seen || seen.shell !== shell || seen.kb !== kb || off > 1)) kbRow.push([Math.round(performance.now() - kbAt), visible, off]);
+      /* 下の帯と＋が退くのは、鍵盤が窓を縮めているあいだ（.kb-up）。欄に入っただけ（.kb-open）の拍に消すと、紙や鍵盤が覆うより先に
+         下の一覧がのぞく。欄を離れても、窓が戻るまでは縮んだまま——そこで帯を出すと、画面のまん中に立つ。 */
+      const at = performance.now();
+      if (typing) typedAt = at;
+      const lately = at - typedAt < KB_TAIL;
+      if (!lately || !tall || tall.w !== now.w || shell > tall.h) tall = { h: shell, w: now.w };
+      const up = lately && tall.h - shell > KB_MIN;
       const write = () => {
+      root.classList.toggle("kb-up", up);
       app.style.height = shell + "px";
 
       /* Publish the same two numbers to CSS, for the things that are not the
@@ -1567,7 +1577,10 @@
     // moment of it.
     const settle = () => [60, 180, 360, 600].forEach((ms) => setTimeout(fit, ms));
     window.addEventListener("focusin", settle);
-    window.addEventListener("focusout", settle);
+    window.addEventListener("focusout", () => {
+      settle();
+      setTimeout(() => { if (root.classList.contains("kb-up")) fit(); }, KB_TAIL + 20);   // 待っても窓が戻らないなら、そこで帯を出す
+    });
     window.addEventListener("orientationchange", settle);
 
     /* Coming back from the app switcher is the other moment these numbers go
