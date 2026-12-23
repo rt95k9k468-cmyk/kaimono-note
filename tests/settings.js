@@ -399,7 +399,7 @@ const { open, checker, URL: HOME } = require("./lib");
   await back();
 
   /* 速い一押しでも行は必ず一度沈んで見え、奥へ入った行は沈んだまま待ち、戻るとすっと消える（iPhone の設定と同じ。
-     motion.js の .is-act・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
+     motion.js の .is-tap・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
   while (await page.locator(`${top} .js-back`).isVisible() && await page.locator("#screen-settings .set-layer").count() > 1) await back();
   const inRow = rowOf("表示・操作");
   await inRow.scrollIntoViewIfNeeded();
@@ -409,7 +409,7 @@ const { open, checker, URL: HOME } = require("./lib");
     const none = getComputedStyle(row).backgroundColor;
     window.__sink = { act: 0, seen: 0, went: () => row.classList.contains("is-went") && getComputedStyle(row).backgroundColor !== none,
       clear: () => !/is-(act|went|came)/.test(row.className) && getComputedStyle(row).backgroundColor === none };
-    const step = () => { window.__sink.act += row.classList.contains("is-act") ? 1 : 0; window.__sink.seen += getComputedStyle(row).backgroundColor === none ? 0 : 1; requestAnimationFrame(step); };
+    const step = () => { window.__sink.act += row.classList.contains("is-tap") ? 1 : 0; window.__sink.seen += getComputedStyle(row).backgroundColor === none ? 0 : 1; requestAnimationFrame(step); };
     step();
   });
   await inRow.click();      // 押して離すまで、ほとんど間が無い

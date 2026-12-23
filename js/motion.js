@@ -735,14 +735,15 @@
   const smooth = () => (still() ? "auto" : "smooth");
   /* 速い一押しでも、行は必ず一度沈んで見える（iPhone の一覧と同じ）。行が沈むのは一拍（--m-press）おいてからで、
      :active は指が離れた瞬間に消える——ふだんの一押しでは何も返っていなかった。押したと決まった拍（click）に、同じ姿
-     （css の .is-act）を一拍だけ。付けるのは次に描く拍：行から広がる紙（ui.js の growCard）は、押した瞬間の行を写す。 */
+     （css の .is-tap）を一拍だけ。付けるのは次に描く拍：行から広がる紙（ui.js の growCard）は、押した瞬間の行を写す。
+     **この名はほかの意味に使わない**：押した要素に付けて外すので、元からの印なら消えてしまう（tests/press-dict.js が見張る）。 */
   document.addEventListener("click", (e) => {
-    if (!e.isTrusted || !e.detail || !(e.target instanceof Element)) return;      // 手で押したときだけ
+    if (!e.isTrusted || !e.detail || !(e.target instanceof Element) || e.target.isContentEditable) return;      // 手で押したときだけ。書く面には付けない
     const on = [];
     for (let n = e.target; n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
     requestAnimationFrame(() => {
-      on.forEach((n) => n.classList.add("is-act"));
-      setTimeout(() => on.forEach((n) => n.classList.remove("is-act")), ms("--m-press"));
+      on.forEach((n) => n.classList.add("is-tap"));
+      setTimeout(() => on.forEach((n) => n.classList.remove("is-tap")), ms("--m-press"));
     });
   }, true);
 

@@ -232,8 +232,8 @@
      縮む＝幅のあるもの（ボタン・札・カード）と小さい丸（✓・★・±・絵ボタン）。
      沈む＝行・升の地。一拍（--m-press）おいてから——送り始めの指で行が瞬かないように。
      薄まる＝字だけの押すもの。押せないときは一つの薄さ。数は :active に書かない。
-     一拍おくものは、速い一押しでは指が先に離れて何も見えない。押したと決まった拍に js が .is-act を一拍だけ付け、
-     同じ姿を見せる（motion.js）。おく規則は :is(:active, .is-act) と並べて書く。 */
+     一拍おくものは、速い一押しでは指が先に離れて何も見えない。押したと決まった拍に js が .is-tap を一拍だけ付け、
+     同じ姿を見せる（motion.js）。おく規則は :is(:active, .is-tap) と並べて書く。 */
   --press-wide: .97;
   --press-dot: .9;
   --press-sink: color-mix(in srgb, var(--c-text) 8%, var(--c-surface));
@@ -480,7 +480,7 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-.is-act { transition-delay: 0s !important; }   /* 押したと決まったあとは、待たずに沈む（上の --press-*） */
+.is-tap { transition-delay: 0s !important; }   /* 押したと決まったあとは、待たずに沈む（上の --press-*） */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にしたとき、iPhone に字を大きくさせない（大きさは設定の「文字」） */
 @media (display-mode: standalone) { html { touch-action: pan-x pan-y; } }   /* 置いたアプリは、つまんで拡大しない（index.html の viewport を聞かない Windows のぶん） */
 

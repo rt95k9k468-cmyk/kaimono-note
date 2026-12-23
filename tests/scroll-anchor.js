@@ -101,10 +101,15 @@ async function scene(anchor, setup, body) {
 }
 
 /* キーボードが出ている見え方（アプリ自身の測り方に通す。tests/note-typing.js と同じ）。 */
-const keyboard = (page) => page.evaluate(() => {
-  Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 });
-  visualViewport.dispatchEvent(new Event("resize"));
-});
+const keyboard = async (page) => {
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  /* 紙は鍵盤に連れて滑り、そのあいだ毎コマ、カーソルの行を送る（ui.js の ride）。着いてから見張り始める。 */
+  await page.waitForTimeout(60);
+  await page.waitForFunction(() => [...document.querySelectorAll(".sheet.is-open")].every((x) => !x.getAnimations().length));
+};
 
 const SCENES = [
   {
