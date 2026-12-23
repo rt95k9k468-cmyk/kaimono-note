@@ -1091,6 +1091,7 @@
     el.style.zIndex = String(floor + 1 + depth * 2);
 
     sheetRoot().append(backdrop, el);
+    if (!KN.util.fitFields) el.querySelectorAll(".is-line").forEach((t) => fit(t));
     document.body.style.overflow = "hidden";
     /* 出来事の名前を鳴らします。**いままで呼ばれていませんでした**
        ——`sheetOpen` / `sheetClose` は motion.js に用意だけしてあって、
@@ -3145,18 +3146,20 @@
     if (sc) sc.scrollTop = y;
   }
 
-  /** 一行のことばを、折り返して全部見せる欄（textarea）。改行は入れず、Enter で鍵盤をしまう。 */
-  function oneLine(ta) {
-    ta.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); ta.blur(); } });
-    ta.addEventListener("input", () => {
-      if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/\s*[\r\n]+\s*/g, " ");
-      fit(ta);
-    });
-    requestAnimationFrame(() => fit(ta));
-  }
+  /** 一行のことばを、折り返して全部見せる欄（textarea.is-line）。改行は入れず、Enter は紙が受けなければ鍵盤をしまう。 */
+  const line = (cls, v, hint, more) => html`<textarea class="input grow-field is-line ${cls}" rows="1" autocomplete="off" enterkeyhint="${hint || "done"}" ${KN.util.raw(more || "")}>${v || ""}</textarea>`;
+  const isLine = (e) => e.target.matches && e.target.matches("textarea.is-line");
+  document.addEventListener("keydown", (e) => {
+    if (!e.defaultPrevented && isLine(e) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
+  });
+  document.addEventListener("input", (e) => {
+    if (!isLine(e)) return;
+    if (/[\r\n]/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*[\r\n]+\s*/g, " ");
+    fit(e.target);
+  }, true);
 
   KN.ui = {
-    oneLine, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

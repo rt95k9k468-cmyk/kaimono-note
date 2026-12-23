@@ -1186,9 +1186,9 @@
     }
     /* 改行は次の欄へ、見えている最後の欄で保存。 */
     body.addEventListener("keydown", (e) => {
-      if (e.target.tagName !== "INPUT" || !KN.util.isEnter(e)) return;
+      if (!e.target.matches("input, .is-line") || !KN.util.isEnter(e)) return;
       e.preventDefault();
-      const fs = [...body.querySelectorAll("input")].filter((f) => f.getClientRects().length);
+      const fs = [...body.querySelectorAll("input, .is-line")].filter((f) => f.getClientRects().length);
       const next = fs[fs.indexOf(e.target) + 1];
       if (next) next.focus(); else submit();
     });
@@ -1680,7 +1680,7 @@
         <div class="field is-wrap js-house-f"><span class="field-label">家</span><div class="js-house"></div></div>
         <div class="sc-recall js-know" hidden></div>
         <label class="field"><span class="field-label">品物</span>
-          <input class="input js-item" value="${d.item || ""}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-item", d.item, "next")}</label>
         <div class="sc-two">
           <label class="field"><span class="field-label">金額</span>
             <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
@@ -1691,14 +1691,14 @@
         <div class="sc-recv js-recv">
           <div class="field is-wrap"><span class="field-label">お礼</span><div class="js-thanks"></div></div>
           <label class="field js-tnote-f"><span class="field-label">お礼に<wbr>したこと</span>
-            <input class="input js-tnote" value="${d.thanksNote || ""}" placeholder="電話・お礼状" autocomplete="off" enterkeyhint="next"></label>
+            ${KN.ui.line("js-tnote", d.thanksNote, "next", 'placeholder="電話・お礼状"')}</label>
           <div class="field is-wrap"><span class="field-label">お返し</span><div class="js-rpol"></div></div>
           <label class="field js-rdue-f"><span class="field-label">お返しの<wbr>期限</span>
             <input type="hidden" class="input js-rdue" data-when="day" data-clear aria-label="お返しの期限" value="${d.returnDue || ""}"></label>
           <p class="sc-hint js-hint"></p>
           <div class="field is-wrap js-rstage-f"><span class="field-label">お返しは</span><div class="js-rstage"></div></div>
           <label class="field js-ritem-f"><span class="field-label">お返しに<wbr>したもの</span>
-            <input class="input js-ritem" value="${d.returnItem || ""}" autocomplete="off" enterkeyhint="next"></label>
+            ${KN.ui.line("js-ritem", d.returnItem, "next")}</label>
           <label class="field js-ramount-f"><span class="field-label">お返しの<wbr>金額</span>
             <input class="input js-ramount" value="${typeof d.returnAmount === "number" ? d.returnAmount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
         </div>
@@ -1706,11 +1706,11 @@
           <div class="field is-wrap"><span class="field-label js-nameon-l"></span><div class="js-nameon"></div></div>
           <div class="field is-wrap js-wallet-f"><span class="field-label">どの<wbr>財布から</span><div class="js-wallet"></div></div>
           <label class="field"><span class="field-label">メモ</span>
-            <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="next"></label>
+            ${KN.ui.line("js-memo", d.memo, "next")}</label>
           <label class="field"><span class="field-label">URL</span>
             <input class="input js-url" value="${d.url || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">使い道</span>
-            <input class="input js-use" value="${d.use || ""}" autocomplete="off" enterkeyhint="done"></label>
+            ${KN.ui.line("js-use", d.use)}</label>
         </details>
       </div>
     `);

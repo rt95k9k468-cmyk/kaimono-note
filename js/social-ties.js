@@ -45,7 +45,7 @@
     const body = node(html`
       <div class="sc-form sc-event-form">
         <label class="field"><span class="field-label">内容</span>
-          <input class="input js-memo" value="${d.memo || ""}" autocomplete="off" enterkeyhint="done"></label>
+          ${KN.ui.line("js-memo", d.memo)}</label>
         <div class="field is-wrap"><span class="field-label">だれの<wbr>こと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">日</span>
           <input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || t}"></label>
@@ -108,7 +108,7 @@
       <details class="set-more sc-more js-ties">
         <summary>次に会ったら・連絡の目安</summary>
         <label class="field"><span class="field-label">次に<wbr>会ったら</span>
-          <input class="input js-ask" value="${(d.askNext || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-ask", (d.askNext || []).join("、"), "next")}</label>
         <div class="field is-wrap"><span class="field-label">連絡の<wbr>目安</span><div class="js-gap"></div></div>
         ${m.last || m.next ? html`<p class="sc-meet-line">${[m.last ? `前に会った ${KN.util.formatDay(m.last)}` : "", m.next ? `次に会う ${KN.util.formatDay(m.next)}` : ""].filter(Boolean).join("・")}</p>` : ""}
       </details>
@@ -143,7 +143,7 @@
     const d = L().get("holds", id), body = node(html`
       <div class="sc-form sc-hold-form">
         <label class="field"><span class="field-label">内容</span>
-          <input class="input js-text" value="${d.text || ""}" autocomplete="off" enterkeyhint="done"></label>
+          ${KN.ui.line("js-text", d.text)}</label>
         <label class="field"><span class="field-label">思い<wbr>出す日</span>
           <input type="hidden" class="input js-date" data-when="day" data-chips="next" aria-label="思い出す日" value="${d.resurfaceOn || ""}"></label>
       </div>
@@ -253,9 +253,9 @@
           <label class="field"><span class="field-label">交通・<wbr>宿</span>
             <input class="input js-fare" inputmode="numeric" value="${d.fare || ""}" autocomplete="off" enterkeyhint="next"><span class="unit">円</span></label>
           <label class="field"><span class="field-label">持ち物</span>
-            <input class="input js-pack" value="${(d.packing || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
+            ${KN.ui.line("js-pack", (d.packing || []).join("、"), "next")}</label>
           <label class="field"><span class="field-label">向こう<wbr>での<wbr>予定</span>
-            <input class="input js-plan" value="${(d.plans || []).join("、")}" autocomplete="off" enterkeyhint="next"></label></details>
+            ${KN.ui.line("js-plan", (d.plans || []).join("、"), "next")}</label></details>
         <details class="set-more sc-more js-sou-more"><summary>お土産</summary>
           <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="sc-form js-sou-rows"></div></details>
         <details class="set-more sc-more js-to-more"><summary>お年玉</summary>

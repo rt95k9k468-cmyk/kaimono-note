@@ -57,7 +57,7 @@
   function agendaSheet(id, preset) {
     const d = (id && L().get("agenda", id)) || { ...(preset || {}) };
     const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">内容</span>
-      <input class="input js-text" value="${d.text || ""}" autocomplete="off" enterkeyhint="done"></label></div>`);
+      ${KN.ui.line("js-text", d.text)}</label></div>`);
     const f = body.querySelector(".js-text");
     return S().formSheet({ kind: "agenda", id, title: "相談したいこと", body, first: d.text ? null : f, draft: () => preset,
       read: () => { const text = f.value.trim(); if (!text) { f.focus(); return null; } return { text }; } });
@@ -69,7 +69,7 @@
     return boxOf(F().years(list.map((x) => [x.date || null, F().row({ title: x.text, sub: [x.reason, x.rejected && `見送り：${x.rejected}`].filter(Boolean).join("・"), go: () => decideSheet(x.id), attrs: { id: x.id } })]), today()));
   }
   function decideSheet(id, preset) {
-    const d = (id && L().get("decisions", id)) || { date: today(), ...(preset || {}) }, f = (k, label, hint) => html`<label class="field"><span class="field-label">${label}</span><input class="input js-${k}" value="${d[k] || ""}" autocomplete="off" enterkeyhint="${hint}"></label>`;
+    const d = (id && L().get("decisions", id)) || { date: today(), ...(preset || {}) }, f = (k, label, hint) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line(`js-${k}`, d[k], hint)}</label>`;
     const body = node(html`<div class="sc-form">${f("text", "内容", "next")}
       <label class="field"><span class="field-label">日</span><input type="hidden" class="input js-date" data-when="day" data-chips="past" aria-label="日" value="${d.date || ""}"></label>
       ${f("reason", "理由", "next")}${f("rejected", "見送った案", "done")}</div>`), $ = (k) => body.querySelector(`.js-${k}`);
@@ -269,8 +269,8 @@
     const d = (id && L().get("lists", id)) || { ...(preset || {}) }, pick = !id && !name, names = listNames();
     const own = [[SPOTS, (v) => spotSheet(null, { name: v })], ["相談したいこと", (v) => agendaSheet(null, { text: v })], ["決めたこと", (v) => decideSheet(null, { text: v })]];
     let h = null;
-    const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
-    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リストの<wbr>名前`, "")}` : ""}
+    const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}"`)}</label>`;
+    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">どの<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {

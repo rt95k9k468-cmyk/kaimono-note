@@ -770,7 +770,7 @@
         <span class="hero-text">
           <span class="hero-cap js-cap" hidden></span>
           <span class="pd-name">
-            <textarea class="hero-title grow-field js-name" rows="1" placeholder="品名" enterkeyhint="done"
+            <textarea class="hero-title grow-field is-line js-name" rows="1" placeholder="品名" enterkeyhint="done"
                       autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="商品名">${name}</textarea>
             ${fav == null ? "" : html`<button type="button" class="pd-fav js-fav ${fav ? "is-on" : ""}"
                     aria-pressed="${String(!!fav)}" aria-label="今回買う">${icon("star")}</button>`}
@@ -841,7 +841,6 @@
       p.place();
     });
 
-    KN.ui.oneLine(hero.querySelector(".js-name"));
     const fav0 = hero.querySelector(".js-fav");
     if (fav0) fav0.addEventListener("click", () => {
       const on = !fav0.classList.contains("is-on");

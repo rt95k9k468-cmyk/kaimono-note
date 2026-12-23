@@ -195,7 +195,7 @@
     const body = node(html`
       <div class="sc-form">
         <label class="field"><span class="field-label">内容</span>
-          <input class="input js-text" value="${d.title || ""}" autocomplete="off" enterkeyhint="done"></label>
+          ${KN.ui.line("js-text", d.title)}</label>
         <div class="sc-two">
           <label class="field"><span class="field-label">期限</span>
             <input type="hidden" class="input js-date" data-when="day" data-chips="next" data-clear aria-label="期限" value="${d.dueDate || ""}"></label>
@@ -255,7 +255,7 @@
     const memo = pre.memo || null, was = memo ? memo.text : "";
     const body = node(html`
       <div class="sc-add">
-        <label class="field"><input class="input js-text" value="${was}" placeholder="ひとこと" aria-label="ひとこと" enterkeyhint="done" autocomplete="off"></label>
+        <label class="field">${KN.ui.line("js-text", was, "done", 'placeholder="ひとこと" aria-label="ひとこと"')}</label>
         <div class="sc-add-grid">${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${icon(ico)}<span>${l}</span></button>`)}</div>
       </div>
     `);

@@ -589,7 +589,7 @@
     const body = node(html`
       <div class="sc-form sc-wish">
         <label class="field"><span class="field-label">品</span>
-          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-text", w && w.text, "next")}</label>
         <label class="field"><span class="field-label">URL</span>
           <input class="input js-url" value="${(w && w.url) || ""}" inputmode="url" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">用意<wbr>する人</span>
@@ -674,12 +674,12 @@
     const body = node(html`
       <div class="sc-form sc-word">
         <label class="field"><span class="field-label">ことば</span>
-          <input class="input js-text" value="${(w && w.text) || ""}" autocomplete="off" enterkeyhint="next"></label>
+          ${KN.ui.line("js-text", w && w.text, "next")}</label>
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field"><span class="field-label">日</span>
           <input class="input js-date" value="${(w && w.date) || ""}" placeholder="12/24・2026/12/24" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">メモ</span>
-          <input class="input js-memo" value="${(w && w.memo) || ""}" autocomplete="off" enterkeyhint="done"></label>
+          ${KN.ui.line("js-memo", w && w.memo)}</label>
       </div>
     `);
     const $ = (q) => body.querySelector(q);

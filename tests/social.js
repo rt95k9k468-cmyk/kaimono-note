@@ -2443,7 +2443,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const ls8 = await lsRows();
   t.check("リスト：わが家のこと（決まった頁）のあいだに名前をつけたリストが足した順・件数はまだの数、＋は「リストを追加」（札で選ぶと内容へ）",
-    ls0.rows === "spots/ideas/試験のお土産:1/試験の候補:1/agenda/decided/info" && ls0.fab === "リストを追加" && lsf === "どのリスト,新しいリストの名前,内容,メモ" && lsFocus === "text"
+    ls0.rows === "spots/ideas/試験のお土産:1/試験の候補:1/agenda/decided/info" && ls0.fab === "リストを追加" && lsf === "どのリスト,新しいリスト,内容,メモ" && lsFocus === "text"
     && ls1 === "spots/ideas/試験のお土産:2/試験の候補:1/試験の新しい:1/agenda/decided/info", JSON.stringify({ ls0, lsf, lsFocus, ls1 }));
   t.check("リスト：頁は題がリストの名前・＋は「◯を追加」・丸で「済み」へ畳み・元に戻すで戻る",
     ls2.face === "list" && ls2.h === "試験のお土産" && ls2.rows === "試験の菓子,試験の茶" && ls2.fab === "試験のお土産を追加"
@@ -2853,10 +2853,10 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await page.evaluate((resp) => {
     const dt = new DataTransfer(); dt.setData("text/plain", resp);
-    document.querySelector('input[aria-label="ひとこと"]').dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    document.querySelector('.sheet [aria-label="ひとこと"]').dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, STAND);
   await calm(page);
-  const qp = await page.evaluate(() => ({ quick: !!document.querySelector('input[aria-label="ひとこと"]'), face: KN.screens.social.face(),
+  const qp = await page.evaluate(() => ({ quick: !!document.querySelector('.sheet [aria-label="ひとこと"]'), face: KN.screens.social.face(),
     tab: (document.querySelector("#screen-social .sc-ai .js-tab .chip[aria-pressed=true]") || {}).dataset?.id, text: (document.querySelector("#screen-social .js-in") || {}).value || "",
     rows: document.querySelectorAll("#screen-social .sc-ai-row").length, sum: (document.querySelector("#screen-social .sc-ai-sum") || {}).textContent, inbox: KN.store.social.list("inbox").length }));
   t.check("ひとことに【取り込み】を貼ると、紙が閉じて AI の「返事を貼る」が読んだ差分つきで開く（受信箱には入れない）",
@@ -2900,7 +2900,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && mgP.left === 0 && mgP.single === 1 && mgP.chat === 0, JSON.stringify(mgP));
   await page.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("home"); KN.socialHome.addSheet(); });
   await calm(page);
-  await page.fill('.sheet input[aria-label="ひとこと"]', ONE);
+  await page.fill('.sheet [aria-label="ひとこと"]', ONE);
   await page.click(".sheet .js-ok");
   await calm(page);
   const mgQ = await page.evaluate(() => ({ face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length,
@@ -2983,7 +2983,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   }, [sel, resp]);
   await page.evaluate(() => { window.__seed5(); KN.app.showScreen("social"); KN.screens.social.toFace("agenda"); KN.socialOps.agendaSheet(null); });
   await calm(page);
-  await paste5(".sheet.is-open input", MORE);
+  await paste5(".sheet.is-open .js-text", MORE);
   await calm(page);
   const a5v = await page.evaluate(() => ({ sheets: KN.ui.sheetsOpen(), face: KN.screens.social.face(), rows: document.querySelectorAll("#screen-social .sc-ai-row").length,
     agenda: KN.store.social.list("agenda").length }));
@@ -3794,7 +3794,7 @@ part("さがす", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("いまの札をもう一度で、さがすを終える", (await win()) === "true||home" && !!(await page.$("#screen-social .sc-home")), await win());
   await seek(page, "みかん");
   await page.click('#screen-social .sc-finds [aria-label="記録"] .sc-row-hit'); await calm(page);
-  t.check("記録を押すと、その紙がその場で開く", (await page.getAttribute(".sheet.is-open .js-place", "value").catch(() => null)) === "みかん山" || (await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open input")].some((x) => x.value === "みかん山"))));
+  t.check("記録を押すと、その紙がその場で開く", (await page.$eval(".sheet.is-open .js-place", (e) => e.value).catch(() => null)) === "みかん山");
   await page.click(".sheet.is-open .js-close"); await calm(page);
   await seek(page, "");
   /* ほかの席から：ぜんぶをさがす */
