@@ -941,6 +941,7 @@
   /* ---------------- boot ---------------- */
 
   function boot() {
+    KN.face.off();
     applyTheme(store.get().settings.theme || "auto");
     applyLook(store.get().settings);
     applyTextSize(store.get().settings.textSize || "std");
@@ -1218,6 +1219,7 @@
     /* 起動の時間を控える（roadmap-seamless の N9。js/errlog.js）。 */
     if (KN.errlog && KN.errlog.ready) KN.errlog.ready();
     if (KN.moment) KN.moment.leaf();
+    KN.face.lift();
   }
 
   /* ---------------- 上のきわを押すと、頭へ ----------------
@@ -1996,13 +1998,15 @@
       let day = scr && scr.day ? scr.day() : KN.util.dayShare.get();
       if (day === KN.util.todayKey()) day = null;    // 今日なら焼き込まない（dayShare と同じ）
       const sc = scrollerOf(activeScreen());
-      localStorage.setItem(PLACE_KEY, JSON.stringify({
+      const place = {
         at: Date.now(), seat: active, day,
         top: sc ? Math.round(sc.scrollTop) : 0,
         from: drawerFrom.filter(Boolean),
         set: active === "settings" && scr.where ? scr.where() : null,
         reload: !!reload,
-      }));
+      };
+      localStorage.setItem(PLACE_KEY, JSON.stringify(place));
+      KN.face.keep(place);
     } catch (_) { /* 置けなくても、閉じる・読み直すことは妨げない */ }
     /* 開いている紙の書きかけも（N8。ui.js の keepDraft）。 */
     KN.ui.keepDraft(active);

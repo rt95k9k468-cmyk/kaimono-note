@@ -7,6 +7,8 @@ const CACHE = `kaimono-note-${VERSION}`;
 /* 季節の絵の置き場（版をまたいで残す。下の fetch）。絵を同じ名前のまま描き直したら名前の数を上げる——
    activate が前の置き場を丸ごと消し、端末は見たときに新しい絵を取り直す（v2：空と写真の画質を上げた）。 */
 const SEASON_CACHE = "kurashi-season-v2";
+/* 起動の顔の置き場（js/face.js が、離れるたびに置く）。 */
+const FACE_CACHE = "kurashi-face";
 
 const ASSETS = [
   "./",
@@ -145,6 +147,7 @@ const ASSETS = [
   "js/settings-backup.js",
   "js/lock.js",
   "js/tab-lens.js",
+  "js/face.js",
   "js/app.js",
   "js/keys.js",
   "js/desk-split.js",
@@ -244,8 +247,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(shelf.then((r) => {
       if (!r) { openedAs(event.resultingClientId, "net"); return net; }
       /* いま入れ替えたばかりの読み直し：確かめ済みなので関所は無し（入口の控えが配り口ごとに食い違っても、回り続けない）。 */
-      if (at - swapped < 5000) { openedAs(event.resultingClientId, "net"); return r; }
-      return gated(r, { at, check });
+      const fresh = at - swapped < 5000;
+      if (fresh) openedAs(event.resultingClientId, "net");
+      return dressed(r, fresh ? null : { at, check });
     }));
     return;
   }
@@ -266,6 +270,16 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.endsWith("/js/_gate.js")) {
     event.respondWith(gate(url.searchParams.get("k"), event.clientId));
+    return;
+  }
+  if (url.pathname.endsWith("/js/_paint.js")) {
+    event.respondWith(painted(url.searchParams.get("k")).then(() => script("")));
+    return;
+  }
+  if (url.pathname.endsWith("/js/_face.js")) {
+    /* 置いたときの名は問い合わせの尻尾が無い（`?k=` は、頁ごとに読み直させるためだけ）。 */
+    event.respondWith(caches.open(FACE_CACHE).then((c) => c.match(req, { ignoreSearch: true }))
+      .catch(() => null).then((r) => r || script("")));
     return;
   }
 
@@ -301,16 +315,36 @@ const gates = new Map();
 let gateNo = 0;
 let swapped = 0;   // 新しい版へ入れ替えた時
 
-/** 入口の束の並びに関所を挟む。挟む所が見つからなければ、そのまま出す。 */
-async function gated(r, g) {
-  const html = await r.clone().text();
-  const at = Math.max(html.lastIndexOf('<script src="js/_pack'), html.lastIndexOf('<script src="js/app.js'));
-  if (at < 0) return r;
-  const k = `${g.at.toString(36)}-${++gateNo}`;
-  gates.set(k, g);
-  while (gates.size > 3) gates.delete(gates.keys().next().value);
-  return new Response(`${html.slice(0, at)}<script src="js/_gate.js?k=${k}"></script>\n${html.slice(at)}`,
-    { headers: { "content-type": "text/html; charset=utf-8" } });
+const script = (text) => new Response(text, { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+
+/** 控えの入口に、頭には起動の顔（js/face.js）、組み立てる束の手前には関所（g があれば）を挟む。
+    挟む所が見つからなければ、そのまま出す。 */
+async function dressed(r, g) {
+  let html = await r.clone().text();
+  const put = (at, src) => { html = `${html.slice(0, at)}<script src="js/${src}"></script>\n${html.slice(at)}`; };
+  const app = Math.max(html.lastIndexOf('<script src="js/_pack'), html.lastIndexOf('<script src="js/app.js'));
+  if (app < 0) return r;
+  const k = `${Date.now().toString(36)}-${++gateNo}`;
+  if (g) {
+    gates.set(k, g);
+    while (gates.size > 3) gates.delete(gates.keys().next().value);
+    put(app, `_gate.js?k=${k}`);
+  }
+  put(html.indexOf('<script src="js/'), `_face.js?k=${k}`);
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
+/* 顔が描けたという知らせ（js/face.js の kn-painted）を待つ約束。知らせと問い合わせのどちらが先でもよい。0.2秒で諦める。 */
+const paints = new Map();
+function painted(k, now) {
+  if (!paints.has(k)) {
+    let tell;
+    const p = new Promise((ok) => { tell = ok; setTimeout(ok, 200); });
+    paints.set(k, { p, tell });
+    while (paints.size > 3) paints.delete(paints.keys().next().value);
+  }
+  if (now) paints.get(k).tell();
+  return paints.get(k).p;
 }
 
 /** ネットの入口は、控え（had）と違う版か。違えば done が、css・js を揃えて控えを差し替える（揃わなければ投げる）。 */
@@ -332,8 +366,8 @@ async function gate(k, clientId) {
     if (go) swapped = Date.now();
     openedAs(clientId, c && (go || !c.differs) ? "net" : "kept");
   }
-  return new Response(go ? "window.KN_LEAVING = true; location.reload();" : "",
-    { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
+  /* 顔の印（js/face.js の TRY）は落としてから。組まずに去るので、残すと次の頁が「前の回は組み終わらなかった」と読む。 */
+  return script(go ? 'try { localStorage.removeItem("kurashi-face-try"); } catch (_) {} window.KN_LEAVING = true; location.reload();' : "");
 }
 
 /* 控えの入口を差し替えるのは、その入口が読む css・js が全部この控えに揃ってから。
@@ -351,6 +385,7 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "kn-version" && event.ports && event.ports[0]) {
     event.ports[0].postMessage({ version: VERSION });
   }
+  if (event.data && event.data.type === "kn-painted") painted(event.data.k, true);
   /* 入口をネットと控えのどちらから出したか（N9。errlog.js が起動の控えに書く）。 */
   if (event.data && event.data.type === "kn-opened" && event.ports && event.ports[0]) {
     const id = event.source && event.source.id;

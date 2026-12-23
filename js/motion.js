@@ -540,7 +540,7 @@
   const arriveT = new WeakMap();
   const arriveHooks = [];
   function arrive(root, { restart = true } = {}) {
-    if (!root || still()) return;
+    if (!root || still() || window.KN_FACE === "whole") return;   // 顔（face.js）から溶けて出る回は、もう満ちている
     clearTimeout(arriveT.get(root));
     /* 入り（.m-in）の子へ札を配る。CSS が `.is-m-arrive .m-in > *` と書くと、`*` は絞れないので、札の付け外しが
        根の下ぜんぶの様式の計算し直しになる（docs/motion.md「札の下に `*` を書かない」）。 */

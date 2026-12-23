@@ -151,7 +151,7 @@ const JS = [
   "js/settings-sync.js",
   "js/settings-backup.js",
   "js/lock.js",
-  "js/tab-lens.js",
+  "js/tab-lens.js", "js/face.js",
   "js/app.js",
   "js/keys.js",
   "js/desk-split.js",

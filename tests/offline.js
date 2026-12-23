@@ -135,6 +135,118 @@ const TABS = ["archive", "todo", "list", "diet"];
   t.check("電波なしで書いたものが読み直しても残る",
     await page.evaluate((x) => KN.store.get().todos.some((d) => d.title === x), title));
 
+  /* ---- 起動の顔（js/face.js）：離れたときの画面が、組む前に出る ---- */
+  const hidden = (on) => page.evaluate((h) => {
+    if (h) Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    else delete document.visibilityState;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, on);
+  /** その席で離れて、置かれた顔の字を返す。 */
+  const leave = async (seat, before) => {
+    await page.evaluate((s) => KN.app.showScreen(s), seat);
+    await page.waitForTimeout(700);
+    if (before) await page.evaluate(before);
+    await page.evaluate(() => caches.delete("kurashi-face"));
+    await hidden(true);
+    await page.waitForFunction(() => caches.open("kurashi-face").then((c) => c.match("js/_face.js")).then((r) => !!r), null, { timeout: 5000 });
+    await hidden(false);
+    return page.evaluate(() => caches.open("kurashi-face").then((c) => c.match("js/_face.js")).then((r) => r.text()));
+  };
+  /** 次の起動を、組む手前で止めて見る（KN_LEAVING＝入れ替わる途中と同じ止め方）。later は離れてからの ms。 */
+  const nextFace = async ({ later = 0, stop = true } = {}) => {
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(String(e)));
+    if (later) await p.clock.install({ time: Date.now() + later });
+    if (stop) await p.addInitScript(() => { window.KN_LEAVING = true; });
+    await p.goto(APP);
+    await p.waitForFunction(() => document.readyState === "complete");
+    if (!stop) await p.waitForFunction(() => window.KN && KN.app && document.getElementById("tabbar").childElementCount);
+    return p;
+  };
+  const faceOf = (p) => p.evaluate(() => {
+    const f = document.getElementById("kn-face");
+    if (!f) return { kind: window.KN_FACE || "" };
+    const sc = f.querySelector(".screen.is-active .tl-sheet");
+    const cs = getComputedStyle(f.querySelector(".head > *") || f);
+    return { kind: window.KN_FACE, inert: f.inert, seat: document.documentElement.dataset.screen, top: sc ? sc.scrollTop : -1,
+      over: document.elementsFromPoint(200, 300).includes(f), app: document.getElementById("tabbar").childElementCount > 0,
+      screens: f.querySelectorAll(".screen").length, tabs: f.querySelectorAll(".tab").length, head: cs.visibility };
+  });
+  await page.evaluate(() => {
+    for (let i = 0; i < 24; i++) { const x = KN.store.addProduct({ name: `試しの品${i}`, categoryId: "" }); KN.store.addItem(x.id); }
+    KN.store.setDayLog(KN.util.todayKey(), { memo: "試しの日記の一行" }); KN.store.flush();
+  });
+  await leave("todo");
+  await leave("list", () => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 160; });
+  const shot = await page.screenshot();
+  let p2 = await nextFace();
+  const f1 = await faceOf(p2);
+  t.check("顔：30分以内なら、離れた席がその送り位置のまま、組む前に出る（押しは下へ抜ける）",
+    f1.kind === "whole" && f1.seat === "list" && f1.top === 160 && f1.inert && !f1.over && !f1.app, JSON.stringify(f1));
+  /* 本物と同じ絵か：違う画素の割合（縁のにじみだけ）。 */
+  const shot2 = await p2.screenshot();
+  const off = await page.evaluate(async ([a, b]) => {
+    const px = async (d) => { const m = await createImageBitmap(new Blob([Uint8Array.from(atob(d), (ch) => ch.charCodeAt(0))], { type: "image/png" }));
+      const c = new OffscreenCanvas(m.width, m.height).getContext("2d"); c.drawImage(m, 0, 0); return c.getImageData(0, 0, m.width, m.height).data; };
+    const [x, y] = [await px(a), await px(b)];
+    if (x.length !== y.length) return 1;
+    let n = 0;
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) > 24) n++;
+    return n / (x.length / 4);
+  }, [shot.toString("base64"), shot2.toString("base64")]).catch((e) => String(e));
+  t.check("顔：本物と同じ絵（違う画素は 0.1% まで）", typeof off === "number" && off < 0.001, String(off));
+  await p2.close();
+  /* 組み終わらなかった回の次は出さない（写しが悪さをしても、続けて二度は起きない）。その次はまた出る。 */
+  p2 = await nextFace();
+  const f2 = await faceOf(p2);
+  await p2.close();
+  t.check("顔：組み終わらなかった回の次は出さない", f2.kind === "", JSON.stringify(f2));
+  p2 = await nextFace({ later: 31 * 60 * 1000 });
+  const f3 = await faceOf(p2);
+  await p2.evaluate(() => localStorage.removeItem("kurashi-face-try"));
+  await p2.close();
+  t.check("顔：30分を越えたら、やることの骨組み（上の帯と下の帯）だけ", f3.kind === "home" && f3.seat === "todo" && f3.screens === 0 && f3.tabs === 5
+    && f3.head === "visible", JSON.stringify(f3));
+  p2 = await nextFace({ later: 25 * 60 * 60 * 1000 });
+  const f4 = await faceOf(p2);
+  await p2.evaluate(() => localStorage.removeItem("kurashi-face-try"));
+  await p2.close();
+  t.check("顔：日が替わっていたら、上の帯の字は伏せる", f4.kind === "home" && f4.head === "hidden", JSON.stringify(f4));
+  /* 本物が組み上がったら溶けて消え、組んだ画面は顔の無い起動と同じ。 */
+  const built = async (p) => {
+    await p.waitForFunction(() => !document.getElementById("kn-face") && !window.KN_FACE, null, { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    return p.evaluate(() => ({ face: !!document.getElementById("kn-face"), tr: localStorage.getItem("kurashi-face-try"), seat: KN.app.activeScreen(),
+      top: KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop,
+      root: [...document.documentElement.attributes].map((a) => `${a.name}=${a.value.split(/[ ;]+/).sort().join(" ")}`).sort().join("|"),
+      /* 開いたときの動きの札は、顔から溶けて出る回には付かない（もう満ちている）。 */
+      dom: document.getElementById("app").outerHTML.replace(/--lens-[^;"]*;?/g, "").replace(/ ?\b(is-m-arrive|m-in-i)\b/g, "").replace(/ class=""/g, "") }));
+  };
+  await leave("list", () => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 160; });
+  const place = await page.evaluate(() => localStorage.getItem("kaimono-note-resume"));
+  p2 = await nextFace({ stop: false });
+  const b1 = await built(p2);
+  await p2.close();
+  await page.evaluate((x) => { localStorage.setItem("kaimono-note-resume", x); return caches.delete("kurashi-face"); }, place);
+  p2 = await nextFace({ stop: false });
+  const b2 = await built(p2);
+  await p2.close();
+  t.check("顔：組み上がったら消え、印も残らない・居た席と送り位置", !b1.face && !b1.tr && b1.seat === "list" && b1.top === 160, JSON.stringify([b1.face, b1.tr, b1.seat, b1.top]));
+  t.check("顔：組み上がった画面は、顔の無い起動と一字も違わない", b1.dom === b2.dom && b1.root === b2.root,
+    b1.root !== b2.root ? `${b1.root} ／ ${b2.root}` : (() => { let i = 0; while (b1.dom[i] === b2.dom[i] && i < b1.dom.length) i++; return `${b1.dom.slice(i - 60, i + 60)} ／ ${b2.dom.slice(i - 60, i + 60)}`; })());
+  /* 写さないもの：鍵のかかる席・紙・字の入った欄。骨組みは前に覚えたものだけ。 */
+  const secret = /試しの日記の一行/;
+  const wholeOf = (s) => !/"whole":null\}/.test(s);
+  const s1 = await leave("archive"), s2 = await leave("notes");
+  t.check("顔：archive・ノートは写さない（日記の字も入らない）", !wholeOf(s1) && !wholeOf(s2) && !secret.test(s1) && !secret.test(s2), `${s1.slice(-40)} ／ ${s2.slice(-40)}`);
+  const s3 = await leave("list", () => { window.__sheet = KN.ui.sheet({ title: "試し", content: document.createElement("div") }); });
+  await page.evaluate(() => window.__sheet.close());
+  await page.waitForFunction(() => !document.querySelector(".sheet"));
+  t.check("顔：紙が開いているときは写さない", !wholeOf(s3), s3.slice(-40));
+  const s4 = await leave("todo", () => { const i = document.createElement("input"); i.id = "face-try"; document.querySelector("#screen-todo").append(i); i.value = "さがす字"; });
+  await page.evaluate(() => document.getElementById("face-try").remove());
+  t.check("顔：字の入った欄（さがす）があるときは写さない", !wholeOf(s4), s4.slice(-40));
+
   t.check("エラー0", !errors.length, errors.join(" / "));
   await browser.close();
   t.done();

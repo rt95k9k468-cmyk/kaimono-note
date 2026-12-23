@@ -266,6 +266,7 @@
   --m-sheet-close: .2s;
   /* 本物の鍵盤に連れて、紙が上がる・下がる（ui.js の ride。曲線は --push-e）。iPhone の鍵盤の長さに合わせる。 */
   --m-kb: .34s;
+  --m-boot: .16s;
   /* 画面が変わる。 */
   --m-nav: .26s;
   /* 席を移るとき、暦の印を替える。出ていく印が半ばまで薄れたところで、
@@ -489,6 +490,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にし�
    holds, and a single pixel has no rubber in it. */
 html.has-top-tap { overflow-y: auto; }
 html.has-top-tap::after { content: ""; display: block; height: 1px; }
+
+/* 起動の顔（js/face.js）：離れたときの画面の写し。本物が組み上がるまで上に重なり、溶けて消える。押しは下へ抜ける（inert）。
+   写しの中の動きは止める——組み上がりを待つ絵なので、頭から動き直させない。 */
+#kn-face { position: fixed; inset: 0; z-index: 2147483646; overflow: hidden; background: var(--c-bg); }
+#kn-face * { animation: none !important; transition: none !important; }
+#kn-face.is-old .head > * { visibility: hidden; }
 
 /* その1pxに、ブラウザの「スクロールの錨」を働かせません。
    画面の中で貼りつくもの（やることの月）が動くたび、ブラウザは文書のほうの

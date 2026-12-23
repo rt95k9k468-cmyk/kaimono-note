@@ -228,12 +228,12 @@ let browser;
   });
   let loads = 0;
   page.on("domcontentloaded", () => { loads++; });
-  /* 組んだ数（app.js の boot が席を立てると data-screen が付く）。入れ替わる途中の頁は、読んでも組まない。 */
+  /* 組んだ数（app.js の boot が下の帯に席を並べる。起動の顔 #kn-face の中の写しではないほう）。入れ替わる途中の頁は、読んでも組まない。 */
   let boots = 0;
   await ctx.exposeBinding("__booted", () => { boots++; });
   await ctx.addInitScript(() => {
-    new MutationObserver((_, me) => { me.disconnect(); window.__booted(); })
-      .observe(document, { attributes: true, subtree: true, attributeFilter: ["data-screen"] });
+    new MutationObserver((_, me) => { const bar = document.getElementById("tabbar"); if (bar && bar.childElementCount) { me.disconnect(); window.__booted(); } })
+      .observe(document, { childList: true, subtree: true });
   });
 
   async function shellIs(ver, label) {
