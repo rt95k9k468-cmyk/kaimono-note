@@ -252,27 +252,8 @@
     });
   }
 
-  /* 紙は鍵盤と同じ長さ・曲線で上がる。--pad を書くと紙は一拍で鍵盤の上の
-     背丈へ跳び、滑って上がる鍵盤とのあいだに地と下の帯が透ける。書く前と後の上端・背丈を測り、
-     前の姿から送る。transition は紙の開け閉め（is-from-origin ほか）と取り合うので、Web Animations で上に重ねる。
-     閉じるとき（down）は背丈を先に仕上げ、上端だけを送る：紙の下は退いていく電卓が隠す（背丈も送ると電卓に一拍遅れ、あいだに後ろの頁が見えた）。 */
-  function follow(write, down) {
-    const sheets = [...document.querySelectorAll(".sheet.is-open")];
-    const box = (el) => { const cs = getComputedStyle(el); return { top: cs.top, height: cs.height }; };
-    const from = sheets.map(box);
-    write();
-    const dur = KN.motion.ms("--m-reorder");
-    if (KN.motion.still() || dur < 1) return;
-    const easing = KN.motion.ease("--ease-out");
-    sheets.forEach((el, i) => {
-      const a = from[i], to = box(el), dy = parseFloat(a.top) - parseFloat(to.top);
-      if (down) {
-        if (dy) el.animate([{ translate: `0 ${dy}px` }, { translate: "0 0" }], { duration: dur, easing });
-      } else if (dy || to.height !== a.height) {
-        el.animate([{ top: a.top, height: a.height, maxHeight: "none" }, { top: to.top, height: to.height, maxHeight: "none" }], { duration: dur, easing });
-      }
-    });
-  }
+  /* 紙は電卓と同じ長さ・曲線で送る（ui.js の ride。本物の鍵盤と共用）。 */
+  const follow = (write, down) => KN.ui.ride(write, { ms: "--m-reorder", ease: "--ease-out", down });
 
   /* 閉じるときも同じ長さで下へ滑り、紙は前の姿から新しい背丈へ（follow）。then … 決めたあとの仕事（値段を足して段を組み直す）。
      測り終わりの前に済ませる——あとだと、増えた一行ぶん紙がもう一度跳ぶ。 */

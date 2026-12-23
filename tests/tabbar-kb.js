@@ -5,6 +5,9 @@
    - キーボード：fixed の床が画面の底に残る端末（iOS 26 のホーム画面アプリ。
      innerHeight と可視は縮むのに床は動かない）でも、紙の底はキーボードの上端に来る。
      床も一緒に上がる端末・innerHeight が縮まない端末（Android）も前と同じ。
+   - 紙は鍵盤に連れて滑る（ui.js の ride）：寸法が一度に変わっても、紙は前の姿から着く所へ送る（跳ばない）。背丈の
+     同じ紙は translate だけ・縮む背の高い紙は top と height（毎コマ kn-ride）・下がるときも前の上端から。小さな言い直しと
+     「動きを減らす」では送らない。
    visualViewport は偽物に差し替えて、キーボードの高さを外から決める。 */
 const { open, checker, toShop } = require("./lib");
 
@@ -141,6 +144,55 @@ const H = 844;
     barShown: getComputedStyle(document.getElementById("tabbar")).display !== "none",
   }));
   c.check("閉じたら --kb は 0・帯が戻る", after.kb === "0px" && !after.open && after.barShown, JSON.stringify(after));
+
+  /* ---- 紙は鍵盤に連れて滑る ---- */
+  const open2 = async (tall) => {
+    await page.evaluate((t) => {
+      const { node, html } = KN.util;
+      window.__h = KN.ui.sheet({ title: "打つ紙", content: node(html`<div class="stack"><input class="input js-t">${t ? html`<div style="height:600px"></div>` : ""}</div>`) });
+      window.__ticks = 0;
+      window.__h.el.addEventListener("kn-ride", () => { window.__ticks++; });
+    }, tall);
+    await page.waitForTimeout(600);
+    await page.focus(".sheet .js-t");
+    await page.waitForTimeout(80);
+  };
+  /** 寸法を変えた拍の、直前・直後の箱と、付いた動き。 */
+  const kick = (f) => page.evaluate((x) => {
+    const el = document.querySelector(".sheet.is-open"), box = () => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
+    const was = box();
+    window.__kb(x);
+    const runs = el.getAnimations().filter((a) => !(a instanceof CSSTransition));
+    return { was, now: box(), props: runs.flatMap((a) => Object.keys(a.effect.getKeyframes()[0]).filter((k) => !/offset|easing|composite/i.test(k))) };
+  }, f);
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  const rest = () => page.waitForTimeout(500).then(() => page.evaluate(() => { const r = document.querySelector(".sheet.is-open").getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), ticks: window.__ticks }; }));
+  for (const tall of [false, true]) {
+    const name = tall ? "背の高い紙" : "短い紙";
+    await open2(tall);
+    const up = await kick({ h: 470, inner: 470 });
+    c.check(`${name}：鍵盤が出た拍、紙は前の所に居る（跳ばない）`, near(up.was.top, up.now.top) && near(up.was.bottom, up.now.bottom), JSON.stringify(up));
+    c.check(`${name}：送るのは ${tall ? "top と height" : "translate だけ"}・下は紙の色で埋める`,
+      (tall ? up.props.includes("top") && up.props.includes("height") : up.props.includes("translate") && !up.props.includes("height")) && up.props.includes("boxShadow"), up.props.join(" "));
+    const at = await rest();
+    c.check(`${name}：着けば底が鍵盤の上端（470px）`, near(at.bottom, 470) && at.top >= 0, JSON.stringify(at));
+    c.check(`${name}：カーソルの行を追う合図は、縮む紙だけ`, tall ? at.ticks > 3 : at.ticks === 0, `${at.ticks}`);
+    const small = await kick({ h: 455, inner: 455 });
+    c.check(`${name}：小さな言い直し（15px）は送らず、そのまま着く`, small.props.length === 0 && near(small.now.bottom, 455), JSON.stringify(small));
+    const down = await kick(null);
+    c.check(`${name}：退くときも、前の上端から下がる`, near(down.was.top, down.now.top) && down.props.join() === "translate", JSON.stringify(down));
+    const back = await rest();
+    c.check(`${name}：退けば底は画面の底`, near(back.bottom, H), JSON.stringify(back));
+    if (tall) {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const off = await kick({ h: 470, inner: 470 });
+      c.check("動きを減らす設定では送らない", off.props.length === 0 && near(off.now.bottom, 470), JSON.stringify(off));
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+    }
+    await closeSheet();
+  }
+  const log = await page.evaluate(() => KN.errlog.text().split("\n").find((l) => l.startsWith("鍵盤 |")) || "");
+  c.check("困ったときの記録に、鍵盤の寸法が届いた時が載る（数だけ）", /^鍵盤 \| 出 \d+ms \d+/.test(log), log);
 
   c.check("エラーなし", !errors.length, errors.join("\n"));
   await browser.close();
