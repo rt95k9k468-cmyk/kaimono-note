@@ -320,7 +320,7 @@
 
    その月のぶんではないことは、**字を薄くして**言います（場所を取るだけの
    空白より、薄い「1」のほうが多くを言う）。押せばその日へ行けます。 */
-.cal-day.is-out > * { opacity: .42; }   /* 薄めるのは中身だけ。罫は薄めない */
+.cal-day.is-out > * { opacity: .62; }   /* 薄めるのは中身だけ（数字は押せるので 3:1 を保つ）。罫は薄めない */
 .cal-day.is-out .cal-n { color: var(--c-text-2); }
 
 .cal-grid {
@@ -2550,12 +2550,15 @@ a.btn { text-decoration: none; }
 
 /* ---- 一日の帯（畳んだ道） ---- いま（次）の一件を大きく、下に5〜23時の物差し。立っている面が予定とやること。 */
 .day-strip { position: relative; margin: 0; padding: 0 var(--gut); }
+.tk-day > .todo-day:first-child > .day-strip:first-child { padding-top: var(--sp-3); }   /* 上に頁が無い：帯の罫に付かないように */
 .strip-open { display: block; }
 .strip-top { display: grid; grid-template-columns: var(--col) minmax(0, 1fr) auto; align-items: baseline; margin-bottom: 10px; }   /* 左の列は「いま」か、次の時刻 */
 .strip-k { font-size: var(--fs-md); line-height: 1.3; font-weight: var(--fw-bold); color: var(--c-ink); }
 .strip-k b { font: 700 calc(19px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.01em; }
 .strip-next {
-  min-width: 0; font-size: calc(clamp(20px, 6.2vw, 25px) * var(--fs-k)); line-height: 1.3; font-weight: var(--fw-bold); letter-spacing: -.01em;
+  /* 一行に入る大きさまでは縮める（--n は題の字数、--r は右の字の数）。20px で入らなければ二行を均等に。 */
+  min-width: 0; font-size: max(20px * var(--fs-k), min(clamp(20px, 6.2vw, 25px) * var(--fs-k), (100vw - 2 * var(--gut) - var(--col) - var(--sp-3) - var(--r, 5) * var(--fs-md) - 2px) / var(--n, 1)));
+  text-wrap: balance; line-height: 1.3; font-weight: var(--fw-bold); letter-spacing: -.01em;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
 }
 .strip-left { margin-left: var(--sp-3); font-size: var(--fs-md); color: var(--c-text-2); white-space: nowrap; }
@@ -4862,8 +4865,8 @@ button.note-when:active { opacity: var(--press-fade); }
 @media (min-width: 840px) {
   #screen-todo, #screen-diet { container: seat / inline-size; }
   @container seat (min-width: 768px) {
-    /* 今日の面の二列（R3）：左に帯と時間割・済ませたもの、右に時刻なしと今週。境目 768px は窓 1024px の中身（左の列 256px）。 */
-    /* 右の列は1行目（「いま」より上の頁 .tk-page の高さ）から。2行目からだと頁のぶん下がる（総点検 C5）。 */
+    /* 今日の面の二列（R3）：左はこれから（いま・帯・時間割・時刻なし・済ませたもの）、右は記録（「いま」より上の頁 .tk-page・social・相手を
+       選ぶ頁。js の daySlide が右の頁の頭へ入れる）。境目 768px は窓 1024px の中身（左の列 256px）。 */
     #screen-todo[data-face="today"] .tk-day {
       display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); grid-template-rows: auto auto 1fr;
       column-gap: var(--sp-5); align-items: start;
@@ -4914,6 +4917,7 @@ button.note-when:active { opacity: var(--press-fade); }
   }
   :root.notes-dock[data-screen="notes"] .sheet.is-note:not(.is-wide).is-open, :root.notes-dock .sheet.is-note.is-docked:not(.is-wide).is-open { transform: none; }
   :root.notes-dock[data-screen="notes"] .sheet-backdrop.is-note-cover { display: none; }
+  :root.notes-three[data-screen="notes"] .head-gear { visibility: hidden; }   /* 右の段の下に隠れる（設定は左の列にもある） */
   :root.notes-dock :is([data-screen="notes"] .sheet.is-note, .sheet.is-note.is-docked):not(.is-wide) .sheet-body { padding-inline: max(var(--sp-6), calc((100% - var(--desk-read)) / 2)); }
   /* 意3 ⑥：その右の余白に見出し（screen-notes.js の paintToc）。余白が狭ければ出さない（下の @container）。 */
   :root.notes-dock :is([data-screen="notes"] .sheet.is-note, .sheet.is-note.is-docked):not(.is-wide) .note-toc {
@@ -5045,6 +5049,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 見開きの右の頁（構6・docs/desk.md「見開き」）。中身は いまごろ の型（.arc-then・.ima-*）を使い回す。 */
 .tk-facing { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: var(--sp-4) 0 0; }
 .tk-side > .sb-edge { top: var(--sp-4); margin: var(--sp-4) 0 0 var(--gut); }   /* 右の縁の小口 */
+.tk-facing > .tk-page { margin-top: calc(-1 * var(--sp-4)); }   /* 左の「いま」と同じ高さから */
 .tk-facing > .seg { align-self: flex-start; margin: 0 var(--gut) var(--sp-4); }
 .tk-facing > .sd-card + .seg { margin-top: var(--sp-8); }
 .tk-facing > .seg .seg-btn { padding-inline: var(--sp-3); white-space: nowrap; }
@@ -5122,6 +5127,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .item-where { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 値段は値札の大きさで。¥ は一段小さく（頭の一字）。 */
 :is(#screen-list, #screen-prices) .item-price { flex-direction: row-reverse; align-items: center; gap: 7px; min-width: 3.5em; padding-left: var(--sp-2); }
+#screen-list .item-price:empty { min-width: 0; padding-left: 0; }   /* 値段の無い品は、名前が印の手前まで */
 :is(#screen-list, #screen-prices) .item-price-amount { font: 700 calc(23px * var(--fs-k)) / 1.1 var(--font-num); letter-spacing: -.01em; }
 :is(#screen-list, #screen-prices) .item-price-amount::first-letter { font-size: .66em; font-weight: var(--fw-regular); }
 #screen-list .item-wrap .check { margin-left: var(--sp-4); }

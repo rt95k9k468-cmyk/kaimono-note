@@ -224,6 +224,24 @@ async function roundTrip(page, sel, same) {
     await page.locator("#screen-notes .note-row .js-open").first().click();
     await page.waitForSelector(".js-note-more", { timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(500);
+    /* 横に並べたノートは覆いではない：Tab は紙の外（一覧・席の列・木）へも出る。通りがかりの Tab で木の段は動かない。
+       読む姿の本文にも止まり、Enter で書ける。 */
+    const shape = () => page.evaluate(() => JSON.stringify(KN.notes.list().map((n) => [n.id, (KN.notes.tree().parentOf(n.id) || {}).id || ""]).sort()));
+    const shape0 = await shape();
+    await page.evaluate(() => document.querySelector(".sheet.is-note .js-title").focus());
+    const met = new Set();
+    for (let i = 0; i < 70; i++) {
+      await page.keyboard.press("Tab");
+      met.add(await page.evaluate(() => { const e = document.activeElement;
+        return e.matches(".js-view") ? "本文" : e.closest(".sheet.is-note") ? "紙" : e.closest(".nt-row") ? "木" : e.closest("#screen-notes") ? "一覧" : e.closest("#tabbar") ? "列" : "他"; }));
+    }
+    const beside = await page.evaluate(() => document.querySelector(".sheet.is-note").getAttribute("aria-modal"));
+    t.check("横に並べたノート：Tab は囲われず、本文・木・一覧・列を回る（木の段は動かない）",
+      ["本文", "木", "一覧", "列"].every((x) => met.has(x)) && beside === "false" && shape0 === await shape(), JSON.stringify({ met: [...met], beside }));
+    await page.evaluate(() => document.querySelector(".sheet.is-note .js-view").focus());
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    t.check("本文で Enter を押すと書ける", await page.evaluate(() => { const e = document.activeElement; return !!e.closest(".sheet.is-note") && (e.isContentEditable || e.matches(".js-text")); }));
     let popBack = null;
     if (await page.evaluate(() => { const e = document.querySelector(".js-note-more"); if (e) e.focus(); return !!e && document.activeElement === e; })) {
       await page.keyboard.press("Enter");

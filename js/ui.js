@@ -1396,8 +1396,8 @@
   function focusableIn(el) {
     return [...el.querySelectorAll(
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
-      'textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )].filter((f) => f.offsetParent !== null);
+      'textarea:not([disabled]), select:not([disabled]), [contenteditable="true"], [tabindex]'
+    )].filter((f) => f.offsetParent !== null && f.getAttribute("tabindex") !== "-1");
   }
 
   document.addEventListener("keydown", (e) => {
@@ -1408,6 +1408,7 @@
     }
     if (e.key === "Tab" && (popEls.length || openSheets.length)) {
       const box = popEls.length ? popEls[popEls.length - 1] : openSheets[openSheets.length - 1].el;
+      if (box.getAttribute("aria-modal") === "false") return;   // 横に並べた紙（パソコンのノート）は囲わない——一覧と席の列へ出られない
       const list = focusableIn(box);
       if (!list.length) return;
       const first = list[0], last = list[list.length - 1];

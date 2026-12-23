@@ -335,7 +335,15 @@
     KN.ui.toast("移しました", { action: { label: "元に戻す", onClick: () => undo() } });
   }
 
-  /* ---------------- キー（パソコン） ---------------- */
+  /* ---------------- キー（パソコン） ----------------
+     Tab で歩いて来た行では、Tab は次へ進むだけ（通りがかりに段が動くと、ノートの居場所が黙って変わる）。
+     矢印か指で来た行では、段を下げる・上げる。 */
+  let walking = false;
+  document.addEventListener("pointerdown", () => { walking = false; }, true);
+  document.addEventListener("keydown", (e) => {
+    if (/^Arrow/.test(e.key)) walking = false;
+    else if (e.key === "Tab" && !(e.target.closest && e.target.closest(".nt-row"))) walking = true;
+  }, true);
 
   function key(e, box, o) {
     if (drag || e.defaultPrevented || e.ctrlKey || e.metaKey) return;
@@ -361,7 +369,7 @@
     if ((k === "ArrowUp" || k === "ArrowDown") && e.altKey && !e.shiftKey) {
       e.preventDefault();
       shift(box, o, row, k === "ArrowUp" ? -1 : 1);
-    } else if (k === "Tab" && !e.altKey && !row.book) {
+    } else if (k === "Tab" && !walking && !e.altKey && !row.book) {
       e.preventDefault();
       indent(box, o, row, e.shiftKey ? -1 : 1);
     }

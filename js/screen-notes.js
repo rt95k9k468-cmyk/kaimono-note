@@ -41,7 +41,12 @@
     if (wide && !w) return;           // 隠れている席（display: none）は測れない——前の印のまま、出たときに測り直す
     const r = document.documentElement.classList;
     if (r.contains("notes-dock") !== w >= DOCK_W) r.toggle("notes-dock", w >= DOCK_W);
-    if (r.contains("notes-three") !== w >= THREE_W) r.toggle("notes-three", w >= THREE_W);
+    if (r.contains("notes-three") !== w >= THREE_W) { r.toggle("notes-three", w >= THREE_W); asides(); }
+  }
+  /** 一覧と並んだ紙（三面）は覆いではない：一覧・木・席の列も Tab と読み上げに出す。一覧に重なる紙・画面いっぱいの紙は覆いのまま。 */
+  function asides() {
+    const beside = document.documentElement.classList.contains("notes-three");
+    papers.forEach(({ h }) => h.el.setAttribute("aria-modal", String(!(beside && h.el.matches(".is-docked:not(.is-wide)")))));
   }
   const docked = () => { seatMarks(); return document.documentElement.classList.contains("notes-dock") && document.documentElement.dataset.screen === "notes"; };
   /* 意5：三面（木｜一覧｜読む面）のときはホームを挟まない——いちばん下の面は「すべてのノート」、席に入ると
@@ -1624,6 +1629,17 @@
       const box = rg.getClientRects()[0] || rg.getBoundingClientRect();
       return { k, mid: box && box.height ? (box.top + box.bottom) / 2 : y };
     };
+    /* 鍵盤：読む姿の本文にも Tab で止まり、Enter で書く（中のリンクとチェックへは Tab で続けて行ける）。 */
+    if (!("ontouchstart" in window)) {
+      viewEl.tabIndex = 0;
+      viewEl.setAttribute("role", "group");
+      viewEl.setAttribute("aria-label", "本文");
+      viewEl.addEventListener("keydown", (e) => {
+        if (e.target !== viewEl || e.key !== "Enter") return;
+        e.preventDefault();
+        toWrite(null);
+      });
+    }
     viewEl.addEventListener("click", (e) => {
       /* 画像は、黒地の一枚で全体（書く欄へは入らない）。 */
       const pic = e.target.closest(".nv-img.is-on");
@@ -2332,6 +2348,7 @@
       icon: "tiles", label: () => (h.el.classList.contains("is-wide") ? "元の大きさ" : "画面いっぱい"),
       onPick: () => {
         const on = h.el.classList.toggle("is-wide");
+        asides();
         try { localStorage.setItem(FULL, on ? "1" : ""); } catch (_) {}
       } }]);
     const headingItems = () => {
@@ -2416,6 +2433,7 @@
     h.el.setAttribute("aria-label", "ノート");
     h.el.classList.add("is-note");
     try { if (localStorage.getItem(FULL)) h.el.classList.add("is-wide"); } catch (_) {}
+    asides();
     /* 頭：左に戻る ‹、右に ⋯（Evernote の並び）。閉じ方は紙のまま
        （×と同じ tryClose。払っても閉じる）。 */
     const closeBtn = h.el.querySelector(".js-close");

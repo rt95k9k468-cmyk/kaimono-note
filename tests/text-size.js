@@ -3,6 +3,7 @@
    - 押したその場で字が変わる・読み直しても残る
    - 知らない値は「標準」へ戻る（reconcile）
    - 特大でも、横にはみ出して読めなくなる字が増えない（四つの席と設定）
+   - 時間割の札：題が二行に折れても、題と長さの字が札の下で切れない（標準・特大）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/text-size.js
    SHOTS=<置き場> を付けると、特大の各画面をそこへ撮る（リポジトリの外に）。 */
 const path = require("path");
@@ -42,6 +43,23 @@ const { open, checker } = require("./lib");
     });
     return { n, who: who.slice(0, 5) };
   });
+
+  await page.evaluate(() => {
+    const due = KN.util.todayKey();
+    [["年末の大掃除の道具と洗剤を買い足す", "19:00", 60], ["子どもの歯科検診の予約の電話をかける", "20:30", 15], ["会議の資料をまとめる", "21:30", 30]]
+      .forEach(([title, time, minutes]) => KN.store.addTodo({ title, due, time, minutes }));
+  });
+  const cards = () => page.evaluate(async () => {
+    KN.app.showScreen("todo");
+    await new Promise((r) => setTimeout(r, 500));
+    const xs = [...document.querySelectorAll("#screen-todo .tl-row > .tl-item")].filter((e) => e.getClientRects().length);
+    const cut = xs.filter((e) => [...e.querySelectorAll(".item-name, .tl-facts")]
+      .some((x) => x.getClientRects().length && x.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom + 1));
+    const head = document.querySelector("#screen-todo .strip-next");
+    return { n: xs.length, cut: cut.map((e) => e.textContent.replace(/\s+/g, "")), head: head && getComputedStyle(head).fontSize };
+  });
+  const std = await cards();
+  t.check("時間割の札：標準で、題と長さの字が切れない", std.n >= 3 && !std.cut.length, JSON.stringify(std));
 
   const tabs = ["daily", "todo", "list", "diet"];
   const before = {};
@@ -96,6 +114,9 @@ const { open, checker } = require("./lib");
     t.check(`${id}：特大でも切れる字が増えない（${before[id].n} → ${c.n}）`, c.n <= before[id].n, c.who.join(", "));
     if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `text-size-${id}.png`) });
   }
+
+  const xl = await cards();
+  t.check("時間割の札：特大でも、題と長さの字が切れない", xl.n >= 3 && !xl.cut.length, JSON.stringify(xl));
 
   /* 読み直しても残る。 */
   await page.waitForTimeout(300);

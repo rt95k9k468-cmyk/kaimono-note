@@ -2816,7 +2816,7 @@
     const sec = daySection(day, open);
     const tl = sec.querySelector(".js-tl");
     const box = day === todayKey() && headPage(day, !(tl && tl.__in && tl.__in.length));
-    if (box) el.append(box);
+    if (box && !TWO_COL.matches) el.append(box);
     el.append(sec);
     const side = node(html`<div class="tk-side"></div>`);
     /* 見開き（構6）：二列の幅では時刻なしを左の頁（時間割の下）へ、右の段は相手を選ぶ頁（年々・いまごろ・あした・ノート）。 */
@@ -2830,7 +2830,10 @@
     /* social の今日の札（js/social-daily.js）。右の段（電話では時刻なしの上）の頭に。見開きでは頁の中へ——
        段は頁と小口を横に並べるので、外に置くと三つ目の列になって頁が潰れる。 */
     const soc = day === todayKey() && KN.socialDaily ? KN.socialDaily.card() : null;
-    if (soc) (side.querySelector(".tk-facing") || side).prepend(soc);
+    const lead = side.querySelector(".tk-facing") || side;
+    if (soc) lead.prepend(soc);
+    /* 二列の幅では、頁は右の頁の頭（左に置くと、書いた日ほど「いま」が窓の下へ落ちる。左はこれから・右は記録）。 */
+    if (box && TWO_COL.matches) lead.prepend(box);
     el.append(side);
     if (sec.__done) el.append(doneSection(sec.__done));
     return el;
@@ -3605,6 +3608,7 @@
       const cur = nowMin == null ? null : live.find((it) => Number(it.todo.minutes) && nowMin >= it.atMin && nowMin < it.untilMin);
       const next = nowMin == null ? null : live.find((it) => it.fixed && it.atMin > nowMin);
       const left = next ? next.atMin - nowMin : 0;
+      const wait = left > 0 ? `あと${P.humanSpan(left)}` : "いまから";
       const sum = [S.planned ? `予定 ${P.humanSpan(S.planned)}` : "", day < todayKey() ? "" : `空き ${P.humanSpan(Math.max(0, S.free))}`].filter(Boolean).join("・");   // 過ぎた日の空きは言わない
       /* 読み上げは名だけを読むので、見えている「次は◯◯・予定と空き」も名に入れる。 */
       const said = cur ? `いまは ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}${left > 0 ? `、あと${P.humanSpan(left)}` : ""}。` : "";
@@ -3612,8 +3616,8 @@
         <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
             <span class="strip-k">${cur ? "いま" : html`<b>${tlClock(next.at)}</b>`}</span>
-            <span class="strip-next">${(cur || next).todo.title}</span>
-            <span class="strip-left">${cur ? html`<b>${tlClock(cur.until)}</b>まで` : left > 0 ? `あと${P.humanSpan(left)}` : "いまから"}</span>
+            <span class="strip-next" style="--n:${ems((cur || next).todo.title).toFixed(1)};--r:${cur ? 5.2 : ems(wait).toFixed(1)}">${(cur || next).todo.title}</span>
+            <span class="strip-left">${cur ? html`<b>${tlClock(cur.until)}</b>まで` : wait}</span>
           </span>` : ""}
           <span class="strip-wrap" style="--tick:${pct(60 / (S.to - S.from))};--at:${nowMin != null ? S.x(nowMin).toFixed(4) : 0}">
             <span class="strip-bar">
@@ -5157,12 +5161,12 @@
        ここは札に CSS 変数（--top・--h・--lane・--lanes。px）を置くだけ。重なりは列が言う。
        済んだ札もいつも出す。 */
     list.__in = plan.items.map((it, k) => ({
-      id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), least: oneLine(it, day) ? ONE_CARD : 0,
+      id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), least: leastOf(it, day),
     }));
     /* 今日の物差しは、いまの時（正時に切り捨て）から——過ぎた時間は下の済ませたものが受け持つ。過ぎても
        まだの用事があれば、layout がその札の頭まで広げる。正時にそろえるのは、組み直すたびに頭が分ごとにずれないため。 */
     const nowHour = Math.floor(nowMin / 60) * 60;
-    list.__opt = { start: isToday ? Math.min(nowHour, plan.endMin) : plan.startMin, end: plan.endMin };
+    list.__opt = { start: isToday ? Math.min(nowHour, plan.endMin) : plan.startMin, end: plan.endMin, minH: cardH(SHORT_CARD), minUnknownH: cardH(SHORT_CARD) };
     /* みな済ませた日は、いまの時から一日の終わりまでを一つの空きとして畳む（高さは札の REST_H。畳んだ空きと同じく
        区間へ比例で割るので、「いま」はその中を下り、長期タスクを運んで落とせばその時刻に入る）。一日の終わりを
        過ぎていれば、いままで（棒は塗りきって、「いま」は札の下のきわ）。 */
@@ -5382,25 +5386,30 @@
   const NOW_H = 22;                         // .tl-now の札の高さ
   const ONE_CARD = 48;                      // 題と長さが一行に収まる札の高さ（tl-layout の least）
   const SHORT_CARD = 60;                    // これより低い札は一行（.is-short。左の時刻も札の縦中央）
-  const LOW_CARD = 76;                      // これより低い札はメモを外す（.is-low。題2行・メモ・事実が入らず、題の頭が欠けた）
+  const LOW_CARD = 76;                      // これより低い札はメモを外す（.is-low。題が折れるなら LINE を足す）
+  const LINE = 24;                          // 題の一行
 
-  /** 題と右の事実（長さ・手順の数ほか）が一行に並ぶか。測らず字の数で（全角 1・半角 .56）。電話の幅で見て、広い器でも同じ高さに。
+  /** 札の最低の高さ：題と右の事実（長さ・手順の数ほか）が一行に並べば低く、題が折れて下に事実が付くなら高く（60px だと長さの字が
+      半分に切れた）。測らず字の数で（全角 1・半角 .56）。電話の幅で見て、広い器でも同じ高さに。
       「ごろ」が付く用事は左の列が二段なので並べない（続くと「いま」の札の入るすき間が無くなる）。 */
   const ems = (s) => [...String(s || "")].reduce((n, c) => n + (c > "\u02ff" ? 1 : .56), 0);
-  function oneLine(it, day) {
-    if (aboutOf(it)) return false;
+  function leastOf(it, day) {
     const t = it.todo, k = clockBox().h / 20;
     const room = (Math.min((els.body && els.body.clientWidth) || 393, 430) - 170) / k;
     const facts = (t.minutes ? ems(KN.plan.humanSpan(it.minutes)) * 14 : 0) + (t.side === "work" ? 34 : 0)
       + (store.subCount(t, day).total ? 62 : 0) + (t.shop ? 36 : 0) + ((t.done || t.archived) && t.doneAt ? 58 : 0);
-    return ems(t.title) * 17 + facts <= room;
+    const title = ems(t.title) * 17;
+    return cardH(title + facts <= room && !aboutOf(it) ? ONE_CARD : title > room && facts ? SHORT_CARD + LINE : SHORT_CARD);
   }
 
   /* 左の時刻の字が列の中で占める縦の幅（CSS の .tl-time と同じ置き方）。「ごろ」（.tl-about）は時刻の下に
      浮くので、札の高さや隣の時刻を見るときはそのぶんも数える——数えないと、30分の札の「ごろ」が次の札の
      時刻と1時間ごとの時刻にかかる。箱は字の大きさ（--fs-k）で伸びる。 */
+  const fsK = () => parseFloat(document.documentElement.style.getPropertyValue("--fs-k")) || 1;
+  /** 札の高さの倍率。大きい字では札も伸ばす（60px のままだと、特大で二行の題の下半分が切れた）。小さい字でも指の的は縮めない。 */
+  const cardH = (px) => Math.round(px * Math.max(1, fsK()));
   function clockBox() {
-    const k = parseFloat(document.documentElement.style.getPropertyValue("--fs-k")) || 1;
+    const k = fsK();
     return { h: 20 * k, about: 11 * k };
   }
   /** 時刻の下に「ごろ」が付く用事か（itemRow と同じ条件）。 */
@@ -5411,7 +5420,7 @@
   /** [上, 下]。低い札は縦中央（「ごろ」が付けば時刻とひとかたまりで）、ほかは頭から 11px（題の一行目の高さ。css の .tl-time）。 */
   function clockSpan(c, about, B) {
     const h = B.h + (about ? B.about : 0);
-    const top = c.height < SHORT_CARD ? c.top + c.height / 2 - h / 2 : c.top + 11;
+    const top = c.height < cardH(SHORT_CARD) ? c.top + c.height / 2 - h / 2 : c.top + 11;
     return [top, top + h];
   }
   const spansMeet = (a, b) => a[0] < b[1] - 1 && b[0] < a[1] - 1;
@@ -6523,7 +6532,7 @@
     /* 時刻を決めていない（組み立てが詰めた目安の）用事。「ごろ」と、紙に沈めた札（is-about）の両方がこれを見る。 */
     const rough = !it.fixed && !closed && !!it.at;
     /* 札の大きさで中身を削る：低い札は題だけ、三列では絵も外す（幅が約90px）。 */
-    const size = !c ? "" : c.height < SHORT_CARD ? "is-short is-low" : c.height < LOW_CARD ? "is-low" : "";
+    const size = !c ? "" : c.height < cardH(SHORT_CARD) ? "is-short is-low" : c.height < cardH(LOW_CARD + (leastOf(it, day) > cardH(SHORT_CARD) ? LINE : 0)) ? "is-low" : "";
     const li = node(html`
       <li class="tl-row ${t.kind === "event" ? "is-ev" : ""} ${closed ? "is-done" : ""} ${rough ? "is-about" : ""} ${size} ${c && c.lanes > 1 ? "is-lane" : ""} ${c && c.lanes > 2 ? "is-narrow" : ""}"
           data-todo-id="${t.id}" data-flip="${t.id}"

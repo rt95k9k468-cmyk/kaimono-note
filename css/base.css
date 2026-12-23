@@ -1242,7 +1242,7 @@ a { color: var(--c-primary); }
   .rail-mini-g button { width: 28px; height: 28px; border-radius: var(--r-sm); font: var(--w, 400) 15px/28px var(--font-num); text-align: center; cursor: pointer; }
   .rail-mini-g [data-wd="6"] { color: var(--c-sat); }
   .rail-mini-g [data-wd="0"] { color: var(--c-sun); }
-  .rail-mini-g .is-out { color: var(--c-border-2); }
+  .rail-mini-g .is-out { color: var(--c-text-3); }
   /* 見ている日は塗り、今日は下線（上の帯の暦と同じ）。 */
   .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); }
   .rail-mini-g .is-here { background: var(--c-primary-fill); color: var(--c-text-on); border-radius: var(--r-sm); }

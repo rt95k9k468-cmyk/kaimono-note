@@ -153,31 +153,34 @@ const { open, checker, pen, toShop } = require("./lib");
 
   /* やることの今日：道が時間割の左。 */
   // R3：左に帯と時間割、右に時刻なしと今週（docs/redesign.md 6節）。
-  /* 左の頭は、時間割に「いま」の札が立たない時刻だけ「いま」より上の頁（.tk-page）——右の列はその頁の高さから（C5）。 */
   const road = await box("#screen-todo .tk-day > .todo-day"), tl = await box("#screen-todo .tk-day > .tk-side");
-  const lead = (await box("#screen-todo .tk-day > .tk-page")) || road;
   const face = await page.evaluate(() => document.getElementById("screen-todo").dataset.face);
-  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(lead.t - tl.t) < 40,
-    JSON.stringify({ face, lead, road, tl }));
-  /* C5（総点検）：「いま」より上の頁（.tk-page）があっても、右の列はその頁と同じ高さから（一行ぶん下がらない）。
-     頁の中身は日記の有る無しで変わるので、背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
+  t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40,
+    JSON.stringify({ face, road, tl }));
+  /* 左はこれから・右は記録：今日の記録（.tk-page）は右の頁の頭に入り、左の「いま」を下へ押さない。DOM の順も左から（Tab と読み上げ）。
+     頁の中身は日記の有る無しで変わるので、無ければ背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
   const sideTop = async (w, h) => {
     await page.setViewportSize({ width: w, height: h });
     await wait(400);
     return page.evaluate(() => {
       const day = document.querySelector("#screen-todo .tk-day");
-      let pg = day.querySelector(":scope > .tk-page");
-      if (!pg) { pg = document.createElement("div"); pg.className = "tk-page"; day.prepend(pg); }
+      const had = day.querySelector(".tk-page"), pg = had || document.createElement("div");
+      if (!had) { pg.className = "tk-page"; day.querySelector(".tk-facing").prepend(pg); }
       pg.style.minHeight = "120px";
-      const a = pg.getBoundingClientRect(), b = day.querySelector(":scope > .tk-side").getBoundingClientRect();
+      const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), r: Math.round(r.right), y: Math.round(r.top), b: Math.round(r.bottom) }; };
+      const main = day.querySelector(":scope > .todo-day");
+      const out = { w: innerWidth, page: box(pg), main: box(main), next: pg.nextElementSibling && box(pg.nextElementSibling),
+        lead: !!pg.closest(".tk-facing") && pg === pg.parentElement.firstElementChild,
+        after: !!(main.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_FOLLOWING) };
       pg.style.minHeight = "";
-      if (!pg.childNodes.length) pg.remove();
-      return { w: innerWidth, page: Math.round(a.top), side: Math.round(b.top), left: Math.round(b.left), pageR: Math.round(a.right) };
+      if (!had) pg.remove();
+      return out;
     });
   };
   for (const [w, h] of [[1440, 900], [820, 1180]]) {
     const s = await sideTop(w, h);
-    t.check(`やることの今日（${w}px）：右の列は「いま」より上の頁と同じ高さから`, s.left >= s.pageR - 1 && Math.abs(s.side - s.page) <= 4, JSON.stringify(s));
+    t.check(`やることの今日（${w}px）：左は「いま」から、右の頭に今日の記録（左と同じ高さ・DOM でも左のあと）`,
+      s.lead && s.after && s.page.x >= s.main.r - 1 && Math.abs(s.page.y - s.main.y) <= 4 && !!s.next && s.next.y >= s.page.b - 1, JSON.stringify(s));
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await wait(400);
