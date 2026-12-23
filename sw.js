@@ -7,8 +7,9 @@ const CACHE = `kaimono-note-${VERSION}`;
 /* 季節の絵の置き場（版をまたいで残す。下の fetch）。絵を同じ名前のまま描き直したら名前の数を上げる——
    activate が前の置き場を丸ごと消し、端末は見たときに新しい絵を取り直す（v2：空と写真の画質を上げた）。 */
 const SEASON_CACHE = "kurashi-season-v2";
-/* 起動の顔の置き場（js/face.js が、離れるたびに置く）。 */
+/* 起動の顔の置き場（js/face.js が離れるたびに渡し、ここが置く。下の kn-face）。`kaimono-note-` で始めない＝activate が消さない。 */
 const FACE_CACHE = "kurashi-face";
+const FACE_WAIT = 1000;   // 顔の返事を待つ上限（ms）。頁の頭で読むので、返らないと後ろがぜんぶ止まる
 
 const ASSETS = [
   "./",
@@ -194,12 +195,21 @@ async function sound(url, res) {
   return [...sum.slice(0, 6)].map((b) => b.toString(16).padStart(2, "0")).join("") === v;
 }
 
+/** どの版かの控えにあれば、それ（よその置き場は見ない——下の OWN）。 */
+async function shelved(href) {
+  for (const cacheName of await caches.keys()) {
+    const hit = cacheName.startsWith("kaimono-note-") && await caches.match(href, { cacheName });
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** 控えに一つ入れる：印のある URL が前の控えにあれば写し、無ければ取りに行く。取れない・印が合わなければ投げる。
     `no-cache`：HTTP の10分の控え（GitHub Pages）から古い index.html を拾わない（N2）。 */
 async function keep(cache, url) {
   const href = new URL(url, self.location.href).href;
   if (markOf(href)) {
-    const hit = await caches.match(href);
+    const hit = await shelved(href);
     if (hit) return cache.put(href, hit);
   }
   const res = await fetch(new Request(href, { cache: "no-cache" }));
@@ -235,7 +245,7 @@ self.addEventListener("fetch", (event) => {
     const last = url.pathname.split("/").pop();
     const shell = last === "" || last === "index.html" || !last.includes(".");
     if (!shell) {
-      event.respondWith(fetch(req).catch(() => caches.match(req)));
+      event.respondWith(fetch(req).catch(() => caches.match(req, OWN)));
       return;
     }
     /* 入口（N2）：控えがあれば、ネットを待たずに出す（関所つき）。ネットは `no-cache`（HTTP の10分の控えを越えて確かめ直す。
@@ -279,15 +289,15 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.pathname.endsWith("/js/_face.js")) {
     /* 置いたときの名は問い合わせの尻尾が無い（`?k=` は、頁ごとに読み直させるためだけ）。 */
-    event.respondWith(caches.open(FACE_CACHE).then((c) => c.match(req, { ignoreSearch: true }))
-      .catch(() => null).then((r) => r || script("")));
+    const face = caches.open(FACE_CACHE).then((c) => c.match(req, { ignoreSearch: true })).catch(() => null);
+    event.respondWith(Promise.race([face, new Promise((ok) => setTimeout(ok, FACE_WAIT, null))]).then((r) => r || script("")));
     return;
   }
 
   // Static assets: cache first, refresh in the background.
   /* 中身の印のある URL（N3）は中身が変わらないので、裏で取り直さない。控えるのは印の合うものだけ。 */
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(req, OWN).then((cached) => {
       if (cached && markOf(req.url)) return cached;
       const network = fetch(req)
         .then((res) => {
@@ -303,7 +313,10 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-const kept = () => caches.match("index.html").then((r) => r || caches.match("./"));
+/* 入口と部品は、この版の控えだけを見る：名を絞らない caches.match はどの置き場の返事も待つので、よその一つ（顔・予備）が
+   固まっただけで、アプリが開かなくなる。 */
+const OWN = { cacheName: CACHE };
+const kept = () => caches.match("index.html", OWN).then((r) => r || caches.match("./", OWN));
 
 /* ---------------- 関所：控えの入口で開きながら、版を確かめる ----------------
 
@@ -387,6 +400,10 @@ self.addEventListener("message", (event) => {
     event.ports[0].postMessage({ version: VERSION });
   }
   if (event.data && event.data.type === "kn-painted") painted(event.data.k, true);
+  /* 起動の顔を置く。頁が閉じても、ここは置き終えるまで生きている。 */
+  if (event.data && event.data.type === "kn-face") {
+    event.waitUntil(caches.open(FACE_CACHE).then((c) => c.put(new URL("./js/_face.js", self.location.href), script(event.data.text))).catch(() => {}));
+  }
   /* 入口をネットと控えのどちらから出したか（N9。errlog.js が起動の控えに書く）。 */
   if (event.data && event.data.type === "kn-opened" && event.ports && event.ports[0]) {
     const id = event.source && event.source.id;

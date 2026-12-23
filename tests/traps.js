@@ -192,6 +192,21 @@ for (const f of css) {
 }
 t.check("css の { と } が釣り合う（余った } は次の規則を捨てる）", css.length > 0 && braces.length === 0, braces.join(", "));
 
+/* 3の二. 閉じる頁が Cache へ置きかけて消えると、Chromium はその置き場が二度と返事をしない。名を絞らない caches.match は
+   どの置き場の返事も待つので、入口まで開かなくなる。頁の側で置くのは、見えているときだけ書く spare.js だけ。 */
+{
+  const bare = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/ .*$/gm, "");
+  const put = JS.filter((f) => f !== "spare.js" && /\bcaches\.open\(/.test(bare(`js/${f}`)) && /\.put\(/.test(bare(`js/${f}`)));
+  t.check("頁の側（js/）は Cache へ置かない（sw.js に渡す）", put.length === 0, put.join(", "));
+  const looks = bare("sw.js").split("caches.match(").slice(1).map((x) => {
+    let d = 1, i = 0;
+    while (i < x.length && (d += x[i] === "(" ? 1 : x[i] === ")" ? -1 : 0)) i++;
+    return x.slice(0, i);
+  });
+  const wide = looks.filter((m) => !/, (?:OWN|\{ cacheName \})$/.test(m));
+  t.check(`sw.js の caches.match（${looks.length} か所）は、見る置き場の名を絞る`, looks.length > 0 && wide.length === 0, wide.join(" ／ "));
+}
+
 /* 4. 絵の言葉（product-icons.js の KEYS）は、どれも絵を持つ。型の表（icons-goods.js の OF）に書き漏らすと、
    絵選び紙の「ぜんぶ」に空の升が出る（2026年12月：食材・日用品・健康診断・支払い）。 */
 {

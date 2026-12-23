@@ -1,6 +1,6 @@
 /* 版の入れ替えの道（roadmap-seamless の N1・N2・N3・3節の2）。
 
-   作業用の写しに版を五つ（A〜E）刻印し、自前のサーバー（8768、ほかの台本と別の origin）で
+   作業用の写しに版を五つ（A〜E）刻印し、自前のサーバー（ほかの台本と別の origin）で
    配る版を入れ替えながら、Service Worker を止めずに開く。サーバーは GitHub Pages と同じく
    どのファイルにも `max-age=600`（HTTP の10分の控え）を付ける。
 
@@ -29,7 +29,7 @@ const { execFileSync } = require("child_process");
 const { chromium } = require("playwright");
 const { checker, ROOT } = require("./lib");
 
-const PORT = 8768;
+const PORT = (Number(process.env.KN_PORT) || 8765) + 2000;
 const BASE = `http://localhost:${PORT}/`;
 const APP = `${BASE}index.html`;
 
