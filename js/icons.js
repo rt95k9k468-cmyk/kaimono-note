@@ -54,7 +54,6 @@
     providers[id] = Object.assign(providers[id] || Object.create(null), set);
   }
 
-  const provider = () => current;
   const has = (id, name) => !!(providers[id] && providers[id][name]);
 
   /** その名前の絵。無ければ null。 */
@@ -93,7 +92,7 @@
     return open + body + "</svg>";
   }
 
-  KN.icons = { register, provider, has, get, svg, DEFAULT_BOX };
+  KN.icons = { register, has, get, svg, DEFAULT_BOX };
 
   /* いまどの一族かを、いちばん上の札に書いておきます。CSS がそれを見て
      線の太さを合わせます（`[data-icons="phosphor"]`）。一族は固定なので

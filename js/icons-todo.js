@@ -46,12 +46,6 @@
          + `a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}`
          + `v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
   };
-  /** 円。 */
-  const cir = (cx, cy, r) =>
-    `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-  /** 楕円。 */
-  const ell = (cx, cy, rx, ry) =>
-    `M${cx - rx} ${cy}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0Z`;
   /* 塗りは svg ではなく **path** に書きます。画面に残っている
      `svg { fill:none }` に消されないため（買うものの絵と同じ理由）。 */
   /* viewBox に 8 ずつの余白を足してあります。絵は 24〜232（＝256の81%）に
@@ -595,5 +589,5 @@
      文法を二か所に書かない**ため——角丸の作り方が二通りあると、片方だけ
      直した日に一族が割れます。 */
   KN.iconsTodo = { ICONS, find, findKey, byKey, list, search, suggest, LABELS,
-                   geom: { rr, cir, ell, svg: S, F, P } };
+                   geom: { rr, svg: S, F, P } };
 })();

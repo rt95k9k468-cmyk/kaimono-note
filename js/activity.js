@@ -1,109 +1,18 @@
 /* =========================================================
    くらしノート — 活動（docs/roadmap-3.0.md・docs/todo-timeline.md の「活動」）
 
-   活動はやること一件（`act` 付き）。道・時刻の紙・運ぶ・通知、今ある仕組みがそのまま効く。
-   済ませても記録は作らず（docs/thinking.md）、道具箱で過ぎた時刻に置けば済んだ用事になる。
-   古い積み上げ（時刻と長さのあるもの）は、道が読むだけで描く（`forRoad`。
-   押せば積み上げをまとめたノート）。
+   活動はやること一件（`act` 付き）。済ませても記録は作らない（docs/thinking.md）。古い積み上げ（時刻と長さの
+   あるもの）は、一日の帯が読むだけで描く（`forRoad`）。
 
-   ここは入口の紙（時刻と長さ）と、道に渡す前の読み替えだけ。記録の形は store が決めます。
+   ここは結んだノートと、帯に渡す前の読み替えだけ。記録の形は store が決めます。
    ========================================================= */
 (function () {
   "use strict";
 
   const KN = window.KN;
   const U = KN.util;
-  const { html, node, icon } = U;
 
-  /* 予定にする種類。達成・種・変化は予定にしない（「達成『…』」は評価の言葉に見える）。 */
-  const PLANNED = ["reading", "study"];
-  /* 長さの札（roadmap-3.0 の A1）。 */
-  const LENS = [15, 25, 30, 45, 60];
-  const ROW = KN.gesture.WHEEL_ROW;   // 車輪の一行
-
-  const span = (m) => KN.plan.humanSpan(m);
   const toMin = (t) => KN.plan.toMin(t);
-  const toTime = (m) => KN.plan.toTime(m);
-
-  /** 車輪の一列。値は `value()`、合わせるのは `go(v)`（紙に置いてから）。 */
-  function wheel(vals, label, fmt) {
-    const el = KN.ui.drum(node(html`<div class="note-wheel" role="listbox" aria-label="${label}" tabindex="0"></div>`), ROW);
-    vals.forEach((v) => el.append(node(html`<div class="note-wheel-row" role="option">${fmt(v)}</div>`)));
-    const idx = () => Math.max(0, Math.min(vals.length - 1, Math.round(el.scrollTop / ROW)));
-    const mark = () => [...el.children].forEach((r, k) => r.setAttribute("aria-selected", String(k === idx())));
-    el.addEventListener("scroll", mark, { passive: true });
-    el.addEventListener("click", (e) => {
-      const r = e.target.closest(".note-wheel-row");
-      if (r) el.scrollTo({ top: [...el.children].indexOf(r) * ROW, behavior: KN.motion.smooth() });
-    });
-    return { el, value: () => vals[idx()], go: (v) => { el.scrollTop = Math.max(0, vals.indexOf(v)) * ROW; mark(); } };
-  }
-
-  /**
-   * 時刻と長さを聞く紙（時刻の紙と同じ一行ずつの枠）。決めたら `onPick("HH:MM", 分)`。
-   * @param {{title:string, at?:string, minutes?:number, ok:string, lens?:number[], onPick:Function}} o
-   */
-  function askSpan(o) {
-    const base = U.isTime(o.at) ? o.at
-      : toTime(Math.min(23 * 60 + 55, Math.round(toMin(U.nowTime()) / 5) * 5));
-    const lens = o.lens || LENS;
-    let minutes = Number(o.minutes) > 0 ? Number(o.minutes) : 30;
-    const bm = Number(base.slice(3, 5));
-    const mins = Array.from({ length: 12 }, (_, i) => i * 5);
-    if (!mins.includes(bm)) mins.push(bm), mins.sort((a, b) => a - b);
-    const h = wheel(Array.from({ length: 24 }, (_, i) => i), "時", (v) => KN.util.figure(v, "時"));
-    const m = wheel(mins, "分", (v) => KN.util.figure(String(v).padStart(2, "0"), "分"));
-    const body = node(html`
-      <div class="d-card tw-card act-span">
-        <div class="d-row tw-row">
-          <span class="d-ico">${icon("clock")}</span>
-          <span class="d-label">時刻</span>
-        </div>
-        <div class="note-wheels tw js-wheels"></div>
-        <div class="d-row tw-row">
-          <span class="d-ico">${icon("hourglass")}</span>
-          <span class="d-label">時間</span>
-        </div>
-        <div class="chip-row tw-mins js-lens"></div>
-      </div>
-    `);
-    body.querySelector(".js-wheels").append(h.el, m.el);
-    const paintLens = () => {
-      const list = lens.includes(minutes) ? lens : lens.concat(minutes).sort((a, b) => a - b);
-      KN.ui.chipRow(body.querySelector(".js-lens"), list.map((v) => ({ id: String(v), label: span(v) })), {
-        activeId: String(minutes),
-        onPick: (id) => { minutes = Number(id); KN.motion.fire("select"); paintLens(); },
-      });
-    };
-    paintLens();
-    const footer = node(html`<button type="button" class="btn btn-primary btn-block js-ok">${o.ok}</button>`);
-    const handle = KN.ui.sheet({ title: o.title, content: body, footer, as: "dialog" });
-    /* 紙に置かれる前は scrollTop が効かないので、置いてから合わせる。 */
-    requestAnimationFrame(() => { h.go(Number(base.slice(0, 2))); m.go(bm); });
-    footer.addEventListener("click", () => {
-      const at = `${String(h.value()).padStart(2, "0")}:${String(m.value()).padStart(2, "0")}`;
-      handle.close();
-      setTimeout(() => o.onPick(at, minutes), 40);
-    });
-    return handle;
-  }
-
-  /** 活動の予定を一つ置く（その日に `act` 付きの用事）。知らせに「元に戻す」。
-      `bare` は題をそのまま（道具箱の「思考」など。3.0 の A3）、`note` は結ぶノート、`say` は知らせの字。 */
-  function plant({ type, title, day, at, minutes, memo = "", bare = false, note = null, say = null }) {
-    const name = String(title || "").trim();
-    if (!name) return null;
-    const t = KN.store.addTodo({
-      title: bare ? name : KN.store.actTitle(type, name), due: day, time: at, minutes, memo,
-      act: note ? { type, note } : { type },
-    });
-    if (!t) return null;
-    KN.motion.fire("save");
-    KN.ui.toast(say || `「${t.title}」を ${at} に`, {
-      action: { label: "元に戻す", onClick: KN.store.removeTodo.bind(null, t.id) },
-    });
-    return t;
-  }
 
   /** 結んだノート（まだあるものだけ。ノートは IndexedDB で、別に消えうる）。{ id, title } か null。 */
   function noteOf(id) {
@@ -117,44 +26,7 @@
     if (KN.screens.notes && KN.screens.notes.open) KN.screens.notes.open(id);
   }
 
-  /* 前に置いた活動（act 付きのやること。前からの積み上げも読むだけ）。新しい順。 */
-  function pastActs() {
-    const s = KN.store.get();
-    const todos = (s.todos || []).filter((t) => t.act && t.act.type).map((t) => ({
-      type: t.act.type, title: KN.store.actName(t), minutes: t.minutes, at: t.doneAt || t.createdAt || "" }));
-    const old = ((s.archive || {}).entries || []).map((e) => ({
-      type: e.type, title: e.title || "", minutes: e.minutes, at: e.updatedAt || "" }));
-    return todos.concat(old).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  }
-
-  /* 同じ種類・同じ題で前に道へ置いた長さ（無ければ null＝30分）。 */
-  function lastMinutes(type, title) {
-    const key = U.foldKana(String(title || "").trim());
-    const hit = pastActs().find((e) => e.type === type && e.minutes > 0 && U.foldKana(String(e.title).trim()) === key);
-    return hit ? hit.minutes : null;
-  }
-
-  /**
-   * 道の空きを押したときの「活動」の紙。前に置いた読書・学習の題から、新しい順に四つまで。
-   */
-  function recent(limit = 4) {
-    const seen = new Set();
-    const out = [];
-    pastActs()
-      .filter((e) => e.title && PLANNED.includes(e.type))
-      .forEach((e) => {
-        const key = `${e.type}\u0000${U.foldKana(e.title.trim())}`;
-        if (seen.has(key) || out.length >= limit) return;
-        seen.add(key);
-        const t = KN.store.archiveType(e.type);
-        out.push({ type: e.type, title: e.title.trim(), label: KN.store.actTitle(e.type, e.title),
-                   color: t.color, minutes: lastMinutes(e.type, e.title) || 30 });
-      });
-    return out;
-  }
-
-  /* 済ませた時刻の印（道の足あと・縮めの勘定）。決めた終わりちょうどにして、道が長さを
-     記録のまま描くように（day-road の shape は済ませた時刻で縮めるので）。 */
+  /* 済ませた時刻の印。決めた終わりちょうどにして、帯が長さを記録のまま描くように。 */
   function stampAt(day, min) {
     const d = U.dayDate(day);
     d.setHours(Math.floor(min / 60), min % 60, 0, 0);
@@ -162,10 +34,10 @@
   }
 
   /**
-   * 道に渡す用事の読み替え（写さず引く。記録は書き換えない）。
-   * - 結んだ積み上げに時刻と長さがあれば、その日の道ではそちらで描く。
+   * 帯に渡す用事の読み替え（写さず引く。記録は書き換えない）。
+   * - 結んだ積み上げに時刻と長さがあれば、その日の帯ではそちらで描く。
    * - 用事に結ばれていない、その日の積み上げで時刻と長さのあるものは、済んだ活動として足す
-   *   （id は `arc:` ＋ 記録の id。押せば記録の紙）。
+   *   （id は `arc:` ＋ 記録の id）。
    */
   function forRoad(day, todos) {
     const store = KN.store;
@@ -180,7 +52,7 @@
     });
     store.get().archive.entries.forEach((e) => {
       if (e.date !== day || used.has(e.id) || !U.isTime(e.at) || !(e.minutes > 0)) return;
-      if (store.entryTodo(e)) return;   // 結んだ用事は別の日に居る（その日の道が描く）
+      if (store.entryTodo(e)) return;   // 結んだ用事は別の日に居る（その日の帯が描く）
       const end = toMin(e.at) + e.minutes;
       out.push({
         id: `arc:${e.id}`, title: e.title || store.archiveType(e.type).label, due: day, time: e.at,
@@ -192,22 +64,5 @@
     return out;
   }
 
-  /** 活動の色（積み上げの種類の色）。活動でなければ null。 */
-  function colorOf(t) {
-    return t && t.act ? KN.store.archiveType(t.act.type).color : null;
-  }
-
-  /** 道から押したものが記録（`arc:`）なら、その id。 */
-  const entryIdOf = (id) => (typeof id === "string" && id.startsWith("arc:") ? id.slice(4) : null);
-
-  /** その日に書いた（作った・直した）ノートが一つだけなら { id, title }。 */
-  function noteOfDay(day) {
-    if (!KN.notes || KN.notes.state() !== "on") return null;
-    const hits = KN.notes.list().filter((n) => KN.notes.headOf(n)
-      && [n.createdAt, n.updatedAt].some((x) => x && U.dayKey(x) === day));
-    return hits.length === 1 ? { id: hits[0].id, title: KN.notes.headOf(hits[0]) } : null;
-  }
-
-  KN.activity = { askSpan, plant, recent, forRoad, colorOf, entryIdOf,
-                  noteOf, openNote, noteOfDay, LENS, PLANNED };
+  KN.activity = { forRoad, noteOf, openNote };
 })();

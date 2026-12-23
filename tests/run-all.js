@@ -183,7 +183,7 @@ async function main() {
   }
   const min = ((Date.now() - t0) / 60000).toFixed(1);
   console.log(`\nrun-all: ${results.length - bad.length}/${results.length} 通った（${min}分、${o.jobs}本ずつ）`);
-  const left = results.map((r) => (r.out.match(/^JS 残り.*$/m) || [])[0]).find(Boolean);  // registry の残りの一行
+  const left = results.map((r) => (r.out.match(/^JS 計.*$/m) || [])[0]).find(Boolean);  // registry の合計と残りの一行
   if (left) console.log(left);
   if (shaky.length) {
     console.log(`揺れた：${shaky.join(" ")}`);

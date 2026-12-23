@@ -8,6 +8,7 @@
    捕まらない。捕まえるのは restore-practice などの動かす試験。 */
 const fs = require("fs");
 const path = require("path");
+const { spawnSync } = require("child_process");
 const { checker } = require("./lib");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -116,32 +117,36 @@ t.check("試験の台本はサイトの登録に入っていない", !testsIn.le
   t.check("tests/package-lock.json が package.json と合う", !lockOk, lockOk.trim());
 }
 
-/* 大きさの上限（docs/dev.md「一手を軽く」）。門でも落とす（警報だけだと翌朝の全部で赤くなる）。
+/* 大きさの見張り（docs/dev.md「一手を軽く」）。門でも落とす（警報だけだと翌朝の全部で赤くなる）。
    数えるのは字（Array.from ではなく length。比べるだけなので足りる）。カテゴリの合計なので、
    ファイルどうしの移動・分割は増えない。生成物・外のもの（dist・node_modules・tools/season-src・
    tools/vendor）は数えない。
-   月の枠：JS と docs は日本の暦で月が替わるたびに MONTHLY だけ上がり、2027年2月で止まる（3月からは
-   足すなら同じだけ外す）。赤は急に太ったときだけ。それ以外を上げるのは利用者の OK があるときだけ。
-   残りは赤にせず一行出す（run-all と ship.js が拾う）。 */
-const CAP = { js: 3745000, css: 580000, tests: 245, docs: 900000, claude: 3450, indexRow: 60 };
-const MONTHLY = { js: 200000, docs: 100000 };
+   JS は合計では止めない：合計の線は育つたびに当たり、字を空けるために働きまで削らせた。止めるのは
+   main に無いぶんが一度に GROW を超えたときだけ（作った物・外の物のまぎれこみを拾う）。
+   docs は日本の暦で月が替わるたびに MONTHLY だけ上がり、2027年2月で止まる（3月からは足すなら同じだけ
+   外す）。ほかを上げるのは利用者の OK があるときだけ。
+   合計と残りは赤にせず一行出す（run-all と ship.js が拾う）。 */
+const CAP = { css: 580000, tests: 245, docs: 900000, claude: 3450, indexRow: 60 };
+const MONTHLY = { docs: 100000 };
+const GROW = Number(process.env.KN_GROW) || 30000;  // 広げるのは、分けて流せず利用者の OK があるときだけ
 const JST = new Date(Date.now() + 9 * 3600e3);
 const MONTH = (JST.getUTCFullYear() - 2026) * 12 + JST.getUTCMonth() - 10;  // 2026年11月が0、2027年2月が3
-for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.min(MONTH + (k === "js" ? 1 : 0), 3));  // JS は2027年1月ぶんを12月に前倒し（利用者が決めた。最終の上限は同じ）
+for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.min(MONTH, 3));
 {
-  const SKIP = new Set([".git", "node_modules", "dist", "tools/season-src", "tools/vendor"]);
+  const SKIP = [".git", "dist", "tools/season-src", "tools/vendor"];
+  /* node_modules はどの深さでも数えない：CI は tests/ に playwright を入れるので、その CSS で毎日の全部だけ赤くなった（#45）。 */
+  const skip = (p) => SKIP.some((d) => p === d || p.startsWith(`${d}/`)) || p.split("/").includes("node_modules");
+  const isJs = (p) => p.endsWith(".js") && !p.startsWith("tests/") && !skip(p);
   const all = [];
   (function walk(rel) {
     for (const e of fs.readdirSync(path.join(ROOT, rel), { withFileTypes: true })) {
       const p = rel ? `${rel}/${e.name}` : e.name;
-      /* node_modules はどの深さでも数えない：CI は tests/ に playwright を入れるので、その CSS で毎日の全部だけ赤くなった（#45）。 */
-      if (SKIP.has(p) || e.name === "node_modules") continue;
+      if (skip(p)) continue;
       if (e.isDirectory()) walk(p); else all.push(p);
     }
   })("");
   const size = (list) => list.reduce((s, p) => s + read(p).length, 0);
   const got = {
-    js: size(all.filter((p) => p.endsWith(".js") && !p.startsWith("tests/"))),
     css: size(all.filter((p) => p.endsWith(".css"))),
     tests: all.filter((p) => /^tests\/[^/]+\.js$/.test(p)).length,
     docs: size(all.filter((p) => p.startsWith("docs/"))),
@@ -149,14 +154,23 @@ for (const k of Object.keys(MONTHLY)) CAP[k] += MONTHLY[k] * Math.max(0, Math.mi
     indexRow: Math.max(...read("tests/INDEX.md").split("\n").filter((l) => l.startsWith("| `"))
       .map((l) => Array.from(l.split("|").slice(2, -1).join("|").trim()).length)),
   };
-  const label = { js: "JS（試験除く）の字", css: "CSS の字", tests: "試験の本数", docs: "docs の字",
+  const label = { css: "CSS の字", tests: "試験の本数", docs: "docs の字",
     claude: "CLAUDE.md の字", indexRow: "tests/INDEX.md の一行の字" };
   for (const k of Object.keys(CAP)) {
     t.check(`大きさ：${label[k]} ${got[k].toLocaleString()} ≦ ${CAP[k].toLocaleString()}`,
       got[k] <= CAP[k], "急に太った。減らす（コメントなら tools/slim.js）か、利用者に訊く");
   }
-  console.log(`JS 残り${(CAP.js - got.js).toLocaleString()}字・docs 残り${(CAP.docs - got.docs).toLocaleString()}字`
-    + (MONTH === 3 ? "（3月から月の枠が止まる。いまの増え方で利用者に訊く）" : ""));
+  /* main に無いぶん（枝に積んだもの＋まだコミットしていない直し）。main そのものを回す GitHub の門では 0——
+     止めるのは main へ載せる前の手元（ship.js の門）。 */
+  const git = (...a) => spawnSync("git", a, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout || "";
+  const base = git("merge-base", "HEAD", "origin/main").trim();
+  const grew = !base ? 0 : git("diff", "--name-only", "--no-renames", "-z", base).split("\0").filter(isJs)
+    .reduce((s, p) => s + (fs.existsSync(path.join(ROOT, p)) ? read(p).length : 0) - git("show", `${base}:${p}`).length, 0);
+  t.check(`大きさ：JS（試験除く）の一度の増え ${grew.toLocaleString()}字 ≦ ${GROW.toLocaleString()}字`, grew <= GROW,
+    "作った物・外の物がまぎれていないか見る。本物なら分けて流す（分けられなければ利用者に訊き、KN_GROW=字 を付けて流す）");
+  console.log(`JS 計${size(all.filter(isJs)).toLocaleString()}字（${base ? `main から ${grew < 0 ? "" : "+"}${grew.toLocaleString()}字` : "main と比べられない"}）`
+    + `・docs 残り${(CAP.docs - got.docs).toLocaleString()}字`
+    + (MONTH === 3 ? "（docs の月の枠は3月から止まる。いまの増え方で利用者に訊く）" : ""));
 
   /* 書く時点の歯止め（docs/log/size-cap.md）：JS のコメントに「Y年M月D日」「利用者が決めた」を書かない。経緯は
      commit の本文へ。保存の層（tools/slim.js の KEEP_FILES）は触らないので外す。文字列は見ない（relay-code.js の写しも）。

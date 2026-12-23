@@ -155,11 +155,6 @@
     })));
     return rows;
   }
-  /** 写しの端末の Dropbox の紙に置く、畳んだ入口。 */
-  function syncReaderEntry() {
-    if (!KN.sync || !KN.sync.status().reader) return null;
-    return fold("同期の部屋", card(navRow({ title: "同期の部屋", value: KN.sync.status().joined ? "つないであります" : "", onTap: () => S.go("sync") })));
-  }
 
   /** 根っこの頭の一行（困ったとき・送るのを待っているときだけ）。 */
   function syncAlert() {
@@ -170,7 +165,7 @@
     return card(navRow({ ico: "upload", tint: TINT.warn, title: why, alert: true, onTap: () => S.go("sync") }));
   }
 
-  Object.assign(S, { syncRows, syncValue, syncAlert, syncReaderEntry });
+  Object.assign(S, { syncRows, syncValue, syncAlert });
   /* 同期の様子は store の外で動くので、設定が出ているときだけ組み直す。 */
   if (KN.sync) KN.sync.onChange(() => { if (KN.app.activeScreen && KN.app.activeScreen() === "settings") render(); });
 })();

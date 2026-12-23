@@ -1004,12 +1004,14 @@
     const up = node(html`<button type="button" class="sheet-ok" hidden></button>`), box = el.querySelector(".sheet-body");
     let seen = true;
     const say = () => {
-      const w = main.textContent.trim(), busy = el.classList.contains("is-flow"), out = !seen && !busy;   // 伸び縮みの途中（flow）の背では決めない
+      const w = main.textContent.trim(), busy = el.classList.contains("is-flow");   // 伸び縮みの途中（flow）の背では決めない
+      /* はみ出すのが帯のぶんだけなら、鍵盤のすぐ上に貼って全部見せる（隠すと白い空きが残る。消すと「続けて」が押せなくなる）。 */
+      const near = box.scrollHeight - box.clientHeight <= foot.offsetHeight + 16, out = !seen && !busy && !near;
       if (busy) setTimeout(say, KN.motion.ms("--m-grow"));
+      else foot.classList.toggle("is-dock", near);
       if (up.textContent !== w) up.textContent = w;
       up.hidden = !out || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
       foot.classList.toggle("is-up", out);   // 隠れきらない帯の頭を、鍵盤の上にのぞかせない
-      foot.classList.toggle("is-out", out && box.scrollHeight - box.clientHeight < foot.offsetHeight + 16);   // はみ出すのが帯だけなら、場所も取らない
     };
     el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());
@@ -1202,8 +1204,10 @@
       const scroller = el.querySelector(".sheet-body");
       if (!scroller) return;
       const f = field.getBoundingClientRect();
-      const s = scroller.getBoundingClientRect();
-      if (f.top >= s.top + 4 && f.bottom <= s.bottom - 4) return;   // already visible
+      const s = scroller.getBoundingClientRect(), foot = scroller.querySelector(".sheet-foot");
+      /* 底は、貼った帯の上端（鍵盤の上に貼った帯の裏で、打っている字が見えなかった）。 */
+      const low = foot && getComputedStyle(foot).position === "sticky" ? Math.min(s.bottom, foot.getBoundingClientRect().top) : s.bottom;
+      if (f.top >= s.top + 4 && f.bottom <= low - 4) return;   // already visible
       /* 伸びた長い欄は真ん中へ寄せない（書いている行が飛ぶ）。カーソルの行だけ見せる。 */
       if (field.tagName === "TEXTAREA" && f.height > s.height * .6) { keepCaretInView(field); return; }
       field.scrollIntoView({ block: "center", behavior: KN.motion.smooth() });

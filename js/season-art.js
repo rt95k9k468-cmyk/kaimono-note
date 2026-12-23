@@ -331,10 +331,10 @@
    * カスタムプロパティは :root ではなくこの画面に書く（docs/traps.md）。設定で切ってあれば外す。
    * @param {string} where "daily"（写真）か "notes"（広重）
    */
-  const last = new Map();   // where → [画面, 日]。装いを替えたとき敷き直す（reapply）
+  const last = new Map();   // where → 日
   function apply(el, day, where) {
     if (!el) return;
-    last.set(where, [el, day]);
+    last.set(where, day);
     if (!on(where)) {
       el.removeAttribute("data-season");
       el.removeAttribute("data-season-img");
@@ -351,7 +351,7 @@
       /* まだ読めていない絵なら、前の候の絵を残さない（読めるまで色だけ。オフラインで持っていない日も） */
       if (!loaded.has(a.file)) { el.removeAttribute("data-season-img"); el.style.removeProperty("--season-img"); }
       preload(a, (url) => {
-        if (el.getAttribute("data-season") !== String(k) || last.get(where)[1] !== day) return;   // 読んでいるあいだに日が移った
+        if (el.getAttribute("data-season") !== String(k) || last.get(where) !== day) return;   // 読んでいるあいだに日が移った
         /* 絶対の URL で書く。カスタムプロパティの相対 URL は、var() を使う css/screens.css から解決され
            css/img/season/… を探して 404 になる（10/6 まで絵は一度も出ていなかった）。 */
         el.style.setProperty("--season-img", `url("${new URL(url, document.baseURI).href}")`);
@@ -363,10 +363,6 @@
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
     if (set) idle(() => [...listOf(set, k), ...listOf(set, (k + 1) % 72)].forEach((x) => preload(x)));
   }
-  /** 装いを替えたとき（app.js の applyLook）、敷いてある画面に今の出どころで敷き直す。 */
-  function reapply() {
-    last.forEach(([el, day], where) => { if (el.isConnected) apply(el, day, where); });
-  }
 
   /** 出典の一覧（設定の奥）。絵のある候だけ。いまの装いで敷いている一揃い（無ければ空）。 */
   function credits(where) {
@@ -375,5 +371,5 @@
       .flatMap((k) => listOf(set, k).map((x) => ({ k, kou: KN.season.KOU[k][0], ...x })));
   }
 
-  KN.seasonArt = { apply, reapply, colorOf, credits, fileOf, pick, ART, MORE, PHOTO, SEKKI_C, SOURCE };
+  KN.seasonArt = { apply, colorOf, credits, fileOf, pick, ART, MORE, PHOTO, SEKKI_C, SOURCE };
 })();

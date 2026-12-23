@@ -40,6 +40,8 @@ const { open, checker } = require("./lib");
     KN.app.showScreen("diet");
   });
   await page.waitForTimeout(700);
+  /* 食事の帯の伸び（stack-grow）の途中で長さを測ると、棒と 4px より離れて揺れる。終わるまで待つ。 */
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.animationName !== "stack-grow" || a.playState === "finished"));
 
   const read = () => page.evaluate(() => {
     const day = document.querySelector("#screen-diet .js-day-card");
