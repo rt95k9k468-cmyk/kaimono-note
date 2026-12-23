@@ -121,7 +121,8 @@
     if (PLACE_OF[from] !== "daily" && PLACE_OF[from] !== "body") days.reverse();
     return days.map((day) => {
       const seat = day >= today ? "todo" : from === "diet" ? "diet" : "archive";
-      const plan = seat === "todo" ? s.todos.filter((t) => !t.trace && t.due && t.due <= day && (t.endDay || t.due) >= day).map((t) => t.title).slice(0, 3).join("・") : "";
+      const plan = seat !== "todo" ? "" : s.todos.filter((t) => !t.trace && !t.done && t.due && t.due <= day && (t.endDay || t.due) >= day)
+        .sort((a, b) => ((a.time || "99") < (b.time || "99") ? -1 : 1)).slice(0, 3).map((t) => (t.time ? t.time.replace(/^0/, "") + " " : "") + t.title).join("・");
       return { title: dayLabel(day), sub: plan || `${{ todo: "daily", diet: "health" }[seat] || seat} のその日へ`, go: { screen: seat, day } };
     }).concat(m ? { title: m.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(m.ym) } } : []);
   }

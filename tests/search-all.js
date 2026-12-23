@@ -135,11 +135,11 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     && !document.querySelector("#screen-archive .sa-in") && document.querySelector("#screen-archive .js-search-wrap").hidden));
 
   /* 日の言葉：daily では次の日が先で、その日の用事の名を添える（一度押せばその日）。過ぎた日は archive、からだの席ならからだ。 */
-  const far = await page.evaluate(() => { const U = KN.util, d = U.shiftDay(U.todayKey(), 40); KN.store.addTodo({ title: "先の約束", due: d }); return { d, md: `${+d.slice(5, 7)}/${+d.slice(8)}` }; });
+  const far = await page.evaluate(() => { const U = KN.util, d = U.shiftDay(U.todayKey(), 40); KN.store.addTodo({ title: "先の約束", due: d }); KN.store.addTodo({ title: "朝の用事", due: d, time: "09:30" }); KN.store.addTodo({ title: "済んだ用事", due: d, done: true, doneAt: new Date().toISOString() }); return { d, md: `${+d.slice(5, 7)}/${+d.slice(8)}` }; });
   await page.evaluate(() => KN.app.showScreen("todo"));
   await typeIn("todo", far.md);
   const dayRows = await page.$$eval('#screen-todo .sa-in [data-place="when"] .sa-row', (bs) => bs.map((b) => [...b.children].map((x) => x.textContent)));
-  t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "先の約束" && dayRows[1][1] === "archive のその日へ", JSON.stringify(dayRows));
+  t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "9:30 朝の用事・先の約束" && dayRows[1][1] === "archive のその日へ", JSON.stringify(dayRows));
   await page.click('#screen-todo .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(700);
   const landed = await page.evaluate(() => [KN.app.activeScreen(), KN.screens.todo.day(), !!document.querySelector("#screen-todo .sa-in")]);
