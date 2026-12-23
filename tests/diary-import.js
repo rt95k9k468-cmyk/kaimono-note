@@ -5,6 +5,7 @@
    - 書き足し（くらしノートの文が控えの中にそのままある）の日はファイルの文にする
    - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
    - ジャーナルの zip・簡単日記の .txt を設定からそのまま（道具を通さない・いつも空いた日だけ・いくつでも）
+   - 日記の重なり：後ろの日に前の日の文がそっくり入った日を日付だけ・「重なりを外す」で後ろの日から外す
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
      「ファイルの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
@@ -235,6 +236,29 @@ async function run(choice) {
     t.check("zip：日付はファイル名より見出し（ジャーナルで見える日付）", late[0] === "翌朝に書いた前の日" && !late[1], JSON.stringify(late));
     t.check("本文のある日はそのまま（zip にも .txt にも違う文があっても）", zgot["2026-04-02"] === MINE.same, zgot["2026-04-02"]);
     t.check("日付の読めないものがあったと言う", z2text.includes("読めなかったものがありました"), z2text.slice(0, 160));
+
+    /* 日記の重なり：後ろの日に前の日の文がそっくり（空白・改行の違いは見ない）。短い文・同じ文だけの日は出さない。 */
+    const E = "翌朝に書いた前の日の記事の文です。\nここまでがその記事の終わりの行です。";
+    await page.evaluate((E) => {
+      [["2026-05-01", E], ["2026-05-02", `${E.replace("\n", " ")}\n\nその日の文`], ["2026-05-05", "短い文"], ["2026-05-06", "短い文と、その日"],
+        ["2026-05-08", E], ["2026-05-09", E]].forEach(([d, memo]) => KN.store.setDayLog(d, { memo }));
+    }, E);
+    const ov = await page.evaluate(() => KN.settingsParts.diaryOverlaps(KN.store.get().archive.days));
+    t.check("重なり：後ろの日だけ・外したあとの文（空白の違い・短い文・同じ文だけの日は見ない）",
+      JSON.stringify(ov) === JSON.stringify([{ day: "2026-05-02", from: "2026-05-01", cut: "その日の文" }]), JSON.stringify(ov));
+    await page.locator(".set-layer:last-child .set-row", { hasText: "日記の重なりを探す" }).click();
+    const ovSheet = page.locator(".sheet.is-open", { hasText: "日記の重なり" }).last();
+    await ovSheet.waitFor({ timeout: 5000 });
+    const ovText = await ovSheet.innerText();
+    t.check("重なりの紙は日付だけ（本文を出さない）", ovText.includes("5月1日と重なり") && !ovText.includes("記事の文"), ovText.slice(0, 120));
+    await ovSheet.locator(".js-cut").click();
+    const ovAsk = page.locator(".sheet.is-open", { hasText: "重なりを外しますか" }).last();
+    await ovAsk.waitFor({ timeout: 5000 });
+    await ovAsk.locator(".js-ok").click();
+    await page.waitForTimeout(800);
+    const ovGot = await page.evaluate(() => ["2026-05-01", "2026-05-02", "2026-05-09"].map((d) => (KN.store.dayLog(d) || {}).memo || ""));
+    t.check("「重なりを外す」：後ろの日から前の日の文だけ外れる・前の日と同じ文だけの日は触れない",
+      ovGot[0] === E && ovGot[1] === "その日の文" && ovGot[2] === E, JSON.stringify(ovGot));
   }
 
   t.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
