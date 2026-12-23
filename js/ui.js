@@ -1609,42 +1609,28 @@
     };
   }
 
-  /* ---------------- 弾み（済ませた瞬間だけの、短い火花） ----------------
+  /* ---------------- 済ませた瞬間（docs/motion.md「済ませる」） ---------------- */
 
-     やることを済ませた・買うものを買った、その指の下だけに、小さな星が
-     一瞬散って消えます。褒賞ではなく、**その場で起きたことへの相槌**の
-     つもりなので、一度きり・250ms前後で終わり、居座りません。
-     鳴らすのは「済ませた」ときだけ——チェックを外す・取り消すときは
-     呼びません（本当に起きたことにしか反応しない、という約束のため）。
-
-     動きを減らす設定の端末では、base.css の全体ルールがこの動きも
-     瞬時にします。ここで個別に分岐は要りません。 */
+  /** 押した丸のまわりに、時計の目盛りが十二、外へ伸びて消える。褒賞ではなく相槌——済ませたときだけ。 */
   function burst(el) {
     if (!el || typeof el.getBoundingClientRect !== "function") return;
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const wrap = document.createElement("div");
-    wrap.className = "kn-burst";
-    wrap.style.left = cx + "px";
-    wrap.style.top = cy + "px";
-    /* **輪。** 丸い点を等間隔にきれいな輪で広げる——散らすと「弾けた」だが、揃えると「一周した」
-       になって、済ませたことの区切りらしく収まる。 */
-    const n = 12;
-    const dist = 19;
-    for (let i = 0; i < n; i++) {
-      const spark = document.createElement("i");
-      spark.style.setProperty("--a", ((360 / n) * i).toFixed(1) + "deg");
-      spark.style.setProperty("--d", dist + "px");
-      wrap.appendChild(spark);
-    }
-    /* 波を一つ。押した丸のふちから、やわらかな光の輪が一度だけ広がって
-       消える——「一周した」を点の輪に加えて面でも言う。大きさは押した丸に合わせる（行ごと
-       渡されても輪が行の幅にならないよう、丸の大きさの範囲に収める）。 */
-    const wave = document.createElement("b");
-    wave.style.setProperty("--s", Math.max(20, Math.min(36, r.width, r.height)).toFixed(1) + "px");
-    wrap.appendChild(wave);
-    document.body.appendChild(wrap);
-    setTimeout(() => wrap.remove(), 700);
+    const r = el.getBoundingClientRect(), w = node(html`<div class="kn-burst" aria-hidden="true"></div>`);
+    w.style.cssText = `left:${r.left + r.width / 2}px;top:${r.top + r.height / 2}px`;
+    for (let i = 0; i < 12; i++) w.appendChild(document.createElement("i")).style.setProperty("--a", `${30 * i}deg`);
+    document.body.appendChild(w);
+    setTimeout(() => w.remove(), 700);
+  }
+  /** 題に線を引く（off … 線を消す）。線は字の幅ちょうどで、折れた題は行から行へ走る。返すのは長さ（ms。筆の速さは一定）。 */
+  function strike(row, off) {
+    const t = row.querySelector(".item-name"), s = document.createElement("s");
+    if (!t) return KN.motion.ms("--m-check");
+    s.append(...t.childNodes);
+    t.append(s);
+    const w = [...s.getClientRects()].reduce((n, r) => n + r.width, 0);
+    const ms = off ? KN.motion.ms("--m-check") : Math.round(Math.min(620, Math.max(220, w / .62)));
+    row.style.setProperty("--strike-ms", `${ms}ms`);
+    row.classList.add(off ? "is-unstriking" : "is-striking");
+    return ms;
   }
 
   /* ---------------- ほかの操作（⋯ の中身） ----------------
@@ -3165,6 +3151,6 @@
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
     swipeActions, wireSearch, focusNow, pressAt,
-    burst, flipRows, sendToDay, parkSearch, revealSearch,
+    burst, strike, flipRows, sendToDay, parkSearch, revealSearch,
   };
 })();

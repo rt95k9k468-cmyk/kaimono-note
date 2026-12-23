@@ -31,7 +31,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | `--m-press` | .1s | 押す | 指が乗る | ボタン・札・帯の席の縮み | 塗（地・字・枠の色） | 瞬時 |
 | `--m-state` | .16s | 状態 | 押したあと落ち着く | 札・欄・丸・★・ノートの折り | 塗（地・字・枠・影・`clip-path`）／**重**（並べ替えの影の `top`） | 瞬時 |
 | `--m-check` | .26s | 状態 | 済ませる・保存・スイッチを切り替える | ✓・丸の弾み・印・スイッチのつまみ（`--spring`） | 塗（`clip-path`・光の影・取り消しの `background-size`） | 瞬時 |
-| `--m-strike` | .38s | 状態 | 済ませた | 題の取り消し線 | 塗（`background-size`）／**重**（手順の線の `width`） | 瞬時 |
+| `--m-strike` | .38s | 状態 | 済ませた | 題の取り消し線（`KN.ui.strike`。字の幅ちょうど、折れた題は行から行へ、筆の速さは一定） | 塗（`background-size`）／**重**（手順の線の `width`） | 瞬時 |
 | `--m-number` | .3s | 状態 | 数が変わる | 帯の数・バッジ | — | 瞬時 |
 | `--m-add` | .32s | 状態 | 増えた | 行・知らせ | — | 瞬時 |
 | `--m-delete` | .24s | 状態 | 減った・断った | 行・知らせ・鍵の首振り | — | 瞬時 |
@@ -52,7 +52,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | `--m-to-top` | .75s | 移る | 上のきわ・題を押す | 送る器 | — | 跳ぶ（`glideToTop`） |
 | `--m-season` | 1.2s | 変わる | daily の候が変わる（3.0 の E1）・帯の空の時間帯が変わる（docs/sky.md） | 紙の地の季節の色（`@property --season-k`・受け継がない。`season-art.js` が背景を塗る要素だけへ Web Animations で）・帯の空の色（`@property --sky-a/c/d`） | 塗（地の色） | 瞬時 |
 | `--m-grow` | .3s | 変わる | 器が伸び縮み | 暦・帯・欄・進みの棒 | **重**（暦の `height`・`padding`、進みの棒の `width`）・塗（枠） | 瞬時 |
-| `--m-spark` | .46s | 状態 | 押した瞬間・済ませた | 光・火花・火花の波（`m-success` の輪） | 塗（波の影） | 瞬時 |
+| `--m-spark` | .46s | 状態 | 押した瞬間・済ませた | 光・押した丸のまわりの時計の目盛り十二（`.kn-burst`） | — | 瞬時 |
 | `--m-flash` | 1.4s | 状態 | 足した行の居場所 | 行の光 | 塗（影） | 瞬時 |
 | `--m-moment` | 4.2s | 出来事 | 暦の日の一度きり（js/moment.js） | 帯の窓の粒 | transform・opacity | 出さない |
 | `--m-leaf` | 1.1s | 出来事 | その日はじめて見た・開いたままの真夜中（js/moment.js の `leaf`） | 前に開いた日の一枚（その日の刷り色の大きな数字） | transform | 出さない |
@@ -72,7 +72,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | `fire` / `.is-m-*` | 状態 | 出来事 | 上の名前の class | 出来事ごと | — | class を付けない |
 | `arrive` / `onArrive` | 状態 | タブを開く・戻る | `.is-m-arrive` の中・輪と数 | `--m-fill`・`--m-draw` | 塗 | 付けない |
 | `slide`（枝） | 変わる | ノートの木の ▸ を押す | 群の高さ・▸ の向き（`screen-notes.js`） | `--m-grow`（曲線は `--ease`） | **重**（群の `height`） | 動かさない（`still()`） |
-| `flipRows` | 変わる | 組み直し | 行 | `--m-settle` | — | 見送る |
+| `flipRows` | 変わる | 組み直し（日・面を替えた一拍は見送る） | 行・組の頭・「いま」の旗 | `--m-settle` | — | 見送る |
 | `morphPill` / `morphBack` | 変わる | 行→紙の頭／帰り（やること・品物＝U15） | 丸薬の影 | `--m-sheet-grow`・`--m-settle` | — | 育てない |
 | `growCard` / `shrinkCard` | 変わる | カード・やることの行→紙／帰り | 紙（`clip-path`。外の行へは `translate` も） | `--m-sheet-grow`・`--m-sheet-close` | 塗 | 育てない |
 | `rollText` | 移る | 題の日付 | 字 | `--m-roll` | 塗（ぼかし） | 転がさない |
@@ -203,7 +203,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | `--m-success` / `--m-warn` | うまくいった／気をつけて |
 
 **マウスの端末（`pointer: fine`）は弾みと光を控えめに**（P7。base.css の `:root` の直後）：`--spring` の行き過ぎを 1.42→1.16、
-ガラスの艶と縁の照り（`--glass-sheen`・`--glass-rim-spec` と夜の一組）を約6割、✓の輪（`.kn-burst`）を 0.7 倍・薄く。札を替える
+ガラスの艶と縁の照り（`--glass-sheen`・`--glass-rim-spec` と夜の一組）を約6割。札を替える
 だけで動きは足さない・消さない。指の端末は今のまま（試験の Chromium はマウスの端末なので、電話の撮り比べは `touch: true` で）。
 **JS の動きも「動きを減らす」に従う**（P7）：CSS の transition・animation は base.css が止める（JS で付けた transition も）。止まらないのは
 JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書く送り（`KN.app.glideTo` が入口で即座に着く）・`animate()`

@@ -1265,26 +1265,19 @@ button.hero-node:active { scale: var(--press-dot); }
   z-index: var(--z-top);
   pointer-events: none;
 }
-/* マウスの端末は輪を小さく薄く（P7。base.css の「弾みと光を控えめに」）。 */
-@media (pointer: fine) { .kn-burst { scale: .7; opacity: .6; } }
-/* 点は**丸**です。星の形（clip-path の十角形）をやめました——参考にした
-   画面は、押した印のまわりに丸い点が等間隔で一周します。星は「弾けた」、
-   丸の輪は「一周した」。済ませたことの区切りには後者のほうが合います。
-
-   色は塗りの色（丸や背骨と同じ）。どこから出たかが、色でつながります。 */
+/* 時計の文字盤の目盛り。押した丸のふちから外へ伸びて消える（12・3・6・9時は長い）。 */
 .kn-burst i {
   position: absolute;
-  width: 5px; height: 5px;
-  margin: -2.5px 0 0 -2.5px;
+  width: 1.5px; height: 6px;
+  margin: -3px 0 0 -.75px;
   background: var(--c-primary-fill);
-  transform: rotate(var(--a)) translateY(0) scale(0);
-  opacity: 0;
-  animation: kn-spark var(--m-spark) var(--ease-out, ease) forwards;
+  animation: kn-spark var(--m-spark) var(--ease-out) both;
 }
+.kn-burst i:nth-child(3n + 1) { height: 9px; margin-top: -4.5px; }
 @keyframes kn-spark {
-  0%   { transform: rotate(var(--a)) translateY(calc(-1 * var(--d) * .45)) scale(0); opacity: 1; }
-  40%  { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(1); opacity: 1; }
-  100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d) - 5px)) scale(.5); opacity: 0; }
+  0%   { transform: rotate(var(--a)) translateY(-15px) scaleY(0); }
+  45%  { transform: rotate(var(--a)) translateY(-21px) scaleY(1); }
+  100% { transform: rotate(var(--a)) translateY(-27px) scaleY(0); }
 }
 /* ---------------- 待っているあいだ、字の上を光が渡る ----------------
 
@@ -1299,16 +1292,6 @@ button.hero-node:active { scale: var(--press-dot); }
   animation: think-sweep var(--m-think) var(--ease) infinite;
 }
 @keyframes think-sweep { to { background-position: 0 0; } }
-
-/* 波（ui.js の burst）。押した丸のふちから輪が広がって消える。動きは「うまくいった」の
-   輪（m-success）と同じ一本で、長さだけ火花にそろえる。 */
-.kn-burst b {
-  position: absolute;
-  width: var(--s); height: var(--s);
-  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
-  border-radius: 50%;
-  animation: m-success var(--m-spark) var(--ease-out) forwards;
-}
 
 /* ---------------- toast ---------------- */
 

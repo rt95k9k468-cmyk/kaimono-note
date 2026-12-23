@@ -335,8 +335,13 @@
       if (!d.childElementCount) return;
       const r = d.getBoundingClientRect();
       if (!r.width || r.bottom <= clip.top || r.top >= clip.bottom) return;   // 伏せてある週
-      out.push({ el: d.cloneNode(true), x: r.left - base.left, y: r.top - base.top, w: r.width });
+      const el = d.cloneNode(true);
+      const day = d.parentNode;   // 札の色は升の曜日から。隣の月の升は薄いまま
+      el.dataset.ink = day.dataset.ink || "";
+      if (day.classList.contains("is-out")) el.style.opacity = getComputedStyle(d).opacity;
+      out.push({ el, x: r.left - base.left, y: r.top - base.top, w: r.width });
     });
+    out.tall = old.classList.contains("is-tall");
     return out;
   }
 
@@ -346,7 +351,7 @@
     if (fading) fading.classList.remove("is-marks-in");
     let ghost = null;
     if (s.length) {
-      ghost = node(html`<div class="head-ghost" aria-hidden="true"></div>`);
+      ghost = node(html`<div class="head-ghost${s.tall ? " is-tall" : ""}" aria-hidden="true"></div>`);
       s.forEach((m) => {
         m.el.style.left = `${m.x.toFixed(1)}px`;
         m.el.style.top = `${m.y.toFixed(1)}px`;

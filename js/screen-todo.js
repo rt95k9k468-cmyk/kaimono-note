@@ -2371,23 +2371,16 @@
       let wait = KN.motion.ms("--m-check");
       if (wasDone) {
         KN.motion.fire("uncheck");
-        item.classList.add("is-unstriking");
+        KN.ui.strike(item, true);
         node0.classList.add("is-unpop");
       } else {
-        /* 線を引く時間は題の長さに合わせる（筆の速さを一定に。0.22〜0.62秒）。 */
-        const w = tl.querySelector(".item-name").getBoundingClientRect().width;
-        const SPEED = 620;   // px/秒。筆の走る速さ。
-        wait = Math.round(Math.min(620, Math.max(220, (w / SPEED) * 1000)));
-        item.style.setProperty("--strike-ms", wait + "ms");
+        wait = KN.ui.strike(item);
         KN.motion.fire("check");
         /* 下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
         KN.app.pokeTab("todo");
-        item.classList.add("is-striking");
         node0.classList.add("is-pop");
         tl.classList.add("is-flash");
-        /* 火花は押した丸と絵の丸から（どの用事が片づいたかを言う）。 */
         KN.ui.burst(checkEl);
-        KN.ui.burst(node0);
       }
       setTimeout(() => {
         finishing.delete(id);
@@ -2568,7 +2561,8 @@
 
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
-    const settle = KN.ui.flipRows(els.body, ".tl-row, .tl-done-row");   // 済ませた札は下の済ませたものの行へ滑る
+    const at = face + shownDay(), settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
+      : KN.ui.flipRows(els.body, ".tl-row, .tl-done-row, .tl-now");   // 済ませた札は下の済ませたものの行へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
     const q = query;
@@ -2659,10 +2653,12 @@
 
       /* 次の組み直しで使い回せるように、いまの姿を控えます。 */
       sheetNode = sheet;
+      sheet.__at = at;
       sheetSig = sheetDigest(shownDay());
       const rest = doneRest(KN.app.scrollerOf(root));
       restoreTop(keepTop >= restWas - 2 ? Math.max(0, keepTop + rest - restWas) : keepTop);
-      const land = landTo();   // 測るのは settle の前に
+      const land = landTo(), ax = track.querySelector(".tl-axis");   // 測るのは settle の前に
+      if (ax && ax.__paint) ax.__paint();   // 旗も行と一緒に滑るよう、先に立てる
       settle();
       if (land) land();
       return;
@@ -5288,10 +5284,16 @@
     }
 
     // ② 書く
-    axis.textContent = "";
     markPass(list, passAt(list, nowMin), nowMin);
     growLate(list, nowMin);
-    if (at != null) axis.append(nowMark(nowMin, at, y));
+    const had = axis.firstElementChild;   // 旗は使い回す（滑っている途中の旗を捨てない）
+    if (at == null) axis.textContent = "";
+    else if (!had) axis.append(nowMark(nowMin, at, y));
+    else {
+      had.style.top = `${at.toFixed(1)}px`;
+      KN.util.setVar(had, "--up", (at - y).toFixed(1));
+      had.firstElementChild.textContent = tlClock(KN.plan.toTime(nowMin));
+    }
   }
 
   /** 過ぎてもまだの用事（長さを決めた・まだ・決めた終わりを過ぎた、今日だけ。道の `is-late` と同じ条件）。
@@ -6237,7 +6239,7 @@
       進んでいる用事の札と丸に重なるので、時刻の列と背骨のあいだに。 */
   function nowMark(nowMin, y, real) {
     const el = node(html`
-      <span class="tl-now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
+      <span class="tl-now" data-flip="now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
         <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(nowMin))}</span>
         ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
       </span>
@@ -6289,12 +6291,11 @@
     return out;
   }
 
-  /** 畳んだ長い空き（90分以上の予定なし）。一定の高さで、物差しは切れる——目盛りは描かず点線で言う。
-      字は無い。 */
+  /** 畳んだ長い空き（90分以上の予定なし）。一定の高さ。字は無く、長さは寝かせた目盛り（--n＝時間の数）が言う。 */
   function foldRow(f, said) {
     return node(html`
       <li class="tl-fold ${said ? "is-said" : ""}" aria-hidden="true" data-at="${String(f.fromMin)}" data-until="${String(f.untilMin)}"
-          style="--top:${f.top.toFixed(1)};--h:${f.height.toFixed(1)}">
+          style="--top:${f.top.toFixed(1)};--h:${f.height.toFixed(1)};--n:${((f.untilMin - f.fromMin) / 60).toFixed(1)}">
         <span class="tl-fold-rail"></span>
       </li>
     `);

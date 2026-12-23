@@ -397,7 +397,8 @@
 .cal.is-rows.is-settling .cal-grid > :is(.cal-day, .cal-pad) { animation: cal-row var(--cal-ms, var(--m-grow)) var(--cal-ease, var(--ease-out)) both; }
 .cal.is-rows.is-settling .cal-grid > .cal-day.is-off-week { animation-name: cal-row, cal-off; }
 @keyframes cal-row { from { translate: 0 calc(var(--cal-r, 0) * var(--cal-ds, 0px)); } to { translate: 0 0; } }
-.cal.is-rows .cal-ring { opacity: 0; }
+.cal.is-rows .cal-ring { visibility: hidden; }
+.cal.is-rows .cal-day.is-here .cal-n { background: var(--c-primary-fill); }
 
 .cal-wd {
   text-align: center;
@@ -471,7 +472,7 @@
 .cal-ring.is-on { opacity: 1; }
 /* 置き直した直後（月をめくった、画面を組み直した）は滑らせません。
    前にいた場所と関係のないところから飛んでくるので。 */
-.cal-ring.is-jump { transition: opacity var(--m-state) var(--ease); }
+.cal-ring.is-jump, .cal-ring.is-jump ~ .cal-day .cal-n, .cal.is-rows .cal-n { transition: none; }
 
 /* 日ごとの印（やること・買うものは名前の札、daily は log の点、ダイエットは飲酒の帯）。
    高さは中身が無くても取ります。取らないと、やることが増えた日だけマスが背伸びして、数字の並びが上下に揺れます。 */
@@ -2768,19 +2769,20 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-late-line::after { content: ""; position: absolute; inset: 0 -16px 0 0; }
 /* 背骨は引かない（つながりは時刻の列が言う）。位置は JS が読むので消さずに伏せる。 */
 .tl-list > .tl-seg { left: var(--tl-gut); width: 1px; height: calc(var(--h) * 1px); visibility: hidden; pointer-events: none; }
-/* 畳んだ長い空き。時刻の列に点を縦に——ここで物差しが飛ぶ。 */
+/* 畳んだ長い空き。頭の一日の帯と同じ一時間ごとの目盛りを、縮めて寝かせる——空きが長いほど長い（--n＝時間の数）。過ぎたぶんは刷り色。 */
 .tl-list > .tl-fold { left: 0; right: 0; height: calc(var(--h) * 1px); }
 .tl-fold-rail {
-  position: absolute; left: calc(var(--gut) + 1px); top: 0; bottom: 0; width: 3px;
-  background: radial-gradient(circle, var(--c-text-3) 1.2px, transparent 1.6px) 50% 50% / 3px 6px repeat-y;
+  position: absolute; left: var(--gut); top: calc(50% - 5px); width: calc(var(--n) * 6px + 1px); height: 7px;
+  background: linear-gradient(90deg, var(--c-fig) calc(var(--pass, 0) * 100%), var(--c-text-3) 0);
+  -webkit-mask: linear-gradient(#000 0 0) 0 100% / 100% 1px no-repeat, repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 6px);
+  mask: linear-gradient(#000 0 0) 0 100% / 100% 1px no-repeat, repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 6px);
 }
 .tl-fold.is-said > .tl-fold-rail { display: none; }   /* 畳みの頭に時刻の字があるとき */
 
 /* いま。頁の左の端から時刻の札（時刻と日記の筆。高さ 22px は JS の NOW_H。札の上の端が「いま」）、空いた時間ならそこから右の端まで一本の線。
-   札の途中なら線は引かない——札のほうに、色が上から「いま」まで満ちてくる（字を線が横切らない）。 */
-.tl-row { --tl-dry: var(--c-bg); --tl-wet: var(--c-primary-soft); }
-.tl-row.is-ev { --tl-dry: var(--c-primary-soft); --tl-wet: color-mix(in srgb, var(--c-primary-soft) 76%, var(--c-primary-fill)); }
-.tl-list > li.tl-row.is-live > .item.tl-item { background: linear-gradient(var(--tl-wet) 0 0) var(--tl-in) 0 / 100% calc(var(--pass) * 100%) no-repeat, linear-gradient(var(--tl-dry) 0 0) var(--tl-in) 0 / 100% no-repeat var(--c-bg); }
+   札の途中なら線は引かない——札の左の柱が、上から「いま」まで満ちてくる（字を線も地も横切らない）。 */
+.tl-row.is-ev { --tl-dry: var(--c-primary-soft); }
+.tl-list > li.tl-row.is-live > .item.tl-item { background-image: linear-gradient(var(--c-primary-fill) calc(var(--pass) * 100%), var(--c-border-2) 0), linear-gradient(var(--tl-dry, transparent) 0 0); background-position: var(--tl-in) 0; background-size: 3px 100%, 100% 100%; background-repeat: no-repeat; }
 .tl:has(li.tl-row.is-live) .tl-now::after { display: none; }
 .tl-axis { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .tl:has(.tl-list.is-dragging) .tl-axis { display: none; }   /* 運んでいるあいだは帯が時刻を出す */
@@ -2788,13 +2790,13 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .tl-now::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; translate: 0 -50%; background: var(--c-primary-fill); pointer-events: none; }
 .tl-now::before { content: ""; position: absolute; left: 0; bottom: 100%; width: 4px; height: calc(max(var(--up, 0), 0) * 1px); background: var(--c-primary-fill); }   /* 時刻の字をよけて下がったぶん、本当の高さまで伸びる柄 */
 .tl-now > * { flex: none; z-index: 1; }   /* 線（::after）より前 */
-.tl-now .tl-time {
-  height: 22px; padding: 0 3px 0 var(--gut);
+.tl-now .tl-time {   /* 右の端は、札の左の柱の右の端（柱に付いた旗） */
+  box-sizing: border-box; width: calc(var(--gut) + var(--col) - 3px); height: 22px; padding-left: var(--gut);
   background: var(--c-primary-fill); color: var(--c-text-on); font: 800 15px / 22px var(--font-num);
 }
-.tl-now .tl-time:last-child { padding-right: 6px; }
-.tl-now-pen { position: relative; display: grid; place-items: center; width: 18px; height: 22px; padding-right: 4px; background: var(--c-primary-fill); color: var(--c-text-on); pointer-events: auto; }
-.tl-now-pen::before { content: ""; position: absolute; inset: -11px -4px -11px -23px; }   /* 44×44。左は押せない時刻の札の上 */
+.tl-now-pen { position: relative; display: grid; place-items: center; width: 16px; height: 22px; background: var(--c-primary-fill); color: var(--c-text-on); pointer-events: auto; }
+.tl-now .tl-now-pen { margin-left: -16px; }
+.tl-now-pen::before { content: ""; position: absolute; inset: -11px -4px -11px -24px; }   /* 44×44。左は押せない時刻の札の上 */
 .tl-now-pen svg { width: 14px; height: 14px; }  /* 入れもの：いまの札の筆 */
 
 /* 今日の用事をみな済ませた（js の restRow）。いまから一日の終わりまでの場所に、絵とひとこと。下の端はキリトリ線——今日の頁はここまで。 */
@@ -3065,16 +3067,16 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .cal-name.is-past { color: var(--c-text-3); background: none; font-weight: var(--fw-regular); }
 /* 月の面は背の高い暦（画面の65%・js の fitTall）。名前は入るだけ縦に、種類の色の札で。 */
 .cal.is-tall .cal-grid { grid-auto-rows: var(--cal-row); }
-.cal.is-tall .cal-dots { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; flex: 1; min-height: 0; padding: 0 2px; }
-.cal.is-tall .cal-name { padding-right: 2px; }
-.cal.is-tall .cal-name ~ .cal-name { display: block; }
-.cal.is-tall .cal-name.is-over { display: none; }
+:is(.cal, .head-ghost).is-tall .cal-dots { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; flex: 1; min-height: 0; padding: 0 2px; }
+:is(.cal, .head-ghost).is-tall .cal-name { padding-right: 2px; }
+:is(.cal, .head-ghost).is-tall .cal-name ~ .cal-name { display: block; }
+:is(.cal, .head-ghost).is-tall .cal-name.is-over { display: none; }
 .cal-rest { display: none; }
 /* 週の段・月の段（ふつう）の「+n」（js の calMarkOf・点検8）。電話は二つめ、640px から三つめの札の代わり。 */
 .cal-more { display: none; text-align: center; font-style: normal; font-size: var(--fs-xs); line-height: 15px; color: var(--c-text-2); }
-@media (max-width: 639.98px) { .cal:not(.is-tall) .cal-name.is-o2 { display: none; } .cal:not(.is-tall) .cal-more { display: block; } .cal-more::before { content: attr(data-a); } }
-@media (min-width: 640px) { .cal:not(.is-tall) .cal-name ~ .cal-name ~ .cal-name.is-o3 { display: none; } .cal:not(.is-tall) .cal-more:not([data-b=""]) { display: block; line-height: 20px; font-size: var(--fs-sm); } .cal-more::before { content: attr(data-b); } }
-.cal.is-tall .cal-rest { display: block; flex: none; text-align: center; font-style: normal; font-size: var(--fs-xs); line-height: 13px; color: var(--c-text-2); }
+@media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name.is-o2 { display: none; } :is(.cal, .head-ghost):not(.is-tall) .cal-more { display: block; } .cal-more::before { content: attr(data-a); } }
+@media (min-width: 640px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name.is-o3 { display: none; } :is(.cal, .head-ghost):not(.is-tall) .cal-more:not([data-b=""]) { display: block; line-height: 20px; font-size: var(--fs-sm); } .cal-more::before { content: attr(data-b); } }
+:is(.cal, .head-ghost).is-tall .cal-rest { display: block; flex: none; text-align: center; font-style: normal; font-size: var(--fs-xs); line-height: 13px; color: var(--c-text-2); }
 /* 罫は横だけ（月の面の週と週のあいだ）。縦に仕切らない——列は曜日と数字がそろえば読める。 */
 .cal:not(.is-week) .cal-grid > :is(.cal-day, .cal-pad) { box-shadow: inset 0 -1px 0 var(--c-border); }
 .wk-rep { display: grid; flex: none; color: var(--c-text-3); }
@@ -3120,45 +3122,21 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
    本物の text-decoration に引き継がれます——動きと結果が同じ形なので、
    切り替わったことに気づきません。 */
 
-/* 線を引く。**太さは 2.5px**——1.5px では、17px の題の上でほとんど
-   見えませんでした。線は「消した」と言うためのものなので、字と同じくらい
-   はっきりしていていい。
-
-   長さと速さは JS が決めます（screen-todo.js の tick）。題が長ければ
-   線も長く、そのぶん時間もかかる——**線を引く速さのほうを一定に**して
-   あります。どの題でも同じ速さで筆が走るので、長い題だけ妙に速い、
-   ということが起きません。 */
-.tl-item.is-striking .item-name,
-.item.is-striking .item-name {
-  /* 線は背景で引きます。text-decoration は動かせないので。
-     色は、押した丸と同じ基調色。同じ「済ませた」を、指の下と字の上で
-     別の色で言う理由がありません。
-
-     ——時間割だけは、この規則から外しました（すぐ下）。参考にした画面は
-     題を**字と同じ灰**で消していて、丸のほうは色のまま残ります。丸が
-     色で残るぶん、線まで色を持つと行が二か所で主張します。 */
-  background-image: linear-gradient(var(--c-primary), var(--c-primary));
-  background-repeat: no-repeat;
-  background-position: 0 58%;
-  background-size: 0% 2.5px;
+/* 線は、題を包んだ字の箱（ui.js の strike）の地で引く——字の幅ちょうどで、折れた題は行から行へ一本の筆で走る。
+   速さは JS（--strike-ms。筆の速さは一定）。太さは済んだ姿（text-decoration）と同じ 2.5px、時間割は字と同じ灰。 */
+:is(.is-striking, .is-unstriking) > * .item-name > s {
+  text-decoration: none;
+  background: linear-gradient(var(--c-ln, var(--c-primary)) 0 0) 0 58% / 0 2.5px no-repeat;
   animation: tl-strike var(--strike-ms, var(--m-strike)) var(--ease-out) forwards;
 }
-@keyframes tl-strike {
-  from { background-size: 0% 2.5px; }
-  to   { background-size: 100% 2.5px; }
-}
-/* 済ませたあとの本物の線も、同じ太さに。動きと結果で太さが変わると、
-   引き終わった瞬間に線が細くなって見えます。 */
-.tl-row .tl-item.is-checked .item-name {
+.is-unstriking > * .item-name > s { background-position: 100% 58%; animation-direction: reverse; }
+.tl-item { --c-ln: var(--c-text-2); }
+.tl-row .tl-item.is-unstriking .item-name { text-decoration: none; }
+@keyframes tl-strike { to { background-size: 100% 2.5px; } }
+.tl-row .tl-item.is-checked:not(.is-unstriking) .item-name {
   text-decoration-thickness: 2.5px;
   text-decoration-color: var(--c-text-2);
   text-underline-offset: 0;
-}
-/* 時間割の線は灰で引きます（上の但し書き）。引いている最中と、引き
-   終わったあとで色が変わらないように、動きのほうも上書きします。 */
-.tl-row .tl-item.is-striking .item-name,
-.tl-row .tl-item.is-unstriking .item-name {
-  background-image: linear-gradient(var(--c-text-2), var(--c-text-2));
 }
 
 /* 丸のピコン。行き過ぎて戻る曲線（--spring）で、ひと回りだけ。
@@ -3170,18 +3148,6 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* 外すときは、逆に引っ込みます。線は消え、丸は一度縮んで戻ります。 */
 .tl-ico.is-unpop { animation: m-uncheck var(--m-check) var(--ease-out); }
-.tl-item.is-unstriking .item-name,
-.item.is-unstriking .item-name {
-  background-image: linear-gradient(var(--c-primary), var(--c-primary));
-  background-repeat: no-repeat;
-  background-position: 100% 58%;
-  animation: tl-unstrike var(--m-check) var(--ease-in) forwards;
-}
-@keyframes tl-unstrike {
-  from { background-size: 100% 2.5px; }
-  to   { background-size: 0% 2.5px; }
-}
-
 /* 翌日以降の棚も、時間割のときは枠から出します（今日と同じ顔に）。
    棚の色の帯も外します——時間軸のほうが「いつ」を言っているので、
    帯の色は同じことを二度言っているだけになります。 */
@@ -4812,9 +4778,9 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 640px から、暦の札は全文に近く（12px・三段。docs/redesign.md 5節）。 */
 @media (min-width: 640px) {
   .cal-name { font-size: var(--fs-sm); line-height: 20px; padding: 0 3px 0 7px; border-radius: var(--r-sm); }
-  .cal:not(.is-tall) .cal-dots { height: 64px; padding: 0 var(--sp-1); }
-  .cal:not(.is-tall) .cal-name ~ .cal-name ~ .cal-name { display: block; }
-  .cal:not(.is-tall) .cal-name ~ .cal-name ~ .cal-name ~ .cal-name { display: none; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 64px; padding: 0 var(--sp-1); }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name { display: block; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name ~ .cal-name { display: none; }
 }
 @media (min-width: 840px) {
   :root { --desk-read: 760px; }
@@ -5018,9 +4984,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .topbar-today { margin-bottom: -5px; }
   .tk-facing > .seg { flex-wrap: wrap; }
   .tk-facing > .seg .seg-btn { flex: 1 0 auto; }
-  .cal:not(.is-tall) .cal-dots { height: 15px; padding: 0 2px; }
-  .cal:not(.is-tall) .cal-name { font-size: var(--fs-xs); line-height: 15px; padding: 0 1px 0 4px; }
-  .cal:not(.is-tall) .cal-name ~ .cal-name { display: none; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 15px; padding: 0 2px; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name { font-size: var(--fs-xs); line-height: 15px; padding: 0 1px 0 4px; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name { display: none; }
   /* からだ：カードを二段に（desk は中身 768px から。横の窓の中身は 670〜770px）。 */
   /* やることの今日（R3）：左に帯と時間割、右に時刻なしと今週。段組みはどれも、月を右に立てて紙が細い
      あいだ（.head.is-month。base.css）は電話と同じ一列。 */

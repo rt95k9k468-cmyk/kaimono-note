@@ -567,7 +567,7 @@
        settle() を呼ぶと、動いた行が「もといた場所」から滑ってきます
        （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
        は、向こうが自分で見送ります。 */
-    const flip = KN.ui.flipRows(els.body, ".item-wrap");
+    const flip = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
     /* 前の絵に居た行は、入ってくる動き（m-add）を見送ります。組み直すたびに
        全部の行が薄い所から現れ直して一覧ごと瞬き、しかも動き中は FLIP の
        transform に勝つので、行が動いたことが見えませんでした（V17）。 */
@@ -807,7 +807,7 @@
          組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
         <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
-          <h3 class="shelf-head">${cat.name}</h3>
+          <h3 class="shelf-head" data-flip="${into === els.body ? "" : into.className}:${cat.id}">${cat.name}</h3>
           <div class="item-list"></div>
         </section>
       `);
@@ -862,7 +862,7 @@
 
   function sectionHead(label, count, kind) {
     return node(html`
-      <h2 class="trip-head tk-h trip-head-${kind}">
+      <h2 class="trip-head tk-h trip-head-${kind}" data-flip="${kind}">
         <span>${label}</span>
         <span class="cat-head-count tk-h-n">${count}</span>
       </h2>
@@ -962,14 +962,8 @@
       e.currentTarget.setAttribute("aria-checked", "true");
       KN.ui.burst(e.currentTarget);
       const mark = row.querySelector(".item-emoji");
-      if (mark) KN.ui.burst(mark);
-
-      const nameEl = row.querySelector(".item-name");
-      const w = nameEl ? nameEl.getBoundingClientRect().width : 120;
-      const SPEED = 620;   // px/秒。時間割と同じ筆の速さ。
-      const draw = Math.round(Math.min(620, Math.max(220, (w / SPEED) * 1000)));
-      row.style.setProperty("--strike-ms", draw + "ms");
-      row.classList.add("is-striking", "is-flash");
+      const draw = KN.ui.strike(row);
+      row.classList.add("is-flash");
       if (mark) mark.classList.add("is-pop");
 
       const go = (price, rate) => {
@@ -1104,7 +1098,7 @@
       <section class="day-bought ${isToday ? "is-today" : ""}" aria-label="${label}">
         ${/* 今日は地の文の小見出し（題・品数・＞。行のカードにしない：ほかの品の枠と紛らわしい）。押すと下に開く。 */""}
         ${isToday
-          ? html`<h2 class="day-bought-head tk-h"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
+          ? html`<h2 class="day-bought-head tk-h" data-flip="got"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
           : html`<h2 class="day-bought-head tk-h">${label} <span class="cat-head-count tk-h-n">${bought.length}</span></h2>`}
         <div class="item-list" ${open ? "" : KN.util.raw("hidden")}></div>
       </section>
