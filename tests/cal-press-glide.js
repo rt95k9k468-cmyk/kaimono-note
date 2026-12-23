@@ -46,7 +46,7 @@ const { open, checker, toShop } = require("./lib");
         c: Math.round((document.querySelector('#head .cal-day[data-day="2026-10-21"]') || hc).getBoundingClientRect().top) });
       if (performance.now() - t0 < 600) requestAnimationFrame(tick);
     };
-    requestAnimationFrame(tick);
+    tick();   // 押す前の一枚は、その場で撮る（次のコマを待つと、混んだときに押したあとの姿から始まって時々赤い）
   });
   const seen = async () => { await page.waitForTimeout(750); return page.evaluate(() => window.__w); };
   /** 始まりと終わりのあいだに、何コマ違う背を通ったか。 */
