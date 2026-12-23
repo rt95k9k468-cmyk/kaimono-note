@@ -145,6 +145,7 @@ const TABS = ["archive", "todo", "list", "diet"];
   const leave = async (seat, before) => {
     await page.evaluate((s) => KN.app.showScreen(s), seat);
     await page.waitForTimeout(700);
+    await page.waitForFunction(() => !document.querySelector(".screen.is-under, .sheet"), null, { timeout: 5000 });   // 混んだ機械では、席の移りがまだ終わっていない（途中の画面は写さない決まり）
     if (before) await page.evaluate(before);
     await page.evaluate(() => caches.delete("kurashi-face"));
     await hidden(true);
