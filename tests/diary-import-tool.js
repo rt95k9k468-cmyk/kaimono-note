@@ -11,7 +11,7 @@
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/diary-import-tool.js */
 const zlib = require("zlib");
 const { chromium } = require("playwright");
-const { checker, ensureServer } = require("./lib");
+const { checker, ensureServer, URL: HOME } = require("./lib");
 
 /** zip を組む（中央の目録つき）。deflate なら method 8。 */
 function zipOf(files) {
@@ -56,7 +56,7 @@ const TXT = "2021年7月31日 土曜日\nテキストの一日め。\n\n二段�
   const page = await (await browser.newContext({ serviceWorkers: "block" })).newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
-  await page.goto("http://localhost:8765/tools/diary-import.html");
+  await page.goto(HOME.replace("index.html", "tools/diary-import.html"));
   await page.waitForTimeout(300);
 
   const zip = zipOf([

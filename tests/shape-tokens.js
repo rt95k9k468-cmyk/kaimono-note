@@ -31,7 +31,8 @@ t.check("カード（角・影・囲む線）に戻さない", !boxed.length, bo
 
 const on = (sel) => has(sel).map((r) => r.body).join(";");
 t.check("選んだ駒（.seg・.chip）は墨の塗りに、その上の字の色", ['.seg-btn[aria-pressed="true"]', '.chip[aria-pressed="true"]'].every((x) => /background(?:-color)?:\s*var\(--c-sel\)/.test(on(x)) && /color:\s*var\(--c-sel-on\)/.test(on(x))));
-t.check("面を替える字の列（今日｜週｜月・これから｜記録）は塗らない", /background:\s*none/.test(on('.wk-faces .seg-btn[aria-pressed="true"]')) && !/background/.test(on('#screen-social .sc-tab[aria-pressed="true"]')));
+t.check("面の切り替え（今日｜週｜月・これから｜記録）は塗らず、いまの面を 4px の墨の罫で言う", /background:\s*none/.test(on(':is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"]'))
+  && /height:\s*4px/.test(on(':is(.wk-faces .seg-btn, #screen-social .sc-tabs .sc-tab)[aria-pressed="true"]::before')) && /min-width:\s*44px/.test(on(".wk-faces .seg-btn")));
 
 const diet = read("js/screen-diet.js");
 t.check("体重の期間は `.seg`（丸札に戻さない）",

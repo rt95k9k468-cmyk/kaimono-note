@@ -6,12 +6,12 @@
    続けて同じものは一件にまとめて数える・日記の道のものは種類だけ・50件まで・
    設定の一覧に出てコピーできる・書き出しに乗らない。「データを消す」の口は無い。
    使用量：日記と並べて AI の原文の字数・iPhone の枠の何割か・6割を越えたら一行（色は変えない）。 */
-const { open, checker } = require("./lib");
+const { open, checker, URL: HOME } = require("./lib");
 
 (async () => {
   const t = checker("settings");
   const { browser, ctx, page, errors } = await open({ unfold: ["monthExport", "calShortcut"] });
-  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:8765" });
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(HOME).origin });
   const top = ".set-layer:last-child";
   const rowOf = (text) => page.locator(`${top} .set-row`, { hasText: text }).first();
   const openSettings = async (from) => {

@@ -11,7 +11,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const zlib = require("zlib");
 
-const PORT = 8765;
+const PORT = Number(process.env.KN_PORT) || 8765;  // KN_PORT：別の置き場の写しを、手元の編集とぶつからずに試す（tools/rig/snap.sh）
 const ROOT = path.resolve(__dirname, "..");
 const URL = `http://localhost:${PORT}/index.html`;
 

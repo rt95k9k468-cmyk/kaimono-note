@@ -41,16 +41,16 @@ async function extra(){
 }
 const VIEWS={phone:{w:393,h:793,top:0,bottom:34,touch:1,bar:59},pad:{w:820,h:1180,top:24,bottom:20,touch:1},desk:{w:1440,h:900,top:0,bottom:0},small:{w:375,h:647,top:0,bottom:0,touch:1,bar:20},side:{w:852,h:393,top:0,bottom:21,l:59,touch:1}};
 let browser;const ctxs={};
-async function getCtx(key){ // key: phone/light/0  (view/theme/dayoffset)
+async function getCtx(key){ // key: phone/light/0/14:20/xl  (view/theme/dayoffset/時刻/字の大きさ)
   if(ctxs[key])return ctxs[key];
   return ctxs[key]=(async()=>{
-    const [v,theme,off="0",clk="14:20"]=key.split("/");const V=VIEWS[v];
+    const [v,theme,off="0",clk="14:20",size="std"]=key.split("/");const V=VIEWS[v];
     const ctx=await browser.newContext({serviceWorkers:"block",viewport:{width:V.w,height:V.h},deviceScaleFactor:+(process.env.DPR||1),...(V.touch?{hasTouch:true,isMobile:true}:{}),timezoneId:"Asia/Tokyo"});
     await ctx.addInitScript(()=>{try{localStorage.setItem("kn-export-nudge","9999-12-31");localStorage.setItem("kn-moment-seen","9999-12-31");sessionStorage.setItem("kn-book-first","off");if(!sessionStorage.getItem("kn-todo-face"))sessionStorage.setItem("kn-todo-face","today")}catch(_){}});
     const page=await mk(ctx,V,+off,clk);
     await page.goto(U);await page.waitForFunction(()=>window.KN&&KN.store&&KN.app);await page.waitForTimeout(400);
     await page.evaluate(`(${seedSrc.trim()})()`);await page.evaluate(`(${extra.toString()})()`);
-    await page.evaluate(()=>{KN.store.update(s=>{s.settings.textSize="std"})});await page.waitForTimeout(1200);await page.close();
+    await page.evaluate(z=>{KN.store.update(s=>{s.settings.textSize=z})},size);await page.waitForTimeout(1200);await page.close();
     return {ctx,V,off:+off,clk,theme};
   })();
 }

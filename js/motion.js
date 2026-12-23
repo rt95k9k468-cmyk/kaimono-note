@@ -699,10 +699,10 @@
      （`::before`）を、もといた箱から滑らせる。書くのはそのボタンの上だけ（--seg-dx / --seg-sx）。
      --------------------------------------------------------------- */
   document.addEventListener("click", (e) => {
-    const b = e.target && e.target.closest && e.target.closest(".seg > .seg-btn");
+    const b = e.target && e.target.closest && e.target.closest(".seg > .seg-btn, .sc-tabs > .sc-tab");
     if (!b || still() || b.getAttribute("aria-pressed") === "true") return;
     const seg = b.parentElement;
-    const was = seg.querySelector(':scope > .seg-btn[aria-pressed="true"]');
+    const was = seg.querySelector(':scope > [aria-pressed="true"]');
     if (!was) return;
     const a = was.getBoundingClientRect(), at = b.getBoundingClientRect();
     const cx = at.left + at.width / 2, cy = at.top + at.height / 2;
@@ -710,7 +710,7 @@
     const look = () => {
       /* 組み直されていれば、押した場所にいるのは新しいボタン。 */
       const hit = document.elementFromPoint(cx, cy);
-      const now = hit && hit.closest && hit.closest('.seg > .seg-btn[aria-pressed="true"]');
+      const now = hit && hit.closest && hit.closest(':is(.seg > .seg-btn, .sc-tabs > .sc-tab)[aria-pressed="true"]');
       if (!now) { if (++tries < 30) requestAnimationFrame(look); return; }
       const r = now.getBoundingClientRect();
       if (!r.width) return;

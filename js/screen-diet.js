@@ -751,14 +751,13 @@
     const tw = sum.trendPerWeek, goal = sum.goal.targetKg, now = sum.ma7Now;
     const toward = goal != null && tw != null && now != null && Math.abs(now - goal) >= 0.1
       && (now > goal ? tw < -0.03 : tw > 0.03);
-    const extra = [w && w.source === "health" ? "ヘルスケア" : "", w && w.fat != null ? `体脂肪 ${w.fat.toFixed(1)}%` : ""].filter(Boolean).join("・");
     /* 「この傾きなら◯kg は◯日ごろ」は出さない（目標の紙の「その日はおよそ◯kg」は残す）。 */
     const sec = node(html`
       <span class="hl-hero-in">
         <span class="hl-hero-h diet-hero-label">${icon("scale")}${when === "今日" ? "" : when + "の"}体重</span>
         <span class="hl-hero-v diet-hero-value"><b class="mono-num">${w ? kg(wk) : "—"}</b><small>kg</small></span>
-        <span class="hl-hero-s"><span>${sum.avgWindowDays}日平均 <b>${now == null ? "—" : now.toFixed(1)}</b></span>・<span><b class="${toward ? "is-toward" : ""}">${tw == null ? "—" : signed(tw, 1)}</b> /週</span></span>
-        ${extra ? html`<span class="hl-hero-s is-sub">${extra}</span>` : ""}
+        <span class="hl-hero-s"><span>${sum.avgWindowDays}日平均 <b>${now == null ? "—" : now.toFixed(1)}</b></span>・<span><b class="${toward ? "is-toward" : ""}">${tw == null ? "—" : signed(tw, 1)}</b> /週</span>${
+          w && w.fat != null ? html`・<span>体脂肪 <b>${w.fat.toFixed(1)}</b>%</span>` : ""}</span>
         ${KN.util.raw(spark(card.day, sum.avgWindowDays))}
       </span>
     `);
@@ -785,36 +784,31 @@
   /* ---------------- 食事のカード ----------------
 
      合計と、入れた枠の色の帯。帯は総消費に対する割合（分からない日・超えた日は摂取が全体）。
-     区分の色は下の「今日の食事」の台と同じなので、凡例は置かない。目安があれば残り／超過。
+     どの色がどの枠かは、下の行の罫が同じ色・同じ長さで言う（slotViewRow の --k）。目安があれば残り／超過。
      押すと「食事を書く」の紙。 */
   function renderKcal(host, card) {
     const t = card.totals, rem = card.remaining, sp = D.energySplit(card.day);
-    const st = D.slotTotals(card.day);
-    const names = SLOTS.filter((sl) => store.slotMemo(card.day, sl.id) || (st && st[sl.id])).map((sl) => sl.short)
-      .concat(card.drinkTotals && card.drinkTotals.kcal > 0 ? ["お酒"] : []);
     const fill = sp ? Math.min(100, sp.parts.reduce((a, x) => a + x.pct, 0)) : 0;
     /* 総消費と比べる数なので、お酒のぶんも入れた一日の摂取（帯の飲酒の色と同じ）。 */
     const drinkK = card.drinkTotals ? card.drinkTotals.kcal : 0;
     const intakeK = t ? t.kcal + drinkK : (drinkK > 0 ? drinkK : null);
-    /* 帯の色は帯の真下の点で言う（名前の並びだけでは朝とお酒が読み分けられなかった）。 */
-    const KEY = { breakfast: "朝", lunch: "昼", dinner: "夜", snack: "間食", other: "ほか", drink: "お酒" };
-    const key = sp ? sp.parts.map((x) => `<span style="flex-grow:${x.kcal}"><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
+    /* 行の無いものだけ、帯の下に名前。 */
+    const KEY = { other: "ほか", drink: "お酒" };
+    const key = sp ? sp.parts.filter((x) => KEY[x.id]).map((x) => `<span><i class="chip-dot is-${x.id}"></i>${KEY[x.id]}</span>`).join("") : "";
     /* たんぱく質：目標の P か、無ければ体重×1.6g（目安の札と同じ置き方）に対して。数の無い日は出さない。 */
     const g = store.get().diet.goal, lw = store.latestWeight();
     const pGoal = g.pTarget || (lw ? Math.round(lw.kg * 1.6) : null);
     const pPct = t && t.p > 0 && pGoal ? Math.round((t.p / pGoal) * 100) : null;
     const sec = node(html`
       <span class="hl-hero-in">
-        <span class="hl-hero-h">${icon("meal")}${dayName(card.day) === "今日" ? "" : dayName(card.day) + "の"}食事</span>
+        <span class="hl-hero-h">${icon("meal")}${dayName(card.day) === "今日" ? "" : dayName(card.day) + "の"}食事${rem ? html`<span class="hl-hero-s is-rem ${rem.kcal < 0 ? "is-over" : ""}">${rem.kcal >= 0
+          ? `残り ${rem.kcal.toLocaleString()}` : `${Math.abs(rem.kcal).toLocaleString()} 超過`}</span>` : ""}</span>
         <span class="hl-hero-v">${t && (t.estimated || t.low != null) ? html`<small class="is-about">約</small>` : ""}<b class="mono-num">${intakeK != null ? Math.round(intakeK).toLocaleString() : "—"}</b><small>kcal</small></span>
-        ${key ? "" : html`<span class="hl-hero-s">${names.join("・")}</span>`}
-        ${rem ? html`<span class="hl-hero-s is-rem ${rem.kcal < 0 ? "is-over" : ""}">${rem.kcal >= 0
-          ? `残り ${rem.kcal.toLocaleString()}` : `${Math.abs(rem.kcal).toLocaleString()} 超過`}</span>` : ""}
         <span class="hl-foot ${t && t.p > 0 ? "is-mid" : ""}"><span class="hl-stack ${sp && sp.over ? "is-over" : ""}" role="img" aria-label="${sp
           ? (sp.known ? `総消費${Math.round(sp.burned).toLocaleString()}kcalのうち、摂取${sp.intake.toLocaleString()}kcal` : `摂取${sp.intake.toLocaleString()}kcalの内わけ`)
           : "まだ"}"><span class="hl-stack-fill" style="width:${fill.toFixed(1)}%">${KN.util.raw(sp ? sp.parts.map((x) =>
             `<i class="is-${x.id}" style="flex-grow:${x.kcal}"></i>`).join("") : "")}</span></span>${key
-          ? html`<span class="hl-key" style="min-width:${fill.toFixed(1)}%">${KN.util.raw(key)}</span>` : ""}</span>
+          ? html`<span class="hl-key" style="width:${fill.toFixed(1)}%">${KN.util.raw(key)}</span>` : ""}</span>
         ${t && t.p > 0 ? html`<span class="hl-prot">
           <span class="hl-prot-h">たんぱく質<b class="mono-num">${Math.round(t.p)}</b><small>g</small>${pPct != null
             ? html`<b class="hl-prot-pct mono-num">${pPct}<small>%</small></b>` : ""}</span>
@@ -2530,11 +2524,14 @@
   /** 見るだけの一行。Daily Log と同じで、書いてあることをそのまま紙に
       置きます——タップすると、その枠がその場で書く欄になります
       （editSlotInline）。カルーセルの前日・翌日（peek）は押せません。 */
-  function slotViewRow(day, sl, text, kcal, tappable) {
-    /* 行（60px）：枠の色を敷いた 46px の台に絵・名前（16px 太）・書いたもの・右に kcal。まだ書いていない枠は
+  /** 帯の中の、その枠の割合（%）。 */
+  const slotPct = (sp, id) => { const x = sp && sp.parts.find((q) => q.id === id); return x ? x.pct : 0; };
+
+  function slotViewRow(day, sl, text, kcal, tappable, pct) {
+    /* 左の列に絵・名前・書いたもの・右に kcal。行の頭の罫は、上の帯の自分のぶんと同じ色・同じ長さに太る（--k は 0〜1）。まだ書いていない枠は
        名前だけで、右に＋の丸（「—」や「まだ」を並べない）。書いたものは折り返して全部見せる（Daily Log と同じ）。 */
     const row = node(html`
-      <div class="diet-slot diet-slot-view" data-slot="${sl.id}"
+      <div class="diet-slot diet-slot-view ${pct ? "is-k" : ""}" data-slot="${sl.id}" ${pct ? U.raw(`style="--k:${(pct / 100).toFixed(3)}"`) : ""}
            ${tappable ? U.raw('role="button" tabindex="0"') : ""}
            ${text ? "" : html`aria-label="${sl.label}を書く"`}>
         <span class="diet-slot-ico">${icon(sl.ico)}</span>
@@ -2750,7 +2747,7 @@
       if (changed) KN.motion.fire("save");
       if (swap && box.isConnected) {
         const st = D.slotTotals(day);
-        box.replaceWith(slotViewRow(day, sl, store.slotMemo(day, sl.id), st ? st[sl.id] : 0, true));
+        box.replaceWith(slotViewRow(day, sl, store.slotMemo(day, sl.id), st ? st[sl.id] : 0, true, slotPct(D.energySplit(day), sl.id)));
       }
       if (swap && !handoff && heldRender) render();
     }
@@ -2790,10 +2787,11 @@
     const peek = !!(opts && opts.peek);
 
     if (!inSheet) {
+      const sp = D.energySplit(day);
       SLOTS.forEach((sl) => {
         const text = store.slotMemo(day, sl.id);
         const kcal = st ? st[sl.id] : 0;
-        host.append(slotViewRow(day, sl, text, kcal, !peek));
+        host.append(slotViewRow(day, sl, text, kcal, !peek, slotPct(sp, sl.id)));
       });
       return { boxes: [], flush: () => false };
     }
