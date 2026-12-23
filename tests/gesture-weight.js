@@ -415,6 +415,13 @@ const { open, checker, toShop } = require("./lib.js");
   await T("touchStart", q); await wait(1400); await T("touchEnd"); await wait(700);
   c.check("行の長押し：長く押さえて離しても、小窓は開いたまま", (await menu()).n > 2);
   await tp.keyboard.press("Escape"); await wait(400);
+  /* 途中で指を取り上げられても（通知・電話）、次の一押しは効く。 */
+  await T("touchStart", q); await wait(900);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] }); await wait(300);
+  await tp.keyboard.press("Escape"); await wait(500);
+  await T("touchStart", q); await wait(40); await T("touchEnd"); await wait(700);
+  c.check("行の長押し：指を取り上げられたあとの一押しも効く", await tp.evaluate(() => document.querySelectorAll(".sheet.is-open").length === 1));
+  await tp.evaluate(() => { const b = document.querySelector(".sheet.is-open .js-close"); if (b) b.click(); }); await wait(600);
   await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
   await tp.evaluate(() => [...document.querySelectorAll(".tl-open")].find((x) => x.textContent.includes("押さえる用事")).click()); await wait(900);
   q = await spotOf(".sheet.is-open .js-menu");

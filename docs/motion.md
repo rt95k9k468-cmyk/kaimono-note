@@ -482,7 +482,8 @@ iOS の Safari は `navigator.vibrate` を持たない。iOS 18 から、
   行から行へ滑らせて選べる（中で送る長い小窓だけは送るほう）。小窓の口には
   `aria-haspopup="menu"` を書く——それだけで効く（開くのは口の `click`）。
 - なぞる指の動きは `document` の捕まえる段で止める（渡すと、紙が一緒に引かれて小窓ごと逃げる）。決めるのは `touchend`
-  （iPhone では写真を選ぶ・写すが `pointerup` の中で動かない）。離したあとの click を食べる見張りは、作りものの click を通す。
+  （iPhone では写真を選ぶ・写すが `pointerup` の中で動かない）。同じ指からあとで来る本物の click は `KN.motion.eatClick()` で
+  捨てる——捨てないと「写す」が二度効く。iPhone は、指を置いたあとで付けた見張りの `preventDefault` を聞かないことがある。
 
 ### ✓は、続けて押せる（`app.js` の `KN.app.holdTick`・`tests/shop-tuck.js`）
 

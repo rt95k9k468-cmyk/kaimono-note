@@ -1892,6 +1892,7 @@
       const b = e.pointerType === "touch" && e.isPrimary && e.target.closest(".note-pop-item");
       if (b && pop.scrollHeight <= pop.clientHeight + 1) slideMenu(pop, e.pointerId, b);
     }, { passive: true });
+    pop.addEventListener("touchmove", () => {}, { passive: false });   // iPhone は触れる前から居る見張りにだけ、送りを止めさせる
     cover.addEventListener("click", (e) => {
       close();
       /* 紙の足もとのボタンの上を押したなら、小窓で決めた値のまま、そのボタンも押す（時刻を回して「保存」が一手）。 */
@@ -2027,14 +2028,12 @@
       if (!f) continue;
       const list = f();
       if (!list.length) return null;
-      /* 指を離したあとの合成の click が、出たばかりの小窓の覆いに当たって閉じる。それを一度だけ食べる。 */
-      /* 新しく押したら（pointerdown）もう食べない。 */
-      const off = () => { window.removeEventListener("click", eat, true); window.removeEventListener("pointerdown", off, true); };
-      const eat = (e) => { if (!e.isTrusted) return; off(); e.preventDefault(); e.stopPropagation(); };   // なぞって決めた行の click（作りもの）は通す
-      window.addEventListener("click", eat, true);
-      window.addEventListener("pointerdown", off, true);
-      const soon = () => setTimeout(off, 600);
-      if (held) window.addEventListener("pointerup", soon, { once: true, capture: true }); else soon();
+      /* 指を離したあとの click が、出たばかりの小窓の覆いに当たって閉じる。それを一度だけ食べる。 */
+      const ENDS = ["pointerup", "pointercancel"], up = (e) => {   // 取り上げられた指（pointercancel）には click は来ない
+        ENDS.forEach((t) => window.removeEventListener(t, up, true));
+        if (e.type === "pointerup") KN.motion.eatClick();
+      };
+      if (held) ENDS.forEach((t) => window.addEventListener(t, up, true)); else KN.motion.eatClick();
       return popMenu(n, list, null, n);
     }
     return null;
@@ -2064,6 +2063,7 @@
       if (e.pointerType === "touch" && e.type === "pointerup") return;
       if (e.type === "touchend") still(e);
       HAND.forEach(([t, f]) => document.removeEventListener(t, f, true));
+      KN.motion.eatClick();
       const b = on;
       mark(null);
       if (b && !/cancel/.test(e.type)) b.click();

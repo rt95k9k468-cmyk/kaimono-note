@@ -699,6 +699,16 @@
      （`::before`）を、もといた箱から滑らせる。書くのはそのボタンの上だけ（--seg-dx / --seg-sx）。
      面の札（.wk-faces・.sc-nav）は組をまたいでも一本の下線で、札の下の中身も同じ向きから寄る（turn）。
      --------------------------------------------------------------- */
+  /** 指の手つきで決めたあと、ブラウザが同じ指から出す本物の click を捨てる（二度は押さない。作りものの click は通す）。
+      iPhone は、指を置いたあとで付けた見張りの preventDefault を聞かないことがあるので、いつもこれで受ける。
+      次に触れたら（pointerdown）もう捨てない。 */
+  function eatClick() {
+    const eat = (e) => { if (e.isTrusted) { off(); e.preventDefault(); e.stopPropagation(); } };
+    const off = () => { clearTimeout(tm); window.removeEventListener("click", eat, true); window.removeEventListener("pointerdown", off, true); };
+    const tm = setTimeout(off, 600);
+    window.addEventListener("click", eat, true);
+    window.addEventListener("pointerdown", off, true);
+  }
   /** 面が替わった：中身が行く向きから少しだけ寄って入る。dir … 1＝右の札・奥へ、-1＝左の札・戻る。
       `translate` で動かす（指につく器が握る transform と取り合わない。docs/traps.md）。 */
   function turn(el, dir) {
@@ -769,10 +779,7 @@
     light(s.at, false);
     if (go) s.at.click();                      // 決めるのは、押したときと同じ道
     if (!s.all.some((b) => b.getAttribute("aria-pressed") === "true")) light(s.was, true);
-    /* 少しだけ滑らせて離した指には、ブラウザも click を出す。二度は押さない。 */
-    const eat = (ev) => { if (ev.isTrusted && ev.target.closest && ev.target.closest(".seg")) { ev.preventDefault(); ev.stopPropagation(); } };
-    window.addEventListener("click", eat, true);
-    setTimeout(() => window.removeEventListener("click", eat, true), 60);
+    eatClick();                                // 少しだけ滑らせて離した指には、ブラウザも click を出す
   }
   document.addEventListener("pointerdown", (e) => {
     const b = !scrub && e.isPrimary && !e.button && e.target.closest && e.target.closest(".seg > .seg-btn"), seg = b && b.closest(SCRUB);
@@ -798,7 +805,7 @@
     });
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・
