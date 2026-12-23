@@ -319,8 +319,7 @@ JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書�
   ドラムより小さく。試験は `tests/feel-sound.js`（音を作るのは motion.js だけ・`snd` の行はこの表にある・
   タブを開いても鳴らない・並べ替えと時間割で「ぽっ」「ことっ」）。
 - **音の口（`KN.motion.wakeSound()`）は指を置いたときに作る**。iPhone は指で触れる前の音を出さない。持ち上げは
-  長押しの途中なので、`pointerdown`（`reorder.js` の `arm`・`screen-todo.js` の `wireDrag`・`day-road.js` の
-  `wireCarry`）で作る。ドラムは `touchstart` と `touchend`。
+  長押しの途中なので、`pointerdown`（`reorder.js` の `arm`・`screen-todo.js` の `wireDrag`）で作る。ドラムは `touchstart` と `touchend`。
 - **ただし iPhone が口を開けさせるのは、指を離したとき（`touchend`）だけ**（iOS 9 から。置いたときは閉じたまま）。
   作った口は `motion.js` が次の `touchend` で開け直す——一度めの持ち上げは黙り、二度めから鳴る。開け直さないと、
   その日にドラムを回していなければ「ぽっ」「ことっ」が鳴らない（試験は偽物の口なので
