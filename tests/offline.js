@@ -230,6 +230,7 @@ const TABS = ["archive", "todo", "list", "diet"];
     await p.waitForFunction(() => !document.getElementById("kn-face") && !window.KN_FACE, null, { timeout: 5000 }).catch(() => {});
     await p.waitForTimeout(1500);
     return p.evaluate(() => ({ face: !!document.getElementById("kn-face"), tr: localStorage.getItem("kurashi-face-try"), seat: KN.app.activeScreen(),
+      kind: (KN.errlog.launches().pop() || {}).face,
       top: KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop,
       root: [...document.documentElement.attributes].map((a) => `${a.name}=${a.value.split(/[ ;]+/).sort().join(" ")}`).sort().join("|"),
       /* 開いたときの動きの札は、顔から溶けて出る回には付かない（もう満ちている）。 */
@@ -245,6 +246,7 @@ const TABS = ["archive", "todo", "list", "diet"];
   const b2 = await built(p2);
   await p2.close();
   t.check("顔：組み上がったら消え、印も残らない・居た席と送り位置", !b1.face && !b1.tr && b1.seat === "list" && b1.top === 160, JSON.stringify([b1.face, b1.tr, b1.seat, b1.top]));
+  t.check("顔：困ったときの記録に、出たか・出なかったかが残る", b1.kind === "whole" && b2.kind === "", JSON.stringify([b1.kind, b2.kind]));
   t.check("顔：組み上がった画面は、顔の無い起動と一字も違わない", b1.dom === b2.dom && b1.root === b2.root,
     b1.root !== b2.root ? `${b1.root} ／ ${b2.root}` : (() => { let i = 0; while (b1.dom[i] === b2.dom[i] && i < b1.dom.length) i++; return `${b1.dom.slice(i - 60, i + 60)} ／ ${b2.dom.slice(i - 60, i + 60)}`; })());
   /* 顔が出ているあいだの一押し：組み終えたら、同じ物だけ押し直す。見えていた物と違えば何もしない。 */

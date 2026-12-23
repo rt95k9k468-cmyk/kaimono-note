@@ -129,7 +129,11 @@
       本物のかわりに写しを拾う。外してから戻すまで一続き（描く番が来ない）なので、画面には出たまま。 */
   let el = null;
   function off() {
-    if (window.KN_FACE_TAP) window.KN_FACE_TAP.end();   // ここから先の一押しは、組み終えた本物に届く
+    const tap = window.KN_FACE_TAP;
+    if (tap) {
+      tap.end();   // ここから先の一押しは、組み終えた本物に届く。届いたら、控えのほうは捨てる
+      addEventListener("pointerdown", () => { tap.x = null; }, { capture: true, once: true });
+    }
     el = document.getElementById("kn-face");
     if (el) el.remove();
   }
