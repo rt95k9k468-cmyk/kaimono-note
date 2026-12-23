@@ -302,6 +302,27 @@ const { open, checker } = require("./lib");
       return out;
     });
     t.check("点検13：長い用事の紙でも「保存」は下に見える・打っているあいだは貼らない", foot.seen && foot.pos === "sticky" && foot.typing === "static", JSON.stringify(foot));
+    /* 打っているあいだ足もとが隠れていれば、頭の右に同じ釦（鍵盤を閉じる一手を省く）。変えていない紙（閉じる）には出さない。
+       送って足もとが見えたら引っこむ。押せば足もとを押したのと同じ。 */
+    const ok = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.documentElement;
+      const sh = [...document.querySelectorAll(".sheet.is-open")].pop(), up = sh.querySelector(".sheet-ok"), body = sh.querySelector(".sheet-body");
+      /* 台本では欄に触れていないと .kb-open がすぐ外れるので、見る拍ごとに付け直す。 */
+      const seen = async () => { root.classList.add("kb-open"); await wait(90); return up.getClientRects().length ? up.textContent : ""; };
+      const out = { rest: up.getClientRects().length ? up.textContent : "" };
+      root.classList.add("kb-open"); body.scrollTop = 0; await wait(200);
+      out.same = await seen();                                                    // 変えていない（足もとは「閉じる」）
+      const t = sh.querySelector(".js-title"); t.value = "長い用事を直す"; t.dispatchEvent(new Event("input", { bubbles: true })); await wait(250);
+      out.typing = await seen(); out.h = Math.round(up.getBoundingClientRect().height);
+      body.scrollTop = body.scrollHeight; await wait(200);
+      out.end = await seen(); body.scrollTop = 0; await wait(200);
+      await seen(); up.click(); await wait(500);
+      root.classList.remove("kb-open");
+      out.saved = KN.store.get().todos.some((x) => x.title === "長い用事を直す");
+      return out;
+    });
+    t.check("打っているあいだ、隠れた「保存」は頭の右に（変えていなければ出さない・足もとが見えたら引っこむ・押せば保存）",
+      !ok.rest && !ok.same && ok.typing === "保存" && ok.h >= 44 && !ok.end && ok.saved, JSON.stringify(ok));
     /* 貼った帯の地は紙の地と同じ（四隅の丸いカードは --c-surface。帯だけ --c-sheet の四角が「保存」の後ろに出ていた。2026年12月の精読） */
     t.check("貼った帯の地は紙の地と同じ（＋のカード）", foot.bg[0] === foot.bg[1], JSON.stringify(foot.bg));
     await page.keyboard.press("Escape");

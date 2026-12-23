@@ -979,6 +979,25 @@
     return null;
   }
 
+  /** 打っているあいだ（.kb-open）、足もとの主の釦が鍵盤の下に隠れている紙は、頭の右に同じ釦を出す——鍵盤を閉じる一手を省く。
+      見えているあいだと「閉じる」（変えていない直す紙。× がある）には出さない。字と押せるかは足もとの写し。 */
+  function topOk(el, foot) {
+    const main = foot.querySelector(".btn-primary");
+    if (!main || typeof IntersectionObserver !== "function") return;
+    const up = node(html`<button type="button" class="sheet-ok" hidden></button>`);
+    let seen = true;
+    const say = () => {
+      const w = main.textContent.trim();
+      if (up.textContent !== w) up.textContent = w;
+      up.disabled = main.disabled;
+      up.hidden = seen || !w || w === "閉じる";
+    };
+    up.addEventListener("click", () => main.click());
+    el.querySelector(".sheet-title").after(up);
+    new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: el.querySelector(".sheet-body"), threshold: [0, .6, 1] }).observe(main);
+    new MutationObserver(say).observe(main, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  }
+
   function sheet(opts) {
     const { title, titleMark, hero, menu, content, footer, onClose, guard } = opts || {};
     if (pageHost && opts && opts.as !== "dialog" && !hero && !menu && pageHost.wants()) {
@@ -1038,6 +1057,7 @@
       const foot = node(html`<div class="sheet-foot"></div>`);
       foot.append(footer);
       el.querySelector(".sheet-body").append(foot);
+      topOk(el, foot);
     }
 
     /* Each sheet opened over another gets its own storey. Without this every

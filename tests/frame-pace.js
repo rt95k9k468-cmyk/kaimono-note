@@ -145,7 +145,7 @@ async function once() {
       const p = S.addProduct({ name: `品物 ${i + 1}` });
       if (p) S.addItem(p.id);
     }
-    KN.app.showScreen("archive");
+    KN.app.showScreen("todo");
   });
   await page.waitForTimeout(800);
 

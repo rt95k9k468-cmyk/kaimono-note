@@ -293,6 +293,7 @@
       ),
       KN.sky ? S.more("空の写真の出典", "Wikimedia Commons ／ " + KN.sky.credits()
         .map((c) => `${c.name}：${c.author}「${c.title}」${c.license}（${c.url}）`).join(" ／ ")) : null,
+      ...(KN.keys && matchMedia("(any-pointer: coarse)").matches ? [head("指"), card(navRow({ title: "動きの一覧", onTap: () => KN.keys.fingers() }))] : []),
       /* 一文字の近道（js/keys.js。WCAG 2.1.4）。指だけの端末には出さない。 */
       ...(KN.keys && matchMedia("(any-pointer: fine)").matches ? [head("キーボード"), card(switchRow({
         title: "一文字の近道", on: KN.keys.on(),

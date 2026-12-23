@@ -261,6 +261,15 @@
     return el;
   }
 
+  /** いる席のはじめへ：ほかの日なら今日、送ってあればいちばん上。どちらでもなければ false。 */
+  function toStart() {
+    const day = document.querySelector("#head .js-go-today"), el = scrollerOf(activeScreen());
+    const away = !!day && day.getClientRects().length > 0, down = !!el && el.scrollTop > 8;
+    if (away) day.click();
+    if (down) glideToTop(el);
+    return away || down;
+  }
+
   function buildTabs() {
     const bar = document.getElementById("tabbar");
     bar.innerHTML = "";
@@ -277,9 +286,8 @@
       btn.addEventListener("click", () => {
         /* 続きの面（買うもの・価格）に居るときは、その席へ帰る。 */
         if (t.holds && t.holds.indexOf(active) >= 0) show(t.id);
-        /* いま居る席をもう一度押したら、その画面に言います（やること：
-           時間割 ⇄ 一日の道。docs/todo-timeline.md）。断られたら今までどおり。 */
-        else if (active === t.id && KN.screens[t.id].again && KN.screens[t.id].again()) { /* 画面が受けた */ }
+        /* いる席をもう一度＝はじめへ。まず画面が受け（daily は「いま」、notes・social は面を戻る）、次に今日へ、送ってあれば上へ。 */
+        else if (active === t.id && ((KN.screens[t.id].again && KN.screens[t.id].again()) || toStart())) { /* 受けた */ }
         else show(t.id);
         /* 押した席の絵が、一度だけその絵らしく応える（base.css の「押した席の
            絵が応える」）。いま居る席をもう一度押しても応えます——押したことへの

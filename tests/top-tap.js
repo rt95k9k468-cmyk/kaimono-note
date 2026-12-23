@@ -1,6 +1,7 @@
 /* 上のきわ（状態バー）を押すと上へ。iOS は文書を上へ送るので、1px 送って待ち、0 に
    なったら送る器を上へ戻す（app.js の watchTopTap）。紙が開いていれば紙の本体を送る
    （長いノート。2026年10月4日）。タッチの端末としてだけ働くので touch で開く。
+   いる席をもう一度押したときも、はじめ（今日・いちばん上）へ。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/top-tap.js */
 const { open, checker } = require("./lib");
@@ -132,6 +133,46 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(1600);
   const listAfter = await page.evaluate(() => KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop);
   t.check("紙を閉じた拍に窓が 0 へ戻っても、一覧は頭へ送らない", listY > 0 && listAfter === listY, `${listY} → ${listAfter}`);
+
+  /* いる席をもう一度押す＝はじめへ（親指の届く所から上へ。前は health・archive・notes・social で何も起きなかった）。ほかの日に居れば今日へ。 */
+  for (const seat of ["archive", "notes", "social", "diet"]) {
+    await page.evaluate((s) => KN.app.showScreen(s), seat);
+    await settled(seat);
+    await page.evaluate((s) => { if (s === "notes") document.querySelector('.tab[data-tab="notes"]').click(); }, seat);   // 「すべて」の面から、まずホームへ
+    await page.waitForTimeout(400);
+    const from = await page.evaluate(() => {
+      const el = KN.app.scrollerOf(document.querySelector(".screen.is-active")), pad = document.createElement("div");
+      pad.style.cssText = "flex:none;height:3000px"; el.append(pad); el.scrollTop = 900;
+      return el.scrollTop;
+    });
+    await page.evaluate((s) => document.querySelector(`.tab[data-tab="${s}"]`).click(), seat);
+    await page.waitForTimeout(1500);
+    const to = await page.evaluate(() => KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop);
+    t.check(`いる席をもう一度押すと、いちばん上へ（${seat}）`, from > 500 && to < 2, `${from} → ${to}`);
+  }
+  /* ほかの日に居れば今日へ（daily は自分の again が受ける。台本では面を固めてあるので、ここでは health で見る）。 */
+  const day = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    KN.app.showScreen("diet"); await wait(700);
+    const y = KN.util.shiftDay(KN.util.todayKey(), KN.util.dayOfWeek(KN.util.todayKey()) === 1 ? 1 : -1);
+    document.querySelector(`#head .cal-day[data-day="${y}"]`).click(); await wait(600);
+    const away = KN.screens.diet.day() === y;
+    document.querySelector('.tab[data-tab="diet"]').click(); await wait(700);
+    return [away, KN.screens.diet.day() === KN.util.todayKey()].join();
+  });
+  t.check("ほかの日に居れば、今日へ", day === "true,true", day);
+
+  /* 画面に書いていない手つきは、設定 → 表示・操作 の「動きの一覧」で引ける（指の端末だけ）。 */
+  const list = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "look" }]); await wait(700);
+    const row = [...document.querySelectorAll("#screen-settings .set-row")].find((b) => b.textContent.trim() === "動きの一覧");
+    if (!row) return "行が無い";
+    row.click(); await wait(700);
+    const rows = [...document.querySelectorAll(".sheet.is-open .keys-row")];
+    return `${rows.length} ${rows.every((r) => r.children[0].textContent && r.children[1].textContent && r.scrollWidth <= r.clientWidth)} ${rows[0] && rows[0].textContent}`;
+  });
+  t.check("指の動きの一覧：七つ・はみ出さない", list === "7 true ＋を押したまま上へ書く物を選ぶ", list);
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();
