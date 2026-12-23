@@ -12,10 +12,8 @@
    - 場所：やること（済んだものも）・買うもの（品物と価格）・daily
      （日記の本文・積み上げ）・からだ（食べたもの・メモ・お酒）・ノート
      （題・本文・ノートブック・タグ。行を押すとノートの席でそのノートを開く）。
-   - 「2025年9月」「去年の夏」「先月」のような**過去の**日付の言葉は、
-     daily のその月へ飛ぶ口として出します。`when-parse` は先の日しか
-     読まない決めごとなので、ここに過去だけを読む別の読み方（`pastWhen`）
-     を持ちます。先の日になる言葉は出しません。
+   - 日付の言葉は、その月・その日へ飛ぶ口として出します。`when-parse` は先の日しか読まない決めごとなので、
+     過ぎた月（`pastWhen`）と過ぎた日（`daysWhen`）はここで読み、先の日だけ借ります。
    - **記録は増やさない。** 数えて並べるだけ（Daily Log の「写さず引く」）。
    - 日記の本文は照合にだけ使い、行には当たった前後を少しだけ出します
      （利用者が自分の端末で自分の日記を探すための表示）。本文を読めない
@@ -91,6 +89,41 @@
     if (!(m >= 1 && m <= 12) || y < 1900) return null;
     if (y > cy || (y === cy && m > cm)) return null;   // 先の月は when-parse の持ち場
     return { ym: `${y}-${String(m).padStart(2, "0")}`, label: `${y}年${m}月` };
+  }
+
+  const DAY_WORD = { 今日: 0, きょう: 0, 昨日: -1, きのう: -1, おととい: -2, 一昨日: -2 }, WEEK_WORD = { 先々週: -14, 先週: -7, 今週: 0 };
+  /**
+   * 日の言葉を日の並びに：年月日・「去年の5/3」「きのう」「3日前」「先週の金曜」「1年前の今日」。年の無い「5/3」「15日」「金曜」は
+   * 前のと次の二つ。先の日（来週の木曜・来月10日）は when-parse に読ませる。前の日が先。
+   */
+  function daysWhen(q, now) {
+    const s = String(q || "").normalize("NFKC").replace(/\s+/g, ""), d = now || new Date(), today = U.dayKey(d);
+    const Y = d.getFullYear(), M = d.getMonth() + 1, D = d.getDate(), out = new Set();
+    const at = (y, m, x) => { const v = new Date(y, m - 1, x); return v.getDate() === x ? U.dayKey(v) : null; };
+    const last = (f) => { for (let i = 0; i < 9; i++) { const k = f(i); if (k && k <= today) return k; } return null; };   // 2/29・31日は、ある年・ある月まで戻る
+    let r;
+    if (s in DAY_WORD) out.add(U.shiftDay(today, DAY_WORD[s]));
+    else if ((r = s.match(/^(?:(\d{4})[年/.-]|(今年|ことし|去年|昨年|きょねん|おととし|一昨年)の?)?(\d{1,2})[月/.-](\d{1,2})日?$/))) {
+      out.add(r[1] || r[2] ? at(r[1] ? +r[1] : Y + YEAR_WORD[r[2]], +r[3], +r[4]) : last((i) => at(Y - i, +r[3], +r[4])));
+    } else if ((r = s.match(/^(\d{1,2})日$/))) out.add(last((i) => at(Y, M - i, +r[1])));
+    else if ((r = s.match(/^(\d{1,3})(日|週間|年)前(?:の今日)?$/))) out.add(r[2] === "年" ? at(Y - r[1], M, D) : U.shiftDay(today, -r[1] * (r[2] === "日" ? 1 : 7)));
+    else if ((r = s.match(/^(去年|昨年|おととし|一昨年)の今日$/))) out.add(at(Y + YEAR_WORD[r[1]], M, D));
+    else if ((r = s.match(/^(先々週|先週|今週)の?([月火水木金土日])曜?日?$/))) out.add(U.shiftDay(today, WEEK_WORD[r[1]] - (d.getDay() + 6) % 7 + "月火水木金土日".indexOf(r[2])));
+    else if ((r = s.match(/^(?:この前の|前の)?([日月火水木金土])曜日?$/))) out.add(U.shiftDay(today, -((d.getDay() - "日月火水木金土".indexOf(r[1]) + 6) % 7 + 1)));
+    const w = s && !/週の?[^間]/.test(s) || /^来週/.test(s) ? KN.whenParse.parse(`${s} あ`, { today }) : {};
+    if (w.title === "あ" && !w.time && !w.repeat) out.add(w.due);
+    return [...out].filter(Boolean);
+  }
+
+  /** 日付の言葉の行き先。過ぎた日は archive（からだの席なら、からだ）、今日からは daily。先の日には、その日の用事の名を添える。 */
+  function jumpsOf(raw, from, s) {
+    const today = U.todayKey(), m = pastWhen(raw), days = daysWhen(raw);
+    if (PLACE_OF[from] !== "daily" && PLACE_OF[from] !== "body") days.reverse();
+    return days.map((day) => {
+      const seat = day >= today ? "todo" : from === "diet" ? "diet" : "archive";
+      const plan = seat === "todo" ? s.todos.filter((t) => !t.trace && t.due && t.due <= day && (t.endDay || t.due) >= day).map((t) => t.title).slice(0, 3).join("・") : "";
+      return { title: dayLabel(day), sub: plan || `${{ todo: "daily", diet: "health" }[seat] || seat} のその日へ`, go: { screen: seat, day } };
+    }).concat(m ? { title: m.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(m.ym) } } : []);
   }
 
   /* ---------------- 探す ---------------- */
@@ -287,7 +320,7 @@
     }
     return {
       groups, total,
-      when: pastWhen(raw),
+      when: jumpsOf(raw, from, s),
       settings: findSettings(q, !groups.length),
       /* daily を探したのに、本文だけは探せなかった */
       bodyNote: q && bodyState !== "ok" && !(KN.lock && KN.lock.hides("daily")) ? bodyState : null,
@@ -317,7 +350,7 @@
     let row = wrap.querySelector(".sa-hint");
     /* この席に無ければ（archive は画面を絞らないので、いつも）ほかの席の当たりをその場に。席の中身は css が伏せる。 */
     const scr = wrap.parentElement, old = scr.querySelector(":scope > .sa-in");
-    const any = !!r && (r.groups.length > 0 || !!r.when || r.settings.length > 0);
+    const any = !!r && (r.groups.length > 0 || r.when.length > 0 || r.settings.length > 0);
     const here = any && (from === "archive" || !r.groups.some((g) => g.here));
     if (old) old.remove();
     wrap.classList.toggle("is-found", here);
@@ -342,11 +375,11 @@
       b.addEventListener("click", () => { U.haptic(); open(raw, from, g.id); });
       row.append(b);
     });
-    if (r.when) {
-      const b = node(html`<button type="button" class="sa-link sa-when">${icon("calendar")}${r.when.label}の archive へ</button>`);
-      b.addEventListener("click", () => go({ screen: "archive", day: monthDay(r.when.ym) }, raw));
+    r.when.forEach((x) => {
+      const b = node(html`<button type="button" class="sa-link">${icon("calendar")}${x.title}</button>`);
+      b.addEventListener("click", () => go(x.go, raw));
       row.append(b);
-    }
+    });
     r.settings.forEach((x) => {
       const b = node(html`<button type="button" class="sa-link sa-set">${icon("gear")}${x.label}</button>`);
       b.addEventListener("click", () => go({ set: x.path }, raw));
@@ -400,7 +433,7 @@
 
   /** 日付の言葉と設定の入口も、記録と同じまとまりで（数は出さない）。 */
   const jumps = (r) => [
-    ...(r.when ? [{ id: "when", ico: "calendar", label: "カレンダー", rows: [{ title: r.when.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(r.when.ym) } }] }] : []),
+    ...(r.when.length ? [{ id: "when", ico: "calendar", label: "カレンダー", rows: r.when }] : []),
     ...(r.settings.length ? [{ id: "set", ico: "gear", label: "設定", rows: r.settings.map((x) => ({ title: x.label, go: { set: x.path } })) }] : []),
   ];
 
@@ -414,7 +447,7 @@
         ? "日記の本文は読み込み中です"
         : "日記の本文はいま読めません"}</p>`));
     }
-    if (!r.groups.length && !r.when && !r.settings.length) {
+    if (!r.groups.length && !r.when.length && !r.settings.length) {
       body.append(node(html`<p class="sa-note">見つかりませんでした</p>`));
     }
     handle = KN.ui.sheet({ title: `「${raw.trim()}」をぜんぶから`, content: body });
@@ -451,6 +484,9 @@
     if (KN.app.activeScreen() !== scr) KN.app.showScreen(scr);
     const S = KN.screens[scr];
     if (to.day) {
+      /* 着いた席の探す窓は閉じる。開いたままだと、その日が結果の下に隠れて「押しても何も起きない」に見える。 */
+      const box = document.querySelector(`#screen-${scr} .js-search`);
+      if (box) box.dispatchEvent(new Event("kn-close"));
       if (scr === "todo" && S.goDay) S.goDay(to.day);
       else { U.dayShare.set(to.day); if (S && S.render) S.render(); }
       return;
@@ -465,5 +501,5 @@
     }
   }
 
-  KN.searchAll = { find, pastWhen, hint, open, go, LIMIT };
+  KN.searchAll = { find, pastWhen, daysWhen, hint, open, go, LIMIT };
 })();

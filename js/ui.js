@@ -3073,6 +3073,7 @@
       KN.util.haptic();
     });
 
+    els.search.addEventListener("kn-close", close);   // 当たりからこの席の日へ飛ぶとき（js/search-all.js の go）
     els.search.setAttribute("data-yomi", "");   // さがすときの変換も覚える（次からは変換の前に当たる）
     els.search.addEventListener("input", () => {
       // Folded, so 「え」 finds 「エマール」 — the same rule the suggestions use.

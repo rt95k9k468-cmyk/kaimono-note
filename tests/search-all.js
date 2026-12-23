@@ -34,6 +34,17 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   };
   Object.keys(want).forEach((k) => t.check(`日付の言葉「${k}」→ ${want[k]}`, w[k] === want[k], w[k]));
 
+  /* ---- 日の言葉（daysWhen。2026年12月23日 水曜に止めて読む。前の日が先） ---- */
+  const DAYS = {
+    "2024年5月3日": "2024-05-03", "2024/5/3": "2024-05-03", "５月３日": "2026-05-03 2027-05-03", "12/25": "2025-12-25 2026-12-25", "12/23": "2026-12-23",
+    "2/29": "2024-02-29 2028-02-29", "31日": "2026-10-31 2026-12-31", "去年の5/3": "2025-05-03", "来年の3月4日": "2027-03-04", "きのう": "2026-12-22", "明日": "2026-12-24",
+    "3日前": "2026-12-20", "2週間前": "2026-12-09", "1年前の今日": "2025-12-23", "去年の今日": "2025-12-23", "先週の金曜": "2026-12-18", "今週の月曜": "2026-12-21",
+    "来週の木曜": "2026-12-31", "金曜": "2026-12-18 2026-12-25", "来月10日": "2027-01-10", "2月30日": "", "13/40": "", "牛乳": "", "10時": "", "毎週金曜": "", "9月": "", "去年の夏": "",
+  };
+  const dw = await page.evaluate((ks) => ks.map((k) => KN.searchAll.daysWhen(k, new Date(2026, 11, 23)).join(" ")), Object.keys(DAYS));
+  const miss = Object.keys(DAYS).filter((k, i) => dw[i] !== DAYS[k]).map((k) => `${k}→${dw[Object.keys(DAYS).indexOf(k)]}`);
+  t.check(`日の言葉 ${Object.keys(DAYS).length}（年の無い日は前のと次の二つ・無い日は出さない）`, !miss.length, miss.join(" ／ "));
+
   /* ---- 探し方 ---- */
   const setup = await page.evaluate(() => {
     const S = KN.store, U = KN.util;
@@ -120,7 +131,25 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   t.check("日付の言葉でその月への行（archive のその月へ）", when === "2025年9月archiveのその月へ", when);
   await page.click('#screen-archive .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(600);
-  t.check("daily のその月（1日）へ", await page.evaluate(() => KN.screens.archive.day()) === "2025-09-01");
+  t.check("daily のその月（1日）へ（窓は閉じて、その日が見える）", await page.evaluate(() => KN.screens.archive.day() === "2025-09-01"
+    && !document.querySelector("#screen-archive .sa-in") && document.querySelector("#screen-archive .js-search-wrap").hidden));
+
+  /* 日の言葉：daily では次の日が先で、その日の用事の名を添える（一度押せばその日）。過ぎた日は archive、からだの席ならからだ。 */
+  const far = await page.evaluate(() => { const U = KN.util, d = U.shiftDay(U.todayKey(), 40); KN.store.addTodo({ title: "先の約束", due: d }); return { d, md: `${+d.slice(5, 7)}/${+d.slice(8)}` }; });
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await typeIn("todo", far.md);
+  const dayRows = await page.$$eval('#screen-todo .sa-in [data-place="when"] .sa-row', (bs) => bs.map((b) => [...b.children].map((x) => x.textContent)));
+  t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "先の約束" && dayRows[1][1] === "archive のその日へ", JSON.stringify(dayRows));
+  await page.click('#screen-todo .sa-in [data-place="when"] .sa-row');
+  await page.waitForTimeout(700);
+  const landed = await page.evaluate(() => [KN.app.activeScreen(), KN.screens.todo.day(), !!document.querySelector("#screen-todo .sa-in")]);
+  t.check("押すと daily のその日へ（窓は閉じる）", landed[0] === "todo" && landed[1] === far.d && !landed[2], JSON.stringify([landed, far]));
+  await page.evaluate(() => KN.app.showScreen("diet"));
+  await typeIn("diet", "3日前");
+  await page.click('#screen-diet .sa-in [data-place="when"] .sa-row');
+  await page.waitForTimeout(700);
+  const body3 = await page.evaluate(() => [KN.app.activeScreen(), KN.util.dayShare.get(), KN.util.shiftDay(KN.util.todayKey(), -3)]);
+  t.check("からだの席で「3日前」は、からだのその日", body3[0] === "diet" && body3[1] === body3[2], JSON.stringify(body3));
 
   // いまの席に無い字は、ほかの席の当たりをその場に（「見つかりませんでした」と言わない。一度押せば着く）
   await page.evaluate(() => KN.app.showScreen("todo"));
