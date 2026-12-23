@@ -4155,30 +4155,35 @@ button.note-when:active { opacity: var(--press-fade); }
 .sheet.is-card .sheet-body > .stack,
 .sheet.is-card .arc-memo-field { flex: 1 0 auto; }
 .sheet.is-card .arc-memo-field > .textarea { flex: 1 0 auto; min-height: 5lh; resize: none; }
-/* 書く紙（構3・README 6.5。openPost）：頁と同じ組み。直前の行は薄く、帯は鍵盤の上。 */
+/* 書く紙（構3・README 6.5。openPost）：頁と同じ組み。直前の行は薄く、帯は鍵盤の上。欄は打った分だけ伸びて紙ごと送る
+   （中で送ると、字だけ動いて罫を横切り、行の途中で切れる）。送った行は頭の下で薄れる。 */
 .wr-page { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; }
-.wr-prev {
-  display: grid; grid-auto-rows: max-content; align-content: unsafe end; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: var(--sp-4);
-  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; opacity: .82; mask-image: linear-gradient(transparent, #000 var(--sp-6));
+.wr-prev {   /* 終わりから見せる（column-reverse）。上に続く行は、指で送って読める */
+  display: flex; flex-direction: column-reverse; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: var(--sp-4);
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; opacity: .82; mask-image: linear-gradient(to top, transparent, #000 10px);
 }
+.wr-prev > div { display: grid; }
+.wr-prev > div:has(> .is-fact:last-child) { padding-bottom: var(--sp-2); }
+.kb-open .wr-prev { max-height: calc(var(--vvh, 100dvh) * .22); }
 .wr-cur { flex: 1 0 auto; align-items: stretch; padding-top: 10px; }
-.wr-at { align-self: start; line-height: calc(var(--fs-lg) * 1.85); }
+.wr-cur:first-child { padding-top: var(--sp-4); }
+.wr-at { position: sticky; top: var(--sp-6); align-self: start; line-height: calc(var(--fs-lg) * 1.85); }   /* 長く書いても時刻は見えている */
 .wr-cur .wr-at { flex-flow: column; }
 .wr-cur .wr-at > svg { order: 1; width: 1.4em; height: 1.4em; margin-top: 4px; translate: none; color: var(--c-fig); }
 .wr-cur:not(.is-good) .wr-at > svg { display: none; }
 .is-good > .wr-field, .arc-memo-field.is-good { --rule-c: var(--c-ink-2); }
-.sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0; border: 0; background: transparent; box-shadow: none; }
-/* 書く面は罫の用紙：行の背ごとに一本、字は罫の上に乗る（--rule は行の背）。下へ行くほど薄く。 */
+.sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0 0 calc(var(--rule) * 2); border: 0; background: transparent; box-shadow: none; }
+/* 書く面は罫の用紙：行の背ごとに一本、字は罫の上に乗る（--rule は行の背）。終わりの空いた三行は下へ行くほど薄く。 */
 .wr-field, .is-ruled { --rule: calc(var(--fs-lg) * 1.8); }
 .wr-field { position: relative; }
-.wr-field::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--gut)) 0 0; pointer-events: none; background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule); mask-image: linear-gradient(#000 30%, transparent); }
+.wr-field::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--gut)) 0 0; pointer-events: none; background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule); mask-image: linear-gradient(#000 calc(100% - var(--rule) * 3), transparent); }
 .sheet.is-write .wr-field > .textarea { position: relative; }
 .is-ruled.textarea, .field > .is-ruled.textarea { width: calc(100% + var(--gut)); margin-right: calc(-1 * var(--gut)); padding: 0 var(--gut) 0 0; border: 0; box-shadow: none; resize: none; font-size: var(--fs-lg); line-height: var(--rule); background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule) local; }
 /* 紙の残りぜんぶが書く面（問い）。 */
 .field.is-page:not([hidden]) { background: none; padding-top: 0; }
 .sheet.is-card .stack:has(> .field.is-page) { display: flex; flex-direction: column; }
 .sheet.is-card .field.is-page { flex: 1 0 auto; grid-template-rows: 1fr; align-items: stretch; }
-.sheet.is-write .sheet-body { padding-bottom: 0; }
+.sheet.is-write .sheet-body { padding-bottom: 0; mask-image: linear-gradient(transparent, #000 var(--sp-6)); }
 .sheet.is-write .sheet-foot { position: sticky; bottom: 0; margin-bottom: 0; }
 .wr-good { flex: none; white-space: nowrap; }
 /* 日記の紙の帯（histFoot）：よかったこと・↶ ↷・閉じる。 */

@@ -801,24 +801,11 @@
     /* 見直しの紙の「小さく分ける」から：手順を一つ足した形で開く。 */
     if (editing && opts && opts.addSub) requestAnimationFrame(() => body.querySelector(".js-sub-add").click());
 
-    /* メモは打った量ぶん伸びます（screen-diet.js の食事メモと同じ仕組み）。
-       固定の高さに収めず全文を出し、はみ出た先は紙そのもの（.sheet-body）が
-       スクロールして受けます。紙に置かれるまでは scrollHeight が 0 のまま
-       なので、一度だけ測り直します。 */
-    function growMemo(ta, retry) {
-      if (KN.util.fitFields) return;   // CSS が伸ばす
-      if (!ta.isConnected || !ta.scrollHeight) {
-        if (retry) return;
-        requestAnimationFrame(() => growMemo(ta, true));
-        return;
-      }
-      ta.style.height = "auto";
-      ta.style.height = `${ta.scrollHeight}px`;
-    }
+    /* メモは打った量ぶん伸び、はみ出た先は紙（.sheet-body）が送って受ける。 */
     const memoEl = body.pick(".js-memo");
     if (memoEl) {
-      growMemo(memoEl);
-      memoEl.addEventListener("input", () => growMemo(memoEl));
+      KN.ui.fit(memoEl);
+      memoEl.addEventListener("input", () => KN.ui.fit(memoEl));
     }
 
     /* 題を打ち替えたら、頭の題もついていきます。保存する前から同じものを
@@ -1092,7 +1079,7 @@
             paintSubs(i + many.length - 1);
             return;
           }
-          growMemo(field);
+          KN.ui.fit(field);
           /* 空⇄字ありが変わったら頭の「☑ 0/1」も（改行せずにほかを押すと数が増えなかった。点検31）。 */
           const had = !!subs[i].title.trim();
           subs[i].title = field.value;
@@ -1140,7 +1127,7 @@
           paintSubs();
         });
         subHost.append(line);
-        growMemo(field);
+        KN.ui.fit(field);
       });
       if (focusAt != null) {
         const el = subHost.querySelectorAll(".js-sub")[focusAt];
@@ -1511,7 +1498,7 @@
 
     /* ボタンが先に言います（「3件に分けて追加」）。 */
     function paintSplit() {
-      growMemo(titleEl);
+      KN.ui.fit(titleEl);
       if (editing) return;
       const lines = splitLines();
       const label = lines ? `${lines.length}件に分けて追加` : "追加";

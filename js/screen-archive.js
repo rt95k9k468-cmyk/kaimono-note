@@ -1671,7 +1671,7 @@
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
       return html`<span class="arc-post pg-row is-folded ${good ? "is-good" : ""}"><span class="pg-at arc-post-at ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at || ""}</span><span class="arc-post-body"><span class="arc-post-text">${KN.diaryPosts.bare(p.text)}</span></span></span>`;
     };
-    return html`<div class="wr-prev" tabindex="-1">${two.map(row)}</div>`;
+    return html`<div class="wr-prev" tabindex="-1"><div>${two.map(row)}</div></div>`;
   }
 
   /**
@@ -1708,13 +1708,15 @@
         <div class="pg-row wr-cur ${good ? "is-good" : ""}">
           <span class="pg-at arc-post-at wr-at ${atText.includes("/") ? "is-later" : ""}">${icon("sun")}<span class="js-at">${atText}</span></span>
           <label class="field arc-memo-field wr-field">
-            <textarea class="textarea js-memo" rows="3" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : P.bare(item.text)}</textarea>
+            <textarea class="textarea grow-field js-memo" rows="3" aria-label="${good ? "よかったこと" : "日記"}" placeholder="${good ? "よかったこと" : "いまのことを一行から"}">${fresh ? seed || "" : P.bare(item.text)}</textarea>
           </label>
         </div>
       </div>
     `);
     const memo = body.querySelector(".js-memo");
     const cur = body.querySelector(".wr-cur");
+    KN.ui.fit(memo);
+    memo.addEventListener("input", () => KN.ui.fit(memo));
     /* 時刻の列は打ち始めた時（開いてから分が替わっても）。 */
     if (fresh) memo.addEventListener("input", () => { body.querySelector(".js-at").textContent = atOf(P.mark(new Date(), day)); }, { once: true });
 
@@ -1896,8 +1898,12 @@
       KN.motion.fire("select");
       /* 測ってから書く（docs/traps.md）。下へ帰らず、いまの位置のまま薄れる。 */
       landY = memo.getBoundingClientRect().top;
-      const tf = getComputedStyle(h.el).transform;
-      h.el.style.transform = tf;
+      const s = h.el, prev = s.querySelector(".wr-prev"), foot = s.querySelector(".sheet-foot");
+      /* 鍵盤が下がる拍に背・前の行・釦が伸びて字が跳ばないよう、姿をこの瞬間で止める。 */
+      if (prev) prev.style.maxHeight = `${prev.offsetHeight}px`;
+      foot.style.setProperty("--foot-drop", getComputedStyle(foot).getPropertyValue("--foot-drop"));
+      Object.assign(s.style, { transform: getComputedStyle(s).transform, top: `${s.offsetTop}px`, bottom: "auto", height: `${s.offsetHeight}px` });
+      s.classList.remove("is-from-origin", "is-ink");   // ＋へは帰らないので、＋の色に染まらない（画面ぜんぶが一瞬光る）
       h.el.style.transition = `opacity ${KN.motion.ms("--m-sheet-close")}ms ${KN.motion.ease("--ease-in")}`;
       h.el.style.opacity = "0";
       h.close();

@@ -683,9 +683,17 @@ const AT = new Date(2026, 9, 6, 12, 34);
     await page.waitForTimeout(500);
     const kb = await page.evaluate(() => {
       const s = document.querySelector(".sheet.is-open"), b = (q) => s.querySelector(q).getBoundingClientRect();
-      return { ok: Math.round(b(".js-ok").bottom), good: Math.round(b(".wr-good").bottom), memo: Math.round(b(".js-memo").top) };
+      /* 書いている行（空きの二行を除いた欄の終わり）は、頭と足のあいだに見えている。欄は中で送らず、紙ごと送る（罫も一緒に動く）。 */
+      const m = s.querySelector(".js-memo"), lh = parseFloat(getComputedStyle(m).lineHeight), end = m.getBoundingClientRect().bottom - parseFloat(getComputedStyle(m).paddingBottom);
+      return { ok: Math.round(b(".js-ok").bottom), good: Math.round(b(".wr-good").bottom), line: [Math.round(end - lh), Math.round(end)],
+        room: [Math.round(b(".sheet-body").top), Math.round(b(".sheet-foot").top)], inner: m.scrollHeight - m.clientHeight, rows: b(".wr-prev").height };
     });
-    t.check("鍵盤が出ても「書き終える」とよかったことの札は鍵盤の上", kb.ok <= 464 && kb.good <= 464 && kb.memo > 0, JSON.stringify(kb));
+    t.check("鍵盤が出ても「書き終える」とよかったことの札は鍵盤の上", kb.ok <= 464 && kb.good <= 464, JSON.stringify(kb));
+    t.check("長く書いても、書いている行は頭と足のあいだ。欄は中で送らない（罫と字がずれない）",
+      kb.line[0] >= kb.room[0] && kb.line[1] <= kb.room[1] && kb.inner <= 1, JSON.stringify(kb));
+    const back = await page.evaluate(() => { const p = document.querySelector(".sheet.is-open .wr-prev"); p.style.maxHeight = "40px"; p.scrollTop = -30;
+      const got = p.scrollTop; p.scrollTop = 0; p.style.maxHeight = ""; return got; });
+    t.check("前の行は、上へ指で送って読める", back === -30, String(back));
     const top0 = await page.evaluate(() => document.querySelector(".sheet.is-open").getBoundingClientRect().top);
     const field0 = await page.evaluate(() => document.querySelector(".sheet.is-open .js-memo").getBoundingClientRect().top);
     await page.click(".sheet.is-open .js-ok");

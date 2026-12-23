@@ -50,10 +50,12 @@
   const still = () => !!(window.matchMedia
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  /* 欄の中のカーソルの行が見えるよう、欄の送り位置だけを動かす。行の高さは同じ幅・同じ字の
-     写し（見えない div）で測る。 */
+  /* カーソルの行を見せる。中で送る欄は欄を、中身ぶん伸びる欄（.grow-field）は紙を、隠れたぶんだけ送る。
+     行の高さは同じ幅・同じ字の写し（見えない div）で測る。 */
   function keepCaretInView(ta) {
-    if (document.activeElement !== ta || ta.scrollHeight <= ta.clientHeight) return;
+    if (document.activeElement !== ta) return;
+    const own = ta.scrollHeight > ta.clientHeight, sc = own ? ta : ta.closest(".sheet-body");
+    if (!sc || sc.scrollHeight <= sc.clientHeight) return;
     const cs = getComputedStyle(ta);
     const m = document.createElement("div");
     ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textAlign",
@@ -68,9 +70,18 @@
     document.body.appendChild(m);
     const top = at.offsetTop, bottom = top + at.offsetHeight;
     m.remove();
-    const pad = parseFloat(cs.paddingBottom) || 0;
-    if (bottom + pad > ta.scrollTop + ta.clientHeight) ta.scrollTop = bottom + pad - ta.clientHeight;
-    else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
+    if (own) {
+      const pad = Math.min(parseFloat(cs.paddingBottom) || 0, 16);
+      if (bottom + pad > ta.scrollTop + ta.clientHeight) ta.scrollTop = bottom + pad - ta.clientHeight;
+      else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
+      return;
+    }
+    /* 紙は開く途中で縮んで見える（scale）ので、縮みを戻した長さで比べる。底は、底に貼った帯の上端。 */
+    const s = sc.getBoundingClientRect(), k = s.height / sc.offsetHeight || 1, foot = sc.querySelector(".sheet-foot");
+    const y = (el) => (el.getBoundingClientRect().top - s.top) / k;
+    const air = (bottom - top) / 2, at0 = y(ta), floor = Math.min(sc.clientHeight, foot ? y(foot) : 1e9) - air;
+    if (at0 + bottom > floor) sc.scrollTop += at0 + bottom - floor;
+    else if (at0 + top < air) sc.scrollTop -= air - at0 - top;
   }
 
   /** 紙の閉じた姿を、箱 b（押した物・帰り先）へ重ねる。cx・cy … 開いた紙の真ん中。 */
@@ -1209,6 +1220,8 @@
       const f = field.getBoundingClientRect();
       const s = scroller.getBoundingClientRect();
       if (f.top >= s.top + 4 && f.bottom <= s.bottom - 4) return;   // already visible
+      /* 伸びた長い欄は真ん中へ寄せない（書いている行が飛ぶ）。カーソルの行だけ見せる。 */
+      if (field.tagName === "TEXTAREA" && f.height > s.height * .6) { keepCaretInView(field); return; }
       field.scrollIntoView({ block: "center", behavior: KN.motion.smooth() });
     };
 
@@ -1227,6 +1240,7 @@
       if (field.tagName === "TEXTAREA" && window.ResizeObserver) {
         const ro = new ResizeObserver(() => keepCaretInView(field));
         ro.observe(field);
+        ro.observe(el.querySelector(".sheet-body"));
         field.addEventListener("blur", () => ro.disconnect(), { once: true });
       }
     });
@@ -3120,24 +3134,29 @@
   /** 設定の画面が「紙のかわりに一枚を押しのける」と名乗り出るための口。 */
   function setPageHost(host) { pageHost = host; }
 
-  /** 一行のことばを、折り返して全部見せる欄（textarea）。改行は入れず、Enter で鍵盤をしまう。
-      伸びるのは css（.grow-field）、効かない端末ではここで測る。 */
+  /** 中身ぶん伸びる欄（.grow-field）。伸ばすのは css、効かない端末ではここで測る（紙の送りは動かさない）。
+      紙に置かれるまでは測れない（0）ので、一度だけ次の拍に。 */
+  function fit(ta, again) {
+    if (KN.util.fitFields) return;
+    if (!ta.scrollHeight) { if (!again) requestAnimationFrame(() => fit(ta, true)); return; }
+    const sc = ta.closest(".sheet-body"), y = sc && sc.scrollTop;
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight}px`;
+    if (sc) sc.scrollTop = y;
+  }
+
+  /** 一行のことばを、折り返して全部見せる欄（textarea）。改行は入れず、Enter で鍵盤をしまう。 */
   function oneLine(ta) {
-    const fit = () => {
-      if (KN.util.fitFields || !ta.scrollHeight) return;
-      ta.style.height = "auto";
-      ta.style.height = `${ta.scrollHeight}px`;
-    };
     ta.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); ta.blur(); } });
     ta.addEventListener("input", () => {
       if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/\s*[\r\n]+\s*/g, " ");
-      fit();
+      fit(ta);
     });
-    requestAnimationFrame(fit);
+    requestAnimationFrame(() => fit(ta));
   }
 
   KN.ui = {
-    oneLine, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    oneLine, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
