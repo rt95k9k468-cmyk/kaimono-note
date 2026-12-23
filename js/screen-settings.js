@@ -507,7 +507,7 @@
       ? html`<span class="set-tile" style="background:${tint || TINT.data}">${icon(ico || "gear")}</span>`
       : lead ? html`<span class="set-lead"${alert || tint ? html` style="color:${alert ? TINT.warn : tint}"` : ""}>${icon(ico || "gear")}</span>` : "";
     const row = node(html`
-      <button type="button" class="set-row is-nav ${lead ? "has-lead" : ""} ${entry ? "is-entry" : ""} ${sub ? "has-sub" : ""} ${act ? "is-act" : ""} ${off ? "is-off" : ""} ${alert ? "is-alert-row" : ""}"
+      <button type="button" class="set-row is-nav ${lead ? "has-lead" : ""} ${entry ? "is-entry" : ""} ${sub ? "has-sub" : ""} ${act ? "is-do" : ""} ${off ? "is-off" : ""} ${alert ? "is-alert-row" : ""}"
               ${off ? html`aria-disabled="true"` : ""}>
         ${mark}
         <span class="set-title">${title}${sub ? html`<span class="set-sub">${sub}</span>` : ""}</span>

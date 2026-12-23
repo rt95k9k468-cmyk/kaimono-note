@@ -193,11 +193,13 @@ const { open, checker, URL: HOME } = require("./lib");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {
     const last = cs[cs.length - 1];
     const rows = [...last.querySelectorAll(".set-row")];
-    const act = document.querySelector(".set-layer:last-child .set-row.is-act .set-title");
-    return { n: rows.length, lead: rows.every((r) => r.querySelector(".set-lead svg") && !r.classList.contains("is-act")),
+    const act = document.querySelector(".set-layer:last-child .set-row.is-do .set-title");
+    return { n: rows.length, lead: rows.every((r) => r.querySelector(".set-lead svg") && !r.classList.contains("is-do")),
+      flat: act && getComputedStyle(act.closest(".set-row")).backgroundColor === getComputedStyle(rows[0]).backgroundColor,
       same: act && rows.every((r) => getComputedStyle(r.querySelector(".set-title")).color !== getComputedStyle(act).color) };
   });
   t.check("戻すは一番下の束・墨の字と絵（朱の字は保存と確かめるだけ）", ink.n >= 3 && ink.lead && ink.same, JSON.stringify(ink));
+  t.check("操作の行は、押していないあいだ沈んで見えない（ふつうの行と同じ地）", ink.flat, JSON.stringify(ink));
   const DV = await into("この端末");
   t.check("この端末：中身（点検は困ったとき）", DV.includes("iPhone の枠") && !DV.includes("記録を点検する") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
   await back();
@@ -399,7 +401,7 @@ const { open, checker, URL: HOME } = require("./lib");
   await back();
 
   /* 速い一押しでも行は必ず一度沈んで見え、奥へ入った行は沈んだまま待ち、戻るとすっと消える（iPhone の設定と同じ。
-     motion.js の .is-tap・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
+     motion.js の .is-act・screen-settings.js の sinkRow）。コマごとに、根の行の地が元と違って見えたかを控える。 */
   while (await page.locator(`${top} .js-back`).isVisible() && await page.locator("#screen-settings .set-layer").count() > 1) await back();
   const inRow = rowOf("表示・操作");
   await inRow.scrollIntoViewIfNeeded();
@@ -409,7 +411,7 @@ const { open, checker, URL: HOME } = require("./lib");
     const none = getComputedStyle(row).backgroundColor;
     window.__sink = { act: 0, seen: 0, went: () => row.classList.contains("is-went") && getComputedStyle(row).backgroundColor !== none,
       clear: () => !/is-(act|went|came)/.test(row.className) && getComputedStyle(row).backgroundColor === none };
-    const step = () => { window.__sink.act += row.classList.contains("is-tap") ? 1 : 0; window.__sink.seen += getComputedStyle(row).backgroundColor === none ? 0 : 1; requestAnimationFrame(step); };
+    const step = () => { window.__sink.act += row.classList.contains("is-act") ? 1 : 0; window.__sink.seen += getComputedStyle(row).backgroundColor === none ? 0 : 1; requestAnimationFrame(step); };
     step();
   });
   await inRow.click();      // 押して離すまで、ほとんど間が無い

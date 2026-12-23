@@ -640,6 +640,9 @@
   }
 
   function decode(bytes) {
+    /* UTF-16 は頭の印で見分ける（見ないと Shift_JIS として読み、日付が読めずに一日も入らない）。 */
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes);
     try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
     catch (_) { try { return new TextDecoder("shift_jis").decode(bytes); } catch (e) { return null; } }
   }

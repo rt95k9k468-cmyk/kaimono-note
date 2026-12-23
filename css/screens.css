@@ -132,7 +132,7 @@
 /* 押したら、行の地が沈む（roadmap-unify の U6・docs/motion.md の「押したときの返事は三種」）。
    沈むのは題（.item-body）を押したときだけ——★や絵の丸は自分が縮む。一拍おくのは、送り始めの
    指でも :active が立つから。並べ替えているあいだは沈まない。 */
-.item-wrap .item:not(.is-reordering *):has(> .item-body:is(:active, .is-tap)) {
+.item-wrap .item:not(.is-reordering *):has(> .item-body:is(:active, .is-act)) {
   background: var(--press-sink);
   transition: opacity var(--m-state) var(--ease), background 0s var(--m-press),
               transform var(--m-settle) var(--ease-settle);
@@ -429,7 +429,7 @@
   -webkit-tap-highlight-color: transparent;
   transition: background var(--m-state) var(--ease);
 }
-.cal-day:is(:active, .is-tap) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
+.cal-day:is(:active, .is-act) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 
 .cal-n {
   display: grid;
@@ -971,7 +971,7 @@
 }
 .product-main::after { content: ""; position: absolute; inset: 0; }   /* 行のどこを押しても開く（値段・棒・余白も） */
 /* 押したら、行は買うものの行と同じく一拍おいて沈み、タイルは縮む（docs/motion.md の「押したときの返事は三種」）。 */
-.product-wrap:not(.is-tile-wrap) .product:has(> .product-main:is(:active, .is-tap)) {
+.product-wrap:not(.is-tile-wrap) .product:has(> .product-main:is(:active, .is-act)) {
   background: var(--press-sink);
   transition: background 0s var(--m-press), transform var(--m-settle) var(--ease-settle);
 }
@@ -1251,7 +1251,7 @@
   transition: background var(--m-state) var(--ease);
 }
 .set-row:is(.has-lead, .is-add, :has(> .set-key)) { padding-left: 0; }   /* 左の列に絵か名がある */
-.set-row:is(:active, .is-tap) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
+.set-row:is(:active, .is-act) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 奥へ入った行は沈んだまま待ち、戻ると、すっと戻る（screen-settings.js の sinkRow／riseRow）。 */
 .set-layer :is(.set-row, .row).is-went { background-color: var(--press-sink); }
 .set-layer :is(.set-row, .row).is-came { animation: kn-came var(--m-push) var(--ease-in); }
@@ -1292,8 +1292,8 @@
   white-space: normal;
 }
 .set-row.has-sub { min-height: var(--row-h-two); padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
-.set-row.is-act .set-title { color: var(--c-ink); font-weight: var(--fw-bold); }
-.set-row.is-act.is-off .set-title { color: var(--c-text); }
+.set-row.is-do .set-title { color: var(--c-ink); font-weight: var(--fw-bold); }
+.set-row.is-do.is-off .set-title { color: var(--c-text); }
 
 .set-title {
   flex: 1;
@@ -1388,7 +1388,7 @@
 .set-menu-check svg { width: var(--ico-sm); height: var(--ico-sm); }
 
 /* その場で済む行（コピー・保存・ファイルを選ぶ）は「›」を持たないので、値が右端まで寄る。 */
-.set-row.is-act .set-val { margin-right: 2px; }
+.set-row.is-do .set-val { margin-right: 2px; }
 /* まだ始められない行（App key が無い・URL が無い）。押せば理由を言うので、指は受ける。 */
 .set-row.is-off .set-tile,
 .set-row.is-off .set-lead,
@@ -1894,7 +1894,7 @@ button.section-note:active { opacity: var(--press-fade); }
 /* 行の頭の罫が、上の帯の自分のぶんと同じ色・同じ長さに太る（右の余白を引いた幅が帯の全体）。 */
 .diet-slot-view.is-k::before { content: ""; position: absolute; left: var(--col); top: 0; width: calc((100% - var(--gut)) * var(--k)); height: 3px; background: var(--c-slot-b); }
 .diet-slot-view.is-k[data-slot="lunch"]::before { background: var(--c-slot-l); } .diet-slot-view.is-k[data-slot="dinner"]::before { background: var(--c-slot-d); } .diet-slot-view.is-k[data-slot="snack"]::before { background: var(--c-slot-s); }
-.diet-slot-view[role="button"]:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.diet-slot-view[role="button"]:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .hl-slot-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .diet-slot-text { font-size: var(--fs-sub); line-height: 1.4; color: var(--c-text-2); overflow-wrap: anywhere; }
 .diet-slot-text .is-uncounted { color: var(--c-text-3); opacity: .7; }
@@ -2146,7 +2146,7 @@ a.btn { text-decoration: none; }
 .ima-year > .ima-y + .ima-line { padding-top: 12px; }
 .ima-year > .ima-line:last-child { padding-bottom: 14px; }
 .ima-page { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; color: inherit; font: inherit; transition: opacity var(--m-state) var(--ease); }
-.ima-page:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.ima-page:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .ima-d { font-size: var(--fs-sm); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
 .ima-d small { margin-left: var(--sp-1); font-size: inherit; }
 .ima-text {
@@ -2203,7 +2203,7 @@ a.btn { text-decoration: none; }
   transition: opacity var(--m-state) var(--ease);
 }
 /* 地を持たない字の行なので、押したら薄まる。一拍おいてから（送り始めの指で瞬かない）。 */
-.arc-log-row:is(:active, .is-tap):not(.is-chat) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.arc-log-row:is(:active, .is-act):not(.is-chat) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 左の列の日付は、ほかの一覧の日の塊（.sc-dblock）と同じ形。 */
 .arc-log-day { display: flex; flex-direction: column; align-items: flex-start; width: calc(var(--col) - var(--sp-3)); flex: none; }
 .arc-log-day b { font: 800 calc(26px * var(--fs-k)) / 1.1 var(--font-num); color: var(--c-fig); }
@@ -2272,7 +2272,7 @@ a.btn { text-decoration: none; }
 
 /* ---- 今日の問い（docs/thinking.md）。ノート・思考の札は notes の＋へ（構4b）。 ---- */
 .think-home { display: flex; flex-direction: column; gap: var(--sp-3); }
-.think-today-go:is(:active, .is-tap), .think-today-other:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.think-today-go:is(:active, .is-act), .think-today-other:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 今日の机（意6・席1 の今日・扉のすぐ下）：一行の書く口｜考える（問いの無い日）｜写す、下に今日の問い。刷り色は筆の絵だけ。 */
 .arc-desk { display: flex; flex-direction: column; }
 .arc-desk-row { display: flex; align-items: center; min-height: var(--row-h-two); padding: 0 10px 0 0; }
@@ -2282,7 +2282,7 @@ a.btn { text-decoration: none; }
 .arc-desk-ic { display: grid; place-items: center; width: 44px; height: 44px; flex: none; color: var(--c-text); }
 .arc-desk-ic.is-word { width: auto; padding: 0 var(--sp-3); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-ink); }   /* 吹き出しの絵だけでは何の釦か分からない */
 .arc-desk-ic svg { position: relative; left: 4px; width: var(--ico); height: var(--ico); }
-:is(.arc-desk-write, .arc-desk-ic):is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+:is(.arc-desk-write, .arc-desk-ic):is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 章の扉：節気と期間・候の名・読み、その下に縁から縁までの候の写真。押すと季節の行が開く。
    写真は 16:9——3:2 だと年の列が下の帯の裏に隠れて、一画面目で終わりに見える。 */
 .arc-season.arc-door { display: block; padding: 0; }
@@ -2410,7 +2410,7 @@ a.btn { text-decoration: none; }
 .pg-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-row.is-many .pg-title { white-space: normal; }
 .pg-row.is-times, .pg-row.is-diary-at { cursor: pointer; transition: opacity var(--m-state) var(--ease); }
-.pg-row.is-times:is(:active, .is-tap), .pg-row.is-diary-at:is(:active, .is-tap), .pg-row.is-done:is(:active, .is-tap), .pg-row.is-bought:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.pg-row.is-times:is(:active, .is-act), .pg-row.is-diary-at:is(:active, .is-act), .pg-row.is-done:is(:active, .is-act), .pg-row.is-bought:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .pg-foot { padding: var(--sp-3) 0 0 var(--col); font-size: var(--fs-md); color: var(--c-text-2); }
 .arc-post.pg-row { padding: 10px 0; color: var(--c-text); }
 .arc-post-at { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px; }
@@ -2448,9 +2448,9 @@ a.btn { text-decoration: none; }
 }
 .arc-post-act svg { width: var(--ico-sm); height: var(--ico-sm); }
 .arc-post-act[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
-.arc-post-act:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.arc-post-act:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .arc-post.is-blank .arc-post-text { color: var(--c-text-3); }
-.tl-now-pen:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.tl-now-pen:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .tk-now { display: flex; align-items: center; gap: var(--sp-3); margin: 0; color: var(--c-ink); font-size: var(--fs-sm); }   /* 札の立たない日の「いま」と筆（構4b） */
 
 /* ---- 書くシート ---- */
@@ -2598,7 +2598,7 @@ a.btn { text-decoration: none; }
   transform-origin: 50% 100%; animation: bar-grow var(--m-fill) var(--ease-out) both;
 }
 .strip-b.is-event { background: var(--c-primary-fill); }
-.strip-b.is-act { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-ink-2); }
+.strip-b.is-activity { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-ink-2); }
 .strip-b.is-done { background: var(--c-ink-3); }
 .strip-pin { position: absolute; top: -4px; bottom: -7px; width: 2px; margin-left: -1px; background: var(--c-text); box-shadow: 0 0 0 1px var(--c-bg); }
 .strip-wrap > .strip-pin { translate: var(--gut) 0; left: 0; margin-left: calc((100% - var(--gut) * 2) * var(--at, 0) - 1px); }
@@ -3300,7 +3300,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* 左の列に日付、右に題・抜粋・冊。 */
 .note-row.is-card { align-items: center; gap: var(--sp-2); padding: 0 var(--gut) 0 0; min-height: var(--row-h-two); transition: background-color var(--m-state) var(--ease); }
 .note-row.is-card + .note-row.is-card { background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
-.note-row.is-card:has(> .note-open:is(:active, .is-tap)) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
+.note-row.is-card:has(> .note-open:is(:active, .is-act)) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 .note-row.is-card .note-open { position: relative; gap: 1px; padding: 11px 0 11px var(--col); }
 .note-row.is-card .note-d { position: absolute; left: 0; top: 14px; width: calc(var(--col) - 8px); white-space: normal; font: 500 var(--fs-md) / 1.3 var(--font-num); }
 .note-row.is-card .note-x { -webkit-line-clamp: 1; font-size: var(--fs-md); }
@@ -3385,7 +3385,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   background-repeat: no-repeat; background-size: 1px 100%;
   transition: background-color var(--m-state) var(--ease); }
 @media (pointer: fine) { .nt-row { --nt-base: 4px; --nt-step: 16px; --nt-mid: 12px; --nt-h: 36px; font-size: var(--fs-md); } }
-.nt-row:is(:active, .is-tap) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
+.nt-row:is(:active, .is-act) { background-color: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 .nt-row[aria-current="true"] { background-color: var(--c-surface-2); }
 @media (hover: hover) { .nt-row:not([aria-current="true"]):hover { background-color: var(--c-surface-2); } }
 /* 開いた枝の三段までは、その枝を送るあいだ上に留まる（群 .nt-grp の中だけ）。透かさない。 */
@@ -4102,7 +4102,7 @@ textarea.note-title-in {
 .note-wheel-row small { margin-left: 2px; font: 400 var(--fs-sm) / 1 var(--font); }
 .note-wheel-row[aria-selected="true"] { color: var(--c-text); font-weight: var(--fw-bold); font-size: calc(24px * var(--fs-k)); }
 /* 押せばその行へ回る。回す指はたいてい行から始まるので、一拍おいてから薄まる。 */
-.note-wheel-row:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.note-wheel-row:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 時刻の紙（2026年10月2日）。詳細の紙と同じ一行ずつの枠。右に、押せる値。 */
 .sub-check {
   position: relative;
@@ -4291,7 +4291,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-row { transition: background var(--m-state) var(--ease); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
-.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-tap):not(:has(.check:is(:active, .is-tap), .tl-subs-chip:is(:active, .is-tap), .tl-doneat:is(:active, .is-tap), .tl-sub-wrap:is(:active, .is-tap))) {
+.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(.check:is(:active, .is-act), .tl-subs-chip:is(:active, .is-act), .tl-doneat:is(:active, .is-act), .tl-sub-wrap:is(:active, .is-act))) {
   background: var(--press-sink); --tl-bg: var(--press-sink);
   transition-delay: var(--m-press); transition-duration: 0s;
 }
@@ -4666,7 +4666,7 @@ button.note-when:active { opacity: var(--press-fade); }
   transition: opacity var(--m-state) var(--ease);
 }
 .arc-feed-row svg { flex: none; width: var(--ico-sm); height: var(--ico-sm); }
-.arc-feed-row:is(:active, .is-tap) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
+.arc-feed-row:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .arc-feed-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) {
   .arc-feed-row:hover .arc-feed-title { color: var(--c-text); }
@@ -5773,6 +5773,6 @@ time.sd-d:not([datetime]) { font-family: var(--font); font-size: var(--fs-sm); c
 .sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: pointer; }
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }
 /* social の席も、押したら返事をする：行は一拍おいて沈み、面の札は縮み、見出しと字だけの口は薄れる（tests/press-dict.js）。 */
-:is(#screen-social, .sc-plan) .sc-row:has(> button.sc-row-hit:is(:active, .is-tap)), .sd-row:has(> .sd-hit:is(:active, .is-tap)) { background-color: var(--press-sink); transition: background-color 0s var(--m-press); }
+:is(#screen-social, .sc-plan) .sc-row:has(> button.sc-row-hit:is(:active, .is-act)), .sd-row:has(> .sd-hit:is(:active, .is-act)) { background-color: var(--press-sink); transition: background-color 0s var(--m-press); }
 #screen-social .sc-tab:active { scale: var(--press-wide); }
 .sd-head:active, #screen-social :is(.sc-h-link, .sc-step-chip):active, .nt-find:active, .shelf-sort:active, .wk-work:active, .arc-door-face:active { opacity: var(--press-fade); transition: opacity var(--m-press) var(--ease); }

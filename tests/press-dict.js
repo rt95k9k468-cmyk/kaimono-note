@@ -19,12 +19,12 @@ const t = checker("press-dict");
 const FILES = ["css/base.css", "css/components.css", "css/screens.css"];
 const src = FILES.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")
   .replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
-/* 一拍おく規則は、押したと決まったあとの姿（.is-tap。motion.js）と並べて書く。下はどれも :active と読む。 */
+/* 一拍おく規則は、押したと決まったあとの姿（.is-act。motion.js）と並べて書く。下はどれも :active と読む。 */
 const bare = [...src.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /:active/.test(m[1]) && /transition(-delay)?\s*:[^;]*var\(--m-press\)\s*[,;]/.test(m[2])
-  && /--press-(sink|fade)/.test(m[2]) && !/transition\s*:\s*opacity var\(--m-press\)/.test(m[2]) && /:active/.test(m[1].replace(/:is\(:active, \.is-tap\)/g, "")));
+  && /--press-(sink|fade)/.test(m[2]) && !/transition\s*:\s*opacity var\(--m-press\)/.test(m[2]) && /:active/.test(m[1].replace(/:is\(:active, \.is-act\)/g, "")));
 
 /* いちばん内側の「選択子 { 宣言 }」を全部（@media の中も）。 */
-const rules = [...src.replace(/:is\(:active, \.is-tap\)/g, ":active").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+const rules = [...src.replace(/:is\(:active, \.is-act\)/g, ":active").matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map((m) => ({ sel: m[1].trim().replace(/\s+/g, " "), body: m[2] }));
 
 const base = fs.readFileSync(path.join(ROOT, "css/base.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -33,11 +33,12 @@ for (const n of ["--press-wide", "--press-dot", "--press-sink", "--press-fade", 
   t.check(`:root に ${n}`, new RegExp(`${n}\\s*:`).test(root));
 }
 
-t.check("一拍おく返事は、速い一押しでも見える（:is(:active, .is-tap) と並べて書く）", !bare.length, bare.map((m) => m[1].trim()).join(" / "));
-/* motion.js が押した要素に付けて外す名なので、ほかの意味に使うと、押したあと印が消える（.is-act と名付けて、設定と social の行の印を消していた）。 */
-const loose = src.replace(/:is\(:active, \.is-tap\)/g, "").replace(/\.is-tap \{ transition-delay: 0s !important; \}/, "");
-const users = fs.readdirSync(path.join(ROOT, "js")).filter((f) => f !== "motion.js" && /\bis-tap\b/.test(fs.readFileSync(path.join(ROOT, "js", f), "utf8")));
-t.check("押した返事の名（.is-tap）は、ほかの意味に使わない", !/\.is-tap\b/.test(loose) && !users.length, users.join(", ") || "css");
+t.check("一拍おく返事は、速い一押しでも見える（:is(:active, .is-act) と並べて書く）", !bare.length, bare.map((m) => m[1].trim()).join(" / "));
+/* .is-act は押した一拍だけの印で、motion.js が剥がす。同じ名を付けっぱなしの印に使うと、その行はずっと沈んで見え、押すと印が消える。 */
+const other = [...src.replace(/:is\(:active, \.is-act\)/g, ":active").matchAll(/([^{}]*\.is-act\b[^{}]*)\{/g)].map((m) => m[1].trim()).filter((s) => s !== ".is-act");
+const users = fs.readdirSync(path.join(ROOT, "js")).filter((f) => /^[^_].*\.js$/.test(f) && f !== "motion.js"
+  && /["'` ]is-act["'` ]/.test(fs.readFileSync(path.join(ROOT, "js", f), "utf8")));
+t.check("押した一拍の印（.is-act）を、ほかの意味で使わない", !other.length && !users.length, [...other, ...users].join(" / "));
 const active = rules.filter((r) => r.sel.includes(":active"));
 t.check(":active を三十個より多く読めた", active.length > 30, `${active.length} 個`);
 const SWELL = /^\.add-fab(\.is-open)?:active$/;
