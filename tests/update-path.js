@@ -68,7 +68,7 @@ function swWatch() {
       seen: Object.entries(seen).map(([type, s]) => ({ type, n: s.n, ago: now - s.at })) });
   });
 }
-/** touch：{ ファイル: 札 } の末尾に札の注を足す（中身を変える）。 */
+/** touch：{ ファイル: 札 } の末尾に札を足す（中身を変える。注釈は束ねるときに抜けるので、js は字・css は規則で）。 */
 function stamped(ver, touch) {
   const dir = path.join(work, ver);
   fs.mkdirSync(dir);
@@ -76,7 +76,7 @@ function stamped(ver, touch) {
     fs.copyFileSync(path.join(ROOT, f), path.join(dir, f));
   }
   for (const d of ["css", "js", "icons"]) fs.cpSync(path.join(ROOT, d), path.join(dir, d), { recursive: true });
-  for (const [f, tag] of Object.entries(touch)) fs.appendFileSync(path.join(dir, f), `\n/* update-path ${tag} */\n`);
+  for (const [f, tag] of Object.entries(touch)) fs.appendFileSync(path.join(dir, f), f.endsWith(".css") ? `\n.update-path-${tag} { color: red }\n` : `\n"update-path ${tag}";\n`);
   const sw = path.join(dir, "sw.js");
   fs.writeFileSync(sw, `(${swWatch})();\n${fs.readFileSync(sw, "utf8")}`);
   execFileSync(process.execPath, ["bundle-build.js", "--deploy"], { cwd: dir, stdio: "ignore" });

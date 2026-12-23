@@ -394,50 +394,9 @@
     return map[k] || k;
   }
 
-  /**
-   * その食品を qty×unit だけ食べたときのグラム数。
-   * 引けなければ null——分からないものを 100g と決めつけると、
-   * 一日の合計がしずかに嘘になります。
-   */
-  function gramsOf(food, qty, unit) {
-    if (!food) return null;
-    if (qty == null) return defaultServing(food);
-    switch (unit) {
-      case "g":  return qty;
-      case "kg": return qty * 1000;
-      case "ml": return qty * (food.ml || 1);
-      case "l":  return qty * 1000 * (food.ml || 1);
-      default: break;
-    }
-    const units = food.units || {};
-    if (unit && units[unit] != null) return qty * units[unit];
-    // 単位は書いてあるが、この食品はその数え方を知らない
-    if (unit) return null;
-    return qty * (defaultServing(food) || 100);
-  }
-
-  /** 量を書かなかったときの一食ぶん。数えられるものは1つぶん、あとは100g。 */
-  function defaultServing(food) {
-    const units = food.units || {};
-    const order = ["杯", "膳", "個", "枚", "本", "パック", "丁", "切れ", "袋", "皿", "缶", "尾", "玉", "束", "椀", "貫"];
-    for (const u of order) if (units[u] != null) return units[u];
-    return 100;
-  }
-
-  /** 100gあたりの値 → grams ぶんの値。 */
-  function nutrientsOf(food, grams) {
-    const r = (grams || 0) / 100;
-    return {
-      kcal: Math.round(food.kcal * r),
-      p: Math.round(food.p * r * 10) / 10,
-      f: Math.round(food.f * r * 10) / 10,
-      c: Math.round(food.c * r * 10) / 10,
-    };
-  }
-
   KN.foodData = {
     FOODS, CATS, byId: (id) => byId.get(id) || null,
-    lookup, search, parseLine, gramsOf, defaultServing, nutrientsOf, normalizeUnit,
+    lookup, search, parseLine, normalizeUnit,
     /** 表そのものの出どころ。画面にもこの一文を出します。 */
     SOURCE: "日本食品標準成分表2020年版（八訂）をもとにした概数",
   };

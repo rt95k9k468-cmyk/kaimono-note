@@ -3,7 +3,6 @@
   "use strict";
 
   const KN = window.KN;
-  const V = () => KN.social;
   const KEEP = "interval.keep-in-touch";
   /* 反応で外れたもの（暦・見通しには出さない）。済は出す（行事の日そのものは来る）。 */
   const OFF = ["skipThisYear", "fromNextYear", "never"];
