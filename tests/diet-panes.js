@@ -5,7 +5,7 @@
    - 四つの数：歩数・総消費・睡眠・飲酒。名前はどれも同じ灰の墨（色で種類を言わない）、値は太く、段からはみ出さない、
      下に7日ぶんの棒（その日だけ塗り、前の六日は薄い）
    - 体重は画面でいちばん大きな数と「7日平均・傾き」、食事は合計と入れた枠の濃さの帯。押すとそれぞれの紙
-   - 食事の行は 51px で、絵は左の列（52px）。行の頭の罫が、計の帯の自分のぶんと同じ色・同じ長さに太る。AI推計のひと言と二つのボタンは行の底
+   - 食事の行は 44px から（書いた枠は二行で約 52px）、絵は左の列（52px）。行の頭の罫が、計の帯の自分のぶんと同じ色・同じ長さに太る。AI推計のひと言と二つのボタンは行の底
    - 「飲みたくなった」・週の一行は画面に無い（お酒の紙の中）。目標の点線と下の札は同じ刷り色
    - 「お酒を足すと」・F と C の数・熱量比は出さない。食事の底はたんぱく質（g と目安の%の棒）。帯の濃さは互いに違い、
      行の頭の棒（行の無いものは帯の真下の点）と同じ。絵文字なし
@@ -118,8 +118,8 @@ const { open, checker } = require("./lib");
   t.check("帯の濃さは互いに違い、行の頭の棒（行の無いものは帯の真下の点）と同じ色・同じ数・同じ長さ", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
     && JSON.stringify(r.keyInk) === JSON.stringify(r.stackInk) && r.keyW[1].length >= 1 && r.keyW[1].every((w, i) => Math.abs(w - r.keyW[0][i]) <= 4), JSON.stringify([r.stackInk, r.keyInk, r.keyW]));
   t.check("底にたんぱく質の量と目安の割合（棒つき）", /^たんぱく質\d+g\d+%$/.test(r.prot) && r.protW > 0, `${r.prot} ${r.protW}`);
-  t.check("食事の行は 51px（書いた枠は字の二行目で一画素まで伸びてよい）・絵は左の列（52px）", r.rows.length === 4 && r.rows.some((x) => x.on)
-    && r.rows.every((x) => x.h >= 51 && x.h <= 53 && x.tile === 52), JSON.stringify(r.rows));
+  t.check("食事の行は、書いた枠が 54px まで・空の枠が 44〜46px・絵は左の列（52px）", r.rows.length === 4 && r.rows.some((x) => x.on)
+    && r.rows.every((x) => (x.on ? x.h >= 48 && x.h <= 54 : x.h >= 44 && x.h <= 46) && x.tile === 52), JSON.stringify(r.rows));
   t.check("画面に「飲みたくなった」・週の一行は無い（お酒の紙の中）", r.urgeBg === null && !r.urge && !r.wk, JSON.stringify([r.urge, r.wk]));
   t.check("目標の点線と下の札は同じ刷り色", r.goalDash && r.goalDash !== "none" && r.aiInk === r.ink && r.goalInk === r.ink, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
   t.check("グラフは段の幅いっぱい（左右の余白 20px だけ）", r.chartW >= r.chartInner - 41, `${r.chartW} / ${r.chartInner}`);

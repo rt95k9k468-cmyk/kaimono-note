@@ -118,4 +118,5 @@ Safari 本体にこのページを開かせます。開いたとたんに「カ�
 - `node tools/rig/flows.js [名前…]`：毎日する15のことを実際に押して、手数・指の移動・的・待ち・見積もりの秒（`PATHS=1` で道すじ）。
 - 二つ目の台：`RIG=8792 KNURL=http://localhost:8791/ node rig.js`（前の版を並べて撮る。c.py・q.py にも同じ `RIG=`）。
 - `tools/rig/t.sh 台本…`：試験を三本ずつ、要る行だけ。`tools/rig/snap.sh 台本…`：いまの姿の写しで裏に回す（回っているあいだも次の編集に入れる）。
+  `tools/rig/ship-bg.sh 台本…`：コミット済みの姿だけを別の作業場から main へ流す（門が回るあいだも編集できる）。
   文脈の五つ目は字の大きさ（`phone/light/0/14:20/xl`）。`python3 tools/rig/usage.py`：この会話で使った量。
