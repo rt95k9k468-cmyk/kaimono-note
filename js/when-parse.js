@@ -397,7 +397,7 @@
   const RULES = RAW.map((r) => ({
     kind: r.kind, read: r.read, guard: r.guard,
     head: new RegExp("^(?:" + r.re + ")"),
-    tail: new RegExp("(?:" + r.re + ")$"),
+    tail: new RegExp("(?:" + r.re + ")" + (r.kind === "time" ? "(?:から)?" : "") + "$"),
   }));
 
   /* すぐ後ろにこれが**くっついて**いたら、その言葉は時刻ではなく、
@@ -462,7 +462,7 @@
 
       const t = rule.tail.exec(span);
       if (t) {
-        const start = a + t.index;
+        const start = a + t.index + /^[\s　]*/.exec(t[0])[0].length;   // 「1/15 10時」：頭の空きは語に数えない（数えると手前の 5 に続いて見える）
         const prev = flat[start - 1];
         /* 数字や「第」の続き、仮名の続きの仮名なら、それは語の一部（第3金曜・1510時・らっきょう・べんきょう）。 */
         if (!(prev && (/\d/.test(prev) || prev === "第" || (isHira(prev) && isHira(flat[start]))))) {

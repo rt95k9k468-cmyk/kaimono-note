@@ -306,7 +306,7 @@
 
   /* 窓の字は、題・本文に加えてノートブックとタグの名前にも当てます。 */
   /* 画像の参照の行は探さない。 */
-  const hit = (n, q) => !q || U.foldKana(`${n.title}\n${KN.noteFormat.searchable(n.body)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q);
+  const hit = (n, q) => !q || KN.yomi.has(`${n.title}\n${KN.noteFormat.searchable(n.body)}\n${n.notebook}\n${n.tags.join("\n")}`, q);
 
   const picked = (n) => !pick
     || (pick.k === "fav" ? n.fav

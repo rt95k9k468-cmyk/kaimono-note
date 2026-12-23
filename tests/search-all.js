@@ -215,6 +215,23 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const got = await page.evaluate((w) => w.map((q) => (KN.searchAll.find(q, "todo").settings[0] || {}).label), Object.keys(says));
   t.check("人の言い方で設定に当たる", got.join() === Object.values(says).join(), got.join());
 
+  /* 変換する前の仮名でも：この端末で打ったときに覚えた読み（KN.yomi）で当たる。さがす窓の変換も覚える。 */
+  const y = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    S.addItem(S.addProduct({ name: "牛乳", categoryId: "c-cold" }).id); S.addTodo({ title: "歯医者の予約" });
+    const at = (q) => KN.searchAll.find(q, "archive").groups.flatMap((g) => g.rows.map((x) => x.title)).join();
+    const was = at("ぎゅう");
+    KN.yomi.learn("牛乳", "ぎゅうにゅう"); KN.yomi.learn("歯医者", "はいしゃ");
+    KN.app.showScreen("list"); await wait(400);
+    const wrap = document.querySelector("#screen-list .js-search-wrap"), q = wrap.querySelector(".js-search"); wrap.hidden = false;
+    const type = async (v) => { q.value = v; q.dispatchEvent(new Event("input")); await wait(400); };
+    await type("ぎゅう"); const rows = [...document.querySelectorAll("#screen-list .item-wrap .item-name")].map((x) => x.textContent.trim()).join();
+    await type("はいし"); const mark = [...document.querySelectorAll("#screen-list .sa-in mark")].map((x) => x.textContent).join();
+    await type("");
+    return { was, now: at("ぎゅう"), todo: at("はいし"), one: at("ぎ"), rows, mark, learns: q.hasAttribute("data-yomi") };
+  });
+  t.check("変換する前の仮名でも当たる（覚えた読み。二字から）", !y.was && y.now === "牛乳" && y.todo === "歯医者の予約" && !y.one && y.rows === "牛乳" && y.mark === "歯医者" && y.learns, JSON.stringify(y));
+
   t.check("ページのエラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   t.done();

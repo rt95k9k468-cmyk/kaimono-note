@@ -159,7 +159,7 @@
        それぞれを並べ、あとで繋ぎ直します。 */
     const picked = all
       .filter((p) => !categoryFilter || p.categoryId === categoryFilter)
-      .filter((p) => !query || KN.util.foldKana(p.name).includes(query));
+      .filter((p) => !query || KN.yomi.has(p.name, query));
 
     const byCat = new Map();
     picked.forEach((p) => {

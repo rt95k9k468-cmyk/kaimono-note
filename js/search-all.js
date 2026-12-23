@@ -98,11 +98,14 @@
   /** いまのタブが受け持つ場所（紙では先頭に、「ほかの場所」の数には入れない）。 */
   const PLACE_OF = { todo: "todo", list: "shop", prices: "shop", archive: "daily", social: "social", diet: "body", notes: "notes" };
 
+  /* q は当て方の並び（KN.yomi.alts：打った字と、その仮名で始まる覚えた言葉）。 */
+  const has = (s, q) => { const f = fold(s); return q.some((a) => f.includes(a)); };
+
   /** 当たった前後を少しだけ（本文・メモの行に）。 */
   function around(text, q) {
     const t = String(text || "").replace(/\d{1,2}:\d{2}\u2060/g, " ").replace(/\s+/g, " ").trim();   // 日記の時刻の印は、途中で切れると読めない
     const f = fold(t);
-    const at = f.indexOf(q);
+    const at = Math.max(...q.map((a) => f.indexOf(a)));
     if (at < 0) return t.slice(0, 40);
     /* 畳みで字数がずれることがある（ﾏ→マは同じ、㍑→リットルは増える）。
        ずれても前後が少し動くだけなので、そのまま使います。 */
@@ -122,7 +125,7 @@
     const out = [];
     (s.todos || []).forEach((t) => {
       if (!t || t.trace) return;
-      if (!fold(t.title).includes(q) && !fold(t.memo).includes(q)) return;
+      if (!has(t.title, q) && !has(t.memo, q)) return;
       const day = t.done ? (t.doneAt ? U.dayKey(t.doneAt) : null) : (t.due || null);
       out.push({
         title: t.title || "（題なし）",
@@ -137,7 +140,7 @@
   function findShop(s, q) {
     const onList = new Set((s.items || []).map((i) => i.productId));
     return (s.products || [])
-      .filter((p) => p && fold(p.name).includes(q))
+      .filter((p) => p && has(p.name, q))
       .map((p) => {
         const has = onList.has(p.id);
         const n = (p.prices || []).length;
@@ -156,7 +159,7 @@
     const arc = s.archive || {};
     if (bodyOk) {
       (arc.days || []).forEach((d) => {
-        if (d && d.memo && fold(d.memo).includes(q)) {
+        if (d && d.memo && has(d.memo, q)) {
           out.push({ text: true, title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
             go: { screen: "archive", day: d.date } });
         }
@@ -171,14 +174,14 @@
     const diet = s.diet || {};
     (diet.meals || []).forEach((m) => {
       if (!m) return;
-      const names = (m.items || []).map((i) => i.name).filter((n) => fold(n).includes(q));
-      const memo = fold(m.memo).includes(q);
+      const names = (m.items || []).map((i) => i.name).filter((n) => has(n, q));
+      const memo = has(m.memo, q);
       if (!names.length && !memo) return;
       out.push({ title: names.length ? names.join("・") : around(m.memo, q), sub: `${dayLabel(m.day)}・食事`,
         day: m.day, go: { screen: "diet", day: m.day } });
     });
     (diet.drinks || []).forEach((d) => {
-      if (!d || !(fold(d.name).includes(q) || fold(d.kindLabel).includes(q))) return;
+      if (!d || !(has(d.name, q) || has(d.kindLabel, q))) return;
       out.push({ title: d.name || d.kindLabel, sub: `${dayLabel(d.day)}・お酒`, day: d.day,
         go: { screen: "diet", day: d.day } });
     });
@@ -193,10 +196,10 @@
     /* 画像の参照の行は探さない。 */
     const bodyOf = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
     return N.list()
-      .filter((n) => fold(`${n.title}\n${bodyOf(n)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q))
+      .filter((n) => has(`${n.title}\n${bodyOf(n)}\n${n.notebook}\n${n.tags.join("\n")}`, q))
       .map((n) => {
         const head = N.headOf(n);
-        const text = !fold(head).includes(q) && fold(bodyOf(n)).includes(q);
+        const text = !has(head, q) && has(bodyOf(n), q);
         const d = new Date(n.updatedAt);
         return {
           text, title: text ? around(bodyOf(n), q) : head || "（題なし）",
@@ -274,7 +277,7 @@
     if (q) {
       PLACES.forEach((p) => {
         if (KN.lock && KN.lock.hides(p.id)) return;   // 鍵のかかった daily・ノート（js/lock.js）
-        const rows = p.find(s, q, bodyState === "ok", raw);
+        const rows = p.find(s, KN.yomi.alts(raw), bodyState === "ok", raw);
         if (!rows.length) return;
         const here = p.id === mine;
         if (!here) total += rows.length;
@@ -363,7 +366,7 @@
 
   /** 当たった字に印を付ける。畳みは字数を変えるので（… → ...）、元の字の上で頭と終わりを探す。 */
   function marked(t, raw) {
-    const q = fold(String(raw).trim()), f = U.foldKana;
+    const f = U.foldKana, q = KN.yomi.alts(raw).find((a) => f(t).includes(a)) || fold(String(raw).trim());
     let i = 0;
     while (i < t.length && !f(t.slice(i)).startsWith(q)) i++;
     if (i === t.length) return t;

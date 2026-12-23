@@ -403,13 +403,15 @@
     const relRe = /(一昨日|おととい|昨日|きのう|今日|きょう|明後日|あさって|明日|あした)/;
     const ymd = /(\d{4})[/\-.年](\d{1,2})[/\-.月](\d{1,2})日?/.exec(t), md = !ymd && /(\d{1,2})[/月](\d{1,2})日?/.exec(t);
     /* 週のことば：来週・再来週は その週の月曜、週末は次の土曜（日曜なら今日）、来週末は次の週の土曜。 */
+    /* 日を抜く。「1月15日に母と」「1/15(金)の会」は、くっついた助詞と曜日も（次が仮名なら語の頭かもしれないので残す）。 */
+    const cut = (x) => { t = `${t.slice(0, x.index)} ${t.slice(x.index + x[0].length).replace(/^(?:\([^)]*\))?(?:[にのは](?![ぁ-ん]))?/, "")}`; };
     const weekRe = /(再来週|来週末|来週|週末)/, dow = new Date(Date.parse(today + "T00:00:00Z")).getUTCDay();
     if (weekRe.test(t)) {
       const w = weekRe.exec(t)[1], mon = 7 - ((dow + 6) % 7), sat = dow === 0 ? 0 : 6 - dow;
-      out.date = addDays(today, { 来週: mon, 再来週: mon + 7, 週末: sat, 来週末: (dow === 0 ? 6 : sat + 7) }[w]); out.dateFound = true; t = t.replace(weekRe, " ");
+      out.date = addDays(today, { 来週: mon, 再来週: mon + 7, 週末: sat, 来週末: (dow === 0 ? 6 : sat + 7) }[w]); out.dateFound = true; cut(weekRe.exec(t));
     } else if (relRe.test(t)) {
       const w = relRe.exec(t)[1];
-      out.date = addDays(today, rel[w]); out.dateFound = true; t = t.replace(relRe, " ");
+      out.date = addDays(today, rel[w]); out.dateFound = true; cut(relRe.exec(t));
     } else if (ymd || md) {
       const y0 = +today.slice(0, 4);
       const [y, mo, d] = ymd ? [+ymd[1], +ymd[2], +ymd[3]] : [y0, +md[1], +md[2]];
@@ -419,7 +421,7 @@
         if (!ymd && (out.direction === "received" || out.direction === "given") && key > addDays(today, 31)) key = keyOf(y - 1, mo, d);
         /* これから渡す物なのに過ぎた日なら、来年のこと（暮れに書く「1/10」）。来年に無い日（2/29）は動かさない。 */
         if (!ymd && out.direction === "planned" && key < today && d <= new Date(Date.UTC(y + 1, mo, 0)).getUTCDate()) key = keyOf(y + 1, mo, d);
-        out.date = key; out.dateFound = true; t = t.replace((ymd || md)[0], " ");
+        out.date = key; out.dateFound = true; cut(ymd || md);
       }
     }
 
@@ -428,7 +430,7 @@
     for (const [re, name] of OCCASION_WORDS) {
       const r2 = new RegExp("(?:" + re.source + ")(?:の?お?祝い|祝い|の?お礼)?", re.flags);
       const hit = r2.exec(t);
-      if (hit) { out.occasion = name; kw = hit[0]; t = t.replace(r2, " "); break; }
+      if (hit) { out.occasion = name; kw = hit[0]; if (!out.direction && /\Sから/.test(t)) out.direction = "received"; t = t.replace(r2, " "); break; }   // 「母からお歳暮 みかん」
     }
 
     /* 相手。「◯◯さん」は名前の字を取り、ほかは区切りごとに家か人の名前と照らす。 */
@@ -477,10 +479,10 @@
       else {
         /* 名だけで助詞が続く（「翔太と飲んだ」）：頭の名が一人に決まれば相手、続きは品へ。 */
         let hit = null;
-        for (let i = 2; i < tok.length && !hit; i++) {
-          if (!new RegExp("^" + PARTICLES).test(tok.slice(i))) continue;
-          const q = exact(tok.slice(0, i));
-          if (q && q !== "ambiguous") hit = [q, tok.slice(i).replace(new RegExp("^" + PARTICLES + "+"), "")];
+        for (const w of [tok, tok.replace(/^[にのはへと]/, "")]) for (let i = 2; i < w.length && !hit; i++) {
+          if (!new RegExp("^" + PARTICLES).test(w.slice(i))) continue;
+          const q = exact(w.slice(0, i));
+          if (q && q !== "ambiguous") hit = [q, w.slice(i).replace(new RegExp("^" + PARTICLES + "+"), "")];
         }
         if (hit) { got.add(hit[0].id); if (hit[1]) rest.push(hit[1]); } else rest.push(tok);
       }

@@ -36,6 +36,9 @@
      ように仮名が続くものは当たらない）。 */
   const TASK_SHAPE = /を|[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|洗い$|の(掃除|片[付づ]け|準備|用意|手入れ|交換|修理|点検|返却|整理)$|お?迎え$|する$|します$|(さん|[一-龯々ァ-ヶー])[にへで][一-龯々ァ-ヶ]/;
 
+  /** 用事の形か（動詞で終わる）。social の一言も使う。「泣いている」は様子。 */
+  const isTask = (t) => /[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|する$|します$/.test(t) && !/[てで]いる$/.test(t);
+
   /**
    * @param {string} text 打った字
    * @param {object} c    { today, learned, isProduct(name), iconKey(name), learnedCat(name) }
@@ -241,5 +244,5 @@
     return paint;
   }
 
-  KN.capture = { guess, voiceSplit, ctx, learn, toList, toTodo, label, bindChip };
+  KN.capture = { guess, isTask, voiceSplit, ctx, learn, toList, toTodo, label, bindChip };
 })();

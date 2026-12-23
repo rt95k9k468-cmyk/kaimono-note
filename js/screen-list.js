@@ -557,9 +557,9 @@
     const p = store.getProduct(item.productId);
     if (!p) return false;
     const cat = store.getCategory(p.categoryId);
-    return KN.util.foldKana(p.name).includes(query)
-      || KN.util.foldKana(item.memo || "").includes(query)
-      || (!!cat && KN.util.foldKana(cat.name).includes(query));
+    return KN.yomi.has(p.name, query)
+      || KN.yomi.has(item.memo, query)
+      || (!!cat && KN.yomi.has(cat.name, query));
   }
 
   function renderBody(items) {

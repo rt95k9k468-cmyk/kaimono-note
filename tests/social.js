@@ -956,6 +956,16 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("ひとこと：登録の無い名前は作らず、メモへ", q5.m === "知らない人と会った" && /メモに入れました/.test(q5.toast), JSON.stringify(q5));
   await press(page, "元に戻す");
   t.check("ひとこと：「元に戻す」で外れる", (await now()).m === "");
+  /* 用事の形は やること、日のある名は 予定（時刻も）、きっかけの無い「あげた」は その他、「◯◯から＋行事」は もらった、誕生日はその人へ。様子は メモのまま。 */
+  await page.evaluate(() => { const L = KN.store.social; ["gifts", "interactions", "inbox", "suggestions"].forEach((k) => L.list(k).forEach((x) => L.remove(k, x.id))); L.add("people", { displayName: "試験のちび", roles: ["child"] }); });
+  await calm(page);
+  for (const x of ["試験の佐藤さんに本を返す", "試験の佐藤さんにみかんをあげた", "試験の佐藤からお歳暮 ハム", "説明会 12/28 10時", "12月29日に試験の佐藤と会う", "試験の佐藤さんの誕生日 3/4", "試験のちびに薬をあげた", "試験のちびが泣いている"]) await say(x);
+  const q6 = await page.evaluate(() => { const L = KN.store.social, who = (i) => ((L.get("people", i) || {}).displayName || "").slice(3); return {
+    todo: L.list("suggestions").filter((x) => x.source === "manual").map((x) => `${x.title}:${who(x.targetPersonId)}`).join("|"), g: L.list("gifts").map((x) => `${x.item}:${x.direction}:${x.occasion}`).sort().join("|"),
+    i: L.list("interactions").map((x) => `${x.summary}:${x.date.slice(5)}:${x.time || ""}:${x.personIds.map(who)}`).join("|"), b: L.list("people").map((p) => p.birthMonthDay || "").join(""), m: L.list("inbox").map((x) => x.text.slice(3)).join("|") }; });
+  t.check("ひとこと：用事は やること・日のある名は 予定・あげたは その他・からは もらった・誕生日はその人へ・様子と薬は メモ",
+    q6.todo === "試験の佐藤さんに本を返す:佐藤" && q6.g === "みかん:given:その他|ハム:received:お歳暮" && q6.i === "説明会:12-28:10:00:|:12-29::佐藤" && q6.b === "03-04" && q6.m === "ちびに薬をあげた|ちびが泣いている", JSON.stringify(q6));
+  await page.evaluate(() => { const L = KN.store.social; ["gifts", "interactions", "inbox", "suggestions"].forEach((k) => L.list(k).forEach((x) => L.remove(k, x.id))); L.list("people").forEach((p) => (/ちび/.test(p.displayName) ? L.remove("people", p.id) : L.update("people", p.id, { birthMonthDay: null }))); }); await calm(page);
   /* 札を押すと、字を読めたところまで入れて本物の紙が開く。 */
   await addBy(page, "試験の佐藤さんに ベビー服 5000円 出産", "given");
   const pre = await page.evaluate(() => ({ item: document.querySelector(".sheet .js-item").value, amount: document.querySelector(".sheet .js-amount").value, dir: document.querySelector('.sheet .js-dir .chip[aria-pressed="true"]')?.dataset.id,

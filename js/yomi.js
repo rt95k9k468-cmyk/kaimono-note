@@ -4,7 +4,7 @@
  * 前に書いた「納豆」を候補に出すための一枚。読みの辞書は持たず、**この端末で
  * 打ったときの変換を覚える**：変換の途中の平仮名（compositionupdate）と、
  * 決まった字（compositionend）の組を控える。覚えるのは `data-yomi` の付いた
- * 欄（候補を出す欄）だけ——日記や手紙の字は覚えない。
+ * 欄（候補を出す欄と、さがす窓）だけ——日記や手紙の字は覚えない。
  *
  * 控えは記録の外（`kaimono-note-yomi`。書き出し・自動の控えに乗せない）。
  * 消えても候補が漢字に当たりにくくなるだけで、何も失わない。
@@ -18,6 +18,7 @@
 
   let map = null;     // 決まった字 → 読み（ひらがな）。古いものから並ぶ
   let byHead = null;  // 頭の一字 → その字で始まる言葉（長い順）
+  let last = null;    // 直前の alts（一覧の行ごとに同じ字で呼ばれる）
   const cache = new Map();
 
   function load() {
@@ -50,7 +51,7 @@
     m.delete(word);
     m.set(word, kana);
     while (m.size > MAX) m.delete(m.keys().next().value);
-    byHead = null;
+    byHead = last = null;
     cache.clear();
     try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(m))); } catch (e) { /* 満杯なら覚えない */ }
   }
@@ -83,6 +84,18 @@
     return k.includes(fq) || r.includes(rq) ? 1 : -1;
   }
 
+  /** さがす字の当て方：畳んだ字と、その仮名（二字から）で始まる読みの覚えた言葉（「ぎゅう」→ 牛乳・牛肉）。 */
+  function alts(q) {
+    const f = fold(String(q || "").trim());
+    if (last && last.f === f && last.n === load().size) return last.out;
+    const out = [f];
+    if (f.length > 1 && KANA.test(f)) load().forEach((r, w) => { if (r.startsWith(f)) out.push(fold(w)); });
+    last = { f, n: load().size, out };
+    return out;
+  }
+  /** 字の中に q があるか（alts のどれかで）。 */
+  const has = (text, q) => { const t = fold(text || ""); return alts(q).some((a) => t.includes(a)); };
+
   /* 覚えるのは data-yomi の付いた欄だけ。変換の途中の平仮名のうち、最後のもの
      （ライブ変換で途中から漢字になる手では、その手前まで）を読みとする。 */
   let kana = "";
@@ -97,5 +110,5 @@
     kana = "";
   }, true);
 
-  KN.yomi = { hit, reading, learn };
+  KN.yomi = { hit, reading, learn, alts, has };
 })();

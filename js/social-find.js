@@ -41,7 +41,7 @@
     const fk = KN.util.foldKana, said = String(raw || "").trim().split(/\s+/).map((w) => V().bareName(w) || w), ws = said.map(fk).filter(Boolean);
     if (!ws.length) return [];
     const X = G().kit(), H = new Map(X.fo.houses.map((h) => [h.id, h])), out = [];
-    const all = (xs) => { const s = fk(xs.filter(Boolean).join("\n")); return ws.every((w) => s.includes(w)); };
+    const all = (xs) => { const s = fk(xs.filter(Boolean).join("\n")); return ws.every((w) => KN.yomi.alts(w).some((a) => s.includes(a))); };
     const homeName = (id) => (H.get(id) || {}).name;
     const names = (ids) => (ids || []).flatMap((i) => { const p = X.P.get(i); return p ? [p.displayName, p.kana, ...(p.aliases || []), homeName(p.householdId)] : []; });
     const put = (label, list, dated) => { if (list.length) out.push({ label, list, dated }); };

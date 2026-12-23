@@ -2597,8 +2597,7 @@
     const all = store.sortedTodos();
     const q = query;
     const hit = (t) => !q
-      || KN.util.foldKana(t.title).includes(q)
-      || KN.util.foldKana(t.memo || "").includes(q);
+      || KN.yomi.has(t.title, q) || KN.yomi.has(t.memo, q);
 
     const shown = all.filter(hit);
     const open = shown.filter((t) => !t.done && !t.archived);

@@ -288,7 +288,9 @@
       const many = V().parseGifts(text, { today: c.today });
       if (text.includes("【取り込み】") || many.gifts.length > 1) { h.close(); return KN.socialAiUi.openPaste(many.gifts.length > 1 ? KN.socialAi.giftsText(many) : text); }
       const g = V().parseGift(text, c), sure = g.personIds.length && !g.unknown.length && !g.ambiguous.length;
-      if (g.ok) { const r = L().add("gifts", S().withFollow(g.rec)); return done("贈り物に入れました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
+      /* 「◯◯さんにみかんをあげた」はきっかけが無くても（その他）。家の子に「薬をあげた」は贈り物でない。 */
+      const gave = sure && g.direction === "given" && g.item && !g.personIds.some((i) => (L().get("people", i).roles || []).some((r) => r === "child" || r === "self"));
+      if (g.ok || gave) { const r = L().add("gifts", S().withFollow({ ...g.rec, occasion: g.rec.occasion || "その他" })); return done("贈り物に入れました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
       const met = /会った|会いました|遊んだ|遊びました/.test(text), will = /会う|会います|会える|遊ぶ|約束|予定/.test(text);
       if (sure && (met || (will && g.dateFound))) {
         const d = !g.dateFound ? c.today : !met && g.date < c.today && !/\d{4}/.test(text) ? `${+g.date.slice(0, 4) + 1}${g.date.slice(4)}` : g.date;
@@ -300,6 +302,25 @@
         const before = p.wishes || [];
         L().update("people", p.id, { wishes: [...before, { text: wish, addedAt: c.today, done: false }] });
         return done("ほしい物に入れました", () => L().update("people", p.id, { wishes: before }), () => S().tasteSheet(p.id));
+      }
+      const one = sure && g.personIds.length === 1 ? L().get("people", g.personIds[0]) : null;
+      /* 「◯◯さんの誕生日 3/4」は、その人の誕生日に（もう入っている人はメモへ）。 */
+      const born = one && g.dateFound && !g.direction && !g.guessed && g.item === "誕生日";
+      if (born && !one.birthDate && !one.birthMonthDay) {
+        L().update("people", one.id, /\d{4}/.test(text) ? { birthDate: g.date } : { birthMonthDay: g.date.slice(5) });
+        return done("誕生日を入れました", () => L().update("people", one.id, { birthDate: null, birthMonthDay: null }), () => S().personSheet(one.id));
+      }
+      /* 用事の形（電話する・返す）は やること、日のある名（保護者会 1/15 10時）は 予定。日と時刻の読みは用事の題と同じ（when-parse）。 */
+      const w = KN.whenParse.parse(text, { today: c.today }), due = w.due || w.deadline || null;
+      if (!born && !w.repeat && !w.minutes) {
+        if (KN.capture.isTask(w.title) && !(will && due)) {
+          const r = L().add("suggestions", { title: w.title, dueDate: due, startDate: due && due < c.today ? due : c.today, targetPersonId: one && one.id, why: "", owner: "self", status: "open", source: "manual" });
+          return done("やることに入れました", () => L().remove("suggestions", r.id), () => todoSheet(r.id));
+        }
+        if (due >= c.today && due && !g.direction) {
+          const item = V().parseGift(w.title, c), r = L().add("interactions", { date: due, personIds: sure ? g.personIds : [], summary: sure && !item.occasion ? item.item : w.title, ...(w.time ? { time: w.time } : {}), ...(due === c.today ? { planned: true } : {}) });
+          return done("予定に入れました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
+        }
       }
       const r = L().add("inbox", { text });
       return done("メモに入れました", () => L().remove("inbox", r.id), () => addSheet({ memo: r }));
