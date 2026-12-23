@@ -528,7 +528,7 @@ daily には置かない。動きの足し方は上の二つ（`is-m-arrive` の
 - 指で引くものは 11ms 前後の遅れから、押すものは 70ms 前後から気づかれる（Deber ほか CHI 2015・Jota ほか CHI 2013）。
   引く・払うは指のまま（`transition: none` で指につかせる、はもうある）、押すは 70ms 以内に絵を変える。
 - Apple の「なめらかな画面」（WWDC 2018）：触れた瞬間に応える・途中で掴み直せる・指の勢いを引き継ぐ——三つとも
-  ある（`:active` の三種・`glide`・払いの途中から戻る紙）。
+  ある（`:active` の三種・動いている面と紙をその場からつかむ `seize`・`glide`）。
 - iPhone の Safari は、`transform`/`opacity` の動きを Core Animation に渡して主の糸の外で回す（主の糸が詰まっても
   止まらず、ProMotion なら 120Hz まで）。**`linear()` の曲線を使うと渡さず、主の糸で動かす**（WebKit の不具合
   312407・312015。2026年4月時点で Safari 26 でも同じ）。ここでは使っていない——`tests/smooth.js` が見張る。

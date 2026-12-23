@@ -6,6 +6,7 @@
      HOLD_SLOP より動けば送り（持ち上がらない）・持ち上げて下へ運べば onDrop(0, 2)。
      買うものの行も HOLD で持ち上がる。二本の指で別の行を押さえても持ち上がるのは一行で、離せば何も残らない。
      価格の棚は、検索で絞ったまま並べ替えても隠れた商品の席が動かない。
+   - どこからでも戻る面（設定・social・ノート）・動いている途中の面と紙をつかむ、押す（捨てない・跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -229,6 +230,112 @@ const { open, checker, toShop } = require("./lib.js");
   await pull(4, Math.ceil(W / 4) + 12, 20, 40);
   c.check("ゆっくりでも幅の 1/4 引けば戻る", (await ended()) && (await last()) === "begin,commit");
   await page.evaluate(() => document.getElementById("t-edge").remove());
+
+  /* ---------- どこからでも戻る・動いている途中でもつかめる、押せる（edge-back.js の頭） ----------
+     時刻で落ちないように、途中の姿は頁の中で同じ拍に読む（遅い機械では着いたあとになり、そのまま通る）。 */
+  await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.id = "t-any";
+    host.style.cssText = "position:fixed;inset:0;z-index:99999;background:#fff;touch-action:pan-y;overflow-y:auto";
+    host.innerHTML = `<div class="t-top" style="position:absolute;inset:0">
+      <input type="range" style="position:absolute;left:100px;top:40px;width:200px;height:40px;margin:0">
+      <div style="position:absolute;left:100px;top:140px;width:200px;height:40px;overflow-x:auto"><i style="display:block;width:900px;height:20px"></i></div>
+      <div data-sideways style="position:absolute;left:100px;top:240px;width:200px;height:40px">払って済ませる行</div>
+      <div style="position:absolute;left:100px;top:340px;width:200px;height:40px;touch-action:pan-y">ただの行</div></div>`;
+    document.body.append(host);
+    window.__edge = [];
+    KN.edgeBack.wire({ el: host, edge: Infinity, slant: 1,
+      begin: () => { __edge.push("begin"); return { top: host.firstElementChild, under: null, commit: () => { __edge.push("commit"); KN.edgeBack.clear(host.firstElementChild); }, cancel: () => __edge.push("cancel") }; } });
+  });
+  const from = async (x, y, dx, dy) => {
+    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 10 }); await page.mouse.up(); await wait(420);
+    return last();
+  };
+  c.check("端でなくても、中身のどこから右へ払っても戻る（行の上からも）",
+    (await from(150, 520, 160, 10)) + (await from(150, 360, 160, 10)) === "begin,commitbegin,commit");
+  c.check("縦が勝つ斜めは、送る指（戻らない）", (await from(150, 420, 70, 150)) === "");
+  c.check("つまみ・横に送れる中身・払って済ませる行の上からは取らない",
+    (await from(150, 60, 120, 0)) + (await from(150, 160, 120, 0)) + (await from(150, 260, 120, 0)) === "");
+  await page.evaluate(() => document.getElementById("t-any").remove());
+
+  await page.evaluate(() => KN.app.showScreen("settings"));
+  await wait(700);
+  const nav = (f, arg) => page.evaluate(async ([src, a]) => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const layers = () => [...document.querySelectorAll("#screen-settings .set-layer")];
+    const rows = (L) => [...L.querySelectorAll(".set-row.is-nav")];
+    const x = (el) => Math.round(el.getBoundingClientRect().left);
+    /* その行の真ん中を指で突いたとき、本当にその行に当たるか。 */
+    const hits = (r) => { const b = r.getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!at && r.contains(at); };
+    return (new Function("wait", "layers", "rows", "x", "hits", "a", `return (${src})()`))(wait, layers, rows, x, hits, a);
+  }, [String(f), arg]);
+  const mid = await nav(async () => {
+    rows(layers()[0])[2].click(); await wait(130);
+    const L = layers().pop(), was = x(L);
+    L.querySelector(".js-back").click();
+    const now = x(L), can = hits(rows(layers()[0])[3]);
+    await wait(700);
+    return { was, now, can, n: layers().length, at: x(layers()[0]) };
+  });
+  c.check("入る途中で‹を押すと、その場から引き返す（捨てない・跳ばない）",
+    mid.n === 1 && mid.at === 0 && Math.abs(mid.now - mid.was) <= 2, JSON.stringify(mid));
+  c.check("引き返した拍に、下の面の行がもう押せる", mid.can, JSON.stringify(mid));
+  const next = await nav(async () => {
+    rows(layers()[0])[2].click(); await wait(700);
+    layers().pop().querySelector(".js-back").click(); await wait(90);
+    rows(layers()[0])[3].click(); await wait(60);
+    const three = layers().length;
+    await wait(800);
+    return { three, n: layers().length, at: layers().map(x), inert: layers().map((l) => l.inert) };
+  });
+  c.check("戻る途中で別の行を押すと、そのまま入る（面は二枚・上が押せる）",
+    next.n === 2 && next.at[1] === 0 && next.inert[0] && !next.inert[1], JSON.stringify(next));
+  const twice = await nav(async () => {
+    layers().pop().querySelector(".js-back").click(); await wait(700);
+    const r = rows(layers()[0])[2]; r.click(); r.click(); await wait(800);
+    return layers().length;
+  });
+  c.check("同じ行を続けて二度押しても、入るのは一枚", twice === 2, String(twice));
+  await page.mouse.move(150, 520); await page.mouse.down();
+  await page.mouse.move(150 + Math.ceil(W / 3), 524, { steps: 8 }); await page.mouse.up();
+  const gone = await nav(async () => ({ can: hits(rows(layers()[0])[3]) }));
+  await wait(700);
+  c.check("設定：まん中から払って戻り、離した拍に下の行が押せる",
+    gone.can && (await nav(() => layers().length)) === 1, JSON.stringify(gone));
+
+  /* 紙：離して戻る途中をつかむと、いま見えている所から指に付く（前は一拍で上まで跳び、そのあと指から遅れた）。 */
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await wait(500);
+  const grab = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const box = document.createElement("div");
+    box.style.height = "300px";
+    const h = KN.ui.sheet({ title: "試し", content: box });
+    await wait(700);
+    const bar = h.el.querySelector(".sheet-handle"), top = () => h.el.getBoundingClientRect().top;
+    const send = (type, y) => bar.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+      touches: type === "touchend" ? [] : [new Touch({ identifier: 1, target: bar, clientX: 195, clientY: y })] }));
+    const home = top();
+    send("touchstart", 500);
+    for (let y = 505; y <= 550; y += 5) { send("touchmove", y); await wait(16); }
+    await wait(60); send("touchmove", 550); send("touchend");
+    await wait(50);
+    const was = top(); send("touchstart", 520);
+    const now = top(); send("touchmove", 550);
+    const by = top() - now;
+    await wait(450);                          // 戻りの後始末の時計が鳴るはずだった頃
+    const a = top(); send("touchmove", 560);
+    const late = top() - a;
+    send("touchend"); await wait(500);
+    const rest = top();
+    h.close();
+    return { home, was, now, by, late, rest };
+  });
+  c.check("紙：戻る途中をつかむと、いま見えている所から指に付く",
+    Math.abs(grab.now - grab.was) <= 3 && Math.abs(grab.by - 30) <= 1, JSON.stringify(grab));
+  c.check("紙：つかみ直したあとも遅れず、離せば元の所へ戻る",
+    Math.abs(grab.late - 10) <= 1 && Math.abs(grab.rest - grab.home) <= 1, JSON.stringify(grab));
 
   /* 価格の棚：検索で絞ったまま並べ替えても、見えていない商品の席は動かない（12月の精読）。
      前は見えている分だけに 0,1,… を振り直し、隠れた商品と番号が重なって棚が崩れた。 */

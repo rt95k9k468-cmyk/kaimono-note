@@ -1305,6 +1305,17 @@
     const handleBar = el.querySelector(".sheet-handle");
 
     const dragTo = (y) => { el.style.transform = `translate(0, ${y}px)`; };
+    let calm = 0;                        // 戻りきったあとの片づけの時計
+    /** つかんだ。戻る途中（開く途中）なら、いま見えている所から指に付く（iPhone の紙と同じ）。 */
+    const seize = (y) => {
+      const t = getComputedStyle(el).transform, m = t && t !== "none" ? new DOMMatrixReadOnly(t) : null;
+      dy = m && m.a === 1 ? m.f : 0;
+      clearTimeout(calm);
+      startY = y - dy;
+      lastT = performance.now(); lastY = y; vy = 0;
+      el.style.transition = "none";      // ① 指につかせる
+      if (dy) dragTo(dy);
+    };
     /** 戻す／閉じきる、どちらも「残りの道のりと指の勢い」から。 */
     const slideTo = (y) => {
       const h = el.getBoundingClientRect().height || 1;
@@ -1331,7 +1342,7 @@
       const fling = vy > FLING_V && dy >= FLING_MIN;     // ②
       if (!dismissable || !(dy > far || fling)) {
         const ms = slideTo(0);
-        setTimeout(() => { if (!closed) el.style.transition = ""; }, ms + 20);
+        calm = setTimeout(() => { if (!closed) el.style.transition = ""; }, ms + 20);
         return;
       }
       /* 下へ払って閉じるときは、**下へ帰します**。指が下へ送ったものが
@@ -1350,7 +1361,7 @@
         thrown = false;
         dy = h; vy = 0;
         const back = slideTo(0);
-        setTimeout(() => { if (!closed) el.style.transition = ""; }, back + 20);
+        calm = setTimeout(() => { if (!closed) el.style.transition = ""; }, back + 20);
       }, ms + 20);
     };
 
@@ -1359,9 +1370,7 @@
       zone.addEventListener("touchstart", (e) => {
         // 字を選んでいる指は払いではない（KN.util.selecting）。
         if (!isBottomSheet() || KN.util.selecting(e)) { startY = null; return; }
-        startY = e.touches[0].clientY;
-        dy = 0; lastT = performance.now(); lastY = startY; vy = 0;
-        el.style.transition = "none";          // ① 指につかせる
+        seize(e.touches[0].clientY);
       }, { passive: true });
 
       zone.addEventListener("touchmove", (e) => {
@@ -1412,9 +1421,7 @@
           /* 下向きの縦で、まだ一番上に居るときだけ取る。早く決める——iOS は
              送りが始まってからの preventDefault を聞かない。 */
           if (!(my > 0 && my > Math.abs(mx) && body.scrollTop <= 0)) { p0 = null; return; }
-          startY = y;
-          dy = 0; lastT = performance.now(); lastY = y; vy = 0;
-          el.style.transition = "none";
+          seize(y);
         }
         /* 取ったあとは、中身の送り（と、一番上での跳ね返り）を止める。 */
         if (e.cancelable) e.preventDefault();

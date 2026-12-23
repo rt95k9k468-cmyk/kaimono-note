@@ -3290,7 +3290,8 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 #screen-notes > .stack { flex: 1; min-height: 0; }
 .notes-ground { flex: 1; padding-bottom: calc(var(--tabbar-space) + 56px + var(--sp-6)); }
 /* 右へ払って一つ上の面へ。縦はブラウザに、横はこちらに（無いと iPhone は横の指を送りに取り pointercancel）。 */
-#screen-notes { touch-action: pan-y; }
+:is(#screen-notes, #screen-settings) { touch-action: pan-y; }
+:is(#screen-social, #screen-social .sc-sheet) { touch-action: pan-y pinch-zoom; }   /* 横は、どこからでも戻る手つき（edge-back.js）へ渡す */
 /* 引くあいだ後ろに見せる一つ上の面の写し（見えている高さだけ）。 */
 .notes-under { position: absolute; overflow: hidden; pointer-events: none; }
 .note-row { display: flex; align-items: center; gap: var(--sp-3); padding: 0 var(--gut); }

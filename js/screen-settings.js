@@ -62,7 +62,7 @@
   };
 
   /** 動いている最中は、次の一手を取らない（重ねて押されると紙が迷子になる）。 */
-  let moving = false;
+  let entering = null;   // 入ってくる途中の一枚。そのあいだに続けて押した行は受けない（二度押しで二枚入らない）。戻るのは受ける
 
   /** 一枚を組む。`opts.title` を渡すと、`PAGES` に載っていない一枚
       （紙のかわりに押しのけるもの）になります。`opts.bar` は下の帯。 */
@@ -143,8 +143,8 @@
 
     KN.edgeBack.wire({
       el: root,
-      busy: () => moving
-        || !!document.querySelector(".sheet")
+      edge: Infinity, slant: 1,
+      busy: () => !!document.querySelector(".sheet")
         || (KN.reorder && KN.reorder.isActive && KN.reorder.isActive()),
       begin: edgeBegin,
     });
@@ -157,27 +157,14 @@
       const leaving = top();
       const under = stack[stack.length - 2];
       return {
-        top: leaving.el, under: under.el,
+        top: leaving.el, under: under.el, hand: true,
         commit: () => {
-          if (!leaving.handle) {
-            remember(leaving, under);
-            stack.pop(); giveRow(leaving, under); leaving.el.remove(); KN.edgeBack.clear(under.el);
-            return;
-          }
-          /* 書きかけがあれば、ここで保存されます（`tryClose`）。うまく
-             いった一枚は自分で閉じる＝ `popLayer` がその場で外すので、
-             指の置いたところから続きます。
-
-             **検算で止まったときだけ、押し戻します。**指はもう出しきって
-             いますが、直す欄が画面の外にあっては直しようがないので。 */
-          leaving.el.style.pointerEvents = "none";
+          if (!leaving.handle) { remember(leaving, under); popLayer(leaving); return; }
+          /* 書きかけがあれば、ここで保存されます（`tryClose`）。うまくいった一枚は自分で閉じる（`popLayer`）ので、
+             指の置いたところから続きます。**検算で止まったときだけ、押し戻します**——直す欄が画面の外にあっては
+             直しようがないので。 */
           leaving.handle.tryClose();
-          setTimeout(() => {
-            if (!leaving.el.isConnected) return;
-            leaving.el.style.pointerEvents = "";
-            moving = true;
-            KN.edgeBack.push(leaving.el, under.el, +1).then(() => { moving = false; });
-          }, 160);
+          if (stack.includes(leaving)) enter(leaving, under.el);
         },
         cancel: () => { KN.edgeBack.clear(leaving.el); KN.edgeBack.rest(under.el); },
       };
@@ -237,29 +224,27 @@
     if (el) el.focus({ preventScroll: true });
   }
 
-  /** 一枚を抜く。**もう指で出しきっている一枚は、そのまま外します**
-      ——0 に戻してから右へ流し直すと、一拍だけ元の位置へ跳ねて見えます。 */
+  /** 一枚を右から入れる。 */
+  function enter(L, under) {
+    entering = L;
+    KN.edgeBack.push(L.el, under, +1).then(() => { if (entering === L) entering = null; });
+  }
+
+  /** 一枚を抜く。重なりからはすぐ外れ（下の一枚はもう押せる）、絵は右へ流れてから消える。指で引いた一枚は、その場所から。 */
   function popLayer(L) {
     const i = stack.indexOf(L);
     if (i <= 0) return;
     stack.splice(i, 1);
     const under = top();
     giveRow(L, under);
-    const at = /translate3d\(\s*(-?[\d.]+)px/.exec(L.el.style.transform || "");
-    if (at && parseFloat(at[1]) > 4) {
-      L.el.remove();
-      KN.edgeBack.clear(under.el);
-      mark();
-      return;
-    }
-    moving = true;
+    entering = null;
+    L.el.style.pointerEvents = "none";
     mark();
-    KN.edgeBack.push(L.el, behind(under), -1).then(() => { L.el.remove(); moving = false; });
+    KN.edgeBack.push(L.el, behind(under), -1).then(() => L.el.remove());
   }
 
   /** 戻る。紙を一枚めくるだけ——根っこまで来ていれば、呼んだ画面へ帰る。 */
   function back() {
-    if (moving) return;
     const L = top();
     /* 紙のかわりに押しのけている一枚は、**閉じかたをその一枚が持っています**
        （書きかけがあれば保存する、という決めごと）。ここで勝手にめくると、
@@ -274,7 +259,6 @@
   /** 二面の根っこの「もどる」：画面ごと戻る（右の一枚は右の「もどる」がめくる。左端から引いて右が一枚のときと同じ）。
       右に押しのけた紙が居れば、先にその閉じかた（書きかけは保存）を通し、閉じなければ出ない。 */
   function leave() {
-    if (moving) return;
     const L = top();
     KN.motion.fire("nav");
     if (L && L.handle) { L.handle.tryClose(); if (stack.includes(L)) return; }
@@ -289,7 +273,7 @@
   /** 進めたら真（動いている最中は覚えたまま、押したことだけ受ける）。 */
   function forward() {
     if (!canForward()) return false;
-    if (moving) return true;
+    if (entering) return true;
     go(ahead.pop().id, true);
     /* 開き直した一枚は新しく組んだもの。次の進む先は、その上に重ねる。 */
     if (ahead.length) ahead[ahead.length - 1].under = top();
@@ -298,7 +282,7 @@
 
   /** 「›」の先へ。右から一枚入ってきて、下の一枚は控えへ下がります。 */
   function go(id, keep) {
-    if (moving || !PAGES[id]) return;
+    if (entering || !PAGES[id]) return;
     if (!keep) ahead = [];
     /* 二面で根っこの行から：右の一枚を入れ替える（押しのけた紙が上に居れば、閉じかたはその紙のものなので重ねる）。 */
     if (two() && fromRoot && stack.length > 1 && !stack.some((x) => x.handle)) {
@@ -312,8 +296,7 @@
     paintLayer(L);
     carry(L, under);
     mark();
-    moving = true;
-    KN.edgeBack.push(L.el, behind(under), +1).then(() => { moving = false; });
+    enter(L, behind(under));
   }
 
   /* ---------------- 紙のかわりに、一枚を押しのける ----------------
@@ -341,8 +324,7 @@
     /* 帯の題を出します。組み直しは通らない一枚（`paintLayer` が `handle` を
        見て素通りする）ので、ここで一度だけ。 */
     paintNav(L);
-    moving = true;
-    KN.edgeBack.push(L.el, behind(under), +1).then(() => { moving = false; });
+    enter(L, behind(under));
 
     let closed = false;
     const handle = {

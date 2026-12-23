@@ -66,9 +66,10 @@
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
     els.nav.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toFace(b.dataset.id); });
     mq.addEventListener("change", render);
-    /* 頁は左端から引いて戻る（設定・ノートと同じ。AUDIT A5）。引くあいだ一つ前の紙を組んで後ろに置き、戻ると決めたら組み直す。 */
+    /* 頁は、どこからでも右へ払って戻る（設定・ノートと同じ。AUDIT A5）。引くあいだ一つ前の紙を組んで後ろに置き、戻ると決めたら組み直す。 */
     KN.edgeBack.wire({
       el: root,
+      edge: Infinity, slant: 1,
       busy: () => !edgeUp() || !!document.querySelector(".sheet.is-open, .tour"),
       begin: () => {
         const prev = edgeUp(), cur = sheetNow();
@@ -77,7 +78,7 @@
         g.scrollTop = prev.y || 0;
         KN.edgeBack.rest(g);
         const off = () => { g.remove(); if (!els.body.querySelector(".sc-ghost")) els.body.classList.remove("is-two"); };
-        return { top: cur, under: g, commit: () => { off(); back(trail.length - 1, { still: true }); }, cancel: () => { off(); KN.edgeBack.clear(cur); } };
+        return { top: cur, under: g, hand: true, commit: () => { off(); back(); }, cancel: () => { off(); KN.edgeBack.clear(cur); } };
       },
     });
   }
@@ -272,7 +273,7 @@
     if (dy) old.style.top = `${dy}px`;
     old.scrollTop = y;
     const [top, under] = dir > 0 ? [now, old] : [old, now];
-    KN.edgeBack.push(top, under, dir).then(() => { old.remove(); if (!els.body.querySelector(".sc-ghost")) els.body.classList.remove("is-two"); KN.edgeBack.clear(now); });
+    KN.edgeBack.push(top, under, dir).then(() => { old.remove(); if (!els.body.querySelector(".sc-ghost")) els.body.classList.remove("is-two"); });
   }
   /** 紙を押せない写しにして、器に重ねる（under＝下に居る一枚）。 */
   function ghost(el, under) {
@@ -326,6 +327,7 @@
   /** 行を右へ払う＝済、左＝あとで（設定 swipeAct でオフ）。縦の送り・左端（戻る）・字の選択は邪魔しない。 */
   function swipe(li, act) {
     let x0 = null, y0 = 0, dx = 0, on = false, hit = false;
+    li.dataset.sideways = "";   // 頁を戻す払い（edge-back.js）に取らせない
     li.addEventListener("pointerdown", (e) => { x0 = e.clientX < 24 || KN.util.selecting(e) ? null : e.clientX; y0 = e.clientY; dx = 0; on = false; });
     li.addEventListener("pointermove", (e) => {
       if (x0 == null) return;
