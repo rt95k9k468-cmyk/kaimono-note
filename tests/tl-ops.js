@@ -97,23 +97,35 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(140);   // 持ち上がってから動かすまでの間は前と同じ
   const lifted = await page.evaluate(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"));
   c.check("長押しで持ち上がる", lifted);
-  await page.mouse.move(target.x, target.open);
+  /* 指は行の途中（頭から 20px）を掴んでいる。狙いは指ではなく札の頭——持ち上げただけで時刻は進まない。 */
+  const at0 = await page.evaluate(() => {
+    const b = (s) => document.querySelector(s).getBoundingClientRect(), t = KN.store.get().todos.find((x) => x.title === "会議");
+    const row = document.querySelector("#screen-todo .tl-row.is-lifted");
+    return { label: document.querySelector(".tl-aim .tl-band-time").textContent, time: t.time, off: Math.round(b(".tl-ghost").top - row.getBoundingClientRect().top),
+      x: Math.round(b(".tl-ghost .todo-mark").left - row.querySelector(".todo-mark").getBoundingClientRect().left) };
+  });
+  c.check("持ち上げた拍は、もとの時刻・もとの場所（札の絵が行の絵に重なる）", at0.label === at0.time && Math.abs(at0.off) <= 1 && Math.abs(at0.x) <= 1, JSON.stringify(at0));
+  await page.mouse.move(target.x, target.open + 20);
   await page.waitForTimeout(60);
   const fine = await page.evaluate(() => (document.querySelector(".tl-aim .tl-band-time") || {}).textContent || "");
-  c.check("狙いの札は5分きざみで、指の高さの時刻（11:20）", fine === "11:20", fine);
+  c.check("狙いの札は5分きざみで、札の頭の高さの時刻（11:20）", fine === "11:20", fine);
   for (let k = 1; k <= 8; k++) {
-    await page.mouse.move(target.x, g.y + 20 + (target.y - (g.y + 20)) * k / 8);
+    await page.mouse.move(target.x, g.y + 20 + (target.y - g.y) * k / 8);
     await page.waitForTimeout(30);
   }
   const label = await page.evaluate(() => (document.querySelector(".tl-aim .tl-band-time") || {}).textContent || "");
   const sc2 = await page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop);
   c.check("畳んだ空きでは正時に吸いつく（13:00）", sc === sc2 && label === "13:00", `${label} scroll ${sc}→${sc2}`);
-  // 滑りの印：並びが変わった札に translate が入るかを見張る。
+  // 滑りの印：並びが変わった札に translate が入るかを見張る。運んできた札は、手の中（影の頭）から滑る。
   await page.evaluate(() => {
     window.__flip = [];
+    window.__held = document.querySelector(".tl-ghost").getBoundingClientRect().top;
     const mo = new MutationObserver((ms) => ms.forEach((m) => {
       const el = m.target;
-      if (el.classList && el.classList.contains("tl-row") && /translateY\((?!0)/.test(el.style.transform)) window.__flip.push(el.textContent.slice(0, 8));
+      if (el.classList && el.classList.contains("tl-row") && /translateY\((?!0)/.test(el.style.transform)) {
+        window.__flip.push(el.textContent.slice(0, 8));
+        if (/会議/.test(el.textContent) && window.__from == null) window.__from = el.getBoundingClientRect().top;
+      }
     }));
     mo.observe(document.querySelector("#screen-todo .tl-list").closest(".screen") || document.body, { attributes: true, attributeFilter: ["style"], subtree: true });
   });
@@ -122,7 +134,9 @@ const DAY = "2026-10-20";
   const moved = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "会議").time);
   c.check("離すと、狙いの時刻に置く", moved === "13:00", String(moved));
   const flips = await page.evaluate(() => window.__flip);
-  c.check("置き直した札は、もといた場所から滑る（flipRows）", flips.length > 0, JSON.stringify(flips));
+  c.check("置き直した札は、手を離した所から滑る（flipRows の __from）", flips.length > 0, JSON.stringify(flips));
+  const land = await page.evaluate(() => [window.__from, window.__held, document.querySelectorAll(".tl-ghost").length]);
+  c.check("離した高さから収まり、影は残らない", land[0] != null && Math.abs(land[0] - land[1]) < 2 && land[2] === 0, JSON.stringify(land));
 
   const a3 = await box("朝のしたく");
   c.check("札は時間どおりの高さのまま（1時間＝72px）", Math.abs((a3.bottom - a3.top) - (a0.bottom - a0.top)) < 2, JSON.stringify([a0, a3]));
@@ -187,7 +201,7 @@ const DAY = "2026-10-20";
   await page.mouse.down();
   await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"), null, { timeout: 2000 }).catch(() => {});
   await page.waitForTimeout(140);
-  for (let k = 1; k <= 8; k++) { await page.mouse.move(w0.left + 60, w0.y + 12 + (wy - (w0.y + 12)) * k / 8); await page.waitForTimeout(30); }
+  for (let k = 1; k <= 8; k++) { await page.mouse.move(w0.left + 60, w0.y + 12 + (wy - w0.y) * k / 8); await page.waitForTimeout(30); }
   await page.mouse.up();
   await page.waitForTimeout(500);
   /* 運んだら紙と同じく範囲を訊く。この回だけ＝その日だけ単発の写し、元はその日を飛ばす（時刻もやる日もそのまま）。 */
@@ -206,6 +220,31 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(300);
   const w2 = await wm();
   c.check("元に戻すで写しが消え、元は飛ばさない", w2.due === DAY && w2.time === "08:00" && w2.skip === "" && w2.one === null, JSON.stringify(w2));
+  /* 時間割の外（下の一覧の上）で離しても、時刻は付かない。前は、線も見えないまま一日の終わり（23:00）に入った。 */
+  await page.evaluate(() => {
+    document.querySelectorAll(".toast button").forEach((b) => b.closest(".toast").remove());
+    KN.store.addTodo({ title: "本棚の整理" });
+    KN.screens.todo.goDay(KN.util.todayKey());
+  });
+  await page.waitForTimeout(700);
+  const out = await page.evaluate(() => {
+    const row = [...document.querySelectorAll("#screen-todo .tl-someday .tl-row")].find((r) => /本棚の整理/.test(r.textContent));
+    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
+    sc.scrollTop += row.getBoundingClientRect().top - 520;
+    const r = row.getBoundingClientRect(), sec = row.closest(".tl-someday-sec").getBoundingClientRect(), list = document.querySelector("#screen-todo .tl-list").getBoundingClientRect();
+    return { x: r.left + 120, y: r.top + 20, to: Math.max(sec.top - 24, list.bottom + 70), gap: Math.round(sec.top - list.bottom) };
+  });
+  await page.mouse.move(out.x, out.y);
+  await page.mouse.down();
+  await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"), null, { timeout: 2000 }).catch(() => {});
+  for (let k = 1; k <= 6; k++) { await page.mouse.move(out.x, out.y + (out.to - out.y) * k / 6); await page.waitForTimeout(30); }
+  const seen = await page.evaluate(() => !!document.querySelector(".tl-aim.is-on"));
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const hon = await page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "本棚の整理"); return [t.due || null, t.time || null]; });
+  c.check("時間割の外で離すと元へ戻る（時刻は付かない）", !seen && hon[0] === null && hon[1] === null, JSON.stringify([out, seen, hon]));
+  await page.evaluate(() => KN.screens.todo.goDay("2026-10-22"));
+  await page.waitForTimeout(500);
   /* 長押しの小窓：くり返しには「写す」を出さない（指の下に来て、決まりごと二件目ができていた）。 */
   const menu = await page.evaluate(() => {
     const id = KN.store.get().todos.find((x) => x.title === "水やり" && x.repeat).id;

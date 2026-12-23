@@ -1556,8 +1556,9 @@
     const first = new Map();
     const top0 = frame();
     host.querySelectorAll(selector).forEach((el) => {
-      const id = el.dataset.flip;
-      if (id) first.set(id, el.getBoundingClientRect().top - top0);
+      const id = el.dataset.flip, held = el.__from;   // __from … 手で運んできた行は、離した所から（時間割の drop）
+      if (held != null) delete el.__from;
+      if (id) first.set(id, (held != null ? held : el.getBoundingClientRect().top) - top0);
     });
 
     return () => {

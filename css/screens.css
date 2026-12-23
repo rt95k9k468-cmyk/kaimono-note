@@ -198,7 +198,11 @@
   color: transparent; -webkit-text-stroke: max(1px, .0135em) var(--head-num);
   transition: --p var(--m-season) var(--ease-out);
 }
-.day-d, .day-d .roll > .roll-in, .day-d .roll::before { background: linear-gradient(0deg, var(--head-num) var(--p), transparent 0) no-repeat; -webkit-background-clip: text; background-clip: text; }
+.day-d, .day-d :is(.roll-in, .roll-stay), .day-d .roll::before { background: linear-gradient(0deg, var(--head-num) var(--p), transparent 0) no-repeat; -webkit-background-clip: text; background-clip: text; }
+/* 転がるあいだは字ごとに塗る（親が塗ると、動く字の形を別の所へ写し、となりの数字に二重に重なる）。右は .day-d と同じだけ余らせる。 */
+.day-d:has(> .roll) { background: none; }
+.day-d :is(.roll-in, .roll-stay), .day-d .roll::before { padding-right: .07em; margin-right: -.07em; }
+.day-d .roll-stay { display: inline-block; }
 @starting-style { .day-d { --p: 0%; } }
 /* vw は、狭い画面（320px）に特大の字のときだけ効く（虫めがねの下へ入らない） */
 .day-m, .day-pre, .day-w { grid-row: 1; font-size: min(var(--fs-lg), 5.32vw); line-height: 1.35; font-weight: var(--fw-bold); white-space: nowrap; }
@@ -4329,9 +4333,6 @@ button.note-when:active { opacity: var(--press-fade); }
   gap: var(--sp-3);
   max-width: min(74vw, 300px);
   padding-right: var(--sp-4);
-  /* 掴んだ絵の高さに中心を合わせて出します（top は JS が実測）。 */
-  transform: translateY(0);
-  margin-top: -22px;
   background: var(--c-surface);
   box-shadow: var(--shadow-2);
   /* **持ち上がる動きだけ、時間をかけます。** 運んでいる最中の縦は指の
@@ -4342,6 +4343,9 @@ button.note-when:active { opacity: var(--press-fade); }
 @keyframes tl-ghost-in {
   from { box-shadow: none; opacity: .6; }
 }
+/* 離した札：その場で薄れて行に替わる。ゴミ箱・日の升へ落としたなら、縮んで吸いこまれる。 */
+.tl-ghost.is-down { opacity: 0; box-shadow: none; animation: none; transition: opacity var(--m-press) var(--ease-out), scale var(--m-press) var(--ease-out), box-shadow var(--m-press); }
+.tl-ghost.is-in { scale: .4; transform-origin: 0 0; }
 .tl-ghost-mark {
   flex: none;
   display: grid; place-items: center;
@@ -4400,15 +4404,15 @@ button.note-when:active { opacity: var(--press-fade); }
   top: auto;
   bottom: 100%;
   /* 指の腹は、触れた点からおよそ 24px ぶん外へ広がります。札の下端が
-     そこより上に来るように空けること（実測：18px では 4px かぶった）。 */
-  margin-bottom: 30px;
+     そこより上に来るように空けること（実測：18px では 4px かぶった）。指が線より下（--grab）なら、そのぶん線へ寄せる。 */
+  margin-bottom: max(6px, 30px + var(--grab, 0px));
   transform: none;
 }
 /* 列のいちばん上だけは、上に出す場所がないので下へ返します。 */
 .tl-aim-line.is-under .tl-band-time {
   bottom: auto;
   top: 100%;
-  margin: 30px 0 0;
+  margin: calc(30px - var(--grab, 0px)) 0 0;
 }
 
 .tl-band-time {

@@ -5705,11 +5705,14 @@
     `);
     if (mark0) ghost.querySelector(".tl-ghost-mark").append(mark0.cloneNode(true));
     const mb = (mark0 || row).getBoundingClientRect();
-    ghost.style.left = Math.round(gb.left + 44) + "px";
-    ghost.style.top = Math.round(mb.top + mb.height / 2) + "px";
+    /* 札は行の絵に重ねて浮かす（持ち上げた拍に横へ跳ばない）。札の頭が、狙いの線＝始まりの時刻。
+       指は行の途中を掴んでいるので、そのぶん（grab）を引く——引かないと、持ち上げただけで時刻が進む。 */
+    const top0 = someday ? mb.top + mb.height / 2 - 22 : gb.top;
+    ghost.style.left = Math.round(mb.left + mb.width / 2 - 22) + "px";
+    ghost.style.top = top0 + "px";
     document.body.append(ghost);
-    tlDrag.ghost = ghost;
-    tlDrag.ghostY = mb.top + mb.height / 2;
+    Object.assign(tlDrag, { ghost, grab: top0 - y0, home: someday || !t.time ? null : KN.plan.toMin(t.time) });
+    aimLayer.style.setProperty("--grab", `${Math.round(top0 - y0)}px`);
     /* **＋ が、赤いゴミ箱に変わります。** 運んでいるあいだだけ。落とせば
        消えますが、**必ず取り消せます**（store.removeTodo が戻す手を返す）。 */
     const dock = document.getElementById("dock");
@@ -5833,7 +5836,7 @@
   function moveGhost() {
     const d = tlDrag;
     if (!d || !d.ghost) return;
-    d.ghost.style.transform = `translateY(${(d.y - d.ghostY).toFixed(1)}px)`;
+    d.ghost.style.transform = `translateY(${(d.y - d.y0).toFixed(1)}px)`;
   }
 
   /** 画面の端まで運んだら、その向きへ送ります。
@@ -5875,12 +5878,15 @@
     const box = d.dayList.getBoundingClientRect();
     if (box.height <= 0) return null;
     const L = a.L;
-    const yy = Math.min(L.height, Math.max(0, y - box.top - a.pad));
+    const raw = y + d.grab - box.top - a.pad;
+    if (raw > L.height + 40) return null;   // 時間割より下（social の一覧など）は、どの時刻でもない。離せば元へ戻る
+    const yy = Math.min(L.height, Math.max(0, raw));
     const m = Math.min(L.to, Math.max(L.from, L.minAt(yy)));
     /* 畳んだ空き（18px に何時間も入る）では、1px で十数分とび半端な時刻になる。指の 4px に足りる刻みへ。 */
     const per = (L.minAt(Math.min(L.height, yy + 1)) - L.minAt(Math.max(0, yy - 1))) / 2;
     const step = [SLOT_MIN, 15, 30].find((s) => s >= per * 4) || 60;
-    const t = Math.min(L.to, Math.max(L.from, Math.round(m / step) * step));
+    const t = d.home != null && Math.abs(yy - L.y(d.home)) < 3 ? d.home   // もとの所なら、もとの時刻（畳みの隣は刻みが粗く、丸めると動く）
+      : Math.min(L.to, Math.max(L.from, Math.round(m / step) * step));
 
     const layer = d.aimLayer;
     const line = layer && layer.querySelector(".tl-aim-line");
@@ -6020,7 +6026,14 @@
     });
     /* 狙いの層を片づけます。行には何も仕込んでいないので、畳むものはこれだけ。 */
     if (d.aimLayer) d.aimLayer.remove();
-    if (d.ghost) d.ghost.remove();
+    /* 離した札は手の中から収まる：行は札のあった高さから滑り（flipRows の __from）、札はその場で薄れる。 */
+    if (d.ghost) {
+      const g = d.ghost;
+      d.row.__from = g.getBoundingClientRect().top;
+      g.classList.add("is-down");
+      if (commit && d.moved && d.target && ["trash", "day"].includes(d.target.kind)) g.classList.add("is-in");
+      setTimeout(() => g.remove(), KN.motion.ms("--m-state"));
+    }
     if (d.trash) d.trash.remove();
     if (d.dock) d.dock.classList.remove("is-trash");
     /* click は離した直後に来ます。来なかったぶんは、ここで片づけます

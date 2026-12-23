@@ -618,8 +618,8 @@
     inner.className = "roll-in";
     inner.textContent = text.slice(a, text.length - b);
     r.append(inner);
-    el.textContent = text.slice(0, a);
-    el.append(r, text.slice(text.length - b));
+    const stay = (s) => { const x = document.createElement("span"); x.className = "roll-stay"; x.textContent = s; return x; };
+    el.replaceChildren(...[stay(text.slice(0, a)), r, stay(text.slice(text.length - b))].filter((x) => x === r || x.textContent));
     const M = KN.motion;
     const wait = M ? M.ms("--m-roll") + order * M.ms("--m-roll-step") : 0;
     el._rollT = setTimeout(() => {
