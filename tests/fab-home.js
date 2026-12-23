@@ -8,6 +8,8 @@
    - ＋は画面の右下の角（docs/tabbar.md。帯と同じ背で、帯はそのぶん右を空ける）。一覧の底とトーストは帯と＋より上
    - 下へ送っても＋は引っ込まない（行の右端にかぶらないので。前の Y4 を外した）
    - C1：指の端末で、今日の面の＋は押した拍に題へ・＋→「体重」は kg へ（週の面の＋は入らない）
+   - ＋→「今日の食事」は、いまの時刻の枠が空ならそこへ
+   - ＋を押したまま上へ：全部の席の「足す」が立ち、なぞって離した行の紙が開く（席は移らない）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/fab-home.js */
 const { open, checker } = require("./lib");
 
@@ -246,6 +248,85 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   t.check("指：体重の kg は、紙が置かれたあとも kg のまま", await page.evaluate(() => document.activeElement.matches(".sheet.is-open .js-kg")));
   await closeAll();
+  /* 食事は、いまの時刻の枠が空なら押した拍に入る。書いてあれば入らない（どれを書くかは選ぶ）。 */
+  const meal = async (wrote) => page.evaluate((w) => {
+    const day = KN.util.todayKey(), m = KN.util.nowTime();
+    const at = m < "04:00" ? "dinner" : m < "10:30" ? "breakfast" : m < "15:00" ? "lunch" : m < "17:00" ? "snack" : "dinner";
+    KN.store.setSlotMemo(day, at, w ? "試しの一品" : "");
+    document.querySelector("#dock .js-open-add").click();
+    [...document.querySelectorAll("#dock .fab-menu-b")].find((b) => b.textContent.includes("食事")).click();
+    const a = document.activeElement, box = a && a.closest(".diet-slot");
+    return { at, in: box ? box.dataset.slot : "" };
+  }, wrote);
+  let m1 = await meal(false);
+  t.check("指：＋ →「今日の食事」は、いまの時刻の枠が空ならそこへ", m1.in === m1.at, JSON.stringify(m1));
+  await closeAll();
+  m1 = await meal(true);
+  t.check("指：書いてある枠には勝手に入らない", m1.in === "", JSON.stringify(m1));
+  await closeAll();
+
+  /* ---- ＋を押したまま上へ：どの席からでも足す（app.js の holdAdd）。本物の指で ---- */
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1 }] });
+  const menuB = (word) => page.evaluate((w) => {
+    const b = [...document.querySelectorAll("#dock .fab-menu.is-all .fab-menu-b")].find((e) => e.textContent.includes(w));
+    const r = b && b.getBoundingClientRect();
+    return r ? { x: r.right - 40, y: r.top + r.height / 2 } : null;
+  }, word);
+  const downOn = async (seat, wait) => {
+    await page.evaluate((s) => KN.app.showScreen(s), seat);
+    await page.waitForTimeout(400);
+    const f = await center("#dock .add-fab");
+    await touch("touchStart", f.x, f.y - 14);
+    if (wait) await page.waitForTimeout(460);
+    else for (let i = 1; i <= 3; i++) await touch("touchMove", f.x, f.y - 14 - i * 9);
+    await page.waitForTimeout(300);
+    return f;
+  };
+  const slide = async (f, to) => { for (let i = 1; i <= 5; i++) await touch("touchMove", f.x + (to.x - f.x) * i / 5, f.y - 40 + (to.y - f.y + 40) * i / 5); await page.waitForTimeout(60); };
+  const seen = () => page.evaluate(() => ({ seat: KN.app.activeScreen(), menu: !!document.querySelector("#dock .fab-menu.is-on"),
+    sheet: document.querySelectorAll(".sheet.is-open").length, at: (document.activeElement || {}).className || "", hot: (document.querySelector(".fab-menu-b.is-hot") || {}).textContent }));
+
+  let f = await downOn("diet", true);
+  const box = await page.evaluate(() => [...document.querySelectorAll("#dock .fab-menu.is-all .fab-menu-b")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.height), Math.round(r.top), Math.round(r.bottom)]; }));
+  t.check("押し続けると全部の席の「足す」が立つ・一つ 44px から・画面の中", box.length >= 7 && box.every((b) => b[0] >= 44 && b[1] >= 0 && b[2] <= 900), JSON.stringify(box));
+  await slide(f, await menuB("買うもの"));
+  t.check("なぞった行が濃くなる", /買うもの/.test((await seen()).hot || ""), JSON.stringify(await seen()));
+  await touch("touchEnd");
+  await page.waitForTimeout(700);
+  let s = await seen();
+  t.check("離すとその紙が開く・席は移らない・品名に入っている", s.seat === "diet" && !s.menu && s.sheet === 1 && /js-name/.test(s.at), JSON.stringify(s));
+  await closeAll();
+
+  f = await downOn("social", false);
+  await slide(f, await menuB("やること"));
+  await touch("touchEnd");
+  await page.waitForTimeout(700);
+  s = await seen();
+  t.check("待たずに上へ滑らせても立つ（別の席から、やることの題へ）", s.seat === "social" && s.sheet === 1 && /js-title/.test(s.at), JSON.stringify(s));
+  await closeAll();
+
+  f = await downOn("todo", true);
+  await touch("touchEnd");
+  await page.waitForTimeout(500);
+  s = await seen();
+  t.check("なぞらずに離すと列は残る（その席の紙は開かない）", s.menu && s.sheet === 0, JSON.stringify(s));
+  await page.evaluate(() => KN.app.closeFabMenu());
+  await page.waitForTimeout(400);
+
+  f = await downOn("archive", true);
+  await slide(f, { x: 30, y: 300 });
+  await touch("touchEnd");
+  await page.waitForTimeout(500);
+  s = await seen();
+  t.check("外で離すと何も開かずに閉じる", !s.menu && s.sheet === 0 && s.seat === "archive", JSON.stringify(s));
+
+  f = await downOn("archive", true);
+  await slide(f, await menuB("さがす"));
+  await touch("touchEnd");
+  await page.waitForTimeout(300);
+  t.check("「さがす」は頭の虫めがねと同じ（欄に入っている）", await page.evaluate(() => document.activeElement.matches(".js-search")));
+
   t.check("エラーなし（指）", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

@@ -1419,7 +1419,7 @@
     const foot = node(html`<button class="btn btn-primary btn-block js-save">${editing ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({
       title: editing ? "飲みたくなったとき" : "飲みたくなった", hero,
-      content: body, footer: foot, guard: true,
+      content: body, footer: foot, guard: true, edit: !!editing,
       menu: editing ? KN.ui.delMenu(() => store.removeUrge(editing.id), { sheet: () => h, after: render }) : null,
     });
     const syncSave = () => { foot.disabled = before == null; };
@@ -1950,7 +1950,7 @@
     /* 背いっぱいの丸角カード（日記の書く紙と同じ .is-card）。高さが決まっているので、
        札を押して行が増えても札が上へ逃げない（中身ぶんの紙だと上へ伸び、続けて押すと下の札に当たる）。 */
     const hero = KN.ui.recHero({ ico: "drink", ink: "var(--c-yamabuki-fill)", title: editing ? "お酒を直す" : "お酒を記録" });
-    const h = KN.ui.sheet({ title: editing ? "お酒を直す" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true,
+    const h = KN.ui.sheet({ title: editing ? "お酒を直す" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true, edit: !!editing,
       menu: editing ? KN.ui.delMenu(() => store.removeDrink(editing.id), { sheet: () => h, after: render }) : null });
     const paintCap = () => {
       const t = body.querySelector(".js-time").value ? body.querySelector(".js-time + .when-btn").textContent : "";
@@ -3222,16 +3222,22 @@
       <button class="btn btn-primary btn-block js-save">保存</button>
     `);
     const hero = KN.ui.recHero({ ico: "meal", ink: "var(--c-kaki-fill)", title: "食事を書く", cap: U.formatDay(day) });
-    const h = KN.ui.sheet({ title: "食事を書く", hero, content: body, footer: foot, guard: true,
+    const h = KN.ui.sheet({ title: "食事を書く", hero, content: body, footer: foot, guard: true, edit: true,
       draft: existing ? null : { kind: "meal", id: day } });
 
     const built = buildSlotBoxes(body.querySelector(".js-slots"), day, D.slotTotals(day), { sheet: true });
     built.boxes.forEach(grow);
+    /* 「now」（＋から）は、いまの時刻の枠がまだ空なら押した拍に入る。書いてあれば入らず、選んでもらう。 */
+    if (slotHint === "now") {
+      const m = U.nowTime(), at = m < "04:00" ? "dinner" : m < "10:30" ? "breakfast" : m < "15:00" ? "lunch" : m < "17:00" ? "snack" : "dinner";
+      const f = body.querySelector(`.diet-slot[data-slot="${at}"] textarea`);
+      if (f && !f.value.trim()) KN.ui.focusNow(f);
+    }
     /* タップした枠から開いたときは、そこにカーソルを置きます——「そこを
        書くために開いた」のに、いちばん上の枠を打つことになるのを避ける
        ためです。KN.ui.sheet 自身も「最初の枠へ」を 320ms 後にやるので
        （タッチ端末では退けます）、それより後にして勝つ必要があります。 */
-    if (hint) {
+    if (hint && hint !== "now") {
       setTimeout(() => {
         const target = body.querySelector(`.diet-slot[data-slot="${hint}"] textarea`);
         if (!target) return;
@@ -3618,7 +3624,7 @@
     </span>`));
     KN.ui.whenFields(hero);
     const dayEl = hero.querySelector(".js-day"), timeEl = hero.querySelector(".js-time");
-    const h = KN.ui.sheet({ title: w ? "体重を直す" : "体重を記録", hero, content: body, footer: foot, guard: true,
+    const h = KN.ui.sheet({ title: w ? "体重を直す" : "体重を記録", hero, content: body, footer: foot, guard: true, edit: !!w,
       draft: { kind: "weight", id: w ? w.id : null },
       menu: w ? KN.ui.delMenu(() => store.removeWeight(w.id), { sheet: () => h, after: render }) : null });
     const kgEl = body.querySelector(".js-kg");
@@ -3821,7 +3827,7 @@
 
     const foot = node(html`<button class="btn btn-primary btn-block js-save">保存</button>`);
     KN.ui.whenFields(body);
-    const h = KN.ui.sheet({ title: "目標", content: body, footer: foot, guard: true });
+    const h = KN.ui.sheet({ title: "目標", content: body, footer: foot, guard: true, edit: true });
 
     renderKcalSuggestion(body.querySelector(".js-suggest-box"), body);
 
@@ -4362,7 +4368,7 @@ distance=6.0km</pre>
     fab.querySelector(".js-open-add").addEventListener("click", (e) => {
       e.stopPropagation();
       KN.app.fabMenu(e.currentTarget, [
-        { label: "今日の食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay()) },
+        { label: "今日の食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
         { label: "今日のからだ", icon: "steps", onPick: () => openBodySheet(writeDay()) },
         { label: "体重", icon: "scale", onPick: () => openWeightSheet(null, writeDay()) },
       ]);

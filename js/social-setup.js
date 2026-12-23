@@ -62,8 +62,7 @@
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
         <div class="sc-ready-h"><h2>${end ? "そろいました" : "はじめの準備"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
-        <div class="sc-bar" aria-hidden="true">${STEPS.map((_, i) => html`<i data-s="${stOf(i)}"></i>`)}</div>
-        <div class="sc-steps">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}">${st.done[i] ? icon("check") : ""}<span>${x.label}</span></button>`)}</div>
+        <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・済"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
         ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を入れる</button>`}
       </section>
     `);

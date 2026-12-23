@@ -43,6 +43,7 @@
   place-items: center;
   position: relative;
   pointer-events: auto;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;   /* 押したまま上へ滑らせて選ぶ（app.js の holdAdd） */
   transition: background var(--m-state) var(--ease);
 }
 .add-fab svg { width: 30px; height: 30px; stroke-width: 2; position: relative; z-index: 1; transition: rotate var(--m-press) var(--ease), scale var(--m-press) var(--ease); }  /* 入れもの：＋ */
@@ -2351,7 +2352,7 @@ a.btn { text-decoration: none; }
 .think-today-acts { display: flex; align-items: center; gap: var(--sp-2); }
 .think-today-go, .think-today-other { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--sp-2); color: var(--c-text); font-size: var(--fs-md); transition: opacity var(--m-state) var(--ease); }
 .think-today-go { padding-left: 0; font-weight: var(--fw-bold); color: var(--c-ink); }
-.think-today-other { color: var(--c-text-2); font-size: var(--fs-sm); }
+.think-today-other { min-width: 44px; color: var(--c-text-2); font-size: var(--fs-sm); }
 .think-today-go svg, .think-today-other svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
 /* 先哲の一枚（js/cards.js の desk）：今日の問いと同じ組み。本文は問いより一段小さく（二つの大きな字が並ばないように）。 */
 .kc-desk-t { position: absolute; left: var(--gut); top: 17px; color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
@@ -2465,8 +2466,15 @@ a.btn { text-decoration: none; }
 }
 .fab-menu-b + .fab-menu-b { box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 24%, transparent); }
 /* 下のもの（指の近く）から順に。 */
-.fab-menu.is-on .fab-menu-b { opacity: 1; transition: opacity var(--m-sheet-open) var(--ease); transition-delay: calc((3 - var(--i)) * var(--m-stagger)); }
-.fab-menu-b:active { background: color-mix(in srgb, currentColor 14%, transparent); }
+.fab-menu.is-on .fab-menu-b { opacity: 1; transition: opacity var(--m-sheet-open) var(--ease); transition-delay: calc((var(--n) - 1 - var(--i)) * min(var(--m-stagger), var(--m-press) / var(--n))); }
+.fab-menu-b:is(:active, .is-hot) { background: color-mix(in srgb, currentColor 22%, transparent); }
+/* 押したまま選ぶ、全部の席の「足す」（app.js の holdAdd）。低い窓は二列——一列では上へはみ出す。 */
+.fab-menu.is-all { width: max-content; min-width: max(232px, 100%); white-space: nowrap; }
+.fab-menu.is-all .fab-menu-b { min-height: 48px; }
+@media (max-height: 520px) {
+  .fab-menu.is-all { display: grid; grid-template-columns: 1fr 1fr; min-width: 440px; }
+  .fab-menu.is-all .fab-menu-b:nth-child(2) { box-shadow: none; }
+}
 .fab-menu-ico { display: grid; place-items: center; }
 .fab-menu-ico svg { width: 24px; height: 24px; }  /* 入れもの：＋の行き先 */
 
@@ -2771,7 +2779,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 }
 .tl-now .tl-time:last-child { padding-right: 6px; }
 .tl-now-pen { position: relative; display: grid; place-items: center; width: 18px; height: 22px; padding-right: 4px; background: var(--c-primary-fill); color: var(--c-text-on); pointer-events: auto; }
-.tl-now-pen::before { content: ""; position: absolute; inset: -11px -4px -11px -22px; }   /* 44×44。左は押せない時刻の札の上 */
+.tl-now-pen::before { content: ""; position: absolute; inset: -11px -4px -11px -23px; }   /* 44×44。左は押せない時刻の札の上 */
 .tl-now-pen svg { width: 14px; height: 14px; }  /* 入れもの：いまの札の筆 */
 
 /* 今日の用事をみな済ませた（js の restRow）。いまから一日の終わりまでの場所に、絵とひとこと。下の端はキリトリ線——今日の頁はここまで。 */
@@ -4022,13 +4030,13 @@ textarea.note-title-in {
 .note-pop:is(.is-cal, .is-month) { width: min(336px, calc(100vw - 16px)); padding: 0 0 var(--sp-2); }
 .pop-cal-chips { padding: var(--sp-3) var(--sp-3) 0; }
 :is(.pop-cal-head, .mp-head) { display: flex; align-items: center; padding: var(--sp-2) 4px 0 var(--sp-4); }
-:is(.pop-cal-head, .mp-head) > .icon-btn { order: 1; }
+:is(.pop-cal-head, .mp-head) > .icon-btn { order: 1; width: 44px; }
 :is(.pop-cal-head b, .mp-year) { flex: 1; font: 700 calc(26px * var(--fs-k)) / 1.2 var(--font-num); text-align: left; }
 :is(.pop-cal-head b, .mp-year) small { margin-right: 6px; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--c-text-2); }
 .pop-cal-grid, .mp-grid.is-day { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 var(--sp-2); text-align: center; }
 .pop-cal-wd, .mp-wd { padding: 6px 0; font-size: var(--fs-xs); color: var(--c-text-2); }
 .pop-cal-day {
-  min-height: 42px; font: var(--w, 400) var(--fs-lg) / 1.2 var(--font-num); color: var(--c-text);
+  min-height: var(--row-h-compact); font: var(--w, 400) var(--fs-lg) / 1.2 var(--font-num); color: var(--c-text);
 }
 :is(.pop-cal-wd, .pop-cal-day)[data-wd="6"], :is(.mp-wd, .mp-cell).is-sat { color: var(--c-sat); }
 :is(.pop-cal-wd, .pop-cal-day)[data-wd="0"], :is(.mp-wd, .mp-cell).is-sun { color: var(--c-sun); }
@@ -5479,12 +5487,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-bar i { flex: 1; height: 8px; background: var(--c-surface-2); }
 .sc-bar i[data-s="done"] { background: var(--c-primary-fill); }
 .sc-bar i[data-s="now"] { background: var(--c-ink-4); }
-#screen-social .sc-steps { display: flex; flex-wrap: wrap; }
-#screen-social .sc-step-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 36px; padding: 0 var(--sp-3) 0 0; border: 0; background: none; color: var(--c-text-2); font: inherit; font-size: var(--fs-md); cursor: pointer; }
-#screen-social .sc-step-chip svg { width: var(--ico-sm); height: var(--ico-sm); }
-#screen-social .sc-step-chip[data-s="done"] { color: var(--c-text-3); }
-#screen-social .sc-step-chip[data-s="now"] { color: var(--c-ink); font-weight: var(--fw-bold); }
-#screen-social .sc-ready-go { width: 100%; max-width: 400px; margin-top: var(--sp-4); }
+/* 段の棒。一目盛りの下にその段の名——棒と札で同じことを二度言わない。一つずつが押せる（44px〜）。 */
+.sc-gauge { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin-top: var(--sp-2); }
+#screen-social .sc-step-chip { --bar: var(--c-surface-2); min-width: 0; min-height: 56px; padding: 14px 4px 0 0; display: flex; align-items: flex-start; border: 0; background: linear-gradient(var(--bar), var(--bar)) 0 0 / 100% 8px no-repeat; color: var(--c-text-2); font: inherit; font-size: var(--fs-sm); line-height: 1.3; text-align: left; word-break: keep-all; cursor: pointer; }
+#screen-social .sc-step-chip[data-s="done"] { --bar: var(--c-primary-fill); }
+#screen-social .sc-step-chip[data-s="now"] { --bar: var(--c-ink-4); color: var(--c-ink); font-weight: var(--fw-bold); }
+#screen-social .sc-ready-go { width: 100%; max-width: 400px; margin-top: var(--sp-2); }
 .sc-step-h { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: center; padding-top: var(--sp-2); }
 .sc-step-n { font: var(--fw-bold) var(--fs-xl)/1 var(--font-num); }
 .sc-step > :not(.sc-step-h):not(.sc-step-form), .sc-step-form > :not(.field), .sc-step-faces { margin-left: var(--col); }

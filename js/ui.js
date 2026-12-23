@@ -44,6 +44,9 @@
       fab: !!b.closest(".add-fab, .fab-menu-b") } : null;
   }, true);
 
+  /** 押してから時間のたった手つき（＋を押したまま選ぶ）でも、紙はその指の所から育つ。 */
+  function pressAt(x, y) { const el = document.querySelector("#dock .add-fab"); pressed = { x, y, t: Date.now(), el, fab: true }; }
+
   const still = () => !!(window.matchMedia
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
@@ -676,6 +679,35 @@
      数えないのは帯（footer）の中だけ——押せば決まるものなので。 */
   /* watch … 欄に持たない値（小窓で決める日付・時刻・くりかえし）を字にして返す。見張りに足す（足さないと、
      用事の紙で日付だけ変えて閉じたとき黙って捨てる）。書きかけの控え（keepDraft）は欄だけのまま。 */
+  /** edit … いまある記録を直す紙。変えるまで足もとの「保存」は色の無い「閉じる」（× と同じ）。変えた拍に「保存」へ
+      戻る——閉じる口が親指の所に来て、何も変えていないのに「直しました」と言わない（docs/usability.md）。 */
+  function restFoot(el, footer, tryClose, close) {
+    const b = footer && (footer.matches(".btn-primary") ? footer : footer.querySelector(".btn-primary"));
+    if (!b) return;
+    const word = b.textContent.trim(), lone = !footer.querySelector(".js-cancel");
+    let rest = null;
+    const paint = () => {
+      if (!el.isConnected && rest !== null) { EV.forEach((t) => document.removeEventListener(t, later, true)); return; }
+      const now = tryClose.rest(true);
+      if (now === rest) return;
+      rest = now;
+      b.classList.toggle("is-rest", rest);
+      if (lone) b.textContent = rest ? "閉じる" : word;
+    };
+    /* 小窓（紙の外）で決める値もあるので、画面ぜんぶの押し・打ちのあとに見る。 */
+    const later = () => { setTimeout(paint, 0); setTimeout(paint, 90); };
+    const EV = ["input", "change", "click", "keyup"];
+    EV.forEach((t) => document.addEventListener(t, later, true));
+    setTimeout(paint, 70);   // 見張りが落ち着いてから（makeGuard の settle）
+    el.addEventListener("click", (e) => {
+      if (!b.contains(e.target) || b.disabled || !tryClose.rest()) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      close();
+    }, true);
+    paint();
+  }
+
   function makeGuard({ el, footer, guard, watch, close, isClosed }) {
     const inFoot = (n) => !!(footer && footer.contains && footer.contains(n));
     const fields = () => [...el.querySelectorAll("input, textarea, select")]
@@ -707,9 +739,15 @@
        変えずに閉じても「保存できませんでした」が出る（お酒の紙。よく飲むものの札は紙を作ったあとに描く）。
        遅れた取り直しが先の一押しを呑めば、閉じると黙って捨てうる。 */
     let settled = false;
+    /* 取り直す前に欄や札が動いていたら、紙が自分で埋めたのか人が変えたのか判らない。「閉じる」（restFoot）には数えない
+       ——判らないときは、いつも保存する側へ。 */
+    const born = baseline;
+    let early = false, unsure = false;
+    ["input", "change", "click"].forEach((t) => el.addEventListener(t, () => { if (!settled) early = true; }, true));
     const settle = () => {
       if (settled) return;
       settled = true;
+      unsure = early && snapshot() !== born;
       clearTimeout(settleT);
       window.removeEventListener("pointerdown", settle, true);
       window.removeEventListener("keydown", settle, true);
@@ -721,6 +759,7 @@
 
     /* 同じ見張りを、隠れる瞬間の書きかけの控え（下の keepDraft）も借ります。 */
     tryClose.changed = () => !isClosed() && snapshot() !== baseline;
+    tryClose.rest = (look) => (settled || look) && !unsure && !tryClose.changed();   // look … 見た目だけ（落ち着く前から「閉じる」で開く）
     tryClose.fields = fields;
     tryClose.settle = settle;   // 書きかけを埋め直す前に（reopen）
     return tryClose;
@@ -1143,6 +1182,7 @@
        段にあるかは、書いた人にとって何の意味も持ちません。紙ぜんぶを見ます
        （帯の中は押せば決まるものなので、そこだけ数えません）。 */
     const tryClose = makeGuard({ el, footer, guard, watch: opts && opts.watch, close, isClosed: () => closed });
+    if (opts && opts.edit) restFoot(el, footer, tryClose, close);
 
     backdrop.addEventListener("click", tryClose);
     el.querySelector(".js-close").addEventListener("click", tryClose);
@@ -1276,16 +1316,28 @@
       zone.addEventListener("touchcancel", () => release(false));
     });
 
-    /* pull … () => true のあいだ、中身が一番上まで送ってあれば、中身を下へ
-       引いても閉じる（ノートの書く紙）。一番上に居ない・上へ
-       送る指は、ふつうの送りのまま。取ると決めたら紙の払いと同じ扱い
-       （指につく・勢い・保存してから閉じる）。引いて更新ではない。 */
+    /* 中身が一番上まで送ってあれば、中身のどこを下へ引いても閉じる（iPhone の紙と同じ。頭まで指を伸ばさせない）。
+       一番上に居ない・上へ送る指は、ふつうの送りのまま。取ると決めたら紙の払いと同じ扱い
+       （指につく・勢い・保存してから閉じる）。引いて更新ではない。
+       退くのは、打っているあいだ（一度目の払いはキーボードを下げる。app.js）と、自分で縦に動く物（回し車・長い欄・
+       切り抜きの枠）。pull … () => true で、紙ごとに決める（ノートの書く紙）。 */
     const body = el.querySelector(".sheet-body");
-    if (opts && typeof opts.pull === "function" && body) {
+    const ownPull = opts && typeof opts.pull === "function" ? opts.pull : null;
+    const freeAt = (t) => {
+      if (document.documentElement.classList.contains("kb-open")) return false;
+      for (let n = t; n && n !== body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.touchAction === "none" || (/auto|scroll/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1)) return false;
+      }
+      return true;
+    };
+    /* 押すつもりの指のふるえで取らない（取ると click が出ない）。iOS が送りを始める 10px より手前で決める。 */
+    const TAKE = ownPull ? 2 : 7;
+    if (body) {
       let p0 = null, px0 = 0;
       body.addEventListener("touchstart", (e) => {
         p0 = null;
-        if (e.touches.length !== 1 || !isBottomSheet() || !opts.pull()) return;
+        if (e.touches.length !== 1 || !isBottomSheet() || !(ownPull ? ownPull() : freeAt(e.target))) return;
         if (KN.util.selecting(e)) return;
         if (body.scrollTop > 0) return;
         p0 = e.touches[0].clientY; px0 = e.touches[0].clientX;
@@ -1298,7 +1350,7 @@
         const y = e.touches[0].clientY;
         if (startY == null) {
           const my = y - p0, mx = e.touches[0].clientX - px0;
-          if (Math.abs(my) < 2 && Math.abs(mx) < 2) return;
+          if (Math.abs(my) < TAKE && Math.abs(mx) < TAKE) return;
           /* 下向きの縦で、まだ一番上に居るときだけ取る。早く決める——iOS は
              送りが始まってからの preventDefault を聞かない。 */
           if (!(my > 0 && my > Math.abs(mx) && body.scrollTop <= 0)) { p0 = null; return; }
@@ -3098,7 +3150,7 @@
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
-    swipeActions, wireSearch, focusNow,
+    swipeActions, wireSearch, focusNow, pressAt,
     burst, flipRows, sendToDay, parkSearch, revealSearch,
   };
 })();

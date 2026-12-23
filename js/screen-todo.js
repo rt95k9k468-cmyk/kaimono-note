@@ -826,8 +826,9 @@
       home: (opts && opts.home) || null,
       /* 書きかけのまま閉じようとしたら、一度だけ聞きます。 */
       guard: true,
-      /* 小窓で決める値は欄に無い——見張りに足す（でないと、日付だけ変えて閉じたら黙って捨てる）。 */
-      watch: () => JSON.stringify([due, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
+      edit: !!editing,
+      /* 小窓で決める値は欄に無い——見張りに足す（でないと、日付だけ変えて閉じたら黙って捨てる）。hop は「明日へ」。 */
+      watch: () => JSON.stringify([hop, due, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
         deadline, kind, side, flagged, lead, iconKey]),
       /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft・N8）。 */
       draft: { kind: "todo", id: [todoId || null, !!(opts && opts.noDue)] },
@@ -7081,7 +7082,7 @@
 
   KN.screens = KN.screens || {};
   /* open … 用事の紙を外から開く（通知から来た紙の「用事の紙を開く」、js/due-sheet.js）。 */
-  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
+  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), openNew: () => openSheet(null, null, { focus: true }), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

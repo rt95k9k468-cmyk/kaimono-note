@@ -629,7 +629,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const rd0 = await page.evaluate(() => { const c = document.querySelector("#screen-social .sc-ready");
     return c && { pct: c.dataset.pct, now: c.querySelector('[aria-current="step"]').textContent, go: c.querySelector(".sc-ready-go").textContent,
-      n: c.querySelectorAll(".sc-bar i").length, first: c === document.querySelector("#screen-social .sc-home > *") }; });
+      n: [...c.querySelectorAll(".sc-gauge > [data-step]")].filter((b) => b.getBoundingClientRect().height >= 44).length, first: c === document.querySelector("#screen-social .sc-home > *") }; });
   t.check("はじめの準備：「これから」の頭にカード・0%・六つの段・いまは自分・「自分を入れる」",
     rd0 && rd0.pct === "0" && rd0.now === "自分" && rd0.go === "自分を入れる" && rd0.n === 6 && rd0.first, JSON.stringify(rd0));
   await page.evaluate(() => KN.screens.social.toFace("people"));

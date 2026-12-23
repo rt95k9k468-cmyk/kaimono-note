@@ -129,7 +129,7 @@
 
     const foot = node(html`<button class="btn btn-primary btn-block js-save">${st ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({
-      title: st ? "お店を直す" : "お店を追加", content: body, footer: foot, guard: true,
+      title: st ? "お店を直す" : "お店を追加", content: body, footer: foot, guard: true, edit: !!st,
       menu: st ? delMenu(() => h, {
         title: "お店を消しますか？", message: `「${st.name}」と、この店で登録した${usage}件の価格が消えます。`,
       }, (s) => {

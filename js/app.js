@@ -1815,7 +1815,7 @@
     const dock = document.getElementById("dock");
     if (!dock || dock.querySelector(".fab-menu")) return closeFabMenu();
 
-    const menu = node(html`<div class="fab-menu" role="menu"></div>`);
+    const menu = node(html`<div class="fab-menu" role="menu" style="--n:${String(items.length)}"></div>`);
     items.forEach((it, i) => {
       const b = node(html`
         <button type="button" class="fab-menu-b" role="menuitem" style="--i:${String(i)}" ${it.k ? html`data-k="${it.k}"` : ""}>
@@ -1849,6 +1849,7 @@
       document.removeEventListener("pointerdown", away, true);
       document.removeEventListener("keydown", esc);
     };
+    return menu;
   }
 
   function closeFabMenu() {
@@ -1867,6 +1868,79 @@
 
   KN.app.fabMenu = fabMenu;
   KN.app.closeFabMenu = closeFabMenu;
+
+  /* ---- ＋ を押したまま上へ：どの席からでも足す（docs/usability.md） ----
+
+     押し続けるか上へ滑らせると、全部の席の「足す」が一列に立ち、なぞった行が濃くなり、離した行が開く
+     （席は移らない。閉じれば元の所）。なぞらずに離せば列は残り、押して選べる。ただ押すのは前のまま、その席の「足す」。
+     並びは指に近いほどよく使うもの。さがすは、頭の虫めがねと同じ口。 */
+  const ADDS = () => {
+    const S = KN.screens, day = KN.util.todayKey(), at = (id, run) => () => { ensureMounted(id); run(); };
+    return [
+      { label: "さがす", icon: "search", onPick: () => { const b = document.querySelector(".js-search-btn"); if (b) b.click(); } },
+      { label: "もらった・会った", icon: "gift", onPick: at("social", () => KN.socialHome.addSheet({})) },
+      KN.notes && KN.notes.state() === "on" ? { label: "ノート", icon: "notebook", onPick: at("notes", () => S.notes.open(null, null, null)) } : null,
+      { label: "体重", icon: "scale", onPick: at("diet", () => S.diet.openWeightSheet(null, day)) },
+      { label: "食事", icon: "meal", onPick: at("diet", () => S.diet.openMealMemoSheet(day, null, "now")) },
+      { label: "日記", icon: "edit", onPick: at("archive", () => S.archive.pen(day)) },
+      { label: "買うもの", icon: "cart", onPick: at("list", () => S.list.openAdd()) },
+      { label: "やること", icon: "check", onPick: at("todo", () => S.todo.openNew()) },
+    ].filter(Boolean);
+  };
+  (function holdAdd() {
+    const SLIDE = 16;   // これだけ上か左へ動いたら、待たずに立つ
+    let on = null;
+    const inBox = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    const heat = (b) => {
+      if (on.hot === b) return;
+      if (on.hot) on.hot.classList.remove("is-hot");
+      if (b) { b.classList.add("is-hot"); haptic(4); }
+      on.hot = b;
+    };
+    const rise = () => {
+      clearTimeout(on.timer);
+      on.menu = fabMenu(on.fab, ADDS());
+      if (!on.menu) { on = null; return; }
+      on.menu.classList.add("is-all");
+      haptic(12);
+    };
+    const end = (e, cancel) => {
+      const s = on;
+      on = null;
+      if (!s) return;
+      clearTimeout(s.timer);
+      if (!s.menu) return;
+      /* 離した拍の click が＋に落ちると、その席の「足す」まで開く。 */
+      const eat = (x) => { if (x.target.closest && x.target.closest(".add-fab")) { x.stopPropagation(); x.preventDefault(); } };
+      document.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener("click", eat, true), 400);
+      if (s.hot && !cancel) { KN.ui.pressAt(s.x, s.y); s.hot.click(); }
+      else if (cancel || !(inBox(s.fab, s.last) || inBox(s.menu, s.last))) closeFabMenu();
+    };
+    document.addEventListener("pointerdown", (e) => {
+      const fab = e.target.closest && e.target.closest("#dock .add-fab");
+      if (!fab || on || e.button || !e.isPrimary || document.querySelector("#dock .fab-menu") || (KN.store.replica && KN.store.replica())) return;
+      on = { fab, id: e.pointerId, x: e.clientX, y: e.clientY, last: e, touch: e.pointerType === "touch", menu: null, hot: null, timer: 0 };
+      on.timer = setTimeout(rise, KN.gesture.HOLD);
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (!on || e.pointerId !== on.id) return;
+      on.last = e;
+      if (!on.menu) { if (on.y - e.clientY > SLIDE || on.x - e.clientX > SLIDE) rise(); return; }
+      const b = document.elementFromPoint(e.clientX, e.clientY);
+      heat(b && b.closest ? b.closest("#dock .fab-menu-b") : null);
+    }, true);
+    /* 指は touchend で開く（iOS は touchend の中の focus でしかキーボードを出さない）。 */
+    document.addEventListener("pointerup", (e) => { if (on && e.pointerId === on.id && !on.touch) end(e); }, true);
+    document.addEventListener("touchend", (e) => { if (on && on.touch) { if (on.menu && e.cancelable) e.preventDefault(); end(e); } }, { capture: true, passive: false });
+    document.addEventListener("pointercancel", (e) => { if (on && e.pointerId === on.id) end(e, true); }, true);
+    document.addEventListener("contextmenu", (e) => {
+      const fab = e.target.closest && e.target.closest("#dock .add-fab");
+      if (!fab) return;
+      e.preventDefault();
+      if (!on && !document.querySelector("#dock .fab-menu") && !(KN.store.replica && KN.store.replica())) { on = { fab, timer: 0 }; rise(); on = null; }   // 右クリック
+    });
+  })();
 
   /** True while the user is part-way through something a reload would lose. */
   /* 設定の中の紙は、押しのける一枚（`.is-sheetish`）として出ます。 */

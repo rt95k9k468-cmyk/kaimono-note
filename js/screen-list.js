@@ -1288,5 +1288,5 @@
     if (root) paint();
   }
 
-  KN.screens.list = { mount, render, dockButton, dayMoved, onEnter: awake.touched, day: () => KN.head.shopDay() };
+  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, day: () => KN.head.shopDay() };
 })();

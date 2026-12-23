@@ -38,11 +38,12 @@
    やることの行の題と、食事の四枠は、中心から 44px ではなく空きに合わせて
    広げます（screens.css の `.tl-open` と `.diet-slot-view`）。 */
 .topbar-day,
-.chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw,   /* 36〜38px の押すもの（R8 の的の総ざらい） */
+.chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, button.note-when,   /* 30〜38px の押すもの（R8 の的の総ざらい） */
 .sb-mh,   /* 年の本の月の見出し（27px。上下は月の間と節気の小さな字。点検26） */
 .item-wrap .item-emoji.js-emoji { position: relative; }
 .topbar-day::after,
-.chip::after, .btn-sm::after, .seg-btn::after, .tl-fill::after, .tw-sw::after, .sb-mh::after,
+.chip::after, .btn-sm::after, .seg-btn::after, .tl-fill::after, .tw-sw::after, .tw-x::after, .pop-cal-now::after, .arc-post-act::after,
+.note-nb-btn::after, button.note-when::after, .sb-mh::after,
 .item-wrap .item-emoji.js-emoji::after {
   content: "";
   position: absolute;
@@ -152,8 +153,9 @@ button, [role="tab"] {
 }
 
 .btn-soft { background: var(--c-surface-2); color: var(--c-text); }
+.btn-primary.is-rest { background: var(--c-surface-2); color: var(--c-text); }   /* 直す紙の足もと：変えるまでは「閉じる」（ui.js の restFoot） */
 @media (hover: hover) {
-  .btn-soft:hover { background: var(--c-surface-3); }
+  .btn-soft:hover, .btn-primary.is-rest:hover { background: var(--c-surface-3); }
 }
 
 .btn-ghost { color: var(--c-text-2); }
@@ -519,6 +521,9 @@ button, [role="tab"] {
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease),
               border-color var(--m-state) var(--ease), transform var(--m-press), scale var(--m-press);
 }
+
+/* 紙・小窓の札は折り返して何段にも並ぶ。42 ＋ 隙間 2 ＝ 44 の刻み（上下の段の当たりが食い合わない）。 */
+:is(.sheet, .note-pop) :is(.chip-row, .chip-wrap) > .chip { height: 42px; }
 
 .chip:active { scale: var(--press-wide); }
 @media (hover: hover) {

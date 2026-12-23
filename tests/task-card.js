@@ -7,12 +7,62 @@
    - 閉じてすぐ別の行を押せる（縮んで帰るあいだ、覆いが指を食べない）
    - 動きを減らす設定では窓を動かさない（カードのまま）
    - 貼った帯（保存）の地は紙の地と同じ（＋のカード・.is-card）。暗い面の頭の点は丸の中の絵と同じ色
+   - 足もとの「保存」は、変えるまで「閉じる」。中身が一番上なら、紙のどこを下へ引いても閉じる（指）
    - 席1 に線の下の札は無い（構4b の二つめ。構3 の札は外した）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/task-card.js */
 const { open, checker } = require("./lib");
 
 (async () => {
   const t = checker("task-card");
+  /* ---- 中身が一番上なら、紙のどこを下へ引いても閉じる（iPhone の紙と同じ。ui.js の freeAt）。本物の指で。
+     別の窓なので、下の確かめと同時に流して最後に待つ ---- */
+  const finger = (async () => {
+    const p = await open({ touch: true }), pg = p.page, cdp = await pg.context().newCDPSession(pg);
+    const T = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, radiusX: 12, radiusY: 12, force: 1 }] });
+    const pull = async (x, y, d) => { await T("touchStart", x, y); for (let i = 1; i <= 8; i++) { await T("touchMove", x, y + d * i / 8); await pg.waitForTimeout(12); } await T("touchEnd"); await pg.waitForTimeout(800); };
+    const id = await pg.evaluate(() => { KN.app.showScreen("todo"); return KN.store.addTodo({ title: "引く用事", due: KN.util.todayKey(), time: "10:00", minutes: 30, memo: "一行\n".repeat(40) }).id; });
+    const openT = async () => { await pg.evaluate((i) => KN.screens.todo.open(i), id); await pg.waitForTimeout(900); };
+    const n = () => pg.locator(".sheet.is-open").count();
+    const at = (sel) => pg.evaluate((s) => { const r = document.querySelector(`.sheet.is-open ${s}`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    await openT();
+    let q = await at(".js-row-time");
+    await T("touchStart", q[0], q[1]); await T("touchMove", q[0], q[1] + 4); await T("touchEnd");
+    await pg.waitForTimeout(500);
+    t.check("押すつもりの指が少しふるえても、押したことになる", await pg.locator(".note-pop.is-open").count() === 1 && await n() === 1);
+    await pg.keyboard.press("Escape");
+    await pg.waitForTimeout(400);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 120; });
+    await pull(q[0], 500, 220);
+    t.check("送ってある中身を下へ引いても、閉じずに送る", await n() === 1);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], -160);
+    t.check("上へ送る指では閉じない", await n() === 1);
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("一番上で中身を下へ引くと閉じる", await n() === 0);
+    await openT();
+    await pg.evaluate(() => { const e = document.querySelector(".sheet.is-open .js-title"); e.value = "引いた用事"; e.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    await pg.waitForTimeout(900);
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("書きかけは、引いて閉じても残る", await n() === 0 && await pg.evaluate((i) => KN.store.getTodo(i).title, id) === "引いた用事");
+    await openT();
+    await pg.evaluate(() => { document.querySelector(".sheet.is-open .js-title").focus(); visualViewport.dispatchEvent(new Event("resize")); });
+    await pg.waitForTimeout(400);
+    const kb = () => pg.evaluate(() => document.documentElement.classList.contains("kb-open"));
+    const was = await kb();
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 200);
+    const one = [was, await n(), await kb()].join();
+    q = await at(".js-row-time");
+    await pull(q[0], q[1], 220);
+    t.check("打っているあいだの一払いはキーボードを下げるだけ、次の一払いで閉じる", one === "true,1,false" && await n() === 0, one);
+    t.check("エラーなし（指）", p.errors.length === 0, p.errors.join("\n"));
+    await p.browser.close();
+  })();
+
   const { browser, page, errors } = await open();
 
   await page.evaluate(() => {
@@ -297,7 +347,37 @@ const { open, checker } = require("./lib");
     const openIt = async () => { await rowOf("間の用事").locator(".tl-open").click(); await page.waitForTimeout(800); };
     await openIt();
     const foot = await page.locator(".sheet.is-open .sheet-foot .btn").allTextContents();
-    t.check("今日の用事の紙の足もとは「明日へ」と「保存」", foot.map((x) => x.trim()).join() === "明日へ,保存", foot.join());
+    t.check("今日の用事の紙の足もとは「明日へ」と「閉じる」（変えるまで）", foot.map((x) => x.trim()).join() === "明日へ,閉じる", foot.join());
+    /* 変えるまでは「閉じる」（× と同じ・知らせも書きこみも無い）。変えた拍に「保存」、戻せばまた「閉じる」。 */
+    const word = () => page.locator(".sheet.is-open .js-save").evaluate((b) => [b.textContent.trim(), b.classList.contains("is-rest")].join());
+    await page.locator(".sheet.is-open .js-title").fill("間の用事と");
+    await page.waitForTimeout(200);
+    const typed = await word();
+    await page.locator(".sheet.is-open .js-title").fill("間の用事");
+    await page.waitForTimeout(200);
+    const back = await word();
+    await page.locator(".sheet.is-open .js-row-time").click();
+    await page.waitForTimeout(400);
+    await page.locator(".note-pop.is-open .chip", { hasText: "15分" }).first().click();
+    await page.waitForTimeout(250);
+    const picked = await word();
+    await page.locator(".note-pop.is-open .chip", { hasText: "30分" }).first().click();
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    t.check("題を変えた拍・小窓で長さを選んだ拍に「保存」、戻せば「閉じる」", typed === "保存,false" && back === "閉じる,true" && picked === "保存,false", [typed, back, picked].join(" / "));
+    if (await page.locator(".sheet.is-open").count() === 0) await openIt();
+    await page.evaluate(() => document.querySelectorAll(".toast").forEach((x) => x.remove()));
+    const at0 = await page.evaluate(() => JSON.stringify(KN.store.get().todos));
+    await page.locator(".sheet.is-open .js-save").click();
+    await page.waitForTimeout(700);
+    t.check("何も変えずに「閉じる」：知らせも書きこみも無い", await page.evaluate((x) => !document.querySelector(".sheet.is-open") && !document.querySelector(".toast") && JSON.stringify(KN.store.get().todos) === x, at0));
+    /* くり返しも、変えていなければ「どこまで直す」を訊かない。 */
+    await page.evaluate(() => KN.screens.todo.open(KN.store.addTodo({ title: "毎週のこと", due: KN.util.todayKey(), repeat: "weekly" }).id));
+    await page.waitForTimeout(800);
+    await page.locator(".sheet.is-open .js-save").click();
+    await page.waitForTimeout(700);
+    t.check("くり返しを開いて閉じるだけなら、何も訊かない", !(await page.locator(".sheet.is-open").count()));
+    await openIt();
     await page.locator(".sheet.is-open .js-hop").click();
     await page.waitForTimeout(900);
     t.check("「明日へ」は一押しで日が移って紙が閉じる", (await dueOf("間の用事"))[0] === tomorrow && !(await page.locator(".sheet.is-open").count()), (await dueOf("間の用事"))[0]);
@@ -321,7 +401,7 @@ const { open, checker } = require("./lib");
       out.later = await look(KN.store.addTodo({ title: "先のこと", due: null }).id);
       return out;
     });
-    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "保存" && quiet.event === "保存" && quiet.later === "今日へ,保存", JSON.stringify(quiet));
+    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "閉じる" && quiet.event === "閉じる" && quiet.later === "今日へ,閉じる", JSON.stringify(quiet));
   }
 
   /* ---- 構4b の二つめ：席1 の線の下の札は外した（今日の用事は席3 の時間割で済ませる） ---- */
@@ -329,6 +409,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   t.check("席1 に線の下の札は無い", await page.evaluate(() => !document.querySelector("#screen-archive .pg-row.is-plan, #screen-archive .pg-now")));
 
+  await finger;
   t.check("エラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

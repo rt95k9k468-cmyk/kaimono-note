@@ -1167,7 +1167,7 @@
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, watch,
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch,
       menu: menu || (was && !nodel ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null) });
     function submit(next) {
       const rec = read();
