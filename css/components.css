@@ -923,6 +923,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .kb-open .sheet-ok:not([hidden]):last-child { margin-right: calc(var(--gut) - var(--sp-2)); }
 .kb-open .sheet.has-hero .sheet-ok:not([hidden]) + .js-menu { margin-left: 0; }
 .kb-open .sheet-foot.is-up { opacity: 0; pointer-events: none; }   /* 打っているあいだに隠れた帯（鍵盤の上に、頭の数px だけのぞいた）。送って見えれば戻る */
+.kb-open .sheet-foot.is-out { display: none; }
 .sheet-ok:active { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 .sheet.has-hero .sheet-handle { position: absolute; top: var(--sp-2); left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
 .sheet.has-hero .sheet-hero { padding-top: 62px; }
@@ -1126,6 +1127,8 @@ button.hero-node:active { scale: var(--press-dot); }
 .sheet-foot .btn:not(.btn-sm):active { scale: none; box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 :root:not(.kb-open) .sheet-foot { --foot-drop: var(--tab-drop); position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; }
 @media (min-width: 640px) { .sheet { overflow: clip; } :root:not(.kb-open) .sheet-foot { --foot-drop: 0px; } }
+/* パソコンは画面の鍵盤が出ない（.kb-open は欄に触れただけで付く）ので、打っているあいだも貼ったまま。 */
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) { .sheet-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; } }
 /* 紙の背が伸び縮みしているあいだ（ui.js の flow）：中身が紙を満たし、帯は下の端に付いたまま。 */
 .sheet.is-flow > .sheet-body { flex-grow: 1; }
 @media (min-width: 640px) { .sheet.is-flow > .sheet-body > .sheet-foot { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; } }

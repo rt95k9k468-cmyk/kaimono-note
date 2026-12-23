@@ -160,6 +160,12 @@ const DAY = "2026-10-20";
   const sz = await page.evaluate(() => (document.querySelector(".tl-aim .tl-band-time") || {}).textContent || "");
   const kaigi1 = await box("会議");
   c.check("T1：札の字は長さ（終わり 13:00 → 1時間）", sz === "1時間", sz);
+  const at = await page.evaluate(() => {   // 長い字（1時間30分）でも
+    const l = document.querySelector(".tl-aim .tl-band-time"), was = l.innerHTML; l.innerHTML = "1時間<wbr>30分";
+    const o = [l.getBoundingClientRect().right, document.querySelector("#screen-todo .tl-row.is-sizing .tl-body").getBoundingClientRect().left].map(Math.round);
+    l.innerHTML = was; return o;
+  });
+  c.check("T1：長さの字は時刻の列の中（引いている用事の題を隠さない）", at[0] <= at[1], JSON.stringify(at));
   c.check("T1：引いているあいだ、ほかの札は動かない", Math.abs(kaigi1.top - kaigi0.top) < 0.5, JSON.stringify([kaigi0, kaigi1]));
   await page.mouse.up();
   await page.waitForTimeout(400);

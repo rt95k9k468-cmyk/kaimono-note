@@ -390,12 +390,12 @@
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
-  function paintHere(jump) {
-    if (!els.cal) return;
-    els.cal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
-    const grid = els.cal.querySelector(".cal-grid");
+  function paintHere(jump, cal = els.cal) {
+    if (!cal) return;
+    cal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
+    const grid = cal.querySelector(".cal-grid");
     if (!hereDay) { KN.calGrid.ring(grid, null); return; }
-    const cell = els.cal.querySelector(`.cal-day[data-day="${hereDay}"]`);
+    const cell = cal.querySelector(`.cal-day[data-day="${hereDay}"]`);
     if (cell) cell.classList.add("is-here");
     KN.calGrid.ring(grid, cell, jump);
   }
@@ -4287,9 +4287,8 @@
 
     // 隠すぶんを先に決めます——輪は並んだ位置から測るので、隠したあとで。
     markWeek(sec, hereDay || today);
-    // 描き直したぶん、いま見ている日の印は消えています。付け直します
-    // （枠ごと入れ替わったので、輪は滑らせずに置きます）。
-    paintHere(true);
+    /* 見ている日の印は、これから置く盤（sec）へ。els.cal はまだ前の盤で、探しているあいだは四角が消えていた。 */
+    paintHere(true, sec);
   }
 
   /* ---------------- 五つの状態・見直す（3.0 の B1。docs/todo-items.md の「五つの状態」） ---------------- */

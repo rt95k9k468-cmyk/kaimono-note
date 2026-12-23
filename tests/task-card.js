@@ -341,6 +341,22 @@ const { open, checker } = require("./lib");
     t.check("貼った帯の地は紙の地と同じ（背いっぱいのカード .is-card）", cardBg[0] === cardBg[1], JSON.stringify(cardBg));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
+    /* 鍵盤の上にはみ出すのが足もとの帯だけなら、帯は場所も取らない（白い空きが残った）。閉じれば戻る。体重の数は大きい（38px）。 */
+    const out = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.documentElement;
+      KN.screens.diet.openWeightSheet(null, KN.util.todayKey()); await wait(700);
+      const sh = [...document.querySelectorAll(".sheet.is-open")].pop(), f = sh.querySelector(".sheet-foot"), b = sh.querySelector(".sheet-body");
+      const big = parseFloat(getComputedStyle(b.querySelector(".field > .input")).fontSize), h = sh.offsetHeight - parseFloat(getComputedStyle(f.querySelector(".btn")).paddingBottom);
+      const hold = setInterval(() => { root.classList.add("kb-open"); root.style.setProperty("--vvh", `${h - 34}px`); }, 16);
+      await wait(500);
+      const typing = { foot: f.getClientRects().length, scroll: b.scrollHeight - b.clientHeight };
+      clearInterval(hold); root.classList.remove("kb-open"); root.style.removeProperty("--vvh"); await wait(400);
+      return { big, typing, back: f.getBoundingClientRect().height };
+    });
+    t.check("はみ出すのが足もとの帯だけなら場所も取らない・閉じれば戻る", !out.typing.foot && out.typing.scroll <= 1 && out.back >= 44, JSON.stringify(out));
+    t.check("体重の紙の数は大きい", out.big >= 32, String(out.big));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
   }
 
   /* ---- 暗い面の紙の頭：絵の無い用事の印は、字の色の四角い枠（白の直書きにしない。暗い面では明るい枠） ---- */
@@ -448,6 +464,17 @@ const { open, checker } = require("./lib");
     const more = await tap(".js-sub-add"), less = await tap(".js-sub-del");
     t.check("手順を足すと、紙も段も押す前の所から寄せる（跳ばない）", more.n > 1 && near(more.from, more.head) && !near(more.from, more.end) && !more.left, JSON.stringify(more));
     t.check("手順を消しても、押す前の所から寄せる。帯は紙の下の端のまま", less.n > 1 && near(less.from, less.head) && !near(less.from, less.end) && less.foot <= 2 && !less.left, JSON.stringify(less));
+    /* 打って Enter：打った字はその場に残り（薄れて入り直さない）、次の空の欄が下に現れる。 */
+    await page.click(".sheet.is-open .js-sub-add"); await page.waitForTimeout(500);
+    await page.keyboard.type("一つめ");
+    const y0 = await page.evaluate(() => document.activeElement.getBoundingClientRect().top);
+    await page.keyboard.press("Enter");
+    const next = await page.evaluate(async (y) => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const L = [...document.querySelectorAll(".sheet.is-open .js-sub")], up = (e) => { let o = 1; for (let n = e; n && !n.matches(".sheet"); n = n.parentElement) o *= +getComputedStyle(n).opacity; return o; };
+      return { n: L.length, typed: L[0].value, dim: up(L[0]), off: Math.round(L[0].getBoundingClientRect().top - y), next: up(L[L.length - 1]) };
+    }, y0);
+    t.check("打って Enter：打った字はその場に残り、次の欄が下に現れる", next.n === 2 && next.typed === "一つめ" && next.dim === 1 && next.off <= 2 && next.next < 1, JSON.stringify(next));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
   }

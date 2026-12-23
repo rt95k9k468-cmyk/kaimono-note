@@ -139,7 +139,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 |---|---|---|---|
 | 縮む | 幅のあるもの（ボタン・札・カード・鍵盤・`.is-m-press`） | `scale: var(--press-wide)` | .97 |
 | 縮む | 小さい丸（✓・★・±・絵ボタン・暦の矢印・設定の戻る・欄の ✕） | `scale: var(--press-dot)` | .9 |
-| 沈む | 行・升（買うもの・用事・ノート・アーカイブ・設定・daily の行・暦の升） | `background: var(--press-sink)` | 文字色 8% を `--c-surface` へ |
+| 沈む | 行・升（買うもの・用事・ノート・アーカイブ・設定・daily・social の行・暦の升。時間割の札は `--tl-bg` ごしに） | `background: var(--press-sink)` | 文字色 8% を `--c-surface` へ |
 | 薄まる | 字だけの押すもの（題・「今日」・小見出し・並べ替え・⋯の行・飲みたくなった） | `opacity: var(--press-fade)` | .55 |
 | 押せない | `:disabled`・`[disabled]`・`[aria-disabled]` | `opacity: var(--press-off)` | .4（主のボタンは薄めず、沈んだ面に墨2） |
 
@@ -612,7 +612,7 @@ Enough?」CHI 2013／Apple WWDC 2018「Designing Fluid Interfaces」／WebKit Bu
 - **畳んだ段（`<details>`）は器ごと伸び縮み**（`motion.js` の fold。どの画面も一か所）。題を指で押したときだけ。
   閉じるときは開いたまま縮めてから `open` を外す。daily の一件の道具も（`reveal`。出し入れは同じ曲線）。
 - **セグメント（`.seg`）の選んだ地は、押したところへ滑る**（`motion.js`。組み直したあと押した場所の新しいボタンへ
-  `--seg-dx`/`--seg-sx` と `.is-seg-slide`。滑るあいだだけ地を `::before` へ）。
+  `--seg-dx`/`--seg-sx` と `.is-seg-slide`。滑るあいだだけ地を `::before` へ）。選んだ札に地の `transition` は付けない（滑る地と二重になる）。
 - **面の移りは一本**（`KN.motion.turn(el, dir)`）：中身が行く向きから 24px 寄って入る。今日｜週｜月｜買うもの｜価格 と social の札は、
   下線が組をまたいで滑るのと同じ所（`motion.js`）が札の下の中身ぜんぶに当てる——**画面からは呼ばない**。ノートの面だけ `faceIn` が呼ぶ。
   払って戻ったときは流さない。**`screen-notes.js` には枝の `slide` が既にある**——名前を重ねない。

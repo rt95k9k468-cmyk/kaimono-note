@@ -39,9 +39,7 @@
           </div>
         </div>
 
-        ${/* 進み具合の帯は外しました。「何件買ったか」は下の見出しが数で
-             言っていて、帯はそれを絵にし直しているだけ——しかも買い物の
-             途中で見るのは「あと何を買うか」であって、達成率ではないので。 */""}
+        ${/* 進み具合の帯は置かない（数は下の見出しが言う。見るのは「あと何を買うか」）。 */""}
 
         ${/* カテゴリで絞る札の帯は置かない。札があると、
               暦と掴み手のあいだに一段はさまって、ほかのタブと同じ「引くと
@@ -570,9 +568,7 @@
        （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
        は、向こうが自分で見送ります。 */
     const flip = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
-    /* 前の絵に居た行は、入ってくる動き（m-add）を見送ります。組み直すたびに
-       全部の行が薄い所から現れ直して一覧ごと瞬き、しかも動き中は FLIP の
-       transform に勝つので、行が動いたことが見えませんでした（V17）。 */
+    /* 前の絵に居た行は、入ってくる動き（m-add）を見送る（組み直すたびに一覧ごと瞬き、FLIP の transform にも勝つ）。 */
     const seen = new Set([...els.body.querySelectorAll(".item-wrap[data-flip]")].map((e) => e.dataset.flip));
     const settle = () => {
       els.body.querySelectorAll(".item-wrap[data-flip]").forEach((e) => {

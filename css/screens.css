@@ -3577,6 +3577,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .note-nb-btn:active { opacity: var(--press-fade); }
 /* ノートブックの本の絵は、名前から決まった一色（screen-notes.js の book）。 */
 .nb-ico { display: inline-flex; flex: none; color: var(--cat, currentColor); }
+.chip[aria-pressed="true"] > .nb-ico { color: inherit; }   /* 選んだ札は墨の地。棚の濃い色は沈む */
 .note-nb-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet.is-note.is-folded .note-head-t:not(:empty) + .note-nb-btn { min-height: 0; font-size: var(--fs-sm); }
 /* 題のすぐ下の一行：作った日時と、タグ（段4.2。頭の行から移した）。 */
@@ -3780,15 +3781,16 @@ textarea.note-title-in {
   padding-left: calc(var(--lv, 0) * 1.4em);
 }
 .nv-li .nv-t { flex: 1; min-width: 0; }
-.nv-dot, .nv-n { flex: none; min-width: 1.1em; text-align: center; color: var(--c-text-2); }
+/* 印の列は ・ 1. □ とも 1.4em（字の頭が一本に揃う。書く姿の ::before も同じ数）。 */
+.nv-dot, .nv-n { flex: none; min-width: 1.15em; margin-right: .25em; text-align: center; color: var(--c-text-2); }
 .nv-dot::before { content: "\2022"; }
-.nv-n { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.nv-n { min-width: 1.4em; margin-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 /* チェックの四角。見えるのは字の高さの四角、指の的はまわりに広げる。 */
 .nv-box {
   position: relative;
   flex: none;
   width: 1.15em; height: 1.15em;
-  margin-top: calc((var(--lh-body) * 1em - 1.15em) / 2);
+  margin: calc((var(--lh-body) * 1em - 1.15em) / 2) .25em 0 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3805,8 +3807,8 @@ textarea.note-title-in {
    読む姿に戻っても字が動かない。 */
 .note-live { outline: none; caret-color: var(--c-text); -webkit-user-select: text; user-select: text; }
 .note-live .nv-li { position: relative; }
-.note-live .nv-li::before { content: "\2022"; flex: none; min-width: 1.1em; text-align: center; color: var(--c-text-2); }
-.note-live .nv-li.is-num::before { content: attr(data-mk); min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
+.note-live .nv-li::before { content: "\2022"; flex: none; min-width: 1.15em; margin-right: .25em; text-align: center; color: var(--c-text-2); }
+.note-live .nv-li.is-num::before { content: attr(data-mk); min-width: 1.4em; margin-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .note-live .nv-li.is-task::before {
   content: "";
   width: 1.15em; height: 1.15em; min-width: 0;

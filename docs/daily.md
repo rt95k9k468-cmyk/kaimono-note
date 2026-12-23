@@ -313,6 +313,7 @@ Daily Log のコピー（`dailyCopyText`）から「明日以降の予定」「�
 
 日記（`openLogSheet`）と積み上げ（`openEntrySheet`）の紙は背いっぱいの一枚（利用者「メモ欄が狭いし色合いも暗い」。
 `KN.ui.sheet` の `cls: "is-card"`・`clear: true`）。余った高さはメモ欄（`.arc-memo-field`）が取る（最小5行。読書の欄が多い記録でも「書く」が残る）。
+書く欄は中身だけ伸び、送るのは紙（欄の中では送らない）。
 **書く面は罫の用紙**：`.wr-field`・`.is-ruled` は行の背 `--rule` ごとに罫を一本（色は `--rule-c`）、字は罫の上に乗る。書く欄を足すときもこれを着せる。
 引いて閉じるはどの紙も同じ（sheet-scroll）。払って戻るはノートだけ。試験は `tests/capture.js`。
 

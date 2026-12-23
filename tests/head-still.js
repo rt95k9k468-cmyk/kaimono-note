@@ -581,6 +581,17 @@ const { open, checker } = require("./lib");
   c.check("暦のある席→ノート：題（日付⇄Notes）は動き出しから薄れて入れ替わる", cross.name && cross.day, JSON.stringify(cross));
   c.check("暦のある席→ノート：出ていく暦は紙を連れて上がる（写真の上に字・罫線を描かない）", /^rgb\(/.test(cross.paper), cross.paper);
   await page.waitForTimeout(900);
+  /* 探す一字目：暦を組み直す拍に、見ている日の四角を前の盤へ描いて、新しい盤から消えていた。 */
+  const ring = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    KN.app.showScreen("todo"); await wait(900);
+    const i = document.querySelector("#screen-todo .js-search"), put = (v) => { i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); };
+    put("牛"); await wait(400);
+    const on = !!document.querySelector("#head .cal .cal-ring.is-on");
+    put(""); await wait(300);
+    return on;
+  });
+  c.check("やることを探す一字目でも、暦の見ている日の四角が残る", ring);
 
   c.check("ページのエラーなし", errors.length === 0, errors.join(" | "));
   await browser.close();

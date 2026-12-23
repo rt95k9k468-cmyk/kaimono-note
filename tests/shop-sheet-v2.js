@@ -83,7 +83,13 @@ const { open, checker } = require("./lib");
   t.check("名前から棚：よくある品がぜんぶ、店の棚どおり", shelf.bad.length === 0, `${shelf.n}品 ${shelf.bad.join(" ")}`);
   t.check("自分で作った棚（お菓子・お酒・パン・ペット用品）があれば、そちらへ", shelf.mine === "お菓子,お酒,パン,ペット用品,食品,野菜・くだもの", shelf.mine);
   await page.click(".sheet.is-open .pd-fav");
-  await page.click(".sheet.is-open .js-memo-chip");   // V27：足す紙のメモは札を押すと欄が出る
+  const hop = await page.evaluate(async () => {   // V27：足す紙のメモは札を押すと欄が出る
+    const s = document.querySelector(".sheet.is-open"), b = s.querySelector(".sheet-body"); let top = 0;
+    s.querySelector(".js-memo-chip").click();
+    for (let i = 0; i < 30; i++) { await new Promise((r) => requestAnimationFrame(r)); top = Math.max(top, b.scrollTop); }
+    return { top, add: s.querySelector(".js-add").getClientRects().length };
+  });
+  t.check("メモの欄が開いて紙が伸びるあいだ、中身は跳ね上がらず「追加」も残る", hop.top < 2 && hop.add === 1, JSON.stringify(hop));
   await page.fill(".sheet.is-open .js-memo", "大きいほう");
   await page.click(".sheet.is-open .js-add");
   await page.waitForTimeout(600);

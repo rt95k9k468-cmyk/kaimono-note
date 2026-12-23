@@ -1001,18 +1001,20 @@
   function topOk(el, foot) {
     const main = foot.querySelector(".btn-primary");
     if (!main || typeof IntersectionObserver !== "function") return;
-    const up = node(html`<button type="button" class="sheet-ok" hidden></button>`);
+    const up = node(html`<button type="button" class="sheet-ok" hidden></button>`), box = el.querySelector(".sheet-body");
     let seen = true;
     const say = () => {
-      const w = main.textContent.trim();
+      const w = main.textContent.trim(), busy = el.classList.contains("is-flow"), out = !seen && !busy;   // 伸び縮みの途中（flow）の背では決めない
+      if (busy) setTimeout(say, KN.motion.ms("--m-grow"));
       if (up.textContent !== w) up.textContent = w;
-      up.hidden = seen || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
-      foot.classList.toggle("is-up", !seen);   // 隠れきらない帯の頭を、鍵盤の上にのぞかせない
+      up.hidden = !out || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
+      foot.classList.toggle("is-up", out);   // 隠れきらない帯の頭を、鍵盤の上にのぞかせない
+      foot.classList.toggle("is-out", out && box.scrollHeight - box.clientHeight < foot.offsetHeight + 16);   // はみ出すのが帯だけなら、場所も取らない
     };
     el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());
     el.querySelector(".sheet-title").after(up);
-    new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: el.querySelector(".sheet-body"), threshold: [0, .6, 1] }).observe(main);
+    new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: box, threshold: [0, .6, 1] }).observe(main);
     new MutationObserver(say).observe(main, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   }
 
@@ -1093,11 +1095,7 @@
     sheetRoot().append(backdrop, el);
     if (!KN.util.fitFields) el.querySelectorAll(".is-line").forEach((t) => fit(t));
     document.body.style.overflow = "hidden";
-    /* 出来事の名前を鳴らします。**いままで呼ばれていませんでした**
-       ——`sheetOpen` / `sheetClose` は motion.js に用意だけしてあって、
-       どこからも呼ばれない名前でした（--m-sheet-close が誰にも読まれて
-       いなかったのと同じ形です）。いまは震えも絵も持たない出来事ですが、
-       名前が現に呼ばれていれば、あとで手ごたえを足すのはここ一か所です。 */
+    /* 出来事の名前を鳴らす（いまは震えも絵も持たない。手ごたえを足すならここ一か所）。 */
     KN.motion.fire("sheetOpen");
 
     /* 押されたところから育てます（育てないなら null で、これまでどおり
@@ -1188,25 +1186,10 @@
       giveBack(opener, el);
     }
 
-    /* ---- 書きかけのまま閉じようとしたとき ----
-
-       ×、下へ払う、外を押す——どれも「やめる」の合図ですが、**書いたものを
-       捨てる合図ではありません**。開いたときの中身を覚えておいて、変わって
-       いれば**そのまま保存します**。聞きません——保存のボタンがそこにあって、
-       押せる状態で、中身が変わっているなら、答えはもう決まっているので。
-
-       聞くのは、**押しても保存が通らなかったとき**だけです（体重が空、
-       のような検算で止まる紙）。そのときは紙が閉じないので、それを合図に
-       従来どおり一度だけ聞きます——「保存しない」を選ぶ道が無いと、直せない
-       欄を抱えた紙から出られなくなるので。
-
-       ---- 見張る範囲は、紙ぜんぶ ----
-
-       ここは `.sheet-body` の中しか数えていませんでした。ところが**やること
-       の題の欄は頭（hero）にいます**——題を打ち替えただけだと「何も変わって
-       いない」と判定され、下へ払うと**黙って捨てられていました**。欄がどの
-       段にあるかは、書いた人にとって何の意味も持ちません。紙ぜんぶを見ます
-       （帯の中は押せば決まるものなので、そこだけ数えません）。 */
+    /* 書きかけのまま閉じようとしたとき：×・下へ払う・外を押すは「やめる」の合図で、**書いたものを捨てる合図ではない**。
+       開いたときの中身から変わっていれば、聞かずに**そのまま保存する**。聞くのは**押しても保存が通らなかったとき**だけ
+       （体重が空、のような検算で止まる紙。「保存しない」の道が無いと紙から出られない）。
+       見張る範囲は紙ぜんぶ——やることの題の欄は頭（hero）にいる。`.sheet-body` だけだと黙って捨てる。帯の中は数えない。 */
     const tryClose = makeGuard({ el, footer, guard, watch: opts && opts.watch, close, isClosed: () => closed });
     if (opts && opts.edit) restFoot(el, footer, tryClose, close);
 
@@ -1232,14 +1215,16 @@
       /* 自分で送る欄（ノートの本文：中身ぶん伸びるので、真ん中へ寄せると
          題ごと飛ぶ。screen-notes.js の reveal）は任せてもらう。 */
       if (field.hasAttribute("data-own-scroll")) return;
+      /* 紙が伸びている途中（flow）の背では送らない——中身が跳ね上がって戻った。もう伸びられない背なら送る。 */
+      const still = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
       [140, 340, 620].forEach((ms) => setTimeout(() => {
-        if (document.activeElement === field) scrollFieldIntoView(field);
+        if (document.activeElement === field && still()) scrollFieldIntoView(field);
       }, ms));
       /* 長い本文の下のほうを押すと、カーソルは押した行に入るが、キーボードが上がって欄が
          縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見える。縮むたび、
          カーソルの行を欄の中へ戻す。 */
       if (field.tagName === "TEXTAREA" && window.ResizeObserver) {
-        const ro = new ResizeObserver(() => keepCaretInView(field));
+        const ro = new ResizeObserver(() => still() && keepCaretInView(field));
         ro.observe(field);
         ro.observe(el.querySelector(".sheet-body"));
         field.addEventListener("blur", () => ro.disconnect(), { once: true });
@@ -1630,14 +1615,19 @@
       if (!s.classList.contains("is-open")) return;
       flowing.forEach((a) => a.cancel());
       s.classList.remove("is-flow");
-      const A = was.get(s), B = at(s), go = [], walk = (p, up) => {
+      const A = was.get(s), B = at(s), tall = Math.abs(A.h - B.h) >= 1, go = [], walk = (p, up) => {
         const kids = [...p.children].filter(seen), old = [...was].filter(([o, v]) => v.p === p && !o.isConnected);
         if (kids.length > 60) return;   // 長い一覧（絵を選ぶ紙）は、入れ替わりを追わない
         [1, 0].forEach((same) => kids.forEach((e) => {
           const i = was.has(e) ? -1 : old.findIndex(([o, v]) => v.c === e.classList[0] && (!same || o.textContent === e.textContent));
           if (i >= 0) was.set(e, old.splice(i, 1)[0][1]);
         }));
+        /* 打っていた行が次の段へ下り、跡に打ち終えた行が座る（手順の Enter）：字はその場に残し、欄のほうを薄れて入れる。 */
+        const pen = kids.find((e) => was.has(e) && e.contains(document.activeElement)), y0 = pen && at(p).y + was.get(pen).y - was.get(p).y;
+        const left = pen && at(pen).y - y0 > 9 && kids.find((e) => !was.has(e) && Math.abs(at(e).y - y0) < 2);
+        if (left) was.delete(pen);
         kids.forEach((e) => {
+          if (e === left) return;
           const foot = e.matches(".sheet-foot");
           if (foot && (B.h < A.h || getComputedStyle(e).position === "sticky")) return;   // 帯は組みのほうで下の端に付いている
           const a = was.get(e), b = at(e), d = a && a.y - b.y;
@@ -1645,14 +1635,14 @@
           if (a && !foot && (e.matches(".sheet-body, .sheet-body > *") || (Math.abs(a.h - b.h) >= 1 && !e.matches("button, .input, svg")))) walk(e, d);
         });
       };
+      s.classList.toggle("is-flow", tall);   // 帯の貼り付き（広い画面）を決めてから測る
       walk(s, A.y - B.y);
       const o = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
       flowing = go.map(([e, k]) => e.animate(k, o));
-      if (Math.abs(A.h - B.h) < 1) return;
-      const tall = s.animate([{ height: `${A.h}px` }, { height: `${B.h}px` }], o);
-      s.classList.add("is-flow");
-      tall.onfinish = () => s.classList.remove("is-flow");
-      flowing.push(tall);
+      if (!tall) return;
+      const h = s.animate([{ height: `${A.h}px` }, { height: `${B.h}px` }], o);
+      h.onfinish = () => s.classList.remove("is-flow");
+      flowing.push(h);
     });
   }
   ["click", "change", "input"].forEach((n) => document.addEventListener(n, flow, true));
@@ -2731,17 +2721,9 @@
       return g;
     }
 
-    /* 「ぜんぶ」は見出しで束ねて出します。見出しの無い一本の格子で流れて
-       いたので、探す欄で当たらなかった人には、そこから先の手がかりが
-       ありませんでした。
-
-       **刻むのは見出し単位で、`grid()` は使いません。** `grid()` の流し込みは
-       `painting` の札で「最後の一本だけを生かす」作りなので、見出しごとに
-       呼ぶと、二つ目が始まった時点で一つ目の流し込みが死にます。しかも
-       どの見出しも120枚（CHUNK）未満なので、そもそも刻まれず 707枚が
-       まるごと同期で入ります——**実機でシートが開く手が止まる**、あの形に
-       戻ってしまう。だから流し込みは一本のまま、切り口を見出しへ移します
-       （やることの「こと」も、この一本に先頭の見出しとして乗せます）。 */
+    /* 「ぜんぶ」は見出しで束ねる（探す欄で当たらなかった人の手がかり）。**`grid()` は使わない**：流し込みは `painting` の札で
+       最後の一本だけが生きるので、見出しごとに呼ぶと前が死に、しかも707枚が同期で入って**実機でシートが開く手が止まる**。
+       流し込みは一本のまま、切り口を見出しへ（やることの「こと」も先頭の見出しとして乗せる）。 */
     function paintGroups(gs, into) {
       const mine = ++painting;
       const put = (g) => {
@@ -3127,12 +3109,8 @@
       }
     });
 
-    /* 送られていくあいだ、薄くなっていきます。
-
-       題（.topbar）は少しだけ透けているので、裏に回ったバーがそのまま
-       残ると、題の後ろに丸い帯が影のように見えていました。出てくる途中で
-       濃くなるほうが「引き出している」感じにも合います。使っている最中
-       （打った字が入っている・指が入っている）は、薄くしません。 */
+    /* 送られていくあいだ薄くなる（題は少し透けているので、裏に回ったバーが影のように見える）。使っている最中
+       （打った字が入っている・指が入っている）は薄くしない。 */
     if (scroller) {
       const fade = () => {
         if (els.search.value || document.activeElement === els.search) {
