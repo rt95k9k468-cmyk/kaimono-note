@@ -212,7 +212,7 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(500);
   /* 運んだら紙と同じく範囲を訊く。この回だけ＝その日だけ単発の写し、元はその日を飛ばす（時刻もやる日もそのまま）。 */
   const scopes = await page.evaluate(() => [...document.querySelectorAll(".act-label")].map((e) => e.textContent.trim()).join("|"));
-  c.check("くり返しを運ぶと範囲を訊く", scopes === "この回だけ|以後すべて", scopes);
+  c.check("くり返しを運ぶと範囲を訊く", scopes === "この回のみ|この回以降すべて", scopes);
   await page.locator(".act-label", { hasText: "この回のみ" }).click();
   await page.waitForTimeout(500);
   const wm = () => page.evaluate(() => {

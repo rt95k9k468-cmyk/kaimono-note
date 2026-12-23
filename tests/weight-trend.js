@@ -159,7 +159,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     const day = KN.util.shiftDay(KN.util.todayKey(), 14);
     td.value = day; td.dispatchEvent(new Event("change", { bubbles: true }));
     const want = KN.diet.outlook(KN.diet.weightSummary(30)).kgOn(day);
-    const out = { before, text: el.hidden ? null : el.textContent, want: `目標日の予測：約 ${want.toFixed(1)}kg` };
+    const out = { before, text: el.hidden ? null : el.textContent, want: `目標日の予測：約${want.toFixed(1)}kg` };
     td.value = KN.util.shiftDay(KN.util.todayKey(), -3); td.dispatchEvent(new Event("change", { bubbles: true }));
     out.past = el.hidden;
     /* 点検17：説明の文・「例：」の欄の字が無い・kcal・P・F・C は一行に四つ。 */

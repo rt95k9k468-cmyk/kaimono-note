@@ -65,7 +65,7 @@ const t = checker("repeat-scope");
   await page.evaluate(() => document.querySelector(".sheet.is-open .js-save").click());
   await page.waitForTimeout(500);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".act-label")].map((e) => e.textContent.trim()));
-  t.check("保存で三択", labels.join("|") === "この回だけ|以後すべて|これまでも含めて全部", labels.join("|"));
+  t.check("保存で三択", labels.join("|") === "この回のみ|この回以降すべて|すべて（過去の分も含む）", labels.join("|"));
   t.check("ページの例外なし", errors.length === 0, errors.join("\n"));
   await browser.close();
   t.done();

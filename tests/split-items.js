@@ -85,7 +85,7 @@ TODO.forEach(([text, want]) => {
   await plus(page, "買うものを追加", ".js-name");
   await page.fill(".js-name", "牛乳、ハム、ソーセージ、卵");
   const label = await page.textContent(".js-add");
-  t.check("ボタンが先に「3つに分けて追加」と言う", label.trim() === "3つに分けて追加", label);
+  t.check("ボタンが先に「3つに分けて追加」と言う", label.trim() === "3件に分けて追加", label);
   await page.click(".js-add");
   await page.waitForTimeout(400);
   const shop1 = await page.evaluate(() => {
@@ -95,7 +95,7 @@ TODO.forEach(([text, want]) => {
   });
   t.check("三つに分かれて入る（登録済みの「ハム、ソーセージ」は分けない）",
     same(shop1.names, ["ハム、ソーセージ", "卵", "牛乳"].sort()), shop1.names.join(" | "));
-  t.check("トーストが「3つに分けて入れました」と「ひとつにする」", /3つに分けて入れました/.test(shop1.toast) && /1つにまとめる/.test(shop1.toast), shop1.toast);
+  t.check("トーストが「3つに分けて入れました」と「ひとつにする」", /3件に分けて追加しました/.test(shop1.toast) && /1つにまとめる/.test(shop1.toast), shop1.toast);
   await page.click(".toast-action");
   await page.waitForTimeout(300);
   const shop2 = await page.evaluate(() => {
@@ -120,7 +120,7 @@ TODO.forEach(([text, want]) => {
     return { value: el.value, label: document.querySelector(".js-add").textContent.trim() };
   });
   t.check("貼りつけた改行は「、」になって見える", pasted.value === "にんじん、たまねぎ", pasted.value);
-  t.check("貼りつけたあともボタンが「2つに分けて追加」", pasted.label === "2つに分けて追加", pasted.label);
+  t.check("貼りつけたあともボタンが「2つに分けて追加」", pasted.label === "2件に分けて追加", pasted.label);
   await page.click(".js-add");
   await page.waitForTimeout(300);
 
@@ -205,7 +205,7 @@ TODO.forEach(([text, want]) => {
     td1.todos.length === 3 && !!byTitle["銀行、郵便局に寄る"] && !!byTitle["牛乳を買う"], td1.todos.map((x) => x.title).join(" | "));
   t.check("行ごとに「いつ」を読む（10:00 病院 → 病院・10:00）",
     !!byTitle["病院"] && byTitle["病院"].time === "10:00" && byTitle["病院"].due === today, JSON.stringify(byTitle["病院"]));
-  t.check("トーストが「3件に分けて入れました」と「ひとつにする」", /3件に分けて入れました/.test(td1.toast) && /1つにまとめる/.test(td1.toast), td1.toast);
+  t.check("トーストが「3件に分けて入れました」と「ひとつにする」", /3件に分けて追加しました/.test(td1.toast) && /1つにまとめる/.test(td1.toast), td1.toast);
   await page.click(".toast-action");
   await page.waitForTimeout(300);
   const td2 = await page.evaluate(() => KN.store.get().todos.map((x) => x.title));

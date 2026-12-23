@@ -129,7 +129,7 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "毎週").click());
   await page.waitForTimeout(200);
   const weeks = await page.evaluate(() => [...document.querySelectorAll(".js-weeks button")].map((b) => b.textContent.trim()).join(","));
-  t.check("毎週に 毎週・隔週・3週ごと・4週ごと", weeks === "毎週,隔週,3週ごと,4週ごと", weeks);
+  t.check("毎週に 毎週・隔週・3週ごと・4週ごと", weeks === "毎週,隔週,3週間ごと,4週間ごと", weeks);
   await page.evaluate(() => [...document.querySelectorAll(".js-weeks button")].find((b) => b.textContent.trim() === "隔週").click());
   await page.waitForTimeout(150);
   const row = await page.evaluate(() => document.querySelector(".js-row-repeat").textContent.replace(/\s+/g, " ").trim());

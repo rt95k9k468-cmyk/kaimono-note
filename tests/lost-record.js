@@ -96,7 +96,7 @@ const { open, checker, URL } = require("./lib");
   await dialog().first().waitFor({ timeout: 3000 }).catch(() => {});
   t.check("開き直すとまた訊く", (await dialog().count()) > 0);
   if (process.env.KN_SHOT) await page.screenshot({ path: process.env.KN_SHOT });
-  await press("戻す");
+  await press("復元");
   await page.waitForFunction(() => KN.store.get().todos.length === 5, null, { timeout: 5000 }).catch(() => {});
   const s2 = await page.evaluate(async () => ({
     todos: KN.store.get().todos.length,

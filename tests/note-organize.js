@@ -94,8 +94,8 @@ const importBtn = (page) => page.evaluate(() => {
   await page.waitForSelector(".js-tidy");
   await page.waitForTimeout(300);
   const shown = await rows();
-  t.check("先に見せる：Notion 2冊・Evernote 2つ・並び3", shown.includes("Notion：ノートブックに2") && shown.includes("Evernote：一冊に2")
-    && shown.includes("Notionの並びに3"), JSON.stringify(shown));
+  t.check("先に見せる：Notion 2冊・Evernote 2つ・並び3", shown.includes("Notion：ノートブックに分類2") && shown.includes("Evernote：1つのノートブックに統合2")
+    && shown.includes("Notionと同じ並び順に変更3"), JSON.stringify(shown));
   await page.click(".js-tidy");
   await page.waitForFunction(() => KN.notes.get("n-shigoto").head === true, null, { timeout: 8000 });
   t.check("控え（整理する前）を先に", takes.includes("整理する前"), JSON.stringify(takes));
@@ -274,7 +274,7 @@ const importBtn = (page) => page.evaluate(() => {
   await page.waitForSelector(".js-tidy");
   await page.waitForTimeout(300);
   const lshown = await rows();
-  t.check("先に見せる：中へ移す3・迷う2", lshown.includes("中へ移す3") && lshown.includes("迷うのでそのまま2"), JSON.stringify(lshown));
+  t.check("先に見せる：中へ移す3・迷う2", lshown.includes("子ノートにする3") && lshown.includes("変更しないノート2"), JSON.stringify(lshown));
   await page.click(".js-tidy");
   await page.waitForFunction(() => KN.notes.get("f-a").parent === "f-top", null, { timeout: 8000 });
   t.check("控え（リンクのとおりに中へ移す前）を先に", takes.includes("リンクのとおりに中へ移す前"), JSON.stringify(takes));

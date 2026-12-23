@@ -352,7 +352,7 @@
       const h = nb ? t.head(nb) : null;
       const tops = t.tops(nb);
       if (!h && !tops.length) { if (nb) out.push("[" + nb + "]（空）"); return; }
-      out.push("[" + (nb || "ノートブックなし") + "]");
+      out.push("[" + (nb || "未分類") + "]");
       if (h) line(h, 1);
       walk(tops, 1);
     });

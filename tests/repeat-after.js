@@ -65,7 +65,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   const r = W.parse("明日 3日ごとに 水やり", { today: TODAY });
   t.check("日付といっしょにも読める（明日から3日ごと）",
     r.due === "2026-09-29" && r.repeat === "after" && r.repeatEvery === 3 && r.title === "水やり", JSON.stringify(r));
-  t.check("describe は「済ませてから3日ごと」", W.describe(r).startsWith("済ませてから3日ごと"), W.describe(r));
+  t.check("describe は「済ませてから3日ごと」", W.describe(r).startsWith("完了してから3日ごと"), W.describe(r));
 }
 
 (async () => {
@@ -194,7 +194,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   }));
   t.check("◯の早見が出る（既定は7日）", det.chips === "3日,7日,10日,14日,30日,60日,90日" && det.on && det.on.trim() === "7日", JSON.stringify(det));
   t.check("打ちこむ欄は置かない", !det.input);
-  t.check("ヒントが「済ませた日から7日後に」", det.hintShown && det.hint.includes("済ませた日から7日後"), det.hint);
+  t.check("ヒントが「済ませた日から7日後に」", det.hintShown && det.hint.includes("完了した日の7日後"), det.hint);
   await page.click('.js-every [data-every="14"]');
   await page.click(".js-every-plus");
   await page.click(".js-every-minus");

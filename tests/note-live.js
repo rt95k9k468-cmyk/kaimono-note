@@ -435,9 +435,9 @@ const BODY = [
   t.check("マーカー：見たままで打つと山吹の面・本文は ==字== のまま", !!mk && mk.t === "黄" && mk.o === "==" && mk.bg !== "rgba(0, 0, 0, 0)"
     && (await md()).includes("\n==黄==の字"), JSON.stringify(mk));
   await page.keyboard.type("[[");
-  await page.waitForSelector('.sheet.is-open[aria-label="リンク"] .note-ver', { timeout: 3000 });
-  await page.fill('.sheet.is-open[aria-label="リンク"] .js-q', "接続");
-  await page.click(`.sheet.is-open[aria-label="リンク"] .note-ver[data-id="${other}"]`);
+  await page.waitForSelector('.sheet.is-open[aria-label="リンク先を選択"] .note-ver', { timeout: 3000 });
+  await page.fill('.sheet.is-open[aria-label="リンク先を選択"] .js-q', "つなぐ");
+  await page.click(`.sheet.is-open[aria-label="リンク先を選択"] .note-ver[data-id="${other}"]`);
   await page.waitForFunction(() => { const a = document.activeElement; return a && a.closest(".js-live"); }, null, { timeout: 3000 });
   t.check("「[[」で選ぶ → [題](note:id)・書く姿へ戻る", (await md()).includes(`==黄==の字[つなぐ先](note:${other})`), JSON.stringify((await md()).slice(-80)));
   /* 書くあいだの空の行は一行ぶん（読む姿は .7em。底で改行しても少しずつしか下がらなかった）。 */

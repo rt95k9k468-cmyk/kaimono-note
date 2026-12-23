@@ -151,13 +151,13 @@ const { open, checker } = require("./lib");
   t.check("最初の面はホーム（チップは無い）", !(await page.$("#screen-notes .notes-chips")) && !!(await page.$("#screen-notes .notes-books .js-all")));
   t.check("帯はホームでは Notes だけ", (await headName()) === "Notes" && !(await page.$("#head .js-notes-back")));
   const secs = await ground(".notes-sec");
-  t.check("ホームは 最近・本棚（見出し「ノートブック」は無い）", secs.join() === "最近,本棚", secs.join());
+  t.check("ホームは 最近・本棚（見出し「ノートブック」は無い）", secs.join() === "最近,ノートブック", secs.join());
   const nRecent = await page.$$eval("#screen-notes .nt-recent .note-row", (r) => r.length);
   t.check("最近は表紙のカード（木と行はホームに無い）", nRecent >= 3 && nRecent <= 8 && !(await page.$('#screen-notes .notes-books[role="tree"]')), String(nRecent));
   const gates = await ground(".nt-gates > .nt-gate");
   const first = await page.evaluate(() => [...document.querySelector("#screen-notes .js-body").children].slice(0, 2).map((e) => e.className).join("|"));
   /* ★の札は絵の★が名前（字は読み上げだけ「★の付いたノート」。点検29）。 */
-  t.check("一番上に面の名の列「すべて」「★」「問い」「先哲」、次に さがす", gates.join() === "すべて,★の付いたノート,問い,先哲" && /nt-gates\|nt-find/.test(first), `${gates.join()} / ${first}`);
+  t.check("一番上に面の名の列「すべて」「★」「問い」「先哲」、次に さがす", gates.join() === "すべて,スター付きのノート,問い,先哲の言葉" && /nt-gates\|nt-find/.test(first), `${gates.join()} / ${first}`);
   const shelf = await page.$$eval("#screen-notes .nt-bks .nt-bk", (bs) => bs.map((b) => b.dataset.nb));
   const shelfText = (await ground(".nt-bks")).join("");
   t.check("本棚にノートブック（題箋は名前だけ・数は出さない）", shelf.includes("暮らし") && shelf.includes("仕事") && !/\d/.test(shelfText), shelf.join());

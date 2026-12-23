@@ -93,7 +93,7 @@ const TODAY = "2026-10-06";
   c.check("明日：洗車は明日へ・控え（hand）", t.wash.due === "2026-10-07" && t.wash.slips.length === 1 && t.wash.slips[0].how === "hand", JSON.stringify(t.wash));
   c.check("時刻の決まったもの・くり返しは動かない", t.hosp.time === "21:00" && t.hosp.due === TODAY && t.brush.due === TODAY);
   const toast = await page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
-  c.check("知らせ「2件を組み直しました」と元に戻す", /2件を組み直しました/.test(toast) && /元に戻す/.test(toast), toast);
+  c.check("知らせ「2件を組み直しました」と元に戻す", /2件の予定を変更しました/.test(toast) && /元に戻す/.test(toast), toast);
   await page.locator(".toast-action", { hasText: "元に戻す" }).click();
   await wait(500);
   c.check("元に戻す一回で全部戻る", (await snap()) === before);

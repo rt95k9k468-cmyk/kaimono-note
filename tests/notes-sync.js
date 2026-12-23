@@ -467,7 +467,7 @@ const { open, checker } = require("./lib");
     && [...document.querySelectorAll(".set-layer .set-row")].some((r) => r.textContent.includes("同期されていません"))
     && [...document.querySelectorAll(".set-row")].some((r) => r.textContent.includes("今すぐ同期")), null, { timeout: 5000 }).catch(() => {});
   const rowText = await a.evaluate(() => [...document.querySelectorAll(".set-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
-  t.check("点の中身を設定の頭に一行", rowText[0] === "ノートを4日合わせられていません", rowText[0]);
+  t.check("点の中身を設定の頭に一行", rowText[0] === "ノートが4日間同期されていません", rowText[0]);
   t.check("Dropbox の一枚に「ノートの同期」と「今すぐ同期」", rowText.some((x) => x.startsWith("ノートの同期")) && rowText.some((x) => x.startsWith("今すぐ同期")), rowText.filter((x) => /同期|合わせ/.test(x)).join(" / "));
 
   await a.evaluate(() => KN.notesSync.now());

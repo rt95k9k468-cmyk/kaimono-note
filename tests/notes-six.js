@@ -131,8 +131,8 @@ const { open, checker } = require("./lib");
       gates: gates ? gates.innerText.replace(/\s+/g, " ").trim() : "", tree: !!document.querySelector("#screen-notes [role=tree]") };
   });
   t.check("棚の行は棚の色の四角と名前だけ（意4b）", look.dot !== "rgba(0, 0, 0, 0)" && look.dot !== look.dot2 && look.label === "thinking", JSON.stringify(look));
-  t.check("見出し「ノートブック」とその＋は無い・ホームに木は無い", !look.newBook && !look.heading && !look.tree, JSON.stringify(look));
-  t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて ★の付いたノート 問い 先哲", look.gates);
+  t.check("棚の見出しは「ノートブック」・その＋は無い・ホームに木は無い", !look.newBook && look.heading && !look.tree, JSON.stringify(look));
+  t.check("札は すべて・★・問い・先哲（★は絵。字は読み上げの「★の付いたノート」。点検29）", look.gates === "すべて スター付きのノート 問い 先哲の言葉", look.gates);
   await page.click('#screen-notes .nt-bk[data-nb="thinking"]');
   await page.waitForSelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
   const face = await page.evaluate(() => {

@@ -90,7 +90,7 @@ const { open, checker } = require("./lib");
   });
   let p = await pick();
   t.check("話題が先に（中のノートも含めた最近の順・問いの形も・まだの問いは入らない）",
-    p.startsWith("[話題],b-c,b-t,b-q,[すべて],") && !p.slice(p.indexOf("[すべて]")).includes("b-t,") && p.includes("b-q0"), p);
+    p.startsWith("[トピック],b-c,b-t,b-q,[すべて],") && !p.slice(p.indexOf("[すべて]")).includes("b-t,") && p.includes("b-q0"), p);
   await page.fill(".sheet.is-open .js-q", "束");
   await page.waitForTimeout(100);
   p = await pick();

@@ -4,7 +4,7 @@
    - 裏へ回っているあいだは数えない・押せない知らせで「元に戻す」を上書きしない・押せるもの付きが
      続いたら新しいほう（docs/roadmap-seamless.md の N13）
    - 戻すボタンの言葉は「元に戻す」だけ（js の中に label: "戻す" が無い）
-   - 消す言葉は「消しました」（「削除しました」のトーストが無い）
+   - 消す言葉は「削除しました」（「消しました」のトーストが無い。docs/look.md「言葉の札」）
    - daily の記録・体重・食事・お酒・衝動・運動を消すと、同じものが同じ場所へ戻る関数が返る
      （二度押しても増えない）
    - daily の記録を画面から（紙の ⋯ の「消す」で、確かめずに）消す → 「消しました」と「元に戻す」→ 押すと戻る
@@ -24,8 +24,8 @@ const { open, checker } = require("./lib");
     .map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8")]);
   const bare = src.filter(([, s]) => /label: "戻す"/.test(s)).map(([f]) => f);
   t.check("戻すボタンの言葉は「元に戻す」", !bare.length, bare.join(","));
-  const del = src.filter(([, s]) => /toast\([^)]*削除しました/.test(s)).map(([f]) => f);
-  t.check("消したトーストは「消しました」", !del.length, del.join(","));
+  /toast\([^)]*削除しました/.test(s)).map(([f]) => f); => const del = src.filter(([, s]) => /toast\([^)]*(?<!取り)消しました/.test(s)).map(([f]) => f); => /toast\([^)]*削除しました/.test(s)).map(([f]) => f);
+  t.check("消したトーストは「削除しました」", !del.length, del.join(","));
 
   const { browser, page, errors } = await open();
 

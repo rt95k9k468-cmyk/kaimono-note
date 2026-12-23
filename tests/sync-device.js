@@ -867,7 +867,7 @@ async function fakeRoom() {
   t.check("写しの端末の連携に「同期の部屋」", await rp.evaluate(() => [...document.querySelectorAll("#screen-settings .set-layer:last-child .set-row")].some((r) => /端末間の同期/.test(r.textContent))));
   await rp.evaluate(() => KN.settingsParts.go("sync")); await rp.waitForTimeout(500);
   const rpaper = await rp.evaluate(() => { const ls = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return ls.length ? ls[ls.length - 1].textContent : ""; });
-  t.check("同期の部屋に「部屋から読む」「買うもの／やることを部屋へ書く」", /サーバーから読み込む/.test(rpaper) && /買うものを部屋へ書く/.test(rpaper) && /やることを部屋へ書く/.test(rpaper)
+  t.check("端末間の同期に「サーバーから読み込む」「買うもの／やることをサーバーに書き込む」", /サーバーから読み込む/.test(rpaper) && /買うものをサーバーに書き込む/.test(rpaper) && /やることをサーバーに書き込む/.test(rpaper)
     && !/送信待ち|照合/.test(rpaper), rpaper.slice(0, 160));
 
   /* 送り待ちのまま「この端末を切る」：直しは依頼に作り直してから切る。部屋から切られて（401）くり返しの済みが届かないなら、

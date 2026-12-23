@@ -388,7 +388,7 @@ const { open, checker } = require("./lib");
     const openIt = async () => { await rowOf("間の用事").locator(".tl-open").click(); await page.waitForTimeout(800); };
     await openIt();
     const foot = await page.locator(".sheet.is-open .sheet-foot .btn").allTextContents();
-    t.check("今日の用事の紙の足もとは「明日へ」と「閉じる」（変えるまで）", foot.map((x) => x.trim()).join() === "明日へ,閉じる", foot.join());
+    t.check("今日の用事の紙の足もとは「明日へ」と「閉じる」（変えるまで）", foot.map((x) => x.trim()).join() === "明日に変更,閉じる", foot.join());
     /* 変えるまでは「閉じる」（× と同じ・知らせも書きこみも無い）。変えた拍に「保存」、戻せばまた「閉じる」。 */
     const word = () => page.locator(".sheet.is-open .js-save").evaluate((b) => [b.textContent.trim(), b.classList.contains("is-rest")].join());
     await page.locator(".sheet.is-open .js-title").fill("間の用事と");
@@ -442,7 +442,7 @@ const { open, checker } = require("./lib");
       out.later = await look(KN.store.addTodo({ title: "先のこと", due: null }).id);
       return out;
     });
-    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "閉じる" && quiet.event === "閉じる" && quiet.later === "今日へ,閉じる", JSON.stringify(quiet));
+    t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "閉じる" && quiet.event === "閉じる" && quiet.later === "今日に変更,閉じる", JSON.stringify(quiet));
   }
 
   /* ---- 紙の中で段が増えても減っても、跳ばない（ui.js の flow）：動きの頭では押す前の所に居て、終わりには印が残らない ---- */

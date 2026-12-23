@@ -104,7 +104,7 @@ print(json.dumps(out, ensure_ascii=False))
   await openSettings();
   /* 根っこは入口だけの一枚で、どの歯車からも同じ並び（2026年11月5日）。 */
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()).join());
-  const ENTRIES = "Dropbox,バックアップ,表示・操作,通知・ロック,archive,notes,daily,social,health,連携,困ったとき";
+  const ENTRIES = "Dropbox,バックアップ,表示と操作,通知とロック,archive,notes,daily,social,health,連携,困ったときは";
   t.check("daily の歯車：入口だけの根っこ", (await entries()) === ENTRIES, await entries());
   t.check("根っこにノートの並び順の行は出ない（notes の一枚に）", !(await page.locator(`${top} .set-row.is-pick`, { hasText: "並び順" }).count()));
   await into("archive");
@@ -233,7 +233,7 @@ print(json.dumps(out, ensure_ascii=False))
   await into("ノートを書き出す");
   t.check("書き出しの一枚", (await navTitle()) === "ノートを書き出す");
   const chips = await page.$$eval(`${top} .chip`, (c) => c.map((x) => x.getAttribute("aria-label") || x.textContent.trim()));
-  t.check("何を書き出すかのチップ（すべて・★・ノートブック・タグ）", chips.join() === "すべて,★,仕事,料理", chips.join());
+  t.check("何を書き出すかのチップ（すべて・★・ノートブック・タグ）", chips.join() === "すべて,スター付き,仕事,料理", chips.join());
   const [dl] = await Promise.all([
     page.waitForEvent("download"),
     page.click(`${top} .js-zip`),

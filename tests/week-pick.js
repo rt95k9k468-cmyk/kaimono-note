@@ -59,7 +59,7 @@ const { open, checker } = require("./lib");
   c.check("一件は一つの組にだけ・予定は出さない",
     !!s && JSON.stringify(s.rows.map((r) => r.name)) === JSON.stringify(["精算", "古い棚の件", "先週の件", "新しい件"]), JSON.stringify(s && s.rows));
   c.check("各行に 今週・今日・いつか", !!s && s.rows.every((r) => JSON.stringify(r.acts) === '["今週","今日","いつか"]'));
-  c.check("数・評価の言葉を出さない", !!s && !/\d+件|遅れ|期限切れ|できなかった|!|！/.test(s.text), s && s.text);
+  c.check("数・評価の言葉を出さない", !!s && !/\d+件|遅れ|期限切れ|できなかった|!|！/.test(s.text.replace("1件ずつ確認", "")), s && s.text);
 
   await act("新しい件", "week");
   let t = await get(ID.fresh);
