@@ -2056,6 +2056,7 @@
       const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.closest(".note-pop-item");
       mark(b && pop.contains(b) ? b : null);
     };
+    pop.classList.add("is-traced");
     mark(from);
     const still = (e) => { if (e.cancelable) e.preventDefault(); if (e.type === "touchmove") e.stopPropagation(); };   // touchend は、あとの click を出させないため
     /* 指は touchend で決める：写真を選ぶ・写すは、iPhone では touchend か click の中でしか動かない。 */
@@ -2066,6 +2067,7 @@
       KN.motion.eatClick();
       const b = on;
       mark(null);
+      pop.classList.remove("is-traced");
       if (b && !/cancel/.test(e.type)) b.click();
     };
     const HAND = [["pointermove", move], ["touchmove", still], ["pointerup", end], ["touchend", end], ["pointercancel", end], ["touchcancel", end]];
