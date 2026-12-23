@@ -276,7 +276,7 @@
     const body = node(html`
       <div class="stack">
         <div class="field"><span class="field-label">年</span><div class="js-years"></div></div>
-        <p class="set-foot is-flush">PDF にするには、印刷画面で「PDF に保存」を選んでください。</p>
+        <p class="set-foot is-flush">PDF にするには、印刷画面で「PDF に保存」を選択してください。</p>
       </div>
     `);
     if (!list.length) {

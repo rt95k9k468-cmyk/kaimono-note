@@ -24,8 +24,8 @@
   const KN = (window.KN = window.KN || {});
 
   const ORDER = { wake: 0, weight: 1, meal: 2, done: 3, bought: 4, post: 5, sleep: 6 };
-  /* 時刻の無い食事は枠の場所に（朝7・昼12・間食15・夕19時）。時刻の列は枠の名。 */
-  const SLOT = { breakfast: [7, "朝"], lunch: [12, "昼"], snack: [15, "間食"], dinner: [19, "夕"] };
+  /* 時刻の無い食事は枠の場所に（朝7・昼12・間食15・夜19時）。時刻の列は枠の名。 */
+  const SLOT = { breakfast: [7, "朝"], lunch: [12, "昼"], snack: [15, "間食"], dinner: [19, "夜"] };
   const BUNDLE = 30;      // 続きと見なす間（分）
   const DONE_MIN = 3;     // 済ませた用事は三つ続いたら一行に
 

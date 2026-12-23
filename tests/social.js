@@ -2486,7 +2486,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && lsAi.check === "リスト名がありません" && lsAi.to === "リストに2・行きたい所に1・メモに1" && lsAi.got[0] === "試験の候補:試験の雑誌:試験の号,試験の別:試験の傘:" && lsAi.got[1]
     && !lsAi.back[0] && !lsAi.back[1], JSON.stringify(lsAi));
   t.check("いつもの指示：+リスト の形・行きたい所との分け方・日記から拾う物にリスト・今のリストの名前",
-    /^\+リスト \| リスト=… \| 内容=… \| メモ=…$/m.test(lsAi.st) && /\+行きたい所、ほかの候補.*\+リスト/.test(lsAi.st) && /リストに入る物だけ/.test(lsAi.st)
+    /^\+リスト \| リスト=… \| 内容=… \| メモ=…$/m.test(lsAi.st) && /\+行きたい所、ほかの候補.*\+リスト/.test(lsAi.st) && /リストに入れるものだけ/.test(lsAi.st)
     && /^リスト：試験の土産・試験の候補・試験の新しい$/m.test(lsAi.st), lsAi.st);
   /* 取3：もうある（daily の済んでいない同じ題・同じ日の済んだもの／social の閉じていない同じ題）は外して出す。字の幅・空白は見ない。 */
   const dupAi = await page.evaluate(() => {
@@ -2823,7 +2823,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
       refs: p.items.map((i) => i.refs.map((r) => `${r.status}:${r.status === "ok" ? r.id : r.ids.slice().sort().join()}`).join()), flat: flat.items.map((i) => i.label) };
   }, STAND);
   t.check("いつもの指示：日付・T-番号・変える行が無く、足す形・要確認・行事・例・呼び方（呼び名で、名前は出さない）が入る",
-    /^【くらしノート いつもの指示】/.test(sd.s2) && !/\d{4}-\d{2}-\d{2}|T-\d/.test(sd.s2) && !/^[~✓-]やること/m.test(sd.s2) && /^\+贈答 \|/m.test(sd.s2) && /^\?要確認/m.test(sd.s2)
+    /^【くらしノート 基本の指示】/.test(sd.s2) && !/\d{4}-\d{2}-\d{2}|T-\d/.test(sd.s2) && !/^[~✓-]やること/m.test(sd.s2) && /^\+贈答 \|/m.test(sd.s2) && /^\?要確認/m.test(sd.s2)
     && /出産・結婚/.test(sd.s2) && /^呼び方：.*自分.*妻/m.test(sd.s2) && /おかあさん/.test(sd.s2) && !/試験の(本人|妻|母)/.test(sd.s2) && !/知人/.test(sd.s2)
     && /^家：わが家/m.test(sd.s2) && /試験の本人/.test(sd.s1), sd.s2);
   /* 写せなかったとき：言葉のとおり、選んだ字が画面に出ている */
@@ -2843,7 +2843,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("いつもの指示：写せないときは、選んだ字を画面に出す", cpNo.all && /選択し/.test(cpNo.say), JSON.stringify(cpNo));
   t.check("いつもの指示：日記は日記の日付から数え、拾う物だけ・感想や助言は書かない・無ければ枠なし（取1）",
-    /^- 日記を貼ったら.*日記の日付/m.test(sd.s2) && /^- 日記から拾うのは.*感想・評価・助言は書かない/m.test(sd.s2) && /無ければ枠は付けない/.test(sd.s2), sd.s2);
+    /^- 日記を貼り付けたときは.*日記の日付/m.test(sd.s2) && /^- 日記から取り出すのは.*感想・評価・助言は書かない/m.test(sd.s2) && /なければ付けない/.test(sd.s2), sd.s2);
   t.check("貼り戻しの名前：呼び方の表が無くても 妻・母（続柄）で人に結び、娘が二人なら選ばせる",
     sd.refs[0] === `ok:${sd.ids.wife}` && sd.refs[1] === `ok:${sd.ids.mom}` && sd.refs[2] === `ambiguous:${sd.ids.d}`, JSON.stringify(sd));
   t.check("貼り戻し：一行の欄に貼られて改行が落ちても、行の頭で切り直して読む", sd.flat.join("|") === "贈り物：試験の花|予定：試験の食事|贈り物：試験の本", sd.flat.join("|"));
@@ -2988,7 +2988,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("反映の行き先と件数の字", a5g.to === TO, a5g.to);
   t.check("いつもの指示に足した行き先が載る（形の行・やることと用事の分け方・例に買うもの）",
     ["+ほしい物 |", "+出来事 | 種類=妊娠|出産", "+帰省 |", "+相談 |", "+行きたい所 |", "+ことば | 子=", "+もらった物 | 子=", "+買うもの |", "+用事 |"].every((x) => m5.st.includes("\n" + x))
-    && /\+用事、買う物は \+買うもの/.test(m5.st) && /^\+買うもの \| 品=牛乳$/m.test(m5.st) && !/\d{4}-\d{2}-\d{2}/.test(m5.st), m5.st);
+    && /\+用事、買うものは \+買うもの/.test(m5.st) && /^\+買うもの \| 品=牛乳$/m.test(m5.st) && !/\d{4}-\d{2}-\d{2}/.test(m5.st), m5.st);
   /* どの面の欄に貼っても：相談の紙の欄 → 紙が閉じて「返事を貼る」。反映の一言に行き先と件数。 */
   const paste5 = (sel, resp) => page.evaluate(([s, r]) => {
     const dt = new DataTransfer(); dt.setData("text/plain", r);

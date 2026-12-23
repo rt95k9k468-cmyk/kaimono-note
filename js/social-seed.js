@@ -79,7 +79,7 @@
     {"occasion":"結婚","policy":"required","dueDays":30,"ratio":"1/2","noshi":"内祝・紅白結び切り"},
     {"occasion":"新築","policy":"required","dueDays":30,"ratio":"1/3〜1/2","noshi":"内祝・紅白蝶結び"},
     {"occasion":"見舞い","policy":"required","dueDays":30,"ratio":"1/3〜1/2","noshi":"快気祝・紅白結び切り","note":"回復してから"},
-    {"occasion":"香典","policy":"required","dueDays":49,"dueFrom":"deathDate","ratio":"1/3〜1/2","noshi":"志など・結び切り（地域差あり）","note":"四十九日（忌明け）のあと。葬儀の当日に返したなら要らない（高額なら差額を後日）"},
+    {"occasion":"香典","policy":"required","dueDays":49,"dueFrom":"deathDate","ratio":"1/3〜1/2","noshi":"志など・結び切り（地域差あり）","note":"四十九日（忌明け）のあと。葬儀の当日にお返しをした場合は不要（高額の場合は、後日差額分を贈る）"},
     {"occasion":"入園入学","policy":"householdRule","noshi":"内祝・紅白蝶結び"},
     {"occasion":"誕生日","policy":"householdRule","note":"お礼と本人の写真"},
     {"occasion":"クリスマス","policy":"householdRule","note":"お礼と本人の写真"},

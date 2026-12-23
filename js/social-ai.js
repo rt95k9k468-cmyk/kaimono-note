@@ -195,9 +195,9 @@
       const up = (p.updates || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
       if (up) bits.push(`近況=${S(up.text)}`);
       const gs = live(ctx.gifts).filter((g) => (g.personIds || []).includes(p.id)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 3);
-      if (gs.length) bits.push("最近の贈答=" + gs.map((g) => `${g.date || "日なし"} ${g.direction === "received" ? "もらった" : g.direction === "given" ? "あげた" : g.direction === "planned" ? "予定" : "アイデア"} ${S(g.item)}${money(g.amount) ? " " + money(g.amount) : ""}`).join("、"));
+      if (gs.length) bits.push("最近の贈答=" + gs.map((g) => `${g.date || "日付なし"} ${g.direction === "received" ? "もらった" : g.direction === "given" ? "あげた" : g.direction === "planned" ? "予定" : "アイデア"} ${S(g.item)}${money(g.amount) ? " " + money(g.amount) : ""}`).join("、"));
       const last = live(ctx.interactions).filter((x) => (x.personIds || []).includes(p.id) && x.date && x.date <= today).sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (last) bits.push(`前に会った=${last.date}`);
+      if (last) bits.push(`前回会った日=${last.date}`);
       if ((p.askNext || []).length) bits.push(`次に会ったら=${S(p.askNext.join("・"))}`);
       memo.push({ text: `${N.label(p.id)}：${bits.join("、") || "（記録なし）"}`, key: (up && up.date) || (last && last.date) || "" });
     }
@@ -205,7 +205,7 @@
       if (!pickH.has(h.id)) continue;
       const bits = [];
       const cs = live(ctx.customs).filter((c) => c.scope === "household" && c.householdId === h.id && c.key && !/^相場／/.test(c.key));
-      if (cs.length) bits.push("ならわし=" + cs.map((c) => `${S(c.key)}：${S(c.value)}`).join("、"));
+      if (cs.length) bits.push("家の決まり=" + cs.map((c) => `${S(c.key)}：${S(c.value)}`).join("、"));
       if (h.hostingNote) bits.push(S(h.hostingNote));
       if (h.memo) bits.push(S(h.memo));
       const mem = people.filter((p) => p.householdId === h.id).map((p) => N.label(p.id));
@@ -274,28 +274,28 @@
     const who = [], homes = [];
     for (const [label, v] of N.table) if (!/^知人|^家$/.test(label.replace(/（\d+）$/, ""))) (v.kind === "person" ? who : homes).push(label);
     const rules = [
-      "返事は短く。取り込む物があれば、最後に【取り込み】〜【取り込み終わり】をコード枠に入れて付ける。無ければ枠は付けない",
-      "1行1件。先頭は記号（+ 追加・? 要確認）と種類、そのあと「 | 」で区切った 項目=値",
+      "返事は短く。取り込む項目があれば、最後に【取り込み】〜【取り込み終わり】をコードブロックに入れて付ける。なければ付けない",
+      "1行1件。先頭は記号（+ 追加・? 要確認）と種類、そのあとは「 | 」で区切って 項目=値",
       "日付は YYYY-MM-DD、時刻は HH:MM。「昨日」「来週の土曜」は今日の日付から計算する",
-      "日記を貼ったら、「明日」「昨日」などはその日記の日付（頭の 年.月.日（曜））から計算する",
-      "日記から拾うのは、これからの用事・買う物・人とのこと・リストに入る物だけ。感想・評価・助言は書かない",
+      "日記を貼り付けたときは、「明日」「昨日」などをその日記の日付（先頭の 年.月.日（曜））から計算する",
+      "日記から取り出すのは、これからの用事・買うもの・人に関すること・リストに入れるものだけ。感想・評価・助言は書かない",
       "言っていない項目は書かない。分からないことは推測せず「?要確認」の行にする",
       "金額は数字だけ（円）",
-      "買った贈り物をまだ渡していなければ 向き=予定（日付は渡す日）",
+      "買ったあと、まだ渡していない贈り物は 向き=予定（日付は渡す日）",
       `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
-      "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買う物は +買うもの",
-      "行きたい店・場所は +行きたい所、ほかの候補（お土産・贈り物の候補など）は +リスト。リスト= は下のリストの名前か、言ったまま",
-      "子どもが一人なら 子= は書かない",
-      "人・家は下の呼び方で書く。無い人は言ったまま"];
+      "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買うものは +買うもの",
+      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
+      "子どもが1人の場合、子= は書かない",
+      "人・家は下の呼び方で書く。一覧にない場合は、言ったとおりに書く"];
     const fmt = FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l));
     fmt.splice(fmt.findIndex((l) => l.startsWith("?")), 0, ...MORE());
-    return ["【くらしノート いつもの指示】",
-      "私が話したこと・貼った日記から（買った・もらった・あげた・会った・予定・やること・決めたこと・保留・人や家のメモ・ほしい物・出来事・帰省・相談・行きたい所・子どものことば・買うもの・用事・リスト）を、くらしノートに貼れる形にしてください。",
+    return ["【くらしノート 基本の指示】",
+      "私が話したことや貼り付けた日記から（買った・もらった・あげた・会った・予定・やること・決めたこと・保留・人や家のメモ・ほしい物・出来事・帰省・相談・行きたい所・子どものことば・買うもの・用事・リスト）を、くらしノートに貼れる形にしてください。",
       "ルール：", ...rules.map((r) => `- ${r}`),
       "形式：", ...fmt,
       "例：「昨日、妹に出産祝いでスタイを3000円で渡した。来月10日に母と食事。牛乳を買う」",
       "【取り込み】", "+贈答 | 向き=あげた | 日付=（昨日の日付） | 相手=妹 | 品=スタイ | 金額=3000 | 行事=出産", "+予定 | 日時=（来月10日の日付） | 内容=食事 | 人=母", "+買うもの | 品=牛乳", "【取り込み終わり】",
-      `呼び方：${who.join("・") || "（まだいない）"}`, ...(homes.length ? [`家：${homes.join("・")}`] : []),
+      `呼び方：${who.join("・") || "（登録なし）"}`, ...(homes.length ? [`家：${homes.join("・")}`] : []),
       ...((ctx.lists || []).length ? [`リスト：${ctx.lists.join("・")}`] : [])].join("\n");
   }
 

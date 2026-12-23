@@ -94,6 +94,7 @@ t.check("一文の知らせに句点を付けない", !dot.length, dot.slice(0, 
 none("コピーの知らせに「〜を」を付けない（コピーしました・コピーできませんでした）", /をコピー(?:しました|できませんでした|できません)/);
 none("AI の入口は「AI に〜」・英字の言葉と助詞のあいだは空ける",   // 「URLの内容を取得」は iPhone のアクション名
   /AI(?:と|用)|(?:AI|PFC|URL|CSV|PDF|JSON|Web|iPhone|Dropbox|Notion|Markdown|Cloudflare|GitHub|Siri|archive|notes|daily|social|health)(?!の内容を取得)[はがをにのとでからまもへや]/);
+none("「ない」はひらがなで書く", /(?<![一-龠])無(?:い|く|け|し(?![一-龠]))/);
 none("AI が出した数は「推定」", /(?<!AI)推計/);   // 「AI推計」は保存する品名
 
 t.done();
