@@ -3130,12 +3130,15 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* 線は、題を包んだ字の箱（ui.js の strike）の地で引く——字の幅ちょうどで、折れた題は行から行へ一本の筆で走る。
    速さは JS（--strike-ms。筆の速さは一定）。太さは済んだ姿（text-decoration）と同じ 2.5px、時間割は字と同じ灰。 */
-:is(.is-striking, .is-unstriking) > * .item-name > s {
+:is(.is-striking, .is-unstriking) > * .item-name > s, .wk-row > .wk-name > s {
   text-decoration: none;
   background: linear-gradient(var(--c-ln, var(--c-primary)) 0 0) 0 58% / 0 2.5px no-repeat;
   animation: tl-strike var(--strike-ms, var(--m-strike)) var(--ease-out) forwards;
 }
-.is-unstriking > * .item-name > s { background-position: 100% 58%; animation-direction: reverse; }
+:is(.is-unstriking > *, .is-unstriking) :is(.item-name, .wk-name) > s { background-position: 100% 58%; animation-direction: reverse; }
+/* 線を引き終えて、しまうまでその場で待つ姿（app.js の holdTick）。字の色は、すっと灰へ。 */
+.is-checked :is(.item-name, .wk-name), .wk-row.is-checked .wk-name { transition: color var(--m-state) var(--ease); }
+.wk-row.is-checked .wk-name { color: var(--c-text-3); text-decoration: line-through; }
 .tl-item { --c-ln: var(--c-text-2); }
 .tl-row .tl-item.is-unstriking .item-name { text-decoration: none; }
 @keyframes tl-strike { to { background-size: 100% 2.5px; } }

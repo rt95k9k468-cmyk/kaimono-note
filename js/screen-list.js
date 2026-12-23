@@ -13,9 +13,7 @@
   let query = "";              // folded, from the search bar
   /* 店で絞る（S1。docs/shopping.md「S1〜S4」）：選んだ店の id、null＝すべて。覚えない（開き直せば すべて）。 */
   let shopAt = null;
-  /* 「買った」の三段（光る → 落ちる → 組み直す）を走っている最中の id。
-     途中でもう一度押されても、二度目は無視します——押した回数ぶん
-     チェックが行き来すると、落ちきったころには元に戻っています。 */
+  /* 値段を訊いている最中の品（店で絞っているとき）。二度目の✓は聞かない。 */
   const finishing = new Set();
 
   /* ---------------- mount (static chrome) ---------------- */
@@ -567,15 +565,7 @@
        settle() を呼ぶと、動いた行が「もといた場所」から滑ってきます
        （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
        は、向こうが自分で見送ります。 */
-    const flip = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
-    /* 前の絵に居た行は、入ってくる動き（m-add）を見送る（組み直すたびに一覧ごと瞬き、FLIP の transform にも勝つ）。 */
-    const seen = new Set([...els.body.querySelectorAll(".item-wrap[data-flip]")].map((e) => e.dataset.flip));
-    const settle = () => {
-      els.body.querySelectorAll(".item-wrap[data-flip]").forEach((e) => {
-        if (seen.has(e.dataset.flip)) e.style.animation = "none";
-      });
-      flip();
-    };
+    const settle = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
     els.body.innerHTML = "";
 
     /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。探しているあいだは、日に
@@ -946,49 +936,72 @@
         if (p) p.prices.push({ id: pid, storeId: at, price, amount: null, date: now });
       });
 
+      /* 待っている行をもう一度押した＝取り消し。行はその場で元の姿へ。 */
+      const box = e.currentTarget, held = KN.app.heldTick(wrap), mark = row.querySelector(".item-emoji");
+      if (held) {
+        if (held.twice) return;
+        clearTimeout(held.say);
+        KN.motion.fire("uncheck");
+        box.setAttribute("aria-checked", "false");
+        row.classList.remove("is-checked", "is-flash");
+        if (mark) mark.classList.remove("is-pop");
+        const ms = KN.ui.strike(row, true);
+        setTimeout(() => KN.ui.unstrike(row), ms);
+        KN.app.holdTick(wrap, commit, { ms, off: true });
+        return;
+      }
       // チェックを外すときは、いつもの軽いハプティックですぐ戻します
       // （取り消しは出来事ではないので、見せ場を作りません。todo と同じ約束）。
       if (wasChecked) { KN.motion.fire("save"); commit(); return; }
 
       /* 買った瞬間はやることと同じ三段——光る → 線が引かれ丸がひと回り → 「今日買ったもの」の束へしまう（tuck。下向き。
-         screens.css の「済ませたときの動き」）。押したそばから店が変わると、何も起きなかったように見える。 */
-      if (finishing.has(item.id)) return;      // 二度押しても一度だけ
-      finishing.add(item.id);
+         screens.css の「済ませたときの動き」）。書くのは押した拍、しまうのは最後の✓から一拍おいて（app.js の holdTick）。 */
+      if (finishing.has(item.id)) return;
       KN.motion.fire("check");
       /* 丸はすぐ満ち、✓が左から描かれる（やることと同じ「指にはすぐ応える」。
-         screens.css の「✓は描かれる」）。組み直しで本物の買った姿に引き継ぐ。 */
-      e.currentTarget.setAttribute("aria-checked", "true");
-      KN.ui.burst(e.currentTarget);
-      const mark = row.querySelector(".item-emoji");
+         screens.css の「✓は描かれる」）。線を引き終えたら、本物の買った姿に。 */
+      box.setAttribute("aria-checked", "true");
+      KN.ui.burst(box);
       const draw = KN.ui.strike(row);
       row.classList.add("is-flash");
       if (mark) mark.classList.add("is-pop");
 
-      const go = (price, rate) => {
-        tuck(wrap, () => {
+      /* 押し間違いは、その場で戻せること。行は「買ったもの」へ落ちて
+         視界から消えるので、戻す道が見えていないと、下まで探しに行く
+         ことになります。やること側と同じ約束です。 */
+      const say = (price) => {
+        const name = (store.getProduct(item.productId) || {}).name || "";
+        /* 今日買ったとは限らない——［日時］で買った日と時刻を直す（やることの［時刻］と同じ形）。
+           元に戻すは、その拍に打った値段も一緒に。 */
+        KN.ui.toast((name ? `「${name}」を買いました` : "買いました") + (price != null ? `　${yen(price)}` : ""), {
+          actions: [
+            { label: "日時", onClick: (b) => KN.productSheet.editBoughtAt(item.id, b) },
+            { label: "元に戻す", onClick: () => store.update((s) => {
+              const rec = s.items.find((i) => i.id === item.id);
+              if (rec) { rec.checked = false; rec.checkedAt = null; }
+              const p = price != null && s.products.find((x) => x.id === product.id);
+              if (p) p.prices = p.prices.filter((x) => x.id !== pid);
+            }) },
+          ],
+        });
+      };
+      if (at) {   // 値段を訊く店：答えを待って、買った印と同じ一回で書く
+        finishing.add(item.id);
+        setTimeout(() => askPrice(row, product, at, (price, rate) => tuck([wrap], () => {
           finishing.delete(item.id);
           commit(price);
           if (price != null) store.setTaxRate(product.id, rate);
-          /* 押し間違いは、その場で戻せること。行は「買ったもの」へ落ちて
-             視界から消えるので、戻す道が見えていないと、下まで探しに行く
-             ことになります。やること側と同じ約束です。 */
-          const name = (store.getProduct(item.productId) || {}).name || "";
-          /* 今日買ったとは限らない——［日時］で買った日と時刻を直す（やることの［時刻］と同じ形）。
-             元に戻すは、その拍に打った値段も一緒に。 */
-          KN.ui.toast((name ? `「${name}」を買いました` : "買いました") + (price != null ? `　${yen(price)}` : ""), {
-            actions: [
-              { label: "日時", onClick: (b) => KN.productSheet.editBoughtAt(item.id, b) },
-              { label: "元に戻す", onClick: () => store.update((s) => {
-                const rec = s.items.find((i) => i.id === item.id);
-                if (rec) { rec.checked = false; rec.checkedAt = null; }
-                const p = price != null && s.products.find((x) => x.id === product.id);
-                if (p) p.prices = p.prices.filter((x) => x.id !== pid);
-              }) },
-            ],
-          });
-        });
-      };
-      setTimeout(() => (at ? askPrice(row, product, at, go) : go(null)), draw);
+          say(price);
+        })), draw);
+        return;
+      }
+      const h = KN.app.holdTick(wrap, commit, { ms: draw, away: (rows, paint) => tuck(rows.map((x) => x.row), paint) });
+      h.say = setTimeout(() => {
+        KN.ui.unstrike(row);
+        row.classList.remove("is-flash");
+        row.classList.add("is-checked");
+        say();
+      }, draw);
     });
 
     row.querySelector(".item-body").addEventListener("click", () => {
@@ -1134,23 +1147,22 @@
      閉じていれば、行が束の頭（＞）へ縮んで入り、数が一つ跳ねる。頭がまだ
      無い（今日はじめて買って、閉じてある）ときだけ、下へ落ちる。
      動きを減らす設定では、その場で組み直す。 */
-  function tuck(wrap, done) {
-    if (KN.motion.still() || store.get().settings.showChecked !== false) { done(); return; }
+  function tuck(gone, done) {
+    const wraps = KN.motion.still() || store.get().settings.showChecked !== false ? [] : gone.filter(KN.ui.inWindow);
+    if (!wraps.length) { done(); return; }
     const head = els.body.querySelector(".day-bought.is-today .day-bought-toggle");
-    const row = wrap.querySelector(".item");
     if (!head) {
-      if (row) row.classList.add("is-dropping");
+      wraps.forEach((w) => w.querySelector(".item").classList.add("is-dropping"));
       setTimeout(done, KN.motion.ms("--m-delete") + 40);
       return;
     }
-    const a = wrap.getBoundingClientRect();
     const b = head.getBoundingClientRect();
-    const dx = b.left + b.height / 2 - (a.left + a.width / 2);
-    const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-    const run = wrap.animate([
+    const from = wraps.map((w) => w.getBoundingClientRect());   // 測るのは動かす前にまとめて
+    const [run] = wraps.map((w, i) => w.animate([
       { transform: "none", opacity: 1 },
-      { transform: `translate(${dx}px, ${dy}px) scale(.2)`, opacity: 0 },
-    ], { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle"), fill: "forwards" });
+      { transform: `translate(${b.left + b.height / 2 - (from[i].left + from[i].width / 2)}px, ${
+        b.top + b.height / 2 - (from[i].top + from[i].height / 2)}px) scale(.2)`, opacity: 0 },
+    ], { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle"), fill: "forwards" }));
     let over = false;
     const finish = () => {
       if (over) return;

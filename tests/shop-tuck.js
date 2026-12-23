@@ -2,6 +2,8 @@
    - 束が開いているとき：✓した行は薄れて消えずに、束の中の席へ滑っていく
      （途中で一度も見えなくならない・束の中で動いている瞬間がある）
    - 束が閉じているとき：行が束の頭へ縮んで入り、数が一つ増える
+   - 続けて✓：書くのは押した拍・下の行は動かない・狙った品だけ・もう一度押せば取り消し・一拍おいてまとめてしまう
+     （すぐ下へ送ったあとなら、見ている行は動かない）
    - 動きを減らす設定：その場で組み直す（買った印は付く）
    - S2（11月12日）：店で絞っているあいだ、丸を押した行に値段の欄が一拍だけ。打てば その店・今日の値段
    - 買った日時（12月16日）：知らせの［日時］で日・時・分。値段の日も一緒に動き、元に戻すで戻る。紙にも「買った」
@@ -81,13 +83,40 @@ const { open, checker, toShop } = require("./lib.js");
   t.check("閉じた束：行は描かれない", await page.evaluate((i) =>
     !document.querySelector(`#screen-list .item-wrap[data-flip="${i}"]`), b));
 
+  /* ---- 続けて✓（motion.md「✓は、続けて押せる」）：初めに見えた丸の場所を、見ずに続けて突く ---- */
+  const open3 = () => page.evaluate(() => [...document.querySelectorAll("#screen-list .item-wrap:not(.day-bought .item-wrap)")].slice(0, 4).map((w) => {
+    const b = w.querySelector(".check").getBoundingClientRect();
+    return { id: w.dataset.flip, x: b.left + b.width / 2, y: b.top + b.height / 2 };
+  }));
+  const had = await open3(), n0 = await count();
+  await page.mouse.click(had[0].x, had[0].y);
+  t.check("続けて✓：押した拍に書く", await checked(had[0].id));
+  await page.waitForTimeout(430);
+  await page.mouse.click(had[1].x, had[1].y);
+  await page.waitForTimeout(430);
+  const mid = await open3();
+  t.check("続けて✓：待つあいだ、行は一つも動かない", JSON.stringify(mid) === JSON.stringify(had), JSON.stringify(mid));
+  await page.mouse.click(had[2].x, had[2].y);
+  await page.waitForTimeout(430);
+  await page.mouse.click(had[1].x, had[1].y);   // 二つ目は押しまちがい：もう一度押して取り消す
+  t.check("続けて✓：待っている行をもう一度押せば、その拍に取り消し", !(await checked(had[1].id)));
+  await page.waitForFunction((i) => !document.querySelector(`#screen-list .item-wrap[data-flip="${i}"]`), had[0].id, { timeout: 5000 });
+  await page.waitForTimeout(500);
+  const after = await open3();
+  t.check("続けて✓：狙った二つだけが束へ、取り消した行は元の姿で残る",
+    await checked(had[0].id) && await checked(had[2].id) && !(await checked(had[1].id)) && !(await checked(had[3].id))
+      && after[0].id === had[1].id && after[1].id === had[3].id && (await count()) === n0 + 2
+      && await page.evaluate((i) => { const w = document.querySelector(`#screen-list .item-wrap[data-flip="${i}"]`);
+        return !w.querySelector("s, .is-checked, .is-striking, .is-unstriking") && w.querySelector(".check").getAttribute("aria-checked") === "false"; }, had[1].id),
+    JSON.stringify(after.map((x) => x.id)));
+
   /* ---- 動きを減らす設定 ---- */
   await page.click("#screen-list .day-bought-toggle");
   await page.waitForTimeout(400);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const c = await firstId();
   await tapCheck(c);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(1900);
   t.check("動きを減らす：買った印が付く", await checked(c));
   t.check("動きを減らす：束の中にある", await page.evaluate((i) =>
     !!document.querySelector(`#screen-list .day-bought .item-wrap[data-flip="${i}"]`), c));
@@ -175,6 +204,29 @@ const { open, checker, toShop } = require("./lib.js");
   t.check("点検：下の方の行の値段の欄は、鍵盤の上へ送られる", low.bottom > shown.pad && shown.field <= shown.pad, JSON.stringify({ low, shown }));
   await page.click(".keypad .js-ok");
   await page.waitForTimeout(600);
+
+  /* ✓してすぐ下へ送る：見えていない所で片づいても、見ている行は動かない（送りを合わせる。flipRows の still）。 */
+  await page.locator("#screen-list .shop-stores .chip", { hasText: "すべて" }).click();
+  await page.waitForTimeout(500);
+  const eye = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), S = KN.store, root = document.querySelector("#screen-list");
+    for (let i = 0; i < 20; i++) S.addItem(S.addProduct({ name: `送る品${i}` }).id);
+    await wait(500);
+    const sc = KN.app.scrollerOf(root), rows = () => [...root.querySelectorAll(".item-wrap:not(.day-bought .item-wrap)")];
+    sc.scrollTop = 0;
+    const two = rows().slice(0, 2);
+    two.forEach((w) => w.querySelector(".check").click());
+    sc.scrollTop = rows()[8].offsetTop;
+    const seen = rows()[11], id = seen.dataset.flip, at = seen.getBoundingClientRect().top;
+    let far = 0;
+    for (const t0 = performance.now(); performance.now() - t0 < 2400;) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const e = rows().find((x) => x.dataset.flip === id);
+      if (e) far = Math.max(far, Math.abs(e.getBoundingClientRect().top - at));
+    }
+    return { far, gone: two.every((w) => !w.isConnected) };
+  });
+  t.check("✓してすぐ送る：見えていない所で片づいても、見ている行は動かない", eye.gone && eye.far <= 1, JSON.stringify(eye));
 
   t.check("エラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();

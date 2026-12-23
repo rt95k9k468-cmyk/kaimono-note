@@ -376,7 +376,7 @@ const t = checker("smooth");
     });
     mo.observe(scr, { childList: true, subtree: true });
     card.querySelector(".check").click();
-    await new Promise((ok) => setTimeout(ok, 900));   // 線（〜0.62秒）のあと組み直す
+    await new Promise((ok) => setTimeout(ok, 1900));   // 線（〜0.62秒）と、続けて押せる一拍（app.js の REST）のあと組み直す
     mo.disconnect();
     await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-settle") + 300));
     return { card: true, seen, left: scr.querySelectorAll(".tl-list > li.tl-row[aria-hidden='true']").length,

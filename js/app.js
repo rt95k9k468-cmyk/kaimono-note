@@ -94,11 +94,68 @@
     const a = document.activeElement;
     return !!(a && a.closest && isTyping() && a.closest("#sheet-root .sheet"));
   }
-  function catchUpBehind() {
-    if (!behindStale || typingInSheet()) return;
-    behindStale = false;
-    if (KN.screens[active]) KN.screens[active].render();
+  function repaint() {
+    behindStale = typingInSheet();
+    if (!behindStale && KN.screens[active]) KN.screens[active].render();
   }
+  const catchUpBehind = () => { if (behindStale) repaint(); };
+
+  /* ---------------- ✓を続けて押しているあいだは、行を動かさない ----------------
+
+     ✓を押した行は線を引いてその場に残り、下の行も動かない——続けて押しても、狙った行が逃げない（iPhone の
+     リマインダーと同じ）。**記録は押した拍に書く。待つのは絵だけ**：最後の✓から一拍（REST）おいて、指が離れ
+     送りも止まっていれば、その画面のしまい方（away）で一度に片づける。✓のほかの書き込みは待たずに組み直し、
+     席を移れば show() が組むので、どちらも待ちは忘れる（docs/motion.md「✓は、続けて押せる」）。 */
+  const REST = 900;
+  const WATCH = ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "scroll"];
+  let ticked = null;     // 待っているあいだだけ：{ rows: 行 → 控え, away, timer, down, moved }
+  let ticking = false;   // ✓の書き込みの最中（store の知らせで組み直さない）
+  function watchHand(e) {
+    if (e.type === "scroll") ticked.moved = performance.now();
+    else if (e.touches) ticked.down = e.touches.length > 0;
+    else if (e.pointerType !== "touch") ticked.down = e.type === "pointerdown";
+  }
+  function forgetTicks() {
+    if (!ticked) return;
+    clearTimeout(ticked.timer);
+    WATCH.forEach((t) => document.removeEventListener(t, watchHand, true));
+    ticked = null;
+  }
+  function settleTicks() {
+    const w = ticked;
+    if (w.down || performance.now() - w.moved < 160) { w.timer = setTimeout(settleTicks, 120); return; }
+    const rows = [...w.rows.values()].filter((h) => h.row.isConnected);
+    w.rows = new Map();
+    /* しまう途中にまた✓が押されたら、組み直しはその✓の番に。 */
+    w.away(rows, () => {
+      if (ticked !== w || w.rows.size) return;
+      forgetTicks();
+      KN.ui.keepCursor(rows.map((h) => h.row), repaint);
+    });
+  }
+  /** row の✓を write で書き、絵は待たせる。ms … 線を引き終えるまで。away(控えの並び, paint) … しまい方。
+      off … 待っている行をもう一度押した（書き戻して、行は元の姿で残る）。返すのはその行の控え（res は write の返り）。 */
+  KN.app.holdTick = (row, write, { ms = 0, away, off, ...more }) => {
+    ticking = true;
+    let res;
+    try { res = write(); } finally { ticking = false; }
+    if (!ticked) {
+      ticked = { rows: new Map(), moved: 0, down: false, timer: 0 };
+      WATCH.forEach((t) => document.addEventListener(t, watchHand, { capture: true, passive: true }));
+    }
+    const h = { row, res, at: performance.now(), ...more };
+    if (off) ticked.rows.delete(row); else ticked.rows.set(row, h);
+    if (away) ticked.away = away;
+    clearTimeout(ticked.timer);
+    ticked.timer = setTimeout(settleTicks, ms + REST);
+    return h;
+  };
+  /** その行が✓のあと待っているなら、控え。twice … 続けて触れただけの二度押し（取り消しと読まない）。 */
+  KN.app.heldTick = (row) => {
+    const h = (ticked && ticked.rows.get(row)) || null;
+    if (h) h.twice = performance.now() - h.at < 350;
+    return h;
+  };
 
   /* ---------------- theme ---------------- */
 
@@ -779,6 +836,7 @@
       preparing = false;
     }
     behindStale = false;   // ここで組むので、預かっていた組み直しは要らない
+    forgetTicks();
     KN.screens[id].render();
 
     document.querySelectorAll(".screen").forEach((s) => {
@@ -1065,14 +1123,7 @@
       if (preparing) return;
       /* 左の列を畳んだ・ひらいた（控えを戻したときも）。組む前に——輪や印は組むときに測るので、新しい幅で。 */
       if (document.documentElement.classList.contains("rail-fold") !== railOn()) applyRail();
-      if (KN.screens[active]) {
-        /* 紙の中で打っているあいだは、組み直しを預かります（上の behindStale）。 */
-        if (typingInSheet()) behindStale = true;
-        else {
-          behindStale = false;
-          KN.screens[active].render();
-        }
-      }
+      if (!ticking) { forgetTicks(); repaint(); }   // 紙の中で打っているあいだは預かる（上の behindStale）
       paintTabs();
     });
     /* 欄を出たら（紙を閉じるときも、紙が欄から指を外す）、預かっていた組み直しを。 */

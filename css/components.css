@@ -1523,8 +1523,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
    買ったものの山へ沈む `item-drop`（下）。一度きりのやることの「済んだ」（元の
    `todo-finish`）もこれ。 */
 @keyframes m-delete {
-  from { opacity: 1; }
-  to   { opacity: 0; scale: .94; }
+  to { opacity: 0; scale: .94; }   /* from は書かない：いまの薄さから（済んで薄くなった行が、一度濃く戻っていた） */
 }
 .is-m-delete {
   animation: m-delete var(--m-delete) var(--ease-in) forwards;

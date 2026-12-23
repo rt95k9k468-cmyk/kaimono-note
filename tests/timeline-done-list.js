@@ -4,6 +4,7 @@
    - 一覧の ✓ で元に戻すと物差しへ帰る。題を押すと詳細の紙
    - みな済ませたら、物差しはいまの時から一日の終わりまでの一枚の札と「いま」（札の中身は timeline-all-done.js）
    - ほかの日（昨日）の済ませたものは、今までどおり物差しの上
+   - 続けて✓：時間割・一覧・週の面で、狙ったものだけが済む（行はその場に残り、一拍おいてまとめてしまう）
    - 送っても掴み手は消えず、「今日｜週｜月」の帯は掴み手の下（帯が掴み手を覆っていた。同日） */
 const { open, checker } = require("./lib");
 
@@ -105,6 +106,51 @@ const DAY = "2026-10-28";
     list: !!document.querySelector("#screen-todo .tl-done"),
   }), ids.y);
   c.check("昨日の済ませたものは物差しの上（一覧は出さない）", past.ruler && !past.list, JSON.stringify(past));
+
+  /* 続けて✓（motion.md「✓は、続けて押せる」）：時間割・一覧・週の面。初めに見えた丸の場所を、見ずに続けて突く。
+     二つ目はくり返し：もう一度押せば、次の日へ進んだぶんも記録も戻る。 */
+  await page.click(`#head .cal-day[data-day="${DAY}"]`);
+  await page.waitForTimeout(500);
+  for (const [name, face] of [["時間割", "today"], ["一覧", "list"], ["週の面", "week"]]) {
+    await page.evaluate(([day, f]) => {
+      const s = KN.store;
+      s.update((st) => { st.todos = []; st.settings.todoTimeline = f !== "list"; });
+      ["え", "う", "い", "あ"].forEach((x, i) => s.addTodo({ title: `続け${x}`, due: day, ...(f === "today" ? { time: `${20 - i}:00`, minutes: 20 } : f === "week" ? { deadline: day } : {}),
+        ...(x === "い" ? { repeat: "daily" } : {}) }));
+      KN.app.showScreen("archive"); KN.app.showScreen("todo");
+    }, [DAY, face]);
+    await page.waitForTimeout(600);
+    const seg = await page.$(`.wk-faces .seg-btn[data-face="${face === "week" ? "week" : "today"}"]`);
+    if (seg) { await seg.click(); await page.waitForTimeout(600); }
+    const rows = () => page.evaluate(() => [...document.querySelectorAll("#screen-todo :is(.tl-row, .todo-wrap, .wk-row[data-id])")].filter((r) => /続け/.test(r.textContent) && !r.closest(".wk-later")).map((r) => {
+      const b = r.querySelector(".check").getBoundingClientRect();
+      return { t: /続け./.exec(r.textContent)[0], id: r.dataset.todoId || r.dataset.id, x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };
+    }));
+    if (face === "week") {
+      await page.evaluate(() => { const r = document.querySelector("#screen-todo .wk-row[data-id]"), s = KN.app.scrollerOf(document.querySelector("#screen-todo")); s.scrollTop += r.getBoundingClientRect().top - 420; });
+      await page.waitForTimeout(300);
+    }
+    const was = await rows(), of = (x) => was.find((r) => r.t === `続け${x}`);
+    const hit = async (x) => { await page.mouse.click(of(x).x, of(x).y); };
+    const state = () => page.evaluate((day) => { const T = KN.store.get().todos; return { done: T.filter((x) => x.done).map((x) => x.title + (x.trace ? "跡" : "")).sort().join(), due: T.find((x) => x.repeat).due === day }; }, DAY);
+    await hit("あ");
+    const at0 = await state();
+    await page.waitForTimeout(430);
+    await hit("い");
+    await page.waitForTimeout(430);
+    const still = JSON.stringify(await rows()) === JSON.stringify(was), two = await state();
+    await hit("い");
+    await page.waitForTimeout(100);
+    const back = await state();
+    await hit("う");
+    await page.waitForFunction(() => ![...document.querySelectorAll("#screen-todo :is(.tl-row, .todo-wrap, .wk-row)")].some((r) => /続けう/.test(r.textContent) && !r.closest('[aria-hidden="true"]')), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(700);
+    const end = await state(), left = (await rows()).map((r) => r.t).sort().join();
+    c.check(`続けて✓（${name}）：書くのは押した拍・行は動かない・もう一度押せば取り消し（くり返しも）・狙ったものだけが済む`,
+      was.length === 4 && at0.done === "続けあ" && still && !two.due && two.done === "続けあ,続けい跡" && back.due && back.done === "続けあ"
+        && end.done === "続けあ,続けう" && end.due && left === "続けい,続けえ",
+      JSON.stringify({ n: was.length, at0, still, two, back, end, left }));
+  }
 
   c.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
