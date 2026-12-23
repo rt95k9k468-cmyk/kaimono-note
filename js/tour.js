@@ -46,8 +46,9 @@
     if (!T.el.isConnected && !(T.el = T.steps[T.i].at())) { step(T.i + 1); return; }   // 組み直されたら引き直す
     /* 測るのは書く前に（docs/traps.md）。 */
     const r = T.el.getBoundingClientRect(), bw = T.bub.offsetWidth, bh = T.bub.offsetHeight, W = innerWidth, H = innerHeight, g = 12;
-    const x = Math.round(Math.max(0, r.left - 6)), y = Math.round(Math.max(0, r.top - 6));
-    const w = Math.round(Math.min(W, r.right + 6)) - x, h = Math.round(Math.min(H, r.bottom + 6)) - y;
+    const m = r.width > W - 24 || T.el.matches(".sc-tab") ? 0 : 6;   // 帯は縁まで自分の地。広げると、上の写真が窓の中に細くのぞく
+    const x = Math.round(Math.max(0, r.left - m)), y = Math.round(Math.max(0, r.top - m));
+    const w = Math.round(Math.min(W, r.right + m)) - x, h = Math.round(Math.min(H, r.bottom + m)) - y;
     const [a, b, c, d] = T.blocks;
     put(a, 0, 0, W, y); put(b, 0, y + h, W, H - y - h); put(c, 0, y, x, h); put(d, x + w, y, W - x - w, h); put(T.ring, x, y, w, h);
     const by = y + h + g + bh <= H - g ? y + h + g : Math.max(g, y - g - bh);

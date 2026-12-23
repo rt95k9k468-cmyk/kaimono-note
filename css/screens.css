@@ -457,7 +457,7 @@
 .cal-day.is-today .cal-n::after {
   content: ""; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 3px; background: currentColor;
 }
-.cal-ring.is-on ~ .cal-day.is-here .cal-n { color: var(--c-text-on); }
+.cal-ring.is-on ~ .cal-day.is-here .cal-n { color: var(--c-text-on); transition-delay: calc(var(--m-state) / 4); }   /* 印が着くころに白く（先に白いと、紙の上で数字が消える） */
 .cal-ring.is-on ~ .cal-day.is-here.is-today .cal-n::after { bottom: 2px; height: 2px; }
 /* その日はじめて開いたときだけ、今日が一度脈打つ（U16。打つかは head.js の BEAT_KEY）。 */
 .head.is-m-arrive.is-day-first .cal-day.is-today .cal-n { animation: poke-beat var(--m-poke) var(--ease); }
@@ -1418,7 +1418,7 @@
 .theme-face { position: relative; display: block; aspect-ratio: 3 / 4; transition: scale var(--m-press) var(--ease); }
 .theme-shot { --shot-bg: #fff; --shot-ln: #c9cdd2; position: absolute; inset: 0; overflow: hidden; background: linear-gradient(#2f5a8f, #a9c0d2) 0 0 / 100% 44% no-repeat var(--shot-bg); box-shadow: inset 0 0 0 1px var(--c-border); }
 .theme-shot.is-dark { --shot-bg: #0e0f11; --shot-ln: #4a4e54; }
-.theme-shot + .theme-shot { clip-path: inset(0 0 0 50%); }
+.theme-shot + .theme-shot { clip-path: inset(43% 0 0 50%); }   /* 空は下の一枚のまま（重ねると、まん中に継ぎ目が立つ） */
 .theme-shot b { position: absolute; left: 8%; bottom: 56%; color: var(--shot-bg); font: 700 calc(46px * var(--fs-k)) / .72 var(--font-num-xl); letter-spacing: -.03em; }
 .theme-shot i { position: absolute; left: 8%; right: 30%; top: 58%; height: 3px; background: linear-gradient(var(--shot-ln) 0 0) 0 0 / 14% 100% no-repeat, linear-gradient(var(--shot-ln) 0 0) 100% 0 / 74% 100% no-repeat; }
 .theme-shot i:nth-of-type(2) { top: 70%; right: 16%; }
@@ -1443,13 +1443,14 @@
   -webkit-appearance: none;
   appearance: none;
   background:
-    linear-gradient(var(--tick), var(--tick)) 15px 50% / 2px 12px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) 50% 50% / 2px 12px no-repeat,
-    linear-gradient(var(--tick), var(--tick)) calc(100% - 15px) 50% / 2px 12px no-repeat;
+    linear-gradient(var(--tick) 0 0) 13px 50% / 2px 12px no-repeat,
+    linear-gradient(var(--tick) 0 0) 50% 50% / 2px 12px no-repeat,
+    linear-gradient(var(--tick) 0 0) calc(100% - 13px) 50% / 2px 12px no-repeat,
+    linear-gradient(var(--c-surface-3) 0 0) 50% 50% / calc(100% - 28px) 2px no-repeat;   /* 筋は目盛りの下（溝に描くと目盛りが途中で切れた） */
   cursor: pointer;
 }
-.set-range::-webkit-slider-runnable-track { height: 4px; background: var(--c-surface-2); }
-.set-range::-moz-range-track { height: 4px; background: var(--c-surface-2); }
+.set-range::-webkit-slider-runnable-track { height: 4px; }
+.set-range::-moz-range-track { height: 4px; }
 .set-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; background: var(--c-sel); }
 .set-range::-moz-range-thumb { width: 28px; height: 28px; border: none; background: var(--c-sel); }
 .set-range:focus-visible { outline: none; }
@@ -4420,6 +4421,9 @@ button.note-when:active { opacity: var(--press-fade); }
   margin: calc(30px - var(--grab, 0px)) 0 0;
 }
 
+/* 長さを引くときの札は、時刻の列の中に（線の上へ大きく出すと、引いている札の時刻と題を隠した）。指は札の上なので隠れない。 */
+.tl-aim.is-size .tl-band-time { min-width: 54px; max-width: 64px; margin-bottom: 4px; padding: 5px 4px; font-size: var(--fs-md); line-height: var(--lh-tight); text-align: center; white-space: normal; word-break: keep-all; }
+
 .tl-band-time {
   position: absolute;
   left: 0; top: 50%;
@@ -5343,7 +5347,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 「…」は帯の外の 44px の丸（地を塗るとメニューと分かる。REDESIGN-2 4節）。 */
 #screen-social .sc-nav { flex: none; padding-right: calc(var(--pad-r) + 10px); }
 /* 特大の字で「これから」が札の幅を越えるときだけ、字を札の幅に合わせる（四字＋余白）。 */
-#screen-social .sc-tab.is-more { flex: none; margin-left: auto; width: 44px; height: 44px; display: grid; place-items: center; color: var(--c-text); }
+#screen-social .sc-tab.is-more { flex: none; margin-left: auto; width: 44px; height: 48px; display: grid; place-items: center; color: var(--c-text); }
+#screen-social .sc-tab.is-more[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto 4px 0 16px; height: 4px; background: var(--c-text); }
 #screen-social .sc-tab svg { position: relative; left: 6px; width: var(--ico); height: var(--ico); }
 #screen-social .sc-tab.is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }

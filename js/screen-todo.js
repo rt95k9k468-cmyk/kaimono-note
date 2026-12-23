@@ -5715,7 +5715,7 @@
     const eatClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); };
     list.addEventListener("click", eatClick, { capture: true, once: true });
     tlDrag.eatClick = eatClick;
-    const aimLayer = node(html`<div class="tl-aim" aria-hidden="true"><span class="tl-aim-line"><span class="tl-band-time"></span></span></div>`);
+    const aimLayer = node(html`<div class="tl-aim is-size" aria-hidden="true"><span class="tl-aim-line"><span class="tl-band-time"></span></span></div>`);
     (list.closest(".tl") || list).append(aimLayer);
     tlDrag.aimLayer = aimLayer;
     tlDrag.scroller = KN.app.scrollerOf(list.closest(".screen")) || document.scrollingElement;
@@ -5755,8 +5755,7 @@
     KN.util.setVar(d.row, "--h", (p - s.top).toFixed(1));
     line.style.top = lineY.toFixed(1) + "px";
     line.style.width = box.width.toFixed(1) + "px";
-    line.classList.toggle("is-under", lineY < AIM_LABEL_GAP);
-    line.firstChild.textContent = KN.plan.humanSpan(m);
+    line.firstChild.innerHTML = KN.plan.humanSpan(m).replace("間", "間<wbr>");   // 時刻の列に収まるよう、時間と分で折る
     d.aimLayer.classList.add("is-on");
     d.target = { kind: "size", minutes: m };
   }

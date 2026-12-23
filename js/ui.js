@@ -1007,7 +1007,7 @@
       const w = main.textContent.trim();
       if (up.textContent !== w) up.textContent = w;
       up.hidden = seen || main.disabled || !w || w === "閉じる" || !!(KN.keypad && KN.keypad.isOpen());
-      foot.classList.toggle("is-up", !up.hidden);
+      foot.classList.toggle("is-up", !seen);   // 隠れきらない帯の頭を、鍵盤の上にのぞかせない
     };
     el.addEventListener("focusin", () => setTimeout(say, 120));   // 盤から字の欄へ移ったとき（盤は一拍おいて閉じる）
     up.addEventListener("click", () => main.click());
@@ -2385,9 +2385,11 @@
     const duration = until ? TOAST_UNTIL_MS : long ? TOAST_LONG_MS : acts.length ? TOAST_ACT_MS : TOAST_MS;
     root.classList.remove("is-top"); /* 紙が開いていても下に出す */
 
+    /* 「…」を の助詞は、かぎ括弧から離さない（次の行の頭に「を」だけが立った）。 */
+    const words = KN.util.raw(KN.util.escapeHtml(message).replace(/」[ぁ-ん]+/g, "<span class='toast-nb'>$&</span>"));
     const el = node(html`
       <div class="toast">
-        <span class="toast-msg">${say ? html`<span aria-hidden="true">${message}</span><span class="sr-only">${say}</span>` : message}</span>
+        <span class="toast-msg">${say ? html`<span aria-hidden="true">${words}</span><span class="sr-only">${say}</span>` : words}</span>
         ${acts.map((a) => html`<button class="toast-action">${a.label}</button>`)}
       </div>
     `);

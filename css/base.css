@@ -628,10 +628,11 @@ a { color: var(--c-primary); }
   pointer-events: none;
   /* 帯の外へは出さない。背の高い月から縮むとき（head.js の resizeCal）、下の段の印の写しが紙の上に浮いていた。 */
   overflow: clip;
-  animation: head-marks-out var(--m-marks) var(--ease-in) forwards;
+  animation: head-marks-out var(--m-marks) var(--ease-out) forwards;   /* 押した拍から薄れる（ゆっくり始めると、下の画面が替わりきったあとに取り残されて消えた） */
 }
 .head-ghost .cal-dots { position: absolute; }
 .cal.is-marks-in .cal-dots { animation: fade-in var(--m-marks) var(--ease-out) calc(var(--m-marks) / 2) both; }
+.head:not(:has(> .head-ghost)) .cal.is-marks-in .cal-dots { animation: fade-in var(--m-marks) var(--ease-out) both; }   /* 出ていく印が無ければ待たない */
 @keyframes head-marks-out { to { opacity: 0; } }
 /* 薄いところから出るだけ。暦の印・ダイエットの線ほか、同じ中身は名前を一つに（U5）。 */
 @keyframes fade-in { from { opacity: 0; } }
