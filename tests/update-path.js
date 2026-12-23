@@ -301,7 +301,7 @@ let browser;
   const served = new Map();
   const onRes = (r) => {
     const p = new URL(r.url()).pathname.replace(/^\//, "");
-    if (/^(js|css)\//.test(p) && p !== "js/_gate.js") served.set(p, `${r.status()}${r.fromServiceWorker() ? "" : " ネットから"}`);
+    if (/^(js|css)\//.test(p) && !/_(gate|face|paint)\.js$/.test(p)) served.set(p, `${r.status()}${r.fromServiceWorker() ? "" : " ネットから"}`);
   };
   page.on("response", onRes);
   await page.goto(APP);
