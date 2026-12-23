@@ -212,112 +212,6 @@
     KN.ui.sheet({ title: "記録の点検", content: body, guard: false, as: "dialog" });
   }
 
-  /* ---- 日記の抜けを探す（日付だけ・記録は変えない。docs/storage.md）---- */
-  /* 書いた期間で本文の無い日と、本文を外した行で写しに本文の無い日（out）。新しい順。 */
-  function diaryGaps(days, isOut) {
-    const U = KN.util, done = new Set(days.filter((d) => String(d.memo || "").trim()).map((d) => d.date));
-    const out = new Set(days.filter(isOut).map((d) => d.date)), keys = [...done].sort(), list = [...out].map((day) => ({ day, out: true }));
-    for (let t = keys.length ? U.dayDate(keys[0]) : null; t && U.dayKey(t) <= keys[keys.length - 1]; t.setDate(t.getDate() + 1)) {
-      if (!done.has(U.dayKey(t)) && !out.has(U.dayKey(t))) list.push({ day: U.dayKey(t) });
-    }
-    return list.sort((a, b) => (a.day < b.day ? 1 : -1));
-  }
-  function openDiaryGaps() {
-    if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
-    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
-    const rows = diaryGaps(store.get().archive.days || [], store.memoOut);
-    if (!rows.length) { KN.ui.toast("見つかりませんでした"); return; }
-    const A = KN.screens && KN.screens.archive;
-    const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
-    /* 月ごとに、一日一行。左の列にその日、行はまだ書いていない罫、右に筆（押す所は行ぜんぶ）。 */
-    const body = node(html`<div class="rows js-gaps"></div>`);
-    let mo = "";
-    rows.forEach((g) => {
-      if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(jp(`${mo}-01`).slice(0, -2))}</h3>`)); }
-      const can = !g.out && A && A.write, row = node(can ? html`<button type="button" class="row js-write" aria-label="${jp(g.day)}を書く"></button>` : html`<div class="row"></div>`);
-      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${g.out ? "写しに無い" : ""}</span>`));
-      if (can) row.append(node(html`<span class="row-chevron">${icon("edit")}</span>`));
-      row.dataset.day = g.day;
-      body.append(row);
-    });
-    body.addEventListener("click", (e) => {
-      const b = e.target.closest(".js-write");
-      if (!b) return;
-      KN.motion.fire("select");
-      A.write(b.dataset.day);
-    });
-    /* 書いた日は消す。 */
-    const off = store.subscribe(() => {
-      body.querySelectorAll(".row[data-day]").forEach((el) => {
-        const d = store.dayLog(el.dataset.day);
-        if (d && String(d.memo || "").trim()) el.remove();
-      });
-      body.querySelectorAll(".rows-h").forEach((el) => { if (!el.nextElementSibling || !el.nextElementSibling.matches(".row")) el.remove(); });
-    });
-    KN.ui.sheet({ title: "日記の抜け", content: body, guard: false, as: "dialog", onClose: off });
-  }
-
-  /* ---- 日記の重なり（docs/storage.md）：後ろの日の本文に、3日前までの日の本文が空白を除いてそっくり入っている日
-     （翌朝に前の日として書いたジャーナルの記事が、ファイル名の日にも入った跡）。同じ文だけの日は出さない。---- */
-  /** memo から part を外した本文（空白の違いは見ない）。入っていない・短い・外すと空なら null。 */
-  function cutOut(memo, part) {
-    const p = part.replace(/\s+/g, ""), at = [];
-    let s = "";
-    for (let i = 0; i < memo.length; i++) if (!/\s/.test(memo[i])) { at.push(i); s += memo[i]; }
-    const i = p.length >= 20 ? s.indexOf(p) : -1;
-    if (i < 0) return null;
-    const rest = (memo.slice(0, at[i]) + memo.slice(at[i + p.length - 1] + 1)).replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    return rest.replace(/\s+/g, "") ? rest : null;
-  }
-  function diaryOverlaps(days) {
-    const U = KN.util, by = new Map(days.filter((d) => String(d.memo || "").trim()).map((d) => [d.date, String(d.memo)])), out = [];
-    by.forEach((memo, day) => {
-      for (let k = 1, t = U.dayDate(day); k <= 3; k++) {
-        t.setDate(t.getDate() - 1);
-        const from = U.dayKey(t), cut = by.has(from) && cutOut(memo, by.get(from));
-        if (cut) { out.push({ day, from, cut }); break; }
-      }
-    });
-    return out.sort((a, b) => (a.day < b.day ? 1 : -1));
-  }
-  function openDiaryOverlaps() {
-    if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
-    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
-    const rows = diaryOverlaps(store.get().archive.days || []);
-    if (!rows.length) { KN.ui.toast("見つかりませんでした"); return; }
-    const A = KN.screens && KN.screens.archive, md = (k) => `${+k.slice(5, 7)}月${+k.slice(8)}日`;
-    /* 抜けと同じ形。行を押すとその日の紙（確かめる・手で直す）。 */
-    const body = node(html`<div class="rows js-overlaps"></div>`);
-    let mo = "";
-    rows.forEach((g) => {
-      if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(`${+mo.slice(0, 4)}年${+mo.slice(5)}月`)}</h3>`)); }
-      const row = node(html`<button type="button" class="row js-write" data-day="${g.day}" data-from="${g.from}"></button>`);
-      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${md(g.from)}と重なり</span>`), node(html`<span class="row-chevron">${icon("edit")}</span>`));
-      body.append(row);
-    });
-    body.addEventListener("click", (e) => {
-      const b = e.target.closest(".js-write");
-      if (!b || !A || !A.write) return;
-      KN.motion.fire("select");
-      A.write(b.dataset.day);
-    });
-    /* 手で直して重ならなくなった日は消す。 */
-    const memo = (d) => String((store.dayLog(d) || {}).memo || "");
-    const off = store.subscribe(() => body.querySelectorAll(".row[data-day]").forEach((el) => {
-      if (!cutOut(memo(el.dataset.day), memo(el.dataset.from))) el.remove();
-    }));
-    const foot = node(html`<button class="btn btn-primary btn-block js-cut">重なりを外す</button>`);
-    const h = KN.ui.sheet({ title: "日記の重なり", content: body, footer: foot, guard: false, as: "dialog", onClose: off });
-    foot.addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({ title: "重なりを外しますか？", message: "並んだ日から、前の日と同じ文だけを外します。直前の状態は自動バックアップに残ります。", okLabel: "外す" });
-      if (!ok || !(await keepBefore("日記の重なりを外す前"))) return;
-      diaryOverlaps(store.get().archive.days || []).forEach((g) => store.setDayLog(g.day, { memo: g.cut }));
-      KN.motion.fire("success");
-      KN.ui.toast("外しました");
-      h.close();
-    });
-  }
-
   /* ---------------- バックアップ（「›」の先） ---------------- */
 
   /* 保存できたかどうかを、**押した瞬間には記録しません。** 前は押した直後に
@@ -1360,8 +1254,6 @@
     const asks = KN.store.get().asks.length;
     return [
       navRow({ title: "日記を取り込む", act: true, onTap: () => diaryFile.click() }),
-      navRow({ title: "日記の抜けを探す", act: true, onTap: openDiaryGaps }),
-      navRow({ title: "日記の重なりを探す", act: true, onTap: openDiaryOverlaps }),
       navRow({ title: "問いの元を取り込む", act: true, value: asks ? `${asks}問` : "なし", onTap: () => asksFile.click() }),
       askNoRow(),
       diaryFile,
@@ -1635,5 +1527,5 @@
     return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末からバックアップを送っていません", alert: true, onTap: () => go("dropbox") }));
   }
 
-  Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, diaryGaps, diaryOverlaps, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
+  Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
 })();
