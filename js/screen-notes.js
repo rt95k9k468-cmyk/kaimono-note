@@ -853,7 +853,7 @@
       const el = node(html`
         <div class="note-row is-card is-ask is-yet" data-ask="${askKey(a.q)}" data-flip="${askKey(a.q)}">
           <button class="note-open js-answer"><span class="note-t">${a.q}</span>${a.from ? html`<span class="note-foot"><span class="note-nb">${a.from}</span></span>` : ""}</button>
-          <button type="button" class="note-side js-ask-no" aria-label="この問いを表示しない">${icon("close")}</button>
+          <button type="button" class="note-side js-ask-no" aria-label="この問いを非表示にする">${icon("close")}</button>
         </div>
       `);
       el.querySelector(".js-answer").addEventListener("click", () => { KN.motion.fire("select"); answer(a.q, { from: el }); });
@@ -863,7 +863,7 @@
            自分でも組み直すと二度組みになり、滑りかけた行が跳ぶ）。 */
         const put = () => {
           setNo(a, true);
-          KN.ui.toast("この問いを表示しないようにしました", { action: { label: "元に戻す", onClick: () => setNo(a, false) } });
+          KN.ui.toast("この問いを非表示にしました", { action: { label: "元に戻す", onClick: () => setNo(a, false) } });
         };
         if (KN.motion.still()) { put(); return; }
         el.classList.add("is-m-delete");
@@ -908,7 +908,7 @@
       box.append(d);
     }
     if (noYet.length) {
-      const d = keepFold("no", node(html`<details class="notes-rest is-no"><summary class="notes-sec"><span class="section-title">表示しない問い</span>${icon("chevron")}</summary></details>`));
+      const d = keepFold("no", node(html`<details class="notes-rest is-no"><summary class="notes-sec"><span class="section-title">非表示の問い</span>${icon("chevron")}</summary></details>`));
       d.append(listOf("is-no", noYet, noCard));
       box.append(d);
     }

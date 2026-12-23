@@ -674,7 +674,7 @@
           id: "kcal-weeks",
           title: "摂取カロリーと体重の動き",
           text: `1日の摂取カロリーは、体重が減った週が平均 ${Math.round(mean(vals(dk))).toLocaleString()}kcal、`
-            + `増えた週が平均 ${Math.round(mean(vals(uk))).toLocaleString()}kcalでした`
+            + `増えた週が平均 ${Math.round(mean(vals(uk))).toLocaleString()}kcal でした`
             + `（食事を記録した日のみの平均）。`
             + (sk.ok ? "" : UNSTEADY[sk.why]),
           tone: "info", n: dk.length + uk.length, steady: sk.ok,
@@ -825,7 +825,7 @@
           + `1日 ${Math.abs(Math.round(gap)).toLocaleString()}kcal ${gap >= 0 ? "多め" : "少なめ"}です`
           + `（摂取 ${Math.round(mean(balDays.map((r) => r.intake))).toLocaleString()}kcal・`
           + `総消費 ${Math.round(mean(balDays.map((r) => r.burned))).toLocaleString()}kcal）。`
-          + `体脂肪1kgを約7,200kcalとすると、1週間あたり `
+          + `体脂肪1kg を約7,200kcal とすると、1週間あたり `
           + `${perWeek > 0 ? "+" : ""}${perWeek}kg に相当します。`
           + (changed
             ? `同じ期間の体重の変化は ${changed.value > 0 ? "+" : ""}${changed.value}kg です。`
@@ -886,7 +886,7 @@
         title: "記録から推定した消費カロリー",
         text: `食事の記録がそろっている ${backDays.length}日の摂取カロリーは1日平均 ${back.intake.toLocaleString()}kcal、`
           + `体重（7日平均）の変化は1週間あたり ${back.perWeek > 0 ? "+" : ""}${back.perWeek}kg でした（体重の記録 ${back.weighed}日分）。`
-          + `体脂肪1kgを約7,200kcalとして逆算すると、`
+          + `体脂肪1kg を約7,200kcal として逆算すると、`
           + `1日約 ${back.spent.toLocaleString()}kcal を消費している計算です。`
           + (back.burned != null
             ? `ヘルスケアの総消費カロリーは、同じ期間の ${back.burnedDays}日の平均で ${back.burned.toLocaleString()}kcal です。`
@@ -980,7 +980,7 @@
           + (avg >= target
             ? `目安（成人男性21g以上・女性18g以上）を満たしています。`
             : `成人男性の目安 21g まで、あと ${round(target - avg, 1)}g です（女性の目安は18g以上）。`)
-          + `AIによる推計のため、数値そのものより日ごとの増減を参考にしてください。`,
+          + `AI による推定のため、数値そのものより日ごとの増減を参考にしてください。`,
         value: avg, tone: avg >= target ? "good" : "info", n: fibers.length,
       });
     }
@@ -1247,7 +1247,7 @@
       const r = pfcRatio(avg);
       out.push({
         id: "pfc",
-        title: "直近7日のPFC",
+        title: "直近7日の PFC",
         text: `記録のある ${week.length}日の平均は、1日 ${Math.round(avg.kcal).toLocaleString()}kcal、`
           + `P ${Math.round(avg.p)}g・F ${Math.round(avg.f)}g・C ${Math.round(avg.c)}g です`
           + (r ? `（エネルギー比 P${r.p}%・F${r.f}%・C${r.c}%）` : "")
@@ -1436,7 +1436,7 @@
     if (!rows.length) return "";
     return [
       `くらしノート 記録の書き出し（${rows[0].day}〜${rows[rows.length - 1].day}／${rows.length}日分）`,
-      "※ 摂取カロリーとPFCはAIによる推定を含みます。飲酒は摂取カロリーに含めていません。",
+      "※ 摂取カロリーと PFC は AI による推定を含みます。飲酒は摂取カロリーに含めていません。",
       "※ 記録のない項目は「未測定」です（0ではありません）。"
         + "体重は測定した時刻、食前・食後、着衣の有無によって変わるため、分かるものは併記しています。",
       "",
@@ -1467,7 +1467,7 @@
     { id: "sleep", label: "睡眠",
       text: "睡眠時間と睡眠ステージが、食事・体重・歩数とどう関わっているか教えてください。" },
     { id: "meal", label: "食事",
-      text: "食事の内容とカロリー・PFCのバランスについて、気づいたことを教えてください。" },
+      text: "食事の内容とカロリー・PFC のバランスについて、気づいたことを教えてください。" },
     { id: "drink", label: "飲酒",
       text: "飲酒が、体重・睡眠・食事にどう関わっているか教えてください。" },
     { id: "energy", label: "消費",
@@ -1494,6 +1494,9 @@
     const clock = s.bedTime && s.wakeTime ? `${s.bedTime}就寝 ${s.wakeTime}起床` : "";
     return [parts.join("・"), clock].filter(Boolean).join("／");
   }
+
+  /** 食べたものの名の見せ方。合計だけの AI の回答は "AI推計" の名で保存してある（名は変えず、見せる字だけ）。 */
+  const foodName = (n) => (n === "AI推計" ? "AI による推定" : n);
 
   /** 食べたもの。`full` なら分量とPFCまで。区分は変わり目にだけ書きます。 */
   function foodText(foods, full) {
@@ -1548,7 +1551,7 @@
       out.push({
         slot: MEAL_SLOTS.includes(it.slot) ? it.slot
           : (MEAL_SLOTS.includes(m.slot) ? m.slot : null),
-        name: it.name, grams: it.grams, kcal: it.kcal,
+        name: foodName(it.name), grams: it.grams, kcal: it.kcal,
         p: it.p, f: it.f, c: it.c, fiber: it.fiber,
       });
     }));
@@ -1602,7 +1605,7 @@
       g.heightCm != null ? `身長${g.heightCm}cm` : "",
       g.targetKg != null ? `目標${g.targetKg}kg${g.targetDay ? `（${g.targetDay}まで）` : ""}` : "",
       g.kcalTarget != null ? `1日${g.kcalTarget}kcal${pfcTarget}`
-        : (pfcTarget ? `1日のPFC${pfcTarget}` : ""),
+        : (pfcTarget ? `1日の PFC${pfcTarget}` : ""),
     ].filter(Boolean).join("／");
 
     /* 「目標まで 10.4kg」だけだと、増やすのか減らすのかが書いてありません。
@@ -1620,7 +1623,7 @@
       toGoalText,
     ].filter(Boolean).join("／");
 
-    const detailLabel = { summary: "1日の合計まで", named: "食べたものの名前まで", full: "分量とPFCまで" };
+    const detailLabel = { summary: "1日の合計まで", named: "食べたものの名前まで", full: "分量と PFC まで" };
     const out = [
       "くらしノート 健康記録の書き出し",
       `期間：${fromDay} 〜 ${toDay}（${span}日間・記録のある日 ${rows.length}日）`,
@@ -1633,7 +1636,7 @@
     out.push(
       "【読み取るときの注意】",
       "・記録のない項目は「未測定」です（0ではありません）。測定していない日を0として平均に含めないでください。",
-      "・摂取カロリーとPFCは推定を含みます。細かい差を、意味のあるものとして扱わないでください。",
+      "・摂取カロリーと PFC は推定を含みます。細かい差を、意味のあるものとして扱わないでください。",
       "・飲酒のカロリーは摂取カロリーに含めていません（別に「飲酒」として書いてあります）。",
       "・体重は測定した時刻、食前・食後、着衣の有無によって変わります。条件の違う日どうしの差を、体の変化として扱わないでください。",
       "・睡眠時間は 深い＋コア＋レム です（覚醒は含みません）。",
@@ -1705,7 +1708,7 @@
     dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, countedWord, energySplit, countedIntake,
     analyze, coverage,
     EXPORT_COLS, exportRows, exportCsv, exportText,
-    AI_DETAIL, AI_ASKS, aiRows, aiText,
+    AI_DETAIL, AI_ASKS, aiRows, aiText, foodName,
     MIN_GROUP,
   };
 })();

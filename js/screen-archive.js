@@ -1270,7 +1270,7 @@
           <div class="think-today-acts">
             <button type="button" class="think-today-go js-think-today">${icon("thought")}<span>考える</span></button>
             <button type="button" class="think-today-other js-think-other">${icon("shuffle")}<span>別の問い</span></button>
-            <button type="button" class="think-today-other js-think-no" aria-label="この問いを表示しない">${icon("close")}</button>
+            <button type="button" class="think-today-other js-think-no" aria-label="この問いを非表示にする">${icon("close")}</button>
           </div>
         </section>
       </div>
@@ -1324,7 +1324,7 @@
       });
       askTurns.set(day, askPick(day, past, cur.text));
       put(true);
-      KN.ui.toast("この問いを表示しないようにしました", { action: { label: "元に戻す", onClick: () => put(false) } });
+      KN.ui.toast("この問いを非表示にしました", { action: { label: "元に戻す", onClick: () => put(false) } });
       if (el.isConnected) { paint(); askSaw(cur.text); turnIn(); }
       if (!cur.text && el.isConnected) { const t = el.querySelector(".think-today"); if (t) t.remove(); }
     });
@@ -1424,7 +1424,7 @@
       }),
       bought: feed.filter((f) => f.src === "item").map((f) => Object.assign({ id: f.id, title: f.title }, localOf(f.at))),
       meals: store.mealsOfDay(day).map((m) => ({ slot: m.slot, time: m.time,
-        text: String(m.memo || "").trim() || (m.items || []).map((x) => x.name).join("、") })),
+        text: String(m.memo || "").trim() || (m.items || []).map((x) => KN.diet.foodName(x.name)).join("、") })),
       weight: w ? { time: w.time, kg: KN.diet.bodyKg(w) } : null,   /* 服を引いた値（線・平均と同じ） */
       wake: times ? d.wake : null, sleep: times ? d.sleep : null,
       sleepMin: store.healthValue(day, "sleep"), steps: store.healthValue(day, "steps"),

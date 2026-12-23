@@ -208,7 +208,7 @@
     const diet = s.diet || {};
     (diet.meals || []).forEach((m) => {
       if (!m) return;
-      const names = (m.items || []).map((i) => i.name).filter((n) => has(n, q));
+      const names = (m.items || []).map((i) => KN.diet.foodName(i.name)).filter((n) => has(n, q));
       const memo = has(m.memo, q);
       if (!names.length && !memo) return;
       out.push({ title: names.length ? names.join("・") : around(m.memo, q), sub: `${dayLabel(m.day)}・食事`,

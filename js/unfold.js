@@ -258,7 +258,7 @@
       `);
       let dest = "subs";
       const paintDest = () => KN.ui.chipRow(box.querySelector(".js-dest"),
-        [{ id: "subs", label: "このやることの手順" }, { id: "todos", label: "別のやることとして追加" }], {
+        [{ id: "subs", label: "手順として追加" }, { id: "todos", label: "別のやることとして追加" }], {
           activeId: dest, onPick: (id) => { dest = id; KN.motion.fire("select"); paintDest(); },
         });
       if (p.steps.length || p.next) paintDest(); else box.querySelector(".js-dest").remove();
@@ -291,7 +291,7 @@
       candHost.append(box);
     }
 
-    const h = KN.ui.sheet({ title: "AIに手順を考えてもらう", content: body, cls: "is-unfold" });
+    const h = KN.ui.sheet({ title: "AI に手順を考えてもらう", content: body, cls: "is-unfold" });
     return h;
   }
 

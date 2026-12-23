@@ -670,7 +670,7 @@
          **済ませた印は写しません。** 写しはこれからやることで、
          元がもう済んでいるかどうかとは関わりがないので。 */
       heroMenu.push({
-        id: "copy", label: () => "このやることを複製", icon: "copy",
+        id: "copy", label: () => "複製", icon: "copy",
         onPick: () => {
           const src = store.getTodo(todoId);
           if (!src) return;
@@ -695,7 +695,7 @@
          記録で、しまった日もその一部。時間割からもしまえる。 */
       /* AI とほどく（3.0 の C1）。外の AI と往復して、選んだものだけ取り込む（js/unfold.js）。 */
       if (KN.unfold) heroMenu.push({
-        id: "unfold", label: () => "AIに手順を考えてもらう", icon: "sparkles",
+        id: "unfold", label: () => "AI に手順を考えてもらう", icon: "sparkles",
         onPick: () => {
           handle.tryClose();
           setTimeout(() => { if (store.getTodo(todoId)) KN.unfold.open(todoId); }, 120);
@@ -733,7 +733,7 @@
         },
       });
       heroMenu.push({
-        id: "delete", label: () => "このやることを削除", icon: "trash", danger: true,
+        id: "delete", label: () => "削除", icon: "trash", danger: true,
         onPick: () => {
           const undo = store.removeTodo(todoId);
           store.keepGone(undo);
@@ -1660,7 +1660,7 @@
     if (editing && KN.unfold && KN.unfold.suggest(t)) {
       const hint = node(html`
         <div class="unf-hint js-unfold-hint">
-          <button type="button" class="dest-chip js-unfold-go">AIに手順を考えてもらう</button>
+          <button type="button" class="dest-chip js-unfold-go">AI に手順を考えてもらう</button>
           <button type="button" class="unf-hint-x js-unfold-hush" aria-label="表示しない">${icon("close")}</button>
         </div>`);
       body.prepend(hint);   // 中身の一行め（頭に置くと、送った行が線の無い所で切れた）
@@ -3789,7 +3789,7 @@
         haptic(14);
         KN.ui.toast(`「${cur.title}」${back ? "のアーカイブを解除しました" : "をアーカイブしました"}`, { action: { label: "元に戻す", onClick: undo } });
       } },
-      { icon: "trash", label: "このやることを削除", danger: true, onPick: () => {
+      { icon: "trash", label: "削除", danger: true, onPick: () => {
         const undo = store.removeTodo(id);
         store.keepGone(undo);
         haptic(14);
@@ -4418,7 +4418,7 @@
               <span class="rv-go-chev">${icon("chevron")}</span>
             </button>
             ${KN.unfold ? html`<div class="rv-more" data-for="small" hidden>
-              <button type="button" class="rv-pick" data-small="ai">${icon("sparkles")}<span>AIに分けてもらう</span><small>手順として取り込む</small></button>
+              <button type="button" class="rv-pick" data-small="ai">${icon("sparkles")}<span>AI に分けてもらう</span><small>手順として取り込む</small></button>
               <button type="button" class="rv-pick" data-small="hand">${icon("edit")}<span>自分で分ける</span><small>手順を入力</small></button>
             </div>` : ""}
             <button type="button" class="rv-go is-stop" data-k="stop">

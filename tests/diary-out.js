@@ -111,7 +111,7 @@ const bigDays = (tag) => Array.from({ length: BIG_DAYS }, (_, i) => [bigDate(i),
     await page.locator(".js-file").setInputFiles({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(bigFile) });
     const refuse2 = dialog(page, "容量が足りません");
     await refuse2.waitFor();
-    t.check("外していないと、記録の枠を越えるファイルの復元は断る", (await refuse2.innerText()).includes("「日記を移動」を行ってください"));
+    t.check("外していないと、記録の枠を越えるファイルの復元は断る", (await refuse2.innerText()).includes("「日記を移動」をタップしてください"));
     await refuse2.locator(".js-ok").click();
     await page.waitForTimeout(300);
 

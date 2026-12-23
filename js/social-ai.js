@@ -35,13 +35,13 @@
     { id: "thanks", label: "お礼の文面", params: ["相手", "品", "行事", "子どもの様子"],
       body: "{相手}から{品}をいただきました（{行事}）。\nLINE用（3〜4行）と、はがき用（10行程度）を1つずつ作ってください。\n{子どもの様子}を一文入れ、堅すぎない丁寧語にしてください。" },
     { id: "playbook", label: "行事の段取り", params: ["行事", "日付", "場所", "人数", "去年の段取り"],
-      body: "{行事}（{日付}・{場所}・{人数}）の段取り表を作ってください。\n「◯日前に何をするか」の形で、持ち主（自分／妻）も入れてください。\n去年の記録は次のとおりです：{去年の段取り}。改善点も一つ提案してください。" },
+      body: "{行事}（{日付}・{場所}・{人数}）の段取り表を作ってください。\n「◯日前に何をするか」の形で、持ち主（自分／妻）も入れてください。\n去年の記録は次のとおりです：{去年の段取り}。改善点も1つ提案してください。" },
     { id: "photo", label: "写真から記録", params: [],
       body: "添付の写真（のし紙・送り状・カード）から、贈り主・品・日付・行事を読み取り、\n【取り込み】の「贈答」で出してください。読めない部分は「要確認」にしてください。" },
     { id: "handover", label: "引き継ぎの聞き取り", params: [],
       body: "これから妻に聞き取りをして、私が把握していない贈答と家の慣習を整理します。\n家ごとに質問を5つまで作ってください（例：出産祝いをくれた人と内祝いの状況、甥姪への過去の贈り物）。\n答えを貼るので、【取り込み】で「贈答」「家メモ」にしてください。" },
     { id: "cards", label: "季節の行事の見直し", params: ["来年"],
-      body: "次の知識カードを{来年}用に見直してください。Webで確かめられたものにだけ根拠のURLを添え、\n制度や日程が変わったもの、この地域で注意が要るものに印を付けてください。不確かなものは「要確認」にしてください。" },
+      body: "次の知識カードを{来年}用に見直してください。Web で確かめられたものにだけ根拠の URL を添え、\n制度や日程が変わったもの、この地域で注意が要るものに印を付けてください。不確かなものは「要確認」にしてください。" },
   ];
   const purposeOf = (id) => PURPOSES.find((p) => p.id === id) || PURPOSES[0];
 
@@ -677,7 +677,7 @@
       const f = it.fields || {};
       if (it.kind === "やること" && it.op === "add") {
         const due = f.dueDate;
-        put("suggestions", { title: f.title, why: ["AIの提案", ...(f.extra || [])].join("・"), owner: f.owner, startDate: due && due < today ? due : today, dueDate: due || null,
+        put("suggestions", { title: f.title, why: ["AI の提案", ...(f.extra || [])].join("・"), owner: f.owner, startDate: due && due < today ? due : today, dueDate: due || null,
           status: "open", source: "ai", targetPersonId: kindIds("person")[0] || null, targetHouseholdId: houseIds("household")[0] || null,
           occurrenceKey: `ai|${ex || "x"}|${it.id}` });
         counts.add++;

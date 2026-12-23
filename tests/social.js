@@ -967,7 +967,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.store.social.list("gifts").forEach((g) => KN.store.social.remove("gifts", g.id)));
   const q2 = await say("昨日 試験の佐藤さんと会った 公園"), q3 = await say("12/20 試験の佐藤さんと会う ランチ"), q4 = await say("試験の佐藤さん 靴がほしい"), q5 = await say("知らない人と会った");
   t.check("ひとこと：読めたところへ入る（贈り物・会った・予定・ほしい物）。一言の「直す」でその紙", /絵本:クリスマス:given:2026-12-03/.test(q1.g) && /贈り物に追加しました/.test(q1.toast) && /絵本/.test(q1s)
-    && /公園:2026-12-07:false/.test(q2.i) && /「会った」に追加しました/.test(q2.toast) && /ランチ:2026-12-20:false/.test(q3.i) && /予定に追加しました/.test(q3.toast) && q4.w === "靴" && /ほしい物に追加しました/.test(q4.toast), JSON.stringify([q1, q1s, q2, q3, q4]));
+    && /公園:2026-12-07:false/.test(q2.i) && /記録に追加しました/.test(q2.toast) && /ランチ:2026-12-20:false/.test(q3.i) && /予定に追加しました/.test(q3.toast) && q4.w === "靴" && /ほしい物に追加しました/.test(q4.toast), JSON.stringify([q1, q1s, q2, q3, q4]));
   t.check("ひとこと：登録の無い名前は作らず、メモへ", q5.m === "知らない人と会った" && /メモに追加しました/.test(q5.toast), JSON.stringify(q5));
   await press(page, "元に戻す");
   t.check("ひとこと：「元に戻す」で外れる", (await now()).m === "");
@@ -1821,7 +1821,7 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const gv = (await rowsIn(page, ".sc-todo")).find((x) => /手みやげ/.test(x));
   await tick(page, '#screen-social .sc-todo .sc-row[data-kind="gift"] .check');
   const gd = await page.evaluate(() => { const g = KN.store.social.list("gifts").find((x) => x.item === "試験の手みやげ"); return [g.direction, g.date].join(); });
-  t.check("日の来た「渡す物」はやることへ。丸で「あげた」に（日はそのまま）", /^試験の手みやげ\|試験の甲へ/.test(gv || "") && gd === "given,2026-12-09" && (await acts(page)) === "元に戻す+詳細を入力", JSON.stringify([gv, gd]));
+  t.check("日の来た「渡す物」はやることへ。丸で「あげた」に（日はそのまま）", /^試験の手みやげ\|試験の甲へ/.test(gv || "") && gd === "given,2026-12-09" && (await acts(page)) === "元に戻す+編集", JSON.stringify([gv, gd]));
 
   /* ---------- 近況：種類なしは人に一行・記録の面で読めて、直せて、消せる ---------- */
   await addBy(page, "試験の乙 引っ越した", "news");
@@ -2258,7 +2258,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const tr = (await rowsIn(page, ".sc-plans")).filter((x) => /架空の友人/.test(x)).join();
   t.check("連絡の目安と次に会ったらが人に入り、予定の行には次に話すことの丸薬。ひとことは日で予定｜会った、近況は人に一行",
     tie.gap === 90 && tie.ask === "旅行の話|2,500円を返す" && tie.upd === "引っ越した" && /^2026-12-07:公園.*,2026-12-13:ランチ/.test(tie.inter) && tie.meet.last === "2026-12-07" && tie.meet.next === "2026-12-13"
-    && /予定に追加しました/.test(says[0]) && /「会った」に追加しました/.test(says[1]) && /^2026-12-13>ランチ.*\|架空の友人\|旅行の話\+2,500円を返す$/.test(tr), JSON.stringify({ tie, says, tr }));
+    && /予定に追加しました/.test(says[0]) && /記録に追加しました/.test(says[1]) && /^2026-12-13>ランチ.*\|架空の友人\|旅行の話\+2,500円を返す$/.test(tr), JSON.stringify({ tie, says, tr }));
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- あとで（棚 holds・思い出す日） ---------- */

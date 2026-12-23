@@ -2885,7 +2885,7 @@
     "食物繊維: 数値",
     "区分: 朝",
     "根拠: 何を見て決めたか（例: 商品ページの栄養成分表示／標準的な食品成分データ）",
-    "情報源: サイト名とURL（検索していなければ「AIの推定」）",
+    "情報源: サイト名と URL（検索していなければ「AI の推定」）",
     "確度: 高・中・低のいずれか",
   ];
   /* 区分ごとの小計。食品の行に「区分」が付いていれば足せば出せますが、
@@ -2941,8 +2941,8 @@
         + "可能な限り、公式サイト・メーカーの商品ページ・パッケージの栄養成分表示を優先してください。",
       "・銘柄の分からない一般的な食品は、日本食品標準成分表など信頼できる標準的な"
         + "食品成分データを使ってください。",
-      "・検索して確認できた食品は、情報源（サイト名とURL）を書いてください。"
-        + "確認できなかった食品は、根拠にAIによる推定であることを明示してください。",
+      "・検索して確認できた食品は、情報源（サイト名と URL）を書いてください。"
+        + "確認できなかった食品は、根拠に AI による推定であることを明示してください。",
       "・分量が書いていないものは、一般的な一人前として妥当な量を推定してください。",
       "・細かすぎる値にはせず、妥当な範囲の概数で答えてください。",
       "・カロリーは kcal、ほかは g で答えてください（数値のほかに単位は付けず、"
@@ -3213,7 +3213,7 @@
           <div class="field">
             <span class="field-label">以前に1日分をまとめて書いたもの</span>
             <div class="diet-read"><div class="diet-drink-row"><b>${legacyText}</b></div></div>
-            <button type="button" class="btn btn-soft js-legacy">この文章を削除（推計は残ります）</button>
+            <button type="button" class="btn btn-soft js-legacy">この文章を削除（推定値は残ります）</button>
           </div>` : ""}
       </div>
     `);
@@ -3256,7 +3256,7 @@
 
     const leg = body.querySelector(".js-legacy");
     if (leg) leg.addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({ title: "この文章を削除しますか？", message: "AIの推計は残ります。",
+      const ok = await KN.ui.confirm({ title: "この文章を削除しますか？", message: "AI の推定値は残ります。",
                                        okLabel: "削除", danger: true });
       if (!ok) return;
       store.setDayMemo(day, "");
@@ -3371,10 +3371,10 @@
     const b = node(html`
       <div class="stack">
         <p class="diet-note">自動でコピーできませんでした。下の文章を長押ししてコピーしてください。</p>
-        <textarea class="textarea js-out" rows="10" readonly aria-label="AIに送るプロンプト">${text}</textarea>
+        <textarea class="textarea js-out" rows="10" readonly aria-label="AI に送るプロンプト">${text}</textarea>
       </div>
     `);
-    KN.ui.sheet({ title: "AIに送るプロンプト", content: b });
+    KN.ui.sheet({ title: "AI に送るプロンプト", content: b });
     const out = b.querySelector(".js-out");
     KN.ui.focusNow(out);
     try { out.setSelectionRange(0, out.value.length); } catch (err) { /* 選べなくても読めます */ }
@@ -3384,7 +3384,7 @@
   function saveAiReply(day, text) {
     const res = readAiReply(text);
     if (!res.found) {
-      KN.ui.toast("読み取れませんでした。AIの回答をそのまま貼り付けてください");
+      KN.ui.toast("読み取れませんでした。AI の回答をそのまま貼り付けてください");
       return false;
     }
     const ai = { ...res, raw: text, at: new Date().toISOString() };
@@ -4369,7 +4369,7 @@ distance=6.0km</pre>
       e.stopPropagation();
       KN.app.fabMenu(e.currentTarget, [
         { label: "食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
-        { label: "歩数・睡眠など", icon: "steps", onPick: () => openBodySheet(writeDay()) },
+        { label: "歩数・睡眠", icon: "steps", onPick: () => openBodySheet(writeDay()) },
         { label: "体重", icon: "scale", onPick: () => openWeightSheet(null, writeDay()) },
       ]);
     });

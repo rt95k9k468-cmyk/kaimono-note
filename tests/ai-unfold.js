@@ -200,14 +200,14 @@ const BROKEN = [
   if (hasReview) {
     await page.locator(".note-pop.is-review .rv-go", { hasText: "小さく分ける" }).first().click();
     await page.waitForTimeout(300);
-    await page.locator(".note-pop.is-review .rv-pick", { hasText: "AIに分けてもらう" }).first().click();
+    await page.locator(".note-pop.is-review .rv-pick", { hasText: "AI に分けてもらう" }).first().click();
     await wait(700);
   }
   const title = await page.evaluate(() => {
     const s = [...document.querySelectorAll(".sheet.is-open")].pop();
     return s ? s.querySelector(".sheet-title").textContent.trim() : null;
   });
-  c.check("見直しの紙の「小さく分ける」→「AIに分けてもらう」で AIに手順を考えてもらう が開く", hasReview && title === "AIに手順を考えてもらう", JSON.stringify([hasReview, title]));
+  c.check("見直しの紙の「小さく分ける」→「AIに分けてもらう」で AIに手順を考えてもらう が開く", hasReview && title === "AI に手順を考えてもらう", JSON.stringify([hasReview, title]));
 
   /* 「自分で分ける」：詳細の紙が、手順を一つ足した形で開く */
   await page.keyboard.press("Escape");

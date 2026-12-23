@@ -70,7 +70,7 @@
         <button type="button" class="manage-row">
           <span class="manage-swatch" style="background:${st.color}"></span>
           <span class="manage-name">${st.name}</span>
-          <span class="set-val">${usage}件の価格</span>
+          <span class="set-val">価格 ${usage}件</span>
           <span class="set-chev">${icon("chevron")}</span>
         </button>
       `);

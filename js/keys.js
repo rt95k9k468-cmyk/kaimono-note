@@ -52,8 +52,8 @@
   const list = (title, rows) => KN.ui.sheet({ title, as: "dialog", content: KN.util.node(KN.util.html`<dl class="keys-list">${rows.map(([dt, dd]) =>
     KN.util.html`<div class="keys-row"><dt>${dt}</dt><dd>${dd}</dd></div>`)}</dl>`) });
   /** 指の動きの一覧（設定 → 表示・操作。画面に書いていない手つきの、引ける所。docs/screens-nav.md「身ぶりと紙の表」）。 */
-  const fingers = () => list("操作方法", [["＋を長押しして上へ", "追加するものを選択"], ["表示中のタブをタップ", "今日・先頭に戻る"], ["左右にスワイプ", "前日・翌日"], ["日付をタップ", "カレンダーを開く"],
-    ["行を長押し", "移動・メニュー"], ["開いた画面を下にスワイプ", "閉じる"], ["左端から右へスワイプ", "戻る"]]);
+  const fingers = () => list("操作方法", [["＋を長押しして\u200b上へ", "追加するものを\u200b選択"], ["表示中のタブを\u200bタップ", "今日・先頭に\u200b戻る"], ["左右にスワイプ", "前日・翌日"], ["日付をタップ", "カレンダーを開く"],
+    ["行を長押し", "移動・メニュー"], ["開いた画面を\u200b下にスワイプ", "閉じる"], ["左端から\u200b右へスワイプ", "戻る"]]);
 
   /** 打っているところ（欄・本文・選ぶ欄）。util.js の TEXT_FIELD と同じ見分け（チェック・ボタンの input は欄ではない）。 */
   const FIELD = "textarea, select, [contenteditable]:not([contenteditable='false']), input:not([type=checkbox])"

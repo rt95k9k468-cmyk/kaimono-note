@@ -65,7 +65,7 @@
       pill: [md(x.date), F().near(x.date, H.t)], end: false, go: () => S().giftSheet(g.id), cls: "sc-act", attrs: { kind: "gift", id: g.id } });
     return F().dot(li, g.item || g.occasion, () => {
       L().update("gifts", g.id, { direction: "given" });
-      KN.ui.toast("「あげた」に変更しました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "詳細を入力", onClick: () => S().giftSheet(g.id) }] });
+      KN.ui.toast("「あげた」にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "編集", onClick: () => S().giftSheet(g.id) }] });
     });
   }
 
@@ -295,7 +295,7 @@
       if (sure && (met || (will && g.dateFound))) {
         const d = !g.dateFound ? c.today : !met && g.date < c.today && !/\d{4}/.test(text) ? `${+g.date.slice(0, 4) + 1}${g.date.slice(4)}` : g.date;
         const r = L().add("interactions", { date: d, personIds: g.personIds, summary: T().noteOf(text, c, true), ...(!met && d === c.today ? { planned: true } : {}) });
-        return done(d > c.today || !met ? "予定に追加しました" : "「会った」に追加しました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
+        return done(d > c.today || !met ? "予定に追加しました" : "記録に追加しました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
       }
       const p = sure && g.personIds.length === 1 && /ほしい|欲しい/.test(text) && L().get("people", g.personIds[0]), wish = p && g.item.replace(/(が|を)?(ほしい|欲しい)(そう|って|らしい)?.*$/, "").replace(/^ほしい物\s*/, "").trim();
       if (wish) {

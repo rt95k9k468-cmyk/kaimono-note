@@ -405,7 +405,7 @@ const { open, checker, ASKS } = require("./lib");
   await page.waitForTimeout(600);
   const got = await page.evaluate(() => KN.store.get().asks.map((a) => a.q));
   t.check("取り込むと入れ替わる（空・同じ本文は落とす）", got.join("|") === ASKS.slice(0, 3).map((a) => a.q).join("|"), JSON.stringify(got));
-  const copyRow = await page.locator(".set-layer:last-child .set-row", { hasText: "表示しない問いをコピー" }).count();
+  const copyRow = await page.locator(".set-layer:last-child .set-row", { hasText: "非表示の問いをコピー" }).count();
   t.check("設定 → daily に「考えない問いをコピー」（考えない問いがあるとき）", copyRow === 1, String(copyRow));
 
   /* ---- 先哲（ことばカード。docs/cards-spec.md）：束の形 → ホームの札 → 一枚ひく → 見送る（上限で終わる）→ 考えたい ---- */

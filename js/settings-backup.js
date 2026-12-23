@@ -411,7 +411,7 @@
         title: "容量が足りません",
         message: D && D.isOut && D.isOut()
           ? "日記の保存領域を読み込めないため、このサイズのファイルは復元できません（データは変更されていません）。"
-          : `このファイルは${charText(r.size)}あり、この端末の保存領域に収まりません（データは変更されていません）。先に「ストレージ」の「日記を移動」を行ってください。`,
+          : `このファイルは${charText(r.size)}あり、この端末の保存領域に収まりません（データは変更されていません）。先に「ストレージ」で「日記を移動」をタップしてください。`,
         okLabel: "OK", cancelLabel: "閉じる",
       });
       return false;
@@ -529,7 +529,7 @@
     const m = (KN.store.get().settings || {}).askNo;
     const list = m && typeof m === "object" ? Object.values(m).filter((x) => x && x.q) : [];
     if (!list.length) return null;
-    return navRow({ ico: "copy", tint: TINT.sub, title: "表示しない問いをコピー", act: true, onTap: () => {
+    return navRow({ ico: "copy", tint: TINT.sub, title: "非表示の問いをコピー", act: true, onTap: () => {
       const text = JSON.stringify({ kind: "askNo", asks: list.map((x) => ({ q: x.q, g: x.g || "" })) }, null, 1);
       KN.util.copy(text, { show: true }).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした"));
     } });
@@ -606,7 +606,7 @@
     ];
     let t = liveCopyText() + diaryCopyText(u.diary);
     if ((u.where === "idb" ? u.liveChars : u.liveChars + (u.snapChars || 0)) / IPHONE_CHARS >= 0.6) t += "データが増えてきました。";
-    if (u.tight) t += `自動バックアップは${u.fits}件まで保存できます。こまめに「バックアップを保存」を行ってください。`;
+    if (u.tight) t += `自動バックアップは${u.fits}件まで保存できます。こまめにバックアップを保存してください。`;
     /* 保存場所の全体（写真・画像を含む。今日の一枚 F6 の D2）。足りなくなる前に一言（書くときは note-img の roomFor が断る）。 */
     const disk = KN.noteImg && KN.noteImg.space ? fact("", "ストレージ全体", "…", "写真・画像を含む") : null;
     if (disk) rows.push(disk);

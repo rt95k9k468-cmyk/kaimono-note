@@ -488,7 +488,7 @@
   /** 保存せずに「何が読めたか」だけ返す。ショートカットを直すための窓です。 */
   function preview(text) {
     const raw = String(text || "").trim();
-    if (!raw) return { ok: false, error: "中身がありません", rows: [] };
+    if (!raw) return { ok: false, error: "内容がありません", rows: [] };
     if (locked(raw)) return { ok: false, locked: true, error: LOCKED_MSG, rows: [] };
     let parsed = null;
     if (/^[[{]/.test(raw)) {

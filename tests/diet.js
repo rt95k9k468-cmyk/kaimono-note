@@ -146,7 +146,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(250);
   await page.locator(`${sheet} .js-tw`).fill("５８．５");
   await saveSheet();
-  await plusPick("歩数・睡眠など");
+  await plusPick("歩数・睡眠");
   await page.locator(`${sheet} .js-wadd`).click();
   await page.waitForTimeout(300);
   const wSheet = page.locator(sheet).last();

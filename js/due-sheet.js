@@ -60,7 +60,7 @@
       .filter((t) => t && !t.done && !t.archived && !t.trace);
     if (handle) { handle.close(); handle = null; }
     if (!rows.length) {
-      if ((ids || []).length) KN.ui.toast("このやることは、すでに完了しています");
+      if ((ids || []).length) KN.ui.toast("すでに完了しています");
       return null;
     }
 

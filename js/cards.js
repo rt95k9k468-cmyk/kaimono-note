@@ -151,7 +151,7 @@
     v.cur = null;
     v.end = true;
     const had = N.list().find((n) => isSage(n) && headOf(n) === c.text);
-    if (had) { KN.ui.toast("すでに「先哲の言葉」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
+    if (had) { KN.ui.toast("「先哲の言葉」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
     const n = N.draft();
     n.notebook = THINK;
     n.tags = [TAG];

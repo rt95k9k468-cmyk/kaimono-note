@@ -174,7 +174,7 @@
   function healthExportRows() {
     return [
       navRow({ title: "記録を書き出す", onTap: openRecordExport }),
-      navRow({ title: "AIに分析してもらう", onTap: openAiAnalyze }),
+      navRow({ title: "AI に分析してもらう", onTap: openAiAnalyze }),
     ];
   }
 
@@ -223,7 +223,7 @@
         <button class="btn btn-primary js-copy grow">${icon("copy")}コピー</button>
       </div>
     `);
-    const h = KN.ui.sheet({ title: "AIに分析してもらう", content: body, footer: foot });
+    const h = KN.ui.sheet({ title: "AI に分析してもらう", content: body, footer: foot });
 
     /** 打ちかけの問いも拾うので、コピーする直前にも呼びます。 */
     function build() {

@@ -740,7 +740,7 @@
     const hits = L().list("customs").filter((c) => c.scope !== "household" && V.keyHits(card, c.key) && (V.NO.test(val(c)) || V.YES.test(val(c))));
     hits.forEach((c) => L().remove("customs", c.id));
     const x = off === V.offByDefault(ctx, card) ? null : L().add("customs", { scope: "global", key: V.bareTitle(card.title), value: off ? "使わない" : "使う" });
-    KN.ui.toast(off ? "表示しないように変更しました" : "表示するように変更しました", { action: { label: "元に戻す", onClick: () => {
+    KN.ui.toast(off ? "「表示しない」に変更しました" : "「表示する」に変更しました", { action: { label: "元に戻す", onClick: () => {
       if (x) L().remove("customs", x.id);
       hits.forEach((c) => L().restore("customs", c.id));
     } } });

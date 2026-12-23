@@ -115,7 +115,7 @@ const touch = (cdp) => async (x, y, dx) => {
     return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim()));
   };
   const m1 = await holdAt(`#screen-todo .item-wrap[data-todo-id="${id}"] .item-body`);
-  c.check("一覧：長押しで小窓（明日へ・日を選ぶ・写す・アーカイブ・消す）", m1.join() === "明日に変更,日付を選択,複製,アーカイブ,このやることを削除", m1.join());
+  c.check("一覧：長押しで小窓（明日へ・日を選ぶ・写す・アーカイブ・消す）", m1.join() === "明日に変更,日付を選択,複製,アーカイブ,削除", m1.join());
   c.check("小窓が出ても用事の紙は開かない", !(await page.$(".sheet.is-open")));
   await page.locator(".note-pop-item", { hasText: "明日に変更" }).click();
   await page.waitForTimeout(400);
