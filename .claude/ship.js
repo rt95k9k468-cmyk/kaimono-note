@@ -56,7 +56,7 @@ if (process.env.KN_SHIP_DRY === "1") {
   process.exit(0);
 }
 
-let left = "";  // registry の残りの一行（赤にしない）
+let left = "";  // registry の合計と残りの一行（赤にしない）
 function gate(extra) {
   const runs = [["--gate"]];
   if (extra.length) runs.push(extra);
@@ -68,7 +68,7 @@ function gate(extra) {
     const fell = (out.match(/^落ちた：(.*)$/m) || [])[1];
     if (r.status !== 0) bad.push(fell || `${a.join(" ")}（${out.trim().split("\n").pop()}）`);
     else done += (out.match(/^run-all: (\S+)/m) || [])[1] + " ";
-    left = (out.match(/^JS 残り.*$/m) || [])[0] || left;
+    left = (out.match(/^JS 計.*$/m) || [])[0] || left;
   }
   if (bad.length) stop(`門が赤：${bad.join(" ")}\n取りこんだ人の変更で赤なら、自分の仕事より先に直す。直せなければ積まずに利用者へ伝える。`);
   return done.trim();
