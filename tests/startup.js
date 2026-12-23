@@ -9,7 +9,8 @@
    出すだけ。落とすのは、昔の絵が残っているときと、絵が引けないとき。
 
    後半は配るときの束（bundle-build.js。docs/dev.md「配るときの束」）：まとめた版を route で開き、
-   起動のエラー0・読む js は束だけ・KN の中身と各画面の要素数が元の版と同じかを見る（門に入っている）。 */
+   起動のエラー0・読む js は束だけ・KN の中身と各画面の要素数が元の版と同じかを見る（門に入っている）。
+   束に入れる前に抜く注釈と字下げも、js は語と行、css は規則の字が元のままかを照らす。 */
 const { open, checker } = require("./lib");
 
 (async () => {
@@ -78,6 +79,26 @@ const { open, checker } = require("./lib");
   try { later.forEach((f) => f()); } catch (e) { rethrown = e.message; }
   c.check("束：1本が投げても次の本は走り、投げたものは後で投げ直す", ran.join() === "a,b" && later.length === 1 && rethrown === "a 落ちた", `${ran} ${later.length} ${rethrown}`);
 
+  /* 注釈と字下げを抜いた js：語（種類・字・行の番号）が一つも違わない。抜けていること（注釈は権利の表示だけ）も見る。 */
+  const eslintAt = (() => { try { return require.resolve("eslint"); } catch (_) { return require.resolve("/opt/node22/lib/node_modules/eslint"); } })();
+  const espree = require(require.resolve("espree", { paths: [eslintAt] }));
+  const wrong = [];
+  let notes = 0;
+  for (const f of fsx.readdirSync(dir).filter((x) => x.endsWith(".js") && !x.startsWith("_pack"))) {
+    const src = fsx.readFileSync(`${dir}/${f}`, "utf8");
+    try {
+      const words = (text) => espree.tokenize(text, { ecmaVersion: "latest", loc: true, comment: true });
+      const slim = pack.slimJs(src), x = words(src), y = words(slim);
+      const key = (k) => k && `${k.type} ${k.value} ${k.loc.start.line}行`;
+      const i = x.findIndex((k, n) => key(k) !== key(y[n]));
+      if (i >= 0 || x.length !== y.length) wrong.push(`${f}：${key(x[i]) || "（元は終わり）"} → ${key(y[i]) || "（抜いたら終わり）"}`);
+      if (src.split("\n").length !== slim.split("\n").length) wrong.push(`${f}：行の数`);
+      notes += y.comments.filter((k) => !/copyright|licen[sc]e|©|ライセンス/i.test(k.value)).length;
+    } catch (e) { wrong.push(`${f}：${e.message}`); }
+  }
+  c.check("束：注釈と字下げを抜いても、js の語と行は元のまま", !wrong.length, wrong.slice(0, 5).join("\n"));
+  c.check("束：残る注釈は権利の表示だけ", notes === 0, `${notes} 個`);
+
   /* 元の版とまとめた版を同じように開き、起動のエラー0・KN の中身・各画面の要素数を比べる。
      まとめた版は頁の route で index.html と js/_pack*.js を差し替える（Service Worker は open() が止めている）。 */
   const built = pack.build();
@@ -96,9 +117,12 @@ const { open, checker } = require("./lib");
           const p = built.packs.find((x) => q.request().url().includes(`/js/${x.name}`));
           return p ? q.fulfill({ contentType: "text/javascript; charset=utf-8", body: p.text }) : q.fulfill({ status: 404, body: "" });
         });
+        for (const f of built.css) await pg.route((u) => u.pathname.endsWith(`/${f.file}`), (q) => q.fulfill({ contentType: "text/css; charset=utf-8", body: f.text }));
       },
     });
     const kn = await o.page.evaluate(() => Object.keys(KN).sort().map((k) => `${k}:${KN[k] && typeof KN[k] === "object" ? Object.keys(KN[k]).length : typeof KN[k]}`).join(" "));
+    /* 規則の字（注釈は元から入らない。--名前 の値だけ、書いたままの空白が残るので寄せる）。 */
+    const css = await o.page.evaluate(() => [...document.styleSheets].filter((x) => x.href).map((x) => [...x.cssRules].map((r) => r.cssText).join("\n").replace(/\s+/g, " ")));
     const n = {};
     for (const s of SCREENS) {
       await o.page.evaluate((s) => KN.app.showScreen(s), s);
@@ -113,7 +137,7 @@ const { open, checker } = require("./lib");
       n[s] = last;
     }
     await o.browser.close();
-    return { js, kn, n, errors: o.errors };
+    return { js, kn, css, n, errors: o.errors };
   };
   const a = await look(false);
   const b = await look(true);
@@ -121,6 +145,10 @@ const { open, checker } = require("./lib");
   c.check("まとめた版：起動でエラーが出ない", b.errors.length === 0, b.errors.join("\n"));
   c.check("まとめた版：読む js は束だけ", b.js === built.packs.length, `${b.js} 本`);
   c.check("まとめた版：KN の中身が元と同じ", a.kn === b.kn, `元: ${a.kn}\n      束: ${b.kn}`);
+  const off = a.css.findIndex((x, i) => x !== b.css[i]);
+  const at = off < 0 ? 0 : [...a.css[off]].findIndex((x, i) => x !== (b.css[off] || "")[i]);
+  c.check("まとめた版：css の規則が元と同じ", off < 0 && a.css.length === built.css.length && a.css.every((x) => x.length > 1000),
+    off < 0 ? `${a.css.length} 本` : `${a.css[off].slice(Math.max(0, at - 60), at + 60)}\n → ${(b.css[off] || "").slice(Math.max(0, at - 60), at + 60)}`);
   for (const s of SCREENS) c.check(`まとめた版：${s} の要素数が元と同じ`, a.n[s] === b.n[s] && a.n[s] > 0, `元 ${a.n[s]}・束 ${b.n[s]}`);
   c.done();
 })();
