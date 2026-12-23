@@ -1635,7 +1635,7 @@
       viewEl.setAttribute("role", "group");
       viewEl.setAttribute("aria-label", "本文");
       viewEl.addEventListener("keydown", (e) => {
-        if (e.target !== viewEl || e.key !== "Enter") return;
+        if (e.target !== viewEl || !U.isEnter(e)) return;
         e.preventDefault();
         toWrite(null);
       });

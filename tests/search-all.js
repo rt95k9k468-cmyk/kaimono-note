@@ -122,12 +122,31 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.waitForTimeout(600);
   t.check("daily のその月（1日）へ", await page.evaluate(() => KN.screens.archive.day()) === "2025-09-01");
 
-  // daily から品物の行 → 買うものの窓に同じ字
+  // いまの席に無い字は、ほかの席の当たりをその場に（「見つかりませんでした」と言わない。一度押せば着く）
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(500);
+  await typeIn("todo", "しおかぜ茶");
+  const inl = await page.evaluate(() => {
+    const vis = (e) => !!e && e.getClientRects().length > 0, scr = document.querySelector("#screen-todo");
+    return { rows: [...scr.querySelectorAll(".sa-in .sa-row .sa-title")].filter(vis).map((e) => e.textContent.trim()),
+      none: [...scr.querySelectorAll(".empty.is-quiet")].some(vis), seats: scr.querySelectorAll(".sa-seat").length };
+  });
+  t.check("いまの席に無ければ、ほかの席の当たりをその場に並べる", inl.rows.join() === "しおかぜ茶" && !inl.none && !inl.seats, JSON.stringify(inl));
+  await page.click("#screen-todo .sa-in .sa-row");
+  await page.waitForTimeout(600);
+  t.check("その行を一度押せば着く", await page.evaluate(() => KN.app.activeScreen() === "list" && document.querySelector("#screen-list .js-search").value === "しおかぜ茶"));
+  await page.click("#screen-list .js-search-clear");
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(400);
+  await page.click("#screen-todo .js-search-clear");
+  await page.waitForTimeout(300);
+  t.check("消すと元の姿へ", await page.evaluate(() => !document.querySelector("#screen-todo .sa-in, #screen-todo .is-found")));
+
+  // archive（画面を絞らない席）は、いつもその場に並べる → 品物の行で、買うものの窓に同じ字
+  await page.evaluate(() => KN.app.showScreen("archive"));
+  await page.waitForTimeout(500);
   await typeIn("archive", "しおかぜ");
-  await page.click('#screen-archive .sa-seat[data-place="shop"]');
-  await page.waitForSelector(".sheet .sa", { state: "visible" });
-  await page.waitForTimeout(350);
-  await page.click('.sheet .sa-group[data-place="shop"] .sa-row');
+  await page.click('#screen-archive .sa-in .sa-group[data-place="shop"] .sa-row');
   await page.waitForTimeout(700);
   const g2 = await page.evaluate(() => ({ active: KN.app.activeScreen(),
     q: document.querySelector("#screen-list .js-search").value,

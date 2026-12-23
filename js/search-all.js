@@ -5,6 +5,7 @@
    どの席でも同じ並びの札：いまの席 → ほかの席
    （帯の順・席の印と件数）→ 過去の日付の言葉 → 設定の入口。札を押すと
    同じ並びの紙が開き（押した席まで送る）、行を押せばその日・その品へ。
+   いまの席の一覧に出るものが無ければ、札でなく当たりそのものをその場に並べる（行を一度押せば着く）。
 
    - 一行を窓の下に置くのは、タブの一覧の「終わり」だと長い一覧では
      指が届かないから（そして、タブの中に一件も無いときほど要る）。
@@ -99,7 +100,7 @@
 
   /** 当たった前後を少しだけ（本文・メモの行に）。 */
   function around(text, q) {
-    const t = String(text || "").replace(/\s+/g, " ").trim();
+    const t = String(text || "").replace(/\d{1,2}:\d{2}\u2060/g, " ").replace(/\s+/g, " ").trim();   // 日記の時刻の印は、途中で切れると読めない
     const f = fold(t);
     const at = f.indexOf(q);
     if (at < 0) return t.slice(0, 40);
@@ -156,7 +157,7 @@
     if (bodyOk) {
       (arc.days || []).forEach((d) => {
         if (d && d.memo && fold(d.memo).includes(q)) {
-          out.push({ title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
+          out.push({ text: true, title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
             go: { screen: "archive", day: d.date } });
         }
       });
@@ -190,15 +191,15 @@
     const N = KN.notes;
     if (!N || N.state() !== "on") return [];
     /* 画像の参照の行は探さない。 */
-    const text = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
+    const bodyOf = (n) => (KN.noteFormat ? KN.noteFormat.searchable(n.body) : n.body);
     return N.list()
-      .filter((n) => fold(`${n.title}\n${text(n)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q))
+      .filter((n) => fold(`${n.title}\n${bodyOf(n)}\n${n.notebook}\n${n.tags.join("\n")}`).includes(q))
       .map((n) => {
         const head = N.headOf(n);
-        const inHead = fold(head).includes(q);
+        const text = !fold(head).includes(q) && fold(bodyOf(n)).includes(q);
         const d = new Date(n.updatedAt);
         return {
-          title: inHead || !fold(text(n)).includes(q) ? (head || "（題なし）") : around(text(n), q),
+          text, title: text ? around(bodyOf(n), q) : head || "（題なし）",
           sub: [isNaN(d.getTime()) ? "" : dayLabel(U.dayKey(d)), n.notebook].filter(Boolean).join("・"),
           go: { screen: "notes", note: n.id },
         };
@@ -270,7 +271,7 @@
         if (!rows.length) return;
         const here = p.id === mine;
         if (!here) total += rows.length;
-        const g = { id: p.id, label: p.label, ico: p.ico, here, count: rows.length, rows: rows.slice(0, LIMIT), more: Math.max(0, rows.length - LIMIT) };
+        const g = { id: p.id, label: p.label, ico: p.ico, here, count: rows.length, rows: rows.slice(0, LIMIT) };
         if (here) groups.unshift(g); else groups.push(g);
       });
     }
@@ -304,19 +305,29 @@
   /** 札の並び（X1・どの席でも同じ）：いまの席 → ほかの席 → 日付の言葉 → 設定の入口。 */
   function paintHint(wrap, r, raw, from) {
     let row = wrap.querySelector(".sa-hint");
+    /* この席に無ければ（archive は画面を絞らないので、いつも）ほかの席の当たりをその場に。席の中身は css が伏せる。 */
+    const scr = wrap.parentElement, old = scr.querySelector(":scope > .sa-in");
+    const here = !!r && r.groups.length > 0 && (from === "archive" || !r.groups.some((g) => g.here));
+    if (old) old.remove();
+    wrap.classList.toggle("is-found", here);
+    if (here) {
+      const box = node(html`<div class="sa sa-in"></div>`);
+      r.groups.forEach((g) => box.append(groupEl(g, raw, 5, () => open(raw, from, g.id))));
+      wrap.after(box);
+    }
     const any = !!r && (r.groups.length || r.when || r.settings.length);
     /* daily はこの画面では絞らない（字はここへ渡すだけ）ので、どこにも無いときに何も出ないと、
        探せたのかが分からない。
        ほかの画面は自分の一覧が「見つかりませんでした」と言う。 */
     const none = !!r && !any && from === "archive";
-    if (!r || (!any && !none)) { if (row) row.remove(); return; }
+    if (!r || (!any && !none) || (here && !r.when && !r.settings.length)) { if (row) row.remove(); return; }
     if (!row) {
       row = node(html`<div class="sa-hint"></div>`);
       wrap.append(row);
     }
     row.innerHTML = "";
     if (none) { row.append(node(html`<p class="sa-none">見つかりませんでした</p>`)); return; }
-    r.groups.forEach((g) => {
+    if (!here) r.groups.forEach((g) => {
       const b = node(html`<button type="button" class="sa-link sa-seat${g.here ? " is-here" : ""}" data-place="${g.id}">${icon(g.ico)}${g.label}<b>${g.count}</b></button>`);
       b.addEventListener("click", () => { U.haptic(); open(raw, from, g.id); });
       row.append(b);
@@ -343,29 +354,45 @@
 
   let handle = null;
 
+  /** 当たった字に印を付ける。畳みは字数を変えるので（… → ...）、元の字の上で頭と終わりを探す。 */
+  function marked(t, raw) {
+    const q = fold(String(raw).trim()), f = U.foldKana;
+    let i = 0;
+    while (i < t.length && !f(t.slice(i)).startsWith(q)) i++;
+    if (i === t.length) return t;
+    let j = i + 1;
+    while (j < t.length && f(t.slice(i, j)).length < q.length) j++;
+    return html`${t.slice(0, i)}<mark>${t.slice(i, j)}</mark>${t.slice(j)}`;
+  }
+
+  /** 一つの場所のまとまり。more があれば、残りの件数を押せる（紙で開く）。 */
+  function groupEl(g, raw, max, more) {
+    const rest = g.count - Math.min(max, g.rows.length);
+    const sec = node(html`
+      <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}">
+        <h3 class="sa-head">${icon(g.ico)}${g.label}<b>${g.count}</b></h3>
+        <div class="sa-rows"></div>
+        ${rest > 0 ? (more ? html`<button type="button" class="sa-link sa-more">ほか ${rest}件</button>` : html`<p class="sa-note">ほか ${rest}件</p>`) : ""}
+      </section>`);
+    const box = sec.querySelector(".sa-rows");
+    g.rows.slice(0, max).forEach((x) => {
+      const b = node(html`
+        <button type="button" class="sa-row${x.text ? " is-text" : ""}">
+          <span class="sa-title">${marked(x.title, raw)}</span>
+          <span class="sa-sub">${x.sub}</span>
+        </button>`);
+      b.addEventListener("click", () => go(x.go, raw));
+      box.append(b);
+    });
+    if (rest > 0 && more) sec.querySelector(".sa-more").addEventListener("click", more);
+    return sec;
+  }
+
   /** 窓の下と同じ並びの紙。at の場所があれば、そこまで送って開きます。 */
   function open(raw, from, at) {
     const r = find(raw, from);
     const body = node(html`<div class="sa"></div>`);
-    r.groups.forEach((g) => {
-      const sec = node(html`
-        <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}">
-          <h3 class="sa-head">${icon(g.ico)}${g.label}<b>${g.count}</b></h3>
-          <div class="sa-rows"></div>
-          ${g.more ? html`<p class="sa-note">ほか ${g.more}件</p>` : ""}
-        </section>`);
-      const box = sec.querySelector(".sa-rows");
-      g.rows.forEach((x) => {
-        const b = node(html`
-          <button type="button" class="sa-row">
-            <span class="sa-title">${x.title}</span>
-            <span class="sa-sub">${x.sub}</span>
-          </button>`);
-        b.addEventListener("click", () => go(x.go, raw));
-        box.append(b);
-      });
-      body.append(sec);
-    });
+    r.groups.forEach((g) => body.append(groupEl(g, raw, LIMIT)));
     const jump = (ico, title, sub, fn) => {
       const b = node(html`
         <button type="button" class="sa-row sa-jump">

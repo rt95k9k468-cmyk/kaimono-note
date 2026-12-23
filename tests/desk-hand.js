@@ -217,6 +217,9 @@ async function roundTrip(page, sel, same) {
         return e.closest("#head") ? "帯" : e.closest("#dock .add-fab") ? "＋" : e.closest("#tabbar") ? "列" : e.closest(".screen") ? "中身" : null; }));
     }
     const order = seq.filter(Boolean).filter((x, i, a) => x !== a[i - 1]).join("→");
+    const mute = await page.evaluate(() => [...document.querySelectorAll("button, a[href], input, select, textarea")]
+      .filter((e) => e.getClientRects().length && e.tabIndex >= 0 && getComputedStyle(e).visibility !== "hidden" && e.closest("[aria-hidden=true]")).map((e) => e.className));
+    t.check("読み上げに出ない釦へは止まらない（aria-hidden の中に押せるものが無い）", !mute.length, mute.join(" / "));
     t.check("Tab は 帯→中身→＋→列 の順で回る", /帯→中身→＋→列→帯/.test(order) && !/中身→帯|＋→中身|列→＋/.test(order), order);
 
     await page.click(".tab-notes");

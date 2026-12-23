@@ -5195,7 +5195,7 @@
     /* 「いま」は、行の流れの中には置かない。**一枚の層**に乗せて、行の上に重ねる。行にすると、
        いまの時刻がある用事の**あと**にしか置けない——14時から18時の用事を15時に見ると、
        線が18時のあたりに出る。層にすれば、その行の中の正しい高さに置けて、しかも常に前に出る。 */
-    const axis = node(html`<div class="tl-axis" aria-hidden="true"></div>`);
+    const axis = node(html`<div class="tl-axis"></div>`);
     sec.append(axis);
     watchNow(sec, isToday);
 
@@ -6272,7 +6272,7 @@
   function nowMark(nowMin, y, real) {
     const el = node(html`
       <span class="tl-now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
-        <span class="tl-time is-now">${tlClock(KN.plan.toTime(nowMin))}</span>
+        <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(nowMin))}</span>
         ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
       </span>
     `);

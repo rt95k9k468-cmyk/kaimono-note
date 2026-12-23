@@ -341,9 +341,7 @@ const { open, checker } = require("./lib");
   await settled("todo");
   await page.click(".js-search-btn");
   await page.fill("#screen-todo .js-search", "読書");
-  await page.waitForSelector('#screen-todo .sa-seat[data-place="notes"]', { timeout: 3000 });
-  await page.click('#screen-todo .sa-seat[data-place="notes"]');
-  await page.waitForSelector('.sa-group[data-place="notes"]', { timeout: 3000 });
+  await page.waitForSelector('#screen-todo .sa-in .sa-group[data-place="notes"]', { timeout: 3000 });   // やることには無いので、その場に
   const saRow = await page.$eval('.sa-group[data-place="notes"]', (g) => ({
     head: g.querySelector(".sa-head").textContent, title: g.querySelector(".sa-title").textContent }));
   t.check("ほかのタブの虫めがねで、ノートに出る", saRow.head === "notes1" && saRow.title === "読書メモ", JSON.stringify(saRow));

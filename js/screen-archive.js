@@ -2184,7 +2184,7 @@
     const years = [...new Set([now].concat(shelfYears))].sort().reverse();
     const el = node(html`
       <section class="arc-shelf">
-        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"><b>${y}</b></button>`)}
+        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"${y === now ? KN.util.raw(' aria-current="true"') : ""}><b>${y}</b></button>`)}
       </section>
     `);
     el.querySelectorAll(".arc-spine").forEach((b) => b.addEventListener("click", () => {
@@ -2228,7 +2228,7 @@
       <section class="arc-desk">
         <div class="arc-desk-row">
           <button type="button" class="arc-desk-write js-desk-write">${icon("edit")}<span>いまのことを一行から</span></button>
-          <button type="button" class="arc-desk-ic js-desk-think" aria-label="考える">${icon("thought")}</button>
+          <button type="button" class="arc-desk-ic is-word js-desk-think">考える</button>
           <button type="button" class="arc-desk-ic js-desk-copy" aria-label="${day === U.todayKey() ? "今日" : "この日"}の日記をコピー">${icon("copy")}</button>
         </div>
       </section>

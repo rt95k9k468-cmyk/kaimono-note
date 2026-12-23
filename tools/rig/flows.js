@@ -21,6 +21,14 @@ const FLOWS={
   "さがす":[{tap:".js-search-btn"},{type:"牛乳"}],
   "いただき物を書く":[{tap:SEAT("social")},{tap:FAB},{tap:"text=.sheet.is-open button=もらった"},{tap:"text=.sheet.is-open .chip=試しの母"},{tap:".sheet.is-open .js-item"},{type:"みかん"},{tap:"text=.sheet.is-open button=保存",m:0}],
   "値段を確かめる":[{tap:SEG("価格")}],
+  /* ＋を押したまま上へなぞって離す道（trace は列の行の名） */
+  "＋から・買うもの":[{trace:"買うもの"},{type:"みそ"},{tap:OK,m:0}],
+  "＋から・日記":[{trace:"日記"},{type:"川沿いを歩いた"},{tap:OK,m:0}],
+  "＋から・食事":[{trace:"食事"},{type:"さんま"},{tap:OK,m:0}],
+  "＋から・体重":[{trace:"体重"},{focus:".sheet.is-open input"},{type:"64.2"},{tap:OK,m:0}],
+  "＋から・ノート":[{trace:"ノート"},{type:"授業の案"}],
+  "＋から・いただき物":[{trace:"もらった"},{tap:"text=.sheet.is-open .chip=試しの母"},{tap:".sheet.is-open .js-item"},{type:"みかん"},{tap:OK,m:0}],
+  "＋から・さがす":[{trace:"さがす"},{type:"牛乳"}],
 };
 /* 頁の中：的が押せるまで待ち、中心・当たりの幅と高さ・待った ms を返す */
 const find=async([sel,limit])=>{
@@ -50,6 +58,15 @@ async function run(name,steps,c){
       if(s.type){await p.waitForTimeout(80);const ok=await p.evaluate(()=>/INPUT|TEXTAREA/.test(document.activeElement.tagName)||document.activeElement.isContentEditable);
         if(!ok){out.path.push("！欄に居ない");}else await p.keyboard.type(s.type,{delay:10});out.chars+=s.type.length;out.sec+=s.type.length*.25;continue}
       const M=s.m===0||first?0:1.2;first=false;
+      if(s.trace){   // ＋に触れて 24px 上げると列が立つ。名の行まで動かして離す（一手）
+        const cdp=await p.context().newCDPSession(p),send=(type,x,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y}]});
+        const f=await p.evaluate(()=>{const r=[...document.querySelectorAll(".add-fab")].find(e=>e.getClientRects().length).getBoundingClientRect();return [r.left+r.width/2,r.top+30,Math.min(r.width,r.height)]});
+        await send("touchStart",f[0],f[1]);for(let i=1;i<=3;i++){await send("touchMove",f[0],f[1]-i*8);await p.waitForTimeout(16)}await p.waitForTimeout(250);
+        const q=await p.evaluate((l)=>{const e=[...document.querySelectorAll(".fab-menu-b")].find(x=>x.textContent.includes(l));if(!e)return null;const r=e.getBoundingClientRect();return [r.right-60,r.top+r.height/2,r.height]},s.trace);
+        if(!q){out.path.push("！列に無い "+s.trace);out.bad=1;break}
+        for(let i=1;i<=5;i++){await send("touchMove",f[0]+(q[0]-f[0])*i/5,f[1]-24+(q[1]-f[1]+24)*i/5);await p.waitForTimeout(16)}await send("touchEnd");
+        const D=Math.hypot(at[0]-f[0],at[1]-f[1]),E=Math.hypot(f[0]-q[0],f[1]-q[1]);out.px+=D+E;out.taps++;out.small=Math.min(out.small,q[2]);if(q[1]<H/3)out.top++;
+        out.sec+=M+.1+.15*Math.log2(D/f[2]+1)+.08+.15+.1+.15*Math.log2(E/q[2]+1);at=[q[0],q[1]];out.path.push(`＋→${s.trace} ${Math.round(q[0])},${Math.round(q[1])}`);await p.waitForTimeout(500);continue}
       if(s.out){await p.touchscreen.tap(30,90);out.taps++;const D=Math.hypot(at[0]-30,at[1]-90);out.px+=D;out.top++;at=[30,90];out.sec+=M+.1+.15*Math.log2(D/80+1)+.08;out.path.push("外");await p.waitForTimeout(350);continue}
       if(s.swipe){let from=[at[0],420];if(s.on){const r=await p.evaluate(find,[s.on,3000]);if(r.miss){out.path.push("！"+r.miss);break}from=[r.x,r.y]}else if(s.swipe[0]>0)from=[90,560];
         const cdp=await p.context().newCDPSession(p),send=(type,x,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y}]});
