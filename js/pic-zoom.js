@@ -2,7 +2,7 @@
    くらしノート — 写真の画面（docs/motion.md「写真の画面」）
 
    押した絵がそのまま画面いっぱいへ飛ぶ。二本指で広げ、二度押しで寄り、広げたら一本で動かす。元の大きさなら
-   下へ払う（つまんで縮める）と指に付いてきて、元の額へ帰る。地は紙の色で、一度押すと × が引いて黒くなる。
+   横へ払うと隣の絵へ、下へ払う（つまんで縮める）と指に付いてきて、元の額へ帰る。地は紙の色で、一度押すと × が引いて黒くなる。
    長押しは端末の一覧（写真に保存）。使うのは daily の今日の一枚（day-photo.js）と、ノートの画像（screen-notes.js）。
 
    ・紙（KN.ui.sheet）の一枚として開く：重なり・Escape・フォーカスは紙の仕組みのまま。紙は透けて動かず
@@ -11,6 +11,8 @@
      同じばねなので、寄るあいだ指の下の一点は動かない。指が触れたら、その場の姿で止まる。
    ・飛んで来る・帰るのは Web Animations。額は切り取って見せているので（object-fit: cover）、切り口も一緒に開く。
      移動と切り口は別々の動きに分ける（一つにまとめると、iPhone は移動まで合成の外で描く）。
+   ・隣の絵は、横へずれた向き（x の符号）に一枚だけ並べる。指を離したときに主役を入れ替え（見た目は動かない）、
+     あとは x を 0 へ寄せるだけ——寄る途中を掴んでも、続けて弾いても、同じ決まりで続く。
    ========================================================= */
 (function () {
   "use strict";
@@ -29,6 +31,7 @@
   const TWICE_MS = 280;    // 二度押しと読む間
   const TAP_SLOP = 10;
   const SOFT = 160;        // 縁を越えた指の重さ（px）
+  const GAP = 20;          // 隣の絵とのすき間（px）
   const AXES = ["s", "x", "y"];
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -43,29 +46,87 @@
     return s === lim ? s : lim * Math.exp(M.rubber(Math.log(s / lim), 0.35));
   };
 
-  /** 開く。o … { url, label, from（押した額）, back（額が組み直されていたら、いまの額を返す） }
-      返り … { close, swap(url)（もっと細かい絵へ。姿はそのまま） } */
+  /** 開く。o … { url, label, from（押した額）, back（額が組み直されていたら、いまの額を返す）,
+      next(±1)（隣の絵。同じ形の一件か null）, fine（もっと細かい絵の url を約束で返す。姿はそのまま差しかえる） } */
   function open(o) {
     const stage = node(html`<div class="pz"><div class="pz-bg"></div><img class="pz-img" alt="" draggable="false"></div>`);
-    const bg = stage.querySelector(".pz-bg"), im = stage.querySelector(".pz-img");
+    const bg = stage.querySelector(".pz-bg");
+    let im = stage.querySelector(".pz-img");
+    let side = null, by = {};                 // side … 見えかけている隣 { im, o, dir }、by … 前後の一件（一度引いたら覚える）
     const p = { x: 0, y: 0, s: 1 };           // 絵の中心のずれと倍率（1＝画面に収まる大きさ）
     let W = 0, H = 0, w = 1, h = 1, max = FAR, raf = 0, left = 0, aim = null, gone = false, tapT = 0;   // left … 目に見えて残っている動き（px）
 
-    const put = () => { im.style.transform = `translate(-50%, -50%) translate3d(${p.x}px, ${p.y}px, 0) scale(${p.s})`; };
+    const put = () => {
+      im.style.transform = `translate(-50%, -50%) translate3d(${p.x}px, ${p.y}px, 0) scale(${p.s})`;
+      if (side) side.im.style.transform = `translate(-50%, -50%) translate3d(${p.x + side.dir * (W + GAP)}px, 0, 0)`;
+    };
     const room = (s) => ({ s: 0, x: Math.max(0, (w * s - W) / 2), y: Math.max(0, (h * s - H) / 2) });
     const finest = (nw) => { max = clamp(nw / w, FAR, FARTHEST); };
+    /** 画面に収まる大きさにする。 */
+    const size = (el) => {
+      const nw = el.naturalWidth || 1, nh = el.naturalHeight || 1, k = Math.min(W / nw, H / nh);
+      el.style.width = `${nw * k}px`;
+      el.style.height = `${nh * k}px`;
+      return [nw * k, nh * k];
+    };
     const fit = () => {
-      const nw = im.naturalWidth || 1, nh = im.naturalHeight || 1;
       W = stage.clientWidth; H = stage.clientHeight;
-      const k = Math.min(W / nw, H / nh);
-      w = nw * k; h = nh * k;
-      im.style.width = `${w}px`;
-      im.style.height = `${h}px`;
-      finest(nw);
+      [w, h] = size(im);
+      finest(im.naturalWidth || 1);
     };
     /** 画面の点を、画面の真ん中を原点にした点へ。 */
     const at = (e) => { const r = stage.getBoundingClientRect(); return { x: e.clientX - r.left - W / 2, y: e.clientY - r.top - H / 2 }; };
     const state = (name, on) => { stage.classList.toggle(name, on); sheet.el.classList.toggle(name, on); };
+
+    /* ---- 隣の絵 ---- */
+    const next = (dir) => (dir in by ? by[dir] : (by[dir] = (o.next && o.next(dir)) || null));
+    const drop = () => { if (side) side.im.remove(); side = null; };
+    /** 横へずれた向きの隣を並べる（反対側のものは外す）。 */
+    const beside = () => {
+      const dir = -Math.sign(p.x), to = dir ? next(dir) : null;
+      if (side && side.dir !== dir) drop();
+      if (side || !to) return;
+      const el = node(html`<img class="pz-img" alt="" draggable="false">`);      // 写しで作らない（前の絵の load が先に届く）
+      el.addEventListener("load", () => { if (el === im) { fit(); put(); } else size(el); }, { once: true });
+      el.src = to.url;
+      size(el);
+      stage.append(el);
+      side = { im: el, o: to, dir };
+    };
+    /** 隣を主役に替える。見た目は動かさない（x の原点が一枚ぶん移るだけ）。 */
+    const turn = () => {
+      const { dir } = side, was = { im, o, dir: -dir };
+      hollow(o.from, false);
+      ({ im, o } = side);
+      side = was;
+      by = { [-dir]: was.o };
+      p.x += dir * (W + GAP);
+      fit();
+      put();
+      hollow(o.from, true);
+    };
+    /** 下の紙で、その額が見える所まで送る（閉じるとき、そこへ帰る）。 */
+    const bring = (el) => {
+      let sc = el && el.parentElement;
+      while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+      if (!sc) return;
+      const a = el.getBoundingClientRect(), b = sc.getBoundingClientRect();
+      if (a.top < b.top || a.bottom > b.bottom) sc.scrollTop += (a.top + a.bottom - b.top - b.bottom) / 2;
+    };
+    /** もっと細かい絵があれば、取れしだい差しかえる。 */
+    const refine = () => {
+      const now = o, el = im;
+      if (!now.fine || now.fined) return;
+      now.fined = true;
+      now.fine().then((url) => {
+        if (!url) return null;
+        const big = new Image();
+        big.src = url;
+        return big.decode().then(() => { if (gone) return; now.url = el.src = url; if (el === im) finest(big.naturalWidth); });
+      }).catch(() => { /* 縮めたもののまま */ });
+    };
+    /** 隣との間が落ち着いた。 */
+    const rest = () => { if (side && !p.x) { drop(); bring(o.from); refine(); } };
 
     /** 止める。飛んでいる途中なら、その姿を今の値にする。目に見えて動いていたか、を返す（ばねの尻尾の数px は、止まって見える）。 */
     const stop = () => {
@@ -93,6 +154,7 @@
         AXES.forEach((a) => { const b = edge(a); if (b != null) p[a] = b; });
         aim = null;
         put();
+        rest();
         return;
       }
       let last = performance.now();
@@ -119,7 +181,7 @@
         });
         put();
         raf = busy ? requestAnimationFrame(step) : 0;
-        if (!busy) aim = null;
+        if (!busy) { aim = null; rest(); }
       };
       raf = requestAnimationFrame(step);
     };
@@ -142,7 +204,7 @@
 
     /* ---- 指 ---- */
     const fingers = new Map();
-    let mode = "", g = null, trail = [], tap = null, before = null;   // mode … pan（動かす）・down（払って閉じる）・pinch
+    let mode = "", g = null, trail = [], tap = null, before = null;   // mode … pan（動かす）・turn（隣へ）・down（払って閉じる）・pinch
     const two = () => {
       const [a, b] = [...fingers.values()];
       return { c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
@@ -152,7 +214,7 @@
       const t = fingers.size > 1 ? two() : null, c = t ? t.c : c0 || [...fingers.values()][0], lim = room(p.s);
       mode = t ? "pinch" : m;
       trail = [];
-      g = { c, x: hard(p.x, lim.x), y: hard(p.y, lim.y), q: { x: (c.x - p.x) / p.s, y: (c.y - p.y) / p.s },
+      g = { c, x: mode === "turn" && side ? p.x : hard(p.x, lim.x), y: hard(p.y, lim.y), q: { x: (c.x - p.x) / p.s, y: (c.y - p.y) / p.s },
         d: t && t.d, s: p.s, raw: p.s, home: p.s < 1.01 };
     };
     const speed = (now) => {
@@ -163,6 +225,7 @@
 
     stage.addEventListener("pointerdown", (e) => {
       if (gone || !stage.classList.contains("is-on") || (e.pointerType === "mouse" && e.button)) return;
+      if (side && fingers.size) return;      // 隣へ移る途中の二本目は数えない
       const moving = stop();
       try { stage.setPointerCapture(e.pointerId); } catch (_) { /* もう離れた指 */ }
       const c = at(e);
@@ -193,10 +256,11 @@
       if (!mode) {
         if (far < G.AXIS) return;
         aim = null;
-        /* 元の大きさで下へ向かう指は、払って閉じる指。ほかは絵を動かす（端はゴム）。捨てるのは向きを決めた最初の数px だけ
+        /* 元の大きさなら、横は隣へ、下は払って閉じる指。ほかは絵を動かす（端はゴム）。捨てるのは向きを決めた最初の数px だけ
            （速く弾くと、決まったときには指がずっと先に居る）。 */
-        const k = G.AXIS / far;
-        hold(p.s < 1.01 && dy > Math.abs(dx) ? "down" : "pan", { x: g.c.x + dx * k, y: g.c.y + dy * k });
+        const k = G.AXIS / far, small = p.s < 1.01;
+        const way = side || (small && Math.abs(dx) > Math.abs(dy) && (next(1) || next(-1))) ? "turn" : small && dy > Math.abs(dx) ? "down" : "pan";
+        hold(way, { x: g.c.x + dx * k, y: g.c.y + dy * k });
         if (mode === "down") state("is-held", true);
         dx = c.x - g.c.x; dy = c.y - g.c.y;
       }
@@ -208,6 +272,10 @@
         p.x = c.x - g.q.x * p.s;
         p.y = dy < 0 ? g.y + M.rubber(dy, SOFT) : c.y - g.q.y * p.s;
         veil(k * 2);
+      } else if (mode === "turn") {
+        const lim = Math.max(W + GAP, Math.abs(g.x)), x = clamp(g.x + dx, -lim, lim), dir = -Math.sign(x);
+        p.x = !dir || next(dir) ? x : soft(x, 0);
+        beside();
       } else {
         const lim = room(p.s);
         p.x = soft(g.x + dx, lim.x);
@@ -231,6 +299,15 @@
         run(null, { s: 1, x: 0, y: 0 });
         return;
       }
+      if (was === "turn") {
+        const flung = !off && Math.abs(v.x) > G.BACK_FLING_V, to = -Math.sign(v.x);
+        let lag = 0;
+        /* 着く手前で、もう一度弾いた：着いたことにして、その先へ（ずれは残して続ける）。 */
+        if (side && flung && to !== side.dir && Math.abs(p.x) < W / 4 && next(to)) { lag = p.x + to; drop(); p.x = -to; beside(); }
+        if (side && !off && (flung ? side.dir === to : Math.abs(p.x) > W / 2)) { turn(); p.x += lag; put(); }
+        run({ x: v.x }, { s: 1, x: 0, y: 0 });
+        return;
+      }
       if (bg.style.opacity !== "") unveil();
       if (!was && aim) run(null, aim); else settle(c, v);      // 寄っていく途中に触れただけなら、続きへ
       if (tap && !was && !off && e.timeStamp - tap.t < 300) tapped(c, e.timeStamp);
@@ -251,6 +328,7 @@
       e.preventDefault();
       if (gone || fingers.size) return;
       stop();
+      drop();
       const pinch = e.ctrlKey || e.metaKey, c = at(e), S = pinch ? clamp(p.s * Math.exp(-e.deltaY * 0.01), 1, max) : p.s, k = S / p.s, lim = room(S);
       p.x = clamp(c.x - (c.x - p.x) * k - (pinch ? 0 : e.deltaX), -lim.x, lim.x);
       p.y = clamp(c.y - (c.y - p.y) * k - (pinch ? 0 : e.deltaY), -lim.y, lim.y);
@@ -295,6 +373,7 @@
       if (gone) return;
       const seen = stage.classList.contains("is-on"), was = o.from;
       stop();
+      if (side) { drop(); bring(was); }
       gone = true;
       clearTimeout(tapT);
       ro.disconnect();
@@ -320,6 +399,7 @@
     const ro = new ResizeObserver(() => {      // 回した・窓を変えた
       if (gone || !stage.classList.contains("is-on") || (stage.clientWidth === W && stage.clientHeight === H)) return;
       stop();
+      if (side) { drop(); p.x = 0; }
       fit();
       const lim = room(p.s);
       Object.assign(p, { x: clamp(p.x, -lim.x, lim.x), y: clamp(p.y, -lim.y, lim.y) });
@@ -327,13 +407,23 @@
     });
     ro.observe(stage);
 
+    /* 矢印で隣へ（パソコン・iPad の鍵盤）。寄る途中なら、着いたことにして次へ。 */
+    sheet.el.addEventListener("keydown", (e) => {
+      const dir = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!dir || gone || fingers.size || p.s > 1.01 || !next(dir)) return;
+      e.preventDefault();
+      stop();
+      drop();
+      p.x = -dir;
+      beside();
+      turn();
+      run(null, { s: 1, x: 0, y: 0 });
+    });
+
     im.src = o.url;
     im.decode().then(start, start);
-    return { close: sheet.close, swap: (url) => {
-      const big = new Image();
-      big.src = url;
-      big.decode().then(() => { if (!gone) { im.src = url; finest(big.naturalWidth); } }, () => {});
-    } };
+    refine();
+    return { close: sheet.close };
   }
 
   KN.pic = { open };

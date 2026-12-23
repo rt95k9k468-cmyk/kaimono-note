@@ -2547,15 +2547,24 @@
     return true;
   }
 
-  /** 画像を写真の画面で全体に（js/pic-zoom.js）。el … 押した額。原本（取り込んだもの。files/）があれば、
-      手元か Dropbox から取れしだい差しかえる（ブラウザが描けない種類なら縮めたもののまま）。 */
+  /** いちばん上のノートの紙に見えている画像の額（並び順）。 */
+  const frames = () => {
+    const paper = [...document.querySelectorAll(".sheet.is-note.is-open")].pop();
+    return paper ? [...paper.querySelectorAll(".nv-img.is-on[data-img]")].filter((x) => x.getClientRects().length) : [];
+  };
+  /** 額 el の一件（js/pic-zoom.js の形）。原本（取り込んだもの。files/）があれば、手元か Dropbox から取れしだい差しかえる
+      （ブラウザが描けない種類なら縮めたもののまま）。 */
+  function pictureOf(el) {
+    const { img: id, orig, origName } = el.dataset, v = KN.noteImg && KN.noteImg.known(id), D = KN.noteFile;
+    const now = () => (el.isConnected ? el : frames().find((x) => x.dataset.img === id));
+    return v && { url: v.url, label: "画像", from: el, back: now,
+      fine: orig && D ? () => D.look(orig).then((url) => url || D.pull(orig, origName).then((ok) => (ok ? D.look(orig) : null))) : null,
+      next: (step) => { const all = frames(), i = all.indexOf(now()), to = i < 0 ? null : all[i + step]; return to ? pictureOf(to) : null; } };
+  }
+  /** 画像を写真の画面で全体に。el … 押した額。 */
   function openPicture(el) {
-    const { img: id, orig, origName } = el.dataset, v = KN.noteImg && KN.noteImg.known(id);
-    if (!v) return;
-    const pic = KN.pic.open({ url: v.url, label: "画像", from: el,
-      back: () => [...document.querySelectorAll(`.sheet.is-note.is-open .nv-img[data-img="${CSS.escape(id)}"]`)].pop() });
-    const D = KN.noteFile;
-    if (orig && D) D.look(orig).then((url) => url || D.pull(orig, origName).then((ok) => (ok ? D.look(orig) : null))).then((url) => url && pic.swap(url));
+    const o = pictureOf(el);
+    if (o) KN.pic.open(o);
   }
 
   /* 「⋯」とタグ・ノートブック・作った日の小窓は KN.ui.popMenu /

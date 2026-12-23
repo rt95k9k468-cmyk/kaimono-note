@@ -913,6 +913,74 @@ const IMG_DB = "kaimono-note-images";
     t.check("写真：元の大きさからつまんで縮めると帰る", await p2.waitForFunction(() => !document.querySelector(".pz") && !document.querySelector(".sheet.is-pic")).then(() => true, () => false));
     t.check("写真：見たあともノートの紙は読むまま・本文は同じ", await p2.evaluate((i) => !!document.querySelector(".sheet.is-note.is-open .js-view:not([hidden])")
       && /^前の行\n!\[\]\(img:[0-9a-f]{16}\)\n後の行$/.test(KN.notes.get(i).body), id));
+
+    /* 左右に払うと隣の絵へ（ノートの並び順）。閉じると、移った先の額へ帰る。 */
+    const trio = await p2.evaluate(async () => {
+      document.querySelectorAll(".sheet.is-open .js-close").forEach((x) => x.click());
+      const ids = [];
+      for (const [w, h, c] of [[1200, 900, "#844"], [900, 1200, "#484"], [1200, 600, "#448"]]) {
+        const cv = document.createElement("canvas"), g = cv.getContext("2d");
+        cv.width = w; cv.height = h; g.fillStyle = c; g.fillRect(0, 0, w, h);
+        ids.push(await KN.noteImg.add(new File([await new Promise((ok) => cv.toBlob(ok, "image/jpeg", .9))], "a.jpg", { type: "image/jpeg" })));
+      }
+      const n = { ...KN.notes.draft(), title: "三枚", body: ids.map((x) => `![](img:${x})\n${"行\n".repeat(14)}`).join("") };
+      KN.notes.put(n);
+      await KN.notes.flush();
+      return { id: n.id, ids };
+    });
+    await p2.waitForFunction(() => !document.querySelector(".sheet"));
+    await p2.evaluate((i) => KN.screens.notes.open(i), trio.id);
+    await p2.waitForFunction((q) => document.querySelectorAll(q).length === 3 && !document.querySelector(".sheet.is-note").getAnimations().length, frame);
+    /** いま見ている絵が何枚目か・置かれた所と、空いている額。 */
+    const seen = () => p2.evaluate(([q, ids]) => {
+      const all = [...document.querySelectorAll(".pz .pz-img")], r = all[0] && all[0].getBoundingClientRect(), fr = [...document.querySelectorAll(q)];
+      return { n: all.length, at: all.map((x) => ids.findIndex((id) => KN.noteImg.known(id).url === x.src)), x: r && Math.round(r.left + r.width / 2), w: r && Math.round(r.width),
+        空: fr.map((f, i) => (getComputedStyle(f.querySelector("img")).opacity === "0" ? i : -1)).filter((i) => i >= 0) };
+    }, [frame, trio.ids]);
+    await p2.evaluate((q) => document.querySelector(q).click(), frame);
+    await p2.waitForSelector(".pz.is-on");
+    await rest();
+    await slide([330, 440], [230, 440], 8, 200);
+    const peek = await seen();
+    await touch("touchEnd", []);
+    await rest();
+    const stay = await seen();
+    t.check("写真：横へ少し引くと隣がのぞき、離すと戻る", peek.n === 2 && peek.at.join() === "0,1" && peek.x < 214 - 80 && stay.n === 1 && stay.at.join() === "0" && stay.x === 214 && stay.空.join() === "0", JSON.stringify([peek, stay]));
+    await slide([330, 440], [150, 440], 6);
+    await touch("touchEnd", []);
+    await rest();
+    const two2 = await seen();
+    t.check("写真：左へ払うと次の絵へ（空く額も移る）", two2.n === 1 && two2.at.join() === "1" && two2.x === 214 && two2.空.join() === "1", JSON.stringify(two2));
+    await tap(214, 440);
+    await tap(214, 440, 120);
+    await rest();
+    await slide([330, 440], [150, 440], 6, 200);
+    await touch("touchEnd", []);
+    await rest();
+    const kept = await seen();
+    t.check("写真：広げているあいだは隣へ移らない", kept.n === 1 && kept.at.join() === "1" && kept.w > 428, JSON.stringify(kept));
+    await tap(214, 440);
+    await tap(214, 440, 120);
+    await rest();
+    await slide([110, 440], [290, 440], 6);
+    await touch("touchEnd", []);
+    await rest();
+    const one = await seen();
+    await slide([110, 440], [290, 440], 6);
+    const wall = await seen();
+    await touch("touchEnd", []);
+    await rest();
+    t.check("写真：右へ払うと前の絵へ。端はゴム", one.at.join() === "0" && wall.n === 1 && wall.x > 214 && wall.x < 214 + 120 && (await seen()).at.join() === "0", JSON.stringify([one, wall]));
+    /* 着く前に続けて払うと、二枚先まで。 */
+    for (let i = 0; i < 2; i++) { await slide([330, 440], [150, 440], 6); await touch("touchEnd", []); }
+    await rest();
+    const third = await seen();
+    t.check("写真：続けて払うと、そのぶん先へ", third.n === 1 && third.at.join() === "2" && third.空.join() === "2", JSON.stringify(third));
+    await slide([214, 420], [230, 640]);
+    await touch("touchEnd", []);
+    await p2.waitForFunction(() => !document.querySelector(".pz") && !document.querySelector(".sheet.is-pic"));
+    const last = await p2.evaluate((q) => { const f = [...document.querySelectorAll(q)][2], r = f.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, op: getComputedStyle(f.querySelector("img")).opacity }; }, frame);
+    t.check("写真：閉じると、移った先の額が見える所にある", last.op === "1" && last.top >= 0 && last.bottom <= 879, JSON.stringify(last));
     t.check("写真：エラーは出ない", e2.length === 0, e2.join(" / "));
     await b2.close();
   }
