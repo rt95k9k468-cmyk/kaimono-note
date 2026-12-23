@@ -51,7 +51,8 @@
    *        while dragging; a truthy target means the row is over somewhere
    *        else and the drop belongs to that instead of to this list
    * @param {Function} [opts.onDropCross]  (target) — commit that move
-   * @param {Function} [opts.onStill]  (row) — lifted and let go where it was, without travelling.
+   * @param {Function} [opts.onStill]  (row, held) — lifted and not travelling: asked while still held (held = true, returns the
+   *        open menu so that moving on can close it), or on letting go if that came sooner.
    *        買うものの☆の付け外し（docs/redesign.md R5「付け外しは品物の紙と長押し」）。一行の組も持ち上がる。
    */
   function attach(container, opts) {
@@ -162,6 +163,8 @@
     KN.motion.fire("lift");
     paint();
     drag.raf = requestAnimationFrame(tick);
+    /* 持ち上げたまま止まっていれば、行の小窓が出る。動かせば引っ込んで、そのまま運べる（iPhone の長押しと同じ）。 */
+    if (opts.onStill) drag.wait = setTimeout(() => { if (drag && drag.el === el && drag.far <= CANCEL) drag.menu = opts.onStill(el, true); }, KN.gesture.PEEK);
   }
 
   const swallowTouch = (e) => { if (drag) e.preventDefault(); };
@@ -170,6 +173,7 @@
     if (!drag || e.pointerId !== drag.pointerId) return;
     drag.clientY = e.clientY;
     drag.far = Math.max(drag.far, Math.abs(e.clientY - drag.startY));
+    if (drag.far > CANCEL && drag.menu) { drag.menu.close(); drag.menu = null; }   // 動かしたら、運ぶほう
   }
 
   /* Auto-scroll and painting share a frame loop rather than riding on pointer
@@ -177,8 +181,7 @@
      scrolling, and no pointer events arrive while it is still. */
   function tick() {
     if (!drag) return;
-    autoScroll();
-    paint();
+    if (!drag.menu) { autoScroll(); paint(); }   // 小窓が出ているあいだ、後ろは止めておく
     drag.raf = requestAnimationFrame(tick);
   }
 
@@ -247,6 +250,7 @@
     const d = drag;
     drag = null;
 
+    clearTimeout(d.wait);
     cancelAnimationFrame(d.raf);
     document.removeEventListener("pointermove", onMove);
     document.removeEventListener("pointerup", onUp);
@@ -283,7 +287,7 @@
       // already sitting where they belong, so nothing jumps at the swap.
       if (d.cross) d.opts.onDropCross(d.cross);
       else if (d.to !== d.from) d.opts.onDrop(d.from, d.to);
-      else if (d.opts.onStill && d.far <= CANCEL) d.opts.onStill(d.el);
+      else if (d.opts.onStill && !d.menu && d.far <= CANCEL) d.opts.onStill(d.el);
     }, DROP);
   }
 

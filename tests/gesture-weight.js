@@ -8,6 +8,7 @@
      価格の棚は、検索で絞ったまま並べ替えても隠れた商品の席が動かない。
    - どこからでも戻る面（設定・social・ノート）・動いている途中の面と紙をつかむ、押す（捨てない・跳ばない）。
    - 箱の札（期間ほか）は、押したままなぞっても選べる。外れて離せば元のまま。
+   - 押さえたまま止まれば小窓が出る：行は動かせば引っ込んで運べ、⋯ とノートの行はなぞって離した行に決まる。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -395,6 +396,47 @@ const { open, checker, toShop } = require("./lib.js");
   const out = await lit();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(400);
   c.check("箱の札：上へ外れて離せば、元の札のまま", over !== "90 90 true" && out === "90 90 true" && (await lit()) === "90 90 true", JSON.stringify({ over, out, end: await lit() }));
+
+  /* ---------- 押さえたままで小窓が出る ---------- */
+  const T = (type, q) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: q ? [{ ...q, id: 1 }] : [] });
+  const spotOf = (sel, i = 0) => tp.evaluate(([s, i]) => { const e = [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length)[i], r = e && e.getBoundingClientRect(); return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, [sel, i]);
+  const menu = () => tp.evaluate(() => { const b = [...document.querySelectorAll(".note-pop.is-open .note-pop-item")]; return { n: b.length, over: b.findIndex((x) => x.classList.contains("is-over")) }; });
+  const trail = async (a, b) => { for (let i = 1; i <= 8; i++) { await T("touchMove", { x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * i / 8 }); await wait(20); } };
+  await tp.evaluate(() => { KN.store.loadSample(); KN.store.addTodo({ title: "押さえる用事", due: KN.util.todayKey(), time: "17:30", minutes: 30 }); [["見本一"], ["見本二"]].forEach(([x]) => { const n = KN.notes.draft(); n.title = x; n.body = x; KN.notes.put(n); }); KN.app.showScreen("list"); });
+  await wait(900);
+  let q = await spotOf("#screen-list .item-wrap .item-body", 2);
+  await T("touchStart", q); await wait(900);
+  const held = await menu();
+  await trail(q, { x: q.x, y: q.y + 60 }); await wait(150);
+  const carried = { ...(await menu()), drag: await tp.evaluate(() => KN.reorder.isActive()) };
+  await T("touchEnd"); await wait(600);
+  c.check("行の長押し：押さえたまま小窓が出て、動かせば引っ込んで運べる", held.n > 2 && carried.n === 0 && carried.drag, JSON.stringify({ held, carried }));
+  q = await spotOf("#screen-list .item-wrap .item-body", 1);
+  await T("touchStart", q); await wait(1400); await T("touchEnd"); await wait(700);
+  c.check("行の長押し：長く押さえて離しても、小窓は開いたまま", (await menu()).n > 2);
+  await tp.keyboard.press("Escape"); await wait(400);
+  await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
+  await tp.evaluate(() => [...document.querySelectorAll(".tl-open")].find((x) => x.textContent.includes("押さえる用事")).click()); await wait(900);
+  q = await spotOf(".sheet.is-open .js-menu");
+  await T("touchStart", q); await wait(500);
+  const opened = await menu();
+  await trail(q, await spotOf(".note-pop.is-open .note-pop-item", 0));
+  const lined = await menu();
+  await T("touchEnd"); await wait(600);
+  const star = await tp.evaluate(() => !!document.querySelector(".sheet.is-open .hero-fact.is-fav"));
+  c.check("⋯：押さえたままでも開き、なぞって離した行に決まる（紙は動かない）", opened.n > 3 && lined.over === 0 && (await menu()).n === 0 && star, JSON.stringify({ opened, lined, star }));
+  await T("touchStart", q); await wait(60); await T("touchEnd"); await wait(500);
+  c.check("⋯：ただ押せば、今までどおり開いて残る", (await menu()).n > 3);
+  await tp.keyboard.press("Escape"); await wait(300); await tp.keyboard.press("Escape"); await wait(600);
+  await tp.evaluate(() => KN.app.showScreen("notes")); await wait(800);
+  q = await spotOf("#screen-notes .note-row .js-open, #screen-notes .js-open");
+  if (q) { await T("touchStart", q); await wait(900); }
+  const nt = q && await menu();
+  if (nt && nt.n) await trail(q, await spotOf(".note-pop.is-open .note-pop-item", 0));
+  const ntOver = q && await menu();
+  if (q) { await T("touchEnd"); await wait(600); }
+  c.check("ノートの行：押さえたまま出た小窓を、なぞって選べる", !!nt && nt.n > 1 && ntOver.over === 0 && (await menu()).n === 0, JSON.stringify({ q, nt, ntOver }));
+
   errors.push(...t.errors);
   await t.browser.close();
 

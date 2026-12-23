@@ -798,7 +798,7 @@
             </button>` : ""}
           ${/* 今日の一枚（F6 の D2）を付ける・替える・外す。一日ぶん・鍵が開いている・写真の入れ物が使える日だけ。 */
               oneDayLog() && !diaryShut() && logMore(only).length ? html`
-            <button type="button" class="icon-btn js-log-more" aria-label="ほかの操作">${icon("more")}</button>` : ""}
+            <button type="button" class="icon-btn js-log-more" aria-label="ほかの操作" aria-haspopup="menu">${icon("more")}</button>` : ""}
         </header>
         <div class="arc-log-body"></div>
       </section>

@@ -4152,6 +4152,7 @@ textarea.note-title-in {
 .tw-sw { flex: none; display: grid; place-items: center; min-height: 38px; }
 .note-pop-item { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: var(--row-h-compact);
   padding: 0 var(--sp-4); font-size: var(--fs-lg); color: var(--c-text); text-align: left; }
+.note-pop-item.is-over { background-color: var(--c-surface-2); }   /* 押したままなぞっている行（ui.js の slideMenu） */
 .note-pop-item.has-line { border-top: 1px solid var(--c-border); }
 .note-pop-item svg { width: var(--ico); height: var(--ico); flex: none; }
 .note-pop-item.is-danger { color: var(--c-danger); }

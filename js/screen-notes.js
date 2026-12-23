@@ -1184,17 +1184,24 @@
     return paintPics(el);
   }
 
-  /** 指の長押しで行の小窓（★・移す・消す）。押した長さは入力の時刻（timeStamp）で測り、離したときに開く——重い拍に
-      普通の押しが長押しに化けない。動いたら送りに譲る。マウスは右クリック（rowMenu）。 */
+  /** 指の長押しで行の小窓（★・移す・消す）。押さえたまま止まっていれば出て、そのままなぞって選べる（KN.ui.slideMenu）。
+      早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが長押しに化けない。
+      動いたら送りに譲る。マウスは右クリック（rowMenu）。 */
   function holdMenu(el) {
-    const { HOLD, HOLD_SLOP } = KN.gesture;
+    const { HOLD, HOLD_SLOP, PEEK } = KN.gesture;
     let d = null, tm = 0;
     const stop = () => { clearTimeout(tm); d = null; };
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       stop();
       d = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-      tm = setTimeout(() => { if (d) U.haptic(); }, HOLD);
+      tm = setTimeout(() => {
+        U.haptic();
+        tm = setTimeout(() => {
+          const p = d && !U.selecting(e) && KN.ui.openRowMenu(el, true);
+          if (p) { stop(); KN.ui.slideMenu(p.el, e.pointerId); }
+        }, PEEK);
+      }, HOLD);
     });
     el.addEventListener("pointermove", (e) => { if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > HOLD_SLOP) stop(); });
     el.addEventListener("pointerup", (e) => {
@@ -2441,7 +2448,7 @@
     const closeBtn = h.el.querySelector(".js-close");
     closeBtn.innerHTML = icon("chevron-left");
     closeBtn.setAttribute("aria-label", "戻る");
-    const moreBtn = node(html`<button class="icon-btn js-note-more" aria-label="ほかの操作">${icon("more")}</button>`);
+    const moreBtn = node(html`<button class="icon-btn js-note-more" aria-label="ほかの操作" aria-haspopup="menu">${icon("more")}</button>`);
     moreBtn.addEventListener("click", () => { U.haptic(); /* 消すは動作の最後、目次は線の下（P2-8）。 */
       const toc = headingItems();
       if (toc.length) toc[0].line = true;

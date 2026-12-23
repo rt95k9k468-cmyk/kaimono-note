@@ -210,7 +210,7 @@
     function addLine(way, who) {
       const same = lines.filter((x) => x.dir === way), free = [...ids].find((i) => !same.some((x) => x.who === i));
       const x = { dir: way, who: who || way === "received" ? who || free || (same.length ? same[same.length - 1].who : ALL) : ALL };
-      x.el = node(html`<div class="sc-line" data-dir="${way}"><button type="button" class="chip js-lw"></button><input class="input js-li" placeholder="品物" aria-label="品物" autocomplete="off" enterkeyhint="next">
+      x.el = node(html`<div class="sc-line" data-dir="${way}"><button type="button" class="chip js-lw" aria-haspopup="menu"></button><input class="input js-li" placeholder="品物" aria-label="品物" autocomplete="off" enterkeyhint="next">
         <input class="input js-la" placeholder="金額" aria-label="金額" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" class="icon-btn is-sm js-lx" aria-label="この行を外す">${icon("close")}</button></div>`);
       x.el.querySelector(".js-lw").addEventListener("click", (e) => {
         if (!ids.size) { KN.ui.toast("先に「だれと」を選んでください"); return; }

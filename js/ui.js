@@ -1100,7 +1100,7 @@
           <button class="icon-btn js-close" aria-label="閉じる">${icon("close")}</button>
           <h2 class="sheet-title">${titleMark ? html`<span class="sheet-mark">${titleMark}</span>` : ""}${KN.util.figured(title || "")}</h2>
           ${menu && menu.length
-            ? html`<button class="icon-btn js-menu" aria-label="ほかの操作">${icon("more")}</button>`
+            ? html`<button class="icon-btn js-menu" aria-label="ほかの操作" aria-haspopup="menu">${icon("more")}</button>`
             : ""}
         </header>
         <div class="sheet-body"></div>
@@ -2014,25 +2014,75 @@
       popMenu(el, list, at, el);
     });
   }
-  /** 長押しで持ち上げて、動かさずに離した行（reorder の onStill・時間割の drop）：その行の小窓を行の下に。 */
-  function openRowMenu(el) {
+  /** 長押しで持ち上げて、動かさずにいる行（reorder の onStill・時間割・ノートの行）：その行の小窓を行の下に。
+      held … 指はまだ載っている。返すのは小窓（出すものが無ければ null）。 */
+  function openRowMenu(el, held) {
     for (let n = el; n; n = n.parentElement) {
       const f = MENUS.get(n);
       if (!f) continue;
       const list = f();
-      if (!list.length) return false;
+      if (!list.length) return null;
       /* 指を離したあとの合成の click が、出たばかりの小窓の覆いに当たって閉じる。それを一度だけ食べる。 */
       /* 新しく押したら（pointerdown）もう食べない。 */
       const off = () => { window.removeEventListener("click", eat, true); window.removeEventListener("pointerdown", off, true); };
-      const eat = (e) => { off(); e.preventDefault(); e.stopPropagation(); };
+      const eat = (e) => { if (!e.isTrusted) return; off(); e.preventDefault(); e.stopPropagation(); };   // なぞって決めた行の click（作りもの）は通す
       window.addEventListener("click", eat, true);
       window.addEventListener("pointerdown", off, true);
-      setTimeout(off, 600);
-      popMenu(n, list, null, n);
-      return true;
+      const soon = () => setTimeout(off, 600);
+      if (held) window.addEventListener("pointerup", soon, { once: true, capture: true }); else soon();
+      return popMenu(n, list, null, n);
     }
-    return false;
+    return null;
   }
+
+  /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
+      開いたまま。id … その指の pointerId。 */
+  function slideMenu(pop, id) {
+    let on = null;
+    const mark = (b) => {
+      if (b === on) return;
+      if (on) on.classList.remove("is-over");
+      if (b) { b.classList.add("is-over"); haptic(); }
+      on = b;
+    };
+    /* この指はもう小窓のもの：後ろの物（紙を引く・日をめくる・送る）には動きを渡さない。 */
+    const move = (e) => {
+      if (e.pointerId !== id) return;
+      e.stopPropagation();
+      const q = document.elementFromPoint(e.clientX, e.clientY), b = q && q.closest(".note-pop-item");
+      mark(b && pop.contains(b) ? b : null);
+    };
+    const still = (e) => { if (e.cancelable) e.preventDefault(); if (e.type === "touchmove") e.stopPropagation(); };   // touchend は、あとの click を出させないため
+    /* 指は touchend で決める：写真を選ぶ・写すは、iPhone では touchend か click の中でしか動かない。 */
+    const end = (e) => {
+      if (e.pointerType === "touch" && e.type === "pointerup") return;
+      if (e.type === "touchend") still(e);
+      HAND.forEach(([t, f]) => document.removeEventListener(t, f, true));
+      const b = on;
+      mark(null);
+      if (b && !/cancel/.test(e.type)) b.click();
+    };
+    const HAND = [["pointermove", move], ["touchmove", still], ["pointerup", end], ["touchend", end], ["pointercancel", end], ["touchcancel", end]];
+    HAND.forEach(([t, f]) => document.addEventListener(t, f, { capture: true, passive: false }));
+  }
+  /* 小窓の口（⋯・値の行。aria-haspopup="menu"）は、押さえたままでも開く。開き方は、どれも自分の click のまま。＋は自分の
+     手つきを持つ（app.js の holdAdd）。 */
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.isPrimary && !e.button && e.target.closest && e.target.closest('[aria-haspopup="menu"]:not(.add-fab)');
+    if (!b || b.disabled) return;
+    const { PEEK, HOLD_SLOP } = KN.gesture, WATCH = ["pointermove", "pointerup", "pointercancel"];
+    const off = () => { clearTimeout(tm); WATCH.forEach((t) => document.removeEventListener(t, watch, true)); };
+    const watch = (ev) => {
+      if (ev.pointerId === e.pointerId && (ev.type !== "pointermove" || Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > HOLD_SLOP)) off();
+    };
+    const tm = setTimeout(() => {
+      off();
+      const n = pops.length;
+      b.click();
+      if (pops.length > n) slideMenu(popEls[popEls.length - 1], e.pointerId);
+    }, PEEK);
+    WATCH.forEach((t) => document.addEventListener(t, watch, true));
+  }, { capture: true, passive: true });
 
   /** 一件の記録を消す「⋯」の一行（roadmap-unify の U11）。確かめずに消し、「元に戻す」だけ付ける。
       remove() は store の remove* と同じく、戻す関数を返す。sheet() はその紙、after() は描き直し。
@@ -3281,7 +3331,7 @@
   }, true);
 
   KN.ui = {
-    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, slideMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

@@ -844,7 +844,7 @@
         KN.motion.fire("save");
       },
       /* 長押しで持ち上げて、その場で離すと行の小窓（☆の付け外しは小窓の一行目）。 */
-      onStill: (row) => KN.ui.openRowMenu(row),
+      onStill: KN.ui.openRowMenu,
     });
   }
 

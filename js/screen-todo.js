@@ -5695,6 +5695,7 @@
       /* 「動かした」と言えるのは、狙いが変わるだけ動いてから。指は置いた
          ままでも数px揺れるので、その揺れで時刻が書き換わっては困ります。 */
       if (Math.abs(ev.clientY - tlDrag.y0) > DRAG_SLOP) tlDrag.moved = true;
+      if (tlDrag.moved && tlDrag.menu) { tlDrag.menu.close(); tlDrag.menu = null; }   // 動かしたら、運ぶほう
       tlDrag.x = ev.clientX; tlDrag.y = ev.clientY;
       moveGhost();
       aim(ev.clientX, ev.clientY);
@@ -5717,6 +5718,9 @@
     document.addEventListener("pointerup", done);
     document.addEventListener("pointercancel", give);
     aim(row.getBoundingClientRect().left + 20, y0);
+    /* 持ち上げたまま止まっていれば、行の小窓（並べ替えと同じ。reorder.js の lift）。 */
+    const me = tlDrag;
+    me.wait = setTimeout(() => { if (tlDrag === me && !me.moved) me.menu = KN.ui.openRowMenu(row, true); }, KN.gesture.PEEK);
   }
 
   /* ---------------- 長さを引く ----------------
@@ -5801,7 +5805,7 @@
   function edgeScroll() {
     const d = tlDrag;
     if (!d) return;
-    const sc = d.scroller;
+    const sc = !d.menu && d.scroller;   // 行の小窓が出ているあいだは送らない
     if (sc) {
       const b = sc.getBoundingClientRect();
       let v = 0;
@@ -5967,6 +5971,7 @@
     tlDrag = null;
     if (!d) return;
     if (commit) KN.motion.fire("drop");
+    clearTimeout(d.wait);
     if (d.raf) cancelAnimationFrame(d.raf);
     d.row.classList.remove("is-lifted", "is-sizing");
     d.list.classList.remove("is-dragging");
@@ -5996,6 +6001,7 @@
     const t = store.getTodo(d.id);
     /* X3：持ち上げて動かさずに離した（長さを引いたときは除く）＝その行の小窓。 */
     if (commit && t && !d.moved && !d.size) {
+      if (d.menu) return;   // もう出ている
       render();
       const r = root.querySelector(`.tl-row[data-todo-id="${d.id}"]`);
       if (r) KN.ui.openRowMenu(r);
@@ -6753,7 +6759,7 @@
   function wireReorder(box, g) {
     KN.reorder.attach(box, {
       item: ".item-wrap",
-      onStill: (row) => KN.ui.openRowMenu(row),   // X3：持ち上げて、その場で離すと行の小窓
+      onStill: KN.ui.openRowMenu,   // X3：持ち上げて、その場で離すと行の小窓
       onDrop: (from, to) => {
         const ids = Array.prototype.map.call(box.children, (w) => w.dataset.todoId).filter(Boolean);
         const [moved] = ids.splice(from, 1);
