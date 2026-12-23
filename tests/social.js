@@ -604,6 +604,21 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const on = KN.socialFace.face(m, 120);
     return { offOk, kept: !!(m.photo && m.photo.id), on: !!on.dataset.photo }; });
   t.check("設定：写真を出さないと顔は頭文字だけ（記録は残り、外すと戻る）", hp.offOk && hp.kept && hp.on, JSON.stringify(hp));
+  /* 入れた写真は、大きな顔を押すと「替える・外す」。外すと頭文字に戻り、「元に戻す」で同じ写真 */
+  const photoNow = async (on) => {
+    await page.waitForFunction((on) => !!document.querySelector("#screen-social .sc-hero .sc-face.has-photo") === on, on, { timeout: 5000 }).catch(() => {});
+    return page.evaluate(() => { const m = KN.store.social.list("people").find((p) => p.displayName === "試験の母");
+      return `${(m.photo && m.photo.id) || "無し"} ${document.querySelectorAll("#screen-social .sc-hero .sc-face.has-photo").length}`; });
+  };
+  const faceMenu = async (label) => { await calm(page); await page.click("#screen-social .sc-hero .js-photo"); await calm(page);
+    const all = await page.$$eval(".note-pop [role=menuitem]", (es) => es.map((e) => e.textContent.trim()).join());
+    await page.locator(".note-pop [role=menuitem]", { hasText: label }).click(); return all; };
+  const fm = await faceMenu("写真を外す"), gone4 = await photoNow(false);
+  await press(page, "元に戻す");
+  const back4 = await photoNow(true);
+  const [fc5] = await Promise.all([page.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), faceMenu("写真を替える")]);
+  t.check("大きな顔：入っていれば「写真を替える・写真を外す」。外すと頭文字、「元に戻す」で同じ写真、替えるは写真選びへ",
+    fm === "写真を替える,写真を外す" && gone4 === "無し 0" && back4 === `${ph4.id} 1` && !!fc5, JSON.stringify([fm, gone4, back4, !!fc5]));
   /* 設定「名前を続柄で出す」（スクショ用）：画面の字だけ続柄に。記録・入力欄は名前のまま、外すと戻る */
   await page.evaluate(() => { KN.screens.social.toFace("people"); KN.store.social.setSettings({ maskNames: true }); });
   await calm(page);

@@ -961,15 +961,23 @@
     const at = (y) => Date.parse(KN.social.onYear(`${m[1]}-${m[2]}`, y)), now = Date.parse(t), y = +t.slice(0, 4);
     return { md: `${+m[1]}/${+m[2]}`, n: Math.round(((at(y) >= now ? at(y) : at(y + 1)) - now) / 864e5) };
   }
-  /** 写真の口：選ぶ → 位置の紙 → 入れる（js/social-setup.js）。 */
-  const photoOf = (kind, id) => () => KN.socialSetup.pickPhoto().then((b) => KN.socialSetup.putPhoto(kind, id, b));
+  /** 写真の口：選ぶ → 位置の紙 → 入れる（js/social-setup.js）。もう入っていれば、替えるか外すか。 */
+  const photoOf = (kind, x) => (e) => {
+    const was = x.photo && x.photo.id ? x.photo : null, set = KN.socialSetup;
+    const pick = () => set.pickPhoto().then((b) => set.putPhoto(kind, x.id, b));
+    if (!was) { pick(); return; }
+    KN.ui.popMenu(e.currentTarget, [{ label: "写真を替える", onPick: pick }, { label: "写真を外す", onPick: () => {
+      F().clearPhoto(kind, x.id);
+      KN.ui.toast("写真を外しました", { action: { label: "元に戻す", onClick: () => L().update(kind, x.id, { photo: was }) } });
+    } }]);
+  };
   /** 頁の頭の段（大きな顔か家の写真・名前・丸薬）。 */
   function hero(x, kind, pills, fo) {
     const bare = kind === "households" && !(x.photo && x.photo.id);
     const w = node(html`<div class="sc-hero" data-kind="${kind}"><div class="sc-hero-photo ${bare ? "is-bare" : ""}"><button type="button" class="js-photo ${bare ? "sc-hero-cam" : ""}" aria-label="写真">${bare ? icon("camera-plus") : ""}</button></div><h2 class="sc-hero-name">${x.deathDate ? "故 " : ""}${x.displayName || x.name}</h2><div class="sc-hero-pills"></div></div>`);
     const ph = w.firstChild, b = ph.firstChild;
     if (bare) ph.prepend(F().face(x, 120, fo)); else b.append(F().face(x, 120, fo));
-    b.addEventListener("click", photoOf(kind, x.id));
+    b.addEventListener("click", photoOf(kind, x));
     w.lastChild.append(...pills.filter((q) => q && q[0]).map(([s, tone]) => F().pill(s, tone)));
     return w;
   }
