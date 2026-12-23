@@ -5,6 +5,7 @@
 const rig=require("./rig.js");
 const SEAT=(n)=>`#tabbar .tab-${n}`,SEG=(t)=>`text=.seg-btn=${t}`,FAB=".add-fab",OK=".sheet.is-open .sheet-ok,.sheet.is-open .btn-primary",ROW="text=#screen-todo .tl-open=買い物へ行く";
 /* 一手：{tap 的}（"text=器=字" は字で選ぶ）・{type 字}・{swipe dx}・{hold 的}・{out 1}（小窓の外）。m:0 は考えずに続けて押す手。 */
+const day=(n)=>{const d=new Date(Date.now()+9*36e5+n*864e5);return d.toISOString().slice(0,10)},md=(n)=>day(n).replace(/^\d+-0?(\d+)-0?(\d+)$/,"$1/$2");
 const FLOWS={
   "次の予定を見る":[],
   "用事を済ませる":[{tap:"#screen-todo .tl-row .check"}],
@@ -29,6 +30,15 @@ const FLOWS={
   "＋から・ノート":[{trace:"ノート"},{type:"授業の案"}],
   "＋から・いただき物":[{trace:"もらった"},{tap:"text=.sheet.is-open button=もらった"},{tap:"text=.sheet.is-open .chip=試しの母"},{tap:".sheet.is-open .js-item"},{type:"みかん"},{tap:OK,m:0}],
   "＋から・さがす":[{trace:"さがす"},{type:"牛乳"}],
+  /* 週に何度か（名に「週・」。何も付けずに走らせたときの合計には入れない） */
+  "週・予定を二日あとへ":[{tap:ROW},{tap:".sheet.is-open .js-row-due"},{tap:`.pop-cal-day[data-day="${day(2)}"]`},{tap:OK,m:0}],
+  "週・くり返しを足す":[{tap:FAB},{type:"ごみ出し 毎週火曜"},{tap:OK,m:0}],
+  "週・来週を見る":[{tap:SEG("週")},{tap:"#screen-todo .js-wk-next, #screen-todo .wk-next"}],
+  "週・先月の日記を読む":[{tap:SEAT("archive")},{tap:".js-day-title"},{tap:".mp-head .js-prev"},{tap:`.mp-cell[aria-label^="${md(-35).replace("/","月")}日"]`}],
+  "週・先月の日を打って読む":[{tap:".js-search-btn"},{type:md(-35)},{tap:"[data-place=when] .sa-row:last-child"}],
+  "週・きのうの夕食を書く":[{tap:SEAT("diet")},{swipe:[220,0]},{tap:"text=#screen-diet .diet-slot=夕食"},{type:"さんま"}],
+  "週・三つ一度に買うもの":[{tap:SEG("買うもの")},{tap:FAB},{type:"牛乳 卵 パン"},{tap:OK,m:0}],
+  "週・人を見る":[{tap:SEAT("social")},{tap:"text=#screen-social .sc-tab=人"},{tap:"text=#screen-social .sc-row-text=試しの母"}],
 };
 /* 頁の中：的が押せるまで待ち、中心・当たりの幅と高さ・待った ms を返す */
 /* 端末の鍵盤（336px）。打つ欄に字を打つあいだ下に立ち、下の釦は押せない。隠れた釦を押すには、鍵盤の「完了」で閉じる一手が要る。
@@ -101,7 +111,7 @@ async function run(name,steps,c){
 }
 module.exports={FLOWS,run};
 if(require.main===module)(async()=>{const b=await rig.launch(),want=process.argv.slice(2);
-  const names=Object.keys(FLOWS).filter(n=>!want.length||want.some(w=>n.includes(w)));const got={};let i=0;
+  const names=Object.keys(FLOWS).filter(n=>want.length?want.some(w=>n.includes(w)):!n.startsWith("週・"));const got={};let i=0;
   await Promise.all([0,1,2,3].map(async(l)=>{const c=await rig.getCtx("phone/light/0/14:2"+l);while(i<names.length){const n=names[i++];const f=FLOWS[n];got[n]=await run(n,Array.isArray(f)?f:f.now,c)}}));
   for(const n of names){const r=got[n];console.log(`${r.bad?"！":" "}${n}｜押す${r.taps}${r.holds?`＋長押し${r.holds}`:""}${r.swipes?`＋払う${r.swipes}`:""}${r.chars?`＋${r.chars}字`:""}｜指 ${Math.round(r.px)}px｜上1/3 ${r.top}｜的 ${r.small===99?"-":r.small}｜待 ${r.wait}ms｜約${r.sec.toFixed(1)}秒${process.env.PATHS||r.bad?`\n     ${r.path.join(" → ")}`:""}${r.err&&r.err.length?" !! "+r.err.join("|"):""}`)}
   console.log("合計 約"+names.reduce((a,n)=>a+got[n].sec,0).toFixed(1)+"秒・押す "+names.reduce((a,n)=>a+got[n].taps,0));
