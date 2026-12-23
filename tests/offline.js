@@ -15,7 +15,7 @@
 
    電波の切り方：ctx.setOffline(true) だけでは、Service Worker 自身の fetch は外へ出て
    しまう（足し忘れのファイルを、電波なしのはずがネットから取ってきて通った）。だから
-   この台本だけ**自分のサーバー**（8767、ほかの台本と別の origin）を立て、切るときは
+   この台本だけ**自分のサーバー**（ほかの台本と別の origin）を立て、切るときは
    サーバーごと落とす。 */
 const fs = require("fs");
 const http = require("http");
@@ -24,7 +24,7 @@ const { spawn } = require("child_process");
 const { chromium } = require("playwright");
 const { checker, ROOT } = require("./lib");
 
-const PORT = 8767;
+const PORT = (Number(process.env.KN_PORT) || 8765) + 1000;   // 並べて回した門どうしが、互いの配り口を止めないように
 const APP = `http://localhost:${PORT}/index.html`;
 function alive() {
   return new Promise((ok) => {
@@ -153,11 +153,24 @@ const TABS = ["archive", "todo", "list", "diet"];
     return page.evaluate(() => caches.open("kurashi-face").then((c) => c.match("js/_face.js")).then((r) => r.text()));
   };
   /** 次の起動を、組む手前で止めて見る（KN_LEAVING＝入れ替わる途中と同じ止め方）。later は離れてからの ms。 */
-  const nextFace = async ({ later = 0, stop = true } = {}) => {
+  const nextFace = async ({ later = 0, stop = true, tap = null } = {}) => {
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
     if (later) await p.clock.install({ time: Date.now() + later });
     if (stop) await p.addInitScript(() => { window.KN_LEAVING = true; });
+    /* 顔が出ていて、本物がまだ無いうちに押す（tap[0] … 顔の中の相手、tap[1] … 先に書き換える名）。 */
+    if (tap) await p.addInitScript(([sel, name]) => {
+      const go = () => {
+        const b = window.KN_FACE_TAP && document.querySelector(`#kn-face ${sel}`);
+        if (!b) return void requestAnimationFrame(go);
+        if (name) b.setAttribute("aria-label", name);
+        const c = b.getBoundingClientRect(), o = { clientX: c.left + c.width / 2, clientY: c.top + c.height / 2, bubbles: true };
+        window.__early = !(window.KN && KN.app && KN.app.activeScreen && document.querySelector("#tabbar .tab"));
+        ["pointerdown", "pointerup"].forEach((n) => document.body.dispatchEvent(new PointerEvent(n, o)));
+        KN_FACE_TAP.t = Infinity;   // 混んだ機械では組み終わりが遅い。古い一押しを捨てる決まりに触れないように
+      };
+      go();
+    }, tap);
     await p.goto(APP);
     await p.waitForFunction(() => document.readyState === "complete");
     if (!stop) await p.waitForFunction(() => window.KN && KN.app && document.getElementById("tabbar").childElementCount);
@@ -234,6 +247,22 @@ const TABS = ["archive", "todo", "list", "diet"];
   t.check("顔：組み上がったら消え、印も残らない・居た席と送り位置", !b1.face && !b1.tr && b1.seat === "list" && b1.top === 160, JSON.stringify([b1.face, b1.tr, b1.seat, b1.top]));
   t.check("顔：組み上がった画面は、顔の無い起動と一字も違わない", b1.dom === b2.dom && b1.root === b2.root,
     b1.root !== b2.root ? `${b1.root} ／ ${b2.root}` : (() => { let i = 0; while (b1.dom[i] === b2.dom[i] && i < b1.dom.length) i++; return `${b1.dom.slice(i - 60, i + 60)} ／ ${b2.dom.slice(i - 60, i + 60)}`; })());
+  /* 顔が出ているあいだの一押し：組み終えたら、同じ物だけ押し直す。見えていた物と違えば何もしない。 */
+  const early = async (tap) => {
+    await leave("list");
+    const p = await nextFace({ stop: false, tap });
+    await p.waitForFunction(() => !document.getElementById("kn-face") && !window.KN_FACE, null, { timeout: 5000 }).catch(() => {});
+    await p.waitForTimeout(400);
+    const at = await p.evaluate(() => ({ early: window.__early, seat: KN.app.activeScreen(), done: KN.store.get().items.filter((x) => x.checked || x.done).length }));
+    await p.close();
+    return at;
+  };
+  const e1 = await early(['.tab[data-tab="diet"]']);
+  t.check("顔：出ているあいだに押した席が、組み終えたら開く", e1.early && e1.seat === "diet", JSON.stringify(e1));
+  await page.evaluate(() => localStorage.removeItem("kaimono-note-resume"));
+  const e2 = await early(['.tab[data-tab="diet"]', "ちがう口"]);
+  t.check("顔：見えていた物と違えば、押し直さない", e2.early && e2.seat === "list", JSON.stringify(e2));
+
   /* 写さないもの：鍵のかかる席・紙・字の入った欄。骨組みは前に覚えたものだけ。 */
   const secret = /試しの日記の一行/;
   const wholeOf = (s) => !/"whole":null\}/.test(s);

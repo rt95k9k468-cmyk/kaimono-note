@@ -3,21 +3,20 @@
 
    iPhone の純正のアプリは、閉じられたあとの起動でも、前の画面の絵が先に出て、組み上がった画面へ溶ける。
    ウェブのアプリは js が組み終わるまで白い。そこで隠れるたびに `#app` の写しを、見せる手順ごと一本の
-   script（`js/_face.js`）にして、記録とは別の置き場（Cache）へ置く。入口を出す Service Worker がそれを
+   script（`js/_face.js`）にして、Service Worker に置いてもらう（記録とは別の置き場）。入口を出す Service Worker がそれを
    body の頭で読ませ（sw.js の dressed）、組む前に写しが画面いっぱいに出る。組み終えたら溶かして外す。
 
    ・見せるのは、居た場所へ戻れるとき（app.js の takePlace と同じ条件・同じ控え）だけ、画面まるごと。
      そうでなければ、やることの上の帯と下の帯だけ。日が替わっていたら、日付の字は伏せる。
    ・鍵のかかる席（archive・ノート）と、紙が開いている・打っている・覆いの出ている画面は写さない。字の入った欄がある画面
      （さがすの答えには日記の行も並ぶ）と、広い画面で鍵を開けているあいだ（見開きに日記が出る）も。
+   ・出ているあいだの一押しは控えておき、組み終えたら、見えていた物と同じ物がそこに在るときだけ押し直す（again）。
    ・組み終わらなかった回の次は出さない（TRY の印）。写しが悪さをしても、続けて二度は起きない。
    ========================================================= */
 (function () {
   "use strict";
 
   const KN = window.KN;
-  const STORE = "kurashi-face";   // `kaimono-note-` で始めない（sw.js の activate が古い版ごと消す）
-  const FILE = "js/_face.js";
   const TRY = "kurashi-face-try";
   const HOME = "todo";
   const SEATS = ["todo", "list", "prices", "diet", "social", "settings"];
@@ -58,7 +57,8 @@
 
   /** 隠れるとき（app.js の keepPlace）。place は、いま置いた居た場所の控え。 */
   function keep(place) {
-    if (!window.caches || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+    if (!sw) return;
     try {
       const ok = quiet();
       const seat = place.seat;
@@ -66,9 +66,8 @@
       if (ok && seat === HOME) home = copy(false);
       const d = { at: place.at, w: window.innerWidth, seat, home,
         whole: ok && SEATS.includes(seat) && SEATS.includes(tab) && plain() ? copy(true) : null };
-      const res = new Response(`(${paint})(${JSON.stringify(d)});`,
-        { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } });
-      caches.open(STORE).then((c) => c.put(FILE, res)).catch(() => { /* 置けなければ、次の起動は白いだけ */ });
+      /* 自分では置かない：閉じる頁が Cache へ置きかけて消えると、Chromium は置き場がどれも返事をしなくなり、入口も開けない。 */
+      sw.postMessage({ type: "kn-face", text: `(${paint})(${JSON.stringify(d)});` });
     } catch (_) { /* 離れることを妨げない */ }
   }
 
@@ -106,6 +105,16 @@
         n.scrollLeft = +n.getAttribute("data-face-x") || 0;
       });
       window.KN_FACE = whole ? "whole" : "home";
+      /* まだ組まれていないあいだの一押しは、どこを押したかだけ控える（組み終えたら again が押し直す）。click は待たない
+         ——iPhone は、受け手の無い所の一押しを click にしない。 */
+      const tap = window.KN_FACE_TAP = {}, stop = new AbortController();
+      const at = (e) => {
+        if (e.type === "pointerdown") { tap.down = [e.clientX, e.clientY, e.timeStamp]; return; }
+        const a = tap.down;
+        if (a && e.timeStamp - a[2] < 500 && Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 10) Object.assign(tap, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+      };
+      ["pointerdown", "pointerup"].forEach((n) => addEventListener(n, at, { capture: true, signal: stop.signal }));
+      tap.end = () => stop.abort();
       setTimeout(() => el.remove(), 5000);   // 組み終わらなかったら、自分から退く
       /* 描く番を一度回してから次の束へ：束は控えから続けて届き、隙間なく走るので、そのままだと顔が描かれるのは
          組み終わる頃になる。描けたと知らせるまで、sw.js が次の一本（_paint.js）を持っている。 */
@@ -120,8 +129,30 @@
       本物のかわりに写しを拾う。外してから戻すまで一続き（描く番が来ない）なので、画面には出たまま。 */
   let el = null;
   function off() {
+    if (window.KN_FACE_TAP) window.KN_FACE_TAP.end();   // ここから先の一押しは、組み終えた本物に届く
     el = document.getElementById("kn-face");
     if (el) el.remove();
+  }
+
+  /** 顔が出ているあいだに押した物を、組み上がった画面で押し直す。見えていた物と同じ口・同じ行・同じ字が、同じ所に在るときだけ。 */
+  function again() {
+    const p = window.KN_FACE_TAP;
+    window.KN_FACE_TAP = null;
+    if (!p || p.x == null || performance.now() - p.t > 2500 || document.querySelector(".sheet")) return;
+    const sign = (n) => {
+      const b = n && n.closest("button, a[href], [role='button']"), row = b && b.closest("[data-id]");
+      return b && !b.disabled ? { b, is: JSON.stringify([b.tagName, row && row.dataset.id, Object.entries(b.dataset).sort(),
+        ["aria-label", "aria-checked", "aria-pressed", "aria-expanded"].map((a) => b.getAttribute(a)), b.dataset.tab ? "" : b.textContent.trim()]) } : null;
+    };
+    el.inert = false;
+    el.style.pointerEvents = "auto";
+    const saw = sign(document.elementFromPoint(p.x, p.y));
+    el.inert = true;
+    el.style.pointerEvents = "";
+    const now = sign(document.elementFromPoint(p.x, p.y));
+    if (!saw || !now || !el.contains(saw.b) || el.contains(now.b) || saw.is !== now.is) return;
+    if (now.b.matches(".add-fab")) KN.ui.pressAt(p.x, p.y);
+    now.b.click();
   }
 
   /** 組み終えた（boot の終わり）。送り位置は二枚あとに決まる（putPlace）ので、その次の一枚から溶かす。 */
@@ -141,6 +172,7 @@
       if (KN.app.activeScreen() === HOME && quiet()) try { home = copy(false); } catch (_) { /* 次に隠れるときに */ }
     };
     later(3, () => {
+      if (el) try { again(); } catch (_) { /* 押し直せなければ、もう一度押してもらう */ }
       if (!el || KN.motion.still()) return gone();
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: KN.motion.ms("--m-boot"), easing: "linear" }).finished.then(gone, gone);
     });
