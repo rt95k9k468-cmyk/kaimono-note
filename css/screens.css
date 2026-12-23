@@ -1900,13 +1900,21 @@ button.section-note:active { opacity: var(--press-fade); }
 
 /* 書き込む枠。字は16px——これより小さいと、iOSは押した拍子に画面を
    拡大します（拡大したままでは、次の枠が見えません）。 */
-.diet-slot-memo {
-  margin-left: var(--col); width: auto; min-height: 34px; padding: 2px 0; border: 0;
+.diet-slot:has(> .diet-slot-memo) { padding-bottom: 0; }
+.diet-slot-memo {   /* 右は頁の端まで、下は次の行の罫に重ねる（欄の線と罫が二本並ばない） */
+  margin: 0 calc(-1 * var(--gut)) -1px var(--col); width: calc(100% - var(--col) + var(--gut)); min-height: 34px; padding: 2px var(--gut) 8px 0; border: 0;
   font-size: var(--fs-lg); line-height: var(--lh-body); resize: none; overflow: hidden;
 }
-/* 枠を押すと、その場で書く欄になる（screen-diet.js の editSlotInline）。下に、前に
-   書いた言葉の札を二段——段数は数によらず二段ぶんの高さに決めてある（打つたびに紙が
-   揺れないように）。三段目からは札の箱の中で縦に送る。並びは mealWords の順なので、隠れるのはまれなもの。 */
+/* 枠を押すと、その場で書く欄になる（screen-diet.js の editSlotInline）。名前・絵・数は見る行と同じ高さのまま（--mid は
+   見る行の真ん中）、書いたものの行が欄になる。下に、前に書いた言葉の札を二段——段数は数によらず二段ぶんの高さに
+   決めてある（打つたびに紙が揺れないように）。三段目からは札の箱の中で縦に送る。 */
+.diet-slot-edit { --n: calc(var(--fs-lg) * 1.3); --mid: calc((var(--n) + var(--fs-sub) * 1.4) / 2); gap: 0; padding-top: 8px; }
+.diet-slot-edit.is-blank { --mid: calc(var(--n) / 2); padding-top: calc((var(--row-h-compact) + 4px - var(--n)) / 2); }
+.diet-slot-edit > .diet-slot-head { align-items: flex-start; height: var(--n); }
+.diet-slot-edit :is(.diet-slot-ico, .hl-slot-end) { align-self: flex-start; margin-top: var(--mid); translate: 0 -50%; }
+.diet-slot-edit .hl-slot-end { margin-left: auto; }
+.diet-slot-edit > .diet-slot-memo { padding-top: 0; }
+.diet-slot-edit > .diet-slot-cands { margin: 10px 0 10px var(--col); padding: 0; height: calc(2 * 40px + 6px); }
 .diet-slot-cands {
   flex-wrap: wrap; align-content: flex-start; gap: 6px;
   /* 三段目からは縦に送って見られる（高さは固定のまま。紙は揺れない）。 */
@@ -2288,13 +2296,14 @@ a.btn { text-decoration: none; }
 .arc-door > .arc-season-main { display: none; padding: var(--sp-4) var(--gut) 0; }
 .arc-door.is-open > .arc-season-main { display: flex; }
 .arc-door .arc-season-row:nth-child(2) { display: none; }   /* 候の名は扉が言っている */
-/* 棚：日記のある年を数字のまま並べる（どの年も同じ大きさ。今年だけその日の色）。右の端に偶然の一日。 */
-.arc-shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-5); padding: var(--sp-4) var(--gut) 0; }
+/* 棚：日記のある年を数字のまま並べる（どの年も同じ大きさ。今年だけその日の色）。右の端に偶然の一日（入らなければ次の段の頭）。 */
+.arc-shelf, .arc-shelf > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.arc-shelf { justify-content: space-between; padding: var(--sp-4) var(--gut) 0; }
 .arc-spine { min-height: 44px; color: var(--c-text-3); transition: opacity var(--m-state) var(--ease); }
 .arc-spine:active { opacity: var(--press-fade); }
 .arc-spine b { font: 700 calc(34px * var(--fs-k)) / 1 var(--font-num); }
 .arc-spine.is-now { color: var(--c-fig); }
-.arc-shelf .arc-any { margin-left: auto; align-self: center; padding: 0; background: none; color: var(--c-ink); font-size: var(--fs-md); }
+.arc-shelf .arc-any { align-self: center; padding: 0; background: none; color: var(--c-ink); font-size: var(--fs-md); }
 /* 一年の一冊・月の頁・小口（構5・js/season-book.js）。升と頁の写しは .ima-page を使い回す。小口は送る器の中で留まる（sticky）。 */
 .sb { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .sb-pages { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -3897,7 +3906,7 @@ textarea.note-title-in {
   bottom: calc(var(--sp-2) + var(--note-safe));
   height: var(--note-tools-h);
   align-items: center;
-  padding: 0 var(--sp-1);
+  padding: 0 0 0 var(--sp-1);   /* 右は＋が端まで覆う（すき間から、下を通る絵の切れ端がのぞいた） */
   border-radius: var(--r-md);
   background: var(--c-sheet);
   box-shadow: var(--shadow-2);
@@ -3906,8 +3915,10 @@ textarea.note-title-in {
 .note-tools::-webkit-scrollbar { display: none; }
 .note-tools > .note-tool:first-child { margin-inline-start: auto; }
 /* 右端の＋は用途がちがう（中にノートを足す）ので、縦線で分けて右に留める（送っても見える）。 */
-.note-tools > .note-tool-add { position: sticky; right: 0; margin-inline-start: auto; margin-inline-end: 0; background: var(--c-sheet); }
-.note-tool-add::before { content: ""; position: absolute; left: -2px; top: 10px; bottom: 10px; width: 1px; background: var(--c-border-2); }
+.note-tools > .note-tool-add { position: sticky; right: 0; flex: 0 0 44px; margin-inline-start: auto; margin-inline-end: 0; background: var(--c-sheet); }
+/* 電話では七つ半。半分見えた絵が、まだ続くと言う。 */
+@media (max-width: 639.98px) { .note-tools > .note-tool:not(.note-tool-add) { flex: 0 0 calc((100% - 46px) / 7.5); max-width: none; } }
+.note-tool-add::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--c-border-2); }
 .sheet.is-note.is-writing .note-tools { display: flex; }
 /* 広い紙では本文の列（--note-measure）に少し足した幅で真ん中に（紙いっぱいだと道具が散らばる）。 */
 .sheet.is-note:not(.is-wide) .note-tools {

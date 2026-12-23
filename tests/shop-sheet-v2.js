@@ -258,7 +258,7 @@ const { open, checker } = require("./lib");
       say: [...document.querySelectorAll(".toast")].map((x) => x.textContent.trim()).join("|") }; }, main);
   };
   const p1 = await typed("保存");
-  t.check("値段を打って「保存」＝値段も記録（元に戻すつき）。鍵盤の上に主の釦は一つ", p1.add === 1 && p1.has && !p1.open && /148 を記録/.test(p1.say) && /元に戻す/.test(p1.say) && !p1.two, JSON.stringify(p1));
+  t.check("値段を打って「保存」＝値段も記録（元に戻すつき）。鍵盤の上に主の釦は一つ", p1.add === 1 && p1.has && !p1.open && /¥148/.test(p1.say) && /元に戻す/.test(p1.say) && !p1.two, JSON.stringify(p1));
   await page.locator(".toast button", { hasText: "元に戻す" }).last().click(); await page.waitForTimeout(300);
   t.check("その「元に戻す」で外れる", await page.evaluate(() => KN.store.getProduct(window.__pid).prices.length === window.__n));
   const p2 = await typed("×");

@@ -2584,7 +2584,6 @@
     const words = store.mealWords(sl.id);
     const fold = U.foldKana;
     const kEl = row.querySelector(".diet-slot-kcal");
-    const kcalText = kEl ? `${kEl.textContent}kcal` : "";
     /* 前に推した食品の数（store.foodMemory）。札に添え、打つたびに見出しの kcal も当て直す。 */
     const mem = store.foodMemory();
     const memK = (w) => { const e = mem.get(store.foodKey(w)); return e ? e.kcal : null; };
@@ -2592,20 +2591,18 @@
       .filter((it) => it.slot === sl.id).reduce((n, it) => n + it.kcal, 0);
     const baseK = ((D.slotTotals(day) || {})[sl.id] || 0) - guessK();
     const box = node(html`
-      <div class="diet-slot diet-slot-edit" data-slot="${sl.id}">
+      <div class="diet-slot diet-slot-edit ${saved ? "" : "is-blank"}" data-slot="${sl.id}">
         <div class="diet-slot-head">
           <span class="diet-slot-ico">${icon(sl.ico)}</span>
           <b class="diet-slot-name">${sl.label}</b>
-          <span class="diet-slot-kcal mono-num">${kcalText}</span>
+          <span class="hl-slot-end" ${kEl ? "" : "hidden"}><b class="diet-slot-kcal mono-num">${kEl ? kEl.textContent : ""}</b><small>kcal</small></span>
         </div>
         <textarea class="textarea diet-slot-memo grow-field" rows="1" spellcheck="false" data-yomi
                   autocapitalize="sentences" aria-label="${sl.label}に食べたもの"
                   placeholder="${SLOT_PLACEHOLDER}">${saved}</textarea>
-        <div class="chip-row diet-slot-cands" role="group" aria-label="前に書いたもの"></div>
+        <div class="chip-row diet-slot-cands" role="group" aria-label="前に書いたもの" hidden></div>
       </div>
     `);
-    /* 前に書いた言葉がまだ一つも無い枠では、札の二段ぶん（約94px）を空けて待たない（開いているあいだは増えない）。 */
-    if (!words.length) box.querySelector(".diet-slot-cands").hidden = true;
     row.replaceWith(box);
     const ta = box.querySelector("textarea");
     const cands = box.querySelector(".diet-slot-cands");
@@ -2681,6 +2678,8 @@
       const key = list.join("\n");
       if (key === shown) return;   // 同じ札なら組み直さない（押している札が指の下から消えないように）
       shown = key;
+      /* 二段ぶんの高さは、札がはじめて出るまで空けない（出たあとは、打つたびに揺れないよう空けたまま）。 */
+      if (list.length && cands.hidden) KN.motion.reveal(box, true, () => { cands.hidden = false; });
       cands.textContent = "";
       list.forEach((w) => {
         const k = memK(w);
@@ -2765,7 +2764,8 @@
     const headK = box.querySelector(".diet-slot-head .diet-slot-kcal");
     const paintK = () => {
       const n = Math.round(baseK + guessK(ta.value));
-      headK.textContent = n > 0 ? `${n.toLocaleString()}kcal` : "";
+      headK.textContent = n > 0 ? n.toLocaleString() : "";
+      headK.parentElement.hidden = !(n > 0);
     };
     ta.addEventListener("input", () => { grow(ta); paint(); paintK(); });
     ta.addEventListener("click", paint);

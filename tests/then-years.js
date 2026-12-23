@@ -183,12 +183,12 @@ const FORBIDDEN = [
     const root = document.getElementById("screen-archive");
     const r = (q) => { const e = root.querySelector(q); return e ? e.getBoundingClientRect() : null; };
     const log = r(".arc-log"), then = r(".arc-then"), kou = r(".arc-season"), main = r(".day-main"), shelf = r(".arc-shelf"), desk = r(".arc-desk");
-    return { log, then, kou, main, shelf, desk, slide: r(".day-slide"), any: r(".arc-any"), anyIn: !!root.querySelector(".arc-shelf .arc-any") };
+    return { log, then, kou, main, shelf, desk, slide: r(".day-slide"), any: r(".arc-any"), spine: r(".arc-shelf .arc-spine:last-of-type"), anyIn: !!root.querySelector(".arc-shelf .arc-any") };
   });
   let at = await place();
   t.check("電話：いまごろは棚の下・同じ列", at.then && at.shelf && at.then.top > at.shelf.bottom && Math.abs(at.then.left - at.kou.left) < 2, JSON.stringify(at));
-  t.check("構4b：今日は扉 → 棚 → いまごろ（Daily Log は無い）。どこかの一日は棚の右の端", at.shelf && at.shelf.top >= at.kou.bottom && !at.log
-    && at.anyIn && at.any.right > at.shelf.right - 40, JSON.stringify({ shelf: at.shelf, any: at.any }));
+  t.check("構4b：今日は扉 → 棚 → いまごろ（Daily Log は無い）。どこかの一日は棚の右の端（年と並んで入らなければ次の段の頭）", at.shelf && at.shelf.top >= at.kou.bottom && !at.log
+    && at.anyIn && (at.any.top < at.spine.bottom ? at.any.right > at.shelf.right - 40 : Math.abs(at.any.left - at.shelf.left - 20) < 2), JSON.stringify({ shelf: at.shelf, any: at.any }));
   for (const [w, h] of [[820, 1180], [1440, 900]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(400);

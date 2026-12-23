@@ -2195,8 +2195,8 @@
     if (sig !== shelfSig && KN.yearbook) { shelfSig = sig; shelfYears = KN.yearbook.years(); }
     const years = [...new Set([now].concat(shelfYears))].sort().reverse();
     const el = node(html`
-      <section class="arc-shelf">
-        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"${y === now ? KN.util.raw(' aria-current="true"') : ""}><b>${y}</b></button>`)}
+      <section class="arc-shelf"><div>
+        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"${y === now ? KN.util.raw(' aria-current="true"') : ""}><b>${y}</b></button>`)}</div>
       </section>
     `);
     el.querySelectorAll(".arc-spine").forEach((b) => b.addEventListener("click", () => {
