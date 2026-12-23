@@ -1519,7 +1519,8 @@
   color: var(--c-text-2);
   transition: background var(--m-state) var(--ease), color var(--m-state) var(--ease), scale var(--m-press) var(--ease);
 }
-.seg-btn[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
+/* 選んだ地に transition を付けない：滑り終えて ::before から渡される拍に、灰色から黒へ戻って見える。 */
+.seg-btn[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); transition: color var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .seg-btn:active { scale: var(--press-wide); }
 /* 押したところへ地が滑る（motion.js の「セグメント」。--seg-dx / --seg-sx はもといた地の箱）。
    滑るあいだだけ、地をボタンの後ろの一枚に移す。 */
@@ -1739,9 +1740,9 @@ button.section-note:active { opacity: var(--press-fade); }
 /* 気づいたことと目標：ときどき読み返す一枚。 */
 
 /* 読み下し。打つそばから、入る中身を出します。 */
-.diet-drink-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); padding: 6px 0; font-size: var(--fs-sm); color: var(--c-text-2); }
+.diet-drink-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); padding: 10px 0; border-bottom: 1px solid var(--c-border); font-size: var(--fs-sm); color: var(--c-text-2); }
 .diet-drink-row b { flex: 1 1 100%; font-size: var(--fs-md); color: var(--c-text); }
-.diet-drink-row.is-sum { margin-top: var(--sp-1); border-top: 1px solid var(--c-text); }
+.diet-drink-row.is-sum { margin-top: -1px; border-top: 1px solid var(--c-text); }
 .diet-form > .js-read { margin-left: var(--col); }
 .diet-chips { display: flex; flex-wrap: wrap; gap: 2px; }
 
@@ -1761,8 +1762,8 @@ button.section-note:active { opacity: var(--press-fade); }
 .sheet .drink-fav .chip.is-wide { grid-row: 3; grid-column: 1 / 3; }
 .sheet .drink-fav .chip.is-wide ~ .chip.is-wide { grid-column: 3 / 5; }
 .sheet .drink-fav .chip {
-  flex-direction: column; justify-content: center; gap: 2px;
-  height: 76px; min-width: 0; padding: 0 var(--sp-1);
+  flex-direction: column; justify-content: flex-start; gap: 2px;   /* 下の小さな字の有る無しで、絵と名の高さを変えない */
+  height: 76px; min-width: 0; padding: 10px var(--sp-1) 0;
   overflow: hidden;
 }
 .drink-fav-ico { line-height: 0; flex: none; }
@@ -1771,7 +1772,7 @@ button.section-note:active { opacity: var(--press-fade); }
 .drink-fav-sub { font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 .drink-picks:empty { display: none; }
 .drink-pick { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h); margin-right: calc(-1 * var(--gut)); padding: 4px var(--gut) 4px var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
-.drink-pick-name { flex: 1 1 auto; min-width: 0; font-weight: var(--fw-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drink-pick-name { flex: 1 1 auto; min-width: 0; font-weight: var(--fw-bold); line-height: var(--lh-tight); word-break: keep-all; overflow-wrap: anywhere; }
 .drink-pick .stepper { flex: 0 0 auto; align-self: center; }
 .drink-pick .stepper-value { min-width: 56px; font-size: var(--fs-lg); }
 .drink-pick .stepper-value small { font-size: var(--fs-sm); font-weight: var(--fw-regular); margin-left: 2px; }

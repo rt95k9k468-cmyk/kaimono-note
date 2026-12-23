@@ -1358,7 +1358,7 @@
             onTap: async () => {
               if (!s.appKey) { KN.ui.toast("先に App key を入れてください"); return; }
               if (!db.authUrl()) { KN.ui.toast("先に「Dropbox でゆるす」を"); return; }
-              const code = await KN.ui.prompt({ title: "Dropbox のコード", label: "ゆるしたあとに出てきたコード", okLabel: "つなぐ" });
+              const code = await KN.ui.prompt({ title: "Dropbox のコード", label: "コード", okLabel: "つなぐ" });
               if (code == null || !String(code).trim()) return;
               try {
                 const r = await db.finish(code);

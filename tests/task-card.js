@@ -8,6 +8,7 @@
    - 動きを減らす設定では窓を動かさない（カードのまま）
    - 貼った帯（保存）の地は紙の地と同じ（＋のカード・.is-card）。暗い面の頭の点は丸の中の絵と同じ色
    - 足もとの「保存」は、変えるまで「閉じる」。中身が一番上なら、紙のどこを下へ引いても閉じる（指）
+   - 手順を足しても消しても、紙と段は跳ばずに寄せる（ui.js の flow）
    - 席1 に線の下の札は無い（構4b の二つめ。構3 の札は外した）
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/task-card.js */
 const { open, checker } = require("./lib");
@@ -423,6 +424,32 @@ const { open, checker } = require("./lib");
       return out;
     });
     t.check("くり返し・予定には置かない。日の無いものは「今日へ」", quiet.repeat === "閉じる" && quiet.event === "閉じる" && quiet.later === "今日へ,閉じる", JSON.stringify(quiet));
+  }
+
+  /* ---- 紙の中で段が増えても減っても、跳ばない（ui.js の flow）：動きの頭では押す前の所に居て、終わりには印が残らない ---- */
+  {
+    await page.evaluate(() => KN.screens.todo.open(KN.store.addTodo({ title: "段の用事", due: KN.util.todayKey() }).id));
+    await page.waitForTimeout(900);
+    const tap = (sel) => page.evaluate(async (q) => {
+      const s = document.querySelector(".sheet.is-open"), add = s.querySelector(".js-sub-add"), frame = () => new Promise((r) => requestAnimationFrame(r));
+      const at = () => [s, add].map((e) => Math.round(e.getBoundingClientRect().top));
+      const from = at();
+      s.querySelector(q).click();
+      await frame(); await frame();
+      const an = [s, ...s.querySelectorAll("*")].flatMap((e) => e.getAnimations()).filter((a) => a.constructor === Animation);
+      an.forEach((a) => { a.pause(); a.currentTime = 0; });
+      const head = at(), line = s.querySelector(".js-sub"), dim = line ? +getComputedStyle(line.closest(".js-subs > *, .d-card > *") || line).opacity : null;
+      const foot = Math.abs(s.getBoundingClientRect().bottom - s.querySelector(".sheet-foot").getBoundingClientRect().bottom);
+      an.forEach((a) => a.finish());
+      await new Promise((r) => setTimeout(r, 120));
+      return { n: an.length, from, head, end: at(), dim, foot, left: s.classList.contains("is-flow") };
+    }, sel);
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+    const more = await tap(".js-sub-add"), less = await tap(".js-sub-del");
+    t.check("手順を足すと、紙も段も押す前の所から寄せる（跳ばない）", more.n > 1 && near(more.from, more.head) && !near(more.from, more.end) && !more.left, JSON.stringify(more));
+    t.check("手順を消しても、押す前の所から寄せる。帯は紙の下の端のまま", less.n > 1 && near(less.from, less.head) && !near(less.from, less.end) && less.foot <= 2 && !less.left, JSON.stringify(less));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
   }
 
   /* ---- 構4b の二つめ：席1 の線の下の札は外した（今日の用事は席3 の時間割で済ませる） ---- */

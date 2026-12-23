@@ -1616,6 +1616,47 @@
     };
   }
 
+  /* 紙の中で段が増える・減るとき、跳ばずに寄せる。押した拍の前後で居場所を測り、紙の背を伸び縮みさせ、動いた段は
+     前の所から滑らせ、新しい段は薄れて入る。辿るのは背が変わった入れものの中だけ。作り直された行は、同じ字・同じ順の
+     前の行とみなす（みなさないと、変わっていない行まで点滅する）。 */
+  let flowing = [];
+  function flow() {
+    const s = [...document.querySelectorAll("#sheet-root > .sheet.is-open")].pop();
+    if (!s || KN.motion.still() || s.matches(".is-write, .is-note") || s.getAnimations().some((a) => a.transitionProperty)) return;
+    const seen = (e) => e.getClientRects().length > 0, was = new Map();
+    const at = (e) => { const r = e.getBoundingClientRect(); return { y: r.top, h: r.height, p: e.parentElement, c: e.classList[0] }; };
+    [s, ...s.querySelectorAll(":not(svg *)")].forEach((e) => { if (seen(e)) was.set(e, at(e)); });
+    requestAnimationFrame(() => {
+      if (!s.classList.contains("is-open")) return;
+      flowing.forEach((a) => a.cancel());
+      s.classList.remove("is-flow");
+      const A = was.get(s), B = at(s), go = [], walk = (p, up) => {
+        const kids = [...p.children].filter(seen), old = [...was].filter(([o, v]) => v.p === p && !o.isConnected);
+        if (kids.length > 60) return;   // 長い一覧（絵を選ぶ紙）は、入れ替わりを追わない
+        [1, 0].forEach((same) => kids.forEach((e) => {
+          const i = was.has(e) ? -1 : old.findIndex(([o, v]) => v.c === e.classList[0] && (!same || o.textContent === e.textContent));
+          if (i >= 0) was.set(e, old.splice(i, 1)[0][1]);
+        }));
+        kids.forEach((e) => {
+          const foot = e.matches(".sheet-foot");
+          if (foot && (B.h < A.h || getComputedStyle(e).position === "sticky")) return;   // 帯は組みのほうで下の端に付いている
+          const a = was.get(e), b = at(e), d = a && a.y - b.y;
+          if (!a || Math.abs(d - up) >= 1) go.push([e, a ? [{ translate: `0 ${d - up}px` }, {}] : [{ opacity: 0 }, { opacity: 0, offset: .7 }, {}]]);
+          if (a && !foot && (e.matches(".sheet-body, .sheet-body > *") || (Math.abs(a.h - b.h) >= 1 && !e.matches("button, .input, svg")))) walk(e, d);
+        });
+      };
+      walk(s, A.y - B.y);
+      const o = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
+      flowing = go.map(([e, k]) => e.animate(k, o));
+      if (Math.abs(A.h - B.h) < 1) return;
+      const tall = s.animate([{ height: `${A.h}px` }, { height: `${B.h}px` }], o);
+      s.classList.add("is-flow");
+      tall.onfinish = () => s.classList.remove("is-flow");
+      flowing.push(tall);
+    });
+  }
+  ["click", "change"].forEach((n) => document.addEventListener(n, flow, true));
+
   /* ---------------- 済ませた瞬間（docs/motion.md「済ませる」） ---------------- */
 
   /** 押した丸のまわりに、時計の目盛りが十二、外へ伸びて消える。褒賞ではなく相槌——済ませたときだけ。 */
@@ -2498,7 +2539,7 @@
 
       const addChip = node(html`<button type="button" class="chip" aria-label="お店を追加">${icon("plus")}${stores.length ? "" : " お店を追加"}</button>`);
       addChip.addEventListener("click", async () => {
-        const name = await prompt({ title: "お店を追加", label: "お店の名前", placeholder: "店名" });
+        const name = await prompt({ title: "お店を追加", label: "名前", placeholder: "店名" });
         if (!name) return;
         const rec = KN.store.addStore(name);
         stores.length = 0;
@@ -2941,19 +2982,9 @@
 
   /* ---------------- 文字でさがす：上に隠してあるバー ----------------
 
-     バーは**いつもそこにあります**が、いつもは見えません。題（.topbar）の
-     すぐ下、画面のいちばん上に置いてあって、その画面を開いた時点で、
-     ちょうどその一段ぶんだけ先へ送ってあります。.topbar は貼りついて
-     いるので、送られたバーはその裏に隠れます。少し下へ引けば出てくる
-     ——iOS のメールや写真と同じ、「上に隠してある」やり方です。
-
-     隠すのに hidden を使っていたころは、虫めがねを押さないと在ることが
-     分かりませんでした。いまは押さなくても、下へ引けば出てきます。
-     虫めがねはそのまま残します——出すのに一番速い道でもあるので。
-
-     引ける余地が無い画面（中身が一画面に収まっている）では、送れないので
-     出したままになります。探すものが無いくらい短い一覧なので、それで
-     困りません。
+     バーは**いつもそこにある**が、いつもは見えない。題（.topbar）のすぐ下に置き、画面を開いた時点でその一段ぶん
+     先へ送ってある——貼りついた題の裏に隠れ、少し下へ引けば出てくる（iOS のメールや写真と同じ）。虫めがねは
+     一番速い道なので残す。引ける余地が無い画面（中身が一画面に収まる）では、送れないので出したまま。
 
      @param els  { screen, searchBtn, searchWrap, search, searchClear, mine? }
                  mine … 虫めがねを他の画面と分け合うとき、押されたのが自分の番か
