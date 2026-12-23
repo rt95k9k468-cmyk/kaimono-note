@@ -1,73 +1,16 @@
 /* =========================================================
-   くらしノート — 紙を横に払って、日を送る
+   くらしノート — 紙を横に払って、日を送る（詳しくは docs/calendar-swipe.md）
 
-   やること・daily・ダイエットの三つは、どれも**一日ぶんの紙**を出して
-   います。隣の日へ行く道は暦にもありますが、「昨日はどうだったか」を見る
-   のに毎回上まで戻るのは遠い。紙そのものを払えば、日が動きます。左へ
-   払えば次の日、右へ払えば前の日——紙をめくる向きと同じです。
+   三画面で分け合う一つの仕掛け。画面が答えるのは四つ：いま見ている日（`day`）、隣（`step`）、その日の紙の組み方（`slide`）、
+   決まったら何をするか（`commit`）。紙が日で変わらない買うものは `slide` を渡さず、紙は指に少しついて戻るだけ。
 
-   ここは、その手つきだけを持ちます。**三画面で分け合う一つの仕掛け**です
-   ——書き写すと、片方だけを直した日に三つの紙が違う動きをします。画面が
-   答えるのは四つだけ：いま見ている日は何か（`day`）、その隣はどこか
-   （`step`）、その日の紙をどう組むか（`slide`）、行き先が決まったら何を
-   するか（`commit`）。
-
-   買うものは四つめの使い手です。あの紙は日で
-   中身が変わらないので `slide` を渡しません——紙は指に少しついて戻る
-   だけで、動くのは題と暦の日です（下の「隣の紙を持たない画面」）。
-
-   ■ 受け口は紙ぜんぶ（`surface`）。器（`viewport`）は幅を測る相手。動くのは本物の紙そのもの。
-
-   ■ 隣の紙は、**指が触れる前に、DOM の外で**組んでおく
-
-   組み直しが済んで**暇になった拍**（`requestIdleCallback`）に、隣の
-   二枚を一枚ずつ組んで控えておきます（控え＝`ready`）。横だと決まった
-   瞬間にその場で二日ぶんを組むと、払いはじめが長タスクになる。
-
-   **「ふだんの DOM には、今日の紙しか居ません」は、そのままです**
-   ——控えは `document` に繋がっていないので、`.tl-list` や `.tl-now` の
-   ような「一枚しか無いはず」を探している側は、一枚も掴めません。
-
-   ■ 差し込む瞬間の重さ
-
-   **画面に置くこと**の費用は残る（効かなかった試しは docs/calendar-swipe.md）。
-   効くのは**器の中身を、いつも合成レイヤーにしておく**こと。
-   めくるの紙も一枚ずつ層に（screens.css）。
-
-   ■ 払い終わりに、画面を組み直さない
-
-   滑りきった一枚を**真ん中に据えて**（`adopt`）、その紙そのものを
-   `commit` の二つめとして渡します。画面の側は、**変わったものだけ**を
-   塗り直せば済みます——日付の題と、暦の輪と、「いま」の線。
-
-   据えたあと、**さっきまでの真ん中はそのまま控えに回します**（新しい日の
-   反対側の隣なので）。その先の一枚は、指を離して滑っているあいだに
-   組みます（`prebuild`。滑りは合成で走るので、JS が働いていても紙は
-   止まりません）。続けて二度払っても、二度めの指はもう差し込むだけです。
-
-   ■ 滑っている最中に、もう一度払える
-
-   行き先へ滑っている途中に払い直すと、**そこへ着いたことにして**続きをそこから（二度で二日）。
-
-   ■ 向きの決め方——縦は下に譲るが、早まって手放さない
-
-   横は `AXIS_X`（6px）動いて、横が縦の `SLANT`（0.7）倍あれば横です
-   ——水平から55°まで。縦と決めるのは `AXIS_Y`（10px）動いてから
-   （早く決めると、親指が着地で少し縦に転がっただけで横の払いを取らない）。
-   それまでに本当に縦なら、ブラウザが送りを始めて pointercancel を
-   よこすので、こちらが決める必要もありません。
-
-   横と決めたら、`touchmove` を止めます（`preventDefault`）。止められるのは
-   pointermove ではなく touchmove のほうで、止めないと斜めの払いの途中で
-   ブラウザが縦の送りを始めて、指を取り上げます（cal-peek と同じ話）。
-
-   ■ 行くか戻るかは、離す前の動きで
-
-   速さは最後の二点ではなく、離す前の `VEL_MS`（90ms）の動きから測ります。
-   最後の一回の動きは小さく揺れやすく、勢いよく払ったのに「遅い」と読まれる。
-   止まってから離した指の速さは 0。
-   速く払っていれば、短くても行きます。**払った向きが、引いてきた向きと
-   逆なら戻ります**（引いてから引き返した）。
+   ・受け口は紙ぜんぶ（`surface`）。器（`viewport`）は幅を測る相手。器の中身はいつも合成レイヤーに（screens.css）。
+   ・隣の二枚は、指が触れる前の暇な拍に DOM の外で組んでおく（控え＝`ready`）。ふだんの DOM には、いまの日の紙しか居ない。
+   ・払い終わりに組み直さない：滑りきった一枚を真ん中に据え（`adopt`）、さっきまでの真ん中は控えへ回す。
+     その先の一枚は滑っているあいだに組む（`prebuild`）。滑っている途中に払い直すと、着いたことにして続ける。
+   ・横は 6px 動いて横が縦の 0.7 倍あれば横（水平から55°まで）。縦と決めるのは 10px から——早く決めると、親指が着地で少し
+     転がっただけで横の払いを取らない。横と決めたら `touchmove` を止める（pointermove では止まらず、ブラウザが指を取り上げる）。
+   ・速さは離す前の 90ms から（最後の二点は揺れやすい）。払った向きが引いてきた向きと逆なら戻る。
    ========================================================= */
 (function () {
   "use strict";
@@ -112,6 +55,8 @@
    * @param {Function} o.step     (day, dir) => 隣の日のキー。行けないなら null
    * @param {Function} [o.slide]  (day) => その日の紙（隣を組むために呼びます）。
    *                              渡さなければ、紙は指に少しついて戻るだけ。
+   * @param {Function} [o.mark]   (day) => 行き先が決まった拍に、紙の外（暦の輪・題）を先に動かす。まだ `commit` の前
+   *                              ——`o.day` は前の日のまま。
    * @param {Function} o.commit   (day, kept) => 行き先が決まった。`kept` は
    *                              **滑りきってそこに居る紙そのもの**です
    *                              （真ん中に据えてあります）。受け取った側は
@@ -490,11 +435,7 @@
            ——transform を素に戻す `adopt` と、ここで書き直すのは同じ拍の中
            なので、途中の姿は描かれません。 */
         const off = cur - xOf(s.which);
-        const kept = adopt(s.which, s.key);
-        /* 画面は、掴んでいるあいだ組み直しを止めています。月をまたいだ
-           ときのように組み直しの要る着き方もあるので、渡すあいだだけ外す。 */
-        if (o.lock) o.lock(false);
-        o.commit(s.key, kept);
+        land(s);
         if (!track.isConnected) { id = null; axis = null; return; }  // 組み直された
         if (o.lock) o.lock(true);
         track.style.transform = `translate3d(${off}px,0,0)`;
@@ -637,20 +578,29 @@
       if (KN.motion) KN.motion.fire("nav");
       const which = want < 0 ? "back" : "fwd";
       if (!peeks || !peeks[which]) { back(v); return; }
+      leave(which, key, v);
+    };
+
+    /** 行き先が決まった。紙の外（輪・題・刷り色）は同じ拍に動かし（`o.mark`）、紙は滑らせて、着いたら据える。 */
+    function leave(which, key, v) {
       settling = { which, key };
+      if (o.mark) o.mark(key);
       prebuild(key, which);
       settle(which, v).then((done) => {
         if (!done) return;                    // 途中で掴み直された
-        settling = null;
-        /* 滑りきった一枚を、**そのまま真ん中に据えて**渡す。組み直すと、
-           同じ絵をもう一度組むあいだ固まって、次の日が「いきなり出てきた」ように見える。 */
-        const kept = adopt(which, key);
-        if (o.lock) o.lock(false);
-        o.commit(key, kept);
+        land(settling);
         // 画面の側が結局組み直したのなら、track ごと入れ替わっています。
         if (track.isConnected) warm();
       });
-    };
+    }
+    /** 滑りきった（ことにした）一枚を、**そのまま真ん中に据えて**渡す。組み直すと、同じ絵をもう一度組むあいだ固まって、
+        次の日が「いきなり出てきた」ように見える。画面は掴んでいるあいだ組み直しを止めているので、渡す前に外す。 */
+    function land(s) {
+      settling = null;
+      const kept = adopt(s.which, s.key);
+      if (o.lock) o.lock(false);
+      o.commit(s.key, kept);
+    }
 
     /* 滑っている途中の覗き見の紙を押した指は、押したことにしません
        （`inert` を付けない代わり。上の `asPeek`）。据えたあとなら、もう
@@ -682,31 +632,29 @@
        控えを組みはじめます——`warm` の中の `ric` がそれです。 */
     warm();
 
-    /** 隣の日へ一枚送る（パソコンのキーボードの ←→・トラックパッドの横払い。docs/desk.md の段3）。
-        指で払いきって離したのと同じ道（差し込む → 滑る → 据える → commit）。指が乗っている・
-        滑っている最中・行けない向きは送らない。@returns {boolean} 送ったか */
-    function flip(want) {
-      if (id !== null || settling || (o.busy && o.busy()) || !track.isConnected) return false;
-      const key = o.step(o.day(), want);
+    /** 隣の日へ一枚送る（パソコンのキーボードの ←→・トラックパッドの横払い。docs/desk.md の段3）。to … 日の名指し（暦の日を
+        押した）：離れた日でも、その日の一枚が隣から来る。指で払いきって離したのと同じ道（差し込む → 滑る → 据える → commit）。
+        指が乗っている・行けない向きは送らない。滑っている最中は、名指しのときだけ着いたことにして続ける。@returns {boolean} 送ったか */
+    function flip(want, to) {
+      if (id !== null || (settling && (!to || settling.which === "center")) || (o.busy && o.busy()) || !track.isConnected) return false;
+      if (settling) {
+        gen++;
+        land(settling);
+        if (!track.isConnected) return false;   // 組み直された
+      }
+      if (to === o.day()) return true;
+      if (to) want = to > o.day() ? 1 : -1;
+      const key = to || o.step(o.day(), want), which = want < 0 ? "back" : "fwd";
       if (!key) return false;
-      if (KN.motion) KN.motion.fire("nav");
+      if (KN.motion && !to) KN.motion.fire("nav");
       if (nudge) { o.commit(key); return true; }
       measure();
       dx = 0;
       if (o.lock) o.lock(true);
+      if (to) { drop(); ready = { day: o.day(), [which]: slideFor(to) }; }
       mountSide(want);
-      const which = want < 0 ? "back" : "fwd";
       if (!peeks || !peeks[which]) { unmount(); if (o.lock) o.lock(false); return false; }
-      settling = { which, key };
-      prebuild(key, which);
-      settle(which, 0).then((done) => {
-        if (!done) return;
-        settling = null;
-        const kept = adopt(which, key);
-        if (o.lock) o.lock(false);
-        o.commit(key, kept);
-        if (track.isConnected) warm();
-      });
+      leave(which, key, 0);
       return true;
     }
     wired.forEach((w) => { if (w.viewport === viewport || !w.viewport.isConnected) wired.delete(w); });
@@ -715,11 +663,11 @@
     return { warm, drop, flip };
   }
 
-  /** root の中の、見えている器を一枚送る。器が無ければ false。 */
-  function flipIn(root, dir) {
+  /** root の中の、見えている器を一枚送る（to … その日へ。向きは日の前後）。器が無ければ false。 */
+  function flipIn(root, dir, to) {
     for (const w of wired) {
       if (!w.viewport.isConnected) { wired.delete(w); continue; }
-      if (root.contains(w.viewport) && w.viewport.getClientRects().length) return w.flip(dir);
+      if (root.contains(w.viewport) && w.viewport.getClientRects().length) return w.flip(dir, to);
     }
     return false;
   }

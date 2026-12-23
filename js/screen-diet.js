@@ -318,7 +318,7 @@
     /* R4（docs/redesign.md 6節）：四つの札 → 体重と食事 → 今日の食事 → 飲みたくなった → 体重の推移。
        一つの格子に平らに並べ、幅ごとに置き場だけを替える（電話は一列・中身 768px から二段・1180px から三段。screens.css の R4）。 */
     const slide = node(html`
-      <section class="day-slide diet-day ${peek ? "is-peek" : "js-day-card"}" data-day="${day}">
+      <section class="day-slide diet-day ${peek ? "is-peek" : "js-day-card"}" data-day="${day}" data-ink="${U.inkOf(day)}">
         <div class="hl-body js-body-stats"></div>
         <button type="button" class="card hl-hero is-kg js-weight"></button>
         <button type="button" class="card hl-hero is-kcal js-kcal"></button>
@@ -703,16 +703,16 @@
           label: bar.kind === "dry" ? " 飲酒なし" : ` 純アルコール${bar.g}g`,
         };
       },
-      /* 押せば、その日へ移ります。その月のマスは先に輪だけ動かします——
-         組み直しのあとに置き直すと、そのときにはもう新しい枠なので、
-         輪は滑らずに現れることになります。 */
+      /* 押せば、その日へ。盤ごと組み直すので、四角は前の日の升から滑らせる（ringFrom）。 */
       pick: (key, cell, out) => {
+        const was = curDay();
         viewDay = key === U.todayKey() ? null : key;
         const on = U.dayDate(key);
         if (on) calMonth = { year: on.getFullYear(), month: on.getMonth() };
         KN.motion.fire("select");
-        if (!out) KN.calGrid.ring(grid, cell);
         render();
+        KN.calGrid.ringFrom(els.cal.querySelector(".cal-grid"), was);
+        KN.motion.turn(els.body.querySelector(".js-carousel"), key.localeCompare(was));
       },
     });
     if (only) return;                     // 離れたところへ組んだぶん（上を参照）

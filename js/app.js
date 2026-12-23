@@ -246,7 +246,7 @@
       const key = b.dataset.day, scr = KN.screens[active];
       /* その席の「その日へ」。日を持たない席・口の無い席は、共通の日に置いて組み直させる（入る画面が引き取るのと同じ道）。 */
       if (active === "list" || active === "prices") KN.head.shopGo(key);
-      else if (scr && scr.goDay) scr.goDay(key);
+      else if (scr && scr.goDay) scr.goDay(key, true);
       else { U.dayShare.set(key); if (scr && scr.day) scr.render(); }
       paint();
     });

@@ -517,8 +517,10 @@
 
   /** 暦より下（店の札・紙・品数）。日を払ったとき（dayMoved）もここ——紙だけ組むと、店の札が前の日に残り、
       今日へ戻ると札は店のまま一覧は全部になる。 */
+  let paintedDay = "";
   function paint() {
     const items = drawable();
+    paintedDay = KN.head.shopDay() || "";
 
     /* Searching narrows the rows, not the header: the counts above still
        describe the whole trip, because a search is a way of looking at the
@@ -807,7 +809,7 @@
          組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
         <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
-          <h3 class="shelf-head" data-flip="${into === els.body ? "" : into.className}:${cat.id}">${cat.name}</h3>
+          <h3 class="shelf-head" data-flip=":${into === els.body ? "" : into.className}${cat.id}">${cat.name}</h3>
           <div class="item-list"></div>
         </section>
       `);
@@ -862,7 +864,7 @@
 
   function sectionHead(label, count, kind) {
     return node(html`
-      <h2 class="trip-head tk-h trip-head-${kind}" data-flip="${kind}">
+      <h2 class="trip-head tk-h trip-head-${kind}" data-flip=":${kind}">
         <span>${label}</span>
         <span class="cat-head-count tk-h-n">${count}</span>
       </h2>
@@ -1098,7 +1100,7 @@
       <section class="day-bought ${isToday ? "is-today" : ""}" aria-label="${label}">
         ${/* 今日は地の文の小見出し（題・品数・＞。行のカードにしない：ほかの品の枠と紛らわしい）。押すと下に開く。 */""}
         ${isToday
-          ? html`<h2 class="day-bought-head tk-h" data-flip="got"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
+          ? html`<h2 class="day-bought-head tk-h" data-flip=":got"><button type="button" class="day-bought-toggle" aria-expanded="${String(open)}"><span class="got-t">${label}</span><span class="got-n"><span class="cat-head-count">${bought.length}</span>品</span>${icon("chevron")}</button></h2>`
           : html`<h2 class="day-bought-head tk-h">${label} <span class="cat-head-count tk-h-n">${bought.length}</span></h2>`}
         <div class="item-list" ${open ? "" : KN.util.raw("hidden")}></div>
       </section>
@@ -1297,7 +1299,10 @@
   /* 暦で日が動いた（head.js の dayMoved）。組み直すのは紙の中身だけ——
      `render()` だと暦まで組み直して、いま動いている輪が跳ぶので。 */
   function dayMoved() {
-    if (root) paint();
+    if (!root) return;
+    const was = paintedDay;
+    paint();
+    if ([was, paintedDay].some((d) => d < KN.util.todayKey())) KN.motion.turn(els.body, paintedDay.localeCompare(was));   // 先の日はリストのまま（動くものが無い）
   }
 
   KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; }, day: () => KN.head.shopDay() };

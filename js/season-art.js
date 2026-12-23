@@ -284,8 +284,7 @@
   }
 
   /* 色の移り（--m-season）。画面の --season-c（受け継ぐ）はすぐ替え、移すのは背景を塗る要素の --season-k
-     （受け継がない）だけ——毎フレーム当てはめ直すのがその一つで済む（docs/log/inspection.md の 1）。CSS の
-     transition にしないのは、.tl-sheet の紙を滑らせる transition を上書きするから。daily の紙は描き直すたびに
+     （受け継がない）だけ——毎フレーム当てはめ直すのがその一つで済む（docs/log/inspection.md の 1）。daily の紙は描き直すたびに
      作り直されるので、移っているあいだに描き直されたら、新しい紙にも同じ時刻から付け直す（途切れない）。 */
   const fades = new WeakMap();   // 画面 → { from, to, t0, dur, on: [[塗る要素, 動き]] }
   const paintersOf = (el, where) => where === "notes" ? [el] : [...el.querySelectorAll(".arc-season-art")];

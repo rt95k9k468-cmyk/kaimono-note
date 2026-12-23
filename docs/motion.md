@@ -75,6 +75,7 @@ JS の動き（Web Animations・毎フレーム）にはその一括が効かな
 | `flipRows` | 変わる | 組み直し（日・面を替えた一拍は見送る） | 行・組の頭・「いま」の旗 | `--m-settle` | — | 見送る |
 | `morphPill` / `morphBack` | 変わる | 行→紙の頭／帰り（やること・品物＝U15） | 丸薬の影 | `--m-sheet-grow`・`--m-settle` | — | 育てない |
 | `growCard` / `shrinkCard` | 変わる | カード・やることの行→紙／帰り | 紙（`clip-path`。外の行へは `translate` も） | `--m-sheet-grow`・`--m-sheet-close` | 塗 | 育てない |
+| `turn`（`KN.motion`） | 移る | 面の札・ノートの面・からだと買うものの日 | 札の下の中身（24px・濃さ .3 から） | `--m-nav` | — | 動かさない |
 | `rollText` | 移る | 題の日付 | 字 | `--m-roll` | 塗（ぼかし） | 転がさない |
 | `crossMarks` | 移る | 席を移る | 暦の印 | `--m-marks` | — | 重ねない |
 | `slideWeek` | 移る | 週を替える | 週の格子 | `--m-nav` | — | 滑らせない |
@@ -612,7 +613,8 @@ Enough?」CHI 2013／Apple WWDC 2018「Designing Fluid Interfaces」／WebKit Bu
   閉じるときは開いたまま縮めてから `open` を外す。daily の一件の道具も（`reveal`。出し入れは同じ曲線）。
 - **セグメント（`.seg`）の選んだ地は、押したところへ滑る**（`motion.js`。組み直したあと押した場所の新しいボタンへ
   `--seg-dx`/`--seg-sx` と `.is-seg-slide`。滑るあいだだけ地を `::before` へ）。
-- ノートの面の移り（ホーム⇄問い⇄すべて）は内容が少し寄って入る（`faceIn`。`translate`——払って戻るの `transform` と分ける）。
+- **面の移りは一本**（`KN.motion.turn(el, dir)`）：中身が行く向きから 24px 寄って入る。今日｜週｜月｜買うもの｜価格 と social の札は、
+  下線が組をまたいで滑るのと同じ所（`motion.js`）が札の下の中身ぜんぶに当てる——**画面からは呼ばない**。ノートの面だけ `faceIn` が呼ぶ。
   払って戻ったときは流さない。**`screen-notes.js` には枝の `slide` が既にある**——名前を重ねない。
 - 答える紙・問いをつくる紙は押したカード（daily は今日の問いの札）から膨らみ、問いのカードへ縮んで戻る（`grow`）。
   問いの面の組み直しは FLIP（`data-flip`）。×は縮んで消えてから store を書く（書けば subscribe が組む。自分で組むと二度組みで FLIP が跳ぶ）。

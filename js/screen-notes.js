@@ -1032,15 +1032,8 @@
     g.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: end, opacity: 0 }], t).onfinish = () => g.remove();
     to.animate([{ opacity: 0, scale: .4 }, { opacity: 0, scale: .4, offset: .6 }, { opacity: 1, scale: 1 }], { ...t, easing: KN.motion.ease("--spring") });
   }
-  /** 面が移る一拍：降りるときは右から、戻るときは左から、少しだけ寄って入る（帯の題はそのまま）。
-      `translate` で動かす（払って戻る edge-back が握る transform と取り合わない。docs/traps.md）。 */
-  function faceIn(dir) {
-    if (!els.body || KN.motion.still()) return;
-    els.body.animate([
-      { opacity: 0, translate: `${dir * 28}px 0` },
-      { opacity: 1, translate: "0 0" },
-    ], { duration: KN.motion.ms("--m-nav"), easing: KN.motion.ease("--ease-out") });
-  }
+  /** 面が移る一拍：降りるときは右から、戻るときは左から（帯の題はそのまま）。 */
+  const faceIn = (dir) => KN.motion.turn(els.body, dir);
   /** 帯の題：ホームは「Notes」、降りた面はその名前と ‹。 */
   function paintTitle() {
     if (!KN.head.notesTitle) return;

@@ -73,6 +73,15 @@
     else if (top - pad < ta.scrollTop) ta.scrollTop = Math.max(0, top - pad);
   }
 
+  /** 紙の閉じた姿を、箱 b（押した物・帰り先）へ重ねる。cx・cy … 開いた紙の真ん中。 */
+  function layOn(el, cx, cy, b) {
+    const put = (k, v) => el.style.setProperty(k, v);
+    put("--sx", `${(b.left + b.width / 2 - cx).toFixed(1)}px`);
+    put("--sy", `${(b.top + b.height / 2 - cy).toFixed(1)}px`);
+    put("--kx", (b.width / el.offsetWidth).toFixed(4));
+    put("--ky", (b.height / el.offsetHeight).toFixed(4));
+  }
+
   /** 押されたところから育てる支度。育てないなら null。 */
   function seedFrom(el) {
     if (!pressed || Date.now() - pressed.t > 800) return null;
@@ -84,10 +93,9 @@
     if (!r.width || !r.height) return null;
     /* いまの transform は translate(-50%, 100%)——**100% ＝ 自分の高さ**
        なので、開いたときの箱は、いま測った箱を高さぶん上へ戻したもの。 */
-    const cx = r.left + r.width / 2;
-    const cy = r.top - r.height / 2;
-    el.style.setProperty("--sx", `${(pressed.x - cx).toFixed(1)}px`);
-    el.style.setProperty("--sy", `${(pressed.y - cy).toFixed(1)}px`);
+    const o = pressed.el && pressed.el.getBoundingClientRect();
+    layOn(el, r.left + r.width / 2, r.top - r.height / 2, o && o.width ? o : { left: pressed.x - 22, top: pressed.y - 22, width: 44, height: 44 });
+    el.classList.toggle("is-ink", pressed.fab);
     /* 畳んだ姿は、**動きを止めたまま**確定させます。三行とも要ります。
 
        ここを一行でも落とすと、これまでどおり下からせり上がるだけになります
@@ -133,7 +141,7 @@
     const f = fab && fab.getBoundingClientRect();
     const y = f && f.top + f.height / 2;
     if (!f || !f.width || y >= window.innerHeight || y <= 0) return null;
-    return { fab, x: f.left + f.width / 2, y };
+    return { fab, box: f };
   }
   function aimHome(el, seen, homeOf) {
     let live = fabAt();
@@ -144,7 +152,8 @@
       const t = homeOf();
       const b = t && t.isConnected && t.getBoundingClientRect();
       const y = b && b.top + b.height / 2;
-      at = b && b.width && y > 0 && y < window.innerHeight ? { fab: t, x: b.left + b.width / 2, y } : null;
+      at = b && b.width && y > 0 && y < window.innerHeight ? { fab: t, box: b } : null;
+      el.classList.remove("is-ink");   // ＋の四角ではない所へは、薄れて帰る
       live = at && !document.documentElement.classList.contains("kb-open") ? at : null;
     }
     if (!at) return null;
@@ -160,10 +169,7 @@
       el.style.maxHeight = "none";
       r = el.getBoundingClientRect();
     }
-    const cx = r.left + r.width / 2 - (m.e + el.offsetWidth / 2);
-    const cy = r.top + r.height / 2 - m.f;
-    el.style.setProperty("--sx", `${(at.x - cx).toFixed(1)}px`);
-    el.style.setProperty("--sy", `${(at.y - cy).toFixed(1)}px`);
+    layOn(el, r.left + r.width / 2 - (m.e + el.offsetWidth / 2), r.top + r.height / 2 - m.f, at.box);
     return at.fab;
   }
 
@@ -446,7 +452,7 @@
      右へ寄り、丸は赤く、閉じ終わる一コマで本物へ跳ぶ。全部を写すと重いので、
      外へ出すと食い違う項目だけ（行のふつう・いま・ごろ・済みで洗い出した）。 */
   const BAKE = ["position", "left", "top", "right", "bottom", "display", "grid-template-columns", "grid-template-rows",
-    "width", "height", "min-width", "min-height", "font-size", "line-height", "font-weight", "letter-spacing",
+    "width", "height", "min-width", "min-height", "font-size", "line-height", "background-repeat", "font-weight", "letter-spacing",
     "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left",
     "border-top-left-radius", "border-top-right-radius", "border-bottom-left-radius", "border-bottom-right-radius",
     "overflow-x", "overflow-y", "z-index", "background-color", "background-image", "background-size", "background-position",
@@ -580,7 +586,7 @@
     const frames = (r) => [{ transform: from.transform, opacity: 1 }, { opacity: 1, offset: .6 }, { transform: cardShift(s, r), opacity: 0 }];
     const timing = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle"), fill: "forwards" };
     const run = el.animate(frames(b), timing);
-    kids(el).forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0, offset: .5 }, { opacity: 0 }], timing));
+    kids(el).forEach((k) => k.animate([{ opacity: 1 }, { opacity: 0, offset: .16 }, { opacity: 0 }], timing));   // 縮む前に消える（字をつぶして見せない）
     const g = cardGhost(card, b, z + 1, grow.hide, grow.bake);
     const fade = g.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], timing);
     card.style.visibility = "hidden";
@@ -1084,22 +1090,6 @@
     /* 押されたところから育てます（育てないなら null で、これまでどおり
        下からせり上がります）。 */
     const seed = grow && grow.from ? null : seedFrom(el);
-    if (seed) {
-      /* 押した丸から、いちど光がにじみ出ます。紙が育ちきるまでの一拍を、
-         ＋のあった場所が受け持つためのものです——紙が小さいあいだ、画面に
-         「どこから来たのか」を言うものが他にありません。
-         重ね順は覆いと同じ数にして、DOM の順で覆いの上・紙の下に置きます。 */
-      const bloom = node(html`<i class="sheet-bloom" aria-hidden="true"></i>`);
-      bloom.style.left = `${seed.x}px`;
-      bloom.style.top = `${seed.y}px`;
-      bloom.style.zIndex = String(floor + depth * 2);
-      sheetRoot().append(bloom);
-      /* 光は紙が育ちきるまでのあいだだけ。長さは CSS 側（--m-sheet-grow）
-         から出します——光は「紙より先に終わる」ことが決めごとなので、
-         紙の速さを直したら一緒についてこないと意味がありません。 */
-      setTimeout(() => bloom.remove(), KN.motion.ms("--m-sheet-grow") + 100);
-    }
-
     // Next frame so the transition runs.
     let unmorph = null;
     /* カードから膨らむときは、紙はカードの箱へ重ねたところから開いた場所へ広がります（growCard）。 */
@@ -1108,7 +1098,7 @@
     const begin = () => {
       if (grown && !closed && el._refit) el._refit();
       /* 行の丸薬から伸びるのは、押した点から育つときと、行から広がるとき（やること）。 */
-      if ((seed || grown) && morph && !closed) unmorph = morphPill(morph, el, floor + 1 + depth * 2);
+      if ((seed || grown) && morph && !closed) unmorph = morphPill(morph, el, floor + 3 + depth * 2);   // 絵は行の写しより上
       backdrop.classList.add("is-open");
       el.classList.add("is-open");
       if (!closed) toastsAside();
@@ -1117,7 +1107,7 @@
        足し終えたあと＝microtask）——次のコマで丸薬の影武者を組むと、動き出しの一コマが落ちる。 */
     if (grown) queueMicrotask(begin); else requestAnimationFrame(begin);
 
-    let closed = false;
+    let closed = false, thrown = false;
     function close() {
       if (closed) return;
       closed = true;
@@ -1126,7 +1116,7 @@
       const flying = unmorph && unmorph.flying();
       if (unmorph) unmorph();
       if ((seed || grown) && opts && opts.morph && opts.morph.back && !flying && !still()) {
-        morphBack(opts.morph, floor + 1 + depth * 2);
+        morphBack(opts.morph, floor + 3 + depth * 2);
       }
       /* カードへ縮んで帰る紙は、CSS の帰り道を走らせません（帰り道は
          onClose のあと、一覧を組み直してから決める。下の shrinkCard）。 */
@@ -1139,6 +1129,9 @@
         el.style.transition = "none";
       }
       /* カードへ縮む紙（ノート）は、＋ではなくカードへ帰る。 */
+      /* × を指で押すと、頭を掴んだ後始末（release の戻す滑り）が style に残っている。外さないと CSS の帰り道が効かず、
+         紙がその場で消える（指の端末だけ）。下へ払って閉じるときは、その滑りのまま。 */
+      if (!thrown && !shrinks) el.style.transition = "";
       const home = seed && (seed.fab || homeOf) && !shrinks && !still() && el.classList.contains("is-from-origin")
         ? aimHome(el, seed.home, homeOf) : null;
       if (home) el.classList.add("is-homing");
@@ -1301,7 +1294,8 @@
       /* 下へ払って閉じるときは、**下へ帰します**。指が下へ送ったものが
          ＋のほうへ飛んで戻るのは、いま自分がした動きと逆なので。
          そのまま下まで滑らせながら閉じにいきます。 */
-      el.classList.remove("is-from-origin");
+      el.classList.remove("is-from-origin", "is-ink");
+      thrown = true;
       /* カードへ縮んで帰る紙は、払った場所から縮みます（shrinkCard）。 */
       const ms = grow && grow.back && !still() ? 0 : slideTo(h);
       tryClose();
@@ -1310,6 +1304,7 @@
          居ることになります。 */
       setTimeout(() => {
         if (closed || !el.isConnected) return;
+        thrown = false;
         dy = h; vy = 0;
         const back = slideTo(0);
         setTimeout(() => { if (!closed) el.style.transition = ""; }, back + 20);
@@ -1557,9 +1552,9 @@
     return () => {
       const rows = [...host.querySelectorAll(selector)].filter((el) => el.dataset.flip);
       if (!rows.length || !first.size) return;
-      const fresh = rows.filter((el) => !first.has(el.dataset.flip));
-      // 半分より多くが新顔なら、これは編集ではなく行き先の変更です。
-      if (fresh.length > rows.length / 2) return;
+      // 半分より多くが新顔なら、これは編集ではなく行き先の変更です（数えるのは行だけ。頭と旗の印は : で始まる）。
+      const own = rows.filter((el) => el.dataset.flip[0] !== ":");
+      if (own.filter((el) => !first.has(el.dataset.flip)).length > own.length / 2) return;
 
       /* **測るのを先に、まとめて。** 一行ずつ「測って→ずらして」と交互にすると、ずらした
          行のせいで次の行を測るたびに並べ直しが入ります（四十行で四十回。docs/motion.md の

@@ -151,5 +151,12 @@
     if (jump || first) requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove("is-jump")));
   }
 
-  KN.calGrid = { fill, monthGridFor, landing, ring };
+  /** 盤ごと組み直す画面で日を押した：四角は、前に見ていた日の升から滑ってくる（輪の px は transform なので translate で足す）。 */
+  function ringFrom(grid, day) {
+    const r = grid && grid.querySelector(".cal-ring"), a = grid && grid.querySelector(`[data-day="${day}"]`), b = grid && grid.querySelector(".is-here");
+    if (r && a && b && a.offsetWidth && !KN.motion.still()) r.animate([{ translate: `${a.offsetLeft - b.offsetLeft}px ${a.offsetTop - b.offsetTop}px` }, { translate: "0 0" }],
+      { duration: KN.motion.ms("--m-reorder"), easing: KN.motion.ease("--ease-out") });
+  }
+
+  KN.calGrid = { fill, monthGridFor, landing, ring, ringFrom };
 })();

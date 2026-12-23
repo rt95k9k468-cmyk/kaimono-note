@@ -168,7 +168,7 @@
       const today = todayKey();
       const d = KN.util.dayDate(today);
       setCalMonth(d.getFullYear(), d.getMonth(), true);
-      if (oneDay()) { goDay(today, -1); return; }
+      if (oneDay()) { goDay(today); return; }
       markDay(today, true);
       jumpToDay(today);
     });
@@ -2479,7 +2479,7 @@
     /* 紙を横に払っているあいだは、組み直しません（day-swipe.js が上げ下げ
        します）。指の下で紙が組み直されると、掴んでいたものが別の絵に
        なります。 */
-    if (swiping) return;
+    if (swiping) { missed = true; return; }
     takeSharedDay();
     renderBody();
     /* どの面か（幅の広い画面で、今日だけ道と時間割を左右に並べる。screens.css の「幅の広い画面」）。 */
@@ -2738,7 +2738,9 @@
   /* 月の面。押せば暦が月の段に開き、下はその月の予定・締切を日ごとに。暦を畳めば週の面へ。 */
   const monthFace = () => oneDay() && face === "month";
   /** 題が言っている日（一日ずつの紙ならその日、一覧なら印を付けた日）。 */
-  const titleDay = () => (oneDay() && face !== "month" ? shownDay() : (hereDay || todayKey()));
+  const titleDay = () => bound || (oneDay() && face !== "month" ? shownDay() : (hereDay || todayKey()));
+  let bound = null;   // めくっている最中の行き先（紙はまだ前の日。題・輪・刷り色は先に動く）
+  let calMoved = false;
 
   /* 他のタブで日が動いていたら、その日を引き取ります（util の dayShare。
      席を移るとき app.js の show() が置いていきます）。`goDay` と同じ三つ
@@ -2880,12 +2882,16 @@
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.closest("[data-id]").dataset.id, null); return; }
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
-      if (d && d.dataset.day && d.dataset.day !== shownDay()) { haptic(); goDay(d.dataset.day, d.dataset.day > shownDay() ? 1 : -1); }
+      if (d && d.dataset.day && d.dataset.day !== shownDay()) { haptic(); goDay(d.dataset.day); }
     });
     return sec;
   }
 
-  const faceSlide = (d, open) => (monthFace() ? monthSlide(d, open) : weekFace() ? weekSlide(d, open) : daySlide(d, open));
+  const faceSlide = (d, open) => {
+    const el = monthFace() ? monthSlide(d, open) : weekFace() ? weekSlide(d, open) : daySlide(d, open);
+    el.dataset.ink = KN.util.inkOf(d);   // その日の刷り色は紙が持つ——めくるとき、隣の日は隣の日の色で入ってくる
+    return el;
+  };
   /** 隣の月の一日（月の面を払ったとき）。 */
   const monthStep = (d, dir) => { const x = KN.util.dayDate(d); return KN.util.dayKey(new Date(x.getFullYear(), x.getMonth() + dir, 1)); };
 
@@ -2929,7 +2935,7 @@
       face = to;
       if (to === "week") pastOpen = false;
       if (fold) store.setCalPref("todo", { open: false });
-      if (day && day !== shownDay()) { goDay(day); return; }
+      if (day && day !== shownDay()) { setDay(day); return; }
       if (!fold) render();
       keepAim++;
       if (root) KN.app.scrollerOf(root).scrollTop = 0;
@@ -3137,7 +3143,7 @@
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.closest("[data-id]").dataset.id, null); return; }
       const nx = e.target.closest(".wk-next");
-      if (nx) { haptic(); goDay(nx.dataset.day, 1); return; }
+      if (nx) { haptic(); goDay(nx.dataset.day); return; }
       if (e.target.closest(".wk-past")) { haptic(); pastOpen = !pastOpen; render(); return; }
       // 日の行は、どこを押してもその日の面へ。
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
@@ -3416,7 +3422,7 @@
       const n = e.target.closest(".js-open");
       if (n) { haptic(); openSheet(n.dataset.id, null); return; }
       const nx = e.target.closest(".wk-next");
-      if (nx) { haptic(); goDay(nx.dataset.day, 1); return; }
+      if (nx) { haptic(); goDay(nx.dataset.day); return; }
       const d = e.target.closest(".js-day, .mo-evs");
       if (d) setFace("today", d.dataset.day);
     });
@@ -4136,7 +4142,7 @@
         const next = KN.util.shiftDay(here, delta * 7);
         const d = KN.util.dayDate(next);
         setCalMonth(d.getFullYear(), d.getMonth(), true);
-        if (oneDay()) { goDay(next, delta); return; }
+        if (oneDay()) { goDay(next, true); return; }
         markDay(next, true);
         jumpToDay(next);
         return;
@@ -4146,7 +4152,7 @@
       setCalMonth(d.getFullYear(), d.getMonth(), true);
       /* 紙も題も、その月へ運びます——いまの月なら今日、ほかの月なら1日。 */
       const key = KN.calGrid.landing(d.getFullYear(), d.getMonth());
-      if (oneDay()) { goDay(key, delta); return; }
+      if (oneDay()) { goDay(key, true); return; }
       markDay(key, true);
       scrollToMonth(d.getFullYear(), d.getMonth());
     };
@@ -4858,7 +4864,7 @@
     if (unfold) pastOpen = true;
     KN.calPeek.glide(peekOpts, () => {
       store.setCalPref("todo", { open: false });
-      if (day !== shownDay()) goDay(day);
+      if (day !== shownDay()) setDay(day);
       else { markDay(day, true); if (unfold) render(); }
     });
     requestAnimationFrame(() => {
@@ -4877,7 +4883,7 @@
      だけ。**動くのは紙そのもの**
      （指が離れてから差し替えると、どこまで行けば送られるのかが絵に出ない）。
      つまんで運んでいる最中は取らない。 */
-  let swiping = false;
+  let swiping = false, missed = false;
 
   function wireDaySwipe(viewport, track, open, surface) {
     KN.daySwipe.wire({
@@ -4895,15 +4901,29 @@
       /* 隣の紙は、着いたときに据える送り位置（homeOf）に見せる。今日は頭の頁を送って開き、ほかの日は頭から
          （goDay と同じ）——送り位置を持ち越すと、今日→明日で紙が 146px 跳んでいた。週・月の面は今までどおり。 */
       lift: (el) => (dayFaceNow() ? swipeTop - homeOf(KN.app.scrollerOf(root), el) : 0),
+      /* 紙の**外**（暦の輪・週の帯・日付の題）は、行き先が決まった拍に。月をまたいだときだけ、暦の盤を差し替える。
+         週をまたいだら、週の帯を送った向きから滑り込ませ、輪は滑らせずに置き直す（帯ごと入れ替わるので、
+         前の週の端から輪が横切ってくると、動きが二つ重なって見える）。 */
+      mark: (next) => {
+        const was = shownDay(), d = KN.util.dayDate(next), m = shownMonth();
+        bound = next;
+        if (d.getFullYear() !== m.year || d.getMonth() !== m.month) {
+          setCalMonth(d.getFullYear(), d.getMonth());
+          fitCalH();
+        }
+        markDay(next, true);
+        if (!calMoved && KN.util.otherWeek(was, next)) {
+          KN.util.slideWeek(els.cal, next > was ? 1 : -1);
+          paintHere(true);
+        }
+      },
       /* **組み直さない。** 滑りきった `kept` が、もう「その日」の紙——もう一度組むあいだ固まると、
-         次の日が「いきなり出てきた」
-         ように見える。塗り直すのは紙の**外**だけ：暦の輪・週の帯・日付の題（`markDay`）。
-         紙の中の「いま」の線は、`watchNow` の
-         ResizeObserver が付いた瞬間に置き直す（親に付く前は高さが 0）。月をまたいだときだけ、
-         暦の盤を差し替える（`setCalMonth`）。 */
+         次の日が「いきなり出てきた」ように見える。紙の中の「いま」の線は、`watchNow` の
+         ResizeObserver が付いた瞬間に置き直す（親に付く前は高さが 0）。 */
       commit: (next, kept) => {
-        const was = shownDay();
+        bound = null;
         viewDay = next === todayKey() ? null : next;
+        if (sheetNode) sheetNode.__at = face + next;
         /* **控えを捨てます。** 滑りきった一枚を据える（adopt）のは
            組み直しを通らない道なので、紙の中身は `sheetSig` が言っている
            日と違うものに変わっています。捨てないと、払って戻ってきたときに
@@ -4911,12 +4931,6 @@
            そのまま居座ります**（実測：今日→明日と払って「今日へ戻る」を
            押すと、題と暦だけ今日になり、紙は明日のままでした）。 */
         sheetSig = null;
-        const d = KN.util.dayDate(next), m = shownMonth();
-        if (d.getFullYear() !== m.year || d.getMonth() !== m.month) {
-          setCalMonth(d.getFullYear(), d.getMonth());
-          fitCalH();
-        }
-        markDay(next, true);
         /* 着いた一枚を、払っているあいだ見せていた位置（lift）のまま据える。ずらしは adopt が外したので、
            同じ拍で送り位置を合わせる（一拍も跳んだ絵を見せない）。 */
         if (kept && dayFaceNow() && root) {
@@ -4924,19 +4938,16 @@
           const sc = KN.app.scrollerOf(root);
           sc.scrollTop = Math.min(homeOf(sc, kept), Math.max(0, sc.scrollHeight - sc.clientHeight));
         }
-        /* 週をまたいだら、週の帯を送った向きから滑り込ませ、輪は滑らせずに
-           置き直します（帯ごと入れ替わるので、前の週の端から輪が横切って
-           くると、動きが二つ重なって見えます）。 */
-        if (KN.util.otherWeek(was, next)) {
-          KN.util.slideWeek(els.cal, next > was ? 1 : -1);
-          paintHere(true);
-        }
         // 控えが渡らなかったとき（掴み直しなど）だけ、これまでどおり。
         if (!kept) render();
       },
       busy: () => !!tlDrag || KN.reorder.isActive(),
       /* 掴んだ拍の送り位置（隣を差し込む前。配置が済んでいる拍なので読んでも組み直しを起こさない）。 */
-      lock: (on) => { swiping = on; if (on && root) swipeTop = KN.app.scrollerOf(root).scrollTop; },
+      lock: (on) => {
+        swiping = on;
+        if (on && root) swipeTop = KN.app.scrollerOf(root).scrollTop;
+        if (!on && missed) { missed = false; queueMicrotask(render); }   // 滑るあいだに届いた変化は、据えたあとに組む
+      },
     });
   }
   let swipeTop = 0;
@@ -5002,9 +5013,16 @@
     commit: (st) => calCommit(st),
   };
 
-  /** 出す日を入れ替えます。 */
-  function goDay(day, dir) {
-    if (!day || day === shownDay()) return;
+  /** 日を替えます。紙が見えていれば、払ったのと同じに一枚めくる。still … 暦の週はもう指で動かした（重ねて滑らせない）。 */
+  function goDay(day, still) {
+    if (!day || day === (bound || shownDay())) return;
+    calMoved = !!still;
+    const on = root && sheetNode && sheetNode.__at === face + shownDay() && KN.daySwipe.flipIn(root, 0, day);
+    calMoved = false;
+    if (!on) setDay(day);
+  }
+  /** 出す日を入れ替えて組み直します。 */
+  function setDay(day) {
     viewDay = day === todayKey() ? null : day;
     markDay(day, true);
     render();
@@ -5013,11 +5031,6 @@
     keepAim++;
     if (root) KN.app.scrollerOf(root).scrollTop = 0;
     if (day === todayKey()) requestAnimationFrame(toNow);
-    const sheet = els.body && els.body.querySelector(".tl-sheet");
-    if (sheet && dir && !KN.motion.still()) {
-      sheet.classList.add(dir > 0 ? "is-from-right" : "is-from-left");
-      requestAnimationFrame(() => sheet.classList.remove("is-from-right", "is-from-left"));
-    }
   }
 
   function todayPanel(rowsOf) {
@@ -6239,7 +6252,7 @@
       進んでいる用事の札と丸に重なるので、時刻の列と背骨のあいだに。 */
   function nowMark(nowMin, y, real) {
     const el = node(html`
-      <span class="tl-now" data-flip="now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
+      <span class="tl-now" data-flip=":now" style="top:${y.toFixed(1)}px;--up:${(y - real).toFixed(1)}">
         <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(nowMin))}</span>
         ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="いまのことを書く">${icon("edit")}</button>` : ""}
       </span>
@@ -7066,11 +7079,11 @@
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */
-    goDay: (day) => {
+    goDay: (day, turn) => {
       const d = KN.util.dayDate(day);
       if (!d) return;
       setCalMonth(d.getFullYear(), d.getMonth(), true);
-      if (oneDay()) { goDay(day, day > shownDay() ? 1 : -1); return; }
+      if (oneDay()) { if (turn) goDay(day); else if (day !== shownDay()) setDay(day); return; }   // turn … いま見えている紙をめくって
       markDay(day, true);
       jumpToDay(day);
     } };

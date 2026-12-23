@@ -100,6 +100,7 @@
 
   /** 見ている日。日を選んでいなければ、今日（その月でなければ月の頭）。 */
   const focusDay = () => viewDay || (isThisMonth() ? U.todayKey() : `${curYm()}-01`);
+  let bound = null;   // めくっている最中の行き先（題と刷り色は紙より先に動く）
   /** 一日ぶんだけ出すか、月ぜんぶを並べるか。**既定は一日ぶん**。 */
   const oneDayLog = () => S().dailyScope !== "month";
   /* 日記を時刻ごとに見せるか（思考のホーム。既定は時刻ごと、設定で「一枚」。docs/thinking.md）。
@@ -245,7 +246,7 @@
   function paintDayTitle() {
     // 帯は全タブで一つ。持ち主でないときに塗ると、よそのタブの題を上書きします。
     if (!els.dayRow || !mine()) return;
-    KN.util.paintDayTitleInto(els.dayRow, focusDay(), "押すと月を選ぶ");
+    KN.util.paintDayTitleInto(els.dayRow, bound || focusDay(), "押すと月を選ぶ");
     els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
   }
 
@@ -451,7 +452,7 @@
      「その日の紙をどう組むか」「決まったら何をするか」だけです。
 
      **動くのは紙そのもの**です（指がどこまで行けば送られるかが絵に出る）。 */
-  let swiping = false;
+  let swiping = false, missed = false;
 
   /** その隣の日。先の日へも行けます。 */
   function stepDay(key, dir) {
@@ -463,14 +464,17 @@
 
   /** その日へ移ります（暦の月も、その日を含む月へ連れていきます）。
 
-      `opts.keep` は「紙はもうそこに居るので、組み直さなくてよい」の合図です
-      （横に払って着いたとき）。そのときは紙の**外**だけを塗ります。 */
-  function goDayTo(key, opts) {
-    const was = focusDay();
-    const ym = key.slice(0, 7);
+      紙が見えていれば、払ったのと同じに一枚めくります（day-swipe.js）。 */
+  function goDayTo(key) {
+    if (!(root && !root.hidden && laidDay === focusDay() && KN.daySwipe.flipIn(root, 0, key))) landDay(key);
+  }
+  /** その日に据えます。keep は「紙はもうそこに居るので、組み直さなくてよい」（めくって着いたとき）。 */
+  function landDay(key, keep) {
+    const was = focusDay(), ym = key.slice(0, 7);
+    bound = null;
     viewMonth = ym === ymOf(new Date()) ? null : ym;
     viewDay = key === U.todayKey() ? null : key;
-    if (!(opts && opts.keep)) { render(); return; }
+    if (!keep) { render(); return; }
     /* 払って着いた紙は、もうこの日の紙です（次に組み直すとき、読んでいた位置へ返す相手）。 */
     laidDay = focusDay();
     /* 組み直さないので、季節の絵もここで着いた日の候へ（払うと前の候のままになる）。 */
@@ -508,12 +512,12 @@
          塗り直すのは紙の**外**だけ——週の帯と題（`markWeek`）と、暦の輪。
 
          月をまたいだときは盤ごと変わるので、そこだけ組み直します。 */
-      commit: (key, kept) => {
-        const now = viewMonth || ymOf(new Date());
-        const crossed = key.slice(0, 7) !== now;
-        goDayTo(key, { keep: !!kept && !crossed });
+      mark: (key) => { bound = key; paintDayTitle(); },
+      commit: (key, kept) => landDay(key, !!kept && key.slice(0, 7) === (viewMonth || ymOf(new Date()))),
+      lock: (on) => {
+        swiping = on;
+        if (!on && missed) { missed = false; queueMicrotask(render); }   // 滑るあいだに届いた変化は、据えたあとに組む
       },
-      lock: (on) => { swiping = on; },
     });
   }
 
@@ -2261,7 +2265,7 @@
 
   function daySlide(day) {
     const ym = day.slice(0, 7);
-    const el = node(html`<div class="day-slide m-in"></div>`);
+    const el = node(html`<div class="day-slide m-in" data-ink="${U.inkOf(day)}"></div>`);   // 刷り色は紙が持つ（めくるとき、隣の日は隣の日の色で入ってくる）
     /* 二段の器：電話は一列（候の札 → 書く口 → Daily Log → いまごろ）、中身 768px からは左に書く口と Daily Log、
        右に候の札といまごろ（CSS の grid。紙を払う幅は変えない）。 */
     /* 今日（一日ぶん）は扉・机・棚・いまごろ（構4b）。過ぎた日も同じ形で、机の下に Daily Log（docs/daily.md「章の扉・棚」）。 */
@@ -2290,7 +2294,7 @@
     /* 紙を横に払っているあいだは、組み直しません（day-swipe.js が上げ下げ
        します）。指の下で紙が組み直されると、掴んでいたものが別の絵に
        なります。 */
-    if (swiping) return;
+    if (swiping) { missed = true; return; }
     takeSharedDay();
 
     /* 組み直すと、画面はいちばん上に戻ります。絞り込みや並び替えを押した人は
@@ -2404,8 +2408,8 @@
     return fab;
   }
 
-  KN.screens.archive = { mount, render, prepare, onEnter, dockButton, day: () => focusDay(),
-    goDay: (d) => goDayTo(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
+  KN.screens.archive = { mount, render, prepare, onEnter, dockButton, day: () => bound || focusDay(),
+    goDay: (d, turn) => (turn ? goDayTo : landDay)(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
     midPage, midSig,   // midPage・midSig：tasks の今日の面の頭（構4a）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
