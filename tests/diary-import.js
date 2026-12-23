@@ -205,6 +205,7 @@ async function run(choice) {
       ["Journal/Entries/2026-04-10_1.html", page1("2026年4月10日", "ふたつめ")],
       ["Journal/Entries/2026-04-02.html", page1("2026年4月2日", "ジャーナルで違う文")],
       ["Journal/Entries/memo.html", "<html><body><p>日付の無いもの</p></body></html>"],
+      ["Journal/Entries/2026-04-15.html", page1("2026年4月14日", "翌朝に書いた前の日")],   // 書いた日のファイル名・見出しは前の日
     ]);
     /* 簡単日記の .txt（日付だけの行で切る。曜日の無い日付の行も）。zip と一緒に選ぶ。 */
     const txt = ["2026年4月11日 土曜日", "12:31", "簡単の一日", "", "2026年4月12日", "曜日の無い日付の日", "2026年4月2日 木曜日", "簡単で違う文"].join("\r\n");
@@ -224,6 +225,8 @@ async function run(choice) {
       zgot["2026-04-10"].split("\n\n").sort().join() === ["ジャーナルの一日", "ふたつめ"].sort().join() && !/写真の字|4月10日/.test(zgot["2026-04-10"]), JSON.stringify(zgot["2026-04-10"]));
     t.check(".txt：日付だけの行で切る（曜日が無くても前の日に繋がらない）",
       zgot["2026-04-11"] === "12:31\n簡単の一日" && zgot["2026-04-12"] === "曜日の無い日付の日", JSON.stringify([zgot["2026-04-11"], zgot["2026-04-12"]]));
+    const late = await page.evaluate(() => [(KN.store.dayLog("2026-04-14") || {}).memo || "", (KN.store.dayLog("2026-04-15") || {}).memo || ""]);
+    t.check("zip：日付はファイル名より見出し（ジャーナルで見える日付）", late[0] === "翌朝に書いた前の日" && !late[1], JSON.stringify(late));
     t.check("本文のある日はそのまま（zip にも .txt にも違う文があっても）", zgot["2026-04-02"] === MINE.same, zgot["2026-04-02"]);
     t.check("日付の読めないものがあったと言う", z2text.includes("読めなかったものがありました"), z2text.slice(0, 160));
   }

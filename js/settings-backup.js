@@ -609,12 +609,12 @@
     return now === "ok";
   }
 
-  /* ほかのアプリの日記はいつも空いた日だけ（docs/storage.md）。ジャーナルは道具の journalDay と同じ読み方。 */
+  /* ほかのアプリの日記はいつも空いた日だけ（docs/storage.md）。日付はジャーナルの見出しが先。 */
   const realDay = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? KN.util.dayKey(t) : null; };
   const tidyBody = (t) => t.replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   function journalEntry(src, name) {
     const b = new DOMParser().parseFromString(src, "text/html").body;
-    const m = /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop()) || /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec((b.querySelector(".pageHeader") || {}).textContent || "");
+    const m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec((b.querySelector(".pageHeader") || {}).textContent || "") || /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop());
     const date = m && realDay(+m[1], +m[2], +m[3]);
     if (!date) return null;
     b.querySelectorAll(".pageHeader,.assetGrid,script,style,noscript").forEach((e) => e.remove());
