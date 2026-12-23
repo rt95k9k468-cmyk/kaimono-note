@@ -4,7 +4,7 @@
    - 古い中継所（鳴らす役が無い）には、鍵を頼む本文なしの POST しか送らない。
    - 端末の写し（IndexedDB kaimono-note-bell）には題がある。
    - 中身なしの押しで、写しから「19:30 題」の形で出す。鳴らした回はアプリが
-     受け取り、もう一度は鳴らさない。写しに無ければ「やることの時刻です」。
+     受け取り、もう一度は鳴らさない。写しに無ければ「やることの時刻になりました」。
    - 切ると、中継所の列も端末の押し先も片づく。
 
    中継所には繋がない（`relay.invalid` を page.route で受ける）。
@@ -289,8 +289,8 @@ const KEY = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     };
   }));
   const n2 = await push();
-  t.check("写しに無ければ「やることの時刻です」",
-    n2.some((n) => n.title === "やることの時刻です"), JSON.stringify(n2));
+  t.check("写しに無ければ「やることの時刻になりました」",
+    n2.some((n) => n.title === "やることの時刻になりました"), JSON.stringify(n2));
   t.check("写しに無い押しは用事を持たない（押すとやることへ）",
     n2.every((n) => !n.data || !n.data.due || n.data.due.length === 0), JSON.stringify(n2));
 
@@ -318,10 +318,10 @@ const KEY = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
   await page.evaluate(() => KN.app.showScreen("settings"));
   await page.waitForTimeout(500);
   // 時刻のお知らせの行は 根っこの入口「通知・プライバシー」の先（2026年11月5日）
-  await page.locator(".set-layer:last-child .set-row", { hasText: "通知・ロック" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "通知とロック" }).first().click();
   await page.waitForTimeout(500);
   const rowText = await page.locator(".set-layer:last-child").innerText();
-  t.check("設定に「閉じていても鳴らす」", rowText.includes("閉じていても鳴らす"), rowText.slice(0, 300));
+  t.check("設定に「アプリを閉じていても通知」", rowText.includes("アプリを閉じていても通知"), rowText.slice(0, 300));
 
   /* 押し先が自分の鍵を答えない端末。開くたびに作り直さないこと。 */
   await page.evaluate(() => { window.__noOptions = true; });
@@ -379,7 +379,7 @@ const KEY = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
   t.check("N14：閉じていたあいだの、鳴った控えの無い回だけを数える", miss1 === 1, String(miss1));
   const log1 = await page.evaluate(() => KN.errlog.text());
   t.check("N14：困ったときの記録に件数だけ（題は書かない）",
-    /鳴らなかった回 1件/.test(log1) && !log1.includes("秘密の回"), log1.slice(-300));
+    /届かなかった通知 1件/.test(log1) && !log1.includes("秘密の回"), log1.slice(-300));
   t.check("N14：押すまでは作り直さない",
     (await page.evaluate(() => window.__unsubs)) === u1 && !sent.some((x) => x.bell === "sub"),
     JSON.stringify(sent.map((x) => x.bell)));
@@ -426,7 +426,7 @@ const KEY = "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
   }));
   t.check("N14：作れなかった日は「作り直した日」にせず、困ったときの記録に一行",
     (await page.evaluate(() => window.__unsubs)) === u4 + 1 && failed.renew !== failed.today
-      && /押し先を作り直せなかった/.test(failed.log), JSON.stringify({ renew: failed.renew, today: failed.today }));
+      && /送信先を再作成できませんでした/.test(failed.log), JSON.stringify({ renew: failed.renew, today: failed.today }));
   await page.evaluate(() => { window.__failSub = false; });
   await setBack({});
   sent.length = 0;

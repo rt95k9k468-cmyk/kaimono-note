@@ -124,7 +124,7 @@ const { open, checker, ASKS } = require("./lib");
     await page.waitForSelector("#screen-notes .notes-asks.is-yet", { timeout: 4000 });
     const q = await page.evaluate(() => KN.store.get().asks[0].q);
     const sec = await page.evaluate(() => [...document.querySelectorAll("#screen-notes .notes-sec")].map((x) => x.textContent.trim()));
-    t.check("問いの面に「まだの問い」と「ノートに残した問い」", sec.includes("ノートに残した問い") && sec.includes("まだの問い") && (await yetText()).includes(q), JSON.stringify(sec));
+    t.check("問いの面に「これから考える」と「ノート内の問い」", sec.includes("ノート内の問い") && sec.includes("これから考える") && (await yetText()).includes(q), JSON.stringify(sec));
     /* 紙は押したカードから膨らむ（transform。R2）。膨らむ途中は紙そのものが小さいので、膨らみ終えてから押す
        （前は clip-path の窓だけが広がり、紙は最初から開いた場所に居た）。 */
     const grown = () => page.waitForFunction(() => { const e = document.querySelector(".sheet.is-open");
@@ -177,7 +177,7 @@ const { open, checker, ASKS } = require("./lib");
     await answerOpen();
     const pastIn = await page.evaluate(() => { const el = document.querySelector(".sheet.is-open"); const p = el.querySelector(".js-past");
       return { past: p ? p.textContent : null, v: el.querySelector(".js-a").value, rest: el.querySelector(".js-rest").textContent.trim() }; });
-    t.check("続きから開くと前の答えが読める・欄は空・「一区切り」", pastIn.past === "答えの字\n\n10月6日(火) 12:34\n二度めの字" && pastIn.v === "" && pastIn.rest === "一区切り", JSON.stringify(pastIn));
+    t.check("続きから開くと前の答えが読める・欄は空・「一区切り」", pastIn.past === "答えの字\n\n10月6日(火) 12:34\n二度めの字" && pastIn.v === "" && pastIn.rest === "区切りをつける", JSON.stringify(pastIn));
     const upd0 = await page.evaluate((q) => KN.notes.list().find((n) => n.body.startsWith(`？${q}\n`)).updatedAt, q);
     await ok();
     t.check("空のまま閉じても変わらない（並び・本文）", (await page.evaluate((q) => KN.notes.list().find((n) => n.body.startsWith(`？${q}\n`)).updatedAt, q)) === upd0
@@ -405,7 +405,7 @@ const { open, checker, ASKS } = require("./lib");
   await page.waitForTimeout(600);
   const got = await page.evaluate(() => KN.store.get().asks.map((a) => a.q));
   t.check("取り込むと入れ替わる（空・同じ本文は落とす）", got.join("|") === ASKS.slice(0, 3).map((a) => a.q).join("|"), JSON.stringify(got));
-  const copyRow = await page.locator(".set-layer:last-child .set-row", { hasText: "考えない問いをコピー" }).count();
+  const copyRow = await page.locator(".set-layer:last-child .set-row", { hasText: "表示しない問いをコピー" }).count();
   t.check("設定 → daily に「考えない問いをコピー」（考えない問いがあるとき）", copyRow === 1, String(copyRow));
 
   /* ---- 先哲（ことばカード。docs/cards-spec.md）：束の形 → ホームの札 → 一枚ひく → 見送る（上限で終わる）→ 考えたい ---- */
@@ -440,7 +440,7 @@ const { open, checker, ASKS } = require("./lib");
   await page.waitForSelector("#screen-notes .js-sages", { timeout: 5000 });
   await page.click("#screen-notes .js-sages");
   await page.waitForSelector("#screen-notes .js-card-draw", { timeout: 5000 });
-  t.check("帯の題は「先哲」", /先哲/.test(await page.evaluate(() => document.getElementById("head").innerText)));
+  t.check("帯の題は「先哲の言葉」", /先哲の言葉/.test(await page.evaluate(() => document.getElementById("head").innerText)));
   const drawOpen = async () => {
     await page.click("#screen-notes .js-card-draw");
     await page.waitForFunction(() => { const e = document.querySelector(".sheet.is-open .js-kc-text"); return e && e.textContent.trim(); }, null, { timeout: 5000 });
@@ -451,7 +451,7 @@ const { open, checker, ASKS } = require("./lib");
   await drawOpen();
   const hiddenFirst = await page.evaluate(() => getComputedStyle(document.querySelector(".sheet.is-open .kc-more")).visibility === "hidden");
   const btns = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .kc-acts button")].map((b) => b.textContent.trim()));
-  t.check("一枚ひく：原文だけ（解説は畳む）・押せるのは見送る｜次へ｜考えたい", hiddenFirst && btns.join("|") === "見送る|次へ|考えたい", btns.join("|"));
+  t.check("一枚ひく：原文だけ（解説は畳む）・押せるのは見送る｜次へ｜考えたい", hiddenFirst && btns.join("|") === "スキップ|次へ|考える", btns.join("|"));
   const notesBefore = await page.evaluate(() => KN.notes.list().length);
   await page.click(".sheet.is-open .js-kc-take");
   await page.waitForTimeout(400);
@@ -493,7 +493,7 @@ const { open, checker, ASKS } = require("./lib");
     && /^[^\n]+\n— .+\n\n(読み：.+\n)?意味：.+\n背景：.+\n(身近な例：.+\n別の見方：.+(\n問い：[^？?\n].+){2,3}|別の見方：.+)\n\n10月6日\(火\)$/.test(made.body), made && made.body);
   const face = () => page.evaluate(() => [...document.querySelectorAll("#screen-notes .notes-sec, #screen-notes .is-sage .note-t")].map((e) => e.textContent.trim()));
   const f1 = await face();
-  t.check("先哲の面の「まだ」に並ぶ", f1.indexOf("まだ") >= 0 && f1.indexOf(took) > f1.indexOf("まだ"), f1.join("|"));
+  t.check("先哲の面の「これから考える」に並ぶ", f1.indexOf("これから考える") >= 0 && f1.indexOf(took) > f1.indexOf("これから考える"), f1.join("|"));
   await page.evaluate(() => KN.screens.notes.again());
   await page.waitForTimeout(400);
   const homeText = await page.evaluate(() => document.getElementById("screen-notes").innerText);
@@ -502,7 +502,7 @@ const { open, checker, ASKS } = require("./lib");
   await page.click("#screen-notes .js-sages");
   await page.waitForSelector("#screen-notes .is-sage", { timeout: 5000 });
   const f2 = await face();
-  t.check("自分の行を足すと「続きから考える」へ", f2[0] === "続きから考える" && f2[1] === took && !f2.includes("まだ"), f2.join("|"));
+  t.check("自分の行を足すと「続きから考える」へ", f2[0] === "続きから考える" && f2[1] === took && !f2.includes("これから考える"), f2.join("|"));
   t.check("考えたいにした一枚は履歴で引かない", await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("kn-cards")).t).length === 1));
 
   await page.evaluate(() => KN.store.update((s) => { s.settings.cardSkips = 1; }));

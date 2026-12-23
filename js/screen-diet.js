@@ -3968,7 +3968,7 @@
     ["bodyFat", "体脂肪率", "21.3"],
     ["heartRate", "心拍数", "62"],
     ["workout", "ワークアウト", "ウォーキング,42,210"],
-    ["day", "いつの記録か", U.todayKey()],
+    ["day", "記録の日付", U.todayKey()],
     ["source", "計測した機器", "Apple Watch"],
   ];
 
@@ -4115,7 +4115,7 @@ distance=6.0km</pre>
        押したのに何も言われないのが、いちばん困ります。 */
     body.querySelector(".js-relay").addEventListener("click", () => {
       if (!KN.healthRelay.configured()) {
-        KN.ui.toast("設定 → 連携 → 中継所 でURLを入れてください");
+        KN.ui.toast("「設定」＞「連携」＞「中継サーバー」で URL を設定してください");
         return;
       }
       const btn = body.querySelector(".js-relay");
@@ -4131,7 +4131,7 @@ distance=6.0km</pre>
         }
         KN.ui.toast(res.error || "取り込めませんでした");
       }).catch((err) => {
-        KN.ui.toast("中継所につなげませんでした（" + (err && err.message || err) + "）");
+        KN.ui.toast("中継サーバーに接続できませんでした（" + (err && err.message || err) + "）");
       }).finally(() => { btn.disabled = false; });
     });
 
@@ -4144,7 +4144,7 @@ distance=6.0km</pre>
          覚えて、次からは貼り付けの欄をまっすぐ開きます（欄の中に、また
          自動で読めるか試す口を残してあります——iOSは変わるので）。 */
       if (store.get().settings.clipboardBlocked) {
-        openPasteSheet({ why: "この端末では前に断られています" }, done);
+        openPasteSheet({ why: "この端末では、以前に読み取りを拒否されています" }, done);
         return;
       }
       KN.healthSync.importFromClipboard().then((res) => {
@@ -4191,7 +4191,7 @@ distance=6.0km</pre>
           if (!res.ok) { ta.value = text.slice(0, 4000); paintPreview(); }
           done(res);
         };
-        r.onerror = () => KN.ui.toast("ファイルを読めませんでした");
+        r.onerror = () => KN.ui.toast("ファイルを読み込めませんでした");
         r.readAsText(f);
       });
       input.click();
@@ -4208,14 +4208,14 @@ distance=6.0km</pre>
   function openPasteSheet(diag, done) {
     const b = node(html`
       <div class="stack">
-        <p class="diet-note">自動で読めませんでした。<b>下の欄を長押しして「ペースト」</b>してください。</p>
+        <p class="diet-note">自動で読み取れませんでした。<b>下の欄を長押しして「ペースト」</b>して貼り付けてください。</p>
         <textarea class="textarea is-ruled js-p" rows="4" spellcheck="false"
                   autocapitalize="off" autocorrect="off"
-                  placeholder="ここに長押し →「ペースト」"></textarea>
+                  placeholder="ここを長押しして「ペースト」"></textarea>
         <div class="js-got2"></div>
         <div class="js-pv"></div>
         <button class="btn btn-primary btn-block js-take2">取り込む</button>
-        <button class="btn btn-ghost btn-sm js-retry">自動で読めるか、もう一度試す</button>
+        <button class="btn btn-ghost btn-sm js-retry">自動での読み取りをもう一度試す</button>
         ${diag && diag.why ? html`
           <details class="set-more">
             <summary>読み取れなかった理由</summary>

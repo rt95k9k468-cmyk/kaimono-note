@@ -55,10 +55,10 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(700);
   let s = await sheet();
   c.check("並び：期限が近い → 見直す → 先週選んだ → 新しい",
-    !!s && JSON.stringify(s.heads) === JSON.stringify(["期限が近い", "見直す", "先週選んだ", "新しい"]), JSON.stringify(s && s.heads));
+    !!s && JSON.stringify(s.heads) === JSON.stringify(["期限が近いもの", "見直し", "先週選んだもの", "最近追加したもの"]), JSON.stringify(s && s.heads));
   c.check("一件は一つの組にだけ・予定は出さない",
     !!s && JSON.stringify(s.rows.map((r) => r.name)) === JSON.stringify(["精算", "古い棚の件", "先週の件", "新しい件"]), JSON.stringify(s && s.rows));
-  c.check("各行に 今週へ・今日へ・いつかへ", !!s && s.rows.every((r) => JSON.stringify(r.acts) === '["今週へ","今日へ","いつかへ"]'));
+  c.check("各行に 今週・今日・いつか", !!s && s.rows.every((r) => JSON.stringify(r.acts) === '["今週","今日","いつか"]'));
   c.check("数・評価の言葉を出さない", !!s && !/\d+件|遅れ|期限切れ|できなかった|!|！/.test(s.text), s && s.text);
 
   await act("新しい件", "week");

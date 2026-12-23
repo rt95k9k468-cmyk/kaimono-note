@@ -95,7 +95,7 @@ TODO.forEach(([text, want]) => {
   });
   t.check("三つに分かれて入る（登録済みの「ハム、ソーセージ」は分けない）",
     same(shop1.names, ["ハム、ソーセージ", "卵", "牛乳"].sort()), shop1.names.join(" | "));
-  t.check("トーストが「3つに分けて入れました」と「ひとつにする」", /3つに分けて入れました/.test(shop1.toast) && /ひとつにする/.test(shop1.toast), shop1.toast);
+  t.check("トーストが「3つに分けて入れました」と「ひとつにする」", /3つに分けて入れました/.test(shop1.toast) && /1つにまとめる/.test(shop1.toast), shop1.toast);
   await page.click(".toast-action");
   await page.waitForTimeout(300);
   const shop2 = await page.evaluate(() => {
@@ -132,7 +132,7 @@ TODO.forEach(([text, want]) => {
   await page.fill(".js-name", "りんご、みかん");
   await page.press(".js-name", "Enter");
   await page.waitForTimeout(300);
-  await page.locator(".toast-action", { hasText: "ひとつにする" }).click();
+  await page.locator(".toast-action", { hasText: "1つにまとめる" }).click();
   await page.waitForTimeout(300);
   const joined = await page.evaluate(() => {
     const s = KN.store.get();
@@ -205,7 +205,7 @@ TODO.forEach(([text, want]) => {
     td1.todos.length === 3 && !!byTitle["銀行、郵便局に寄る"] && !!byTitle["牛乳を買う"], td1.todos.map((x) => x.title).join(" | "));
   t.check("行ごとに「いつ」を読む（10:00 病院 → 病院・10:00）",
     !!byTitle["病院"] && byTitle["病院"].time === "10:00" && byTitle["病院"].due === today, JSON.stringify(byTitle["病院"]));
-  t.check("トーストが「3件に分けて入れました」と「ひとつにする」", /3件に分けて入れました/.test(td1.toast) && /ひとつにする/.test(td1.toast), td1.toast);
+  t.check("トーストが「3件に分けて入れました」と「ひとつにする」", /3件に分けて入れました/.test(td1.toast) && /1つにまとめる/.test(td1.toast), td1.toast);
   await page.click(".toast-action");
   await page.waitForTimeout(300);
   const td2 = await page.evaluate(() => KN.store.get().todos.map((x) => x.title));

@@ -157,7 +157,7 @@ const { open, checker } = require("./lib");
   const chips = await page.$$eval("#screen-notes .notes-chips .chip", (cs) => cs.map((c) => c.getAttribute("aria-label") || c.textContent.trim()));
   /* 名前の並びは端末の照合順（漢字は読みの順ではない）なので、順番は問いません。 */
   t.check("チップは すべて・★・ノートブック・タグ の四つだけ（名前は小窓へ・V20）",
-    chips.join("|") === "すべて|★|ノートブック|タグ", chips.join("|"));
+    chips.join("|") === "すべて|スター付き|ノートブック|タグ", chips.join("|"));
   t.check("チップに数を出さない", !chips.some((c) => /\d/.test(c)));
   await pickChip("本", "tag");
   await page.waitForTimeout(100);
@@ -167,7 +167,7 @@ const { open, checker } = require("./lib");
   await pickChip("本", "tag");
   await page.waitForTimeout(100);
   t.check("もう一度押すとすべて", (await titles()).length === 3);
-  await pickChip("★");
+  await pickChip("スター付き");
   await page.waitForTimeout(100);
   t.check("★で絞る", (await titles()).join(",") === "買い置き");
   await pickChip("旅", "nb");
@@ -264,7 +264,7 @@ const { open, checker } = require("./lib");
   });
   t.check("ノートブックも口のすぐ下の小窓（左そろえ・画面の内）", np.sheets === 1 && np.below && np.left && np.label === "ノートブック", JSON.stringify(np));
   t.check("ノートブックの紙に、使われている名前・なし（終わり）", (await page.evaluate(() =>
-    [...document.querySelectorAll(".note-pick .chip")].map((c) => c.textContent.trim()).join(","))) === "旅,なし");
+    [...document.querySelectorAll(".note-pick .chip")].map((c) => c.textContent.trim()).join(","))) === "旅,未分類");
   await page.fill(".note-pick .js-new", "家のこと");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => !document.querySelector(".note-pop-cover"));
@@ -316,7 +316,7 @@ const { open, checker } = require("./lib");
   t.check("＋で先にノートブックの小窓が出る・二列", bf.cols === 2, JSON.stringify(bf));
   t.check("送らずに全部見える", bf.scroll, JSON.stringify(bf));
   t.check("棚は棚の絵と色", bf.shelf === "thinking" && bf.color !== "rgb(0, 0, 0)", JSON.stringify(bf));
-  t.check("「なし」は終わり", bf.last === "なし", JSON.stringify(bf));
+  t.check("「未分類」は終わり", bf.last === "未分類", JSON.stringify(bf));
   await page.evaluate(() => [...document.querySelectorAll(".note-pick .chip")].find((c) => c.textContent.trim() === "thinking").click());
   await page.waitForFunction(() => !document.querySelector(".note-pop-cover"), null, { timeout: 3000 });
   t.check("選ぶと本文にカーソル", await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("js-text")));

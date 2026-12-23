@@ -204,7 +204,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.waitForTimeout(200);
   t.check("キーボードを下ろした空の窓にも ×（閉じる）が出ている",
-    !(await wrapHidden()) && await page.$eval("#screen-list .js-search-clear", (e) => !e.hidden && e.getAttribute("aria-label") === "探す窓を閉じる"));
+    !(await wrapHidden()) && await page.$eval("#screen-list .js-search-clear", (e) => !e.hidden && e.getAttribute("aria-label") === "検索を閉じる"));
   await page.click("#screen-list .js-search-clear");
   await page.waitForTimeout(300);
   t.check("空の窓で × を押すと閉じる", await wrapHidden());
@@ -239,8 +239,8 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await typeIn("todo", "文字を大きくしたい");
   const only = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#screen-todo .sa-in [data-place="set"] .sa-title')].map((e) => e.textContent.trim()),
     none: [...document.querySelectorAll("#screen-todo .empty")].filter((e) => e.getClientRects().length).length }));
-  t.check("「文字を大きくしたい」で 表示・操作 の行だけ（見つかりませんでした と言わない）", only.rows[0] === "表示・操作" && only.none === 0, JSON.stringify(only));
-  const says = { "ダークモード": "表示・操作", "パスコード": "通知・ロック", "機種変更": "バックアップ", "目標": "health の設定", "天気": "archive の設定", "一日の始まり": "daily の設定" };
+  t.check("「文字を大きくしたい」で 表示と操作 の行だけ（見つかりませんでした と言わない）", only.rows[0] === "表示と操作" && only.none === 0, JSON.stringify(only));
+  const says = { "ダークモード": "表示と操作", "パスコード": "通知とロック", "機種変更": "バックアップ", "目標": "health の設定", "天気": "archive の設定", "一日の始まり": "daily の設定" };
   const got = await page.evaluate((w) => w.map((q) => (KN.searchAll.find(q, "todo").settings[0] || {}).label), Object.keys(says));
   t.check("人の言い方で設定に当たる", got.join() === Object.values(says).join(), got.join());
 

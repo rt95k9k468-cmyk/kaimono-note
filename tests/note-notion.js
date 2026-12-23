@@ -128,7 +128,7 @@ const importBtn = (page) => page.evaluate(() => {
   const has = (list, s) => list.includes(s.replace(/\s+/g, ""));
   const first = await rows();
   t.check("先に見せる：ノート4・画像1・PDF1・表1", has(first, "ノート 4") && has(first, "画像 1") && has(first, "PDF 1") && has(first, "表 1"), JSON.stringify(first));
-  t.check("先に見せる：落ちる添付1・読めないもの1（壊れた zip）", has(first, "落ちる：ほかの添付 1") && has(first, "読めないもの 1"), JSON.stringify(first));
+  t.check("先に見せる：落ちる添付1・読めないもの1（壊れた zip）", has(first, "取り込めないもの：その他の添付ファイル 1") && has(first, "読み込めないもの 1"), JSON.stringify(first));
   t.check("ノートブックは「Notion」", (await page.inputValue(".field .input")) === "Notion");
   await page.click(".js-go");
   await page.waitForFunction(() => KN.notes.list().filter((n) => n.src).length === 4 && KN.notes.list().some((n) => n.head === true), null, { timeout: 15000 });
@@ -155,7 +155,7 @@ const importBtn = (page) => page.evaluate(() => {
   t.check("行のページ：属性の行も本文に", row.body === "著者: 某\n\n感想", JSON.stringify(row.body));
   t.check("画像は入れ物に", await page.evaluate(async (body) => !!(await KN.noteImg.get(KN.noteImg.idsIn(body)[0])), trip.body));
   const after = await rows();
-  t.check("読めない添付があれば紙に残す", has(after, "読めない添付 1"), JSON.stringify(after));
+  t.check("読めない添付があれば紙に残す", has(after, "読み込めない添付ファイル 1"), JSON.stringify(after));
 
   /* ---- 二度目は飛ばす ---- */
   await page.evaluate(() => KN.ui.closeAll && KN.ui.closeAll());
@@ -188,7 +188,7 @@ const importBtn = (page) => page.evaluate(() => {
   await page.waitForSelector(".js-go");
   await page.waitForTimeout(300);
   const flatRows = await rows();
-  t.check("先に見せる紙に「落ちる：階層」", has(flatRows, "落ちる：階層"), JSON.stringify(flatRows));
+  t.check("先に見せる紙に「取り込めないもの：階層」", has(flatRows, "取り込めないもの：階層"), JSON.stringify(flatRows));
   await page.evaluate(() => KN.ui.closeAll && KN.ui.closeAll());
 
   t.check("頁の誤りなし", !errors.length, errors.join("\n"));

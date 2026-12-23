@@ -106,9 +106,9 @@ print(json.dumps(out, ensure_ascii=False))
   const entries = () => page.$$eval(`${top} .set-row.has-lead .set-title`, (ts) => ts.map((x) => x.firstChild.textContent.trim()).join());
   const ENTRIES = "Dropbox,バックアップ,表示・操作,通知・ロック,archive,notes,daily,social,health,連携,困ったとき";
   t.check("daily の歯車：入口だけの根っこ", (await entries()) === ENTRIES, await entries());
-  t.check("根っこにノートの並びの行は出ない（notes の一枚に）", !(await page.locator(`${top} .set-row.is-pick`, { hasText: "並び" }).count()));
+  t.check("根っこにノートの並び順の行は出ない（notes の一枚に）", !(await page.locator(`${top} .set-row.is-pick`, { hasText: "並び順" }).count()));
   await into("archive");
-  t.check("daily の一枚に「ノートの並び」は無い", !(await topText()).includes("並び"));
+  t.check("daily の一枚に「ノートの並び順」は無い", !(await topText()).includes("並び順"));
   await back();
 
   await page.click('.tab[data-tab="notes"]');
@@ -118,18 +118,18 @@ print(json.dumps(out, ensure_ascii=False))
   await into("notes");
   const R0 = await topText();
   t.check("notes の一枚に 表示（並び・季節の絵）・整理（ノートブック・タグ）・書き出しと取り込み。ロックと「あの日」は無い",
-    ["並び", "季節の絵", "ノートブック", "タグ", "ノートを書き出す", "目次をコピー"].every((x) => R0.includes(x))
+    ["並び順", "季節の絵", "ノートブック", "タグ", "ノートを書き出す", "目次をコピー"].every((x) => R0.includes(x))
       && !R0.includes("ロック") && !R0.includes("「あの日」を出す"), R0.slice(0, 300));
-  t.check("並びの右に「直した日」", /並び\s*直した日/.test(R0));
+  t.check("並び順の右に「直した日」", /並び順\s*更新日/.test(R0));
 
   /* ---- 並び ---- */
   /* 二択は行の値のところに小窓（一枚は重ねない。2026年10月24日）。 */
-  await rowOf("並び").click();
+  await rowOf("並び順").click();
   await page.waitForSelector(".note-pop.set-menu.is-open");
-  await page.locator(".note-pop.set-menu.is-open [role=menuitemradio]", { hasText: "作った日" }).click();
+  await page.locator(".note-pop.set-menu.is-open [role=menuitemradio]", { hasText: "作成日" }).click();
   await page.waitForTimeout(400);
   t.check("並びを作った日に（鍵は notesOrder）", (await page.evaluate(() => KN.store.get().settings.notesOrder)) === "created");
-  t.check("行の値も作った日", /並び\s*作った日/.test(await topText()));
+  t.check("行の値も作った日", /並び順\s*作成日/.test(await topText()));
   await page.evaluate(() => { KN.store.update((s) => { delete s.settings.notesOrder; }); });
 
   /* ---- ノートブック ---- */
@@ -170,7 +170,7 @@ print(json.dumps(out, ensure_ascii=False))
   /* もうある名前へ → 訊いてからまとめる */
   await page.fill(`${top} .js-name`, "仕事");
   await page.press(`${top} .js-name`, "Enter");
-  await confirmOk("まとめる");
+  await confirmOk("統合");
   const mg = await page.evaluate((x) => ({
     a: KN.notes.get(x.a).notebook, c: KN.notes.get(x.c).notebook,
     books: KN.notes.notebooks(), colors: KN.notes.colors().nb,
@@ -188,10 +188,10 @@ print(json.dumps(out, ensure_ascii=False))
   await into("雑記");
   await page.fill(`${top} .js-name`, "料理");
   await page.press(`${top} .js-name`, "Enter");
-  await confirmOk("まとめる");
+  await confirmOk("統合");
   t.check("タグをまとめると重ならない", JSON.stringify(await page.evaluate((x) => KN.notes.get(x.a).tags, ids)) === '["料理"]');
   await page.locator(`${top} .set-row.is-danger`).click();
-  await confirmOk("外す");
+  await confirmOk("削除");
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length === 3);   // 根っこ・notes・タグ
   await page.waitForTimeout(300);
   const rm = await page.evaluate((x) => ({ a: KN.notes.get(x.a), b: KN.notes.get(x.b), tags: KN.notes.tagNames() }), ids);
@@ -257,7 +257,7 @@ print(json.dumps(out, ensure_ascii=False))
   t.check("日だけのノートは created が日付だけ・題の無いノートは見出しを足さない",
     /^---\ncreated: 2019-01-01\n/.test(fb) && /---\n\n献立の一行目\n二行目\n$/.test(fb), fb);
 
-  await page.locator(`${top} .chip[aria-label="★"]`).click();
+  await page.locator(`${top} .chip[aria-label="スター付き"]`).click();
   const [dl2] = await Promise.all([
     page.waitForEvent("download"),
     page.click(`${top} .js-one`),

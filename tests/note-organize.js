@@ -88,9 +88,9 @@ const importBtn = (page) => page.evaluate(() => {
   const rows = () => page.evaluate(() => [...document.querySelectorAll(".set-layer:last-child .set-row, .sheet.is-open .set-row")].map((r) => r.textContent.replace(/\s+/g, "")));
   t.check("設定に「ノートを取り込む」が出る（10月29日に戻した）", await page.$$eval(".set-layer .set-row", (xs) => xs.some((x) => x.textContent.trim() === "ノートを取り込む")));
   await importBtn(page);
-  await page.waitForSelector('.set-layer:last-child .set-row:has-text("取り込んだノートを整理する")');
+  await page.waitForSelector('.set-layer:last-child .set-row:has-text("取り込んだノートを整理")');
   await page.waitForTimeout(300);
-  await page.click('.set-layer:last-child .set-row:has-text("取り込んだノートを整理する")');
+  await page.click('.set-layer:last-child .set-row:has-text("取り込んだノートを整理")');
   await page.waitForSelector(".js-tidy");
   await page.waitForTimeout(300);
   const shown = await rows();
@@ -189,9 +189,9 @@ const importBtn = (page) => page.evaluate(() => {
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
   await page.waitForTimeout(300);
   await importBtn(page);
-  await page.waitForSelector('.set-layer:last-child .set-row:has-text("の整理を戻す")');
+  await page.waitForSelector('.set-layer:last-child .set-row:has-text("の整理を元に戻す")');
   await page.waitForTimeout(300);
-  await page.click('.set-layer:last-child .set-row:has-text("の整理を戻す")');
+  await page.click('.set-layer:last-child .set-row:has-text("の整理を元に戻す")');
   await page.waitForSelector(".js-ok");
   await page.waitForTimeout(200);
   await page.click(".js-ok");

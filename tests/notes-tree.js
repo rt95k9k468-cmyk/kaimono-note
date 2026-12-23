@@ -213,7 +213,7 @@ const { open, checker } = require("./lib");
     .then(() => true, () => false));
   await page.click(`${note("鍋")} .nt-name`);
   await openPapers(1);
-  await menu("移す");
+  await menu("移動");
   await page.waitForSelector(".notes-place");
   await page.click('.notes-place-row.is-book:has-text("仕事")');
   await page.waitForFunction(() => !document.querySelector(".notes-place"));
@@ -343,7 +343,7 @@ const { open, checker } = require("./lib");
   t.check("道すじの親が重ねた紙にあれば、そこまで戻る", (await papers()) === 1);
 
   /* 中にノートを足す */
-  await menu("中にノートを足す");
+  await menu("子ノートを追加");
   await openPapers(2);
   await page.keyboard.type("フライパン");
   const fresh = (await texts(".note-path button")).join("›");
@@ -357,7 +357,7 @@ const { open, checker } = require("./lib");
 
   /* 移す：自分と自分の中は選べない */
   const wasAt = await page.evaluate((i) => [KN.notes.get(i.kid).parent || "", KN.notes.get(i.kid).notebook, KN.notes.get(i.grand).notebook].join(), ids);
-  await menu("移す");
+  await menu("移動");
   await page.waitForSelector(".notes-place");
   const off = await page.$$eval(".notes-place-row[aria-disabled=true]", (r) => r.map((e) => e.textContent.trim()));
   t.check("移す先：自分と自分の中のノートは選べない", off.includes("台所") && off.includes("鍋") && !off.includes("家"), off.join());

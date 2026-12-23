@@ -112,7 +112,7 @@
 | `when-live.js` | やること紙で、打った字の「いつ」を空きを打った時点で欄へ移す（「10:00 病」→ 題は病院・時刻10:00） |
 | `tl-layout.js` | 今日の面の物差し（純関数）：列・短い札は60pxの継ぎ目・長さ未定・畳み・y・一日の帯とT2 |
 | `when-fields.js` | 日付と時刻の欄を画面で、欄ごとに（U8）。 |
-| `words.js` | 言葉の札（roadmap-unify の U10、docs/look.md の「言葉の札」）。 |
+| `words.js` | 言葉の札（docs/look.md）。内輪語・もう使わない言い方が画面の字に戻らない。 |
 | `del-rule.js` | 消すときの決まり（roadmap-unify の U11、docs/look.md の「消すとき」）。 |
 | `sky.js` | 帯の空（2026年10月7日、docs/sky.md）。**門に入れた。 |
 | `row-heights.js` | 行の背丈（roadmap-unify の U12、docs/look.md の「行の背丈」）。 |

@@ -77,7 +77,7 @@ const { open, checker } = require("./lib");
   t.check("写しの元が3日より前なら点（old）", s.trouble === "old" && s.dot && s.why === "replica-old", JSON.stringify(s));
   let rows = await head();
   t.check("設定の頭に一行「iPhone の写しが古いままです」（数は出さない）",
-    rows.some((r) => r.includes("iPhone の写しが古いままです")) && !rows.some((r) => /[0-9０-９]/.test(r)), rows.join(" | "));
+    rows.some((r) => r.includes("iPhone のデータが更新されていません")) && !rows.some((r) => /[0-9０-９]/.test(r)), rows.join(" | "));
   const two = await page.evaluate(() => KN.replica.trouble(Date.now() - 2 * 86400000 + 3600000));
   t.check("2日ほどなら出さない（送れないまま3日に揃える）", two === null, String(two));
 
@@ -100,7 +100,7 @@ const { open, checker } = require("./lib");
   s = await look();
   t.check("壊れた控えはすぐ点（fail）・写しはそのまま", s.trouble === "fail" && s.why === "replica-fail" && s.titles.startsWith("新しい用事"), JSON.stringify(s));
   rows = await head();
-  t.check("設定の頭に一行「iPhone の写しを読めませんでした」", rows.some((r) => r.includes("iPhone の写しを読めませんでした")), rows.join(" | "));
+  t.check("設定の頭に一行「iPhone のデータを読み込めませんでした」", rows.some((r) => r.includes("iPhone のデータを読み込めませんでした")), rows.join(" | "));
 
   rev = "r5";
   latest = await iphone("直った用事");

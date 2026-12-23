@@ -68,7 +68,7 @@ async function fresh(page) {
       },
     });
     await fresh(page);
-    const said = await page.evaluate(() => (document.getElementById("toast-root").textContent || "").includes("ここは Safari"));
+    const said = await page.evaluate(() => (document.getElementById("toast-root").textContent || "").includes("Safari で開いています"));
     if (home) c.check("ホーム画面のアプリでは言わない", !said);
     else c.check("Safari のタブでは「ここは Safari」", said);
     await browser.close();

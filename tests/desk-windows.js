@@ -257,7 +257,7 @@ const { open, checker, URL, fakeDropbox, pen } = require("./lib");
     const raw = await disk();
     const seenA = await A2.evaluate(() => ({
       b: KN.store.get().todos.some((x) => x.title === "窓Bの用事"),
-      toast: (window.__toasts || []).some((s) => s.includes("ほかの窓の分を読みこみました")),
+      toast: (window.__toasts || []).some((s) => s.includes("ほかのウィンドウでの変更を読み込みました")),
     }));
     const keptA = await yields(A2);
     t.check("守4：B の変更が元に残る（A は上書きしない）", raw.includes("窓Bの用事") && !raw.includes("窓Aの用事"), raw.length);
@@ -310,7 +310,7 @@ const { open, checker, URL, fakeDropbox, pen } = require("./lib");
     const lost = await A2.evaluate(() => ({
       asked: window.__asked,
       mine: KN.store.get().todos.some((x) => x.title === "窓Aの残す分"),
-      toast: (window.__toasts || []).some((s) => s.includes("この窓の分を保存できませんでした")),
+      toast: (window.__toasts || []).some((s) => s.includes("このウィンドウの変更を保存できませんでした")),
       noted: KN.liveIdb.journal().some((e) => e.kind === "yield-failed"),
     }));
     const disk4 = await disk();

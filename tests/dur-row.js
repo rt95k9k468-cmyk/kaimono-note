@@ -38,11 +38,11 @@ const { open, checker } = require("./lib");
   c.check("種類（やること｜予定・仕事｜くらし）は いつ の札の下、欄の字は一語（例：…なし）",
     order.after && order.ph.length > 0 && order.ph.every((p) => !/例|…/.test(p) && p.length <= 6), JSON.stringify(order));
   c.check("決めていなければ「時刻なし」、長さは1時間", /^時刻なし\s*1時間$/.test(await rowText(".js-row-time")), await rowText(".js-row-time"));
-  c.check("くりかえしの札は「くりかえし なし」", /くりかえし\s*なし/.test(await rowText(".js-row-repeat")), await rowText(".js-row-repeat"));
+  c.check("くりかえしの札は「くりかえし なし」", /繰り返し\s*なし/.test(await rowText(".js-row-repeat")), await rowText(".js-row-repeat"));
   await page.locator(".sheet.is-open .js-menu").last().click();
   await page.waitForTimeout(500);
   const menu = await page.evaluate(() => (document.querySelector(".note-pop[role='menu']") || {}).innerText || "");
-  c.check("⋯は紙ではなく小窓で、「時刻に知らせる」と「カレンダーに入れる」", /時刻に知らせる/.test(menu) && /カレンダーに入れる/.test(menu)
+  c.check("⋯は紙ではなく小窓で、「時刻に通知」と「カレンダーに入れる」", /時刻に通知/.test(menu) && /カレンダーに追加/.test(menu)
     && await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length === 1), menu);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
@@ -189,7 +189,7 @@ const { open, checker } = require("./lib");
     KN.screens.todo.open(t.id);
   });
   await page.waitForTimeout(800);
-  c.check("毎朝のものは「くりかえし 毎日」", /くりかえし\s*毎日/.test(await rowText(".js-row-repeat")), await rowText(".js-row-repeat"));
+  c.check("毎朝のものは「くりかえし 毎日」", /繰り返し\s*毎日/.test(await rowText(".js-row-repeat")), await rowText(".js-row-repeat"));
   await page.locator(".sheet.is-open .js-row-repeat").last().click();
   await page.waitForTimeout(600);
   c.check("くりかえしの小窓でも毎日が点く", await page.evaluate(() => {

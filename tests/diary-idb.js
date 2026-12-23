@@ -493,10 +493,10 @@ async function tapMonthExport(page) {
     await page.click(`.arc-log-row[data-day="${today}"]`);
     await page.waitForTimeout(200);
     t.check("読み込み中は日記の紙を開かない", await page.evaluate(() => !document.querySelector(".sheet .js-memo")));
-    t.check("読み込み中と知らせる", (await toastText(page)).includes("読み込んでいる"), await toastText(page));
+    t.check("読み込み中と知らせる", (await toastText(page)).includes("読み込み中"), await toastText(page));
     const monthSheet = await tapMonthExport(page);
     t.check("読み込み中は、設定の「期間を選んで書き出す」を断る（罠d）",
-      !monthSheet && (await toastText(page)).includes("読み込んでいる") && (await page.evaluate(() => KN.diaryIdb.body())) === "loading",
+      !monthSheet && (await toastText(page)).includes("読み込み中") && (await page.evaluate(() => KN.diaryIdb.body())) === "loading",
       `${monthSheet} ${await toastText(page)}`);
     t.check("読み込み中は控えを取らない（済むのを待つ）",
       await page.evaluate(() => window.__took === null && KN.diaryIdb.body() === "loading"));
@@ -558,7 +558,7 @@ async function tapMonthExport(page) {
       const r = document.querySelector(`.arc-log-row[data-day="${today}"]`);
       return r ? { memo: r.querySelector(".arc-log-memo").textContent.trim(), text: r.textContent } : null;
     }, today);
-    t.check("本文の欄は「読めません」", row && row.memo === "読めません", row && row.memo);
+    t.check("本文の欄は「読み込めません」", row && row.memo === "読み込めません", row && row.memo);
     t.check("起きた時刻は出る（本文だけが読めない）", row && row.text.includes("06:30"), row && row.text);
     t.check("本文はどこにも描かれていない", await page.evaluate((M) => !document.body.textContent.includes(M), MEMO));
 
@@ -589,7 +589,7 @@ async function tapMonthExport(page) {
     /* 読めない日は、設定の「期間を選んで書き出す」も断る（daily 画面の月の書き出しと同じ門）。 */
     const monthSheet = await tapMonthExport(page);
     t.check("読めない日は、設定の「期間を選んで書き出す」を断る（罠d）",
-      !monthSheet && (await toastText(page)).includes("期間ぶんは書き出せません"), `${monthSheet} ${await toastText(page)}`);
+      !monthSheet && (await toastText(page)).includes("期間の記録を書き出せませんでした"), `${monthSheet} ${await toastText(page)}`);
     await page.waitForTimeout(300);   // 断るときの読み直し（retry）が、また読めずに終わるのを待つ
 
     /* 直ったら、前に出てきたときに読み直す。 */

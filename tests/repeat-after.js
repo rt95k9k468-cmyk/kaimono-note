@@ -174,7 +174,7 @@ TABLE.forEach(([text, title, rep, every]) => {
   await page.evaluate(() => document.querySelector(".js-row-repeat").click());
   await page.waitForTimeout(300);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].map((b) => b.textContent.trim()));
-  t.check("くりかえしに「済ませてから」がある", labels.includes("済ませてから"), labels.join(","));
+  t.check("くりかえしに「完了後」がある", labels.includes("完了後"), labels.join(","));
   /* 紙・小窓の札の列は折り返すだけで、送る器にしない（素の .chip-row の overflow-y: hidden が残ると
      visible の横は auto になり、曜日の列が指の的のぶん横へ送れた。2026年12月の精読） */
   await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "毎週").click());
@@ -183,7 +183,7 @@ TABLE.forEach(([text, title, rep, every]) => {
     .map((c) => { c.scrollLeft = 10; const cs = getComputedStyle(c); return `${c.className}:${cs.overflowX}/${cs.overflowY}/${c.scrollLeft}`; })
     .filter((s) => !s.endsWith(":visible/visible/0")));
   t.check("紙・小窓の札の列（曜日も）は横へ送れない", !rowsScroll.length, rowsScroll.join(" "));
-  await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "済ませてから").click());
+  await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "完了後").click());
   await page.waitForTimeout(200);
   const det = await page.evaluate(() => ({
     chips: [...document.querySelectorAll(".js-every [data-every]")].map((b) => b.textContent.trim()).join(","),
@@ -204,7 +204,7 @@ TABLE.forEach(([text, title, rep, every]) => {
     row: document.querySelector(".js-row-repeat").textContent.replace(/\s+/g, " ").trim(),
   }));
   t.check("14日を選び、＋−で戻る", after14.on === "14日", after14.on);
-  t.check("詳細の行に「済ませてから 14日ごと」", after14.row.includes("済ませてから") && after14.row.includes("14日ごと"), after14.row);
+  t.check("詳細の行に「完了後 14日ごと」", after14.row.includes("完了後") && after14.row.includes("14日ごと"), after14.row);
   await page.evaluate(() => document.querySelector(".js-save").click());
   await page.waitForTimeout(400);
   const saved = await page.evaluate(() => {

@@ -46,7 +46,7 @@ const { open, checker } = require("./lib");
   /* RS 2回目：「⋯」の行は どれも絵つき（同じ役目は同じ形）。 */
   const bare = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].filter((b) => !b.querySelector("svg")).map((b) => b.textContent.trim()));
   t.check("「⋯」の行は どれも絵つき", bare.length === 0, bare.join(","));
-  await page.locator(".note-pop.is-open .note-pop-item", { hasText: "束ねる" }).click();
+  await page.locator(".note-pop.is-open .note-pop-item", { hasText: "親ノートにまとめる" }).click();
   await page.waitForSelector(".sheet.is-open .note-bundle-row");
   const rows = () => page.$$eval(".sheet.is-open .note-bundle-row", (xs) => xs.map((x) => `${x.dataset.id}${x.getAttribute("aria-pressed") === "true" ? "*" : ""}`).join());
   t.check("同じ段のノートを並びの順に・このノートは選んだまま（ほかの冊・中のノートは出ない）", (await rows()) === "b-a,b-b*,b-c,b-d,b-t", await rows());
@@ -82,7 +82,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
 
   /* ノートへ移す紙：さがす前は話題を最近足した順に先に。 */
-  await page.evaluate(() => KN.screens.notes.pick(() => {}, { title: "ノートへ移す", fresh: "新しいノート", topics: "thinking" }));
+  await page.evaluate(() => KN.screens.notes.pick(() => {}, { title: "ノートに移動", fresh: "新しいノート", topics: "thinking" }));
   await page.waitForSelector(".sheet.is-open .note-ver[data-id]");
   const pick = () => page.evaluate(() => {
     const box = document.querySelector(".sheet.is-open .js-rows");

@@ -84,7 +84,7 @@ const YESTERDAY = "2026-11-10";
     };
   });
   const btn = await where();
-  c.check("帯のカードの「予定・空き」の行の右に「詰める」（一つ）", btn && btn.n === 1 && btn.text === "詰める" && btn.inStrip && !btn.inSum && btn.sameRow && btn.rightOf, JSON.stringify(btn));
+  c.check("帯のカードの「予定・空き」の行の右に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.inStrip && !btn.inSum && btn.sameRow && btn.rightOf, JSON.stringify(btn));
   const before = await snap();
 
   const read = () => page.evaluate(() => {
@@ -113,9 +113,9 @@ const YESTERDAY = "2026-11-10";
   await openFill();
   let r = await read();
   c.check("紙「詰める」・既定は いま 12:45・ゆとり 5分・長さ未定 30分",
-    r.title === "詰める" && JSON.stringify(r.from) === '["いま 12:45"]' && JSON.stringify(r.gap) === '["5分"]'
+    r.title === "自動配置" && JSON.stringify(r.from) === '["今 12:45"]' && JSON.stringify(r.gap) === '["5分"]'
     && JSON.stringify(r.guess) === '["30分"]', JSON.stringify([r.title, r.from, r.gap, r.guess]));
-  c.check("始めるの札：過ぎた 9:00 は出さない", JSON.stringify(r.fromChips) === '["いま 12:45","13:00","19:00","ほか"]',
+  c.check("始めるの札：過ぎた 9:00 は出さない", JSON.stringify(r.fromChips) === '["今 12:45","13:00","19:00","その他"]',
     JSON.stringify(r.fromChips));
   c.check("並び：お 12:45 → え 14:35 → う 15:10 → い 15:30、あ は入らない",
     JSON.stringify(r.rows) === '["12:45 お","14:35 え","15:10 う","15:30 い"," あ（入らない）"]', JSON.stringify(r.rows));
@@ -143,8 +143,8 @@ const YESTERDAY = "2026-11-10";
   await page.locator(".sheet.is-open .fill-list .fill-row", { hasText: "い" }).click();
   await wait(300);
   const menu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  c.check("行を押すと 今回は動かさない・予定にする", JSON.stringify(menu) === '["今回は動かさない","予定にする"]', JSON.stringify(menu));
-  await page.locator(".note-pop-item", { hasText: "予定にする" }).click();
+  c.check("行を押すと 今回は変更しない・予定に変更", JSON.stringify(menu) === '["今回は変更しない","予定に変更"]', JSON.stringify(menu));
+  await page.locator(".note-pop-item", { hasText: "予定に変更" }).click();
   await wait(300);
   r = await read();
   c.check("予定にした い は動かさないへ（15:00）・あ は入らない",
@@ -168,7 +168,7 @@ const YESTERDAY = "2026-11-10";
   c.check("予定とくり返しは動かない", t.meet.time === "14:00" && t.pill.time === "13:30" && t.pill.repeat === "daily");
   c.check("ゆとりと長さを覚える", t.s.fillGap === 0 && t.s.fillGuess === 15, JSON.stringify([t.s.fillGap, t.s.fillGuess]));
   const toast = await page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
-  c.check("知らせ「3件を詰めました」と元に戻す", /3件を詰めました/.test(toast) && /元に戻す/.test(toast), toast);
+  c.check("知らせ「3件を詰めました」と元に戻す", /3件を自動配置しました/.test(toast) && /元に戻す/.test(toast), toast);
   await page.locator(".toast-action", { hasText: "元に戻す" }).click();
   await wait(500);
   c.check("元に戻す一回で全部戻る", (await snap()) === before);

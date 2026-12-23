@@ -26,7 +26,7 @@
   const SHELVES = ["items", "todos"], NAME = { items: "買うもの", todos: "やること" };
   const ASK = {
     first: (n) => `最初のデータを送信（${n}件）`,
-    bulk: (n) => `入れ替わった ${n} 件を送信`,
+    bulk: (n) => `変更された ${n} 件を送信`,
     many: (n) => `${n} 件の削除を送信`,
     room: (n) => `サーバーから ${n} 件を取り込む`,
   };

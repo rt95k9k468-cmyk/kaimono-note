@@ -225,7 +225,7 @@ window.__diff = function (a, b, p) {
   await page.waitForSelector(".sheet .js-ok, .dialog .js-ok, .js-ok", { timeout: 4000 });
   const msg = await page.evaluate(() => document.body.innerText);
   t.check("E. 確認の紙に「復元しますか？」と、ファイルの件数・いまの記録が出る",
-    msg.includes("復元しますか") && msg.includes("いまのデータはすべて置き換わります"), "");
+    msg.includes("復元しますか") && msg.includes("現在のデータはすべて置き換わります"), "");
   await page.locator(".js-ok").last().click();
   await page.waitForTimeout(800);
   const afterUi = await page.evaluate(() => JSON.stringify(KN.store.get()));
@@ -284,7 +284,7 @@ window.__diff = function (a, b, p) {
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(G.noteText) });
   await page.waitForSelector(".js-ok", { timeout: 6000 });
   const gMsg = await page.evaluate(() => document.body.innerText);
-  t.check("G. 断らず、復元の確認が出る", gMsg.includes("復元しますか") && !gMsg.includes("入りきりません"), "");
+  t.check("G. 断らず、復元の確認が出る", gMsg.includes("復元しますか") && !gMsg.includes("容量が足りません"), "");
   await page.locator(".js-ok").last().click();
   await page.waitForFunction(() => KN.notes.get("n-big"), null, { timeout: 8000 }).catch(() => {});
   const gGot = await page.evaluate(() => ({

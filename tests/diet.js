@@ -71,7 +71,7 @@ const { open, checker } = require("./lib");
     return out;
   });
   t.check("読めない日付の便は今日の歩数にならず、読めた日の行だけ入る",
-    bad.a.startsWith("false|日付が読めません") && bad.b === "true|1" && bad.today === "なし" && bad.d27 === "100", JSON.stringify(bad));
+    bad.a.startsWith("false|日付を読み取れませんでした") && bad.b === "true|1" && bad.today === "なし" && bad.d27 === "100", JSON.stringify(bad));
   /* AI の返事の「夜食」は間食（前は「夜」が先に当たって夕食に足された。12月2日の精読）。 */
   const late = await page.evaluate(() => {
     const r = KN.screens.diet.readAiReply("食品: おにぎり\nカロリー: 180\n区分: 夜食\n夜食合計: 180\n夕食合計: 600\n摂取カロリー: 780");
@@ -129,7 +129,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(250);
   const title2 = await page.locator(`${sheet} .sheet-title, ${sheet} h2`).first().innerText();
   const prefilled = await page.locator(`${sheet} .js-kg`).inputValue();
-  t.check("頭の数を押すと「体重を直す」（いまの値が入っている）", title2.includes("体重を直す") && prefilled === "60.4", `${title2} ${prefilled}`);
+  t.check("頭の数を押すと「体重を編集」（いまの値が入っている）", title2.includes("体重を編集") && prefilled === "60.4", `${title2} ${prefilled}`);
   await page.locator(`${sheet} .js-kg`).fill("60.1");
   await saveSheet();
   W = await page.evaluate(() => KN.store.get().diet.weights.map((w) => w.kg));
@@ -187,7 +187,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(500);
   const undoText = await page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
   t.check("⋯ の「消す」は確かめずに消え、「元に戻す」が付く（U11）",
-    !(await page.locator('[aria-label="この記録を消しますか？"]').count()) && /消しました/.test(undoText) && /元に戻す/.test(undoText), undoText);
+    !(await page.locator('[aria-label="この記録を消しますか？"]').count()) && /削除しました/.test(undoText) && /元に戻す/.test(undoText), undoText);
   W = await page.evaluate(() => KN.store.get().diet.weights.length);
   h = await heroKg();
   t.check("消すと記録が無くなり、頭は「—」", W === 0 && h.kg === "—", JSON.stringify({ W, h }));

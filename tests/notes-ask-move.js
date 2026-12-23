@@ -22,7 +22,7 @@ const { open, checker } = require("./lib");
       L.push(Object.assign({ id, title: "", body, notebook, tags: [], fav: false, createdAt: at, updatedAt: at, deletedAt: null }, extra || {}));
     };
     mk("n-a", "？問いA\n答え", "", { org: { at: "2026-10-13T00:00:00.000Z", nb: "Notion" } });
-    mk("n-ak", "中のノート", "", { parent: "n-a" });
+    mk("n-ak", "子ノート", "", { parent: "n-a" });
     mk("n-b", "？問いB", "", { title: "題B" });
     mk("n-tag", "ふつう", "", { tags: ["問い"] });
     mk("n-x", "親", "");
@@ -53,7 +53,7 @@ const { open, checker } = require("./lib");
   t.check("対象は冊なし・一番上・頭の行が問いのものだけ", plan === "題B,問いA" || plan === "問いA,題B", plan);
 
   const r0 = await setRows();
-  t.check("設定：対象があれば口が出る（戻すは無い）", /問いのノートを thinking へ/.test(r0) && !/thinking へ移したのを戻す/.test(r0), r0);
+  t.check("設定：対象があれば口が出る（戻すは無い）", /問いのノートを thinking に移動/.test(r0) && !/thinking への移動を元に戻す/.test(r0), r0);
 
   /* 先に見せる紙 → 控え → 移す */
   await page.evaluate(() => KN.noteOrganize.askPreview());
@@ -76,7 +76,7 @@ const { open, checker } = require("./lib");
 
   t.check("移したあとは対象なし", (await page.evaluate(() => KN.noteOrganize.askPlan().moved.length)) === 0);
   const r1 = await setRows();
-  t.check("設定：移したあとは「戻す」だけ", !/問いのノートを thinking へ/.test(r1) && /thinking へ移したのを戻す/.test(r1), r1);
+  t.check("設定：移したあとは「戻す」だけ", !/問いのノートを thinking に移動/.test(r1) && /thinking への移動を元に戻す/.test(r1), r1);
   t.check("戻せる回は一つ", (await page.evaluate(() => KN.noteOrganize.askRuns().length)) === 1);
 
   /* 戻す */

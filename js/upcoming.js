@@ -90,7 +90,7 @@
     const hidden = todos.some((t) => t && !t.done && !t.archived && routine(t));
     const body = node(html`<div class="up"></div>`);
     if (!list.length) {
-      body.append(node(html`<p class="up-empty">今後2週間に、日付の決まったやることはありません</p>`));
+      body.append(node(html`<p class="up-empty">今後2週間の予定はありません</p>`));
     }
     list.forEach((g) => {
       const d = U.dayDate(g.day), far = farName(g.day), wd = U.WEEKDAYS[d.getDay()];

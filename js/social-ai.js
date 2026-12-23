@@ -225,7 +225,7 @@
 
     const t = ctx.now instanceof Date ? ctx.now : new Date();
     const stamp = `${dayText(today)}${pad(t.getHours())}:${pad(t.getMinutes())}`;
-    const quiet = Array.isArray(set.quietHours) && set.quietHours[0] ? `静かな時間 ${set.quietHours[0]}〜${set.quietHours[1]}` : "";
+    const quiet = Array.isArray(set.quietHours) && set.quietHours[0] ? `通知しない時間帯 ${set.quietHours[0]}〜${set.quietHours[1]}` : "";
     const cons = [o.constraints, quiet].filter(Boolean).map(S).join("／") || "特になし";
     const vals = { 日付: dayText(today), 来年: `${+today.slice(0, 4) + 1}年`, ...(o.params || {}) };
     if (vals.相手 == null || vals.相手 === "") vals.相手 = [...pickP].map((id) => N.label(id)).filter(Boolean).join("・");

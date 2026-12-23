@@ -65,7 +65,7 @@ const { open, checker } = require("./lib");
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
   await page.waitForTimeout(400);
   const out = await page.locator(".set-layer:last-child").innerText();
-  t.check("daily の一枚に「期間を選んで書き出す」", !out.includes("月ぶんを書き出す") && out.includes("期間を選んで書き出す") && out.includes("年の本"), out.slice(0, 200));
+  t.check("daily の一枚に「期間を選んで書き出す」", !out.includes("月ぶんを書き出す") && out.includes("期間を選んで書き出す") && out.includes("1年分の日記を書き出す"), out.slice(0, 200));
   await page.locator(".set-layer:last-child .set-row", { hasText: "期間を選んで書き出す" }).first().click();
   await page.waitForTimeout(500);
 
@@ -75,7 +75,7 @@ const { open, checker } = require("./lib");
     return s ? s.innerText.replace(/\s+/g, " ").trim() : null;
   });
   const s0 = await sheetText();
-  t.check("始まり・終わり・中身の数", s0 && /始まり/.test(s0) && /終わり/.test(s0) && /Daily Log \d+日/.test(s0) && !/積み上げ/.test(s0), s0);
+  t.check("開始日・終了日・中身の数", s0 && /開始日/.test(s0) && /終了日/.test(s0) && /日記 \d+日/.test(s0) && !/積み上げ/.test(s0), s0);
   t.check("説明文を置かない・評価しない・絵文字なし", s0 && !/できなかった|目標|達成|連続|比べ/.test(s0)
     && !/\p{Extended_Pictographic}/u.test(s0), s0);
 
@@ -115,13 +115,13 @@ const { open, checker } = require("./lib");
   await pick(".js-from", st.from);
   await pick(".js-to", st.to);
   const s1 = await sheetText();
-  t.check("選んだ期間の数に変わる", /Daily Log 2日/.test(s1) && !/積み上げ/.test(s1), s1);
+  t.check("選んだ期間の数に変わる", /日記 2日/.test(s1) && !/積み上げ/.test(s1), s1);
 
   // 始まりを終わりより後にすると、終わりが追う
   const today = await page.evaluate(() => KN.util.todayKey());
   await pick(".js-from", today);
   const s2 = await sheetText();
-  t.check("始まりを終わりより後にすると終わりが追う", /Daily Log 1日/.test(s2), s2);
+  t.check("始まりを終わりより後にすると終わりが追う", /日記 1日/.test(s2), s2);
   await pick(".js-from", st.from);
   await pick(".js-to", st.to);
 

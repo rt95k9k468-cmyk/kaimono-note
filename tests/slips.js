@@ -87,7 +87,7 @@ const YEST = "2026-10-05";
     return { all, z: z.id };
   });
   c.check("この4週間の控えだけ数える（朝・夜・時刻なし・1時間より長い）",
-    f.all.parts["朝"] >= 1 && f.all.parts["夜"] >= 1 && f.all.parts["時刻なし"] >= 1 && f.all.lens["1時間より長い"] === 1
+    f.all.parts["朝"] >= 1 && f.all.parts["夜"] >= 1 && f.all.parts["時刻なし"] >= 1 && f.all.lens["1時間超"] === 1
     && f.all.todos >= 4, JSON.stringify(f.all));
   await page.evaluate(() => KN.app.showScreen("todo"));
   await wait(300);
@@ -97,15 +97,15 @@ const YEST = "2026-10-05";
   /* 置き直しの記録は tasks の一枚の「記録」の束（2026年11月5日。根っこは入口だけ）。 */
   await page.locator(".set-layer:last-child .set-row", { hasText: "daily" }).first().click();
   await wait(600);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "置き直しの記録" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "日時変更の記録" }).first().click();
   await wait(600);
   const facts = await page.locator(".set-layer:last-child").innerText();
   c.check("設定の奥に「置き直しの記録」（11月5日まで「置き直しの控え」）：件数・置いていた時刻・決めていた長さ",
-    /この4週間に置き直したもの/.test(facts) && /置いていた時刻/.test(facts) && /決めていた長さ/.test(facts) && /朝/.test(facts), facts.slice(0, 200));
+    /この4週間に日時を変更したもの/.test(facts) && /変更前の時刻/.test(facts) && /所要時間/.test(facts) && /朝/.test(facts), facts.slice(0, 200));
   c.check("並べるだけ（多い・少ない・原因・平均を言わない）", !/多い|少ない|原因|平均|傾向|改善|!|！/.test(facts), facts);
   c.check("表：3回以上・置き直し方・0 の行は出さない（昼・夕・15分まで は 0）",
-    /3回以上\s*\d+件/.test(facts) && /置き直し方/.test(facts) && /前の日から運んだ/.test(facts) && /自分で日を後ろへ/.test(facts)
-    && !/昼|夕/.test(facts) && !/15分まで/.test(facts), facts);
+    /3回以上\s*\d+件/.test(facts) && /変更の種類/.test(facts) && /前日から繰り越した/.test(facts) && /自分で後の日に変更した/.test(facts)
+    && !/昼|夕/.test(facts) && !/15分以内/.test(facts), facts);
 
   /* 分け方を見直す材料（D1 の見直し・10月27日）：区切らない生の数。足すと全体に合う。 */
   const x = f.all.fine, sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
@@ -113,16 +113,16 @@ const YEST = "2026-10-05";
     x.hours[7] >= 1 && x.hours[21] >= 1 && x.noTime >= 1 && x.mins[90] === 1
     && sum(x.hours) + x.noTime === f.all.slips && sum(x.dows) === f.all.slips && sum(x.hows) === f.all.slips
     && sum(x.mins) === f.all.todos && sum(x.per) === f.all.todos && x.per[3] >= 1, JSON.stringify(x));
-  await page.locator(".set-layer:last-child .set-row", { hasText: "細かく" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "詳細" }).first().click();
   await wait(600);
   const fine = await page.locator(".set-layer:last-child").innerText();
   c.check("「細かく」：時台・曜日・置き直し方・長さ・1件あたりの回数",
-    /7時台/.test(fine) && /21時台/.test(fine) && /前に置いていた曜日/.test(fine) && /前の日から運んだ/.test(fine)
+    /7時台/.test(fine) && /21時台/.test(fine) && /変更前の曜日/.test(fine) && /前日から繰り越した/.test(fine)
     && /90分/.test(fine) && /1件あたりの回数/.test(fine), fine.slice(0, 300));
   c.check("「細かく」も並べるだけ", !/多い|少ない|原因|平均|傾向|改善|!|！/.test(fine), fine);
   await page.evaluate(() => KN.app.showScreen("archive"));
   await wait(500);
-  c.check("daily には出さない", await page.evaluate(() => !/置き直/.test(document.querySelector("#screen-archive").textContent)));
+  c.check("daily には出さない", await page.evaluate(() => !/日時変更/.test(document.querySelector("#screen-archive").textContent)));
   const rv = await page.evaluate((id) => {
     const S = KN.store;
     S.update((s) => { const t = s.todos.find((x) => x.id === id); delete t.review; t.createdAt = "2026-08-01"; t.editedAt = "2026-08-01"; });

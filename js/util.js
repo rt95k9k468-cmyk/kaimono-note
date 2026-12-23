@@ -579,7 +579,7 @@
       home.hidden = p.isToday;
       if (!p.isToday) {
         home.classList.toggle("is-flip", !p.isFuture);
-        home.setAttribute("aria-label", "今日へ戻る");
+        home.setAttribute("aria-label", "今日に戻る");
       }
     }
   }

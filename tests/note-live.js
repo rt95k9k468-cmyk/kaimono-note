@@ -363,13 +363,13 @@ const BODY = [
     await item.click();
     await page.waitForTimeout(300);
   };
-  await pick("印で書く");
+  await pick("Markdown で編集");
   await page.locator(".sheet.is-note .js-view .nv-p", { hasText: "日本" }).click();
   await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains("js-text"));
   t.check("「印で書く」で今の書く欄（端末に覚える・記録には入れない）", await page.evaluate(() => localStorage.getItem("kn-note-marks") === "1" && document.querySelector(".sheet.is-note .js-live").hidden));
   await page.evaluate(() => document.activeElement.blur());
   await page.waitForTimeout(200);
-  await pick("見たままで書く");
+  await pick("見たままで編集");
   await page.locator(".sheet.is-note .js-view .nv-p", { hasText: "日本" }).click();
   await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains("js-live"));
   t.check("「見たままで書く」で戻る", await page.evaluate(() => !localStorage.getItem("kn-note-marks")));
@@ -436,7 +436,7 @@ const BODY = [
     && (await md()).includes("\n==黄==の字"), JSON.stringify(mk));
   await page.keyboard.type("[[");
   await page.waitForSelector('.sheet.is-open[aria-label="リンク"] .note-ver', { timeout: 3000 });
-  await page.fill('.sheet.is-open[aria-label="リンク"] .js-q', "つなぐ");
+  await page.fill('.sheet.is-open[aria-label="リンク"] .js-q', "接続");
   await page.click(`.sheet.is-open[aria-label="リンク"] .note-ver[data-id="${other}"]`);
   await page.waitForFunction(() => { const a = document.activeElement; return a && a.closest(".js-live"); }, null, { timeout: 3000 });
   t.check("「[[」で選ぶ → [題](note:id)・書く姿へ戻る", (await md()).includes(`==黄==の字[つなぐ先](note:${other})`), JSON.stringify((await md()).slice(-80)));

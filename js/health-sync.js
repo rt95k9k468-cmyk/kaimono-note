@@ -493,7 +493,7 @@
     let parsed = null;
     if (/^[[{]/.test(raw)) {
       try { parsed = parseJson(JSON.parse(raw)); } catch (err) { parsed = null; }
-      if (!parsed) return { ok: false, error: "JSONの形が読めません", rows: [] };
+      if (!parsed) return { ok: false, error: "JSON の形式が正しくありません", rows: [] };
     } else {
       parsed = parsePlain(raw);
     }

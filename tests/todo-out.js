@@ -69,7 +69,7 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     await page.waitForTimeout(250);
     await tapRow("バックアップ");   // 「この端末」はバックアップの一枚の先（2026年12月17日）
     await page.waitForTimeout(400);
-    await tapRow("この端末");
+    await tapRow("ストレージ");
     await page.waitForTimeout(400);
   };
   const rootTexts = async () => {
@@ -104,25 +104,25 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
 
   /* ---- 外す：準備する → 書き出して外す ---- */
   await openBackup();
-  t.check("設定に「過去のやることを記録から外す」", (await rowTexts()).some((x) => x.includes("過去のやることを記録から外す")));
-  await tapRow("過去のやることを記録から外す");
-  const ask = dialog("過去のやることを記録から外しますか");
+  t.check("設定に「過去のやることを移動」", (await rowTexts()).some((x) => x.includes("過去のやることを移動")));
+  await tapRow("過去のやることを移動");
+  const ask = dialog("過去のやることを移動しますか");
   await ask.waitFor();
   await ask.locator(".js-ok").click();
-  await waitToast("準備できました");
+  await waitToast("準備ができました");
   await page.waitForTimeout(300);
   t.check("準備すると「やることを外す前」の控えが取れる",
     await page.evaluate(() => KN.backup.list().some((s) => s.reason === "やることを外す前")));
   t.check("準備しただけでは外さない", (await liveIds()) === "nd,op,p1,p2,rc,rp,tr" && !(await box()).out);
-  t.check("「書き出して外す」が出る", (await rowTexts()).some((x) => x.includes("書き出して外す")));
+  t.check("「書き出して移動」が出る", (await rowTexts()).some((x) => x.includes("書き出して移動")));
 
   const dl = page.waitForEvent("download");
-  await tapRow("書き出して外す");
+  await tapRow("書き出して移動");
   const file = await dl;
   const ok = dialog("保存できましたか");
   await ok.waitFor();
   await ok.locator(".js-ok").click();
-  await waitToast("過去のやることを記録から外しました");
+  await waitToast("過去のやることを移動しました");
   await page.waitForTimeout(400);
   {
     const text = fs.readFileSync(await file.path(), "utf8");
@@ -136,7 +136,7 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     const mem = await page.evaluate(() => ({ n: KN.store.get().todos.length, out: KN.store.todoOut().length, ex: KN.store.exportJSON() }));
     t.check("記憶は全件・印なし（控え・Dropbox は待たずに全件）", mem.n === 7 && mem.out === 0, JSON.stringify({ n: mem.n, out: mem.out }));
     t.check("書き出しは全件", mem.ex.includes("試験 tr") && !mem.ex.includes("todoOut"));
-    t.check("外したあとは「過去のやることを記録に戻す」が出る", (await rowTexts()).some((x) => x.includes("過去のやることを記録に戻す")));
+    t.check("外したあとは「過去のやることを元の場所に戻す」が出る", (await rowTexts()).some((x) => x.includes("過去のやることを元の場所に戻す")));
     t.check("困ったときの記録に外したと出る", (await page.evaluate(() => KN.todoPast.text())).includes("\"isOut\":true"));
   }
 
@@ -198,16 +198,16 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     await page.evaluate(() => KN.store.updateTodo("rc", { memo: "読めない日に書いた" }));
     await page.evaluate(() => KN.store.saveNow());
     t.check("読めない日も印は持ち越す", (await marks()).split(",").length >= 43 && !(await liveIds()).includes("p1"));
-    t.check("設定の頭に一行", (await rootTexts()).some((x) => x.includes("過去のやることを読めません")));
+    t.check("設定の頭に一行", (await rootTexts()).some((x) => x.includes("過去のやることを読み込めません")));
     await tapRow("バックアップ");
     await page.waitForTimeout(400);
-    await tapRow("この端末");
+    await tapRow("ストレージ");
     await page.waitForTimeout(400);
     t.check("読めない日は外す・戻すを出さない", !(await rowTexts()).some((x) => x.includes("過去のやることを記録")));
     await page.evaluate(() => KN.settingsParts.go("keep"));
     await page.waitForTimeout(400);
     await tapRow("バックアップを保存");
-    const bare = dialog("一部が入りません");
+    const bare = dialog("一部の記録は含まれません");
     await bare.waitFor();
     /* 付けた名前は a.download から見る（試験の Chromium は日本語の名前を「download」にする）。 */
     await page.evaluate(() => {
@@ -236,13 +236,13 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
   t.check("読めた日は頭の一行が消える", !(await rootTexts()).some((x) => x.includes("過去のやること")));
   await tapRow("バックアップ");
   await page.waitForTimeout(400);
-  await tapRow("この端末");
+  await tapRow("ストレージ");
   await page.waitForTimeout(400);
-  await tapRow("過去のやることを記録に戻す");
-  const back = dialog("過去のやることを記録に戻しますか");
+  await tapRow("過去のやることを元の場所に戻す");
+  const back = dialog("過去のやることを元の場所に戻しますか");
   await back.waitFor();
   await back.locator(".js-ok").click();
-  await waitToast("過去のやることを記録に戻しました");
+  await waitToast("過去のやることを元の場所に戻しました");
   await page.waitForTimeout(300);
   {
     const lv = await raw();
@@ -283,23 +283,23 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
   await dIdle();
 
   await openBackup();
-  t.check("からだ：設定に「過去のからだの記録を外す」", (await rowTexts()).some((x) => x.includes("過去のからだの記録を外す")));
-  await tapRow("過去のからだの記録を外す");
-  const dAsk = dialog("過去のからだの記録を外しますか");
+  t.check("からだ：設定に「過去のからだの記録を移動」", (await rowTexts()).some((x) => x.includes("過去のからだの記録を移動")));
+  await tapRow("過去のからだの記録を移動");
+  const dAsk = dialog("過去のからだの記録を移動しますか");
   await dAsk.waitFor();
   await dAsk.locator(".js-ok").click();
-  await waitToast("準備できました");
+  await waitToast("準備ができました");
   await page.waitForTimeout(300);
   t.check("からだ：準備すると「からだを外す前」の控え（間引かない）",
     await page.evaluate(() => KN.backup.list().some((s) => s.reason === "からだを外す前")));
   t.check("からだ：準備しただけでは外さない", (await dHas("meals", D.m1)) && !(await dbox()).out);
   const ddl = page.waitForEvent("download");
-  await tapRow("書き出して外す");
+  await tapRow("書き出して移動");
   const dfile = await ddl;
   const dok = dialog("保存できましたか");
   await dok.waitFor();
   await dok.locator(".js-ok").click();
-  await waitToast("過去のからだの記録を外しました");
+  await waitToast("過去のからだの記録を移動しました");
   await page.waitForTimeout(400);
   {
     const text = fs.readFileSync(await dfile.path(), "utf8");
@@ -313,7 +313,7 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     t.check("からだ：外したと大きな保存場所に記録・state には置かない", !!(b.out && b.out.at && b.out.exportedAt) && !JSON.stringify(r).includes("exportedAt"), JSON.stringify(b.out));
     const mem = await page.evaluate(() => ({ n: KN.store.get().diet.meals.length, out: KN.store.dietOut().length, ex: KN.store.exportJSON() }));
     t.check("からだ：記憶は全件・印なし・書き出しは全件", mem.n === 2 && mem.out === 0 && mem.ex.includes("からだの原文") && !mem.ex.includes("dietOut"), JSON.stringify({ n: mem.n, out: mem.out }));
-    t.check("からだ：外したあとは「過去のからだの記録を戻す」が出る", (await rowTexts()).some((x) => x.includes("過去のからだの記録を戻す")));
+    t.check("からだ：外したあとは「過去のからだの記録を元の場所に戻す」が出る", (await rowTexts()).some((x) => x.includes("過去のからだの記録を元の場所に戻す")));
     t.check("からだ：困ったときの記録に外したと出る", (await page.evaluate(() => KN.dietPast.text())).includes("\"isOut\":true"));
   }
   /* 直した過去の行は、届く前は元にも書き、届いたら外れる。 */
@@ -353,11 +353,11 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     t.check("からだ：読めない日は off・外した行は記憶に無い", st.phase === "off" && !st.m1 && st.out >= 33, JSON.stringify(st));
     await page.evaluate(() => KN.store.saveNow());
     t.check("からだ：読めない日も印は持ち越す", (await dMarks()).split(",").length >= 33);
-    t.check("からだ：設定の頭に一行", (await rootTexts()).some((x) => x.includes("過去のからだの記録を読めません")));
+    t.check("からだ：設定の頭に一行", (await rootTexts()).some((x) => x.includes("過去のからだの記録を読み込めません")));
     await page.evaluate(() => KN.settingsParts.go("keep"));
     await page.waitForTimeout(400);
     await tapRow("バックアップを保存");
-    const bare = dialog("一部が入りません");
+    const bare = dialog("一部の記録は含まれません");
     await bare.waitFor({ timeout: 5000 }).catch(() => {});
     t.check("からだ：書き出す前に「一部が入りません」", await bare.isVisible());
     if (await bare.isVisible()) await bare.locator(".js-cancel").click();
@@ -366,11 +366,11 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
   await reopen();
   await page.evaluate(() => KN.dietPast.ready());
   await openBackup();
-  await tapRow("過去のからだの記録を戻す");
-  const dBack = dialog("過去のからだの記録を戻しますか");
+  await tapRow("過去のからだの記録を元の場所に戻す");
+  const dBack = dialog("過去のからだの記録を元の場所に戻しますか");
   await dBack.waitFor();
   await dBack.locator(".js-ok").click();
-  await waitToast("過去のからだの記録を戻しました");
+  await waitToast("過去のからだの記録を元の場所に戻しました");
   await page.waitForTimeout(300);
   t.check("からだ：戻すと元に全件・印なし", (await dHas("meals", D.m1)) && (await dHas("meals", "dq29")) && (await dHas("urges", D.u1)) && !(await raw()).dietOut);
   t.check("からだ：戻すと外した記録が消える", !(await dbox()).out);

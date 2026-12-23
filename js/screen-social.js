@@ -150,7 +150,7 @@
   const at = (s) => () => document.querySelector(s), on = (f) => () => toFace(f);
   function tour() {
     KN.tour.start("social", [["#screen-social .sc-nav", "ここで画面を切り替えます", on("home")], ["#screen-social .sc-todo .check", "終わったら、右の丸をタップします", on("home")], ["#screen-social .js-mode", "カレンダーでも表示できます", on("home")],
-      ["#screen-social .sc-nav [data-id=log]", "過去の予定は「記録」に表示されます"], ["#screen-social .sc-family", "タップすると、その人のページを開きます", on("people")], ["#screen-social .sc-nav [data-id=lists]", "日付のないものは「リスト」にまとめます"],
+      ["#screen-social .sc-nav [data-id=log]", "過去の予定は「記録」に表示されます"], ["#screen-social .sc-family", "タップすると、その人のページが開きます", on("people")], ["#screen-social .sc-nav [data-id=lists]", "日付のないものは「リスト」にまとめます"],
       ["#screen-social .sc-tab.is-more", "使い方は「…」からもう一度見られます"], ["#dock .js-new", "追加はすべて「＋」から行います", on("home")]].map(([s, say, go]) => ({ at: at(s), say, go })));
   }
 
@@ -691,12 +691,12 @@
   /* ---------------- 知識の面（PLAN.md §2.9） ---------------- */
 
   /* 連絡の目安のカードだけ、見せる名を変える（題はならわしの鍵に使うので、そのまま）。 */
-  const cardName = (c) => (c.id === KN.socialView.KEEP ? "しばらく連絡していない人" : c.title);
+  const cardName = (c) => (c.id === KN.socialView.KEEP ? "しばらく連絡していない人" : c.title.replace("（情報）", "（制度の案内）"));
 
   /** 季節の行事（知識カード）の一覧：分類ごとに、題・時期・何日前から。全体で使わないものは印つき。 */
   function knowFace() {
     const ctx = ruleCtx(), region = ctx.settings.region, off = R().offIds(ctx), cards = KN.socialSeed.cards;
-    const wrap = node(html`<div class="sc-know"></div>`), say = { 暦: "毎年の行事", 出来事: "近況・いただき物", 間隔: "連絡" };
+    const wrap = node(html`<div class="sc-know"></div>`), say = { 暦: "毎年の行事", 出来事: "慶弔・いただき物", 間隔: "連絡" };
     for (const cat of [...new Set(cards.map((c) => c.category))]) {
       wrap.append(infoPart(say[cat] || cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().ped(F().kind(c.id), 34), text: cardName(c),
         tag: [R().whenOf(c, region), c.leadDays ? `${c.leadDays}日前から` : "", off.has(c.id) ? "表示しない" : ""].filter(Boolean).join("・"),

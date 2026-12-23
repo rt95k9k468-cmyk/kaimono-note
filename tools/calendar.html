@@ -2,12 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8lSu9m3hmmuggI+WNUlVfU6gR69F3qp8UpBt1J7WaTs='; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8P+r/CJg44oo61Dt6quN1BkObUpgDG3nLZtbKqoQrF0='; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>カレンダーに入れる — くらしノート</title>
+<title>カレンダーに追加 — くらしノート</title>
 <!--
-  くらしノートの「カレンダーに入れる」の受け渡しページ（docs/todo-items.md）。
+  くらしノートの「カレンダーに追加」の受け渡しページ（docs/todo-items.md）。
 
   ホーム画面のくらしノートは、iPhone のカレンダーへ予定を直接は渡せない
   （Safari と違って、カレンダーのファイルを受け取る口が無い）。そこでアプリは
@@ -49,13 +49,13 @@
 </head>
 <body>
 <main>
-  <h1>カレンダーに入れる</h1>
+  <h1>カレンダーに追加</h1>
   <div class="card" id="card" hidden>
     <div class="what" id="what"></div>
     <div class="when" id="when"></div>
   </div>
-  <a class="btn btn-primary" id="add" hidden>「カレンダーに追加」をもう一度出す</a>
-  <p class="note" id="msg">読み込んでいます…</p>
+  <a class="btn btn-primary" id="add" hidden>「カレンダーに追加」をもう一度表示</a>
+  <p class="note" id="msg">読み込み中…</p>
 </main>
 <script>
 (function () {
@@ -74,7 +74,7 @@
   const text = unpack(location.hash.slice(1));
   if (!/^BEGIN:VCALENDAR\r?\n/.test(text) || !/END:VCALENDAR/.test(text)) {
     $("msg").textContent = location.hash
-      ? "予定を読み取れませんでした。くらしノートに戻って、もう一度「カレンダーに入れる」を押してください。"
+      ? "予定を読み取れませんでした。くらしノートに戻って、もう一度「カレンダーに追加」をタップしてください。"
       : "くらしノートに戻ってください。";
     return;
   }

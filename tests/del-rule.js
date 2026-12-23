@@ -33,14 +33,14 @@ t.check("価格の一件も ⋯ の delMenu から", /KN\.ui\.delMenu\(removePri
 const foot = hits(/class="btn [^"]*js-del/);
 t.check("紙に「消す」のボタンが無い", !foot.length, foot.join(" / "));
 
-const ask = hits(/この(記録|食事)を消しますか/);
+const ask = hits(/この(記録|食事)を削除しますか/);
 t.check("一件の記録に確かめの紙を出さない", !ask.length, ask.join(" / "));
 
 const ui = read("ui.js");
 const body = (ui.match(/function delMenu\([\s\S]*?\n  \}/) || [""])[0];
 t.check("delMenu は確かめずに消し、「消しました」「元に戻す」",
-  !!body && !/confirm/.test(body) && /消しました/.test(body) && /元に戻す/.test(body), body.slice(0, 80));
+  !!body && !/confirm/.test(body) && /削除しました/.test(body) && /元に戻す/.test(body), body.slice(0, 80));
 
 t.check("まとめて消す・設定の奥は確かめの紙のまま",
-  /この商品を消しますか？/.test(ps) && /confirm\(/.test(read("settings-list.js")));
+  /この商品を削除しますか？/.test(ps) && /confirm\(/.test(read("settings-list.js")));
 t.done();

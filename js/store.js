@@ -1997,7 +1997,7 @@
   /* 名前 → 棚。**絵の引き当てが先**：product-icons.js の見出し（野菜・菓子…）を棚に読み替える（言葉の表を二つ持たない）。
      見出しと棚がずれる鍵は KEY_SHELF、絵が黙る言葉と銘柄だけ CATEGORY_HINTS。当たりは tests/shop-sheet-v2.js が数える。 */
   const SECTION_SHELF = { "野菜": "c-veg", "果物": "c-veg", "肉・魚": "c-meat", "パン・主食": "c-food", "調味料・粉": "c-food", "菓子": "c-food",
-    "乳製品・卵": "c-cold", "大豆製品・和のもの": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
+    "乳製品・卵": "c-cold", "大豆製品・和食材": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
     "衛生・美容": "c-daily", "キッチン道具": "c-daily", "文具・書類": "c-daily", "衣類": "c-daily", "家具・寝具": "c-daily", "家電・機器": "c-daily",
     "工具・DIY": "c-daily", "ベビー・こども": "c-daily" };
   const keysOf = (o) => Object.entries(o).flatMap(([to, ks]) => ks.split(" ").map((k) => [k, to]));
@@ -5539,7 +5539,7 @@
      list は消した一件を除く（{ all: true } で含める）。返す一件は写し（直すのは update で）。 */
   function socialShelf(kind) {
     const sh = socialShelves()[kind];
-    if (!sh) throw new Error("social: 知らない棚 " + kind);
+    if (!sh) throw new Error("social: 不明な種類 " + kind);
     return sh;
   }
   const socialCopy = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);

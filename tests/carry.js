@@ -190,7 +190,7 @@ const { open, checker } = require("./lib");
     items: [...document.querySelectorAll('.note-pop[role="menu"] .note-pop-item')].map((b) => b.textContent.trim()),
     week: KN.util.weekOf(KN.util.todayKey()).to > KN.util.todayKey(),
   }));
-  const want = ["今日", "明日", "日を選ぶ", ...(menu.week ? ["今週"] : []), "これから", "やめる"];
+  const want = ["今日", "明日", "日付を選択", ...(menu.week ? ["今週"] : []), "日付なし", "アーカイブ"];
   t.check("札を押すと 今日・明日・日を選ぶ・今週（週の終わりの日は出さない）・これから・やめる",
     JSON.stringify(menu.items) === JSON.stringify(want), JSON.stringify(menu));
   const pick = (label) => page.evaluate((l) => [...document.querySelectorAll('.note-pop[role="menu"] .note-pop-item')]
@@ -205,13 +205,13 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(400);
   const m1 = await look();
   t.check("明日を選ぶと、やる日が明日・前の日からから外れる", m1.due === m1.d1 && !m1.prev.includes("病院"), JSON.stringify(m1));
-  t.check("トーストで言い、元に戻せる", /「病院」を明日へ/.test(m1.toast) && /元に戻す/.test(m1.toast), m1.toast);
+  t.check("トーストで言い、元に戻せる", /「病院」を明日に/.test(m1.toast) && /元に戻す/.test(m1.toast), m1.toast);
   await page.evaluate(() => [...document.querySelectorAll(".toast .toast-action")].pop().click());
   await page.waitForTimeout(400);
   const m2 = await look();
   t.check("元に戻すと、昨日のまま前の日からに戻る", m2.due === scr.y && m2.prev.includes("病院"), JSON.stringify(m2));
   await openPill();
-  await pick("日を選ぶ");
+  await pick("日付を選択");
   await page.waitForTimeout(300);
   const cal = await page.evaluate(() => {
     const today = KN.util.todayKey();

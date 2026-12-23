@@ -306,7 +306,7 @@ const { open, checker } = require("./lib");
       sheets: document.querySelectorAll(".sheet.is-open").length,
       items: [...document.querySelectorAll(".note-pop-item")].map((x) => x.textContent.trim()).join(",") };
   });
-  t.check("「⋯」は押したところの小窓（紙を重ねない）", pop.near && pop.sheets === 1 && pop.items === "★を付ける,前の版,中にノートを足す,移す,写して新しく,束ねる,見たままで書く,消す", JSON.stringify(pop));   // 見たままで書くは印で書く端末だけの戻り口（tests/lib.js は印で回す。js/note-live.js）。読んだところは外した（2026年11月7日）。道に置く（3.0 の A2）は既定で畳む（3.1 の S4）
+  t.check("「⋯」は押したところの小窓（紙を重ねない）", pop.near && pop.sheets === 1 && pop.items === "スターを付ける,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", JSON.stringify(pop));   // 見たままで書くは印で書く端末だけの戻り口（tests/lib.js は印で回す。js/note-live.js）。読んだところは外した（2026年11月7日）。道に置く（3.0 の A2）は既定で畳む（3.1 の S4）
   await page.click(".note-pop-item:first-child");
   await page.waitForFunction(() => !document.querySelector(".note-pop"), null, { timeout: 3000 }).catch(() => {});   // 縮んで帰ってから消える
   t.check("小窓から★", (await page.evaluate((i) => KN.notes.get(i).fav, id)) && !(await page.$(".note-pop")));
@@ -382,13 +382,13 @@ const { open, checker } = require("./lib");
     return page.$$eval(".note-pop-item", (xs) => xs.map((x) => x.textContent.trim()));
   };
   const two = await headItems(`# 一\n${filler}\n## 二\n${filler}`);
-  t.check("見出しが二つなら、小窓に見出しは出ない", two.join(",") === "★を付ける,前の版,中にノートを足す,移す,写して新しく,束ねる,見たままで書く,消す", two.join(","));
+  t.check("見出しが二つなら、小窓に見出しは出ない", two.join(",") === "スターを付ける,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", two.join(","));
   await page.keyboard.press("Escape");
   await closeSheet();
   const three = await headItems(`# 一\n${filler}\n## 二\n${filler}\n### 三\n${filler}`);
   t.check("見出しが三つなら、小窓に見出しが並ぶ", three.slice(8).join(",") === "一,二,三", three.join(","));
   const lined = await page.$$eval(".note-pop-item.has-line", (xs) => xs.map((x) => x.textContent.trim()).join(","));
-  t.check("消すは動作の最後、目次の前に線（P2-8）", three[7] === "消す" && lined === "一", lined);
+  t.check("削除は動作の最後、目次の前に線（P2-8）", three[7] === "削除" && lined === "一", lined);
   await page.click(".note-pop-item:last-child");
   await page.waitForTimeout(300);
   const jumped = await page.evaluate(() => {
@@ -712,7 +712,7 @@ const { open, checker } = require("./lib");
     await page.waitForSelector(".sheet.is-note.is-open");
     await page.click(".sheet.is-note .js-note-more");
     await page.waitForSelector(".note-pop.is-open");
-    await page.click('.note-pop-item:has-text("写して新しく")');
+    await page.click('.note-pop-item:has-text("複製")');
     await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 2, null, { timeout: 3000 });
     const cp = await page.evaluate((id) => {
       const o = KN.notes.get(id);
@@ -737,7 +737,7 @@ const { open, checker } = require("./lib");
     ]).then(() => KN.notes.flush()), [ago.toISOString(), old]);
     const meet = () => page.evaluate(() => {
       KN.screens.notes.again() || KN.screens.notes.render();
-      const s = [...document.querySelectorAll("#screen-notes .notes-sec")].find((x) => /去年の今ごろ|しばらく開いていない/.test(x.textContent));
+      const s = [...document.querySelectorAll("#screen-notes .notes-sec")].find((x) => /去年の今ごろ|しばらく開いていないノート/.test(x.textContent));
       const card = s && s.nextElementSibling;
       return s ? { label: s.textContent.trim(), ids: [...card.querySelectorAll(".note-row")].map((r) => r.dataset.id) } : null;
     });
@@ -746,7 +746,7 @@ const { open, checker } = require("./lib");
     t.check("N4：組み直しても同じ一枚", JSON.stringify(await meet()) === JSON.stringify(m1));
     await page.evaluate(() => KN.notes.remove("n-meet-year"));
     const m2 = await meet();
-    t.check("N4：無ければ長く開いていない★", !!m2 && m2.label === "しばらく開いていない" && m2.ids.join() === "n-meet-fav", JSON.stringify(m2));
+    t.check("N4：無ければ長く開いていない★", !!m2 && m2.label === "しばらく開いていないノート" && m2.ids.join() === "n-meet-fav", JSON.stringify(m2));
     await page.evaluate(() => KN.screens.notes.open("n-meet-fav"));
     await page.waitForSelector(".sheet.is-note.is-open");
     await closeSheet();

@@ -85,10 +85,10 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   await settingsRoot();
   await page.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();   // この端末はバックアップの先
   await page.waitForTimeout(400);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
+  await page.locator(".set-layer:last-child .set-row", { hasText: "ストレージ" }).first().click();
   await page.waitForTimeout(400);
   const dataText = await page.locator(".set-layer:last-child").innerText();
-  t.check("1 設定のバックアップに「記録の写し：…の状態」（B1）", /記録の写し：\d+月\d+日 \d+:\d\dの状態/.test(dataText), dataText.slice(0, 200));
+  t.check("1 設定のバックアップに「記録の写し：…の状態」（B1）", /データの複製：\d+月\d+日 \d+:\d\dの状態/.test(dataText), dataText.slice(0, 200));
   await leaveSettings();
 
   /* 2. 大きな保存場所だけ消える */
@@ -261,7 +261,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
     await p9.waitForTimeout(250);
     await p9.locator(".set-layer:last-child .set-row", { hasText: "バックアップ" }).first().click();
     await p9.waitForTimeout(400);
-    await p9.locator(".set-layer:last-child .set-row", { hasText: "この端末" }).first().click();
+    await p9.locator(".set-layer:last-child .set-row", { hasText: "ストレージ" }).first().click();
     await p9.waitForTimeout(400);
     const rows = await p9.locator(".set-layer:last-child .set-row").allTextContents();
     await p9.evaluate(() => KN.app.showScreen("todo"));
@@ -342,7 +342,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
       return () => !!o.result;
     }));
     t.check("9b 外した記録も残る", meta);
-    t.check("9b 戻せる大きさなら「記録に戻す」が出る", (await backupRows()).some((x) => x.includes("過去のやることを記録に戻す")));
+    t.check("9b 戻せる大きさなら「記録に戻す」が出る", (await backupRows()).some((x) => x.includes("過去のやることを元の場所に戻す")));
   }
 
   /* 9c. 外したあとに大きな過去を戻す（復元）→ 全部を元へ書くと枠を超えるので、戻すを出さない */
@@ -360,7 +360,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
     const c = await p9.evaluate(() => ({ all: KN.store.liveChars({ todosIn: true }), live: KN.store.liveChars() }));
     t.check("9c 全部なら枠（200万字）を超え、外した形なら入る", c.all > 2000000 && c.live < 2000000, JSON.stringify(c));
     t.check("9c 元には大きな過去を書かない", ((await p9.evaluate((K) => localStorage.getItem(K), KEY)) || "").length < 200000);
-    t.check("9c 枠を超えるなら「記録に戻す」を出さない", !(await backupRows()).some((x) => x.includes("過去のやることを記録に戻す")));
+    t.check("9c 枠を超えるなら「記録に戻す」を出さない", !(await backupRows()).some((x) => x.includes("過去のやることを元の場所に戻す")));
     await reopen9();
     const st = await p9.evaluate(() => ({ b: !!KN.store.getTodo("b2099"), o1: (KN.store.getTodo("o1") || {}).memo, out: KN.todoPast.isOut() }));
     t.check("9c 開き直すと棚から全部戻る・外したまま", st.b && st.o1 === "9 元に書けない日に直した" && st.out, JSON.stringify(st));

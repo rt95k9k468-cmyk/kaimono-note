@@ -75,7 +75,7 @@ function targets(scopeSel) {
 async function sweep(c) {
   const MINMS = Number(process.env.MINMS) || 100;
   const SCREENS = (process.env.SCREENS || "todo,list,archive,diet,notes,social,prices,settings").split(",");
-  const SKIP = /消す|削除|書き出|取り込|共有|Dropbox|バックアップ|復元|控え|リセット|カレンダーに入れる|ファイル|写真|画像|PDF|通知|鍵|ロック|合言葉|中継|同期|つなぐ|読み直/;
+  const SKIP = /消す|削除|書き出|取り込|共有|Dropbox|バックアップ|復元|控え|リセット|カレンダーに追加|ファイル|写真|画像|PDF|通知|鍵|ロック|合言葉|中継|同期|接続|読み直|送信|解除|パスコード|移動|設置|ペースト/;
   const { browser, ctx, page, errors } = await open({ touch: true, timezoneId: dayZone() });
   page.on("dialog", (d) => d.dismiss().catch(() => {}));
   ctx.on("page", (p) => { if (p !== page) p.close().catch(() => {}); });

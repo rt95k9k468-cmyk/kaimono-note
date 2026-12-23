@@ -259,7 +259,7 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.click("#screen-list .item-wrap .item-name", { button: "right" });
   await wait(300);
   const listMenu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  t.check("右クリック（買うもの）：今回買う・買った・リストから外す・アーカイブ", JSON.stringify(listMenu) === JSON.stringify(["今回買う", "買った", "リストから外す", "アーカイブ"]),
+  t.check("右クリック（買うもの）：今回買う・買った・リストから外す・アーカイブ", JSON.stringify(listMenu) === JSON.stringify(["今回買う", "購入済みにする", "リストから外す", "アーカイブ"]),
     JSON.stringify(listMenu));
   await page.click(".note-pop-item >> text=今回買う");
   await wait(300);
@@ -386,7 +386,7 @@ const { open, checker, pen, toShop } = require("./lib");
   const rootLook = await page.evaluate(() => { const L = document.querySelector("#screen-settings .set-layer");
     return { duo: L.classList.contains("is-duo"), two: L.parentNode.classList.contains("is-two"), w: Math.round(L.getBoundingClientRect().width) }; });
   t.check("設定：1024px〜は二面の左に根っこ（一列）", !rootLook.duo && rootLook.two && rootLook.w >= 320 && rootLook.w <= 420, JSON.stringify(rootLook));
-  await page.locator("#screen-settings .set-row", { hasText: "表示・操作" }).first().click();
+  await page.locator("#screen-settings .set-row", { hasText: "表示と操作" }).first().click();
   await wait(60);
   const mid = await page.evaluate(() => { const L = [...document.querySelectorAll("#screen-settings .set-layer")].pop();
     return { l: Math.round(L.getBoundingClientRect().left), o: +getComputedStyle(L).opacity, n: document.querySelectorAll("#screen-settings .set-layer").length }; });
@@ -398,11 +398,11 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.locator("#screen-settings .set-row", { hasText: "バックアップ" }).first().click();
   await wait(600);
   const p2 = await pair();
-  await page.locator("#screen-settings .set-row", { hasText: "表示・操作" }).first().click();
+  await page.locator("#screen-settings .set-row", { hasText: "表示と操作" }).first().click();
   await wait(600);
   t.check("設定：二面の根っこは伏せず、選んだ入口に印。別の入口は右を入れ替える",
     p1.n === 2 && !p1.inert && !p1.tf && p1.on === "look" && p2.n === 2 && p2.on === "keep" && p2.top === "バックアップ", JSON.stringify({ p1, p2 }));
-  t.check("設定の表示・操作に「一文字の近道」（指の細かい端末）", await page.locator("#screen-settings .set-layer:last-child .set-row", { hasText: "一文字の近道" }).count() === 1);
+  t.check("設定の表示・操作に「1文字のショートカット」（指の細かい端末）", await page.locator("#screen-settings .set-layer:last-child .set-row", { hasText: "1文字のショートカット" }).count() === 1);
   await page.locator("#screen-settings .set-layer:last-child .set-back").click();
   await wait(600);
   t.check("設定：戻ると根っこ一枚が素の姿で残る", await page.evaluate(() => { const L = document.querySelectorAll("#screen-settings .set-layer");

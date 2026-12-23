@@ -215,8 +215,8 @@ const H = 844;
     }
     await closeSheet();
   }
-  const log = await page.evaluate(() => KN.errlog.text().split("\n").find((l) => l.startsWith("鍵盤 |")) || "");
-  c.check("困ったときの記録に、鍵盤の寸法が届いた時が載る（数だけ）", /^鍵盤 \| 出 \d+ms \d+/.test(log), log);
+  const log = await page.evaluate(() => KN.errlog.text().split("\n").find((l) => l.startsWith("キーボード |")) || "");
+  c.check("困ったときの記録に、キーボードの寸法が届いた時が載る（数だけ）", /^キーボード \| 出 \d+ms \d+/.test(log), log);
 
   c.check("エラーなし", !errors.length, errors.join("\n"));
   await browser.close();

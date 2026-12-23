@@ -326,7 +326,7 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   await page.evaluate(() => KN.screens.notes.open("m-top"));
   await page.waitForSelector(".sheet.is-note.is-open .js-note-more");
   await page.click(".sheet.is-note.is-open .js-note-more");
-  await page.locator(".note-pop.is-open .note-pop-item", { hasText: "リンク先を中へ" }).click();
+  await page.locator(".note-pop.is-open .note-pop-item", { hasText: "リンク先を子ノートにする" }).click();
   const kidsOf = () => page.evaluate(() => KN.notes.tree().kids("m-top").map((n) => n.title).join());
   await page.waitForFunction(() => KN.notes.tree().kids("m-top").length === 3, null, { timeout: 4000 }).catch(() => {});
   t.check("リンク先を中へ：行の順に頭へ、前からの中はそのあと", (await kidsOf()) === "甲,丙,前から中", await kidsOf());
@@ -341,7 +341,7 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   await page.evaluate(() => KN.notes.gather("m-top"));
   await page.click(".sheet.is-note.is-open .js-note-more");
   await page.waitForSelector(".note-pop.is-open .note-pop-item");
-  t.check("みな中に居れば「⋯」に出さない", !(await page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.some((x) => x.textContent.includes("リンク先を中へ")))));
+  t.check("みな中に居れば「⋯」に出さない", !(await page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.some((x) => x.textContent.includes("リンク先を子ノートにする")))));
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   t.check("落ちずに", !errors.length, errors.join(" / "));

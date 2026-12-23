@@ -411,17 +411,17 @@ const { open, checker } = require("./lib");
   const mid = await e.evaluate(() => ({ busy: KN.notesSync.status().busy, step: KN.notesSync.status().step }));
   t.check("はじめて来たノートは、取り終える前に手元にある（途中で閉じても続きから）",
     early && mid.busy && mid.step && mid.step.kind === "pull" && mid.step.done < mid.step.all, JSON.stringify(mid));
-  const shown = await e.waitForFunction(() => [...document.querySelectorAll(".set-row")].some((r) => /今すぐ合わせる[\s\S]*取っています \d+／\d+/.test(r.textContent)),
+  const shown = await e.waitForFunction(() => [...document.querySelectorAll(".set-row")].some((r) => /今すぐ同期[\s\S]*受信中 \d+／\d+/.test(r.textContent)),
     null, { timeout: 5000 }).then(() => true, () => false);
   t.check("合わせている最中は、取る数を「今すぐ合わせる」の値に", shown);
   release();
   hold = null;
   await e.waitForFunction(() => !KN.notesSync.status().busy, null, { timeout: 15000 }).catch(() => {});
   const eGot = await e.evaluate(() => ({ big: KN.notes.list().filter((n) => /^大束/.test(n.title)).length, step: KN.notesSync.status().step,
-    row: [...document.querySelectorAll(".set-row")].map((r) => r.textContent).find((x) => x.includes("今すぐ合わせる")) || "" }));
+    row: [...document.querySelectorAll(".set-row")].map((r) => r.textContent).find((x) => x.includes("今すぐ同期")) || "" }));
   const eSent = calls.slice(c1).filter((c) => c.path === "/2/files/upload" && /^\/notes\//.test(c.arg.path)).length;
   t.check("取り終えたら全部そろい、数は消える。取ったノートは送り返さない",
-    eGot.big === 50 && eGot.step === null && !/取っています/.test(eGot.row) && eSent === 0, JSON.stringify([eGot, eSent]));
+    eGot.big === 50 && eGot.step === null && !/受信中/.test(eGot.row) && eSent === 0, JSON.stringify([eGot, eSent]));
   const errsE = E.errors.slice();
   await E.browser.close();
 
@@ -464,11 +464,11 @@ const { open, checker } = require("./lib");
   await a.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
   /* 頭の一行は組んだあとに差しこまれるので、その一行が出るまで待つ（上限だけ。出なければ下の check が落とす）。 */
   await a.waitForFunction(() => KN.app.activeScreen() === "settings"
-    && [...document.querySelectorAll(".set-layer .set-row")].some((r) => r.textContent.includes("合わせられていません"))
-    && [...document.querySelectorAll(".set-row")].some((r) => r.textContent.includes("今すぐ合わせる")), null, { timeout: 5000 }).catch(() => {});
+    && [...document.querySelectorAll(".set-layer .set-row")].some((r) => r.textContent.includes("同期されていません"))
+    && [...document.querySelectorAll(".set-row")].some((r) => r.textContent.includes("今すぐ同期")), null, { timeout: 5000 }).catch(() => {});
   const rowText = await a.evaluate(() => [...document.querySelectorAll(".set-row")].map((r) => r.textContent.replace(/\s+/g, " ").trim()));
   t.check("点の中身を設定の頭に一行", rowText[0] === "ノートを4日合わせられていません", rowText[0]);
-  t.check("Dropbox の一枚に「ノートの同期」と「今すぐ合わせる」", rowText.some((x) => x.startsWith("ノートの同期")) && rowText.some((x) => x.startsWith("今すぐ合わせる")), rowText.filter((x) => /同期|合わせ/.test(x)).join(" / "));
+  t.check("Dropbox の一枚に「ノートの同期」と「今すぐ同期」", rowText.some((x) => x.startsWith("ノートの同期")) && rowText.some((x) => x.startsWith("今すぐ同期")), rowText.filter((x) => /同期|合わせ/.test(x)).join(" / "));
 
   await a.evaluate(() => KN.notesSync.now());
   await a.waitForTimeout(100);

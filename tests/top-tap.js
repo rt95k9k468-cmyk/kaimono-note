@@ -166,7 +166,7 @@ const { open, checker } = require("./lib");
   const list = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "look" }]); await wait(700);
-    const row = [...document.querySelectorAll("#screen-settings .set-row")].find((b) => b.textContent.trim() === "動きの一覧");
+    const row = [...document.querySelectorAll("#screen-settings .set-row")].find((b) => b.textContent.trim() === "操作方法の一覧");
     if (!row) return "行が無い";
     row.click(); await wait(700);
     const rows = [...document.querySelectorAll(".sheet.is-open .keys-row")];

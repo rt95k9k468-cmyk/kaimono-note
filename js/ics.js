@@ -269,7 +269,7 @@
    */
   function cameBack() {
     if (standalone() || !appleTouch()) return;
-    KN.ui.toast("ここは Safari です。ホーム画面のくらしノートを開いてください", { long: true });
+    KN.ui.toast("Safari で開いています。ホーム画面の「くらしノート」を開いてください", { long: true });
   }
 
   function shortcutURL(ev) {

@@ -322,7 +322,7 @@ const { open, checker } = require("./lib");
   t.check("外で離すと何も開かずに閉じる", !s.menu && s.sheet === 0 && s.seat === "archive", JSON.stringify(s));
 
   f = await downOn("archive", true);
-  await slide(f, await menuB("さがす"));
+  await slide(f, await menuB("検索"));
   await touch("touchEnd");
   await page.waitForTimeout(300);
   t.check("「さがす」は頭の虫めがねと同じ（欄に入っている）", await page.evaluate(() => document.activeElement.matches(".js-search")));

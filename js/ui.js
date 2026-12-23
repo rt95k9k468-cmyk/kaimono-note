@@ -1927,7 +1927,7 @@
     (items || []).forEach((it) => {
       const label = typeof it.label === "function" ? it.label() : it.label;
       const b = node(html`
-        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${it.icon === "star" && /^★を/.test(label) ? html`<span class="sr-only">★を</span>${label.slice(2)}` : label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
+        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         p.close();

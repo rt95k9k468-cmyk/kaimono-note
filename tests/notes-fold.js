@@ -59,7 +59,7 @@ const { open, checker } = require("./lib");
   });
   let s = await shelf();
   t.check("見えるのは最近・★・束だけ（並びの順）", s.shown === "f-a,f-c,f-d,f-h", s.shown);
-  t.check("棚の終わりに「前のもの」一行・閉じて始まる・数は出さない", s.fold === "前のもの" && s.foldOpen === "false" && s.last, JSON.stringify(s));
+  t.check("棚の終わりに「以前のノート」一行・閉じて始まる・数は出さない", s.fold === "以前のノート" && s.foldOpen === "false" && s.last, JSON.stringify(s));
   t.check("ほかの棚は畳まない", reading.ids === "f-r" && !reading.fold, JSON.stringify(reading));
 
   await page.click('.nt-shelf[data-shelf="thinking"] .nt-row.is-fold');

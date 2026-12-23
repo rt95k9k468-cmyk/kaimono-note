@@ -401,7 +401,7 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
   await C.waitForTimeout(2200);
   const ta = await todoOf("t-a");
   t.check("写し・やること：丸を押すと済みが重なり、依頼が一件置かれる（言われない）", ta && ta.done === true && (await heldT()) === 1
-    && !(await C.evaluate(() => document.body.textContent.includes("iPhoneで操作できます"))), JSON.stringify(ta));
+    && !(await C.evaluate(() => document.body.textContent.includes("この操作は iPhone で行ってください"))), JSON.stringify(ta));
   const LATER = await C.evaluate(() => KN.util.shiftDay(KN.util.todayKey(), 5));
   await C.evaluate((later) => {
     const S = KN.store;

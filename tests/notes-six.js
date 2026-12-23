@@ -152,10 +152,10 @@ const { open, checker } = require("./lib");
   await page.evaluate(() => KN.settingsParts.go("notes"));
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2 && !document.querySelector(".set-layer.is-edge-lift"));
   const rows = await page.locator(".set-layer:last-child").innerText();
-  t.check("設定：分けたあとは「戻す」だけ", /6つに分けたのを戻す/.test(rows) && !/6つに分ける\n/.test(rows + "\n"), rows);
+  t.check("設定：分けたあとは「戻す」だけ", /6つの分類を元に戻す/.test(rows) && !/6つのノートブックに分類\n/.test(rows + "\n"), rows);
 
   /* 使っていない冊を消す：残りのノートは archive の終わりへ・冊は並びから外す */
-  t.check("設定：「使っていない冊を片付ける」", /使っていない冊を片付ける/.test(rows), rows);
+  t.check("設定：「使っていない冊を片付ける」", /使っていないノートブックを整理/.test(rows), rows);
   await page.waitForTimeout(5);
   const old = await page.evaluate(async () => {
     const O = KN.noteOrganize;

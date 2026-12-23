@@ -291,7 +291,7 @@ const { open, checker } = require("./lib");
   c.check("買うものの暦：買った日に名前の札（同じ品は一つ・五品）", shopMarks.n14 === 5 && shopMarks.dots === 0, JSON.stringify(shopMarks));
   c.check("買っていない日には出ない", shopMarks.n15 === 0, JSON.stringify(shopMarks));
   c.check("点検15：札は一つと「+4」・品物の色・読み上げに「買った」", shopMarks.shown === 1 && shopMarks.more === '"+4"' && shopMarks.tinted
-    && / 買った /.test(shopMarks.label), JSON.stringify(shopMarks));
+    && / 購入 /.test(shopMarks.label), JSON.stringify(shopMarks));
   /* 片づけ（この先の試験は、買うものの暦を印なしの前提で見ている）。 */
   await page.evaluate(() => KN.store.update((s) => { s.items = s.items.filter((i) => !i.checked); }));
   await go("todo");

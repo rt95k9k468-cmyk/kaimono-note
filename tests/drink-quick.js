@@ -224,7 +224,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   const naSay = await page.evaluate(() => { const r = [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-read");
     return { t: r.textContent.trim(), warn: !!r.querySelector(".is-warn") }; });
-  c.check("ノンアルは「ノンアルは数えません」（警告にしない）", naSay.t === "ノンアルは数えません" && !naSay.warn, JSON.stringify(naSay));
+  c.check("ノンアルは「ノンアルコール飲料は集計に含まれません」（警告にしない）", naSay.t === "ノンアルコール飲料は集計に含まれません" && !naSay.warn, JSON.stringify(naSay));
   await page.keyboard.press("Escape");
   c.check("ページの例外なし", errors.length === 0, errors.join("\n"));
   await browser.close();

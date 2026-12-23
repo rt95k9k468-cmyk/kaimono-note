@@ -2726,7 +2726,7 @@
     if (!A) return null;
     const parts = [A.midPage(day)].filter(Boolean);
     if (pen && A.pen) {
-      const row = node(html`<p class="tk-now"><b>いま</b><button type="button" class="tl-now-pen" aria-label="今のことを書く">${icon("edit")}</button></p>`);
+      const row = node(html`<p class="tk-now"><b>現在</b><button type="button" class="tl-now-pen" aria-label="今のことを書く">${icon("edit")}</button></p>`);
       row.querySelector(".tl-now-pen").addEventListener("click", (e) => { e.stopPropagation(); A.pen(day); });
       parts.push(row);
     }
@@ -3556,7 +3556,7 @@
       box.append(node(html`
         <div class="strip-open" role="img" aria-label="${said}${sum}">
           ${cur || next ? html`<span class="strip-top">
-            <span class="strip-k">${cur ? "いま" : html`<b>${tlClock(next.at)}</b>`}</span>
+            <span class="strip-k">${cur ? "現在" : html`<b>${tlClock(next.at)}</b>`}</span>
             <span class="strip-next" style="--n:${ems((cur || next).todo.title).toFixed(1)};--r:${cur ? 5.2 : ems(wait).toFixed(1)}">${(cur || next).todo.title}</span>
             <span class="strip-left">${cur ? html`<b>${tlClock(cur.until)}</b>まで` : wait}</span>
           </span>` : ""}

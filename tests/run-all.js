@@ -41,7 +41,7 @@ const GATE = ["registry", "traps", "unknown-keep", "live-slim", "todo-past", "to
   "keyframes-one",                 // roadmap-unify の U5：同じ中身の @keyframes が二つ無い・共通の動きは scale:/translate:（画面を開かない）
   "pop-grow",                      // roadmap-unify の U7：小窓はみな押したものから出る（画面を開かない）
   "when-dict",                     // roadmap-unify の U8：端末の日付欄・時刻欄が JS に無い（画面を開かない）
-  "words",                         // roadmap-unify の U10：表に無い言い方（削除・〜の編集・AIと など）が無い（画面を開かない）
+  "words",                         // 言葉の札（docs/look.md）：内輪語・もう使わない言い方が画面の字に無い（画面を開かない）
   "del-rule",                      // roadmap-unify の U11：一件の記録は ⋯ から確かめずに消す（画面を開かない）
   "num-fields",                    // roadmap-unify の U9：type="number" の欄が無い（画面を開かない）
   "row-heights",                   // roadmap-unify の U12：行の背丈の札（画面を開かない）

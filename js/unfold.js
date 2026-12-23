@@ -42,7 +42,7 @@
     if (t.deadline) f.push({ id: "deadline", label: "期限", line: `期限：${mdJa(t.deadline)}` });
     if (Number(t.minutes) > 0) f.push({ id: "minutes", label: "所要時間", line: `見込みの所要時間：${KN.plan.humanSpan(Number(t.minutes))}` });
     const since = dayOf(t.createdAt);
-    if (since) f.push({ id: "since", label: "いつから", line: `いつから：${mdJa(since)}` });
+    if (since) f.push({ id: "since", label: "登録日", line: `登録日：${mdJa(since)}` });
     const n = (t.slips || []).length;
     if (n) f.push({ id: "slips", label: "日時を変更した回数", line: `日時を変更した回数：${n}回` });
     return f;
@@ -50,7 +50,7 @@
 
   /** 相談文（roadmap-3.0 の C1 の見本）。picks は入れる欄の id の Set、trouble は一行。 */
   function prompt(t, picks, trouble) {
-    const lines = [`題：${t.title}`];
+    const lines = [`タイトル：${t.title}`];
     fieldsOf(t).forEach((f) => { if (!picks || picks.has(f.id)) lines.push(f.line); });
     const tr = String(trouble || "").trim();
     if (tr) lines.push(`困っていること：${tr}`);

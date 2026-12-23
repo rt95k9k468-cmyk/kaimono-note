@@ -559,7 +559,7 @@
     return tenths < 1 ? "1割未満" : `約${Math.min(tenths, 10)}割`;
   }
   function roomText(u) {
-    return `iPhone の上限（約260万文字）の${roomPart(u)}を使用しています。${roomShare(u) >= 0.6 ? "データが増えてきました。" : ""}`;
+    return `iPhone の保存上限（約260万文字）の${roomPart(u)}を使用しています。${roomShare(u) >= 0.6 ? "データが増えてきました。" : ""}`;
   }
 
   /* この端末の中（R24 の使用量。2026年10月24日に一段落から組み直した）。iPhone の「ストレージ」と同じ形：
@@ -655,7 +655,7 @@
     if (dir.length && d.fixedBefore) dir.push(`それ以前に${d.fixedBefore}回`);
     const how = !n ? "確認済み"
       : d.fixed ? `${n}回の確認のうち${d.fixed}回修正しました${dir.length ? `（${dir.join("・")}）` : ""}`
-      : `${n}回とも一致`;
+      : `${n}回の確認ですべて一致`;
     const stuck = d.error ? "複製の更新が止まっています。" : "";
     const notes = [
       d.unverified ? "複製の確認記録がないまま照合しています。" : "",

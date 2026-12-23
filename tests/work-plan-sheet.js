@@ -156,7 +156,7 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   await page.evaluate(() => { document.querySelector(".js-kind [data-v=task]").click(); document.querySelector(".js-side").click(); });
   await save();
   // くり返しなので「どこまで直す」が出る
-  await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("以後すべて")); if (b) b.click(); });
+  await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => x.textContent.includes("この回以降すべて")); if (b) b.click(); });
   await page.waitForTimeout(400);
   const back = await rec("定例");
   t.check("戻せば kind・side は消え、隔週は残る", back && back.kind === "-" && back.side === "-" && back.repeatWeeks === 2, JSON.stringify(back));
@@ -173,7 +173,7 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   await page.waitForTimeout(400);
   await page.click(".sheet .js-menu");
   await page.waitForTimeout(300);
-  await page.click('.note-pop-item:has-text("このやることをコピー")');
+  await page.click('.note-pop-item:has-text("このやることを複製")');
   await page.waitForTimeout(900);
   const cp = await rec("勉強会(コピー)");
   t.check("紙のコピーは予定・仕事・隔週を写す", cp && cp.repeat === "weekly" && cp.kind === "event" && cp.side === "work" && cp.repeatWeeks === 2, JSON.stringify(cp));
@@ -184,7 +184,7 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   await page.waitForTimeout(300);
   const pop = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((b) => b.textContent.trim()));
   const twins = await page.evaluate(() => KN.store.get().todos.filter((y) => y.title === "勉強会" && !y.trace).length);
-  t.check("くり返しの行の小窓に「写す」は無い（二件目はできない）", pop.length > 0 && !pop.some((x) => x === "写す") && twins === 1, JSON.stringify({ pop, twins }));
+  t.check("くり返しの行の小窓に「複製」は無い（二件目はできない）", pop.length > 0 && !pop.some((x) => x === "複製") && twins === 1, JSON.stringify({ pop, twins }));
   await page.keyboard.press("Escape");
 
   /* 何日にもまたがる予定：打てば終わりの日の行が出て、そのまま入る。題に新しい日を打って動かしても、長さは残る。 */

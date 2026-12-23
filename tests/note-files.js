@@ -221,7 +221,7 @@ const DB = "kaimono-note-files";
   await page.evaluate(() => { window.__opened = []; window.__click0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { window.__opened.push(this.href); }; });
   await page.click(`.sheet.is-note.is-open .nv-file[data-file="${FAKE}"]`);
   const r5b = await page.evaluate(() => { HTMLAnchorElement.prototype.click = window.__click0; return { n: window.__opened.length, toast: (document.querySelector(".toast") || {}).textContent || "" }; });
-  t.check("届いていないものは開かず一言", r5b.n === 0 && r5b.toast.includes("まだ届いていません"), JSON.stringify(r5b));
+  t.check("届いていないものは開かず一言", r5b.n === 0 && r5b.toast.includes("まだ同期されていません"), JSON.stringify(r5b));
   t.check("files/ でない名前は読まない（形の門）",
     (await page.evaluate(() => KN.dropbox.download("/files/../x.pdf").then(() => "ok", (e) => e.message))) !== "ok");
   await closeSheet();

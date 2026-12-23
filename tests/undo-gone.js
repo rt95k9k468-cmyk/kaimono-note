@@ -51,7 +51,7 @@ const { open, checker, URL } = require("./lib");
   await booted();
   await page.waitForTimeout(300);
   const msg = await toastText();
-  t.check("2 開き直すと「消しました」「元に戻す」がもう一度", /消しました/.test(msg) && /元に戻す/.test(msg), msg);
+  t.check("2 開き直すと「削除しました」「元に戻す」がもう一度", /削除しました/.test(msg) && /元に戻す/.test(msg), msg);
   await page.click("#toast-root .toast-action");
   t.check("2 押すと同じものが一つ戻る", (await hasWeight(id1)) === 1);
   t.check("2 戻したら控えから消える", (await kept()).length === 0);
@@ -66,7 +66,7 @@ const { open, checker, URL } = require("./lib");
   await page.goto(URL);
   await booted();
   await page.waitForTimeout(300);
-  t.check("3 知らせを下げてから閉じられたら出し直さない", !/消しました/.test(await toastText()), await toastText());
+  t.check("3 知らせを下げてから閉じられたら出し直さない", !/削除しました/.test(await toastText()), await toastText());
   t.check("3 控えは残る", (await kept()).some((g) => g.item.id === id3));
 
   /* 4 */
@@ -87,7 +87,7 @@ const { open, checker, URL } = require("./lib");
   await page.evaluate(() => [...document.querySelectorAll(".screen.is-active .set-row.is-nav")]
     .find((b) => b.textContent.trim().startsWith("バックアップ")).click());
   await page.waitForTimeout(500);
-  const row = page.locator(".screen.is-active .set-row", { hasText: "さっき消したもの" });
+  const row = page.locator(".screen.is-active .set-row", { hasText: "最近削除したもの" });
   t.check("5 設定のバックアップに「さっき消したもの」と件数", (await row.count()) === 1 && /1件/.test(await row.first().textContent()));
   await row.first().click();
   await page.waitForSelector(".js-gone .row");

@@ -543,17 +543,17 @@
   /** くり返しを、札と同じ言い方で。 */
   function repeatWord(res) {
     if (res.repeat === "daily") return "毎日";
-    if (res.repeat === "after") return `済ませてから${res.repeatEvery || 7}日ごと`;
+    if (res.repeat === "after") return `完了してから${res.repeatEvery || 7}日ごと`;
     if (res.repeat === "yearly") return "毎年";
     if (res.repeat === "weekly") {
       const d = res.repeatDays || [];
-      const w = res.repeatWeeks > 1 ? (res.repeatWeeks === 2 ? "隔週" : `${res.repeatWeeks}週ごと`) : "毎週";
+      const w = res.repeatWeeks > 1 ? (res.repeatWeeks === 2 ? "隔週" : `${res.repeatWeeks}週間ごと`) : "毎週";
       return d.length ? w + " " + d.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((n) => WDS[n]).join("・") : w;   // 紙と同じ月曜はじまり
     }
     if (res.repeat === "monthly") {
       const n = res.repeatNth;
       if (!n) return "毎月";
-      return n.nth === -1 ? `毎月 最終${WDS[n.weekday]}` : `毎月 第${n.nth}${WDS[n.weekday]}`;
+      return n.nth === -1 ? `毎月 最終${WDS[n.weekday]}曜` : `毎月 第${n.nth}${WDS[n.weekday]}曜`;
     }
     return "";
   }

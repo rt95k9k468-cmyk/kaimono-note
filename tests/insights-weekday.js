@@ -43,7 +43,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const BASE = "return 75 - 0.05 * i + (dow === 1 ? 0.4 : dow === 5 ? -0.2 : 0);";
   const ok = await run({ kg: BASE, evening: "return dow === 5 ? 80 : null;" });
   t.check("月曜が重く金曜が軽い：差と日数を一行で言う",
-    ok.f && /^月曜の朝は、金曜より 0\.6kg ほど重く出ます（直近12週の 84日）。$/.test(ok.f.text) && ok.f.steady === true,
+    ok.f && /^月曜日の朝の体重は、金曜日より 0\.6kg ほど重い傾向です（直近12週の 84日）。$/.test(ok.f.text) && ok.f.steady === true,
     JSON.stringify(ok.f));
   t.check("原因（食べ・お酒）は言わない", ok.f && !/食|酒|せい|ため/.test(ok.f.text), ok.f && ok.f.text);
   t.check("読むだけ：記録は変わらない", ok.same);
@@ -80,7 +80,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     return scr ? scr.innerText : "";
   });
   t.check("ダイエットの「気づいたこと」に「曜日の揺れ」が出る",
-    /曜日の揺れ/.test(ui) && /月曜の朝は、金曜より/.test(ui), ui.slice(0, 400));
+    /曜日による体重の違い/.test(ui) && /月曜日の朝の体重は、金曜日より/.test(ui), ui.slice(0, 400));
   t.check("絵文字なし", ui && !EMOJI.test(ui));
   t.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
 

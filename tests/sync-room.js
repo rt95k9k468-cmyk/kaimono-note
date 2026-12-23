@@ -7,7 +7,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { checker } = require("./lib");
 
-const t = checker("同期の部屋");
+const t = checker("端末間の同期");
 const r = spawnSync(process.execPath, ["--no-warnings", path.join(__dirname, "..", "sync", "room.test.mjs")], { encoding: "utf8" });
 const lines = (r.stdout || "").split("\n");
 const ran = lines.filter((l) => /^(PASS|FAIL) {2}/.test(l));
