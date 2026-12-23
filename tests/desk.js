@@ -230,11 +230,11 @@ const { open, checker, pen, toShop } = require("./lib");
   await toShop(page, { to: "prices" });
   await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
   t.check("広い幅でも頭の「価格」で価格へ", await page.evaluate(() => document.documentElement.dataset.screen === "prices"));
-  /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も）。 */
+  /* W3：価格も買うものと同じ棚のカードと棚の名前（R5 からどの幅も。見出しは名前だけ）。 */
   const shelf = await page.evaluate(() => {
     const R = document.querySelector("#screen-prices .cat-group.is-run");
     const c = R && getComputedStyle(R);
-    return { r: c && [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius].join(" "), head: !!(R && R.querySelector(".shelf-head .chip-dot")) };
+    return { r: c && [c.backgroundColor, c.borderTopWidth, c.borderTopLeftRadius].join(" "), head: ((R && R.querySelector(".shelf-head") || {}).textContent || "").trim() };
   });
   t.check("価格も棚のカードと棚の名前（W3）", !!shelf.r && shelf.head, JSON.stringify(shelf));
   t.check("窓の題は prices", (await page.title()) === "prices — くらしノート", await page.title());
