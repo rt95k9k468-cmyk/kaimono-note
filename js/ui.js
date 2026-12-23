@@ -1131,7 +1131,7 @@
       /* カードへ縮む紙（ノート）は、＋ではなくカードへ帰る。 */
       /* × を指で押すと、頭を掴んだ後始末（release の戻す滑り）が style に残っている。外さないと CSS の帰り道が効かず、
          紙がその場で消える（指の端末だけ）。下へ払って閉じるときは、その滑りのまま。 */
-      if (!thrown && !shrinks) el.style.transition = "";
+      if (!thrown && !shrinks && el.style.transition.startsWith("transform")) el.style.transition = "";   // 自分で消え方を決めた紙（書き終えた日記）はそのまま
       const home = seed && (seed.fab || homeOf) && !shrinks && !still() && el.classList.contains("is-from-origin")
         ? aimHome(el, seed.home, homeOf) : null;
       if (home) el.classList.add("is-homing");

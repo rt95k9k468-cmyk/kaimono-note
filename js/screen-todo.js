@@ -2562,7 +2562,7 @@
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
     const at = face + shownDay(), settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
-      : KN.ui.flipRows(els.body, ".tl-row, .tl-done-row, .tl-now");   // 済ませた札は下の済ませたものの行へ滑る
+      : KN.ui.flipRows(els.body, ".tl-row, .tl-done-row, .tl-now, .wk-week > [data-flip]");   // 済ませた札は下の済ませたものの行へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
     const q = query;
@@ -3498,18 +3498,18 @@
     const A = KN.tlLayout.strip(timed(each.flat()));
     const grid = node(html`
       <div class="wk-week" data-lanes="${n}" style="grid-template-columns: ${wkCols(n)}">
-        ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1};${ruleBars(rows[i], A)}" data-day="${k}" data-ink="${U.inkOf(k)}"></i>`)}
+        ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1};${ruleBars(rows[i], A)}" data-day="${k}" data-flip=":c${k}" data-ink="${U.inkOf(k)}"></i>`)}
         ${ks.map((k, i) => html`
-          <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.loadOf(k)}"
+          <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-flip="${k}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.loadOf(k)}"
                   aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${wd(k)}</span></button>
           ${[...Array(n)].map((_, l) => (covered(l, i) ? "" : html`<i class="wk-gap" style="grid-row:${i + 1};grid-column:${2 + l}"></i>`))}
-          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-ink="${U.inkOf(k)}">
+          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-flip=":e${k}" data-ink="${U.inkOf(k)}">
             ${rows[i].map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
             ${duesOn(k).map((t) => wkLine(t, "締切", "var(--kind-due)", "is-due"))}
             ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
           </div>`)}
         ${placed.map((p) => html`
-          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
+          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" data-flip=":b${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
                   style="grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}"><b>${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
       </div>
     `);
