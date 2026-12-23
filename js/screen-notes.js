@@ -1642,12 +1642,12 @@
       });
     }
     viewEl.addEventListener("click", (e) => {
-      /* 画像は、黒地の一枚で全体（書く欄へは入らない）。 */
+      /* 画像は、写真の画面で全体（書く欄へは入らない）。 */
       const pic = e.target.closest(".nv-img.is-on");
       if (pic) {
         e.stopPropagation();
         KN.motion.fire("select");
-        openPicture(pic.dataset.img, pic.dataset.orig, pic.dataset.origName);
+        openPicture(pic);
         return;
       }
       /* リンク：中のノートは紙を重ねる（重ねた紙にあればそこまで戻る）、外は新しい窓（a の既定の動き）。
@@ -1855,7 +1855,7 @@
         else live.place(v.length);
       },
       paint: paintPic,
-      pic: (el) => { KN.motion.fire("select"); openPicture(el.dataset.img, el.dataset.orig, el.dataset.origName); },
+      pic: (el) => { KN.motion.fire("select"); openPicture(el); },
       file: (el) => { if (!openFile(el.dataset.file, el.textContent)) KN.ui.toast("まだ届いていません"); },
       /* パソコンで ⌘／Ctrl を押しながら：中のノートは紙を重ねる、外は新しい窓。 */
       link: (a) => {
@@ -2547,23 +2547,15 @@
     return true;
   }
 
-  /** 画像を黒地の一枚で全体に。下へ払って閉じる。原本（取り込んだもの。files/）があれば、
+  /** 画像を写真の画面で全体に（js/pic-zoom.js）。el … 押した額。原本（取り込んだもの。files/）があれば、
       手元か Dropbox から取れしだい差しかえる（ブラウザが描けない種類なら縮めたもののまま）。 */
-  function openPicture(id, orig, origName) {
-    const v = KN.noteImg && KN.noteImg.known(id);
+  function openPicture(el) {
+    const { img: id, orig, origName } = el.dataset, v = KN.noteImg && KN.noteImg.known(id);
     if (!v) return;
-    const body = node(html`<div class="note-pic"><img alt="" src="${v.url}"></div>`);
+    const pic = KN.pic.open({ url: v.url, label: "画像", from: el,
+      back: () => [...document.querySelectorAll(`.sheet.is-note.is-open .nv-img[data-img="${CSS.escape(id)}"]`)].pop() });
     const D = KN.noteFile;
-    if (orig && D) {
-      D.look(orig).then((url) => url || D.pull(orig, origName).then((ok) => (ok ? D.look(orig) : null))).then((url) => {
-        if (!url || !body.isConnected) return;
-        const big = new Image();
-        big.onload = () => { const im = body.querySelector("img"); if (im) im.src = url; };
-        big.src = url;
-      });
-    }
-    const h = KN.ui.sheet({ title: "", content: body, cls: "is-pic", pull: () => true });
-    h.el.setAttribute("aria-label", "画像");
+    if (orig && D) D.look(orig).then((url) => url || D.pull(orig, origName).then((ok) => (ok ? D.look(orig) : null))).then((url) => url && pic.swap(url));
   }
 
   /* 「⋯」とタグ・ノートブック・作った日の小窓は KN.ui.popMenu /

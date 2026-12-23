@@ -3259,8 +3259,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
   /* 縦の送りはブラウザに、横はこちらに（紙を払って日を送る・行を払う）。
      紙ぜんぶが払いの受け口になったので（day-swipe.js の `surface`）、
      中身の下の空白で横に動かした指も、ブラウザに取られずこちらへ届きます。
-     つまんで拡大するのは残します（`pinch-zoom`。読めない端末ではこの一行
-     ごと捨てられて素の auto に戻り、横は day-swipe の touchmove が止める）。 */
+     `pinch-zoom` はブラウザのタブのぶん（置いたアプリは index.html の viewport が止める）。 */
   touch-action: pan-y pinch-zoom;
   /* 下の帯のぶんは、紙の中の余白が持ちます（器が変わったので、画面の
      padding では中身の下に空きができません）。 */
@@ -3893,10 +3892,30 @@ textarea.note-title-in {
 .nv-file .nv-t { min-width: 0; overflow-wrap: anywhere; }
 /* 画像の原本の行（取り込んだもの）。画像に預けて出さない。 */
 .nv-orig { display: none; }
-/* 全体の一枚：黒地。下へ払って閉じる（ui.js の pull）。 */
-.sheet.is-pic { background: #000; color: #fff; }
-.sheet.is-pic .sheet-body { display: flex; align-items: center; justify-content: center; }
-.note-pic img { display: block; max-width: 100%; max-height: calc(var(--vvh, 100dvh) * .8); object-fit: contain; }
+/* 写真の画面（js/pic-zoom.js）。紙は透けて動かず、地（.pz-bg）と絵（.pz-img）だけが動く。地は紙の色、一度押すと × が引いて黒。 */
+.sheet-backdrop:has(+ .sheet.is-pic) { background: none; }
+.sheet.is-pic {
+  inset: 0; width: auto; max-height: none; padding: 0;
+  background: none; border-radius: 0; box-shadow: none;
+  transform: none; opacity: 1; transition: none;
+}
+.sheet.is-pic > .sheet-handle { display: none; }
+.sheet.is-pic > .sheet-body { position: absolute; inset: 0; padding: 0; overflow: hidden; }
+.sheet.is-pic > .sheet-head {
+  position: absolute; z-index: 1; top: 0; left: 0; padding: var(--sp-2) 0 0; background: none;
+  opacity: 0; pointer-events: none; transition: opacity var(--m-state) linear;
+}
+.sheet.is-pic.is-open:not(.is-bare, .is-held) > .sheet-head { opacity: 1; pointer-events: auto; }
+.sheet.is-pic .js-close { border-radius: 50%; background: color-mix(in srgb, var(--c-bg) 76%, transparent); }
+.pz { position: absolute; inset: 0; overflow: hidden; touch-action: none; visibility: hidden; }
+.pz.is-on { visibility: visible; }
+.pz.is-away { position: fixed; pointer-events: none; }
+.pz-bg { position: absolute; inset: 0; background: var(--c-bg); transition: background-color var(--m-state) linear; }
+.pz.is-bare .pz-bg { background: #000; }
+.pz-img {
+  position: absolute; left: 50%; top: 50%; max-width: none; transform: translate(-50%, -50%);
+  will-change: transform; -webkit-touch-callout: default; cursor: zoom-in;
+}
 .note-tool[hidden] { display: none; }
 
 /* 道具の帯（書いているあいだだけ）。キーボードのすぐ上に**浮く**一本（貼りついた白い帯は「ダサい」と言われた）。塗った面で、中身はその下を通る。

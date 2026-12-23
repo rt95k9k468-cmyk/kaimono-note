@@ -72,6 +72,7 @@ const JS = [
   "js/note-img.js",
   "js/note-file.js",
   "js/ui.js",
+  "js/pic-zoom.js",
   "js/reorder.js",
   "js/note-drag.js",
   "js/keypad.js",

@@ -138,7 +138,7 @@
 
   /** 押されたところから育てる支度。育てないなら null。 */
   function seedFrom(el) {
-    if (!pressed || Date.now() - pressed.t > 800) return null;
+    if (!pressed || Date.now() - pressed.t > 800 || el.classList.contains("is-pic")) return null;   // 写真は絵が自分で飛ぶ（pic-zoom.js）
     /* 640px 以上では紙は画面の真ん中のダイアログで、別の transform を
        持っています。そちらは触りません。 */
     if (!window.matchMedia("(max-width: 639px)").matches) return null;

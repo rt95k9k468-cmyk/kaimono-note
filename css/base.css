@@ -479,6 +479,7 @@ html, body {
   overscroll-behavior: none;
 }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* 横にしたとき、iPhone に字を大きくさせない（大きさは設定の「文字」） */
+@media (display-mode: standalone) { html { touch-action: pan-x pan-y; } }   /* 置いたアプリは、つまんで拡大しない（index.html の viewport を聞かない Windows のぶん） */
 
 /* Except for one pixel, once the app is running.
 

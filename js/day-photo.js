@@ -57,17 +57,10 @@
     return el;
   }
 
-  /** 黒地の一枚で全体を（ノートの画像と同じ紙）。from … 押した額（電話はそこから膨らみ、閉じると額へ縮む。RM）。
-      候の絵（screen-archive.js）も同じ紙で。 */
-  function show(u, from, label) {
-    const sel = from && from.dataset.id ? `.arc-photo[data-id="${CSS.escape(from.dataset.id)}"]` : ".arc-season-art";
-    const h = KN.ui.sheet({ title: "", content: node(html`<div class="note-pic"><img alt="" src="${u}"></div>`), cls: "is-pic", pull: () => true,
-      /* bake：額の絵は daily の中の規則から地の絵・大きさを得ていて、紙の層の写しでは灰色の四角になっていた（ui.js の BAKE）。 */
-      grow: from ? { from, bake: true, back: () => document.querySelector(`.screen.is-active ${sel}`) } : null });
-    h.el.setAttribute("aria-label", label);
-  }
+  /** 写真の画面で全体を（js/pic-zoom.js。ノートの画像と同じ画面）。from … 押した額（そこから飛び、そこへ帰る）。 */
   function view(id, from) {
-    urlOf(id).then((u) => { if (u) show(u, from, "この日の一枚"); });
+    urlOf(id).then((u) => u && KN.pic.open({ url: u, label: "この日の一枚", from,
+      back: () => document.querySelector(`.screen.is-active .arc-photo[data-id="${CSS.escape(from.dataset.id)}"]`) }));
   }
 
   /** 選ぶ（押した流れのまま。iOS は写真かカメラを選ばせる）。 */
@@ -96,5 +89,5 @@
     ].filter(Boolean);
   }
 
-  KN.dayPhoto = { frame, view, show, pick, items };
+  KN.dayPhoto = { frame, view, pick, items };
 })();

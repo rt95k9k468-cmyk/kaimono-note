@@ -219,7 +219,7 @@ const NOTION = zip([
   }));
   await page.click(".sheet.is-note.is-open .nv-img.is-on");
   t.check("画像を押すと原本", await page.waitForFunction((id) => {
-    const im = document.querySelector(".sheet.is-pic .note-pic img");
+    const im = document.querySelector(".sheet.is-pic .pz-img");
     return im && im.src === KN.noteFile.known(id);
   }, PNG_ID, { timeout: 4000 }).then(() => true, () => false));
   await page.keyboard.press("Escape");

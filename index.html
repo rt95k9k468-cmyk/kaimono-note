@@ -8,10 +8,9 @@
      直書きのスクリプトは無い。style 属性を使うので style は unsafe-inline。中継所・Dropbox は
      利用者が決める URL なので connect は https 全般。写真は data:、.ics などは blob:。 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss://*.workers.dev; form-action 'none'; worker-src 'self'; manifest-src 'self'">
-<!-- No maximum-scale: every text field is 16px or larger, so iOS has no
-     reason to zoom on focus, and capping the scale would only take
-     pinch-zoom away from people who need to enlarge the text. -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- つまんで拡大は、ホーム画面のアプリでは止める（純正のアプリと同じ。ずれた倍率のまま残り、押す返事も遅れる）。
+     Safari のタブはこの指定を聞かないので、拡大できるまま。字の大きさは設定、写真は js/pic-zoom.js で広げる。 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!-- 数字・日付・住所を、iPhone に勝手に青いリンクへ変えさせない。 -->
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>くらしノート</title>
@@ -117,6 +116,7 @@
 <script src="js/note-img.js"></script>
 <script src="js/note-file.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/pic-zoom.js"></script>
 <script src="js/reorder.js"></script>
 <script src="js/note-drag.js"></script>
 <script src="js/keypad.js"></script>

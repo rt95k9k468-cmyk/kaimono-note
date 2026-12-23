@@ -9,7 +9,7 @@
    Dropbox（JSON に画像が入らない・画像は一度だけ・戻すと手元に無い画像を読む・名前とハッシュが違えば
    書かない）／plain・検索・カードの冒頭が参照を出さない・http の画像は画像にならず fetch もしない／
    段5より前のノートは読み込みの前後で同じ・入れ物の版は1のまま／口絵は読めるまで枠だけ（題が跳ばない）／展開の時点で縮める（守5：向き6・小さい写真・使えない端末）／
-   social の顔（正方形480・photo:{id}・人と消した人の写真は30日過ぎても残る）。
+   social の顔（正方形480・photo:{id}・人と消した人の写真は30日過ぎても残る）／写真の画面（js/pic-zoom.js。本物のタッチで）。
 
    画像は台本の中で canvas から作る。本物の Dropbox には繋がない（page.route）。
 
@@ -270,14 +270,10 @@ const IMG_DB = "kaimono-note-images";
       above: r.height > 100 && r.bottom <= s.querySelector(".js-title").getBoundingClientRect().top };
   }, A);
   t.check("読む紙は一枚目が題の上の口絵", kuchi.id && kuchi.on && kuchi.above, JSON.stringify(kuchi));
-  /* 押すと黒地の一枚で全体。 */
+  /* 押すと写真の画面で全体（指の手つきは下の「写真の画面」）。 */
   await page.click(".sheet.is-note.is-open .js-view .nv-img.is-on");
-  await page.waitForSelector(".sheet.is-pic.is-open .note-pic img", { timeout: 3000 }).catch(() => {});
-  const pic = await page.evaluate(() => {
-    const s = document.querySelector(".sheet.is-pic.is-open");
-    return s ? getComputedStyle(s).backgroundColor : "";
-  });
-  t.check("画像を押すと黒地の一枚", pic === "rgb(0, 0, 0)", pic);
+  await page.waitForSelector(".sheet.is-pic.is-open .pz.is-on .pz-img", { timeout: 3000 }).catch(() => {});
+  t.check("画像を押すと写真の画面", await page.evaluate(() => !!document.querySelector(".sheet.is-pic.is-open .pz.is-on .pz-img")));
   t.check("画像を押しても書く欄へは入らない", await page.$eval(".sheet.is-note.is-open .js-text", (e) => e.hidden));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".sheet.is-pic"), null, { timeout: 3000 }).catch(() => {});
@@ -795,5 +791,131 @@ const IMG_DB = "kaimono-note-images";
     r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
   t.check("頁のエラーなし（social の顔）", o14.errors.length === 0, o14.errors.join(" / "));
   await o14.browser.close();
+  /* ---- 写真の画面（js/pic-zoom.js。docs/motion.md）：指の端末で、本物のタッチで ---- */
+  {
+    const { browser: b2, ctx: c2, page: p2, errors: e2 } = await open({ touch: true, viewport: { width: 428, height: 879 } });
+    p2.setDefaultTimeout(5000);
+    const cdp = await c2.newCDPSession(p2);
+    let clock = Date.now() / 1000;
+    /** 本物の指。points … [[x, y], …]、ms … 前の事象からの間。 */
+    const touch = (type, points, ms = 16) => cdp.send("Input.dispatchTouchEvent", { type, timestamp: (clock += ms / 1000),
+      touchPoints: points.map(([x, y], id) => ({ x, y, id, radiusX: 12, radiusY: 12, force: 1 })) });
+    const pic = () => p2.evaluate(() => {
+      const z = document.querySelector(".pz"), im = z && z.querySelector(".pz-img");
+      if (!im) return null;
+      const r = im.getBoundingClientRect(), g = z.querySelector(".pz-bg"), x = document.querySelector(".sheet.is-pic .js-close");
+      return { x: r.left, y: r.top, w: r.width, h: r.height, bg: getComputedStyle(g).backgroundColor, dim: +getComputedStyle(g).opacity,
+        close: x ? +getComputedStyle(x.parentElement).opacity : 0 };
+    });
+    /** 動きが止まるまで待って、その姿。 */
+    const rest = async () => {
+      await p2.evaluate(() => { window.__pz = null; });
+      await p2.waitForFunction(() => {
+        const im = document.querySelector(".pz .pz-img"), g = document.querySelector(".pz-bg"), r = im && im.getBoundingClientRect();
+        const now = im ? [r.left, r.top, r.width, getComputedStyle(g).backgroundColor, getComputedStyle(g).opacity].join() : "";
+        const same = window.__pz && window.__pz.v === now ? window.__pz.n + 1 : 0;
+        window.__pz = { v: now, n: same };
+        return same >= 8;
+      });
+      return pic();
+    };
+    const near = (v, want, by = 1.5) => Math.abs(v - want) <= by;
+    /** 送った指が絵に届いてから（動きはコマごとにまとめて届く）。 */
+    const now = async () => { await p2.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); return pic(); };
+    const spread = async (from, to, [cx, cy]) => {      // 二本指を from から to まで開く・閉じる。離す前の姿を返す
+      const at = (d) => [[cx - d / 2, cy], [cx + d / 2, cy]];
+      await touch("touchStart", at(from), 400);
+      for (let i = 1; i <= 8; i++) await touch("touchMove", at(from + ((to - from) * i) / 8));
+      const was = await now();
+      await touch("touchEnd", []);
+      return was;
+    };
+    const slide = async (from, to, n = 8, hold = 0) => {  // 一本で引く
+      await touch("touchStart", [from], 400);
+      for (let i = 1; i <= n; i++) await touch("touchMove", [[from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n]]);
+      const was = await now();
+      if (hold) await touch("touchMove", [to], hold);
+      return was;
+    };
+    const tap = async (x, y, gap = 400) => { await touch("touchStart", [[x, y]], gap); await touch("touchEnd", [], 40); };
+    const id = await p2.evaluate(async () => {
+      const cv = document.createElement("canvas");
+      cv.width = 1600; cv.height = 1200;
+      cv.getContext("2d").fillRect(200, 300, 800, 500);
+      const pid = await KN.noteImg.add(new File([await new Promise((ok) => cv.toBlob(ok, "image/jpeg", .9))], "a.jpg", { type: "image/jpeg" }));
+      const n = { ...KN.notes.draft(), title: "写真", body: `前の行\n![](img:${pid})\n後の行` };
+      KN.notes.put(n);
+      await KN.notes.flush();
+      KN.app.showScreen("notes");
+      return n.id;
+    });
+    await p2.waitForFunction(() => document.querySelector(".screen.is-active").dataset.screen === "notes"
+      && !document.querySelector(".screen.is-face-front, .screen.is-face-settle"));
+    await p2.evaluate((i) => KN.screens.notes.open(i), id);
+    const frame = ".sheet.is-note.is-open .js-view .nv-img.is-on";
+    await p2.waitForSelector(`${frame} img`);
+    await p2.waitForFunction(() => !document.querySelector(".sheet.is-note").getAnimations().length);
+    const inNote = () => p2.evaluate((q) => { const i = document.querySelector(`${q} img`), r = i.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, op: +getComputedStyle(i).opacity }; }, frame);
+    const box = await inNote(), mid = [box.x + box.w / 2, box.y + box.h / 2];
+    const show = async () => { await tap(...mid); await p2.waitForSelector(".pz.is-on"); };
+
+    await show();
+    const first = await pic();
+    const full = await rest();
+    t.check("写真：額の箱から飛び出し、幅いっぱいで真ん中に止まる", first.w < 428 && first.w >= box.w - 1 && near(full.x, 0) && near(full.w, 428) && near(full.h, 321) && near(full.y, 279),
+      JSON.stringify([first, full]));
+    t.check("写真：見ているあいだ元の額は空き、地は紙の色、× が見える", (await inNote()).op === 0 && full.bg === "rgb(255, 255, 255)" && full.dim === 1 && full.close > .9, JSON.stringify(full));
+    await tap(214, 440);
+    await p2.waitForFunction(() => document.querySelector(".pz.is-bare"));
+    const bare = await rest();
+    t.check("写真：一度押すと × が引いて黒", bare.bg === "rgb(0, 0, 0)" && bare.close < .1 && near(bare.w, 428), JSON.stringify(bare));
+    await tap(214, 440);
+    await p2.waitForFunction(() => !document.querySelector(".pz.is-bare"));
+
+    /* 二度押し：画面を埋める大きさまで、押した点へ寄る。もう一度で戻る。 */
+    await tap(100, 440);
+    await tap(100, 440, 120);
+    const closer = await rest();
+    t.check("写真：二度押しで画面を埋めるまで寄り、押した点は動かない", near(closer.h, 879, 3) && near((100 - closer.x) / closer.w, 100 / 428, .01) && closer.bg === "rgb(255, 255, 255)", JSON.stringify(closer));
+    /* 広げたら一本で動く。端の先は重くなり、離すと縁へ戻る。 */
+    const past = await slide([60, 500], [410, 500], 8, 200);
+    await touch("touchEnd", []);
+    const edge = await rest();
+    t.check("写真：広げたら一本で動き、端の先はゴム、離すと縁へ", past.x > 4 && past.x < closer.x + 350 - 20 && near(edge.x, 0) && near(edge.w, closer.w, 2), JSON.stringify([closer, past, edge]));
+    await tap(214, 440);
+    await tap(214, 440, 120);
+    t.check("写真：もう一度の二度押しで元の大きさへ", near((await rest()).w, 428));
+
+    /* 二本指：指のあいだの一点は動かない。限度の先はゴムで、離すと限度へ。寄った所から縮めても、閉じずに戻る。 */
+    const wide = await spread(100, 260, [240, 420]);
+    t.check("写真：二本指で広がり、指のあいだの一点は動かない", near(wide.w, 428 * 2.6, 6) && near((240 - wide.x) / wide.w, 240 / 428, .01) && near((420 - wide.y) / wide.h, (420 - 279) / 321, .01), JSON.stringify(wide));
+    await rest();
+    const over = await spread(100, 400, [214, 440]);
+    const top = await rest();
+    t.check("写真：限度の先は重く、離すと四倍へ", over.w > 1712 && over.w < 428 * 2.6 * 4 * .7 && near(top.w, 1712, 6), JSON.stringify([over, top]));
+    await spread(400, 60, [214, 440]);
+    t.check("写真：寄った所から縮めても閉じず、元の大きさへ", near((await rest()).w, 428));
+
+    /* 下へ払う：指に付いて縮み、地が透ける。少しなら戻り、払えば額へ帰る。 */
+    const bit = await slide([214, 420], [214, 480], 6, 200);
+    await touch("touchEnd", []);
+    const back = await rest();
+    t.check("写真：下へ少し引くと付いてきて、離すと戻る", bit.w < 428 && bit.dim < 1 && near(back.w, 428) && back.dim === 1 && back.close > .9, JSON.stringify([bit, back]));
+    await slide([214, 420], [230, 640]);
+    await touch("touchEnd", []);
+    await p2.waitForFunction(() => !document.querySelector(".pz") && !document.querySelector(".sheet.is-pic"));
+    const home = await inNote();
+    t.check("写真：下へ払うと額へ帰り、額の絵が戻る", home.op === 1 && near(home.x, box.x) && near(home.y, box.y), JSON.stringify([box, home]));
+    await p2.evaluate((q) => document.querySelector(q).click(), frame);      // 速く払った直後の一押しは、Chromium では click にならない（どの面でも）
+    await p2.waitForSelector(".pz.is-on");
+    await rest();
+    await spread(300, 150, [214, 440]);
+    t.check("写真：元の大きさからつまんで縮めると帰る", await p2.waitForFunction(() => !document.querySelector(".pz") && !document.querySelector(".sheet.is-pic")).then(() => true, () => false));
+    t.check("写真：見たあともノートの紙は読むまま・本文は同じ", await p2.evaluate((i) => !!document.querySelector(".sheet.is-note.is-open .js-view:not([hidden])")
+      && /^前の行\n!\[\]\(img:[0-9a-f]{16}\)\n後の行$/.test(KN.notes.get(i).body), id));
+    t.check("写真：エラーは出ない", e2.length === 0, e2.join(" / "));
+    await b2.close();
+  }
+
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });
