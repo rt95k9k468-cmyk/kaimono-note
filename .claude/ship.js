@@ -11,7 +11,9 @@
    あれば、データの台本（DATA_TESTS）を名に足して一行出す。名指しを忘れても、配る前に止まるように。
    KN_SHIP_DRY=1 で、取りこまず・回さず・押さず、回す台本の名だけ出して終わる。 */
 const { spawnSync } = require("child_process");
+const fs = require("fs");
 const path = require("path");
+const RED = "/tmp/kn-gate-red.log";   // 赤だった門の出力の全部
 
 const ROOT = path.resolve(__dirname, "..");
 const env = { ...process.env, NODE_PATH: process.env.NODE_PATH || "/opt/node22/lib/node_modules" };
@@ -62,6 +64,7 @@ if (process.env.KN_SHIP_DRY === "1") {
 
 let left = "";  // registry の合計と残りの一行（赤にしない）
 function gate(extra) {
+  fs.rmSync(RED, { force: true });
   const runs = [["--gate"]];
   if (extra.length) runs.push(extra);
   const bad = [];
@@ -70,11 +73,14 @@ function gate(extra) {
     const r = sh(process.execPath, [path.join(ROOT, "tests", "run-all.js"), ...a]);
     const out = `${r.stdout}${r.stderr}`;
     const fell = (out.match(/^落ちた：(.*)$/m) || [])[1];
-    if (r.status !== 0) bad.push(fell || `${a.join(" ")}（${out.trim().split("\n").pop()}）`);
+    if (r.status !== 0) {
+      bad.push(fell || `${a.join(" ")}（${out.trim().split("\n").pop()}）`);
+      fs.appendFileSync(RED, out);   // どの項目が落ちたか（会話には載せない）
+    }
     else done += (out.match(/^run-all: (\S+)/m) || [])[1] + " ";
     left = (out.match(/^JS 計.*$/m) || [])[0] || left;
   }
-  if (bad.length) stop(`門が赤：${bad.join(" ")}\n取りこんだ人の変更で赤なら、自分の仕事より先に直す。直せなければ積まずに利用者へ伝える。`);
+  if (bad.length) stop(`門が赤：${bad.join(" ")}（落ちた項目は ${RED}）\n取りこんだ人の変更で赤なら、自分の仕事より先に直す。直せなければ積まずに利用者へ伝える。`);
   return done.trim();
 }
 
