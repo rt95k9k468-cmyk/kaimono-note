@@ -212,112 +212,6 @@
     KN.ui.sheet({ title: "記録の点検", content: body, guard: false, as: "dialog" });
   }
 
-  /* ---- 日記の抜けを探す（日付だけ・記録は変えない。docs/storage.md）---- */
-  /* 書いた期間で本文の無い日と、本文を外した行で写しに本文の無い日（out）。新しい順。 */
-  function diaryGaps(days, isOut) {
-    const U = KN.util, done = new Set(days.filter((d) => String(d.memo || "").trim()).map((d) => d.date));
-    const out = new Set(days.filter(isOut).map((d) => d.date)), keys = [...done].sort(), list = [...out].map((day) => ({ day, out: true }));
-    for (let t = keys.length ? U.dayDate(keys[0]) : null; t && U.dayKey(t) <= keys[keys.length - 1]; t.setDate(t.getDate() + 1)) {
-      if (!done.has(U.dayKey(t)) && !out.has(U.dayKey(t))) list.push({ day: U.dayKey(t) });
-    }
-    return list.sort((a, b) => (a.day < b.day ? 1 : -1));
-  }
-  function openDiaryGaps() {
-    if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
-    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
-    const rows = diaryGaps(store.get().archive.days || [], store.memoOut);
-    if (!rows.length) { KN.ui.toast("見つかりませんでした"); return; }
-    const A = KN.screens && KN.screens.archive;
-    const jp = (k) => { const [y, m, d] = k.split("-").map(Number); return `${y}年${m}月${d}日`; };
-    /* 月ごとに、一日一行。左の列にその日、行はまだ書いていない罫、右に筆（押す所は行ぜんぶ）。 */
-    const body = node(html`<div class="rows js-gaps"></div>`);
-    let mo = "";
-    rows.forEach((g) => {
-      if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(jp(`${mo}-01`).slice(0, -2))}</h3>`)); }
-      const can = !g.out && A && A.write, row = node(can ? html`<button type="button" class="row js-write" aria-label="${jp(g.day)}を書く"></button>` : html`<div class="row"></div>`);
-      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${g.out ? "写しに無い" : ""}</span>`));
-      if (can) row.append(node(html`<span class="row-chevron">${icon("edit")}</span>`));
-      row.dataset.day = g.day;
-      body.append(row);
-    });
-    body.addEventListener("click", (e) => {
-      const b = e.target.closest(".js-write");
-      if (!b) return;
-      KN.motion.fire("select");
-      A.write(b.dataset.day);
-    });
-    /* 書いた日は消す。 */
-    const off = store.subscribe(() => {
-      body.querySelectorAll(".row[data-day]").forEach((el) => {
-        const d = store.dayLog(el.dataset.day);
-        if (d && String(d.memo || "").trim()) el.remove();
-      });
-      body.querySelectorAll(".rows-h").forEach((el) => { if (!el.nextElementSibling || !el.nextElementSibling.matches(".row")) el.remove(); });
-    });
-    KN.ui.sheet({ title: "日記の抜け", content: body, guard: false, as: "dialog", onClose: off });
-  }
-
-  /* ---- 日記の重なり（docs/storage.md）：後ろの日の本文に、3日前までの日の本文が空白を除いてそっくり入っている日
-     （翌朝に前の日として書いたジャーナルの記事が、ファイル名の日にも入った跡）。同じ文だけの日は出さない。---- */
-  /** memo から part を外した本文（空白の違いは見ない）。入っていない・短い・外すと空なら null。 */
-  function cutOut(memo, part) {
-    const p = part.replace(/\s+/g, ""), at = [];
-    let s = "";
-    for (let i = 0; i < memo.length; i++) if (!/\s/.test(memo[i])) { at.push(i); s += memo[i]; }
-    const i = p.length >= 20 ? s.indexOf(p) : -1;
-    if (i < 0) return null;
-    const rest = (memo.slice(0, at[i]) + memo.slice(at[i + p.length - 1] + 1)).replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    return rest.replace(/\s+/g, "") ? rest : null;
-  }
-  function diaryOverlaps(days) {
-    const U = KN.util, by = new Map(days.filter((d) => String(d.memo || "").trim()).map((d) => [d.date, String(d.memo)])), out = [];
-    by.forEach((memo, day) => {
-      for (let k = 1, t = U.dayDate(day); k <= 3; k++) {
-        t.setDate(t.getDate() - 1);
-        const from = U.dayKey(t), cut = by.has(from) && cutOut(memo, by.get(from));
-        if (cut) { out.push({ day, from, cut }); break; }
-      }
-    });
-    return out.sort((a, b) => (a.day < b.day ? 1 : -1));
-  }
-  function openDiaryOverlaps() {
-    if (KN.lock && KN.lock.hides("diary")) { KN.lock.ask(); return; }
-    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") { KN.ui.toast("日記の写しを読めていません"); return; }
-    const rows = diaryOverlaps(store.get().archive.days || []);
-    if (!rows.length) { KN.ui.toast("見つかりませんでした"); return; }
-    const A = KN.screens && KN.screens.archive, md = (k) => `${+k.slice(5, 7)}月${+k.slice(8)}日`;
-    /* 抜けと同じ形。行を押すとその日の紙（確かめる・手で直す）。 */
-    const body = node(html`<div class="rows js-overlaps"></div>`);
-    let mo = "";
-    rows.forEach((g) => {
-      if (g.day.slice(0, 7) !== mo) { mo = g.day.slice(0, 7); body.append(node(html`<h3 class="rows-h">${KN.util.figured(`${+mo.slice(0, 4)}年${+mo.slice(5)}月`)}</h3>`)); }
-      const row = node(html`<button type="button" class="row js-write" data-day="${g.day}" data-from="${g.from}"></button>`);
-      row.append(KN.socialFace.dblock(g.day, "", true), node(html`<span class="row-main row-sub">${md(g.from)}と重なり</span>`), node(html`<span class="row-chevron">${icon("edit")}</span>`));
-      body.append(row);
-    });
-    body.addEventListener("click", (e) => {
-      const b = e.target.closest(".js-write");
-      if (!b || !A || !A.write) return;
-      KN.motion.fire("select");
-      A.write(b.dataset.day);
-    });
-    /* 手で直して重ならなくなった日は消す。 */
-    const memo = (d) => String((store.dayLog(d) || {}).memo || "");
-    const off = store.subscribe(() => body.querySelectorAll(".row[data-day]").forEach((el) => {
-      if (!cutOut(memo(el.dataset.day), memo(el.dataset.from))) el.remove();
-    }));
-    const foot = node(html`<button class="btn btn-primary btn-block js-cut">重なりを外す</button>`);
-    const h = KN.ui.sheet({ title: "日記の重なり", content: body, footer: foot, guard: false, as: "dialog", onClose: off });
-    foot.addEventListener("click", async () => {
-      const ok = await KN.ui.confirm({ title: "重なりを外しますか？", message: "並んだ日から、前の日と同じ文だけを外します。直前の状態は自動バックアップに残ります。", okLabel: "外す" });
-      if (!ok || !(await keepBefore("日記の重なりを外す前"))) return;
-      diaryOverlaps(store.get().archive.days || []).forEach((g) => store.setDayLog(g.day, { memo: g.cut }));
-      KN.motion.fire("success");
-      KN.ui.toast("外しました");
-      h.close();
-    });
-  }
-
   /* ---------------- バックアップ（「›」の先） ---------------- */
 
   /* 保存できたかどうかを、**押した瞬間には記録しません。** 前は押した直後に
@@ -589,27 +483,8 @@
     render();
   }
 
-  /* ---------------- 日記を取り込む（D7） ----------------
-
-     取り込み道具（tools/diary-import.html）が作った控え（`diary-sealed`）を、
-     作ったときの合言葉で開いて、daily の本文にします。開いた本文は**暗号に
-     しないまま**、ほかの日記と同じところへ入ります（利用者が決めた。
-     docs/storage.md）。
-
-     ・本文のある日は、書き足しなら控えの文に。中身が変わった日は日付を見せて
-       利用者が決める（上掛け。store.importDiary）。
-     ・入れる前に、記録がどれだけ大きくなるかを測ります。記録はいまも一つの
-       文字列でまるごと元（localStorage）に書いているので、枠からあふれると、
-       日記だけでなく**やることや買うものの保存まで止まります**。入りきら
-       ないなら、何も変えずに断ります（そのときは docs/storage.md の「次の段」
-       ——元から本文を外す——が先に要る）。
-     ・入れる前に、自動の控え（「日記の取り込み前」）。
-     ・件数は言いません（daily は数えない）。言うのは期間と、大きさ。 */
-
-  /* 取り込んだあとの記録が、この字数を越えるなら断ります。iPhone の枠は
-     およそ5MBで、日本語の混じる文字列は一字2バイトで数えられるので、
-     入るのは260万字ほど。そこから、これから書く日記やほかの記録のぶんを
-     空けておきます。 */
+  /* 記録（元へ一本の文字列で書く）がこの字数を越えるなら断る。iPhone の枠（およそ5MB＝260万字）から、
+     これから書くぶんを空けておく。 */
   const DIARY_LIVE_LIMIT = 2000000;
 
   /* ---------------- 問いの元を取り込む（docs/thinking.md） ----------------
@@ -645,214 +520,6 @@
       const text = JSON.stringify({ kind: "askNo", asks: list.map((x) => ({ q: x.q, g: x.g || "" })) }, null, 1);
       KN.util.copy(text, { show: true }).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした"));
     } });
-  }
-
-  /* 控え（.json）か、ほかのアプリの日記（.txt・ジャーナルの .zip／.html。いくつでも）。 */
-  function diaryImportInput() {
-    const file = node(html`<input type="file" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt,.html,.htm" class="js-diary-file" hidden>`);
-    file.addEventListener("change", async () => {
-      const fs = [...(file.files || [])], j = fs.filter((f) => /\.json$/i.test(f.name));
-      file.value = "";
-      if (!j.length) { if (fs.length) importDiarySources(fs); return; }
-      if (fs.length > 1) { KN.ui.toast("控え（.json）は一つずつ選んでください"); return; }
-      let text = "";
-      try { text = await j[0].text(); } catch (err) { text = ""; }
-      importDiaryFile(text);
-    });
-    return file;
-  }
-
-  /* 写しの突き合わせの前と、大きな保存場所を読めない日は入れない。 */
-  function diaryGate() {
-    const now = KN.diaryIdb ? KN.diaryIdb.body() : "ok";
-    if (now === "loading") KN.ui.toast("日記を読み込んでいるところです。少し待ってから、もう一度選んでください");
-    else if (now === "off") { KN.diaryIdb.retry(); KN.ui.toast("日記の保存場所を読めない日なので、取り込めません（何も変えていません）", { long: true }); }
-    return now === "ok";
-  }
-
-  /* ほかのアプリの日記はいつも空いた日だけ（docs/storage.md）。日付はジャーナルの見出しが先。 */
-  const realDay = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? KN.util.dayKey(t) : null; };
-  const tidyBody = (t) => t.replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  function journalEntry(src, name) {
-    const b = new DOMParser().parseFromString(src, "text/html").body;
-    const m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec((b.querySelector(".pageHeader") || {}).textContent || "") || /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop());
-    const date = m && realDay(+m[1], +m[2], +m[3]);
-    if (!date) return null;
-    b.querySelectorAll(".pageHeader,.assetGrid,script,style,noscript").forEach((e) => e.remove());
-    b.querySelectorAll("br").forEach((e) => e.replaceWith("\n"));
-    b.querySelectorAll("p,div,li,h1,h2,h3,h4,h5,h6,tr,blockquote").forEach((e) => e.append("\n"));
-    return { date, body: tidyBody(b.textContent.replace(/\u00a0/g, " ")) };
-  }
-  const TXT_HEAD = /^[ \t\u3000]*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[ \t\u3000]*(?:[（(]?[日月火水木金土](?:曜日?)?[)）]?)?[ \t\u3000]*$/;
-  function textDays(text) {
-    const out = [];
-    text.replace(/^\ufeff/, "").split(/\r?\n/).forEach((l) => {
-      const m = TXT_HEAD.exec(l), d = m && realDay(+m[1], +m[2], +m[3]);
-      if (d) out.push({ date: d, body: "" }); else if (out.length) out[out.length - 1].body += `${l}\n`;
-    });
-    return out.map((c) => ({ date: c.date, body: tidyBody(c.body) }));
-  }
-  async function importDiarySources(files) {
-    if (!diaryGate()) return;
-    KN.ui.toast("日記を読んでいます…");
-    const Z = KN.noteNotion, by = new Map(), flat = (t) => t.normalize("NFKC").replace(/\s+/g, ""), byName = (a, b) => a.name.localeCompare(b.name);
-    let broken = 0;
-    const add = (r) => {
-      const cur = r && by.get(r.date);
-      if (!r) broken++;
-      else if (r.body && !(cur && flat(cur).includes(flat(r.body)))) by.set(r.date, cur ? `${cur}\n\n${r.body}` : r.body);
-    };
-    for (const f of files.sort(byName)) {
-      try {
-        if (/\.zip$/i.test(f.name)) {
-          for (const e of (await Z.listOf(f)).filter((x) => /\.html?$/i.test(x.name) && !/(^|\/)(index\.html?$|__MACOSX\/|\.)/i.test(x.name)).sort(byName)) {
-            add(await Z.openOf(f, e).then((x) => x.text()).then((t) => journalEntry(t, e.name)).catch(() => null));
-          }
-        } else if (/\.html?$/i.test(f.name)) add(journalEntry(await f.text(), f.name));
-        else { const d = textDays(KN.noteImport.decode(new Uint8Array(await f.arrayBuffer())) || ""); if (!d.length) broken++; d.forEach(add); }
-      } catch (err) { broken++; }
-    }
-    if (!by.size) { KN.ui.toast("日記が見つかりませんでした（何も変えていません）", { long: true }); return; }
-    importDiaryList([...by].map(([date, body]) => ({ date, body })), broken, { onlyEmpty: true });
-  }
-
-  async function importDiaryFile(text) {
-    let sealed = null;
-    try { sealed = JSON.parse(text); } catch (err) { sealed = null; }
-    const ok = sealed && sealed.app === "kaimono-note" && sealed.kind === "diary-sealed"
-      && sealed.lock && Array.isArray(sealed.days);
-    if (!ok) {
-      KN.ui.toast("日記の取り込み道具で作ったファイルではありません（何も変えていません）", { long: true });
-      return;
-    }
-    const X = KN.diaryCrypto;
-    if (!X || !window.crypto || !window.crypto.subtle) {
-      KN.ui.toast("この端末では、このファイルを開けません（何も変えていません）");
-      return;
-    }
-    if (!diaryGate()) return;
-
-    let key = null;
-    for (;;) {
-      const pw = await KN.ui.prompt({
-        title: "合言葉",
-        label: "取り込み道具でファイルを作ったときの合言葉",
-        okLabel: "開く",
-        secret: true,
-      });
-      if (pw == null || pw === "") return;
-      KN.ui.toast("合言葉を確かめています…");
-      try { key = await X.openLock(sealed.lock, pw); } catch (err) { key = null; }
-      if (key) break;
-      KN.ui.toast("合言葉が違います");
-    }
-
-    const list = [];
-    let broken = 0;
-    for (let i = 0; i < sealed.days.length; i++) {
-      const d = sealed.days[i];
-      try {
-        list.push({ date: d.date, body: await X.open(key, d) });
-      } catch (err) {
-        broken++;
-      }
-    }
-    if (!list.length) {
-      KN.ui.toast("ファイルを開けませんでした（何も変えていません）");
-      return;
-    }
-    importDiaryList(list, broken);
-  }
-
-  async function importDiaryList(list, broken, opts) {
-    const onlyEmpty = !!(opts && opts.onlyEmpty);
-
-    /* 上掛け（2026年9月30日）。くらしノートの文がそのまま入っている日（書き足し）は
-       控えの本文にします。中身が変わった日だけは、日付を見せて利用者に決めてもらう
-       ——本文は見せない・引かない。閉じたら「そのまま」（安全なほう）。 */
-    const first = store.importDiary(list, { dry: true, replace: "grow" });
-    if (!first.add && !first.fill && !first.grow && !first.differ) {
-      KN.ui.toast("このファイルの日記は、もう全部入っています（何も変えていません）");
-      return;
-    }
-    let replace = "grow";
-    if (onlyEmpty) replace = "";
-    else if (first.grow || first.differ) {
-      const only = await KN.ui.confirm({
-        title: "本文のある日もあります",
-        message: "空いた日だけに入れますか？",
-        okLabel: "空いた日だけ", cancelLabel: "書き足しの日も入れる",
-      });
-      if (only) replace = "";
-    }
-    if (replace && first.differ) {
-      const SHOW = 15;
-      const days = first.differDays.slice(0, SHOW).map(shortDay).join("・")
-        + (first.differDays.length > SHOW ? " ほか" : "");
-      const all = await KN.ui.confirm({
-        title: "中身の変わった日があります",
-        message: `くらしノートの文とファイルの文が、書き足しではなく違っている日です：${days}。ファイルの文にすると、くらしノートの文は取り込み前の自動バックアップにだけ残ります。`,
-        okLabel: "ファイルの文にする", cancelLabel: "くらしノートのまま",
-      });
-      if (all) replace = "all";
-    }
-    const plan = store.importDiary(list, { dry: true, replace });
-    if (!plan.add && !plan.fill && !plan.replaced) {
-      KN.ui.toast(replace ? "入れるものがありませんでした（何も変えていません）" : "空いた日に入れる文はありませんでした（何も変えていません）", { long: true });
-      return;
-    }
-    /* 日記の本文を外してあれば（段2の2b）、入れる本文は大きな保存場所へ先に
-       届けて（罠b）、元には外した行だけが増えます。大きさはその形で測ります。 */
-    const out = !!(KN.diaryIdb && KN.diaryIdb.isOut && KN.diaryIdb.isOut());
-    const after = out
-      ? store.liveChars() + plan.add * 160
-      : JSON.stringify(store.get()).length + plan.chars;
-    if (after > DIARY_LIVE_LIMIT) {
-      await KN.ui.confirm({
-        title: "入りきりません",
-        message: `取り込むと、記録が${charText(after)}になり、この端末の記録の置き場（iPhone でおよそ5MB）に入りきりません。あふれると、日記だけでなく、ほかの記録も保存できなくなるので、取り込みませんでした（何も変えていません）。${out ? "" : "先に「日記を記録から外す」を。"}`,
-        okLabel: "わかった", cancelLabel: "閉じる",
-      });
-      return;
-    }
-
-    const span = plan.from === plan.to ? dayText(plan.from) : `${dayText(plan.from)}〜${dayText(plan.to)}`;
-    const notes = [
-      replace === "grow" && plan.grow ? "くらしノートの文に書き足してある日は、ファイルの文にします。" : "",
-      replace === "all" ? "中身の変わった日も、ファイルの文にします。" : "",
-      plan.kept ? "そのほかの本文のある日は、そのままにします。" : "",
-      broken ? "読めなかったものがありました（その分は入れません）。" : "",
-    ].join("");
-    const go = await KN.ui.confirm({
-      title: "日記を取り込みますか？",
-      message: `${span}の日記です。本文の無い日に入れます。${notes}取り込むと、記録は${charText(after)}になります。直前の状態は自動バックアップに残ります。`,
-      okLabel: "取り込む",
-    });
-    if (!go) return;
-    if (!(await keepBefore("日記の取り込み前"))) return;
-    try {
-      if (out) await KN.diaryIdb.deliver(plan.bodies);
-      store.importDiary(list, { replace });
-      KN.motion.fire("success");
-      KN.ui.toast(plan.kept ? "取り込みました（そのままにした日もあります）" : "取り込みました");
-    } catch (err) {
-      console.error(err);
-      KN.ui.toast(`取り込めませんでした：${String((err && err.message) || err)}`);
-    }
-    render();
-  }
-
-  /* "2019-04-01" → "2019年4月1日" */
-  function dayText(key) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
-    return m ? `${Number(m[1])}年${Number(m[2])}月${Number(m[3])}日` : "";
-  }
-  /* "2026-04-03" → "4月3日"（今年でなければ年も） */
-  function shortDay(key) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
-    if (!m) return "";
-    const md = `${Number(m[2])}月${Number(m[3])}日`;
-    return Number(m[1]) === new Date().getFullYear() ? md : `${Number(m[1])}年${md}`;
   }
 
   /** 設定に出す、この端末の中の量（backup.usage）。 */
@@ -1351,20 +1018,13 @@
     ];
   }
 
-  /* 日記の取り込み（D7）。取り込み道具の README が「設定 → archive → 日記を取り込む」と案内している口（archive の一枚だけ）。
-     ファイルを選ぶ欄は行のあと（行どうしの仕切りを切らないように）。 */
-  const DIARY_IN_NOTE = "日記は、本文の無い日と書き足した日に入れます。";
+  /* archive の一枚の取り込み。ファイルを選ぶ欄は行のあと（行どうしの仕切りを切らないように）。 */
   function dailyImportRows() {
-    const diaryFile = diaryImportInput();
     const asksFile = asksImportInput();
     const asks = KN.store.get().asks.length;
     return [
-      navRow({ title: "日記を取り込む", act: true, onTap: () => diaryFile.click() }),
-      navRow({ title: "日記の抜けを探す", act: true, onTap: openDiaryGaps }),
-      navRow({ title: "日記の重なりを探す", act: true, onTap: openDiaryOverlaps }),
       navRow({ title: "問いの元を取り込む", act: true, value: asks ? `${asks}問` : "なし", onTap: () => asksFile.click() }),
       askNoRow(),
-      diaryFile,
       asksFile,
     ].filter(Boolean);
   }
@@ -1635,5 +1295,5 @@
     return card(navRow({ ico: "upload", tint: TINT.warn, title: "この端末からバックアップを送っていません", alert: true, onTap: () => go("dropbox") }));
   }
 
-  Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, diaryGaps, diaryOverlaps, DIARY_IN_NOTE, dropboxRows, nudge, senderAlert });
+  Object.assign(S, { keepRows, deviceRows, openAudit, dailyImportRows, dropboxRows, nudge, senderAlert });
 })();

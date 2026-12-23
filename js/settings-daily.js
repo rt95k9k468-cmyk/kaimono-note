@@ -155,7 +155,6 @@
           .map((c) => `${c.kou}：${c.author}「${c.title}」${c.license}（${c.url}）`).join(" ／ ")),
       head("書き出しと取り込み"),
       card(...dailyExportRows(), ...S.dailyImportRows()),
-      foot(S.DIARY_IN_NOTE),
     ];
   }
 
