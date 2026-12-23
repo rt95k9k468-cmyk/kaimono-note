@@ -473,6 +473,9 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.keyboard.press("Space");
   await wait(500);
   t.check("Space でその行を済ませる", !!which && await page.evaluate((id) => !!KN.store.get().todos.find((x) => x.id === id).done, which), r3);
+  await page.keyboard.press("Control+z");
+  await wait(400);
+  t.check("Ctrl+Z（⌘Z）で、下に出ている「元に戻す」が効く", !!which && await page.evaluate((id) => !KN.store.get().todos.find((x) => x.id === id).done, which));
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await page.waitForSelector(".sheet.is-open", { timeout: 3000 }).catch(() => {});
@@ -545,15 +548,15 @@ const { open, checker, pen, toShop } = require("./lib");
 
   const rowH = () => page.evaluate(() => Math.round(document.querySelector(".tab-todo").getBoundingClientRect().height));
   t.check("マウスの左の列の行は 42px", (await rowH()) === 42, String(await rowH()));
-  /* 点検24：archive の今日で右の段（いまごろ）が無ければ、一列を真ん中に（右半分を空けない）。 */
+  /* 点検24：archive の今日で右の段（いまごろ）が無ければ、読む幅の一列。左の端は動かさない（docs/desk.md「左の端は一本」）。 */
   const alone = await page.evaluate(async () => {
     KN.app.showScreen("archive"); await new Promise((r) => setTimeout(r, 700));
     const s = document.querySelector("#screen-archive .day-slide.is-front");
     if (!s || s.querySelector(":scope > .arc-then")) return { skip: true };
     const d = s.querySelector(".arc-door, .arc-season, .arc-desk").getBoundingClientRect(), r = s.getBoundingClientRect();
-    return { alone: s.classList.contains("is-alone"), mid: Math.round((d.left + d.right) / 2 - (r.left + r.right) / 2) };
+    return { alone: s.classList.contains("is-alone"), left: Math.round(d.left - r.left), w: Math.round(d.width) };
   });
-  t.check("点検24：archive の今日は右の段が無ければ一列で真ん中", alone.skip || (alone.alone && Math.abs(alone.mid) <= 8), JSON.stringify(alone));
+  t.check("点検24：archive の今日は右の段が無ければ読む幅の一列で、左の端は動かない", alone.skip || (alone.alone && Math.abs(alone.left) <= 1 && alone.w <= 760), JSON.stringify(alone));
   t.check("エラーなし", !errors.length, errors.join(" | "));
   await browser.close();
 

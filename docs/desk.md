@@ -134,7 +134,8 @@ settings（`.rail-set`）。畳む口は settings の右。右上は設定だけ
   マウス・指で席を押したあとは、カーソルが席に残っても ←→ は日を送る（押してから ← で前の日。Windows の Chrome は押した
   ボタンにカーソルを残す。`:focus-visible` は矢印を押した拍に真になるので使えない——`pointerdown` で覚える）。近道を切っていても効く。選んでいる印 `aria-selected` は true／false だけ（`app.js` の `holdsId`）。
   `?` で一覧（段11。設定の中でも一枚を押しのけない `as: "dialog"` の紙）。一文字の近道（矢印も）は 外観 → キーボード で切れる
-  （この端末だけ、localStorage `kn-keys-off`。記録に入れない＝控えで iPhone へ渡らない）。⌘K・⌘\ は切らない。行は `any-pointer: fine` の端末だけ。
+  （この端末だけ、localStorage `kn-keys-off`。記録に入れない＝控えで iPhone へ渡らない）。⌘K・⌘\・⌘Z は切らない。行は `any-pointer: fine` の端末だけ。
+  **⌘Z・Ctrl+Z は、下に出ている「元に戻す」を押す**（紙が開いていても効く。書く欄の中は欄の取り消し）。
 - **トラックパッドの横払い**（wheel の deltaX）：紙の上なら日、暦の上なら週を一つ。一回の払いで一度（220ms 途切れるまでを一続き、
   60px で送る——慣性の続きで二つ送らない）。横に送れる中身（表・チップの列）の上では取らない。取った払いは `preventDefault`、
   広い幅は `overscroll-behavior-x: none`（ブラウザの「戻る・進む」にしない）。

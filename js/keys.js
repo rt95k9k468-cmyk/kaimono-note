@@ -10,6 +10,7 @@
      n           ＋（その画面で足す）
      ,           設定
      ⌘\          左の列を畳む・ひらく
+     ⌘Z          出ている「元に戻す」を押す（欄の中では、ブラウザの取り消し）
      ?           近道の一覧
      ↑ ↓         行を移る（広い幅だけ。やること・買うもの・価格の行、ノート、daily とからだの押せる行）
      Space       カーソルのある行を済ませる・買った（丸のある行だけ）
@@ -41,7 +42,7 @@
     const mod = MAC ? "⌘" : "Ctrl";
     /* 並びは使う順（X2）。畳まず、短く。 */
     const rows = [
-      [[`1〜${TABS.length}`], "席"], [["n"], "書く（archive）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [["Enter"], "開く"],
+      [[`1〜${TABS.length}`], "席"], [["n"], "書く（archive）・足す"], [["↑", "↓"], "行"], [["Space"], "済ませる"], [[mod, "Z"], "元に戻す"], [["Enter"], "開く"],
       [["/"], "さがす"], [[mod, "K"], "さがす"], [["←", "→"], "前・次の日"], [["k", "j"], "前・次の頁"], [["Shift", "←", "→"], "前・次の週"], [["t"], "今日"],
       [["g"], "一年の一冊"],
       [[","], "設定"], [[mod, "\\"], "左の列を畳む"], [["?"], "この一覧"],
@@ -132,6 +133,11 @@
     /* ⌘K・Ctrl+K：さがす（Notion・Slack と同じ）。打っている欄の中でも効く——書いている途中から探しに行く道。 */
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
       if (!covered() && (press(document.querySelector("#head .js-search-btn")) || press(document.querySelector("#tabbar .rail-find")))) e.preventDefault();
+      return;
+    }
+    /* ⌘Z・Ctrl+Z：下に出ている「元に戻す」。書く欄の中は、欄が自分で受ける。 */
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
+      if (!typing(e.target) && press([...document.querySelectorAll(".toast:not(.is-out) .toast-action")].filter((b) => b.textContent === "元に戻す").pop())) e.preventDefault();
       return;
     }
     /* ⌘\・Ctrl+\：左の列を畳む・ひらく（Notion・VS Code と同じ。JIS の ¥ キーも）。広い幅だけ。 */
