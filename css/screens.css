@@ -3007,7 +3007,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .pk-top { display: flex; align-items: baseline; gap: var(--sp-2); }
 .pk-name { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .pk-acts { display: flex; gap: var(--sp-5); }
-.pk-acts button { min-height: 44px; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-acts button { position: relative; isolation: isolate; min-height: 44px; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-acts button[aria-pressed="true"] { color: var(--c-sel-on); }
+.pk-acts button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 6px -10px; z-index: -1; border-radius: var(--r-sm); background: var(--c-sel); }
+.pk-row.is-picked .pk-name { color: var(--c-text-3); transition: color var(--m-state) var(--ease); }
 .pk-acts button:active { opacity: var(--press-fade); }
 /* これから（畳む）。その下の 待つ・いつか は小見出し。 */
 .wk-later { margin-top: var(--sp-2); }

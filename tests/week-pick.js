@@ -65,8 +65,18 @@ const { open, checker } = require("./lib");
   let t = await get(ID.fresh);
   c.check("今週へ：今週の印（今日）・日は決めない・見直しは来週から",
     t.weekMark === "2026-10-21" && !t.due && t.review === "2026-10-26", JSON.stringify(t));
-  s = await sheet();
-  c.check("選んだ行は小窓から消える", !!s && !s.rows.some((r) => r.name === "新しい件"), JSON.stringify(s && s.rows));
+  const spots = () => page.evaluate(() => [...document.querySelectorAll(".note-pop.is-choose .pk-row")].map((r) => [Math.round(r.getBoundingClientRect().top),
+    ...[...r.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.to)].join(":")));
+  const s1 = await spots();
+  c.check("選んだ行は、行き先に印を付けてその場に残る", s1.length === 4 && /:week$/.test(s1[3]) && s1.slice(0, 3).every((x) => !x.includes(":")), JSON.stringify(s1));
+  await act("新しい件", "week");
+  t = await get(ID.fresh);
+  c.check("もう一度押せば取り消し", !t.weekMark && !(await spots()).join().includes(":week"), JSON.stringify(t));
+  await act("新しい件", "today");
+  await act("新しい件", "week");
+  t = await get(ID.fresh);
+  const s2 = await spots();
+  c.check("別の行き先を押せばそちらへ（前の選びは残らない）・行は一つも動かない", t.weekMark === "2026-10-21" && !t.due && JSON.stringify(s2) === JSON.stringify(s1), JSON.stringify([t.due, s2]));
   const toast = await page.evaluate(() => (document.querySelector(".toast") || {}).textContent || "");
   c.check("知らせに「元に戻す」", /新しい件/.test(toast) && /元に戻す/.test(toast), toast);
 
@@ -92,6 +102,8 @@ const { open, checker } = require("./lib");
   /* 見直すの組の「一件ずつ」で、前の見直しの小窓 */
   await page.locator("#screen-todo .wk-pick").click();
   await page.waitForTimeout(700);
+  s = await sheet();
+  c.check("開き直せば、選んだものは居ない", !!s && JSON.stringify(s.rows.map((r) => r.name)) === JSON.stringify(["精算", "古い棚の件"]), JSON.stringify(s && s.rows));
   await page.locator(".note-pop.is-choose .pk-review").click();
   await page.waitForTimeout(800);
   const rv = await page.evaluate(() => {

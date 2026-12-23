@@ -1741,6 +1741,14 @@
       // 押さえてから動きだしたなら、払いではなく、つまんで運んでいます。
       if (held) { live = false; return; }
       if (Math.abs(x - x0) > SIDE) { live = false; return; }
+      /* さがす欄だけは、当たりをどちらへ送り始めてもしまう（純正の「さがす」と同じ。当たりを広く見る）。 */
+      const el = document.activeElement;
+      if (el && el.matches('[enterkeyhint="search"]') && !el.contains(from)) {
+        if (Math.abs(dy) < 12 || Math.abs(dy) < Math.abs(x - x0)) return;
+        live = false;
+        el.blur();
+        return;
+      }
       if (dy < DROP) return;
       live = false;
       // 選んでいる最中なら、その指はコピーの途中です（上の isSelectingText）。
@@ -1749,7 +1757,6 @@
          キーボードを払っているのではありません。長いメモを読み直すたびに
          キーボードが落ちると、打ち直すのに毎回入り直すことになります。 */
       if (canScroll(from, dy)) return;
-      const el = document.activeElement;
       if (el && el.blur) el.blur();
     }, { passive: true });
 

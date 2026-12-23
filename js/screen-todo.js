@@ -3281,21 +3281,20 @@
     return groups.filter((g) => g[2].length).map(([key, title, rows]) => ({ key, title, rows }));
   }
 
-  /** 選ぶ紙（今週の「選ぶ」から ふくらむ小窓）。各行に 今週へ・今日へ・いつかへ。選んだ行は消える。
-      見直すの組の頭の「一件ずつ」は、前の頭の一行の見直しの小窓（今日の面の頭からここへ移した）。 */
+  /** 選ぶ紙（今週の「選ぶ」から ふくらむ小窓）。各行に 今週へ・今日へ・いつかへ。選んだ行は、行き先に印を付けて
+      その場に残す（消して詰めると、続けて選ぶ指が別の行に当たる）。もう一度押せば取り消し、別の行き先を押せば
+      そちらへ。居なくなるのは次に開いたとき。みな選んだら閉じる。見直すの組の頭の「一件ずつ」は、前の頭の一行の見直しの小窓（今日の面の頭からここへ移した）。 */
   function pickSheet(anchor) {
     const box = node(html`<div class="pick-week"></div>`);
     let pop = null;
-    const say = (msg, undo) => {
-      haptic();
-      KN.motion.fire("save");
-      KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
+    const chosen = new Map();   // 用事の id → { to, undo }
+    const mark = (row) => {
+      const c = chosen.get(row.dataset.id);
+      row.classList.toggle("is-picked", !!c);
+      row.querySelectorAll("[data-to]").forEach((b) => b.setAttribute("aria-pressed", String(!!c && c.to === b.dataset.to)));
     };
-    function paint() {
-      const groups = pickGroups(todayKey());
-      if (!groups.length) { if (pop) pop.close(); return; }
-      box.innerHTML = "";
-      groups.forEach((g) => {
+    const paint = () => {
+      pickGroups(todayKey()).forEach((g) => {
         box.append(node(html`<h3 class="pk-h" data-group="${g.key}">${g.title}${g.key === "review"
           ? html`<button type="button" class="pk-review">一件ずつ${icon("chevron")}</button>` : ""}</h3>`));
         g.rows.forEach((t) => box.append(node(html`
@@ -3310,21 +3309,27 @@
           </div>
         `)));
       });
-      if (pop) pop.place();
-    }
+      box.querySelectorAll(".pk-row").forEach(mark);
+    };
     box.addEventListener("click", (e) => {
       if (e.target.closest(".pk-review")) {
         if (pop) pop.close();
         setTimeout(() => reviewSheet(document.querySelector("#screen-todo .wk-pick") || anchor), 40);
         return;
       }
-      const b = e.target.closest("[data-to]");
-      const t = b && store.getTodo(b.closest("[data-id]").dataset.id);
+      const b = e.target.closest("[data-to]"), row = b && b.closest("[data-id]");
+      const t = row && store.getTodo(row.dataset.id);
       if (!t) return;
-      const to = b.dataset.to;
-      if (to === "someday") say(`「${t.title}」をいつかへ`, store.pickSomeday(t.id));
-      else say(`「${t.title}」を${to === "today" ? "今日" : "今週"}へ`, store.pickWeek(t.id, to === "today"));
-      paint();
+      const to = b.dataset.to, was = chosen.get(t.id);
+      const off = () => { const c = chosen.get(t.id); chosen.delete(t.id); if (c) c.undo(); mark(row); };
+      if (was) off();
+      if (was && was.to === to) { KN.motion.fire("uncheck"); return; }
+      chosen.set(t.id, { to, undo: to === "someday" ? store.pickSomeday(t.id) : store.pickWeek(t.id, to === "today") });
+      mark(row);
+      haptic();
+      KN.motion.fire("save");
+      KN.ui.toast(`「${t.title}」を${{ someday: "いつか", today: "今日", week: "今週" }[to]}へ`, { action: { label: "元に戻す", onClick: off } });
+      if (chosen.size === box.querySelectorAll(".pk-row").length) setTimeout(() => { if (pop && chosen.size === box.querySelectorAll(".pk-row").length) pop.close(); }, 900);
     });
     paint();
     if (!box.childElementCount) return;
