@@ -223,19 +223,24 @@
     { id: "body", label: "health", ico: "heart", find: findBody },
   ];
 
-  /* 設定の入口（X1）。打った字が名前か言葉に当たれば、その一枚へ（`goTo` の道。中身は読まない）。 */
+  /* 設定の入口（X1）。打った字が名前か言葉に当たれば、その一枚へ（`goTo` の道。中身は読まない）。
+     言葉は設定の行の名前と、人が探すときの言い方。設定に行を足したら、ここにも。 */
   const SETTINGS = [
-    ["表示・操作", ["look"], "表示 操作 外観 キーボード 近道 字 文字 暗い 明るい 色"],
-    ["通知・ロック", ["privacy"], "通知 ロック 鍵 プライバシー"],
+    ["表示・操作", ["look"], "表示 操作 外観 キーボード 近道 文字の大きさ 字の大きさ 文字 書体 フォント 明朝 明るさ 暗い 明るい ダークモード 夜 色 紙の色 背景 上の帯 空の写真 これからの二週間"],
+    ["通知・ロック", ["privacy"], "通知 知らせる お知らせ 音 バッジ 数を出す ロック 鍵 暗証 パスコード 顔認証 Face ID プライバシー"],
     /* 道は設定の木と同じ一本（docs/settings.md「一つの道」）。 */
     ["Dropbox", ["dropbox"], "Dropbox ドロップボックス 送る ノートの同期 小窓 職場 写し"],
-    ["バックアップ", ["keep"], "データ バックアップ 控え 保存 復元 戻す"],
-    ["この端末", ["keep", "device"], "この端末 容量 外す"],
+    ["バックアップ", ["keep"], "データ バックアップ 控え 保存 復元 戻す 消えた 機種変更"],
+    ["この端末", ["keep", "device"], "この端末 容量 ストレージ 外す 過去の記録"],
     ["連携", ["links"], "連携"],
     ["同期の部屋", ["links", "sync"], "同期 部屋"],
     ["ショートカットの作り方", ["links"], "ショートカット 作り方 オートメーション Siri Watch ウォッチ ウィジェット ホーム画面"],
     ["中継所", ["links", "relay"], "中継所 健康 ヘルスケア"],
     ["困ったとき", ["help"], "困った ヘルプ エラー 点検"],
+    ["archive の設定", ["daily"], "archive アーカイブ 日記 見せ方 時刻ごと いまごろ 起床 就寝 天気 季節の絵 季節のひとこと"],
+    ["daily の設定", ["tasks"], "daily デイリー 時間割 一日の始まり 一日の終わり 見直す間隔 いつか 待つ 切れそう Google カレンダー リマインダー 外部アプリ 取り込み 取り込む"],
+    ["notes の設定", ["notes"], "notes ノート 並び 並べ替え 先哲 見送れる 片付ける"],
+    ["health の設定", ["health"], "health ヘルス 体重 目標 気づいたこと ヘルスケア 分析 書き出し 書き出す 取り込み 取り込む"],
     ["日記の書き出し・取り込み", ["daily"], "書き出し 書き出す 取り込み 取り込む 日記 年の本"],
     ["ノートの書き出し・取り込み", ["notes"], "書き出し 書き出す 取り込み 取り込む"],
     ["お店", ["tasks", "stores"], "お店 店"],
@@ -245,10 +250,12 @@
     ["タグ", ["notes", "notesTags"], "タグ"],
     ["social の設定", ["social"], "social ソーシャル 家族 知らせ 続柄 名前 写真 AI 書き出し 書き出す"],
   ];
-  function findSettings(q) {
+  /* 記録がどこにも無いとき（alone）は、打った字のほうが長くても当てる（「文字を大きくしたい」→ 文字）。 */
+  function findSettings(q, alone) {
     if (!q || q.length < 2) return [];
-    return SETTINGS.filter(([label, , words]) => fold(`${label} ${words}`).includes(q))
-      .slice(0, 2).map(([label, path]) => ({ label, path }));
+    let hit = SETTINGS.filter(([label, , words]) => fold(`${label} ${words}`).includes(q));
+    if (!hit.length && alone) hit = SETTINGS.filter(([, , words]) => words.split(" ").some((w) => w.length > 1 && q.includes(fold(w))));
+    return hit.slice(0, alone ? 5 : 2).map(([label, path]) => ({ label, path }));
   }
 
   /**
@@ -278,7 +285,7 @@
     return {
       groups, total,
       when: pastWhen(raw),
-      settings: findSettings(q),
+      settings: findSettings(q, !groups.length),
       /* daily を探したのに、本文だけは探せなかった */
       bodyNote: q && bodyState !== "ok" && !(KN.lock && KN.lock.hides("daily")) ? bodyState : null,
     };
@@ -307,33 +314,33 @@
     let row = wrap.querySelector(".sa-hint");
     /* この席に無ければ（archive は画面を絞らないので、いつも）ほかの席の当たりをその場に。席の中身は css が伏せる。 */
     const scr = wrap.parentElement, old = scr.querySelector(":scope > .sa-in");
-    const here = !!r && r.groups.length > 0 && (from === "archive" || !r.groups.some((g) => g.here));
+    const any = !!r && (r.groups.length > 0 || !!r.when || r.settings.length > 0);
+    const here = any && (from === "archive" || !r.groups.some((g) => g.here));
     if (old) old.remove();
     wrap.classList.toggle("is-found", here);
     if (here) {
       const box = node(html`<div class="sa sa-in"></div>`);
-      r.groups.forEach((g) => box.append(groupEl(g, raw, 5, () => open(raw, from, g.id))));
+      r.groups.concat(jumps(r)).forEach((g) => box.append(groupEl(g, raw, 5, () => open(raw, from, g.id))));
       wrap.after(box);
     }
-    const any = !!r && (r.groups.length || r.when || r.settings.length);
     /* daily はこの画面では絞らない（字はここへ渡すだけ）ので、どこにも無いときに何も出ないと、
        探せたのかが分からない。
        ほかの画面は自分の一覧が「見つかりませんでした」と言う。 */
     const none = !!r && !any && from === "archive";
-    if (!r || (!any && !none) || (here && !r.when && !r.settings.length)) { if (row) row.remove(); return; }
+    if (!r || here || (!any && !none)) { if (row) row.remove(); return; }
     if (!row) {
       row = node(html`<div class="sa-hint"></div>`);
       wrap.append(row);
     }
     row.innerHTML = "";
     if (none) { row.append(node(html`<p class="sa-none">見つかりませんでした</p>`)); return; }
-    if (!here) r.groups.forEach((g) => {
+    r.groups.forEach((g) => {
       const b = node(html`<button type="button" class="sa-link sa-seat${g.here ? " is-here" : ""}" data-place="${g.id}">${icon(g.ico)}${g.label}<b>${g.count}</b></button>`);
       b.addEventListener("click", () => { U.haptic(); open(raw, from, g.id); });
       row.append(b);
     });
     if (r.when) {
-      const b = node(html`<button type="button" class="sa-link sa-when">${icon("calendar")}${r.when.label}の daily へ</button>`);
+      const b = node(html`<button type="button" class="sa-link sa-when">${icon("calendar")}${r.when.label}の archive へ</button>`);
       b.addEventListener("click", () => go({ screen: "archive", day: monthDay(r.when.ym) }, raw));
       row.append(b);
     }
@@ -367,10 +374,10 @@
 
   /** 一つの場所のまとまり。more があれば、残りの件数を押せる（紙で開く）。 */
   function groupEl(g, raw, max, more) {
-    const rest = g.count - Math.min(max, g.rows.length);
+    const rest = (g.count || 0) - Math.min(max, g.rows.length);
     const sec = node(html`
       <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}">
-        <h3 class="sa-head">${icon(g.ico)}${g.label}<b>${g.count}</b></h3>
+        <h3 class="sa-head">${icon(g.ico)}${g.label}${g.count ? html`<b>${g.count}</b>` : ""}</h3>
         <div class="sa-rows"></div>
         ${rest > 0 ? (more ? html`<button type="button" class="sa-link sa-more">ほか ${rest}件</button>` : html`<p class="sa-note">ほか ${rest}件</p>`) : ""}
       </section>`);
@@ -379,7 +386,7 @@
       const b = node(html`
         <button type="button" class="sa-row${x.text ? " is-text" : ""}">
           <span class="sa-title">${marked(x.title, raw)}</span>
-          <span class="sa-sub">${x.sub}</span>
+          ${x.sub ? html`<span class="sa-sub">${x.sub}</span>` : ""}
         </button>`);
       b.addEventListener("click", () => go(x.go, raw));
       box.append(b);
@@ -388,22 +395,17 @@
     return sec;
   }
 
+  /** 日付の言葉と設定の入口も、記録と同じまとまりで（数は出さない）。 */
+  const jumps = (r) => [
+    ...(r.when ? [{ id: "when", ico: "calendar", label: "カレンダー", rows: [{ title: r.when.label, sub: "archive のその月へ", go: { screen: "archive", day: monthDay(r.when.ym) } }] }] : []),
+    ...(r.settings.length ? [{ id: "set", ico: "gear", label: "設定", rows: r.settings.map((x) => ({ title: x.label, go: { set: x.path } })) }] : []),
+  ];
+
   /** 窓の下と同じ並びの紙。at の場所があれば、そこまで送って開きます。 */
   function open(raw, from, at) {
     const r = find(raw, from);
     const body = node(html`<div class="sa"></div>`);
-    r.groups.forEach((g) => body.append(groupEl(g, raw, LIMIT)));
-    const jump = (ico, title, sub, fn) => {
-      const b = node(html`
-        <button type="button" class="sa-row sa-jump">
-          <span class="sa-title">${icon(ico)}${title}</span>
-          <span class="sa-sub">${sub}</span>
-        </button>`);
-      b.addEventListener("click", fn);
-      body.append(b);
-    };
-    if (r.when) jump("calendar", r.when.label, "daily のその月へ", () => go({ screen: "archive", day: monthDay(r.when.ym) }, raw));
-    r.settings.forEach((x) => jump("gear", x.label, "設定", () => go({ set: x.path }, raw)));
+    r.groups.concat(jumps(r)).forEach((g) => body.append(groupEl(g, raw, LIMIT)));
     if (r.bodyNote) {
       body.append(node(html`<p class="sa-note">${r.bodyNote === "loading"
         ? "日記の本文は読み込み中です"

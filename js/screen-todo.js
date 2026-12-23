@@ -7084,14 +7084,28 @@
     face = to;
   }
 
+  /* 自分で送ってから席を離れ、すぐ（3分以内）戻ったら、その場所のまま（ほかの席と同じ）。離れた所が「いま」なら、
+     戻るたび「いま」へ。「いま」へ帰る口は、席の二度押し（again）。 */
+  const STAY_MS = 3 * 60 * 1000;
+  let left = null;
+  const spot = () => `${face}|${shownDay()}|${todayKey()}`;
+  function onLeave() {
+    const sc = root && oneDay() && face === "today" ? KN.app.scrollerOf(root) : null;
+    left = sc && Math.abs(sc.scrollTop - doneRest(sc)) > 24 ? { at: Date.now(), spot: spot(), top: sc.scrollTop } : null;
+  }
+
   function onEnter() {
+    const was = left && Date.now() - left.at < STAY_MS && left.spot === spot() ? left : null;
+    left = null;
     if (hideOnEnter) { hideOnEnter = false; hidePastDays(); }
-    requestAnimationFrame(toNow);
+    if (!was) { requestAnimationFrame(toNow); return; }
+    const sc = KN.app.scrollerOf(root);
+    if (sc && Math.abs(sc.scrollTop - was.top) > 1) sc.scrollTop = was.top;
   }
 
   KN.screens = KN.screens || {};
   /* open … 用事の紙を外から開く（通知から来た紙の「用事の紙を開く」、js/due-sheet.js）。 */
-  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), openNew: () => openSheet(null, null, { focus: true }), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
+  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), openNew: () => openSheet(null, null, { focus: true }), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

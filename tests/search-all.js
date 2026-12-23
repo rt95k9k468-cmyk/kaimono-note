@@ -4,7 +4,7 @@
    探し方（find：いまのタブの場所は数えない・やることは済んだものも・品物・日記の本文・
    積み上げ・食べたもの・本文が読めない日は本文を探さず一言・記録は増えない）。
    後半は画面：タブの中の絞り込みはそのまま・窓の下に「ほかの場所に◯件」・押すと紙・
-   daily の行でその日へ・品物の行で買うものの窓に同じ字・日付の言葉で daily のその月へ・
+   daily の行でその日へ・品物の行で買うものの窓に同じ字・日付の言葉で archive のその月へ・
    消すと一行も消える・絵文字なし。
    日記の本文は試験用の無難な字だけ（「しおかぜ」）。
 
@@ -116,9 +116,9 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
   // daily から日付の言葉
   await typeIn("archive", "2025年9月");
-  const when = await page.$eval("#screen-archive .sa-when", (b) => b.textContent.trim()).catch(() => null);
-  t.check("日付の言葉で「2025年9月の daily へ」", when === "2025年9月の daily へ", when);
-  await page.click("#screen-archive .sa-when");
+  const when = await page.$eval('#screen-archive .sa-in [data-place="when"] .sa-row', (b) => b.textContent.replace(/\s+/g, "")).catch(() => null);
+  t.check("日付の言葉でその月への行（archive のその月へ）", when === "2025年9月archiveのその月へ", when);
+  await page.click('#screen-archive .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(600);
   t.check("daily のその月（1日）へ", await page.evaluate(() => KN.screens.archive.day()) === "2025-09-01");
 
@@ -198,10 +198,22 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   /* 設定の入口（X1）：札を押すと、その一枚まで重ねて開く。 */
   await page.click("#head .js-search-btn");
   await typeIn("list", "バックアップ");
-  await page.click("#screen-list .sa-set");
+  await page.click('#screen-list .sa-in [data-place="set"] .sa-row');
   await page.waitForTimeout(600);
   const st = await page.evaluate(() => ({ a: KN.app.activeScreen(), w: KN.screens.settings.where().map((x) => x.id).join("/") }));
-  t.check("設定の札で控えの一枚へ", st.a === "settings" && st.w === "/keep", JSON.stringify(st));
+  t.check("設定の行で控えの一枚へ", st.a === "settings" && st.w === "/keep", JSON.stringify(st));
+
+  /* 設定だけに当たるときも「見つかりませんでした」と言わない。人の言い方でも当たる（道はどれも設定の木にある）。 */
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(500);
+  await page.click("#head .js-search-btn");
+  await typeIn("todo", "文字を大きくしたい");
+  const only = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#screen-todo .sa-in [data-place="set"] .sa-title')].map((e) => e.textContent.trim()),
+    none: [...document.querySelectorAll("#screen-todo .empty")].filter((e) => e.getClientRects().length).length }));
+  t.check("「文字を大きくしたい」で 表示・操作 の行だけ（見つかりませんでした と言わない）", only.rows[0] === "表示・操作" && only.none === 0, JSON.stringify(only));
+  const says = { "ダークモード": "表示・操作", "パスコード": "通知・ロック", "機種変更": "バックアップ", "目標": "health の設定", "天気": "archive の設定", "一日の始まり": "daily の設定" };
+  const got = await page.evaluate((w) => w.map((q) => (KN.searchAll.find(q, "todo").settings[0] || {}).label), Object.keys(says));
+  t.check("人の言い方で設定に当たる", got.join() === Object.values(says).join(), got.join());
 
   t.check("ページのエラーなし", !errors.length, errors.join(" / "));
   await browser.close();

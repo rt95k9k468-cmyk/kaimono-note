@@ -27,7 +27,7 @@ const FLOWS={
   "＋から・食事":[{trace:"食事"},{type:"さんま"},{tap:OK,m:0}],
   "＋から・体重":[{trace:"体重"},{focus:".sheet.is-open input"},{type:"64.2"},{tap:OK,m:0}],
   "＋から・ノート":[{trace:"ノート"},{type:"授業の案"}],
-  "＋から・いただき物":[{trace:"もらった"},{tap:"text=.sheet.is-open .chip=試しの母"},{tap:".sheet.is-open .js-item"},{type:"みかん"},{tap:OK,m:0}],
+  "＋から・いただき物":[{trace:"もらった"},{tap:"text=.sheet.is-open button=もらった"},{tap:"text=.sheet.is-open .chip=試しの母"},{tap:".sheet.is-open .js-item"},{type:"みかん"},{tap:OK,m:0}],
   "＋から・さがす":[{trace:"さがす"},{type:"牛乳"}],
 };
 /* 頁の中：的が押せるまで待ち、中心・当たりの幅と高さ・待った ms を返す */

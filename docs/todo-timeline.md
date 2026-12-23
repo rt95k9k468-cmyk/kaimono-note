@@ -150,6 +150,7 @@
   `midPage`＝`chatRow` の mid。並びは `KN.dayPage.rows`）。「いま」より後・足もと・頭の日付と育休だけの一件は出さない。用事が無い端末でも頭に出す。
 - 済ませた用事は頁に引かない——下の「済ませたもの」が持つ（✓で戻す・時刻を直す口があるので。見比べ `shots/vision/09-4a-compare.jpg` の B。A は `MID_DONE`）。
 - 開くと頁を帯の裏へ（`doneRest`。箱は `.m-in-i` で滑るので rect でなく offset で測る）。下が短い日は送れるだけ。
+  自分で送ってから席を離れ、3分以内に戻ったときは、その場所のまま（`onLeave`。ほかの席と同じ）。「いま」へは席の二度押し。
 - 日記・daily の鍵のあいだは頁を組まない・面は覆わない（daily と同じ）。組み直しの印は `midSig`（`sheetDigest`）。試験は timeline-done-rest・diary-lock・daily-rules。
 
 #### 「いま」・済ませたもの・進んでいる用事の見た目
