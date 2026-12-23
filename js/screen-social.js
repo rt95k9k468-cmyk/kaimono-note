@@ -346,7 +346,7 @@
   }
 
   /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
-  const swipeOn = (li, act) => { li.classList.add("is-act"); if (L().settings().swipeAct !== false) swipe(li, act); };
+  const swipeOn = (li, act) => { li.classList.add("is-swipe"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
   /** 相手の顔（人か家）か絵。 */

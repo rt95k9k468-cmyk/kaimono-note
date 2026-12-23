@@ -3541,7 +3541,7 @@
       const plan = P.buildDay(day, act ? act.forRoad(day, todos) : todos, { start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null });
       const nowMin = isToday ? P.toMin(KN.util.nowTime()) : null;
       const S = KN.tlLayout.strip(plan.items.map((it, k) => ({ id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes) })), { now: nowMin });
-      const kind = (t) => (t.act ? "act" : t.kind === "event" ? "event" : "task");
+      const kind = (t) => (t.act ? "activity" : t.kind === "event" ? "event" : "task");
       const pct = (f) => `${(f * 100).toFixed(2)}%`;
       const shut = (t) => t.done || t.archived;
       /* 次の一行（道の「次の一行」と同じ読み方：進んでいる一件 → 次の決まった予定）。今日だけ。 */

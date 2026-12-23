@@ -34,6 +34,11 @@ for (const n of ["--press-wide", "--press-dot", "--press-sink", "--press-fade", 
 }
 
 t.check("一拍おく返事は、速い一押しでも見える（:is(:active, .is-act) と並べて書く）", !bare.length, bare.map((m) => m[1].trim()).join(" / "));
+/* .is-act は押した一拍だけの印で、motion.js が剥がす。同じ名を付けっぱなしの印に使うと、その行はずっと沈んで見え、押すと印が消える。 */
+const other = [...src.replace(/:is\(:active, \.is-act\)/g, ":active").matchAll(/([^{}]*\.is-act\b[^{}]*)\{/g)].map((m) => m[1].trim()).filter((s) => s !== ".is-act");
+const users = fs.readdirSync(path.join(ROOT, "js")).filter((f) => /^[^_].*\.js$/.test(f) && f !== "motion.js"
+  && /["'` ]is-act["'` ]/.test(fs.readFileSync(path.join(ROOT, "js", f), "utf8")));
+t.check("押した一拍の印（.is-act）を、ほかの意味で使わない", !other.length && !users.length, [...other, ...users].join(" / "));
 const active = rules.filter((r) => r.sel.includes(":active"));
 t.check(":active を三十個より多く読めた", active.length > 30, `${active.length} 個`);
 const SWELL = /^\.add-fab(\.is-open)?:active$/;

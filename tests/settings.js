@@ -193,11 +193,13 @@ const { open, checker, URL: HOME } = require("./lib");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {
     const last = cs[cs.length - 1];
     const rows = [...last.querySelectorAll(".set-row")];
-    const act = document.querySelector(".set-layer:last-child .set-row.is-act .set-title");
-    return { n: rows.length, lead: rows.every((r) => r.querySelector(".set-lead svg") && !r.classList.contains("is-act")),
+    const act = document.querySelector(".set-layer:last-child .set-row.is-do .set-title");
+    return { n: rows.length, lead: rows.every((r) => r.querySelector(".set-lead svg") && !r.classList.contains("is-do")),
+      flat: act && getComputedStyle(act.closest(".set-row")).backgroundColor === getComputedStyle(rows[0]).backgroundColor,
       same: act && rows.every((r) => getComputedStyle(r.querySelector(".set-title")).color !== getComputedStyle(act).color) };
   });
   t.check("戻すは一番下の束・墨の字と絵（朱の字は保存と確かめるだけ）", ink.n >= 3 && ink.lead && ink.same, JSON.stringify(ink));
+  t.check("操作の行は、押していないあいだ沈んで見えない（ふつうの行と同じ地）", ink.flat, JSON.stringify(ink));
   const DV = await into("この端末");
   t.check("この端末：中身（点検は困ったとき）", DV.includes("iPhone の枠") && !DV.includes("記録を点検する") && !DV.includes("バックアップを保存"), DV.slice(0, 200));
   await back();

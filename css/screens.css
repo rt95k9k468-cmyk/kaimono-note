@@ -1292,8 +1292,8 @@
   white-space: normal;
 }
 .set-row.has-sub { min-height: var(--row-h-two); padding-top: var(--sp-3); padding-bottom: var(--sp-3); }
-.set-row.is-act .set-title { color: var(--c-ink); font-weight: var(--fw-bold); }
-.set-row.is-act.is-off .set-title { color: var(--c-text); }
+.set-row.is-do .set-title { color: var(--c-ink); font-weight: var(--fw-bold); }
+.set-row.is-do.is-off .set-title { color: var(--c-text); }
 
 .set-title {
   flex: 1;
@@ -1388,7 +1388,7 @@
 .set-menu-check svg { width: var(--ico-sm); height: var(--ico-sm); }
 
 /* その場で済む行（コピー・保存・ファイルを選ぶ）は「›」を持たないので、値が右端まで寄る。 */
-.set-row.is-act .set-val { margin-right: 2px; }
+.set-row.is-do .set-val { margin-right: 2px; }
 /* まだ始められない行（App key が無い・URL が無い）。押せば理由を言うので、指は受ける。 */
 .set-row.is-off .set-tile,
 .set-row.is-off .set-lead,
@@ -2598,7 +2598,7 @@ a.btn { text-decoration: none; }
   transform-origin: 50% 100%; animation: bar-grow var(--m-fill) var(--ease-out) both;
 }
 .strip-b.is-event { background: var(--c-primary-fill); }
-.strip-b.is-act { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-ink-2); }
+.strip-b.is-activity { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-ink-2); }
 .strip-b.is-done { background: var(--c-ink-3); }
 .strip-pin { position: absolute; top: -4px; bottom: -7px; width: 2px; margin-left: -1px; background: var(--c-text); box-shadow: 0 0 0 1px var(--c-bg); }
 .strip-wrap > .strip-pin { translate: var(--gut) 0; left: 0; margin-left: calc((100% - var(--gut) * 2) * var(--at, 0) - 1px); }

@@ -1451,7 +1451,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   await calm(page);
   const td = await rowsIn(page, ".sc-todo"), pl = (await rowsIn(page, ".sc-plans")).filter((x) => /誕生日/.test(x));
-  const look = await page.evaluate(() => { const r = document.querySelector("#screen-social .sc-todo .sc-row"); return [!!r.querySelector(".sc-face"), !!r.querySelector(".check"), r.classList.contains("is-act"), r.querySelector(".sc-pill").dataset.t, [...document.querySelectorAll("#screen-social .sc-home .sc-part[aria-label]")].map((e) => e.getAttribute("aria-label")).join("・")].join(); });
+  const look = await page.evaluate(() => { const r = document.querySelector("#screen-social .sc-todo .sc-row"); return [!!r.querySelector(".sc-face"), !!r.querySelector(".check"), r.classList.contains("is-swipe"), r.querySelector(".sc-pill").dataset.t, [...document.querySelectorAll("#screen-social .sc-home .sc-part[aria-label]")].map((e) => e.getAttribute("aria-label")).join("・")].join(); });
   t.check("やること：過ぎたお礼が一行（顔・題・相手・期限の朱の丸薬・済ませる丸・払える）。誕生日はやることに出さず、予定の一行",
     td.length === 1 && td[0] === "お礼（お土産）|試験の相手|12/6まで" && pl.length === 1 && /^2026-12-13>誕生日\|試験の相手\|/.test(pl[0]) && look === "true,true,true,due,やること・予定", JSON.stringify([td, pl, look]));
   await page.click("#screen-social .sc-todo .sc-row-hit"); await calm(page);
@@ -3237,7 +3237,7 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   await calm(page);
   const drag = async (idx, dx, dy = 0, x0 = null) => {
-    const loc = page.locator("#screen-social .sc-todo .is-act").nth(idx);
+    const loc = page.locator("#screen-social .sc-todo .is-swipe").nth(idx);
     await loc.scrollIntoViewIfNeeded();
     const b = await loc.boundingBox();
     const sx = x0 == null ? b.x + b.width / 2 : x0, sy = b.y + b.height / 2;
