@@ -1994,29 +1994,32 @@
     return [...state.stores].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   }
 
-  /* Keyword hints so a freshly typed item lands in a sensible category. */
-  const CATEGORY_HINTS = [
-    ["c-veg",    ["野菜", "やさい", "トマト", "きゅうり", "キュウリ", "レタス", "キャベツ", "玉ねぎ", "たまねぎ", "じゃがいも", "ジャガイモ", "にんじん", "ニンジン", "人参", "ねぎ", "ネギ", "白菜", "もやし", "きのこ", "しめじ", "りんご", "リンゴ", "バナナ", "みかん", "いちご", "ぶどう", "果物", "フルーツ", "サラダ"]],
-    ["c-meat",   ["肉", "にく", "牛", "豚", "鶏", "とり", "ひき肉", "ミンチ", "ハム", "ベーコン", "ソーセージ", "ウインナー", "魚", "さかな", "鮭", "さけ", "まぐろ", "マグロ", "刺身", "さしみ", "えび", "エビ", "いか", "イカ", "貝"]],
-    ["c-cold",   ["牛乳", "ぎゅうにゅう", "ミルク", "卵", "たまご", "タマゴ", "ヨーグルト", "チーズ", "バター", "豆腐", "とうふ", "納豆", "なっとう", "アイス", "冷凍", "れいとう", "冷蔵", "プリン", "生クリーム"]],
-    ["c-drink",  ["水", "みず", "お茶", "おちゃ", "茶", "コーヒー", "珈琲", "ジュース", "ビール", "酒", "さけ", "ワイン", "炭酸", "コーラ", "牛乳パック", "飲料", "ドリンク"]],
-    ["c-clean",  ["洗剤", "せんざい", "掃除", "そうじ", "トイレットペーパー", "ティッシュ", "ゴミ袋", "ごみ袋", "漂白", "柔軟剤", "スポンジ", "ワイパー", "クリーナー", "キッチンペーパー"]],
-    ["c-health", ["薬", "くすり", "マスク", "絆創膏", "ばんそうこう", "消毒", "サプリ", "ビタミン", "湿布", "体温計", "生理用品", "オムツ", "おむつ"]],
-    ["c-daily",  ["シャンプー", "リンス", "石鹸", "せっけん", "ボディソープ", "歯ブラシ", "歯磨き", "はみがき", "タオル", "電池", "ラップ", "アルミホイル", "洗顔", "化粧", "髭剃り", "ひげそり", "カミソリ"]],
-    ["c-food",   ["米", "こめ", "パン", "麺", "めん", "パスタ", "うどん", "そば", "ラーメン", "醤油", "しょうゆ", "味噌", "みそ", "砂糖", "塩", "しお", "油", "あぶら", "小麦粉", "サラダ油", "缶詰", "レトルト", "カレー", "お菓子", "おかし", "スナック", "調味料", "だし", "ソース", "マヨネーズ", "ケチャップ", "シリアル"]],
-    /* 家具・文房具・台所道具・家電。買うものは食品と消耗品だけではないので、
-       このあたりが揃って「その他」に落ちないように。いつもどおり、自分で
-       選び直せばその振り分けを覚える。 */
-    ["c-daily",  ["家具", "椅子", "いす", "机", "つくえ", "テーブル", "ソファ", "ベッド", "布団", "ふとん", "枕", "まくら",
-                  "毛布", "シーツ", "マットレス", "カーテン", "カーペット", "ラグ", "収納", "本棚", "たんす",
-                  "クッション", "座布団", "時計", "照明", "電球", "鏡", "花瓶",
-                  "文房具", "ノート", "鉛筆", "えんぴつ", "ペン", "消しゴム", "ファイル", "封筒", "付箋", "ふせん",
-                  "ホチキス", "テープ", "クリップ", "カレンダー", "手帳", "印鑑", "はんこ", "画用紙", "コピー用紙",
-                  "フライパン", "包丁", "まな板", "弁当箱", "水筒", "タッパー", "保存容器", "やかん", "ざる",
-                  "マグカップ", "コップ", "急須", "しゃもじ", "菜箸", "お玉",
-                  "家電", "レンジ", "冷蔵庫", "洗濯機", "掃除機", "ドライヤー", "アイロン", "扇風機", "エアコン",
-                  "加湿器", "テレビ", "パソコン", "スマホ", "充電", "ケーブル", "リモコン", "炊飯器", "トースター"]],
-  ];
+  /* 名前 → 棚。**絵の引き当てが先**：product-icons.js の見出し（野菜・菓子…）を棚に読み替える（言葉の表を二つ持たない）。
+     見出しと棚がずれる鍵は KEY_SHELF、絵が黙る言葉と銘柄だけ CATEGORY_HINTS。当たりは tests/shop-sheet-v2.js が数える。 */
+  const SECTION_SHELF = { "野菜": "c-veg", "果物": "c-veg", "肉・魚": "c-meat", "パン・主食": "c-food", "調味料・粉": "c-food", "菓子": "c-food",
+    "乳製品・卵": "c-cold", "大豆製品・和のもの": "c-cold", "惣菜・冷凍・乾物": "c-cold", "飲みもの": "c-drink", "掃除・洗濯": "c-clean", "薬・健康": "c-health",
+    "衛生・美容": "c-daily", "キッチン道具": "c-daily", "文具・書類": "c-daily", "衣類": "c-daily", "家具・寝具": "c-daily", "家電・機器": "c-daily",
+    "工具・DIY": "c-daily", "ベビー・こども": "c-daily" };
+  const keysOf = (o) => Object.entries(o).flatMap(([to, ks]) => ks.split(" ").map((k) => [k, to]));
+  const KEY_SHELF = Object.fromEntries(keysOf({
+    "c-food": "nori furikake dashiPack mochi tuna katsuobushi driedShiitake koyaTofu fu cannedFruit cannedCorn cannedFish driedSeaweedSoup instantSoup condensedMilk driedFruit formula babyFood groceries beans",
+    "c-cold": "frozen dumpling kamaboko chikuwa", "c-veg": "saladPack", "c-health": "mask diaper babyWipes",
+    "c-daily": "shampoo rinse bodySoap handSoap soapBar toothpaste toothbrush faceWash sunscreen wrap foil razor cottonSwab battery bulb socks petFood zipBag stationery household toner milkyLotion baby insect catLitter petSheet paperPlate paperCup chopsticks straw toothpick container icePack ecoBag coolerBag hanger clothespin laundryNet",
+  }));
+  /* 自分で作った棚の名前に、見出しの言葉か下の言葉が入っていれば、そちらが先（お菓子・お酒・ペット用品）。 */
+  const OWN_SHELF = keysOf({ "酒": "beer sake wine whisky plum cocktail", "魚": "fish sushi shrimp squid octopus shellfish roe eel crab shirasu scallop grilledFish",
+    "パン": "bread croissant baguette sandwich toast bagel sweetBun melonBun", "麺": "noodles pasta soba udon somen yakisoba driedNoodle cupNoodle",
+    "ペット": "petFood catLitter petSheet", "アイス": "iceCream icePop shavedIce" });
+  const CATEGORY_HINTS = keysOf({
+    "c-veg": "やさい 果物 フルーツ 山菜 ビーツ ふきのとう トマト りんご バナナ",
+    "c-meat": "とり さけ シーフード チャーシュー",
+    "c-cold": "絹ごし 木綿 ミルク チーズ",
+    "c-drink": "コーヒー ドリンク ティー ポカリ ノンアル ネスカフェ いろはす ウィルキンソン",
+    "c-food": "めん 麦 醤 ソルト シナモン エッセンス コーンスターチ いりこ サッポロ一番 アンチョビ オリーブ ピクルス ヌテラ ハッピーターン えびせん ピューレ ソース カレー パン",
+    "c-clean": "せんざい 漂白 アリエール ナノックス ボールド ファーファ チャーミー オキシ スクラビング リセッシュ 消臭 スコッティ エリエール ネピア クリネックス 激落ち ユニッシュ セスキ クリーナー ワイパー",
+    "c-health": "ムーニー メリーズ パンパース グーン マミーポコ ソフィ ロリエ おりもの バファリン ロキソニン パブロン 正露丸 ムヒ オロナイン サロンパス アンメルツ ビオフェルミン 虫刺され テーピング のどスプレー コンドーム マスク",
+    "c-daily": "家具 家電 充電 カップ ボウル マット ホッチキス 芯 ペンシル じょうろ リボン 包装 ろうそく 線香 ライター マッチ チャッカマン 花 プランター つっぱり 結束 制汗 メリット いち髪 ビオレ ニベア パンテーン ペット シャンプー タオル ケース",
+  });
 
   /** Best-guess category id for a product name; falls back to その他.
    *  The longest matching keyword wins rather than the first category listed,
@@ -2064,7 +2067,7 @@
   /**
    * Best-guess category id for a product name; falls back to その他.
    *
-   * Three sources, in order of how much they know:
+   * Four sources, in order of how much they know:
    *
    *  1. What the user corrected by hand. If they once moved 「コンソメ」 into
    *     調味料, that is not a guess any more, and nothing below may overrule it.
@@ -2072,7 +2075,7 @@
    *     this is what makes renaming work for someone who threw the built-in
    *     categories away and wrote their own — the keyword table below is keyed
    *     to the default ids and knows nothing about a category called 調味料.
-   *  3. The built-in keyword table.
+   *  3. 品物の絵（product-icons.js の見出し）。4. 絵が黙る言葉だけの表。
    *
    * Within each source the longest match wins rather than the first listed, so
    * 「牛乳」 beats 「牛」 and 「化粧水」 beats 「水」.
@@ -2091,30 +2094,51 @@
       const key = KN.util.foldKana(c.name);
       // One character is too little to go on — a category called 「肉」 would
       // claim 「肉まん」 and everything else that happens to contain it.
-      if (key.length >= 2 && key.length > namedLen && folded.includes(key)) {
+      // はじめからある名前（食品）は手がかりにしない——「食品ラップ」「冷凍食品」を食品に取るので。
+      if (key.length >= 2 && key.length > namedLen && folded.includes(key) && !DEFAULT_CATEGORIES.some((d) => d.id === c.id && d.name === c.name)) {
         namedId = c.id;
         namedLen = key.length;
       }
     });
     if (namedId) return namedId;
 
-    let bestId = OTHER_CATEGORY;
-    let bestLen = 0;
-    /* カタカナだけの手がかり（バナナ）は、ひらがなで打った品（ばなな）にも当てる。絵はバナナなのにカテゴリが
-       その他だった（2026年11月25日の点検5）。逆（ひらがなの「とり」をトリートメントに当てる）はしない。 */
     const text = raw.normalize("NFKC");
+    const has = (id) => state.categories.some((c) => c.id === id);
+    const key = KN.productIcons.findKey(raw), sec = KN.productIcons.sectionOf(key);
+    if (key) {
+      const said = [...OWN_SHELF.filter(([k]) => k === key).map(([, w]) => w), ...sec.split("・").filter((w) => w !== "パン")];
+      const own = state.categories.find((c) => !DEFAULT_CATEGORIES.some((d) => d.id === c.id) && said.some((w) => c.name.includes(w)));
+      if (own) return own.id;
+    }
+    /* 冷凍うどんは冷凍の棚、桃缶・天ぷら粉・りんご酢は食品、食洗機用洗剤は洗剤。 */
+    const by = KEY_SHELF[key] || SECTION_SHELF[sec] || "";
+    const food = !by || FOOD_CATS.has(by);
+    const shelf = food && /冷凍|れいとう/.test(text) ? "c-cold"
+      : food && by !== "c-drink" && /(の素|缶|粉|酢|たれ)(?=$|[\s\d])/.test(text) ? "c-food"
+      : /洗剤/.test(text) ? "c-clean" : by;
+    if (has(shelf)) return shelf;
+
+    let bestId = OTHER_CATEGORY, bestLen = 0;
+    /* カタカナだけの手がかり（バナナ）は、ひらがなで打った品（ばなな）にも当てる。
+       逆（ひらがなの「とり」をトリートメントに当てる）はしない。 */
     const hira = (w) => (/^[ァ-ヶー]+$/.test(w) ? w.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)) : null);
-    for (const [catId, words] of CATEGORY_HINTS) {
+    for (const [w, id] of CATEGORY_HINTS) {
       // A category the user deleted must not shadow a still-valid match.
-      if (!state.categories.some((c) => c.id === catId)) continue;
-      for (const w of words) {
-        if (w.length > bestLen && (text.includes(w) || (hira(w) && text.includes(hira(w))))) {
-          bestId = catId;
-          bestLen = w.length;
-        }
-      }
+      if (w.length > bestLen && has(id) && (text.includes(w) || (hira(w) && text.includes(hira(w))))) { bestId = id; bestLen = w.length; }
     }
     return bestId;
+  }
+
+  /** 表の言葉そのもの（銘柄「アリエール」・「花」）か。一言の行き先（capture.js）が使う。 */
+  const knownWord = (name) => { const k = KN.util.foldKana(String(name || "")); return CATEGORY_HINTS.some(([w]) => KN.util.foldKana(w) === k); };
+
+  /** 「その他」に居て、名前から棚が分かる品（手で「その他」を選んだ品は除く）。押されたときだけ移し、元に戻す口を返す。 */
+  const isStray = (p) => p.categoryId === OTHER_CATEGORY && !p.catManual && guessCategory(p.name) !== OTHER_CATEGORY;
+  function sortStrays() {
+    const ids = new Set(state.products.filter(isStray).map((p) => p.id));
+    const put = (to) => update((s) => s.products.forEach((p) => { if (ids.has(p.id)) p.categoryId = to(p); }));
+    put((p) => guessCategory(p.name));
+    return { n: ids.size, undo: () => put(() => OTHER_CATEGORY) };
   }
 
   /** The colour a product's rows are tinted with — its category's. */
@@ -5814,7 +5838,7 @@
     saveError: () => saveError,
     getProduct, getStore, getCategory,
     sortedCategories, sortedStores,
-    findProductByName, findStoreByName, guessCategory,
+    findProductByName, findStoreByName, guessCategory, knownWord, isStray, sortStrays,
     learnCategory, forgetCategory, forgetAllCategories, learnedList,
     productMark, autoMark, productColor, catInk, productInk: (p) => catInk(productColor(p)),
     currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,

@@ -34,7 +34,7 @@
      「ぶどう」「こしょう」は仮名だけなので当たらない。 */
   /* 「田中さんに電話」「駅で待ち合わせ」の「に・へ・で」も用事の形（「にんじん」の
      ように仮名が続くものは当たらない）。 */
-  const TASK_SHAPE = /を|[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|する$|します$|(さん|[一-龯々ァ-ヶー])[にへで][一-龯々ァ-ヶ]/;
+  const TASK_SHAPE = /を|[一-龯々][ぁ-ゖ]{0,3}[うくすつぬふむゆるぐずづぶぷ]$|洗い$|の(掃除|片[付づ]け|準備|用意|手入れ|交換|修理|点検|返却|整理)$|お?迎え$|する$|します$|(さん|[一-龯々ァ-ヶー])[にへで][一-龯々ァ-ヶ]/;
 
   /**
    * @param {string} text 打った字
@@ -131,7 +131,7 @@
     const P = KN.productIcons;
     const learnedCat = (name) => {
       const k = fold(name);
-      return !!(st.learned && st.learned[k]);
+      return !!(st.learned && st.learned[k]) || S().knownWord(name);
     };
     return {
       today: KN.util.todayKey(),

@@ -815,6 +815,15 @@
       entries.forEach(({ item, product }) => listEl.append(itemRow(item, product)));
       wireReorder(listEl);
       into.append(group);
+      /* 名前から棚が分かる品が「その他」に居るあいだだけ、頭の右に口（前の推しで入った品を一押しで。記録を勝手に書きかえない）。 */
+      if (!entries.some((e) => store.isStray(e.product))) return;
+      const sort = node(html`<button type="button" class="shelf-sort">棚に分ける</button>`);
+      sort.addEventListener("click", () => {
+        const did = store.sortStrays();
+        KN.motion.fire("save");
+        KN.ui.toast(`${did.n}品を棚に分けました`, { action: { label: "元に戻す", onClick: did.undo } });
+      });
+      group.querySelector(".shelf-head").append(sort);
     });
   }
 

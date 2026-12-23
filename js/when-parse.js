@@ -407,6 +407,8 @@
     "以降", "以内", "以前", "ほど", "近く", "前", "後", "間", "分", "目",
     "おき", "ごと", "ぶり", "半ば", "年", "月"];
   const blocked = (s) => NOT_AFTER.some((w) => s.startsWith(w));
+  /* 日の言葉で始まるが、ひとつの名前。読むあいだだけ伏せる（題の字はそのまま）。 */
+  const WHOLE = /明日葉|あしたば(?!ん)|日曜大工|毎日新聞/g;
 
   /** 頭の語を落としたあと、境目に残る助詞ひとつぶん。落とす字数を返す。 */
   function seamHead(s) {
@@ -435,7 +437,7 @@
 
   /** いちばん先に当たる語をひとつ取り、残りの字といっしょに返す。 */
   function takeOne(text, taken, ctx) {
-    const flat = flatten(text);
+    const flat = flatten(text).replace(WHOLE, (w) => "＿".repeat(w.length));
     const a = flat.length - flat.replace(/^[\s　]+/, "").length;
     const b = flat.replace(/[\s　]+$/, "").length;
     if (a >= b) return null;
@@ -462,8 +464,8 @@
       if (t) {
         const start = a + t.index;
         const prev = flat[start - 1];
-        /* 数字や「第」の続きなら、それは語の一部（第3金曜・1510時）。 */
-        if (!(prev && (/\d/.test(prev) || prev === "第"))) {
+        /* 数字や「第」の続き、仮名の続きの仮名なら、それは語の一部（第3金曜・1510時・らっきょう・べんきょう）。 */
+        if (!(prev && (/\d/.test(prev) || prev === "第" || (isHira(prev) && isHira(flat[start]))))) {
           const patch = rule.read(t, ctx);
           if (patch) {
             const keep = seamTail(flat.slice(a, start));

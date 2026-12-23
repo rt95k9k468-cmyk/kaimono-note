@@ -66,6 +66,22 @@ const { open, checker } = require("./lib");
   /* 点検5：カタカナの手がかりはひらがなで打った品にも当たる。逆（ひらがなの「とり」→ トリートメント）は当てない。 */
   const kana = await page.evaluate(() => { const g = KN.store.guessCategory; return [g("ばなな"), g("ﾊﾞﾅﾅ"), g("トリートメント")]; });
   t.check("点検5：ばなな・ﾊﾞﾅﾅ は野菜・くだもの、トリートメントは肉に当たらない", kana[0] === "c-veg" && kana[1] === "c-veg" && kana[2] !== "c-meat", JSON.stringify(kana));
+  /* 名前から棚：絵の見出しを読み替える（store.js の SECTION_SHELF）。前の言葉の表は、よくある品の半分を「その他」に入れていた。 */
+  const shelf = await page.evaluate(() => {
+    const X = { veg: "大根 ごぼう ほうれん草 水菜 にんにく オレンジ なす 梨 枝豆 ミニトマト カット野菜 ベビーリーフ", meat: "ささみ さば たこ たらこ ほたて はまぐり カルビ 豚こま 鯛",
+      cold: "牛乳 豆腐 厚揚げ こんにゃく キムチ ちくわ プリン 冷凍うどん 冷凍ブロッコリー 冷凍食品 餃子", food: "米 食パン 餅 みりん 料理酒 酢 すし酢 天ぷら粉 桃缶 さば缶 キムチ鍋の素 のり ツナ缶 コンソメ ポテチ せんべい ガム ペンネ ナッツ",
+      drink: "水 お茶 コーヒー ビール 玄米茶 シャンパン スーパードライ ポカリスエット", daily: "ラップ 食品ラップ 電池 石けん 綿棒 歯磨き粉 化粧水 猫の砂 犬のおやつ 封筒 フライパン 洗濯ネット",
+      clean: "洗剤 食洗機用洗剤 ティッシュ ゴミ袋 重曹 トイレマジックリン アリエール", health: "マスク おむつ おしりふき 目薬 カイロ 湿布 パンパース 痛み止め", other: "ナゾの品" };
+    const bad = [], S = KN.store; let n = 0;
+    Object.entries(X).forEach(([c, v]) => v.split(" ").forEach((w) => { n++; if (S.guessCategory(w) !== `c-${c}`) bad.push(`${w}→${S.guessCategory(w)}`); }));
+    const own = ["お菓子", "お酒", "パン", "ペット用品"].map((name, i) => ({ id: `c-own${i}`, name, emoji: "", color: "", order: 30 + i }));
+    S.update((s) => { s.categories.push(...own); });
+    const mine = ["ポテチ", "ワイン", "クロワッサン", "猫の砂", "米", "大根"].map((w) => S.getCategory(S.guessCategory(w)).name).join();
+    S.update((s) => { s.categories = s.categories.filter((c) => !/^c-own/.test(c.id)); });
+    return { n, bad, mine };
+  });
+  t.check("名前から棚：よくある品がぜんぶ、店の棚どおり", shelf.bad.length === 0, `${shelf.n}品 ${shelf.bad.join(" ")}`);
+  t.check("自分で作った棚（お菓子・お酒・パン・ペット用品）があれば、そちらへ", shelf.mine === "お菓子,お酒,パン,ペット用品,食品,野菜・くだもの", shelf.mine);
   await page.click(".sheet.is-open .pd-fav");
   await page.click(".sheet.is-open .js-memo-chip");   // V27：足す紙のメモは札を押すと欄が出る
   await page.fill(".sheet.is-open .js-memo", "大きいほう");
@@ -78,6 +94,18 @@ const { open, checker } = require("./lib");
     return p && it ? { cat: S.getCategory(p.categoryId).name, fav: !!it.fav, memo: it.memo, id: it.id } : null;
   });
   t.check("★とメモを付けて足せる", added && added.fav && added.memo === "大きいほう" && added.cat === "掃除・洗剤", JSON.stringify(added));
+  /* 前の推しで「その他」に入った品：記録は勝手に変えない。棚の頭の「棚に分ける」を押したときだけ移し、元に戻せる。手で「その他」を選んだ品は動かさない。 */
+  const stray = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const put = (name, o) => { const p = S.addProduct({ name, categoryId: "c-other" }); if (o) S.update((s) => { s.products.find((x) => x.id === p.id).catManual = true; }); S.addItem(p.id); return p.id; };
+    const ids = [put("だいこん"), put("みりん"), put("ナゾの品"), put("綿棒", 1)], at = () => ids.map((id) => S.getProduct(id).categoryId.slice(2)).join();
+    await wait(300); const btn = () => document.querySelector("#screen-list .shelf-sort"), was = at(), r = btn() && btn().getBoundingClientRect();
+    btn().click(); await wait(500); const now = at(), gone = !btn();
+    [...document.querySelectorAll(".toast button")].pop().click(); await wait(500); const back = at(), again = !!btn();
+    S.update((s) => { s.items = s.items.filter((i) => !ids.includes(i.productId)); s.products = s.products.filter((p) => !ids.includes(p.id)); }); await wait(200);
+    return { was, now, gone, back, again, h: r && r.height };
+  });
+  t.check("「その他」の品は、押したときだけ棚に分かれ、元に戻せる", stray.was === "other,other,other,other" && stray.now === "veg,food,other,other" && stray.gone && stray.back === stray.was && stray.again && stray.h >= 44, JSON.stringify(stray));
 
   /* 点検4：「トマト 3個 298円」は品名トマト・数はメモ・値段は一言の「298円を記録」から品物の紙の値段の欄へ（店は紙で選ぶ）。 */
   await page.waitForTimeout(400);
