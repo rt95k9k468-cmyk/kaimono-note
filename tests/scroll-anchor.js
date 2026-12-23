@@ -209,9 +209,13 @@ const SCENES = [
       const T = "#screen-list .day-bought-toggle";
       const SC = "#screen-list";
       /* 束の頭を画面の中ほどへ */
-      const mid = (y) => page.evaluate(([t, yy]) => {
-        const s = KN.app.scrollerOf(document.getElementById("screen-list"));
-        s.scrollTop += document.querySelector(t).getBoundingClientRect().top - yy;
+      /* 混んだ機械では、最後の✓の片づけがまだ動いている。その高さで止まったのを三度続けて見るまで、置き直す。 */
+      const mid = (y) => page.evaluate(async ([t, yy]) => {
+        const s = KN.app.scrollerOf(document.getElementById("screen-list")), off = () => document.querySelector(t).getBoundingClientRect().top - yy;
+        for (let i = 0, ok = 0; i < 60 && ok < 3; i++) {
+          if (Math.abs(off()) < 1) ok++; else { ok = 0; s.scrollTop += off(); }
+          await new Promise((r) => setTimeout(r, 60));
+        }
       }, [T, y]);
       await mid(420);
       await page.waitForTimeout(300);
