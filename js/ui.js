@@ -2039,6 +2039,38 @@
     return null;
   }
 
+  /** 運ばない一覧の長押し：box の中の、rowMenu を持つ行を指で押さえたままでいると小窓が出て、そのままなぞって選べる（運ぶ一覧は
+      reorder.js・時間割が受ける）。早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが
+      長押しに化けない。動いたら送りに譲る。丸は自分の長押しを持つ。 */
+  function holdMenu(box) {
+    const { HOLD, HOLD_SLOP, PEEK } = KN.gesture, picking = (e) => KN.util.selecting(e);
+    let d = null, tm = 0;
+    const stop = () => { clearTimeout(tm); d = null; };
+    KN.motion.holdable(box);
+    box.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" || !e.isPrimary) return;
+      stop();
+      let row = e.target.closest(".check") ? null : e.target;
+      while (row && row !== box && !MENUS.has(row)) row = row.parentElement;
+      if (!row || !MENUS.has(row)) return;
+      d = { row, x: e.clientX, y: e.clientY, t: e.timeStamp };
+      tm = setTimeout(() => {
+        haptic();
+        tm = setTimeout(() => {
+          const p = d && !picking(e) && openRowMenu(row, true);
+          if (p) { stop(); slideMenu(p.el, e.pointerId); }
+        }, PEEK);
+      }, HOLD);
+    });
+    box.addEventListener("pointermove", (e) => { if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > HOLD_SLOP) stop(); });
+    box.addEventListener("pointerup", (e) => {
+      const row = d && e.timeStamp - d.t >= HOLD && d.row;
+      stop();
+      if (row && !picking(e)) openRowMenu(row);
+    });
+    ["pointercancel", "pointerleave"].forEach((k) => box.addEventListener(k, stop));
+  }
+
   /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
       開いたまま。id … その指の pointerId。from … 開いた小窓の中で触れた行（行から行へ滑らせられる）。 */
   function slideMenu(pop, id, from) {
@@ -3339,7 +3371,7 @@
   }, true);
 
   KN.ui = {
-    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, slideMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

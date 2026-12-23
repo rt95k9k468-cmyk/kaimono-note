@@ -61,6 +61,7 @@
     `));
     els = { nav: root.querySelector(".js-nav"), body: root.querySelector(".js-body"), screen: root, searchBtn: KN.head.els.searchBtn, searchWrap: root.querySelector(".js-search-wrap"),
       search: root.querySelector(".js-search"), searchClear: root.querySelector(".js-search-clear"), mine };
+    KN.ui.holdMenu(els.body);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
     /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
@@ -814,8 +815,12 @@
   /** 自分から見た呼び方（自分なら「自分」、自分が居なければ役の名）。 */
   const relOf = (p, ctx) => { const me = ctx.G.self; return me ? (me.id === p.id ? "自分" : KN.social.kin(ctx.P, me.id, p.id, ctx.G)) : (ROLES.find((r) => hasRole(p, r.id)) || {}).label || ""; };
   /** 人の行：顔・名前・呼び方（か合った別名）と年齢。押すと人の頁。 */
-  const personRow = (p, ctx, note) => F().row({ lead: F().face(p, 40, ctx.fo), title: p.displayName, attrs: { id: p.id },
-    sub: [note || (ctx.G.self && ctx.G.self.id !== p.id ? relOf(p, ctx) : ""), ageLine(p, ctx.today)].filter(Boolean).join("・"), go: () => openPerson(p.id, { list: true }) });
+  const personRow = (p, ctx, note) => {
+    const li = F().row({ lead: F().face(p, 40, ctx.fo), title: p.displayName, attrs: { id: p.id },
+      sub: [note || (ctx.G.self && ctx.G.self.id !== p.id ? relOf(p, ctx) : ""), ageLine(p, ctx.today)].filter(Boolean).join("・"), go: () => openPerson(p.id, { list: true }) });
+    KN.ui.rowMenu(li, () => personMenu(p.id));
+    return li;
+  };
   const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   /** 期限の順（期間ものは終わりの日）。 */
@@ -1027,11 +1032,24 @@
       KN.ui.toast("完了にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("people", p.id, { askNext: xs }) }, { label: "記録する", onClick: () => KN.socialLog.meetSheet(null, { personIds: [p.id], summary: x }) }] });
     }))));
   }
-  /** 連絡のボタン：電話・メッセージ・メール・LINE・地図（番号の字は出さない）。 */
-  function reachPart(p, h) {
+  /** 連絡の口：電話・メッセージ・メール・LINE・地図（番号の字は出さない）。[絵, 名, 行き先] */
+  function waysOf(p, h) {
     const of = (k) => (Array.isArray(p.contacts) ? p.contacts : []).filter((c) => c && c.kind === k && c.value).map((c) => String(c.value).trim())[0], tel = (of("tel") || "").replace(/[^\d+]/g, "");
     const line = of("line"), xs = [tel && ["phone", "電話", `tel:${tel}`], tel && ["chat", "メッセージ", `sms:${tel}`], of("mail") && ["envelope-simple", "メール", `mailto:${of("mail")}`],
       /^https:\/\//.test(line || "") && ["chat", "LINE", line], h && h.address && ["map-pin", "地図", `https://maps.apple.com/?q=${encodeURIComponent(h.address)}`]].filter(Boolean);
+    return xs;
+  }
+  /** 人の行の小窓（指で押さえたまま・右クリック）：頁を開かずに、連絡・記録・編集。 */
+  function personMenu(id) {
+    const p = L().get("people", id);
+    if (!p || KN.store.replica()) return [];
+    const go = (href) => { if (/^https/.test(href)) window.open(href, "_blank", "noopener"); else location.href = href; };
+    return [...waysOf(p, p.householdId && L().get("households", p.householdId)).map(([ico, label, href]) => ({ icon: ico, label, onPick: () => go(href) })),
+      { icon: "book", label: "記録する", onPick: () => KN.socialLog.meetSheet(null, { personIds: [id] }) },
+      { icon: "edit", label: "編集", onPick: () => personSheet(id) }];
+  }
+  function reachPart(p, h) {
+    const xs = waysOf(p, h);
     return xs.length ? node(html`<div class="sc-reach">${xs.map(([ico, l, href]) => html`<a class="sc-reach-b" href="${href}" ${/^https/.test(href) ? KN.util.raw(`target="_blank" rel="noopener noreferrer"`) : ""}><span class="sc-reach-i">${icon(ico)}</span><span>${l}</span></a>`)}</div>`) : null;
   }
   /** これから：その人・その家の、自分で入れた予定と行事（近い順。始めの max 件と、残りは畳む）。 */

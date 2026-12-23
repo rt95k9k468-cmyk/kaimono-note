@@ -452,6 +452,29 @@ const { open, checker, toShop } = require("./lib.js");
   if (q) { await T("touchEnd"); await wait(600); }
   c.check("ノートの行：押さえたまま出た小窓を、なぞって選べる", !!nt && nt.n > 1 && ntOver.over === 0 && (await menu()).n === 0, JSON.stringify({ q, nt, ntOver }));
 
+  /* 運ばない一覧：週の面の一行と、人の行。離したあとの click で紙や頁が開かない。 */
+  await tp.evaluate(() => {
+    KN.store.addTodo({ title: "押さえる予定", due: KN.util.todayKey(), time: "10:00", minutes: 30 });
+    KN.store.social.add("people", { displayName: "見本の人", groups: ["友人"], contacts: [{ kind: "mail", value: "a@example.com" }] });
+    KN.app.showScreen("todo");
+  });
+  await wait(500);
+  const press1 = async (at) => {
+    if (!at) return null;
+    await T("touchStart", at); await wait(900); const m = await menu(); await T("touchEnd"); await wait(400);
+    const r = await tp.evaluate(() => ({ stays: document.querySelectorAll(".note-pop.is-open").length, sheets: document.querySelectorAll(".sheet.is-open").length,
+      say: [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("・") }));
+    await tp.keyboard.press("Escape"); await wait(400);
+    return { n: m.n, ...r };
+  };
+  await tp.evaluate(() => document.querySelector('#screen-todo .wk-faces [data-face="week"]').click()); await wait(700);
+  const line = await press1(await tp.evaluate(() => { const e = [...document.querySelectorAll("#screen-todo .wk-ev")].find((x) => x.textContent.includes("押さえる予定") && x.getClientRects().length), r = e && e.getBoundingClientRect(); return r && { x: r.x + 60, y: r.y + r.height / 2 }; }));
+  await tp.evaluate(() => document.querySelector('#screen-todo .wk-faces [data-face="today"]').click()); await wait(500);
+  await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
+  const who = await press1(await spotOf("#screen-social .sc-row-hit"));
+  c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・記録する・編集"
+    && await tp.evaluate(() => !document.querySelector("#screen-social .js-up")), JSON.stringify({ line, who }));
+
   /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
   await tp.evaluate(() => document.querySelector('#screen-settings .set-row[data-page="look"]').click()); await wait(700);

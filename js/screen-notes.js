@@ -1180,37 +1180,8 @@
     `);
     el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el)));
     KN.ui.rowMenu(el, () => rowMenuOf(n.id));
-    holdMenu(el);
+    KN.ui.holdMenu(el);
     return paintPics(el);
-  }
-
-  /** 指の長押しで行の小窓（★・移す・消す）。押さえたまま止まっていれば出て、そのままなぞって選べる（KN.ui.slideMenu）。
-      早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが長押しに化けない。
-      動いたら送りに譲る。マウスは右クリック（rowMenu）。 */
-  function holdMenu(el) {
-    const { HOLD, HOLD_SLOP, PEEK } = KN.gesture;
-    let d = null, tm = 0;
-    const stop = () => { clearTimeout(tm); d = null; };
-    KN.motion.holdable(el);
-    el.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" || !e.isPrimary) return;
-      stop();
-      d = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-      tm = setTimeout(() => {
-        U.haptic();
-        tm = setTimeout(() => {
-          const p = d && !U.selecting(e) && KN.ui.openRowMenu(el, true);
-          if (p) { stop(); KN.ui.slideMenu(p.el, e.pointerId); }
-        }, PEEK);
-      }, HOLD);
-    });
-    el.addEventListener("pointermove", (e) => { if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > HOLD_SLOP) stop(); });
-    el.addEventListener("pointerup", (e) => {
-      const held = d && e.timeStamp - d.t >= HOLD;
-      stop();
-      if (held && !U.selecting(e)) KN.ui.openRowMenu(el);
-    });
-    ["pointercancel", "pointerleave"].forEach((k) => el.addEventListener(k, stop));
   }
 
 

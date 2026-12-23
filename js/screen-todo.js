@@ -2859,11 +2859,17 @@
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
       if (d && d.dataset.day && d.dataset.day !== shownDay()) { haptic(); goDay(d.dataset.day); }
     });
-    return sec;
+    return lineMenus(sec);
   }
 
+  /** 週と月の面の行の小窓（時刻の一行・またがる帯・丸の行）：右クリックと、指で押さえたまま。 */
+  function lineMenus(el) {
+    el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(b, () => rowMenuOf(b.dataset.id, b)));
+    KN.ui.holdMenu(el);
+    return el;
+  }
   const faceSlide = (d, open) => {
-    const el = monthFace() ? monthSlide(d, open) : weekFace() ? weekSlide(d, open) : daySlide(d, open);
+    const el = monthFace() ? lineMenus(monthSlide(d, open)) : weekFace() ? lineMenus(weekSlide(d, open)) : daySlide(d, open);
     el.dataset.ink = KN.util.inkOf(d);   // その日の刷り色は紙が持つ——めくるとき、隣の日は隣の日の色で入ってくる
     return el;
   };
