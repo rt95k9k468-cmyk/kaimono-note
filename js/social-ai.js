@@ -28,7 +28,7 @@
   const PURPOSES = [
     { id: "today", label: "今日の段取り", params: [],
       body: "今日（{日付}）やることを最大3つに絞ってください。\n選んだ理由を一言ずつ添え、残りは「今週中」「来週以降」に振り分けてください。\n子どもの昼寝と食事の時間を避けて、時刻の目安も付けてください。" },
-    { id: "weekly", label: "週のふり返り", params: [],
+    { id: "weekly", label: "1週間の振り返り", params: [],
       body: "今週の記録と4週間先までの予定を見て、次の順に整理してください。\n1) お礼がまだのもの 2) 準備開始日が来たもの 3) 夫婦で決めること 4) 見送ってよいもの（理由つき）\n来週のやることは【取り込み】で出してください。" },
     { id: "gift", label: "贈り物を選ぶ", params: ["相手", "行事", "金額", "届く日"],
       body: "{相手}への{行事}の贈り物を3案出してください。\n条件：予算{金額}、{届く日}までに届くこと、過去に贈った物と重ならないこと。\n相手の好み・苦手・家族構成は上のメモのとおりです。のし・表書きも添えてください。\n決めた案は【取り込み】で「贈答（予定）」として出してください。" },
@@ -39,7 +39,7 @@
     { id: "photo", label: "写真から記録", params: [],
       body: "添付の写真（のし紙・送り状・カード）から、贈り主・品・日付・行事を読み取り、\n【取り込み】の「贈答」で出してください。読めない部分は「要確認」にしてください。" },
     { id: "handover", label: "引き継ぎの聞き取り", params: [],
-      body: "これから妻に聞き取りをして、私が把握していない贈答と家のならわしを整理します。\n家ごとに質問を5つまで作ってください（例：出産祝いをくれた人と内祝いの状況、甥姪への過去の贈り物）。\n答えを貼るので、【取り込み】で「贈答」「家メモ」にしてください。" },
+      body: "これから妻に聞き取りをして、私が把握していない贈答と家の慣習を整理します。\n家ごとに質問を5つまで作ってください（例：出産祝いをくれた人と内祝いの状況、甥姪への過去の贈り物）。\n答えを貼るので、【取り込み】で「贈答」「家メモ」にしてください。" },
     { id: "cards", label: "季節の行事の見直し", params: ["来年"],
       body: "次の知識カードを{来年}用に見直してください。Webで確かめられたものにだけ根拠のURLを添え、\n制度や日程が変わったもの、この地域で注意が要るものに印を付けてください。不確かなものは「要確認」にしてください。" },
   ];
@@ -77,7 +77,7 @@
   ];
   /* 反映のあとの一言の行き先（種類 → 字）。受信箱は「メモ」（画面の字）。 */
   const DEST = { やること: "やること", 予定: "予定", 贈答: "贈り物", 人メモ: "近況", 家メモ: "家のメモ", 決定: "決めたこと", 保留: "あとで", 会った: "会った",
-    ほしい物: "ほしい物", 出来事: "近況", 帰省: "帰省", 相談: "相談", 行きたい所: "行きたい所", ことば: "ことば", もらった物: "もらった物",
+    ほしい物: "ほしい物", 出来事: "近況", 帰省: "帰省", 相談: "相談したいこと", 行きたい所: "行きたい所", ことば: "ことば", もらった物: "もらった物",
     買うもの: "買うもの", 用事: "daily のやること", リスト: "リスト" };
   /** 「贈り物に1・予定に1」（to は apply の戻り）。 */
   const toText = (to, sep = "に") => Object.entries(to || {}).filter(([, n]) => n > 0).map(([k, n]) => `${k}${sep}${n}`).join("・");
@@ -106,7 +106,7 @@
       } else if (level === 2) {
         /* 呼び名：別名があればその先頭。無ければ実名でなく続柄（字が「名前は出ない」と読めるので。AUDIT B8） */
         base = p.aliases && p.aliases[0] ? p.aliases[0] : hasRole(p, "self") ? "自分" : hasRole(p, "spouse") ? "妻" : (self && KN.social.kin(people, self.id, p.id, G)) || "知人";
-      } else base = p.displayName || "名無し";
+      } else base = p.displayName || "名前なし";
       const label = unique(base);
       labels.set(p.id, label);
       table.set(label, { kind: "person", id: p.id });
@@ -418,9 +418,9 @@
         if (m && m[1].trim()) { hasKv = true; const k = m[1].trim(); if (kv[k] == null) kv[k] = m[2].trim(); }
         else if (s) extra.push(s);
       }
-      if (mk === "check") { check(kv.内容 || rest || extra.join(" ") || kind, "AI が要確認とした行", line); continue; }
+      if (mk === "check") { check(kv.内容 || rest || extra.join(" ") || kind, "AI が「要確認」とした項目", line); continue; }
       if (!KINDS.includes(kind)) { inbox(line, "unknown"); continue; }
-      if (kind === "要確認") { check(kv.内容 || rest, "AI が要確認とした行", line); continue; }
+      if (kind === "要確認") { check(kv.内容 || rest, "AI が「要確認」とした項目", line); continue; }
 
       const base = { id: `n${n++}`, line, kind, warn: [], on: true, show: [], choice: {}, refs: [] };
       const bad = (why) => { check(kv.内容 || kv.品 || rest || line, why, line); };
@@ -437,13 +437,13 @@
           if (due.bad) { bad("期限の日付が存在しません"); continue; }
           if (due.date) past(due.date, "期限");
           const owner = need("持ち主") ? OWNER[kv.持ち主] : null;
-          if (need("持ち主") && !owner) base.warn.push(`持ち主「${kv.持ち主}」は読めません（自分・妻・二人）`);
+          if (need("持ち主") && !owner) base.warn.push(`持ち主「${kv.持ち主}」は認識できません（自分・妻・二人のいずれか）`);
           const known = ["内容", "期限", "持ち主", "家", "人"];
           const ex = Object.keys(kv).filter((k) => !known.includes(k)).map((k) => `${k}=${kv[k]}`);
           const house = ref("家", "household"), who = ref("人", "person");
           /* もうある（閉じていない同じ題の提案）は、外して出す（入れたければ印を付ける。plan.md 取3）。 */
           const dup = sugg.some((x) => !["done", "skipThisYear", "fromNextYear", "never"].includes(x.status) && same(x.title, kv.内容));
-          if (dup) base.warn.push("もうあります");
+          if (dup) base.warn.push("すでに登録されています");
           out.items.push({ ...base, on: !dup, op: "add", fields: { title: kv.内容, dueDate: due.date || null, owner: owner || "both", extra: ex }, refs: [...house.map((r) => ({ ...r, as: "household" })), ...who.map((r) => ({ ...r, as: "person" }))],
             label: `やること：${kv.内容}`, show: [due.date ? `期限 ${dayText(due.date)}` : "", owner ? `持ち主 ${kv.持ち主}` : "", need("家") ? `家 ${kv.家}` : "", need("人") ? `人 ${kv.人}` : ""].filter(Boolean) });
           continue;
@@ -452,7 +452,7 @@
         const hit = tid && ctx.ids && ctx.ids[tid];
         if (!tid) { inbox(line, "broken"); continue; }
         const s = hit ? byKey.get(hit.key) || (hit.recId && sugg.find((x) => x.recId === hit.recId)) : null;
-        if (!s) { check(`${tid} ${kv.内容 || ""}`.trim(), `${tid} が見つかりませんでした（別のブリーフの番号か、もう無い）`, line); continue; }
+        if (!s) { check(`${tid} ${kv.内容 || ""}`.trim(), `${tid} が見つかりませんでした（別のプロンプトの番号か、すでに削除されています）`, line); continue; }
         const title = s.title + (s.label ? `（${s.label}）` : "");
         if (mk === "change") {
           const due = dayOf("期限");
@@ -462,14 +462,14 @@
           if (due.date) patch.dueDate = due.date;
           if (need("内容")) patch.title = kv.内容;
           if (owner) patch.owner = owner;
-          if (!Object.keys(patch).length) { bad("変える項目がありません"); continue; }
-          if (s.source !== "manual" && s.source !== "ai") { check(`${tid} ${title}`, "決まりの提案（カード）の期限・持ち主は、ここでは変えられません", line); continue; }
+          if (!Object.keys(patch).length) { bad("変更する項目がありません"); continue; }
+          if (s.source !== "manual" && s.source !== "ai") { check(`${tid} ${title}`, "季節の行事の期限と持ち主は、ここでは変更できません", line); continue; }
           if (patch.dueDate) past(patch.dueDate, "期限");
           out.items.push({ ...base, op: "change", tid, target: { key: s.key, recId: s.recId }, patch, label: `変更：${title}`,
             show: [patch.dueDate ? `期限 ${s.dueDate ? dayText(s.dueDate) : "なし"} → ${dayText(patch.dueDate)}` : "", patch.title ? `内容 → ${patch.title}` : "", patch.owner ? `持ち主 → ${kv.持ち主}` : ""].filter(Boolean) });
           continue;
         }
-        out.items.push({ ...base, op: mk, tid, target: { key: s.key, recId: s.recId }, label: `${mk === "done" ? "完了" : "消す"}：${title}`, show: [] });
+        out.items.push({ ...base, op: mk, tid, target: { key: s.key, recId: s.recId }, label: `${mk === "done" ? "完了" : "削除"}：${title}`, show: [] });
         continue;
       }
       if (mk !== "add") { inbox(line, "broken"); continue; }
@@ -486,12 +486,12 @@
           label: `${kind}：${kv.内容 || kv.人}`, show: [`${met ? "日" : "日時"} ${dayText(d)}${tm ? " " + tm : ""}`, need("場所") ? kv.場所 : ""].filter(Boolean) });
       } else if (kind === "贈答") {
         const dir = DIR[kv.向き];
-        if (!need("向き") || !dir) { bad(need("向き") ? `向き「${kv.向き}」は読めません` : "向きがありません"); continue; }
-        if (!need("品")) { bad("品がありません"); continue; }
+        if (!need("向き") || !dir) { bad(need("向き") ? `向き「${kv.向き}」は認識できません` : "向きの指定がありません"); continue; }
+        if (!need("品")) { bad("品物の指定がありません"); continue; }
         const d = dayOf("日付");
         if (d.bad) { bad("日付が存在しません"); continue; }
         const amt = need("金額") ? yenOf(kv.金額) : null;
-        if (need("金額") && amt == null) base.warn.push(`金額「${kv.金額}」は読めません`);
+        if (need("金額") && amt == null) base.warn.push(`金額「${kv.金額}」は認識できません`);
         const occ = need("行事") ? (KN.social.OCCASIONS.includes(kv.行事) ? kv.行事 : "その他") : "その他";
         const known = ["向き", "日付", "相手", "品", "金額", "行事", "名義", "財布", "お礼", "家"];
         const ex = Object.keys(kv).filter((k) => !known.includes(k)).map((k) => `${k}=${kv[k]}`);
@@ -512,27 +512,27 @@
       } else if (kind === "保留") {
         if (!need("内容")) { bad("内容がありません"); continue; }
         const d = dayOf("再浮上");
-        if (!d.date) { bad(d.bad ? "再浮上の日付が存在しません" : "再浮上の日がありません"); continue; }
+        if (!d.date) { bad(d.bad ? "再浮上の日付が存在しません" : "再浮上の日付がありません"); continue; }
         past(d.date, "再浮上");
-        out.items.push({ ...base, op: "add", fields: { text: kv.内容, resurfaceOn: d.date }, label: `あとで：${kv.内容}`, show: [`思い出す日 ${dayText(d.date)}`] });
+        out.items.push({ ...base, op: "add", fields: { text: kv.内容, resurfaceOn: d.date }, label: `あとで：${kv.内容}`, show: [`表示する日 ${dayText(d.date)}`] });
       } else if (kind === "ほしい物") {
-        if (!need("人")) { bad("人がありません"); continue; }
-        if (!need("品")) { bad("品がありません"); continue; }
+        if (!need("人")) { bad("人の指定がありません"); continue; }
+        if (!need("品")) { bad("品物の指定がありません"); continue; }
         out.items.push({ ...base, op: "add", fields: { text: kv.品, url: kv.URL || kv.url || "", by: kv.用意 || "" }, refs: ref("人", "person").map((r) => ({ ...r, as: "person" })),
           label: `ほしい物：${kv.品}`, show: [`人 ${kv.人}`, kv.用意 ? `用意 ${kv.用意}` : ""].filter(Boolean) });
       } else if (kind === "出来事") {
         const ev = idOf(KN.socialTies.EVENT_KINDS, kv.種類) || (/^入[園学]/.test(kv.種類 || "") ? "enrollment" : null);
-        if (!ev) { bad(need("種類") ? `種類「${kv.種類}」は読めません` : "種類がありません"); continue; }
-        if (!need("人")) { bad("人がありません"); continue; }
+        if (!ev) { bad(need("種類") ? `種類「${kv.種類}」は認識できません` : "種類の指定がありません"); continue; }
+        if (!need("人")) { bad("人の指定がありません"); continue; }
         const d = dayOf("日付"), due = dayOf("出産予定日");
         if (d.bad || due.bad) { bad("日付が存在しません"); continue; }
         out.items.push({ ...base, op: "add", fields: { kind: ev, date: d.date || today, memo: kv.メモ || "", dueDate: ev === "pregnancy" ? due.date || null : null },
           refs: ref("人", "person").map((r) => ({ ...r, as: "person" })), label: `近況：${kv.種類}`,
-          show: [dayText(d.date || today), `人 ${kv.人}`, ev === "death" ? "命日・喪中も" : ""].filter(Boolean) });
+          show: [dayText(d.date || today), `人 ${kv.人}`, ev === "death" ? "命日と喪中も登録" : ""].filter(Boolean) });
       } else if (kind === "帰省") {
         const s = dayOf("出発"), e = dayOf("帰り");
-        if (!s.date) { bad(s.bad ? "出発の日付が存在しません" : "出発がありません"); continue; }
-        if (e.bad || (e.date && e.date < s.date)) { bad("帰りの日付が読めません"); continue; }
+        if (!s.date) { bad(s.bad ? "出発の日付が存在しません" : "出発日がありません"); continue; }
+        if (e.bad || (e.date && e.date < s.date)) { bad("帰りの日付が正しくありません"); continue; }
         past(s.date, "出発");
         out.items.push({ ...base, op: "add", fields: { name: kv.名前 || "帰省", start: s.date, end: e.date || null, packing: listOf(kv.持ち物), plans: listOf(kv.予定) },
           refs: ref("家", "household").map((r) => ({ ...r, as: "household" })), label: `帰省：${kv.名前 || "帰省"}`,
@@ -548,7 +548,7 @@
       } else if (kind === "リスト") {
         /* 無いリストの名前は「新しいリスト」と出す（外せる）。行きたい所は棚 spots へ。名前は字の幅とかなを見ずに今のリストへ寄せる。 */
         const nm = kv.リスト || kv.名前 || "";
-        if (!nm) { bad("リストがありません"); continue; }
+        if (!nm) { bad("リスト名がありません"); continue; }
         if (!need("内容")) { bad("内容がありません"); continue; }
         if (fk(nm) === fk(KN.socialOps.SPOTS)) {
           out.items.push({ ...base, kind: "行きたい所", op: "add", fields: { name: kv.内容, kind: "play", area: "", url: "", memo: kv.メモ || "" }, label: `行きたい所：${kv.内容}`, show: [] });
@@ -561,11 +561,11 @@
         /* 子：書いた名前で引く。書かず子が一人ならその子。新しく作る は出さない（子の一覧に出ない人になる）。 */
         const kids = KN.socialKids.kidsOf(live(ctx.people));
         const kid = need("子") ? ref("子", "person").slice(0, 1) : kids.length === 1 ? [{ name: kids[0].displayName || "子", kind: "person", status: "ok", id: kids[0].id, ids: [kids[0].id] }] : [];
-        if (!kid.length) { bad("子がありません"); continue; }
+        if (!kid.length) { bad("子どもの指定がありません"); continue; }
         const kr = kid.map((r) => ({ ...r, as: "child", keep: true }));
         if (kind === "ことば") {
           const text = kv.ことば || kv.内容;
-          if (!text) { bad("ことばがありません"); continue; }
+          if (!text) { bad("ことばの指定がありません"); continue; }
           const d = dayOf("日付");
           if (d.bad) { bad("日付が存在しません"); continue; }
           const wk = need("種類") ? idOf(KN.socialKids.WORD_KINDS, kv.種類) || "other" : "word";
@@ -573,34 +573,34 @@
             label: `ことば：${text}`, show: [need("子") ? `子 ${kv.子}` : "", need("種類") ? kv.種類 : "", d.date ? dayText(d.date) : ""].filter(Boolean) });
           continue;
         }
-        if (!need("品")) { bad("品がありません"); continue; }
+        if (!need("品")) { bad("品物の指定がありません"); continue; }
         const d = dayOf("日付");
         if (d.bad) { bad("日付が存在しません"); continue; }
         const amt = need("金額") ? yenOf(kv.金額) : null;
-        if (need("金額") && amt == null) base.warn.push(`金額「${kv.金額}」は読めません`);
+        if (need("金額") && amt == null) base.warn.push(`金額「${kv.金額}」は認識できません`);
         const occ = need("行事") && KN.social.OCCASIONS.includes(kv.行事) ? kv.行事 : "その他";
         const ex = need("行事") && occ === "その他" ? [`行事=${kv.行事}`] : [];
         out.items.push({ ...base, op: "add", fields: { direction: "received", date: d.date || null, item: kv.品, amount: amt, occasion: occ, nameOn: "child", wallet: "shared", thanks: "none", memo: ex.join("\n") },
           refs: [...kr, ...ref("相手", "any").map((r) => ({ ...r, as: "any" }))], label: `もらった物：${kv.品}`,
           show: [need("子") ? `子 ${kv.子}` : "", d.date ? dayText(d.date) : "", need("相手") ? `相手 ${kv.相手}` : "", amt != null ? `¥${amt.toLocaleString("ja-JP")}` : ""].filter(Boolean) });
       } else if (kind === "買うもの") {
-        if (!need("品")) { bad("品がありません"); continue; }
+        if (!need("品")) { bad("品物の指定がありません"); continue; }
         const qty = Math.max(1, parseInt(String(kv.数 || "").normalize("NFKC"), 10) || 1);
         const S = KN.store, had = S.findProductByName(kv.品);
         const on = !(had && S.get().items.some((i) => i.productId === had.id && !i.checked));
-        if (!on) base.warn.push("もう載っています");
-        out.items.push({ ...base, on, op: "add", fields: { name: kv.品, qty, memo: kv.メモ || "" }, label: `買うもの：${kv.品}`, show: qty > 1 ? [`${qty}こ`] : [] });
+        if (!on) base.warn.push("すでにリストにあります");
+        out.items.push({ ...base, on, op: "add", fields: { name: kv.品, qty, memo: kv.メモ || "" }, label: `買うもの：${kv.品}`, show: qty > 1 ? [`${qty}個`] : [] });
       } else if (kind === "用事") {
         if (!need("内容")) { bad("内容がありません"); continue; }
         const d = dayOf("日付"), dl = dayOf("期限");
         if (d.bad || dl.bad) { bad("日付が存在しません"); continue; }
         const tm = /^(\d{1,2}):(\d{2})$/.exec(String(kv.時刻 || "").normalize("NFKC").trim());
-        if (need("時刻") && (!tm || +tm[1] > 23 || +tm[2] > 59)) { bad("時刻が読めません"); continue; }
+        if (need("時刻") && (!tm || +tm[1] > 23 || +tm[2] > 59)) { bad("時刻が正しくありません"); continue; }
         if (d.date) past(d.date, "日付");
         const time = tm ? `${pad(+tm[1])}:${tm[2]}` : null;
         /* もうある（daily の済んでいない同じ題・同じ日なら済んだものも）は、外して出す（plan.md 取3）。 */
         const day = d.date || today, dup = (KN.store.get().todos || []).some((t) => same(t.title, kv.内容) && (!(t.done || t.archived) || t.due === day));
-        if (dup) base.warn.push("もうあります");
+        if (dup) base.warn.push("すでに登録されています");
         out.items.push({ ...base, on: !dup, op: "add", fields: { title: kv.内容, due: day, time, deadline: dl.date || null }, label: `用事：${kv.内容}`,
           show: [dayText(d.date || today) + (time ? " " + time : ""), dl.date ? `期限 ${dayText(dl.date)}` : ""].filter(Boolean) });
       }

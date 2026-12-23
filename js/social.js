@@ -793,7 +793,7 @@
 
   /** 家の年ごとの欄 greetings の一つ（無ければ { year }）。 */
   const GREETINGS = [{ id: "nengajoSent", label: "出した" }, { id: "nengajoReceived", label: "もらった" }, { id: "mourning", label: "喪中" },
-    { id: "kanchuSent", label: "寒中" }, { id: "shochuSent", label: "暑中" }];
+    { id: "kanchuSent", label: "寒中見舞い" }, { id: "shochuSent", label: "暑中見舞い" }];
   /** 「年賀状など」で今ひらく年（greetings の year＝暮れに出す年）。年が明けても6月までは前の暮れのぶん——届いた年賀状や寒中を付けるのはこの間で、
       明けた年に付けると、次の暮れの年賀状が済んだことになる。 */
   const greetYear = (today) => +today.slice(0, 4) - (+today.slice(5, 7) <= 6 ? 1 : 0);

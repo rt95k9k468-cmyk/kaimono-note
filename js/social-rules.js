@@ -586,7 +586,7 @@
           const d = add(seen, p.keepInTouchDays), due = d < X.today ? X.today : d;
           const t = { kind: "person", id: p.id, person: p, house: houseOfPerson(X, p), name: nameOf(p) };
           const o = occ(X, card, t, { date: due, due, start: due }, seen);
-          o.why.push(`前は${md(seen)}`);
+          o.why.push(`前回は${md(seen)}`);
           out.push(o);
         }
         break;
@@ -699,7 +699,7 @@
 
   /* ---------------- 反応（PLAN.md §5.3） ----------------
      反応だけを suggestions の棚に書く（occurrenceKey で発生と突き合わせる）。発生そのものは毎回計算する（写さず引く）。 */
-  const REACTIONS = [{ id: "done", label: "済" }, { id: "later", label: "あとで" },
+  const REACTIONS = [{ id: "done", label: "完了" }, { id: "later", label: "あとで" },
     { id: "skip", label: "今年はしない" }, { id: "nextYear", label: "来年からにする" }];
   const STATUS = { done: "done", later: "snoozed", skip: "skipThisYear", nextYear: "fromNextYear", never: "never" };
   const CLOSED = ["done", "skipThisYear", "fromNextYear", "never"];

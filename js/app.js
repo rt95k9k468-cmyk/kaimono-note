@@ -1920,7 +1920,7 @@
     const S = KN.screens, day = KN.util.todayKey(), at = (id, run) => () => { ensureMounted(id); run(); };
     return [
       { label: "検索", icon: "search", onPick: () => { const b = document.querySelector(".js-search-btn"); if (b) b.click(); } },
-      { label: "もらった・会った", icon: "gift", onPick: at("social", () => KN.socialHome.addSheet({})) },
+      { label: "贈り物・会った記録", icon: "gift", onPick: at("social", () => KN.socialHome.addSheet({})) },
       KN.notes && KN.notes.state() === "on" ? { label: "ノート", icon: "notebook", onPick: at("notes", () => S.notes.open(null, null, null)) } : null,
       { label: "体重", icon: "scale", onPick: at("diet", () => S.diet.openWeightSheet(null, day)) },
       { label: "食事", icon: "meal", onPick: at("diet", () => S.diet.openMealMemoSheet(day, null, "now")) },

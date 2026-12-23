@@ -174,7 +174,7 @@
       });
     };
     return pickRow({
-      title: "天気", value: p ? p.name : "なし",
+      title: "天気", value: p ? (p.name === "今いる場所" ? "現在地" : p.name) : "なし",
       onTap: () => choose({
         title: "天気の場所", value: p ? "on" : "off",
         options: [

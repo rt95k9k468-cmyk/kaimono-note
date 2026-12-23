@@ -93,6 +93,19 @@
     return `${formatDate(iso)} ${hh}:${mm}`;
   }
 
+  /* 控えの理由の見せる字。**保存する値（KN.backup.take の理由）は変えない**——間引かない印（PINNED）が名前で見るので。 */
+  const REASON = {
+    "サンプル読込前": "サンプルデータの読み込み前", "離れる前": "アプリを閉じる前", "日記の突き合わせ前": "日記の照合前",
+    "日記を外す前": "日記の移動前", "やることを外す前": "やることの移動前", "からだを外す前": "からだの記録の移動前",
+    "写しから戻す前": "データの自動復元前", "写しを置き換える前": "複製データの更新前", "大きく減る前": "データが大きく減る前",
+    "育休の数え直し前": "育休の再計算前", "ほかの窓を読む前": "ほかのウィンドウの変更を読み込む前",
+    "取り込む前": "取り込み前", "取り消す前": "取り込みの取り消し前", "受け箱の取り込み前": "別の端末からの取り込み前", "部屋からの取りこみ前": "端末間の同期前",
+    "束ねる前": "ノートをまとめる前", "リンク先を中へ移す前": "リンク先を子ノートにする前", "ノートを合わせる前": "ノートの統合前",
+    "整理する前": "ノートの整理前", "リンクのとおりに中へ移す前": "リンクに沿った階層化前", "使っていない冊を消す前": "ノートブックの削除前",
+    "整理を戻す前": "整理を元に戻す前", "6つに分ける前": "ノートブックの分類前", "問いを thinking へ移す前": "thinking への移動前",
+    "thinking へ移したのを戻す前": "thinking への移動を元に戻す前", "問いの元の入れ替え前": "問いのデータの入れ替え前",
+  };
+
   /** Pick one of the app's own rolling snapshots and roll back to it. */
   function openSnapshots() {
     const snaps = KN.backup.list();
@@ -117,7 +130,7 @@
       const sub = (s.summary.todos == null
         ? `商品${s.summary.products}件・店舗${s.summary.stores}件・リスト${s.summary.items}件`
         : countText(s.summary)) + (s.out ? "・本文のない日あり" : "");
-      const row = copyRow(s.at, "", lastDay(rows), s.reason, sub);
+      const row = copyRow(s.at, "", lastDay(rows), REASON[s.reason] || s.reason, sub);
       row.addEventListener("click", async () => {
         /* ノートの入った控え（B3。docs/storage.md）は、ノートを置き換えずに合わせる。 */
         const ok = await KN.ui.confirm({
@@ -161,7 +174,7 @@
      本人が消した一件を、最後の5件・15分。押すと同じ場所へ戻す。daily は中身を出さない（鍵の外なので）。 */
   const GONE_NAMES = {
     "todos": "やること", "diet.weights": "体重", "diet.meals": "食事", "diet.drinks": "お酒",
-    "diet.urges": "衝動", "diet.health": "運動", "archive.entries": "daily",
+    "diet.urges": "飲みたい気持ち", "diet.health": "運動", "archive.entries": "読書・学習の記録",
   };
   function goneTitle(g) {
     if (g.path === "todos" && g.item.title) return String(g.item.title);

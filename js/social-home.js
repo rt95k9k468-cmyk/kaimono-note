@@ -65,7 +65,7 @@
       pill: [md(x.date), F().near(x.date, H.t)], end: false, go: () => S().giftSheet(g.id), cls: "sc-act", attrs: { kind: "gift", id: g.id } });
     return F().dot(li, g.item || g.occasion, () => {
       L().update("gifts", g.id, { direction: "given" });
-      KN.ui.toast("あげたにしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "書く", onClick: () => S().giftSheet(g.id) }] });
+      KN.ui.toast("「あげた」に変更しました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "詳細を入力", onClick: () => S().giftSheet(g.id) }] });
     });
   }
 
@@ -83,7 +83,7 @@
     const n = Math.max(rows.filter((r) => rank(r) < 2).length, Math.min(LEAST, rows.length)), rest = rows.length - n + wait.length;
     const sec = S().partOf("sc-todo", "やること");
     if (n) sec.append(S().rowsOf(rows.slice(0, n).map((r) => r[1]())));
-    if (rest) sec.append(fold("js-later", `もっと先 ${rest}件`, () => S().rowsOf([...rows.slice(n).map((r) => r[1]()), ...wait.map((x) => T().holdRow(x, false))])));
+    if (rest) sec.append(fold("js-later", `それ以降 ${rest}件`, () => S().rowsOf([...rows.slice(n).map((r) => r[1]()), ...wait.map((x) => T().holdRow(x, false))])));
     return sec;
   }
 
@@ -107,7 +107,7 @@
     if (n) sec.append(make(dated.slice(0, n)));
     if (none.length) sec.append(node(html`<h3 class="sc-wk-h">日付なし</h3>`), S().rowsOf(none.map((x) => x[1]())));
     if (!xs.length) sec.append(node(html`<p class="sc-none">予定はありません</p>`));
-    if (dated.length > n) sec.append(fold("js-far", `この先 ${dated.length - n}件`, () => make(dated.slice(n))));
+    if (dated.length > n) sec.append(fold("js-far", `それ以降 ${dated.length - n}件`, () => make(dated.slice(n))));
     return sec;
   }
 
@@ -199,8 +199,8 @@
         <div class="sc-two">
           <label class="field"><span class="field-label">期限</span>
             <input type="hidden" class="input js-date" data-when="day" data-chips="next" data-clear aria-label="期限" value="${d.dueDate || ""}"></label>
-          <label class="field"><span class="field-label">思い<wbr>出す日</span>
-            <input type="hidden" class="input js-from" data-when="day" data-clear aria-label="思い出す日" value="${d.startDate > t ? d.startDate : ""}"></label>
+          <label class="field"><span class="field-label">表示<wbr>開始日</span>
+            <input type="hidden" class="input js-from" data-when="day" data-clear aria-label="表示開始日" value="${d.startDate > t ? d.startDate : ""}"></label>
         </div>
         <div class="field is-wrap"><span class="field-label">だれの<wbr>こと</span><div class="js-who"></div></div>
       </div>
@@ -222,7 +222,7 @@
   /* [名, 字, 絵, 色]。上の段＝あったこと・中＝これから・下＝人と物。 */
   const ADDS = [["received", "もらった", "gift", "gift"], ["given", "あげた", "hand-gift", "gift"], ["meet", "会った", "users-three", "meet"],
     ["plan", "予定", "calendar", "cele"], ["todo", "やること", "check", "letter"], ["trip", "帰省・旅行", "suitcase", "meet"],
-    ["news", "近況", "chat", "misc"], ["list", "リスト", "list", "misc"], ["person", "人", "user-plus", "kid"]];
+    ["news", "近況", "chat", "misc"], ["list", "リスト", "list", "misc"], ["person", "人物", "user-plus", "kid"]];
   const ctx = () => ({ people: L().list("people"), households: L().list("households"), today: KN.util.todayKey() });
   /* 前の版の受信箱の頭の札（「会った：」など）は落として読む。 */
   const bare = (x) => String(x || "").replace(/^(もらった|あげた|会った|近況|ほしい物|決めた|保留|メモ)：/, "");
@@ -262,7 +262,7 @@
     const foot = node(html`
       <div class="btn-row">
         <button class="btn btn-soft js-cancel grow">キャンセル</button>
-        <button class="btn btn-primary js-ok grow">${memo ? "保存" : "入れる"}</button>
+        <button class="btn btn-primary js-ok grow">${memo ? "保存" : "追加"}</button>
       </div>
     `);
     const input = body.querySelector(".js-text"), undoMemo = () => L().restore("inbox", memo.id);
@@ -272,7 +272,7 @@
     h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, as: "dialog", menu, draft: { kind: "social", id: ["add", null, pre] } });
     /* メモの字を直して選ぶときは貼る口を読まない（一行のまま）。 */
     if (memo) input.dataset.ai = "off";
-    const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "直す", onClick: edit }] : [])] }); };
+    const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "編集", onClick: edit }] : [])] }); };
     body.querySelector(".sc-add-grid").addEventListener("click", (e) => {
       const b = e.target.closest("[data-add]");
       if (!b) return;
@@ -290,40 +290,40 @@
       const g = V().parseGift(text, c), sure = g.personIds.length && !g.unknown.length && !g.ambiguous.length;
       /* 「◯◯さんにみかんをあげた」はきっかけが無くても（その他）。家の子に「薬をあげた」は贈り物でない。 */
       const gave = sure && g.direction === "given" && g.item && !g.personIds.some((i) => (L().get("people", i).roles || []).some((r) => r === "child" || r === "self"));
-      if (g.ok || gave) { const r = L().add("gifts", S().withFollow({ ...g.rec, occasion: g.rec.occasion || "その他" })); return done("贈り物に入れました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
+      if (g.ok || gave) { const r = L().add("gifts", S().withFollow({ ...g.rec, occasion: g.rec.occasion || "その他" })); return done("贈り物に追加しました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
       const met = /会った|会いました|遊んだ|遊びました/.test(text), will = /会う|会います|会える|遊ぶ|約束|予定/.test(text);
       if (sure && (met || (will && g.dateFound))) {
         const d = !g.dateFound ? c.today : !met && g.date < c.today && !/\d{4}/.test(text) ? `${+g.date.slice(0, 4) + 1}${g.date.slice(4)}` : g.date;
         const r = L().add("interactions", { date: d, personIds: g.personIds, summary: T().noteOf(text, c, true), ...(!met && d === c.today ? { planned: true } : {}) });
-        return done(d > c.today || !met ? "予定に入れました" : "会ったに入れました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
+        return done(d > c.today || !met ? "予定に追加しました" : "「会った」に追加しました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
       }
       const p = sure && g.personIds.length === 1 && /ほしい|欲しい/.test(text) && L().get("people", g.personIds[0]), wish = p && g.item.replace(/(が|を)?(ほしい|欲しい)(そう|って|らしい)?.*$/, "").replace(/^ほしい物\s*/, "").trim();
       if (wish) {
         const before = p.wishes || [];
         L().update("people", p.id, { wishes: [...before, { text: wish, addedAt: c.today, done: false }] });
-        return done("ほしい物に入れました", () => L().update("people", p.id, { wishes: before }), () => S().tasteSheet(p.id));
+        return done("ほしい物に追加しました", () => L().update("people", p.id, { wishes: before }), () => S().tasteSheet(p.id));
       }
       const one = sure && g.personIds.length === 1 ? L().get("people", g.personIds[0]) : null;
       /* 「◯◯さんの誕生日 3/4」は、その人の誕生日に（もう入っている人はメモへ）。 */
       const born = one && g.dateFound && !g.direction && !g.guessed && g.item === "誕生日";
       if (born && !one.birthDate && !one.birthMonthDay) {
         L().update("people", one.id, /\d{4}/.test(text) ? { birthDate: g.date } : { birthMonthDay: g.date.slice(5) });
-        return done("誕生日を入れました", () => L().update("people", one.id, { birthDate: null, birthMonthDay: null }), () => S().personSheet(one.id));
+        return done("誕生日を登録しました", () => L().update("people", one.id, { birthDate: null, birthMonthDay: null }), () => S().personSheet(one.id));
       }
       /* 用事の形（電話する・返す）は やること、日のある名（保護者会 1/15 10時）は 予定。日と時刻の読みは用事の題と同じ（when-parse）。 */
       const w = KN.whenParse.parse(text, { today: c.today }), due = w.due || w.deadline || null;
       if (!born && !w.repeat && !w.minutes) {
         if (KN.capture.isTask(w.title) && !(will && due)) {
           const r = L().add("suggestions", { title: w.title, dueDate: due, startDate: due && due < c.today ? due : c.today, targetPersonId: one && one.id, why: "", owner: "self", status: "open", source: "manual" });
-          return done("やることに入れました", () => L().remove("suggestions", r.id), () => todoSheet(r.id));
+          return done("やることに追加しました", () => L().remove("suggestions", r.id), () => todoSheet(r.id));
         }
         if (due >= c.today && due && !g.direction) {
           const item = V().parseGift(w.title, c), r = L().add("interactions", { date: due, personIds: sure ? g.personIds : [], summary: (sure && !item.occasion ? item.item : w.title) + (w.endDay ? `（${KN.whenParse.days(due, w.endDay)}）` : ""), ...(w.time ? { time: w.time } : {}), ...(due === c.today ? { planned: true } : {}) });
-          return done("予定に入れました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
+          return done("予定に追加しました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));
         }
       }
       const r = L().add("inbox", { text });
-      return done("メモに入れました", () => L().remove("inbox", r.id), () => addSheet({ memo: r }));
+      return done("メモに追加しました", () => L().remove("inbox", r.id), () => addSheet({ memo: r }));
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);

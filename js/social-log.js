@@ -71,7 +71,7 @@
     }
     if (x.kind === "trip") {
       const m = T().tripLine(r);
-      return out("meet", "suitcase", r.name || "帰省", [isDay(r.end) && `${md(r.start)}〜${md(r.end)}`, soon && m.book && (m.book > X.t ? `予約 ${md(m.book)}から` : ""), m.souvenirs && `お土産${m.souvenirs}`]);
+      return out("meet", "suitcase", r.name || "帰省", [isDay(r.end) && `${md(r.start)}〜${md(r.end)}`, soon && m.book && (m.book > X.t ? `予約 ${md(m.book)}から` : ""), m.souvenirs && `お土産${m.souvenirs}件`]);
     }
     if (x.kind === "event") { const known = T().EVENT_KINDS.some((k) => k.id === r.kind), l = T().kindLabel(r.kind);
       return out(F().kind(`event.${r.kind}`), null, known ? l : r.memo || l, [whoSay(r.personIds, X), known ? r.memo : r.memo && l]); }
@@ -81,7 +81,7 @@
     if (x.kind === "did") return out(F().kind(r), null, r.memo, [r.title, whoSay([r.targetPersonId], X)]);
     const home = (X.fo.houses.find((h) => h.id === r.householdId) || {}).name;
     const who = whoSay(r.personIds, X) || (!X.me && home);
-    return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す物", r.item && r.occasion !== "その他" && r.occasion]);
+    return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す予定", r.item && r.occasion !== "その他" && r.occasion]);
   }
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
@@ -130,7 +130,7 @@
       h.append(btn);
       h.after(box);
       if (list.length > shown) {
-        const d = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-older">前の記録</button></div>`);
+        const d = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-older">以前の記録を表示</button></div>`);
         d.firstChild.addEventListener("click", () => { shown += STEP * 2; paint(); });
         secs.push(d);
       }
@@ -177,15 +177,15 @@
         <label class="field"><span class="field-label">内容</span>
           ${KN.ui.line("js-sum", d.summary, "next")}</label>
         <div class="sc-two">
-          <label class="field"><span class="field-label">日</span>
-            <input type="hidden" class="input js-date" data-when="day" data-chips="${plan ? "next" : "past"}" aria-label="日" value="${d.date || (plan ? "" : t)}"></label>
+          <label class="field"><span class="field-label">日付</span>
+            <input type="hidden" class="input js-date" data-when="day" data-chips="${plan ? "next" : "past"}" aria-label="日付" value="${d.date || (plan ? "" : t)}"></label>
           <label class="field"><span class="field-label">時刻</span>
             <input type="hidden" class="input js-time" data-when="time" data-clear aria-label="時刻" value="${d.time || ""}"></label>
         </div>
         <div class="field is-wrap"><span class="field-label">だれと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">場所</span>
           ${KN.ui.line("js-place", d.place)}</label>
-        <div class="field is-wrap"><span class="field-label">${plan ? "渡す物" : "物"}</span><ul class="card sc-rows js-had" hidden></ul><div class="js-lines"></div>
+        <div class="field is-wrap"><span class="field-label">${plan ? "渡す物" : "贈り物"}</span><ul class="card sc-rows js-had" hidden></ul><div class="js-lines"></div>
           <div class="chip-row js-adds">${(plan ? [["planned", "渡す物"]] : [["received", "もらった物"], ["given", "あげた物"]]).map(([k, l]) => html`<button type="button" class="chip" data-dir="${k}">${icon("plus")}${l}</button>`)}</div></div>
         <div class="field is-wrap js-occ-f" hidden><span class="field-label">きっかけ</span><div class="js-occ"></div></div>
         <label class="field"><span class="field-label">メモ</span>
@@ -211,9 +211,9 @@
       const same = lines.filter((x) => x.dir === way), free = [...ids].find((i) => !same.some((x) => x.who === i));
       const x = { dir: way, who: who || way === "received" ? who || free || (same.length ? same[same.length - 1].who : ALL) : ALL };
       x.el = node(html`<div class="sc-line" data-dir="${way}"><button type="button" class="chip js-lw"></button><input class="input js-li" placeholder="品物" aria-label="品物" autocomplete="off" enterkeyhint="next">
-        <input class="input js-la" placeholder="金額" aria-label="金額" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" class="icon-btn is-sm js-lx" aria-label="この行を外す">${icon("close")}</button></div>`);
+        <input class="input js-la" placeholder="金額" aria-label="金額" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" class="icon-btn is-sm js-lx" aria-label="この行を削除">${icon("close")}</button></div>`);
       x.el.querySelector(".js-lw").addEventListener("click", (e) => {
-        if (!ids.size) { KN.ui.toast("先に「だれと」を選んでください"); return; }
+        if (!ids.size) { KN.ui.toast("先に「だれと」を選択してください"); return; }
         KN.ui.popMenu(e.currentTarget, [...[...ids].map((i) => ({ label: nameOf(i), onPick: () => { x.who = i; paintWho(); } })), ...(ids.size > 1 ? [{ label: "みんな", onPick: () => { x.who = ALL; paintWho(); } }] : [])]);
       });
       x.el.querySelector(".js-lx").addEventListener("click", () => { lines.splice(lines.indexOf(x), 1); x.el.remove(); KN.motion.fire("select"); paintOcc(); });
@@ -232,11 +232,11 @@
     const read = () => {
       const date = $(".js-date").value, summary = $(".js-sum").value.trim();
       if (!summary && !ids.size) { $(".js-sum").focus(); return null; }
-      if (!date) { KN.ui.toast("日を選んでください"); return null; }
+      if (!date) { KN.ui.toast("日付を選択してください"); return null; }
       made = [];
       for (const x of lines) {
         const item = x.el.querySelector(".js-li").value.trim(), a = x.el.querySelector(".js-la"), amount = S().parseYen(a.value);
-        if (amount === undefined) { a.focus(); KN.ui.toast("金額を読めませんでした"); return null; }
+        if (amount === undefined) { a.focus(); KN.ui.toast("金額を読み取れませんでした"); return null; }
         if (item || amount != null) made.push({ dir: x.dir, who: x.who === ALL ? [...ids] : [x.who], item: item || "現金", amount });
       }
       const rec = { date, personIds: [...ids], summary };
