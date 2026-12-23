@@ -541,6 +541,7 @@
         <span class="set-pick"><span class="set-val">${value || ""}</span>${icon("updown")}</span>
       </button>
     `);
+    KN.motion.holdable(row.querySelector(".set-pick"));
     row.addEventListener("click", () => {
       KN.motion.fire("select", row);
       /* 小窓の口は値と山のところ。choose はこの押しの中で呼ばれるので、そこへ渡す。 */

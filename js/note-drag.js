@@ -54,6 +54,7 @@
    */
   function attach(box, o) {
     box.addEventListener("pointerdown", (e) => arm(e, box, o));
+    KN.motion.holdable(box);
     box.addEventListener("keydown", (e) => key(e, box, o));
   }
 
@@ -435,6 +436,7 @@
      はかるのは持ち上げた一回だけ。あとは席の矩形どうしの引き算で、ほかの冊を translate で寄せる。 */
   let shelfD = null;
   function shelf(box) {
+    KN.motion.holdable(box);
     box.addEventListener("pointerdown", (e) => {
       if (drag || shelfD || (e.pointerType === "mouse" && e.button !== 0)) return;
       const el = e.target.closest(".nt-bk");

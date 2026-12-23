@@ -1191,6 +1191,7 @@
     const { HOLD, HOLD_SLOP, PEEK } = KN.gesture;
     let d = null, tm = 0;
     const stop = () => { clearTimeout(tm); d = null; };
+    KN.motion.holdable(el);
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       stop();

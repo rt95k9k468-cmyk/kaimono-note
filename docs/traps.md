@@ -50,6 +50,9 @@
   `.head.is-cal-moving`・`.head.has-tall-cal`）。行の中の小さな `:has()` はよい。（motion）
 - **`position: sticky` の祖先に `overflow: hidden` を置かない。** hidden の箱は送る器になり、外の器を送っても
   留まらない。角を丸く切るだけなら `overflow: clip`（送る器にならない）。はみ出しを隠すだけの器も clip（`.screens` が hidden だと、滑りこむ面のボタンへのフォーカスで横へ送られた）。（notes-unify の「画面」）
+- **押さえてから動かす手つきの口には `KN.motion.holdable(el)` を付ける。** iPhone は、触れる前から「止めるかもしれない」
+  見張り（`passive: false` の touchmove）の居る所の指しか待たない（WebKit 184250）。持ち上げてから足した見張りは聞かれず、
+  後ろが送られて手つきが切れる。日をめくる面・紙の中身には、はじめから居る。
 - **送る器を一時に隠すのに `display: none` を使わない。** WebKit は送りを捨て、戻すと頭から（電話を横にした案内
   `base.css` の「portrait only」で起きた。`visibility: hidden` で隠す）。回した拍に文書が 0 へ戻るのも上のきわの
   一押しと読まない（app.js `watchTopTap` の `turned`）。（2026年10月26日）

@@ -1892,7 +1892,7 @@
       const b = e.pointerType === "touch" && e.isPrimary && e.target.closest(".note-pop-item");
       if (b && pop.scrollHeight <= pop.clientHeight + 1) slideMenu(pop, e.pointerId, b);
     }, { passive: true });
-    pop.addEventListener("touchmove", () => {}, { passive: false });   // iPhone は触れる前から居る見張りにだけ、送りを止めさせる
+    KN.motion.holdable(pop);
     cover.addEventListener("click", (e) => {
       close();
       /* 紙の足もとのボタンの上を押したなら、小窓で決めた値のまま、そのボタンも押す（時刻を回して「保存」が一手）。 */

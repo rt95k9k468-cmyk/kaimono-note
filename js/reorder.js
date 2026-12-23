@@ -57,6 +57,7 @@
    */
   function attach(container, opts) {
     container.addEventListener("pointerdown", (e) => arm(e, container, opts));
+    KN.motion.holdable(container);
   }
 
   /* ---------------- the press ---------------- */

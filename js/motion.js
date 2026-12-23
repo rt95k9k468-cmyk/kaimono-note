@@ -402,6 +402,7 @@
     sw.className = "feel-switch";
     sw.tabIndex = -1;
     sw.setAttribute("aria-hidden", "true");
+    sw.addEventListener("focus", () => sw.blur());   // 焦点は持たない（入力欄なので「打っている最中」に数えられ、描き直しが見送られる）
     /* 一度の指に、button へ渡す click は一つ。数えるのは指を置いた回数
        （pointerdown）——時間で切ると、数字キーの速い連打を落とします。 */
     let downs = 0, used = -1;
@@ -710,6 +711,9 @@
     window.addEventListener("click", eat, true);
     window.addEventListener("pointerdown", off, true);
   }
+  /** この中から始めた指は、あとから送りを止められる。iPhone は、触れる前から「止めるかもしれない」見張りの居る所の指しか
+      待たない（WebKit 184250）——持ち上げてから足した見張りは聞かれず、後ろが送られて手つきが切れる。 */
+  function holdable(el) { el.addEventListener("touchmove", () => {}, { passive: false }); }
   /** 面が替わった：中身が行く向きから少しだけ寄って入る。dir … 1＝右の札・奥へ、-1＝左の札・戻る。
       `translate` で動かす（指につく器が握る transform と取り合わない。docs/traps.md）。 */
   function turn(el, dir) {
@@ -855,7 +859,7 @@
     });
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

@@ -8,6 +8,8 @@
      当たり判定：その指で本当に送る器が動いたこと。
    - 見張りの三つの印のうち、指の動き（touchmove）だけでも止まる・指先の
      震え（SLOP 以内）なら押したことになる。
+   - スイッチ：つまみを押す・払うで、一度だけ切り替わる。
+   - 押さえてから動かす手つきの口は、触れる前から「送りを止められる見張り」の下に居る（motion.js の holdable）。
    iPhone の振りは UA と navigator.vibrate を消すことで。本物のタッチは CDP。 */
 const { open, checker } = require("./lib");
 
@@ -253,6 +255,54 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(500);
   c.check("やることの丸：指が少し揺れても長押しは −", JSON.stringify(await stOf("用事5")) === '{"done":true,"skipped":true}', JSON.stringify(await stOf("用事5")));
+
+  /* スイッチ：見えないつまみが重なっていても、押す・払うで一度ずつ。 */
+  const openSet = async (word) => {
+    await page.evaluate(() => KN.app.showScreen("todo")); await page.waitForTimeout(150);
+    await page.evaluate(() => KN.app.showScreen("settings")); await page.waitForTimeout(450);
+    await page.evaluate((w) => [...document.querySelectorAll("#screen-settings .set-row.is-nav")].find((e) => e.textContent.includes(w)).click(), word); await page.waitForTimeout(650);
+  };
+  await openSet("表示・操作");
+  /* 器だけを送る。scrollIntoView は頁ごと動かし、「時計の帯を押すと上へ」が働いてつまみが逃げる。 */
+  const knobAt = (bring) => page.evaluate((bring) => {
+    const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "暦" && e.getClientRects().length);
+    if (bring) b.closest(".set-scroll").scrollTop += b.getBoundingClientRect().top - innerHeight / 2;
+    const p = b.querySelector(".toggle"), r = p.getBoundingClientRect();
+    return { on: b.getAttribute("aria-checked") === "true", sw: !!p.querySelector(":scope > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  }, bring);
+  const point = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await knobAt(true); await page.waitForTimeout(300);
+  const k0 = await knobAt();
+  await point("touchStart", k0.x, k0.y); await page.waitForTimeout(40); await point("touchEnd"); await page.waitForTimeout(500);
+  const k1 = await knobAt();
+  await point("touchStart", k1.x, k1.y);
+  for (const d of [8, 18, 30]) { await point("touchMove", k1.x + (k1.on ? -d : d), k1.y); await page.waitForTimeout(16); }
+  await point("touchEnd"); await page.waitForTimeout(500);
+  const k2 = await knobAt();
+  c.check("スイッチ：つまみを押すと一度、払っても一度だけ切り替わる", k0.sw && k0.on !== k1.on && k1.on !== k2.on, JSON.stringify([k0, k1, k2]));
+
+  /* iPhone は、持ち上げてから足した見張りの preventDefault を聞かない。先に居るか、touch-action: none で送らないか。 */
+  const ready = async (sel) => {
+    const n = await page.evaluate((s) => {
+      const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length), a = [];
+      for (let q = e; q && q.nodeType === 1; q = q.parentElement) { if (getComputedStyle(q).touchAction === "none") return -1; a.push(q); }
+      window.__path = a; return a.length;
+    }, sel);
+    if (n < 1) return n === -1;
+    for (let i = 0; i < n; i++) {
+      const { result } = await cdp.send("Runtime.evaluate", { expression: `__path[${i}]` });
+      const { listeners } = await cdp.send("DOMDebugger.getEventListeners", { objectId: result.objectId });
+      if (listeners.some((l) => l.type === "touchmove" && !l.passive)) return true;
+    }
+    return false;
+  };
+  await openSet("時間割・見直す間隔");
+  const early = { 設定の値: await ready("#screen-settings .set-pick") };
+  await page.evaluate(() => { const N = KN.notes; N.put(Object.assign(N.draft({}), { title: "見本", md: "# 見本" })); KN.app.showScreen("notes"); }); await page.waitForTimeout(600);
+  early.ノートの行 = await ready("#screen-notes .note-open");
+  await page.evaluate(() => KN.app.showScreen("todo")); await page.waitForTimeout(500);
+  early.やること = await ready("#screen-todo .tl-open");
+  c.check("押さえてから動かす口は、触れる前から送りを止められる", Object.values(early).every(Boolean), JSON.stringify(early));
 
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
