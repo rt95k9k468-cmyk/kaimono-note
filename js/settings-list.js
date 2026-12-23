@@ -270,7 +270,7 @@
      store が動けば設定ごと組み直されるので、ここで描き直しは持たない。 */
   function learnedRows() {
     const list = store.learnedList();
-    if (!list.length) return [node(html`<div class="set-card"><p class="set-empty">ありません。</p></div>`)];
+    if (!list.length) return [node(html`<div class="set-card"><p class="set-empty">学習した分類はありません。</p></div>`)];
     const rows = node(html`<div class="set-card"></div>`);
     list.forEach((r) => {
       const row = node(html`

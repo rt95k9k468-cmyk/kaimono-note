@@ -61,7 +61,7 @@
     const stOf = (i) => (st.done[i] ? "done" : i === st.now ? "now" : "todo");
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
-        <div class="sc-ready-h"><h2>${end ? "設定が完了しました" : "はじめの設定"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
+        <div class="sc-ready-h"><h2>${end ? "設定が完了しました" : "初期設定"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
         <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・完了"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
         ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を登録</button>`}
       </section>
@@ -257,7 +257,7 @@
     if (!at) i = Math.max(0, st0.now);
     const body = node(html`<div class="sc-step"></div>`);
     const foot = node(html`<div class="btn-row"><button type="button" class="btn btn-soft grow js-later">あとで</button><button type="button" class="btn btn-primary grow js-next">次へ</button></div>`);
-    const h = KN.ui.sheet({ title: "はじめの設定", content: body, footer: foot, cls: "sc-step-sheet", onClose: () => { paintAgain = () => {}; } });
+    const h = KN.ui.sheet({ title: "初期設定", content: body, footer: foot, cls: "sc-step-sheet", onClose: () => { paintAgain = () => {}; } });
     let cur = null, busy = false;
     function paint() {
       const s = STEPS[i], st = status();

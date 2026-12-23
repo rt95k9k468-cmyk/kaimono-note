@@ -503,7 +503,7 @@
     home: "家", wifi: "ネット回線", clothesLine: "洗濯を干す",
     pill: "薬を飲む", carFront: "車・運転", tooth: "歯医者",
     memoNote: "書く・記録", flag: "はじめる", hourglass: "急ぎ",
-    flower: "花・お見舞い",
+    flower: "花・お見舞い", repeat: "繰り返し", robot: "AI", hairDryer: "脱毛器",
   };
   const LABELS = {};
   KEYS.forEach(([key, words]) => { LABELS[key] = NAMES[key.slice(3)] || words[0]; });

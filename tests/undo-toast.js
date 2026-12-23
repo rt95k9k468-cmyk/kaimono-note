@@ -24,7 +24,7 @@ const { open, checker } = require("./lib");
     .map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8")]);
   const bare = src.filter(([, s]) => /label: "戻す"/.test(s)).map(([f]) => f);
   t.check("戻すボタンの言葉は「元に戻す」", !bare.length, bare.join(","));
-  /toast\([^)]*削除しました/.test(s)).map(([f]) => f); => const del = src.filter(([, s]) => /toast\([^)]*(?<!取り)消しました/.test(s)).map(([f]) => f); => /toast\([^)]*削除しました/.test(s)).map(([f]) => f);
+  const del = src.filter(([, s]) => /toast\([^)]*(?<!取り)消しました/.test(s)).map(([f]) => f);
   t.check("消したトーストは「削除しました」", !del.length, del.join(","));
 
   const { browser, page, errors } = await open();

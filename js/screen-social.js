@@ -16,7 +16,7 @@
     { id: "more",   label: "その他" },
     ...[["person", "人物", "", "見つかりませんでした"], ["house", "家", "", "見つかりませんでした"], ["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "関係図", "tree-structure", "関係図はありません"]].map((x) => [...x, "people"]),
     ...[["list", "リスト", "list", "リストはありません"], ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["ideas", "贈り物の候補", "gift", "候補はありません"],
-      ["agenda", "相談したいこと", "thought", "相談したいことはありません"], ["decided", "決めたこと", "check", "決めたことはありません"], ["info", "連絡先と置き場所", "lock", "連絡先と置き場所はありません"]].map((x) => [...x, "lists"]),
+      ["agenda", "相談したいこと", "thought", "相談したいことはありません"], ["decided", "決めたこと", "check", "決めたことはありません"], ["info", "連絡先と置き場所", "lock", "登録はありません"]].map((x) => [...x, "lists"]),
     ...[["greet", "年賀状・挨拶状", "envelope-simple", "送り先はありません"], ["know", "季節の行事", "book", "季節の行事はありません"], ["expense", "交際費", "trend", "交際費はありません"],
       ["rates", "金額の目安", "numbers", "目安はありません"], ["chart", "家族年表", "steps", "家族の記録はありません"], ["ai", "AI", "sparkles", "やりとりはありません"]].map((x) => [...x, "more"]),
   ].map((x) => (Array.isArray(x) ? { id: x[0], label: x[1], ico: x[2], empty: x[3], up: x[4] } : x));
@@ -1444,7 +1444,7 @@
     return out.slice(0, n);
   }
   /* お礼（しない＝お礼はしないと決めた。済と同じく段を進める）・お返しの段（空＝まだ。データの returnStage は data.md）。 */
-  const THANKS = [{ id: "none", label: "まだ" }, { id: "done", label: "済み" }, { id: "skip", label: "しない" }];
+  const THANKS = [{ id: "none", label: "まだ" }, { id: "done", label: "済み" }, { id: "skip", label: "不要" }];
   const RSTAGES = [{ id: "", label: "まだ" }, { id: "considering", label: "検討中" }, { id: "arranged", label: "手配済み" }, { id: "done", label: "済み" }];
   const OCC_TOP = ["誕生日", "クリスマス", "お年玉", "お中元", "お歳暮", "母の日", "父の日", "その他"];
   const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4), ...OCC_TOP])].slice(0, 8);
@@ -1475,7 +1475,7 @@
       }
       const rest = items.length - items.filter((c) => keep.has(c.id) || on(c.id)).length;
       if (rest > 0 || open) {
-        const m = node(html`<button type="button" class="chip" aria-expanded="${String(open)}">${open ? "閉じる" : "その他"}</button>`);
+        const m = node(html`<button type="button" class="chip" aria-expanded="${String(open)}">${open ? "閉じる" : "もっと見る"}</button>`);
         m.addEventListener("click", () => { open = !open; q = ""; paint(); });
         row.append(m);
       }
@@ -1642,8 +1642,8 @@
       return sec;
     };
     wrap.append(infoPart("", [{ text: "合計", when: yen(sum.total) }]));   // 年は上の札が言う
-    wrap.append(bars("月別", sum.months.map((n, i) => (n ? { lead: node(html`<b class="sc-lead-n">${KN.util.figure(i + 1, "月")}</b>`), text: "", n } : null)).filter(Boolean)));
-    wrap.append(bars("家別", sum.houses.map((h) => ({ text: h.name, n: h.total }))));
+    wrap.append(bars("月ごと", sum.months.map((n, i) => (n ? { lead: node(html`<b class="sc-lead-n">${KN.util.figure(i + 1, "月")}</b>`), text: "", n } : null)).filter(Boolean)));
+    wrap.append(bars("家ごと", sum.houses.map((h) => ({ text: h.name, n: h.total }))));
     const cols = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-cols">CSV の列名</button></div>`);
     cols.firstChild.addEventListener("click", csvSheet);
     wrap.append(cols);

@@ -2378,7 +2378,7 @@ a.btn { text-decoration: none; }
 .think-today-other { min-width: 44px; color: var(--c-text-2); font-size: var(--fs-sm); }
 .think-today-go svg, .think-today-other svg { width: var(--ico-sm); height: var(--ico-sm); flex: none; }
 /* 先哲の一枚（js/cards.js の desk）：今日の問いと同じ組み。本文は問いより一段小さく（二つの大きな字が並ばないように）。 */
-.kc-desk-t { position: absolute; left: var(--gut); top: 17px; color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.kc-desk-t { position: absolute; left: var(--gut); top: 17px; width: min-content; word-break: keep-all; line-height: 1.35; color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 .kc-card.is-desk { min-height: 0; padding: 0; gap: var(--sp-1); }
 .kc-card.is-desk .kc-text { font-size: var(--fs-lg); line-height: var(--lh-ui); font-weight: var(--fw-bold); }
 .kc-card.is-desk .kc-by { display: block; margin: 0; }

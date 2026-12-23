@@ -238,7 +238,7 @@
       { title: "未完了のやること", lines: tasks, drop: "far" },
     ];
     const build = (trimmed) => {
-      const out = [`【くらしノート ブリーフ】作成：${stamp}`, `目的：${P.label}`, `家族：${fam}`];
+      const out = [`【くらしノートのデータ】作成：${stamp}`, `目的：${P.label}`, `家族：${fam}`];
       const bySec = [secs[1], secs[2], secs[0]];
       for (const s of bySec) {
         const lines = s.lines;

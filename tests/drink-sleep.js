@@ -70,9 +70,9 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const f = a.f;
   t.check("飲んだ晩は平均 -40分（d に飲んだ晩 ＝ d+1 の睡眠）", f && f.value === -40, JSON.stringify(f));
   t.check("回数を添える（飲んだ晩 10回 / そうでない晩 20回）",
-    f && /睡眠が平均 -40分/.test(f.text) && /飲んだ晩 10回 \/ そうでない晩 20回/.test(f.text), f && f.text);
+    f && /睡眠が平均 40分短くなっていました/.test(f.text) && /飲んだ晩 10回 \/ そうでない晩 20回/.test(f.text), f && f.text);
   t.check("純アルコールの平均", f && /純アルコール 平均20g/.test(f.text), f && f.text);
-  t.check("型の分かる晩：レムの差", f && /レム -25分/.test(f.text), f && f.text);
+  t.check("型の分かる晩：レムの差", f && /レム睡眠 -25分/.test(f.text), f && f.text);
   t.check("言い切っても原因とは言わない", f && f.steady === true && /飲酒が原因とは限りません/.test(f.text)
     && !/傾向とまでは言えません/.test(f.text), f && f.text);
   t.check("色を付けない（tone は info）・n は 30", f && f.tone === "info" && f.n === 30, f && `${f.tone} ${f.n}`);
@@ -85,7 +85,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- C：前半と後半で向きが逆 ---- */
   const c = await run({ sleep: "return b ? (c ? 460 : 340) : 420;" });
   t.check("向きが逆なら数は残して「向きがそろわない」", c.f && c.f.steady === false
-    && /平均 -20分/.test(c.f.text) && /前半と後半で増減の向きが異なる/.test(c.f.text), c.f && c.f.text);
+    && /平均 20分短くなっていました/.test(c.f.text) && /前半と後半で増減の向きが異なる/.test(c.f.text), c.f && c.f.text);
   t.check("型の無い晩ばかりなら型の一文は無い", c.f && !/睡眠ステージの記録がある晩/.test(c.f.text));
 
   /* ---- D：飲んだ晩が後半だけ ---- */
@@ -97,7 +97,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const e = await run({ sleep: "return 420;", stage: "return { deep: 50, rem: 80 };" });
   t.check("差が無ければ「目立った差はありません」（steady は null）", e.f && e.f.steady === null
     && /睡眠時間に目立った差はありません/.test(e.f.text)
-    && /深い睡眠とレムに目立った差はありません/.test(e.f.text), e.f && e.f.text);
+    && /深い睡眠とレム睡眠に目立った差はありません/.test(e.f.text), e.f && e.f.text);
   t.check("差が無いときは前半後半も原因も言わない", e.f && !/前半と後半|原因/.test(e.f.text));
 
   /* ---- F：飲んだ晩が少ない ---- */
@@ -117,7 +117,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   /* ---- H：型だけの差も前半後半で確かめる ---- */
   const h = await run({ sleep: "return 420;", stage: "return { deep: 50, rem: b ? (c ? 95 : 35) : 80 };" });
   t.check("型だけの差も、向きがそろわなければ言い切らない", h.f && h.f.steady === false
-    && /睡眠時間に目立った差はありません/.test(h.f.text) && /レム -15分/.test(h.f.text)
+    && /睡眠時間に目立った差はありません/.test(h.f.text) && /レム睡眠 -15分/.test(h.f.text)
     && /増減の向きが異なる/.test(h.f.text), h.f && h.f.text);
 
   /* ---- I：並び ---- */
@@ -139,7 +139,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
       warn: row.classList.contains("is-warn"),
     } : null;
   });
-  t.check("気づいたことに出る（題と一文）", ui && /睡眠が平均 -40分/.test(ui.text), JSON.stringify(ui));
+  t.check("気づいたことに出る（題と一文）", ui && /睡眠が平均 40分短くなっていました/.test(ui.text), JSON.stringify(ui));
   t.check("絵は bed", ui && ui.ico === "bed", ui && ui.ico);
   t.check("警告の色なし", ui && !ui.warn);
   t.check("絵文字なし", ui && !EMOJI.test(ui.text));

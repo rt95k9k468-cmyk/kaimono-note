@@ -915,8 +915,8 @@ async function fakeRoom() {
     await page.waitForTimeout(400);
     return n;
   };
-  const asked = await swOff("買うものを部屋から取りこむ"), asked2 = await swOff("やることを部屋から取りこむ");
-  t.check("iPhone の紙に「買うもの／やることを部屋から取りこむ」・切るときは訊く", /買うものを部屋から取りこむ/.test(tk) && /やることを部屋から取りこむ/.test(tk)
+  const asked = await swOff("買うものをサーバーから取り込む"), asked2 = await swOff("やることをサーバーから取り込む");
+  t.check("iPhone の紙に「買うもの／やることをサーバーから取り込む」・切るときは訊く", /買うものをサーバーから取り込む/.test(tk) && /やることをサーバーから取り込む/.test(tk)
     && asked > 0 && asked2 > 0 && !(await st()).take.length, tk.slice(0, 160));
 
   /* 取りこまないあいだも、ほかの端末の版を上書きしない（歯車の点で訊く）。「取りこむ」で合わせる。 */

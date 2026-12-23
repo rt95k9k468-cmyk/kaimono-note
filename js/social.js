@@ -589,7 +589,7 @@
   /* お返しの決まり（付録A。数値は js/social-seed.js だけに書く）。 */
   const RETURN_RULES = KN.socialSeed.returnRules;
   const RETURN_POLICIES = [{ id: "required", label: "必要" }, { id: "notRequired", label: "不要" },
-    { id: "householdRule", label: "家の決まりしだい" }, { id: "undecided", label: "未定" }];
+    { id: "householdRule", label: "家の決まりによる" }, { id: "undecided", label: "未定" }];
   /* 期限の何日前に知らせるか（段階。知らせる側は Phase 5B。ボードは14日以内を「あと◯日」で見せる）。 */
   const NOTICE_DAYS = [14, 7, 3, 1];
   const round100 = (n) => Math.round(n / 100) * 100;

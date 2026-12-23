@@ -271,7 +271,7 @@
     if (!N || N.state() !== "on" || (KN.lock && KN.lock.hides && KN.lock.hides("notes"))) return null;
     const el = node(html`
       <section class="kc-desk" hidden>
-        <span class="kc-desk-t">先哲の言葉</span>
+        <span class="kc-desk-t">先哲の<wbr>言葉</span>
         ${cardHtml("is-desk")}
         <p class="kc-end js-kc-end" hidden>今はここまで</p>
         <div class="kc-desk-acts">

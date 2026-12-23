@@ -414,7 +414,7 @@
       case "kazoe": {
         if (!birth || p.deathDate) break;
         const d = keyOf(+birth.slice(0, 4) + tr.age - 1, tr.month, tr.day);
-        out.push({ date: d, due: d, label: `数え${tr.age}` });
+        out.push({ date: d, due: d, label: `数え${tr.age}歳` });
         break;
       }
       /* 本厄（数え年）：その年の元日から節分まで。性別が無ければ出さない。 */
@@ -422,7 +422,7 @@
         if (!birth || p.deathDate) break;
         for (const a of (tr.ages[p.sex] || [])) {
           const y = +birth.slice(0, 4) + a - 1;
-          out.push({ date: keyOf(y, 1, 1), due: dayIn("term-315-1", y), label: `本厄（数え${a}）` });
+          out.push({ date: keyOf(y, 1, 1), due: dayIn("term-315-1", y), label: `本厄（数え${a}歳）` });
         }
         break;
       }
@@ -450,7 +450,7 @@
         const basis = basisOf(X, card, p, "longevity");
         for (const l of V().longevity(birth, basis).filter((x) => tr.ages.includes(x.age))) {
           const d = onYear(birth.slice(5), l.year);
-          out.push({ date: d, due: d, label: `${l.name}（${basis === "kazoe" ? "数え" : "満"}${l.age}）` });
+          out.push({ date: d, due: d, label: `${l.name}（${basis === "kazoe" ? "数え" : "満"}${l.age}歳）` });
         }
         break;
       }
@@ -831,7 +831,7 @@
       case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "の前の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
       case "comingOfAge": return "20歳になる年度の成人の日";
       case "kazoe": return `数え${tr.age}歳の${tr.month}/${tr.day}ごろ`;
-      case "yakudoshi": return `本厄の年（数え。男${tr.ages.male.join("・")}・女${tr.ages.female.join("・")}）の元日〜節分`;
+      case "yakudoshi": return `本厄の年の元日〜節分（数え年で男性${tr.ages.male.join("・")}歳、女性${tr.ages.female.join("・")}歳）`;
       case "hatsubon": return "忌明けのあとの最初のお盆";
       case "shichigosan": return `女の子${tr.ages.female.join("・")}歳・男の子${tr.ages.male.join("・")}歳の11/15`;
       case "longevity": return `${tr.ages.join("・")}歳`;

@@ -187,7 +187,7 @@ const { open, checker, URL: HOME } = require("./lib");
   /* 12月17日：バックアップの一枚に 保存・確かめる／この端末／戻す（戻す道は全部ここ。Dropbox から戻すも）。置きかえる操作は一番下の束で墨の字と絵。 */
   const B0 = await into("バックアップ");
   t.check("バックアップ：保存・確かめる・この端末・戻す四つ（消す口も Dropbox へ行く行も無い）",
-    ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（現在のデータは置き換わります）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
+    ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（現在のデータに上書き）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
       .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("Dropbox へ") && !B0.includes("控え"), B0.slice(0, 300));
   t.check("帯の題は「バックアップ」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "バックアップ");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {

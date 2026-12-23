@@ -977,7 +977,7 @@
         title: "食物繊維",
         text: `記録のある ${fibers.length}日の平均は 1日 ${avg}g です。`
           + (avg >= target
-            ? `目安（成人男性21g・女性18g以上）には届いています。`
+            ? `目安（成人男性21g以上・女性18g以上）を満たしています。`
             : `目安の21g（成人男性、女性は18g以上）まで、あと ${round(target - avg, 1)}g です。`)
           + `AIによる推計のため、数値そのものより日ごとの増減を参考にしてください。`,
         value: avg, tone: avg >= target ? "good" : "info", n: fibers.length,
@@ -1013,7 +1013,7 @@
         text: !st
           ? `飲んだ翌日（${dr.length}日）と、そうでない日（${so.length}日）で、`
             + `7日平均からのずれに目立った差はありません。`
-          : `飲んだ翌日は、そうでない日より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
+          : `飲んだ翌日の体重は、そうでない日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
             + `（飲んだ翌日 ${dr.length}日 / そうでない日 ${so.length}日、`
             + `純アルコール 平均${round(gTotal / dr.length, 1)}g）。`
             + (st.ok
@@ -1074,7 +1074,7 @@
           + `睡眠時間に目立った差はありません。`;
       } else {
         checks.push(steadyOf(slD, slS));
-        text = `飲んだ晩は、そうでない晩より睡眠が平均 ${signedMin(diff)}分でした`
+        text = `飲んだ晩は、そうでない晩より睡眠が平均 ${Math.abs(diff)}分${diff > 0 ? "長く" : "短く"}なっていました`
           + `（飲んだ晩 ${slD.length}回 / そうでない晩 ${slS.length}回、`
           + `純アルコール 平均${round(gNights / slD.length, 1)}g）。`;
       }
@@ -1083,11 +1083,11 @@
         const dRem = Math.round(mean(vals(remD)) - mean(vals(remS)));
         const cnt = `（飲んだ晩 ${deepD.length}回 / そうでない晩 ${deepS.length}回）`;
         if (Math.abs(dDeep) < STAGE_FLAT_MIN && Math.abs(dRem) < STAGE_FLAT_MIN) {
-          text += `睡眠ステージの記録がある晩${cnt}では、深い睡眠とレムに目立った差はありません。`;
+          text += `睡眠ステージの記録がある晩${cnt}では、深い睡眠とレム睡眠に目立った差はありません。`;
         } else {
           if (Math.abs(dDeep) >= STAGE_FLAT_MIN) checks.push(steadyOf(deepD, deepS));
           if (Math.abs(dRem) >= STAGE_FLAT_MIN) checks.push(steadyOf(remD, remS));
-          text += `睡眠ステージの記録がある晩では、深い睡眠 ${signedMin(dDeep)}分・レム ${signedMin(dRem)}分でした${cnt}。`;
+          text += `睡眠ステージの記録がある晩では、深い睡眠 ${signedMin(dDeep)}分、レム睡眠 ${signedMin(dRem)}分でした${cnt}。`;
         }
       }
       const bad = checks.find((c) => !c.ok);
@@ -1190,7 +1190,7 @@
         title: "平日と休日",
         text: !st
           ? `休日（${we.length}日）と平日（${wd.length}日）で、平均からのずれはほぼ同じです。`
-          : `休日は平日より平均 ${diff > 0 ? "+" : ""}${diff}kg でした`
+          : `休日の体重は、平日より平均 ${Math.abs(diff)}kg ${diff > 0 ? "重く" : "軽く"}なっていました`
             + `（休日 ${we.length}日 / 平日 ${wd.length}日）。`
             + (st.ok ? "" : UNSTEADY[st.why]),
         tone: "info", n: wd.length + we.length, steady: st ? st.ok : null,

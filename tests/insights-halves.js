@@ -39,14 +39,14 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const wkSame = await run({ kg: "return 70 + ((dow === 0 || dow === 6) ? 1 : 0);" });
   const ws = pick(wkSame, "weekend");
   t.check("休日がどちらの半分でも重い：数を言い、但し書きなし",
-    ws && ws.steady === true && /休日は平日より平均 \+/.test(ws.text) && !/言えません/.test(ws.text),
+    ws && ws.steady === true && /休日の体重は、平日より平均 [\d.]+kg 重くなっていました/.test(ws.text) && !/言えません/.test(ws.text),
     JSON.stringify(ws));
 
   /* ---- 休日：前半は重く、後半は軽い → 言わない ---- */
   const wkFlip = await run({ kg: "return 70 + ((dow === 0 || dow === 6) ? (late ? -0.5 : 1.2) : 0);" });
   const wf = pick(wkFlip, "weekend");
   t.check("休日の向きが前半と後半で逆：数は残し「向きがそろわない」",
-    wf && wf.steady === false && /休日は平日より平均/.test(wf.text)
+    wf && wf.steady === false && /休日の体重は、平日より平均/.test(wf.text)
       && /前半と後半で増減の向きが異なる/.test(wf.text),
     JSON.stringify(wf));
 
@@ -104,7 +104,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
     return scr ? scr.innerText : "";
   });
   t.check("ダイエットの「気づいたこと」に、向きがそろわない一文が出る",
-    /休日は平日より平均/.test(ui) && /前半と後半で増減の向きが異なる/.test(ui), ui.slice(0, 300));
+    /休日の体重は、平日より平均/.test(ui) && /前半と後半で増減の向きが異なる/.test(ui), ui.slice(0, 300));
   t.check("絵文字なし", ui && !EMOJI.test(ui));
   t.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
 

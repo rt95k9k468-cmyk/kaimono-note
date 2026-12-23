@@ -1223,7 +1223,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const eu = await page.evaluate(() => ({ heads: [...document.querySelectorAll("#screen-social .sc-expense .sc-h")].map((e) => e.textContent.trim()),
     years: [...document.querySelectorAll("#screen-social .sc-expense .js-years .chip")].map((e) => e.textContent.trim()),
     total: document.querySelector("#screen-social .sc-expense .sc-end")?.textContent.trim() }));
-  t.check("交際費（画面）：年の札・年の合計・月別・家別", eu.heads.join() === "月別,家別" && eu.years.join() === "2026年,2025年" && eu.total === "¥6,500", JSON.stringify(eu));
+  t.check("交際費（画面）：年の札・年の合計・月別・家別", eu.heads.join() === "月ごと,家ごと" && eu.years.join() === "2026年,2025年" && eu.total === "¥6,500", JSON.stringify(eu));
   await page.click('#screen-social .sc-expense .js-years .chip:has-text("2025年")');
   await calm(page);
   t.check("年の札で切り替わる", await page.evaluate(() => document.querySelector("#screen-social .sc-expense .sc-end")?.textContent.trim() === "¥999"));
@@ -1397,7 +1397,7 @@ part("提案の計算", { at: [2026, 12, 8] }, async ({ page, t }) => {
     kn.hatachi === "2025-07-20→2027-01-11 二十歳のつどい" && kn.hatsubon === "2027-06-14→2027-08-13 初盆", kn.hatachi + "|" + kn.hatsubon);
   t.check("お歳暮は相手の地域で（関西の家は12/13〜12/20）", kn.oseibo === "2026-11-22→2026-12-20", kn.oseibo);
   t.check("選んで使うカード：既定は使わない（厄年・中学受験・ふるさと納税。十三参りは関西だけ使う）。「厄年：使う」で本厄が出る",
-    kn.yaku[0] === "" && kn.yaku[1] === "2026-12-02→2027-02-03 本厄（数え42）" && kn.off.join() === "true,true,true,true" && !kn.kansai, JSON.stringify(kn));
+    kn.yaku[0] === "" && kn.yaku[1] === "2026-12-02→2027-02-03 本厄（数え42歳）" && kn.off.join() === "true,true,true,true" && !kn.kansai, JSON.stringify(kn));
   t.check("地域が無い（設定にも家にも）：お歳暮 12/10〜12/20・お中元 7/15〜8/15 で出て、理由に地域の字は出ない",
     kn.none === "2026-11-19→2026-12-20 12/10〜12/20|2027-06-24→2027-08-15 7/15〜8/15|[]", kn.none);
   t.check("どのカードにも時期の字・確かさ・確認日がある", !kn.when.length && !kn.kakko.length, JSON.stringify(kn));
@@ -2543,7 +2543,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { man: pick([], "age.choju"), kazoe: pick([{ key: "長寿祝い", value: "数え" }], "age.choju"), tlMan: tl(), tlKazoe: tl(() => "kazoe") };
   });
   t.check("長寿：還暦は満なら 2026-04-20（365日前から）、ならわし「長寿祝い：数え」なら 2025-04-20",
-    /^2025-04-20→2026-04-20 還暦（満60）/.test(lg7.man) && /^2024-04-20→2025-04-20 還暦（数え60）/.test(lg7.kazoe), JSON.stringify(lg7));
+    /^2025-04-20→2026-04-20 還暦（満60歳）/.test(lg7.man) && /^2024-04-20→2025-04-20 還暦（数え60歳）/.test(lg7.kazoe), JSON.stringify(lg7));
   t.check("年表：長寿の年と年忌の年が並ぶ（満は 2026、数えを渡すと 2025。一周忌 2026・三回忌 2027）",
     lg7.tlMan === "2025:| 2026:還暦|一周忌 2027:|3回忌" && lg7.tlKazoe === "2025:還暦| 2026:|一周忌 2027:|3回忌", JSON.stringify(lg7));
   await page.evaluate(() => {
@@ -2587,7 +2587,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
       s2: s2.id, s3: s3.id, s2key: s2.occurrenceKey, s3key: s3.occurrenceKey, today };
   });
   t.check("ブリーフ：目的は8種、頭に日時（曜日つき）・家族、末に取り込み形式と本文",
-    ai.n === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）\d{2}:\d{2}\n目的：贈り物を選ぶ\n家族：/.test(ai.b1)
+    ai.n === 8 && /^【くらしノートのデータ】作成：\d{4}-\d{2}-\d{2}（.）\d{2}:\d{2}\n目的：贈り物を選ぶ\n家族：/.test(ai.b1)
     && ai.b1.includes("【取り込み】\n+やること |") && ai.b1.includes("【取り込み終わり】") && /贈り物を3案出してください/.test(ai.b1) && /予算5,000円/.test(ai.b1), ai.b1);
   t.check("プライバシー段階：1は名前、2は呼び名（別名）、3は続柄だけで、名前・別名・メモの中の名前も出ない",
     /試験の母：/.test(ai.b1) && /おかあさん：/.test(ai.b2) && !/試験の母/.test(ai.b2) && !/試験の(母|本人|妻|実家)|おかあさん/.test(ai.b3) && /親：好み/.test(ai.b3), ai.b2 + "\n---\n" + ai.b3);
@@ -2713,7 +2713,7 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const aiPurposes = await page.$$eval(`${AI} .js-purpose .chip`, (bs) => bs.length);
   const aiOut0 = await page.inputValue(`${AI} .js-out`);
   t.check("AI の面：札は ブリーフ・貼り戻し・履歴、目的は8つ、ブリーフが読めて字数が出る",
-    aiTabs.join() === "プロンプト,回答を貼り付け,履歴" && aiPurposes === 8 && /^【くらしノート ブリーフ】作成：\d{4}-\d{2}-\d{2}（.）/.test(aiOut0)
+    aiTabs.join() === "プロンプト,回答を貼り付け,履歴" && aiPurposes === 8 && /^【くらしノートのデータ】作成：\d{4}-\d{2}-\d{2}（.）/.test(aiOut0)
     && /字/.test(await page.textContent(`${AI} .js-note`)), aiTabs.join() + aiOut0.slice(0, 40));
   await page.click(`${AI} .js-purpose .chip[data-id="gift"]`);
   const gp = await page.$$eval(`${AI} .js-params input`, (is) => is.length);
