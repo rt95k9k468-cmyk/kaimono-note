@@ -5184,7 +5184,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .pbar { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) minmax(3em, max-content); gap: 10px; align-items: center; font-size: var(--fs-md); color: var(--c-text); }
 .pbar-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .pbar-b { display: block; height: 8px; }
-.pbar-b > i { display: block; height: 100%; background: var(--c-ink-4); transform-origin: left center; scale: var(--w, 1) 1; animation: stack-grow var(--m-fill) var(--ease-out) both; }
+.pbar-b > i { display: block; height: 100%; background: var(--c-ink-4); transform-origin: left center; scale: var(--w, 1) 1; }
+.is-m-arrive .pbar-b > i { animation: stack-grow var(--m-fill) var(--ease-out) both; }
 .pbar.is-best .pbar-b > i { background: var(--c-primary-fill); }
 .pbar-y { text-align: right; font: 500 var(--fs-row) var(--font-num); white-space: nowrap; }
 .is-best .pbar-y { font-weight: var(--fw-bold); }

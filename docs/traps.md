@@ -58,3 +58,5 @@
 - **組んだ同じ拍に位置を読まない**（`offsetHeight`・`getBoundingClientRect`・動きの付け直しの `void offsetWidth`）。席まるごとを
   描く前に並べ直し、あとの書きこみでもう一度。読むなら ResizeObserver の最初の知らせ（同じコマの描く前。`head.js` の `laidOut`）。
   rAF は rAF の中から来た移りでは次のコマへ回り、一コマ跳んで見える（総点検 速2・`tests/cal-press-glide.js`）。
+- **`node()` で作った物へ、画面に入れる前に `.animate()` しない。** 部品はまだ `<template>` の書類のもので、動きはそちらの
+  止まった時計に付き、入れたあとも始めの姿で固まる。入れてから（`queueMicrotask` なら同じコマのうち。`product-sheet.js` の `bars`）。

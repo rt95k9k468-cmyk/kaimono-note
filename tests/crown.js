@@ -48,6 +48,17 @@ const { open, checker } = require("./lib");
     }, 500));
   });
   t.check("点検14：価格の棒の店名「ドラッグストア」は切れない", !!cut && cut.need <= cut.w, JSON.stringify(cut));
+  /* 棒が 0 から伸びるのは面に入ったときだけ。書くたびに組み直しても、動くのは長さの変わった棒だけ。 */
+  const grow = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), of = (n) => S.get().products.find((x) => x.name === n);
+    const moving = async () => { await wait(60); return [...document.querySelectorAll("#screen-prices .pbar")].filter((b) => b.querySelector("i").getAnimations().length).map((b) => b.querySelector(".pbar-s").textContent).join(); };
+    await wait(1600);     // 面に入った合図（.is-m-arrive）が切れてから
+    S.addPrice(of("食パン").id, { storeId: of("食パン").prices[0].storeId, price: 160, amount: 1 });
+    const other = await moving(); await wait(500);
+    const m = of("牛乳"); S.addPrice(m.id, { storeId: S.currentPrices(m)[0].storeId, price: 150, amount: 1 });
+    return { other, own: await moving() };
+  });
+  t.check("ほかの品の値段を書いても棒は伸び直さない・値段が変わった棒だけ動く", grow.other === "" && grow.own === "試しの店B", JSON.stringify(grow));
   const cap = async (id) => {
     await page.evaluate((id) => { KN.productSheet.open(id); }, id);
     await page.waitForTimeout(700);
