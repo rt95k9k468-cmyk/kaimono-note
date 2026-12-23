@@ -9,7 +9,7 @@
    - 日をまたぐ（時計を進めて、戻ってきた＝visibilitychange）：画面は新しい今日を向き、
      前の日の記録は前の日のまま（動かない・今日の枠に「今日」として出ない）。暦で
      前の日へ戻ると、その記録が出る
-   - 食事：＋ →「今日の食事」で一行書くと、その日の食事の記録になる
+   - 食事：＋ →「食事」で一行書くと、その日の食事の記録になる
    - 全角の数（体脂肪・目標・ワークアウト）を読む。AI の返事の「夜食」は間食。取り込みの見本の日は開いた日
    - 評価の色や言葉を足さない決まりは health の側には無いが、絵文字は出さない（CLAUDE.md） */
 const { open, checker } = require("./lib");
@@ -146,7 +146,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(250);
   await page.locator(`${sheet} .js-tw`).fill("５８．５");
   await saveSheet();
-  await plusPick("今日のからだ");
+  await plusPick("歩数・睡眠など");
   await page.locator(`${sheet} .js-wadd`).click();
   await page.waitForTimeout(300);
   const wSheet = page.locator(sheet).last();
@@ -197,7 +197,7 @@ const { open, checker } = require("./lib");
   await page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 3000 });
 
   /* ---- 食事を一行 ---- */
-  await plusPick("今日の食事");
+  await plusPick("食事");
   const mealInput = page.locator(`${sheet} textarea, ${sheet} input[type=text], ${sheet} .input`).first();
   await mealInput.fill("試験のおにぎり");
   await page.locator(`${sheet} .js-save`).first().click().catch(() => {});
@@ -208,7 +208,7 @@ const { open, checker } = require("./lib");
   }
   const meals = await page.evaluate(() => KN.store.get().diet.meals.map((m) => ({ day: m.day, memo: m.memo,
     items: (m.items || []).map((i) => i.name) })));
-  t.check("＋ →「今日の食事」で書いた一行が、その日の食事になる",
+  t.check("＋ →「食事」で書いた一行が、その日の食事になる",
     meals.some((m) => m.day === "2026-09-29" && (String(m.memo).includes("試験のおにぎり") || m.items.some((n) => String(n).includes("試験のおにぎり")))),
     JSON.stringify(meals));
 

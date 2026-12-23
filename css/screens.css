@@ -1708,7 +1708,7 @@
 .diet-graph { display: flex; flex-direction: column; gap: var(--sp-2); }
 .diet-plot-chart { min-width: 0; }
 /* 期間は `.seg`（総点検 Y2。前は丸札）。五つ並ぶので字の左右は詰める。 */
-.diet-range .seg-btn { padding: var(--sp-2) 0; }
+.diet-range .seg-btn { padding: var(--sp-2) 0; white-space: nowrap; }
 
 .diet-legend { display: flex; flex-wrap: wrap; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--c-text-2); }
 .diet-legend-item { display: inline-flex; align-items: center; gap: 5px; }
@@ -1813,10 +1813,10 @@ button.section-note:active { opacity: var(--press-fade); }
 .urge-sec-head { display: flex; align-items: center; margin-bottom: 10px; }
 .urge-sec-ico { flex: none; width: var(--col); line-height: 0; color: var(--c-text); }
 .urge-sec-ico svg { width: var(--ico-col); height: var(--ico-col); }
-.urge-sec-title { margin-right: var(--sp-2); font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); }
+.urge-sec-title { margin-right: var(--sp-2); text-wrap: balance; font-size: var(--fs-lg); font-weight: var(--fw-bold); color: var(--c-text); }
 /* 「任意」は、書かなくてよいことを一目で言うため。薄い地の小さな札で、
    題より前に出ないようにします。 */
-.urge-sec-opt { font-size: var(--fs-sm); color: var(--c-text-3); }
+.urge-sec-opt { flex: none; font-size: var(--fs-sm); color: var(--c-text-3); }
 .urge-sec-body { display: flex; flex-direction: column; gap: 10px; padding-left: var(--col); }
 /* 札は段の中では少しゆったり（既定の 6px だと、40pxの札が詰まって見える）。 */
 
@@ -3329,7 +3329,7 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 /* すべて・★・問い・先哲は、ほかの席の「面の名の列」と同じ字・同じ高さ。 */
 /* 四つの行き先（いまの面を持たないので、罫のタブではなく押し板）。 */
 .notes-books.nt-gates { display: flex; gap: 2px; padding: var(--sp-3) var(--gut) 0; }
-.nt-gate { flex: 1; display: grid; place-items: center; height: 44px; background: var(--c-surface-2); font: var(--fw-bold) var(--fs-md) / 1.2 var(--font); color: var(--c-text); white-space: nowrap; }
+.nt-gate { flex: 1 1 auto; padding: 0 var(--sp-1); display: grid; place-items: center; height: 44px; background: var(--c-surface-2); font: var(--fw-bold) var(--fs-md) / 1.2 var(--font); color: var(--c-text); white-space: nowrap; }
 .nt-gate:active { scale: var(--press-wide); }
 .nt-gate > svg { width: 1.15em; height: 1.15em; }
 /* 本棚：冊ごとに一行、頁の端に爪（辞書の見出しの爪と同じで、色で引く）。 */

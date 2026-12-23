@@ -61,9 +61,9 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   t.check("30日の窓：1日およそ 2,200kcal 使っている計算",
     f && f.value === 2200 && /1日約 2,200kcal を消費している計算です。/.test(f.text), JSON.stringify(f));
   t.check("日数を添える（そろった日・体重の日）",
-    f && /食事の記録がそろっている 29日/.test(f.text) && /体重 30日分/.test(f.text), f && f.text);
+    f && /食事の記録がそろっている 29日/.test(f.text) && /体重の記録 30日分/.test(f.text), f && f.text);
   t.check("摂取と傾きの数を出す",
-    f && /1日平均 1,840kcal/.test(f.text) && /7日平均で週 -0\.35kg/.test(f.text), f && f.text);
+    f && /1日平均 1,840kcal/.test(f.text) && /体重（7日平均）の変化は1週間あたり -0\.35kg/.test(f.text), f && f.text);
   t.check("今日の書きかけは数えない（29日・1,840kcal のまま）", f && f.n === 29 && f.intake === 1840);
   t.check("端末の総消費を隣に（同じ期間の日数と平均）",
     f && f.burned === 2300 && /ヘルスケアの総消費カロリーは、同じ期間の 29日の平均で 2,300kcal です。/.test(f.text), f && f.text);

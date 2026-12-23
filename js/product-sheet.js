@@ -1013,7 +1013,7 @@
       if (!undo) return;
       haptic();
       if (after) after();
-      KN.ui.toast(`「${name}」 ${KN.ui.stampText(d)}`, {
+      KN.ui.toast(`「${name}」の購入日時を ${KN.ui.stampText(d)} に変更しました`, {
         action: { label: "元に戻す", onClick: () => { undo(); if (after) after(); } },
       });
     } });

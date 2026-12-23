@@ -40,7 +40,7 @@
     }) : null;
     if (bio) { bio.hidden = true; L.bioAvailable().then((ok) => { bio.hidden = !ok && !L.hasBio(); }); }
     const rows = [card(
-      switchRow({ title: "ロック", on, onTap: (v) => (v ? L.turnOn() : L.turnOff()).then(done) }),
+      switchRow({ title: "アプリをロック", on, onTap: (v) => (v ? L.turnOn() : L.turnOff()).then(done) }),
       /* 「閉じるまで」では、何が閉じるのかが言えない（iPhone の「パスコードを要求」と同じ話）。 */
       on ? pickRow({
         title: "ロックまでの時間", value: label(L.grace()),

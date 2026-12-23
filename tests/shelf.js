@@ -349,7 +349,7 @@ const TODAY = "2026-10-06";
      オンで、いま入れたら付く日を一行。 */
   await page.evaluate(() => KN.app.showScreen("settings"));
   await wait(500);
-  await page.locator(".set-layer:last-child .set-row", { hasText: "見直し" }).first().click();   // 根っこの「daily」の行（副題に「見直し」）
+  await page.locator(".set-layer:last-child .set-row", { hasText: "タイムライン" }).first().click();   // 根っこの「daily」の行（副題に「タイムライン」）
   await page.waitForFunction(() => document.querySelectorAll(".set-layer").length >= 2);
   await page.waitForFunction(() => !document.querySelector(".set-layer.is-edge-lift"));
   await wait(300);

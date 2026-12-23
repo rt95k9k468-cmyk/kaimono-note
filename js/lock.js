@@ -386,7 +386,7 @@
 
   /* 新しく決める番号は 4桁か6桁。前に決めた番号（4〜12桁）は、そのまま通します。 */
   async function askCode(title, fresh) {
-    const v = await KN.ui.prompt({ title, label: fresh ? "4桁か6桁" : "パスコード", inputMode: "numeric", secret: true, okLabel: "OK" });
+    const v = await KN.ui.prompt({ title, label: fresh ? "4桁か\u200b6桁" : "パスコード", inputMode: "numeric", secret: true, okLabel: "OK" });
     if (v == null) return null;
     const code = String(v).replace(/\D/g, "");
     if (fresh ? !(code.length === 4 || code.length === 6) : (code.length < 4 || code.length > 12)) {

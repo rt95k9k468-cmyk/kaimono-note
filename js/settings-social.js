@@ -46,7 +46,7 @@
           KN.ui.toast(ok ? "コピーしました" : "文字を選択しました。コピーしてください");
         } })
       ),
-      head("人の表示"),
+      head("人物の表示"),
       card(switchRow({ title: "写真を表示しない", on: s.hidePhotos === true, onTap: (on) => put({ hidePhotos: on }) }),
         switchRow({ title: "名前を続柄で表示", on: s.maskNames === true, onTap: (on) => put({ maskNames: on }) })),
       head("スワイプ操作"),
@@ -64,8 +64,8 @@
       card(
         ...OUT.map((o) => navRow({ ico: "download", title: o.title, sub: o.sub, onTap: o.run }))
       ),
-      head("読み込み"),
-      card(navRow({ ico: "upload", title: "連絡先から読み込む", sub: "VCF", onTap: () => IO().importVcf() })),
+      head("取り込み"),
+      card(navRow({ ico: "upload", title: "連絡先から取り込む", sub: "VCF", onTap: () => IO().importVcf() })),
     ];
   }
 

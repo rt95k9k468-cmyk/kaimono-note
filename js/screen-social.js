@@ -1444,8 +1444,8 @@
     return out.slice(0, n);
   }
   /* お礼（しない＝お礼はしないと決めた。済と同じく段を進める）・お返しの段（空＝まだ。データの returnStage は data.md）。 */
-  const THANKS = [{ id: "none", label: "まだ" }, { id: "done", label: "済み" }, { id: "skip", label: "不要" }];
-  const RSTAGES = [{ id: "", label: "まだ" }, { id: "considering", label: "検討中" }, { id: "arranged", label: "手配済み" }, { id: "done", label: "済み" }];
+  const THANKS = [{ id: "none", label: "未完了" }, { id: "done", label: "完了" }, { id: "skip", label: "不要" }];
+  const RSTAGES = [{ id: "", label: "未着手" }, { id: "considering", label: "検討中" }, { id: "arranged", label: "手配済み" }, { id: "done", label: "完了" }];
   const OCC_TOP = ["誕生日", "クリスマス", "お年玉", "お中元", "お歳暮", "母の日", "父の日", "その他"];
   const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4), ...OCC_TOP])].slice(0, 8);
   /** 相手の「よく使う」：最近の贈り物の人、足りなければ家族の並びから（6人まで）。 */
@@ -1506,7 +1506,7 @@
   /** 贈答の状態の丸薬：もらったのお礼・お返し（期限つき）。済んだもの・ほかの向きは null。 */
   function giftPill(g) {
     const st = KN.social.stageOf(g), d = KN.social.dueOf(g), at = d ? ` ${md(d)}まで` : "";
-    if (st === "thanks") return [at ? "お礼" + at : "お礼がまだ", d ? F().near(d, KN.util.todayKey()) : "due"];
+    if (st === "thanks") return [at ? "お礼" + at : "お礼 未完了", d ? F().near(d, KN.util.todayKey()) : "due"];
     if (st === "arranged") return ["手配済み", "none"];
     return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返しを検討中", "none"] : null;
   }

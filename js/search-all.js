@@ -453,7 +453,7 @@
     if (!r.groups.length && !r.when.length && !r.settings.length) {
       body.append(node(html`<p class="sa-note">見つかりませんでした</p>`));
     }
-    handle = KN.ui.sheet({ title: `「${raw.trim()}」をすべてから検索`, content: body });
+    handle = KN.ui.sheet({ title: `「${raw.trim()}」の検索結果`, content: body });
     const sec = at && body.querySelector(`.sa-group[data-place="${at}"]`);
     if (sec && sec.previousElementSibling) requestAnimationFrame(() => sec.scrollIntoView({ block: "start" }));
     return handle;

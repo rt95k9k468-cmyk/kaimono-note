@@ -434,7 +434,7 @@
               一つの要素のまま、中を repaint のたびに詰め替えます（要素ごと差し替えると、
               二回目の repaint がもう外れた要素を触る）。 */""}
         <div class="js-rep-body"></div>
-        <h2 class="set-head is-flush">言葉を報告する</h2>
+        <h2 class="set-head is-flush">言葉を報告</h2>
         <div class="set-card is-pad">
           <div class="rep-add">
             <input class="input js-rep-text grow" placeholder="例：一本満足バー"
@@ -502,8 +502,8 @@
 
     function paint() {
       body.innerHTML = "";
-      body.append(kindBlock("wrong", "「アイコンが違う」と報告したもの", "ありません。"));
-      body.append(kindBlock("missing", "「アイコンがない」と報告したもの", "ありません。"));
+      body.append(kindBlock("wrong", "「アイコンが違う」の報告", "報告はありません。"));
+      body.append(kindBlock("missing", "「アイコンがない」の報告", "報告はありません。"));
     }
     paint();
 

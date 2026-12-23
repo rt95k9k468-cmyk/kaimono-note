@@ -998,7 +998,7 @@
       ),
       foot(last ? `${last}。` : ""),
       card(navRow({ title: "ストレージ", value: roomPart(KN.backup.usage()), onTap: () => go("device") })),
-      head("復元（現在のデータに上書き）"),
+      head("復元（データを上書き）"),
       card(
         inkRow({ ico: "paper", title: "ファイルから復元", onTap: () => file.click() }),
         /* この端末の中の自動バックアップ。一覧の紙から、選んで戻す。数は出さない（題が電話の幅で一行に

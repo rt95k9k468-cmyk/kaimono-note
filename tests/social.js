@@ -263,7 +263,7 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
   await calm(page);
   const setRows = await page.$$eval(".set-layer:last-child .set-title", (es) => es.map((e) => e.textContent.trim()));
   t.check("設定の social：知らせ・名前の出し方・daily に出す件数・書き出しと読み込み。週のふり返りは無い",
-    ["家族の基本情報", "期限を通知", "通知しない時間帯", "名前の表記", "名前を続柄で表示", "写真を表示しない", "右で完了、左で「あとで」", "「今日」に表示する件数", "週・月にも表示", "social を書き出す", "連絡先から読み込む"]
+    ["家族の基本情報", "期限を通知", "通知しない時間帯", "名前の表記", "名前を続柄で表示", "写真を表示しない", "右で完了、左で「あとで」", "「今日」に表示する件数", "週・月にも表示", "social を書き出す", "連絡先から取り込む"]
       .every((w) => setRows.some((r) => r.startsWith(w))) && !setRows.some((r) => /曜日|振り返り/.test(r)), setRows.join("／"));
   await page.locator(".set-layer:last-child .set-row.is-sw", { hasText: "通知しない時間帯" }).click();
   await calm(page);
@@ -1051,12 +1051,12 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.fill(".sheet .js-tnote", "電話");
   await page.fill(".sheet .js-ritem", "試験のお返し");
   await page.fill(".sheet .js-ramount", "2,000円");
-  await page.click('.sheet .js-rstage .chip:text-is("済み")');
+  await page.click('.sheet .js-rstage .chip:text-is("完了")');
   await page.click(".sheet .js-ok");
   await calm(page);
   const wrote = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return [g.thanksNote, g.returnItem, g.returnAmount, g.returnStage, KN.social.stageOf(g)].join(); });
-  t.check("贈答の紙：お礼は まだ・済み・しない。済みで「お礼にしたこと」、お返しの段と したもの・金額。名義は「だれ宛て」、財布は出ない",
-    way.stage === "手配済み" && way.note && way.item && way.wallet && way.lab === "だれ宛て" && way.thx === "まだ,済み,しない" && wrote === "電話,試験のお返し,2000,done,done",
+  t.check("贈答の紙：お礼は 未完了・完了・不要。完了で「お礼の内容」、お返しの段と お返しの品・金額。名義は「だれ宛て」、財布は出ない",
+    way.stage === "手配済み" && way.note && way.item && way.wallet && way.lab === "だれ宛て" && way.thx === "未完了,完了,不要" && wrote === "電話,試験のお返し,2000,done,done",
     JSON.stringify({ way, wrote }));
   await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
   await calm(page);
@@ -1066,7 +1066,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const skip = await page.evaluate(() => { const g = KN.store.social.list("gifts")[0]; return [g.thanks, g.thanksNote, KN.social.stageOf(g), KN.social.thanked(g)].join(); });
-  t.check("お礼「しない」：お礼の段を抜ける（済と同じ）。書いた「お礼にしたこと」は消さない", skipNote && skip === "skip,電話,consider,true", skip);
+  t.check("お礼「不要」：お礼の段を抜ける（完了と同じ）。書いた「お礼の内容」は消さない", skipNote && skip === "skip,電話,consider,true", skip);
   await page.evaluate(() => KN.screens.social.giftSheet(KN.store.social.list("gifts")[0].id));
   await calm(page);
   await page.click('.sheet .js-rpol .chip[data-id="notRequired"]');
@@ -1212,7 +1212,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("交際費：あげた＋金額＋日だけ（もらった・日なし・金額なし・別の年は入らない）・合計・月別・家別",
     ex.n === 3 && ex.total === 6500 && ex.months === "0,0,4500,0,0,0,0,0,0,0,0,2000" && ex.houses === "試験の実家:5000,ほか:1500", JSON.stringify(ex));
-  t.check("CSV：既定の列名・日の古い順・財布の字・区分は交際費", ex.csv[0] === "日付,相手,家,行事,品,金額,名義,財布,メモ,区分"
+  t.check("CSV：既定の列名・日の古い順・財布の字・区分は交際費", ex.csv[0] === "日付,相手,家,行事,品物,金額,名義,財布,メモ,区分"
     && ex.csv[1] === "2026-03-05,試験の母,試験の実家,誕生日,本,3000,夫婦,自分,,交際費", ex.csv[0] + " / " + ex.csv[1]);
   t.check("CSV：式に読まれる字は ' を付け、コンマ・引用符は囲む", ex.csv[2] === '2026-03-20,試験の友,,お土産,"\'=SUM(1,2)",1500,夫婦,共通,"ひとこと, ""引用""",交際費', ex.csv[2]);
   t.check("CSV：列名を変えられ、空にした列は出ない・区分の字も変わる", ex.csv2[0] === "日,家,行事,摘要,支出,名義,財布,メモ,費目" && ex.csv2[1].endsWith(",冠婚葬祭"), ex.csv2.join("|"));
@@ -1896,7 +1896,7 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const s3of = (info) => (K.plan({ ...girl, birthDate: "2025-06-01", childInfo: info }, today).find((x) => x.label === "七五三（3歳）") || {}).date;
     const kazoe = { man: s3of({}), kazoe: s3of({ shichigosanBasis: "kazoe" }) };
     return { rows, s3: at("七五三（3歳）"), s3p: rows.find((x) => x.kind === "prep" && x.of === "七五三（3歳）"), nyu: at("入園（年少）"),
-      shou: at("小学入学"), rand: rows.find((x) => x.label === "ランドセル選び"), next: K.nextMark(rows), adult: at("成人（18歳）"),
+      shou: at("小学校入学"), rand: rows.find((x) => x.label === "ランドセル選び"), next: K.nextMark(rows), adult: at("成人（18歳）"),
       baby: baby.slice(0, 4), kazoe,
       born: K.plan({ roles: ["child"], sex: "female", birthDate: "2026-12-01" }, "2026-12-03").map((x) => `${x.kind === "prep" ? x.due : x.date} ${x.label}`).slice(0, 9), entry: U.entryYear("2024-06-01"), none: K.plan({ roles: ["child"] }, today).length };
   });
@@ -1935,7 +1935,7 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("誕生日を入れると、カードに年齢・クラスと次の節目、節目と準備開始日が並び、先は将来に",
     kb.birth && !kb.plan && /^架空の子2歳/.test(kc.card) && /次：/.test(kc.card) && kc.plan.some((x) => x[0] === "prep" && /準備/.test(x[1]))
-    && kc.plan.some((x) => x[0] === "mark" && /七五三/.test(x[1])) && kc.far.some((x) => /小学入学/.test(x)) && kc.far.some((x) => /成人/.test(x)),
+    && kc.plan.some((x) => x[0] === "mark" && /七五三/.test(x[1])) && kc.far.some((x) => /小学校入学/.test(x)) && kc.far.some((x) => /成人/.test(x)),
     JSON.stringify(kc).slice(0, 900));
   /* ---------- Phase 6：ことばの記録（日付順・語彙数の推移） ---------- */
   const vo = await page.evaluate(() => {
@@ -2725,9 +2725,9 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(`${AI} .js-purpose .chip[data-id="today"]`);
   await page.click(`${AI} .js-copy`);
   await calm(page);
-  const aiRec = await page.evaluate(() => KN.store.social.list("ai").map((r) => ({ id: r.id, p: r.purpose, b: r.brief.slice(0, 13), tab: document.querySelector("#screen-social .sc-ai .js-tab .chip[aria-pressed=true]").dataset.id })));
+  const aiRec = await page.evaluate(() => KN.store.social.list("ai").map((r) => ({ id: r.id, p: r.purpose, b: r.brief.slice(0, 12), tab: document.querySelector("#screen-social .sc-ai .js-tab .chip[aria-pressed=true]").dataset.id })));
   t.check("AI の面：コピーすると往復が履歴の棚に1件残り（ブリーフつき）、貼り戻しの札へ移る",
-    aiRec.length === 1 && aiRec[0].p === "today" && aiRec[0].b === "【くらしノート ブリーフ】" && aiRec[0].tab === "paste", JSON.stringify(aiRec));
+    aiRec.length === 1 && aiRec[0].p === "today" && aiRec[0].b === "【くらしノートのデータ】" && aiRec[0].tab === "paste", JSON.stringify(aiRec));
   const RESP = ["今日の段取りです。", "【取り込み】", "+やること | 内容=画面の試験 | 期限=2099-02-01 | 持ち主=自分",
     "+贈答 | 向き=あげた | 日付=2099-02-02 | 相手=未登録さん | 品=試験の品 | 行事=誕生日", "+保留 | 内容=画面の保留 | 再浮上=2099-03-01",
     "?要確認 | 内容=人数", "+やること 区切りのない壊れた行", "【取り込み終わり】", "終わり"].join("\n");

@@ -64,8 +64,8 @@
      既定は上（設定を持たない保存は `todoRoad !== false` で出る）。
      下は `todoRoadAt: "below"` を選んだときだけ書く。 */
   const ROAD = [
-    { id: "above", label: "タイムラインの上" },
-    { id: "below", label: "タイムラインの下" },
+    { id: "above", label: "上に表示" },
+    { id: "below", label: "下に表示" },
     { id: "off",   label: "表示しない" },
   ];
   function roadRow(s) {
@@ -241,7 +241,7 @@
          見つかりません」になるので。組み方はすぐ下の「›」の先。 */
       card(
         switchRow({
-          title: "カレンダーへの追加にショートカットを使う", on: s.calShortcut === true,
+          title: "ショートカットで追加", on: s.calShortcut === true,
           onTap: (v) => {
             store.update((x) => { x.settings.calShortcut = v; });
             KN.motion.fire("select");
@@ -310,7 +310,7 @@
       first,
       head("2つ目（終日の予定）"),
       second,
-      foot("作成したら、「カレンダーへの追加にショートカットを使う」をオンにしてください。キーは半角の小文字で入力します。"),
+      foot("作成したら、「ショートカットで追加」をオンにしてください。キーは半角の小文字で入力します。"),
     ];
   }
 

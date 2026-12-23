@@ -175,7 +175,7 @@ t.check("describe は「毎年」", W.describe(W.parse("毎年 健康診断", { 
   await page.waitForTimeout(300);
   await page.click('.note-pop-item:has-text("このやることを複製")');
   await page.waitForTimeout(900);
-  const cp = await rec("勉強会(コピー)");
+  const cp = await rec("勉強会（コピー）");
   t.check("紙のコピーは予定・仕事・隔週を写す", cp && cp.repeat === "weekly" && cp.kind === "event" && cp.side === "work" && cp.repeatWeeks === 2, JSON.stringify(cp));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);

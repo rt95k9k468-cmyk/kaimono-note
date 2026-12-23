@@ -64,13 +64,13 @@
     const e = U.entryYear(b);
     const enrolled = !!(child.childInfo && child.childInfo.enrolled);
     mark(keyOf(e - 3, 4, 1), enrolled ? "年少" : "入園（年少）");
-    if (!enrolled) prep(keyOf(e - 4, 10, 1), "入園の申込", "入園（年少）", keyOf(e - 3, 4, 1));
-    prep(keyOf(e - 2, 5, 1), "ランドセル選び", "小学入学", keyOf(e, 4, 1));
-    prep(keyOf(e - 1, 10, 1), "就学前の手続き", "小学入学", keyOf(e, 4, 1));
-    mark(keyOf(e, 4, 1), "小学入学");
-    mark(keyOf(e + 6, 3, 31), "小学卒業", true);
-    mark(keyOf(e + 6, 4, 1), "中学入学");
-    mark(keyOf(e + 9, 3, 31), "中学卒業", true);
+    if (!enrolled) prep(keyOf(e - 4, 10, 1), "入園の申し込み", "入園（年少）", keyOf(e - 3, 4, 1));
+    prep(keyOf(e - 2, 5, 1), "ランドセル選び", "小学校入学", keyOf(e, 4, 1));
+    prep(keyOf(e - 1, 10, 1), "就学前の手続き", "小学校入学", keyOf(e, 4, 1));
+    mark(keyOf(e, 4, 1), "小学校入学");
+    mark(keyOf(e + 6, 3, 31), "小学校卒業", true);
+    mark(keyOf(e + 6, 4, 1), "中学校入学");
+    mark(keyOf(e + 9, 3, 31), "中学校卒業", true);
     mark(keyOf(e + 9, 4, 1), "高校入学");
     mark(keyOf(e + 12, 3, 31), "高校卒業", true);
     const adult = sameDay(b, +b.slice(0, 4) + 18);
@@ -119,7 +119,7 @@
       [-7, "衣装・持ち物の確認", "both"], [0, "当日：参拝と写真", "both"], [7, "お礼・お返しの確認", "self"]] },
     { id: "enter", name: "入園", steps: [
       [-90, "入園までの書類と提出日を確かめる", "both"], [-60, "制服・持ち物をそろえる", "spouse"],
-      [-30, "持ち物に名前を付ける", "spouse"], [-14, "通園の道と時間を試す", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]] },
+      [-30, "持ち物に名前を付ける", "spouse"], [-14, "通園の道順と所要時間を確かめる", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]] },
     { id: "school", name: "入学", steps: [
       [-330, "ランドセルを選びはじめる（展示会・カタログ）", "both"], [-215, "ランドセルを決める（人気の色は夏に売り切れる）", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
       [-30, "持ち物に名前を付ける", "spouse"], [-14, "通学路を歩く", "self"], [0, "入学式", "both"], [7, "お礼を送る", "self"]] },
@@ -133,7 +133,7 @@
     const U = V(), mark = (re) => (rows || []).find((x) => x.kind === "mark" && re.test(x.label));
     if (id === "birthday") { const m = mark(/^(誕生日|初誕生)/); return m && { date: m.date, label: m.label }; }
     if (id === "enter") { const m = mark(/^入園/); return m && { date: m.date, label: m.label }; }
-    if (id === "school") { const m = mark(/^小学入学/); return m && { date: m.date, label: m.label }; }
+    if (id === "school") { const m = mark(/^小学校入学/); return m && { date: m.date, label: m.label }; }
     if (id === "shichigosan") {
       const x = U.shichigosan(k.birthDate, k.sex, basis === "kazoe" ? "kazoe" : "man").find((y) => y.date >= today);
       return x && { date: x.date, label: `七五三（${x.age}歳）` };
@@ -398,7 +398,7 @@
         <div class="field is-wrap"><span class="field-label">種類</span><div class="js-kind"></div></div>
         <label class="field js-cls-f"><span class="field-label">クラス</span>
           <input class="input js-cls" value="${(was && was.cls) || ""}" autocomplete="off" enterkeyhint="done"></label>
-        <div class="field is-wrap js-of-f"><span class="field-label">誰の<wbr>保護者</span><div class="js-of"></div></div>
+        <div class="field is-wrap js-of-f"><span class="field-label">だれの<wbr>保護者</span><div class="js-of"></div></div>
         ${was ? html`<div class="field is-wrap"><span class="field-label">前の<wbr>クラス</span><div class="js-past"></div></div>` : ""}
       </div>
     `);

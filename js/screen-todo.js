@@ -651,7 +651,7 @@
       {
         id: "notify",
         label: () => (KN.notify && KN.notify.supported() && KN.notify.enabled() && !KN.notify.blocked()
-          ? "時刻に通知：オン" : "時刻に通知：オフ"),
+          ? "設定した時刻に通知：オン" : "設定した時刻に通知：オフ"),
         icon: "bell",
         onPick: () => toggleNotify(),
       },
@@ -675,7 +675,7 @@
           const src = store.getTodo(todoId);
           if (!src) return;
           const made = store.addTodo({
-            title: `${src.title}(コピー)`,
+            title: `${src.title}（コピー）`,
             due: src.due, deadline: src.deadline, part: src.part, time: src.time,
             repeat: src.repeat, repeatDays: src.repeatDays, repeatNth: src.repeatNth,
             repeatEvery: src.repeatEvery, memo: src.memo, flagged: src.flagged, minutes: src.minutes,
@@ -1892,7 +1892,7 @@
             doneNow(store.addTodo({ title, due: fixed, deadline, part: fixed ? part : null,
               time: fixed ? time : null, repeat, repeatDays, repeatNth, repeatEvery,
               memo, flagged, minutes: newMins(repeat), icon: iconKey, ...planPick(repeat) }));
-            KN.ui.toast(`「${title}」1つにまとめました`);
+            KN.ui.toast(`「${title}」を1つにまとめました`);
           },
         },
       });
@@ -2424,7 +2424,7 @@
         const undo = store.setDoneTime(id, h, m);
         if (!undo) return;
         haptic();
-        KN.ui.toast(`「${t0.title}」 ${h}:${String(m).padStart(2, "0")}`, {
+        KN.ui.toast(`「${t0.title}」の完了時刻を ${h}:${String(m).padStart(2, "0")} に変更しました`, {
           action: { label: "元に戻す", onClick: undo },
         });
       } });
@@ -4590,7 +4590,7 @@
     function chips() {
       const later = FILL_FROM.filter((x) => !isToday || P.toMin(x) > P.toMin(now));
       KN.ui.chipRow(box.querySelector(".js-from"), [
-        isToday ? { id: "now", label: `今 ${wkClock(now)}` } : null,
+        isToday ? { id: "now", label: `現在 ${wkClock(now)}` } : null,
         ...later.map((x) => ({ id: x, label: wkClock(x) })),
         { id: "pick", label: fromId === "pick" ? wkClock(picked) : "その他" },
       ].filter(Boolean), {

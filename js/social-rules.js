@@ -828,12 +828,12 @@
       case "nthWeekday": return `${tr.month}月の第${tr.nth}${WEEK[tr.weekday]}曜`;
       case "birthday": return "誕生日";
       case "age": return tr.months ? `生後${tr.months}か月` : `${tr.years}歳`;
-      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "の前の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
+      case "schoolYear": return `${tr.grades ? tr.grades.map(gradeName).join("・") + (tr.end ? "の" : "になる年の") : CLASS_NAME[tr.classAge] + "の"}${tr.month}/${tr.day}`;
       case "comingOfAge": return "20歳になる年度の成人の日";
       case "kazoe": return `数え${tr.age}歳の${tr.month}/${tr.day}ごろ`;
       case "yakudoshi": return `本厄の年の元日〜節分（数え年で男性${tr.ages.male.join("・")}歳、女性${tr.ages.female.join("・")}歳）`;
-      case "hatsubon": return "忌明けのあとの最初のお盆";
-      case "shichigosan": return `女の子${tr.ages.female.join("・")}歳・男の子${tr.ages.male.join("・")}歳の11/15`;
+      case "hatsubon": return "忌明け後の最初のお盆";
+      case "shichigosan": return `女の子${tr.ages.female.join("・")}歳、男の子${tr.ages.male.join("・")}歳の11/15`;
       case "longevity": return `${tr.ages.join("・")}歳`;
       case "memorial": return tr.nths.map((n) => (n === 1 ? "一周忌" : `${n}回忌`)).join("・");
       case "anniversary": return "記念日";
@@ -843,7 +843,7 @@
         if (tr.inu) return `妊娠${w(tr.from)}〜${w(tr.to)}週の戌の日`;
         return tr.to == null || tr.to === tr.from ? `出産予定日の${(280 - tr.from) / 7}週間前` : `妊娠${w(tr.from)}〜${w(tr.to)}週`;
       }
-      case "event": return "知らせのあと";
+      case "event": return "知らせを受けた後";
       case "giftReceived": return "もらったあと";
       case "interval": return "しばらく会っていないとき";
       case "once": return tr.date.replace(/-0?/g, "/");

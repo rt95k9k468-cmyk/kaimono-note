@@ -646,7 +646,7 @@
     { id: "daily",    label: "archive",  icon: "book",      sub: "日記の表示・季節・天気" },
     { id: "notes",    label: "notes",    icon: "notes",     sub: "並び順・ノートブック・タグ" },
     /* 買うもの（お店・カテゴリ…）は daily の一枚の下（下の帯と同じ五つの席。docs/settings.md「一つの道」）。 */
-    { id: "tasks",    label: "daily",    icon: "checklist", sub: "タイムライン・見直し・買うもの" },
+    { id: "tasks",    label: "daily",    icon: "checklist", sub: "タイムライン・買うもの" },
     { id: "social",   label: "social",   icon: "users-three",     sub: "家族・通知・書き出し" },
     { id: "health",   label: "health",   icon: "heart",     sub: "目標・取り込み" },
   ];

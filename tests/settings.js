@@ -49,7 +49,7 @@ const { open, checker, URL: HOME } = require("./lib");
   await openSettings("todo");
   const rootText = await page.locator(top).innerText();
   t.check("根っこは入口だけの一枚（十一）", (await entries()).join() === ENTRIES.join(), (await entries()).join());
-  t.check("入口の下に中身の名前（一行）", rootText.includes("外観モード・色・文字サイズ") && rootText.includes("タイムライン・見直し・買うもの"),
+  t.check("入口の下に中身の名前（一行）", rootText.includes("外観モード・色・文字サイズ") && rootText.includes("タイムライン・買うもの"),
     rootText.slice(0, 160));
   t.check("入口の絵は基調色の線の絵だけ（色の四角は無い）",
     (await page.locator(`${top} .set-tile`).count()) === 0 && (await page.locator(`${top} .set-row.has-lead .set-lead svg`).count()) === 11);
@@ -73,10 +73,10 @@ const { open, checker, URL: HOME } = require("./lib");
     return seen;
   };
   const roadRow = await rowOf("1日の概要").innerText();
-  const items = await pickIn("1日の概要", "タイムラインの下");
+  const items = await pickIn("1日の概要", "下に表示");
   const below = await page.evaluate(() => KN.store.get().settings.todoRoadAt === "below");
   t.check("一日の道は行の値のところに小窓（三つ・いまのものに ✓・一枚は重ねない）",
-    /タイムラインの上/.test(roadRow) && items.join() === "タイムラインの上✓,タイムラインの下,表示しない"
+    /上に表示/.test(roadRow) && items.join() === "上に表示✓,下に表示,表示しない"
       && (await page.locator(".set-layer").count()) === 2, `${roadRow} / ${items.join()}`);   // 根っこ・tasks の一枚
   await pickIn("1日の概要", "表示しない");
   t.check("押すと記録に入る（一日の道：既定は上 → 下 → 出さない）",
@@ -187,7 +187,7 @@ const { open, checker, URL: HOME } = require("./lib");
   /* 12月17日：バックアップの一枚に 保存・確かめる／この端末／戻す（戻す道は全部ここ。Dropbox から戻すも）。置きかえる操作は一番下の束で墨の字と絵。 */
   const B0 = await into("バックアップ");
   t.check("バックアップ：保存・確かめる・この端末・戻す四つ（消す口も Dropbox へ行く行も無い）",
-    ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（現在のデータに上書き）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
+    ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（データを上書き）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
       .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("Dropbox へ") && !B0.includes("控え"), B0.slice(0, 300));
   t.check("帯の題は「バックアップ」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "バックアップ");
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {

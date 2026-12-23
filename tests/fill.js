@@ -113,9 +113,9 @@ const YESTERDAY = "2026-11-10";
   await openFill();
   let r = await read();
   c.check("紙「詰める」・既定は いま 12:45・ゆとり 5分・長さ未定 30分",
-    r.title === "自動配置" && JSON.stringify(r.from) === '["今 12:45"]' && JSON.stringify(r.gap) === '["5分"]'
+    r.title === "自動配置" && JSON.stringify(r.from) === '["現在 12:45"]' && JSON.stringify(r.gap) === '["5分"]'
     && JSON.stringify(r.guess) === '["30分"]', JSON.stringify([r.title, r.from, r.gap, r.guess]));
-  c.check("始めるの札：過ぎた 9:00 は出さない", JSON.stringify(r.fromChips) === '["今 12:45","13:00","19:00","その他"]',
+  c.check("始めるの札：過ぎた 9:00 は出さない", JSON.stringify(r.fromChips) === '["現在 12:45","13:00","19:00","その他"]',
     JSON.stringify(r.fromChips));
   c.check("並び：お 12:45 → え 14:35 → う 15:10 → い 15:30、あ は入らない",
     JSON.stringify(r.rows) === '["12:45 お","14:35 え","15:10 う","15:30 い"," あ（入らない）"]', JSON.stringify(r.rows));

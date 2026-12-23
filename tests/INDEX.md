@@ -127,7 +127,7 @@
 | `typeface.js` | 書体（docs/look.md の「書体は三つ」）。 |
 | `export-nudge.js` | 週に一度の控え。記録が少ないうちは出さない・手の書き出しから7日で「週に一度の控え」（6日は出さない）・「あとで」「保… |
 | `look-1008.js` | 見た目の三つ：数を読ませる所は詰まった数字・買うものは棚ごとの表・「あの日」は地も角も無し。 |
-| `drink-sleep.js` | 気づいたことの「飲んだ晩の睡眠」（docs/health.md）。 |
+| `drink-sleep.js` | 気づいたことの「飲んだ日の睡眠」（docs/health.md）。 |
 | `insights-urges.js` | 気づいたことの「飲みたくなったとき」（docs/health.md の D9）。 |
 | `insights-expenditure.js` | 記録から逆算した消費（docs/health.md）。 |
 | `weight-trend.js` | 体重の線と「平均」（docs/health.md の10月8日）。 |

@@ -337,7 +337,7 @@
         <span class="product-emoji" aria-hidden="true">${store.productMark(product)}</span>
         <button class="product-main js-open">
           <span class="product-name">${product.name}</span>
-          ${listed ? html`<span class="sr-only">買い物リストに追加済み</span>` : ""}
+          ${listed ? html`<span class="sr-only">買うものに追加済み</span>` : ""}
           ${/* Only facts about the product itself. 「3店舗で比較中」 counted the
                 app's own records rather than saying anything about the thing on
                 the shelf, and 「値段は未登録」 repeated the — already sitting in
@@ -400,7 +400,7 @@
         const rec = s.items.find((i) => i.id === item.id);
         if (rec) rec.checked = false;
       });
-      KN.ui.toast(`「${product.name}」を買い物リストに戻しました`, {
+      KN.ui.toast(`「${product.name}」を買うものに戻しました`, {
         action: {
           label: "元に戻す",
           onClick: () => store.update((s) => {

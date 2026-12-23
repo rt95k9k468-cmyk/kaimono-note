@@ -104,7 +104,7 @@ const { open, checker, toShop } = require("./lib");
   /* 意4b：＋は一つ。押すと 問いをつくる・考える・ノート の小窓、名札の無い丸は無い。 */
   await page.click("#dock .add-fab");
   const fm = await page.evaluate(() => [...document.querySelectorAll(".fab-menu .fab-menu-b")].map((b) => b.textContent.trim()).join(","));
-  t.check("＋は一つ・押すと 問いをつくる・考える・ノート", fm === "問いを追加,考える,ノート" && !(await page.$("#dock .fab-sub")), fm);
+  t.check("＋は一つ・押すと 問いをつくる・考える・ノート", fm === "問いを追加,考える,ノートを追加" && !(await page.$("#dock .fab-sub")), fm);
   await page.click("#dock .add-fab");   // もう一度押すと閉じる
   await page.waitForFunction(() => !document.querySelector(".fab-menu"), null, { timeout: 3000 });
   /* 二週間の絵は既定で畳んである（3.1 の S4）。ノートで消えるのを見るために出す。 */

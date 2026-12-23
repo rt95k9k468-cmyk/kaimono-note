@@ -431,7 +431,7 @@
         const it = s.items.find((i) => i.id === rec.id);
         if (it) it.fav = true;
       });
-      KN.ui.toast(`「${product.name}」1つにまとめました`);
+      KN.ui.toast(`「${product.name}」を1つにまとめました`);
     }
 
     renderSuggestions(nameEl, acHost, "", choose, addOften);

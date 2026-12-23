@@ -73,10 +73,10 @@
         .map((c) => `${c.kou}：${c.author}『${c.title}』（${c.holder}）`).join(" ／ ")) : null,
       /* 先哲の紙で一度に見送れる枚数（docs/cards-spec.md。設定 cardSkips。reconcile に足さず読むところで既定 3）。 */
       ...(KN.cards ? [head("先哲の言葉"), card(pickRow({
-        title: "スキップできる枚数", value: `${KN.cards.limit()}枚`,
+        title: "スキップできる回数", value: `${KN.cards.limit()}回`,
         onTap: () => choose({
-          title: "スキップできる枚数", value: String(KN.cards.limit()),
-          options: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: `${n}枚` })),
+          title: "スキップできる回数", value: String(KN.cards.limit()),
+          options: [1, 2, 3, 4, 5].map((n) => ({ id: String(n), label: `${n}回` })),
           onPick: (v) => { store.update((s) => { s.settings.cardSkips = Number(v); }); render(); },
         }),
       }))] : []),

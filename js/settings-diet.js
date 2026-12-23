@@ -198,7 +198,7 @@
 
   const AI_DETAILS = [
     { id: "summary", label: "合計のみ" },
-    { id: "named", label: "品目つき" },
+    { id: "named", label: "品目も含む" },
     { id: "full", label: "すべて" },
   ];
 

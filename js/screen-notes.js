@@ -3180,7 +3180,7 @@
         { k: "ask", label: "問いを追加", icon: "thought", onPick: () => makeAsk(null) },
         { k: "think", label: "考える", icon: "sparkles", onPick: think },
         /* ノートブックに書くのは、木のノートブックの行の＋から（③）。 */
-        { k: "note", label: "ノート", icon: "edit", onPick: () => openNote(null, null, null) },
+        { k: "note", label: "ノートを追加", icon: "edit", onPick: () => openNote(null, null, null) },
       ]);
     });
     return fab;

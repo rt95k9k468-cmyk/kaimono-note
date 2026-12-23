@@ -117,7 +117,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     return { title: s.querySelector(".sheet-title").textContent.trim(),
       heads: [...s.querySelectorAll(".sa-head")].map((e) => e.textContent.trim()), text: s.textContent };
   });
-  t.check("紙の題", sh.title === "「しおかぜ」をすべてから検索", sh.title);
+  t.check("紙の題", sh.title === "「しおかぜ」の検索結果", sh.title);
   t.check("紙も同じ並び（いまの席が先頭）", sh.heads.join() === "daily2,archive1,買うもの2,health1", sh.heads.join());
   t.check("絵文字なし", !EMOJI.test(sh.text));
   await page.click('.sheet .sa-group[data-place="daily"] .sa-row');

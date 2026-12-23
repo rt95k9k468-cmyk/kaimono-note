@@ -1670,7 +1670,7 @@
 
   /* ---------------- からだ ---------------- */
 
-  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「今日のからだ」は六つ。直せる場所は減らさない
+  /* ヘルスケアから来る六種類の欄。札の紙は自分の欄だけ、＋の「歩数・睡眠など」は六つ。直せる場所は減らさない
      （直せない値が生まれる）。今日より前の日も直せる。 */
   const BODY_ROWS = [
     /* 欄の字（8432・6.1・62）は本物の値に見えるので置かない（睡眠だけ形の「--:--」）。 */
@@ -2174,7 +2174,7 @@
 
      一枚で、見る・直す・消す・別の日へ移る、を全部やります。別々の画面に
      割ると「昨日の歩数を直したい」がどこにあるのか分からなくなるので。 */
-  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「今日のからだ」は六つの欄 ---- */
+  /* ---- 歩数・総消費・睡眠の紙（docs/health.md）。上に届いた中身、直す欄は畳む。＋の「歩数・睡眠など」は六つの欄 ---- */
   const BODY_KINDS = {
     steps:  { title: "歩数",   ico: "steps", ink: "var(--c-m-steps)", rows: ["steps", "distance"] },
     burned: { title: "総消費", ico: "flame", ink: "var(--c-m-burn)",  rows: ["activeEnergy", "restingEnergy", "heartRate"] },
@@ -4368,8 +4368,8 @@ distance=6.0km</pre>
     fab.querySelector(".js-open-add").addEventListener("click", (e) => {
       e.stopPropagation();
       KN.app.fabMenu(e.currentTarget, [
-        { label: "今日の食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
-        { label: "今日のからだ", icon: "steps", onPick: () => openBodySheet(writeDay()) },
+        { label: "食事", icon: "meal", onPick: () => openMealMemoSheet(writeDay(), null, writeDay() === U.todayKey() ? "now" : null) },
+        { label: "歩数・睡眠など", icon: "steps", onPick: () => openBodySheet(writeDay()) },
         { label: "体重", icon: "scale", onPick: () => openWeightSheet(null, writeDay()) },
       ]);
     });
