@@ -200,19 +200,6 @@
     return toNights(segs).map(summarize).sort((a, b) => (a.endAt < b.endAt ? 1 : -1));
   }
 
-  /**
-   * その日の晩を一つ選びます。**その日に終わった晩**のうち、いちばん早く
-   * 終わったもの——昼寝を夜の記録として拾わないためです。
-   *
-   * 短すぎるものは晩と見ません（うたた寝を「今夜の睡眠」にしないため）。
-   */
-  function nightForDay(nights, day, minMin) {
-    const floor = minMin == null ? 60 : minMin;
-    return (nights || [])
-      .filter((n) => n.wakeDay === day && n.inBedMin >= floor)
-      .sort((a, b) => (a.endAt < b.endAt ? -1 : 1))[0] || null;
-  }
-
   /** 行の並びが「睡眠のステージ」かどうか。取り込み口の振り分けに使います。 */
   function looksLikeStages(rows) {
     if (!Array.isArray(rows) || !rows.length) return false;
@@ -226,7 +213,7 @@
   }
 
   KN.sleepStages = {
-    nightsFrom, nightForDay, looksLikeStages, flowRuns,
+    nightsFrom, looksLikeStages, flowRuns,
     // 試験と、他所からの検算のために出しておきます。
     toSegments, toNights, summarize, parseAt, normStage, GAP_MIN,
   };

@@ -923,7 +923,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .kb-open .sheet-ok:not([hidden]):last-child { margin-right: calc(var(--gut) - var(--sp-2)); }
 .kb-open .sheet.has-hero .sheet-ok:not([hidden]) + .js-menu { margin-left: 0; }
 .kb-open .sheet-foot.is-up { opacity: 0; pointer-events: none; }   /* 打っているあいだに隠れた帯（鍵盤の上に、頭の数px だけのぞいた）。送って見えれば戻る */
-.kb-open .sheet-foot.is-out { display: none; }
+.kb-open .sheet-foot.is-dock { position: sticky; bottom: calc(-1 * var(--sp-5)); z-index: 1; }
 .sheet-ok:active { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--c-text) 14%, transparent); }
 .sheet.has-hero .sheet-handle { position: absolute; top: var(--sp-2); left: 50%; transform: translateX(-50%); margin: 0; z-index: 2; }
 .sheet.has-hero .sheet-hero { padding-top: 62px; }

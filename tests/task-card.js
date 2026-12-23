@@ -341,7 +341,7 @@ const { open, checker } = require("./lib");
     t.check("貼った帯の地は紙の地と同じ（背いっぱいのカード .is-card）", cardBg[0] === cardBg[1], JSON.stringify(cardBg));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
-    /* 鍵盤の上にはみ出すのが足もとの帯だけなら、帯は場所も取らない（白い空きが残った）。閉じれば戻る。体重の数は大きい（38px）。 */
+    /* 鍵盤の上にはみ出すのが足もとの帯のぶんだけなら、帯は鍵盤のすぐ上に全部見える（白い空きも、切れた帯も残さない）。体重の数は大きい（38px）。 */
     const out = await page.evaluate(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms)), root = document.documentElement;
       KN.screens.diet.openWeightSheet(null, KN.util.todayKey()); await wait(700);
@@ -349,11 +349,14 @@ const { open, checker } = require("./lib");
       const big = parseFloat(getComputedStyle(b.querySelector(".field > .input")).fontSize), h = sh.offsetHeight - parseFloat(getComputedStyle(f.querySelector(".btn")).paddingBottom);
       const hold = setInterval(() => { root.classList.add("kb-open"); root.style.setProperty("--vvh", `${h - 34}px`); }, 16);
       await wait(500);
-      const typing = { foot: f.getClientRects().length, scroll: b.scrollHeight - b.clientHeight };
+      b.querySelector(".js-memo").focus({ preventScroll: true }); await wait(1100);
+      const F = f.getBoundingClientRect(), S = sh.getBoundingClientRect(), typing = { memo: Math.round(F.top - b.querySelector(".js-memo").getBoundingClientRect().bottom), gap: Math.round(S.bottom - F.bottom), h: Math.round(F.height),
+        dim: getComputedStyle(f).opacity, up: sh.querySelector(".sheet-ok").getClientRects().length };
       clearInterval(hold); root.classList.remove("kb-open"); root.style.removeProperty("--vvh"); await wait(400);
       return { big, typing, back: f.getBoundingClientRect().height };
     });
-    t.check("はみ出すのが足もとの帯だけなら場所も取らない・閉じれば戻る", !out.typing.foot && out.typing.scroll <= 1 && out.back >= 44, JSON.stringify(out));
+    t.check("鍵盤の上に貼った帯の裏に、打っている欄を隠さない", out.typing.memo >= 0, JSON.stringify(out));
+    t.check("はみ出すのが足もとの帯のぶんだけなら、鍵盤のすぐ上に全部見える", Math.abs(out.typing.gap) <= 1 && out.typing.h >= 44 && out.typing.dim === "1" && !out.typing.up && out.back >= 44, JSON.stringify(out));
     t.check("体重の紙の数は大きい", out.big >= 32, String(out.big));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(700);
