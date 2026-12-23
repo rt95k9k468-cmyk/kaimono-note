@@ -661,7 +661,7 @@ const { open, checker } = require("./lib");
   const lf = await field();
   t.check("リンクのある行でも、押した字のところにカーソル", lf.s === lf.v.indexOf("目"), `${lf.s} / ${lf.v.indexOf("目")}`);
   /* N1：印で書くときも「[[」で選ぶ紙（自分は並ばない）→ [題](note:id)、カーソルはその後ろで書く欄へ戻る。 */
-  const pickSel = '.sheet.is-open[aria-label="リンク"]';
+  const pickSel = '.sheet.is-open[aria-label="リンク先を選択"]';
   await page.keyboard.type("[[");
   await page.waitForSelector(`${pickSel} .note-ver`, { timeout: 3000 });
   const listed = await page.$$eval(`${pickSel} .note-ver`, (r) => r.map((e) => e.dataset.id));

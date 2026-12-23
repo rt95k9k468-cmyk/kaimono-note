@@ -76,7 +76,7 @@ const { open, checker, URL: HOME } = require("./lib");
   const items = await pickIn("1日の概要", "タイムラインの下");
   const below = await page.evaluate(() => KN.store.get().settings.todoRoadAt === "below");
   t.check("一日の道は行の値のところに小窓（三つ・いまのものに ✓・一枚は重ねない）",
-    /タイムラインの上/.test(roadRow) && items.join() === "時間割の上✓,時間割の下,出さない"
+    /タイムラインの上/.test(roadRow) && items.join() === "タイムラインの上✓,タイムラインの下,表示しない"
       && (await page.locator(".set-layer").count()) === 2, `${roadRow} / ${items.join()}`);   // 根っこ・tasks の一枚
   await pickIn("1日の概要", "表示しない");
   t.check("押すと記録に入る（一日の道：既定は上 → 下 → 出さない）",
@@ -160,10 +160,10 @@ const { open, checker, URL: HOME } = require("./lib");
   const D1 = await into("archive");
   /* 構2：「「あの日」を出す」は「いまごろ・年々」に、「月のまとめ」の行は外した。 */
   t.check("daily の一枚に見え方の行（いまごろ・年々・出す範囲・季節。月のまとめは無い）",
-    ["過去の同じ時期の記録", "日記", "表示範囲", "起床・就寝の時刻", "作成・更新の時刻", "季節のひとこと", "季節の絵"]
+    ["過去の同じ時期の記録", "日記", "表示範囲", "起床・就寝の時刻", "作成・更新の時刻", "季節のひとこと", "季節の写真"]
       .every((x) => D1.includes(x)) && !/積み上げ|月のまとめ|「あの日」/.test(D1), D1.slice(0, 200));
   /* 「行数」（全文・3行・5行）は一枚の紙のときだけ効くので、時刻ごと（既定）では出さない（docs/thinking.md）。 */
-  t.check("日記は時刻ごと（既定）・表示行数は一枚のときだけ", /日記\s*時刻ごと/.test(D1) && !D1.includes("表示行数"), D1.slice(0, 200));
+  t.check("日記は時刻ごと（既定）・表示行数は一枚のときだけ", /表示形式\s*時刻ごと/.test(D1) && !D1.includes("表示行数"), D1.slice(0, 200));
   t.check("daily の一枚に書き出し（期間・年の本。月ぶんは外した）。日記を取り込む口は外した",
     !D1.includes("月ぶんを書き出す") && D1.includes("期間を選んで書き出す") && D1.includes("1年分の日記を書き出す") && !D1.includes("日記を取り込む") && !D1.includes("一年ぶんの積み上げ"), D1.slice(-200));
   await back();

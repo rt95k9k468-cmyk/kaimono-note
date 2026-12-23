@@ -129,7 +129,7 @@ const { open, checker } = require("./lib");
   await page.click(".wk-more");
   await page.waitForTimeout(300);
   a = await look();
-  c.check("ほかを開くと全部", a.rows.length === 9 && a.more[0] === "畳む", JSON.stringify(a.rows));
+  c.check("ほかを開くと全部", a.rows.length === 9 && a.more[0] === "閉じる", JSON.stringify(a.rows));
   c.check("昨日のまだのやることは今週に（日は書き換えない）", a.rows.includes("昨日の用事")
     && await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "昨日の用事").due === "2026-10-20"), JSON.stringify(a.rows));
 

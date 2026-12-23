@@ -99,7 +99,7 @@
   }
 
   function planPart(H) {
-    const month = mode === "month", sec = S().partOf("sc-plans", "予定", html`<button type="button" class="sc-h-link js-mode">${icon(month ? "list" : "calendar")}${month ? "一覧" : "カレンダー"}</button>`);
+    const month = mode === "month", sec = S().partOf("sc-plans", month ? "カレンダー" : "今後の予定", html`<button type="button" class="sc-h-link js-mode">${icon(month ? "list" : "calendar")}${month ? "一覧" : "カレンダー"}</button>`);
     sec.querySelector(".js-mode").addEventListener("click", () => { mode = month ? "list" : "month"; ym = day = ""; KN.motion.fire("select"); S().render(); });
     if (month) { sec.append(monthPart(H)); return sec; }
     const xs = plans(H), dated = xs.filter(([d]) => d), none = xs.filter(([d]) => !d), edge = shift(H.t, SPAN);
@@ -171,7 +171,7 @@
     if (!xs.length) return null;
     const sec = S().partOf("sc-inbox", "メモ", html`<span class="sc-n">${String(xs.length)}</span>`);
     sec.append(S().rowsOf(xs.map((x) => F().dot(F().row({ lead: F().ped("misc", 40, "tray"), title: x.text, sub: KN.util.formatDay(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => addSheet({ memo: x }), attrs: { id: x.id } }),
-      x.text, () => { L().remove("inbox", x.id); KN.ui.toast("メモを外しました", { action: { label: "元に戻す", onClick: () => L().restore("inbox", x.id) } }); }))));
+      x.text, () => { L().remove("inbox", x.id); KN.ui.toast("メモを削除しました", { action: { label: "元に戻す", onClick: () => L().restore("inbox", x.id) } }); }))));
     return sec;
   }
 

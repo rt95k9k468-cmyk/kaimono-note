@@ -95,7 +95,7 @@ const FORBIDDEN = [
   t.check("数を言わない（◯年分・◯件・◯回）", !/年分|件|回/.test(c.text), c.text);
   const hits = FORBIDDEN.filter((w) => c.text.includes(w));
   t.check("daily の禁止語に当たらない", !hits.length, hits.join(","));
-  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/のまとめ/.test(c.html), (c.html.match(/.{0,80}(arc-counts|のまとめ).{0,30}/) || [""])[0]);
+  t.check("月のまとめは出ない", !c.html.includes("arc-counts") && !/月のまとめ/.test(c.html), (c.html.match(/.{0,80}(arc-counts|のまとめ).{0,30}/) || [""])[0]);
 
   /* いまごろの前の年の頁を押す → 今年と同じ全文を読む紙（その日へは移らない）。 */
   await page.click("#screen-archive .ima-page[data-day='2024-09-29']");

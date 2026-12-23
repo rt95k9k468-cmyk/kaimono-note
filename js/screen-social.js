@@ -6,10 +6,10 @@
   const { html, node, raw, icon } = KN.util;
   const L = () => KN.store.social;
 
-  /* 面（docs/social/screen.md「骨組み」）：日付が先なら これから・過ぎたら 記録・だれとのことかは 人・日付の無い物は リスト。
+  /* 面（docs/social/screen.md「骨組み」）：日付が先なら これから（札の字は「予定」）・過ぎたら 記録・だれとのことかは 人・日付の無い物は リスト。
      頭の4つは帯の札、ほかは中から入る頁（up＝いまの札）。空の題は短く（tests/empty-no-text.js）。 */
   const FACES = [
-    { id: "home",   label: "これから", empty: "予定はありません" },
+    { id: "home",   label: "予定",     empty: "予定はありません" },
     { id: "log",    label: "記録",     empty: "記録はありません" },
     { id: "people", label: "人物",       empty: "登録はありません" },
     { id: "lists",  label: "リスト",   empty: "リストはありません" },
@@ -641,7 +641,7 @@
           const back = Array.isArray(h.greetings) ? h.greetings : [];
           L().update("households", h.id, { greetings: V.withGreeting(h, y, { [c.id]: !g[c.id] }) });
           KN.motion.fire("select");
-          KN.ui.toast(`${h.name}：${c.label}${g[c.id] ? "を外しました" : ""}`, { action: { label: "元に戻す", onClick: () => L().update("households", h.id, { greetings: back }) } });
+          KN.ui.toast(`${h.name}：「${c.label}」を${g[c.id] ? "取り消しました" : "記録しました"}`, { action: { label: "元に戻す", onClick: () => L().update("households", h.id, { greetings: back }) } });
         });
         row.append(b);
       }

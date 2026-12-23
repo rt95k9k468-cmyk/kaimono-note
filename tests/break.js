@@ -88,7 +88,7 @@ const AWAY = URL.replace("index.html", "manifest.webmanifest");
   await page.locator(".set-layer:last-child .set-row", { hasText: "ストレージ" }).first().click();
   await page.waitForTimeout(400);
   const dataText = await page.locator(".set-layer:last-child").innerText();
-  t.check("1 設定のバックアップに「記録の写し：…の状態」（B1）", /データの複製：\d+月\d+日 \d+:\d\dの状態/.test(dataText), dataText.slice(0, 200));
+  t.check("1 設定のバックアップに「記録の写し：…の状態」（B1）", /データの複製：\d+月\d+日 \d+:\d\d 時点/.test(dataText), dataText.slice(0, 200));
   await leaveSettings();
 
   /* 2. 大きな保存場所だけ消える */
