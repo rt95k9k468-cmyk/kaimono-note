@@ -479,7 +479,7 @@
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (o.busy && o.busy()) return;
       // 中の書ける欄は、書けるままにします。
-      if (e.target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.target.closest(`input, textarea, select, [contenteditable='true'], ${KN.motion.SCRUB}`)) return;   // 箱の札は、なぞって選ぶ
       // 字を選んでいる指は、払いではありません（KN.util.selecting）。
       if (KN.util.selecting(e)) return;
       if (o.ignore && e.target.closest(o.ignore)) return;

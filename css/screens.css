@@ -1507,7 +1507,7 @@
   color: var(--c-text-3);
 }
 
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; touch-action: pan-y; }   /* 横は、なぞって選ぶ（motion.js） */
 
 .seg-btn {
   padding: var(--sp-2);
@@ -3007,7 +3007,10 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 .pk-top { display: flex; align-items: baseline; gap: var(--sp-2); }
 .pk-name { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .pk-acts { display: flex; gap: var(--sp-5); }
-.pk-acts button { min-height: 44px; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-acts button { position: relative; isolation: isolate; min-height: 44px; color: var(--c-ink); font-size: var(--fs-md); font-weight: var(--fw-bold); }
+.pk-acts button[aria-pressed="true"] { color: var(--c-sel-on); }
+.pk-acts button[aria-pressed="true"]::before { content: ""; position: absolute; inset: 6px -10px; z-index: -1; border-radius: var(--r-sm); background: var(--c-sel); }
+.pk-row.is-picked .pk-name { color: var(--c-text-3); transition: color var(--m-state) var(--ease); }
 .pk-acts button:active { opacity: var(--press-fade); }
 /* これから（畳む）。その下の 待つ・いつか は小見出し。 */
 .wk-later { margin-top: var(--sp-2); }
@@ -3130,12 +3133,15 @@ button.tl-doneat { font: inherit; padding: 4px 2px; margin: -4px -2px; backgroun
 
 /* 線は、題を包んだ字の箱（ui.js の strike）の地で引く——字の幅ちょうどで、折れた題は行から行へ一本の筆で走る。
    速さは JS（--strike-ms。筆の速さは一定）。太さは済んだ姿（text-decoration）と同じ 2.5px、時間割は字と同じ灰。 */
-:is(.is-striking, .is-unstriking) > * .item-name > s {
+:is(.is-striking, .is-unstriking) > * .item-name > s, .wk-row > .wk-name > s {
   text-decoration: none;
   background: linear-gradient(var(--c-ln, var(--c-primary)) 0 0) 0 58% / 0 2.5px no-repeat;
   animation: tl-strike var(--strike-ms, var(--m-strike)) var(--ease-out) forwards;
 }
-.is-unstriking > * .item-name > s { background-position: 100% 58%; animation-direction: reverse; }
+:is(.is-unstriking > *, .is-unstriking) :is(.item-name, .wk-name) > s { background-position: 100% 58%; animation-direction: reverse; }
+/* 線を引き終えて、しまうまでその場で待つ姿（app.js の holdTick）。字の色は、すっと灰へ。 */
+.is-checked :is(.item-name, .wk-name), .wk-row.is-checked .wk-name { transition: color var(--m-state) var(--ease); }
+.wk-row.is-checked .wk-name { color: var(--c-text-3); text-decoration: line-through; }
 .tl-item { --c-ln: var(--c-text-2); }
 .tl-row .tl-item.is-unstriking .item-name { text-decoration: none; }
 @keyframes tl-strike { to { background-size: 100% 2.5px; } }
@@ -5178,7 +5184,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .pbar { display: grid; grid-template-columns: minmax(0, 8em) minmax(0, 1fr) minmax(3em, max-content); gap: 10px; align-items: center; font-size: var(--fs-md); color: var(--c-text); }
 .pbar-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .pbar-b { display: block; height: 8px; }
-.pbar-b > i { display: block; height: 100%; background: var(--c-ink-4); transform-origin: left center; scale: var(--w, 1) 1; animation: stack-grow var(--m-fill) var(--ease-out) both; }
+.pbar-b > i { display: block; height: 100%; background: var(--c-ink-4); transform-origin: left center; scale: var(--w, 1) 1; }
+.is-m-arrive .pbar-b > i { animation: stack-grow var(--m-fill) var(--ease-out) both; }
 .pbar.is-best .pbar-b > i { background: var(--c-primary-fill); }
 .pbar-y { text-align: right; font: 500 var(--fs-row) var(--font-num); white-space: nowrap; }
 .is-best .pbar-y { font-weight: var(--fw-bold); }

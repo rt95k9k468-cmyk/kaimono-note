@@ -7,6 +7,7 @@
      買うものの行も HOLD で持ち上がる。二本の指で別の行を押さえても持ち上がるのは一行で、離せば何も残らない。
      価格の棚は、検索で絞ったまま並べ替えても隠れた商品の席が動かない。
    - どこからでも戻る面（設定・social・ノート）・動いている途中の面と紙をつかむ、押す（捨てない・跳ばない）。
+   - 箱の札（期間ほか）は、押したままなぞっても選べる。外れて離せば元のまま。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
      ゆっくりでも幅の 1/4 引けば戻る。 */
@@ -370,6 +371,32 @@ const { open, checker, toShop } = require("./lib.js");
   c.check("価格：絞ったまま並べ替えても、隠れた商品の席は動かない（松五が先頭・竹は 1 と 3 のまま）",
     !!shelf && shelf.at[4] === 0 && shelf.at[1] === 1 && shelf.at[3] === 3 && shelf.at[0] === 2 && shelf.at[2] === 4,
     JSON.stringify(shelf && shelf.at));
+
+  /* ---------- 箱の札は、なぞって選べる ---------- */
+  const t = await open({ touch: true, viewport: { width: 428, height: 879 } }), tp = t.page, cdp = await tp.context().newCDPSession(tp);
+  await tp.evaluate(() => { for (let i = 0; i < 9; i++) KN.store.addWeight({ day: KN.util.dayKey(new Date(Date.now() - i * 864e5)), time: "07:00", kg: 60 + i / 10 }); KN.app.showScreen("diet"); });
+  await wait(900);
+  const spot = (i) => tp.evaluate((i) => { const b = document.querySelectorAll("#screen-diet .js-range .seg-btn")[i]; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i);
+  const lit = () => tp.evaluate(() => [[...document.querySelectorAll("#screen-diet .js-range .seg-btn")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.id).join(), KN.store.get().settings.dietRange || 7, document.querySelector("#head .topbar-dayrow").dataset.dayKey === KN.util.todayKey()].join(" "));
+  const slide = async (b) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...b, id: 1 }] }); await wait(30); };
+  await spot(0); await wait(200);
+  const s0 = await spot(0), s2 = await spot(2);
+  const before = await lit();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...s0, id: 1 }] });
+  for (let i = 1; i <= 8; i++) await slide({ x: s0.x + (s2.x - s0.x) * i / 8, y: s0.y });
+  const half = await lit();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(500);
+  const after = await lit();
+  c.check("箱の札：なぞると選んだ地が指に付いてきて、離した札に決まる（日はめくれない）", before === "7 7 true" && half === "90 7 true" && after === "90 90 true", JSON.stringify({ before, half, after }));
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...s2, id: 1 }] });
+  for (let i = 1; i <= 6; i++) await slide({ x: s2.x - 16 * i, y: s2.y });
+  const over = await lit();
+  for (let i = 1; i <= 6; i++) await slide({ x: s2.x - 96, y: s2.y - 14 * i });
+  const out = await lit();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(400);
+  c.check("箱の札：上へ外れて離せば、元の札のまま", over !== "90 90 true" && out === "90 90 true" && (await lit()) === "90 90 true", JSON.stringify({ over, out, end: await lit() }));
+  errors.push(...t.errors);
+  await t.browser.close();
 
   c.check("エラーが無い", !errors.length, errors.join(" | "));
   await browser.close();

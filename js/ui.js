@@ -1014,16 +1014,30 @@
     if (!e || e === document.body || !e.closest || typingField(e) || !window.CSS || !CSS.escape) return;
     held = snap(e);
   }
-  function rehold() {
+  function rehold(follow) {
     const h = held, now = document.activeElement;
     if (!h || (h.el.isConnected && !h.el.closest("[inert]"))) return;   // まだ居る（定まる札は inert で残る。screen-todo の landTo）
     held = null;
     if ((now && now !== document.body) || !h.scope || !h.scope.isConnected) return;   // ほかへ移った・紙ごと閉じた
     const list = peers(h), same = h.key ? findAgain(h) : null;
-    const el = same && list.indexOf(same) === h.at ? same : (h.at >= 0 && list[Math.min(h.at, list.length - 1)]) || same;
+    const el = same && (follow === true || list.indexOf(same) === h.at) ? same : (h.at >= 0 && list[Math.min(h.at, list.length - 1)]) || same;
     if (!el) return;
     el.focus({ preventScroll: true });
     hold(el);
+  }
+  /** 済ませた行（gone）をまとめて片づける組み直しのあいだも、カーソルを落とさない（app.js の settleTicks）。
+      済ませた行に居たなら次のまだの行へ、ほかの行に居たならその行のまま。 */
+  function keepCursor(gone, paint) {
+    const a = document.activeElement, away = (x) => gone.some((r) => r.contains(x));
+    hold(a);
+    if (held && away(a)) {
+      const list = peers(held), at = held.at, rest = list.filter((x) => !away(x));
+      hold(rest.find((x) => list.indexOf(x) > at) || rest[rest.length - 1] || a);
+    }
+    leaving = gone;
+    paint();
+    leaving = null;
+    rehold(true);
   }
   document.addEventListener("click", () => { hold(document.activeElement); if (held) requestAnimationFrame(rehold); }, true);
   document.addEventListener("focusin", (e) => { if (held && e.target !== held.el) held = null; });
@@ -1576,32 +1590,59 @@
      全部の行がいっせいに現れて、ただのちらつきになる。新しい行が半分を超えたら黙って置き換える。
      長さと曲線は辞書の `--m-settle`・`--ease-settle`（docs/motion.md）。 */
 
+  /* 済ませた行を片づける組み直し（keepCursor）のあいだだけ、その行たち。 */
+  let leaving = null;
+  /** 見えているか（送る器の窓の中）。片づける行のうち、見えていないものは動かして見せない。 */
+  function inWindow(el) {
+    const b = el.getBoundingClientRect(), scr = el.closest(".screen"), sc = scr && KN.app.scrollerOf(scr);
+    const w = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    return b.bottom > w.top && b.top < w.bottom;
+  }
+
   function flipRows(host, selector) {
     if (!host) return () => {};
     /* 動きを減らす設定なら、測りもしません（transition は base.css が
        瞬時にしますが、測って書いて消す往復そのものが無駄なので）。 */
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return () => {};
-    }
+    const calm = KN.motion.still();
+    if (calm && !leaving) return () => {};
     /* 位置は**送る器の窓から**測る（画面の上からではなく）。暦が伸びると紙ごと下がり、それは #panes の動きが補う——
        画面の上から測ると、動いていない行まで動いたと読んで二重に補い、行だけが一日の帯の上へ跳んでから
        違う速さで戻る。入れ物（host）から測るのも違う：済ませた行が上の頁へ入って
        送り位置を合わせる道（screen-todo の doneRest）で、画面では動いていない行を動いたと読む。 */
-    const frame = () => {
+    const scroller = () => {
       const scr = host.closest && host.closest(".screen");
       const sc = scr && KN.app && KN.app.scrollerOf ? KN.app.scrollerOf(scr) : null;
-      return (sc && sc.isConnected ? sc : host).getBoundingClientRect().top;
+      return sc && sc.isConnected ? sc : null;
     };
+    const frame = () => (scroller() || host).getBoundingClientRect().top;
     const first = new Map();
     const top0 = frame();
+    let eye = leaving ? "" : null;   // 見えているいちばん上の行（片づける行なら、合わせない）
     host.querySelectorAll(selector).forEach((el) => {
       const id = el.dataset.flip, held = el.__from;   // __from … 手で運んできた行は、離した所から（時間割の drop）
       if (held != null) delete el.__from;
-      if (id) first.set(id, (held != null ? held : el.getBoundingClientRect().top) - top0);
+      if (!id) return;
+      const b = el.getBoundingClientRect();
+      first.set(id, (held != null ? held : b.top) - top0);
+      if (eye === "" && b.bottom > top0 + 1 && id[0] !== ":") eye = leaving.some((r) => r.contains(el) || el.contains(r)) ? null : id;
     });
+    /* 見えている所より上だけで片づいたら、送りを合わせて、見ている行を動かさない（iPhone の表と同じ）。
+       組み直したあと、測る前に一度（settle の頭。先に測る画面は still() を呼ぶ）。 */
+    const still = () => {
+      const id = eye, sc = id && scroller();
+      eye = null;
+      const el = sc && [...host.querySelectorAll(selector)].find((x) => x.dataset.flip === id);
+      const by = el ? el.getBoundingClientRect().top - frame() - first.get(id) : 0;
+      if (Math.abs(by) >= 1) sc.scrollTop += by;
+    };
 
-    return () => {
+    const settle = () => {
       const rows = [...host.querySelectorAll(selector)].filter((el) => el.dataset.flip);
+      /* 前の絵に居た行は、入ってくる動き（.item-wrap の m-add）を見送る（組み直すたびに一覧ごと瞬き、FLIP の transform にも勝つ。
+         測る前に——最初のコマは下へずれている）。 */
+      rows.forEach((el) => { if (el.classList.contains("item-wrap") && first.has(el.dataset.flip)) el.style.animation = "none"; });
+      still();
+      if (calm) return;
       if (!rows.length || !first.size) return;
       // 半分より多くが新顔なら、これは編集ではなく行き先の変更です（数えるのは行だけ。頭と旗の印は : で始まる）。
       const own = rows.filter((el) => el.dataset.flip[0] !== ":");
@@ -1653,6 +1694,8 @@
         }, ms + 30);
       });
     };
+    settle.still = still;
+    return settle;
   }
 
   /* 紙の中で段が増える・減るとき、跳ばずに寄せる。押した拍の前後で居場所を測り、紙の背を伸び縮みさせ、動いた段は
@@ -1714,8 +1757,9 @@
   }
   /** 題に線を引く（off … 線を消す）。線は字の幅ちょうどで、折れた題は行から行へ走る。返すのは長さ（ms。筆の速さは一定）。 */
   function strike(row, off) {
-    const t = row.querySelector(".item-name"), s = document.createElement("s");
+    const t = row.querySelector(".item-name, .wk-name"), s = document.createElement("s");
     if (!t) return KN.motion.ms("--m-check");
+    unstrike(row);
     s.append(...t.childNodes);
     t.append(s);
     const w = [...s.getClientRects()].reduce((n, r) => n + r.width, 0);
@@ -1723,6 +1767,11 @@
     row.style.setProperty("--strike-ms", `${ms}ms`);
     row.classList.add(off ? "is-unstriking" : "is-striking");
     return ms;
+  }
+  /** 引いた線を外して、題を元の字へ（行を組み直さずに使い続けるとき）。 */
+  function unstrike(row) {
+    row.classList.remove("is-striking", "is-unstriking");
+    row.querySelectorAll(".item-name > s, .wk-name > s").forEach((s) => s.replaceWith(...s.childNodes));
   }
 
   /* ---------------- ほかの操作（⋯ の中身） ----------------
@@ -3237,6 +3286,6 @@
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
     swipeActions, wireSearch, focusNow, pressAt,
-    burst, strike, flipRows, sendToDay, parkSearch, revealSearch, ride,
+    burst, strike, unstrike, flipRows, keepCursor, inWindow, sendToDay, parkSearch, revealSearch, ride,
   };
 })();

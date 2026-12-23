@@ -259,7 +259,9 @@
   }
 
   /** 店ごとの値段を棒で比べる（docs/redesign.md R5）。長さは一番高い値段に対して、最安は比べたときだけ刷り色。
-      買うものの右の段・価格の行で同じ一つ（品物の紙は行の中に同じ棒）。押せる器の中に置けるよう span だけ。 */
+      買うものの右の段・価格の行で同じ一つ（品物の紙は行の中に同じ棒）。押せる器の中に置けるよう span だけ。
+      0 から伸びるのは面に入ったとき（css の .is-m-arrive）だけ。組み直しで動くのは、前に見せた長さと変わった棒だけ。 */
+  const barWas = new Map();
   function bars(product) {
     const prices = store.currentPrices(product);
     const max = prices.length ? prices[prices.length - 1].price || 1 : 1;
@@ -267,6 +269,11 @@
     prices.forEach((pr, i) => {
       const st = store.getStore(pr.storeId);
       box.append(node(html`<span class="pbar ${i === 0 && prices.length > 1 ? "is-best" : ""}"><span class="pbar-s">${st.name}</span><span class="pbar-b"><i style="--w:${(pr.price / max).toFixed(3)}"></i></span><span class="pbar-y">${yen(pr.price)}</span></span>`));
+      const key = `${product.id}/${pr.storeId}`, was = barWas.get(key), now = (pr.price / max).toFixed(3), M = KN.motion;
+      barWas.set(key, now);
+      if (!was || was === now || M.still()) return;
+      const bar = box.lastElementChild.querySelector("i");
+      queueMicrotask(() => bar.animate({ scale: [`${was} 1`, `${now} 1`] }, { duration: M.ms("--m-fill"), easing: M.ease("--ease-out") }));   // 画面に入ってから（docs/traps.md「node() で作った物」）
     });
     return box;
   }

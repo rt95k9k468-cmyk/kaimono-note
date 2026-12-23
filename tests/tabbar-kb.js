@@ -8,6 +8,7 @@
    - 紙は鍵盤に連れて滑る（ui.js の ride）：寸法が一度に変わっても、紙は前の姿から着く所へ送る（跳ばない）。背丈の
      同じ紙は translate だけ・縮む背の高い紙は top と height（毎コマ kn-ride）・下がるときも前の上端から。小さな言い直しと
      「動きを減らす」では送らない。
+   - さがす欄：当たりを送り始めたら鍵盤をしまう（純正の「さがす」と同じ）。打つ紙の欄は上へ送っても残る。
    visualViewport は偽物に差し替えて、キーボードの高さを外から決める。 */
 const { open, checker, toShop } = require("./lib");
 
@@ -215,6 +216,38 @@ const H = 844;
     }
     await closeSheet();
   }
+  /* さがす欄：当たりを送り始めたら、どちら向きでも鍵盤をしまう（純正の「さがす」と同じ）。横・欄の中からは、そのまま。
+     打つ紙の欄は、上へ送ってもしまわない（読み返しながら打てる）。 */
+  const drag = (from, dx, dy) => page.evaluate(([sel, dx, dy]) => {
+    const el = document.querySelector(sel), b = el.getBoundingClientRect(), x = b.left + 60, y = b.top + 10;
+    const send = (type, x, y) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+      touches: type === "touchend" ? [] : [new Touch({ identifier: 1, target: el, clientX: x, clientY: y })] }));
+    send("touchstart", x, y);
+    for (let i = 1; i <= 4; i++) send("touchmove", x + dx * i / 4, y + dy * i / 4);
+    send("touchend", x, y);
+    return /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+  }, [from, dx, dy]);
+  const seek = async () => {
+    await page.evaluate(() => { const i = document.querySelector("#screen-list .js-search"); if (i.closest("[hidden]")) document.querySelector(".js-search-btn").click(); i.focus(); window.__kb({ h: 470, inner: 470 }); });
+    await page.waitForTimeout(250);
+  };
+  await page.evaluate(() => { for (let i = 0; i < 12; i++) KN.store.addItem(KN.store.addProduct({ name: `さがす品${i}` }).id); KN.app.showScreen("list"); });
+  await page.waitForTimeout(500);
+  const kept = [], put = [];
+  for (const [dx, dy] of [[30, 4], [0, 8]]) { await seek(); kept.push(await drag("#screen-list .item-wrap", dx, dy)); }
+  await seek(); kept.push(await drag("#screen-list .js-search", 0, 30));
+  for (const dy of [-30, 30]) { await seek(); put.push(await drag("#screen-list .item-wrap", 0, dy)); }
+  c.check("さがす：当たりを上へ・下へ送り始めたら鍵盤をしまう（横・小さな揺れ・欄の中からは、そのまま）",
+    kept.every(Boolean) && !put.some(Boolean), JSON.stringify({ kept, put }));
+  await page.evaluate(() => window.__kb(null));
+  await page.waitForTimeout(300);
+  await open2(true);
+  await page.evaluate(() => { document.querySelector(".sheet.is-open :is(input, textarea)").focus(); window.__kb({ h: 470, inner: 470 }); });
+  await page.waitForTimeout(500);
+  c.check("打つ紙の欄は、中身を上へ送っても鍵盤が残る", await drag(".sheet.is-open .sheet-body", 0, -30));
+  await page.evaluate(() => window.__kb(null));
+  await closeSheet();
+
   const log = await page.evaluate(() => KN.errlog.text().split("\n").find((l) => l.startsWith("キーボード |")) || "");
   c.check("困ったときの記録に、キーボードの寸法が届いた時が載る（数だけ）", /^キーボード \| 出 \d+ms \d+/.test(log), log);
 

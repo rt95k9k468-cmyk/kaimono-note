@@ -2213,7 +2213,7 @@
 
     const wrap = node(html`
       <article class="item-wrap todo-wrap"
-               data-todo-id="${t.id}" style="--cat:${colorOf(t, groups)}"></article>
+               data-todo-id="${t.id}" data-flip="${t.id}" style="--cat:${colorOf(t, groups)}"></article>
     `);
     KN.ui.rowMenu(wrap, () => rowMenuOf(t.id, wrap));
 
@@ -2269,9 +2269,9 @@
     return wrap;
   }
 
-  /* いま動いている行。二度押しで二重に走らせないための札。landing は済ませた札（landFrom）。 */
+  /* いま動いている行。二度押しで二重に走らせないための札。landing は済ませた札の並び（landFrom）。 */
   const finishing = new Set();
-  let landing = null;
+  let landing = [];
 
   /* 完了ボタンの長押し＝「できなかった」（−）で終わらせる（手順の長押しと同じ 500ms）。確定したあとの同じ指の
      click は、描き直しで新しいボタンに届くので、todo の id で見張って tick の頭で弾く（新しい pointerdown で消す）。 */
@@ -2294,14 +2294,15 @@
       timer = setTimeout(() => {
         clear();   // 決まったら揺れはもう見ない（丸が描き直しで消えると pointerup が届かず、document の見張りが残った）
         const t = store.getTodo(id);
-        if (!t || t.done || finishing.has(id)) return;
+        const row = rowOfCheck(btn);
+        if (!t || t.done || finishing.has(id) || KN.app.heldTick(row)) return;
         todoHoldAt.set(id, Date.now());
         KN.motion.fire("warn", btn);
-        const res = store.skipTodo(id);
-        if (!res) return;
-        const acts = [{ label: "元に戻す", onClick: res.undo }];
-        KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, { actions: acts,
-          say: `「${t.title}」を「できなかった」にしました` });
+        const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, {
+          actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を「できなかった」にしました` });
+        if (!row) { say(store.skipTodo(id)); return; }
+        btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
+        finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
       }, 500);
     });
     btn.addEventListener("pointerup", clear);
@@ -2313,76 +2314,89 @@
     }, { passive: true });   // 指は丸の外へ少しはみ出しても続ける
   }
 
+  /** ✓の行：時間割の札・週の面の行・一覧の行。題に線を引く所（字を持つ箱）は、札なら中の .tl-item。 */
+  const rowOfCheck = (btn) => btn.closest(".tl-row") || btn.closest(".wk-row, .item");
+  const lineOf = (row) => row.querySelector(".tl-item") || row;
+
   function tick(id, checkEl) {
     if (finishing.has(id)) return;
     const heldAt = todoHoldAt.get(id);
     if (heldAt && Date.now() - heldAt < 2000) return;   // 長押しを決めた同じ指の click
+    const row = checkEl && rowOfCheck(checkEl), held = row && KN.app.heldTick(row);
+    if (held) { if (!held.twice) takeBack(held, checkEl); return; }
     const t = store.getTodo(id);
-    const wasDone = t.done;
-    const row = checkEl && checkEl.closest(".item");
 
-    /* 時間割の札：題に線が引かれ丸がひと回りしてから store を書く。今日なら札は下の済ませたものの行へ定まり（landTo）、
-       ほかの日はその場で本物の線に。くり返しも同じ動き（今日に記録が残り、元は次の日へ）。 */
-    const tl = checkEl && checkEl.closest(".tl-row");
-    if (tl) {
-      const item = tl.querySelector(".tl-item");
-      const node0 = tl.querySelector(".tl-ico");
+    /* 外すとき：札は線を引き戻してから、ほかの行はその場で。 */
+    if (t.done) {
+      const item = row && lineOf(row), ico = row && row.querySelector(".tl-ico");
+      const back = () => { finishing.delete(id); store.toggleTodo(id); };
+      if (!ico) { haptic(12); back(); return; }
       finishing.add(id);
-      checkEl.setAttribute("aria-checked", String(!wasDone));
-      let wait = KN.motion.ms("--m-check");
-      if (wasDone) {
-        KN.motion.fire("uncheck");
-        KN.ui.strike(item, true);
-        node0.classList.add("is-unpop");
-      } else {
-        wait = KN.ui.strike(item);
-        KN.motion.fire("check");
-        /* 下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
-        KN.app.pokeTab("todo");
-        node0.classList.add("is-pop");
-        tl.classList.add("is-flash");
-        KN.ui.burst(checkEl);
-      }
-      setTimeout(() => {
-        finishing.delete(id);
-        tl.classList.remove("is-flash");
-        item.style.removeProperty("--strike-ms");
-        landing = wasDone ? null : landFrom(id, tl);   // 定まる（下の landTo）
-        const res = store.toggleTodo(id);      // ここで組み直され、本物の線に変わります
-        landing = null;
-        if (!wasDone) sayDone(t, res);
-      }, wait);
+      checkEl.setAttribute("aria-checked", "false");
+      KN.motion.fire("uncheck");
+      KN.ui.strike(item, true);
+      ico.classList.add("is-unpop");
+      setTimeout(back, KN.motion.ms("--m-check"));
       return;
     }
 
-    /* 外すときは、これまでどおりその場で。戻す動きに見せ場は要りません。 */
-    if (wasDone || !row) {
-      const res = store.toggleTodo(id);
-      haptic(wasDone ? 12 : [16, 40, 16]);
-      if (!wasDone && checkEl) KN.ui.burst(checkEl);
-      if (!wasDone) sayDone(t, res);
-      return;
-    }
+    if (!row) { sayDone(t, store.toggleTodo(id)); return; }
 
-    /* 済ませるときは、行が光ってから動く（済ませたことを見せてから、消す・次の日へ送る）。 */
-    finishing.add(id);
-    haptic([16, 40, 16]);
-    checkEl.setAttribute("aria-checked", "true");   // 指にはすぐ応える
+    /* 済ませるとき：丸がひと回りして、下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
+    KN.motion.fire("check");
     KN.app.pokeTab("todo");
     KN.ui.burst(checkEl);
+    const ico = row.querySelector(".tl-ico");
+    if (ico) ico.classList.add("is-pop");
+    row.classList.add(ico ? "is-flash" : "is-glow");
+    finish(row, checkEl, () => store.toggleTodo(id), { id }, (res) => sayDone(t, res));
+  }
 
-    /* 繰り返しは次の設定日へ滑る（消えると「終わった」に見える）。光の色は行の --cat。 */
-    const repeating = !!t.repeat;
-    row.classList.add("is-glow");
+  /** 押した行をその場で済ませる（✓も、長押しの −も）：題に線が走り、行は残る。書くのは押した拍、しまうのは最後に押して
+      から一拍おいて（app.js の holdTick）。くり返しも同じ（今日に記録が残り、元は次の日へ）。 */
+  function finish(row, checkEl, write, more, say) {
+    const item = lineOf(row), ms = KN.ui.strike(item);
+    checkEl.setAttribute("aria-checked", "true");
+    sheetSig = null;   // 行に手を入れたので、次は組み直す（取り消して元どおりでも）
+    const h = KN.app.holdTick(row, write, { ms, away: putAway, ...more });
+    h.say = setTimeout(() => {
+      KN.ui.unstrike(item);
+      row.classList.remove("is-flash", "is-glow");
+      item.classList.add("is-checked");
+      if (row.querySelector(".tl-ico")) row.classList.add("is-done");
+      say(h.res);
+    }, ms);
+  }
 
-    setTimeout(() => {
-      row.classList.add(repeating ? "is-sliding" : "is-finishing");
-      setTimeout(() => {
-        finishing.delete(id);
-        const res = store.toggleTodo(id);      // ここで初めて組み直されます
-        sayDone(t, res);
-      }, repeating ? 300 : 240);
-    }, 260);
+  /** 待っている行をもう一度押した：書き戻して、行はその場で元の姿へ。 */
+  function takeBack(h, checkEl) {
+    const item = lineOf(h.row), ico = h.row.querySelector(".tl-ico");
+    clearTimeout(h.say);
+    checkEl.setAttribute("aria-checked", "false");
+    if (h.res.skipped) checkEl.querySelector("svg").outerHTML = KN.icons.svg("check");
+    KN.motion.fire("uncheck");
+    item.classList.remove("is-checked");
+    h.row.classList.remove("is-flash", "is-glow", "is-done");
+    if (ico) ico.classList.remove("is-pop");
+    const ms = KN.ui.strike(item, true);
+    setTimeout(() => KN.ui.unstrike(item), ms);
+    KN.app.holdTick(h.row, h.res.undo, { ms, off: true });
+  }
+
+  /** 済ませた行をまとめてしまう。札は下の済ませたものの行へ定まり（landTo）、一覧の行は薄れて消えるか次の日へ滑る
+      （くり返し。消えると「終わった」に見える）。 */
+  function putAway(rows, paint) {
+    const gone = rows.filter((h) => h.row.matches(".item"));
+    gone.forEach((h) => {
+      h.row.classList.add(h.res.repeated ? "is-sliding" : "is-finishing");
+      h.row.parentElement.removeAttribute("data-flip");   // 去った行は、次の日の棚に新しく立つ（元の場所から滑らせない）
+    });
+    const done = () => {
+      landing = rows.map(landFrom).filter(Boolean);
+      paint();
+      landing = [];
+    };
+    if (gone.length) setTimeout(done, gone.some((h) => h.res.repeated) ? 300 : 240); else done();
   }
 
   /** 「やった記録」を取り消します。記録を消して、繰り返しを今日へ戻します。 */
@@ -2523,7 +2537,7 @@
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
     const at = face + shownDay(), settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
-      : KN.ui.flipRows(els.body, ".tl-row, .tl-done-row, .tl-now, .wk-week > [data-flip]");   // 済ませた札は下の済ませたものの行へ滑る
+      : KN.ui.flipRows(els.body, ".tl-row, .tl-done-row, .tl-now, .wk [data-flip], .item-wrap, .todo-head");   // 済ませた札は下の済ませたものの行へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
     const q = query;
@@ -2618,6 +2632,7 @@
       sheetSig = sheetDigest(shownDay());
       const rest = doneRest(KN.app.scrollerOf(root));
       restoreTop(keepTop >= restWas - 2 ? Math.max(0, keepTop + rest - restWas) : keepTop);
+      if (settle.still) settle.still();
       const land = landTo(), ax = track.querySelector(".tl-axis");   // 測るのは settle の前に
       if (ax && ax.__paint) ax.__paint();   // 旗も行と一緒に滑るよう、先に立てる
       settle();
@@ -2649,6 +2664,7 @@
     });
 
     if (closed.length) shelves.append(archiveSection(closed));
+    shelves.querySelectorAll("[data-group]").forEach((g) => { g.firstElementChild.dataset.flip = `:${g.dataset.group}`; });   // 頭も行と一緒に滑る
     if (shelves !== sheet) wireShelfSwipe(sheet, shelves);
     restoreTop(keepTop);
     settle();
@@ -3096,6 +3112,10 @@
       main.append(ruled(after.__axis, after));
       side.append(laterBlock(tasks, dues, marked, w.from, nx.to));
     }
+    /* 行が減ったぶん、下の行・見出し・物差しも一緒に滑って上がる（flipRows。: で始まるのは、行でない印）。 */
+    el.querySelectorAll(".wk-row[data-id]").forEach((r) => { r.dataset.flip = r.dataset.id; });
+    el.querySelectorAll(".wk-h, .wk-more, .wk-past, .wk-sum").forEach((h) => { h.dataset.flip = `:${h.textContent}`; });
+    el.querySelectorAll(".wk-ruled").forEach((r) => { r.querySelector(".wk-ax").dataset.flip = `:x${r.querySelector("[data-day]").dataset.day}`; });
     el.addEventListener("click", (e) => {
       const sc = e.target.closest(".js-social");
       if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
@@ -3267,21 +3287,20 @@
     return groups.filter((g) => g[2].length).map(([key, title, rows]) => ({ key, title, rows }));
   }
 
-  /** 選ぶ紙（今週の「選ぶ」から ふくらむ小窓）。各行に 今週へ・今日へ・いつかへ。選んだ行は消える。
-      見直すの組の頭の「一件ずつ」は、前の頭の一行の見直しの小窓（今日の面の頭からここへ移した）。 */
+  /** 選ぶ紙（今週の「選ぶ」から ふくらむ小窓）。各行に 今週へ・今日へ・いつかへ。選んだ行は、行き先に印を付けて
+      その場に残す（消して詰めると、続けて選ぶ指が別の行に当たる）。もう一度押せば取り消し、別の行き先を押せば
+      そちらへ。居なくなるのは次に開いたとき。みな選んだら閉じる。見直すの組の頭の「一件ずつ」は、前の頭の一行の見直しの小窓（今日の面の頭からここへ移した）。 */
   function pickSheet(anchor) {
     const box = node(html`<div class="pick-week"></div>`);
     let pop = null;
-    const say = (msg, undo) => {
-      haptic();
-      KN.motion.fire("save");
-      KN.ui.toast(msg, { action: { label: "元に戻す", onClick: undo } });
+    const chosen = new Map();   // 用事の id → { to, undo }
+    const mark = (row) => {
+      const c = chosen.get(row.dataset.id);
+      row.classList.toggle("is-picked", !!c);
+      row.querySelectorAll("[data-to]").forEach((b) => b.setAttribute("aria-pressed", String(!!c && c.to === b.dataset.to)));
     };
-    function paint() {
-      const groups = pickGroups(todayKey());
-      if (!groups.length) { if (pop) pop.close(); return; }
-      box.innerHTML = "";
-      groups.forEach((g) => {
+    const paint = () => {
+      pickGroups(todayKey()).forEach((g) => {
         box.append(node(html`<h3 class="pk-h" data-group="${g.key}">${g.title}${g.key === "review"
           ? html`<button type="button" class="pk-review">1件ずつ確認${icon("chevron")}</button>` : ""}</h3>`));
         g.rows.forEach((t) => box.append(node(html`
@@ -3296,21 +3315,27 @@
           </div>
         `)));
       });
-      if (pop) pop.place();
-    }
+      box.querySelectorAll(".pk-row").forEach(mark);
+    };
     box.addEventListener("click", (e) => {
       if (e.target.closest(".pk-review")) {
         if (pop) pop.close();
         setTimeout(() => reviewSheet(document.querySelector("#screen-todo .wk-pick") || anchor), 40);
         return;
       }
-      const b = e.target.closest("[data-to]");
-      const t = b && store.getTodo(b.closest("[data-id]").dataset.id);
+      const b = e.target.closest("[data-to]"), row = b && b.closest("[data-id]");
+      const t = row && store.getTodo(row.dataset.id);
       if (!t) return;
-      const to = b.dataset.to;
-      if (to === "someday") say(`「${t.title}」を「いつか」に移動しました`, store.pickSomeday(t.id));
-      else say(`「${t.title}」を${to === "today" ? "今日" : "今週"}に追加しました`, store.pickWeek(t.id, to === "today"));
-      paint();
+      const to = b.dataset.to, was = chosen.get(t.id);
+      const off = () => { const c = chosen.get(t.id); chosen.delete(t.id); if (c) c.undo(); mark(row); };
+      if (was) off();
+      if (was && was.to === to) { KN.motion.fire("uncheck"); return; }
+      chosen.set(t.id, { to, undo: to === "someday" ? store.pickSomeday(t.id) : store.pickWeek(t.id, to === "today") });
+      mark(row);
+      haptic();
+      KN.motion.fire("save");
+      KN.ui.toast(`「${t.title}」を${{ someday: "「いつか」に移動", today: "今日に追加", week: "今週に追加" }[to]}しました`, { action: { label: "元に戻す", onClick: off } });
+      if (chosen.size === box.querySelectorAll(".pk-row").length) setTimeout(() => { if (pop && chosen.size === box.querySelectorAll(".pk-row").length) pop.close(); }, 900);
     });
     paint();
     if (!box.childElementCount) return;
@@ -6307,52 +6332,51 @@
   }
 
   /* 定まる（構7①・docs/motion.md の辞書）：済ませた札（その要素）が一覧の行の題へ縮み薄れ、行が濃くなる。
-     測るのは押した拍（landFrom）と、組んだあと settle の前（landTo）。減らす設定では何もしない。 */
-  function landFrom(id, card) {
-    const list = card.parentNode;
-    if (KN.motion.still() || !list || !list.classList.contains("tl-list")) return null;
-    return { id, card, at: card.getBoundingClientRect(), top: list.getBoundingClientRect().top,
-      had: new Set([...els.body.querySelectorAll(".tl-done-row")].map((r) => r.dataset.flip)) };
+     測るのは組み直す直前（landFrom）と、組んだあと settle の前（landTo）。減らす設定では何もしない。
+     続けて済ませた札は、まとめて定まる。 */
+  function landFrom({ id, row, res }) {
+    const list = row.parentNode;
+    if (KN.motion.still() || !list || !list.classList.contains("tl-list") || !KN.ui.inWindow(row)) return null;
+    /* くり返しの記録は別の id（doneId）。前の絵に居ない新顔なので、flipRows は滑らせない。 */
+    return { id: res.doneId || id, fresh: res.repeated, card: row, at: row.getBoundingClientRect(), top: list.getBoundingClientRect().top };
   }
   function landTo() {
-    const l = landing;
-    landing = null;
-    if (!l || l.card.isConnected) return null;
+    const gone = landing.filter((l) => !l.card.isConnected);
+    landing = [];
+    if (!gone.length) return null;
     const rows = [...els.body.querySelectorAll(".tl-done-row")];
-    const fresh = rows.filter((r) => !l.had.has(r.dataset.flip));   // くり返しの記録は別の id
-    const row = rows.find((r) => r.dataset.flip === l.id) || (fresh.length === 1 ? fresh[0] : null);
-    const slide = row && row.closest(".day-slide"), list = slide && slide.querySelector(".tl-list");
-    if (!list) return null;
-    const to = (row.querySelector(".tl-open") || row).getBoundingClientRect(), lt = list.getBoundingClientRect().top;
-    return () => {
-      const g = l.card, a = l.at, dy = l.top - lt;   // 新しい物差しが上下したぶん、押した拍の場所へ戻す
-      g.querySelectorAll(".is-striking, .is-pop").forEach((x) => x.classList.remove("is-striking", "is-pop"));
-      const item = g.querySelector(".tl-item");
-      if (item) item.classList.add("is-checked");
-      g.classList.add("is-done");
-      g.removeAttribute("data-flip");
-      g.removeAttribute("data-todo-id");
-      g.setAttribute("aria-hidden", "true");
-      g.inert = true;
-      Object.assign(g.style, { pointerEvents: "none", animation: "none", transition: "none", transformOrigin: "0 0" });
-      list.append(g);
-      const k = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
-      const fade = { duration: k.duration, easing: KN.motion.ease("--ease-out") };
-      const run = g.animate([{ transform: `translate(0px, ${dy}px)` }, { transform:
-        `translate(${to.left - a.left}px, ${to.top - a.top + dy}px) scale(${to.width / a.width}, ${to.height / a.height})` }],
-      { ...k, fill: "forwards" });
-      g.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: "forwards" });
-      row.animate([{ opacity: 0 }, { opacity: 1 }], fade);
-      if (row.dataset.flip !== l.id) {   // 新顔は flipRows が滑らせないので、ここで札の場所から
-        row.classList.remove("is-arriving");
-        row.animate([{ transform: `translateY(${a.top - to.top}px)` }, { transform: "none" }], k);
-      }
-      let over = false;
-      const end = () => { if (!over) { over = true; g.remove(); } };
-      run.onfinish = end;
-      run.oncancel = end;
-      setTimeout(end, k.duration + 200);
-    };
+    const went = gone.map((l) => {
+      const row = rows.find((r) => r.dataset.flip === l.id);
+      const slide = row && row.closest(".day-slide"), list = slide && slide.querySelector(".tl-list");
+      return list && { ...l, row, list, to: (row.querySelector(".tl-open") || row).getBoundingClientRect(), dy: l.top - list.getBoundingClientRect().top };
+    }).filter(Boolean);
+    return went.length ? () => went.forEach(land) : null;
+  }
+  /** dy … 新しい物差しが上下したぶん、押した拍の場所へ戻す。 */
+  function land({ card: g, at: a, fresh, row, list, to, dy }) {
+    g.querySelectorAll(".is-pop").forEach((x) => x.classList.remove("is-pop"));
+    g.removeAttribute("data-flip");
+    g.removeAttribute("data-todo-id");
+    g.setAttribute("aria-hidden", "true");
+    g.inert = true;
+    Object.assign(g.style, { pointerEvents: "none", animation: "none", transition: "none", transformOrigin: "0 0" });
+    list.append(g);
+    const k = { duration: KN.motion.ms("--m-settle"), easing: KN.motion.ease("--ease-settle") };
+    const fade = { duration: k.duration, easing: KN.motion.ease("--ease-out") };
+    const run = g.animate([{ transform: `translate(0px, ${dy}px)` }, { transform:
+      `translate(${to.left - a.left}px, ${to.top - a.top + dy}px) scale(${to.width / a.width}, ${to.height / a.height})` }],
+    { ...k, fill: "forwards" });
+    g.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, fill: "forwards" });
+    row.animate([{ opacity: 0 }, { opacity: 1 }], fade);
+    if (fresh) {   // flipRows が滑らせないので、ここで札の場所から
+      row.classList.remove("is-arriving");
+      row.animate([{ transform: `translateY(${a.top - to.top}px)` }, { transform: "none" }], k);
+    }
+    let over = false;
+    const end = () => { if (!over) { over = true; g.remove(); } };
+    run.onfinish = end;
+    run.oncancel = end;
+    setTimeout(end, k.duration + 200);
   }
 
   /** 一つの用事の札。c は tl-layout の札（top・height・lane・lanes。px）、quiet は時刻の字を

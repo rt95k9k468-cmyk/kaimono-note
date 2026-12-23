@@ -704,6 +704,18 @@
   function turn(el, dir) {
     if (el && dir && !still()) el.animate([{ opacity: .3, translate: `${dir * 24}px 0` }, { opacity: 1, translate: "0 0" }], { duration: ms("--m-nav"), easing: ease("--ease-out") });
   }
+  /** 選んだ地を、箱 a から now へ滑らせる。 */
+  function slideSeg(now, a) {
+    const r = now.getBoundingClientRect();
+    if (!r.width || still()) return false;
+    now.style.setProperty("--seg-dx", `${(a.left - r.left).toFixed(1)}px`);
+    now.style.setProperty("--seg-sx", (a.width / r.width).toFixed(3));
+    now.classList.remove("is-seg-slide");
+    void now.offsetWidth;
+    now.classList.add("is-seg-slide");
+    now.addEventListener("animationend", () => now.classList.remove("is-seg-slide"), { once: true });
+    return true;
+  }
   document.addEventListener("click", (e) => {
     const b = e.target && e.target.closest && e.target.closest(".seg > .seg-btn, .sc-tabs > .sc-tab");
     if (!b || still() || b.getAttribute("aria-pressed") === "true") return;
@@ -718,18 +730,57 @@
       const hit = document.elementFromPoint(cx, cy);
       const now = hit && hit.closest && hit.closest(':is(.seg > .seg-btn, .sc-tabs > .sc-tab)[aria-pressed="true"]');
       if (!now) { if (++tries < 30) requestAnimationFrame(look); return; }
-      const r = now.getBoundingClientRect();
-      if (!r.width) return;
-      now.style.setProperty("--seg-dx", `${(a.left - r.left).toFixed(1)}px`);
-      now.style.setProperty("--seg-sx", (a.width / r.width).toFixed(3));
-      now.classList.remove("is-seg-slide");
-      void now.offsetWidth;
-      now.classList.add("is-seg-slide");
-      now.addEventListener("animationend", () => now.classList.remove("is-seg-slide"), { once: true });
+      if (!slideSeg(now, a)) return;
       for (let n = now.closest(FACES); n && (n = n.nextElementSibling);) turn(n, at.left > a.left ? 1 : -1);
     };
     requestAnimationFrame(look);
   }, true);
+
+  /* 箱の札は、押したままなぞっても選べる（iPhone の区切り札と同じ）。横へ動き出したら、選んだ地が指の下の札へ滑って
+     付いてくる。決まるのは離した札で、上下へ大きく外れたら元の札へ戻る。面の札（.wk-faces・.sc-tabs。下線の一本）は
+     頁の題なので入れない——そこの横は、今までどおり日をめくる。 */
+  const SCRUB = ".seg:not(.wk-faces .seg)", OFF = 56;
+  const HAND = ["pointermove", "pointerup", "pointercancel"];
+  let scrub = null;
+  const light = (b, on) => b && b.setAttribute("aria-pressed", String(on));   // まだ何も選んでいない札もある（b が無い）
+  const letGo = () => { scrub = null; HAND.forEach((t) => document.removeEventListener(t, follow, true)); };
+  function follow(e) {
+    const s = scrub;
+    if (e.pointerId !== s.id) return;
+    if (e.type === "pointermove") {
+      if (!s.box) {
+        const dx = Math.abs(e.clientX - s.x), dy = Math.abs(e.clientY - s.y);
+        if (Math.max(dx, dy) < KN.gesture.AXIS) return;
+        if (dy >= dx) { letGo(); return; }     // 縦は紙の送り
+        s.box = s.all.map((b) => [b, b.getBoundingClientRect()]);
+      }
+      const near = ([, r]) => Math.max(r.left - e.clientX, e.clientX - r.right, 0) + Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
+      const hit = s.box.reduce((a, b) => (near(b) < near(a) ? b : a)), r = hit[1];
+      const to = e.clientY < r.top - OFF || e.clientY > r.bottom + OFF ? s.was : hit[0];
+      if (to === s.at) return;
+      const from = s.box.find(([b]) => b === s.at);
+      light(s.at, false); light(to, true); s.at = to;
+      if (from && to) slideSeg(to, from[1]);
+      return;
+    }
+    letGo();
+    if (!s.box) return;
+    const go = e.type === "pointerup" && s.at && s.at !== s.was;
+    light(s.at, false);
+    if (go) s.at.click();                      // 決めるのは、押したときと同じ道
+    if (!s.all.some((b) => b.getAttribute("aria-pressed") === "true")) light(s.was, true);
+    /* 少しだけ滑らせて離した指には、ブラウザも click を出す。二度は押さない。 */
+    const eat = (ev) => { if (ev.isTrusted && ev.target.closest && ev.target.closest(".seg")) { ev.preventDefault(); ev.stopPropagation(); } };
+    window.addEventListener("click", eat, true);
+    setTimeout(() => window.removeEventListener("click", eat, true), 60);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const b = !scrub && e.isPrimary && !e.button && e.target.closest && e.target.closest(".seg > .seg-btn"), seg = b && b.closest(SCRUB);
+    const all = seg ? [...seg.querySelectorAll(":scope > .seg-btn")] : [], was = all.find((x) => x.getAttribute("aria-pressed") === "true");
+    if (!all.length) return;
+    scrub = { id: e.pointerId, x: e.clientX, y: e.clientY, all, was, at: was, box: null };
+    HAND.forEach((t) => document.addEventListener(t, follow, { capture: true, passive: true }));
+  }, { capture: true, passive: true });
 
   /** 送りの behavior。JS で "smooth" と書いた送りはブラウザが「動きを減らす」でも止めないので、ここを通す（P7）。 */
   const smooth = () => (still() ? "auto" : "smooth");
@@ -747,7 +798,7 @@
     });
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・
