@@ -263,6 +263,17 @@ const { open, checker, pen, toShop } = require("./lib");
   });
   t.check("置いたアプリでは、押せる物の上でも矢印のまま", hands.web && !hands.app.length && hands.rule, JSON.stringify(hands));
 
+  /* 置いたアプリでは、何もない所の右クリックでブラウザの小窓を出さない。書く欄・選んだ字の上は、そのまま。 */
+  const right = await page.evaluate(() => {
+    const real = window.matchMedia, ask = (sel) => { const e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); document.querySelector(sel).dispatchEvent(e); return e.defaultPrevented; };
+    const web = ask("#head"); window.matchMedia = (q) => (q === "(display-mode: standalone)" ? { matches: true } : real.call(window, q));
+    const i = document.body.appendChild(document.createElement("input")); i.id = "t-in";
+    const app = ask("#head"), field = ask("#t-in"); getSelection().selectAllChildren(document.querySelector("#screen-list .item-name")); const picked = ask("#head");
+    getSelection().removeAllRanges(); i.remove(); window.matchMedia = real;
+    return { web, app, field, picked };
+  });
+  t.check("置いたアプリ：何もない所の右クリックでブラウザの小窓を出さない", JSON.stringify(right) === JSON.stringify({ web: false, app: true, field: false, picked: false }), JSON.stringify(right));
+
   /* 右クリック：行の払う操作を小窓で。 */
   await page.click("#screen-list .item-wrap .item-name", { button: "right" });
   await wait(300);

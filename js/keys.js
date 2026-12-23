@@ -259,6 +259,15 @@
     else if (!day(dir)) cal(dir);
   }, { passive: false });
 
+  /* 置いたアプリでは、何もない所の右クリック（指なら長押し）でブラウザの小窓——戻る・更新・印刷——を出さない。純正の
+     アプリには無い。写す・貼る・開くのために要る所（書く欄・選んだ字・読む文章・リンク・写真）だけ、そのまま。 */
+  const KEEP = "input, textarea, select, a[href], img, pre, .is-prose, .note-view, .note-read, [contenteditable]:not([contenteditable='false'])";
+  document.addEventListener("contextmenu", (e) => {
+    const s = window.getSelection && window.getSelection();
+    if (e.defaultPrevented || !matchMedia("(display-mode: standalone)").matches || (s && !s.isCollapsed) || (e.target.closest && e.target.closest(KEEP))) return;
+    e.preventDefault();
+  });
+
   /* マウスの「戻る」ボタン（button 3。Edge・Chrome）：Esc と同じ一歩——いちばん上の小窓・紙を閉じる、設定は一枚もどる。
      ブラウザの戻る（頁の外へ出る）はいつも止める（アプリは履歴を積まない）。
      「進む」（4）は設定の中だけ：戻るでめくった一枚を開き直す（screen-settings.js の forward）。進む先が無ければブラウザに任せる。 */
