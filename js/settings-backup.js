@@ -643,15 +643,19 @@
     } });
   }
 
+  /* 控え（.json）のほか、ほかのアプリの日記もそのまま（2026年12月23日・利用者）：簡単日記などの .txt、
+     ジャーナルの書き出し（フォルダを「圧縮」した .zip か Entries の .html）。いくつでも、混ぜても。 */
   function diaryImportInput() {
-    const file = node(html`<input type="file" accept="application/json,.json,application/zip,.zip" class="js-diary-file" hidden>`);
+    const file = node(html`<input type="file" multiple accept="application/json,.json,application/zip,.zip,text/plain,.txt,text/html,.html,.htm" class="js-diary-file" hidden>`);
     file.addEventListener("change", async () => {
-      const f = file.files && file.files[0];
-      if (!f) return;
-      if (/\.zip$/i.test(f.name) || /zip/.test(f.type || "")) { file.value = ""; importJournalZip(f); return; }
-      let text = "";
-      try { text = await f.text(); } catch (err) { text = ""; }
+      const fs = [...(file.files || [])];
       file.value = "";
+      if (!fs.length) return;
+      const sealed = fs.filter((f) => /\.json$/i.test(f.name) || /json/.test(f.type || ""));
+      if (!sealed.length) { importDiarySources(fs); return; }
+      if (fs.length > 1) { KN.ui.toast("控え（.json）は一つずつ選んでください（何も変えていません）", { long: true }); return; }
+      let text = "";
+      try { text = await sealed[0].text(); } catch (err) { text = ""; }
       importDiaryFile(text);
     });
     return file;
@@ -674,42 +678,85 @@
     return true;
   }
 
-  /* ジャーナルの zip（書き出したフォルダを「圧縮」したもの）を、取り込み道具を通さずに（2026年12月23日・利用者）。
-     読み方は道具の journalDay と同じ：日付はファイル名、無ければ .pageHeader。.pageHeader と写真・地図
-     （.assetGrid）の字は入れない。同じ日の二つは空行で繋ぐ（名前の順）。zip は KN.noteNotion で必要なところだけ読む。 */
+  /* ほかのアプリの日記を、取り込み道具を通さずに（合言葉なし）。**いつも空いた日だけ**——本文のある日には
+     一字も触れない（すでにたくさん入っているので、全部渡しても抜けた日だけ埋めたい・利用者）。
+     - ジャーナル（.zip・.html）：読み方は道具の journalDay と同じ。日付はファイル名、無ければ .pageHeader。
+       .pageHeader と写真・地図（.assetGrid）の字は入れない。zip は KN.noteNotion で要るところだけ読む（Zip64 も）。
+     - .txt（簡単日記など）：その行が日付だけ（「2021年8月3日 火曜日」。曜日は無くても・括弧でも）の行で切る。
+       道具の厳しい書式と違い、曜日の有無が混ざっても前の日に繋がらない。字の符号は道具の textOf と同じ見分け。
+     - 同じ日が二つ以上（同じ日の記事・別のファイル）は名前の順に空行で繋ぐ（同じ文の二度目は足さない）。 */
   const JOURNAL_DROP = ".pageHeader, .assetGrid, .gridItem, script, style, img, video, audio, picture, svg, figure, noscript";
+  const p2d = (n) => String(n).padStart(2, "0");
+  const realDay = (y, m, d) => { const t = new Date(y, m - 1, d, 12); return t.getMonth() === m - 1 && t.getDate() === d ? `${y}-${p2d(m)}-${p2d(d)}` : null; };
   function journalEntry(src, name) {
     const b = new DOMParser().parseFromString(src, "text/html").body;
     if (!b) return null;
     let m = /(\d{4})-(\d{2})-(\d{2})/.exec(name.split("/").pop());
     const head = b.querySelector(".pageHeader");
     if (!m && head) m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(head.textContent || "");
-    if (!m) return null;
+    const date = m && realDay(+m[1], +m[2], +m[3]);
+    if (!date) return null;
     b.querySelectorAll(JOURNAL_DROP).forEach((e) => e.remove());
     b.querySelectorAll("br").forEach((e) => e.replaceWith("\n"));
     b.querySelectorAll("p, div, li, h1, h2, h3, h4, h5, h6, tr, blockquote").forEach((e) => e.append("\n"));
     const body = (b.textContent || "").replace(/\u00a0/g, " ").replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    return { date: `${m[1]}-${String(+m[2]).padStart(2, "0")}-${String(+m[3]).padStart(2, "0")}`, body };
+    return { date, body };
   }
-  async function importJournalZip(f) {
+  const TXT_HEAD = /^[ \t\u3000]*(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日[ \t\u3000]*(?:[（(]?\s*[日月火水木金土](?:曜日?)?\s*[)）]?)?[ \t\u3000]*$/;
+  function textDays(text) {
+    const out = [];
+    let cur = null;
+    String(text).replace(/^\ufeff/, "").split(/\r?\n/).forEach((line) => {
+      const m = TXT_HEAD.exec(line);
+      const d = m && realDay(+m[1], +m[2], +m[3]);
+      if (d) { cur = { date: d, lines: [] }; out.push(cur); } else if (cur) cur.lines.push(line);
+    });
+    return out.map((c) => ({ date: c.date, body: c.lines.join("\n").replace(/[ \t\u3000]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() }));
+  }
+  function textOfBytes(buf) {
+    const b = new Uint8Array(buf);
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (_) { /* 次へ */ }
+    try { return new TextDecoder("shift_jis").decode(b); } catch (_) { return new TextDecoder().decode(b); }
+  }
+  async function importDiarySources(files) {
+    if (!diaryGate()) return;
+    KN.ui.toast("日記を読んでいます…");
     const Z = KN.noteNotion;
-    if (!Z || !Z.listOf || !diaryGate()) return;
-    KN.ui.toast("ジャーナルを読んでいます…");
-    let all = null;
-    try { all = await Z.listOf(f); } catch (err) { all = null; }
-    if (!all) { KN.ui.toast("zip を開けませんでした（何も変えていません）", { long: true }); return; }
-    const pages = all.filter((e) => /\.html?$/i.test(e.name) && !/(^|\/)index\.html?$/i.test(e.name) && !/(^|\/)(__MACOSX\/|\.)/.test(e.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const flat = (t) => String(t).normalize("NFKC").replace(/\s+/g, "");
     const by = new Map();
     let broken = 0;
-    for (const e of pages) {
-      let r = null;
-      try { r = journalEntry(await (await Z.openOf(f, e)).text(), e.name); } catch (err) { r = null; }
-      if (!r) { broken++; continue; }
-      if (r.body) by.set(r.date, by.has(r.date) ? `${by.get(r.date)}\n\n${r.body}` : r.body);
+    const add = (r) => {
+      if (!r) { broken++; return; }
+      if (!r.body) return;
+      const cur = by.get(r.date);
+      if (!cur) by.set(r.date, r.body);
+      else if (!flat(cur).includes(flat(r.body))) by.set(r.date, `${cur}\n\n${r.body}`);
+    };
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    for (const f of files.slice().sort(byName)) {
+      try {
+        if (/\.zip$/i.test(f.name) || /zip/.test(f.type || "")) {
+          const all = Z && Z.listOf ? await Z.listOf(f) : null;
+          if (!all) { broken++; continue; }
+          const pages = all.filter((e) => /\.html?$/i.test(e.name) && !/(^|\/)index\.html?$/i.test(e.name) && !/(^|\/)(__MACOSX\/|\.)/.test(e.name)).sort(byName);
+          for (const e of pages) {
+            let r = null;
+            try { r = journalEntry(await (await Z.openOf(f, e)).text(), e.name); } catch (err) { r = null; }
+            add(r);
+          }
+        } else if (/\.html?$/i.test(f.name)) {
+          if (!/^index\.html?$/i.test(f.name)) add(journalEntry(await f.text(), f.name));
+        } else {
+          const days = textDays(textOfBytes(await f.arrayBuffer()));
+          if (!days.length) broken++;
+          days.forEach(add);
+        }
+      } catch (err) { broken++; }
     }
-    if (!by.size) { KN.ui.toast("ジャーナルの日記が見つかりませんでした（何も変えていません）", { long: true }); return; }
-    importDiaryList([...by].map(([date, body]) => ({ date, body })), broken);
+    if (!by.size) { KN.ui.toast("日記が見つかりませんでした（何も変えていません）", { long: true }); return; }
+    importDiaryList([...by].map(([date, body]) => ({ date, body })), broken, { onlyEmpty: true });
   }
 
   async function importDiaryFile(text) {
@@ -761,7 +808,8 @@
   }
 
   /* 開いた日記（控え・ジャーナルの zip）を入れる。broken：開けなかった・日付の読めなかったものの数（言うのは有無だけ）。 */
-  async function importDiaryList(list, broken) {
+  async function importDiaryList(list, broken, opts) {
+    const onlyEmpty = !!(opts && opts.onlyEmpty);
 
     /* 上掛け（2026年9月30日）。くらしノートの文がそのまま入っている日（書き足し）は
        控えの本文にします。中身が変わった日だけは、日付を見せて利用者に決めてもらう
@@ -774,7 +822,8 @@
     let replace = "grow";
     /* 空いた日だけ（2026年12月17日・利用者）：抜けた日を他のアプリの控えから埋めるとき、本文のある日には
        一字も触れない。閉じたら今までどおり（このあと「取り込みますか？」で止められる）。 */
-    if (first.grow || first.differ) {
+    if (onlyEmpty) replace = "";
+    else if (first.grow || first.differ) {
       const only = await KN.ui.confirm({
         title: "本文のある日もあります",
         message: "空いた日だけに入れますか？",
@@ -795,7 +844,7 @@
     }
     const plan = store.importDiary(list, { dry: true, replace });
     if (!plan.add && !plan.fill && !plan.replaced) {
-      KN.ui.toast(replace ? "入れるものがありませんでした（何も変えていません）" : "空いた日に入れる文は、このファイルにありませんでした（何も変えていません）", { long: true });
+      KN.ui.toast(replace ? "入れるものがありませんでした（何も変えていません）" : "空いた日に入れる文はありませんでした（何も変えていません）", { long: true });
       return;
     }
     /* 日記の本文を外してあれば（段2の2b）、入れる本文は大きな保存場所へ先に
@@ -815,10 +864,10 @@
 
     const span = plan.from === plan.to ? dayText(plan.from) : `${dayText(plan.from)}〜${dayText(plan.to)}`;
     const notes = [
-      plan.grow ? "くらしノートの文に書き足してある日は、ファイルの文にします。" : "",
+      replace === "grow" && plan.grow ? "くらしノートの文に書き足してある日は、ファイルの文にします。" : "",
       replace === "all" ? "中身の変わった日も、ファイルの文にします。" : "",
       plan.kept ? "そのほかの本文のある日は、そのままにします。" : "",
-      broken ? "開けなかった日がありました（その日は入れません）。" : "",
+      broken ? "読めなかったものがありました（その分は入れません）。" : "",
     ].join("");
     const go = await KN.ui.confirm({
       title: "日記を取り込みますか？",

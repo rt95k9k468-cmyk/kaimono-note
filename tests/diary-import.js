@@ -4,7 +4,7 @@
    - 同じ本文（空白・改行・全角半角の違いだけ）の日は何もしない
    - 書き足し（くらしノートの文が控えの中にそのままある）の日はファイルの文にする
    - 本文のある日もあれば、はじめに「空いた日だけ」を訊く（選べば本文のある日に一字も触れない）
-   - ジャーナルの zip を設定からそのまま選べる（道具を通さない）
+   - ジャーナルの zip・簡単日記の .txt を設定からそのまま（道具を通さない・いつも空いた日だけ・いくつでも）
    - 中身の変わった日は、日付を見せて訊く。「くらしノートのまま」ならそのまま、
      「ファイルの文にする」なら置き換える
    - 本文を外した行（memoOut）は、どのときも触れない
@@ -202,7 +202,7 @@ async function run(choice) {
 
   /* ジャーナルの zip を設定からそのまま（道具を通さない）。空いた日だけなら本文のある日に触れない。 */
   if (only) {
-    await page.locator(".sheet.is-open", { hasText: "日記の抜け" }).locator("button", { hasText: "閉じる" }).last().click();
+    await page.locator(".sheet.is-open", { hasText: "日記の抜け" }).locator(".js-close").last().click();
     await page.waitForTimeout(400);
     const page1 = (day, text) => `<html><body><div class="pageHeader">${day}</div><p>${text}</p><div class="assetGrid"><div class="gridItem">写真の字</div></div></body></html>`;
     const zip = zipOf([
@@ -212,20 +212,26 @@ async function run(choice) {
       ["Journal/Entries/2026-04-02.html", page1("2026年4月2日", "ジャーナルで違う文")],
       ["Journal/Entries/memo.html", "<html><body><p>日付の無いもの</p></body></html>"],
     ]);
-    await page.locator(".set-layer:last-child .js-diary-file").setInputFiles({ name: "journal.zip", mimeType: "application/zip", buffer: zip });
-    const z1 = page.locator(".sheet, [role=dialog]", { hasText: "本文のある日もあります" }).last();
-    await z1.waitFor({ timeout: 15000 });
-    await z1.locator(".js-ok").click();
+    /* 簡単日記の .txt（日付だけの行で切る。曜日の無い日付の行も）。zip と一緒に選ぶ。 */
+    const txt = ["2026年4月11日 土曜日", "12:31", "簡単の一日", "", "2026年4月12日", "曜日の無い日付の日", "2026年4月2日 木曜日", "簡単で違う文"].join("\r\n");
+    await page.locator(".set-layer:last-child .js-diary-file").setInputFiles([
+      { name: "journal.zip", mimeType: "application/zip", buffer: zip },
+      { name: "簡単日記.txt", mimeType: "text/plain", buffer: Buffer.from(txt, "utf8") },
+    ]);
     const z2 = page.locator(".sheet, [role=dialog]", { hasText: "日記を取り込みますか" }).last();
     await z2.waitFor({ timeout: 15000 });
+    const asked = await page.locator(".sheet.is-open", { hasText: "本文のある日もあります" }).count();
     const z2text = await z2.innerText();
     await z2.locator(".js-ok").click();
     await page.waitForTimeout(800);
-    const zgot = await page.evaluate(() => ({ a: (KN.store.dayLog("2026-04-10") || {}).memo || "", b: (KN.store.dayLog("2026-04-02") || {}).memo || "" }));
-    t.check("zip：空いた日に入る（同じ日の二つは空行で繋ぐ・並びは道具と同じ名前の順・写真の字と見出しは入れない）",
-      zgot.a.split("\n\n").sort().join() === ["ジャーナルの一日", "ふたつめ"].sort().join() && !/写真の字|4月10日/.test(zgot.a), JSON.stringify(zgot.a));
-    t.check("zip：空いた日だけなら本文のある日はそのまま", zgot.b === MINE.same, zgot.b);
-    t.check("zip：日付の読めないものがあったと言う", z2text.includes("開けなかった日がありました"), z2text.slice(0, 160));
+    const zgot = await page.evaluate(() => Object.fromEntries(["2026-04-10", "2026-04-11", "2026-04-12", "2026-04-02"].map((d) => [d, (KN.store.dayLog(d) || {}).memo || ""])));
+    t.check("ほかのアプリの日記はいつも空いた日だけ（訊かない）", !asked && !z2text.includes("ファイルの文にします"), z2text.slice(0, 160));
+    t.check("zip：空いた日に入る（同じ日の二つは空行で繋ぐ・写真の字と見出しは入れない）",
+      zgot["2026-04-10"].split("\n\n").sort().join() === ["ジャーナルの一日", "ふたつめ"].sort().join() && !/写真の字|4月10日/.test(zgot["2026-04-10"]), JSON.stringify(zgot["2026-04-10"]));
+    t.check(".txt：日付だけの行で切る（曜日が無くても前の日に繋がらない）",
+      zgot["2026-04-11"] === "12:31\n簡単の一日" && zgot["2026-04-12"] === "曜日の無い日付の日", JSON.stringify([zgot["2026-04-11"], zgot["2026-04-12"]]));
+    t.check("本文のある日はそのまま（zip にも .txt にも違う文があっても）", zgot["2026-04-02"] === MINE.same, zgot["2026-04-02"]);
+    t.check("日付の読めないものがあったと言う", z2text.includes("読めなかったものがありました"), z2text.slice(0, 160));
   }
 
   t.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
