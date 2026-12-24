@@ -2745,7 +2745,7 @@
     } else side.append(somedaySection(open));
     /* social のこれからの用事（js/social-daily.js。今日の自分の予定は表の中＝timeline）。電話では日付なしの下に畳んだ一行——
        今日の表と同じ顔で続けない。見開きでは右の頁の頭に開いたまま（段の外に置くと三つ目の列になって頁が潰れる）。 */
-    const page = side.querySelector(".tk-facing"), soc = day === todayKey() && KN.socialDaily
+    const page = side.querySelector(".tk-facing"), soc = day === todayKey() && !workOnly && KN.socialDaily
       ? KN.socialDaily.card(page ? null : { open: shelfOpen.has("social"), flip: () => flipShelf("social") }) : null;
     if (soc && page) page.prepend(soc); else if (soc) side.append(soc);
     el.append(side);
@@ -4876,15 +4876,21 @@
     const list = sec.querySelector(".js-tl");
     sec.__done = doneItems.length ? doneList(doneItems) : null;
 
-    /* 時刻を決めていないものは「ごろ」を言わず、いまのすぐ下へ（毎晩のものは終わりへ）。ほかの日に済ませたものは、済ませた時刻の所へ。 */
-    /* social の自分の予定（会う・渡す物）も、この日のこと。時刻があれば表の中（長さは分からないので点）、無ければ終日の仲間。 */
-    const plans = (KN.socialDaily ? KN.socialDaily.plansOn(day) : []).filter(() => !workOnly);
-    const places = plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), dot: true })).filter((x) => x.atMin != null)
-      .concat(prev.map((t, k) => ({ id: `p${k}`, atMin: 0, loose: 1 })), items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
-      : { id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), loose: it.fixed ? 0 : it.todo.part === "dusk" ? 2 : 1 })));   // 前日までのやることは、時刻なしの頭
+    /* 表に並べるもの。時刻を決めていないものは「ごろ」を言わず空きの中へ（毎晩のものは終わりへ）、ほかの日に済ませたものは済ませた時刻の所へ。
+       s＝social の自分の予定（時刻があれば表の中。長さは分からないので点。無ければ終日の仲間）、p＝前日までのやること（時刻なしの頭）。 */
+    const plans = (KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : []);
+    const places = [
+      ...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), dot: true })).filter((x) => x.atMin != null),
+      ...prev.map((t, k) => ({ id: `p${k}`, atMin: 0, loose: 1 })),
+      ...items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
+        : { id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), loose: it.fixed ? 0 : it.todo.part === "dusk" ? 2 : 1 })),
+    ];
     const T = KN.tlLayout.table(places, { now: nowMin, end: plan.endMin, gaps: day >= todayKey() });
-    const rowOf = (k, o) => (k[0] === "s" ? planRow(plans[k.slice(1)]) : k[0] === "p" ? prevRow(prev[k.slice(1)]) : itemRow(items[k], day, { now: k === T.live ? nowMin : null,
-      past: T.past.includes(k) && !closedIt(items[k]), ...o }));
+    const rowOf = (k, o) => {
+      if (k[0] === "s") return planRow(plans[k.slice(1)]);
+      if (k[0] === "p") return prevRow(prev[k.slice(1)]);
+      return itemRow(items[k], day, { now: k === T.live ? nowMin : null, past: T.past.includes(k) && !closedIt(items[k]), ...o });
+    };
 
     /* 罫は同じ仲間の行のあいだにだけ引く（css の .is-lead が仲間の変わり目）。 */
     let was = "", head = null;   // head … 時刻なしのすぐ上の一行（いまの線・空き・見出し）。「自動配置」はその右の端
@@ -4898,7 +4904,7 @@
     whole.forEach((t) => put(itemRow({ todo: t, whole: true }, day), "whole"));
     plans.filter((x) => !x.time).forEach((x) => put(planRow(x), "whole"));
     T.blocks.forEach((b) => {
-      if (b.now != null) put(head = nowLine(nowMin, rest || !items.length ? null : b.until), "");
+      if (b.now != null) put(head = nowLine(nowMin, rest || !places.length ? null : b.until), "");
       else if (b.gap) put(head = gapRow(...b.gap), "");
       else if (b.row != null) put(rowOf(b.row), "time");
       else if (b.pack) put(packRow(b, T.live, items, rowOf), "time");

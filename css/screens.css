@@ -2633,7 +2633,7 @@ a.btn { text-decoration: none; }
 /* 時刻のある行は、字も丸も上の端（始まり）にそろえる。丈が下限のときは、ちょうど真ん中に見える。 */
 .tl-row[data-at]:not(.is-live, .is-lane) > .item.tl-item { align-items: flex-start; padding-block: 0; }
 .tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > :is(.tl-time, .tl-tail) { margin-top: calc((var(--tl-h) - 20px * var(--fs-k)) / 2); }
-.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .tl-open { padding-block: calc((var(--tl-h) - 1.3 * var(--fs-lg)) / 2); }
+.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .tl-open { padding-block: calc((var(--tl-h) - 1.3 * var(--fs-lg)) / 2) 8px; }
 .tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .tl-subs-chip { align-self: flex-start; height: var(--tl-h); margin-block: 0; }
 .tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .check { margin-top: calc((var(--tl-h) - 28px) / 2); }
 .tl-row.is-past { --tl-h: 46px; }
@@ -4198,11 +4198,13 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
 .tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(:is(.check, .tl-tail > button, .tl-subs-chip, .tl-subs, .tl-now-pen, .tl-more):is(:active, .is-act))) {
-  background: var(--press-sink);
+  background: var(--press-sink); --sunk: color-mix(in srgb, var(--c-text) 10%, transparent);
   transition-delay: var(--m-press); transition-duration: 0s;
 }
 /* 行の小窓が出ているあいだ、どの行のものかが見えるように沈めたまま（ui.js の popMenu）。 */
-.has-menu { background-color: var(--press-sink) !important; }
+.has-menu { background-color: var(--press-sink) !important; --sunk: color-mix(in srgb, var(--c-text) 10%, transparent); }
+/* 板や地を持つ行は行の地が隠れるので、題の的に重ねて沈める。 */
+.tl-row:is(.is-live, .is-ev, .is-whole) > .tl-item > .tl-open::after { background: var(--sunk, none); transition: background 0s var(--m-press); }
 /* 長さを引く（js の sizeLift）：下の端だけが指につく。伸びたぶんは下の余白で打ち消し、ほかの行は動かさない。 */
 .tl-row.is-sizing { z-index: 2; height: calc(var(--h) * 1px); margin-bottom: calc((var(--h0) - var(--h)) * 1px); overflow-y: clip; background: var(--c-sheet); box-shadow: var(--shadow-2); }
 .tl-row.is-sizing[data-at] > .item.tl-item { height: 100%; min-height: 0; }
