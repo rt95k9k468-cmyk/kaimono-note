@@ -869,10 +869,15 @@
     /* 続けて消していた指（下の REPEAT）は、もう効いている。 */
     const spent = (d, e) => d.k.matches(REPEAT) && e.timeStamp - d.t >= KN.gesture.REPEAT;
     const put = (d, k, e) => { d.done = true; skip.set(d.k, Infinity); if (k && !spent(d, e)) k.click(); };
+    const give = (w) => { clearTimeout(w.tm); skip.set(w.k, performance.now() + 400); w.k.click(); };   // 待った click がこのあと来ても、二重に入れない
     pad.addEventListener("pointerdown", (e) => {
       const k = e.pointerType !== "mouse" && e.target.closest(sel);
       if (!k) return;
-      downs.forEach((d) => { if (!d.done) put(d, d.slid ? d.lit : d.k, e); });
+      late.splice(0).forEach(give);
+      downs.forEach((d, id) => {
+        if (e.isPrimary && e.timeStamp - d.t > 1000) { light(d, null); downs.delete(id); }   // もう居ない指（離した知らせが来なかった）は、あとから入れない
+        else if (!d.done) put(d, d.slid ? d.lit : d.k, e);
+      });
       skip.delete(k);
       downs.set(e.pointerId, { k, x: e.clientX, y: e.clientY, t: e.timeStamp, slid: false, lit: null, done: false, both: downs.size > 0 });
     });
@@ -889,7 +894,7 @@
       light(d, null);
       if (e.type === "pointerup" && !d.done) {
         if (d.slid) put(d, keyAt(e), e);
-        else if (d.both) { const w = { k: d.k, tm: setTimeout(() => { late.splice(late.indexOf(w), 1); w.k.click(); }, 40) }; late.push(w); }
+        else if (d.both) { const w = { k: d.k, tm: setTimeout(() => { late.splice(late.indexOf(w), 1); give(w); }, 40) }; late.push(w); }
       }
       if (d.done) skip.set(d.k, performance.now() + 400);
     };
@@ -899,7 +904,7 @@
       const k = e.isTrusted && e.target.closest(sel);
       if (!k) return;
       const i = late.findIndex((w) => w.k === k);
-      if (i >= 0) clearTimeout(late.splice(i, 1)[0].tm);
+      if (i >= 0) { clearTimeout(late.splice(i, 1)[0].tm); return; }   // 待っていた指のぶん
       if (!(skip.get(k) > performance.now())) return;
       skip.delete(k);
       e.preventDefault();

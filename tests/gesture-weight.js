@@ -579,6 +579,15 @@ const { open, checker, toShop } = require("./lib.js");
   await fresh(); await T("touchStart", k5); await trail(k5, k6); await wait(60); slips.光る = await tp.evaluate(() => [...document.querySelectorAll(".keypad .key.is-under")].map((e) => e.textContent.trim()).join()); await T("touchEnd"); await wait(200); slips.隣 = await shown();
   const TT = (type, ps) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ps });
   await fresh(); await TT("touchStart", [{ ...k1, id: 1 }]); await wait(30); await TT("touchStart", [{ ...k1, id: 1 }, { ...k2, id: 2 }]); await wait(30); await TT("touchEnd", [{ ...k2, id: 2 }]); await wait(30); await TT("touchEnd", []); await wait(300); slips.両手 = await shown();
+  /* 遅れて来た click で二重に入らない・同じキーに親指が二つ載っても二つ・離した知らせの来なかった指は、あとから入らない。 */
+  const both = async (a, b) => { await fresh(); await TT("touchStart", [{ ...a, id: 1 }]); await wait(30); await TT("touchStart", [{ ...a, id: 1 }, { ...b, id: 2 }]); await wait(30); await TT("touchEnd", [{ ...b, id: 2 }]); await wait(30); await TT("touchEnd", []); };
+  await both(k1, k2); await wait(90);
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp.send("Input.dispatchMouseEvent", { type, ...k2, button: "left", clickCount: 1 });
+  await wait(200); slips.遅れ = await shown();
+  await both(k1, { x: k1.x + 6, y: k1.y + 6 }); await wait(300); slips.同じ = await shown();
+  await fresh(); await tp.evaluate(() => [...document.querySelectorAll(".keypad .js-grid .key")].find((e) => e.textContent.trim() === "9").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 99, pointerType: "touch", isPrimary: true })));
+  await wait(1100); await T("touchStart", k1); await wait(40); await T("touchEnd"); await wait(250); slips.居ない指 = await shown();
+  c.check("電卓：遅れて来た click で二重に入らず、同じキーに二つ載れば二つ、居なくなった指のキーは入らない", slips.遅れ === "12" && slips.同じ === "11" && slips.居ない指 === "1", JSON.stringify(slips));
   c.check("電卓：キーの中のずれは落とさず、隣へずれたら離した所のキー、両手の親指が重なっても載せた順に二つとも入る", slips.中 === "5" && slips.光る === "6" && slips.隣 === "6" && slips.両手 === "12", JSON.stringify(slips));
   await tp.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await wait(400);
   c.check("⌫ を押し続けると続けて消え、離せば止まる（軽く押せば一字だけ）", del1 === 9 && del2 <= 6 && del2 >= 3 && del3 === del2, JSON.stringify({ del1, del2, del3 }));
