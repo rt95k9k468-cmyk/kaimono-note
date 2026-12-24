@@ -791,6 +791,56 @@ const IMG_DB = "kaimono-note-images";
     r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
   t.check("頁のエラーなし（social の顔）", o14.errors.length === 0, o14.errors.join(" / "));
   await o14.browser.close();
+  /* ---- 写した画像を貼る・引きずって落とす（画像の道具と同じ道）。よそへ落としても頁は置き換わらない ---- */
+  {
+    const { browser: b3, page: p3, errors: e3 } = await open({ live: true, viewport: { width: 428, height: 879 } });
+    const nid = await p3.evaluate(async () => {
+      await Promise.all([KN.notes.ready(), KN.noteImg.ready()]);
+      const n = { ...KN.notes.draft(), title: "貼る", body: "一行目\n二行目\n三行目" };
+      KN.notes.put(n); await KN.notes.flush();
+      KN.app.showScreen("notes");
+      window.__dt = async (hue, text) => {
+        const cv = document.createElement("canvas"); cv.width = 400; cv.height = 300;
+        const g = cv.getContext("2d"); g.fillStyle = `hsl(${hue} 70% 50%)`; g.fillRect(0, 0, 400, 300);
+        const d = new DataTransfer(); d.items.add(new File([await new Promise((ok) => cv.toBlob(ok, "image/png"))], "a.png", { type: "image/png" }));
+        if (text) d.setData("text/plain", text);
+        return d;
+      };
+      return n.id;
+    });
+    await p3.waitForTimeout(700);
+    await p3.evaluate((i) => KN.screens.notes.open(i), nid);
+    await p3.waitForSelector(".sheet.is-note.is-open .js-view:not([hidden])");
+    const text3 = () => p3.$eval(".sheet.is-note.is-open .js-text", (e) => e.value.replace(/img:[0-9a-f]{16}/g, "絵"));
+    const until = (want) => p3.waitForFunction((w) => document.querySelector(".sheet.is-note.is-open .js-text").value.replace(/img:[0-9a-f]{16}/g, "絵") === w, want, { timeout: 5000 }).then(() => true, () => false);
+    /* 読む姿のまま、二行目へ落とす。 */
+    const over = await p3.evaluate(async () => {
+      const ln = document.querySelectorAll(".sheet.is-note.is-open .js-view [data-at]")[1], r = ln.getBoundingClientRect(), dt = await window.__dt(10);
+      const ev = (k) => new DragEvent(k, { dataTransfer: dt, clientX: r.x + 20, clientY: r.y + r.height / 2, bubbles: true, cancelable: true });
+      const took = !ln.dispatchEvent(ev("dragover")), lit = !!document.querySelector(".note-edit.is-drop");
+      ln.dispatchEvent(ev("drop"));
+      return { took, lit, off: !document.querySelector(".note-edit.is-drop") };
+    });
+    t.check("読む姿のノートへ画像を落とすと、落とした行の下に入る", over.took && over.lit && over.off && await until("一行目\n二行目\n![](絵)\n三行目"), JSON.stringify([over, await text3()]));
+    /* 書く姿で、一行目に貼る。字も一緒なら字。 */
+    await p3.click(".sheet.is-note.is-open .js-view [data-line='0']"); await p3.waitForTimeout(400);
+    const put = (hue, text) => p3.evaluate(async ([h, x]) => {
+      const d = await window.__dt(h, x), el = document.activeElement;
+      return !el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+    }, [hue, text]);
+    await p3.keyboard.press("End");
+    const ate = await put(120);
+    t.check("書く姿で画像を貼ると、カーソルの行の下に入る", ate && await until("一行目\n![](絵)\n二行目\n![](絵)\n三行目"), JSON.stringify([ate, await text3()]));
+    await p3.keyboard.type("続き");
+    await put(200, "字");
+    await p3.waitForTimeout(500);
+    t.check("貼ったあとに打った字は画像の行に混ざらず、字も一緒に写っていれば貼るのは字", /\n!\[\]\(絵\)\n/.test(await text3()) && (await text3()).split("絵").length === 3 && (await text3()).includes("続き字"), JSON.stringify(await text3()));
+    /* よその場所：落としても受けず、頁は置き換わらない。 */
+    const away = await p3.evaluate(async () => { const e = new DragEvent("drop", { dataTransfer: await window.__dt(300), bubbles: true, cancelable: true }); document.querySelector("#head").dispatchEvent(e); return e.defaultPrevented; });
+    t.check("よそへ落としても、頁が画像に置き換わらない", away);
+    t.check("頁のエラーなし（貼る・落とす）", e3.length === 0, e3.join(" / "));
+    await b3.close();
+  }
   /* ---- 写真の画面（js/pic-zoom.js。docs/motion.md）：指の端末で、本物のタッチで ---- */
   {
     const { browser: b2, ctx: c2, page: p2, errors: e2 } = await open({ touch: true, viewport: { width: 428, height: 879 } });

@@ -2134,52 +2134,20 @@
     const today = U.todayKey();
     const td = U.dayDate(today);
     const sel = value || "";
-    let ym = (sel || month || today).slice(0, 7);
     const p = popOver(anchor, { side: "left", label, cls: "is-cal", onClose });
-    const box = node(html`
-      <div class="pop-cal">
-        ${chips ? html`<div class="pop-cal-chips"></div>` : ""}
-        <div class="pop-cal-head">
-          <button type="button" class="icon-btn js-prev" aria-label="前の月">${icon("chevron-left")}</button>
-          <b class="js-ym" aria-live="polite"></b>
-          <button type="button" class="icon-btn js-next" aria-label="次の月">${icon("chevron")}</button>
-        </div>
-        <button type="button" class="pop-cal-now js-now">今日は ${`${td.getMonth() + 1}月${td.getDate()}日（${U.WEEKDAYS[td.getDay()]}）`}</button>
-        <div class="pop-cal-grid js-grid" role="grid"></div>
-      </div>`);
-    const grid = box.querySelector(".js-grid");
-    const paint = () => {
-      const [y, m] = ym.split("-").map(Number);
-      box.querySelector(".js-ym").replaceChildren(node(html`<small>${y}年</small>`), `${m}月`);
-      grid.innerHTML = "";
-      U.WEEKDAY_COLS.forEach((wd) => grid.append(node(html`<span class="pop-cal-wd" data-wd="${wd}">${U.WEEKDAYS[wd]}</span>`)));
-      const first = new Date(y, m - 1, 1);
-      const lead = (first.getDay() + 6) % 7;
-      for (let i = 0; i < lead; i++) grid.append(node(html`<span></span>`));
-      const n = new Date(y, m, 0).getDate();
-      for (let d = 1; d <= n; d++) {
-        const key = `${ym}-${String(d).padStart(2, "0")}`;
-        const isToday = key === today;
-        const b = node(html`
-          <button type="button" class="pop-cal-day ${isToday ? "is-today" : ""}" ${min && key < min ? "disabled" : ""}
-                  aria-pressed="${String(key === sel)}" data-day="${key}" data-load="${KN.plan.calLoad(key)}"
-                  data-wd="${U.inkOf(key) || (lead + d - 1) % 7 > 5 ? (lead + d) % 7 : 0}" ${isToday || key === sel ? html`data-ink="${U.inkOf(key)}"` : ""}
-                  ${isToday ? html`aria-label="今日 ${String(d)}日"` : ""}>${String(d)}${isToday ? html`<small>今日</small>` : ""}</button>`);
-        b.addEventListener("click", () => { haptic(); p.close(); if (onPick) onPick(key); });
-        grid.append(b);
-      }
-    };
-    const step = (k) => {
-      const [y, m] = ym.split("-").map(Number);
-      const d = new Date(y, m - 1 + k, 1);
-      ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      paint();
-      p.place();
-    };
-    box.querySelector(".js-prev").addEventListener("click", () => step(-1));
-    box.querySelector(".js-next").addEventListener("click", () => step(1));
-    /* 「今日は…」を押せば今日の月へ戻る。 */
-    box.querySelector(".js-now").addEventListener("click", () => { ym = today.slice(0, 7); paint(); p.place(); });
+    const box = node(html`<div class="pop-cal">${chips ? html`<div class="pop-cal-chips"></div>` : ""}</div>`);
+    const now = node(html`<button type="button" class="pop-cal-now js-now">今日は ${`${td.getMonth() + 1}月${td.getDate()}日（${U.WEEKDAYS[td.getDay()]}）`}</button>`);
+    const board = calBoard({ ym: (sel || month || today).slice(0, 7), here: sel, min, mid: now, day: (key, n, wd) => {
+      const isToday = key === today;
+      const b = node(html`
+        <button type="button" class="pop-cal-day ${isToday ? "is-today" : ""}" ${min && key < min ? "disabled" : ""}
+                aria-pressed="${String(key === sel)}" data-day="${key}" data-load="${KN.plan.calLoad(key)}"
+                data-wd="${U.inkOf(key) || wd > 5 ? (wd + 1) % 7 : 0}" ${isToday || key === sel ? html`data-ink="${U.inkOf(key)}"` : ""}
+                ${isToday ? html`aria-label="今日 ${String(n)}日"` : ""}>${String(n)}${isToday ? html`<small>今日</small>` : ""}</button>`);
+      b.addEventListener("click", () => { haptic(); p.close(); if (onPick) onPick(key); });
+      return b;
+    } });
+    now.addEventListener("click", () => board.to(today.slice(0, 7)));   // 「今日は…」を押せば今日の月へ戻る
     if (chips) {
       const host = box.querySelector(".pop-cal-chips");
       const lay = (on) => chipRow(host, chips, { activeId: on, onPick: (id) => {
@@ -2189,10 +2157,154 @@
       } });
       lay(sel);
     }
-    paint();
+    box.append(board.el);
     p.el.append(box);
     p.place();
     return p;
+  }
+
+  /** 月の盤（小窓の中身）：頭の題を押すと一段引き（月の一覧 → 年の一覧）、升を押すと一段寄る。隣へは、指で横に払うか ‹ › で
+      面が滑ってくる（純正の日付の小窓と同じ）。面を替えても高さは変えない（css の `.mp-pane`）。popCalendar と daily の題の小窓が使う。
+      ym … はじめの月、level … "day"｜"month"、here … いまの日付キー、min … これより前は押せない、day(key, n, 列) … 日の升、
+      mid … 題の下に置く一枚。返すのは { el, to(ym) }。 */
+  function calBoard({ ym, level = "day", here = "", min = "", day, mid }) {
+    const U = KN.util, today = U.todayKey(), two = (n) => String(n).padStart(2, "0");
+    const of = (key) => ({ y: +key.slice(0, 4), m: +key.slice(5, 7) }), dozen = (y) => Math.floor(y / 12) * 12;
+    let at = { ...of(ym), level };
+    const el = node(html`
+      <div class="cal-board">
+        <div class="mp-head">
+          <button type="button" class="icon-btn js-prev">${icon("chevron-left")}</button>
+          <button type="button" class="mp-year js-up"><span class="js-ym"></span>${icon("chevron", "mp-up-i")}</button>
+          <button type="button" class="icon-btn js-next">${icon("chevron")}</button>
+        </div>
+        <div class="mp-pane js-pane"></div>
+      </div>`);
+    const pane = el.querySelector(".js-pane"), up = el.querySelector(".js-up"), arrows = [el.querySelector(".js-prev"), el.querySelector(".js-next")];
+    if (mid) pane.before(mid);
+
+    /* ---- 面 ---- */
+    const cell = (label, key, off, to) => {   // key … その升が指す年か月（"2026"・"2026-12"）
+      const c = node(html`<button type="button" class="mp-cell ${here.startsWith(key) ? "is-here" : ""} ${today.startsWith(key) ? "is-now" : ""}" ${off ? "disabled" : ""}>${label}</button>`);
+      c.addEventListener("click", () => { KN.motion.fire("select"); zoom(to, 1); });
+      return c;
+    };
+    function faceOf(a) {
+      const grid = node(html`<div class="mp-grid"></div>`), from = a.level === "year" ? dozen(a.y) : 1;
+      if (a.level !== "day") {
+        for (let i = from; i < from + 12; i++) {
+          const key = a.level === "year" ? `${i}` : `${a.y}-${two(i)}`;
+          grid.append(cell(a.level === "year" ? `${i}` : `${i}月`, key, !!min && key < min.slice(0, key.length), a.level === "year" ? { ...a, y: i, level: "month" } : { ...a, m: i, level: "day" }));
+        }
+        return grid;
+      }
+      const lead = (new Date(a.y, a.m - 1, 1).getDay() + 6) % 7;
+      grid.classList.add("is-day");
+      for (let i = 0; i < lead; i++) grid.append(node(html`<span class="mp-blank"></span>`));
+      for (let n = 1, last = new Date(a.y, a.m, 0).getDate(); n <= last; n++) grid.append(day(`${a.y}-${two(a.m)}-${two(n)}`, n, (lead + n - 1) % 7));
+      return grid;
+    }
+    /* 曜日の行は、月をめくっても動かない（日の面のあいだだけ居る）。 */
+    const wds = node(html`<div class="mp-grid is-day mp-wds" aria-hidden="true"></div>`);
+    U.WEEKDAY_COLS.forEach((wd) => wds.append(node(html`<span class="mp-wd ${wd === 0 ? "is-sun" : wd === 6 ? "is-sat" : ""}">${U.WEEKDAYS[wd]}</span>`)));
+    function head() {
+      if (at.level === "day") pane.prepend(wds); else wds.remove();
+      const { level: l, y, m } = at, from = dozen(y), unit = l === "day" ? "月" : l === "month" ? "年" : "12年";
+      up.firstElementChild.replaceChildren(...(l === "day" ? [node(html`<small>${y}年</small>`), `${m}月`] : [l === "month" ? `${y}年` : `${from}–${from + 11}年`]));
+      up.disabled = l === "year";
+      up.setAttribute("aria-label", l === "day" ? `${y}年${m}月（月を選択）` : l === "month" ? `${y}年（年を選択）` : `${from}年から${from + 11}年`);
+      arrows[0].setAttribute("aria-label", `前の${unit}`);
+      arrows[1].setAttribute("aria-label", `次の${unit}`);
+    }
+
+    /* ---- 替える ---- */
+    let cur = faceOf(at), next = null, side = 0, gone = null;
+    pane.append(cur);
+    head();
+    /** 滑っている途中なら、着いたことにする。 */
+    const land = () => { if (!gone) return; gone.remove(); gone = null; cur.getAnimations().forEach((x) => x.finish()); };
+    /** 一段寄る（dir 1）・引く（-1）。 */
+    function zoom(to, dir) {
+      land();
+      at = to;
+      const f = faceOf(at);
+      f.classList.add(dir > 0 ? "is-in" : "is-out");
+      cur.replaceWith(f);
+      cur = f;
+      head();
+    }
+    const beside = (k) => { const n = at.level === "day" ? at.y * 12 + at.m - 1 + k : 0; return at.level === "day" ? { ...at, y: Math.floor(n / 12), m: (n % 12) + 1 } : { ...at, y: at.y + (at.level === "month" ? k : k * 12) }; };
+    const drop = () => { if (next) next.remove(); next = null; side = 0; };
+    /** 隣（k＝1 次・-1 前）の面を横に置く。 */
+    const bring = (k, to) => { if (side === k) return; drop(); side = k; next = faceOf(to); next.style.translate = `${k * 100}% 0`; pane.append(next); };
+    /** 隣へ替わる。from … 指がもう引いたぶん（px）、v … 離した速さ。中身は離した拍にもう隣の月で、前の面だけが滑って出る。 */
+    function turn(k, to, from = 0, v = null) {
+      land();
+      bring(k, to);
+      const old = cur, w = pane.clientWidth;
+      cur = next; next = null; side = 0;
+      at = to;
+      head();
+      cur.style.translate = "";
+      if (KN.motion.still() || !w) { old.remove(); return; }
+      const m = KN.motion.glide(-k * w - from, v || 0, { span: w, base: v == null ? KN.motion.ms("--m-nav") : 0 }), opt = { duration: m.ms, easing: m.ease };
+      gone = old;
+      old.inert = true;
+      pane.append(old);   // 並びの先頭は、いつもいまの面
+      cur.animate([{ translate: `${from + k * w}px 0` }, { translate: "0 0" }], opt);
+      old.animate([{ translate: `${from}px 0` }, { translate: `${-k * w}px 0` }], { ...opt, fill: "forwards" }).onfinish = () => { if (gone === old) land(); };
+    }
+    const step = (k) => { KN.motion.fire("select"); turn(k, beside(k)); };
+    arrows[0].addEventListener("click", () => step(-1));
+    arrows[1].addEventListener("click", () => step(1));
+    up.addEventListener("click", () => { KN.motion.fire("select"); zoom({ ...at, level: at.level === "day" ? "month" : "year" }, -1); });
+
+    /* ---- 指 ---- */
+    let g = null;
+    const lay = (dx) => { cur.style.translate = `${dx}px 0`; next.style.translate = `calc(${side * 100}% + ${dx}px) 0`; };
+    pane.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
+      land();
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, dx: 0, v: 0, lx: e.clientX, lt: e.timeStamp };
+    });
+    pane.addEventListener("pointermove", (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const mx = e.clientX - g.x, my = e.clientY - g.y, { AXIS } = KN.gesture;
+      if (!g.on) {
+        if (Math.abs(mx) < AXIS && Math.abs(my) < AXIS) return;
+        if (Math.abs(my) >= Math.abs(mx)) { g = null; return; }
+        g.on = true;
+        try { pane.setPointerCapture(g.id); } catch (_) { /* Safari が投げることがある */ }
+      }
+      if (e.timeStamp > g.lt) { g.v = (e.clientX - g.lx) / (e.timeStamp - g.lt); g.lx = e.clientX; g.lt = e.timeStamp; }
+      g.dx = mx;
+      const k = mx < 0 ? 1 : -1;
+      bring(k, beside(k));
+      lay(mx);
+    });
+    const up1 = (e) => {
+      if (!g || e.pointerId !== g.id) return;
+      const { on, dx, v } = g, w = pane.clientWidth, { FLING_V, FLING_MIN } = KN.gesture;
+      g = null;
+      if (!on) return;
+      KN.motion.eatClick();
+      const k = dx < 0 ? 1 : -1, fling = Math.abs(v) > FLING_V && Math.abs(dx) >= FLING_MIN && v * dx > 0;
+      if (e.type === "pointerup" && (fling || Math.abs(dx) > w / 2)) { KN.motion.fire("select"); turn(k, beside(k), dx, v); return; }
+      const m = KN.motion.glide(-dx, v, { span: w }), opt = { duration: m.ms, easing: m.ease }, n = next;
+      cur.style.translate = "";
+      cur.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], opt);
+      next = null; side = 0;
+      n.animate([{ translate: `${dx + k * w}px 0` }, { translate: `${k * w}px 0` }], { ...opt, fill: "forwards" }).onfinish = () => n.remove();
+    };
+    pane.addEventListener("pointerup", up1);
+    pane.addEventListener("pointercancel", up1);
+
+    /** その月へ（いま日の面に居ればその向きから滑り、月・年の一覧からは寄る）。 */
+    const to = (key) => {
+      const a = { ...of(key), level: "day" }, d = (a.y - at.y) * 12 + a.m - at.m;
+      if (at.level !== "day") zoom(a, 1); else if (d) turn(d > 0 ? 1 : -1, a);
+    };
+    return { el, to };
   }
 
   /* ---------------- 回すドラム（年・月・日、時・分） ----------------
@@ -3443,7 +3555,7 @@
   }, true);
 
   KN.ui = {
-    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

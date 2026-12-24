@@ -530,6 +530,33 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { document.querySelector("#kb-try").remove(); if (window.__vv) Object.defineProperty(window, "visualViewport", window.__vv); else delete window.visualViewport; }); await wait(200);
   c.check("打っている最中：読み返す指では しまわず、鍵盤の上の端まで来たら しまう", kb0.kb && kb0.on && kb1.on && !kb2.on, JSON.stringify({ kb0, kb1, kb2 }));
 
+  /* 奥へ入った行は沈んだまま待ち、払って戻るあいだも見え、戻ればすっと消える（設定と同じ）。 */
+  await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); window.__came = 0; new MutationObserver((ms) => ms.forEach((m) => { if (m.target.classList && m.target.classList.contains("is-came")) window.__came++; })).observe(document.querySelector("#screen-social"), { subtree: true, attributes: true, attributeFilter: ["class"] }); }); await wait(700);
+  const sunk = () => tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row.is-went")].map((e) => `${e.closest(".sc-ghost") ? "後ろ" : "前"}:${e.querySelector(".sc-row-text").textContent.trim()}:${getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)"}`).join("|"));
+  const kid = await spotOf('#screen-social .sc-row-hit:has(.sc-row-text)');
+  const kidName = await tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row-hit")].find((e) => e.getClientRects().length).querySelector(".sc-row-text").textContent.trim());
+  await T("touchStart", kid); await wait(60); await T("touchEnd"); await wait(120); const goes = await sunk(); await wait(900);
+  const mid0 = { x: 90, y: 520 }, mid1 = { x: 300, y: 524 };
+  await T("touchStart", mid0); await trail(mid0, mid1); await wait(80); const drags = await sunk(); await T("touchEnd"); await wait(900);
+  const rests = await tp.evaluate(() => ({ came: window.__came, left: document.querySelectorAll("#screen-social .sc-row:is(.is-went, .is-came)").length, up: !!document.querySelector("#screen-social .js-up") }));
+  c.check("social：奥へ入った行は沈んで待ち、払って戻るあいだも見え、戻ればすっと消える", goes === `後ろ:${kidName}:true` && drags === `後ろ:${kidName}:true` && rests.came > 0 && !rests.left && !rests.up, JSON.stringify({ kidName, goes, drags, rests }));
+
+  /* 日を選ぶ小窓：横に払えば隣の月が指についてきてめくれ、途中で戻せばそのまま。続けて払え、日は選ばれず、小窓の高さは変わらない。 */
+  await tp.evaluate(() => { KN.app.showScreen("todo"); window.__day = []; window.__cal = KN.ui.popCalendar(document.querySelector("#head button") || document.body, { value: "2026-12-14", onPick: (k) => window.__day.push(k) }); }); await wait(600);
+  const calAt = () => tp.evaluate(() => { const b = document.querySelector(".note-pop.is-cal"), r = b.querySelector(".mp-pane").getBoundingClientRect(); return { ym: b.querySelector(".js-ym").textContent, h: Math.round(b.getBoundingClientRect().height), n: b.querySelectorAll(".pop-cal-day").length, x: r.x, w: r.width, y: r.y + r.height / 2 }; });
+  const c0 = await calAt(), cr = { x: c0.x + c0.w - 40, y: c0.y }, cl = { x: c0.x + 60, y: c0.y }, cm = { x: cr.x - 90, y: c0.y };
+  await T("touchStart", cr); await trail(cr, cm); await wait(60); const cHalf = await calAt(); await trail(cm, { x: cr.x - 20, y: c0.y }); await wait(120); await T("touchEnd"); await wait(500); const cBack = await calAt();
+  for (let i = 0; i < 2; i++) { await T("touchStart", cr); await trail(cr, cl); await T("touchEnd"); await wait(120); } await wait(500); const cTwo = await calAt();
+  await T("touchStart", cl); await trail(cl, cr); await T("touchEnd"); await wait(500); const cPrev = await calAt();
+  await tp.evaluate(() => document.querySelector(".note-pop.is-cal .js-up").click()); await wait(350);
+  const cYear = await tp.evaluate(() => { const b = document.querySelector(".note-pop.is-cal"), o = { ym: b.querySelector(".js-ym").textContent, n: b.querySelectorAll(".mp-cell").length, h: Math.round(b.getBoundingClientRect().height) }; b.querySelectorAll(".mp-cell")[2].click(); return o; }); await wait(400);
+  const cMar = await calAt(), picked = await tp.evaluate(() => window.__day.length);
+  await tp.evaluate(() => document.querySelector('.note-pop.is-cal [data-day="2027-03-09"]').click()); await wait(400);
+  const got = await tp.evaluate(() => ({ day: window.__day.join(), left: document.querySelectorAll(".note-pop.is-cal").length }));
+  c.check("日を選ぶ小窓：払えば隣の月・途中で戻せばそのまま・続けて払える。題を押せば月の一覧から選べ、高さは変わらない",
+    c0.ym === "2026年12月" && cHalf.n === 62 && cBack.ym === c0.ym && cBack.n === 31 && cTwo.ym === "2027年2月" && cPrev.ym === "2027年1月" && cYear.ym === "2027年" && cYear.n === 12 && cMar.ym === "2027年3月"
+      && [cTwo.h, cPrev.h, cYear.h, cMar.h].every((h) => h === c0.h) && picked === 0 && got.day === "2027-03-09" && !got.left, JSON.stringify({ c0, cHalf, cBack, cTwo, cPrev, cYear, cMar, picked, got }));
+
   /* 押し続けると続けて効く：＋は数が、⌫ は字が。離した指の click は余計に効かず、釦ごと消えたら止まる。 */
   const midOf = (sel) => tp.evaluate((s) => { const e = [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length).pop(), r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
   const press = async (sel, ms) => { await T("touchStart", await midOf(sel)); await wait(ms); await T("touchEnd"); await wait(260); };
@@ -544,6 +571,15 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { const i = document.createElement("input"); i.id = "pad-try"; i.className = "input"; i.value = "1234567890"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); i.setSelectionRange(10, 10); }); await wait(500);
   const typed = () => tp.evaluate(() => document.querySelector("#pad-try").value.length);
   await press(".keypad .js-back", 60); const del1 = await typed(); await press(".keypad .js-back", 900); const del2 = await typed(); await wait(300); const del3 = await typed();
+  /* 隣へずれたら離した所のキー、キーの中のずれは落とさない、両手の親指が重なっても載せた順に二つとも入る。 */
+  const keyMid = async (k) => tp.evaluate((s) => { const r = [...document.querySelectorAll(".keypad .js-grid .key")].find((e) => e.textContent.trim() === s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
+  const fresh = () => tp.evaluate(() => { const i = document.querySelector("#pad-try"); i.value = ""; i.setSelectionRange(0, 0); }), shown = () => tp.evaluate(() => document.querySelector("#pad-try").value);
+  const k5 = await keyMid("5"), k6 = await keyMid("6"), k1 = await keyMid("1"), k2 = await keyMid("2"), slips = {};
+  await fresh(); await T("touchStart", k5); await trail(k5, { x: k5.x + 24, y: k5.y + 4 }); await T("touchEnd"); await wait(200); slips.中 = await shown();
+  await fresh(); await T("touchStart", k5); await trail(k5, k6); await wait(60); slips.光る = await tp.evaluate(() => [...document.querySelectorAll(".keypad .key.is-under")].map((e) => e.textContent.trim()).join()); await T("touchEnd"); await wait(200); slips.隣 = await shown();
+  const TT = (type, ps) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ps });
+  await fresh(); await TT("touchStart", [{ ...k1, id: 1 }]); await wait(30); await TT("touchStart", [{ ...k1, id: 1 }, { ...k2, id: 2 }]); await wait(30); await TT("touchEnd", [{ ...k2, id: 2 }]); await wait(30); await TT("touchEnd", []); await wait(300); slips.両手 = await shown();
+  c.check("電卓：キーの中のずれは落とさず、隣へずれたら離した所のキー、両手の親指が重なっても載せた順に二つとも入る", slips.中 === "5" && slips.光る === "6" && slips.隣 === "6" && slips.両手 === "12", JSON.stringify(slips));
   await tp.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await wait(400);
   c.check("⌫ を押し続けると続けて消え、離せば止まる（軽く押せば一字だけ）", del1 === 9 && del2 <= 6 && del2 >= 3 && del3 === del2, JSON.stringify({ del1, del2, del3 }));
 

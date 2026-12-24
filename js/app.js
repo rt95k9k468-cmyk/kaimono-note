@@ -1981,6 +1981,12 @@
     document.addEventListener("pointerup", (e) => { if (on && e.pointerId === on.id && !on.touch) end(e); }, true);
     document.addEventListener("touchend", (e) => { if (on && on.touch) { if (on.menu && e.cancelable) e.preventDefault(); end(e); } }, { capture: true, passive: false });
     document.addEventListener("pointercancel", (e) => { if (on && e.pointerId === on.id) end(e, true); }, true);
+    /* ファイルを窓に落としても、頁がその絵に置き換わらない（受けるのはノートの紙。screen-notes.js）。 */
+    ["dragover", "drop"].forEach((k) => window.addEventListener(k, (e) => {
+      if (e.defaultPrevented || !e.dataTransfer || ![...e.dataTransfer.types].includes("Files") || e.target.closest?.('input[type="file"]')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    }));
     document.addEventListener("contextmenu", (e) => {
       const fab = e.target.closest && e.target.closest("#dock .add-fab");
       if (!fab) return;

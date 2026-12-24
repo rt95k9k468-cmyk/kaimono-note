@@ -388,7 +388,7 @@ const { open, checker } = require("./lib");
   const three = await headItems(`# 一\n${filler}\n## 二\n${filler}\n### 三\n${filler}`);
   t.check("見出しが三つなら、小窓に見出しが並ぶ", three.slice(8).join(",") === "一,二,三", three.join(","));
   const lined = await page.$$eval(".note-pop-item.has-line", (xs) => xs.map((x) => x.textContent.trim()).join(","));
-  t.check("削除は動作の最後。削除の前と目次の前に線（P2-8）", three[7] === "削除" && lined === "削除,一", lined);
+  t.check("削除は動作の最後、削除と目次の前に線（P2-8）", three[7] === "削除" && lined === "削除,一", lined);
   await page.click(".note-pop-item:last-child");
   await page.waitForTimeout(300);
   const jumped = await page.evaluate(() => {

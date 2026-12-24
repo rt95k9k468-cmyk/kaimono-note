@@ -61,6 +61,7 @@
       search: root.querySelector(".js-search"), searchClear: root.querySelector(".js-search-clear"), mine };
     els.body.before(els.nav);
     KN.ui.holdMenu(els.body);
+    els.body.addEventListener("click", (e) => { const li = e.target.closest(".sc-row"); hit = li ? { li, t: Date.now() } : null; }, true);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
     /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
@@ -73,7 +74,8 @@
       begin: () => {
         const prev = edgeUp(), cur = sheetNow();
         if (!prev || !cur) return null;
-        const g = ghost(buildStep(prev, trail.slice(0, -1)), true);
+        const g = ghost(buildStep(prev, trail.slice(0, -1)), true), li = wentRow(g, prev);
+        if (li) li.classList.add("is-went");
         g.scrollTop = prev.y || 0;
         KN.edgeBack.rest(g);
         const off = () => { g.remove(); if (!els.body.querySelector(".sc-ghost")) els.body.classList.remove("is-two"); };
@@ -266,10 +268,30 @@
   function back(i = trail.length - 1, o = {}) {
     if (i >= 0 && i < trail.length) go(trail[i], trail.slice(0, i), -1, o);
   }
+  /* 奥へ入った行は沈んだまま待ち、戻る動きに連れてすっと戻る（設定の sinkRow と同じ形）。紙は組み直すので、行は中身で探す。 */
+  let hit = null;
+  const rowKey = (li) => li.dataset.id || li.dataset.key || (li.querySelector(".sc-row-text") || li).textContent;
+  const likeRow = (sheet, key) => [...sheet.querySelectorAll(".sc-row")].filter((x) => rowKey(x) === key);
+  function sinkRow(old, step) {
+    const li = hit && Date.now() - hit.t < 600 && old && old.contains(hit.li) && !old.matches(".sc-split") ? hit.li : null;
+    hit = null;
+    if (!li || !step) return;
+    step.went = { key: rowKey(li), n: likeRow(old, rowKey(li)).indexOf(li) };
+    li.classList.add("is-went");
+  }
+  const wentRow = (sheet, step) => (step && step.went && !sheet.matches(".sc-split") ? likeRow(sheet, step.went.key)[step.went.n] : null);
+  function riseRow(now, step) {
+    const li = now && !KN.motion.still() && wentRow(now, step);
+    if (!li) return;
+    li.classList.add("is-came");
+    li.addEventListener("animationend", () => li.classList.remove("is-came"), { once: true });
+  }
+
   /** 一歩を今にして組み直す。dir：1 奥（新しい紙が右から）・-1 戻る（前の紙が右へ出る）・0 横（流さない。AUDIT A5・設定の一段と同じ
       `KN.edgeBack.push`）。o.still は指で滑らせ終えたとき（動きを足さない）。 */
   function go(s, path, dir, o = {}) {
     const old = sheetNow(), y = old ? old.scrollTop : 0, top = els.body.getBoundingClientRect().top;
+    if (dir > 0) sinkRow(old, path[path.length - 1]);
     trail = path;
     put(s);
     if (document.activeElement === els.search) els.search.blur();
@@ -279,6 +301,7 @@
     const now = sheetNow(), sc = KN.app.scrollerOf(root);
     if (sc && sc !== now) sc.scrollTop = 0;
     else if (now && (dir < 0 || s.y) && !now.matches(".sc-split")) now.scrollTop = s.y || 0;
+    if (dir < 0) riseRow(now, s);
     if (dir && !o.still && old && now && ![old, now].some((x) => x.matches(".sc-split"))) slide(old, now, dir, y, top - els.body.getBoundingClientRect().top);
   }
   /** 一歩 s の紙を組む（いまは替えない。左端で引くあいだ後ろに見せる一枚）。 */

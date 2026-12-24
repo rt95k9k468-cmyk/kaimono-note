@@ -1252,9 +1252,10 @@
 }
 .set-row:is(.has-lead, .is-add, :has(> .set-key)) { padding-left: 0; }   /* 左の列に絵か名がある */
 .set-row:is(:active, .is-act) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
-/* 奥へ入った行は沈んだまま待ち、戻ると、すっと戻る（screen-settings.js の sinkRow／riseRow）。 */
-.set-layer :is(.set-row, .row).is-went { background-color: var(--press-sink); }
-.set-layer :is(.set-row, .row).is-came { animation: kn-came var(--m-push) var(--ease-in); }
+/* 奥へ入った行は沈んだまま待ち、戻ると、すっと戻る（screen-settings.js・screen-social.js の sinkRow／riseRow）。
+   :not(#_) … social の一行目の地を消す決め（.sc-row:first-child）に負けないため。 */
+:is(.set-layer :is(.set-row, .row), #screen-social .sc-row).is-went:not(#_) { background-color: var(--press-sink); }
+:is(.set-layer :is(.set-row, .row), #screen-social .sc-row).is-came { animation: kn-came var(--m-push) var(--ease-in); }
 @keyframes kn-came { from { background-color: var(--press-sink); } }
 @media (hover: hover) {
   .set-row:hover { background: var(--c-surface-2); }
@@ -3008,7 +3009,7 @@ a.btn { text-decoration: none; }
 
 /* 用事を運んでいるあいだ、指の下にある日。ここへ落とすと日付が変わります
    ——棚を縦に積んでいたころ、下の棚へ運んでいたのと同じことです。 */
-.cal-day.is-drop { background: var(--c-ink-4); box-shadow: inset 0 3px 0 var(--c-fig); }
+.cal-day.is-drop, .note-edit.is-drop { background: var(--c-ink-4); box-shadow: inset 0 3px 0 var(--c-fig); }
 
 .tl-shelves > .todo-group { position: relative; z-index: 0; }
 /* 紙の中では、いちばん上の見出しの上の線は要りません（紙のふちが
@@ -3944,17 +3945,17 @@ textarea.note-title-in {
    数字の太さはその日の重さ、選んだ日と今日はその日の刷り色（data-ink）。 */
 .note-pop:is(.is-cal, .is-month) { width: min(336px, calc(100vw - 16px)); padding: 0 0 var(--sp-2); }
 .pop-cal-chips { padding: var(--sp-3) var(--sp-4) 0; }
-:is(.pop-cal-head, .mp-head) { display: flex; align-items: center; padding: var(--sp-2) 4px 0 var(--sp-4); }
-:is(.pop-cal-head, .mp-head) > .icon-btn { order: 1; width: 44px; }
-:is(.pop-cal-head b, .mp-year) { flex: 1; font: 700 calc(26px * var(--fs-k)) / 1.2 var(--font-num); text-align: left; }
-:is(.pop-cal-head b, .mp-year) small { margin-right: 6px; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--c-text-2); }
-.pop-cal-grid, .mp-grid.is-day { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 var(--sp-2); text-align: center; }
-.pop-cal-wd, .mp-wd { padding: 6px 0; font-size: var(--fs-xs); color: var(--c-text-2); }
+.mp-head { display: flex; align-items: center; padding: var(--sp-2) 4px 0 var(--sp-4); }
+.mp-head > .icon-btn { order: 1; width: 44px; }
+.mp-year { flex: 1; font: 700 calc(26px * var(--fs-k)) / 1.2 var(--font-num); text-align: left; }
+.mp-year small { margin-right: 6px; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--c-text-2); }
+.mp-grid.is-day { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 var(--sp-2); text-align: center; }
+.mp-wd { padding: 6px 0; font-size: var(--fs-xs); color: var(--c-text-2); }
 .pop-cal-day {
-  min-height: var(--row-h-compact); font: var(--w, 400) var(--fs-lg) / 1.2 var(--font-num); color: var(--c-text);
+  font: var(--w, 400) var(--fs-lg) / 1.2 var(--font-num); color: var(--c-text);
 }
-:is(.pop-cal-wd, .pop-cal-day)[data-wd="6"], :is(.mp-wd, .mp-cell).is-sat { color: var(--c-sat); }
-:is(.pop-cal-wd, .pop-cal-day)[data-wd="0"], :is(.mp-wd, .mp-cell).is-sun { color: var(--c-sun); }
+.pop-cal-day[data-wd="6"], :is(.mp-wd, .mp-cell).is-sat { color: var(--c-sat); }
+.pop-cal-day[data-wd="0"], :is(.mp-wd, .mp-cell).is-sun { color: var(--c-sun); }
 /* 今日は色だけで言わない：頭の一行と、升の「今日」の字。 */
 .pop-cal-now { display: block; min-height: 32px; padding: 0 var(--sp-4); font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-ink); }
 .pop-cal-day.is-today { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; color: var(--c-ink); }
@@ -4509,10 +4510,10 @@ button.note-when:active { opacity: var(--press-fade); }
 .accent-row.note-colors { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; }
 .note-colors .accent-swatch { height: 44px; }
 
-/* ---- 日を選ぶ小窓（daily の題を押すと題からふくらむ。U15） ----
+/* ---- 月の盤（日を選ぶ二つの小窓の中身。ui.js の calBoard） ----
 
-   面は三つ（日・月・年。js の openDayPicker）。頭の字を押すと一段引き、升目を
-   押すと一段寄る。**面を替えても小窓の大きさは変えない**——`.mp-pane` の高さは
+   面は三つ（日・月・年）。頭の字を押すと一段引き、升目を押すと一段寄る。横に払えば
+   隣の面が指についてくる（二枚を同じ升に重ね、translate で並べる）。**面を替えても小窓の大きさは変えない**——`.mp-pane` の高さは
    日の面の六段ぶんで一つ、月・年の 4×3 はそこへ伸ばして敷く。 */
 .mp-year { padding: 6px 0; cursor: var(--cur); transition: scale var(--m-press) var(--ease); }
 .mp-year:active { scale: var(--press-wide); }
@@ -4520,9 +4521,11 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 頭の字は押せる（一段引く）。字の横の小さな ⌄ だけで言う。 */
 .mp-up-i { width: 12px; height: 12px; margin-left: 4px; rotate: 90deg; color: var(--c-text-2); vertical-align: middle; }
 .mp-year[disabled] .mp-up-i { display: none; }
-.mp-pane { height: calc(28px + 6 * 42px); overflow: clip; }
+.mp-pane { --cell: 42px; display: grid; height: calc(28px + 6 * var(--cell)); overflow: clip; touch-action: pan-y; }
+.is-cal .mp-pane { --cell: var(--row-h-compact); }
+@media (max-height: 470px) { .is-cal .mp-pane { --cell: 36px; } }   /* 横の電話：六段の月も送らずに */
 .mp-pane > * {
-  height: 100%;
+  grid-area: 1 / 1; min-width: 0; height: 100%;
   transition: scale var(--m-state) var(--ease), opacity var(--m-state) var(--ease);
 }
 /* 寄ると奥から、引くと手前から（@starting-style は差し込んだ一枚目の値）。 */
@@ -4532,8 +4535,8 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 .mp-pane > .mp-grid { grid-auto-rows: 1fr; }
 .mp-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
-.mp-grid.is-day { grid-auto-rows: 42px; }
-.mp-grid.mp-wds { grid-auto-rows: 28px; }
+.mp-pane > .mp-grid.is-day { padding-top: 28px; grid-auto-rows: var(--cell); }
+.mp-pane > .mp-grid.mp-wds { height: 28px; padding-top: 0; grid-auto-rows: 28px; }
 .mp-cell { font: 500 calc(20px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text); cursor: var(--cur); transition: scale var(--m-press) var(--ease); }
 .mp-cell:active { scale: var(--press-wide); }
 .mp-cell[disabled] { opacity: var(--press-off); cursor: default; }

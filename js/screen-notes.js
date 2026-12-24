@@ -1815,6 +1815,7 @@
         paintTools();
         brackets(live.composing());
       },
+      files: (d) => pasteFiles(d),
       undo: () => hist.undo(),
       redo: () => hist.redo(),
       bold: () => TOOLS.find((x) => x.k === "bold").run(),
@@ -1998,13 +1999,17 @@
       fileIn.value = "";
       fileIn.click();
     };
-    fileIn.addEventListener("change", async () => {
+    fileIn.addEventListener("change", () => {
       const files = [...(fileIn.files || [])];
       fileIn.value = "";
+      takeFiles(files, pickAt);
+    });
+    /** 画像・PDF を、at の行の下へ順に入れる（選んだもの・貼ったもの・落としたもの）。 */
+    const takeFiles = async (files, from) => {
       if (!files.length || picking) return;
       picking = true;
       paintTools();
-      let at = Math.min(pickAt, textIn.value.length);
+      let at = Math.min(from, textIn.value.length);
       for (const f of files) {
         /* PDF はそのまま（note-file.js）、ほかは縮めた画像に。 */
         const D = KN.noteFile && KN.noteFile.takes(f) ? KN.noteFile : null;
@@ -2024,7 +2029,24 @@
       }
       picking = false;
       if (!closed) paintTools();
-    });
+    };
+    /* 写真アプリで写した画像を貼る・iPad やパソコンで引きずって落とす。字も一緒に来たら、貼るのは字のほう。
+       落としたら、その行の下へ（読む姿のままでも入る）。 */
+    const canPic = () => !!KN.noteImg && KN.noteImg.state() === "on";
+    const filesIn = (d) => (canPic() ? [...((d && d.files) || [])].filter((f) => /^image\//.test(f.type) || (KN.noteFile && KN.noteFile.takes(f))) : []);
+    const pasteFiles = (d) => { const fs = filesIn(d); if (fs.length) takeFiles(fs, selNow()[1]); return !!fs.length; };
+    textIn.addEventListener("paste", (e) => { const d = e.clipboardData; if (d && !d.getData("text/plain") && pasteFiles(d)) e.preventDefault(); });
+    const dragsFile = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files") && canPic();
+    const dropAt = (e) => {
+      const ln = !writing && e.target.closest("[data-at]");
+      if (ln) return Number(ln.dataset.end);
+      const c = writing && lv && document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+      if (c && liveEl.contains(c.startContainer)) window.getSelection().setBaseAndExtent(c.startContainer, c.startOffset, c.startContainer, c.startOffset);
+      return writing ? selNow()[1] : textIn.value.length;
+    };
+    body.addEventListener("dragover", (e) => { if (!dragsFile(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; body.classList.add("is-drop"); });
+    body.addEventListener("dragleave", (e) => { if (!body.contains(e.relatedTarget)) body.classList.remove("is-drop"); });
+    body.addEventListener("drop", (e) => { if (!dragsFile(e)) return; e.preventDefault(); body.classList.remove("is-drop"); takeFiles(filesIn(e.dataTransfer), dropAt(e)); });
     let lastSel = [textIn.value.length, textIn.value.length];
     const paintTools = () => {
       if (inEd()) lastSel = selNow();
