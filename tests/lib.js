@@ -8,7 +8,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
-const { spawn } = require("child_process");
+const { spawn, spawnSync } = require("child_process");
 const zlib = require("zlib");
 
 const PORT = Number(process.env.KN_PORT) || 8765;  // KN_PORT：別の置き場の写しを、手元の編集とぶつからずに試す（tools/rig/snap.sh）
@@ -23,8 +23,15 @@ function alive() {
   });
 }
 
+/** 生き残った別の写しの配り口（ここが立てたもの）に当てない——新しい台本が古いアプリを見て、どちらの結果も当てにならなくなる。 */
+function mine() {
+  const ps = spawnSync("pgrep", ["-af", `http.server ${PORT} --directory`], { encoding: "utf8" }).stdout || "";
+  const at = (ps.match(/--directory (\S+)$/m) || [])[1];
+  if (at && path.resolve(at) !== ROOT) throw new Error(`${PORT} は別の写し（${at}）を配っている。それを止めるか、KN_PORT を替える`);
+}
+
 async function ensureServer() {
-  if (await alive()) return;
+  if (await alive()) return mine();
   spawn("python3", ["-m", "http.server", String(PORT), "--directory", ROOT],
     { detached: true, stdio: "ignore" }).unref();
   for (let i = 0; i < 50; i++) {
