@@ -2928,6 +2928,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 @media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] b, .cal-name[style*="--moret"] b { display: block; overflow: visible; } }
 .cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 2px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }
 .cal-dots:has(> .cal-due) .cal-name { max-width: calc(100% - 3px); margin-right: 3px; padding-left: 0; }   /* 締切の壁に「+n」が触れない */
+.cal-name.is-past { color: var(--c-text-3); }
 .cal-day.is-out .cal-name { color: var(--c-text); }   /* 隣の月のマスは中身ごと薄いので、字は濃いほう */
 :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name, .cal-name.is-over { display: none; }
 /* 月の面は背の高い暦（画面の65%・js の fitTall）。札は入るだけ。 */

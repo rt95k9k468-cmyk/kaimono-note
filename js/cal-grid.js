@@ -51,10 +51,10 @@
 
   /** 日の札：用事・品物の名を、その日の数字の下に字だけで（css の .cal-name）。電話は先頭の一件を二行まで、640px からは
       一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
-      （月の面の高い升は画面が数えて --moret）。 */
-  const names = (list) => list.map((t, i) => {
+      （月の面の高い升は画面が数えて --moret）。past は過ぎた日（薄い灰）。 */
+  const names = (list, past) => list.map((t, i) => {
     const at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at;
-    return `<i class="cal-name"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${KN.util.escapeHtml(t)}</b></i>`;
+    return `<i class="cal-name${past ? " is-past" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${KN.util.escapeHtml(t)}</b></i>`;
   }).join("");
 
   /**

@@ -3188,6 +3188,17 @@
     return false;
   }
 
+  /** くり返しの**予定**が、過ぎたその日に立っていたか。日が変わると due は次の回へ進み（rescheduleOverdue）、過ぎた回は
+      どこにも残らないので、いまの決まりを前へたどって引く（写しは作らない）。始まりの日は持っていないので、作った日から。
+      「済ませてから◯日」は前の回が決まらない。 */
+  function fellOn(todo, day) {
+    if (!todo || todo.kind !== "event" || !todo.repeat || todo.repeat === "after" || !todo.due || !day) return false;
+    if (day >= todo.due || day >= KN.util.todayKey() || day < (toDayKey(todo.createdAt) || todo.due)) return false;
+    // 決まりをそのまま読めるよう、ずっと前の同じ回を due と見なす（◯週ごとの刻みは崩さない）。
+    const far = todo.repeat === "weekly" ? KN.util.shiftDay(todo.due, -7 * (todo.repeatWeeks || 1) * 600) : "1990" + todo.due.slice(4);
+    return fallsOn({ ...todo, due: far }, day);
+  }
+
   /** 二つの日の、月曜はじまりの週の隔たり（b が後なら正）。 */
   function weeksApart(a, b) {
     const mon = (k) => {
@@ -5850,7 +5861,7 @@
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,
-    calPrefs, setCalPref, dietRange, setDietRange, fallsOn,
+    calPrefs, setCalPref, dietRange, setDietRange, fallsOn, fellOn,
     archiveTodo, openTodos, todoClosedAt, todoPart, traceDays, toggleMark, usualKeyOf: (t) => usualKey(t),
     todosToAnnounce, markAnnounced,
     HEALTH_TYPES, MEAL_SLOTS,

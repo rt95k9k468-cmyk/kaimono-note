@@ -3331,12 +3331,12 @@
   }
 
   /** 七日の行。何日にもまたがる予定（endDay）は、日の列と予定の列のあいだを縦に通る帯。 */
-  /* 今日から先はくり返しも立てる（store.fallsOn）。過ぎた日は、その日の予定（済の印に関わらず）だけ。
-     まだのやることは今週・これからへ戻る（決めごと1）。週の札・月の面・暦の名前で分け合う。 */
+  /* 今日から先はくり返しも立てる（store.fallsOn）。過ぎた日は、その日の予定（済の印に関わらず。くり返しの予定の過ぎた回も
+     ——store.fellOn）だけ。まだのやることは今週・これからへ戻る（決めごと1）。週の札・月の面・暦の名前で分け合う。 */
   function itemsOn(k, open, all, today) {
     return (k >= today
       ? open.filter((t) => !t.endDay && t.repeat !== "daily" && store.fallsOn(t, k))
-      : all.filter((t) => !t.endDay && t.due === k && !t.archived && t.kind === "event"))
+      : all.filter((t) => !t.endDay && !t.archived && t.kind === "event" && (t.due === k || (t.repeat !== "daily" && store.fellOn(t, k)))))
       .sort((a, b) => ((a.time || "99") < (b.time || "99") ? -1 : (a.time || "99") > (b.time || "99") ? 1 : 0));
   }
   // 締切はその日にも（今日から先だけ。過ぎたものは週の面の期限に）。やる日と同じ日なら、やる日の行だけ。
@@ -3497,7 +3497,7 @@
        だけ**そうします——過ぎた日には済ませた跡（trace）がもう並んでいて、
        そこへ生きている一件を重ねると、同じ用事が二行になるので。 */
     const ahead = day >= todayKey();
-    const all = open.filter((t) => (t.endDay ? t.due <= day && day <= t.endDay : ahead ? store.fallsOn(t, day) : t.due === day));
+    const all = open.filter((t) => (t.endDay ? t.due <= day && day <= t.endDay : ahead ? store.fallsOn(t, day) : t.due === day || store.fellOn(t, day)));
     const closed = store.get().todos.filter((t) => doneOn(t, day));
     /* 終日の予定は物差しの上に一行ずつ（今日済ませたものは「済ませたもの」へ）。 */
     const isWhole = (t) => KN.plan.wholeDay(t, day);
@@ -3963,6 +3963,7 @@
       if (t.endDay || t.deadline) parts.push("e", t.id, t.due || "", t.endDay || "", t.deadline || "",
         t.side || "", t.kind || "", t.done ? 1 : 0, t.archived ? 1 : 0, t.title);
     });
+    calDone().forEach((list, k) => list.forEach((t) => parts.push("d", t.id, k, t.title)));   // 済ませたものの名
     return parts.join("\u0001");
   }
 
@@ -4066,17 +4067,18 @@
         <i class="cal-span ${p.t.due === key ? "is-s" : ""} ${p.t.endDay === key ? "is-e" : ""}"
            data-ink="${KN.util.inkOf(p.t.due)}" style="--lane:${p.l}"></i>`)));
       if (e.dues.length) nodes.push(node(html`<i class="cal-due"></i>`));
-      /* 印は先の日の名前だけ（今日は下の表に、過ぎた日は押せば出る）。並びは 予定（またがる予定の始まりも）→ やること → 締切。
-         毎日のくり返しは出さない（全部のマスに並ぶだけ）。「仕事だけ」は暦に効かせない。 */
-      const today = todayKey();
-      const rows = key > today ? itemsOn(key, names.open, names.all, today) : [], isEv = (t) => t.kind === "event";
-      const list = key > today ? [...e.spans.filter((p) => p.t.due === key).map((p) => p.t), ...rows.filter(isEv), ...rows.filter((t) => !isEv(t)),
-        ...duesAt(key, names.open, today)] : [];
+      /* 印は名前。並びは 予定（またがる予定の始まりも）→ やること → 締切 → 済ませたもの。どの日も同じ——暦に立っていた名は、
+         過ぎても・済ませても消えない（過ぎた日は薄い灰）。毎日のくり返しは出さない（全部のマスに並ぶだけ）。「仕事だけ」は暦に効かせない。 */
+      const today = todayKey(), isEv = (t) => t.kind === "event";
+      const rows = itemsOn(key, names.open, names.all, today), done = names.done.get(key) || [];
+      const list = [...e.spans.filter((p) => p.t.due === key).map((p) => p.t), ...rows.filter(isEv), ...rows.filter((t) => !isEv(t)),
+        ...duesAt(key, names.open, today), ...done];
       return {
         cat: dayColor(key),
         label: (n ? ` やること${n}件` : "") + e.spans.map((p) => ` ${p.t.title}`).join("")
-          + e.dues.map((t) => ` ${t.title}の期限`).join(""),
-        html: KN.calGrid.names(list.map((t) => t.title)), nodes,
+          + e.dues.map((t) => ` ${t.title}の期限`).join("")
+          + (key < today ? [...rows, ...done].map((t) => ` ${t.title}`).join("") : ""),
+        html: KN.calGrid.names(list.map((t) => t.title), key < today), nodes,
       };
     };
   }
@@ -4111,6 +4113,20 @@
       ns.forEach((e, i) => e.classList.toggle("is-over", i >= cap));
       if (ns.length > cap) ns[cap - 1].style.setProperty("--moret", `"+${ns.length - cap}"`);
     });
+  }
+
+  /** 今日までの、済ませたやること（日 → 用事）。くり返しの写し（trace）は、元が毎日でないものだけ——写しは元のくり返し方を
+      持たないので、いまある元と題・区分で照らす（元がもう無ければ出さない）。 */
+  function calDone() {
+    const today = todayKey(), all = store.get().todos, by = new Map();
+    const usual = new Set(all.filter((t) => t.repeat && t.repeat !== "daily" && !t.trace).map(store.usualKeyOf));
+    all.forEach((t) => {
+      if (!(t.done || t.archived) || t.repeat || !t.due || t.due > today || t.kind === "event" || t.endDay) return;
+      if (t.trace && !usual.has(store.usualKeyOf(t))) return;
+      if (!by.has(t.due)) by.set(t.due, []);
+      by.get(t.due).push(t);
+    });
+    return by;
   }
 
   /** 月の段の帯と期限の縁（docs/todo-items.md「仕事の予定とやること」の画面）。筋は二本まで。 */
@@ -4162,7 +4178,7 @@
     const edge = calEdges(KN.util.dayKey(new Date(year, month, -6)), KN.util.dayKey(new Date(year, month + 1, 7)));
     KN.calGrid.fill(sec, {
       year, month, outFocus: true,
-      mark: calMarkOf(load, edge, { open: open || [], all: store.get().todos }),
+      mark: calMarkOf(load, edge, { open: open || [], all: store.get().todos, done: calDone() }),
       pick: (key) => openDay(key),
     });
     if (only) return;                     // 離れたところへ組んだぶん（上を参照）
