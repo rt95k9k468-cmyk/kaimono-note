@@ -4789,14 +4789,15 @@ button.note-when:active { opacity: var(--press-fade); }
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);
     background-image: linear-gradient(var(--tint), var(--tint));
   }
-  .diet-slot-view:hover, #screen-social .sc-step-chip:hover { background-color: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 線・割合の地を絵で敷いている物 */
+  .diet-slot-view:hover, .tl-sub:hover, #screen-social .sc-step-chip:hover { background-color: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 線・割合の地を絵で敷いている物 */
+  .tl-row:is(.is-live, .is-ev, .is-whole):not(.is-dragging *):hover { --sunk: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 板や地で行の地が隠れるもの */
 }
 
 /* 強制配色（Windows のハイコントラスト。P4）：地と影で形を言っている押せるものに縁を、選んでいるものは Highlight で。
    縁は outline（大きさを変えない）。 */
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip { forced-color-adjust: none; }
+  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-row.is-live > .tl-item { forced-color-adjust: none; }
   :is(.seg, .wk-faces, .sc-nav) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
