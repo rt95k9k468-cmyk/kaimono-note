@@ -80,8 +80,8 @@ const measure = ([sel, root]) => {
     at.week = await line("week", [".wk-faces .seg-btn", ".wk-h"]);
     at.month = await line("month", [".wk-faces .seg-btn"]);
     await line("today", []);
-    await seat("list"); at.list = await line("", [".wk-faces .seg-btn", ".shelf-head"]);
-    await page.evaluate(() => KN.app.showScreen("prices")); at.prices = await line("", [".wk-faces .seg-btn", ".shelf-head"]);
+    await seat("list"); at.list = await line("", [".sc-tab", ".shelf-head"]);
+    await page.evaluate(() => KN.app.showScreen("prices")); at.prices = await line("", [".sc-tab", ".shelf-head"]);
     await seat("social"); at.social = await line("", [".sc-tab", ".sc-h"]);
     await seat("diet"); at.diet = await line("", [".hl-hero-v"]);
     const off = Object.entries(at).filter(([, v]) => v.some((x) => typeof x !== "number" || !near(x, 20, 2)));

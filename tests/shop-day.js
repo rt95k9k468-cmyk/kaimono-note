@@ -94,8 +94,8 @@ const touch = (cdp) => async (x, y, dx) => {
 
   // 押す道：暦の日を押す（3日前）。週の外なら月で開いて押す。
   const zk = await page.evaluate(() => KN.util.shiftDay(KN.util.todayKey(), -3));
-  await page.evaluate(() => KN.store.setCalPref(null, { shown: true, open: true }));
-  await page.waitForTimeout(400);
+  await page.click("#head .js-day-title");   // 題を押すと、買ったものの月の暦
+  await page.waitForTimeout(700);
   await page.click(`#head .cal-day[data-day="${zk}"]`);
   await page.waitForTimeout(400);
   rows = await dayRows();
@@ -225,13 +225,13 @@ const touch = (cdp) => async (x, y, dx) => {
 
   await page.evaluate((k) => KN.head.shopGo(k), yk);
   await page.waitForTimeout(300);
-  await page.evaluate(() => KN.store.setCalPref(null, { shown: true, open: false }));
-  await page.waitForTimeout(300);
+  await page.click("#head .js-day-title");
+  await page.waitForTimeout(700);
 
   // 価格へ行って戻る：横に入れ替わる（紙を下げて後ろの地を出す仕掛けはやめた）
   await toShop(page, { to: "prices" });
   await page.waitForTimeout(1200);
-  c.check("頭の「価格」で価格へ", await page.evaluate(() => KN.app.faceAt() === 1));
+  c.check("頭の「価格」で価格へ", await page.evaluate(() => KN.app.activeScreen() === "prices"));
   /* 毎コマ**頁の中で**控える（rAF。頁へ往復して控えると、混んだ CI でコマを拾い損ねる）。 */
   await page.evaluate(() => {
     const out = window.__frames = [];
@@ -248,13 +248,13 @@ const touch = (cdp) => async (x, y, dx) => {
   await page.waitForTimeout(1300);
   const frames = await page.evaluate(() => window.__frames);
   const xs = frames.filter((f) => f.x != null).map((f) => f.x);
-  /* daily の続きの面どうしは流さない（docs/shopping.md「daily の続きの面」。今日→週 と同じ）。 */
+  /* social の札どうしは流さない（docs/shopping.md「social の札」）。 */
   c.check("価格から戻るとき、買うものはその場で替わる（横に流れない・紙は下がらない・影を持たない）",
     Math.min(...xs) === 0 && frames.every((f) => f.y === 0 && f.sh === "none"), JSON.stringify([Math.min(...xs), frames.filter((f) => f.y || f.sh !== "none").length]));
   const lastF = frames[frames.length - 1];
   c.check("戻りきったら紙は元の所（ずれも影も残らない）", lastF.x === 0 && lastF.y === 0 && lastF.sh === "none", JSON.stringify(lastF));
   c.check("戻ると買うもの・頭の「その日に買ったもの」は残る",
-    await page.evaluate(() => KN.app.faceAt() === 0) && (await dayRows()).length === 2);
+    await page.evaluate(() => KN.app.activeScreen() === "list") && (await dayRows()).length === 2);
 
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();

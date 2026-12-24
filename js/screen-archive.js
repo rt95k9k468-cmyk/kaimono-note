@@ -947,6 +947,11 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  /** やること・買うものは、それぞれの画面が本体。daily は共通の日で、買うものはその日を渡して開く（docs/shopping.md「social の札」）。 */
+  function toSource(src, day) {
+    KN.app.showScreen(src === "todo" ? "todo" : "list");
+    if (src !== "todo") KN.head.shopGo(day);
+  }
   function feedRows(day) {
     const feed = store.dayFeed(day);
     if (!feed.length) return null;
@@ -962,8 +967,7 @@
       `);
       row.addEventListener("click", () => {
         KN.motion.fire("select");
-        /* やること・買うものは、それぞれのタブが本体です。 */
-        KN.app.showScreen(f.src === "todo" ? "todo" : "list");
+        toSource(f.src, day);
       });
       wrap.append(row);
     }));
@@ -1491,10 +1495,9 @@
         openLogSheet(d.date);
       });
     });
-    /* やること・買うものは、それぞれのタブが本体です。 */
     row.querySelectorAll("button.pg-row[data-src]").forEach((el) => el.addEventListener("click", () => {
       KN.motion.fire("select");
-      KN.app.showScreen(el.dataset.src === "todo" ? "todo" : "list");
+      toSource(el.dataset.src, d.date);
     }));
     /* 選んでいるあいだは押したことにしない（選んだそばから選択が消えないように）。 */
     const selecting = (el) => {

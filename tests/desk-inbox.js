@@ -104,7 +104,7 @@ const { open, checker, URL, pen, toShop, unzText } = require("./lib");
   const own0 = await A.evaluate(() => localStorage.getItem("kaimono-note-v2"));
 
   const viaFab = async (tab, text) => {
-    /* 居る席は押さない。買うものへは daily の頭の札から（toShop）。 */
+    /* 居る席は押さない。買うものへは social の札から（toShop）。 */
     if (tab === "list") await toShop(A);
     else if (await A.evaluate((id) => document.documentElement.dataset.screen !== id, tab)) await A.click(`.tab-${tab}`);
     await A.waitForTimeout(600);

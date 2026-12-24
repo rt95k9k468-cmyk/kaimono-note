@@ -2787,16 +2787,16 @@ a.btn { text-decoration: none; }
    暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
 #screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
-/* 面の切り替え（今日・週・月｜買うもの・価格、social の これから・記録…）：いまの面だけ太い字と太い罫
+/* 面の切り替え（daily の 今日・週・月、social の 予定・記録・人物・リスト・買うもの・価格）：いまの面だけ太い字と太い罫
    （下の帯の「いまの席」と同じ言葉）、ほかは細い灰の字。的は一つ 44px 以上で、隣とすき間なし。字の左の端は表と同じ線。 */
-.wk-faces, #screen-social .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
+.wk-faces, .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
   min-height: 48px; padding: 0 calc(var(--pad-r) + var(--gut)) 0 calc(var(--gut) - var(--tab-x)); }
-.wk-faces .seg, #screen-social .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
-.wk-faces .seg-btn, #screen-social .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
+.wk-faces .seg, .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
+.wk-faces .seg-btn, .sc-nav .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
   color: var(--c-text-2); font: var(--fw-regular) min(calc(clamp(15px, 4.5vw, 18px) * var(--fs-k)), 5vw, 21px) / 1.2 var(--font); }
-:is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
-:is(.wk-faces .seg-btn, #screen-social .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
-/* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
+:is(.wk-faces .seg-btn, .sc-nav .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
+:is(.wk-faces .seg-btn, .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
+/* 今日｜週｜月 と 仕事だけ は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
 .wk-faces { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }
 /* 溶かしの高さ。今日の済ませたものの一覧（.tl-done）の下の余白も同じ値——帯の裏へ送ったとき、溶かしが余白にかかる。 */
@@ -3048,6 +3048,7 @@ a.btn { text-decoration: none; }
    地が「まだ何かある」に見える）。 */
 #screen-list > .stack,
 #screen-prices > .stack { flex: 1; min-height: 0; }
+#screen-prices > .stack { flex-basis: auto; flex-shrink: 0; }   /* 画面が送るので、器は中身の丈まで（縮むと、貼りつく札が途中で離れる） */
 /* 下の帯のぶんの余白は、紙の中の `padding-bottom` が持ちます（下の
    「外枠と、その中を流れる中身」）。**画面から紙を引き出す負のマージンは
    要らなくなりました**——紙が器そのものになって、画面の下まで届いているので。 */
@@ -4659,8 +4660,7 @@ button.note-when:active { opacity: var(--press-fade); }
 @media (min-width: 840px) {
   :root { --desk-read: 760px; }
   #screen-prices .prices-ground, .tl-sheet.is-daily .day-slide.is-alone, #screen-social .sc-sheet:not(.sc-split, [data-face="home"]) { padding-right: var(--pad-one); }
-  #screen-prices .wk-faces { padding-right: calc(var(--pad-one) + var(--gut)); }
-  #screen-social:not(:has(.sc-sheet:is(.sc-split, [data-face="home"]))) .sc-nav { padding-right: calc(var(--pad-one) + 10px); }
+  #screen-prices .sc-nav, #screen-social:not(:has(.sc-sheet:is(.sc-split, [data-face="home"]))) .sc-nav { padding-right: calc(var(--pad-one) + 8px); }
   /* 帯の暦の用事の札は 11px（W5。電話の 10px は七つ並べるマスの幅から。マスの背 27px＝行 13px×2 は変えない）。 */
 
   /* 横にした電話は、見出しごとのまとまり（`.set-sec`、screen-settings.js の `duo`）を二段に。段の頭は揃える：
@@ -4806,7 +4806,7 @@ button.note-when:active { opacity: var(--press-fade); }
   :is(.item-wrap .item, .tl-row:not(.is-dragging *), .tl-done-row, .arc-log-row, .topbar-day, .cal-day,
       .seg-btn:not([aria-pressed="true"]), .tl-someday-add, .wk-day, .wk-ev, .wk-work, .tl-now-pen,
       .sh-cmp-card, .rail-find, .btn:not(.btn-primary), .hl-met, .hl-hero, .arc-desk-write, .arc-desk-ic,
-      .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, #screen-social :is(.sc-tab, .sc-h-link):hover {
+      .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, :is(.sc-nav .sc-tab, #screen-social .sc-h-link):hover {
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);
     background-image: linear-gradient(var(--tint), var(--tint));
   }
@@ -4818,7 +4818,7 @@ button.note-when:active { opacity: var(--press-fade); }
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
   .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip { forced-color-adjust: none; }
-  :is(.seg, .wk-faces, #screen-social) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :is(.seg, .wk-faces, .sc-nav) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 /* ---- 小さな決まり（roadmap-unify の U13）。インラインの style= の代わり ----
@@ -4955,8 +4955,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
    棚ごとの表。棚の頭は墨の線と名前と品数、行は左の列に絵・右に品名と「店・いつ」・右の端に値段（数字の書体で大きく）と丸。
    比べたときだけ最安の札。価格も同じ行で、二つ以上の店は棒で比べる。中身 768px からは左にリスト、右に選んだ品の値段と「そろそろ」。
    ========================================================= */
-.face-n { margin-left: auto; font: 500 var(--fs-md) var(--font-num); color: var(--c-text-2); }
-@media (max-width: 340px) { .face-n { display: none; } }
 /* 店・カテゴリの札の当たり（::after の 44px）が送る器の頭で切れないよう上に 4px。 */
 .shop-stores .chip-row { padding: var(--sp-3) calc(var(--pad-r) + var(--gut)) var(--sp-3) var(--gut); }
 #screen-prices .chip-row { padding: var(--sp-3) calc(var(--pad-one) + var(--gut)) var(--sp-3) var(--gut); }
@@ -5193,14 +5191,23 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .arc-read-p.is-tools > .arc-read-acts { display: flex; }
 
 /* ---------------- social（docs/social/screen.md） ----------------
-   上の札（絵＋字、54px）は紙の外。いまの面は墨。 */
-/* 「…」は帯の外の 44px の丸（地を塗るとメニューと分かる。REDESIGN-2 4節）。 */
-#screen-social .sc-nav { flex: none; padding-right: calc(var(--pad-r) + 10px); }
-/* 特大の字で「これから」が札の幅を越えるときだけ、字を札の幅に合わせる（四字＋余白）。 */
-#screen-social .sc-tab.is-more { flex: none; margin-left: auto; width: 44px; height: 48px; display: grid; place-items: center; color: var(--c-text); }
-#screen-social .sc-tab.is-more[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto 4px 0 16px; height: 4px; background: var(--c-text); }
-#screen-social .sc-tab svg { position: relative; left: 6px; width: var(--ico); height: var(--ico); }
-#screen-social .sc-tab.is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
+   上の札は紙の外。六つ（予定・記録・人物・リスト・買うもの・価格）と右の端の「…」。social・買うもの・価格の三つの画面が同じ物を持つ
+   （js の navOf）。375px から上は一行に入る大きさ。入らない幅（320px・特大の字）は札の列だけが横に送れる。 */
+.sc-nav { --tab-x: calc(clamp(6px, 1.65vw, 10px) / var(--fs-k) / var(--fs-k)); flex: none; flex-wrap: nowrap; column-gap: 0; padding-right: calc(var(--pad-r) + 8px); }
+.sc-nav .sc-tab { font-size: min(calc(clamp(15px, 4vw, 18px) * var(--fs-k)), max(15px, 4.4vw), 21px); }
+.sc-tabs { flex: 0 1 auto; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.sc-tabs::-webkit-scrollbar { display: none; }
+.sc-tabs > .sc-tab { flex: none; }
+/* 買うものの残りの品数：字の右肩に小さく（札の幅は変えない）。 */
+.sc-tab[data-n]:not([data-n=""])::after {
+  content: attr(data-n); position: absolute; left: calc(100% - var(--tab-x) + 1px); top: 9px;
+  color: var(--c-ink); font: var(--fw-bold) var(--fs-xs) / 1 var(--font-num);
+}
+.sc-nav .is-more { flex: none; margin-left: auto; width: 44px; height: 48px; display: grid; place-items: center; color: var(--c-text); }
+.sc-nav .is-more[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto 4px 0 16px; height: 4px; background: var(--c-text); }
+.sc-nav .is-more svg { position: relative; left: 4px; width: var(--ico); height: var(--ico); }
+.sc-nav .is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
+#screen-prices .sc-nav { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }   /* 価格は画面が送る */
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }
 @media (min-width: 640px) {
   /* 二段：人（左に一覧・右に人か家の頁）・これから（左にやること・右に予定）。右の段は紙の背で留まる。 */
@@ -5604,5 +5611,5 @@ time.sd-d:not([datetime]) { font-family: var(--font); font-size: var(--fs-sm); c
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }
 /* social の席も、押したら返事をする：行は一拍おいて沈み、面の札は縮み、見出しと字だけの口は薄れる（tests/press-dict.js）。 */
 :is(#screen-social, .sc-plan) .sc-row:has(> button.sc-row-hit:is(:active, .is-act)), .sd-row:has(> .sd-hit:is(:active, .is-act)) { background-color: var(--press-sink); transition: background-color 0s var(--m-press); }
-#screen-social .sc-tab:active { scale: var(--press-wide); }
+.sc-nav .sc-tab:active { scale: var(--press-wide); }
 .sd-head:active, #screen-social :is(.sc-h-link, .sc-step-chip):active, .nt-find:active, .shelf-sort:active, .wk-work:active, .arc-door-face:active { opacity: var(--press-fade); transition: opacity var(--m-press) var(--ease); }

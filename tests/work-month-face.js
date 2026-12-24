@@ -9,7 +9,7 @@
    しるし帳は外した（2026年12月、利用者）：月の面にも「しるし」の札は無い。済んだ日の写しと store.toggleMark は残す。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/work-month-face.js */
-const { open, checker, toShop } = require("./lib");
+const { open, checker } = require("./lib");
 
 (async () => {
   const c = checker("work-month-face");
@@ -78,14 +78,14 @@ const { open, checker, toShop } = require("./lib");
   c.check("月の面は暦が画面の65%まで背高", a.tall && a.h > h0 + 10 && Math.abs(a.bottom - a.vh * 0.65) < 8, JSON.stringify([h0, a.h, a.bottom, a.vh]));
   c.check("入りきらない数は最後の札の右に「+n」", a.d30 >= 1 && a.more30 === `+${40 - a.d30}`, JSON.stringify([a.d30, a.more30]));
 
-  // 月の面のまま買うものへ移っても、そちらの暦は週のまま。戻れば月の面（背の高い月）
+  // 月の面のままからだへ移っても、そちらの暦は週のまま。戻れば月の面（背の高い月）
   const calOf = () => page.evaluate(() => { const c = document.querySelector("#head .cal"); return { week: c.classList.contains("is-week"), tall: c.classList.contains("is-tall") }; });
-  await toShop(page); await page.waitForTimeout(700);
+  await page.click("#tabbar .tab-diet"); await page.waitForTimeout(700);
   const shop = await calOf();
   await page.click("#tabbar .tab-todo"); await page.waitForTimeout(700);
   const back = await calOf();
   a = await look();
-  c.check("月の面から買うものへ移っても暦は週・戻れば月の面", shop.week && !shop.tall && back.tall && a.face === "月", JSON.stringify([shop, back, a.face]));
+  c.check("月の面からからだへ移っても暦は週・戻れば月の面", shop.week && !shop.tall && back.tall && a.face === "月", JSON.stringify([shop, back, a.face]));
 
   // 暦の日を押すと、その日の行へ送り、題と輪もその日
   await page.click('#head .cal-day[data-day="2026-10-30"]');

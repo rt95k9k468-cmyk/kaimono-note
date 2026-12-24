@@ -254,7 +254,7 @@ const { open, checker } = require("./lib");
     S.addTodo({ title: "研修", due: "2026-10-22", endDay: "2026-10-24", time: "09:00", kind: "event" });
     const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row.is-whole")].map((e) => e.textContent.replace(/\s+/g, ""));
     const scale = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row:not(.is-whole) .item-name")].map((e) => e.textContent.trim());
-    KN.screens.todo.toFace("today"); await wait(700); KN.screens.todo.goDay("2026-10-22"); await wait(900);
+    scr.querySelector('.seg-btn[data-face="today"]').click(); await wait(700); KN.screens.todo.goDay("2026-10-22"); await wait(900);
     const first = [rows(), scale()];
     KN.screens.todo.goDay("2026-10-23"); await wait(900);
     const second = [rows(), scale()];

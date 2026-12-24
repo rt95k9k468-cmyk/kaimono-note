@@ -23,6 +23,8 @@
   /* その他：[見出し, 面の並び, 台の色]。 */
   const MORE = [["行事とお金", "greet know expense rates chart", "cele"], ["ツール", "ai tour out", "gift"]];
   const TABS = ["home", "log", "people", "lists"];
+  /* その右に並ぶ 買うもの・価格 は別の画面（[札の id, 字, 画面]。js/screen-list.js・js/screen-prices.js。docs/shopping.md「social の札」）。 */
+  const SHOP = [["shop", "買うもの", "list"], ["prices", "価格", "prices"]];
   /* 前の版の面の名（札の途中で開いたままの端末・ほかの js から）。 */
   const WAS = { cal: "home", anniv: "home", review: "home", ops: "home", trip: "home", staple: "home", gifts: "log", events: "log", check: "ideas" };
   const faceOf = (id) => FACES.find((f) => f.id === (WAS[id] || id)) || FACES[0];
@@ -52,20 +54,16 @@
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
         </div>
-        <nav class="sc-nav js-nav" aria-label="social のページ">
-          <div class="sc-tabs">${TABS.map((id) => html`<button type="button" class="sc-tab" data-id="${id}"><span>${faceOf(id).label}</span></button>`)}</div>
-          <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
-        </nav>
         <div class="js-body"></div>
       </div>
     `));
-    els = { nav: root.querySelector(".js-nav"), body: root.querySelector(".js-body"), screen: root, searchBtn: KN.head.els.searchBtn, searchWrap: root.querySelector(".js-search-wrap"),
+    els = { nav: navOf(), body: root.querySelector(".js-body"), screen: root, searchBtn: KN.head.els.searchBtn, searchWrap: root.querySelector(".js-search-wrap"),
       search: root.querySelector(".js-search"), searchClear: root.querySelector(".js-search-clear"), mine };
+    els.body.before(els.nav);
     KN.ui.holdMenu(els.body);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
     /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
-    els.nav.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toFace(b.dataset.id); });
     mq.addEventListener("change", render);
     /* 頁は、どこからでも右へ払って戻る（設定・ノートと同じ。AUDIT A5）。引くあいだ一つ前の紙を組んで後ろに置き、戻ると決めたら組み直す。 */
     KN.edgeBack.wire({
@@ -104,9 +102,51 @@
     KN.util.paintDayTitleInto(KN.head.els.dayRow, KN.util.todayKey(), "タップで予定のカレンダーを表示");
   }
 
-  function paintNav() {
-    const on = rootNow();
-    els.nav.querySelectorAll("[data-id]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === on)));
+  /* ---------------- 上の札（予定｜記録｜人物｜リスト｜買うもの｜価格 …） ----------------
+     social・買うもの・価格の三つの画面が、同じ一行を同じ所に持つ（画面が替わっても、札は動いて見えない）。
+     入りきらない幅（320px・特大の字）では札の列だけが横に送れて、「…」はいつも右に居る。 */
+  let navX = 0;
+  function navOf() {
+    const el = node(html`
+      <nav class="sc-nav" aria-label="social のページ">
+        <div class="sc-tabs">${TABS.map((id) => [id, faceOf(id).label]).concat(SHOP).map(([id, l]) => html`<button type="button" class="sc-tab" data-id="${id}"><span>${l}</span></button>`)}</div>
+        <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
+      </nav>`);
+    const row = el.firstElementChild;
+    el.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toTab(b.dataset.id); });
+    row.addEventListener("scroll", () => { navX = row.scrollLeft; }, { passive: true });
+    /* 画面に出た・幅が変わった：前の画面の札と同じ送りから始め、いまの札を見える所へ。 */
+    new ResizeObserver(() => { if (row.scrollWidth <= row.clientWidth) return; row.scrollLeft = navX; seeTab(row); }).observe(row);
+    return el;
+  }
+  /** いまの札が列の外なら、見える所まで送る。 */
+  function seeTab(row) {
+    const b = row.querySelector('[aria-pressed="true"]');
+    if (b) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: KN.motion.smooth() });
+  }
+  /** いまの札と、買うものの残りの品数。 */
+  function paintNav(el, on) {
+    let moved = false;
+    el.querySelectorAll("[data-id]").forEach((b) => { const v = String(b.dataset.id === on); if (b.getAttribute("aria-pressed") !== v) { b.setAttribute("aria-pressed", v); moved = true; } });
+    const n = KN.store.get().items.filter((i) => !i.checked && KN.store.getProduct(i.productId)).length, b = el.querySelector('[data-id="shop"]');
+    b.dataset.n = n || "";
+    b.setAttribute("aria-label", n ? `買うもの ${n}品` : "買うもの");
+    if (moved && el.firstElementChild.scrollLeft !== undefined && navX) seeTab(el.firstElementChild);
+  }
+  /** 札を押した：買うもの・価格はその画面へ、ほかは social の面へ（買うもの・価格からは、面を決めてから移る）。 */
+  function toTab(id) {
+    const shop = SHOP.find((x) => x[0] === id), old = sheetNow(), here = KN.app.activeScreen() === "social";
+    if (shop) {
+      if (here && old && !q) seen.set(rootNow(), trail.length ? trail[0].y || 0 : old.scrollTop);
+      KN.app.showScreen(shop[2]);
+      return;
+    }
+    if (here) { toFace(id); return; }
+    trail = [];
+    put({ f: id });
+    KN.app.showScreen("social");
+    const now = sheetNow();
+    if (now) now.scrollTop = seen.get(id) || 0;
   }
 
   /** 切り替えの帯。items は [id, 字]。 */
@@ -1919,7 +1959,7 @@
     /* 暦は持たない（ノート・archive と同じ。帯の盆を透かす）。 */
     KN.head.putCal("social", null);
     paintTitle();
-    paintNav();
+    paintNav(els.nav, rootNow());
     paintFind();
     const f = faceOf(face), sheet = build(f);
     /* 紙が送る器のとき（広い幅）、同じ面の組み直しと二段の中の移りは送りを持ち越す。 */
@@ -1937,7 +1977,7 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
+  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
     formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */

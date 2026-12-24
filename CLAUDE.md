@@ -1,6 +1,6 @@
 # くらしノート (kaimono-note)
 
-日本語のバニラJS PWA（席は archive・notes・daily（やること・買うもの）・social・health の5つ）。GitHub Pages で配信。
+日本語のバニラJS PWA（席は archive・notes・daily（やること）・social（人と行事・買うもの・価格）・health の5つ）。GitHub Pages で配信。
 **このファイルは毎回の会話に丸ごと載る。一行も太らせない。** 全文・経緯は `docs/dev.md`。
 
 ## 絶対に破らない

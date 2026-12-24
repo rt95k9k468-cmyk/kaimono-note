@@ -13,8 +13,8 @@
    ですが、押したときに何をするかはタブが決めます（やること・ダイエット：
    週⇄月、daily：月を選ぶ小窓）。だから各画面は自分の手で
    ボタンに結び、**押されたときに持ち主が自分かどうか**を `mine()` で
-   見ます。持ち主でない画面は黙る。買うもの・価格の応え（週⇄月・今日へ）
-   だけは、日を持たない二画面にかわってこのファイルが結びます（下）。
+   見ます。持ち主でない画面は黙る。買うもの・価格の応え（買ったものの暦・
+   今日へ）だけは、二画面にかわってこのファイルが結びます（下）。
 
    ■ 暦の枠は一つ、印はタブごと
 
@@ -33,16 +33,12 @@
 
    席を移るときは、印だけを重ねて替えます（下の crossMarks）。
 
-   ■ 買うもの・価格の暦
+   ■ 買うもの・価格の日と暦（docs/shopping.md「social の札」）
 
-   その日に買ったものの丸を描く暦を、ここで**一枚だけ**組みます
-   （`shopCal()`）。買うものと
-   価格は同じ一枚を置くので、紙を下げて価格へ移っても暦は差し替わりません。
-   日を押すと動くのは共通の日（`dayShare`、席を移るとき app.js の show() が
-   `day()` を読んで置いていく）と題だけ——買うものの紙そのものは変わりません
-   （「その日に買ったもの」を出すのは、あとで足せる拡張）。紙を横に払って
-   日を送る手つき（day-swipe）は付けません。暦そのものを横に払う
-   （cal-swipe）のは、ほかのタブと同じ。題を押すと週⇄月。
+   二つは social の札なので、**入ったときは今日・暦なし**——札の一行の高さが social の
+   六つの札で動かない。日はこの二画面の中だけのもの（共通の日 `dayShare` は引き取らず、
+   書きもしない。social と同じ）。題を押すと、居るあいだだけ、その日に買ったものの名を
+   載せた月の暦（`shopCal()`、二画面で同じ一枚）が出て、もう一度で閉じます。
    ========================================================= */
 (function () {
   "use strict";
@@ -108,8 +104,9 @@
     els.dayTitle.addEventListener("click", () => {
       if (!shopMine()) return;
       KN.motion.fire("select");
-      /* 滑らせる（cal-peek の glide。組み直しは store を書いた拍の subscribe が、その場で）。 */
-      KN.calPeek.glide(shopPeek, () => KN.store.setCalPref("list", nextStep(calShown(), calOpen())));
+      sOpen = !sOpen;
+      putCal(owner, shopCal());
+      moveCal(true);
     });
     /* 今日へ戻るのも、払いと同じ道（shopGo）を通します。日を戻して
        暦を塗るだけで紙に知らせ（dayMoved）ないと、前の日の
@@ -163,8 +160,9 @@
        ——配置がまだ前の一拍のままで、測るのが安いので。show() からなら、その頭で
        撮ってあります（上の snapFor）。 */
     snap = id !== owner ? (early ? early.marks : snapMarks()) : null;
-    const was = owner;
+    const was = owner, shop = shopMine();
     owner = id;
+    if (!shop && shopMine()) { sDay = null; sMonth = null; sOpen = false; }
     root.hidden = false;
     const notes = id === "notes";
     /* 題（日付 ⇄ Notes）の薄れは、印と**同じ拍で**付ける。moveCal の is-cal-moving を待つと、
@@ -375,27 +373,9 @@
   /* ---------------- 買うもの・価格の暦（買ったものの丸） ---------------- */
 
   const shopMine = () => owner === "list" || owner === "prices";
-  const calOpen = () => KN.store.calPrefs("list").open;
-  const calShown = () => KN.store.calPrefs("list").shown;
-  /** 買うもの・価格の題を押して段を替えるとき、cal-peek の glide へ渡す口（やることの peekOpts と同じ形）。 */
-  const shopRing = () => {
-    const grid = sCal && sCal.querySelector(".cal-grid");
-    if (grid) KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
-  };
-  const shopPeek = {
-    get root() { return document.getElementById(`screen-${owner}`); },
-    cal: () => sCal,
-    isOpen: () => calOpen(),
-    isShown: () => calShown(),
-    here: () => sCur(),
-    tagOffWeek: (sec, here) => tagOffWeek(sec, here),
-    ring: shopRing,
-    commit: shopRing,
-  };
-
   let sDay = null;      // 見ている日（null＝今日）
   let sMonth = null;    // 出している月（null＝見ている日の月）
-  let sVer = 0;         // dayShare の、最後に見た番号
+  let sOpen = false;    // 暦を出しているか（記録ではない。二画面を出れば閉じる）
   let sCal = null;
 
   const sCur = () => sDay || U.todayKey();
@@ -411,46 +391,10 @@
     sMonth = d ? { year: d.getFullYear(), month: d.getMonth() } : null;
   }
 
-  /** ほかのタブで日が動いていたら、その日を引き取ります（ほかの画面の
-      takeSharedDay と同じ）。 */
-  function takeShared() {
-    const t = U.dayShare.take(sVer);
-    sVer = t.ver;
-    if (!t.day || t.day === sCur()) return;
-    setDay(t.day);
-  }
-
   function paintTitle() {
     if (!shopMine()) return;       // よそのタブの題を上書きしない
-    U.paintDayTitleInto(els.dayRow, sCur(), `タップでカレンダーを${calOpen() ? "閉じる" : "開く"}`);
-    els.dayTitle.setAttribute("aria-expanded", String(calOpen()));
-  }
-
-  /** いま出している週の外のマスに印を付けます（週で見ているときは CSS が
-      隠します）。選んでいる日が出している月に無ければ、その月の頭の週。 */
-  function markWeek(sec) {
-    const open = calOpen();
-    sec.classList.toggle("is-week", !open);
-    sec.classList.toggle("is-hidden", !calShown());
-    if (open) {
-      sec.querySelectorAll(".is-off-week").forEach((c) => c.classList.remove("is-off-week"));
-      return;
-    }
-    tagOffWeek(sec, sCur());
-  }
-
-  /** いまの週の外に印を付けます（月で見ているときも。cal-peek が引きはじめに
-      呼ぶ——行きと帰りで見え方が違わないように）。 */
-  function tagOffWeek(sec, here) {
-    const first = sec.querySelector(".cal-day");
-    const hasHere = !!sec.querySelector(`.cal-day[data-day="${here}"]`);
-    const w = U.weekOf(hasHere ? here : (first ? first.dataset.day : here));
-    sec.querySelectorAll(".cal-day").forEach((c) => {
-      const k = c.dataset.day;
-      c.classList.toggle("is-off-week", k < w.from || k > w.to);
-    });
-    const padsOn = !!first && first.dataset.day >= w.from && first.dataset.day <= w.to;
-    sec.querySelectorAll(".cal-pad").forEach((c) => c.classList.toggle("is-off-week", !padsOn));
+    U.paintDayTitleInto(els.dayRow, sCur(), `タップで買ったもののカレンダーを${sOpen ? "閉じる" : "開く"}`);
+    els.dayTitle.setAttribute("aria-expanded", String(sOpen));
   }
 
   /* ---- 買ったもの ----
@@ -500,45 +444,26 @@
     if (scr && scr.dayMoved) scr.dayMoved();
   }
 
-  /** 日を押した。共通の日を動かし、買うものの紙には知らせます（dayMoved）。 */
-  function pick(key, b) {
-    KN.motion.fire("select");
+  /** 日を送った・押した（紙を横に払う・暦の日・題の「今日へ戻る」・左の列の小さな暦・日記の行から）。
+      題と暦の輪を動かし、買うものの紙に知らせます（dayMoved）。 */
+  function shopGo(key) {
+    if (!key) return;
     const cur = shownMonth();
     setDay(key);
     const m = shownMonth();
-    /* 隣の月のマス（週で見ているときの端）なら、その月で組み直します。 */
-    if (m.year !== cur.year || m.month !== cur.month) { fill(sCal); dayMoved(); return; }
-    sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
-    b.classList.add("is-here");
-    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b);
-    paintTitle();
+    if (!sOpen) paintTitle();
+    else if (m.year !== cur.year || m.month !== cur.month) fill(sCal);   // 隣の月のマス
+    else {
+      sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
+      const b = sCal.querySelector(`.cal-day[data-day="${key}"]`);
+      if (b) { b.classList.add("is-here"); KN.calGrid.ring(sCal.querySelector(".cal-grid"), b); }
+      paintTitle();
+    }
     dayMoved();
   }
 
-  /** 紙を横に払って、日を送った（買うもの）。
-      暦の日を押したのと同じく、共通の日を動かして紙に知らせます（dayMoved）
-      ——送った先が週の外なら出す週も替えます（押すときは、見えて
-      いる週の日しか押せないので要らなかった）。 */
-  function shopGo(key) {
-    if (!key) return;
-    const cur = shownMonth(), was = sCur();
-    setDay(key);
-    if (!sCal) { paintTitle(); dayMoved(); return; }
-    const m = shownMonth();
-    if (m.year !== cur.year || m.month !== cur.month) { fill(sCal); dayMoved(); return; }
-    sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
-    const b = sCal.querySelector(`.cal-day[data-day="${key}"]`);
-    if (b) b.classList.add("is-here");
-    markWeek(sCal);
-    const crossed = U.otherWeek(was, key);
-    if (crossed) U.slideWeek(sCal, key > was ? 1 : -1);
-    KN.calGrid.ring(sCal.querySelector(".cal-grid"), b, crossed);
-    paintTitle();
-    dayMoved();
-  }
-
-  /** 組みます。`only` を渡すのは、隣の週を先に見せるために離れたところへ
-      組むときだけ（そのぶんは画面に出ないので、週の印も輪も置きません）。 */
+  /** 組みます。`only` を渡すのは、隣の月を先に見せるために離れたところへ
+      組むときだけ（そのぶんは画面に出ないので、題も輪も置きません）。 */
   function fill(sec, only) {
     /* 隣の月のマスにも出します（やることと同じ理由——空にすると
        「翌月1日は何も無い」と嘘をつく）。 */
@@ -547,10 +472,9 @@
     const grid = KN.calGrid.fill(sec, {
       year, month, here: sCur(), outToday: true,
       mark: (k) => marksOf(bought.get(k)),
-      pick: (k, b) => pick(k, b),
+      pick: (k) => { KN.motion.fire("select"); shopGo(k); },
     });
     if (only) return;
-    markWeek(sec);
     paintTitle();
     KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   }
@@ -561,30 +485,25 @@
   });
 
   /**
-   * 買うもの・価格が `render()` の中で呼んで、`putCal` に渡す一枚。
-   * 共通の日を引き取り、組み直して返します。要素はいつも同じ一つです。
+   * 買うもの・価格が `render()` の中で呼んで、`putCal` に渡す一枚。閉じているあいだは題だけ塗って null
+   * （暦の無い席。盆を透かす）。要素はいつも同じ一つです。
    */
   function shopCal() {
-    takeShared();
+    if (!sOpen) { paintTitle(); return null; }
     if (!sCal) {
       sCal = node(html`<section class="cal"></section>`);
       const grid = KN.calPeek.mount(sCal).grid;
-      /* 暦を横に払う手つきは、ほかのタブと同じ一つ（cal-swipe.js）。
-         週は日ごと送り、月は出している月だけをめくります。 */
+      /* 暦を横に払う手つきは、ほかのタブと同じ一つ（cal-swipe.js）。出している月をめくります。 */
       KN.calSwipe.wire({
         sec: sCal, grid,
-        isWeek: () => !calOpen(),
+        isWeek: () => false,
         here: sCur,
         step: (delta) => U.shiftDay(sCur(), delta * 7),
         monthGrid: monthGridFor,
         go: (delta) => {
           KN.motion.fire("nav");
-          if (!calOpen()) setDay(U.shiftDay(sCur(), delta * 7));
-          else {
-            const m = shownMonth();
-            const d = new Date(m.year, m.month + delta, 1);
-            setDay(KN.calGrid.landing(d.getFullYear(), d.getMonth()));
-          }
+          const m = shownMonth(), d = new Date(m.year, m.month + delta, 1);
+          setDay(KN.calGrid.landing(d.getFullYear(), d.getMonth()));
           fill(sCal);
           dayMoved();
         },

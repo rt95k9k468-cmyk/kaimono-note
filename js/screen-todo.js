@@ -2925,10 +2925,7 @@
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
       </div>
     `);
-    /* 今日｜週｜月 の右に 買うもの｜価格（daily の続きの面。app.js の shopSeg） */
-    if (KN.app.shopSeg) el.firstElementChild.after(KN.app.shopSeg("todo"));
     el.addEventListener("click", (e) => {
-      if (e.target.closest(".shop-seg")) return;
       if (e.target.closest(".wk-work")) {
         haptic();
         workOnly = !workOnly;
@@ -6220,16 +6217,6 @@
 
   /* 開いた一拍のうちに。組み終わってから測るので、一枚あとの絵で。
      道の人は、開いた瞬間に四歩あるいて止まります（day-road.js の「歩く」）。 */
-  /** 買うもの・価格の頭の 今日｜週｜月 から帰るとき、入る前に面を決める（組むのは show）。 */
-  let hideOnEnter = false;
-  function toFace(to) {
-    if (to !== "today" && to !== "week" && to !== "month") return;
-    if (to === "month") { hereDay = shownDay(); hideOnEnter = !DESK.matches; }
-    if (to === "week") pastOpen = false;
-    if (face === "month" && to !== "month" && store.calPrefs("todo").open) store.setCalPref("todo", { open: false });
-    face = to;
-  }
-
   /* 自分で送ってから席を離れ、すぐ（3分以内）戻ったら、その場所のまま（ほかの席と同じ）。離れた所が「いま」なら、
      戻るたび「いま」へ。「いま」へ帰る口は、席の二度押し（again）。 */
   const STAY_MS = 3 * 60 * 1000;
@@ -6243,7 +6230,6 @@
   function onEnter() {
     const was = left && Date.now() - left.at < STAY_MS && left.spot === spot() ? left : null;
     left = null;
-    if (hideOnEnter) { hideOnEnter = false; hidePastDays(); }
     if (!was) { requestAnimationFrame(toNow); return; }
     const sc = KN.app.scrollerOf(root);
     if (sc && Math.abs(sc.scrollTop - was.top) > 1) sc.scrollTop = was.top;
@@ -6251,7 +6237,7 @@
 
   KN.screens = KN.screens || {};
   /* open … 用事の紙を外から開く（通知から来た紙の「用事の紙を開く」、js/due-sheet.js）。 */
-  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, toFace, day: () => titleDay(), open: (id) => openSheet(id), openNew: () => openSheet(null, null, { focus: true }), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
+  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, day: () => titleDay(), open: (id) => openSheet(id), openNew: () => openSheet(null, null, { focus: true }), sayDone, tick,   // tick：daily の線の下の札の丸（構3）
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

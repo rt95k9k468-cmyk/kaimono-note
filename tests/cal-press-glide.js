@@ -126,13 +126,13 @@ const { open, checker, toShop } = require("./lib");
   c.check("月の面は今日の行が目盛りのすぐ下・輪は今日", Math.abs(mo.gap) <= 2 && mo.here === "2026-10-21", JSON.stringify(mo));
   c.check("月の面は背の高い月・全タブの札は書かない", mo.tall && !mo.open, JSON.stringify(mo));
 
-  // 月の面から買うものへ：買うものの暦は週。盆は先に行き着く背を取り、下の画面が見かけ（translate）で滑る（docs/redesign.md 7節の 1）
+  // 月の面からからだへ：からだの暦は週。盆は先に行き着く背を取り、下の画面が見かけ（translate）で滑る（docs/redesign.md 7節の 1）
   await watch();
-  await toShop(page);
+  await page.click("#tabbar .tab-diet");
   w = await seen();
   const shop = await page.evaluate(() => document.querySelector("#head .cal").classList.contains("is-week"));
   const pw = w.map((f) => ({ ms: f.ms, h: f.p }));
-  c.check("買うものへ移ると暦は週・下の画面は滑って上がる（一コマで跳ばない）", shop && between(pw) >= 3 && leap(pw) < 250, JSON.stringify([shop, pw.map((f) => f.h)]));
+  c.check("からだへ移ると暦は週・下の画面は滑って上がる（一コマで跳ばない）", shop && between(pw) >= 3 && leap(pw) < 250, JSON.stringify([shop, pw.map((f) => f.h)]));
   c.check("盆は先に行き着く背を取る（置き場の背を毎コマ並べ直さない）", new Set(w.slice(1).map((f) => f.h)).size <= 2, JSON.stringify(w.map((f) => f.h)));
   await page.click("#tabbar .tab-todo");
   await page.waitForTimeout(700);
@@ -182,9 +182,9 @@ const { open, checker, toShop } = require("./lib");
     c.check(`月を押して${wait}ms で週：週の面・週の暦で止まる（札は書かない）`, r.face === "週" && r.week && !r.tall && !r.busy && !r.open && r.h < 120, JSON.stringify(r));
   }
 
-  // からだ・買うものの題も同じ滑り（盆は押した一拍で背を取り、下の画面が見かけで寄る。輪は見ている日の上のまま）
-  for (const [tab, id, name] of [["diet", "diet", "からだ"], ["list", "list", "買うもの"]]) {
-    if (tab === "list") await toShop(page); else await page.click(`#tabbar .tab-${tab}`);
+  // からだの題も同じ滑り（盆は押した一拍で背を取り、下の画面が見かけで寄る。輪は見ている日の上のまま）
+  for (const [tab, id, name] of [["diet", "diet", "からだ"]]) {
+    await page.click(`#tabbar .tab-${tab}`);
     await page.waitForTimeout(800);
     for (const step of ["開く", "畳む"]) {
       await watch();
@@ -199,6 +199,20 @@ const { open, checker, toShop } = require("./lib");
         at.week === (step === "畳む") && between(of(w, "p")) >= 3 && leap(of(w, "p")) < 200 && snaps(w) && at.ring <= 3 && !left.length,
         JSON.stringify([at, left, w.map((f) => f.p), w.map((f) => f.h)]));
     }
+  }
+  // 買うもの（social の札）の題：買ったものの月の暦が、下の画面を押し下げて出る・もう一度で上がって消える
+  await toShop(page);
+  await page.waitForTimeout(800);
+  for (const step of ["開く", "閉じる"]) {
+    await watch();
+    await page.click("#head .js-day-title");
+    w = await seen();
+    const at = await page.evaluate(() => {
+      const cal = document.querySelector("#head .cal"), r = cal && cal.querySelector(".cal-ring").getBoundingClientRect(), n = cal && cal.querySelector(".cal-day.is-here .cal-n").getBoundingClientRect();
+      return { cal: cal ? (cal.classList.contains("is-week") ? "週" : "月") : "無い", ring: cal ? Math.round(Math.abs(r.top - n.top) + Math.abs(r.left - n.left)) : 0, busy: document.getElementById("panes").className };
+    });
+    c.check(`買うものの題で${step}：下の画面が滑る（一コマで跳ばない）・輪は見ている日の上・何も残さない`,
+      at.cal === (step === "開く" ? "月" : "無い") && between(of(w, "p")) >= 3 && leap(of(w, "p")) < 200 && at.ring <= 3 && !/is-cal/.test(at.busy), JSON.stringify([at, w.map((f) => f.p)]));
   }
   await page.click("#tabbar .tab-todo");
   await page.waitForTimeout(800);

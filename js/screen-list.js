@@ -24,10 +24,7 @@
 
     const chrome = node(html`
       <div class="stack">
-        ${/* 上の帯（題・今日へ戻る・さがす・設定）と暦は、
-              この画面の外——全タブで一つの帯（js/head.js）に居る（docs/shared-header.md の段3）。
-              題も日付で、紙を下げて価格へ移っても変わらない。
-              暦は印を描かない一枚（`KN.head.shopCal()`）で、価格と分け合う。 */""}
+        ${/* 上の帯（題・今日へ戻る・さがす・設定）は、この画面の外——全タブで一つの帯（js/head.js）に居る。 */""}
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
@@ -37,15 +34,8 @@
           </div>
         </div>
 
-        ${/* 進み具合の帯は置かない（数は下の見出しが言う。見るのは「あと何を買うか」）。 */""}
-
-        ${/* カテゴリで絞る札の帯は置かない。札があると、
-              暦と掴み手のあいだに一段はさまって、ほかのタブと同じ「引くと
-              暦が開く」の形になりません。価格の札は残っています。
-
-              紙と掴み手。やること・daily と同じ器です。**掴み手を下へ引くと
-              暦が開きます**（ほかのタブと同じ cal-peek）。価格へは頭の
-              買うもの｜価格 の札で（app.js の faceSeg）。 */""}
+        ${/* 進み具合の帯も、カテゴリで絞る札の帯も置かない（見るのは「あと何を買うか」。価格の札は残す）。
+              上の札（social の 予定｜…｜買うもの｜価格）は紙の外、social と同じ所。 */""}
         <div class="tl-sheet js-sheet">
           <div class="js-body"></div>
         </div>
@@ -64,12 +54,11 @@
       body:       chrome.querySelector(".js-body"),
     };
 
-    /* 紙の頭に リスト｜価格 の札（app.js の faceSeg）。暦の段は帯の題で（head.js）。 */
-    /* 札の右に品数（まだ買っていないもの。docs/redesign.md R5）。 */
-    const seg = KN.app.faceSeg("list");
-    els.count = seg.appendChild(node(html`<span class="face-n"></span>`));
-    chrome.querySelector(".js-sheet").prepend(seg);
-    els.stores = seg.parentNode.insertBefore(node(html`<div class="shop-stores"></div>`), els.body);
+    /* 上の札（js/screen-social.js の navOf）。social と同じ所：さがす窓の下・紙の外。 */
+    els.nav = KN.screens.social.navOf();
+    chrome.querySelector(".js-sheet").before(els.nav);
+    els.stores = node(html`<div class="shop-stores"></div>`);
+    els.body.before(els.stores);
 
     /* 紙を横に払うと、日が動きます（ほかのタブと同じ手つき・同じ一つの
        仕掛け js/day-swipe.js）。買うものの紙は日で中身が変わらないので、
@@ -82,7 +71,7 @@
       viewport: sheet,
       surface: sheet,
       track: els.body,
-      ignore: ".face-seg, .shop-stores",
+      ignore: ".shop-stores",
       day: () => KN.head.shopDay(),
       step: (d, dir) => KN.util.shiftDay(d, dir),
       commit: (key) => KN.head.shopGo(key),
@@ -525,8 +514,7 @@
     paintStores(today && !query && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
     const at = today && shopAt;
     renderBody((query ? items.filter(matchesQuery) : items).filter((i) => !at || i.checked || atShop(i, at)));
-    const n = today ? items.filter((i) => !i.checked).length : 0;   // 前の日の紙は、その日に買った数だけ
-    els.count.textContent = n ? `${n} 品` : "";
+    KN.screens.social.paintNav(els.nav, "shop");
     awake.recheck();
   }
 
@@ -1313,5 +1301,5 @@
     if ([was, paintedDay].some((d) => d < KN.util.todayKey())) KN.motion.turn(els.body, paintedDay.localeCompare(was));   // 先の日はリストのまま（動くものが無い）
   }
 
-  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; }, day: () => KN.head.shopDay() };
+  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; } };
 })();

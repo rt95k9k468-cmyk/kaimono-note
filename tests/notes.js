@@ -85,14 +85,14 @@ const { open, checker, toShop } = require("./lib");
   });
 
   /* ---- 五つめの席（2026年10月11日まで daily の裏） ---- */
-  t.check("帯は archive / notes / daily / social / health の五席（買うものは daily の続きの面）",
+  t.check("帯は archive / notes / daily / social / health の五席（買うものは social の札）",
     (await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(",")))
       === "archive:archive,notes:notes,todo:daily,social:social,diet:health");
   /* ホーム画面のアイコンを長押し・右クリックしたときの一覧（manifest の shortcuts）も、帯と同じ名前で同じ席へ。 */
   const bar = await page.$$eval("#tabbar .tab", (bs) => bs.map((b) => b.dataset.tab + ":" + b.querySelector(".tab-label").textContent).join(","));
   const cuts = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "manifest.webmanifest"), "utf8")).shortcuts
     .map((s) => s.url.replace("./#", "") + ":" + s.name).join(",");
-  /* 買うもの（#list）は帯に席を持たない（daily の続きの面）が、近道は残す（直に開ける道として）。 */
+  /* 買うもの（#list）は帯に席を持たない（social の札）が、近道は残す（直に開ける道として）。 */
   t.check("manifest のショートカットは帯の名前・席と同じ＋買うもの（構4c）", cuts === bar.replace("todo:daily", "todo:daily,list:shopping"), cuts);
   await page.evaluate(() => KN.app.showScreen("archive"));
   await settled("archive");

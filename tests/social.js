@@ -185,12 +185,12 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
     seat.active === "social" && seat.shown && seat.head && seat.hash === "#social", JSON.stringify(seat));
   t.check("送る器は紙", seat.scroller);
 
-  /* ---------- 札4つと「…」・奥の頁・前の版の面の名 ---------- */
+  /* ---------- 札6つと「…」・奥の頁・前の版の面の名 ---------- */
   const nav = await page.evaluate(() => { const q = (s) => [...document.querySelectorAll("#screen-social .sc-nav " + s)], box = (e) => e.getBoundingClientRect(), more = q(".is-more")[0];
     return { ids: q("[data-id]").map((b) => b.dataset.id).join(), text: q(".sc-tab:not(.is-more)").map((b) => b.textContent.trim()).join(), fit: q("[data-id]").every((b) => box(b).right <= innerWidth),
       ico: q(".sc-tab").every((b) => b.querySelector("svg")), h: q(".sc-tab").map((b) => Math.round(box(b).height)).join(), round: getComputedStyle(more).borderRadius, out: box(more).left >= box(q(".sc-tabs")[0]).right }; });
-  t.check("札は4つ（これから・記録・人・リスト。字だけの行）と、行の外の44pxの「…」。390px に収まる",
-    nav.ids === "home,log,people,lists,more" && nav.text === "予定,記録,人物,リスト" && nav.fit && !nav.ico && nav.h.split(",").every((h) => +h >= 40) && nav.out, JSON.stringify(nav));
+  t.check("札は6つ（予定・記録・人物・リスト・買うもの・価格。字だけの行）と、行の外の44pxの「…」。390px に収まる",
+    nav.ids === "home,log,people,lists,shop,prices,more" && nav.text === "予定,記録,人物,リスト,買うもの,価格" && nav.fit && !nav.ico && nav.h.split(",").every((h) => +h >= 40) && nav.out, JSON.stringify(nav));
   const faces = [];
   const see = async (want, root, go) => {
     await go();

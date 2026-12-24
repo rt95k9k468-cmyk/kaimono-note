@@ -49,12 +49,18 @@ const t = checker("reactions");
     await over(null);
     t.check("離して戻れば、--sky-pull も is-sky-pull も外れる", after.v === "" && !after.on, JSON.stringify(after));
 
-    /* ---- 送ると、紙の頭に貼りついた札の帯（リスト｜価格）の下のきわがやわらかく（掴み手は無くなった。docs/redesign.md 5節） ---- */
-    const edge = () => page.$eval(sc, (el) => getComputedStyle(el.querySelector(":scope > .wk-faces"), "::after").opacity);
+    /* ---- 送ると、daily の紙の頭に貼りついた札の帯（今日｜週｜月）の下のきわがやわらかく ---- */
+    await page.evaluate(() => { for (let i = 0; i < 24; i++) KN.store.addTodo({ title: `用事${i}`, due: KN.util.todayKey() }); KN.app.showScreen("todo"); });
+    await page.waitForTimeout(600);
+    const edge = () => page.$eval("#screen-todo .wk-faces", (el) => getComputedStyle(el, "::after").opacity), roll = (y) => page.evaluate((v) => { KN.app.scrollerOf(document.getElementById("screen-todo")).scrollTop = v; }, y);
+    await roll(0);
+    await page.waitForTimeout(120);
     t.check("いちばん上では縁が出ない", parseFloat(await edge()) === 0, await edge());
-    await page.$eval(sc, (el) => { el.scrollTop = 60; });
+    await roll(60);
     await page.waitForTimeout(120);
     t.check("送ると縁が出る", parseFloat(await edge()) > 0.9, await edge());
+    await page.evaluate(() => KN.app.showScreen("list"));
+    await page.waitForTimeout(400);
 
     /* 下の端で上へ引いても、空は動かない */
     await over(await page.$eval(sc, (el) => el.scrollHeight - el.clientHeight + 90));
@@ -150,11 +156,9 @@ const t = checker("reactions");
   {
     /* 送るほど中身の無い紙（scroll() が働かない）でも、縁は最初の行に掛からない */
     const { browser, page, errors } = await open({ before: async (cx, p) => { await p.emulateMedia({ reducedMotion: "reduce" }); } });
-    await page.evaluate(() => { const p = KN.store.addProduct({ name: "牛乳" }); KN.store.addItem(p.id); });
-    await toShop(page);
     await page.waitForTimeout(400);
-    const short = await page.$eval("#screen-list .tl-sheet", (el) => ({ fits: el.scrollHeight <= el.clientHeight,
-      op: getComputedStyle(el.querySelector(":scope > .wk-faces"), "::after").opacity }));
+    const short = await page.evaluate(() => { const el = KN.app.scrollerOf(document.getElementById("screen-todo")); return { fits: el.scrollHeight <= el.clientHeight,
+      op: getComputedStyle(document.querySelector("#screen-todo .wk-faces"), "::after").opacity }; });
     t.check("送れない紙では縁が出ない", short.fits && parseFloat(short.op) === 0, JSON.stringify(short));
     const n = await page.evaluate(() => {
       const p = document.createElement("p");

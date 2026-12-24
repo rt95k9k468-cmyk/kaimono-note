@@ -62,12 +62,9 @@
       filter:  chrome.querySelector(".js-filter"),
       body:    chrome.querySelector(".js-body"),
     };
-    /* 札の右に品数（アーカイブを除く。docs/redesign.md R5）。 */
-    const seg = KN.app.faceSeg("prices");
-    els.count = seg.appendChild(node(html`<span class="face-n"></span>`));
-    els.filter.before(seg);
-
-    /* 掴み手は持たない。買うもの・daily へ戻る道は頭の札（app.js の faceSeg）か帯の daily。 */
+    /* 上の札（js/screen-social.js の navOf）。ここは画面が送るので、札は貼りつく（CSS）。 */
+    els.nav = KN.screens.social.navOf();
+    els.filter.before(els.nav);
 
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。 */
@@ -102,8 +99,7 @@
     KN.head.putCal("prices", KN.head.shopCal());
     renderFilter();
     renderBody();
-    const n = store.get().products.filter((p) => !p.archived).length;
-    els.count.textContent = n ? `${n} 品` : "";
+    KN.screens.social.paintNav(els.nav, "prices");
   }
 
   function renderFilter() {
@@ -463,5 +459,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.prices = { mount, render, dockButton, menuOf, day: () => KN.head.shopDay() };
+  KN.screens.prices = { mount, render, dockButton, menuOf };
 })();
