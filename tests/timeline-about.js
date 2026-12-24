@@ -19,7 +19,7 @@ const read = (page) => page.evaluate(() => {
     const name = li.querySelector(".item-name"), s = getComputedStyle(name), time = li.querySelector(".tl-item > .tl-time");
     return { title: name.textContent.trim(), cls: li.className, ...box(li), nameX: box(name).x, weight: s.fontWeight, size: parseFloat(s.fontSize), color: s.color,
       time: shown(time) ? time.textContent.trim() : "", ico: !!li.querySelector(".tl-ico"), chip: !!li.querySelector(".tl-chip"),
-      till: (li.querySelector(".tl-till") || {}).textContent || "", tail: (li.querySelector(".tl-tail") || {}).textContent || "", check: !!li.querySelector(".check") };
+      till: (li.querySelector(".tl-till") || {}).textContent || "", tail: (li.querySelector(".tl-tail") || {}).textContent || "", subs: (li.querySelector(".tl-subs-chip") || {}).textContent || "", check: !!li.querySelector(".check") };
   });
   const now = list.querySelector(":scope > .tl-now"), chip = list.querySelector(".tl-chip"), fill = list.querySelector(".js-fill"), strip = slide.querySelector(".day-strip");
   return { rows, now: now && box(now), chip: chip && { ...box(chip), text: chip.textContent.trim() },
@@ -62,7 +62,7 @@ const read = (page) => page.evaluate(() => {
   c.check("題の頭は一列", new Set(r.rows.map((x) => Math.round(x.nameX))).size === 1, JSON.stringify(r.rows.map((x) => x.nameX)));
   c.check("行の高さは一定（54）", r.rows.every((x) => Math.abs(x.h - 54) < 1), JSON.stringify(r.rows.map((x) => x.h)));
   c.check("「ごろ」・長さ・くり返しは行に出さない", !/ごろ|時間|分|毎日|くり返し/.test(r.text), r.text.replace(/\s+/g, " "));
-  c.check("手順の数・もとの日は題の右", find("朝のしたく").tail.trim() === "0/2" && find("はがき").tail.trim() === "昨日", JSON.stringify([find("朝のしたく").tail, find("はがき").tail]));
+  c.check("手順の数・もとの日は題の右", find("朝のしたく").subs.trim() === "0/2" && find("はがき").tail.trim() === "昨日", JSON.stringify([find("朝のしたく").subs, find("はがき").tail]));
   c.check("終日の予定に丸は無い", !find("町内の掃除").check && r.rows.filter((x) => !x.check).length === 1);
   c.check("最中の用事が無ければ、太い題も無い", r.rows.every((x) => x.weight === "400" && !x.till), JSON.stringify(r.rows.map((x) => x.weight)));
   c.check("過ぎてまだの用事は灰の字だけ（ほかは墨）", / is-past/.test(find("朝のしたく").cls) && find("朝のしたく").color !== find("予約の電話").color
