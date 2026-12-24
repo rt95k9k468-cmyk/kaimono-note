@@ -674,7 +674,8 @@
     const once = (list) => [...new Set(list.filter(Boolean))];
     /* 各年の「同じ月日」の一日だけ。新しい年から（この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。後の年は今日まで。 */
     const sameDays = KN.dayPage.kouYears(day, kouOf, U.todayKey()).filter((g) => g.same).map((g) => ({ year: Number(g.same.slice(0, 4)), same: g.same })).reverse();
-    if (!go) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
+    /* その日の頁も頭に。書いた今日は、すぐ上の Daily Log が同じ文を出しているので重ねない。 */
+    if (!go && !(day === U.todayKey() && wroteOn(day))) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
     const years = sameDays.map((g) => {
       const pages = [store.dayLog(g.same)].filter(hasDiary);
       const feed = store.dayFeed(g.same);
