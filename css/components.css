@@ -1303,6 +1303,7 @@ button.hero-node:active { scale: var(--press-dot); }
   /* 消えていく途中は押しを受けない——下を押した指が、消えかけの一枚に取られて効かなくなるので。 */
   pointer-events: none;
 }
+.toast { touch-action: none; }   /* 指で払える（ui.js の toast） */
 .toast-msg { flex: 1; min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }   /* 折るのは空き・かぎ括弧・読点で（語の途中で折れた） */
 .toast-nb { white-space: nowrap; }
 .toast-action {

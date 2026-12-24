@@ -482,6 +482,31 @@ const { open, checker, toShop } = require("./lib.js");
   c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・記録する・編集"
     && !upped, JSON.stringify({ line, who, upped }));
 
+  /* 時刻の車輪：離すと一段でぴったり行に着く・触れれば止まる・回っている途中で決めても行き先の値。 */
+  await tp.evaluate(() => { KN.app.showScreen("todo"); window.__at = null; KN.ui.popTime(document.querySelector("#screen-todo .seg-btn"), { value: "11:20", onPick: (v) => { window.__at = v; } }); }); await wait(600);
+  const wheel = async (i) => tp.evaluate((i) => { const e = document.querySelectorAll(".note-pop .note-wheel")[i], r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: e.scrollTop }; }, i);
+  const roll = async (q, dy) => { await T("touchStart", q); await wait(16); await trail(q, { x: q.x, y: q.y + dy }); await T("touchEnd"); };
+  const w1 = await wheel(1);
+  await tp.evaluate(() => { const e = document.querySelectorAll(".note-pop .note-wheel")[1]; window.__track = []; const f = () => { window.__track.push(e.scrollTop - (parseFloat(e.style.getPropertyValue("--wheel-off")) || 0)); if (e.isConnected) requestAnimationFrame(f); }; f(); });
+  await roll(w1, -90); await wait(1800);
+  const ran = await tp.evaluate(() => { const p = window.__track, end = p[p.length - 1]; let back = 0; for (let i = 1; i < p.length; i++) if (p[i] < p[i - 1] - 0.5) back++; return { from: p[0], end, back, off: document.querySelectorAll(".note-pop .note-wheel")[1].style.getPropertyValue("--wheel-off") }; });
+  c.check("車輪：離すと、行き過ぎも寄り直しもなく、一段で行に着く", ran.end > ran.from + 80 && ran.end % 40 === 0 && ran.back === 0 && ran.off === "", JSON.stringify(ran));
+  await roll(w1, 170); await wait(120); await T("touchStart", w1); await wait(30); const held1 = (await wheel(1)).top; await wait(250); const held2 = (await wheel(1)).top; await T("touchEnd"); await wait(500);
+  const nearRow = (await wheel(1)).top;
+  c.check("車輪：回っている途中で触れると止まり、離すと近い行へ", Math.abs(held1 - held2) < 1 && nearRow % 40 === 0 && Math.abs(nearRow - held2) <= 20, JSON.stringify({ held1, held2, nearRow }));
+  await roll(await wheel(0), -180); const okAt = await spotOf(".note-pop .when-ok"); await T("touchStart", okAt); await wait(30); await T("touchEnd"); await wait(500);
+  const hourAt = await tp.evaluate(() => window.__at);
+  c.check("車輪：回っている途中で OK を押すと、止まるはずの行の値", !!hourAt && +hourAt.slice(0, 2) >= 14 && !(await menu()).n, hourAt);
+
+  /* 下に出る一言：払えば下がり、「元に戻す」の上から払っても戻さない。少しだけなら元の所へ。 */
+  const say = (n) => tp.evaluate((n) => { window.__undo = 0; KN.ui.toast(`完了にしました${n}`, { action: { label: "元に戻す", onClick: () => { window.__undo++; } } }); }, n);
+  const toastNow = () => tp.evaluate(() => { const e = document.querySelector(".toast"); return { n: document.querySelectorAll(".toast").length, undo: window.__undo, y: e ? Math.round(e.getBoundingClientRect().y) : null }; });
+  await say(1); await wait(400); const t0 = await toastNow(), b0 = await spotOf(".toast-action");
+  await T("touchStart", b0); await trail(b0, { x: b0.x, y: b0.y + 14 }); await wait(120); await T("touchEnd"); await wait(500); const t1 = await toastNow();
+  await T("touchStart", b0); await trail(b0, { x: b0.x, y: b0.y + 80 }); await T("touchEnd"); await wait(600); const t2 = await toastNow();
+  await say(2); await wait(400); const b1 = await spotOf(".toast-msg"); await T("touchStart", b1); await trail(b1, { x: b1.x + 130, y: b1.y + 4 }); await T("touchEnd"); await wait(600); const t3 = await toastNow();
+  c.check("下に出る一言：少しだけなら戻り、下か横へ払えば下がる（元に戻すは押されない）", t1.n === 1 && t1.y === t0.y && !t1.undo && !t2.n && !t2.undo && !t3.n && !t3.undo, JSON.stringify({ t0, t1, t2, t3 }));
+
   /* からだの推移：なぞると、いちばん近い日の値が出る（日はめくれない）。 */
   await tp.evaluate(() => { const S = KN.store, U = KN.util; for (let i = 6; i >= 0; i--) S.addWeight({ day: U.shiftDay(U.todayKey(), -i), kg: 70 + i / 10, meal: "before" }); KN.app.showScreen("diet"); });
   await wait(900);
