@@ -5700,6 +5700,8 @@
       </li>
     `);
     li.querySelector(".tl-open").addEventListener("click", x.open);
+    KN.ui.rowMenu(li, x.menu);
+    KN.ui.holdMenu(li);
     return li;
   }
 

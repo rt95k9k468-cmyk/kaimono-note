@@ -474,7 +474,15 @@ const { open, checker, toShop } = require("./lib.js");
   const who = await press1(await spotOf("#screen-social .sc-row-hit"));
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
   await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
+  await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
   const born = await press1(await spotOf("#screen-todo .sd-row[data-key] .sd-hit"));
+  /* 自分で入れた会う予定：今日の表の行でも、social の記録の行でも同じ小窓。 */
+  const mine = await tp.evaluate(() => { const U = KN.util, L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の子"); return [L.add("interactions", { date: U.todayKey(), planned: true, personIds: [p.id], summary: "見本の食事" }), L.add("interactions", { date: U.shiftDay(U.todayKey(), -1), personIds: [p.id], summary: "見本の散歩" })].map((x) => (x && x.id) || x); });
+  await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
+  const meet = await press1(await spotOf("#screen-todo .tl-row.is-social .tl-open"));
+  await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("log"); }); await wait(800);
+  const walk = await press1(await spotOf('#screen-social .sc-row[data-kind="meet"] .sc-row-hit'));
+  c.check("会う予定・会った記録の行：押さえたままで小窓（電話・メッセージ・編集・削除）", [meet, walk].every((m) => m && m.stays === 1 && !m.sheets && /^電話・メッセージ・編集・削除$/.test(m.say)), JSON.stringify({ mine, meet, walk }));
   c.check("今日の面の誕生日も、押さえたままで小窓が出て残る（電話・完了・あとで）", !!born && born.stays === 1 && !born.sheets && /^電話・メッセージ・完了・あとで/.test(born.say), JSON.stringify(born));
   await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
   const price = await press1(await spotOf("#screen-prices .product-wrap"));
