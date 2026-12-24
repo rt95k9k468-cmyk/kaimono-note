@@ -774,6 +774,7 @@
       const cell = cellOf(e.target);
       if (cell) { if (text) { o.note("paste"); putIn(cell, text); } return; }
       flush(true);
+      if (!text && o.files(d)) return;   // 写した画像
       const r = sel();
       if (!text || !r) return;
       o.apply({ from: r[0], to: r[1], text, s: r[0] + text.length, e: r[0] + text.length }, "paste");

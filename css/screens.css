@@ -3009,7 +3009,7 @@ a.btn { text-decoration: none; }
 
 /* 用事を運んでいるあいだ、指の下にある日。ここへ落とすと日付が変わります
    ——棚を縦に積んでいたころ、下の棚へ運んでいたのと同じことです。 */
-.cal-day.is-drop { background: var(--c-ink-4); box-shadow: inset 0 3px 0 var(--c-fig); }
+.cal-day.is-drop, .note-edit.is-drop { background: var(--c-ink-4); box-shadow: inset 0 3px 0 var(--c-fig); }
 
 .tl-shelves > .todo-group { position: relative; z-index: 0; }
 /* 紙の中では、いちばん上の見出しの上の線は要りません（紙のふちが
