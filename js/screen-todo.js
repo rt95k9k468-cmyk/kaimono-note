@@ -5741,7 +5741,7 @@
     return ol;
   }
 
-  /** 済ませたものの一行：済ませた時刻（押すと直す）・✓（押すと元に戻す）・題（押すと詳細）。札と同じ口を使う。
+  /** 済ませたものの一行：済ませた時刻（押すと直す）・題（押すと詳細）・✓（押すと元に戻す。ほかの行の丸と同じ右の柱）。札と同じ口を使う。
       済ませた時刻を持たない古い記録は、予定の時刻を薄く。 */
   function doneRow(it) {
     const t = it.todo;
@@ -5751,12 +5751,12 @@
         ${c
           ? html`<button type="button" class="tl-doneat" aria-label="${t.title} の完了時刻 ${c} を変更"><i>${c}</i></button>`
           : html`<span class="tl-doneat">${it.at ? tlClock(it.at) : ""}</span>`}
+        <button class="tl-open" type="button"><span class="item-name">${t.title}</span></button>
         ${t.trace
           ? html`<button class="check is-trace" role="checkbox" aria-checked="true"
                   aria-label="${t.title} を未完了に戻す">${icon(t.skipped ? "minus" : "check")}</button>`
           : html`<button class="check" role="checkbox" aria-checked="${String(!!t.done)}"
                   aria-label="${t.title} を完了にする">${icon(t.done && t.skipped ? "minus" : "check")}</button>`}
-        <button class="tl-open" type="button"><span class="item-name">${t.title}</span></button>
       </li>
     `);
     li.querySelector(".tl-open").addEventListener("click", () => openSheet(t.id, null));
