@@ -54,7 +54,7 @@
      行の高さは同じ幅・同じ字の写し（見えない div）で測る。 */
   function keepCaretInView(ta) {
     if (document.activeElement !== ta) return;
-    const own = ta.scrollHeight > ta.clientHeight, sc = own ? ta : ta.closest(".sheet-body");
+    const own = ta.scrollHeight > ta.clientHeight + 1, sc = own ? ta : ta.closest(".sheet-body");
     if (!sc || sc.scrollHeight <= sc.clientHeight) return;
     const cs = getComputedStyle(ta);
     const m = document.createElement("div");
@@ -81,7 +81,7 @@
     const y = (el) => (el.getBoundingClientRect().top - s.top) / k;
     const air = (bottom - top) / 2, at0 = y(ta), floor = Math.min(sc.clientHeight, foot ? y(foot) : 1e9) - air;
     if (at0 + bottom > floor) sc.scrollTop += at0 + bottom - floor;
-    else if (at0 + top < air) sc.scrollTop -= air - at0 - top;
+    else if (at0 + top < air * 2) sc.scrollTop -= air * 2 - at0 - top;   // 頭の下の薄れる所にも入れない
   }
 
   /* ---- 紙を、鍵盤と一緒に送る（自前の電卓は keypad.js・本物の鍵盤は app.js の fit） ----
@@ -1266,10 +1266,11 @@
       const low = foot && getComputedStyle(foot).position === "sticky" ? Math.min(s.bottom, foot.getBoundingClientRect().top) : s.bottom;
       if (f.top >= s.top + 4 && f.bottom <= low - 4) return;   // already visible
       /* 伸びた長い欄は真ん中へ寄せない（書いている行が飛ぶ）。カーソルの行だけ見せる。 */
-      if (field.tagName === "TEXTAREA" && f.height > s.height * .6) { keepCaretInView(field); return; }
+      if (field.tagName === "TEXTAREA" && (f.height > s.height * .6 || el.classList.contains("is-write"))) { keepCaretInView(field); return; }
       field.scrollIntoView({ block: "center", behavior: KN.motion.smooth() });
     };
 
+    const kept = new WeakSet();   // カーソルの行を見張っている欄
     el.addEventListener("focusin", (e) => {
       const field = e.target.closest("input, textarea, select");
       if (!field) return;
@@ -1283,12 +1284,18 @@
       }, ms));
       /* 長い本文の下のほうを押すと、カーソルは押した行に入るが、キーボードが上がって欄が
          縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見える。縮むたび、
-         カーソルの行を欄の中へ戻す。 */
-      if (field.tagName === "TEXTAREA" && window.ResizeObserver) {
-        const ro = new ResizeObserver(() => still() && keepCaretInView(field));
+         カーソルの行を欄の中へ戻す。
+         見張りは欄ごとに一つ、blur で外さない——アプリを一瞬離れて戻ると（スクショ・通知）、iPhone は blur と focus だけを出して
+         focusin を出さず、外したきりになって書いている行が帯の裏へ入った。いま打っている欄かは keepCaretInView が見る。 */
+      if (field.tagName === "TEXTAREA" && window.ResizeObserver && !kept.has(field)) {
+        kept.add(field);
+        const see = () => still() && keepCaretInView(field);
+        const ro = new ResizeObserver(see);
         ro.observe(field);
         ro.observe(el.querySelector(".sheet-body"));
-        field.addEventListener("blur", () => ro.disconnect(), { once: true });
+        /* 紙が送る欄と日記の一枚の紙は、送って離れた所から打っても戻す（Safari は紙の底までしか見ず、貼った帯の裏で止まる）。 */
+        let due = 0;
+        if (field.matches(".grow-field, .arc-memo-field > .textarea")) field.addEventListener("input", () => { if (!due) due = requestAnimationFrame(() => { due = 0; see(); }); });
       }
     });
 

@@ -660,7 +660,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
 
   /* ---- 書く紙は頁の組み（構3）：直前の二行が薄く・鍵盤が出ても帯は鍵盤の上・書き終えると下へ帰らずその場で薄れる ---- */
   {
-    await setMemo(tag("2026.10.06（火）\n\n08:00\n朝の一件\n\n12:30\n三つめ\n\n13:00\nあとの一件"));
+    await setMemo(tag("2026.10.06（火）\n\n08:00\n朝の一件\n\n12:30\n" + "三つめの長い一件。".repeat(20) + "ここまで\n\n13:00\nあとの一件"));
     await page.evaluate((d) => { const at = new Date(2026, 9, 6, 12, 34).toISOString();
       KN.store.update((s) => { s.todos.push({ id: "wr-done", title: "試験のやること", createdAt: at, due: d, time: null, done: true, doneAt: at, order: 997 }); }); }, day);
     await page.waitForTimeout(300);
@@ -670,23 +670,51 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const g = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .wr-prev .pg-row")]
       .map((r) => r.textContent.replace(/\s+/g, " ").trim()));
     /* 12:34 には済ませた用事がある（すぐ上で足した）。13:00 の一件は書く時刻より後なので出さない。 */
-    t.check("直前の行（書く時刻までの全部・送って読める。言葉も事実も）", JSON.stringify(g) === JSON.stringify(["08:00朝の一件", "12:30三つめ", "12:34試験のやること"]), JSON.stringify(g));
+    t.check("直前の行（書く時刻までの全部・送って読める。言葉も事実も）", JSON.stringify(g) === JSON.stringify(["08:00朝の一件", `12:30${"三つめの長い一件。".repeat(20)}ここまで`, "12:34試験のやること"]), JSON.stringify(g));
+    const last = await page.evaluate(() => { const p = document.querySelector(".sheet.is-open .wr-prev"), e = [...p.querySelectorAll(".arc-post-text")].pop(), r = document.createRange();
+      r.selectNodeContents(e); const c = [...r.getClientRects()].pop(), b = p.getBoundingClientRect(), at = e.closest(".pg-row").querySelector(".pg-at").getBoundingClientRect();
+      return { line: [c.top, c.bottom].map(Math.round), at: [at.top, at.bottom].map(Math.round), box: [b.top, b.bottom].map(Math.round) }; });
+    t.check("直前の長い一件は、終わりの行と時刻が見えている（畳まない）", last.line[0] >= last.box[0] && last.line[1] <= last.box[1]
+      && last.at[0] >= last.box[0] && last.at[1] <= last.box[1], JSON.stringify(last));
+    /* 時刻は、送れる長さでも短くても、行の横（字の中ほどどうしの差で見る）。 */
+    const beside = () => page.evaluate(() => { const e = [...document.querySelectorAll(".sheet.is-open .wr-prev .arc-post-text")].pop(), a = e.closest(".pg-row").querySelector(".pg-at").getBoundingClientRect(), r = document.createRange();
+      r.selectNodeContents(e); return Math.min(...[...r.getClientRects()].map((c) => Math.abs((c.top + c.bottom) / 2 - (a.top + a.bottom) / 2))); });
+    const long1 = await beside();
+    const short1 = await page.evaluate(() => { const x = [...document.querySelectorAll(".sheet.is-open .wr-prev .arc-post-text")].pop(); x.dataset.was = x.textContent; x.textContent = "短い字"; }).then(beside);
+    await page.evaluate(() => { const x = document.querySelector(".sheet.is-open .wr-prev [data-was]"); x.textContent = x.dataset.was; });
+    t.check("前の一件の時刻は、長くても短くても行の横", long1 < 4 && short1 < 4, JSON.stringify([long1, short1]));
+    const pitch = await page.evaluate(async () => { const m = document.querySelector(".sheet.is-open .js-memo"), cs = getComputedStyle(m);
+      return { lh: cs.lineHeight, rule: getComputedStyle(m.parentElement, "::before").backgroundSize, face: cs.fontFamily.slice(0, 9), got: (await document.fonts.load('17px "KN Rule"', "\u{10FFFD}")).length }; });
+    t.check("書く欄：行の背は罫の間と同じ整数・先頭は背だけの字（iPhone のカーソルが罫に収まる）", pitch.lh === "31px" && pitch.rule === "100% 31px" && pitch.face === '"KN Rule"' && pitch.got === 1, JSON.stringify(pitch));
     await page.keyboard.insertText(Array.from({ length: 30 }, (_, i) => `行${i + 1}`).join("\n"));
     await page.evaluate(() => {
       Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 });
       visualViewport.dispatchEvent(new Event("resize"));
     });
     await page.waitForTimeout(500);
-    const kb = await page.evaluate(() => {
+    const seen = () => page.evaluate(() => {
       const s = document.querySelector(".sheet.is-open"), b = (q) => s.querySelector(q).getBoundingClientRect();
       /* 書いている行（空きの二行を除いた欄の終わり）は、頭と足のあいだに見えている。欄は中で送らず、紙ごと送る（罫も一緒に動く）。 */
       const m = s.querySelector(".js-memo"), lh = parseFloat(getComputedStyle(m).lineHeight), end = m.getBoundingClientRect().bottom - parseFloat(getComputedStyle(m).paddingBottom);
       return { ok: Math.round(b(".js-ok").bottom), good: Math.round(b(".wr-good").bottom), line: [Math.round(end - lh), Math.round(end)],
         room: [Math.round(b(".sheet-body").top), Math.round(b(".sheet-foot").top)], inner: m.scrollHeight - m.clientHeight, rows: b(".wr-prev").height };
     });
+    const inRoom = (v) => v.line[0] >= v.room[0] && v.line[1] <= v.room[1];
+    const kb = await seen();
     t.check("鍵盤が出ても「書き終える」とよかったことの札は鍵盤の上", kb.ok <= 464 && kb.good <= 464, JSON.stringify(kb));
     t.check("長く書いても、書いている行は頭と足のあいだ。欄は中で送らない（罫と字がずれない）",
-      kb.line[0] >= kb.room[0] && kb.line[1] <= kb.room[1] && kb.inner <= 1, JSON.stringify(kb));
+      inRoom(kb) && kb.inner <= 1, JSON.stringify(kb));
+    /* アプリを一瞬離れて戻る（スクショ・通知）：iPhone は blur と focus だけを出し、focusin を出さない。 */
+    await page.evaluate(() => { const m = document.querySelector(".sheet.is-open .js-memo"); m.dispatchEvent(new FocusEvent("blur")); m.dispatchEvent(new FocusEvent("focus")); });
+    await page.keyboard.insertText("\n行31\n行32\n行33");
+    await page.waitForTimeout(150);
+    const away = await seen();
+    t.check("離れて戻ったあとも、書いている行は帯の上", inRoom(away), JSON.stringify(away));
+    await page.evaluate(() => { document.querySelector(".sheet.is-open .sheet-body").scrollTop = 0; });
+    await page.keyboard.insertText("。");
+    await page.waitForTimeout(150);
+    const far = await seen();
+    t.check("上へ送って読んでから打っても、書いている行へ戻る", inRoom(far), JSON.stringify(far));
     const back = await page.evaluate(() => { const p = document.querySelector(".sheet.is-open .wr-prev"); p.style.maxHeight = "40px"; p.scrollTop = -30;
       const got = p.scrollTop; p.scrollTop = 0; p.style.maxHeight = ""; return got; });
     t.check("前の行は、上へ指で送って読める", back === -30, String(back));
@@ -699,7 +727,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
     await page.waitForFunction(() => !document.querySelector("#sheet-root .sheet"), null, { timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(200);
     const m9 = await memo();
-    t.check("書いた一件は終わりに", m9.includes(tag("\n\n13:00\nあとの一件\n\n12:34\n行1\n行2\n")) && m9.endsWith("行30"), JSON.stringify(m9.slice(-40)));
+    t.check("書いた一件は終わりに", m9.includes(tag("\n\n13:00\nあとの一件\n\n12:34\n行1\n行2\n")) && m9.endsWith("行33。"), JSON.stringify(m9.slice(-40)));
   }
 
   /* ---- 今日の問い：読み込み直すと、出た問いを避けて替わる ---- */
