@@ -300,6 +300,18 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   early.やること = await ready("#screen-todo .tl-open");
   c.check("押さえてから動かす口は、触れる前から送りを止められる", Object.values(early).every(Boolean), JSON.stringify(early));
 
+  /* 電卓のキー：つまみが載っていても、押せば一つ、少しずれても一つ、隣へずれたら離した所の一つ。 */
+  await page.evaluate(() => { KN.app.showScreen("todo"); const i = document.createElement("input"); i.id = "pad-try"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); }); await page.waitForTimeout(500);
+  const keyMid = (k) => page.evaluate((s) => { const e = [...document.querySelectorAll(".keypad .js-grid .key")].find((x) => x.textContent.trim() === s), r = e.getBoundingClientRect(); return { sw: !!e.querySelector(":scope > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
+  const typed = async (a, b) => {
+    await page.evaluate(() => { const i = document.querySelector("#pad-try"); i.value = ""; i.setSelectionRange(0, 0); });
+    await point("touchStart", a.x, a.y); for (let i = 1; i <= 6; i++) { await point("touchMove", a.x + (b.x - a.x) * i / 6, a.y + (b.y - a.y) * i / 6); await page.waitForTimeout(16); } await point("touchEnd"); await page.waitForTimeout(250);
+    return page.evaluate(() => document.querySelector("#pad-try").value);
+  };
+  const k5 = await keyMid("5"), k6 = await keyMid("6"), keys = { 押す: await typed(k5, k5), ずれ: await typed(k5, { x: k5.x + 20, y: k5.y }), 隣: await typed(k5, k6) };
+  c.check("電卓のキー：押せば一つ・少しずれても一つ・隣へずれたら離した所の一つ", k5.sw && keys.押す === "5" && keys.ずれ === "5" && keys.隣 === "6", JSON.stringify([k5.sw, keys]));
+  await page.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await page.waitForTimeout(300);
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

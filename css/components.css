@@ -1412,8 +1412,8 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
   /* Fast repeated taps must not be read as a double-tap: without this iOS
      holds each press back to see whether a zoom is coming, and a quick
      「1」「1」 can lose its second half. The keys carry it too, but the gaps
-     between them are part of the pad and need it just as much. */
-  touch-action: manipulation;
+     between them are part of the pad and need it just as much. none … 隣のキーへずれる指を、送りに取られない。 */
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1446,7 +1446,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
   inset: calc(var(--sp-2) / -2);
 }
 .keypad-actions > .key { height: calc(54px + var(--safe-b)); padding-bottom: var(--safe-b); }
-.key:active { background: var(--c-surface-3); scale: var(--press-wide); }
+.key:is(:active, .is-under) { background: var(--c-surface-3); scale: var(--press-wide); }
 
 .key-op { color: var(--c-ink); }
 
@@ -1468,7 +1468,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
    only the glyph changes, and it changes the moment an operator is typed. */
 .key-ok { background: var(--c-primary-fill); color: var(--c-text-on); font: var(--fw-bold) var(--fs-lg)/1 var(--font); }
 .key-ok.is-equals { font-size: var(--fs-2xl); }
-.key-ok:active { background: var(--c-primary-fill); opacity: var(--press-fade); }
+.key-ok:is(:active, .is-under) { background: var(--c-primary-fill); opacity: var(--press-fade); }
 
 /* キーの中身。キーの大きさが決めます（二段階の外）。 */
 .key-back svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 2.2; fill: none; stroke-linecap: round; }  /* 入れもの：キー */

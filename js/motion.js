@@ -410,7 +410,7 @@
        画面が送られても、離したところで click を出す（実機で踏んだ：★や丸の
        上から送ると、離した瞬間に押されていた）。ふつうの button なら
        ブラウザが「送ったから押していない」と決めるところを、ここで決める。
-       見るのは三つ——指が SLOP より動いた・何かが送られた（紙の scroll は
+       見るのは三つ——指が TAP_SLOP より動いた・何かが送られた（紙の scroll は
        泡立たないので window の capture で聞く）・pointercancel。どれか一つ
        でも立てば、その指の click は button へ渡さない。 */
     let x0 = 0, y0 = 0, moved = false;
@@ -428,7 +428,7 @@
     }, { passive: true });
     sw.addEventListener("touchmove", (e) => {
       const p = e.touches[0];
-      if (p && Math.hypot(p.clientX - x0, p.clientY - y0) > SLOP) moved = true;
+      if (p && Math.hypot(p.clientX - x0, p.clientY - y0) > KN.gesture.TAP_SLOP) moved = true;
     }, { passive: true });
     sw.addEventListener("touchend", stopWatch, { passive: true });
     sw.addEventListener("touchcancel", () => { moved = true; stopWatch(); }, { passive: true });
@@ -443,8 +443,6 @@
     });
     return sw;
   }
-  /* 「押した」と「送った」の境目。指先の震えは押したうち、それを越えたら送った。 */
-  const SLOP = 10;
 
   /* 付けて回る。まず全部の要否と位置を**読んでから**、まとめて書く
      （一つずつ読み書きすると、そのたびに組み直しの計算が走るので）。 */
@@ -913,6 +911,7 @@
   KN.gesture = Object.freeze({
     HOLD: 380,             // これだけ押さえたら持ち上がる（並べ替え・時間割・道）
     HOLD_SLOP: 8,          // その前にこれ以上動いたら、ただの送り
+    TAP_SLOP: 10,          // これより動いたら、押したのではない（つまみ・電卓のキー）
     PEEK: 240,             // 押さえたまま止まっていたら、小窓が出る（持ち上げた行・⋯）
     REPEAT: 500,           // これだけ押し続けたら、続けて効きはじめる（⌫・−／＋）
     FLING_V: 0.35,         // 行き先へ送る払い：短くても、これだけ速ければ行く（px/ms）

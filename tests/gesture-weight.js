@@ -571,6 +571,15 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { const i = document.createElement("input"); i.id = "pad-try"; i.className = "input"; i.value = "1234567890"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); i.setSelectionRange(10, 10); }); await wait(500);
   const typed = () => tp.evaluate(() => document.querySelector("#pad-try").value.length);
   await press(".keypad .js-back", 60); const del1 = await typed(); await press(".keypad .js-back", 900); const del2 = await typed(); await wait(300); const del3 = await typed();
+  /* 隣へずれたら離した所のキー、キーの中のずれは落とさない、両手の親指が重なっても載せた順に二つとも入る。 */
+  const keyMid = async (k) => tp.evaluate((s) => { const r = [...document.querySelectorAll(".keypad .js-grid .key")].find((e) => e.textContent.trim() === s).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
+  const fresh = () => tp.evaluate(() => { const i = document.querySelector("#pad-try"); i.value = ""; i.setSelectionRange(0, 0); }), shown = () => tp.evaluate(() => document.querySelector("#pad-try").value);
+  const k5 = await keyMid("5"), k6 = await keyMid("6"), k1 = await keyMid("1"), k2 = await keyMid("2"), slips = {};
+  await fresh(); await T("touchStart", k5); await trail(k5, { x: k5.x + 24, y: k5.y + 4 }); await T("touchEnd"); await wait(200); slips.中 = await shown();
+  await fresh(); await T("touchStart", k5); await trail(k5, k6); await wait(60); slips.光る = await tp.evaluate(() => [...document.querySelectorAll(".keypad .key.is-under")].map((e) => e.textContent.trim()).join()); await T("touchEnd"); await wait(200); slips.隣 = await shown();
+  const TT = (type, ps) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: ps });
+  await fresh(); await TT("touchStart", [{ ...k1, id: 1 }]); await wait(30); await TT("touchStart", [{ ...k1, id: 1 }, { ...k2, id: 2 }]); await wait(30); await TT("touchEnd", [{ ...k2, id: 2 }]); await wait(30); await TT("touchEnd", []); await wait(300); slips.両手 = await shown();
+  c.check("電卓：キーの中のずれは落とさず、隣へずれたら離した所のキー、両手の親指が重なっても載せた順に二つとも入る", slips.中 === "5" && slips.光る === "6" && slips.隣 === "6" && slips.両手 === "12", JSON.stringify(slips));
   await tp.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await wait(400);
   c.check("⌫ を押し続けると続けて消え、離せば止まる（軽く押せば一字だけ）", del1 === 9 && del2 <= 6 && del2 >= 3 && del3 === del2, JSON.stringify({ del1, del2, del3 }));
 
