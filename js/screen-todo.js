@@ -5694,7 +5694,7 @@
       <li class="tl-row is-social ${x.time ? "is-ev" : "is-whole"}" data-plan="${x.kind}" data-flip=":s${x.id}" ${at == null ? "" : KN.util.raw(`data-at="${at}" data-until="${at}"`)}>
         <div class="item todo tl-item">
           ${x.time ? html`<span class="tl-time is-fixed">${tlClock(x.time)}</span>` : html`<span class="tl-ico" aria-hidden="true">${icon(x.icon)}</span>`}
-          <button class="tl-open" type="button"><span class="item-name">${x.title}</span>${x.sub ? html`<span class="tl-by">${x.sub}</span>` : ""}</button>
+          <button class="tl-open" type="button"><span class="item-name">${x.title}</span>${x.sub ? html` <span class="tl-by">${x.sub}</span>` : ""}</button>
         </div>
       </li>
     `);
