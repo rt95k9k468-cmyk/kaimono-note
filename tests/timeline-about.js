@@ -74,14 +74,16 @@ const read = (page) => page.evaluate(() => {
   c.check("帯の字は 6・12・18 だけ", r.stripText === "6,12,18", r.stripText);
   c.check("帯の読み上げに、次の用事と予定・空き", /^次は 10:30 児童センターの催し、あと18分。予定 .+・空き /.test(r.stripSay), r.stripSay);
 
-  /* いまの筆の当たりは 44×44（見た目は 16）。 */
-  const pen = await page.evaluate(() => {
-    const el = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-now-pen"), r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  /* 当たりは 44×44：いまの筆（見た目は 16）と、行のあいだに挟まる「自動配置」（見た目は 31。となりの行の丸に取られない）。 */
+  const hit = (sel) => page.evaluate((sel) => {
+    const el = document.querySelector("#screen-todo .day-slide:not(.is-peek) " + sel), r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const on = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === el || el.contains(e)); };
     const reach = (dx, dy) => { let n = 0; while (n < 60 && on(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
     return { w: reach(-1, 0) + reach(1, 0) + 1, h: reach(0, -1) + reach(0, 1) + 1 };
-  });
+  }, sel);
+  const pen = await hit(".tl-now-pen"), fillHit = await hit(".tl-now > .tl-fill");
   c.check("いまの筆の当たりは 44×44", pen.w >= 43 && pen.h >= 43, JSON.stringify(pen));
+  c.check("「自動配置」の当たりも 44px", fillHit.w >= 43 && fillHit.h >= 43, JSON.stringify(fillHit));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/table.png` });
 
   /* 開いたまま 10:40：催しが始まった。線をやめ、その行だけが いま を言う。 */
@@ -98,6 +100,8 @@ const read = (page) => page.evaluate(() => {
   c.check("用事の最中は線をやめ、その行の左の列が時刻の駒", !r.now && live.chip && r.chip.text === "10:40" && r.rows.filter((x) => x.chip).length === 1, JSON.stringify([r.now, r.chip]));
   c.check("太い題は一つだけ、下に「11:30まで」", r.rows.filter((x) => x.weight === "700").length === 1 && live.weight === "700" && live.size > 20 && live.till === "11:30まで", JSON.stringify(live));
   c.check("駒は題にかからない", r.chip.r <= live.nameX, JSON.stringify([r.chip, live.nameX]));
+  const headHit = await hit(".tl-head > .tl-fill");
+  c.check("頭の右の「自動配置」も 44px", headHit.w >= 43 && headHit.h >= 43, JSON.stringify(headHit));
   c.check("最中の「自動配置」は、時刻なしの頭の右", r.fill === "tl-head" && r.order === "町内の掃除 朝のしたく 児童センターの催し 口 はがきを出す 予約の電話 本を返す 夜のルーティン", r.order);
   c.check("帯は最中の一件だけ刷り色", r.bars === "is-past,is-live,", r.bars);
   c.check("帯の読み上げは、いまの用事と終わり", r.stripSay.startsWith("現在は 児童センターの催し、11:30まで。"), r.stripSay);

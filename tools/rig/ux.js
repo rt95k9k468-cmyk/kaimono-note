@@ -19,7 +19,7 @@ const measure=()=>{
     const at=document.elementFromPoint(Math.min(W-1,Math.max(0,r.left+r.width/2)),r.top+r.height/2);if(!at||!(at===p||p.contains(at)||at.contains(p)))continue;
     texts.push({y:Math.round(r.top),s:s.slice(0,12),f:parseFloat(getComputedStyle(p).fontSize),n:s.length,seat:!!p.closest(".screen.is-active")});
   }
-  const ROW=".tl-row,.item-wrap,.price-row,.note-row,.nt-row,.sc-row,.arc-log-row,.diet-slot,.d-row";
+  const ROW=".tl-row,.item-wrap,.price-row,.note-row,.nt-row,.sc-row,.sd-row,.arc-log-row,.diet-slot,.d-row";
   const lines=[...root.querySelectorAll(ROW)].filter(e=>{const r=e.getBoundingClientRect();if(!r.height||r.top<0||r.bottom>bar)return false;const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!t&&e.contains(t)});
   const own1=texts.filter(t=>t.seat).map(t=>t.y);
   return {first:sheet?Math.round(sheet.getBoundingClientRect().top):Math.min(...own1),lines:lines.length,chars:texts.reduce((a,t)=>a+t.n,0),tiny:texts.filter(t=>t.f<12).reduce((a,t)=>a+t.n,0),
