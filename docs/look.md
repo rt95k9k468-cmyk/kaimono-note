@@ -164,7 +164,7 @@ theme-color・manifest は白と墨のまま。
 | 字 | `--c-text` `--c-text-2` `--c-text-3` `--c-text-on` | #15171a・#4c5056・#666a71・塗りの上 | 変わる |
 | 線 | `--c-border` `--c-border-2` | 行の罫 #e4e6ea・押せる縁 #b7bcc4（表の頭の罫は `--c-text`） | 変わる |
 | 刷り色 | `--c-ink` `--c-fig` `--c-ink-2` `--c-ink-3` `--c-ink-4` `--c-primary` `--c-primary-2` `--c-primary-soft` `--c-primary-ink` `--c-primary-fill` `--c-now` | その日の色。字は -ink（4.5）、図・絵・いまの線・大きな数は -fig（3）、その濃さ違いが 58・30・13%、塗りは -fill、薄い地は -soft | 変わる |
-| 選び | `--c-sel` `--c-sel-on` | 選んでいる駒・札・いまの席の罫は墨（`--c-text`）、その上の字は地 | 変わる |
+| 選び | `--c-sel` `--c-sel-on` | 選んでいる駒・札・見ている日の四角・いまの席の罫は墨（`--c-text`）、その上の字は地 | 変わる |
 | 土日 | `--c-sat` `--c-sun` | 青・赤（暦の約束。刷り色によらない） | 変わる |
 | 役目の色 | `--c-ai` `--c-ai-soft` `--c-take` `--c-take-soft` `--c-yamabuki` `--c-yamabuki-fill` `--c-yamabuki-soft` `--c-fuji` `--c-fuji-soft` `--c-kaki` `--c-kaki-fill` `--c-kaki-soft` | 名前だけ。みな刷り色へ渡す | 同じ |
 | 値札・注意 | `--c-accent` `--c-accent-soft` `--c-accent-ink` `--c-cool-soft` `--c-cool-ink` `--c-danger` `--c-danger-soft` `--c-warn` | 値札は刷り色、注意だけ赤 | 変わる |
