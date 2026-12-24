@@ -51,16 +51,16 @@ const off = rules.filter((r) => /:disabled|\[disabled\]|\[aria-disabled="true"\]
   && /(^|[;\s])opacity\s*:/.test(r.body) && !/opacity\s*:\s*var\(--press-off\)/.test(r.body));
 t.check("押せないときの薄さは --press-off 一つ", !off.length, off.map((r) => r.sel).join(" / "));
 
-/* 時間割の札は白い地を持つので、li の地だけ沈めても見えない（2026年12月まで、押しても何も変わらなかった）。札の地ごと沈める。 */
-const tl = rules.find((r) => /^\.tl-row:not\(\.is-lifted\).*:active/.test(r.sel)), card = rules.find((r) => r.sel === ".tl-row .item.tl-item" && /background/.test(r.body));
-t.check("時間割の行は、札の地ごと沈む（--tl-bg）", !!tl && /--tl-bg\s*:\s*var\(--press-sink\)/.test(tl.body) && !!card && /var\(--tl-bg/.test(card.body));
+/* 用事の行は li の地が沈む。中の .tl-item が地を持つと、沈んでも見えない（2026年12月まで、押しても何も変わらなかった）。 */
+const card = rules.find((r) => r.sel === ".tl-row > .item.tl-item");
+t.check("用事の行の中身は地を持たない（沈むのが見える）", !!card && /background\s*:\s*none/.test(card.body));
 
 const surf = active.filter((r) => /background\s*:\s*var\(--c-surface-2\)/.test(r.body) && !/is-years/.test(r.sel));
 t.check(":active の地は --c-surface-2 でなく --press-sink", !surf.length, surf.map((r) => r.sel).join(" / "));
 
 const ROWS = [
   ["買うもの", /\.item\b.*:has\(> \.item-body:active\)/],
-  ["用事", /^\.tl-row:not\(\.is-lifted\):not\(\.is-dragging \*\):active:not\(:has\(\.check:active/],
+  ["用事", /^\.tl-row:not\(\.is-lifted\):not\(\.is-dragging \*\):active:not\(:has\(:is\(\.check,/],
   ["ノート", /\.note-row\.is-card:has\(> \.note-open:active\)/],
   ["設定", /^\.set-row:active$/],
   ["暦の升", /^\.cal-day:active$/], ["紙の中の一覧", /^button\.row:active$/],

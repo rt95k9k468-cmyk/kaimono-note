@@ -1,4 +1,5 @@
-/* 押した行の丸薬が、紙の頭の丸薬へ伸びていく（C2・ui.js の morphPill）。
+/* 押した行の絵（丸薬）が、紙の頭の丸薬へ伸びていく（C2・ui.js の morphPill）。絵のある行＝時刻を決めていない用事だけ
+   （時刻のある行の左の列は時刻なので、紙は行からふつうに広がる）。
    - 題を押しても、丸薬を押しても、影武者（.sheet-morph）が行の丸薬の箱から
      出て、紙が開き終えたときの頭の丸薬の箱に着く
    - 飛んでいるあいだは本物の二つを隠し、着いたら戻して影武者を消す
@@ -20,8 +21,8 @@ const { open, checker } = require("./lib");
   const { browser, page, errors } = await open();
 
   await page.evaluate(() => {
-    KN.store.addTodo({ title: "試験の用事", due: KN.util.todayKey(), time: "09:00", minutes: 60 });
     KN.store.addTodo({ title: "間の用事", due: KN.util.todayKey(), time: "11:00", minutes: 30 });
+    KN.store.addTodo({ title: "試験の用事", due: KN.util.todayKey(), minutes: 60 });
     KN.app.showScreen("todo");
   });
   await page.waitForTimeout(600);
@@ -198,14 +199,27 @@ const { open, checker } = require("./lib");
     return home;
   }
   const stay = await tryBack("そのまま閉じる");
-  /* 閉じる直前に時刻を動かす（保存で組み直されるのと同じ）。行は FLIP で
+  /* 閉じる直前に、上へ二件入る（保存で組み直されるのと同じ）。行は FLIP で
      滑ってくる最中で、影武者はそれを追いかけて、動いた先に着く。 */
-  const moved = await tryBack("行が動く", (id) => {
-    KN.store.updateTodo(id, { time: "14:00" });
+  const moved = await tryBack("行が動く", () => {
+    ["甲", "乙"].forEach((x) => KN.store.addTodo({ title: x, due: KN.util.todayKey() }));
   });
   t.check("行が動く：行き先は動いた先", Math.abs(moved.y - stay.y) > 20, `${stay.y} → ${moved.y}`);
-  await page.evaluate((id) => KN.store.updateTodo(id, { time: "09:00" }), idOf);
-  await page.waitForTimeout(700);
+  /* 時刻のある行には絵が無い：開くときも閉じるときも、丸薬は飛ばない。 */
+  {
+    const timed = page.locator(".screen.is-active .tl-row", { hasText: "間の用事" }).first(), box = await timed.locator(".tl-open").boundingBox();
+    const flew = page.evaluate(() => new Promise((ok) => {
+      let n = 0; const mo = new MutationObserver(() => { if (document.querySelector(".hero-node.sheet-morph")) n++; });
+      mo.observe(document.body, { childList: true, subtree: true });
+      setTimeout(() => { mo.disconnect(); ok(n); }, 1500);
+    }));
+    await tap(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector(".sheet.is-open .js-hero-node", { timeout: 4000 });
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    t.check("時刻のある行（左の列は時刻）では、丸薬は飛ばない", (await flew) === 0 && await page.evaluate(() => !!document.querySelector(".tl-row .tl-time.is-fixed")));
+    await page.waitForTimeout(500);
+  }
   /* 行が無くなったら（別の日へ移した）、帰らない。 */
   {
     await openAndSettle();
@@ -261,7 +275,7 @@ const { open, checker } = require("./lib");
   /* 行の写し（.tl-row.sheet-morph）は紙の層に出ても行と同じ形（ui.js の BAKE）。前は時間割の中の規則と変数が外れ、時刻が
      流れに入って札が約60px右へ寄り・丸は赤く・LI の印が付き、閉じ終わる一コマで本物へ跳んでいた（11月26日）。 */
   {
-    const box = await row.locator(".tl-open").boundingBox();
+    const box = await page.locator(".screen.is-active .tl-row", { hasText: "間の用事" }).first().locator(".tl-open").boundingBox();
     await tap(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(900);
     const same = await page.evaluate(() => new Promise((ok) => {

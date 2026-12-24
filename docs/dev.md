@@ -219,7 +219,7 @@ CLAUDE.md の一行が足りないと感じたら、ここの該当する節を�
 
 | 触るもの | 読む docs |
 |---|---|
-| やることの時間割（丸薬・線・運ぶ・「いま」・`plan.js`）、一日の帯（`tl-layout.js` の `strip`）、組み直しの速さ（`calDigest` / `sheetDigest`） | `docs/todo-timeline.md` |
+| 今日の表（並び・いま・重なり・運ぶ・`plan.js`）、一日の帯（`tl-layout.js` の `strip`）、組み直しの速さ（`calDigest` / `sheetDigest`） | `docs/todo-timeline.md` |
 | 手順（サブタスク）・長期タスク・期限（`deadline`）・くり返し（`fallsOn`）・`when-parse.js` | `docs/todo-items.md` |
 | 紙（`.tl-sheet` / `.sheet`）・送る器（`scrollerOf`）・`pull-refresh.js`・紙を閉じる／払って閉じる・キーボードと紙の底（`--kb`） | `docs/sheet-scroll.md` |
 | `day-swipe.js`・`cal-swipe.js`・`cal-peek.js`・暦の三段 | `docs/calendar-swipe.md` |

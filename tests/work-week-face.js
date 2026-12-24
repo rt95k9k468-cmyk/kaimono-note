@@ -237,28 +237,28 @@ const { open, checker } = require("./lib");
   const rule = await page.evaluate(async () => {
     const box = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-ruled"), card = (k) => box.querySelector(`.wk-card[data-day="${k}"]`);
     const g = getComputedStyle(card("2026-10-22")), stop = g.backgroundImage.match(/([\d.]+)%/g).map(parseFloat).find((v) => v > 0);
-    const nine = [...box.querySelectorAll(".wk-ax span span")].find((e) => e.textContent === "8");
+    const noon = [...box.querySelectorAll(".wk-ax span span")].find((e) => e.textContent === "12");
     const sc = KN.app.scrollerOf(document.querySelector("#screen-todo")), ax = box.querySelector(".wk-ax"), bar = document.querySelector("#screen-todo .wk-faces");
     sc.scrollTop = ax.offsetTop + 260; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    return { on: g.backgroundImage !== "none", ink: card("2026-10-22").dataset.ink, stop, want: (9.5 - 5) / 18 * 100, eight: parseFloat(nine.style.left), wantEight: 3 / 18 * 100,
+    return { on: g.backgroundImage !== "none", ink: card("2026-10-22").dataset.ink, stop, want: (9.5 - 5) / 18 * 100, noon: parseFloat(noon.style.left), wantNoon: 7 / 18 * 100,
       off: [...box.querySelectorAll(".wk-card")].filter((e) => getComputedStyle(e).backgroundImage === "none").length,
       stuck: Math.abs(ax.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) };
   });
-  c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.eight - rule.wantEight) < .1 && rule.off > 0, JSON.stringify(rule));
+  c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.noon - rule.wantNoon) < .1 && rule.off > 0, JSON.stringify(rule));
   c.check("目盛りは送っても帯の下に残る", rule.stuck < 1.5, JSON.stringify(rule));
 
-  /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、物差し（「ごろ」）でなく頭の「終日」の行に。押せばその紙。 */
+  /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、表の頭の「終日」の行に。押せばその紙。 */
   const whole = await page.evaluate(async () => {
     const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), scr = document.querySelector("#screen-todo");
     S.addTodo({ title: "展示会", due: "2026-10-23", kind: "event" });
     S.addTodo({ title: "研修", due: "2026-10-22", endDay: "2026-10-24", time: "09:00", kind: "event" });
-    const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-whole .wk-ev")].map((e) => e.textContent.trim());
-    const scale = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row .item-name")].map((e) => e.textContent.trim());
+    const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row.is-whole")].map((e) => e.textContent.replace(/\s+/g, ""));
+    const scale = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row:not(.is-whole) .item-name")].map((e) => e.textContent.trim());
     KN.screens.todo.toFace("today"); await wait(700); KN.screens.todo.goDay("2026-10-22"); await wait(900);
     const first = [rows(), scale()];
     KN.screens.todo.goDay("2026-10-23"); await wait(900);
     const second = [rows(), scale()];
-    scr.querySelector(".day-slide:not(.is-peek) .tl-whole .wk-ev").click(); await wait(800);
+    scr.querySelector(".day-slide:not(.is-peek) .tl-row.is-whole .tl-open").click(); await wait(800);
     const sheet = document.querySelector(".sheet.is-open"), txt = (s) => sheet.querySelector(s).textContent.replace(/\s+/g, " ").trim();
     return { first, second, end: txt(".js-row-end"), time: txt(".js-row-time") };
   });

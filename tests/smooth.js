@@ -364,7 +364,7 @@ const t = checker("smooth");
       .filter((k) => !["offset", "easing", "composite", "computedOffset"].includes(k)).sort().join(",");
     let seen = null;
     const mo = new MutationObserver(() => {
-      const g = scr.querySelector(".tl-list > li.tl-row[aria-hidden='true']");
+      const g = scr.querySelector(".tl > li.tl-row[aria-hidden='true']");   // 写しは表の外に浮く（並びに入れると下の行が動く）
       if (!g || seen) return;
       const an = g.getAnimations({ subtree: true });
       an.forEach((a) => { a.pause(); a.currentTime = 0; });
@@ -379,7 +379,7 @@ const t = checker("smooth");
     await new Promise((ok) => setTimeout(ok, 1900));   // 線（〜0.62秒）と、続けて押せる一拍（app.js の REST）のあと組み直す
     mo.disconnect();
     await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-settle") + 300));
-    return { card: true, seen, left: scr.querySelectorAll(".tl-list > li.tl-row[aria-hidden='true']").length,
+    return { card: true, seen, left: scr.querySelectorAll("li.tl-row[aria-hidden='true']").length,
       row: !!scr.querySelector(`.tl-done-row[data-flip="${id}"]`) };
   }, title);
   const landed = await land("定まる一");

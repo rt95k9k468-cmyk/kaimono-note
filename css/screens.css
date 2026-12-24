@@ -2643,6 +2643,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-row.is-whole + .tl-row.is-whole .tl-time, .tl-time.is-quiet { opacity: 0; }   /* 同じ字は一度だけ（読み上げには残す） */
 .tl-ico { flex: none; display: grid; width: 22px; height: 22px; margin-right: calc(var(--col) - 22px); color: var(--c-text); }
 .tl-ico .todo-mark, .tl-ico .todo-mark svg { width: 22px; height: 22px; }  /* 入れもの：行の絵 */
+.tl-ico .todo-dot { background: var(--c-text-3); }   /* 絵の無い用事の四角。いちばん淡い墨（--c-ink-4）では見えない */
 .tl-ico .todo-mark.is-split { background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 
 /* 題。**.item-name は block の中に**（flex の子になると -webkit-line-clamp が高さ0に畳む）。行のどこを押しても紙が開く。 */
@@ -2696,6 +2697,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 .tl-row.is-lane .tl-open { flex-basis: calc(100% - 42px); }
 .tl-row.is-lane .tl-item .item-name { font-size: var(--fs-md); }
 .tl-row.is-lane .tl-tail { order: 1; margin-left: 0; font-size: var(--fs-sm); }   /* 右の一言は題の下に */
+.tl-row.is-lane .tl-till { font-size: var(--fs-sm); white-space: nowrap; }
 .tl-row.is-lane .check { margin-top: -2px; }
 /* 列の上限を超えた用事（＋n）。押すと一覧の紙。 */
 .tl-more { position: absolute; right: 4px; bottom: 4px; z-index: 1; min-width: 28px; padding: 2px 6px; background: var(--c-surface); color: var(--c-text-2); font-size: var(--fs-xs); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; transition: scale var(--m-press) var(--ease); }
@@ -4150,7 +4152,7 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 行の小窓が出ているあいだ、どの行のものかが見えるように沈めたまま（ui.js の popMenu）。 */
 .has-menu { background-color: var(--press-sink) !important; }
 /* 長さを引く（js の sizeLift）：下の端だけが指につく。伸びたぶんは下の余白で打ち消し、ほかの行は動かさない。 */
-.tl-row.is-sizing { z-index: 2; height: calc(var(--h) * 1px); margin-bottom: calc((var(--h0) - var(--h)) * 1px); overflow: clip; background: var(--c-sheet); box-shadow: var(--shadow-2); }
+.tl-row.is-sizing { z-index: 2; height: calc(var(--h) * 1px); margin-bottom: calc((var(--h0) - var(--h)) * 1px); overflow-y: clip; background: var(--c-sheet); box-shadow: var(--shadow-2); }
 .tl-row.is-lifted { opacity: .35; transition: opacity var(--m-press) var(--ease); }
 /* 運んでいるあいだは、指は運ぶためのものです。長押しはふつう文字を
    選ぶ合図なので、そのままだと運びながら題が青く反転していきました。 */
@@ -4816,8 +4818,8 @@ button.note-when:active { opacity: var(--press-fade); }
 /* マウスで指した押せる行・カードは薄く塗る（design-review 9節の W4。動きは足さない）。地の色を持つものにも
    重ねられるよう、塗りは background-image の一枚で（色の地はそのまま）。透けるカードは下の色で。 */
 @media (hover: hover) and (pointer: fine) {
-  :is(.item-wrap .item, .tl-item, .arc-log-row, .topbar-day, .cal-day,
-      .seg-btn:not([aria-pressed="true"]), .tl-open, .tl-someday-add, .wk-day, .wk-ev, .wk-work, .tl-now-pen,
+  :is(.item-wrap .item, .tl-row:not(.is-dragging *), .tl-done-row, .arc-log-row, .topbar-day, .cal-day,
+      .seg-btn:not([aria-pressed="true"]), .tl-someday-add, .wk-day, .wk-ev, .wk-work, .tl-now-pen,
       .sh-cmp-card, .rail-find, .btn:not(.btn-primary), .hl-met, .hl-hero, .arc-desk-write, .arc-desk-ic,
       .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, #screen-social :is(.sc-tab, .sc-h-link):hover {
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);
@@ -4830,7 +4832,7 @@ button.note-when:active { opacity: var(--press-fade); }
    縁は outline（大きさを変えない）。 */
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .topbar, .cal-ring, .strip-b, .strip-pin { forced-color-adjust: none; }
+  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip { forced-color-adjust: none; }
   :is(.seg, .wk-faces, #screen-social) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 

@@ -1,16 +1,11 @@
-/* 過ぎてもまだは、背骨に一本だけ「いま」まで（2026年10月6日、物差しに合わせて書き直し・一本に 2026年10月20日。
-   docs/todo-timeline.md の「過ぎてもまだは背骨に一本」）。時計を 7:33 に止める。
-   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ。棒は札の高さのまま、線（.tl-late-line）は
-     いちばん早く終わるはずだった水やりの下端から y(いま) まで一本（色は変えない。橙は道だけ）。押すと一覧の紙
+/* 過ぎてもまだの用事と、手順の小窓（docs/todo-timeline.md）。時計を 7:33 に止める。
+   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字で、最中のメール（7:20〜）の上に。線・橙・評価の言葉は無い
    - 手順の小窓：済ませてもその場に残り、小窓は動かない。開き直すと「済み n」に畳む。ぜんぶ済むと閉じる
-   - 済ませると物差しを出て上の一覧へ（2026年10月28日）、その一件ぶん線が縮む／全部済ませると消える
-   - 時刻は1時間ごとに振る。用事の時刻・「いま」と同じ高さの字は出さない
-   - 手順は小窓に出す（札は伸びない・2026年10月21日）
+   - 済ませると表を出て下の一覧へ（2026年10月28日）
    - 始まりより前に済ませた用事（9:00 のしたく）は、一覧の行が済ませた時刻（7:33）。記録はそのまま */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-09-30";
-const PX_MIN = 1.2;
 
 (async () => {
   const c = checker("timeline-late");
@@ -33,63 +28,30 @@ const PX_MIN = 1.2;
 
   /* 位置は一覧の頭から（ひらく押しで画面が送られても揺れない）。 */
   const read = () => page.evaluate((ids) => {
-    const scr = document.querySelector("#screen-todo");
-    const o = scr.querySelector(".tl-list").getBoundingClientRect().top;
-    const row = (id) => scr.querySelector(`.tl-row[data-todo-id="${id}"]`);
-    const box = (id) => {
-      if (!row(id)) return null;   // 済ませたものは物差しに居ない（上の一覧）
-      const li = row(id), nd = li.querySelector(".tl-node"), r = nd.getBoundingClientRect();
-      const card = li.getBoundingClientRect();
-      return { top: r.top - o, bottom: r.bottom - o, h: r.height, cardTop: card.top - o, cardH: card.height,
-        dataH: Number(li.dataset.h), late: li.classList.contains("is-late"),
-        bg: getComputedStyle(nd).backgroundImage };
+    const scr = document.querySelector("#screen-todo"), list = scr.querySelector(".tl-list"), o = list.getBoundingClientRect().top;
+    const probe = document.createElement("i"); probe.style.color = "var(--c-text-3)"; document.body.append(probe);
+    const gray = getComputedStyle(probe).color; probe.remove();
+    const row = (id) => {
+      const li = scr.querySelector(`.tl-row[data-todo-id="${id}"]`);
+      if (!li) return null;   // 済ませたものは表に居ない（下の一覧）
+      const r = li.getBoundingClientRect();
+      return { y: r.top - o, h: r.height, past: li.classList.contains("is-past"), live: li.classList.contains("is-live"), gray: getComputedStyle(li.querySelector(".item-name")).color === gray };
     };
-    const now = scr.querySelector(".tl-now");
-    const nr = now ? now.getBoundingClientRect() : null;
-    const subs = row(ids.prep) && row(ids.prep).querySelector(".tl-sub-list");
-    const sr = subs ? subs.getBoundingClientRect() : { bottom: 0 };   // 小窓が開いているあいだは札に居ない
-    const ln = scr.querySelector(".tl-list > .tl-late-line");
-    const lr = ln ? ln.getBoundingClientRect() : null;
-    const hours = [...scr.querySelectorAll(".tl-tick")].filter((t) => getComputedStyle(t.querySelector(".tl-hour")).visibility !== "hidden")
-      .map((t) => t.textContent.trim());
-    return { line: lr ? { top: lr.top - o, bottom: lr.bottom - o, w: lr.width } : null, hours,
-      water: box(ids.water), routine: box(ids.routine), mail: box(ids.mail), prep: box(ids.prep),
-      now: nr ? nr.top - o : null, subsBottom: sr.bottom - o, subsHidden: subs ? subs.hidden : true,
-      doneRows: [...scr.querySelectorAll(".tl-done-row .item-name")].map((x) => x.textContent.trim()),
-      text: scr.querySelector(".tl").textContent };
+    return { water: row(ids.water), routine: row(ids.routine), mail: row(ids.mail), prep: row(ids.prep),
+      doneRows: [...scr.querySelectorAll(".tl-done-row .item-name")].map((x) => x.textContent.trim()), text: scr.querySelector(".tl").textContent };
   }, ids);
 
   let r = await read();
-  c.check("過ぎてもまだの区間は is-late、色は橙にしない", r.routine.late && !/240, 163, 94|f0a35e/i.test(r.routine.bg),
-    JSON.stringify([r.routine.late, r.routine.bg]));
-  /* 頁の左の端の一本：いちばん上のまだの用事の頭から、「いま」の札の頭まで（途中で切れない）。 */
-  c.check("線は一本、水やりの頭から「いま」の札まで",
-    (r.line && Math.abs(r.line.top - r.water.cardTop) < 2 && Math.abs(r.line.bottom - r.now) < 2),
-    JSON.stringify([r.line, r.water.cardTop, r.now]));
-  c.check("棒は伸ばさない：札の高さのまま（60分＝72px・短い札は最低の高さ）",
-    Math.abs(r.routine.h - 60 * PX_MIN) < 2 && Math.abs(r.routine.cardH - 60 * PX_MIN) < 1 && Math.abs(r.water.h - r.water.dataH) < 2,
-    JSON.stringify([r.routine, r.water]));
-  c.check("次の札（7:20〜7:50）は y(7:20) のまま。進んでいるので、時刻の字の下に「いま」の札が入る高さ（48 → 65px）",
-    !r.mail.late && Math.abs(r.mail.cardTop - (r.routine.cardTop + 80 * PX_MIN)) < 1 && Math.abs(r.mail.cardH - 65) < 1
-      && r.now >= r.mail.cardTop + 31 && r.now + 22 <= r.mail.cardTop + r.mail.cardH, JSON.stringify([r.mail, r.now]));
-  c.check("時刻は1時間ごと。用事の時刻（5:00・6:00・9:00）と「いま」のそばは出さない",
-    r.hours.includes("8:00") && r.hours.includes("7:00") && !r.hours.includes("6:00") && !r.hours.includes("9:00") && !r.hours.includes("5:00"),
-    JSON.stringify(r.hours));
-  await page.click("#screen-todo .tl-late-line");
-  await page.waitForSelector(".tl-more-row", { timeout: 3000 });
-  const rows = await page.$$eval(".tl-more-row", (bs) => bs.map((b) => b.textContent));
-  c.check("線を押すと、まだの二件の一覧", rows.length === 2 && /水やり/.test(rows[0]) && /朝のルーティン/.test(rows[1]), JSON.stringify(rows));
-  await page.keyboard.press("Escape");
-  await page.waitForFunction(() => !document.querySelector(".tl-more-row"), null, { timeout: 3000 });
-  c.check("まだ終わっていない用事は is-late にならない", !r.prep.late && !r.mail.late, JSON.stringify([r.prep, r.mail]));
+  c.check("過ぎてもまだの二件は灰の字で、最中の一件の上に", [r.water, r.routine].every((x) => x.past && x.gray && !x.live) && r.water.y < r.routine.y && r.routine.y < r.mail.y, JSON.stringify(r));
+  c.check("最中の一件と先の用事は灰にしない", r.mail.live && !r.mail.past && !r.mail.gray && !r.prep.past && !r.prep.gray, JSON.stringify([r.mail, r.prep]));
 
-  /* 手順は小窓に出す（2026年10月21日）。札は伸びず、上端も高さも動かない。閉じると畳んだまま。 */
+  /* 手順は小窓に出す（2026年10月21日）。行は伸びず、上端も高さも動かない。閉じると畳んだまま。 */
   const shut = r.prep;
   await page.click(`#screen-todo .tl-row[data-todo-id="${ids.prep}"] .tl-subs-chip`);
   await page.waitForSelector(".note-pop.is-subs.is-open .tl-sub", { timeout: 5000 });
   r = await read();
-  c.check("手順をひらいても札は伸びない（小窓に出る）",
-    Math.abs(r.prep.h - shut.h) < 1 && Math.abs(r.prep.cardTop - shut.cardTop) < 1, JSON.stringify([shut, r.prep]));
+  c.check("手順をひらいても行は伸びない（小窓に出る）",
+    Math.abs(r.prep.h - shut.h) < 1 && Math.abs(r.prep.y - shut.y) < 1, JSON.stringify([shut, r.prep]));
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   /* 手順を済ませても、行はその場に残り、小窓も動かない（2026年10月25日）。閉じて開き直すと「済み 1」に畳む。 */
   const popTop = () => page.$eval(".note-pop.is-subs", (el) => Math.round(el.getBoundingClientRect().top));
@@ -136,8 +98,6 @@ const PX_MIN = 1.2;
   c.check("滑りこむ途中で札を押しても、画面の器は横へ送られず、手順の小窓は残る", race.sl === 0 && race.slAfter === 0 && race.opened && race.open, JSON.stringify(race));
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".note-pop.is-subs"), null, { timeout: 5000 });
-  r = await read();
-  c.check("閉じても45分＝54px（一行に収まる札は比例のまま）", Math.abs(r.prep.h - 54) < 2, JSON.stringify(r.prep));
   /* 残りを続けて済ませると、ずれずに押せて、ぜんぶ済んだら小窓は自分で閉じる。 */
   await page.click(`#screen-todo .tl-row[data-todo-id="${ids.prep}"] .tl-subs-chip`);
   await page.waitForSelector(".note-pop.is-subs.is-open .tl-sub", { timeout: 5000 });
@@ -154,7 +114,7 @@ const PX_MIN = 1.2;
     .then(() => true, () => false);
   c.check("手順がぜんぶ済んだら、小窓は自分で閉じる", shutSelf);
 
-  /* 済ませると、物差しを出て上の一覧へ（2026年10月28日）。その一件ぶん線が縮み、全部済ませると消える。 */
+  /* 済ませると、表を出て下の一覧へ（2026年10月28日）。 */
   const done = async (id) => {
     await page.click(`#screen-todo .tl-row[data-todo-id="${id}"] button.check`);
     await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-done-row[data-todo-id="${id}"]`)
@@ -162,22 +122,11 @@ const PX_MIN = 1.2;
     return read();
   };
   await done(ids.water);
-  /* 組み直したあと、線は次の「いま」の描き直しで置き直される。 */
-  await page.waitForFunction((id) => {
-    const scr = document.querySelector("#screen-todo");
-    const ln = scr.querySelector(".tl-list > .tl-late-line");
-    const nd = scr.querySelector(`.tl-row[data-todo-id="${id}"] .tl-node`);
-    return ln && nd && Math.abs(ln.getBoundingClientRect().top - nd.getBoundingClientRect().top) < 2;
-  }, ids.routine, { timeout: 3000 }).catch(() => {});
-  r = await read();
-  c.check("水やりを済ませると、物差しを出て、線はルーティンの頭から",
-    r.line && !r.water && Math.abs(r.line.top - r.routine.cardTop) < 2, JSON.stringify([r.line, r.routine]));
   r = await done(ids.routine);
   /* したくは手順をぜんぶ済ませたときに済んでいる（親も済む）。三件とも 7:33 なので、並びは予定の順。 */
-  c.check("全部済ませると線が消える（済ませたものは上の一覧）",
-    !r.routine && !r.line && r.doneRows.join() === "水やり,朝のルーティン,したく", JSON.stringify([r.line, r.doneRows]));
+  c.check("済ませると表を出て、下の一覧へ", !r.water && !r.routine && r.doneRows.join() === "水やり,朝のルーティン,したく", JSON.stringify(r.doneRows));
 
-  /* 9:00 のしたくは 7:33 に済んだ（始まりより前）→ 上の一覧の行は済ませた時刻。記録は書き換えない。 */
+  /* 9:00 のしたくは 7:33 に済んだ（始まりより前）→ 下の一覧の行は済ませた時刻。記録は書き換えない。 */
   const early = await page.evaluate((id) => {
     const li = document.querySelector(`#screen-todo .tl-done-row[data-todo-id="${id}"]`);
     const t = KN.store.get().todos.find((x) => x.id === id);

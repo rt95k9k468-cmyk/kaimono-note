@@ -50,7 +50,4 @@ t.check("共通の動きがそろっている", !lost.length, lost.join(" "));
 const tf = SHARED.filter((n) => /(^|[{;])transform:/.test(frames.get(n) || ""));
 t.check("共通の動きは transform に書かない（scale: / translate:）", !tf.length, tf.join(" "));
 
-const ico = (src.match(/(?:^|\})\s*\.tl-ico\s*\{([^}]*)\}/) || [])[1] || "";
-t.check("時間割の絵の位置は transform にも translate にも持たない", /position:\s*absolute/.test(ico) && !/(^|;)\s*(transform|translate):/.test(ico), ico.replace(/\s+/g, " ").slice(0, 200));
-
 t.done();

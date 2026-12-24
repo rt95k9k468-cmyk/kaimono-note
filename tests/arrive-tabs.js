@@ -1,7 +1,6 @@
 /* 開いたときの一拍を四つのタブへ（roadmap-unify の U16、docs/motion.md の「開いたとき、満ちる」）。
    時計を 14:00 に止めて：
-   - やること：過ぎたぶんの色（--pass）が開いた拍は頭の色で、上から流れて減らずに本当の値へ着く。
-     いま進んでいる一件（is-live）と「いま」の札は流れているあいだも動かない
+   - やること：一日の帯の棒だけが下から伸びる。いまの針と、表のいまの駒は動かない
    - からだ：体重の大きな数が前の記録（63.0）から数えて 62.0 へ。途中の数がいくつも出て減る向きだけ、
      字（textContent）はずっと本当の数、終われば data-show は外れる。前の記録が無ければ data-from も無い
    - 帯：暦の今日の丸は、その日はじめて開いたときだけ脈打つ（席を移っても二度は打たない）。
@@ -50,14 +49,12 @@ const away = async (page, tab) => {
     t.check("起動の一拍で、今日を見たと覚える", key0[0] === key0[1], key0.join(" / "));
 
     /* ---- 下ごしらえ ---- */
-    const ids = await page.evaluate(() => {
+    await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
-      const a = S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 }).id;
-      const b = S.addTodo({ title: "昼の用事", due: d, time: "11:00", minutes: 60 }).id;
-      const c = S.addTodo({ title: "いまの用事", due: d, time: "13:00", minutes: 120 }).id;
+      S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 });
+      S.addTodo({ title: "いまの用事", due: d, time: "13:00", minutes: 120 });
       S.addTodo({ title: "夕方の用事", due: d, time: "17:00", minutes: 30 });
       S.addWeight({ day: d, kg: 62 });
-      return { a, b, c };
     });
     await away(page, "diet");
     t.check("前の記録が無ければ data-from は無い", await page.evaluate(() => {
@@ -70,28 +67,16 @@ const away = async (page, tab) => {
 
     /* ---- やること ---- */
     const tl = await record(page, `
-      const q = (id) => document.querySelector('#screen-todo .tl-row[data-todo-id="' + id + '"]');
-      const v = (id) => { const li = q(id); return li ? parseFloat(li.style.getPropertyValue("--pass")) : null; };
-      const live = q(${JSON.stringify(ids.c)});
-      if (!document.querySelector("#screen-todo.is-m-arrive")) return { a: null };
-      return { a: v(${JSON.stringify(ids.a)}), b: v(${JSON.stringify(ids.b)}), c: v(${JSON.stringify(ids.c)}),
-        live: !!(live && live.classList.contains("is-live")),
-        now: !!document.querySelector("#screen-todo .tl-axis .tl-now, #screen-todo .tl-axis > *") };
+      const s = document.querySelector("#screen-todo.is-m-arrive .day-slide:not(.is-peek)");
+      if (!s) return null;
+      const x = (q) => Math.round(s.querySelector(q).getBoundingClientRect().left);
+      return { h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), chip: x(".tl-row.is-live .tl-chip") };
     `, '.tab[data-tab="todo"]');
-    const tlf = tl.filter((f) => f.a != null);
-    t.check("やること：記録できた", tlf.length > 20, String(tlf.length));
-    const first = tlf[0] || {};
-    t.check("開いた拍は頭の色（朝の用事がまだ満ちていない）", first.a != null && first.a < 0.5, JSON.stringify(first));
-    const mono = (k) => tlf.every((f, i) => i === 0 || f[k] >= tlf[i - 1][k] - 1e-6);
-    const drop = tlf.findIndex((f, i) => i > 0 && ["a", "b", "c"].some((k) => !(f[k] >= tlf[i - 1][k] - 1e-6)));
-    t.check("朝・昼・いまの用事の色は減らない", mono("a") && mono("b") && mono("c"),
-      JSON.stringify(tlf.slice(Math.max(0, drop - 1), drop + 1)));
-    t.check("上から順に着く（朝が満ちるのは昼より先）",
-      tlf.findIndex((f) => f.a >= 1) <= tlf.findIndex((f) => f.b >= 1) && tlf.findIndex((f) => f.b >= 1) > 0);
-    const end = tlf[tlf.length - 1] || {};
-    t.check("着いた先は本当の値（朝 1・昼 1・いま 0.5）", end.a === 1 && end.b === 1 && Math.abs(end.c - 0.5) < 0.01, JSON.stringify(end));
-    t.check("途中の色がいくつも出る（パンと出ない）", new Set(tlf.map((f) => f.b)).size > 5);
-    t.check("いま進んでいる一件は流れているあいだも is-live", tlf.every((f) => f.live));
+    const tlf = tl.filter(Boolean), hs = tlf.map((f) => f.h[0]), full = hs[hs.length - 1];
+    t.check("やること：記録できた", tlf.length > 20 && tlf[0].h.length === 3, String(tlf.length));
+    t.check("帯の棒は下から伸びる（減らない・途中がいくつも出る・着いたら満ちる）", hs[0] < full / 2 && hs.every((h, i) => !i || h >= hs[i - 1] - 0.01)
+      && new Set(hs.map((h) => h.toFixed(1))).size > 5 && full > 10, hs.map((h) => h.toFixed(1)).join(","));
+    t.check("いまの針と駒は動かない", new Set(tlf.map((f) => f.pin)).size === 1 && new Set(tlf.map((f) => f.chip)).size === 1);
 
     /* ---- からだ ---- */
     const dt = await record(page, `
@@ -202,18 +187,19 @@ const away = async (page, tab) => {
     const { browser, page, errors } = await open({
       before: async (cx, p) => { await p.emulateMedia({ reducedMotion: "reduce" }); await p.clock.setFixedTime(AT); },
     });
-    const id = await page.evaluate(() => {
+    await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
       S.addWeight({ day: KN.util.shiftDay(d, -1), kg: 63 });
       S.addWeight({ day: d, kg: 62 });
-      return S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 }).id;
+      S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 });
     });
     t.check("減らす設定：起動で今日の丸を打たない", await page.evaluate(() => !document.getElementById("head").classList.contains("is-day-first")));
     const tl = await record(page, `
-      const li = document.querySelector('#screen-todo .tl-row[data-todo-id="${id}"]');
-      return li ? parseFloat(li.style.getPropertyValue("--pass")) : null;
+      const b = document.querySelector("#screen-todo.is-active .strip-b");
+      return b ? b.getBoundingClientRect().height : null;
     `, '.tab[data-tab="todo"]', 500);
-    t.check("減らす設定：色は流れない", tl.filter((v) => v != null).every((v) => v === 1), tl.join(","));
+    const hs = tl.filter((v) => v != null);
+    t.check("減らす設定：棒は伸びない", hs.length > 0 && hs.every((v) => v === hs[hs.length - 1]), hs.join(","));
     const dt = await record(page, `
       const b = document.querySelector("#screen-diet .js-day-card .diet-hero-value b");
       return b ? b.dataset.show || null : null;

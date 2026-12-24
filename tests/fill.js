@@ -71,20 +71,15 @@ const YESTERDAY = "2026-11-10";
     const bs = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .js-fill")];
     const b = bs[0];
     if (!b) return null;
-    const sum = b.closest(".day-strip") && b.closest(".day-strip").querySelector(".strip-sum");
-    const r = b.getBoundingClientRect(), q = sum && sum.getBoundingClientRect();
-    const t = sum && document.createRange();
-    if (t) t.selectNodeContents(sum);
-    const tr = t && t.getBoundingClientRect();
+    const line = b.closest(".tl-now"), r = b.getBoundingClientRect(), q = line && line.querySelector(".tl-chip").getBoundingClientRect();
     return {
-      n: bs.length, text: b.textContent.trim(), inStrip: !!b.closest(".day-strip"), inSum: !!b.closest(".tl-sum"),
-      /* 字の縦のまん中が「予定・空き」の行の中・字の右（重ならない） */
-      sameRow: !!q && Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 4,
-      rightOf: !!tr && r.left >= tr.right,
+      n: bs.length, text: b.textContent.trim(), onLine: !!line, h: Math.round(r.height),
+      /* 字の縦のまん中が、いまの駒とそろう */
+      sameRow: !!q && Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1,
     };
   });
   const btn = await where();
-  c.check("帯のカードの「予定・空き」の行の右に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.inStrip && !btn.inSum && btn.sameRow && btn.rightOf, JSON.stringify(btn));
+  c.check("いまの線の右の端に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.onLine && btn.sameRow, JSON.stringify(btn));
   const before = await snap();
 
   const read = () => page.evaluate(() => {

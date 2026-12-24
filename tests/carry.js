@@ -157,30 +157,30 @@ const { open, checker } = require("./lib");
   const day = await page.evaluate(() => ({
     late: document.querySelectorAll("#screen-todo .tl-late").length,
     stop: [...document.querySelectorAll("#screen-todo .day-road .road-marks button")].some((b) => /病院/.test(b.textContent)),
-    prev: [...document.querySelectorAll("#screen-todo .tl-prev-sec .item-name")].map((e) => e.textContent.trim()),
-    // 前の日からは時間割の上の一枚（12月15日。前は下の日付なしのカードの頭で、見落とした）。
-    first: !!document.querySelector("#screen-todo .day-slide .todo-day > .tl-prev-top .tl-prev-sec")
-      && !document.querySelector("#screen-todo .tk-side .tl-prev-sec"),
+    prev: [...document.querySelectorAll("#screen-todo .tl-row.is-prev .item-name")].map((e) => e.textContent.trim()),
+    // 前日までのやることは今日の表の中、いまの線のすぐ下（下の「日付なし」では見落とした。12月15日）。
+    first: !!document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-list > .tl-now + .tl-row.is-prev")
+      && !document.querySelector("#screen-todo .tk-side .tl-row.is-prev"),
     due: KN.store.get().todos.find((x) => x.title === "病院").due,
   }));
   t.check("今日の面にも札は出ない・昨日の用事は道に立たない", day.late === 0 && !day.stop, JSON.stringify(day));
-  t.check("時間割の上に「前の日から」：昨日のやることが居る", day.first && day.prev.includes("病院"), JSON.stringify(day));
+  t.check("表のいまの線のすぐ下に、昨日のやることが居る", day.first && day.prev.includes("病院"), JSON.stringify(day));
   t.check("七日より前・予定・買い物の一件は出さない",
     !day.prev.some((n) => /古い用事|昨日の会議|買い物へ行く/.test(n)), JSON.stringify(day.prev));
   t.check("記録は書き換えない（昨日のまま）", day.due === scr.y, day.due);
 
   /* 行き先の札：行の右にもとの日。押すと小窓、選べばその場で動き、トーストで戻せる。 */
-  const pill = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-prev-sec .tl-move")].map((b) => b.textContent.trim()));
+  const pill = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-row.is-prev .tl-move")].map((b) => b.textContent.trim()));
   t.check("前の日からの行の右に、もとの日の札", pill.includes("昨日"), JSON.stringify(pill));
   /* 点検12：丸は右端（札は丸の左）。時間割のカードと同じ並び。 */
-  const ends = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-prev-sec li")].map((li) => {
+  const ends = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-row.is-prev")].map((li) => {
     const c = li.querySelector(".check").getBoundingClientRect(), m = li.querySelector(".tl-move").getBoundingClientRect(), L = li.getBoundingClientRect();
     return { gap: Math.round(L.right - c.right), left: m.right <= c.left };
   }));
   t.check("点検12：前の日からの丸は右端・札は丸の左", ends.length > 0 && ends.every((e) => e.gap < 24 && e.left), JSON.stringify(ends));
   const openPill = async () => {
     await page.evaluate(() => {
-      const li = [...document.querySelectorAll("#screen-todo .tl-prev-sec .tl-row")].find((x) => /病院/.test(x.textContent));
+      const li = [...document.querySelectorAll("#screen-todo .tl-row.is-prev")].find((x) => /病院/.test(x.textContent));
       li.querySelector(".tl-move").click();
     });
     await page.waitForTimeout(300);
@@ -198,7 +198,7 @@ const { open, checker } = require("./lib");
   const look = () => page.evaluate(() => {
     const x = KN.store.get().todos.find((o) => o.title === "病院");
     return { due: x.due, weekMark: x.weekMark || null, today: KN.util.todayKey(), d1: KN.util.shiftDay(KN.util.todayKey(), 1),
-      prev: [...document.querySelectorAll("#screen-todo .tl-prev-sec .item-name")].map((e) => e.textContent.trim()),
+      prev: [...document.querySelectorAll("#screen-todo .tl-row.is-prev .item-name")].map((e) => e.textContent.trim()),
       toast: [...document.querySelectorAll(".toast")].map((e) => e.textContent.trim()).pop() || "" };
   });
   await pick("明日");

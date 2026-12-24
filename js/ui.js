@@ -503,7 +503,7 @@
   /* 写しに、元の見た目を焼きつける項目（grow.bake の紙だけ。やることの行・daily の候の絵）。やることの行は時刻・線・札の置き場・字の太さ・色・縁を
      `.tl-list >`・`#screen-todo` の規則と祖先の変数から得ていて、紙の層へ出した写しでは外れる——時刻が流れに入って札が
      右へ寄り、丸は赤く、閉じ終わる一コマで本物へ跳ぶ。全部を写すと重いので、
-     外へ出すと食い違う項目だけ（行のふつう・いま・ごろ・済みで洗い出した）。 */
+     外へ出すと食い違う項目だけ（行のふつう・いま・済みで洗い出した）。 */
   const BAKE = ["position", "left", "top", "right", "bottom", "display", "grid-template-columns", "grid-template-rows",
     "width", "height", "min-width", "min-height", "font-size", "line-height", "background-repeat", "font-weight", "letter-spacing",
     "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left",

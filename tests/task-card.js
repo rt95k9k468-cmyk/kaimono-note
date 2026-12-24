@@ -217,7 +217,9 @@ const { open, checker } = require("./lib");
 
   /* ---- RM：膨らむ途中で押したボタンは、そのボタンが押される（指の下から逃げない）／影武者は transform だけ ---- */
   {
-    await rowOf("試験の用事").locator(".tl-open").click({ noWaitAfter: true });
+    await page.evaluate(() => KN.store.addTodo({ title: "絵の用事", due: KN.util.todayKey() }));   // 影武者（丸薬）は、絵のある行＝時刻を決めていない用事から
+    await page.waitForTimeout(700);
+    await rowOf("絵の用事").locator(".tl-open").click({ noWaitAfter: true });
     await page.waitForTimeout(40);
     const mid = await page.evaluate(() => {
       document.getAnimations().forEach((a) => { const e = a.effect.getComputedTiming().endTime; if (isFinite(e) && e > 0) { a.pause(); a.currentTime = e * 0.3; } });

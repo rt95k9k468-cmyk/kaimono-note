@@ -81,7 +81,7 @@
 
   /* 人が決めた長さ → くり返しの用事なら、いつもの長さ（済ませた記録から
      store がそのつど引く）→ 決めていない長さ（設定 fillGuess。詰めるの紙で選ぶ 15分か30分。無ければ30分）。
-     時間割の「ごろ」・組み直し・詰めるで同じ数を使う——違うと、詰めた札どうしが重なって描かれる。
+     重なりの列・組み直し・詰めるで同じ数を使う——違うと、詰めた札どうしが重なって描かれる。
      道は決めた長さしか描かないので、ここだけの話。 */
   const usualOf = (t) => (KN.store && KN.store.usualMinutes ? KN.store.usualMinutes(t) : null);
   const GUESSES = [15, 30];
@@ -401,7 +401,7 @@
    *   gap   … ゆとり（分）。前後の用事とのあいだ（動かさないものとのあいだも）
    *   guess … 決めていない長さ（15 か 30。無ければ設定）
    *   keep  … 今回は動かさない id の並び
-   *   order … 動かすものの並び（id）。無ければ時間割の上から（過ぎた時刻のもの → 「ごろ」と時刻の順）
+   *   order … 動かすものの並び（id）。無ければ表の上から（過ぎた時刻のもの → 時刻なしと時刻の順）
    *   start / end / now … buildDay と同じ
    * @returns {{ from, fromMin, end, endMin, gap, placed, fixed, out }}
    *   placed … { todo, at, until, atMin, untilMin, minutes, guess }（guess は長さを決めていない）

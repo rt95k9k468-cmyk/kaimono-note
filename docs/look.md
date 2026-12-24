@@ -276,7 +276,7 @@ theme-color・manifest は白と墨のまま。
 | 56 ふつう | 買うもの・価格の行・設定 `.set-row`・`.row`・`.manage-row`・詳細の紙 `.d-row`・⋯ `.act-row`・時刻の紙 `.tw-row`・ごみ箱 `.notes-trash-row`・`.log-row` |
 | 44 詰めた | 小窓の項目 `.note-pop-item`・補充 `.low-row`・これから `.up-row`・済んだ行 `.tl-done-row`・今日の食事（四つとも最初の一画面に入れる。書いた枠は中身で約 52） |
 
-- **当てない行**：時間割の行（`.tl-row`・`.tl-free-row`。道の目盛りで、`screen-todo.js` の `TL_FREE_H` と組）・
+- **当てない行**：今日の表の行（`.tl-row`。最低 `--tl-h` 54——最初の一画面に一件でも多く）・
   ノートのカード（中身で伸びる）・通知と繰り越しの行（`.due-row`・`.carry-row`。中に大きなボタン）・タイル。
 - 新しい行は四つのどれかに当てる。`tests/row-heights.js`（門。画面を開かない）が、当て表の行が札で背丈を持つことと、
   行の規則に 36〜72px の `min-height` の直書きが戻らないことを見る。

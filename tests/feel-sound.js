@@ -123,7 +123,7 @@ function iosAudio() {
     if (!r) return null;
     r.scrollIntoView({ block: "center" });
     await new Promise((ok) => setTimeout(ok, 300));
-    const t = r.querySelector(".tl-title, .tl-body") || r;
+    const t = r.querySelector(".tl-open") || r;
     const b = t.getBoundingClientRect();
     return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
   });

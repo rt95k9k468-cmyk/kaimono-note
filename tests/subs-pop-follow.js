@@ -11,9 +11,9 @@ const DAY = "2026-10-20";
     before: async (ctx, p) => { await p.clock.setFixedTime(new Date(2026, 9, 20, 7, 0)); },
   });
   const id = await page.evaluate((day) => {
-    const id = KN.store.addTodo({ title: "朝のしたく", due: day, time: "09:00", minutes: 30,
+    const id = KN.store.addTodo({ title: "朝のしたく", due: day, time: "07:30", minutes: 30,
       subs: ["顔", "歯", "服", "髪"].map((x) => ({ title: x })) }).id;
-    ["昼", "おやつ", "夕方", "夜"].forEach((x, i) => KN.store.addTodo({ title: x, due: day, time: `${12 + i * 3}:00`, minutes: 60 }));
+    for (let i = 0; i < 16; i++) KN.store.addTodo({ title: `用事${i}`, due: day });   // 紙を口が隠れるまで送れる丈に
     return id;
   }, DAY);
   await page.click('.tab[data-tab="todo"]');

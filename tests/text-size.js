@@ -53,13 +53,12 @@ const { open, checker } = require("./lib");
     KN.app.showScreen("todo");
     await new Promise((r) => setTimeout(r, 500));
     const xs = [...document.querySelectorAll("#screen-todo .tl-row > .tl-item")].filter((e) => e.getClientRects().length);
-    const cut = xs.filter((e) => [...e.querySelectorAll(".item-name, .tl-facts")]
+    const cut = xs.filter((e) => [...e.querySelectorAll(".item-name, .tl-till, .tl-tail")]
       .some((x) => x.getClientRects().length && x.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom + 1));
-    const head = document.querySelector("#screen-todo .strip-next");
-    return { n: xs.length, cut: cut.map((e) => e.textContent.replace(/\s+/g, "")), head: head && getComputedStyle(head).fontSize };
+    return { n: xs.length, cut: cut.map((e) => e.textContent.replace(/\s+/g, "")) };
   });
   const std = await cards();
-  t.check("時間割の札：標準で、題と長さの字が切れない", std.n >= 3 && !std.cut.length, JSON.stringify(std));
+  t.check("表の行：標準で、題と右の字が切れない", std.n >= 3 && !std.cut.length, JSON.stringify(std));
 
   const tabs = ["daily", "todo", "list", "diet"];
   const before = {};

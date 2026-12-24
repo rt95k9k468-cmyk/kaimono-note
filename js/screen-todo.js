@@ -2078,15 +2078,10 @@
     return iconMarkHtml(t.title, t.icon);
   }
 
-  /* ---------------- 丸薬の中の絵 ----------------
+  /* ---------------- 行の絵 ----------------
 
-     絵は丸薬と同じところで色が変わる（過ぎたぶんは白抜き、まだのぶんはテーマ色）。
-     だから `<svg>` ではなく**マスク**で置き、
-     塗りは丸薬の背景と同じ式（`--pass` と高さ）の一枚——**境目を二か所で計算すると、
-     伸びた丸薬や重なった行で必ずずれる**。
-
-     品物の絵のシルエットもここへ通す。通さないと、品物の絵で当たった行（燃えるゴミ）
-     だけ丸の中で黒いまま残る。
+     `<svg>` ではなく**マスク**で置く——色は行の字の色一つ（過ぎた・済んだ行は灰、紙の頭と運ぶ札の中では白抜き）。
+     品物の絵のシルエットもここへ通す。通さないと、品物の絵で当たった行（燃えるゴミ）だけ色が違う。
      `<svg>` に落ちるのは、シルエットの無いキーで `productArt` が色つきを返すときだけ。 */
   const maskCache = new Map();
   function maskUrl(svg) {
@@ -2100,7 +2095,7 @@
     return u;
   }
 
-  /** 単色シルエットの絵（無ければ ""）。丸薬の中と、一日の道の連れの丸が使う。 */
+  /** 単色シルエットの絵（無ければ ""）。 */
   function silOf(t) {
     const key = t.icon;
     /* 引きかたが `iconMarkHtml` と違う（色つきへ落ちる前に、シルエットだけを
@@ -2112,8 +2107,7 @@
       || productArt(KN.productIcons.findKey(t.title || "")));
   }
 
-  /** 時間割の丸薬の中に置く絵。シルエットなら二色に割れる形で、
-   *  色つきの絵ならそのまま。 */
+  /** 表の行の左の列に置く絵。シルエットならマスクで、色つきの絵ならそのまま。 */
   function tlMark(t) {
     const sil = silOf(t);
     if (!sil) return todoMark(t);
@@ -2232,8 +2226,7 @@
         </span>
         ${/* 一覧（棚）だけ：丸そのものを押すと、詳細の紙を経由せずアイコン
               選びへ直行します——買うものの一覧（screen-list.js の js-emoji）
-              と同じ揃え。時間割の丸薬（.tl-node）はここには来ません、
-              あちらは時刻を持っている絵なので詳細の紙のままです。 */""}
+              と同じ揃え。今日の表の絵（.tl-ico）は詳細の紙のまま。 */""}
         <button type="button" class="todo-mark-btn js-icon-pick" aria-label="${t.title} のアイコンを選択">
           ${todoMark(t)}
         </button>
@@ -4263,8 +4256,8 @@
     return bits.join(" · ");
   }
 
-  /* 今日の空き（いまの次の15分きざみから、この用事の長さが入る最初の空き）。道と同じ組み立て
-     （活動・時刻の決まった予定・時刻なしの「ごろ」）を見る。入らなければ null（時刻なしで今日へ）。 */
+  /* 今日の空き（いまの次の15分きざみから、この用事の長さが入る最初の空き）。帯と同じ組み立て
+     （活動・時刻の決まった予定・仮に詰めた時刻なし）を見る。入らなければ null（時刻なしで今日へ）。 */
   function todaySlot(t) {
     const P = KN.plan;
     const s = store.get().settings;
@@ -5487,7 +5480,8 @@
        時間割の中はどこでも同じ一本の時間軸で、縦の座標がそのまま5分きざみの時刻。並び順は、
        時刻が決める（時間割で「並び順だけ変える」は無い）。長期タスクの欄（時刻を持たない行）
        の中の並べ替えは、上のとおり残っている。 */
-    const timeAt = railTime(d, x, y);
+    /* 時刻の無い用事は、居る所が時刻を言っていない——動かすまでは何も指さない（持っただけで「15:00」と出ない）。 */
+    const timeAt = d.moved || d.home != null ? railTime(d, x, y) : null;
     d.target = timeAt ? { kind: "time", at: timeAt.at } : null;
   }
 
@@ -6297,7 +6291,9 @@
     if (side && side.offsetLeft > page.offsetLeft) return 0;   // 二つの柱では送らない（右の柱の頭まで隠れる）
     /* 測るのは箱の組みの位置（下の余白を引く）。箱は開いた一拍に下から滑ってくる（.m-in-i の translate）ので、
        箱の rect は使わず、紙（滑らない）の頭からの offset で。 */
-    const pad = parseFloat(getComputedStyle(page).paddingBottom) || 0;
+    const strip = slide.querySelector(":scope > .todo-day > .day-strip:first-child");
+    const pad = (parseFloat(getComputedStyle(page).paddingBottom) || 0)
+      - (strip ? parseFloat(getComputedStyle(strip).paddingTop) || 0 : 0);   // 帯が頭に来る日は、帯の上の余白が兼ねる（頁の無い日と同じ高さに）
     return (page.offsetParent === slide ? page.offsetTop : page.offsetTop - slide.offsetTop) + page.offsetHeight - pad;
   }
   /** 頁を帯の裏へ送りきれる丈を、その日の一枚に持たせる——表が短い日も、頁は隠れて開く。紙の窓の背から出すので、
@@ -6320,6 +6316,7 @@
     const today = oneDay() && face === "today" && shownDay() === todayKey();
     const roadUp = store.get().settings.todoRoadAt !== "below" && root.querySelector(".day-slide:not(.is-peek) .day-strip");
     if (today || roadUp) {
+      fitPage(root.querySelector(".day-slide:not(.is-peek)"));   // 窓の背が変わっていることがある（向き・鍵盤）
       const to = Math.min(doneRest(sc), Math.max(0, sc.scrollHeight - sc.clientHeight));
       if (Math.abs(to - sc.scrollTop) >= 1) put(sc, to);
       return;
