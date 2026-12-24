@@ -2803,8 +2803,8 @@ a.btn { text-decoration: none; }
 .tl-done-row { display: flex; align-items: center; min-height: var(--row-h-compact); }
 .tl-done-row > .tl-doneat { flex: none; width: var(--col); padding: 0; margin: 0; font: var(--fw-regular) var(--fs-md) var(--font-num); color: var(--c-text-3); text-align: left; }
 .tl-doneat > i { font-style: normal; }
-.tl-done-row > .check { width: 20px; height: 20px; margin: 0; border-width: 1.5px; }
-.tl-done-row > .check::after { width: 34px; height: 44px; }   /* 横は隣の時刻・題まで */
+.tl-done-row > .check { width: 20px; height: 20px; margin: 0 4px; border-width: 1.5px; }   /* 中心は、ほかの行の丸（28px）と同じ柱 */
+.tl-done-row > .check::after { left: calc(50% + 3px); width: 62px; height: 44px; }
 .tl-done-row > button.tl-doneat { position: relative; }
 .tl-done-row > button.tl-doneat::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
 .tl-done-row > .check[aria-checked="true"], .tl-done-row > .check.is-trace {
@@ -2812,7 +2812,7 @@ a.btn { text-decoration: none; }
 }
 .tl-done-row > .check svg { width: calc(var(--ico-sm) * .8); height: calc(var(--ico-sm) * .8); }   /* 輪が 20px なので一回り小さく */
 /* 行の背いっぱいが題の的なので、札の題の的（.tl-open::after）は要らない——広げると上の行の題を取る。 */
-.tl-done-row > .tl-open { position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 0 0 10px; font: inherit; color: inherit; text-align: left; }
+.tl-done-row > .tl-open { position: relative; flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 0; font: inherit; color: inherit; text-align: left; }
 .tl-done-row > .tl-open::after { inset: 0; }
 .tl-done-row .item-name {
   display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
