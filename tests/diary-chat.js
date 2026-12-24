@@ -676,6 +676,13 @@ const AT = new Date(2026, 9, 6, 12, 34);
       return { line: [c.top, c.bottom].map(Math.round), at: [at.top, at.bottom].map(Math.round), box: [b.top, b.bottom].map(Math.round) }; });
     t.check("直前の長い一件は、終わりの行と時刻が見えている（畳まない）", last.line[0] >= last.box[0] && last.line[1] <= last.box[1]
       && last.at[0] >= last.box[0] && last.at[1] <= last.box[1], JSON.stringify(last));
+    /* 時刻は、送れる長さでも短くても、行の横（字の中ほどどうしの差で見る）。 */
+    const beside = () => page.evaluate(() => { const e = [...document.querySelectorAll(".sheet.is-open .wr-prev .arc-post-text")].pop(), a = e.closest(".pg-row").querySelector(".pg-at").getBoundingClientRect(), r = document.createRange();
+      r.selectNodeContents(e); return Math.min(...[...r.getClientRects()].map((c) => Math.abs((c.top + c.bottom) / 2 - (a.top + a.bottom) / 2))); });
+    const long1 = await beside();
+    const short1 = await page.evaluate(() => { const x = [...document.querySelectorAll(".sheet.is-open .wr-prev .arc-post-text")].pop(); x.dataset.was = x.textContent; x.textContent = "短い字"; }).then(beside);
+    await page.evaluate(() => { const x = document.querySelector(".sheet.is-open .wr-prev [data-was]"); x.textContent = x.dataset.was; });
+    t.check("前の一件の時刻は、長くても短くても行の横", long1 < 4 && short1 < 4, JSON.stringify([long1, short1]));
     const pitch = await page.evaluate(async () => { const m = document.querySelector(".sheet.is-open .js-memo"), cs = getComputedStyle(m);
       return { lh: cs.lineHeight, rule: getComputedStyle(m.parentElement, "::before").backgroundSize, face: cs.fontFamily.slice(0, 9), got: (await document.fonts.load('17px "KN Rule"', "\u{10FFFD}")).length }; });
     t.check("書く欄：行の背は罫の間と同じ整数・先頭は背だけの字（iPhone のカーソルが罫に収まる）", pitch.lh === "31px" && pitch.rule === "100% 31px" && pitch.face === '"KN Rule"' && pitch.got === 1, JSON.stringify(pitch));

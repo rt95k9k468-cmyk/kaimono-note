@@ -4033,11 +4033,11 @@ button.note-when:active { opacity: var(--press-fade); }
    （中で送ると、字だけ動いて罫を横切り、行の途中で切れる）。送った行は頭の下で薄れる。 */
 .wr-page { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; }
 .wr-prev {   /* 終わりから見せる（column-reverse）。上に続く行は、指で送って読める */
-  display: flex; flex-direction: column-reverse; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: var(--sp-4);
+  display: flex; flex-direction: column-reverse; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: calc(var(--fs-lg) * 1.8 - 10px);
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; opacity: .82; mask-image: linear-gradient(to top, transparent, #000 10px);
 }
 .wr-prev > div { display: grid; }
-.wr-prev .arc-post > .pg-at { position: sticky; top: calc(var(--fs-lg) * 1.8 + 4px - var(--sp-4)); }   /* 前の一件が長くても、いつの字かが見えている（薄れない二行目の横） */
+.wr-prev .arc-post > .pg-at { position: sticky; top: calc(10px + var(--fs-lg) * .25); }   /* 前の一件が長くても、いつの字かが見えている（薄れない二行目の横） */
 .kb-open .wr-prev { max-height: calc(var(--vvh, 100dvh) * .22); }
 /* 高さは行の背の倍数（＋一件の下の余白 10px）。行が途中で切れず、時刻も行の横に来る。 */
 @supports (width: round(1px, 1px)) {
