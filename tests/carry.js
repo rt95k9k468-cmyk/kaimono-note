@@ -53,6 +53,16 @@ const { open, checker } = require("./lib");
   t.check("過ぎた日のものはバッジに数えない", !st.due.some((n) => /病院|書類|申し込み|買い物/.test(n)), JSON.stringify(st.due));
   t.check("何も動かさないときは書かない", st.idle);
 
+  const wd = await page.evaluate(() => {
+    const S = KN.store, today = KN.util.todayKey();
+    S.update((s) => { s.todos = []; });
+    S.addTodo({ title: "誕生日", due: today, kind: "event" });
+    S.addTodo({ title: "会議", due: today, time: "00:00", kind: "event" });
+    S.addTodo({ title: "掃除", due: today });
+    return S.todosDue().map((x) => x.title).sort().join();
+  });
+  t.check("終日の予定はバッジに数えない（時刻のある予定と用事は数える）", wd === ["会議", "掃除"].sort().join(), wd);
+
   /* ---- 前の版が付けた印：消さず、選び直せる ---- */
   const se = await page.evaluate(() => {
     const S = KN.store, U = KN.util;

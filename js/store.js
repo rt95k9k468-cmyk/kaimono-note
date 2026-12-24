@@ -3891,11 +3891,15 @@
    * is the kind of number you learn to stop reading. So a timed todo joins the
    * count when its clock comes round. Yesterday's is not counted: it went back
    * to 今週・これから, and a number that only grows is one more 済まなかった数.
+   *
+   * 終日の予定（時刻の無い予定）も数えません。表の行に丸が無いので、数えると
+   * 一日じゅう消せない数になります。予定そのものは表の頭の「終日」に出ます。
    */
   function todosDue() {
     const now = KN.util.nowTime();
+    const today = KN.util.todayKey();
     return openTodos().filter((t) => {
-      if (!t.due) return false;
+      if (!t.due || KN.plan.wholeDay(t, today)) return false;
       // 過ぎた日のものは数えない（決めごと4：済まなかった数は出さない）。
       if (KN.util.daysUntil(t.due) !== 0) return false;
       return !t.time || t.time <= now;
