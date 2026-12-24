@@ -2916,16 +2916,18 @@ button.tl-over:active { opacity: var(--press-fade); }
 .wk-ev.is-due .wk-t { font-family: var(--font); font-size: var(--fs-sm); }
 /* 暦の札（KN.calGrid.names）：用事・品物の名を、日付の数字の真下に字だけで。色は墨だけ——種類も刷り色も使わない。
    電話は先頭の一件を二行まで（一行四字。隣の日の字と付かない幅）、640px からは一行ずつ三つ（下）。
-   入りきらない数は、最後の札の終わりの行の右に「+n」（二行目だけを狭める浮き）。 */
+   入りきらない数は、最後の札の終わりの行の右に「+n」（二行目だけを狭める浮き。「…」は付けない——浮きの幅を知らずに重なる）。 */
 .cal-day { min-width: 0; }   /* 名前の長さで列（1fr）が広がらないように */
 .cal-dots:has(> .cal-name) { flex-direction: column; justify-content: flex-start; gap: 4px; }
 .cal-name {
   --more: var(--more1);
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; width: calc(4.1em + 4px); max-width: 100%; height: 30px; padding: 0 2px; overflow: hidden;
+  flex: none; width: calc(4.1em + 4px); max-width: 100%; height: 30px; padding: 0 2px; overflow: hidden;
   font: normal var(--fw-regular) var(--fs-xs) / 15px var(--font); text-align: center; overflow-wrap: anywhere; color: var(--c-text-2);
 }
-.cal-name b { display: block; font-weight: inherit; }
-.cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 3px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }
+.cal-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: inherit; }
+@media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] b, .cal-name[style*="--moret"] b { display: block; overflow: visible; } }
+.cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 2px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }
+.cal-dots:has(> .cal-due) .cal-name { max-width: calc(100% - 3px); margin-right: 3px; padding-left: 0; }   /* 締切の壁に「+n」が触れない */
 .cal-day.is-out .cal-name { color: var(--c-text); }   /* 隣の月のマスは中身ごと薄いので、字は濃いほう */
 :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name, .cal-name.is-over { display: none; }
 /* 月の面は背の高い暦（画面の65%・js の fitTall）。札は入るだけ。 */
@@ -4658,7 +4660,7 @@ button.note-when:active { opacity: var(--press-fade); }
   :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 64px; }
   .cal-dots:has(> .cal-name) { align-items: stretch; gap: 2px; padding: 0 var(--sp-1); }
   .cal-name { --more: var(--more3); display: flex; width: auto; height: 20px; padding: 0; font-size: var(--fs-sm); line-height: 20px; }
-  .cal-name b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* はみ出しは端の一字ぶん薄れる */
+  .cal-name b { display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* はみ出しは端の一字ぶん薄れる */
   .cal-name b::before { content: none; }
   .cal-name::after { content: var(--more, none); flex: none; padding-left: 3px; font-family: var(--font-num); }
   :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name { display: flex; }

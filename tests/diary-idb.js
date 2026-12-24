@@ -580,11 +580,11 @@ async function tapMonthExport(page) {
     }, { K: KEY, today });
     t.check("時刻は書け、本文はそのまま", after.wake === "07:10" && after.memo === MEMO, JSON.stringify(after));
 
-    /* ほかのタブは通常どおり。 */
-    await page.evaluate(() => { KN.app.showScreen("todo"); KN.store.addTodo({ title: "試験のやること", due: KN.util.todayKey() }); });
+    /* ほかのタブは通常どおり。見ている日は席をまたいで同じ（ここまでは昨日）なので、今日へ戻してから。 */
+    await page.evaluate(() => { KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("todo"); KN.store.addTodo({ title: "試験のやること", due: KN.util.todayKey() }); });
     await page.waitForTimeout(600);
     t.check("ほかのタブは書ける（やること）", await page.evaluate((K) => JSON.parse(localStorage.getItem(K)).todos.some((x) => x.title === "試験のやること"), KEY));
-    t.check("やることの画面に出る", await page.evaluate(() => document.body.textContent.includes("試験のやること")));
+    t.check("やることの画面に出る", await page.evaluate(() => document.getElementById("screen-todo").textContent.includes("試験のやること")));
 
     /* 読めない日は、設定の「期間を選んで書き出す」も断る（daily 画面の月の書き出しと同じ門）。 */
     const monthSheet = await tapMonthExport(page);

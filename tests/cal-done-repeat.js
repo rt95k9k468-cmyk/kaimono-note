@@ -27,7 +27,7 @@ const { open, checker } = require("./lib");
     const one = (n) => [...cell(n).querySelectorAll(".cal-name")].filter((e) => getComputedStyle(e).display !== "none").map((e) => {
       const b = e.firstElementChild, s = getComputedStyle(e), r = document.createRange(); r.selectNodeContents(b);
       const say = [getComputedStyle(b, "::before").content, getComputedStyle(e, "::after").content].find((c) => /\+/.test(c)) || "";
-      return { t: b.textContent, say, h: e.offsetHeight, w: e.offsetWidth, lines: new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top))).size, fs: parseFloat(s.fontSize), bg: s.backgroundColor, ink: s.color, fw: s.fontWeight };
+      return { t: b.textContent, say, dots: getComputedStyle(b).display !== "block", h: e.offsetHeight, w: e.offsetWidth, lines: new Set([...r.getClientRects()].filter((x) => x.width).map((x) => Math.round(x.top))).size, fs: parseFloat(s.fontSize), bg: s.backgroundColor, ink: s.color, fw: s.fontWeight };
     });
     const ink = (v) => { const i = document.createElement("i"); i.style.color = `var(${v})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
     const dots = cell(1).querySelector(".cal-dots").getBoundingClientRect();
@@ -40,6 +40,7 @@ const { open, checker } = require("./lib");
   const [a] = p.a;
   t.check("電話：先頭の一件を二行・残りは「+4」", p.a.length === 1 && a.say === '"+4"' && a.h === 30 && a.h <= p.dots && a.lines >= 2, JSON.stringify([p.a, p.dots]));
   t.check("一件だけの日に「+n」は無い", p.b.length === 1 && p.b[0].say === "", JSON.stringify(p.b));
+  t.check("長い名の「…」は「+n」の無い札だけ（浮きの幅を知らずに重なる）", !a.dots && p.b[0].dots, JSON.stringify([a.dots, p.b[0].dots]));
   t.check("色は墨だけ（予定にも地の色を付けない）・字は 11px から", p.a.concat(p.b).every((x) => x.bg === "rgba(0, 0, 0, 0)" && x.ink === p.gray && x.fw === "400" && x.fs >= 11), JSON.stringify(p.a.concat(p.b)));
   t.check("過ぎた日の数字は細いまま（埋まりぐあいを言うのは今日から）", p.load[0] === "0" && p.load[1] === "0" && +p.load[3] > 0, JSON.stringify(p.load));
   t.check("見ている日の四角は墨", p.ring === p.sel, JSON.stringify([p.ring, p.sel]));

@@ -580,8 +580,13 @@ const { open, checker } = require("./lib");
     document.querySelector('.tabbar [data-tab="notes"]').click();
     requestAnimationFrame(() => {
       const fade = (sel) => document.querySelector(sel).getAnimations().some((a) => a.transitionProperty === "opacity");
-      const cal = document.querySelector("#head .head-cal.is-cal-out");
-      ok({ name: fade("#head .head-name"), day: fade("#head .topbar-day"), paper: cal ? getComputedStyle(cal, "::before").backgroundColor : "暦が出ていかない" });
+      const first = { name: fade("#head .head-name"), day: fade("#head .topbar-day") };
+      /* 出ていく印は並べ終えたあと・描く前に付く（head.js の laidOut）。止めた時計の rAF は本物のコマではないので、付くまで見る。 */
+      (function look(n) {
+        const cal = document.querySelector("#head .head-cal.is-cal-out");
+        if (!cal && n) return requestAnimationFrame(() => look(n - 1));
+        ok({ ...first, paper: cal ? getComputedStyle(cal, "::before").backgroundColor : "暦が出ていかない" });
+      })(12);
     });
   }));
   c.check("暦のある席→ノート：題（日付⇄Notes）は動き出しから薄れて入れ替わる", cross.name && cross.day, JSON.stringify(cross));
