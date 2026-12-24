@@ -176,6 +176,7 @@
         <button type="button" class="lock-num">パスコードを入力</button>
       </div>
     `);
+    KN.motion.keys(veil.querySelector(".lock-pad"), ".lock-key");
     veil.querySelectorAll("[data-k]").forEach((b) =>
       b.addEventListener("click", () => press(b.dataset.k)));
     veil.querySelector(".is-back").addEventListener("click", () => { typed = typed.slice(0, -1); dots(); });

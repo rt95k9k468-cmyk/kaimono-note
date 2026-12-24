@@ -124,6 +124,18 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 
   await type("0000");
   t.check("違う数字では開かない", await veilOn());
+  /* 両手の親指が重なる速い打ち方（前の指を離す前に、次の指が載る）でも、載せた順に入る（motion.js の keys）。 */
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+  const spots = await page.evaluate(() => [..."1234"].map((k) => { const r = document.querySelector(`.lock-key[data-k="${k}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+  for (let i = 0, on = []; i <= spots.length; i++) {
+    if (i < spots.length) { on = [...on, { ...spots[i], id: i % 2 }]; await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: on }); await page.waitForTimeout(25); }
+    if (on.length > 1 || i === spots.length) { await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: i === spots.length ? [] : [on[0]] }); on = on.slice(1); await page.waitForTimeout(25); }
+  }
+  await page.waitForTimeout(500);
+  t.check("両手で重ねて打っても、載せた順に入って開く", !(await veilOn()));
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  if (await vis(".lock-num")) await page.click(".lock-num");
   await type("1234");
   t.check("正しい数字で開く", !(await veilOn()));
   const groups2 = await page.evaluate(() => KN.searchAll.find("しおかぜ", "todo").groups.map((g) => g.id));

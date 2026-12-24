@@ -1699,9 +1699,9 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 .lock-dot { width: 12px; height: 12px; box-shadow: inset 0 0 0 1.5px var(--c-text); }
 .lock-dot.is-on { background: var(--c-text); }
 .lock-dots.is-wrong { --warn-x: 10px; animation: m-warn var(--m-warn) var(--ease); }
-.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-bottom: 2px; }
+.lock-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-bottom: 2px; touch-action: none; }
 .lock-key { height: clamp(52px, 9vh, 76px); display: grid; place-items: center; background: var(--c-surface-2); font: 700 32px/1 var(--font-num); transition: scale var(--m-press); }
-.lock-key:active { background: var(--c-surface-3); scale: var(--press-wide); }
+.lock-key:is(:active, .is-under) { background: var(--c-surface-3); scale: var(--press-wide); }
 .lock-key.is-bio[hidden] + .lock-key { grid-column: span 2; }   /* 顔の無いときは 0 を二つぶん（板に穴を空けない） */
 .lock-key svg { width: 28px; height: 28px; }  /* 入れもの：キー */
 /* Face ID が主のときは、紙の足もとと同じ大きな「開ける」一つ。番号の鍵盤は「番号」で開きます。 */

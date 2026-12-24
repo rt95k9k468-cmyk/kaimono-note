@@ -857,6 +857,56 @@
     });
   }, true);
 
+  /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
+      ・押した指が隣へずれたら、離した所のキーが入る。
+      ・次の指が載ったら、前の指のキーはその拍に入る（両手の親指が重なっても、載せた順）。
+      ひとつの指をずらさずに離したぶんは、いつもの click に任せる（iPhone の震えもそこから出る）。重なった指には click が来ない端末が
+      あるので、少し待って来なければここで入れる。 */
+  function keys(pad, sel) {
+    const downs = new Map(), late = [], skip = new Map();   // late … click を待つ指 { k, tm }。skip … もうここで入れたキー → いつまで click を捨てるか
+    const keyAt = (e) => { const at = document.elementFromPoint(e.clientX, e.clientY), k = at && at.closest(sel); return k && pad.contains(k) ? k : null; };
+    const light = (d, k) => { if (d.lit !== k) { if (d.lit) d.lit.classList.remove("is-under"); if (k) k.classList.add("is-under"); d.lit = k; } };
+    /* 続けて消していた指（下の REPEAT）は、もう効いている。 */
+    const spent = (d, e) => d.k.matches(REPEAT) && e.timeStamp - d.t >= KN.gesture.REPEAT;
+    const put = (d, k, e) => { d.done = true; skip.set(d.k, Infinity); if (k && !spent(d, e)) k.click(); };
+    pad.addEventListener("pointerdown", (e) => {
+      const k = e.pointerType !== "mouse" && e.target.closest(sel);
+      if (!k) return;
+      downs.forEach((d) => { if (!d.done) put(d, d.slid ? d.lit : d.k, e); });
+      skip.delete(k);
+      downs.set(e.pointerId, { k, x: e.clientX, y: e.clientY, t: e.timeStamp, slid: false, lit: null, done: false, both: downs.size > 0 });
+    });
+    pad.addEventListener("pointermove", (e) => {
+      const d = downs.get(e.pointerId);
+      if (!d || d.done) return;
+      d.slid = d.slid || Math.hypot(e.clientX - d.x, e.clientY - d.y) > KN.gesture.TAP_SLOP;
+      if (d.slid) light(d, keyAt(e));
+    });
+    const end = (e) => {
+      const d = downs.get(e.pointerId);
+      if (!d) return;
+      downs.delete(e.pointerId);
+      light(d, null);
+      if (e.type === "pointerup" && !d.done) {
+        if (d.slid) put(d, keyAt(e), e);
+        else if (d.both) { const w = { k: d.k, tm: setTimeout(() => { late.splice(late.indexOf(w), 1); w.k.click(); }, 40) }; late.push(w); }
+      }
+      if (d.done) skip.set(d.k, performance.now() + 400);
+    };
+    pad.addEventListener("pointerup", end);
+    pad.addEventListener("pointercancel", end);
+    pad.addEventListener("click", (e) => {
+      const k = e.isTrusted && e.target.closest(sel);
+      if (!k) return;
+      const i = late.findIndex((w) => w.k === k);
+      if (i >= 0) clearTimeout(late.splice(i, 1)[0].tm);
+      if (!(skip.get(k) > performance.now())) return;
+      skip.delete(k);
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
+
   /* ---------------------------------------------------------------
      押し続けると、続けて効くもの（⌫・−／＋）。鍵盤の削除や、数の増減と同じ
 
@@ -903,7 +953,7 @@
     ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・
