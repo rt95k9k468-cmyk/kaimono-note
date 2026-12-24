@@ -1660,6 +1660,12 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const dp = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-sum").value].join("|"));
   await page.click(".sheet .js-cancel"); await calm(page);
   t.check("表の中の自分の予定を押すと、その予定の紙", dp === "予定|試験の約束", dp);
+  const hid = await page.evaluate(async () => {
+    const L = KN.store.social, by = () => document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-row.is-social .tl-by").textContent.trim();
+    L.setSettings({ maskNames: true }); await window.__quiet(); const on = by();
+    L.setSettings({ maskNames: false }); await window.__quiet(); return [on, by()];
+  });
+  t.check("設定「続柄で出す」は、表の中の自分の予定にも効く（外すと戻る）", hid[0] && !hid[0].includes("贈り主さん") && hid[1] === "贈り主さん", JSON.stringify(hid));
   await page.click("#screen-todo .sd-card .sd-row:has-text('お礼') .js-done");
   await calm(page);
   const dd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),

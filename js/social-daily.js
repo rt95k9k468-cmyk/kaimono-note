@@ -134,7 +134,7 @@
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map((x) => [x.kind, x.id, x.rec.updatedAt])];
+    const out = [L().settings().maskNames === true, day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map((x) => [x.kind, x.id, x.rec.updatedAt])];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }

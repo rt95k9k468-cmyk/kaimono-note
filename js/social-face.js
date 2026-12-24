@@ -177,7 +177,7 @@
      差し替える（daily の social 札・週月の印も）。記録・入力欄・contenteditable は触らない。reconcile に足さず読むところで既定＝名前のまま。 ---- */
   const maskOn = () => !!(L() && L().settings().maskNames === true);
   const ORD = ["長", "次", "三", "四", "五", "六"];
-  const SCOPE = "#screen-social, .sd-card, .wk-ev.is-social, .sheet, .toast", SKIP = "input, textarea, select, [contenteditable], script, style";
+  const SCOPE = "#screen-social, .sd-card, .tl-row.is-social, .wk-ev.is-social, .sheet, .toast", SKIP = "input, textarea, select, [contenteditable], script, style";
   let mt = null, mo = null;
   function maskTable() {
     if (mt) return mt;
