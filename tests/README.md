@@ -120,6 +120,8 @@
   #3 で日本の朝6時に落ち、8本同時に回すと手元でも出た。アプリの不具合ではない。2026年10月11日）。同じ時計の
   `performance.now` も混むと巻き戻る（本物は戻らない）。それで進む動きを毎フレーム比べるなら、頁の
   `performance.now` を単調に包む（`arrive-tabs` の `record`。2026年10月20日）。
+- **`p.clock` は頁でなく、開いている頁ぜんぶに効く。** 二度目の `install` は、先に開いていた頁の時計を 0.1秒まで先へ進める。頁のあいだで
+  時刻を比べる（離れた時刻と、次に開いた時刻）なら、先へ進めたい頁の `Date` だけを `addInitScript` で差し替える（`offline` の `nextFace`）。
 - **JS の時計（rAF・`performance.now`・setTimeout）で進む動きをコマで数えるなら、数えるあいだ時計を止める。**
   `p.clock.pauseAt(止めた時刻)` →押す→`p.clock.runFor(ms)`→`resume()`。rAF は 16ms ごとに必ず一コマ、間の待ちも
   `runFor` で（止めても押しは通り、日付は止めたまま）。CSS の動き（`.is-m-arrive .diet-stack-fill` など）は本物の時間で

@@ -145,7 +145,6 @@ const TABS = ["archive", "todo", "list", "diet"];
   const leave = async (seat, before) => {
     await page.evaluate((s) => KN.app.showScreen(s), seat);
     await page.waitForTimeout(700);
-    await page.waitForFunction(() => !document.querySelector(".screen.is-under, .sheet"), null, { timeout: 5000 });   // 混んだ機械では、席の移りがまだ終わっていない（途中の画面は写さない決まり）
     if (before) await page.evaluate(before);
     await page.evaluate(() => caches.delete("kurashi-face"));
     await hidden(true);
@@ -157,7 +156,9 @@ const TABS = ["archive", "todo", "list", "diet"];
   const nextFace = async ({ later = 0, stop = true, tap = null } = {}) => {
     const p = await ctx.newPage();
     p.on("pageerror", (e) => errors.push(String(e)));
-    if (later) await p.clock.install({ time: Date.now() + later });
+    /* 先の時刻にするのは、この頁の Date だけ。p.clock は開いている頁ぜんぶに効き、元の頁の時計が 0.1秒まで先に出る——次の頁が
+       速く開いた回は、離れた時刻がまだ来ていないことになり、骨組みの顔に落ちた。 */
+    if (later) await p.addInitScript((ms) => { const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + ms); } static now() { return D.now() + ms; } }; }, later);
     if (stop) await p.addInitScript(() => { window.KN_LEAVING = true; });
     /* 顔が出ていて、本物がまだ無いうちに押す（tap[0] … 顔の中の相手、tap[1] … 先に書き換える名）。 */
     if (tap) await p.addInitScript(([sel, name]) => {
