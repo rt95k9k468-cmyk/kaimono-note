@@ -196,7 +196,13 @@ const { open, checker, toShop } = require("./lib.js");
   await tapCheck(low.id);
   await page.waitForSelector(`#screen-list .item-wrap[data-flip="${low.id}"] .item-price-in`, { timeout: 2000 });
   await page.click(`#screen-list .item-wrap[data-flip="${low.id}"] .item-price-in`);
-  await page.waitForTimeout(900);
+  /* 送りはなめらか（長さは端末まかせ）：欄が鍵盤の上に来るまで待つ。来なければ下の判定が落とす。 */
+  await page.waitForFunction((id) => {
+    const pad = document.querySelector(".keypad.is-open");
+    const f = document.querySelector(`#screen-list .item-wrap[data-flip="${id}"] .item-price-in`);
+    return !!pad && !!f && pad.getAnimations().every((a) => a.playState === "finished")
+      && f.getBoundingClientRect().bottom <= pad.getBoundingClientRect().top;
+  }, low.id, { timeout: 8000 }).catch(() => {});
   const shown = await page.evaluate((id) => ({
     field: Math.round(document.querySelector(`#screen-list .item-wrap[data-flip="${id}"] .item-price-in`).getBoundingClientRect().bottom),
     pad: Math.round(document.querySelector(".keypad.is-open").getBoundingClientRect().top),
@@ -209,24 +215,41 @@ const { open, checker, toShop } = require("./lib.js");
   await page.locator("#screen-list .shop-stores .chip", { hasText: "すべて" }).click();
   await page.waitForTimeout(500);
   const eye = await page.evaluate(async () => {
-    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), S = KN.store, root = document.querySelector("#screen-list");
+    const S = KN.store, root = document.querySelector("#screen-list");
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
     for (let i = 0; i < 20; i++) S.addItem(S.addProduct({ name: `送る品${i}` }).id);
-    await wait(500);
-    /* 足した品が席へ滑り終わってから測る（--m-settle は 520ms。機械が重いと、滑っている途中を元の位置と読む）。 */
-    await Promise.all(root.getAnimations({ subtree: true }).filter((a) => a.effect.getComputedTiming().endTime < 5000).map((a) => a.finished.catch(() => {})));
     const sc = KN.app.scrollerOf(root), rows = () => [...root.querySelectorAll(".item-wrap:not(.day-bought .item-wrap)")];
+    /* 行が止まった：滑りの仕込み（transform）も動きも無く、同じ居場所が5コマ続く。 */
+    let same = 0, prev = "";
+    const settled = () => {
+      const busy = rows().some((e) => e.style.transform) || root.getAnimations({ subtree: true })
+        .some((a) => a.playState !== "finished" && a.effect.getComputedTiming().endTime < 5000);
+      const now = rows().map((e) => Math.round(e.getBoundingClientRect().top * 4)).join();
+      same = !busy && now === prev ? same + 1 : 0;
+      prev = now;
+      return same >= 5;
+    };
+    /* 足した品が席へ滑り終わってから測る（機械が重いと、滑っている途中を元の位置と読む）。 */
+    for (const t0 = performance.now(); !settled() && performance.now() - t0 < 8000;) await frame();
+    /* 30秒ごとの時計（onMinute）を先に一度：見本は起動のあとに入れたので、最初の拍が「時刻の来た用事が増えた」と
+       画面を組み直す。待っている行の片づけに重なると、送りを合わせずに行が消える（混んで30秒に届くと落ちた）。 */
+    KN.app.onMinute();
     sc.scrollTop = 0;
     const two = rows().slice(0, 2);
     two.forEach((w) => w.querySelector(".check").click());
     sc.scrollTop = rows()[8].offsetTop;
     const seen = rows()[11], id = seen.dataset.flip, at = seen.getBoundingClientRect().top;
-    let far = 0;
-    for (const t0 = performance.now(); performance.now() - t0 < 2400;) {
-      await new Promise((r) => requestAnimationFrame(r));
+    let far = 0, gone = false;
+    same = 0;
+    /* 片づくのは✓から一拍あと（混むと延びる）：決めた長さでなく、片づいて止まるまで毎コマ見る。 */
+    for (const t0 = performance.now(); performance.now() - t0 < 10000;) {
+      await frame();
       const e = rows().find((x) => x.dataset.flip === id);
       if (e) far = Math.max(far, Math.abs(e.getBoundingClientRect().top - at));
+      gone = two.every((w) => !w.isConnected);
+      if (gone && settled()) break;
     }
-    return { far, gone: two.every((w) => !w.isConnected) };
+    return { far, gone };
   });
   t.check("✓してすぐ送る：見えていない所で片づいても、見ている行は動かない", eye.gone && eye.far <= 1, JSON.stringify(eye));
 
