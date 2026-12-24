@@ -873,10 +873,64 @@
       const C = CHART;
       plot.append(node(html`<i class="hl-wipe" style="left:${(C.padL / C.W * 100).toFixed(2)}%;right:${(C.padR / C.W * 100).toFixed(2)}%;bottom:${(C.padB / C.H * 100).toFixed(2)}%"></i>`));
     }
+    if (drawn._read) readAlong(sec, plot, drawn._read);
     /* 線の無いグラフに凡例は要りません（目標の札は残す）。印の無い期間に「飲んだ日」も。 */
     if (drawn.classList.contains("diet-empty")) sec.querySelectorAll(".diet-legend-item").forEach((e) => e.remove());
     else if (!drawn.dataset.marks) sec.querySelector(".js-leg-beer").remove();
     host.append(sec);
+  }
+
+  /** 推移の図をなぞって読む（iPhone の「ヘルスケア」「株価」と同じ）：横へ動かすか指を止めると、題の場所にいちばん近い日の値が出て、
+      線がその日を指す。離せば消え、軽く押しただけなら読めるあいだ残る。マウスは乗せるだけ。上下へ動いたら画面の送り。 */
+  function readAlong(sec, plot, pts) {
+    const { AXIS, HOLD_SLOP, PEEK } = KN.gesture, READ = 1800, touch = (e) => e.pointerType === "touch";
+    const tip = node(html`<span class="hl-read" aria-hidden="true"><span class="hl-read-line"></span><span class="hl-read-dot"></span><span class="hl-read-box"></span></span>`);
+    const [line, dot, box] = tip.children;
+    let at = null, hand = null, tm = 0;
+    const hide = () => { clearTimeout(tm); at = hand = null; sec.classList.remove("is-reading"); };
+    const show = (cx) => {
+      const r = plot.getBoundingClientRect(), f = (cx - r.left) / r.width, p = pts.reduce((a, b) => (Math.abs(b.x - f) < Math.abs(a.x - f) ? b : a));
+      if (p === at) return;
+      at = p;
+      box.replaceChildren(node(html`<small>${U.formatDay(p.day)}${p.meal ? ` ${p.meal === "before" ? "食前" : "食後"}` : ""}</small>`),
+        node(html`<span class="hl-read-v"><b>${p.kg.toFixed(1)}</b>kg${p.avg == null ? "" : html`<small>平均 ${p.avg.toFixed(1)}</small>`}</span>`));
+      const w = box.offsetWidth;
+      line.style.left = dot.style.left = `${(p.x * 100).toFixed(2)}%`;
+      dot.style.top = `${(p.y * 100).toFixed(2)}%`;
+      box.style.translate = `${Math.max(0, Math.min(r.width - w, p.x * r.width - w / 2)).toFixed(1)}px 0`;
+      sec.classList.add("is-reading");
+    };
+    plot.dataset.scrub = "";                     // 日をめくる払い・戻る払いに取らせない（KN.motion.SCRUB）
+    plot.append(tip);
+    plot.addEventListener("pointerdown", (e) => {
+      if (!touch(e) || !e.isPrimary) return;
+      hide();
+      hand = { x: e.clientX, y: e.clientY, live: false };
+      tm = setTimeout(() => { hand.live = true; show(hand.x); }, PEEK);
+    });
+    plot.addEventListener("pointermove", (e) => {
+      if (!touch(e)) { if (!e.buttons) show(e.clientX); return; }
+      if (!hand || !e.isPrimary) return;
+      if (!hand.live) {
+        const dx = Math.abs(e.clientX - hand.x), dy = Math.abs(e.clientY - hand.y);
+        if (Math.max(dx, dy) < AXIS) return;
+        if (dy >= dx) { hide(); return; }
+        clearTimeout(tm); hand.live = true;
+      }
+      show(e.clientX);
+    });
+    plot.addEventListener("pointerup", (e) => {
+      if (!touch(e) || !hand) return;
+      const { live, x, y } = hand;
+      if (live) { hide(); KN.motion.eatClick(); return; }
+      clearTimeout(tm); hand = null;
+      if (Math.hypot(e.clientX - x, e.clientY - y) > HOLD_SLOP || e.target.closest(".diet-beer")) return;   // 飲んだ日の印は、押せば中身
+      show(x); tm = setTimeout(hide, READ);
+    });
+    plot.addEventListener("pointercancel", hide);
+    plot.addEventListener("pointerleave", (e) => { if (!touch(e)) hide(); });
+    /* iPhone は、触れる前から居る受け口でしか送りを止められない（docs/traps.md）。 */
+    plot.addEventListener("touchmove", (e) => { if (hand && hand.live && e.cancelable) e.preventDefault(); }, { passive: false });
   }
 
   /* 推移の図の物差し（chart() と幕の置き場が分け合う）。 */
@@ -1108,6 +1162,8 @@
     svg.querySelectorAll(".diet-beer").forEach((g) => {
       g.addEventListener("click", () => { KN.motion.fire("select"); showDrinkDay(g.getAttribute("data-day")); });
     });
+    const avg = new Map(ma7.map((m) => [m.day, m.value]));
+    svg._read = pts.map((p) => ({ day: p.day, kg: p.kg, meal: p.meal, avg: avg.get(p.day), x: x(p.day) / W, y: y(p.kg) / H }));
     // 凡例の「飲んだ日」は、この期間に印を描いたときだけ（renderGraph）。
     svg.dataset.marks = marks.length ? "1" : "";
     return svg;

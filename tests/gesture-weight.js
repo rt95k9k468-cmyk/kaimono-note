@@ -473,11 +473,93 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
   const who = await press1(await spotOf("#screen-social .sc-row-hit"));
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
+  await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
+  await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
+  const born = await press1(await spotOf("#screen-todo .sd-row[data-key] .sd-hit"));
+  /* 自分で入れた会う予定：今日の表の行でも、social の記録の行でも同じ小窓。 */
+  const mine = await tp.evaluate(() => { const U = KN.util, L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の子"); return [L.add("interactions", { date: U.todayKey(), planned: true, personIds: [p.id], summary: "見本の食事" }), L.add("interactions", { date: U.shiftDay(U.todayKey(), -1), personIds: [p.id], summary: "見本の散歩" })].map((x) => (x && x.id) || x); });
+  await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
+  const meet = await press1(await spotOf("#screen-todo .tl-row.is-social .tl-open"));
+  await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("log"); }); await wait(800);
+  const walk = await press1(await spotOf('#screen-social .sc-row[data-kind="meet"] .sc-row-hit'));
+  c.check("会う予定・会った記録の行：押さえたままで小窓（電話・メッセージ・編集・削除）", [meet, walk].every((m) => m && m.stays === 1 && !m.sheets && /^電話・メッセージ・編集・削除$/.test(m.say)), JSON.stringify({ mine, meet, walk }));
+  c.check("今日の面の誕生日も、押さえたままで小窓が出て残る（電話・完了・あとで）", !!born && born.stays === 1 && !born.sheets && /^電話・メッセージ・完了・あとで/.test(born.say), JSON.stringify(born));
   await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
   const price = await press1(await spotOf("#screen-prices .product-wrap"));
   c.check("価格の行も、押さえたままで小窓が出て残る", !!price && price.n > 1 && price.stays === 1 && !price.sheets, JSON.stringify(price));
   c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・記録する・編集"
     && !upped, JSON.stringify({ line, who, upped }));
+
+  /* 時刻の車輪：離すと一段でぴったり行に着く・触れれば止まる・回っている途中で決めても行き先の値。 */
+  await tp.evaluate(() => { KN.app.showScreen("todo"); window.__at = null; KN.ui.popTime(document.querySelector("#screen-todo .seg-btn"), { value: "11:20", onPick: (v) => { window.__at = v; } }); }); await wait(600);
+  const wheel = async (i) => tp.evaluate((i) => { const e = document.querySelectorAll(".note-pop .note-wheel")[i], r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: e.scrollTop }; }, i);
+  const roll = async (q, dy) => { await T("touchStart", q); await wait(16); await trail(q, { x: q.x, y: q.y + dy }); await T("touchEnd"); };
+  const w1 = await wheel(1);
+  await tp.evaluate(() => { const e = document.querySelectorAll(".note-pop .note-wheel")[1]; window.__track = []; const f = () => { window.__track.push(e.scrollTop - (parseFloat(e.style.getPropertyValue("--wheel-off")) || 0)); if (e.isConnected) requestAnimationFrame(f); }; f(); });
+  await roll(w1, -90); await wait(1800);
+  const ran = await tp.evaluate(() => { const p = window.__track, end = p[p.length - 1]; let back = 0; for (let i = 1; i < p.length; i++) if (p[i] < p[i - 1] - 0.5) back++; return { from: p[0], end, back, off: document.querySelectorAll(".note-pop .note-wheel")[1].style.getPropertyValue("--wheel-off") }; });
+  c.check("車輪：離すと、行き過ぎも寄り直しもなく、一段で行に着く", ran.end > ran.from + 80 && ran.end % 40 === 0 && ran.back === 0 && ran.off === "", JSON.stringify(ran));
+  await roll(w1, 170); await wait(120); await T("touchStart", w1); await wait(30); const held1 = (await wheel(1)).top; await wait(250); const held2 = (await wheel(1)).top; await T("touchEnd"); await wait(500);
+  const nearRow = (await wheel(1)).top;
+  c.check("車輪：回っている途中で触れると止まり、離すと近い行へ", Math.abs(held1 - held2) < 1 && nearRow % 40 === 0 && Math.abs(nearRow - held2) <= 20, JSON.stringify({ held1, held2, nearRow }));
+  await roll(await wheel(0), -180); const okAt = await spotOf(".note-pop .when-ok"); await T("touchStart", okAt); await wait(30); await T("touchEnd"); await wait(500);
+  const hourAt = await tp.evaluate(() => window.__at);
+  c.check("車輪：回っている途中で OK を押すと、止まるはずの行の値", !!hourAt && +hourAt.slice(0, 2) >= 14 && !(await menu()).n, hourAt);
+
+  /* 下に出る一言：払えば下がり、「元に戻す」の上から払っても戻さない。少しだけなら元の所へ。 */
+  const say = (n) => tp.evaluate((n) => { window.__undo = 0; KN.ui.toast(`完了にしました${n}`, { action: { label: "元に戻す", onClick: () => { window.__undo++; } } }); }, n);
+  const toastNow = () => tp.evaluate(() => { const e = document.querySelector(".toast"); return { n: document.querySelectorAll(".toast").length, undo: window.__undo, y: e ? Math.round(e.getBoundingClientRect().y) : null }; });
+  await say(1); await wait(400); const t0 = await toastNow(), b0 = await spotOf(".toast-action");
+  await T("touchStart", b0); await trail(b0, { x: b0.x, y: b0.y + 14 }); await wait(120); await T("touchEnd"); await wait(500); const t1 = await toastNow();
+  await T("touchStart", b0); await trail(b0, { x: b0.x, y: b0.y + 80 }); await T("touchEnd"); await wait(600); const t2 = await toastNow();
+  await say(2); await wait(400); const b1 = await spotOf(".toast-msg"); await T("touchStart", b1); await trail(b1, { x: b1.x + 130, y: b1.y + 4 }); await T("touchEnd"); await wait(600); const t3 = await toastNow();
+  c.check("下に出る一言：少しだけなら戻り、下か横へ払えば下がる（元に戻すは押されない）", t1.n === 1 && t1.y === t0.y && !t1.undo && !t2.n && !t2.undo && !t3.n && !t3.undo, JSON.stringify({ t0, t1, t2, t3 }));
+
+  /* 打っている最中に、読み返す指が鍵盤の上の端まで来たら、鍵盤をしまう（途中では しまわない）。鍵盤は見立て（上の端 500px）。 */
+  await tp.evaluate(() => {
+    const box = document.createElement("div"); box.id = "kb-try"; box.style.cssText = "position:fixed;inset:0;overflow:auto;background:#fff;z-index:9999";
+    box.innerHTML = '<textarea style="position:sticky;top:20px;height:60px;font-size:16px"></textarea><div style="height:3000px"></div>';
+    document.body.append(box); box.scrollTop = 900; box.firstChild.focus({ preventScroll: true });
+    window.__vv = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => ({ offsetTop: 0, height: 500, width: 428, scale: 1, addEventListener() {}, removeEventListener() {} }) });
+  });
+  await wait(300);
+  const typing = () => tp.evaluate(() => ({ kb: document.documentElement.classList.contains("kb-open"), on: document.activeElement === document.querySelector("#kb-try textarea") }));
+  const kb0 = await typing(), kq = { x: 200, y: 260 };
+  await T("touchStart", kq); await trail(kq, { x: 200, y: 470 }); await wait(80); const kb1 = await typing(); await trail({ x: 200, y: 470 }, { x: 200, y: 540 }); await wait(80); const kb2 = await typing(); await T("touchEnd"); await wait(200);
+  await tp.evaluate(() => { document.querySelector("#kb-try").remove(); if (window.__vv) Object.defineProperty(window, "visualViewport", window.__vv); else delete window.visualViewport; }); await wait(200);
+  c.check("打っている最中：読み返す指では しまわず、鍵盤の上の端まで来たら しまう", kb0.kb && kb0.on && kb1.on && !kb2.on, JSON.stringify({ kb0, kb1, kb2 }));
+
+  /* 押し続けると続けて効く：＋は数が、⌫ は字が。離した指の click は余計に効かず、釦ごと消えたら止まる。 */
+  const midOf = (sel) => tp.evaluate((s) => { const e = [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length).pop(), r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+  const press = async (sel, ms) => { await T("touchStart", await midOf(sel)); await wait(ms); await T("touchEnd"); await wait(260); };
+  await tp.evaluate(() => KN.screens.diet.openDrinkSheet(KN.util.todayKey())); await wait(700);
+  await tp.evaluate(() => document.querySelector("#sheet-root .drink-fav .chip").click()); await wait(300);
+  const cups = () => tp.evaluate(() => { const v = document.querySelector("#sheet-root .drink-pick .stepper-value"); return v ? parseInt(v.textContent, 10) : 0; });
+  const nTap = [await cups()]; await press("#sheet-root .drink-pick .js-plus", 60); nTap.push(await cups());
+  await press("#sheet-root .drink-pick .js-plus", 1150); const nHold = await cups(); await wait(400); const nRest = await cups();
+  await press("#sheet-root .drink-pick .js-minus", 500 + 160 * (nHold + 3)); const nGone = await cups();
+  c.check("＋を押し続けると続けて増え、離せば止まる。−は無くなれば止まる", nTap[1] === nTap[0] + 1 && nHold >= nTap[1] + 3 && nHold <= nTap[1] + 6 && nRest === nHold && nGone === 0, JSON.stringify({ nTap, nHold, nRest, nGone }));
+  await tp.keyboard.press("Escape"); await wait(700);
+  await tp.evaluate(() => { const i = document.createElement("input"); i.id = "pad-try"; i.className = "input"; i.value = "1234567890"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); i.setSelectionRange(10, 10); }); await wait(500);
+  const typed = () => tp.evaluate(() => document.querySelector("#pad-try").value.length);
+  await press(".keypad .js-back", 60); const del1 = await typed(); await press(".keypad .js-back", 900); const del2 = await typed(); await wait(300); const del3 = await typed();
+  await tp.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await wait(400);
+  c.check("⌫ を押し続けると続けて消え、離せば止まる（軽く押せば一字だけ）", del1 === 9 && del2 <= 6 && del2 >= 3 && del3 === del2, JSON.stringify({ del1, del2, del3 }));
+
+  /* からだの推移：なぞると、いちばん近い日の値が出る（日はめくれない）。 */
+  await tp.evaluate(() => { const S = KN.store, U = KN.util; for (let i = 6; i >= 0; i--) S.addWeight({ day: U.shiftDay(U.todayKey(), -i), kg: 70 + i / 10, meal: "before" }); KN.app.showScreen("diet"); });
+  await wait(900);
+  await tp.evaluate(() => document.querySelector('#screen-diet .js-range [data-id="7"]').click()); await wait(500);
+  const plot = await tp.evaluate(() => { const e = document.querySelector("#screen-diet .js-chart"), s = KN.app.scrollerOf(e.closest(".screen")); s.scrollTop += e.getBoundingClientRect().top - 300; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; });
+  const read = () => tp.evaluate(() => { const g = document.querySelector("#screen-diet .diet-graph"); return { on: g.classList.contains("is-reading"), v: g.querySelector(".hl-read-v b") && g.querySelector(".hl-read-v b").textContent, sel: document.querySelector("#screen-diet .cal .is-sel, #screen-diet .is-picked") ? 1 : 0, top: KN.app.scrollerOf(g.closest(".screen")).scrollTop }; });
+  const px = (f, dy = 0) => ({ x: plot.x + plot.w * f, y: plot.y + 90 + dy });
+  await wait(300);
+  await T("touchStart", px(.95)); await wait(30); await trail(px(.95), px(.55)); await wait(80); const midv = await read(); await trail(px(.55), px(.1, 70)); await wait(80); const endv = await read(); await T("touchEnd"); await wait(250); const freed = await read();
+  c.check("推移：横へなぞると近い日の値、下へずれても頁は動かず、離すと消える", midv.on && +midv.v > 70 && +midv.v < 70.6 && endv.v === "70.6" && endv.top === midv.top && !freed.on, JSON.stringify({ midv, endv, freed }));
+  await T("touchStart", px(.95)); await wait(60); await T("touchEnd"); await wait(200); const tapv = await read(); await wait(1900); const later = await read();
+  await T("touchStart", px(.5)); await wait(20); await trail(px(.5), px(.5, 90)); await T("touchEnd"); await wait(500); const pan = await read();
+  c.check("推移：軽く押すと読めるあいだ残る。縦に動かせば頁の送り", tapv.on && tapv.v === "70.0" && !later.on && !pan.on && pan.top < later.top, JSON.stringify({ tapv, later, pan }));
 
   /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);

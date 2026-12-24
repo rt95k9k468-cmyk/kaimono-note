@@ -47,7 +47,7 @@
     const own = ownOn(day), X = own.length ? G().kit() : null;
     return own.map((x) => {
       const y = G().say(x, X, true), time = KN.util.isTime(x.rec.time) ? x.rec.time : "";
-      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: y.ico || "users-three", time, open: () => G().openOf(x) };
+      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: y.ico || "users-three", time, open: () => G().openOf(x), menu: () => G().menuOf(x) };
     });
   }
 
@@ -75,9 +75,11 @@
           ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>`}
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
+      KN.ui.rowMenu(li, () => S().planMenu(b));
       if (!many) li.querySelector(".js-done").addEventListener("click", () => S().react(s, "done"));
       ul.append(li);
     });
+    KN.ui.holdMenu(sec);
     return sec;
   }
 
@@ -130,6 +132,9 @@
     if (b && b.rec) G().openOf(b); else if (b) S().openPlan(b);
   }
 
+  /** 週・月の一行の小窓。 */
+  const menu = (id) => { const b = byKey.get(id); return !b ? [] : b.rec ? G().menuOf(b) : S().planMenu(b); };
+
   /** 組み直すかの見分け（sheetDigest に入れる）。今日の札と、出している週・月の印。 */
   function sig(face, day) {
     if (!used()) return "";
@@ -145,5 +150,5 @@
     return JSON.stringify(out);
   }
 
-  KN.socialDaily = { card, plansOn, marks, lines, open, sig, overlayOn };
+  KN.socialDaily = { card, plansOn, marks, lines, open, menu, sig, overlayOn };
 })();

@@ -4003,6 +4003,20 @@ textarea.note-title-in {
   font: 400 calc(20px * var(--fs-k)) / 40px var(--font-num);
   color: var(--c-text-2);
   transition: opacity var(--m-state) var(--ease);
+  translate: 0 var(--wheel-off, 0px);
+}
+/* 奥へ傾く（純正の車輪と同じ筒）。送りに連れるだけで、時計は持たない。 */
+@supports (animation-timeline: view()) {
+  .note-wheel-row { animation: wheel-arc linear both; animation-timeline: view(block); }
+}
+@keyframes wheel-arc {
+  0% { transform: perspective(600px) translateY(-24px) rotateX(-66deg); }
+  16.7% { transform: perspective(600px) translateY(-8px) rotateX(-44deg); }
+  33.3% { transform: perspective(600px) translateY(-1px) rotateX(-22deg); }
+  50% { transform: perspective(600px); }
+  66.7% { transform: perspective(600px) translateY(1px) rotateX(22deg); }
+  83.3% { transform: perspective(600px) translateY(8px) rotateX(44deg); }
+  100% { transform: perspective(600px) translateY(24px) rotateX(66deg); }
 }
 .note-wheel-row small { margin-left: 2px; font: 400 var(--fs-sm) / 1 var(--font); }
 .note-wheel-row[aria-selected="true"] { color: var(--c-text); font-weight: var(--fw-bold); font-size: calc(24px * var(--fs-k)); }
@@ -5131,6 +5145,18 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .hl-chart-h .tk-h { flex: 1 0 auto; padding: 0; }
 .hl-chart-h .diet-range { flex: 1 1 250px; }
 .diet-plot-chart { position: relative; }
+/* なぞって読む（readAlong）：題の場所に、指しているその日の値。線と点がその日を指す。 */
+.hl-chart-h { transition: opacity var(--m-state) var(--ease); }
+.is-reading > .hl-chart-h { opacity: 0; }
+.hl-read { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity var(--m-state) var(--ease); }
+.is-reading .hl-read { opacity: 1; }
+.hl-read-line { position: absolute; top: 0; bottom: 11.1%; width: 1px; translate: -50% 0; background: var(--c-text); }
+.hl-read-dot { position: absolute; width: 11px; height: 11px; translate: -50% -50%; border-radius: 50%; background: var(--c-primary); box-shadow: 0 0 0 2.5px var(--c-surface); }
+.hl-read-box { position: absolute; left: 0; bottom: 100%; padding: 6px 10px 7px; background: var(--c-sel); color: var(--c-sel-on); white-space: nowrap; font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.hl-read-box > * { display: block; }
+.hl-read-box small { font-size: var(--fs-xs); font-weight: var(--fw-regular); }
+.hl-read-v b { margin-right: 2px; font: var(--fw-bold) var(--fs-2xl)/1.1 var(--font-num); }
+.hl-read-v small { margin-left: var(--sp-3); }
 .hl-wipe { position: absolute; top: 0; background: var(--c-surface); transform-origin: 100% 50%; scale: 0 1; pointer-events: none; }
 .hl-spark .hl-wipe { inset: 0; }
 .hl-goal { margin-left: auto; min-height: 44px; font-weight: var(--fw-bold); color: var(--c-ink); }

@@ -1967,10 +1967,10 @@
   function popMenu(anchor, items, at, row) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
     const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, onClose: row && (() => row.classList.remove("has-menu")) });
     if (row) row.classList.add("has-menu");
-    (items || []).forEach((it) => {
-      const label = typeof it.label === "function" ? it.label() : it.label;
+    (items || []).forEach((it, i, all) => {
+      const label = typeof it.label === "function" ? it.label() : it.label, cut = i && (it.line || (it.danger && !all[i - 1].danger));   // 組の境（line）と、消す行の前に一本
       const b = node(html`
-        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${it.line ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
+        <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${cut ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         p.close();
@@ -2197,23 +2197,53 @@
 
   /* ---------------- 回すドラム（年・月・日、時・分） ----------------
 
-     手作りのドラムは、どれもこれで止める。CSS の `scroll-snap-type: y mandatory`
-     は使わない——iPhone では一払いの勢いが次の目で止まり、送りが少ない。目を外して指の勢いのまま
-     滑らせ、指が離れて止まってから、いちばん近い行へなめらかに寄せる。
+     手作りのドラムは、どれもこれで止める。指で回すぶんは自分で送る：離した勢いから止まる行を先に決め、
+     そこへぴったり減速する（純正の車輪と同じ）。ブラウザの送りに任せると、行の途中で止まってから寄り直す
+     二段になる。CSS の `scroll-snap-type: y mandatory` は使わない——iPhone では一払いの勢いが次の目で止まり、送りが少ない。
+     送りは 1px きざみなので、端数と端の向こう（ゴム）は行の `translate`（--wheel-off）で。
 
-     iPhone では、勢いの尾の動きと寄せ（smooth）がかち合うと、寄せが scroll を一つも出さずに
-     消え、行の途中で止まったままになる。寄せたあと
-     動きが絶えたら確かめ、まだ途中ならその場で行へ置く。 */
+     マウスの輪・トラックパッド・押した行へ回す送りはブラウザのまま：止まってから、いちばん近い行へ寄せる。
+     寄せ（smooth）が scroll を一つも出さずに消えることがあるので、動きが絶えたら確かめ、まだ途中ならその場で行へ置く。 */
   /* 行をまたぐ音（「カチッ」）。iPhone の Safari は震えを出せないので、
      純正のドラムの手ざわりを音で。
      音の作りと場は motion.js の SOUNDS（出来事 turn）。
      音の口は指で触れたときに開ける（iPhone は触れる前の音を出さない）。 */
 
-  function drum(el, rowH) {
+  /** onLand … 指で回した車輪が行に着いた拍（着く前にほかを押したら、その拍に行き先へ着く——「保存」が途中の値を拾わない）。 */
+  function drum(el, rowH, onLand) {
+    const THROW = 380, BEND = 3.5, STRETCH = 60;   // 勢いの届く長さ（ms）・減速の曲がり・端のゴム（px）
     let touching = false;
     let t = 0;
     let row = -1;
     let live = false;   // 指で回しているあいだ（開いたときの位置合わせでは鳴らさない）
+    let hand = null, raf = 0, x = 0, aim = 0, lim = 0, last = 0;
+    const put = (to) => {
+      const top = Math.max(0, Math.min(lim, Math.round(to)));
+      x = to;
+      if (top !== last) el.scrollTop = last = top;
+      el.style.setProperty("--wheel-off", `${(top - to).toFixed(2)}px`);
+    };
+    const done = () => {
+      raf = 0; touching = live = false;
+      el.style.removeProperty("--wheel-off");
+      window.removeEventListener("pointerdown", other, true);
+      if (onLand && el.isConnected) onLand();
+    };
+    const land = () => { if (!raf) return; cancelAnimationFrame(raf); put(aim); done(); };
+    function other(e) { if (!el.contains(e.target)) land(); }
+    const spin = (v) => {
+      aim = Math.max(0, Math.min(lim, Math.round((x + v * THROW) / rowH) * rowH));
+      const d = aim - x, on = v * d > 0, bend = on ? BEND : 3, T = on ? Math.max(220, Math.min(1500, (BEND * d) / v)) : 240, t0 = performance.now();
+      if (Math.abs(d) < 0.5) { put(aim); done(); return; }
+      window.addEventListener("pointerdown", other, true);
+      const step = () => {
+        if (Math.abs(el.scrollTop - last) > 1) { done(); return; }   // ほかの口（「なし」・日を替えた）が置き直した
+        const k = Math.min(1, (performance.now() - t0) / T);
+        put(aim - d * (1 - k) ** bend);
+        if (k < 1) raf = requestAnimationFrame(step); else done();
+      };
+      raf = requestAnimationFrame(step);
+    };
     const settle = (force) => {
       if (touching) return;
       const to = Math.round(el.scrollTop / rowH) * rowH;
@@ -2223,8 +2253,34 @@
       t = setTimeout(() => settle(true), 400);
     };
     const later = () => { clearTimeout(t); t = setTimeout(settle, 90); };
-    el.addEventListener("touchstart", () => { touching = true; live = true; clearTimeout(t); KN.motion.wakeSound(); }, { passive: true });
-    const up = () => { touching = false; KN.motion.wakeSound(); later(); };
+    el.addEventListener("touchstart", (e) => {
+      KN.motion.wakeSound();
+      if (hand) return;
+      clearTimeout(t);
+      const y = e.touches[0].clientY, spun = !!raf;
+      if (spun) cancelAnimationFrame(raf);           // 回っている車輪は、触れれば止まる
+      else { x = last = Math.round(el.scrollTop); lim = el.scrollHeight - el.clientHeight; }
+      raf = 0; touching = live = true;
+      hand = { y, x, spun, far: false, log: [] };
+    }, { passive: true });
+    el.addEventListener("touchmove", (e) => {
+      if (!hand) return;
+      if (e.cancelable) e.preventDefault();
+      const y = e.touches[0].clientY;
+      if (!hand.far) { if (Math.abs(y - hand.y) < KN.gesture.AXIS) return; hand.far = true; hand.y = y; }
+      const to = hand.x + hand.y - y, out = to < 0 ? to : Math.max(0, to - lim);
+      put(out ? to - out + KN.motion.rubber(out, STRETCH) : to);
+      hand.log.push([e.timeStamp, y]);
+      if (hand.log.length > 6) hand.log.shift();
+    }, { passive: false });
+    const up = (e) => {
+      if (!hand || e.touches.length) return;
+      const { far, spun, log } = hand, z = log[log.length - 1], a = log.find(([at]) => z[0] - at < 100);
+      hand = null;
+      KN.motion.wakeSound();
+      if (far || spun) KN.motion.eatClick();         // 止めただけ・回しただけの指で、押した行へ回さない
+      spin(z && z[0] > a[0] && e.timeStamp - z[0] < 60 ? (a[1] - z[1]) / (z[0] - a[0]) : 0);
+    };
     el.addEventListener("touchend", up, { passive: true });
     el.addEventListener("touchcancel", up, { passive: true });
     el.addEventListener("scroll", () => {
@@ -2239,7 +2295,7 @@
   /** ドラムの一列（年・月・日、時・分）。止まった行の値（数）を onSettle(v) へ渡す。 */
   function wheelCol(fmt, colLabel, onSettle) {
     const ROW = KN.gesture.WHEEL_ROW;
-    const el = drum(node(html`<div class="note-wheel" role="listbox" aria-label="${colLabel}" tabindex="0"></div>`), ROW);
+    const el = drum(node(html`<div class="note-wheel" role="listbox" aria-label="${colLabel}" tabindex="0"></div>`), ROW, () => settle());
     let idx = -1;
     let t = 0;
     const fill = (vals) => {
@@ -2605,6 +2661,41 @@
       el.classList.add("is-out");
       setTimeout(() => el.remove(), 220);
     }
+
+    /* 指で払えば下がる（下か横へ。iPhone の知らせと同じ）。言葉の上から払っても、押したことにはしない。 */
+    const { AXIS, FLING_V } = KN.gesture, put = (axis, n) => (axis === "x" ? `${n}px 0` : `0 ${n}px`);
+    let hand = null;
+    el.dataset.sideways = "";                    // 戻る払い（edge-back.js）に取らせない
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" && e.isPrimary && !gone) hand = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: "", at: 0, v: 0, t: e.timeStamp };
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!hand || e.pointerId !== hand.id) return;
+      const dx = e.clientX - hand.x, dy = e.clientY - hand.y;
+      if (!hand.axis) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS) return;
+        hand.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+        el.setPointerCapture(e.pointerId);
+        self.pause();
+      }
+      const raw = hand.axis === "x" ? dx : dy, at = hand.axis === "y" && raw < 0 ? KN.motion.rubber(raw, 24) : raw, dt = e.timeStamp - hand.t;
+      if (dt > 0) { hand.v = ((at - hand.at) / dt) * 0.7 + hand.v * 0.3; hand.t = e.timeStamp; }
+      hand.at = at;
+      el.style.translate = put(hand.axis, at);
+    });
+    const release = (e) => {
+      if (!hand || e.pointerId !== hand.id) return;
+      const { axis, at, v, t } = hand, fast = e.timeStamp - t < 80 && Math.abs(v) > FLING_V && v * at > 0;
+      hand = null;
+      if (!axis || gone) return;
+      KN.motion.eatClick();
+      const go = e.type === "pointerup" && (axis === "x" || at > 0) && (Math.abs(at) > 48 || fast);
+      const span = axis === "x" ? window.innerWidth : el.offsetHeight + 48, to = go ? Math.sign(at) * span : 0, g = KN.motion.glide(to - at, v, { span });
+      const slid = el.animate([{ translate: put(axis, at), opacity: 1 }, { translate: put(axis, to), opacity: go ? 0 : 1 }], { duration: g.ms || 1, easing: g.ease, fill: "forwards" });
+      if (go) { gone = true; clearTimeout(timer); toasts.delete(self); off(); slid.onfinish = () => el.remove(); }
+      else { el.style.translate = ""; slid.onfinish = () => slid.cancel(); self.resume(); }
+    };
+    ["pointerup", "pointercancel"].forEach((n) => el.addEventListener(n, release));
 
     if (self.acts) root.append(el); else root.prepend(el);
     toasts.add(self);

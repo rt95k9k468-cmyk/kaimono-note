@@ -1180,7 +1180,7 @@
       paintHint();
     }
     function wheelCol(vals, label, fmt) {
-      const el = KN.ui.drum(node(html`<div class="note-wheel" role="listbox" aria-label="${label}" tabindex="0"></div>`), WHEEL_ROW);
+      const el = KN.ui.drum(node(html`<div class="note-wheel" role="listbox" aria-label="${label}" tabindex="0"></div>`), WHEEL_ROW, () => takeWheels());
       let t = 0;
       const col = {
         el, vals,
@@ -2831,6 +2831,7 @@
   /** 週と月の面の行の小窓（時刻の一行・またがる帯・丸の行）：右クリックと、指で押さえたまま。 */
   function lineMenus(el) {
     el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(b, () => rowMenuOf(b.dataset.id, b)));
+    el.querySelectorAll(".js-social[data-sid]").forEach((b) => KN.ui.rowMenu(b, () => KN.socialDaily.menu(b.dataset.sid)));
     KN.ui.holdMenu(el);
     return el;
   }
@@ -5704,6 +5705,8 @@
       </li>
     `);
     li.querySelector(".tl-open").addEventListener("click", x.open);
+    KN.ui.rowMenu(li, x.menu);
+    KN.ui.holdMenu(li);
     return li;
   }
 

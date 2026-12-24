@@ -403,7 +403,7 @@ button, [role="tab"] {
 /* 数を増減する丸ボタン。太さだけは主より強く——ここは＋と−の二本の線
    しか無いので、同じ太さだと丸のなかで痩せて見えます。 */
 .stepper-btn svg { width: var(--ico); height: var(--ico); stroke-width: 2.6; }
-.stepper-btn:active { scale: var(--press-dot); }
+.stepper-btn:is(:active, .is-act) { scale: var(--press-dot); }
 .stepper-value {
   min-width: 40px;
   text-align: center;
@@ -1303,6 +1303,7 @@ button.hero-node:active { scale: var(--press-dot); }
   /* 消えていく途中は押しを受けない——下を押した指が、消えかけの一枚に取られて効かなくなるので。 */
   pointer-events: none;
 }
+.toast { touch-action: none; }   /* 指で払える（ui.js の toast） */
 .toast-msg { flex: 1; min-width: 0; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }   /* 折るのは空き・かぎ括弧・読点で（語の途中で折れた） */
 .toast-nb { white-space: nowrap; }
 .toast-action {
