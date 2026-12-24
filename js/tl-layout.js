@@ -1,203 +1,143 @@
 /* =========================================================
-   くらしノート — 今日の面の物差し（docs/timeline-scale-design.md）
+   くらしノート — 今日の面の表の組み方（docs/todo-timeline.md の「表」）
 
-   用事の並び（plan.buildDay の items）を、縦軸が時間に比例する絵の
-   位置へ直します。**DOM も store も触らない純粋な部品**——当たり外れは
-   node の表で測れます（tests/tl-layout.js）。
+   **DOM も store も触らない純粋な部品**——当たり外れは node の表で測れます（tests/tl-layout.js）。
+   行の高さは時間の長さではない（字が決める）。ここが決めるのは並び・重なりの列・いまの居る所と、運ぶときの 高さ ⇔ 時刻。
 
-   入力：[{ id, atMin, untilMin, known, least, clock }]（known＝長さを決めた用事か、least＝重ならないときの最低の高さ px、clock＝札の頭から
-         時刻の字の下端まで）、opts.open＝{ id: 足す px }、opts.now＝{ min, h }（いまの札）
-   出力：{ cards, folds, height, y(min), minAt(px), now }
-     now … いまの札の { top, key }。空きの中なら上下を空け、用事の途中なら時刻の字の下に、入る高さを確かめて置く——次の行の時刻・罫・空きの
-             目盛りに重ねない。key は居る所（変わったら組み直す）
-   strip(items, opts)：同じ物差しを横一本に（畳んだ「一日の帯」。docs/redesign.md 6節）。
-     { from, to, x(min)（0〜1）, bars: [{ id, left, width }]（0〜1）, ticks, planned, free }
-     cards … 各札の { id, top, height, lane, lanes, more }（px）。
-             重なった札は同じ連なりの中で列に分ける（lanes＝その連なりの列数）。
-             列の上限を超えた札は札にせず、その時間にいる最後の列の札の `more`（id の配列）へ。
-     folds … 畳んだ長い空き { fromMin, untilMin, top, height }
-     y(min) … 時刻（分）→ 縦の位置（px）。畳んだ区間の中は区間の高さへ比例で割る。
-     minAt(px) … その逆（つまんで動かす指の高さ → 時刻）。
+   table(items, opts) … 行の並び
+     入力 [{ id, atMin, untilMin, known, loose, dot }]
+       known＝長さを決めた用事か、loose＝時刻を決めていない（1：いまのすぐ下、2：一日の終わり）、
+       dot＝済ませた時刻の点（長さが無いので重なりに数えない）
+     opts { now, soon } … now＝いま（分。今日だけ）、soon＝時刻なしより先に置く間近の用事（分）
+     出力 { blocks, live, past, key }
+       blocks … 上から { row: id }（ひとつ）・{ pack, lanes, tracks }（重なり）・{ now }（いまの線）・{ loose: [id] }・{ last: [id] }
+       live … 最中の一件（線の代わりに、その行がいまを言う）。past … 終わりを過ぎた id。key … 並びの見分け字
+   axis(points, opts) … 組んだ表の高さ ⇔ 時刻
+   strip(items, opts) … 同じ一日を横一本に（「一日の帯」。docs/redesign.md 6節）
    ========================================================= */
 (function () {
   "use strict";
   const KN = window.KN;
 
-  const DEFAULTS = {
-    start: 5 * 60, end: 23 * 60,
-    pxMin: 1.2,          // 1時間 72px
-    minH: 60,            // 札の最低の高さ（60px のカード）。足りないぶんは時間を持たない継ぎ目
-    minUnknownH: 60,     // 長さ未定の札（長さは言わない）
-    foldMin: 90,         // これ以上の予定なしは畳む
-    foldH: 18,           // 畳んだ区間の高さ（字なしの点線）
-    air: 9,              // いまの札の上下の空き
-    maxLanes: 3,
-  };
+  const DAY_START = 5 * 60, DAY_END = 23 * 60;   // 帯の左右の端（はみ出す用事のぶん広げる）
+  const SOON = 60;        // いまから一時間以内に始まる用事は、時刻なしの下に埋もれさせない
+  const MAX_LANES = 3;
+  const EDGE = 40;        // 表の外側で、最初の行より前・最後の行より後の時刻を選べる幅（px）
 
-  function layout(items, opts) {
-    const o = Object.assign({}, DEFAULTS, opts || {});
+  /** 時刻のある用事を、始まりの順に。長さ未定の終わりは見込みなので、次の用事にかかれば次の頭で止める（重なりにしない）。 */
+  function spans(items) {
     const list = (items || []).filter((it) => it && Number.isFinite(it.atMin));
-
-    /* 描く大きさ。札は最低 60px。短い札は時間を伸ばさず、札の下端に**時間を持たない継ぎ目**
-       （手順の継ぎ目と同じ仕組み）を足して下を押し下げる——描いた高さを時間に読み替えて重なりを数えると、続けて置いた
-       短い二件が左右の列に割れる。重なり（列）は本当の時間で数える。長さ未定の長さは見込み（plan の usualOf）で、
-       次の用事にかかれば次の頭で止める（2列にしない）。 */
     const starts = list.map((it) => it.atMin).sort((a, b) => a - b);
-    const drawn = list.map((it) => {
-      const until = Number(it.untilMin) || it.atMin;
-      let len = Math.max(0, until - it.atMin);
-      if (!it.known) {
-        const next = starts.find((a) => a > it.atMin);
-        if (next != null && next < until) len = next - it.atMin;
-      }
-      len = Math.max(len, 1);
-      const alone = !list.some((b) => b !== it && b.atMin < it.atMin + len && (Number(b.untilMin) || b.atMin) > it.atMin);
-      const least = (alone && it.least) || (it.known ? o.minH : o.minUnknownH);
-      return { it, at: it.atMin, end: it.atMin + len, alone, lift: Math.max(0, least - len * o.pxMin) };
+    return list.map((it) => {
+      let end = Math.max(it.atMin + 1, Number(it.untilMin) || 0);
+      const next = it.known ? null : starts.find((a) => a > it.atMin);
+      if (next != null && next < end) end = next;
+      return { id: it.id, at: it.atMin, end };
     }).sort((a, b) => a.at - b.at || b.end - a.end);
-
-    // 一日の範囲は、はみ出す札のぶん広げる（寝る時刻をすぎる用事など）。
-    const from = Math.min(o.start, ...drawn.map((d) => d.at));
-    const to = Math.max(o.end, ...drawn.map((d) => d.end));
-
-    // ふさがっている時間帯（重なりをまとめたもの）と、そのあいだの空き。
-    const busy = [];
-    drawn.forEach((d) => {
-      const last = busy[busy.length - 1];
-      if (last && d.at < last.to) last.to = Math.max(last.to, d.end);
-      else busy.push({ from: d.at, to: d.end });
-    });
-    const gaps = [];
-    let cur = from;
-    busy.forEach((b) => { if (b.from > cur) gaps.push({ from: cur, to: b.from }); cur = Math.max(cur, b.to); });
-    if (to > cur) gaps.push({ from: cur, to });
-    const foldGaps = gaps.filter((g) => g.to - g.from >= o.foldMin);
-
-    const N = o.now, nm = N && Math.min(to, Math.max(from, N.min)), room = N && N.h + o.air * 2;
-    const hole = N && gaps.find((g) => nm >= g.from && (nm < g.to || nm === to));
-    const on = N && !hole ? drawn.filter((d) => d.at <= nm && nm < d.end) : [];
-    const sole = on.length === 1 && on[0].alone && on[0].it.clock ? on[0] : null;
-    if (sole) sole.lift = Math.max(sole.lift, sole.it.clock + 3 + N.h + o.air - (sole.end - sole.at) * o.pxMin);
-
-    /* 手順をひらいた札（opts.open＝{ id: 足す px }）は、札の下端（描いた終わり）に継ぎ目を入れて
-       下を押し下げる——継ぎ目は時間を持たない高さ（§6-3 の (a)。ひらいた間だけ比例を外す）。 */
-    const open = o.open || {};
-    const seams = [];
-    drawn.forEach((d) => {
-      const px = (Number(open[d.it.id]) || 0) + d.lift;
-      if (px <= 0) return;
-      const same = seams.find((s) => s.min === d.end);
-      if (same) same.px = Math.max(same.px, px); else seams.push({ min: d.end, px });
-    });
-    const tight = hole && !foldGaps.includes(hole) ? room - (hole.to - hole.from) * o.pxMin : 0;
-    if (tight > 0) seams.push({ min: hole.to, px: tight });
-
-    // 区間の並び（物差し・畳み・継ぎ目）。上からの px を積む。同じ分なら継ぎ目が先（札の下端の直後）。
-    const segs = [];
-    let at = from, px = 0;
-    const line = (a, b) => { if (b > a) { segs.push({ kind: "line", from: a, to: b, px, h: (b - a) * o.pxMin }); px += (b - a) * o.pxMin; } };
-    const marks = seams.map((s) => ({ min: s.min, seam: s })).concat(foldGaps.map((g) => ({ min: g.from, fold: g })))
-      .sort((a, b) => a.min - b.min || (a.seam ? -1 : 1));
-    marks.forEach((m) => {
-      if (m.seam) {
-        line(at, m.min);
-        at = Math.max(at, m.min);
-        segs.push({ kind: "seam", from: at, to: at, px, h: m.seam.px });
-        px += m.seam.px;
-        return;
-      }
-      line(at, m.fold.from);
-      const h = m.fold === hole ? Math.max(o.foldH, room) : o.foldH;
-      segs.push({ kind: "fold", from: m.fold.from, to: m.fold.to, px, h });
-      px += h;
-      at = m.fold.to;
-    });
-    line(at, to);
-    const height = px;
-
-    /* 時刻（分）→ 縦の位置。継ぎ目はその分ちょうどから下に効く（ひらいた札の下端も伸びる）。 */
-    const y = (min) => {
-      for (const s of segs) {
-        if (s.kind === "seam" || min >= s.to) continue;
-        if (s.kind === "fold") return s.px + (Math.max(min, s.from) - s.from) / (s.to - s.from) * s.h;
-        return s.px + (min - s.from) * o.pxMin;
-      }
-      return height + Math.max(0, min - to) * o.pxMin;
-    };
-    /* 縦の位置 → 時刻（分）。y の逆。継ぎ目の中はその分、畳みの中は区間へ比例で割る。 */
-    const minAt = (p) => {
-      for (const s of segs) {
-        if (p >= s.px + s.h) continue;
-        if (s.kind === "seam") return s.from;
-        if (s.kind === "fold") return s.from + Math.max(0, p - s.px) / s.h * (s.to - s.from);
-        return s.from + (p - s.px) / o.pxMin;
-      }
-      return to + Math.max(0, p - height) / o.pxMin;
-    };
-
-    // 列の割り当て：重なる連なりごとに、空いている最初の列へ。
-    const cards = [];
-    let i = 0;
-    while (i < drawn.length) {
-      let clusterEnd = drawn[i].end, j = i + 1;
-      while (j < drawn.length && drawn[j].at < clusterEnd) { clusterEnd = Math.max(clusterEnd, drawn[j].end); j++; }
-      const laneEnd = [];
-      const made = [];
-      drawn.slice(i, j).forEach((d) => {
-        let lane = laneEnd.findIndex((e) => e <= d.at);
-        if (lane < 0) { lane = laneEnd.length; laneEnd.push(0); }
-        laneEnd[lane] = d.end;
-        made.push({ d, lane });
-      });
-      const lanes = Math.min(laneEnd.length, o.maxLanes);
-      made.forEach(({ d, lane }) => {
-        if (lane < o.maxLanes) {
-          // 継ぎ目ちょうどで終わる札は、継ぎ目のうち自分のぶん（ひらいた手順・短い札の足し）だけ伸びる。持たない隣の札は伸ばさない。
-          const seam = seams.find((s) => s.min === d.end);
-          const bottom = y(d.end) - (seam ? seam.px : 0) + (Number(open[d.it.id]) || 0) + d.lift;
-          cards.push({ id: d.it.id, top: y(d.at), height: bottom - y(d.at), lane, lanes, more: [] });
-          return;
-        }
-        // 列の上限を超えた札：その時間にいる最後の列の札へまとめる。
-        const host = cards.filter((c) => c.lane === o.maxLanes - 1 && c.lanes === lanes
-          && c.top <= y(d.at) && y(d.at) < c.top + c.height).pop()
-          || cards.filter((c) => c.lane === o.maxLanes - 1 && c.lanes === lanes).pop();
-        if (host) host.more.push(d.it.id);
-      });
-      i = j;
-    }
-
-    const folds = segs.filter((s) => s.kind === "fold").map((s) => ({ fromMin: s.from, untilMin: s.to, top: s.px, height: s.h, now: !!hole && s.from === hole.from }));
-    let now = null;
-    if (N) {
-      const p = y(nm), c = sole && cards.find((x) => x.id === sole.it.id);
-      now = hole ? { key: "g" + hole.from, top: Math.min(Math.max(p, y(hole.from) + o.air), y(hole.to) - o.air - N.h) }
-        : c ? { key: "c" + c.id, top: Math.min(Math.max(p, c.top + sole.it.clock + 3), c.top + c.height - o.air - N.h) } : { key: "", top: p };
-    }
-    return { cards, folds, height, y, minAt, now, from, to };
   }
 
-  /* 畳んだ「一日の帯」：同じ一日（DEFAULTS の 5〜23時、はみ出す用事のぶん広げる）を横一本の 0〜1 に。
-     長さ未定の用事は幅 0（見込みを長さのように描かない。画面は最低の幅の点にする）。
-     合計と空き：now（分）から終わりまでのうち、長さを決めた用事が占める分（重なりは一度だけ）と、
-     残り。now が無ければ一日の始まりから。事実だけ（多い・少ないは言わない）。 */
+  /** 最中の一件：始まって終わっていないもののうち、いちばん後に始まったもの（同じなら先に終わるほう）。 */
+  const liveOf = (list, now) => (now == null ? null
+    : list.filter((d) => d.at <= now && now < d.end).sort((a, b) => b.at - a.at || a.end - b.end)[0] || null);
+
+  /** 重なる連なりを列に分ける。始まりと終わりを横の線（track）にそろえるので、時刻の順は高さでも読める。
+      列の上限を超えたものは札にせず、その時間にいる最後の列の more へ。 */
+  function pack(run) {
+    const ends = [], cells = run.map((d) => {
+      let lane = ends.findIndex((e) => e <= d.at);
+      if (lane < 0) lane = ends.push(0) - 1;
+      ends[lane] = d.end;
+      return { id: d.id, at: d.at, end: d.end, lane, more: [] };
+    });
+    const shown = cells.filter((c) => c.lane < MAX_LANES);
+    cells.filter((c) => c.lane >= MAX_LANES).forEach((c) => {
+      const last = shown.filter((s) => s.lane === MAX_LANES - 1);
+      (last.filter((s) => s.at <= c.at && c.at < s.end).pop() || last[last.length - 1]).more.push(c.id);
+    });
+    const cuts = [...new Set(shown.flatMap((c) => [c.at, c.end]))].sort((a, b) => a - b);
+    shown.forEach((c) => { c.from = cuts.indexOf(c.at) + 1; c.to = cuts.indexOf(c.end) + 1; });
+    return { pack: shown, lanes: Math.min(ends.length, MAX_LANES), tracks: cuts.length - 1 };
+  }
+
+  function table(items, opts) {
+    const o = Object.assign({ now: null, soon: SOON }, opts || {});
+    const all = (items || []).filter(Boolean), of = (n) => all.filter((it) => it.loose === n).map((it) => it.id);
+    const timed = spans(all.filter((it) => !it.loose && !it.dot));
+    const runs = [];
+    timed.forEach((d) => {
+      const r = runs[runs.length - 1];
+      if (r && d.at < r.end) { r.list.push(d); r.end = Math.max(r.end, d.end); } else runs.push({ at: d.at, end: d.end, list: [d] });
+    });
+    all.filter((it) => it.dot).forEach((it) => runs.push({ at: it.atMin, end: it.atMin, list: [it] }));
+    runs.sort((a, b) => a.at - b.at);
+    const put = (r) => blocks.push(r.list.length > 1 ? pack(r.list) : { row: r.list[0].id });
+    const blocks = [], loose = of(1), last = of(2), now = o.now;
+    let live = liveOf(timed, now);
+    if (now == null) blocks.push({ loose });
+    else {
+      runs.filter((r) => r.at <= now).forEach(put);
+      if (!live) blocks.push({ now });
+      runs.filter((r) => r.at > now && r.at - now <= o.soon).forEach(put);
+      blocks.push({ loose });
+    }
+    runs.filter((r) => now == null || r.at - now > o.soon).forEach(put);
+    if (last.length) blocks.push({ last });
+    // 列に入りきらなかった用事が最中なら、いまを言うのはそれを預かる行。
+    const host = live && blocks.flatMap((b) => b.pack || []).find((c) => c.more.includes(live.id));
+    live = host ? host.id : live ? live.id : null;
+    const past = now == null ? [] : timed.filter((d) => d.end <= now).map((d) => d.id);
+    return { blocks, live, past, key: JSON.stringify([blocks.map((b) => (b.now == null ? b : "now")), live, past]) };
+  }
+
+  /** 組んだ表の高さ ⇔ 時刻。points は上から { y, min }（時刻のある行の頭と、いまの線）、end は最後の行の { y: 下端, min: 終わり }。
+      あいだは比例で割る（行の高さは時間の長さではないので、速さは場所ごとに違う）。表の上と下は from・to（一日の始まり・終わり）まで。 */
+  function axis(points, opts) {
+    const { end = null, height = 0, from = DAY_START, to = DAY_END } = opts || {};
+    const pts = [];
+    const put = (y, min) => {
+      const p = pts[pts.length - 1];
+      if (!p || (y > p.y && min > p.min)) pts.push({ y, min });
+    };
+    const first = points[0];
+    if (!first) put(0, from);
+    else if (from < first.min) put(first.y > 8 ? 0 : first.y - EDGE, from);
+    points.forEach((p) => put(p.y, p.min));
+    if (end) put(end.y, end.min);
+    const low = Math.max(pts[pts.length - 1].y, end ? end.y : 0);
+    put(height - low > 8 ? height : low + EDGE, to);
+    const read = (a, b) => (v) => {
+      let i = 1;
+      while (i < pts.length - 1 && v > pts[i][a]) i++;
+      const p = pts[i - 1], q = pts[i] || p;
+      const x = q === p ? 0 : Math.min(1, Math.max(0, (v - p[a]) / (q[a] - p[a])));
+      return p[b] + (q[b] - p[b]) * x;
+    };
+    const tail = pts[pts.length - 1];
+    return { y: read("min", "y"), minAt: read("y", "min"), top: pts[0].y, bottom: tail.y, from: pts[0].min, to: tail.min };
+  }
+
+  /* 一日の帯：同じ一日（5〜23時、はみ出す用事のぶん広げる）を横一本の 0〜1 に。長さ未定の用事は幅 0（見込みを長さのように
+     描かない。画面は最低の幅の点にする）。state … past（過ぎた・済んだ）・live（最中の一件）・""（これから）。opts.past＝過ぎた日。
+     合計と空き：now（分。無ければ一日の始まり）から終わりまでのうち、長さを決めた用事が占める分（重なりは一度だけ）と残り。 */
   function strip(items, opts) {
-    const o = Object.assign({}, DEFAULTS, opts || {});
+    const o = Object.assign({ now: null, past: false }, opts || {});
     const list = (items || []).filter((it) => it && Number.isFinite(it.atMin));
     const endOf = (it) => (it.known ? Math.max(it.atMin, Number(it.untilMin) || it.atMin) : it.atMin);
-    const from = Math.min(o.start, ...list.map((it) => it.atMin));
-    const to = Math.max(o.end, ...list.map(endOf));
+    const from = Math.min(DAY_START, ...list.map((it) => it.atMin));
+    const to = Math.max(DAY_END, ...list.map(endOf));
     const x = (min) => Math.min(1, Math.max(0, (min - from) / (to - from)));
-    const bars = list.map((it) => ({ id: it.id, left: x(it.atMin), width: x(endOf(it)) - x(it.atMin) }));
-    const ticks = [];
-    for (let h = Math.ceil(from / 60) * 60; h <= to; h += 180) ticks.push(h);
+    const run = spans(list.filter((it) => !it.done)), live = liveOf(run, o.now);
+    const gone = new Set(run.filter((d) => o.now != null && d.end <= o.now).map((d) => d.id));
+    const bars = list.map((it) => ({ id: it.id, left: x(it.atMin), width: x(endOf(it)) - x(it.atMin),
+      state: o.past || it.done || gone.has(it.id) ? "past" : live && live.id === it.id ? "live" : "" }));
+    const ticks = [6, 12, 18].map((h) => h * 60).filter((m) => m >= from && m <= to);
     const after = o.now == null ? from : Math.min(to, Math.max(from, o.now));
-    const spans = list.filter((it) => it.known).map((it) => [Math.max(after, it.atMin), Math.min(to, endOf(it))])
+    const busy = list.filter((it) => it.known).map((it) => [Math.max(after, it.atMin), Math.min(to, endOf(it))])
       .filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
     let planned = 0, reach = after;
-    spans.forEach(([a, b]) => { if (b > reach) { planned += b - Math.max(a, reach); reach = b; } });
+    busy.forEach(([a, b]) => { if (b > reach) { planned += b - Math.max(a, reach); reach = b; } });
     return { from, to, x, bars, ticks, planned: Math.round(planned), free: Math.round(to - after - planned) };
   }
 
-  KN.tlLayout = { layout, strip, DEFAULTS };
+  KN.tlLayout = { table, axis, strip };
 })();

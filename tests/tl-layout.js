@@ -1,5 +1,5 @@
-/* 今日の面の物差し（js/tl-layout.js・docs/timeline-scale-design.md）。画面は開かない。
-   重なり0〜4件・短い札（R3：60px・時間を持たない継ぎ目）・長さ未定・長い空きの畳み・y(分)・範囲外・畳んだ「一日の帯」と T2。
+/* 今日の面の表の組み方（js/tl-layout.js・docs/todo-timeline.md の「表」）。画面は開かない。
+   並び（いまの線・最中の一件・間近の用事・時刻なし）・重なりの列・高さ ⇔ 時刻・一日の帯。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/tl-layout.js */
 const fs = require("fs");
 const path = require("path");
@@ -8,89 +8,90 @@ const { checker } = require("./lib");
 const t = checker("tl-layout");
 const win = { KN: {} };
 new Function("window", fs.readFileSync(path.join(__dirname, "..", "js", "tl-layout.js"), "utf8"))(win);
-const L = win.KN.tlLayout.layout;
+const { table, axis, strip } = win.KN.tlLayout;
 const H = (h, m = 0) => h * 60 + m;
 const it = (id, a, u, known = true) => ({ id, atMin: a, untilMin: u, known });
-const O = { start: H(9), end: H(18) };   // 畳みが邪魔をしない範囲で測る
+const any = (id, loose = 1) => ({ id, atMin: H(11), untilMin: H(12), known: true, loose });
 const near = (a, b) => Math.abs(a - b) < 0.01;
+/** 並びを一行の字に：用事は id、いまの線は |、重なりは (a+b)、時刻なしは [x y]、一日の終わりは {z}。 */
+const say = (r) => r.blocks.map((b) => (b.now != null ? "|" : b.row ? b.row : b.pack ? `(${b.pack.map((c) => c.id).join("+")})`
+  : b.loose ? `[${b.loose.join(" ")}]` : `{${b.last.join(" ")}}`)).join(" ");
 
-let r = L([it("a", H(9), H(10))], O);
-t.check("一件：1時間は72px・列は1", near(r.cards[0].height, 72) && r.cards[0].lanes === 1 && r.cards[0].lane === 0, JSON.stringify(r.cards));
-t.check("一件：頭が0（9時＝一日の始まり）", near(r.cards[0].top, 0));
+/* ---- 並び ---- */
+const day = [it("a", H(6), H(7)), it("b", H(7), H(8)), it("c", H(19), H(22))];
+let r = table([...day, any("x"), any("y"), any("z", 2)], { now: H(10, 36) });
+t.check("いまの線は過ぎた行のあと、時刻なしはそのすぐ下、毎晩は終わり", say(r) === "a b | [x y] c {z}" && r.live === null, say(r));
+t.check("過ぎた行（終わりがいま以前）", r.past.join() === "a,b", r.past.join());
 
-r = L([it("a", H(9), H(10)), it("b", H(10), H(11))], O);
-t.check("続く二件は別の連なり（列1・1）", r.cards.every((c) => c.lanes === 1 && c.lane === 0) && near(r.cards[1].top, 72));
+r = table([...day, it("n", H(10, 15), H(11, 15)), any("x")], { now: H(10, 36) });
+t.check("用事の最中は線を引かない（その行がいまを言う）", say(r) === "a b n [x] c" && r.live === "n", say(r) + " " + r.live);
+r = table([it("n", H(10), H(11))], { now: H(11) });
+t.check("終わりちょうどは、もう過ぎた", say(r) === "n | []" && r.live === null && r.past.join() === "n", say(r));
+r = table([it("n", H(10), H(11))], { now: H(10) });
+t.check("始まりちょうどは、最中", r.live === "n" && r.past.length === 0, say(r));
 
-r = L([it("a", H(9), H(11)), it("b", H(10), H(10, 30))], O);
-t.check("重なった二件は2列", r.cards.map((c) => c.lane).join() === "0,1" && r.cards.every((c) => c.lanes === 2), JSON.stringify(r.cards));
-t.check("重なりの高さ：2時間＝144px＋短い札の継ぎ目・30分は60px", near(r.cards[0].height, 144 + 24) && near(r.cards[1].height, 60), JSON.stringify(r.cards));
+r = table([it("s", H(11, 30), H(12)), it("l", H(11, 40), H(12), false), it("f", H(12), H(13)), any("x")], { now: H(10, 36) });
+t.check("一時間以内に始まる用事は時刻なしより先、その先の用事は下", say(r) === "| (s+l) [x] f", say(r));
+r = table([it("s", H(11, 36), H(12)), it("f", H(11, 37), H(12)), any("x")], { now: H(10, 36), soon: 60 });
+t.check("ちょうど60分先は間近（重なる連なりは一緒に）", say(r) === "| (s+f) [x]", say(r));
+r = table([it("s", H(11, 37), H(12)), any("x")], { now: H(10, 36) });
+t.check("61分先はまだ下", say(r) === "| [x] s", say(r));
 
-r = L([it("a", H(9), H(12)), it("b", H(9, 30), H(10)), it("c", H(9, 45), H(10, 30))], O);
-t.check("三件が重なると3列", r.cards.map((c) => c.lane).join() === "0,1,2" && r.cards.every((c) => c.lanes === 3), JSON.stringify(r.cards));
+r = table([it("m", H(9), H(10)), any("x"), any("z", 2)], {});
+t.check("いまを渡さない日：時刻なしが頭・線は無い・過ぎた行も無い", say(r) === "[x] m {z}" && !r.past.length && r.live === null, say(r));
+t.check("用事が無い今日も、いまの線は居る", say(table([], { now: H(10) })) === "| []");
 
-r = L([it("a", H(9), H(12)), it("b", H(9), H(12)), it("c", H(9), H(12)), it("d", H(9, 30), H(10, 30))], O);
-t.check("四件目は札にせず、3列目の札の more へ", r.cards.length === 3 && r.cards[2].more.join() === "d", JSON.stringify(r.cards));
+const k = (m) => table([...day, any("x")], { now: m }).key;
+t.check("見分け字：同じ所にいるあいだは変わらない", k(H(10)) === k(H(10, 36)));
+t.check("見分け字：行をまたぐ・間近になると変わる", k(H(17, 59)) !== k(H(18)) && k(H(18, 59)) !== k(H(19)) && k(H(6, 59)) !== k(H(7)));
 
-r = L([it("a", H(9), H(9, 15)), it("b", H(9, 20), H(10))], O);
-t.check("短い札は最低60px（15分＝18px＋時間を持たない継ぎ目42px）", near(r.cards[0].height, 60));
-t.check("短い札は列に割らず、次の札を押し下げる（9:20 の札の頭＝60＋6）", r.cards.every((c) => c.lanes === 1) && near(r.cards[1].top, 66), JSON.stringify(r.cards));
+/* ---- 重なり ---- */
+r = table([it("a", H(9), H(11)), it("b", H(10), H(10, 30))], {});
+const two = r.blocks[1];
+t.check("重なった二件は2列。始まりと終わりの線をそろえる", two.lanes === 2 && two.tracks === 3
+  && two.pack.map((c) => [c.lane, c.from, c.to].join(":")).join(" ") === "0:1:4 1:2:3", JSON.stringify(two));
+r = table([it("a", H(9), H(12)), it("b", H(9), H(12)), it("c", H(9), H(12)), it("d", H(9, 30), H(10, 30))], { now: H(9, 40) });
+t.check("四件目は列にせず、3列目の more へ。最中の一件が隠れたら預かる行がいまを言う", r.blocks[0].pack.length === 3
+  && r.blocks[0].pack[2].more.join() === "d" && r.live === r.blocks[0].pack[2].id, JSON.stringify(r.blocks[0]) + r.live);
+r = table([it("a", H(9), H(10)), it("b", H(10), H(11))], {});
+t.check("続く二件は重なりではない", say(r) === "[] a b", say(r));
+r = table([it("a", H(9), H(11, 5), false), it("b", H(11), H(12))], {});
+t.check("長さ未定の見込みは次の頭で止め、列に割れない", say(r) === "[] a b", say(r));
+r = table([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(15, 30) });
+t.check("最中が二つなら、あとに始まったほう", r.live === "b" && !r.past.length, r.live);
+r = table([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(17) });
+t.check("短いほうが終われば、長いほうが最中に戻る", r.live === "a" && r.past.join() === "b", r.live + r.past);
+r = table([it("a", H(9), H(11)), { id: "p", atMin: H(10), dot: true }, { id: "q", atMin: H(8), dot: true }], {});
+t.check("済ませた時刻の点は重なりに数えず、時刻の順に置く", say(r) === "[] q a p", say(r));
 
-r = L([it("a", H(9), H(9, 30), false)], O);
-t.check("長さ未定も最低60px（長さは言わない）", near(r.cards[0].height, 60));
-r = L([it("a", H(9), H(9, 30), false), it("b", H(9, 30), H(10), false), it("c", H(10), H(11))], O);
-t.check("続けて置いた長さ未定は60pxずつ積む・列に割れない", near(r.cards[0].height, 60) && near(r.cards[1].height, 60) && near(r.cards[1].top, 60)
-  && r.cards.every((c) => c.lanes === 1 && c.lane === 0), JSON.stringify(r.cards));
-r = L([it("a", H(9), H(9, 30), false), it("b", H(9, 45), H(10))], O);
-t.check("次まで空いていれば長さ未定は60px（9:45の札はその下）", near(r.cards[0].height, 60) && near(r.cards[1].top, 78) && r.cards.every((c) => c.lanes === 1), JSON.stringify(r.cards));
-r = L([it("a", H(9), H(9, 30), false), it("b", H(9, 20), H(10))], O);
-t.check("次の用事が近い長さ未定も60pxで、次を押し下げる（列に割れない）", near(r.cards[0].height, 60) && near(r.cards[1].top, 60) && r.cards.every((c) => c.lanes === 1), JSON.stringify(r.cards));
-r = L([it("a", H(9), H(11, 5), false), it("b", H(11), H(12))], O);
-t.check("見込みの長さが次の予定にかかっても、次の頭で止めて列に割れない", near(r.cards[0].height, 144)
-  && r.cards.every((c) => c.lanes === 1 && c.lane === 0), JSON.stringify(r.cards));
+/* ---- 高さ ⇔ 時刻（運ぶとき） ---- */
+let A = axis([{ y: 0, min: H(6) }, { y: 54, min: H(7) }, { y: 126, min: H(10, 36) }, { y: 280, min: H(19) }],
+  { end: { y: 334, min: H(22) }, height: 334, from: H(5), to: H(23) });
+t.check("行の頭がその時刻", [[0, H(6)], [54, H(7)], [126, H(10, 36)], [280, H(19)]].every(([y, m]) => near(A.minAt(y), m) && near(A.y(m), y)));
+t.check("あいだは比例で割る", near(A.minAt(27), H(6, 30)) && near(A.y(H(20, 30)), 307));
+t.check("表の上と下で、一日の始まり・終わりまで選べる", near(A.minAt(-40), H(5)) && near(A.minAt(374), H(23)) && A.top === -40 && A.bottom === 374, [A.top, A.bottom].join());
+t.check("外はみ出しは端で止まる", near(A.minAt(-500), H(5)) && near(A.minAt(5000), H(23)) && near(A.y(H(3)), -40));
+A = axis([{ y: 130, min: H(9) }], { end: { y: 184, min: H(10) }, height: 184, from: H(5), to: H(23) });
+t.check("上に時刻なしの行があれば、その背が朝のぶん", A.top === 0 && near(A.minAt(65), H(7)), String(A.minAt(65)));
+A = axis([{ y: 0, min: H(9) }, { y: 54, min: H(9) }, { y: 108, min: H(12) }], { end: { y: 162, min: H(13) }, height: 270, from: H(9), to: H(23) });
+t.check("同じ時刻・戻る時刻は数えず、下の時刻なしの背が夜のぶん", near(A.minAt(108), H(12)) && A.bottom === 270 && near(A.minAt(270), H(23)) && A.top === 0, JSON.stringify([A.top, A.bottom]));
+A = axis([], { height: 108, from: H(5), to: H(23) });
+t.check("時刻のある行が無い日も、表の背に一日を割る", near(A.minAt(54), H(14)));
+A = axis([{ y: 0, min: H(22) }], { end: { y: 54, min: H(24, 30) }, height: 54, from: H(5), to: H(23) });
+t.check("一日の終わりを過ぎる用事も、下の端はその終わり", near(A.minAt(54), H(24, 30)) && A.to === H(24, 30));
 
-// 畳み：9時の用事と17時の用事のあいだ（10時〜17時）は畳む。
-r = L([it("a", H(9), H(10)), it("b", H(17), H(18))], O);
-t.check("90分以上の空きは一つに畳む", r.folds.length === 1 && r.folds[0].fromMin === H(10) && r.folds[0].untilMin === H(17), JSON.stringify(r.folds));
-t.check("畳んだ区間の高さは一定（18px・磨4）", near(r.folds[0].height, 18) && near(r.cards[1].top, 72 + 18), JSON.stringify([r.folds, r.cards]));
-t.check("全体の高さ＝札＋畳み＋札", near(r.height, 72 + 18 + 72), String(r.height));
-t.check("y：畳んだ区間の中は区間の高さへ比例（真ん中＝9px）", near(r.y(H(13, 30)), 72 + 9));
-t.check("y：畳みのあとは積み上がる", near(r.y(H(17)), 72 + 18));
-
-r = L([it("a", H(9), H(10)), it("b", H(11), H(12))], { start: H(9), end: H(13) });
-t.check("90分未満の空きは畳まず物差しのまま", r.folds.length === 0 && near(r.cards[1].top, 144), JSON.stringify([r.folds, r.cards[1]]));
-
-r = L([], { start: H(5), end: H(23) });
-t.check("用事が無い日は一日ぶんが一つの畳み", r.folds.length === 1 && near(r.height, 18));
-
-r = L([it("a", H(22), H(24, 30))], { start: H(5), end: H(23) });
-t.check("寝る時刻をすぎる札は範囲を広げて描く", r.to >= H(24, 30) && near(r.cards[0].height, 150 * 1.2), JSON.stringify([r.to, r.cards]));
-
-r = L([it("a", H(9), H(10)), it("b", H(10), H(11)), it("c", H(10, 30), H(11, 30))], O);
-t.check("連なりごとに列数が違ってよい（aは1列・b/cは2列）", r.cards[0].lanes === 1 && r.cards[1].lanes === 2 && r.cards[2].lanes === 2, JSON.stringify(r.cards));
-
-// 手順をひらいた札（§6-3 の (a)）：下端に継ぎ目を入れ、下を押し下げる。
-r = L([it("a", H(9), H(10)), it("b", H(10), H(11)), it("c", H(9, 10), H(10))], Object.assign({ open: { a: 60 } }, O));
-const ca = r.cards.find((c) => c.id === "a"), cb = r.cards.find((c) => c.id === "b");
-t.check("ひらいた札は足したぶん高い（72＋60）", near(ca.height, 132), JSON.stringify(r.cards));
-t.check("下の札は押し下がる（10時の札の頭＝72＋60・全体も60伸びる）", near(cb.top, 132) && near(r.height, 72 * 2 + 60 + 18), JSON.stringify(r.cards));
-t.check("継ぎ目ちょうどで終わる隣の列の札は伸ばさない（50分＝60px）", near(r.cards.find((c) => c.id === "c").height, 60), JSON.stringify(r.cards));
-t.check("押し下げは時間を持たない：y(10:00)＝132・y(9:59)＜72", near(r.y(H(10)), 132) && r.y(H(9, 59)) < 72);
-t.check("minAt：継ぎ目の中は10:00、その下は物差しどおり", near(r.minAt(100), H(10)) && near(r.minAt(132 + 36), H(10, 30)));
-
-// minAt は y の逆（畳みも込み）。
-r = L([it("a", H(9), H(10)), it("b", H(17), H(18))], O);
-t.check("minAt：y の逆（9:30・13:30・17:15）", [H(9, 30), H(13, 30), H(17, 15)].every((m) => near(r.minAt(r.y(m)), m)),
-  [H(9, 30), H(13, 30), H(17, 15)].map((m) => r.minAt(r.y(m))).join());
-t.check("minAt：端の外は一日の端へ（上は始まり）", near(r.minAt(0), H(9)) && r.minAt(r.height + 12) >= H(18));
-
-// 畳んだ「一日の帯」（R3）：同じ一日を横一本に。合計と空き（T2）。
-let st = win.KN.tlLayout.strip([it("a", H(10), H(10, 30)), it("b", H(14), H(15)), it("c", H(14, 30), H(15, 30)), it("d", H(17), H(17, 30), false)], { now: H(10, 30) });
+/* ---- 一日の帯（T2：合計と空き） ---- */
+let st = strip([it("a", H(10), H(10, 30)), it("b", H(14), H(15)), it("c", H(14, 30), H(15, 30)), it("d", H(17), H(17, 30), false)], { now: H(10, 30) });
 t.check("帯：5〜23時の一本（x(5時)＝0・x(14時)＝0.5・x(23時)＝1）", st.from === H(5) && st.to === H(23) && near(st.x(H(14)), 0.5) && near(st.x(H(23)), 1), JSON.stringify([st.from, st.to]));
 t.check("帯：長さ未定は幅0（見込みを長さに描かない）", near(st.bars[3].width, 0) && near(st.bars[1].width, 1 / 18), JSON.stringify(st.bars));
-t.check("帯：目盛りは3時間ごと（5・8・11…23）", st.ticks.join() === [5, 8, 11, 14, 17, 20, 23].map((h) => H(h)).join(), st.ticks.join());
+t.check("帯：字は 6・12・18 だけ", st.ticks.join() === [6, 12, 18].map((h) => H(h)).join(), st.ticks.join());
+t.check("帯：過ぎた・これから", st.bars.map((b) => b.state).join() === "past,,,", st.bars.map((b) => b.state).join());
 t.check("T2：予定はいまから先の長さを決めた分（重なりは一度・過ぎた分と長さ未定は数えない）＝90分", st.planned === 90, String(st.planned));
 t.check("T2：空き＝いまから終わりまで − 予定（12時間30分 − 90分）", st.free === 12 * 60 + 30 - 90, String(st.free));
-st = win.KN.tlLayout.strip([it("a", H(22), H(24))], {});
-t.check("帯：はみ出す用事のぶん広げる・いまが無ければ一日ぶん", st.to === H(24) && st.planned === 120 && st.free === 19 * 60 - 120, JSON.stringify([st.to, st.planned, st.free]));
+st = strip([it("a", H(14), H(18)), it("b", H(15), H(16)), { ...it("c", H(15), H(17)), done: true }], { now: H(15, 30) });
+t.check("帯：最中は一件だけ、済んだものは過ぎた色", st.bars.map((b) => b.state).join() === ",live,past", st.bars.map((b) => b.state).join());
+st = strip([it("a", H(22), H(24))], { past: true });
+t.check("帯：はみ出す用事のぶん広げる・いまが無ければ一日ぶん・過ぎた日はみな過ぎた色", st.to === H(24) && st.planned === 120
+  && st.free === 19 * 60 - 120 && st.bars[0].state === "past", JSON.stringify([st.to, st.planned, st.free]));
 
 t.done();
