@@ -79,7 +79,6 @@ const QUIET = [
   ["品物の紙の★", /\.pd-fav:active/], ["行く日を決める帯", /\.trip-plan-btn:active/],
   ["価格の行", /\.product:has\(> \.product-main:active\)/],
   ["「これから」の行", /^\.tl-row:not\(\.is-lifted\).*:active/], ["「これから」の見出し", /\.tl-someday-add:active/],
-  ["はみ出しの一行", /\.tl-over:active/],
   ["食事の枠", /\.diet-slot-view.*:active/], ["体重と食事のカード", /\.hl-hero:active/], ["からだの四つの札", /\.hl-met:active/],
   ["目標の札", /\.hl-goal:active/], ["日記の行", /\.arc-log-row:active/], ["積み上げの行", /\.arc-feed-row:active/],
   ["ノートの道具", /\.note-tool.*:active/],
