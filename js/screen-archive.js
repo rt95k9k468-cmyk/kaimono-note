@@ -328,116 +328,25 @@
     o = o || {};
     const today = U.todayKey();
     const here = focusDay();
-    const at = U.dayDate(here) || new Date();
-    let level = o.year ? "month" : "day";   // 棚の背表紙からは、その年の月ぜんぶ（構4b）
-    let year = o.year || at.getFullYear();
-    let month = at.getMonth();
-
-    const body = node(html`
-      <div class="stack gap-3">
-        <div class="mp-head">
-          <button type="button" class="icon-btn js-prev flip-x" aria-label="前へ">${icon("chevron")}</button>
-          <button type="button" class="mp-year js-up"><span class="js-up-t"></span>${icon("chevron", "mp-up-i")}</button>
-          <button type="button" class="icon-btn js-next" aria-label="次へ">${icon("chevron")}</button>
-        </div>
-        <div class="mp-pane js-pane"></div>
-      </div>
-    `);
-
+    const logs = new Map();   // 月 → 日記のある日
+    const logged = (key) => {
+      const ym = key.slice(0, 7);
+      if (!logs.has(ym)) logs.set(ym, new Set(store.daysOfMonth(ym).map((d) => d.date)));
+      return logs.get(ym).has(key);
+    };
     /* 一つを選ぶだけなので小窓。帯の暦より上に出す（lift）。 */
     const handle = KN.ui.popOver(o.anchor || els.dayTitle, { side: "left", label: "日付を選択", cls: "is-month", lift: true });
-    handle.el.append(body);
-
-    const pane = body.querySelector(".js-pane");
-    const up = body.querySelector(".js-up");
-    const yearsFrom = () => Math.floor(year / 12) * 12;
-    const pad = (n) => String(n).padStart(2, "0");
-
-    function cell(label, cls, onPick) {
-      const c = node(html`<button type="button" class="mp-cell ${cls}">${label}</button>`);
-      c.addEventListener("click", () => { KN.motion.fire("select"); onPick(); });
-      return c;
-    }
-
-    function dayGrid() {
-      const wrap = node(html`<div class="mp-days"></div>`);
-      const wds = node(html`<div class="mp-grid is-day mp-wds" aria-hidden="true"></div>`);
-      U.WEEKDAY_COLS.forEach((wd) => wds.append(node(html`
-        <span class="mp-wd ${wd === 0 ? "is-sun" : (wd === 6 ? "is-sat" : "")}">${U.WEEKDAYS[wd]}</span>`)));
-      const grid = node(html`<div class="mp-grid is-day"></div>`);
-      const ym = `${year}-${pad(month + 1)}`;
-      const logged = {};
-      store.daysOfMonth(ym).forEach((d) => { logged[d.date] = true; });
-      const lead = (new Date(year, month, 1).getDay() + 6) % 7;     // 月曜はじまり（暦と同じ）
-      const last = new Date(year, month + 1, 0).getDate();
-      for (let i = 0; i < lead; i++) grid.append(node(html`<span class="mp-blank"></span>`));
-      for (let n = 1; n <= last; n++) {
-        const key = `${ym}-${pad(n)}`;
-        const wd = (lead + n - 1) % 7;
-        const hol = KN.holiday ? KN.holiday.of(key) : null;
-        const c = cell(String(n), `${key === here ? "is-here" : ""} ${key === today ? "is-now" : ""}
-          ${hol || wd === 6 ? "is-sun" : (wd === 5 ? "is-sat" : "")} ${logged[key] ? "is-log" : ""}`, () => {
-          handle.close();
-          goDayTo(key);
-        });
+    handle.el.append(KN.ui.calBoard({
+      ym: o.year ? `${o.year}-${here.slice(5, 7)}` : here.slice(0, 7), level: o.year ? "month" : "day", here,   // 棚の背表紙からは、その年の月ぜんぶ（構4b）
+      day: (key, n, wd) => {
+        const hol = KN.holiday ? KN.holiday.of(key) : null, log = logged(key);
+        const c = node(html`<button type="button" class="mp-cell ${key === here ? "is-here" : ""} ${key === today ? "is-now" : ""} ${hol || wd === 6 ? "is-sun" : wd === 5 ? "is-sat" : ""} ${log ? "is-log" : ""}"
+          aria-label="${`${+key.slice(5, 7)}月${n}日${key === today ? "（今日）" : ""}${log ? " 日記あり" : ""}`}">${n}</button>`);
         if (key === here || key === today) c.dataset.ink = U.inkOf(key);
-        c.setAttribute("aria-label", `${month + 1}月${n}日${key === today ? "（今日）" : ""}${logged[key] ? " 日記あり" : ""}`);
-        grid.append(c);
-      }
-      wrap.append(wds, grid);
-      return wrap;
-    }
-
-    function monthGrid() {
-      const grid = node(html`<div class="mp-grid"></div>`);
-      const hereYm = here.slice(0, 7), nowYm = today.slice(0, 7);
-      for (let m = 0; m < 12; m++) {
-        const ym = `${year}-${pad(m + 1)}`;
-        grid.append(cell(`${m + 1}月`, `${ym === hereYm ? "is-here" : ""} ${ym === nowYm ? "is-now" : ""}`,
-          () => { month = m; paint("day", 1); }));
-      }
-      return grid;
-    }
-
-    function yearGrid() {
-      const grid = node(html`<div class="mp-grid"></div>`);
-      const from = yearsFrom();
-      for (let y = from; y < from + 12; y++) {
-        grid.append(cell(`${y}`, `${y === at.getFullYear() ? "is-here" : ""} ${String(y) === today.slice(0, 4) ? "is-now" : ""}`,
-          () => { year = y; paint("month", 1); }));
-      }
-      return grid;
-    }
-
-    /** 面を描きます。dir … 1 寄った・-1 引いた・0 送った（字だけ入れ替える）。 */
-    function paint(next, dir) {
-      if (next) level = next;
-      const from = yearsFrom();
-      up.querySelector(".js-up-t").replaceChildren(...(level === "day" ? [node(html`<small>${year}年</small>`), `${month + 1}月`] : [level === "month" ? `${year}年` : `${from}–${from + 11}`]));
-      up.disabled = level === "year";
-      up.setAttribute("aria-label", level === "day" ? `${year}年${month + 1}月（月を選択）` : level === "month" ? `${year}年（年を選択）` : `${from}年から${from + 11}年`);
-      const face = level === "day" ? dayGrid() : level === "month" ? monthGrid() : yearGrid();
-      if (dir) face.classList.add(dir > 0 ? "is-in" : "is-out");
-      pane.replaceChildren(face);
-    }
-
-    function step(d) {
-      KN.motion.fire("select");
-      if (level === "day") {
-        const t = new Date(year, month + d, 1);
-        year = t.getFullYear(); month = t.getMonth();
-      } else year += level === "month" ? d : d * 12;
-      paint(null, 0);
-    }
-
-    body.querySelector(".js-prev").addEventListener("click", () => step(-1));
-    body.querySelector(".js-next").addEventListener("click", () => step(1));
-    up.addEventListener("click", () => {
-      if (level === "year") return;
-      KN.motion.fire("select");
-      paint(level === "day" ? "month" : "year", -1);
-    });
-    paint();
+        c.addEventListener("click", () => { KN.motion.fire("select"); handle.close(); goDayTo(key); });
+        return c;
+      },
+    }).el);
     handle.place();
   }
 
