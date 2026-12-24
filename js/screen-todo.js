@@ -2503,7 +2503,6 @@
       TWO_COL.matches ? [facingPick, !!(KN.lock && KN.lock.hides("diary")), !!(KN.lock && KN.lock.hides("notes"))] : "",   // 見開き（構6）
       glanceCopyData && glanceCopyData.at, copyLaterOpen, [...copySent.keys()],   // PC の写し
       day === todayKey() ? planNow() : "",
-      day === todayKey() && KN.screens.archive ? KN.screens.archive.midSig(day) : "",   // 頭の頁（構4a）
       KN.socialDaily ? KN.socialDaily.sig(face, day) : "",   // social の札・重ね（js/social-daily.js）
       /* 暦の段（calAll。題を押して 暦なし／週／月）は紙の中身を変えない——入れると、暦を伸ばすたびに紙を丸ごと組み直す。 */
       { ...st.settings, calAll: 0 },
@@ -2521,10 +2520,6 @@
     if (root) root.classList.toggle("is-query", !!query);
     /* 読んでいた場所は動かさない（空にすると送りが0へ落ちるので、組み直したあとに返す）。 */
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
-    /* 「いま」より上の頁を帯の裏へ送ってあった（物差しを見ていた）なら、頁が伸び縮みしたぶんだけ送りも合わせる
-       ——物差しは動かず、頁は帯の裏のまま（doneRest）。頁を見ていた（上へ戻していた）ときは合わせない。
-       組み直す前に測る（書く前に、まとめて）。 */
-    const restWas = root ? doneRest(KN.app.scrollerOf(root)) : 0;
 
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
@@ -2619,9 +2614,7 @@
       sheetNode = sheet;
       sheet.__at = at;
       sheetSig = sheetDigest(shownDay());
-      fitPage(track.firstElementChild);
-      const rest = doneRest(KN.app.scrollerOf(root));
-      restoreTop(keepTop >= restWas - 2 ? Math.max(0, keepTop + rest - restWas) : keepTop);
+      restoreTop(keepTop);
       if (settle.still) settle.still();
       const land = landTo();   // 測るのは settle の前に
       settle();
@@ -2723,16 +2716,6 @@
       ? null : { year: d.getFullYear(), month: d.getMonth() };
   }
 
-  /** 今日の頁の頭（無ければ null）：「いま」より上の頁（screen-archive の midPage。日記は「時刻 日記」の一行だけ）。
-      今日の問い・日記に書く・コピーは席1 の候の札の下。 */
-  function headPage(day) {
-    const page = KN.screens.archive && KN.screens.archive.midPage(day);
-    if (!page) return null;
-    const box = node(html`<div class="tk-page"></div>`);
-    box.append(page);
-    return box;
-  }
-
   /** その日ぶんの紙まるごと（時間割＋長期タスク）。横に払うと、この一枚が
       隣の日のものと入れ替わります。 */
   function daySlide(day, open) {
@@ -2741,10 +2724,7 @@
        済ませたものは下の一枚なので送らない。 */
     open = open.filter(mineT);
     const el = node(html`<div class="day-slide tk-day"></div>`);
-    /* 今日は頭に「いま」より上の頁（構4a。行は daily の頁と同じ——screen-archive の midPage。日記は一行だけ）。 */
-    const sec = daySection(day, open);
-    const box = day === todayKey() && headPage(day);
-    if (box && !TWO_COL.matches) el.append(box);
+    const sec = daySection(day, open);   // きょうの記録（起床・体重・食事・日記）は席1 の今日の頁。ここには出さない
     el.append(sec);
     const side = node(html`<div class="tk-side"></div>`);
     /* 見開き（構6）：二列の幅では時刻なしを左の頁（時間割の下）へ、右の段は相手を選ぶ頁（年々・いまごろ・あした・ノート）。 */
@@ -2760,8 +2740,6 @@
     const soc = day === todayKey() && KN.socialDaily ? KN.socialDaily.card() : null;
     const lead = side.querySelector(".tk-facing") || side;
     if (soc) lead.prepend(soc);
-    /* 二列の幅では、頁は右の頁の頭（左に置くと、書いた日ほど「いま」が窓の下へ落ちる。左はこれから・右は記録）。 */
-    if (box && TWO_COL.matches) lead.prepend(box);
     el.append(side);
     if (sec.__done) el.append(doneSection(sec.__done));
     return el;
@@ -4378,50 +4356,7 @@
     pop.place();
   }
 
-  /* ---------------- 組み直し（docs/todo-timeline.md の「組み直し」） ----------------
-
-     今日の残りに入るもの・入らないものを分けて見せ、入らないものに一件ずつ行き先の札。既定は明日、
-     3回以上置き直したものは「これから」。「この形にする」で全部を一度に書き、元に戻す一回で全部戻る。
-     紙を閉じれば何も変わらない。時刻の決まったもの・くり返しは動かさない（plan.refit）。 */
-  function refitSheet() {
-    const day = todayKey();
-    const s = store.get().settings;
-    const rows = store.openTodos().filter((t) => store.fallsOn(t, day));
-    const r = KN.plan.refit(day, rows, { start: s.dayStart, end: s.dayEnd, now: KN.util.nowTime() });
-    const span = (m) => KN.plan.humanSpan(m);
-    const choice = new Map();   // id → { to, day }
-    r.out.forEach((f) => choice.set(f.todo.id, { to: (f.todo.slips || []).length >= 3 ? "next" : "tomorrow" }));
-    const box = node(html`
-      <div class="refit">
-        <p class="refit-left"><span>残り時間</span> <b>${span(r.avail) || "0分"}</b></p>
-        <h3 class="refit-h">間に合うもの <span class="cat-head-count">${r.fit.length}</span></h3>
-        <ul class="refit-fit">
-          ${r.fit.map((f) => html`<li><span class="refit-t">${f.todo.title}</span><span class="refit-m">${span(f.minutes)}</span></li>`)}
-        </ul>
-        ${r.out.length ? html`<h3 class="refit-h">間に合わないもの <span class="cat-head-count">${r.out.length}</span></h3>
-          <div class="refit-out"></div>` : html`<p class="refit-ok">すべて今日中に収まります</p>`}
-      </div>
-    `);
-    const outHost = box.querySelector(".refit-out");
-    let handle = null;
-    r.out.forEach((f) => {
-      const row = outRow(f.todo, f.minutes);
-      outPicks(row, f.todo, f.minutes, choice, day, { half: true, split: true, close: () => { if (handle) handle.close(); } });
-      outHost.append(row);
-    });
-    const foot = r.out.length ? node(html`<button type="button" class="btn btn-primary btn-block js-apply">この内容で変更</button>`) : null;
-    handle = KN.ui.sheet({ title: "予定を組み直す", content: box, footer: foot, onClose: () => { handle = null; } });
-    if (foot) foot.addEventListener("click", () => {
-      const moves = [...choice.entries()].map(([id, c]) => ({ id, to: c.to, day: c.day }));
-      const undo = store.applyRefit(moves);
-      haptic([16, 40, 16]);
-      KN.motion.fire("save");
-      if (handle) handle.close();
-      KN.ui.toast(`${moves.length}件の予定を変更しました`, { action: { label: "元に戻す", onClick: undo } });
-    });
-  }
-
-  /** 入らないものの一行（組み直し・詰めるの紙）。行き先の札は outPicks が `.js-to` に置く。 */
+  /** 入らないものの一行（自動配置の紙）。行き先の札は outPicks が `.js-to` に置く。 */
   function outRow(t, minutes) {
     return node(html`
       <div class="carry-row refit-row" data-id="${t.id}">
@@ -4433,9 +4368,8 @@
       </div>
     `);
   }
-  /** 入らないものの行き先の札。choice は id → { to, day }。o.half・o.split で「今日は半分」「分ける」を足す
-      （o.close は「分ける」が紙を閉じる手）。 */
-  function outPicks(row, t, minutes, choice, day, o) {
+  /** 入らないものの行き先の札。choice は id → { to, day }。close は「手順に分ける」が紙を閉じる手。 */
+  function outPicks(row, t, minutes, choice, day, close) {
     const paint = () => {
       const c = choice.get(t.id);
       const opts = [
@@ -4443,13 +4377,13 @@
         { id: "day", label: c.to === "day" && c.day ? formatDay(c.day) : "別の日" },
         { id: "next", label: "日付なし" },
         { id: "someday", label: "いつか" },
-        o.half && !t.repeat && minutes >= 45 ? { id: "half", label: "今日は半分だけ" } : null,
-        o.split && KN.unfold ? { id: "split", label: "手順に分ける" } : null,
+        minutes >= 45 ? { id: "half", label: "今日は半分だけ" } : null,
+        KN.unfold ? { id: "split", label: "手順に分ける" } : null,
       ].filter(Boolean);
       KN.ui.chipRow(row.querySelector(".js-to"), opts, {
         activeId: c.to,
         onPick: (id) => {
-          if (id === "split") { if (o.close) o.close(); setTimeout(() => KN.unfold.open(t.id), 40); return; }
+          if (id === "split") { close(); setTimeout(() => KN.unfold.open(t.id), 40); return; }
           if (id === "day") {
             const b = row.querySelector('.chip[data-id="day"]');
             KN.ui.popCalendar(b || row, { value: c.day || null, label: "別の日", onPick: (d) => {
@@ -4469,7 +4403,7 @@
 
      その日のまだのやることを、並びの順に始める時刻から置き、あいだにゆとりを空ける（KN.plan.fill）。紙の中で長く押して
      並べ替え、押せば「今回は動かさない」「予定にする」。予定・くり返し・毎朝毎晩は動かさない。一日の終わりに入らない
-     ものには行き先の札（組み直しと同じ）。「この時刻にする」で全部を一度に書き、元に戻す一回で全部戻る。閉じれば
+     ものには行き先の札。「この時刻にする」で全部を一度に書き、元に戻す一回で全部戻る。閉じれば
      何も変わらない（ゆとりと長さも、書いたときに覚える）。 */
   const FILL_GAPS = [0, 5, 10, 15];
   const FILL_FROM = ["09:00", "13:00", "19:00"];
@@ -4566,7 +4500,7 @@
         fx.append(node(html`<h3 class="refit-h">変更しない <span class="cat-head-count">${r.fixed.length}</span></h3>`), ul);
       }
 
-      /* 入らないもの。行き先は組み直しと同じ札（既定は明日、3回以上置き直したものは「これから」）。 */
+      /* 入らないもの。行き先の既定は明日、3回以上置き直したものは「これから」。 */
       const oh = box.querySelector(".js-out");
       oh.replaceChildren();
       if (r.out.length) {
@@ -4575,7 +4509,7 @@
           const t = f.todo;
           if (!choice.has(t.id)) choice.set(t.id, { to: (t.slips || []).length >= 3 ? "next" : "tomorrow" });
           const row = outRow(t, f.minutes);
-          outPicks(row, t, f.minutes, choice, day, {});
+          outPicks(row, t, f.minutes, choice, day, () => { if (handle) handle.close(); });
           oh.append(row);
         });
       }
@@ -4743,9 +4677,9 @@
          日で絞る前のもの）。掴んでいるあいだ組み直しは止まっているので、
          この控えが古くなることはありません。 */
       slide: (d) => faceSlide(d, open),
-      /* 隣の紙は、着いたときに据える送り位置（homeOf）に見せる。今日は頭の頁を送って開き、ほかの日は頭から
-         （goDay と同じ）——送り位置を持ち越すと、今日→明日で紙が 146px 跳んでいた。週・月の面は今までどおり。 */
-      lift: (el) => (dayFaceNow() ? swipeTop - homeOf(KN.app.scrollerOf(root), el) : 0),
+      /* 隣の紙は、着いたときに据える送り位置（紙の頭。goDay と同じ）に見せる——送り位置を持ち越すと、着いた瞬間に
+         中身が跳ぶ。週・月の面は今までどおり。 */
+      lift: () => (dayFaceNow() ? swipeTop : 0),
       /* 紙の**外**（暦の輪・週の帯・日付の題）は、行き先が決まった拍に。月をまたいだときだけ、暦の盤を差し替える。
          週をまたいだら、週の帯を送った向きから滑り込ませ、輪は滑らせずに置き直す（帯ごと入れ替わるので、
          前の週の端から輪が横切ってくると、動きが二つ重なって見える）。 */
@@ -4780,9 +4714,7 @@
            同じ拍で送り位置を合わせる（一拍も跳んだ絵を見せない）。 */
         if (kept && dayFaceNow() && root) {
           keepAim++;
-          const sc = KN.app.scrollerOf(root);
-          fitPage(kept);
-          sc.scrollTop = Math.min(homeOf(sc, kept), Math.max(0, sc.scrollHeight - sc.clientHeight));
+          KN.app.scrollerOf(root).scrollTop = 0;
         }
         // 控えが渡らなかったとき（掴み直しなど）だけ、これまでどおり。
         if (!kept) render();
@@ -4934,19 +4866,9 @@
     if (rest && restLeft > 0) rest.fresh = true;   // いま最後の一件を済ませた（開いただけなら咲くのは arrive）
     if (isToday) restLeft = items.length + prev.length;
 
-    /* 一日の終わりを過ぎるときだけ、頭に一言（詰め込みすぎの注意。今日は押せば組み直しの紙）。 */
-    const sec = node(html`
-      <div class="tl${rest ? " is-rest" : ""}">
-        ${plan.over ? html`<div class="tl-sum">${isToday
-          ? html`<button type="button" class="tl-over js-refit">1日の終わりを ${P.humanSpan(plan.over)} 過ぎます${icon("chevron")}</button>`
-          : html`<span class="tl-over">1日の終わりを ${P.humanSpan(plan.over)} 過ぎます</span>`}</div>` : ""}
-        <ol class="tl-list js-tl"></ol>
-      </div>
-    `);
+    const sec = node(html`<div class="tl${rest ? " is-rest" : ""}"><ol class="tl-list js-tl"></ol></div>`);
     const list = sec.querySelector(".js-tl");
     sec.__done = doneItems.length ? doneList(doneItems) : null;
-    const rf = sec.querySelector(".js-refit");
-    if (rf) rf.addEventListener("click", () => { haptic(); refitSheet(); });
 
     /* 時刻を決めていないものは「ごろ」を言わず、いまのすぐ下へ（毎晩のものは終わりへ）。ほかの日に済ませたものは、済ませた時刻の所へ。 */
     const places = items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
@@ -6261,57 +6183,15 @@
      すぐ上に見えたまま、先のほうが広く見えます。 */
   const AIM = 0.38;   // 画面の高さの、どのあたりに置くか（0＝上、0.5＝まん中）
 
-  /** 出ている一枚の「いま」より上の頁（.tk-page）を帯の裏へ送った送り位置——頁の下のきわ（下の余白を除く）が
-      「今日｜週｜月」の帯の下のきわに来る。頁が無ければ 0。畳まない——上へ戻せば出る（月の面の過ぎた日と同じ。hidePastDays）。 */
-  function doneRest(sc) {
-    return homeOf(sc, root && root.querySelector(".day-slide:not(.is-peek)"));
-  }
-  /** その日の一枚を据える送り位置（doneRest をどの一枚にも。頁の無い日は 0＝紙の頭。goDay と同じ据え方）。
-      払う隣の紙もこれで測る——今日だけ頭の頁を送って開くので、送り位置を持ち越すと着いた瞬間に中身が跳んだ。 */
-  function homeOf(sc, slide) {
-    /* 「いま」より上の頁（.tk-page）を同じ形で送る（済ませたものの一覧は下の一枚で、送らない）。 */
-    const end = sc ? pageEnd(slide) : 0;
-    return end && Math.max(0, Math.round(sc.scrollTop + slide.getBoundingClientRect().top + end
-      - sc.getBoundingClientRect().top - sc.clientTop - faceFloor()));
-  }
-  /** 頁の下のきわ（一枚の頭から）。送る頁が無ければ 0。 */
-  function pageEnd(slide) {
-    const page = slide && slide.querySelector(":scope > .tk-page");
-    if (!page) return 0;
-    const side = slide.querySelector(":scope > .tk-side");
-    if (side && side.offsetLeft > page.offsetLeft) return 0;   // 二つの柱では送らない（右の柱の頭まで隠れる）
-    /* 測るのは箱の組みの位置（下の余白を引く）。箱は開いた一拍に下から滑ってくる（.m-in-i の translate）ので、
-       箱の rect は使わず、紙（滑らない）の頭からの offset で。 */
-    const strip = slide.querySelector(":scope > .todo-day > .day-strip:first-child");
-    const pad = (parseFloat(getComputedStyle(page).paddingBottom) || 0)
-      - (strip ? parseFloat(getComputedStyle(strip).paddingTop) || 0 : 0);   // 帯が頭に来る日は、帯の上の余白が兼ねる（頁の無い日と同じ高さに）
-    return (page.offsetParent === slide ? page.offsetTop : page.offsetTop - slide.offsetTop) + page.offsetHeight - pad;
-  }
-  /** 頁を帯の裏へ送りきれる丈を、その日の一枚に持たせる——表が短い日も、頁は隠れて開く。紙の窓の背から出すので、
-      中身が伸び縮みしても変わらない。測ってから書く。 */
-  function fitPage(slide) {
-    const sc = root && KN.app.scrollerOf(root), end = sc ? pageEnd(slide) : 0;
-    if (!slide) return;
-    const need = end ? Math.ceil(end - faceFloor() + sc.clientHeight - (parseFloat(getComputedStyle(sc).paddingBottom) || 0)) : 0;
-    const v = need ? `${need}px` : "";
-    if (slide.style.minHeight !== v) slide.style.minHeight = v;
-  }
-
   function toNow(glide) {
     if (!root) return;
     keepAim++;
     const put = (sc, to) => { if (glide === true) KN.app.glideTo(sc, to); else sc.scrollTop = to; };   // 席の二度押しだけ滑らせる（rAF の時刻は true でない）
-    /* **今日の面は、帯（上のとき）と表の頭から**。「いま」より上の頁があれば、それを帯の裏へ送ったところ（doneRest。
-       無ければ紙の頭）。表は一画面に収まるので、「いま」を画面の4割（AIM）へは寄せない。ほかの日は、帯が上なら頭、でなければ AIM。 */
+    /* **今日の面は、紙の頭から**（帯と表の頭）。「いま」を画面の4割（AIM）へは寄せない。ほかの日は、帯が上なら頭、でなければ AIM。 */
     const sc = KN.app.scrollerOf(root);
     const today = oneDay() && face === "today" && shownDay() === todayKey();
     const roadUp = store.get().settings.todoRoadAt !== "below" && root.querySelector(".day-slide:not(.is-peek) .day-strip");
-    if (today || roadUp) {
-      fitPage(root.querySelector(".day-slide:not(.is-peek)"));   // 窓の背が変わっていることがある（向き・鍵盤）
-      const to = Math.min(doneRest(sc), Math.max(0, sc.scrollHeight - sc.clientHeight));
-      if (Math.abs(to - sc.scrollTop) >= 1) put(sc, to);
-      return;
-    }
+    if (today || roadUp) { if (sc.scrollTop >= 1) put(sc, 0); return; }
     const mark = root.querySelector(".tl-now")
       || root.querySelector(".tl-row:not(.is-done)");
     if (!mark) return;
@@ -6357,7 +6237,7 @@
   const spot = () => `${face}|${shownDay()}|${todayKey()}`;
   function onLeave() {
     const sc = root && oneDay() && face === "today" ? KN.app.scrollerOf(root) : null;
-    left = sc && Math.abs(sc.scrollTop - doneRest(sc)) > 24 ? { at: Date.now(), spot: spot(), top: sc.scrollTop } : null;
+    left = sc && sc.scrollTop > 24 ? { at: Date.now(), spot: spot(), top: sc.scrollTop } : null;
   }
 
   function onEnter() {

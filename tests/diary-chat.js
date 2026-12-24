@@ -5,8 +5,8 @@
      一件は頁の行。長い一件は頭と終わりの三行ずつで畳み「全文を読む」で伸び縮み。押すと道具（直す・写す・ノートへ移す。
      日付と育休の行だけの頭には出さない）。作成は Daily Log の ⋯
    - 印は書き出し→取り込み・写し（diary-idb）にそのまま乗る
-   - 今日の頁は席3（頭に今日の問いと「いま」より上の行・「いま」の筆）、過ぎた日の頁は席1（構4b の二つめ）。席1 の＋は日記の紙（11月24日に戻した）、線・二度押しは無い。
-     筆は種類を選ばずに書く紙（新しい一件）
+   - 日記の頁は席1。今日も過ぎた日も机の下（今日は書いたものがある日だけ）。daily には日記の字も行も出さず、「いま」の筆だけ。
+     席1 の＋は日記の紙、線・二度押しは無い。筆は種類を選ばずに書く紙（新しい一件）
    - 今日の問いは開くたびにでたらめに引き、最近出た問い（askSeen）を避ける（読み込み直すと替わる）
    - 打った先から残る（時刻は打ち始めた時）。直しても時刻の行は変わらない。空にすると外れ、元に戻せる
    - 開いて閉じただけでは本文の形を変えない（空行の多い一件でも）
@@ -150,25 +150,20 @@ const AT = new Date(2026, 9, 6, 12, 34);
     window.__ear.observe(document.body, { childList: true, subtree: true });
   });
   const said = () => page.evaluate(() => (window.__said || []).join("|"));
-  /* 今日の頁は席3（tasks の頭の頁。日記は「時刻 日記」の一行だけ・押すと直す紙。11月16日）、過ぎた日の頁は席1（構4b の二つめ）。R は頁の器、day は記録の日。 */
-  const TODAY = day, YEST = "2026-10-05";
-  let R = "#screen-todo .tk-page";
-  const toToday = async () => { day = TODAY; R = "#screen-todo .tk-page";
-    await page.evaluate(() => { KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("todo"); }); await page.waitForTimeout(400); };
-  const toPast = async () => { day = YEST; R = "#screen-archive";
-    await page.evaluate((d) => { KN.app.showScreen("archive"); KN.screens.archive.goDay(d); }, YEST); await page.waitForTimeout(400); };
+  /* 日記の頁は席1（今日も過ぎた日も）。R は頁の器、day は記録の日。 */
+  const TODAY = day, YEST = "2026-10-05", R = "#screen-archive .day-slide:not(.is-peek)";
+  const goPage = async (d) => { day = d;
+    await page.evaluate((k) => { KN.app.showScreen("archive"); KN.screens.archive.goDay(k); }, d); await page.waitForTimeout(400); };
+  const toToday = () => goPage(TODAY), toPast = () => goPage(YEST);
   /* 直す・写す・ノートへ移すは、言葉の行を押すと出る道具（構1）。開いていれば押し直さない。 */
   const tool = async (k, name) => {
-    if (R.startsWith("#screen-todo")) { if (name !== "edit") throw new Error("席3 の一行は直すだけ"); await page.click(`${R} .is-diary-at[data-k="${k}"]`); return; }
     const p = `${R} .arc-post[data-k="${k}"]`;
     if (!(await page.$(`${p}.is-tools`))) await page.click(`${p} .arc-post-text`);
     await page.click(`${p} .js-post-${name}`);
   };
-  const posts = () => page.evaluate((r) => (r.startsWith("#screen-todo")
-    ? [...document.querySelectorAll(`${r} .is-diary-at`)].map((p) => ({ at: p.querySelector(".pg-at").textContent || null, text: p.querySelector(".pg-body").textContent }))
-    : [...document.querySelectorAll(`${r} .arc-log-row.is-chat .arc-post`)]
-      .map((p) => ({ at: (p.querySelector(".arc-post-at") || {}).textContent || null, text: p.querySelector(".arc-post-text").textContent }))), R);
-  const midText = () => page.evaluate(() => (document.querySelector("#screen-todo .tk-page") || {}).textContent || "");
+  const posts = () => page.evaluate((r) => [...document.querySelectorAll(`${r} .arc-log-row.is-chat .arc-post`)]
+    .map((p) => ({ at: (p.querySelector(".arc-post-at") || {}).textContent || null, text: p.querySelector(".arc-post-text").textContent })), R);
+  const dailyText = () => page.evaluate(() => { KN.screens.todo.render(); return document.getElementById("screen-todo").textContent; });
 
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(500);
@@ -188,7 +183,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
       emoji: /\p{Extended_Pictographic}/u.test(root.innerText) };
   });
   t.check("席1 の今日：候の札のすぐ下に机（日記に書く・コピー・今日の問い）。思考の札は無い", home.home && home.after && home.write && home.copy && !home.think, JSON.stringify(home));
-  t.check("席1 の今日に Daily Log は無く、席3 に問いは無い・筆はある", !home.log && !home.mid && home.pen, JSON.stringify(home));
+  t.check("書いていない今日に Daily Log は無く、daily に問いは無い・筆はある", !home.log && !home.mid && home.pen, JSON.stringify(home));
   t.check("今日の問いがあり、絵は無い（意6：紙色の机。朱は筆の絵だけ）", /[？。]$/.test(home.q || "") && home.arts.length === 0, JSON.stringify(home));
   t.check("絵文字なし", !home.emoji);
 
@@ -263,9 +258,10 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await listen();
   await closeSheet();
   t.check("新しい一件を閉じたら「保存しました」", /保存しました/.test(await said()), await said());
-  const p1 = await posts();
-  /* 席3 の頭の頁は日付だけの頭を出さない（日付は題が言う）。 */
-  t.check("席3 の今日の頁は「12:34 日記」の一行だけ（本文は出さない）", p1.length === 1 && p1[0].at === "12:34" && p1[0].text === "日記" && !(await midText()).includes("一件目の字"), JSON.stringify(p1));
+  t.check("daily に日記の字も「日記」の行も出ない", !/一件目の字|日記/.test(await dailyText()));
+  await toToday();
+  const p1 = await posts(), kids = await page.evaluate((r) => [...document.querySelector(r).children].map((e) => ["arc-season", "arc-desk", "day-main", "arc-shelf"].find((c) => e.classList.contains(c)) || "?").join(), R);
+  t.check("書いた今日は、席1 の机の下に Daily Log（12:34 の一件）", p1.length === 2 && p1[1].at === "12:34" && p1[1].text === "一件目の字" && kids.startsWith("arc-season,arc-desk,day-main,arc-shelf"), JSON.stringify([p1, kids]));
 
   /* ---- 席1 の＋は日記の紙（11月24日に戻した）。二件目は筆から ---- */
   await page.evaluate(() => KN.app.showScreen("archive"));
@@ -276,6 +272,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await page.focus(".sheet.is-open .js-memo");
   await page.keyboard.insertText("二件目の字");
   await closeSheet();
+  await toToday();
   const m2 = await memo();
   t.check("二件目は終わりに", m2.endsWith(tag("\n\n12:34\n一件目の字\n\n12:34\n二件目の字")), JSON.stringify(m2));
 
@@ -575,7 +572,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await setMemo(imported);
   await page.waitForTimeout(300);
   const ip = await posts();
-  t.check("印の無い時刻の行は分けず、時刻なしの一行一つ（本文は出さない）", ip.length === 1 && ip[0].at === null && ip[0].text === "日記" && !(await midText()).includes("起きた"), JSON.stringify(ip));
+  t.check("印の無い時刻の行は分けず、時刻なしの一件のまま", ip.length === 1 && ip[0].at === null && ip[0].text.includes("起きた"), JSON.stringify(ip.map((x) => [x.at, x.text.slice(0, 20)])));
   await tool(0, "edit");
   await sheetOpen();
   await closeSheet();
@@ -585,6 +582,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await page.focus(".sheet.is-open .js-memo");
   await page.keyboard.insertText("取り込んだ日に足す");
   await closeSheet();
+  await toToday();
   const im2 = await memo();
   t.check("足しても前の字はそのまま・足した一件だけ分かれる", im2 === `${imported}\n\n${tag("12:34")}\n取り込んだ日に足す`
     && (await posts()).length === 2, JSON.stringify(im2.slice(-40)));
@@ -647,13 +645,11 @@ const AT = new Date(2026, 9, 6, 12, 34);
   const gone = await page.evaluate(() => ({ open: typeof KN.screens.archive.openEntry, seed: typeof KN.screens.archive.seedFromNote }));
   t.check("記録の紙を開く口は無い", gone.open === "undefined" && gone.seed === "undefined", JSON.stringify(gone));
 
-  /* ---- 「いま」の線は席1 から外した（構4b の二つめ）：今日の頁は席3 の頭で「いま」より上の行だけ・筆は書く紙。席1 は二度押しを受けない ---- */
+  /* ---- 席1 に「いま」の線は無く、二度押しも受けない。筆は書く紙 ---- */
   {
     await toToday();
     await setMemo(tag("2026.10.06（火）\n\n08:00\n朝の一件\n\n13:00\nあとの一件"));
     await page.waitForTimeout(400);
-    const head = await posts();
-    t.check("席3 の頭は「いま」より上の行だけ（13:00 の一件は出さない）", JSON.stringify(head.map((x) => x.at + x.text)) === JSON.stringify(["08:00日記"]), JSON.stringify(head));
     t.check("席1 に「いま」の線・二度押しは無い", await page.evaluate(() => !document.querySelector("#screen-archive .pg-now") && !KN.screens.archive.again));
     await pen(page);
     await sheetOpen();

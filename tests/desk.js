@@ -157,34 +157,6 @@ const { open, checker, pen, toShop } = require("./lib");
   const face = await page.evaluate(() => document.getElementById("screen-todo").dataset.face);
   t.check("やることの今日：帯と時間割（左）の右に時刻なしと今週", face === "today" && road && tl && road.r <= tl.l && Math.abs(road.t - tl.t) < 40,
     JSON.stringify({ face, road, tl }));
-  /* 左はこれから・右は記録：今日の記録（.tk-page）は右の頁の頭に入り、左の「いま」を下へ押さない。DOM の順も左から（Tab と読み上げ）。
-     頁の中身は日記の有る無しで変わるので、無ければ背のある頁を一枚置いて組みだけ見る。1440px（desk の器）と iPad 縦 820px。 */
-  const sideTop = async (w, h) => {
-    await page.setViewportSize({ width: w, height: h });
-    await wait(400);
-    return page.evaluate(() => {
-      const day = document.querySelector("#screen-todo .tk-day");
-      const had = day.querySelector(".tk-page"), pg = had || document.createElement("div");
-      if (!had) { pg.className = "tk-page"; day.querySelector(".tk-facing").prepend(pg); }
-      pg.style.minHeight = "120px";
-      const box = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), r: Math.round(r.right), y: Math.round(r.top), b: Math.round(r.bottom) }; };
-      const main = day.querySelector(":scope > .todo-day");
-      const out = { w: innerWidth, page: box(pg), main: box(main), next: pg.nextElementSibling && box(pg.nextElementSibling),
-        lead: !!pg.closest(".tk-facing") && pg === pg.parentElement.firstElementChild,
-        after: !!(main.compareDocumentPosition(pg) & Node.DOCUMENT_POSITION_FOLLOWING) };
-      pg.style.minHeight = "";
-      if (!had) pg.remove();
-      return out;
-    });
-  };
-  for (const [w, h] of [[1440, 900], [820, 1180]]) {
-    const s = await sideTop(w, h);
-    t.check(`やることの今日（${w}px）：左は「いま」から、右の頭に今日の記録（左と同じ高さ・DOM でも左のあと）`,
-      s.lead && s.after && s.page.x >= s.main.r - 1 && Math.abs(s.page.y - s.main.y) <= 4 && !!s.next && s.next.y >= s.page.b - 1, JSON.stringify(s));
-  }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await wait(400);
-
   /* 週の面：左に日の行、右に期限・やること・これから（段4）。 */
   await page.click('#screen-todo .wk-faces .seg-btn[data-face="week"]');
   await page.waitForFunction(() => document.getElementById("screen-todo").dataset.face === "week", null, { timeout: 3000 }).catch(() => {});

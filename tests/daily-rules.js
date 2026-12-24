@@ -37,13 +37,13 @@ const FORBIDDEN = [
     return { today, yest, ym: today.slice(0, 7), blank: key(new Date(base.getFullYear(), base.getMonth(), base.getDate() - 2)) };
   });
   await page.waitForTimeout(400);
-  /* 席1 の今日は扉・机（日記に書く・コピー・問い）・棚・いまごろ（構4b の二つめ・11月16日）。評価の言葉はそこにも出ない。 */
+  /* 席1 の今日は扉・机（日記に書く・コピー・問い）・（書いてあれば Daily Log）・棚・いまごろ。評価の言葉はそこにも出ない。 */
   const front = await page.evaluate(() => {
     const root = document.getElementById("screen-archive");
     return { kids: [...root.querySelector(".day-slide").children].map((e) => ["arc-season", "arc-desk", "arc-shelf", "day-main", "arc-then"].find((c) => e.classList.contains(c)) || e.className),
       text: root.innerText, add: !!document.querySelector("#dock .js-open-add") };
   });
-  t.check("席1 の今日は 扉（候の札）→ 机 → 棚・Daily Log は無く＋は日記の紙（11月24日）", front.kids.slice(0, 3).join() === "arc-season,arc-desk,arc-shelf" && !front.kids.includes("day-main") && front.add, front.kids.join(","));
+  t.check("書いていない今日の席1 は 扉（候の札）→ 机 → 棚・Daily Log は無く＋は日記の紙", front.kids.slice(0, 3).join() === "arc-season,arc-desk,arc-shelf" && !front.kids.includes("day-main") && front.add, front.kids.join(","));
   t.check("席1 の今日に評価の言葉が出ない", !FORBIDDEN.some((w) => front.text.includes(w)));
   /* ここから先の「空の日」は、書いていない過ぎた日（一昨日）の頁。 */
   await page.evaluate((d) => KN.screens.archive.goDay(d), days.blank);
@@ -238,7 +238,7 @@ const FORBIDDEN = [
   const hitsP = FORBIDDEN.filter((w) => pg.text.includes(w));
   t.check("頁の行に評価の言葉・割合が無い", pg.rows >= 5 && !hitsP.length && !/\d\s*[%％]/.test(pg.text), `${pg.rows} ${hitsP.join(",")}`);
   t.check("頁の行に赤い字が無い", !pg.red);
-  /* まん中（tasks の今日の面）の頭の頁（構4a）にも同じ見張り。時計を今日の 23:50 に置き、どの行も「いま」より上に。 */
+  /* 今日の頁（席1 の机の下）にも同じ見張り。時計を今日の 23:50 に置く。daily にはその記録の行を出さない。 */
   await page.clock.setFixedTime(await page.evaluate(() => { const t = new Date(); t.setHours(23, 50, 0, 0); return t.getTime(); }));
   await page.evaluate(() => {
     const S = KN.store, d = KN.util.todayKey(), W = KN.diaryPosts.TAG;
@@ -250,14 +250,18 @@ const FORBIDDEN = [
     KN.app.showScreen("todo");
   });
   await page.waitForTimeout(500);
+  const inDaily = await page.evaluate(() => { const r = document.getElementById("screen-todo"); return { rows: r.querySelectorAll(".pg-row").length, hit: (r.textContent.match(/起床|体重|60\.2|そば|日記/g) || []).join() }; });
+  t.check("daily に今日の記録（起床・体重・食事・日記）の行を出さない", !inDaily.rows && !inDaily.hit, JSON.stringify(inDaily));
+  await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); });
+  await page.waitForTimeout(500);
   const md = await page.evaluate(() => {
-    const p = document.querySelector("#screen-todo .tk-page");
+    const p = document.querySelector("#screen-archive .day-slide:not(.is-peek) .arc-log");
     if (!p) return null;
-    const red = [...p.querySelectorAll(".pg-row, .pg-row *")].some((e) => /rgb\((2[0-5]\d|1[89]\d), ([0-6]?\d), ([0-6]?\d)\)/.test(getComputedStyle(e).color));
+    const red = [...p.querySelectorAll(".pg-row, .pg-row *")].filter((e) => !e.closest(".arc-log-day")).some((e) => /rgb\((2[0-5]\d|1[89]\d), ([0-6]?\d), ([0-6]?\d)\)/.test(getComputedStyle(e).color));
     return { text: p.innerText, rows: p.querySelectorAll(".pg-row").length, red };
   });
   const hitsM = md ? FORBIDDEN.filter((w) => md.text.includes(w)) : [];
-  t.check("まん中の頁にも評価の言葉・割合・赤い字が無い", !!md && md.rows >= 4 && !hitsM.length && !/\d\s*[%％]/.test(md.text) && !md.red, JSON.stringify(md && { rows: md.rows, hitsM, red: md.red }));
+  t.check("今日の頁にも評価の言葉・割合・赤い字が無い", !!md && md.rows >= 4 && !hitsM.length && !/\d\s*[%％]/.test(md.text) && !md.red, JSON.stringify(md && { rows: md.rows, hitsM, red: md.red }));
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();

@@ -5,7 +5,7 @@
    - 一覧で ✓ を外すと表へ帰る。送りは動かない
    - 帯で 週 → 今日 と戻っても紙の頭から
    - 前日までのやることは表の中、間近の用事と今日の時刻なしのあいだ
-   - 「いま」より上の頁（構4a）は紙の頭。入ると帯の裏へ送る（用事が少ない日も送りきれる＝fitPage）。済ませた用事・「いま」より後は頁に出さない
+   - 今日の記録（起床・体重・食事・日記）と「1日の終わりを…過ぎます」は出さない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-done-rest.js */
 const { open, checker, toShop } = require("./lib");
@@ -50,13 +50,11 @@ const DAY = "2026-10-28";
     const box = (sel) => { const e = scr.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; };
     return {
       top: sc.scrollTop, band: box(".wk-faces").bottom,
-      done: box(".tl-done"), list: box(".tl-list"), road: box(".day-strip"), prev: box(".tl-row.is-prev"), page: box(".tk-page"),
-      pad: scr.querySelector(".tk-page") ? parseFloat(getComputedStyle(scr.querySelector(".tk-page")).paddingBottom) : 0,
-      pageText: (scr.querySelector(".tk-page") || {}).innerText || "",
+      done: box(".tl-done"), list: box(".tl-list"), road: box(".day-strip"), prev: box(".tl-row.is-prev"),
       rows: scr.querySelectorAll(".tl-done-row").length,
       titles: [...scr.querySelectorAll(".tl-list > li")].map((x) => (x.matches(".tl-now") ? "―" : (x.querySelector(".item-name") || {}).textContent)).join(" "),
       order: [...scr.querySelector(".day-slide").children]
-        .map((x) => ["tk-page", "tl-done-sec", "todo-day", "tk-side"].find((k) => x.classList.contains(k)) || "?").join(">"),
+        .map((x) => ["tl-done-sec", "todo-day", "tk-side"].find((k) => x.classList.contains(k)) || "?").join(">"),
     };
   });
   const near = (a, b, tol = 1.5) => a != null && b != null && Math.abs(a - b) <= tol;
@@ -125,28 +123,16 @@ const DAY = "2026-10-28";
   r = await read();
   c.check("前日までのやることは、間近の用事のあと・今日の時刻なしの前", r.titles === "― 書類を出す 下ごしらえ 夕ごはん ゴミ出し" && !!r.prev && r.top === 0, JSON.stringify(r));
 
-  /* ---- 「いま」より上の頁（構4a）：日記・事実がある今日は紙の頭に頁。入ると頁を帯の裏へ送り、表の頭が帯の下。
-     済ませた用事は頁に引かず下の一覧のまま（見比べの B）。「いま」より後の行（枠だけの夕食 19 時）は出さない。 ---- */
+  /* ---- 今日の記録は席1 の今日の頁へ。ここには出さず、紙の頭から始まる。一日の終わりを過ぎても、頭に一言を出さない ---- */
   await page.evaluate((day) => { const s = KN.store, W = KN.diaryPosts.TAG;
     s.setDayLog(day, { wake: "07:10", memo: `08:20${W}\n朝の字\n\n13:05${W}\n昼の字` });
-    s.addMeal({ day, time: null, slot: "dinner", items: [], memo: "おでん" }); }, DAY);
+    s.addWeight({ day, time: "07:00", kg: 60 });
+    s.addMeal({ day, time: null, slot: "lunch", items: [], memo: "おでん" });
+    s.addTodo({ title: "夜ふかし", due: day, time: "22:30", minutes: 120 }); }, DAY);
   await enter();
   r = await read();
-  c.check("頁は紙のいちばん上", r.order.startsWith("tk-page>todo-day") && !!r.page && r.page.bottom <= r.list.top, JSON.stringify(r));
-  c.check("頁は起床・「時刻 日記」の一行（本文は出さない）。済ませた用事と「いま」より後は出さない", /起床/.test(r.pageText) && /08:20\s*日記/.test(r.pageText) && /13:05\s*日記/.test(r.pageText)
-    && !/朝の字|昼の字|朝の支度|見学|洗濯|おでん/.test(r.pageText), r.pageText);
-  c.check("入ると頁は帯の裏、表の頭が帯の下", r.top > 0 && near(r.page.bottom - r.pad, r.band, 2) && r.list.top >= r.band - 1, JSON.stringify(r));
-  /* 用事が一件も無い日（表が短い）も、頁は隠れて開く——下に余白が足される。中身が増えれば余白は要らない。 */
-  const all = await page.evaluate(() => { const was = KN.store.get().todos; KN.store.update((st) => { st.todos = []; }); return was; });
-  await enter();
-  const bare = await read();
-  c.check("用事の無い日も、頁は帯の裏に隠れて開く", bare.top > 0 && near(bare.page.bottom - bare.pad, bare.band, 2), JSON.stringify(bare));
-  await page.evaluate((was) => KN.store.update((st) => { st.todos = was; }), all);
-  await enter();
-  await page.evaluate(() => { KN.app.scrollerOf(document.getElementById("screen-todo")).scrollTop = 0; });
-  await page.waitForTimeout(200);
-  r = await read();
-  c.check("上へ戻すと頁が出る（畳まない）", r.page.top >= r.band - 1 && r.page.top - r.band < 40, JSON.stringify(r));
+  const text = await page.evaluate(() => document.querySelector("#screen-todo .day-slide").innerText);
+  c.check("記録の行も「過ぎます」も出さず、紙の頭から", r.top === 0 && r.order === "todo-day>tk-side>tl-done-sec" && /夜ふかし/.test(text) && !/起床|体重|おでん|日記|朝の字|過ぎます/.test(text), JSON.stringify([r.order, r.top, (text.match(/起床|体重|おでん|日記|朝の字|過ぎます/g) || []).join()]));
 
   c.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();

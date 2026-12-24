@@ -752,6 +752,11 @@
      ③ Daily Log — その日あったこと・したこと
      ================================================================ */
 
+  /* 「何も書いていない日」は、記録が無い日だけではない（日記の紙を開いて閉じると ensureDayLog が空の一件を置く）。
+     有無ではなく中身で見分ける。本文を外した行（印）は、本文のある日。 */
+  const blankLog = (d) => !String(d.memo || "").trim() && !d.wake && !d.sleep && !store.memoOut(d);
+  const wroteOn = (day) => { const d = store.dayLog(day); return !!d && !blankLog(d); };
+
   function dailyLog(ym, day) {
     /* **その日ぶんだけ**を紙に出します（設定で月ぜんぶにも戻せます）。
 
@@ -769,16 +774,9 @@
     /* 記録の無い日は、**空の一行**を作って出します。`isBlank` を立てて
        おくのは、`createdAt` の有無で見分けると取りこぼすから——古い記録は
        持っていないことがあります。 */
-    /* 「何も書いていない日」は、**記録が無い日だけではありません。**
-       日記の紙を開いて何も書かずに閉じると、`ensureDayLog` が空の一件を
-       置いていきます。それを「ある日」として描くと、意味のない横棒が
-       四つ並びました——「20 日　—　起床 - ・ 就寝 -　作成 -」。
-       決めごとは「書いていない日は、起床・就寝も帳簿も出さない」なので、
-       **有無ではなく中身で見分けること。** */
-    // 本文を外した行（印）は、本文のある日です。
-    const blank = (d) => !String(d.memo || "").trim() && !d.wake && !d.sleep && !store.memoOut(d);
+    // 書いていない日は、起床・就寝も帳簿も出さない（blankLog）。
     const days = (only && !mine.length ? [{ date: only, memo: "", isBlank: true }] : mine)
-      .map((d) => (d.isBlank || blank(d)) ? Object.assign({}, d, { isBlank: true }) : d);
+      .map((d) => (d.isBlank || blankLog(d)) ? Object.assign({}, d, { isBlank: true }) : d);
     const sec = node(html`
       <section class="arc-log">
         <header class="arc-log-head">
@@ -1410,9 +1408,9 @@
     const t = new Date(iso);
     return isNaN(t) ? {} : { day: U.dayKey(t), clock: `${pad2(t.getHours())}:${pad2(t.getMinutes())}` };
   }
-  function pageOf(d, items, noDone) {
+  function pageOf(d, items) {
     const day = d.date;
-    const feed = store.dayFeed(day).filter((f) => !noDone || f.src !== "todo");
+    const feed = store.dayFeed(day);
     const byId = new Map(store.get().todos.map((t) => [t.id, t]));
     const times = S().showDayTimes !== false;
     const w = store.weightOfDay(day);
@@ -1447,55 +1445,19 @@
     }
   }
 
-  /* 「いま」の線と、線の下の今日のこれから（構3②③・README 6.3・6.1）。今日の頁だけ。線は時刻の丸薬・線・筆だけ
-     （残り・割合は足さない。予定が無い日は線と筆だけ）。これからは今の時間割と同じ並び（KN.plan.buildDay。今日済ませた
-     ものも渡して、これからの時間を食べさせない）。過ぎてもまだの用事も線の下（赤くしない）。丸＝やることの済ませる（tick）、
-     押す＝用事の紙。動かす・詰める・長さは無い。置き直しは分の拍（nowTick）で、並びが替わる分（data-next）に来たときだけ。 */
-  const nowMin = () => { const t = new Date(); return t.getHours() * 60 + t.getMinutes(); };
-  const rankOf = (x) => (x.kind === "sleep" && x.min < 300 ? x.min + 1440 : x.min);   // 就寝の 0〜5時は夜の続き（day-page の night）
-  /* まん中の頁（構4a・shots/vision/stages.md 構4）：tasks の今日の面の頭に、「いま」より上を daily の頁と同じ行で（組み・道具も同じ）。
-     切り目は時計（「いま」より後の時刻の行と、あとから・足もとから下を切る）。頭の日付と育休だけの一件・足もとは出さない（日付は題が言う）。鍵のあいだ・本文を読めない日は
-     daily と同じく頁を組まない（面は覆わない）。済ませた用事は面の下の「済ませたもの」が持つ（MID_DONE＝false。✓で戻す口が
-     あるので。見比べ shots/vision/09-4a-compare.jpg の B）。 */
-  const MID_DONE = false;
-  const midReadable = (d) => diaryBody() === "ok" && !outText(d);   // 本文を出さない頁なので、日記の鍵では消さない
-  const midDay = (day) => Object.assign({ date: day, memo: "" }, store.dayLog(day) || {});
-  function midCut(list) {
-    const m = nowMin();
-    /* 鍵が閉じているあいだは、食事のメモと体重の行も組まない（日記の頁と同じ）。 */
-    const shut = diaryShut();
-    const rows = list.filter((x) => x.zone !== "foot" && !(x.kind === "head" && stampOnly(x.post.text))
-      && !(shut && (x.kind === "meal" || x.kind === "weight")));
-    const cut = rows.findIndex((x) => x.zone === "end" || (x.zone === "time" && rankOf(x) > m));
-    return cut < 0 ? rows : rows.slice(0, cut);
-  }
-  /** まん中の頁の行（無ければ null）。 */
-  function midPage(day) {
-    const d = midDay(day);
-    const row = midReadable(d) && chatRow(d, true, true);
-    return row && row.querySelector(".pg-row") ? row : null;
-  }
-  /** まん中の頁の組み直しの印（tasks の sheetDigest が足す）。 */
-  function midSig(day) {
-    const d = midDay(day);
-    return midReadable(d) ? JSON.stringify(midCut(pageOf(d, KN.diaryPosts.parse(d.memo || ""), !MID_DONE))) : "";
-  }
-
   /** 左の列の日付（その日の刷り色の数字と曜、天気のある日は天気）。 */
   const dayCell = (key) => { const t = U.dayDate(key); return html`<span class="arc-log-day" data-ink="${U.inkOf(key)}"><b>${t ? String(t.getDate()) : ""}</b><i>${t ? U.weekdayJa(key) : ""}</i>${wxOf(key)}</span>`; };
 
   /** 時刻ごとの日記を頁の行に（構1・README 6.1・6.4）。左の列に時刻、右に中身。
       よかったことは字の下の罫が刷り色、済ませたこと・事実は一行。箱は持たない。言葉の行を押すと道具（直す・写す・ノートへ移す）。
       本文の字は足し引きせず、切って並べるだけ。本文がまだ無い日も、一日ぶんなら頭の日付と育休の行。 */
-  function chatRow(d, one, mid) {
+  function chatRow(d, one) {
     const items = KN.diaryPosts.parse(d.memo || "");
-    const list = pageOf(d, items, mid && !MID_DONE);
+    const list = pageOf(d, items);
     /* 一日ぶんの頁では、日付は頭が言う（天気のある日だけ、左の列に）。 */
     const cell = one && !wxOf(d.date) ? "" : dayCell(d.date);
     const post = (x, first) => {
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
-      /* まん中（席3）は本文を出さず「時刻 日記」の一行（押すとその一件の直す紙）。 */
-      if (mid) return html`<button type="button" class="pg-row is-fact is-diary-at ${x.brk ? "is-brk" : ""}" data-k="${x.k}" aria-label="${p.mark ? x.at : ""} 日記を編集"><span class="pg-at">${p.mark ? x.at : ""}</span><span class="pg-body">日記</span></button>`;
       const tools = !(!p.mark && stampOnly(p.text));
       return html`
         <span class="arc-post pg-row is-folded ${p.mark ? "" : "is-head"} ${good ? "is-good" : ""} ${x.brk ? "is-brk" : ""}" data-k="${x.k}" data-key="${d.date}|${p.start}"
@@ -1508,15 +1470,15 @@
               ><button type="button" class="arc-post-act js-post-copy">${icon("copy")}<span>コピー</span></button
               ><button type="button" class="arc-post-act js-post-move">${icon("notes")}<span>ノートに移動</span></button></span>` : ""}</span></span>`;
     };
-    const rows = mid ? midCut(list) : list.filter((x) => x.zone !== "foot");
-    const foot = list.filter((x) => !mid && x.zone === "foot").map((x) => x.kind === "steps" ? `歩数 ${Math.round(x.steps).toLocaleString()}歩`
+    const rows = list.filter((x) => x.zone !== "foot");
+    const foot = list.filter((x) => x.zone === "foot").map((x) => x.kind === "steps" ? `歩数 ${Math.round(x.steps).toLocaleString()}歩`
       : x.kind === "weight" ? `体重 ${x.kg}kg` : `睡眠 ${sleepLabel(x.sleepMin)}`);
     const hasPost = items.length > 0;
-    const firstHead = !mid && rows.length && rows[0].kind === "head";
+    const firstHead = rows.length && rows[0].kind === "head";
     const row = node(html`
-      <div class="arc-log-row is-chat is-page ${mid ? "is-mid" : ""} ${d.date === U.todayKey() ? "is-today" : ""}" data-day="${d.date}">
+      <div class="arc-log-row is-chat is-page ${d.date === U.todayKey() ? "is-today" : ""}" data-day="${d.date}">
         <span class="arc-log-text">
-          <span class="arc-posts">${firstHead || mid || (hasPost && !cell) ? "" : html`<span class="pg-row is-day"><span class="pg-at">${cell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
+          <span class="arc-posts">${firstHead || (hasPost && !cell) ? "" : html`<span class="pg-row is-day"><span class="pg-at">${cell}</span>${hasPost ? html`<span class="pg-body"></span>` : html`<span class="pg-body">${one ? html`<span class="arc-log-stamp">${dailyStamp(d.date).trim()}</span>` : ""}<span class="arc-post is-blank" data-k="-1"><span class="arc-post-body"><span class="arc-post-text" role="button" tabindex="0">${icon("edit")}この日のことを書く</span></span></span></span>`}</span>`}${rows.map((x, i) => (x.post ? post(x, i === 0 && firstHead) : pgFact(x)))}</span>
           ${foot.length ? html`<span class="pg-foot">${foot.join("　")}</span>` : ""}
         </span>
       </div>
@@ -1533,11 +1495,6 @@
     row.querySelectorAll("button.pg-row[data-src]").forEach((el) => el.addEventListener("click", () => {
       KN.motion.fire("select");
       KN.app.showScreen(el.dataset.src === "todo" ? "todo" : "list");
-    }));
-    row.querySelectorAll("button.is-diary-at").forEach((el) => el.addEventListener("click", () => {
-      const x = items[Number(el.dataset.k)];
-      if (diaryShut()) { askDiary(); return; }   // 本文が開く紙なので、鍵が閉じていれば開けてから（もう一度押す）
-      if (x) openPost(d.date, x);
     }));
     /* 選んでいるあいだは押したことにしない（選んだそばから選択が消えないように）。 */
     const selecting = (el) => {
@@ -2272,12 +2229,13 @@
     const el = node(html`<div class="day-slide m-in" data-ink="${U.inkOf(day)}"></div>`);   // 刷り色は紙が持つ（めくるとき、隣の日は隣の日の色で入ってくる）
     /* 二段の器：電話は一列（候の札 → 書く口 → Daily Log → いまごろ）、中身 768px からは左に書く口と Daily Log、
        右に候の札といまごろ（CSS の grid。紙を払う幅は変えない）。 */
-    /* 今日（一日ぶん）は扉・机・棚・いまごろ（構4b）。過ぎた日も同じ形で、机の下に Daily Log（docs/daily.md「章の扉・棚」）。 */
-    const front = day <= U.todayKey() && oneDayLog(), past = front && day < U.todayKey();
+    /* 今日と過ぎた日（一日ぶん）は扉・机・Daily Log・棚・いまごろ（docs/daily.md「章の扉・棚」）。今日の Daily Log は、書いたものが
+       ある日だけ——書いていない今日の口は机が持つ。 */
+    const front = day <= U.todayKey() && oneDayLog(), logged = front && (day < U.todayKey() || wroteOn(day));
     const season = seasonCard(day);
     if (season) el.append(season);
     const log = () => { const main = node(html`<div class="day-main"></div>`); main.append(dailyLog(ym, day)); return main; };
-    if (front) { el.classList.add("is-front"); el.append(todayDesk(day)); if (past) { el.classList.add("is-past"); el.append(log()); } el.append(shelfOf(day)); }
+    if (front) { el.classList.add("is-front"); el.append(todayDesk(day)); if (day < U.todayKey()) el.classList.add("is-past"); if (logged) { el.classList.add("has-log"); el.append(log()); } el.append(shelfOf(day)); }
     else el.append(log());
     const then = imaCard(day);
     if (then) el.append(then);
@@ -2413,7 +2371,6 @@
 
   KN.screens.archive = { mount, render, prepare, onEnter, dockButton, day: () => bound || focusDay(),
     goDay: (d, turn) => (turn ? goDayTo : landDay)(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
-    midPage, midSig,   // midPage・midSig：tasks の今日の面の頭（構4a）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
     pen: (day) => openPost(day, null) };   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙

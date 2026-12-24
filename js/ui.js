@@ -1607,8 +1607,8 @@
     if (calm && !leaving) return () => {};
     /* 位置は**送る器の窓から**測る（画面の上からではなく）。暦が伸びると紙ごと下がり、それは #panes の動きが補う——
        画面の上から測ると、動いていない行まで動いたと読んで二重に補い、行だけが一日の帯の上へ跳んでから
-       違う速さで戻る。入れ物（host）から測るのも違う：済ませた行が上の頁へ入って
-       送り位置を合わせる道（screen-todo の doneRest）で、画面では動いていない行を動いたと読む。 */
+       違う速さで戻る。入れ物（host）から測るのも違う：送り位置を合わせた
+       ときに、画面では動いていない行を動いたと読む。 */
     const scroller = () => {
       const scr = host.closest && host.closest(".screen");
       const sc = scr && KN.app && KN.app.scrollerOf ? KN.app.scrollerOf(scr) : null;

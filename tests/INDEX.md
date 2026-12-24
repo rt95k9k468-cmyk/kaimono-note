@@ -94,7 +94,6 @@
 | `shelf.js` | 五つの状態と「見直す」（3.0 の B1、2026年10月6日、docs/todo-items.md の「五つの状態」… |
 | `still-js.js` | JS の動きも「動きを減らす」に従う（design-review 10節の P7）：JS に behavior:"sm… |
 | `slips.js` | 置き直しの回数と選択肢（3.0 の B2、2026年10月6日、docs/todo-timeline.md の「置き直… |
-| `refit.js` | 組み直し（3.0 の B3、2026年10月6日、docs/todo-timeline.md の「組み直し」）。 |
 | `ai-unfold.js` | AI とほどく（3.0 の C1、2026年10月6日、docs/todo-items.md の「AI とほどく」）。 |
 | `season-beat.js` | 季節の変わり目の一拍（N7）・候の初日の扉（構7④）。 |
 | `season-art.js` | 季節の絵（3.0 の E1、2026年10月6日、docs/daily.md の「季節の絵」・docs/season-… |

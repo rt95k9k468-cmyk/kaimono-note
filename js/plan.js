@@ -304,10 +304,6 @@
                   atMin: edge, untilMin: dayEnd, minutes: dayEnd - edge });
     }
 
-    /* 溢れ。**分のまま**で測ります——「HH:MM」に直してから引くと、
-       24時をまたいだ日に折り返して 0 になります（実際そうなりました）。 */
-    const last = sorted.length ? Math.max(...sorted.map((i) => i.untilMin)) : dayStart;
-
     /* 空きは二つ数えます。
 
        freeTotal … 一日ぜんぶの空き。
@@ -330,63 +326,14 @@
       free,
       freeTotal: free.reduce((n, f) => n + f.minutes, 0),
       freeAhead: ahead,
-      over: Math.max(0, last - dayEnd),
     };
-  }
-
-  /* ---------------- 組み直し（docs/todo-timeline.md の「組み直し」） ----------------
-
-     今日の残り（いま〜一日の終わり）に、まだの用事が入るかを見積もります。**何も書きません**
-     （書くのは本人が「この形にする」を押したとき。store.applyRefit）。
-     - 動かさないもの：時刻の決まったこれからの用事・くり返し。残りの時間から、重なるぶんを引くだけ。
-     - 入れるもの：時刻なし・時刻を過ぎたもの。期限が近いもの（7日以内、近い順）→ いまの並び順で、
-       **入るところまで**（入らないものが出たら、そこから後ろは全部「入らない」。並びの意味を崩さない）。
-     - 長さは minutesOf（決めた長さ → いつもの長さ → 30分）。 */
-  function refit(day, todos, opts) {
-    const o = opts || {};
-    const now = toMin(o.now) != null ? toMin(o.now) : 0;
-    const end = toMin(o.end) != null ? toMin(o.end) : toMin(DEFAULT_END);
-    const plan = buildDay(day, todos, { start: o.start, end: o.end, now: o.now });
-    let busy = 0;
-    const flex = [];
-    plan.items.forEach((it, k) => {
-      const t = it.todo;
-      if (t.done || t.archived || t.trace) return;
-      const len = minutesOf(t);
-      const timed = U.isTime(t.time);
-      const passed = timed && toMin(t.time) + len <= now;
-      if (t.repeat || (timed && !passed)) {
-        /* 時刻のあるものは、残りの時間と重なるぶん。時刻の無いくり返し（毎晩の…）は、組み立てでは
-           ほかの用事に押されて一日の外へ出ることがあるので、まだなら長さをそのまま引く。 */
-        if (!timed) { if (!passed) busy += len; return; }
-        const a = toMin(t.time);
-        busy += Math.max(0, Math.min(end, a + len) - Math.max(now, a));
-        return;
-      }
-      flex.push({ todo: t, minutes: len, k });
-    });
-    const soon = U.shiftDay(day, 7);
-    const near = (t) => (t.deadline && t.deadline <= soon ? t.deadline : null);
-    flex.sort((a, b) => {
-      const da = near(a.todo), db = near(b.todo);
-      if (da && db) return da.localeCompare(db) || a.k - b.k;
-      if (da || db) return da ? -1 : 1;
-      return a.k - b.k;
-    });
-    const avail = Math.max(0, end - now - busy);
-    let left = avail, full = false;
-    const fit = [], out = [];
-    flex.forEach((f) => {
-      if (!full && f.minutes <= left) { fit.push(f); left -= f.minutes; } else { full = true; out.push(f); }
-    });
-    return { avail, busy, left, fit, out };
   }
 
   /* ---------------- 詰める（Sorted のオートスケジュールに当たる。docs/todo-timeline.md の「詰める」） ----------------
 
      並びの順に、始める時刻から一つずつ置き、あいだに「ゆとり」を空けます。動かさないもの（予定・くり返し・
      毎朝毎晩・今回は動かさないと選んだもの）はよけます。一日の終わりに入らないものが出たら、そこから後ろは
-     全部「入らない」（組み直しと同じ。並びの意味を崩さない）。**何も書きません**——書くのは本人が
+     全部「入らない」（並びの意味を崩さない）。**何も書きません**——書くのは本人が
      「この時刻にする」を押したとき（store.applyFill）。上の「導いた時刻は保存しない」の例外は、その一押しだけ。 */
 
   /** 詰めるで動かすもの：その日のまだのやること。予定・くり返し・毎朝毎晩・写しは動かさない。 */
@@ -494,7 +441,7 @@
 
   KN.plan = {
     loadOf, calLoad,
-    buildDay, wholeDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
+    buildDay, wholeDay, humanSpan, toMin, toTime, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };
 })();

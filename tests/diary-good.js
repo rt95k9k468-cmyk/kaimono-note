@@ -43,11 +43,11 @@ const AT = new Date(2026, 9, 6, 12, 34);
   };
   const said = () => page.evaluate(() => [...document.querySelectorAll(".toast-msg")].map((x) => x.textContent).join("|"));
   /* 直す・写す・ノートへ移すは、言葉の行を押すと出る道具（構1）。開いていれば押し直さない。 */
-  /* 今日の日記は席3 の頭に「時刻 日記」の一行だけ（押すとその一件の直す紙）。全文のコピーは席1 の机（11月16日）。 */
-  const edit = (k) => page.click(`#screen-todo .tk-page .is-diary-at[data-k="${k}"]`);
-  const posts = () => page.evaluate(() => [...document.querySelectorAll("#screen-todo .tk-page .is-diary-at")]
-    .map((p) => ({ at: p.querySelector(".pg-at").textContent, text: p.querySelector(".pg-body").textContent,
-      page: document.querySelector("#screen-todo .tk-page").textContent })));
+  /* 今日の日記は席1 の机の下（daily には出さない）。全文のコピーも席1 の机。 */
+  const toLog = async () => { await page.evaluate(() => { KN.app.showScreen("archive"); KN.screens.archive.goDay(KN.util.todayKey()); }); await page.waitForTimeout(400); };
+  const edit = async (k) => { await toLog(); const p = `#screen-archive .day-slide:not(.is-peek) .arc-post[data-k="${k}"]`; await page.click(`${p} .arc-post-text`); await page.click(`${p} .js-post-edit`); };
+  const posts = async () => { await toLog(); return page.evaluate(() => [...document.querySelectorAll("#screen-archive .day-slide:not(.is-peek) .arc-post[data-k]")]
+    .map((p) => ({ at: (p.querySelector(".arc-post-at") || {}).textContent || null, text: p.querySelector(".arc-post-text").textContent, good: p.classList.contains("is-good") }))); };
 
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(500);
@@ -82,8 +82,8 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await closeSheet();
   t.check("閉じたら「保存しました」", /保存しました/.test(await said()), await said());
   const p1 = await posts();
-  /* 今日の頁は席3 の頭（頭の日付だけの一件は出さない）。本文も印も見せない。 */
-  t.check("席3 の頁は「12:34 日記」の一行・本文と印は見せない", p1.length === 1 && p1[0].at === "12:34" && p1[0].text === "日記" && !/よい字|よかった/.test(p1[0].page), JSON.stringify(p1));
+  const last = p1[p1.length - 1];
+  t.check("今日の頁の一件はよかったことの罫・印は見せない", !!last && last.at === "12:34" && last.text === "よい字" && last.good, JSON.stringify(p1));
 
   /* ---- 書いてから札を押しても、その一件に印。押し直せば外れる ---- */
   await pen(page);

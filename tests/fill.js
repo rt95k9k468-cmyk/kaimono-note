@@ -96,6 +96,7 @@ const YESTERDAY = "2026-11-10";
         `${li.querySelector(".fill-at").textContent.trim()} ${li.querySelector(".fill-t").textContent.trim()}`),
       out: [...s.querySelectorAll(".refit-row")].map((row) =>
         `${row.querySelector(".carry-title").textContent.trim()}:${((row.querySelector('.chip[aria-pressed="true"]') || {}).textContent || "").trim()}`),
+      where: [...s.querySelectorAll(".refit-row .chip")].map((x) => x.textContent.trim()),
       text: s.textContent,
     };
   });
@@ -117,6 +118,13 @@ const YESTERDAY = "2026-11-10";
   c.check("長さを決めていないものに印（え）", JSON.stringify(r.guessed) === '["え"]', JSON.stringify(r.guessed));
   c.check("動かさない：薬 13:30・会議 14:00", JSON.stringify(r.fixed) === '["13:30 薬","14:00 会議"]', JSON.stringify(r.fixed));
   c.check("入らないものの行き先は既定で明日", JSON.stringify(r.out) === '["あ:明日"]', JSON.stringify(r.out));
+  c.check("行き先は 明日・別の日・日付なし・いつか・今日は半分だけ・手順に分ける", r.where.join() === "明日,別の日,日付なし,いつか,今日は半分だけ,手順に分ける", r.where.join());
+  const half = await page.evaluate(([id, day]) => {
+    const S = KN.store, g = () => { const t = S.getTodo(id); return [t.due, t.time, t.minutes].join(); }, was = g();
+    const undo = S.applyFill({ day, times: [], events: [], outs: [{ id, to: "half" }], gap: 5, guess: 30 }), now = g();
+    undo(); return [was, now, g()];
+  }, [ids.a, TODAY]);
+  c.check("半分：今日のまま長さだけ半分・元に戻る", half[0] === `${TODAY},,60` && half[1] === `${TODAY},,30` && half[2] === half[0], JSON.stringify(half));
   c.check("評価の言葉を出さない", !/遅れ|失敗|先送り|詰め込み|無理|!|！/.test(r.text), r.text);
   await page.keyboard.press("Escape");
   await wait(500);
