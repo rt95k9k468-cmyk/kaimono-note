@@ -302,6 +302,7 @@ JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書�
 | `BACK_FLING_V`・`BACK_FLING_MIN` | 0.4px/ms・10px | **閉じる払い**：紙（ui.js） |
 | `AXIS` | 6px | 向きを決める：day-swipe の横・cal-swipe・edge-back・cal-peek |
 | `WHEEL_ROW` | 40px | 車輪の一行（`.note-wheel-row` の高さと同じ） |
+| `REPEAT` | 500ms | 押し続けると続けて効く（⌫・−／＋。`motion.js` の `REPEAT` の一覧だけ。押すたびに組み直す面があるので、続きは「いまその場所に居る同じ名の釦」を押す） |
 
 - 払いが二つなのは身ぶりの意味が違うから（送るは軽く、閉じる・戻るは少し重く）。それ以上は分けない。
 - 同じ名前でも別の意味のものは残す：手順の丸の長押し 500（screen-todo の `HOLD_MS`）・キーボードを

@@ -1719,7 +1719,12 @@
        押さえてから始まります（iOS の長押しはおよそ 0.5 秒）。じっと
        していた時間そのものが、二つを分けるいちばん確かな印です。 */
     const HOLD = 260;
-    let y0 = 0, x0 = 0, t0 = 0, live = false, from = null, stirred = false, held = false;
+    let y0 = 0, x0 = 0, t0 = 0, live = false, from = null, stirred = false, held = false, reading = false;
+    /* 鍵盤の上の端（自前の鍵盤が出ていれば、その頭）。 */
+    const edge = () => {
+      const v = window.visualViewport, pad = KN.keypad.isOpen() && document.querySelector(".keypad");
+      return pad ? pad.getBoundingClientRect().top : v ? v.offsetTop + v.height : Infinity;
+    };
 
     document.addEventListener("touchstart", (e) => {
       live = e.touches.length === 1 && document.documentElement.classList.contains("kb-open");
@@ -1729,6 +1734,7 @@
       t0 = Date.now();
       stirred = false;
       held = false;
+      reading = false;
       from = e.target;
     }, { passive: true });
 
@@ -1752,13 +1758,15 @@
         return;
       }
       if (dy < DROP) return;
-      live = false;
       // 選んでいる最中なら、その指はコピーの途中です（上の isSelectingText）。
-      if (isSelectingText()) return;
+      if (isSelectingText()) { live = false; return; }
       /* 指の下にまだ動かせるものがあるなら、それは読み返しているのであって、
          キーボードを払っているのではありません。長いメモを読み直すたびに
-         キーボードが落ちると、打ち直すのに毎回入り直すことになります。 */
-      if (canScroll(from, dy)) return;
+         キーボードが落ちると、打ち直すのに毎回入り直すことになります。
+         ただし、その指が鍵盤の上の端まで来たら、しまう手つき（純正のメモと同じ）。 */
+      reading = reading || canScroll(from, dy);
+      if (reading && e.touches[0].clientY < edge()) return;
+      live = false;
       if (el && el.blur) el.blur();
     }, { passive: true });
 

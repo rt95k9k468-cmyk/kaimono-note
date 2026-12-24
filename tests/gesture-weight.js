@@ -507,6 +507,38 @@ const { open, checker, toShop } = require("./lib.js");
   await say(2); await wait(400); const b1 = await spotOf(".toast-msg"); await T("touchStart", b1); await trail(b1, { x: b1.x + 130, y: b1.y + 4 }); await T("touchEnd"); await wait(600); const t3 = await toastNow();
   c.check("下に出る一言：少しだけなら戻り、下か横へ払えば下がる（元に戻すは押されない）", t1.n === 1 && t1.y === t0.y && !t1.undo && !t2.n && !t2.undo && !t3.n && !t3.undo, JSON.stringify({ t0, t1, t2, t3 }));
 
+  /* 打っている最中に、読み返す指が鍵盤の上の端まで来たら、鍵盤をしまう（途中では しまわない）。鍵盤は見立て（上の端 500px）。 */
+  await tp.evaluate(() => {
+    const box = document.createElement("div"); box.id = "kb-try"; box.style.cssText = "position:fixed;inset:0;overflow:auto;background:#fff;z-index:9999";
+    box.innerHTML = '<textarea style="position:sticky;top:20px;height:60px;font-size:16px"></textarea><div style="height:3000px"></div>';
+    document.body.append(box); box.scrollTop = 900; box.firstChild.focus({ preventScroll: true });
+    window.__vv = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => ({ offsetTop: 0, height: 500, width: 428, scale: 1, addEventListener() {}, removeEventListener() {} }) });
+  });
+  await wait(300);
+  const typing = () => tp.evaluate(() => ({ kb: document.documentElement.classList.contains("kb-open"), on: document.activeElement === document.querySelector("#kb-try textarea") }));
+  const kb0 = await typing(), kq = { x: 200, y: 260 };
+  await T("touchStart", kq); await trail(kq, { x: 200, y: 470 }); await wait(80); const kb1 = await typing(); await trail({ x: 200, y: 470 }, { x: 200, y: 540 }); await wait(80); const kb2 = await typing(); await T("touchEnd"); await wait(200);
+  await tp.evaluate(() => { document.querySelector("#kb-try").remove(); if (window.__vv) Object.defineProperty(window, "visualViewport", window.__vv); else delete window.visualViewport; }); await wait(200);
+  c.check("打っている最中：読み返す指では しまわず、鍵盤の上の端まで来たら しまう", kb0.kb && kb0.on && kb1.on && !kb2.on, JSON.stringify({ kb0, kb1, kb2 }));
+
+  /* 押し続けると続けて効く：＋は数が、⌫ は字が。離した指の click は余計に効かず、釦ごと消えたら止まる。 */
+  const midOf = (sel) => tp.evaluate((s) => { const e = [...document.querySelectorAll(s)].filter((x) => x.getClientRects().length).pop(), r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel);
+  const press = async (sel, ms) => { await T("touchStart", await midOf(sel)); await wait(ms); await T("touchEnd"); await wait(260); };
+  await tp.evaluate(() => KN.screens.diet.openDrinkSheet(KN.util.todayKey())); await wait(700);
+  await tp.evaluate(() => document.querySelector("#sheet-root .drink-fav .chip").click()); await wait(300);
+  const cups = () => tp.evaluate(() => { const v = document.querySelector("#sheet-root .drink-pick .stepper-value"); return v ? parseInt(v.textContent, 10) : 0; });
+  const nTap = [await cups()]; await press("#sheet-root .drink-pick .js-plus", 60); nTap.push(await cups());
+  await press("#sheet-root .drink-pick .js-plus", 1150); const nHold = await cups(); await wait(400); const nRest = await cups();
+  await press("#sheet-root .drink-pick .js-minus", 500 + 160 * (nHold + 3)); const nGone = await cups();
+  c.check("＋を押し続けると続けて増え、離せば止まる。−は無くなれば止まる", nTap[1] === nTap[0] + 1 && nHold >= nTap[1] + 3 && nHold <= nTap[1] + 6 && nRest === nHold && nGone === 0, JSON.stringify({ nTap, nHold, nRest, nGone }));
+  await tp.keyboard.press("Escape"); await wait(700);
+  await tp.evaluate(() => { const i = document.createElement("input"); i.id = "pad-try"; i.className = "input"; i.value = "1234567890"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); i.setSelectionRange(10, 10); }); await wait(500);
+  const typed = () => tp.evaluate(() => document.querySelector("#pad-try").value.length);
+  await press(".keypad .js-back", 60); const del1 = await typed(); await press(".keypad .js-back", 900); const del2 = await typed(); await wait(300); const del3 = await typed();
+  await tp.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await wait(400);
+  c.check("⌫ を押し続けると続けて消え、離せば止まる（軽く押せば一字だけ）", del1 === 9 && del2 <= 6 && del2 >= 3 && del3 === del2, JSON.stringify({ del1, del2, del3 }));
+
   /* からだの推移：なぞると、いちばん近い日の値が出る（日はめくれない）。 */
   await tp.evaluate(() => { const S = KN.store, U = KN.util; for (let i = 6; i >= 0; i--) S.addWeight({ day: U.shiftDay(U.todayKey(), -i), kg: 70 + i / 10, meal: "before" }); KN.app.showScreen("diet"); });
   await wait(900);

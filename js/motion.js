@@ -859,6 +859,52 @@
     });
   }, true);
 
+  /* ---------------------------------------------------------------
+     押し続けると、続けて効くもの（⌫・−／＋）。鍵盤の削除や、数の増減と同じ
+
+     押すたびに組み直す面があるので、続きは**いまその場所に居る、同じ名の釦**を押す。離した指の
+     click は捨てる（一つ余計に効かない）。指が外れたら、そこで止まる。
+     --------------------------------------------------------------- */
+  const REPEAT = ".key-back, .lock-key.is-back, .stepper-btn";
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.isPrimary && e.button === 0 && e.target.closest && e.target.closest(REPEAT);
+    if (!b) return;
+    const from = e.target, name = b.getAttribute("aria-label"), x = e.clientX, y = e.clientY;
+    const here = () => {
+      const at = document.elementFromPoint(x, y), t = at && at.closest(REPEAT);
+      return t && !t.disabled && t.getAttribute("aria-label") === name ? t : null;
+    };
+    let on = null, ran = false, over = false;
+    const again = () => {
+      const t = here();
+      if (!t) return;
+      ran = true;
+      t.click();
+      if (on) on.classList.remove("is-act");
+      if (over) return;
+      on = here();
+      if (on) on.classList.add("is-act");
+      tm = setTimeout(again, t.matches(".stepper-btn") ? 160 : 90);
+    };
+    let tm = setTimeout(again, KN.gesture.REPEAT);
+    const move = (ev) => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 24) end(); };
+    const ends = ["pointerup", "pointercancel", "blur"];
+    const end = (ev) => {
+      if (ev && ev.type === "blur" && ev.target !== window) return;   // 押した釦が組み直しで消えると、その焦点が外れた知らせも来る
+      over = true;
+      clearTimeout(tm);
+      if (on) on.classList.remove("is-act");
+      ends.forEach((k) => window.removeEventListener(k, end, true));
+      window.removeEventListener("pointermove", move, true);
+      ["touchend", "touchcancel"].forEach((k) => from.removeEventListener(k, end));
+      if (ran) eatClick();
+      ran = false;
+    };
+    ends.forEach((k) => window.addEventListener(k, end, true));
+    window.addEventListener("pointermove", move, true);
+    ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
+  }, true);
+
   KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
@@ -868,6 +914,7 @@
     HOLD: 380,             // これだけ押さえたら持ち上がる（並べ替え・時間割・道）
     HOLD_SLOP: 8,          // その前にこれ以上動いたら、ただの送り
     PEEK: 240,             // 押さえたまま止まっていたら、小窓が出る（持ち上げた行・⋯）
+    REPEAT: 500,           // これだけ押し続けたら、続けて効きはじめる（⌫・−／＋）
     FLING_V: 0.35,         // 行き先へ送る払い：短くても、これだけ速ければ行く（px/ms）
     FLING_MIN: 8,          // ただし、まったく動いていないものは払いではない（px）
     BACK_FLING_V: 0.4,     // 閉じる・戻る払い（px/ms）

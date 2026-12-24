@@ -5173,7 +5173,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .is-reading .hl-read { opacity: 1; }
 .hl-read-line { position: absolute; top: 0; bottom: 11.1%; width: 1px; translate: -50% 0; background: var(--c-text); }
 .hl-read-dot { position: absolute; width: 11px; height: 11px; translate: -50% -50%; border-radius: 50%; background: var(--c-primary); box-shadow: 0 0 0 2.5px var(--c-surface); }
-.hl-read-box { position: absolute; left: 0; bottom: 100%; padding: 6px 10px 7px; background: var(--c-sel); color: var(--c-sel-on); white-space: nowrap; font-size: var(--fs-sm); line-height: 1.2; }
+.hl-read-box { position: absolute; left: 0; bottom: 100%; padding: 6px 10px 7px; background: var(--c-sel); color: var(--c-sel-on); white-space: nowrap; font-size: var(--fs-sm); line-height: var(--lh-tight); }
 .hl-read-box > * { display: block; }
 .hl-read-box small { font-size: var(--fs-xs); font-weight: var(--fw-regular); }
 .hl-read-v b { margin-right: 2px; font: var(--fw-bold) var(--fs-2xl)/1.1 var(--font-num); }
