@@ -489,9 +489,11 @@
     if (!past) for (const t of T.rep) if (t.due < k && KN.store.fallsOn(t, k)) n += weight(t);
     return STEPS.filter((m) => n > m).length;
   }
+  /** 暦の升の重さ。過ぎた日の数字は細いまま（埋まりぐあいを言うのは今日から）。 */
+  const calLoad = (k) => (k < U.todayKey() ? 0 : loadOf(k));
 
   KN.plan = {
-    loadOf,
+    loadOf, calLoad,
     buildDay, wholeDay, humanSpan, toMin, toTime, refit, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };

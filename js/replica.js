@@ -177,7 +177,7 @@
      くり返しの ✓ は、やることを部屋へ書くあいだ（KN.sync.writes("todos")。html の is-room-todos）だけ押せる。 */
   const ADD = 'html:is([data-screen="todo"], [data-screen="list"], [data-screen="archive"]) #dock .add-fab';
   const ONLY = [
-    '.screen:not(#screen-notes):not(#screen-settings):not(#screen-list):not(#screen-todo) :is(.check, .sub-check, .tl-tick, .fav), #screen-todo :is(.sub-check, .check.is-trace)',
+    '.screen:not(#screen-notes):not(#screen-settings):not(#screen-list):not(#screen-todo) :is(.check, .sub-check, .fav), #screen-todo :is(.sub-check, .check.is-trace)',
     'html:not(.is-room-todos) #screen-todo .check.is-repeat',
     'html:not([data-screen="notes"]):not([data-screen="diet"]):not([data-screen="todo"]):not([data-screen="list"]):not([data-screen="archive"]) #dock .add-fab',
   ].join(", ");

@@ -260,7 +260,7 @@
       const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
       const weeks = Math.ceil((lead + new Date(y, m, 0).getDate()) / 7);
       const days = Array.from({ length: weeks * 7 }, (_, i) => new Date(y, m - 1, 1 - lead + i));
-      const now = `${here}|${today}|${days.map((d) => U.dayKey(d) + KN.plan.loadOf(U.dayKey(d)))}`;
+      const now = `${here}|${today}|${days.map((d) => U.dayKey(d) + KN.plan.calLoad(U.dayKey(d)))}`;
       if (now === sig) return;
       sig = now;
       const out = ["月", "火", "水", "木", "金", "土", "日"].map((w, n) => { const i = document.createElement("i"); i.textContent = w; i.dataset.wd = (n + 1) % 7; return i; });
@@ -269,7 +269,7 @@
         const b = document.createElement("button");
         b.type = "button";
         b.dataset.day = key;
-        b.dataset.load = KN.plan.loadOf(key);
+        b.dataset.load = KN.plan.calLoad(key);
         b.dataset.wd = KN.holiday && KN.holiday.of(key) ? 0 : d.getDay();
         b.textContent = String(d.getDate());
         b.className = (d.getMonth() !== m - 1 ? "is-out " : "") + (key === today ? "is-today " : "") + (key === here ? "is-here" : "");

@@ -456,8 +456,7 @@
   /* ---- 買ったもの ----
 
      その日に買ったもの（買うものの「買った」、`checkedAt`）を、やることの暦と同じ**名前の札**で出します
-     （`.cal-name`。札の色は品物の色。入りきらなければ最後の札を「+n」——screen-todo.js の calMarkOf と同じ印）。
-     12px の絵では何か読めず、読み上げの名も無い（redesign 1節「暦の札は字のまま」）。材料は daily の「その日に買ったもの」
+     （KN.calGrid.names。記録なので、こちらは過ぎた日にも）。材料は daily の「その日に買ったもの」
      （store.dayFeed の③）と同じで、写しは持ちません。
 
      `checkedAt` は UTC の ISO なので、日は `dayKey(new Date(...))` で
@@ -482,10 +481,8 @@
 
   function marksOf(list) {
     if (!list || !list.length) return { html: "" };
-    const esc = KN.util.escapeHtml, n2 = list.length > 2, n3 = list.length > 3;
-    const html = list.map((p, i) => `<i class="cal-name${n2 && i >= 1 ? " is-o2" : ""}${n3 && i >= 2 ? " is-o3" : ""}" style="--cat:${esc(KN.store.productColor(p) || "var(--c-primary-fill)")}"><b>${esc(p.name)}</b></i>`).join("")
-      + (n2 ? `<i class="cal-more" aria-hidden="true" data-a="+${list.length - 1}" data-b="${n3 ? `+${list.length - 2}` : ""}"></i>` : "");
-    return { html, label: ` 購入 ${list.map((p) => p.name).join("・")}` };
+    const names = list.map((p) => p.name);
+    return { html: KN.calGrid.names(names), label: ` 購入 ${names.join("・")}` };
   }
 
   /* 日のマスは KN.calGrid が組みます。`.cal-dots` は、買ったものが無い日も

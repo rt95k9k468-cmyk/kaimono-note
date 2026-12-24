@@ -401,7 +401,7 @@
 .cal.is-rows.is-settling .cal-grid > .cal-day.is-off-week { animation-name: cal-row, cal-off; }
 @keyframes cal-row { from { translate: 0 calc(var(--cal-r, 0) * var(--cal-ds, 0px)); } to { translate: 0 0; } }
 .cal.is-rows .cal-ring { visibility: hidden; }
-.cal.is-rows .cal-day.is-here .cal-n { background: var(--c-primary-fill); }
+.cal.is-rows .cal-day.is-here .cal-n { background: var(--c-sel); }
 
 .cal-wd {
   text-align: center;
@@ -452,12 +452,12 @@
 .cal-day.is-hol .cal-n { color: var(--c-sun); }
 .cal-day.is-sat .cal-n { color: var(--c-sat); }
 
-/* 見ている日は、その日の色の四角（下の .cal-ring。一つだけ置いて、選んだ日へ滑らせる）。今日は数字の下に線を一本——
+/* 見ている日は墨の四角（下の .cal-ring。一つだけ置いて、選んだ日へ滑らせる）。今日は数字の下に線を一本——
    四角は「どこを見ているか」、線は「今日はどこか」で、二つは別の印。 */
 .cal-day.is-today .cal-n::after {
   content: ""; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 3px; background: currentColor;
 }
-.cal-ring.is-on ~ .cal-day.is-here .cal-n { color: var(--c-text-on); transition-delay: calc(var(--m-state) / 4); }   /* 印が着くころに白く（先に白いと、紙の上で数字が消える） */
+.cal-ring.is-on ~ .cal-day.is-here .cal-n { color: var(--c-sel-on); transition-delay: calc(var(--m-state) / 4); }   /* 印が着くころに白く（先に白いと、紙の上で数字が消える） */
 .cal-ring.is-on ~ .cal-day.is-here.is-today .cal-n::after { bottom: 2px; height: 2px; }
 /* その日はじめて開いたときだけ、今日が一度脈打つ（U16。打つかは head.js の BEAT_KEY）。 */
 .head.is-m-arrive.is-day-first .cal-day.is-today .cal-n { animation: poke-beat var(--m-poke) var(--ease); }
@@ -467,10 +467,10 @@
   left: 0; top: 0;
   width: 36px; height: 32px;
   border-radius: var(--r-sm);
-  background: var(--c-primary-fill);
+  background: var(--c-sel);
   pointer-events: none;
   opacity: 0;
-  transition: transform var(--m-reorder) var(--ease-out), opacity var(--m-state) var(--ease);   /* 色は滑らせない——曜日の色のあいだを通ると濁る */
+  transition: transform var(--m-reorder) var(--ease-out), opacity var(--m-state) var(--ease);
 }
 .cal-ring.is-on { opacity: 1; }
 /* 置き直した直後（月をめくった、画面を組み直した）は滑らせません。
@@ -2618,7 +2618,7 @@ button.tl-over:active { opacity: var(--press-fade); }
 .fill-opt .chip-row { flex-wrap: wrap; }
 .fill-list { margin-top: var(--sp-5); border-top: 1px solid var(--c-text); }
 .fill-at { flex: none; width: calc(var(--col) - var(--sp-2)); font: 700 var(--fs-lg) / 1.3 var(--font-num); }
-/* 長さを決めていないものは、時間割の「ごろ」の縁と同じく点線で */
+/* 長さを決めていないものは点線で */
 .fill-m.is-guess { text-decoration: underline dotted; text-underline-offset: 3px; }
 .fill-row:is(.is-out, .is-fixed) :is(.fill-t, .fill-at) { font-weight: var(--fw-regular); color: var(--c-text-2); }
 .fill-row.is-mine { cursor: var(--cur); }
@@ -2798,15 +2798,14 @@ button.tl-over:active { opacity: var(--press-fade); }
    暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
 #screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
-/* 面の切り替え（今日・週・月｜買うもの・価格、social の これから・記録…）：組ごとに墨の細い罫、いまの面はその上の太い罫
-   （下の帯の「いまの席」と同じ言葉）。的は一つ 44px 以上で、隣とすき間なし。字の左の端は表と同じ線。 */
+/* 面の切り替え（今日・週・月｜買うもの・価格、social の これから・記録…）：いまの面だけ太い字と太い罫
+   （下の帯の「いまの席」と同じ言葉）、ほかは細い灰の字。的は一つ 44px 以上で、隣とすき間なし。字の左の端は表と同じ線。 */
 .wk-faces, #screen-social .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
   min-height: 48px; padding: 0 calc(var(--pad-r) + var(--gut)) 0 calc(var(--gut) - var(--tab-x)); }
 .wk-faces .seg, #screen-social .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
-:is(.wk-faces .seg, #screen-social .sc-tabs)::after { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 1px; background: var(--c-text); pointer-events: none; }
 .wk-faces .seg-btn, #screen-social .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
-  color: var(--c-text-2); font: var(--fw-bold) min(calc(clamp(15px, 4.5vw, 18px) * var(--fs-k)), 5vw, 21px) / 1.2 var(--font); }
-:is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); }
+  color: var(--c-text-2); font: var(--fw-regular) min(calc(clamp(15px, 4.5vw, 18px) * var(--fs-k)), 5vw, 21px) / 1.2 var(--font); }
+:is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
 :is(.wk-faces .seg-btn, #screen-social .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
 /* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
@@ -2820,10 +2819,10 @@ button.tl-over:active { opacity: var(--press-fade); }
 @supports (animation-timeline: scroll()) {
   .wk-faces::after { animation: edge-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 var(--sp-6); }
 }
-/* 仕事だけ（絞り）は面ではないので、罫でなく押し板。上下の透けた 6px も押せる。 */
-.wk-work { position: relative; flex: none; min-width: 44px; height: 36px; margin-left: auto; padding: 0 calc(10px / var(--fs-k)); background: var(--c-surface-2); color: var(--c-text-2); font: var(--fw-bold) var(--fs-md) / 1 var(--font); white-space: nowrap; }
+/* 仕事だけ（絞り）は面ではないので、罫は引かない。効いているあいだだけ墨の押し板。上下の透けた 6px も押せる。 */
+.wk-work { position: relative; flex: none; min-width: 44px; height: 36px; margin: 0 calc(-10px / var(--fs-k)) 0 auto; padding: 0 calc(10px / var(--fs-k)); color: var(--c-text-2); font: var(--fw-regular) var(--fs-md) / 1 var(--font); white-space: nowrap; }
 .wk-work::after { content: ""; position: absolute; inset: -6px 0; }
-.wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
+.wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の行（時刻 → 名前）。予定は太く刷り色、やることは字だけ。
    大きな見出しは 今週・来週・これから（月の面は「◯月の予定」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
 .wk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-5) var(--gut) var(--sp-1); font-size: var(--fs-xl); line-height: 1.4; font-weight: var(--fw-bold); color: var(--c-text); }
@@ -2900,8 +2899,8 @@ button.tl-over:active { opacity: var(--press-fade); }
 .wk-day.is-empty { padding-block: 8px 6px; }
 :is(.wk-day, .mo-date)[data-wd="6"] > span { color: var(--c-sat); }
 :is(.wk-day, .mo-date):is([data-wd="0"], .is-holiday) > span { color: var(--c-sun); }
-/* 今日は、暦の見ている日と同じ刷り色の四角。 */
-.wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn { margin: -4px 0 -4px -5px; padding: 4px 5px; border-radius: var(--r-sm); background: var(--c-primary-fill); color: var(--c-text-on); }
+/* 今日は、暦の見ている日と同じ墨の四角。 */
+.wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn { margin: -4px 0 -4px -5px; padding: 4px 5px; border-radius: var(--r-sm); background: var(--c-sel); color: var(--c-sel-on); }
 .wk-evs { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 44px; }
 .wk-week:not([data-lanes="0"]) .wk-evs { padding-left: var(--sp-2); }
 .wk-evs:not(:has(.wk-ev)) { min-height: 0; padding-block: 0; }   /* 空の日は低い行（日付の背丈まで） */
@@ -2915,33 +2914,24 @@ button.tl-over:active { opacity: var(--press-fade); }
 /* 締切は時刻の列に「締切」と書いてあるので、字を太く。 */
 .wk-ev.is-due :is(.wk-n, .wk-t) { font-weight: var(--fw-bold); }
 .wk-ev.is-due .wk-t { font-family: var(--font); font-size: var(--fs-sm); }
-/* やることの暦の印は名前（2026年10月20日、利用者。絵の丸はやめた）。日付の数字の真下に、月の面と同じ種類の色の札で
-   二つまで（2026年10月25日、利用者「予定を二つ書けるように」。中央に積むと一つの名前の折り返しに見える）。
-   左に寄せ、はみ出しは端を薄く消す（「…」は一字ぶん惜しく、切るだけだと字が欠ける）。 */
+/* 暦の札（KN.calGrid.names）：用事・品物の名を、日付の数字の真下に字だけで。色は墨だけ——種類も刷り色も使わない。
+   電話は先頭の一件を二行まで（一行四字。隣の日の字と付かない幅）、640px からは一行ずつ三つ（下）。
+   入りきらない数は、最後の札の終わりの行の右に「+n」（二行目だけを狭める浮き）。 */
 .cal-day { min-width: 0; }   /* 名前の長さで列（1fr）が広がらないように */
-.cal-dots:has(> .cal-name) { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 0 2px; }
-/* やることは字だけ、予定（is-ev）はその日の色の札。種類を色でなく、刷り方で言う。過ぎた日は灰。 */
+.cal-dots:has(> .cal-name) { flex-direction: column; justify-content: flex-start; gap: 4px; }
 .cal-name {
-  display: block; flex: none; min-width: 0; max-width: 100%; padding: 0 1px; text-align: center;
-  font-style: normal; font-size: var(--fs-xs); font-weight: var(--fw-regular); line-height: 15px; color: var(--c-text);
+  --more: var(--more1);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; width: calc(4.1em + 4px); max-width: 100%; height: 30px; padding: 0 2px; overflow: hidden;
+  font: normal var(--fw-regular) var(--fs-xs) / 15px var(--font); text-align: center; overflow-wrap: anywhere; color: var(--c-text-2);
 }
-.cal-name.is-ev { color: var(--c-primary-ink); background: var(--c-primary-soft); font-weight: var(--fw-bold); }
-.cal-name ~ .cal-name ~ .cal-name, .cal-name.is-over { display: none; }
-.cal-name b { display: block; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: inherit;
-  mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* 端は一字ぶん薄れる */
-.cal-name.is-past { color: var(--c-text-3); background: none; font-weight: var(--fw-regular); }
-/* 月の面は背の高い暦（画面の65%・js の fitTall）。名前は入るだけ縦に、種類の色の札で。 */
+.cal-name b { display: block; font-weight: inherit; }
+.cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 3px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }
+.cal-day.is-out .cal-name { color: var(--c-text); }   /* 隣の月のマスは中身ごと薄いので、字は濃いほう */
+:is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name, .cal-name.is-over { display: none; }
+/* 月の面は背の高い暦（画面の65%・js の fitTall）。札は入るだけ。 */
 .cal.is-tall .cal-grid { grid-auto-rows: var(--cal-row); }
-:is(.cal, .head-ghost).is-tall .cal-dots { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; height: auto; flex: 1; min-height: 0; padding: 0 2px; }
-:is(.cal, .head-ghost).is-tall .cal-name { padding-right: 2px; }
-:is(.cal, .head-ghost).is-tall .cal-name ~ .cal-name { display: block; }
-:is(.cal, .head-ghost).is-tall .cal-name.is-over { display: none; }
-.cal-rest { display: none; }
-/* 週の段・月の段（ふつう）の「+n」（js の calMarkOf・点検8）。電話は二つめ、640px から三つめの札の代わり。 */
-.cal-more { display: none; text-align: center; font-style: normal; font-size: var(--fs-xs); line-height: 15px; color: var(--c-text-2); }
-@media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name.is-o2 { display: none; } :is(.cal, .head-ghost):not(.is-tall) .cal-more { display: block; } .cal-more::before { content: attr(data-a); } }
-@media (min-width: 640px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name.is-o3 { display: none; } :is(.cal, .head-ghost):not(.is-tall) .cal-more:not([data-b=""]) { display: block; line-height: 20px; font-size: var(--fs-sm); } .cal-more::before { content: attr(data-b); } }
-:is(.cal, .head-ghost).is-tall .cal-rest { display: block; flex: none; text-align: center; font-style: normal; font-size: var(--fs-xs); line-height: 13px; color: var(--c-text-2); }
+:is(.cal, .head-ghost).is-tall .cal-dots { height: auto; flex: 1; min-height: 0; }
+:is(.cal, .head-ghost).is-tall .cal-name { --more: var(--moret); }
 /* 罫は横だけ（月の面の週と週のあいだ）。縦に仕切らない——列は曜日と数字がそろえば読める。 */
 .cal:not(.is-week) .cal-grid > :is(.cal-day, .cal-pad) { box-shadow: inset 0 -1px 0 var(--c-border); }
 .wk-rep { display: grid; flex: none; color: var(--c-text-3); }
@@ -3910,7 +3900,7 @@ textarea.note-title-in {
 .pop-cal-day:disabled { color: var(--c-text-3); cursor: default; }
 .pop-cal-day:disabled:not(.is-today) { opacity: var(--press-off); }
 .pop-cal-day.is-today:disabled { color: var(--c-ink); }
-.pop-cal-day[aria-pressed="true"] { background: var(--c-primary-fill); color: var(--c-text-on); }
+.pop-cal-day[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 /* 押したら、暦の升と同じく沈む。選んである日は塗りを残して縮む。 */
 .pop-cal-day { transition: background var(--m-state) var(--ease), scale var(--m-press) var(--ease); }
 .pop-cal-day:not(:disabled):not([aria-pressed="true"]):active { background: var(--press-sink); }
@@ -4556,7 +4546,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .mp-cell[disabled] { opacity: var(--press-off); cursor: default; }
 /* いま見ている月・日は塗る、今日のいる月・日は字の色だけ——「どこにいるか」と「今日はどこか」は別のことなので。 */
 .mp-cell.is-now { color: var(--c-ink); font-weight: var(--fw-bold); }
-.mp-cell.is-here { background: var(--c-primary-fill); color: var(--c-text-on); font-weight: var(--fw-bold); }
+.mp-cell.is-here { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* 日の升：書いた日は太く（暦の数字と同じ言い方）。 */
 .mp-grid.is-day .mp-cell { font-size: var(--fs-lg); font-weight: var(--fw-regular); }
 .mp-grid.is-day .mp-cell:is(.is-log, .is-here) { font-weight: var(--fw-bold); }
@@ -4665,9 +4655,13 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-sheet.is-daily .day-slide { padding-right: var(--pad-r); }
 /* 640px から、暦の札は全文に近く（12px・三段。docs/redesign.md 5節）。 */
 @media (min-width: 640px) {
-  .cal-name { font-size: var(--fs-sm); line-height: 20px; padding: 0 3px 0 7px; border-radius: var(--r-sm); }
-  :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 64px; padding: 0 var(--sp-1); }
-  :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name { display: block; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 64px; }
+  .cal-dots:has(> .cal-name) { align-items: stretch; gap: 2px; padding: 0 var(--sp-1); }
+  .cal-name { --more: var(--more3); display: flex; width: auto; height: 20px; padding: 0; font-size: var(--fs-sm); line-height: 20px; }
+  .cal-name b { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to right, #000 calc(100% - 1em), transparent); }   /* はみ出しは端の一字ぶん薄れる */
+  .cal-name b::before { content: none; }
+  .cal-name::after { content: var(--more, none); flex: none; padding-left: 3px; font-family: var(--font-num); }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name { display: flex; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name ~ .cal-name ~ .cal-name { display: none; }
 }
 @media (min-width: 840px) {
@@ -4852,7 +4846,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .icon-btn.is-sm { width: 28px; height: 28px; }
 
 /* ---- 写しの端末（js/replica.js。docs/desk.md「段15」）：iPhone だけの操作は薄く。押せば言う（js が止める）。くり返しの ✓ は部屋へ書くあいだ押せる ---- */
-html.is-replica .screen:not(#screen-notes):not(#screen-settings):not(#screen-list):not(#screen-todo) :is(.check, .sub-check, .tl-tick, .fav),
+html.is-replica .screen:not(#screen-notes):not(#screen-settings):not(#screen-list):not(#screen-todo) :is(.check, .sub-check, .fav),
 html.is-replica #screen-todo :is(.sub-check, .check.is-trace),
 html.is-replica:not(.is-room-todos) #screen-todo .check.is-repeat,
 html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-screen="todo"]):not([data-screen="list"]):not([data-screen="archive"]) #dock .add-fab { opacity: .35; cursor: default; }
@@ -4876,7 +4870,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .tk-facing > .seg { flex-wrap: wrap; }
   .tk-facing > .seg .seg-btn { flex: 1 0 auto; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 15px; padding: 0 2px; }
-  :is(.cal, .head-ghost):not(.is-tall) .cal-name { font-size: var(--fs-xs); line-height: 15px; padding: 0 1px 0 4px; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name { --more: var(--more1); height: 15px; font-size: var(--fs-xs); line-height: 15px; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name { display: none; }
   /* からだ：カードを二段に（desk は中身 768px から。横の窓の中身は 670〜770px）。 */
   /* やることの今日（R3）：左に帯と時間割、右に時刻なしと今週。段組みはどれも、月を右に立てて紙が細い
@@ -5562,7 +5556,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-cal-title { min-height: 44px; margin-right: auto; padding: 0; border: 0; background: none; color: inherit; font: 700 var(--fs-xl) / 1.3 var(--font-num); cursor: var(--cur); }
 #screen-social .sc-month { z-index: auto; margin: 0 var(--gut) 0; padding: var(--sp-2) 0 0; border-top: 1px solid var(--c-text); background: none; }
 #screen-social .sc-month .cal-day { cursor: var(--cur); }
-#screen-social .sc-month .cal-day.is-here:not(.is-today) .cal-n { box-shadow: inset 0 0 0 2px var(--c-ink); }
+#screen-social .sc-month .cal-day.is-here .cal-n { background: var(--c-sel); color: var(--c-sel-on); }
 #screen-social .sc-month .cal-day { box-shadow: none; }
 @media (min-width: 640px) { #screen-social .sc-month .cal-dots { height: 44px; } }
 /* 週の見出し・日の列・済んだ行 */

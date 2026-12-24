@@ -88,6 +88,7 @@ const { open, checker } = require("./lib");
      暦に結ばれない（前からの作り）ので、時間割の紙を出しておく。 */
   await page.evaluate(() => {
     KN.store.addTodo({ title: "試験の用事", due: KN.util.todayKey(), time: "11:00" });
+    KN.store.addTodo({ title: "あしたの用事", due: KN.util.shiftDay(KN.util.todayKey(), 1), time: "11:00" });   // 暦の札は先の日だけ
     /* 買うものに三件、価格に二十品（価格の地が送れる長さ）。 */
     for (let i = 0; i < 20; i++) {
       const p = KN.store.addProduct({ name: `試験の品${i + 1}` });
@@ -220,17 +221,18 @@ const { open, checker } = require("./lib");
      写しは `.cal` の外なので、そのあいだも「暦は一枚・daily の約束」は崩れない。
      流れ終われば写しは消える。 */
   const before = await page.evaluate(() => {
-    const d = document.querySelector(`#head .cal .cal-day[data-day="${KN.util.todayKey()}"] .cal-dots`);
+    const d = [...document.querySelectorAll("#head .cal .cal-dots")].find((e) => e.querySelector(".cal-name") && e.offsetWidth);
+    if (!d) return { n: 0 };
     const r = d.getBoundingClientRect();
     return { n: d.querySelectorAll(".cal-mark, .cal-name").length, x: r.left, y: r.top };
   });
   await tapSel('.tab[data-tab="diet"]');
   const mid = await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => {
     const g = document.querySelector("#head > .head-ghost");
-    const m = g && g.querySelector(".cal-dots");
+    const m = g && [...g.querySelectorAll(".cal-dots")].find((e) => e.querySelector(".cal-name"));
     const r = m && m.getBoundingClientRect();
     const cal = document.querySelector("#head .cal");
-    res({ ghost: !!g, marks: g ? g.querySelectorAll(".cal-mark, .cal-name").length : 0,
+    res({ ghost: !!g, marks: m ? m.querySelectorAll(".cal-mark, .cal-name").length : 0,
       x: r ? r.left : null, y: r ? r.top : null, op: g ? Number(getComputedStyle(g).opacity) : null,
       fadingIn: cal.classList.contains("is-marks-in"), cals: document.querySelectorAll("#head .cal").length,
       inert: g ? g.getAttribute("aria-hidden") === "true" && getComputedStyle(g).pointerEvents === "none" : false });
@@ -266,7 +268,7 @@ const { open, checker } = require("./lib");
     && !document.querySelector("#head .cal").classList.contains("is-marks-in")));
 
   /* ---- 買うものの暦：その日に買ったものの名前（段4。2026年11月25日の点検15から名前の札） ----
-     名前の札（`.cal-name`、品物の色）。同じ品物は一つ。入りきらなければ最後の札を「+n」。読み上げに「買った 品…」。
+     名前の札（KN.calGrid.names。記録なので過ぎた日にも出る）。同じ品物は一つ。入りきらない数は「+n」。読み上げに「買った 品…」。
      買っていない（チェックの無い）ものは出さない。前は色の丸に品の絵で、12px では何か読めなかった。 */
   await page.evaluate(() => {
     const s = KN.store.get();
@@ -283,14 +285,13 @@ const { open, checker } = require("./lib");
   await go("list");
   const shopMarks = await page.evaluate(() => {
     const cell = (k) => document.querySelector(`#head .cal .cal-day[data-day="${k}"]`);
-    const c14 = cell("2026-09-14"), m14 = c14.querySelectorAll(".cal-name"), more = c14.querySelector(".cal-more");
+    const c14 = cell("2026-09-14"), m14 = c14.querySelectorAll(".cal-name");
     return { n14: m14.length, n15: cell("2026-09-15").querySelectorAll(".cal-name, .cal-mark").length, dots: c14.querySelectorAll(".cal-mark").length,
-      shown: [...m14].filter((m) => getComputedStyle(m).display !== "none").length, more: more && getComputedStyle(more, "::before").content,
-      tinted: [...m14].every((m) => !!m.style.getPropertyValue("--cat")), label: c14.getAttribute("aria-label") };
+      shown: [...m14].filter((m) => getComputedStyle(m).display !== "none").length, more: m14[0] && getComputedStyle(m14[0].firstElementChild, "::before").content, label: c14.getAttribute("aria-label") };
   });
   c.check("買うものの暦：買った日に名前の札（同じ品は一つ・五品）", shopMarks.n14 === 5 && shopMarks.dots === 0, JSON.stringify(shopMarks));
   c.check("買っていない日には出ない", shopMarks.n15 === 0, JSON.stringify(shopMarks));
-  c.check("点検15：札は一つと「+4」・品物の色・読み上げに「買った」", shopMarks.shown === 1 && shopMarks.more === '"+4"' && shopMarks.tinted
+  c.check("点検15：札は一つと「+4」・読み上げに「買った」", shopMarks.shown === 1 && shopMarks.more === '"+4"'
     && / 購入 /.test(shopMarks.label), JSON.stringify(shopMarks));
   /* 片づけ（この先の試験は、買うものの暦を印なしの前提で見ている）。 */
   await page.evaluate(() => KN.store.update((s) => { s.items = s.items.filter((i) => !i.checked); }));

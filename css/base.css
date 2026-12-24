@@ -1274,7 +1274,8 @@ a { color: var(--c-primary); }
   .rail-mini-g .is-out { color: var(--c-text-3); }
   /* 見ている日は塗り、今日は下線（上の帯の暦と同じ）。 */
   .rail-mini-g .is-today { box-shadow: inset 0 -2px 0 var(--c-text); }
-  .rail-mini-g .is-here { background: var(--c-primary-fill); color: var(--c-text-on); border-radius: var(--r-sm); }
+  .rail-mini-g .is-here { background: var(--c-sel); color: var(--c-sel-on); border-radius: var(--r-sm); }
+  .rail-mini-g .is-here.is-today { box-shadow: inset 0 -2px 0 var(--c-sel), inset 0 -4px 0 var(--c-sel-on); }
   /* ノートの席は木が列を使う。畳んだ列・背の低い窓にも暦は出さない。 */
   :root:is([data-screen="notes"], .rail-fold) .rail-mini { display: none; }
   @media (max-height: 719.98px) { .rail-mini { display: none; } .rail-set { margin-top: auto; } }

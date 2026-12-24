@@ -3,7 +3,7 @@
    面は 今日｜週｜月。「月」を押すと暦が月の段に開き、下はその月の予定・やること・締切を日ごとに（予定の無い日は出さない・
    時刻 → 名前・またがる予定は始まりの日に「〜終わりの日」・下に今月のまとめ）。暦の日を押すとその日の行へ送り、題もその日。
    紙を送ると暦の輪と題がついてくる。暦を畳めば週の面、「今日」「週」へ移れば暦は週へ畳む。
-   暦の印は名前（代表は予定 → やること → 締切）。月の面は暦を画面の65%まで背高に、名前は入るだけ・あふれは「+n」。
+   暦の印は先の日の名前（代表は予定 → やること → 締切。cal-done-repeat）。月の面は暦を画面の65%まで背高に、名前は入るだけ・あふれは「+n」。
    月の面の暦は全タブの暦の札に書かない（ほかのタブへ移っても暦は週。2026年10月25日）。一行は週の面と同じ（終わりは名前のあと）。
 
    しるし帳は外した（2026年12月、利用者）：月の面にも「しるし」の札は無い。済んだ日の写しと store.toggleMark は残す。
@@ -57,7 +57,7 @@ const { open, checker, toShop } = require("./lib");
       h: cell("2026-10-23").getBoundingClientRect().height,
       bottom: cal.getBoundingClientRect().bottom, vh: innerHeight, tall: cal.classList.contains("is-tall"),
       d30: [...cell("2026-10-30").querySelectorAll(".cal-name")].filter((n) => getComputedStyle(n).display !== "none").length,
-      more30: (cell("2026-10-30").querySelector(".cal-rest") || {}).textContent || "",
+      more30: ((e) => (e ? getComputedStyle(e.firstElementChild, "::before").content.replace(/"/g, "") : ""))([...cell("2026-10-30").querySelectorAll(".cal-name")].filter((n) => getComputedStyle(n).display !== "none").pop()),
       title: document.querySelector("#head .js-day-title")?.textContent || "",
       here: cal.querySelector(".cal-day.is-here")?.dataset.day || null,
     };
@@ -76,7 +76,7 @@ const { open, checker, toShop } = require("./lib");
   c.check("暦の月の段に名前（代表は予定）", a.n22 === "定例" && a.n23 === "経費の精算" && a.n27 === "出張" && a.n24 === "", JSON.stringify([a.n22, a.n23, a.n27, a.n24]));
   /* 週の升は数字 30px＋札二段で 70px（R2）。背の高い月の升は、65% に六週を収めるので約 87px。 */
   c.check("月の面は暦が画面の65%まで背高", a.tall && a.h > h0 + 10 && Math.abs(a.bottom - a.vh * 0.65) < 8, JSON.stringify([h0, a.h, a.bottom, a.vh]));
-  c.check("入りきらない名前は最後の段を「+n」に", a.d30 >= 1 && a.more30 === `+${40 - a.d30}`, JSON.stringify([a.d30, a.more30]));
+  c.check("入りきらない数は最後の札の右に「+n」", a.d30 >= 1 && a.more30 === `+${40 - a.d30}`, JSON.stringify([a.d30, a.more30]));
 
   // 月の面のまま買うものへ移っても、そちらの暦は週のまま。戻れば月の面（背の高い月）
   const calOf = () => page.evaluate(() => { const c = document.querySelector("#head .cal"); return { week: c.classList.contains("is-week"), tall: c.classList.contains("is-tall") }; });

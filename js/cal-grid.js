@@ -35,7 +35,7 @@
     const cell = node(html`
       <button class="cal-day ${out ? "is-out" : ""} ${isToday ? "is-today" : ""} ${isHere ? "is-here" : ""}
                      ${hol ? "is-hol" : (wd === 0 ? "is-sun" : (wd === 6 ? "is-sat" : ""))}"
-              data-day="${key}" data-wd="${wd}" data-ink="${U.inkOf(key)}" data-load="${KN.plan.loadOf(key)}" ${isToday ? raw('aria-current="date"') : ""}
+              data-day="${key}" data-wd="${wd}" data-ink="${U.inkOf(key)}" data-load="${KN.plan.calLoad(key)}" ${isToday ? raw('aria-current="date"') : ""}
               ${out && !o.outFocus ? raw('tabindex="-1"') : ""}
               aria-label="${d ? `${d.getMonth() + 1}月${d.getDate()}日` : key}${hol ? ` ${hol}` : ""}${isToday ? "（今日）" : ""}${m.label || ""}">
         <span class="cal-n">${d ? String(d.getDate()) : ""}</span>
@@ -48,6 +48,14 @@
     if (o.pick) cell.addEventListener("click", () => o.pick(key, cell, out));
     return cell;
   }
+
+  /** 日の札：用事・品物の名を、その日の数字の下に字だけで（css の .cal-name）。電話は先頭の一件を二行まで、640px からは
+      一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
+      （月の面の高い升は画面が数えて --moret）。 */
+  const names = (list) => list.map((t, i) => {
+    const at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at;
+    return `<i class="cal-name"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${KN.util.escapeHtml(t)}</b></i>`;
+  }).join("");
 
   /**
    * 盤を組みます（節と `.cal-grid`・`.cal-wds` の要素は使い回し）。
@@ -158,5 +166,5 @@
       { duration: KN.motion.ms("--m-reorder"), easing: KN.motion.ease("--ease-out") });
   }
 
-  KN.calGrid = { fill, monthGridFor, landing, ring, ringFrom };
+  KN.calGrid = { fill, names, monthGridFor, landing, ring, ringFrom };
 })();

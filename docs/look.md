@@ -301,7 +301,6 @@ theme-color・manifest は白と墨のまま。
 
 - **札の背丈は二つ**：36（ふつう。`.chip`・`.btn-sm`・`.seg-btn`・`.dest-chip`。2026年11月10日に 40・32 から。当たりは `::after` の 44px）と 30（行の中の小さい札。`.time-row .chip`・
   `.note-labels .chip`・`.sa-link`・`.tl-done-toggle`）。`.dest-chip` 36 → 40、時刻の行の札 34 → 32、`.seg-btn` の角 9px → `--r-sm`。
-  暦の `.cal-more`（30）は矢印 `.cal-arrow` と同じ列の組なので外した。
 - **紙・小窓の札だけ 42**（`.sheet`・`.note-pop` の `.chip-row`・`.chip-wrap`）。折り返して何段にも並ぶ所は `::after` が上下で食い合い、
   当たりが 38px になっていた。42 ＋ 隙間 2 ＝ 44 の刻み。
 - **`::after` で当たりを広げる的に `overflow: hidden` を置かない**（当たりも切れる）。「…」は中の span で切る（道の札・`when-btn`）。

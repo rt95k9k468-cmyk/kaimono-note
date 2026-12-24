@@ -3963,10 +3963,6 @@
       if (t.endDay || t.deadline) parts.push("e", t.id, t.due || "", t.endDay || "", t.deadline || "",
         t.side || "", t.kind || "", t.done ? 1 : 0, t.archived ? 1 : 0, t.title);
     });
-    store.get().todos.forEach((t) => {
-      if (!t.due || t.due >= today || t.repeat || t.trace || !(t.done || t.archived)) return;
-      parts.push("d", t.id, t.due, t.icon || "", t.title);
-    });
     return parts.join("\u0001");
   }
 
@@ -4060,7 +4056,7 @@
      空のままにすると「翌月1日は何もない」と嘘をつくことになります。
      件数（読み上げ）はその月のぶんだけ。押せばその日へ行けるので、月末の週から
      翌月の頭へそのまま進めます。 */
-  function calMarkOf(load, done, edge, names) {
+  function calMarkOf(load, edge, names) {
     return (key, out) => {
       const n = out ? 0 : (load.get(key) || 0);
       const e = edge.get(key) || { spans: [], dues: [] };
@@ -4070,26 +4066,17 @@
         <i class="cal-span ${p.t.due === key ? "is-s" : ""} ${p.t.endDay === key ? "is-e" : ""}"
            data-ink="${KN.util.inkOf(p.t.due)}" style="--lane:${p.l}"></i>`)));
       if (e.dues.length) nodes.push(node(html`<i class="cal-due"></i>`));
-      /* 印は名前だけ（絵の丸は何か分からない）。
-         並びは 予定（またがる予定の始まりも）→ やること → 締切。週の段と月の段（ふつう）は先頭の二つ（札は CSS）、
-         月の面の背の高い暦は入るだけ（入りきらない分は fitTall が「+n」に）。過ぎた日は済んだものも灰色で。
+      /* 印は先の日の名前だけ（今日は下の表に、過ぎた日は押せば出る）。並びは 予定（またがる予定の始まりも）→ やること → 締切。
          毎日のくり返しは出さない（全部のマスに並ぶだけ）。「仕事だけ」は暦に効かせない。 */
       const today = todayKey();
-      const rows = itemsOn(key, names.open, names.all, today), dues = duesAt(key, names.open, today);
-      const starts = e.spans.filter((p) => p.t.due === key).map((p) => p.t);
-      const ev = rows.filter((t) => t.kind === "event");
-      const list = starts.concat(ev, rows.filter((t) => t.kind !== "event"), dues, key < today ? (done.get(key) || []) : []);
-      const past = key < today ? "is-past" : "";
-      /* 週の段・月の段（ふつう）で入りきらないときは、最後の札を「+n」に（月の面の fitTall と同じ形。電話は二つ・
-         640px から三つ——is-o2・is-o3 がその幅で隠れる名前。黙って切らない）。 */
-      const n2 = list.length > 2, n3 = list.length > 3;
-      list.forEach((t, i) => nodes.push(node(html`<i class="cal-name ${t.kind === "event" ? "is-ev" : ""} ${past} ${n2 && i >= 1 ? "is-o2" : ""} ${n3 && i >= 2 ? "is-o3" : ""}" style="--cat:${i < starts.length + rows.length ? KIND(t) : "var(--kind-due)"}"><b>${t.title}</b></i>`)));
-      if (n2) nodes.push(node(html`<i class="cal-more" aria-hidden="true" data-a="+${list.length - 1}" data-b="${n3 ? `+${list.length - 2}` : ""}"></i>`));
+      const rows = key > today ? itemsOn(key, names.open, names.all, today) : [], isEv = (t) => t.kind === "event";
+      const list = key > today ? [...e.spans.filter((p) => p.t.due === key).map((p) => p.t), ...rows.filter(isEv), ...rows.filter((t) => !isEv(t)),
+        ...duesAt(key, names.open, today)] : [];
       return {
         cat: dayColor(key),
         label: (n ? ` やること${n}件` : "") + e.spans.map((p) => ` ${p.t.title}`).join("")
           + e.dues.map((t) => ` ${t.title}の期限`).join(""),
-        nodes,
+        html: KN.calGrid.names(list.map((t) => t.title)), nodes,
       };
     };
   }
@@ -4101,8 +4088,7 @@
   function fitTall(sec) {
     if (!sec || !sec.isConnected || sec.classList.contains("is-peek") || sec.classList.contains("is-settling")) return;
     const grid = sec.querySelector(".cal-grid");
-    sec.querySelectorAll(".cal-rest").forEach((e) => e.remove());
-    sec.querySelectorAll(".cal-name.is-over").forEach((e) => e.classList.remove("is-over"));
+    sec.querySelectorAll(".cal-name").forEach((e) => { e.classList.remove("is-over"); e.style.removeProperty("--moret"); });
     sec.classList.remove("is-tall");
     const cells = grid ? grid.querySelectorAll(":scope > .cal-day") : [];
     if (!monthFace() || !calOpen() || !calShown() || cells.length < 8) return;
@@ -4118,13 +4104,12 @@
     sec.classList.add("is-tall");
     const name = grid.querySelector(".cal-name");
     if (!name) return;
-    const line = name.offsetHeight + 2;   // 名前と名前のあいだ 2px
-    const cap = Math.max(1, Math.floor((row - dots - 1) / line));
+    const gap = parseFloat(getComputedStyle(name.parentNode).rowGap) || 0;
+    const cap = Math.max(1, Math.floor((row - dots - 1 + gap) / (name.offsetHeight + gap)));
     grid.querySelectorAll(".cal-dots").forEach((d) => {
       const ns = d.querySelectorAll(".cal-name");
-      if (ns.length <= cap) return;
-      for (let i = cap - 1; i < ns.length; i++) ns[i].classList.add("is-over");
-      d.append(node(html`<i class="cal-rest">+${ns.length - cap + 1}</i>`));
+      ns.forEach((e, i) => e.classList.toggle("is-over", i >= cap));
+      if (ns.length > cap) ns[cap - 1].style.setProperty("--moret", `"+${ns.length - cap}"`);
     });
   }
 
@@ -4169,16 +4154,6 @@
       load.set(t.due, (load.get(t.due) || 0) + 1);
     });
 
-    /* 過ぎた日の済んだやること（単発だけ）。過去のマスは記録なので、片づけても名前は残す
-       （`open` は「まだ」だけ）。くり返しと控え（`trace`）は出さない——済ませるたびに過去の日へ並ぶので。
-       予定は itemsOn が済の印に関わらず引くので、ここはやることだけ。 */
-    const done = new Map();
-    store.get().todos.forEach((t) => {
-      if (!(t.done || t.archived) || t.repeat || t.trace || !t.due || t.due >= today || t.kind === "event") return;
-      if (!done.has(t.due)) done.set(t.due, []);
-      done.get(t.due).push(t);
-    });
-
     /* 押した日はその日の棚へ。押した日には、その場で輪を移します。棚まで運んでから followScroll に
        数え直させると、その日に棚が無ければ（やることの無い日は棚が出ない）
        輪はどこにも移らず、押しても何も起きないように見えます。
@@ -4187,7 +4162,7 @@
     const edge = calEdges(KN.util.dayKey(new Date(year, month, -6)), KN.util.dayKey(new Date(year, month + 1, 7)));
     KN.calGrid.fill(sec, {
       year, month, outFocus: true,
-      mark: calMarkOf(load, done, edge, { open: open || [], all: store.get().todos }),
+      mark: calMarkOf(load, edge, { open: open || [], all: store.get().todos }),
       pick: (key) => openDay(key),
     });
     if (only) return;                     // 離れたところへ組んだぶん（上を参照）
