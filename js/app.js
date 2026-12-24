@@ -1139,7 +1139,8 @@
       if (key === dayNow && due === dueNow) return;
       dayNow = key;
       dueNow = due;
-      if (KN.screens[active]) KN.screens[active].render();
+      /* ✓を待っているあいだは組まない（行が跳ぶ）。片づけの組み直し（settleTicks）が新しい時刻で描く。 */
+      if (!ticked && KN.screens[active]) KN.screens[active].render();
       paintTabs();
       paintAppBadge(true);
     };
