@@ -57,9 +57,10 @@
     if (!list.length) return null;
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
     const rows = V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))), shut = fold && !fold.open;
+    const now = rows.filter((b) => b.date === KN.util.todayKey()).length;   // 畳んでいても、今日のことは頭で分かるように
     const sec = node(html`
       <section class="card sd-card${fold ? " is-fold" : ""}" aria-label="social">
-        <button type="button" class="sd-head js-home"><span class="sd-h">social</span>${fold ? html`<span class="cat-head-count">${rows.length}</span>` : ""}<span class="sd-go">${icon("chevron")}</span></button>
+        <button type="button" class="sd-head js-home"><span class="sd-h">social</span>${fold ? html`<span class="cat-head-count">${rows.length}</span>${now ? html`<span class="sd-now">今日 ${now}</span>` : ""}` : ""}<span class="sd-go">${icon("chevron")}</span></button>
         ${shut ? "" : html`<ul class="sd-rows"></ul>`}
       </section>`), head = sec.querySelector(".js-home");
     if (fold) head.setAttribute("aria-expanded", String(!shut));

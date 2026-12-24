@@ -1,6 +1,6 @@
 /* 今日の表の操作（docs/todo-timeline.md の「運ぶ」）。
    - 手順は行の下に開く：段は 48px 以上、丸は用事の丸と同じ柱。済ませても組み直しても段は動かない。閉じると元の高さ。
-   - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭といまの線を結んだ折れ線（tl-layout の axis）で、
+   - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭と終わり・空き・いまの線を結んだ折れ線（tl-layout の axis）で、
      空きの長い所は粗い刻み。時刻の無い用事は、動かすまで時刻を言わない。
    - 時刻が変わって並びが動いた行は、もといた場所から滑る（flipRows の translate）。
    - T1 長さを引く：時刻のある行の下の端を長押しすると長さ（.is-sizing）。1分＝1.2px、5分きざみ・5分から。
@@ -36,7 +36,8 @@ const DAY = "2026-10-20";
   }, w);
 
   const a0 = await box("朝のしたく"), b0 = await box("会議");
-  c.check("続く行はすき間なく並ぶ", a0 && b0 && Math.abs(a0.bottom - b0.top) < 1, JSON.stringify([a0, b0]));
+  const next = (a, b) => b.top - a.bottom >= 0 && b.top - a.bottom <= 3;   // 帯どうしの切れ目は 2px
+  c.check("続く行は、帯の切れ目だけ空けて並ぶ", a0 && b0 && next(a0, b0), JSON.stringify([a0, b0]));
 
   const chip = '#screen-todo .tl-row:has-text("朝のしたく") .tl-subs-chip';
   const steps = () => page.evaluate(() => {
@@ -51,7 +52,7 @@ const DAY = "2026-10-20";
   await page.waitForTimeout(700);
   const a1 = await box("朝のしたく"), b1 = await box("会議"), st1 = await steps();
   c.check("数を押すと、手順は行の下に開く（5段・段は48px以上・丸は用事の丸と同じ柱）", st1 && st1.n === 5 && st1.h >= 48 && st1.col === 1, JSON.stringify(st1));
-  c.check("下の行は、開いたぶんだけ下がる", a1.bottom - a0.bottom >= 5 * 48 && Math.abs(a1.bottom - b1.top) < 1, JSON.stringify([a0, a1, b1]));
+  c.check("下の行は、開いたぶんだけ下がる", a1.bottom - a0.bottom >= 5 * 48 && next(a1, b1), JSON.stringify([a0, a1, b1]));
 
   // 段の字の上を押しても済む。済ませても、組み直しても、段は動かない。
   await page.click("#screen-todo .tl-sub:nth-child(2) .tl-sub-name");
@@ -115,9 +116,10 @@ const DAY = "2026-10-20";
   await slide(g, (A.y + B.y) / 2 + 20 + 9, 4);
   const fine = await label();
   c.check("行のあいだは時刻に比例し、込んだ所は5分きざみ（9時と10時のまん中の少し下＝9:40）", fine === "09:40", fine);
-  await slide(g, (B.y + L12.y) / 2 + 20, 4);
+  const G = await page.evaluate(() => { const r = document.querySelector('#screen-todo .tl-gap[data-at="660"]').getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+  await slide(g, G + 20, 4);
   const half = await label();
-  c.check("空きの長い所は粗い刻み（10時と12時のまん中＝11:00）", half === "11:00", half);
+  c.check("空きの一行の上は、その空きの中の時刻（11〜12時のまん中＝11:30。15分きざみ）", half === "11:30", half);
   await slide(g, L12.y + (L12.bottom - L12.top) + 14 + 20);
   const last = await label();
   c.check("表の下のきわは、一日の終わりへ正時で（送りは動かない）", /^1[3-9]:00$|^2\d:00$/.test(last) && sc === await topOf(), `${last} scroll ${sc}→${await topOf()}`);

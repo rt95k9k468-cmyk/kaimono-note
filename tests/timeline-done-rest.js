@@ -52,7 +52,7 @@ const DAY = "2026-10-28";
       top: sc.scrollTop, band: box(".wk-faces").bottom,
       done: box(".tl-done"), list: box(".tl-list"), road: box(".day-strip"), prev: box(".tl-row.is-prev"),
       rows: scr.querySelectorAll(".tl-done-row").length,
-      titles: [...scr.querySelectorAll(".tl-list > li")].map((x) => (x.matches(".tl-now") ? "―" : (x.querySelector(".item-name") || {}).textContent)).join(" "),
+      titles: [...scr.querySelectorAll(".tl-list > li")].map((x) => (x.matches(".tl-now") ? "―" : x.matches(".tl-gap") ? "空" : (x.querySelector(".item-name") || {}).textContent)).join(" "),
       order: [...scr.querySelector(".day-slide").children]
         .map((x) => ["tl-done-sec", "todo-day", "tk-side"].find((k) => x.classList.contains(k)) || "?").join(">"),
     };
@@ -121,7 +121,7 @@ const DAY = "2026-10-28";
   await page.evaluate(() => KN.store.addTodo({ title: "書類を出す", due: "2026-10-27", minutes: 15 }));
   await enter();
   r = await read();
-  c.check("前日までのやることは、間近の用事のあと・今日の時刻なしの前", r.titles === "― 書類を出す 下ごしらえ 夕ごはん ゴミ出し" && !!r.prev && r.top === 0, JSON.stringify(r));
+  c.check("前日までのやることは、次の空きの頭（今日の時刻なしの前）", r.titles === "― 書類を出す 下ごしらえ 夕ごはん 空 ゴミ出し" && !!r.prev && r.top === 0, JSON.stringify(r));
 
   /* ---- 今日の記録は席1 の今日の頁へ。ここには出さず、紙の頭から始まる。一日の終わりを過ぎても、頭に一言を出さない ---- */
   await page.evaluate((day) => { const s = KN.store, W = KN.diaryPosts.TAG;
