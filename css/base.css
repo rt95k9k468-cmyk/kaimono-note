@@ -8,6 +8,9 @@
 @font-face { font-family: "KN Num"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 74%; font-display: block; }
 @font-face { font-family: "KN Num XL"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 67%; font-display: block; }
 @font-face { font-family: "KN Digit"; src: url("../fonts/kn-num.woff2") format("woff2"); font-weight: 400 800; font-stretch: 62% 100%; font-display: block; size-adjust: 103%; unicode-range: U+30-39; }
+/* 字を持たず、背だけを持つ（上 1.244・下 .556 ＝ 1.8em）。罫の用紙の欄の先頭に置く：iPhone のカーソルは二行目から「前の行の字の下端」から
+   始まるので、字の背が行の背より低いと罫をはみ出す（docs/daily.md「書く紙」）。 */
+@font-face { font-family: "KN Rule"; src: url("../fonts/kn-rule.woff2") format("woff2"); font-display: block; unicode-range: U+10FFFD; }
 
 :root {
   color-scheme: light;

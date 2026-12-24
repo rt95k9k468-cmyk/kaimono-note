@@ -2428,7 +2428,7 @@ a.btn { text-decoration: none; }
 }
 .arc-post-text { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
 .arc-post-text[role="button"] { cursor: var(--cur); }
-.arc-post.is-folded .arc-post-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.arc-post.is-folded .arc-post-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; text-align: start; }   /* 両端揃えのままだと、iPhone で「…」が終わりの字に重なる */
 .arc-post-tail { display: none; flex-direction: column; justify-content: flex-end; max-height: calc(1.85em * 3); overflow: hidden; }
 .arc-post.can-more.is-folded .arc-post-tail { display: flex; }
 .arc-post-more {
@@ -4103,12 +4103,18 @@ button.note-when:active { opacity: var(--press-fade); }
    （中で送ると、字だけ動いて罫を横切り、行の途中で切れる）。送った行は頭の下で薄れる。 */
 .wr-page { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; }
 .wr-prev {   /* 終わりから見せる（column-reverse）。上に続く行は、指で送って読める */
-  display: flex; flex-direction: column-reverse; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: var(--sp-4);
+  display: flex; flex-direction: column-reverse; max-height: calc(var(--vvh, 100dvh) * .4); padding-top: calc(var(--fs-lg) * 1.8 - 10px);
   overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; opacity: .82; mask-image: linear-gradient(to top, transparent, #000 10px);
 }
 .wr-prev > div { display: grid; }
-.wr-prev > div:has(> .is-fact:last-child) { padding-bottom: var(--sp-2); }
+.wr-prev .arc-post > .pg-at { position: sticky; top: calc(10px + var(--fs-lg) * .25); }   /* 前の一件が長くても、いつの字かが見えている（薄れない二行目の横） */
 .kb-open .wr-prev { max-height: calc(var(--vvh, 100dvh) * .22); }
+/* 高さは行の背の倍数（＋一件の下の余白 10px）。行が途中で切れず、時刻も行の横に来る。 */
+@supports (width: round(1px, 1px)) {
+  .wr-prev { max-height: calc(round(down, var(--vvh, 100dvh) * .4, var(--fs-lg) * 1.8) + 10px); }
+  .kb-open .wr-prev { max-height: calc(round(nearest, var(--vvh, 100dvh) * .22, var(--fs-lg) * 1.8) + 10px); }
+}
+.wr-prev > div:has(> .is-fact:last-child) { padding-bottom: var(--sp-2); }
 .wr-cur { flex: 1 0 auto; align-items: stretch; padding-top: 10px; }
 .wr-cur:first-child { padding-top: var(--sp-4); }
 .wr-at { position: sticky; top: var(--sp-6); align-self: start; line-height: calc(var(--fs-lg) * 1.85); }   /* 長く書いても時刻は見えている */
@@ -4119,10 +4125,11 @@ button.note-when:active { opacity: var(--press-fade); }
 .sheet.is-write .wr-field > .textarea { min-height: 3lh; padding: 0 0 calc(var(--rule) * 2); border: 0; background: transparent; box-shadow: none; }
 /* 書く面は罫の用紙：行の背ごとに一本、字は罫の上に乗る（--rule は行の背）。終わりの空いた三行は下へ行くほど薄く。 */
 .wr-field, .is-ruled { --rule: calc(var(--fs-lg) * 1.8); }
+@supports (width: round(1px, 1px)) { .wr-field, .is-ruled { --rule: round(calc(var(--fs-lg) * 1.8), 1px); } }   /* 端数だと、長く書くほど字と罫がずれる */
 .wr-field { position: relative; }
 .wr-field::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--gut)) 0 0; pointer-events: none; background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule); mask-image: linear-gradient(#000 calc(100% - var(--rule) * 3), transparent); }
-.sheet.is-write .wr-field > .textarea { position: relative; }
-.is-ruled.textarea, .field > .is-ruled.textarea { width: calc(100% + var(--gut)); margin-right: calc(-1 * var(--gut)); padding: 0 var(--gut) 0 0; border: 0; box-shadow: none; resize: none; font-size: var(--fs-lg); line-height: var(--rule); background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule) local; }
+.sheet.is-write .wr-field > .textarea { position: relative; font-family: "KN Rule", var(--font); line-height: var(--rule); }
+.is-ruled.textarea, .field > .is-ruled.textarea { width: calc(100% + var(--gut)); margin-right: calc(-1 * var(--gut)); padding: 0 var(--gut) 0 0; border: 0; box-shadow: none; resize: none; font-family: "KN Rule", var(--font); font-size: var(--fs-lg); line-height: var(--rule); background: linear-gradient(to top, var(--rule-c, var(--c-border)) 1px, transparent 1px) 0 0 / 100% var(--rule) local; }
 /* 紙の残りぜんぶが書く面（問い）。 */
 .field.is-page:not([hidden]) { background: none; padding-top: 0; }
 .sheet.is-card .stack:has(> .field.is-page) { display: flex; flex-direction: column; }

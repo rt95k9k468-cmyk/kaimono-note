@@ -63,3 +63,5 @@
   rAF は rAF の中から来た移りでは次のコマへ回り、一コマ跳んで見える（総点検 速2・`tests/cal-press-glide.js`）。
 - **`node()` で作った物へ、画面に入れる前に `.animate()` しない。** 部品はまだ `<template>` の書類のもので、動きはそちらの
   止まった時計に付き、入れたあとも始めの姿で固まる。入れてから（`queueMicrotask` なら同じコマのうち。`product-sheet.js` の `bars`）。
+- **欄の見張りを `blur` で外さない・`focusin` だけで付け直さない。** アプリを一瞬離れて戻ると（スクショ・通知）、iPhone（WebKit）は欄に
+  `blur` → `focus` だけを出し、`focusin`・`focusout` は出さない。カーソルは欄に居たまま、見張りだけ消える（`ui.js` の `kept`）。
