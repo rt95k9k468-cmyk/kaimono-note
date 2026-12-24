@@ -1,4 +1,4 @@
-/* 手順の小窓で手順をぜんぶ済ませて親（くり返し）が済んだら、親を押したときと同じトーストを出し、
+/* 今日の面で手順をぜんぶ済ませて親（くり返し）が済んだら、親を押したときと同じトーストを出し、
    「元に戻す」で親も最後に押した手順も押す前へ戻る（2026年10月26日、利用者「元に戻すのトーストが出ない」）。
    詳細の紙の中で済ませたときも同じ。元に戻すと紙の印も記録に合わせて戻る。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/subs-done-undo.js */
@@ -16,14 +16,15 @@ const DAY = "2026-10-20";
   await page.click('.tab[data-tab="todo"]');
   await page.waitForTimeout(600);
   await page.click(`#screen-todo .tl-row[data-todo-id="${id}"] .tl-subs-chip`);
-  await page.waitForSelector(".note-pop.is-subs.is-open .tl-sub", { timeout: 5000 });
+  await page.waitForSelector("#screen-todo .tl-sub", { timeout: 5000 });
   const tap = async (i) => {
-    await page.click(`.note-pop.is-subs.is-open .tl-sub:nth-child(${i}) button.check`);
+    await page.click(`#screen-todo .tl-sub:nth-child(${i}) button.check`);
     await page.waitForTimeout(150);
   };
   await tap(1);
   c.check("一つ目だけではトーストを出さない", !(await page.$(".toast")));
   await tap(2);
+  await page.waitForSelector(".toast .toast-action", { timeout: 4000 });   // 親の題に線が走ってから（親の丸を押したときと同じ）
   const toast = await page.evaluate(() => {
     const el = document.querySelector(".toast");
     return el && { msg: el.querySelector(".toast-msg").textContent, acts: [...el.querySelectorAll(".toast-action")].map((b) => b.textContent) };
@@ -33,7 +34,6 @@ const DAY = "2026-10-20";
     return { due: t.due, traces: KN.store.get().todos.filter((x) => x.trace).length };
   }, id);
   c.check("ぜんぶ済ませると親は次の日へ・跡が一件", done.due === "2026-10-21" && done.traces === 1, JSON.stringify(done));
-  c.check("手順の小窓が開いていても、トーストは下に出る（上へ逃がさない）", await page.evaluate(() => !!document.querySelector(".note-pop.is-subs") && !document.getElementById("toast-root").classList.contains("is-top")));
   c.check("親を押したときと同じトースト（元に戻すつき）", toast && toast.msg.includes("朝のしたく") && toast.acts.includes("元に戻す"),
     JSON.stringify(toast));
 

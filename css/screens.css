@@ -2656,8 +2656,26 @@ a.btn { text-decoration: none; }
 .tl-row:is(.is-past, .is-done) > .tl-item > :is(.tl-time, .tl-ico, .tl-tail) { color: var(--c-text-3); font-weight: var(--fw-regular); }
 .tl-row:is(.is-past, .is-done) .tl-item .item-name, .tl-row .tl-item.is-checked .item-name { color: var(--c-text-3); }
 .tl-row .tl-item.is-checked .item-name { text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: currentColor; }
-.tl-row.is-done .check:not(.is-sub)[aria-checked="true"], .tl-row.is-done .check.is-trace { background: var(--c-text-3); border-color: var(--c-text-3); }
-.tl-row > .tl-sub-wrap { display: none; }   /* 手順は小窓へ移して使う（js の popSubs） */
+.tl-row.is-done > .tl-item > .check[aria-checked="true"], .tl-row.is-done .check.is-trace { background: var(--c-text-3); border-color: var(--c-text-3); }
+
+/* 手順（js の hangSubs）：右の丸のすぐ左の数（4/9）で、行の下に開く。段は 48px、丸はどの行とも同じ右の柱、段のどこを押しても済む。
+   開いた段は薄い刷り色の地——ひとつの用事の中身だと分かるように。 */
+.tl-subs-chip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; align-self: stretch; min-width: 52px; justify-content: flex-end; margin: -6px -8px -6px 0; padding: 0 0 0 var(--sp-2); border: 0; background: none; color: var(--c-text-2); font: var(--fw-bold) var(--fs-md) / 1 var(--font-num); }
+.tl-subs-chip .ui-ico { width: 14px; height: 14px; transition: rotate var(--m-press) var(--ease); }  /* 入れもの：手順の数の向き */
+.tl-subs-chip[aria-expanded="true"] .ui-ico { rotate: 90deg; }
+.tl-subs-chip:active { opacity: var(--press-fade); }
+.tl-subs { margin: 0; padding: 0; list-style: none; background: var(--c-primary-soft); }
+.tl-sub { position: relative; display: flex; align-items: center; min-height: 48px; padding: 4px var(--gut) 4px calc(var(--gut) + var(--col)); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: var(--cur); }
+.tl-subs > li + li { background: linear-gradient(var(--c-border-2) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat; }
+.tl-sub:active { background-color: var(--press-sink); }
+.tl-sub-name { flex: 1; min-width: 0; font-size: var(--fs-md); line-height: 1.35; color: var(--c-text); overflow-wrap: anywhere; text-decoration: line-through 1.5px transparent; transition: color var(--m-state) var(--ease), text-decoration-color var(--m-state) var(--ease); }
+.tl-sub:is(.is-done, .is-skipped) .tl-sub-name { color: var(--c-text-3); text-decoration-color: currentColor; }
+.tl-sub .check { background-color: var(--c-sheet); }
+/* ✓も − も同じ濃さで塗る：やらなかったことを薄くすると採点になる。分けるのは印の形。 */
+.tl-sub .check:is([aria-checked="true"], [aria-checked="mixed"]) { background: var(--c-primary-fill); border-color: var(--c-primary-fill); }
+.tl-sub .check[aria-checked="mixed"] svg { opacity: 1; transform: scale(1); }
+.tl-subs-more { display: block; width: 100%; min-height: 44px; padding: 0 var(--gut) 0 calc(var(--gut) + var(--col)); border: 0; background: none; color: var(--c-text-2); font: var(--fw-bold) var(--fs-sm) var(--font); text-align: left; cursor: var(--cur); }
+.tl-subs-more:active { opacity: var(--press-fade); }
 
 /* 最中の一件：左の列が時刻の駒になり、題が太く大きくなる（太い題は一つだけ）。 */
 .tl-list > .tl-row.is-live > .tl-item { min-height: calc(var(--tl-h) + 24px); }
@@ -4128,7 +4146,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-row { transition: background var(--m-state) var(--ease); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
-.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(:is(.check, .tl-tail > button, .tl-now-pen, .tl-more):is(:active, .is-act))) {
+.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(:is(.check, .tl-tail > button, .tl-subs-chip, .tl-subs, .tl-now-pen, .tl-more):is(:active, .is-act))) {
   background: var(--press-sink);
   transition-delay: var(--m-press); transition-duration: 0s;
 }
@@ -4342,100 +4360,6 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 時間割で、買い物の一件が「いま何個ぶんか」。 */
 .tl-shop { font-variant-numeric: tabular-nums; }
 
-/* ---------------- 中の段取り ----------------
-
-   手順は行の下にたたんで置きます。やるところで押せるのが肝で、一つ済ませる
-   たびにシートを開かせると、朝のしたくのような細かい流れでは開いて閉じる
-   だけで手数が増えます。たたんであるのは、手順を持つ用事が二つ三つあると
-   時間割が手順で埋まって「今日は何があるか」が読めなくなるからです。 */
-.tl-sub-list { display: flex; flex-direction: column; margin-top: 2px; }
-/* 一段ごとに細い罫線を一本（参考画面と同じ）。線は**チェックの右**から
-   始めます——左端から引くと、チェックの列が表の枠に見えます。 */
-.tl-sub {
-  position: relative;
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 0;
-}
-.tl-sub + .tl-sub::before {
-  content: "";
-  position: absolute;
-  left: 34px; right: 0; top: 0;
-  height: 1px;
-  background: var(--c-border);
-}
-/* 手順の丸は、用事の丸と同じ形で一回り小さい。 */
-.tl-sub .check.is-sub { width: 24px; height: 24px; flex: 0 0 auto; }
-.tl-sub .check.is-sub svg { width: 15px; height: 15px; }  /* 入れもの：手順の輪 */
-.tl-sub .check.is-sub[aria-checked="true"] {
-  background: var(--cat, var(--c-primary-fill));
-  border-color: var(--cat, var(--c-primary-fill));
-}
-/* スキップ（できなかった）。**済ませたものと同じ濃さで塗ります**——地味な
-   灰色にしていた時期がありますが、それは「やらなかったことは薄い」と言って
-   いるのと同じで、この画面がずっと避けてきた採点です（済ませた用事を灰色に
-   して縮めないのと、まったく同じ理由）。
-
-   「やった」と「やらなかった」を分けるのは**印の形**です——✓ と −。色は
-   「もう手をつけ終わった」ことだけを言い、どちらに終わったかは形が言う。
-   白抜きの − は、丸薬の中の絵と同じ決めごとです。 */
-.tl-sub .check.is-sub[aria-checked="mixed"] {
-  background: var(--cat, var(--c-primary-fill));
-  border-color: var(--cat, var(--c-primary-fill));
-  color: var(--c-text-on);
-}
-/* **印そのものを出します。** `.check svg` は既定で `opacity: 0` で、それを
-   1に戻す決めごとは `[aria-checked="true"]` にしかありませんでした——
-   つまり − は、描かれてはいたが**一度も見えていません**でした（灰色の
-   四角だけが出ていて、「できなかった」は色でしか言えていなかった）。 */
-.tl-sub .check.is-sub[aria-checked="mixed"] svg { opacity: 1; transform: scale(1); }
-.tl-sub.is-skipped .tl-sub-name { color: var(--c-text-3); }
-.tl-sub.is-skipped .tl-sub-name::after { width: 100%; }
-.tl-sub-name {
-  position: relative;
-  display: inline-block;
-  font-size: var(--fs-lg);
-  color: var(--c-text);
-}
-/* 済んだ手順にも、行と同じ取り消し線を引きます。同じ意味には同じ形。
-
-   前は背景で引いていました（linear-gradientをbackground-sizeで伸ばす）が、
-   背景は文字の**下**に塗られる決まりなので、手順名に絵文字（色の付いた
-   面）が入ると、その絵文字のところだけ線が隠れました——取り消し線が
-   絵文字より上に来ず、絵文字の背後へ回り込みます。
-   ::after は文字より後ろ（＝描く順でいう手前）に重なるので、これなら
-   絵文字の上を通ります。 */
-.tl-sub-name::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  /* 58% は行の上下まん中ではなく**字のまん中**です。和文はベースラインの
-     下に余白があるので、center だと字の上のほうを通ります。題の取り消し線
-     と同じ数にしてあります。 */
-  top: 58%;
-  width: 0%;
-  height: 2px;
-  background: var(--c-text-3);
-  transition: width var(--m-strike) var(--ease-out);
-}
-.tl-sub.is-done .tl-sub-name { color: var(--c-text-3); }
-.tl-sub.is-done .tl-sub-name::after { width: 100%; }
-/* 小窓では字の取り消し線（折り返した行ごとに引ける。線は字より手前に描かれるので絵文字の上も通る）。 */
-.note-pop.is-subs .tl-sub-name::after { display: none; }
-.note-pop.is-subs .tl-sub-name {
-  text-decoration: line-through 2px transparent;
-}
-.note-pop.is-subs .tl-sub.is-done .tl-sub-name,
-.note-pop.is-subs .tl-sub.is-skipped .tl-sub-name { text-decoration-color: var(--c-text-3); }
-
-/* 手順の小窓（2026年10月21日、利用者）。その場にポッと出る。題は折り返してよい（取り消し線は字の線で引く）。 */
-.note-pop.is-subs { width: min(360px, calc(100vw - 16px)); padding: var(--sp-1) var(--sp-4); }
-.note-pop.is-subs .tl-sub-list { margin-top: 0; }
-.note-pop.is-subs .tl-sub-name { display: inline; }
-.tl-subs-more {
-  display: block; width: 100%; min-height: 44px; padding: 0 0 0 34px;
-  text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--c-text-2);
-  background: none; border: 0; box-shadow: inset 0 1px 0 var(--c-border); cursor: var(--cur);
-}
 /* シートの中、手順を書き並べるところ。 */
 /* 手順の行：左の列に掴み手と丸、字は言葉の柱、右の端に ×。罫は .d-add と同じ（行の上）。 */
 .sub-edit { display: flex; flex-direction: column; }

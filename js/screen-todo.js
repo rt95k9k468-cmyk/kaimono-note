@@ -2266,10 +2266,12 @@
   const finishing = new Set();
   let landing = [];
 
-  /* 完了ボタンの長押し＝「できなかった」（−）で終わらせる（手順の長押しと同じ 500ms）。確定したあとの同じ指の
-     click は、描き直しで新しいボタンに届くので、todo の id で見張って tick の頭で弾く（新しい pointerdown で消す）。 */
-  const todoHoldAt = new Map();
-  function holdSkip(btn, id) {
+  /* 丸の長押し（500ms）。確定したあとの同じ指の click は、描き直しで新しいボタンに届くので、key（用事か手順の id）で
+     見張って弾く（heldNow。新しい pointerdown で消す）。fire が false を返したら、決めなかったことに。 */
+  const HOLD_MS = 500;
+  const holdAt = new Map();
+  const heldNow = (key) => Date.now() - (holdAt.get(key) || 0) < 2000;
+  function onHold(btn, key, fire) {
     let timer = 0;
     let x0 = 0, y0 = 0, pid = -1;
     const clear = () => { clearTimeout(timer); timer = 0; document.removeEventListener("pointermove", moved); };
@@ -2280,23 +2282,14 @@
     };
     btn.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      todoHoldAt.delete(id);
+      holdAt.delete(key);
       clear();
       x0 = e.clientX; y0 = e.clientY; pid = e.pointerId;
       document.addEventListener("pointermove", moved);
       timer = setTimeout(() => {
         clear();   // 決まったら揺れはもう見ない（丸が描き直しで消えると pointerup が届かず、document の見張りが残った）
-        const t = store.getTodo(id);
-        const row = rowOfCheck(btn);
-        if (!t || t.done || finishing.has(id) || KN.app.heldTick(row)) return;
-        todoHoldAt.set(id, Date.now());
-        KN.motion.fire("warn", btn);
-        const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, {
-          actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を「できなかった」にしました` });
-        if (!row) { say(store.skipTodo(id)); return; }
-        btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
-        finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
-      }, 500);
+        if (fire() !== false) holdAt.set(key, Date.now());
+      }, HOLD_MS);
     });
     btn.addEventListener("pointerup", clear);
     btn.addEventListener("pointercancel", clear);
@@ -2307,14 +2300,28 @@
     }, { passive: true });   // 指は丸の外へ少しはみ出しても続ける
   }
 
+  /** 用事の丸の長押し＝「できなかった」（−）で終わらせる。 */
+  function holdSkip(btn, id) {
+    onHold(btn, id, () => {
+      const t = store.getTodo(id);
+      const row = rowOfCheck(btn);
+      if (!t || t.done || finishing.has(id) || KN.app.heldTick(row)) return false;
+      KN.motion.fire("warn", btn);
+      const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, {
+        actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を「できなかった」にしました` });
+      if (!row) { say(store.skipTodo(id)); return; }
+      btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
+      finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
+    });
+  }
+
   /** ✓の行：時間割の札・週の面の行・一覧の行。題に線を引く所（字を持つ箱）は、札なら中の .tl-item。 */
   const rowOfCheck = (btn) => btn.closest(".tl-row") || btn.closest(".wk-row, .item");
   const lineOf = (row) => row.querySelector(".tl-item") || row;
 
   function tick(id, checkEl) {
     if (finishing.has(id)) return;
-    const heldAt = todoHoldAt.get(id);
-    if (heldAt && Date.now() - heldAt < 2000) return;   // 長押しを決めた同じ指の click
+    if (heldNow(id)) return;   // 長押しを決めた同じ指の click
     const row = checkEl && rowOfCheck(checkEl), held = row && KN.app.heldTick(row);
     if (held) { if (!held.twice) takeBack(held, checkEl); return; }
     const t = store.getTodo(id);
@@ -2379,6 +2386,7 @@
   /** 済ませた行をまとめてしまう。札は下の済ませたものの行へ定まり（landTo）、一覧の行は薄れて消えるか次の日へ滑る
       （くり返し。消えると「終わった」に見える）。 */
   function putAway(rows, paint) {
+    rows = rows.filter((h) => !h.row.matches(".tl-sub"));   // 手順は、その場に残る
     const gone = rows.filter((h) => h.row.matches(".item"));
     gone.forEach((h) => {
       h.row.classList.add(h.res.repeated ? "is-sliding" : "is-finishing");
@@ -4950,6 +4958,7 @@
     if (!root || document.visibilityState !== "visible") return;
     if (!root.offsetParent && root.offsetHeight === 0) return;
     if (tlDrag) return;
+    refoldSubs();
     render();
     paintNowAll();
   }
@@ -5009,11 +5018,6 @@
      こちらは時間割のものだと分かる名前にします。 */
   let tlDrag = null;
 
-  /* 手順のボタンを押した拍を、要素ではなく id で覚える（値は時刻。指を置き直すと消える）。長押しで store を
-     書き換えると画面ぜんぶが描き直され、押したボタンも新しい要素に替わる。タッチではそのあと「代替の」click が
-     **新しい**要素を叩く（preventDefault は touchstart 側でないと間に合わない）。id なら同じ手順だと気づける。 */
-  const subGestureAt = new Map();
-
   function wireDrag(list, day) {
     list.addEventListener("pointerdown", (e) => {
       if (tlDrag) return;
@@ -5021,7 +5025,7 @@
       /* 掴めないのは**印だけ**。行の本文（題や事実の乗っているところ）自体が button なので、
          button 全部を外すと行を掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */
-      if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-doneat, .tl-more, .tl-move, .tl-now-pen")) return;
+      if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-more, .tl-move, .tl-now-pen")) return;
       const row = e.target.closest(".tl-row:not(.is-whole)");   // 終日の予定に時刻は付けない
       /* 済ませたあとでも持てます——開始時刻がわかってから、事後的に
          リスケすることがあるので。止めていたのはここ一行だけでした。 */
@@ -5719,7 +5723,7 @@
     const list = row.closest(".tl-list");
     if (KN.motion.still() || !list || !KN.ui.inWindow(row)) return null;
     /* くり返しの記録は別の id（doneId）。前の絵に居ない新顔なので、flipRows は滑らせない。 */
-    return { id: res.doneId || id, fresh: res.repeated, card: row, at: row.getBoundingClientRect(), top: list.getBoundingClientRect().top };
+    return { id: res.doneId || id, fresh: res.repeated, card: row, at: lineOf(row).getBoundingClientRect(), top: list.getBoundingClientRect().top };
   }
   function landTo() {
     const gone = landing.filter((l) => !l.card.isConnected);
@@ -5736,6 +5740,7 @@
   /** dy … 新しい表が上下したぶん、押した拍の場所へ戻す。写しは表の外（.tl）に浮かせる（並びに入れると下の行が動く）。 */
   function land({ card: g, at: a, top, fresh, row, list, to, dy }) {
     g.querySelectorAll(".is-pop").forEach((x) => x.classList.remove("is-pop"));
+    g.querySelectorAll(".tl-subs").forEach((x) => x.remove());   // 縮むのは題の段だけ
     g.removeAttribute("data-flip");
     g.removeAttribute("data-todo-id");
     g.setAttribute("aria-hidden", "true");
@@ -5777,8 +5782,6 @@
     const tail = [
       ...(o.say || []),
       did ? html`<button type="button" class="tl-doneat" aria-label="${t.title} の完了時刻 ${did} を変更">${did}</button>` : "",
-      sc.total && !t.trace ? html`<button type="button" class="tl-subs-chip" aria-expanded="false"
-        aria-label="${t.title} の手順 ${sc.done}/${sc.total}、開く">${sc.done}/${sc.total}</button>` : "",
       goods ? html`<span class="tl-shop">${goods}品</span>` : "",
       it.whole && t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : "",
     ].filter(Boolean);
@@ -5798,6 +5801,7 @@
             ${live && t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで</span>` : ""}
           </button>
           ${tail.length ? html`<span class="tl-tail">${tail}</span>` : ""}
+          ${sc.total && !t.trace ? html`<button type="button" class="tl-subs-chip" aria-label="${t.title} の手順"><span>${sc.done}/${sc.total}</span>${icon("chevron")}</button>` : ""}
           ${/* 「やった記録」も押せる（押すと記録を消して、元を今日へ戻す）。くり返しの印は丸に入れないが、
                 写しの端末（replica.js）が見分けるので名は残す。終日の予定に丸は無い。 */""}
           ${it.whole ? "" : t.trace
@@ -5832,212 +5836,99 @@
       });
     }
 
-    /* 手順は、行の数（0/5）を押すとその場の小窓に（popSubs）。**やるところで押せる**のが肝——一つ済ませるたびに紙を
-       開かせると、朝のしたくのような細かい流れでは手数が増える。行の中に隠して持ち、小窓へ移して使う。 */
-    if (sc.total && !t.trace) {
-      const wrap = node(html`<div class="tl-sub-wrap"><ul class="tl-sub-list" hidden></ul></div>`);
-      const list = wrap.querySelector(".tl-sub-list");
-      /* 長押し＝スキップ。500msは「押し間違いでは届かないが、待たされた
-         とは感じない」長さ（iOSのcontext menuの既定と同じ帯）。キーボードの
-         Enter/Spaceは pointerdown を起こさないので、長押し扱いにはなりません
-         （下の click だけが走ります）。 */
-      const HOLD_MS = 500;
-      (t.subs || []).forEach((s0) => {
-        /* s0 は「手順そのもの」（題・並び）。済み方は繰り返す用事だと
-           day 基準の上書きから読みます（subStatus の但し書き参照）——
-           s0.done / s0.skipped をそのまま出すと、今日チェックした手順が
-           翌日の同じ行にもチェック済みで出ます。 */
-        const st0 = store.subStatus(t, s0, day);
-        const s = { ...s0, done: st0.done, skipped: st0.skipped };
-        const gestureKey = day ? `${day}:${s.id}` : s.id;
-        const line = node(html`
-          <li class="tl-sub ${s.done ? "is-done" : ""} ${s.skipped ? "is-skipped" : ""}">
-            <button type="button" class="check is-sub" role="checkbox"
-                    aria-checked="${s.done ? "true" : s.skipped ? "mixed" : "false"}"
-                    aria-label="${s.title}${s.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）">${s.skipped ? icon("minus") : icon("check")}</button>
-            <span class="tl-sub-name">${s.title}</span>
-          </li>
-        `);
-        const btn = line.querySelector("button");
-
-        /* 見た目を、いま store にある値に合わせて描き直します。s は
-           このループの外で捕まえたスナップショットなので、toggle のあとは
-           必ず store から読み直します。 */
-        function paint() {
-          const fresh = store.getTodo(t.id);
-          const raw = (fresh && (fresh.subs || []).find((x) => x.id === s.id)) || s;
-          const cur = fresh ? store.subStatus(fresh, raw, day) : { done: s.done, skipped: s.skipped };
-          line.classList.toggle("is-done", !!cur.done);
-          line.classList.toggle("is-skipped", !!cur.skipped);
-          btn.setAttribute("aria-checked", cur.done ? "true" : cur.skipped ? "mixed" : "false");
-          btn.setAttribute("aria-label",
-            `${raw.title}${cur.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）`);
-          btn.innerHTML = KN.icons.svg(cur.skipped ? "minus" : "check");
-        }
-
-        /* store を書き換えるとこのボタンも新しい要素になる。古いボタンは pointercancel を受け取るだけ
-           （下の holdFired の早期 return）。「扱った」の印はボタンにもこの描画のクロージャにも持たせず、
-           手順の id で見張る（subGestureAt。描き直しをまたいで生きる）——でないと「スキップの直後に完了」が走る。 */
-        let holdTimer = 0, holdFired = false;
-        const clearHold = () => { clearTimeout(holdTimer); holdTimer = 0; };
-        /* 長押し確定。指を離すのを待たず、ここで「できなかった」を立てます
-           ——離したときにしか反応しないと、0.5秒経っても何も起きていないように
-           見えて、指を離すまで長押しと認められません。 */
-        function commitHold() {
-          holdFired = true;
-          holdTimer = 0;
-          subGestureAt.set(gestureKey, Date.now());
-          KN.motion.fire("warn", btn);
-          const res = store.toggleSubSkip(t.id, s.id, day);
-          paint();
-          if (res) sayDone(t, res);
-        }
-        function release(commit, e) {
-          clearHold();
-          // 長押しはもう確定済み。離す・キャンセルのどちらでも、ここでは
-          // 何もしません（二重に切り替えてしまうので）。
-          if (holdFired) { holdFired = false; return; }
-          if (!commit) return;
-          /* 500ms で store を書き換えると、その一拍で行が丸ごと差し替わる。それでもブラウザは、
-             直後の pointerup を同じ場所の
-             **新しい**ボタンへ渡すことがある（holdFired は false の生まれたて）。
-             ここで防がないと長押しの直後に完了/選択なしが
-             もう一度走り、立てた「できなかった」が一拍でまた消えます。
-
-             **見分けるのは「指を置き直したか」。** 新しいタップは必ず pointerdown（キーボードなら
-             keydown）から始まり、そこで印を消す（下）。
-             印が残っているうちに来たものは同じ指の続き。時間で切ると、
-             すぐ同じ手順をもう一度押した手まで弾く。
-             pointerId でも見分けない——iPhone の震えるつまみ（motion.js の FEEL）
-             が出す click は pointerId を持たないことがある。 */
-          const at = subGestureAt.get(gestureKey);
-          if (at && Date.now() - at < 2000) return;
-          subGestureAt.set(gestureKey, Date.now());
-          const fresh = store.getTodo(t.id);
-          const raw = (fresh && (fresh.subs || []).find((x) => x.id === s.id)) || s;
-          const cur = fresh ? store.subStatus(fresh, raw, day) : { done: s.done, skipped: s.skipped };
-          if (cur.skipped) {
-            /* 「できなかった」のところへの短いタップは、選択なしへ戻します。
-               toggleSub を呼ぶと done が立ってしまう（できなかった→できた、
-               という順に進んでしまう）ので、ここは toggleSubSkip で外すだけ。 */
-            KN.motion.fire("uncheck", btn);
-            store.toggleSubSkip(t.id, s.id, day);
-          } else {
-            KN.motion.fire(cur.done ? "uncheck" : "check", btn);
-            if (!cur.done) KN.ui.burst(btn);
-            /* 手順がぜんぶ片づいて親が済んだら、親を押したときと同じく言って元に戻せるように。 */
-            const res = store.toggleSub(t.id, s.id, day);
-            if (res) sayDone(t, res);
-          }
-          paint();
-        }
-        btn.addEventListener("pointerdown", (e) => {
-          if (e.pointerType === "mouse" && e.button !== 0) return;
-          subGestureAt.delete(gestureKey);   // 新しい指。前の指の印を消す
-          holdFired = false;
-          holdTimer = setTimeout(commitHold, HOLD_MS);
-        });
-        btn.addEventListener("keydown", (e) => {
-          if (KN.util.isEnter(e) || e.key === " ") subGestureAt.delete(gestureKey);
-        });
-        /* 短いタップを決めるのは click だけ。pointerup では決めません。
-           pointerup で store を書き換えると、その場で行ごと描き直され、
-           iPhone の震えるつまみ（motion.js の FEEL）が、震える前に DOM から
-           外れていました——手順の丸だけ震えなかったのはこれ。click まで
-           待てば、つまみは震えてから click を出し、それがここへ上がって
-           きます。送った指の click は、つまみが button へ渡しません。 */
-        btn.addEventListener("pointerup", (e) => release(false, e));
-        btn.addEventListener("pointercancel", (e) => release(false, e));
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          // 長押しを決めたあとの同じ指の click は、release の中の見張りが
-          // 黙って弾きます。
-          release(true, e);
-        });
-        list.append(line);
-      });
-      const chip = li.querySelector(".tl-subs-chip");
-      chip.addEventListener("click", (e) => {
-        e.stopPropagation();
-        KN.motion.fire("select", chip);
-        popSubs(li, chip, wrap, list, t);
-      });
-      li.append(wrap);
-    }
+    if (sc.total && !t.trace) hangSubs(li, t, day, live);
     return li;
   }
 
-  /** 手順を、押した札のそばの小窓に出す。残りを上、済み（できなかったも）を下に畳む
-      （「済み n」で開く）。中で押しても並びも小窓の位置も動かさない。閉じたら行を元の順で札へ戻す。 */
-  function popSubs(li, chip, wrap, list, t) {
-    const lines = [...list.children];
-    const doneOf = (l) => l.classList.contains("is-done") || l.classList.contains("is-skipped");
-    const rest = lines.filter((l) => !doneOf(l)), done = lines.filter(doneOf);
-    let more = null;
-    const watchers = [];
-    let pressing = false, closing = 0, changed = false;   // onClose が読むので popOver より先に（TDZ）
-    const pop = KN.ui.popOver(chip, { side: "left", cls: "is-subs", follow: true, label: `${t.title} の手順`,
-      onClose: () => {
-        watchers.forEach((w) => w.disconnect());
-        clearTimeout(closing);
-        chip.setAttribute("aria-expanded", "false");
-        if (more) more.remove();
-        lines.forEach((l) => { l.hidden = false; list.append(l); });
-        list.hidden = true;
-        wrap.append(list);
-      } });
-    const cat = getComputedStyle(li).getPropertyValue("--cat");
-    if (cat) pop.el.style.setProperty("--cat", cat);
-    chip.setAttribute("aria-expanded", "true");
-    rest.concat(done).forEach((l) => list.append(l));
-    list.hidden = false;
-    pop.el.append(list);
-    /* 済みの畳み。開いたときに済んでいたものだけ。 */
-    const showMore = () => {
-      if (!more) {
-        more = node(html`<button type="button" class="tl-subs-more"></button>`);
-        more.addEventListener("click", (e) => {
-          e.stopPropagation();
-          done.forEach((l) => { l.hidden = false; });
-          more.remove(); more = null;
-          pop.place();
-        });
-        pop.el.append(more);
+  /* ---------------- 手順 ----------------
+
+     行の下に、そのまま開く。丸はどの行とも同じ右の柱、段の背は 48px で、段のどこを押しても済む（丸の長押し＝できなかった）。
+     開いているのは最中の一件と、右の数（4/9）を押したもの。開いたときに済んでいた手順は「完了 n」に畳み、そのあと済ませた
+     ものはその場に残す——続けて押す指の下で段をずらさない。畳みなおすのは、開きなおしたときと席へ戻ったとき。 */
+  const subsOpen = new Map();   // 日:id → 数を押して開けた（true）・閉じた（false）。この窓のあいだだけ
+  const subsFold = new Map();   // 日:id → 「完了 n」に畳んだ手順の id（開いた拍に決める）
+  let subsTicked = false;       // 開いたまま手順を押したか（席へ戻ったら畳みなおす）
+  function refoldSubs() {
+    if (!subsTicked) return;
+    subsTicked = false;
+    subsFold.clear();
+    sheetSig = null;
+  }
+
+  function hangSubs(li, t, day, live) {
+    const key = `${day || ""}:${t.id}`, chip = li.querySelector(".tl-subs-chip"), box = li.querySelector(".tl-item > button.check");
+    const on = subsOpen.has(key) ? subsOpen.get(key) : live;
+    const again = (fold) => { if (fold) subsFold.set(key, fold); else subsFold.delete(key); sheetSig = null; render(); };
+    chip.setAttribute("aria-expanded", String(on));
+    chip.addEventListener("click", (e) => {
+      e.stopPropagation();
+      KN.motion.fire("select", chip);
+      subsOpen.set(key, !on);
+      again();
+    });
+    if (!on) return;
+    li.classList.add("is-open");
+    /* 済み方は日ごと（くり返しの用事は、手順そのものを書き換えない。store.subStatus）。 */
+    const read = (s) => {
+      const cur = store.getTodo(t.id) || t;
+      return store.subStatus(cur, (cur.subs || []).find((x) => x.id === s.id) || s, day);
+    };
+    const shut = (x) => !!(x.st.done || x.st.skipped);
+    const all = t.subs.map((s) => ({ s, st: read(s) })), gone = all.filter(shut);
+    if (!subsFold.has(key)) subsFold.set(key, new Set(gone.length < all.length ? gone.map((x) => x.s.id) : []));
+    const fold = subsFold.get(key), hid = gone.filter((x) => fold.has(x.s.id));
+    const ol = node(html`<ol class="tl-subs" aria-label="${t.title} の手順"></ol>`);
+    const paint = (x) => {
+      x.el.classList.toggle("is-done", !!x.st.done);
+      x.el.classList.toggle("is-skipped", !!x.st.skipped);
+      x.btn.setAttribute("aria-checked", x.st.done ? "true" : x.st.skipped ? "mixed" : "false");
+      x.btn.setAttribute("aria-label", `${x.s.title}${x.st.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）`);
+      x.btn.querySelector("svg").outerHTML = KN.icons.svg(x.st.skipped ? "minus" : "check");
+      chip.firstElementChild.textContent = `${all.filter(shut).length}/${all.length}`;
+    };
+    /* 書くのは押した拍、組み直すのは最後の✓から一拍おいて（app.js の holdTick）。最後の一つなら親も済む
+       （親の丸を押したときと同じ finish。直後にもう一度押せば、親ごと戻る）。 */
+    const put = (x, skip) => {
+      const held = KN.app.heldTick(li), mine = KN.app.heldTick(x.el);
+      if (!skip && ((held && held.twice) || (mine && mine.twice))) return;
+      if (held) {
+        takeBack(held, box);
+        all.forEach((y) => { y.st = read(y.s); if (y.el) paint(y); });
+        if (held.sub === x.s.id) return;
       }
-      more.textContent = `完了 ${done.length}`;
+      const cur = x.st, fresh = !shut(x), sc = store.subCount(store.getTodo(t.id), day);
+      const write = () => (skip || cur.skipped ? store.toggleSubSkip : store.toggleSub)(t.id, x.s.id, day);
+      KN.motion.fire(skip ? "warn" : fresh ? "check" : "uncheck", x.btn);
+      if (fresh && !skip) KN.ui.burst(x.btn);
+      if (fresh && box && sc.total - sc.done === 1 && !store.getTodo(t.id).done) {
+        KN.app.pokeTab("todo");
+        li.classList.add("is-flash");
+        finish(li, box, write, { id: t.id, sub: x.s.id, down: skip }, (res) => { if (res) sayDone(t, res); });
+      } else {
+        KN.app.holdTick(x.el, write, { away: putAway, down: skip });
+        sheetSig = null;
+        subsTicked = true;
+      }
+      x.st = skip ? { skipped: !cur.skipped } : { done: fresh };
+      paint(x);
     };
-    if (rest.length && done.length) {
-      done.forEach((l) => { l.hidden = true; });
-      showMore();
+    all.forEach((x) => {
+      if (hid.includes(x)) return;
+      x.el = node(html`<li class="tl-sub"><span class="tl-sub-name">${x.s.title}</span><button type="button" class="check is-sub" role="checkbox">${icon("check")}</button></li>`);
+      x.btn = x.el.querySelector("button");
+      const gk = `${key}:${x.s.id}`;
+      paint(x);
+      onHold(x.btn, gk, () => put(x, true));
+      x.el.addEventListener("pointerdown", () => holdAt.delete(gk));   // 新しい指。前の指の印を消す
+      x.el.addEventListener("click", (e) => { e.stopPropagation(); if (!heldNow(gk)) put(x, false); });
+      ol.append(x.el);
+    });
+    if (hid.length) {
+      const more = node(html`<li><button type="button" class="tl-subs-more">完了 ${hid.length}</button></li>`);
+      more.firstElementChild.addEventListener("click", (e) => { e.stopPropagation(); haptic(); again(new Set()); });
+      ol.append(more);
     }
-    /* 中で済ませても、行はその場に残す。畳むのは次に開いたとき。沈めて席を詰めると、続けて押す指の下で行がずれ、
-       小窓も縮んで上下に動く。
-       手順がぜんぶ済んだら、小窓は少し置いて自分で閉じる。指が触れているあいだは閉じない。 */
-    const allDone = () => lines.every(doneOf);
-    const closeSoon = () => {
-      clearTimeout(closing);
-      if (!changed || !allDone() || pressing) return;
-      closing = setTimeout(() => { if (allDone() && !pressing) pop.close(); },
-        KN.motion.ms("--m-check") * 2 + KN.motion.ms("--m-delete"));
-    };
-    pop.el.addEventListener("pointerdown", () => {
-      pressing = true;
-      clearTimeout(closing);
-      const up = () => {
-        document.removeEventListener("pointerup", up, true);
-        document.removeEventListener("pointercancel", up, true);
-        pressing = false;
-        closeSoon();
-      };
-      document.addEventListener("pointerup", up, true);
-      document.addEventListener("pointercancel", up, true);
-    });
-    lines.forEach((l) => {
-      const w = new MutationObserver(() => { changed = true; closeSoon(); });
-      w.observe(l, { attributes: true, attributeFilter: ["class"] });
-      watchers.push(w);
-    });
-    pop.place();
+    li.append(ol);
   }
 
   /* ---------------- picking one up ----------------
@@ -6223,6 +6114,7 @@
   let left = null;
   const spot = () => `${face}|${shownDay()}|${todayKey()}`;
   function onLeave() {
+    refoldSubs();
     const sc = root && oneDay() && face === "today" ? KN.app.scrollerOf(root) : null;
     left = sc && sc.scrollTop > 24 ? { at: Date.now(), spot: spot(), top: sc.scrollTop } : null;
   }
