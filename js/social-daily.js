@@ -40,27 +40,33 @@
     }).slice();
   }
 
-  /** 今日の自分の予定（会う・帰省・渡す物・記念日）。 */
-  const ownToday = () => (used() ? remember(`own|${KN.util.todayKey()}`, () => G().future(KN.util.todayKey()).filter((x) => x.date === KN.util.todayKey())) : []);
+  /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。 */
+  const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => G().future(KN.util.todayKey()).filter((x) => x.date === day)) : []);
+  /** 同じものを、daily の表の行の材料に：{ id, kind, title, sub, icon, time（決めてあれば）, open }。 */
+  function plansOn(day) {
+    const own = ownOn(day), X = own.length ? G().kit() : null;
+    return own.map((x) => {
+      const y = G().say(x, X, true), time = KN.util.isTime(x.rec.time) ? x.rec.time : "";
+      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: y.ico || "users-three", time, open: () => G().openOf(x) };
+    });
+  }
 
-  /** 札（無ければ null）：今日の予定 → 用事。 */
-  function card() {
-    const list = todayItems(), own = ownToday(), X = own.length ? G().kit() : null;
-    if (!list.length && !own.length) return null;
-    const sec = node(html`
-      <section class="card sd-card" aria-label="social">
-        <button type="button" class="sd-head js-home"><span class="sd-h">social</span><span class="sd-go">${icon("chevron")}</span></button>
-        <ul class="sd-rows"></ul>
-      </section>`);
-    sec.querySelector(".js-home").addEventListener("click", () => { KN.app.showScreen("social"); S().toFace("home"); });
-    const ul = sec.querySelector(".sd-rows");
-    for (const x of own) {
-      const y = G().say(x, X, true), li = node(html`<li class="sd-row" data-plan="${x.kind}"><button type="button" class="sd-hit"><time class="sd-d">今日</time><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button></li>`);
-      li.firstElementChild.addEventListener("click", () => G().openOf(x));
-      ul.append(li);
-    }
+  /** これからの用事の札（無ければ null）。fold（電話）… 頭の一行に畳む（{ open, flip }）。広い幅は開いたままで、頭を押すと social へ。 */
+  function card(fold) {
+    const list = todayItems();
+    if (!list.length) return null;
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
-    V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))).forEach((b) => {
+    const rows = V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))), shut = fold && !fold.open;
+    const sec = node(html`
+      <section class="card sd-card${fold ? " is-fold" : ""}" aria-label="social">
+        <button type="button" class="sd-head js-home"><span class="sd-h">social</span>${fold ? html`<span class="cat-head-count">${rows.length}</span>` : ""}<span class="sd-go">${icon("chevron")}</span></button>
+        ${shut ? "" : html`<ul class="sd-rows"></ul>`}
+      </section>`), head = sec.querySelector(".js-home");
+    if (fold) head.setAttribute("aria-expanded", String(!shut));
+    head.addEventListener("click", () => { if (fold) fold.flip(); else { KN.app.showScreen("social"); S().toFace("home"); } });
+    if (shut) return sec;
+    const ul = sec.querySelector(".sd-rows");
+    rows.forEach((b) => {
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
@@ -127,7 +133,7 @@
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", day === today ? ownToday().map((x) => [x.kind, x.id, x.rec.updatedAt]) : ""];
+    const out = [day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map((x) => [x.kind, x.id, x.rec.updatedAt])];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
@@ -138,5 +144,5 @@
     return JSON.stringify(out);
   }
 
-  KN.socialDaily = { card, marks, lines, open, sig, overlayOn };
+  KN.socialDaily = { card, plansOn, marks, lines, open, sig, overlayOn };
 })();
