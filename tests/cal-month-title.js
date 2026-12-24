@@ -1,6 +1,6 @@
 /* 暦を月でめくると、題もその月へ動く（2026年10月25日・利用者「何月なのかも分からない」）。
 
-   時計を 2026年9月15日(火) 10:00 に止め、暦を月ぜんぶで開く。四タブそれぞれで
+   時計を 2026年9月15日(火) 10:00 に止め、暦を月ぜんぶで開く。暦を持つ面それぞれで
    - 右へ払う（先月）→ 題が 8月1日
    - 左へ払う（今月へ戻る）→ 題が 9月15日（今日） */
 const { open, checker } = require("./lib");
@@ -26,10 +26,11 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(700);
   };
 
-  /* daily は暦を持たない（2026年11月12日）。 */
+  /* 買うものは暦なしで入る。日付（題）を押すと月が出る。 */
   for (const id of ["todo", "diet", "list"]) {
     await page.evaluate((i) => KN.app.showScreen(i), id);
     await page.waitForTimeout(700);
+    if (id === "list") { await page.click("#head .js-day-title"); await page.waitForTimeout(700); }
     await swipe(160);
     c.check(`${id}: 先月へめくると題が 8月1日`, (await title()).includes("8月1日"), await title());
     await swipe(-160);

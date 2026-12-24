@@ -2752,7 +2752,7 @@ a.btn { text-decoration: none; }
 .tl-row.is-lane .tl-open { flex-basis: calc(100% - 42px); }
 .tl-row.is-lane > .tl-item .item-name { font-size: var(--fs-md); }
 .tl-row.is-lane .tl-tail { order: 1; margin-left: 0; font-size: var(--fs-sm); }   /* 右の一言は題の下に */
-.tl-row.is-lane .tl-subs-chip { order: 1; min-height: 40px; margin: 0; padding: 0; justify-content: flex-start; }
+.tl-row.is-lane .tl-subs-chip { order: 1; min-height: 44px; margin: 0; padding: 0; justify-content: flex-start; }
 .tl-row.is-lane .tl-till { font-size: var(--fs-sm); }
 .tl-till > i { font-style: normal; font-weight: var(--fw-bold); white-space: nowrap; }
 .tl-row.is-lane > .tl-item > .tl-run { left: 11px; right: 11px; }
