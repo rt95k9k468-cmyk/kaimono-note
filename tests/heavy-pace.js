@@ -201,10 +201,12 @@ async function sweep(c) {
 
   // タブを替える（CPU 4倍遅）。押してから2フレームまで
   const tabs = [];
+  await page.evaluate(() => KN.app.showScreen("social"));
+  await page.waitForTimeout(1200);
   for (const tab of ["list", "diet", "archive", "todo"]) {
     const ms = await page.evaluate(async (tab) => {
       const a = performance.now();
-      (tab === "list" ? document.querySelector('.screen.is-active .shop-seg .seg-btn[data-to="list"]') : document.querySelector(`#tabbar .tab-${tab}`)).click();   // 買うものは daily の頭から
+      (tab === "list" ? document.querySelector('.screen.is-active .sc-nav [data-id="shop"]') : document.querySelector(`#tabbar .tab-${tab}`)).click();   // 買うものは social の札から
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return Math.round(performance.now() - a);
     }, tab);

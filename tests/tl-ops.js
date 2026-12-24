@@ -1,6 +1,6 @@
 /* 今日の表の操作（docs/todo-timeline.md の「運ぶ」）。
-   - 手順はその場の小窓に出る（2026年10月21日）。行は動かない。組み直しても小窓は残る。
-   - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭といまの線を結んだ折れ線（tl-layout の axis）で、
+   - 手順は行の下に開く：段は 48px 以上、丸は用事の丸と同じ柱。済ませても組み直しても段は動かない。閉じると元の高さ。
+   - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭と終わり・空き・いまの線を結んだ折れ線（tl-layout の axis）で、
      空きの長い所は粗い刻み。時刻の無い用事は、動かすまで時刻を言わない。
    - 時刻が変わって並びが動いた行は、もといた場所から滑る（flipRows の translate）。
    - T1 長さを引く：時刻のある行の下の端を長押しすると長さ（.is-sizing）。1分＝1.2px、5分きざみ・5分から。
@@ -32,47 +32,37 @@ const DAY = "2026-10-20";
     // 一覧の頭からの位置で比べる（ひらく押しで画面が送られても揺れない）。
     const o = li.parentElement.getBoundingClientRect().top;
     const r = li.getBoundingClientRect();
-    const wrap = li.querySelector(".tl-sub-wrap");
-    const wr = wrap && getComputedStyle(wrap).display !== "none" ? wrap.getBoundingClientRect() : null;
-    return { top: r.top - o, bottom: r.bottom - o, left: r.left, y: r.top, wrapBottom: wr ? wr.bottom - o : null, time: li.dataset.at };
+    return { top: r.top - o, bottom: r.bottom - o, left: r.left, y: r.top, time: li.dataset.at };
   }, w);
 
   const a0 = await box("朝のしたく"), b0 = await box("会議");
-  c.check("続く行はすき間なく並ぶ", a0 && b0 && Math.abs(a0.bottom - b0.top) < 1, JSON.stringify([a0, b0]));
+  const next = (a, b) => b.top - a.bottom >= 0 && b.top - a.bottom <= 3;   // 帯どうしの切れ目は 2px
+  c.check("続く行は、帯の切れ目だけ空けて並ぶ", a0 && b0 && next(a0, b0), JSON.stringify([a0, b0]));
 
-  await page.click('#screen-todo .tl-row:has-text("朝のしたく") .tl-subs-chip');
-  await page.waitForTimeout(800);
-  const a1 = await box("朝のしたく"), b1 = await box("会議");
-  const pop1 = await page.evaluate(() => document.querySelectorAll(".note-pop.is-subs.is-open .tl-sub").length);
-  c.check("ひらくと手順は小窓に出る（5件）・札の下には広げない", pop1 === 5 && a1.wrapBottom == null, JSON.stringify({ pop1, a1 }));
-  c.check("行も下の行も動かない", Math.abs(a1.bottom - a0.bottom) < 1 && Math.abs(b1.top - b0.top) < 1,
-    JSON.stringify([a0, a1, b0, b1]));
+  const chip = '#screen-todo .tl-row:has-text("朝のしたく") .tl-subs-chip';
+  const steps = () => page.evaluate(() => {
+    const mid = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
+    const li = document.querySelector("#screen-todo .tl-row.is-open"), o = document.querySelector("#screen-todo .tl-list").getBoundingClientRect().top;
+    if (!li) return null;
+    const subs = [...li.querySelectorAll(".tl-sub")], bs = subs.map((e) => e.getBoundingClientRect());
+    return { n: subs.length, h: Math.min(...bs.map((r) => r.height)), tops: bs.map((r) => Math.round(r.top - o)).join(),
+      col: new Set([li.querySelector(".tl-item > .check"), ...li.querySelectorAll(".tl-sub .check")].map(mid)).size, done: subs.filter((e) => e.classList.contains("is-done")).length };
+  });
+  await page.click(chip);
+  await page.waitForTimeout(700);
+  const a1 = await box("朝のしたく"), b1 = await box("会議"), st1 = await steps();
+  c.check("数を押すと、手順は行の下に開く（5段・段は48px以上・丸は用事の丸と同じ柱）", st1 && st1.n === 5 && st1.h >= 48 && st1.col === 1, JSON.stringify(st1));
+  c.check("下の行は、開いたぶんだけ下がる", a1.bottom - a0.bottom >= 5 * 48 && next(a1, b1), JSON.stringify([a0, a1, b1]));
 
-  // 手順を一つ済ませる → 組み直し。押し下げたままで、跳ねない。
-  await page.evaluate((day) => {
-    const t = KN.store.get().todos.find((x) => x.title === "朝のしたく");
-    KN.store.toggleSub(t.id, t.subs[0].id, day);
-  }, DAY);
-  await page.waitForTimeout(80);
-  const a2 = await box("朝のしたく"), b2 = await box("会議");
-  const pop2 = await page.evaluate(() => !!document.querySelector(".note-pop.is-subs.is-open"));
-  c.check("組み直しても小窓は残り、札は動かない", pop2 && Math.abs(b2.top - b1.top) < 1 && Math.abs(a2.bottom - a1.bottom) < 1, JSON.stringify([a2, b2, b1]));
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(500);
-  const a2b = await box("朝のしたく");
-  c.check("閉じると手順は札へ戻る（畳んだまま）・小窓は消える",
-    a2b.wrapBottom == null && await page.evaluate(() => !document.querySelector(".note-pop.is-subs")
-      && !!document.querySelector("#screen-todo .tl-sub-list[hidden]")), JSON.stringify(a2b));
-
-  // 下の帯を押しても小窓は閉じる（覆いより手前の帯の上で、小窓と覆いが残っていた）。
-  await page.click('#screen-todo .tl-row:has-text("朝のしたく") .tl-subs-chip');
-  await page.waitForSelector(".note-pop.is-subs.is-open", { timeout: 3000 });
-  await page.click('.tab[data-tab="diet"]');
-  await page.waitForTimeout(500);
-  c.check("下の帯を押すと手順の小窓は閉じる（覆いも残らない）",
-    await page.evaluate(() => !document.querySelector(".note-pop.is-subs") && !document.querySelector(".note-pop-cover")));
-  await page.click('.tab[data-tab="todo"]');
-  await page.waitForTimeout(500);
+  // 段の字の上を押しても済む。済ませても、組み直しても、段は動かない。
+  await page.click("#screen-todo .tl-sub:nth-child(2) .tl-sub-name");
+  await page.waitForTimeout(1500);
+  const st2 = await steps();
+  c.check("段のどこを押しても済み、段は一つも動かない", st2.done === 1 && st2.tops === st1.tops, JSON.stringify([st1, st2]));
+  await page.click(chip);
+  await page.waitForTimeout(700);
+  const a2 = await box("朝のしたく");
+  c.check("もう一度押すと閉じて、元の高さ", !(await steps()) && Math.abs(a2.bottom - a0.bottom) < 1, JSON.stringify([a0, a2]));
 
   /* 長押しで動かす。端で送らないよう、先に一覧の頭を画面の上のほうへ。 */
   await page.evaluate(() => {
@@ -126,9 +116,10 @@ const DAY = "2026-10-20";
   await slide(g, (A.y + B.y) / 2 + 20 + 9, 4);
   const fine = await label();
   c.check("行のあいだは時刻に比例し、込んだ所は5分きざみ（9時と10時のまん中の少し下＝9:40）", fine === "09:40", fine);
-  await slide(g, (B.y + L12.y) / 2 + 20, 4);
+  const G = await page.evaluate(() => { const r = document.querySelector('#screen-todo .tl-gap[data-at="660"]').getBoundingClientRect(); return (r.top + r.bottom) / 2; });
+  await slide(g, G + 20, 4);
   const half = await label();
-  c.check("空きの長い所は粗い刻み（10時と12時のまん中＝11:00）", half === "11:00", half);
+  c.check("空きの一行の上は、その空きの中の時刻（11〜12時のまん中＝11:30。15分きざみ）", half === "11:30", half);
   await slide(g, L12.y + (L12.bottom - L12.top) + 14 + 20);
   const last = await label();
   c.check("表の下のきわは、一日の終わりへ正時で（送りは動かない）", /^1[3-9]:00$|^2\d:00$/.test(last) && sc === await topOf(), `${last} scroll ${sc}→${await topOf()}`);

@@ -2,7 +2,7 @@
    くらしノート — キーボードと横の送り（パソコン。docs/desk.md の段3）
 
    打っていないとき（欄・本文の外）だけ効きます：
-     1〜4        席（archive・notes・daily・health。買うもの・価格は daily の続きの面）
+     1〜4        席（archive・notes・daily・health。買うもの・価格は social の札）
      ← →         前・次の日（日を持つ画面）。日を持たない画面は暦を一つ送る。席の帯の上では席を移る（↑↓・Home・End も）
      Shift+← →   前・次の週（暦）
      t           今日へ

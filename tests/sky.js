@@ -350,7 +350,7 @@ function rgbOf(s) {
   await page.evaluate(() => { KN.app.showScreen("todo"); document.getAnimations().forEach((a) => a.finish()); });
   await wait(400);
   const sl = await page.evaluate(() => {
-    KN.app.showScreen("social");   // 買うものは daily の続きの面で流れない（docs/shopping.md）
+    KN.app.showScreen("social");   // daily → social は横に流れる
     /* 止めるのは時計で走る動きだけ。送りに連れる動き（紙の頭の縁・`scroll()`）は時刻を
        持たず、ms の currentTime を置くと投げる（docs/motion.md の「反応を足す」）。 */
     document.getAnimations().filter((a) => a.timeline === document.timeline)

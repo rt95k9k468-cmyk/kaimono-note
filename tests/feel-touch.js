@@ -57,9 +57,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
   const cdp = await ctx.newCDPSession(page);
   const pts = (x, y) => [{ x, y, radiusX: 12, radiusY: 12, force: 1 }];
-  /* 手順の丸を押すあいだは、ページの時計を止めて runFor で進める。済んだ手順は 0.66 秒で畳みへ沈んで
-     末尾へ移る（screen-todo.js の popSubs）——本物の時間で待つと、混んだ機械ではその間に並びが替わり、
-     「すぐ押し直す」が隣の丸を押していた。長押しの 500ms（HOLD_MS）も同じ時計で数える（2026年10月24日）。 */
+  /* 手順の丸を押すあいだは、ページの時計を止めて runFor で進める（長押しの 500ms も同じ時計で数える）。 */
   let paused = false;
   const wait = (ms) => (paused ? page.clock.runFor(ms) : page.waitForTimeout(ms));
   const tap = async (x, y, hold = 60) => {
@@ -78,7 +76,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     await page.waitForTimeout(250);
   };
   const subBox = (i) => page.evaluate((i) => {
-    const b = document.querySelectorAll(".note-pop.is-subs .tl-sub .check.is-sub")[i];
+    const b = document.querySelectorAll("#screen-todo .tl-sub .check.is-sub")[i];
     if (!b) return null;
     b.scrollIntoView({ block: "center" });
     const r = b.getBoundingClientRect();
@@ -93,7 +91,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
   /* つまみが付いている */
   const has = await page.evaluate(() => ({
-    sub: !!document.querySelector(".note-pop.is-subs .tl-sub .check.is-sub > .feel-switch"),
+    sub: !!document.querySelector("#screen-todo .tl-sub .check.is-sub > .feel-switch"),
     main: !!document.querySelector("#screen-todo .tl-row .check:not(.is-sub) > .feel-switch"),
   }));
   c.check("iPhone の振り：手順の丸・済ませる丸につまみ", has.sub && has.main, JSON.stringify(has));
@@ -172,9 +170,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     c.check(`${label}：送ったあとの click は押したことにしない`,
       JSON.stringify(before) === JSON.stringify(after), JSON.stringify({ before, after }));
   };
-  /* 手順は小窓に出す（2026年10月21日）。画面を送るのは済ませる丸から確かめる——小窓を閉じてから。 */
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(500);
+  await scrollFrom("#screen-todo .tl-sub .check", "手順の丸から送る", () => Promise.all([0, 1, 2, 3].map(subSt)));
   await scrollFrom("#screen-todo .tl-row .check:not(.is-sub)", "済ませる丸から送る",
     () => page.evaluate((rest) => rest.map((id) => !!KN.store.getTodo(id).done), ids.rest));
 

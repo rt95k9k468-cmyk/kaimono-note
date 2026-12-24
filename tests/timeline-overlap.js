@@ -100,6 +100,20 @@ const DAY = "2026-09-29";
   c.check("一列でも二列でも題の頭が欠けない（手順・メモ付き）", fit.n === 3 && !fit.cut.length, JSON.stringify(fit));
   c.check("日付なしの URL の題は箱の中で折れる", fit.out !== null && fit.out <= 0, JSON.stringify(fit));
 
+  /* 重なりの中の手順は、列に押しこまず下へ頁の幅で開く（丸の柱はどの行とも同じ）。 */
+  const packOf = () => page.evaluate((L) => {
+    const li = [...document.querySelectorAll("#screen-todo .tl-pack")].find((x) => x.textContent.includes(L)), ol = li.querySelector(":scope > .tl-subs");
+    const mid = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); }, wide = (e) => Math.round(e.getBoundingClientRect().width);
+    return { lanes: Math.round(li.firstElementChild.getBoundingClientRect().height), of: ol && ol.firstElementChild.textContent, x: ol && mid(ol.querySelector(".check")),
+      full: ol && wide(ol) === wide(li.closest(".tl-list")), col: mid(document.querySelector("#screen-todo .tl-list > .tl-row > .tl-item > .check")) };
+  }, LONG);
+  const p0 = await packOf();
+  await page.click(`#screen-todo .tl-pack .tl-row:has-text("${LONG}") .tl-subs-chip`);
+  await page.waitForTimeout(500);
+  const p1 = await packOf();
+  c.check("重なりの中の手順は、重なりの下へ頁の幅で開く（列の丈は変わらず、丸はほかの行と同じ柱、頭に用事の題）",
+    !p0.of && p1.of === LONG && p1.full && p1.lanes === p0.lanes && p1.x === p1.col, JSON.stringify([p0, p1]));
+
   c.check("エラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   c.done();

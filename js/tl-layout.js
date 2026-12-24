@@ -8,9 +8,11 @@
      入力 [{ id, atMin, untilMin, known, loose, dot }]
        known＝長さを決めた用事か、loose＝時刻を決めていない（1：いまのすぐ下、2：一日の終わり）、
        dot＝済ませた時刻の点（長さが無いので重なりに数えない）
-     opts { now, soon } … now＝いま（分。今日だけ）、soon＝時刻なしより先に置く間近の用事（分）
+     opts { now, soon, end, gaps } … now＝いま（分。今日だけ）、soon＝時刻なしより先に置く間近の用事（分）、end＝一日の終わり（分）、
+       gaps＝空きを出す日か（過ぎた日は出さない）
      出力 { blocks, live, past, key }
-       blocks … 上から { row: id }（ひとつ）・{ pack, lanes, tracks }（重なり）・{ now }（いまの線）・{ loose: [id] }・{ last: [id] }
+       blocks … 上から { row: id }（ひとつ）・{ pack, lanes, tracks }（重なり）・{ now, until }（いまの線。until＝次の用事か一日の終わりまで空いている。0＝もう無い）・
+       { gap: [始まり, 終わり] }（空き）・{ loose: [id], bare }（時刻なし。bare＝入る空きが無いので見出しを置く）・{ last: [id] }
        live … 最中の一件（線の代わりに、その行がいまを言う）。past … 終わりを過ぎた id。key … 並びの見分け字
    axis(points, opts) … 組んだ表の高さ ⇔ 時刻
    strip(items, opts) … 同じ一日を横一本に（「一日の帯」。docs/redesign.md 6節）
@@ -21,6 +23,7 @@
 
   const DAY_START = 5 * 60, DAY_END = 23 * 60;   // 帯の左右の端（はみ出す用事のぶん広げる）
   const SOON = 60;        // いまから一時間以内に始まる用事は、時刻なしの下に埋もれさせない
+  const GAP = 30;         // これより短い空きは言わない（時刻なしの用事も入れない）
   const MAX_LANES = 3;
   const EDGE = 40;        // 表の外側で、最初の行より前・最後の行より後の時刻を選べる幅（px）
 
@@ -60,7 +63,7 @@
   }
 
   function table(items, opts) {
-    const o = Object.assign({ now: null, soon: SOON }, opts || {});
+    const o = Object.assign({ now: null, soon: SOON, end: null, gaps: true }, opts || {});
     const all = (items || []).filter(Boolean), of = (n) => all.filter((it) => it.loose === n).map((it) => it.id);
     const timed = spans(all.filter((it) => !it.loose && !it.dot));
     const runs = [];
@@ -73,20 +76,32 @@
     const put = (r) => blocks.push(r.list.length > 1 ? pack(r.list) : { row: r.list[0].id });
     const blocks = [], loose = of(1), last = of(2), now = o.now;
     let live = liveOf(timed, now);
-    if (now == null) blocks.push({ loose });
-    else {
-      runs.filter((r) => r.at <= now).forEach(put);
-      if (!live) blocks.push({ now });
-      runs.filter((r) => r.at > now && r.at - now <= o.soon).forEach(put);
-      blocks.push({ loose });
-    }
-    runs.filter((r) => now == null || r.at - now > o.soon).forEach(put);
+    const here = now == null ? [] : runs.filter((r) => r.at <= now), ahead = runs.filter((r) => !here.includes(r));
+    here.forEach(put);
+    /* 空きは、埋まっている所の終わりから次の用事の頭まで。最後は一日の終わりまで（時刻なしが入るときだけ言う）。
+       時刻なしは、間近の用事のあとの、いちばん手前の空きへ。先の日・過ぎた日は表の頭。 */
+    let edge = now == null ? null : Math.max(now, ...here.map((r) => r.end));
+    const gaps = ahead.map((r) => {
+      const g = { at: edge == null ? r.at : edge, until: r.at };
+      edge = Math.max(g.at, r.end);
+      return g;
+    }).concat({ at: edge, until: Math.max(edge || 0, o.end || 0), tail: true });
+    const long = (g) => g.until - g.at >= GAP;
+    const seat = now == null || !loose.length ? -1 : gaps.findIndex((g) => long(g) && (g.tail || g.until - now > o.soon));
+    if (now == null && loose.length) blocks.push({ loose, bare: true });
+    gaps.forEach((g, i) => {
+      if (!i && now != null && !live) blocks.push({ now, until: g.until > now ? g.until : 0 });   // 一日の終わりを過ぎたら 0（毎分変えない）
+      else if (o.gaps && long(g) && (!g.tail || i === seat)) blocks.push({ gap: [g.at, g.until] });
+      if (i === seat) blocks.push({ loose });
+      if (!g.tail) put(ahead[i]);
+      else if (now != null && loose.length && seat < 0) blocks.push({ loose, bare: true });
+    });
     if (last.length) blocks.push({ last });
     // 列に入りきらなかった用事が最中なら、いまを言うのはそれを預かる行。
     const host = live && blocks.flatMap((b) => b.pack || []).find((c) => c.more.includes(live.id));
     live = host ? host.id : live ? live.id : null;
     const past = now == null ? [] : timed.filter((d) => d.end <= now).map((d) => d.id);
-    return { blocks, live, past, key: JSON.stringify([blocks.map((b) => (b.now == null ? b : "now")), live, past]) };
+    return { blocks, live, past, key: JSON.stringify([blocks.map((b) => (b.now == null ? b : ["now", b.until])), live, past]) };
   }
 
   /** 組んだ表の高さ ⇔ 時刻。points は上から { y, min }（時刻のある行の頭と、いまの線）、end は最後の行の { y: 下端, min: 終わり }。

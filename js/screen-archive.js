@@ -674,7 +674,8 @@
     const once = (list) => [...new Set(list.filter(Boolean))];
     /* 各年の「同じ月日」の一日だけ。新しい年から（この頁の日は、archive の頭では一番上。見開きの右では左の頁が今日なので出さない）。後の年は今日まで。 */
     const sameDays = KN.dayPage.kouYears(day, kouOf, U.todayKey()).filter((g) => g.same).map((g) => ({ year: Number(g.same.slice(0, 4)), same: g.same })).reverse();
-    if (!go) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
+    /* その日の頁も頭に。書いた今日は、すぐ上の Daily Log が同じ文を出しているので重ねない。 */
+    if (!go && !(day === U.todayKey() && wroteOn(day))) sameDays.unshift({ year: Number(String(day).slice(0, 4)), same: day });
     const years = sameDays.map((g) => {
       const pages = [store.dayLog(g.same)].filter(hasDiary);
       const feed = store.dayFeed(g.same);
@@ -947,6 +948,11 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  /** やること・買うものは、それぞれの画面が本体。daily は共通の日で、買うものはその日を渡して開く（docs/shopping.md「social の札」）。 */
+  function toSource(src, day) {
+    KN.app.showScreen(src === "todo" ? "todo" : "list");
+    if (src !== "todo") KN.head.shopGo(day);
+  }
   function feedRows(day) {
     const feed = store.dayFeed(day);
     if (!feed.length) return null;
@@ -962,8 +968,7 @@
       `);
       row.addEventListener("click", () => {
         KN.motion.fire("select");
-        /* やること・買うものは、それぞれのタブが本体です。 */
-        KN.app.showScreen(f.src === "todo" ? "todo" : "list");
+        toSource(f.src, day);
       });
       wrap.append(row);
     }));
@@ -1491,10 +1496,9 @@
         openLogSheet(d.date);
       });
     });
-    /* やること・買うものは、それぞれのタブが本体です。 */
     row.querySelectorAll("button.pg-row[data-src]").forEach((el) => el.addEventListener("click", () => {
       KN.motion.fire("select");
-      KN.app.showScreen(el.dataset.src === "todo" ? "todo" : "list");
+      toSource(el.dataset.src, d.date);
     }));
     /* 選んでいるあいだは押したことにしない（選んだそばから選択が消えないように）。 */
     const selecting = (el) => {

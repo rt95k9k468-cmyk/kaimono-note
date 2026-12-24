@@ -244,14 +244,15 @@ const { open, checker } = require("./lib");
   });
   t.check("S1：店の札の当たりは 44px", chipHit >= 44, String(chipHit));
   const chip = async (l) => { await page.locator("#screen-list .shop-stores .chip", { hasText: l }).click(); await wait(500); };
-  const n0 = await page.$eval("#screen-list .face-n", (e) => e.textContent);
+  const left = () => page.$eval('#screen-list .sc-nav [data-id="shop"]', (e) => e.dataset.n);   // 札の右肩の残りの品数
+  const n0 = await left();
   await chip("試しの店A");
   const atA = await names();
   await chip("試しの店B");
   const atB = await names();
   const all3 = ["牛乳", "卵", "食パン"].sort().join(",");   // 食パンの最安は上の S3 で店B へ移った
   t.check("S1：店ごとに、その店が最安の品と値段の無い品だけ", atA === "卵" && atB === all3, `${atA} | ${atB}`);
-  t.check("S1：絞っても品数は旅ぜんぶ", (await page.$eval("#screen-list .face-n", (e) => e.textContent)) === n0);
+  t.check("S1：絞っても品数は旅ぜんぶ", n0 === "3" && (await left()) === n0, n0);
   await chip("試しの店B");
   await chip("試しの店A");
   await chip("試しの店A");

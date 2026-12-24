@@ -69,7 +69,7 @@ const away = async (page, tab) => {
     const tl = await record(page, `
       const s = document.querySelector("#screen-todo.is-m-arrive .day-slide:not(.is-peek)");
       if (!s) return null;
-      const x = (q) => Math.round(s.querySelector(q).getBoundingClientRect().left);
+      const x = (q) => Math.round(s.querySelector(q).getBoundingClientRect().left - s.getBoundingClientRect().left);   // 紙から（席を移る横の流れは入れない）
       return { h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), chip: x(".tl-row.is-live .tl-chip") };
     `, '.tab[data-tab="todo"]');
     const tlf = tl.filter(Boolean), hs = tlf.map((f) => f.h[0]), full = hs[hs.length - 1];

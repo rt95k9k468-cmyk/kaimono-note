@@ -212,6 +212,8 @@ const { open, checker, toShop } = require("./lib.js");
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), S = KN.store, root = document.querySelector("#screen-list");
     for (let i = 0; i < 20; i++) S.addItem(S.addProduct({ name: `送る品${i}` }).id);
     await wait(500);
+    /* 足した品が席へ滑り終わってから測る（--m-settle は 520ms。機械が重いと、滑っている途中を元の位置と読む）。 */
+    await Promise.all(root.getAnimations({ subtree: true }).filter((a) => a.effect.getComputedTiming().endTime < 5000).map((a) => a.finished.catch(() => {})));
     const sc = KN.app.scrollerOf(root), rows = () => [...root.querySelectorAll(".item-wrap:not(.day-bought .item-wrap)")];
     sc.scrollTop = 0;
     const two = rows().slice(0, 2);

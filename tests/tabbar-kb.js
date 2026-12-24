@@ -90,10 +90,10 @@ const H = 844;
     order.edge < 0 && order.hold < 0 && order.lens > order.tab, JSON.stringify(order));
   const lensFitsSeat = await page.evaluate(() => {
     const l = document.querySelector(".tab-lens").getBoundingClientRect();
-    const t = document.querySelector('.tab[data-tab="todo"]').getBoundingClientRect();
+    const t = document.querySelector('.tab[data-tab="social"]').getBoundingClientRect();
     return Math.abs((l.left + l.width / 2) - (t.left + t.width / 2)) < 2;
   });
-  c.check("印は、いま居る席（買うものは daily の続きの面）の真ん中", lensFitsSeat);
+  c.check("印は、いま居る席（買うものは social の札）の真ん中", lensFitsSeat);
 
   /* ---- キーボード ---- */
   async function sheetWithField() {

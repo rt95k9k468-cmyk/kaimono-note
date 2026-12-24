@@ -185,12 +185,12 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
     seat.active === "social" && seat.shown && seat.head && seat.hash === "#social", JSON.stringify(seat));
   t.check("送る器は紙", seat.scroller);
 
-  /* ---------- 札4つと「…」・奥の頁・前の版の面の名 ---------- */
+  /* ---------- 札6つと「…」・奥の頁・前の版の面の名 ---------- */
   const nav = await page.evaluate(() => { const q = (s) => [...document.querySelectorAll("#screen-social .sc-nav " + s)], box = (e) => e.getBoundingClientRect(), more = q(".is-more")[0];
     return { ids: q("[data-id]").map((b) => b.dataset.id).join(), text: q(".sc-tab:not(.is-more)").map((b) => b.textContent.trim()).join(), fit: q("[data-id]").every((b) => box(b).right <= innerWidth),
       ico: q(".sc-tab").every((b) => b.querySelector("svg")), h: q(".sc-tab").map((b) => Math.round(box(b).height)).join(), round: getComputedStyle(more).borderRadius, out: box(more).left >= box(q(".sc-tabs")[0]).right }; });
-  t.check("札は4つ（これから・記録・人・リスト。字だけの行）と、行の外の44pxの「…」。390px に収まる",
-    nav.ids === "home,log,people,lists,more" && nav.text === "予定,記録,人物,リスト" && nav.fit && !nav.ico && nav.h.split(",").every((h) => +h >= 40) && nav.out, JSON.stringify(nav));
+  t.check("札は6つ（予定・記録・人物・リスト・買うもの・価格。字だけの行）と、行の外の44pxの「…」。390px に収まる",
+    nav.ids === "home,log,people,lists,shop,prices,more" && nav.text === "予定,記録,人物,リスト,買うもの,価格" && nav.fit && !nav.ico && nav.h.split(",").every((h) => +h >= 40) && nav.out, JSON.stringify(nav));
   const faces = [];
   const see = async (want, root, go) => {
     await go();
@@ -1620,7 +1620,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("上の日付を押すと予定の暦が開いて目の前に、もう一度で一覧", c6.face === "home" && c6.seen && c6.back && /タップで予定のカレンダーを表示/.test(c6.label), JSON.stringify(c6));
 
-  /* ---------- Phase 5B：daily との連携（今日の札・週と月の重ね・オフ） ---------- */
+  /* ---------- Phase 5B：daily との連携（今日の表の中の予定・畳んだ一行・週と月の重ね・オフ） ---------- */
   await page.evaluate(() => {
     const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n);
     KN.store.reset();
@@ -1632,9 +1632,17 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     KN.app.showScreen("todo");
   });
   await calm(page);
-  const dc = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),
-    head: !!document.querySelector("#screen-todo .sd-card .js-home") }));
-  t.check("daily の今日：social の札に、自分で入れた今日の予定・行事・期限の近いお礼", dc.head && dc.rows[0] === "試験の約束" && dc.rows.some((x) => /^誕生日/.test(x)) && dc.rows.some((x) => /^お礼/.test(x)), JSON.stringify(dc));
+  const dc = await page.evaluate(() => {
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), plan = S.querySelector(".tl-list > .tl-row.is-social"), head = S.querySelector(".sd-card .js-home"), after = S.querySelector(".tl-someday-sec");
+    return { plan: plan && [plan.dataset.at, plan.querySelector(".item-name").textContent.trim(), plan.querySelector(".tl-by").textContent.trim(), !!plan.querySelector(".check")].join("|"),
+      head: head && head.textContent.replace(/\s+/g, " ").trim(), open: head && head.getAttribute("aria-expanded"), rows: S.querySelectorAll(".sd-row").length,
+      low: head && after ? head.getBoundingClientRect().top >= after.getBoundingClientRect().bottom - 1 : null };
+  });
+  t.check("daily の今日：自分で入れた今日の予定は、表の中のその時刻に（丸は無い）", dc.plan === "1080|試験の約束|贈り主さん|false", JSON.stringify(dc));
+  t.check("daily の今日（電話）：social は日付なしの下の畳んだ一行。件数と、今日の数だけ言う", /^social\d+今日 [1-9]$/.test(dc.head) && dc.open === "false" && dc.rows === 0 && dc.low, JSON.stringify(dc));
+  await page.click("#screen-todo .day-slide:not(.is-peek) .sd-card .js-home"); await calm(page);
+  const dr = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .sd-card .sd-t")].map((e) => e.textContent.trim()));
+  t.check("押すとその場で開き、行事・期限の近いお礼", String(dr.length) === dc.head.match(/\d+/)[0] && dr.some((x) => /^誕生日/.test(x)) && dr.some((x) => /^お礼/.test(x)), JSON.stringify(dr));
   /* 札の置き場：電話は隣の札と同じ左右、見開き（820）は頁の中（段の三つ目の列になると、頁が端の細い帯に潰れる）。 */
   const place = () => page.evaluate(() => {
     const c = document.querySelector("#screen-todo .day-slide:not(.is-peek) .sd-card"), s = c.closest(".day-slide"), f = s.querySelector(".tk-facing"), R = (e) => e.getBoundingClientRect();
@@ -1648,10 +1656,16 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const pad = await place();
   t.check("iPad の縦の見開き：札は右の頁の中で、頁の幅を取らない", pad.page > 260 && pad.over === 0, JSON.stringify(pad));
   await page.setViewportSize(seat); await calm(page);
-  await page.click("#screen-todo .sd-card .sd-row[data-plan] .sd-hit"); await calm(page);
+  await page.click("#screen-todo .day-slide:not(.is-peek) .tl-row.is-social .tl-open"); await calm(page);
   const dp = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-sum").value].join("|"));
   await page.click(".sheet .js-cancel"); await calm(page);
-  t.check("札の自分の予定を押すと、その予定の紙", dp === "予定|試験の約束", dp);
+  t.check("表の中の自分の予定を押すと、その予定の紙", dp === "予定|試験の約束", dp);
+  const hid = await page.evaluate(async () => {
+    const L = KN.store.social, by = () => document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-row.is-social .tl-by").textContent.trim();
+    L.setSettings({ maskNames: true }); await window.__quiet(); const on = by();
+    L.setSettings({ maskNames: false }); await window.__quiet(); return [on, by()];
+  });
+  t.check("設定「続柄で出す」は、表の中の自分の予定にも効く（外すと戻る）", hid[0] && !hid[0].includes("贈り主さん") && hid[1] === "贈り主さん", JSON.stringify(hid));
   await page.click("#screen-todo .sd-card .sd-row:has-text('お礼') .js-done");
   await calm(page);
   const dd = await page.evaluate(() => ({ g: KN.store.social.list("gifts")[0].thanks, rows: [...document.querySelectorAll("#screen-todo .sd-card .sd-t")].map((e) => e.textContent.trim()),

@@ -2566,17 +2566,18 @@ a.btn { text-decoration: none; }
 /* =========================================================
    daily の今日の面（screen-todo.js の dayStrip・timeline・doneList）
 
-   一枚の表。左の列＝時刻か絵（--gut から --col）、右＝ことば、右の端＝丸。箱も面の色も持たない。行の高さは字が決める
-   （最低 --tl-h。時間の長さではない）。罫は続く行のあいだにだけ、言葉の線から紙の右の端まで。
+   一枚の表。左の列＝時刻か絵（--gut から --col）、右＝ことば、右の端＝丸。見分けは刷りの濃さ（下の「見分け」）で、時刻なしの行だけが
+   白い紙と罫。時刻のある行の丈は長さに応じる（最低 --tl-h）。
    ========================================================= */
 
 /* ---- 一日の帯 ---- 表の頭の罫。立つのは時刻の決まった用事だけ（過ぎた分は薄く・これからは濃く・最中の一件だけ刷り色）。 */
 .day-strip { margin: 0; padding: var(--sp-3) 0 0 var(--gut); }
 .strip-open { display: block; }
 .strip-wrap { display: block; padding-right: var(--gut); border-bottom: 1px solid var(--c-text); }
-.strip-bar { position: relative; display: block; height: 11px; }
+.strip-bar { position: relative; display: block; height: 14px; background: linear-gradient(var(--c-surface-2) 0 0) 0 0 / calc(var(--at, 0) * 100%) 100% no-repeat; }
 .strip-b { position: absolute; inset-block: 0; box-sizing: border-box; min-width: 4px; border-right: 1px solid var(--c-sheet); background: var(--c-text-3); transform-origin: 50% 100%; }
 .is-m-arrive .strip-b { animation: bar-grow var(--m-fill) var(--ease-out) both; }
+.strip-b.is-ev { background: color-mix(in srgb, var(--c-fig) 55%, var(--c-sheet)); }
 .strip-b.is-past { background: var(--c-border-2); }
 .strip-b.is-live { background: var(--c-primary-fill); }
 .strip-b.is-activity { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-border-2); }
@@ -2600,7 +2601,7 @@ a.btn { text-decoration: none; }
 .carry-head { display: flex; align-items: baseline; gap: var(--sp-2); }
 .carry-title { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 .carry-was { flex: none; font: 400 var(--fs-md) / 1.3 var(--font-num); color: var(--c-text-2); }
-/* 「自動配置」の口（いまの線の右の端。線が無いときは時刻なしの頭の右）と紙（docs/todo-timeline.md の「詰める」）。 */
+/* 「自動配置」の口（時刻なしのすぐ上の一行の、右の端）と紙（docs/todo-timeline.md の「詰める」）。 */
 .tl-fill { flex: none; z-index: 2; min-height: 31px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-ink); }
 .tl-fill:active { opacity: var(--press-fade); }
 .fill-opt { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: center; margin-right: calc(-1 * var(--gut)); padding: var(--sp-2) var(--gut) var(--sp-2) 0; background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
@@ -2621,13 +2622,35 @@ a.btn { text-decoration: none; }
 }
 .tl-row > .tl-item::before { display: none; }
 .tl-row > .item.tl-item.is-checked { opacity: 1; }
-/* 罫は続く行のあいだにだけ（いまの線・かたまりの変わり目には引かない）。 */
-.tl-list > :is(.tl-row, .tl-pack) + .tl-row:not(.is-lead) > .tl-item, .tl-someday > .tl-row + .tl-row > .tl-item { background: linear-gradient(var(--c-border) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat; }
-.tl-list > .is-lead { margin-top: 22px; }
+/* 罫は時刻なしの行のあいだにだけ。 */
+.tl-list > .tl-row:not([data-at], .is-whole) + .tl-row:not([data-at], .is-lead) > .tl-item, .tl-someday > .tl-row + .tl-row > .tl-item { background: linear-gradient(var(--c-border) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat; }
+.tl-list > .is-lead { margin-top: var(--sp-2); }
+
+/* ---- 見分け：刷りの濃さ＝時間の決まり具合 ----
+   いま＝塗りの板。予定＝薄い刷り色の地に刷り色の帯。時刻を決めたやること＝白に墨の帯。空き＝点線。時刻なし＝白い紙に絵。
+   帯は時刻の列のきわ（題の 12px 手前）に立ち、丈は長さに応じる（--len 分。字が入る下限と、頁を食わない上限のあいだ）。 */
+.tl { --bar: calc(var(--gut) + var(--col) - 11px); }
+/* 時刻のある行は、字も丸も上の端（始まり）にそろえる。丈が下限のときは、ちょうど真ん中に見える。 */
+.tl-row[data-at]:not(.is-live, .is-lane) > .item.tl-item { align-items: flex-start; padding-block: 0; }
+.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > :is(.tl-time, .tl-tail) { margin-top: calc((var(--tl-h) - 20px * var(--fs-k)) / 2); }
+.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .tl-open { padding-block: calc((var(--tl-h) - 1.3 * var(--fs-lg)) / 2) 8px; }
+.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .tl-subs-chip { align-self: flex-start; height: var(--tl-h); margin-block: 0; }
+.tl-row[data-at]:not(.is-live, .is-lane) > .tl-item > .check { margin-top: calc((var(--tl-h) - 28px) / 2); }
+.tl-row.is-past { --tl-h: 46px; }
+.tl-row[data-at] > .item.tl-item { min-height: clamp(var(--tl-h), 36px + .5px * var(--len, 0), 140px); background: linear-gradient(var(--c-text) 0 0) var(--bar) 0 / 3px 100% no-repeat; }
+.tl-row[data-at] + .tl-row[data-at], .tl-row[data-at] + .tl-pack, .tl-pack + .tl-row[data-at] { margin-top: 2px; }
+.tl-row:is(.is-ev, .is-whole) > .item.tl-item { background: linear-gradient(var(--c-fig) 0 0) var(--bar) 0 / 3px 100% no-repeat, linear-gradient(var(--c-primary-soft) 0 0) var(--bar) 0 / 100% 100% no-repeat; }
+.tl-row.is-ev .tl-item .item-name { font-weight: var(--fw-bold); }
+.tl-row.is-whole > .item.tl-item { min-height: var(--row-h-compact); }
+.tl-row.is-whole + .tl-row.is-whole { margin-top: 2px; }
+/* social の自分の予定：地は予定と同じ、題は細く（週・月の面と同じ見分け）。 */
+.tl-row.is-social .tl-open { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+.tl-row.is-social .tl-item .item-name { font-weight: var(--fw-regular); }
+.tl-by { min-width: 0; font-size: var(--fs-md); color: var(--c-text-2); }
 
 /* 左の列：時刻（これからは太く、過ぎた分は細い灰）か、絵。 */
 .tl-item > .tl-time {
-  flex: none; width: var(--col); font: var(--fw-bold) calc(19px * var(--fs-k)) / calc(20px * var(--fs-k)) var(--font-num); letter-spacing: -.01em; color: var(--c-text);
+  flex: none; width: var(--col); font: var(--fw-bold) var(--fs-lg) / calc(20px * var(--fs-k)) var(--font-num); letter-spacing: -.01em; color: var(--c-text);
 }
 .tl-item > .tl-time.is-word { font: var(--fw-regular) var(--fs-sm) / 1.4 var(--font); letter-spacing: 0; color: var(--c-text-2); }
 .tl-row.is-whole + .tl-row.is-whole .tl-time, .tl-time.is-quiet { opacity: 0; }   /* 同じ字は一度だけ（読み上げには残す） */
@@ -2643,7 +2666,7 @@ a.btn { text-decoration: none; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
   font-size: var(--fs-lg); font-weight: var(--fw-regular); line-height: 1.3; color: var(--c-text);
 }
-.tl-till { display: block; font-size: var(--fs-md); line-height: 1.4; color: var(--c-text-2); }
+.tl-till { display: flex; flex-wrap: wrap; column-gap: var(--sp-3); font-size: var(--fs-md); line-height: 1.4; color: var(--c-text-2); }
 /* 右の一言（手順の数・期限・もとの日・済ませた時刻）。押せるものの的は行の背いっぱい。 */
 .tl-tail { flex: none; display: flex; align-items: center; gap: var(--sp-3); margin-left: var(--sp-2); font: var(--fw-regular) var(--fs-md) / 1.3 var(--font-num); color: var(--c-text-2); white-space: nowrap; }
 .tl-tail > button { position: relative; z-index: 1; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
@@ -2654,41 +2677,86 @@ a.btn { text-decoration: none; }
 
 /* 終わりを過ぎてまだの用事は灰の字だけ。済んだもの（ほかの日）は題に線も。 */
 .tl-row:is(.is-past, .is-done) > .tl-item > :is(.tl-time, .tl-ico, .tl-tail) { color: var(--c-text-3); font-weight: var(--fw-regular); }
-.tl-row:is(.is-past, .is-done) .tl-item .item-name, .tl-row .tl-item.is-checked .item-name { color: var(--c-text-3); }
+.tl-row:is(.is-past, .is-done) .tl-item .item-name, .tl-row .tl-item.is-checked .item-name { color: var(--c-text-3); font-weight: var(--fw-regular); }
+.tl-row:is(.is-past, .is-done)[data-at] > .item.tl-item { background: linear-gradient(var(--c-border-2) 0 0) var(--bar) 0 / 3px 100% no-repeat; }
+.tl-row.is-past[data-at] > .item.tl-item { min-height: var(--tl-h); }   /* 過ぎたぶんは長さを言わない（済ませて待つ一拍の行は、丈を変えない） */
 .tl-row .tl-item.is-checked .item-name { text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: currentColor; }
-.tl-row.is-done .check:not(.is-sub)[aria-checked="true"], .tl-row.is-done .check.is-trace { background: var(--c-text-3); border-color: var(--c-text-3); }
-.tl-row > .tl-sub-wrap { display: none; }   /* 手順は小窓へ移して使う（js の popSubs） */
+.tl-row.is-done > .tl-item > .check[aria-checked="true"], .tl-row.is-done .check.is-trace { background: var(--c-text-3); border-color: var(--c-text-3); }
 
-/* 最中の一件：左の列が時刻の駒になり、題が太く大きくなる（太い題は一つだけ）。 */
-.tl-list > .tl-row.is-live > .tl-item { min-height: calc(var(--tl-h) + 24px); }
-.tl-list > .tl-row.is-live .tl-item .item-name { font-size: calc(23px * var(--fs-k)); }
-.tl-row.is-live .tl-item .item-name { font-weight: var(--fw-bold); }
+/* 手順（js の hangSubs）：右の丸のすぐ左の数（4/9）で、行の下に開く。段は 48px、丸はどの行とも同じ右の柱、段のどこを押しても済む。
+   開いた段は薄い刷り色の地——ひとつの用事の中身だと分かるように。 */
+.tl-subs-chip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: 2px; align-self: stretch; min-width: 52px; justify-content: flex-end; margin: -6px -8px -6px 0; padding: 0 0 0 var(--sp-2); border: 0; background: none; color: var(--c-text-2); font: var(--fw-bold) var(--fs-md) / 1 var(--font-num); }
+.tl-subs-chip .ui-ico { width: 14px; height: 14px; transition: rotate var(--m-press) var(--ease); }  /* 入れもの：手順の数の向き */
+.tl-subs-chip[aria-expanded="true"] .ui-ico { rotate: 90deg; }
+.tl-subs-chip:active { opacity: var(--press-fade); }
+.tl-subs { margin: 0; padding: 0; list-style: none; background: var(--c-primary-soft); }
+.tl-sub { position: relative; display: flex; align-items: center; min-height: 48px; padding: 4px var(--gut) 4px calc(var(--gut) + var(--col)); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: var(--cur); }
+.tl-subs > li + li { background: linear-gradient(var(--c-border-2) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat; }
+.tl-subs-of { padding: 10px var(--gut) 6px calc(var(--gut) + var(--col)); font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.3; color: var(--c-text-2); }
+.tl-sub:active { background-color: var(--press-sink); }
+.tl-sub-name { flex: 1; min-width: 0; font-size: var(--fs-md); line-height: 1.35; color: var(--c-text); overflow-wrap: anywhere; text-decoration: line-through 1.5px transparent; transition: color var(--m-state) var(--ease), text-decoration-color var(--m-state) var(--ease); }
+.tl-sub:is(.is-done, .is-skipped) .tl-sub-name { color: var(--c-text-2); text-decoration-color: currentColor; }   /* 刷り色の地の上では --c-text-3 が 4.5 に届かない */
+.tl-sub .check { background-color: var(--c-sheet); }
+/* ✓も − も同じ濃さで塗る：やらなかったことを薄くすると採点になる。分けるのは印の形。 */
+.tl-sub .check:is([aria-checked="true"], [aria-checked="mixed"]) { background: var(--c-primary-fill); border-color: var(--c-primary-fill); }
+.tl-sub .check[aria-checked="mixed"] svg { opacity: 1; transform: scale(1); }
+.tl-subs-more { display: block; width: 100%; min-height: 44px; padding: 0 var(--gut) 0 calc(var(--gut) + var(--col)); border: 0; background: none; color: var(--c-text-2); font: var(--fw-bold) var(--fs-sm) var(--font); text-align: left; cursor: var(--cur); }
+.tl-subs-more:active { opacity: var(--press-fade); }
+
+/* 最中の一件：頁の幅いっぱいの塗りの板。左の列に時刻と日記の筆、題は太く大きく（太く大きい題は一つだけ）、下の縁に過ぎた長さ。 */
+.tl-row.is-live[data-at] > .item.tl-item { min-height: 92px; background: var(--c-primary-fill); color: var(--c-text-on); }
+.tl-row.is-live > .tl-item:has(> .tl-run) { padding-bottom: 18px; }
+.tl-row.is-live[data-at] > .tl-item :is(.item-name, .tl-till, .tl-tail, .tl-subs-chip, .tl-chip > .tl-time) { color: inherit; }
+.tl-row.is-live > .tl-item .item-name { font-size: calc(clamp(19px, 5.4vw, 23px) * var(--fs-k)); font-weight: var(--fw-bold); }
+.tl-row.is-live > .tl-item > .check, .tl-row.is-live > .tl-item > .check[aria-checked="true"] { border-color: var(--c-text-on); }
+.tl-row.is-live > .tl-item > .check[aria-checked="true"] { background: var(--c-text-on); }
+.tl-row.is-live > .tl-item > .check svg { color: var(--c-primary-fill); }
+.tl-row.is-live > .item.tl-item { --c-ln: currentColor; }
+.tl-run { position: absolute; left: calc(var(--gut) + var(--col)); right: var(--gut); bottom: 9px; height: 3px; background: linear-gradient(var(--c-text-on) 0 0) 0 0 / calc(var(--run, 0) * 100%) 100% no-repeat, color-mix(in srgb, var(--c-text-on) 34%, transparent); }
 
 /* いまの駒（時刻と日記の筆）。頁の左の端から、題の 4px 手前まで。 */
 .tl-chip { z-index: 1; display: flex; flex: none; height: 24px; background: var(--c-primary-fill); color: var(--c-text-on); }
 .tl-chip > .tl-time { box-sizing: border-box; width: calc(var(--gut) + var(--col) - 4px); padding-left: var(--gut); font: var(--fw-bold) 15px / 24px var(--font-num); }
-.tl-row .tl-chip { position: absolute; left: 0; top: calc(50% - 12px); }
+/* 最中の板の中では、駒は地を持たない（板が塗り）。時刻の下に筆。 */
+.tl-row .tl-chip { position: absolute; left: 0; top: 0; bottom: 0; height: auto; flex-direction: column; justify-content: center; gap: 4px; background: none; }
+.tl-row .tl-chip > .tl-time { font: var(--fw-bold) calc(19px * var(--fs-k)) / 1.2 var(--font-num); letter-spacing: -.01em; }
+.tl-row .tl-chip > .tl-now-pen { width: 24px; margin-left: calc(var(--gut) - 3px); }
+.tl-row:not(.is-lane) .tl-chip > .tl-now-pen svg { width: 18px; height: 18px; }  /* 入れもの：いまの板の筆 */
 .tl-now-pen { position: relative; display: grid; place-items: center; width: 16px; height: 24px; margin-left: -16px; color: inherit; }
 .tl-now-pen::before { content: ""; position: absolute; inset: -10px -4px -10px -24px; }   /* 44×44。左は押せない時刻の上 */
 .tl-now-pen svg { width: 13px; height: 13px; }  /* 入れもの：いまの駒の筆 */
-/* いまの線：行のあいだにだけ。駒から右の端（自動配置があればその手前）まで。 */
-.tl-now { display: flex; align-items: center; height: 36px; }
-.tl-now::after { content: ""; order: 1; flex: 1; height: 2px; background: var(--c-primary-fill); }
-.tl-now > .tl-fill { order: 2; margin: 0 var(--gut) 0 var(--sp-3); }
-.tl-head { display: flex; justify-content: flex-end; padding: 0 var(--gut); }
+/* いまの線・空き：左に時刻、字は言葉の線、残りを線が埋め、右の端に「自動配置」。いまは塗りの線、先の空きは点線。丈は空きの長さに応じる。 */
+.tl-now, .tl-gap { display: flex; align-items: center; min-height: 40px; padding-right: var(--gut); }
+.tl-now::after, .tl-gap::after { content: ""; order: 1; flex: 1; height: 2px; margin-left: var(--sp-2); background: var(--c-primary-fill); }
+.tl-gap::after { height: 1px; background: repeating-linear-gradient(90deg, var(--c-text-3) 0 1px, transparent 1px 6px); }
+.tl-now > .tl-fill, .tl-gap > .tl-fill { order: 2; margin: 0 0 0 var(--sp-3); }
+.tl-gap > .tl-time { flex: none; width: var(--col); margin-left: var(--gut); font: var(--fw-regular) var(--fs-md) / 1.2 var(--font-num); color: var(--c-text-2); }
+.tl-gap.is-bare { padding-left: calc(var(--gut) + var(--col)); }
+.tl-gap-say { font: var(--fw-regular) var(--fs-md) / 1.3 var(--font); color: var(--c-text-2); white-space: nowrap; }
+.tl-now > .tl-gap-say { margin-left: 4px; font-weight: var(--fw-bold); color: var(--c-ink); }
+/* 用事の入っていない空きは、帯の続きの点線だけ（丈が長さ）。 */
+.tl-gap:not(.has-any, .is-bare) { align-items: flex-start; box-sizing: border-box; min-height: clamp(40px, 22px + .3px * var(--len, 0), 104px); padding-top: 10px;
+  background: repeating-linear-gradient(180deg, var(--c-text-3) 0 2px, transparent 2px 7px) calc(var(--bar) + 1px) 0 / 1px 100% no-repeat; }
+.tl-gap:not(.has-any, .is-bare)::after { display: none; }
 
-/* 重なり：列に分け、始まりと終わりを横の線にそろえる（--tracks は js の packRow）。左に立つ罫の長さが、その用事の長さ。
-   時刻の字は左の列へ戻す（100% は札の幅なので、前の列ぶんも引く）。右端の丸はほかの行の丸とそろえる。 */
-.tl-pack > ol { display: grid; grid-template-columns: repeat(var(--lanes), minmax(0, 1fr)); grid-template-rows: var(--tracks); column-gap: 2px; padding: 0 14px 0 calc(var(--gut) + var(--col) - 10px); }
-.tl-row.is-lane { grid-column: calc(var(--lane) + 1); grid-row: var(--from) / var(--to); }
-.tl-row.is-lane > .item.tl-item { flex-wrap: wrap; align-content: flex-start; height: 100%; padding: 9px 6px 6px 10px; box-shadow: inset 0 1px 0 var(--c-text-3), inset 1px 0 0 var(--c-text-3); }
-.tl-row.is-lane > .tl-item > .tl-time { position: absolute; left: calc(10px - var(--col) - var(--lane) * (100% + 2px)); top: 9px; }
-.tl-row.is-lane > .tl-item > .tl-chip { left: calc(10px - var(--gut) - var(--col) - var(--lane) * (100% + 2px)); top: calc(9px + 23px * var(--fs-k)); }
+/* 重なり：列に分け、始まりと終わりを横の線にそろえる（--tracks は js の packRow）。帯の丈が、その用事の長さ。
+   時刻の字は左の列へ戻す（100% は札の幅なので、前の列ぶんも引く）。いまの駒も左の列（地を持つ）。右端の列の丸は、ほかの行の丸とそろう。 */
+.tl-pack > ol:first-child { display: grid; grid-template-columns: repeat(var(--lanes), minmax(0, 1fr)); grid-template-rows: var(--tracks); column-gap: 2px; padding: 0 0 0 var(--bar); }
+.tl-row.is-lane { --bar: 0px; --in: calc(var(--gut) + var(--col) - 11px + var(--lane) * (100% + 2px)); grid-column: calc(var(--lane) + 1); grid-row: var(--from) / var(--to); }
+.tl-row.is-lane > .item.tl-item { flex-wrap: wrap; align-content: flex-start; height: 100%; min-height: 0; padding: 9px 6px 6px 11px; }
+.tl-row.is-lane.is-edge > .item.tl-item { padding-right: var(--gut); }
+.tl-row.is-lane > .tl-item > .tl-time { position: absolute; left: calc(var(--gut) - var(--in)); top: 9px; }
+.tl-row.is-lane > .tl-item > .tl-chip { left: calc(0px - var(--in)); top: calc(9px + 23px * var(--fs-k)); bottom: auto; height: 24px; flex-direction: row; justify-content: flex-start; gap: 0; background: var(--c-primary-fill); }
+.tl-row.is-lane .tl-chip > .tl-time { font: var(--fw-bold) 15px / 24px var(--font-num); }
+.tl-row.is-lane .tl-chip > .tl-now-pen { width: 16px; margin-left: -16px; }
 .tl-row.is-lane .tl-open { flex-basis: calc(100% - 42px); }
-.tl-row.is-lane .tl-item .item-name { font-size: var(--fs-md); }
+.tl-row.is-lane > .tl-item .item-name { font-size: var(--fs-md); }
 .tl-row.is-lane .tl-tail { order: 1; margin-left: 0; font-size: var(--fs-sm); }   /* 右の一言は題の下に */
-.tl-row.is-lane .tl-till { font-size: var(--fs-sm); white-space: nowrap; }
-.tl-row.is-lane .check { margin-top: -2px; }
+.tl-row.is-lane .tl-subs-chip { order: 1; min-height: 44px; margin: 0; padding: 0; justify-content: flex-start; }
+.tl-row.is-lane .tl-till { font-size: var(--fs-sm); }
+.tl-till > i { font-style: normal; font-weight: var(--fw-bold); white-space: nowrap; }
+.tl-row.is-lane > .tl-item > .tl-run { left: 11px; right: 11px; }
+.tl-row.is-lane > .tl-item > .check { align-self: flex-start; margin-top: -2px; }
 /* 列の上限を超えた用事（＋n）。押すと一覧の紙。 */
 .tl-more { position: absolute; right: 4px; bottom: 4px; z-index: 1; min-width: 28px; padding: 2px 6px; background: var(--c-surface); color: var(--c-text-2); font-size: var(--fs-xs); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; transition: scale var(--m-press) var(--ease); }
 .tl-more:active { scale: var(--press-wide); }
@@ -2733,7 +2801,8 @@ a.btn { text-decoration: none; }
 .tl-done-sec { margin: var(--sp-8) 0 0; }
 .tl-done { list-style: none; margin: 0; padding: 0 var(--gut) var(--faces-edge); }
 .tl-done-row { display: flex; align-items: center; min-height: var(--row-h-compact); }
-.tl-done-row > .tl-doneat { flex: none; width: var(--col); padding: 0; margin: 0; font: var(--fw-regular) var(--fs-md) var(--font-num); color: var(--c-text-3); }
+.tl-done-row > .tl-doneat { flex: none; width: var(--col); padding: 0; margin: 0; font: var(--fw-regular) var(--fs-md) var(--font-num); color: var(--c-text-3); text-align: left; }
+.tl-doneat > i { font-style: normal; }
 .tl-done-row > .check { width: 20px; height: 20px; margin: 0; border-width: 1.5px; }
 .tl-done-row > .check::after { width: 34px; height: 44px; }   /* 横は隣の時刻・題まで */
 .tl-done-row > button.tl-doneat { position: relative; }
@@ -2743,7 +2812,7 @@ a.btn { text-decoration: none; }
 }
 .tl-done-row > .check svg { width: calc(var(--ico-sm) * .8); height: calc(var(--ico-sm) * .8); }   /* 輪が 20px なので一回り小さく */
 /* 行の背いっぱいが題の的なので、札の題の的（.tl-open::after）は要らない——広げると上の行の題を取る。 */
-.tl-done-row > .tl-open { position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 0 0 10px; font: inherit; color: inherit; }
+.tl-done-row > .tl-open { position: relative; flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 0 0 10px; font: inherit; color: inherit; text-align: left; }
 .tl-done-row > .tl-open::after { inset: 0; }
 .tl-done-row .item-name {
   display: block; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
@@ -2787,16 +2856,16 @@ a.btn { text-decoration: none; }
    暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
 #screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
-/* 面の切り替え（今日・週・月｜買うもの・価格、social の これから・記録…）：いまの面だけ太い字と太い罫
+/* 面の切り替え（daily の 今日・週・月、social の 予定・記録・人物・リスト・買うもの・価格）：いまの面だけ太い字と太い罫
    （下の帯の「いまの席」と同じ言葉）、ほかは細い灰の字。的は一つ 44px 以上で、隣とすき間なし。字の左の端は表と同じ線。 */
-.wk-faces, #screen-social .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
+.wk-faces, .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
   min-height: 48px; padding: 0 calc(var(--pad-r) + var(--gut)) 0 calc(var(--gut) - var(--tab-x)); }
-.wk-faces .seg, #screen-social .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
-.wk-faces .seg-btn, #screen-social .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
+.wk-faces .seg, .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
+.wk-faces .seg-btn, .sc-nav .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
   color: var(--c-text-2); font: var(--fw-regular) min(calc(clamp(15px, 4.5vw, 18px) * var(--fs-k)), 5vw, 21px) / 1.2 var(--font); }
-:is(.wk-faces .seg-btn, #screen-social .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
-:is(.wk-faces .seg-btn, #screen-social .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
-/* 今日｜週｜月 と 仕事だけ（買うものは リスト｜価格）は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
+:is(.wk-faces .seg-btn, .sc-nav .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
+:is(.wk-faces .seg-btn, .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
+/* 今日｜週｜月 と 仕事だけ は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
    地は紙と同じ一色（透かしてぼかすと、下を流れる字がにじむ）。下のきわは溶かす。 */
 .wk-faces { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }
 /* 溶かしの高さ。今日の済ませたものの一覧（.tl-done）の下の余白も同じ値——帯の裏へ送ったとき、溶かしが余白にかかる。 */
@@ -2975,7 +3044,7 @@ a.btn { text-decoration: none; }
 @keyframes tl-strike { to { background-size: 100% 2.5px; } }
 .tl-row .tl-item.is-checked:not(.is-unstriking) .item-name {
   text-decoration-thickness: 2.5px;
-  text-decoration-color: var(--c-text-2);
+  text-decoration-color: var(--c-ln, var(--c-text-2));
   text-underline-offset: 0;
 }
 
@@ -3048,6 +3117,7 @@ a.btn { text-decoration: none; }
    地が「まだ何かある」に見える）。 */
 #screen-list > .stack,
 #screen-prices > .stack { flex: 1; min-height: 0; }
+#screen-prices > .stack { flex-basis: auto; flex-shrink: 0; }   /* 画面が送るので、器は中身の丈まで（縮むと、貼りつく札が途中で離れる） */
 /* 下の帯のぶんの余白は、紙の中の `padding-bottom` が持ちます（下の
    「外枠と、その中を流れる中身」）。**画面から紙を引き出す負のマージンは
    要らなくなりました**——紙が器そのものになって、画面の下まで届いているので。 */
@@ -4148,14 +4218,18 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-row { transition: background var(--m-state) var(--ease); }
 /* 行のどこを押しても沈む（2026年10月9日。丸を押せば紙が開き、長押しで行のどこからでも運べる）。
    ✓・手順・済ませた時刻は自分が返事をするので除く。「これから」の行も同じこの規則。 */
-.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(:is(.check, .tl-tail > button, .tl-now-pen, .tl-more):is(:active, .is-act))) {
-  background: var(--press-sink);
+.tl-row:not(.is-lifted):not(.is-dragging *):is(:active, .is-act):not(:has(:is(.check, .tl-tail > button, .tl-subs-chip, .tl-subs, .tl-now-pen, .tl-more):is(:active, .is-act))) {
+  background: var(--press-sink); --sunk: color-mix(in srgb, var(--c-text) 10%, transparent);
   transition-delay: var(--m-press); transition-duration: 0s;
 }
 /* 行の小窓が出ているあいだ、どの行のものかが見えるように沈めたまま（ui.js の popMenu）。 */
-.has-menu { background-color: var(--press-sink) !important; }
+.has-menu { background-color: var(--press-sink) !important; --sunk: color-mix(in srgb, var(--c-text) 10%, transparent); }
+/* 板や地を持つ行は行の地が隠れるので、題の的に重ねて沈める。 */
+.tl-row:is(.is-live, .is-ev, .is-whole) > .tl-item > .tl-open::after { background: var(--sunk, none); transition: background 0s var(--m-press); }
 /* 長さを引く（js の sizeLift）：下の端だけが指につく。伸びたぶんは下の余白で打ち消し、ほかの行は動かさない。 */
 .tl-row.is-sizing { z-index: 2; height: calc(var(--h) * 1px); margin-bottom: calc((var(--h0) - var(--h)) * 1px); overflow-y: clip; background: var(--c-sheet); box-shadow: var(--shadow-2); }
+.tl-row.is-sizing[data-at] > .item.tl-item { height: 100%; min-height: 0; }
+.tl-row.is-sizing > .tl-subs { visibility: hidden; }
 .tl-row.is-lifted { opacity: .35; transition: opacity var(--m-press) var(--ease); }
 /* 運んでいるあいだは、指は運ぶためのものです。長押しはふつう文字を
    選ぶ合図なので、そのままだと運びながら題が青く反転していきました。 */
@@ -4362,100 +4436,6 @@ button.note-when:active { opacity: var(--press-fade); }
 /* 時間割で、買い物の一件が「いま何個ぶんか」。 */
 .tl-shop { font-variant-numeric: tabular-nums; }
 
-/* ---------------- 中の段取り ----------------
-
-   手順は行の下にたたんで置きます。やるところで押せるのが肝で、一つ済ませる
-   たびにシートを開かせると、朝のしたくのような細かい流れでは開いて閉じる
-   だけで手数が増えます。たたんであるのは、手順を持つ用事が二つ三つあると
-   時間割が手順で埋まって「今日は何があるか」が読めなくなるからです。 */
-.tl-sub-list { display: flex; flex-direction: column; margin-top: 2px; }
-/* 一段ごとに細い罫線を一本（参考画面と同じ）。線は**チェックの右**から
-   始めます——左端から引くと、チェックの列が表の枠に見えます。 */
-.tl-sub {
-  position: relative;
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 0;
-}
-.tl-sub + .tl-sub::before {
-  content: "";
-  position: absolute;
-  left: 34px; right: 0; top: 0;
-  height: 1px;
-  background: var(--c-border);
-}
-/* 手順の丸は、用事の丸と同じ形で一回り小さい。 */
-.tl-sub .check.is-sub { width: 24px; height: 24px; flex: 0 0 auto; }
-.tl-sub .check.is-sub svg { width: 15px; height: 15px; }  /* 入れもの：手順の輪 */
-.tl-sub .check.is-sub[aria-checked="true"] {
-  background: var(--cat, var(--c-primary-fill));
-  border-color: var(--cat, var(--c-primary-fill));
-}
-/* スキップ（できなかった）。**済ませたものと同じ濃さで塗ります**——地味な
-   灰色にしていた時期がありますが、それは「やらなかったことは薄い」と言って
-   いるのと同じで、この画面がずっと避けてきた採点です（済ませた用事を灰色に
-   して縮めないのと、まったく同じ理由）。
-
-   「やった」と「やらなかった」を分けるのは**印の形**です——✓ と −。色は
-   「もう手をつけ終わった」ことだけを言い、どちらに終わったかは形が言う。
-   白抜きの − は、丸薬の中の絵と同じ決めごとです。 */
-.tl-sub .check.is-sub[aria-checked="mixed"] {
-  background: var(--cat, var(--c-primary-fill));
-  border-color: var(--cat, var(--c-primary-fill));
-  color: var(--c-text-on);
-}
-/* **印そのものを出します。** `.check svg` は既定で `opacity: 0` で、それを
-   1に戻す決めごとは `[aria-checked="true"]` にしかありませんでした——
-   つまり − は、描かれてはいたが**一度も見えていません**でした（灰色の
-   四角だけが出ていて、「できなかった」は色でしか言えていなかった）。 */
-.tl-sub .check.is-sub[aria-checked="mixed"] svg { opacity: 1; transform: scale(1); }
-.tl-sub.is-skipped .tl-sub-name { color: var(--c-text-3); }
-.tl-sub.is-skipped .tl-sub-name::after { width: 100%; }
-.tl-sub-name {
-  position: relative;
-  display: inline-block;
-  font-size: var(--fs-lg);
-  color: var(--c-text);
-}
-/* 済んだ手順にも、行と同じ取り消し線を引きます。同じ意味には同じ形。
-
-   前は背景で引いていました（linear-gradientをbackground-sizeで伸ばす）が、
-   背景は文字の**下**に塗られる決まりなので、手順名に絵文字（色の付いた
-   面）が入ると、その絵文字のところだけ線が隠れました——取り消し線が
-   絵文字より上に来ず、絵文字の背後へ回り込みます。
-   ::after は文字より後ろ（＝描く順でいう手前）に重なるので、これなら
-   絵文字の上を通ります。 */
-.tl-sub-name::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  /* 58% は行の上下まん中ではなく**字のまん中**です。和文はベースラインの
-     下に余白があるので、center だと字の上のほうを通ります。題の取り消し線
-     と同じ数にしてあります。 */
-  top: 58%;
-  width: 0%;
-  height: 2px;
-  background: var(--c-text-3);
-  transition: width var(--m-strike) var(--ease-out);
-}
-.tl-sub.is-done .tl-sub-name { color: var(--c-text-3); }
-.tl-sub.is-done .tl-sub-name::after { width: 100%; }
-/* 小窓では字の取り消し線（折り返した行ごとに引ける。線は字より手前に描かれるので絵文字の上も通る）。 */
-.note-pop.is-subs .tl-sub-name::after { display: none; }
-.note-pop.is-subs .tl-sub-name {
-  text-decoration: line-through 2px transparent;
-}
-.note-pop.is-subs .tl-sub.is-done .tl-sub-name,
-.note-pop.is-subs .tl-sub.is-skipped .tl-sub-name { text-decoration-color: var(--c-text-3); }
-
-/* 手順の小窓（2026年10月21日、利用者）。その場にポッと出る。題は折り返してよい（取り消し線は字の線で引く）。 */
-.note-pop.is-subs { width: min(360px, calc(100vw - 16px)); padding: var(--sp-1) var(--sp-4); }
-.note-pop.is-subs .tl-sub-list { margin-top: 0; }
-.note-pop.is-subs .tl-sub-name { display: inline; }
-.tl-subs-more {
-  display: block; width: 100%; min-height: 44px; padding: 0 0 0 34px;
-  text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--c-text-2);
-  background: none; border: 0; box-shadow: inset 0 1px 0 var(--c-border); cursor: var(--cur);
-}
 /* シートの中、手順を書き並べるところ。 */
 /* 手順の行：左の列に掴み手と丸、字は言葉の柱、右の端に ×。罫は .d-add と同じ（行の上）。 */
 .sub-edit { display: flex; flex-direction: column; }
@@ -4680,8 +4660,7 @@ button.note-when:active { opacity: var(--press-fade); }
 @media (min-width: 840px) {
   :root { --desk-read: 760px; }
   #screen-prices .prices-ground, .tl-sheet.is-daily .day-slide.is-alone, #screen-social .sc-sheet:not(.sc-split, [data-face="home"]) { padding-right: var(--pad-one); }
-  #screen-prices .wk-faces { padding-right: calc(var(--pad-one) + var(--gut)); }
-  #screen-social:not(:has(.sc-sheet:is(.sc-split, [data-face="home"]))) .sc-nav { padding-right: calc(var(--pad-one) + 10px); }
+  #screen-prices .sc-nav, #screen-social:not(:has(.sc-sheet:is(.sc-split, [data-face="home"]))) .sc-nav { padding-right: calc(var(--pad-one) + 8px); }
   /* 帯の暦の用事の札は 11px（W5。電話の 10px は七つ並べるマスの幅から。マスの背 27px＝行 13px×2 は変えない）。 */
 
   /* 横にした電話は、見出しごとのまとまり（`.set-sec`、screen-settings.js の `duo`）を二段に。段の頭は揃える：
@@ -4827,19 +4806,20 @@ button.note-when:active { opacity: var(--press-fade); }
   :is(.item-wrap .item, .tl-row:not(.is-dragging *), .tl-done-row, .arc-log-row, .topbar-day, .cal-day,
       .seg-btn:not([aria-pressed="true"]), .tl-someday-add, .wk-day, .wk-ev, .wk-work, .tl-now-pen,
       .sh-cmp-card, .rail-find, .btn:not(.btn-primary), .hl-met, .hl-hero, .arc-desk-write, .arc-desk-ic,
-      .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, #screen-social :is(.sc-tab, .sc-h-link):hover {
+      .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, :is(.sc-nav .sc-tab, #screen-social .sc-h-link):hover {
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);
     background-image: linear-gradient(var(--tint), var(--tint));
   }
-  .diet-slot-view:hover, #screen-social .sc-step-chip:hover { background-color: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 線・割合の地を絵で敷いている物 */
+  .diet-slot-view:hover, .tl-sub:hover, #screen-social .sc-step-chip:hover { background-color: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 線・割合の地を絵で敷いている物 */
+  .tl-row:is(.is-live, .is-ev, .is-whole):not(.is-dragging *):hover { --sunk: color-mix(in srgb, var(--c-text) 6%, transparent); }   /* 板や地で行の地が隠れるもの */
 }
 
 /* 強制配色（Windows のハイコントラスト。P4）：地と影で形を言っている押せるものに縁を、選んでいるものは Highlight で。
    縁は outline（大きさを変えない）。 */
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip { forced-color-adjust: none; }
-  :is(.seg, .wk-faces, #screen-social) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-row.is-live > .tl-item { forced-color-adjust: none; }
+  :is(.seg, .wk-faces, .sc-nav) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
 /* ---- 小さな決まり（roadmap-unify の U13）。インラインの style= の代わり ----
@@ -4976,8 +4956,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
    棚ごとの表。棚の頭は墨の線と名前と品数、行は左の列に絵・右に品名と「店・いつ」・右の端に値段（数字の書体で大きく）と丸。
    比べたときだけ最安の札。価格も同じ行で、二つ以上の店は棒で比べる。中身 768px からは左にリスト、右に選んだ品の値段と「そろそろ」。
    ========================================================= */
-.face-n { margin-left: auto; font: 500 var(--fs-md) var(--font-num); color: var(--c-text-2); }
-@media (max-width: 340px) { .face-n { display: none; } }
 /* 店・カテゴリの札の当たり（::after の 44px）が送る器の頭で切れないよう上に 4px。 */
 .shop-stores .chip-row { padding: var(--sp-3) calc(var(--pad-r) + var(--gut)) var(--sp-3) var(--gut); }
 #screen-prices .chip-row { padding: var(--sp-3) calc(var(--pad-one) + var(--gut)) var(--sp-3) var(--gut); }
@@ -4987,6 +4965,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.3; color: var(--c-text-2);
 }
 .cat-group.is-run:first-child > .shelf-head { border-top-color: var(--c-text); }
+#screen-list .cat-group.is-run:first-child > .shelf-head { border-top: 0; padding-top: var(--sp-3); }   /* すぐ上に札の罫がある */
 /* 「その他」の頭の右の口。44px は上下へはみ出させ、頭の背は変えない。 */
 .shelf-head:has(.shelf-sort) { position: relative; z-index: 1; display: flex; align-items: center; }   /* 頭ごと行の上（滑るあいだも、ボタンの端が次の行に隠れない） */
 .shelf-sort { margin: -17px 0 -11px auto; min-height: 44px; padding: 0 0 0 var(--sp-4); color: var(--c-ink); font: var(--fw-bold) var(--fs-md) var(--font); }
@@ -5226,14 +5205,23 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .arc-read-p.is-tools > .arc-read-acts { display: flex; }
 
 /* ---------------- social（docs/social/screen.md） ----------------
-   上の札（絵＋字、54px）は紙の外。いまの面は墨。 */
-/* 「…」は帯の外の 44px の丸（地を塗るとメニューと分かる。REDESIGN-2 4節）。 */
-#screen-social .sc-nav { flex: none; padding-right: calc(var(--pad-r) + 10px); }
-/* 特大の字で「これから」が札の幅を越えるときだけ、字を札の幅に合わせる（四字＋余白）。 */
-#screen-social .sc-tab.is-more { flex: none; margin-left: auto; width: 44px; height: 48px; display: grid; place-items: center; color: var(--c-text); }
-#screen-social .sc-tab.is-more[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto 4px 0 16px; height: 4px; background: var(--c-text); }
-#screen-social .sc-tab svg { position: relative; left: 6px; width: var(--ico); height: var(--ico); }
-#screen-social .sc-tab.is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
+   上の札は紙の外。六つ（予定・記録・人物・リスト・買うもの・価格）と右の端の「…」。social・買うもの・価格の三つの画面が同じ物を持つ
+   （js の navOf）。375px から上は一行に入る大きさ。入らない幅（320px・特大の字）は札の列だけが横に送れる。 */
+.sc-nav { --tab-x: calc(clamp(6px, 1.65vw, 10px) / var(--fs-k) / var(--fs-k)); flex: none; flex-wrap: nowrap; column-gap: 0; padding-right: calc(var(--pad-r) + 8px); }
+.sc-nav .sc-tab { font-size: min(calc(clamp(15px, 4vw, 18px) * var(--fs-k)), max(15px, 4.4vw), 21px); }
+.sc-tabs { flex: 0 1 auto; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.sc-tabs::-webkit-scrollbar { display: none; }
+.sc-tabs > .sc-tab { flex: none; }
+/* 買うものの残りの品数：字の右肩に小さく（札の幅は変えない）。 */
+.sc-tab[data-n]:not([data-n=""])::after {
+  content: attr(data-n); position: absolute; left: calc(100% - var(--tab-x) + 1px); top: 9px;
+  color: var(--c-ink); font: var(--fw-bold) var(--fs-xs) / 1 var(--font-num);
+}
+.sc-nav .is-more { flex: none; margin-left: auto; width: 44px; height: 48px; display: grid; place-items: center; color: var(--c-text); }
+.sc-nav .is-more[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto 4px 0 16px; height: 4px; background: var(--c-text); }
+.sc-nav .is-more svg { position: relative; left: 4px; width: var(--ico); height: var(--ico); }
+.sc-nav .is-more:not([aria-pressed="true"]) { color: var(--c-text-2); }
+#screen-prices .sc-nav { position: sticky; top: 0; z-index: var(--z-stick); background: var(--c-sheet); }   /* 価格は画面が送る */
 #screen-social .seg-btn { min-height: 40px; padding-inline: 2px; white-space: nowrap; }
 @media (min-width: 640px) {
   /* 二段：人（左に一覧・右に人か家の頁）・これから（左にやること・右に予定）。右の段は紙の背で留まる。 */
@@ -5623,6 +5611,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .wk-ev.is-social .wk-n { color: var(--c-ink); }
 .wk-ev.is-social.is-prep .wk-n, .wk-ev.is-social.is-done .wk-n { color: var(--c-text-2); }
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
+.sd-card.is-fold { margin-top: 0; }
+.sd-card.is-fold > .sd-head { justify-content: flex-start; gap: var(--sp-2); min-height: 48px; box-shadow: none; border-top: 1px solid var(--c-border); }
+.sd-card.is-fold .sd-h { font-size: var(--fs-md); color: var(--c-text-2); }
+.sd-card.is-fold .sd-go { margin-left: auto; color: var(--c-text-3); }
+.sd-now { font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text); }
+.sd-card.is-fold > [aria-expanded="true"] .sd-go { rotate: 90deg; }
 .sd-card { margin: var(--sp-8) 0 0; padding: 0 var(--gut); }
 .tk-facing > .sd-card { margin: 0; }
 .sd-head { display: flex; align-items: center; justify-content: space-between; width: calc(100% + var(--gut)); min-height: 44px; margin-right: calc(-1 * var(--gut)); padding: 0 var(--gut) 0 0; box-shadow: inset 0 -1px 0 var(--c-text); border: 0; background: none; color: inherit; font: inherit; cursor: var(--cur); }
@@ -5632,10 +5626,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sd-row { display: flex; align-items: center; gap: var(--sp-2); min-height: var(--row-h); position: relative; margin: 0 calc(-1 * var(--gut)) 0 var(--col); padding-right: var(--gut); }
 .sd-row + .sd-row { border-top: 1px solid var(--c-border); }
 .sd-d { position: absolute; left: calc(-1 * var(--col)); top: 0; bottom: 0; display: grid; align-items: center; font: var(--fw-bold) var(--fs-lg) / 1 var(--font-num); color: var(--c-text); }
-time.sd-d:not([datetime]) { font-family: var(--font); font-size: var(--fs-sm); color: var(--c-ink); }
 .sd-hit { display: flex; flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 var(--sp-2); min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: var(--cur); }
 .sd-tag { font-size: var(--fs-sub); color: var(--c-text-3); }
 /* social の席も、押したら返事をする：行は一拍おいて沈み、面の札は縮み、見出しと字だけの口は薄れる（tests/press-dict.js）。 */
 :is(#screen-social, .sc-plan) .sc-row:has(> button.sc-row-hit:is(:active, .is-act)), .sd-row:has(> .sd-hit:is(:active, .is-act)) { background-color: var(--press-sink); transition: background-color 0s var(--m-press); }
-#screen-social .sc-tab:active { scale: var(--press-wide); }
+.sc-nav .sc-tab:active { scale: var(--press-wide); }
 .sd-head:active, #screen-social :is(.sc-h-link, .sc-step-chip):active, .nt-find:active, .shelf-sort:active, .wk-work:active, .arc-door-face:active { opacity: var(--press-fade); transition: opacity var(--m-press) var(--ease); }
