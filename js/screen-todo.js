@@ -4944,6 +4944,11 @@
       li.firstElementChild.append(row);
       said.add(c.at);
     });
+    /* 開いた手順は列に押しこまず、重なりの下へ頁の幅で（丸の柱はどこでも同じ）。どの用事のものかは頭の一行。 */
+    li.querySelectorAll(".tl-subs").forEach((ol) => {
+      ol.prepend(node(html`<li class="tl-subs-of">${ol.closest(".tl-row").querySelector(".item-name").textContent}</li>`));
+      li.append(ol);
+    });
     return li;
   }
 
