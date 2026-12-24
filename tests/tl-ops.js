@@ -1,5 +1,6 @@
 /* 今日の表の操作（docs/todo-timeline.md の「運ぶ」）。
    - 手順は行の下に開く：段は 48px 以上、丸は用事の丸と同じ柱。済ませても組み直しても段は動かない。閉じると元の高さ。
+     押しているあいだに用事の終わり・次の用事の始まりをまたいでも、開いたまま（席を離れて戻ると畳む）。
    - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭と終わり・空き・いまの線を結んだ折れ線（tl-layout の axis）で、
      空きの長い所は粗い刻み。時刻の無い用事は、動かすまで時刻を言わない。
    - 時刻が変わって並びが動いた行は、もといた場所から滑る（flipRows の translate）。
@@ -12,6 +13,33 @@ const DAY = "2026-10-20";
 
 (async () => {
   const c = checker("tl-ops");
+  /* 手順を押しているあいだに、その用事の終わり・次の用事の始まりをまたぐ（別の窓で同時に流し、最後に待つ）。 */
+  const over = (async () => {
+    const at = (h, m) => new Date(2026, 9, 20, h, m, 10), p = await open({ before: async (ctx, q) => { await q.clock.setFixedTime(at(9, 58)); } }), q = p.page;
+    await q.evaluate((day) => {
+      KN.store.addTodo({ title: "朝のしたく", due: day, time: "09:00", minutes: 60, subs: ["顔", "着替え", "鞄"].map((x) => ({ title: x })) });
+      KN.store.addTodo({ title: "会議", due: day, time: "10:30", minutes: 60 });
+      KN.app.showScreen("todo");
+    }, DAY);
+    await q.waitForTimeout(700);
+    const see = (h, m) => q.clock.setFixedTime(at(h, m)).then(() => q.evaluate(async () => {
+      KN.screens.todo.render(); await new Promise((r) => setTimeout(r, 700));
+      const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), subs = [...S.querySelectorAll(".tl-sub")];
+      return { live: (S.querySelector(".tl-row.is-live .item-name") || {}).textContent, n: subs.length, top: subs[0] ? Math.round(subs[0].getBoundingClientRect().top) : null, left: (S.querySelector(".is-live [data-left]") || {}).textContent };
+    }));
+    const a = await see(9, 58);
+    await q.click("#screen-todo .tl-sub .check >> nth=0"); await q.waitForTimeout(1300);
+    const b = await see(10, 5), d = await see(10, 31);
+    c.check("手順を押している用事は、終わりを過ぎても開いたまま（段は動かず、残りの時間は言わない）",
+      a.n === 3 && a.left === "あと 2分" && b.n === 3 && b.top === a.top && b.live === "朝のしたく" && b.left === "", JSON.stringify([a, b]));
+    c.check("次の用事が始まればそちらが最中。押していた手順は開いたまま", d.live === "会議" && d.n === 3, JSON.stringify(d));
+    await q.evaluate(() => KN.app.showScreen("notes")); await q.waitForTimeout(400);
+    await q.evaluate(() => KN.app.showScreen("todo")); await q.waitForTimeout(400);
+    const e = await see(10, 32);
+    c.check("席を離れて戻れば、過ぎた用事の手順は畳まれている", e.n === 0 && e.live === "会議", JSON.stringify(e));
+    if (p.errors.length) c.check("（またぐ窓）エラーなし", false, p.errors.join(" / "));
+    await p.browser.close();
+  })();
   const { browser, page, errors } = await open({
     before: async (ctx, p) => { await p.clock.setFixedTime(new Date(2026, 9, 20, 7, 0)); },
   });
@@ -260,6 +288,7 @@ const DAY = "2026-10-20";
   });
   c.check("運ぶ写しの丸の絵は暗い面でも --c-text-on", ghostInk[0] === ghostInk[1], JSON.stringify(ghostInk));
 
+  await over;
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

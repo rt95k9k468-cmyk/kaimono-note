@@ -4885,7 +4885,10 @@
       ...items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
         : { id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), loose: it.fixed ? 0 : it.todo.part === "dusk" ? 2 : 1 })),
     ];
-    const T = KN.tlLayout.table(places, { now: nowMin, end: plan.endMin, gaps: day >= todayKey() });
+    /* 手順を押している用事は、終わりの時刻を過ぎても最中のまま並べる——押している指の下で段が動かない。次の用事が始まるか、席を離れたら解く。 */
+    const inHand = items.find((it) => `${day}:${it.todo.id}` === subsTicked && it.fixed && !closedIt(it));
+    const asOf = (min) => (inHand && min >= inHand.untilMin && !items.some((it) => it.fixed && it.atMin > inHand.atMin && it.atMin <= min) ? inHand.untilMin - 1 : min);
+    const T = KN.tlLayout.table(places, { now: asOf(nowMin), end: plan.endMin, gaps: day >= todayKey() });
     const rowOf = (k, o) => {
       if (k[0] === "s") return planRow(plans[k.slice(1)]);
       if (k[0] === "p") return prevRow(prev[k.slice(1)]);
@@ -4923,10 +4926,10 @@
     /* 分の拍（paintNowAll）：いまの字（駒・空き・あと・過ぎた長さ）を直す。いまが行をまたいだ・間近の用事ができた拍なら true（組み直す）。 */
     if (isToday) sec.__at = (min) => {
       list.querySelectorAll(".tl-time.is-now").forEach((e) => { e.textContent = tlClock(P.toTime(min)); });
-      list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = `${e.dataset.say} ${P.humanSpan(Math.max(0, Number(e.dataset.left) - min))}`; });
+      list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
       const run = list.querySelector(".tl-run");
       if (run) KN.util.setVar(run, "--run", runOf(items[T.live], min));
-      return KN.tlLayout.table(places, { now: min, end: plan.endMin }).key !== T.key;
+      return KN.tlLayout.table(places, { now: asOf(min), end: plan.endMin }).key !== T.key;
     };
     wireDrag(list, day);
     return sec;
@@ -5656,6 +5659,8 @@
         <span class="tl-time">${tlClock(P.toTime(at))}</span><span class="tl-gap-say">空き ${P.humanSpan(until - at)}</span>
       </li>`);
   }
+  /** 残りの言い方（過ぎたら言わない）。 */
+  const leftOf = (say, min) => (min > 0 ? `${say} ${KN.plan.humanSpan(min)}` : "");
   /** 最中の一件の、過ぎた長さ（0〜1）。 */
   const runOf = (it, min) => Math.min(1, Math.max(0, (min - it.atMin) / Math.max(1, it.untilMin - it.atMin))).toFixed(4);
 
@@ -5849,7 +5854,7 @@
           ${left}
           <button class="tl-open" type="button">
             <span class="item-name">${t.title}</span>
-            ${live && t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">あと ${KN.plan.humanSpan(Math.max(0, it.untilMin - o.now))}</i></span>` : ""}
+            ${live && t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</i></span>` : ""}
           </button>
           ${tail.length ? html`<span class="tl-tail">${tail}</span>` : ""}
           ${sc.total && !t.trace ? html`<button type="button" class="tl-subs-chip" aria-label="${t.title} の手順"><span>${sc.done}/${sc.total}</span>${icon("chevron")}</button>` : ""}
@@ -5901,17 +5906,17 @@
      ものはその場に残す——続けて押す指の下で段をずらさない。畳みなおすのは、開きなおしたときと席へ戻ったとき。 */
   const subsOpen = new Map();   // 日:id → 数を押して開けた（true）・閉じた（false）。この窓のあいだだけ
   const subsFold = new Map();   // 日:id → 「完了 n」に畳んだ手順の id（開いた拍に決める）
-  let subsTicked = false;       // 開いたまま手順を押したか（席へ戻ったら畳みなおす）
+  let subsTicked = "";          // 手順を押している用事（日:id）。席を離れる・戻るまで、時間が過ぎても開いたまま
   function refoldSubs() {
     if (!subsTicked) return;
-    subsTicked = false;
+    subsTicked = "";
     subsFold.clear();
     sheetSig = null;
   }
 
   function hangSubs(li, t, day, live) {
     const key = `${day || ""}:${t.id}`, chip = li.querySelector(".tl-subs-chip"), box = li.querySelector(".tl-item > button.check");
-    const on = subsOpen.has(key) ? subsOpen.get(key) : live;
+    const on = subsOpen.has(key) ? subsOpen.get(key) : live || key === subsTicked;
     const again = (fold) => { if (fold) subsFold.set(key, fold); else subsFold.delete(key); sheetSig = null; render(); };
     chip.setAttribute("aria-expanded", String(on));
     chip.addEventListener("click", (e) => {
@@ -5961,7 +5966,7 @@
       } else {
         KN.app.holdTick(x.el, write, { away: putAway, down: skip });
         sheetSig = null;
-        subsTicked = true;
+        subsTicked = key;
       }
       x.st = skip ? { skipped: !cur.skipped } : { done: fresh };
       paint(x);
