@@ -1622,7 +1622,7 @@
     const row = (x) => {
       if (!x.post) return pgFact(x);
       const p = x.post, good = KN.diaryPosts.isGood(p.text);
-      return html`<span class="arc-post pg-row is-folded ${good ? "is-good" : ""}"><span class="pg-at arc-post-at ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at || ""}</span><span class="arc-post-body"><span class="arc-post-text">${KN.diaryPosts.bare(p.text)}</span></span></span>`;
+      return html`<span class="arc-post pg-row ${good ? "is-good" : ""}"><span class="pg-at arc-post-at ${p.date ? "is-later" : ""}">${good ? icon("sun") : ""}${x.at || ""}</span><span class="arc-post-body"><span class="arc-post-text">${KN.diaryPosts.bare(p.text)}</span></span></span>`;
     };
     return html`<div class="wr-prev" tabindex="-1"><div>${two.map(row)}</div></div>`;
   }
