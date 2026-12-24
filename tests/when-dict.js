@@ -64,7 +64,7 @@ require(path.join(ROOT, "js", "when-parse.js"));
   ["らっきょうを漬ける", "らっきょうを漬ける"], ["らっきょう", "らっきょう"], ["べんきょう", "べんきょう"], ["明日葉", "明日葉"], ["あしたば", "あしたば"], ["日曜大工", "日曜大工"], ["毎日新聞", "毎日新聞"],
   ["あしたばんごはん", "ばんごはん", "2026-12-24"], ["きょう歯医者", "歯医者", "2026-12-23"], ["歯医者 あした", "歯医者", "2026-12-24"],
 ].forEach(([text, title, due = "", time = "", minutes = "", days = ""], i) => {
-  if (!i) t.check("言い直しは紙と同じ形（土・日の順・9:00）", KN.whenParse.describe(KN.whenParse.parse("毎週土日 9〜10時 掃除", { today: "2026-12-23" })).replace(/12\S+ /, "") === "毎週 土・日 9:00〜10:00");
+  if (!i) t.check("言い直しは紙と同じ形（土・日の順・9:00）", KN.whenParse.describe(KN.whenParse.parse("毎週土日 9〜10時 掃除", { today: "2026-12-23" })).replace(`${KN.util.formatDay("2026-12-26")} `, "") === "毎週 土・日 9:00〜10:00");   // 日の言い方（明後日・12/26）は壁の時計しだい
   const r = KN.whenParse.parse(text, { today: "2026-12-23", now: 14 * 60 + 20 });
   const got = [r.title, r.due || "", r.time || "", r.minutes || "", (r.repeatDays || []).join()];
   t.check(`「${text}」→ ${[title, due, time, minutes, days].filter(Boolean).join("・")}`, got.join("|") === [title, due, time, minutes, days].join("|"), got.join("|"));
