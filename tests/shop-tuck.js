@@ -91,6 +91,16 @@ const { open, checker, toShop } = require("./lib.js");
   const had = await open3(), n0 = await count();
   await page.mouse.click(had[0].x, had[0].y);
   t.check("続けて✓：押した拍に書く", await checked(had[0].id));
+  /* 待つあいだに時計（onMinute）が「時刻の来た用事が増えた」と見ても、その場で組み直さない。 */
+  await page.evaluate(() => {
+    const real = KN.store.todosDue;
+    KN.store.todosDue = () => ({ length: real().length + 1 });
+    KN.app.onMinute();
+    KN.store.todosDue = real;
+  });
+  await page.waitForTimeout(100);
+  const ticked = await open3();
+  t.check("続けて✓：待つあいだの onMinute でも、行は一つも動かない", JSON.stringify(ticked) === JSON.stringify(had), JSON.stringify(ticked));
   await page.waitForTimeout(430);
   await page.mouse.click(had[1].x, had[1].y);
   await page.waitForTimeout(430);
@@ -231,9 +241,6 @@ const { open, checker, toShop } = require("./lib.js");
     };
     /* 足した品が席へ滑り終わってから測る（機械が重いと、滑っている途中を元の位置と読む）。 */
     for (const t0 = performance.now(); !settled() && performance.now() - t0 < 8000;) await frame();
-    /* 30秒ごとの時計（onMinute）を先に一度：見本は起動のあとに入れたので、最初の拍が「時刻の来た用事が増えた」と
-       画面を組み直す。待っている行の片づけに重なると、送りを合わせずに行が消える（混んで30秒に届くと落ちた）。 */
-    KN.app.onMinute();
     sc.scrollTop = 0;
     const two = rows().slice(0, 2);
     two.forEach((w) => w.querySelector(".check").click());
