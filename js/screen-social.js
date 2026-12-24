@@ -572,7 +572,7 @@
       b.addEventListener("click", () => to(id));
       foot.append(b);
     }
-    const more = s.giftId ? null : [...R().REACTIONS.slice(2), ...(s.askNever ? [{ id: "never", label: "今後はしない" }] : [])].map((k) => ({ label: k.label, onPick: () => to(k.id) }));
+    const more = s.giftId ? null : moreOf(s).map((k) => ({ label: k.label, onPick: () => to(k.id) }));
     h = KN.ui.sheet({ title: sayOf(s).text, hero, content: body, footer: foot, menu: more });
     return h;
   }
@@ -592,8 +592,10 @@
   function planRow(m, today, fo, { bare, me } = {}) {
     const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["完了", "done"] : stOf(s, m.done, today);
     const own = !!me && s.personId === me, x = !own && m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
-    return F().row({ lead: F().ped(F().kind(s), 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
+    const li = F().row({ lead: F().ped(F().kind(s), 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
       pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
+    if (!m.done) KN.ui.rowMenu(li, () => planMenu(m));
+    return li;
   }
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希（知らせは言わない）、家族向け＝カードの題と 娘・息子。 */
   const partName = (s) => (/（情報）$/.test(s.title || "") ? "" : s.cardId === "age.choju" && s.label ? s.label.replace(/（.*$/, "") : s.title);
@@ -602,6 +604,17 @@
     if (b.by !== "person") return { title: sayOf(b.s).text, sub: [...new Set(b.items.map((x) => whoOf(x.s)).filter(Boolean))].join("・"), parts: sayOf(b.s).text };
     const age = (b.items.map((x) => /^(\d+)歳$/.exec(x.s.label || "")).find(Boolean) || [])[1], parts = [...new Set(b.items.map((x) => partName(x.s)).filter(Boolean))].join("・") || sayOf(b.s).text;
     return { title: [whoOf(b.s), age && `${age}歳`].filter(Boolean).join(" "), sub: parts, parts };
+  }
+  /** 紙の ⋯ にある返事（完了・あとで のほか）。お礼・お返しには無い。 */
+  const moreOf = (s) => (s.giftId ? [] : [...R().REACTIONS.slice(2), ...(s.askNever ? [{ id: "never", label: "今後はしない" }] : [])]);
+  /** 予定・用事の行の小窓（b は { s, items }。一件でも束でも）：相手への連絡と、紙と同じ返事。 */
+  function planMenu(b) {
+    const open = (b.items || [b]).filter((x) => !x.done).map((x) => x.s), s = open[0], p = b.by !== "card" && s && s.personId && L().get("people", s.personId);
+    if (!s || KN.store.replica()) return [];
+    const act = (ico, label, onPick) => ({ icon: ico, label, onPick, line: ico === "check" }), own = s.source === "manual" || s.source === "ai";
+    return [...(p ? wayItems(p).filter((x) => x.icon !== "map-pin") : []), ...(open.length > 1 ? [act("check", `${open.length}件を完了`, () => reactAll(open))]
+      : [act("check", "完了", () => react(s, "done")), act("clock", "あとで", () => react(s, "later")),
+        ...(own ? [] : moreOf(s)).map((k) => act(k.id === "nextYear" ? "calendar" : "minus", k.label, () => react(s, k.id)))])];
   }
   /** 束なら束の紙、一件なら予定の紙。 */
   const openPlan = (m) => ((m.items || []).length > 1 ? bundleSheet(m) : suggSheet(m.s));
@@ -1039,13 +1052,14 @@
       /^https:\/\//.test(line || "") && ["chat", "LINE", line], h && h.address && ["map-pin", "地図", `https://maps.apple.com/?q=${encodeURIComponent(h.address)}`]].filter(Boolean);
     return xs;
   }
+  const wayItems = (p) => waysOf(p, p.householdId && L().get("households", p.householdId)).map(([ico, label, href]) => ({ icon: ico, label,
+    onPick: () => { if (/^https/.test(href)) window.open(href, "_blank", "noopener"); else location.href = href; } }));
   /** 人の行の小窓（指で押さえたまま・右クリック）：頁を開かずに、連絡・記録・編集。 */
   function personMenu(id) {
     const p = L().get("people", id);
     if (!p || KN.store.replica()) return [];
-    const go = (href) => { if (/^https/.test(href)) window.open(href, "_blank", "noopener"); else location.href = href; };
-    return [...waysOf(p, p.householdId && L().get("households", p.householdId)).map(([ico, label, href]) => ({ icon: ico, label, onPick: () => go(href) })),
-      { icon: "book", label: "記録する", onPick: () => KN.socialLog.meetSheet(null, { personIds: [id] }) },
+    return [...wayItems(p),
+      { icon: "book", label: "記録する", line: true, onPick: () => KN.socialLog.meetSheet(null, { personIds: [id] }) },
       { icon: "edit", label: "編集", onPick: () => personSheet(id) }];
   }
   function reachPart(p, h) {
@@ -1939,7 +1953,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
+    planMenu, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec };
 })();

@@ -754,7 +754,7 @@
   /* 箱の札は、押したままなぞっても選べる（iPhone の区切り札と同じ）。横へ動き出したら、選んだ地が指の下の札へ滑って
      付いてくる。決まるのは離した札で、上下へ大きく外れたら元の札へ戻る。面の札（.wk-faces・.sc-tabs。下線の一本）は
      頁の題なので入れない——そこの横は、今までどおり日をめくる。 */
-  const SEG = ".seg:not(.wk-faces .seg)", SCRUB = `${SEG}, [role="switch"] .toggle`, OFF = 56;
+  const SEG = ".seg:not(.wk-faces .seg)", SCRUB = `${SEG}, [role="switch"] .toggle, [data-scrub]`, OFF = 56;
   const HAND = ["pointermove", "pointerup", "pointercancel"];
   let scrub = null;
   const light = (b, on) => b && b.setAttribute("aria-pressed", String(on));   // まだ何も選んでいない札もある（b が無い）

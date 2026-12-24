@@ -2823,6 +2823,7 @@
   /** 週と月の面の行の小窓（時刻の一行・またがる帯・丸の行）：右クリックと、指で押さえたまま。 */
   function lineMenus(el) {
     el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(b, () => rowMenuOf(b.dataset.id, b)));
+    el.querySelectorAll(".js-social[data-sid]").forEach((b) => KN.ui.rowMenu(b, () => KN.socialDaily.menu(b.dataset.sid)));
     KN.ui.holdMenu(el);
     return el;
   }

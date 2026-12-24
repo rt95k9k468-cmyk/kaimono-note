@@ -49,6 +49,7 @@
     const li = F().row({ lead: S().leadOf(s, H.X.fo), title: keep ? `${s.name}に連絡` : say, sub: keep ? (s.why || []).join("・") : S().subOf(s), pill: st, end: false,
       go: () => (mine(s) ? todoSheet(s.recId) : S().suggSheet(s)), cls: "sc-act", attrs: { key: s.key } });
     S().swipeOn(li, (k) => S().react(s, k));
+    KN.ui.rowMenu(li, () => [...S().planMenu({ s }), ...(mine(s) ? [{ icon: "edit", label: "編集", onPick: () => todoSheet(s.recId) }] : [])]);
     return F().dot(li, say, () => S().react(s, "done", true));
   }
   /** 同じ用事が二件以上（年賀状を出す家ぜんぶ・初誕生のお礼など。題と期限が同じ）は一行に。押すと一件ずつの紙、丸でまとめて済に。 */
@@ -56,6 +57,7 @@
     const s = xs[0], d = dueOf(s), say = S().sayOf(s).text, ns = [...new Set(xs.map((x) => S().subOf(x) || (H.X.fo.houses.find((h) => h.id === x.householdId) || {}).name).filter(Boolean))];
     const li = F().row({ lead: F().ped(F().kind(s), 40), title: say, sub: ns.length > 2 ? `${ns[0]} ほか${ns.length - 1}件` : ns.join("・"), pill: d && [`${md(d)}まで`, F().near(d, H.t)], end: false,
       go: () => S().openPlan({ date: d || s.startDate, kind: "due", s, done: false, by: "card", items: xs.map((x) => ({ s: x, date: d, kind: "due", done: false })) }), cls: "sc-act", attrs: { key: s.key, n: String(xs.length) } });
+    KN.ui.rowMenu(li, () => S().planMenu({ s, by: "card", items: xs.map((x) => ({ s: x })) }));
     return F().dot(li, say, () => S().reactAll(xs));
   }
   const groupKey = (s) => (mine(s) || s.cardId === W().KEEP || R().isCare(s.cardId) ? s.key : `${S().sayOf(s).text}|${dueOf(s)}`);

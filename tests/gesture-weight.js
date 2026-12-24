@@ -473,11 +473,28 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
   const who = await press1(await spotOf("#screen-social .sc-row-hit"));
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
+  await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
+  const born = await press1(await spotOf("#screen-todo .sd-row[data-key] .sd-hit"));
+  c.check("今日の面の誕生日も、押さえたままで小窓が出て残る（電話・完了・あとで）", !!born && born.stays === 1 && !born.sheets && /^電話・メッセージ・完了・あとで/.test(born.say), JSON.stringify(born));
   await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
   const price = await press1(await spotOf("#screen-prices .product-wrap"));
   c.check("価格の行も、押さえたままで小窓が出て残る", !!price && price.n > 1 && price.stays === 1 && !price.sheets, JSON.stringify(price));
   c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・記録する・編集"
     && !upped, JSON.stringify({ line, who, upped }));
+
+  /* からだの推移：なぞると、いちばん近い日の値が出る（日はめくれない）。 */
+  await tp.evaluate(() => { const S = KN.store, U = KN.util; for (let i = 6; i >= 0; i--) S.addWeight({ day: U.shiftDay(U.todayKey(), -i), kg: 70 + i / 10, meal: "before" }); KN.app.showScreen("diet"); });
+  await wait(900);
+  await tp.evaluate(() => document.querySelector('#screen-diet .js-range [data-id="7"]').click()); await wait(500);
+  const plot = await tp.evaluate(() => { const e = document.querySelector("#screen-diet .js-chart"), s = KN.app.scrollerOf(e.closest(".screen")); s.scrollTop += e.getBoundingClientRect().top - 300; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width }; });
+  const read = () => tp.evaluate(() => { const g = document.querySelector("#screen-diet .diet-graph"); return { on: g.classList.contains("is-reading"), v: g.querySelector(".hl-read-v b") && g.querySelector(".hl-read-v b").textContent, sel: document.querySelector("#screen-diet .cal .is-sel, #screen-diet .is-picked") ? 1 : 0, top: KN.app.scrollerOf(g.closest(".screen")).scrollTop }; });
+  const px = (f, dy = 0) => ({ x: plot.x + plot.w * f, y: plot.y + 90 + dy });
+  await wait(300);
+  await T("touchStart", px(.95)); await wait(30); await trail(px(.95), px(.55)); await wait(80); const midv = await read(); await trail(px(.55), px(.1, 70)); await wait(80); const endv = await read(); await T("touchEnd"); await wait(250); const freed = await read();
+  c.check("推移：横へなぞると近い日の値、下へずれても頁は動かず、離すと消える", midv.on && +midv.v > 70 && +midv.v < 70.6 && endv.v === "70.6" && endv.top === midv.top && !freed.on, JSON.stringify({ midv, endv, freed }));
+  await T("touchStart", px(.95)); await wait(60); await T("touchEnd"); await wait(200); const tapv = await read(); await wait(1900); const later = await read();
+  await T("touchStart", px(.5)); await wait(20); await trail(px(.5), px(.5, 90)); await T("touchEnd"); await wait(500); const pan = await read();
+  c.check("推移：軽く押すと読めるあいだ残る。縦に動かせば頁の送り", tapv.on && tapv.v === "70.0" && !later.on && !pan.on && pan.top < later.top, JSON.stringify({ tapv, later, pan }));
 
   /* スイッチ（設定の「カレンダー」）：払って切り替える・押すとつまみが滑る。 */
   await tp.evaluate(() => KN.app.showScreen("settings")); await wait(500);
