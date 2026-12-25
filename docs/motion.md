@@ -319,6 +319,9 @@ JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書�
   動かしているあいだのほかの指は押したことにしない。取らずに済ませる手つきは `eatClick()`（紙の引き・なぞり・小窓）。
 - 罠：pointer では追えない（`touch-action: manipulation` の釦は、送る物が無くても滑った拍に pointercancel）。つまみ（`.feel-switch`）は二本でも
   自分で click を出すことがあるので 40ms 待つ。電卓・番号の盤は `keys` が持つ（`data-keys`）。
+- **押したことにしない指**（`mute`）：面が替わって `TWICE`（350ms）以内・前の一押しから 24px 以内の二度目（人の行の二度押しが頁の「電話」に落ちていた）と、
+  こちらが送っている面（`KN.motion.rolls(器, 止める)`）に触れた指——面はそこで止まる。‹ の続け押し（二つ戻る）と、別の所を急いで押した指は通す。
+  面が替わる道を増やしたら `KN.motion.faced(戻ったか)`（紙・席・`edgeBack.push` は済み）。流れを止めた指は、押さえても何も始めない（長押しの受け口で `KN.motion.rolling(el)`）。
 - 測る：`node tools/rig/slip.js`（48/48 と、面が動く所を除いた 36/36）。
 
 ### 手ざわりの表（出来事 × 絵・震え・音。roadmap-seamless の N6）

@@ -5051,7 +5051,7 @@
   function wireDrag(list, day) {
     list.addEventListener("pointerdown", (e) => {
       if (tlDrag) return;
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.pointerType === "mouse" ? e.button !== 0 : KN.motion.rolling(e.target)) return;
       /* 掴めないのは**印だけ**。行の本文（題や事実の乗っているところ）自体が button なので、
          button 全部を外すと行を掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */

@@ -264,6 +264,7 @@
       @param {Element} under その下の一枚
       @param {number} dir    +1 ＝ 奥へ進む、-1 ＝ 手前へ戻る */
   function push(top, under, dir) {
+    KN.motion.faced(dir < 0);
     /* 押して一段動かすのは、CSS の `scr-push-*` とまったく同じ出来事です
        ——長さも同じところ（`--m-push`）から出します。 */
     const ms = (KN.motion && KN.motion.still && KN.motion.still())

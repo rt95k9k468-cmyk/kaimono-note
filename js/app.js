@@ -701,6 +701,7 @@
     if (deck) deck.style.transform = "";
     const from = active;
     if (from !== id && KN.ui.closePops) KN.ui.closePops();
+    if (from !== id) KN.motion.faced(goingBack);
     active = id;
     const seat = TABS.find((t) => holdsId(t, id));
     if (seat) lastIn[seat.id] = id;
@@ -1242,15 +1243,20 @@
     if (KN.motion && KN.motion.still()) { el.scrollTop = want; gliding = performance.now() + 120; return; }
     const start = performance.now();
     gliding = start + ms + 160;
+    /* 触れたら、その場で止まる（純正と同じ）。 */
+    let on = true;
+    KN.motion.rolls(el, () => { on = false; gliding = 0; });
     const step = (now) => {
+      if (!on) return;
       /* rAF の時刻は start より前のことがある。負のまま曲線に入れると逆へ跳ねる。 */
       const t = Math.min(1, Math.max(0, (now - start) / ms));
       const e = 1 - Math.pow(1 - t, pow);
       el.scrollTop = from + (want - from) * e;
       /* 残りが半px を切ったら着いた（目に見えない尾で、次の一押しを待たせない）。 */
-      if (t < 1 && Math.abs(want - from) * (1 - e) >= 0.5) requestAnimationFrame(step);
-      else if (t < 1) { el.scrollTop = want; gliding = performance.now() + 120; }
-      else gliding = performance.now() + 120;   // 着地の直後もひと呼吸
+      if (t < 1 && Math.abs(want - from) * (1 - e) >= 0.5) { requestAnimationFrame(step); return; }
+      if (t < 1) el.scrollTop = want;
+      KN.motion.rolls(el);
+      gliding = performance.now() + 120;   // 着地の直後もひと呼吸
     };
     requestAnimationFrame(step);
   }

@@ -1181,6 +1181,7 @@
     function close() {
       if (closed) return;
       closed = true;
+      KN.motion.faced(true);
       /* 頭の丸薬は、行の丸薬へ帰ります（行きの影武者がまだ飛んでいる
          あいだに閉じたときは帰しません——出どころの箱が決まらないので）。 */
       const flying = unmorph && unmorph.flying();
@@ -1460,6 +1461,7 @@
     /* 隠れる瞬間に書きかけを控える紙（上の keepDraft）。 */
     if (opts && opts.draft) handle.draft = opts.draft;
     openSheets.push(handle);
+    KN.motion.faced();
 
     // Focus the first meaningful control.
     /* もう紙の中に居るカーソル（＋から本文へ入れたもの）は奪いません。
@@ -2034,6 +2036,7 @@
     box.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       stop();
+      if (KN.motion.rolling(e.target)) return;
       for (let n = e.target; n !== box; n = n.parentElement) if (!n || HOLDS.has(n)) return;
       let row = e.target.closest(".check") ? null : e.target;
       while (row && row !== box && !MENUS.has(row)) row = row.parentElement;

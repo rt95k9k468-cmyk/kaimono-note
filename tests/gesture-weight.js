@@ -11,6 +11,7 @@
    - 押さえたまま止まれば小窓が出る：行は動かせば引っ込んで運べ、⋯ とノートの行はなぞって離した行に決まる。
    - 釦は、24px 滑っても・別の指が触れていても一度だけ効く。紙や暦を動かした指・休めていた指・二本の送りでは効かない。
    - ‹ を押さえると来た道の一覧（設定・social）。早く離せば一つ前。
+   - 面が替わったばかりの同じ所への二度目・送りを止めた指は、押したことにしない（‹ の続け押し・別の所は効く）。
    - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
@@ -709,6 +710,52 @@ const { open, checker, toShop } = require("./lib.js");
     const road = [await names(), await tp.evaluate(() => document.querySelectorAll(".note-pop.is-open").length)].join(" ");
     await T("touchEnd"); await wait(200); await tp.keyboard.press("Escape"); await wait(300);
     c.check("social の ‹ も同じ（一覧の長押しと重ならず、小窓は一つ）", road === "見本の道/人物 1", road);
+  }
+
+  /* 面が替わったばかりの、同じ所への素早い二度目は、押したことにしない（純正は、面が替わるあいだ押せない）。人の行の二度押しが
+     頁の「電話」に、× の二度押しが下の一覧の札に落ちていた。 */
+  {
+    await tp.evaluate(() => { window.__on = []; window.addEventListener("click", (e) => { const b = e.target.closest("a[href], button"); if (e.target.closest('a[href]:not([href^="#"])')) e.preventDefault(); if (e.isTrusted) window.__on.push(b && b.getAttribute("href") ? b.getAttribute("href").split(":")[0] : "押"); }, true);
+      const L = KN.store.social; for (let i = 0; i < 30; i++) L.add("people", { displayName: "見本の列" + i, groups: ["友人"], contacts: [{ kind: "tel", value: "000-0000-0000" }] }); });
+    const hits = () => tp.evaluate(() => window.__on.splice(0).join()), press = async (p, gap = 0) => { await T("touchStart", p); await wait(40); await T("touchEnd"); await wait(gap); };
+    const twice = async (p, gap = 110) => { await hits(); await press(p, gap); await press(p, 900); return hits(); };
+    const now = () => tp.evaluate(() => [document.querySelectorAll(".sheet.is-open").length, document.querySelectorAll("#screen-settings .set-layer").length, KN.app.activeScreen(), /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? "欄" : "-"].join(" "));
+    const seat = async (id, ms = 700) => { await tp.evaluate((id) => { KN.app.showScreen("diet"); KN.app.showScreen(id); }, id); await wait(ms); };
+
+    await seat("list"); const row = await spotOf("#screen-list .item-wrap .item-body", 1), l1 = [await twice(row), await now()].join(" ");
+    const shut = await spotOf(".sheet.is-open .js-close"), l2 = [await twice(shut, 200), await now()].join(" ");
+    c.check("行・紙の × を素早く二度押しても、二度目は開いた紙の欄にも、下の一覧の札にも落ちない", l1.startsWith("押 1 ") && l1.endsWith("list -") && l2.startsWith("押 0 ") && l2.endsWith("list -"), JSON.stringify([l1, l2]));
+
+    await seat("social"); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(700);
+    const ps = await tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row-hit")].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }).filter((q) => q.y > 200 && q.y < innerHeight - 90));
+    const calls = []; for (const q of ps.slice(0, 5)) { calls.push(await twice(q, 90)); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(500); }
+    c.check("人の行を素早く二度押しても、頁の「電話」には落ちない", ps.length > 3 && calls.every((x) => x === "押" || x === ""), JSON.stringify(calls));
+
+    await seat("settings"); await tp.evaluate(() => KN.screens.settings.goTo([{ id: "" }, { id: "keep" }, { id: "device" }, { id: "dropbox" }])); await wait(700);
+    const up = await spotOf("#screen-settings .set-layer:last-child .set-back"), s1 = [await twice(up), (await now()).split(" ")[1]].join(" ");
+    const into = await spotOf("#screen-settings .set-layer:last-child .set-row"); await hits(); await press(into, 90); await press(up, 900);
+    const s2 = [await hits(), (await now()).split(" ")[1]].join(" ");
+    c.check("‹ を続けて押せば二つ戻り、開きかけの面の ‹（別の所）もすぐ効く", s1 === "押,押 2" && s2 === "押,押 2", JSON.stringify([s1, s2]));
+
+    /* こちらが送っている面（席をもう一度押して頭へ）も、指で流した面も、触れた所で止まり、その指では何も始まらない。 */
+    const topOf = () => tp.evaluate(() => Math.round(KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop)), pops = () => tp.evaluate(() => document.querySelectorAll(".note-pop").length);
+    await seat("social"); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(700);
+    await tp.evaluate(() => { const e = KN.app.scrollerOf(document.querySelector(".screen.is-active")); e.scrollTop = e.scrollHeight; }); await wait(400);
+    const deep = await topOf(), mid = { x: 150, y: 480 };
+    await tp.evaluate(() => KN.app.glideToTop(KN.app.scrollerOf(document.querySelector(".screen.is-active")))); await wait(90); await hits();
+    await T("touchStart", mid); await wait(60); const g1 = await topOf(); await wait(800); const g2 = await topOf(), held = await pops(); await T("touchEnd"); await wait(400);
+    c.check("頭へ送る途中で触れると、その場で止まる（行は開かず、休めても小窓は出ない）", deep > 300 && g1 > 0 && g1 < deep && Math.abs(g2 - g1) < 2 && !held && await hits() === "" && Math.abs(await topOf() - g1) < 2, JSON.stringify([deep, g1, g2, held]));
+    await tp.evaluate(() => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(400);
+    const from = { x: 150, y: 640 }; await T("touchStart", from); for (let i = 1; i <= 6; i++) { await T("touchMove", { x: 150, y: 640 - 50 * i }); await wait(12); } await T("touchEnd"); await wait(150);
+    const f0 = await topOf(); await T("touchStart", mid); await wait(60); const f1 = await topOf(); await wait(800); const f2 = await topOf(), rest = await pops(); await T("touchEnd"); await wait(400);
+    c.check("流れている一覧を止めた指を休めても、小窓は出ない", f0 > 300 && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([f0, f1, f2, rest]));
+
+    /* パソコン：一覧を二度押しする癖でも、開いた紙は閉じず、名の欄にも入らない。 */
+    await page.evaluate(() => { document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()); KN.app.showScreen("diet"); KN.app.showScreen("list"); }); await wait(700);
+    const m = await page.evaluate(() => { const r = document.querySelectorAll("#screen-list .item-wrap .item-body")[1].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.click(m.x, m.y); await wait(110); await page.mouse.click(m.x, m.y); await wait(800);
+    const dbl = await page.evaluate(() => [document.querySelectorAll(".sheet.is-open").length, /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? "欄" : "-"].join(" "));
+    c.check("マウスの二度押しも同じ", dbl === "1 -", dbl);
   }
 
   errors.push(...t.errors);
