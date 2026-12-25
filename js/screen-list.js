@@ -593,6 +593,7 @@
          adding up a year of sometime gives a number with no occasion. Both come
          back the moment something is starred, where they mean this trip. */
       appendGroups(active, main);
+      main.append(shareRow(active, "買うもの"));
       if (!query) main.append(dayBought(checked, KN.util.todayKey()));
       done();
       return;
@@ -617,6 +618,7 @@
     appendGroups(trip, inner);
     box.append(inner);
     box.append(tripPlanRow());
+    box.append(shareRow(trip, "今回買うもの"));
     main.append(box);
     main.append(insightsCard(trip));
 
@@ -769,6 +771,23 @@
       groups.get(p.categoryId).push({ item, product: p });
     });
     return groups;
+  }
+
+  /* 一覧を端末の共有の窓へ：いま見えている未購入を、棚の順で。窓の無い端末には行を出さない。 */
+  function shareRow(list, title) {
+    if (!navigator.share || query || !list.length) return document.createDocumentFragment();
+    const row = node(html`
+      <div class="trip-plan is-share">
+        <button type="button" class="trip-plan-btn">${icon("upload")}<span>リストを共有</span></button>
+      </div>
+    `);
+    row.querySelector("button").addEventListener("click", () => {
+      const groups = groupsOf(list);
+      const lines = store.sortedCategories().flatMap((cat) => groups.get(cat.id) || []).map(({ item, product }) =>
+        `・${product.name}${item.qty > 1 ? ` ×${item.qty}` : ""}${item.memo ? `　${item.memo}` : ""}`);
+      navigator.share({ text: [title, ...lines].join("\n") }).catch(() => {});
+    });
+    return row;
   }
 
   function appendGroups(list, host) {

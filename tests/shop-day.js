@@ -256,6 +256,26 @@ const touch = (cdp) => async (x, y, dx) => {
   c.check("戻ると買うもの・頭の「その日に買ったもの」は残る",
     await page.evaluate(() => KN.app.activeScreen() === "list") && (await dayRows()).length === 2);
 
+  /* 共有の窓へ：今回買うものがあればそれだけ、無ければ未購入ぜんぶ。 */
+  const share = async (mutate) => {
+    await page.evaluate(mutate);
+    await page.waitForTimeout(400);
+    await page.click("#screen-list .trip-plan.is-share button");
+    return page.evaluate(() => window.__shared.text.split("\n"));
+  };
+  const all = await share(() => {
+    navigator.share = (d) => { window.__shared = d; return Promise.resolve(); };
+    KN.head.shopGo(KN.util.todayKey());
+    KN.store.update((s) => { s.items.forEach((i) => { i.fav = false; }); });
+  });
+  const left = await page.evaluate(() => KN.store.get().items.filter((i) => !i.checked).length);
+  c.check("共有：未購入を一行ずつ", all[0] === "買うもの" && all.length === left + 1 && all.slice(1).every((l) => l.startsWith("・")), JSON.stringify(all));
+  const trip = await share(() => {
+    KN.store.update((s) => { const i = s.items.find((x) => !x.checked); i.fav = true; i.qty = 2; i.memo = "低脂肪"; });
+  });
+  c.check("共有：今回買うものがあれば、それだけ（数とメモも）",
+    trip[0] === "今回買うもの" && trip.length === 2 && trip[1].endsWith(" ×2　低脂肪"), JSON.stringify(trip));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

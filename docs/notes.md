@@ -282,6 +282,7 @@ Notion・Evernote からの一元化（同期・階層・取り込み・見た�
 
 ### 「⋯」はその場の小窓
 
+- **共有**：題と `noteFormat.shared(本文)`（印なしの字・画像は落とす）を `navigator.share` へ。`onPick` の拍で呼ぶ（待つと開かない）。窓の無い端末には出さない。
 - `popMenu`（`KN.ui.popMenu`。やることの詳細の紙と共用）：押した ⋯ のすぐ下、右をそろえて `.note-pop`。外を
   押す・項目を選ぶ・Escape で閉じる。重なりは開いている紙の一段上（紙の inline の
   z-index から数える。紙と同じく `--z-sheet` が元）。中身は ★・前の版・削除。

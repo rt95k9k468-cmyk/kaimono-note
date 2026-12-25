@@ -125,6 +125,17 @@
     return p.kind === "rule" || p.kind === "blank" || p.kind === "img" || (p.kind === "file" && PIC.test(p.id)) ? "" : unmark(p.text).trim();
   }
 
+  /** 共有の窓へ渡す字：印を外した本文。画像は落とし、ファイルは名前、外へのリンクは先を後ろに添える。 */
+  const shared = (body) => String(body || "").split("\n").map((l) => {
+    const p = parse(l), pad = "  ".repeat(p.level || 0);
+    if (p.kind === "img" || (p.kind === "file" && PIC.test(p.id))) return null;
+    if (p.kind === "rule" || p.kind === "blank") return "";
+    if (p.kind === "file") return p.text;
+    const text = unmark(p.text.replace(LINK, (m, bang, word, to) => (bang || to.startsWith("note:") || word === to ? m : `${word} ${to.replace(/^mailto:/, "")}`)));
+    const mark = p.kind === "task" ? (p.done ? "✓ " : "□ ") : p.kind === "bullet" ? "・" : p.kind === "num" ? `${p.n}. ` : "";
+    return pad + mark + text;
+  }).filter((l) => l !== null).join("\n").trim();
+
   /** 画像の行を空に、ファイルの行を名前（と PDF の字）にした本文（検索が参照の字を拾わないように。保存の形は変えない）。 */
   const searchable = (body) => String(body || "").split("\n").map((l) => {
     if (IMG.test(l)) return "";
@@ -717,5 +728,5 @@
     };
   }
 
-  KN.noteFormat = { parse, marksOf, bares, plain, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
+  KN.noteFormat = { parse, marksOf, bares, plain, shared, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
 })();

@@ -461,6 +461,30 @@ const { open, checker, toShop } = require("./lib");
   const y1 = await page.evaluate(() => KN.app.scrollerOf(document.getElementById("screen-notes")).scrollTop);
   t.check("読んで戻っても、一覧は頭へ飛ばない", y0 > 300 && Math.abs(y1 - y0) <= 2, `${y0} → ${y1}`);
 
+  /* ---- 共有の窓へ渡す ---- */
+  await page.evaluate(() => {
+    navigator.share = (d) => { window.__shared = d; return Promise.resolve(); };
+    KN.notes.put({ ...KN.notes.draft(), id: "n-share", title: "持ち物",
+      body: "# 当日\n- [ ] **水筒**\n- [x] 帽子\n- 敷物\n[地図](https://example.com/a)\n![](img:0123456789abcdef)\n---\n終わり" });
+    KN.screens.notes.render();
+    KN.app.scrollerOf(document.getElementById("screen-notes")).scrollTop = 0;
+  });
+  await page.click('#screen-notes .note-row .js-open:has-text("持ち物")');
+  await page.waitForSelector(".sheet.is-note.is-open");
+  await page.waitForTimeout(500);
+  await page.click(".sheet.is-note .js-note-more");
+  await page.click('.note-pop-item:has-text("共有")');
+  const got = await page.evaluate(() => window.__shared);
+  t.check("共有：題と、印を外した本文", got && got.text === "持ち物\n当日\n□ 水筒\n✓ 帽子\n・敷物\n地図 https://example.com/a\n\n終わり", JSON.stringify(got));
+  await page.waitForFunction(() => !document.querySelector(".note-pop-item"), null, { timeout: 3000 });
+  await page.evaluate(() => { delete navigator.share; navigator.share = undefined; });
+  await page.click(".sheet.is-note .js-note-more");
+  await page.waitForSelector(".note-pop-item.is-danger");
+  const items = await page.$$eval(".note-pop-item", (xs) => xs.map((x) => x.textContent.trim()));
+  t.check("共有の窓が無い端末には、口を出さない", !items.includes("共有"), items.join("・"));
+  await page.keyboard.press("Escape");
+  await closeSheet();
+
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();
   t.done();

@@ -2356,6 +2356,14 @@
         openNote(c.id, null, { within: kidsEl });
       } }]);
 
+    /* 端末の共有の窓へ（題と、印を外した本文）。押した拍のまま呼ぶ（待つと窓が開かない）。 */
+    const shareItem = () => (!navigator.share || blank() ? [] : [{
+      icon: "upload", label: "共有",
+      onPick: () => {
+        const text = [titleIn.value.trim(), F.shared(val())].filter(Boolean).join("\n");
+        navigator.share({ text }).catch(() => {});
+      } }]);
+
     /* 見出しが三つ以上あるノートだけ、「⋯」の小窓に見出しの並びを足す。押すと整えた
        姿に戻し、送る器（紙の本体 .sheet-body）をその見出しまで送る。本文は読むだけ。 */
     /* 広い画面だけ：紙を画面いっぱいに。端末ごとに覚える。 */
@@ -2474,7 +2482,7 @@
     moreBtn.addEventListener("click", () => { U.haptic(); /* 消すは動作の最後、目次は線の下（P2-8）。 */
       const toc = headingItems();
       if (toc.length) toc[0].line = true;
-      popMenu(moreBtn, menu.slice(0, 4).concat(copyItem(), gatherItem(), bundleItem(), wideItem(), markItem(), menu.slice(4), toc));
+      popMenu(moreBtn, menu.slice(0, 4).concat(shareItem(), copyItem(), gatherItem(), bundleItem(), wideItem(), markItem(), menu.slice(4), toc));
     });
     h.el.querySelector(".sheet-head").append(moreBtn);
     closeBtn.after(mid);
