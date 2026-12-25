@@ -386,12 +386,13 @@ const { open, checker, toShop } = require("./lib.js");
   const spot = (i) => tp.evaluate((i) => { const b = document.querySelectorAll("#screen-diet .js-range .seg-btn")[i]; b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, i);
   const lit = () => tp.evaluate(() => [[...document.querySelectorAll("#screen-diet .js-range .seg-btn")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.id).join(), KN.store.get().settings.dietRange || 7, document.querySelector("#head .topbar-dayrow").dataset.dayKey === KN.util.todayKey()].join(" "));
   const slide = async (b) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...b, id: 1 }] }); await wait(30); };
+  const until = async (want) => { let v; for (let i = 0; i < 20 && (v = await lit()) !== want; i++) await wait(50); return v; };   // 重い拍では、指より一拍遅れて付く
   await spot(0); await wait(200);
   const s0 = await spot(0), s2 = await spot(2);
   const before = await lit();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...s0, id: 1 }] });
   for (let i = 1; i <= 8; i++) await slide({ x: s0.x + (s2.x - s0.x) * i / 8, y: s0.y });
-  const half = await lit();
+  const half = await until("90 7 true");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(500);
   const after = await lit();
   c.check("箱の札：なぞると選んだ地が指に付いてきて、離した札に決まる（日はめくれない）", before === "7 7 true" && half === "90 7 true" && after === "90 90 true", JSON.stringify({ before, half, after }));
@@ -399,7 +400,7 @@ const { open, checker, toShop } = require("./lib.js");
   for (let i = 1; i <= 6; i++) await slide({ x: s2.x - 16 * i, y: s2.y });
   const over = await lit();
   for (let i = 1; i <= 6; i++) await slide({ x: s2.x - 96, y: s2.y - 14 * i });
-  const out = await lit();
+  const out = await until("90 90 true");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(400);
   c.check("箱の札：上へ外れて離せば、元の札のまま", over !== "90 90 true" && out === "90 90 true" && (await lit()) === "90 90 true", JSON.stringify({ over, out, end: await lit() }));
 
