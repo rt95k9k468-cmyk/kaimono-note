@@ -90,6 +90,7 @@
     {"occasion":"お年玉","policy":"notRequired","note":"お礼。相手の子へのお年玉で返す形も"},
     {"occasion":"お中元","policy":"notRequired","note":"お礼状か電話"},
     {"occasion":"お歳暮","policy":"notRequired","note":"お礼状か電話"},
+    {"occasion":"お年賀","policy":"notRequired","note":"お礼。こちらからの年始の品で返す形も"},
     {"occasion":"お土産","policy":"notRequired","note":"お礼。次の機会に"},
     {"occasion":"お下がり","policy":"notRequired","note":"お礼と、着ている写真"},
     {"occasion":"もてなし","policy":"notRequired","note":"当日〜翌日にお礼。次はこちらが招く番"},
