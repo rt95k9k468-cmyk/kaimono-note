@@ -1842,6 +1842,9 @@
   KN.app.openedFrom = () =>
     [...drawerFrom].reverse().find((id) => !OFF_BAR.includes(id)) || HOME_OF_DRAWER;
 
+  /** 画面の名（渡さなければ、歯車を押した画面。‹ を押さえた一覧が使う）。 */
+  KN.app.nameOf = (id) => (FACES[id || drawerFrom[drawerFrom.length - 1]] || FACES[HOME_OF_DRAWER]).label;
+
   /** いま開いている画面。下に引いたときに、誰に聞けばいいかを知るため。 */
   KN.app.activeScreen = () => active;
 

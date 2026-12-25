@@ -2024,7 +2024,9 @@
   /** 運ばない一覧の長押し：box の中の、rowMenu を持つ行を指で押さえたままでいると小窓が出て、そのままなぞって選べる（運ぶ一覧は
       reorder.js・時間割が受ける）。早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが
       長押しに化けない。動いたら送りに譲る。丸は自分の長押しを持つ。 */
+  const HOLDS = new WeakSet();   // 自分で受ける器（中の器が受けた指は、外の器は受けない）
   function holdMenu(box) {
+    HOLDS.add(box);
     const { HOLD, HOLD_SLOP, PEEK } = KN.gesture, picking = (e) => KN.util.selecting(e);
     let d = null, tm = 0;
     const stop = () => { clearTimeout(tm); d = null; };
@@ -2032,6 +2034,7 @@
     box.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       stop();
+      for (let n = e.target; n !== box; n = n.parentElement) if (!n || HOLDS.has(n)) return;
       let row = e.target.closest(".check") ? null : e.target;
       while (row && row !== box && !MENUS.has(row)) row = row.parentElement;
       if (!row || !MENUS.has(row)) return;
@@ -2052,6 +2055,10 @@
     });
     ["pointercancel", "pointerleave"].forEach((k) => box.addEventListener(k, stop));
   }
+
+  /** ‹ を押さえると、来た道の一覧（近い順。純正の戻る釦と同じ）。選べば、そこまで一度に戻る。way() … [{ label, onPick }]。
+      マウスは右クリック。 */
+  function wayBack(btn, way) { rowMenu(btn, way); holdMenu(btn); }
 
   /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
       開いたまま。id … その指の pointerId。from … 開いた小窓の中で触れた行（行から行へ滑らせられる）。 */
@@ -3560,7 +3567,7 @@
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
-    swipeActions, wireSearch, focusNow, pressAt,
+    swipeActions, wireSearch, focusNow, pressAt, wayBack,
     burst, strike, unstrike, flipRows, keepCursor, inWindow, sendToDay, parkSearch, revealSearch, ride,
   };
 })();

@@ -10,6 +10,7 @@
    - 箱の札（期間ほか）は、押したままなぞっても選べる。外れて離せば元のまま。
    - 押さえたまま止まれば小窓が出る：行は動かせば引っ込んで運べ、⋯ とノートの行はなぞって離した行に決まる。
    - 釦は、24px 滑っても・別の指が触れていても一度だけ効く。紙や暦を動かした指・休めていた指・二本の送りでは効かない。
+   - ‹ を押さえると来た道の一覧（設定・social）。早く離せば一つ前。
    - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
@@ -682,6 +683,32 @@ const { open, checker, toShop } = require("./lib.js");
     await TT("touchStart", [P(by(dayAt, -24, 2), 1), P(tabT, 2)]); await wait(50); await TT("touchEnd", [P(tabT, 2)]); await wait(120); await TT("touchEnd", []); await wait(700);
     const swiped = [await hits(), await here(), wk0 === await tp.evaluate(() => document.querySelector("#head .cal-day").dataset.day || document.querySelector("#head .cal-day").getAttribute("aria-label"))].join(" ");
     c.check("暦を払いかけて戻した指では日を選ばず、払っている最中の別の指でも席は替わらない", swiped === " diet true", swiped);
+  }
+
+  /* ‹ を押さえると、来た道が近い順に出て、選べばそこまで一度に戻る（純正の戻る釦と同じ）。早く離せば、いつもの一つ前。 */
+  {
+    const names = () => tp.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/"));
+    const setNow = () => tp.evaluate(() => { const l = [...document.querySelectorAll("#screen-settings .set-layer")]; return [KN.app.activeScreen(), l.length, l[l.length - 1].querySelector(".js-nav-title").textContent].join(" "); });
+    const deep = async () => { await tp.evaluate(() => { KN.app.showScreen("diet"); KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "keep" }, { id: "device" }, { id: "dropbox" }]); }); await wait(700); return spotOf("#screen-settings .set-layer:last-child .js-back"); };
+    const b1 = await deep();
+    await T("touchStart", b1); await wait(80); await T("touchEnd"); await wait(800);
+    const short = await setNow();
+    await T("touchStart", b1); await wait(900);
+    const list = await names();
+    await trail(b1, await spotOf(".note-pop.is-open .note-pop-item", 1)); await T("touchEnd"); await wait(900);
+    const slid = await setNow();
+    await deep(); await T("touchStart", b1); await wait(900); await T("touchEnd"); await wait(300);
+    const stays = await names();
+    const last = await spotOf(".note-pop.is-open .note-pop-item", 3); await T("touchStart", last); await wait(60); await T("touchEnd"); await wait(900);
+    const out = await tp.evaluate(() => KN.app.activeScreen());
+    c.check("設定の ‹：早く離せば一つ前、押さえると来た道（近い順）、なぞって離した所まで一度に戻る", short === "settings 3 ストレージ" && list === "バックアップ/Settings/health" && slid === "settings 1 Settings", JSON.stringify([short, list, slid]));
+    c.check("設定の ‹：指を離しても一覧は残り、いちばん下は歯車を押した画面", stays === "ストレージ/バックアップ/Settings/health" && out === "diet", JSON.stringify([stays, out]));
+    await tp.evaluate(() => { const L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の道") || L.add("people", { displayName: "見本の道", groups: ["友人"] }); KN.app.showScreen("social"); KN.screens.social.toFace("people"); KN.screens.social.openPerson(p.id || p); }); await wait(700);
+    await tp.evaluate(() => KN.screens.social.toFace("tree")); await wait(900);
+    const up = await spotOf("#screen-social .sc-sheet:not(.sc-ghost) .js-up"); await T("touchStart", up); await wait(900);
+    const road = [await names(), await tp.evaluate(() => document.querySelectorAll(".note-pop.is-open").length)].join(" ");
+    await T("touchEnd"); await wait(200); await tp.keyboard.press("Escape"); await wait(300);
+    c.check("social の ‹ も同じ（一覧の長押しと重ならず、小窓は一つ）", road === "見本の道/人物 1", road);
   }
 
   errors.push(...t.errors);

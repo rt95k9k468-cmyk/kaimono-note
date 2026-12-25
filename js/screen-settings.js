@@ -109,6 +109,7 @@
       el.append(bar);
     }
     el.querySelector(".js-back").addEventListener("click", () => (root2 && two() ? leave() : back()));
+    KN.ui.wayBack(el.querySelector(".js-back"), () => way(root2));
     L.scroll.addEventListener("scroll", () => paintNav(L), { passive: true });
     return L;
   }
@@ -254,6 +255,24 @@
     if (stack.length <= 1) { ahead = []; KN.app.backScreen(); return; }
     remember(L, stack[stack.length - 2]);
     popLayer(L);
+  }
+
+  /** ‹ を押さえた一覧：来た道を近い順に、いちばん下は歯車を押した画面。押しのけた一枚（書きかけを持つ）が途中に居れば、
+      その一枚まで——閉じかたは、その一枚のもの。二面は、左の根っこなら画面だけ、右なら右の中だけ。 */
+  function way(root2) {
+    const out = [], floor = two() ? 1 : 0;
+    for (let i = root2 ? -1 : stack.length - 2; i >= floor; i--) {
+      const L = stack[i];
+      out.push({ label: L.navTitle.textContent, onPick: () => backTo(L) });
+      if (L.handle) return out;
+    }
+    if (root2 || !two()) out.push({ label: KN.app.nameOf(), onPick: leave });
+    return out;
+  }
+  /** その一枚まで戻る。あいだは上の一枚の下で黙って外し、動くのは上の一枚だけ。 */
+  function backTo(L) {
+    stack.splice(stack.indexOf(L) + 1, stack.length - stack.indexOf(L) - 2).forEach((x) => x.el.remove());
+    back();
   }
 
   /** 二面の根っこの「もどる」：画面ごと戻る（右の一枚は右の「もどる」がめくる。左端から引いて右が一枚のときと同じ）。

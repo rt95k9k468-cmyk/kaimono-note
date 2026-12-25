@@ -232,6 +232,7 @@
     const shown = path.map((s, i) => !(split && !i && s.f === "people")), sep = (i) => (shown.slice(0, i).some(Boolean) ? icon("chevron", "sc-sep") : "");
     const h = node(html`<div class="sc-page-h"><button type="button" class="icon-btn js-up" aria-label="${prev ? stepName(prev) : ""}に戻る">${icon("chevron-left")}</button><nav class="sc-trail" aria-label="階層">${path.map((s, i) => html`<button type="button" class="sc-crumb" data-i="${String(i)}">${sep(i)}<span>${stepName(s)}</span></button>`)}${label ? html`<h2>${sep(path.length)}<span>${label}</span></h2>` : ""}</nav></div>`);
     h.querySelector(".js-up").addEventListener("click", () => back());
+    KN.ui.wayBack(h.querySelector(".js-up"), () => path.map((s, i) => shown[i] && { label: stepName(s), onPick: () => back(i) }).filter(Boolean).reverse());
     h.querySelector(".sc-trail").addEventListener("click", (e) => { const b = e.target.closest(".sc-crumb"); if (b) back(+b.dataset.i); });
     h.querySelectorAll(".sc-crumb").forEach((b, i) => { b.hidden = !shown[i]; });
     if (split) h.querySelector(".js-up").hidden = path.length < 2;
