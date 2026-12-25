@@ -103,6 +103,10 @@ const { open, checker, URL } = require("./lib");
   const k5 = await kept();
   t.check("5 控えるのは最後の5件（新しい順）", k5.length === 5 && k5[0].item.id === many[6] && k5[4].item.id === many[2],
     JSON.stringify(k5.map((g) => g.item.kg)));
+  const lot = await page.evaluate(() => { const S = KN.store, ids = [...Array(12)].map((_, i) => S.addTodo({ title: `見本${i}` }).id), was = S.get().todos.map((t) => t.id).join(); S.keepGone(ids.map((id) => S.removeTodo(id)));
+    const n = S.goneList().length, left = S.get().todos.filter((t) => ids.includes(t.id)).length; S.goneList().reverse().forEach(S.putBackGone); return { n, left, back: S.get().todos.map((t) => t.id).join() === was, rest: S.goneList().length }; });
+  t.check("5 まとめて消した12件は、全部控えて、全部戻せる", lot.n === 12 && lot.left === 0 && lot.back && lot.rest === 0, JSON.stringify(lot));
+  await addAndDelete(80);
   await page.clock.setFixedTime(new Date("2026-10-10T12:46:30"));
   t.check("5 16分たったら出ない", (await page.evaluate(() => KN.store.goneList().length)) === 0);
 

@@ -5099,12 +5099,11 @@
       else localStorage.removeItem(GONE_KEY);
     } catch (_) { /* 置けなくても、消すことは妨げない */ }
   }
-  /** takeOut が返した戻す関数を受け取り、控える（新しい順）。 */
+  /** takeOut が返した戻す関数を受け取り、控える（新しい順）。まとめて消したとき（配列）は、件数を越えてもその回のぶんは全部。 */
   function keepGone(undo) {
-    const g = undo && undo.gone;
-    if (!g) return;
-    writeGone([{ t: Date.now(), path: g.path, at: g.at, item: g.item }]
-      .concat(readGone().filter((x) => !(x.path === g.path && x.item.id === g.item.id))).slice(0, GONE_MAX));
+    const mine = [].concat(undo).map((u) => u && u.gone).filter(Boolean).map((g) => ({ t: Date.now(), path: g.path, at: g.at, item: g.item }));
+    if (!mine.length) return;
+    writeGone(mine.concat(readGone().filter((x) => !mine.some((g) => x.path === g.path && x.item.id === g.item.id))).slice(0, Math.max(GONE_MAX, mine.length)));
   }
   function dropGone(path, id) {
     const list = readGone();

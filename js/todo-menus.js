@@ -102,7 +102,7 @@
         { icon: "trash", label: "削除", danger: true, onPick: () => KN.ui.confirm({ title: `${n}件を削除しますか？`, okLabel: "削除", danger: true }).then((ok) => {
           if (!ok) return;
           const undo = list.map((t) => store.removeTodo(t.id));
-          undo.forEach(store.keepGone);
+          store.keepGone(undo);
           end();
           did(`${n}件を削除しました`, back(undo));
         }) },
