@@ -214,7 +214,7 @@
           seize(live.under);
         }
         mx = e.clientX - x0;                   // 以後の mx が、そのまま続きの dx
-        try { host.setPointerCapture(id); } catch (err) { /* Safari が投げることがあります */ }
+        KN.motion.take(host, id);
         host.classList.add("is-edge");
         [live.top, live.under].forEach((el) => { if (el) el.style.transition = ""; });
       }

@@ -389,13 +389,9 @@
     let heldTab = null;
     /** 押している席を、膨らませる／戻す。 */
     function paintHeld(on) { if (heldTab) heldTab.classList.toggle("is-held", on); }
-    /** 指がその席の上にいるか。箱で見ます（掴んだ指は捕まっているので、
-        `pointermove` の target は動かしても押した席のままです）。 */
-    function overTab(el, e) {
-      const r = el.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right
-          && e.clientY >= r.top && e.clientY <= r.bottom;
-    }
+    /** 指がその席の上にいるか（離せば行くか。motion.js の near と同じ広さ）。箱で見ます——掴んだ指は捕まっているので、
+        `pointermove` の target は動かしても押した席のままです。 */
+    const overTab = (el, e) => KN.motion.near(el, e.clientX, e.clientY, e.pointerType === "mouse" ? 0 : undefined);
 
     bar.addEventListener("pointerdown", (e) => {
       const t = e.target && e.target.closest ? e.target.closest(".tab") : null;

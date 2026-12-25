@@ -309,6 +309,18 @@ JS の `behavior: "smooth"`（`KN.motion.smooth()` を通す）・毎コマ書�
   下げる払いと文字選びの見分け 260（app.js）・day-swipe の縦と決める 10（`AXIS_Y`）。`tests/gesture-dict.js` の EXEMPT に理由つきで並ぶ。
 - 見張りは `tests/gesture-dict.js`（門）、手触りは `tests/gesture-weight.js`（並べ替え・左端から）。
 
+### 釦は、指が滑っても・別の指が触れていても効く（`motion.js` の `downs`・`take`）
+
+純正の釦は、外れて 70pt までは押したまま、ほかの指も気にしない。ブラウザは 10〜15px の滑りか二本目の指で click を出さないので、
+**そのぶんだけ**離した拍（touchend）に押す。ふつうの一押しは端末の click のまま（震えもそこから）。
+- 滑りは箱から `REACH`（24px）まで。縦に送る面（短くても）では縦の滑りは送り。別の指のぶんは動かさず `REST`（600ms）より短いときだけ
+  ——休めていた手のひらを離しても押さない。送っている面を止めた指も同じ。
+- **面や紙を動かす手つきは `KN.motion.take(器, 指)` で取る**（`setPointerCapture` を直に呼ばない。`gesture-dict` が見張る）。取った器の釦と、
+  動かしているあいだのほかの指は押したことにしない。取らずに済ませる手つきは `eatClick()`（紙の引き・なぞり・小窓）。
+- 罠：pointer では追えない（`touch-action: manipulation` の釦は、送る物が無くても滑った拍に pointercancel）。つまみ（`.feel-switch`）は二本でも
+  自分で click を出すことがあるので 40ms 待つ。電卓・番号の盤は `keys` が持つ（`data-keys`）。
+- 測る：`node tools/rig/slip.js`（48/48 と、面が動く所を除いた 36/36）。
+
 ### 手ざわりの表（出来事 × 絵・震え・音。roadmap-seamless の N6）
 
 **新しい出来事は、まずこの表に載るかを見る**（screens-nav の身ぶりの表と同じ決め方）。どの手で返すかを一行で

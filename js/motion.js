@@ -702,7 +702,8 @@
   /** 指の手つきで決めたあと、ブラウザが同じ指から出す本物の click を捨てる（二度は押さない。作りものの click は通す）。
       iPhone は、指を置いたあとで付けた見張りの preventDefault を聞かないことがあるので、いつもこれで受ける。
       次に触れたら（pointerdown）もう捨てない。 */
-  function eatClick() {
+  function eatClick() { ate = performance.now(); eatNext(); }
+  function eatNext() {
     const eat = (e) => { if (e.isTrusted) { off(); e.preventDefault(); e.stopPropagation(); } };
     const off = () => { clearTimeout(tm); window.removeEventListener("click", eat, true); window.removeEventListener("pointerdown", off, true); };
     const tm = setTimeout(off, 600);
@@ -848,14 +849,97 @@
      （css の .is-act）を一拍だけ。付けるのは次に描く拍：行から広がる紙（ui.js の growCard）は、押した瞬間の行を写す。
      **この名はほかの意味に使わない**：押した要素に付けて外すので、元からの印なら消えてしまう（tests/press-dict.js が見張る）。 */
   document.addEventListener("click", (e) => {
-    if (!e.isTrusted || !e.detail || !(e.target instanceof Element) || e.target.isContentEditable) return;      // 手で押したときだけ。書く面には付けない
+    if (e.isTrusted && e.detail && e.target instanceof Element && !e.target.isContentEditable) sink(e.target);      // 手で押したときだけ。書く面には付けない
+  }, true);
+  function sink(el) {
     const on = [];
-    for (let n = e.target; n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
+    for (let n = el; n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
     requestAnimationFrame(() => {
       on.forEach((n) => n.classList.add("is-act"));
       setTimeout(() => on.forEach((n) => n.classList.remove("is-act")), ms("--m-press"));
     });
-  }, true);
+  }
+
+  /* ---------------------------------------------------------------
+     釦は、指が少し滑っても、別の指が画面に触れていても効く（純正の釦と同じ）
+
+     ブラウザは、指が 10〜15px 動くか、触れている指が二本になると、もう click を出さない。そのぶんだけ、離した拍にここで
+     押す（ふつうの一押しは、いつもの click のまま。震えもそこから）。
+     ・滑り … 箱から REACH 外れるまでは釦の上。送る面では、送る向きの滑りは送り。
+     ・別の指 … 動かさずに離したぶん。休めていた指（REST より長い）・送っている面を止めた指は、押したのではない。
+     ・面や紙を動かす指（take）・手つきで済んだ指（eatClick）・既定を止められた指は、そちらのもの。
+     追うのは touch の知らせ：pointer は、送る物が無くても、滑った拍に取り上げられる（touch-action: manipulation）。
+     --------------------------------------------------------------- */
+  const REACH = 24, REST = 600, PRESS = "button, a[href], [role='button']";
+  const downs = new Map();     // Touch.identifier → 押している釦
+  const busy = new Set();      // 面や紙を動かしている指（pointerId）
+  let ate = 0, rolled = null;  // 手つきが指を使った時刻・いま送られた器
+  /** 指が、まだその釦の上に居るか。 */
+  const near = (el, x, y, by = REACH) => { const r = el.getBoundingClientRect(); return x > r.left - by && x < r.right + by && y > r.top - by && y < r.bottom + by; };
+  /** 面や紙を動かしはじめた指を取る（el … 以後の知らせを受ける器）。その器の釦も、動かしているあいだのほかの指も、押したことにしない。 */
+  function take(el, id) {
+    busy.add(id);
+    downs.forEach((d) => { if (!el || el.contains(d.b)) drop(d); });
+    try { if (el) el.setPointerCapture(id); } catch (_) { /* もう離れた指・Safari が投げることがある */ }
+  }
+  ["pointerup", "pointercancel"].forEach((n) => document.addEventListener(n, (e) => { if (busy.has(e.pointerId)) setTimeout(() => busy.delete(e.pointerId), 0); }, true));
+  const lit = (d, on) => { if (d.lit !== on) { d.lit = on; d.b.classList.toggle("is-act", on); } };
+  const drop = (d) => { d.dead = true; lit(d, false); };
+  /** 送れる向き。縦に送る面は、いま短くても縦（純正の一覧は、短くても引ける）。 */
+  const lanes = (el) => {
+    const o = { x: false, y: false };
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const c = getComputedStyle(n);
+      if (/auto|scroll/.test(c.overflowY)) o.y = true;
+      if (/auto|scroll/.test(c.overflowX) && n.scrollWidth > n.clientWidth + 1) o.x = true;
+    }
+    return o;
+  };
+  const push = (d) => {
+    const to = d.to.isConnected && !d.to.closest(".feel-switch") ? d.to : d.b;
+    sink(to);
+    to.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: d.x, clientY: d.y }));
+    eatNext();                 // 端末が遅れて出す click で、二度押さない
+  };
+  const touch = (n, f) => window.addEventListener(n, (e) => { for (const q of e.changedTouches) f(q, e); }, { passive: true });
+  touch("touchstart", (q, e) => {
+    if (e.touches.length === 1) downs.clear();   // 離した知らせの来なかった指を忘れる
+    const b = !e.defaultPrevented && q.target.closest && q.target.closest(PRESS), now = performance.now();
+    if (b && !b.disabled && !b.closest("[data-keys]") && ![...downs.values()].some((d) => d.b === b)) {
+      downs.set(q.identifier, { b, to: q.target, x: q.clientX, y: q.clientY, at: e.timeStamp, t: now, lane: null, lit: false, many: false,
+        dead: !!rolled && now - rolled.t < 120 && rolled.el.contains(b) });
+    }
+    if (e.touches.length > 1) downs.forEach((d) => { d.many = true; });
+  });
+  touch("touchmove", (q, e) => {
+    const d = downs.get(q.identifier), { TAP_SLOP } = KN.gesture;
+    if (!d || d.dead) return;
+    const ax = Math.abs(q.clientX - d.x), ay = Math.abs(q.clientY - d.y);
+    if (!e.defaultPrevented && !d.lane && Math.max(ax, ay) <= TAP_SLOP) return;
+    d.lane = d.lane || lanes(d.b);
+    if (e.defaultPrevented || (d.lane.y && (ay > TAP_SLOP || ax > REACH)) || (d.lane.x && ax > TAP_SLOP)) drop(d);
+    else lit(d, near(d.b, q.clientX, q.clientY));
+  });
+  touch("touchcancel", (q) => { const d = downs.get(q.identifier); if (d) drop(d); downs.delete(q.identifier); });
+  touch("touchend", (q, e) => {
+    const d = downs.get(q.identifier);
+    if (!d) return;
+    downs.delete(q.identifier);
+    lit(d, false);
+    if (d.dead || e.defaultPrevented || busy.size || ate >= d.t || !(d.lane || (d.many && e.timeStamp - d.at < REST))) return;
+    if (!d.b.isConnected || !d.b.contains(document.elementFromPoint(d.x, d.y)) || !near(d.b, q.clientX, q.clientY)) return;
+    if (d.lane || !d.to.closest(".feel-switch")) { push(d); return; }
+    /* つまみは、指が二本でも自分で click を出す（震えはそこから）。来なければ押す。 */
+    const got = (c) => { if (c.isTrusted && d.b.contains(c.target)) off(); }, off = () => { clearTimeout(tm); window.removeEventListener("click", got, true); };
+    const tm = setTimeout(() => { off(); if (d.b.isConnected) push(d); }, 40);
+    window.addEventListener("click", got, true);
+  });
+  window.addEventListener("scroll", (e) => {
+    const el = e.target;
+    if (el === document || !el.contains) return;
+    rolled = { el, t: performance.now() };
+    downs.forEach((d) => { if (el.contains(d.b)) drop(d); });
+  }, { capture: true, passive: true });
 
   /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
       ・押した指が隣へずれたら、離した所のキーが入る。
@@ -863,6 +947,7 @@
       ひとつの指をずらさずに離したぶんは、いつもの click に任せる（iPhone の震えもそこから出る）。重なった指には click が来ない端末が
       あるので、少し待って来なければここで入れる。 */
   function keys(pad, sel) {
+    pad.dataset.keys = "";                                  // 釦の滑り（上の downs）は、ここでは見ない
     const downs = new Map(), late = [], skip = new Map();   // late … click を待つ指 { k, tm }。skip … もうここで入れたキー → いつまで click を捨てるか
     const keyAt = (e) => { const at = document.elementFromPoint(e.clientX, e.clientY), k = at && at.closest(sel); return k && pad.contains(k) ? k : null; };
     const light = (d, k) => { if (d.lit !== k) { if (d.lit) d.lit.classList.remove("is-under"); if (k) k.classList.add("is-under"); d.lit = k; } };
@@ -958,7 +1043,7 @@
     ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

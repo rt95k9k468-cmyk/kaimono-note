@@ -58,6 +58,12 @@ t.check("指の重さの直書きが motion.js の外に無い（KN.gesture か�
 const stale = Object.keys(EXEMPT).filter((k) => !used.has(k));
 t.check("EXEMPT に、もう無いものが残っていない", !stale.length, stale.join(" "));
 
+/* 面や紙を動かす手つきは、KN.motion.take で指を取る（取った指では、下の釦を押したことにしない。motion.js の downs）。
+   はじめから自分の面だけを触らせる物（写真・切り抜き・仕切り・絵の索引）は、そのまま。 */
+const OWN = ["desk-split.js", "pic-zoom.js", "season-book.js", "social-setup.js"];
+const raw = files.filter((f) => /setPointerCapture\(/.test(read(f)) && !/motion\.js$/.test(f) && !OWN.some((o) => f.endsWith(o)));
+t.check("指を取る口は KN.motion.take 一つ", !raw.length, raw.join(" "));
+
 /* motion.js は読む側より先に読み込む（モジュールの頭で KN.gesture を読むので）。 */
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const at = (f) => html.indexOf(`js/${f}"`);

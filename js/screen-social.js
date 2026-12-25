@@ -405,7 +405,7 @@
       if (!on) {
         if (Math.abs(e.clientY - y0) > 10) { x0 = null; return; }
         if (Math.abs(mx) < 10) return;
-        on = true; li.setPointerCapture(e.pointerId);
+        on = true; KN.motion.take(li, e.pointerId);
       }
       li.style.translate = `${(dx = mx)}px`;
     });

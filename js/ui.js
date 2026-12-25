@@ -1358,6 +1358,7 @@
     const release = (dismissable) => {
       if (startY == null) return;
       startY = null;
+      if (Math.abs(dy) > KN.gesture.TAP_SLOP) KN.motion.eatClick();   // 紙を引いた指で、頭の釦は押さない
       const h = el.getBoundingClientRect().height || 1;
       const far = Math.min(DISMISS_MAX, Math.max(DISMISS_MIN, h * DISMISS));
       const fling = vy > FLING_V && dy >= FLING_MIN;     // ②
@@ -2274,7 +2275,7 @@
         if (Math.abs(mx) < AXIS && Math.abs(my) < AXIS) return;
         if (Math.abs(my) >= Math.abs(mx)) { g = null; return; }
         g.on = true;
-        try { pane.setPointerCapture(g.id); } catch (_) { /* Safari が投げることがある */ }
+        KN.motion.take(pane, g.id);
       }
       if (e.timeStamp > g.lt) { g.v = (e.clientX - g.lx) / (e.timeStamp - g.lt); g.lx = e.clientX; g.lt = e.timeStamp; }
       g.dx = mx;
@@ -2787,7 +2788,7 @@
       if (!hand.axis) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < AXIS) return;
         hand.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-        el.setPointerCapture(e.pointerId);
+        KN.motion.take(el, e.pointerId);
         self.pause();
       }
       const raw = hand.axis === "x" ? dx : dy, at = hand.axis === "y" && raw < 0 ? KN.motion.rubber(raw, 24) : raw, dt = e.timeStamp - hand.t;
@@ -3292,7 +3293,7 @@
         dragging = Math.abs(mx) >= SLOP && Math.abs(mx) > Math.abs(my) * DOMINANCE;
         if (!dragging) return;
         dir = mx > 0 ? 1 : -1;
-        card.setPointerCapture(pointerId);
+        KN.motion.take(card, pointerId);
         card.style.transition = "none";
         wrap.classList.add("is-swiping", dir > 0 ? "is-right" : "is-left");
       }

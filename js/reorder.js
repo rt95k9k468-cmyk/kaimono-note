@@ -153,7 +153,7 @@
 
     container.classList.add("is-reordering");
     el.classList.add("reorder-lift");
-    try { el.setPointerCapture(pointerId); } catch (err) { /* mouse in a test rig */ }
+    KN.motion.take(el, pointerId);
 
     document.addEventListener("pointermove", onMove);
     document.addEventListener("pointerup", onUp);

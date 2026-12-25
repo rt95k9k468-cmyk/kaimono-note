@@ -148,7 +148,7 @@
     drag = d;
     KN.reorder.hold(true);
     N().hold(true);
-    try { row.el.setPointerCapture(p.pid); } catch (_) { /* 試験の指など */ }
+    KN.motion.take(row.el, p.pid);
     document.addEventListener("pointermove", move, true);
     document.addEventListener("pointerup", end, true);
     document.addEventListener("pointercancel", end, true);
@@ -473,7 +473,7 @@
     N().hold(true);
     box.classList.add("is-carrying");
     el.classList.add("is-lifted");
-    try { el.setPointerCapture(pid); } catch (_) { /* 試験の指など */ }
+    KN.motion.take(el, pid);
     document.addEventListener("pointermove", bookMove, true);
     document.addEventListener("pointerup", bookEnd, true);
     document.addEventListener("pointercancel", bookEnd, true);

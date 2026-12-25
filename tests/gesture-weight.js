@@ -9,6 +9,7 @@
    - どこからでも戻る面（設定・social・ノート）・動いている途中の面と紙をつかむ、押す（捨てない・跳ばない）。
    - 箱の札（期間ほか）は、押したままなぞっても選べる。外れて離せば元のまま。
    - 押さえたまま止まれば小窓が出る：行は動かせば引っ込んで運べ、⋯ とノートの行はなぞって離した行に決まる。
+   - 釦は、24px 滑っても・別の指が触れていても一度だけ効く。紙や暦を動かした指・休めていた指・二本の送りでは効かない。
    - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
@@ -635,6 +636,53 @@ const { open, checker, toShop } = require("./lib.js");
   const sp = await sw(); await T("touchStart", sp); await wait(40); await T("touchEnd"); await wait(900);
   const slid = await tp.evaluate(() => [...new Set(window.__knob)]);
   c.check("スイッチ：押すとつまみが滑る（組み直された行でも跳ばない）", (await sw()).on === false && slid.length >= 4, JSON.stringify(slid));
+
+  /* 釦は、指が少し滑っても・別の指が画面に触れていても、ちょうど一度効く（純正の釦と同じ。motion.js の downs）。
+     面や紙を動かした指・二本で送った指・休めていた指では効かない。 */
+  {
+    await tp.evaluate(() => {
+      window.__hits = [];
+      document.addEventListener("click", (e) => { const b = e.target.closest("button, a"); window.__hits.push(b ? b.dataset.tab || b.getAttribute("aria-label") || b.textContent.trim().slice(0, 12) : "-"); }, true);
+      KN.app.showScreen("list");
+    });
+    await wait(700);
+    const hits = async () => tp.evaluate(() => window.__hits.splice(0).join()), here = () => tp.evaluate(() => (document.querySelector('.tab[aria-selected="true"]') || { dataset: {} }).dataset.tab);
+    const sheetsNow = () => tp.evaluate(() => document.querySelectorAll(".sheet.is-open").length), tabAt = (n) => spotOf(`.tab[data-tab="${n}"]`);
+    const blank = () => tp.evaluate(() => { for (let y = 200; y < 700; y += 12) for (let x = 6; x < innerWidth; x += 40) { const e = document.elementFromPoint(x, y); if (e && !e.closest("button, a, input, textarea, [role='button'], .sheet, .cal, [data-todo-id], .item-wrap")) return { x, y }; } return { x: 4, y: 300 }; });
+    const by = (a, dx, dy) => ({ x: a.x + dx, y: a.y + dy }), P = (a, id) => ({ ...a, id });
+    const slipTo = async (a, b) => { await T("touchStart", a); await trail(a, b); const on = await tp.evaluate(() => [...document.querySelectorAll(".tab.is-held")].map((e) => e.dataset.tab).join()); await T("touchEnd"); await wait(500); return on; };
+    /* 二本目の指で押す。一本目は、何も無い所に休める。 */
+    const second = async (a, ms = 60) => { const r = await blank(); await TT("touchStart", [P(r, 1)]); await wait(700); await TT("touchStart", [P(r, 1), P(a, 2)]); await wait(ms); await TT("touchEnd", [P(a, 2)]); await wait(250); const h = await hits(); await TT("touchEnd", []); await wait(450); return `${h}${await hits() ? "＋" : ""}`; };
+    const tapN = await tabAt("notes"), held1 = await slipTo(tapN, by(tapN, 24, 4)), slip1 = [held1, await hits(), await here()].join(" ");
+    const tapS = await tabAt("social"), held2 = await slipTo(tapS, by(tapS, 0, -110)), slip2 = [held2, await hits(), await here()].join(" ");
+    c.check("釦の滑り：24px なら効き（席はふくらんだまま）、大きく外れれば効かない", slip1 === "notes notes notes" && slip2 === "  notes", JSON.stringify([slip1, slip2]));
+    const two1 = `${await second(await tabAt("todo"))} ${await here()}`;
+    await tp.evaluate(() => { KN.app.showScreen("list"); window.__hits = []; }); await wait(700);
+    const rowAt = await spotOf("#screen-list .item-wrap .item-body", 1), two2 = [(await second(rowAt)).split(",").length, await sheetsNow()].join();
+    const xAt = await spotOf(".sheet.is-open .js-close");
+    await T("touchStart", xAt); for (let i = 1; i <= 8; i++) { await T("touchMove", by(xAt, 0, 3 * i)); await wait(40); } await wait(120); await T("touchEnd"); await wait(500);
+    const pulled = [await hits(), await sheetsNow()].join(" ");
+    await slipTo(xAt, by(xAt, -24, 3)); await wait(300);
+    const shut = [(await hits()).split(",").length, await sheetsNow()].join(" ");
+    c.check("別の指が触れていても、席も一覧の行も、ちょうど一度効く", two1 === "todo todo" && two2 === "1,1", JSON.stringify([two1, two2]));
+    c.check("紙の ×：横へ滑っても閉じ、下へ引いた指では閉じない（紙が付いてきて戻る）", pulled === " 1" && shut === "1 0", JSON.stringify([pulled, shut]));
+    const idle = await second(rowAt, 800), scr0 = await tp.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-list")).scrollTop);
+    const r1 = rowAt, r2 = by(rowAt, 60, 90);
+    await TT("touchStart", [P(r1, 1)]); await wait(20); await TT("touchStart", [P(r1, 1), P(r2, 2)]);
+    for (let i = 1; i <= 6; i++) { await TT("touchMove", [P(by(r1, 0, -12 * i), 1), P(by(r2, 0, -12 * i), 2)]); await wait(16); }
+    await TT("touchEnd", []); await wait(500);
+    const both2 = [await hits(), await sheetsNow()].join(" ");
+    c.check("休めていた指・二本で送った指を離しても、行は開かない", idle === "" && both2 === " 0", JSON.stringify([idle, both2, scr0]));
+    await tp.evaluate(() => KN.app.showScreen("diet")); await wait(700);
+    await tp.evaluate(() => { if (![...document.querySelectorAll("#head .cal-day")].some((e) => e.getClientRects().length)) document.querySelector("#head .js-day-title").click(); }); await wait(900);   // 畳んであれば開く
+    await hits();
+    const dayAt = await spotOf("#head .cal-day", 4), wk0 = await tp.evaluate(() => document.querySelector("#head .cal-day").dataset.day || document.querySelector("#head .cal-day").getAttribute("aria-label"));
+    await T("touchStart", dayAt); await trail(dayAt, by(dayAt, -24, 2)); await wait(120);
+    const tabT = await tabAt("todo");   // 暦を払っている最中の、別の指
+    await TT("touchStart", [P(by(dayAt, -24, 2), 1), P(tabT, 2)]); await wait(50); await TT("touchEnd", [P(tabT, 2)]); await wait(120); await TT("touchEnd", []); await wait(700);
+    const swiped = [await hits(), await here(), wk0 === await tp.evaluate(() => document.querySelector("#head .cal-day").dataset.day || document.querySelector("#head .cal-day").getAttribute("aria-label"))].join(" ");
+    c.check("暦を払いかけて戻した指では日を選ばず、払っている最中の別の指でも席は替わらない", swiped === " diet true", swiped);
+  }
 
   errors.push(...t.errors);
   await t.browser.close();

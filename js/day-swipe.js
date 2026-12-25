@@ -508,7 +508,7 @@
         if (o.busy && o.busy()) { letGo(); return; }
         /* 横だと決まってから初めて捕まえます。ボタンをただ押しただけの
            指まで捕まえると、そのボタンの click が届かなくなるので。 */
-        try { surface.setPointerCapture(id); } catch (err) { /* Safari だと投げることがあります */ }
+        KN.motion.take(surface, id);
         /* ここから指が離れるまで、組み直しを止めます（30秒ごとの見直しや
            自動同期など、指と関係の無い理由で store が動いても、掴んでいる
            紙が組み直されないように）。 */

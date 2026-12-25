@@ -5066,7 +5066,7 @@
       const edge = row.dataset.at != null && y0 >= lineOf(row).getBoundingClientRect().bottom - SIZE_EDGE;
       /* 持ち上がるのは長押しの途中。iPhone は触れる前の音を出さないので、音の口は今開ける。 */
       KN.motion.wakeSound();
-      let timer = setTimeout(() => { timer = null; lift(row, id, list, day, y0, edge); }, DRAG_HOLD);
+      let timer = setTimeout(() => { timer = null; KN.motion.take(null, pid); lift(row, id, list, day, y0, edge); }, DRAG_HOLD);
 
       /* 待つあいだの見張りは document で。横に払うと day-swipe.js が外枠でポインタを捕まえ、一覧まで降りて
          こない（長押しの時計が止まらず、払い終わったあとに行が持ち上がる）。 */

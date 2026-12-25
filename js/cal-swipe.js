@@ -210,7 +210,7 @@
            数ピクセルで決めて、そのまま最後まで持ちます。 */
         axis = Math.abs(mx) > Math.abs(my) ? "x" : "y";
         if (axis !== "x") return;
-        try { sec.setPointerCapture(id); } catch (err) { /* 取れなくても続けます */ }
+        KN.motion.take(sec, id);
         // 週のときだけ、隣の二枚をその場で組みます。
         if (o.isWeek()) mount();
       }
