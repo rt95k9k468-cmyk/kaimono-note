@@ -4624,7 +4624,15 @@ button.note-when:active { opacity: var(--press-fade); }
 .sa-row { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; min-height: var(--row-h-card); padding: var(--sp-2) var(--gut) var(--sp-2) var(--col); border: none; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; color: inherit; text-align: left; }
 .sa-title { overflow-wrap: anywhere; font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 .sa-row.is-text .sa-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: var(--fw-regular); }   /* 本文の抜き書き */
-.sa-title mark { background: var(--c-primary-soft); color: inherit; }   /* 当たった字 */
+.sa-x { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-md); }   /* 題の下の、当たった前後 */
+/* 当たった字。行の中（mark）も、着いた先の字（js/hits.js）も同じ色。いま居る一つだけ濃い。 */
+.sa mark, .note-row mark { background: var(--c-ink-4); color: inherit; }
+::highlight(kn-hit) { background-color: var(--c-ink-4); }
+::highlight(kn-hit-now) { background-color: var(--c-ink-3); }
+.kn-hit-pop { position: fixed; z-index: var(--z-top); pointer-events: none; background: var(--c-fig); opacity: 0; animation: kn-hit-pop var(--m-flash) var(--ease-out); }
+@keyframes kn-hit-pop { 0% { opacity: 0; scale: 1.5 1.7; } 16% { opacity: .4; scale: 1; } 60% { opacity: .22; } 100% { opacity: 0; } }
+.kn-hit-pop.is-wide { animation-name: kn-hit-row; }   /* 行まるごと（用事の行・お酒の枠） */
+@keyframes kn-hit-row { 0% { opacity: 0; } 16% { opacity: .18; } 60% { opacity: .1; } 100% { opacity: 0; } }
 .sa-sub { font-size: var(--fs-md); color: var(--c-text-2); }
 .sa-note { color: var(--c-text-2); font-size: var(--fs-md); margin: var(--sp-1) 0 0; }
 /* いまの席に無いとき：ほかの席の当たりをその場に並べ、席の中身（「見つかりませんでした」と面の名）は伏せる。 */

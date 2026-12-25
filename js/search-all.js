@@ -141,9 +141,11 @@
     const f = fold(t);
     const at = Math.max(...q.map((a) => f.indexOf(a)));
     if (at < 0) return t.slice(0, 40);
-    /* 畳みで字数がずれることがある（ﾏ→マは同じ、㍑→リットルは増える）。
-       ずれても前後が少し動くだけなので、そのまま使います。 */
-    const from = Math.max(0, at - 12);
+    /* at は畳んだ字の位置（空白を落とし、㍑→リットルのように増えもする）。元の字の位置へ数え直す。 */
+    let i = 0;
+    for (let n = 0; i < t.length && n < at; i++) n += fold(t[i]).length;
+    while (t[i] === " ") i++;
+    const from = Math.max(0, i - 12);
     return (from > 0 ? "…" : "") + t.slice(from, from + 40) + (from + 40 < t.length ? "…" : "");
   }
 
@@ -161,10 +163,12 @@
       if (!t || t.trace) return;
       if (!has(t.title, q) && !has(t.memo, q)) return;
       const day = t.done ? (t.doneAt ? U.dayKey(t.doneAt) : null) : (t.due || null);
+      /* メモだけの当たりは、当たった前後を行に。押すとメモのある所（用事の紙）まで開く。 */
+      const memo = !has(t.title, q);
       out.push({
-        title: t.title || "（無題）",
+        title: t.title || "（無題）", x: memo ? around(t.memo, q) : "",
         sub: [day ? dayLabel(day) : "日付なし", t.done ? "完了" : ""].filter(Boolean).join("・"),
-        day, go: day ? { screen: "todo", day } : { screen: "todo", query: true },
+        day, go: day ? { screen: "todo", day, todo: t.id, memo } : memo ? { screen: "todo", todo: t.id, memo } : { screen: "todo", query: true },
       });
     });
     /* 日付のあるものを新しい順に。日付の無い長期タスクは終わりへ。 */
@@ -195,7 +199,7 @@
       (arc.days || []).forEach((d) => {
         if (d && d.memo && has(d.memo, q)) {
           out.push({ text: true, title: around(d.memo, q), sub: `${dayLabel(d.date)}・日記`, day: d.date,
-            go: { screen: "archive", day: d.date } });
+            go: { screen: "archive", day: d.date, hit: true } });
         }
       });
     }
@@ -212,12 +216,12 @@
       const memo = has(m.memo, q);
       if (!names.length && !memo) return;
       out.push({ title: names.length ? names.join("・") : around(m.memo, q), sub: `${dayLabel(m.day)}・食事`,
-        day: m.day, go: { screen: "diet", day: m.day } });
+        day: m.day, go: { screen: "diet", day: m.day, slot: m.slot } });
     });
     (diet.drinks || []).forEach((d) => {
       if (!d || !(has(d.name, q) || has(d.kindLabel, q))) return;
       out.push({ title: d.name || d.kindLabel, sub: `${dayLabel(d.day)}・お酒`, day: d.day,
-        go: { screen: "diet", day: d.day } });
+        go: { screen: "diet", day: d.day, slot: "drink" } });
     });
     return out.sort(byDayDesc);
   }
@@ -236,7 +240,7 @@
         const text = !has(head, q) && has(bodyOf(n), q);
         const d = new Date(n.updatedAt);
         return {
-          text, title: text ? around(bodyOf(n), q) : head || "（無題）",
+          title: head || "（無題）", x: text ? around(bodyOf(n), q) : "",
           sub: [isNaN(d.getTime()) ? "" : dayLabel(U.dayKey(d)), n.notebook].filter(Boolean).join("・"),
           go: { screen: "notes", note: n.id },
         };
@@ -337,7 +341,7 @@
     if (!wrap) return;
     clearTimeout(timers.get(wrap));
     const raw = els.search.value;
-    if (!raw.trim()) { paintHint(wrap, null); return; }
+    if (!raw.trim() || wrap.classList.contains("is-rest")) { paintHint(wrap, null); return; }
     /* 札の一段は、打った拍に空けておく（探し終えてから出すと、下の一覧が一段ずれる）。 */
     if (!wrap.querySelector(".sa-hint")) wrap.append(node(html`<div class="sa-hint"></div>`));
     /* 打ち終わるまで少し待つ（一字ごとに日記ぜんぶを見ないように）。 */
@@ -406,6 +410,7 @@
     let i = 0;
     while (i < t.length && !f(t.slice(i)).startsWith(q)) i++;
     if (i === t.length) return t;
+    while (/\s/.test(t[i])) i++;   // 畳みは空白を落とすので、前の空白からも当たる
     let j = i + 1;
     while (j < t.length && f(t.slice(i, j)).length < q.length) j++;
     return html`${t.slice(0, i)}<mark>${t.slice(i, j)}</mark>${t.slice(j)}`;
@@ -425,6 +430,7 @@
       const b = node(html`
         <button type="button" class="sa-row${x.text ? " is-text" : ""}">
           <span class="sa-title">${marked(x.title, raw)}</span>
+          ${x.x ? html`<span class="sa-x">${marked(x.x, raw)}</span>` : ""}
           ${x.sub ? html`<span class="sa-sub">${x.sub}</span>` : ""}
         </button>`);
       b.addEventListener("click", () => go(x.go, raw));
@@ -466,6 +472,9 @@
    */
   function go(to, raw) {
     U.haptic();
+    /* 紙から選んだなら、戻ったとき同じ所を開けるように控える（rest）。 */
+    const sb = handle && handle.el && handle.el.querySelector(".sheet-body");
+    const paper = sb ? { at: null, top: sb.scrollTop } : null;
     if (handle) { handle.close(); handle = null; }
     /* 設定の入口（X1）：根っこから、その一枚まで重ねて開きます（動かさずに。app.js の居た場所と同じ道）。 */
     if (to.set) {
@@ -481,19 +490,23 @@
     /* ノートの席へ移ってから、そのノートを開きます。 */
     if (to.note) {
       if (KN.app.activeScreen() !== "notes") KN.app.showScreen("notes");
-      if (KN.screens.notes && KN.screens.notes.open) KN.screens.notes.open(to.note);
+      if (KN.screens.notes && KN.screens.notes.open) KN.screens.notes.open(to.note, null, { hit: raw });
       return;
     }
-    if (KN.app.activeScreen() !== scr) KN.app.showScreen(scr);
+    const same = KN.app.activeScreen() === scr;
+    if (!same) KN.app.showScreen(scr);
     const S = KN.screens[scr];
     if (to.day) {
-      /* 着いた席の探す窓は閉じる。開いたままだと、その日が結果の下に隠れて「押しても何も起きない」に見える。 */
-      const box = document.querySelector(`#screen-${scr} .js-search`);
-      if (box) box.dispatchEvent(new Event("kn-close"));
+      /* 着いた席に結果を出したままにしない（その日が結果の下に隠れて「押しても何も起きない」に見える）。同じ席の当たりから
+         着いたなら字は残し、欄か虫めがねを押すと結果へ戻る（ui.js の wireSearch）。日付の言葉と、ほかの席からは閉じる。 */
+      const box = document.querySelector(`#screen-${scr} .js-search`), hit = to.hit || to.slot || to.todo;
+      if (box) box.dispatchEvent(same && hit && box.value ? new CustomEvent("kn-rest", { detail: paper }) : new Event("kn-close"));
       if (scr === "todo" && S.goDay) S.goDay(to.day);
       else { U.dayShare.set(to.day); if (S && S.render) S.render(); }
+      if (hit) landOn(scr, to, raw);
       return;
     }
+    if (to.todo) { S.open(to.todo); return; }
     if (to.query) {
       const el = document.querySelector(`#screen-${scr} .js-search`);
       if (!el) return;
@@ -504,5 +517,21 @@
     }
   }
 
-  KN.searchAll = { find, pastWhen, daysWhen, hint, open, go, LIMIT };
+  /** 着いた席で、当たった所まで（js/hits.js）。組み終わり、日記の長い一件の畳みを測り終えて（一コマ）から。 */
+  function landOn(scr, to, raw) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const H = KN.hits, root = document.getElementById(`screen-${scr}`);
+      if (KN.app.activeScreen() !== scr) return;
+      if (scr === "archive") { KN.screens.archive.showHit(to.day, raw); return; }
+      if (scr === "todo") {
+        H.flash(root.querySelector(`.tl-row[data-todo-id="${CSS.escape(to.todo)}"], .item-wrap[data-todo-id="${CSS.escape(to.todo)}"]`));
+        if (to.memo) KN.screens.todo.open(to.todo);
+        return;
+      }
+      const el = root.querySelector(to.slot === "drink" ? ".js-drink" : `.diet-slot[data-slot="${CSS.escape(to.slot)}"]`);
+      if (!H.land(el, raw)) H.flash(el);
+    }));
+  }
+
+  KN.searchAll = { find, pastWhen, daysWhen, hint, open, go, around: (text, raw) => around(text, KN.yomi.alts(raw)), marked, landOn, LIMIT };
 })();

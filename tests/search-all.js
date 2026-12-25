@@ -261,6 +261,58 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   });
   t.check("変換する前の仮名でも当たる（覚えた読み。二字から）", !y.was && y.now === "牛乳" && y.todo === "歯医者の予約" && !y.one && y.rows === "牛乳" && y.mark === "歯医者" && y.learns, JSON.stringify(y));
 
+  /* ---- 着地：当たった字の所まで（js/hits.js） ---- */
+  const W = "みさきのあかり";
+  await page.evaluate((w) => {
+    const S = KN.store, U = KN.util, at = (n) => U.shiftDay(U.todayKey(), n), pad = (n) => Array.from({ length: n }, (_, i) => `ふつうの一行 ${i + 1}`).join("\n");
+    S.setDayLog(at(-20), { memo: `08:00\u2060 ${pad(50)}\n${w} を見た。\n${pad(6)}` });
+    S.setDayLog(at(-21), { memo: `08:00\u2060 ${w}の話を聞いた。` });
+    S.setSlotMemo(at(-20), "dinner", `ごはん ${w}定食`);
+    KN.landTodo = S.addTodo({ title: "灯台の本を返す", due: at(3), memo: `${pad(3)}\n${w}の頁に付箋` }).id;
+    KN.notes.put({ ...KN.notes.draft(), id: "land1", title: "岬の下調べ", body: `${pad(90)}\n${w}は夕方がよい\n${pad(30)}` });
+  }, W);
+  const wait = (ms) => page.waitForTimeout(ms);
+  const seen = (sel) => page.evaluate(([q, w]) => {
+    const el = [...document.querySelectorAll(q)].find((x) => KN.hits.ranges(x, w).length), r = el && KN.hits.ranges(el, w)[0].getBoundingClientRect();
+    return !!r && r.height > 0 && r.top > 90 && r.bottom < innerHeight - 60;
+  }, [sel, W]);
+  const lit = () => page.evaluate(() => (CSS.highlights.get("kn-hit-now") || { size: 0 }).size);
+  await page.evaluate(() => KN.app.showScreen("archive"));
+  await wait(500);
+  await typeIn("archive", W);
+  const got2 = await page.$$eval("#screen-archive .sa-in .sa-row", (bs) => bs.map((b) => [b.closest(".sa-group").dataset.place, b.querySelector("mark") ? b.querySelector("mark").textContent : null]));
+  t.check("どの席の行にも、当たった字が見える（行の数だけずれない）", got2.length === 5 && got2.every((x) => x[1] === W), JSON.stringify(got2));
+  await page.click('#screen-archive .sa-in [data-place="daily"] .sa-row');
+  await wait(700);
+  t.check("長い日記：畳みが開いて、当たった字が見える所に", await seen("#screen-archive .arc-post-text") && await lit() === 1);
+  t.check("同じ席の当たりから着いたら、字は残り結果は伏せる", await page.evaluate((w) => document.querySelector("#screen-archive .js-search").value === w && !document.querySelector("#screen-archive .sa-in"), W));
+  await page.click("#head .js-search-btn");
+  await wait(500);
+  t.check("虫めがねで結果へ戻る（二件目を打ち直さない）", await page.$$eval('#screen-archive .sa-in [data-place="daily"] .sa-row', (b) => b.length) === 2);
+  await page.click('#screen-archive .sa-in [data-place="notes"] .sa-row');
+  await wait(900);
+  t.check("ノート：120行の中の、当たった行が見える所に", await seen(".sheet .js-view") && await lit() === 1);
+  await page.keyboard.press("Escape");
+  await wait(600);
+  await typeIn("notes", W);
+  t.check("ノートの一覧の抜粋も、当たった前後", await page.$eval("#screen-notes .note-row .note-x mark", (m) => m.textContent).catch(() => "") === W);
+  await page.click("#screen-notes .js-search-clear");
+  await page.evaluate(() => KN.app.showScreen("diet"));
+  await wait(500);
+  await typeIn("diet", W);
+  await page.click("#screen-diet .diet-found-row");
+  await wait(700);
+  t.check("食事：その枠の字が見える所に（字は残る）", await seen('#screen-diet .diet-slot[data-slot="dinner"]') && await page.$eval("#screen-diet .js-search", (e) => e.value) === W);
+  await page.click("#screen-diet .js-search");
+  await wait(500);
+  t.check("欄を押すと、見つかった日の一覧へ戻る", await page.$$eval("#screen-diet .diet-found-row", (b) => b.length) === 1);
+  await page.click('#screen-diet .sa-seat[data-place="todo"]');
+  await page.waitForSelector(".sheet .sa", { state: "visible" });
+  await wait(350);
+  await page.click('.sheet .sa-group[data-place="todo"] .sa-row');
+  await wait(900);
+  t.check("用事のメモ：その用事の紙が開く", await page.evaluate((w) => [...document.querySelectorAll(".sheet .js-memo, .sheet textarea")].some((x) => (x.value || x.textContent).includes(w)), W));
+
   t.check("ページのエラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   t.done();

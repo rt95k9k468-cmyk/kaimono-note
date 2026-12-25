@@ -3408,6 +3408,7 @@
     const clear = () => {
       els.search.value = "";
       els.searchClear.hidden = true;
+      if (els.searchWrap) els.searchWrap.classList.remove("is-rest");
       setQuery("");
       onChange();
       paint();
@@ -3456,13 +3457,39 @@
       els.searchClear.setAttribute("aria-label", els.search.value ? "検索をクリア" : "検索を閉じる");
     };
 
+    /* 当たりから同じ席の日へ着いたとき（search-all.js の go・からだの「見つかった日」）：絞りこみと結果だけ外し、打った字は残す。
+       欄か虫めがねを押すと結果へ戻る（紙で選んでいたなら、その紙の同じ所へ）。 */
+    let back = null;
+    const rest = (e) => {
+      if (!isOpen()) return;
+      back = e.detail || null;
+      els.searchWrap.classList.add("is-rest");
+      setQuery("");
+      onChange();
+      if (KN.searchAll) KN.searchAll.hint(els);
+      els.search.blur();
+    };
+    const wake = () => {
+      if (!els.searchWrap || !els.searchWrap.classList.contains("is-rest")) return false;
+      if (scroller) scroller.scrollTop = 0;
+      els.search.dispatchEvent(new Event("input"));
+      if (back && KN.searchAll) {
+        const h = KN.searchAll.open(els.search.value, els.searchWrap.closest(".screen").dataset.screen), top = back.top;
+        requestAnimationFrame(() => { h.el.querySelector(".sheet-body").scrollTop = top; });
+      }
+      back = null;
+      return true;
+    };
+    els.search.addEventListener("kn-rest", rest);
+    els.search.addEventListener("pointerup", wake);
+
     els.searchBtn.addEventListener("click", () => {
       /* 虫めがねが全タブで一つの帯に居る画面（やること・daily・ダイエット、
          js/head.js）は、同じボタンに三つが結んでいます。応えるのは持ち主だけ。 */
       if (els.mine && !els.mine()) return;
       /* 出ているなら、押すと閉じる（消す方法を残す）。キーボードを下ろしたあとの空の窓も、
          押せば閉じる（開き直すだけにしない）。 */
-      if (isOpen()) close();
+      if (isOpen()) { if (!wake()) close(); }
       else {
         untuck();
         revealSearch(scroller, els.search);
@@ -3474,6 +3501,7 @@
     els.search.setAttribute("data-yomi", "");   // さがすときの変換も覚える（次からは変換の前に当たる）
     els.search.addEventListener("input", () => {
       // Folded, so 「え」 finds 「エマール」 — the same rule the suggestions use.
+      if (els.searchWrap) els.searchWrap.classList.remove("is-rest");
       paintClear();
       setQuery(KN.util.foldKana(els.search.value));
       onChange();

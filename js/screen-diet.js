@@ -339,8 +339,8 @@
 
      ここで探しているのは「言葉」ではなく「日」です。「唐揚げ」と打つ人は
      文そのものではなく、**唐揚げを食べた日**を探しています。だから答えは
-     日付の一覧で、押せばその日の紙へ跳びます（跳んだら探すのはやめます
-     ——行き先に着いたら、地図はしまうものなので）。 */
+     日付の一覧で、押せばその日の紙の、その枠へ着きます（打った字は残り、
+     欄か虫めがねを押すと一覧へ戻る）。 */
   function renderFound() {
     const found = store.searchDietDays(query);
     els.body.innerHTML = "";
@@ -360,14 +360,13 @@
       `);
       row.prepend(KN.socialFace.dblock(f.day));
       row.addEventListener("click", () => {
+        const raw = els.search.value;
         viewDay = f.day === U.todayKey() ? null : f.day;
         calMonth = null;
-        els.search.value = "";
-        els.searchClear.hidden = true;
-        query = "";
         KN.motion.fire("select");
-        render();
+        els.search.dispatchEvent(new CustomEvent("kn-rest"));   // 絞りこみだけ外す（字は残る。欄か虫めがねで一覧へ戻る）
         if (root) KN.app.scrollerOf(root).scrollTop = 0;
+        KN.searchAll.landOn("diet", { slot: f.slots[0] }, raw);
       });
       list.append(row);
     });

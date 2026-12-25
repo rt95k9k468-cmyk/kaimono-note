@@ -1167,7 +1167,9 @@
      右の四角は画像のあるノートだけ。★の付け外しは行の小窓（右クリック・長押し）と紙の「⋯」（shopping と同じ）。 */
   function row(n, t, o) {
     const head = headOf(n);
-    const lead = leadOf(n);
+    /* 探しているあいだは、本文の当たった前後を（題で当たったものは、いつもの冒頭）。 */
+    const at = query && !KN.yomi.has(head, query) && KN.yomi.has(KN.noteFormat.searchable(n.body), query);
+    const lead = at ? KN.searchAll.around(KN.noteFormat.searchable(n.body), query) : leadOf(n);
     /* 中のノートには、親の題を小さく添えます。 */
     const up = t ? t.parentOf(n.id) : null;
     const where = [n.notebook, up && !t.isHead(up.id) ? headOf(up) : ""].filter(Boolean).join(" › ");
@@ -1175,8 +1177,8 @@
     const el = node(html`
       <div class="note-row is-card" data-id="${n.id}">
         <button class="note-open js-open">
-          <span class="note-hd"><span class="note-t">${head}</span>${n.fav ? html`<span class="note-star" aria-label="スター付き">${icon("star")}</span>` : ""}</span>
-          ${lead ? html`<span class="note-x">${lead}</span>` : ""}
+          <span class="note-hd"><span class="note-t">${query ? KN.searchAll.marked(head, query) : head}</span>${n.fav ? html`<span class="note-star" aria-label="スター付き">${icon("star")}</span>` : ""}</span>
+          ${lead ? html`<span class="note-x">${at ? KN.searchAll.marked(lead, query) : lead}</span>` : ""}
           <span class="note-foot">
             ${where ? html`<span class="note-nb"><span class="note-mk" ${cover(n.notebook)}></span><span>${where}</span></span>` : ""}
             <span class="note-d">${shortOf(n)}</span>
@@ -1186,7 +1188,7 @@
         ${pic ? html`<span class="nt-cv is-mini" ${cover(n.notebook)} ${pic} aria-hidden="true"></span>` : ""}
       </div>
     `);
-    el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el)));
+    el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el, query ? { hit: query } : null)));
     KN.ui.rowMenu(el, () => rowMenuOf(n.id));
     KN.ui.holdMenu(el);
     return paintPics(el);
@@ -2552,6 +2554,20 @@
       }
     } else {
       toView();
+      /* さがすから：当たった字へ送り、みなに印（紙が育ちきってからもう一度。光らせるのはそのとき）。 */
+      if (o.hit) {
+        const sc = () => h.el.querySelector(".sheet-body");
+        const xs = KN.hits.ranges(viewEl, o.hit);
+        if (xs.length) {
+          KN.hits.paint(xs, xs[0]);
+          requestAnimationFrame(() => { if (!closed) KN.hits.bring(xs[0], sc()); });
+          setTimeout(() => {
+            if (closed || writing) return;
+            KN.hits.bring(xs[0], sc());
+            requestAnimationFrame(() => KN.hits.pop(xs[0]));
+          }, KN.motion.ms("--m-sheet-grow") + 40);
+        }
+      }
       /* 問いの一覧から：その行へ送る（紙が育ちきってからもう一度。育つあいだは測りがずれる）。 */
       if (o.line != null) {
         const jump = () => {

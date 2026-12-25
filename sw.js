@@ -80,6 +80,7 @@ const ASSETS = [
   "js/sky.js",
   "js/moment.js",
   "js/upcoming.js",
+  "js/hits.js",
   "js/search-all.js",
   "js/notify.js",
   "js/ics.js",

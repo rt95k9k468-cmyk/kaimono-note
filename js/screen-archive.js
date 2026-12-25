@@ -1285,6 +1285,15 @@
     if (more) { more.setAttribute("aria-expanded", String(!folded)); more.setAttribute("aria-label", folded ? "全文を読む" : "閉じる"); }
     if (folded) postOpen.delete(p.dataset.key); else if (p.classList.contains("can-more")) postOpen.add(p.dataset.key);
   }
+  /** さがすから着いた：その日の当たりの一件を開いて（畳んであれば）、字まで送る（js/hits.js）。 */
+  function showHit(day, raw) {
+    const row = root && root.querySelector(`.arc-log-row[data-day="${day}"]`);
+    if (!row) return;
+    const text = [...row.querySelectorAll(".arc-post-text, .arc-log-memo")].find((x) => KN.hits.ranges(x, raw).length);
+    const p = text && text.closest(".arc-post");
+    if (p && p.classList.contains("can-more")) setFold(p, false);
+    if (!KN.hits.land(text, raw)) KN.hits.flash(row);
+  }
   /* 頭が日付と育休の行だけ（日記の下書きの字）なら、直す・コピーのボタンは出さない（直す要が無い）。 */
   const stampOnly = (text) => String(text).split("\n").every((l) => !l.trim()
     || isStampLine(l.trim()));
@@ -2283,7 +2292,7 @@
   }
 
   KN.screens.archive = { mount, render, prepare, onEnter, dockButton, day: () => bound || focusDay(),
-    goDay: (d, turn) => (turn ? goDayTo : landDay)(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
+    showHit, goDay: (d, turn) => (turn ? goDayTo : landDay)(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
     pen: (day) => openPost(day, null) };   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
