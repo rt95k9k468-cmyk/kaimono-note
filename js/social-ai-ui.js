@@ -15,7 +15,7 @@
   /* 札・打ちかけ・読んだ結果。store を書くと面が組み直されるので、組み直しても残るよう外に置く。 */
   let tab = "brief";
   const st = { purpose: "today", level: null, inc: new Set(), params: {}, people: new Set(), houses: new Set(), constraints: "",
-    frozen: "", cur: null, text: "", parsed: null };
+    frozen: "", cur: null, text: "", parsed: null, last: null };
 
   const today = () => KN.util.todayKey();
   const ctxOf = () => ({ ...S().ruleCtx(), today: today(), holds: L().list("holds"), trips: L().list("trips"), ai: L().list("ai", { all: true }) });
@@ -131,14 +131,17 @@
     return b;
   }
 
-  function diffPart(p, after) {
+  function diffPart(p, clear, edit) {
     const box = node(html`<div class="sc-ai-diff"></div>`);
     if (!p.found) { box.append(node(html`<p class="sc-none">取り込める内容はありません</p>`)); return box; }
     const n = () => p.items.filter((i) => i.on).length + p.check.filter((c) => c.on).length + p.inbox.length;
     const head = node(html`<p class="sc-ai-sum"></p>`);
-    const go = node(html`<button type="button" class="btn btn-primary js-go">反映</button>`);
+    const acts = node(html`<div class="btn-row"><button type="button" class="btn btn-soft js-clear grow">クリア</button><button type="button" class="btn btn-soft js-edit grow">編集</button><button type="button" class="btn btn-primary js-go grow">反映</button></div>`);
+    const go = acts.querySelector(".js-go"), fresh = new Set();
+    acts.querySelector(".js-clear").addEventListener("click", clear);
+    acts.querySelector(".js-edit").addEventListener("click", edit);
     const sync = () => {
-      head.textContent = [countText(p.counts), p.open ? "終了の印がありません" : ""].filter(Boolean).join("・") || "読み取れる行がありません";
+      head.textContent = p.again ? "反映済みの回答です" : [countText(p.counts), p.open ? "終了の印がありません" : ""].filter(Boolean).join("・") || "読み取れる行がありません";
       go.textContent = `反映（${n()}件）`;
       go.disabled = n() === 0;
     };
@@ -146,10 +149,13 @@
     if (p.items.length) {
       const ul = node(html`<ul class="card sc-rows sc-ai-rows"></ul>`);
       for (const it of p.items) {
+        /* 「新しいリスト」は、そのリストの一行目にだけ。 */
+        const nl = it.warn.includes("新しいリスト") && it.fields.list, warn = nl && fresh.has(nl) ? it.warn.filter((w) => w !== "新しいリスト") : it.warn;
+        if (nl) fresh.add(nl);
         const li = node(html`
           <li class="sc-row sc-ai-row" data-id="${it.id}">
             <div class="sc-ai-main"><span class="sc-row-text">${it.label}${it.show.length ? html`<span class="sc-tag">${it.show.map((x, i) => html`${i ? "・" : ""}<span class="${x.includes("→") ? "" : "sc-ai-bit"}">${x}</span>`)}</span>` : ""}</span>
-              ${it.warn.length ? html`<span class="sc-ai-warn">${it.warn.join("・")}</span>` : ""}
+              ${warn.length ? html`<span class="sc-ai-warn">${warn.join("・")}</span>` : ""}
               <div class="sc-ai-picks"></div></div>
           </li>
         `);
@@ -179,7 +185,7 @@
     }
     /* 一度きり。面が組み直されるまでの間に続けて押しても、二度は入れない（失敗したときだけ、もう一度押せる）。 */
     go.addEventListener("click", () => { if (go.disabled || p.sent) return; p.sent = true; go.disabled = true; if (!reflect(p)) { p.sent = false; sync(); } });
-    box.append(go);
+    box.append(acts);
     sync();
     return box;
   }
@@ -190,9 +196,9 @@
     const rec = cur && !cur.response ? cur : A().remember(Lx, { purpose: cur ? cur.purpose : "paste", text: "", ids: {}, names: {}, level: cur ? cur.level : 2 });
     /* 書くたびに面が組み直されるので、打ちかけは先に空にする（失敗なら戻す）。 */
     const text = st.text;
-    st.cur = null; st.text = ""; st.parsed = null;
+    st.cur = null; st.text = ""; st.parsed = null; st.last = rec.id;
     let res;
-    try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; KN.ui.toast("反映できませんでした"); return false; }
+    try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; st.last = null; KN.ui.toast("反映できませんでした"); return false; }
     const lines = [...p.items.filter((i) => i.on).map((i) => i.label), ...p.check.filter((c) => c.on).map((c) => `要確認：${c.text}`), ...p.inbox.map((x) => x.text)];
     Lx.update("ai", rec.id, { response: text, diff: res.diff, counts: res.counts, to: res.to, applied: lines, appliedAt: new Date().toISOString(), undone: false });
     KN.motion.fire("save");
@@ -207,7 +213,7 @@
     if (!p.found || !A().history(L()).some((r) => r.diff && !r.undone && key(r.response) === key(text))) return p;
     for (const it of p.items) if (it.op === "add" && it.on) { it.on = false; it.warn = ["すでに登録されています"]; }
     for (const c of p.check) c.on = false;
-    p.inbox = []; p.counts.inbox = 0;
+    p.inbox = []; p.again = true;
     return p;
   }
 
@@ -220,29 +226,56 @@
     return kept;
   }
 
+  /** 反映のあと：何がどこへ入ったか・入ったリストへの道・元に戻す。次を貼るか、戻すまで残る（入ったと分かるように）。 */
+  function donePart() {
+    const r = st.last && L().get("ai", st.last);
+    if (!r || !r.diff || r.undone) return null;
+    const F = KN.socialFace, names = {};
+    for (const a of r.diff.adds || []) { const x = a.shelf === "lists" && L().get("lists", a.id); if (x) names[x.list] = (names[x.list] || 0) + 1; }
+    const w = node(html`<div class="sc-ai-done"><p class="sc-ai-sum">反映済み：${A().toText(r.to) || countText(r.counts)}</p></div>`), ks = Object.keys(names);
+    if (ks.length) {
+      const ul = node(html`<ul class="card sc-rows"></ul>`);
+      for (const k of ks) ul.append(F.row({ lead: F.ped("misc", 40, "list"), title: k, end: `${names[k]}件`, go: () => S().openList(k), attrs: { list: k } }));
+      w.append(ul);
+    }
+    const b = node(html`<button type="button" class="btn btn-soft js-undo">元に戻す</button>`);
+    b.addEventListener("click", () => { st.last = null; undoRec(r.id); });
+    w.append(b);
+    return w;
+  }
+
+  /** 貼る面。読めたら貼った字はしまい、読んだ差分と「反映」だけを出す（「編集」で字へ戻る）。 */
   function pastePart() {
     const sec = node(html`
       <section class="sc-part sc-ai-part" aria-label="回答を貼り付け">
+        <div class="js-diff"></div>
         <textarea class="textarea is-ruled sc-ai-in grow-field js-in" rows="6" autocomplete="off" aria-label="AI の回答"></textarea>
-        <div class="btn-row">
+        <div class="btn-row js-acts">
           <button type="button" class="btn btn-soft js-clear grow">クリア</button>
           <button type="button" class="btn btn-primary js-read grow">読み取る</button>
         </div>
-        <div class="js-diff"></div>
       </section>
     `);
     const $ = (q) => sec.querySelector(q);
-    const inp = $(".js-in"), diff = $(".js-diff");
+    const inp = $(".js-in"), diff = $(".js-diff"), acts = $(".js-acts");
     inp.value = st.text;
-    const paint = () => diff.replaceChildren(...(st.parsed ? [diffPart(st.parsed)] : []));
-    inp.addEventListener("input", () => { st.text = inp.value; if (st.parsed) { st.parsed = null; paint(); } });
+    const paint = () => {
+      const p = st.parsed, got = !!(p && p.found), done = p || st.text ? null : donePart();
+      inp.hidden = acts.hidden = got;
+      diff.replaceChildren(...(p ? [diffPart(p, clear, edit)] : done ? [done] : []));
+      diff.hidden = !diff.childElementCount;
+    };
+    const clear = () => { inp.value = ""; st.text = ""; st.parsed = null; paint(); };
+    const edit = () => { st.parsed = null; paint(); inp.focus({ preventScroll: true }); };
+    const show = () => { st.parsed = read(st.text); paint(); if (st.parsed.found) KN.app.scrollerOf(document.getElementById("screen-social")).scrollTop = 0; };
+    inp.addEventListener("input", () => { st.text = inp.value; st.last = null; if (!diff.hidden) { st.parsed = null; paint(); } });
     /* 【取り込み】を貼ったら、読むまで済ませる（「読む」を押す手を省く）。 */
     inp.addEventListener("paste", () => setTimeout(() => {
       if (!inp.value.includes("【取り込み】")) return;
-      st.text = inp.value; st.parsed = read(st.text); paint();
+      st.text = inp.value; st.last = null; show();
     }, 0));
-    $(".js-clear").addEventListener("click", () => { inp.value = ""; st.text = ""; st.parsed = null; paint(); });
-    $(".js-read").addEventListener("click", () => { st.text = inp.value; st.parsed = read(st.text); KN.motion.fire("select"); paint(); });
+    $(".js-acts .js-clear").addEventListener("click", clear);
+    $(".js-read").addEventListener("click", () => { st.text = inp.value; KN.motion.fire("select"); show(); });
     paint();
     return sec;
   }
@@ -307,7 +340,7 @@
 
   /** ほかの口（ひとことの紙）に貼られた【取り込み】を持って「返事を貼る」を開き、読んだ差分まで出す。 */
   function openPaste(text) {
-    tab = "paste"; st.text = String(text || ""); st.parsed = read(st.text);
+    tab = "paste"; st.text = String(text || ""); st.last = null; st.parsed = read(st.text);
     KN.motion.fire("select");
     if (S().face() === "ai") S().render(); else S().toFace("ai");
   }
