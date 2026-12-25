@@ -1,0 +1,96 @@
+/* =========================================================
+   やることの長押しの候補（docs/screens-nav.md「長押しの候補」）
+
+   用事の行（一覧・時間割・週・月）と、今日｜週｜月・仕事の札を押さえたとき（マウスは右クリック）に出すもの。
+   丸の長押し（できなかった）は別（screen-todo.js の holdSkip）。遅れ・先送りの言葉、優先度・状態は出さない（plan.md 3節）。
+   k … js/screen-todo.js が渡す口。
+   ========================================================= */
+(function () {
+  "use strict";
+
+  const KN = (window.KN = window.KN || {});
+  const U = KN.util, store = KN.store;
+
+  const clean = (xs) => xs.filter(Boolean);
+  const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+
+  KN.todoMenus = (k) => {
+    const today = () => U.todayKey(), shift = U.shiftDay;
+    const did = (say, undo) => { U.haptic(14); KN.ui.toast(say, { action: { label: "元に戻す", onClick: undo } }); };
+    /** いまの記録に当てて、変えた欄だけ元に戻せるように。 */
+    function patch(id, f, say) {
+      const was = store.getTodo(id), p = was && f(was);
+      if (!p) return;
+      const back = Object.fromEntries(Object.keys(p).map((x) => [x, was[x] == null ? null : was[x]]));
+      store.updateTodo(id, p);
+      did(say(was), () => store.updateTodo(id, back, { slip: false }));
+    }
+    const moveTo = (id, day) => patch(id, (t) => (t.due === day ? null : { due: day }),
+      (t) => `「${t.title}」を${day === shift(today(), 1) ? "明日" : U.formatDate(`${day}T00:00`)}に変更しました`);
+    /** 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。 */
+    const twin = (t, more) => store.addTodo({ title: t.title, due: t.due, deadline: t.deadline, part: t.part, time: t.time, memo: t.memo,
+      repeat: t.repeat, repeatDays: t.repeatDays, repeatNth: t.repeatNth, repeatEvery: t.repeatEvery, repeatWeeks: t.repeatWeeks, endDay: t.endDay, shop: t.shop,
+      flagged: t.flagged, minutes: t.minutes, lead: t.lead, icon: t.icon, act: t.act, kind: t.kind, side: t.side,
+      subs: (t.subs || []).map((x) => ({ title: x.title })), ...more });
+
+    /** 用事の行。el … 押した行（組み直しで消えていたら、いまの行を探す）。 */
+    function row(id, el) {
+      const t = store.getTodo(id);
+      if (!t || store.replica()) return [];   // 写しの端末は直さない（docs/desk.md「段15」。押しても戻るだけ）
+      const now = today(), task = t.kind !== "event";
+      const at = () => (el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"], #screen-todo [data-id="${id}"]`)) || document.getElementById("screen-todo");
+      const box = () => at().querySelector(".check");
+      const copy = { icon: "copy", label: "複製", onPick: () => { const n = twin(store.getTodo(id) || t); if (n) did("複製しました", () => store.removeTodo(n.id)); } };
+      const steps = task && { icon: "rows", label: "手順を追加", onPick: () => k.openSheet(id, null, { addSub: true }) };
+      const tail = [
+        { icon: "download", label: t.archived ? "アーカイブを解除" : "アーカイブ", line: true, onPick: () => {
+          const cur = store.getTodo(id);
+          if (!cur) return;
+          const back = !!cur.archived, undo = store.archiveTodo(id, !back);
+          if (back && cur.done) store.toggleTodo(id);
+          did(`「${cur.title}」${back ? "のアーカイブを解除しました" : "をアーカイブしました"}`, undo);
+        } },
+        ...KN.ui.delMenu(() => store.removeTodo(id)),
+      ];
+      if (t.archived) return clean([copy, ...tail]);
+      if (t.done) return clean([
+        { icon: "undo", label: "未完了に戻す", onPick: () => (t.trace ? k.untrace(t) : k.tick(id, box())) },
+        k.doneClock(t.doneAt) && { icon: "clock", label: "完了時刻を変更", onPick: () => k.editDoneAt(id, at()) },
+        !t.repeat && { icon: "plus", label: "今日のやることに追加", onPick: () => { const n = twin(t, { due: now, endDay: null, deadline: null }); if (n) did(`「${t.title}」を追加しました`, () => store.removeTodo(n.id)); } },
+        ...tail,
+      ]);
+      /* くり返し：日を動かすのは紙で（この回だけ・以後すべてを訊く）。複製は出さない——指のすぐ下に来て、決まりごと二件目ができていた。 */
+      if (t.repeat) return clean([
+        /* いま出ている日の回だけ（先の日に見えているのは、まだ来ていない回）。 */
+        task && t.due && k.face() === "today" && k.day() === (t.due < now ? now : t.due) && t.due <= now && { icon: "minus", label: "今回はできなかった", onPick: () => k.skip(id, box()) },
+        steps,
+        ...tail,
+      ]);
+      const near = [["今日", now], ["明日", shift(now, 1)]];
+      [6, 1].forEach((wd) => { const d = KN.quick.next(wd); if (!near.some((x) => x[1] === d)) near.push([`${U.WEEKDAYS[wd]}曜`, d]); });
+      return clean([
+        { cells: near.map(([label, d]) => ({ label, sub: md(d), on: t.due === d, onPick: () => moveTo(id, d) })) },
+        { icon: "calendar", label: "日付を選択", onPick: () => KN.ui.popCalendar(at(), { value: t.due || now, onPick: (d) => { if (d) moveTo(id, d); } }) },
+        { icon: "clock", label: t.time ? "時刻を変更" : "時刻を設定", onPick: () => KN.ui.popTime(at(), { value: t.time || "", label: "時刻",
+          onPick: (v) => patch(id, (x) => (x.due ? { time: v } : { time: v, due: now }), (x) => `「${x.title}」を ${k.clock(v)} に変更しました`) }) },
+        steps,
+        { ...copy, line: true },
+        { ...tail[0], line: false },
+        { ...tail[1], line: true },
+      ]);
+    }
+
+    /** 今日｜週｜月・仕事の札：となりの日・週・月へ一度で。 */
+    function face(id) {
+      const now = today(), at = k.face() === id ? k.day() : "";
+      const same = { today: (d) => d === at, week: (d) => at && U.weekOf(d).from === U.weekOf(at).from, month: (d) => at.slice(0, 7) === d.slice(0, 7) }[id];
+      const list = { today: [["昨日", shift(now, -1)], ["今日", now], ["明日", shift(now, 1)]],
+        week: [["先週", shift(now, -7)], ["今週", now], ["来週", shift(now, 7)]],
+        month: [["先月", KN.quick.hop(now, -1)], ["今月", now], ["来月", KN.quick.hop(now, 1)]] }[id];
+      if (list) return [{ cells: list.map(([label, d]) => ({ label, sub: id === "month" ? `${+d.slice(5, 7)}月` : md(id === "week" ? U.weekOf(d).from : d), on: !!same(d), onPick: () => k.toFace(id, d) })) }];
+      return store.replica() ? [] : [{ icon: "plus", label: "仕事のやることを追加", onPick: () => k.openSheet(null, null, { side: "work", focus: true }) }];
+    }
+
+    return { row, face };
+  };
+})();

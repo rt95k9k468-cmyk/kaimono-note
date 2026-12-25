@@ -101,6 +101,7 @@ const ASSETS = [
   "js/day-photo.js",
   "js/archive-menus.js",
   "js/screen-archive.js",
+  "js/todo-menus.js",
   "js/screen-todo.js",
   "js/diet-menus.js",
   "js/screen-diet.js",

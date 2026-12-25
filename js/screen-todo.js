@@ -453,9 +453,9 @@
     // 毎週の◯週ごと（1＝毎週）。予定かやることか・仕事かくらし（store.planField。無ければやること・くらし）。
     let repeatWeeks = editing && t.repeatWeeks > 1 ? t.repeatWeeks : 1;
     let kind = editing && t.kind === "event" ? "event" : "task";
-    let side = editing && t.side === "work" ? "work" : "life";
+    let side = (editing ? t.side : opts && opts.side) === "work" ? "work" : "life";
     /* 打った字に時刻があれば予定（決めごと3）。札を自分で押したら、もう替えない。 */
-    let kindHand = editing, sideHand = editing;
+    let kindHand = editing, sideHand = editing || !!(opts && opts.side);
     let flagged = editing ? !!t.flagged : false;
     /* 新しい用事は1時間から。くり返しは長さに触らなければ null のまま
        保存する（いつもの長さを殺さないため。`newMins`）。 */
@@ -2301,18 +2301,17 @@
   }
 
   /** 用事の丸の長押し＝「できなかった」（−）で終わらせる。 */
-  function holdSkip(btn, id) {
-    onHold(btn, id, () => {
-      const t = store.getTodo(id);
-      const row = rowOfCheck(btn);
-      if (!t || t.done || finishing.has(id) || KN.app.heldTick(row)) return false;
-      KN.motion.fire("warn", btn);
-      const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, {
-        actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を「できなかった」にしました` });
-      if (!row) { say(store.skipTodo(id)); return; }
-      btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
-      finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
-    });
+  const holdSkip = (btn, id) => onHold(btn, id, () => skipRow(id, btn));
+  function skipRow(id, btn) {
+    const t = store.getTodo(id);
+    const row = btn && rowOfCheck(btn);
+    if (!t || t.done || finishing.has(id) || (row && KN.app.heldTick(row))) return false;
+    KN.motion.fire("warn", btn);
+    const say = (res) => KN.ui.toast(`「${t.title}」${res.repeated ? `の次回は ${formatDay(res.due)} です` : "を「できなかった」にしました"}`, {
+      actions: [{ label: "元に戻す", onClick: res.undo }], say: `「${t.title}」を「できなかった」にしました` });
+    if (!row) { say(store.skipTodo(id)); return; }
+    btn.querySelector("svg").outerHTML = KN.icons.svg("minus");
+    finish(row, btn, () => store.skipTodo(id), { id, down: true }, say);
   }
 
   /** ✓の行：時間割の札・週の面の行・一覧の行。題に線を引く所（字を持つ箱）は、札なら中の .tl-item。 */
@@ -2947,7 +2946,15 @@
       if (b.dataset.face === "month") { openMonth(); return; }
       setFace(b.dataset.face, b.dataset.face === "today" ? todayKey() : shownDay());
     });
+    KN.ui.pressMenus(el, ".seg-btn, .wk-work", (b) => menus().face(b.dataset.face || "work"));
     return el;
+  }
+  /** その面の、その日（週・月）へ。 */
+  function faceTo(to, day) {
+    if (face === to) { goDay(to === "month" ? `${day.slice(0, 7)}-01` : day); return; }
+    if (to !== "month") { setFace(to, day); return; }
+    if (day !== shownDay()) setDay(day);
+    openMonth();
   }
 
   /* 色は種類で分ける（予定・時間を取ったやること・締切）。仕事とくらしは「仕事だけ」で絞る。 */
@@ -3685,55 +3692,11 @@
     KN.ui.popMenu(anchor, items);
   }
 
-  /** 行の右クリック（docs/desk.md「右クリック」）：紙の ⋯ のうち開かずに済むもの（しまう・消す）。言葉と戻し方は紙と同じ。 */
-  function rowMenuOf(id, el) {
-    const t = store.getTodo(id);
-    if (!t || store.replica()) return [];   // 写しの端末は直さない（docs/desk.md「段15」。押しても戻るだけ）
-    /* X3：明日へ・日を選ぶ・写す（くり返しと済んだものは日を動かさない——くり返しの「この回だけ」は紙で）。 */
-    const tomorrow = shiftDay(todayKey(), 1);
-    const movable = !t.done && !t.repeat;
-    const moveTo = (day) => {
-      const was = store.getTodo(id);
-      if (!was || was.due === day) return;
-      const back = was.due || null;
-      store.updateTodo(id, { due: day });
-      haptic(14);
-      KN.ui.toast(`「${was.title}」を${day === tomorrow ? "明日" : KN.util.formatDate(`${day}T00:00`)}に変更しました`, { action: { label: "元に戻す", onClick: () => store.updateTodo(id, { due: back }, { slip: false }) } });
-    };
-    return [
-      movable && t.due !== tomorrow ? { icon: "chevron", label: "明日に変更", onPick: () => moveTo(tomorrow) } : null,
-      movable ? { icon: "calendar", label: "日付を選択", onPick: () => KN.ui.popCalendar(el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"]`) || document.body, { value: t.due, onPick: (d) => moveTo(d) }) } : null,
-      /* くり返しには出さない：長押しで開くと指のすぐ下が「写す」になり、決まりごと二件目ができていた。紙の ⋯ のコピーは残る。 */
-      t.repeat ? null : { icon: "copy", label: "複製", onPick: () => {
-        const cur = store.getTodo(id);
-        if (!cur) return;
-        // 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。
-        const n = store.addTodo({ title: cur.title, due: cur.due, deadline: cur.deadline, part: cur.part, time: cur.time, memo: cur.memo,
-          repeat: cur.repeat, repeatDays: cur.repeatDays, repeatNth: cur.repeatNth, repeatEvery: cur.repeatEvery,
-          repeatWeeks: cur.repeatWeeks, endDay: cur.endDay, shop: cur.shop,
-          flagged: cur.flagged, minutes: cur.minutes, lead: cur.lead, icon: cur.icon, act: cur.act, kind: cur.kind, side: cur.side,
-          subs: (cur.subs || []).map((x) => ({ title: x.title })) });
-        if (!n) return;
-        haptic(14);
-        KN.ui.toast("複製しました", { action: { label: "元に戻す", onClick: () => store.removeTodo(n.id) } });
-      } },
-      { icon: "download", label: t.archived ? "アーカイブを解除" : "アーカイブ", onPick: () => {
-        const cur = store.getTodo(id);
-        if (!cur) return;
-        const back = !!cur.archived;
-        const undo = store.archiveTodo(id, !back);
-        if (back && cur.done) store.toggleTodo(id);
-        haptic(14);
-        KN.ui.toast(`「${cur.title}」${back ? "のアーカイブを解除しました" : "をアーカイブしました"}`, { action: { label: "元に戻す", onClick: undo } });
-      } },
-      { icon: "trash", label: "削除", danger: true, onPick: () => {
-        const undo = store.removeTodo(id);
-        store.keepGone(undo);
-        haptic(14);
-        KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: undo } });
-      } },
-    ].filter(Boolean);
-  }
+  /** 行と札の長押し・右クリックの候補（js/todo-menus.js）。 */
+  let menuKit = null;
+  const menus = () => menuKit || (menuKit = KN.todoMenus({ openSheet, tick, untrace, editDoneAt, doneClock, skip: skipRow, clock: tlClock,
+    face: () => face, day: shownDay, toFace: faceTo }));
+  const rowMenuOf = (id, el) => menus().row(id, el);
 
   /** 一行を入れる（受け箱の取り込み・dropbox.js）。時刻があれば予定。日が今週なら今週の印、日が無ければこれから。 */
   function weekAdd(text, { side = workOnly ? "work" : null, quiet = false } = {}) {
@@ -5751,6 +5714,7 @@
     };
     const ol = node(html`<ol class="tl-done" aria-label="完了したやること"></ol>`);
     items.slice().sort((a, b) => at(a) - at(b)).forEach((it) => ol.append(doneRow(it)));
+    KN.ui.holdMenu(ol);   // 運ばない一覧なので、行の小窓はここで受ける
     return ol;
   }
 
@@ -6201,7 +6165,7 @@
 
   KN.screens = KN.screens || {};
   /* open … 用事の紙を外から開く（通知から来た紙の「用事の紙を開く」、js/due-sheet.js）。 */
-  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, day: () => titleDay(), open: (id) => openSheet(id), openNew: (o) => openSheet(null, null, { focus: true, ...o }), sayDone,
+  KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, day: () => titleDay(), open: (id) => openSheet(id), openNew: (o) => openSheet(null, null, { focus: true, ...o }), sayDone, editDoneAt,
     /** 今日・週・月の面へ（帯の席の近道・js/quick.js）。時間割を出していなければ、一覧の頭へ。 */
     toFace: (to) => { if (!oneDay()) { again(); return; } if (face === to) return; if (to === "month") openMonth(); else setFace(to, todayKey()); }, tick,   // tick：daily の線の下の札の丸（構3）
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も

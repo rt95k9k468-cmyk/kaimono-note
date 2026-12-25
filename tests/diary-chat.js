@@ -813,6 +813,14 @@ const AT = new Date(2026, 9, 6, 12, 34);
     await page.locator(".sheet.is-open .js-ok").click();
     await page.waitForTimeout(700);
     t.check("よかったことを書く：印の付いた一件が足される", /\n\u2063晴れた$/.test(await memo()), JSON.stringify((await memo()).slice(-30)));
+    /* 済ませたことの行：完了時刻はその場で（やることの席の車輪を借りる）。 */
+    await page.evaluate(() => { const n = KN.store.addTodo({ title: "窓をふく", due: KN.util.todayKey() }); KN.store.toggleTodo(n.id); });
+    await page.waitForTimeout(400);
+    await page.locator("#screen-archive .pg-row.is-done", { hasText: "窓をふく" }).first().click({ button: "right" });
+    await page.waitForSelector(".note-pop.is-open .note-pop-item");
+    await pick("完了時刻を変更");
+    t.check("済ませたことの行の右クリック：完了時刻の車輪がその場に", !!(await page.$(".note-pop.is-wheel.is-open")) && await page.evaluate(() => KN.app.activeScreen() === "archive"));
+    await shut().catch(() => {});
     /* 押しても何も起きなかった体重・食事の行も、その日の health へ。 */
     await page.evaluate((d) => KN.store.addWeight({ day: d, time: "07:00", kg: 60.2 }), day);
     await page.waitForTimeout(350);

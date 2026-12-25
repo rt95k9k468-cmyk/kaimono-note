@@ -115,9 +115,10 @@ const touch = (cdp) => async (x, y, dx) => {
     return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim()));
   };
   const m1 = await holdAt(`#screen-todo .item-wrap[data-todo-id="${id}"] .item-body`);
-  c.check("一覧：長押しで小窓（明日へ・日を選ぶ・写す・アーカイブ・消す）", m1.join() === "明日に変更,日付を選択,複製,アーカイブ,削除", m1.join());
+  const rest = m1.filter((x) => !/\d+\/\d+$/.test(x));
+  c.check("一覧：長押しで小窓（近い日は横一列・日付・時刻・手順／写す・アーカイブ／消す）", m1[0].startsWith("今日") && m1[1].startsWith("明日") && rest.join() === "日付を選択,時刻を設定,手順を追加,複製,アーカイブ,削除", m1.join());
   c.check("小窓が出ても用事の紙は開かない", !(await page.$(".sheet.is-open")));
-  await page.locator(".note-pop-item", { hasText: "明日に変更" }).click();
+  await page.locator(".note-pop-item", { hasText: "明日" }).click();
   await page.waitForTimeout(400);
   c.check("「明日へ」で日が明日に", await page.evaluate((i) => KN.store.getTodo(i).due === KN.util.shiftDay(KN.util.todayKey(), 1), id));
   const t2 = await page.evaluate(() => {
@@ -126,12 +127,48 @@ const touch = (cdp) => async (x, y, dx) => {
   });
   await page.waitForTimeout(700);
   const m2 = await holdAt(`#screen-todo .tl-row[data-todo-id="${t2}"] .tl-open`);
-  c.check("時間割：長押しで同じ小窓", m2.includes("複製") && m2.includes("明日に変更"), m2.join());
+  c.check("時間割：長押しで同じ小窓", m2.includes("複製") && m2.some((x) => x.startsWith("明日")), m2.join());
   const n0 = await page.evaluate(() => KN.store.get().todos.length);
   await page.locator(".note-pop-item", { hasText: "複製" }).click();
   await page.waitForTimeout(400);
   c.check("「写す」で同じ題がもう一つ", await page.evaluate((n) => KN.store.get().todos.length === n + 1
     && KN.store.get().todos.filter((x) => x.title === "時間割の試し").length === 2, n0));
+  /* 行の小窓のほかの手（js/todo-menus.js） */
+  const undo = () => page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click());
+  const pickIn = async (label) => { await page.locator(".note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(500); };
+  await holdAt(`#screen-todo .tl-row[data-todo-id="${t2}"] .tl-open`);
+  await pickIn("時刻を変更");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  c.check("時刻を変更：回る列が出て、変えなければ何も書かない", await page.evaluate((i) => KN.store.getTodo(i).time === "10:00", t2));
+  await holdAt(`#screen-todo .tl-row[data-todo-id="${t2}"] .tl-open`);
+  await pickIn("手順を追加");
+  c.check("手順を追加：紙が開いて、手順の欄に", !!(await page.$(".sheet.is-open")) && await page.evaluate(() => { const e = document.activeElement; return !!e && !!e.closest(".sheet") && /手順/.test(e.getAttribute("aria-label") || e.placeholder || ""); }),
+    await page.evaluate(() => { const e = document.activeElement; return e ? e.outerHTML.slice(0, 160) : ""; }));
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector(".sheet.is-open .js-close, .sheet.is-open .js-cancel").click(); });
+  await page.waitForTimeout(800);
+  await page.evaluate((i) => KN.store.toggleTodo(i), t2);
+  await page.waitForTimeout(700);
+  await page.evaluate((i) => { const e = document.querySelector(`#screen-todo [data-todo-id="${i}"] .tl-open, #screen-todo [data-id="${i}"]`), sc = KN.app.scrollerOf(e); sc.scrollTop += e.getBoundingClientRect().top - 400; }, t2);
+  await page.waitForTimeout(300);
+  const got = await holdAt(`#screen-todo [data-todo-id="${t2}"] .tl-open`);
+  c.check("済んだ行：未完了に戻す・完了時刻・もう一度・アーカイブ・削除", got.join() === "未完了に戻す,完了時刻を変更,今日のやることに追加,アーカイブ,削除", got.join());
+  await pickIn("未完了に戻す");
+  await page.waitForTimeout(500);
+  c.check("未完了に戻る", await page.evaluate((i) => !KN.store.getTodo(i).done, t2));
+  const wk = await holdAt('#screen-todo .seg-btn[data-face="week"]');
+  await pickIn("来週");
+  c.check("「週」の長押し：先週・今週・来週。選べば、その週の面", wk.length === 3 && await page.evaluate(() => !!document.querySelector('#screen-todo .seg-btn[data-face="week"][aria-pressed="true"]')
+    && KN.util.weekOf(KN.screens.todo.day()).from === KN.util.weekOf(KN.util.shiftDay(KN.util.todayKey(), 7)).from), `${wk.join()} ${await page.evaluate(() => KN.screens.todo.day())}`);
+  await holdAt('#screen-todo .seg-btn[data-face="month"]');
+  await pickIn("先月");
+  await page.waitForTimeout(500);
+  c.check("「月」の長押し：先月の面へ", await page.evaluate(() => !!document.querySelector('#screen-todo .seg-btn[data-face="month"][aria-pressed="true"]')
+    && KN.screens.todo.day().slice(0, 7) === KN.quick.hop(KN.util.todayKey(), -1).slice(0, 7)), await page.evaluate(() => KN.screens.todo.day()));
+  await holdAt('#screen-todo .seg-btn[data-face="today"]');
+  await pickIn("今日");
+  await page.waitForTimeout(500);
+  c.check("「今日」の長押し：今日へ", await page.evaluate(() => KN.screens.todo.day() === KN.util.todayKey() && !!document.querySelector('#screen-todo .seg-btn[data-face="today"][aria-pressed="true"]')));
 
   /* どの席にもある物の長押し（js/quick.js・docs/screens-nav.md「長押しの候補」）。 */
   const esc = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".note-pop, .note-pop-cover")); await page.waitForTimeout(100); };
