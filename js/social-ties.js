@@ -167,6 +167,7 @@
     const p = x.personId && L().get("people", x.personId);
     const li = F().row({ lead: p ? F().face(p, 40) : F().ped("misc", 40, "hourglass"), title: x.text, sub: [KN.util.formatDay(x.resurfaceOn), p && p.displayName].filter(Boolean).join("・"),
       end: false, go: () => holdSheet(x.id), cls: "sc-hold", attrs: { id: x.id } });
+    KN.ui.rowMenu(li, () => KN.socialMenus.hold(x));
     if (live2) { F().dot(li, x.text, () => holdAct(x, "done", true)); S().swipeOn(li, (k) => holdAct(x, k)); }
     return li;
   }

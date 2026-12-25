@@ -457,5 +457,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.prices = { mount, render, dockButton, toggleListed, toggleArchived };
+  KN.screens.prices = { mount, render, dockButton, add: createProduct, toggleListed, toggleArchived };
 })();

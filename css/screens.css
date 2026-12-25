@@ -4077,6 +4077,7 @@ textarea.note-title-in {
 .note-pop-cells.has-line { border-top: 1px solid var(--c-border); }
 .note-pop-cells + .note-pop-item { border-top: 1px solid var(--c-border); }
 .note-pop-item.is-cell { flex-direction: column; justify-content: center; gap: 0; min-height: var(--row-h); min-width: 58px; padding: var(--sp-1) var(--sp-2); text-align: center; white-space: nowrap; }
+.note-pop-item.is-cell svg + span { font-size: var(--fs-sm); }
 .note-pop-item.is-cell small { font: 500 var(--fs-sm)/1.2 var(--font-num); color: var(--c-text-2); }
 .note-pop-item.is-cell[aria-checked="true"], .note-pop-item.is-cell[aria-checked="true"] small { background: var(--c-sel); color: var(--c-sel-on); }
 /* いつ書いたか（作った日時）。題のすぐ下に小さく。 */

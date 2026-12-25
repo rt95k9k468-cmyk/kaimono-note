@@ -60,6 +60,8 @@
     els = { nav: navOf(), body: root.querySelector(".js-body"), screen: root, searchBtn: KN.head.els.searchBtn, searchWrap: root.querySelector(".js-search-wrap"),
       search: root.querySelector(".js-search"), searchClear: root.querySelector(".js-search-clear"), mine };
     els.body.before(els.nav);
+    /* 顔（わが家のカード・家族の並び・関係図）はどこにあっても同じ小窓。 */
+    KN.ui.rowMenus(els.body, ".sc-fam, .sc-faces [data-id], .sc-rm-n", (b) => KN.socialMenus.person(b.dataset.id));
     KN.ui.holdMenu(els.body);
     els.body.addEventListener("click", (e) => { const li = e.target.closest(".sc-row"); hit = li ? { li, t: Date.now() } : null; }, true);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
@@ -116,6 +118,7 @@
       </nav>`);
     const row = el.firstElementChild;
     el.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) toTab(b.dataset.id); });
+    KN.ui.pressMenus(el, ".sc-tab", (b) => KN.socialMenus.tab(b.dataset.id));
     row.addEventListener("scroll", () => { navX = row.scrollLeft; }, { passive: true });
     /* 画面に出た・幅が変わった：前の画面の札と同じ送りから始め、いまの札を見える所へ。 */
     new ResizeObserver(() => { if (row.scrollWidth <= row.clientWidth) return; row.scrollLeft = navX; seeTab(row); }).observe(row);
@@ -658,7 +661,7 @@
     const own = !!me && s.personId === me, x = !own && m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
     const li = F().row({ lead: F().ped(F().kind(s), 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
       pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
-    if (!m.done) KN.ui.rowMenu(li, () => planMenu(m));
+    if (!m.done) KN.ui.rowMenu(li, () => KN.socialMenus.plan(m, li));
     return li;
   }
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希（知らせは言わない）、家族向け＝カードの題と 娘・息子。 */
@@ -671,15 +674,6 @@
   }
   /** 紙の ⋯ にある返事（完了・あとで のほか）。お礼・お返しには無い。 */
   const moreOf = (s) => (s.giftId ? [] : [...R().REACTIONS.slice(2), ...(s.askNever ? [{ id: "never", label: "今後はしない" }] : [])]);
-  /** 予定・用事の行の小窓（b は { s, items }。一件でも束でも）：相手への連絡と、紙と同じ返事。 */
-  function planMenu(b) {
-    const open = (b.items || [b]).filter((x) => !x.done).map((x) => x.s), s = open[0], p = b.by !== "card" && s && s.personId && L().get("people", s.personId);
-    if (!s || KN.store.replica()) return [];
-    const act = (ico, label, onPick) => ({ icon: ico, label, onPick, line: ico === "check" }), own = s.source === "manual" || s.source === "ai";
-    return [...(p ? wayItems(p).filter((x) => x.icon !== "map-pin") : []), ...(open.length > 1 ? [act("check", `${open.length}件を完了`, () => reactAll(open))]
-      : [act("check", "完了", () => react(s, "done")), act("clock", "あとで", () => react(s, "later")),
-        ...(own ? [] : moreOf(s)).map((k) => act(k.id === "nextYear" ? "calendar" : "minus", k.label, () => react(s, k.id)))])];
-  }
   /** 束なら束の紙、一件なら予定の紙。 */
   const openPlan = (m) => ((m.items || []).length > 1 ? bundleSheet(m) : suggSheet(m.s));
   /** 束の紙：頭（予定の紙と同じ）→ 人（同じ人の束）→ 一件ずつの行（押すと予定の紙・右に済ませる丸）。 */
@@ -757,8 +751,8 @@
       /* 時刻表と同じ組み：年は左の列に一度（送るあいだ留まる）、一人一行で名前・学年と節目・右に年。 */
       const box = node(html`<div class="sc-week" data-year="${x.year}"><h3 class="sc-wk-h">${String(x.year)}</h3><ul class="sc-rows"></ul></div>`);
       const ul = box.querySelector(".sc-rows"), said = (r) => [String(r.school || "").replace(/^\d歳児$/, ""), ...r.marks].filter(Boolean).join("・");
-      for (const r of x.rows) ul.append(F().row({ title: r.person.displayName, sub: said(r), end: node(html`<span class="sc-end">${KN.util.figure(r.age, "歳")}</span>`), go: () => openPerson(r.person.id) }));
-      for (const m of x.memorial) ul.append(F().row({ title: m.person.displayName, sub: m.label, end: `${+m.date.slice(5, 7)}/${+m.date.slice(8)}`, go: () => openPerson(m.person.id) }));
+      for (const r of x.rows) ul.append(ofPerson(r.person, { title: r.person.displayName, sub: said(r), end: node(html`<span class="sc-end">${KN.util.figure(r.age, "歳")}</span>`), go: () => openPerson(r.person.id) }));
+      for (const m of x.memorial) ul.append(ofPerson(m.person, { title: m.person.displayName, sub: m.label, end: `${+m.date.slice(5, 7)}/${+m.date.slice(8)}`, go: () => openPerson(m.person.id) }));
       sec.append(box);
     }
     return sec;
@@ -786,7 +780,7 @@
     for (const cat of [...new Set(cards.map((c) => c.category))]) {
       wrap.append(infoPart(say[cat] || cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().ped(F().kind(c.id), 34), text: cardName(c),
         tag: [R().whenOf(c, region), c.leadDays ? `${c.leadDays}日前から` : "", off.has(c.id) ? "表示しない" : ""].filter(Boolean).join("・"),
-        tap: () => cardSheet(c.id) }))));
+        tap: () => cardSheet(c.id), menu: () => KN.socialMenus.card(cardName(c), off.has(c.id), (v) => setCardOff(c, v)) }))));
     }
     return wrap;
   }
@@ -895,9 +889,12 @@
   const personRow = (p, ctx, note) => {
     const li = F().row({ lead: F().face(p, 40, ctx.fo), title: p.displayName, attrs: { id: p.id },
       sub: [note || (ctx.G.self && ctx.G.self.id !== p.id ? relOf(p, ctx) : ""), ageLine(p, ctx.today)].filter(Boolean).join("・"), go: () => openPerson(p.id, { list: true }) });
-    KN.ui.rowMenu(li, () => personMenu(p.id));
+    KN.ui.rowMenu(li, () => KN.socialMenus.person(p.id));
     return li;
   };
+  /** 行に、押さえたとき（右クリック）の小窓を付ける。 */
+  const withMenu = (li, items) => { KN.ui.rowMenu(li, () => items(li)); return li; };
+  const ofPerson = (p, o) => withMenu(F().row(o), () => KN.socialMenus.person(p.id));
   const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   /** 期限の順（期間ものは終わりの日）。 */
@@ -910,8 +907,8 @@
     const ids = new Set(members.map((p) => p.id)), s = ctx.S.find((x) => x.householdId === h.id || ids.has(x.personId));
     const lead = node(html`<span class="sc-stack"></span>`);
     lead.append(...(members.length ? members.sort(byFamily).slice(0, 3) : [h]).map((p) => F().face(p, 40, ctx.fo)));
-    return F().row({ lead, title: h.name, sub: members.length ? `${members.length}人` : "", cls: "is-house", attrs: { id: h.id },
-      pill: s && F().pill(nextSay(s), "none"), go: () => openHouse(h.id, { list: true }) });
+    return withMenu(F().row({ lead, title: h.name, sub: members.length ? `${members.length}人` : "", cls: "is-house", attrs: { id: h.id },
+      pill: s && F().pill(nextSay(s), "none"), go: () => openHouse(h.id, { list: true }) }), () => KN.socialMenus.house(h.id));
   }
   function plainPart(title, list) {
     const sec = node(html`<section class="sc-part" aria-label="${title}"><h2 class="sc-h"><span>${title}</span></h2></section>`);
@@ -1118,14 +1115,6 @@
   }
   const wayItems = (p) => waysOf(p, p.householdId && L().get("households", p.householdId)).map(([ico, label, href]) => ({ icon: ico, label,
     onPick: () => { if (/^https/.test(href)) window.open(href, "_blank", "noopener"); else location.href = href; } }));
-  /** 人の行の小窓（指で押さえたまま・右クリック）：頁を開かずに、連絡・記録・編集。 */
-  function personMenu(id) {
-    const p = L().get("people", id);
-    if (!p || KN.store.replica()) return [];
-    return [...wayItems(p),
-      { icon: "book", label: "記録する", line: true, onPick: () => KN.socialLog.meetSheet(null, { personIds: [id] }) },
-      { icon: "edit", label: "編集", onPick: () => personSheet(id) }];
-  }
   function reachPart(p, h) {
     const xs = waysOf(p, h);
     if (!xs.length) return null;
@@ -1179,7 +1168,7 @@
     put(log && plainPart("記録", log));
     /* 好み・ほしい物：ほしい物は押すと、その品であげる紙へ。 */
     const taste = [["好き", p.likes], ["苦手", p.dislikes], ["気をつけること", p.considerations]].filter((x) => (x[1] || []).length).map(([k, v]) => F().row({ title: v.join("、"), sub: k }))
-      .concat(openWishes(p).map((x) => F().row({ title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) })));
+      .concat(openWishes(p).map((x) => withMenu(F().row({ title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }), () => KN.socialMenus.wish(p.id, x))));
     if (taste.length || !hasRole(p, "self")) {
       const sec = plainPart("好み・ほしい物", taste.length ? rowsOf(taste) : node(html`<p class="sc-none">まだありません</p>`));
       sec.firstChild.append(linkOf("js-taste", taste.length ? "編集" : "追加", () => tasteSheet(p.id)));
@@ -1629,22 +1618,23 @@
 
   /** 贈り物の候補：人ごとに、アイデアの贈り物と、その人のほしい物。押すと紙（ほしい物は、その品で新しく）。 */
   function ideasFace() {
+    const gift = (g, o) => withMenu(giftRow(g, o), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
     const P = L().list("people").sort(byFamily), fo = { people: P, houses: L().list("households") }, G = L().list("gifts").filter((g) => g.direction === "idea"), w = node(html`<div class="sc-ideas"></div>`), seen = new Set();
     for (const p of P.filter((x) => !x.deathDate)) {
       const gs = G.filter((g) => !seen.has(g.id) && (g.personIds || []).includes(p.id)), ws = openWishes(p);
       gs.forEach((g) => seen.add(g.id));
-      if (gs.length + ws.length) w.append(plainPart(p.displayName, rowsOf([...gs.map((g) => giftRow(g, { fo, me: p.id })),
-        ...ws.map((x) => F().row({ lead: F().ped("cele", 40), title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }))])));
+      if (gs.length + ws.length) w.append(plainPart(p.displayName, rowsOf([...gs.map((g) => gift(g, { fo, me: p.id })),
+        ...ws.map((x) => withMenu(F().row({ lead: F().ped("cele", 40), title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }), () => KN.socialMenus.wish(p.id, x)))])));
     }
     const rest = G.filter((g) => !seen.has(g.id));
-    if (rest.length) w.append(plainPart("その他", rowsOf(rest.map((g) => giftRow(g, { fo })))));
+    if (rest.length) w.append(plainPart("その他", rowsOf(rest.map((g) => gift(g, { fo })))));
     return w.childElementCount ? w : null;
   }
 
   /** 一段（見出し＋行）。rows は [{ text, tag, when, tap, lead, pill }]。行は F().row（右は when か「›」の一つだけ。AUDIT A2）。 */
   function infoPart(title, rows) {
     const sec = node(html`<section class="sc-part">${title ? html`<h2 class="sc-h"><span>${KN.util.figured(title)}</span></h2>` : ""}<ul class="card sc-rows"></ul></section>`);
-    sec.lastChild.append(...rows.map((r) => F().row({ lead: r.lead, title: r.text, sub: r.tag, pill: r.pill, end: r.when || null, go: r.tap })));
+    sec.lastChild.append(...rows.map((r) => { const li = F().row({ lead: r.lead, title: r.text, sub: r.tag, pill: r.pill, end: r.when || null, go: r.tap }); return r.menu ? withMenu(li, r.menu) : li; }));
     return sec;
   }
 
@@ -1670,6 +1660,7 @@
         tag: r.amounts.length ? "実績 " + r.amounts.slice(0, 3).map(yen).join("・") : "",
         when: r.rate ? yen(r.rate.amount) : "未設定",
         tap: () => rateSheet(r.rate && r.rate.id, { occasion: r.occ, rel: r.rel, amount: r.rate ? r.rate.amount : (r.amounts[0] || null) }),
+        menu: () => KN.socialMenus.rate(r),
       }))));
     }
     return wrap;
@@ -2021,7 +2012,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    planMenu, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
+    withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec };
 })();

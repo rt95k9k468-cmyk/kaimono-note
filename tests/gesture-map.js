@@ -228,6 +228,50 @@ const touch = (cdp) => async (x, y, dx) => {
   c.check("買うもの：買った行も押さえられる", had.includes("未購入に戻す"), had.join());
   c.check("押さえただけでは、何も買わない・戻さない", await page.evaluate(() => KN.store.get().items.filter((i) => i.checked).length === 1));
 
+  /* social（js/social-menus.js）：同じ「行」でも、物の性質で中身が違う。 */
+  {
+  await page.evaluate(() => { const L = KN.store.social, t = KN.util.todayKey(), at = (n) => KN.util.shiftDay(t, n);
+    const p = L.add("people", { displayName: "見本の友", groups: ["友人"], contacts: [{ kind: "tel", value: "000-0000-0000" }, { kind: "mail", value: "a@example.com" }] });
+    window.soc = { p: p.id, g: L.add("gifts", { direction: "received", personIds: [p.id], occasion: "お歳暮", item: "見本の品", date: t, thanks: "none", returnPolicy: "required" }).id,
+      f: L.add("gifts", { direction: "planned", personIds: [p.id], occasion: "その他", item: "見本の菓子", date: at(3) }).id, li: L.add("lists", { list: "見本の棚", text: "見本の一行" }).id };
+    L.add("lists", { list: "もう一つ", text: "別の一行" });
+    KN.app.showScreen("social"); KN.screens.social.toFace("people"); });
+  await page.waitForTimeout(900);
+  const got = (f, a) => page.evaluate(`(${f})(KN.store.social, window.soc, ${JSON.stringify(a || null)})`);
+  const undo = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(350); };
+  const who = await holdAt('#screen-social .sc-row[data-id]:not(.is-house) .sc-row-hit');
+  const side = await page.evaluate(() => { const r = document.querySelector(".note-pop.is-open").getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; });
+  c.check("人：連絡は横一列・今日会った・会う予定・贈り物・話すこと・近況・編集", who.join() === "電話,メッセージ,メール,今日会った,会う予定を追加,贈り物を記録,話すことを追加,近況を記録,編集", who.join());
+  c.check("行の左を押さえたら、小窓も左に出る", side[0] < side[1], side.join());
+  await choose("今日会った");
+  const met = () => got((L, s) => L.list("interactions").filter((x) => x.date === KN.util.todayKey() && x.personIds.includes(s.p)).length);
+  c.check("「今日会った」：その場で一件", (await met()) === 1);
+  await undo();
+  c.check("元に戻すで消える", (await met()) === 0);
+  const again = await got((L, s) => { L.add("interactions", { date: KN.util.todayKey(), personIds: [s.p] }); return KN.socialMenus.person(s.p).map((x) => x.label || ""); });
+  c.check("もう今日の記録があれば「今日会った」は出さない", again.length === 6 && !again.includes("今日会った"), again.join());
+  await page.evaluate(() => KN.screens.social.toFace("log")); await page.waitForTimeout(500);
+  const recv = await holdAt('#screen-social .sc-row[data-dir="received"] .sc-row-hit');
+  await choose("お礼をした");
+  c.check("もらった物：お礼をした・お返しをした（済んだものは出さない）", recv.includes("お返しをした") && await got((L, s) => L.get("gifts", s.g).thanks === "done"), recv.join());
+  await undo();
+  c.check("お礼も元に戻せる", await got((L, s) => L.get("gifts", s.g).thanks === "none"));
+  const logTab = await holdAt('#screen-social .sc-tab[data-id="log"]'); await esc();
+  const goodsTab = await holdAt('#screen-social .sc-tab[data-id="shop"]'); await esc();
+  c.check("上の札：その面に足す物（面は替わらない）", logTab.join() === "もらった物を記録,あげた物を記録,会ったことを記録,近況を記録" && goodsTab[0] === "買うものを追加" && await page.evaluate(() => KN.app.activeScreen() === "social" && KN.screens.social.face() === "log"), logTab.concat(goodsTab).join());
+  await page.evaluate(() => { KN.screens.social.toFace("lists"); KN.screens.social.openList("見本の棚"); }); await page.waitForTimeout(700);
+  await holdAt('#screen-social .sc-list .sc-row-hit');
+  await choose("別のリストへ移動"); await choose("もう一つ");
+  c.check("リストの一行：別のリストへ移動", await got((L, s) => L.get("lists", s.li).list === "もう一つ"));
+  /* どの物にも：七つまで・字のある候補だけ・最後は赤。 */
+  const all = await page.evaluate(() => { const L = KN.store.social, M = KN.socialMenus, s = window.soc, G = (id) => ({ kind: "gift", id, rec: L.get("gifts", id), date: L.get("gifts", id).date });
+    const sp = L.add("spots", { name: "見本の宿", kind: "stay" }), ag = L.add("agenda", { text: "見本の相談" }), de = L.add("decisions", { text: "見本の決めごと" }), inf = L.add("info", { kind: "emergency", label: "見本", value: "03-0000-0000" }), ho = L.add("holds", { text: "見本", resurfaceOn: "2030-01-01" }), ib = L.add("inbox", { text: "見本" });
+    const o = { 人: M.person(s.p), もらった: M.fact(G(s.g)), 渡す: M.fact(G(s.f)), 一行: M.listItem(L.get("lists", s.li)), リスト: M.listName("もう一つ"), 所: M.spot(sp), 相談: M.agenda(ag), 決めた: M.decision(de), 連絡先: M.info(inf), あとで: M.hold(ho), メモ: M.memo(ib) };
+    for (const id of ["home", "log", "people", "lists", "shop", "prices", "more"]) o[id] = M.tab(id);
+    return Object.entries(o).filter(([, xs]) => !xs.length || xs.length > 7 || xs.some((x) => !(x.cells ? x.cells.every((y) => y.label && y.onPick) : x.label && x.onPick)) || xs.slice(0, -1).some((x) => x.danger)).map(([k]) => k); });
+  c.check("どの物の小窓も、七つまで・字と働きが揃い、消すのは最後", all.length === 0, all.join());
+  }
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

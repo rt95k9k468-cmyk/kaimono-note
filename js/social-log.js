@@ -83,21 +83,20 @@
     const who = whoSay(r.personIds, X) || (!X.me && home);
     return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す予定", r.item && r.occasion !== "その他" && r.occasion]);
   }
+  /** 会の日だけを動かす（行の小窓から）。紙と同じく、同じ日だった物の日も合わせ、今日へ動かした予定には印（ahead）。戻す関数を返す。 */
+  function moveMeet(id, date) {
+    const d = L().get("interactions", id), t = KN.util.todayKey(), gs = L().list("gifts").filter((g) => g.meetId === id && g.date === d.date);
+    L().update("interactions", id, { date, ...(ahead(d, t) && date === t ? { planned: true } : {}) });
+    gs.forEach((g) => L().update("gifts", g.id, { date }));
+    return () => { L().update("interactions", id, { date: d.date, planned: d.planned === true }); gs.forEach((g) => L().update("gifts", g.id, { date: d.date })); };
+  }
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
     anniv: () => KN.socialOps.annivSheet(x.id), death: () => S().openPerson(x.id), note: () => S().noteSheet(L().get("people", x.id), x.i), did: () => S().memoOf(x.id) })[x.kind]();
-  /** 押さえたままの小窓：相手が一人なら連絡の道、編集、削除（一件の記録として持つものだけ）。命日には出さない。daily の表・週・月も同じもの。 */
-  const BIN = { meet: "interactions", trip: "trips", event: "events", gift: "gifts" };
-  function menuOf(x) {
-    if (x.kind === "death" || KN.store.replica()) return [];
-    const ps = say(x, kit(), true).ps, bin = BIN[x.kind];
-    return [...(ps.length === 1 ? S().wayItems(ps[0]) : []), { icon: "edit", label: "編集", line: true, onPick: () => openOf(x) },
-      ...(bin ? KN.ui.delMenu(() => { L().remove(bin, x.id); return () => L().restore(bin, x.id); }) : [])];
-  }
   /** 一行。soon は これから の形（左に種類の台・右に相手の顔）、無ければ記録の形（左に相手の顔）。 */
   function rowOf(x, X, o) {
     const li = lineOf(x, X, o || {});
-    KN.ui.rowMenu(li, () => menuOf(x));
+    KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
     return li;
   }
   function lineOf(x, X, { soon }) {
@@ -274,5 +273,5 @@
     return h;
   }
 
-  KN.socialLog = { ahead, future, past, whoOf, houseOf, kit, whoSay, say, openOf, menuOf, rowOf, logFace, logOf, meetSheet };
+  KN.socialLog = { ahead, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
 })();

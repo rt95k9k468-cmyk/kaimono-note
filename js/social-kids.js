@@ -369,8 +369,8 @@
     });
     const row = ({ p, c }) => {
       const tag = c.kind === "guardian" ? (c.of && name.get(c.of) ? `${name.get(c.of)}の保護者` : "") : c.cls || "";
-      return F().row({ lead: F().face(p, 40), title: p.displayName || "名前なし", sub: [circleKind(c.kind), tag].filter(Boolean).join("・"),
-        go: () => circleSheet(k, p), attrs: { id: p.id, kind: c.kind } });
+      return S().withMenu(F().row({ lead: F().face(p, 40), title: p.displayName || "名前なし", sub: [circleKind(c.kind), tag].filter(Boolean).join("・"),
+        go: () => circleSheet(k, p), attrs: { id: p.id, kind: c.kind } }), () => KN.socialMenus.person(p.id, () => circleSheet(k, p)));
     };
     if (now.length) {
       const ul = node(html`<ul class="card sc-rows sc-circle-rows"></ul>`);
@@ -537,6 +537,7 @@
     const kids = kidsOf(L().list("people"));
     const byId = new Map(L().list("people").map((p) => [p.id, p]));
     const years = giftYears(giftsOf(L().list("gifts"), k, kids.length));
+    const gift = (g, o) => S().withMenu(F().row(o), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
     const sec = node(html`
       <section class="sc-part sc-kid-gifts" aria-label="もらった物">
         <h2 class="sc-h"><span>もらった物</span></h2>
@@ -553,7 +554,7 @@
       for (const g of y.list) {
         const from = (g.personIds || []).map((id) => (byId.get(id) || {}).displayName).filter(Boolean).join("・");
         const occ = g.occasion && g.occasion !== "その他" && g.occasion !== g.item ? g.occasion : "";
-        ul.append(F().row({ lead: ok(g.date) ? F().dblock(g.date, today) : null, title: [occ, g.item].filter(Boolean).join(" ") || g.occasion || "贈り物",
+        ul.append(gift(g, { lead: ok(g.date) ? F().dblock(g.date, today) : null, title: [occ, g.item].filter(Boolean).join(" ") || g.occasion || "贈り物",
           sub: [from, String(g.use || "").trim() && `→ ${g.use}`].filter(Boolean).join("・"), end: typeof g.amount === "number" ? yen(g.amount) : null,
           go: () => S().giftSheet(g.id), attrs: { id: g.id } }));
       }
@@ -572,7 +573,7 @@
     if (!list.length) return sec;
     const ul = node(html`<ul class="card sc-rows"></ul>`);
     for (const { w, i } of list) {
-      ul.append(F().row({ title: w.text, sub: String(w.by || "").trim(), go: () => wishSheet(k, i), attrs: { i: String(i) } }));
+      ul.append(S().withMenu(F().row({ title: w.text, sub: String(w.by || "").trim(), go: () => wishSheet(k, i), attrs: { i: String(i) } }), () => KN.socialMenus.wish(k.id, w)));
     }
     const copy = node(html`<button type="button" class="btn btn-soft sc-start js-wish-copy">送る文章をコピー</button>`);
     copy.addEventListener("click", () => {
@@ -658,7 +659,7 @@
     }
     if (!list.length) { if (alone) sec.append(S().emptyOf("kids", "ことばの記録はありません")); return sec; }
     /* 日付の塊（年をまたげば年の見出し）・ことば・種類（AUDIT A2）。 */
-    const rowsOf = (xs) => { const w = F().years(xs.map((w) => [w.date, F().row({ title: w.text, sub: kindLabel(w.kind), go: () => wordSheet(k, w), attrs: { id: w.id, kind: w.kind } })]), today);
+    const rowsOf = (xs) => { const w = F().years(xs.map((w) => [w.date, S().withMenu(F().row({ title: w.text, sub: kindLabel(w.kind), go: () => wordSheet(k, w), attrs: { id: w.id, kind: w.kind } }), () => KN.socialMenus.word(k, w))]), today);
       w.classList.add("sc-word-rows"); return w; };
     sec.append(rowsOf(list.slice(0, 10)));
     if (list.length > 10) {

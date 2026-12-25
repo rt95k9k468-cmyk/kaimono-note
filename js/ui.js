@@ -1823,7 +1823,7 @@
      閉じたら onClose。重なりは開いている紙の一段上。下に入りきらなければ口の上（place() は中身を足したあとに）。 */
   const pops = [];   // 開いている小窓の close（上が後ろ）
   const popEls = []; // その小窓（Tab はいちばん上の小窓の中だけを回る）
-  function popOver(anchor, { role = "dialog", side = "right", label = "", cls = "", lift = false, at = null, onClose } = {}) {
+  function popOver(anchor, { role = "dialog", side = "right", label = "", cls = "", lift = false, at = null, near = null, onClose } = {}) {
     const sheetEl = anchor.closest(".sheet, .note-pop");   // 小窓の中から開く小窓は、その上に
     /* lift … 画面から開く背の高い小窓（見直す）。下の帯（--z-bar）に潜らないよう紙の高さに。 */
     const z = (sheetEl && parseInt(getComputedStyle(sheetEl).zIndex, 10)) || (lift ? zSheet() : 0);
@@ -1910,7 +1910,7 @@
         if (t > 0 && t < vh && pop.scrollHeight <= t - 16) vh = t;
       }
       const w = Math.min(pop.offsetWidth, vw - 16);
-      const want = side === "left" ? r.left : r.right - w;
+      const want = (near != null ? near < vw / 2 : side === "left") ? r.left : r.right - w;   // near … 押さえた指の横の位置（指のある側へ）
       pop.style.left = `${Math.round(Math.max(8, Math.min(want, vw - 8 - w)))}px`;
       /* 口の上にも下にも入りきらない背の高いもの（時刻の小窓）は、口に重なってもいいので
          画面の中に全部出す（中で送らせると、下の行が隠れた）。 */
@@ -1933,6 +1933,7 @@
     function originOf() {
       if (at) return `${Math.round(at.x - parseFloat(pop.style.left))}px ${Math.round(at.y - parseFloat(pop.style.top))}px`;
       if (!anchor.isConnected) return "";
+      if (near != null) return `${Math.round(near - parseFloat(pop.style.left))}px ${pop.classList.contains("is-up") ? "100%" : "0"}`;
       const marks = anchor.querySelectorAll("svg");
       const g = (marks.length ? marks[marks.length - 1] : anchor).getBoundingClientRect();
       if (!g.width && !g.height) return "";
@@ -1968,9 +1969,9 @@
 
   /** 「⋯」の中身を、押した ⋯ のすぐ下に縦に並べる。選ぶか外を押すと閉じる。
       { head } は題の一行（何についてか、口から分からないときだけ）。{ cells } は横に並ぶ近い選択肢（日の送り先・三つから一つ。五つまで。
-      字と小さな添え書きだけ。on は、いまのもの）。 */
-  function popMenu(anchor, items, at, row) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
-    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, onClose: row && (() => row.classList.remove("has-menu")) });
+      字と小さな添え書きか、絵と字。on は、いまのもの）。 */
+  function popMenu(anchor, items, at, row, near) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
+    const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, near, onClose: row && (() => row.classList.remove("has-menu")) });
     if (row) row.classList.add("has-menu");
     const wire = (b, it) => b.addEventListener("click", () => {
       KN.motion.fire("select");
@@ -1982,7 +1983,7 @@
       if (it.cells) {
         const box = node(html`<div class="note-pop-cells ${i ? "has-line" : ""}" role="group"></div>`);
         it.cells.forEach((c) => {
-          const b = node(html`<button class="note-pop-item is-cell" role="${c.on == null ? "menuitem" : "menuitemradio"}" ${c.on == null ? "" : KN.util.raw(`aria-checked="${!!c.on}"`)}><span>${c.label}</span>${c.sub ? html`<small>${c.sub}</small>` : ""}</button>`);
+          const b = node(html`<button class="note-pop-item is-cell" role="${c.on == null ? "menuitem" : "menuitemradio"}" ${c.on == null ? "" : KN.util.raw(`aria-checked="${!!c.on}"`)}>${c.icon ? icon(c.icon) : ""}<span>${c.label}</span>${c.sub ? html`<small>${c.sub}</small>` : ""}</button>`);
           wire(b, c);
           box.append(b);
         });
@@ -2019,6 +2020,9 @@
       popMenu(el, list, at, el);
     });
   }
+  /* 指の載った所。幅いっぱいの行の小窓は、指のある側へ寄せて出す（左を押さえて右の端に出ると、手が渡れない）。 */
+  let downX = null;
+  window.addEventListener("pointerdown", (e) => { if (e.isPrimary) downX = e.pointerType === "mouse" ? null : e.clientX; }, { capture: true, passive: true });
   /** 長押しで持ち上げて、動かさずにいる行（reorder の onStill・時間割・ノートの行）：その行の小窓を行の下に。
       held … 指はまだ載っている。返すのは小窓（出すものが無ければ null）。 */
   function openRowMenu(el, held) {
@@ -2033,7 +2037,7 @@
         if (e.type === "pointerup") KN.motion.eatClick();
       };
       if (held) ENDS.forEach((t) => window.addEventListener(t, up, true)); else KN.motion.eatClick();
-      return popMenu(n, list, null, n);
+      return popMenu(n, list, null, n, downX);
     }
     return null;
   }

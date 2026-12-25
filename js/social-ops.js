@@ -49,7 +49,7 @@
   function agendaPart() {
     const list = L().list("agenda").sort(newest);
     if (!list.length) return null;
-    return boxOf(listOf(list.map((x) => F().dot(F().row({ title: x.text, sub: dayText(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => agendaSheet(x.id), attrs: { id: x.id } }), x.text, () => {
+    return boxOf(listOf(list.map((x) => F().dot(S().withMenu(F().row({ title: x.text, sub: dayText(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => agendaSheet(x.id), attrs: { id: x.id } }), () => KN.socialMenus.agenda(x)), x.text, () => {
       L().remove("agenda", x.id);
       KN.ui.toast("完了にしました", { actions: [{ label: "元に戻す", onClick: () => L().restore("agenda", x.id) }, { label: "記録する", onClick: () => decideSheet(null, { text: x.text }) }] });
     }))));
@@ -66,7 +66,7 @@
   function decidedPart() {
     const list = L().list("decisions").sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || newest(a, b));
     if (!list.length) return null;
-    return boxOf(F().years(list.map((x) => [x.date || null, F().row({ title: x.text, sub: [x.reason, x.rejected && `見送り：${x.rejected}`].filter(Boolean).join("・"), go: () => decideSheet(x.id), attrs: { id: x.id } })]), today()));
+    return boxOf(F().years(list.map((x) => [x.date || null, S().withMenu(F().row({ title: x.text, sub: [x.reason, x.rejected && `見送り：${x.rejected}`].filter(Boolean).join("・"), go: () => decideSheet(x.id), attrs: { id: x.id } }), () => KN.socialMenus.decision(x))]), today()));
   }
   function decideSheet(id, preset) {
     const d = (id && L().get("decisions", id)) || { date: today(), ...(preset || {}) }, f = (k, label, hint) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line(`js-${k}`, d[k], hint)}</label>`;
@@ -156,7 +156,7 @@
       const xs = list.filter((x) => infoKind(x.kind).id === k.id);
       if (!xs.length) continue;
       const sec = node(html`<section class="sc-part" aria-label="${k.label}"><h2 class="sc-h"><span>${k.label}</span></h2></section>`);
-      sec.append(listOf(xs.map((x) => F().row({ title: x.label, go: () => infoSheet(x.id), attrs: { id: x.id } }))));
+      sec.append(listOf(xs.map((x) => S().withMenu(F().row({ title: x.label, go: () => infoSheet(x.id), attrs: { id: x.id } }), () => KN.socialMenus.info(x)))));
       w.append(sec);
     }
     return w;
@@ -191,6 +191,7 @@
   function spotRow(x) {
     const k = spotKind(x.kind);
     const li = F().row({ lead: F().ped("meet", 40, k.ico), title: x.name, sub: [x.area, x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => spotSheet(x.id), attrs: { id: x.id } });
+    S().withMenu(li, () => KN.socialMenus.spot(x));
     if (!x.wentOn) return F().dot(li, x.name, () => wentTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「行きたい所」に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => wentTo(x, false));
@@ -233,7 +234,7 @@
     const home = S().partOf("sc-lists-home", "わが家のこと");
     home.append(listOf([row("agenda", "letter", "thought", "相談したいこと", n("agenda")), row("decided", "letter", "check", "決めたこと", n("decisions")), row("info", "misc", "lock", "連絡先と置き場所", n("info"))]));
     w.append(listOf([row("spots", "meet", "map-pin", SPOTS, L().list("spots").filter((x) => !x.wentOn).length), row("ideas", "gift", "gift", "贈り物の候補", want),
-      ...listNames().map((name) => F().row({ lead: F().ped("misc", 40, "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }))]), home);
+      ...listNames().map((name) => S().withMenu(F().row({ lead: F().ped("misc", 40, "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }), () => KN.socialMenus.listName(name)))]), home);
     return w;
   }
   /** 済み（丸）・戻す。どちらも「元に戻す」つき。 */
@@ -244,6 +245,7 @@
   }
   function itemRow(x) {
     const li = F().row({ title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
+    S().withMenu(li, (el) => KN.socialMenus.listItem(x, el));
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => doneTo(x, false));
