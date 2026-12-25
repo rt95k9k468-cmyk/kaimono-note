@@ -551,6 +551,23 @@ const { open, checker, ASKS } = require("./lib");
     end: !document.querySelector(".kc-desk:not([hidden]) .js-kc-end").hidden }), d1);
   t.check("開き直すと新しい一枚・机の考えたいも先哲のノートに（そのあと「今はここまで」）", deskTook.note && deskTook.end, JSON.stringify(deskTook));
 
+  /* 問いの行の長押しの候補（js/note-menus.js）。 */
+  {
+    await page.evaluate(() => { KN.notes.put({ ...KN.notes.draft(), id: "n-askm", notebook: "thinking", body: "？朝はなぜ静かか\n人が少ないから。" }); KN.app.showScreen("notes"); KN.screens.notes.asks(); });
+    await page.waitForTimeout(900);
+    const at = () => page.locator('#screen-notes .note-row.is-ask[data-ask]', { hasText: "朝はなぜ静かか" }).first();
+    const menu = async () => { await at().click({ button: "right" }); await page.waitForSelector(".note-pop.is-open .note-pop-item"); return page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => x.textContent.trim()).join()); };
+    const rest = () => page.evaluate(() => Object.keys(KN.store.get().settings.askRest || {}).length);
+    const r0 = await rest(), one = await menu();
+    t.check("問いの行：区切り・ノート・コピー・削除", one === "区切りをつける,ノートを開く,コピー,削除", one);
+    await page.locator(".note-pop.is-open .note-pop-item", { hasText: "区切りをつける" }).click();
+    await page.waitForTimeout(400);
+    const r1 = await rest();
+    await page.evaluate(() => [...document.querySelectorAll(".toast-action")].pop().click());
+    await page.waitForTimeout(400);
+    t.check("区切りをつける・元に戻す", r1 === r0 + 1 && (await rest()) === r0, `${r0} → ${r1} → ${await rest()}`);
+  }
+
   t.check("ページのエラーなし", errors.length === 0, errors.join(" | "));
   await browser.close();
   t.done();

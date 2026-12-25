@@ -386,9 +386,27 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
     && await P.evaluate(() => document.querySelector(".screen.is-active").dataset.screen) === "notes");
   await P.click(".toast .toast-action");
   t.check("元に戻す（指）", (await fingers()) === "指1,指4,指2,指3", await fingers());
-  /* 動かさずに離す＝何も変わらず、開きもしない */
+  /* 動かさずに離す＝何も変わらず、開きもしない。出るのは行の小窓（js/note-menus.js） */
+  const menuOf = () => P.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => x.textContent.trim()).join());
+  const shut = async () => { await P.keyboard.press("Escape"); await P.waitForFunction(() => !document.querySelector(".note-pop, .note-pop-cover")); await P.waitForTimeout(100); };
   await hold(fr("n-f2"), async (x, y) => [x, y]);
+  await P.waitForTimeout(300);
   t.check("長押しして動かさずに離すと、何も変わらず開かない", (await fingers()) === "指1,指4,指2,指3" && !(await P.$(".sheet.is-note")));
+  const m1 = await menuOf();
+  t.check("木の行：小窓（移動・子ノート・複製・削除）", ["スターを付ける", "移動", "子ノートを追加", "複製", "削除"].every((w) => m1.includes(w)), m1);
+  await shut();
+  {
+    const b = await fbox(fr("n-f2")), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await touch("touchStart", x, y);
+    await P.waitForSelector(".note-pop.is-open", { timeout: 3000 });
+    const A = await fbox(fr("n-f1"));
+    for (let i = 1; i <= 10; i++) { await touch("touchMove", x, y + ((A.y + 2 - y) * i) / 10); await frames(P); }
+    const gone = await P.evaluate(() => !document.querySelector(".note-pop.is-open"));
+    await touch("touchEnd");
+    await P.waitForTimeout(300);
+    t.check("小窓が出ても、動かせば引っ込んでそのまま運べる", gone && (await fingers()) === "指2,指1,指4,指3", `${gone} ${await fingers()}`);
+    await P.click(".toast .toast-action");
+  }
 
   /* 本棚（電話のホーム）：長押しで冊をつまんで、指の下の席へ。動かさずに離せば開かない */
   await P.evaluate(() => { KN.notes.addBook("乙"); KN.notes.addBook("丙"); });
@@ -402,6 +420,8 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   await P.waitForTimeout(400);
   t.check("本棚：長押しして動かさずに離すと、何も変わらず開かない", (await books()) === b0 && !(await P.$(".sheet.is-note"))
     && await P.evaluate(() => !document.querySelector(".nt-bks.is-carrying")), await books());
+  t.check("本棚：冊の小窓（中身の無い冊は、書く・名前と色）", (await menuOf()) === "新しいノート,名前と色を編集", await menuOf());
+  await shut();
   await hold(bk("丙"), async () => { const A = await fbox(bk("指")); return [A.x + A.width / 2, A.y + A.height / 2]; });
   await P.waitForTimeout(400);   // 行き先へ滑ってから書く（--m-reorder）
   t.check("本棚：長押しで冊を運ぶ（指の下の席へ）", (await books()) === "丙,指,乙", await books());
@@ -427,6 +447,7 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   await P.waitForTimeout(400);
   t.check("本棚：離せば浮いた冊は残らず、並びも変わらない", (await books()) === b0 && await P.evaluate(() =>
     !document.querySelector("#screen-notes .nt-bks.is-carrying, #screen-notes .nt-bk.is-lifted")), await books());
+  if (await P.$(".note-pop.is-open")) await shut();   // 押さえたままだったので、冊の小窓が出ている
   await P.tap(bk("指"));
   await P.waitForSelector('#screen-notes .js-tree-note[data-id="n-f4"]');
   await P.waitForTimeout(400);

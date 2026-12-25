@@ -388,15 +388,16 @@
     const two = window.matchMedia(WIDE).matches;
     const gates = node(html`<div class="notes-books nt-gates"></div>`);
     /* hide：名前は読み上げだけ（★の札は絵の★が名前。字の「★」も並べると同じ印が二つになる）。 */
-    const gate = (label, mark, to, cls, hide) => {
+    const gate = (id, label, mark, to, cls, hide) => {
       const b = node(html`<button type="button" class="nt-gate notes-book ${cls}">${mark}<span class="nt-name${hide ? " sr-only" : ""}">${label}</span></button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); go(to); });
+      KN.ui.pressMenu(b, () => menus().gate(id));
       gates.append(b);
     };
-    gate("すべて", "", { k: "list" }, "js-all");
-    gate("スター付きのノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
-    gate("問い", "", { k: "ask" }, "js-asks");
-    if (KN.cards) gate("先哲の言葉", "", { k: "sage" }, "js-sages");
+    gate("all", "すべて", "", { k: "list" }, "js-all");
+    gate("fav", "スター付きのノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
+    gate("ask", "問い", "", { k: "ask" }, "js-asks");
+    if (KN.cards) gate("sage", "先哲の言葉", "", { k: "sage" }, "js-sages");
     const books = shelfBooks(t);
     const shelf = books.childElementCount ? [secTitle("ノートブック"), books] : [];
     const tags = N().tagNames();
@@ -405,6 +406,7 @@
       tags.forEach((v) => {
         const c = node(html`<button type="button" class="chip">${dot(v)}<span>${v}</span></button>`);
         c.addEventListener("click", () => { KN.motion.fire("select"); go({ k: "list", pick: { k: "tag", v } }); });
+        KN.ui.pressMenu(c, () => menus().tag(v));
         row.append(c);
       });
       shelf.push(secTitle("タグ"), row);
@@ -421,6 +423,7 @@
     else {
       const find = node(html`<button type="button" class="nt-find">${icon("search")}<span>ノートを検索</span></button>`);
       find.addEventListener("click", () => els.searchBtn.click());
+      KN.ui.pressMenu(find, () => KN.quick.find("notes", els.searchBtn));
       box.append(find);
     }
     box.append(...meet);
@@ -446,7 +449,8 @@
       });
       box.append(b);
     });
-    /* 長押しで冊を運ぶ（電話にも並べ替えの口。左の木・設定と同じ並び）。 */
+    KN.ui.rowMenus(box, ".nt-bk", (b) => menus().book(b.dataset.nb));
+    /* 長押しで冊を運ぶ（電話にも並べ替えの口。左の木・設定と同じ並び）。動かさなければ冊の小窓。 */
     if (KN.noteDrag) KN.noteDrag.shelf(box);
     return box;
   }
@@ -596,6 +600,7 @@
   };
   /** 木の器に、つまんで運ぶ・キーで動かすを付ける（docs/notes-unify.md「並び」）。 */
   function carry(box, o) {
+    KN.ui.rowMenus(box, ".nt-row[data-id], .nt-row[data-nb]", (r) => (r.dataset.nb != null ? menus().book(r.dataset.nb) : menus().row(r.dataset.id)));
     if (!KN.noteDrag) return;
     KN.noteDrag.attach(box, {
       ...o,
@@ -847,6 +852,7 @@
         if (r.go) answer(r.text, { from: el });
         else openNote(r.n.id, el, r.line != null ? { line: r.line } : null);
       });
+      KN.ui.pressMenu(el, () => menus().ask(r));
       return el;
     };
     const yetCard = (a) => {
@@ -857,6 +863,7 @@
         </div>
       `);
       el.querySelector(".js-answer").addEventListener("click", () => { KN.motion.fire("select"); answer(a.q, { from: el }); });
+      KN.ui.pressMenu(el, () => menus().ask({ text: a.q, item: a }));
       el.querySelector(".js-ask-no").addEventListener("click", () => {
         KN.motion.fire("select");
         /* その場で縮んで薄れてから書く（書けば app の subscribe が組み直し、残りが FLIP で詰まる。
@@ -987,6 +994,7 @@
           <button class="note-open js-open"><span class="note-t">${headOf(n) || "ノート"}</span><span class="note-foot"><span class="note-d">${shortOf(n)}</span></span></button>
         </div>`);
       el.querySelector(".js-open").addEventListener("click", () => { KN.motion.fire("select"); openNote(n.id, el); });
+      KN.ui.pressMenu(el, () => menus().row(n.id, true));
       return el;
     };
     const listOf = (cls, items) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((n) => l.append(card(n))); return l; };
@@ -1135,6 +1143,7 @@
       pick = k === "fav" && !(pick && pick.k === "fav") ? { k } : null;
       renderBody();
     });
+    KN.ui.pressMenus(el, ".js-pick", (b) => { const k = b.dataset.k; return pick && pick.k === k && (k === "nb" || k === "tag") ? menus()[k === "nb" ? "book" : "tag"](pick.v) : menus().gate(k); });
     return el;
   }
 
@@ -1190,8 +1199,7 @@
       </div>
     `);
     el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el, query ? { hit: query } : null)));
-    KN.ui.rowMenu(el, () => rowMenuOf(n.id));
-    KN.ui.holdMenu(el);
+    KN.ui.pressMenu(el, () => menus().row(n.id));
     return paintPics(el);
   }
 
@@ -1199,20 +1207,16 @@
   /** 移したと言う。元に戻すは、移す前の親・冊・並びへ（was … move の返す控え）。 */
   const sayMoved = (was, then) => was && KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
 
-  /** 行の右クリック（docs/desk.md「右クリック」）：紙の ⋯ のうち開かずに済むもの。開いているノートは★だけ
-      （移す・消すは開いた紙の ⋯ から——書きかけと食い違わないように）。 */
-  function rowMenuOf(id) {
-    const n = N().get(id);
-    if (!n) return [];
-    const items = [{ icon: "star", label: n.fav ? "スターを外す" : "スターを付ける", onPick: () => N().setFav(id, !n.fav) }];
-    if (N().isOpen(id)) return items;
-    return items.concat(
-      { icon: "indent", label: "移動", onPick: () => pickPlace(n, (to, nb) => sayMoved(N().move(id, to, nb))) },
-      { icon: "trash", label: "削除", danger: true, onPick: () => {
-        N().remove(id);
-        KN.ui.toast("「最近削除した項目」に移動しました", { action: { label: "元に戻す", onClick: () => N().restore(id) } });
-      } });
-  }
+  /** 長押し・右クリックの候補（js/note-menus.js）。 */
+  let menuKit = null;
+  const menus = () => menuKit || (menuKit = KN.noteMenus({
+    open: (id, el, o) => openNote(id, el, o), headOf, pickTags, pickPlace, sayMoved, makeAsk, openTrash, setNo, setRest, isSage,
+    isRest: (q) => !!askRest()[askKey(q)],
+    repaint: () => { if (root) renderBody(); },
+    at: (id) => (root && [...root.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length)) || els.body,
+    shelved: () => N().list().filter((n) => !offShelf(n)),
+    thinking: () => { const off = askRest(); return askRows().filter((r) => r.go && !off[askKey(r.text)]).map((r) => r.n); },
+  }));
 
   /* ---------------- 書く紙 ----------------
 

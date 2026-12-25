@@ -126,6 +126,7 @@ const ASSETS = [
   "js/tour.js",
   "js/screen-social.js",
   "js/cards.js",
+  "js/note-menus.js",
   "js/screen-notes.js",
   "data/cards/philosophy.json",
   "data/cards/language.json",

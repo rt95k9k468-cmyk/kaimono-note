@@ -2079,11 +2079,15 @@
   function pressMenu(el, items) { rowMenu(el, items); holdMenu(el); }
   /** 升目（暦の日）の長押し：box の中の sel を押さえると items(升)。升ごとの見張りは、はじめて押さえたときに付ける（月は42升）。 */
   function pressMenus(box, sel, items) {
+    rowMenus(box, sel, items);
+    holdMenu(box);
+  }
+  /** 右クリックと、よそ（並べ替え・運ぶ）が受ける長押しのぶんだけ。 */
+  function rowMenus(box, sel, items) {
     box.addEventListener("pointerdown", (e) => {
       const c = e.target.closest && e.target.closest(sel);
       if (c && box.contains(c) && !MENUS.has(c)) rowMenu(c, () => items(c));
     }, true);
-    holdMenu(box);
   }
   /** ‹ を押さえると、来た道の一覧（近い順。純正の戻る釦と同じ）。選べば、そこまで一度に戻る。way() … [{ label, onPick }]。 */
   const wayBack = pressMenu;
@@ -3621,7 +3625,7 @@
   }, true);
 
   KN.ui = {
-    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, rowMenus, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },

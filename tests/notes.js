@@ -485,6 +485,52 @@ const { open, checker, toShop } = require("./lib");
   await page.keyboard.press("Escape");
   await closeSheet();
 
+  /* 長押しの候補（js/note-menus.js）。右クリックで同じ小窓（指は notes-drag・gesture-map）。 */
+  {
+    await page.evaluate(() => { KN.screens.notes.again(); KN.notes.edit("n-share", { tags: ["旅"], notebook: "living" }); KN.notes.setFav("n-share", true); });
+    await page.waitForTimeout(600);
+    const menu = async (sel) => { await page.locator(sel).first().click({ button: "right" }); await page.waitForSelector(".note-pop.is-open .note-pop-item"); return page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => (x.querySelector(".note-pop-main span") || x).textContent.trim())); };
+    const pick = async (label) => { await page.locator(".note-pop.is-open .note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(450); };
+    const back = () => page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click());
+    const line = '#screen-notes .note-row[data-id="n-share"]', count = () => page.evaluate(() => KN.notes.list().length);
+    const all = await menu(line);
+    t.check("行：★・タグ・移動／子ノート・複製・コピー／削除（七つまで）", all.join() === "スターを外す,タグを編集,移動,子ノートを追加,複製,コピー,削除", all.join());
+    await pick("タグを編集");
+    await page.fill(".note-pop.is-pick .js-new, .note-pick .js-new", "夏");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    t.check("行からタグを足せる", (await page.evaluate(() => KN.notes.get("n-share").tags.join())) === "旅,夏");
+    const n0 = await count();
+    await menu(line); await pick("複製");
+    const n1 = await count();
+    const twin = await page.evaluate(() => { const c = KN.notes.list().find((n) => n.id !== "n-share" && n.title === "持ち物"); return c && { same: c.body === KN.notes.get("n-share").body, nb: c.notebook, tags: c.tags.join(), fav: c.fav }; });
+    await back();
+    await page.waitForTimeout(300);
+    t.check("行から複製：本文・冊・タグは同じ、★は写さない。元に戻せる", n1 === n0 + 1 && twin.same && twin.nb === "living" && twin.tags === "旅,夏" && !twin.fav && (await count()) === n0, JSON.stringify({ n0, n1, twin }));
+
+    const by = await menu("#screen-notes .js-all");
+    t.check("「すべて」：並び順・ランダム", by.slice(0, 3).join() === "更新日,作成日,ランダムに開く", by.join());
+    await pick("作成日");
+    await menu("#screen-notes .js-all");
+    t.check("並び順がその場で替わり、いまの並びに印", await page.evaluate(() => KN.store.get().settings.notesOrder === "created" && document.querySelector('.note-pop-item[aria-checked="true"]').textContent.trim() === "作成日"));
+    await pick("更新日");
+    const bk = await menu('#screen-notes .nt-bk[data-nb="living"]');
+    t.check("本棚の一冊：書く・ランダム・目次・名前と色", bk.join() === "新しいノート,ランダムに開く,目次をコピー,名前と色を編集", bk.join());
+    await pick("新しいノート");
+    await page.waitForSelector(".sheet.is-note.is-open");
+    await page.waitForTimeout(500);
+    await page.keyboard.type("棚から書いた");
+    await closeSheet();
+    t.check("「新しいノート」は、その冊に入る", await page.evaluate(() => KN.notes.list().some((n) => `${n.title}${n.body}`.includes("棚から書いた") && n.notebook === "living")));
+    await menu("#screen-notes .nt-tags .chip"); await pick("名前と色を編集");
+    await page.waitForTimeout(900);
+    t.check("タグ：「名前と色を編集」で、そのタグの一枚", (await active()) === "settings" && ["旅", "夏"].includes(await page.$eval("#screen-settings .js-name", (e) => e.value)));
+    await page.evaluate(() => KN.app.showScreen("notes"));
+    await page.waitForTimeout(600);
+  }
+
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();
   t.done();

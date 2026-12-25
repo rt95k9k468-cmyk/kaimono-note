@@ -136,6 +136,8 @@
   }
 
   const noteLabelTitle = () => (editing ? editing.name : "");
+  /** よその口（ノートの冊・タグの長押し）から、その一枚へ。 */
+  function editLabel(kind, name) { editing = { kind, name }; go("noteLabel"); }
 
   function noteLabelRows() {
     /* 外したあと・ほかで最後のノートから外れたあとは、何も出しません。 */
@@ -776,7 +778,7 @@
     KN.ui.toast("ノートを書き出しました");
   }
 
-  Object.assign(S, { notesPageRows, notesExportRows, notesImportRows, notesSyncRowList: syncRowList, notesSyncAlert, notesLabelList, noteLabelTitle, noteLabelRows });
+  Object.assign(S, { notesPageRows, notesExportRows, notesImportRows, notesSyncRowList: syncRowList, notesSyncAlert, notesLabelList, noteLabelTitle, noteLabelRows, editLabel });
   /* 試験が中身を確かめるための口（画面からは使いません）。 */
   KN.notesExport = { notesIn, noteFile, oneFile, zipNotes, printNotes, titleTree };
 })();

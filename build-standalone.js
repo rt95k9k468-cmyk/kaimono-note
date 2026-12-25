@@ -139,6 +139,7 @@ const JS = [
   "js/tour.js",
   "js/screen-social.js",
   "js/cards.js",
+  "js/note-menus.js",
   "js/screen-notes.js",
   "js/yearbook.js",
   "js/screen-settings.js",

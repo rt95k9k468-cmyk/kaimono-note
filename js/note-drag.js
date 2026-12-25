@@ -16,7 +16,7 @@
 
   const KN = window.KN;
   const N = () => KN.notes;
-  const { HOLD, HOLD_SLOP, AXIS } = KN.gesture;
+  const { HOLD, HOLD_SLOP, AXIS, PEEK } = KN.gesture;
   const EDGE = 56;       // 送る器の端からこれだけで送り始める（px）
   const SPEED = 14;      // 端での送り（px／フレーム）
   const SPRING = 650;    // 閉じた枝の上でこれだけ待つと開く（ms）
@@ -66,7 +66,8 @@
     if (e.pointerType !== "mouse" && KN.motion.rolling(e.target)) return;
     const el = e.target.closest(".nt-row");
     const row = el && box.contains(el) ? rowsOf(box).find((r) => r.el === el) : null;
-    if (!row || (row.book && (o.scope !== "books" || o.one))) return;
+    const fixed = !row || (row.book && (o.scope !== "books" || o.one));   // 持ち上がらない行：小窓だけ
+    if (!el || !box.contains(el) || (fixed && e.pointerType === "mouse")) return;
     const p = { x0: e.clientX, y0: e.clientY, pid: e.pointerId, target: e.target, mouse: e.pointerType === "mouse" };
     let timer = 0;
     const off = () => {
@@ -76,6 +77,7 @@
       document.removeEventListener("pointercancel", off, true);
     };
     const go = (ev) => {
+      if (fixed) { if (drag) off(); else menuOnly(el, (t) => { timer = t; }, off); return; }
       off();
       if (row.el.isConnected && !drag) lift(box, o, row, ev, p);
     };
@@ -160,6 +162,39 @@
     KN.motion.fire("lift");
     paint(d);
     d.raf = requestAnimationFrame(tick);
+    peek(d, row.el, d.touchEl);
+  }
+
+  /* 持ち上げたまま止まっていれば、行の小窓（KN.ui.rowMenus で持たせたもの）。先に離せば離した拍に。動かせば引っ込んで、
+     そのまま運べる（reorder の onStill と同じ）。 */
+  function peek(d, el, touch) {
+    d.far = 0;
+    if (!touch) return;
+    d.peekEl = el;
+    d.wait = setTimeout(() => {
+      if ((drag !== d && shelfD !== d) || d.far > HOLD_SLOP) return;
+      d.menu = KN.ui.openRowMenu(el, true);
+      if (d.menu && d.ghost) d.ghost.hidden = true;
+    }, PEEK);
+  }
+  function unpeek(d) {
+    d.far = Math.max(d.far, Math.hypot(d.cx - d.x0, d.cy - d.y0));
+    if (!d.menu || d.far <= HOLD_SLOP) return;
+    d.menu.close();
+    d.menu = null;
+    if (d.ghost) d.ghost.hidden = false;
+  }
+  /** 持ち上がらないものは、小窓だけ。 */
+  function menuOnly(el, set, off) {
+    KN.util.haptic();
+    set(setTimeout(() => { off(); if (!drag && !shelfD) KN.ui.openRowMenu(el, true); }, PEEK));
+  }
+  /** 動かさずに離した（小窓がまだなら、いま出す）。返すのは「運ばなかった」。 */
+  function rested(d, commit) {
+    clearTimeout(d.wait);
+    if (!commit || !d.peekEl || d.far > HOLD_SLOP) return false;
+    if (!d.menu) requestAnimationFrame(() => { if (d.peekEl.isConnected) KN.ui.openRowMenu(d.peekEl); });
+    return true;
   }
 
   const swallow = (e) => { if (drag && e.cancelable) e.preventDefault(); };
@@ -168,6 +203,7 @@
     if (!d || e.pointerId !== d.pid) return;
     d.cx = e.clientX;
     d.cy = e.clientY;
+    unpeek(d);
   };
   const esc = (e) => { if (drag && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stop(drag, false); } };
 
@@ -294,6 +330,7 @@
     drag = null;
     cancelAnimationFrame(d.raf);
     clearTimeout(d.spring);
+    if (rested(d, commit)) commit = false;
     document.removeEventListener("pointermove", move, true);
     document.removeEventListener("pointerup", end, true);
     document.removeEventListener("pointercancel", end, true);
@@ -441,7 +478,7 @@
     box.addEventListener("pointerdown", (e) => {
       if (drag || shelfD || (e.pointerType === "mouse" && e.button !== 0)) return;
       const el = e.target.closest(".nt-bk");
-      if (!el || el.parentElement !== box || !el.dataset.nb) return;
+      if (!el || el.parentElement !== box) return;
       const mouse = e.pointerType === "mouse", pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
       if (!mouse && KN.motion.rolling(e.target)) return;
       let timer = 0;
@@ -459,15 +496,18 @@
       document.addEventListener("pointermove", mv, true);
       document.addEventListener("pointerup", off, true);
       document.addEventListener("pointercancel", off, true);
-      if (!mouse) timer = setTimeout(() => { off(); liftBook(box, el, pid, x0, y0); }, HOLD);
+      if (!mouse) timer = setTimeout(() => {
+        if (drag || shelfD || liftBook(box, el, pid, x0, y0)) { off(); return; }
+        menuOnly(el, (t) => { timer = t; }, off);   // 運べない一冊（未分類・一冊だけ）
+      }, HOLD);
     });
   }
 
   function liftBook(box, el, pid, x0, y0, ev) {
     // 二本目の指の時計が後から鳴っても、運んでいるほうを奪わない（木の行の go と同じ）。
-    if (drag || shelfD) return;
+    if (drag || shelfD || !el.dataset.nb) return false;
     const grp = Array.prototype.filter.call(box.children, (k) => k.dataset.nb && k.dataset.grp === el.dataset.grp);
-    if (grp.length < 2) return;
+    if (grp.length < 2) return false;
     const sc = KN.app.scrollerOf(box);
     const d = shelfD = { box, el, grp, pid, x0, y0, cx: ev ? ev.clientX : x0, cy: ev ? ev.clientY : y0,
       rects: grp.map((k) => k.getBoundingClientRect()), from: grp.indexOf(el), to: grp.indexOf(el), sc, s0: sc ? sc.scrollTop : 0, raf: 0 };
@@ -492,10 +532,12 @@
       d.raf = requestAnimationFrame(tick);
     };
     tick();
+    peek(d, el, !ev);
+    return true;
   }
 
   const swallowBook = (e) => { if (shelfD && e.cancelable) e.preventDefault(); };
-  const bookMove = (e) => { if (shelfD && e.pointerId === shelfD.pid) { shelfD.cx = e.clientX; shelfD.cy = e.clientY; } };
+  const bookMove = (e) => { if (shelfD && e.pointerId === shelfD.pid) { shelfD.cx = e.clientX; shelfD.cy = e.clientY; unpeek(shelfD); } };
   const bookEnd = (e) => { if (shelfD && e.pointerId === shelfD.pid) dropBook(shelfD, e.type === "pointerup"); };
 
   /* 指にいちばん近い席が行き先。ほかの冊は、その並びでの席へ寄る（送った分 sh は矩形から引く）。 */
@@ -520,6 +562,7 @@
   function dropBook(d, commit) {
     shelfD = null;
     cancelAnimationFrame(d.raf);
+    if (rested(d, commit)) commit = false;
     document.removeEventListener("pointermove", bookMove, true);
     document.removeEventListener("pointerup", bookEnd, true);
     document.removeEventListener("pointercancel", bookEnd, true);
