@@ -644,7 +644,7 @@
       <div class="set-card is-pad">
         <label class="field">
           <span class="field-label">${label}</span>
-          <input class="input js-f" inputmode="url" autocapitalize="off" spellcheck="false"
+          <input class="input js-f" inputmode="url" enterkeyhint="done" autocapitalize="off" spellcheck="false"
                  placeholder="${placeholder || ""}" value="${value || ""}">
         </label>
       </div>

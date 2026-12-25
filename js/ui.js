@@ -3029,7 +3029,7 @@
       <div class="stack">
         <label class="field">
           <span class="field-label" aria-hidden="true">${icon("search")}</span>
-          <input class="input js-q" placeholder="アイコンを検索"
+          <input class="input js-q" enterkeyhint="search" placeholder="アイコンを検索"
                  autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="アイコンを検索">
         </label>
         <button type="button" class="icon-line js-report-toggle" aria-pressed="false">
@@ -3556,8 +3556,10 @@
   /** 一行のことばを、折り返して全部見せる欄（textarea.is-line）。改行は入れず、Enter は紙が受けなければ鍵盤をしまう。 */
   const line = (cls, v, hint, more) => html`<textarea class="input grow-field is-line ${cls}" rows="1" autocomplete="off" enterkeyhint="${hint || "done"}" ${KN.util.raw(more || "")}>${v || ""}</textarea>`;
   const isLine = (e) => e.target.matches && e.target.matches("textarea.is-line");
+  /* 鍵盤の「完了」「検索」は、受ける所が無ければ鍵盤をしまう（純正の欄と同じ）。form の欄は、送るのに使う。 */
+  const isDone = (e) => e.target.matches && e.target.matches('input[enterkeyhint="done"], input[enterkeyhint="search"]') && !e.target.form && !e.ctrlKey && !e.metaKey;
   document.addEventListener("keydown", (e) => {
-    if (!e.defaultPrevented && isLine(e) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
+    if (!e.defaultPrevented && (isLine(e) || isDone(e)) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
   });
   document.addEventListener("input", (e) => {
     if (!isLine(e)) return;

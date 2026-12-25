@@ -1506,7 +1506,7 @@
     const memoSec = urgeSec("メモ", "paper", { optional: true });
     body.querySelector(".js-memo").append(memoSec);
     memoSec.querySelector(".urge-sec-body").append(node(html`
-      <input class="input js-memo-in" value="${editing ? editing.memo || "" : ""}"
+      <input class="input js-memo-in" enterkeyhint="done" value="${editing ? editing.memo || "" : ""}"
             >`));
 
     /* 結果の段は、書いたあとの紙にだけ。記録するときには聞きません。 */
@@ -1965,7 +1965,7 @@
           </div>` : ""}
         <label class="field">
           <span class="field-label">${editing ? "飲んだ\u200bもの" : "その他の\u200bお酒"}</span>
-          <input class="input js-q" aria-label="飲んだもの"
+          <input class="input js-q" aria-label="飲んだもの" enterkeyhint="done"
                  autocomplete="off" autocapitalize="off" spellcheck="false"
                  value="${editing ? editing.raw || DR.describeItem(editing) : ""}">
         </label>
@@ -1983,7 +1983,7 @@
         <div class="stack js-rest" hidden>
           <label class="field">
             <span class="field-label">気分</span>
-            <input class="input js-mood"
+            <input class="input js-mood" enterkeyhint="done"
                    autocomplete="off" autocapitalize="off" spellcheck="false"
                    value="${editing ? editing.mood || "" : ""}">
           </label>
@@ -2442,7 +2442,7 @@
     const b = node(html`
       <div class="stack">
         <label class="field"><span class="field-label">種目</span>
-          <input class="input js-n" placeholder="例：ウォーキング"></label>
+          <input class="input js-n" enterkeyhint="done" placeholder="例：ウォーキング"></label>
         <div class="field-row">
           <label class="field grow"><span class="field-label">時間</span>
             <input class="input js-m" inputmode="numeric" placeholder="42"><span class="unit">分</span></label>
@@ -3659,7 +3659,7 @@
         </div>
         <label class="field">
           <span class="field-label">メモ</span>
-          <input class="input js-memo" value="${w ? w.memo : ""}">
+          <input class="input js-memo" enterkeyhint="done" value="${w ? w.memo : ""}">
         </label>
         ${w && w.source === "health" ? html`
           <p class="diet-note">ヘルスケアから取り込んだ記録です。編集すると、手入力の記録になります。</p>` : ""}

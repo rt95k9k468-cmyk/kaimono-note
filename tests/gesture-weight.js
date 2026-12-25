@@ -12,6 +12,7 @@
    - 釦は、24px 滑っても・別の指が触れていても一度だけ効く。紙や暦を動かした指・休めていた指・二本の送りでは効かない。
    - ‹ を押さえると来た道の一覧（設定・social）。早く離せば一つ前。
    - 面が替わったばかりの同じ所への二度目・送りを止めた指は、押したことにしない（‹ の続け押し・別の所は効く）。
+   - 連絡の釦は、押さえると写せる（電話へは行かない）。
    - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
      同じ長さでも速く払えば戻る・速くても FLING_MIN に届かなければ戻らない・
@@ -749,6 +750,13 @@ const { open, checker, toShop } = require("./lib.js");
     const from = { x: 150, y: 640 }; await T("touchStart", from); for (let i = 1; i <= 6; i++) { await T("touchMove", { x: 150, y: 640 - 50 * i }); await wait(12); } await T("touchEnd"); await wait(150);
     const f0 = await topOf(); await T("touchStart", mid); await wait(60); const f1 = await topOf(); await wait(800); const f2 = await topOf(), rest = await pops(); await T("touchEnd"); await wait(400);
     c.check("流れている一覧を止めた指を休めても、小窓は出ない", f0 > 300 && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([f0, f1, f2, rest]));
+
+    await tp.evaluate(() => { window.__put = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (x) => { window.__put.push(x); return Promise.resolve(); } } }); KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(300);
+    const who = await tp.evaluate(() => { const e = [...document.querySelectorAll("#screen-social .sc-row-hit")].find((x) => /見本の列/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }); await wait(300);
+    await press(who, 900); const tel = await spotOf('#screen-social .sc-reach-b[href^="tel:"]'); await hits();
+    await T("touchStart", tel); await wait(900); const label = await tp.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/")); await T("touchEnd"); await wait(200);
+    await press(await spotOf(".note-pop.is-open .note-pop-item"), 400); const put = [await hits(), await tp.evaluate(() => window.__put.join())].join(" "); await press(tel, 200);
+    c.check("連絡の釦：押さえると写せて電話へは行かず、押せば電話", label === "番号をコピー" && !/tel/.test(put) && put.endsWith(" 000-0000-0000") && await hits() === "tel", JSON.stringify([label, put]));
 
     /* パソコン：一覧を二度押しする癖でも、開いた紙は閉じず、名の欄にも入らない。 */
     await page.evaluate(() => { document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()); KN.app.showScreen("diet"); KN.app.showScreen("list"); }); await wait(700);

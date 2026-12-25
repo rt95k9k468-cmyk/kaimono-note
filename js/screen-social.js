@@ -1109,11 +1109,11 @@
       KN.ui.toast("完了にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("people", p.id, { askNext: xs }) }, { label: "記録する", onClick: () => KN.socialLog.meetSheet(null, { personIds: [p.id], summary: x }) }] });
     }))));
   }
-  /** 連絡の口：電話・メッセージ・メール・LINE・地図（番号の字は出さない）。[絵, 名, 行き先] */
+  /** 連絡の口：電話・メッセージ・メール・LINE・地図（番号の字は出さない）。[絵, 名, 行き先, 写す [名, 字]] */
   function waysOf(p, h) {
-    const of = (k) => (Array.isArray(p.contacts) ? p.contacts : []).filter((c) => c && c.kind === k && c.value).map((c) => String(c.value).trim())[0], tel = (of("tel") || "").replace(/[^\d+]/g, "");
-    const line = of("line"), xs = [tel && ["phone", "電話", `tel:${tel}`], tel && ["chat", "メッセージ", `sms:${tel}`], of("mail") && ["envelope-simple", "メール", `mailto:${of("mail")}`],
-      /^https:\/\//.test(line || "") && ["chat", "LINE", line], h && h.address && ["map-pin", "地図", `https://maps.apple.com/?q=${encodeURIComponent(h.address)}`]].filter(Boolean);
+    const of = (k) => (Array.isArray(p.contacts) ? p.contacts : []).filter((c) => c && c.kind === k && c.value).map((c) => String(c.value).trim())[0], tel = (of("tel") || "").replace(/[^\d+]/g, ""), num = ["番号", of("tel")];
+    const line = of("line"), xs = [tel && ["phone", "電話", `tel:${tel}`, num], tel && ["chat", "メッセージ", `sms:${tel}`, num], of("mail") && ["envelope-simple", "メール", `mailto:${of("mail")}`, ["アドレス", of("mail")]],
+      /^https:\/\//.test(line || "") && ["chat", "LINE", line, ["リンク", line]], h && h.address && ["map-pin", "地図", `https://maps.apple.com/?q=${encodeURIComponent(h.address)}`, ["住所", h.address]]].filter(Boolean);
     return xs;
   }
   const wayItems = (p) => waysOf(p, p.householdId && L().get("households", p.householdId)).map(([ico, label, href]) => ({ icon: ico, label,
@@ -1128,7 +1128,11 @@
   }
   function reachPart(p, h) {
     const xs = waysOf(p, h);
-    return xs.length ? node(html`<div class="sc-reach">${xs.map(([ico, l, href]) => html`<a class="sc-reach-b" href="${href}" ${/^https/.test(href) ? KN.util.raw(`target="_blank" rel="noopener noreferrer"`) : ""}><span class="sc-reach-i">${icon(ico)}</span><span>${l}</span></a>`)}</div>`) : null;
+    if (!xs.length) return null;
+    const box = node(html`<div class="sc-reach">${xs.map(([ico, l, href]) => html`<a class="sc-reach-b" href="${href}" ${/^https/.test(href) ? KN.util.raw(`target="_blank" rel="noopener noreferrer"`) : ""}><span class="sc-reach-i">${icon(ico)}</span><span>${l}</span></a>`)}</div>`);
+    /* 押さえると、字を出さずに写せる（ほかのアプリの欄へ）。 */
+    [...box.children].forEach((a, i) => { const [what, v] = xs[i][3]; KN.ui.rowMenu(a, () => [{ icon: "copy", label: `${what}をコピー`, onPick: () => KN.util.copy(v).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした")) }]); });
+    return box;
   }
   /** これから：その人・その家の、自分で入れた予定と行事（近い順。始めの max 件と、残りは畳む）。 */
   function aheadPart(X, own, sug, max = 5) {

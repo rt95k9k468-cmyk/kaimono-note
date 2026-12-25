@@ -106,7 +106,7 @@
       <div class="stack gap-4">
         <label class="field">
           <span class="field-label">店名</span>
-          <input class="input js-name" value="${st ? st.name : ""}" placeholder="例：近所のスーパー">
+          <input class="input js-name" enterkeyhint="done" value="${st ? st.name : ""}" placeholder="例：近所のスーパー">
         </label>
         <div class="field">
           <span class="field-label">色</span>
@@ -202,7 +202,7 @@
       <div class="stack gap-4">
         <label class="field">
           <span class="field-label">名前</span>
-          <input class="input js-name" value="${cat ? cat.name : ""}" placeholder="例：おやつ">
+          <input class="input js-name" enterkeyhint="done" value="${cat ? cat.name : ""}" placeholder="例：おやつ">
         </label>
         ${/* **絵文字の欄は出しません。** 「アプリ内UIに絵文字を使わない」と
               決めてあるのに、ここは打ちこませる口でした——打てるのに出ない、

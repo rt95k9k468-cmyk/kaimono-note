@@ -24,6 +24,17 @@ const { open, checker, ROOT } = require("./lib");
   }
   t.check("\"Enter\" を比べるのは isEnter だけ", !stray.length, stray.join(" "));
 
+  /* 字を打つ一行の欄は、鍵盤の右下に何が起きるか（完了・次へ・検索）を出す。無いと「改行」のまま。数の盤の欄・form の欄は別。 */
+  const bare = [];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".js"))) {
+    const src = fs.readFileSync(path.join(dir, f), "utf8");
+    for (const m of src.matchAll(/<input class="input(?:[^>`]|\$\{(?:[^{}]|\{[^{}]*\})*\})*>/g)) {
+      if (/enterkeyhint|inputmode="(?:decimal|numeric|tel|none)"|type="(?!text|search|url|email)|js-price|item-price-in/.test(m[0])) continue;
+      bare.push(`${f}:${src.slice(0, m.index).split("\n").length}`);
+    }
+  }
+  t.check("字の一行の欄は、みな enterkeyhint を持つ", !bare.length, bare.join(" "));
+
   /* ---- 二、画面 ---- */
   const { browser, page, errors } = await open();
   const key = (sel, init) => page.evaluate(([s, o]) => {
