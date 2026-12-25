@@ -2125,11 +2125,7 @@
       </section>
     `);
     el.querySelectorAll(".arc-spine").forEach((b) => b.addEventListener("click", () => {
-      const y = b.dataset.year;
-      const menu = () => KN.ui.popMenu(b, [
-        { label: "月ごとに表示", icon: "calendar", onPick: () => KN.seasonBook.openMonth(y, KN.seasonBook.monthFor(y)) },
-        { label: "1年をまとめて表示", icon: "book", onPick: () => KN.seasonBook.openBook(y) },
-      ]);
+      const menu = () => KN.ui.popMenu(b, menus().year(b.dataset.year));
       KN.motion.fire("select");
       if (diaryShut()) askDiary().then((ok) => { if (ok && b.isConnected) menu(); });
       else menu();

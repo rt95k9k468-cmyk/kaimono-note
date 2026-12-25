@@ -258,7 +258,7 @@ const FORBIDDEN = [
   await page.click('#screen-archive .arc-spine[data-year="2025"]');
   await page.waitForTimeout(300);
   const items = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.innerText.trim()));
-  t.check("構4b：背表紙を押すと「月ぜんぶ」「年の本」", items.join("|") === "月ごとに表示|1年をまとめて表示", items.join("|"));
+  t.check("構4b：背表紙を押すと「月ぜんぶ」「年の本」・その年の同じ日・その年のどれか一日", /^月ごとに表示\|1年をまとめて表示\|2025年\d+月\d+日\(.\)\|2025年のランダムな1日$/.test(items.join("|")), items.join("|"));
   /* 構5：月ぜんぶ＝月の頁（日記のあった最後の月）・年の本＝一年の一冊。何も無い日は並べない・「—」の行を作らない。 */
   await page.locator(".note-pop-item", { hasText: "月ごとに表示" }).click();
   await page.waitForTimeout(400);

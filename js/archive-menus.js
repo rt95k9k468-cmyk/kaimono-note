@@ -149,6 +149,17 @@
       return from.filter((f) => store.archiveAny(day, f[2])).map(([icon, label, ok]) => ({ icon, label, onPick: () => go(store.archiveAny(day, ok)) }));
     }
 
+    /** 年の背（棚。広い幅では daily の左の列にも）。押しても押さえても、これが出る（aria-haspopup="menu" の釦。ui.js）。 */
+    function year(y) {
+      const go = (d) => KN.quick.there("archive", d), now = U.todayKey(), same = KN.quick.hop(now, (+y - +now.slice(0, 4)) * 12), any = store.archiveAny(now, (d) => d.date.slice(0, 4) === y);
+      return clean([
+        { icon: "calendar", label: "月ごとに表示", onPick: () => KN.seasonBook.openMonth(y, KN.seasonBook.monthFor(y)) },
+        { icon: "book", label: "1年をまとめて表示", onPick: () => KN.seasonBook.openBook(y) },
+        same !== now && { icon: "clock", label: KN.quick.say(same), line: true, onPick: () => go(same) },
+        any && { icon: "shuffle", label: `${y}年のランダムな1日`, onPick: () => go(any) },
+      ]);
+    }
+
     /** 過去の同じ時期の頁。 */
     function past(day, go) {
       const text = () => P.outText(k.memoOf(day));
@@ -170,6 +181,6 @@
       ]);
     }
 
-    return { post, fact, write, ask, copies, any, past, door, goHealth };
+    return { post, fact, write, ask, copies, any, year, past, door, goHealth };
   };
 })();

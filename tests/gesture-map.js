@@ -21,8 +21,29 @@ const touch = (cdp) => async (x, y, dx) => {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 };
 
+/** 押さえる・小窓から選ぶ。出た・落ち着いたら先へ（決め打ちで待つと、この台本だけで二分かかっていた）。 */
+function hands(page, cdp) {
+  const holdAt = async (sel) => {
+    const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + Math.min(60, r.width / 2), y: r.top + Math.min(14, r.height / 2) }; });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: b.x, y: b.y, radiusX: 12, radiusY: 12, force: 1 }] });
+    await page.waitForTimeout(await page.evaluate(() => KN.gesture.HOLD) + 150);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForFunction(() => document.querySelector(".note-pop-item"), null, { timeout: 450 }).catch(() => {});
+    await page.waitForTimeout(80);
+    return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim()));
+  };
+  const choose = async (label) => {
+    await page.locator(".note-pop-item", { hasText: label }).first().click();
+    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().endTime < 2000), null, { timeout: 600 }).catch(() => {});
+    await page.waitForTimeout(60);
+  };
+  return { holdAt, choose };
+}
+
 (async () => {
   const c = checker("gesture-map");
+  const later = second();   // 後半は別の窓で並べて
   const { browser, ctx, page, errors } = await open();
   const id = await page.evaluate(() => {
     KN.store.loadSample();
@@ -105,15 +126,7 @@ const touch = (cdp) => async (x, y, dx) => {
 
   /* X3：長押しで持ち上げて、その場で離す＝行の小窓（本物のタッチ）。動かせば運ぶのは今まで。一覧と時間割の両方。 */
   const cdp = await ctx.newCDPSession(page);
-  const holdAt = async (sel) => {
-    const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + Math.min(60, r.width / 2), y: r.top + Math.min(14, r.height / 2) }; });
-    const pts = [{ x: b.x, y: b.y, radiusX: 12, radiusY: 12, force: 1 }];
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts });
-    await page.waitForTimeout(await page.evaluate(() => KN.gesture.HOLD) + 150);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await page.waitForTimeout(450);
-    return page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].filter((e) => e.offsetWidth).map((e) => e.textContent.trim()));
-  };
+  const { holdAt, choose } = hands(page, cdp);
   const m1 = await holdAt(`#screen-todo .item-wrap[data-todo-id="${id}"] .item-body`);
   const rest = m1.filter((x) => !/\d+\/\d+$/.test(x));
   c.check("一覧：長押しで小窓（近い日は横一列・日付・時刻・手順／写す・アーカイブ／消す）", m1[0].startsWith("今日") && m1[1].startsWith("明日") && rest.join() === "日付,時刻を設定,手順を追加,複製,複数を選択,アーカイブ,削除", m1.join());
@@ -173,7 +186,6 @@ const touch = (cdp) => async (x, y, dx) => {
   /* どの席にもある物の長押し（js/quick.js・docs/screens-nav.md「長押しの候補」）。 */
   const esc = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".note-pop, .note-pop-cover")); await page.waitForTimeout(100); };
   const now = () => page.evaluate(() => KN.app.activeScreen());
-  const choose = async (label) => { await page.locator(".note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(900); };
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(700);
   const near = { archive: "日記を書く", notes: "新しいノート", todo: "やることを追加", social: "買うもの", diet: "食事を記録" };
@@ -272,6 +284,14 @@ const touch = (cdp) => async (x, y, dx) => {
   c.check("どの物の小窓も、七つまで・字と働きが揃い、消すのは最後", all.length === 0, all.join());
   }
 
+  c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
+  await browser.close();
+  await later;
+  c.done();
+
+  async function second() {
+  const { browser, ctx, page, errors } = await open(), cdp = await ctx.newCDPSession(page), { holdAt, choose } = hands(page, cdp);
+  await page.evaluate(() => KN.store.loadSample()); await page.waitForTimeout(300);
   /* まとめて選ぶ（js/pick-many.js）：行の「複数を選択」→ 左の列が丸に、下の帯の場所に道具。一つ使えば終わり、元に戻すは一回で全部。 */
   {
   const bar = () => page.evaluate(() => { const b = document.querySelector(".pickbar:not(.is-off)"); return b ? { n: b.querySelector(".pickbar-n").textContent, do: [...b.querySelectorAll(".pickbar-do")].map((x) => x.textContent.trim()).join(), off: [...b.querySelectorAll(".pickbar-do")].filter((x) => x.disabled).length, on: document.querySelectorAll(".is-picked").length, rows: document.querySelectorAll(".pick-row").length } : null; });
@@ -394,7 +414,28 @@ const touch = (cdp) => async (x, y, dx) => {
   c.check("席を移ると、選ぶのは終わる", !(await bar()) && !(await page.evaluate(() => KN.pickMany.isOn())));
   }
 
-  c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
+  /* 日付・カテゴリ・設定の行にも。お店とカテゴリは、消しても価格・棚ごと戻る */
+  {
+  const names = () => page.evaluate(() => [...document.querySelectorAll(".note-pop .note-pop-item .note-pop-main > span:first-child")].map((b) => b.textContent.trim()).join());
+  const close = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(300); };
+  await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("todo"); }); await page.waitForTimeout(700);
+  await page.locator('#screen-todo .seg-btn[data-face="week"]').click(); await page.waitForTimeout(700);
+  await holdAt("#screen-todo .wk-day.is-today"); const d1 = await names(); await close();
+  c.check("週の日付：暦の日と同じ候補", d1 === "やることを追加,この日の日記,この日の健康,この日の買い物", d1);
+  await page.evaluate(() => KN.app.showScreen("prices")); await page.waitForTimeout(700);
+  await holdAt("#screen-prices .chip-row .chip:nth-child(2)"); const d2 = await names(); await close();
+  c.check("価格のカテゴリの札：その棚に足す・設定", /^商品を追加(,一覧を共有)?,カテゴリの設定$/.test(d2), d2);
+  const all = () => page.evaluate(() => { const s = KN.store.get(); return JSON.stringify([s.stores, s.categories, s.products.map((p) => [p.id, p.categoryId, p.prices])]); });
+  for (const [id, want] of [["stores", "地図で開く,削除"], ["cats", "商品を表示,削除"]]) {
+    await page.evaluate((id) => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "tasks" }, { id }]); }, id); await page.waitForTimeout(800);
+    const was = await all(); await holdAt(".manage-row"); const got = await names();
+    await choose("削除"); await page.locator(".sheet.is-open button", { hasText: /^削除$/ }).last().click(); await page.waitForTimeout(500);
+    const gone = await all(); await page.locator("#toast-root .toast-action").last().click(); await page.waitForTimeout(400);
+    c.check(`設定の${id}：押さえて止まると候補。消しても元どおり戻る`, got === want && gone !== was && (await all()) === was, `${got} ${gone !== was}`);
+  }
+  }
+
+  c.check("ページのエラーなし（後半）", errors.length === 0, errors.join("\n"));
   await browser.close();
-  c.done();
+  }
 })();

@@ -112,11 +112,15 @@
       lead: "tile", ico: KIND[kind].ico, tint: NS().inkOf(kind, name), title: name,
       onTap: () => { editing = { kind, name }; go("noteLabel"); },
     })));
+    if (rows) {
+      [...rows.querySelectorAll(".set-row")].forEach((r, i) => KN.ui.rowMenu(r, () => KN.screens.notes.labelMenu(kind, list[i])));
+      if (kind !== "nb") KN.ui.holdMenu(rows);
+    }
     if (kind !== "nb") return [rows];
     /* ノートブックは長押しで並べ替え（ホームの木と同じ並び。docs/notes-unify.md「並び」）・空のノートブックを作る。 */
     if (rows) {
       KN.reorder.attach(rows, {
-        item: ".set-row",
+        item: ".set-row", onStill: KN.ui.openRowMenu,
         onDrop: (from, to) => {
           const was = N().moveBook(list[from], (to < from ? list[to] : list[to + 1]) || null);
           if (was) { render(); repaintNotes(); }

@@ -178,7 +178,8 @@
     cur.under = window.matchMedia("(max-width: 839.98px)").matches ? [...document.querySelectorAll("#app > .tabbar, #app > .dock")].filter((x) => !x.inert) : [];
     cur.under.forEach((x) => { x.inert = true; });
     Object.keys(TAKE).forEach((t) => window.addEventListener(t, TAKE[t], { capture: true, passive: false }));
-    window.addEventListener("resize", fit);
+    cur.size = new ResizeObserver(fit);   // 窓の幅だけでなく、左の列をたたんだときも
+    cur.size.observe(root);
     cur.rows = new MutationObserver(paint);
     cur.rows.observe(root, { childList: true, subtree: true });
     cur.seat = new MutationObserver(() => { if (cur && doc.dataset.screen !== cur.screen) close(); });
@@ -191,10 +192,8 @@
     const c = cur;
     if (!c) return;
     cur = null;
-    c.rows.disconnect();
-    c.seat.disconnect();
+    [c.rows, c.seat, c.size].forEach((x) => x.disconnect());
     Object.keys(TAKE).forEach((t) => window.removeEventListener(t, TAKE[t], { capture: true }));
-    window.removeEventListener("resize", fit);
     doc.classList.remove("is-picking");
     c.root.classList.remove("pick-root");
     c.under.forEach((x) => { x.inert = false; });

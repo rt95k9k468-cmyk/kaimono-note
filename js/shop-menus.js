@@ -140,13 +140,24 @@
     ]);
   }
 
+  const map = (st) => ({ icon: "map-pin", label: "地図で開く", onPick: () => window.open(`https://maps.apple.com/?q=${encodeURIComponent(st.name)}`, "_blank", "noopener") });
   /** お店の札（st が無ければ「すべて」）。 */
   function shop(st, items, some) {
     return clean([
-      st && { icon: "map-pin", label: "地図で開く", onPick: () => window.open(`https://maps.apple.com/?q=${encodeURIComponent(st.name)}`, "_blank", "noopener") },
+      st && map(st),
       items.length > 0 && share(st ? st.name : "買うもの", items),
       canWrite() && items.length > 0 && { icon: "checklist", label: "複数を選択", onPick: some },
       set("お店の設定", ["tasks", "stores"]),
+    ]);
+  }
+
+  /** 価格のカテゴリ（絞り込みの札・棚の見出し。c が無ければ「すべて」）。add … その棚に足す。 */
+  function prices(c, ps, add) {
+    const line = (p) => { const b = store.currentPrices(p)[0], st = b && store.getStore(b.storeId); return `・${p.name}${b ? `　${U.yen(b.price)}${st ? `（${st.name}）` : ""}` : ""}`; };
+    return clean([
+      canWrite() && { icon: "plus", label: "商品を追加", sub: c && c.name, onPick: add },
+      ps.length > 0 && navigator.share && { icon: "upload", label: "一覧を共有", onPick: () => { navigator.share({ text: [c ? c.name : "価格", ...ps.map(line)].join("\n") }).catch(() => {}); } },
+      set("カテゴリの設定", ["tasks", "cats"]),
     ]);
   }
 
@@ -165,5 +176,5 @@
     ]);
   }
 
-  KN.shopMenus = { check, row, many, done, shelf, shop, product };
+  KN.shopMenus = { check, row, many, done, shelf, shop, prices, product, map };
 })();

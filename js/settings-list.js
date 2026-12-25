@@ -75,11 +75,12 @@
         </button>
       `);
       row.addEventListener("click", () => editStore(st, usage));
+      KN.ui.rowMenu(row, () => [KN.shopMenus.map(st), ...delMenu(...dropStore(st, usage))]);
       rows.append(row);
     });
 
     KN.reorder.attach(rows, {
-      item: ".manage-row",
+      item: ".manage-row", onStill: KN.ui.openRowMenu,
       onDrop: (from, to) => KN.reorder.applyOrder(stores, from, to, (s) => s.stores),
     });
 
@@ -88,15 +89,36 @@
     return wrap;
   }
 
-  /** お店・カテゴリの紙の ⋯「消す」。ほかの記録も動くので、確かめてから。 */
-  function delMenu(sheet, ask, change) {
-    return [{ id: "delete", label: "削除", icon: "trash", danger: true, onPick: async () => {
+  /** お店・カテゴリを消す（紙の ⋯ と、行の長押し）。ほかの記録も動くので、確かめてから。change … 消して、戻す手を返す。 */
+  function delMenu(ask, change, sheet) {
+    return store.replica() ? [] : [{ id: "delete", label: "削除", icon: "trash", danger: true, line: !sheet, onPick: async () => {
       if (!await KN.ui.confirm({ okLabel: "削除", danger: true, ...ask })) return;
-      store.update(change);
-      sheet().close();
-      KN.ui.toast("削除しました");
+      const back = change();
+      if (sheet) sheet().close();
+      KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: back } });
     } }];
   }
+  const putAt = (xs, at, x) => { if (!xs.some((y) => y.id === x.id)) xs.splice(Math.min(at, xs.length), 0, x); };
+  /** お店と、そのお店の価格。 */
+  const dropStore = (st, usage) => [{ title: "お店を削除しますか？", message: `「${st.name}」と、このお店で登録した${usage}件の価格が削除されます。` }, () => {
+    const all = store.get().stores, at = all.findIndex((x) => x.id === st.id), rec = all[at], mine = (pr) => pr.storeId === st.id;
+    const was = new Map(store.get().products.filter((p) => p.prices.some(mine)).map((p) => [p.id, p.prices]));
+    store.update((s) => {
+      s.stores = s.stores.filter((x) => x.id !== st.id);
+      s.products.forEach((p) => { if (was.has(p.id)) p.prices = p.prices.filter((pr) => !mine(pr)); });
+    });
+    return () => store.update((s) => {
+      putAt(s.stores, at, rec);
+      s.products.forEach((p) => (was.get(p.id) || []).forEach((pr, i) => { if (mine(pr)) putAt(p.prices, i, pr); }));
+    });
+  }];
+  /** カテゴリ。商品は「その他」へ（戻すときは、まだ「その他」に居るものだけ）。 */
+  const dropCategory = (cat, used) => [{ title: "カテゴリを削除しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを削除します。" }, () => {
+    const all = store.get().categories, at = all.findIndex((x) => x.id === cat.id), rec = all[at];
+    const mine = new Set(store.get().products.filter((p) => p.categoryId === cat.id).map((p) => p.id)), move = (s, a, b) => s.products.forEach((p) => { if (mine.has(p.id) && p.categoryId === a) p.categoryId = b; });
+    store.update((s) => { s.categories = s.categories.filter((x) => x.id !== cat.id); move(s, cat.id, store.OTHER_CATEGORY); });
+    return () => store.update((s) => { putAt(s.categories, at, rec); move(s, store.OTHER_CATEGORY, cat.id); });
+  }];
 
   /** お店の紙。`st` が null なら「足す」——**編集と同じ一枚**にします。
       名前だけ聞く小さな窓だと、色は足したあとでもう一度開いて選ぶことに
@@ -130,12 +152,7 @@
     const foot = node(html`<button class="btn btn-primary btn-block js-save">${st ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({
       title: st ? "お店を編集" : "お店を追加", content: body, footer: foot, guard: true, edit: !!st,
-      menu: st ? delMenu(() => h, {
-        title: "お店を削除しますか？", message: `「${st.name}」と、このお店で登録した${usage}件の価格が削除されます。`,
-      }, (s) => {
-        s.stores = s.stores.filter((x) => x.id !== st.id);
-        s.products.forEach((p) => { p.prices = p.prices.filter((pr) => pr.storeId !== st.id); });
-      }) : null,
+      menu: st ? delMenu(...dropStore(st, usage), () => h) : null,
     });
 
     foot.addEventListener("click", () => {
@@ -185,11 +202,12 @@
         </button>
       `);
       row.addEventListener("click", () => editCategory(c, used));
+      KN.ui.rowMenu(row, () => (used ? [{ icon: "tag", label: "商品を表示", onPick: () => KN.screens.prices.toCat(c.id) }] : []).concat(c.id !== store.OTHER_CATEGORY ? delMenu(...dropCategory(c, used)) : []));
       rows.append(row);
     });
 
     KN.reorder.attach(rows, {
-      item: ".manage-row",
+      item: ".manage-row", onStill: KN.ui.openRowMenu,
       onDrop: (from, to) => KN.reorder.applyOrder(cats, from, to, (s) => s.categories),
     });
 
@@ -231,12 +249,7 @@
 
     const foot = node(html`<button class="btn btn-primary btn-block">${cat ? "保存" : "追加"}</button>`);
     const h = KN.ui.sheet({ title: cat ? "カテゴリを編集" : "カテゴリを追加", content: body, footer: foot,
-      menu: cat && cat.id !== store.OTHER_CATEGORY ? delMenu(() => h, {
-        title: "カテゴリを削除しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを削除します。",
-      }, (s) => {
-        s.categories = s.categories.filter((x) => x.id !== cat.id);
-        s.products.forEach((p) => { if (p.categoryId === cat.id) p.categoryId = store.OTHER_CATEGORY; });
-      }) : null });
+      menu: cat && cat.id !== store.OTHER_CATEGORY ? delMenu(...dropCategory(cat, used), () => h) : null });
 
     foot.addEventListener("click", () => {
       const name = body.querySelector(".js-name").value.trim();

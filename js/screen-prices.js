@@ -69,9 +69,13 @@
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。 */
     KN.ui.wireSearch(els, () => renderBody(), (q) => { query = q; });
+    KN.ui.pressMenus(els.filter, ".chip", (chip) => shelfMenu(store.getCategory(chip.dataset.id)));
   }
 
-  async function createProduct() {
+  /** カテゴリの札・棚の見出しの長押し。 */
+  const shelfMenu = (cat) => KN.shopMenus.prices(cat, store.get().products.filter((p) => !p.archived && (!cat || p.categoryId === cat.id)), () => createProduct(cat && cat.id));
+
+  async function createProduct(categoryId) {
     const typed = await KN.ui.prompt({
       title: "商品を追加",
       label: "商品名",
@@ -88,7 +92,7 @@
       KN.productSheet.open(existing.id, { price });
       return;
     }
-    const p = store.addProduct({ name, categoryId: store.guessCategory(name) });
+    const p = store.addProduct({ name, categoryId: (typeof categoryId === "string" && categoryId) || store.guessCategory(name) });
     KN.motion.fire("save");
     KN.productSheet.open(p.id, { price });
   }
@@ -202,6 +206,7 @@
           </section>
         `);
         const listEl = group.querySelector(".product-list");
+        if (cat) KN.ui.pressMenu(group.querySelector(".shelf-head"), () => shelfMenu(cat));
         rows.forEach((p) => listEl.append(productCard(p)));
         wireReorder(listEl, key);
         els.body.append(group);
@@ -457,5 +462,8 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.prices = { mount, render, dockButton, add: createProduct, toggleListed, toggleArchived };
+  /** 設定の「カテゴリ」から：その棚だけにして価格へ。 */
+  function toCat(id) { categoryFilter = id; KN.screens.social.toTab("prices"); }
+
+  KN.screens.prices = { mount, render, dockButton, add: createProduct, toCat, toggleListed, toggleArchived };
 })();

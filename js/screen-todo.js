@@ -2832,6 +2832,7 @@
   function lineMenus(el) {
     el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(b, () => rowMenuOf(b.dataset.id, b)));
     el.querySelectorAll(".js-social[data-sid]").forEach((b) => KN.ui.rowMenu(b, () => KN.socialDaily.menu(b.dataset.sid)));
+    KN.ui.rowMenus(el, ".js-day, .wk-evs", (b) => KN.quick.cell("todo", b.dataset.day));   // 日付と、その日の空いた所
     KN.ui.holdMenu(el);
     return el;
   }

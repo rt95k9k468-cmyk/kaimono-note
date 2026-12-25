@@ -3292,6 +3292,8 @@
 
   KN.screens.notes = { mount, render, prepare, onEnter: entered, dockButton, again, onLeave, open: openNote, makeAsk, colorOf, inkOf, ink, COLORS: TAG_COLORS, COLOR_NAMES,
     pick: pickNote, asks, sages, answer, newBook, think,
+    /** ノートブック（"nb"）・タグの長押しの候補（設定の一覧の行）。 */
+    labelMenu: (kind, name) => { KN.app.ready("notes"); return kind === "nb" ? menus().book(name) : menus().tag(name); },
     /** 最近直したノート（見開きの右の頁）。鍵のあいだ・読めないあいだは空。 */
     recent: (k) => (N().state() === "on" && !(KN.lock && KN.lock.hides("notes")) ? recentOf(N().list(), k) : []), headOf };
 })();

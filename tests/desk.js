@@ -269,9 +269,19 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.waitForFunction(() => document.documentElement.dataset.screen === "list", null, { timeout: 3000 }).catch(() => {});
   await wait(500);
 
+  /* まとめて選ぶ：Ctrl を押しながらの一押しで始まる。道具の帯は一覧の下だけ（右の段に掛けない）。 */
+  await page.locator("#screen-list .item-wrap[data-item-id] .item-body").first().click({ modifiers: ["Control"] });
+  await wait(400);
+  const strip = () => page.evaluate(() => { const b = document.querySelector(".pickbar:not(.is-off)"), r = document.querySelector("#screen-list .pick-row");
+    return b && r ? [b.getBoundingClientRect().left, b.getBoundingClientRect().right, r.getBoundingClientRect().right].map(Math.round) : []; });
+  const wide0 = await strip();
   /* 左の列を畳む（⌘\・Ctrl+\）。 */
   await page.keyboard.press("Control+Backslash");
   await wait(500);
+  const wide1 = await strip();
+  t.check("まとめて選ぶの帯は一覧の下だけ。左の列を畳むと付いて動く", wide0[0] === 256 && wide1[0] === 64 && [wide0, wide1].every((x) => x[1] === x[2]), JSON.stringify([wide0, wide1]));
+  await page.keyboard.press("Escape");
+  await wait(300);
   const folded = await page.evaluate(() => ({ bar: Math.round(document.getElementById("tabbar").getBoundingClientRect().width),
     scr: Math.round(document.getElementById("screen-list").getBoundingClientRect().left),
     label: getComputedStyle(document.querySelector(".tab-todo .tab-label")).display,
