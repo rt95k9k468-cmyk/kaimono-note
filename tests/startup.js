@@ -47,6 +47,19 @@ const { open, checker } = require("./lib");
   console.log(`  長い仕事: [${r.long.join(", ")}] ms（合計 ${total}・最大 ${Math.max(0, ...r.long)}）`);
   console.log(`  読んだ js: ${loaded.length} 本・最初に描けたのは ${r.fcp}ms`);
 
+  c.check("欄は、書いてなければ自動入力の候補を出させない（書いてあれば、そのまま）", await page.evaluate(() => { const { html, node, frag } = KN.util;
+    return [...node(html`<div><input><textarea></textarea><input autocomplete="tel"></div>`).children].concat([...frag(html`<input>`).children]).map((x) => x.autocomplete).join() === "off,off,tel,off"; }));
+
+  /* 頁が来るまでの一枚（暗い面だけ。index.html）：寸法が一画素でも違うと iPhone は使わないので、名前・寸法・当てる端末・地の色を照らす。 */
+  {
+    const fs = require("fs"), path = require("path"), root = path.join(__dirname, ".."), top = fs.readFileSync(path.join(root, "index.html"), "utf8");
+    const bg = /theme-color" content="#(\w{6})" media="\(prefers-color-scheme: dark\)"/.exec(top)[1];
+    const bad = [...top.matchAll(/<link rel="apple-touch-startup-image" media="([^"]*)" href="([^"]*)">/g)].filter(([, media, href]) => {
+      const b = fs.readFileSync(path.join(root, href)), n = (k) => +new RegExp(`${k}: (\\d+)`).exec(media)[1], w = b.readUInt32BE(16), h = b.readUInt32BE(20), k = n("device-pixel-ratio");
+      return !(media.includes("prefers-color-scheme: dark") && w === n("device-width") * k && h === n("device-height") * k && href.includes(`-${w}x${h}.`) && b.subarray(41, 44).toString("hex") === bg);
+    });
+    c.check("起動の一枚：寸法が端末とちょうど合い、暗い面の地の色", !bad.length && top.includes("apple-touch-startup-image"), bad.map((x) => x[2]).join());
+  }
   c.check("起動でエラーが出ない", errors.length === 0, errors.join("\n"));
   c.check("色つきの絵（icons-v2.js）は無い", !loaded.includes("icons-v2.js") && !r.v2);
   c.check("絵の語彙（icon-system.js）は無い", !loaded.includes("icon-system.js") && !r.sys);

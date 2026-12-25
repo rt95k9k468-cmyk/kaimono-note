@@ -49,14 +49,19 @@
         tpl.content.childElementCount, tpl.content.firstElementChild
       );
     }
-    return tpl.content.firstElementChild;
+    return plain(tpl.content).firstElementChild;
+  }
+  /** 欄は、書いてなければ自動入力の候補（連絡先・合言葉）を出させない。 */
+  function plain(top) {
+    top.querySelectorAll("input:not([autocomplete]), textarea:not([autocomplete])").forEach((x) => { x.autocomplete = "off"; });
+    return top;
   }
 
   /** Build a document fragment (multiple roots) from a template result. */
   function frag(h) {
     const tpl = document.createElement("template");
     tpl.innerHTML = String(h);
-    return tpl.content;
+    return plain(tpl.content);
   }
 
   /* ---------- ids & misc ---------- */
