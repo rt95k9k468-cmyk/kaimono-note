@@ -138,6 +138,7 @@ const { open, checker, toShop } = require("./lib.js");
     ["並べ替え一", "並べ替え二", "並べ替え三", "並べ替え四"].reverse().forEach((title) => S.addTodo({ title, due: d }));
   });
   await page.click('.tab[data-tab="todo"]');
+  await page.waitForFunction(() => [...document.querySelectorAll("#screen-todo .item-wrap")].some((x) => /並べ替え一/.test(x.textContent)), null, { timeout: 5000 }).catch(() => {});
   await wait(800);
   const trow = await page.evaluate(() => {
     const w = [...document.querySelectorAll("#screen-todo .item-wrap")].find((x) => /並べ替え一/.test(x.textContent));
@@ -145,7 +146,7 @@ const { open, checker, toShop } = require("./lib.js");
     const r = w.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
   });
-  c.check("やることの一覧に並べ替えの行がある", !!trow);
+  c.check("やることの一覧に並べ替えの行がある", !!trow, trow ? "" : await page.evaluate(() => JSON.stringify({ at: (document.querySelector(".tab[aria-current], .tab.is-active") || {}).textContent, drag: KN.reorder.isActive(), tl: KN.store.get().settings.todoTimeline, rows: [...document.querySelectorAll("#screen-todo .item-wrap")].length, sheets: document.querySelectorAll(".sheet.is-open").length })));
   if (trow) {
     await page.mouse.move(trow.x, trow.y);
     await page.mouse.down();
@@ -475,6 +476,7 @@ const { open, checker, toShop } = require("./lib.js");
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
   await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
   await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
+  await tp.evaluate(() => { const r = document.querySelector("#screen-todo .sd-row[data-key] .sd-hit"); if (r) r.scrollIntoView({ block: "center" }); }); await wait(400);   // 上の表が長い日は、行が画面の下に出る
   const born = await press1(await spotOf("#screen-todo .sd-row[data-key] .sd-hit"));
   /* 自分で入れた会う予定：今日の表の行でも、social の記録の行でも同じ小窓。 */
   const mine = await tp.evaluate(() => { const U = KN.util, L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の子"); return [L.add("interactions", { date: U.todayKey(), planned: true, personIds: [p.id], summary: "見本の食事" }), L.add("interactions", { date: U.shiftDay(U.todayKey(), -1), personIds: [p.id], summary: "見本の散歩" })].map((x) => (x && x.id) || x); });

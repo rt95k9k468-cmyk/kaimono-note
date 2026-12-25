@@ -65,14 +65,28 @@ const away = async (page, tab) => {
     await away(page, "todo");
     await away(page, "list");
 
-    /* ---- やること ---- */
-    const tl = await record(page, `
+    /* ---- やること ----
+       帯の棒は CSS の動き＝本物の時間で進むので、止めた時計の record では測れない（速い機械では、始まる前に測り終えて 0 のまま。
+       12月25日、毎日の全部）。頁の時計を止めたまま、紙の中の動きをぜんぶ止めて、時刻を自分で送って読む。 */
+    await page.clock.pauseAt(AT);
+    await page.click('.tab[data-tab="todo"]');
+    await page.clock.runFor(60);
+    const tlf = await page.evaluate(() => {
       const s = document.querySelector("#screen-todo.is-m-arrive .day-slide:not(.is-peek)");
-      if (!s) return null;
+      if (!s) return [];
       const x = (q) => Math.round(s.querySelector(q).getBoundingClientRect().left - s.getBoundingClientRect().left);   // 紙から（席を移る横の流れは入れない）
-      return { h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), chip: x(".tl-row.is-live .tl-chip") };
-    `, '.tab[data-tab="todo"]');
-    const tlf = tl.filter(Boolean), hs = tlf.map((f) => f.h[0]), full = hs[hs.length - 1];
+      const all = document.getAnimations().filter((a) => a.effect && s.contains(a.effect.target)), end = Math.max(0, ...all.map((a) => a.effect.getComputedTiming().endTime));
+      all.forEach((a) => a.pause());
+      const out = [];
+      for (let k = 0; end && k <= 24; k++) {
+        all.forEach((a) => { a.currentTime = end * k / 24; });
+        out.push({ h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), chip: x(".tl-row.is-live .tl-chip") });
+      }
+      all.forEach((a) => a.finish());
+      return out;
+    });
+    await page.clock.resume();
+    const hs = tlf.map((f) => f.h[0]), full = hs[hs.length - 1];
     t.check("やること：記録できた", tlf.length > 20 && tlf[0].h.length === 3, String(tlf.length));
     t.check("帯の棒は下から伸びる（減らない・途中がいくつも出る・着いたら満ちる）", hs[0] < full / 2 && hs.every((h, i) => !i || h >= hs[i - 1] - 0.01)
       && new Set(hs.map((h) => h.toFixed(1))).size > 5 && full > 10, hs.map((h) => h.toFixed(1)).join(","));
