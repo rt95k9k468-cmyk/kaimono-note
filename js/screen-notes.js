@@ -994,11 +994,12 @@
     if (yet.length) box.append(secTitle("これから考える"), listOf("is-yet", yet));
   }
 
-  /** 問いの面へ（daily の思考のホームの札から）。 */
-  function asks() {
-    if (page().k === "ask") { renderBody(0); return; }
-    go({ k: "ask" });
+  /** 問い・先哲の面へ（archive の考える・帯の席の近道から）。 */
+  function toFace(k) {
+    if (page().k === k) { renderBody(0); return; }
+    go({ k });
   }
+  const asks = () => toFace("ask"), sages = () => toFace("sage");
 
   /** 面を降りる・戻る。降りる前の送りを持っておき、戻ったらそこへ。 */
   /** fly … 本棚の表紙が飛んでくる（面は寄せずに、行が上から順に入る）。 */
@@ -3252,7 +3253,7 @@
   function entered() { owedNewest = true; openNewest(); }
 
   KN.screens.notes = { mount, render, prepare, onEnter: entered, dockButton, again, onLeave, open: openNote, makeAsk, colorOf, inkOf, ink, COLORS: TAG_COLORS, COLOR_NAMES,
-    pick: pickNote, asks, answer, newBook, think,
+    pick: pickNote, asks, sages, answer, newBook, think,
     /** 最近直したノート（見開きの右の頁）。鍵のあいだ・読めないあいだは空。 */
     recent: (k) => (N().state() === "on" && !(KN.lock && KN.lock.hides("notes")) ? recentOf(N().list(), k) : []), headOf };
 })();

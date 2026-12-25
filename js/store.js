@@ -5457,10 +5457,10 @@
     });
   }
 
-  /** 偶然の一日（F6 の D1）：書いてある過ぎた日のどれか（except は除く）。無ければ null。数えない。 */
-  function archiveAny(except) {
+  /** 偶然の一日（F6 の D1）：書いてある過ぎた日のどれか（except は除く。ok … 絞るとき）。無ければ null。数えない。 */
+  function archiveAny(except, ok) {
     const today = todayKey();
-    const past = [...new Set(archive().days.filter((d) => String(d.memo || "").trim() || memoOut(d)).map((d) => d.date))]
+    const past = [...new Set(archive().days.filter((d) => (String(d.memo || "").trim() || memoOut(d)) && (!ok || ok(d))).map((d) => d.date))]
       .filter((d) => d && d < today && d !== except);
     return past.length ? past[Math.floor(Math.random() * past.length)] : null;
   }

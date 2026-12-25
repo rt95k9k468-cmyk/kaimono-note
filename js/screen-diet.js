@@ -4446,7 +4446,13 @@ distance=6.0km</pre>
       ? null : { year: d.getFullYear(), month: d.getMonth() };
   }
 
-  KN.screens.diet = { mount, render: renderOutside, dockButton, onEnter, day: curDay,
+  /** その日へ（払ったのと同じにめくって。めくれなければ組み直す）。 */
+  function goDay(day) {
+    if (day === curDay() || KN.daySwipe.flipIn(root, 0, day)) return;
+    U.dayShare.set(day);
+    render();
+  }
+  KN.screens.diet = { mount, render: renderOutside, dockButton, onEnter, day: curDay, goDay,
     // 設定やテストから開けるように
     openWeightSheet, openMealMemoSheet, openGoalSheet, openSyncSheet, openDrinkSheet,
     // 前の名前でも開けるように（設定や、外から呼んでいるところのため）

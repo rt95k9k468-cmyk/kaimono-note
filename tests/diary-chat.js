@@ -541,7 +541,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
       under: !a || getComputedStyle(a).display === "none" || a.getBoundingClientRect().top >= p.querySelector(".arc-post-text").getBoundingClientRect().bottom - 1 };
   }));
   t.check("日付と育休の行だけの頭には、道具が無い", !acts[0].has && acts[1].has && acts[2].has, JSON.stringify(acts));
-  t.check("道具は 直す・写す・ノートへ移す（言葉の下）", acts[1].names === "編集・コピー・ノートに移動" && acts.every((a) => a.under), JSON.stringify(acts));
+  t.check("道具は 直す・写す・ノートへ移す・⋯（言葉の下）", acts[1].names === "編集・コピー・ノートに移動・" && acts.every((a) => a.under), JSON.stringify(acts));
   const one = await page.evaluate(async () => {
     let got = null;
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (s) => { got = s; return Promise.resolve(); } } });
@@ -744,6 +744,83 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const after = await page.textContent("#screen-archive .js-think-q");
     t.check("読み込み直すと今日の問いが替わる（出た問いは避ける）", before && after && before !== after
       && seen.length >= 1 && !seen.includes(after.normalize("NFKC").replace(/\s+/g, "").replace(/\?+$/, "")), JSON.stringify([before, after, seen.length]));
+  }
+
+  /* 長押しの候補（js/archive-menus.js・docs/screens-nav.md「長押しの候補」）：一件の ⋯ と左の時刻、事実の行、書く口。 */
+  {
+    await toToday();
+    const base = tag("2026.10.06（火）\n\n08:10\nひとつめ\n続きの行\n\n09:20\nふたつめ");
+    await setMemo(base);
+    await page.waitForTimeout(300);
+    const pick = async (label) => { await page.locator(".note-pop.is-open .note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(450); };
+    const back = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(350); };
+    const more = async (k) => { await page.evaluate((i) => { const p = document.querySelector(`#screen-archive .arc-post[data-k="${i}"]`);
+      if (!p.classList.contains("is-tools")) p.querySelector(".arc-post-text").click(); }, k); await page.waitForTimeout(350);
+      await page.locator(`#screen-archive .arc-post[data-k="${k}"] .js-post-more`).click(); await page.waitForSelector(".note-pop.is-open .note-pop-item"); };
+    await more(1);
+    const items = await page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => x.textContent.trim()));
+    t.check("一件の ⋯：時刻・よかったこと・やること・削除（出ている道具は繰り返さない）", ["時刻を変更", "よかったことにする", "やることに追加", "削除"].every((l) => items.some((x) => x.startsWith(l))) && !items.includes("編集"), items.join());
+    await pick("よかったことにする");
+    const good = await memo();
+    t.check("よかったことにする：替わるのは頭の印だけ", good === base.replace("ひとつめ", "\u2063ひとつめ"), JSON.stringify(good));
+    await back();
+    t.check("元に戻すで、一字も違わず元の本文", (await memo()) === base);
+    await more(1);
+    await pick("時刻を変更");
+    await page.evaluate(() => [[0, 7], [1, 45]].forEach(([i, v]) => { const c = document.querySelectorAll(".note-pop.is-wheel .note-wheel")[i];
+      c.scrollTop = [...c.children].findIndex((r) => Number(r.dataset.v) === v) * 40; c.dispatchEvent(new Event("scroll")); }));
+    await page.waitForTimeout(300);
+    await page.click(".note-pop.is-wheel .when-ok");
+    await page.waitForTimeout(400);
+    t.check("時刻を変更：替わるのは時刻の行だけ", (await memo()) === base.replace("08:10", "07:45"), JSON.stringify(await memo()));
+    await back();
+    await more(1);
+    await pick("削除");
+    t.check("削除：その一件だけ外れる", (await memo()) === tag("2026.10.06（火）\n\n09:20\nふたつめ"), JSON.stringify(await memo()));
+    await back();
+    t.check("削除も元に戻せる", (await memo()) === base);
+    await more(2);
+    await pick("やることに追加");
+    t.check("やることに追加：一行目が題に入った紙", await page.evaluate(() => { const e = document.querySelector(".sheet.is-open textarea[aria-label='やること']"); return !!e && e.value === "ふたつめ"; }));
+    await page.evaluate(() => { const e = document.querySelector(".sheet.is-open textarea[aria-label='やること']"); e.value = ""; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    for (let i = 0; i < 3 && await page.$(".sheet.is-open"); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }   // 一度目は欄を離れるだけ
+
+    /* 指で押さえる：左の時刻は小窓、本文の字は端末の字選びのまま。 */
+    const cdp = await page.context().newCDPSession(page);
+    const hold = async (sel) => {
+      const b = await page.$eval(sel, (e) => { e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 }; });
+      await page.waitForTimeout(150);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [b] });
+      await page.waitForTimeout(760);
+      const got = await page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => x.textContent.trim()));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(150);
+      return got;
+    };
+    const shut = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".note-pop")); };
+    const at = await hold('#screen-archive .arc-post[data-k="1"] .arc-post-at');
+    t.check("左の時刻の長押し：編集・コピー・ノートへ と、⋯ と同じ候補", at.slice(0, 3).join() === "編集,コピー,ノートへ" && at.includes("削除"), at.join());
+    await shut();
+    const tx = await hold('#screen-archive .arc-post[data-k="1"] .arc-post-text');
+    t.check("本文の字の長押しでは小窓を出さない", tx.length === 0, tx.join());
+    await page.evaluate(() => { const s = getSelection(); if (s) s.removeAllRanges(); });
+    await shut().catch(() => {});
+    const w = await hold("#screen-archive .js-desk-write");
+    t.check("書く口の長押し：時刻・よかったこと・昨日", ["時刻を指定して書く", "よかったことを書く", "昨日の日記を書く"].every((l) => w.includes(l)), w.join());
+    await pick("よかったことを書く");
+    await page.locator(".sheet.is-open .js-memo").fill("晴れた");
+    await page.waitForTimeout(700);
+    await page.locator(".sheet.is-open .js-ok").click();
+    await page.waitForTimeout(700);
+    t.check("よかったことを書く：印の付いた一件が足される", /\n\u2063晴れた$/.test(await memo()), JSON.stringify((await memo()).slice(-30)));
+    /* 押しても何も起きなかった体重・食事の行も、その日の health へ。 */
+    await page.evaluate((d) => KN.store.addWeight({ day: d, time: "07:00", kg: 60.2 }), day);
+    await page.waitForTimeout(350);
+    await page.locator("#screen-archive .pg-row.is-fact", { hasText: "体重" }).first().click();
+    await page.waitForTimeout(700);
+    t.check("体重の行を押すと、その日の health", await page.evaluate((d) => KN.app.activeScreen() === "diet" && KN.screens.diet.day() === d, day));
+    await page.evaluate(() => KN.app.showScreen("archive"));
+    await page.waitForTimeout(400);
   }
 
   /* C8（総点検）：特大・375px で書く口の字が折れても、一字だけ次の行に残さない（二行に均す）。 */

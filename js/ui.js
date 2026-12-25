@@ -1966,19 +1966,33 @@
   /** 開いている小窓を全部閉じる（画面を移るとき。帯は覆いより手前なので、覆いが受けない）。 */
   function closePops() { pops.slice().reverse().forEach((c) => c()); }
 
-  /** 「⋯」の中身を、押した ⋯ のすぐ下に縦に並べる。選ぶか外を押すと閉じる。 */
+  /** 「⋯」の中身を、押した ⋯ のすぐ下に縦に並べる。選ぶか外を押すと閉じる。
+      { head } は題の一行（何についてか、口から分からないときだけ）。{ cells } は横に並ぶ近い選択肢（日の送り先・三つから一つ。五つまで。
+      字と小さな添え書きだけ。on は、いまのもの）。 */
   function popMenu(anchor, items, at, row) {   // row … 行の小窓。出ているあいだ、その行を沈めておく
     const p = popOver(anchor, { role: "menu", side: at ? "left" : "right", at, onClose: row && (() => row.classList.remove("has-menu")) });
     if (row) row.classList.add("has-menu");
+    const wire = (b, it) => b.addEventListener("click", () => {
+      KN.motion.fire("select");
+      p.close();
+      it.onPick();
+    });
     (items || []).forEach((it, i, all) => {
+      if (it.head) { p.el.append(node(html`<p class="note-pop-head">${it.head}</p>`)); return; }
+      if (it.cells) {
+        const box = node(html`<div class="note-pop-cells ${i ? "has-line" : ""}" role="group"></div>`);
+        it.cells.forEach((c) => {
+          const b = node(html`<button class="note-pop-item is-cell" role="${c.on == null ? "menuitem" : "menuitemradio"}" ${c.on == null ? "" : KN.util.raw(`aria-checked="${!!c.on}"`)}><span>${c.label}</span>${c.sub ? html`<small>${c.sub}</small>` : ""}</button>`);
+          wire(b, c);
+          box.append(b);
+        });
+        p.el.append(box);
+        return;
+      }
       const label = typeof it.label === "function" ? it.label() : it.label, cut = i && (it.line || (it.danger && !all[i - 1].danger));   // 組の境（line）と、消す行の前に一本
       const b = node(html`
         <button class="note-pop-item ${it.danger ? "is-danger" : ""} ${cut ? "has-line" : ""}" role="menuitem">${it.icon ? icon(it.icon) : ""}<span class="note-pop-main"><span>${label}</span>${it.sub ? html`<small class="note-pop-sub">${it.sub}</small>` : ""}</span></button>`);
-      b.addEventListener("click", () => {
-        KN.motion.fire("select");
-        p.close();
-        it.onPick();
-      });
+      wire(b, it);
       p.el.append(b);
     });
     p.place();
@@ -2059,9 +2073,18 @@
     ["pointercancel", "pointerleave"].forEach((k) => box.addEventListener(k, stop));
   }
 
-  /** ‹ を押さえると、来た道の一覧（近い順。純正の戻る釦と同じ）。選べば、そこまで一度に戻る。way() … [{ label, onPick }]。
-      マウスは右クリック。 */
-  function wayBack(btn, way) { rowMenu(btn, way); holdMenu(btn); }
+  /** 一つの釦・札の長押し（マウスは右クリック）：その物にできることの小窓。押したときの働きは今のまま。 */
+  function pressMenu(el, items) { rowMenu(el, items); holdMenu(el); }
+  /** 升目（暦の日）の長押し：box の中の sel を押さえると items(升)。升ごとの見張りは、はじめて押さえたときに付ける（月は42升）。 */
+  function pressMenus(box, sel, items) {
+    box.addEventListener("pointerdown", (e) => {
+      const c = e.target.closest && e.target.closest(sel);
+      if (c && box.contains(c) && !MENUS.has(c)) rowMenu(c, () => items(c));
+    }, true);
+    holdMenu(box);
+  }
+  /** ‹ を押さえると、来た道の一覧（近い順。純正の戻る釦と同じ）。選べば、そこまで一度に戻る。way() … [{ label, onPick }]。 */
+  const wayBack = pressMenu;
 
   /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
       開いたまま。id … その指の pointerId。from … 開いた小窓の中で触れた行（行から行へ滑らせられる）。 */
@@ -3600,7 +3623,7 @@
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
-    swipeActions, wireSearch, focusNow, pressAt, wayBack,
+    swipeActions, wireSearch, focusNow, pressAt, wayBack, pressMenu, pressMenus,
     burst, strike, unstrike, flipRows, keepCursor, inWindow, sendToDay, parkSearch, revealSearch, ride,
   };
 })();

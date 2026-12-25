@@ -354,6 +354,7 @@
            返事なので、行き先が変わったかどうかとは別。 */
         KN.motion.fire("poke", btn.querySelector(".tab-ico-face"));
       });
+      KN.ui.pressMenu(btn, () => KN.quick.tab(t.id));   // 席の近道（js/quick.js）
       bar.append(btn);
     });
 
@@ -1918,6 +1919,7 @@
     setTimeout(() => menu.remove(), 260);
   }
 
+  KN.app.ready = ensureMounted;   // 席は移らずに、その席の紙だけ開くとき（js/quick.js）
   KN.app.fabMenu = fabMenu;
   KN.app.closeFabMenu = closeFabMenu;
 

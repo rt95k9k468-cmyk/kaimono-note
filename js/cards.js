@@ -163,6 +163,17 @@
     KN.ui.toast("「先哲の言葉」に追加しました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
   }
 
+  /** 一枚を押さえたとき（js/ui.js の pressMenu）。 */
+  function menuOf(v, done) {
+    const c = v.cur, text = [c.text, c.by, c.source && `— ${c.source}`].filter(Boolean).join("\n");
+    return [
+      { icon: "copy", label: "コピー", onPick: () => U.copy(text).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした")) },
+      navigator.share && { icon: "upload", label: "共有", onPick: () => { navigator.share({ text }).catch(() => {}); } },
+      { icon: "notes", label: "ノートに追加", onPick: () => { const t = take(v); done(); return t; } },
+      { icon: "rows", label: "先哲の言葉の一覧", line: true, onPick: () => { KN.app.showScreen("notes"); KN.screens.notes.sages(); } },
+    ].filter(Boolean);
+  }
+
   /* 一枚の中身（紙と机で同じ組み）：原文だけ → 「考えたい」で解説と出典が下に開く（その場で広げる）。 */
   const cardHtml = (cls) => html`
     <div class="kc-card ${cls || ""}">
@@ -297,6 +308,7 @@
       paintDesk(el);
       return t;
     });
+    KN.ui.pressMenu(el.querySelector(".kc-card"), () => (deskV && deskV.cur ? menuOf(deskV, () => paintDesk(el)) : []));
     if (all) paintDesk(el);
     else load().then(() => { if (el.isConnected || el === deskEl) paintDesk(el); });
     return el;

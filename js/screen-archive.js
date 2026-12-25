@@ -623,6 +623,10 @@
       KN.motion.fire("select");
       openRead(b.dataset.day);
     }));
+    sec.querySelectorAll(".ima-page, [data-go]").forEach((b) => {
+      const its = () => (diaryShut() ? [] : menus().past(b.dataset.day || b.dataset.go, go || goHere));
+      if (b.dataset.go) KN.ui.pressMenu(b, its); else { KN.ui.rowMenu(b, its); KN.ui.pressMenu(b.querySelector(".ima-d"), its); }   // 文の字は、端末の字選び
+    });
     watchLong(sec);
     return sec;
   }
@@ -719,6 +723,7 @@
     if (pic) body.append(pic);
     const thumb = (d) => (!only && !diaryShut() && KN.dayPhoto ? KN.dayPhoto.frame(d, true) : null);
     const copyBtn = sec.querySelector(".js-log-copy");
+    if (copyBtn) KN.ui.pressMenu(copyBtn, () => menus().copies(only));
     if (copyBtn) copyBtn.addEventListener("click", () => {
       if (diaryShut()) { askDiary(); return; }   // 開けたら、もう一度押して写す
       if (bodyBlocked()) return;   // 写しから戻るはずの本文が、まだ入っていないことがある
@@ -1128,10 +1133,10 @@
   }
   /** でたらめに引く。最近出た問いと今の問いを避け、出尽くしたら今の問いだけ避ける。 */
   function askPick(day, past, now) {
-    const seen = new Set(askSeenOf());
+    const seen = new Set(askSeenOf()), set = askSet(day, past);
     let other = 0;
     for (let i = 0; i < 80; i++) {
-      const n = Math.floor(Math.random() * 1e6) + 1, t = askOf(day, past, n).text;
+      const n = Math.floor(Math.random() * 1e6) + 1, t = askAt(set, n).text;
       if (!t || t === now) continue;
       if (!seen.has(askKey(t))) return n;
       other = other || n;
@@ -1144,7 +1149,18 @@
     if (askAway && Date.now() - askAway > 2 * 60 * 1000 && askRepaint) askRepaint();
     askAway = 0;
   });
-  function askOf(day, past, turn) {
+  /** 分け（問いの g。null は自分の問い）を決めて引く。無ければ 0。 */
+  function askWhere(day, past, g, now) {
+    const set = askSet(day, past);
+    for (let i = 0; i < 4000; i++) {
+      const n = Math.floor(Math.random() * 1e6) + 1, a = askAt(set, n);
+      if (a.text && a.text !== now && (g == null ? a.mine : !a.mine && a.g === g)) return n;
+    }
+    return 0;
+  }
+  const askOf = (day, past) => askAt(askSet(day, past), askTurns.get(day) || 0);
+  /** 引く先：元の並び（base）・自分の問い（mine）・日の種（h）。 */
+  function askSet(day, past) {
     const known = new Set((store.get().asks || []).map((a) => askKey(a.q)));
     const done = new Set(past.map((a) => askKey(a.text)));
     /* 一区切りにした問い（設定 askRest）は引かない。 */
@@ -1164,10 +1180,13 @@
     const mine = past.filter((a) => { const k = askKey(a.text); if (known.has(k) || seen.has(k) || rest[k]) return false; seen.add(k); return true; });
     let h = 0;
     for (const c of String(day)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    const k = h + (turn != null ? turn : askTurns.get(day) || 0);
+    return { base, mine, h };
+  }
+  function askAt({ base, mine, h }, turn) {
+    const k = h + turn;
     if (mine.length && k % 3 === 2) return { ...mine[Math.floor(k / 3) % mine.length], mine: true };
     const a = base[k % base.length] || {};
-    return { text: a.q || "", hint: a.hint || "", from: a.from || "" };
+    return { text: a.q || "", hint: a.hint || "", from: a.from || "", g: a.g || "" };
   }
 
   /** daily の冒頭：ノート・思考 の小さな札と、今日の問い。説明は書かない。日記を書く口は線の筆と＋。 */
@@ -1223,6 +1242,14 @@
       [q, ctx].forEach((x, i) => !x.hidden && x.animate([{ opacity: 0, translate: "0 8px" }, { opacity: 1, translate: "0 0" }],
         { ...t, delay: i * KN.motion.ms("--m-stagger") }));
     };
+    /* 押さえると：別の問い＝分けを選んで引く、考える＝問いそのものにできること。 */
+    KN.ui.pressMenu(el.querySelector(".js-think-other"), () => {
+      const set = askSet(day, past), gs = [...new Set(set.base.map((a) => a.g).filter(Boolean))].slice(0, 6);
+      const to = (g) => () => { const n = askWhere(day, past, g, cur.text); if (!n) return; askTurns.set(day, n); paint(); askSaw(cur.text); turnIn(); };
+      return [...gs.map((g) => ({ icon: "thought", label: g, onPick: to(g) })),
+        ...(set.mine.length ? [{ icon: "edit", label: "自分の問い", line: gs.length > 0, onPick: to(null) }] : [])];
+    });
+    KN.ui.pressMenu(el.querySelector(".js-think-today"), () => menus().ask(cur.text));
     /* 考えない：この問いを二度と引かない（設定 askNo。字と系統も持つ。問いの面の畳んだ段から戻せる）。 */
     if (cur.text) noBtn.addEventListener("click", () => {
       if (cur.mine) return;
@@ -1357,17 +1384,27 @@
   const pgTitles = (x) => (x.items || [x.item]).map((i) => i.title).join("、");
   /** 頁の事実の行（起床・就寝・体重・食事・済ませた・買った）。頁と書く紙の直前の行で同じもの。 */
   function pgFact(x) {
+    const f = x.f == null ? "" : U.raw(`data-f="${x.f}"`);   // 頁の行だけ（書く紙の前の行には付けない）
     switch (x.kind) {
-      case "wake": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0">${pgAt(x)}<span class="pg-body">起床${x.sleepMin != null ? `　睡眠 ${sleepLabel(x.sleepMin)}` : ""}</span></span>`;
-      case "sleep": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0">${pgAt(x)}<span class="pg-body">就寝</span></span>`;
-      case "weight": return html`<span class="pg-row is-fact">${pgAt(x)}<span class="pg-body">体重 ${x.kg}kg</span></span>`;
-      case "meal": return html`<span class="pg-row is-fact ${x.brk ? "is-brk" : ""}">${pgAt(x)}<span class="pg-body">${x.text}</span></span>`;
-      case "done": case "bought": return html`<button type="button" class="pg-row is-${x.kind} ${x.many ? "is-many" : ""} ${x.brk ? "is-brk" : ""}" data-src="${x.kind === "done" ? "todo" : "item"}"
+      case "wake": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0" ${f}>${pgAt(x)}<span class="pg-body">起床${x.sleepMin != null ? `　睡眠 ${sleepLabel(x.sleepMin)}` : ""}</span></span>`;
+      case "sleep": return html`<span class="pg-row is-fact is-times js-times" role="button" tabindex="0" ${f}>${pgAt(x)}<span class="pg-body">就寝</span></span>`;
+      case "weight": return html`<button type="button" class="pg-row is-fact is-times" data-src="health" ${f}>${pgAt(x)}<span class="pg-body">体重 ${x.kg}kg</span></button>`;
+      case "meal": return html`<button type="button" class="pg-row is-fact is-times ${x.brk ? "is-brk" : ""}" data-src="health" ${f}>${pgAt(x)}<span class="pg-body">${x.text}</span></button>`;
+      case "done": case "bought": return html`<button type="button" class="pg-row is-${x.kind} ${x.many ? "is-many" : ""} ${x.brk ? "is-brk" : ""}" data-src="${x.kind === "done" ? "todo" : "item"}" ${f}
           aria-label="${x.kind === "done" ? "完了したこと" : "買ったもの"} ${x.at} ${pgTitles(x)}">${pgAt(x)}<span class="pg-body">${icon(x.kind === "done" ? "check" : "cart")}<span class="pg-title">${pgTitles(x)}</span></span></button>`;
       default: return "";
     }
   }
 
+  let menuKit = null;
+  /** 長押しの候補（js/archive-menus.js）。 */
+  const menus = () => menuKit || (menuKit = KN.arcMenus({ openPost, openLogSheet, memoOf, diaryShut, askDiary, bodyBlocked, moveToNote, dailyCopyText, logged: wroteOn, render: () => render() }));
+  /** 小窓を開いているあいだに組み直されていたら、同じ場所の新しい行（次の小窓の口）。 */
+  const nowEl = (el, sel) => {
+    if (el.isConnected) return el;
+    const r = el.__box || (root && root.querySelector(".day-slide")), all = r ? [...r.querySelectorAll(sel)] : [];
+    return all.find((x) => x.textContent === el.textContent) || els.dayTitle;
+  };
   /** 左の列の日付（その日の刷り色の数字と曜、天気のある日は天気）。 */
   const dayCell = (key) => { const t = U.dayDate(key); return html`<span class="arc-log-day" data-ink="${U.inkOf(key)}"><b>${t ? String(t.getDate()) : ""}</b><i>${t ? U.weekdayJa(key) : ""}</i>${wxOf(key)}</span>`; };
 
@@ -1377,6 +1414,7 @@
   function chatRow(d, one) {
     const items = KN.diaryPosts.parse(d.memo || "");
     const list = pageOf(d, items);
+    list.forEach((x, i) => { x.f = i; });
     /* 一日ぶんの頁では、日付は頭が言う（天気のある日だけ、左の列に）。 */
     const cell = one && !wxOf(d.date) ? "" : dayCell(d.date);
     const post = (x, first) => {
@@ -1391,7 +1429,8 @@
             >${tools ? html`<span class="arc-post-acts"
               ><button type="button" class="arc-post-act js-post-edit">${icon("edit")}<span>編集</span></button
               ><button type="button" class="arc-post-act js-post-copy">${icon("copy")}<span>コピー</span></button
-              ><button type="button" class="arc-post-act js-post-move">${icon("notes")}<span>ノートに移動</span></button></span>` : ""}</span></span>`;
+              ><button type="button" class="arc-post-act js-post-move">${icon("notes")}<span>ノートに移動</span></button
+              ><button type="button" class="arc-post-act js-post-more" aria-label="その他の操作" aria-haspopup="menu">${icon("more")}</button></span>` : ""}</span></span>`;
     };
     const rows = list.filter((x) => x.zone !== "foot");
     const foot = list.filter((x) => x.zone === "foot").map((x) => x.kind === "steps" ? `歩数 ${Math.round(x.steps).toLocaleString()}歩`
@@ -1416,8 +1455,10 @@
     });
     row.querySelectorAll("button.pg-row[data-src]").forEach((el) => el.addEventListener("click", () => {
       KN.motion.fire("select");
-      toSource(el.dataset.src, d.date);
+      if (el.dataset.src === "health") menus().goHealth(d.date); else toSource(el.dataset.src, d.date);
     }));
+    /* 事実の行を押さえると、その事にできることの小窓（js/archive-menus.js）。 */
+    row.querySelectorAll(".pg-row[data-f]").forEach((el) => KN.ui.pressMenu(el, () => (diaryShut() ? [] : menus().fact(d.date, list[+el.dataset.f], () => nowEl(el, "[data-f]")))));
     /* 選んでいるあいだは押したことにしない（選んだそばから選択が消えないように）。 */
     const selecting = (el) => {
       const sel = window.getSelection && window.getSelection();
@@ -1450,6 +1491,11 @@
           KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした");
         });
       });
+      const more = el.querySelector(".js-post-more"), atEl = el.querySelector(".arc-post-at");
+      const at = () => nowEl(atEl || el, ".arc-post-at");
+      if (more) more.addEventListener("click", (e) => { e.stopPropagation(); KN.ui.popMenu(more, menus().post(d.date, x, at)); });
+      /* 左の時刻を押さえる・右クリック：一件の小窓。本文の字は、端末の字選びのまま。 */
+      if (more) { KN.ui.rowMenu(el, () => menus().post(d.date, x, at, true)); if (atEl) KN.ui.pressMenu(atEl, () => menus().post(d.date, x, at, true)); }
       const move = el.querySelector(".js-post-move");
       if (move) move.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1531,14 +1577,14 @@
 
   /** 書く紙の直前の行（構3・README 6.5）：頁と同じ組みを薄く、書く時刻までの全部（指で送って読める）。押せない。
       item … 直す一件（その前の行）。無ければ書く時刻まで（過ぎた日は頁の終わり）。鍵のあいだは組まない。 */
-  function ghostRows(day, item) {
+  function ghostRows(day, item, at) {
     if (diaryShut()) return "";
     const d = Object.assign({ date: day }, store.dayLog(day) || {});
     const list = pageOf(d, KN.diaryPosts.parse(d.memo || "")).filter((x) => x.zone === "time" || x.zone === "end");
-    const now = new Date(), min = now.getHours() * 60 + now.getMinutes();
+    const now = at || new Date(), min = now.getHours() * 60 + now.getMinutes();
     let cut = list.length;
     if (item) cut = Math.max(0, list.findIndex((x) => x.post && x.post.start === item.start));
-    else if (day === U.todayKey()) { const i = list.findIndex((x) => x.zone === "end" || x.kind === "sleep" || x.min > min); if (i >= 0) cut = i; }
+    else if (at || day === U.todayKey()) { const i = list.findIndex((x) => x.zone === "end" || x.kind === "sleep" || x.min > min); if (i >= 0) cut = i; }
     const two = list.slice(0, cut).map((x, i) => (i ? x : Object.assign({}, x, { showAt: true, brk: false })));
     if (!two.length) return "";
     const row = (x) => {
@@ -1556,7 +1602,7 @@
    * 打った先から残す（日記の紙と同じ：手が止まって 500ms、最初の一字から 3 秒まで）。
    * 直しても時刻の行は打ったときのまま。
    */
-  function openPost(day, item, seed) {
+  function openPost(day, item, seed, opts) {
     if (item && diaryShut()) { askDiary().then((ok) => { if (ok) openPost(day, item, seed); }); return; }
     if (bodyBlocked()) return;
     const P = KN.diaryPosts;
@@ -1571,15 +1617,18 @@
     if (!fresh && !P.still(memoOf(day), item)) { KN.ui.toast("日記が更新されていました"); render(); return; }
     /* 紙は頁と同じ組み（構3・README 6.5）：直前の行を薄く、いま書く行は時刻の列と枠の無い欄。
        よかったこと（docs/thinking.md）は帯の札で、この一件の印を付け外す（印は欄に見せない）。 */
-    const good = !fresh && P.isGood(item.text);
+    const good = fresh ? !!(opts && opts.good) : P.isGood(item.text);
+    /* 時刻を決めて書く（opts.at）。無ければ、打ち始めた時。 */
+    const fixed = fresh && opts && opts.at ? U.dayDate(day) : null;
+    if (fixed) fixed.setHours(+opts.at.slice(0, 2), +opts.at.slice(3, 5), 0, 0);
     /* 紙ぜんぶで：最初に書く前の本文と、最後に書いた本文（新しく書いて空にしたら、そっくり戻す）。 */
     let before = null, after = null;
     const atOf = (mk) => { const m = P.markOf(mk); return m ? `${m.date ? `${m.date} ` : ""}${m.at}` : ""; };
-    const atText = fresh ? atOf(P.mark(new Date(), day)) : item.mark ? atOf(item.mark) : "";
+    const atText = fresh ? atOf(P.mark(fixed || new Date(), day)) : item.mark ? atOf(item.mark) : "";
 
     const body = node(html`
       <div class="wr-page">
-        ${ghostRows(day, item)}
+        ${ghostRows(day, item, fixed)}
         <div class="pg-row wr-cur ${good ? "is-good" : ""}">
           <span class="pg-at arc-post-at wr-at ${atText.includes("/") ? "is-later" : ""}">${icon("sun")}<span class="js-at">${atText}</span></span>
           <label class="field arc-memo-field wr-field">
@@ -1593,7 +1642,7 @@
     KN.ui.fit(memo);
     memo.addEventListener("input", () => KN.ui.fit(memo));
     /* 時刻の列は打ち始めた時（開いてから分が替わっても）。 */
-    if (fresh) memo.addEventListener("input", () => { body.querySelector(".js-at").textContent = atOf(P.mark(new Date(), day)); }, { once: true });
+    if (fresh && !fixed) memo.addEventListener("input", () => { body.querySelector(".js-at").textContent = atOf(P.mark(new Date(), day)); }, { once: true });
 
     /* 書いた一件の、いまの場所。書いた場所にそのままあればそこ、無ければ同じ字の一件が一つだけのときその場所
        （同じ紙のもう一つの欄が前で長さを変えた）。どちらでもなければ -1。 */
@@ -1627,7 +1676,7 @@
         const m = memoOf(day);
         const w = p.wrote;
         if (!w) {
-          const mk = P.mark(started || new Date(), day);
+          const mk = P.mark(fixed || started || new Date(), day);
           /* 本文の無い日は、頭に日付と育休の行（日記の紙の下書きと同じもの。コピーが日付を言わないので）。 */
           const r = P.add(m, text, mk, m.trim() ? "" : dailyStamp(day));
           if (!r) return;
@@ -2050,6 +2099,7 @@
       </section>
     `);
     const face = el.querySelector(".arc-door-face");
+    KN.ui.pressMenu(face, () => menus().door(day, face));
     face.addEventListener("click", () => {
       KN.motion.fire("select");
       const on = face.getAttribute("aria-expanded") !== "true";
@@ -2071,7 +2121,7 @@
     const years = [...new Set([now].concat(shelfYears))].sort().reverse();
     const el = node(html`
       <section class="arc-shelf"><div>
-        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"${y === now ? KN.util.raw(' aria-current="true"') : ""}><b>${y}</b></button>`)}</div>
+        ${years.map((y) => html`<button type="button" class="arc-spine${y === now ? " is-now" : ""}" aria-haspopup="menu" data-year="${y}" data-c="${String(+y % 6)}" aria-label="${y}年"${y === now ? KN.util.raw(' aria-current="true"') : ""}><b>${y}</b></button>`)}</div>
       </section>
     `);
     el.querySelectorAll(".arc-spine").forEach((b) => b.addEventListener("click", () => {
@@ -2093,9 +2143,8 @@
   function anyDay(day) {
     if (day > U.todayKey() || S().showThen === false || diaryShut() || !store.archiveAny(day)) return null;
     const any = node(html`<button type="button" class="btn btn-soft btn-sm arc-any">${icon("shuffle")}ランダムな1日</button>`);
-    any.addEventListener("click", () => {
-      KN.motion.fire("select");
-      const was = focusDay(), to = store.archiveAny(was);
+    const go = (pick) => {
+      const was = focusDay(), to = pick || store.archiveAny(was);
       goToDay(to);
       /* ぱらぱら（構7③・css の kn-riffle）。印は払い終えたら外す（席を戻るとまためくれる） */
       const c = to && !KN.motion.still() && els.body.querySelector(".day-car");
@@ -2103,7 +2152,9 @@
         c.dataset.riffle = to < was ? "back" : "fwd";
         c.onanimationend = c.onanimationcancel = (e) => e.target !== c && e.pseudoElement && delete c.dataset.riffle;
       }
-    });
+    };
+    any.addEventListener("click", () => { KN.motion.fire("select"); go(); });
+    KN.ui.pressMenu(any, () => menus().any(focusDay(), go));
     return any;
   }
 
@@ -2125,6 +2176,9 @@
       if (chatView()) openPost(day, null);
       else openLogSheet(day);
     });
+    KN.ui.pressMenu(el.querySelector(".js-desk-write"), () => (diaryShut() || !chatView() ? [] : menus().write(day, () => nowEl(el.querySelector(".js-desk-write"), ".js-desk-write"))));
+    KN.ui.pressMenu(el.querySelector(".js-desk-copy"), () => menus().copies(day));
+    KN.ui.pressMenu(el.querySelector(".js-desk-think"), () => menus().ask(""));
     el.querySelector(".js-desk-think").addEventListener("click", () => {
       KN.motion.fire("select");
       KN.app.showScreen("notes");

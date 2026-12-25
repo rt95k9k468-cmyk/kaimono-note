@@ -4071,6 +4071,14 @@ textarea.note-title-in {
 .note-pop-item.is-danger { color: var(--c-danger); }
 .note-pop-main { display: flex; flex-direction: column; min-width: 0; }
 .note-pop-sub { font-size: var(--fs-sm); color: var(--c-text-2); }
+.note-pop-head { margin: 0; padding: var(--sp-2) var(--sp-4) var(--sp-1); font-size: var(--fs-sm); color: var(--c-text-2); }
+/* 横に並ぶ近い選択肢（日の送り先・三つから一つ）。字と小さな添え書き。いまのものは墨で塗る。 */
+.note-pop-cells { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(58px, 1fr); }
+.note-pop-cells.has-line { border-top: 1px solid var(--c-border); }
+.note-pop-cells + .note-pop-item { border-top: 1px solid var(--c-border); }
+.note-pop-item.is-cell { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: var(--sp-1); text-align: center; white-space: nowrap; }
+.note-pop-item.is-cell small { font: 500 var(--fs-sm)/1.2 var(--font-num); color: var(--c-text-2); }
+.note-pop-item.is-cell[aria-checked="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 /* いつ書いたか（作った日時）。題のすぐ下に小さく。 */
 button.note-when { min-height: 32px; padding: 0; text-align: left; }
 button.note-when:active { opacity: var(--press-fade); }
@@ -4225,6 +4233,7 @@ button.note-when:active { opacity: var(--press-fade); }
 }
 /* 行の小窓が出ているあいだ、どの行のものかが見えるように沈めたまま（ui.js の popMenu）。 */
 .has-menu { background-color: var(--press-sink) !important; --sunk: color-mix(in srgb, var(--c-text) 10%, transparent); }
+.topbar .has-menu { background-color: color-mix(in srgb, var(--head-ink) 20%, transparent) !important; }   /* 写真の上：白い字が沈まない */
 /* 板や地を持つ行は行の地が隠れるので、題の的に重ねて沈める。 */
 .tl-row:is(.is-live, .is-ev, .is-whole) > .tl-item > .tl-open::after { background: var(--sunk, none); transition: background 0s var(--m-press); }
 /* 長さを引く（js の sizeLift）：下の端だけが指につく。伸びたぶんは下の余白で打ち消し、ほかの行は動かさない。 */

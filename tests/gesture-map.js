@@ -133,6 +133,52 @@ const touch = (cdp) => async (x, y, dx) => {
   c.check("「写す」で同じ題がもう一つ", await page.evaluate((n) => KN.store.get().todos.length === n + 1
     && KN.store.get().todos.filter((x) => x.title === "時間割の試し").length === 2, n0));
 
+  /* どの席にもある物の長押し（js/quick.js・docs/screens-nav.md「長押しの候補」）。 */
+  const esc = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".note-pop, .note-pop-cover")); await page.waitForTimeout(100); };
+  const now = () => page.evaluate(() => KN.app.activeScreen());
+  const choose = async (label) => { await page.locator(".note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(900); };
+  await page.evaluate(() => KN.app.showScreen("archive"));
+  await page.waitForTimeout(700);
+  const near = { archive: "日記を書く", notes: "新しいノート", todo: "やることを追加", social: "買うもの", diet: "食事を記録" };
+  for (const id of Object.keys(near)) {
+    const xs = await holdAt(`.tab[data-tab="${id}"]`);
+    c.check(`帯の席の近道（${id}）：四つまで、指に近い下がいちばん使うもの・席は移らない`, xs.length >= 2 && xs.length <= 4 && xs[xs.length - 1] === near[id] && await now() === "archive", xs.join());
+    await esc();
+  }
+  await holdAt('.tab[data-tab="diet"]');
+  await choose("体重を記録");
+  c.check("近道の「体重を記録」：席は移らず、紙だけ開く", await now() === "archive" && !!(await page.$(".sheet.is-open")));
+  await page.evaluate(() => { document.activeElement.blur(); document.querySelector(".sheet.is-open .js-close, .sheet.is-open .js-cancel").click(); });
+  await page.waitForTimeout(700);
+  await holdAt('.tab[data-tab="archive"]');
+  await choose("昨日の日記");
+  c.check("近道の「昨日の日記」で、昨日の頁", await page.evaluate((k) => KN.app.activeScreen() === "archive" && KN.screens.archive.day() === k, yk));
+  const far = await holdAt("#head .js-day-title");
+  c.check("題の長押し：今日・1週間前・1か月前・1年前（いる日は出さない）", ["今日", "1週間前", "1か月前", "1年前"].every((x) => far.some((y) => y.startsWith(x))) && !far.some((x) => x.startsWith("昨日")), far.join());
+  await choose("1年前");
+  c.check("「1年前」で、同じ月日の一年前へ", await page.evaluate((k) => KN.screens.archive.day() === k, `${+yk.slice(0, 4) - 1}${yk.slice(4)}`), await page.evaluate(() => KN.screens.archive.day()));
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(900);
+  await holdAt("#head .js-day-title");
+  await choose("今日");
+  c.check("離れた日の題の長押し：「今日」で今日へ", await page.evaluate((k) => KN.screens.todo.day() === k, today));
+  const cellSel = "#head .cal-day.is-today";
+  const cellAt = await holdAt(cellSel);
+  c.check("暦の日の長押し：その日に足す・同じ日をほかの席で（日は移らない）", cellAt.join() === "やることを追加,この日の日記,この日の健康,この日の買い物", cellAt.join());
+  await choose("この日の健康");
+  c.check("「この日の健康」で、同じ日の health", await now() === "diet" && await page.evaluate((k) => KN.screens.diet.day() === k, today));
+  await holdAt("#head .js-search-btn");
+  await choose("日付を選択");
+  c.check("虫めがねの長押し：日付を選択で暦の小窓", !!(await page.$(".note-pop.is-cal.is-open")));
+  await esc();
+  await holdAt("#head .js-settings");
+  await choose("ダーク");
+  c.check("歯車の長押し：外観をその場で", await page.evaluate(() => KN.store.get().settings.theme === "dark" && document.documentElement.dataset.theme === "dark"));
+  const gear = await holdAt("#head .js-settings");
+  c.check("歯車の長押し：いまの外観に印", await page.$eval('.note-pop-item[aria-checked="true"]', (e) => e.textContent.trim() === "ダーク"), gear.join());
+  await choose("health の設定");
+  c.check("歯車の長押し：この席の設定の一枚へ", await now() === "settings" && await page.evaluate(() => JSON.stringify(KN.screens.settings.where()).includes('"health"')), await page.evaluate(() => JSON.stringify(KN.screens.settings.where())));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

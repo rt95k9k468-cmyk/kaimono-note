@@ -7,6 +7,7 @@
       名前で呼ぶ関数・.call/.apply）、配列などの同期メソッドの引数（forEach・map ほか）、
       Promise の executor——推移的に。イベント・タイマー・then の中は起動のあとなので、たどらない。
       赤になったら：使う側を function 宣言にするか、値を使う道より上へ（2026年10月27日の総点検）。
+      同じ器で同じ名の関数を二度宣言するのも止める（後のものが黙って上書きする）。
    2. UTC の日付：`toISOString()`／`KN.util.today()` の頭10字は UTC の日（日本の朝0〜9時は前の日）。
       日の鍵は `dayKey()`／`todayKey()`（ローカル）で作る。いまは0か所——一つも許さない。 */
 const fs = require("fs");
@@ -170,6 +171,19 @@ const storeSrc = fs.readFileSync(path.join(ROOT, "js/store.js"), "utf8");
 const probed = storeSrc.replace(/function reconcile\(s\) \{/, "$& void TDZ_PROBE;").replace(/\}\)\(\);\s*$/, "const TDZ_PROBE = 1;\n})();\n");
 t.check("store.js の最後に const を足し、reconcile から読ませると赤になる",
   probed !== storeSrc && tdz(probed, "store.js").hits.some((h) => /TDZ_PROBE/.test(h)));
+
+/* 1c. 同じ器の中で、同じ名の関数を二度宣言しない。後のものが黙って上書きし、前の名で呼んでいた所が別の働きになる
+   （ui.js の hold を上書きして、押すたびに押した物へ長押しの見張りが足された）。 */
+function twice(code, file) {
+  const out = [], linter = new Linter({ configType: "flat" });
+  linter.verify(code, [{ languageOptions: { ecmaVersion: "latest", sourceType: "script" }, plugins: { k: { rules: { grab: { create: (ctx) => ({ Program() {
+    for (const s of ctx.sourceCode.scopeManager.scopes) for (const v of s.variables) if (v.defs.filter((d) => d.type === "FunctionName").length > 1) out.push(`${file}:${v.name}`);
+  } }) } } } }, rules: { "k/grab": "error" } }], file);
+  return out;
+}
+const dup = JS.flatMap((f) => twice(fs.readFileSync(path.join(ROOT, "js", f), "utf8"), f));
+t.check("同じ器の中で、同じ名の関数を二度宣言していない", dup.length === 0, dup.join(", "));
+t.check("わざと二度宣言すると赤になる", twice("(function(){ function a(){} function b(){ a(); } function a(x){} })();", "probe.js").length === 1);
 
 /* 2. js/ のどこにも UTC の日の切り出しが無い。 */
 const UTC_DAY = /(?:toISOString|util\.today|\btoday)\(\)\s*\.\s*(?:slice\(0,\s*10\)|substring\(0,\s*10\)|substr\(0,\s*10\)|split\(["']T["']\))/;

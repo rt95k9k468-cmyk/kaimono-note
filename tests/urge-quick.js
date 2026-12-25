@@ -33,6 +33,7 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   const openDrink = async () => {
     await page.click("#screen-diet .js-day-card .js-drink");
     await page.waitForSelector(".sheet.is-open .urge-bar");
+    await page.waitForFunction(() => !KN.motion.turning());   // 紙が出た直後の押しは捨てられる（重いと間に合わず揺れた）
   };
   const closeDrink = async () => { await page.click(".sheet.is-open .js-close"); await waitClosed(); };
   const openSheet = async () => {

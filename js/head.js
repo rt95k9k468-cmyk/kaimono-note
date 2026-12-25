@@ -98,6 +98,11 @@
       /* 歯車が半周まわる（base.css の「押した席の絵が応える」）。 */
       KN.motion.fire("poke", e.currentTarget);
     });
+    /* 押さえたとき（js/quick.js）：題は近い日へ、虫めがねは日付とペースト、歯車はこの席の設定と外観。 */
+    KN.ui.pressMenu(els.dayTitle, () => KN.quick.title(owner));
+    KN.ui.pressMenu(els.searchBtn, () => KN.quick.find(owner, els.searchBtn));
+    KN.ui.pressMenu(root.querySelector(".js-settings"), () => KN.quick.gear(owner));
+    KN.ui.pressMenus(els.cal, ".cal-day", (c) => KN.quick.cell(owner, c.dataset.day));
     /* 買うもの・価格の題と「今日へ戻る」の応えは、ここが持ちます（二つの
        画面は日を持たないので、暦と日はこのファイルの中にあります）。ほかの
        タブと同じく、持ち主でなければ黙ります。 */
