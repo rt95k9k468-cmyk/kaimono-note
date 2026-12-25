@@ -250,7 +250,7 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.click("#screen-list .item-wrap .item-name", { button: "right" });
   await wait(300);
   const listMenu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  t.check("右クリック（買うもの）：今回買う・買った・リストから外す・アーカイブ", listMenu.join() === "今回買う,購入済みにする,価格を記録,メモを追加,リストから外す,アーカイブ",
+  t.check("右クリック（買うもの）：今回買う・買った・リストから外す・アーカイブ", listMenu.join() === "今回買う,購入済みにする,価格を記録,メモを追加,リストから外す,アーカイブ,複数を選択",
     JSON.stringify(listMenu));
   await page.click(".note-pop-item >> text=今回買う");
   await wait(300);
