@@ -1819,4 +1819,5 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 @media (min-width: 840px) {
   .pickbar { position: fixed; left: var(--rail-w); right: calc(100vw - var(--pick-r, 100vw)); padding-bottom: 0; }
   .pickbar-t { height: 60px; }
+  .pick-root { --tabbar-space: 104px; }   /* 広い幅は下の帯が無いので、最後の行が帯に隠れないぶん */
 }

@@ -71,6 +71,7 @@
       const t = N().tree(), list = ids.map((id) => N().get(id)).filter(Boolean);
       const top = list.filter((n) => !t.path(n.id).some((p) => ids.includes(p.id)));
       const fav = list.length > 0 && list.every((n) => n.fav), tags0 = list.length ? list[0].tags.filter((v) => list.every((n) => n.tags.includes(v))) : [];
+      const out = send(() => list.map((n) => [n.title, KN.noteFormat.shared(n.body)].map((x) => String(x || "").trim()).filter(Boolean).join("\n")).join("\n\n"));
       const each = (xs, f) => { N().hold(true); xs.forEach(f); N().hold(false); };   // 組み直しは一度だけ
       return [
         { icon: "indent", label: "移動", onPick: (b) => k.pickNotebook(b, { notebook: list.every((n) => n.notebook === list[0].notebook) ? list[0].notebook : null }, (nb) => {
@@ -95,7 +96,7 @@
           end();
           did(fav ? "スターを外しました" : "スターを付けました", () => each(was, (id) => N().setFav(id, fav)));
         } },
-        send(() => list.map((n) => [n.title, KN.noteFormat.shared(n.body)].map((x) => String(x || "").trim()).filter(Boolean).join("\n")).join("\n\n")),
+        { ...out, onPick: () => { out.onPick(); end(); } },
         { icon: "trash", label: "削除", danger: true, onPick: () => {
           const gone = top.map((n) => n.id);
           each(gone, (id) => N().remove(id));

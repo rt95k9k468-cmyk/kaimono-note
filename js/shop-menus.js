@@ -78,12 +78,12 @@
 
   /** 何品か選んだとき（js/pick-many.js）。end … 選び終える。 */
   function many(ids, end) {
-    const items = ids.map((id) => rec(store.get(), id)).filter(Boolean), n = items.length, all = n > 0 && items.every((i) => i.fav);
+    const items = ids.map((id) => rec(store.get(), id)).filter(Boolean), n = items.length, all = n > 0 && items.every((i) => i.fav), out = share("買うもの", items, "共有");
     return clean([
       { icon: "star", label: all ? "今回から外す" : "今回買う", onPick: () => { const back = patch(items, (r) => { r.fav = !all; }); end(); did(all ? `${n}品を今回から外しました` : `${n}品を今回買うものにしました`, back); } },
       { icon: "check", label: "購入済み", onPick: () => { end(); buy(items, new Date()); } },
       { icon: "palette", label: "カテゴリ", onPick: (b) => shelfOf(b, items.map((i) => i.productId), end) },
-      share("買うもの", items, "共有"),
+      out && { ...out, onPick: () => { out.onPick(); end(); } },
       { icon: "minus", label: "リストから外す", danger: true, onPick: () => {
         const was = store.get().items.slice(), gone = new Set(ids);
         store.update((s) => { s.items = s.items.filter((i) => !gone.has(i.id)); });

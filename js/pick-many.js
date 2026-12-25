@@ -35,9 +35,10 @@
     rowsOf(c).forEach((el) => {
       const id = c.o.id(el), on = c.ids.has(id), b = mainOf(el);
       live.push(id);
-      el.classList.add("pick-row");
-      el.classList.toggle("is-picked", on);
-      if (b) b.setAttribute("aria-pressed", String(on));
+      /* 変わった行だけ（千件の一覧で、押すたびにぜんぶの見た目を計算し直させない）。 */
+      if (!el.classList.contains("pick-row")) el.classList.add("pick-row");
+      if (el.classList.contains("is-picked") !== on) el.classList.toggle("is-picked", on);
+      if (b && b.getAttribute("aria-pressed") !== String(on)) b.setAttribute("aria-pressed", String(on));
     });
     if (!live.length) { close(); return; }
     c.ids = new Set(live.filter((id) => c.ids.has(id)));   // 並びは見えている順
@@ -166,6 +167,10 @@
     if (o.all !== false) bar.querySelector(".js-all").addEventListener("click", (e) => all(e.currentTarget.textContent === "すべて選択"));
     document.getElementById("app").append(bar);
     doc.classList.add("is-picking");
+    root.classList.add("pick-root");
+    /* 電話では、下の帯と＋は帯の下に隠れる。読み上げと Tab にも渡さない。 */
+    cur.under = window.matchMedia("(max-width: 839.98px)").matches ? [...document.querySelectorAll("#app > .tabbar, #app > .dock")].filter((x) => !x.inert) : [];
+    cur.under.forEach((x) => { x.inert = true; });
     Object.keys(TAKE).forEach((t) => window.addEventListener(t, TAKE[t], { capture: true, passive: false }));
     window.addEventListener("resize", fit);
     cur.rows = new MutationObserver(paint);
@@ -185,6 +190,10 @@
     Object.keys(TAKE).forEach((t) => window.removeEventListener(t, TAKE[t], { capture: true }));
     window.removeEventListener("resize", fit);
     doc.classList.remove("is-picking");
+    c.root.classList.remove("pick-root");
+    c.under.forEach((x) => { x.inert = false; });
+    const back = c.bar.contains(document.activeElement) && rowsOf(c).find((el) => c.o.id(el) === c.last);
+    if (back && mainOf(back)) mainOf(back).focus({ preventScroll: true });
     c.root.querySelectorAll(".pick-row").forEach((el) => {
       el.classList.remove("pick-row", "is-picked");
       const b = mainOf(el);
