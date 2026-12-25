@@ -957,6 +957,8 @@
   const back = (b) => /戻る$/.test(b.getAttribute("aria-label") || "");
   /** 面が替わった（紙・頁・席・設定の一枚・写真。out … 閉じた・戻った）。 */
   function faced(out) { face = { t: performance.now(), out: !!out }; }
+  /** 面が替わりきっていないか（まだ二度押しの二度目を捨てているあいだ）。 */
+  const turning = () => performance.now() - face.t < TWICE;
   /** 面をこちらから送るとき。触れる・車輪を回すと quit を呼ぶ。着いたら quit なしで。 */
   function rolls(el, quit) {
     const was = roll && roll.el === el ? roll : null;
@@ -987,6 +989,7 @@
   window.addEventListener("touchcancel", (e) => { for (const q of e.changedTouches) mute.delete(q.identifier); }, { capture: true, passive: true });
   window.addEventListener("mousedown", (e) => { if (!e.button && again(e, e.target, e.clientX, e.clientY)) { e.preventDefault(); eatClick(); } }, true);
   window.addEventListener("wheel", (e) => { halt(e.target); }, { capture: true, passive: true });
+  window.addEventListener("input", () => { one = null; }, true);   // あいだに字を打ったなら、二度押しではない
 
   /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
       ・押した指が隣へずれたら、離した所のキーが入る。
@@ -1090,7 +1093,7 @@
     ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near, faced, rolls, rolling };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near, faced, turning, rolls, rolling };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

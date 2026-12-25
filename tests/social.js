@@ -13,7 +13,8 @@ const QUIET = () => {
   if (window.__quiet) return;
   const busy = () => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect.getComputedTiming().endTime) && a.effect.target
       && a.effect.target.matches(".sheet, .sheet-backdrop, .sheet-morph, .screen, .sc-sheet, .set-layer, .toast, .note-pop, .note-pop-cover"))
-    || !!document.querySelector(".sheet:not(.is-open), .sheet-backdrop:not(.is-open), .note-pop:not(.is-open), .sc-ghost, .is-edge-lift");
+    || !!document.querySelector(".sheet:not(.is-open), .sheet-backdrop:not(.is-open), .note-pop:not(.is-open), .sc-ghost, .is-edge-lift")
+    || KN.motion.turning();   // 面が替わったばかりの同じ所への一押しは、二度押しの二度目として捨てる
   window.__quiet = () => new Promise((ok, ng) => {
     let n = 0, f = 0;
     const step = () => {
