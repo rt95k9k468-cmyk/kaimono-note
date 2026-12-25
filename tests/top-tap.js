@@ -172,7 +172,7 @@ const { open, checker } = require("./lib");
     const rows = [...document.querySelectorAll(".sheet.is-open .keys-row")];
     return `${rows.length} ${rows.every((r) => r.children[0].textContent && r.children[1].textContent && r.scrollWidth <= r.clientWidth)} ${rows[0] && rows[0].textContent.replace(/\u200b/g, "")}`;
   });
-  t.check("指の動きの一覧：七つ・はみ出さない", list === "7 true ＋を長押しして上へ追加するものを選択", list);
+  t.check("指の動きの一覧：八つ・はみ出さない", list === "8 true ＋を長押しして上へ追加するものを選択", list);
 
   t.check("ページのエラーが無い", !errors.length, errors.join(" | "));
   await browser.close();
