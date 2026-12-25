@@ -582,7 +582,7 @@ daily には置かない。動きの足し方は上の二つ（`is-m-arrive` の
   ある（`:active` の三種・動いている面と紙をその場からつかむ `seize`・`glide`）。
 - iPhone の Safari は、`transform`/`opacity` の動きを Core Animation に渡して主の糸の外で回す（主の糸が詰まっても
   止まらず、ProMotion なら 120Hz まで）。**`linear()` の曲線を使うと渡さず、主の糸で動かす**（WebKit の不具合
-  312407・312015。2026年4月時点で Safari 26 でも同じ）。ここでは使っていない——`tests/smooth.js` が見張る。
+  312407・312015。Safari 27.3 でも同じ）。ここでは使っていない——`tests/smooth.js` が見張る。
 - Safari は既定でページの描き直し（`requestAnimationFrame`）を 60Hz 近くに抑える（「Prefer Page Rendering Updates
   near 60fps」）。だから **JS で毎フレーム書く動きより、CSS／Web Animations に任せた `transform` のほうが滑らか**。
   ここの動きは大半が後者。毎フレーム JS で書くのは輪と数（`fillRings`）・送りの追従など、CSS で書けない物だけ。
