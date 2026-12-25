@@ -64,6 +64,8 @@
 2026年9月29日に CLAUDE.md から移した全文（CLAUDE.md は毎回の会話に丸ごと載るので、
 あちらには要点だけ残した）。
 
+- **一押しで面が替わってから 0.3 秒は、同じ所（24px 以内）を押しても捨てられる**（二度押しの二度目。`motion.js` の `TWICE`）。続けて押すなら
+  `KN.motion.turning()` が false になるまで待つ。**CI は手元より速い**ので、手元で通っても向こうで落ちる——写しの `TWICE` を 400 にして回すと分かる。
 - **読み直しは `framenavigated` で数えない。** 同じ文書の中の移動（`replaceState`）も数え、CI の Playwright 1.56 は
   読み直す窓の `pagehide`（`app.js` が印を外す）まで拾って一回を二回に見せる（手元の 1.63 では出ない）。
   `domcontentloaded` で数える（tests/desk-windows.js）。
