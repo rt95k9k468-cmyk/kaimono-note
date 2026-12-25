@@ -309,6 +309,21 @@ const touch = (cdp) => async (x, y, dx) => {
   await back();
   c.check("削除：確かめてから。元に戻すで、同じ並びに戻る", gone.split("無い").length === 3 && (await due()) === d0 && (await order()) === o0, `${gone} ／ ${await due()} ／ ${await order()}`);
 
+  /* 週の面：丸は行の箱の左の余白に出る。丸を押しても、なぞっても選べる */
+  await page.evaluate(() => { const S = KN.store, w = KN.util.weekOf(KN.util.todayKey()).from; S.update((s) => { s.todos = []; }); ["い", "ろ", "は"].forEach((title) => S.addTodo({ title, weekMark: w })); });
+  await page.locator('#screen-todo .seg-btn[data-face="week"]').click(); await page.waitForTimeout(800);
+  const WR = "#screen-todo .wk-row[data-id]";
+  await page.evaluate((s) => { const e = document.querySelector(s), sc = KN.app.scrollerOf(e); sc.scrollTop += e.getBoundingClientRect().top - 420; }, WR); await page.waitForTimeout(300);
+  await holdAt(`${WR} .wk-name`); await choose("複数を選択");
+  await tapAt(WR, 1, 33);
+  const w1 = (await bar()).on;
+  const wy = await page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }), WR);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 33, y: wy[1] }] });
+  for (let k = 1; k <= 6; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 33, y: wy[1] + (wy[2] - wy[1]) * k / 6 }] }); await page.waitForTimeout(16); }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await page.waitForTimeout(150);
+  c.check("週の面：丸を押せば選べ、選んだ丸からなぞれば外れる", w1 === 2 && (await bar()).on === 1, `${w1} ${(await bar()).on}`);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+
   /* 買うもの：丸の列をなぞる・すべて・リストから外す */
   await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("list"); }); await page.waitForTimeout(900);
   const LR = "#screen-list .cat-group .item-wrap";

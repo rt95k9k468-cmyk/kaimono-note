@@ -13,7 +13,7 @@
   const KN = (window.KN = window.KN || {});
   const { html, node, icon } = KN.util;
   const doc = document.documentElement;
-  const SLOP = 6, ZONE = 72, EDGE = 64;   // なぞりと認める動き・丸の列の幅（--gut＋--col）・端の送りが始まる近さ
+  const SLOP = 6, ZONE = 72, EDGE = 64;   // なぞりと認める動き・行の左の余白（--gut＋--col）・端の送りが始まる近さ
   /* 選ぶあいだも効かせるもの：絞り込みの札・探す欄。 */
   const PASS = ".chip-row, .shop-stores, .search-wrap, input";
 
@@ -21,7 +21,13 @@
 
   const seen = (el) => el.getClientRects().length > 0;
   const rowsOf = (c) => [...c.root.querySelectorAll(c.o.rows)].filter(seen);
-  const rowAt = (c, el) => { const r = el && el.closest && el.closest(c.o.rows); return r && c.root.contains(r) ? r : null; };
+  /** その点の行。丸が行の箱の左の余白に出る面もある（週のやること）ので、行の上でなければ高さで探す。 */
+  function rowAt(c, el, x, y) {
+    const r = el && el.closest && el.closest(c.o.rows);
+    if (r) return c.root.contains(r) ? r : null;
+    return rowsOf(c).find((e) => { const b = e.getBoundingClientRect(); return y >= b.top && y < b.bottom && x >= b.left - ZONE && x < b.right; }) || null;
+  }
+  const onDot = (row, x) => { const at = row.getBoundingClientRect().left + parseFloat(getComputedStyle(row, "::after").left); return x >= at - 20 && x <= at + 46; };
   const mainOf = (row) => row.querySelector(".js-open, .item-body, .tl-open") || row.querySelector("button");
   const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
   const covered = () => !!document.querySelector(".note-pop, #sheet-root > .sheet.is-open");
@@ -70,7 +76,7 @@
   function sweep() {
     const c = cur, d = c && c.drag;
     if (!d) return;
-    const row = rowAt(c, document.elementFromPoint(d.x, d.y)), i = row ? d.list.indexOf(c.o.id(row)) : -1;
+    const row = rowAt(c, document.elementFromPoint(d.x, d.y), d.x, d.y), i = row ? d.list.indexOf(c.o.id(row)) : -1;
     if (i < 0 || i === d.at) return;
     d.at = i;
     const span = d.list.slice(Math.min(d.from, i), Math.max(d.from, i) + 1);
@@ -96,8 +102,8 @@
       if (!c.root.contains(e.target) || e.target.closest(PASS)) return;
       e.stopPropagation();
       c.skip = false;
-      const row = rowAt(c, e.target);
-      if (!row || !e.isPrimary || e.button || e.clientX - c.root.getBoundingClientRect().left > ZONE) return;
+      const row = rowAt(c, e.target, e.clientX, e.clientY);
+      if (!row || !e.isPrimary || e.button || !onDot(row, e.clientX)) return;
       c.drag = { pid: e.pointerId, id: c.o.id(row), x: e.clientX, y: e.clientY, y0: e.clientY };
     },
     pointermove(e) {
@@ -125,7 +131,7 @@
       if (e.target.closest(PASS)) return;
       stop(e);
       if (c.skip) { c.skip = false; return; }
-      const row = rowAt(c, e.target);
+      const row = rowAt(c, e.target, e.clientX, e.clientY);
       if (row) toggle(row, e.shiftKey);
     },
     contextmenu(e) { if (cur.root.contains(e.target)) stop(e); },
