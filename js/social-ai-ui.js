@@ -167,6 +167,7 @@
       for (const c of p.check) {
         const li = node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">要確認：${c.text}<span class="sc-tag">${c.why}</span></span></div></li>`);
         li.prepend(toggle(c.on, `${c.text}をメモに追加`, (v) => { c.on = v; li.classList.toggle("is-off", !v); sync(); }));
+        li.classList.toggle("is-off", !c.on);
         ul.append(li);
       }
       box.append(ul);
@@ -176,13 +177,14 @@
       for (const x of p.inbox) ul.append(node(html`<li class="sc-row sc-ai-row"><div class="sc-ai-main"><span class="sc-row-text">${x.text}</span></div></li>`));
       box.append(ul);
     }
-    go.addEventListener("click", () => { if (go.disabled) return; reflect(p); });
+    /* 一度きり。面が組み直されるまでの間に続けて押しても、二度は入れない（失敗したときだけ、もう一度押せる）。 */
+    go.addEventListener("click", () => { if (go.disabled || p.sent) return; p.sent = true; go.disabled = true; if (!reflect(p)) { p.sent = false; sync(); } });
     box.append(go);
     sync();
     return box;
   }
 
-  /** 反映する。往復の記録に返答・差分・反映した行を残し、5秒の「元に戻す」。書くと面が組み直される。 */
+  /** 反映する。往復の記録に返答・差分・反映した行を残し、5秒の「元に戻す」。書くと面が組み直される。戻り 入ったか。 */
   function reflect(p) {
     const Lx = L(), cur = st.cur && Lx.get("ai", st.cur);
     const rec = cur && !cur.response ? cur : A().remember(Lx, { purpose: cur ? cur.purpose : "paste", text: "", ids: {}, names: {}, level: cur ? cur.level : 2 });
@@ -190,12 +192,23 @@
     const text = st.text;
     st.cur = null; st.text = ""; st.parsed = null;
     let res;
-    try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; KN.ui.toast("反映できませんでした"); return; }
+    try { res = A().apply(p, parseCtx(), Lx, rec.id); } catch (_) { st.text = text; st.parsed = p; KN.ui.toast("反映できませんでした"); return false; }
     const lines = [...p.items.filter((i) => i.on).map((i) => i.label), ...p.check.filter((c) => c.on).map((c) => `要確認：${c.text}`), ...p.inbox.map((x) => x.text)];
     Lx.update("ai", rec.id, { response: text, diff: res.diff, counts: res.counts, to: res.to, applied: lines, appliedAt: new Date().toISOString(), undone: false });
     KN.motion.fire("save");
     /* 行き先と件数（「贈り物に1・予定に1」）。 */
     KN.ui.toast(A().toText(res.to) || "反映しました", { action: { label: "元に戻す", onClick: () => undoRec(rec.id) } });
+    return true;
+  }
+
+  /** 読む。前に反映した同じ回答（元に戻していないもの）なら、足す行を外して出す（入れたければ印を付ける）。壊れた行はもうメモにある。 */
+  function read(text) {
+    const p = A().parse(text, parseCtx()), key = (x) => String(x || "").replace(/\s+/g, "");
+    if (!p.found || !A().history(L()).some((r) => r.diff && !r.undone && key(r.response) === key(text))) return p;
+    for (const it of p.items) if (it.op === "add" && it.on) { it.on = false; it.warn = ["すでに登録されています"]; }
+    for (const c of p.check) c.on = false;
+    p.inbox = []; p.counts.inbox = 0;
+    return p;
   }
 
   function undoRec(id) {
@@ -226,10 +239,10 @@
     /* 【取り込み】を貼ったら、読むまで済ませる（「読む」を押す手を省く）。 */
     inp.addEventListener("paste", () => setTimeout(() => {
       if (!inp.value.includes("【取り込み】")) return;
-      st.text = inp.value; st.parsed = A().parse(st.text, parseCtx()); paint();
+      st.text = inp.value; st.parsed = read(st.text); paint();
     }, 0));
     $(".js-clear").addEventListener("click", () => { inp.value = ""; st.text = ""; st.parsed = null; paint(); });
-    $(".js-read").addEventListener("click", () => { st.text = inp.value; st.parsed = A().parse(st.text, parseCtx()); KN.motion.fire("select"); paint(); });
+    $(".js-read").addEventListener("click", () => { st.text = inp.value; st.parsed = read(st.text); KN.motion.fire("select"); paint(); });
     paint();
     return sec;
   }
@@ -294,7 +307,7 @@
 
   /** ほかの口（ひとことの紙）に貼られた【取り込み】を持って「返事を貼る」を開き、読んだ差分まで出す。 */
   function openPaste(text) {
-    tab = "paste"; st.text = String(text || ""); st.parsed = A().parse(st.text, parseCtx());
+    tab = "paste"; st.text = String(text || ""); st.parsed = read(st.text);
     KN.motion.fire("select");
     if (S().face() === "ai") S().render(); else S().toFace("ai");
   }

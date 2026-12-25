@@ -3023,6 +3023,37 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const a5t = await page.evaluate(() => [...document.querySelectorAll(".toast")].map((e) => e.textContent).join("|"));
   t.check("反映のあとの一言に行き先と件数（「贈り物に1・予定に1」の形）", a5t.includes(TO) && a5t.includes("元に戻す"), a5t);
   await page.evaluate(() => KN.socialAiUi.undoRec(KN.store.social.list("ai").slice(-1)[0].id));
+  /* 二重に入れない：続けて二回押しても一度、同じ回答の貼り直しは全部外れて押せない、別の回答でも載っているものは外れる。 */
+  const TWICE = ["【取り込み】", "+リスト | リスト=試験の品 | 内容=甲の店 | メモ=箱入り", "+リスト | リスト=試験の品 | 内容=乙の店", "+行きたい所 | 名前=丙の宿 | 種類=遊ぶ",
+    "+贈答 | 向き=予定 | 品=丁の菓子", "?要確認 | 内容=二重の人数", "こわれた行", "【取り込み終わり】"].join("\n");
+  const w2 = await page.evaluate(async (T) => {
+    const L = KN.store.social, go = () => document.querySelector("#screen-social .js-go"), beat = () => new Promise((r) => setTimeout(r, 300));
+    const n = () => ["lists", "spots", "gifts", "inbox", "ai"].map((k) => L.list(k).length);
+    const rows = () => [...document.querySelectorAll("#screen-social .sc-ai-row")].map((x) => (x.classList.contains("is-off") ? "外" : "入")).join("");
+    const a = n(); KN.socialAiUi.openPaste(T); await beat();
+    const b = go(); b.click(); b.click(); await beat();
+    const once = n().map((x, i) => x - a[i]).join();
+    KN.socialAiUi.openPaste(T + "\n"); await beat();
+    const again = { rows: rows(), off: go().disabled, t: go().textContent, warn: document.querySelector("#screen-social .sc-ai-warn").textContent };
+    KN.socialAiUi.openPaste("【取り込み】\n+リスト | リスト=試験の品 | 内容=甲の店\n+リスト | リスト=試験の品 | 内容=戊の店\n【取り込み終わり】"); await beat();
+    const part = rows();
+    /* 入れたければ印を付けて二つ目を入れられ、その回だけ戻すと元の一件は残る。 */
+    document.querySelector("#screen-social .sc-ai-on").click(); go().click(); await beat();
+    const both = L.list("lists").filter((x) => x.text === "甲の店").length;
+    const [r1, r2] = L.list("ai").slice(-2);   // 時計は止まっている：足した順で引く
+    KN.socialAiUi.undoRec(r2.id); await beat();
+    const left = L.list("lists").filter((x) => x.list === "試験の品").map((x) => x.text).join();
+    KN.socialAiUi.undoRec(r1.id); await beat();
+    KN.socialAiUi.openPaste(T); await beat();
+    const back = rows(); document.querySelector("#screen-social .js-clear").click();
+    for (const r of [r1, r2]) L.remove("ai", r.id);
+    return { once, again, part, both, left, back, end: n().map((x, i) => x - a[i]).join() };
+  }, TWICE);
+  t.check("二重に入れない：「反映」を続けて二回押しても一度だけ", w2.once === "2,1,1,2,1", JSON.stringify(w2));
+  t.check("二重に入れない：同じ回答の貼り直しは全部外れて「反映」が押せない。元に戻したあとなら入れられる",
+    w2.again.rows === "外外外外外" && w2.again.off && w2.again.warn === "すでに登録されています" && w2.back === "入入入入入入", JSON.stringify(w2));
+  t.check("二重に入れない：別の回答でもリストに載っているものは外れる。印を付ければ入り、戻すと元の一件は残る",
+    w2.part === "外入" && w2.both === 2 && w2.left === "甲の店,乙の店" && w2.end === "0,0,0,0,0", JSON.stringify(w2));
   /* 面の中の欄（AI の渡す文の「制約」）でも。ほかの席が前なら拾わない。 */
   await page.click(`${AI} .js-tab [data-id="brief"]`);
   await page.evaluate(() => { document.querySelector("#screen-social .sc-ai details").open = true; });
