@@ -1824,7 +1824,7 @@
   const pops = [];   // 開いている小窓の close（上が後ろ）
   const popEls = []; // その小窓（Tab はいちばん上の小窓の中だけを回る）
   function popOver(anchor, { role = "dialog", side = "right", label = "", cls = "", lift = false, at = null, near = null, onClose } = {}) {
-    const sheetEl = anchor.closest(".sheet, .note-pop");   // 小窓の中から開く小窓は、その上に
+    const sheetEl = anchor.closest(".sheet, .note-pop, .pickbar");   // 小窓・選ぶ帯の中から開く小窓は、その上に
     /* lift … 画面から開く背の高い小窓（見直す）。下の帯（--z-bar）に潜らないよう紙の高さに。 */
     const z = (sheetEl && parseInt(getComputedStyle(sheetEl).zIndex, 10)) || (lift ? zSheet() : 0);
     /* at … 口の代わりの一点（右クリックした所。rowMenu）。 */

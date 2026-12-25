@@ -9,6 +9,7 @@
   const store = KN.store;
 
   let root = null;
+  let startPick = null;   // まとめて選ぶ（js/pick-many.js）
   let els = {};
   let query = "";              // folded, from the search bar
   /* 店で絞る（S1。docs/shopping.md「S1〜S4」）：選んだ店の id、null＝すべて。覚えない（開き直せば すべて）。 */
@@ -62,8 +63,10 @@
     els.body.before(els.stores);
     KN.ui.pressMenus(els.stores, ".chip", (chip) => {
       const st = store.getStore(chip.dataset.id);
-      return KN.shopMenus.shop(st, drawable().filter((i) => !i.checked && (!st || atShop(i, st.id))));
+      return KN.shopMenus.shop(st, drawable().filter((i) => !i.checked && (!st || atShop(i, st.id))), () => { if (chip.getAttribute("aria-pressed") !== "true") chip.click(); startPick(); });
     });
+    /* まとめて選ぶ（js/pick-many.js）：まだの行だけ。 */
+    startPick = KN.pickMany.wire(root, { rows: ".item-wrap[data-item-id]:not(:has(> .is-checked))", id: (el) => el.dataset.itemId, can: () => !store.replica(), tools: KN.shopMenus.many });
 
     /* 紙を横に払うと、日が動きます（ほかのタブと同じ手つき・同じ一つの
        仕掛け js/day-swipe.js）。買うものの紙は日で中身が変わらないので、
@@ -1040,7 +1043,7 @@
     const box = row.querySelector(".check"), rec = () => store.get().items.find((i) => i.id === item.id) || item;
     const tick = () => { const b = row.isConnected ? box : document.querySelector(`.screen.is-active .item-wrap[data-item-id="${CSS.escape(item.id)}"] .check`); if (b) b.click(); };
     const at = () => (row.isConnected ? row : document.querySelector(`.screen.is-active .item-wrap[data-item-id="${CSS.escape(item.id)}"]`) || els.body);
-    KN.ui.rowMenu(wrap, () => KN.shopMenus.row(rec(), product, { fav: () => toggleFav(item.id), tick, at }));
+    KN.ui.rowMenu(wrap, () => KN.shopMenus.row(rec(), product, { fav: () => toggleFav(item.id), tick, at, some: () => startPick(item.id) }));
     KN.ui.rowMenu(box, () => KN.shopMenus.check(rec(), product, { shop: shopAt, ask: (st) => { askAt = st; tick(); }, at }));
 
     return wrap;

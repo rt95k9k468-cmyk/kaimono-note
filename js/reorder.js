@@ -269,10 +269,8 @@
     KN.motion.fire("drop");
 
     // The press that lifted the row would otherwise land as a tap on release
-    // and open whatever the row opens.
-    const eatClick = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
-    document.addEventListener("click", eatClick, true);
-    setTimeout(() => document.removeEventListener("click", eatClick, true), 350);
+    // and open whatever the row opens.（次に触れたら解く——出たばかりの小窓をすぐ押しても効くように）
+    KN.motion.eatClick();
 
     // The stand-in fades out from under the row settling onto it, so the two
     // are never both solid in the same place.

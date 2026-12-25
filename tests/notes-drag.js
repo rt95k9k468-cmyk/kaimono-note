@@ -393,7 +393,7 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   await P.waitForTimeout(300);
   t.check("長押しして動かさずに離すと、何も変わらず開かない", (await fingers()) === "指1,指4,指2,指3" && !(await P.$(".sheet.is-note")));
   const m1 = await menuOf();
-  t.check("木の行：小窓（移動・子ノート・複製・削除）", ["スターを付ける", "移動", "子ノートを追加", "複製", "削除"].every((w) => m1.includes(w)), m1);
+  t.check("木の行：小窓（移動・子ノート・複製・削除）", ["スター", "移動", "子ノートを追加", "複製", "削除"].every((w) => m1.includes(w)), m1);
   await shut();
   {
     const b = await fbox(fr("n-f2")), x = b.x + b.width / 2, y = b.y + b.height / 2;

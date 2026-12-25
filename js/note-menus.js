@@ -49,17 +49,60 @@
       if (!n) return [];
       const text = () => [n.title, KN.noteFormat.shared(n.body)].map((x) => String(x || "").trim()).filter(Boolean).join("\n");
       if (!canWrite()) return [send(text)];
-      const star = { icon: "star", label: n.fav ? "スターを外す" : "スターを付ける", onPick: () => N().setFav(id, !n.fav) };
-      if (N().isOpen(id)) return [star];
+      const fav = () => N().setFav(id, !n.fav);
+      if (N().isOpen(id)) return [{ icon: "star", label: n.fav ? "スターを外す" : "スターを付ける", onPick: fav }];
+      const some = k.pickFrom(id);
       return clean([
-        star,
-        { icon: "tag", label: n.tags.length ? "タグを編集" : "タグを追加", onPick: () => k.pickTags(k.at(id), n, (tags) => { N().edit(id, { tags: N().cleanTags(tags) }); k.repaint(); }) },
-        !plain && { icon: "indent", label: "移動", onPick: () => k.pickPlace(n, (to, nb) => k.sayMoved(N().move(id, to, nb))) },
+        { cells: clean([
+          { icon: "star", label: "スター", on: !!n.fav, onPick: fav },
+          { icon: "tag", label: "タグ", onPick: () => k.pickTags(k.at(id), n, (tags) => { N().edit(id, { tags: N().cleanTags(tags) }); k.repaint(); }) },
+          !plain && { icon: "indent", label: "移動", onPick: () => k.pickPlace(n, (to, nb) => k.sayMoved(N().move(id, to, nb))) },
+        ]) },
         !plain && { icon: "plus", label: "子ノートを追加", line: true, onPick: () => k.open(null, null, { parent: id }) },
         !plain && { icon: "copy", label: "複製", onPick: () => twin(n) },
         { ...send(text), line: !!plain },
+        some && { icon: "checklist", label: "複数を選択", onPick: some },
         drop(id),
       ]);
+    }
+
+    /** 何件か選んだとき（js/pick-many.js）。親も選んであれば、子ノートは親と一緒に動く。end … 選び終える。 */
+    function many(ids, end) {
+      const t = N().tree(), list = ids.map((id) => N().get(id)).filter(Boolean);
+      const top = list.filter((n) => !t.path(n.id).some((p) => ids.includes(p.id)));
+      const fav = list.length > 0 && list.every((n) => n.fav), tags0 = list.length ? list[0].tags.filter((v) => list.every((n) => n.tags.includes(v))) : [];
+      const each = (xs, f) => { N().hold(true); xs.forEach(f); N().hold(false); };   // 組み直しは一度だけ
+      return [
+        { icon: "indent", label: "移動", onPick: (b) => k.pickNotebook(b, { notebook: list.every((n) => n.notebook === list[0].notebook) ? list[0].notebook : null }, (nb) => {
+          const h = nb ? t.head(nb) : null, was = [];
+          each(top.filter((n) => !h || h.id !== n.id), (n) => { const w = N().move(n.id, h ? h.id : null, nb); if (w) was.push(...w); });
+          end();
+          if (was.length) did(`${list.length}件を「${nb || "未分類"}」に移動しました`, () => N().unplace(was));
+        }) },
+        { icon: "tag", label: "タグ", onPick: (b) => {
+          const was = list.map((n) => [n.id, n.tags.slice()]);
+          let now = tags0;
+          /* 札が点くのは、選んだぜんぶに付いているタグ。点ければみなに付け、消せばみなから外す。 */
+          k.pickTags(b, { tags: tags0 }, (tags) => { now = tags; each(was, ([id, x]) => N().setLabels(id, { tags: x.filter((v) => !tags0.includes(v)).concat(tags) })); }, () => {
+            if (now === tags0) return;
+            end();
+            did("タグを変更しました", () => each(was, ([id, x]) => N().setLabels(id, { tags: x })));
+          });
+        } },
+        { icon: "star", label: fav ? "スターを外す" : "スター", onPick: () => {
+          const was = list.filter((n) => !!n.fav === fav).map((n) => n.id);
+          each(was, (id) => N().setFav(id, !fav));
+          end();
+          did(fav ? "スターを外しました" : "スターを付けました", () => each(was, (id) => N().setFav(id, fav)));
+        } },
+        send(() => list.map((n) => [n.title, KN.noteFormat.shared(n.body)].map((x) => String(x || "").trim()).filter(Boolean).join("\n")).join("\n\n")),
+        { icon: "trash", label: "削除", danger: true, onPick: () => {
+          const gone = top.map((n) => n.id);
+          each(gone, (id) => N().remove(id));
+          end();
+          did(`${list.length}件を「最近削除した項目」に移動しました`, () => each(gone, (id) => N().restore(id)));
+        } },
+      ];
     }
 
     /** 冊（本棚の表紙・木の冊の行）。nb が空なら未分類。 */
@@ -88,6 +131,7 @@
         return clean([
           { head: "並び順" },
           { cells: [set("updated", "更新日"), set("created", "作成日")] },
+          k.pickFrom() && { icon: "checklist", label: "複数を選択", onPick: k.pickFrom() },
           lucky(k.shelved()),
           N().trash().length > 0 && { icon: "trash", label: "最近削除した項目", onPick: k.openTrash },
         ]);
@@ -117,6 +161,6 @@
       ]);
     }
 
-    return { row, book, tag, gate, ask };
+    return { row, many, book, tag, gate, ask };
   };
 })();

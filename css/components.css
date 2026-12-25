@@ -1766,3 +1766,57 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 .keys-list kbd {
   min-width: 1.9em; padding: 2px 7px; background: var(--c-surface-2); color: var(--c-text); font: 500 .94em/1.5 var(--font-num); text-align: center;
 }
+
+/* ---------------- まとめて選ぶ（js/pick-many.js） ----------------
+   行は動かさず、左の列（日付・絵・時刻）が丸に替わる。右の丸（済ませる）は、選ぶあいだは隠す。
+   塗りは「選んだもの」の色。✓は塗りに空けた穴（下の地が見える）。 */
+.pick-row { --pick-x: var(--gut); position: relative; -webkit-user-select: none; user-select: none; }
+.note-row.pick-row { --pick-x: 0px; }
+.wk-row.pick-row { --pick-x: calc(-1 * var(--col)); }
+.pick-row::after {
+  content: "";
+  position: absolute; left: var(--pick-x); top: calc(50% - 13px);
+  width: 26px; height: 26px; box-sizing: border-box;
+  border: 1.5px solid var(--c-text-3); border-radius: var(--r-full);
+  pointer-events: none;
+  animation: pick-in var(--m-state) var(--ease-out);
+}
+.pick-row.is-picked::after {
+  border: 0; background: var(--c-sel);
+  --ok: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.8 13.6l3.6 3.6 7-8'/%3E%3C/svg%3E");
+  -webkit-mask: var(--ok), linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: var(--ok), linear-gradient(#000 0 0); mask-composite: exclude;
+  animation-name: pick-on;
+}
+@keyframes pick-in { from { opacity: 0; scale: .6; } }
+@keyframes pick-on { from { scale: .8; } }
+.is-picking .pick-row :is(.note-d, .item-emoji, .tl-item > .tl-time, .tl-item > .tl-ico, .check, .tl-subs-chip, .note-side) { visibility: hidden; }
+/* 重なりの列（左の列が無い）は、丸を右の丸の所に。 */
+.tl-row.is-lane.pick-row::after { left: auto; right: var(--gut); }
+
+/* 帯：下の帯の場所に。上の段は すべて選択・何件・キャンセル、下の段（席のあった高さ）に道具。 */
+.pickbar {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  z-index: calc(var(--z-bar) + 2);
+  padding-bottom: var(--tab-drop);
+  background: var(--c-bg);
+  box-shadow: 0 -1px 0 var(--c-text);
+  animation: pickbar-in var(--m-nav) var(--ease-out);
+}
+.pickbar.is-off { translate: 0 100%; transition: translate var(--m-nav) var(--ease-out); }
+@keyframes pickbar-in { from { translate: 0 100%; } }
+.pickbar-h { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 44px; border-bottom: 1px solid var(--c-border); }
+.pickbar-h > button { justify-self: start; height: 100%; padding: 0 var(--gut); font-size: var(--fs-md); color: var(--c-text); }
+.pickbar-h > .js-end { justify-self: end; }
+.pickbar-h > button:active { opacity: var(--press-fade); }
+.pickbar-n { font: 500 var(--fs-md)/1 var(--font); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.pickbar-t { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--tab-cap, 54px); }
+.pickbar-do { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; font-size: var(--fs-xs); line-height: 1.3; color: var(--c-text); white-space: nowrap; }
+.pickbar-do svg { width: 24px; height: 24px; }  /* 入れもの：下の帯の席と同じ */
+.pickbar-do.is-danger { color: var(--c-danger); }
+.pickbar-do:active { opacity: var(--press-fade); }
+.pickbar-do:disabled { opacity: var(--press-off); }
+@media (min-width: 840px) {
+  .pickbar { position: fixed; left: var(--rail-w); right: calc(100vw - var(--pick-r, 100vw)); padding-bottom: 0; }
+  .pickbar-t { height: 60px; }
+}

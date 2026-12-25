@@ -97,6 +97,7 @@ const JS = [
   "js/upcoming.js",
   "js/hits.js",
   "js/quick.js",
+  "js/pick-many.js",
   "js/search-all.js",
   "js/notify.js",
   "js/ics.js",

@@ -116,7 +116,7 @@ const touch = (cdp) => async (x, y, dx) => {
   };
   const m1 = await holdAt(`#screen-todo .item-wrap[data-todo-id="${id}"] .item-body`);
   const rest = m1.filter((x) => !/\d+\/\d+$/.test(x));
-  c.check("一覧：長押しで小窓（近い日は横一列・日付・時刻・手順／写す・アーカイブ／消す）", m1[0].startsWith("今日") && m1[1].startsWith("明日") && rest.join() === "日付を選択,時刻を設定,手順を追加,複製,アーカイブ,削除", m1.join());
+  c.check("一覧：長押しで小窓（近い日は横一列・日付・時刻・手順／写す・アーカイブ／消す）", m1[0].startsWith("今日") && m1[1].startsWith("明日") && rest.join() === "日付,時刻を設定,手順を追加,複製,複数を選択,アーカイブ,削除", m1.join());
   c.check("小窓が出ても用事の紙は開かない", !(await page.$(".sheet.is-open")));
   await page.locator(".note-pop-item", { hasText: "明日" }).click();
   await page.waitForTimeout(400);
@@ -270,6 +270,113 @@ const touch = (cdp) => async (x, y, dx) => {
     for (const id of ["home", "log", "people", "lists", "shop", "prices", "more"]) o[id] = M.tab(id);
     return Object.entries(o).filter(([, xs]) => !xs.length || xs.length > 7 || xs.some((x) => !(x.cells ? x.cells.every((y) => y.label && y.onPick) : x.label && x.onPick)) || xs.slice(0, -1).some((x) => x.danger)).map(([k]) => k); });
   c.check("どの物の小窓も、七つまで・字と働きが揃い、消すのは最後", all.length === 0, all.join());
+  }
+
+  /* まとめて選ぶ（js/pick-many.js）：行の「複数を選択」→ 左の列が丸に、下の帯の場所に道具。一つ使えば終わり、元に戻すは一回で全部。 */
+  {
+  const bar = () => page.evaluate(() => { const b = document.querySelector(".pickbar:not(.is-off)"); return b ? { n: b.querySelector(".pickbar-n").textContent, do: [...b.querySelectorAll(".pickbar-do")].map((x) => x.textContent.trim()).join(), off: [...b.querySelectorAll(".pickbar-do")].filter((x) => x.disabled).length, on: document.querySelectorAll(".is-picked").length, rows: document.querySelectorAll(".pick-row").length } : null; });
+  const tool = async (label) => { await page.locator(".pickbar:not(.is-off) button", { hasText: label }).first().click(); await page.waitForTimeout(450); };
+  const back = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(400); };
+  const tapAt = async (sel, i, x) => { const q = await page.evaluate(([sel, i, x]) => { const e = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length)[i], r = e.getBoundingClientRect(); return { x: x == null ? r.left + 150 : x, y: r.top + r.height / 2 }; }, [sel, i, x]); await page.mouse.click(q.x, q.y); await page.waitForTimeout(120); };
+  const ids = await page.evaluate(() => { const S = KN.store, t = KN.util.todayKey(); KN.app.showScreen("todo"); S.update((s) => { s.todos = []; });
+    const a = ["あれ", "これ", "それ"].map((title) => S.addTodo({ title, due: t }).id); a.push(S.addTodo({ title: "毎日の", due: t, repeat: "daily" }).id); KN.screens.todo.openDay ? KN.screens.todo.openDay(t) : 0; return a; });
+  await page.waitForTimeout(900);
+  const TR = '#screen-todo .tl-row[data-todo-id]:not(.is-done)';
+  await holdAt(`${TR} .tl-open`);
+  await choose("複数を選択");
+  const b0 = await bar();
+  c.check("やること：押さえた行が選ばれて始まる。「すべて選択」は置かない", b0.n === "1件を選択中" && b0.do === "日付,完了,アーカイブ,削除" && b0.rows === 4 && !(await page.$(".pickbar .js-all")), JSON.stringify(b0));
+  const due = () => page.evaluate((ids) => ids.map((i) => { const t = KN.store.getTodo(i); return t ? (t.due || "なし") + (t.done ? "済" : "") + (t.archived ? "蔵" : "") : "無い"; }).join(), ids);
+  const order = () => page.evaluate((ids) => KN.store.get().todos.map((t) => ids.indexOf(t.id)).join(), ids);
+  const d0 = await due(), o0 = await order();
+  for (let i = 1; i < 4; i++) await tapAt(TR, i);
+  c.check("行のどこを押しても選ぶだけ（紙は開かない・丸を押しても済まない）", (await bar()).on === 4 && !(await page.$(".sheet.is-open")) && await due() === d0, JSON.stringify(await bar()));
+  await tool("日付");
+  await page.locator(".note-pop.is-cal .pop-cal-chips button", { hasText: "明日" }).click(); await page.waitForTimeout(500);
+  const say = await page.evaluate(() => document.querySelector(".toast") ? document.querySelector(".toast").textContent : "");
+  const next = await page.evaluate(() => KN.util.shiftDay(KN.util.todayKey(), 1));
+  c.check("日付：くり返さないものだけ明日へ。くり返しは動かさず、そう言う。選ぶのは終わる", (await due()) === `${next},${next},${next},${today}` && /3件を明日に変更しました（繰り返しの1件はそのまま）/.test(say) && !(await bar()), `${await due()} ${say}`);
+  await back();
+  c.check("元に戻すは一回で全部", (await due()) === d0, await due());
+  await holdAt(`${TR} .tl-open`); await choose("複数を選択"); await tapAt(TR, 1);
+  await tool("完了");
+  c.check("完了：二件とも（くり返しは次の日へ）", (await due()).split(",").filter((x, i) => x !== d0.split(",")[i]).length === 2, await due());
+  await back();
+  await holdAt(`${TR} .tl-open`); await choose("複数を選択"); await tapAt(TR, 1);
+  await tool("削除");
+  await page.locator(".sheet.is-open .btn", { hasText: "削除" }).click(); await page.waitForTimeout(600);
+  const gone = await due();
+  await back();
+  c.check("削除：確かめてから。元に戻すで、同じ並びに戻る", gone.split("無い").length === 3 && (await due()) === d0 && (await order()) === o0, `${gone} ／ ${await due()} ／ ${await order()}`);
+
+  /* 買うもの：丸の列をなぞる・すべて・リストから外す */
+  await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("list"); }); await page.waitForTimeout(900);
+  const LR = "#screen-list .cat-group .item-wrap";
+  await holdAt(`${LR} .item-name`); await choose("複数を選択");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(350);
+  c.check("Escape でやめる（印は残らない）", !(await bar()) && !(await page.$(".pick-row, .is-picked")));
+  await holdAt(`${LR} .item-name`); await choose("複数を選択"); await tapAt(LR, 0);
+  c.check("一つも選んでいなければ、道具は押せない", await bar().then((b) => b.n === "項目を選択" && b.off === b.do.split(",").length));
+  const spots = await page.evaluate((sel) => [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return { x: 33, y: r.top + r.height / 2 }; }), LR);
+  const y0 = await page.evaluate(() => KN.app.scrollerOf(document.getElementById("screen-list")).scrollTop);
+  const put = (type, p) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: p ? [{ x: p.x, y: p.y, radiusX: 12, radiusY: 12, force: 1 }] : [] });
+  await put("touchStart", spots[0]);
+  for (let i = 0; i < 4; i++) for (let k = 1; k <= 4; k++) { await put("touchMove", { x: 33, y: spots[i].y + (spots[i + 1].y - spots[i].y) * k / 4 }); await page.waitForTimeout(16); }
+  const five = (await bar()).on;
+  await put("touchMove", spots[2]); await page.waitForTimeout(60);
+  const three = (await bar()).on;
+  await put("touchEnd"); await page.waitForTimeout(200);
+  c.check("丸の列をなぞると続けて選べ、戻れば外れる。頁は送られない", five === 5 && three === 3 && (await bar()).on === 3 && await page.evaluate((y) => KN.app.scrollerOf(document.getElementById("screen-list")).scrollTop === y, y0), `${five} ${three}`);
+  const items = () => page.evaluate(() => KN.store.get().items.map((i) => i.id + (i.checked ? "済" : "") + (i.fav ? "★" : "")).join());
+  const i0 = await items();
+  await tool("すべて選択");
+  const every = await bar();
+  await tool("リストから外す");
+  const none = await items();
+  await back();
+  c.check("すべて選択 → リストから外す → 元の並びで戻る", every.on === every.rows && none === "" && (await items()) === i0, `${every.on}/${every.rows}`);
+  await holdAt(`${LR} .item-name`); await choose("複数を選択"); await tapAt(LR, 1);
+  const cats = () => page.evaluate(() => KN.store.get().products.map((p) => `${p.categoryId}${p.catManual ? "手" : ""}`).join());
+  const c0 = await cats();
+  await tool("カテゴリ");
+  await page.locator(".note-pop.is-open .chip").last().click(); await page.waitForTimeout(700);
+  const c1 = await cats();
+  await back();
+  c.check("カテゴリ：二品を同じ棚へ、元に戻せる", c1 !== c0 && (await cats()) === c0 && !(await bar()));
+
+  /* ノート：タグ・移動・削除（子ノートは親と一緒） */
+  await page.evaluate(async () => { const N = KN.notes; KN.app.showScreen("notes"); await new Promise((r) => setTimeout(r, 400));
+    [["pk1", "手帖", ["甲"]], ["pk2", "", ["甲", "乙"]], ["pk3", "", []]].forEach(([id, notebook, tags]) => N.put({ ...N.draft(), id, title: `選ぶ${id}`, body: "本文", notebook, tags }));
+    N.put({ ...N.draft(), id: "pk4", title: "選ぶ子", body: "本文", parent: "pk2" }); await new Promise((r) => setTimeout(r, 200)); KN.screens.notes.render(); });
+  await page.waitForTimeout(400);
+  await holdAt("#screen-notes .js-all"); await choose("複数を選択"); await page.waitForTimeout(500);
+  c.check("「すべて」の札からも：一覧へ移って、何も選ばずに始まる", (await bar()).n === "項目を選択");
+  const rowOf = (id) => `#screen-notes .notes-list .note-row[data-id="${id}"]`;
+  for (const id of ["pk1", "pk2", "pk4"]) await tapAt(rowOf(id), 0);
+  const notes = () => page.evaluate(() => ["pk1", "pk2", "pk3", "pk4"].map((id) => { const n = KN.notes.get(id); return `${n.notebook || "-"}:${n.tags.join("")}:${n.parent || ""}${n.deletedAt ? "消" : ""}${n.fav ? "★" : ""}`; }).join(" "));
+  const n0 = await notes(), upd = await page.evaluate(() => KN.notes.get("pk1").updatedAt);
+  await tool("タグ");
+  await page.locator(".note-pop.is-open .chip", { hasText: "乙" }).click(); await page.waitForTimeout(150);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  const n1 = await notes();
+  c.check("タグ：選んだぜんぶに付く（前からのタグは残る。直した日は動かない）", n1 === "手帖:甲乙: -:甲乙: -:: -:乙:pk2" && !(await bar()) && await page.evaluate((u) => KN.notes.get("pk1").updatedAt === u, upd), n1);
+  await back();
+  c.check("タグも一回で戻る", (await notes()) === n0, await notes());
+  await holdAt(`${rowOf("pk2")} .note-t`); await choose("複数を選択"); await tapAt(rowOf("pk4"), 0); await tapAt(rowOf("pk3"), 0);
+  await tool("移動");
+  await page.locator(".note-pop.is-open .chip", { hasText: "手帖" }).click(); await page.waitForTimeout(500);
+  const n2 = await notes();
+  await back();
+  c.check("移動：親を選べば、子は親の中のまま一緒に。元に戻せる", n2 === "手帖:甲: 手帖:甲乙: 手帖:: 手帖::pk2" && (await notes()) === n0, n2);
+  await holdAt(`${rowOf("pk2")} .note-t`); await choose("複数を選択"); await tapAt(rowOf("pk3"), 0);
+  await tool("削除");
+  const n3 = await notes();
+  await back();
+  c.check("削除：確かめずに「最近削除した項目」へ。元に戻せる", (n3.match(/消/g) || []).length === 3 && (await notes()) === n0, n3);
+  await holdAt(`${rowOf("pk1")} .note-t`); await choose("複数を選択");
+  await page.click('.tab[data-tab="diet"]', { force: true, timeout: 1500 }).catch(() => {});
+  await page.evaluate(() => KN.app.showScreen("diet")); await page.waitForTimeout(700);
+  c.check("席を移ると、選ぶのは終わる", !(await bar()) && !(await page.evaluate(() => KN.pickMany.isOn())));
   }
 
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));

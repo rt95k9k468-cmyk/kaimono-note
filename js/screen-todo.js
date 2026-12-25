@@ -90,6 +90,7 @@
   function mount(el) {
     root = el;
     root.innerHTML = "";
+    wirePick();
 
     /* 上の帯（題・今日へ戻る・さがす・設定）と暦は、この画面の外——全タブで
        一つの帯（js/head.js）に居ます。タブを移っても帯が 1px も動かないのは、
@@ -3695,7 +3696,11 @@
   /** 行と札の長押し・右クリックの候補（js/todo-menus.js）。 */
   let menuKit = null;
   const menus = () => menuKit || (menuKit = KN.todoMenus({ openSheet, tick, untrace, editDoneAt, doneClock, skip: skipRow, clock: tlClock,
-    face: () => face, day: shownDay, toFace: faceTo }));
+    face: () => face, day: shownDay, toFace: faceTo, pickFrom: (id, el) => (el && el.matches(PICK) ? () => startPick(id) : null) }));
+  /* まとめて選ぶ（js/pick-many.js）：まだの行だけ。「すべて選択」は置かない（溜まった山を今日へ運ぶだけになる。docs/todo-items.md）。 */
+  const PICK = ".tl-row[data-todo-id]:not(.is-done), .wk-row[data-id], .todo-wrap[data-todo-id]:not(:has(> .is-checked))";
+  let startPick = null;
+  const wirePick = () => { startPick = KN.pickMany.wire(root, { rows: PICK, id: (el) => el.dataset.todoId || el.dataset.id, can: () => !store.replica(), all: false, tools: (ids, end) => menus().many(ids, end) }); };
   const rowMenuOf = (id, el) => menus().row(id, el);
 
   /** 一行を入れる（受け箱の取り込み・dropbox.js）。時刻があれば予定。日が今週なら今週の印、日が無ければこれから。 */

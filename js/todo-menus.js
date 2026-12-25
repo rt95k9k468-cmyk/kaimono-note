@@ -64,20 +64,49 @@
         /* いま出ている日の回だけ（先の日に見えているのは、まだ来ていない回）。 */
         task && t.due && k.face() === "today" && k.day() === (t.due < now ? now : t.due) && t.due <= now && { icon: "minus", label: "今回はできなかった", onPick: () => k.skip(id, box()) },
         steps,
+        k.pickFrom(id, el) && { icon: "checklist", label: "複数を選択", onPick: k.pickFrom(id, el) },
         ...tail,
       ]);
-      const near = [["今日", now], ["明日", shift(now, 1)]];
+      const near = [["今日", now], ["明日", shift(now, 1)]], some = k.pickFrom(id, el);
       [6, 1].forEach((wd) => { const d = KN.quick.next(wd); if (!near.some((x) => x[1] === d)) near.push([`${U.WEEKDAYS[wd]}曜`, d]); });
       return clean([
-        { cells: near.map(([label, d]) => ({ label, sub: md(d), on: t.due === d, onPick: () => moveTo(id, d) })) },
-        { icon: "calendar", label: "日付を選択", onPick: () => KN.ui.popCalendar(at(), { value: t.due || now, onPick: (d) => { if (d) moveTo(id, d); } }) },
+        { cells: near.map(([label, d]) => ({ label, sub: md(d), on: t.due === d, onPick: () => moveTo(id, d) }))
+          .concat({ icon: "calendar", label: "日付", onPick: () => KN.ui.popCalendar(at(), { value: t.due || now, onPick: (d) => { if (d) moveTo(id, d); } }) }) },
         { icon: "clock", label: t.time ? "時刻を変更" : "時刻を設定", onPick: () => KN.ui.popTime(at(), { value: t.time || "", label: "時刻",
           onPick: (v) => patch(id, (x) => (x.due ? { time: v } : { time: v, due: now }), (x) => `「${x.title}」を ${k.clock(v)} に変更しました`) }) },
         steps,
         { ...copy, line: true },
+        some && { icon: "checklist", label: "複数を選択", onPick: some },
         { ...tail[0], line: false },
         { ...tail[1], line: true },
       ]);
+    }
+
+    /** 何件か選んだとき（js/pick-many.js）。end … 選び終える。くり返しの日付は動かさない（紙で：この回だけ・以後すべてを訊く）。 */
+    function many(ids, end) {
+      const list = ids.map((id) => store.getTodo(id)).filter(Boolean), n = list.length, now = today();
+      const free = list.filter((t) => !t.repeat), ticks = list.filter((t) => t.kind !== "event" || t.time);   // 終日の予定に丸は無い
+      const back = (xs) => () => xs.slice().reverse().forEach((f) => f());
+      const word = (d) => (d === now ? "今日" : d === shift(now, 1) ? "明日" : U.formatDate(`${d}T00:00`));
+      return [
+        { icon: "calendar", label: "日付", off: !free.length, onPick: (b) => KN.ui.popCalendar(b, { value: free.every((t) => t.due === free[0].due) ? free[0].due : null, month: now,
+          chips: [{ id: now, label: "今日" }, { id: shift(now, 1), label: "明日" }, { id: shift(now, 7), label: "1週間後" }, { id: "", label: "なし" }],
+          onPick: (d) => {
+            const undo = free.map((t) => store.keepRecord("todos", t.id)), rest = n - free.length;
+            free.forEach((t) => store.updateTodo(t.id, { due: d || null }));
+            end();
+            did(`${free.length}件${d ? `を${word(d)}に変更しました` : "の日付を外しました"}${rest ? `（繰り返しの${rest}件はそのまま）` : ""}`, back(undo));
+          } }) },
+        { icon: "check", label: "完了", off: !ticks.length, onPick: () => { const undo = ticks.map((t) => store.toggleTodo(t.id).undo); end(); KN.motion.fire("check"); did(`${ticks.length}件を完了しました`, back(undo)); } },
+        { icon: "download", label: "アーカイブ", onPick: () => { const undo = list.map((t) => store.archiveTodo(t.id, true)); end(); did(`${n}件をアーカイブしました`, back(undo)); } },
+        { icon: "trash", label: "削除", danger: true, onPick: () => KN.ui.confirm({ title: `${n}件を削除しますか？`, okLabel: "削除", danger: true }).then((ok) => {
+          if (!ok) return;
+          const undo = list.map((t) => store.removeTodo(t.id));
+          undo.forEach(store.keepGone);
+          end();
+          did(`${n}件を削除しました`, back(undo));
+        }) },
+      ];
     }
 
     /** 今日｜週｜月・仕事の札：となりの日・週・月へ一度で。 */
@@ -91,6 +120,6 @@
       return store.replica() ? [] : [{ icon: "plus", label: "仕事のやることを追加", onPick: () => k.openSheet(null, null, { side: "work", focus: true }) }];
     }
 
-    return { row, face };
+    return { row, many, face };
   };
 })();

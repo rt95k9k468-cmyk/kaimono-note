@@ -149,6 +149,7 @@
   function mount(el) {
     root = el;
     root.innerHTML = "";
+    wirePick();
     /* 上の帯は画面の外（js/head.js）。 */
     root.append(node(html`
       <div class="stack">
@@ -1207,10 +1208,19 @@
   /** 移したと言う。元に戻すは、移す前の親・冊・並びへ（was … move の返す控え）。 */
   const sayMoved = (was, then) => was && KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
 
+  /** まとめて選ぶ（js/pick-many.js）。行から選べるのは、平らな一覧（すべて・絞り込み・探した結果）だけ。返すのは選びはじめる手。 */
+  let startPick = null;
+  const flat = () => !!query || page().k === "list";
+  const wirePick = () => { startPick = KN.pickMany.wire(root, {
+    rows: ".notes-list:not(.notes-asks) .note-row.is-card[data-id]", id: (el) => el.dataset.id,
+    can: () => flat() && !KN.store.replica(), start: () => closePapers(), tools: (ids, end) => menus().many(ids, end),
+  }); };
+  const pickFrom = (id) => ((id == null || flat()) && !KN.store.replica() ? () => { if (!flat()) go({ k: "list" }); startPick(id); } : null);
+
   /** 長押し・右クリックの候補（js/note-menus.js）。 */
   let menuKit = null;
   const menus = () => menuKit || (menuKit = KN.noteMenus({
-    open: (id, el, o) => openNote(id, el, o), headOf, pickTags, pickPlace, sayMoved, makeAsk, openTrash, setNo, setRest, isSage,
+    open: (id, el, o) => openNote(id, el, o), headOf, pickTags, pickNotebook, pickPlace, sayMoved, pickFrom, makeAsk, openTrash, setNo, setRest, isSage,
     isRest: (q) => !!askRest()[askKey(q)],
     repaint: () => { if (root) renderBody(); },
     at: (id) => (root && [...root.querySelectorAll(`[data-id="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length)) || els.body,
@@ -2670,7 +2680,8 @@
     fn();
   });
 
-  function pickTags(anchor, note, done) {
+  /** then … 閉じたあと（まとめて選んだとき）。 */
+  function pickTags(anchor, note, done, then) {
     let mine = note.tags.slice();
     const box = node(html`<div class="note-pick"><div class="chip-row js-chips"></div></div>`);
     const chipsEl = box.querySelector(".js-chips");
@@ -2701,7 +2712,7 @@
     };
     onEnter(input, () => { U.haptic(); addTyped(); });
     paint();
-    const p = popOver(anchor, { side: "right", label: "タグ", onClose: addTyped });
+    const p = popOver(anchor, { side: "right", label: "タグ", onClose: () => { addTyped(); if (then) then(); } });
     p.el.classList.add("is-pick");
     p.el.append(box);
     p.place();

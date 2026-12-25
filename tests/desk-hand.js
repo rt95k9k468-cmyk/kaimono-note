@@ -201,7 +201,7 @@ async function roundTrip(page, sel, same) {
     await page.click(".tab-notes");
     await page.waitForTimeout(700);
     rc = await rightClick('#screen-notes .note-row[data-id="n-hand1"]');
-    t.check("右クリック：ノートの行も行の小窓（★・移動・削除）", rc.menu && ["スターを付ける", "移動", "削除"].every((w) => rc.items.some((x) => x.includes(w))), JSON.stringify(rc));
+    t.check("右クリック：ノートの行も行の小窓（★・移動・削除）", rc.menu && ["スター", "移動", "削除"].every((w) => rc.items.some((x) => x.includes(w))), JSON.stringify(rc));
 
     /* 2 閉じたら押したものへ：やることの行・小窓（⋯）。 */
     await page.click(".tab-todo");

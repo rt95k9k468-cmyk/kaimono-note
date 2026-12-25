@@ -72,7 +72,44 @@
       }) },
       { ...list(product), line: true },
       shelve(product),
+      canWrite() && { icon: "checklist", label: "複数を選択", onPick: k.some },
     ]);
+  }
+
+  /** 何品か選んだとき（js/pick-many.js）。end … 選び終える。 */
+  function many(ids, end) {
+    const items = ids.map((id) => rec(store.get(), id)).filter(Boolean), n = items.length, all = n > 0 && items.every((i) => i.fav);
+    return clean([
+      { icon: "star", label: all ? "今回から外す" : "今回買う", onPick: () => { const back = patch(items, (r) => { r.fav = !all; }); end(); did(all ? `${n}品を今回から外しました` : `${n}品を今回買うものにしました`, back); } },
+      { icon: "check", label: "購入済み", onPick: () => { end(); buy(items, new Date()); } },
+      { icon: "palette", label: "カテゴリ", onPick: (b) => shelfOf(b, items.map((i) => i.productId), end) },
+      share("買うもの", items, "共有"),
+      { icon: "minus", label: "リストから外す", danger: true, onPick: () => {
+        const was = store.get().items.slice(), gone = new Set(ids);
+        store.update((s) => { s.items = s.items.filter((i) => !gone.has(i.id)); });
+        end();
+        did(`${n}品をリストから外しました`, () => store.update((s) => {
+          const next = s.items.slice();
+          was.forEach((i, at) => { if (gone.has(i.id) && !next.some((x) => x.id === i.id)) next.splice(Math.min(at, next.length), 0, i); });
+          s.items = next;
+        }));
+      } },
+    ]);
+  }
+  /** 選んだ品の棚を一度に。同じ棚なら、その札が点いている。 */
+  function shelfOf(b, pids, end) {
+    const was = pids.map((id) => store.getProduct(id)).filter(Boolean).map((p) => [p.id, p.categoryId, p.catManual]), set = (f) => store.update((s) => was.forEach((w) => { const p = s.products.find((x) => x.id === w[0]); if (p) f(p, w); }));
+    const box = U.node(U.html`<div></div>`), pop = KN.ui.popOver(b, { side: "left", label: "カテゴリ", cls: "is-form" });
+    KN.ui.categoryPicker(box, { selectedId: was.every((w) => w[1] === was[0][1]) ? was[0][1] : "-", onSelect: (cat) => {
+      setTimeout(() => {
+        pop.close();
+        set((p) => { p.categoryId = cat; p.catManual = true; });
+        end();
+        did(`${was.length}品を「${store.getCategory(cat).name}」に移動しました`, () => set((p, w) => { p.categoryId = w[1]; if (w[2] == null) delete p.catManual; else p.catManual = w[2]; }));
+      }, KN.motion.ms("--m-state"));
+    } });
+    pop.el.append(box);
+    pop.place();
   }
 
   /** 買った行（リストの「今日買ったもの」・暦の日・archive の買ったもの）。 */
@@ -87,7 +124,7 @@
     ]);
   }
 
-  const share = (title, items) => navigator.share && { icon: "upload", label: "一覧を共有", onPick: () => {
+  const share = (title, items, label) => navigator.share && { icon: "upload", label: label || "一覧を共有", onPick: () => {
     navigator.share({ text: [title, ...items.map((i) => `・${nameOf(i)}${i.memo ? `　${i.memo}` : ""}`)].join("\n") }).catch(() => {});
   } };
   const set = (label, path) => ({ icon: "gear", label, line: true, onPick: () => KN.searchAll.go({ set: path }) });
@@ -104,10 +141,11 @@
   }
 
   /** お店の札（st が無ければ「すべて」）。 */
-  function shop(st, items) {
+  function shop(st, items, some) {
     return clean([
       st && { icon: "map-pin", label: "地図で開く", onPick: () => window.open(`https://maps.apple.com/?q=${encodeURIComponent(st.name)}`, "_blank", "noopener") },
       items.length > 0 && share(st ? st.name : "買うもの", items),
+      canWrite() && items.length > 0 && { icon: "checklist", label: "複数を選択", onPick: some },
       set("お店の設定", ["tasks", "stores"]),
     ]);
   }
@@ -127,5 +165,5 @@
     ]);
   }
 
-  KN.shopMenus = { check, row, done, shelf, shop, product };
+  KN.shopMenus = { check, row, many, done, shelf, shop, product };
 })();
