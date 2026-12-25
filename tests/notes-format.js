@@ -306,11 +306,56 @@ const { open, checker } = require("./lib");
       sheets: document.querySelectorAll(".sheet.is-open").length,
       items: [...document.querySelectorAll(".note-pop-item")].map((x) => x.textContent.trim()).join(",") };
   });
-  t.check("「⋯」は押したところの小窓（紙を重ねない）", pop.near && pop.sheets === 1 && pop.items === "スターを付ける,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", JSON.stringify(pop));   // 見たままで書くは印で書く端末だけの戻り口（tests/lib.js は印で回す。js/note-live.js）。読んだところは外した（2026年11月7日）。道に置く（3.0 の A2）は既定で畳む（3.1 の S4）
+  t.check("「⋯」は押したところの小窓（紙を重ねない）", pop.near && pop.sheets === 1 && pop.items === "スターを付ける,ノート内を検索,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", JSON.stringify(pop));   // 見たままで書くは印で書く端末だけの戻り口（tests/lib.js は印で回す。js/note-live.js）。読んだところは外した（2026年11月7日）。道に置く（3.0 の A2）は既定で畳む（3.1 の S4）
   await page.click(".note-pop-item:first-child");
   await page.waitForFunction(() => !document.querySelector(".note-pop"), null, { timeout: 3000 }).catch(() => {});   // 縮んで帰ってから消える
   t.check("小窓から★", (await page.evaluate((i) => KN.notes.get(i).fav, id)) && !(await page.$(".note-pop")));
   await closeSheet();
+
+  /* ---- ノート内を検索（js/note-find.js）：件数・前へ・次へ。仮名の違いも当たる。Escape は帯だけ、本文を押せば書く ---- */
+  {
+    await page.evaluate(async () => {
+      KN.notes.put({ ...KN.notes.draft(), id: "find1", title: "さがす元", body: `りんご\n${Array.from({ length: 40 }, (_, i) => `${i} 行`).join("\n")}\nリンゴを二つ\n**りん**ごの木` });
+      await new Promise((r) => setTimeout(r, 200));
+      KN.screens.notes.open("find1");
+    });
+    await page.waitForSelector(".sheet.is-note.is-open");
+    await page.waitForTimeout(500);
+    const ask = async () => { await page.click(".sheet.is-note .js-note-more"); await page.locator(".note-pop.is-open .note-pop-item", { hasText: "ノート内を検索" }).click(); await page.waitForTimeout(250); };
+    const now = () => page.evaluate(() => { const size = (n) => (window.CSS && CSS.highlights && CSS.highlights.get(n) || { size: 0 }).size, f = document.querySelector(".note-find"), sc = document.querySelector(".sheet.is-note .sheet-body");
+      const b = f && f.getBoundingClientRect(), s = document.querySelector(".sheet.is-note").getBoundingClientRect(), r = [...(CSS.highlights.get("kn-hit-now") || [])][0], y = r && r.getBoundingClientRect(), v = sc.getBoundingClientRect();
+      return { n: f ? f.querySelector(".note-find-n").textContent : null, all: size("kn-hit"), one: size("kn-hit-now"), focus: !!document.activeElement.closest(".note-find"), in: !!b && b.left >= s.left && b.right <= s.right && b.bottom <= s.bottom, seen: !!y && y.top >= v.top && y.bottom <= (b ? b.top : v.bottom) }; });
+    await ask();
+    const at0 = await now();
+    await page.keyboard.type("りんご");
+    await page.waitForTimeout(300);
+    const at1 = await now();
+    t.check("ノート内を検索：欄にカーソル・件数・みなに印（片仮名も、太字をまたいでも）", at0.focus && at0.n === "" && at0.in && at1.n === "1/3" && at1.all === 2 && at1.one === 1, JSON.stringify([at0, at1]));
+    await page.click(".note-find .js-prev");
+    await page.waitForTimeout(250);
+    const at2 = await now();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(250);
+    const at3 = await now();
+    t.check("前へ・次へは端でつながり、当たりは帯に隠れない。欄から出ない", at2.n === "3/3" && at2.seen && at2.focus && at3.n === "1/3" && at3.seen, JSON.stringify([at2, at3]));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    const at4 = await now();
+    t.check("Escape で閉じるのは帯だけ（印も消える）", at4.n === null && !at4.all && !at4.one && !!(await page.$(".sheet.is-note.is-open")), JSON.stringify(at4));
+    await ask();
+    t.check("もう一度開くと、前の字のまま", (await now()).n === "1/3" && (await page.inputValue(".note-find .js-q")) === "りんご");
+    await page.locator(".sheet.is-note .note-view .nv-t").first().click();
+    await page.waitForTimeout(300);
+    t.check("本文を押せば、帯は引っこんで書ける", (await now()).n === null && await page.evaluate(() => document.querySelector(".sheet.is-note").classList.contains("is-writing")));
+    await closeSheet();
+    await page.evaluate(() => KN.screens.notes.open("find1", null, { hit: "行" }));
+    await page.waitForSelector(".sheet.is-note.is-open");
+    await page.waitForTimeout(500);
+    await ask();
+    t.check("さがすから来たノートは、その字が入って開く", (await page.inputValue(".note-find .js-q")) === "行" && /^\d+\/40$/.test((await now()).n), JSON.stringify(await now()));
+    await page.click(".note-find .js-x");
+    await closeSheet();
+  }
 
   /* ---- 押した字にカーソル：長い段落の途中を押しても、段落の終わりへ飛ばない・字は同じ高さのまま ---- */
   {
@@ -382,13 +427,13 @@ const { open, checker } = require("./lib");
     return page.$$eval(".note-pop-item", (xs) => xs.map((x) => x.textContent.trim()));
   };
   const two = await headItems(`# 一\n${filler}\n## 二\n${filler}`);
-  t.check("見出しが二つなら、小窓に見出しは出ない", two.join(",") === "スターを付ける,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", two.join(","));
+  t.check("見出しが二つなら、小窓に見出しは出ない", two.join(",") === "スターを付ける,ノート内を検索,以前のバージョン,子ノートを追加,移動,複製,親ノートにまとめる,見たままで編集,削除", two.join(","));
   await page.keyboard.press("Escape");
   await closeSheet();
   const three = await headItems(`# 一\n${filler}\n## 二\n${filler}\n### 三\n${filler}`);
-  t.check("見出しが三つなら、小窓に見出しが並ぶ", three.slice(8).join(",") === "一,二,三", three.join(","));
+  t.check("見出しが三つなら、小窓に見出しが並ぶ", three.slice(9).join(",") === "一,二,三", three.join(","));
   const lined = await page.$$eval(".note-pop-item.has-line", (xs) => xs.map((x) => x.textContent.trim()).join(","));
-  t.check("削除は動作の最後、削除と目次の前に線（P2-8）", three[7] === "削除" && lined === "削除,一", lined);
+  t.check("削除は動作の最後、削除と目次の前に線（P2-8）", three[8] === "削除" && lined === "削除,一", lined);
   await page.click(".note-pop-item:last-child");
   await page.waitForTimeout(300);
   const jumped = await page.evaluate(() => {

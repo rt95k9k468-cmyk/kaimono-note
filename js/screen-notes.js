@@ -1492,7 +1492,8 @@
     /** 選んでいる範囲（本文の位置）。 */
     const selNow = () => (lv ? (live.sel() || lastSel) : [textIn.selectionStart, textIn.selectionEnd]);
     const setSel = (s, e) => { if (lv) live.place(s, e); else textIn.setSelectionRange(s, e); };
-    const paintView = () => { F.render(textIn.value, viewEl); paintPics(); paintCover(); paintToc(); };
+    let finder = null;   // ノート内を検索（js/note-find.js）
+    const paintView = () => { F.render(textIn.value, viewEl); paintPics(); paintCover(); paintToc(); if (finder) finder.again(); };
     /* 口絵（意3 ④）：一枚目の画像を題の上に。一覧の表紙（picOf）と同じ出どころ・同じ塗り。鍵のあいだは組まない。
        読めるまで枠だけ取る（is-wait）——開いてから絵が出ると、題と本文が一コマで約190px 下へ跳んだ。読めない画像なら枠を畳む。 */
     const coverEl = body.querySelector(".js-cover");
@@ -1584,6 +1585,7 @@
       return false;
     };
     const toWrite = (caret) => {
+      if (finder) finder.close();
       writing = true;
       viewEl.hidden = true;
       lv = goLive();
@@ -2238,6 +2240,7 @@
 
     const finish = () => {
       closed = true;
+      finder.close();
       if (fold) fold.disconnect();
       if (mirror) mirror.remove();
       if (live) live.destroy();
@@ -2388,6 +2391,12 @@
           setSel(s, e);
         } }];
     };
+    const findItem = () => (blank() ? [] : [{
+      icon: "search", label: "ノート内を検索",
+      onPick: () => {
+        if (writing) { ed().blur(); if (writing) toView(); }
+        finder.open();
+      } }]);
     const wideItem = () => (!matchMedia("(min-width: 640px)").matches ? [] : [{
       icon: "tiles", label: () => (h.el.classList.contains("is-wide") ? "元のサイズに戻す" : "全画面で表示"),
       onPick: () => {
@@ -2471,6 +2480,7 @@
       });
     }
     me.h = h;
+    finder = KN.noteFind({ sheet: h.el, view: viewEl, first: o.hit });
     papers.push(me);
     paintTree();
     /* 右の段のときに覆いを外すための印（screens.css の「幅の広い画面」）。 */
@@ -2489,7 +2499,7 @@
     moreBtn.addEventListener("click", () => { U.haptic(); /* 消すは動作の最後、目次は線の下（P2-8）。 */
       const toc = headingItems();
       if (toc.length) toc[0].line = true;
-      popMenu(moreBtn, menu.slice(0, 4).concat(shareItem(), copyItem(), gatherItem(), bundleItem(), wideItem(), markItem(), menu.slice(4), toc));
+      popMenu(moreBtn, menu.slice(0, 1).concat(findItem(), menu.slice(1, 4), shareItem(), copyItem(), gatherItem(), bundleItem(), wideItem(), markItem(), menu.slice(4), toc));
     });
     h.el.querySelector(".sheet-head").append(moreBtn);
     closeBtn.after(mid);
