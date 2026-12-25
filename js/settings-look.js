@@ -437,7 +437,7 @@
         <h2 class="set-head is-flush">言葉を報告</h2>
         <div class="set-card is-pad">
           <div class="rep-add">
-            <input class="input js-rep-text grow" placeholder="例：一本満足バー"
+            <input class="input js-rep-text grow" enterkeyhint="done" placeholder="例：一本満足バー"
                    autocomplete="off" autocapitalize="off" spellcheck="false">
             <button type="button" class="btn btn-soft js-rep-add">報告</button>
           </div>

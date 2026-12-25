@@ -907,7 +907,7 @@
     const b = !e.defaultPrevented && q.target.closest && q.target.closest(PRESS), now = performance.now();
     if (b && !b.disabled && !b.closest("[data-keys]") && ![...downs.values()].some((d) => d.b === b)) {
       downs.set(q.identifier, { b, to: q.target, x: q.clientX, y: q.clientY, at: e.timeStamp, t: now, lane: null, lit: false, many: false,
-        dead: !!rolled && now - rolled.t < 120 && rolled.el.contains(b) });
+        dead: rolling(b) });
     }
     if (e.touches.length > 1) downs.forEach((d) => { d.many = true; });
   });
@@ -940,6 +940,56 @@
     rolled = { el, t: performance.now() };
     downs.forEach((d) => { if (el.contains(d.b)) drop(d); });
   }, { capture: true, passive: true });
+
+  /** 流れている面を止めた指か。押したのでも、押さえたのでもない（休めて読む指に、小窓も持ち上げも始めない）。 */
+  const rolling = (el) => !!rolled && performance.now() - rolled.t < 120 && rolled.el.contains(el);
+
+  /* ---------------------------------------------------------------
+     押したことにしない指（純正と同じ）
+
+     ・面が替わったばかりの、同じ所への素早い二度目。人の行の二度押しが頁の「電話」に、× の二度押しが下の一覧の札に
+       落ちていた。純正は、面が替わるあいだ押せない。別の所を急いで押した指と、‹ の続け押し（二つ戻る）は、そのまま効く。
+     ・こちらが送っている面（席をもう一度押して頭へ、など）に触れた指。面はその場で止まる。
+     --------------------------------------------------------------- */
+  const TWICE = 350;           // 面が替わってから、これより早い二度目（ms）
+  const mute = new Set();      // 押したことにしない指（Touch.identifier）
+  let one = null, face = { t: -1, out: false }, roll = null;   // 前の一押し・面が替わった時刻・こちらが送っている面
+  const back = (b) => /戻る$/.test(b.getAttribute("aria-label") || "");
+  /** 面が替わった（紙・頁・席・設定の一枚・写真。out … 閉じた・戻った）。 */
+  function faced(out) { face = { t: performance.now(), out: !!out }; }
+  /** 面が替わりきっていないか（まだ二度押しの二度目を捨てているあいだ）。 */
+  const turning = () => performance.now() - face.t < TWICE;
+  /** 面をこちらから送るとき。触れる・車輪を回すと quit を呼ぶ。着いたら quit なしで。 */
+  function rolls(el, quit) {
+    const was = roll && roll.el === el ? roll : null;
+    if (was) roll = null;
+    if (was && quit) was.quit();
+    if (quit) roll = { el, quit };
+  }
+  const halt = (at) => {
+    const r = roll;
+    if (!r || !r.el.contains(at)) return false;
+    roll = null;
+    r.quit();
+    return true;
+  };
+  const again = (e, at, x, y) => {
+    const now = performance.now(), t = Math.abs(now - e.timeStamp) < 3000 ? e.timeStamp : now, b = at.closest && at.closest(PRESS);
+    const hit = !!one && one.t < face.t && face.t - one.t < 1500 && t - face.t < TWICE && Math.hypot(x - one.x, y - one.y) < REACH
+      && !(b && (b === one.b || (face.out && one.back && back(b))));
+    if (!hit) one = { t, x, y, b, back: !!b && back(b) };
+    return hit;
+  };
+  window.addEventListener("touchstart", (e) => {
+    for (const q of e.changedTouches) if (halt(q.target) || again(e, q.target, q.clientX, q.clientY)) mute.add(q.identifier);
+  }, { capture: true, passive: true });
+  window.addEventListener("touchend", (e) => {
+    for (const q of e.changedTouches) if (mute.delete(q.identifier)) { if (e.cancelable) e.preventDefault(); eatClick(); }
+  }, { capture: true, passive: false });
+  window.addEventListener("touchcancel", (e) => { for (const q of e.changedTouches) mute.delete(q.identifier); }, { capture: true, passive: true });
+  window.addEventListener("mousedown", (e) => { if (!e.button && again(e, e.target, e.clientX, e.clientY)) { e.preventDefault(); eatClick(); } }, true);
+  window.addEventListener("wheel", (e) => { halt(e.target); }, { capture: true, passive: true });
+  window.addEventListener("input", () => { one = null; }, true);   // あいだに字を打ったなら、二度押しではない
 
   /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
       ・押した指が隣へずれたら、離した所のキーが入る。
@@ -1043,7 +1093,7 @@
     ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near, faced, turning, rolls, rolling };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

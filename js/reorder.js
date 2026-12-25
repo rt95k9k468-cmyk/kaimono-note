@@ -66,6 +66,7 @@
     if (drag) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (opts.blocked && opts.blocked()) return;
+    if (e.pointerType !== "mouse" && KN.motion.rolling(e.target)) return;
 
     const el = e.target.closest(opts.item);
     if (!el || el.parentElement !== container) return;

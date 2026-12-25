@@ -1181,6 +1181,7 @@
     function close() {
       if (closed) return;
       closed = true;
+      KN.motion.faced(true);
       /* 頭の丸薬は、行の丸薬へ帰ります（行きの影武者がまだ飛んでいる
          あいだに閉じたときは帰しません——出どころの箱が決まらないので）。 */
       const flying = unmorph && unmorph.flying();
@@ -1460,6 +1461,7 @@
     /* 隠れる瞬間に書きかけを控える紙（上の keepDraft）。 */
     if (opts && opts.draft) handle.draft = opts.draft;
     openSheets.push(handle);
+    KN.motion.faced();
 
     // Focus the first meaningful control.
     /* もう紙の中に居るカーソル（＋から本文へ入れたもの）は奪いません。
@@ -2024,7 +2026,9 @@
   /** 運ばない一覧の長押し：box の中の、rowMenu を持つ行を指で押さえたままでいると小窓が出て、そのままなぞって選べる（運ぶ一覧は
       reorder.js・時間割が受ける）。早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが
       長押しに化けない。動いたら送りに譲る。丸は自分の長押しを持つ。 */
+  const HOLDS = new WeakSet();   // 自分で受ける器（中の器が受けた指は、外の器は受けない）
   function holdMenu(box) {
+    HOLDS.add(box);
     const { HOLD, HOLD_SLOP, PEEK } = KN.gesture, picking = (e) => KN.util.selecting(e);
     let d = null, tm = 0;
     const stop = () => { clearTimeout(tm); d = null; };
@@ -2032,6 +2036,8 @@
     box.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" || !e.isPrimary) return;
       stop();
+      if (KN.motion.rolling(e.target)) return;
+      for (let n = e.target; n !== box; n = n.parentElement) if (!n || HOLDS.has(n)) return;
       let row = e.target.closest(".check") ? null : e.target;
       while (row && row !== box && !MENUS.has(row)) row = row.parentElement;
       if (!row || !MENUS.has(row)) return;
@@ -2052,6 +2058,10 @@
     });
     ["pointercancel", "pointerleave"].forEach((k) => box.addEventListener(k, stop));
   }
+
+  /** ‹ を押さえると、来た道の一覧（近い順。純正の戻る釦と同じ）。選べば、そこまで一度に戻る。way() … [{ label, onPick }]。
+      マウスは右クリック。 */
+  function wayBack(btn, way) { rowMenu(btn, way); holdMenu(btn); }
 
   /** 開いた指を離さずに選ぶ（純正の小窓と同じ）：なぞれば下の行が濃くなり、離した行に決まる。どの行にも乗らずに離せば、
       開いたまま。id … その指の pointerId。from … 開いた小窓の中で触れた行（行から行へ滑らせられる）。 */
@@ -3019,7 +3029,7 @@
       <div class="stack">
         <label class="field">
           <span class="field-label" aria-hidden="true">${icon("search")}</span>
-          <input class="input js-q" placeholder="アイコンを検索"
+          <input class="input js-q" enterkeyhint="search" placeholder="アイコンを検索"
                  autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="アイコンを検索">
         </label>
         <button type="button" class="icon-line js-report-toggle" aria-pressed="false">
@@ -3546,8 +3556,10 @@
   /** 一行のことばを、折り返して全部見せる欄（textarea.is-line）。改行は入れず、Enter は紙が受けなければ鍵盤をしまう。 */
   const line = (cls, v, hint, more) => html`<textarea class="input grow-field is-line ${cls}" rows="1" autocomplete="off" enterkeyhint="${hint || "done"}" ${KN.util.raw(more || "")}>${v || ""}</textarea>`;
   const isLine = (e) => e.target.matches && e.target.matches("textarea.is-line");
+  /* 鍵盤の「完了」「検索」は、受ける所が無ければ鍵盤をしまう（純正の欄と同じ）。form の欄は、送るのに使う。 */
+  const isDone = (e) => e.target.matches && e.target.matches('input[enterkeyhint="done"], input[enterkeyhint="search"]') && !e.target.form && !e.ctrlKey && !e.metaKey;
   document.addEventListener("keydown", (e) => {
-    if (!e.defaultPrevented && isLine(e) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
+    if (!e.defaultPrevented && (isLine(e) || isDone(e)) && KN.util.isEnter(e)) { e.preventDefault(); e.target.blur(); }
   });
   document.addEventListener("input", (e) => {
     if (!isLine(e)) return;
@@ -3560,7 +3572,7 @@
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
-    swipeActions, wireSearch, focusNow, pressAt,
+    swipeActions, wireSearch, focusNow, pressAt, wayBack,
     burst, strike, unstrike, flipRows, keepCursor, inWindow, sendToDay, parkSearch, revealSearch, ride,
   };
 })();

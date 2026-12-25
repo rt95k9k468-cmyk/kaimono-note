@@ -588,8 +588,8 @@
   });
 
   /** ノートの帯の題。ホームは「Notes」、降りた面は ‹・道すじ「Notes ›」・その名前（inner は html）。
-      home … Notes を押したとき。 */
-  function notesTitle(inner, back, home) {
+      home … Notes を押したとき。way … ‹ を押さえた一覧。 */
+  function notesTitle(inner, back, home, way) {
     if (!els.name) return;
     els.name.innerHTML = "";
     els.name.classList.toggle("is-sub", !!back);
@@ -597,6 +597,7 @@
     if (back) {
       const b = node(html`<button class="icon-btn head-back js-notes-back" aria-label="戻る">${icon("chevron-left")}</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); back(); });
+      KN.ui.wayBack(b, way);
       els.name.append(b);
     }
     const t = node(html`<span class="head-name-t">${inner || "Notes"}</span>`);

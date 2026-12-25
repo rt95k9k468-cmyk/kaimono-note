@@ -1012,11 +1012,19 @@
     else KN.motion.arrive(root.querySelector(".notes-books .nt-grp"));
   }
   /** slid … 払って戻ったとき（面はもう指で動かした。重ねて流さない）。 */
-  function back(slid) {
-    if (pages.length < 2) return;
-    pages.pop();
+  function back(slid, i = pages.length - 2) {
+    if (i < 0 || i >= pages.length - 1) return;
+    pages.length = i + 1;
     renderBody(page().y || 0);
     if (slid !== true) faceIn(-1);
+  }
+  /** ‹ を押さえた一覧：いまの面より手前の面を、近い順に。paper … 紙の ‹ なら、下に重なる紙と、いまの面から。 */
+  const nameOf = (p) => ({ home: "Notes", list: "すべてのノート", ask: "問い", sage: "先哲の言葉" })[p.k] || p.v || "未分類";
+  function way(paper) {
+    const under = paper ? papers.slice(0, papers.indexOf(paper)).reverse() : [], on = KN.app.activeScreen() === "notes";
+    return under.map((x) => ({ label: N().headOf(N().get(x.id) || {}) || "ノート", onPick: () => toNote(x.id) }))
+      .concat(paper && !on ? { label: KN.app.nameOf(KN.app.activeScreen()), onPick: () => closePapers() }
+        : pages.slice(0, paper ? pages.length : -1).map((p, i) => ({ label: nameOf(p), onPick: () => { closePapers(); back(false, i); } })).reverse());
   }
   /** 本棚の一冊から面へ：表紙の写しが冊の行の絵へ縮んで飛び、着いたら絵が受け止める（RM・変わる）。a は押した表紙の箱。 */
   function flyCover(cv, a) {
@@ -1042,7 +1050,7 @@
     KN.head.notesTitle(p.k === "list" ? html`<span>すべてのノート</span>` : p.k === "ask" ? html`<span>問い</span>`
       : p.k === "sage" ? html`<span>先哲の言葉</span>`
       : p.k === "nb" ? html`<span>${p.v || "未分類"}</span>` : "",
-      pages.length > 1 ? back : null, again);
+      pages.length > 1 ? back : null, again, () => way());
     paintMid();
   }
   /** 真ん中の一覧を出すか：すべてのノート・問い・探しているときだけ。ホームは木｜本文の二列
@@ -1588,18 +1596,30 @@
       paintTools();
     };
     /** 押した点の字が、行の中身（.nv-t）の何字めか。と、その字の高さの真ん中。 */
+    const caretAt = (x, y) => {
+      if (document.caretRangeFromPoint) {
+        const c = document.caretRangeFromPoint(x, y);
+        if (c) return [c.startContainer, c.startOffset];
+      } else if (document.caretPositionFromPoint) {
+        const c = document.caretPositionFromPoint(x, y);
+        if (c) return [c.offsetNode, c.offset];
+      }
+      return [null, 0];
+    };
+    /** 押した字が、字のまま書いた URL・メールなら、その先（純正のメモと同じ。押せば開く。書く姿ではただの字）。 */
+    const bareAt = (x, y) => {
+      const [node, off] = caretAt(x, y);
+      const hit = node && node.nodeType === 3 && viewEl.contains(node) && F.bares(node.data).find((u) => u.a <= off && off <= u.b);
+      if (!hit) return "";
+      const rg = document.createRange();
+      rg.setStart(node, hit.a);
+      rg.setEnd(node, hit.b);
+      return [...rg.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) ? hit.href : "";
+    };
     const pointIn = (ln, x, y) => {
       const t = ln.querySelector(".nv-t");
       if (!t) return null;
-      let node = null;
-      let off = 0;
-      if (document.caretRangeFromPoint) {
-        const c = document.caretRangeFromPoint(x, y);
-        if (c) { node = c.startContainer; off = c.startOffset; }
-      } else if (document.caretPositionFromPoint) {
-        const c = document.caretPositionFromPoint(x, y);
-        if (c) { node = c.offsetNode; off = c.offset; }
-      }
+      const [node, off] = caretAt(x, y);
       if (!node || !t.contains(node)) return null;
       const rg = document.createRange();
       rg.setStart(t, 0);
@@ -1659,6 +1679,13 @@
         const at = Number(box.closest("[data-at]").dataset.at);
         textIn.value = F.toggleTask(textIn.value, at);
         changed();
+        return;
+      }
+      const bare = bareAt(e.clientX, e.clientY);
+      if (bare) {
+        e.stopPropagation();
+        KN.motion.fire("select");
+        if (/^http/.test(bare)) window.open(bare, "_blank", "noopener"); else location.href = bare;
         return;
       }
       const ln = e.target.closest("[data-at]");
@@ -2442,6 +2469,7 @@
     const closeBtn = h.el.querySelector(".js-close");
     closeBtn.innerHTML = icon("chevron-left");
     closeBtn.setAttribute("aria-label", "戻る");
+    KN.ui.wayBack(closeBtn, () => way(me));
     const moreBtn = node(html`<button class="icon-btn js-note-more" aria-label="その他の操作" aria-haspopup="menu">${icon("more")}</button>`);
     moreBtn.addEventListener("click", () => { U.haptic(); /* 消すは動作の最後、目次は線の下（P2-8）。 */
       const toc = headingItems();

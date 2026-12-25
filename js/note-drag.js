@@ -63,6 +63,7 @@
   function arm(e, box, o) {
     if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
     if (!N() || N().state() !== "on" || KN.util.selecting(e)) return;
+    if (e.pointerType !== "mouse" && KN.motion.rolling(e.target)) return;
     const el = e.target.closest(".nt-row");
     const row = el && box.contains(el) ? rowsOf(box).find((r) => r.el === el) : null;
     if (!row || (row.book && (o.scope !== "books" || o.one))) return;
@@ -442,6 +443,7 @@
       const el = e.target.closest(".nt-bk");
       if (!el || el.parentElement !== box || !el.dataset.nb) return;
       const mouse = e.pointerType === "mouse", pid = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+      if (!mouse && KN.motion.rolling(e.target)) return;
       let timer = 0;
       const off = () => {
         clearTimeout(timer);

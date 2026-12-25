@@ -189,7 +189,7 @@
       <div class="set-card is-pad">
         <label class="field">
           <span class="field-label">Worker<wbr>の URL</span>
-          <input class="input js-base" inputmode="url" autocapitalize="off" spellcheck="false"
+          <input class="input js-base" inputmode="url" enterkeyhint="done" autocapitalize="off" spellcheck="false"
                  placeholder="https://kurashi-relay.あなた.workers.dev">
         </label>
         <button type="button" class="btn btn-primary btn-block js-join mt-3">
