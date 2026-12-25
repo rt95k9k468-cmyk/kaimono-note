@@ -901,7 +901,8 @@
     to.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: d.x, clientY: d.y }));
     eatNext();                 // 端末が遅れて出す click で、二度押さない
   };
-  const touch = (n, f) => window.addEventListener(n, (e) => { for (const q of e.changedTouches) f(q, e); }, { passive: true });
+  const fingers = (e) => Array.from(e.changedTouches || []);
+  const touch = (n, f) => window.addEventListener(n, (e) => { fingers(e).forEach((q) => f(q, e)); }, { passive: true });
   touch("touchstart", (q, e) => {
     if (e.touches.length === 1) downs.clear();   // 離した知らせの来なかった指を忘れる
     const b = !e.defaultPrevented && q.target.closest && q.target.closest(PRESS), now = performance.now();
@@ -981,12 +982,12 @@
     return hit;
   };
   window.addEventListener("touchstart", (e) => {
-    for (const q of e.changedTouches) if (halt(q.target) || again(e, q.target, q.clientX, q.clientY)) mute.add(q.identifier);
+    fingers(e).forEach((q) => { if (halt(q.target) || again(e, q.target, q.clientX, q.clientY)) mute.add(q.identifier); });
   }, { capture: true, passive: true });
   window.addEventListener("touchend", (e) => {
-    for (const q of e.changedTouches) if (mute.delete(q.identifier)) { if (e.cancelable) e.preventDefault(); eatClick(); }
+    fingers(e).forEach((q) => { if (mute.delete(q.identifier)) { if (e.cancelable) e.preventDefault(); eatClick(); } });
   }, { capture: true, passive: false });
-  window.addEventListener("touchcancel", (e) => { for (const q of e.changedTouches) mute.delete(q.identifier); }, { capture: true, passive: true });
+  window.addEventListener("touchcancel", (e) => { fingers(e).forEach((q) => mute.delete(q.identifier)); }, { capture: true, passive: true });
   window.addEventListener("mousedown", (e) => { if (!e.button && again(e, e.target, e.clientX, e.clientY)) { e.preventDefault(); eatClick(); } }, true);
   window.addEventListener("wheel", (e) => { halt(e.target); }, { capture: true, passive: true });
   window.addEventListener("input", () => { one = null; }, true);   // あいだに字を打ったなら、二度押しではない
