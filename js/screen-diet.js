@@ -762,6 +762,7 @@
     `);
     if (from != null) sec.querySelector(".diet-hero-value b").dataset.from = from;
     host.addEventListener("click", () => openWeightSheet(card.weight, card.day));
+    KN.ui.pressMenu(host, () => menus().weight(card));
     host.append(sec);
   }
 
@@ -816,6 +817,7 @@
       </span>
     `);
     host.addEventListener("click", () => openMealMemoSheet(card.day));
+    KN.ui.pressMenu(host, () => menus().meals(card.day));
     host.append(sec);
   }
 
@@ -1782,6 +1784,14 @@
     countWeight(root);
   });
 
+  /** 枠に出す文：書いたもの。品目だけの食事（取りこみ・前の版）は、品の名を並べる。 */
+  const slotText = (day, id) => store.slotMemo(day, id) || store.mealsOfDay(day).filter((m) => m.slot === id)
+    .flatMap((m) => m.items.map((x) => D.foodName(x.name))).join("、");
+
+  /** 長押しの候補（js/diet-menus.js）。 */
+  let menuKit = null;
+  const menus = () => menuKit || (menuKit = KN.dietMenus({ slots: SLOTS, slotText, openWeightSheet, openGoalSheet, openUrgeSheet, showDrinkDay, openBodySheet, askForFresh }));
+
   /* ---------------- 四つの札 ----------------
 
      歩数・総消費・睡眠・飲酒。「今日どうだったか」に答える最小の組（総消費は安静時＋アクティブをこちらで足す。
@@ -1852,6 +1862,9 @@
         if (c.dataset.type === "drink") { openDrinkSheet(card.day); return; }
         openBodySheet(card.day, c.dataset.type);   // 歩数・総消費・睡眠それぞれの紙
       });
+      const met = METS.find((m) => m.type === c.dataset.type), val = c.querySelector(".hl-met-v");
+      KN.ui.pressMenu(c, () => (met.type === "drink" ? menus().drink(card.day)
+        : menus().body(card.day, met.type, c.classList.contains("is-blank") ? "" : `${met.label} ${val.textContent.replace(/\s+/g, " ").trim()}`)));
     });
     const f = sec.querySelector(".js-fresh");
     if (f) f.addEventListener("click", askForFresh);
@@ -2517,6 +2530,10 @@
 
     sec.querySelector(".js-ai-prompt").addEventListener("click", () => copyAiPrompt(card.day));
     sec.querySelector(".js-ai-paste").addEventListener("click", () => pasteAiResult(card.day));
+    if (!peek) {
+      KN.ui.pressMenu(sec.querySelector(".js-ai-prompt"), () => menus().days(copyAiPrompt, true));
+      KN.ui.pressMenu(sec.querySelector(".js-ai-paste"), () => menus().days(pasteAiResult));
+    }
     host.append(sec);
     // 高さは、置いてからでないと測れません（幅が決まっていないので）。
     sec.querySelectorAll(".js-slot-memo").forEach(grow);
@@ -2570,7 +2587,7 @@
 
   /* 枠の kcal に入っていない言葉は薄く（.is-uncounted）。数が出ている枠だけ——0 の枠は＋が出るので要らない。 */
   function slotTextMarked(day, sl, text, kcal) {
-    const ok = kcal ? D.countedWord(day, sl.id) : null;
+    const ok = kcal && store.slotMemo(day, sl.id) ? D.countedWord(day, sl.id) : null;   // 品の名を並べた枠には印を付けない
     if (!ok) return text;
     return U.raw(String(text).split(new RegExp(`(${store.FOOD_SEP.source})`)).map((w, i) => (i % 2 || ok(w))
       ? U.escapeHtml(w) : `<span class="is-uncounted">${U.escapeHtml(w)}</span>`).join(""));
@@ -2608,6 +2625,7 @@
         e.preventDefault();
         open();
       });
+      KN.ui.pressMenu(row, () => menus().slot(day, sl));
     }
     return row;
   }
@@ -2801,7 +2819,7 @@
       if (changed) KN.motion.fire("save");
       if (swap && box.isConnected) {
         const st = D.slotTotals(day);
-        box.replaceWith(slotViewRow(day, sl, store.slotMemo(day, sl.id), st ? st[sl.id] : 0, true, slotPct(D.energySplit(day), sl.id)));
+        box.replaceWith(slotViewRow(day, sl, slotText(day, sl.id), st ? st[sl.id] : 0, true, slotPct(D.energySplit(day), sl.id)));
       }
       if (swap && !handoff && heldRender) render();
     }
@@ -2844,7 +2862,7 @@
     if (!inSheet) {
       const sp = D.energySplit(day);
       SLOTS.forEach((sl) => {
-        const text = store.slotMemo(day, sl.id);
+        const text = slotText(day, sl.id);
         const kcal = st ? st[sl.id] : 0;
         host.append(slotViewRow(day, sl, text, kcal, !peek, slotPct(sp, sl.id)));
       });

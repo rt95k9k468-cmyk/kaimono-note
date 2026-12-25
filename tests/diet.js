@@ -255,6 +255,58 @@ const { open, checker } = require("./lib");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
 
+  /* 長押しの候補（js/diet-menus.js）。右クリックで同じ小窓。 */
+  {
+    const D1 = "2026-09-30", D0 = "2026-09-29";
+    await page.evaluate(([d1, d0]) => {
+      const S = KN.store;
+      S.get().diet.meals.filter((m) => m.day === d1 || m.day === d0).map((m) => m.id).forEach((id) => S.removeMeal(id));
+      S.setSlotMemo(d0, "breakfast", "ごはん 味噌汁"); S.setSlotMemo(d0, "lunch", "そば"); S.setSlotMemo("2026-09-28", "breakfast", "食べなかった");
+      S.addDrink({ day: d0, time: "19:00", name: "缶", kind: "beer", ml: 350, count: 2, volumeMl: 700, abv: 5, alcoholG: 28, kcal: 280 });
+      KN.screens.diet.goDay(d1);
+    }, [D1, D0]);
+    await page.waitForTimeout(700);
+    const menu = async (sel) => { await page.locator(sel).first().click({ button: "right" }); await page.waitForSelector(".note-pop.is-open .note-pop-item"); return page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => x.textContent.trim())); };
+    const pick = async (label) => { await page.locator(".note-pop.is-open .note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(400); };
+    const back = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(350); };
+    const memo = (d, sl) => page.evaluate(([d, sl]) => KN.store.slotMemo(d, sl), [d, sl]);
+    const row = (sl) => `#screen-diet .diet-slot-view[data-slot="${sl}"]`;
+    const old = await menu(row("breakfast"));
+    t.check("まだの枠：最近の食事（食べなかった日は数えない）と「食べなかった」", old[0] === "ごはん 味噌汁" && old.filter((x) => x === "食べなかった").length === 1 && old[old.length - 1] === "食べなかった", old.join());
+    await pick("ごはん 味噌汁");
+    t.check("選ぶと、その枠に入る", (await memo(D1, "breakfast")) === "ごはん 味噌汁");
+    await back();
+    t.check("元に戻すで空に", (await memo(D1, "breakfast")) === "");
+    await menu("#screen-diet .js-kcal");
+    await pick("前日と同じ食事");
+    t.check("合計の長押し：前日と同じ食事を、まだの枠へ", (await memo(D1, "breakfast")) === "ごはん 味噌汁" && (await memo(D1, "lunch")) === "そば" && (await memo(D1, "dinner")) === "");
+    const full = await menu(row("lunch"));
+    t.check("書いてある枠：コピー・まだの枠へ移動・削除", full.join() === "コピー,夕食に移動,間食に移動,削除", full.join());
+    await pick("夕食に移動");
+    t.check("別の枠へ移る（字はそのまま）", (await memo(D1, "lunch")) === "" && (await memo(D1, "dinner")) === "そば");
+    await back();
+    t.check("元に戻すで元の枠", (await memo(D1, "lunch")) === "そば" && (await memo(D1, "dinner")) === "");
+    await menu(row("lunch"));
+    await pick("削除");
+    const gone = await memo(D1, "lunch");
+    await back();
+    t.check("削除も元に戻せる", gone === "" && (await memo(D1, "lunch")) === "そば");
+    const n0 = await page.evaluate((d) => KN.store.drinksOfDay(d).length, D1);
+    await menu("#screen-diet .js-cell.js-drink");
+    await pick("缶");
+    const dr = await page.evaluate((d) => KN.store.drinksOfDay(d).pop(), D1);
+    t.check("前と同じお酒：1つぶんの量で入る", !!dr && dr.count === 1 && dr.volumeMl === 350 && dr.alcoholG === 14 && dr.kcal === 140 && (await page.evaluate((d) => KN.store.drinksOfDay(d).length, D1)) === n0 + 1, JSON.stringify(dr));
+    await back();
+    t.check("元に戻すで外れる", (await page.evaluate((d) => KN.store.drinksOfDay(d).length, D1)) === n0);
+    await page.evaluate((d) => KN.store.addMeal({ day: d, slot: "snack", items: [{ name: "りんご", kcal: 80 }, { name: "チーズ", kcal: 60 }] }), D1);
+    await page.waitForTimeout(400);
+    t.check("品目だけの食事も、枠に品の名", (await page.locator(row("snack")).first().innerText()).includes("りんご、チーズ"));
+    const days = await menu("#screen-diet .js-ai-paste");
+    t.check("貼り付けの長押し：どの日のぶんか", days.length === 3 && days[0].startsWith("今日") && days[1].startsWith("昨日"), days.join());
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
+
   const txt = await page.locator("#screen-diet").innerText();
   t.check("絵文字を出さない", !/\p{Extended_Pictographic}/u.test(txt));
   t.check("ページのエラーなし", !errors.length, errors.join(" / "));
