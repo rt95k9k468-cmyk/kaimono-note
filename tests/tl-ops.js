@@ -288,6 +288,27 @@ const DAY = "2026-10-20";
   });
   c.check("運ぶ写しの丸の絵は暗い面でも --c-text-on", ghostInk[0] === ghostInk[1], JSON.stringify(ghostInk));
 
+  /* 空きを押さえると（マウスは右クリック）、その頭の時刻で足せる。閉じるだけなら何も増えない。いまの線は、次の5分から。 */
+  {
+    const menuAt = async (sel) => { await page.evaluate((s) => { const e = [...document.querySelectorAll("#screen-todo " + s)].find((x) => x.getClientRects().length); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 110, clientY: r.y + 20 })); }, sel); await page.waitForTimeout(500);
+      return page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/")); };
+    const count = () => page.evaluate(() => KN.store.get().todos.filter((t) => !t.deletedAt).length);
+    await page.evaluate((day) => { ["18:00", "22:00"].forEach((time) => KN.store.addTodo({ title: "離れた用事" + time, due: day, time, minutes: 30 })); KN.screens.todo.goDay(day); KN.screens.todo.render(); }, DAY); await page.waitForTimeout(800);
+    const n0 = await count();
+    const head = await page.evaluate(() => { const e = [...document.querySelectorAll("#screen-todo .tl-gap[data-at]")].find((x) => x.getClientRects().length); return e.querySelector(".tl-time").textContent.trim(); });
+    const name = await menuAt(".tl-gap[data-at]");
+    await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
+    const asked = await page.evaluate(() => document.querySelector(".sheet.is-open .js-row-time").textContent.trim());
+    await page.click(".sheet.is-open .js-close"); await page.waitForTimeout(700); const shut = await count();
+    await menuAt(".tl-gap[data-at]"); await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
+    await page.keyboard.type("空きに足した用事"); await page.locator('.sheet.is-open button:has-text("追加")').last().click(); await page.waitForTimeout(700);
+    const got = await page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "空きに足した用事"); return t ? [t.due, t.time.replace(/^0/, "")].join(" ") : "無い"; });
+    c.check("空きを押さえると、その時刻で足せる（閉じるだけなら増えない）", name === `${head} に追加` && asked.startsWith(head) && shut === n0 && got === `${DAY} ${head}`, JSON.stringify([head, name, asked, n0, shut, got]));
+    await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click())); await page.waitForTimeout(500);
+    const now = await menuAt(".tl-now"); await page.keyboard.press("Escape");
+    c.check("いまの線は、次の5分から足せる", now === "7:00 に追加", now);
+  }
+
   await over;
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();

@@ -444,7 +444,7 @@
     const dueAtOpen = due;
     let endDay = (editing && t.endDay) || null;   // 何日にもまたがる予定の終わりの日
     let part = editing ? t.part : null;
-    let time = editing ? t.time : null;
+    let time = editing ? t.time : (opts && opts.time) || null;   // opts.time … 空きの行から足す
     let repeat = editing ? t.repeat : null;
     let repeatDays = editing ? (t.repeatDays || []).slice() : [];
     let repeatNth = editing ? (t.repeatNth ? { ...t.repeatNth } : null) : null;
@@ -4908,8 +4908,8 @@
     whole.forEach((t) => put(itemRow({ todo: t, whole: true }, day), "whole"));
     plans.filter((x) => !x.time).forEach((x) => put(planRow(x), "whole"));
     T.blocks.forEach((b) => {
-      if (b.now != null) put(head = nowLine(nowMin, rest || !places.length ? null : b.until), "");
-      else if (b.gap) put(head = gapRow(...b.gap), "");
+      if (b.now != null) put(head = freeRow(nowLine(nowMin, rest || !places.length ? null : b.until), day), "");
+      else if (b.gap) put(head = freeRow(gapRow(...b.gap), day, b.gap[0]), "");
       else if (b.row != null) put(rowOf(b.row), "time");
       else if (b.pack) put(packRow(b, T.live, items, rowOf), "time");
       else if (b.last) b.last.forEach((k) => put(rowOf(k), "any"));
@@ -4939,6 +4939,7 @@
   function fillButton(day) {
     const b = node(html`<button type="button" class="tl-fill js-fill">自動配置</button>`);
     b.addEventListener("click", () => { haptic(); fillSheet(day); });
+    KN.ui.holdMenu(b);   // 押さえても、下の空きの小窓（freeRow）は出さない
     return b;
   }
 
@@ -5659,6 +5660,15 @@
       <li class="tl-gap" data-flip=":g${at}" data-at="${at}" data-until="${until}" style="--len:${until - at}">
         <span class="tl-time">${tlClock(P.toTime(at))}</span><span class="tl-gap-say">空き ${P.humanSpan(until - at)}</span>
       </li>`);
+  }
+  /** 空きを押さえると、その頭の時刻で足せる（純正のカレンダーと同じ。小窓はほかの行の長押しと同じ部品）。いまの線は、次の5分から。 */
+  function freeRow(li, day, at) {
+    const P = KN.plan, from = () => P.toTime(at == null ? Math.min(1435, Math.ceil(P.toMin(KN.util.nowTime()) / 5) * 5) : at);
+    if (KN.store.replica()) return li;
+    KN.ui.rowMenu(li, () => { const time = from(); return [{ icon: "plus", label: `${tlClock(time)} に追加`, onPick: () => openSheet(null, null, { due: day, time, focus: true }) }]; });
+    KN.ui.holdMenu(li);
+    li.querySelectorAll("button").forEach((b) => KN.ui.holdMenu(b));   // 中の釦（書く）は、押さえても釦のまま
+    return li;
   }
   /** 残りの言い方（過ぎたら言わない）。 */
   const leftOf = (say, min) => (min > 0 ? `${say} ${KN.plan.humanSpan(min)}` : "");
