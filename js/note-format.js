@@ -51,6 +51,16 @@
   const LINK = /(!?)\[([^\[\]\n]*)\]\(((?:note:|https?:\/\/|mailto:)(?:[^()\s]|\([^()\s]*\))+)\)/g;
   /* マーカー（`==字==`。F7 の N3）。「==」のすぐ内側は空白でも「=」でもない（「a == b」「======」を拾わない）。行をまたがない。 */
   const MARK = /==([^\s=](?:[^\n]*?[^\s=])?)==/g;
+  /** 字のまま書いた URL とメールの場所（[{ a, b, href }]）。読む姿で押すと開く。終わりの句読点と、開きの無い閉じかっこは外。
+      印は付けない——marksOf に足すと、見たままの面が `[字](先)` に書き直す。 */
+  const BARE = /https?:\/\/[\w\-.~:/?#[\]@!$&'()*+,;=%]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+  function bares(t) {
+    return [...String(t).matchAll(BARE)].map((m) => {
+      let s = m[0], was;
+      do { was = s; s = s.replace(/[.,;:!?'*]+$/, ""); if (/\)$/.test(s) && s.split(")").length > s.split("(").length) s = s.slice(0, -1); } while (s !== was);
+      return { a: m.index, b: m.index + s.length, href: /^https?:/.test(s) ? s : `mailto:${s}` };
+    });
+  }
   /** 行の中の飾り（太字・リンク・マーカー）の並び。a〜b は印込み、s〜e は見せる字。重ならない（リンクが先、
       太字、マーカーの順。重なるほうは字のまま）。 */
   function marksOf(t) {
@@ -707,5 +717,5 @@
     };
   }
 
-  KN.noteFormat = { parse, marksOf, plain, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
+  KN.noteFormat = { parse, marksOf, bares, plain, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
 })();

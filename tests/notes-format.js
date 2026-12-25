@@ -641,6 +641,25 @@ const { open, checker } = require("./lib");
   await page.click('.sheet.is-note.is-open .nv-link:has-text("消えた")');
   await page.waitForTimeout(300);
   t.check("リンク：見つからないノートは紙を開かない", (await page.$$eval(".sheet.is-note.is-open", (r) => r.length)) === 1);
+  /* 字のまま書いた URL・メールも、読む姿で押せば開く（純正のメモと同じ）。本文は変えない。 */
+  {
+    const body = "前 https://example.com/a_(b)、次 a@example.com。\n普通の行";
+    await page.evaluate((b) => { window.__go = []; window.__open = window.open; window.open = (u) => { window.__go.push(u); return null; }; const n = KN.notes.draft(); n.title = "字のままの先"; n.body = b; KN.notes.put(n); window.__bare = n.id; KN.screens.notes.open(n.id); }, body);
+    await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 2); await page.waitForTimeout(600);
+    const at = (x) => page.evaluate((x) => { const w = document.createTreeWalker([...document.querySelectorAll(".sheet.is-note.is-open .note-view:not([hidden])")].pop(), NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { const i = n.data.indexOf(x); if (i < 0) continue; const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + x.length); const b = r.getBoundingClientRect(); return [b.left + b.width / 2, (b.top + b.bottom) / 2]; } return null; }, x);
+    const writing = () => page.evaluate(() => document.activeElement.classList.contains("note-body-in"));
+    await page.mouse.click(...await at("example.com/a")); await page.waitForTimeout(200);
+    const went = [await page.evaluate(() => window.__go.join()), await writing()].join(" ");
+    await page.mouse.click(...await at("普通")); await page.waitForTimeout(400);
+    const wrote = await writing();
+    t.check("字のままの URL：押すと開き（書く欄へは入らない）、ほかの字を押せば書く", went === "https://example.com/a_(b) false" && wrote && await page.evaluate(() => KN.notes.get(window.__bare).body) === body, JSON.stringify([went, wrote]));
+    const cut = await page.evaluate(() => KN.noteFormat.bares("(https://example.com/x). a@example.com、http://e.com/?q=1&r=2#s！ https://").map((x) => x.href).join(" "));
+    t.check("字のままの URL・メールの切れ目（句読点・開きの無いかっこは外）", cut === "https://example.com/x mailto:a@example.com http://e.com/?q=1&r=2#s", cut);
+    await page.evaluate(() => { window.open = window.__open; });
+    await page.locator(".sheet.is-note.is-open .js-close").last().click();
+    await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 1);
+  }
   {
     const eyeAt = await page.evaluate(() => {
       const root = document.querySelector(".sheet.is-note.is-open .note-view");

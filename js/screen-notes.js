@@ -1596,18 +1596,30 @@
       paintTools();
     };
     /** 押した点の字が、行の中身（.nv-t）の何字めか。と、その字の高さの真ん中。 */
+    const caretAt = (x, y) => {
+      if (document.caretRangeFromPoint) {
+        const c = document.caretRangeFromPoint(x, y);
+        if (c) return [c.startContainer, c.startOffset];
+      } else if (document.caretPositionFromPoint) {
+        const c = document.caretPositionFromPoint(x, y);
+        if (c) return [c.offsetNode, c.offset];
+      }
+      return [null, 0];
+    };
+    /** 押した字が、字のまま書いた URL・メールなら、その先（純正のメモと同じ。押せば開く。書く姿ではただの字）。 */
+    const bareAt = (x, y) => {
+      const [node, off] = caretAt(x, y);
+      const hit = node && node.nodeType === 3 && viewEl.contains(node) && F.bares(node.data).find((u) => u.a <= off && off <= u.b);
+      if (!hit) return "";
+      const rg = document.createRange();
+      rg.setStart(node, hit.a);
+      rg.setEnd(node, hit.b);
+      return [...rg.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) ? hit.href : "";
+    };
     const pointIn = (ln, x, y) => {
       const t = ln.querySelector(".nv-t");
       if (!t) return null;
-      let node = null;
-      let off = 0;
-      if (document.caretRangeFromPoint) {
-        const c = document.caretRangeFromPoint(x, y);
-        if (c) { node = c.startContainer; off = c.startOffset; }
-      } else if (document.caretPositionFromPoint) {
-        const c = document.caretPositionFromPoint(x, y);
-        if (c) { node = c.offsetNode; off = c.offset; }
-      }
+      const [node, off] = caretAt(x, y);
       if (!node || !t.contains(node)) return null;
       const rg = document.createRange();
       rg.setStart(t, 0);
@@ -1667,6 +1679,13 @@
         const at = Number(box.closest("[data-at]").dataset.at);
         textIn.value = F.toggleTask(textIn.value, at);
         changed();
+        return;
+      }
+      const bare = bareAt(e.clientX, e.clientY);
+      if (bare) {
+        e.stopPropagation();
+        KN.motion.fire("select");
+        if (/^http/.test(bare)) window.open(bare, "_blank", "noopener"); else location.href = bare;
         return;
       }
       const ln = e.target.closest("[data-at]");
