@@ -952,7 +952,8 @@
        落ちていた。純正は、面が替わるあいだ押せない。別の所を急いで押した指と、‹ の続け押し（二つ戻る）は、そのまま効く。
      ・こちらが送っている面（席をもう一度押して頭へ、など）に触れた指。面はその場で止まる。
      --------------------------------------------------------------- */
-  const TWICE = 350;           // 面が替わってから、これより早い二度目（ms）
+  const TWICE = 300;           // 面が替わってから、これより早い二度目（ms。人の二度押しは 100〜250）
+  const BY = 600;              // その一押しが替えた面か（押してから替わるまで。これより後は、別のことで替わった）
   const mute = new Set();      // 押したことにしない指（Touch.identifier）
   let one = null, face = { t: -1, out: false }, roll = null;   // 前の一押し・面が替わった時刻・こちらが送っている面
   const back = (b) => /戻る$/.test(b.getAttribute("aria-label") || "");
@@ -976,7 +977,7 @@
   };
   const again = (e, at, x, y) => {
     const now = performance.now(), t = Math.abs(now - e.timeStamp) < 3000 ? e.timeStamp : now, b = at.closest && at.closest(PRESS);
-    const hit = !!one && one.t < face.t && face.t - one.t < 1500 && t - face.t < TWICE && Math.hypot(x - one.x, y - one.y) < REACH
+    const hit = !!one && one.t < face.t && face.t - one.t < BY && t - face.t < TWICE && Math.hypot(x - one.x, y - one.y) < REACH
       && !(b && (b === one.b || (face.out && one.back && back(b))));
     if (!hit) one = { t, x, y, b, back: !!b && back(b) };
     return hit;
