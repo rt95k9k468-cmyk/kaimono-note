@@ -17,10 +17,11 @@
    * @param {Function} [opts.back] 帰り先の行の絵を引く（保存で組み直されるので要素ではなく引き方）
    */
   /* price：値段の欄に先に入れておく（買うものの足す紙の「298円を記録」。店は紙で選ぶ。点検4）。 */
-  function open(productId, { itemId, from, back, price } = {}) {
+  function open(productId, { itemId, from, back, price, add } = {}) {
     const product = store.getProduct(productId);
     if (!product) return;
     const h = openV2(productId, { itemId, from, back });
+    if (add) requestAnimationFrame(() => { const el = document.querySelector(".sheet.is-open .price-add .js-price"); if (el) el.focus({ preventScroll: true }); });   // 「価格を記録」：値段の欄から
     if (price) requestAnimationFrame(() => {
       const el = document.querySelector(".sheet.is-open .price-add .js-price");
       if (el) { el.value = String(price); el.dispatchEvent(new Event("input", { bubbles: true })); }

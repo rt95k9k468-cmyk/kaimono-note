@@ -286,7 +286,10 @@
   }
 
   /** The item on the shopping list for this product, if it is on it. */
-  const listedItem = (productId) => store.get().items.find((i) => i.productId === productId) || null;
+  const listedItem = (productId) => {
+    const mine = store.get().items.filter((i) => i.productId === productId);
+    return mine.find((i) => !i.checked) || mine[0] || null;
+  };
 
   /* …and only while it is still something to buy. A row that has been ticked
      off is done: it stays on the list screen under 「購入済み」 until it is
@@ -374,14 +377,16 @@
       onRight: () => toggleListed(product),
       onLeft: () => toggleArchived(product),
     });
-    /* 右クリックでも同じ二つ（パソコン。docs/desk.md の段6）。 */
+    /* 右クリックと、持ち上げて動かさない指（onStill）。 */
     KN.ui.rowMenu(wrap, () => menuOf(product));
     return wrap;
   }
 
   /** Put this product on the shopping list, or take it off. */
   function toggleListed(product) {
-    const item = listedItem(product.id);
+    const got = listedItem(product.id);
+    /* 前の日に買った記録は、その日の「買ったもの」。外さずに、新しく足す。 */
+    const item = got && got.checked && !(got.checkedAt && KN.util.dayKey(new Date(got.checkedAt)) === KN.util.todayKey()) ? null : got;
     KN.motion.fire("delete");
     if (!item) {
       store.addItem(product.id);
@@ -437,15 +442,8 @@
     KN.ui.toast(said, { action: { label: "元に戻す", onClick: undo } });
   }
 
-  /** 払う二つ（右：リスト・左：アーカイブ）を、右クリックの小窓の行に。買うものの行も使う。 */
-  function menuOf(product) {
-    const p = store.getProduct(product.id) || product;
-    const listed = !!buying(p.id);
-    return [
-      { label: listed ? "リストから外す" : "リストに追加", icon: listed ? "minus" : "plus", onPick: () => toggleListed(p) },
-      { label: p.archived ? "アーカイブを解除" : "アーカイブ", icon: p.archived ? "undo" : "download", onPick: () => toggleArchived(p) },
-    ];
-  }
+  /** 行の小窓（js/shop-menus.js）。払う二つ（右：リスト・左：アーカイブ）も入る。 */
+  const menuOf = (product) => KN.shopMenus.product(store.getProduct(product.id) || product);
 
   /** The ＋ the shell floats over this screen — the list screen's, in kind. */
   function dockButton() {
@@ -459,5 +457,5 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.prices = { mount, render, dockButton, menuOf };
+  KN.screens.prices = { mount, render, dockButton, toggleListed, toggleArchived };
 })();

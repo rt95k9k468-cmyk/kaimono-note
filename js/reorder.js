@@ -51,7 +51,7 @@
    *        while dragging; a truthy target means the row is over somewhere
    *        else and the drop belongs to that instead of to this list
    * @param {Function} [opts.onDropCross]  (target) — commit that move
-   * @param {Function} [opts.onStill]  (row, held) — lifted and not travelling: asked while still held (held = true, returns the
+   * @param {Function} [opts.onStill]  (row, held, touched) — lifted and not travelling: asked while still held (held = true, returns the
    *        open menu so that moving on can close it), or on letting go if that came sooner.
    *        買うものの☆の付け外し（docs/redesign.md R5「付け外しは品物の紙と長押し」）。一行の組も持ち上がる。
    */
@@ -81,7 +81,7 @@
       // Otherwise the press selects the text of the field beside it, and the
       // browser decides half way through that it is dragging that selection.
       e.preventDefault();
-      lift({ container, opts, el, pointerId, startY });
+      lift({ container, opts, el, pointerId, startY, touched: e.target });
       return;
     }
 
@@ -95,7 +95,7 @@
       document.removeEventListener("pointerup", done);
       document.removeEventListener("pointercancel", done);
     };
-    const timer = setTimeout(() => { done(); lift({ container, opts, el, pointerId, startY }); }, HOLD);
+    const timer = setTimeout(() => { done(); lift({ container, opts, el, pointerId, startY, touched: e.target }); }, HOLD);
 
     document.addEventListener("pointermove", moved);
     document.addEventListener("pointerup", done);
@@ -104,7 +104,7 @@
 
   /* ---------------- the lift ---------------- */
 
-  function lift({ container, opts, el, pointerId, startY }) {
+  function lift({ container, opts, el, pointerId, startY, touched }) {
     // 二本目の指の時計が後から鳴っても、持ち上げているほうを奪わない（奪うと先の行と影が残る）。
     if (drag) return;
     const kids = Array.prototype.filter.call(container.children, (k) => k.matches(opts.item));
@@ -142,7 +142,7 @@
     container.append(ghost);
 
     drag = {
-      container, opts, el, kids, rects, from, to: from,
+      container, opts, el, kids, rects, from, to: from, touched,   // touched … 指を置いた所（行の中の丸は、行とは別の小窓を持てる）
       // What the rows in between move by is the lifted row's own height —
       // it is the space that opens where it was and closes where it lands,
       // whatever the rows around it happen to measure.
@@ -166,7 +166,7 @@
     paint();
     drag.raf = requestAnimationFrame(tick);
     /* 持ち上げたまま止まっていれば、行の小窓が出る。動かせば引っ込んで、そのまま運べる（iPhone の長押しと同じ）。 */
-    if (opts.onStill) drag.wait = setTimeout(() => { if (drag && drag.el === el && drag.far <= CANCEL) drag.menu = opts.onStill(el, true); }, KN.gesture.PEEK);
+    if (opts.onStill) drag.wait = setTimeout(() => { if (drag && drag.el === el && drag.far <= CANCEL) drag.menu = opts.onStill(el, true, touched); }, KN.gesture.PEEK);
   }
 
   const swallowTouch = (e) => { if (drag) e.preventDefault(); };
@@ -289,7 +289,7 @@
       // already sitting where they belong, so nothing jumps at the swap.
       if (d.cross) d.opts.onDropCross(d.cross);
       else if (d.to !== d.from) d.opts.onDrop(d.from, d.to);
-      else if (d.opts.onStill && !d.menu && d.far <= CANCEL) d.opts.onStill(d.el);
+      else if (d.opts.onStill && !d.menu && d.far <= CANCEL) d.opts.onStill(d.el, false, d.touched);
     }, DROP);
   }
 

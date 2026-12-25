@@ -7,6 +7,7 @@
    - 動きを減らす設定：その場で組み直す（買った印は付く）
    - S2（11月12日）：店で絞っているあいだ、丸を押した行に値段の欄が一拍だけ。打てば その店・今日の値段
    - 買った日時（12月16日）：知らせの［日時］で日・時・分。値段の日も一緒に動き、元に戻すで戻る。紙にも「買った」
+   - 長押しの候補（js/shop-menus.js）：丸＝値段と一緒に・昨日・売り切れ／棚の見出し／買った行／価格の行。元に戻せる
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shop-tuck.js */
 const { open, checker, toShop } = require("./lib.js");
 
@@ -259,6 +260,87 @@ const { open, checker, toShop } = require("./lib.js");
     return { far, gone };
   });
   t.check("✓してすぐ送る：見えていない所で片づいても、見ている行は動かない", eye.gone && eye.far <= 1, JSON.stringify(eye));
+
+  /* 長押しの候補（js/shop-menus.js）。右クリックで同じ小窓。 */
+  {
+    await page.evaluate(() => { const S = KN.store; S.update((s) => { s.items = []; });
+      const ps = S.get().products.filter((p) => !p.archived && p.prices.length); ps.slice(0, 6).forEach((p) => S.addItem(p.id)); });
+    await page.waitForTimeout(700);
+    const menu = async (sel) => { await page.locator(sel).first().click({ button: "right" }); await page.waitForSelector(".note-pop.is-open .note-pop-item"); return page.$$eval(".note-pop.is-open .note-pop-item", (xs) => xs.map((x) => (x.querySelector(".note-pop-main span") || x).textContent.trim())); };
+    const pick = async (label) => { await page.locator(".note-pop.is-open .note-pop-item", { hasText: label }).first().click(); await page.waitForTimeout(450); };
+    const back = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(450); };
+    const id = await page.evaluate(() => document.querySelector("#screen-list .cat-group .item-wrap").dataset.itemId);
+    const it = () => page.evaluate((i) => { const x = KN.store.get().items.find((y) => y.id === i); return { ...x, day: x.checkedAt ? KN.util.dayKey(new Date(x.checkedAt)) : "", n: KN.store.getProduct(x.productId).prices.length }; }, id);
+    const row = `#screen-list .item-wrap[data-item-id="${id}"]`, box = `${row} .check`;
+    await page.evaluate((i) => KN.store.update((s) => { s.items.find((x) => x.id === i).fav = true; }), id);
+    await page.waitForTimeout(500);
+
+    const on = await menu(box);
+    t.check("丸の長押し：どう買ったか", on.join() === "価格を記録して購入,昨日購入した,日時を指定して購入,売り切れ,リストから外す", on.join());
+    await pick("売り切れ");
+    let x = await it();
+    t.check("売り切れ：行に出て、今回から外れる（買った印は付かない）", !!x.outAt && !x.fav && !x.checked && /売り切れ・今日/.test(await page.locator(row).innerText()), JSON.stringify(x));
+    await back();
+    x = await it();
+    t.check("元に戻すで、今回買うへ", !("outAt" in x) && x.fav === true, JSON.stringify(x));
+    await menu(box); await pick("売り切れ");
+    await menu(box); await pick("昨日購入した");
+    x = await it();
+    const y = await page.evaluate(() => KN.util.shiftDay(KN.util.todayKey(), -1));
+    t.check("昨日購入した：日は昨日・売り切れは消える", x.checked && x.day === y && !x.outAt, JSON.stringify(x));
+    await back();
+    x = await it();
+    t.check("元に戻すで未購入", !x.checked && x.checkedAt == null, JSON.stringify(x));
+
+    const n0 = x.n;
+    await menu(box); await pick("価格を記録して購入");
+    await page.waitForSelector(`${row} .item-price-in`, { timeout: 3000 });
+    const typing = await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("item-price-in") && !!document.querySelector(".keypad"));
+    await page.waitForTimeout(400);   // 鍵盤が上がりきってから
+    for (const k of ["1", "9", "8"]) await page.locator(".keypad .js-grid .key", { hasText: new RegExp(`^${k}$`) }).click();
+    await page.click(".keypad .js-ok");
+    await page.waitForFunction((i) => KN.store.get().items.find((q) => q.id === i).checked, id, { timeout: 4000 });
+    x = await it();
+    t.check("価格を記録して購入：すぐ鍵盤、値段と買った印が一緒に付く", typing && x.checked && x.n === n0 + 1, JSON.stringify({ typing, x }));
+
+    await page.waitForTimeout(900);
+    const got = await menu(`#screen-list .day-bought .item-wrap[data-item-id="${id}"] .item-name`);
+    t.check("買った行：もう一度・日時・価格・未購入・アーカイブ", got.join() === "もう一度リストに追加,購入日時を変更,価格を記録,未購入に戻す,アーカイブ", got.join());
+    await pick("もう一度リストに追加");
+    const twice = await page.evaluate((i) => { const p = KN.store.get().items.find((q) => q.id === i).productId; return KN.store.get().items.filter((q) => q.productId === p).map((q) => q.checked).sort().join(); }, id);
+    t.check("もう一度：新しく足し、買った記録は残る", twice === "false,true", twice);
+
+    const heads = await menu("#screen-list .cat-group .shelf-head");
+    t.check("棚の見出し：まとめて", heads[0] === "すべて今回買う" && heads[1] === "すべて購入済みにする", heads.join());
+    const favs = () => page.evaluate(() => KN.store.get().items.filter((q) => q.fav).length);
+    const f0 = await favs();
+    await pick("すべて今回買う");
+    const f1 = await favs();
+    await back();
+    t.check("すべて今回買う・元に戻す", f1 > f0 && (await favs()) === f0, `${f0} → ${f1} → ${await favs()}`);
+    const shop = await menu('#screen-list .shop-stores .chip:nth-child(2)');
+    t.check("お店の札：地図・設定", shop[0] === "地図で開く" && shop[shop.length - 1] === "お店の設定", shop.join());
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    /* 前の日に買った品を、価格の行から足す：その日の記録は動かさない。 */
+    const pid = await page.evaluate((i) => { const S = KN.store, p = S.get().items.find((q) => q.id === i).productId;
+      S.update((s) => { s.items = s.items.filter((q) => q.id === i); s.items[0].checked = true; s.items[0].checkedAt = new Date(Date.now() - 3 * 864e5).toISOString(); }); return p; }, id);
+    await toShop(page, { to: "prices" });
+    await page.waitForFunction(() => document.documentElement.dataset.screen === "prices", null, { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(700);
+    const prow = `#screen-prices .product-wrap[data-product-id="${pid}"] .product-name`;
+    const pm = await menu(prow);
+    t.check("価格の行：足す・価格・前と同じ・アイコン・アーカイブ", pm.join() === "リストに追加,価格を記録,前回と同じ価格で記録,アイコンを変更,アーカイブ", pm.join());
+    await pick("リストに追加");
+    const kept = await page.evaluate((p) => KN.store.get().items.filter((q) => q.productId === p).map((q) => q.checked).sort().join(), pid);
+    t.check("前の日に買った記録は残し、新しく足す", kept === "false,true", kept);
+    const cnt = () => page.evaluate((p) => KN.store.getProduct(p).prices.length, pid), c0 = await cnt();
+    await menu(prow); await pick("前回と同じ価格で記録");
+    const c1 = await cnt();
+    await back();
+    t.check("前回と同じ価格：一件増え、元に戻せる", c1 === c0 + 1 && (await cnt()) === c0, `${c0} → ${c1} → ${await cnt()}`);
+  }
 
   t.check("エラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();

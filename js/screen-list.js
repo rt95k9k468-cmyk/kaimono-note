@@ -13,6 +13,7 @@
   let query = "";              // folded, from the search bar
   /* 店で絞る（S1。docs/shopping.md「S1〜S4」）：選んだ店の id、null＝すべて。覚えない（開き直せば すべて）。 */
   let shopAt = null;
+  let askAt = null;   // 次の一回の丸で値段を訊く店（丸の長押しから）
   /* 値段を訊いている最中の品（店で絞っているとき）。二度目の✓は聞かない。 */
   const finishing = new Set();
 
@@ -59,6 +60,10 @@
     chrome.querySelector(".js-sheet").before(els.nav);
     els.stores = node(html`<div class="shop-stores"></div>`);
     els.body.before(els.stores);
+    KN.ui.pressMenus(els.stores, ".chip", (chip) => {
+      const st = store.getStore(chip.dataset.id);
+      return KN.shopMenus.shop(st, drawable().filter((i) => !i.checked && (!st || atShop(i, st.id))));
+    });
 
     /* 紙を横に払うと、日が動きます（ほかのタブと同じ手つき・同じ一つの
        仕掛け js/day-swipe.js）。買うものの紙は日で中身が変わらないので、
@@ -809,6 +814,7 @@
       const listEl = group.querySelector(".item-list");
       entries.forEach(({ item, product }) => listEl.append(itemRow(item, product)));
       wireReorder(listEl);
+      KN.ui.pressMenu(group.querySelector(".shelf-head"), () => KN.shopMenus.shelf(cat, entries.map((e) => e.item)));
       into.append(group);
       /* 名前から棚が分かる品が「その他」に居るあいだだけ、頭の右に口（前の推しで入った品を一押しで。記録を勝手に書きかえない）。 */
       if (!entries.some((e) => store.isStray(e.product))) return;
@@ -851,7 +857,7 @@
         KN.motion.fire("save");
       },
       /* 長押しで持ち上げて、その場で離すと行の小窓（☆の付け外しは小窓の一行目）。 */
-      onStill: KN.ui.openRowMenu,
+      onStill: (row, held, from) => KN.ui.openRowMenu(from || row, held),   // 丸の上なら丸の小窓
     });
   }
 
@@ -898,6 +904,7 @@
             ${item.qty > 1 ? html`<span class="item-qty">×${item.qty}</span>` : ""}
           </span>
           <span class="item-meta">
+            ${item.outAt && !item.checked ? html`<span class="item-out">売り切れ・${KN.util.relativeDate(item.outAt)}</span>` : ""}
             ${/* When it was bought, on the rows that have been. An archive
                  of undated lines says only 「いつか買った」, which is not a
                  record of anything — and on a day of several trips the clock
@@ -929,7 +936,9 @@
     row.querySelector(".check").addEventListener("click", (e) => {
       const wasChecked = item.checked;
       /* 店で絞っているあいだ（今日の紙）は、買った一拍に値段を訊く（S2・askPrice）。値段は買った印と同じ一回で書く。 */
-      const at = !wasChecked && !store.replica() && shopAt && KN.head.shopDay() === KN.util.todayKey() ? shopAt : null;
+      const want = askAt;   // 丸の長押しの「価格を記録して購入」（js/shop-menus.js）：訊く店を決めて押した
+      askAt = null;
+      const at = want || (!wasChecked && !store.replica() && shopAt && KN.head.shopDay() === KN.util.todayKey() ? shopAt : null);
       /* 値段の日は買った時刻と同じ一つの値（store.setBoughtAt が二つを一緒に動かす目印）。 */
       const now = KN.util.today();
       const pid = KN.util.uid("pr");
@@ -938,6 +947,7 @@
         if (rec) {
           rec.checked = !rec.checked;
           rec.checkedAt = rec.checked ? now : null;
+          if (rec.checked) delete rec.outAt;
         }
         const p = price != null && s.products.find((x) => x.id === product.id);
         if (p) p.prices.push({ id: pid, storeId: at, price, amount: null, date: now });
@@ -999,7 +1009,7 @@
           commit(price);
           if (price != null) store.setTaxRate(product.id, rate);
           say(price);
-        })), draw);
+        }), !!want), draw);
         return;
       }
       const h = KN.app.holdTick(wrap, commit, { ms: draw, away: (rows, paint) => tuck(rows.map((x) => x.row), paint) });
@@ -1026,16 +1036,12 @@
       KN.productSheet.openIconPicker(product.id, () => {});
     });
 
-    /* 右クリック（パソコン。docs/desk.md の段6）：★・買った と、価格の払う二つ（リストから外す・アーカイブ）。 */
-    KN.ui.rowMenu(wrap, () => {
-      const rec = store.get().items.find((i) => i.id === item.id) || item;
-      const more = KN.screens.prices ? KN.screens.prices.menuOf(product) : [];
-      return [
-        ...(rec.checked ? [] : [{ label: rec.fav ? "今回から外す" : "今回買う", icon: "star", onPick: () => toggleFav(item.id) }]),
-        { label: rec.checked ? "未購入に戻す" : "購入済みにする", icon: "check", onPick: () => row.querySelector(".check").click() },
-        ...(rec.checked ? more.slice(1) : more),   // 買った行の「リストへ」は「まだ買っていない」と同じ
-      ];
-    });
+    /* 押さえて動かさない指・右クリック（js/shop-menus.js）：行＝品物にできること、丸＝どう買ったか。 */
+    const box = row.querySelector(".check"), rec = () => store.get().items.find((i) => i.id === item.id) || item;
+    const tick = () => { const b = row.isConnected ? box : document.querySelector(`.screen.is-active .item-wrap[data-item-id="${CSS.escape(item.id)}"] .check`); if (b) b.click(); };
+    const at = () => (row.isConnected ? row : document.querySelector(`.screen.is-active .item-wrap[data-item-id="${CSS.escape(item.id)}"]`) || els.body);
+    KN.ui.rowMenu(wrap, () => KN.shopMenus.row(rec(), product, { fav: () => toggleFav(item.id), tick, at }));
+    KN.ui.rowMenu(box, () => KN.shopMenus.check(rec(), product, { shop: shopAt, ask: (st) => { askAt = st; tick(); }, at }));
 
     return wrap;
   }
@@ -1044,7 +1050,7 @@
      値段の所に欄が一拍だけ出る。押せば鍵盤（税抜も効く）、確定か外を押せばその店・今日の値段に。打たなければ消えて、
      いつもどおり束へしまう。鍵盤を開いているあいだは待つ。 */
   const ASK_MS = 2400;
-  function askPrice(row, product, at, go) {
+  function askPrice(row, product, at, go, now) {
     const box = row.querySelector(".item-price");
     const st = store.getStore(at);
     if (!box || !st) { go(null); return; }
@@ -1071,6 +1077,7 @@
     };
     KN.keypad.bind(input, { onOpen: () => { clearTimeout(t); reveal(); }, onCommit: end });
     input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input) end(); }, 150));
+    if (now) input.focus({ preventScroll: true });   // 値段を打つと決めて来た：待たずに鍵盤
   }
 
   /* ---------------- ★ ---------------- */
@@ -1134,6 +1141,7 @@
        **消さずに、場所だけ残します**（`.is-void`：見えない・押せない・
        読み上げない）。抜くと絵と名前が左へ、値段が右の端へ寄って、リストの
        行とも、日を払った隣の日とも列がずれる。 */
+    KN.ui.holdMenu(list);   // 並べ替えの無い一覧なので、行の小窓はここで受ける
     bought.forEach((item) => {
       const p = store.getProduct(item.productId);
       if (!p) return;

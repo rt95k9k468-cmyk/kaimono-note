@@ -179,6 +179,18 @@ const touch = (cdp) => async (x, y, dx) => {
   await choose("health の設定");
   c.check("歯車の長押し：この席の設定の一枚へ", await now() === "settings" && await page.evaluate(() => JSON.stringify(KN.screens.settings.where()).includes('"health"')), await page.evaluate(() => JSON.stringify(KN.screens.settings.where())));
 
+  /* 席の中の物：指で押さえる（中身は shop-tuck・diet の右クリックで）。 */
+  await page.evaluate(() => { KN.store.loadSample(); const S = KN.store, b = S.get().products.find((p) => p.prices.length); S.addItem(b.id); const n = S.addItem(b.id); S.update((s) => { const i = s.items.find((x) => x.id === n.id); i.checked = true; i.checkedAt = new Date().toISOString(); }); KN.app.showScreen("list"); });
+  await page.waitForTimeout(1200);
+  const line = await holdAt("#screen-list .cat-group .item-wrap .item-name"); await esc();
+  const tick = await holdAt("#screen-list .cat-group .item-wrap .check"); await esc();
+  c.check("買うもの：行と丸で、別の小窓（丸は「どう買ったか」）", line.includes("今回買う") && !line.includes("売り切れ") && tick.includes("売り切れ") && !tick.includes("アーカイブ"), `${line.join()} ／ ${tick.join()}`);
+  await page.evaluate(() => { const sc = KN.app.scrollerOf(document.getElementById("screen-list")); sc.scrollTop = sc.scrollHeight; });
+  await page.waitForTimeout(600);
+  const had = await holdAt("#screen-list .day-bought .item-wrap .item-name"); await esc();
+  c.check("買うもの：買った行も押さえられる", had.includes("未購入に戻す"), had.join());
+  c.check("押さえただけでは、何も買わない・戻さない", await page.evaluate(() => KN.store.get().items.filter((i) => i.checked).length === 1));
+
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();

@@ -2007,6 +2007,7 @@
   function rowMenu(el, items) {
     MENUS.set(el, items);
     el.addEventListener("contextmenu", (e) => {
+      if (e.defaultPrevented) return;   // 中の釦（丸・時刻）が自分の小窓を出した
       if (e.pointerType === "touch" || e.pointerType === "pen" || !FINE || !FINE.matches) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) return;   // 選んだ字はブラウザの小窓で写す
@@ -2052,7 +2053,8 @@
       stop();
       if (KN.motion.rolling(e.target)) return;
       for (let n = e.target; n !== box; n = n.parentElement) if (!n || HOLDS.has(n)) return;
-      let row = e.target.closest(".check") ? null : e.target;
+      const tick = e.target.closest(".check");
+      let row = tick && !MENUS.has(tick) ? null : e.target;   // 丸は、自分の小窓を持つときだけ
       while (row && row !== box && !MENUS.has(row)) row = row.parentElement;
       if (!row || !MENUS.has(row)) return;
       d = { row, x: e.clientX, y: e.clientY, t: e.timeStamp };

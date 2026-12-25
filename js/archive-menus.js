@@ -80,7 +80,8 @@
       if (x.kind === "bought") {
         const itemOf = (id) => store.get().items.find((i) => i.id === id), prod = (id) => { const i = itemOf(id); if (i) KN.productSheet.open(i.productId); };
         if (many) return x.items.slice(0, 7).map((i) => ({ icon: "cart", label: i.title, onPick: () => prod(i.id) }));
-        return clean([{ icon: "tag", label: "価格を見る", onPick: () => prod(one.id) }, ...(KN.screens.list.boughtMenu ? KN.screens.list.boughtMenu(one.id, at) : [])]);
+        const it = itemOf(one.id), p = it && store.getProduct(it.productId);
+        return p ? [{ icon: "tag", label: "価格を見る", onPick: () => prod(one.id) }, ...KN.shopMenus.done(it, p, at).filter((i) => !/^価格|アーカイブ/.test(i.label))] : [];
       }
       if (x.kind === "meal") {
         const now = U.todayKey(), free = day !== now && canWrite() && !String(store.slotMemo(now, x.slot) || "").trim();
