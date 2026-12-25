@@ -2071,7 +2071,20 @@
     const canPic = () => !!KN.noteImg && KN.noteImg.state() === "on";
     const filesIn = (d) => (canPic() ? [...((d && d.files) || [])].filter((f) => /^image\//.test(f.type) || (KN.noteFile && KN.noteFile.takes(f))) : []);
     const pasteFiles = (d) => { const fs = filesIn(d); if (fs.length) takeFiles(fs, selNow()[1]); return !!fs.length; };
-    textIn.addEventListener("paste", (e) => { const d = e.clipboardData; if (d && !d.getData("text/plain") && pasteFiles(d)) e.preventDefault(); });
+    textIn.addEventListener("paste", (e) => {
+      const d = e.clipboardData;
+      if (!d) return;
+      const md = KN.noteClip.read(d);
+      if (!md) { if (pasteFiles(d)) e.preventDefault(); return; }
+      if (!KN.noteClip.rich(md)) return;   // 素の字はブラウザのまま
+      e.preventDefault();
+      apply(KN.noteClip.place(textIn.value, textIn.selectionStart, textIn.selectionEnd, md), "paste");
+    });
+    /* 読む姿から写す：箇条の印・見出し・太字を落とさない（js/note-clip.js）。 */
+    viewEl.addEventListener("copy", (e) => {
+      const ws = window.getSelection();
+      if (ws && ws.rangeCount && !ws.isCollapsed) KN.noteClip.write(e, KN.noteClip.picked(viewEl, textIn.value, ws.getRangeAt(0)));
+    });
     const dragsFile = (e) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files") && canPic();
     const dropAt = (e) => {
       const ln = !writing && e.target.closest("[data-at]");

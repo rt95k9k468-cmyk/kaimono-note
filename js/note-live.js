@@ -774,11 +774,19 @@
       const cell = cellOf(e.target);
       if (cell) { if (text) { o.note("paste"); putIn(cell, text); } return; }
       flush(true);
-      if (!text && o.files(d)) return;   // 写した画像
+      const md2 = KN.noteClip.read(d);   // 書式（見出し・箇条・太字・リンク）は印に
+      if (!md2 && o.files(d)) return;   // 写した画像
       const r = sel();
-      if (!text || !r) return;
-      o.apply({ from: r[0], to: r[1], text, s: r[0] + text.length, e: r[0] + text.length }, "paste");
+      if (!md2 || !r) return;
+      o.apply(KN.noteClip.place(md(), r[0], r[1], md2), "paste");
     });
+    /* 写す・切り取る：ほかのアプリへは書式で、ノートへは印のまま。表のマスの中だけなら、ブラウザに任せる。 */
+    ["copy", "cut"].forEach((t) => root.addEventListener(t, (e) => {
+      const ws = window.getSelection(), r = sel();
+      if (!r || r[0] === r[1] || cellOf(ws.anchorNode)) return;
+      flush(true);
+      if (KN.noteClip.write(e, KN.noteClip.part(md(), r[0], r[1])) && t === "cut") o.apply({ from: r[0], to: r[1], text: "", s: r[0], e: r[0] }, "del");
+    }));
     root.addEventListener("keydown", (e) => {
       if (e.isComposing || composing) return;
       /* ⌘Z・Ctrl+Z は自前の取り消す（ブラウザの控えは、作り直した行で途切れていて当てにならない。

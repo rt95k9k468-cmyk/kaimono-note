@@ -288,6 +288,48 @@ const BODY = [
   const pasted = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-note .js-live .nv-li.is-bullet")].map((x) => x.textContent));
   t.check("貼った Markdown は整った姿に", (await md()).includes("新しい見出し\n- 貼った一\n- 貼った二") && pasted.includes("貼った二"), JSON.stringify(pasted));
 
+  /* ---- 書式の出し入れ（js/note-clip.js）：ほかのアプリの書式は印に、ノートの印はほかのアプリの書式に ---- */
+  const paste = (sel, o) => page.evaluate(([sel, o]) => {
+    const dt = new DataTransfer();
+    Object.entries(o).forEach(([k, v]) => dt.setData(k, v));
+    return !document.querySelector(sel).dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, [sel, o]);
+  const LIVE = ".sheet.is-note .js-live";
+  await endOf("貼った二");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type("§");
+  const [pre, post] = (await md()).split("§");
+  await page.keyboard.press("Backspace");
+  const was = await md(), put = (x) => pre + x + post;
+  await paste(LIVE, { "text/plain": "見本の題\n一つ\n中\n済み\n文の先です。",
+    "text/html": `<b style="font-weight:normal"><h2><span>見本の題</span></h2><ul><li><p>一つ</p></li><ul><li>中</li></ul></ul><ul><li><input type="checkbox" checked>済み</li></ul><p style="margin:0">文の<a href="https://example.com/a">先</a><span style="font-weight:700">です</span>。</p></b>` });
+  const rich = await md();
+  t.check("書式つきの貼り付け：見出し・箇条の段・チェック・リンク・太字だけが印になる", rich === put("## 見本の題\n- 一つ\n  - 中\n- [x] 済み\n文の[先](https://example.com/a)**です**。"), JSON.stringify(rich.slice(pre.length)));
+  await page.keyboard.press("Control+z");
+  t.check("貼ったぶんは、取り消すで一度に戻る", (await md()) === was, JSON.stringify((await md()).slice(-40)));
+  await paste(LIVE, { "text/plain": "素の一行\n素の二行", "text/html": `<span style="color:red;font-family:serif">素の一行<br>素の二行</span>` });
+  t.check("色や字の種類だけなら、素の字のまま", (await md()) === put("素の一行\n素の二行"), JSON.stringify((await md()).slice(pre.length)));
+  const line = await page.evaluate(() => { const el = [...document.querySelectorAll(".sheet.is-note .js-live > *")].find((x) => x.textContent === "素の二行"); getSelection().setBaseAndExtent(el.querySelector(".nv-t").firstChild || el, 1, el.querySelector(".nv-t").firstChild || el, 1); return el.className; });
+  await page.waitForTimeout(80);
+  await paste(LIVE, { "text/plain": "途中", "text/html": "<h1>途中</h1>" });
+  t.check("文の途中へ見出しの字を一つ貼っても、印は入らない", (await md()) === put("素の一行\n素途中の二行"), `${line} ${JSON.stringify((await md()).slice(-20))}`);
+  /* 写す・切り取る：三つの形（書式・素の字・印のまま）。 */
+  const clip = (type, from, to) => page.evaluate(([type, from, to]) => {
+    const rows = [...document.querySelectorAll(".sheet.is-note .js-live > *")], a = rows.find((x) => x.textContent === from), b = rows.find((x) => x.textContent === to), T = (el) => el.querySelector(".nv-t") || el;
+    getSelection().setBaseAndExtent(T(a), 0, T(b), T(b).childNodes.length);
+    const dt = new DataTransfer();
+    a.dispatchEvent(new ClipboardEvent(type, { clipboardData: dt, bubbles: true, cancelable: true }));
+    return { html: dt.getData("text/html"), plain: dt.getData("text/plain"), own: dt.getData("application/x-kurashi-note") };
+  }, [type, from, to]);
+  const c1 = await clip("copy", "貼った一", "貼った二");
+  t.check("写す：ほかのアプリへは箇条書きのまま、素の字は「・」、ノートへは印のまま", c1.html === "<ul><li>貼った一</li><li>貼った二</li></ul>" && c1.plain === "・貼った一\n・貼った二" && c1.own === "- 貼った一\n- 貼った二", JSON.stringify(c1));
+  const v0 = await md(), c2 = await clip("cut", "素の一行", "素途中の二行");
+  t.check("切り取る：写して、消える", c2.own === "素の一行\n素途中の二行" && (await md()) === was, JSON.stringify([c2.own, (await md()).slice(-20), v0.length]));
+  await paste(LIVE, { "text/plain": c1.plain, "application/x-kurashi-note": c1.own });
+  t.check("ノートからノートへは、印のまま", (await md()) === put(c1.own), JSON.stringify((await md()).slice(pre.length)));
+  await page.keyboard.press("Control+z");
+
   /* ---- 日本語の変換（CDP の IME） ---- */
   const cdp = await page.context().newCDPSession(page);
   await page.keyboard.press("Enter");

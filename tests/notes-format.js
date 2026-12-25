@@ -357,6 +357,38 @@ const { open, checker } = require("./lib");
     await closeSheet();
   }
 
+  /* ---- 書式の出し入れ（js/note-clip.js）：読む姿から写す・記号で書く欄に貼る。見たままの欄は note-live.js ---- */
+  {
+    const body = "# 見本の題\n- 一つめの行\n  - **太い**中\n1. 番号\n- [x] 済み\n[先](https://example.com/a)の文\n| 名 | 値 |\n| --- | --- |\n| 甲 | 1 |\nおわりの行";
+    await page.evaluate(async (body) => { KN.notes.put({ ...KN.notes.draft(), id: "clip1", title: "写す元", body }); await new Promise((r) => setTimeout(r, 200)); KN.screens.notes.open("clip1"); }, body);
+    await page.waitForSelector(".sheet.is-note.is-open");
+    await page.waitForTimeout(400);
+    /* from・to … [行の番, 見える字の数] */
+    const copy = (from, to) => page.evaluate(([from, to]) => {
+      const rows = [...document.querySelectorAll(".sheet.is-note .note-view > *")], spot = ([i, k]) => { const w = document.createTreeWalker(rows[i], NodeFilter.SHOW_TEXT); let n = w.nextNode(); while (n && k > n.data.length) { k -= n.data.length; n = w.nextNode(); } return [n, k]; };
+      getSelection().setBaseAndExtent(...spot(from), ...spot(to));
+      const dt = new DataTransfer(), took = !rows[from[0]].dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+      return { took, html: dt.getData("text/html"), plain: dt.getData("text/plain"), own: dt.getData("application/x-kurashi-note") };
+    }, [from, to]);
+    const all = await copy([0, 0], [7, 5]);
+    t.check("読む姿から写す：見出し・段の付いた箇条・番号・リンク・表がほかのアプリの書式に", all.own === body && all.html === '<h1>見本の題</h1><ul><li>一つめの行<ul><li><b>太い</b>中</li></ul></li></ul><ol><li>番号</li></ol><ul><li>✓ 済み</li></ul><div><a href="https://example.com/a">先</a>の文</div><table><tr><th>名</th><th>値</th></tr><tr><td>甲</td><td>1</td></tr></table><div>おわりの行</div>', JSON.stringify(all));
+    t.check("素の字のほうは共有と同じ（箇条は「・」）", all.plain.startsWith("見本の題\n・一つめの行\n  ・太い中\n1. 番号\n✓ 済み\n先 https://example.com/a の文") || all.plain.startsWith("見本の題\n・一つめの行\n  ・太い中\n1. 番号\n✓ 済み\n先 https://example.com/aの文"), JSON.stringify(all.plain));
+    const some = await copy([1, 2], [2, 1]), one = await copy([1, 0], [1, 3]);
+    t.check("途中から途中まで：頭の切れた行に印は付けず、切った太字は付け直す。一行の中だけなら字だけ", some.own === "めの行\n  - **太**" && one.own === "一つめ" && one.html === "一つめ", JSON.stringify([some.own, one]));
+    await page.evaluate(() => getSelection().removeAllRanges());
+    await page.locator(".sheet.is-note .note-view .nv-p .nv-t").last().click();
+    await page.waitForFunction(() => document.activeElement === document.querySelector(".sheet.is-note .js-text"));
+    const raw = await page.evaluate(() => {
+      const el = document.querySelector(".sheet.is-note .js-text"), dt = new DataTransfer();
+      el.setSelectionRange(el.value.length, el.value.length);
+      dt.setData("text/plain", "一つ\n二つ"); dt.setData("text/html", "<ul><li>一つ</li><li><b>二つ</b></li></ul>");
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      return [el.value.slice(-20), el.selectionStart === el.value.length];
+    });
+    t.check("記号で書く欄にも、書式は印で入る（行の途中なら行を改めて）", raw[0].endsWith("おわりの行\n- 一つ\n- **二つ**") && raw[1], JSON.stringify(raw));
+    await closeSheet();
+  }
+
   /* ---- 押した字にカーソル：長い段落の途中を押しても、段落の終わりへ飛ばない・字は同じ高さのまま ---- */
   {
     const longP = `・${"あ".repeat(60)}**太い**${"い".repeat(40)}目${"う".repeat(120)}`;
