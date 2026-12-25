@@ -5430,8 +5430,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-lens.is-off { display: none; }
 /* AI の面（social-ai-ui.js） */
 #screen-social .sc-ai-part { display: flex; flex-direction: column; border-top: 1px solid var(--c-text); margin: var(--sp-5) 0 0 var(--gut); padding-right: var(--gut); }
-#screen-social .sc-ai-part > .btn-row { gap: 2px; }
-#screen-social .sc-ai-part > :is(.btn, .btn-row, .textarea, .js-diff, .js-undo) { margin-top: var(--sp-4); }
+#screen-social .sc-ai-part .btn-row { gap: 2px; }
+#screen-social .sc-ai-part > :is(.btn, .btn-row, .textarea, .js-diff, .js-undo), #screen-social .js-diff .btn-row, .sc-ai-done > .btn { margin-top: var(--sp-4); }
+#screen-social .js-diff .js-go { flex-grow: 2; }
 #screen-social .sc-ai > .js-tab .chip-row { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px var(--gut); }
 #screen-social .sc-ai > .js-tab .chip { justify-content: center; min-height: 40px; }
 #screen-social .sc-ai-part .chip-row { flex-wrap: wrap; padding-inline: 0; }

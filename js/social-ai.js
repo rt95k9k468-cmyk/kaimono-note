@@ -311,6 +311,10 @@
   /* 種類の字 → id（・と空白は見ない）。無ければ null。 */
   const idOf = (list, s) => { const k = String(s || "").replace(/[・\s]/g, ""); const x = list.find((e) => e.label.replace(/・/g, "") === k); return x ? x.id : null; };
   const listOf = (s) => String(s || "").split(/[、,，・]/).map((w) => w.trim()).filter(Boolean);
+  const HAD = "すでに登録されています";
+  /** もうある（まだ済んでいない）リストの一件・行きたい所か。 */
+  const hasItem = (list, text) => KN.store.social.list("lists").some((x) => !x.doneOn && fk(x.list || "リスト") === fk(list) && same(x.text, text));
+  const hasSpot = (name) => KN.store.social.list("spots").some((x) => !x.wentOn && same(x.name, name));
   /** 同じ題か（字の幅・かな・空白を見ない）。 */
   const same = (a, b) => { const k = (x) => fk(x).replace(/\s+/g, ""); return !!k(a) && k(a) === k(b); };
 
@@ -542,8 +546,9 @@
         out.items.push({ ...base, op: "add", fields: { text: kv.内容 }, label: `相談：${kv.内容}`, show: [] });
       } else if (kind === "行きたい所") {
         if (!need("名前")) { bad("名前がありません"); continue; }
-        const sk = need("種類") ? idOf(KN.socialOps.SPOT_KINDS, kv.種類) || "other" : "play";
-        out.items.push({ ...base, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "" },
+        const sk = need("種類") ? idOf(KN.socialOps.SPOT_KINDS, kv.種類) || "other" : "play", dup = hasSpot(kv.名前);
+        if (dup) base.warn.push(HAD);
+        out.items.push({ ...base, on: !dup, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "" },
           label: `行きたい所：${kv.名前}`, show: [need("種類") ? kv.種類 : "", kv.どこ || ""].filter(Boolean) });
       } else if (kind === "リスト") {
         /* 無いリストの名前は「新しいリスト」と出す（外せる）。行きたい所は棚 spots へ。名前は字の幅とかなを見ずに今のリストへ寄せる。 */
@@ -551,12 +556,15 @@
         if (!nm) { bad("リスト名がありません"); continue; }
         if (!need("内容")) { bad("内容がありません"); continue; }
         if (fk(nm) === fk(KN.socialOps.SPOTS)) {
-          out.items.push({ ...base, kind: "行きたい所", op: "add", fields: { name: kv.内容, kind: "play", area: "", url: "", memo: kv.メモ || "" }, label: `行きたい所：${kv.内容}`, show: [] });
+          const dup = hasSpot(kv.内容);
+          if (dup) base.warn.push(HAD);
+          out.items.push({ ...base, on: !dup, kind: "行きたい所", op: "add", fields: { name: kv.内容, kind: "play", area: "", url: "", memo: kv.メモ || "" }, label: `行きたい所：${kv.内容}`, show: [] });
           continue;
         }
         const has = (ctx.lists || KN.socialOps.listNames()).find((x) => fk(x) === fk(nm));
-        if (!has) base.warn.push("新しいリスト");
-        out.items.push({ ...base, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "" }, label: `リスト：${kv.内容}`, show: [has || nm] });
+        const dup = !!has && hasItem(has, kv.内容);
+        if (!has) base.warn.push("新しいリスト"); else if (dup) base.warn.push(HAD);
+        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "" }, label: `リスト：${kv.内容}`, show: [has || nm] });
       } else if (kind === "ことば" || kind === "もらった物") {
         /* 子：書いた名前で引く。書かず子が一人ならその子。新しく作る は出さない（子の一覧に出ない人になる）。 */
         const kids = KN.socialKids.kidsOf(live(ctx.people));
