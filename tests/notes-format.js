@@ -660,6 +660,25 @@ const { open, checker } = require("./lib");
     await page.locator(".sheet.is-note.is-open .js-close").last().click();
     await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 1);
   }
+  /* 字のまま書いた電話番号は、読む姿で下線が付いて押せる。日付・郵便番号・URL の中は拾わない。本文は変えない。 */
+  {
+    const got = await page.evaluate(() => KN.noteFormat.tels("電話03-1234-5678、09012345678。TEL:0120-123-456 +81 90-1234-5678／2026-12-25 〒100-0001 a09012345678 090123456789 https://e.com/0312345678 ¥0.0312345678").map((x) => x.href).join(" "));
+    t.check("電話番号の拾い方", got === "tel:0312345678 tel:09012345678 tel:0120123456 tel:+819012345678", got);
+    const body = "連絡 03-1234-5678 と **090-1234-5678**\n普通の行";
+    await page.evaluate((b) => { const n = KN.notes.draft(); n.title = "番号"; n.body = b; KN.notes.put(n); window.__tel = n.id; KN.screens.notes.open(n.id); }, body);
+    await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 2); await page.waitForTimeout(600);
+    const links = await page.evaluate(() => [...[...document.querySelectorAll(".sheet.is-note.is-open .note-view:not([hidden])")].pop().querySelectorAll("a.nv-link")]
+      .map((a) => [a.getAttribute("href"), a.textContent, getComputedStyle(a).textDecorationLine].join()));
+    t.check("読む姿の電話番号は下線の付いた tel: の口（太字の中も）",
+      links.join(" ") === "tel:0312345678,03-1234-5678,underline tel:09012345678,090-1234-5678,underline", JSON.stringify(links));
+    await page.evaluate(() => { window.__hit = ""; document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="tel:"]'); if (a) { window.__hit = a.getAttribute("href"); e.preventDefault(); } }, { capture: true, once: true }); });
+    await page.locator('.sheet.is-note.is-open a[href="tel:0312345678"]').last().click();
+    await page.waitForTimeout(300);
+    t.check("電話番号を押しても書く欄へは入らない・本文は変わらない", await page.evaluate((b) => window.__hit === "tel:0312345678"
+      && !document.activeElement.classList.contains("note-body-in") && KN.notes.get(window.__tel).body === b, body));
+    await page.locator(".sheet.is-note.is-open .js-close").last().click();
+    await page.waitForFunction(() => document.querySelectorAll(".sheet.is-note.is-open").length === 1);
+  }
   {
     const eyeAt = await page.evaluate(() => {
       const root = document.querySelector(".sheet.is-note.is-open .note-view");

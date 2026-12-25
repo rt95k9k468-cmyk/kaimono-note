@@ -61,6 +61,16 @@
       return { a: m.index, b: m.index + s.length, href: /^https?:/.test(s) ? s : `mailto:${s}` };
     });
   }
+  /* 字のまま書いた電話番号（0 始まりの 10〜11 桁か +81）。読む姿だけで下線を付けて押せる。日付・郵便番号・URL の中は拾わない。
+     前の一字は手で見る（後読みは古い iOS が読めず、このファイルごと落ちる）。 */
+  const TEL = /(?:\+81[- ]?\d{1,4}[- ]?\d{1,4}[- ]?\d{4}|0\d{1,4}-\d{1,4}-\d{3,4}|0\d{9,10})(?![\w-])/g;
+  function tels(t) {
+    const s = String(t), urls = bares(s);
+    return [...s.matchAll(TEL)].map((m) => ({ a: m.index, b: m.index + m[0].length, to: m[0].replace(/[- ]/g, "") }))
+      .filter(({ a, b, to }) => !/[\w.\-\/#=+]/.test(s.charAt(a - 1)) && (to[0] === "+" ? to.length >= 12 && to.length <= 14 : to.length >= 10 && to.length <= 11)
+        && !urls.some((u) => a < u.b && b > u.a))
+      .map(({ a, b, to }) => ({ a, b, href: `tel:${to}` }));
+  }
   /** 行の中の飾り（太字・リンク・マーカー）の並び。a〜b は印込み、s〜e は見せる字。重ならない（リンクが先、
       太字、マーカーの順。重なるほうは字のまま）。 */
   function marksOf(t) {
@@ -450,8 +460,21 @@
       字はどれも textContent。 */
   function fill(el, text) {
     let at = 0;
+    /* 地の字。電話番号だけ <a> に包む（字は足し引きしない）。 */
+    const put = (to, s) => {
+      let i = 0;
+      tels(s).forEach((u) => {
+        const a = document.createElement("a");
+        a.className = "nv-link";
+        a.href = u.href;
+        a.textContent = s.slice(u.a, u.b);
+        to.append(s.slice(i, u.a), a);
+        i = u.b;
+      });
+      if (i < s.length) to.append(s.slice(i));
+    };
     marksOf(text).forEach((x) => {
-      if (x.a > at) el.append(text.slice(at, x.a));
+      if (x.a > at) put(el, text.slice(at, x.a));
       const shown = text.slice(x.s, x.e);
       let m;
       if (x.kind === "bold") {
@@ -466,11 +489,12 @@
         if (x.href.startsWith("note:")) m.dataset.note = x.href.slice(5);
         else { m.href = x.href; m.target = "_blank"; m.rel = "noopener noreferrer"; }
       }
-      m.textContent = shown;
+      if (x.kind === "link") m.textContent = shown;
+      else put(m, shown);
       el.append(m);
       at = x.b;
     });
-    if (at < text.length) el.append(text.slice(at));
+    put(el, text.slice(at));
   }
 
   /** at で始まる行のチェックを付け外しした本文。チェックの行でなければ同じもの。 */
@@ -728,5 +752,5 @@
     };
   }
 
-  KN.noteFormat = { parse, marksOf, bares, plain, shared, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
+  KN.noteFormat = { parse, marksOf, bares, tels, plain, shared, searchable, unbold, unmark, askOf, asks, headings, tablesOf, tableEl, cellText, render, ink, sourceAt, toggleTask, setKind, bold, boldAt, rule, putLine, shift, onEnter, kindAt, history };
 })();
