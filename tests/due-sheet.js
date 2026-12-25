@@ -70,7 +70,10 @@ const { open, checker, URL: APP } = require("./lib");
   /* 開いたまま、ほかの画面にいるところへ通知が来た。 */
   await page.evaluate(() => KN.app.showScreen("list"));
   await page.waitForTimeout(300);
-  await page.evaluate((id) => { location.hash = "due=" + id; }, ids.a);
+  /* 前の席は滑って出ていかず、次のコマにはもう行き先（通知から開いた純正のアプリと同じ）。 */
+  const left = await page.evaluate((id) => new Promise((ok) => { window.addEventListener("hashchange", () => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const r = document.getElementById("screen-list"), b = r.getBoundingClientRect(); ok(r.getClientRects().length > 0 && b.right > 1 && b.left < innerWidth - 1); })), { once: true }); location.hash = "due=" + id; }), ids.a);
+  t.check("通知の行き先は、その場で出る（前の席が横に滑らない）", left === false, String(left));
   await page.waitForTimeout(700);
   let txt = await sheetText();
   t.check("開いたままでも、その用事の紙が開く", txt.includes("用事A") && txt.includes("完了") && txt.includes("あとで"), txt);

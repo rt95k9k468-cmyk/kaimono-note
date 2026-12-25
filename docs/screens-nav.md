@@ -44,6 +44,8 @@ daily → やること と押したなら、画面も左へ流れて次の面が
 （`--face-p`、上のバーは動かない）。横へ流すと「横から来た」に見えて、
 後ろに居たことが伝わらない。
 
+通知・ショートカットから届いた行き先（`hashchange`・通知の控え）は滑らせず、その場で出す（`show(id, "settled")`）——開いた拍に前の席が見えない。
+
 ### 帯は五つ、右上は二つ
 
 - **下の帯**（`app.js` の `TABS`）… archive／notes／daily／social／health の**五つ**（social は docs/social/screen.md）。買うもの・価格は席を持たず、

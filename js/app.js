@@ -1005,7 +1005,7 @@
       if (!KN.dueSheet || !KN.dueSheet.take) return;
       KN.dueSheet.take().then((ids) => {
         if (!ids) return;
-        if (active !== "todo") show("todo");
+        if (active !== "todo") show("todo", "settled");
         if (ids.length) openDue(ids);
         else KN.ui.toast("その時刻のやることは、すでに完了しています");
       });
@@ -1081,16 +1081,16 @@
         history.replaceState(null, "", "#" + active);
         return;
       }
-      /* 開いたままのところへ、通知が用事を持って来た。 */
+      /* 開いたままのところへ、通知が用事を持って来た。前の席を滑らせず、行き先をその場で出す（"settled"）。 */
       const dueIds = KN.dueSheet ? KN.dueSheet.idsFromHash(id) : null;
       if (dueIds) {
-        if (active !== "todo") show("todo");
+        if (active !== "todo") show("todo", "settled");
         else history.replaceState(null, "", "#todo");
         openDue(dueIds);
         if (KN.dueSheet.trail) KN.dueSheet.trail(`開いている画面に URL（#due=）が届きました（${dueIds.length}件）`);
         return;
       }
-      if (KN.screens[id] && id !== active) show(id);
+      if (KN.screens[id] && id !== active) show(id, "settled");
     });
 
     // Keep two tabs of the same app in sync.
