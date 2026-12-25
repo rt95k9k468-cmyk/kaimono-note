@@ -746,10 +746,14 @@ const { open, checker, toShop } = require("./lib.js");
     await tp.evaluate(() => KN.app.glideToTop(KN.app.scrollerOf(document.querySelector(".screen.is-active")))); await wait(90); await hits();
     await T("touchStart", mid); await wait(60); const g1 = await topOf(); await wait(800); const g2 = await topOf(), held = await pops(); await T("touchEnd"); await wait(400);
     c.check("頭へ送る途中で触れると、その場で止まる（行は開かず、休めても小窓は出ない）", deep > 300 && g1 > 0 && g1 < deep && Math.abs(g2 - g1) < 2 && !held && await hits() === "" && Math.abs(await topOf() - g1) < 2, JSON.stringify([deep, g1, g2, held]));
-    await tp.evaluate(() => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(400);
-    const from = { x: 150, y: 640 }; await T("touchStart", from); for (let i = 1; i <= 6; i++) { await T("touchMove", { x: 150, y: 640 - 50 * i }); await wait(12); } await T("touchEnd"); await wait(150);
+    /* 払いの速さは、重い機械でも変わらないよう、手つきの時刻を台本が決める。流れているのを見てから触る。 */
+    const flick = async () => { const t0 = Date.now() / 1000 - 0.1, ev = (type, y, k) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y ? [{ x: 150, y, id: 1 }] : [], timestamp: t0 + k * 0.012 });
+      await tp.evaluate(() => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(300);
+      await ev("touchStart", 640, 0); for (let i = 1; i <= 6; i++) await ev("touchMove", 640 - 50 * i, i); await ev("touchEnd", 0, 7);
+      const a = await topOf(); await wait(40); return await topOf() > a; };
+    let flows = false; for (let i = 0; i < 4 && !flows; i++) flows = await flick();
     const f0 = await topOf(); await T("touchStart", mid); await wait(60); const f1 = await topOf(); await wait(800); const f2 = await topOf(), rest = await pops(); await T("touchEnd"); await wait(400);
-    c.check("流れている一覧を止めた指を休めても、小窓は出ない", f0 > 300 && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([f0, f1, f2, rest]));
+    c.check("流れている一覧を止めた指を休めても、小窓は出ない", flows && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([flows, f0, f1, f2, rest]));
 
     await tp.evaluate(() => { window.__put = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (x) => { window.__put.push(x); return Promise.resolve(); } } }); KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(300);
     const who = await tp.evaluate(() => { const e = [...document.querySelectorAll("#screen-social .sc-row-hit")].find((x) => /見本の列/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }); await wait(300);
