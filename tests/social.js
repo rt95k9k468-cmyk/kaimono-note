@@ -948,6 +948,12 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
     pg.e.ok && pg.e.dir === "given" && pg.e.date === "2026-12-07" && pg.e.item === "お土産" && pg.e.occ === "お土産", JSON.stringify(pg.e));
   t.check("解析：別名で相手が決まり、相手の誕生日の日なら誕生日と推す", pg.f.ok && pg.f.who === "sa" && pg.f.occ === "誕生日" && pg.f.guessed && pg.f.date === "2026-03-05", JSON.stringify(pg.f));
   t.check("解析：家の名前で相手が決まり、あげるは予定", pg.g.ok && pg.g.dir === "planned" && pg.g.house === "h1" && pg.g.item === "お歳暮" && pg.g.date === null, JSON.stringify(pg.g));
+  const ny = await page.evaluate(() => {
+    const V = KN.social, p = (x) => V.parseGift(x, { people: [], households: [{ id: "h1", name: "実家" }], today: "2026-12-25" });
+    return [p("実家にお年賀をあげる").occasion, p("実家にお年始の菓子をあげる").occasion, String(p("実家に年賀状を出す").occasion === "お年賀"),
+      V.NOSHI_GIVE["お年賀"], V.RETURN_RULES.find((r) => r.occasion === "お年賀")?.policy].join("|");
+  });
+  t.check("お年賀：読める・年賀状は別・のしとお返しの目安がある", ny === "お年賀|お年賀|false|御年賀・紅白蝶結び|notRequired", ny);
   t.check("解析：年の無い日は、これから渡す物なら来る側の年・済んだことなら過ぎた側", pg.k === "planned:2027-01-10|planned:2026-12-24|given:2026-01-10", pg.k);
   t.check("解析：語順が逆でも読める（品を 名前さんに 1万円）", pg.h.ok && pg.h.who === "ta" && pg.h.item === "絵本" && pg.h.amt === 10000, JSON.stringify(pg.h));
   t.check("解析：相手が無ければ受信箱へ・ただのメモは贈答にならない", !pg.i.ok && !pg.j.ok && !pg.j.dir, JSON.stringify([pg.i, pg.j]));
