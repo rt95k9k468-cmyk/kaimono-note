@@ -98,10 +98,11 @@
       KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: back } });
     } }];
   }
-  const putAt = (xs, at, x) => { if (!xs.some((y) => y.id === x.id)) xs.splice(Math.min(at, xs.length), 0, x); };
+  const putAt = (xs, at, x) => { if (!xs.some((y) => y === x || (x.id && y.id === x.id))) xs.splice(Math.min(at, xs.length), 0, x); };
   /** お店と、そのお店の価格。 */
   const dropStore = (st, usage) => [{ title: "お店を削除しますか？", message: `「${st.name}」と、このお店で登録した${usage}件の価格が削除されます。` }, () => {
     const all = store.get().stores, at = all.findIndex((x) => x.id === st.id), rec = all[at], mine = (pr) => pr.storeId === st.id;
+    if (!rec) return () => {};   // 確かめているあいだに、もう無くなっていた
     const was = new Map(store.get().products.filter((p) => p.prices.some(mine)).map((p) => [p.id, p.prices]));
     store.update((s) => {
       s.stores = s.stores.filter((x) => x.id !== st.id);
@@ -115,6 +116,7 @@
   /** カテゴリ。商品は「その他」へ（戻すときは、まだ「その他」に居るものだけ）。 */
   const dropCategory = (cat, used) => [{ title: "カテゴリを削除しますか？", message: used > 0 ? `${used}件の商品は「その他」に移動します。` : "このカテゴリを削除します。" }, () => {
     const all = store.get().categories, at = all.findIndex((x) => x.id === cat.id), rec = all[at];
+    if (!rec) return () => {};
     const mine = new Set(store.get().products.filter((p) => p.categoryId === cat.id).map((p) => p.id)), move = (s, a, b) => s.products.forEach((p) => { if (mine.has(p.id) && p.categoryId === a) p.categoryId = b; });
     store.update((s) => { s.categories = s.categories.filter((x) => x.id !== cat.id); move(s, cat.id, store.OTHER_CATEGORY); });
     return () => store.update((s) => { putAt(s.categories, at, rec); move(s, store.OTHER_CATEGORY, cat.id); });

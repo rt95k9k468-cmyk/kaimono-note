@@ -23,7 +23,9 @@ const touch = (cdp) => async (x, y, dx) => {
 
 /** 押さえる・小窓から選ぶ。出た・落ち着いたら先へ（決め打ちで待つと、この台本だけで二分かかっていた）。 */
 function hands(page, cdp) {
+  const calm = () => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().endTime < 2000), null, { timeout: 900 }).catch(() => {});
   const holdAt = async (sel) => {
+    await calm();   // 行が滑っているあいだに測ると、押す所がずれる
     const b = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + Math.min(60, r.width / 2), y: r.top + Math.min(14, r.height / 2) }; });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: b.x, y: b.y, radiusX: 12, radiusY: 12, force: 1 }] });
     await page.waitForTimeout(await page.evaluate(() => KN.gesture.HOLD) + 150);
@@ -35,7 +37,7 @@ function hands(page, cdp) {
   const choose = async (label) => {
     await page.locator(".note-pop-item", { hasText: label }).first().click();
     await page.waitForTimeout(300);
-    await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().endTime < 2000), null, { timeout: 600 }).catch(() => {});
+    await calm();
     await page.waitForTimeout(60);
   };
   return { holdAt, choose };
@@ -425,6 +427,7 @@ function hands(page, cdp) {
   await page.evaluate(() => KN.app.showScreen("prices")); await page.waitForTimeout(700);
   await holdAt("#screen-prices .chip-row .chip:nth-child(2)"); const d2 = await names(); await close();
   c.check("価格のカテゴリの札：その棚に足す・設定", /^商品を追加(,一覧を共有)?,カテゴリの設定$/.test(d2), d2);
+  await page.evaluate(() => KN.store.update((s) => s.products.forEach((p) => p.prices.forEach((q) => { delete q.id; }))));   // 印の無い古い価格も、残らず戻る
   const all = () => page.evaluate(() => { const s = KN.store.get(); return JSON.stringify([s.stores, s.categories, s.products.map((p) => [p.id, p.categoryId, p.prices])]); });
   for (const [id, want] of [["stores", "地図で開く,削除"], ["cats", "商品を表示,削除"]]) {
     await page.evaluate((id) => { KN.app.showScreen("settings"); KN.screens.settings.goTo([{ id: "" }, { id: "tasks" }, { id }]); }, id); await page.waitForTimeout(800);
