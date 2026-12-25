@@ -3033,7 +3033,13 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const a = n(); KN.socialAiUi.openPaste(T); await beat();
     const b = go(); b.click(); b.click(); await beat();
     const once = n().map((x, i) => x - a[i]).join();
+    const done = { t: document.querySelector("#screen-social .sc-ai-done").textContent.replace(/\s+/g, " ").trim(), list: !!document.querySelector('#screen-social .sc-ai-done [data-list="試験の品"]') };
     KN.socialAiUi.openPaste(T + "\n"); await beat();
+    const seen = (q) => { const e = document.querySelector("#screen-social .sc-ai " + q); return !!e && e.offsetParent !== null; };
+    const tidy = { raw: seen(".js-in"), read: seen(".js-read"), go: seen(".js-go"), done: seen(".sc-ai-done") };
+    document.querySelector("#screen-social .js-edit").click();
+    const edit = { raw: seen(".js-in"), keep: document.querySelector("#screen-social .js-in").value.length > 50, go: seen(".js-go") };
+    document.querySelector("#screen-social .js-read").click(); await beat();
     const again = { rows: rows(), off: go().disabled, t: go().textContent, warn: document.querySelector("#screen-social .sc-ai-warn").textContent };
     KN.socialAiUi.openPaste("【取り込み】\n+リスト | リスト=試験の品 | 内容=甲の店\n+リスト | リスト=試験の品 | 内容=戊の店\n【取り込み終わり】"); await beat();
     const part = rows();
@@ -3047,9 +3053,12 @@ part("AI", { at: [2026, 12, 8] }, async ({ page, t }) => {
     KN.socialAiUi.openPaste(T); await beat();
     const back = rows(); document.querySelector("#screen-social .js-clear").click();
     for (const r of [r1, r2]) L.remove("ai", r.id);
-    return { once, again, part, both, left, back, end: n().map((x, i) => x - a[i]).join() };
+    return { once, done, tidy, edit, again, part, both, left, back, end: n().map((x, i) => x - a[i]).join() };
   }, TWICE);
   t.check("二重に入れない：「反映」を続けて二回押しても一度だけ", w2.once === "2,1,1,2,1", JSON.stringify(w2));
+  t.check("貼る面：反映のあとは入った先とリストへの行・元に戻すが残る", /反映済み：リストに2・行きたい所に1・贈り物に1・メモに2/.test(w2.done.t) && /元に戻す/.test(w2.done.t) && w2.done.list, JSON.stringify(w2.done));
+  t.check("貼る面：読んだあとは貼った字をしまって差分だけ、「編集」で字へ戻る",
+    !w2.tidy.raw && !w2.tidy.read && w2.tidy.go && !w2.tidy.done && w2.edit.raw && w2.edit.keep && !w2.edit.go, JSON.stringify([w2.tidy, w2.edit]));
   t.check("二重に入れない：同じ回答の貼り直しは全部外れて「反映」が押せない。元に戻したあとなら入れられる",
     w2.again.rows === "外外外外外" && w2.again.off && w2.again.warn === "すでに登録されています" && w2.back === "入入入入入入", JSON.stringify(w2));
   t.check("二重に入れない：別の回答でもリストに載っているものは外れる。印を付ければ入り、戻すと元の一件は残る",
