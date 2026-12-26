@@ -393,7 +393,7 @@
   const STATUS_LABEL = { done: "完了", snoozed: "あとで", skipThisYear: "今年はしない", fromNextYear: "来年から", never: "今後はしない" };
   const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
-    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), trips: L().list("trips"), settings: L().settings() });
+    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), trips: L().list("trips"), todos: KN.socialTodo.seen(), settings: L().settings() });
   /** 一行の字：題（添え字）と、相手・品などの理由（担当は紙で見る。名前と並べると相手に読める）。 */
   const sayOf = (s) => ({ text: s.cardId === KN.socialView.KEEP ? "連絡" : s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
     tag: [s.name, ...(s.why || [])].filter(Boolean).join("・") });
@@ -655,7 +655,8 @@
     const who = (label, xs, to) => xs.length && away(part(label, xs.map((x) => { const b = node(html`<button type="button" data-id="${x.id}"><span>${x.displayName || x.name}</span></button>`);
       b.prepend(F().face(x, 24, { people: P })); b.addEventListener("click", () => (x.displayName ? openPerson : openHouse)(x.id)); return b; }), "sc-who", to));
     /** 記録から引く段：make() の中身を、記録が動いて変わったときだけ組み直す。 */
-    const drawn = (label, make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== box.innerHTML) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); part(label, [box]); };
+    const live = (make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== box.innerHTML) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); return box; };
+    const drawn = (label, make) => part(label, [live(make)]);
     who("相手", [(s.personId && P.find((p) => p.id === s.personId)) || (s.householdId && L().get("households", s.householdId))].filter(Boolean));
     if (s.key) part("担当", [Pl.ownerChips(s, OWNERS)], "is-wrap");
     /* 種類ごとの段：健診・予防接種＝予約と付き添い、贈る行事＝だれに×額と渡す日、お礼・お返し＝その贈答、帰省＝帰省の要約。 */
@@ -681,7 +682,10 @@
       part("やったこと", [b]);
     }
     if (s.key) {
-      part("準備", [prepList(s, date)]);
+      /* 準備の下に、この行事へ切り替えた用事（daily の一件）。 */
+      const prep = prepList(s, date);
+      prep.lastChild.before(live(() => { const rows = KN.socialTodo.rowsFor(s); return rows.length ? [rowsOf(rows)] : []; }));
+      part("準備", [prep]);
       /* この行事の相談と決めたこと（鍵は準備と同じ＝来年も読み返せる）。 */
       const O = KN.socialOps, pre = { about: prepKey(s), ...(s.personId ? { personIds: [s.personId] } : {}) };
       drawn("相談・決定", () => { const rows = O.linked((x) => x.about === pre.about, ["agenda", "decisions"]);
@@ -1198,7 +1202,7 @@
   }
   /** これから：その人・その家の、自分で入れた予定と行事（近い順。始めの max 件と、残りは畳む）。 */
   function aheadPart(X, own, sug, max = 5) {
-    const xs = [...KN.socialLog.future(X.t).filter(own).map((x) => [x.date, () => KN.socialLog.rowOf(x, X, { soon: true })]),
+    const xs = [...KN.socialLog.future(X.t, { todo: true }).filter(own).map((x) => [x.date, () => KN.socialLog.rowOf(x, X, { soon: true })]),
       ...KN.socialView.bundle(R().suggestionsOf(ruleCtx(), X.t).filter((s) => s.date && !KN.socialView.quiet(s) && sug(s)).map((s) => ({ s, date: s.dueDate || s.date, kind: "due", done: s.status === "done" })))
         .map((b) => [b.date, () => planRow(b, X.t, X.fo, { me: X.me })])]
       .sort((a, b) => String(a[0] || "9").localeCompare(String(b[0] || "9")));
@@ -2125,5 +2129,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, bookSet, prepList, OWNERS };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, bookSet, prepList, OWNERS };
 })();

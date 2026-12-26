@@ -109,7 +109,7 @@
   /** 人の紙の畳み「次に会ったら・連絡の目安」。el を紙に差し、read() の欄を保存に混ぜる。知らない間隔の値は札を押すまで残す。 */
   function tiesFields(d) {
     let gap = d.keepInTouchDays > 0 ? String(d.keepInTouchDays) : "0";
-    const m = d.id ? meetOf(d, L().list("interactions"), KN.util.todayKey(), L().list("trips")) : { last: null, next: null };
+    const m = d.id ? meetOf(d, [...L().list("interactions"), ...KN.socialTodo.seen()], KN.util.todayKey(), L().list("trips")) : { last: null, next: null };
     const el = node(html`
       <details class="set-more sc-more js-ties">
         <summary>次に会ったら・連絡の目安</summary>

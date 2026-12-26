@@ -33,7 +33,7 @@
   function gather() {
     const X = G().kit();
     const all = R().suggestionsOf(S().ruleCtx(), X.t, { all: true, horizon: FAR }), inCard = KN.socialPlan.carried(() => all);
-    return { t: X.t, X, all, own: G().future(X.t).filter((x) => !inCard(x)) };
+    return { t: X.t, X, all, own: G().future(X.t, { todo: true }).filter((x) => !inCard(x)) };
   }
 
   /* ---------------- やること ---------------- */
@@ -76,6 +76,7 @@
     KN.ui.toast("「あげた」にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "編集", onClick: () => S().giftSheet(g.id) }] });
   }
 
+  const task = (x) => x.kind === "todo" && !KN.socialTodo.isEv(x.rec);
   /** やること：期限の順（過ぎた・14日以内 → 日なし → その先）。過ぎた・14日以内・日なしは必ず、少なければ5件まで。残りと待っている「あとで」は畳む。 */
   function todoPart(H) {
     const { due, wait } = T().holdsOf(L().list("holds"), H.t), edge = shift(H.t, NEAR), rows = [];
@@ -83,6 +84,8 @@
     for (const s of H.all) if (started(s, H.t)) { const k = groupKey(s); same.set(k, [...(same.get(k) || []), s]); }
     for (const xs of same.values()) rows.push([xs[0].cardId === W().KEEP ? "8" : dueOf(xs[0]), () => (xs.length > 1 ? groupRow(xs, H) : taskRow(xs[0], H))]);
     for (const x of H.own) if (x.kind === "gift" && x.date && x.date <= H.t) rows.push([x.date, () => giveRow(x, H)]);
+    /* social に切り替えた用事（daily の一件）。待ち・いつかに置いたものは「それ以降」へ。 */
+    for (const x of H.own) if (task(x)) rows.push([x.rec.shelf ? "9" : x.date, () => G().rowOf(x, H.X, { soon: true, day: true })]);
     for (const x of due) rows.push([null, () => T().holdRow(x, true)]);
     if (!rows.length && !wait.length) return null;
     const rank = ([d]) => (!d ? 1 : d <= edge ? 0 : 2);
@@ -99,7 +102,7 @@
   /** これから来るもの：自分で入れたもの → 行事・まだ始まっていない用事。[日 か null, 行を組む] を日の順に。
       やることに出ているもの・済んだ用事・季節の手続きは入れない。 */
   function plans(H) {
-    const out = H.own.filter((x) => !(x.kind === "gift" && x.date && x.date <= H.t)).map((x) => [x.date, () => G().rowOf(x, H.X, { soon: true })]);
+    const out = H.own.filter((x) => !task(x) && !(x.kind === "gift" && x.date && x.date <= H.t)).map((x) => [x.date, () => G().rowOf(x, H.X, { soon: true })]);
     const ms = W().marks(H.all, H.t, shift(H.t, FAR)).filter((m) => m.kind === "due" && !W().quiet(m.s) && !started(m.s, H.t) && !(m.done && W().isTask(m.s)));
     for (const b of W().bundle(ms)) out.push([b.date, () => S().planRow(b, H.t, H.X.fo)]);
     return out.sort((a, b) => String(a[0] || "9").localeCompare(String(b[0] || "9")));
@@ -130,7 +133,7 @@
       for (let d = x.rec.start, i = 0; d <= end && i < 62; d = shift(d, 1), i++) put(d, it);
       return undefined; };
     H.own.forEach((x) => own(x, true));
-    G().past(t).forEach((x) => own(x, false));
+    G().past(t, { todo: true }).forEach((x) => own(x, false));
     /* 提案は、その月の頭を今日にして引く（過ぎた月・ずっと先の月も出る）。 */
     for (const [d, xs] of W().monthMarks(R().suggestionsOf(S().ruleCtx(), `${m}-01`, { all: true }), m))
       for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, row: () => S().planRow(b, t, X.fo) });

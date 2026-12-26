@@ -1100,6 +1100,7 @@
       ...actField(t.act, true),
       ...planField({ ...t, repeat: cleanRepeat(t.repeat) }),
       ...googleField(t),
+      ...linkField(t.social, true),
       shelf: /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? null : cleanShelf(t.shelf),   // 日のあるものは待つ・いつかに居ない
       waitFor: cleanWaitFor(t.waitFor),
       review: /^\d{4}-\d{2}-\d{2}$/.test(t.review) ? t.review : null,
@@ -1151,7 +1152,7 @@
       icon: cleanIcon(t.icon),
       createdAt: t.createdAt || today(),
       order: typeof t.order === "number" ? t.order : i,
-    }, ["carried", "act", "kind", "side", "endDay", "repeatWeeks", "weekMark", "gid", "gbatch"]))
+    }, ["carried", "act", "kind", "side", "endDay", "repeatWeeks", "weekMark", "gid", "gbatch", "social"]))
       .filter((t) => t.title).map(fixBookend);
     /* 元から外した過去のやることの id（印。R26 の段2・js/todo-past.js）。棚から戻るまで持ち越す。
        いま記録にある id は落とす（戻った・前の版が書き戻した）。無ければ欄ごと持たない。 */
@@ -1271,6 +1272,16 @@
     if (typeof t.gid === "string" && t.gid) out.gid = t.gid.slice(0, 300);
     if (typeof t.gbatch === "string" && t.gbatch) out.gbatch = t.gbatch;
     return out;
+  }
+  /* social に切り替えた用事の結び `social: { personIds, householdId, about }`（docs/social/data.md「切り替えた用事」）。
+     持つものだけ返す（相手なしは空の {}）。about は準備と同じ鍵「カード|対象」。読めないものは欄ごと落とす。function 宣言。 */
+  function linkField(v, keep) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const out = {}, ids = [...new Set((Array.isArray(v.personIds) ? v.personIds : []).filter((x) => typeof x === "string" && x))];
+    if (ids.length) out.personIds = ids;
+    if (typeof v.householdId === "string" && v.householdId) out.householdId = v.householdId;
+    if (typeof v.about === "string" && v.about) out.about = v.about;
+    return { social: keep ? keepUnknown(v, out, ["personIds", "householdId", "about"]) : out };
   }
   function cleanShelf(v) { return v === "wait" || v === "someday" ? v : null; }
   function cleanWaitFor(v) {
@@ -2319,7 +2330,7 @@
                      repeatNth = null, repeatEvery = null, memo = "", flagged = false, minutes = null,
                      lead = null, shop = false, subs = [], icon = null, act = null,
                      kind = null, side = null, endDay = null, repeatWeeks = null, weekMark = null,
-                     done = false, doneAt = null, gid = null, gbatch = null } = {}) {
+                     done = false, doneAt = null, gid = null, gbatch = null, social = null } = {}) {
     const name = String(title || "").trim();
     if (!name) return null;
     const at = KN.util.isTime(time) ? time : null;
@@ -2329,6 +2340,7 @@
       // 予定かやることか・仕事かくらしほか。持つものだけ（reconcile と同じ形）。
       ...planField({ kind, side, endDay, repeatWeeks, weekMark, due, repeat: cleanRepeat(repeat) }),
       ...googleField({ gid, gbatch }),
+      ...linkField(social),
       id: uid("t"),
       title: name,
       due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null,
@@ -2961,6 +2973,10 @@
         const a = actField(patch.act).act;
         if (a) t.act = a; else delete t.act;
       }
+      if ("social" in patch) {
+        const ln = linkField(patch.social).social;
+        if (ln) t.social = ln; else delete t.social;
+      }
       /* 足す欄（planField）。渡されたものを入れ替え、日やくり返しが変わって成り立たなくなったもの
          （終わりの日が due より前・毎週でない◯週ごと）も一緒に落とす。 */
       const PLAN = ["kind", "side", "endDay", "repeatWeeks", "weekMark"];
@@ -3035,6 +3051,7 @@
             t.title = after.title; t.memo = after.memo; t.flagged = after.flagged;
             t.minutes = after.minutes; t.icon = after.icon; t.part = after.part;
             t.time = t.due ? after.time : null; t.lead = t.time ? after.lead : null;
+            if ("social" in patch) { if (after.social) t.social = JSON.parse(JSON.stringify(after.social)); else delete t.social; }
             t.subs = (t.subs || []).filter((x) => keepIds.has(x.id))
               .map((x) => ({ ...x, title: names.get(x.id) }));
           });
@@ -3449,12 +3466,13 @@
         // 手順は題だけ（済みの印は借りない）・予定｜やること・仕事｜くらし（F3 の T3）
         e.subs = (t.subs || []).map((x) => String(x.title || "").trim()).filter(Boolean);
         e.kind = t.kind === "event" ? "event" : null; e.side = t.side === "work" ? "work" : null;
+        e.social = t.social ? JSON.parse(JSON.stringify(t.social)) : null;
       }
       seen.set(k, e);
     });
     return [...seen.values()]
       .sort((a, b) => (b.score - a.score) || b.day.localeCompare(a.day))
-      .map(({ title, icon, minutes, subs, kind, side, score }) => ({ title, icon, minutes, subs, kind, side, often: score >= 1.5 }));
+      .map(({ title, icon, minutes, subs, kind, side, social, score }) => ({ title, icon, minutes, subs, kind, side, social, often: score >= 1.5 }));
   }
 
   /**
@@ -5632,6 +5650,13 @@
     if (Array.isArray(x.relations)) x.relations = x.relations.filter((r) => !r || r.toPersonId !== id);
     return { rec: x, hit };
   }
+  /** やることの結び（無ければ null）。統合した人・家は残したほうへ寄せ、消した人・家は落として見せる（記録は書き換えない）。 */
+  function todoLink(t) {
+    if (!t || !t.social) return null;
+    const m = socialMoved(), raw = { personIds: [], householdId: null, about: null, ...socialCopy(t.social) }, x = m.size ? socialMove(raw, m).rec : raw;
+    const live = (kind, id) => !!id && socialArr(kind).some((y) => y.id === id && !y.deletedAt);
+    return { personIds: x.personIds.filter((i) => live("people", i)), householdId: live("households", x.householdId) ? x.householdId : null, about: x.about };
+  }
   /** from を into へ統合する。patch は残すほうへ足す欄だけ（何が変わったかは mergeBack に控え、分け直すときに戻す）。 */
   function socialMerge(kind, from, into, patch) {
     if (!["people", "households"].includes(kind) || !from || from === into) return null;
@@ -5983,7 +6008,7 @@
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,
-    calPrefs, setCalPref, dietRange, setDietRange, fallsOn, fellOn,
+    calPrefs, setCalPref, dietRange, setDietRange, fallsOn, fellOn, firstFallOn, todoLink,
     archiveTodo, openTodos, todoClosedAt, todoPart, traceDays, toggleMark, usualKeyOf: (t) => usualKey(t),
     todosToAnnounce, markAnnounced,
     HEALTH_TYPES, MEAL_SLOTS,

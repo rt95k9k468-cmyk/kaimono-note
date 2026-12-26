@@ -185,6 +185,7 @@
     if (st.socialNotify === false || st.lastRung === today || !live("people").length && !live("gifts").length) return;
     const d = new Date(), now = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     if (quiet(st.quietHours, now)) return;
+    if (KN.todoPast && !KN.todoPast.settled()) return;   // 前に済ませた用事（連絡の目安が数える）が棚から届くまで待つ。次の tick で
     /* 今日の自分の予定 → 期限の近い用事。季節・手続きは鳴らさない（これからに畳んである）。 */
     const R = KN.socialRules, G = KN.socialLog, own = G.future(today).filter((x) => x.date === today).map((x) => ({ title: G.say(x, G.kit(), true).title }));
     const list = [...own, ...R.alertsOf(R.suggestionsOf(KN.screens.social.ruleCtx(), today), today).filter((s) => !KN.socialView.quiet(s))];

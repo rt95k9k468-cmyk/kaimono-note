@@ -469,6 +469,9 @@
     const usual = editing ? store.usualMinutes(t) : null;
     let iconKey = editing ? (t.icon || null) : null;
     let deadline = editing ? (t.deadline || null) : null;
+    /* social に切り替えたか（結び。無ければ null）。social に人が居ないときと写しの端末では、行ごと出さない。 */
+    const socAtOpen = (editing && t.social) || null, socShow = !!KN.socialTodo && !store.replica() && (KN.socialTodo.can() || !!socAtOpen);
+    let soc = socAtOpen, socHand = editing;
     /* この紙で題に手が入ったか。**打った字から日付や時刻を読むのは、
        手が入ったときだけ**です（下の「打った字から『いつ』を読む」）。
        ここに置くのは、組み立ての途中（paintRows → paintHeroFacts）から
@@ -491,6 +494,17 @@
           <button type="button" class="d-row js-row-${k}">
             <span class="d-ico">${i && icon(i)}</span><span class="d-label"></span><span class="d-value"></span><span class="d-go">${icon("chevron")}</span>
           </button>`)}
+          ${socShow ? html`
+          <div class="d-row tw-row js-row-social">
+            <span class="d-ico">${icon("users-three")}</span>
+            <span class="d-label">social</span>
+            <span class="tw-field d-soc js-soc-cell" hidden>
+              <button type="button" class="tw-input js-soc-who"></button>
+            </span>
+            <button type="button" class="tw-sw js-soc-sw" role="switch" aria-checked="false" aria-label="social に表示">
+              <span class="toggle" aria-hidden="true"><span class="toggle-mark"></span><span class="toggle-knob"></span></span>
+            </button>
+          </div>` : ""}
           ${editing ? "" : html`
           <div class="d-row tw-row js-row-done">
             <span class="d-ico">${icon("check")}</span>
@@ -687,7 +701,7 @@
             repeat: src.repeat, repeatDays: src.repeatDays, repeatNth: src.repeatNth,
             repeatEvery: src.repeatEvery, memo: src.memo, flagged: src.flagged, minutes: src.minutes,
             lead: src.lead, shop: src.shop, icon: src.icon,
-            kind: src.kind, side: src.side, endDay: src.endDay, repeatWeeks: src.repeatWeeks, act: src.act,
+            kind: src.kind, side: src.side, endDay: src.endDay, repeatWeeks: src.repeatWeeks, act: src.act, social: src.social,
             // 手順は形だけ写して、済ませた印は落とします。
             subs: (src.subs || []).map((x) => ({ title: x.title })),
           });
@@ -784,15 +798,15 @@
       edit: !!editing,
       /* 小窓で決める値は欄に無い——見張りに足す（でないと、日付だけ変えて閉じたら黙って捨てる）。hop は「明日へ」。 */
       watch: () => JSON.stringify([hop, due, endDay, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
-        deadline, kind, side, flagged, lead, iconKey]),
+        deadline, kind, side, flagged, lead, iconKey, soc]),
       /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft・N8）。 */
       draft: { kind: "todo", id: [todoId || null, !!(opts && opts.noDue)],
         more: () => ({ due, endDay, time, part, minutes, minsPicked, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
-          deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt }),
+          deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt, soc, socHand }),
         put: (m) => {
           ({ due, endDay, time, part, minutes, minsPicked, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
-            deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt } = m);
-          repaintWhen(); paintPlan(); paintIcon(); paintSubs(); paintDone();
+            deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt, soc = null, socHand = editing } = m);
+          repaintWhen(); paintPlan(); paintIcon(); paintSubs(); paintDone(); paintSoc();
         } },
       /* 別の日へ移したら、行はこの日から消えます。頭の丸薬が暦のその日へ
          飛んでいく（V15、ui.js の sendToDay）。 */
@@ -1308,6 +1322,21 @@
       body.pick(".js-done-at").addEventListener("click", (e) => KN.ui.popTime(e.currentTarget, {
         value: doneAt, label: "完了時刻", cls: "done-at-pop", onPick: (v) => { doneAt = v; paintDone(); } }));
     }
+    /* social に切り替える：入れると右に相手（押すと 相手と行事を選ぶ紙）。切って入れ直したら、前の相手のまま。 */
+    let socKeep = soc;
+    function paintSoc() {
+      if (!socShow) return;
+      const at = body.pick(".js-soc-who"), face = soc && KN.socialTodo.faceOf(soc), name = soc ? KN.socialTodo.nameOf(soc) : "";
+      body.pick(".js-soc-sw").setAttribute("aria-checked", String(!!soc));
+      body.pick(".js-soc-cell").hidden = !soc;
+      at.replaceChildren(...(face ? [face] : []), node(html`<span>${name || "相手を選択"}</span>`));
+      at.classList.toggle("is-none", !name);
+    }
+    if (socShow) {
+      body.pick(".js-soc-sw").addEventListener("click", () => { if (soc) socKeep = soc; soc = soc ? null : socKeep || {}; socHand = true; haptic(); paintSoc(); });
+      body.pick(".js-soc-who").addEventListener("click", () => KN.socialTodo.pick(soc, (v) => { soc = v; socHand = true; paintSoc(); }));
+    }
+    paintSoc();
     /** 足した用事を、決めた時刻に済ませる。元に戻すは、済ませたのと足したのを両方。 */
     function doneNow(rec) {
       if (!rec || !doneAt) return null;
@@ -1750,6 +1779,7 @@
               if (!minsPicked && e.minutes) { minutes = e.minutes; minsPicked = true; repaintWhen(); }
               if (!kindHand && e.kind) kind = e.kind;
               if (!sideHand && e.side) side = e.side;
+              if (socShow && !socHand) { soc = e.social; paintSoc(); }
               paintPlan();
               if (e.subs.length && subsKey() === lent) {
                 subs = e.subs.map((x, i) => ({ id: "s" + Date.now() + i, title: x, done: false }));
@@ -1809,7 +1839,7 @@
         const patch = { title, due: fixed, deadline,
           part: fixed ? part : null, time: at,
           repeat, repeatDays, repeatNth, repeatEvery, memo, flagged, minutes,
-          lead: at ? lead : null, icon: iconKey, ...planPick(repeat) };
+          lead: at ? lead : null, icon: iconKey, ...planPick(repeat), ...(soc !== socAtOpen ? { social: soc } : {}) };
         const cur = store.getTodo(todoId);
         const finish = (scope, onDay) => {
           /* 手順は別に置きます。updateTodo は書いてよい欄を選ぶので、
@@ -1836,7 +1866,7 @@
       } else {
         const rec = store.addTodo({ title, due: fixed, deadline, part: fixed ? part : null, time: at,
           repeat, repeatDays, repeatNth, repeatEvery, memo, flagged, minutes: newMins(repeat),
-          lead: at ? lead : null, subs, icon: iconKey, ...planPick(repeat) });
+          lead: at ? lead : null, subs, icon: iconKey, ...planPick(repeat), social: soc });
         const undoDone = doneNow(rec);
         if (undoDone) KN.ui.toast(`「${title}」を完了しました ${tlClock(doneAt)}`, { action: { label: "元に戻す", onClick: undoDone } });
         /* 「までに」は締切の言い方で、10時の予定や「明日やる」に合わなかった（点検28）。日と時刻は「に」で。 */
@@ -1880,7 +1910,7 @@
         const rec = store.addTodo({ title: v.title, due: fx, deadline: v.deadline,
           part: fx ? v.part : null, time: fx ? v.time : null,
           repeat: v.repeat, repeatDays: v.repeatDays, repeatNth: v.repeatNth,
-          repeatEvery: v.repeatEvery, memo, flagged, minutes: v.minutes || (v.repeat ? null : KN.plan.NEW_MINUTES),
+          repeatEvery: v.repeatEvery, memo, flagged, minutes: v.minutes || (v.repeat ? null : KN.plan.NEW_MINUTES), social: soc,
           ...planPick(v.repeat, v.repeatWeeks, v.kind), ...(v.endDay ? { endDay: v.endDay } : {}) });
         if (rec) { doneNow(rec); made.push(rec.id); }
       });
@@ -1898,7 +1928,7 @@
             const fixed = due ? store.snapToRule({ repeat, repeatDays, repeatNth }, due) : due;
             doneNow(store.addTodo({ title, due: fixed, deadline, part: fixed ? part : null,
               time: fixed ? time : null, repeat, repeatDays, repeatNth, repeatEvery,
-              memo, flagged, minutes: newMins(repeat), icon: iconKey, ...planPick(repeat) }));
+              memo, flagged, minutes: newMins(repeat), icon: iconKey, ...planPick(repeat), social: soc }));
             KN.ui.toast(`「${title}」を1つにまとめました`);
           },
         },
@@ -5776,6 +5806,9 @@
       left: live && t.minutes ? html`<span class="tl-left" data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</span>` : "",
       fav: t.flagged && o.role && o.role !== "star", tail: tailOf(it, [...(o.say || []), ...limit]),
       more: html`${subsChip(t, sc)}${checkOf(t)}` });
+    /* social に切り替えた用事は、右下に相手の顔（行事だけなら種類の絵）。 */
+    const by = t.social && KN.socialTodo && KN.socialTodo.faceOf(t.social);
+    if (by) { by.classList.add("tl-who"); li.classList.add("has-who"); li.querySelector(".tl-item").append(by); }
     if (live && t.minutes) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf(it, o.now)}" aria-hidden="true"></i>`));
     return wireRow(li, t, day, live);
   }
@@ -6044,6 +6077,8 @@
   KN.screens.todo = { mount, render, weekAdd, dockButton, onEnter, onLeave, again, day: () => titleDay(), open: (id) => openSheet(id), openNew: (o) => openSheet(null, null, { focus: true, ...o }), sayDone, editDoneAt,
     /** 今日・週・月の面へ（帯の席の近道・js/quick.js）。時間割を出していなければ、一覧の頭へ。 */
     toFace: (to) => { if (!oneDay()) { again(); return; } if (face === to) return; if (to === "month") openMonth(); else setFace(to, todayKey()); }, tick,   // tick：daily の線の下の札の丸（構3）
+    /* social に出した用事の行（js/social-todo.js）も、丸の長押しと小窓は同じ道で。 */
+    holdSkip, held: heldNow, rowMenu: rowMenuOf,
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

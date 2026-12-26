@@ -151,6 +151,7 @@
       case "note": return [ways(one), copy(x.text), last, drop(x.id, "updates", x.i)];
       case "anniv": return [task(r.label, x.date >= today() ? x.date : null), copy(`${r.label} ${U.formatDay(x.date)}`), last];
       case "death": return [give("お供えを記録", { personIds: [x.id], occasion: "法事" }), edit(() => S().personSheet(x.id))];
+      case "todo": return KN.screens.todo.rowMenu(x.id, el);
       case "did": return [item("undo", "未完了に戻す", () => put("suggestions", x.id, { status: "open" }, "未完了に戻しました")), copy(r.memo), last];
       default: return [last];
     }
