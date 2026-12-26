@@ -3086,7 +3086,7 @@
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
       if (d) setFace("today", d.dataset.day);
     });
-    el.querySelectorAll(".wk-ev[data-id]").forEach((b) => { if (wkCarries(b)) KN.ui.ownHold(b); });
+    el.querySelectorAll(WK_UP).forEach((b) => { if (wkCarries(b)) KN.ui.ownHold(b); });
     wireDrag(el);
     return el;
   }
@@ -4892,11 +4892,15 @@
      こちらは今日の面のものだと分かる名前にします。 */
   let tlDrag = null;
 
-  /** 週の面で運べる升か。期限の升（やる日ではない）・くり返し（範囲を訊く道がまだ無い）・読むだけの写しは、押さえても小窓だけ。 */
+  /** 週の面で運べる升・またがる予定の帯か。期限の升（やる日ではない）・くり返しの過ぎた回（決まりを前へたどって引いただけ）・
+      読むだけの写しは、押さえても小窓だけ。 */
+  const WK_UP = ":is(.wk-ev, .wk-band)[data-id]";
   const wkCarries = (b) => {
-    const t = !store.replica() && !b.matches(".is-due") && store.getTodo(b.dataset.id);
-    return !!t && !t.repeat && !t.trace;
+    const t = !store.replica() && !b.matches(".is-due") && store.getTodo(b.dataset.id), at = b.closest(".wk-evs");
+    return !!t && !t.trace && !(t.repeat && (!at || at.dataset.day < todayKey()));
   };
+  /** 帯のどの日を押さえたか。 */
+  const wkDayAt = (list, y) => { const c = [...list.querySelectorAll(".wk-card")].find((e) => { const r = e.getBoundingClientRect(); return y >= r.top && y < r.bottom; }); return c && c.dataset.day; };
 
   /** @param {string|null} [day] 板の日（日付なしの欄は null）。週の面（.wk）では、升の居る行の日。 */
   function wireDrag(list, day) {
@@ -4908,12 +4912,12 @@
          button 全部を外すと掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */
       if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-move, .tl-now-pen")) return;
-      const row = e.target.closest(week ? ".wk-ev[data-id]" : ".tl-row:not(.is-whole, .is-social)");   // 終日の予定に時刻は付けない
+      const row = e.target.closest(week ? WK_UP : ".tl-row:not(.is-whole, .is-social)");   // 終日の予定に時刻は付けない
       /* 済ませたあとでも持てます——開始時刻がわかってから、事後的に
          リスケすることがあるので。止めていたのはここ一行だけでした。 */
       if (!row || (week && !wkCarries(row))) return;
 
-      const id = row.dataset.todoId || row.dataset.id, at = week ? row.closest(".wk-evs").dataset.day : day;
+      const id = row.dataset.todoId || row.dataset.id, at = !week ? day : row.matches(".wk-band") ? wkDayAt(list, e.clientY) : row.closest(".wk-evs").dataset.day;
       const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, r = lineOf(row).getBoundingClientRect();
       const corner = row.dataset.at != null && x0 >= r.right - CORNER && y0 >= r.bottom - CORNER;
       /* 持ち上がるのは長押しの途中。iPhone は触れる前の音を出さないので、音の口は今開ける。 */
@@ -4945,7 +4949,7 @@
     const someday = list.classList.contains("tl-someday");
     /* 日付なしの欄から運ぶときの落とし先は、見えている日（日付もその日になる）。板の無い空の日にも置ける。 */
     const sec = root && root.querySelector(".day-slide:not(.is-peek) .todo-day");
-    const d = tlDrag = { id, row, list, sec, someday, week: row.matches(".wk-ev"), day: someday ? shownDay() : day, len: KN.plan.minutesOf(t), known: !!t.minutes,
+    const d = tlDrag = { id, row, list, sec, someday, week: row.matches(WK_UP), day: someday ? shownDay() : day, len: KN.plan.minutesOf(t), known: !!t.minutes,
       start: t.time ? KN.plan.toMin(t.time) : null, size: !!(corner && t.time), target: null, x0, y0, x: x0, y: y0, moved: false, rule: null };
     KN.motion.fire("lift");
     row.classList.add("is-lifted");
@@ -4964,7 +4968,7 @@
     /* 小さな札（絵・長さ・題）。物差しの上では塊が指についてくるので、出すのは物差しの外（暦・ゴミ箱・日付なし）へ出たときと、
        日付なしの欄の中で運ぶあいだ。 */
     const gb = row.getBoundingClientRect(), mark0 = row.querySelector(".tl-ico").firstElementChild;
-    const title0 = (row.querySelector(".item-name, .wk-n") || row).textContent.trim(), span0 = t.minutes ? KN.plan.humanSpan(t.minutes) : "";
+    const title0 = d.week ? t.title : (row.querySelector(".item-name") || row).textContent.trim(), span0 = t.minutes ? KN.plan.humanSpan(t.minutes) : "";
     const ghost = d.ghost = node(html`
       <div class="tl-ghost" style="--cat:${tlColorOf(t)}">
         <span class="tl-ghost-mark"></span>
@@ -5033,12 +5037,17 @@
   }
 
   /** 週の面：指の下の日の行。もとの日は灯さない（離せば元のまま）。過ぎた日の行に出るのは予定だけなので、やることは置けない
-      （置くと、離した所から消える）。 */
+      （置くと、離した所から消える）。またがる予定は、押さえた日が指につき、着く日が全部灯る。 */
   function weekAim(d, over) {
-    const { top, low } = openBand(d.scroller), t = store.getTodo(d.id);
-    const row = d.y >= top && d.y < low && [...root.querySelectorAll(".day-slide:not(.is-peek) .wk-card")].find((c) => over(c));
-    const day = row ? row.dataset.day : null, ok = day && t && day !== d.day && (t.kind === "event" || day >= todayKey());
-    if (ok) { row.classList.add("is-aim"); d.target = { kind: "day", day, row: true }; }
+    const { top, low } = openBand(d.scroller), t = store.getTodo(d.id), U = KN.util;
+    const cards = d.y >= top && d.y < low ? [...root.querySelectorAll(".day-slide:not(.is-peek) .wk-card")] : [];
+    const row = cards.find((c) => over(c)), day = row ? row.dataset.day : null;
+    const ok = day && t && d.day && day !== d.day && (t.kind === "event" || day >= todayKey());
+    if (ok) {
+      const by = t.endDay ? U.daysUntil(day) - U.daysUntil(d.day) : 0, from = t.endDay ? U.shiftDay(t.due, by) : day, to = t.endDay ? U.shiftDay(t.endDay, by) : day;
+      cards.forEach((c) => c.classList.toggle("is-aim", c.dataset.day >= from && c.dataset.day <= to));
+      d.target = { kind: "day", day: from, row: true };
+    }
     if (ok && d.said !== day) KN.motion.fire("turn");
     d.said = ok ? day : null;
   }
@@ -5143,7 +5152,7 @@
     Object.assign(g.style, { transform: "none", left: `${Math.max(8, Math.min(innerWidth - w - 8, d.x - w / 2)).toFixed(1)}px`, top: `${(d.y - 78).toFixed(1)}px` });
   }
 
-  /** 画面の端まで運んだら、その向きへ送る（指は画面から出られない）。物差しなら物差しを、日付なしの欄の中なら紙を。
+  /** 画面の端まで運んだら、その向きへ送る（指は画面から出られない）。物差しなら物差しを、日付なしの欄の中・週の面なら紙を。
       端に近いほど速く——深く入るほど急いでいる、と読む。送ったあとは狙いを取り直す（中身が指の下で動いたので）。 */
   function edgeScroll(ts) {
     const d = tlDrag;
@@ -5155,6 +5164,17 @@
       const v = !on ? 0 : y < RULE_EDGE && d.y < R.y0 ? y - RULE_EDGE : y > R.h - RULE_EDGE && d.y > R.y0 ? y - R.h + RULE_EDGE : 0;
       const t0 = Math.max(R.min, Math.min(R.max, R.t0 + v / 8 * dt));
       if (v && t0 !== R.t0) { R.t0 = t0; ruleAim(d); }
+    } else if (d.week && d.moved && sc) {
+      /* 見えている帯の中だけ・動かした向きへだけ（上の暦と下のゴミ箱は置く所なので、そこに居るあいだは送らない）。端数は自分で持つ
+         （iPhone は scrollTop を整数に切り捨て、ゆっくりの送りが止まる）。 */
+      const { top, low } = openBand(sc), y = d.y - top, h = low - top;
+      const v = y < 0 || y > h ? 0 : y < RULE_EDGE && d.y < d.y0 ? y - RULE_EDGE : y > h - RULE_EDGE && d.y > d.y0 ? y - h + RULE_EDGE : 0;
+      if (v) {
+        const was = sc.scrollTop;
+        d.sy = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, (d.sy == null ? was : d.sy) + v / 8 * dt));
+        sc.scrollTop = d.sy;
+        if (sc.scrollTop !== was) aim();
+      } else d.sy = null;
     } else if (d.someday && d.moved && sc) {
       const b = sc.getBoundingClientRect();
       const v = d.y < b.top + EDGE_BAND ? -(b.top + EDGE_BAND - d.y) / EDGE_BAND : d.y > b.bottom - EDGE_BAND ? (d.y - (b.bottom - EDGE_BAND)) / EDGE_BAND : 0;
@@ -5223,6 +5243,23 @@
     moveGhost(d, true);
   }
 
+  /** くり返しは紙と同じく範囲を訊いてから直す（store.editRepeating）。訊かずに書くと、「今日だけ」のつもりの一手が先の日まで
+      動き、やる日ならあいだの回が消える。閉じれば何も変えない。on … 動かす回の日。all … 以降すべての直し（言えなければ null。
+      そのときは訊かず、この回だけ）。 */
+  function askScope(t, on, one, all, say) {
+    const go = (scope) => {
+      const undo = store.editRepeating(t.id, scope === "this" ? one : all, null, scope, on);
+      KN.motion.fire("save");
+      KN.ui.toast(`「${t.title}」を ${say}`, { action: { label: "元に戻す", onClick: undo } });
+    };
+    if (!all) { go("this"); return; }
+    KN.ui.actionSheet([
+      { label: "この回のみ", sub: formatDay(on), onPick: () => go("this") },
+      { label: "この回以降すべて", onPick: () => go("future") },
+    ], "変更する範囲");
+  }
+  const asksScope = (t) => t.repeat && t.due && !t.trace;
+
   /** つまんだ手を離したところ。
    *  @param {boolean} commit 置くかどうか。指を離したなら true。
    *    ブラウザに指の追跡を取り上げられた（pointercancel）ときは false
@@ -5250,8 +5287,9 @@
     const g = d.ghost;
     if (g.hidden) g.remove();
     else {
-      if ((d.someday || (d.week && commit && d.target)) && !gone) d.row.__from = g.getBoundingClientRect();
-      if (d.week && d.row.__from) d.row.dataset.flip = `${d.target.day}:${d.id}`;   // 升の札は日ごと。着く日の札にして、離した所から滑らせる
+      const t = store.getTodo(d.id), lands = d.week && commit && d.target && d.target.row && t && !t.repeat;   // くり返しは範囲を訊いてから
+      if ((d.someday || lands) && !gone) d.row.__from = g.getBoundingClientRect();
+      if (lands && d.row.matches(".wk-ev")) d.row.dataset.flip = `${d.target.day}:${d.id}`;   // 升の札は日ごと。着く日の札にして、離した所から滑らせる
       g.classList.add("is-down");
       if (gone) g.classList.add("is-in");
       setTimeout(() => g.remove(), KN.motion.ms("--m-state"));
@@ -5267,7 +5305,7 @@
     if (commit && t && !d.moved) {
       if (d.menu) return;   // もう出ている
       render();
-      const r = root.querySelector(d.week ? `.wk-ev[data-flip="${d.row.dataset.flip}"]` : `.tl-row[data-todo-id="${d.id}"]`);
+      const r = root.querySelector(d.week ? `.wk [data-flip="${d.row.dataset.flip}"]` : `.tl-row[data-todo-id="${d.id}"]`);
       if (r) KN.ui.openRowMenu(r);
       return;
     }
@@ -5278,7 +5316,13 @@
        時刻は持ったままにします——「16時の病院を明日へ」は、明日の16時の
        ことです。 */
     if (d.target.kind === "day") {
-      if (d.target.day === t.due) { render(); return; }
+      const to = d.target.day, on = asksScope(t) && store.fallsOn(t, d.day) ? d.day : t.due;
+      if (to === on) { render(); return; }
+      if (asksScope(t)) {
+        render();
+        askScope(t, on, { due: to }, KN.plan.moveRule(t, on, to), `${formatDay(to)} に移動しました`);
+        return;
+      }
       const was = { due: t.due };
       store.updateTodo(d.id, { due: d.target.day });
       KN.motion.fire("save");
@@ -5319,20 +5363,9 @@
       const moveDay = !t.repeat || !t.due;
       // もとと同じ時刻・同じ日に落ちたなら、書き換えも報せも要りません。
       if (at === t.time && (!moveDay || d.day === t.due)) { render(); return; }
-      /* くり返しは紙と同じく範囲を訊く（store.editRepeating）。訊かずに書くと以後すべての時刻が変わり、
-         「今日だけ」のつもりの一手が先の日まで動いていた。閉じれば何も変えない。 */
-      if (t.repeat && t.due && !t.trace) {
+      if (asksScope(t)) {
         render();
-        const onDay = store.fallsOn(t, d.day) ? d.day : t.due;
-        const go = (scope) => {
-          const undo = store.editRepeating(d.id, { time: at }, null, scope, onDay);
-          KN.motion.fire("save");
-          KN.ui.toast(`「${t.title}」を ${at} に変更しました`, { action: { label: "元に戻す", onClick: undo } });
-        };
-        KN.ui.actionSheet([
-          { label: "この回のみ", sub: formatDay(onDay), onPick: () => go("this") },
-          { label: "この回以降すべて", onPick: () => go("future") },
-        ], "変更する範囲");
+        askScope(t, store.fallsOn(t, d.day) ? d.day : t.due, { time: at }, { time: at }, `${at} に変更しました`);
         return;
       }
       const was = { time: t.time, due: t.due };   // 日付なしの欄から運んだものは、日も外して戻す

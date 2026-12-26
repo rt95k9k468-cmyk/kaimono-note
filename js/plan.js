@@ -439,8 +439,30 @@
   /** 暦の升の重さ。過ぎた日の数字は細いまま（埋まりぐあいを言うのは今日から）。 */
   const calLoad = (k) => (k < U.todayKey() ? 0 : loadOf(k));
 
+  /** くり返しの回 from を to へ動かしたとき、ほかの回も同じだけずらす直し（updateTodo へ渡す欄）。次の回（due）からずらすので、
+      あいだの回は消えない。決まりとして言えない動かしかた（毎日・過ぎた日へ・◯週ごとの曜日の一つを別の週へ ほか）は null——その回だけを動かす。 */
+  function moveRule(t, from, to) {
+    const by = U.daysUntil(to) - U.daysUntil(from), today = U.todayKey(), days = t.repeatDays || [], p = {};
+    if (!by || !t.repeat || !t.due || t.repeat === "daily" || to < today) return null;
+    let due = U.shiftDay(t.due, by);
+    if (t.repeat === "weekly" && days.length) {
+      const a = U.dayOfWeek(from), b = U.dayOfWeek(to);
+      if (days.length > 1 && t.repeatWeeks > 1 && U.weekOf(from).from !== U.weekOf(to).from) return null;
+      p.repeatDays = [...new Set(days.map((x) => (x === a ? b : x)))].sort();
+      if (U.dayOfWeek(t.due) !== a) due = to < t.due ? to : t.due;   // 次の回は、動かさない曜日
+    } else if (t.repeat === "monthly" && t.repeatNth) {
+      const n = U.weekdayNth(to), d = U.dayDate(t.due);
+      p.repeatNth = { nth: t.repeatNth.nth === -1 && n.last ? -1 : n.nth, weekday: n.weekday };
+      due = from === t.due ? to : U.nthWeekdayOf(d.getFullYear(), d.getMonth(), p.repeatNth.nth, n.weekday);
+      if (!due) return null;
+    }
+    const on = (k) => KN.store.fallsOn({ ...t, ...p, due }, k);
+    if (due < today) { let k = today; while (k < to && !on(k)) k = U.shiftDay(k, 1); due = k; }
+    return on(to) ? { ...p, due } : null;
+  }
+
   KN.plan = {
-    loadOf, calLoad,
+    loadOf, calLoad, moveRule,
     buildDay, wholeDay, humanSpan, toMin, toTime, fill, canFill, GUESSES,
     DEFAULT_MINUTES, NEW_MINUTES, minutesOf, DEFAULT_START, DEFAULT_END, MIN_GAP,
   };

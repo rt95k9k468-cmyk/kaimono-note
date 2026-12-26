@@ -6,7 +6,9 @@
    - 端まで運ぶと物差しが送られる（紙は動かない）。物差しの下の「日付なし」で離すと、日付と時刻を手放す。暦の日・ゴミ箱へも運べる。
    - T1 長さを引く：時刻のある升の右下の角から持ち上げると長さ（.is-size）。5分から。始まりは動かない。
    - 升2 週の面で運ぶ：長押しで .wk-ev が浮き、指の下の日の行（.wk-card）が灯る。離すと日付だけ変わる（時刻は持ったまま）・元に戻す。
-     もとの日・どこでもない所なら元のまま。過ぎた日へは予定だけ。期限・くり返しの升は持ち上がらない。暦の日・ゴミ箱も同じ。
+     もとの日・どこでもない所なら元のまま。過ぎた日へは予定だけ。期限の升は持ち上がらない。暦の日・ゴミ箱も同じ。
+     くり返しは範囲を訊く（以降すべて＝決まりごと同じだけずれる。KN.plan.moveRule）。またがる予定の帯は、長さごと。
+     紙の下の端で止めると紙が送られ、来週の日の行へも置ける。ゴミ箱の上では送られない。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/tl-ops.js */
 const { open, checker } = require("./lib");
 
@@ -396,9 +398,50 @@ async function weekFace(c) {
   c.check("過ぎた日へは予定だけ（やることは、過ぎた日の行に出ないので置けない）", !task.aim && d2 === "2026-10-22" && ev.aim === "2026-10-20" && d3 === "2026-10-20 16:00", JSON.stringify([task, d2, ev, d3]));
   await undo();
 
-  const fixed = [];
-  for (const w of ["定例", "申し込み"]) { fixed.push((await carry(w, { x: (await tile(w)).x, y: (await row("2026-10-25")).y })).up); fixed.push(await due(w)); await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
-  c.check("くり返し・期限の升は持ち上がらない", fixed.join("|") === "|2026-10-23 09:30||", fixed.join("|"));
+  const lim = await carry("申し込み", { x: (await tile("申し込み")).x, y: (await row("2026-10-25")).y }); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  c.check("期限の升は持ち上がらない", !lim.up && !lim.aim, JSON.stringify(lim));
+
+  /* くり返し：範囲を訊く。閉じれば何も変えない・この回だけ＝その日の単発と飛ばす印・以降すべて＝決まりごとずれる。 */
+  const rule = () => page.evaluate(() => KN.store.get().todos.filter((t) => t.title === "定例").map((t) => [t.repeat || "", t.due, t.time, (t.skipDays || []).join()].join(" ")).join("|")), r0 = await rule();
+  const acts = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .act-label")].map((e) => e.textContent.trim()).join("|"));
+  const ask = async (label) => { await page.locator(".act-label", { hasText: label }).click(); await page.waitForTimeout(700); };
+  await carry("定例", await row("2026-10-24")); const asked = await acts(), quiet = await rule();
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  c.check("くり返しを運ぶと範囲を訊き、閉じれば何も変わらない", asked === "この回のみ|この回以降すべて" && quiet === r0 && (await rule()) === r0, JSON.stringify([asked, r0, await rule()]));
+  await carry("定例", await row("2026-10-24")); await ask("この回のみ"); const r1 = await rule(); await undo();
+  c.check("この回のみ：その日の単発ができ、元はその回だけ飛ばす。元に戻せる", r1 === "weekly 2026-10-30 09:30 2026-10-23| 2026-10-24 09:30 " && (await rule()) === r0, JSON.stringify([r1, await rule()]));
+  await carry("定例", await row("2026-10-24")); await ask("この回以降すべて"); const r2 = await rule();
+  const next = await page.evaluate((S) => [...document.querySelectorAll(`${S} .wk-evs`)].filter((e) => /定例/.test(e.textContent)).map((e) => e.dataset.day).join(), S); await undo();
+  c.check("この回以降すべて：来週の回も同じだけずれる。元に戻せる", r2 === "weekly 2026-10-24 09:30 " && next === "2026-10-24,2026-10-31" && (await rule()) === r0, JSON.stringify([r2, next, await rule()]));
+  const rules = await page.evaluate(() => {
+    const m = (t, from, to) => { const r = KN.plan.moveRule({ skipDays: [], repeatDays: [], ...t }, from, to); return r ? [r.due.slice(5), (r.repeatDays || []).join(""), r.repeatNth ? `${r.repeatNth.nth}-${r.repeatNth.weekday}` : ""].filter(Boolean).join(" ") : "null"; };
+    const w = { repeat: "weekly", due: "2026-10-23" }, d2 = { ...w, repeatDays: [2, 5] };
+    return { 先の回を前へ: m(w, "2026-10-30", "2026-10-29"), 今日より前になる: m(w, "2026-10-30", "2026-10-27"), 曜日の一つ: m(d2, "2026-10-27", "2026-10-28"), 次の回より前へ: m({ ...d2, due: "2026-10-27" }, "2026-10-30", "2026-10-26"),
+      隔週で別の週へ: m({ ...d2, repeatWeeks: 2 }, "2026-10-23", "2026-10-26"), 毎月: m({ repeat: "monthly", due: "2026-10-22" }, "2026-10-22", "2026-10-24"), 第四木曜: m({ repeat: "monthly", due: "2026-10-22", repeatNth: { nth: 4, weekday: 4 } }, "2026-10-22", "2026-10-23"),
+      月をまたぐ: m({ repeat: "monthly", due: "2026-10-30" }, "2026-11-30", "2026-12-01"), 済ませてから: m({ repeat: "after", repeatEvery: 14, due: "2026-10-22" }, "2026-10-22", "2026-10-25"), 毎日: m({ repeat: "daily", due: "2026-10-21" }, "2026-10-22", "2026-10-23"), 過ぎた日へ: m(w, "2026-10-23", "2026-10-20") };
+  });
+  const want = { 先の回を前へ: "10-22", 今日より前になる: "10-27", 曜日の一つ: "10-23 35", 次の回より前へ: "10-26 12", 隔週で別の週へ: "null", 毎月: "10-24", 第四木曜: "10-23 4-5", 月をまたぐ: "null", 済ませてから: "10-25", 毎日: "null", 過ぎた日へ: "null" };
+  c.check("決まりのずらし方（あいだの回を消さない・言えない動かしかたは null）", JSON.stringify(rules) === JSON.stringify(want), JSON.stringify(rules));
+
+  /* またがる予定の帯：押さえた日が指につき、着く日が全部灯る。長さはそのまま。 */
+  await page.evaluate(() => KN.store.addTodo({ title: "出張", due: "2026-10-22", endDay: "2026-10-23", kind: "event" })); await page.waitForTimeout(500);
+  const span = () => page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "出張"); return `${t.due}〜${t.endDay}`; });
+  const band = await page.evaluate((S) => { const r = document.querySelector(`${S} .wk-band`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom - 14 }; }, S);
+  await page.mouse.move(band.x, band.y); await page.mouse.down(); await page.waitForTimeout(500);
+  await page.mouse.move(band.x, (await row("2026-10-25")).y, { steps: 8 }); const lit = await look(); await page.mouse.up(); await page.waitForTimeout(700);
+  const s1 = await span(); await undo();
+  c.check("またがる予定は長さごと動く（着く日が全部灯る）。元に戻せる", lit.aim === "2026-10-24,2026-10-25" && s1 === "2026-10-24〜2026-10-25" && (await span()) === "2026-10-22〜2026-10-23", JSON.stringify([lit, s1, await span()]));
+  /* 端の送り：下の帯のすぐ上で止めると紙が送られ、来週の日の行が指の下へ来る。ゴミ箱の上では送られない。 */
+  const top = () => page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop), t0 = await top(), low = await page.evaluate(() => document.getElementById("tabbar").getBoundingClientRect().top);
+  const e0 = await lift("電球");
+  await page.mouse.move(e0.x, low + 24, { steps: 6 }); await page.waitForTimeout(60); const bin0 = await top(); await page.waitForTimeout(300); const bin = await top();
+  await page.mouse.move(e0.x, low - 6, { steps: 3 });
+  await page.waitForFunction((S) => { const e = document.querySelector(`${S} .wk-card.is-aim`); return e && e.dataset.day >= "2026-10-28"; }, S, { timeout: 5000 }).catch(() => {});
+  await page.mouse.move(e0.x, low - 80, { steps: 3 }); await page.waitForTimeout(120);
+  const stop = await top(), aim2 = (await look()).aim; await page.waitForTimeout(200); const rest = await top();
+  await page.mouse.up(); await page.waitForTimeout(700); const d6 = await due("電球"); await undo();
+  c.check("紙の端で止めると送られ、来週の日へ置ける（ゴミ箱の上・端を離れたら止まる）", bin === bin0 && stop > t0 + 40 && rest === stop && aim2 > "2026-10-25" && d6 === aim2 && (await due("電球")) === "2026-10-22", JSON.stringify([t0, bin0, bin, stop, rest, aim2, d6]));
+  await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop = 0; }); await page.waitForTimeout(300);
   await page.evaluate(() => { if (!document.querySelector("#screen-todo .day-slide.wk")) document.querySelector('#screen-todo .seg-btn[data-face="week"]').click(); }); await page.waitForTimeout(600);
 
   await carry("電球", await mid('#head .cal-day[data-day="2026-10-25"]')); const d4 = await due("電球"); await undo();

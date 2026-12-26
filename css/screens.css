@@ -4272,9 +4272,9 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-tile.is-lifted { z-index: 3; opacity: 1; scale: 1.03; box-shadow: var(--shadow-2); transition: scale var(--m-press) var(--ease-out), box-shadow var(--m-press) var(--ease-out); }
 .tl-tile.is-lifted.is-corner { scale: none; }
 /* 週の面：持ち上げた升も同じに浮き、動かしたら、もとの所に薄く残る。指の下の日の行は、日付の列ごと灯る。 */
-.wk-ev { transition: scale var(--m-press) var(--ease-out), box-shadow var(--m-press) var(--ease-out); }
-.wk-ev.is-lifted { z-index: 3; scale: 1.05; box-shadow: var(--shadow-2); }
-.wk-ev.is-lifted.is-off { scale: none; opacity: .45; box-shadow: none; }
+:is(.wk-ev, .wk-band) { transition: scale var(--m-press) var(--ease-out), box-shadow var(--m-press) var(--ease-out); }
+:is(.wk-ev, .wk-band).is-lifted { z-index: 3; scale: 1.05; box-shadow: var(--shadow-2); }
+:is(.wk-ev, .wk-band).is-lifted.is-off { scale: none; opacity: .45; box-shadow: none; }
 .wk-card.is-aim { background: var(--c-ink-3); box-shadow: inset 0 3px 0 var(--c-fig); }
 .tl-tile.is-corner > .tl-item::after { content: ""; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; box-sizing: border-box; border: solid var(--t-fig); border-width: 0 5px 5px 0; }
 .tl-someday > .tl-row.is-lifted { opacity: .35; transition: opacity var(--m-press) var(--ease); }
