@@ -632,10 +632,21 @@
     const hopDay = editing && !t.done && !t.archived && !t.repeat && t.kind !== "event" && !store.replica()
       ? (t.due && t.due <= todayKey() ? shiftDay(todayKey(), 1) : todayKey()) : null;
     let hop = null;
-    const footRow = hopDay ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hop">${hopDay === todayKey() ? "今日" : "明日"}に変更</button></div>`) : null;
+    /* 今日の終日の行に立つ予定は、同じ所に「今日は非表示」。 */
+    const hide = editing ? hideAction(todoId) : null;
+    const footRow = hopDay ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hop">${hopDay === todayKey() ? "今日" : "明日"}に変更</button></div>`)
+      : hide ? node(html`<div class="btn-row is-hop"><button type="button" class="btn btn-soft js-hide">${hide.label}</button></div>`) : null;
     if (footRow) {
       footRow.append(foot);
-      footRow.firstElementChild.addEventListener("click", () => { hop = hopDay; foot.click(); hop = null; });
+      footRow.firstElementChild.addEventListener("click", (e) => {
+        if (hopDay) { hop = hopDay; foot.click(); hop = null; return; }
+        const act = hideAction(todoId);
+        if (!act) return;
+        act.run();
+        /* 書きかけがあれば紙は閉じない（保存するかは本人）。 */
+        if (handle.tryClose.changed()) e.currentTarget.textContent = hideAction(todoId).label;
+        else handle.close();
+      });
     }
 
     /* 紙の頭は、時間割の行の**続き**：押した行の絵・色・題をそのまま大きくして敷く。
@@ -2514,6 +2525,7 @@
       { ...st.settings, calAll: 0 },
       (store.dayLog(day) || {}).wake || "", (store.dayLog(day) || {}).sleep || "",
       [...shelfOpen].sort(),   // 待つ・いつかの畳み（B1）
+      hiddenToday(),           // 終日の行の「今日は非表示」
       st.todos,
       /* 道は活動の実績（積み上げの時刻と長さ）も引くので（3.0 の A1・js/activity.js の forRoad）。 */
       st.archive.entries.filter((e) => e.at || e.todo)
@@ -2681,6 +2693,34 @@
   /* 週の面の頭の右の「仕事だけ」。端末ごと（記録にもバックアップにも入れない）。 */
   const WORK_KEY = "kaimono-note-todo-work";
   let workOnly = (() => { try { return localStorage.getItem(WORK_KEY) === "1"; } catch (_) { return false; } })();
+  /* 終日の行の「今日は非表示」。端末ごとで今日だけ——記録は書き換えず（バックアップにも入れない）、日が替われば印ごと無効。 */
+  const HIDE_KEY = "kaimono-note-todo-hidden";
+  function hiddenToday() {
+    try { const v = JSON.parse(localStorage.getItem(HIDE_KEY) || "null"); return v && v.day === todayKey() && Array.isArray(v.ids) ? v.ids : []; } catch (_) { return []; }
+  }
+  function setHidden(id, on) {
+    const ids = hiddenToday().filter((x) => x !== id);
+    if (on) ids.push(id);
+    try { if (ids.length) localStorage.setItem(HIDE_KEY, JSON.stringify({ day: todayKey(), ids })); else localStorage.removeItem(HIDE_KEY); } catch (_) {}
+    render();
+  }
+  /** 今日の「終日」の行に立つ予定か（隠せるのはこれだけ）。 */
+  function onWholeLine(t) {
+    const day = todayKey();
+    return !!t && !t.done && !t.archived && !store.replica() && KN.plan.wholeDay(t, day)
+      && (t.endDay ? t.due <= day && day <= t.endDay : store.fallsOn(t, day));
+  }
+  /** 紙と長押しの口（隠していれば戻す口）。 */
+  function hideAction(id) {
+    const t = store.getTodo(id);
+    if (!onWholeLine(t)) return null;
+    const hidden = hiddenToday().includes(id);
+    return { icon: hidden ? "undo" : "close", label: hidden ? "今日も表示" : "今日は非表示", run: () => {
+      setHidden(id, !hidden);
+      haptic();
+      KN.ui.toast(hidden ? `「${t.title}」を今日も表示します` : `「${t.title}」を今日は非表示にしました`, { action: { label: "元に戻す", onClick: () => setHidden(id, hidden) } });
+    } };
+  }
   /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ）。 */
   const mineT = (t) => !workOnly || t.side === "work";
   const doneOn = (t, d) => (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
@@ -3431,7 +3471,8 @@
     // 帯は板の上か下（設定で選んだときだけ）。何も無い日にも出す（何も無かった過ぎた日だけは、空の罫を置かない）。
     const below = store.get().settings.todoRoadAt === "below", some = rows.length || done.length;
     const road = roadOn() && !(day < todayKey() && !some) ? dayStrip(day, rows.concat(done)) : null;
-    if (whole.length) sec.append(wholeLine(whole, day));
+    const hid = day === todayKey() ? hiddenToday() : [], shown = whole.filter((t) => !hid.includes(t.id));
+    if (shown.length) sec.append(wholeLine(shown, day));
     if (road && !below) sec.append(road);
     const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
     /* 今日はいつも板がある（済ませた物の印と、みな済ませた一枚が居る）。 */
@@ -3641,7 +3682,7 @@
 
   /** 行と札の長押し・右クリックの候補（js/todo-menus.js）。 */
   let menuKit = null;
-  const menus = () => menuKit || (menuKit = KN.todoMenus({ openSheet, tick, untrace, editDoneAt, doneClock, skip: skipRow, clock: tlClock,
+  const menus = () => menuKit || (menuKit = KN.todoMenus({ openSheet, tick, untrace, editDoneAt, doneClock, skip: skipRow, clock: tlClock, hideAction,
     face: () => face, day: shownDay, toFace: faceTo, pickFrom: (id, el) => (el && el.matches(PICK) ? () => startPick(id) : null) }));
   /* まとめて選ぶ（js/pick-many.js）：まだの行だけ。「すべて選択」は置かない（溜まった山を今日へ運ぶだけになる。docs/todo-items.md）。 */
   const PICK = ".tl-row[data-todo-id]:not(.is-done), .wk-row[data-id], .todo-wrap[data-todo-id]:not(:has(> .is-checked))";

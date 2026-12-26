@@ -81,6 +81,44 @@ const read = (page) => page.evaluate(() => {
   await page.click("#screen-todo .day-slide:not(.is-peek) .tl-whole .tl-open", { button: "right" });
   c.check("終日の一行も、押さえると行の小窓", await page.waitForSelector(".note-pop.is-open", { timeout: 3000 }).then(() => true, () => false));
   await page.keyboard.press("Escape"); await page.waitForSelector(".note-pop", { state: "detached", timeout: 3000 }).catch(() => {});
+  /* 今日は非表示：消えるのは今日の終日の行だけ。記録は変えず、次の日にはまた出る。 */
+  const line = () => page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-whole .item-name")].map((e) => e.textContent).join());
+  const kept = () => page.evaluate(() => JSON.stringify(KN.store.get().todos));
+  const sheetHide = async (sel) => {
+    await page.click(sel);
+    const b = await page.waitForSelector(".sheet .js-hide", { timeout: 3000 });
+    const label = (await b.textContent()).trim();
+    await b.click();
+    await page.waitForSelector(".sheet", { state: "detached", timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    return label;
+  };
+  const face = async (f) => { await page.click(`#screen-todo .wk-faces .seg-btn[data-face="${f}"]`); await page.waitForTimeout(600); };
+  const before = await kept();
+  const l1 = await sheetHide("#screen-todo .day-slide:not(.is-peek) .tl-whole .tl-open");
+  c.check("終日の紙の「今日は非表示」で、紙が閉じて行が消える。記録は変えない", l1 === "今日は非表示" && await line() === "" && await kept() === before && !(await page.$(".sheet")), JSON.stringify([l1, await line()]));
+  await face("week");
+  const inWeek = '#screen-todo .wk-ev:has-text("町内の掃除")';
+  c.check("週の面には残る", !!(await page.$(inWeek)));
+  const l2 = await sheetHide(inWeek);
+  await face("today");
+  c.check("週から開いた紙の「今日も表示」で戻る", l2 === "今日も表示" && await line() === "町内の掃除", JSON.stringify([l2, await line()]));
+  await page.evaluate(() => { const s = KN.store; s.addTodo({ title: "帰省の留守", kind: "event", due: "2026-10-29", endDay: "2026-10-31" }); });
+  await page.waitForTimeout(500);
+  await page.click('#screen-todo .day-slide:not(.is-peek) .tl-whole .tl-open:has-text("帰省の留守")', { button: "right" });
+  await page.click('.note-pop button:has-text("今日は非表示")');
+  await page.waitForTimeout(500);
+  c.check("長押しの小窓からも隠せる（ほかの終日は残る）", await line() === "町内の掃除", await line());
+  await page.click('#toast-root button:has-text("元に戻す")');
+  await page.waitForTimeout(500);
+  c.check("「元に戻す」で戻る", (await line()).includes("帰省の留守"), await line());
+  await page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "帰省の留守");
+    localStorage.setItem("kaimono-note-todo-hidden", JSON.stringify({ day: "2026-10-28", ids: [t.id] })); });
+  await face("week"); await face("today");
+  c.check("前の日の印は効かない（数日の予定は次の日にまた出る）", (await line()).includes("帰省の留守"), await line());
+  await page.evaluate(() => { const s = KN.store; localStorage.removeItem("kaimono-note-todo-hidden"); s.removeTodo(s.get().todos.find((x) => x.title === "帰省の留守").id); });
+  await page.waitForTimeout(500);
+  r = await read(page);
   c.check("一日の帯は、選ばなければ出さない", r.bars === null, String(r.bars));
 
   /* 当たりは 44×44：日記の筆（見た目は 20）・空きの升の「自動配置」・升の丸（見た目は 22）。 */

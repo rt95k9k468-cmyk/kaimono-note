@@ -311,6 +311,8 @@ async function roundTrip(page, sel, same) {
   /* B3：押したものが組み直しで入れ替わっても、カーソルはその場に（ui.js の hold／rehold）。 */
   {
     const { browser, page, errors } = await open({ viewport: { width: 393, height: 852 } });
+    /* 升の並びは最中・次が先——時刻を固定しないと、二つめの丸が走らせた時間で替わる。 */
+    await page.clock.setFixedTime(new Date(new Date().setHours(9, 0, 0, 0)));
     await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
       ["あ", "い", "う", "え"].forEach((x, i) => S.addTodo({ title: `用事${x}`, due: d, time: `1${i}:00`, minutes: 30 }));

@@ -41,6 +41,8 @@
       const at = () => (el && el.isConnected ? el : document.querySelector(`#screen-todo [data-todo-id="${id}"], #screen-todo [data-id="${id}"]`)) || document.getElementById("screen-todo");
       const box = () => at().querySelector(".check");
       const copy = { icon: "copy", label: "複製", onPick: () => { const n = twin(store.getTodo(id) || t); if (n) did("複製しました", () => store.removeTodo(n.id)); } };
+      /* 今日の終日の行に立つ予定だけ（screen-todo の hideAction）。 */
+      const hide = () => { const a = k.hideAction(id); return a && { icon: a.icon, label: a.label, onPick: a.run }; };
       const steps = task && { icon: "rows", label: "手順を追加", onPick: () => k.openSheet(id, null, { addSub: true }) };
       const tail = [
         { icon: "download", label: t.archived ? "アーカイブを解除" : "アーカイブ", line: true, onPick: () => {
@@ -64,6 +66,7 @@
         /* いま出ている日の回だけ（先の日に見えているのは、まだ来ていない回）。 */
         task && t.due && k.face() === "today" && k.day() === (t.due < now ? now : t.due) && t.due <= now && { icon: "minus", label: "今回はできなかった", onPick: () => k.skip(id, box()) },
         steps,
+        hide(),
         k.pickFrom(id, el) && { icon: "checklist", label: "複数を選択", onPick: k.pickFrom(id, el) },
         ...tail,
       ]);
@@ -80,6 +83,7 @@
               (x) => `「${x.title}」を ${[when && k.clock(v), span && (m ? KN.plan.humanSpan(m) : "長さなし")].filter(Boolean).join("・")}${span ? "" : " "}に変更しました`);
           } }) },
         steps,
+        hide(),
         { ...copy, line: true },
         some && { icon: "checklist", label: "複数を選択", onPick: some },
         { ...tail[0], line: false },
