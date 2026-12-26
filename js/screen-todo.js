@@ -2918,11 +2918,9 @@
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
-        ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="wk-pen" aria-label="今日の日記を書く">${icon("edit")}</button>` : ""}
       </div>
     `);
     el.addEventListener("click", (e) => {
-      if (e.target.closest(".wk-pen")) { KN.screens.archive.pen(todayKey()); return; }   // 今日を書く口（三つの面とも同じ所。daily の線の筆と同じ紙）
       if (e.target.closest(".wk-work")) {
         haptic();
         workOnly = !workOnly;

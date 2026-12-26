@@ -59,14 +59,14 @@ const measure = ([sel, root, skip]) => {
     if (wide.length && s !== "todo") t.check(`393 ${name}：済ませる丸の当たりは右の端まで`, wide.every(Boolean), JSON.stringify(wide));
   }
 
-  /* 今日の升：板は紙の端から端まで、隙間は 2px。字は升の縁から 12px。日記の筆の右の縁は 20px。 */
+  /* 今日の升：板は紙の端から端まで、隙間は 2px。字は升の縁から 12px。「仕事」の字の右の縁は 20px。 */
   await seat("todo");
   const board = await page.evaluate(() => {
-    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), pen = B(document.querySelector("#screen-todo .wk-pen svg"));
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), work = document.createRange(); work.selectNodeContents(document.querySelector("#screen-todo .wk-work"));
     const small = [...S.querySelectorAll(".tl-tile")].filter((e) => B(e).width < W / 2), in12 = small.map((e) => Math.round(B(e.querySelector(".item-name")).left - B(e).left));
-    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.round(B(small[1]).left - B(small[0]).right), all: small.length === S.querySelectorAll(".tl-tile").length, pen: Math.round(W - pen.right) };
+    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.round(B(small[1]).left - B(small[0]).right), all: small.length === S.querySelectorAll(".tl-tile").length, work: Math.round(W - work.getBoundingClientRect().right) };
   });
-  t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・筆の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.pen === 20, JSON.stringify(board));
+  t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・「仕事」の字の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.work === 20, JSON.stringify(board));
 
   /* 2. 広い幅：左の端は一本（字は紙の端から 20px、線は右の端まで）。面を替えても動かない。 */
   const line = async (face, sels) => {

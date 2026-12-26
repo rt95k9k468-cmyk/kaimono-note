@@ -83,12 +83,12 @@ const WORD = "しおかぜ";
     !KN.searchAll.find(w, "todo").groups.some((g) => g.id === "daily"), WORD));
   t.check("hides は daily・diary とも true、notes は false", await page.evaluate(() =>
     KN.lock.hides("diary") && KN.lock.hides("daily") && !KN.lock.hides("notes")));
-  /* daily の今日の面：日記の字も行も出ない（鍵が閉じていても開いていても）。覆わず、筆は出る。 */
+  /* daily の今日の面：日記の字も行も出ない（鍵が閉じていても開いていても）。覆わない。 */
   const mid = () => page.evaluate(() => { const r = document.getElementById("screen-todo");
     return { rows: r.querySelectorAll(".pg-row, .arc-log-row").length, face: !!r.querySelector(".tl-sheet"), pen: !!r.querySelector(".wk-pen"), all: r.textContent }; });
   await mid3();
   const m0 = await mid();
-  t.check("daily は覆わず、日記の行は無い・筆は出る", !(await veil()).on && m0.face && !m0.rows && m0.pen && !/しおかぜ|はまなす/.test(m0.all), JSON.stringify({ rows: m0.rows, face: m0.face, pen: m0.pen }));
+  t.check("daily は覆わず、日記の行は無い・筆も無い", !(await veil()).on && m0.face && !m0.rows && !m0.pen && !/しおかぜ|はまなす/.test(m0.all), JSON.stringify({ rows: m0.rows, face: m0.face, pen: m0.pen }));
   await arc();
 
   /* コピーは開けてから。やめれば元のまま。 */

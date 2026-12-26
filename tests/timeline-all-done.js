@@ -52,7 +52,7 @@ const DAY = "2026-10-28";
       say: rest ? rest.querySelector(".tl-rest-say").textContent.trim() : "",
       art: art ? art.dataset.ico : "",
       digits: rest ? /[0-9０-９]/.test(rest.textContent) : null,
-      pen: !!scr.querySelector(".wk-faces > .wk-pen:last-child"), free: !!slide.querySelector(".tl-free"),
+      pen: !!scr.querySelector(".wk-pen"), free: !!slide.querySelector(".tl-free"),
       rows: list ? list.querySelectorAll(":scope > .tl-row").length : 0,
       done: slide.querySelectorAll(".tl-marks > .tl-mark").length,
     };
@@ -63,7 +63,7 @@ const DAY = "2026-10-28";
   c.check("みな済ませたら、板に一枚（まだの升は無い。済ませた三つは印）", r.rest && r.tl && !r.rows && r.done === 3, JSON.stringify(r));
   c.check("札は「ぜんぶ済みました」と、夜は月「おやすみなさい」。数は出さない",
     r.title === "すべて完了しました" && r.say === "おやすみなさい" && r.art === "moon" && r.digits === false, JSON.stringify(r));
-  c.check("いまの時刻も空きも言わない。日記の筆は札の行の右の端", r.digits === false && !r.free && r.pen, JSON.stringify(r));
+  c.check("いまの時刻も空きも言わない。札の行に日記の筆は無い", r.digits === false && !r.free && !r.pen, JSON.stringify(r));
   c.check("開いただけでは咲かない（咲くのは arrive）", !r.fresh, JSON.stringify(r));
 
   /* 時間帯のひとこと：昼・夕方。 */
