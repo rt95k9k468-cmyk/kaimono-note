@@ -186,9 +186,9 @@
     const d = new Date(), now = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     if (quiet(st.quietHours, now)) return;
     if (KN.todoPast && !KN.todoPast.settled()) return;   // 前に済ませた用事（連絡の目安が数える）が棚から届くまで待つ。次の tick で
-    /* 今日の自分の予定 → 期限の近い用事。季節・手続きは鳴らさない（これからに畳んである）。 */
-    const R = KN.socialRules, G = KN.socialLog, own = G.future(today).filter((x) => x.date === today).map((x) => ({ title: G.say(x, G.kit(), true).title }));
-    const list = [...own, ...R.alertsOf(R.suggestionsOf(KN.screens.social.ruleCtx(), today), today).filter((s) => !KN.socialView.quiet(s))];
+    /* 今日の自分の予定（時刻の来たものは、時刻の知らせが言う）→ 期限の近い用事。季節・手続きと、日時を決めて daily に入れたものは鳴らさない。 */
+    const R = KN.socialRules, G = KN.socialLog, own = G.future(today).filter((x) => x.date === today && !(x.kind !== "trip" && KN.util.isTime(x.rec.time) && x.rec.time <= now)).map((x) => ({ title: G.say(x, G.kit(), true).title }));
+    const list = [...own, ...R.alertsOf(R.suggestionsOf(KN.screens.social.ruleCtx(), today), today).filter((s) => !s.todoId && !KN.socialView.quiet(s))];
     if (!list.length) return;
     L().setSettings({ lastRung: today });
     const more = list.length > 3 ? `\nほか${list.length - 3}件` : "";

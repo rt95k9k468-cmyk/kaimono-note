@@ -121,7 +121,7 @@
     if (s) return s;
     const c = KN.socialSeed.cards.find((y) => y.id === x.card) || {}, own = { key, cardId: x.card, title: date === x.date ? x.label : x.of, text: c.suggestion || "", noshi: c.noshi || "", why: [], label: "", name: k.displayName || "",
       target: house ? "household" : "person", targetId: house || k.id, personId: house ? null : k.id, householdId: house || k.householdId || null, date, dueDate: date, startDate: date, status: "open", approx: !!x.approx, bare: true };
-    return { ...own, owner: (S().bookOf(own) || {}).owner || "self" };
+    return { ...own, owner: (S().bookOf(own) || {}).owner || "self", ...KN.socialTodo.tieOf(key) };
   }
   const openMark = (k, x) => S().suggSheet(markOf(k, x, KN.util.todayKey()));
 

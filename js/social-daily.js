@@ -28,14 +28,72 @@
   const used = () => remember("used", () => !!L() && ["people", "gifts", "interactions", "trips"].some((k) => L().list(k).length > 0));
   const overlayOn = () => used() && L().settings().dailyOverlay !== false;
 
+  /* ---- 準備：行事の名ではなく、することの名で出す。写さず引く（docs/social/screen.md「daily の準備」） ---- */
+
+  const NEAR = 7, shift = (d, n) => KN.util.shiftDay(d, n);
+  const SHUT = ["skipThisYear", "fromNextYear", "never"];
+  /** 準備のある行事（day を今日として）：提案・札の代わりに入れた帰省（出発から数える）・札の無い子の節目。過ぎたばかりの行事も（そのあとのお礼のために）。 */
+  const occsOf = (day) => remember(`occs|${day}`, () => {
+    const ctx = S().ruleCtx(), t = KN.util.todayKey(), K = KN.socialKids, m = new Map(), books = new Map([...ctx.playbooks].reverse().map((r) => [r.key, r]));
+    const late = [...Object.values(KN.socialSeed.prep).flat().map((x) => x[0]), ...ctx.playbooks.flatMap((r) => (r.steps || []).map((x) => (x && +x.offsetDays) || 0))];
+    const tail = NEAR + Math.min(60, Math.max(0, ...late)), from = shift(day, -tail);
+    const put = (s) => {
+      if (!s || !s.key || !s.dueDate || s.giftId || s.cardId === V().KEEP || m.has(s.key)) return;
+      if (SHUT.includes(s.status) || (s.status === "snoozed" && s.snoozeUntil > t)) return;
+      const steps = S().prepSteps(s, books.get(S().prepKey(s)) || null);
+      if (steps.length) m.set(s.key, { s, steps });
+    };
+    for (const x of ctx.trips) { const s = x.start >= from && KN.socialTies.homeOf(x); if (s) put({ ...s, title: x.name || s.title, name: "", date: x.start, dueDate: x.start, trip: x.id }); }
+    R().suggestionsOf(ctx, day, { all: true }).forEach(put);
+    R().suggestionsOf(ctx, from, { all: true, horizon: tail }).forEach((s) => { if (s.date < day) put(s); });
+    for (const k of K.kidsOf(ctx.people)) { const seen = new Set();
+      for (const at of [from, day]) for (const x of K.plan(k, at)) { const d = x.due || x.date, id = `${x.card}|${d}`;
+        if (/^kid\./.test(x.card) && !seen.has(id) && d <= shift(day, 400)) { seen.add(id); put(K.markOf(k, x, t)); } } }
+    return [...m.values()];
+  });
+  /** その行事の、いま出す一件 { s, x, day }（無ければ null）：7日前から番が来る。番の来たもの → 過ぎて7日までのもの → far なら、まだ先のもの。
+      担当が妻のもの・済んだもの・日時を決めて daily に入れたものは出さない。行事のあとの準備は、その日が来てから。済にした行事は、あとの準備だけ。 */
+  function nextOf({ s, steps }, t, far) {
+    const at = s.date || s.dueDate, gone = at < t || s.status === "done";
+    const xs = steps.filter((x) => Number.isFinite(x.offsetDays) && (x.offsetDays > 0 || !gone) && (x.owner || s.owner) !== "spouse" && !S().prepOn(s, x) && !S().prepTie(s, x).todoId)
+      .map((x) => ({ s, x, day: shift(at, x.offsetDays) }));
+    const next = xs.find((o) => o.day >= t), due = next && next.day <= shift(t, NEAR) && (next.x.offsetDays <= 0 || at <= t);
+    return (due && next) || xs.filter((o) => o.day < t && o.day >= shift(t, -NEAR)).pop() || (far && next) || null;
+  }
+  /** 同じ日・同じ字（お歳暮を贈る家ぜんぶ）は一つに：{ day, text, items: [{ s, x }], id }。 */
+  function gather(xs) {
+    const m = new Map();
+    for (const o of xs) { const k = `${o.day}|${o.s.cardId || o.s.key}|${o.x.text}`, g = m.get(k); if (g) g.items.push(o); else m.set(k, { day: o.day, text: o.x.text, items: [o], id: `prep|${k}` }); }
+    return [...m.values()].sort((a, b) => a.day.localeCompare(b.day));
+  }
+  const prepsOf = (t) => remember(`preps|${t}`, () => gather(occsOf(t).map((o) => nextOf(o, t)).filter(Boolean)));
+  /** その準備の、行事の名と相手（三つからは「ほか◯件」）。 */
+  function prepOwner(g) {
+    const ns = [...new Set(g.items.map(({ s }) => s.name || ((s.householdId && L().get("households", s.householdId)) || {}).name).filter(Boolean))];
+    return [S().sayOf(g.items[0].s).text, ns.length > 2 ? `${ns[0]} ほか${ns.length - 1}件` : ns.join("・")].filter(Boolean);
+  }
+  /** 準備の行・升を押す：その行事の紙（帰省なら帰省の紙、束なら束の紙）。 */
+  function openPrep(g) {
+    const s = g.items[0].s;
+    if (s.trip) KN.socialTies.tripSheet(s.trip);
+    else S().openPlan({ date: s.date, kind: "due", s, done: false, by: g.items.length > 1 ? "card" : "", items: g.items.map((o) => ({ s: o.s, date: s.date, kind: "due", done: false })) });
+  }
+  /** 準備の丸：行事の紙の丸と同じ一つ。 */
+  function donePrep(g) {
+    const back = g.items.map((o) => S().prepTick(o.s, o.x, true));
+    KN.ui.toast(`「${g.text}」を完了しました`, { action: { label: "元に戻す", onClick: () => back.reverse().forEach((f) => f()) } });
+  }
+  const prepMenu = (g) => KN.socialMenus.prep(g.items, () => { KN.motion.fire("check"); donePrep(g); });
+
   /* ---- 今日の札 ---- */
 
-  /** 今日出すもの：今日の件数ぶんの提案と、期限が14日以内（過ぎたお礼も）のお礼・お返し。 */
+  /** 今日出すもの：今日の件数ぶんの提案と、期限が14日以内（過ぎたお礼も）のお礼・お返し。準備が代わりに出ている行事と、日時を決めて daily に入れたものは除く（準備は件数に数えない）。 */
   function todayItems() {
     if (!used()) return [];
     const today = KN.util.todayKey();
     return remember(`today|${today}`, () => {
-      const list = R().suggestionsOf(S().ruleCtx(), today);
+      const shown = new Set(prepsOf(today).flatMap((g) => g.items.map((o) => o.s.key)));
+      const list = R().suggestionsOf(S().ruleCtx(), today).filter((s) => !s.todoId && !shown.has(s.key));
       const act = R().todayOf(V().nowOf(list), today, L().settings().todayLimit);
       const wait = V().waitingOf(list).filter((s) => s.startDate <= today && s.dueDate && s.left <= R().NOTICE[0]);
       return [...act, ...wait];
@@ -57,20 +115,20 @@
     sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) }));
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
-  /** その日の札（無ければ null）：日付だけの自分の予定と、今日ならこれからの用事（準備・期限の近いお礼）。
+  /** その日の札（無ければ null）：日付だけの自分の予定と、今日ならこれからの用事（準備・行事・期限の近いお礼）。
       fold（電話）… 板のすぐ下の一行に畳む（{ open, flip }）。いちばん近い一件の日と名が読める——数だけでは、何を用意するのか分からない。
       広い幅は開いたままで、頭を押すと social へ。 */
   function card(fold, day = KN.util.todayKey()) {
     const today = KN.util.todayKey(), list = day === today ? todayItems() : [];
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
-    const rows = [...ownOn(day).filter((o) => !o.time).map((o) => ({ own: o, date: day })), ...V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false })))];
+    const rows = [...ownOn(day).filter((o) => !o.time).map((o) => ({ own: o, date: day })), ...(day === today ? prepsOf(today).map((g) => ({ prep: g, date: g.day })) : []), ...V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false })))];
     if (!rows.length) return null;
     const rank = (b) => (b.date === day ? "0" : b.date || "9");   // その日のものが先、あとは日の近い順、日の無いものは後ろ
     rows.sort((a, b) => rank(a).localeCompare(rank(b)));
     const first = rows[0], shut = fold && !fold.open;
     const near = () => {
       const when = first.date === today ? "今日" : first.date && first.date !== day ? md(first.date) : "", s = first.s;
-      const name = first.own ? first.own.y.title : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
+      const name = first.own ? first.own.y.title : first.prep ? [first.prep.text, ...prepOwner(first.prep)].join(" ") : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
       return html`<span class="sd-near">${when ? html`<b>${when}</b> ` : ""}${name}</span>${rows.length > 1 ? html`<span class="sd-more">ほか${rows.length - 1}件</span>` : ""}`;
     };
     const sec = node(html`
@@ -84,6 +142,7 @@
     const ul = sec.querySelector(".sd-rows");
     rows.forEach((b) => {
       if (b.own) { ul.append(ownRow(b.own, b.date)); return; }
+      if (b.prep) { ul.append(prepRow(b.prep)); return; }
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
@@ -97,6 +156,17 @@
     });
     KN.ui.holdMenu(sec);
     return sec;
+  }
+
+  /** 準備の一行：その準備の日・すること・行事の名（色は付けない）。 */
+  function prepRow(g) {
+    const li = node(html`
+      <li class="sd-row" data-prep="${g.items[0].s.key}">
+        <button type="button" class="sd-hit"><time class="sd-d" datetime="${g.day}">${md(g.day)}</time><span class="sd-t">${g.text}</span><span class="sd-tag">${prepOwner(g).join("・")}</span></button>
+      </li>`);
+    li.querySelector(".sd-hit").addEventListener("click", () => openPrep(g));
+    KN.ui.rowMenu(li, () => prepMenu(g));
+    return KN.socialFace.dot(li, g.text, () => donePrep(g));
   }
 
   /** 日付だけの自分の予定の一行。丸があるのは渡す物だけ（済ませると「あげた」）——会う・帰省・記念日は過ぎるだけ。 */
@@ -132,7 +202,9 @@
         if (!seen.has(id)) { seen.add(id); ms.push(m); }
       }
     }
-    const bs = V().bundle(ms.filter((m) => !V().quiet(m.s))), twice = (title, d, time) => inDaily(title, d, d, time);
+    /* 準備の印は、準備の一覧があればその準備の日へ（下）。日時を決めて daily に入れた用事は、daily の升が言う。 */
+    const books = new Map(ctx.playbooks.map((r) => [r.key, r])), listed = (s) => S().prepSteps(s, books.get(S().prepKey(s)) || null).length > 0;
+    const bs = V().bundle(ms.filter((m) => !V().quiet(m.s) && !V().held(m.s) && !(m.kind === "prep" && listed(m.s)))), twice = (title, d, time) => inDaily(title, d, d, time);
     /* 同じ日の同じ行事は一つ：行事の札が言っている渡す物は並べない。渡す物がまだなら、札も済にしない。 */
     const P = KN.socialPlan, said = new Set(), wait = new Set();
     for (const b of bs) if (b.kind === "due") for (const { s } of b.items) if (P.occasionOf(s)) for (const g of P.giftsOf(s)) if (g.date === b.date) { said.add(g.id); if (g.direction === "planned") wait.add(b); }
@@ -162,6 +234,12 @@
       if (!out.has(b.date)) out.set(b.date, []);
       out.get(b.date).push({ kind: b.kind, title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done && !wait.has(b), s: b.s, b, id });
     }
+    /* 準備：行事ごとに次の一件だけ。行事の日そのものの準備は、行事の升があればそちらが言う。 */
+    const days = new Set(bs.filter((b) => b.kind === "due").flatMap((b) => b.items.map((x) => `${x.s.key}|${b.date}`)));
+    for (const g of gather(occsOf(from > t ? from : t).map((o) => nextOf(o, t, true)).filter((o) => o && o.day >= from && o.day <= to && !days.has(`${o.s.key}|${o.day}`)))) {
+      byKey.set(g.id, { prep: g });
+      out.set(g.day, [...(out.get(g.day) || []), { kind: "prep", title: g.text, name: prepOwner(g).join(" "), icon: icoOf(KN.socialFace.kind(g.items[0].s)), time: "", done: false, s: g.items[0].s, b: { items: g.items }, id: g.id }]);
+    }
     return out;
   }
   const long = (x) => x.kind === "trip" && [x.rec.start, x.rec.end].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")) && x.rec.end > x.rec.start;
@@ -181,17 +259,17 @@
   /** 押した升の提案の紙（週・月の升は screen-todo.js の dayTiles が marks から描く）。 */
   function open(id) {
     const b = byKey.get(id);
-    if (b && b.rec) G().openOf(b); else if (b) S().openPlan(b);
+    if (b && b.prep) openPrep(b.prep); else if (b && b.rec) G().openOf(b); else if (b) S().openPlan(b);
   }
 
   /** 週・月の升の小窓。 */
-  const menu = (id) => { const b = byKey.get(id); return !b ? [] : b.rec ? KN.socialMenus.fact(b) : KN.socialMenus.plan(b); };
+  const menu = (id) => { const b = byKey.get(id); return !b ? [] : b.prep ? prepMenu(b.prep) : b.rec ? KN.socialMenus.fact(b) : KN.socialMenus.plan(b); };
 
   /** 組み直すかの見分け（sheetDigest に入れる）。今日の札と、出している週・月の印。 */
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [L().settings().maskNames === true, KN.socialTodo.sig(), day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map(({ x }) => [x.kind, x.id, x.rec.updatedAt])];
+    const out = [L().settings().maskNames === true, KN.socialTodo.sig(), day === today ? [todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]), prepsOf(today).map((g) => [g.id, g.items.map((o) => [o.s.key, o.x.id]), prepOwner(g)])] : "", ownOn(day).map(({ x }) => [x.kind, x.id, x.rec.updatedAt])];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
@@ -202,5 +280,21 @@
     return JSON.stringify(out);
   }
 
-  KN.socialDaily = { card, plansOn, marks, spans, open, menu, sig, overlayOn };
+  /* ---- 時刻の知らせ（notify.js・bell.js・due-sheet.js から） ----
+     時刻を決めた自分の予定（板の升になるもの）も、やることと同じく時刻で。鳴らした控えはこの端末だけ（bell.js の控えと同じ置き方。記録には書かない）。 */
+  const RUNG = "kaimono-note-bell-social", occOf = (a) => `${a.id} ${a.due} ${a.time}`;
+  function heard() { try { const a = JSON.parse(localStorage.getItem(RUNG) || "[]"); return Array.isArray(a) ? a : []; } catch (err) { return []; } }
+  /** その日に鳴るもの：[{ id, due, time, title, memo 相手と場所, open }]。形は やること と同じ（id は social:種類:id）。 */
+  const alarms = (day) => { const M = KN.socialFace.maskText;
+    return plansOn(day).map((p) => ({ id: `social:${p.kind}:${p.id}`, due: day, time: p.time, title: M(p.title), memo: M(p.sub), open: p.open })); };
+  /** 時刻の来た、まだ鳴らしていない今日の予定。 */
+  const toRing = () => { const had = heard(), now = KN.util.nowTime(); return alarms(KN.util.todayKey()).filter((a) => a.time <= now && !had.includes(occOf(a))); };
+  /** 鳴らした（xs は alarms か、閉じているあいだに鳴った控え { id, occ }）。今日のぶんだけ持つ。 */
+  function markRung(xs) {
+    const t = KN.util.todayKey(), was = heard(), now = [...new Set([...was, ...xs.map((a) => (a.occ ? `${a.id} ${a.occ}` : occOf(a)))])].filter((k) => k.includes(` ${t} `));
+    if (now.join() !== was.join()) try { localStorage.setItem(RUNG, JSON.stringify(now)); } catch (err) { /* 次に */ }
+  }
+  const isRung = (a) => heard().includes(occOf(a));
+
+  KN.socialDaily = { card, plansOn, marks, spans, open, menu, sig, overlayOn, alarms, toRing, markRung, isRung };
 })();

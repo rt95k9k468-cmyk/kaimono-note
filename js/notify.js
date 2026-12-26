@@ -62,6 +62,7 @@
            not news — announcing four things from this morning as the switch
            flips is the app shouting about its own settings screen. */
         store.markAnnounced(store.todosToAnnounce().map((t) => t.id));
+        if (KN.socialDaily) KN.socialDaily.markRung(KN.socialDaily.toRing());
         return true;
       })
       .catch(() => false);
@@ -114,7 +115,9 @@
   function tick() {
     if (!enabled() || blocked()) return Promise.resolve(0);
     if (KN.socialIo) KN.socialIo.ring(show);
-    const due = store.todosToAnnounce();
+    /* social の時刻つき予定も一緒に（同じ時刻に二通にしない）。 */
+    const todos = store.todosToAnnounce(), plans = KN.socialDaily ? KN.socialDaily.toRing() : [];
+    const due = plans.length ? [...todos, ...plans].sort((a, b) => a.time.localeCompare(b.time)) : todos;
     if (!due.length) return Promise.resolve(0);
 
     const first = due[0];
@@ -125,7 +128,8 @@
       ? (first.memo || "時刻になりました")
       : due.map((t) => `${t.time} ${t.title}`).join("\n");
 
-    store.markAnnounced(due.map((t) => t.id));
+    if (todos.length) store.markAnnounced(todos.map((t) => t.id));
+    if (plans.length) KN.socialDaily.markRung(plans);
     // 閉じていても鳴る（bell.js）の側に、もう鳴らしたと知らせる。
     if (KN.bell) KN.bell.noteRung(due);
     return show(title, body, "kn-todo-time", due.map((t) => t.id)).then(() => due.length, () => due.length);

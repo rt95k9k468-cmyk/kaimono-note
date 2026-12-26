@@ -30,7 +30,7 @@
     /** 紙の「このやることをコピー」と同じ欄（くり返しの決まり・◯週ごと・またがる終わりも）。 */
     const twin = (t, more) => store.addTodo({ title: t.title, due: t.due, deadline: t.deadline, part: t.part, time: t.time, memo: t.memo,
       repeat: t.repeat, repeatDays: t.repeatDays, repeatNth: t.repeatNth, repeatEvery: t.repeatEvery, repeatWeeks: t.repeatWeeks, endDay: t.endDay, shop: t.shop,
-      flagged: t.flagged, minutes: t.minutes, lead: t.lead, icon: t.icon, act: t.act, kind: t.kind, side: t.side, social: t.social,
+      flagged: t.flagged, minutes: t.minutes, lead: t.lead, icon: t.icon, act: t.act, kind: t.kind, side: t.side, social: store.linkTwin(t.social),
       subs: (t.subs || []).map((x) => ({ title: x.title })), ...more });
 
     /** 用事の行。el … 押した行（組み直しで消えていたら、いまの行を探す）。 */

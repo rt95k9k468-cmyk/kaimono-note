@@ -118,6 +118,11 @@
         }
       }
     });
+    /* social の時刻つき予定（会う約束ほか）も同じ列に。 */
+    if (KN.socialDaily) for (let i = 0; i <= DAYS; i++) KN.socialDaily.alarms(U.shiftDay(today, i)).forEach((a) => {
+      const at = epoch(a.due, a.time);
+      if (at > at0 && !KN.socialDaily.isRung(a)) out.push({ at, time: a.time, title: a.title, id: a.id, occ: occ(a.due, a.time) });
+    });
     return out.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
   }
 
@@ -404,6 +409,8 @@
       return t && t.due && t.time && occ(t.due, t.time) === r.occ && t.notifiedFor !== r.occ;
     }).map((r) => r.id);
     if (ids.length) store.markAnnounced(ids);
+    const plans = rows.filter((r) => String(r.id).startsWith("social:"));
+    if (plans.length && KN.socialDaily) KN.socialDaily.markRung(plans);
     /* 一日より古い控えは捨てます（回は日付を含むので、もう当たらない）。 */
     const old = rows.filter((r) => !(r.at > Date.now() - 86400 * 1000));
     if (old.length) {

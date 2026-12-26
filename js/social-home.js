@@ -41,7 +41,7 @@
   const mine = (s) => s.source === "manual" || s.source === "ai";
   const dueOf = (s) => (mine(s) ? s.dueDate : s.dueDate || s.date) || null;
   /** 始まっていて、まだの用事（季節・手続きは別の段）。お礼・お返しは、もらった日から出しておく（先のお返しがどこにも無い間を作らない）。 */
-  const started = (s, t) => !s.hidden && (s.giftId || s.startDate <= t) && W().isTask(s) && !W().quiet(s);
+  const started = (s, t) => !s.hidden && (s.giftId || s.startDate <= t) && W().isTask(s) && !W().quiet(s) && !W().held(s);
 
   /** 用事の一行：相手の顔か種類の台・題・相手と期限・右に済ませる丸（払っても同じ）。自分で入れたものは押すと直す紙。 */
   function taskRow(s, H) {
@@ -103,7 +103,7 @@
       やることに出ているもの・済んだ用事・季節の手続きは入れない。 */
   function plans(H) {
     const out = H.own.filter((x) => !task(x) && !(x.kind === "gift" && x.date && x.date <= H.t)).map((x) => [x.date, () => G().rowOf(x, H.X, { soon: true })]);
-    const ms = W().marks(H.all, H.t, shift(H.t, FAR)).filter((m) => m.kind === "due" && !W().quiet(m.s) && !started(m.s, H.t) && !(m.done && W().isTask(m.s)));
+    const ms = W().marks(H.all, H.t, shift(H.t, FAR)).filter((m) => m.kind === "due" && !W().quiet(m.s) && !W().held(m.s) && !started(m.s, H.t) && !(m.done && W().isTask(m.s)));
     for (const b of W().bundle(ms)) out.push([b.date, () => S().planRow(b, H.t, H.X.fo)]);
     return out.sort((a, b) => String(a[0] || "9").localeCompare(String(b[0] || "9")));
   }

@@ -734,6 +734,8 @@
     /* 行事の紙で選んだ担当（棚 playbooks、鍵＝カード|対象。来年も同じ）。無ければ ownerOf。 */
     const own = new Map(live(ctx && ctx.playbooks).filter((r) => OWNERS.includes(r.owner)).reverse().map((r) => [r.key, r.owner]));
     const ownBy = (key, was) => own.get(pairOf(key)) || was;
+    /* 「日時を決める」で daily に入れた用事（socialTodo.ties）：済ませていれば済として見せ（棚には書かない。お礼・お返しは贈り物の欄が進むので見ない）、まだなら todoId に。 */
+    const tieOf = (key) => (ctx && ctx.ties && ctx.ties.get(key)) || {};
     const out = [], seen = new Set();
     for (const o of occurrences(ctx, today, opts && opts.horizon)) {
       seen.add(o.key);
@@ -742,7 +744,8 @@
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
       const st = r ? r.status : "open";
       if (!o.paidBy && KN.socialPlan.everyGiven(o, ctx)) o.paidBy = "all";   // お年玉：全員に渡した
-      const s = { ...o, owner: ownBy(o.key, o.owner), status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
+      const tie = tieOf(o.key), did = !!tie.done && !o.giftId;
+      const s = { ...o, owner: ownBy(o.key, o.owner), status: (o.paidBy || did) && !CLOSED.includes(st) ? "done" : st, todoId: did ? null : tie.open || null, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
         booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "", memo: (r && r.memo) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];
@@ -756,12 +759,13 @@
     for (const r of live(ctx && ctx.suggestions)) {
       if (r.source !== "manual" && r.source !== "ai") continue;
       if (seen.has(r.occurrenceKey) || !parts(r.startDate)) continue;
+      const tie = tieOf(r.occurrenceKey || `rec:${r.id}`);
       const s = { key: r.occurrenceKey || `rec:${r.id}`, cardId: r.cardId || null, title: r.title || "", text: "", noshi: "",
         source: r.source, target: r.targetPersonId ? "person" : r.targetHouseholdId ? "household" : "self",
         targetId: r.targetPersonId || r.targetHouseholdId || null, name: "", personId: r.targetPersonId || null,
         householdId: r.targetHouseholdId || null, label: "", where: "", why: r.why ? [r.why] : [],
         date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: ownBy(r.occurrenceKey || `rec:${r.id}`, r.owner || "self"),
-        status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
+        status: tie.done && !CLOSED.includes(r.status) ? "done" : r.status, todoId: tie.done ? null : tie.open || null, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
         booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "", memo: r.memo || "" };
       s.hidden = closed(s, today);
       if (all || !s.hidden) out.push(s);

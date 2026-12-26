@@ -17,6 +17,9 @@
   const quiet = (s) => QUIET.has(tail(s)) && !s.booked;
   const isTask = (s) => !!s.giftId || s.source === "manual" || s.source === "ai" || TASK.has(tail(s));
 
+  /** 日時を決めて daily に入れた用事の元（s.todoId）：入っているあいだは daily の一件が代わりに出るので、行にしない。誕生日のように「その日が来る」ものは、その日に残す。 */
+  const held = (s) => !!s.todoId && isTask(s);
+
   /** いまに出す提案：贈答のあと（お礼・お返し）と「そういえば」は、それぞれの段へ回す。 */
   const nowOf = (list) => list.filter((s) => !s.giftId && s.cardId !== KEEP && !quiet(s));
 
@@ -76,5 +79,5 @@
     return out;
   }
 
-  KN.socialView = { quiet, isTask, nowOf, waitingOf, marks, monthMarks, bundle, KEEP };
+  KN.socialView = { quiet, isTask, held, nowOf, waitingOf, marks, monthMarks, bundle, KEEP };
 })();

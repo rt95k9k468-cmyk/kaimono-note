@@ -468,15 +468,15 @@
        黙って minutes に入れはしません——決めるのは本人なので、札を一つ足すだけ。 */
     const usual = editing ? store.usualMinutes(t) : null;
     let iconKey = editing ? (t.icon || null) : null;
-    let deadline = editing ? (t.deadline || null) : null;
+    let deadline = editing ? (t.deadline || null) : (opts && opts.deadline) || null;
     /* social に切り替えたか（結び。無ければ null）。social に人が居ないときと写しの端末では、行ごと出さない。 */
-    const socAtOpen = (editing && t.social) || null, socShow = !!KN.socialTodo && !store.replica() && (KN.socialTodo.can() || !!socAtOpen);
-    let soc = socAtOpen, socHand = editing;
+    const socAtOpen = (editing ? t.social : opts && opts.social) || null, socShow = !!KN.socialTodo && !store.replica() && (KN.socialTodo.can() || !!socAtOpen);
+    let soc = socAtOpen, socHand = editing || !!soc;
     /* この紙で題に手が入ったか。**打った字から日付や時刻を読むのは、
        手が入ったときだけ**です（下の「打った字から『いつ』を読む」）。
        ここに置くのは、組み立ての途中（paintRows → paintHeroFacts）から
        読まれるから——下に let で書くと、そこで TDZ で落ちます。 */
-    let titleTouched = !editing, readBare = null;
+    let titleTouched = !editing && !(opts && opts.social), readBare = null;   // social の「日時を決める」の題は、直すまで読まない
     haptic(10);
 
     /* ---------------- 詳細の紙 ----------------
@@ -701,7 +701,7 @@
             repeat: src.repeat, repeatDays: src.repeatDays, repeatNth: src.repeatNth,
             repeatEvery: src.repeatEvery, memo: src.memo, flagged: src.flagged, minutes: src.minutes,
             lead: src.lead, shop: src.shop, icon: src.icon,
-            kind: src.kind, side: src.side, endDay: src.endDay, repeatWeeks: src.repeatWeeks, act: src.act, social: src.social,
+            kind: src.kind, side: src.side, endDay: src.endDay, repeatWeeks: src.repeatWeeks, act: src.act, social: store.linkTwin(src.social),
             // 手順は形だけ写して、済ませた印は落とします。
             subs: (src.subs || []).map((x) => ({ title: x.title })),
           });

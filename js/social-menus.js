@@ -11,7 +11,7 @@
   const KN = window.KN, U = KN.util;
   const L = () => KN.store.social, S = () => KN.screens.social, G = () => KN.socialLog, O = () => KN.socialOps, T = () => KN.socialTies;
   const V = () => KN.social, R = () => KN.socialRules, K = () => KN.socialKids;
-  const today = () => U.todayKey();
+  const today = () => U.todayKey(), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
   /** 写しの端末では直さない。空の候補は落とす。 */
   const menu = (f) => (...a) => (KN.store.replica() ? [] : f(...a).flat(2).filter(Boolean));
@@ -60,8 +60,15 @@
       else if (v) KN.ui.toast("すでに買うものにあります");
     });
   }
-  /** 行事の紙の準備の行。 */
-  const prep = menu((text, go) => [item("cart", "買うものに追加", () => buyFrom(text)), edit(go)]);
+  /** 「日時を決める」：daily に入れる。もう入れてあれば、その用事の紙。xs … [{ s 発生, x 準備（あれば） }]。 */
+  function when(xs, more) {
+    const { s, x } = xs[0], id = (x ? S().prepTie(s, x) : KN.socialTodo.tieOf(s.key)).todoId;
+    return item("calendar", id ? "日時を変更" : "日時を決める", () => (id ? KN.screens.todo.open(id) : KN.socialTodo.schedule(xs)), more);
+  }
+  /** 準備の一件（行事の紙の行と、daily の行・升）。xs は一件か、同じ日・同じ字の束。done … 完了（紙の行は丸があるので渡さない）。 */
+  const prep = menu((xs, done) => { const { s, x } = xs[0], on = S().prepOn(s, x);
+    return [done && item("check", "完了", done), !on && when(xs), item("cart", "買うものに追加", () => buyFrom(x.text)), xs.length === 1 && edit(() => S().prepSheet(s, x, () => {})),
+      KN.ui.delMenu(() => { const back = xs.map((o) => S().prepDrop(o.s, o.x)); return () => back.reverse().forEach((f) => f()); })]; });
   const give = (label, pre, more) => item("hand-gift", label, () => S().giftSheet(null, { direction: "given", ...pre }), more);
   const meetAt = (pre) => item("calendar", "会う予定を追加", () => G().meetSheet(null, { ...pre, planned: true }));
   /** 日だけを替える（暦の小窓）。write(日) は戻す関数を返す。 */
@@ -161,13 +168,13 @@
   const plan = menu((b, el) => {
     const open = (b.items || [b]).filter((x) => !x.done).map((x) => x.s), s = open[0], p = b.by !== "card" && s && s.personId && L().get("people", s.personId);
     if (!s) return [];
-    if (open.length > 1) return [ways(p), item("check", `${open.length}件を完了`, () => S().reactAll(open))];
+    if (open.length > 1) return [ways(p), item("check", `${open.length}件を完了`, () => S().reactAll(open)), when(open.map((x) => ({ s: x })))];
     const own = s.source === "manual" || s.source === "ai", keep = s.cardId === KN.socialView.KEEP, occ = R().OCCASION[s.cardId], write = S().writeOf(s);
     const more = s.giftId ? "もらった物を編集" : occ === "法事" ? "お供えを記録" : occ ? "贈り物を記録" : "帰省を追加", rec = own && L().get("suggestions", s.recId);
     return [ways(p),
       keep && s.personId ? metToday(s.personId) : null,
-      item("check", "完了", () => S().react(s, "done"), { line: true }),
-      item("clock", "あとで", () => S().react(s, "later"), { sub: `${U.formatDay(R().snoozeTo(s, today()))}に表示` }),
+      /* 近い三つは横一列（七つまでに収める）。 */
+      { cells: [item("check", "完了", () => S().react(s, "done")), item("clock", "あとで", () => S().react(s, "later"), { sub: `${md(R().snoozeTo(s, today()))}に表示` }), when([{ s }], { label: "日時" })] },
       !keep && write && item(s.giftId ? "edit" : "hand-gift", more, write),
       own ? [] : S().moreOf(s).map((k) => item(k.id === "nextYear" ? "calendar" : "minus", k.label, () => S().react(s, k.id))),
       rec ? [day(el, s.dueDate, (d) => { const w = { dueDate: d, ...(rec.startDate > d ? { startDate: today() } : {}) }, back = S().undoPatch(rec, w); L().update("suggestions", s.recId, w); return () => L().update("suggestions", s.recId, back); },

@@ -1,5 +1,5 @@
 /* social に切り替えた やること（docs/social/screen.md「切り替えた用事」）。記録は daily の一件のまま、ここは引いて見せるだけ（写さない・移さない）。
-   結びは やることの欄 `social: { personIds, householdId, about }`（store.js の linkField・todoLink）。紙・丸・長押しは daily の道をそのまま使う。
+   結びは やることの欄 `social: { personIds, householdId, about, of }`（store.js の linkField・todoLink）。紙・丸・長押しは daily の道をそのまま使う。
    socialLog の future・past には、頼まれたときだけ混ざる（{ todo: true }）——daily の重ね・知らせ・.ics・ぜんぶをさがす は、もう daily の側で持っている。 */
 (function () {
   "use strict";
@@ -42,10 +42,50 @@
       const next = r.done || r.archived || !r.due ? null : nextOf(r, t);
       const date = r.skipped ? null : r.done ? wentOn(r) : !r.archived && over(r, t) ? r.due : next && next >= t ? next : null;
       if (!date) continue;
-      const ln = KN.store.todoLink(r), personIds = ln.personIds.length ? ln.personIds : ln.householdId ? P.filter((p) => p.householdId === ln.householdId).map((p) => p.id) : [];
+      const ln = KN.store.todoLink(r);
+      if (ln.of && ln.of.includes("#")) continue;   // 準備（贈り物を決める）は、連絡したことにしない
+      const personIds = ln.personIds.length ? ln.personIds : ln.householdId ? P.filter((p) => p.householdId === ln.householdId).map((p) => p.id) : [];
       if (personIds.length) out.push({ personIds, date });
     }
     return out;
+  }
+
+  /* ---------------- 日時を決める（of＝その用事そのもの：発生の鍵か「鍵#準備の id」。束は改行でつなぐ） ---------------- */
+
+  const ofs = (r) => String((KN.store.todoLink(r) || {}).of || "").split("\n").filter(Boolean);
+  let tied = null;
+  /** 元の鍵 → { open まだの用事の id, done 済ませた用事の id }。やめた・できなかった・消したものは居ない＝元の行が戻る。 */
+  function ties() {
+    const v = KN.store.version();
+    if (tied && tied.v === v) return tied.m;
+    const m = new Map();
+    for (const r of linked()) if (r.social.of && !r.skipped && (r.done || !r.archived)) for (const k of ofs(r)) m.set(k, { ...m.get(k), [r.done ? "done" : "open"]: r.id });
+    tied = { v, m };
+    return m;
+  }
+  /** 提案と同じ欄で：済ませていれば status、まだなら todoId。 */
+  const tieOf = (key) => { const x = ties().get(key) || {}; return x.done ? { status: "done", todoId: null } : { todoId: x.open || null }; };
+  /** お礼・お返しの用事を済ませた（on）・戻したとき、贈り物の欄も一緒に。戻す関数を返す（動かすものが無ければ null）。store.toggleTodo から。 */
+  function advance(r, on) {
+    const back = [];
+    for (const k of ofs(r)) {
+      const [, id, part] = /\|g:([^|]+)\|(thanks|return)$/.exec(k) || [], g = id && L().get("gifts", id), key = part === "thanks" ? "thanks" : "returnStage";
+      if (!g || g.deletedAt || (on ? g[key] === "done" || g[key] === "skip" : g[key] !== "done")) continue;
+      const p = { [key]: on ? "done" : null }, was = S().undoPatch(g, p);
+      L().update("gifts", id, p);
+      back.push(() => L().update("gifts", id, was));
+    }
+    return back.length ? () => back.forEach((f) => f()) : null;
+  }
+  /** daily の紙を、題・相手・期限と結びを入れて開く。xs … [{ s 発生, x 準備（あれば） }]（一行に束ねたものは一件の用事に）。 */
+  function schedule(xs) {
+    const { s, x } = xs[0], t = KN.util.todayKey(), keep = s.cardId === KN.socialView.KEEP, at = s.date || s.dueDate, uniq = (a) => [...new Set(a.filter(Boolean))];
+    const gift = s.giftId && L().get("gifts", s.giftId), personIds = uniq(xs.flatMap((o) => (gift ? gift.personIds || [] : [o.s.personId]))), homes = uniq(xs.map((o) => !o.s.personId && o.s.householdId));
+    const limit = keep ? [] : [x && at && Number.isFinite(x.offsetDays) && shift(at, x.offsetDays), s.dueDate, s.recId && !s.dueDate ? null : at];
+    const own = s.giftId || s.recId && s.key.startsWith("rec:"), of = xs.flatMap((o) => (o.x ? [`${o.s.key}#${o.x.id}`] : o.s.giftId ? (o.s.giftIds || [o.s.giftId]).map((id) => o.s.key.replace(/\|g:[^|]+\|/, `|g:${id}|`)) : [o.s.key]));
+    D().openNew({ focus: false, due: t, deadline: limit.find((d) => d && d >= t) || null,
+      title: x ? `${x.text}（${s.title.replace(/（.*$/, "")}）` : keep ? `${s.name}に連絡` : S().sayOf(s).text,
+      social: { ...(personIds.length ? { personIds } : {}), ...(!personIds.length && homes.length === 1 ? { householdId: homes[0] } : {}), ...(own || keep ? {} : { about: aboutOf(s) }), ...(keep ? {} : { of: uniq(of).join("\n") }) } });
   }
 
   /* ---------------- 行事（about＝準備と同じ鍵「カード|対象」） ---------------- */
@@ -95,9 +135,14 @@
     li.addEventListener("click", (e) => { if (e.target.closest(".check") && D().held(r.id)) e.stopPropagation(); }, true);
     return li;
   }
-  /** 行事の紙の「準備」に出す行：まだの用事 → 済んだ用事（その回のぶんだけ＝行事の日の前後200日）。 */
+  /** 日時を決めた用事の一行（行事の紙の「日時」）。まだの用事が無ければ null。 */
+  function rowOfTie(s) {
+    const X = G().kit(), id = tieOf(s.key).todoId, x = id && future(X.t).find((y) => y.id === id);
+    return x ? row(x, X, { soon: true, day: true, bare: true }) : null;
+  }
+  /** 行事の紙の「準備」に出す行：まだの用事 → 済んだ用事（その回のぶんだけ＝行事の日の前後200日）。日時を決めた用事は、元の行（準備・「日時」）が言うので並べない。 */
   function rowsFor(s) {
-    const X = G().kit(), at = s.date || s.dueDate, mine = (x) => belongs(x.ln, s);
+    const X = G().kit(), at = s.date || s.dueDate, mine = (x) => belongs(x.ln, s) && !x.ln.of;
     const gone = past(X.t).filter((x) => mine(x) && at && x.date > shift(at, -200) && x.date < shift(at, 200));
     return [...future(X.t).filter(mine).sort((a, b) => String(a.date || "9").localeCompare(String(b.date || "9"))).map((x) => row(x, X, { soon: true, day: true, bare: true })),
       ...gone.map((x) => { const li = row(x, X, { bare: true }); li.classList.add("is-done"); return li; })];
@@ -135,7 +180,7 @@
     let about = ln.about;
     if (about && !occ.some((o) => o.id === about)) occ.unshift({ id: about, label: aboutName(ln) || "行事" });
     const body = node(html`<div class="sc-form sc-link"><div class="field is-wrap"><span class="field-label">だれ</span><div class="js-who"></div></div><div class="field is-wrap js-occ-f"><span class="field-label">行事</span><div class="js-occ"></div></div></div>`);
-    const put = () => set({ personIds: [...ids].filter((i) => !homes.has(i)), householdId: [...ids].find((i) => homes.has(i)) || null, about });
+    const put = () => set({ personIds: [...ids].filter((i) => !homes.has(i)), householdId: [...ids].find((i) => homes.has(i)) || null, about, of: ln.of });
     /* 家は一つだけ（あとから押したほう）。 */
     const onWho = () => { const hs = [...ids].filter((i) => homes.has(i)); if (hs.length > 1) ids.delete(hs[0]); put(); };
     S().fewChips(body.querySelector(".js-who"), [...S().whoItems(P), ...H.map((h) => ({ id: h.id, label: h.name }))], S().whoTop(P), { picked: ids, onChange: onWho, find: true });
@@ -144,5 +189,5 @@
     return KN.ui.sheet({ title: "social", content: body });
   }
 
-  KN.socialTodo = { isEv, future, past, seen, say, row, rowsFor, can, faceOf, nameOf, sig, pick };
+  KN.socialTodo = { isEv, future, past, seen, say, row, rowsFor, can, faceOf, nameOf, sig, pick, ties, tieOf, advance, schedule, rowOfTie };
 })();

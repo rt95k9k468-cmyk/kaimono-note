@@ -55,11 +55,17 @@
 
   let handle = null;
 
+  /* social の時刻つき予定（id は social:種類:id）。済・あとで は無いので、その予定の紙を開くだけ。 */
+  const plansFor = (ids) => (KN.socialDaily && (ids || []).some((id) => String(id).startsWith("social:"))
+    ? KN.socialDaily.alarms(KN.util.todayKey()).filter((a) => ids.includes(a.id)) : []);
+
   function open(ids) {
     const rows = (ids || []).map((id) => store.getTodo(id))
       .filter((t) => t && !t.done && !t.archived && !t.trace);
+    const plans = plansFor(ids);
     if (handle) { handle.close(); handle = null; }
-    if (!rows.length) {
+    if (!rows.length && plans.length === 1) return plans[0].open();
+    if (!rows.length && !plans.length) {
       if ((ids || []).length) KN.ui.toast("すでに完了しています");
       return null;
     }
@@ -136,8 +142,14 @@
       box.append(row);
     });
 
-    const first = rows[0];
-    const title = rows.length === 1 ? "時刻になりました" : first.time ? `${first.time} のやること` : "やること";
+    plans.forEach((a) => {
+      const row = node(html`<div class="due-row" data-id="${a.id}"><span class="due-time">${a.time}</span><span class="due-title">${a.title}</span><button type="button" class="btn btn-ghost due-open js-open">詳細を開く</button></div>`);
+      row.querySelector(".js-open").addEventListener("click", () => { if (handle) { handle.close(); handle = null; } setTimeout(a.open, 40); });
+      box.append(row);
+    });
+
+    const first = rows[0] || plans[0];
+    const title = rows.length + plans.length === 1 ? "時刻になりました" : first.time ? `${first.time} のやること` : "やること";
     handle = KN.ui.sheet({
       title,
       content: box,
@@ -161,7 +173,7 @@
     const d = new Date(at);
     const mins = d.getHours() * 60 + d.getMinutes();
     const m = (hm) => { const [h, mi] = String(hm).split(":").map(Number); return h * 60 + mi; };
-    return store.openTodos()
+    return [...store.openTodos(), ...(KN.socialDaily ? KN.socialDaily.alarms(KN.util.todayKey()) : [])]
       .filter((t) => t.due && t.time && KN.util.daysUntil(t.due) === 0
         && m(t.time) <= mins + 5 && m(t.time) >= mins - 30)
       .map((t) => t.id);

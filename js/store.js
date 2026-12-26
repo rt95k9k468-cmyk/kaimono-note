@@ -1273,15 +1273,24 @@
     if (typeof t.gbatch === "string" && t.gbatch) out.gbatch = t.gbatch;
     return out;
   }
-  /* social に切り替えた用事の結び `social: { personIds, householdId, about }`（docs/social/data.md「切り替えた用事」）。
-     持つものだけ返す（相手なしは空の {}）。about は準備と同じ鍵「カード|対象」。読めないものは欄ごと落とす。function 宣言。 */
+  /* social に切り替えた用事の結び `social: { personIds, householdId, about, of }`（docs/social/data.md「切り替えた用事」）。
+     持つものだけ返す（相手なしは空の {}）。about は準備と同じ鍵「カード|対象」、of は「日時を決める」で入れた元（発生の鍵か「鍵#準備の id」。束は改行でつなぐ）。
+     読めないものは欄ごと落とす。function 宣言。 */
   function linkField(v, keep) {
     if (!v || typeof v !== "object" || Array.isArray(v)) return {};
     const out = {}, ids = [...new Set((Array.isArray(v.personIds) ? v.personIds : []).filter((x) => typeof x === "string" && x))];
     if (ids.length) out.personIds = ids;
     if (typeof v.householdId === "string" && v.householdId) out.householdId = v.householdId;
     if (typeof v.about === "string" && v.about) out.about = v.about;
-    return { social: keep ? keepUnknown(v, out, ["personIds", "householdId", "about"]) : out };
+    if (typeof v.of === "string" && v.of) out.of = v.of;
+    return { social: keep ? keepUnknown(v, out, ["personIds", "householdId", "about", "of"]) : out };
+  }
+  /* 別の一件へ写すときの結び（複製・前に書いた題）：元（of）は連れていかない——写しを済ませて、元の行事まで済にしないため。function 宣言。 */
+  function linkTwin(v) {
+    if (!v) return null;
+    const out = JSON.parse(JSON.stringify(v));
+    delete out.of;
+    return out;
   }
   function cleanShelf(v) { return v === "wait" || v === "someday" ? v : null; }
   function cleanWaitFor(v) {
@@ -3263,7 +3272,7 @@
    *
    * @returns {{repeated: boolean, due: string|null, undo: () => void}}
    */
-  function toggleTodo(id) {
+  function toggleTodo(id, skip) {
     const before = getTodo(id);
     if (!before) return { repeated: false, due: null, undo: () => {} };
     const was = { done: before.done, doneAt: before.doneAt, due: before.due };
@@ -3316,21 +3325,26 @@
       }
     });
 
+    /* お礼・お返しの用事は、贈り物の欄も一緒に進める・戻す（social-todo.js の advance。「できなかった」では動かさない）。 */
+    const gave = !skip && !before.skipped && before.social && before.social.of && KN.socialTodo ? KN.socialTodo.advance(before, !was.done) : null;
     const doneId = was.done ? null : repeating ? (before.due ? traceId : null) : id;
     return {
       repeated: repeating,
       due: repeating ? due : null,
       /* 済ませた時刻を直すときの宛先（くり返しなら、その日に残した写し）。 */
       doneId,
-      undo: () => update((s) => {
-        const t = s.todos.find((x) => x.id === id);
-        if (!t) return;
-        t.done = was.done;
-        t.doneAt = was.doneAt;
-        t.due = was.due;
-        // 戻すなら、やった記録も一緒に取り消します。
-        if (traceId) s.todos = s.todos.filter((x) => x.id !== traceId);
-      }),
+      undo: () => {
+        update((s) => {
+          const t = s.todos.find((x) => x.id === id);
+          if (!t) return;
+          t.done = was.done;
+          t.doneAt = was.doneAt;
+          t.due = was.due;
+          // 戻すなら、やった記録も一緒に取り消します。
+          if (traceId) s.todos = s.todos.filter((x) => x.id !== traceId);
+        });
+        if (gave) gave();
+      },
     };
   }
 
@@ -3339,7 +3353,7 @@
   function skipTodo(id) {
     const before = getTodo(id);
     if (!before || before.done) return null;
-    const res = toggleTodo(id);
+    const res = toggleTodo(id, true);
     const target = res.repeated ? res.doneId : id;
     if (target) update((s) => { const t = s.todos.find((x) => x.id === target); if (t) t.skipped = true; });
     return { ...res, skipped: true, undo: () => { res.undo(); update((s) => { const t = s.todos.find((x) => x.id === id); if (t) t.skipped = false; }); } };
@@ -3466,7 +3480,7 @@
         // 手順は題だけ（済みの印は借りない）・予定｜やること・仕事｜くらし（F3 の T3）
         e.subs = (t.subs || []).map((x) => String(x.title || "").trim()).filter(Boolean);
         e.kind = t.kind === "event" ? "event" : null; e.side = t.side === "work" ? "work" : null;
-        e.social = t.social ? JSON.parse(JSON.stringify(t.social)) : null;
+        e.social = linkTwin(t.social);
       }
       seen.set(k, e);
     });
@@ -5653,9 +5667,9 @@
   /** やることの結び（無ければ null）。統合した人・家は残したほうへ寄せ、消した人・家は落として見せる（記録は書き換えない）。 */
   function todoLink(t) {
     if (!t || !t.social) return null;
-    const m = socialMoved(), raw = { personIds: [], householdId: null, about: null, ...socialCopy(t.social) }, x = m.size ? socialMove(raw, m).rec : raw;
+    const m = socialMoved(), raw = { personIds: [], householdId: null, about: null, of: null, ...socialCopy(t.social) }, x = m.size ? socialMove(raw, m).rec : raw;
     const live = (kind, id) => !!id && socialArr(kind).some((y) => y.id === id && !y.deletedAt);
-    return { personIds: x.personIds.filter((i) => live("people", i)), householdId: live("households", x.householdId) ? x.householdId : null, about: x.about };
+    return { personIds: x.personIds.filter((i) => live("people", i)), householdId: live("households", x.householdId) ? x.householdId : null, about: x.about, of: x.of };
   }
   /** from を into へ統合する。patch は残すほうへ足す欄だけ（何が変わったかは mergeBack に控え、分け直すときに戻す）。 */
   function socialMerge(kind, from, into, patch) {
@@ -6008,7 +6022,7 @@
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,
-    calPrefs, setCalPref, dietRange, setDietRange, fallsOn, fellOn, firstFallOn, todoLink,
+    calPrefs, setCalPref, dietRange, setDietRange, fallsOn, fellOn, firstFallOn, todoLink, linkTwin,
     archiveTodo, openTodos, todoClosedAt, todoPart, traceDays, toggleMark, usualKeyOf: (t) => usualKey(t),
     todosToAnnounce, markAnnounced,
     HEALTH_TYPES, MEAL_SLOTS,
