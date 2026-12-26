@@ -2546,7 +2546,7 @@
   function sheetDigest(day) {
     const st = store.get();
     return JSON.stringify([
-      day, todayKey(), face, weekMore, workOnly, laterOpen, doneOpen, TWO_COL.matches,
+      day, todayKey(), face, hours, weekMore, workOnly, laterOpen, doneOpen, TWO_COL.matches,
       TWO_COL.matches ? [facingPick, !!(KN.lock && KN.lock.hides("diary")), !!(KN.lock && KN.lock.hides("notes"))] : "",   // 見開き（構6）
       glanceCopyData && glanceCopyData.at, copyLaterOpen, [...copySent.keys()],   // PC の写し
       face !== "today" ? overOf(itemsOn(todayKey(), store.openTodos(), st.todos, todayKey()), nowMinute()) : day === todayKey() ? planNow() : "",   // 週・月は、終わった用事が替わるときだけ
@@ -2723,6 +2723,9 @@
   /* 週の面の頭の右の「仕事だけ」。端末ごと（記録にもバックアップにも入れない）。 */
   const WORK_KEY = "kaimono-note-todo-work";
   let workOnly = (() => { try { return localStorage.getItem(WORK_KEY) === "1"; } catch (_) { return false; } })();
+  /* 今日の面の見方：升か、時刻の高さか（帯の右の釦）。端末ごと（「仕事」と同じ）。 */
+  const HOURS_KEY = "kaimono-note-todo-hours";
+  let hours = (() => { try { return localStorage.getItem(HOURS_KEY) === "1"; } catch (_) { return false; } })();
   /* 終日の行の「今日は非表示」。端末ごとで今日だけ——記録は書き換えず（バックアップにも入れない）、日が替われば印ごと無効。 */
   const HIDE_KEY = "kaimono-note-todo-hidden";
   function hiddenToday() {
@@ -2987,6 +2990,8 @@
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
+        ${/* 押した先の姿の絵。今日の面だけ。仕事の左に置く（右だと、週へ移るたび「仕事」が動く）。 */""}
+        ${face === "today" ? html`<button type="button" class="wk-view" aria-label="${hours ? "ブロックで表示" : "スケジュールで表示"}">${icon(hours ? "tiles" : "clock")}</button>` : ""}
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
       </div>
     `);
@@ -2996,6 +3001,17 @@
         workOnly = !workOnly;
         try { if (workOnly) localStorage.setItem(WORK_KEY, "1"); else localStorage.removeItem(WORK_KEY); } catch (_) {}
         render();
+        return;
+      }
+      if (e.target.closest(".wk-view")) {
+        haptic();
+        hours = !hours;
+        try { if (hours) localStorage.setItem(HOURS_KEY, "1"); else localStorage.removeItem(HOURS_KEY); } catch (_) {}
+        KN.app.scrollerOf(root).scrollTop = 0;
+        render();
+        if (shownDay() === todayKey()) toNow();
+        const v = root.querySelector(".wk-view");
+        if (v) v.focus({ preventScroll: true });
         return;
       }
       const b = e.target.closest(".seg-btn");
@@ -4885,6 +4901,7 @@
       return tileRow(items[k], day, { role, now: nowMin, past: T.past.includes(k) && !closedIt(items[k]) });
     };
     const fill = fillableDay(day, rows) ? fillButton(day) : null;
+    if (hours && !rest) return hourBoard({ sec, list, day, items, plans, T, tileAt, put, fill, nowMin, endMin: plan.endMin, startMin: P.toMin(s.dayStart || "07:00"), lay });
     if (rest) put(restRow(rest));
     if (T.live != null) put(tileAt(T.live, "live"));
     if (T.next != null) put(tileAt(T.next, "next"));
@@ -4899,6 +4916,45 @@
       const run = list.querySelector(".tl-run");
       if (run) KN.util.setVar(run, "--run", runOf(items[T.live], min));
       return lay(min).key !== T.key;
+    };
+    wireDrag(list, day);
+    return sec;
+  }
+
+  /** 時刻の高さに並べた今日の面（スケジュール）。時刻のある升だけが物差し（openRule と同じ 1分＝1px・同じ列）の上に立ち、
+      時刻の無いものは、その下に升のまま——決めていない用事に時刻を言い切らない。升は同じ物なので、紙・丸・小窓・運ぶ手つきも同じ。 */
+  function hourBoard({ sec, list, day, items, plans, T, tileAt, put, fill, nowMin, endMin, startMin, lay }) {
+    const P = KN.plan, isToday = nowMin != null, floor = (m) => Math.floor(m / 60) * 60;
+    const at = [...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), untilMin: P.toMin(x.time) })),
+      ...items.map((it, k) => (it.fixed ? { id: k, atMin: it.atMin, untilMin: it.untilMin } : null)).filter(Boolean)];
+    /* 今日は、いま（か、まだの用事のいちばん早いもの）から。ほかの日は一日の始まりから。終わりは一日の終わりまで、少なくとも6時間。 */
+    const range = (min) => {
+      const to = Math.min(1440, Math.ceil(Math.max(endMin || 0, (min || 0) + 60, ...at.map((x) => Math.max(x.untilMin, x.atMin + BLOCK_MIN))) / 60) * 60);
+      return [Math.max(0, Math.min(floor(Math.min(isToday ? min : startMin, ...at.map((x) => x.atMin))), to - 360)), to];
+    };
+    const [from, to] = range(nowMin), on = new Set(at.map((x) => x.id));
+    sec.classList.add("is-hours");
+    list.style.setProperty("--span", String(to - from));
+    for (let h = from; h < to; h += 60) list.append(freeRow(node(html`<li class="tl-hour" style="--at:${h - from}"><b aria-hidden="true">${h / 60}</b></li>`), day, h));
+    const nowEl = isToday ? node(html`<li class="tl-hour-now" aria-hidden="true" style="--at:${nowMin - from}"><b>${tlClock(P.toTime(nowMin))}</b></li>`) : null;
+    if (nowEl) list.append(nowEl);
+    const cells = new Map(KN.tlLayout.lanes(at.map((x) => ({ ...x, untilMin: Math.max(x.untilMin, x.atMin + BLOCK_MIN), known: true }))).map((c) => [c.id, c]));
+    const role = (k) => (k === T.live ? "live" : k === T.next ? "next" : T.stars.includes(k) ? "star" : "");
+    [...at].sort((a, b) => a.atMin - b.atMin).forEach((x) => {
+      const li = tileAt(x.id, role(x.id)), c = cells.get(x.id), h = Math.min(to - x.atMin, Math.max(BLOCK_MIN, x.untilMin - x.atMin)) - 2;
+      li.querySelectorAll(":scope > .tl-subs, .tl-run").forEach((e) => e.remove());   // 過ぎた長さは いまの線が言う。手順は紙で（下へ開くと、用事から離れる）
+      li.classList.add("is-at");
+      if (c.of > 1) li.classList.add("is-thin");
+      li.style.cssText += `;--at:${x.atMin - from};--h:${h};--lane:${c.lane};--of:${c.of}`;
+      list.append(li);
+    });
+    [T.live, T.next, ...T.stars, ...T.rest, ...T.loose, ...T.last].filter((k) => k != null && !on.has(k)).forEach((k) => put(tileAt(k, T.stars.includes(k) ? "star" : "")));
+    if (fill) put(freeRow(freeTile(null, nowMin, fill), day, null));
+    if (isToday) sec.__at = (min) => {
+      list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
+      KN.util.setVar(nowEl, "--at", String(min - from));
+      nowEl.firstChild.textContent = tlClock(P.toTime(min));
+      return lay(min).key !== T.key || range(min).join() !== `${from},${to}`;
     };
     wireDrag(list, day);
     return sec;
@@ -4998,7 +5054,7 @@
 
       const id = row.dataset.todoId || row.dataset.id, at = !week ? day : row.matches(".wk-band") ? wkDayAt(list, e.clientY) : row.closest(".wk-evs").dataset.day;
       const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, r = lineOf(row).getBoundingClientRect();
-      const corner = row.dataset.at != null && x0 >= r.right - CORNER && y0 >= r.bottom - CORNER;
+      const corner = row.dataset.at != null && x0 >= r.right - CORNER && y0 >= r.bottom - Math.min(CORNER, r.height / 2);   // 低い塊（スケジュール）は下の半分
       /* 持ち上がるのは長押しの途中。iPhone は触れる前の音を出さないので、音の口は今開ける。 */
       KN.motion.wakeSound();
       let timer = setTimeout(() => { timer = null; KN.motion.take(null, pid); lift(row, id, list, at, { x0, y0, corner }); }, DRAG_HOLD);
@@ -6035,9 +6091,11 @@
     if (!root) return;
     keepAim++;
     if (!oneDay() || face !== "today") return;
-    const sc = KN.app.scrollerOf(root);
-    if (sc.scrollTop < 1) return;
-    if (glide === true) KN.app.glideTo(sc, 0); else sc.scrollTop = 0;   // 席の二度押しだけ滑らせる（rAF の時刻は true でない）
+    const sc = KN.app.scrollerOf(root), line = hours && root.querySelector(".day-slide:not(.is-peek) .tl-hour-now");
+    /* スケジュールは、いまの線が見える所まで（紙の上の4割に入っていれば頭のまま）。 */
+    const y = line ? Math.max(0, Math.round(line.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight * 0.4)) : 0;
+    if (Math.abs(sc.scrollTop - y) < 1) return;
+    if (glide === true) KN.app.glideTo(sc, y); else sc.scrollTop = y;   // 席の二度押しだけ滑らせる（rAF の時刻は true でない）
   }
 
   /* daily（席3）の席をもう一度押したら「いま」へ：今日の面の今日でなければそこへ、居れば「いま」へ滑らせる。

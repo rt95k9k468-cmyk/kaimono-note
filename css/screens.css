@@ -2867,6 +2867,11 @@ a.btn { text-decoration: none; }
 .wk-work { position: relative; flex: none; min-width: 44px; height: 36px; margin: 0 calc(-10px / var(--fs-k)) 0 auto; padding: 0 calc(10px / var(--fs-k)); color: var(--c-text-2); font: var(--fw-regular) var(--fs-md) / 1 var(--font); white-space: nowrap; }
 .wk-work::after { content: ""; position: absolute; inset: -6px 0; }
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
+/* 升 ⇄ スケジュール（今日の面だけ）。仕事の左。 */
+.wk-view { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 48px; margin-left: auto; color: var(--c-text-2); }
+.wk-view svg { width: var(--ico); height: var(--ico); }
+.wk-view:active { opacity: var(--press-fade); }
+.wk-view + .wk-work { margin-left: 0; }
 /* 日記の筆：札の行の右の端（三つの面とも同じ所）。絵の右の縁が字の列の端。 */
 /* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の小さい升（docs/todo-timeline.md「週と月」）。
    大きな見出しは 今週・来週・これから（月の面は「◯月」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
@@ -4309,6 +4314,26 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-rule-flag.is-under { top: 0; bottom: auto; }
 .tl-rb.is-size > .tl-rule-flag { bottom: 0; width: var(--axis); font: var(--fw-bold) calc(19px * var(--fs-k)) / 1.1 var(--font); word-break: keep-all; }
 .tl-rule-flag > small { display: block; margin-top: 4px; font: var(--fw-bold) var(--fs-sm) / 1 var(--font); }
+/* ---- スケジュール（今日の面の、もう一つの見方。js の hourBoard） ----
+   升がそのまま時刻の高さに立つ。寸法・列・線は上の物差し（.tl-rule）と同じ——持ち上げて開いた拍に、塊が跳ばない。 */
+.is-hours > .tl-list { --axis: calc(var(--gut) + var(--col)); position: relative; padding-top: calc(var(--span) * 1px + var(--sp-4)); }
+.tl-hour, .tl-hour-now, .is-hours > .tl-list > .tl-tile.is-at { position: absolute; top: calc(var(--at) * 1px); }
+.tl-hour { left: 0; right: 0; height: 60px; box-sizing: border-box; border-top: 1px solid var(--c-border); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tl-hour > b { display: block; padding: 6px 0 0 var(--gut); font: var(--fw-bold) var(--fs-lg) / 1 var(--font-num); color: var(--c-text-2); }
+.tl-hour-now { left: 0; right: 0; border-top: 2px solid var(--c-text); pointer-events: none; }
+.tl-hour-now > b { position: absolute; left: var(--gut); bottom: 0; padding: 3px 0; background: var(--c-sheet); font: var(--fw-bold) var(--fs-md) / 1 var(--font-num); }
+.is-hours > .tl-list > .tl-tile.is-at { left: calc(var(--axis) + (100% - var(--axis)) / var(--of) * var(--lane)); width: calc((100% - var(--axis)) / var(--of) - 2px); height: calc(var(--h) * 1px); grid-template-columns: minmax(0, 1fr); }
+.tl-tile.is-at > .item.tl-item { flex-direction: row; align-items: flex-start; gap: var(--sp-2); min-height: 0; height: 100%; padding: min(8px, max(0px, (var(--h) * 1px - 26px) / 2)) 10px 0 12px; overflow: clip; }
+.tl-tile.is-at > .tl-item > .tl-ico { flex: none; width: 26px; height: 26px; --ch: 22px; }
+/* 丈に入らない行（時刻・あと）は、切れ端を見せず丸ごと隠す：縦に折り返して、隣の列ごと切る。 */
+.tl-tile.is-at > .tl-item > .tl-open { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; display: flex; flex-flow: column wrap; place-content: flex-start; overflow: clip; }
+.tl-tile.is-at > .tl-item > .tl-open > * { flex: none; width: 100%; }
+.tl-row.tl-tile.is-at > .tl-item .item-name { order: -1; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 26px; }
+.tl-tile.is-at .item-name wbr { display: none; }   /* 折り目が残ると、nowrap でも「…」なしで切れる */
+.tl-tile.is-at > .tl-item > :is(.tl-fav, .check, .tl-who) { position: relative; right: auto; top: auto; bottom: auto; flex: none; margin: 2px 0 0; }
+.tl-tile.is-at > .tl-item > .tl-who { order: 1; margin: 1px 0 0; }
+.tl-tile.is-at > .tl-item > .check { order: 2; }
+.tl-tile.is-at > .tl-item > :is(.tl-tail, .tl-subs-chip), .tl-tile.is-thin > .tl-item > :is(.tl-ico, .tl-who, .tl-fav) { display: none; }
 /* 日付と時刻を手放す所。いつも見えている（前は紙の下の欄まで送らないと届かなかった）。 */
 .tl-rule-any { flex: none; display: grid; place-items: center start; height: 48px; padding: 0 var(--gut); border-top: 1px solid var(--c-text); font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text); }
 .tl-rule-any.is-aim { background: var(--c-primary-fill); color: var(--c-text-on); }

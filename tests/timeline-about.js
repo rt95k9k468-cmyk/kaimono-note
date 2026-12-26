@@ -6,6 +6,7 @@
    - 済ませたものは板の頭に印。空きは30分以上でいちばん手前の一つ
    - 開いたまま時計が進んで始まり・終わりをまたいだら、並び直す
    - 一日の帯は、設定で選んだときだけ。立つのは時刻の決まった用事だけ、字は 6・12・18
+   - スケジュール（帯の釦）：時刻のある用事だけが時刻の高さに立ち、ほかは下に升のまま。端末に残り、記録は変えない
    `SHOTS=<置き場>` で撮る。 */
 const { open, checker } = require("./lib");
 
@@ -36,8 +37,72 @@ const read = (page) => page.evaluate(() => {
     stripSay: strip ? strip.querySelector("[aria-label]").getAttribute("aria-label") : "" };
 });
 
+/* 升 ⇄ スケジュール。別の窓で同時に流し、最後に待つ。 */
+async function schedule(c) {
+  const { page, browser, errors } = await open({ before: async (ctx, p) => { await p.clock.setFixedTime(at(10, 20)); } });
+  const rest = (ms = 500) => page.waitForTimeout(ms), store = () => page.evaluate(() => JSON.stringify([KN.store.get().todos, KN.store.get().settings]));
+  await page.evaluate((day) => {
+    const A = (o) => KN.store.addTodo({ due: day, ...o });
+    A({ title: "朝の会議", time: "09:00", minutes: 30 }); A({ title: "資料をまとめる", time: "10:00", minutes: 60 });
+    A({ title: "打ち合わせ", time: "13:00", kind: "event", minutes: 60 }); A({ title: "電話を折り返して日を決める", time: "13:30", minutes: 15 });
+    A({ title: "洗濯" }); A({ title: "母に電話" });
+    KN.app.showScreen("todo");
+  }, DAY);
+  await rest(700);
+  const look = () => page.evaluate(() => {
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), list = S.querySelector(".tl-list"), T = list.getBoundingClientRect().top, b = document.querySelector("#screen-todo .wk-view");
+    const R = (e) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top - T), w: Math.round(r.width), h: Math.round(r.height) }; };
+    const tiles = [...list.querySelectorAll(":scope > .tl-tile")].map((li) => {
+      const box = li.getBoundingClientRect(), name = li.querySelector(".item-name");
+      /* 見えている字の行が、塊の縁で切れていないか。 */
+      const cut = [...li.querySelectorAll(".tl-open > *")].filter((e) => { const r = e.getBoundingClientRect(); return e.textContent && r.width && r.left < box.right - 1 && r.bottom > box.bottom + 1; }).length;
+      return { title: name.textContent.trim(), at: li.matches(".is-at"), cut, short: name.scrollWidth > name.clientWidth, dots: getComputedStyle(name).textOverflow, check: !!li.querySelector(".check"), ...R(li), over: Math.round(li.querySelector(".tl-item").getBoundingClientRect().right - box.right) };
+    });
+    const first = list.querySelector(".tl-hour"), now = list.querySelector(".tl-hour-now");
+    return { say: b && b.getAttribute("aria-label"), tiles, head: first && first.textContent.trim(), now: now && { t: now.textContent, y: R(now).y }, free: /空き/.test(list.textContent),
+      under: now ? now.compareDocumentPosition(list.querySelector(".is-at")) & 4 : 0, work: Math.round(document.querySelector("#screen-todo .wk-work").getBoundingClientRect().left) };
+  });
+  const T = (r, t) => r.tiles.find((x) => x.title.startsWith(t)) || {}, before = await store();
+  const r0 = await look();
+  await page.click(".wk-view"); await rest();
+  const r1 = await look(), hour = (t) => T(r1, t).y - T(r1, "朝の会議").y;
+  c.check("スケジュール：釦で替わり、時刻のある用事だけが時刻の高さに立つ（1分＝1px）", r0.say === "スケジュールで表示" && r1.say === "ブロックで表示" && !r0.tiles.some((x) => x.at)
+    && r1.tiles.filter((x) => x.at).length === 4 && r1.head === "9" && hour("資料") === 60 && hour("打ち合わせ") === 240 && hour("電話を") === 270 && T(r1, "資料").h === 58, JSON.stringify([r0.say, r1]));
+  c.check("スケジュール：時刻の無い用事は、その下に升のまま。空きは言わない", ["洗濯", "母に"].every((t) => !T(r1, t).at && T(r1, t).y >= 540 && T(r1, t).h > 80) && !r1.free && r0.free, JSON.stringify(r1.tiles));
+  c.check("スケジュール：重なる用事は列に。字の行は途中で切れず、長い題は「…」。丸はどれにも", T(r1, "電話を").x >= T(r1, "打ち合わせ").x + T(r1, "打ち合わせ").w && T(r1, "電話を").short
+    && r1.tiles.filter((x) => x.at).every((x) => !x.cut && x.over <= 0 && x.check && x.dots === "ellipsis"), JSON.stringify(r1.tiles));
+  await page.clock.setFixedTime(at(10, 45)); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await rest();
+  const r2 = await look();
+  c.check("スケジュール：いまの線は塊の後ろで、時計といっしょに下りる", r1.now.t === "10:20" && r1.now.y === 80 && r2.now.t === "10:45" && r2.now.y === 105 && !!r1.under, JSON.stringify([r1.now, r2.now, r1.under]));
+  c.check("スケジュール：見方を替えても、記録と設定は変わらない", (await store()) === before);
+  /* 運ぶ：持ち上げて開いた物差しの上で、塊は同じ幅。60px 下で離すと1時間あと。 */
+  const p = await page.evaluate(() => { const r = [...document.querySelectorAll("#screen-todo .tl-tile.is-at")].find((e) => e.textContent.includes("資料")).getBoundingClientRect(); return { x: r.left + 60, y: r.top + 20, l: r.left }; });
+  await page.mouse.move(p.x, p.y); await page.mouse.down(); await rest(600); await page.mouse.move(p.x, p.y + 30, { steps: 4 }); await rest(300);
+  const block = await page.evaluate(() => { const e = document.querySelector(".tl-rule .tl-rb"); return e && e.getBoundingClientRect().left; });
+  await page.mouse.move(p.x, p.y + 60, { steps: 4 }); await page.mouse.up(); await rest(700);
+  const time = await page.evaluate(() => KN.store.get().todos.find((t) => t.title === "資料をまとめる").time), r3 = await look();
+  c.check("スケジュール：長押しで運べて、離すとその時刻に立つ（塊の左は動かない）", time === "11:00" && Math.abs(block - p.l) < 1.5 && T(r3, "資料").y - T(r3, "朝の会議").y === 120, JSON.stringify([time, block, p.l, T(r3, "資料")]));
+  await page.click('#screen-todo .tl-tile.is-at:has(.item-name) .check'); await rest(1600);
+  const done = await page.evaluate(() => KN.store.get().todos.filter((t) => t.done).map((t) => t.title).join()), r4 = await look();
+  c.check("スケジュール：丸で済ませると板から消える", done === "朝の会議" && !T(r4, "朝の会議").title, JSON.stringify([done, r4.tiles.map((x) => x.title)]));
+  /* 週・月には釦が無く、「仕事」は動かない。読み直しても見方は残る。もう一度押すと升へ。 */
+  await page.click('#screen-todo [data-face="week"]'); await rest();
+  const wk = await page.evaluate(() => [!!document.querySelector("#screen-todo .wk-view"), Math.round(document.querySelector("#screen-todo .wk-work").getBoundingClientRect().left)]);
+  await page.click('#screen-todo [data-face="today"]'); await rest();
+  await page.reload(); await page.waitForFunction(() => window.KN && KN.app && KN.store); await page.evaluate(() => KN.app.showScreen("todo")); await rest(700);
+  const r5 = await look(); await page.click(".wk-view"); await rest(); const r6 = await look();
+  c.check("スケジュール：週には釦が無く「仕事」は同じ所。読み直しても残り、もう一度で升へ", !wk[0] && wk[1] === r1.work && r5.say === "ブロックで表示" && r5.tiles.some((x) => x.at) && !r6.tiles.some((x) => x.at)
+    && (await page.evaluate(() => localStorage.getItem("kaimono-note-todo-hours"))) === null, JSON.stringify([wk, r1.work, r5.say, r6.say]));
+  /* 狭い幅と大きな字：帯は一段のまま、右へあふれない。 */
+  await page.setViewportSize({ width: 320, height: 700 }); await page.evaluate(() => document.documentElement.style.setProperty("--fs-k", "1.3")); await rest();
+  const tight = await page.evaluate(() => { const [s, v, k] = [".seg", ".wk-view", ".wk-work"].map((q) => document.querySelector(`#screen-todo .wk-faces ${q}`).getBoundingClientRect()); return [Math.round(v.left - s.right), Math.round(k.left - v.right), Math.round(innerWidth - k.right), Math.round(Math.abs((v.top + v.bottom) - (k.top + k.bottom)))]; });
+  c.check("スケジュールの釦：320px・大きな字でも帯は一段", tight[0] >= 0 && tight[1] >= 0 && tight[2] >= 0 && tight[3] <= 4, JSON.stringify(tight));
+  c.check("スケジュール：エラーなし", !errors.length, errors.join("\n"));
+  await browser.close();
+}
+
 (async () => {
-  const c = checker("timeline-about");
+  const c = checker("timeline-about"), hoursView = schedule(c).catch((e) => c.check("スケジュール：台本が最後まで走る", false, String(e && e.stack || e).slice(0, 400)));
   const { browser, page, errors } = await open({ before: async (cx, p) => { await p.clock.setFixedTime(at(10, 12)); } });
   await page.evaluate(({ day, was }) => {
     const s = KN.store;
@@ -191,6 +256,6 @@ const read = (page) => page.evaluate(() => {
   c.check("昨日：済んだ升は灰で済ませた時刻、まだの升は灰にしない", find("買い足し").tail === "14:20" && / is-done/.test(find("買い足し").cls) && find("面談").tail === "13:50" && !/is-(past|done)/.test(find("体操").cls), JSON.stringify([find("買い足し"), find("体操").cls]));
 
   c.check("エラーなし", !errors.length, errors.join("\n"));
-  await browser.close();
+  await browser.close(); await hoursView;
   c.done();
 })();
