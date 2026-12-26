@@ -743,7 +743,7 @@
     /* 押した行（時間割・これから・一覧）。紙はその行から広がって出て、閉じるとその行へ縮んで
        戻る（ui.js の growCard）。 */
     const rowEl = editing && from ? from.closest(".tl-row, .item-wrap") : null;
-    /* 頭へ飛ぶのは、行に見えている絵。左の列が時刻の行（絵を持たない）からは飛ばさない。 */
+    /* 頭へ飛ぶのは、升・行に見えている絵。 */
     const icoOf = (row) => { const e = row && row.querySelector(".tl-ico"); return e && e.getClientRects().length ? e : null; };
     const pill = from ? icoOf(from.closest(".tl-row")) : null;
     const handle = KN.ui.sheet({
@@ -2225,7 +2225,7 @@
         </span>
         ${/* 一覧（棚）だけ：丸そのものを押すと、詳細の紙を経由せずアイコン
               選びへ直行します——買うものの一覧（screen-list.js の js-emoji）
-              と同じ揃え。今日の表の絵（.tl-ico）は詳細の紙のまま。 */""}
+              と同じ揃え。今日の升の絵（.tl-ico）は詳細の紙のまま。 */""}
         <button type="button" class="todo-mark-btn js-icon-pick" aria-label="${t.title} のアイコンを選択">
           ${todoMark(t)}
         </button>
