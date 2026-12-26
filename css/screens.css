@@ -5539,7 +5539,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 button.sc-cand { cursor: var(--cur); }
 button.sc-cand:active { opacity: var(--press-fade); }
 .sc-cand > .sc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sc-cand .sc-row-text { font-size: var(--fs-row); font-weight: 700; }
+.sc-cand .sc-row-text { font-size: var(--fs-row); font-weight: var(--fw-bold); }
 .sc-cand .sc-tag { font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-cand > svg { flex: none; color: var(--c-text-3); }
 .sc-cand > .sc-end { flex: none; max-width: 45%; font-size: var(--fs-sub); color: var(--c-text-2); text-align: end; }
