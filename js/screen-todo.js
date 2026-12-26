@@ -2947,7 +2947,7 @@
   /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
      （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
   const wkTile = (o) => html`
-    <button type="button" class="wk-ev ${o.cls || ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n">${foldTitle(o.title)}</span></button>`;
+    <button type="button" class="wk-ev ${o.cls || ""} ${[...String(o.title)].length > 10 ? "is-long" : ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n">${foldTitle(o.title)}</span></button>`;
 
   /** 今日の行で、もう終わった時刻つきの用事（今日の升の「過ぎてまだ」と同じ数え方）。 */
   const overOf = (rows, min) => KN.tlLayout.tiles(rows.filter((t) => t.time).map((t) => ({ id: t.id, atMin: KN.plan.toMin(t.time),
@@ -2960,7 +2960,7 @@
     const put = (at, o) => out.push({ at, o });
     const of = (t, say, cls = "") => ({ title: t.title, art: tileArt(t), say, flip: `${k}:${t.id}`, attrs: html`data-id="${t.id}"`,
       cls: `js-open ${t.kind === "event" ? "is-ev" : ""} ${t.flagged && !gone && !cls ? "is-star" : ""} ${gone || over.has(t.id) ? "is-past" : ""} ${cls}` });
-    starts.forEach((t) => put(0, of(t, `〜${md(t.endDay)}`)));
+    starts.forEach((t) => put(0, of(t, `〜${md(t.endDay)}`, "is-span")));
     rows.forEach((t) => put(t.time ? KN.plan.toMin(t.time) : t.kind === "event" ? 0 : t.flagged ? 2000 : 2001, of(t, t.time ? tlClock(t.time) : "")));
     dues.forEach((t) => put(3000, of(t, "期限", "is-due")));
     marks.forEach((m) => put(m.kind !== "own" ? 4000 : m.time ? KN.plan.toMin(m.time) : 0, { title: m.title + (m.name ? ` ${m.name}` : ""), say: m.kind === "prep" ? "準備" : m.time ? tlClock(m.time) : "",
@@ -3347,7 +3347,7 @@
     }
     tickToday(list, days.get(today) || []);
     // 見出しは週の面と同じ形（題・まとめ・›）。
-    el.append(node(html`<h2 class="wk-h is-top"><span>${m + 1}月の予定</span>${wkSum(tally)}<button type="button" class="wk-next" data-day="${monthStep(from, 1)}" aria-label="次の月">${icon("chevron")}</button></h2>`), list);
+    el.append(node(html`<h2 class="wk-h is-top"><span>${m + 1}月</span>${wkSum(tally)}<button type="button" class="wk-next" data-day="${monthStep(from, 1)}" aria-label="次の月">${icon("chevron")}</button></h2>`), list);
     el.addEventListener("click", (e) => {
       const sc = e.target.closest(".js-social");
       if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }

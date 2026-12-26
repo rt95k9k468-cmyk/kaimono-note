@@ -1,15 +1,12 @@
-/* 仕事の予定とやること・段3（docs/todo-items.md「仕事の予定とやること」）。
+/* 仕事の予定とやること・段3（docs/todo-items.md「仕事の予定とやること」）と、週の面の升（docs/todo-timeline.md「週と月」）。
 
-   やることの紙の頭に「今日｜週」。開いたときは週。週の面は上の暦が見ている週の中身で、
-   期限（今週と過ぎたもの・赤くしない）→ 今週（今週の印・5行まで・ほかは畳む）→ 七日の行
-   （予定とやることの時刻と名前・またがる予定は帯・毎日のくり返しは出さない・過ぎた日は予定だけ薄く）→ 来週の七日 →
-   これから（畳む・開くと 待つ・いつか も）。頭の右に「仕事だけ」（端末ごと＝localStorage・記録に書かない）。
-   席をもう一度押しても行き来。日を押せばその日の面。払えば次の週。頭の札（期限切れ）はどちらの面にも出さない。
+   やることの紙の頭に「今日｜週」。開いたときは週。週の面は上の暦が見ている週の中身で、今週（題の右にまとめ）→ 七日の行 →
+   期限（今週と過ぎたもの・赤くしない）→ やること（今週の印・5行まで・ほかは畳む）→ 来週の七日 → これから（畳む・開くと
+   待つ・いつか も）。頭の右に「仕事だけ」（端末ごと＝localStorage・記録に書かない）。日を押せばその日の面。払えば次の週。
+   日の行は小さい升：絵・右肩の一言・題。終日 → 時刻の順 → 時刻なし（星が先）→ 期限。地の濃さが役（今日の升と同じ色）。
+   またがる予定は帯・毎日のくり返しは出さない。過ぎた日も畳まず低い升で（いつも七行）、今日は日付の列を塗り、終わった用事は灰に。
    日の過ぎたまだのやることは、書き換えずに今週へ（七日の行の過ぎた日には出さない・決めごと1）。
-   右下の＋は一行（キーボードは勝手に出さない・R4 の札。時刻があれば予定、日が今週なら今週の印、無ければこれから）。
-   七日は一日一枚の札（見本の週・10月19日）：週の幅（› で次の週）・締切もその日の札に・予定の数と作業時間のまとめ。
-   10月25日（利用者「週が本当に見づらい」）：大きな見出しは 今週・来週・これから だけ（期限・やること＝今週の印は今週の中の
-   小見出し）。まとめは見出しのすぐ下の一行（色の見方を兼ねる）。今週の過ぎた日は送って隠さず畳む（押せば開く）。
+   右下の＋は紙。一行の読み（weekAdd）は受け箱の取り込みが使う（時刻があれば予定、日が今週なら今週の印、無ければこれから）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/work-week-face.js */
 const { open, checker } = require("./lib");
@@ -47,7 +44,7 @@ const { open, checker } = require("./lib");
     return {
       pressed: (scr.querySelector('.wk-faces .seg-btn[aria-pressed="true"]') || {}).textContent,
       week: wk ? wk.dataset.week : null,
-      heads: txt(".wk-h"),
+      heads: [...scr.querySelectorAll(".wk-h")].map((e) => e.firstChild.textContent.trim()), range: txt(".wk-range"),
       rows: txt(".wk > .wk-list .wk-row .wk-name"),
       later: txt(".wk-later .wk-row .wk-name"),
       laterFacts: txt(".wk-later .wk-row .wk-fact"),
@@ -60,8 +57,7 @@ const { open, checker } = require("./lib");
         names: [...e.querySelectorAll(".wk-n")].map((n) => n.textContent) })),
       bands: [...scr.querySelectorAll(".wk-band")].map((b) => ({ t: b.getAttribute("aria-label"), row: b.style.gridRow })),
       big: [...scr.querySelectorAll(".wk .wk-h:not(.is-sub)")].map((e) => e.firstChild.textContent.trim()),
-      sum: txt(".wk-sum"), sumAt: !!scr.querySelector(".wk > .wk-h + .wk-sum"),
-      past: (scr.querySelector(".wk-past") || {}).textContent || "", pastOpen: (scr.querySelector(".wk-past") || { getAttribute: () => null }).getAttribute("aria-expanded"),
+      sum: txt(".wk-sum"), sumAt: !!scr.querySelector(".wk > .wk-h.is-top > .wk-sum"),
       dues: [...scr.querySelectorAll(".wk-ev.is-due")].map((e) => e.closest(".wk-evs").dataset.day + ":" + e.querySelector(".wk-n").textContent),
       road: !!scr.querySelector(".todo-day"),
       dayOf: (scr.querySelector(".todo-day") || {}).dataset ? scr.querySelector(".todo-day")?.dataset.day : null,
@@ -72,24 +68,18 @@ const { open, checker } = require("./lib");
 
   let a = await look();
   c.check("開いたときは週", a.pressed === "週" && !!a.week && !a.road, JSON.stringify(a));
-  c.check("見出しは 今週 → 期限 → やること → 来週 → これから（数は出さない）",
-    JSON.stringify(a.heads.map((h) => h.replace(/\d.*$|選択$/, ""))) === JSON.stringify(["今週", "期限", "やること", "来週", "今後のやること"])
-    && /10月19日〜25日/.test(a.heads[0]) && /10月26日〜11月1日/.test(a.heads[3]), JSON.stringify(a.heads));
+  c.check("見出しは 今週 → 期限 → やること → 来週 → これから（日付の幅は来週だけ。今週はすぐ上の暦が言う）",
+    a.heads.join() === "今週,期限,やること,来週,今後のやること" && a.range.join() === "10月26日〜11月1日", JSON.stringify([a.heads, a.range]));
   c.check("大きな見出しは 今週・来週・これから だけ（期限・やることは今週の中の小見出し）",
     JSON.stringify(a.big) === JSON.stringify(["今週", "来週", "今後のやること"]), JSON.stringify(a.big));
   c.check("期限は日まで（赤くしない）", a.rows[0] === "経費の精算" && /23日（金）まで/.test(a.facts[0]) && !a.red, JSON.stringify(a.facts));
   c.check("今週のやることは5行まで・ほかは畳む", a.rows.length === 6 && a.more[0] === "ほか3件", JSON.stringify([a.rows, a.more]));
-  c.check("今週の過ぎた日は畳む（今日からの五日と来週の七日・畳みに日付の幅）",
-    a.days === 12 && a.past === "過去の日19日〜20日" && a.pastOpen === "false" && !a.evs.some((e) => e.day < "2026-10-21"), JSON.stringify([a.days, a.past]));
-  c.check("まとめは見出しのすぐ下の一行（予定の数・締切の数。長さが無ければ作業時間は出さない。畳んだ日も数える）",
-    a.sumAt && a.sum[0] === "予定 3件期限 1件", JSON.stringify(a.sum));
-  await page.click(".wk-past");
-  await page.waitForTimeout(300);
-  a = await look();
-  c.check("過ぎた日を押すと開く（七日の行と来週の七日）", a.days === 14 && a.pastOpen === "true", JSON.stringify([a.days, a.pastOpen]));
+  c.check("週はいつも七行（過ぎた日も畳まない。今週と来週）", a.days === 14 && a.evs[0].day === "2026-10-19", JSON.stringify([a.days, a.evs[0]]));
+  c.check("まとめは見出しと同じ一行（予定の数・締切の数。長さが無ければ作業時間は出さない）",
+    a.sumAt && a.sum.length === 1 && a.sum[0] === "予定 3件期限 1件", JSON.stringify(a.sum));
   const ev = (k) => (a.evs.find((e) => e.day === k) || { names: [] });
   c.check("予定とやることが日の行に（時刻の順）", JSON.stringify(ev("2026-10-22").names) === JSON.stringify(["定例", "電球を替える"]), JSON.stringify(ev("2026-10-22")));
-  c.check("締切はその日の札にも（橙・期限の欄にも残る）", a.dues.join() === "2026-10-23:経費の精算", JSON.stringify(a.dues));
+  c.check("締切はその日の行にも（期限の欄にも残る）", a.dues.join() === "2026-10-23:経費の精算", JSON.stringify(a.dues));
   c.check("毎日のくり返しは出さない", !a.evs.some((e) => e.names.includes("朝の体操")));
   c.check("過ぎた日にまだのやることは出さない（今週へ戻る）", !a.evs.some((e) => e.names.includes("昨日の用事")), JSON.stringify(ev("2026-10-20")));
   c.check("過ぎた日の予定は残る（薄く）", W.inWeek ? ev("2026-10-19").past && ev("2026-10-19").names.includes("打ち合わせ") : true, JSON.stringify(ev("2026-10-19")));
@@ -169,7 +159,7 @@ const { open, checker } = require("./lib");
   a = await look();
   const next = await page.evaluate((f) => KN.util.shiftDay(f, 7), W.from);
   c.check("払えば次の週（見出しは来週だけ・期限・やることは今週だけ）", a.week === next
-    && JSON.stringify(a.heads) === JSON.stringify(["来週10月26日〜11月1日"]) && !a.past, JSON.stringify([a.week, next, a.heads]));
+    && a.heads.join() === "来週" && a.days === 7, JSON.stringify([a.week, next, a.heads, a.days]));
 
   // 済ませる
   await page.click('.tab[data-tab="todo"]');   // 席の二度押しで今日の面の今日へ（構4c）、週は帯から
@@ -199,19 +189,19 @@ const { open, checker } = require("./lib");
     JSON.stringify(got) === JSON.stringify(["2026-10-23/2026-10-23//", "2026-10-22//event/15:00", "///", "2026-10-21/2026-10-21//"]),
     JSON.stringify(got));
 
-  /* 今日の面から週へ移ると頭から：今週の見出しが見え、過ぎた日（月・火）は畳まれて今日の行が最初（開いていても畳み直す）。 */
-  await page.click(".wk-past"); await page.waitForTimeout(300);
+  /* 今日の面から週へ移ると頭から：送ってあっても、今週の見出しと月曜からの行が見える。 */
+  await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop = 400; });
   await page.click('#screen-todo .wk-faces [data-face="today"]'); await page.waitForTimeout(500);
   await page.click('#screen-todo .wk-faces [data-face="week"]'); await page.waitForTimeout(600);
   const hid = await page.evaluate(() => {
     const scr = document.querySelector("#screen-todo");
     const sc = KN.app.scrollerOf(scr), first = scr.querySelector(".wk .wk-week .wk-day");
     const now = scr.querySelector(".wk-day.is-today"), bar = scr.querySelector(".wk-faces").getBoundingClientRect().bottom;
-    return { top: sc.scrollTop, first: first === now, fold: scr.querySelector(".wk-past").getAttribute("aria-expanded"),
+    return { top: sc.scrollTop, first: first.dataset.day,
       head: Math.round(scr.querySelector(".wk > .wk-h").getBoundingClientRect().top - bar), seen: now.getBoundingClientRect().bottom <= sc.getBoundingClientRect().bottom };
   });
-  c.check("週へ移ると頭から：今週の見出しが帯のすぐ下・過ぎた日は畳んで今日の行が最初",
-    hid.top === 0 && hid.first && hid.fold === "false" && Math.abs(hid.head) <= 2 && hid.seen, JSON.stringify(hid));
+  c.check("週へ移ると頭から：今週の見出しが帯のすぐ下・月曜から・今日の行も見えている",
+    hid.top === 0 && hid.first === "2026-10-19" && Math.abs(hid.head) <= 2 && hid.seen, JSON.stringify(hid));
 
   /* 点検9：何も無い日の日付と曜日は透かさない（透かして 3.2:1・2.3:1 だった）。数字は二番目の墨。 */
   const faint = await page.evaluate(() => {
@@ -224,28 +214,61 @@ const { open, checker } = require("./lib");
   });
   c.check("点検9：空き日の日付・曜日は透かさない・数字は二番目の墨", faint.n > 0 && faint.see === 0 && faint.ink, JSON.stringify(faint));
 
-  /* 精読26：今日の丸（主色の塗り）の数字は塗りの上の字（--c-text-on）。--c-bg（生成り）で、帯の暦の今日の丸と違った。 */
+  /* 精読26：今日の日付の列（主色の塗り）の数字は塗りの上の字（--c-text-on）。 */
   const todayInk = await page.evaluate(() => {
     const probe = document.createElement("i"); probe.style.color = "var(--c-text-on)"; document.body.append(probe);
     const want = getComputedStyle(probe).color; probe.remove();
-    return { wk: getComputedStyle(document.querySelector("#screen-todo .wk-day.is-today .wk-dn")).color,
-      cal: getComputedStyle(document.querySelector("#head .cal-day.is-today .cal-n")).color, want };
+    const at = (k) => document.querySelector(`#screen-todo .wk-day[data-day="${k}"]`), bg = (e) => getComputedStyle(e).backgroundColor;
+    probe.style.background = "var(--c-primary-fill)"; document.body.append(probe); const fill = bg(probe); probe.remove();
+    return { wk: getComputedStyle(at("2026-10-21").querySelector(".wk-dn")).color, want, fill, today: bg(at("2026-10-21")), sun: bg(at("2026-10-25")) };
   });
-  c.check("週の今日の丸の数字は暦の今日の丸と同じ --c-text-on", todayInk.wk === todayInk.want && todayInk.cal === todayInk.want, JSON.stringify(todayInk));
+  c.check("今日は日付の列を塗り、数字は塗りの上の字（日曜は塗らない）", todayInk.wk === todayInk.want && todayInk.today === todayInk.fill && /rgba\(0, 0, 0, 0\)|transparent/.test(todayInk.sun), JSON.stringify(todayInk));
 
-  /* 罫が物差し：行の上の罫が 5時→23時。時刻のある用事の行だけ帯があり、位置は目盛りと同じ物差し。目盛りは送っても帯の下に残る。 */
-  const rule = await page.evaluate(async () => {
-    const box = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-ruled"), card = (k) => box.querySelector(`.wk-card[data-day="${k}"]`);
-    const g = getComputedStyle(card("2026-10-22")), stop = g.backgroundImage.match(/([\d.]+)%/g).map(parseFloat).find((v) => v > 0);
-    const noon = [...box.querySelectorAll(".wk-ax span span")].find((e) => e.textContent === "12");
-    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo")), ax = box.querySelector(".wk-ax"), bar = document.querySelector("#screen-todo .wk-faces");
-    sc.scrollTop = ax.offsetTop + 260; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
-    return { on: g.backgroundImage !== "none", ink: card("2026-10-22").dataset.ink, stop, want: (9.5 - 5) / 18 * 100, noon: parseFloat(noon.style.left), wantNoon: 7 / 18 * 100,
-      off: [...box.querySelectorAll(".wk-card")].filter((e) => getComputedStyle(e).backgroundImage === "none").length,
-      stuck: Math.abs(ax.getBoundingClientRect().top - bar.getBoundingClientRect().bottom) };
+  /* 升：並びは 終日 → 時刻 → 時刻なし（星が先）→ 期限。地の濃さが役で、色は今日の升と同じ札。 */
+  const tiles = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), scr = document.querySelector("#screen-todo"), day = "2026-10-24";
+    S.addTodo({ title: "申し込み", deadline: day, flagged: true });
+    S.addTodo({ title: "本を返す", due: day });
+    S.addTodo({ title: "書類を出す", due: day, flagged: true });
+    S.addTodo({ title: "夕食会", due: day, time: "19:00", kind: "event" });
+    S.addTodo({ title: "展示会", due: day, kind: "event" });
+    S.addTodo({ title: "面談", due: "2026-10-21", time: "10:30", minutes: 30, kind: "event" });
+    await wait(500);
+    const row = (k) => scr.querySelector(`.day-slide:not(.is-peek) .wk-evs[data-day="${k}"]`), box = row(day);
+    const probe = document.createElement("i"); box.append(probe);
+    const ink = (v) => { probe.style.background = `var(${v})`; return getComputedStyle(probe).backgroundColor; };
+    const want = { ev: ink("--c-ink-4"), task: ink("--c-surface-2"), star: ink("--c-sel"), sheet: ink("--c-sheet") }; probe.remove();
+    const all = [...box.querySelectorAll(".wk-ev")], bg = (e) => getComputedStyle(e).backgroundColor, old = row("2026-10-19").querySelector(".wk-ev");
+    const next = ["2026-10-22", "2026-10-23", "2026-10-24"].map((k) => { const i = document.createElement("i"); i.style.background = "var(--c-ink-3)"; row(k).append(i); const c = bg(i); i.remove(); return c; });
+    return { next, names: all.map((e) => e.querySelector(".wk-n").textContent), says: all.map((e) => (e.querySelector(".wk-t") || {}).textContent || ""),
+      art: [...scr.querySelectorAll(".wk-ev")].every((e) => e.querySelector(".tl-ico").childElementCount), bg: all.map(bg), want,
+      size: all.map((e) => [e.offsetWidth, e.offsetHeight]), old: [bg(old), old.offsetHeight, parseFloat(getComputedStyle(old, "::before").height)],
+      room: scr.querySelector(".wk-week").scrollWidth <= scr.clientWidth, at: [row("2026-10-21").__at(630), row("2026-10-21").__at(665)] };
   });
-  c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.noon - rule.wantNoon) < .1 && rule.off > 0, JSON.stringify(rule));
-  c.check("目盛りは送っても帯の下に残る", rule.stuck < 1.5, JSON.stringify(rule));
+  c.check("升の並び：終日 → 時刻 → 時刻なし（星が先）→ 期限", tiles.names.join() === "展示会,夕食会,書類を出す,本を返す,申し込み" && tiles.says.join() === ",19:00,,,期限", JSON.stringify([tiles.names, tiles.says]));
+  c.check("どの升にも絵", tiles.art);
+  c.check("一段濃い刷り色（--c-ink-3。次の升の地）も、その日の色（日を払うあいだ、前の日の色で出ていた）", new Set(tiles.next).size === 3, JSON.stringify(tiles.next));
+  c.check("地の濃さが役：予定は刷り色・やることは沈んだ面・星は墨（期限の日の升は、星でも塗らない）",
+    JSON.stringify(tiles.bg) === JSON.stringify([tiles.want.ev, tiles.want.ev, tiles.want.star, tiles.want.task, tiles.want.task]), JSON.stringify([tiles.bg, tiles.want]));
+  c.check("升は 44px 以上・横にはみ出さない。過ぎた日は低い紙の色の升で、押せる所は 44px", tiles.room && tiles.size.every(([w, h]) => w >= 64 && h >= 44)
+    && tiles.old[0] === tiles.want.sheet && tiles.old[1] < 44 && tiles.old[2] >= 44, JSON.stringify([tiles.size, tiles.old, tiles.room]));
+  c.check("今日の行は、用事が終わる拍で組み直す（途中の拍では動かさない）", tiles.at[0] === false && tiles.at[1] === true, JSON.stringify(tiles.at));
+  await page.clock.setFixedTime(new Date(2026, 9, 21, 11, 30));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(500);
+  const over = await page.evaluate(() => [...document.querySelectorAll('#screen-todo .day-slide:not(.is-peek) .wk-evs[data-day="2026-10-21"] .wk-ev')].map((e) => e.querySelector(".wk-n").textContent + (e.classList.contains("is-past") ? "＊" : "")));
+  c.check("終わった用事は灰に（ほかはそのまま）", over.includes("面談＊") && over.filter((x) => x.endsWith("＊")).length === 1, JSON.stringify(over));
+  await page.clock.setFixedTime(new Date(2026, 9, 21, 10, 0));
+  /* 押すと紙、升の無い所を押すとその日。 */
+  await page.click('#screen-todo .day-slide:not(.is-peek) .wk-evs[data-day="2026-10-24"] .wk-ev >> nth=1'); await page.waitForTimeout(600);
+  const sheetOf = await page.evaluate(() => { const s = document.querySelector(".sheet.is-open .hero-title"); return s ? s.value || s.textContent : ""; });
+  await page.keyboard.press("Escape"); await page.waitForTimeout(500);
+  const gap = await page.evaluate(() => { const b = document.querySelector('#screen-todo .day-slide:not(.is-peek) .wk-evs[data-day="2026-10-19"]').getBoundingClientRect(), at = [b.right - 6, b.top + b.height / 2];
+    return { at, hit: document.elementFromPoint(...at).className }; });
+  await page.mouse.click(...gap.at); await page.waitForTimeout(600);
+  a = await look();
+  c.check("升を押すと紙・升の無い所を押すとその日の面", sheetOf === "夕食会" && /wk-evs/.test(gap.hit) && a.pressed === "今日" && a.dayOf === "2026-10-19", JSON.stringify([sheetOf, gap, a.pressed, a.dayOf]));
+  await page.evaluate(() => KN.store.get().todos.filter((t) => ["申し込み", "本を返す", "書類を出す", "夕食会", "展示会", "面談"].includes(t.title)).forEach((t) => KN.store.removeTodo(t.id)));
 
   /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、「終日」の升に。押せばその紙。 */
   const whole = await page.evaluate(async () => {

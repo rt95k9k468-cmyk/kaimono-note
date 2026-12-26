@@ -2896,7 +2896,7 @@ a.btn { text-decoration: none; }
 .wk-work::after { content: ""; position: absolute; inset: -6px 0; }
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の小さい升（docs/todo-timeline.md「週と月」）。
-   大きな見出しは 今週・来週・これから（月の面は「◯月の予定」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
+   大きな見出しは 今週・来週・これから（月の面は「◯月」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
 .wk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-8) var(--gut) var(--sp-2); font-size: var(--fs-xl); line-height: 1.4; font-weight: var(--fw-bold); color: var(--c-text); }
 .wk-h.is-top { padding-top: var(--sp-2); }   /* 面の頭：題・まとめ・› を一行に（七日が最初の一画面に収まるように） */
 .wk-h > span:first-child { flex: none; }
@@ -2955,10 +2955,10 @@ a.btn { text-decoration: none; }
 .wk-day, .mo-date { position: relative; display: flex; align-items: baseline; gap: 3px; margin-right: 6px; padding: 8px 0 8px var(--gut); line-height: 1; -webkit-tap-highlight-color: transparent; }
 .wk-day { grid-column: 1; }
 :is(.wk-day, .mo-date):active { background: var(--press-sink); }
-.wk-dn, .mo-dn { font: var(--w, 400) calc(28px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
+.wk-dn, .mo-dn { font: var(--w, 400) var(--fs-2xl) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
 .wk-wd, .mo-wd { font-size: var(--fs-xs); color: var(--c-text-2); }
 /* 何も無い日・過ぎた日は、数字も行も低く。 */
-:is(.wk-day, .mo-date):is(.is-empty, .is-past) > :first-child { font-size: calc(21px * var(--fs-k)); font-weight: 400; }
+:is(.wk-day, .mo-date):is(.is-empty, .is-past) > :first-child { font-size: var(--fs-xl); font-weight: var(--fw-regular); }
 :is(.wk-day, .mo-date).is-past > :first-child { color: var(--c-text-2); }
 :is(.wk-day, .mo-date)[data-wd="6"] > span { color: var(--c-sat); }
 :is(.wk-day, .mo-date):is([data-wd="0"], .is-holiday) > span { color: var(--c-sun); }
@@ -2966,20 +2966,23 @@ a.btn { text-decoration: none; }
 :is(.wk-day, .mo-date).is-today { background: var(--c-primary-fill); }
 :is(.wk-day, .mo-date).is-today > span { color: var(--c-text-on) !important; }
 /* 升：四つで一列、多ければ折り返す——升の数が、その日の量。背は字が決める。押すと紙、升の無い所を押すとその日。 */
-.wk-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(74px * var(--fs-k)), 1fr)); gap: 2px; align-content: start; min-width: 0; padding: 5px 0; }
+.wk-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--evw, 74px) * var(--fs-k)), 1fr)); gap: 2px; align-content: start; min-width: 0; padding: 5px 0; }
 .wk-evs:empty { padding: 0; }
+@media (min-width: 768px) { .wk { --evw: 104px; } .mo-cols .wk { --evw: 74px; } }   /* 広い画面は升も広く（四文字の語が割れない）。月の右の段は電話の幅 */
 .wk-ev { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); min-width: 0; min-height: 64px; padding: 6px 4px 5px 8px; background: var(--t-bg); text-align: left; color: var(--t-fg); }
 .wk-ev > .tl-ico { --ch: 21px; width: 24px; height: 24px; margin: 0; color: var(--t-fig); }
 .wk-ev > .tl-ico > *, .wk-ev > .tl-ico > .todo-mark svg { width: 100%; height: 100%; }
-.wk-t { justify-self: end; padding: 1px 2px 0 0; font: var(--fw-bold) var(--fs-sm) / 1.2 var(--font-num); color: var(--c-ink); white-space: nowrap; }
+.wk-t { justify-self: end; padding: 1px 4px 0 0; font: var(--fw-bold) var(--fs-sm) / 1.2 var(--font-num); color: var(--c-ink); white-space: nowrap; }
+.wk-ev.is-span > .wk-t, .wk-ev.is-long > .wk-n { font-size: var(--fs-xs); }   /* 「〜12/31」は絵に掛けない・長い題は三行に収める */
 .wk-ev:is(.is-star, .is-past) > .wk-t { color: inherit; }
-.wk-n { grid-column: 1 / -1; align-self: end; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; margin-top: 3px; font-size: var(--fs-sm); line-height: 1.2; }
+.wk-n { grid-column: 1 / -1; align-self: end; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; margin-top: 3px; font-size: var(--fs-sm); line-height: var(--lh-tight); }
 /* 締切だけの日：右に壁（暦の .cal-due と同じ印）。 */
 .wk-ev.is-due { box-shadow: inset -3px 0 0 var(--c-fig); }
 /* 過ぎた日は低い升：絵と題だけ。 */
 .wk-evs.is-past > .wk-ev { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; column-gap: 5px; min-height: 38px; padding: 3px 3px 3px 7px; }
 .wk-evs.is-past > .wk-ev > .tl-ico { --ch: 15px; width: 18px; height: 18px; }
 .wk-evs.is-past > .wk-ev > .wk-t { display: none; }
+.wk-evs.is-past > .wk-ev::before { content: ""; position: absolute; inset: -3px 0; }   /* 押せるのは 44px */
 .wk-evs.is-past > .wk-ev > .wk-n { grid-column: 2; align-self: center; -webkit-line-clamp: 2; margin: 0; font-size: var(--fs-xs); }
 /* 押すと升が沈む（地の色は役が持つので、上に重ねる）。 */
 .wk-ev::after { content: ""; position: absolute; inset: 0; background: var(--sunk, none); transition: background 0s var(--m-press); }
@@ -4966,10 +4969,12 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 }
 .mo-cols > .mo-cal { padding: var(--sp-2) 0 var(--sp-1); overflow: clip; }
 .mo-cols > .day-car { min-width: 0; }
-.mo-cols .day-slide.mo { padding-inline: 0; }
-.mo-cols .day-slide.mo > .wk-h { padding: 0 0 var(--sp-2); }
+.mo-cols .day-slide.mo { padding-inline: 8px 0; }
+.mo-cols .day-slide.mo > .wk-h { flex-wrap: wrap; padding: 0 0 var(--sp-2); }
+.mo-cols .wk-sum { order: 1; flex-basis: 100%; margin: 0; }
 .mo-cols .mo-day { grid-template-columns: var(--col) minmax(0, 1fr); }
 .mo-cols .mo-date { padding-left: 0; }
+.mo-cols .mo-date.is-today { margin-left: -8px; padding-left: 8px; }
 
 /* =========================================================
    買うもの・価格
@@ -5631,7 +5636,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-k { flex: none; min-width: 5em; max-width: 50%; font-size: var(--fs-sub); color: var(--c-text-2); }
 
 /* daily とのつなぎ（social-daily.js） */
-
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
 .sd-card.is-fold { margin-top: 0; }
 .sd-card.is-fold > .sd-head { justify-content: flex-start; gap: var(--sp-2); min-height: 48px; box-shadow: none; border-top: 1px solid var(--c-border); }

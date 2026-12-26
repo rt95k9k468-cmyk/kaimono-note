@@ -21,7 +21,7 @@
 
   const seen = (el) => el.getClientRects().length > 0;
   const rowsOf = (c) => [...c.root.querySelectorAll(c.o.rows)].filter(seen);
-  /** その点の行。丸が行の箱の左の余白に出る面もある（週のやること）ので、行の上でなければ高さで探す。 */
+  /** その点の行。行の箱の左の余白を押しても拾う（行の上でなければ高さで探す）。 */
   function rowAt(c, el, x, y) {
     const r = el && el.closest && el.closest(c.o.rows);
     if (r) return c.root.contains(r) ? r : null;
