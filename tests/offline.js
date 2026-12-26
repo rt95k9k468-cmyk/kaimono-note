@@ -235,8 +235,8 @@ const TABS = ["archive", "todo", "list", "diet"];
       kind: (KN.errlog.launches().pop() || {}).face,
       top: KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop,
       root: [...document.documentElement.attributes].map((a) => `${a.name}=${a.value.split(/[ ;]+/).sort().join(" ")}`).sort().join("|"),
-      /* 開いたときの動きの札は、顔から溶けて出る回には付かない（もう満ちている）。 */
-      dom: document.getElementById("app").outerHTML.replace(/--lens-[^;"]*;?/g, "").replace(/ ?\b(is-m-arrive|m-in-i)\b/g, "").replace(/ class=""/g, "") }));
+      /* 開いたときの動きの札は、顔から溶けて出る回には付かない（もう満ちている）。日の数字の水かさ（--p）は時刻で進むので比べない——二つの起動のあいだに刻みをまたぐ。 */
+      dom: document.getElementById("app").outerHTML.replace(/--(lens-[^;"]*|p: ?\d+%);?/g, "").replace(/ ?\b(is-m-arrive|m-in-i)\b/g, "").replace(/ class=""/g, "") }));
   };
   await leave("list", () => { KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 160; });
   const place = await page.evaluate(() => localStorage.getItem("kaimono-note-resume"));
