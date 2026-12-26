@@ -502,7 +502,9 @@ const { open, checker, toShop } = require("./lib.js");
   /* 時刻の車輪：離すと一段でぴったり行に着く・触れれば止まる・回っている途中で決めても行き先の値。 */
   await tp.evaluate(() => { KN.app.showScreen("todo"); window.__at = null; KN.ui.popTime(document.querySelector("#screen-todo .seg-btn"), { value: "11:20", onPick: (v) => { window.__at = v; } }); }); await wait(600);
   const wheel = async (i) => tp.evaluate((i) => { const e = document.querySelectorAll(".note-pop .note-wheel")[i], r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, top: e.scrollTop }; }, i);
-  const roll = async (q, dy) => { await T("touchStart", q); await wait(16); await trail(q, { x: q.x, y: q.y + dy }); await T("touchEnd"); };
+  /* 回す速さは、重い機械でも変わらないよう、手つきの時刻を台本が決める（車輪は e.timeStamp で測る）。 */
+  const roll = async (q, dy) => { const t0 = Date.now() / 1000, ev = (type, y, k) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y == null ? [] : [{ x: q.x, y, id: 1 }], timestamp: t0 + k * 0.02 });
+    await ev("touchStart", q.y, 0); for (let i = 1; i <= 8; i++) { await ev("touchMove", q.y + dy * i / 8, i); await wait(20); } await ev("touchEnd", null, 8.5); };
   const w1 = await wheel(1);
   await tp.evaluate(() => { const e = document.querySelectorAll(".note-pop .note-wheel")[1]; window.__track = []; const f = () => { window.__track.push(e.scrollTop - (parseFloat(e.style.getPropertyValue("--wheel-off")) || 0)); if (e.isConnected) requestAnimationFrame(f); }; f(); });
   await roll(w1, -90); await wait(1800);
