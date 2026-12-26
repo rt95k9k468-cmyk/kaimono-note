@@ -2693,6 +2693,10 @@ a.btn { text-decoration: none; }
 .tl-tile > .tl-item > .tl-ico > *, .tl-tile .tl-ico > .todo-mark svg { width: 100%; height: 100%; }
 .tl-ch { display: grid; place-items: center; font: var(--fw-bold) calc(var(--ch, 36px)) / 1 var(--font); }   /* 引けない題の、頭の一字 */
 .tl-tile > .tl-item > .tl-open { flex: none; display: flex; flex-direction: column; margin-top: auto; padding-top: var(--sp-2); color: inherit; }
+/* 焦点の輪は升の字の色で（塗りの升・墨の升の上では、刷り色の輪が見えない）。題の輪は升ぜんたいに。 */
+.tl-tile :focus-visible { outline-color: var(--t-fg); }
+.tl-tile > .tl-item > .tl-open:focus-visible { outline: none; }
+.tl-tile > .tl-item > .tl-open:focus-visible::after { outline: 2px solid var(--t-fg); outline-offset: -4px; }
 .tl-tile .tl-time.is-fixed { font: var(--fw-bold) var(--fs-md) / 1.2 var(--font-num); color: var(--c-ink); }
 .tl-tile .tl-time.is-word { font: var(--fw-bold) var(--fs-sm) / 1.4 var(--font); color: var(--c-ink); }
 .tl-tile:is(.is-star, .is-past, .is-done) .tl-time { color: inherit; }
@@ -2747,6 +2751,7 @@ a.btn { text-decoration: none; }
 .tl-chip { z-index: 1; display: flex; flex: none; align-items: center; justify-self: start; color: inherit; }
 .tl-chip > .tl-time { font: var(--fw-bold) var(--fs-md) / 1.2 var(--font-num); }
 .tl-now-pen { position: relative; display: grid; place-items: center; width: 24px; height: 20px; color: inherit; }
+.tl-now-pen:focus-visible { outline-offset: -1px; }   /* となりの時刻の字にかけない */
 .tl-now-pen::before { content: ""; position: absolute; inset: -14px -10px -12px -14px; }
 .tl-now-pen svg { width: 15px; height: 15px; }  /* 入れもの：いまの駒の筆 */
 
@@ -4836,7 +4841,7 @@ button.note-when:active { opacity: var(--press-fade); }
    縁は outline（大きさを変えない）。 */
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-mark, .tl-tile > .tl-item { forced-color-adjust: none; }
+  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-mark, .tl-tile > .tl-item, .tl-rb, .tl-rule-flag, .tl-rule-now { forced-color-adjust: none; }
   :is(.seg, .wk-faces, .sc-nav) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 

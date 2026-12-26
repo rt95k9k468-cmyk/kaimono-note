@@ -3,7 +3,7 @@
      押しているあいだに用事の終わり・次の用事の始まりをまたいでも、開いたまま（席を離れて戻ると畳む）。
    - 長押しで動かす：持ち上げて動かしたら、升が一日の物差し（.tl-rule。1分＝1px）へ並び直る。指の高さ＝時刻、5分の目、用事の端へ吸いつく。
      持ち上げただけでは開かない。離すと升へ、塊のあった所から滑って戻る（flipRows の __from）。
-   - 端まで運ぶと物差しが送られる（紙は動かない）。物差しの下の「日付なし」で離すと、日付と時刻を手放す。
+   - 端まで運ぶと物差しが送られる（紙は動かない）。物差しの下の「日付なし」で離すと、日付と時刻を手放す。暦の日・ゴミ箱へも運べる。
    - T1 長さを引く：時刻のある升の右下の角から持ち上げると長さ（.is-size）。5分から。始まりは動かない。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/tl-ops.js */
 const { open, checker } = require("./lib");
@@ -183,6 +183,23 @@ const DAY = "2026-10-20";
   c.check("物差しの下の「日付なし」で離すと、日付と時刻を手放す（塊はもとの所で淡く、札が指につく）", over1.every(Boolean) && !freeOf.due && !freeOf.time, JSON.stringify([over1, freeOf]));
   await undo();
   c.check("元に戻すと、日付も時刻も戻る", JSON.stringify(await rec("会議")) === JSON.stringify({ due: DAY, time: "10:00", minutes: 60 }), JSON.stringify(await rec("会議")));
+
+  /* 暦の日へ：日付だけ変わる（時刻と長さはそのまま）。ゴミ箱へ：削除。どちらも物差しの外で、元に戻せる。 */
+  const carry = async (sel) => {
+    const h = await pick("会議");
+    await slide(h, 20, 3);
+    const to = await page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    const hand = await page.evaluate(() => !document.querySelector(".tl-ghost").hidden && document.querySelector(".tl-rb.is-up").matches(".is-off"));
+    await page.mouse.up(); await page.waitForTimeout(700);
+    return hand;
+  };
+  const onDay = await carry('#head .cal-day[data-day="2026-10-22"]'), dayOf = await rec("会議");
+  await undo();
+  c.check("暦の日で離すと、日付だけ変わる", onDay && JSON.stringify(dayOf) === JSON.stringify({ due: "2026-10-22", time: "10:00", minutes: 60 }) && (await rec("会議")).due === DAY, JSON.stringify([onDay, dayOf]));
+  const inBin = await carry(".tl-trash"), alive = () => page.evaluate(() => KN.store.get().todos.some((t) => t.title === "会議" && !t.deletedAt)), gone = !(await alive());
+  await undo();
+  c.check("ゴミ箱で離すと削除。元に戻すと戻る", inBin && gone && await alive() && (await rec("会議")).time === "10:00", JSON.stringify([inBin, gone]));
 
   /* ---- T1 長さを引く：昼ごはん（12:00・30分）の右下の角 ---- */
   const s1 = await pick("昼ごはん", true);
