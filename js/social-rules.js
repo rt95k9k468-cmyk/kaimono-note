@@ -276,7 +276,8 @@
     const ids = t.kind === "household" ? new Set(membersOf(X, t.id).map((p) => p.id)) : new Set(t.person ? [t.person.id] : []);
     const y = date.slice(0, 4);
     return (X.byOcc.get(occasion) || NONE).find((g) => {
-      if ((g.direction !== "given" && g.direction !== "planned") || g.occasion !== occasion) return false;
+      /* 額だけ決めた渡す予定（行事の紙。品物なし）では済にしない——渡す日まで紙も行も残す。 */
+      if ((g.direction !== "given" && !(g.direction === "planned" && g.item)) || g.occasion !== occasion) return false;
       const d = dayOf(X, g);
       if (d.ok ? d.y !== y : !(g.direction === "planned" && d.from && d.from <= (due || date) && date < d.until)) return false;
       return (t.kind === "household" && g.householdId === t.id) || (g.personIds || []).some((i) => ids.has(i));
@@ -726,6 +727,9 @@
     const all = !!(opts && opts.all);
     const stored = storedOf(ctx && ctx.suggestions);
     const never = new Set([...stored.values()].filter((r) => r.status === "never").map((r) => pairOf(r.occurrenceKey)));
+    /* 行事の紙で選んだ担当（棚 playbooks、鍵＝カード|対象。来年も同じ）。無ければ ownerOf。 */
+    const own = new Map(live(ctx && ctx.playbooks).filter((r) => OWNERS.includes(r.owner)).reverse().map((r) => [r.key, r.owner]));
+    const ownBy = (key, was) => own.get(pairOf(key)) || was;
     const out = [], seen = new Set();
     for (const o of occurrences(ctx, today, opts && opts.horizon)) {
       seen.add(o.key);
@@ -733,7 +737,7 @@
       const r = stored.get(o.key);
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
       const st = r ? r.status : "open";
-      const s = { ...o, status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
+      const s = { ...o, owner: ownBy(o.key, o.owner), status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
         booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "", memo: (r && r.memo) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */
       const per = o.key.split("|")[2];
@@ -751,7 +755,7 @@
         source: r.source, target: r.targetPersonId ? "person" : r.targetHouseholdId ? "household" : "self",
         targetId: r.targetPersonId || r.targetHouseholdId || null, name: "", personId: r.targetPersonId || null,
         householdId: r.targetHouseholdId || null, label: "", where: "", why: r.why ? [r.why] : [],
-        date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: r.owner || "self",
+        date: r.dueDate || r.startDate, dueDate: r.dueDate || null, startDate: r.startDate, owner: ownBy(r.occurrenceKey || `rec:${r.id}`, r.owner || "self"),
         status: r.status, snoozeUntil: r.snoozeUntil || null, recId: r.id, askNever: false,
         booked: !!r.booked, bookedOn: r.bookedOn || "", escort: r.escort || "", memo: r.memo || "" };
       s.hidden = closed(s, today);

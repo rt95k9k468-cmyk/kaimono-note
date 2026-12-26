@@ -393,7 +393,7 @@
   const STATUS_LABEL = { done: "完了", snoozed: "あとで", skipThisYear: "今年はしない", fromNextYear: "来年から", never: "今後はしない" };
   const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
-    customs: L().list("customs"), areas: L().list("areas"), settings: L().settings() });
+    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), settings: L().settings() });
   /** 一行の字：題（添え字）と、相手・品などの理由（担当は紙で見る。名前と並べると相手に読める）。 */
   const sayOf = (s) => ({ text: s.cardId === KN.socialView.KEEP ? "連絡" : s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
     tag: [s.name, ...(s.why || [])].filter(Boolean).join("・") });
@@ -471,7 +471,7 @@
   function writeOf(s) {
     if (s.giftId) return (s.giftIds || []).length > 1 ? null : () => giftSheet(s.giftId);
     const occasion = R().OCCASION[s.cardId];
-    if (occasion) return () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null });
+    if (occasion) return () => giftSheet(null, { ...KN.socialPlan.presetOf(s), direction: "given", date: KN.socialPlan.gaveOn(s) });
     if (/kisei/.test(s.cardId || "")) return () => KN.socialTies.tripSheet(null, { start: s.date || s.dueDate || null });
     if (s.cardId === KN.socialView.KEEP && s.personId) return () => KN.socialLog.meetSheet(null, { personIds: [s.personId] });
     return null;
@@ -534,15 +534,20 @@
     const n = (x) => (Number.isFinite(x.offsetDays) ? x.offsetDays : Infinity);
     return xs.map((x, i) => [x, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map((a) => a[0]);
   }
-  /** 一覧を書く：無ければ見本を写して一件に。fn(steps) は写しを直す（見本の行の id は写すときに振る）。元に戻す手を返す。 */
-  function prepWrite(s, fn) {
+  /** 一覧を書く：無ければ見本を写して一件に。fn(steps) は写しを直す（見本の行の id は写すときに振る）。more は一緒に入れる欄。元に戻す手を返す。 */
+  function prepWrite(s, fn, more) {
     const r = prepRec(s), was = r && JSON.parse(JSON.stringify(r.steps || []));
     const ids = new Map();
     const steps = r ? JSON.parse(JSON.stringify(r.steps || [])) : prepSeed(s).map((x, i) => { const id = KN.util.uid("st"); ids.set(`seed${i}`, id); return { ...x, id }; });
     fn(steps, (id) => ids.get(id) || id);
     if (r) { L().update("playbooks", r.id, { steps }); return () => L().update("playbooks", r.id, { steps: was }); }
-    const x = L().add("playbooks", { key: prepKey(s), cardId: s.cardId || null, name: sayOf(s).text, steps });
+    const x = L().add("playbooks", { key: prepKey(s), cardId: s.cardId || null, name: sayOf(s).text, steps, ...(more || {}) });
     return () => L().remove("playbooks", x.id);
+  }
+  /** 同じ一件に欄（担当 owner・メモ memo・渡す日 days）を書く。まだ無ければ見本の準備ごと写して作る（準備の無い一件を作らない）。 */
+  function bookSet(s, patch) {
+    const r = prepRec(s);
+    if (r) L().update("playbooks", r.id, patch); else prepWrite(s, () => {}, patch);
   }
   /** 準備の段の中身：行（日・すること・担当・右に済ませる丸。字を押すと直す）と「＋追加」。 */
   function prepList(s, date) {
@@ -595,52 +600,65 @@
     return h;
   }
 
-  /** 予定の紙：頭（種類の色の地・台・日と状態の一行・題）→ 関係する人（担当・付き添いの印）→ 内容 → 種類ごとの段 → 準備 → 済・あとで・「…」。 */
+  /** 予定の紙：頭（種類の絵・日の一行・題）→ 相手 → 担当 → 種類ごとの段（予約／だれに・渡す日／贈答／帰省）→ 準備 → メモ → 詳細（畳む）→ 済・あとで・「…」。
+      書く段（js/social-plan.js）は押した・打ったその場で書く。上に開いた紙で足した物は、戻ると出る（store の知らせで塗り直す）。 */
   function suggSheet(s) {
-    const today = KN.util.todayKey(), date = s.date || s.dueDate, { hero, body } = planHead(s, date, sayOf(s).text, stOf(s, s.status === "done", today, true));
+    const today = KN.util.todayKey(), date = s.date || s.dueDate, Pl = KN.socialPlan, { hero, body } = planHead(s, date, sayOf(s).text, stOf(s, s.status === "done", today));
     let h = null;
+    const lively = [], ends = [];
     const away = (el) => { el.addEventListener("click", (e) => { if (e.target.closest("button")) { h.close(); toSocial(); } }, true); return el; };
     const P = L().list("people").filter((p) => !p.deletedAt), of = (o) => P.filter((p) => (o === "both" ? ["self", "spouse"] : [o]).some((r) => hasRole(p, r)));
     /* 左に項目・右に中身（紙はどこも罫の用紙）。 */
-    const part = (label, xs, cls = "sc-plan-part") => { const f = node(html`<div class="field ${cls}" role="group" aria-label="${label}"><span class="field-label">${label}</span><div></div></div>`); f.lastElementChild.append(...xs); body.append(f); return f; };
-    const who = (label, xs) => xs.length && away(part(label, xs.map((x) => { const b = node(html`<button type="button" data-id="${x.id}"><span>${x.displayName || x.name}</span></button>`);
-      b.prepend(F().face(x, 24, { people: P })); b.addEventListener("click", () => (x.displayName ? openPerson : openHouse)(x.id)); return b; }), "sc-who"));
+    const part = (label, xs, cls = "sc-plan-part", to = body) => { const f = node(html`<div class="field ${cls}" role="group" aria-label="${label}"><span class="field-label">${label}</span><div></div></div>`); f.lastElementChild.append(...xs); to.append(f); return f; };
+    const who = (label, xs, to) => xs.length && away(part(label, xs.map((x) => { const b = node(html`<button type="button" data-id="${x.id}"><span>${x.displayName || x.name}</span></button>`);
+      b.prepend(F().face(x, 24, { people: P })); b.addEventListener("click", () => (x.displayName ? openPerson : openHouse)(x.id)); return b; }), "sc-who", to));
+    /** 記録から引く段：make() の中身を、記録が動いて変わったときだけ組み直す。 */
+    const drawn = (label, make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== box.innerHTML) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); part(label, [box]); };
     who("相手", [(s.personId && P.find((p) => p.id === s.personId)) || (s.householdId && L().get("households", s.householdId))].filter(Boolean));
-    const card = KN.socialSeed.cards.find((c) => c.id === s.cardId);
-    body.append(...facts([["やること", s.text && html`${s.text}${card && card.source ? html` <a class="sc-src" href="${card.source}" target="_blank" rel="noopener noreferrer">${card.confidence === "公式" || card.confidence === "公的" ? "公式" : "出典"}</a>` : ""}`],
-      ["理由", !s.giftId && (s.why || []).join("・")], ["のし", s.noshi]]));   // お礼の品は下の行が言う
-    who("担当", of(s.owner || "self"));
-    if (!R().isCare(s.cardId)) who("付き添い", s.escort ? of(s.escort) : []);   // 健診は下の段が言う
-    /* 種類ごとの段：健診・予防接種＝予約と付き添い、贈る行事＝贈り物の行と「＋贈り物」、お礼・お返し＝その贈答、帰省＝帰省の要約。 */
+    if (s.key) part("担当", [Pl.ownerChips(s, OWNERS)], "is-wrap");
+    /* 種類ごとの段：健診・予防接種＝予約と付き添い、贈る行事＝だれに×額と渡す日、お礼・お返し＝その贈答、帰省＝帰省の要約。 */
     const add = (label, go) => { const b = node(html`<button type="button" class="chip js-add">${icon("plus")}${label}</button>`); b.addEventListener("click", go); return b; };
     const care = KN.socialKids.careBlock(s);
     if (care) body.append(care);
-    const occasion = R().OCCASION[s.cardId], yr = String(date || "").slice(0, 4);
-    if (s.giftId || occasion) {
-      const gs = s.giftId ? (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter(Boolean) : L().list("gifts").filter((g) => !g.deletedAt && g.occasion === occasion && String(g.date || "").slice(0, 4) === yr
-        && (s.personId ? (g.personIds || []).includes(s.personId) : !s.householdId || g.householdId === s.householdId));
-      away(part("贈り物", [...(gs.length ? [rowsOf(gs.map((g) => giftRow(g)))] : []),
-        ...(s.giftId ? [] : [add("追加", () => giftSheet(null, { direction: "given", occasion, personIds: s.personId ? [s.personId] : [], householdId: s.householdId || null }))])]));
+    if (s.giftId) drawn("贈り物", () => { const gs = (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter((g) => g && !g.deletedAt); return gs.length ? [rowsOf(gs.map((g) => giftRow(g)))] : []; });
+    else if (date && Pl.occasionOf(s)) {
+      const give = Pl.giveList(s), on = Pl.dayList(s);
+      part(Pl.isMany(s) ? "だれに" : "贈り物", [give.el]);
+      part("渡す日", [on.el]);
+      lively.push(give.paint, on.paint);
+      ends.push(give.flush);
     }
-    if (/kisei/.test(s.cardId || "") && date) {
-      const T = KN.socialTies, near = tripsNear(s);
-      away(part("帰省・旅行", near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))]
-        : [add("追加", () => T.tripSheet(null, { start: date }))]));
-    }
+    if (/kisei/.test(s.cardId || "") && date) drawn("帰省・旅行", () => { const T = KN.socialTies, near = tripsNear(s);
+      return near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))] : [add("追加", () => T.tripSheet(null, { start: date }))]; });
     if (s.status === "done" && s.recId && !writeOf(s)) {
       const b = node(html`<button type="button" class="chip js-memo">${s.memo ? s.memo : html`${icon("plus")}メモ`}</button>`);
       b.addEventListener("click", () => { h.close(); memoOf(s.recId); });
       part("やったこと", [b]);
     }
-    if (s.key) part("準備", [prepList(s, date)]);
+    if (s.key) {
+      part("準備", [prepList(s, date)]);
+      const memo = Pl.memoField(s);
+      body.append(memo.el);
+      ends.push(memo.flush);
+    }
+    /* 読むだけの字（すること・理由・のし・出典）は畳む。 */
+    const card = KN.socialSeed.cards.find((c) => c.id === s.cardId), more = node(html`<details class="set-more sc-more js-about"><summary>詳細</summary></details>`);
+    more.append(...facts([["やること", s.text && html`${s.text}${card && card.source ? html` <a class="sc-src" href="${card.source}" target="_blank" rel="noopener noreferrer">${card.confidence === "公式" || card.confidence === "公的" ? "公式" : "出典"}</a>` : ""}`],
+      ["理由", !s.giftId && (s.why || []).join("・")], ["のし", s.noshi]]));   // お礼の品は上の行が言う
+    if (!R().isCare(s.cardId)) who("付き添い", s.escort ? of(s.escort) : [], more);   // 健診は上の段が言う
+    if (more.childElementCount > 1) body.append(more);
     const foot = node(html`<div class="btn-row sc-reacts"></div>`), to = (id) => { h.close(); react(s, id); };
     for (const [id, label, cls] of [["later", "あとで", "btn-soft"], ["done", "完了", "btn-primary"]]) {
       const b = node(html`<button type="button" class="btn ${cls} grow" data-react="${id}">${label}</button>`);
       b.addEventListener("click", () => to(id));
       foot.append(b);
     }
-    const more = s.giftId ? null : moreOf(s).map((k) => ({ label: k.label, onPick: () => to(k.id) }));
-    h = KN.ui.sheet({ title: sayOf(s).text, hero, content: body, footer: foot, menu: more });
+    const menu = s.giftId ? null : moreOf(s).map((k) => ({ label: k.label, onPick: () => to(k.id) }));
+    const off = KN.store.subscribe(() => lively.forEach((f) => f()));
+    h = KN.ui.sheet({ title: sayOf(s).text, hero, content: body, footer: foot, menu, onClose: () => { off(); ends.forEach((f) => f()); } });
+    /* 打っている間、頭に出る主の釦（ui.js topOk）は置かない：ここの「完了」は行事を済にする釦で、欄を閉じるつもりで押すと済になる。 */
+    const up = h.el.querySelector(".sheet-ok");
+    if (up) up.remove();
     return h;
   }
 
@@ -1936,9 +1954,9 @@
 
     const read = () => {
       const item = $(".js-item").value.trim();
-      if (!item) { $(".js-item").focus(); return null; }
       const amount = parseYen($(".js-amount").value);
       if (amount === undefined) { $(".js-amount").focus(); KN.ui.toast("金額を読み取れませんでした"); return null; }
+      if (!item && amount == null) { $(".js-item").focus(); return null; }   // お年玉・お祝い金は額だけでよい
       /* 家：選んでいなければ、相手がみな同じ家にいるときだけその家。 */
       const homes = [...new Set(P.filter((p) => ids.has(p.id)).map((p) => p.householdId || null))];
       const house = ids.size ? (homes.length === 1 ? homes[0] : hh) : hh;
@@ -1946,7 +1964,7 @@
         wallet, memo: $(".js-memo").value.trim(), url: $(".js-url").value.trim(),
         ...($(".js-use").value.trim() || d.use ? { use: $(".js-use").value.trim() } : {}),
         /* どの子の物か（子どもの面から足したとき）。名義が子でなければ外す。 */
-        ...(d.childId ? { childId: nameOn === "child" ? d.childId : null } : {}) };
+        ...(d.childId ? { childId: nameOn === "child" ? d.childId : null } : {}), ...(!id && d.meetId ? { meetId: d.meetId } : {}) };
       if (dir === "received") {
         const f = KN.social.followOf(rec, { people: P });
         const ramount = $(".js-ramount-f").hidden ? null : parseYen($(".js-ramount").value);
@@ -1965,9 +1983,9 @@
       return rec;
     };
     /* 続けて：向き・きっかけ・日・名義・財布はそのまま、相手・品・金額は空（同じ会でいただいた物を一件ずつ）。 */
-    const again = !id && !also && ((r) => giftSheet(null, { direction: r.direction, occasion: r.occasion, date: r.date, nameOn: r.nameOn, wallet: r.wallet,
+    const again = !id && !also && ((r) => giftSheet(null, { direction: r.direction, occasion: r.occasion, date: r.date, nameOn: r.nameOn, wallet: r.wallet, ...(r.meetId ? { meetId: r.meetId } : {}),
       ...(r.personIds.length ? {} : { householdId: r.householdId }) }));
-    return formSheet({ kind: "gifts", id, title: id ? d.item : "贈り物を追加", body, read, also, again,
+    return formSheet({ kind: "gifts", id, title: id ? d.item || d.occasion : "贈り物を追加", body, read, also, again,
       draft: () => ({ ...preset, direction: dir, personIds: [...ids], householdId: hh, occasion: occ, nameOn, wallet, thanks, returnPolicy: polTouched ? rpol : null, returnStage: rstage }) });
   }
 
@@ -2049,5 +2067,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, bookSet };
 })();

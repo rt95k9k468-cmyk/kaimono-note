@@ -1471,8 +1471,8 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     k: document.querySelector(".sheet .rec-hero").dataset.k, d: document.querySelector(".sheet .hero-cap")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .rec-hero")).backgroundColor,
     left: [...document.querySelectorAll(".sheet .sc-plan .field > .field-label")].map((e) => e.textContent.trim()).join(),
     gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sheet-foot .sc-reacts > *, .sheet .sheet-head .js-menu")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
-  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、中は左に項目（相手・すること・贈り物・準備。担当は その人がいるときだけ）、足もとに あとで・済、頭に「…」",
-    ss.head === "hero-mark,hero-text" && ss.left === "相手,やること,贈り物,準備" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "追加"
+  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、中は左に項目（相手・担当・贈り物・渡す日・準備・メモ、畳んだ中に やること）、足もとに あとで・済、頭に「…」",
+    ss.head === "hero-mark,hero-text" && ss.left === "相手,担当,贈り物,渡す日,準備,メモ,やること" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "追加"
     && ss.reacts.join() === "その他の操作,later,done", JSON.stringify(ss));
   /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。追加・頭の ⋯ で消す（印だけ）。 */
   const prepOf = () => page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-plan-part[aria-label='準備'] .sc-prep-row")].map((r) => [r.querySelector(".sc-row-when").textContent, r.querySelector(".sc-row-text").textContent.trim(), r.classList.contains("is-done")]),
@@ -1480,16 +1480,16 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const pq0 = await prepOf();
   t.check("準備：誕生日の見本3行（日の順・担当つき）、まだ棚に書かない",
     pq0.rows.length === 3 && pq0.rows[0][1] === "贈り物を決める" && /^\d+\/\d+まで・二人$/.test(pq0.rows[0][0]) && pq0.rows[2][1] === "お祝いを伝える" && /・自分$/.test(pq0.rows[2][0]) && pq0.recs.length === 0, JSON.stringify(pq0));
-  await page.click(".sheet .sc-prep-row:first-child .check");
+  await page.click(".sheet [aria-label='準備'] .sc-prep-row:first-child .check");
   await calm(page);
   const pq1 = await prepOf();
   t.check("準備：丸で済＝見本を一件に写し、その発生だけに印（行は薄く線）", pq1.recs.length === 1 && /^age\.birthday\|p:/.test(pq1.recs[0].key) && pq1.recs[0].steps.length === 3
     && pq1.recs[0].steps[0][3] === 1 && pq1.rows[0][2] === true && pq1.rows[1][2] === false, JSON.stringify(pq1));
-  await page.click(".sheet .sc-prep-row:first-child .check");
+  await page.click(".sheet [aria-label='準備'] .sc-prep-row:first-child .check");
   await calm(page);
   const pq2 = await prepOf();
   t.check("準備：もう一度押すと済が外れる", pq2.recs[0].steps[0][3] === 0 && pq2.rows[0][2] === false, JSON.stringify(pq2));
-  await page.click(".sheet .sc-prep .js-add");
+  await page.click(".sheet [aria-label='準備'] .js-add");
   await calm(page);
   await page.fill(".sheet .js-text", "カードを書く");
   await page.fill(".sheet .js-days", "3");
@@ -4118,6 +4118,82 @@ part("同じ人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const h = L.get("households", c.id), r = [L.get("people", p.id).householdId === ID.h1, L.get("gifts", g.id).householdId === ID.h1, h.id === ID.h1, h.address, h.greetings[0].nengajoSent, KN.store.get().social.people.find((x) => x.id === p.id).householdId === c.id];
     L.split("households", a.id); r.push(L.get("people", p.id).householdId === a.id, !L.get("households", ID.h1).address); return r.join(); });
   t.check("家の統合：人・贈り物が残す家へ（続けて統合しても）。分け直すと一つ手前へ", hm === "true,true,true,試験の住所,true,true,true,true", hm);
+});
+
+/* 行事の紙に書く（js/social-plan.js・screen.md「行事の紙」）：担当・だれに×額・渡す日・メモ。年をまたぐ12月に見る。 */
+part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
+  const ID = await page.evaluate(() => {
+    const L = KN.store.social, me = L.add("people", { displayName: "試験 自分", roles: ["self"], sex: "male", birthDate: "1988-04-10" });
+    const sis = L.add("people", { displayName: "試験 姉", sex: "female", relations: [{ toPersonId: me.id, kind: "sibling" }] }), h = L.add("households", { name: "試験の姉の家", owner: "both" });
+    const kid = (n, b) => L.add("people", { displayName: n, sex: "male", birthDate: b, householdId: h.id, relations: [{ toPersonId: sis.id, kind: "parent" }] });
+    const a = kid("試験 甥", "2018-06-01"), b = kid("試験 弟甥", "2021-05-01"), c = kid("試験 末甥", "2024-05-01");
+    L.add("gifts", { direction: "given", personIds: [a.id], householdId: h.id, item: "", amount: 3000, occasion: "お年玉", date: "2026-01-02" });
+    L.add("customs", { scope: "global", key: "相場／お年玉／未就学の甥", value: "2000" });
+    L.add("gifts", { direction: "received", personIds: [sis.id], item: "試験のもらい物", amount: 9000, occasion: "お年玉", date: "2027-01-01" });
+    const m = L.add("interactions", { summary: "試験の新年会", date: "2027-01-03", place: "試験の家", personIds: [a.id], planned: true });
+    KN.app.showScreen("social"); KN.screens.social.toFace("home");
+    return { a: a.id, b: b.id, c: c.id, m: m.id, h: h.id };
+  });
+  await calm(page);
+  const find = (id) => page.evaluate((x) => { const R = KN.socialRules, s = R.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true, horizon: 400 }).find((y) => y.cardId === x); KN.screens.social.suggSheet(s); }, id);
+  const gifts = () => page.evaluate(() => KN.store.social.list("gifts").filter((g) => !g.deletedAt && g.occasion === "お年玉" && g.direction !== "received" && !(g.date || "").startsWith("2026")).map((g) => [g.direction, KN.store.social.get("people", g.personIds[0]).displayName, g.amount, g.date, g.meetId ? "会" : ""].join()).sort());
+  const book = () => page.evaluate(() => KN.store.social.list("playbooks").filter((r) => !r.deletedAt).map((r) => [r.key, r.owner || "", r.memo || "", Object.keys(r.days || {}).join(), r.steps.length].join()).join("/"));
+  const see = () => page.evaluate(() => { const q = (r, x) => r.querySelector(x); return { rows: [...document.querySelectorAll(".sheet .sc-give .sc-prep-row")].map((r) => [q(r, ".sc-row-text").textContent, q(r, ".sc-row-when").textContent, q(r, ".js-yen").value, q(r, ".js-yen").placeholder, q(r, ".check").getAttribute("aria-checked")].join("|")),
+    sum: q(document, ".sheet .js-sum").hidden ? "" : q(document, ".sheet .js-sum").textContent, own: (q(document, ".sheet .js-own .chip[aria-pressed=true]") || {}).textContent }; });
+  const yenAt = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .js-yen`, dot = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .check`;
+  await find("annual.otoshidama"); await calm(page);
+  const w0 = await see(), l0 = await page.evaluate(() => [...document.querySelectorAll(".sheet .sc-plan > .field > .field-label, .sheet .sc-plan > details > summary")].map((e) => e.textContent.trim()).join());
+  t.check("お年玉の紙：担当・だれに・渡す日・準備・メモ・詳細。去年の子は前回、目安のある子は目安を薄く。書くまで記録しない",
+    l0 === "担当,だれに,渡す日,準備,メモ,詳細" && !(await page.$(".sheet .sheet-ok")) && w0.rows.join("／") === "試験 甥|小2・前回 ¥3,000||¥3,000|false／試験 弟甥|年中・目安 ¥2,000||¥2,000|false／試験 末甥|1歳児・目安 ¥2,000||¥2,000|false" && !w0.sum && (await gifts()).length === 0 && (await book()) === "", JSON.stringify([l0, w0]));
+  await page.fill(yenAt(1), "5,000"); await page.press(yenAt(1), "Enter"); await page.press(yenAt(2), "Enter"); await page.evaluate(() => document.activeElement.blur()); await calm(page);
+  const w1 = await see(), g1 = await gifts();
+  t.check("額を打つ・改行で薄い額のまま決める：渡す予定に一件ずつ（行事の日）、人数・合計・新札。触っただけの欄は書かない",
+    g1.join("／") === "planned,試験 弟甥,2000,2027-01-01,／planned,試験 甥,5000,2027-01-01," && w1.sum === "2人・¥7,000・新札 5千円×1・千円×2" && /\|¥5,000\|/.test(w1.rows[0]) && w1.rows[2].endsWith("||¥2,000|false"), JSON.stringify([g1, w1]));
+  const home = await rowsIn(page, ".sc-plans");
+  t.check("額だけ決めた渡す予定は、行事の一行が言う（一覧に二重に並べない）・済にもしない", home.filter((x) => /お年玉/.test(x)).length === 1 && !home.some((x) => /お年玉.*完了/.test(x)), JSON.stringify(home));
+  await page.click(dot(3)); await calm(page); const g2 = await gifts();
+  await page.click(dot(3)); await calm(page); const g3 = await gifts();
+  await page.click(dot(1)); await calm(page); const g4 = await gifts();
+  await page.click(dot(1)); await calm(page); const g5 = await gifts();
+  t.check("丸で渡した：薄い額で記録（年をまたいでも行事の年）、もう一度で元へ。打った額は渡す予定に戻る",
+    g2.includes("given,試験 末甥,2000,2027-01-01,") && g3.length === 2 && g4.includes("given,試験 甥,5000,2027-01-01,") && g5.includes("planned,試験 甥,5000,2027-01-01,"), JSON.stringify([g2, g3, g4, g5]));
+  await page.click(".sheet [aria-label='渡す日'] .js-add"); await calm(page);
+  await page.click('.sheet .act-row:has-text("試験の新年会")'); await calm(page);
+  const d1 = [await page.textContent(".sheet [aria-label='渡す日'] .sc-row"), await gifts(), await book()];
+  t.check("渡す日：近い予定とつなぐと、贈り物の日と会もそろう（元の予定は変えない）", /試験の新年会.*1\/3.日.・試験の家/.test(d1[0].replace(/\s+/g, "")) && d1[1].every((x) => x.endsWith(",2027-01-03,会")) && /^annual\.otoshidama\|self,,,2027,2$/.test(d1[2]), JSON.stringify(d1));
+  await page.click(".sheet .sc-give .js-add"); await calm(page);
+  const pre = await page.evaluate(() => { const s = [...document.querySelectorAll(".sheet")].pop(); return [s.querySelector(".js-date").value, s.querySelector(".js-item").value, s.querySelector(".js-occ [aria-pressed=true]").dataset.id].join(); });
+  await pickOne(page, ".sheet .js-who", `.chip[data-id="${ID.c}"]`); await page.fill(".sheet .js-amount", "1000"); await save(page);
+  const w2 = await see();
+  t.check("＋追加：日は渡す日・品物が空でも額で保存でき、行事の紙へ戻って出る", pre === "2027-01-03,,お年玉" && w2.rows[2] === "試験 末甥|1歳児・目安 ¥2,000|¥1,000|¥2,000|false" && w2.sum.startsWith("3人・¥8,000"), JSON.stringify([pre, w2]));
+  await page.fill(yenAt(3), ""); await page.evaluate(() => document.activeElement.blur()); await calm(page);
+  const g6 = await gifts();
+  await page.click('.sheet .js-own .chip[data-id="spouse"]'); await page.fill(".sheet .js-note", "試験のメモ書き"); await page.fill(yenAt(1), "4000");
+  await page.evaluate(() => [...document.querySelectorAll(".sheet .js-close")].pop().click()); await calm(page);
+  const g7 = await gifts(), bk = await book();
+  t.check("額を消すと薄い行へ戻る。担当とメモは準備と同じ一件へ（見本の準備も残る）、打ちかけの額も閉じるときに書く", g6.length === 2 && g7.includes("planned,試験 甥,4000,2027-01-03,会") && bk === "annual.otoshidama|self,spouse,試験のメモ書き,2027,2", JSON.stringify([g6, g7, bk]));
+  const next = await page.evaluate(() => { const o = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), "2027-06-01", { all: true, horizon: 400 }).find((x) => x.cardId === "annual.otoshidama"); KN.screens.social.suggSheet(o); return [o.key, o.owner].join(); });
+  await calm(page);
+  const w3 = await see();
+  t.check("来年の紙：担当とメモは引き継ぎ、渡す日と額はまっさら", next === "annual.otoshidama|self|2028,spouse" && w3.own.trim() === "妻" && await page.inputValue(".sheet .js-note") === "試験のメモ書き" && !w3.sum && !!(await page.$(".sheet [aria-label='渡す日'] .js-add")), JSON.stringify([next, w3]));
+  await page.evaluate(() => [...document.querySelectorAll(".sheet .js-close")].pop().click()); await calm(page);
+  /* 札のどの紙にも担当。相手の決まった札（誕生日）は一行で、品物が無ければ「未定」。 */
+  const all = await page.evaluate(async () => {
+    const S = KN.screens.social, bad = [];
+    for (const c of KN.socialSeed.cards) {
+      const h = S.suggSheet({ key: `${c.id}|self|2027`, cardId: c.id, title: c.title, text: c.suggestion, why: [], target: "self", date: "2027-02-01", dueDate: "2027-02-01", startDate: "2027-01-01", status: "open", owner: "self" });
+      if (h.el.querySelectorAll(".js-own .chip").length !== 3 || !h.el.querySelector(".js-note")) bad.push(c.id);
+      h.close(); await window.__quiet();
+    }
+    return [KN.socialSeed.cards.length, ...bad].join();
+  });
+  t.check("札67枚のどの紙にも担当の札とメモ", all === "67", all);
+  const bd = await page.evaluate((id) => { KN.store.social.update("people", id, { birthDate: "2018-01-10" }); const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.cardId === "age.birthday" && x.personId === id); KN.screens.social.suggSheet(s); return s.key; }, ID.a);
+  await calm(page); await page.fill(yenAt(1), "2500"); await page.evaluate(() => document.activeElement.blur()); await calm(page);
+  const b1 = [(await see()).rows.join(), await page.evaluate((k) => KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.key === k).status, bd)];
+  await page.click(dot(1)); await calm(page);
+  const b2 = [(await see()).rows.join(), await page.evaluate((k) => KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.key === k).status, bd)];
+  t.check("相手の決まった札：額だけなら済にしない・丸で渡したら済", b1.join() === "未定||¥2,500|金額|false,open" && /^誕生日\|.*\|true$/.test(b2[0]) && b2[1] === "done", JSON.stringify([b1, b2]));
 });
 
 part("時刻", { open: { timezoneId: "Asia/Tokyo" } }, async ({ page, t }) => {

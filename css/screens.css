@@ -5573,6 +5573,12 @@ button.sc-cand:active { opacity: var(--press-fade); }
 .sc-form .sc-prep-row .sc-row-text { flex: none; font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .sc-form .sc-prep-row .sc-row-when { font: var(--fs-md) / 1.45 var(--font); color: var(--c-text-2); }
 .sc-form .sc-prep-row.is-done :is(.sc-row-when, .sc-row-text) { color: var(--c-text-3); text-decoration: line-through; }
+/* 行事の紙の「だれに」：名と前回・目安、額はその場で打つ（右ぞろえ・下線）、丸で渡した。薄い額は前回か目安。 */
+.sheet .sc-give .js-yen { flex: none; width: 5.6em; min-height: 0; height: 36px; margin-inline: var(--sp-2) var(--sp-3); padding: 0; border: 0; border-bottom: 1px solid var(--c-text-3); font: var(--fs-lg) var(--font-num); text-align: end; }
+.sheet .sc-give .js-yen:focus { border-bottom-color: var(--c-ink); box-shadow: 0 1px 0 var(--c-ink); }
+.sheet .field.sc-plan-part:has(.js-yen:focus) { --ln: var(--c-border); --lw: 1px; }
+.sheet .sc-give .sc-row-when[hidden] { display: none; }
+.sheet .sc-give .js-sum { margin-top: var(--sp-2); }
 /* 旅の紙のお土産：一人一行、前にも贈った物の一言はその下に。 */
 .sc-form .js-sou-row { display: contents; }
 .sheet .js-sou-row > .sc-hint { margin: var(--sp-2) 0 var(--sp-2) var(--col); }

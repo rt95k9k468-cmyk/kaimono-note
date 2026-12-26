@@ -46,9 +46,10 @@
   /** daily に同じ題の予定が、その日々（from〜to）にもうあるか（二つ並べない。どちらにも時刻があって違うなら、別の用事）。 */
   const inDaily = (title, from, to, time) => KN.store.get().todos.some((t) => t.kind === "event" && !t.archived && t.due && t.title === title
     && t.due <= to && (t.endDay || t.due) >= from && !(time && t.time && t.time !== time));
-  /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。[{ x 予定, y 字と絵, time }] */
+  /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。行事の行が持っている渡す物は入れない。[{ x 予定, y 字と絵, time }] */
   const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => {
-    const own = G().future(KN.util.todayKey()).filter((x) => x.date === day), X = own.length ? G().kit() : null;
+    const t = KN.util.todayKey(), inCard = KN.socialPlan.carried(() => R().suggestionsOf(S().ruleCtx(), t, { all: true }));
+    const own = G().future(t).filter((x) => x.date === day && !inCard(x)), X = own.length ? G().kit() : null;
     return own.map((x) => ({ x, y: G().say(x, X, true), time: timeOf(x) })).filter((o) => !inDaily(o.y.title, day, day, o.time));
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
