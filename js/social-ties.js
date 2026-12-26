@@ -179,7 +179,6 @@
   const bookOn = (t) => (isDay(t.bookOn) ? t.bookOn : isDay(t.start) ? V().addDays(t.start, -BOOK_LEAD) : null);
   /** その年のその月日（2/29 は平年なら 3/1）。 */
   const inYear = (d, y) => (!isDay(d) ? "" : d.slice(5) === "02-29" && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? `${y}-03-01` : `${y}-${d.slice(5)}`);
-  const yen = (n) => `${Math.round(n).toLocaleString("ja-JP")}円`;
 
   /** お年玉の袋の数と合計と、要る新札（1万・5千・千円）。千円に満たない分は小銭として数えない。 */
   function billsOf(amounts) {
@@ -220,13 +219,7 @@
   const tripCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     customs: L().list("customs"), trips: L().list("trips"), today: KN.util.todayKey() });
 
-  /** お年玉の既定の額：我が家の相場、無ければ前にあげた額。 */
-  function otoshidamaOf(personId, ctx) {
-    const c = V().checkOf({ personId, occasion: "お年玉" }, ctx);
-    return (c.rate && c.rate.amount) || (c.last && c.last.amount) || 0;
-  }
-
-  /** 帰省・旅行の紙。準備・お土産・お年玉は畳む（中身があれば開いておく）。preset は新しく作るときの既定。 */
+  /** 帰省・旅行の紙。準備・お土産は畳む（中身があれば開いておく）。お年玉は贈り物の記録の一行（js/social-plan.js）。preset は新しく作るときの既定。 */
   function tripSheet(id, preset) {
     const d = (id && L().get("trips", id)) || { name: "", start: null, end: null, souvenirs: [], toshidama: [], packing: [], plans: [], ...(preset || {}) };
     const ctx = tripCtx(), people = live(L().list("people")).filter((p) => !p.deathDate && !(p.roles || []).includes("self"));
@@ -234,11 +227,9 @@
     const byName = (a, b) => String(a.kana || a.displayName).localeCompare(String(b.kana || b.displayName), "ja");
     let house = d.householdId || null;
     const sou = new Map((d.souvenirs || []).filter((r) => r && r.personId).map((r) => [r.personId, r.item || ""]));
-    const toshi = new Map((d.toshidama || []).filter((r) => r && r.personId).map((r) => [r.personId, r.amount]));
-    const souIds = new Set(sou.keys()), toIds = new Set(toshi.keys());
-    const kidAge = (p) => { const a = V().ageOn(p.birthDate, ctx.today); return a == null ? true : a < 23; };
+    const souIds = new Set(sou.keys());
     const body = node(html`
-      <div class="sc-form sc-trip-form">
+      <div class="sc-form sc-trip-form sc-plan">
         <label class="field"><span class="field-label">名前</span>
           <input class="input js-name" value="${d.name || ""}" placeholder="年末年始" autocomplete="off" enterkeyhint="next"></label>
         <div class="sc-two">
@@ -259,9 +250,6 @@
             ${KN.ui.line("js-plan", (d.plans || []).join("、"), "next")}</label></details>
         <details class="set-more sc-more js-sou-more"><summary>お土産</summary>
           <div class="field is-wrap"><div class="js-sou-who"></div></div><div class="sc-form js-sou-rows"></div></details>
-        <details class="set-more sc-more js-to-more"><summary>お年玉</summary>
-          <div class="field is-wrap"><div class="js-to-who"></div></div><div class="sc-form js-to-rows"></div>
-          <p class="sc-hint js-to-sum" hidden></p></details>
       </div>
     `);
     const $ = (q) => body.querySelector(q);
@@ -275,11 +263,6 @@
         p.textContent = w ? `以前贈ったもの：${w.join("、")}` : "";
       });
     };
-    const paintSum = () => {
-      const b = billsOf([...toIds].map((i) => +toshi.get(i) || 0)), el = $(".js-to-sum");
-      el.hidden = !b.n;
-      el.textContent = b.n ? `${b.n}人・${yen(b.sum)}${b.text ? `・新札 ${b.text}` : ""}` : "";
-    };
     const rowsOf = (host, ids, make) => host.replaceChildren(...[...ids].map(make));
     const paintSou = () => {
       rowsOf($(".js-sou-rows"), souIds, (pid) => {
@@ -290,33 +273,24 @@
       });
       paintClash();
     };
-    const paintTo = () => {
-      rowsOf($(".js-to-rows"), toIds, (pid) => {
-        if (!toshi.has(pid)) toshi.set(pid, otoshidamaOf(pid, ctx) || "");
-        const r = node(html`<label class="field js-to-row" data-id="${pid}"><span class="field-label">${nameOf(pid)}</span>
-          <input class="input" inputmode="numeric" value="${toshi.get(pid) || ""}" autocomplete="off" enterkeyhint="next"><span class="unit">円</span></label>`);
-        r.querySelector("input").addEventListener("input", (e) => { toshi.set(pid, e.target.value); paintSum(); });
-        return r;
-      });
-      paintSum();
-    };
     const paintWho = () => {
       const first = (p) => (house && p.householdId === house ? 0 : 1);
       const L2 = [...people].sort((a, b) => first(a) - first(b) || byName(a, b));
-      /* 作った人は両方の列に出るよう、手元の一覧へ。 */
+      /* 作った人も列に出るよう、手元の一覧へ。 */
       const add = S().addTo(people);
       S().multiChips($(".js-sou-who"), L2.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), souIds, paintSou, add);
-      S().multiChips($(".js-to-who"), L2.filter((p) => toIds.has(p.id) || kidAge(p)).map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), toIds, paintTo, add);
     };
     const paintHouse = () => {
       KN.ui.chipRow($(".js-house"), houses.map((h) => ({ id: h.id, label: h.name })), { activeId: house,
         onPick: (v) => { house = house === v ? null : v; KN.motion.fire("select"); paintHouse(); paintWho(); } });
       S().addChip($(".js-house"), { ...S().ADD_HOUSE, then: (it) => S().join(houses, it.rec) }, (it) => { house = it.id; paintHouse(); paintWho(); });
     };
-    paintHouse(); paintWho(); paintSou(); paintTo();
+    paintHouse(); paintWho(); paintSou();
+    const to = KN.socialPlan.tripPart(() => ({ start: $(".js-start").value, end: $(".js-end").value, toshidama: d.toshidama }));
+    $(".js-prep").before(to.el);
+    for (const q of [".js-start", ".js-end"]) $(q).addEventListener("input", to.paint);
     $(".js-prep").open = !!(d.bookOn || d.fare || (d.packing || []).length || (d.plans || []).length);
     $(".js-sou-more").open = souIds.size > 0;
-    $(".js-to-more").open = toIds.size > 0;
     const read = () => {
       const name = $(".js-name").value.trim() || "帰省", start = $(".js-start").value, end = $(".js-end").value || null, book = $(".js-book").value || null;
       if (!start) { KN.ui.toast("出発日を選択してください"); return null; }
@@ -325,18 +299,15 @@
       return { name, start, end, householdId: house, bookOn: book, fare: fare > 0 ? fare : null,
         packing: words($(".js-pack").value), plans: words($(".js-plan").value),
         souvenirs: [...souIds].map((personId) => ({ personId, item: String(sou.get(personId) || "").trim() })).filter((r) => r.item),
-        toshidama: [...toIds].map((personId) => ({ personId, amount: parseInt(String(toshi.get(personId) || "").replace(/\D/g, ""), 10) || 0 })) };
+        toshidama: d.toshidama || [] };   // 前に書いた額は、そのまま残す
     };
     return S().formSheet({ kind: "trips", id, title: id ? d.name || "帰省" : "帰省・旅行", body, read, first: d.name ? null : $(".js-name"),
-      watch: () => JSON.stringify([house, [...souIds], [...toIds]]),
-      draft: () => ({ ...preset, householdId: house, souvenirs: [...souIds].map((personId) => ({ personId, item: sou.get(personId) })), toshidama: [...toIds].map((personId) => ({ personId, amount: toshi.get(personId) })) }) });
+      watch: () => JSON.stringify([house, [...souIds]]),
+      draft: () => ({ ...preset, householdId: house, souvenirs: [...souIds].map((personId) => ({ personId, item: sou.get(personId) })) }) });
   }
 
-  /** 帰省・旅行の行に出すぶん：予約の日・お土産とお年玉の数・費用の合計（交通・宿＋お年玉）。 */
-  function tripLine(t) {
-    const b = billsOf((t.toshidama || []).map((x) => +x.amount || 0));
-    return { book: bookOn(t), souvenirs: (t.souvenirs || []).length, toshidama: b.n, total: (+t.fare || 0) + b.sum };
-  }
+  /** 帰省・旅行の行に出すぶん：予約の日・お土産の数・交通・宿の費用（お年玉は贈り物の側で数える）。 */
+  const tripLine = (t) => ({ book: bookOn(t), souvenirs: (t.souvenirs || []).length, total: +t.fare || 0 });
 
   /** 去年の今ごろ：去年やったこと（ひとこと・場所つきの会った／帰省）を一年あとへ寄せ、これから45日のうちに来て、まだ入っていないもの。
       しない印は設定 staplesOff に「key@年」。返すのは [{ key, mark, kind, date, label, src }]（日の近い順）。 */
@@ -363,7 +334,7 @@
     return out.sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  /** 今年に入れる：会った＝予定のやりとり、帰省＝去年の写し（お土産は新しく選ぶので移さない）。戻す関数を返す。 */
+  /** 今年に入れる：会った＝予定のやりとり、帰省＝去年の写し（お土産・お年玉は移さない）。戻す関数を返す。 */
   function staplePut(c) {
     const y = +c.date.slice(0, 4), sh = (d) => inYear(d, y) || null;
     if (c.kind === "meet") {
@@ -372,7 +343,7 @@
     }
     const t = c.src, span = isDay(t.end) ? Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) : 0;
     const r = L().add("trips", { name: t.name, start: c.date, end: span ? V().addDays(c.date, span) : null, householdId: t.householdId || null,
-      fare: t.fare || null, packing: t.packing || [], plans: t.plans || [], souvenirs: [], toshidama: t.toshidama || [], bookOn: sh(t.bookOn) });
+      fare: t.fare || null, packing: t.packing || [], plans: t.plans || [], souvenirs: [], toshidama: [], bookOn: sh(t.bookOn) });
     return () => L().remove("trips", r.id);
   }
 

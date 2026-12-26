@@ -737,6 +737,7 @@
       const r = stored.get(o.key);
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
       const st = r ? r.status : "open";
+      if (!o.paidBy && KN.socialPlan.everyGiven(o, ctx)) o.paidBy = "all";   // お年玉：全員に渡した
       const s = { ...o, owner: ownBy(o.key, o.owner), status: o.paidBy && !CLOSED.includes(st) ? "done" : st, snoozeUntil: (r && r.snoozeUntil) || null, recId: r ? r.id : null, askNever: false,
         booked: !!(r && r.booked), bookedOn: (r && r.bookedOn) || "", escort: (r && r.escort) || "", memo: (r && r.memo) || "" };
       /* 今年はしない が2年続いたら「やめる」を出す。 */

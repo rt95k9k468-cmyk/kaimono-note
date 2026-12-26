@@ -393,7 +393,7 @@
   const STATUS_LABEL = { done: "完了", snoozed: "あとで", skipThisYear: "今年はしない", fromNextYear: "来年から", never: "今後はしない" };
   const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
-    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), settings: L().settings() });
+    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), trips: L().list("trips"), settings: L().settings() });
   /** 一行の字：題（添え字）と、相手・品などの理由（担当は紙で見る。名前と並べると相手に読める）。 */
   const sayOf = (s) => ({ text: s.cardId === KN.socialView.KEEP ? "連絡" : s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
     tag: [s.name, ...(s.why || [])].filter(Boolean).join("・") });
@@ -626,6 +626,10 @@
       part(Pl.isMany(s) ? "だれに" : "贈り物", [give.el]);
       part("渡す日", [on.el]);
       lively.push(give.paint, on.paint);
+      /* お年玉は全員に渡したら済：頭の字もその場で。 */
+      const cap = hero.querySelector(".hero-cap"), hand = s.status === "done" && !s.paidBy, all = () => hand || Pl.everyGiven(s);
+      let on0 = all();
+      lively.push(() => { const now = all(); if (now !== on0) { on0 = now; cap.replaceChildren(...planHead(s, date, "", stOf(s, now, today)).hero.querySelector(".hero-cap").childNodes); } });
       ends.push(give.flush);
     }
     if (/kisei/.test(s.cardId || "") && date) drawn("帰省・旅行", () => { const T = KN.socialTies, near = tripsNear(s);

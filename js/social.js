@@ -764,7 +764,7 @@
     return k ? (band ? `${band}の${k}` : k) : band || "その他";
   }
 
-  /** 実績：あげた贈答（金額あり）を 行事×関係 で。{ "行事／関係": [金額…新しい順] }。 */
+  /** 実績：あげた贈答（金額あり）を 行事×関係（渡した日の学齢）で。{ "行事／関係": [金額…新しい順] }。 */
   function actualsOf(gifts, ctx) {
     const byId = new Map((ctx.people || []).map((p) => [p.id, p]));
     const out = {};
@@ -772,12 +772,15 @@
       if (g.deletedAt || g.direction !== "given" || typeof g.amount !== "number") continue;
       const p = byId.get((g.personIds || [])[0]);
       if (!p) continue;
-      (out[`${g.occasion}／${relationOf(p, ctx)}`] = out[`${g.occasion}／${relationOf(p, ctx)}`] || []).push(g.amount);
+      const k = `${g.occasion}／${relationOf(p, parts(g.date) ? { ...ctx, today: g.date } : ctx)}`;
+      (out[k] = out[k] || []).push(g.amount);
     }
     return out;
   }
 
-  /** 贈る前の確認。in = { personId, occasion, item, arrive, days }、ctx = { people, households, gifts, customs, today }。 */
+  /* 家どうしで贈る行事：本人への前回が無ければ、家の前回を出す。 */
+  const BY_HOUSE = ["お中元", "お歳暮", "お年賀", "お土産"];
+  /** 贈る前の確認。前回は本人のもの（同じ家の別の人の額を出さない）。in = { personId, occasion, item, arrive, days }、ctx = { people, households, gifts, customs, today }。 */
   function checkOf(inp, ctx) {
     const people = (ctx.people || []).filter((p) => !p.deletedAt), G = graph(people);
     const p = people.find((x) => x.id === inp.personId) || null;
@@ -793,7 +796,8 @@
       return g.direction !== "idea" && x && (x.includes(want) || want.includes(x));
     }) : [];
     const given = past.filter((g) => g.direction === "given" && typeof g.amount === "number");
-    const last = (inp.occasion && given.find((g) => g.occasion === inp.occasion)) || given[0] || null;
+    const mine = p ? given.filter((g) => !(g.personIds || []).length || g.personIds.includes(p.id)) : given, same = (g) => g.occasion === inp.occasion;
+    const last = (inp.occasion && (mine.find(same) || (BY_HOUSE.includes(inp.occasion) && given.find(same)))) || mine[0] || null;
     const cctx = { people, G, today: ctx.today };
     const rel = p ? relationOf(p, cctx) : "";
     const rates = ratesOf(ctx.customs);

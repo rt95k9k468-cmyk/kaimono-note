@@ -290,6 +290,8 @@
       const text = input.value.trim(), c = ctx();
       if (!text) { input.focus(); return undefined; }
       if (memo) { if (text !== was) L().update("inbox", memo.id, { text }); h.close(); return undefined; }
+      const toshi = !text.includes("【取り込み】") && KN.socialPlan.fromWord(text, c);
+      if (toshi) return done("贈り物に追加しました", toshi.undo, toshi.edit);
       /* AI の【取り込み】と、一文に何件もの贈り物は「返事を貼る」の確かめへ（1件ずつ外せる・元に戻せる）。 */
       const many = V().parseGifts(text, { today: c.today });
       if (text.includes("【取り込み】") || many.gifts.length > 1) { h.close(); return KN.socialAiUi.openPaste(many.gifts.length > 1 ? KN.socialAi.giftsText(many) : text); }
