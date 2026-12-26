@@ -52,8 +52,8 @@
   /** 日の札：用事・品物の名を、その日の数字の下に字だけで（css の .cal-name）。電話は先頭の一件を二行まで、640px からは
       一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
       （月の面の高い升は画面が数えて --moret）。past は過ぎた日（薄い灰）。 */
-  const names = (list, past) => { const room = roomOf(list.length - 1); return list.map((t, i) => {
-    const at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), esc = KN.util.escapeHtml;
+  const names = (list, past) => { const room = roomOf(list.length - 1); return list.map((x, i) => {
+    const t = String(x || ""), at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), esc = KN.util.escapeHtml;
     return `<i class="cal-name${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${f ? `${esc(t.slice(0, f))}<wbr>${esc(t.slice(f))}` : esc(t)}</b></i>`;
   }).join(""); };
   /** 五・六字の名は四字で折ると、終わりの一字だけが落ちる（打ち合わ／せ）。一行目が三字まで、二行目が room 字までになる文節があれば、
