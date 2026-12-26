@@ -539,6 +539,17 @@
     const n = (x) => (Number.isFinite(x.offsetDays) ? x.offsetDays : Infinity);
     return xs.map((x, i) => [x, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map((a) => a[0]);
   }
+  /** 一覧の行に出す次の準備（まだの一件目）を行に足す。期限が14日より先なら出さない。行事の日を過ぎたら、これからの行だけ。 */
+  function nextPrep(li, s, today) {
+    const date = s.date || s.dueDate;
+    if (!s.key || !date || s.giftId || s.status === "done" || s.cardId === KN.socialView.KEEP) return;
+    const dayOf = (x) => (Number.isFinite(x.offsetDays) ? KN.social.addDays(date, x.offsetDays) : date);
+    const x = prepSteps(s).find((v) => !(v.done && v.done[s.key]) && (date >= today || dayOf(v) >= today));
+    if (!x || dayOf(x) > KN.social.addDays(today, 14)) return;
+    const line = node(html`<span class="sc-next"><span>準備：${x.text}</span></span>`);
+    if (Number.isFinite(x.offsetDays)) line.append(node(html`<span class="sc-next-by" data-t="${dayOf(x) < today ? "due" : "none"}">${`${md(dayOf(x))}まで`}</span>`));
+    li.querySelector(".sc-row-main").append(line);
+  }
   /** 一覧を書く：無ければ見本を写して一件に。fn(steps) は写しを直す（見本の行の id は写すときに振る）。more は一緒に入れる欄。元に戻す手を返す。 */
   function prepWrite(s, fn, more) {
     const r = prepRec(s), was = r && JSON.parse(JSON.stringify(r.steps || []));
@@ -671,6 +682,10 @@
     }
     if (s.key) {
       part("準備", [prepList(s, date)]);
+      /* この行事の相談と決めたこと（鍵は準備と同じ＝来年も読み返せる）。 */
+      const O = KN.socialOps, pre = { about: prepKey(s), ...(s.personId ? { personIds: [s.personId] } : {}) };
+      drawn("相談・決定", () => { const rows = O.linked((x) => x.about === pre.about, ["agenda", "decisions"]);
+        return [...(rows.length ? [rowsOf(rows)] : []), add("相談", () => O.agendaSheet(null, pre)), add("決めたこと", () => O.decideSheet(null, pre))]; });
       const memo = Pl.memoField(s);
       body.append(memo.el);
       ends.push(memo.flush);
@@ -716,6 +731,7 @@
     const li = F().row({ lead: F().ped(F().kind(s), 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
       pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
     if (!m.done) KN.ui.rowMenu(li, () => KN.socialMenus.plan(m, li));
+    if (!m.done && !many) nextPrep(li, s, today);
     return li;
   }
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希（知らせは言わない）、家族向け＝カードの題と 娘・息子。 */
@@ -1221,6 +1237,10 @@
     if (facts.childElementCount) w.append(facts);
     const put = (sec) => { if (sec) w.append(sec); };
     put(askPart(p));
+    for (const [title, kinds] of [["相談・決めたこと", ["agenda", "decisions"]], ["行きたい所", ["spots"]]]) {
+      const rows = KN.socialOps.linked((x) => (x.personIds || []).includes(p.id), kinds);
+      put(rows.length ? plainPart(title, rowsOf(rows)) : null);
+    }
     put(aheadPart(X, (x) => KN.socialLog.whoOf(x).includes(p.id), (s) => s.personId === p.id));
     const log = KN.socialLog.logOf((x) => KN.socialLog.whoOf(x).includes(p.id), X);
     put(log && plainPart("記録", log));
@@ -1703,7 +1723,7 @@
     const one = ps.length > 1 && h && ps.every((p) => p.householdId === h.id), x = one ? h : ps[0] || (me ? null : h), pl = giftPill(g);
     const names = one ? h.name : ps.length > 3 ? `${ps.slice(0, 2).map((p) => p.displayName).join("・")} ほか${ps.length - 2}人` : ps.map((p) => p.displayName).join("・") || (!me && h && h.name);
     return F().row({ lead: x ? F().face(x, 40, fo) : F().ped("gift", 40, g.direction === "received" ? "gift" : "hand-gift"), title: g.item || g.occasion,
-      sub: [names ? `${names}${g.direction === "received" ? "から" : "へ"}` : DIR[g.direction], g.item && g.occasion !== "その他" && g.occasion, !bare && g.date && md(g.date)].filter(Boolean).join("・"),
+      sub: [names ? `${names}${g.direction === "received" ? "から" : "へ"}` : DIR[g.direction], g.item && g.item !== g.occasion && g.occasion !== "その他" && g.occasion, !bare && g.date && md(g.date)].filter(Boolean).join("・"),
       pill: pl, end: yen(g.amount) || null, go: go || (() => giftSheet(g.id)), cls: "sc-gift", attrs: { kind: "gift", id: g.id, dir: g.direction } });
   }
 
@@ -2103,7 +2123,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
+    withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, bookSet, prepList, OWNERS };
 })();

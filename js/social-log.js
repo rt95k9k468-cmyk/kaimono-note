@@ -82,7 +82,7 @@
     if (x.kind === "did") return out(F().kind(r), null, r.memo, [r.title, whoSay([r.targetPersonId], X)]);
     const home = (X.fo.houses.find((h) => h.id === r.householdId) || {}).name;
     const who = whoSay(r.personIds, X) || (!X.me && home);
-    return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す予定", r.item && r.occasion !== "その他" && r.occasion]);
+    return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す予定", r.item && r.item !== r.occasion && r.occasion !== "その他" && r.occasion]);
   }
   /** 会の日だけを動かす（行の小窓から）。紙と同じく、同じ日だった物の日も合わせ、今日へ動かした予定には印（ahead）。戻す関数を返す。 */
   function moveMeet(id, date) {
@@ -254,6 +254,7 @@
       }
       const rec = { date, personIds: [...ids], summary };
       for (const [k, v] of [["time", $(".js-time").value], ["place", $(".js-place").value.trim()], ["memo", $(".js-memo").value.trim()]]) if (v || d[k]) rec[k] = v;
+      if (d.spotId) rec.spotId = d.spotId;   // 行きたい所から作った予定。過ぎれば「行った」（social-ops の wentDays）
       if (plan && date === t) rec.planned = true;   // 予定を今日へ直したときも。印が無いと、今日作った一件は「会った」に数える（ahead）
       return rec;
     };
