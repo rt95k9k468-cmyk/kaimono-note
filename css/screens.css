@@ -2700,7 +2700,10 @@ a.btn { text-decoration: none; }
 .tl-row.tl-tile:is(.is-social, .is-done) > .tl-item .item-name { font-weight: var(--fw-regular); }
 .tl-tile > .tl-item > .tl-tail { justify-content: flex-start; flex-wrap: wrap; gap: 0 var(--sp-2); margin: 2px 0 0; font-size: var(--fs-sm); color: var(--t-sub); white-space: normal; }
 .tl-tile .tl-by { font-size: inherit; color: inherit; }
-.tl-tile .tl-fav { display: grid; } .tl-tile .tl-fav svg { width: var(--ico-sm); height: var(--ico-sm); fill: currentColor; }
+/* いま・次に立った用事の星は、丸のすぐ左に（墨にしない——升の色は役が決める）。 */
+.tl-tile .tl-fav { position: absolute; right: 42px; top: 13px; display: grid; }
+.tl-tile .tl-fav svg { width: var(--ico-sm); height: var(--ico-sm); }
+.tl-tile:is(.is-live, .is-ahead) .tl-fav { right: 58px; top: 23px; }
 .tl-tile .tl-subs-chip { align-self: flex-start; min-width: 44px; height: 24px; margin: 2px 0 -4px; padding: 0; justify-content: flex-start; font-size: var(--fs-sm); color: var(--t-sub); }
 .tl-tile .tl-subs-chip::after { content: ""; position: absolute; inset: -6px -8px -14px -12px; }
 /* 丸は升の右上。字より先に目に入らない細さで（同じ空の丸が並ぶと、いちばん強い形になる）。 */
@@ -2736,6 +2739,9 @@ a.btn { text-decoration: none; }
 .tl-tile.is-next .tl-time.is-fixed { grid-column: 1 / -1; font-size: calc(30px * var(--fs-k)); line-height: 1; color: inherit; }
 .tl-row.tl-tile.is-next > .tl-item .item-name { font-size: var(--fs-xl); line-height: 1.2; }
 .tl-tile.is-next .tl-till { align-self: end; margin: 0; font-size: var(--fs-sm); line-height: 1.7; }
+.tl-tile.is-next.is-long .tl-time.is-fixed { grid-column: 1; }
+.tl-tile.is-next.is-long .tl-till { grid-area: 1 / 2; line-height: 1.2; }
+.tl-tile.is-next.is-long .item-name { grid-column: 1 / -1; }
 
 /* いまの駒（時刻と日記の筆）。升の中では地を持たない。筆の当たりは 44×44（左は押せない時刻の上）。 */
 .tl-chip { z-index: 1; display: flex; flex: none; align-items: center; justify-self: start; color: inherit; }
@@ -2768,7 +2774,7 @@ a.btn { text-decoration: none; }
 .tl-mark > .todo-mark.is-split { background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
 
 /* 今日の用事をみな済ませた（js の restRow）。いまの所に一枚、絵とひとこと。下の端はキリトリ線——今日の頁はここまで。 */
-.tl-rest { grid-column: 1 / -1; position: relative; }
+.tl-rest { grid-column: 1 / -1; position: relative; padding-right: var(--gut); word-break: keep-all; }
 .tl-rest::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: repeating-linear-gradient(90deg, var(--c-text) 0 8px, transparent 8px 13px); transform-origin: 0 50%; }
 .tl-rest.is-fresh::after { animation: stack-grow var(--m-fill) var(--ease-out) both; animation-delay: calc(var(--m-fill) * .6); }
 .tl-rest-art .ui-ico { display: block; width: 100%; height: 100%; stroke-width: 1.4; }

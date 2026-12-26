@@ -112,10 +112,12 @@ button, [role="tab"] {
    塗りの面を持たない絵（暦など）はそのまま線で出ます。fill: currentColor
    の指定は、手描きの一族へ戻したときのために残してあります。 */
 .fav.is-on .ui-ico .ico-line,
+.tl-fav .ui-ico .ico-line,
 .pd-fav.is-on .ui-ico .ico-line,
 .trip-head .ui-ico .ico-line,
 .swipe-yes .ui-ico .ico-line { display: none; }
 .fav.is-on .ui-ico .ico-solid,
+.tl-fav .ui-ico .ico-solid,
 .pd-fav.is-on .ui-ico .ico-solid,
 .trip-head .ui-ico .ico-solid,
 .swipe-yes .ui-ico .ico-solid { display: block; }
@@ -896,7 +898,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .hero-title::placeholder { color: var(--c-text-3); }
 .hero-title:focus { outline: none; border-bottom-color: var(--c-ink); box-shadow: 0 1px var(--c-ink); }
 
-/* 印（★・くりかえし・手順の数）と行き先の札は「いつ」の行の右の端。題の下に置くと、出入りのたびに紙の中身が上下に跳んだ。 */
+/* 印（くりかえし・手順の数）と行き先の札は「いつ」の行の右の端。題の下に置くと、出入りのたびに紙の中身が上下に跳んだ。 */
 .hero-side { position: absolute; right: var(--gut); top: 0; display: flex; align-items: center; gap: 10px; height: 20px; max-width: 64%; }
 .hero-side > .dest-chip { display: block; flex: 0 1 auto; min-width: 0; min-height: 0; margin: -4px 0 -12px; padding: 4px 0 12px; background: none; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-side > .dest-chip[hidden] { display: none; }
@@ -907,7 +909,6 @@ button.hero-node:active { scale: var(--press-dot); }
 .hero-facts:empty { display: none; }
 .hero-fact { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm); }
 .hero-fact svg { width: var(--ico-sm); height: var(--ico-sm); }
-.hero-fact.is-fav { color: var(--c-warn); }
 .hero-fact.is-subs i { font-style: normal; font-variant-numeric: tabular-nums; }
 /* 頭を敷いたときは、題の行は無く、閉じるが左・⋯ が右の一段だけ（その下から頭）。 */
 .sheet.has-hero .sheet-head { position: absolute; top: 14px; left: 0; right: 8px; z-index: 2; padding: 0; gap: 0; }
@@ -996,8 +997,7 @@ button.hero-node:active { scale: var(--press-dot); }
   .fit-fields .d-memo.grow-field { min-height: calc(2lh + 28px); }
 }
 
-/* 買うものの紙（2.0、roadmap-2.0 の V23・product-sheet.js の frame）。やることの紙の頭と
-   札をそのまま使い、名前の右に小さな★（今回買う）。絵は行の絵と同じ淡い地に。 */
+/* 名前の右に小さな★：買うものの紙（product-sheet.js の frame。今回買う）と、やることの紙（今日の墨の升）。 */
 .pd-name { display: flex; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--c-border); transition: border-color var(--m-state) var(--ease); }
 .pd-name:focus-within { border-bottom-color: var(--c-ink); box-shadow: 0 1px var(--c-ink); }
 /* 名前の欄の当たりは 44px（redesign 11節）。上へ 5px 広げ、同じだけ引き上げる——字と下線の位置は変わらない。 */

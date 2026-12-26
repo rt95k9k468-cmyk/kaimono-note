@@ -592,9 +592,13 @@
         <span class="hero-text">
           <span class="hero-cap js-hero-when"></span>
           ${/* 長い題は折り返す。textarea なのは、貼りつけた改行（何件かに分ける）を持てるように。Enter は下で止める。 */""}
-          <textarea class="hero-title grow-field js-title" rows="1" placeholder="やること"
+          <span class="pd-name">
+            <textarea class="hero-title grow-field js-title" rows="1" placeholder="やること"
                  autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-yomi
                  aria-label="やること">${editing ? t.title : (opts && opts.title) || ""}</textarea>
+            ${/* 星は今日の升を墨にする印なので、⋯ の中ではなく題の右に（買うものの紙と同じ場所）。 */""}
+            <button type="button" class="pd-fav js-fav" aria-label="スター">${icon("star")}</button>
+          </span>
           <span class="hero-side">
             <button type="button" class="dest-chip js-dest" hidden></button>
             <button type="button" class="dest-chip js-act-note" hidden></button>
@@ -638,17 +642,8 @@
        押したものと開いたものが同じだと
        目で分かるので、ふつうの題の行は要らない。
        新しく足すときは出さない（まだ何の絵でも題でもない）。 */
-    /* ---- ⋯ の中の二つ ----
-
-       ★を付けるのと、消すの。どちらも「たまに、一度だけ」使うもので、
-       決めごとの札のあいだに置くと、毎回目を通す列に混ざります。 */
+    /* ---- ⋯ の中 ---- たまに、一度だけ使うもの（決めごとの札のあいだに置くと、毎回目を通す列に混ざる）。 */
     const heroMenu = [
-      {
-        id: "flag",
-        label: () => (flagged ? "スターを外す" : "スターを付ける"),
-        icon: "star",
-        onPick: () => { flagged = !flagged; paintHeroFacts(); },
-      },
       {
         id: "notify",
         label: () => (KN.notify && KN.notify.supported() && KN.notify.enabled() && !KN.notify.blocked()
@@ -814,8 +809,7 @@
 
     /* ---- 頭の、題の上と下 ----
 
-       上は「いつのことか」（日付と時刻）、下は印（★・くりかえし・手順の数）。
-       参考にした画面と同じ並びです。 */
+       上は「いつのことか」（日付と時刻）、その右の端に印（くりかえし・手順の数）、題の右に星。 */
     function paintHeroFacts() {
       /* 打ちかけの字から日付や時刻が読めているなら、**そうなる姿**を先に
          出します（点線つき。下の whenPeek）。欄へ移るのは題の欄から離れた
@@ -839,7 +833,9 @@
       }
       const facts = hero.querySelector(".js-hero-facts");
       facts.innerHTML = "";
-      if (flagged) facts.append(node(html`<span class="hero-fact is-fav">${icon("star")}</span>`));
+      const fav = hero.querySelector(".js-fav");
+      fav.classList.toggle("is-on", flagged);
+      fav.setAttribute("aria-pressed", String(flagged));
       if (repeat) facts.append(node(html`<span class="hero-fact">${icon("repeat")}</span>`));
       const n = subs.filter((x) => x.title.trim()).length;
       if (n) {
@@ -1466,8 +1462,7 @@
     paintRepeat();
     paintRows();
 
-    /* ★は ⋯ の中へ移りました（上の heroMenu）。付いているかどうかは、
-       頭の題の下に小さな星として出ます。 */
+    hero.querySelector(".js-fav").addEventListener("click", (e) => { flagged = !flagged; KN.motion.fire("select", e.currentTarget); paintHeroFacts(); });
 
     titleEl.addEventListener("input", () => { foot.disabled = !titleEl.value.trim(); });
     if (!editing && titleEl.value.trim()) foot.disabled = false;   // 足す小窓の「詳しく」から、打った題ごと
@@ -4859,15 +4854,15 @@
       under.append(ol);
       list.append(under);
     };
-    const tileAt = (k, role = "") => {
-      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin });
+    const tileAt = (k, role = "", wide = false) => {
+      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin, wide });
       if (k[0] === "p") return prevRow(prev[k.slice(1)], role);
-      return tileRow(items[k], day, { role, now: nowMin, past: T.past.includes(k) && !closedIt(items[k]) });
+      return tileRow(items[k], day, { role, now: nowMin, wide, past: T.past.includes(k) && !closedIt(items[k]) });
     };
     const fill = fillableDay(day, rows) ? fillButton(day) : null;
     if (T.live != null) {
       put(tileAt(T.live, "live"));
-      if (T.next != null) { const el = tileAt(T.next, "next"); if (!T.stars.length) el.classList.add("is-wide"); put(el); }
+      if (T.next != null) put(tileAt(T.next, "next", !T.stars.length));
     } else if (T.next != null) put(tileAt(T.next, "ahead"));
     else if (rest) put(restRow(rest, nowMin));
     else if (T.bar) {
@@ -5530,7 +5525,7 @@
       <li class="tl-rest${rest.fresh ? " is-fresh" : ""}">
         <span class="tl-rest-art" aria-hidden="true">${icon(rest.art)}</span>
         <div>
-          <p class="tl-rest-title">すべて完了しました</p>
+          <p class="tl-rest-title">すべて<wbr>完了しました</p>
           <p class="tl-rest-say">${rest.say}</p>
         </div>
       </li>
@@ -5744,14 +5739,15 @@
             ${tell}
           </button>
           ${o.tail && o.tail.length ? html`<span class="tl-tail">${o.tail}</span>` : ""}
+          ${o.fav ? html`<span class="tl-fav" aria-hidden="true">${icon("star")}</span>` : ""}
           ${o.more || ""}
         </div>
       </li>
     `);
-    if (big) {
-      li.querySelector(".tl-open").before(nowChip(o.now));
-      if ([...String(o.title)].length > 12) li.classList.add("is-long");   // 長い題は一段小さく
-    }
+    if (big) li.querySelector(".tl-open").before(nowChip(o.now));
+    /* 長い題：いっぱいの升では一段小さく、次の升では「あと」を時刻の右へ上げて題に幅をゆずる。 */
+    li.classList.toggle("is-wide", !!o.wide);
+    li.classList.toggle("is-long", [...String(o.title)].length > (big ? 12 : o.role !== "next" ? Infinity : o.wide ? 13 : 6));
     return li;
   }
 
@@ -5767,7 +5763,7 @@
       /* 最中の言葉：終わりと残り。長さを決めていなければ、始まりだけ。 */
       till: !live ? "" : t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</i></span>`
         : html`<span class="tl-till">${tlClock(it.at)}から</span>`,
-      tail: [...(t.flagged && o.role && o.role !== "star" ? [html`<span class="tl-fav">${icon("star")}</span>`] : []), ...tailOf(it, [...(o.say || []), ...limit])],
+      fav: t.flagged && o.role && o.role !== "star", wide: o.wide, tail: tailOf(it, [...(o.say || []), ...limit]),
       more: html`${subsChip(t, sc)}${it.whole ? "" : checkOf(t)}` });
     if (live && t.minutes) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf(it, o.now)}" aria-hidden="true"></i>`));
     if (it.whole) KN.ui.holdMenu(li);   // 終日の予定は運ばないので、長押しの小窓は自分で受ける
