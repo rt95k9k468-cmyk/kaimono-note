@@ -472,11 +472,12 @@
     /* social に切り替えたか（結び。無ければ null）。social に人が居ないときと写しの端末では、行ごと出さない。 */
     const socAtOpen = (editing ? t.social : opts && opts.social) || null, socShow = !!KN.socialTodo && !store.replica() && (KN.socialTodo.can() || !!socAtOpen);
     let soc = socAtOpen, socHand = editing || !!soc;
+    let socAuto = !editing && !!soc && !Object.keys(soc).length;   // 相手をまだ選んでいない：題から読んだまま（選んだら触らない）
     /* この紙で題に手が入ったか。**打った字から日付や時刻を読むのは、
        手が入ったときだけ**です（下の「打った字から『いつ』を読む」）。
        ここに置くのは、組み立ての途中（paintRows → paintHeroFacts）から
        読まれるから——下に let で書くと、そこで TDZ で落ちます。 */
-    let titleTouched = !editing && !(opts && opts.social), readBare = null;   // social の「日時を決める」の題は、直すまで読まない
+    let titleTouched = !editing && !(opts && opts.still), readBare = null;   // still … 記録から写した題（social の「日時を決める」ほか）は、直すまで読まない
     haptic(10);
 
     /* ---------------- 詳細の紙 ----------------
@@ -615,6 +616,7 @@
           </span>
           <span class="hero-side">
             <button type="button" class="dest-chip js-dest" hidden></button>
+            <button type="button" class="dest-chip js-soc-chip" hidden></button>
             <button type="button" class="dest-chip js-act-note" hidden></button>
             <span class="hero-facts js-hero-facts"></span>
           </span>
@@ -1331,10 +1333,24 @@
       body.pick(".js-soc-cell").hidden = !soc;
       at.replaceChildren(...(face ? [face] : []), node(html`<span>${name || "相手を選択"}</span>`));
       at.classList.toggle("is-none", !name);
+      const chip = hero.querySelector(".js-soc-chip"), read = !editing && !soc ? KN.socialTodo.whoIn(titleEl.value) : null;
+      chip.hidden = !read;
+      if (read) chip.textContent = `→ social ${KN.socialTodo.nameOf(read)}`;
     }
     if (socShow) {
-      body.pick(".js-soc-sw").addEventListener("click", () => { if (soc) socKeep = soc; soc = soc ? null : socKeep || {}; socHand = true; haptic(); paintSoc(); });
-      body.pick(".js-soc-who").addEventListener("click", () => KN.socialTodo.pick(soc, (v) => { soc = v; socHand = true; paintSoc(); }));
+      body.pick(".js-soc-sw").addEventListener("click", () => { if (soc) socKeep = socAuto ? null : soc; const on = !soc; soc = on ? socKeep || KN.socialTodo.whoIn(titleEl.value) || {} : null; socAuto = on && !socKeep; socHand = true; haptic(); paintSoc(); });
+      body.pick(".js-soc-who").addEventListener("click", () => KN.socialTodo.pick(soc, (v) => { soc = v; socHand = true; socAuto = false; paintSoc(); },
+        editing && KN.socialTodo.canTurn(store.getTodo(todoId)) ? turnTo : null));
+      /* 題に名があれば札「→ social ◯◯」。押したときだけ切り替わる（新しく足す紙だけ）。 */
+      titleEl.addEventListener("input", readSoc);
+      hero.querySelector(".js-soc-chip").addEventListener("mousedown", (e) => e.preventDefault());
+      hero.querySelector(".js-soc-chip").addEventListener("click", () => { soc = KN.socialTodo.whoIn(titleEl.value) || {}; socHand = true; socAuto = true; haptic(); paintSoc(); });
+    }
+    function readSoc() { if (soc && socAuto) soc = KN.socialTodo.whoIn(titleEl.value) || {}; paintSoc(); }
+    /** 渡す物・帰省に替える：直しかけは先に保存してから。 */
+    function turnTo(as) {
+      handle.tryClose();
+      setTimeout(() => { if (!handle.el.classList.contains("is-open")) KN.socialTodo.turn(todoId, as); }, 120);
     }
     paintSoc();
     /** 足した用事を、決めた時刻に済ませる。元に戻すは、済ませたのと足したのを両方。 */
@@ -1779,7 +1795,7 @@
               if (!minsPicked && e.minutes) { minutes = e.minutes; minsPicked = true; repaintWhen(); }
               if (!kindHand && e.kind) kind = e.kind;
               if (!sideHand && e.side) side = e.side;
-              if (socShow && !socHand) { soc = e.social; paintSoc(); }
+              if (socShow && !socHand) { soc = e.social || null; paintSoc(); }
               paintPlan();
               if (e.subs.length && subsKey() === lent) {
                 subs = e.subs.map((x, i) => ({ id: "s" + Date.now() + i, title: x, done: false }));
@@ -1867,13 +1883,14 @@
         const rec = store.addTodo({ title, due: fixed, deadline, part: fixed ? part : null, time: at,
           repeat, repeatDays, repeatNth, repeatEvery, memo, flagged, minutes: newMins(repeat),
           lead: at ? lead : null, subs, icon: iconKey, ...planPick(repeat), social: soc });
-        const undoDone = doneNow(rec);
-        if (undoDone) KN.ui.toast(`「${title}」を完了しました ${tlClock(doneAt)}`, { action: { label: "元に戻す", onClick: undoDone } });
+        const also = (rec && opts && opts.also) || null, undoDone = doneNow(rec);   // also … social のメモから移したとき（元のメモを外す・戻す）
+        if (also) also.save();
+        if (undoDone) KN.ui.toast(`「${title}」を完了しました ${tlClock(doneAt)}`, { action: { label: "元に戻す", onClick: () => { undoDone(); if (also) also.undo(); } } });
         /* 「までに」は締切の言い方で、10時の予定や「明日やる」に合わなかった（点検28）。日と時刻は「に」で。 */
         else KN.ui.toast(fixed
           ? `「${title}」を${when}に追加しました`
           : `「${title}」を追加しました`,
-          rec ? { action: { label: "元に戻す", onClick: () => store.removeTodo(rec.id) } } : undefined);
+          rec ? { action: { label: "元に戻す", onClick: () => { store.removeTodo(rec.id); if (also) also.undo(); } } } : undefined);
       }
       haptic(12);
       handle.close();
@@ -1910,13 +1927,14 @@
         const rec = store.addTodo({ title: v.title, due: fx, deadline: v.deadline,
           part: fx ? v.part : null, time: fx ? v.time : null,
           repeat: v.repeat, repeatDays: v.repeatDays, repeatNth: v.repeatNth,
-          repeatEvery: v.repeatEvery, memo, flagged, minutes: v.minutes || (v.repeat ? null : KN.plan.NEW_MINUTES), social: soc,
+          repeatEvery: v.repeatEvery, memo, flagged, minutes: v.minutes || (v.repeat ? null : KN.plan.NEW_MINUTES), social: soc && socAuto ? KN.socialTodo.whoIn(line) || {} : soc,
           ...planPick(v.repeat, v.repeatWeeks, v.kind), ...(v.endDay ? { endDay: v.endDay } : {}) });
         if (rec) { doneNow(rec); made.push(rec.id); }
       });
       haptic(12);
       handle.close();
       if (!made.length) return;
+      if (opts && opts.also) opts.also.save();
       KN.ui.toast(`${made.length}件に分けて追加しました`, {
         action: {
           label: "1つにまとめる",
@@ -2358,7 +2376,7 @@
   const rowOfCheck = (btn) => btn.closest(".tl-row") || btn.closest(".wk-row, .item");
   const lineOf = (row) => row.querySelector(".tl-item") || row;
 
-  function tick(id, checkEl) {
+  function tick(id, checkEl, write) {
     if (finishing.has(id)) return;
     if (heldNow(id)) return;   // 長押しを決めた同じ指の click
     const row = checkEl && rowOfCheck(checkEl), held = row && KN.app.heldTick(row);
@@ -2379,7 +2397,7 @@
       return;
     }
 
-    if (!row) { sayDone(t, store.toggleTodo(id)); return; }
+    if (!row) { sayDone(t, store.toggleTodo(id), write); return; }
 
     /* 済ませるとき：丸がひと回りして、下の帯のチェックリストも跳ねる（片づいたことを、席が受け止める）。 */
     KN.motion.fire("check");
@@ -2451,15 +2469,16 @@
 
   /* 済ませたら、**押した時刻**を言って、その場で直せるようにします（押し忘れがよくあるので）。
      くり返しは次の日も言います。 */
-  function sayDone(t, res) {
+  function sayDone(t, res, write) {
     const d = res.doneId && store.getTodo(res.doneId);
     const at = d ? doneClock(d.doneAt) : "";
     const msg = res.repeated
       ? `「${t.title}」の次回は ${formatDay(res.due)} です`
       : `「${t.title}」${at ? ` ${at}` : ""}`;
     const acts = [];
-    if (at) acts.push({ label: "時刻", onClick: (b) => editDoneAt(res.doneId, b) });
+    if (at && !write) acts.push({ label: "時刻", onClick: (b) => editDoneAt(res.doneId, b) });
     acts.push({ label: "元に戻す", onClick: res.undo });
+    if (write) acts.push({ label: "記録する", onClick: write });   // social の行から：何をしたかを残す紙へ
     /* 見える字は短いまま、読み上げには何をしたかを言う（B3）。 */
     const say = `「${t.title}」を完了しました${res.repeated ? `。次回は ${formatDay(res.due)} です` : at ? ` ${at}` : ""}`;
     KN.ui.toast(msg, { actions: acts, say });

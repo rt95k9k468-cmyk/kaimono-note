@@ -109,14 +109,16 @@
   }
 
   const timeOf = (x) => (x.kind !== "trip" && KN.util.isTime(x.rec.time) ? x.rec.time : "");
-  /** daily に同じ題の予定が、その日々（from〜to）にもうあるか（二つ並べない。どちらにも時刻があって違うなら、別の用事）。 */
-  const inDaily = (title, from, to, time) => KN.store.get().todos.some((t) => t.kind === "event" && !t.archived && t.due && t.title === title
-    && ((t.due <= to && (t.endDay || t.due) >= from) || (t.repeat && from === to && KN.store.fallsOn(t, from))) && !(time && t.time && t.time !== time));
+  /** daily に同じ予定が、その日々（from〜to）にもうあるか（二つ並べない）。結びがあれば相手も見る（同じ「ランチ」でも、相手がちがえば別）。題だけで見るのは、結びの無いときの控え。
+      どちらにも時刻があって違うなら、別の用事。who … social の側の相手（人の id）。 */
+  const apart = (t, who) => { const ids = t.social && who.length ? KN.store.todoLink(t).personIds : []; return ids.length > 0 && !ids.some((i) => who.includes(i)); };
+  const inDaily = (title, from, to, time, who = []) => KN.store.get().todos.some((t) => t.kind === "event" && !t.archived && t.due && t.title === title
+    && ((t.due <= to && (t.endDay || t.due) >= from) || (t.repeat && from === to && KN.store.fallsOn(t, from))) && !(time && t.time && t.time !== time) && !apart(t, who));
   /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。行事の行が持っている渡す物は入れない。[{ x 予定, y 字と絵, time }] */
   const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => {
     const t = KN.util.todayKey(), inCard = KN.socialPlan.carried(() => allOf(t));
     const own = G().future(t).filter((x) => x.date === day && !inCard(x)), X = own.length ? G().kit() : null;
-    return own.map((x) => ({ x, y: G().say(x, X, true), time: timeOf(x) })).filter((o) => !inDaily(o.y.title, day, day, o.time));
+    return own.map((x) => ({ x, y: G().say(x, X, true), time: timeOf(x) })).filter((o) => !inDaily(o.y.title, day, day, o.time, o.y.ps.map((p) => p.id)));
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
   const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
@@ -212,7 +214,7 @@
     }
     /* 準備の印は、準備の一覧があればその準備の日へ（下）。日時を決めて daily に入れた用事は、daily の升が言う。 */
     const books = booksOf(ctx), listed = (s) => S().prepSteps(s, books.get(S().prepKey(s)) || null).length > 0;
-    const bs = V().bundle(ms.filter((m) => !V().quiet(m.s) && !V().held(m.s) && !(m.kind === "prep" && listed(m.s)))), twice = (title, d, time) => inDaily(title, d, d, time);
+    const bs = V().bundle(ms.filter((m) => !V().quiet(m.s) && !V().held(m.s) && !(m.kind === "prep" && listed(m.s)))), twice = (title, d, time, who) => inDaily(title, d, d, time, who);
     /* 同じ日の同じ行事は一つ：行事の札が言っている渡す物は並べない。渡す物がまだなら、札も済にしない。 */
     const P = KN.socialPlan, said = new Set(), wait = new Set();
     for (const b of bs) if (b.kind === "due") for (const { s } of b.items) if (P.occasionOf(s)) for (const g of P.giftsOf(s)) if (g.date === b.date) { said.add(g.id); if (g.direction === "planned") wait.add(b); }
@@ -221,7 +223,7 @@
     const t = KN.util.todayKey(), X = G().kit(), one = new Map(), own = [...G().future(t).map((x) => [x, true]), ...G().past(t).filter((x) => x.kind === "meet" || x.kind === "trip").map((x) => [x, false])];
     for (const [x, soon] of own) {
       const d = x.kind === "trip" ? x.rec.start : x.date, y = d && d >= from && d <= to && !long(x) && !said.has(x.id) ? G().say(x, X, soon) : null, time = timeOf(x);
-      if (!y || twice(y.title, d, time)) continue;
+      if (!y || twice(y.title, d, time, y.ps.map((p) => p.id))) continue;
       const id = `own|${x.kind}|${x.id}`, names = x.kind === "trip" ? [] : y.ps.map((p) => p.displayName), key = `${d}|${y.title}`, twin = x.kind === "gift" && one.get(key);
       if (twin) { twin.names.push(...names); twin.xs.push(x); continue; }
       byKey.set(id, x);
@@ -237,7 +239,7 @@
     for (const xs of out.values()) for (const m of xs) m.name = `${m.names.slice(0, 2).join("・")}${m.names.length > 2 ? ` ほか${m.names.length - 2}人` : ""}`;
     for (const b of bs) {
       const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1, title = many ? S().bundleSay(b).title : b.s.title;
-      if (b.kind !== "prep" && twice(title, b.date)) continue;
+      if (b.kind !== "prep" && twice(title, b.date, "", b.items.map((x) => x.s.personId).filter(Boolean))) continue;
       byKey.set(id, b);
       if (!out.has(b.date)) out.set(b.date, []);
       out.get(b.date).push({ kind: b.kind, title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done && !wait.has(b), s: b.s, b, id });

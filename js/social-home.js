@@ -197,7 +197,7 @@
 
   /* ---------------- やることの紙 ---------------- */
 
-  /** 手で入れる やること（提案の棚に source manual）。期限も出す日も空でよい。出す日が先なら、その日まで出さない。 */
+  /** 前に手で入れた やること（提案の棚に source manual）と、AI の取り込みの分を直す紙。新しく書くものは daily の一件（socialTodo.write）。id の無い道は、前の版の書きかけを戻すときだけ。 */
   function todoSheet(id, preset, also) {
     const t = KN.util.todayKey(), d = (id && L().get("suggestions", id)) || { title: "", dueDate: null, startDate: null, ...(preset || {}) };
     const P = L().list("people").filter((p) => !p.deathDate || p.id === d.targetPersonId).sort(S().byFamily);
@@ -250,7 +250,7 @@
     }
     if (kind === "meet") return G().meetSheet(null, { summary: note, personIds: ids, ...(on(-1) ? { date: on(-1) } : {}) }, also);
     if (kind === "plan") return G().meetSheet(null, { planned: true, summary: note, personIds: ids, ...(on(1) ? { date: on(1) } : {}) }, also);
-    if (kind === "todo") return todoSheet(null, { title: note || text, dueDate: on(1), targetPersonId: ids.length === 1 ? ids[0] : null }, also);
+    if (kind === "todo") return KN.socialTodo.write({ title: text, read: true, due: pre.date, pre: { personIds: ids, householdId: (g && g.householdId) || pre.householdId } }, also);
     return S().carrying(also, () => ({
       trip: () => T().tripSheet(null, { name: note, ...(on(1) ? { start: on(1) } : {}), householdId: (g && g.householdId) || pre.householdId || null }),
       news: () => T().eventSheet(null, { kind: null, personIds: ids, memo: note, ...(on(-1) ? { date: on(-1) } : {}) }),
@@ -324,11 +324,13 @@
       }
       /* 用事の形（電話する・返す）は やること、日のある名（保護者会 1/15 10時）は 予定。日と時刻の読みは用事の題と同じ（when-parse）。 */
       const w = KN.whenParse.parse(text, { today: c.today }), due = w.due || w.deadline || null;
+      /* 用事は daily の一件（はじめから切り替えてある）。 */
+      if (!born && KN.capture.isTask(w.title) && !(will && due)) {
+        KN.app.ready("todo");
+        const r = KN.capture.toTodo(text, w, { due: pre.date >= c.today ? pre.date : null, social: KN.socialTodo.linkFor(text, sure ? g : pre) });
+        return done(`${r.kind === "event" ? "予定" : "やること"}に追加しました`, () => KN.store.removeTodo(r.id), () => KN.screens.todo.open(r.id));
+      }
       if (!born && !w.repeat && !w.minutes) {
-        if (KN.capture.isTask(w.title) && !(will && due)) {
-          const r = L().add("suggestions", { title: w.title, dueDate: due, startDate: due && due < c.today ? due : c.today, targetPersonId: one && one.id, why: "", owner: "self", status: "open", source: "manual" });
-          return done("やることに追加しました", () => L().remove("suggestions", r.id), () => todoSheet(r.id));
-        }
         if (due >= c.today && due && !g.direction) {
           const item = V().parseGift(w.title, c), r = L().add("interactions", { date: due, personIds: sure ? g.personIds : [], summary: (sure && !item.occasion ? item.item : w.title) + (w.endDay ? `（${KN.whenParse.days(due, w.endDay)}）` : ""), ...(w.time ? { time: w.time } : {}), ...(due === c.today ? { planned: true } : {}) });
           return done("予定に追加しました", () => L().remove("interactions", r.id), () => G().meetSheet(r.id));

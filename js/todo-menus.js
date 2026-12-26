@@ -49,10 +49,11 @@
         const cur = store.getTodo(id), was = cur && cur.social;
         if (!cur) return;
         const back = () => store.updateTodo(id, { social: was || null });
-        store.updateTodo(id, { social: was ? null : {} });
+        const link = was ? null : KN.socialTodo.whoIn(cur.title) || {}, name = link && KN.socialTodo.nameOf(link);   // 題に相手があれば、先に選んでおく
+        store.updateTodo(id, { social: link });
         U.haptic(14);
-        KN.ui.toast(`「${cur.title}」を social ${was ? "から外しました" : "に表示しました"}`, { actions: [{ label: "元に戻す", onClick: back },
-          ...(was ? [] : [{ label: "相手を選択", onClick: () => KN.socialTodo.pick(null, (v) => store.updateTodo(id, { social: v })) }])] });
+        KN.ui.toast(`「${cur.title}」を social ${was ? "から外しました" : `${name ? `（${name}）` : ""}に表示しました`}`, { actions: [{ label: "元に戻す", onClick: back },
+          ...(was ? [] : [{ label: name ? "相手を変更" : "相手を選択", onClick: () => KN.socialTodo.pick(link, (v) => store.updateTodo(id, { social: v }), KN.socialTodo.canTurn(store.getTodo(id)) ? (as) => KN.socialTodo.turn(id, as) : null) }])] });
       } };
       const tail = [
         { icon: "download", label: t.archived ? "アーカイブを解除" : "アーカイブ", line: true, onPick: () => {

@@ -44,8 +44,8 @@
   const copy = (text, label = "コピー") => !!text && item("copy", label, () => U.copy(text).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした")));
   const link = (url) => /^https?:\/\/\S+$/i.test(String(url || "").trim()) && item("link", "リンクを開く", () => window.open(String(url).trim(), "_blank", "noopener"));
   const map = (q) => !!q && item("map-pin", "地図で開く", () => window.open(`https://maps.apple.com/?q=${encodeURIComponent(q)}`, "_blank", "noopener"));
-  /* social の「やること」（予定の面。＋ の紙と同じ行き先。期限が来れば daily にも出る）。 */
-  const task = (title, due, pid) => !!title && item("check", "やることに追加", () => KN.socialHome.todoSheet(null, { title, dueDate: due || null, targetPersonId: pid || null }));
+  /* daily の用事（はじめから social に切り替えてある。＋ の紙と同じ一件）。o … socialTodo.write の { limit, pre, about }。 */
+  const task = (title, o) => !!title && item("check", "やることに追加", () => KN.socialTodo.write({ title, ...o }));
   const buy = (name) => !!name && item("cart", "買うものに追加", () => {
     const r = KN.capture.toList(name);
     if (!r || !r.item) { KN.ui.toast("すでに買うものにあります"); return; }
@@ -156,7 +156,7 @@
       case "trip": { const h = r.householdId && L().get("households", r.householdId);
         return [map(h && h.address), item("copy", "同じ内容で追加", () => T().tripSheet(null, { ...r, id: undefined, start: null, end: null, bookOn: null })), last, del("trips", x.id)]; }
       case "note": return [ways(one), copy(x.text), last, drop(x.id, "updates", x.i)];
-      case "anniv": return [task(r.label, x.date >= today() ? x.date : null), copy(`${r.label} ${U.formatDay(x.date)}`), last];
+      case "anniv": return [task(r.label, { limit: x.date >= today() ? x.date : null, pre: { personIds: ps.map((p) => p.id) } }), copy(`${r.label} ${U.formatDay(x.date)}`), last];
       case "death": return [give("お供えを記録", { personIds: [x.id], occasion: "法事" }), edit(() => S().personSheet(x.id))];
       case "todo": return KN.screens.todo.rowMenu(x.id, el);
       case "did": return [item("undo", "未完了に戻す", () => put("suggestions", x.id, { status: "open" }, "未完了に戻しました")), copy(r.memo), last];
@@ -185,7 +185,7 @@
   const hold = menu((x) => {
     const to = (d) => put("holds", x.id, { resurfaceOn: d }, `${U.formatDay(d)}に表示します`);
     return [{ cells: [["明日", 1], ["1週間後", 7], ["1か月後", 0]].map(([label, n]) => { const d = n ? U.shiftDay(today(), n) : KN.quick.hop(today(), 1);
-      return { label, sub: `${+d.slice(5, 7)}/${+d.slice(8)}`, on: x.resurfaceOn === d, onPick: () => to(d) }; }) }, task(x.text, null, x.personId), copy(x.text), edit(() => T().holdSheet(x.id)), del("holds", x.id)];
+      return { label, sub: `${+d.slice(5, 7)}/${+d.slice(8)}`, on: x.resurfaceOn === d, onPick: () => to(d) }; }) }, task(x.text, { pre: { personIds: x.personId ? [x.personId] : [] } }), copy(x.text), edit(() => T().holdSheet(x.id)), del("holds", x.id)];
   });
 
   /* ---------------- 日付のない物（リストの席） ---------------- */
@@ -206,7 +206,7 @@
     copy([x.name, x.area, x.url].filter(Boolean).join("\n")), edit(() => O().spotSheet(x.id)), del("spots", x.id)]);
   /** 相談したいこと：決まったら、決めたことへ（保存した時に相談から外れる）。 */
   const agenda = menu((x) => [item("check", "決めたことに移動", () => S().carrying({ save: () => L().remove("agenda", x.id), undo: () => L().restore("agenda", x.id) }, () => O().decideSheet(null, { text: x.text, ...O().linksOf(x) }))),
-    task(x.text), copy(x.text), edit(() => O().agendaSheet(x.id)), del("agenda", x.id)]);
+    task(x.text, { pre: O().linksOf(x) }), copy(x.text), edit(() => O().agendaSheet(x.id)), del("agenda", x.id)]);
   const decision = menu((x) => [item("thought", "もう一度相談する", () => O().agendaSheet(null, { text: x.text, ...O().linksOf(x) })), copy([x.text, x.reason].filter(Boolean).join("\n")), edit(() => O().decideSheet(x.id)), del("decisions", x.id)]);
   const info = menu((x) => { const v = String(x.value || "").trim(), tel = v.replace(/[^\d+]/g, "");
     return [/^[\d+()\-\s‐－ー]+$/.test(v) && tel.length >= 9 && item("phone", "電話", () => { location.href = `tel:${tel}`; }), link(v), copy(v, "内容をコピー"), edit(() => O().infoSheet(x.id)), del("info", x.id)]; });
@@ -218,7 +218,7 @@
   const word = menu((k, w) => [copy(w.text), edit(() => K().wordSheet(k, w)), del("words", w.id)]);
   /** メモ：行き先を選ぶ紙を開かずに。 */
   const memo = menu((x) => { const out = { save: () => L().remove("inbox", x.id), undo: () => L().restore("inbox", x.id) };
-    return [item("check", "やることに追加", () => S().carrying(out, () => KN.socialHome.todoSheet(null, { title: x.text }))), item("list", "リストに追加", () => S().carrying(out, () => O().listSheet(null, null, { text: x.text }))),
+    return [item("check", "やることに追加", () => KN.socialTodo.write({ title: x.text, read: true }, out)), item("list", "リストに追加", () => S().carrying(out, () => O().listSheet(null, null, { text: x.text }))),
       copy(x.text), edit(() => KN.socialHome.addSheet({ memo: x })), del("inbox", x.id)]; });
 
   /** 金額の目安の一行（きっかけ×関係）と、季節の行事の一枚。 */
@@ -233,7 +233,7 @@
     const add = (icon, label, run) => !KN.store.replica() && item(icon, label, () => { KN.app.ready("social"); run(); }), see = (icon, label, f, line) => item(icon, label, () => S().toTab(f), { line });
     const H = KN.socialHome, of = (icon, label, kind) => add(icon, label, () => H.openAdd(kind, "", {}));
     const list = {
-      home: () => [of("calendar", "予定を追加", "plan"), add("check", "やることを追加", () => H.todoSheet(null)), of("suitcase", "帰省・旅行を追加", "trip"), item("calendar", "カレンダー", () => H.calendar(), { line: true })],
+      home: () => [of("calendar", "予定を追加", "plan"), of("check", "やることを追加", "todo"), of("suitcase", "帰省・旅行を追加", "trip"), item("calendar", "カレンダー", () => H.calendar(), { line: true })],
       log: () => [of("gift", "もらった物を記録", "received"), of("hand-gift", "あげた物を記録", "given"), of("users-three", "会ったことを記録", "meet"), of("chat", "近況を記録", "news")],
       people: () => [add("user-plus", "人物を追加", () => S().personSheet(null, {})), add("house", "家を追加", () => S().houseSheet(null)), see("tree-structure", "関係図", "tree", true), see("envelope-simple", "年賀状・挨拶状", "greet")],
       lists: () => [...O().listNames().slice(0, 4).map((n) => item("list", n, () => { S().toTab("lists"); S().openList(n); })), add("plus", "リストを追加", () => O().listSheet(null, null))],

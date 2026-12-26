@@ -179,8 +179,8 @@
     return { product, item, undo };
   }
 
-  /** やることへ一件。読めた「いつ」をそのまま欄に。 */
-  function toTodo(text, when) {
+  /** やることへ一件。読めた「いつ」をそのまま欄に。more … 足す欄（social の結び・日を言わなかったときの日）。 */
+  function toTodo(text, when, more) {
     const W = KN.whenParse;
     const res = when || (W ? W.parse(String(text || ""), {}) : null);
     const found = res && W && W.found(res);
@@ -188,7 +188,7 @@
     if (!title) return null;
     /* 日付を言わなければ今日（やることの紙の新規と同じ考え。「いつか」の棚は
        見に行かないと目に入らない）。 */
-    const due = found && res.due ? res.due : KN.util.todayKey();
+    const due = found && res.due ? res.due : (more && more.due) || KN.util.todayKey();
     const rec = S().addTodo({
       title, due, time: found ? res.time || null : null,
       ...(found && (res.time || res.endDay) ? { kind: "event", endDay: res.endDay } : {}),   // 時刻か期間があれば予定（やることの＋と同じく）
@@ -201,6 +201,7 @@
       repeatEvery: found ? res.repeatEvery || null : null,
       /* 「隔週月曜」「2週ごと 金曜」。渡し忘れると毎週になる（やることの＋と同じく）。 */
       repeatWeeks: found && res.repeat === "weekly" && res.repeatWeeks > 1 ? res.repeatWeeks : null,
+      ...(more && more.social ? { social: more.social } : {}),
     });
     if (rec && KN.bell && KN.bell.sync) { try { KN.bell.sync(); } catch (e) { /* 鳴らす側の都合 */ } }
     return rec;
