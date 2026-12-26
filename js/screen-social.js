@@ -1487,7 +1487,7 @@
       if (!name) { $(".js-name").focus(); return null; }
       const birth = KN.social.parseBirth($(".js-birth").value);
       if (!birth) { $(".js-birth").focus(); KN.ui.toast("誕生日を読み取れませんでした"); return null; }
-      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, ...KN.socialSame.placeRec(hh, !id), roles: roleList(),
+      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, ...KN.socialSame.placeRec(hh, !id || d.tie === "none"), roles: roleList(),
         aliases: words($(".js-alias").value), groups: words($(".js-groups").value), relations: rels,
         ...tasteRead(d, $), ...ties.read(), ...((d.contacts || []).length || REACH.some(([k]) => $(`.js-c-${k}`).value.trim()) ? { contacts: reachRead(d, $) } : {}) };
     };

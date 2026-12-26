@@ -4094,6 +4094,14 @@ part("同じ人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const late = await page.evaluate(() => { const L = KN.store.social; L.update("people", ID.neph, { likes: ["電車", "虫", "恐竜"], displayName: "姉野 晴人" }); L.split("people", ID.b); const p = L.get("people", ID.neph), b = L.get("people", ID.b); return [p.displayName, p.likes.join("+"), b.displayName, b.likes.join("+"), !!b.mergedInto].join("|"); });
   t.check("統合のあとに直した欄は、分け直しても残る（足した分だけ外れる）", late === "姉野 晴人|電車+恐竜|はると|虫|false", late);
 
+  /* 未分類は、直しただけでは動かない。前から居る人（tie なし）は、合わせても未分類にならない。 */
+  const stay = await page.evaluate(() => { const L = KN.store.social, a = L.add("people", { displayName: "試験の未分類", tie: "none" }), b = L.add("people", { displayName: "試験の古株" }); ID.a = a.id;
+    KN.screens.social.personSheet(a.id); return "tie" in KN.social.fuse(L.get("people", b.id), a); });
+  await calm(page);
+  await page.fill(".sheet .js-kana", "しけん"); await page.click(".sheet .js-ok"); await calm(page);
+  const tie = await page.evaluate(() => { const p = KN.store.social.get("people", ID.a); return `${p.kana}|${p.tie}`; });
+  t.check("未分類の人は直しただけでは動かず、前から居る人は合わせても未分類にならない", stay === false && tie === "しけん|none", JSON.stringify({ stay, tie }));
+
   /* 家：人・贈り物・年賀状が残す家へ。続けて統合しても終わりまで寄る。 */
   const hm = await page.evaluate(() => { const L = KN.store.social, a = L.add("households", { name: "あねの家", address: "試験の住所", greetings: [{ year: 2026, nengajoSent: true }] }), c = L.add("households", { name: "姉宅" });
     const p = L.add("people", { displayName: "試験の同居", householdId: c.id }), g = L.add("gifts", { direction: "given", householdId: c.id, item: "試験の菓子" });

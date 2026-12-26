@@ -395,7 +395,7 @@
     if (key === "displayName") {
       const have = new Set([nameKey(name)]), al = [...aka(keep), ...aka(from), nameOf(keep), nameOf(from)].filter((s) => { const k = nameKey(s); if (have.has(k)) return false; have.add(k); return true; });
       if (JSON.stringify(al) !== JSON.stringify(aka(keep))) p.aliases = al;
-      const home = p.householdId !== undefined ? p.householdId : keep.householdId, tie = home ? null : [keep.tie, from.tie].find((x) => x && x !== "none") || keep.tie || from.tie || null;
+      const home = p.householdId !== undefined ? p.householdId : keep.householdId, tie = home ? null : [keep.tie, from.tie].find((x) => x && x !== "none") || keep.tie || null;
       if ((keep.tie || null) !== tie) p.tie = tie;
     }
     return p;
