@@ -65,9 +65,9 @@
     const { s, x } = xs[0], id = (x ? S().prepTie(s, x) : KN.socialTodo.tieOf(s.key)).todoId;
     return item("calendar", id ? "日時を変更" : "日時を決める", () => (id ? KN.screens.todo.open(id) : KN.socialTodo.schedule(xs)), more);
   }
-  /** 準備の一件（行事の紙の行と、daily の行・升）。xs は一件か、同じ日・同じ字の束。done … 完了（紙の行は丸があるので渡さない）。 */
+  /** 準備の一件（行事の紙の行と、daily の行・升）。xs は一件か、同じ日・同じ字の束。done … 完了（daily から。紙の行は丸があるので渡さない）。daily では行事の行の代わりなので、相手への連絡も。 */
   const prep = menu((xs, done) => { const { s, x } = xs[0], on = S().prepOn(s, x);
-    return [done && item("check", "完了", done), !on && when(xs), item("cart", "買うものに追加", () => buyFrom(x.text)), xs.length === 1 && edit(() => S().prepSheet(s, x, () => {})),
+    return [done && xs.length === 1 && s.personId && ways(L().get("people", s.personId)), done && item("check", "完了", done), !on && when(xs), item("cart", "買うものに追加", () => buyFrom(x.text)), xs.length === 1 && edit(() => S().prepSheet(s, x, () => {})),
       KN.ui.delMenu(() => { const back = xs.map((o) => S().prepDrop(o.s, o.x)); return () => back.reverse().forEach((f) => f()); })]; });
   const give = (label, pre, more) => item("hand-gift", label, () => S().giftSheet(null, { direction: "given", ...pre }), more);
   const meetAt = (pre) => item("calendar", "会う予定を追加", () => G().meetSheet(null, { ...pre, planned: true }));
