@@ -18,7 +18,7 @@ const DAY = "2026-10-20";
   await page.click(`#screen-todo .tl-row[data-todo-id="${id}"] .tl-subs-chip`);
   await page.waitForSelector("#screen-todo .tl-sub", { timeout: 5000 });
   const tap = async (i) => {
-    await page.click(`#screen-todo .tl-sub:nth-child(${i}) button.check`);
+    await page.locator("#screen-todo .tl-sub button.check").nth(i - 1).click();   // 一覧の頭には用事の名の行（.tl-subs-of）がある
     await page.waitForTimeout(150);
   };
   await tap(1);
