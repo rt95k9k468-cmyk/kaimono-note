@@ -72,8 +72,13 @@
       return clean([
         { cells: near.map(([label, d]) => ({ label, sub: md(d), on: t.due === d, onPick: () => moveTo(id, d) }))
           .concat({ icon: "calendar", label: "日付", onPick: () => KN.ui.popCalendar(at(), { value: t.due || now, onPick: (d) => { if (d) moveTo(id, d); } }) }) },
-        { icon: "clock", label: t.time ? "時刻を変更" : "時刻を設定", onPick: () => KN.ui.popTime(at(), { value: t.time || "", label: "時刻",
-          onPick: (v) => patch(id, (x) => (x.due ? { time: v } : { time: v, due: now }), (x) => `「${x.title}」を ${k.clock(v)} に変更しました`) }) },
+        /* 時刻と長さを一つの小窓で。長さだけ変えたら長さだけを言う。 */
+        { icon: "clock", label: t.time ? "時刻を変更" : "時刻を設定", onPick: () => KN.ui.popTime(at(), { value: t.time || "", minutes: t.minutes || null, label: "時刻と長さ",
+          onPick: (v, m) => {
+            const span = m !== (t.minutes || null), when = v !== t.time;
+            patch(id, (x) => ({ ...(when ? { time: v } : {}), ...(span ? { minutes: m } : {}), ...(x.due ? {} : { due: now }) }),
+              (x) => `「${x.title}」を ${[when && k.clock(v), span && (m ? KN.plan.humanSpan(m) : "長さなし")].filter(Boolean).join("・")}${span ? "" : " "}に変更しました`);
+          } }) },
         steps,
         { ...copy, line: true },
         some && { icon: "checklist", label: "複数を選択", onPick: some },

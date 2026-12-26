@@ -2557,29 +2557,34 @@
   }
 
   /** 時刻を選ぶ車輪の小窓（"HH:MM"・時と1分きざみの分）。作りは popDate と同じで、決めるのは閉じたとき。
-      空の欄はいまの時刻から回す。 */
-  function popTime(anchor, { value, label = "時刻", cls = "", onPick } = {}) {
-    const U = KN.util;
+      空の欄はいまの時刻から回す。
+      minutes（分か null）を渡すと、右に長さの輪が付く。値は onPick(時刻, 長さ)。「なし」は null。 */
+  const SPANS = [0, 5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90, 105, 120, 150, 180, 210, 240, 270, 300, 360, 420, 480, 540, 600, 660, 720];
+  function popTime(anchor, { value, label = "時刻", cls = "", minutes, onPick } = {}) {
+    const U = KN.util, long = minutes !== undefined, was = Number(minutes) || 0;
     const key = U.isTime(value) ? value : U.nowTime();
-    const at = { h: Number(key.slice(0, 2)), m: Number(key.slice(3, 5)) };
-    const box = node(html`<div class="note-wheels is-time" role="group" aria-label="${label}"></div>`);
-    const hc = wheelCol((v) => KN.util.figure(v, "時"), "時", (v) => { at.h = v; });
-    const mc = wheelCol((v) => KN.util.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
+    const at = { h: Number(key.slice(0, 2)), m: Number(key.slice(3, 5)), len: was };
+    const box = node(html`<div class="note-wheels ${long ? "is-long" : "is-time"}" role="group" aria-label="${label}"></div>`);
+    const hc = wheelCol((v) => U.figure(v, "時"), "時", (v) => { at.h = v; });
+    const mc = wheelCol((v) => U.figure(String(v).padStart(2, "0"), "分"), "分", (v) => { at.m = v; });
+    const lc = long && wheelCol((v) => (v ? [v >= 60 ? U.figure(Math.floor(v / 60), "時間") : "", v % 60 ? U.figure(v % 60, "分") : ""] : "なし"), "長さ", (v) => { at.len = v; });
     hc.fill(Array.from({ length: 24 }, (_, i) => i));
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
-    box.append(hc.el, mc.el);
+    if (lc) lc.fill([...new Set([...SPANS, was])].sort((a, b) => a - b));   // 輪に無い長さを持っていれば、それも一行
+    box.append(...[hc, mc, lc].filter(Boolean).map((c) => c.el));
     const p = popOver(anchor, {
       side: "left", label, cls: `is-pick is-wheel ${cls}`,
       onClose: () => {
-        hc.settle(); mc.settle();
+        hc.settle(); mc.settle(); if (lc) lc.settle();
         const next = `${String(at.h).padStart(2, "0")}:${String(at.m).padStart(2, "0")}`;
-        if (next !== (value || "") && onPick) onPick(next);
+        if ((next !== (value || "") || at.len !== was) && onPick) onPick(next, at.len || null);
       },
     });
     p.el.append(box, okFoot(p));
     p.place();
     hc.go(at.h);
     mc.go(at.m);
+    if (lc) lc.go(at.len);
     return p;
   }
 

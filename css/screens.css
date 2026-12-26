@@ -2013,6 +2013,11 @@ a.btn { text-decoration: none; }
 /* 日・時・分（popStamp）。日の列は「12/14(月)」が一行に収まる幅。 */
 .note-wheels.is-stamp { grid-template-columns: 1.7fr 1fr 1fr; }
 .note-wheels.is-stamp .note-wheel-row { white-space: nowrap; }
+/* 時・分・長さ（やることの長押しの「時刻を変更」）。長さの列は「1時間30分」が一行に収まる幅で、左に細い切れ目。 */
+.note-wheels.is-long { grid-template-columns: 1fr 1fr 1.6fr; }
+.note-wheels.is-long .note-wheel:last-child { box-shadow: inset 1px 0 0 var(--c-border); }
+.note-wheels.is-long .note-wheel-row { white-space: nowrap; }
+.note-wheels.is-long small { margin-right: 2px; }
 .when-none { margin-top: var(--sp-2); }
 /* ドラムの小窓の下：［なし］［OK］を同じ幅で一列に。 */
 .when-foot { display: flex; gap: 2px; }
