@@ -119,9 +119,11 @@
   /** その人・家（ids のどれか）の出てくる記録の数。 */
   function countOf(kind, ids) {
     const on = new Set(ids), n = (shelf, f) => L().list(shelf).filter(f).length, who = (x) => (x.personIds || []).some((i) => on.has(i)), at = (x) => on.has(x.householdId);
-    const g = n("gifts", isP(kind) ? who : at), m = n("interactions", isP(kind) ? who : at) + n("events", isP(kind) ? who : at)
-      + n("trips", isP(kind) ? (x) => [...(x.souvenirs || []), ...(x.toshidama || [])].some((r) => r && on.has(r.personId)) : at) + (isP(kind) ? n("words", (x) => on.has(x.childId)) : 0);
-    return { n: g + m, say: [!isP(kind) && [n("people", at), "人"], [g, "件", "贈り物"], [m, "件", "予定・記録"]].filter((x) => x && x[0]).map(([k, u, l]) => `${l || ""}${k}${u}`).join("・") };
+    const me = isP(kind) ? who : at, t = KN.util.todayKey(), g = n("gifts", me);
+    const xs = [...L().list("interactions").filter(me), ...L().list("events").filter(me),
+      ...L().list("trips").filter(isP(kind) ? (x) => [...(x.souvenirs || []), ...(x.toshidama || [])].some((r) => r && on.has(r.personId)) : at)], soon = xs.filter((x) => (x.end || x.start || x.date || "9") >= t).length;
+    const m = xs.length - soon + (isP(kind) ? n("words", (x) => on.has(x.childId)) : 0);
+    return { n: g + soon + m, say: [!isP(kind) && [n("people", at), "人"], [g, "件", "贈り物"], [soon, "件", "予定"], [m, "件", "記録"]].filter((x) => x && x[0]).map(([k, u, l]) => `${l || ""}${k}${u}`).join("・") };
   }
   /** 残すほうを先に：わが家の人 → つながり・家・誕生日・写真のあるほう → 記録の多いほう → 先に入れたほう。 */
   function order(kind, a, b, X) {
@@ -189,15 +191,17 @@
     if (!me) return null;
     const all = X.of(kind).filter((x) => x.id !== id && !(isP(kind) && own(x) && own(me) && own(x) !== own(me)));
     const first = V().sameAs(all, me).map((x) => x.x), rest = all.filter((x) => !first.includes(x)).sort(isP(kind) ? S().byFamily : (a, b) => String(a.name).localeCompare(String(b.name), "ja"));
-    const body = node(html`<div class="sc-form sc-merge-pick"><input class="input js-q" type="search" placeholder="検索" autocomplete="off" enterkeyhint="search" aria-label="検索"><div class="sc-cands js-list"></div></div>`);
+    const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">検索</span><input class="input js-q" type="search" autocomplete="off" enterkeyhint="search"></label>
+      <div class="field is-wrap"><span class="field-label">候補</span><div class="sc-cands js-list"></div></div></div>`);
+    const inp = body.querySelector(".js-q"), list = body.querySelector(".js-list");
     let h = null;
     const paint = () => {
-      const q = body.firstElementChild.value.trim(), xs = !q ? [...first, ...rest] : isP(kind) ? V().findPeople(all, q).map((x) => x.person) : all.filter((x) => V().nameKey(x.name).includes(V().nameKey(q)));
-      body.lastElementChild.replaceChildren(...(xs.length ? xs.map((x) => lineOf(kind, x, X, { go: () => { h.close(); mergeSheet(kind, id, x.id); } })) : [node(html`<p class="sc-none">見つかりません</p>`)]));
+      const q = inp.value.trim(), xs = !q ? [...first, ...rest] : isP(kind) ? V().findPeople(all, q).map((x) => x.person) : all.filter((x) => V().nameKey(x.name).includes(V().nameKey(q)));
+      list.replaceChildren(...(xs.length ? xs.map((x) => lineOf(kind, x, X, { go: () => { h.close(); mergeSheet(kind, id, x.id); } })) : [node(html`<p class="sc-none">見つかりません</p>`)]));
     };
-    body.firstElementChild.addEventListener("input", paint);
+    inp.addEventListener("input", paint);
     paint();
-    h = KN.ui.sheet({ title: `${nameOf(me)}と${SAY[kind].same}`, content: body, guard: false });
+    h = KN.ui.sheet({ title: `${SAY[kind].same}を選択`, content: body, guard: false });
     return h;
   }
   /** 分け直す（「元に戻す」で、また同じ形に統合）。 */

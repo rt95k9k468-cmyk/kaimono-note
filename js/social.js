@@ -381,11 +381,14 @@
       if (!keep.birthDate && from.birthDate && (!keep.birthMonthDay || keep.birthMonthDay === from.birthDate.slice(5))) Object.assign(p, { birthDate: from.birthDate, birthMonthDay: null });
       else if (!keep.birthDate && !keep.birthMonthDay && from.birthMonthDay) p.birthMonthDay = from.birthMonthDay;
     }
-    for (const k of ["greetings", "flags"]) if (from[k] && !none(from[k])) {
-      const a = keep[k] || {}, out = { ...a };
-      for (const [y, v] of Object.entries(from[k])) out[y] = none(a[y]) ? v : v && typeof v === "object" ? { ...v, ...a[y], ...Object.fromEntries(Object.keys(v).filter((x) => v[x] === true).map((x) => [x, true])) } : a[y] || v;
-      if (JSON.stringify(out) !== JSON.stringify(a)) p[k] = out;
+    /* 家の年賀状ほか（年ごとの一件）と「贈る・出す」の印：どちらかに付いていれば付ける。 */
+    const both = (a, b) => ({ ...b, ...a, ...Object.fromEntries(Object.keys(b || {}).filter((x) => b[x] === true).map((x) => [x, true])) });
+    if (Array.isArray(from.greetings) && from.greetings.length) {
+      const was = (Array.isArray(keep.greetings) ? keep.greetings : []).filter(Boolean), of = (y) => from.greetings.find((g) => g && g.year === y);
+      const out = [...was.map((g) => both(g, of(g.year))), ...from.greetings.filter((g) => g && !was.some((x) => x.year === g.year))];
+      if (JSON.stringify(out) !== JSON.stringify(was)) p.greetings = out;
     }
+    if (!none(from.flags) && JSON.stringify(both(keep.flags, from.flags)) !== JSON.stringify(keep.flags || {})) p.flags = both(keep.flags, from.flags);
     const { name = nameOf(keep), ...rest } = choice;
     if (name !== nameOf(keep)) p[key] = name;
     Object.assign(p, rest);
