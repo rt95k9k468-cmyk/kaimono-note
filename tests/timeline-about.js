@@ -1,6 +1,6 @@
 /* 今日の面は絵の升の板（docs/todo-timeline.md の「升」）。
    - 並び：最中（無ければ次の一件が いまの所 に）→ 次 → 星の付いた一件 → 終日 → 時刻の順の残り → 前日まで・時刻なし → 空き
-   - 大きさは三つ：いっぱい（いま）・3分の2（次。星が無ければいっぱい）・3分の1（ほか）
+   - 大きさは二つ：いっぱいの低い帯（いま）・3分の1（ほか。次もここで、地が一段濃いだけ）
    - 地の濃さ＝役：いまは塗り、予定は薄い刷り色、やることは沈んだ面、星の一件は墨、過ぎてまだは紙に縁と灰の字
    - どの升にも絵（引けない題は頭の一字）。「ごろ」・長さ・くり返しの印は升に出さない
    - 済ませたものは板の頭に印。空きは30分以上でいちばん手前の一つ
@@ -103,12 +103,14 @@ const read = (page) => page.evaluate(() => {
   const live = find("児童センター"), next = find("夜のルーティン");
   c.check("最中の一件は塗りのいっぱいの升。いま・終わり・残りを言い、下の縁に過ぎた長さ", / is-live/.test(live.cls) && live.third === 3 && live.chip === "10:40" && live.till === "11:30まで あと 50分"
     && live.bg !== bg("町内の掃除") && live.size > 20 && Math.abs(r.run - 10 / 60) < 0.01, JSON.stringify([live, r.run]));
-  c.check("次の一件がそのすぐ下に（星が無ければいっぱい）。時刻が大きく、「あと」を言う", r.order.startsWith("児童センターの催し 夜のルーティン 町内の掃除 朝のしたく はがき") && / is-next/.test(next.cls) && next.third === 3 && next.time === "19:00" && next.till === "あと 8時間20分", JSON.stringify([r.order, next]));
+  c.check("次の一件がそのすぐ下に、ほかと同じ大きさで。地だけ一段濃く、「あと」は言わない", r.order.startsWith("児童センターの催し 夜のルーティン 町内の掃除 朝のしたく はがき") && / is-next/.test(next.cls) && next.third === 1 && next.time === "19:00" && next.till === ""
+    && next.y === find("町内の掃除").y && ![live.bg, find("町内の掃除").bg, find("はがき").bg].includes(next.bg), JSON.stringify([r.order, next]));
+  c.check("いまの帯は低い（ほかの升より背が低く、一画面の場所を取らない）", live.h < next.h && live.h <= 92, JSON.stringify([live.h, next.h]));
   await page.evaluate(() => { const s = KN.store, t = s.get().todos.find((x) => x.title === "本を返す"); s.updateTodo(t.id, { flagged: true }); });
   await page.waitForTimeout(500);
   r = await read(page);
   const star = find("本を返す"), two = find("夜のルーティン");
-  c.check("星の付いた一件は墨の升で、次（3分の2）の右に並ぶ", / is-star/.test(star.cls) && star.third === 1 && two.third === 2 && Math.abs(star.y - two.y) < 1 && star.x > two.x && star.bg !== bg("xyz") && star.color !== find("xyz").color, JSON.stringify([star, two]));
+  c.check("星の付いた一件は墨の升で、次の右に並ぶ", / is-star/.test(star.cls) && star.third === 1 && two.third === 1 && Math.abs(star.y - two.y) < 1 && star.x > two.x && star.bg !== bg("xyz") && star.color !== find("xyz").color, JSON.stringify([star, two]));
   await page.evaluate(() => { const s = KN.store, t = s.get().todos.find((x) => x.title === "夜のルーティン"); s.updateTodo(t.id, { flagged: true }); });
   await page.waitForTimeout(500);
   r = await read(page);

@@ -1,5 +1,5 @@
 /* 過ぎてもまだの用事と、手順（docs/todo-timeline.md）。時計を 7:33 に止める。
-   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字の小さい升で、最中のメール（7:20〜）と次のしたくの下に。線・橙・評価の言葉は無い
+   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字の小さい升で、最中のメール（7:20〜）の下、次のしたくの右に。線・橙・評価の言葉は無い
    - 手順：済ませた段はその場に残る。開き直す・席へ戻ると「完了 n」に畳む。ぜんぶ済むと親も済む
    - 済ませると板を出て、頭の印へ（押すと一行ずつ）
    - 始まりより前に済ませた用事（9:00 のしたく）は、印を開いた行が済ませた時刻（7:33）。記録はそのまま */
@@ -42,8 +42,8 @@ const DAY = "2026-09-30";
   }, ids);
 
   let r = await read();
-  c.check("過ぎてもまだの二件は灰の字の小さい升で、最中（いっぱい）と次の下に、時刻の順", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && r.mail.w === 3 && r.mail.y < r.prep.y
-    && r.prep.y < r.water.y && r.water.y === r.routine.y && r.water.x < r.routine.x, JSON.stringify(r));
+  c.check("過ぎてもまだの二件は灰の字の小さい升で、最中（いっぱい）の下・次の右に、時刻の順", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && r.mail.w === 3 && r.mail.y < r.prep.y
+    && r.prep.y === r.water.y && r.water.y === r.routine.y && r.prep.x < r.water.x && r.water.x < r.routine.x, JSON.stringify(r));
   c.check("最中の一件と先の用事は灰にしない", r.mail.live && !r.mail.past && !r.mail.gray && !r.prep.past && !r.prep.gray, JSON.stringify([r.mail, r.prep]));
 
   /* 手順は升の下に開く。済ませた段はその場に残り、開き直すと「完了 1」に畳む。 */
@@ -52,7 +52,7 @@ const DAY = "2026-09-30";
     more: (document.querySelector("#screen-todo .tl-subs-more") || {}).textContent || "" }));
   await page.click(chip);
   await page.waitForSelector("#screen-todo .tl-sub", { timeout: 5000 });
-  await page.click("#screen-todo .tl-sub:first-child button.check");
+  await page.click("#screen-todo .tl-sub button.check >> nth=0");
   await page.waitForTimeout(1500);
   const stay = await subs();
   c.check("済ませた手順はその場に残る（三つとも見え、畳みは出ない）", stay.rows === "✓着替え,かばん,鍵" && !stay.more, JSON.stringify(stay));
@@ -67,7 +67,7 @@ const DAY = "2026-09-30";
   const unfold = await subs();
   c.check("「完了 1」を押すと、元の並びで出る", unfold.rows === "✓着替え,かばん,鍵" && !unfold.more, JSON.stringify(unfold));
   /* 押した手順は、席を離れて戻ると畳まれている。 */
-  await page.click("#screen-todo .tl-sub:nth-child(2)");
+  await page.click("#screen-todo .tl-sub >> nth=1");
   await page.evaluate(() => KN.app.showScreen("notes"));
   await page.waitForTimeout(400);
   await page.evaluate(() => KN.app.showScreen("todo"));
@@ -76,7 +76,7 @@ const DAY = "2026-09-30";
   c.check("席へ戻ると、済んだぶんは畳まれている（開いたまま）", back.rows === "鍵" && back.more === "完了 2", JSON.stringify(back));
   await page.click("#screen-todo .tl-subs-more");
   await page.waitForTimeout(300);
-  await page.click("#screen-todo .tl-sub:nth-child(2)");   // かばんを戻す
+  await page.click("#screen-todo .tl-sub >> nth=1");   // かばんを戻す
   await page.waitForTimeout(400);
   /* 残りを続けて押しても、ずれずにどれも済み、親も済んで板を出る。 */
   const at = await page.$$eval("#screen-todo .tl-sub:not(.is-done) .check", (bs) => bs.map((b) => { const q = b.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }));

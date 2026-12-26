@@ -4737,7 +4737,7 @@
      用事ごとに一枚の升。目を止めるのは字ではなく、升の大きさと絵。並びと役は tl-layout.js の tiles、時刻は plan.buildDay：
        済んだ物の印 → いま（最中が無ければ、次の一件がその所に立つ）→ 次 → 星の付いた一件 → 終日 → 時刻の順の残り
        → 前日まで・時刻なし → 空き。
-     大きさは三つだけ（いま＝いっぱい、次＝3分の2、ほか＝3分の1）。升の背は字が決める（測らない）。
+     大きさは二つだけ（いま＝いっぱいの低い帯、ほか＝3分の1。次は地が一段濃いだけ）。升の背は字が決める（測らない）。
      評価はしない——遅れていても赤くせず、済んだ量は印が並ぶだけ（件数・割合・残りは言わない）。 */
 
   const timelineOn = () => store.get().settings.todoTimeline !== false;
@@ -4784,20 +4784,20 @@
       /* 開いた手順は升に押しこまず、下に板の幅で。どの用事のものかは頭の一行（いっぱいの升の下なら要らない）。 */
       const ol = el.querySelector(":scope > .tl-subs");
       if (!ol) return;
-      if (!el.matches(".is-live, .is-ahead, .is-wide")) ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
+      if (!el.matches(".is-live, .is-ahead")) ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
       const under = node(html`<li class="tl-under" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);
       list.append(under);
     };
-    const tileAt = (k, role = "", wide = false) => {
-      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin, wide });
+    const tileAt = (k, role = "") => {
+      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin });
       if (k[0] === "p") return prevRow(prev[k.slice(1)], role);
-      return tileRow(items[k], day, { role, now: nowMin, wide, past: T.past.includes(k) && !closedIt(items[k]) });
+      return tileRow(items[k], day, { role, now: nowMin, past: T.past.includes(k) && !closedIt(items[k]) });
     };
     const fill = fillableDay(day, rows) ? fillButton(day) : null;
     if (T.live != null) {
       put(tileAt(T.live, "live"));
-      if (T.next != null) put(tileAt(T.next, "next", !T.stars.length));
+      if (T.next != null) put(tileAt(T.next, "next"));
     } else if (T.next != null) put(tileAt(T.next, "ahead"));
     else if (rest) put(restRow(rest, nowMin));
     else if (T.bar) {
@@ -5657,12 +5657,11 @@
   const foldTitle = (s) => KN.util.phrases(s).map((x, i) => html`${i ? KN.util.raw("<wbr>") : ""}${x}`);
 
   /** 升の骨（用事も social の予定も）。role … live（最中）・ahead（最中が無いとき、いまの所に立つ次の一件）・next・star・""。
-      いっぱいの升はいまの駒を持つ。次は「あと」、いまの所に立つ次は時刻と「あと」を言葉の段に。 */
+      いっぱいの升はいまの駒を持つ。いまの所に立つ次は、時刻と「あと」を言葉の段に。 */
   function tile(o) {
     const big = o.role === "live" || o.role === "ahead", left = o.at != null && o.now != null ? o.at - o.now : 0;
     const ato = left > 0 ? html`<i data-say="あと" data-left="${o.at}">${leftOf("あと", left)}</i>` : "";
-    const tell = o.role === "ahead" ? html`<span class="tl-till"><b class="tl-time is-fixed">${o.time}</b>${ato}</span>`
-      : o.role === "next" ? html`<span class="tl-till">${ato}</span>` : o.till || "";
+    const tell = o.role === "ahead" ? html`<span class="tl-till"><b class="tl-time is-fixed">${o.time}</b>${ato}</span>` : o.till || "";
     const li = node(html`
       <li class="tl-row tl-tile ${o.role ? `is-${o.role}` : ""} ${o.cls || ""}" data-flip="${o.flip}" ${o.attrs || ""} style="${o.style || ""}">
         <div class="item todo tl-item ${o.checked ? "is-checked" : ""}">
@@ -5679,9 +5678,7 @@
       </li>
     `);
     if (big) li.querySelector(".tl-open").before(nowChip(o.now));
-    /* 長い題：いっぱいの升では一段小さく、次の升では「あと」を時刻の右へ上げて題に幅をゆずる。 */
-    li.classList.toggle("is-wide", !!o.wide);
-    li.classList.toggle("is-long", [...String(o.title)].length > (big ? 12 : o.role !== "next" ? Infinity : o.wide ? 13 : 6));
+    li.classList.toggle("is-long", big && [...String(o.title)].length > 12);   // 長い題は一段小さく
     return li;
   }
 
@@ -5697,7 +5694,7 @@
       /* 最中の言葉：終わりと残り。長さを決めていなければ、始まりだけ。 */
       till: !live ? "" : t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</i></span>`
         : html`<span class="tl-till">${tlClock(it.at)}から</span>`,
-      fav: t.flagged && o.role && o.role !== "star", wide: o.wide, tail: tailOf(it, [...(o.say || []), ...limit]),
+      fav: t.flagged && o.role && o.role !== "star", tail: tailOf(it, [...(o.say || []), ...limit]),
       more: html`${subsChip(t, sc)}${it.whole ? "" : checkOf(t)}` });
     if (live && t.minutes) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf(it, o.now)}" aria-hidden="true"></i>`));
     if (it.whole) KN.ui.holdMenu(li);   // 終日の予定は運ばないので、長押しの小窓は自分で受ける
