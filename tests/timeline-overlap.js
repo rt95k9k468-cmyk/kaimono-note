@@ -28,12 +28,12 @@ const DAY = "2026-09-29";
 
   const S = "#screen-todo .day-slide:not(.is-peek)";
   const read = () => page.evaluate((S) => [...document.querySelectorAll(`${S} .tl-list > .tl-tile`)].map((li) => ({
-    title: li.querySelector(".item-name").textContent, live: li.matches(".is-live"), past: li.matches(".is-past"), chip: (li.querySelector(".tl-chip") || { textContent: "" }).textContent.trim(),
-    time: (li.querySelector(".tl-time.is-fixed") || { textContent: "" }).textContent, till: (li.querySelector(".tl-till") || { textContent: "" }).textContent })), S);
+    title: li.querySelector(".item-name").textContent, live: li.matches(".is-live"), past: li.matches(".is-past"),
+    time: (li.querySelector(".tl-time.is-fixed") || { textContent: "" }).textContent, left: (li.querySelector(".tl-left") || { textContent: "" }).textContent })), S);
   let r = await read();
   const find = (w) => r.find((x) => x.title.includes(w)) || {};
-  c.check("最中は、最後に始まった一件だけ。先に始まってまだ続く一件は灰にしない", find("テスト").live && find("テスト").chip === "20:57" && !find("夜の").live && !find("夜の").past && find("夜の").time === "20:00", JSON.stringify(r));
-  c.check("長さを決めていない最中の一件は、始まりだけを言う（残りを言わない）", find("テスト").till === "20:55から", find("テスト").till);
+  c.check("最中は、最後に始まった一件だけ。先に始まってまだ続く一件は灰にしない", find("テスト").live && r.filter((x) => x.live).length === 1 && !find("夜の").live && !find("夜の").past && find("夜の").time === "20:00", JSON.stringify(r));
+  c.check("長さを決めていない最中の一件は、始まりだけを言う（残りを言わない）", find("テスト").time === "20:55から" && !find("テスト").left, JSON.stringify(find("テスト")));
 
   /* 運ぶ：物差しの塊。同じ 20:55 にもう二件。 */
   await page.evaluate((day) => {

@@ -10,7 +10,7 @@
        dot＝長さを持たない点（ほかの日に済ませた時刻・social の予定）、star＝星の付いた一件
      opts { now, end, gaps } … now＝いま（分。今日だけ）、end＝一日の終わり（分）、gaps＝空きを言う日か（過ぎた日は言わない）
      出力 { live, next, bar, stars, rest, loose, last, past, gap, key }
-       live … 最中の一件。next … 次の一件。bar … どちらも無い今日（いまの一行だけ立てる）。stars … 星の付いた残り。
+       live … 最中の一件。next … 次の一件。bar … どちらも無い今日（一日の終わりまでの空きも言う）。stars … 星の付いた残り。
        rest … 時刻のある残り（時刻の順）。past … 終わりを過ぎた id。gap … いまから先でいちばん手前の空き { at, until }。key … 並びの見分け字
    lanes(items) … 物差しの上の塊：重なる用事を列に分ける
    snap(raw, stops) … 指の高さの時刻 → 決める時刻

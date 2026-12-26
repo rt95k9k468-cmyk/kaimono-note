@@ -53,7 +53,7 @@ const { open, checker } = require("./lib");
     KN.app.showScreen("todo");
     await new Promise((r) => setTimeout(r, 500));
     const xs = [...document.querySelectorAll("#screen-todo .tl-row > .tl-item")].filter((e) => e.getClientRects().length);
-    const cut = xs.filter((e) => [...e.querySelectorAll(".item-name, .tl-till, .tl-tail")]
+    const cut = xs.filter((e) => [...e.querySelectorAll(".item-name, .tl-left, .tl-tail")]
       .some((x) => x.getClientRects().length && x.getBoundingClientRect().bottom > e.getBoundingClientRect().bottom + 1));
     return { n: xs.length, cut: cut.map((e) => e.textContent.replace(/\s+/g, "")) };
   });

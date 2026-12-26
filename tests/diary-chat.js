@@ -176,7 +176,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
     const root = document.getElementById("screen-archive"), mid = document.getElementById("screen-todo");
     const desk = root.querySelector(".day-slide > .arc-desk"), h = desk && desk.querySelector(".think-home");
     return { home: !!h, after: !!(desk && desk.previousElementSibling && desk.previousElementSibling.classList.contains("arc-season")),
-      write: !!(desk && desk.querySelector(".js-desk-write")), copy: !!(desk && desk.querySelector(".js-desk-copy")), pen: !!mid.querySelector(".tl-now-pen"),
+      write: !!(desk && desk.querySelector(".js-desk-write")), copy: !!(desk && desk.querySelector(".js-desk-copy")), pen: !!mid.querySelector(".wk-pen"),
       think: !!(h && h.querySelector(".js-think-new")), mid: !!mid.querySelector(".think-home"), log: !!root.querySelector(".day-slide:not(.is-peek) .arc-log"),
       q: h ? (h.querySelector(".js-think-q") || {}).textContent : "",
       arts: h ? [...h.querySelectorAll("img")].map((im) => im.complete && im.naturalWidth > 0) : [],

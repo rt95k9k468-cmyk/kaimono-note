@@ -14,7 +14,7 @@ const it = (id, a, u, known = true) => ({ id, atMin: a, untilMin: u, known });
 const any = (id, loose = 1) => ({ id, atMin: H(11), untilMin: H(12), known: true, loose });
 const near = (a, b) => Math.abs(a - b) < 0.01;
 const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
-/** 並びを一行の字に：!最中 >次 ★大事 残り [時刻なし] {一日の終わり} ~空き。いまの一行だけの日は |。 */
+/** 並びを一行の字に：!最中 >次 ★大事 残り [時刻なし] {一日の終わり} ~空き。時刻のある残りが無い今日は |。 */
 const say = (r) => [r.bar && "|", r.live && `!${r.live}`, r.next && `>${r.next}`, ...r.stars.map((x) => `★${x}`), ...r.rest,
   r.loose.length && `[${r.loose.join(" ")}]`, r.last.length && `{${r.last.join(" ")}}`, r.gap && `~${hm(r.gap.at)}-${hm(r.gap.until)}`].filter(Boolean).join(" ");
 const star = (x) => ({ ...x, star: true });
@@ -27,9 +27,9 @@ t.check("終わりを過ぎたものは past（まだの用事。役は残りの
 r = tiles(day, { now: H(8), end: H(23) });
 t.check("最中が無ければ、次が立つ。空きはいまから", say(r) === ">b a c d ~8:00-10:00" && r.live === null, say(r));
 r = tiles([...day, any("x")], { now: H(15), end: H(23) });
-t.check("次も無ければ、いまの一行だけ（終わりちょうどは、もう過ぎた）", say(r) === "| a b c d [x] ~15:00-23:00" && r.bar && r.past.join() === "a,b,c,d", say(r));
+t.check("次も無ければ、一日の終わりまでの空き（終わりちょうどは、もう過ぎた）", say(r) === "| a b c d [x] ~15:00-23:00" && r.bar && r.past.join() === "a,b,c,d", say(r));
 t.check("始まりちょうどは最中", tiles(day, { now: H(10) }).live === "b");
-t.check("用事が無い今日も、いまの一行は居る", say(tiles([], { now: H(10), end: H(23) })) === "| ~10:00-23:00");
+t.check("用事が無い今日も、印（bar）は立つ", say(tiles([], { now: H(10), end: H(23) })) === "| ~10:00-23:00");
 r = tiles([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(15, 30) });
 t.check("最中が二つなら、あとに始まったほう。もう一つは残り（過ぎてはいない）", say(r) === "!b a" && !r.past.length, say(r));
 t.check("短いほうが終われば、長いほうが最中に戻る", tiles([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(17) }).live === "a");

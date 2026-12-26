@@ -40,14 +40,14 @@ const DAY = "2026-10-28";
       done: [...scr.querySelectorAll(".tl-done > .tl-done-row")].map((li) =>
         `${li.querySelector(".tl-doneat").textContent.trim()} ${li.querySelector(".item-name").textContent.trim()}`),
       ruler: [...list.querySelectorAll(":scope > .tl-row .item-name")].map((x) => x.textContent.trim()),
-      ahead: list.firstElementChild.matches(".tl-tile.is-ahead") && list.firstElementChild.querySelector(".tl-chip").textContent.trim(),
-      rest: list.querySelectorAll(":scope > .tl-rest .tl-chip").length,
+      next: list.firstElementChild.matches(".tl-tile.is-next") && list.firstElementChild.querySelector(".tl-time").textContent.trim(),
+      rest: list.querySelectorAll(":scope > .tl-rest").length,
     };
   });
   let r = await read();
   c.check("済ませた二件は板の頭の印（絵だけ。数も題も字にしない）。初めは畳んである", r.marks === 2 && r.bare && r.head && r.open === "false" && !r.done.length, JSON.stringify(r));
   c.check("板にはまだの二件だけ", r.ruler.join("/") === "夕ごはん/ゴミ出し", JSON.stringify(r.ruler));
-  c.check("板の頭は、いまの所に次の一件", r.ahead === "16:53", JSON.stringify(r));
+  c.check("板の頭は次の一件", r.next === "19:00", JSON.stringify(r));
   await page.click("#screen-todo .tl-marks"); await page.waitForTimeout(500);
   r = await read();
   c.check("印を押すと、すぐ下に一行ずつ（済ませた順・済ませた時刻）", r.done.join("/") === "11:15 見学/14:17 洗濯" && r.open === "true" && r.head, JSON.stringify(r));
@@ -70,7 +70,7 @@ const DAY = "2026-10-28";
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 5000 }).catch(() => {});
 
-  /* みな済ませたら、板は一枚だけ（いまの駒はその中）。 */
+  /* みな済ませたら、板は一枚だけ。 */
   await page.evaluate((list) => {
     KN.store.update((st) => list.forEach((id) => { const x = st.todos.find((y) => y.id === id); x.done = true; x.doneAt = new Date().toISOString(); }));
   }, [ids.b, ids.c, ids.d]);
@@ -82,7 +82,7 @@ const DAY = "2026-10-28";
   /* 送っても 今日｜週｜月 の帯は紙の頭に貼りつく（紙の掴み手は無くなった。docs/redesign.md 5節）。 */
   await page.evaluate(() => {
     KN.store.update((st) => st.todos.forEach((x) => { if (x.due === "2026-10-28") { x.done = false; x.doneAt = null; } }));
-    for (let i = 0; i < 6; i++) KN.store.addTodo({ title: `用事${i}`, due: "2026-10-28", time: `${17 + (i % 6)}:30`, minutes: 20 });
+    for (let i = 0; i < 15; i++) KN.store.addTodo({ title: `用事${i}`, due: "2026-10-28", time: `${17 + (i % 6)}:30`, minutes: 20 });
   });
   await page.waitForTimeout(400);
   const stick = await page.evaluate(() => {

@@ -45,15 +45,14 @@ const DAY = "2026-10-28";
     const slide = scr.querySelector(".day-slide:not(.is-peek)");
     const list = slide.querySelector(".todo-day .tl-list");
     const rest = list && list.querySelector(":scope > .tl-rest");
-    const now = rest && rest.querySelector(".tl-chip"), top = (e) => e.getBoundingClientRect();
     const art = rest && rest.querySelector(".tl-rest-art svg");
     return {
       rest: !!rest, fresh: !!(rest && rest.classList.contains("is-fresh")), tl: !!slide.querySelector(".todo-day > .tl.is-rest"),
       title: rest ? rest.querySelector(".tl-rest-title").textContent.trim() : "",
       say: rest ? rest.querySelector(".tl-rest-say").textContent.trim() : "",
       art: art ? art.dataset.ico : "",
-      digits: rest ? /[0-9０-９]/.test(rest.textContent.replace(now ? now.textContent : "", "")) : null,
-      now: now ? now.textContent.trim() : "", pen: !!(now && now.querySelector(".tl-now-pen")), nowIn: !!now && top(now).bottom <= top(rest.querySelector(".tl-rest-title")).top + 1 && !slide.querySelector(".tl-now"),
+      digits: rest ? /[0-9０-９]/.test(rest.textContent) : null,
+      pen: !!scr.querySelector(".wk-faces > .wk-pen:last-child"), free: !!slide.querySelector(".tl-free"),
       rows: list ? list.querySelectorAll(":scope > .tl-row").length : 0,
       done: slide.querySelectorAll(".tl-marks > .tl-mark").length,
     };
@@ -64,18 +63,18 @@ const DAY = "2026-10-28";
   c.check("みな済ませたら、板に一枚（まだの升は無い。済ませた三つは印）", r.rest && r.tl && !r.rows && r.done === 3, JSON.stringify(r));
   c.check("札は「ぜんぶ済みました」と、夜は月「おやすみなさい」。数は出さない",
     r.title === "すべて完了しました" && r.say === "おやすみなさい" && r.art === "moon" && r.digits === false, JSON.stringify(r));
-  c.check("いまの駒は一枚の中、題のすぐ上", r.now === "22:20" && r.pen && r.nowIn, JSON.stringify(r));
+  c.check("いまの時刻も空きも言わない。日記の筆は札の行の右の端", r.digits === false && !r.free && r.pen, JSON.stringify(r));
   c.check("開いただけでは咲かない（咲くのは arrive）", !r.fresh, JSON.stringify(r));
 
   /* 時間帯のひとこと：昼・夕方。 */
   await page.clock.setFixedTime(new Date(2026, 9, 28, 14, 5));
   await enter();
   r = await read();
-  c.check("昼は日「あとはごゆっくり」", r.rest && r.say === "あとはごゆっくり" && r.art === "sun" && r.nowIn, JSON.stringify(r));
+  c.check("昼は日「あとはごゆっくり」", r.rest && r.say === "あとはごゆっくり" && r.art === "sun", JSON.stringify(r));
   await page.clock.setFixedTime(new Date(2026, 9, 28, 18, 40));
   await enter();
   r = await read();
-  c.check("夕方は日の入り「おつかれさまでした」", r.rest && r.say === "おつかれさまでした" && r.art === "sunrise" && r.nowIn, JSON.stringify(r));
+  c.check("夕方は日の入り「おつかれさまでした」", r.rest && r.say === "おつかれさまでした" && r.art === "sunrise", JSON.stringify(r));
   await page.clock.setFixedTime(new Date(2026, 9, 28, 22, 20));
   await enter();
 

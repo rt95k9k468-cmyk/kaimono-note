@@ -106,7 +106,7 @@
     return !!(it && scr && scr.contains(it) && press(it.querySelector(".check")));
   }
 
-  /* 構6：daily の席（席1・席3）の N は書く（今日の「いま」の筆と同じ紙）。ほかの席は＋。 */
+  /* 構6：daily の席（席1・席3）の N は書く（札の行の筆と同じ紙）。ほかの席は＋。 */
   function write() {
     const id = KN.app.activeScreen(), A = KN.screens && KN.screens.archive;
     if ((id !== "todo" && id !== "archive") || !A || !A.pen) return false;

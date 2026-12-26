@@ -42,8 +42,8 @@ const DAY = "2026-09-30";
   }, ids);
 
   let r = await read();
-  c.check("過ぎてもまだの二件は灰の字の小さい升で、最中（いっぱい）の下・次の右に、時刻の順", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && r.mail.w === 3 && r.mail.y < r.prep.y
-    && r.prep.y === r.water.y && r.water.y === r.routine.y && r.prep.x < r.water.x && r.water.x < r.routine.x, JSON.stringify(r));
+  c.check("過ぎてもまだの二件は灰の字の升で、最中・次のあとに、時刻の順。大きさはどれも同じ", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && [r.mail, r.prep].every((x) => x.w === 1)
+    && r.mail.y === r.prep.y && r.prep.y === r.water.y && r.mail.x < r.prep.x && r.prep.x < r.water.x && r.routine.y > r.water.y && r.routine.x === r.mail.x, JSON.stringify(r));
   c.check("最中の一件と先の用事は灰にしない", r.mail.live && !r.mail.past && !r.mail.gray && !r.prep.past && !r.prep.gray, JSON.stringify([r.mail, r.prep]));
 
   /* 手順は升の下に開く。済ませた段はその場に残り、開き直すと「完了 1」に畳む。 */

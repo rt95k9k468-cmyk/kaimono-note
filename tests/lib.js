@@ -240,10 +240,10 @@ async function openReview(page) {
   return true;
 }
 
-/* 今日の「いま」の筆を押す（構4b の二つめ：今日を書く口は席3 の今日の面と席1 の机の「日記に書く」。表のいまの駒の右）。 */
+/* 今日を書く筆を押す（構4b の二つめ：今日を書く口は席3 の札の行の右の端と、席1 の机の「日記に書く」）。 */
 async function pen(page) {
   await page.evaluate(() => { KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("todo"); });
-  const b = page.locator("#screen-todo .day-slide:not(.is-peek) .tl-now-pen").first();
+  const b = page.locator("#screen-todo .wk-pen").first();
   await b.waitFor({ timeout: 5000 });
   await b.click();
 }

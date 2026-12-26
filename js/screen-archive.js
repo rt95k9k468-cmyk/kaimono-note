@@ -1768,7 +1768,7 @@
     const land = (at, y) => {
       if (at < 0) return;
       const screen = document.getElementById("screen-archive");
-      if (!screen || screen.hidden) return;   // tasks の「いま」の筆から書いたとき（構4c）：隠れた頁は送らない
+      if (!screen || screen.hidden) return;   // daily の札の行の筆から書いたとき（構4c）：隠れた頁は送らない
       const go = (n) => requestAnimationFrame(() => {
         const el = screen && screen.querySelector(`.arc-post[data-key="${day}|${at}"] .arc-post-text`);
         if (!el) { if (n) go(n - 1); return; }
@@ -2345,7 +2345,7 @@
     showHit, goDay: (d, turn) => (turn ? goDayTo : landDay)(d), lead: (d) => (hasDiary(d) ? leadOf(d) : null), recountLeave,   // lead：一年の一冊・月の頁の一行（season-book.js）
     facing,   // 見開きの右の頁の 年々・いまごろ（構6）
     shelf: (day) => { const el = shelfOf(day); el.querySelectorAll(".arc-any").forEach((x) => x.remove()); return el; },   // 左の列の棚（構6・app.js の railMini）
-    pen: (day) => openPost(day, null) };   // tasks の今日の「いま」の筆（構4c）：線の筆と同じ紙
+    pen: (day) => openPost(day, null) };   // daily の札の行の筆（構4c）：線の筆と同じ紙
 
   /* 開いたら一度、落ち着いてから（立ち上がりの一拍を重くしない）。 */
   window.addEventListener("load", () => setTimeout(() => {

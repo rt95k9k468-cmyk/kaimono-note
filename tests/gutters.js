@@ -59,15 +59,14 @@ const measure = ([sel, root, skip]) => {
     if (wide.length && s !== "todo") t.check(`393 ${name}：済ませる丸の当たりは右の端まで`, wide.every(Boolean), JSON.stringify(wide));
   }
 
-  /* 今日の升：板は紙の端から端まで、隙間は 2px。字は升の縁から 12px。いっぱいの升は絵が 20px、丸の当たりは右の端まで。 */
+  /* 今日の升：板は紙の端から端まで、隙間は 2px。字は升の縁から 12px。日記の筆の右の縁は 20px。 */
   await seat("todo");
   const board = await page.evaluate(() => {
-    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), full = S.querySelector(".tl-tile:is(.is-ahead, .is-live)");
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), pen = B(document.querySelector("#screen-todo .wk-pen svg"));
     const small = [...S.querySelectorAll(".tl-tile")].filter((e) => B(e).width < W / 2), in12 = small.map((e) => Math.round(B(e.querySelector(".item-name")).left - B(e).left));
-    const c = B(full ? full.querySelector(".check") : small[0]), hit = full && [W - 1, c.left - 12].every((x) => { const h = document.elementFromPoint(x, c.top + c.height / 2); return !!h && !!h.closest(".check"); });
-    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.round(B(small[1]).left - B(small[0]).right), full: !full || Math.round(B(full.querySelector(".tl-ico")).left) === 20 && hit };
+    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.round(B(small[1]).left - B(small[0]).right), all: small.length === S.querySelectorAll(".tl-tile").length, pen: Math.round(W - pen.right) };
   });
-  t.check("393 今日：板は端から端まで・隙間 2px・字は升の縁から 12px・いっぱいの升の絵は 20px（丸の当たりは右の端まで）", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.full, JSON.stringify(board));
+  t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・筆の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.pen === 20, JSON.stringify(board));
 
   /* 2. 広い幅：左の端は一本（字は紙の端から 20px、線は右の端まで）。面を替えても動かない。 */
   const line = async (face, sels) => {
@@ -87,7 +86,7 @@ const measure = ([sel, root, skip]) => {
     }
     const at = {};
     await seat("todo");
-    at.today = await line("today", [".wk-faces .seg-btn", ".tl-tile:is(.is-ahead, .is-live) .tl-ico, .tl-someday-head .tk-h"]);
+    at.today = await line("today", [".wk-faces .seg-btn", ".tl-someday-head .tk-h"]);
     at.week = await line("week", [".wk-faces .seg-btn", ".wk-h"]);
     at.month = await line("month", [".wk-faces .seg-btn"]);
     await line("today", []);

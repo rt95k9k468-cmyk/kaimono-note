@@ -81,7 +81,7 @@ const away = async (page, tab) => {
       const out = [];
       for (let k = 0; end && k <= 24; k++) {
         all.forEach((a) => { a.currentTime = end * k / 24; });
-        out.push({ h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), chip: x(".tl-row.is-live .tl-chip") });
+        out.push({ h: [...s.querySelectorAll(".strip-b")].map((b) => b.getBoundingClientRect().height), pin: x(".strip-pin"), time: x(".tl-row.is-live .tl-time") });
       }
       all.forEach((a) => a.finish());
       return out;
@@ -91,7 +91,7 @@ const away = async (page, tab) => {
     t.check("やること：記録できた", tlf.length > 20 && tlf[0].h.length === 3, String(tlf.length));
     t.check("帯の棒は下から伸びる（減らない・途中がいくつも出る・着いたら満ちる）", hs[0] < full / 2 && hs.every((h, i) => !i || h >= hs[i - 1] - 0.01)
       && new Set(hs.map((h) => h.toFixed(1))).size > 5 && full > 10, hs.map((h) => h.toFixed(1)).join(","));
-    t.check("いまの針と駒は動かない", new Set(tlf.map((f) => f.pin)).size === 1 && new Set(tlf.map((f) => f.chip)).size === 1);
+    t.check("いまの針と、最中の升の時刻は動かない", new Set(tlf.map((f) => f.pin)).size === 1 && new Set(tlf.map((f) => f.time)).size === 1);
 
     /* ---- からだ ---- */
     const dt = await record(page, `

@@ -168,13 +168,13 @@ const { open, checker } = require("./lib");
     late: document.querySelectorAll("#screen-todo .tl-late").length,
     stop: [...document.querySelectorAll("#screen-todo .day-road .road-marks button")].some((b) => /病院/.test(b.textContent)),
     prev: [...document.querySelectorAll("#screen-todo .tl-row.is-prev .item-name")].map((e) => e.textContent.trim()),
-    // 前日までのやることは今日の表の中、いまの線のすぐ下（下の「日付なし」では見落とした。12月15日）。
-    first: !!document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-list > .tl-now + .tl-row.is-prev")
+    // 前日までのやることは今日の板の中（下の「日付なし」では見落とした。12月15日）。
+    first: !!document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-list > .tl-row.is-prev:first-child")
       && !document.querySelector("#screen-todo .tk-side .tl-row.is-prev"),
     due: KN.store.get().todos.find((x) => x.title === "病院").due,
   }));
   t.check("今日の面にも札は出ない・昨日の用事は道に立たない", day.late === 0 && !day.stop, JSON.stringify(day));
-  t.check("表のいまの線のすぐ下に、昨日のやることが居る", day.first && day.prev.includes("病院"), JSON.stringify(day));
+  t.check("時刻のある用事が残っていなければ、板の頭に昨日のやることが居る", day.first && day.prev.includes("病院"), JSON.stringify(day));
   t.check("七日より前・予定・買い物の一件は出さない",
     !day.prev.some((n) => /古い用事|昨日の会議|買い物へ行く/.test(n)), JSON.stringify(day.prev));
   t.check("記録は書き換えない（昨日のまま）", day.due === scr.y, day.due);

@@ -2530,7 +2530,7 @@
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
     const at = face + shownDay(), settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
-      : KN.ui.flipRows(els.body, ".tl-row, .tl-mark, .tl-done-row, .tl-now, .tl-free, .tl-under, .wk [data-flip], .item-wrap, .todo-head");   // 済ませた升は、頭の印へ滑る
+      : KN.ui.flipRows(els.body, ".tl-row, .tl-mark, .tl-done-row, .tl-free, .tl-under, .wk [data-flip], .item-wrap, .todo-head");   // 済ませた升は、頭の印へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
     const q = query;
@@ -2918,9 +2918,11 @@
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
+        ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="wk-pen" aria-label="今日の日記を書く">${icon("edit")}</button>` : ""}
       </div>
     `);
     el.addEventListener("click", (e) => {
+      if (e.target.closest(".wk-pen")) { KN.screens.archive.pen(todayKey()); return; }   // 今日を書く口（三つの面とも同じ所。daily の線の筆と同じ紙）
       if (e.target.closest(".wk-work")) {
         haptic();
         workOnly = !workOnly;
@@ -3430,7 +3432,7 @@
     if (whole.length) sec.append(wholeLine(whole, day));
     if (road && !below) sec.append(road);
     const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
-    /* 今日はいつも板がある（「いま」と日記の筆が居る）。 */
+    /* 今日はいつも板がある（済ませた物の印と、みな済ませた一枚が居る）。 */
     if (day === todayKey() || some || plans.length) {
       sec.append(timeline(rows, { day, plans, prev }));
     }
@@ -4752,9 +4754,9 @@
   /* ---------------- 今日の面：絵の升（docs/todo-timeline.md の「升」） ----------------
 
      用事ごとに一枚の升。目を止めるのは字ではなく、升の大きさと絵。並びと役は tl-layout.js の tiles、時刻は plan.buildDay：
-       済んだ物の印 → いま（最中が無ければ、次の一件がその所に立つ）→ 次 → 星の付いた一件 → 時刻の順の残り
+       済んだ物の印 → 最中 → 次 → 星の付いた一件 → 時刻の順の残り
        → 前日まで・時刻なし → 空き。升になるのは時刻か丸のあるものだけ（終日は板の上の一行 wholeLine、social の日付だけのものは下の一行）。
-     大きさは二つだけ（いま＝いっぱいの低い帯、ほか＝3分の1。次は地が一段濃いだけ）。升の背は字が決める（測らない）。
+     大きさはどれも同じ3分の1（最中は塗りの地と下の縁の線、次は一段濃い地で見分ける）。升の背は字が決める（測らない）。
      評価はしない——遅れていても赤くせず、済んだ量は印が並ぶだけ（件数・割合・残りは言わない）。 */
 
   const timelineOn = () => store.get().settings.todoTimeline !== false;
@@ -4770,7 +4772,7 @@
     const doneItems = isToday ? plan.items.filter(closedIt) : [];
     const items = isToday ? plan.items.filter((it) => !closedIt(it)) : plan.items;
     const nowMin = isToday ? P.toMin(KN.util.nowTime()) : null;
-    /* 今日のぶんをみな済ませたら、いまの所に一枚（restRow）。前日までのものが残っていれば出さない。 */
+    /* 今日のぶんをみな済ませたら、板の幅の一枚（restRow）。前日までのものが残っていれば出さない。 */
     const rest = isToday && !items.length && !prev.length && doneItems.some((it) => it.todo.done || it.todo.trace)
       ? restOf(nowMin, plan.endMin) : null;
     if (rest && restLeft > 0) rest.fresh = true;   // いま最後の一件を済ませた（開いただけなら咲くのは arrive）
@@ -4796,10 +4798,10 @@
     const T = lay(nowMin);
     const put = (el) => {
       list.append(el);
-      /* 開いた手順は升に押しこまず、下に板の幅で。どの用事のものかは頭の一行（いっぱいの升の下なら要らない）。 */
+      /* 開いた手順は升に押しこまず、下に板の幅で。どの用事のものかは頭の一行。 */
       const ol = el.querySelector(":scope > .tl-subs");
       if (!ol) return;
-      if (!el.matches(".is-live, .is-ahead")) ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
+      ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
       const under = node(html`<li class="tl-under" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);
       list.append(under);
@@ -4810,23 +4812,16 @@
       return tileRow(items[k], day, { role, now: nowMin, past: T.past.includes(k) && !closedIt(items[k]) });
     };
     const fill = fillableDay(day, rows) ? fillButton(day) : null;
-    if (T.live != null) {
-      put(tileAt(T.live, "live"));
-      if (T.next != null) put(tileAt(T.next, "next"));
-    } else if (T.next != null) put(tileAt(T.next, "ahead"));
-    else if (rest) put(restRow(rest, nowMin));
-    else if (T.bar) {
-      const bar = nowLine(nowMin, places.length && T.gap ? T.gap.until : null);
-      if (fill) bar.append(fill);
-      put(freeRow(bar, day));
-    }
+    if (rest) put(restRow(rest));
+    if (T.live != null) put(tileAt(T.live, "live"));
+    if (T.next != null) put(tileAt(T.next, "next"));
     T.stars.forEach((k) => put(tileAt(k, "star")));
     [...T.rest, ...T.loose, ...T.last].forEach((k) => put(tileAt(k)));
-    if (!T.bar && (T.gap || fill)) put(freeRow(freeTile(T.gap, nowMin, fill), day, T.gap && T.gap.at !== nowMin ? T.gap.at : null));
+    const gap = !rest && places.length ? T.gap : null;   // みな済ませた日・何も無い日は言わない
+    if (gap || fill) put(freeRow(freeTile(gap, nowMin, fill), day, gap && gap.at !== nowMin ? gap.at : null));
 
-    /* 分の拍（paintNowAll）：いまの字（駒・空き・あと・過ぎた長さ）を直す。最中・次・空きが替わる拍なら true（組み直す）。 */
+    /* 分の拍（paintNowAll）：残りの字（空き・あと）と過ぎた長さを直す。最中・次・空きが替わる拍なら true（組み直す）。 */
     if (isToday) sec.__at = (min) => {
-      list.querySelectorAll(".tl-time.is-now").forEach((e) => { e.textContent = tlClock(P.toTime(min)); });
       list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
       const run = list.querySelector(".tl-run");
       if (run) KN.util.setVar(run, "--run", runOf(items[T.live], min));
@@ -4922,7 +4917,7 @@
       /* 掴めないのは**印だけ**。題の乗っているところ自体が button なので、
          button 全部を外すと掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */
-      if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-move, .tl-now-pen")) return;
+      if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-move")) return;
       const row = e.target.closest(week ? WK_UP : ".tl-row:not(.is-social)");
       /* 済ませたあとでも持てます——開始時刻がわかってから、事後的に
          リスケすることがあるので。止めていたのはここ一行だけでした。 */
@@ -5465,26 +5460,6 @@
     return (g && g.color) || NONE_COLOR;
   }
 
-  /** いまの駒：頁の左の端から、時刻と日記の筆（README 6.5「筆＝いまのことを書く」。daily の線の筆と同じ紙）。 */
-  function nowChip(min) {
-    const el = node(html`
-      <span class="tl-chip">
-        <span class="tl-time is-now" aria-hidden="true">${tlClock(KN.plan.toTime(min))}</span>
-        ${KN.screens.archive && KN.screens.archive.pen ? html`<button type="button" class="tl-now-pen" aria-label="今のことを書く">${icon("edit")}</button>` : ""}
-      </span>
-    `);
-    const pen = el.querySelector(".tl-now-pen");
-    if (pen) pen.addEventListener("click", (e) => { e.stopPropagation(); KN.screens.archive.pen(todayKey()); });
-    return el;
-  }
-
-  /** いまの一行（最中も次も無い今日）：駒と、一日の終わりまでの空き。右の端に「自動配置」。 */
-  function nowLine(min, until) {
-    const li = node(html`<li class="tl-now" data-flip=":now"></li>`), left = until == null ? 0 : until - min;
-    li.append(nowChip(min));
-    if (left > 0) li.append(node(html`<span class="tl-gap-say" data-say="空き" data-left="${until}">空き ${KN.plan.humanSpan(left)}</span>`));
-    return li;
-  }
   /** 空きの升：いまから先でいちばん手前の空き。頭の時刻（いまからなら無し）・長さ・「自動配置」。 */
   function freeTile(gap, now, fill) {
     const P = KN.plan, from = gap && gap.at !== now;
@@ -5506,7 +5481,6 @@
       return [{ icon: "plus", label: time ? `${tlClock(time)} に追加` : "追加", onPick: () => openSheet(null, null, { due: day, time, focus: true }) }];
     });
     KN.ui.holdMenu(li);
-    li.querySelectorAll("button").forEach((b) => KN.ui.holdMenu(b));   // 中の釦（書く）は、押さえても釦のまま
     return li;
   }
   /** 残りの言い方（過ぎたら言わない）。 */
@@ -5516,7 +5490,7 @@
 
   /* ---------------- 今日の用事をみな済ませた ----------------
 
-     いまの所に、いっぱいの升が一枚（板を空にしない）。中は時間帯の絵とひとこと。数・割合・続いた日は出さない（評価しない）。
+     板の幅の一枚（板を空にしない）。中は時間帯の絵とひとこと。数・割合・続いた日は出さない（評価しない）。
      いま最後の一件を済ませたときだけ絵が咲いて輪が一度広がる（開いたときは arrive の咲き）。 */
   let restLeft = 0;     // 前に描いた今日の、まだのものの数（あって 0 になったら咲く）
 
@@ -5527,7 +5501,7 @@
     return { art: "sun", say: "あとはごゆっくり" };
   }
 
-  function restRow(rest, min) {
+  function restRow(rest) {
     const li = node(html`
       <li class="tl-rest${rest.fresh ? " is-fresh" : ""}">
         <span class="tl-rest-art" aria-hidden="true">${icon(rest.art)}</span>
@@ -5537,7 +5511,6 @@
         </div>
       </li>
     `);
-    li.querySelector("div").prepend(nowChip(min));
     /* 輪は済ませた丸と同じもの（ui.js の burst）を、絵が跳ねるところで。組み直しで作って捨てた札では出さない。 */
     if (rest.fresh && !KN.motion.still()) {
       setTimeout(() => { if (li.isConnected) KN.ui.burst(li.querySelector(".tl-rest-art")); }, KN.motion.ms("--m-fill") * 0.4);
@@ -5727,20 +5700,16 @@
   /** 狭い升の題は文節で折る（「保険の書類を出／す」と一字だけ落とさない）。折り目は「を」のあとと、かなから漢字・カナ・英数へ移る所（「お風呂」「りんご狩り」の中では折らない）。 */
   const foldTitle = (s) => KN.util.phrases(s).map((x, i) => html`${i ? KN.util.raw("<wbr>") : ""}${x}`);
 
-  /** 升の骨（用事も social の予定も）。role … live（最中）・ahead（最中が無いとき、いまの所に立つ次の一件）・next・star・""。
-      いっぱいの升はいまの駒を持つ。いまの所に立つ次は、時刻と「あと」を言葉の段に。 */
+  /** 升の骨（用事も social の予定も）。role … live（最中）・next・star・""。大きさはどれも同じ。left … 題の下の「あと」（最中だけ）。 */
   function tile(o) {
-    const big = o.role === "live" || o.role === "ahead", left = o.at != null && o.now != null ? o.at - o.now : 0;
-    const ato = left > 0 ? html`<i data-say="あと" data-left="${o.at}">${leftOf("あと", left)}</i>` : "";
-    const tell = o.role === "ahead" ? html`<span class="tl-till"><b class="tl-time is-fixed">${o.time}</b>${ato}</span>` : o.till || "";
-    const li = node(html`
+    return node(html`
       <li class="tl-row tl-tile ${o.role ? `is-${o.role}` : ""} ${o.cls || ""}" data-flip="${o.flip}" ${o.attrs || ""} style="${o.style || ""}">
         <div class="item todo tl-item ${o.checked ? "is-checked" : ""}">
           <span class="tl-ico" aria-hidden="true">${o.art}</span>
           <button class="tl-open" type="button">
-            ${o.time && !big ? html`<span class="tl-time is-fixed">${o.time}</span>` : ""}
+            ${o.time ? html`<span class="tl-time is-fixed">${o.time}</span>` : ""}
             <span class="item-name">${foldTitle(o.title)}</span>
-            ${tell}
+            ${o.left || ""}
           </button>
           ${o.tail && o.tail.length ? html`<span class="tl-tail">${o.tail}</span>` : ""}
           ${o.fav ? html`<span class="tl-fav" aria-hidden="true">${icon("star")}</span>` : ""}
@@ -5748,9 +5717,6 @@
         </div>
       </li>
     `);
-    if (big) li.querySelector(".tl-open").before(nowChip(o.now));
-    li.classList.toggle("is-long", big && [...String(o.title)].length > 12);   // 長い題は一段小さく
-    return li;
   }
 
   /** 一つの用事の升：絵｜時刻・題・小さな一言｜丸。it … buildDay の一件（前日までは { todo }）。
@@ -5761,10 +5727,10 @@
     const li = tile({ role: o.role, now: o.now, at: it.fixed ? it.atMin : null, flip: t.id, checked: t.done, title: t.title, art: tileArt(t),
       cls: [t.kind === "event" ? "is-ev" : "", closed ? "is-done" : "", o.past ? "is-past" : ""].filter(Boolean).join(" "),
       attrs: html`data-todo-id="${t.id}" ${live ? KN.util.raw('aria-current="time"') : ""} ${it.fixed ? html`data-at="${it.atMin}" data-until="${it.untilMin}"` : ""}`,
-      style: `--cat:${tlColorOf(t)}`, time: it.fixed ? tlClock(it.at) : "",
-      /* 最中の言葉：終わりと残り。長さを決めていなければ、始まりだけ。 */
-      till: !live ? "" : t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</i></span>`
-        : html`<span class="tl-till">${tlClock(it.at)}から</span>`,
+      style: `--cat:${tlColorOf(t)}`,
+      /* 最中は、終わりの時刻と残り。長さを決めていなければ、始まりだけ。 */
+      time: live ? (t.minutes ? `${tlClock(it.until)}まで` : `${tlClock(it.at)}から`) : it.fixed ? tlClock(it.at) : "",
+      left: live && t.minutes ? html`<span class="tl-left" data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</span>` : "",
       fav: t.flagged && o.role && o.role !== "star", tail: tailOf(it, [...(o.say || []), ...limit]),
       more: html`${subsChip(t, sc)}${checkOf(t)}` });
     if (live && t.minutes) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf(it, o.now)}" aria-hidden="true"></i>`));

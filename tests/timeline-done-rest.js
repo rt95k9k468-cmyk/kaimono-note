@@ -50,7 +50,7 @@ const DAY = "2026-10-28";
       top: sc.scrollTop, band: box(".wk-faces").bottom,
       marks: box(".tl-marks"), list: box(".tl-list"), road: box(".day-strip"), prev: box(".tl-row.is-prev"),
       n: scr.querySelectorAll(".tl-mark").length, rows: scr.querySelectorAll(".tl-done-row").length,
-      titles: [...scr.querySelectorAll(".tl-list > li")].map((x) => (x.matches(".tl-now") ? "―" : x.matches(".tl-free") ? "空" : (x.querySelector(".item-name") || {}).textContent)).join(" "),
+      titles: [...scr.querySelectorAll(".tl-list > li")].map((x) => (x.matches(".tl-free") ? "空" : (x.querySelector(".item-name") || {}).textContent)).join(" "),
       order: [...scr.querySelector(".day-slide").children]
         .map((x) => ["todo-day", "tk-side"].find((k) => x.classList.contains(k)) || "?").join(">"),
     };
