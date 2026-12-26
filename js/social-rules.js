@@ -648,20 +648,20 @@
   }
 
   /** 窓の中の発生：期限が今日以後で、準備開始日が今日から HORIZON 日先まで。並べ替え済み。
-      贈答のあとの分は、期限を過ぎても済むまで残す。 */
-  function occurrences(ctx, today, horizon) {
+      贈答のあとの分は、期限を過ぎても済むまで残す。back … 期限の過ぎたものも、その日数だけ（行事のあとの準備。over の印つき）。 */
+  function occurrences(ctx, today, horizon, back) {
     const X = prep(ctx);
     X.today = today;
     const y = +today.slice(0, 4);
     X.years = [y - 1, y, y + 1, y + 2];
-    const end = add(today, horizon || HORIZON);
+    const end = add(today, horizon || HORIZON), low = back ? add(today, -back) : today;
     const out = [];
     for (const card of SEED().cards) {
       if (optOff(X, card)) continue;
       for (const o of cardOccurrences(X, card)) {
         if (X.homes.has(o.key)) continue;
         /* ならわし（家 → 全体）で「しない」なら作らない。 */
-        if (o.dueDate >= today && o.startDate <= end && !ruledOff(X, card, o.householdId ? X.house.get(o.householdId) : null)) out.push(o);
+        if (o.dueDate >= low && o.startDate <= end && !ruledOff(X, card, o.householdId ? X.house.get(o.householdId) : null)) out.push(o.dueDate < today ? { ...o, over: true } : o);
       }
     }
     for (const o of giftOccurrences(X)) if (o.startDate <= end) out.push(o);
@@ -725,7 +725,7 @@
   /** 閉じているか（済・今年はしない・来年から・やめる、あとでの間）。 */
   const closed = (s, today) => CLOSED.includes(s.status) || (s.status === "snoozed" && !!s.snoozeUntil && s.snoozeUntil > today);
 
-  /** 提案の一覧：発生に棚の反応を重ね、閉じたものを外して並べる（opts.all で閉じたものも hidden つきで。opts.horizon で先の窓の日数）。
+  /** 提案の一覧：発生に棚の反応を重ね、閉じたものを外して並べる（opts.all で閉じたものも hidden つきで。opts.horizon で先の窓の日数、opts.back で期限を過ぎたものも over つきで）。
       棚にだけある提案（手で入れた・AI）も、開いていれば混ぜる。 */
   function suggestionsOf(ctx, today, opts) {
     const all = !!(opts && opts.all);
@@ -737,8 +737,8 @@
     /* 「日時を決める」で daily に入れた用事（socialTodo.ties）：済ませていれば済として見せ（棚には書かない。お礼・お返しは贈り物の欄が進むので見ない）、まだなら todoId に。 */
     const tieOf = (key) => (ctx && ctx.ties && ctx.ties.get(key)) || {};
     const out = [], seen = new Set();
-    for (const o of occurrences(ctx, today, opts && opts.horizon)) {
-      seen.add(o.key);
+    for (const o of occurrences(ctx, today, opts && opts.horizon, opts && opts.back)) {
+      if (!o.over) seen.add(o.key);
       if (never.has(pairOf(o.key))) continue;
       const r = stored.get(o.key);
       /* 贈り物の記録があれば済として見せる（棚には書かない。閉じた反応はそのまま）。 */
