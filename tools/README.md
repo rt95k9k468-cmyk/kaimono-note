@@ -101,7 +101,7 @@ Safari 本体にこのページを開かせます。開いたとたんに「カ�
 
 ## vendor/
 
-- `pdf.min.mjs` / `pdf.worker.min.mjs` — Mozilla の pdf.js v4.10.38。
+- `pdf.min.mjs` / `pdf.worker.min.mjs` — Mozilla の pdf.js v6.5.438。
   Apache License 2.0（`pdf.js-LICENSE`）。CDN から読まずに置いてあるのは、
   この道具が扱うのが心の中を書いたもので、**通信する先がそもそも無い**
   という状態にしておきたいからです。
