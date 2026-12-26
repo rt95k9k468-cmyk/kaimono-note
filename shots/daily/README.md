@@ -6,6 +6,8 @@
 B＝別の候補（m: は Material Symbols rounded fill、ほかは Phosphor Fill）：2 list-checks・3 m:construction・4 m:draw・6 question・8 hand-deposit・
 9 hand-withdraw・13 trophy・14 umbrella-simple・15 snowflake・16 swimming-pool・19 bug・20 fire・23 m:temple_buddhist・26 ear・27 translate・
 28 globe-hemisphere-east・33 lightbulb・35 user-circle・40 tree・42 identification-card・44 m:taunt・46 ticket。
+手つきの見本（升で時刻・長さを変える。**利用者が選ぶのを待つ**）：`09-hand-1`＝案1 物差し・`10-hand-2`＝案2 重ねる・`11-hand.html`＝指で触れる一枚（偽の用事だけ。保存に触れない）。
+元は `mock/hand.js`・`hand.css`、組み直すのは `node shots/daily/mock/shoot-hand.js`。
 見本の元は `mock/`（本物の頁の中身を差し替えて描く。`node shots/daily/mock/shoot-mock.js B mid today light 2` → /tmp/kn-daily）。
 
 ## いまの面で目が止まらない理由

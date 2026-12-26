@@ -3,8 +3,8 @@ module.exports = function mock(dir, face) {
   const S = KN.store, U = KN.util, P = KN.plan, today = U.todayKey(), icon = U.icon || KN.icon || (KN.icons && KN.icons.icon);
   const M = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; }, NOW = 630, clk = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
   const span = (m) => (m < 60 ? `${m}分` : m % 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m / 60}時間`);
-  const art = (k) => (k && (KN.iconsGoods.byKey(k) || KN.iconsFood.byKey(k) || KN.productIcons.byKey(k))) || "";
-  const sil = (t) => KN.iconsTodo.find(t.title) || art(KN.productIcons.findKey(t.title));
+  const art = (k) => (k && (KN.iconsTodo.byKey(k) || KN.iconsGoods.byKey(k) || KN.iconsFood.byKey(k) || KN.productIcons.byKey(k))) || "";
+  const sil = (t) => art(KN.iconsTodo.findKey(t.title) || KN.productIcons.findKey(t.title));
   const pic = (t, cls = "") => { const s = sil(t); if (!s) return `<b class="k-ch ${cls}">${t.title[0]}</b>`;
     const u = "url('data:image/svg+xml," + encodeURIComponent(s.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ').replace('fill="currentColor"', 'fill="#000"')) + "')";
     return `<i class="k-pic ${cls}" style="--i:${u}"></i>`; };
