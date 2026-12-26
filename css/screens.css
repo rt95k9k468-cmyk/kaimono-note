@@ -2698,7 +2698,7 @@ a.btn { text-decoration: none; }
 .tl-tile > .tl-item > .tl-open:focus-visible::after { outline: 2px solid var(--t-fg); outline-offset: -4px; }
 .tl-tile .tl-time.is-fixed { font: var(--fw-bold) var(--fs-md) / 1.2 var(--font-num); color: var(--c-ink); }
 .tl-tile:is(.is-live, .is-next, .is-star, .is-past, .is-done) .tl-time { color: inherit; }
-.tl-left { font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.35; }
+.tl-left { min-height: 1.35em; font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.35; }   /* 終わりを過ぎて字が消えても、行の場所は残す（下に開いた手順が、押している指の下で動かない） */
 .tl-row.tl-tile > .tl-item .item-name { -webkit-line-clamp: 3; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.25; color: inherit; word-break: keep-all; }
 .tl-row.tl-tile:is(.is-social, .is-done) > .tl-item .item-name { font-weight: var(--fw-regular); }
 .tl-tile > .tl-item > .tl-tail { justify-content: flex-start; flex-wrap: wrap; gap: 0 var(--sp-2); margin: 2px 0 0; font-size: var(--fs-sm); color: var(--t-sub); white-space: normal; }

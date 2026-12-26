@@ -1,6 +1,6 @@
 /* social タブ（docs/social/screen.md・docs/social/data.md）。組ごとに自分で開き、ほかの組に頼らない——同時に回す
    （KN_LANES 本ずつ。既定 3、run-all の中では 2）。一組だけなら `node tests/social.js 記録`。字は架空だけ（個人データを置かない）。
-   組：土台（棚・札・＋・設定・読み直し）／人（人と家・関係・グループ・頁・はじめの準備）／贈り物／提案（計算・これから・カレンダー・daily・年賀状）／
+   組：土台（棚・札・＋・設定・読み直し）／人（人と家・関係・グループ・頁・はじめの準備）／贈り物／提案（計算・これから・カレンダー・daily・年賀状）／週と月（daily に重ねる帯・同じ行事は一つ）／
    記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
 const { open, checker } = require("./lib");
 const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -4118,6 +4118,53 @@ part("同じ人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const h = L.get("households", c.id), r = [L.get("people", p.id).householdId === ID.h1, L.get("gifts", g.id).householdId === ID.h1, h.id === ID.h1, h.address, h.greetings[0].nengajoSent, KN.store.get().social.people.find((x) => x.id === p.id).householdId === c.id];
     L.split("households", a.id); r.push(L.get("people", p.id).householdId === a.id, !L.get("households", ID.h1).address); return r.join(); });
   t.check("家の統合：人・贈り物が残す家へ（続けて統合しても）。分け直すと一つ手前へ", hm === "true,true,true,試験の住所,true,true,true,true", hm);
+});
+
+/* daily の週と月に重ねる social（docs/todo-timeline.md「週と月」）：帰省・旅行は一本の帯、同じ日の同じ行事は一つ、daily に同じ題の予定があれば daily のほうだけ。 */
+part("週と月", { at: [2026, 12, 29] }, async ({ page, t }) => {
+  await page.evaluate(() => {
+    const L = KN.store.social; KN.store.reset();
+    L.add("people", { displayName: "試験の自分", roles: ["self"] });
+    const [a, b, c] = ["甲", "乙", "丙"].map((n) => L.add("people", { displayName: `試験の${n}` }).id);
+    L.add("trips", { name: "試験の帰省", start: "2026-12-30", end: "2027-01-03" });
+    L.add("trips", { name: "二重の旅", start: "2026-12-28", end: "2026-12-29" });
+    L.add("trips", { name: "日帰りの旅", start: "2026-12-29", end: "2026-12-29" });
+    L.add("gifts", { direction: "planned", personIds: [a], item: "", amount: 3000, occasion: "お年玉", date: "2027-01-01" });
+    for (const id of [b, c]) L.add("gifts", { direction: "planned", personIds: [id], item: "", amount: 2000, occasion: "お年玉", date: "2027-01-03" });
+    L.add("gifts", { direction: "planned", personIds: [a], item: "試験の菓子", occasion: "その他", date: "2027-01-02" });
+    L.add("interactions", { date: "2026-12-31", personIds: [a], summary: "二重の会", planned: true });
+    KN.store.addTodo({ title: "二重の会", due: "2026-12-31", time: "18:00", kind: "event" });
+    KN.store.addTodo({ title: "二重の旅", due: "2026-12-28", endDay: "2026-12-30", kind: "event" });
+    KN.app.showScreen("todo");
+  });
+  await calm(page);
+  const was = await page.evaluate(() => JSON.stringify(["trips", "gifts", "interactions"].map((k) => KN.store.social.list(k))));
+  await page.click('#screen-todo .seg-btn[data-face="week"]'); await calm(page);
+  const wk = await page.evaluate(() => {
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), W = S.querySelector(".wk-week"), day = (k) => [...W.querySelectorAll(`.wk-evs[data-day="${k}"] .wk-ev`)].map((e) => e.querySelector(".wk-n").textContent.trim());
+    const card = (k) => W.querySelector(`.wk-card[data-day="${k}"]`).getBoundingClientRect();
+    return { bands: [...W.querySelectorAll(".wk-band")].map((b) => { const r = b.getBoundingClientRect(); return [b.getAttribute("aria-label"), b.dataset.id ? "daily" : "social", ["2026-12-28", "2026-12-30", "2027-01-03"].filter((k) => { const c = card(k); return r.top < c.bottom - 8 && r.bottom > c.top + 8; }).join()].join("|"); }),
+      days: ["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03"].map((k) => day(k).join("+")) };
+  });
+  t.check("週：帰省は日ごとの升ではなく一本の帯。daily に同じ題のまたがる予定があれば、daily のほうだけ", wk.bands.join("／") === "二重の旅|daily|2026-12-28,2026-12-30／試験の帰省|social|2026-12-30,2027-01-03", JSON.stringify(wk));
+  t.check("週：同じ日の同じ行事は一つ（渡す物は行事の札に寄せる・何人ぶんでも一つ）。日帰りと、行事の無い渡す物はその日に残る",
+    wk.days.join("／") === "日帰りの旅／／二重の会／お年玉／試験の菓子 試験の甲／お年玉 試験の乙・試験の丙", JSON.stringify(wk.days));
+  await page.click("#screen-todo .day-slide:not(.is-peek) .wk-band.js-social"); await calm(page);
+  const tr = await page.evaluate(() => (document.querySelector(".sheet .js-name") || {}).value);
+  await page.keyboard.press("Escape"); await calm(page);
+  t.check("帯を押すと、その帰省の紙", tr === "試験の帰省", String(tr));
+  await page.click('#screen-todo .day-slide:not(.is-peek) .wk-evs[data-day="2027-01-03"] .wk-ev'); await calm(page);
+  const gv = await page.evaluate(() => document.querySelectorAll(".sheet .sc-give .sc-prep-row").length);
+  await page.evaluate(() => [...document.querySelectorAll(".sheet .js-close")].pop().click()); await calm(page);
+  t.check("何人ぶんかの一つを押すと、その行事の紙（だれに×額）", gv >= 3, String(gv));
+  await page.click('#screen-todo .seg-btn[data-face="month"]'); await calm(page);
+  const month = () => page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .mo-day")].flatMap((d) => [...d.querySelectorAll(".wk-ev.is-social.is-span")].map((e) => `${d.dataset.day}:${e.querySelector(".wk-n").textContent.trim()}${e.querySelector(".wk-t").textContent.trim()}`)).join());
+  const m0 = await month();
+  await page.click("#screen-todo .day-slide:not(.is-peek) .wk-next"); await calm(page); await until(page, () => document.querySelector('#screen-todo .day-slide:not(.is-peek) .mo-day[data-day="2027-01-01"]'));
+  const m1 = await month();
+  t.check("月：帰省は始まりの日の升ひとつ（終わりの日を小さく）。月をまたげば、次の月は一日に", m0 === "2026-12-30:試験の帰省〜1/3" && m1 === "2027-01-01:試験の帰省〜1/3", JSON.stringify([m0, m1]));
+  const now = await page.evaluate(() => JSON.stringify(["trips", "gifts", "interactions"].map((k) => KN.store.social.list(k))));
+  t.check("見せ方だけ：記録は変わらない", now === was);
 });
 
 /* 行事の紙に書く（js/social-plan.js・screen.md「行事の紙」）：担当・だれに×額・渡す日・メモ。年をまたぐ12月に見る。 */

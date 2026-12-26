@@ -45,7 +45,7 @@
   const timeOf = (x) => (x.kind !== "trip" && KN.util.isTime(x.rec.time) ? x.rec.time : "");
   /** daily に同じ題の予定が、その日々（from〜to）にもうあるか（二つ並べない。どちらにも時刻があって違うなら、別の用事）。 */
   const inDaily = (title, from, to, time) => KN.store.get().todos.some((t) => t.kind === "event" && !t.archived && t.due && t.title === title
-    && t.due <= to && (t.endDay || t.due) >= from && !(time && t.time && t.time !== time));
+    && ((t.due <= to && (t.endDay || t.due) >= from) || (t.repeat && from === to && KN.store.fallsOn(t, from))) && !(time && t.time && t.time !== time));
   /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。行事の行が持っている渡す物は入れない。[{ x 予定, y 字と絵, time }] */
   const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => {
     const t = KN.util.todayKey(), inCard = KN.socialPlan.carried(() => R().suggestionsOf(S().ruleCtx(), t, { all: true }));
@@ -123,31 +123,59 @@
     const ctx = S().ruleCtx();
     const yms = [];
     for (let k = from.slice(0, 7); k <= to.slice(0, 7); k = KN.social.addDays(`${k}-01`, 32).slice(0, 7)) yms.push(k);
-    const seen = new Set(), ms = [];
+    const seen = new Set(), ms = [], every = [];
     for (const ym of yms) {
-      for (const m of V().marks(R().suggestionsOf(ctx, `${ym}-01`, { all: true }), from, to)) {
+      const all = R().suggestionsOf(ctx, `${ym}-01`, { all: true });
+      every.push(...all);
+      for (const m of V().marks(all, from, to)) {
         const id = `${m.kind}|${m.s.key}`;
         if (!seen.has(id)) { seen.add(id); ms.push(m); }
       }
     }
-    /* 自分で入れたもの：会う・会った、帰省・旅行（居るあいだの毎日）、渡す物、記念日。季節・手続きは重ねない。 */
-    const t = KN.util.todayKey(), X = G().kit(), own = [...G().future(t).map((x) => [x, true]), ...G().past(t).filter((x) => x.kind === "meet" || x.kind === "trip").map((x) => [x, false])];
+    const bs = V().bundle(ms.filter((m) => !V().quiet(m.s))), twice = (title, d, time) => inDaily(title, d, d, time);
+    /* 同じ日の同じ行事は一つ：行事の札が言っている渡す物は並べない。渡す物がまだなら、札も済にしない。 */
+    const P = KN.socialPlan, said = new Set(), wait = new Set();
+    for (const b of bs) if (b.kind === "due") for (const { s } of b.items) if (P.occasionOf(s)) for (const g of P.giftsOf(s)) if (g.date === b.date) { said.add(g.id); if (g.direction === "planned") wait.add(b); }
+    /* 自分で入れたもの：会う・会った、日帰り、渡す物、記念日。何日も居る帰省・旅行は帯（spans）。季節・手続きは重ねない。
+       行事の札の無い日の渡す物は、その日に残す。同じ日に同じ物が何人ぶんあっても一つで、名を並べる。 */
+    const t = KN.util.todayKey(), X = G().kit(), one = new Map(), own = [...G().future(t).map((x) => [x, true]), ...G().past(t).filter((x) => x.kind === "meet" || x.kind === "trip").map((x) => [x, false])];
     for (const [x, soon] of own) {
-      const a = x.kind === "trip" ? x.rec.start : x.date, z = (x.kind === "trip" && x.rec.end) || a, y = G().say(x, X, soon);
-      for (let d = a > from ? a : from; a && d <= z && d <= to; d = KN.social.addDays(d, 1)) {
-        const id = `own|${x.kind}|${x.id}`;
-        byKey.set(id, x);
-        out.set(d, [...(out.get(d) || []), { kind: "own", title: y.title, name: x.kind === "trip" ? "" : y.ps.map((p) => p.displayName).slice(0, 2).join("・"), icon: icoOf(y.k, y.ico),
-          time: x.kind !== "trip" && KN.util.isTime(x.rec.time) ? x.rec.time : "", done: false, id }]);
-      }
+      const d = x.kind === "trip" ? x.rec.start : x.date, y = d && d >= from && d <= to && !long(x) && !said.has(x.id) ? G().say(x, X, soon) : null, time = timeOf(x);
+      if (!y || twice(y.title, d, time)) continue;
+      const id = `own|${x.kind}|${x.id}`, names = x.kind === "trip" ? [] : y.ps.map((p) => p.displayName), key = `${d}|${y.title}`, twin = x.kind === "gift" && one.get(key);
+      if (twin) { twin.names.push(...names); twin.xs.push(x); continue; }
+      byKey.set(id, x);
+      const m = { kind: "own", title: y.title, names, xs: [x], icon: icoOf(y.k, y.ico), time, done: false, id };
+      if (x.kind === "gift") one.set(key, m);
+      out.set(d, [...(out.get(d) || []), m]);
     }
-    for (const b of V().bundle(ms.filter((m) => !V().quiet(m.s)))) {
-      const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1;
+    /* 何人ぶんかの渡す物は、押すとその行事の紙（だれに×額）。行事が引けなければ、はじめの一件の紙のまま。 */
+    for (const [key, m] of one) if (m.xs.length > 1) {
+      const s = every.find((e) => P.occasionOf(e) && P.giftsOf(e).some((g) => g.id === m.xs[0].id));
+      if (s) { m.id = `gifts|${key}`; byKey.set(m.id, { kind: "due", date: key.slice(0, 10), s, items: [{ s, done: false }], by: "" }); }
+    }
+    for (const xs of out.values()) for (const m of xs) m.name = `${m.names.slice(0, 2).join("・")}${m.names.length > 2 ? ` ほか${m.names.length - 2}人` : ""}`;
+    for (const b of bs) {
+      const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1, title = many ? S().bundleSay(b).title : b.s.title;
+      if (b.kind !== "prep" && twice(title, b.date)) continue;
       byKey.set(id, b);
       if (!out.has(b.date)) out.set(b.date, []);
-      out.get(b.date).push({ kind: b.kind, title: many ? S().bundleSay(b).title : b.s.title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done, s: b.s, b, id });
+      out.get(b.date).push({ kind: b.kind, title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done && !wait.has(b), s: b.s, b, id });
     }
     return out;
+  }
+  const long = (x) => x.kind === "trip" && [x.rec.start, x.rec.end].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "")) && x.rec.end > x.rec.start;
+  /** from〜to に掛かる、何日も居る帰省・旅行：[{ id, title, icon, from, to }]。居る日ごとの升にせず、daily のまたがる予定と同じ帯に（週は縦の帯、月は始まりの日の升）。 */
+  function spans(from, to) {
+    if (!overlayOn()) return [];
+    return remember(`spans|${from}|${to}`, () => {
+      const t = KN.util.todayKey(), X = G().kit();
+      return [...G().future(t), ...G().past(t)].filter((x) => long(x) && x.rec.start <= to && x.rec.end >= from).map((x) => {
+        const y = G().say(x, X, x.rec.end >= t), id = `own|trip|${x.id}`;
+        byKey.set(id, x);
+        return { id, title: y.title, icon: icoOf(y.k, y.ico), from: x.rec.start, to: x.rec.end };
+      }).filter((o) => !inDaily(o.title, o.from, o.to));
+    });
   }
 
   /** 押した升の提案の紙（週・月の升は screen-todo.js の dayTiles が marks から描く）。 */
@@ -169,10 +197,10 @@
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
       else { from = `${day.slice(0, 7)}-01`; to = `${day.slice(0, 7)}-31`; }
       const m = marks(from, to);
-      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done, x.title, x.time])]));
+      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done, x.title, x.name, x.time])]), spans(from, to));
     }
     return JSON.stringify(out);
   }
 
-  KN.socialDaily = { card, plansOn, marks, open, menu, sig, overlayOn };
+  KN.socialDaily = { card, plansOn, marks, spans, open, menu, sig, overlayOn };
 })();

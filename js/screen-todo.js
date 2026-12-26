@@ -2949,6 +2949,13 @@
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
   /** 週・月に重ねる social の行事・準備開始日・自分の予定。「仕事」だけのあいだは出さない（今日の面と同じ）。 */
   const socOn = (from, to) => (KN.socialDaily && !workOnly ? KN.socialDaily.marks(from, to) : new Map());
+  /** from〜to に掛かる、またがるもの（始まりの順）：daily のまたがる予定と、social の帰省・旅行（data-id が無いので運べない）。 */
+  const bandsOn = (from, to, all) => [
+    ...all.filter((t) => t.endDay && t.due && !t.archived && (!t.done || t.kind === "event") && t.due <= to && t.endDay >= from)
+      .map((t) => ({ id: t.id, title: t.title, art: tileArt(t), from: t.due, to: t.endDay, cls: "js-open", attrs: html`data-id="${t.id}"` })),
+    ...(KN.socialDaily && !workOnly ? KN.socialDaily.spans(from, to) : [])
+      .map((x) => ({ ...x, art: silOf({ title: x.title }) ? tlMark({ title: x.title }) : icon(x.icon), cls: "is-social js-social", attrs: html`data-sid="${x.id}"` })),
+  ].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
   /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
      （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
   const wkTile = (o) => html`
@@ -2959,13 +2966,13 @@
     untilMin: KN.plan.toMin(t.time) + KN.plan.minutesOf(t), known: !!Number(t.minutes) })), { now: min }).past;
   const nowMinute = () => KN.plan.toMin(KN.util.nowTime());
 
-  /** その日の升（週と月で同じ一つ）：終日 → 時刻の順 → 時刻なし（星が先）→ 期限 → social の提案。starts … その日に始まる、またがる予定（月）。 */
+  /** その日の升（週と月で同じ一つ）：終日 → 時刻の順 → 時刻なし（星が先）→ 期限 → social の提案。starts … その日に始まる、またがるもの（月。bandsOn）。 */
   function dayTiles(k, rows, { dues = [], marks = [], starts = [] }) {
     const today = todayKey(), gone = k < today, over = new Set(k === today ? overOf(rows, nowMinute()) : []), out = [];
     const put = (at, o) => out.push({ at, o });
     const of = (t, say, cls = "") => ({ title: t.title, art: tileArt(t), say, flip: `${k}:${t.id}`, attrs: html`data-id="${t.id}"`,
       cls: `js-open ${t.kind === "event" ? "is-ev" : ""} ${t.flagged && !gone && !cls ? "is-star" : ""} ${gone || over.has(t.id) ? "is-past" : ""} ${cls}` });
-    starts.forEach((t) => put(0, of(t, `〜${md(t.endDay)}`, "is-span")));
+    starts.forEach((b) => put(0, { title: b.title, art: b.art, say: `〜${md(b.to)}`, flip: `${k}:${b.id}`, attrs: b.attrs, cls: `${b.cls} is-ev is-span ${gone ? "is-past" : ""}` }));
     rows.forEach((t) => put(t.time ? KN.plan.toMin(t.time) : t.kind === "event" ? 0 : t.flagged ? 2000 : 2001, of(t, t.time ? tlClock(t.time) : "")));
     dues.forEach((t) => put(3000, of(t, "期限", "is-due")));
     marks.forEach((m) => put(m.kind !== "own" ? 4000 : m.time ? KN.plan.toMin(m.time) : 0, { title: m.title + (m.name ? ` ${m.name}` : ""), say: m.kind === "prep" ? "準備" : m.time ? tlClock(m.time) : "",
@@ -3330,16 +3337,15 @@
     const open = openAll.filter(mine);
     const all = store.get().todos.filter(mine);
     const el = node(html`<div class="day-slide wk mo" data-mo="${from}"></div>`);
-    const live = (t) => !t.archived && (!t.done || t.kind === "event");
-    const bands = all.filter((t) => t.endDay && t.due && live(t) && t.due <= to && t.endDay >= from);
-    const tally = { ev: bands.length, min: 0, due: 0 };
+    const bands = bandsOn(from, to, all);
+    const tally = { ev: bands.filter((b) => !b.icon).length, min: 0, due: 0 };   // 数えるのは daily の予定だけ（social は重ね）
     const list = node(html`<div class="mo-list"></div>`);
     const days = new Map();
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) days.set(k, itemsOn(k, open, all, today));
     const soc = socOn(from, to);
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
       const rows = days.get(k), dues = duesAt(k, open, today);
-      const starts = bands.filter((t) => (t.due < from ? from : t.due) === k);
+      const starts = bands.filter((b) => (b.from < from ? from : b.from) === k);
       if (!rows.length && !dues.length && !starts.length && !(soc.get(k) || []).length) continue;
       tally.ev += rows.filter((t) => t.kind === "event").length;
       tally.min += rows.reduce((n, t) => n + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
@@ -3377,18 +3383,16 @@
   function weekDays(w, open, all, today, tally = {}) {
     const U = KN.util;
     const ks = [...Array(7)].map((_, i) => U.shiftDay(w.from, i));
-    const live = (t) => !t.archived && (!t.done || t.kind === "event");
     // 帯の筋（重ならない帯は同じ筋に）。週の外から来る・外へ出る帯は、その端まで（is-from・is-to … 端を切り落とす）。
     const ends = [];
-    const placed = all.filter((t) => t.endDay && t.due && live(t) && t.due <= w.to && t.endDay >= w.from)
-      .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)).map((t) => {
-        let l = ends.findIndex((e) => e < t.due);
-        if (l < 0) { l = ends.length; ends.push(t.endDay); } else ends[l] = t.endDay;
-        return { t, l, a: Math.max(0, ks.indexOf(t.due)), z: t.endDay > w.to ? 6 : ks.indexOf(t.endDay) };
-      });
+    const placed = bandsOn(w.from, w.to, all).map((b) => {
+      let l = ends.findIndex((e) => e < b.from);
+      if (l < 0) { l = ends.length; ends.push(b.to); } else ends[l] = b.to;
+      return { b, l, a: Math.max(0, ks.indexOf(b.from)), z: b.to > w.to ? 6 : ks.indexOf(b.to) };
+    });
     const n = ends.length, rows = ks.map((k) => itemsOn(k, open, all, today)), dues = ks.map((k) => duesAt(k, open, today));
     const soc = socOn(ks[0], ks[6]);
-    tally.ev = (tally.ev || 0) + placed.length + rows.flat().filter((t) => t.kind === "event").length;
+    tally.ev = (tally.ev || 0) + placed.filter((p) => !p.b.icon).length + rows.flat().filter((t) => t.kind === "event").length;
     tally.min = (tally.min || 0) + rows.flat().reduce((m, t) => m + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
     // 何も無い日は日付を小さく・行を低く。
     const empty = (k, i) => !rows[i].length && !dues[i].length && !(soc.get(k) || []).length && !placed.some((p) => p.a <= i && i <= p.z);
@@ -3401,9 +3405,9 @@
           <button type="button" class="wk-day js-day ${k === today ? "is-today" : k < today ? "is-past" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-flip="${k}" data-day="${k}" data-ink="${U.inkOf(k)}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.calLoad(k)}"
                   aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${"日月火水木金土"[U.dayDate(k).getDay()]}</span></button>
           <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-ink="${U.inkOf(k)}">${dayTiles(k, rows[i], { dues: dues[i], marks: soc.get(k) })}</div>`)}
-        ${placed.map((p) => html`
-          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""} ${p.t.due < w.from ? "is-from" : ""} ${p.t.endDay > w.to ? "is-to" : ""}" data-id="${p.t.id}" data-flip=":b${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
-                  style="grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}"><b><span class="tl-ico">${tileArt(p.t)}</span>${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
+        ${placed.map(({ b, l, a, z }) => html`
+          <button type="button" class="wk-band ${b.cls} ${b.to < today ? "is-past" : ""} ${b.from < w.from ? "is-from" : ""} ${b.to > w.to ? "is-to" : ""}" ${b.attrs} data-flip=":b${b.id}" data-ink="${U.inkOf(b.from)}" aria-label="${b.title}"
+                  style="grid-column:${2 + l};grid-row:${a + 1} / ${z + 2}"><b><span class="tl-ico">${b.art}</span>${[...b.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
       </div>
     `);
     tickToday(grid, rows[ks.indexOf(today)] || []);

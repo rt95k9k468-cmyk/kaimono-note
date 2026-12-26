@@ -68,9 +68,9 @@ const DAY = "2026-10-20";
   }, [S, w]);
   const rec = (w) => page.evaluate((w) => { const t = KN.store.get().todos.find((x) => x.title === w); return { due: t.due || null, time: t.time || null, minutes: t.minutes }; }, w);
 
-  const a0 = await box("朝のしたく"), b0 = await box("会議"), l0 = await box("昼ごはん");
-  c.check("いまの所に次の一件がいっぱい、ほかは3分の1で 2px 空けて横に並ぶ", a0.wide > 0.999 && Math.abs(b0.wide - 1 / 3) < 0.01
-    && Math.abs(b0.top - a0.bottom - 2) < 0.6 && b0.top === l0.top && Math.abs(l0.x - b0.x - b0.w - 2) < 0.6, JSON.stringify([a0, b0, l0]));
+  const a0 = await box("朝のしたく"), b0 = await box("会議"), l0 = await box("昼ごはん"), k0 = await box("電球");
+  c.check("次の一件も、ほかの升と同じ3分の1。2px 空けて三枚ずつ並ぶ", [a0, b0, l0, k0].every((x) => Math.abs(x.wide - 1 / 3) < 0.01) && a0.top === b0.top && b0.top === l0.top
+    && Math.abs(b0.x - a0.x - a0.w - 2) < 0.6 && Math.abs(l0.x - b0.x - b0.w - 2) < 0.6 && Math.abs(k0.top - a0.bottom - 2) < 0.6 && k0.x === a0.x, JSON.stringify([a0, b0, l0, k0]));
 
   const chip = `${S} .tl-row:has-text("朝のしたく") .tl-subs-chip`;
   const steps = () => page.evaluate((S) => {
@@ -80,14 +80,14 @@ const DAY = "2026-10-20";
     const subs = [...under.querySelectorAll(".tl-sub")], bs = subs.map((e) => e.getBoundingClientRect());
     return { n: subs.length, h: Math.min(...bs.map((r) => r.height)), tops: bs.map((r) => Math.round(r.top - o.top)).join(), full: Math.abs(under.getBoundingClientRect().width - o.width) < 1,
       prev: under.previousElementSibling.querySelector(".item-name").textContent, tall: under.getBoundingClientRect().height,
-      col: Math.max(...subs.map((e) => Math.abs(mid(e.querySelector(".check")) - mid(under.previousElementSibling.querySelector(".tl-item > .check"))))), done: subs.filter((e) => e.classList.contains("is-done")).length };
+      col: Math.max(...subs.map((e) => Math.abs(mid(e.querySelector(".check")) - mid(subs[0].querySelector(".check"))))), done: subs.filter((e) => e.classList.contains("is-done")).length };
   }, S);
   await page.click(chip);
   await page.waitForTimeout(700);
-  const a1 = await box("朝のしたく"), b1 = await box("会議"), st1 = await steps();
-  c.check("数を押すと、手順は升のすぐ下に板の幅で開く（5段・段は48px以上・丸は升の丸と同じ柱）",
+  const a1 = await box("朝のしたく"), b1 = await box("会議"), k1 = await box("電球"), st1 = await steps();
+  c.check("数を押すと、手順は升のすぐ下に板の幅で開く（5段・段は48px以上・丸はどれも同じ柱）",
     st1 && st1.n === 5 && st1.h >= 48 && st1.col <= 1 && st1.full && st1.prev === "朝のしたく", JSON.stringify(st1));
-  c.check("升の丈は変わらず、下の升は開いたぶんだけ下がる", a1.h === a0.h && Math.abs(b1.top - b0.top - st1.tall - 2) < 0.6, JSON.stringify([a0, a1, b0, b1, st1.tall]));
+  c.check("升の丈も横の升も変わらず、下の段の升は開いたぶんだけ下がる", a1.h === a0.h && b1.top === b0.top && Math.abs(k1.top - k0.top - st1.tall - 2) < 0.6, JSON.stringify([a0, a1, b0, b1, k0, k1, st1.tall]));
 
   // 段の字の上を押しても済む。済ませても、組み直しても、段は動かない。
   await page.click(`${S} .tl-sub:nth-child(2) .tl-sub-name`);
@@ -96,7 +96,7 @@ const DAY = "2026-10-20";
   c.check("段のどこを押しても済み、段は一つも動かない", st2.done === 1 && st2.tops === st1.tops, JSON.stringify([st1, st2]));
   await page.click(chip);
   await page.waitForTimeout(700);
-  c.check("もう一度押すと閉じて、下の升は元の所", !(await steps()) && (await box("会議")).top === b0.top, JSON.stringify([b0, await box("会議")]));
+  c.check("もう一度押すと閉じて、下の升は元の所", !(await steps()) && (await box("電球")).top === k0.top, JSON.stringify([k0, await box("電球")]));
 
   /** 升 w を長押しして持ち上げる（corner … 右下の角）。 */
   const pick = async (w, corner = false) => {
