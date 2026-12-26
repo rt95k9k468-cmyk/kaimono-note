@@ -73,6 +73,12 @@ const { open, checker } = require("./lib");
   const sumFirst = await page.evaluate(() => { const s = document.querySelector("#screen-todo .mo .wk-sum"); return !!s && s.parentElement.matches(".wk-h.is-top") && s.parentElement.firstElementChild.textContent === "10月" && s.parentElement.nextElementSibling.matches(".mo-list"); });
   c.check("今月のまとめ（予定の数・作業時間・締切）は見出しと同じ一行、すぐ下から日の行", sumFirst && /予定 4件/.test(a.sum) && /作業時間 1時間30分/.test(a.sum) && /期限 1件/.test(a.sum), a.sum);
   c.check("暦の月の段に名前（代表は予定）", a.n22 === "定例" && a.n23 === "経費の精算" && a.n27 === "出張" && a.n24 === "", JSON.stringify([a.n22, a.n23, a.n27, a.n24]));
+  const fold = await page.evaluate(() => {
+    const t = [...document.querySelector('#head .cal-day[data-day="2026-10-23"]:not(.is-out) .cal-name b').childNodes].filter((n) => n.nodeType === 3);
+    const tops = t.map((n) => { const r = document.createRange(); r.selectNodeContents(n); return [...new Set([...r.getClientRects()].map((x) => Math.round(x.top)))]; });
+    return { parts: t.map((n) => n.data).join("／"), tops };
+  });
+  c.check("五・六字の札は文節で折る（一字だけ二行目に落ちない）", fold.parts === "経費の／精算" && fold.tops.every((x) => x.length === 1) && fold.tops[1][0] > fold.tops[0][0], JSON.stringify(fold));
   /* 週の升は数字 30px＋札二段で 70px（R2）。背の高い月の升は、65% に六週を収めるので約 87px。 */
   c.check("月の面は暦が画面の65%まで背高", a.tall && a.h > h0 + 10 && Math.abs(a.bottom - a.vh * 0.65) < 8, JSON.stringify([h0, a.h, a.bottom, a.vh]));
   c.check("入りきらない数は最後の札の右に「+n」", a.d30 >= 1 && a.more30 === `+${40 - a.d30}`, JSON.stringify([a.d30, a.more30]));

@@ -2968,7 +2968,7 @@ a.btn { text-decoration: none; }
 /* 升：四つで一列、多ければ折り返す——升の数が、その日の量。背は字が決める。押すと紙、升の無い所を押すとその日。 */
 .wk-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--evw, 74px) * var(--fs-k)), 1fr)); gap: 2px; align-content: start; min-width: 0; padding: 5px 0; }
 .wk-evs:empty { padding: 0; }
-@media (min-width: 768px) { .wk { --evw: 104px; } .mo-cols .wk { --evw: 74px; } }   /* 広い画面は升も広く（四文字の語が割れない）。月の右の段は電話の幅 */
+@media (min-width: 768px) { .wk { --evw: 104px; } :is(.mo-cols .wk, .tk-week) { --evw: 74px; } }   /* 広い画面は升も広く（四文字の語が割れない）。月の右の段と、見開きの今週は電話の幅 */
 .wk-ev { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); min-width: 0; min-height: 64px; padding: 6px 4px 5px 8px; background: var(--t-bg); text-align: left; color: var(--t-fg); }
 .wk-ev > .tl-ico { --ch: 21px; width: 24px; height: 24px; margin: 0; color: var(--t-fig); }
 .wk-ev > .tl-ico > *, .wk-ev > .tl-ico > .todo-mark svg { width: 100%; height: 100%; }
@@ -2999,6 +2999,7 @@ a.btn { text-decoration: none; }
   flex: none; width: calc(4.1em + 4px); max-width: 100%; height: 30px; padding: 0 2px; overflow: hidden;
   font: normal var(--fw-regular) var(--fs-xs) / 15px var(--font); text-align: center; overflow-wrap: anywhere; color: var(--c-text-2);
 }
+.cal-name.is-fold { word-break: keep-all; }   /* 文節（js の foldAt の <wbr>）で折る */
 .cal-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: inherit; }
 @media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] b, .cal-name[style*="--moret"] b { display: block; overflow: visible; } }
 .cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 2px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }

@@ -52,10 +52,19 @@
   /** 日の札：用事・品物の名を、その日の数字の下に字だけで（css の .cal-name）。電話は先頭の一件を二行まで、640px からは
       一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
       （月の面の高い升は画面が数えて --moret）。past は過ぎた日（薄い灰）。 */
-  const names = (list, past) => list.map((t, i) => {
-    const at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at;
-    return `<i class="cal-name${past ? " is-past" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${KN.util.escapeHtml(t)}</b></i>`;
-  }).join("");
+  const names = (list, past) => { const room = roomOf(list.length - 1); return list.map((t, i) => {
+    const at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), esc = KN.util.escapeHtml;
+    return `<i class="cal-name${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${f ? `${esc(t.slice(0, f))}<wbr>${esc(t.slice(f))}` : esc(t)}</b></i>`;
+  }).join(""); };
+  /** 五・六字の名は四字で折ると、終わりの一字だけが落ちる（打ち合わ／せ）。一行目が三字まで、二行目が room 字までになる文節があれば、
+      そこで折る。無ければ 0。room … 二行目に入る字（「+n」が二桁か、幅が狭い・字が大きいと二字。入りきらない字は消えるので）。 */
+  function foldAt(t, room) {
+    const n = t.length;
+    let a = 0;
+    if (n === 5 || n === 6) for (const x of KN.util.phrases(t)) { a += x.length; if (a <= 3 && n - a <= room) return a; }
+    return 0;
+  }
+  const roomOf = (more) => (more > 9 || (more > 0 && (innerWidth < 360 || Number(document.documentElement.style.getPropertyValue("--fs-k") || 1) > 1.05)) ? 2 : 3);
 
   /**
    * 盤を組みます（節と `.cal-grid`・`.cal-wds` の要素は使い回し）。

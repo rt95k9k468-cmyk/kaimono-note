@@ -15,6 +15,9 @@
 
   function raw(s) { return new Raw(s); }
 
+  /** 題を文節の切れ目で分ける（折る所。升の題と暦の札が分け合う）。 */
+  const phrases = (s) => String(s || "").replace(/を(?=.)|[のにへとでがはも](?=[おご][一-龠])|[ぁ-ぉか-こさ-ぢつ-ん](?=[一-龠々ァ-ヶA-Za-z0-9])/g, "$&\u200b").split("\u200b");
+
   function escapeHtml(v) {
     return String(v).replace(/[&<>"']/g, (c) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -970,7 +973,7 @@
 
   KN.util = {
     FOLDED, folded, inkOf, figure, figured,
-    raw, html, node, frag, escapeHtml,
+    raw, html, node, frag, escapeHtml, phrases,
     uid, clamp, debounce,
     yen, yenFine, parseNum,
     today, formatDate, formatStamp, relativeDate, foldKana, foldRuns, hasWord, wordAt,
