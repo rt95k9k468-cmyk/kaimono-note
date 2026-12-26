@@ -369,11 +369,13 @@ const { open, checker } = require("./lib");
   const tab = async (id) => {
     await page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(); };
+      /* 札は押すと縮む（:active の scale）。混むと指のあいだに一コマ入るので、縮んでも変わらない 中心と組んだ大きさ で測る。 */
+      const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, e.offsetWidth, e.offsetHeight].map((v) => Math.round(v * 10) / 10).join(); };
       window.__nav = []; window.__on = true;
       const loop = () => {
         if (!window.__on) return;
         const scr = document.querySelector(".screen.is-active"), nav = scr && scr.querySelector(".sc-nav");
-        window.__nav.push({ head: box(document.getElementById("head")), nav: nav ? [box(nav), ...[...nav.querySelectorAll("[data-id]")].map(box)].join("|") : "無い",
+        window.__nav.push({ head: box(document.getElementById("head")), nav: nav ? [box(nav), ...[...nav.querySelectorAll("[data-id]")].map(mid)].join("|") : "無い",
           x: scr ? Math.abs(new DOMMatrix(getComputedStyle(scr).transform).m41) : 0 });
         requestAnimationFrame(loop);
       };
@@ -382,7 +384,8 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(60);
     await tapSel(`.screen.is-active .sc-nav [data-id="${id}"]`);
     await page.waitForTimeout(700);
-    return page.evaluate(() => { window.__on = false; const f = window.__nav; return { n: f.length, head: new Set(f.map((x) => x.head)).size, nav: new Set(f.map((x) => x.nav)).size, x: Math.max(...f.map((x) => x.x)) }; });
+    return page.evaluate(() => { window.__on = false; const f = window.__nav; return { n: f.length, head: new Set(f.map((x) => x.head)).size, nav: new Set(f.map((x) => x.nav)).size, x: Math.max(...f.map((x) => x.x)),
+      seen: [...new Set(f.map((x) => x.nav))].slice(1).map((v) => [f.findIndex((x) => x.nav === v), f.filter((x) => x.nav === v).length, v, f[0].nav]) }; });   // 違ったコマ：何枚目・何枚・その位置・はじめの位置
   };
   const on = () => page.$eval(".screen.is-active .sc-nav", (n) => [...n.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.id).join());
   await tapSel('.tab[data-tab="social"]');
