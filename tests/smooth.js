@@ -348,7 +348,7 @@ const t = checker("smooth");
     p.style.removeProperty("--cal-move");
     return got[0] === "5px" && got[1] === "0px";
   }));
-  /* ---- 定まる（構7①・docs/motion.md の辞書）：今日の札を済ませると、札の写しが一覧の行へ縮んで薄れ、行が濃くなる ---- */
+  /* ---- 定まる（構7①・docs/motion.md の辞書）：今日の升を済ませると、升の写しが頭の印へ縮んで薄れ、印が濃くなる ---- */
   await page.evaluate((day) => {
     KN.store.addTodo({ title: "定まる一", due: day, time: "15:00", minutes: 60 });
     KN.store.addTodo({ title: "定まる二", due: day, time: "17:00", minutes: 60 });
@@ -370,7 +370,7 @@ const t = checker("smooth");
       an.forEach((a) => { a.pause(); a.currentTime = 0; });
       const top0 = Math.round(g.getBoundingClientRect().top - at);   // 押した拍の札の場所から（跳ばない）
       an.forEach((a) => a.play());
-      const row = scr.querySelector(`.tl-done-row[data-flip="${id}"]`);
+      const row = scr.querySelector(`.tl-mark[data-flip="${id}"]`);
       seen = { ghost: keys(an), row: row ? keys(row.getAnimations().filter((a) => a instanceof Animation && !(a instanceof CSSTransition))) : "", top0,
         inert: g.inert && !g.dataset.todoId && !g.dataset.flip };
     });
@@ -380,13 +380,13 @@ const t = checker("smooth");
     mo.disconnect();
     await new Promise((ok) => setTimeout(ok, KN.motion.ms("--m-settle") + 300));
     return { card: true, seen, left: scr.querySelectorAll("li.tl-row[aria-hidden='true']").length,
-      row: !!scr.querySelector(`.tl-done-row[data-flip="${id}"]`) };
+      row: !!scr.querySelector(`.tl-mark[data-flip="${id}"]`) };
   }, title);
   const landed = await land("定まる一");
-  t.check("定まる：済ませた札の写しが押した場所から一覧の行へ（transform と opacity だけ・押せない）、行は濃くなる",
+  t.check("定まる：済ませた升の写しが押した場所から頭の印へ（transform と opacity だけ・押せない）、印は濃くなる",
     landed.seen && landed.seen.ghost === "opacity,transform" && landed.seen.row === "opacity" && landed.seen.top0 === 0 && landed.seen.inert,
     JSON.stringify(landed));
-  t.check("定まる：動き終われば写しは消え、一覧に行が残る", landed.card && landed.left === 0 && landed.row, JSON.stringify(landed));
+  t.check("定まる：動き終われば写しは消え、印が残る", landed.card && landed.left === 0 && landed.row, JSON.stringify(landed));
   await page.emulateMedia({ reducedMotion: "reduce" });
   const calm = await land("定まる二");
   await page.emulateMedia({ reducedMotion: null });

@@ -1,6 +1,6 @@
 /* 開いたときの一拍を四つのタブへ（roadmap-unify の U16、docs/motion.md の「開いたとき、満ちる」）。
    時計を 14:00 に止めて：
-   - やること：一日の帯の棒だけが下から伸びる。いまの針と、表のいまの駒は動かない
+   - やること：一日の帯（設定で選んだとき）の棒だけが下から伸びる。いまの針と、升のいまの駒は動かない
    - からだ：体重の大きな数が前の記録（63.0）から数えて 62.0 へ。途中の数がいくつも出て減る向きだけ、
      字（textContent）はずっと本当の数、終われば data-show は外れる。前の記録が無ければ data-from も無い
    - 帯：暦の今日の丸は、その日はじめて開いたときだけ脈打つ（席を移っても二度は打たない）。
@@ -51,6 +51,7 @@ const away = async (page, tab) => {
     /* ---- 下ごしらえ ---- */
     await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
+      S.update((s) => { s.settings.todoRoad = true; });
       S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 });
       S.addTodo({ title: "いまの用事", due: d, time: "13:00", minutes: 120 });
       S.addTodo({ title: "夕方の用事", due: d, time: "17:00", minutes: 30 });
@@ -203,6 +204,7 @@ const away = async (page, tab) => {
     });
     await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
+      S.update((s) => { s.settings.todoRoad = true; });
       S.addWeight({ day: KN.util.shiftDay(d, -1), kg: 63 });
       S.addWeight({ day: d, kg: 62 });
       S.addTodo({ title: "朝の用事", due: d, time: "08:00", minutes: 60 });

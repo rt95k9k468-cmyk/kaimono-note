@@ -1,5 +1,5 @@
 /* 済ませた時刻を直す・食事の枠をその場の小窓で書く（2026年10月3日）。
-   - 時間割で済ませると、トーストに押した時刻と「時刻」「元に戻す」
+   - 今日の面で済ませると、トーストに押した時刻と「時刻」「元に戻す」
    - 「時刻」で車輪の小窓が出て、閉じると doneAt の時と分だけが変わる（日はそのまま）
    - 行の ✓ 時刻を押しても同じ小窓が出る
    - 食事の枠を押すと、紙でも浮いた小窓でもなく、その枠がその場で書く欄になる。前に書いた
@@ -42,7 +42,8 @@ const { open, checker } = require("./lib");
   c.check("直したトーストに新しい時刻", msg2.includes("11:30"), msg2);
 
   await page.waitForTimeout(300);
-  const chip = page.locator(`#screen-todo [data-todo-id="${id}"] button.tl-doneat:visible`).first();   // 今日は上の一覧の行（2026年10月28日）
+  await page.evaluate(() => { const m = document.querySelector("#screen-todo .tl-marks"); if (m.getAttribute("aria-expanded") !== "true") m.click(); });   // 済ませたものは板の頭の印。押すと一行ずつ
+  const chip = page.locator(`#screen-todo [data-todo-id="${id}"] button.tl-doneat:visible`).first();
   c.check("行に押せる済ませた時刻", (await chip.textContent()).includes("11:30"));
   await chip.click();
   await page.waitForTimeout(400);
@@ -59,7 +60,7 @@ const { open, checker } = require("./lib");
   await page.waitForTimeout(300);
   await page.evaluate(() => KN.app.showScreen("todo"));
   await page.waitForTimeout(600);
-  c.check("日付なしを済ませたら一覧に出る", await page.locator(`#screen-todo .tl-done-row[data-todo-id="${nd}"]`).count() > 0);
+  c.check("日付なしを済ませたら、印と開いた行に出る", await page.locator(`#screen-todo .tl-mark[data-flip="${nd}"]`).count() === 1 && await page.locator(`#screen-todo .tl-done-row[data-todo-id="${nd}"]`).count() === 1);
 
   /* 食事の枠 */
   await page.evaluate(() => {

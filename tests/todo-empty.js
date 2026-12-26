@@ -35,7 +35,9 @@ const { open, checker } = require("./lib");
   c.check("題は「やることはありません」", r.title === "やることはありません", r.title);
   c.check("説明の一文は出さない", !r.text);
   c.check("空でも今日｜週｜月がある", r.faces);
-  c.check("空でも一日の帯がある", r.strip);
+  await page.evaluate(() => KN.store.update((s) => { s.settings.todoRoad = true; })); await page.waitForTimeout(300);
+  c.check("一日の帯は選ばなければ出ず、選べば空の日にもある", !r.strip && (await look()).strip);
+  await page.evaluate(() => KN.store.update((s) => { delete s.settings.todoRoad; })); await page.waitForTimeout(300);
   /* 点検2：日の無い用事の欄の見出しは「日付なし」（前は「時刻なし」で、その日の時刻の無い用事に読めた）。 */
   const head = await page.evaluate(() => { const b = document.querySelector("#screen-todo .tl-someday-add");
     return b ? [b.querySelector(".tk-h").textContent.trim(), b.getAttribute("aria-label")] : null; });

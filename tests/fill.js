@@ -71,16 +71,12 @@ const YESTERDAY = "2026-11-10";
     const bs = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .js-fill")];
     const b = bs[0];
     if (!b) return null;
-    /* 時刻なしのすぐ上の一行（いまの線・空き・見出し）。すぐ下は、時刻を決めていない行。 */
-    const line = b.closest(".tl-now, .tl-gap"), r = b.getBoundingClientRect(), q = line && (line.querySelector(".tl-chip") || line.querySelector(".tl-gap-say")).getBoundingClientRect();
-    return {
-      n: bs.length, text: b.textContent.trim(), onLine: !!line && line.nextElementSibling.matches(".tl-row:not([data-at])"), h: Math.round(r.height),
-      /* 字の縦のまん中が、その一行の字とそろう */
-      sameRow: !!q && Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) <= 1,
-    };
+    /* 空きの升（いちばん手前の空き）の中、言葉のすぐ下。左の端は升の字とそろう。 */
+    const free = b.closest(".tl-free"), r = b.getBoundingClientRect(), q = free && free.querySelector(".tl-gap-say").getBoundingClientRect();
+    return { n: bs.length, text: b.textContent.trim(), last: !!free && !free.nextElementSibling, under: !!q && r.top >= q.bottom - 1 && Math.abs(r.left - q.left) <= 1 };
   });
   const btn = await where();
-  c.check("時刻なしのすぐ上の一行の右の端に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.onLine && btn.sameRow, JSON.stringify(btn));
+  c.check("板の終わりの空きの升に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.last && btn.under, JSON.stringify(btn));
   const before = await snap();
 
   const read = () => page.evaluate(() => {

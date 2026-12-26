@@ -178,6 +178,8 @@ function hands(page, cdp) {
   await page.waitForTimeout(800);
   await page.evaluate((i) => KN.store.toggleTodo(i), t2);
   await page.waitForTimeout(700);
+  await page.evaluate(() => { const m = document.querySelector("#screen-todo .tl-marks"); if (m.getAttribute("aria-expanded") !== "true") m.click(); });   // 済ませたものは板の頭の印。押すと一行ずつ
+  await page.waitForTimeout(500);
   await page.evaluate((i) => { const e = document.querySelector(`#screen-todo [data-todo-id="${i}"] .tl-open, #screen-todo [data-id="${i}"]`), sc = KN.app.scrollerOf(e); sc.scrollTop += e.getBoundingClientRect().top - 400; }, t2);
   await page.waitForTimeout(300);
   const got = await holdAt(`#screen-todo [data-todo-id="${t2}"] .tl-open`);
@@ -313,7 +315,7 @@ function hands(page, cdp) {
   const bar = () => page.evaluate(() => { const b = document.querySelector(".pickbar:not(.is-off)"); return b ? { n: b.querySelector(".pickbar-n").textContent, do: [...b.querySelectorAll(".pickbar-do")].map((x) => x.textContent.trim()).join(), off: [...b.querySelectorAll(".pickbar-do")].filter((x) => x.disabled).length, on: document.querySelectorAll(".is-picked").length, rows: document.querySelectorAll(".pick-row").length } : null; });
   const tool = async (label) => { await page.locator(".pickbar:not(.is-off) button", { hasText: label }).first().click(); await page.waitForTimeout(450); };
   const back = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(400); };
-  const tapAt = async (sel, i, x) => { const q = await page.evaluate(([sel, i, x]) => { const e = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length)[i], r = e.getBoundingClientRect(); return { x: x == null ? r.left + 150 : x, y: r.top + r.height / 2 }; }, [sel, i, x]); await page.mouse.click(q.x, q.y); await page.waitForTimeout(120); };
+  const tapAt = async (sel, i, x) => { const q = await page.evaluate(([sel, i, x]) => { const e = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length)[i], r = e.getBoundingClientRect(); return { x: x == null ? r.left + Math.min(150, r.width / 2) : x, y: r.top + r.height / 2 }; }, [sel, i, x]); await page.mouse.click(q.x, q.y); await page.waitForTimeout(120); };
   const ids = await page.evaluate(() => { const S = KN.store, t = KN.util.todayKey(); KN.app.showScreen("todo"); S.update((s) => { s.todos = []; });
     const a = ["あれ", "これ", "それ"].map((title) => S.addTodo({ title, due: t }).id); a.push(S.addTodo({ title: "毎日の", due: t, repeat: "daily" }).id); KN.screens.todo.openDay ? KN.screens.todo.openDay(t) : 0; return a; });
   await page.waitForTimeout(900);

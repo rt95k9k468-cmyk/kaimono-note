@@ -59,7 +59,7 @@ const ENTRIES = ["Dropbox", "バックアップ", "表示と操作", "通知と�
       diaryView: "page", dailyScope: "month", logFull: false, logLines: 3, showThen: false, showDayTimes: false,
       showSeason: false, seasonArt: false, showDigest: true, digestPos: "top",
       notesOrder: "created", notesSeasonArt: false, noteRoad: true,
-      todoTimeline: true, todoRoadAt: "below", dayStart: "06:30", dayEnd: "22:00",
+      todoTimeline: true, todoRoad: true, todoRoadAt: "below", dayStart: "06:30", dayEnd: "22:00",
       reviewDays: { next: 7, wait: 14, someday: 90 },
       showLow: true, showInsight: true, dietAutoSync: false,
     });

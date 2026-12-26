@@ -1,11 +1,10 @@
-/* 今日の表の操作（docs/todo-timeline.md の「運ぶ」）。
-   - 手順は行の下に開く：段は 48px 以上、丸は用事の丸と同じ柱。済ませても組み直しても段は動かない。閉じると元の高さ。
+/* 今日の升の操作（docs/todo-timeline.md の「運ぶ」）。
+   - 手順は升の下に、板の幅で開く：段は 48px 以上、丸はいっぱいの升の丸と同じ柱。済ませても組み直しても段は動かない。閉じると元の高さ。
      押しているあいだに用事の終わり・次の用事の始まりをまたいでも、開いたまま（席を離れて戻ると畳む）。
-   - 長押しで動かす：指の高さ → 時刻。時刻のある行の頭と終わり・空き・いまの線を結んだ折れ線（tl-layout の axis）で、
-     空きの長い所は粗い刻み。時刻の無い用事は、動かすまで時刻を言わない。
-   - 時刻が変わって並びが動いた行は、もといた場所から滑る（flipRows の translate）。
-   - T1 長さを引く：時刻のある行の下の端を長押しすると長さ（.is-sizing）。1分＝1.2px、5分きざみ・5分から。
-     ほかの行は動かない。離すと書き、「元に戻す」で戻る。真ん中の長押しは今までどおり運ぶ。
+   - 長押しで動かす：持ち上げて動かしたら、升が一日の物差し（.tl-rule。1分＝1px）へ並び直る。指の高さ＝時刻、5分の目、用事の端へ吸いつく。
+     持ち上げただけでは開かない。離すと升へ、塊のあった所から滑って戻る（flipRows の __from）。
+   - 端まで運ぶと物差しが送られる（紙は動かない）。物差しの下の「日付なし」で離すと、日付と時刻を手放す。
+   - T1 長さを引く：時刻のある升の右下の角から持ち上げると長さ（.is-size）。5分から。始まりは動かない。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/tl-ops.js */
 const { open, checker } = require("./lib");
 
@@ -54,172 +53,187 @@ const DAY = "2026-10-20";
   await page.click('.tab[data-tab="todo"]');
   await page.waitForTimeout(600);
 
-  const box = (w) => page.evaluate((w) => {
-    const li = [...document.querySelectorAll("#screen-todo .tl-list > li.tl-row")].find((x) => x.textContent.includes(w));
+  const S = "#screen-todo .day-slide:not(.is-peek)";
+  /** 升の場所。板の頭からの top・bottom（ひらく押しで画面が送られても揺れない）と、画面の x・y・幅・高さ。 */
+  const box = (w) => page.evaluate(([S, w]) => {
+    const li = [...document.querySelectorAll(`${S} .tl-list > .tl-tile`)].find((x) => x.querySelector(".item-name").textContent.includes(w));
     if (!li) return null;
-    // 一覧の頭からの位置で比べる（ひらく押しで画面が送られても揺れない）。
-    const o = li.parentElement.getBoundingClientRect().top;
-    const r = li.getBoundingClientRect();
-    return { top: r.top - o, bottom: r.bottom - o, left: r.left, y: r.top, time: li.dataset.at };
-  }, w);
+    const o = li.parentElement.getBoundingClientRect(), r = li.getBoundingClientRect();
+    return { top: r.top - o.top, bottom: r.bottom - o.top, x: r.left, y: r.top, w: r.width, h: r.height, wide: r.width / o.width, at: li.dataset.at };
+  }, [S, w]);
+  const rec = (w) => page.evaluate((w) => { const t = KN.store.get().todos.find((x) => x.title === w); return { due: t.due || null, time: t.time || null, minutes: t.minutes }; }, w);
 
-  const a0 = await box("朝のしたく"), b0 = await box("会議");
-  const next = (a, b) => b.top - a.bottom >= 0 && b.top - a.bottom <= 3;   // 帯どうしの切れ目は 2px
-  c.check("続く行は、帯の切れ目だけ空けて並ぶ", a0 && b0 && next(a0, b0), JSON.stringify([a0, b0]));
+  const a0 = await box("朝のしたく"), b0 = await box("会議"), l0 = await box("昼ごはん");
+  c.check("いまの所に次の一件がいっぱい、ほかは3分の1で 2px 空けて横に並ぶ", a0.wide > 0.999 && Math.abs(b0.wide - 1 / 3) < 0.01
+    && Math.abs(b0.top - a0.bottom - 2) < 0.6 && b0.top === l0.top && Math.abs(l0.x - b0.x - b0.w - 2) < 0.6, JSON.stringify([a0, b0, l0]));
 
-  const chip = '#screen-todo .tl-row:has-text("朝のしたく") .tl-subs-chip';
-  const steps = () => page.evaluate(() => {
+  const chip = `${S} .tl-row:has-text("朝のしたく") .tl-subs-chip`;
+  const steps = () => page.evaluate((S) => {
     const mid = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.left + r.width / 2); };
-    const li = document.querySelector("#screen-todo .tl-row.is-open"), o = document.querySelector("#screen-todo .tl-list").getBoundingClientRect().top;
-    if (!li) return null;
-    const subs = [...li.querySelectorAll(".tl-sub")], bs = subs.map((e) => e.getBoundingClientRect());
-    return { n: subs.length, h: Math.min(...bs.map((r) => r.height)), tops: bs.map((r) => Math.round(r.top - o)).join(),
-      col: new Set([li.querySelector(".tl-item > .check"), ...li.querySelectorAll(".tl-sub .check")].map(mid)).size, done: subs.filter((e) => e.classList.contains("is-done")).length };
-  });
+    const list = document.querySelector(`${S} .tl-list`), under = list.querySelector(":scope > .tl-under"), o = list.getBoundingClientRect();
+    if (!under) return null;
+    const subs = [...under.querySelectorAll(".tl-sub")], bs = subs.map((e) => e.getBoundingClientRect());
+    return { n: subs.length, h: Math.min(...bs.map((r) => r.height)), tops: bs.map((r) => Math.round(r.top - o.top)).join(), full: Math.abs(under.getBoundingClientRect().width - o.width) < 1,
+      prev: under.previousElementSibling.querySelector(".item-name").textContent, tall: under.getBoundingClientRect().height,
+      col: Math.max(...subs.map((e) => Math.abs(mid(e.querySelector(".check")) - mid(under.previousElementSibling.querySelector(".tl-item > .check"))))), done: subs.filter((e) => e.classList.contains("is-done")).length };
+  }, S);
   await page.click(chip);
   await page.waitForTimeout(700);
   const a1 = await box("朝のしたく"), b1 = await box("会議"), st1 = await steps();
-  c.check("数を押すと、手順は行の下に開く（5段・段は48px以上・丸は用事の丸と同じ柱）", st1 && st1.n === 5 && st1.h >= 48 && st1.col === 1, JSON.stringify(st1));
-  c.check("下の行は、開いたぶんだけ下がる", a1.bottom - a0.bottom >= 5 * 48 && next(a1, b1), JSON.stringify([a0, a1, b1]));
+  c.check("数を押すと、手順は升のすぐ下に板の幅で開く（5段・段は48px以上・丸は升の丸と同じ柱）",
+    st1 && st1.n === 5 && st1.h >= 48 && st1.col <= 1 && st1.full && st1.prev === "朝のしたく", JSON.stringify(st1));
+  c.check("升の丈は変わらず、下の升は開いたぶんだけ下がる", a1.h === a0.h && Math.abs(b1.top - b0.top - st1.tall - 2) < 0.6, JSON.stringify([a0, a1, b0, b1, st1.tall]));
 
   // 段の字の上を押しても済む。済ませても、組み直しても、段は動かない。
-  await page.click("#screen-todo .tl-sub:nth-child(2) .tl-sub-name");
+  await page.click(`${S} .tl-sub:nth-child(2) .tl-sub-name`);
   await page.waitForTimeout(1500);
   const st2 = await steps();
   c.check("段のどこを押しても済み、段は一つも動かない", st2.done === 1 && st2.tops === st1.tops, JSON.stringify([st1, st2]));
   await page.click(chip);
   await page.waitForTimeout(700);
-  const a2 = await box("朝のしたく");
-  c.check("もう一度押すと閉じて、元の高さ", !(await steps()) && Math.abs(a2.bottom - a0.bottom) < 1, JSON.stringify([a0, a2]));
+  c.check("もう一度押すと閉じて、下の升は元の所", !(await steps()) && (await box("会議")).top === b0.top, JSON.stringify([b0, await box("会議")]));
 
-  /* 長押しで動かす。端で送らないよう、先に一覧の頭を画面の上のほうへ。 */
-  await page.evaluate(() => {
-    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
-    sc.scrollTop += document.querySelector("#screen-todo .tl-list").getBoundingClientRect().top - 200;
-  });
-  await page.waitForTimeout(100);
-  /** 行 w の頭から dy の所を長押しして持ち上げる（cls … 持ち上がった印）。 */
-  const pick = async (w, dy = 20, cls = "is-lifted") => {
-    const b = await box(w);
-    await page.mouse.move(b.left + 100, b.y + dy);
+  /** 升 w を長押しして持ち上げる（corner … 右下の角）。 */
+  const pick = async (w, corner = false) => {
+    const b = await box(w), x = corner ? b.x + b.w - 12 : b.x + 40, y = corner ? b.y + b.h - 12 : b.y + 60;
+    await page.mouse.move(x, y);
     await page.mouse.down();
-    /* 持ち上がる（KN.gesture.HOLD 380ms）まで待つ。決め打ちの 520ms は、並べて混んだ CI で時計が遅れて
-       足りなかった（2026年11月8日、全部を6本ずつ並べた回）。持ち上がらなければ 2秒で落ちる。 */
-    await page.waitForFunction((k) => !!document.querySelector(`#screen-todo .tl-row.${k}`), cls, { timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(140);   // 持ち上がってから動かすまでの間は前と同じ
-    return { x: b.left + 100, y: b.y + dy };
+    /* 持ち上がる（KN.gesture.HOLD 380ms）まで待つ。決め打ちの待ちは、並べて混んだ CI で足りなかった。 */
+    await page.waitForFunction((S) => !!document.querySelector(`${S} .tl-row.is-lifted`), S, { timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(60);
+    return { x, y };
   };
-  const slide = async (g, to, n = 8) => { for (let k = 1; k <= n; k++) { await page.mouse.move(g.x, g.y + (to - g.y) * k / n); await page.waitForTimeout(30); } };
-  const label = () => page.evaluate(() => { const l = document.querySelector(".tl-aim.is-on .tl-band-time"); return l ? l.textContent : ""; });
+  const slide = async (g, dy, n = 6) => { const y0 = g.now == null ? g.y : g.now, y1 = g.y + dy; for (let k = 1; k <= n; k++) { await page.mouse.move(g.x, y0 + (y1 - y0) * k / n); await page.waitForTimeout(20); } g.now = y1; };
+  const flag = () => page.evaluate(() => { const l = document.querySelector(".tl-rule .is-up > .tl-rule-flag"); return l ? l.textContent : ""; });
   const topOf = () => page.evaluate(() => KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop);
+  const undo = async () => { await page.click(".toast button"); await page.waitForTimeout(700); };
 
-  /* 時刻の無い用事：持っただけでは時刻を言わない（居る所は時刻ではない）。動かせば言う。写しの絵は行の絵に重なる。 */
-  const e = await pick("電球", 27);
-  const held = await page.evaluate(() => {
-    const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-    const a = mid(document.querySelector(".tl-ghost .todo-mark, .tl-ghost .chip-dot")), b = mid(document.querySelector("#screen-todo .tl-row.is-lifted .tl-ico").firstElementChild);
-    return a.map((v, i) => Math.round(v - b[i]));
-  });
-  const quiet = await label();
-  await slide(e, e.y - 14, 3);
-  const loud = await label();
-  c.check("時刻の無い用事は、動かすまで時刻を言わない（写しの絵は行の絵の上）", quiet === "" && /^\d\d:\d\d$/.test(loud) && held.every((v) => Math.abs(v) <= 1), JSON.stringify([quiet, loud, held]));
+  /* 時刻の無い用事：持っただけでは何も開かない。動かせば物差しが開いて時刻を言う。 */
+  const e = await pick("電球");
+  const quiet = await page.evaluate(() => !!document.querySelector(".tl-rule"));
+  await slide(e, -14, 3);
+  const loud = await flag();
+  c.check("持ち上げただけでは物差しは開かず、動かすと時刻を言う", !quiet && /^\d{1,2}:\d\d$/.test(loud), JSON.stringify([quiet, loud]));
   await page.mouse.up();
   await page.waitForTimeout(400);
-  c.check("離すと、その時刻が付く", await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "電球").time) === loud, loud);
-  await page.click(".toast button");
-  await page.waitForTimeout(900);
-  c.check("元に戻すと、時刻の無い用事に戻る", await page.evaluate(() => !KN.store.get().todos.find((x) => x.title === "電球").time));
+  c.check("離すと、その時刻が付く", (await rec("電球")).time === loud.padStart(5, "0"), loud);
+  await undo();
+  c.check("元に戻すと、時刻の無い用事に戻る", !(await rec("電球")).time);
 
-  const sc = await topOf(), A = await box("朝のしたく"), B = await box("会議"), L12 = await box("昼ごはん");
-  const g = await pick("会議");
-  c.check("長押しで持ち上がる", await page.evaluate(() => !!document.querySelector("#screen-todo .tl-row.is-lifted")));
-  /* 指は行の途中（頭から 20px）を掴んでいる。狙いは指ではなく行の頭——持ち上げただけで時刻は進まない。 */
-  const at0 = await page.evaluate(() => {
-    const row = document.querySelector("#screen-todo .tl-row.is-lifted");
-    return { label: document.querySelector(".tl-aim .tl-band-time").textContent, time: KN.store.get().todos.find((x) => x.title === "会議").time,
-      off: Math.round(document.querySelector(".tl-ghost").getBoundingClientRect().top - row.getBoundingClientRect().top) };
+  /* 時刻のある用事：もとの時刻が指の下に来るように開き、1px＝1分。 */
+  const sc = await topOf(), g = await pick("会議");
+  await slide(g, 20);
+  const plus = await flag();
+  await slide(g, 0);
+  const home = await flag();
+  await page.waitForTimeout(500);   // 升から時刻の高さへ滑り終わるまで
+  c.check("動かした px がそのまま分（20px 下＝10:20、戻せばもとの 10:00）", plus === "10:20" && home === "10:00", JSON.stringify([plus, home]));
+  const look = await page.evaluate(() => {
+    const R = document.querySelector(".tl-rule"), r = R.getBoundingClientRect(), blocks = [...R.querySelectorAll(".tl-rb:not(.is-up)")], B = (e) => e.getBoundingClientRect();
+    const up = R.querySelector(".is-up"), was = R.querySelector(".tl-rule-was"), hour = [...R.querySelectorAll(".tl-rule-h")].find((x) => x.textContent === "9");
+    const am = blocks.find((x) => x.textContent.includes("朝のしたく"));
+    return { names: blocks.map((x) => x.textContent.trim()).sort().join(), at9: Math.round(B(am).top - B(hour).top), h: Math.round(B(am).height), was: !!was && Math.round(B(was).top - B(up).top),
+      faces: Math.round(r.top - document.querySelector("#screen-todo .wk-faces").getBoundingClientRect().bottom), tabs: Math.round(document.getElementById("tabbar").getBoundingClientRect().top - r.bottom), any: R.querySelector(".tl-rule-any").textContent };
   });
-  c.check("持ち上げた拍は、もとの時刻・もとの高さ", at0.label === at0.time && Math.abs(at0.off) <= 1, JSON.stringify(at0));
-  await slide(g, (A.y + B.y) / 2 + 20 + 9, 4);
-  const fine = await label();
-  c.check("行のあいだは時刻に比例し、込んだ所は5分きざみ（9時と10時のまん中の少し下＝9:40）", fine === "09:40", fine);
-  const G = await page.evaluate(() => { const r = document.querySelector('#screen-todo .tl-gap[data-at="660"]').getBoundingClientRect(); return (r.top + r.bottom) / 2; });
-  await slide(g, G + 20, 4);
-  const half = await label();
-  c.check("空きの一行の上は、その空きの中の時刻（11〜12時のまん中＝11:30。15分きざみ）", half === "11:30", half);
-  await slide(g, L12.y + (L12.bottom - L12.top) + 14 + 20);
-  const last = await label();
-  c.check("表の下のきわは、一日の終わりへ正時で（送りは動かない）", /^1[3-9]:00$|^2\d:00$/.test(last) && sc === await topOf(), `${last} scroll ${sc}→${await topOf()}`);
-  // 滑りの印：並びが変わった札に translate が入るかを見張る。運んできた札は、手の中（影の頭）から滑る。
-  await page.evaluate(() => {
+  c.check("物差しには時刻のある升だけが、時刻の高さと長さで並ぶ。もとの所は点線", look.names === "昼ごはん,朝のしたく" && look.at9 === 0 && look.h === 58 && look.was === 0, JSON.stringify(look));
+  c.check("物差しは面の名の下から下の帯の上まで。いちばん下に「日付なし」", Math.abs(look.faces) <= 1 && Math.abs(look.tabs) <= 1 && look.any === "日付なし", JSON.stringify(look));
+  await slide(g, 62);
+  const snap = await flag();
+  await slide(g, 66, 2);
+  const free = await flag();
+  c.check("用事の端の近く（±4分）は吸いつく：昼ごはんの手前で終わる 11:00。離れれば5分の目", snap === "11:00" && free === "11:05", JSON.stringify([snap, free]));
+  /* 端：指を下の端に置いたままなら、物差しだけが送られ続ける。 */
+  const H = await page.evaluate(() => { const r = document.querySelector(".tl-rule-win").getBoundingClientRect(); return { b: r.bottom, x: r.left + 200 }; });
+  await page.mouse.move(H.x, H.b - 8, { steps: 6 });
+  const e1 = await flag();
+  await page.waitForTimeout(500);
+  const e2 = await flag();
+  c.check("端に置けば、物差しが送られて先の時刻へ（紙は動かない）", parseInt(e2, 10) * 60 + +e2.split(":")[1] >= parseInt(e1, 10) * 60 + +e1.split(":")[1] + 30 && sc === await topOf(), JSON.stringify([e1, e2]));
+  // 滑りの印：運んできた升は、手の中（塊の頭）から滑る。
+  await page.evaluate((S) => {
     window.__flip = [];
-    window.__held = document.querySelector(".tl-ghost").getBoundingClientRect().top;
     const mo = new MutationObserver((ms) => ms.forEach((m) => {
       const el = m.target;
-      if (el.classList && el.classList.contains("tl-row") && /translateY\((?!0)/.test(el.style.transform)) {
-        window.__flip.push(el.textContent.slice(0, 8));
+      if (el.classList && el.classList.contains("tl-tile") && /translate\w*\((?!0px, 0px)/.test(el.style.transform)) {
+        window.__flip.push(el.querySelector(".item-name").textContent);
         if (/会議/.test(el.textContent) && window.__from == null) window.__from = el.getBoundingClientRect().top;
       }
     }));
-    mo.observe(document.querySelector("#screen-todo .tl-list").closest(".screen") || document.body, { attributes: true, attributeFilter: ["style"], subtree: true });
-  });
+    mo.observe(document.querySelector("#screen-todo"), { attributes: true, attributeFilter: ["style"], subtree: true });
+    const up = document.querySelector(".tl-rule .is-up");
+    document.addEventListener("pointerup", () => { window.__held = up.getBoundingClientRect().top; }, { capture: true, once: true });
+  }, S);
   await page.mouse.up();
-  await page.waitForTimeout(400);
-  const moved = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "会議").time);
-  c.check("離すと、狙いの時刻に置く", moved === last, `${moved} ${last}`);
-  const flips = await page.evaluate(() => window.__flip);
-  c.check("置き直した札は、手を離した所から滑る（flipRows の __from）", flips.length > 0, JSON.stringify(flips));
-  const land = await page.evaluate(() => [window.__from, window.__held, document.querySelectorAll(".tl-ghost").length]);
-  c.check("離した高さから収まり、影は残らない", land[0] != null && Math.abs(land[0] - land[1]) < 2 && land[2] === 0, JSON.stringify(land));
+  await page.waitForTimeout(700);
+  const last = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "会議").time), toast = await page.evaluate(() => document.querySelector(".toast-msg").textContent);
+  c.check("離すと、狙いの時刻に置く", toast.includes(last) && last > "12:00", `${last} ${toast}`);
+  const land = await page.evaluate(() => ({ flip: window.__flip, from: window.__from, held: window.__held, left: document.querySelectorAll(".tl-ghost, .tl-rule").length }));
+  c.check("置いた升は、塊のあった所から滑って収まる（flipRows の __from）。物差しも札も残らない",
+    land.flip.includes("会議") && Math.abs(land.from - land.held) < 2 && land.left === 0, JSON.stringify(land));
+  await undo();
 
-  /* ---- T1 長さを引く：昼ごはん（12:00・30分）の下の端。前の置き直しの滑りが収まってから測る ---- */
-  await page.waitForTimeout(900);
-  const lunch = await box("昼ごはん"), kaigi0 = await box("会議");
-  const s1 = await pick("昼ごはん", lunch.bottom - lunch.top - 6, "is-sizing");
-  c.check("T1：下の端の長押しは長さを引く（運ばない・影も出ない）", await page.evaluate(() =>
-    !!document.querySelector("#screen-todo .tl-row.is-sizing") && !document.querySelector(".tl-ghost, .tl-row.is-lifted")));
-  await slide(s1, s1.y + 36);   // 30分ぶん（1分＝1.2px）
-  const sz = await label();
-  const kaigi1 = await box("会議");
-  c.check("T1：狙いの字は長さ（30分 ＋ 36px ＝ 1時間）", sz === "1時間", sz);
-  const at = await page.evaluate(() => {   // 長い字（1時間30分）でも
-    const l = document.querySelector(".tl-aim .tl-band-time"), was = l.innerHTML; l.innerHTML = "1時間<wbr>30分";
-    const o = [l.getBoundingClientRect().right, document.querySelector("#screen-todo .tl-row.is-sizing .tl-open").getBoundingClientRect().left].map(Math.round);
-    l.innerHTML = was; return o;
-  });
-  c.check("T1：長さの字は時刻の列の中（引いている用事の題を隠さない）", at[0] <= at[1], JSON.stringify(at));
-  c.check("T1：引いているあいだ、ほかの行は動かない", Math.abs(kaigi1.top - kaigi0.top) < 0.5, JSON.stringify([kaigi0, kaigi1]));
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-  const lm = () => page.evaluate(() => KN.store.get().todos.find((x) => x.title === "昼ごはん"));
-  const l1 = await lm();
-  c.check("T1：離すと長さを書く（時刻はそのまま）", l1.minutes === 60 && l1.time === "12:00", JSON.stringify([l1.minutes, l1.time]));
-  await page.click(".toast button");
-  await page.waitForTimeout(300);
-  c.check("T1：元に戻すで 30分へ", (await lm()).minutes === 30);
-  // 縮める：下の端を行の頭近くまで上げると 5分（下限）
+  /* 下の「日付なし」で離すと、日付と時刻を手放す。 */
+  const n1 = await pick("会議");
+  await slide(n1, 20, 3);
+  const strip = await page.evaluate(() => { const r = document.querySelector(".tl-rule-any").getBoundingClientRect(); return { x: r.left + 120, y: r.top + r.height / 2 }; });
+  await page.mouse.move(strip.x, strip.y, { steps: 6 });
+  const over1 = await page.evaluate(() => [document.querySelector(".tl-rule-any").matches(".is-aim"), document.querySelector(".tl-rb.is-up").matches(".is-off"), !document.querySelector(".tl-ghost").hidden]);
+  await page.mouse.up(); await page.waitForTimeout(700);
+  const freeOf = await rec("会議");
+  c.check("物差しの下の「日付なし」で離すと、日付と時刻を手放す（塊はもとの所で淡く、札が指につく）", over1.every(Boolean) && !freeOf.due && !freeOf.time, JSON.stringify([over1, freeOf]));
+  await undo();
+  c.check("元に戻すと、日付も時刻も戻る", JSON.stringify(await rec("会議")) === JSON.stringify({ due: DAY, time: "10:00", minutes: 60 }), JSON.stringify(await rec("会議")));
+
+  /* ---- T1 長さを引く：昼ごはん（12:00・30分）の右下の角 ---- */
+  const s1 = await pick("昼ごはん", true);
+  const held = await page.evaluate((S) => { const r = document.querySelector(`${S} .tl-tile.is-lifted`); return { corner: r.matches(".is-corner"), rule: !!document.querySelector(".tl-rule"), trash: !!document.querySelector(".tl-trash") }; }, S);
+  c.check("T1：右下の角の長押しは長さ（角に印。ゴミ箱は出ない）", held.corner && !held.rule && !held.trash, JSON.stringify(held));
+  await slide(s1, 30);
   await page.waitForTimeout(500);
-  const s2 = await pick("昼ごはん", lunch.bottom - lunch.top - 6, "is-sizing");
-  await slide(s2, s2.y - 12, 3);
-  const cutTo = await label();
-  await slide({ x: s2.x, y: s2.y - 12 }, s2.y - 42, 4);
-  const least = await label();
+  const sz = await page.evaluate(() => {
+    const R = document.querySelector(".tl-rule"), up = R.querySelector(".is-up"), f = up.querySelector(".tl-rule-flag"), B = (x) => x.getBoundingClientRect();
+    return { say: f.textContent, size: up.matches(".is-size"), h: Math.round(B(up).height), clear: B(f).right <= B(up).left + 0.5, any: !!R.querySelector(".tl-rule-any") };
+  });
+  c.check("T1：引いた px が分（30分 ＋ 30px ＝ 1時間）。札に終わりの時刻、題にはかからない", sz.say === "1時間13:00まで" && sz.size && sz.h === 58 && sz.clear && !sz.any, JSON.stringify(sz));
+  await slide(s1, 60, 3);
+  const two = await page.evaluate(() => {   // 「1時間30分」は二行。裏の時の字が札の縁から覗かない
+    const f = document.querySelector(".tl-rule .is-size > .tl-rule-flag"), r = f.getBoundingClientRect();
+    return { say: f.textContent, peep: [...document.querySelectorAll(".tl-rule-h:not(.is-cut)")].filter((h) => { const b = h.getBoundingClientRect(); return b.top + 6 < r.bottom && b.top + 23 > r.top; }).map((h) => h.textContent) };
+  });
+  c.check("T1：長い字は二行に折れ、裏の時の字は消える", two.say === "1時間30分13:30まで" && !two.peep.length, JSON.stringify(two));
+  await slide(s1, 30, 3);
   await page.mouse.up();
-  await page.waitForTimeout(400);
-  c.check("T1：縮めるのも同じ速さ・5分から", cutTo === "20分" && least === "5分" && (await lm()).minutes === 5, `${cutTo} ${least} ${(await lm()).minutes}`);
+  await page.waitForTimeout(500);
+  const l1 = await rec("昼ごはん");
+  c.check("T1：離すと長さを書く（時刻はそのまま）", l1.minutes === 60 && l1.time === "12:00", JSON.stringify(l1));
+  await undo();
+  c.check("T1：元に戻すで 30分へ", (await rec("昼ごはん")).minutes === 30);
+  const s2 = await pick("昼ごはん", true);
+  await slide(s2, -12, 3);
+  const cutTo = await flag();
+  await slide(s2, -60, 4);
+  const least = await flag();
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  c.check("T1：縮めるのも同じ速さ・5分から", cutTo.startsWith("20分") && least.startsWith("5分") && (await rec("昼ごはん")).minutes === 5, `${cutTo} ${least}`);
+  /* 角でも、動かさずに待てば升の小窓。 */
+  await pick("昼ごはん", true);
+  await page.waitForFunction(() => !!document.querySelector(".note-pop.is-open"), null, { timeout: 2000 }).catch(() => {});
+  const popped = await page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((x) => x.textContent.trim()).join("/"));
+  await page.mouse.up(); await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+  c.check("角でも、動かさなければ升の小窓", /時刻を変更/.test(popped) && !(await page.$(".tl-rule")), popped);
 
   /* ---- 先の日の時間割で、くり返しを時刻へ運ぶ：範囲を訊く（この回だけ／以後すべて）。やる日は動かさない
-     （道の decideOnRoad と同じ。動かすと、あいだの回が消える）。「元に戻す」は写しを消して元へ。 ---- */
-  await page.waitForTimeout(900);
+     （動かすと、あいだの回が消える）。「元に戻す」は写しを消して元へ。 ---- */
   await page.evaluate((day) => {
     KN.store.addTodo({ title: "水やり", due: day, time: "08:00", minutes: 30, repeat: "daily" });
+    KN.store.addTodo({ title: "会食", due: "2026-10-22", time: "18:00", minutes: 90 });
     KN.screens.todo.goDay("2026-10-22");
   }, DAY);
-  await page.waitForTimeout(700);
-  const w = await pick("水やり", 12);
-  await slide(w, w.y + 27);   // 8:00〜8:30 の行のまん中
-  const quarter = await label();
+  await page.waitForTimeout(900);
+  const w = await pick("水やり");
+  await slide(w, 15);
+  const quarter = await flag();
   await page.mouse.up();
   await page.waitForTimeout(500);
   /* 運んだら紙と同じく範囲を訊く。この回だけ＝その日だけ単発の写し、元はその日を飛ばす（時刻もやる日もそのまま）。 */
@@ -233,45 +247,68 @@ const DAY = "2026-10-20";
     return { due: m.due, time: m.time, skip: (m.skipDays || []).join(","), one: one ? [one.due, one.time].join(" ") : null };
   });
   const w1 = await wm();
-  c.check("この回だけ：その日だけ 8:15 の単発、元は 8:00 のまま", quarter === "08:15" && w1.due === DAY && w1.time === "08:00" && w1.skip === "2026-10-22" && w1.one === "2026-10-22 08:15", JSON.stringify([quarter, w1]));
+  c.check("この回だけ：その日だけ 8:15 の単発、元は 8:00 のまま", quarter === "8:15" && w1.due === DAY && w1.time === "08:00" && w1.skip === "2026-10-22" && w1.one === "2026-10-22 08:15", JSON.stringify([quarter, w1]));
   await page.click(".toast button");
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500);
   const w2 = await wm();
   c.check("元に戻すで写しが消え、元は飛ばさない", w2.due === DAY && w2.time === "08:00" && w2.skip === "" && w2.one === null, JSON.stringify(w2));
-  /* 表の外（下の一覧の上）で離しても、時刻は付かない。前は、線も見えないまま一日の終わり（23:00）に入った。 */
-  await page.evaluate(() => {
-    document.querySelectorAll(".toast button").forEach((b) => b.closest(".toast").remove());
-    KN.store.addTodo({ title: "本棚の整理" });
-    KN.screens.todo.goDay(KN.util.todayKey());
-  });
-  await page.waitForTimeout(700);
-  const out = await page.evaluate(() => {
-    const row = [...document.querySelectorAll("#screen-todo .tl-someday .tl-row")].find((r) => /本棚の整理/.test(r.textContent));
-    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
-    sc.scrollTop += row.getBoundingClientRect().top - 520;
-    const r = row.getBoundingClientRect(), sec = row.closest(".tl-someday-sec").getBoundingClientRect(), list = document.querySelector("#screen-todo .tl-list").getBoundingClientRect();
-    return { x: r.left + 120, y: r.top + 20, to: Math.max(sec.top - 24, list.bottom + 70), gap: Math.round(sec.top - list.bottom) };
-  });
-  await page.mouse.move(out.x, out.y);
-  await page.mouse.down();
-  await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"), null, { timeout: 2000 }).catch(() => {});
-  for (let k = 1; k <= 6; k++) { await page.mouse.move(out.x, out.y + (out.to - out.y) * k / 6); await page.waitForTimeout(30); }
-  const seen = await page.evaluate(() => !!document.querySelector(".tl-aim.is-on"));
-  await page.mouse.up();
-  await page.waitForTimeout(400);
-  const hon = await page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "本棚の整理"); return [t.due || null, t.time || null]; });
-  c.check("表の外で離すと元へ戻る（時刻は付かない）", !seen && hon[0] === null && hon[1] === null, JSON.stringify([out, seen, hon]));
-  await page.evaluate(() => KN.screens.todo.goDay("2026-10-22"));
-  await page.waitForTimeout(500);
+
   /* 長押しの小窓：くり返しには「写す」を出さない（指の下に来て、決まりごと二件目ができていた）。 */
-  const menu = await page.evaluate(() => {
+  const menu = await page.evaluate((S) => {
     const id = KN.store.get().todos.find((x) => x.title === "水やり" && x.repeat).id;
-    const li = document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"]`);
+    const li = document.querySelector(`${S} .tl-row[data-todo-id="${id}"]`);
     return li && KN.ui.openRowMenu(li) !== false ? [...document.querySelectorAll(".pop-menu button, [role=menuitem]")].map((b) => b.textContent.trim()) : null;
-  });
-  c.check("くり返しの行の小窓に「複製」は無い", !!menu && menu.length > 0 && !menu.includes("複製"), JSON.stringify(menu));
+  }, S);
+  c.check("くり返しの升の小窓に「複製」は無い", !!menu && menu.length > 0 && !menu.includes("複製"), JSON.stringify(menu));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
+
+  /* 空きを押さえると（マウスは右クリック）、その頭の時刻で足せる。閉じるだけなら何も増えない。 */
+  const menuAt = async (sel) => { await page.evaluate((s) => { const e = document.querySelector(s); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 30, clientY: r.y + 20 })); }, `${S} ${sel}`); await page.waitForTimeout(500);
+    return page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/")); };
+  {
+    const count = () => page.evaluate(() => KN.store.get().todos.filter((t) => !t.deletedAt).length), n0 = await count();
+    const head = await page.evaluate((S) => document.querySelector(`${S} .tl-free .tl-time`).textContent.trim(), S), name = await menuAt(".tl-free");
+    await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
+    const asked = await page.evaluate(() => document.querySelector(".sheet.is-open .js-row-time").textContent.trim());
+    await page.click(".sheet.is-open .js-close"); await page.waitForTimeout(700); const shut = await count();
+    await menuAt(".tl-free"); await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
+    await page.keyboard.type("空きに足した用事"); await page.locator('.sheet.is-open button:has-text("追加")').last().click(); await page.waitForTimeout(700);
+    const got = await rec("空きに足した用事");
+    c.check("空きを押さえると、その時刻で足せる（閉じるだけなら増えない）", head === "8:30" && name === "8:30 に追加" && asked.startsWith(head) && shut === n0 && got.due === "2026-10-22" && got.time === "08:30", JSON.stringify([head, name, asked, n0, shut, got]));
+    await page.evaluate(() => { document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click()); document.querySelectorAll(".toast button").forEach((b) => b.closest(".toast").remove()); }); await page.waitForTimeout(500);
+  }
+  /* 空きを言わない先の日（時刻なしだけ）は、時刻を決めずに足す。いまからの空きは、次の5分から。 */
+  await page.evaluate(() => { KN.store.addTodo({ title: "切手", due: "2026-10-23" }); KN.store.update((s) => { s.todos = s.todos.filter((t) => t.title !== "水やり"); }); KN.screens.todo.goDay("2026-10-23"); }); await page.waitForTimeout(800);
+  const blank = await menuAt(".tl-free"); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  await page.evaluate(() => KN.screens.todo.goDay(KN.util.todayKey())); await page.waitForTimeout(800);
+  const soon = await menuAt(".tl-free"); await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  c.check("先の日に空きの時刻が無ければ「追加」、いまからの空きは次の5分から", blank === "追加" && soon === "7:00 に追加", JSON.stringify([blank, soon]));
+
+  /* 日付なしの欄から：欄の中は並べ替え、上へ出すと物差しが開く。下の「日付なし」で離せば、元のまま。 */
+  await page.evaluate(() => { ["本棚の整理", "写真の整理"].forEach((title) => KN.store.addTodo({ title })); });
+  await page.waitForTimeout(500);
+  const from = async () => page.evaluate((S) => {
+    const row = [...document.querySelectorAll(`${S} .tl-someday .tl-row`)].find((r) => /本棚の整理/.test(r.textContent));
+    row.scrollIntoView({ block: "center" });
+    const r = row.getBoundingClientRect(), l = document.querySelector(`${S} .tl-list`).getBoundingClientRect(), i = row.querySelector(".tl-ico").firstElementChild.getBoundingClientRect();
+    return { x: r.left + 120, y: r.top + r.height / 2, board: Math.max(l.top + 40, 300), ico: i.left + i.width / 2 };
+  }, S);
+  const hold = async (f) => { await page.mouse.move(f.x, f.y); await page.mouse.down(); await page.waitForFunction((S) => !!document.querySelector(`${S} .tl-row.is-lifted`), S, { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(60); };
+  const f1 = await from(); await hold(f1);
+  const inList = await page.evaluate(() => { const g = document.querySelector(".tl-ghost .tl-ghost-mark").firstElementChild.getBoundingClientRect(); return { ico: g.left + g.width / 2, rule: !!document.querySelector(".tl-rule") }; });
+  await page.mouse.move(f1.x, f1.board, { steps: 8 });
+  const out = await flag();
+  const st = await page.evaluate(() => { const r = document.querySelector(".tl-rule-any").getBoundingClientRect(); return { x: r.left + 120, y: r.top + 24 }; });
+  await page.mouse.move(st.x, st.y, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600);
+  const same = await rec("本棚の整理");
+  c.check("日付なしの行は、写しが行の絵の上に浮き、欄を上へ出ると物差しが開く。「日付なし」で離せば元のまま",
+    Math.abs(inList.ico - f1.ico) <= 1.5 && !inList.rule && /^\d{1,2}:\d\d$/.test(out) && !same.due && !same.time, JSON.stringify([inList, f1.ico, out, same]));
+  const f2 = await from(); await hold(f2);
+  await page.mouse.move(f2.x, f2.board, { steps: 8 });
+  const to = await flag(); await page.mouse.up(); await page.waitForTimeout(600);
+  const put = await rec("本棚の整理");
+  c.check("物差しの上で離せば、その日のその時刻に", put.due === DAY && put.time === to.padStart(5, "0"), JSON.stringify([to, put]));
 
   /* 精読26：運ぶ写しの丸（棚の色の塗り）の中の絵は --c-text-on。#fff だと暗い面の明るい塗りの上で消えた。 */
   const ghostInk = await page.evaluate(() => {
@@ -287,27 +324,6 @@ const DAY = "2026-10-20";
     return r;
   });
   c.check("運ぶ写しの丸の絵は暗い面でも --c-text-on", ghostInk[0] === ghostInk[1], JSON.stringify(ghostInk));
-
-  /* 空きを押さえると（マウスは右クリック）、その頭の時刻で足せる。閉じるだけなら何も増えない。いまの線は、次の5分から。 */
-  {
-    const menuAt = async (sel) => { await page.evaluate((s) => { const e = [...document.querySelectorAll("#screen-todo " + s)].find((x) => x.getClientRects().length); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 110, clientY: r.y + 20 })); }, sel); await page.waitForTimeout(500);
-      return page.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/")); };
-    const count = () => page.evaluate(() => KN.store.get().todos.filter((t) => !t.deletedAt).length);
-    await page.evaluate((day) => { ["18:00", "22:00"].forEach((time) => KN.store.addTodo({ title: "離れた用事" + time, due: day, time, minutes: 30 })); KN.screens.todo.goDay(day); KN.screens.todo.render(); }, DAY); await page.waitForTimeout(800);
-    const n0 = await count();
-    const head = await page.evaluate(() => { const e = [...document.querySelectorAll("#screen-todo .tl-gap[data-at]")].find((x) => x.getClientRects().length); return e.querySelector(".tl-time").textContent.trim(); });
-    const name = await menuAt(".tl-gap[data-at]");
-    await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
-    const asked = await page.evaluate(() => document.querySelector(".sheet.is-open .js-row-time").textContent.trim());
-    await page.click(".sheet.is-open .js-close"); await page.waitForTimeout(700); const shut = await count();
-    await menuAt(".tl-gap[data-at]"); await page.click(".note-pop.is-open .note-pop-item"); await page.waitForTimeout(700);
-    await page.keyboard.type("空きに足した用事"); await page.locator('.sheet.is-open button:has-text("追加")').last().click(); await page.waitForTimeout(700);
-    const got = await page.evaluate(() => { const t = KN.store.get().todos.find((x) => x.title === "空きに足した用事"); return t ? [t.due, t.time.replace(/^0/, "")].join(" ") : "無い"; });
-    c.check("空きを押さえると、その時刻で足せる（閉じるだけなら増えない）", name === `${head} に追加` && asked.startsWith(head) && shut === n0 && got === `${DAY} ${head}`, JSON.stringify([head, name, asked, n0, shut, got]));
-    await page.evaluate(() => document.querySelectorAll(".sheet.is-open .js-close").forEach((b) => b.click())); await page.waitForTimeout(500);
-    const now = await menuAt(".tl-now"); await page.keyboard.press("Escape");
-    c.check("いまの線は、次の5分から足せる", now === "7:00 に追加", now);
-  }
 
   await over;
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));

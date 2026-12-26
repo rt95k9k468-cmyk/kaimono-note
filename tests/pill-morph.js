@@ -1,5 +1,4 @@
-/* 押した行の絵（丸薬）が、紙の頭の丸薬へ伸びていく（C2・ui.js の morphPill）。絵のある行＝時刻を決めていない用事だけ
-   （時刻のある行の左の列は時刻なので、紙は行からふつうに広がる）。
+/* 押した升の絵が、紙の頭の絵へ飛んでいく（C2・ui.js の morphPill）。今日の升は、時刻のあるものもどれも絵を持つ。
    - 題を押しても、丸薬を押しても、影武者（.sheet-morph）が行の丸薬の箱から
      出て、紙が開き終えたときの頭の丸薬の箱に着く
    - 飛んでいるあいだは本物の二つを隠し、着いたら戻して影武者を消す
@@ -9,7 +8,7 @@
      丸薬の見た目の写しを重ね、薄めて消す（パッと色が変わらない）
    - 影武者は丸薬の写し（.hero-node.sheet-morph）だけを数える。紙は行から広がるので
      （growCard）、行の写し（.tl-row.sheet-morph）も同じ印で出る
-   - 絵は 32〜38px のまま（膨らまない）
+   - 絵は升の 42px から頭の 38px へ（膨らまない）
    - パレットの丸は無い。頭の粒を押すと絵選びが開く
    - 閉じると、頭の丸薬が行の丸薬へ帰る。保存で行が動いても（FLIP の最中でも）
      動いた先に着く。行が無くなったら帰らない。着いたら行の丸薬が見える
@@ -109,10 +108,10 @@ const { open, checker } = require("./lib");
       t.check(`${label}：飛んでいるあいだ本物の二つは隠れる`, hidden.every(Boolean));
       t.check(`${label}：絵は頭と同じ色のまま（黒くならない）`,
         colors.every((c) => c === heroColor), `${colors[0]} / ${heroColor}`);
-      /* 絵は行の 32px から頭の 38px へ。縮んだ紙の中で測ると倍率が狂って
+      /* 絵は升の 42px から頭の 38px へ。縮んだ紙の中で測ると倍率が狂って
          2.4 倍に膨らんでいた（一瞬の大きな黒いシルエット）。 */
-      t.check(`${label}：絵は膨らまない（22〜38px）`,
-        marks.every((w) => w > 20 && w < 40), `${Math.min(...marks).toFixed(1)}〜${Math.max(...marks).toFixed(1)}`);
+      t.check(`${label}：絵は膨らまない（38〜42px）`,
+        marks.every((w) => w > 36 && w < 43), `${Math.min(...marks).toFixed(1)}〜${Math.max(...marks).toFixed(1)}`);
       t.check(`${label}：出だしは行の丸薬の写しが上にある`, start.under > 0.8, `under=${start.under}`);
       t.check(`${label}：写しは薄まっていく`, end.under < 0.1, `under=${end.under}`);
     }
@@ -199,13 +198,13 @@ const { open, checker } = require("./lib");
     return home;
   }
   const stay = await tryBack("そのまま閉じる");
-  /* 閉じる直前に、上へ二件入る（保存で組み直されるのと同じ）。行は FLIP で
+  /* 閉じる直前に、前へ二件入る（保存で組み直されるのと同じ）。升は FLIP で
      滑ってくる最中で、影武者はそれを追いかけて、動いた先に着く。 */
   const moved = await tryBack("行が動く", () => {
     ["甲", "乙"].forEach((x) => KN.store.addTodo({ title: x, due: KN.util.todayKey() }));
   });
-  t.check("行が動く：行き先は動いた先", Math.abs(moved.y - stay.y) > 20, `${stay.y} → ${moved.y}`);
-  /* 時刻のある行には絵が無い：開くときも閉じるときも、丸薬は飛ばない。 */
+  t.check("行が動く：行き先は動いた先", Math.hypot(moved.x - stay.x, moved.y - stay.y) > 20, `${fmt(stay)} → ${fmt(moved)}`);
+  /* 時刻のある升からも、同じに飛ぶ。 */
   {
     const timed = page.locator(".screen.is-active .tl-row", { hasText: "間の用事" }).first(), box = await timed.locator(".tl-open").boundingBox();
     const flew = page.evaluate(() => new Promise((ok) => {
@@ -217,7 +216,7 @@ const { open, checker } = require("./lib");
     await page.waitForSelector(".sheet.is-open .js-hero-node", { timeout: 4000 });
     await page.waitForTimeout(700);
     await page.keyboard.press("Escape");
-    t.check("時刻のある行（左の列は時刻）では、丸薬は飛ばない", (await flew) === 0 && await page.evaluate(() => !!document.querySelector(".tl-row .tl-time.is-fixed")));
+    t.check("時刻のある升からも、絵が飛ぶ", (await flew) > 0 && await page.evaluate(() => !!document.querySelector(".tl-row .tl-time.is-fixed")));
     await page.waitForTimeout(500);
   }
   /* 行が無くなったら（別の日へ移した）、帰らない。 */

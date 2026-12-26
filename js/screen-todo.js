@@ -4849,7 +4849,7 @@
       /* 開いた手順は升に押しこまず、下に板の幅で。どの用事のものかは頭の一行（いっぱいの升の下なら要らない）。 */
       const ol = el.querySelector(":scope > .tl-subs");
       if (!ol) return;
-      if (!el.matches(".is-live, .is-ahead")) ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
+      if (!el.matches(".is-live, .is-ahead, .is-wide")) ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
       const under = node(html`<li class="tl-under" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);
       list.append(under);
@@ -5560,7 +5560,7 @@
   }
 
   /* 今日の済ませたもの：板の頭に、済ませた順に絵の印が並ぶだけ——増えたことが量（件数・割合・空の枠は置かない）。
-     押すと、すぐ下に一行ずつ開く（時刻を直す・元に戻す・紙を開く）。この窓のあいだだけ覚える。 */
+     押すと、すぐ下に一行ずつ開く（時刻を直す・元に戻す・紙を開く）。席を離れたら畳む。 */
   let doneOpen = false;
   function doneMarks(items) {
     const at = (it) => {
@@ -6016,7 +6016,8 @@
   const spot = () => `${face}|${shownDay()}|${todayKey()}`;
   function onLeave() {
     refoldSubs();
-    const sc = root && oneDay() && face === "today" ? KN.app.scrollerOf(root) : null;
+    const sc = root && oneDay() && face === "today" && !doneOpen ? KN.app.scrollerOf(root) : null;
+    doneOpen = false;   // 開いた完了の一覧は、離れたら畳む（送りの場所も変わるので、戻りは紙の頭から）
     left = sc && sc.scrollTop > 24 ? { at: Date.now(), spot: spot(), top: sc.scrollTop } : null;
   }
 

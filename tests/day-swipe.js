@@ -266,10 +266,10 @@ const { open, checker } = require("./lib");
     c.check("daily：空白を右へ払うと前の日", (await title()).includes(want), `${await title()} / ${want}`);
   }
 
-  /* 着いた紙が跳ばない：どの日も紙の頭から（goDay と同じ据え方）。送ってあった位置を持ち越すと、払っているあいだ隣の日の帯が
+  /* 着いた紙が跳ばない：どの日も紙の頭から（goDay と同じ据え方）。送ってあった位置を持ち越すと、払っているあいだ隣の日の板の頭が
      帯の裏に隠れ、着いた瞬間に下へ跳ぶ。めくる（構7②）の縮みは外して測る（離れた量に一次で、着くまでに同じ滑りで 1 へ戻る）。 */
-  const stripY = (peek) => page.evaluate((pk) => {
-    const s = document.querySelector(`#screen-todo .day-slide${pk ? ".is-peek" : ":not(.is-peek)"} .day-strip`);
+  const boardY = (peek) => page.evaluate((pk) => {
+    const s = document.querySelector(`#screen-todo .day-slide${pk ? ".is-peek" : ":not(.is-peek)"} .tl-list`);
     if (!s) return null;
     const sl = s.closest(".day-slide"), was = sl.style.scale;
     sl.style.scale = "";
@@ -288,11 +288,11 @@ const { open, checker } = require("./lib");
     await touch(t0, "touchStart", 0, q.x, q.y);
     for (let i = 1; i <= 8; i++) { await touch(t0, "touchMove", i * 16, q.x + dx * i / 8, q.y); await page.waitForTimeout(16); }
     await page.waitForTimeout(60);
-    const during = await stripY(true);
+    const during = await boardY(true);
     await touch(t0, "touchEnd", 9 * 16);
     await settled();
-    const after = await stripY(false);
-    c.check(`${label}：払っているあいだの帯の位置のまま着く（跳ばない）`, during != null && after != null && Math.abs(during - after) <= 2,
+    const after = await boardY(false);
+    c.check(`${label}：払っているあいだの板の位置のまま着く（跳ばない）`, during != null && after != null && Math.abs(during - after) <= 2,
       `送り ${lifted}px・払う途中 ${during}・着いた ${after}`);
     const landed = await scTop();
     c.check(`${label}：着いた日は紙の頭から（送って払っても）`, (lifted > 20 || from !== "2026-09-15") && landed <= 2, `${lifted} → ${landed}`);   // 明日の紙は短く、送れない

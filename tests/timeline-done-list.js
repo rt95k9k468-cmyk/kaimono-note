@@ -1,11 +1,11 @@
-/* 今日の済ませたものは表を出て、紙の下の一覧へ（2026年10月28日、利用者「終わったことなのに視界に出てきて邪魔」「一日が一目でわからない」）。
-   時計を 16:53 に止める。
-   - 済ませた二件は表に居ず、下の一覧（.tl-done）に済ませた順・済ませた時刻。表はまだの二件だけで、頭は「いま」
-   - 一覧の ✓ で元に戻すと表へ帰る。題を押すと詳細の紙
-   - みな済ませたら、表はいまの線と一枚だけ（中身は timeline-all-done.js）
-   - ほかの日（昨日）の済ませたものは、今までどおり表の中
-   - 続けて✓：時間割・一覧・週の面で、狙ったものだけが済む（行はその場に残り、一拍おいてまとめてしまう）
-   - 送っても掴み手は消えず、「今日｜週｜月」の帯は掴み手の下（帯が掴み手を覆っていた。同日） */
+/* 今日の済ませたものは板を出て、頭の印へ（docs/todo-timeline.md「済ませたもの」）。時計を 16:53 に止める。
+   - 済ませた二件は板に居ず、板の頭に絵の印だけ（.tl-marks。済ませた順）。押すと、すぐ下に一行ずつ・済ませた時刻。もう一度で畳む
+   - 板はまだの二件だけで、頭は次の一件（いまの所）
+   - 開いた行の ✓ で元に戻すと板へ帰る。題を押すと詳細の紙
+   - みな済ませたら、板は一枚だけ（中身は timeline-all-done.js）
+   - ほかの日（昨日）の済ませたものは、灰の升で板の中
+   - 続けて✓：今日・一覧・週の面で、狙ったものだけが済む（その場に残り、一拍おいてまとめてしまう）
+   - 送っても「今日｜週｜月」の帯は紙の頭に貼りつく */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-10-28";
@@ -17,7 +17,6 @@ const DAY = "2026-10-28";
   });
   const ids = await page.evaluate((day) => {
     const s = KN.store;
-    s.update((st) => { st.settings.todoRoad = false; });
     const at = (d, h, m) => new Date(2026, 9, d, h, m).toISOString();
     const done = (t, d, h, m) => { s.update((st) => { const x = st.todos.find((y) => y.id === t.id); x.done = true; x.doneAt = at(d, h, m); }); return t.id; };
     return {
@@ -34,30 +33,34 @@ const DAY = "2026-10-28";
 
   const read = () => page.evaluate(() => {
     const scr = document.querySelector("#screen-todo");
-    const list = scr.querySelector(".tl-list");
+    const list = scr.querySelector(".tl-list"), marks = scr.querySelector(".tl-marks"), B = (e) => e.getBoundingClientRect();
     return {
+      marks: marks ? marks.querySelectorAll(".tl-mark").length : 0, open: marks ? marks.getAttribute("aria-expanded") : null, name: marks ? marks.getAttribute("aria-label") : "",
+      bare: !marks || !marks.innerText.replace(/\s/g, ""), head: !!marks && B(marks).bottom <= B(list).top + 0.5,
       done: [...scr.querySelectorAll(".tl-done > .tl-done-row")].map((li) =>
         `${li.querySelector(".tl-doneat").textContent.trim()} ${li.querySelector(".item-name").textContent.trim()}`),
       ruler: [...list.querySelectorAll(":scope > .tl-row .item-name")].map((x) => x.textContent.trim()),
-      first: list.firstElementChild.className,
-      rest: list.querySelectorAll(":scope > .tl-rest").length,
-      now: !!scr.querySelector(".tl-now"),
-      // R3（2026年11月11日）：済ませたものは紙のいちばん下（物差しと時刻なしの下）。
-      above: (() => { const d = scr.querySelector(".tl-done"); return d ? d.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1 : null; })(),
+      ahead: list.firstElementChild.matches(".tl-tile.is-ahead") && list.firstElementChild.querySelector(".tl-chip").textContent.trim(),
+      rest: list.querySelectorAll(":scope > .tl-rest .tl-chip").length,
     };
   });
   let r = await read();
-  c.check("済ませた二件は下の一覧に、済ませた順・済ませた時刻", r.done.join("/") === "11:15 見学/14:17 洗濯", JSON.stringify(r.done));
-  c.check("一覧は表の下（紙のいちばん下・R3）", r.above === true, String(r.above));
-  c.check("表にはまだの二件だけ", r.ruler.join("/") === "夕ごはん/ゴミ出し", JSON.stringify(r.ruler));
-  c.check("表の頭は「いま」", r.first === "tl-now" && r.now, JSON.stringify(r));
+  c.check("済ませた二件は板の頭の印（絵だけ。数も題も字にしない）。初めは畳んである", r.marks === 2 && r.bare && r.head && r.open === "false" && !r.done.length, JSON.stringify(r));
+  c.check("板にはまだの二件だけ", r.ruler.join("/") === "夕ごはん/ゴミ出し", JSON.stringify(r.ruler));
+  c.check("板の頭は、いまの所に次の一件", r.ahead === "16:53", JSON.stringify(r));
+  await page.click("#screen-todo .tl-marks"); await page.waitForTimeout(500);
+  r = await read();
+  c.check("印を押すと、すぐ下に一行ずつ（済ませた順・済ませた時刻）", r.done.join("/") === "11:15 見学/14:17 洗濯" && r.open === "true" && r.head, JSON.stringify(r));
+  await page.click("#screen-todo .tl-marks"); await page.waitForTimeout(500);
+  c.check("もう一度押すと畳む", !(await read()).done.length);
+  await page.click("#screen-todo .tl-marks"); await page.waitForTimeout(500);
 
-  /* 一覧の ✓ で元に戻す → 表へ帰る。 */
+  /* 開いた行の ✓ で元に戻す → 板へ帰る。 */
   await page.click(`#screen-todo .tl-done-row[data-todo-id="${ids.b}"] button.check`);
   await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"]`), ids.b, { timeout: 5000 });
   r = await read();
-  c.check("✓で元に戻すと表へ（一覧は一件）",
-    r.done.join("/") === "11:15 見学" && r.ruler.includes("洗濯") && !(await page.evaluate((id) => KN.store.getTodo(id).done, ids.b)),
+  c.check("✓で元に戻すと板へ（印は一つ）",
+    r.done.join("/") === "11:15 見学" && r.marks === 1 && r.ruler.includes("洗濯") && !(await page.evaluate((id) => KN.store.getTodo(id).done, ids.b)),
     JSON.stringify(r));
 
   /* 題を押すと詳細の紙。 */
@@ -67,15 +70,14 @@ const DAY = "2026-10-28";
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 5000 }).catch(() => {});
 
-  /* みな済ませたら、表はいまの線と一枚だけ。 */
+  /* みな済ませたら、板は一枚だけ（いまの駒はその中）。 */
   await page.evaluate((list) => {
     KN.store.update((st) => list.forEach((id) => { const x = st.todos.find((y) => y.id === id); x.done = true; x.doneAt = new Date().toISOString(); }));
   }, [ids.b, ids.c, ids.d]);
   await page.waitForFunction(() => !document.querySelector("#screen-todo .tl-list > .tl-row"), null, { timeout: 5000 });
   await page.waitForTimeout(300);
   r = await read();
-  c.check("みな済ませたら、表は「いま」と一枚だけ（一覧は四件）",
-    r.done.length === 4 && !r.ruler.length && r.rest === 1 && r.now, JSON.stringify(r));
+  c.check("みな済ませたら、板は一枚だけ（印は四つ）", r.marks === 4 && !r.ruler.length && r.rest === 1, JSON.stringify(r));
 
   /* 送っても 今日｜週｜月 の帯は紙の頭に貼りつく（紙の掴み手は無くなった。docs/redesign.md 5節）。 */
   await page.evaluate(() => {
@@ -95,22 +97,22 @@ const DAY = "2026-10-28";
   c.check("送っても 今日｜週｜月 の帯は紙の頭に貼りついて見える（紙に掴み手は無い）",
     stick.scrolled > 100 && Math.abs(stick.top) <= 1 && stick.seen && !stick.grip, JSON.stringify(stick));
 
-  /* ほかの日（昨日）の済ませたものは、表の中。 */
+  /* ほかの日（昨日）の済ませたものは、板の中。 */
   await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop = 0; });
   await page.click('#head .cal-day[data-day="2026-10-27"]');
   await page.waitForFunction(() => document.querySelector('#screen-todo .todo-day[data-day="2026-10-27"]'), null, { timeout: 5000 });
   await page.waitForTimeout(300);
   const past = await page.evaluate((id) => ({
     ruler: !!document.querySelector(`#screen-todo .tl-list > .tl-row.is-done[data-todo-id="${id}"]`),
-    list: !!document.querySelector("#screen-todo .tl-done"),
+    marks: !!document.querySelector("#screen-todo .day-slide:not(.is-peek) :is(.tl-done, .tl-marks)"),
   }), ids.y);
-  c.check("昨日の済ませたものは表の中（一覧は出さない）", past.ruler && !past.list, JSON.stringify(past));
+  c.check("昨日の済ませたものは板の中（印は出さない）", past.ruler && !past.marks, JSON.stringify(past));
 
-  /* 続けて✓（motion.md「✓は、続けて押せる」）：時間割・一覧・週の面。初めに見えた丸の場所を、見ずに続けて突く。
+  /* 続けて✓（motion.md「✓は、続けて押せる」）：今日・一覧・週の面。初めに見えた丸の場所を、見ずに続けて突く。
      二つ目はくり返し：もう一度押せば、次の日へ進んだぶんも記録も戻る。 */
   await page.click(`#head .cal-day[data-day="${DAY}"]`);
   await page.waitForTimeout(500);
-  for (const [name, face] of [["時間割", "today"], ["一覧", "list"], ["週の面", "week"]]) {
+  for (const [name, face] of [["今日", "today"], ["一覧", "list"], ["週の面", "week"]]) {
     await page.evaluate(([day, f]) => {
       const s = KN.store;
       s.update((st) => { st.todos = []; st.settings.todoTimeline = f !== "list"; });

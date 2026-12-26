@@ -1,10 +1,10 @@
-/* 今日の用事をみな済ませた日（2026年10月28日、利用者「全部終わらせても何もないのも寂しい」「時間の帯も無くなって」）。
-   表は空にせず、いまの線の下に一枚（screen-todo.js の restRow・.tl-rest）。時計を 22:20 に止める。
+/* 今日の用事をみな済ませた日（docs/todo-timeline.md「済ませたもの」）。
+   板は空にせず、いまの所に一枚（screen-todo.js の restRow・.tl-rest）。時計を 22:20 に止める。
    - 題「すべて完了しました」と時間帯の絵・ひとこと（夜は月「おやすみなさい」）。数（件数・割合）は出さない
-   - いまの線は出て、一枚のすぐ上
+   - いまの駒（時刻と筆）は一枚の中、題のすぐ上
    - 昼は日「あとは、ごゆっくり」、夕方は日の入り「おつかれさまでした」（時計を替えて入り直す）
-   - 開いただけでは咲かない。一覧の ✓ で一件戻すと一枚は消えて行が戻り、その行を済ませると一枚が咲く（is-fresh）・輪が一度
-   - 日付なしの用事をここへ運ぶと、いまから一日の終わりのあいだの時刻で今日に入り、一枚は消える
+   - 開いただけでは咲かない。印を開いて一件戻すと一枚は消えて升が戻り、その升を済ませると一枚が咲く（is-fresh）・輪が一度
+   - 日付なしの用事をここへ運ぶと、物差しの札が言う時刻で今日に入り、一枚は消える
    - ほかの日（昨日）をみな済ませていても札は出ない。やめた（archived）だけの日も出ない
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/timeline-all-done.js */
@@ -19,7 +19,6 @@ const DAY = "2026-10-28";
   });
   const ids = await page.evaluate((day) => {
     const s = KN.store;
-    s.update((st) => { st.settings.todoRoad = false; });
     const done = (t, d, h, m) => {
       s.update((st) => { const x = st.todos.find((y) => y.id === t.id); x.done = true; x.doneAt = new Date(2026, 9, d, h, m).toISOString(); });
       return t.id;
@@ -46,27 +45,26 @@ const DAY = "2026-10-28";
     const slide = scr.querySelector(".day-slide:not(.is-peek)");
     const list = slide.querySelector(".todo-day .tl-list");
     const rest = list && list.querySelector(":scope > .tl-rest");
-    const now = slide.querySelector(".todo-day .tl-now");
-    const rb = rest && rest.getBoundingClientRect(), nb = now && now.getBoundingClientRect();
+    const now = rest && rest.querySelector(".tl-chip"), top = (e) => e.getBoundingClientRect();
     const art = rest && rest.querySelector(".tl-rest-art svg");
     return {
       rest: !!rest, fresh: !!(rest && rest.classList.contains("is-fresh")), tl: !!slide.querySelector(".todo-day > .tl.is-rest"),
       title: rest ? rest.querySelector(".tl-rest-title").textContent.trim() : "",
       say: rest ? rest.querySelector(".tl-rest-say").textContent.trim() : "",
       art: art ? art.dataset.ico : "",
-      digits: rest ? /[0-9０-９]/.test(rest.textContent) : null,
-      now: !!now, nowIn: !!(rb && nb && Math.abs(nb.bottom - rb.top) < 30 && nb.bottom <= rb.top + 1),
+      digits: rest ? /[0-9０-９]/.test(rest.textContent.replace(now ? now.textContent : "", "")) : null,
+      now: now ? now.textContent.trim() : "", pen: !!(now && now.querySelector(".tl-now-pen")), nowIn: !!now && top(now).bottom <= top(rest.querySelector(".tl-rest-title")).top + 1 && !slide.querySelector(".tl-now"),
       rows: list ? list.querySelectorAll(":scope > .tl-row").length : 0,
-      done: scr.querySelectorAll(".day-slide:not(.is-peek) .tl-done-sec > .tl-done > .tl-done-row").length,
+      done: slide.querySelectorAll(".tl-marks > .tl-mark").length,
     };
   });
 
   await enter();
   let r = await read();
-  c.check("みな済ませたら、表に一枚（まだの行は無い）", r.rest && r.tl && !r.rows && r.done === 3, JSON.stringify(r));
+  c.check("みな済ませたら、板に一枚（まだの升は無い。済ませた三つは印）", r.rest && r.tl && !r.rows && r.done === 3, JSON.stringify(r));
   c.check("札は「ぜんぶ済みました」と、夜は月「おやすみなさい」。数は出さない",
     r.title === "すべて完了しました" && r.say === "おやすみなさい" && r.art === "moon" && r.digits === false, JSON.stringify(r));
-  c.check("いまの線は、一枚のすぐ上", r.now && r.nowIn, JSON.stringify(r));
+  c.check("いまの駒は一枚の中、題のすぐ上", r.now === "22:20" && r.pen && r.nowIn, JSON.stringify(r));
   c.check("開いただけでは咲かない（咲くのは arrive）", !r.fresh, JSON.stringify(r));
 
   /* 時間帯のひとこと：昼・夕方。 */
@@ -81,11 +79,13 @@ const DAY = "2026-10-28";
   await page.clock.setFixedTime(new Date(2026, 9, 28, 22, 20));
   await enter();
 
-  /* 一覧の ✓ で一件戻す → 一枚は消えて行が戻る。その行を済ませる → 一枚が咲いて、輪が一度。 */
+  /* 印を開いて一件戻す → 一枚は消えて升が戻る。その升を済ませる → 一枚が咲いて、輪が一度。 */
+  await page.click("#screen-todo .tl-marks");
+  await page.waitForSelector("#screen-todo .tl-done-row", { timeout: 5000 });
   await page.click(`#screen-todo .tl-done-row[data-todo-id="${ids.c}"] button.check`);
   await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-list > .tl-row[data-todo-id="${id}"]`), ids.c, { timeout: 5000 });
   r = await read();
-  c.check("一件戻すと一枚は消え、表にまだの行", !r.rest && r.rows === 1 && !r.tl, JSON.stringify(r));
+  c.check("一件戻すと一枚は消え、板にまだの升", !r.rest && r.rows === 1 && !r.tl, JSON.stringify(r));
   await page.evaluate(() => { window.__burst = 0; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains("kn-burst")) window.__burst++; }))).observe(document.body, { childList: true }); });
   await page.click(`#screen-todo .tl-list > .tl-row[data-todo-id="${ids.c}"] button.check`);
   await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-list > .tl-rest"), null, { timeout: 5000 });
@@ -95,34 +95,28 @@ const DAY = "2026-10-28";
   const after = await page.evaluate(() => window.__burst);
   c.check("最後の一件を済ませると札が咲き（is-fresh）、絵から輪が一度", r.rest && r.fresh && after > before, JSON.stringify({ r, before, after }));
 
-  /* 日付なしの用事をここへ運ぶ → 狙いの札が言う時刻（いま〜一日の終わり）で今日に入り、一枚は消える。 */
-  await page.evaluate(() => {
-    const sc = KN.app.scrollerOf(document.querySelector("#screen-todo"));
-    const list = document.querySelector("#screen-todo .day-slide:not(.is-peek) .todo-day .tl-list");
-    sc.scrollTop += list.getBoundingClientRect().top - 200;
-  });
-  await page.waitForTimeout(150);
+  /* 日付なしの用事をここへ運ぶ → 物差しの札が言う時刻で今日に入り、一枚は消える。 */
   const g = await page.evaluate((id) => {
     const row = document.querySelector(`#screen-todo .tl-someday-sec .tl-row[data-todo-id="${id}"] .tl-open`);
-    const b = row.getBoundingClientRect();
-    const r = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-rest").getBoundingClientRect();
-    return { x: b.left + 40, y: b.top + b.height / 2, tx: r.left + 200, ty: r.top + r.height / 2 };
+    row.scrollIntoView({ block: "center" });
+    const b = row.getBoundingClientRect(), r = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-rest").getBoundingClientRect();
+    return { x: b.left + 40, y: b.top + b.height / 2, tx: r.left + 200, ty: Math.max(r.top + r.height / 2, 260) };
   }, ids.s);
   await page.mouse.move(g.x, g.y);
   await page.mouse.down();
-  await page.waitForTimeout(520);
-  g.ty += g.y - await page.evaluate(() => document.querySelector(".tl-ghost").getBoundingClientRect().top);   // 手の中の札の頭を、狙いの高さへ
+  await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-row.is-lifted"), null, { timeout: 2000 }).catch(() => {});
+  await page.waitForTimeout(60);
   for (let k = 1; k <= 8; k++) {
     await page.mouse.move(g.tx, g.y + (g.ty - g.y) * k / 8);
     await page.waitForTimeout(30);
   }
-  const aim = await page.evaluate(() => document.querySelector(".tl-aim.is-on .tl-band-time").textContent);
+  const aim = await page.evaluate(() => { const f = document.querySelector(".tl-rule .is-up > .tl-rule-flag"); return f ? f.textContent : ""; });
   await page.mouse.up();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700);
   const moved = await page.evaluate((id) => { const t = KN.store.getTodo(id); return { due: t.due, time: t.time }; }, ids.s);
   r = await read();
-  c.check("日付なしの用事を運ぶと、狙いの時刻（いま〜一日の終わり）で今日に入り、一枚は消える",
-    moved.due === DAY && moved.time === aim && aim > "22:20" && aim < "23:00" && !r.rest && r.rows === 1, JSON.stringify({ moved, aim, r }));
+  c.check("日付なしの用事を運ぶと、物差しの札が言う時刻で今日に入り、一枚は消える",
+    moved.due === DAY && /^\d{1,2}:\d\d$/.test(aim) && moved.time === aim.padStart(5, "0") && !r.rest && r.rows === 1, JSON.stringify({ moved, aim, r }));
 
   /* やめた（archived）だけの日は札を出さない。 */
   await page.evaluate((day) => KN.store.update((st) => st.todos.forEach((x) => {
@@ -132,7 +126,7 @@ const DAY = "2026-10-28";
   r = await read();
   c.check("やめただけの日は札を出さない", !r.rest, JSON.stringify(r));
 
-  /* ほかの日（昨日）をみな済ませていても、札は出ない（済ませたものは表の中）。 */
+  /* ほかの日（昨日）をみな済ませていても、札は出ない（済ませたものは板の中）。 */
   await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-todo")).scrollTop = 0; });
   await page.click('#head .cal-day[data-day="2026-10-27"]');
   await page.waitForFunction(() => document.querySelector('#screen-todo .todo-day[data-day="2026-10-27"]'), null, { timeout: 5000 });
@@ -141,7 +135,7 @@ const DAY = "2026-10-28";
     rest: !!document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-rest"),
     card: !!document.querySelector(`#screen-todo .tl-list > .tl-row.is-done[data-todo-id="${id}"]`),
   }), ids.y);
-  c.check("昨日をみな済ませていても札は出ない（済ませたものは表の中）", !past.rest && past.card, JSON.stringify(past));
+  c.check("昨日をみな済ませていても札は出ない（済ませたものは板の中）", !past.rest && past.card, JSON.stringify(past));
 
   c.check("ページのエラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();

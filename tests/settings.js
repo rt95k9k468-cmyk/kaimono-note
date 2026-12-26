@@ -73,14 +73,14 @@ const { open, checker, URL: HOME } = require("./lib");
     return seen;
   };
   const roadRow = await rowOf("1日の概要").innerText();
-  const items = await pickIn("1日の概要", "下に表示");
+  const items = await pickIn("1日の概要", "下に表示"), first = await page.evaluate(() => KN.store.get().settings.todoRoad === true);
   const below = await page.evaluate(() => KN.store.get().settings.todoRoadAt === "below");
   t.check("一日の道は行の値のところに小窓（三つ・いまのものに ✓・一枚は重ねない）",
-    /上に表示/.test(roadRow) && items.join() === "上に表示✓,下に表示,表示しない"
+    /表示しない/.test(roadRow) && items.join() === "上に表示,下に表示,表示しない✓"
       && (await page.locator(".set-layer").count()) === 2, `${roadRow} / ${items.join()}`);   // 根っこ・tasks の一枚
   await pickIn("1日の概要", "表示しない");
-  t.check("押すと記録に入る（一日の道：既定は上 → 下 → 出さない）",
-    below && await page.evaluate(() => KN.store.get().settings.todoRoad === false)
+  t.check("押すと記録に入る（一日の道：既定は出さない → 下 → 出さない）",
+    first && below && await page.evaluate(() => KN.store.get().settings.todoRoad === false)
       && /表示しない/.test(await rowOf("1日の概要").innerText()));
 
   /* 一日の始まりと終わりは、行の値を押すと車輪（前は「›」の先の紙と「保存」）。決めればその場で預かる。 */

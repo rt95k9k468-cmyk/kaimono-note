@@ -649,7 +649,7 @@
   transform: translate(-50%, -50%);
 }
 /* 行の右の端の丸は、当たりを画面の端まで・行の高さいっぱいに（端を外して押すと、済まずに紙が開いた）。 */
-:is(#screen-list .item, .tl-row > .tl-item, #screen-social .sc-row) > .check::after { left: calc(50% + 3px); width: 62px; }
+:is(#screen-list .item, .tl-row:not(.tl-tile) > .tl-item, #screen-social .sc-row) > .check::after { left: calc(50% + 3px); width: 62px; }
 :is(#screen-list .item, #screen-social .sc-row) > .check::after { height: 60px; }
 .tl-row > .tl-item > .check::after { height: 54px; }   /* 行の背（--tl-h）。続く行の丸と重ねない */
 /* 大きさは輪（18px）が決めます。太さ 3.2 は白い✓が緑に沈まないための
@@ -2703,7 +2703,7 @@ a.btn { text-decoration: none; }
 /* いま・次に立った用事の星は、丸のすぐ左に（墨にしない——升の色は役が決める）。 */
 .tl-tile .tl-fav { position: absolute; right: 42px; top: 13px; display: grid; }
 .tl-tile .tl-fav svg { width: var(--ico-sm); height: var(--ico-sm); }
-.tl-tile:is(.is-live, .is-ahead) .tl-fav { right: 58px; top: 23px; }
+.tl-tile:is(.is-live, .is-ahead) .tl-fav { right: calc(var(--gut) + 39px); top: 25px; }
 .tl-tile .tl-subs-chip { align-self: flex-start; min-width: 44px; height: 24px; margin: 2px 0 -4px; padding: 0; justify-content: flex-start; font-size: var(--fs-sm); color: var(--t-sub); }
 .tl-tile .tl-subs-chip::after { content: ""; position: absolute; inset: -6px -8px -14px -12px; }
 /* 丸は升の右上。字より先に目に入らない細さで（同じ空の丸が並ぶと、いちばん強い形になる）。 */
@@ -2727,8 +2727,8 @@ a.btn { text-decoration: none; }
 .tl-till > i { font-style: normal; white-space: nowrap; }
 .tl-tile.is-live .tl-till > i { font-weight: var(--fw-bold); }
 .tl-tile.is-ahead .tl-till .tl-time { font-size: var(--fs-lg); color: inherit; }
-.tl-tile:is(.is-live, .is-ahead) > .tl-item > .check { right: 14px; top: 14px; width: 34px; height: 34px; }
-.tl-tile:is(.is-live, .is-ahead) > .tl-item > .check::after { width: 62px; height: 62px; }
+.tl-tile:is(.is-live, .is-ahead) > .tl-item > .check { right: calc(var(--gut) - 3px); top: 16px; width: 34px; height: 34px; }   /* 中心は、下に開く手順の丸（28px）と同じ柱 */
+.tl-tile:is(.is-live, .is-ahead) > .tl-item > .check::after { width: 68px; height: 62px; }   /* 右の端まで（端を外して押すと、済まずに紙が開く） */
 .tl-tile:is(.is-live, .is-ahead) > .tl-item > .check svg { width: calc(var(--ico-sm) * 1.3); height: calc(var(--ico-sm) * 1.3); }
 .tl-run { position: absolute; inset: auto 0 0; height: 8px; background: linear-gradient(var(--c-text-on) 0 0) 0 0 / calc(var(--run, 0) * 100%) 100% no-repeat; }
 
@@ -2737,10 +2737,10 @@ a.btn { text-decoration: none; }
 .tl-tile.is-next > .tl-item > .tl-ico { --ch: 52px; width: 60px; height: 60px; }
 .tl-tile.is-next > .tl-item > .tl-open { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); }
 .tl-tile.is-next .tl-time.is-fixed { grid-column: 1 / -1; font-size: calc(30px * var(--fs-k)); line-height: 1; color: inherit; }
-.tl-row.tl-tile.is-next > .tl-item .item-name { font-size: var(--fs-xl); line-height: 1.2; }
+.tl-row.tl-tile.is-next > .tl-item .item-name { font-size: var(--fs-xl); line-height: var(--lh-tight); }
 .tl-tile.is-next .tl-till { align-self: end; margin: 0; font-size: var(--fs-sm); line-height: 1.7; }
 .tl-tile.is-next.is-long .tl-time.is-fixed { grid-column: 1; }
-.tl-tile.is-next.is-long .tl-till { grid-area: 1 / 2; line-height: 1.2; }
+.tl-tile.is-next.is-long .tl-till { grid-area: 1 / 2; line-height: var(--lh-tight); }
 .tl-tile.is-next.is-long .item-name { grid-column: 1 / -1; }
 
 /* いまの駒（時刻と日記の筆）。升の中では地を持たない。筆の当たりは 44×44（左は押せない時刻の上）。 */
@@ -2762,7 +2762,7 @@ a.btn { text-decoration: none; }
 .tl-free > .tl-gap-say { font-size: var(--fs-sm); line-height: 1.35; }
 .tl-free > .tl-gap-len { font: var(--fw-regular) var(--fs-md) / 1.3 var(--font); }
 .tl-free > .tl-fill { position: relative; min-height: 0; margin-top: 4px; line-height: 1.3; }
-.tl-free > .tl-fill::after { content: ""; position: absolute; inset: -6px -12px -14px; }
+.tl-free > .tl-fill::after { inset: auto -12px -14px; width: auto; height: 44px; transform: none; }
 .tl-under { grid-column: 1 / -1; }
 
 /* 済んだ物の印（板の頭）：済ませた順に絵が並ぶだけ。押すと、すぐ下に一行ずつ。 */
@@ -2778,7 +2778,7 @@ a.btn { text-decoration: none; }
 .tl-rest::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: repeating-linear-gradient(90deg, var(--c-text) 0 8px, transparent 8px 13px); transform-origin: 0 50%; }
 .tl-rest.is-fresh::after { animation: stack-grow var(--m-fill) var(--ease-out) both; animation-delay: calc(var(--m-fill) * .6); }
 .tl-rest-art .ui-ico { display: block; width: 100%; height: 100%; stroke-width: 1.4; }
-.tl-rest-title { margin: 4px 0 0; font-size: var(--fs-2xl); line-height: 1.2; font-weight: var(--fw-bold); color: var(--c-text); }
+.tl-rest-title { margin: 4px 0 0; font-size: var(--fs-2xl); line-height: var(--lh-tight); font-weight: var(--fw-bold); color: var(--c-text); }
 .tl-rest-say { margin: 2px 0 0; font-size: var(--fs-lg); color: var(--c-text-2); }
 .is-m-arrive .tl-rest-art, .tl-rest.is-fresh .tl-rest-art { animation: empty-bloom var(--m-fill) var(--spring) both; }
 .is-m-arrive .tl-rest-art .ui-ico, .tl-rest.is-fresh .tl-rest-art .ui-ico {

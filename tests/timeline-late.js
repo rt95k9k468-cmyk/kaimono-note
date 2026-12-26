@@ -1,8 +1,8 @@
 /* 過ぎてもまだの用事と、手順（docs/todo-timeline.md）。時計を 7:33 に止める。
-   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字で、最中のメール（7:20〜）の上に。線・橙・評価の言葉は無い
+   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字の小さい升で、最中のメール（7:20〜）と次のしたくの下に。線・橙・評価の言葉は無い
    - 手順：済ませた段はその場に残る。開き直す・席へ戻ると「完了 n」に畳む。ぜんぶ済むと親も済む
-   - 済ませると表を出て下の一覧へ（2026年10月28日）
-   - 始まりより前に済ませた用事（9:00 のしたく）は、一覧の行が済ませた時刻（7:33）。記録はそのまま */
+   - 済ませると板を出て、頭の印へ（押すと一行ずつ）
+   - 始まりより前に済ませた用事（9:00 のしたく）は、印を開いた行が済ませた時刻（7:33）。記録はそのまま */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-09-30";
@@ -33,19 +33,20 @@ const DAY = "2026-09-30";
     const gray = getComputedStyle(probe).color; probe.remove();
     const row = (id) => {
       const li = scr.querySelector(`.tl-row[data-todo-id="${id}"]`);
-      if (!li) return null;   // 済ませたものは表に居ない（下の一覧）
+      if (!li) return null;   // 済ませたものは板に居ない（頭の印）
       const r = li.getBoundingClientRect();
-      return { y: r.top - o, h: r.height, past: li.classList.contains("is-past"), live: li.classList.contains("is-live"), gray: getComputedStyle(li.querySelector(".item-name")).color === gray };
+      return { y: Math.round(r.top - o), x: Math.round(r.left), w: Math.round(r.width / list.getBoundingClientRect().width * 3), past: li.classList.contains("is-past"), live: li.classList.contains("is-live"), gray: getComputedStyle(li.querySelector(".item-name")).color === gray };
     };
     return { water: row(ids.water), routine: row(ids.routine), mail: row(ids.mail), prep: row(ids.prep),
-      doneRows: [...scr.querySelectorAll(".tl-done-row .item-name")].map((x) => x.textContent.trim()), text: scr.querySelector(".tl").textContent };
+      marks: [...scr.querySelectorAll(".tl-marks > .tl-mark")].map((x) => Object.keys(ids).find((k) => ids[k] === x.dataset.flip)).join(), text: scr.querySelector(".tl").textContent };
   }, ids);
 
   let r = await read();
-  c.check("過ぎてもまだの二件は灰の字で、最中の一件の上に", [r.water, r.routine].every((x) => x.past && x.gray && !x.live) && r.water.y < r.routine.y && r.routine.y < r.mail.y, JSON.stringify(r));
+  c.check("過ぎてもまだの二件は灰の字の小さい升で、最中（いっぱい）と次の下に、時刻の順", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && r.mail.w === 3 && r.mail.y < r.prep.y
+    && r.prep.y < r.water.y && r.water.y === r.routine.y && r.water.x < r.routine.x, JSON.stringify(r));
   c.check("最中の一件と先の用事は灰にしない", r.mail.live && !r.mail.past && !r.mail.gray && !r.prep.past && !r.prep.gray, JSON.stringify([r.mail, r.prep]));
 
-  /* 手順は行の下に開く。済ませた段はその場に残り、開き直すと「完了 1」に畳む。 */
+  /* 手順は升の下に開く。済ませた段はその場に残り、開き直すと「完了 1」に畳む。 */
   const chip = `#screen-todo .tl-row[data-todo-id="${ids.prep}"] .tl-subs-chip`;
   const subs = () => page.evaluate(() => ({ rows: [...document.querySelectorAll("#screen-todo .tl-sub")].map((e) => (e.classList.contains("is-done") ? "✓" : "") + e.textContent.trim()).join(),
     more: (document.querySelector("#screen-todo .tl-subs-more") || {}).textContent || "" }));
@@ -77,7 +78,7 @@ const DAY = "2026-09-30";
   await page.waitForTimeout(300);
   await page.click("#screen-todo .tl-sub:nth-child(2)");   // かばんを戻す
   await page.waitForTimeout(400);
-  /* 残りを続けて押しても、ずれずにどれも済み、親も済んで表を出る。 */
+  /* 残りを続けて押しても、ずれずにどれも済み、親も済んで板を出る。 */
   const at = await page.$$eval("#screen-todo .tl-sub:not(.is-done) .check", (bs) => bs.map((b) => { const q = b.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; }));
   for (const b of at) { await page.mouse.click(b.x, b.y); await page.waitForTimeout(120); }
   const allSubs = await page.evaluate((id) => {
@@ -86,25 +87,27 @@ const DAY = "2026-09-30";
   }, ids.prep);
   c.check("残りの手順を続けて押すと、どれも済み、親も済む", allSubs && at.length === 2, JSON.stringify(at));
 
-  /* 済ませると、表を出て下の一覧へ（2026年10月28日）。 */
+  /* 済ませると、板を出て頭の印へ。 */
   const done = async (id) => {
     await page.click(`#screen-todo .tl-row[data-todo-id="${id}"] button.check`);
-    await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-done-row[data-todo-id="${id}"]`)
+    await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-mark[data-flip="${id}"]`)
       && !document.querySelector(`#screen-todo .tl-row[data-todo-id="${id}"]`), id, { timeout: 5000 });
     return read();
   };
   await done(ids.water);
   r = await done(ids.routine);
   /* したくは手順をぜんぶ済ませたときに済んでいる（親も済む）。三件とも 7:33 なので、並びは予定の順。 */
-  c.check("済ませると表を出て、下の一覧へ", !r.water && !r.routine && r.doneRows.join() === "水やり,朝のルーティン,したく", JSON.stringify(r.doneRows));
+  c.check("済ませると板を出て、頭の印へ", !r.water && !r.routine && r.marks === "water,routine,prep", r.marks);
 
-  /* 9:00 のしたくは 7:33 に済んだ（始まりより前）→ 下の一覧の行は済ませた時刻。記録は書き換えない。 */
+  /* 9:00 のしたくは 7:33 に済んだ（始まりより前）→ 印を開いた行は済ませた時刻。記録は書き換えない。 */
+  await page.click("#screen-todo .tl-marks");
+  await page.waitForSelector("#screen-todo .tl-done-row", { timeout: 5000 });
   const early = await page.evaluate((id) => {
     const li = document.querySelector(`#screen-todo .tl-done-row[data-todo-id="${id}"]`);
     const t = KN.store.get().todos.find((x) => x.id === id);
     return { time: li.querySelector(".tl-doneat").textContent.trim(), rec: t.time + "/" + t.minutes };
   }, ids.prep);
-  c.check("始まりより前に済ませたら、一覧の行は済ませた時刻（記録はそのまま）",
+  c.check("始まりより前に済ませたら、開いた行は済ませた時刻（記録はそのまま）",
     early.time === "7:33" && early.rec === "09:00/45", JSON.stringify(early));
 
   c.check("評価の言葉を出さない", !/遅れ|予定通り|達成|未達|超過/.test(r.text), r.text);

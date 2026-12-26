@@ -247,12 +247,12 @@ const { open, checker } = require("./lib");
   c.check("行の罫が物差し（9:30 の用事は 9:30 の所・目盛りと同じ）", rule.on && rule.ink === "4" && Math.abs(rule.stop - rule.want) < .1 && Math.abs(rule.noon - rule.wantNoon) < .1 && rule.off > 0, JSON.stringify(rule));
   c.check("目盛りは送っても帯の下に残る", rule.stuck < 1.5, JSON.stringify(rule));
 
-  /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、表の頭の「終日」の行に。押せばその紙。 */
+  /* 今日の面：時刻の無い予定と、何日にもまたがる予定の二日目からは、「終日」の升に。押せばその紙。 */
   const whole = await page.evaluate(async () => {
     const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), scr = document.querySelector("#screen-todo");
     S.addTodo({ title: "展示会", due: "2026-10-23", kind: "event" });
     S.addTodo({ title: "研修", due: "2026-10-22", endDay: "2026-10-24", time: "09:00", kind: "event" });
-    const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row.is-whole")].map((e) => e.textContent.replace(/\s+/g, ""));
+    const rows = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row.is-whole")].map((e) => (e.querySelector(".tl-ico").remove(), e.textContent.replace(/\s+/g, "")));   // 絵（引けない題は頭の一字）は読まない
     const scale = () => [...scr.querySelectorAll(".day-slide:not(.is-peek) .tl-row:not(.is-whole) .item-name")].map((e) => e.textContent.trim());
     scr.querySelector('.seg-btn[data-face="today"]').click(); await wait(700); KN.screens.todo.goDay("2026-10-22"); await wait(900);
     const first = [rows(), scale()];
@@ -262,8 +262,8 @@ const { open, checker } = require("./lib");
     const sheet = document.querySelector(".sheet.is-open"), txt = (s) => sheet.querySelector(s).textContent.replace(/\s+/g, " ").trim();
     return { first, second, end: txt(".js-row-end"), time: txt(".js-row-time") };
   });
-  c.check("初日：出張は終日の行・時刻のある研修は物差しに", whole.first[0].join() === "終日出張〜10/23" && whole.first[1].includes("研修"), JSON.stringify(whole.first));
-  c.check("二日目：出張・研修・展示会とも終日の行（終わりの日つき）", ["終日出張〜10/23", "終日展示会", "終日研修〜10/24"].every((x) => whole.second[0].includes(x)) && !whole.second[1].some((x) => ["出張", "展示会", "研修"].includes(x)), JSON.stringify(whole.second));
+  c.check("初日：出張は終日の升・時刻のある研修は時刻の升に", whole.first[0].join() === "終日出張〜10/23" && whole.first[1].includes("研修"), JSON.stringify(whole.first));
+  c.check("二日目：出張・研修・展示会とも終日の升（終わりの日つき）", ["終日出張〜10/23", "終日展示会", "終日研修〜10/24"].every((x) => whole.second[0].includes(x)) && !whole.second[1].some((x) => ["出張", "展示会", "研修"].includes(x)), JSON.stringify(whole.second));
   c.check("押すと紙。終わりの日と「終日」", /10月23日\(金\)まで ?2日間/.test(whole.end) && whole.time === "終日", JSON.stringify([whole.end, whole.time]));
 
   c.check("エラーなし", !errors.length, errors.join(" / "));

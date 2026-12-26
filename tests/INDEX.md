@@ -22,15 +22,15 @@
 | `text-size.js` | 文字の大きさ（B11）。既定は標準で倍率を書かない、設定の札で特大にすると本文と設定の字が 1.25 倍・読み直しても… |
 | `arrive.js` | 開いたとき満ちる・押した席の絵が応える（2026年9月29日）。 |
 | `arrive-tabs.js` | 開いたときの一拍を四つのタブへ（roadmap-unify の U16）。 |
-| `pill-morph.js` | 押した行の丸薬が紙の頭の丸薬へ伸びる（C2）。 |
+| `pill-morph.js` | 押した升の絵が、紙の頭の絵へ飛ぶ（C2） |
 | `siri-inbox.js` | Siri から買うものへ（D2）。受け箱の名前が買うものに入る・同じ一通を二度足さない（読み直しても）・載っている品物… |
 | `bell.js` | 閉じていても鳴る通知（D1）。中継所へは時刻（数）だけ・題もメモも出ない・古い中継所には本文なしの POST だけ・端… |
 | `tabbar-kb.js` | 下の帯とキーボード（2026年9月27日）。 |
 | `diary-autosave.js` | 日記の紙の自動保存（2026年10月7日、docs/daily.md の「話し続けても、裏へ回っても残す」）。 |
 | `diary-undo.js` | 日記の紙の ↶ ↷（2026年10月26日、docs/daily.md の「取り消す・やり直す」）。 |
 | `close-toast.js` | 書いた先から残す紙を閉じたときの知らせ（2026年10月7日、docs/look.md の「言葉の札」）。 |
-| `timeline-late.js` | 過ぎてもまだの用事は灰の字だけ・手順（残る・畳む）・済ませると下の一覧へ |
-| `timeline-overlap.js` | 重なる用事は列に分け、始まりと終わりを横の線にそろえる。時刻は左の列・4件目から＋n |
+| `timeline-late.js` | 過ぎてもまだの升は灰の字だけ・手順（残る・畳む）・済ませると頭の印へ |
+| `timeline-overlap.js` | 重なり：最中は一件だけ・物差しでは列に。長い題と、狭い升の手順 |
 | `split-items.js` | 一行に並べたものを、分けて入れる（R1）。 |
 | `repeat-scope.js` | くり返しを直すときの範囲（この回だけ＝単発の写しに分かれ記録はその日を飛ばす・元に戻す／以後すべて＝跡は触らない／全部… |
 | `repeat-after.js` | 済ませてから◯日のくり返し（R6）。前半は when-parse の誤読の表（「3日ごと」「2週間ごと」「10日に1回… |
@@ -108,7 +108,7 @@
 | `when-dict.js` | 日付と時刻の入れ方は一つ（roadmap-unify の U8、docs/todo-items.md の「日付と時刻の… |
 | `num-fields.js` | 数の欄は `type="text"`（roadmap-unify の U9）。 |
 | `when-live.js` | やること紙で、打った字の「いつ」を空きを打った時点で欄へ移す（「10:00 病」→ 題は病院・時刻10:00） |
-| `tl-layout.js` | 今日の表の並び・重なりの列と線・高さ⇔時刻・一日の帯（純関数） |
+| `tl-layout.js` | 今日の升の並び・物差しの列と吸いつき・一日の帯（純関数） |
 | `when-fields.js` | 日付と時刻の欄を画面で、欄ごとに（U8）。 |
 | `words.js` | 言葉の札（docs/look.md）。内輪語・もう使わない言い方が画面の字に戻らない。 |
 | `del-rule.js` | 消すときの決まり（roadmap-unify の U11、docs/look.md の「消すとき」）。 |
@@ -167,7 +167,7 @@
 | `glance-view.js` | glance.json を PC で見る（docs/todo-items.md 段4・X29④）。 |
 | `google-import.js` | Google 取り込み：偽の .ics／Tasks.json を読み、UTC→端末の時間・過去は済・読める型は一本／読… |
 | `work-month-face.js` | 月の面（今日｜週｜月）：月で暦が月の段に・予定のある日だけ時刻→名前・締切とまたがる予定・今月のまとめ・暦の月の段に名… |
-| `tl-ops.js` | 今日の表の操作：手順を開く・長押しで運ぶ（刻み・時刻なし）・長さを引く・くり返しの範囲 |
+| `tl-ops.js` | 今日の升の操作：手順を開く・物差しで運ぶ・日付なし・長さを引く・くり返しの範囲 |
 | `note-live.js` | ノートの見たまま（docs/notes-unify.md「書き方：見たまま」の段A）。 |
 | `note-live-table.js` | ノートの見たままの表（docs/notes-unify.md「書き方：見たまま」の段B）。 |
 | `traps.js` | 罠を試験で止める。ブラウザ不要。js/ の起動の道（即時関数・すぐ呼ぶ関数・同期メソッドの引数・Promise の e… |
@@ -186,11 +186,11 @@
 | `backup-notes-only.js` | 記録が空でノートだけある端末でも控えを取る（backup.js の takeNow）。 |
 | `inbox-take.js` | 職場の「足すだけ」受け箱 inbox/（Dropbox は偽）：PC は一件ずつ置くだけで取り込まない・iPhone … |
 | `write-awake.js` | 書いているあいだは画面を消さない（app.js の watchWriting）：欄で Wake Lock を持ち、字が… |
-| `timeline-done-list.js` | 今日の済ませたものは表を出て紙の下の一覧へ。続けて✓ |
-| `timeline-done-rest.js` | 今日の面の並び・入ると送る所：頭に「いま」より上の頁（構4a。帯の裏へ）、済ませたものは下 |
-| `timeline-all-done.js` | 今日の用事をみな済ませたら、いまの線の下に一枚（絵とひとこと） |
+| `timeline-done-list.js` | 今日の済ませたものは板を出て頭の印へ（押すと一行ずつ）。続けて✓ |
+| `timeline-done-rest.js` | 今日の紙の並び（印・板・日付なし）と、入ったとき・済ませたときの送り |
+| `timeline-all-done.js` | 今日の用事をみな済ませたら、いまの所に一枚（絵とひとこと） |
 | `predict.js` | 打つときの予測：やることの前に書いた題の札・変換前の平仮名で漢字の言葉を引く（`js/yomi.js`）・言い切った時… |
-| `timeline-about.js` | 今日の面は一本の表：並び・左の列は時刻か絵・いまの線と駒・太い題は一つ・帯・ほかの日 |
+| `timeline-about.js` | 今日の面は絵の升：並び・大きさ・地の色・いまと次・空き・帯・ほかの日 |
 | `diary-import-tool.js` | 日記の取り込み道具の読む口：.txt（Shift_JIS も）・ジャーナルの zip と .html（写真・地図の字と… |
 | `desk.js` | パソコン・幅の広い画面（840px〜）：帯は窓の背いっぱいの平らな左の列（絵の右に名前の行）・印は縦に滑る・一覧は読む… |
 | `diary-good.js` | よかったこと（docs/thinking.md）：書く紙の帯の札で中身の頭に見えない印 U+2063・吹き… |

@@ -431,14 +431,15 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { const b = document.querySelector(".sheet.is-open .js-close"); if (b) b.click(); }); await wait(600);
   await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
   await tp.evaluate(() => [...document.querySelectorAll(".tl-open")].find((x) => x.textContent.includes("押さえる用事")).click()); await wait(900);
+  await tp.evaluate(() => { KN.notify = Object.assign({}, KN.notify, { supported: () => true, blocked: () => true }); });   // 決まった行の働きは、出る一言で見る（許しの紙は出さない）
   q = await spotOf(".sheet.is-open .js-menu");
   await T("touchStart", q); await wait(500);
   const opened = await menu();
   await trail(q, await spotOf(".note-pop.is-open .note-pop-item", 0));
   const lined = await menu();
   await T("touchEnd"); await wait(600);
-  const star = await tp.evaluate(() => !!document.querySelector(".sheet.is-open .hero-fact.is-fav"));
-  c.check("⋯：押さえたままでも開き、なぞって離した行に決まる（紙は動かない）", opened.n > 3 && lined.over === 0 && (await menu()).n === 0 && star, JSON.stringify({ opened, lined, star }));
+  const said = await tp.evaluate(() => [...document.querySelectorAll(".toast-msg")].map((x) => x.textContent).join());
+  c.check("⋯：押さえたままでも開き、なぞって離した行に決まる（紙は動かない）", opened.n > 3 && lined.over === 0 && (await menu()).n === 0 && /通知がオフ/.test(said), JSON.stringify({ opened, lined, said }));
   await T("touchStart", q); await wait(60); await T("touchEnd"); await wait(500);
   c.check("⋯：ただ押せば、今までどおり開いて残る", (await menu()).n > 3);
   /* 開いた小窓の行から行へ滑らせて選ぶ。触れた行のままなら、その行。 */
