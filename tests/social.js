@@ -1688,6 +1688,9 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("重ねた行を押すと提案の紙が開く", await page.evaluate(() => !!document.querySelector(".sheet .sc-reacts")));
   await page.keyboard.press("Escape");
   await calm(page);
+  const count = () => page.evaluate(() => document.querySelectorAll("#screen-todo .wk-ev.is-social").length), only = [await count()];
+  for (let i = 0; i < 2; i++) { await page.click("#screen-todo .wk-work"); await calm(page); only.push(await count()); }
+  t.check("「仕事」だけのあいだは、週にも重ねない（今日の面と同じ）", only[0] > 0 && only[1] === 0 && only[2] === only[0], only.join());
   await page.click('#screen-todo .seg-btn[data-face="month"]');
   await calm(page);
   const mo = await page.evaluate(() => document.querySelectorAll("#screen-todo .mo .wk-ev.is-social").length);

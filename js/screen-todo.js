@@ -2944,6 +2944,8 @@
   }
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
+  /** 週・月に重ねる social の行事・準備開始日・自分の予定。「仕事」だけのあいだは出さない（今日の面と同じ）。 */
+  const socOn = (from, to) => (KN.socialDaily && !workOnly ? KN.socialDaily.marks(from, to) : new Map());
   /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
      （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
   const wkTile = (o) => html`
@@ -3329,7 +3331,7 @@
     const list = node(html`<div class="mo-list"></div>`);
     const days = new Map();
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) days.set(k, itemsOn(k, open, all, today));
-    const soc = KN.socialDaily ? KN.socialDaily.marks(from, to) : new Map();   // social の行事・準備開始日（重ね）
+    const soc = socOn(from, to);
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
       const rows = days.get(k), dues = duesAt(k, open, today);
       const starts = bands.filter((t) => (t.due < from ? from : t.due) === k);
@@ -3380,7 +3382,7 @@
         return { t, l, a: Math.max(0, ks.indexOf(t.due)), z: t.endDay > w.to ? 6 : ks.indexOf(t.endDay) };
       });
     const n = ends.length, rows = ks.map((k) => itemsOn(k, open, all, today)), dues = ks.map((k) => duesAt(k, open, today));
-    const soc = KN.socialDaily ? KN.socialDaily.marks(ks[0], ks[6]) : new Map();   // social の行事・準備開始日（重ね）
+    const soc = socOn(ks[0], ks[6]);
     tally.ev = (tally.ev || 0) + placed.length + rows.flat().filter((t) => t.kind === "event").length;
     tally.min = (tally.min || 0) + rows.flat().reduce((m, t) => m + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
     // 何も無い日は日付を小さく・行を低く。
