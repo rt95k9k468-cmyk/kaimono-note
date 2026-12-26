@@ -195,7 +195,7 @@
       const up = (p.updates || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
       if (up) bits.push(`近況=${S(up.text)}`);
       const gs = live(ctx.gifts).filter((g) => (g.personIds || []).includes(p.id)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 3);
-      if (gs.length) bits.push("最近の贈答=" + gs.map((g) => `${g.date || "日付なし"} ${g.direction === "received" ? "もらった" : g.direction === "given" ? "あげた" : g.direction === "planned" ? "予定" : "アイデア"} ${S(g.item)}${money(g.amount) ? " " + money(g.amount) : ""}`).join("、"));
+      if (gs.length) bits.push("最近の贈答=" + gs.map((g) => `${g.date || "日付なし"} ${g.direction === "received" ? "もらった" : g.direction === "given" ? "あげた" : g.direction === "planned" ? "予定" : "アイデア"} ${S(g.item || g.occasion)}${money(g.amount) ? " " + money(g.amount) : ""}`).join("、"));
       const last = live(ctx.interactions).filter((x) => (x.personIds || []).includes(p.id) && x.date && x.date <= today).sort((a, b) => b.date.localeCompare(a.date))[0];
       if (last) bits.push(`前回会った日=${last.date}`);
       if ((p.askNext || []).length) bits.push(`次に会ったら=${S(p.askNext.join("・"))}`);
@@ -362,7 +362,7 @@
   function giftsText({ gifts, left }) {
     const v = (x) => String(x == null ? "" : x).replace(/[|｜\n]/g, "／");
     const line = (g) => ["+贈答", `向き=${g.direction === "received" ? "もらった" : "あげた"}`, g.date && `日付=${g.date}`, g.who.length && `相手=${g.who.map(v).join("、")}`,
-      g.house && `家=${v(g.house)}`, `品=${v(g.item)}`, g.amount != null && `金額=${g.amount}`, `行事=${v(g.occasion)}`].filter(Boolean).join(" | ");
+      g.house && `家=${v(g.house)}`, `品=${v(g.item || g.occasion)}`, g.amount != null && `金額=${g.amount}`, `行事=${v(g.occasion)}`].filter(Boolean).join(" | ");
     return ["【取り込み】", ...gifts.map(line), ...(left || []).map((c) => `?要確認 | 内容=${v(c)}`), "【取り込み終わり】"].join("\n");
   }
 

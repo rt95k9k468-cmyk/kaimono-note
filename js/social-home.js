@@ -32,7 +32,8 @@
   /** 一度だけ引く材料。 */
   function gather() {
     const X = G().kit();
-    return { t: X.t, X, all: R().suggestionsOf(S().ruleCtx(), X.t, { all: true, horizon: FAR }), own: G().future(X.t) };
+    const all = R().suggestionsOf(S().ruleCtx(), X.t, { all: true, horizon: FAR }), inCard = KN.socialPlan.carried(() => all);
+    return { t: X.t, X, all, own: G().future(X.t).filter((x) => !inCard(x)) };
   }
 
   /* ---------------- やること ---------------- */

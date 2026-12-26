@@ -43,7 +43,7 @@
   }
 
   /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。 */
-  const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => G().future(KN.util.todayKey()).filter((x) => x.date === day)) : []);
+  const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => { const t = KN.util.todayKey(), inCard = KN.socialPlan.carried(() => R().suggestionsOf(S().ruleCtx(), t, { all: true })); return G().future(t).filter((x) => x.date === day && !inCard(x)); }) : []);
   /** 同じものを、daily の表の行の材料に：{ id, kind, title, sub, icon, time（決めてあれば）, open }。 */
   function plansOn(day) {
     const own = ownOn(day), X = own.length ? G().kit() : null;
