@@ -2049,6 +2049,8 @@
       reorder.js・時間割が受ける）。早く離したぶんは、押した長さを入力の時刻（timeStamp）で測って開く——重い拍に普通の押しが
       長押しに化けない。動いたら送りに譲る。丸は自分の長押しを持つ。 */
   const HOLDS = new WeakSet();   // 自分で受ける器（中の器が受けた指は、外の器は受けない）
+  /** 長押しをよそ（運ぶ手つき）が受ける行。外の器の holdMenu は、この行に時計を回さない。 */
+  const ownHold = (el) => HOLDS.add(el);
   function holdMenu(box) {
     HOLDS.add(box);
     const { HOLD, HOLD_SLOP, PEEK } = KN.gesture, picking = (e) => KN.util.selecting(e);
@@ -3637,7 +3639,7 @@
   }, true);
 
   KN.ui = {
-    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, rowMenus, openRowMenu, holdMenu, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
+    line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, rowMenus, openRowMenu, holdMenu, ownHold, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
     setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
