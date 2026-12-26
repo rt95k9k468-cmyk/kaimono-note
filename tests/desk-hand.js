@@ -310,7 +310,8 @@ async function roundTrip(page, sel, same) {
 
   /* B3：押したものが組み直しで入れ替わっても、カーソルはその場に（ui.js の hold／rehold）。 */
   {
-    const { browser, page, errors } = await open({ viewport: { width: 393, height: 852 } });
+    /* 時計は朝に固定（用事の時刻の前）。昼に回すと「いまの一件」が別の升に立ち、丸の並びが変わる。 */
+    const { browser, page, errors } = await open({ viewport: { width: 393, height: 852 }, before: async (cx, p) => { await p.clock.setFixedTime(new Date(new Date().setHours(8, 0, 0, 0))); } });
     await page.evaluate(() => {
       const S = KN.store, d = KN.util.todayKey();
       ["あ", "い", "う", "え"].forEach((x, i) => S.addTodo({ title: `用事${x}`, due: d, time: `1${i}:00`, minutes: 30 }));
