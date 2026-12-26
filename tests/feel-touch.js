@@ -224,8 +224,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   const seen = (title) => page.evaluate((title) => { const r = [...document.querySelectorAll("#screen-todo .tl-row")].find((x) => x.querySelector(".item-name") && x.querySelector(".item-name").textContent === title);
     return r ? { y: Math.round(r.getBoundingClientRect().top), on: r.querySelector(".check").getAttribute("aria-checked"), ico: r.querySelector(".check svg").innerHTML.length } : null; }, title);
   const wasNext = await seen("用事4"), was3 = await seen("用事3");
-  await tap(bx.x, bx.y, 750);
-  await page.waitForTimeout(500);
+  await tap(bx.x, bx.y, 750);   // 決まるのは 500ms、行が残るのはそこから約1.1秒（app.js の REST）。tap の後ろの 250ms のほかに待つと、混んだとき二度目が間に合わない
   c.check("やることの丸：長押しは −（できなかった）で終わる", JSON.stringify(await stOf("用事3")) === '{"done":true,"skipped":true}', JSON.stringify(await stOf("用事3")));
   const now3 = await seen("用事3"), nowNext = await seen("用事4");
   c.check("やることの丸：長押しした行は − でその場に残り、下の行も動かない", !!now3 && now3.y === was3.y && now3.on === "true" && now3.ico !== was3.ico && nowNext.y === wasNext.y, JSON.stringify({ was3, now3, wasNext, nowNext }));
