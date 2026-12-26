@@ -2965,6 +2965,7 @@ a.btn { text-decoration: none; }
 /* 今日は日付の列を塗る（目が最初に止まる所）。 */
 :is(.wk-day, .mo-date).is-today { background: var(--c-primary-fill); }
 :is(.wk-day, .mo-date).is-today > span { color: var(--c-text-on) !important; }
+:is(.wk-day, .mo-date).is-today:active > span { opacity: var(--press-fade); }
 /* 升：四つで一列、多ければ折り返す——升の数が、その日の量。背は字が決める。押すと紙、升の無い所を押すとその日。 */
 .wk-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--evw, 74px) * var(--fs-k)), 1fr)); gap: 2px; align-content: start; min-width: 0; padding: 5px 0; }
 .wk-evs:empty { padding: 0; }
