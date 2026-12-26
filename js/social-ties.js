@@ -65,7 +65,7 @@
       f.hidden = !!id || kind !== "death" || ![...ids].some((i) => (P.find((p) => p.id === i) || {}).householdId);
       if (!f.hidden) S().pickChips($(".js-mourn"), [{ id: "yes", label: "その家を喪中にする" }, { id: "no", label: "しない" }], () => (mourn ? "yes" : "no"), (v) => { mourn = v === "yes"; }, false);
     };
-    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paint, find: true, add: S().addTo(P) });
+    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paint, find: true, add: { ...S().ADD_PERSON, then: (it) => P.push(it.rec) } });
     paint();
     const read = () => {
       const memo = $(".js-memo").value.trim();
@@ -304,14 +304,14 @@
       const first = (p) => (house && p.householdId === house ? 0 : 1);
       const L2 = [...people].sort((a, b) => first(a) - first(b) || byName(a, b));
       /* 作った人は両方の列に出るよう、手元の一覧へ。 */
-      const add = S().addTo(people);
+      const add = { ...S().ADD_PERSON, then: (it) => people.push(it.rec) };
       S().multiChips($(".js-sou-who"), L2.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), souIds, paintSou, add);
       S().multiChips($(".js-to-who"), L2.filter((p) => toIds.has(p.id) || kidAge(p)).map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), toIds, paintTo, add);
     };
     const paintHouse = () => {
       KN.ui.chipRow($(".js-house"), houses.map((h) => ({ id: h.id, label: h.name })), { activeId: house,
         onPick: (v) => { house = house === v ? null : v; KN.motion.fire("select"); paintHouse(); paintWho(); } });
-      S().addChip($(".js-house"), { ...S().ADD_HOUSE, then: (it) => S().join(houses, it.rec) }, (it) => { house = it.id; paintHouse(); paintWho(); });
+      S().addChip($(".js-house"), { ...S().ADD_HOUSE, then: (it) => houses.push(it.rec) }, (it) => { house = it.id; paintHouse(); paintWho(); });
     };
     paintHouse(); paintWho(); paintSou(); paintTo();
     $(".js-prep").open = !!(d.bookOn || d.fare || (d.packing || []).length || (d.plans || []).length);

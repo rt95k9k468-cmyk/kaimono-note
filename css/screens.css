@@ -5532,18 +5532,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: var(--sp-2) var(--sp-1); border: 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: inherit; font: inherit; font-size: var(--fs-md); text-align: center; overflow-wrap: anywhere; cursor: var(--cur); }
 .sc-add-tile svg { width: var(--ico-col); height: var(--ico-col); }
 .sc-add-tile:active { scale: var(--press-dot); }
-/* 同じ人・同じ家（js/social-same.js）：候補と、統合する二人の行。左の列は項目の字なので、行は言葉の列から右端まで。 */
-.sc-cands { display: flex; flex-direction: column; margin-right: calc(var(--gut) * -1); }
-.sc-cand { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--row-h); padding: var(--sp-2) var(--gut) var(--sp-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; }
-.sc-cand + .sc-cand { border-top: 1px solid var(--c-border); }
-button.sc-cand { cursor: var(--cur); }
-button.sc-cand:active { opacity: var(--press-fade); }
-.sc-cand > .sc-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sc-cand .sc-row-text { font-size: var(--fs-row); font-weight: var(--fw-bold); }
-.sc-cand .sc-tag { font-size: var(--fs-sub); color: var(--c-text-2); }
-.sc-cand > svg { flex: none; color: var(--c-text-3); }
-.sc-cand > .sc-end { flex: none; max-width: 45%; font-size: var(--fs-sub); color: var(--c-text-2); text-align: end; }
-.sc-same .act-ico { inline-size: 40px; display: grid; place-items: center; }
 .sc-form .sc-hint { margin: 0; font-size: var(--fs-sub); color: var(--c-text-2); }
 .sc-form .sc-hint[hidden] { display: none; }
 /* 提案の紙・カードの紙 */

@@ -67,7 +67,6 @@
   /* ---------------- 人・家 ---------------- */
 
   const has = (p, r) => (p.roles || []).includes(r);
-  const twin = (kind, id) => { const to = KN.socialSame.twinOf(kind, id); return to && item("link", `同じ${kind === "people" ? "人" : "家"}を統合`, () => KN.socialSame.mergeSheet(kind, id, to, { hint: true })); };
   const selfOf = () => L().list("people").find((p) => has(p, "self"));
   /** 今日会った：日だけの一件をその場で。くわしくは「編集」から。 */
   const metToday = (id) => !L().list("interactions").some((x) => x.date === today() && (x.personIds || []).includes(id)) && item("users-three", "今日会った", () => {
@@ -87,8 +86,7 @@
     if (me && (me.id === id || (me.householdId && me.householdId === p.householdId))) {
       return [ways(p), news, has(p, "child") && item("quote", "ことばを記録", () => K().wordSheet(L().get("people", id))), wish, last];
     }
-    /* 同じ名の人が居るときだけ「統合」（七つまでなので、近況と入れ替え。いつもは紙の⋯に）。 */
-    return [ways(p), metToday(id), meetAt(ids), give("贈り物を記録", ids), talk(p), twin("people", id) || news, last];
+    return [ways(p), metToday(id), meetAt(ids), give("贈り物を記録", ids), talk(p), news, last];
   });
 
   /* 年賀状・挨拶状の札は、出す・届く月だけ。 */
@@ -102,7 +100,7 @@
       cards && [{ head: "年賀状・挨拶状" }, { cells: V().GREETINGS.filter((c) => cards.includes(c.id)).map((c) => ({ label: c.label, on: !!g[c.id], onPick: () => flip(c) })) }],
       map(h.address), copy(h.address, "住所をコピー"),
       !ours && give("贈り物を記録", { personIds: [], householdId: id }),
-      item("user-plus", "人物を追加", () => S().personSheet(null, { householdId: id })), twin("households", id),
+      item("user-plus", "人物を追加", () => S().personSheet(null, { householdId: id })),
       edit(() => S().houseSheet(id)),
     ];
   });
