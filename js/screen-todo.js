@@ -5152,7 +5152,7 @@
     Object.assign(g.style, { transform: "none", left: `${Math.max(8, Math.min(innerWidth - w - 8, d.x - w / 2)).toFixed(1)}px`, top: `${(d.y - 78).toFixed(1)}px` });
   }
 
-  /** 画面の端まで運んだら、その向きへ送る（指は画面から出られない）。物差しなら物差しを、日付なしの欄の中なら紙を。
+  /** 画面の端まで運んだら、その向きへ送る（指は画面から出られない）。物差しなら物差しを、日付なしの欄の中・週の面なら紙を。
       端に近いほど速く——深く入るほど急いでいる、と読む。送ったあとは狙いを取り直す（中身が指の下で動いたので）。 */
   function edgeScroll(ts) {
     const d = tlDrag;
@@ -5164,6 +5164,17 @@
       const v = !on ? 0 : y < RULE_EDGE && d.y < R.y0 ? y - RULE_EDGE : y > R.h - RULE_EDGE && d.y > R.y0 ? y - R.h + RULE_EDGE : 0;
       const t0 = Math.max(R.min, Math.min(R.max, R.t0 + v / 8 * dt));
       if (v && t0 !== R.t0) { R.t0 = t0; ruleAim(d); }
+    } else if (d.week && d.moved && sc) {
+      /* 見えている帯の中だけ・動かした向きへだけ（上の暦と下のゴミ箱は置く所なので、そこに居るあいだは送らない）。端数は自分で持つ
+         （iPhone は scrollTop を整数に切り捨て、ゆっくりの送りが止まる）。 */
+      const { top, low } = openBand(sc), y = d.y - top, h = low - top;
+      const v = y < 0 || y > h ? 0 : y < RULE_EDGE && d.y < d.y0 ? y - RULE_EDGE : y > h - RULE_EDGE && d.y > d.y0 ? y - h + RULE_EDGE : 0;
+      if (v) {
+        const was = sc.scrollTop;
+        d.sy = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, (d.sy == null ? was : d.sy) + v / 8 * dt));
+        sc.scrollTop = d.sy;
+        if (sc.scrollTop !== was) aim();
+      } else d.sy = null;
     } else if (d.someday && d.moved && sc) {
       const b = sc.getBoundingClientRect();
       const v = d.y < b.top + EDGE_BAND ? -(b.top + EDGE_BAND - d.y) / EDGE_BAND : d.y > b.bottom - EDGE_BAND ? (d.y - (b.bottom - EDGE_BAND)) / EDGE_BAND : 0;
