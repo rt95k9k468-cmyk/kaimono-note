@@ -13,7 +13,7 @@ const DAY = "2026-10-28";
 
 (async () => {
   const c = checker("timeline-done-rest");
-  const { browser, page, errors } = await open({
+  const { browser, page, errors } = await open({ viewport: { width: 390, height: 700 },   // 低い画面で（送りを確かめるだけの長さが要る）
     before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 9, 28, 16, 53)); },
   });
   const ids = await page.evaluate((day) => {
