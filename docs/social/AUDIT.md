@@ -229,7 +229,7 @@
 
 | 段 | 中身 | 主に触る所 | 目安 |
 |---|---|---|---|
-| 段1 | **切り替える**：欄と読む口／紙の行と選ぶ紙・長押し・升の顔／social の各面に出て、どちらの丸でも済む／連絡の目安が数える（済んだ日も、これからの日も） | store.js（門にデータの台本が足される）・screen-todo.js・todo-menus.js・social-log.js・social-home.js・screen-social.js・social-rules.js（interval）・social-ties.js（`meetOf`） | 重い・高 |
+| 段1（済） | **切り替える**：欄と読む口／紙の行と選ぶ紙・長押し・升の顔／social の各面に出て、どちらの丸でも済む／連絡の目安が数える（済んだ日も、これからの日も） | store.js（門にデータの台本が足される）・screen-todo.js・todo-menus.js・social-log.js・social-home.js・screen-social.js・social-rules.js（interval）・social-ties.js（`meetOf`） | 重い・高 |
 | 段2 | **準備を自動でやることに**（上の決まり。出しているあいだ、その行事の行は出さない。週と月は「準備」の印の代わりに、その準備の日へ）／お礼・行事・準備に「日時を決める」→ daily の紙が題・相手・期限入りで開く。その用事そのもの（欄 `of`＝発生の鍵か準備の id）なので、済ませれば両方済み、入っているあいだ「social」の行には出さない／social の時刻つき予定も時刻で知らせる | social-daily.js・screen-social.js（`prepSteps`・`nextPrep` を引く口に）・social-menus.js・social-view.js（`marks`）・notify.js・bell.js・data.md の「送らない」 | 重い・中 |
 | 段3 | **まとめる**：social の＋「やること」・ひとことの用事の形・長押し「やることに追加」を daily の一件（切り替えてある）へ／題から読む（`whoIn`。相手を先に選ぶ・札）／渡す物・帰省への切り替え・「記録する」／`inDaily` は結びの無いときの控えに／screen.md・data.md・todo-items.md。ショートカット・受け箱・AI の用事は結ばない（あとから切り替える） | social-home.js・social-menus.js・social-daily.js・social.js・screen-todo.js | 重い・中 |
 

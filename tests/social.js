@@ -1,7 +1,7 @@
 /* social タブ（docs/social/screen.md・docs/social/data.md）。組ごとに自分で開き、ほかの組に頼らない——同時に回す
    （KN_LANES 本ずつ。既定 3、run-all の中では 2）。一組だけなら `node tests/social.js 記録`。字は架空だけ（個人データを置かない）。
    組：土台（棚・札・＋・設定・読み直し）／人（人と家・関係・グループ・頁・はじめの準備）／贈り物／提案（計算・これから・カレンダー・daily・年賀状）／週と月（daily に重ねる帯・同じ行事は一つ）／
-   記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
+   記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／用事（social に切り替えた やること）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
 const { open, checker } = require("./lib");
 const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 /* 決め打ちの ms で待たず、画面が落ち着くまで待つ（tests/README.md「試験の罠」：狙いの状態を待つ）。
@@ -4430,6 +4430,106 @@ part("仕上げ", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await goFace(page, "home");
   const home = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-next")].map((n) => n.textContent.replace(/\s+/g, "")));
   t.check("一覧の行に次の準備が一つ出る（期限つき）", home.some((x) => x === "準備：架空の準備12/22まで"), JSON.stringify(home));
+});
+
+/* social に切り替えた やること（AUDIT 10節の段1）：記録は daily の一件のまま。 */
+part("用事", { at: [2026, 12, 26] }, async ({ page, t }) => {
+  const L = (fn, a) => page.evaluate(fn, a);
+  /* ---------- 人が居ないうち・切り替えないうち ---------- */
+  const bare = await L(() => { KN.app.showScreen("todo"); const r = KN.store.addTodo({ title: "母に電話", due: "2026-12-26" }); window.ID = { bare: r.id }; return "social" in r; });
+  await L(() => KN.screens.todo.open(ID.bare)); await calm(page);
+  const noRow = await page.$$eval(".sheet .js-row-social", (x) => x.length);
+  t.check("social に人が居なければ、紙にも長押しにも出ない。欄も足さない", !bare && noRow === 0
+    && !(await L(() => JSON.stringify(KN.screens.todo.rowMenu(ID.bare, null)))).includes("social"), JSON.stringify({ bare, noRow }));
+  await page.keyboard.press("Escape"); await calm(page);
+  await L(() => { const S = KN.store, K = S.social, h = K.add("households", { name: "架空の家" }), z = K.add("households", { name: "架空の実家" });
+    const me = K.add("people", { displayName: "架空 太郎", roles: ["self"], householdId: h.id }), mom = K.add("people", { displayName: "架空 和子", roles: ["parent"], householdId: z.id, keepInTouchDays: 30, lastContact: "2026-11-01" });
+    const ken = K.add("people", { displayName: "見本 健", roles: ["friend"] });
+    Object.assign(ID, { h: h.id, z: z.id, me: me.id, mom: mom.id, ken: ken.id }); });
+  await calm(page);
+  const keep = () => L(() => KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), "2026-12-26").some((s) => s.cardId === "interval.keep-in-touch" && s.personId === ID.mom && s.date === "2026-12-26"));
+  const rowsAt = async (f, sel) => { await L((x) => { KN.app.showScreen("social"); KN.screens.social.toFace(x); }, f); await calm(page); return rowsIn(page, sel); };
+  const personRows = async (id, sel) => { await L((x) => { KN.app.showScreen("social"); KN.screens.social.openPerson(ID[x]); }, id); await calm(page); return rowsIn(page, sel); };
+  const has = (xs, w) => xs.filter((x) => x.includes(w)).length;
+  t.check("名のある題を書いただけでは、social のどこにも出ない（連絡の目安もそのまま）", !has(await rowsAt("home", ""), "母に電話") && !has(await personRows("mom", ""), "母に電話") && await keep());
+
+  /* ---------- 紙のスイッチ ---------- */
+  const before = await L(() => JSON.stringify(KN.store.getTodo(ID.bare)));
+  await L(() => { KN.app.showScreen("todo"); KN.screens.todo.open(ID.bare); }); await calm(page);
+  await page.fill(".sheet .js-memo", "x"); await page.fill(".sheet .js-memo", ""); await page.click(".sheet .js-save"); await calm(page);
+  t.check("切り替えずに保存しても、social の欄は付かない", !(await L(() => "social" in KN.store.getTodo(ID.bare))) && !before.includes("social"));
+  await L(() => KN.screens.todo.open(ID.bare)); await calm(page);
+  await page.click(".sheet .js-soc-sw"); await page.click(".sheet .js-soc-who"); await calm(page);
+  await page.click(`.sheet .sc-link .js-who [data-id="${await L(() => ID.mom)}"]`);
+  const occ = await page.$$eval(".sheet .sc-link .js-occ .chip", (x) => x.map((b) => b.dataset.id));
+  await L(() => { const x = [...document.querySelectorAll(".sheet.is-open")].pop(); x.querySelector(".sheet-close, .js-close, [aria-label='閉じる']").click(); }); await calm(page);
+  const said = await page.textContent(".sheet .js-soc-who");
+  await page.click(".sheet .js-save"); await calm(page);
+  const link = await L(() => KN.store.getTodo(ID.bare).social);
+  t.check("紙の「social」を入れて相手を選ぶと、結びは選んだものだけ持つ", said.includes("架空 和子") && JSON.stringify(link) === JSON.stringify({ personIds: [await L(() => ID.mom)] }), JSON.stringify({ said, link }));
+  t.check("選べる行事に お年玉 があり、連絡やお礼は入らない", occ.includes("annual.otoshidama|self") && !occ.some((x) => /interval|gift-received/.test(x || "")), occ.join());
+
+  /* ---------- 各面に一つずつ・daily では二つ並ばない ---------- */
+  await L(() => { const S = KN.store; ID.pre = S.addTodo({ title: "新札を下ろす", due: "2026-12-28", social: { about: "annual.otoshidama|self" } }).id;
+    ID.ev = S.addTodo({ title: "架空の食事会", due: "2026-12-30", time: "18:00", kind: "event", social: { personIds: [ID.ken] } }).id; });
+  await calm(page);
+  const home = await rowsAt("home", ".sc-todo"), plan = await rowsIn(page, ".sc-plans"), person = await personRows("mom", ".sc-ahead"), ken = await personRows("ken", ".sc-ahead");
+  t.check("これから：やることは「やること」に、予定は「今後の予定」に一つずつ", has(home, "母に電話") === 1 && has(home, "新札を下ろす") === 1 && has(plan, "母に電話") === 0 && has(plan, "架空の食事会") === 1 && has(home, "架空の食事会") === 0, JSON.stringify({ home, plan }));
+  t.check("人の頁に出る（相手の人だけ）", has(person, "母に電話") === 1 && has(ken, "架空の食事会") === 1 && has(ken, "母に電話") === 0, JSON.stringify({ person, ken }));
+  await rowsAt("home", ""); await page.click("#screen-social .js-mode"); await calm(page);
+  t.check("カレンダーの今日に一つ", has(await rowsIn(page, ".sc-cal"), "母に電話") === 1);
+  await page.click("#screen-social .js-mode"); await calm(page);
+  await L(() => { const S = KN.screens.social; S.suggSheet(KN.socialRules.suggestionsOf(S.ruleCtx(), "2026-12-26", { all: true }).find((s) => s.cardId === "annual.otoshidama")); }); await calm(page);
+  const inPrep = () => page.$$eval(".sheet .sc-prep .sc-row", (x) => x.map((r) => `${r.querySelector(".sc-row-text").textContent}${r.classList.contains("is-done") ? "済" : ""}`).join());
+  const prep0 = await inPrep();
+  await page.click(".sheet .sc-prep .sc-row .check"); await L(() => new Promise((r) => setTimeout(r, KN.motion.ms("--m-check") + 60))); await calm(page);
+  const prep1 = await inPrep(), doneIt = await L(() => KN.store.getTodo(ID.pre).done);
+  await press(page, "元に戻す");
+  t.check("行事の紙の「準備」に出て、丸で daily も済む。元に戻すで両方戻る", prep0 === "新札を下ろす" && prep1 === "新札を下ろす済" && doneIt && await inPrep() === "新札を下ろす" && !(await L(() => KN.store.getTodo(ID.pre).done)), JSON.stringify({ prep0, prep1, doneIt }));
+  await page.keyboard.press("Escape"); await calm(page);
+  await L(() => KN.app.showScreen("todo")); await calm(page);
+  const board = await page.$$eval("#screen-todo .tl-row, #screen-todo .sd-row", (x) => x.map((r) => r.textContent.replace(/\s+/g, "")).filter((s) => s.includes("母に電話")).length);
+  const face = await page.$eval(`#screen-todo .tl-tile[data-todo-id="${await L(() => ID.bare)}"] .tl-who`, (e) => e.textContent).catch(() => "");
+  const outs = await L(() => { const G = KN.socialLog; return [G.future("2026-12-26"), G.past("2026-12-26"), KN.socialFind.hits("電話").flatMap((g) => g.list), KN.socialFind.hits("電話", { todo: true }).flatMap((g) => g.list)].map((x) => x.filter((y) => y.kind === "todo" || y.title === "母に電話").length).join(); });
+  t.check("daily では一つだけ・升の右下に相手の顔・知らせや .ics が引く既定には入らない", board === 1 && face === "和" && outs === "0,0,0,1", JSON.stringify({ board, face, outs }));
+
+  /* ---------- 済ませる・連絡の目安 ---------- */
+  t.check("日を決めた用事だけで、その人の「連絡」は今日から消える", !(await keep()));
+  await rowsAt("home", "");
+  await tick(page, `#screen-social .sc-todo [data-id="${await L(() => ID.bare)}"] .check`);
+  const done = await L(() => { const r = KN.store.getTodo(ID.bare); return r.done && !!r.doneAt; }), log = await rowsAt("log", ".sc-log");
+  t.check("social の丸で daily の一件が済み、記録へ移る。連絡も消えたまま", done && has(log, "母に電話") === 1 && !has(await rowsAt("home", ".sc-todo"), "母に電話") && !(await keep()), JSON.stringify(log));
+  await L(() => KN.store.toggleTodo(ID.bare)); await calm(page);
+  t.check("daily で未完了に戻すと、social でも戻る", has(await rowsAt("home", ".sc-todo"), "母に電話") === 1 && !has(await rowsAt("log", ".sc-log"), "母に電話"));
+  await L(() => { KN.store.skipTodo(ID.bare); }); await calm(page);
+  t.check("「できなかった」は記録にも連絡の目安にも数えない", !has(await rowsAt("log", ""), "母に電話") && await keep());
+
+  /* ---------- くり返し・複製・この回のみ・統合・読み直し ---------- */
+  const rep = await L(() => { const S = KN.store, G = KN.socialLog, r = S.addTodo({ title: "架空の水やり", due: "2026-12-26", repeat: "daily", social: { householdId: ID.z } }); ID.rep = r.id;
+    S.toggleTodo(r.id);
+    const f = G.future("2026-12-26", { todo: true }).filter((x) => x.rec.title === "架空の水やり").map((x) => x.date), p = G.past("2026-12-26", { todo: true }).filter((x) => x.rec.title === "架空の水やり").length;
+    const undo = S.editRepeating(r.id, { title: "この回だけ" }, null, "this", "2026-12-27"), one = S.get().todos.find((x) => x.title === "この回だけ"), kept = one && one.social && one.social.householdId === ID.z; undo();
+    return { f, p, kept, trace: S.get().todos.filter((x) => x.trace && x.social).length, seen: KN.socialTodo.seen().filter((x) => x.personIds.includes(ID.mom)).map((x) => x.date).sort().join() }; });
+  t.check("くり返しは次の一回だけ・跡は記録に並ばず、連絡の目安には数える（家への用事はその家の人に）", rep.f.join() === "2026-12-27" && rep.p === 0 && rep.trace === 1 && rep.seen.startsWith("2026-12-26"), JSON.stringify(rep));
+  t.check("「この回のみ」に分けても結びが残る", rep.kept === true);
+  const twin = await L(() => { const xs = KN.screens.todo.rowMenu(ID.pre, null).flat(); xs.find((x) => x.label === "複製").onPick(); const two = KN.store.get().todos.filter((x) => x.title === "新札を下ろす"); const r = two.map((x) => (x.social || {}).about).join(); KN.store.removeTodo(two.find((x) => x.id !== ID.pre).id); return r + "|" + ((KN.store.todoTitles().find((x) => x.title === "新札を下ろす") || {}).social || {}).about; });
+  t.check("複製と「前に書いた題」も結びを連れていく", twin === "annual.otoshidama|self,annual.otoshidama|self|annual.otoshidama|self", twin);
+  const merged = await L(() => { const K = KN.store.social, two = K.add("people", { displayName: "見本 けん" }), raw = () => JSON.stringify(KN.store.getTodo(ID.ev).social), a = raw();
+    K.merge("people", ID.ken, two.id, {}); const to = KN.store.todoLink(KN.store.getTodo(ID.ev)).personIds.join() === two.id, same = raw() === a; K.split("people", ID.ken);
+    const back = KN.store.todoLink(KN.store.getTodo(ID.ev)).personIds.join() === ID.ken; K.remove("people", ID.ken);
+    const gone = KN.store.todoLink(KN.store.getTodo(ID.ev)); return { to, same, back, gone: gone && gone.personIds.length === 0 }; });
+  t.check("統合すると残した人へ寄り、記録は一字も変わらない。分け直せば戻る。消した人は相手から落ち、切り替えは残る", merged.to && merged.same && merged.back && merged.gone, JSON.stringify(merged));
+
+  /* ---------- 長押し ---------- */
+  const cell = (id) => L((i) => KN.screens.todo.rowMenu(ID[i], null).flatMap((x) => x.cells || [x]).filter((x) => /social/.test(x.label)).map((x) => { x.onPick(); return `${x.label}${x.on ? "*" : ""}`; }).join(), id);
+  const off = await cell("pre"), had = await L(() => "social" in KN.store.getTodo(ID.pre));
+  await press(page, "元に戻す");
+  const again = await L(() => KN.store.getTodo(ID.pre).social.about), sizes = await L(() => KN.store.get().todos.map((r) => KN.screens.todo.rowMenu(r.id, null).length).join());
+  t.check("長押しで外す・元に戻す。小窓は七つまで", off === "social*" && !had && again === "annual.otoshidama|self" && sizes.split(",").every((n) => +n <= 7), JSON.stringify({ off, had, again, sizes }));
+  const kept = await L(async () => { KN.store.saveNow && KN.store.saveNow(); return KN.store.get().todos.filter((r) => r.social).map((r) => [r.id, JSON.stringify(r.social)].join()).sort().join("|"); });
+  await page.reload(); await calm(page);
+  const now = await L(() => ({ s: KN.store.get().todos.filter((r) => r.social).map((r) => [r.id, JSON.stringify(r.social)].join()).sort().join("|"), n: KN.store.get().todos.filter((r) => !r.social && "social" in r).length }));
+  t.check("読み直しても結びは同じ。結びの無い一件には何も足されない", now.s === kept && !!kept && now.n === 0, JSON.stringify({ kept, now }));
 });
 
 part("時刻", { open: { timezoneId: "Asia/Tokyo" } }, async ({ page, t }) => {
