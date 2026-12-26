@@ -7,8 +7,9 @@ B＝別の候補（m: は Material Symbols rounded fill、ほかは Phosphor Fil
 9 hand-withdraw・13 trophy・14 umbrella-simple・15 snowflake・16 swimming-pool・19 bug・20 fire・23 m:temple_buddhist・26 ear・27 translate・
 28 globe-hemisphere-east・33 lightbulb・35 user-circle・40 tree・42 identification-card・44 m:taunt・46 ticket。
 出来た面（前と並べた。少ない・普通・多い）：`12-today`・`14-week`・`15-month` の `-light`・`-dark`／`13-hand`（押さえる・動かす・離す・長さを引く・小窓の長さの輪）。
+`20-prep-line`：social の準備を、板のすぐ下の一行で見せる形（左から 今の姿・見送り・決めた形・320px・暗い面）。まだ作っていない。
 `19-linger`：居座るものを板から外す案（左から 夜の前・後、休みの中日の前・後、週の前・後）。まだ作っていない（docs/todo-timeline.md「升3」）。
-`18-even`：いまの一件の形（390×844 の多い日。左から 今の姿・案A・案B）。まだ作っていない。
+`18-even`：いまの一件の形（390×844 の多い日。左から 今の姿・案A・案B。**案A に決定**）。まだ作っていない。
 `17-low-band`：いまの姿（左から 390×844 の普通・多い・多い（暗い面）、375×667 の普通）。
 `16-small`：上の二枚を小さくする案（左三つ 390×844 の多い日・右三つ 375×667 の普通の日。前・案1・案2。**案2 に決定**——`12-today` は、いま・次が大きかったころの姿）。
 手つきの見本（升で時刻・長さを変える。**案1 に決定**）：`09-hand-1`＝案1 物差し・`10-hand-2`＝案2 重ねる・`11-hand.html`＝指で触れる一枚（偽の用事だけ。保存に触れない）。
