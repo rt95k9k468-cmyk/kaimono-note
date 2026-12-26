@@ -939,17 +939,18 @@
     return sec;
   }
 
-  /** 実家・親戚（家の行、家の無い親戚）→ グループ（人数の多い順）→ 友人・知人。一人は一度だけ、わが家は出ない。 */
+  /** 実家・親戚（家の行、家の無い親戚）→ グループ（人数の多い順）→ 友人・知人 → 未分類（家も間柄も選ばずに足した人）。一人は一度だけ、わが家は出ない。 */
   function othersParts(ctx) {
     const seen = new Set(familyOf(ctx).map((p) => p.id)), out = [], me = ctx.G.self;
     const take = (list) => { list = list.filter((p) => !p.deathDate && !seen.has(p.id)); list.forEach((p) => seen.add(p.id)); return list; };
     const mine = (h) => ctx.P.some((p) => p.householdId === h.id && (hasRole(p, "self") || hasRole(p, "spouse")));
     const kin = ctx.H.filter((h) => !mine(h)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).map((h) => houseRow(h, ctx, take(ctx.P.filter((p) => p.householdId === h.id))));
-    kin.push(...take(me ? ctx.P.filter((p) => KN.social.kin(ctx.P, me.id, p.id, ctx.G)) : []).sort(byFamily).map((p) => personRow(p, ctx)));
+    kin.push(...take(ctx.P.filter((p) => p.tie === "kin" || (me && KN.social.kin(ctx.P, me.id, p.id, ctx.G)))).sort(byFamily).map((p) => personRow(p, ctx)));
     if (kin.length) out.push(plainPart("実家・親戚", rowsOf(kin)));
     const part = (title, list) => { list = take(list).sort(byFamily); if (list.length) out.push(plainPart(title, rowsOf(list.map((p) => personRow(p, ctx))))); };
     groupsOf(ctx.P).forEach(([g]) => part(g, ctx.P.filter((p) => (p.groups || []).includes(g))));
-    part("友人・知人", ctx.P);
+    part("友人・知人", ctx.P.filter((p) => p.tie !== "none"));
+    part("未分類", ctx.P);
     return out;
   }
 
@@ -1040,7 +1041,7 @@
       w.firstChild.addEventListener("click", () => houseSheet(null));
       w.lastChild.addEventListener("click", () => KN.socialIo.bulkSheet());
       return w; };
-    list.append(familyPart(ctx), ...othersParts(ctx), adds());
+    list.append(...KN.socialSame.pairsPart(ctx.fo), familyPart(ctx), ...othersParts(ctx), adds());
     return wrap;
   }
 
@@ -1141,6 +1142,7 @@
   function personPage() {
     const p = L().get("people", pid);
     if (!p) return null;
+    pid = p.id;   // 統合した人の頁なら、残した人の頁に
     const X = KN.socialLog.kit(pid), t = X.t, P = X.fo.people, H = X.fo.houses, V = KN.social, G = V.graph(P), h = H.find((x) => x.id === p.householdId);
     const ctx = { P, H, G, today: t, fo: X.fo };
     const w = node(html`<div class="sc-person"></div>`), b = birthNext(p, t), age = ageLine(p, t), reach = reachPart(p, h);
@@ -1191,6 +1193,7 @@
   function housePage() {
     const h = L().get("households", hid);
     if (!h) return null;
+    hid = h.id;
     const X = KN.socialLog.kit(), t = X.t, P = X.fo.people, me = P.find((p) => hasRole(p, "self")), ours = !!me && me.householdId === h.id;
     const ms = P.filter((p) => p.householdId === h.id).sort(byFamily), ids = new Set(ms.map((p) => p.id));
     const w = node(html`<div class="sc-house"></div>`), put = (sec) => { if (sec) w.append(sec); };
@@ -1227,24 +1230,41 @@
         activeId: get(),
         onPick: (id) => { set(none && get() === id ? null : id); KN.motion.fire("select"); paint(); },
       });
-      if (add) addChip(host, add, (it) => { items.push(it); set(it.id); paint(); });
+      if (add) addChip(host, add, (it) => { join(items, it); set(it.id); paint(); });
     };
     paint();
   }
-  /* 候補に無い人・家を、紙を閉じずにその場で作る（作り直しに戻らせない）。名前だけで作り、くわしくは後でその人・家の紙で。
-     作るのは「追加」を押した時（外の紙をキャンセルしても残る）。 */
-  const newHouse = (name) => { const r = L().add("households", { name, region: L().settings().region, owner: "both" }); return { id: r.id, label: r.name, rec: r }; };
-  const newPerson = (name, more) => { const r = L().add("people", { displayName: name, aliases: [], roles: [], relations: [], ...(more || {}) }); return { id: r.id, label: r.displayName, rec: r }; };
-  const ADD_HOUSE = { what: "家", make: newHouse }, ADD_PERSON = { what: "人物", make: newPerson };
-  /** 札の列に「＋追加」を一つ（first なら頭に）。名前を訊いて make で作り、then（呼び手の手元の一覧へ）→ done（選んで塗り直す）。 */
-  function addChip(host, { what, make, then, first }, done) {
+  /* 候補に無い人・家を、紙を閉じずにその場で作る（作り直しに戻らせない）。名前とどこの人だけで作り、くわしくは後でその人・家の紙で。
+     作った物は、開いている紙の控え（box）に入る：紙をキャンセルすれば外し、保存のあとの「元に戻す」でも一緒に外す。 */
+  const boxes = [];
+  let before = null;   // 書きかけから戻した紙の控え（madeBefore → 次の madeBox）
+  const madeBefore = (xs) => { before = Array.isArray(xs) ? xs : null; };
+  function madeBox() {
+    const b = { xs: before || [], drop: () => b.xs.splice(0).forEach(([k, id]) => L().remove(k, id)),
+      /* 紙が閉じた：keep が無ければ外す。"up" は下の紙の控えへ渡す。 */
+      end(keep) { const i = boxes.indexOf(b); if (i >= 0) boxes.splice(i, 1); if (!keep) b.drop(); else if (keep === "up" && boxes.length) boxes[boxes.length - 1].xs.push(...b.xs); } };
+    before = null;
+    boxes.push(b);
+    return b;
+  }
+  const made = (kind, r) => { if (boxes.length) boxes[boxes.length - 1].xs.push([kind, r.id]); return r; };
+  const newHouse = (name, more) => { const r = made("households", L().add("households", { name, region: L().settings().region, owner: "both", ...(more || {}) })); return { id: r.id, label: r.name, rec: r }; };
+  const newPerson = (name, more) => { const r = made("people", L().add("people", { displayName: name, aliases: [], roles: [], relations: [], ...(more || {}) })); return { id: r.id, label: r.displayName, rec: r }; };
+  const ADD_HOUSE = { what: "家", kind: "households" }, ADD_PERSON = { what: "人物", kind: "people" };
+  /** 手元の一覧へ、まだ居なければ（＋の候補から居る人を選ぶことがある）。 */
+  const join = (list, it) => { if (!list.some((x) => x.id === it.id)) list.push(it); };
+  /** 相手を選ぶ紙の＋：作った（選んだ）人を紙の手元の一覧 P へ。 */
+  const addTo = (P, more) => ({ ...ADD_PERSON, then: (it) => join(P, it.rec), ...more });
+  /** 札の列に「＋追加」を一つ（first なら頭に）。人・家（kind）は js/social-same.js の紙で（候補・どこの人）、ほかは名前を訊いて make で作り、
+      then（呼び手の手元の一覧へ）→ done（選んで塗り直す）。 */
+  function addChip(host, { what, kind, label = "追加", make, then, first, extra, place, skip }, done) {
     const row = host.querySelector(".chip-row") || host.appendChild(node(html`<div class="chip-row"></div>`));
     if (row.querySelector(".js-new")) return;
-    const b = node(html`<button type="button" class="chip js-new">${icon("plus")}追加</button>`);
+    const b = node(html`<button type="button" class="chip js-new">${icon("plus")}${label}</button>`);
     b.addEventListener("click", async () => {
-      const name = await KN.ui.prompt({ title: `${what}を追加`, label: "名前", okLabel: "追加" });
-      if (!name) return;
-      const it = make(name);
+      const name = kind ? null : await KN.ui.prompt({ title: `${what}を追加`, label: "名前", okLabel: "追加" });
+      const it = kind ? await KN.socialSame.addSheet(kind, { what, extra, place, skip }) : name && make(name);
+      if (!it) return;
       KN.motion.fire("save");
       if (then) then(it);
       done(it);
@@ -1270,26 +1290,41 @@
   function carrying(also, fn) { carry = also || null; try { return fn(); } finally { carry = null; } }
   /** 紙を開き、保存で kind に書く（write があればそれで。戻す関数を返す）。after は一緒に書くもの（同じく戻す関数を返す）。保存のあと「元に戻す」。 */
   function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu, draft }) {
+    const twin = !id && !write && (kind === "people" || kind === "households"), box = madeBox();
+    let saved = false;
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
     const foot = okFoot();
     /* 続けて：保存して、同じ向き・きっかけ・日の次の一件の紙へ（新しく入れるときだけ）。 */
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch, draft: draft && { kind: "social", id: () => [kind, id || null, draft()] },
-      menu: menu || (was && !nodel ? KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h }) : null) });
-    function submit(next) {
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
+      menu: menu || (was && !nodel ? [...(kind === "people" || kind === "households" ? KN.socialSame.menuOf(kind, id, () => { h.tryClose(); return !h.el.classList.contains("is-open"); }) : []),
+        ...KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h })] : null) });
+    /* 新しい人・家は、同じ名が居れば保存の前に訊く（js/social-same.js）。閉じれば紙に戻る。 */
+    async function submit(next) {
+      if (h.el.dataset.asking) return;
       const rec = read();
       if (!rec) return;
+      const q = twin && KN.socialSame.check(kind, rec);
+      if (!q) { commit(rec, next); return; }
+      h.el.dataset.asking = "1";
+      const r = await q;
+      delete h.el.dataset.asking;
+      if (r) commit(r.use ? rec : { ...rec, ...r.more }, next, r.use);
+    }
+    function commit(rec, next, use) {
+      saved = true;
       h.close();
       KN.motion.fire("save");
       let undo, now = rec;
       if (write) undo = write(rec);
+      else if (use) ({ now, undo } = KN.socialSame.into(kind, use, rec));
       else if (was) { const back = undoPatch(was, rec); now = L().update(kind, id, rec); undo = () => L().update(kind, id, back); }
       else { now = L().add(kind, rec); undo = () => L().remove(kind, now.id); }
       const more = after ? after(now) : null;
       if (!was) tail.forEach((x) => x.save());
-      KN.ui.toast(isNew ? "追加しました" : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });
+      KN.ui.toast(isNew && !use ? "追加しました" : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); box.drop(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });
       if (isNew && next === true) again(rec);
     }
     /* 改行は次の欄へ、見えている最後の欄で保存。 */
@@ -1347,8 +1382,8 @@
   /** 人の紙。preset は新しく作るときの既定（{ householdId, roles }）。 */
   function personSheet(id, preset) {
     const d = (id && L().get("people", id)) || { displayName: "", aliases: [], roles: [], relations: [], ...(preset || {}) };
-    const P = L().list("people"), H = L().list("households");
-    let sex = d.sex || null, hh = d.householdId || null;
+    const P = L().list("people");
+    let sex = d.sex || null, hh = KN.socialSame.placeAt(d);
     const own = ROLES.map((r) => r.id);
     let role = (d.roles || []).find((r) => own.includes(r)) || null;
     /* 自分と妻は一人ずつ。ほかの人が持っていれば出さない。 */
@@ -1361,7 +1396,7 @@
           <input class="input js-kana" value="${d.kana || ""}" autocomplete="off" enterkeyhint="next"></label>
         <label class="field"><span class="field-label">誕生日</span>
           <input class="input js-birth" value="${birthText(d)}" placeholder="2020/4/1・4/1" autocomplete="off" enterkeyhint="next"></label>
-        <div class="field is-wrap"><span class="field-label">家</span><div class="js-house"></div></div>
+        <div class="field is-wrap"><span class="field-label">どこの人</span><div class="js-house"></div></div>
         <label class="field"><span class="field-label">グループ</span>
           <input class="input js-groups" value="${(d.groups || []).join("、")}" autocomplete="off" enterkeyhint="next"></label>
         <div class="js-gpick" hidden></div>
@@ -1401,7 +1436,7 @@
     $(".js-reach").open = !!(d.contacts || []).length;
     $(".js-rel-more").open = !id || !!(d.sex || (d.roles || []).length || (d.aliases || []).length || (d.relations || []).length);
     pickChips($(".js-sex"), SEXES, () => sex, (v) => { sex = v; paintLinks(); });
-    pickChips($(".js-house"), H.map((x) => ({ id: x.id, label: x.name })), () => hh, (v) => { hh = v; }, true, ADD_HOUSE);
+    KN.socialSame.placeChips($(".js-house"), () => hh, (v) => { hh = v; });
     pickChips($(".js-role"), roles, () => role, (v) => { role = v; paintLinks(); });
     const keepRoles = (d.roles || []).filter((r) => !own.includes(r));
     const roleList = () => (role ? [...keepRoles, role] : keepRoles);
@@ -1441,7 +1476,7 @@
       const link = (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; KN.motion.fire("select"); paintKind(); paintLinks(); };
       KN.ui.chipRow(host, cand.map((p) => ({ id: p.id, label: p.displayName })), { activeId: null, onPick: link });
       /* 人の多い横送りの列なので、作る口は頭に。 */
-      addChip(host, { ...ADD_PERSON, first: true, then: (it) => { P.push(it.rec); nameOf.set(it.id, it.label); } }, (it) => link(it.id));
+      addChip(host, addTo(P, { first: true, skip: () => [me, ...linked], then: (it) => { join(P, it.rec); nameOf.set(it.id, it.label); } }), (it) => link(it.id));
     }
     const paintKind = () => pickChips($(".js-kind"), KINDS, () => kind, (v) => { kind = v; paintLinks(); });
     paintKind();
@@ -1452,12 +1487,12 @@
       if (!name) { $(".js-name").focus(); return null; }
       const birth = KN.social.parseBirth($(".js-birth").value);
       if (!birth) { $(".js-birth").focus(); KN.ui.toast("誕生日を読み取れませんでした"); return null; }
-      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, householdId: hh, roles: roleList(),
+      return { displayName: name, kana: $(".js-kana").value.trim(), ...birth, sex, ...KN.socialSame.placeRec(hh, !id), roles: roleList(),
         aliases: words($(".js-alias").value), groups: words($(".js-groups").value), relations: rels,
         ...tasteRead(d, $), ...ties.read(), ...((d.contacts || []).length || REACH.some(([k]) => $(`.js-c-${k}`).value.trim()) ? { contacts: reachRead(d, $) } : {}) };
     };
     return formSheet({ kind: "people", id, title: id ? d.displayName : "人物を追加", body, read, first: $(".js-name"),
-      watch: () => JSON.stringify(rels), draft: () => ({ ...preset, sex, householdId: hh, roles: roleList(), relations: rels }) });
+      watch: () => JSON.stringify(rels), draft: () => ({ ...preset, sex, ...KN.socialSame.placeRec(hh, false), roles: roleList(), relations: rels }) });
   }
 
   /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
@@ -1526,7 +1561,7 @@
       row.append(b);
     }
     host.replaceChildren(row);
-    if (add) addChip(host, add, (it) => { items.push(it); picked.add(it.id); multiChips(host, items, picked, onChange, add); if (onChange) onChange(); });
+    if (add) addChip(host, add, (it) => { join(items, it); picked.add(it.id); multiChips(host, items, picked, onChange, add); if (onChange) onChange(); });
   }
 
   /** 最近の贈り物に出た相手・行事（新しい順・重ならない・n 件）。無ければ空。 */
@@ -1582,7 +1617,7 @@
       }
       host.replaceChildren(...kids);
       if (add) addChip(host, add, (it) => {
-        items.push(it);
+        join(items, it);
         if (picked) picked.add(it.id); else set(it.id);
         if (onChange) onChange();
         paint();
@@ -1863,7 +1898,7 @@
     $(".js-item").addEventListener("change", paintKnow);
     /* 家：相手を選ぶと家は相手から決まるので、相手が空のとき（家ぐるみの贈り物）だけ出す。 */
     const paintHouseF = () => { $(".js-house-f").hidden = ids.size > 0; paintKnow(); };
-    fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true, add: { ...ADD_PERSON, then: (it) => P.push(it.rec) } });
+    fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true, add: addTo(P) });
     pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; paintKnow(); }, true, ADD_HOUSE);
     paintWay(); paintHouseF();
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId || (id && (nameOn !== "couple" || wallet !== "shared")));
@@ -2012,7 +2047,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, ADD_HOUSE, ADD_PERSON, newPerson, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
+    withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec };
 })();

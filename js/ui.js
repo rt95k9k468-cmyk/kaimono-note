@@ -833,7 +833,7 @@
       const before = new Set(toasts);
       if (btn) btn.click();
       setTimeout(() => {
-        if (isClosed()) return;
+        if (isClosed() || el.dataset.asking) return;   // 保存が問い（同じ人ですか）を出しているあいだは、重ねて訊かない
         const why = [...toasts].find((t) => !before.has(t) && !t.acts);   // 「お店を選んでください」などは、この問いの裏に隠れて読めなかった
         if (why) why.drop();
         /* 「捨てる」ほうを ok に：confirm は流された（外を押した・Escape）ときに false を返し、紙は開いたまま＝安全側。 */

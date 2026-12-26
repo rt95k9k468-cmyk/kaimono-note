@@ -5560,12 +5560,125 @@
   const socialArr = (kind) => ((state.social || {})[kind]) || [];
   function socialList(kind, opts) {
     socialShelf(kind);
-    const a = socialArr(kind);
-    return socialCopy(opts && opts.all ? a : a.filter((x) => !x.deletedAt));
+    const all = !!(opts && opts.all), a = socialArr(kind), m = socialMoved();
+    const xs = socialCopy(all ? a : a.filter((x) => !x.deletedAt));
+    if (!m.size || kind === "ai") return xs;
+    const moved = new Set(), out = xs.map((x) => { const y = socialMove(x, m); if (y.hit) moved.add(x.id); return y.rec; });
+    /* 寄せて鍵が重なった準備・提案は、新しいほうだけ。 */
+    const key = SOCIAL_KEY[kind];
+    if (all || !key || !moved.size) return out;
+    const top = new Map();
+    for (const x of out) { const k = x[key], was = k && top.get(k); if (k && (!was || String(x.updatedAt) >= String(was.updatedAt))) top.set(k, x); }
+    const hit = new Set(out.filter((x) => moved.has(x.id)).map((x) => x[key]));
+    return out.filter((x) => !x[key] || !hit.has(x[key]) || top.get(x[key]) === x);
   }
   function socialGet(kind, id) {
     socialShelf(kind);
-    return socialCopy(socialArr(kind).find((x) => x.id === id));
+    const m = socialMoved(), x = socialCopy(socialArr(kind).find((y) => y.id === (m.get(id) || id)));
+    return x && m.size && kind !== "ai" ? socialMove(x, m).rec : x;
+  }
+
+  /* ---- 統合（docs/social/data.md「統合」） ----
+     同じ人・家が二つあるとき、片方に行き先 mergedInto と消した印を付ける。贈り物・予定・準備ほかの記録は一字も書き換えず、
+     読む口（上の二つ）だけが、その id を残したほうへ寄せて返す。だから分け直せば元どおり。ai の棚は寄せない（元に戻す の控えなので）。 */
+  const SOCIAL_KEY = { playbooks: "key", suggestions: "occurrenceKey" };
+  const socialSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** 統合した id → 残した id（続けて統合したら終わりまで）。残した先が無ければ寄せない。 */
+  function socialMoved() {
+    const m = new Map();
+    for (const k of ["people", "households"]) for (const x of socialArr(k)) if (x.deletedAt && x.mergedInto) m.set(x.id, x.mergedInto);
+    if (!m.size) return m;
+    const ids = new Set(["people", "households"].flatMap((k) => socialArr(k).map((x) => x.id))), out = new Map();
+    for (const id of m.keys()) {
+      const seen = new Set([id]);
+      let to = m.get(id);
+      while (m.has(to) && !seen.has(to)) { seen.add(to); to = m.get(to); }
+      if (!seen.has(to) && ids.has(to)) out.set(id, to);
+    }
+    return out;
+  }
+  /** 一件（写し）の中の id を寄せる。鍵の中の「p:<id>」「h:<id>」も。寄せて重なった並びは一つに（人ごとの行は、品を「、」で、額は足して）。 */
+  function socialMove(x, m) {
+    if (x.deletedAt && x.mergedInto) return { rec: x, hit: false };
+    let hit = false;
+    const swap = (s) => {
+      const t = m.get(s) || (s.includes(":") ? s.replace(/\b([ph]):([^|+]+)/g, (a, k, id) => (m.has(id) ? `${k}:${m.get(id)}` : a)) : s);
+      if (t !== s) hit = true;
+      return t;
+    };
+    const idOf = (o) => (o && typeof o === "object" ? o.personId || o.toPersonId || o.childId || null : null);
+    const walk = (v) => {
+      if (typeof v === "string") return swap(v);
+      if (!v || typeof v !== "object") return v;
+      if (!Array.isArray(v)) { for (const k of Object.keys(v)) v[k] = walk(v[k]); return v; }
+      const ids = v.map(idOf), out = v.map(walk);
+      if (out.some((y, i) => typeof y === "string" && y !== v[i])) return [...new Set(out)];
+      if (!ids.some((id, i) => id && id !== idOf(out[i]))) return out;
+      const by = new Map(), rows = [];
+      for (const y of out) {
+        const id = idOf(y), was = id && by.get(id);
+        if (!was) { if (id) by.set(id, y); rows.push(y); continue; }
+        for (const [k, z] of Object.entries(y)) {
+          if (was[k] == null || was[k] === "") was[k] = z;
+          else if (k === "amount" && typeof z === "number" && typeof was[k] === "number") was[k] += z;
+          else if (k === "item" && z && was[k] !== z) was[k] = `${was[k]}、${z}`;
+        }
+      }
+      return rows;
+    };
+    const id = x.id;
+    walk(x);
+    x.id = id;
+    if (Array.isArray(x.relations)) x.relations = x.relations.filter((r) => !r || r.toPersonId !== id);
+    return { rec: x, hit };
+  }
+  /** from を into へ統合する。patch は残すほうへ足す欄だけ（何が変わったかは mergeBack に控え、分け直すときに戻す）。 */
+  function socialMerge(kind, from, into, patch) {
+    if (!["people", "households"].includes(kind) || !from || from === into) return null;
+    const sh = socialShelf(kind);
+    let out = null;
+    update((st) => {
+      const a = st.social[kind], at = (id) => a.findIndex((x) => x.id === id && !x.deletedAt), i = at(from), j = at(into);
+      if (i < 0 || j < 0) return;
+      const now = new Date().toISOString(), p = JSON.parse(JSON.stringify(patch || {})), back = {};
+      for (const k of ["id", "createdAt", "updatedAt", "deletedAt", "mergedInto", "mergeBack"]) delete p[k];
+      for (const k of Object.keys(p)) back[k] = { was: a[j][k], now: p[k] };   // 無かった欄は was なし（分け直すと欄ごと消える）
+      a[j] = socialRec({ ...a[j], ...p, updatedAt: now }, sh, now);
+      a[i] = socialRec({ ...a[i], mergedInto: into, mergeBack: JSON.parse(JSON.stringify(back)), deletedAt: now, updatedAt: now }, sh, now);
+      out = socialCopy(a[j]);
+    });
+    return out;
+  }
+  /** 分け直す：id（統合して隠れたほう）を戻し、残したほうへ足した分を外す。統合のあとで直した欄はそのまま。 */
+  function socialSplit(kind, id) {
+    const sh = socialShelf(kind);
+    let out = null;
+    update((st) => {
+      const a = st.social[kind], i = a.findIndex((x) => x.id === id && x.deletedAt && x.mergedInto);
+      if (i < 0) return;
+      const now = new Date().toISOString(), j = a.findIndex((x) => x.id === a[i].mergedInto), back = a[i].mergeBack || {};
+      if (j >= 0) {
+        const p = {};
+        for (const [k, b] of Object.entries(back)) {
+          const cur = a[j][k];
+          if (socialSame(cur, b.now)) p[k] = b.was;
+          else if (Array.isArray(cur) && Array.isArray(b.now)) {
+            const had = new Set((Array.isArray(b.was) ? b.was : []).map((x) => JSON.stringify(x))), more = new Set(b.now.map((x) => JSON.stringify(x)).filter((x) => !had.has(x)));
+            p[k] = cur.filter((x) => !more.has(JSON.stringify(x)));
+          }
+        }
+        a[j] = socialRec({ ...a[j], ...p, updatedAt: now }, sh, now);
+      }
+      const { mergedInto, mergeBack, ...own } = a[i];
+      a[i] = socialRec({ ...own, deletedAt: null, updatedAt: now }, sh, now);
+      out = socialCopy(a[i]);
+    });
+    return out;
+  }
+  /** その人・家へ統合した一件ずつ（生の形。統合した順）。 */
+  function socialMerged(kind, id) {
+    socialShelf(kind);
+    return socialCopy(socialArr(kind).filter((x) => x.deletedAt && x.mergedInto === id).sort((a, b) => String(a.deletedAt).localeCompare(String(b.deletedAt))));
   }
   function socialAdd(kind, rec) {
     const sh = socialShelf(kind), now = new Date().toISOString();
@@ -5588,12 +5701,18 @@
     return out;
   }
   function socialUpdate(kind, id, patch) {
-    const p = { ...(patch || {}) };
+    const p = { ...(patch || {}) }, m = kind === "ai" ? null : socialMoved();
     delete p.deletedAt;
+    if (m && m.size) {
+      id = m.get(id) || id;
+      /* 寄せて見せた字のまま返ってきた欄は書かない（元の id を残す。分け直すと元どおり）。 */
+      const raw = socialArr(kind).find((x) => x.id === id), seen = raw && socialMove(socialCopy(raw), m).rec;
+      if (raw) for (const k of Object.keys(p)) if (!socialSame(raw[k], seen[k]) && socialSame(p[k], seen[k])) delete p[k];
+    }
     return socialPut(kind, id, (was) => ({ ...was, ...p }));
   }
   function socialRemove(kind, id) { return socialPut(kind, id, (was, now) => ({ ...was, deletedAt: now })); }
-  function socialRestore(kind, id) { return socialPut(kind, id, (was) => ({ ...was, deletedAt: null })); }
+  function socialRestore(kind, id) { return socialPut(kind, id, ({ mergedInto, mergeBack, ...was }) => ({ ...was, deletedAt: null })); }
   function socialSettings() { return socialCopy(socialSettingsOf((state.social || {}).settings)); }
   function setSocialSettings(patch) {
     let out = null;
@@ -5888,7 +6007,7 @@
     exportJSON, importJSON, importBackup, inspectBackup, countsOf, reset, loadSample,
     social: {
       shelves: () => Object.keys(socialShelves()), list: socialList, get: socialGet, add: socialAdd,
-      update: socialUpdate, remove: socialRemove, restore: socialRestore,
+      update: socialUpdate, remove: socialRemove, restore: socialRestore, merge: socialMerge, split: socialSplit, merged: socialMerged,
       settings: socialSettings, setSettings: setSocialSettings,
     },
   };

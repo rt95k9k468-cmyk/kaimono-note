@@ -168,6 +168,9 @@
   const field = (label, cls, ph, extra) => html`<label class="field"><span class="field-label">${label}</span>
     <input class="input ${cls}" ${ph ? html`placeholder="${ph}"` : ""} autocomplete="off" enterkeyhint="next" ${extra || ""}></label>`;
 
+  /** 足す前に同じ名の人・家を訊く（js/social-same.js）。居なければ { more: {} }、閉じたら null。 */
+  const sameOr = async (kind, rec) => { const q = KN.socialSame.check(kind, rec); return q ? q : { more: {} }; };
+
   /** わが家の家の id（無ければ作る）。 */
   function homeId() {
     const f = family(L().list("people"));
@@ -201,8 +204,10 @@
       if (!b) { $(".js-b").focus(); KN.ui.toast("誕生日を読み取れませんでした"); return false; }
       if (!name) { if (role === "self" && !rec) { $(".js-n").focus(); return false; } return true; }
       let id;
+      const one = { displayName: name, sex, roles: [role], ...b }, r = rec ? null : await sameOr("people", one);
+      if (!rec && !r) return false;
       if (rec) { L().update("people", rec.id, { displayName: name, sex, ...(b.birthDate || b.birthMonthDay || !birth ? b : {}) }); id = rec.id; }
-      else id = L().add("people", { displayName: name, sex, roles: [role], householdId: homeId(), ...b }).id;
+      else id = r.use ? KN.socialSame.into("people", r.use, { ...one, householdId: homeId() }).now.id : L().add("people", { ...one, householdId: homeId(), ...r.more }).id;
       await putPhoto("people", id, blob);
       KN.motion.fire("save");
       return true;
@@ -233,12 +238,17 @@
     if (h) $(".js-h").value = h.name || "";
     const inside = h ? P.filter((p) => p.householdId === h.id) : [];
     if (inside.length) $(".js-p").placeholder = inside.map((p) => p.displayName).join("・");
-    function save() {
+    async function save() {
       const name = $(".js-h").value.trim(), who = $(".js-p").value.trim();
       if (!name && !who) return true;
       if (!name) { $(".js-h").focus(); return false; }
-      const id = h ? (name !== h.name && L().update("households", h.id, { name }), h.id) : L().add("households", { name, region: L().settings().region, owner }).id;
-      KN.socialIo.splitNames(who.replace(/[・･]/g, "、")).forEach((n) => L().add("people", { displayName: n, householdId: id }));
+      const r = h ? { use: h } : await sameOr("households", { name });
+      if (!r) return false;
+      const id = h ? (name !== h.name && L().update("households", h.id, { name }), h.id) : r.use ? L().update("households", r.use.id, { owner }).id : L().add("households", { name, region: L().settings().region, owner, ...r.more }).id;
+      for (const n of KN.socialIo.splitNames(who.replace(/[・･]/g, "、"))) {
+        const one = { displayName: n, householdId: id }, q = await sameOr("people", one);
+        if (q && q.use) KN.socialSame.into("people", q.use, one); else if (q) L().add("people", { ...one, ...q.more });
+      }
       KN.motion.fire("save");
       return true;
     }

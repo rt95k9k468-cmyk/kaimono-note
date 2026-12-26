@@ -350,6 +350,7 @@
   /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft）。札で選んだものは紙ごとの draft が種として渡す。 */
   KN.ui.reopen("social", ([kind, id, seed]) => {
     const O = KN.socialOps, C = KN.socialKids, kid = (x) => L().get("people", x);
+    if (seed && seed.made) { S().madeBefore(seed.made); delete seed.made; }
     ({ add: (_, pre) => addSheet(pre), wish: (k, i) => C.wishSheet(kid(k), i), words: (w, p) => C.wordSheet(kid(p.childId), w && L().get("words", w)), suggestions: todoSheet,
       gifts: S().giftSheet, people: S().personSheet, households: S().houseSheet, interactions: G().meetSheet, events: T().eventSheet, trips: T().tripSheet, holds: T().holdSheet,
       agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list) }[kind])(id, seed == null ? undefined : seed);

@@ -320,6 +320,84 @@
       .localeCompare(String(b.person.kana || b.person.displayName), "ja"));
   }
 
+  /* ---------------- 同じ人・家か（足すときの問いと「同じ人？」。docs/social/data.md「統合」） ---------------- */
+
+  /* 照らす字：空白・仮名の違い・「さん」は無いものとして。tail は「姉野 はると」の はると（空白の無い名は空）。 */
+  const nameKey = (s) => fk(bare(s)).replace(/[・･]/g, "") || fk(s);
+  const tailKey = (s) => { const w = String(s || "").trim().split(/[\s・･]+/); return w.length > 1 ? nameKey(w[w.length - 1]) : ""; };
+  const nameOf = (x) => x.displayName || x.name || "";
+  const aka = (x) => (Array.isArray(x.aliases) ? x.aliases : []).filter(Boolean);
+  /** a と b は 丸ごと同じ名（2）・下の名だけ同じ（1）・ちがう（0）。どちらかの登録の名が相手の 名・ふりがな・呼び名 と合うか
+      （ふりがな同士・呼び名同士は比べない——「じいじ」は二人いる）。 */
+  function sameName(a, b) {
+    const x = nameKey(nameOf(a)), y = nameKey(nameOf(b));
+    if (!x || !y) return 0;
+    if (x === y || [b.kana, ...aka(b)].some((s) => s && nameKey(s) === x) || [a.kana, ...aka(a)].some((s) => s && nameKey(s) === y)) return 2;
+    const short = (p, k, q) => !tailKey(nameOf(p)) && [nameOf(q), q.kana].some((s) => s && tailKey(s) === k);
+    return short(a, x, b) || short(b, y, a) ? 1 : 0;
+  }
+  /** 別の人と分かっているか：誕生日・性別が食い違う、わが家での続柄（自分・妻・子）が違う、前に「別の人」と答えた。 */
+  function apart(a, b) {
+    const own = (p) => ["self", "spouse", "child"].find((r) => hasRole(p, r)), no = (p, q) => Array.isArray(p.notSame) && p.notSame.includes(q.id);
+    const m = [monthDay(a), monthDay(b)], y = [a.birthDate, b.birthDate].map((d) => String(d || "").slice(0, 4)), r = [own(a), own(b)];
+    return !!((m[0] && m[1] && m[0] !== m[1]) || (y[0] && y[1] && y[0] !== y[1]) || (a.sex && b.sex && a.sex !== b.sex) || (r[0] && r[1] && r[0] !== r[1]) || no(a, b) || no(b, a));
+  }
+  /** rec と同じ名の人・家（丸ごと同じが先）。下の名だけの人は、別の人と分かっていれば外す。[{ x, full }] */
+  function sameAs(list, rec) {
+    return (list || []).filter((x) => x && !x.deletedAt && x.id !== rec.id).map((x) => ({ x, n: sameName(rec, x) }))
+      .filter((h) => h.n === 2 || (h.n === 1 && !apart(rec, h.x))).sort((a, b) => b.n - a.n).map((h) => ({ x: h.x, full: h.n === 2 }));
+  }
+  /** 同じ名の組（人物の頭の「同じ人？」）。人の多い棚でも一度なめるだけ：名を鍵に束ねてから、近い組だけ比べる。 */
+  function samePairs(list) {
+    const live = (list || []).filter((x) => x && !x.deletedAt), by = new Map(), out = [], seen = new Set();
+    const put = (k, x) => { if (!k) return; if (!by.has(k)) by.set(k, new Set()); by.get(k).add(x); };
+    for (const x of live) { [nameOf(x), x.kana, ...aka(x)].forEach((s) => s && put(nameKey(s), x)); [nameOf(x), x.kana].forEach((s) => s && put(tailKey(s), x)); }
+    for (const x of live) for (const y of by.get(nameKey(nameOf(x))) || []) {
+      const k = [x.id, y.id].sort().join();
+      if (x === y || seen.has(k)) continue;
+      seen.add(k);
+      if (sameName(x, y) && !apart(x, y)) out.push([x, y]);
+    }
+    return out;
+  }
+
+  /* 並びの一つを見分ける鍵（同じ鍵なら残すほうの一つだけ）。 */
+  const ONE = { contacts: (c) => `${c.kind}|${String(c.value).replace(/[\s-]/g, "")}`, relations: (r) => r.toPersonId, circles: (c) => c.childId, wishes: (w) => w.text, updates: (u) => `${u.date}|${u.text}`, customs: (c) => c.key };
+  const KEEP = new Set(["id", "createdAt", "updatedAt", "deletedAt", "visibility", "mergedInto", "mergeBack", "displayName", "name", "aliases", "birthDate", "birthMonthDay", "tie", "greetings", "flags"]);
+  const none = (v) => v == null || v === "" || (typeof v === "object" && !Object.keys(v).length);
+  /** keep に from を合わせるとき、keep へ足す欄だけ。空いていた欄は from から、並びは足し合わせ、どちらにもある欄は keep のまま
+      （choice＝選んだ { name, 欄: 値 }。選んだ名でないほうは呼び名に残る）。 */
+  function fuse(keep, from, choice = {}) {
+    const p = {}, key = keep.displayName !== undefined ? "displayName" : "name";
+    for (const [k, v] of Object.entries(from)) {
+      if (KEEP.has(k) || none(v)) continue;
+      if (Array.isArray(v)) {
+        const was = Array.isArray(keep[k]) ? keep[k] : [], of = (x) => (x && typeof x === "object" && ONE[k] ? ONE[k](x) : JSON.stringify(x)), had = new Set(was.map(of));
+        const more = v.filter((x) => x && !had.has(of(x)) && !(k === "relations" && x.toPersonId === keep.id));
+        if (more.length) p[k] = [...was, ...more];
+      } else if (none(keep[k])) p[k] = v;
+    }
+    if (key === "displayName") {
+      if (!keep.birthDate && from.birthDate && (!keep.birthMonthDay || keep.birthMonthDay === from.birthDate.slice(5))) Object.assign(p, { birthDate: from.birthDate, birthMonthDay: null });
+      else if (!keep.birthDate && !keep.birthMonthDay && from.birthMonthDay) p.birthMonthDay = from.birthMonthDay;
+    }
+    for (const k of ["greetings", "flags"]) if (from[k] && !none(from[k])) {
+      const a = keep[k] || {}, out = { ...a };
+      for (const [y, v] of Object.entries(from[k])) out[y] = none(a[y]) ? v : v && typeof v === "object" ? { ...v, ...a[y], ...Object.fromEntries(Object.keys(v).filter((x) => v[x] === true).map((x) => [x, true])) } : a[y] || v;
+      if (JSON.stringify(out) !== JSON.stringify(a)) p[k] = out;
+    }
+    const { name = nameOf(keep), ...rest } = choice;
+    if (name !== nameOf(keep)) p[key] = name;
+    Object.assign(p, rest);
+    if (key === "displayName") {
+      const have = new Set([nameKey(name)]), al = [...aka(keep), ...aka(from), nameOf(keep), nameOf(from)].filter((s) => { const k = nameKey(s); if (have.has(k)) return false; have.add(k); return true; });
+      if (JSON.stringify(al) !== JSON.stringify(aka(keep))) p.aliases = al;
+      const home = p.householdId !== undefined ? p.householdId : keep.householdId, tie = home ? null : [keep.tie, from.tie].find((x) => x && x !== "none") || keep.tie || from.tie || null;
+      if ((keep.tie || null) !== tie) p.tie = tie;
+    }
+    return p;
+  }
+
   const REGIONS = ["北海道", "東北", "関東", "北陸", "東海", "関西", "中国", "四国", "九州", "沖縄"];
 
   /* ---------------- 贈答（PLAN.md §2.4・§4 Gift） ---------------- */
@@ -885,6 +963,6 @@
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, views, findPeople,
+    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };
 })();
