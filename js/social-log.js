@@ -49,8 +49,9 @@
     for (const s of L().list("suggestions")) if (s.status === "done" && s.memo) put("did", KN.util.dayKey(new Date(s.doneAt || s.updatedAt)), s);
     return out.sort((a, b) => String(b.date || "0").localeCompare(String(a.date || "0")) || String(b.rec.createdAt || "").localeCompare(String(a.rec.createdAt || "")));
   }
-  /** その一件に出る人と家。 */
-  const whoOf = (x) => (x.kind === "note" || x.kind === "death" ? [x.rec.id] : x.kind === "did" ? [x.rec.targetPersonId].filter(Boolean) : x.kind === "trip" ? (x.rec.souvenirs || []).map((r) => r.personId) : x.rec.personIds || []);
+  /** その一件に出る人と家。帰省は、行き先の家の人（写さず引く）とお土産の相手。 */
+  const tripWho = (r) => [...new Set([...L().list("people").filter((p) => T().atTrip(r, p)).map((p) => p.id), ...(r.souvenirs || []).map((s) => s.personId)])];
+  const whoOf = (x) => (x.kind === "note" || x.kind === "death" ? [x.rec.id] : x.kind === "did" ? [x.rec.targetPersonId].filter(Boolean) : x.kind === "trip" ? tripWho(x.rec) : x.rec.personIds || []);
   const houseOf = (x) => x.rec.householdId || x.rec.targetHouseholdId || null;
 
   /* ---------------- 一件の字と行 ---------------- */

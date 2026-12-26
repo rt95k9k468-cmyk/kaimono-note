@@ -3706,7 +3706,7 @@ part("A4", { at: [2026, 12, 5] }, async ({ page, t }) => {
     const g3 = L.add("gifts", { direction: "given", item: "試験の品", occasion: "お歳暮", householdId: h.id, date: "2025-12-05" }); o.lastYear = st(); L.remove("gifts", g3.id);
     const g4 = L.add("gifts", { direction: "received", item: "試験の品", occasion: "お歳暮", householdId: h.id, date: T }); o.received = st(); L.remove("gifts", g4.id);
     /* 帰省の要約 */
-    L.add("trips", { name: "試験の帰省", start: "2026-12-28", fare: 20000, souvenirs: [{ personId: pa.id, item: "試験の土産" }] });
+    L.add("trips", { name: "試験の旅", start: "2026-12-28", fare: 20000, souvenirs: [{ personId: pa.id, item: "試験の土産" }] });
     S.toFace("home"); await wait(); document.querySelectorAll("#screen-social .sc-home details").forEach((x) => { x.open = true; }); await wait();
     const tr = [...document.querySelectorAll("#screen-social .sc-row")].find((r) => /年末年始の帰省/.test(r.textContent));
     o.trip = tr ? (tr.querySelector(".sc-tag") || {}).textContent : "";
@@ -3717,7 +3717,56 @@ part("A4", { at: [2026, 12, 5] }, async ({ page, t }) => {
   t.check("A4 B4：贈り物を消せば戻る・日の無い予定（家の人あて）も済・去年の分ともらった物は効かない・来年は開いたまま",
     R4.removed.startsWith("2026:open") && R4.planned.startsWith("2026:done") && R4.lastYear.startsWith("2026:open") && R4.received.startsWith("2026:open")
     && /2027:open/.test(R4.given), JSON.stringify([R4.removed, R4.planned, R4.lastYear, R4.received, R4.given]));
-  t.check("A4 帰省：帰省のカードの行の副に帰省の記録の要約", /お土産1/.test(R4.trip) && /¥20,000/.test(R4.trip), R4.trip);
+  t.check("A4 帰省：帰省と読めない旅は札を残し、その行の副に旅の要約", /お土産1/.test(R4.trip) && /¥20,000/.test(R4.trip), R4.trip);
+
+  /* ---- 帰省と札と人を一つに（AUDIT 9 の段4） ---- */
+  const H = await page.evaluate(async () => {
+    const L = KN.store.social, S = KN.screens.social, R = KN.socialRules, T = KN.socialTies, wait = () => window.__quiet(), t = "2026-12-05", C = "annual.kisei-nenmatsu", o = {};
+    const keys = () => R.suggestionsOf(S.ruleCtx(), t, { all: true, horizon: 400 }).filter((s) => s.cardId === C).map((s) => s.key.split("|")[2]).join();
+    const of = (x) => (T.homeOf({ name: "", ...x }) || { key: "" }).key.split("|").filter((k) => k !== "self").join(":").replace("annual.kisei-", "");
+    const h = L.add("households", { name: "試験の実家" }), pa = L.add("people", { displayName: "試験の父", householdId: h.id, keepInTouchDays: 30, lastContact: "2026-08-01" });
+    o.of = [of({ start: "2027-01-02", householdId: h.id }), of({ start: "2027-08-11", end: "2027-08-15", name: "お盆" }), of({ start: "2027-05-01", householdId: h.id }), of({ start: "2026-12-30", name: "年末年始の旅行" }),
+      of({ start: "2026-11-20", end: "2027-02-20", name: "里帰り" })].join();
+    const asks = () => R.suggestionsOf(S.ruleCtx(), t).filter((s) => s.cardId === KN.socialView.KEEP && s.personId === pa.id && s.startDate <= t).length, meet = () => { const m = T.meetOf(L.get("people", pa.id), L.list("interactions"), t, L.list("trips")); return `${m.last}|${m.next}`; };
+    o.ask0 = asks() + meet();
+    const old = L.add("trips", { name: "試験の秋の帰省", start: "2026-11-28", end: "2026-12-01", householdId: h.id });
+    o.ask1 = asks() + meet();
+    o.k0 = keys(); const n = L.list("suggestions", { all: true }).length;
+    const tr = L.add("trips", { name: "試験の年末", start: "2026-12-30", end: "2027-01-03", householdId: h.id });
+    o.k1 = keys(); L.remove("trips", tr.id); o.k2 = keys(); L.restore("trips", tr.id); o.wrote = L.list("suggestions", { all: true }).length - n; o.meet = meet();
+    S.toFace("home"); await wait(); document.querySelectorAll("#screen-social .sc-home details").forEach((x) => { x.open = true; }); await wait();
+    const rows = [...document.querySelectorAll("#screen-social .sc-row")].map((r) => r.textContent.replace(/\s+/g, ""));
+    o.rows = [rows.filter((x) => /年末年始の帰省/.test(x)).length, rows.filter((x) => /試験の年末/.test(x)).length].join();
+    S.openPerson(pa.id); await wait();
+    const at = (q) => [...document.querySelectorAll(`#screen-social .sc-person ${q} .sc-row`)].map((r) => r.textContent.replace(/\s+/g, "")).join("／");
+    o.page = [/試験の年末/.test(at(".sc-ahead")), /試験の秋の帰省/.test(at(".sc-mylog"))].join();
+    L.add("interactions", { summary: "試験の新年会", date: "2027-01-02", time: "11:00", personIds: [pa.id], planned: true }); L.add("interactions", { summary: "試験の別の会", date: "2027-01-05", personIds: [pa.id], planned: true });
+    o.id = tr.id; o.old = old.id;
+    return o;
+  });
+  t.check("帰省の札：行き先の家か名前で帰省と読み、前後14日に掛かるものだけ（年明けの帰省は前の年の札・長い里帰りも。旅行と ほかの季節は別）", H.of === "nenmatsu:2026,bon:2027,,,nenmatsu:2026", H.of);
+  t.check("帰省を入れたら「年末年始の帰省」の札は帰省の一行に（来年の札は残る・棚に書かない・帰省を消せば戻る）", H.k0 === "2026,2027" && H.k1 === "2027" && H.k2 === "2026,2027" && H.wrote === 0 && H.rows === "0,1", JSON.stringify([H.k0, H.k1, H.k2, H.wrote, H.rows]));
+  t.check("泊まった先の人に「連絡」が出ない。前回は帰りの日・次回は出発の日", H.ask0 === "12026-08-01|null" && H.ask1 === "02026-12-01|null" && H.meet === "2026-12-01|2026-12-30", JSON.stringify([H.ask0, H.ask1, H.meet]));
+  t.check("行き先の人の頁に、これからの帰省も済んだ帰省も出る", H.page === "true,true", H.page);
+
+  const form = () => page.evaluate(() => { const f = document.querySelector(".sc-trip-form"), tx = (e) => (e ? e.textContent.replace(/\s+/g, "") : ""); return { labels: [...f.querySelectorAll(":scope > .field:not([hidden]) > .field-label, :scope > details > summary")].map(tx).join(),
+    meets: [...f.querySelectorAll(".js-meets .sc-row-hit")].map(tx).join("／"), steps: [...f.querySelectorAll(".js-steps .sc-prep-row")].map((r) => `${tx(r.querySelector(".sc-row-when"))}${r.classList.contains("is-done") ? "済" : ""}`).join("／") }; });
+  const books = () => page.evaluate(() => KN.store.social.list("playbooks").map((r) => [r.key, r.owner || "", r.memo || "", r.steps.filter((x) => x.done && x.done["annual.kisei-nenmatsu|self|2026"]).length].join()).join("／"));
+  await page.evaluate((id) => KN.socialTies.tripSheet(id), H.id); await calm(page);
+  const f0 = await form();
+  t.check("帰省の紙：会う予定（その間の会だけ）・お年玉・札の担当と準備とメモ。準備の日は出発から数える", f0.labels === "名前,行き先,会う予定,お年玉,担当,準備,メモ,予約・持ち物,お土産" && /^試験の新年会.*11:00/.test(f0.meets) && !/別の会/.test(f0.meets) && f0.steps.startsWith("11/30まで") && (await books()) === "", JSON.stringify(f0));
+  await page.click(".js-steps .sc-prep-row:nth-child(1) .check"); await calm(page);
+  await page.click(".js-meets .js-add"); await calm(page);
+  const day = await page.evaluate(() => document.querySelector(".sc-meet .js-date").value);
+  await page.fill(".sc-meet .js-sum", "試験の墓参り"); await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-ok").click()); await calm(page);
+  const f1 = await form(), k1 = await books();
+  t.check("帰省の紙：準備の丸は札と同じ一件に・＋追加した会は紙に戻って出る", day === "2026-12-30" && /試験の墓参り.*／試験の新年会/.test(f1.meets) && f1.steps.startsWith("11/30まで・自分済") && k1 === "annual.kisei-nenmatsu|self,,,1", JSON.stringify([day, f1, k1]));
+  await page.click(".js-home .js-own .chip:nth-child(3)"); await page.fill(".js-home .js-note", "試験の覚え"); const k2 = await books();
+  await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-ok").click()); await calm(page);
+  const k3 = await books(); await press(page, "元に戻す"); const k4 = await books();
+  t.check("帰省の紙の担当とメモ：保存で札の一件に・元に戻すで前のまま（準備の丸は残る）", k2 === k1 && k3 === "annual.kisei-nenmatsu|self,both,試験の覚え,1" && k4 === k1, JSON.stringify([k2, k3, k4]));
+  const past = await page.evaluate(async (id) => { KN.socialTies.tripSheet(id); await window.__quiet(); const f = document.querySelector(".sc-trip-form"); return [f.querySelector(".js-meets").getAttribute("aria-label"), ...[...f.querySelectorAll(".js-home")].map((e) => e.hidden)].join(); }, H.old);
+  t.check("札の無い季節の帰省には、担当・準備・メモを出さない。済んだ帰省は「会った」", past === "会った,true,true,true", past);
 });
 
 /* A5：動き・戻る・＋・組み直しても開いたまま（AUDIT A5・B9） */

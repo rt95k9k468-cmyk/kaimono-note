@@ -127,11 +127,13 @@
       all, P, G, H, settings,
       region: settings.region || "",
       /* byOcc：行事ごとの贈答（gifts の順のまま）。前回・済の引きは札×相手ごとに通るので、全部をなめ直さない（人400・贈答1500で daily の組み直し 140ms）。 */
-      gifts, byOcc: groupBy(gifts, (g) => g.occasion), events: live(c.events), interactions: live(c.interactions), areas: live(c.areas),
+      gifts, byOcc: groupBy(gifts, (g) => g.occasion), events: live(c.events), interactions: live(c.interactions), trips: live(c.trips), areas: live(c.areas),
       sugg: Array.isArray(c.suggestions) ? c.suggestions.filter(Boolean) : [],
       customs: live(c.customs).filter((x) => typeof x.key === "string" && !x.key.startsWith(V().RATE_PREFIX)),
       house: new Map(H.map((h) => [h.id, h])),
       kids: G.kids.filter((k) => !k.deathDate),
+      /* 帰省を入れてある 帰省の札（お盆・年末年始）の発生。札は出さず、帰省の一行がその代わり（消せば戻る）。 */
+      homes: new Set(live(c.trips).map((t) => KN.socialTies.homeOf(t)).filter(Boolean).map((o) => o.key)),
     };
   }
   const nameOf = (x) => (x ? x.displayName || x.name || "" : "");
@@ -581,7 +583,8 @@
       }
       case "interval": {
         for (const p of X.P.filter((q) => q.keepInTouchDays > 0 && !hasRole(q, "self"))) {
-          const seen = [p.lastContact, ...X.interactions.filter((i) => (i.personIds || []).includes(p.id)).map((i) => i.date)]
+          const seen = [p.lastContact, ...X.interactions.filter((i) => (i.personIds || []).includes(p.id)).map((i) => i.date),
+            ...KN.socialTies.stayDays(p, X.trips, X.today)]
             .filter((d) => parts(d)).sort().pop() || localDay(p.createdAt);
           if (!parts(seen)) continue;
           const d = add(seen, p.keepInTouchDays), due = d < X.today ? X.today : d;
@@ -656,6 +659,7 @@
     for (const card of SEED().cards) {
       if (optOff(X, card)) continue;
       for (const o of cardOccurrences(X, card)) {
+        if (X.homes.has(o.key)) continue;
         /* ならわし（家 → 全体）で「しない」なら作らない。 */
         if (o.dueDate >= today && o.startDate <= end && !ruledOff(X, card, o.householdId ? X.house.get(o.householdId) : null)) out.push(o);
       }

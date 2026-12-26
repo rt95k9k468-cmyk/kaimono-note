@@ -375,7 +375,7 @@
     `);
   }
 
-  /* 帰省のカード：日の前後30日の帰省の記録と、その一行の要約（AUDIT A4。紙の段と行で同じ字）。 */
+  /* 帰省のカード：日の前後30日の帰省の記録と、その一行の要約（AUDIT A4。紙の段と行で同じ字）。その札の帰省なら札のほうが消える（social-ties.js の homeOf）。 */
   function tripsNear(s) {
     const date = s.date || s.dueDate;
     return /kisei/.test(s.cardId || "") && date ? L().list("trips").filter((t) => !t.deletedAt && t.start && Math.abs(Date.parse(t.start) - Date.parse(date)) < 30 * 864e5) : [];
@@ -2071,5 +2071,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, bookSet };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, bookSet, prepList, OWNERS };
 })();
