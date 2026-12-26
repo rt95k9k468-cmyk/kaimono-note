@@ -1,20 +1,19 @@
 /* =========================================================
-   くらしノート — 今日の面の表の組み方（docs/todo-timeline.md の「表」）
+   くらしノート — 今日の面の升の並べ方（docs/todo-timeline.md の「升」）
 
    **DOM も store も触らない純粋な部品**——当たり外れは node の表で測れます（tests/tl-layout.js）。
-   行の高さは時間の長さではない（字が決める）。ここが決めるのは並び・重なりの列・いまの居る所と、運ぶときの 高さ ⇔ 時刻。
+   升の大きさは時間の長さではない。ここが決めるのは並びと役（いま・次・大事・ほか）と、運ぶときの物差し。
 
-   table(items, opts) … 行の並び
-     入力 [{ id, atMin, untilMin, known, loose, dot }]
-       known＝長さを決めた用事か、loose＝時刻を決めていない（1：いまのすぐ下、2：一日の終わり）、
-       dot＝済ませた時刻の点（長さが無いので重なりに数えない）
-     opts { now, soon, end, gaps } … now＝いま（分。今日だけ）、soon＝時刻なしより先に置く間近の用事（分）、end＝一日の終わり（分）、
-       gaps＝空きを出す日か（過ぎた日は出さない）
-     出力 { blocks, live, past, key }
-       blocks … 上から { row: id }（ひとつ）・{ pack, lanes, tracks }（重なり）・{ now, until }（いまの線。until＝次の用事か一日の終わりまで空いている。0＝もう無い）・
-       { gap: [始まり, 終わり] }（空き）・{ loose: [id], bare }（時刻なし。bare＝入る空きが無いので見出しを置く）・{ last: [id] }
-       live … 最中の一件（線の代わりに、その行がいまを言う）。past … 終わりを過ぎた id。key … 並びの見分け字
-   axis(points, opts) … 組んだ表の高さ ⇔ 時刻
+   tiles(items, opts) … 升の並び
+     入力 [{ id, atMin, untilMin, known, loose, dot, star }]
+       known＝長さを決めた用事か、loose＝時刻を決めていない（1：時刻なし、2：一日の終わり）、
+       dot＝長さを持たない点（ほかの日に済ませた時刻・social の予定）、star＝星の付いた一件
+     opts { now, end, gaps } … now＝いま（分。今日だけ）、end＝一日の終わり（分）、gaps＝空きを言う日か（過ぎた日は言わない）
+     出力 { live, next, bar, stars, rest, loose, last, past, gap, key }
+       live … 最中の一件。next … 次の一件。bar … どちらも無い今日（いまの一行だけ立てる）。stars … 星の付いた残り。
+       rest … 時刻のある残り（時刻の順）。past … 終わりを過ぎた id。gap … いまから先でいちばん手前の空き { at, until }。key … 並びの見分け字
+   lanes(items) … 物差しの上の塊：重なる用事を列に分ける
+   snap(raw, stops) … 指の高さの時刻 → 決める時刻
    strip(items, opts) … 同じ一日を横一本に（「一日の帯」。docs/redesign.md 6節）
    ========================================================= */
 (function () {
@@ -22,10 +21,9 @@
   const KN = window.KN;
 
   const DAY_START = 5 * 60, DAY_END = 23 * 60;   // 帯の左右の端（はみ出す用事のぶん広げる）
-  const SOON = 60;        // いまから一時間以内に始まる用事は、時刻なしの下に埋もれさせない
-  const GAP = 30;         // これより短い空きは言わない（時刻なしの用事も入れない）
-  const MAX_LANES = 3;
-  const EDGE = 40;        // 表の外側で、最初の行より前・最後の行より後の時刻を選べる幅（px）
+  const GAP = 30;         // これより短い空きは言わない
+  const STEP = 5;         // 指で決める時刻のきざみ
+  const PULL = 4;         // ほかの用事の始まり・終わりへ吸いつく幅（分）。5分の目がどれも選べるよう、きざみより狭く
 
   /** 時刻のある用事を、始まりの順に。長さ未定の終わりは見込みなので、次の用事にかかれば次の頭で止める（重なりにしない）。 */
   function spans(items) {
@@ -43,92 +41,57 @@
   const liveOf = (list, now) => (now == null ? null
     : list.filter((d) => d.at <= now && now < d.end).sort((a, b) => b.at - a.at || a.end - b.end)[0] || null);
 
-  /** 重なる連なりを列に分ける。始まりと終わりを横の線（track）にそろえるので、時刻の順は高さでも読める。
-      列の上限を超えたものは札にせず、その時間にいる最後の列の more へ。 */
-  function pack(run) {
-    const ends = [], cells = run.map((d) => {
+  function tiles(items, opts) {
+    const o = Object.assign({ now: null, end: null, gaps: true }, opts || {}), now = o.now;
+    const all = (items || []).filter(Boolean), of = (n) => all.filter((it) => it.loose === n).map((it) => it.id);
+    const timed = all.filter((it) => !it.loose), run = spans(timed.filter((it) => !it.dot));
+    const line = run.concat(timed.filter((it) => it.dot && Number.isFinite(it.atMin)).map((it) => ({ id: it.id, at: it.atMin, end: it.atMin })))
+      .sort((a, b) => a.at - b.at || b.end - a.end);
+    const live = liveOf(run, now), next = now == null ? null : line.find((d) => d.at > now) || null;
+    const lead = [live, next].filter(Boolean).map((d) => d.id), loose = of(1), last = of(2);
+    const starred = new Set(all.filter((it) => it.star && !lead.includes(it.id)).map((it) => it.id)), plain = (id) => !starred.has(id);
+    const order = line.map((d) => d.id).filter((id) => !lead.includes(id));
+    const bar = now != null && !live && !next;
+    /* 空き：いま（先の日は最初の用事の終わり）から先で、いちばん手前の30分以上。最後の用事のあとは、時刻なしが入るときと、
+       もう何も無い今日だけ。 */
+    const gap = (() => {
+      if (now == null && !o.gaps) return null;
+      let edge = now;
+      for (const d of line) {
+        if (edge != null && d.at - edge >= GAP) return { at: edge, until: d.at };
+        edge = Math.max(edge == null ? d.end : edge, d.end);
+      }
+      return now != null && o.end != null && o.end - edge >= GAP && (bar || loose.length) ? { at: edge, until: o.end } : null;
+    })();
+    const past = now == null ? [] : run.filter((d) => d.end <= now).map((d) => d.id);
+    const id = (d) => (d ? d.id : null);
+    return { live: id(live), next: id(next), bar, stars: [...order, ...loose, ...last].filter((k) => starred.has(k)),
+      rest: order.filter(plain), loose: loose.filter(plain), last: last.filter(plain), past, gap,
+      key: JSON.stringify([id(live), id(next), past, gap && [gap.at === now ? "now" : gap.at, gap.until]]) };   // 毎分変わる値は入れない（面ごと毎分組み直す）
+  }
+
+  /** 物差しの塊：始まりの順に、重なる連なりごとの列（lane）と列の数（of）。長さ未定は見込みで、次の頭で止める。 */
+  function lanes(items) {
+    const out = [];
+    let run = [], ends = [], until = -1;
+    const shut = () => { run.forEach((d) => { d.of = ends.length; }); run = []; ends = []; };
+    spans(items).forEach((d) => {
+      if (d.at >= until) shut();
       let lane = ends.findIndex((e) => e <= d.at);
       if (lane < 0) lane = ends.push(0) - 1;
       ends[lane] = d.end;
-      return { id: d.id, at: d.at, end: d.end, lane, more: [] };
+      until = Math.max(until, d.end);
+      run.push(d);
+      out.push(Object.assign(d, { lane }));
     });
-    const shown = cells.filter((c) => c.lane < MAX_LANES);
-    cells.filter((c) => c.lane >= MAX_LANES).forEach((c) => {
-      const last = shown.filter((s) => s.lane === MAX_LANES - 1);
-      (last.filter((s) => s.at <= c.at && c.at < s.end).pop() || last[last.length - 1]).more.push(c.id);
-    });
-    const cuts = [...new Set(shown.flatMap((c) => [c.at, c.end]))].sort((a, b) => a - b);
-    shown.forEach((c) => { c.from = cuts.indexOf(c.at) + 1; c.to = cuts.indexOf(c.end) + 1; });
-    return { pack: shown, lanes: Math.min(ends.length, MAX_LANES), tracks: cuts.length - 1 };
+    shut();
+    return out;
   }
 
-  function table(items, opts) {
-    const o = Object.assign({ now: null, soon: SOON, end: null, gaps: true }, opts || {});
-    const all = (items || []).filter(Boolean), of = (n) => all.filter((it) => it.loose === n).map((it) => it.id);
-    const timed = spans(all.filter((it) => !it.loose && !it.dot));
-    const runs = [];
-    timed.forEach((d) => {
-      const r = runs[runs.length - 1];
-      if (r && d.at < r.end) { r.list.push(d); r.end = Math.max(r.end, d.end); } else runs.push({ at: d.at, end: d.end, list: [d] });
-    });
-    all.filter((it) => it.dot).forEach((it) => runs.push({ at: it.atMin, end: it.atMin, list: [it] }));
-    runs.sort((a, b) => a.at - b.at);
-    const put = (r) => blocks.push(r.list.length > 1 ? pack(r.list) : { row: r.list[0].id });
-    const blocks = [], loose = of(1), last = of(2), now = o.now;
-    let live = liveOf(timed, now);
-    const here = now == null ? [] : runs.filter((r) => r.at <= now), ahead = runs.filter((r) => !here.includes(r));
-    here.forEach(put);
-    /* 空きは、埋まっている所の終わりから次の用事の頭まで。最後は一日の終わりまで（時刻なしが入るときだけ言う）。
-       時刻なしは、間近の用事のあとの、いちばん手前の空きへ。先の日・過ぎた日は表の頭。 */
-    let edge = now == null ? null : Math.max(now, ...here.map((r) => r.end));
-    const gaps = ahead.map((r) => {
-      const g = { at: edge == null ? r.at : edge, until: r.at };
-      edge = Math.max(g.at, r.end);
-      return g;
-    }).concat({ at: edge, until: Math.max(edge || 0, o.end || 0), tail: true });
-    const long = (g) => g.until - g.at >= GAP;
-    const seat = now == null || !loose.length ? -1 : gaps.findIndex((g) => long(g) && (g.tail || g.until - now > o.soon));
-    if (now == null && loose.length) blocks.push({ loose, bare: true });
-    gaps.forEach((g, i) => {
-      if (!i && now != null && !live) blocks.push({ now, until: g.until > now ? g.until : 0 });   // 一日の終わりを過ぎたら 0（毎分変えない）
-      else if (o.gaps && long(g) && (!g.tail || i === seat)) blocks.push({ gap: [g.at, g.until] });
-      if (i === seat) blocks.push({ loose });
-      if (!g.tail) put(ahead[i]);
-      else if (now != null && loose.length && seat < 0) blocks.push({ loose, bare: true });
-    });
-    if (last.length) blocks.push({ last });
-    // 列に入りきらなかった用事が最中なら、いまを言うのはそれを預かる行。
-    const host = live && blocks.flatMap((b) => b.pack || []).find((c) => c.more.includes(live.id));
-    live = host ? host.id : live ? live.id : null;
-    const past = now == null ? [] : timed.filter((d) => d.end <= now).map((d) => d.id);
-    return { blocks, live, past, key: JSON.stringify([blocks.map((b) => (b.now == null ? b : ["now", b.until])), live, past]) };
-  }
-
-  /** 組んだ表の高さ ⇔ 時刻。points は上から { y, min }（時刻のある行の頭と、いまの線）、end は最後の行の { y: 下端, min: 終わり }。
-      あいだは比例で割る（行の高さは時間の長さではないので、速さは場所ごとに違う）。表の上と下は from・to（一日の始まり・終わり）まで。 */
-  function axis(points, opts) {
-    const { end = null, height = 0, from = DAY_START, to = DAY_END } = opts || {};
-    const pts = [];
-    const put = (y, min) => {
-      const p = pts[pts.length - 1];
-      if (!p || (y > p.y && min > p.min)) pts.push({ y, min });
-    };
-    const first = points[0];
-    if (!first) put(0, from);
-    else if (from < first.min) put(first.y > 8 ? 0 : first.y - EDGE, from);
-    points.forEach((p) => put(p.y, p.min));
-    if (end) put(end.y, end.min);
-    const low = Math.max(pts[pts.length - 1].y, end ? end.y : 0);
-    put(height - low > 8 ? height : low + EDGE, to);
-    const read = (a, b) => (v) => {
-      let i = 1;
-      while (i < pts.length - 1 && v > pts[i][a]) i++;
-      const p = pts[i - 1], q = pts[i] || p;
-      const x = q === p ? 0 : Math.min(1, Math.max(0, (v - p[a]) / (q[a] - p[a])));
-      return p[b] + (q[b] - p[b]) * x;
-    };
-    const tail = pts[pts.length - 1];
-    return { y: read("min", "y"), minAt: read("y", "min"), top: pts[0].y, bottom: tail.y, from: pts[0].min, to: tail.min };
+  /** 指の高さの時刻 → 決める時刻（分）。近くに用事の端（stops）があればそこ、無ければ5分の目。一日の中で止める。 */
+  function snap(raw, stops) {
+    const near = (stops || []).filter((m) => Math.abs(m - raw) <= PULL).sort((a, b) => Math.abs(a - raw) - Math.abs(b - raw))[0];
+    return Math.max(0, Math.min(24 * 60 - STEP, near != null ? near : Math.round(raw / STEP) * STEP));
   }
 
   /* 一日の帯：同じ一日（5〜23時、はみ出す用事のぶん広げる）を横一本の 0〜1 に。長さ未定の用事は幅 0（見込みを長さのように
@@ -154,5 +117,5 @@
     return { from, to, x, bars, ticks, planned: Math.round(planned), free: Math.round(to - after - planned) };
   }
 
-  KN.tlLayout = { table, axis, strip };
+  KN.tlLayout = { tiles, lanes, snap, strip };
 })();

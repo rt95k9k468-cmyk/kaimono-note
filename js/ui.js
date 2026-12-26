@@ -1629,11 +1629,11 @@
     const top0 = frame();
     let eye = leaving ? "" : null;   // 見えているいちばん上の行（片づける行なら、合わせない）
     host.querySelectorAll(selector).forEach((el) => {
-      const id = el.dataset.flip, held = el.__from;   // __from … 手で運んできた行は、離した所から（時間割の drop）
-      if (held != null) delete el.__from;
+      const id = el.dataset.flip, held = el.__from;   // __from … 手で運んできた行は、離した所から（今日の面の drop）
+      if (held) delete el.__from;
       if (!id) return;
-      const b = el.getBoundingClientRect();
-      first.set(id, (held != null ? held : b.top) - top0);
+      const b = el.getBoundingClientRect(), r = held || b;
+      first.set(id, { y: r.top - top0, x: r.left });
       if (eye === "" && b.bottom > top0 + 1 && id[0] !== ":") eye = leaving.some((r) => r.contains(el) || el.contains(r)) ? null : id;
     });
     /* 見えている所より上だけで片づいたら、送りを合わせて、見ている行を動かさない（iPhone の表と同じ）。
@@ -1642,7 +1642,7 @@
       const id = eye, sc = id && scroller();
       eye = null;
       const el = sc && [...host.querySelectorAll(selector)].find((x) => x.dataset.flip === id);
-      const by = el ? el.getBoundingClientRect().top - frame() - first.get(id) : 0;
+      const by = el ? el.getBoundingClientRect().top - frame() - first.get(id).y : 0;
       if (Math.abs(by) >= 1) sc.scrollTop += by;
     };
 
@@ -1664,7 +1664,9 @@
       const now = new Map();
       const top1 = frame();
       rows.forEach((el) => {
-        if (first.has(el.dataset.flip)) now.set(el, el.getBoundingClientRect().top - top1);
+        if (!first.has(el.dataset.flip)) return;
+        const b = el.getBoundingClientRect();
+        now.set(el, { y: b.top - top1, x: b.left });
       });
       let moved = false;
       rows.forEach((el) => {
@@ -1682,10 +1684,11 @@
             { once: true });
           return;
         }
-        const dy = was - now.get(el);
-        if (Math.abs(dy) < 1) return;          // 動いていない行は触りません
+        /* 横にも並ぶのは升と印だけ（行は縦に並ぶ。列の幅が変わったぶんは動きとみなさない）。 */
+        const dy = was.y - now.get(el).y, dx = el.matches(".tl-tile, .tl-mark, .tl-free") ? was.x - now.get(el).x : 0;
+        if (Math.abs(dy) < 1 && Math.abs(dx) < 1) return;          // 動いていない行は触りません
         el.style.transition = "none";
-        el.style.transform = `translateY(${dy}px)`;
+        el.style.transform = dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)`;
         moved = true;
       });
       if (!moved) return;

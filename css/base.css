@@ -417,7 +417,7 @@
 :root { --font-num: "KN Num", var(--font); --font-num-xl: "KN Num XL", var(--font); --font-display: var(--font); }
 .mono-num, .cal-n, .day-m, .day-d, .diet-hero-value b, .hero-fact.is-subs i,
 .due-time, .carry-was, .when-btn, .price-amount, .log-price,
-.tl-time, .tl-band-time, .up-time, .urge-row-time,
+.tl-time, .up-time, .urge-row-time,
 .ima-y, .ima-d, .arc-log-times, .arc-times { font-family: var(--font-num); }
 
 /* ---- 紙の色（設定 → 外観。明るい面だけ。docs/look.md の「紙の色」）。既定の白は札を付けない。

@@ -59,17 +59,15 @@
     ];
   }
 
-  /* 一日の道（js/day-road.js）。時間割で見ているときだけ効くので、そのときだけ出す。
-     上・下・出さない。
-     既定は上（設定を持たない保存は `todoRoad !== false` で出る）。
-     下は `todoRoadAt: "below"` を選んだときだけ書く。 */
+  /* 今日の面の、横一本の帯（screen-todo.js の dayStrip）。既定は出さない：選んだときだけ `todoRoad: true` を書く
+     （下は `todoRoadAt: "below"`）。前に選んだ人の記録はそのまま効く。 */
   const ROAD = [
     { id: "above", label: "上に表示" },
     { id: "below", label: "下に表示" },
     { id: "off",   label: "表示しない" },
   ];
   function roadRow(s) {
-    const at = s.todoRoad === false ? "off" : s.todoRoadAt === "below" ? "below" : "above";
+    const at = s.todoRoad !== true ? "off" : s.todoRoadAt === "below" ? "below" : "above";
     return pickRow({
       title: "1日の概要", value: ROAD.find((r) => r.id === at).label,
       onTap: () => choose({
