@@ -4149,6 +4149,12 @@ part("週と月", { at: [2026, 12, 29] }, async ({ page, t }) => {
   t.check("週：帰省は日ごとの升ではなく一本の帯。daily に同じ題のまたがる予定があれば、daily のほうだけ", wk.bands.join("／") === "二重の旅|daily|2026-12-28,2026-12-30／試験の帰省|social|2026-12-30,2027-01-03", JSON.stringify(wk));
   t.check("週：同じ日の同じ行事は一つ（渡す物は行事の札に寄せる・何人ぶんでも一つ）。日帰りと、行事の無い渡す物はその日に残る",
     wk.days.join("／") === "日帰りの旅／／二重の会／お年玉／試験の菓子 試験の甲／お年玉 試験の乙・試験の丙", JSON.stringify(wk.days));
+  const hid = await page.evaluate(async () => {
+    const L = KN.store.social, id = L.list("trips").find((x) => x.name === "試験の帰省").id, of = () => { const b = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-band.js-social"); return `${b.textContent.trim()}|${b.getAttribute("aria-label")}`; };
+    L.update("trips", id, { name: "試験の甲と帰省" }); L.setSettings({ maskNames: true }); await window.__quiet(); const on = of();
+    L.setSettings({ maskNames: false }); L.update("trips", id, { name: "試験の帰省" }); await window.__quiet(); return [on, of()];
+  });
+  t.check("設定「続柄で出す」は、帯の名にも効く（外すと戻る）", !hid[0].includes("試験の甲") && /と帰省/.test(hid[0]) && hid[1].includes("試験の帰省"), JSON.stringify(hid));
   await page.click("#screen-todo .day-slide:not(.is-peek) .wk-band.js-social"); await calm(page);
   const tr = await page.evaluate(() => (document.querySelector(".sheet .js-name") || {}).value);
   await page.keyboard.press("Escape"); await calm(page);

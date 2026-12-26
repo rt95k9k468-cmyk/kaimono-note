@@ -1789,10 +1789,12 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 }
 @keyframes pick-in { from { opacity: 0; scale: .6; } }
 @keyframes pick-on { from { scale: .8; } }
-.is-picking .pick-row :is(.note-d, .item-emoji, .tl-item > .tl-time, .tl-item > .tl-ico, .wk-row > .tl-ico, .check, .tl-subs-chip, .note-side) { visibility: hidden; }
+.is-picking .pick-row :is(.note-d, .item-emoji, .tl-item > .tl-time, .tl-item > .tl-ico, .is-whole > .tl-ico, .wk-row > .tl-ico, .check, .tl-subs-chip, .note-side) { visibility: hidden; }
 /* 升は、丸のある右上に。 */
 .tl-tile.pick-row::after { left: auto; right: 8px; top: 8px; }
 .is-picking .tl-tile.pick-row .tl-ico { visibility: visible; }
+/* 終日の一行は、絵の場所に。 */
+.tl-row.is-whole.pick-row { --pick-x: -5px; }
 
 /* 帯：下の帯の場所に。上の段は すべて選択・何件・キャンセル、下の段（席のあった高さ）に道具。 */
 .pickbar {

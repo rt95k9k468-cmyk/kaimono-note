@@ -174,7 +174,7 @@
         const y = G().say(x, X, x.rec.end >= t), id = `own|trip|${x.id}`;
         byKey.set(id, x);
         return { id, title: y.title, icon: icoOf(y.k, y.ico), from: x.rec.start, to: x.rec.end };
-      }).filter((o) => !inDaily(o.title, o.from, o.to));
+      }).filter((o) => !inDaily(o.title, o.from, o.to)).map((o) => ({ ...o, title: KN.socialFace.maskText(o.title) }));
     });
   }
 

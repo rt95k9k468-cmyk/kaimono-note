@@ -347,6 +347,15 @@ function hands(page, cdp) {
   await back();
   c.check("削除：確かめてから。元に戻すで、同じ並びに戻る", gone.split("無い").length === 3 && (await due()) === d0 && (await order()) === o0, `${gone} ／ ${await due()} ／ ${await order()}`);
 
+  /* 終日の一行：丸は絵の場所に（題に重ねない） */
+  await page.evaluate(() => { const S = KN.store; S.update((s) => { s.todos = []; }); S.addTodo({ title: "終日の用", due: KN.util.todayKey(), kind: "event" }); });
+  await page.waitForTimeout(400);
+  await holdAt("#screen-todo .day-slide:not(.is-peek) .tl-row.is-whole .tl-open"); await choose("複数を選択");
+  const ring = await page.evaluate(() => { const r = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-row.is-whole.is-picked"); if (!r) return null; const c = getComputedStyle(r, "::after"), l = r.getBoundingClientRect().left;
+    return [Math.round(l + parseFloat(c.left) + parseFloat(c.width)), Math.round(r.querySelector(".item-name").getBoundingClientRect().left), getComputedStyle(r.querySelector(".tl-ico")).visibility]; });
+  c.check("終日の一行：丸は絵の場所に出て、題に重ならない", !!ring && ring[0] <= ring[1] && ring[2] === "hidden", JSON.stringify(ring));
+  await page.locator(".pickbar:not(.is-off) button", { hasText: "キャンセル" }).click(); await page.waitForTimeout(450);
+
   /* 週の面：丸は行の箱の左の余白に出る。丸を押しても、なぞっても選べる */
   await page.evaluate(() => { const S = KN.store, w = KN.util.weekOf(KN.util.todayKey()).from; S.update((s) => { s.todos = []; }); ["い", "ろ", "は"].forEach((title) => S.addTodo({ title, weekMark: w })); });
   await page.locator('#screen-todo .seg-btn[data-face="week"]').click(); await page.waitForTimeout(800);

@@ -210,6 +210,8 @@
     return (mt = { lab, hlab, hide });
   }
   const masked = (t) => maskTable().hide(t);
+  /** 組む元で伏せる（一字ずつ分けて描く縦の帯は、下の見張りが名を見つけられない）。 */
+  const maskText = (t) => (maskOn() ? masked(t) : t);
   /** 続柄の呼び方（人か家の id。仮名でなければ ""）。 */
   const maskLabel = (id) => (maskOn() ? maskTable().lab.get(id) || maskTable().hlab.get(id) || "" : "");
   function scrub(n) {
@@ -242,5 +244,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, maskLabel, maskSync };
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, maskLabel, maskText, maskSync };
 })();
