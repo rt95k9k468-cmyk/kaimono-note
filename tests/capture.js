@@ -6,10 +6,12 @@
    「と」切り（voiceSplit）。後半は画面：買うものの＋で「明日 19:00 歯医者」に札が
    出て、押すとやることへ・やることの＋で「牛乳」に札が出て買うものへ・用事の形には
    出さない・覚えた言葉・reconcile（鍵の無い保存）・受け箱の @ 印（@@ はやること）・daily の＋（書く紙）。
+   絵の当たり外れ（icon-eval.json）も、画面の中の本物の辞書でここで数える。
 
    中継所には繋がない（relay.invalid を page.route で受ける）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/capture.js */
+const fs = require("fs");
 const path = require("path");
 const { open, checker, pen } = require("./lib");
 
@@ -95,6 +97,28 @@ const SEP = "\u001E";
 
   const buy = await page.evaluate(() => KN.capture.guess("電池を買う", KN.capture.ctx()).title);
   t.check("「電池を買う」の名前は「電池」", buy === "電池", buy);
+
+  /* ---- 表：絵の当たり外れ（docs/icons-matching.md「当たり外れ」） ----
+     当たり・絵なし・外れを分けて数える。間違った絵は、無いより悪い——外れは一つも許さない。
+     絵がまだ無い題を足すときは gap: true（絵なしに数えるだけで、赤にしない）。 */
+  const CASES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "icon-eval.json"), "utf8")).cases;
+  const keys = await page.evaluate((list) => list.map((c) => {
+    if (c.screen === "todo") return KN.iconsTodo.findKey(c.text);
+    const line = c.screen === "meal" ? KN.foodData.parseLine(c.text) : null;
+    return KN.productIcons.findKey((line && line.name) || c.text);
+  }), CASES);
+  const tally = {}, bad = { 絵なし: [], 外れ: [] };
+  CASES.forEach((c, i) => {
+    const got = keys[i] || "";
+    const kind = got ? (c.want.includes(got) ? "当たり" : "外れ") : (c.want.length ? "絵なし" : "当たり");
+    const row = (tally[c.screen] = tally[c.screen] || { 当たり: 0, 絵なし: 0, 外れ: 0 });
+    row[kind]++;
+    if (kind !== "当たり" && !(kind === "絵なし" && c.gap)) bad[kind].push(`${c.screen}「${c.text}」→${got || "無し"}`);
+  });
+  console.log("絵（当たり/絵なし/外れ）：" + Object.entries(tally)
+    .map(([k, v]) => `${k} ${v.当たり}/${v.絵なし}/${v.外れ}`).join("・"));
+  Object.entries(bad).forEach(([kind, list]) =>
+    t.check(`絵の${kind} ${list.length}件`, !list.length, list.slice(0, 6).join(" ")));
 
   /* ---- 画面：買うものの＋ → やること ---- */
   const plus = async (label, field) => {

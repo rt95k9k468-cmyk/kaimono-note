@@ -32,7 +32,7 @@ GitHub Pages で配る＝素材の元のファイルを、誰でも落とせる�
 - UI：Phosphor Regular v2.1.1（MIT）。体重計だけ IconOven（線・MIT）。
 - 品物（708キー）：単色シルエット。借り先は Phosphor Fill・Material Symbols（rounded fill）・MingCute Fill・Tabler Filled・
   Remix Icon Fill・Boxicons Solid・Bootstrap Icons Fill・Fluent（filled）・Pinhead・IconOven（線を面に直した3枚：まな板・ティッシュ・らっぷ）。描き起こしは無い。
-- こと（108枚）：Phosphor Fill とよそのセット（手描きは無い）。空の画面 4枚（`empty-art.js`）：IconOven 3枚・andrsrxn 1枚（線・MIT）。
+- こと（162枚）：Phosphor Fill と Material Symbols ほか（手描きは無い）。空の画面 4枚（`empty-art.js`）：IconOven 3枚・andrsrxn 1枚（線・MIT）。
 - ノートの地：歌川広重『名所江戸百景』72枚（NDL イメージバンク・PDM）。
 - daily の紙：Wikimedia Commons の写真72枚。帯の空：同じく20枚（季節×時間帯。CC BY／BY-SA ほか）。
 - 水彩の挿絵（利用者の素材。`img/think` 4枚・`img/set` 10枚）：使わなくなり、12月23日に外した。戻すなら `git checkout 1310afd -- img/think img/set`。

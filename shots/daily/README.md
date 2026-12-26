@@ -1,7 +1,11 @@
 # daily（やること）の面：計画（2026年12月26日）
 
-状態：**B「絵の升」に決定**（A・C は比べた記録）。まだ作っていない。次は絵と言葉の当て方（docs/plan.md 1節）。用事は架空（2026年12月23日 10:30 に時計を止め、少ない2件・普通7件・多い20件。済んだ物は別）。
+状態：**B「絵の升」に決定**（A・C は比べた記録）。面はまだ作っていない。絵と言葉の当て方は済み。次は今日の面（docs/plan.md 1節）。用事は架空（2026年12月23日 10:30 に時計を止め、少ない2件・普通7件・多い20件。済んだ物は別）。
 絵：`01-now-light`・`02-now-dark`（いま。今日・週・月 × 三通り）／`03-compare`（同じ日で並べた）／`04-squint`（ぼかした姿）／`05-a`・`06-b`・`07-c`（案ごと）。
+`08-icons-1`・`-2`：升のために足した絵47枚を 104・42・22px で。番号は `js/icons-todo.js` の `RAW` の終わりの帯の並び順。
+B＝別の候補（m: は Material Symbols rounded fill、ほかは Phosphor Fill）：2 list-checks・3 m:construction・4 m:draw・6 question・8 hand-deposit・
+9 hand-withdraw・13 trophy・14 umbrella-simple・15 snowflake・16 swimming-pool・19 bug・20 fire・23 m:temple_buddhist・26 ear・27 translate・
+28 globe-hemisphere-east・33 lightbulb・35 user-circle・40 tree・42 identification-card・44 m:taunt・46 ticket。
 見本の元は `mock/`（本物の頁の中身を差し替えて描く。`node shots/daily/mock/shoot-mock.js B mid today light 2` → /tmp/kn-daily）。
 
 ## いまの面で目が止まらない理由
@@ -33,4 +37,4 @@
 - 済んだ量は、済んだ物そのものの重なりだけ。件数・割合・空の枠・残りとの比べは出さない。0件の日は何も出さない。過ぎてまだの用事は灰のまま。
 - 長押しの候補は変えない（もう七つで満杯）。星は、いま ⋯ の中にあるのを紙の頭へ出す。空きの「14:00 に追加」は、A は空きの行、B は空きの升、C は白い所そのもの。
 
-絵の無かった7件：昼食の約束・ゴミを出す（「燃えるゴミを出す」は当たる）・来客・夕食会・朝の体操・見積もりを送る・忘年会。
+絵の無かった7件（いまはどれも当たる）：昼食の約束・ゴミを出す（「燃えるゴミを出す」は当たる）・来客・夕食会・朝の体操・見積もりを送る・忘年会。

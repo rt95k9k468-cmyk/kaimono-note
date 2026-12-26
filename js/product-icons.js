@@ -760,8 +760,9 @@
   /** 同じことを、絵ではなく **名前** で返します。
       絵そのものは長いSVGの文字列なので、「この二つは同じ絵か」を
       比べるのには向きません。並べ替えが要るのは、比べられる名前のほうです。
+      @param {Function} [place] 言葉の採りかた（やることだけが渡す。icons-todo.js の goodsPlace）
       @returns {string} 例 "milk"、当てはまらなければ "" */
-  function findKey(name) {
+  function findKey(name, place) {
     /* 自分で選んだ絵があれば、辞書より先にそちらを使います
        （`js/store.js` の `iconOverrides`）。買うもの・やることは記録
        そのものが `icon` 欄を持てる（この関数より手前で読まれるので、
@@ -789,6 +790,7 @@
        修飾語かどうか（レトルト｜カレー）。**候補を全部集めてから順位で
        選びます。** 早く返せなくなるぶんの代償は、辞書 2131語の走査が
        最後まで走ること一回ぶんだけです。 */
+    if (place) return scanKey(name, place);
     const memo = keyMemo.get(name);
     if (memo !== undefined) return memo;
     const found = scanKey(name);
@@ -798,7 +800,7 @@
   }
 
   /** 辞書だけで引く（上の findKey が覚える）。 */
-  function scanKey(name) {
+  function scanKey(name, place) {
     const f = KN.util.foldRuns(name);
     if (!f.text) return "";
     const depths = depthsOf(f.text);
@@ -809,9 +811,9 @@
     let best = null;
     for (let i = 0; i < FLAT.length; i++) {
       const [word, icon, short] = FLAT[i];
-      if (short && f.text.length > SHORT_NAME) continue;
+      if (short && !place && f.text.length > SHORT_NAME) continue;
       if (AVOID[icon] && AVOID[icon].test(f.text)) continue;
-      const at = KN.util.wordAt(f, word, isWord);
+      const at = place ? place(f, word, isWord, short) : KN.util.wordAt(f, word, isWord);
       if (at < 0) continue;
       const c = { icon, depth: depths[at] || 0, mod: MODIFIER.has(word) ? 1 : 0, len: word.length };
       /* `FLAT` は長さの降順なので、あとから来るものは決して長くありません

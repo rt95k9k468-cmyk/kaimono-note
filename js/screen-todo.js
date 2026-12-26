@@ -2062,14 +2062,19 @@
     return v;
   }
 
+  /** 題から推した絵（こと → 品物 → あとで聞く言葉。順は icons-todo.js の findKey）。 */
+  function guessArt(title) {
+    const key = KN.iconsTodo.findKey(title || "");
+    return KN.iconsTodo.byKey(key) || productArt(key);
+  }
+
   /** 自分で選んだ絵（あれば）、無ければ題から推した絵。無ければ丸だけ。
    *  シート内の「いまの見え方」プレビューと、行そのものの両方が使います。 */
   function iconMarkHtml(titleText, key) {
     /* 保存済みの絵の名前は、どちらの辞書のものかを持っていない。両方に聞いて、答えたほうを使う。 */
     const svg = cachedArt("mark", key, titleText, () =>
       (key && (KN.iconsTodo.byKey(key) || productArt(key)))
-      || KN.iconsTodo.find(titleText || "")
-      || productArt(KN.productIcons.findKey(titleText || "")));
+      || guessArt(titleText));
     return svg
       ? html`<span class="todo-mark">${KN.util.raw(svg)}</span>`
       : html`<span class="todo-mark is-plain"><i class="todo-dot"></i></span>`;
@@ -2104,8 +2109,7 @@
     return cachedArt("sil", key, t.title, () =>
       (key && (KN.iconsTodo.byKey(key) || KN.iconsGoods.byKey(key)
         || KN.iconsFood.byKey(key)))
-      || KN.iconsTodo.find(t.title || "")
-      || productArt(KN.productIcons.findKey(t.title || "")));
+      || guessArt(t.title));
   }
 
   /** 表の行の左の列に置く絵。シルエットならマスクで、色つきの絵ならそのまま。 */
@@ -2123,9 +2127,8 @@
      「追加」「保存」を押したときに他の欄と一緒に書き込みます。書きかけの
      ままシートを閉じても、その場では何も変わっていないように。 */
   function openTodoIconPicker(current, titleText, onChoose) {
-    /* 紙の作りは買うものと一つ（KN.ui.iconPicker）。ここでの自動の推測は、
-       行の絵と同じ引き方（こと辞書 → 品物辞書、iconMarkHtml と同じ順）です。 */
-    const guess = (text) => KN.iconsTodo.findKey(text || "") || KN.productIcons.findKey(text || "") || "";
+    /* 紙の作りは買うものと一つ（KN.ui.iconPicker）。ここでの自動の推測は、行の絵と同じ引き方（guessArt）です。 */
+    const guess = (text) => KN.iconsTodo.findKey(text || "");
     /* 一覧に出す品物の絵も、行と同じもの（食材はシルエット）に差し替えます
        ——選ぶ紙と行で違う絵が出ると、選んだものが出ていないように見えます。 */
     const art = (it) => ({ ...it, svg: productArt(it.key) || it.svg });

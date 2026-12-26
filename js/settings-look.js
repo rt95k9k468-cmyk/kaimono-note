@@ -323,7 +323,7 @@
   /* ---------------- 絵が見つからない言葉 ----------------
 
      新しい保存領域は増やしません。いま store にある題・食事・商品の名前を、
-     画面が実際に引いているのと同じ手順（やること→こと辞書→品物辞書、
+     画面が実際に引いているのと同じ手順（やること→iconsTodo.findKey、
      食事→品物辞書のみ）で、開くたびその場で辞書に通すだけです。外れた
      ものだけを、出てきた回数の多い順に並べます。
 
@@ -348,7 +348,7 @@
       if (t.icon) return;
       const title = String(t.title || "").trim();
       if (!title) return;
-      if (!(T.findKey(title) || P.findKey(title))) bump(title, "やること");
+      if (!T.findKey(title)) bump(title, "やること");
     });
 
     (s.diet && s.diet.meals || []).forEach((m) => {
@@ -424,7 +424,7 @@
      ——見返すか、コピーして次に頼むときに渡す。 */
   function iconReportsGroup() {
     const screenLabel = { meal: "食事", shop: "買うもの", todo: "やること" };
-    const iconLabel = (key) => key ? (KN.productIcons.LABELS[key] || key) : "（アイコンなし）";
+    const iconLabel = (key) => key ? (KN.productIcons.LABELS[key] || KN.iconsTodo.LABELS[key] || key) : "（アイコンなし）";
 
     const wrap = node(html`
       <section class="settings-group">
@@ -515,7 +515,7 @@
          まだ結びついていない、思いついた言葉を確かめるための入口
          なので）。両方の辞書に聞いて、当たったほうを採ります——こと
          辞書→品物辞書は、やることの絵選び紙と同じ順番です。 */
-      const gotIcon = (KN.iconsTodo && KN.iconsTodo.findKey(text)) || KN.productIcons.findKey(text) || "";
+      const gotIcon = KN.iconsTodo ? KN.iconsTodo.findKey(text) : KN.productIcons.findKey(text);
       store.addIconReport({ text, screen: "", gotIcon, kind: gotIcon ? "wrong" : "missing" });
       input.value = "";
       paint();
