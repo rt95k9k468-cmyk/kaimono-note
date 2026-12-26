@@ -49,6 +49,7 @@
     const st = keep ? null : R().isCare(s.cardId) ? [S().stOf(s, false, H.t), lim && [lim[0], "none"]].filter(Boolean) : lim;
     const li = F().row({ lead: S().leadOf(s, H.X.fo), title: keep ? `${s.name}に連絡` : say, sub: keep ? (s.why || []).join("・") : S().subOf(s), pill: st, end: false,
       go: () => (mine(s) ? todoSheet(s.recId) : S().suggSheet(s)), cls: "sc-act", attrs: { key: s.key } });
+    S().nextPrep(li, s, H.t);
     S().swipeOn(li, (k) => S().react(s, k));
     KN.ui.rowMenu(li, () => KN.socialMenus.plan({ s }, li));
     return F().dot(li, say, () => S().react(s, "done", true));

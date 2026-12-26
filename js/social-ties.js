@@ -380,7 +380,7 @@
       if (!start) { KN.ui.toast("出発日を選択してください"); return null; }
       if (end && end < start) { KN.ui.toast("帰りの日付が出発日より前になっています"); return null; }
       const fare = parseInt($(".js-fare").value.replace(/\D/g, ""), 10);
-      return { name, start, end, householdId: house, bookOn: book, fare: fare > 0 ? fare : null,
+      return { ...(d.spotId ? { spotId: d.spotId } : {}), name, start, end, householdId: house, bookOn: book, fare: fare > 0 ? fare : null,
         packing: words($(".js-pack").value), plans: words($(".js-plan").value),
         souvenirs: [...souIds].map((personId) => ({ personId, item: String(sou.get(personId) || "").trim() })).filter((r) => r.item),
         toshidama: d.toshidama || [] };   // 前に書いた額は、そのまま残す

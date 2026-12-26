@@ -21,6 +21,8 @@
 - **見た目は描くたびに引き、記録に書かない**（REDESIGN-2）：種類と色の台（`socialFace.kind`。カードの id の表）・一人ずつの色・名の頭文字・
   日ごとの塊・贈り物の家の名と行事の日・家の行の「名さん」。作り直し（S0〜S6）で足した欄は `spots` の棚だけ（移行なし）。
 
+- **つながりの欄**（欠けてよい。移行なし）：`agenda`・`decisions`・`spots` の `personIds`、`agenda`・`decisions` の `about`（行事の準備と同じ鍵「カード|対象」）、
+  `interactions`・`trips` の `spotId`（行きたい所から作った予定）。行った日は `wentOn` か、過ぎた予定から引く（`wentOn` は丸で付けたときだけ書く）。
 - **骨組みの作り直しで足した欄**（どれも欠けてよい。移行なし・前の記録は書き換えない）：
   `gifts.meetId`＝その物をもらった／あげた会（`interactions` の id。会の紙は `meetId` で引く。物の側に会の字を写さない）、
   `interactions.planned`＝今日の日付で「予定」として入れた印（日が過ぎれば印に関わらず記録と読む）・`time`・`memo`、

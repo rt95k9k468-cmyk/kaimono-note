@@ -194,12 +194,12 @@
   });
   /** 行きたい所：泊まる所は旅行、ほかは予定に。 */
   const spot = menu((x) => [map([x.name, x.area].filter(Boolean).join(" ")), link(x.url),
-    !x.wentOn && (x.kind === "stay" ? item("suitcase", "旅行を追加", () => T().tripSheet(null, { name: x.name })) : item("calendar", "予定を追加", () => G().meetSheet(null, { summary: x.name, place: x.area || "", planned: true }))),
+    !O().wentDays()(x) && item(x.kind === "stay" ? "suitcase" : "calendar", x.kind === "stay" ? "旅行を追加" : "予定を追加", () => O().planFrom(x)),
     copy([x.name, x.area, x.url].filter(Boolean).join("\n")), edit(() => O().spotSheet(x.id)), del("spots", x.id)]);
   /** 相談したいこと：決まったら、決めたことへ（保存した時に相談から外れる）。 */
-  const agenda = menu((x) => [item("check", "決めたことに移動", () => S().carrying({ save: () => L().remove("agenda", x.id), undo: () => L().restore("agenda", x.id) }, () => O().decideSheet(null, { text: x.text }))),
+  const agenda = menu((x) => [item("check", "決めたことに移動", () => S().carrying({ save: () => L().remove("agenda", x.id), undo: () => L().restore("agenda", x.id) }, () => O().decideSheet(null, { text: x.text, ...O().linksOf(x) }))),
     task(x.text), copy(x.text), edit(() => O().agendaSheet(x.id)), del("agenda", x.id)]);
-  const decision = menu((x) => [item("thought", "もう一度相談する", () => O().agendaSheet(null, { text: x.text })), copy([x.text, x.reason].filter(Boolean).join("\n")), edit(() => O().decideSheet(x.id)), del("decisions", x.id)]);
+  const decision = menu((x) => [item("thought", "もう一度相談する", () => O().agendaSheet(null, { text: x.text, ...O().linksOf(x) })), copy([x.text, x.reason].filter(Boolean).join("\n")), edit(() => O().decideSheet(x.id)), del("decisions", x.id)]);
   const info = menu((x) => { const v = String(x.value || "").trim(), tel = v.replace(/[^\d+]/g, "");
     return [/^[\d+()\-\s‐－ー]+$/.test(v) && tel.length >= 9 && item("phone", "電話", () => { location.href = `tel:${tel}`; }), link(v), copy(v, "内容をコピー"), edit(() => O().infoSheet(x.id)), del("info", x.id)]; });
   /** ほしい物（人の持つ並びの一つ）。 */

@@ -314,7 +314,7 @@
   const HAD = "すでに登録されています";
   /** もうある（まだ済んでいない）リストの一件・行きたい所か。 */
   const hasItem = (list, text) => KN.store.social.list("lists").some((x) => !x.doneOn && fk(x.list || "リスト") === fk(list) && same(x.text, text));
-  const hasSpot = (name) => KN.store.social.list("spots").some((x) => !x.wentOn && same(x.name, name));
+  const hasSpot = (name) => { const went = KN.socialOps.wentDays(); return KN.store.social.list("spots").some((x) => !went(x) && same(x.name, name)); };
   /** 同じ題か（字の幅・かな・空白を見ない）。 */
   const same = (a, b) => { const k = (x) => fk(x).replace(/\s+/g, ""); return !!k(a) && k(a) === k(b); };
 
