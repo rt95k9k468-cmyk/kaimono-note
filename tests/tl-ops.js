@@ -5,6 +5,8 @@
      持ち上げただけでは開かない。離すと升へ、塊のあった所から滑って戻る（flipRows の __from）。
    - 端まで運ぶと物差しが送られる（紙は動かない）。物差しの下の「日付なし」で離すと、日付と時刻を手放す。暦の日・ゴミ箱へも運べる。
    - T1 長さを引く：時刻のある升の右下の角から持ち上げると長さ（.is-size）。5分から。始まりは動かない。
+   - 升2 週の面で運ぶ：長押しで .wk-ev が浮き、指の下の日の行（.wk-card）が灯る。離すと日付だけ変わる（時刻は持ったまま）・元に戻す。
+     もとの日・どこでもない所なら元のまま。過ぎた日へは予定だけ。期限・くり返しの升は持ち上がらない。暦の日・ゴミ箱も同じ。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/tl-ops.js */
 const { open, checker } = require("./lib");
 
@@ -39,6 +41,7 @@ const DAY = "2026-10-20";
     if (p.errors.length) c.check("（またぐ窓）エラーなし", false, p.errors.join(" / "));
     await p.browser.close();
   })();
+  const week = weekFace(c);   // 週の面は別の窓で並べて
   const { browser, page, errors } = await open({
     before: async (ctx, p) => { await p.clock.setFixedTime(new Date(2026, 9, 20, 7, 0)); },
   });
@@ -343,7 +346,64 @@ const DAY = "2026-10-20";
   c.check("運ぶ写しの丸の絵は暗い面でも --c-text-on", ghostInk[0] === ghostInk[1], JSON.stringify(ghostInk));
 
   await over;
+  await week;
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
   c.done();
 })();
+
+/* 升2：週の面で、升をほかの日へ。水曜（10/21）の10時。 */
+async function weekFace(c) {
+  const { browser, page, errors } = await open({ weekFirst: true, before: async (cx, p) => { await p.clock.setFixedTime(new Date(2026, 9, 21, 10, 0)); } });
+  await page.evaluate(() => {
+    const a = (o) => KN.store.addTodo(o);
+    a({ title: "打ち合わせ", due: "2026-10-19", time: "15:00", kind: "event" });
+    a({ title: "歯医者", due: "2026-10-22", time: "16:00", kind: "event" });
+    a({ title: "電球", due: "2026-10-22" });
+    a({ title: "定例", due: "2026-10-23", time: "09:30", repeat: "weekly", kind: "event" });
+    a({ title: "申し込み", deadline: "2026-10-24" });
+    KN.app.showScreen("todo");
+  });
+  await page.waitForTimeout(800);
+  const S = "#screen-todo .day-slide:not(.is-peek)";
+  const mid = (sel, w = "") => page.evaluate(([sel, w]) => { const e = [...document.querySelectorAll(sel)].find((x) => x.textContent.includes(w)), r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, [sel, w]);
+  const tile = (w) => mid(`${S} .wk-ev`, w), row = (k) => mid(`${S} .wk-evs[data-day="${k}"]`);
+  const due = (w) => page.evaluate((w) => { const t = KN.store.get().todos.find((x) => x.title === w); return t ? [t.due, t.time].filter(Boolean).join(" ") : null; }, w);
+  const look = () => page.evaluate((S) => ({ up: [...document.querySelectorAll(`${S} .wk-ev.is-lifted .wk-n`)].map((e) => e.textContent).join(), aim: [...document.querySelectorAll(`${S} .wk-card.is-aim`)].map((e) => e.dataset.day).join(),
+    ghost: !!document.querySelector(".tl-ghost:not([hidden]):not(.is-down)"), rule: !!document.querySelector(".tl-rule"), menu: document.querySelectorAll(".note-pop.is-open .note-pop-item").length, sheet: !!document.querySelector(".sheet.is-open") }), S);
+  const lift = async (w) => { const p = await tile(w); await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.waitForFunction((S) => !!document.querySelector(`${S} .wk-ev.is-lifted`), S, { timeout: 1200 }).catch(() => {}); return p; };
+  const carry = async (w, to) => { await lift(w); await page.mouse.move(to.x, to.y, { steps: 8 }); const l = await look(); await page.mouse.up(); await page.waitForTimeout(700); return l; };
+  const undo = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(600); };
+
+  await lift("歯医者");
+  const up = await look();
+  await page.waitForFunction(() => document.querySelectorAll(".note-pop.is-open .note-pop-item").length > 3, null, { timeout: 2000 }).catch(() => {});
+  const still = await look(); await page.mouse.up(); await page.waitForTimeout(300); const after = await look();
+  await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+  c.check("週の面：長押しで升が浮き、止まっていれば升の小窓（離しても開いたまま・紙は開かない）", up.up === "歯医者" && !up.aim && !up.ghost && still.menu > 3 && after.menu === still.menu && !after.up && !after.sheet, JSON.stringify([up, still, after]));
+
+  const to23 = await carry("歯医者", await row("2026-10-23"));
+  const there = await page.evaluate((S) => [...document.querySelectorAll(`${S} .wk-evs[data-day="2026-10-23"] .wk-n`)].map((e) => e.textContent).join(), S), l1 = await look(), d1 = await due("歯医者");
+  c.check("動かすと、指の下の日の行だけが灯り、札がつく（物差しは開かない）", to23.aim === "2026-10-23" && to23.ghost && !to23.rule, JSON.stringify(to23));
+  c.check("離すと日付だけ変わり（時刻はそのまま）、升はその日の行に。紙は開かない", d1 === "2026-10-23 16:00" && there === "定例,歯医者" && !l1.aim && !l1.up && !l1.sheet, JSON.stringify([d1, there, l1]));
+  await undo();
+  c.check("元に戻すで、もとの日へ", (await due("歯医者")) === "2026-10-22 16:00", await due("歯医者"));
+
+  const own = await carry("歯医者", { ...(await row("2026-10-22")), x: 330 }), head = await carry("歯医者", await mid("#head .js-day-title"));
+  c.check("もとの日・どこでもない所では灯らず、離せば元のまま", !own.aim && !head.aim && (await due("歯医者")) === "2026-10-22 16:00" && !(await look()).up, JSON.stringify([own, head]));
+
+  const gone = await row("2026-10-20"), task = await carry("電球", gone), d2 = await due("電球"), ev = await carry("歯医者", gone), d3 = await due("歯医者");
+  c.check("過ぎた日へは予定だけ（やることは、過ぎた日の行に出ないので置けない）", !task.aim && d2 === "2026-10-22" && ev.aim === "2026-10-20" && d3 === "2026-10-20 16:00", JSON.stringify([task, d2, ev, d3]));
+  await undo();
+
+  const fixed = [];
+  for (const w of ["定例", "申し込み"]) { fixed.push((await carry(w, { x: (await tile(w)).x, y: (await row("2026-10-25")).y })).up); fixed.push(await due(w)); await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+  c.check("くり返し・期限の升は持ち上がらない", fixed.join("|") === "|2026-10-23 09:30||", fixed.join("|"));
+  await page.evaluate(() => { if (!document.querySelector("#screen-todo .day-slide.wk")) document.querySelector('#screen-todo .seg-btn[data-face="week"]').click(); }); await page.waitForTimeout(600);
+
+  await carry("電球", await mid('#head .cal-day[data-day="2026-10-25"]')); const d4 = await due("電球"); await undo();
+  await carry("電球", await mid("#dock")); const d5 = await due("電球"); await undo();
+  c.check("上の暦の日・ゴミ箱へも（どちらも元に戻せる）", d4 === "2026-10-25" && d5 === null && (await due("電球")) === "2026-10-22", JSON.stringify([d4, d5, await due("電球")]));
+  c.check("（週の窓）エラーなし", errors.length === 0, errors.join(" / "));
+  await browser.close();
+}

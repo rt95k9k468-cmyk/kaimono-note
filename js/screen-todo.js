@@ -3086,6 +3086,8 @@
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
       if (d) setFace("today", d.dataset.day);
     });
+    el.querySelectorAll(".wk-ev[data-id]").forEach((b) => { if (wkCarries(b)) KN.ui.ownHold(b); });
+    wireDrag(el);
     return el;
   }
 
@@ -3392,7 +3394,7 @@
     const grid = node(html`
       <div class="wk-week" style="grid-template-columns: ${wkCols(n)}">
         ${ks.map((k, i) => html`
-          <i class="wk-card ${i === 6 ? "is-last" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-flip=":c${k}"></i>
+          <i class="wk-card ${i === 6 ? "is-last" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-ink="${U.inkOf(k)}" data-flip=":c${k}"></i>
           <button type="button" class="wk-day js-day ${k === today ? "is-today" : k < today ? "is-past" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-flip="${k}" data-day="${k}" data-ink="${U.inkOf(k)}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.calLoad(k)}"
                   aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${"日月火水木金土"[U.dayDate(k).getDay()]}</span></button>
           <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-ink="${U.inkOf(k)}">${dayTiles(k, rows[i], { dues: dues[i], marks: soc.get(k) })}</div>`)}
@@ -4871,6 +4873,7 @@
        ② **週の帯の日** … 日付を変える（時刻は持ったまま）。
        ③ **物差しの下の「日付なし」** … 日付と時刻を手放す。「日付なし」の欄の中から持ち上げたら、欄の中では並べ替え。
        ④ **ゴミ箱**（運ぶあいだ＋が変わる）… 消す（取り消せる）。
+       ⑤ **日の行**（週の面だけ。物差しは開かない）… 日付を変える（時刻は持ったまま）。
 
      時刻のある升の右下の角から持ち上げたら、始まりはそのままで、終わり（＝長さ）が指につく。
      持ち上げて動かさなければ、どこを押さえていても升の小窓。 */
@@ -4889,7 +4892,15 @@
      こちらは今日の面のものだと分かる名前にします。 */
   let tlDrag = null;
 
+  /** 週の面で運べる升か。期限の升（やる日ではない）・くり返し（範囲を訊く道がまだ無い）・読むだけの写しは、押さえても小窓だけ。 */
+  const wkCarries = (b) => {
+    const t = !store.replica() && !b.matches(".is-due") && store.getTodo(b.dataset.id);
+    return !!t && !t.repeat && !t.trace;
+  };
+
+  /** @param {string|null} [day] 板の日（日付なしの欄は null）。週の面（.wk）では、升の居る行の日。 */
   function wireDrag(list, day) {
+    const week = list.classList.contains("wk");
     list.addEventListener("pointerdown", (e) => {
       if (tlDrag) return;
       if (e.pointerType === "mouse" ? e.button !== 0 : KN.motion.rolling(e.target)) return;
@@ -4897,17 +4908,17 @@
          button 全部を外すと掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */
       if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-move, .tl-now-pen")) return;
-      const row = e.target.closest(".tl-row:not(.is-whole, .is-social)");   // 終日の予定に時刻は付けない
+      const row = e.target.closest(week ? ".wk-ev[data-id]" : ".tl-row:not(.is-whole, .is-social)");   // 終日の予定に時刻は付けない
       /* 済ませたあとでも持てます——開始時刻がわかってから、事後的に
          リスケすることがあるので。止めていたのはここ一行だけでした。 */
-      if (!row) return;
+      if (!row || (week && !wkCarries(row))) return;
 
-      const id = row.dataset.todoId;
+      const id = row.dataset.todoId || row.dataset.id, at = week ? row.closest(".wk-evs").dataset.day : day;
       const x0 = e.clientX, y0 = e.clientY, pid = e.pointerId, r = lineOf(row).getBoundingClientRect();
       const corner = row.dataset.at != null && x0 >= r.right - CORNER && y0 >= r.bottom - CORNER;
       /* 持ち上がるのは長押しの途中。iPhone は触れる前の音を出さないので、音の口は今開ける。 */
       KN.motion.wakeSound();
-      let timer = setTimeout(() => { timer = null; KN.motion.take(null, pid); lift(row, id, list, day, { x0, y0, corner }); }, DRAG_HOLD);
+      let timer = setTimeout(() => { timer = null; KN.motion.take(null, pid); lift(row, id, list, at, { x0, y0, corner }); }, DRAG_HOLD);
 
       /* 待つあいだの見張りは document で。横に払うと day-swipe.js が外枠でポインタを捕まえ、一覧まで降りて
          こない（長押しの時計が止まらず、払い終わったあとに升が持ち上がる）。 */
@@ -4927,14 +4938,14 @@
     });
   }
 
-  /** 持ち上げる。升はその場で浮くだけ。動かしたら物差しが開く（openRule）。 */
+  /** 持ち上げる。升はその場で浮くだけ。動かしたら物差しが開く（openRule）。週の面では、指の下の日の行が灯る（weekAim）。 */
   function lift(row, id, list, day, { x0, y0, corner }) {
     const t = store.getTodo(id);
     if (!t) return;
     const someday = list.classList.contains("tl-someday");
     /* 日付なしの欄から運ぶときの落とし先は、見えている日（日付もその日になる）。板の無い空の日にも置ける。 */
     const sec = root && root.querySelector(".day-slide:not(.is-peek) .todo-day");
-    const d = tlDrag = { id, row, list, sec, someday, day: someday ? shownDay() : day, len: KN.plan.minutesOf(t), known: !!t.minutes,
+    const d = tlDrag = { id, row, list, sec, someday, week: row.matches(".wk-ev"), day: someday ? shownDay() : day, len: KN.plan.minutesOf(t), known: !!t.minutes,
       start: t.time ? KN.plan.toMin(t.time) : null, size: !!(corner && t.time), target: null, x0, y0, x: x0, y: y0, moved: false, rule: null };
     KN.motion.fire("lift");
     row.classList.add("is-lifted");
@@ -4953,7 +4964,7 @@
     /* 小さな札（絵・長さ・題）。物差しの上では塊が指についてくるので、出すのは物差しの外（暦・ゴミ箱・日付なし）へ出たときと、
        日付なしの欄の中で運ぶあいだ。 */
     const gb = row.getBoundingClientRect(), mark0 = row.querySelector(".tl-ico").firstElementChild;
-    const title0 = (row.querySelector(".item-name") || row).textContent.trim(), span0 = t.minutes ? KN.plan.humanSpan(t.minutes) : "";
+    const title0 = (row.querySelector(".item-name, .wk-n") || row).textContent.trim(), span0 = t.minutes ? KN.plan.humanSpan(t.minutes) : "";
     const ghost = d.ghost = node(html`
       <div class="tl-ghost" style="--cat:${tlColorOf(t)}">
         <span class="tl-ghost-mark"></span>
@@ -5014,15 +5025,30 @@
     d.wait = setTimeout(() => { if (tlDrag === d && !d.moved) d.menu = KN.ui.openRowMenu(row, true); }, KN.gesture.PEEK);
   }
 
+  /** 紙の見えている縦の幅：上の帯（今日｜週｜月）の下から、下の帯の上まで（左の列の幅では画面の底）。 */
+  function openBand(sc) {
+    const sheet = sc.getBoundingClientRect(), faces = root.querySelector(".wk-faces"), bar = document.getElementById("tabbar"), bb = bar && bar.getBoundingClientRect();
+    return { top: Math.max(sheet.top, faces ? faces.getBoundingClientRect().bottom : 0),
+      low: Math.min(sheet.bottom, innerHeight, bb && bb.height && bb.width > bb.height ? bb.top : Infinity) };
+  }
+
+  /** 週の面：指の下の日の行。もとの日は灯さない（離せば元のまま）。過ぎた日の行に出るのは予定だけなので、やることは置けない
+      （置くと、離した所から消える）。 */
+  function weekAim(d, over) {
+    const { top, low } = openBand(d.scroller), t = store.getTodo(d.id);
+    const row = d.y >= top && d.y < low && [...root.querySelectorAll(".day-slide:not(.is-peek) .wk-card")].find((c) => over(c));
+    const day = row ? row.dataset.day : null, ok = day && t && day !== d.day && (t.kind === "event" || day >= todayKey());
+    if (ok) { row.classList.add("is-aim"); d.target = { kind: "day", day, row: true }; }
+    if (ok && d.said !== day) KN.motion.fire("turn");
+    d.said = ok ? day : null;
+  }
+
   /* ---------------- 物差し ----------------
 
      時刻のある升が、その時刻の高さへ並び直る。もとの時刻が指の下に来るように開く（動かし始めで時刻が跳ばない）。時刻の無い用事は、
      いまを板の頭に。置くのは画面（.screen）の中の一枚——紙が組み直されても、指の下は変わらない。 */
   function openRule(d) {
-    const L = KN.tlLayout, col = d.sec.getBoundingClientRect(), host = root.getBoundingClientRect(), sheet = d.scroller.getBoundingClientRect();
-    const faces = root.querySelector(".wk-faces"), bar = document.getElementById("tabbar"), bb = bar && bar.getBoundingClientRect();
-    const top = Math.max(sheet.top, faces ? faces.getBoundingClientRect().bottom : 0);
-    const low = Math.min(sheet.bottom, innerHeight, bb && bb.height && bb.width > bb.height ? bb.top : Infinity);   // 下の帯の上まで（左の列の幅では画面の底）
+    const L = KN.tlLayout, col = d.sec.getBoundingClientRect(), host = root.getBoundingClientRect(), { top, low } = openBand(d.scroller);
     /* 塊：時刻のある升。短い用事も題の一行ぶんは要るので、列は見た目の丈で分ける。 */
     const from = [...d.sec.querySelectorAll(".tl-tile[data-at]")].filter((el) => el !== d.row);
     const cells = new Map(L.lanes(from.map((el, id) => ({ id, atMin: +el.dataset.at, untilMin: Math.max(+el.dataset.until, +el.dataset.at + BLOCK_MIN), known: true }))).map((c) => [c.id, c]));
@@ -5192,6 +5218,7 @@
         }
       }
     }
+    if (d.week) { d.row.classList.add("is-off"); if (!d.target) weekAim(d, over); }
     if (R) ruleAim(d, false);
     moveGhost(d, true);
   }
@@ -5207,10 +5234,10 @@
     if (commit) KN.motion.fire("drop");
     clearTimeout(d.wait);
     if (d.raf) cancelAnimationFrame(d.raf);
-    d.row.classList.remove("is-lifted", "is-corner");
+    d.row.classList.remove("is-lifted", "is-corner", "is-off");
     d.list.classList.remove("is-dragging");
     root.querySelectorAll(".is-aim").forEach((el) => el.classList.remove("is-aim", "is-aim-before"));
-    const gone = commit && d.moved && d.target && ["trash", "day"].includes(d.target.kind);
+    const gone = commit && d.moved && d.target && ["trash", "day"].includes(d.target.kind) && !d.target.row;
     /* 離したら升へ戻る：物差しに見えていた塊の所から、それぞれの升へ滑る（flipRows の __from）。 */
     if (d.rule) {
       const { el, pairs, up, top, h } = d.rule;
@@ -5223,7 +5250,8 @@
     const g = d.ghost;
     if (g.hidden) g.remove();
     else {
-      if (d.someday && !gone) d.row.__from = g.getBoundingClientRect();
+      if ((d.someday || (d.week && commit && d.target)) && !gone) d.row.__from = g.getBoundingClientRect();
+      if (d.week && d.row.__from) d.row.dataset.flip = `${d.target.day}:${d.id}`;   // 升の札は日ごと。着く日の札にして、離した所から滑らせる
       g.classList.add("is-down");
       if (gone) g.classList.add("is-in");
       setTimeout(() => g.remove(), KN.motion.ms("--m-state"));
@@ -5239,13 +5267,13 @@
     if (commit && t && !d.moved) {
       if (d.menu) return;   // もう出ている
       render();
-      const r = root.querySelector(`.tl-row[data-todo-id="${d.id}"]`);
+      const r = root.querySelector(d.week ? `.wk-ev[data-flip="${d.row.dataset.flip}"]` : `.tl-row[data-todo-id="${d.id}"]`);
       if (r) KN.ui.openRowMenu(r);
       return;
     }
     if (!commit || !d.target || !t) { render(); return; }
 
-    /* 週の帯の日へ落とした。**日付を変えます。**
+    /* 週の帯の日・週の面の日の行へ落とした。**日付を変えます。**
 
        時刻は持ったままにします——「16時の病院を明日へ」は、明日の16時の
        ことです。 */

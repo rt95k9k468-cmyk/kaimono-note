@@ -439,6 +439,15 @@ function hands(page, cdp) {
   await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("todo"); }); await page.waitForTimeout(700);
   await page.locator('#screen-todo .seg-btn[data-face="week"]').click(); await page.waitForTimeout(700);
   await holdAt("#screen-todo .wk-day.is-today"); const d1 = await names(); await close();
+  /* 升（運べる）は持ち上げる側が長押しを受けるが、本物の指でも同じ小窓。運ばずにすぐ払えば週送り。 */
+  const up = await page.evaluate(() => { const d = KN.util.weekOf(KN.util.todayKey()).to; return [KN.store.addTodo({ title: "升の試し", due: d }).id, d]; }); await page.waitForTimeout(500);
+  const upSel = `#screen-todo .day-slide:not(.is-peek) .wk-ev[data-id="${up[0]}"]`;
+  await page.$eval(upSel, (e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(200);
+  await holdAt(upSel); const d0 = await names(); await close();
+  const p0 = await page.$eval(upSel, (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), w0 = await page.evaluate(() => KN.util.weekOf(KN.screens.todo.day()).from);
+  await touch(cdp)(p0[0] + 60, p0[1], -160); await page.waitForTimeout(900);
+  const w1 = await page.evaluate((i) => [KN.util.weekOf(KN.screens.todo.day()).from, KN.store.getTodo(i).due], up[0]);
+  c.check("週の升：指で押さえると升の小窓（時刻・複製…）。すぐ払えば次の週で、升は動かない", /時刻を設定/.test(d0) && /複製/.test(d0) && w1[0] > w0 && w1[1] === up[1], JSON.stringify([d0, w0, w1]));
   c.check("週の日付：暦の日と同じ候補", d1 === "やることを追加,この日の日記,この日の健康,この日の買い物", d1);
   await page.evaluate(() => KN.app.showScreen("prices")); await page.waitForTimeout(700);
   await holdAt("#screen-prices .chip-row .chip:nth-child(2)"); const d2 = await names(); await close();
