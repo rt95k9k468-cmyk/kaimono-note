@@ -1599,7 +1599,7 @@
    2000字あっても car は 393px のまま）。あふれた文字が箱の外に出られず、
    スクロールもできなくなっていました。`flex-shrink: 0` で、中身の高さを
    守ります。 */
-.day-car { overflow: hidden; overflow: clip; touch-action: pan-y; flex-shrink: 0; }   /* clip … 中の貼りつく目盛り（.wk-ax）が紙の頭に貼りつけるように */
+.day-car { overflow: hidden; overflow: clip; touch-action: pan-y; flex-shrink: 0; }   /* clip … 中の貼りつく帯の名（.wk-band > b）が紙の頭に貼りつけるように */
 .day-track {
   display: flex;
   /* 三枚は、それぞれ自分の中身のぶんだけの高さで立たせます。flex の既定
@@ -2678,14 +2678,15 @@ a.btn { text-decoration: none; }
    地の濃さ＝役：いま＝塗り、予定＝薄い刷り色（次は一段濃く）、やること＝沈んだ面、星の一件＝墨、過ぎてまだ＝紙に縁だけ（灰の字）。
    色を足して種類を増やさない（どれも同じ重さになると、また見分けがつかない）。升の背は字が決める。 */
 .is-tiles > .tl-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 2px; }
-.tl-tile { --t-bg: var(--c-surface-2); --t-fg: var(--c-text); --t-sub: var(--c-text-2); --t-fig: var(--c-text); --t-ring: color-mix(in srgb, var(--t-fg) 42%, transparent); grid-column: span 2; display: grid; min-width: 0; }
+.tl-tile, .wk-ev { --t-bg: var(--c-surface-2); --t-fg: var(--c-text); --t-sub: var(--c-text-2); --t-fig: var(--c-text); }   /* 役の色は、週・月の小さい升（.wk-ev）も同じ */
+.tl-tile { --t-ring: color-mix(in srgb, var(--t-fg) 42%, transparent); grid-column: span 2; display: grid; min-width: 0; }
 .tl-tile > .item.tl-item { flex-direction: column; align-items: stretch; min-height: 108px; padding: 12px 8px 12px 12px; background: var(--t-bg); color: var(--t-fg); --c-ln: var(--t-sub); }
-.tl-tile:is(.is-ev, .is-whole) { --t-bg: var(--c-ink-4); --t-fig: var(--c-fig); }
+:is(.tl-tile, .wk-ev):is(.is-ev, .is-whole) { --t-bg: var(--c-ink-4); --t-fig: var(--c-fig); }
 .tl-tile.is-next { --t-bg: var(--c-ink-3); --t-fig: var(--c-text); --t-sub: var(--c-text); grid-column: span 4; }
 .tl-tile:is(.is-next.is-wide, .is-live, .is-ahead) { grid-column: 1 / -1; }
-.tl-tile.is-star { --t-bg: var(--c-sel); --t-fg: var(--c-sel-on); --t-sub: var(--c-sel-on); --t-fig: var(--c-sel-on); }
-.tl-tile.is-past:not(.is-star), .tl-tile.is-done { --t-bg: var(--c-sheet); --t-fg: var(--c-text-3); --t-sub: var(--c-text-3); --t-fig: var(--c-text-3); }
-.tl-tile.is-past:not(.is-star) > .item.tl-item, .tl-tile.is-done > .item.tl-item { box-shadow: inset 0 0 0 1px var(--c-border); }
+:is(.tl-tile, .wk-ev).is-star { --t-bg: var(--c-sel); --t-fg: var(--c-sel-on); --t-sub: var(--c-sel-on); --t-fig: var(--c-sel-on); }
+:is(.tl-tile, .wk-ev).is-past:not(.is-star), .tl-tile.is-done { --t-bg: var(--c-sheet); --t-fg: var(--c-text-3); --t-sub: var(--c-text-3); --t-fig: var(--c-text-3); }
+.tl-tile.is-past:not(.is-star) > .item.tl-item, .tl-tile.is-done > .item.tl-item, .wk-ev.is-past:not(.is-star) { box-shadow: inset 0 0 0 1px var(--c-border); }
 .tl-tile.is-ahead { --t-bg: var(--c-ink-4); --t-fig: var(--c-fig); --t-sub: var(--c-text); }
 .tl-tile.is-live { --t-bg: var(--c-primary-fill); --t-fg: var(--c-text-on); --t-sub: var(--c-text-on); --t-fig: var(--c-text-on); --t-ring: var(--c-text-on); }
 
@@ -2866,11 +2867,9 @@ a.btn { text-decoration: none; }
   -webkit-user-select: none;
   user-select: none;
 }
-/* ---- 今日｜週（docs/todo-items.md「仕事の予定とやること」の段3） ----
-   色は種類で分ける（予定・時間を取ったやること・締切。2026年10月19日、利用者）。仕事の色は「仕事だけ」の札だけ。
-   暦は上の帯の一つだけで、紙には七日の行（升目は描かない）。 */
+/* ---- 今日｜週｜月（docs/todo-items.md「仕事の予定とやること」の段3） ---- 暦は上の帯の一つだけで、紙には日ごとの行。 */
 /* 暦は上の帯（#head）に居るので、帯と期限の縁のためにそこにも置く。 */
-#screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); --kind-due: var(--c-yamabuki-fill); --kind-social: var(--c-primary); }
+#screen-todo, #head, .fill { --kind-event: var(--c-ai); --kind-task: var(--c-take); }
 /* 面の切り替え（daily の 今日・週・月、social の 予定・記録・人物・リスト・買うもの・価格）：いまの面だけ太い字と太い罫
    （下の帯の「いまの席」と同じ言葉）、ほかは細い灰の字。的は一つ 44px 以上で、隣とすき間なし。字の左の端は表と同じ線。 */
 .wk-faces, .sc-nav { --tab-x: calc(clamp(6px, 2.5vw, 10px) / var(--fs-k) / var(--fs-k)); display: flex; flex-wrap: wrap; align-items: center; column-gap: clamp(4px, 1.6vw, 12px);
@@ -2896,20 +2895,25 @@ a.btn { text-decoration: none; }
 .wk-work { position: relative; flex: none; min-width: 44px; height: 36px; margin: 0 calc(-10px / var(--fs-k)) 0 auto; padding: 0 calc(10px / var(--fs-k)); color: var(--c-text-2); font: var(--fw-regular) var(--fs-md) / 1 var(--font); white-space: nowrap; }
 .wk-work::after { content: ""; position: absolute; inset: -6px 0; }
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
-/* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の行（時刻 → 名前）。予定は太く刷り色、やることは字だけ。
+/* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の小さい升（docs/todo-timeline.md「週と月」）。
    大きな見出しは 今週・来週・これから（月の面は「◯月の予定」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
-.wk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-5) var(--gut) var(--sp-1); font-size: var(--fs-xl); line-height: 1.4; font-weight: var(--fw-bold); color: var(--c-text); }
-.wk-h .wk-next { align-self: center; margin: -8px -14px -8px auto; }
+.wk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-8) var(--gut) var(--sp-2); font-size: var(--fs-xl); line-height: 1.4; font-weight: var(--fw-bold); color: var(--c-text); }
+.wk-h.is-top { padding-top: var(--sp-2); }   /* 面の頭：題・まとめ・› を一行に（七日が最初の一画面に収まるように） */
+.wk-h > span:first-child { flex: none; }
+.wk-h .wk-next { flex: none; align-self: center; margin: -8px -14px -8px auto; }
 .wk-h.is-sub { padding-top: var(--sp-5); font-size: var(--fs-md); color: var(--c-text-2); }
 .wk-range { margin-left: var(--sp-2); font: 500 var(--fs-md) var(--font-num); color: var(--c-text-2); }
-.wk-list { margin: 0 0 0 calc(var(--gut) + var(--col)); }
-.wk-row { display: flex; align-items: center; gap: var(--sp-3); min-height: var(--row-h-compact); padding-right: var(--gut); border-top: 1px solid var(--c-border); }
+.wk-sum { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); min-width: 0; margin-left: var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--c-text-2); }
+.wk-sum > span { white-space: nowrap; }
+/* 期限・やること・これから の行：日付なしの欄と同じ（左の列＝絵、右＝ことば、右の端＝丸）。 */
+.wk-row { display: flex; align-items: center; min-height: var(--row-h-compact); padding: 0 var(--gut); background: linear-gradient(var(--c-border) 0 0) calc(var(--gut) + var(--col)) 0 / 100% 1px no-repeat; }
 .wk-name { flex: 1; min-width: 0; min-height: 44px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); color: var(--c-text); }
-.wk-fact { flex: none; font-family: var(--font-num); font-size: var(--fs-sm); color: var(--c-text-2); }
+.wk-row > .check { margin-left: var(--sp-3); }
+.wk-fact { flex: none; margin-left: var(--sp-3); font-family: var(--font-num); font-size: var(--fs-sm); color: var(--c-text-2); }
 /* PC の写し（段4の②）。命令を置いた行は、写しが変わるまで薄く。 */
 .wk-copy .wk-name:disabled { cursor: default; }
 .wk-copy .wk-row.is-sent { opacity: var(--press-off); }
-.wk-more { display: block; width: 100%; min-height: 44px; border-top: 1px solid var(--c-border); text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-2); }
+.wk-more { display: block; width: calc(100% - var(--gut) - var(--col)); min-height: 44px; margin-left: calc(var(--gut) + var(--col)); border-top: 1px solid var(--c-border); text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-2); }
 /* やること（今週の印）の右の「選ぶ」。まだ選んでいない週は淡く塗って促す。選ぶ紙は各行の下に 今週へ・今日へ・いつかへ。 */
 .wk-pick { align-self: center; margin: -8px 0 -8px auto; min-height: 44px; font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-ink); }
 .wk-pick.is-ask { min-height: 36px; margin-block: -4px; padding: 0 var(--sp-3); border-radius: var(--r-sm); background: var(--c-primary-soft); color: var(--c-primary-ink); }
@@ -2934,59 +2938,54 @@ a.btn { text-decoration: none; }
 .wk-later { margin-top: var(--sp-2); }
 .wk-later-h { width: 100%; text-align: left; }
 .wk-later-h:active { opacity: var(--press-fade); }
-/* その場で開く・畳むもの（これから・過ぎた日）は下向き、開けば上向き。右向きの › は「次の週へ」だけ——同じ形が
-   縦に並ぶと、開くのか移るのか分からなかった（2026年10月25日）。 */
+/* その場で開く・畳むもの（これから）は下向き、開けば上向き。右向きの › は「次の週へ」だけ——同じ形が縦に並ぶと、
+   開くのか移るのか分からない。 */
 .wk-twist { display: grid; margin-left: auto; color: var(--c-text-3); rotate: 90deg; transition: rotate var(--m-press) var(--ease); }
 .wk-twist svg { width: var(--ico-sm); height: var(--ico-sm); }
 .wk-later-h[aria-expanded="true"] .wk-twist { rotate: -90deg; }
 .wk-next { display: grid; place-items: center; width: 44px; height: 44px; color: var(--c-text-2); }
 .wk-next svg { width: var(--ico-sm); height: var(--ico-sm); }
 .wk-next:active { opacity: var(--press-fade); }
-/* まとめは見出しのすぐ下の一行。 */
-.wk-sum { display: flex; flex-wrap: wrap; gap: 2px var(--sp-4); margin: 0 var(--gut); font-size: var(--fs-sm); color: var(--c-text-2); }
-.wk-sum .chip-dot, .wk-ev .chip-dot { display: none; }
-/* 今週の過ぎた日は畳む（送って隠すと、開いたときに見出しの無い行から始まった）。暦の週の段に名前は出ている。 */
-.wk-past {
-  display: flex; align-items: center; width: calc(100% - var(--gut)); min-height: 44px; margin: var(--sp-3) 0 0 var(--gut); padding-right: var(--gut);
-  border-top: 1px solid var(--c-border); text-align: left; font-size: var(--fs-md); color: var(--c-text-2);
-}
-.wk-past:active { opacity: var(--press-fade); }
-.wk-past[aria-expanded="true"] .wk-twist { rotate: -90deg; }
-/* 日ごとの行。線は行の全部の列にまたがる .wk-card が引く（右は紙の端まで）。何日にもまたがる予定は、日の列と行のあいだの筋を
-   縦に通る帯（縦書き）。列の割りは js の wkCols。 */
-.wk-week { display: grid; margin: var(--sp-3) 0 0; }
-.wk-card { grid-column: 1 / -1; margin-left: var(--gut); border-top: 1px solid var(--c-border); }
-.wk-card, .mo-day { background: var(--bars, none) 0 0 / calc(100% - var(--gut)) 5px no-repeat; }
-.wk-ax { position: sticky; top: 48px; z-index: 1; margin-top: var(--sp-2); padding: 10px var(--gut) 4px; background: var(--c-sheet); }   /* 48px … .wk-faces の丈 */
-.wk-ax > .strip-tk { margin: 0; }
-.wk-ax + :is(.wk-week, .mo-list) { margin-top: 0; }
+/* 日ごとの行：日付・またがる予定の帯・升。線は行の全部の列にまたがる .wk-card が引く。列の割りは js の wkCols。 */
+.wk-week { display: grid; }
+.wk-card { grid-column: 1 / -1; border-top: 1px solid var(--c-border); }
 .wk-card.is-last, .mo-day:last-child { border-bottom: 1px solid var(--c-border); }
-.mo-list { margin: var(--sp-1) 0 0 var(--gut); }
-.mo-day { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); border-top: 1px solid var(--c-border); }
-.wk-day, .mo-date { position: relative; display: flex; align-items: baseline; gap: 4px; padding: 11px 0 8px; line-height: 1; -webkit-tap-highlight-color: transparent; }
-.wk-day { grid-column: 1; padding-left: var(--gut); }
+.mo-day { display: grid; grid-template-columns: calc(var(--gut) + var(--col)) minmax(0, 1fr); border-top: 1px solid var(--c-border); }
+.mo-day:has(> .is-past) + .mo-day:not(:has(> .is-past)) { margin-top: 10px; }   /* 過ぎた日との境（降り立ったとき、上の帯の溶かしに前の升が透けない） */
+.wk-day, .mo-date { position: relative; display: flex; align-items: baseline; gap: 3px; margin-right: 6px; padding: 8px 0 8px var(--gut); line-height: 1; -webkit-tap-highlight-color: transparent; }
+.wk-day { grid-column: 1; }
 :is(.wk-day, .mo-date):active { background: var(--press-sink); }
-.wk-dn, .mo-dn { font: var(--w, 400) calc(24px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
+.wk-dn, .mo-dn { font: var(--w, 400) calc(28px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
 .wk-wd, .mo-wd { font-size: var(--fs-xs); color: var(--c-text-2); }
-/* 何も無い日は行を低く。 */
-.wk-day.is-empty { padding-block: 8px 6px; }
+/* 何も無い日・過ぎた日は、数字も行も低く。 */
+:is(.wk-day, .mo-date):is(.is-empty, .is-past) > :first-child { font-size: calc(21px * var(--fs-k)); font-weight: 400; }
+:is(.wk-day, .mo-date).is-past > :first-child { color: var(--c-text-2); }
 :is(.wk-day, .mo-date)[data-wd="6"] > span { color: var(--c-sat); }
 :is(.wk-day, .mo-date):is([data-wd="0"], .is-holiday) > span { color: var(--c-sun); }
-/* 今日は、暦の見ている日と同じ墨の四角。 */
-.wk-week .wk-day.is-today .wk-dn, .mo-list .mo-day.is-today .mo-dn { margin: -4px 0 -4px -5px; padding: 4px 5px; border-radius: var(--r-sm); background: var(--c-sel); color: var(--c-sel-on); }
-.wk-evs { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 44px; }
-.wk-week:not([data-lanes="0"]) .wk-evs { padding-left: var(--sp-2); }
-.wk-evs:not(:has(.wk-ev)) { min-height: 0; padding-block: 0; }   /* 空の日は低い行（日付の背丈まで） */
-/* 一行は週と月で同じ（js の wkLine）：時刻の列（そろえる）→ 名前 → 終わりの時刻（薄く）。 */
-.wk-ev { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 44px; padding: 11px var(--gut) 11px 0; text-align: left; font-size: var(--fs-md); line-height: 22px; color: var(--c-text); }
-.wk-ev + .wk-ev { margin-top: -8px; }
-.wk-t { flex: none; min-width: calc(43px * var(--fs-k)); font: 500 calc(16px * var(--fs-k)) / 1.4 var(--font-num); color: var(--c-text-2); }
-.wk-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-ev.is-event :is(.wk-n, .wk-t) { font-weight: var(--fw-bold); color: var(--c-ink); }
-.wk-end { flex: none; font-family: var(--font-num); font-size: var(--fs-sm); color: var(--c-text-3); }
-/* 締切は時刻の列に「締切」と書いてあるので、字を太く。 */
-.wk-ev.is-due :is(.wk-n, .wk-t) { font-weight: var(--fw-bold); }
-.wk-ev.is-due .wk-t { font-family: var(--font); font-size: var(--fs-sm); }
+/* 今日は日付の列を塗る（目が最初に止まる所）。 */
+:is(.wk-day, .mo-date).is-today { background: var(--c-primary-fill); }
+:is(.wk-day, .mo-date).is-today > span { color: var(--c-text-on) !important; }
+/* 升：四つで一列、多ければ折り返す——升の数が、その日の量。背は字が決める。押すと紙、升の無い所を押すとその日。 */
+.wk-evs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(74px * var(--fs-k)), 1fr)); gap: 2px; align-content: start; min-width: 0; padding: 5px 0; }
+.wk-evs:empty { padding: 0; }
+.wk-ev { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); min-width: 0; min-height: 64px; padding: 6px 4px 5px 8px; background: var(--t-bg); text-align: left; color: var(--t-fg); }
+.wk-ev > .tl-ico { --ch: 21px; width: 24px; height: 24px; margin: 0; color: var(--t-fig); }
+.wk-ev > .tl-ico > *, .wk-ev > .tl-ico > .todo-mark svg { width: 100%; height: 100%; }
+.wk-t { justify-self: end; padding: 1px 2px 0 0; font: var(--fw-bold) var(--fs-sm) / 1.2 var(--font-num); color: var(--c-ink); white-space: nowrap; }
+.wk-ev:is(.is-star, .is-past) > .wk-t { color: inherit; }
+.wk-n { grid-column: 1 / -1; align-self: end; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; margin-top: 3px; font-size: var(--fs-sm); line-height: 1.2; }
+/* 締切だけの日：右に壁（暦の .cal-due と同じ印）。 */
+.wk-ev.is-due { box-shadow: inset -3px 0 0 var(--c-fig); }
+/* 過ぎた日は低い升：絵と題だけ。 */
+.wk-evs.is-past > .wk-ev { grid-template: minmax(0, 1fr) / auto minmax(0, 1fr); align-items: center; column-gap: 5px; min-height: 38px; padding: 3px 3px 3px 7px; }
+.wk-evs.is-past > .wk-ev > .tl-ico { --ch: 15px; width: 18px; height: 18px; }
+.wk-evs.is-past > .wk-ev > .wk-t { display: none; }
+.wk-evs.is-past > .wk-ev > .wk-n { grid-column: 2; align-self: center; -webkit-line-clamp: 2; margin: 0; font-size: var(--fs-xs); }
+/* 押すと升が沈む（地の色は役が持つので、上に重ねる）。 */
+.wk-ev::after { content: ""; position: absolute; inset: 0; background: var(--sunk, none); transition: background 0s var(--m-press); }
+.wk-ev:is(:active, .is-act) { --sunk: color-mix(in srgb, var(--t-fg) 10%, transparent); }
+.wk-ev.has-menu { background-color: var(--t-bg) !important; }
+.wk-ev:focus-visible { outline-color: var(--t-fg); outline-offset: -4px; }
 /* 暦の札（KN.calGrid.names）：用事・品物の名を、日付の数字の真下に字だけで。色は墨だけ——種類も刷り色も使わない。
    電話は先頭の一件を二行まで（一行四字。隣の日の字と付かない幅）、640px からは一行ずつ三つ（下）。
    入りきらない数は、最後の札の終わりの行の右に「+n」（二行目だけを狭める浮き。「…」は付けない——浮きの幅を知らずに重なる）。 */
@@ -3010,15 +3009,16 @@ a.btn { text-decoration: none; }
 :is(.cal, .head-ghost).is-tall .cal-name { --more: var(--moret); }
 /* 罫は横だけ（月の面の週と週のあいだ）。縦に仕切らない——列は曜日と数字がそろえば読める。 */
 .cal:not(.is-week) .cal-grid > :is(.cal-day, .cal-pad) { box-shadow: inset 0 -1px 0 var(--c-border); }
-.wk-rep { display: grid; flex: none; color: var(--c-text-3); }
-.wk-rep svg { width: var(--ico-sm); height: var(--ico-sm); }
-/* 過ぎた日は予定だけ薄く（やることは過ぎない）。 */
-.wk-evs.is-past .wk-ev.is-event > span { color: var(--c-text-2); }
+/* またがる予定：日の列と升のあいだを、日をまたいで縦に通る升（縦書き）。週の外へ続く側は、行の線まで届く。 */
 .wk-band {
-  display: flex; flex-direction: column; margin: 5px 3px; padding: 8px 0; overflow: hidden; overflow: clip; line-height: 1.25; font-size: var(--fs-sm); font-weight: var(--fw-bold); color: var(--c-text-on); background: var(--c-primary-fill);
+  display: flex; flex-direction: column; margin: 5px 2px 5px 0; padding: 7px 0; overflow: hidden; overflow: clip; line-height: 1.25; font-size: var(--fs-sm); color: var(--c-text); background: var(--c-ink-4);
 }
-.wk-band > b { position: sticky; top: 96px; display: flex; flex-direction: column; align-items: center; font-weight: inherit; }   /* 帯の途中まで送っても、名が見える */
-.wk-band.is-past { background: var(--c-surface-3); color: var(--c-text-2); }
+.wk-band.is-from { margin-top: 1px; } .wk-band.is-to { margin-bottom: 0; }
+.wk-band > b { position: sticky; top: 64px; display: flex; flex-direction: column; align-items: center; font-weight: inherit; }   /* 帯の途中まで送っても、名が見える */
+.wk-band .tl-ico { width: 18px; height: 18px; margin: 0 0 4px; color: var(--c-fig); --ch: 15px; }
+.wk-band .tl-ico > *, .wk-band .tl-ico > .todo-mark svg { width: 100%; height: 100%; }
+.wk-band.is-past, .wk-band.is-past .tl-ico { color: var(--c-text-3); }
+.wk-band.is-past { background: var(--c-sheet); box-shadow: inset 0 0 0 1px var(--c-border); }
 @keyframes edge-in { to { opacity: 1; } }
 
 /* 用事を運んでいるあいだ、指の下にある日。ここへ落とすと日付が変わります
@@ -4841,7 +4841,7 @@ button.note-when:active { opacity: var(--press-fade); }
    縁は outline（大きさを変えない）。 */
 @media (forced-colors: active) {
   .add-fab, .seg-btn, .btn-primary, .btn-soft, .wk-work { outline: 1px solid ButtonText; outline-offset: -1px; }
-  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-mark, .tl-tile > .tl-item, .tl-rb, .tl-rule-flag, .tl-rule-now { forced-color-adjust: none; }
+  .topbar, .cal-ring, .strip-b, .strip-pin, .tl-now, .tl-chip, .tl-mark, .tl-tile > .tl-item, .wk-ev, .wk-band, .wk-day.is-today, .mo-date.is-today, .tl-rb, .tl-rule-flag, .tl-rule-now { forced-color-adjust: none; }
   :is(.seg, .wk-faces, .sc-nav) :is(.seg-btn, .wk-work, .sc-tab)[aria-pressed="true"], .chip[aria-pressed="true"], .tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }
 
@@ -4949,7 +4949,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .fc-day > .tk-h { margin-right: calc(-1 * var(--gut)); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--c-text); }
 .fc-row { align-items: center; min-height: var(--row-h-compact); }
 .fc-row + .fc-row { margin-right: calc(-1 * var(--gut)); background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
-.tk-week > .wk-week { margin: 0; }
 /* 窓 768〜839px（iPad の縦。左の列が無いので窓＝中身）も二列。840px からは desk の器（中身 768px）。 */
 @media (min-width: 768px) and (max-width: 839.98px) {
   #screen-todo[data-face="today"] .tk-day {
@@ -4968,8 +4967,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .mo-cols > .mo-cal { padding: var(--sp-2) 0 var(--sp-1); overflow: clip; }
 .mo-cols > .day-car { min-width: 0; }
 .mo-cols .day-slide.mo { padding-inline: 0; }
-.mo-cols .day-slide.mo > .wk-h { padding-top: 0; }
-.mo-cols .mo-list { margin-inline: 0; }
+.mo-cols .day-slide.mo > .wk-h { padding: 0 0 var(--sp-2); }
+.mo-cols .mo-day { grid-template-columns: var(--col) minmax(0, 1fr); }
+.mo-cols .mo-date { padding-left: 0; }
 
 /* =========================================================
    買うもの・価格
@@ -5631,8 +5631,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-form .sc-k { flex: none; min-width: 5em; max-width: 50%; font-size: var(--fs-sub); color: var(--c-text-2); }
 
 /* daily とのつなぎ（social-daily.js） */
-.wk-ev.is-social .wk-n { color: var(--c-ink); }
-.wk-ev.is-social.is-prep .wk-n, .wk-ev.is-social.is-done .wk-n { color: var(--c-text-2); }
+
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
 .sd-card.is-fold { margin-top: 0; }
 .sd-card.is-fold > .sd-head { justify-content: flex-start; gap: var(--sp-2); min-height: 48px; box-shadow: none; border-top: 1px solid var(--c-border); }

@@ -1772,7 +1772,6 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
    塗りは「選んだもの」の色。✓は塗りに空けた穴（下の地が見える）。 */
 .pick-row { --pick-x: var(--gut); position: relative; -webkit-user-select: none; user-select: none; }
 .note-row.pick-row { --pick-x: 0px; }
-.wk-row.pick-row { --pick-x: calc(-1 * var(--col)); }
 .pick-row::after {
   content: "";
   position: absolute; left: var(--pick-x); top: calc(50% - 13px);
@@ -1790,7 +1789,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
 }
 @keyframes pick-in { from { opacity: 0; scale: .6; } }
 @keyframes pick-on { from { scale: .8; } }
-.is-picking .pick-row :is(.note-d, .item-emoji, .tl-item > .tl-time, .tl-item > .tl-ico, .check, .tl-subs-chip, .note-side) { visibility: hidden; }
+.is-picking .pick-row :is(.note-d, .item-emoji, .tl-item > .tl-time, .tl-item > .tl-ico, .wk-row > .tl-ico, .check, .tl-subs-chip, .note-side) { visibility: hidden; }
 /* 升は、丸のある右上に。 */
 .tl-tile.pick-row::after { left: auto; right: 8px; top: 8px; }
 .is-picking .tl-tile.pick-row .tl-ico { visibility: visible; }

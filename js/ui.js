@@ -1685,7 +1685,7 @@
           return;
         }
         /* 横にも並ぶのは升と印だけ（行は縦に並ぶ。列の幅が変わったぶんは動きとみなさない）。 */
-        const dy = was.y - now.get(el).y, dx = el.matches(".tl-tile, .tl-mark, .tl-free") ? was.x - now.get(el).x : 0;
+        const dy = was.y - now.get(el).y, dx = el.matches(".tl-tile, .tl-mark, .tl-free, .wk-ev") ? was.x - now.get(el).x : 0;
         if (Math.abs(dy) < 1 && Math.abs(dx) < 1) return;          // 動いていない行は触りません
         el.style.transition = "none";
         el.style.transform = dx ? `translate(${dx}px, ${dy}px)` : `translateY(${dy}px)`;

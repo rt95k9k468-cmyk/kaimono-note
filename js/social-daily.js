@@ -9,6 +9,8 @@
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
   const G = () => KN.socialLog;
+  /** 種類の絵（social の台と同じ）。k … social-face の種類、ico … その一件だけの絵。 */
+  const icoOf = (k, ico) => ico || (KN.socialFace.KIND[k] || KN.socialFace.KIND.misc)[0];
 
   /* 覚え：daily は組み直すたびに見分け（sig）と札（card）で同じ提案を二度引き、記録が動かなくても組み直す。
      提案は記録と日だけで決まるので、store の version（記録が動くたびに増える）と日が同じなら前の答え。返すのは読むだけの写し。 */
@@ -47,7 +49,7 @@
     const own = ownOn(day), X = own.length ? G().kit() : null;
     return own.map((x) => {
       const y = G().say(x, X, true), time = KN.util.isTime(x.rec.time) ? x.rec.time : "";
-      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: y.ico || "users-three", time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) };
+      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: icoOf(y.k, y.ico), time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) };
     });
   }
 
@@ -86,7 +88,7 @@
   /* ---- 週・月の重ね ---- */
 
   const byKey = new Map();
-  /** from〜to（両端を含む）の日ごとの印：Map 日 → [{ kind, title, name, done, s, b }]。同じ人・同じ日は束ねて一つ（AUDIT A3）。オフ・無いときは空。 */
+  /** from〜to（両端を含む）の日ごとの印：Map 日 → [{ kind, title, name, icon, time（決めてあれば）, done, s, b, id }]。同じ人・同じ日は束ねて一つ（AUDIT A3）。オフ・無いときは空。 */
   function marks(from, to) {
     if (!overlayOn()) return new Map();
     return remember(`marks|${from}|${to}`, () => marksOf(from, to));
@@ -110,29 +112,26 @@
       for (let d = a > from ? a : from; a && d <= z && d <= to; d = KN.social.addDays(d, 1)) {
         const id = `own|${x.kind}|${x.id}`;
         byKey.set(id, x);
-        out.set(d, [...(out.get(d) || []), { kind: "own", title: y.title, name: x.kind === "trip" ? "" : y.ps.map((p) => p.displayName).slice(0, 2).join("・"), done: false, id }]);
+        out.set(d, [...(out.get(d) || []), { kind: "own", title: y.title, name: x.kind === "trip" ? "" : y.ps.map((p) => p.displayName).slice(0, 2).join("・"), icon: icoOf(y.k, y.ico),
+          time: x.kind !== "trip" && KN.util.isTime(x.rec.time) ? x.rec.time : "", done: false, id }]);
       }
     }
     for (const b of V().bundle(ms.filter((m) => !V().quiet(m.s)))) {
       const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1;
       byKey.set(id, b);
       if (!out.has(b.date)) out.set(b.date, []);
-      out.get(b.date).push({ kind: b.kind, title: many ? S().bundleSay(b).title : b.s.title, name: many ? "" : b.s.name || "", done: b.done, s: b.s, b, id });
+      out.get(b.date).push({ kind: b.kind, title: many ? S().bundleSay(b).title : b.s.title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done, s: b.s, b, id });
     }
     return out;
   }
 
-  /** 週・月の一行（wk-ev と同じ形・色だけ別）。時刻の列には準備開始のときだけ「準備」。 */
-  const line = (m) => html`<button type="button" class="wk-ev is-social js-social ${m.kind === "prep" ? "is-prep" : ""} ${m.done ? "is-done" : ""}" data-sid="${m.id}"><span class="wk-t">${m.kind === "prep" ? "準備" : ""}</span><span class="chip-dot" style="--cat:var(--kind-social)"></span><span class="wk-n">${m.title}${m.name ? ` ${m.name}` : ""}</span></button>`;
-  const lines = (map, k) => (map.get(k) || []).map(line);
-
-  /** 押した行の提案の紙。 */
+  /** 押した升の提案の紙（週・月の升は screen-todo.js の dayTiles が marks から描く）。 */
   function open(id) {
     const b = byKey.get(id);
     if (b && b.rec) G().openOf(b); else if (b) S().openPlan(b);
   }
 
-  /** 週・月の一行の小窓。 */
+  /** 週・月の升の小窓。 */
   const menu = (id) => { const b = byKey.get(id); return !b ? [] : b.rec ? KN.socialMenus.fact(b) : KN.socialMenus.plan(b); };
 
   /** 組み直すかの見分け（sheetDigest に入れる）。今日の札と、出している週・月の印。 */
@@ -145,10 +144,10 @@
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
       else { from = `${day.slice(0, 7)}-01`; to = `${day.slice(0, 7)}-31`; }
       const m = marks(from, to);
-      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done, x.title])]));
+      out.push([...m.entries()].map(([k, v]) => [k, v.map((x) => [x.id, x.done, x.title, x.time])]));
     }
     return JSON.stringify(out);
   }
 
-  KN.socialDaily = { card, plansOn, marks, lines, open, menu, sig, overlayOn };
+  KN.socialDaily = { card, plansOn, marks, open, menu, sig, overlayOn };
 })();

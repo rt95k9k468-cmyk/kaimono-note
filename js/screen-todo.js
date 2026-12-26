@@ -2505,10 +2505,10 @@
   function sheetDigest(day) {
     const st = store.get();
     return JSON.stringify([
-      day, todayKey(), face, weekMore, workOnly, laterOpen, pastOpen, doneOpen, TWO_COL.matches,
+      day, todayKey(), face, weekMore, workOnly, laterOpen, doneOpen, TWO_COL.matches,
       TWO_COL.matches ? [facingPick, !!(KN.lock && KN.lock.hides("diary")), !!(KN.lock && KN.lock.hides("notes"))] : "",   // 見開き（構6）
       glanceCopyData && glanceCopyData.at, copyLaterOpen, [...copySent.keys()],   // PC の写し
-      day === todayKey() ? planNow() : "",
+      face !== "today" ? overOf(itemsOn(todayKey(), store.openTodos(), st.todos, todayKey()), nowMinute()) : day === todayKey() ? planNow() : "",   // 週・月は、終わった用事が替わるときだけ
       KN.socialDaily ? KN.socialDaily.sig(face, day) : "",   // social の札・重ね（js/social-daily.js）
       /* 暦の段（calAll。題を押して 暦なし／週／月）は紙の中身を変えない——入れると、暦を伸ばすたびに紙を丸ごと組み直す。 */
       { ...st.settings, calAll: 0 },
@@ -2675,7 +2675,6 @@
   let face = (() => { try { return sessionStorage.getItem("kn-todo-face") === "week" ? "week" : "today"; } catch (_) { return "today"; } })();
   let weekMore = false;   // 今週の「ほか n」を開いているか
   let laterOpen = false;  // 週の面の「これから」を開いているか（保存しない）
-  let pastOpen = false;   // 今週の「過ぎた日」を開いているか（保存しない。週の面へ入るたびに畳む）
   // PC の写し（copyBlock）。読んだ写し・その「これから」を開いているか・命令を置いた行（"kind:id" → { at, due }）。
   let glanceCopyData = null, glanceAsked = false, copyLaterOpen = false;
   const copySent = new Map();
@@ -2868,7 +2867,6 @@
       // 月の面を出たら暦は週へ畳む。月の面の暦は札に書かないので、書くのは札が月を開いていたときだけ（組み直しは subscribe が）。
       const fold = face === "month" && to !== "month" && store.calPrefs("todo").open;
       face = to;
-      if (to === "week") pastOpen = false;
       if (fold) store.setCalPref("todo", { open: false });
       if (day && day !== shownDay()) { setDay(day); return; }
       if (!fold) render();
@@ -2945,41 +2943,51 @@
     openMonth();
   }
 
-  /* 色は種類で分ける（予定・時間を取ったやること・締切）。仕事とくらしは「仕事だけ」で絞る。 */
-  const KIND = (t) => (t.kind === "event" ? "var(--kind-event)" : "var(--kind-task)");
-  const wkDot = (t, c) => html`<span class="chip-dot" style="--cat:${c || KIND(t)}"></span>`;
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
-  const wkClock = (hm) => (KN.util.isTime(hm) ? hm.replace(/^0/, "") : "");
-  /** 終わりの時刻（「10:00」）。時刻と長さのあるものだけ。 */
-  const wkEndOf = (t) => {
-    if (!wkClock(t.time) || !(t.minutes > 0)) return "";
-    const [h, m] = t.time.split(":").map(Number);
-    const e = (h * 60 + m + t.minutes) % 1440;
-    return `${Math.floor(e / 60)}:${String(e % 60).padStart(2, "0")}`;
-  };
-  /* 週の面と月の面の一行は同じもの：時刻（そろえた列）→ 点 → 名前（細字）→ 終わりの時刻（薄く）→ くり返しの印。
-     時刻を名前の後ろに置くと、時刻の左端が名前の長さで散り、上から時刻で追えない。
-     点は名前の隣に——時刻の前に置くと、時刻の無い行で点だけが名前から3字ぶん離れて浮く。時刻の列には「締切」
-     「〜10/28」も入る。 */
-  const wkLine = (t, time, c, cls, end) => html`
-    <button type="button" class="wk-ev js-open ${cls || ""}" data-id="${t.id}"><span class="wk-t">${time}</span>${wkDot(t, c)}<span class="wk-n">${t.title}</span>${end ? html`<span class="wk-end">〜${end}</span>` : ""}${t.repeat ? html`<span class="wk-rep">${icon("repeat")}</span>` : ""}</button>`;
-  const wkHours = (min) => (min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? `${min % 60}分` : ""}` : `${min}分`);
+  /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
+     （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
+  const wkTile = (o) => html`
+    <button type="button" class="wk-ev ${o.cls || ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n">${foldTitle(o.title)}</span></button>`;
 
-  /** 週の見出し：今週・来週・先週（ほかの週は日付の幅が題）と日付の幅。› で次の週（払うのと同じ）。 */
-  function wkHead(w, next) {
+  /** 今日の行で、もう終わった時刻つきの用事（今日の升の「過ぎてまだ」と同じ数え方）。 */
+  const overOf = (rows, min) => KN.tlLayout.tiles(rows.filter((t) => t.time).map((t) => ({ id: t.id, atMin: KN.plan.toMin(t.time),
+    untilMin: KN.plan.toMin(t.time) + KN.plan.minutesOf(t), known: !!Number(t.minutes) })), { now: min }).past;
+  const nowMinute = () => KN.plan.toMin(KN.util.nowTime());
+
+  /** その日の升（週と月で同じ一つ）：終日 → 時刻の順 → 時刻なし（星が先）→ 期限 → social の提案。starts … その日に始まる、またがる予定（月）。 */
+  function dayTiles(k, rows, { dues = [], marks = [], starts = [] }) {
+    const today = todayKey(), gone = k < today, over = new Set(k === today ? overOf(rows, nowMinute()) : []), out = [];
+    const put = (at, o) => out.push({ at, o });
+    const of = (t, say, cls = "") => ({ title: t.title, art: tileArt(t), say, flip: `${k}:${t.id}`, attrs: html`data-id="${t.id}"`,
+      cls: `js-open ${t.kind === "event" ? "is-ev" : ""} ${t.flagged && !gone && !cls ? "is-star" : ""} ${gone || over.has(t.id) ? "is-past" : ""} ${cls}` });
+    starts.forEach((t) => put(0, of(t, `〜${md(t.endDay)}`)));
+    rows.forEach((t) => put(t.time ? KN.plan.toMin(t.time) : t.kind === "event" ? 0 : t.flagged ? 2000 : 2001, of(t, t.time ? tlClock(t.time) : "")));
+    dues.forEach((t) => put(3000, of(t, "期限", "is-due")));
+    marks.forEach((m) => put(m.kind !== "own" ? 4000 : m.time ? KN.plan.toMin(m.time) : 0, { title: m.title + (m.name ? ` ${m.name}` : ""), say: m.kind === "prep" ? "準備" : m.time ? tlClock(m.time) : "",
+      art: silOf({ title: m.title }) ? tlMark({ title: m.title }) : icon(m.icon), flip: `${k}:s${m.id}`, attrs: html`data-sid="${m.id}"`,
+      cls: `is-social js-social ${m.kind === "prep" ? "is-prep" : "is-ev"} ${gone || m.done ? "is-past" : ""} ${m.done ? "is-done" : ""}` }));
+    return out.sort((a, b) => a.at - b.at).map((x) => wkTile(x.o));
+  }
+  /** 今日の行に分の拍（paintNowAll）を付ける：終わった用事が替わる拍なら true（組み直して灰に）。 */
+  function tickToday(el, rows) {
+    const box = el.querySelector(`.wk-evs[data-day="${todayKey()}"]`), key = box && overOf(rows, nowMinute()).join();
+    if (box) box.__at = (min) => overOf(rows, min).join() !== key;
+  }
+
+  const wkHours = (min) => (min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? `${min % 60}分` : ""}` : `${min}分`);
+  /** 見出しの右に添えるまとめ（予定の数・作業時間・締切の数）。済まなかった数は出さない（決めごと4）。何も無ければ出さない。 */
+  function wkSum(tally) {
+    const parts = [tally.ev ? `予定 ${tally.ev}件` : "", tally.min ? `作業時間 ${wkHours(tally.min)}` : "", tally.due ? `期限 ${tally.due}件` : ""].filter(Boolean);
+    return parts.length ? html`<span class="wk-sum">${parts.map((s) => html`<span>${s}</span>`)}</span>` : "";
+  }
+  /** 週の見出し：今週・来週・先週（ほかの週は日付の幅が題）。いま見ている週（tally）は、まとめと次の週への ›（払うのと同じ）——日付の幅は
+      すぐ上の暦が言っている。下に続く来週は、日付の幅。 */
+  function wkHead(w, tally) {
     const U = KN.util, a = U.dayDate(w.from), z = U.dayDate(w.to), now = U.weekOf(todayKey()).from;
     const span = `${mdJa(w.from)}〜${a.getMonth() === z.getMonth() ? `${z.getDate()}日` : mdJa(w.to)}`;
     const name = { [now]: "今週", [U.shiftDay(now, 7)]: "来週", [U.shiftDay(now, -7)]: "先週" }[w.from];
-    return node(html`<h2 class="wk-h">${name || span}${name ? html`<span class="wk-range">${span}</span>` : ""}${next
+    return node(html`<h2 class="wk-h ${tally ? "is-top" : ""}" data-flip=":h${w.from}"><span>${name || span}</span>${tally ? wkSum(tally) : html`<span class="wk-range">${span}</span>`}${tally
       ? html`<button type="button" class="wk-next" data-day="${U.shiftDay(w.from, 7)}" aria-label="次の週">${icon("chevron")}</button>` : ""}</h2>`);
-  }
-  /** まとめの一行（予定の数・作業時間・締切の数）。見出しのすぐ下で、色の見方も兼ねる。
-      済まなかった数は出さない（決めごと4）。何も無ければ出さない。 */
-  function wkSum(tally) {
-    const parts = [tally.ev ? ["event", `予定 ${tally.ev}件`] : null, tally.min ? ["task", `作業時間 ${wkHours(tally.min)}`] : null,
-      tally.due ? ["due", `期限 ${tally.due}件`] : null].filter(Boolean);
-    if (!parts.length) return null;
-    return node(html`<div class="wk-sum">${parts.map(([k, s]) => html`<span>${wkDot(null, `var(--kind-${k})`)}${s}</span>`)}</div>`);
   }
 
   function weekSlide(day, openAll) {
@@ -2998,10 +3006,10 @@
     const side = two ? node(html`<div class="wk-side"></div>`) : el;
     if (two) el.append(main, side);
 
-    const row = (t, fact, c) => {
+    const row = (t, fact) => {
       const r = node(html`
         <div class="wk-row" data-id="${t.id}">
-          ${wkDot(t, c)}<button type="button" class="wk-name js-open">${t.title}</button>
+          <span class="tl-ico" aria-hidden="true">${tileArt(t)}</span><button type="button" class="wk-name js-open">${t.title}</button>
           ${fact ? html`<span class="wk-fact">${fact}</span>` : ""}
           <button class="check ${t.repeat ? "is-repeat" : ""}" role="checkbox" aria-checked="false"
                   aria-label="${t.title} を完了にする">${icon("check")}</button>
@@ -3021,28 +3029,17 @@
       const cp = copyBlock();
       if (cp) side.append(cp);
     }
-    /* 今週（幅・›）→ まとめの一行 → 過ぎた日（畳む）→ 今日からの行 → 期限 → やること → 来週 → これから。
-       大きな見出しは 今週・来週・これから の三つだけ（期限・やることは今週の中の小見出し）。過ぎた日を送って上へ
-       隠すと、開いたとき見出しの無い今日の行から始まり、日曜は来週の行が今週の続きに見える。 */
+    /* 今週（まとめ・›）→ 七日の行 → 期限 → やること → 来週 → これから。大きな見出しは 今週・来週・これから の三つだけ
+       （期限・やることは今週の中の小見出し）。過ぎた日は畳まず、低い灰の升で頭に（週の形はいつも七行）。 */
     const tally = { ev: 0, min: 0, due: tasks.filter((t) => t.deadline && t.deadline >= w.from && t.deadline <= w.to).length };
-    const fold = now && today > w.from;   // 過ぎた日のある今週
-    const grid = weekDays(w, open, all, today, tally, fold && !pastOpen ? today : null);
-    main.append(wkHead(w, true));
-    const sum = wkSum(tally);
-    if (sum) main.append(sum);
-    if (fold) {
-      const zk = U.shiftDay(today, -1), a = U.dayDate(w.from), z = U.dayDate(zk);
-      const span = w.from === zk ? `${a.getDate()}日`
-        : a.getMonth() === z.getMonth() ? `${a.getDate()}日〜${z.getDate()}日` : `${mdJa(w.from)}〜${mdJa(zk)}`;
-      main.append(node(html`<button type="button" class="wk-past" aria-expanded="${String(pastOpen)}">過去の日<span class="wk-range">${span}</span><span class="wk-twist">${icon("chevron")}</span></button>`));
-    }
-    main.append(ruled(grid.__axis, grid));
+    const grid = weekDays(w, open, all, today, tally);
+    main.append(wkHead(w, tally), grid);
     if (now) {
       dues = tasks.filter((t) => t.deadline && t.deadline <= w.to)
         .sort((a, b) => (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0));
       if (dues.length) {
         side.append(node(html`<h3 class="wk-h is-sub">期限</h3>`));
-        side.append(list(dues.map((t) => row(t, `${dWeek(t.deadline)}まで`, "var(--kind-due)"))));
+        side.append(list(dues.map((t) => row(t, `${dWeek(t.deadline)}まで`))));
       }
       /* 日の過ぎたまだのやることは、書き換えずに今週へ戻って見える（決めごと1「元の場所へ戻るだけ」）。
          七日の行の過ぎた日には出さない（同じものを二か所に置かない）。先週より前のものはこれから。 */
@@ -3069,18 +3066,13 @@
     }
 
     if (now) {
-      // 来週の七日。見出しは今週と同じ形（題と日付の幅）。
       const nx = U.weekOf(U.shiftDay(w.from, 7));
-      main.append(wkHead(nx, false));
-      const after = weekDays(nx, open, all, today);
-      wkLanes(grid, after);
-      main.append(ruled(after.__axis, after));
+      main.append(wkHead(nx), weekDays(nx, open, all, today));
       side.append(laterBlock(tasks, dues, marked, w.from, nx.to));
     }
-    /* 行が減ったぶん、下の行・見出し・物差しも一緒に滑って上がる（flipRows。: で始まるのは、行でない印）。 */
+    /* 升や行が減ったぶん、下の行・見出しも一緒に滑って上がる（flipRows。: で始まるのは、行でない印）。 */
     el.querySelectorAll(".wk-row[data-id]").forEach((r) => { r.dataset.flip = r.dataset.id; });
-    el.querySelectorAll(".wk-h, .wk-more, .wk-past, .wk-sum").forEach((h) => { h.dataset.flip = `:${h.textContent}`; });
-    el.querySelectorAll(".wk-ruled").forEach((r) => { r.querySelector(".wk-ax").dataset.flip = `:x${r.querySelector("[data-day]").dataset.day}`; });
+    el.querySelectorAll(".wk-h:not([data-flip]), .wk-more").forEach((h) => { h.dataset.flip = `:${h.textContent}`; });
     el.addEventListener("click", (e) => {
       const sc = e.target.closest(".js-social");
       if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
@@ -3088,7 +3080,6 @@
       if (n) { haptic(); openSheet(n.closest("[data-id]").dataset.id, null); return; }
       const nx = e.target.closest(".wk-next");
       if (nx) { haptic(); goDay(nx.dataset.day); return; }
-      if (e.target.closest(".wk-past")) { haptic(); pastOpen = !pastOpen; render(); return; }
       // 日の行は、どこを押してもその日の面へ。
       const d = e.target.closest(".js-day, .wk-evs, .wk-card");
       if (d) setFace("today", d.dataset.day);
@@ -3126,7 +3117,7 @@
       const live = typeof it.id === "string";
       const sent = live && copySent.has(`${kind}:${it.id}`);
       const r = node(html`
-        <div class="wk-row ${sent ? "is-sent" : ""}">${wkDot({ kind: kind === "event" ? "event" : null })}
+        <div class="wk-row ${sent ? "is-sent" : ""}"><span class="tl-ico" aria-hidden="true">${tileArt({ title: name })}</span>
         <button type="button" class="wk-name">${name}</button>${fact ? html`<span class="wk-fact">${fact}</span>` : ""}
         ${kind === "todo" && live ? html`<button class="check" role="checkbox" aria-checked="${String(sent)}" aria-label="${name} を完了にする">${icon("check")}</button>` : ""}</div>`);
       const b = r.querySelector(".wk-name");
@@ -3139,7 +3130,7 @@
       }
       to.append(r);
     };
-    d.events.forEach((e) => line(lst, "event", e, e.time ? wkClock(e.time) : ""));
+    d.events.forEach((e) => line(lst, "event", e, e.time ? tlClock(e.time) : ""));
     todo.forEach((t) => line(lst, "todo", t, t.due === d.day ? "今日" : ""));
     if (later.length) {
       const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(copyLaterOpen)}">今後のやること<span class="wk-twist">${icon("chevron")}</span></button>`);
@@ -3204,7 +3195,7 @@
     const rowOf = (t) => {
       const r = node(html`
         <div class="wk-row" data-id="${t.id}">
-          ${wkDot(t)}<button type="button" class="wk-name js-open">${t.title}</button>
+          <span class="tl-ico" aria-hidden="true">${tileArt(t)}</span><button type="button" class="wk-name js-open">${t.title}</button>
           ${fact(t) ? html`<span class="wk-fact">${fact(t)}</span>` : ""}
           <button class="check" role="checkbox" aria-checked="false" aria-label="${t.title} を完了にする">${icon("check")}</button>
         </div>
@@ -3332,15 +3323,12 @@
     const open = openAll.filter(mine);
     const all = store.get().todos.filter(mine);
     const el = node(html`<div class="day-slide wk mo" data-mo="${from}"></div>`);
-    // 見出しとまとめの一行は週の面と同じ形。
-    el.append(node(html`<h2 class="wk-h">${m + 1}月の予定<button type="button" class="wk-next" data-day="${monthStep(from, 1)}" aria-label="次の月">${icon("chevron")}</button></h2>`));
     const live = (t) => !t.archived && (!t.done || t.kind === "event");
     const bands = all.filter((t) => t.endDay && t.due && live(t) && t.due <= to && t.endDay >= from);
     const tally = { ev: bands.length, min: 0, due: 0 };
     const list = node(html`<div class="mo-list"></div>`);
     const days = new Map();
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) days.set(k, itemsOn(k, open, all, today));
-    const A = KN.tlLayout.strip(timed([...days.values()].flat()));
     const soc = KN.socialDaily ? KN.socialDaily.marks(from, to) : new Map();   // social の行事・準備開始日（重ね）
     for (let k = from; k <= to; k = U.shiftDay(k, 1)) {
       const rows = days.get(k), dues = duesAt(k, open, today);
@@ -3351,20 +3339,15 @@
       tally.due += dues.length;
       const dd = U.dayDate(k);
       list.append(node(html`
-        <div class="mo-day ${k === today ? "is-today" : ""}" data-day="${k}" data-ink="${U.inkOf(k)}" style="${ruleBars(rows, A)}">
-          <button type="button" class="mo-date js-day ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" data-day="${k}" data-wd="${dd.getDay()}" data-load="${KN.plan.loadOf(k)}" aria-label="${mdJa(k)}">
+        <div class="mo-day" data-day="${k}" data-ink="${U.inkOf(k)}">
+          <button type="button" class="mo-date js-day ${k === today ? "is-today" : k < today ? "is-past" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" data-day="${k}" data-wd="${dd.getDay()}" data-load="${KN.plan.calLoad(k)}" aria-label="${mdJa(k)}">
             <span class="mo-dn">${dd.getDate()}</span><span class="mo-wd">${"日月火水木金土"[dd.getDay()]}</span></button>
-          <div class="wk-evs mo-evs ${k < today ? "is-past" : ""}" data-day="${k}">
-            ${starts.map((t) => wkLine(t, wkClock(t.time), null, "is-event", md(t.endDay)))}
-            ${rows.map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
-            ${dues.map((t) => wkLine(t, "期限", "var(--kind-due)", "is-due"))}
-            ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
-          </div>
+          <div class="wk-evs mo-evs ${k < today ? "is-past" : ""}" data-day="${k}">${dayTiles(k, rows, { dues, starts, marks: soc.get(k) })}</div>
         </div>`));
     }
-    const sum = wkSum(tally);
-    if (sum) el.append(sum);
-    el.append(ruled(A, list));
+    tickToday(list, days.get(today) || []);
+    // 見出しは週の面と同じ形（題・まとめ・›）。
+    el.append(node(html`<h2 class="wk-h is-top"><span>${m + 1}月の予定</span>${wkSum(tally)}<button type="button" class="wk-next" data-day="${monthStep(from, 1)}" aria-label="次の月">${icon("chevron")}</button></h2>`), list);
     el.addEventListener("click", (e) => {
       const sc = e.target.closest(".js-social");
       if (sc) { haptic(); KN.socialDaily.open(sc.dataset.sid); return; }
@@ -3383,86 +3366,40 @@
     "【": "︻", "】": "︼", "、": "︑", "。": "︒", "…": "︙", "：": "︓" };
 
   /** 七日の行の列：日付・帯の筋（n）・名前。 */
-  const wkCols = (n) => `calc(var(--gut) + var(--col)) ${n ? `repeat(${n}, 26px) ` : ""}minmax(0, 1fr)`;
-  /** 今週と来週の七日の行で、帯の筋の数をそろえる（片方にだけ帯があると、時刻・点・名前の列が週の境で26pxずれた）。 */
-  function wkLanes(...grids) {
-    const n = Math.max(...grids.map((g) => +g.dataset.lanes || 0));
-    grids.forEach((g) => { if (+g.dataset.lanes !== n) { g.style.gridTemplateColumns = wkCols(n); g.dataset.lanes = n; } });
-  }
-
-  /* ---- 罫が物差し（docs/redesign.md） ---- 日の行の上の罫が、その日の 5時→23時。時刻のある用事のところだけ太る
-     （予定は塗り・やることは淡く。その日の刷り色で）。端は今日の面の物差しと同じ位置なので、日どうしも縦に比べられる。 */
-  const timed = (rows) => rows.filter((t) => t.time).map((t) => {
-    const a = KN.plan.toMin(t.time);
-    return { atMin: a, untilMin: a + Math.max(15, Number(t.minutes) || 0), known: true, ev: t.kind === "event" };
-  }).sort((p, q) => p.atMin - q.atMin);
-  function ruleBars(rows, A) {
-    let at = 0;
-    const cut = timed(rows).flatMap((t) => {
-      const l = Math.max(at, A.x(t.atMin) * 100).toFixed(2), r = (A.x(t.untilMin) * 100).toFixed(2);
-      if (+r <= +l) return [];
-      const g = `#0000 ${at}% ${l}%,var(--c-${t.ev ? "primary-fill" : "ink-2"}) ${l}% ${r}%`;
-      at = r;
-      return [g];
-    });
-    return cut.length ? `--bars:linear-gradient(90deg,${cut.join(",")},#0000 ${at}%)` : "";
-  }
-  /** 目盛りと行の一組（目盛りは送っても頭に貼りつき、その週・その月のあいだだけ居る）。 */
-  const ruled = (A, list) => {
-    const box = node(html`<div class="wk-ruled"><div class="wk-ax" aria-hidden="true"><span class="strip-tk">${A.ticks.map((m) => html`<span style="left:${(A.x(m) * 100).toFixed(2)}%">${Math.floor(m / 60) % 24}</span>`)}</span></div></div>`);
-    box.append(list);
-    return box;
-  };
-
-  /** from を渡すと、その日より前の行は作らない（今週の過ぎた日を畳んでいるとき）。数える（tally）のは七日ぶん。 */
-  function weekDays(w, open, all, today, tally = {}, from = null) {
+  const wkCols = (n) => `calc(var(--gut) + var(--col)) ${n ? `repeat(${n}, 30px) ` : ""}minmax(0, 1fr)`;
+  function weekDays(w, open, all, today, tally = {}) {
     const U = KN.util;
-    const week = [...Array(7)].map((_, i) => U.shiftDay(w.from, i));
-    const ks = from ? week.filter((k) => k >= from) : week;
+    const ks = [...Array(7)].map((_, i) => U.shiftDay(w.from, i));
     const live = (t) => !t.archived && (!t.done || t.kind === "event");
-    const bands = all.filter((t) => t.endDay && t.due && live(t) && t.due <= w.to && t.endDay >= w.from)
-      .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
-    // 帯の筋（重ならない帯は同じ筋に）。畳んだ日だけにかかる帯は置かない。
+    // 帯の筋（重ならない帯は同じ筋に）。週の外から来る・外へ出る帯は、その端まで（is-from・is-to … 端を切り落とす）。
     const ends = [];
-    const placed = bands.filter((t) => t.endDay >= ks[0]).map((t) => {
-      let l = ends.findIndex((e) => e < t.due);
-      if (l < 0) { l = ends.length; ends.push(t.endDay); } else ends[l] = t.endDay;
-      const a = ks.indexOf(t.due), z = ks.indexOf(t.endDay);   // 週の外（畳んだ日）から来る・外へ出る帯は端まで
-      return { t, l, a: a < 0 ? 0 : a, z: z < 0 ? ks.length - 1 : z };
-    });
-    const n = ends.length;
-    const each = week.map((k) => itemsOn(k, open, all, today));
-    const rows = ks.map((k) => each[week.indexOf(k)]);
-    const duesOn = (k) => duesAt(k, open, today);
-    const soc = KN.socialDaily ? KN.socialDaily.marks(week[0], week[6]) : new Map();   // social の行事・準備開始日（重ね）
-    tally.ev = (tally.ev || 0) + bands.length + each.flat().filter((t) => t.kind === "event").length;
-    tally.min = (tally.min || 0) + each.flat().reduce((m, t) => m + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
-    const covered = (l, i) => placed.some((p) => p.l === l && p.a <= i && i <= p.z);
-    // 何も無い日は日付を薄く・行を低く（字の太い日付が七つ並ぶと、中身より日付が目に入った）。
-    const empty = (k, i) => !rows[i].length && !duesOn(k).length && !(soc.get(k) || []).length && !placed.some((p) => p.a <= i && i <= p.z);
-    const wd = (k) => "日月火水木金土"[U.dayDate(k).getDay()];
-    /* 一日を一行に（月の面と同じ罫線の行）。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
-       日付は数字と曜日を横に一行、行の頭にそろえる（月は見出しの幅にあるので書かない。今日は暦と同じ塗りの丸）。
-       名前の列はいつも最後の列（-2）——帯の筋の数を今週と来週でそろえても（wkLanes）、置き直さずに済む。 */
-    const A = KN.tlLayout.strip(timed(each.flat()));
+    const placed = all.filter((t) => t.endDay && t.due && live(t) && t.due <= w.to && t.endDay >= w.from)
+      .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)).map((t) => {
+        let l = ends.findIndex((e) => e < t.due);
+        if (l < 0) { l = ends.length; ends.push(t.endDay); } else ends[l] = t.endDay;
+        return { t, l, a: Math.max(0, ks.indexOf(t.due)), z: t.endDay > w.to ? 6 : ks.indexOf(t.endDay) };
+      });
+    const n = ends.length, rows = ks.map((k) => itemsOn(k, open, all, today)), dues = ks.map((k) => duesAt(k, open, today));
+    const soc = KN.socialDaily ? KN.socialDaily.marks(ks[0], ks[6]) : new Map();   // social の行事・準備開始日（重ね）
+    tally.ev = (tally.ev || 0) + placed.length + rows.flat().filter((t) => t.kind === "event").length;
+    tally.min = (tally.min || 0) + rows.flat().reduce((m, t) => m + (t.kind !== "event" && t.minutes > 0 ? t.minutes : 0), 0);
+    // 何も無い日は日付を小さく・行を低く。
+    const empty = (k, i) => !rows[i].length && !dues[i].length && !(soc.get(k) || []).length && !placed.some((p) => p.a <= i && i <= p.z);
+    /* 一日を一行に：日付（今日は塗る）・またがる予定の帯・升。行の線は全部の列にまたがる .wk-card が引き、帯は行をまたいで通る。
+       帯の筋（n）は、帯のある週にだけ空ける。 */
     const grid = node(html`
-      <div class="wk-week" data-lanes="${n}" style="grid-template-columns: ${wkCols(n)}">
-        ${ks.map((k, i) => html`<i class="wk-card ${i === ks.length - 1 ? "is-last" : ""}" style="grid-row:${i + 1};${ruleBars(rows[i], A)}" data-day="${k}" data-flip=":c${k}" data-ink="${U.inkOf(k)}"></i>`)}
+      <div class="wk-week" style="grid-template-columns: ${wkCols(n)}">
         ${ks.map((k, i) => html`
-          <button type="button" class="wk-day js-day ${k === today ? "is-today" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-flip="${k}" data-day="${k}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.loadOf(k)}"
-                  aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${wd(k)}</span></button>
-          ${[...Array(n)].map((_, l) => (covered(l, i) ? "" : html`<i class="wk-gap" style="grid-row:${i + 1};grid-column:${2 + l}"></i>`))}
-          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-flip=":e${k}" data-ink="${U.inkOf(k)}">
-            ${rows[i].map((t) => wkLine(t, wkClock(t.time), null, t.kind === "event" ? "is-event" : "", wkEndOf(t)))}
-            ${duesOn(k).map((t) => wkLine(t, "期限", "var(--kind-due)", "is-due"))}
-            ${KN.socialDaily ? KN.socialDaily.lines(soc, k) : ""}
-          </div>`)}
+          <i class="wk-card ${i === 6 ? "is-last" : ""}" style="grid-row:${i + 1}" data-day="${k}" data-flip=":c${k}"></i>
+          <button type="button" class="wk-day js-day ${k === today ? "is-today" : k < today ? "is-past" : ""} ${empty(k, i) ? "is-empty" : ""} ${KN.holiday && KN.holiday.of(k) ? "is-holiday" : ""}" style="grid-row:${i + 1}" data-flip="${k}" data-day="${k}" data-ink="${U.inkOf(k)}" data-wd="${U.dayDate(k).getDay()}" data-load="${KN.plan.calLoad(k)}"
+                  aria-label="${mdJa(k)}"><span class="wk-dn">${U.dayDate(k).getDate()}</span><span class="wk-wd">${"日月火水木金土"[U.dayDate(k).getDay()]}</span></button>
+          <div class="wk-evs ${k < today ? "is-past" : ""}" style="grid-row:${i + 1};grid-column:-2" data-day="${k}" data-ink="${U.inkOf(k)}">${dayTiles(k, rows[i], { dues: dues[i], marks: soc.get(k) })}</div>`)}
         ${placed.map((p) => html`
-          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""}" data-id="${p.t.id}" data-flip=":b${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
-                  style="grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}"><b>${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
+          <button type="button" class="wk-band js-open ${p.t.endDay < today ? "is-past" : ""} ${p.t.due < w.from ? "is-from" : ""} ${p.t.endDay > w.to ? "is-to" : ""}" data-id="${p.t.id}" data-flip=":b${p.t.id}" data-ink="${U.inkOf(p.t.due)}" aria-label="${p.t.title}"
+                  style="grid-column:${2 + p.l};grid-row:${p.a + 1} / ${p.z + 2}"><b><span class="tl-ico">${tileArt(p.t)}</span>${[...p.t.title].map((c) => html`<span>${TATE[c] || c}</span>`)}</b></button>`)}
       </div>
     `);
-    grid.__axis = A;
+    tickToday(grid, rows[ks.indexOf(today)] || []);
     return grid;
   }
 
@@ -4398,9 +4335,9 @@
     function chips() {
       const later = FILL_FROM.filter((x) => !isToday || P.toMin(x) > P.toMin(now));
       KN.ui.chipRow(box.querySelector(".js-from"), [
-        isToday ? { id: "now", label: `現在 ${wkClock(now)}` } : null,
-        ...later.map((x) => ({ id: x, label: wkClock(x) })),
-        { id: "pick", label: fromId === "pick" ? wkClock(picked) : "その他" },
+        isToday ? { id: "now", label: `現在 ${tlClock(now)}` } : null,
+        ...later.map((x) => ({ id: x, label: tlClock(x) })),
+        { id: "pick", label: fromId === "pick" ? tlClock(picked) : "その他" },
       ].filter(Boolean), {
         activeId: fromId,
         onPick: (id) => {
@@ -4432,7 +4369,7 @@
         .concat(r.out.map((f) => ({ todo: f.todo, at: null, minutes: f.minutes, guess: !(Number(f.todo.minutes) > 0), out: true })));
       list.replaceChildren(...seq.map((x) => node(html`
         <li class="fill-row ${x.out ? "is-out" : ""}" data-id="${x.todo.id}" role="button" tabindex="0">
-          <span class="fill-at">${x.at ? wkClock(x.at) : ""}</span>
+          <span class="fill-at">${x.at ? tlClock(x.at) : ""}</span>
           <span class="fill-t">${x.todo.title}</span>
           <span class="fill-m ${x.guess ? "is-guess" : ""}">${P.humanSpan(x.minutes)}</span>
         </li>
@@ -4448,7 +4385,7 @@
           const mine = keep.has(t.id) || toEvent.has(t.id);
           const li = node(html`
             <li class="fill-row is-fixed ${mine ? "is-mine" : ""}" data-id="${t.id}">
-              <span class="fill-at">${wkClock(f.at)}</span>
+              <span class="fill-at">${tlClock(f.at)}</span>
               <span class="fill-t">${t.title}</span>
             </li>
           `);
@@ -4580,8 +4517,7 @@
   function faceFloor(edge) {   // edge … 帯の下の溶かし（--faces-edge）も避ける
     const bar = root && root.querySelector(".wk-faces");
     if (!bar || !bar.getClientRects().length) return 0;
-    const ax = edge && root.querySelector(".day-slide:not(.is-peek) .wk-ax");   // 週・月は、貼りつく時刻の目盛りの下
-    return (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + (ax ? ax.offsetHeight : edge ? 16 : 0);
+    return (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + (edge ? 16 : 0);
   }
 
   /** 月の面で押した日：別の月ならその月へ、同じ月ならその日（か次に予定のある日）の行へ送る。題もその日に。 */
@@ -4599,13 +4535,10 @@
 
   /** 月の段で押した日の週を出し、その日の行へ送る（暦は滑って週へ畳む）。 */
   function weekAt(day) {
-    // 今週の過ぎた日なら、畳んだ「過ぎた日」を開いてから（行が無いと送れない）。
-    const today = todayKey(), unfold = !pastOpen && day < today && KN.util.weekOf(day).from === KN.util.weekOf(today).from;
-    if (unfold) pastOpen = true;
     KN.calPeek.glide(peekOpts, () => {
       store.setCalPref("todo", { open: false });
       if (day !== shownDay()) setDay(day);
-      else { markDay(day, true); if (unfold) render(); }
+      else markDay(day, true);
     });
     requestAnimationFrame(() => {
       const r = root && root.querySelector(`.wk-day[data-day="${day}"]`);
@@ -4900,7 +4833,7 @@
   function paintNowAll() {
     const min = KN.plan.toMin(KN.util.nowTime());
     let moved = false;
-    root.querySelectorAll(".day-slide:not(.is-peek) :is(.tl, .day-strip)").forEach((el) => { if (el.__at) moved = el.__at(min) || moved; });
+    root.querySelectorAll(".day-slide:not(.is-peek) :is(.tl, .day-strip, .wk-evs)").forEach((el) => { if (el.__at) moved = el.__at(min) || moved; });
     if (moved) { sheetSig = null; render(); }
   }
 
@@ -5453,7 +5386,7 @@
   function tlColorOf(t) {
     /* 一日ずつのときは、棚がありません。坂（締切までの遠さ）も、比べる
        相手が画面に無いので何も言えません。基調の塗りひとつで揃えます。 */
-    if (oneDay()) return KIND(t);   // 一日ずつは種類の色（予定・やること）
+    if (oneDay()) return `var(--kind-${t.kind === "event" ? "event" : "task"})`;   // 一日ずつは種類の色
     const g = groups.find((x) => x.id === groupIdOf(t, groups));
     return (g && g.color) || NONE_COLOR;
   }
