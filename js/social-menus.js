@@ -51,6 +51,17 @@
     if (!r || !r.item) { KN.ui.toast("すでに買うものにあります"); return; }
     said(`「${r.product.name}」を買うものに追加しました`, r.undo);
   });
+  /** 準備の一件から：すること の字から品らしい所だけ（「新札とぽち袋を用意する」→ 新札とぽち袋）を欄に入れ、直してから足す。「、」で分ければ何品でも。 */
+  const goodsOf = (text) => String(text || "").replace(/[（(].*$/, "").replace(/を[^を]*$/, "").replace(/の(予約|用意|準備|手配|注文|買い出し)$/, "").trim();
+  function buyFrom(text) {
+    return KN.ui.prompt({ title: "買うものに追加", value: goodsOf(text), okLabel: "追加" }).then((v) => {
+      const got = KN.splitItems.shop(v || "", KN.store.get().products.map((p) => p.name)).map((n) => KN.capture.toList(n)).filter((r) => r && r.item);
+      if (got.length) said(got.length > 1 ? `${got.length}件を買うものに追加しました` : `「${got[0].product.name}」を買うものに追加しました`, () => got.reverse().forEach((r) => r.undo()));
+      else if (v) KN.ui.toast("すでに買うものにあります");
+    });
+  }
+  /** 行事の紙の準備の行。 */
+  const prep = menu((text, go) => [item("cart", "買うものに追加", () => buyFrom(text)), edit(go)]);
   const give = (label, pre, more) => item("hand-gift", label, () => S().giftSheet(null, { direction: "given", ...pre }), more);
   const meetAt = (pre) => item("calendar", "会う予定を追加", () => G().meetSheet(null, { ...pre, planned: true }));
   /** 日だけを替える（暦の小窓）。write(日) は戻す関数を返す。 */
@@ -229,5 +240,5 @@
     return list ? list().filter(Boolean) : [];
   }
 
-  KN.socialMenus = { person, house, fact, plan, hold, listItem, listName, spot, agenda, decision, info, wish, word, memo, rate, card, tab };
+  KN.socialMenus = { person, house, fact, plan, hold, listItem, listName, spot, agenda, decision, info, wish, word, memo, rate, card, tab, prep, buyFrom };
 })();

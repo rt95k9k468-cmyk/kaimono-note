@@ -1471,8 +1471,8 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     k: document.querySelector(".sheet .rec-hero").dataset.k, d: document.querySelector(".sheet .hero-cap")?.textContent, bg: getComputedStyle(document.querySelector(".sheet .rec-hero")).backgroundColor,
     left: [...document.querySelectorAll(".sheet .sc-plan .field > .field-label")].map((e) => e.textContent.trim()).join(),
     gift: document.querySelector(".sheet .sc-plan-part[aria-label='贈り物'] .js-add")?.textContent.trim(), reacts: [...document.querySelectorAll(".sheet .sheet-foot .sc-reacts > *, .sheet .sheet-head .js-menu")].map((b) => b.dataset.react || b.getAttribute("aria-label")) }));
-  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、中は左に項目（相手・担当・贈り物・渡す日・準備・メモ、畳んだ中に やること）、足もとに あとで・済、頭に「…」",
-    ss.head === "hero-mark,hero-text" && ss.left === "相手,担当,贈り物,渡す日,準備,メモ,やること" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "追加"
+  t.check("予定の紙：頭は種類の絵・日の一行と題（26px。地は敷かない）、中は左に項目（相手・担当・贈り物・渡す日・準備・メモ・関連、畳んだ中に やること）、足もとに あとで・済、頭に「…」",
+    ss.head === "hero-mark,hero-text" && ss.left === "相手,担当,贈り物,渡す日,準備,メモ,関連,やること" && ss.k === "cele" && /^\d+月\d+日（.）/.test(ss.d) && ss.bg === "rgba(0, 0, 0, 0)" && /^誕生日/.test(ss.t) && ss.font === "26px" && ss.who[0] === "試験の相手" && ss.gift === "追加"
     && ss.reacts.join() === "その他の操作,later,done", JSON.stringify(ss));
   /* 準備の一覧：見本は写さず引き、丸を押すと棚 playbooks へ写して発生の鍵で済に。もう一度で戻す。追加・頭の ⋯ で消す（印だけ）。 */
   const prepOf = () => page.evaluate(() => ({ rows: [...document.querySelectorAll(".sheet .sc-plan-part[aria-label='準備'] .sc-prep-row")].map((r) => [r.querySelector(".sc-row-when").textContent, r.querySelector(".sc-row-text").textContent.trim(), r.classList.contains("is-done")]),
@@ -2076,20 +2076,17 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
       S("annual.hoikusho", { householdId: "h9" }), S("annual.higan-aki", { householdId: "h1" }), S("age.kenshin-3y", { personId: "k1", hidden: true })];
     const out = K.timely(list, kid, cards).map((x) => x.cardId + (x.personId || x.householdId));
     const sexless = K.timely(list, { id: "k1" }, cards).map((x) => x.cardId).join();
-    const pb = K.PLAYBOOKS.find((p) => p.id === "shichigosan"), steps = K.playSteps(pb, "2027-11-15");
-    const k = { birthDate: "2024-06-01", sex: "female" }, today = "2026-12-08", rows = K.plan(k, today);
-    return { out, sexless, first: steps[0], last: steps[steps.length - 1], sorted: steps.every((x, i) => !i || steps[i - 1].date <= x.date),
-      man: K.playEvent("shichigosan", k, rows, today, "man"), kazoe: K.playEvent("shichigosan", k, rows, today, "kazoe"),
-      sekku: K.playEvent("sekku", k, rows, "2026-12-08"), sekkuM: K.playEvent("sekku", { ...k, sex: "male", birthDate: "2026-10-01" }, rows, "2026-12-08"),
-      ids: K.PLAYBOOKS.map((p) => p.id).join() };
+    const seed = KN.socialSeed.prep, ids = new Set(cards.map((c) => c.id)), today = "2026-12-08", all = [];
+    for (const sex of ["female", "male", ""]) for (const birthDate of ["2026-12-01", "2026-03-01", "2024-06-01", "2021-05-01", "2010-05-01"]) for (const enrolled of [false, true]) all.push(...K.plan({ birthDate, sex, childInfo: { enrolled } }, today));
+    const at = (sex, birthDate) => all && K.plan({ sex, birthDate }, today).filter((x) => /sekku|hinamatsuri|tango/.test(x.card)).map((x) => `${x.date} ${x.label} ${x.card}`).join();
+    return { out, sexless, bad: [...new Set(all.filter((x) => !x.card || !(ids.has(x.card) || /^kid\./.test(x.card))).map((x) => x.label))].join(), lost: Object.keys(seed).filter((k) => !ids.has(k) && k !== "kid.birthday" && !all.some((x) => x.card === k)).join(),
+      sekku: [at("female", "2024-06-01"), at("male", "2026-10-01"), at("", "2024-06-01")], places: Object.keys(KN.socialSeed.places).filter((k) => !ids.has(k)).join() };
   });
   t.check("時期カード：その子の子どものカードと家向けの子ども関連だけ（他の子・他の家・分類ちがい・閉じたものは外れ、節句は性別で）",
     tp.out.join() === "age.kenshin-3yk1,annual.hinamatsurih1,annual.hoikushoh1" && /annual.hinamatsuri,annual.tango,annual.hoikusho/.test(tp.sexless), JSON.stringify(tp));
-  t.check("行事の段取り：見本は五つ・日は本番の日からの日数（七五三は180日前〜7日後）・日の順。七五三は数え年だと1年早い・節句は性別",
-    tp.ids === "birthday,shichigosan,enter,school,sekku" && tp.first.date === "2027-05-19" && tp.last.date === "2027-11-22" && tp.sorted
-    && tp.man.date === "2027-11-15" && tp.kazoe.date !== tp.man.date && tp.sekku.date === "2027-03-03" && tp.sekku.label === "ひな祭り"
-    && tp.sekkuM.date === "2027-05-05" && /^初節句/.test(tp.sekkuM.label),
-    JSON.stringify(tp));
+  t.check("節目：どの行にも行事の紙の札がある（本物の札か kid.◯◯）・準備の見本と場所の表は、どれも在る札のもの。節句は性別で、二年目から「初」が付かない",
+    tp.bad === "" && tp.lost === "" && tp.places === "" && tp.sekku[0] === "2027-03-03 ひな祭り annual.hinamatsuri" && tp.sekku[1] === "2027-05-05 初節句（端午） annual.hatsuzekku-tango"
+    && tp.sekku[2] === "2027-03-03 ひな祭り annual.hinamatsuri,2027-05-05 端午の節句 annual.tango", JSON.stringify(tp));
   const tq = await page.evaluate(() => {
     const L = KN.store.social, U = KN.social, R = KN.socialRules, today = KN.util.todayKey(), k = L.list("people")[0];
     /* 生後12か月まであと10日：1歳の定期接種（公式の根拠つき）が今の時期に出る。 */
@@ -2100,14 +2097,9 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const tr = await page.evaluate(() => ({
     rows: [...document.querySelectorAll("#screen-social .sc-kid-timely .sc-row")].map((r) => [r.dataset.card, r.textContent.replace(/\s+/g, ""), !!r.querySelector("a.sc-row-src[target=_blank][href^='https://www.mhlw.go.jp']")]),
-    play: [...document.querySelectorAll("#screen-social .sc-kid-play .sc-row")].map((r) => r.dataset.play + ":" + r.textContent.replace(/\s+/g, "")) }));
-  t.check("今の時期：生後12か月の少し前に 1歳の定期接種（公式リンクつき）と初誕生が出て、段取りの段に五つ（男の子は端午）",
-    tr.rows.some((r) => r[0] === "age.vaccine-1y" && r[2] && /から|あと/.test(r[1])) && tr.rows.some((r) => r[0] === "age.hatsutanjo")
-    && tr.play.length === 5 && tr.play.some((x) => /^sekku:.*端午|^sekku:.*初節句/.test(x)), JSON.stringify(tr));
-  await page.click('#screen-social .sc-kid-play [data-play="sekku"] .sc-row-hit'); await calm(page);
-  const sekku = await page.textContent(".sheet .sheet-title");
-  t.check("段取りの紙：二年目の節句の題に「初」は付かない", /の節句$/.test(sekku.trim()), sekku);
-  await page.keyboard.press("Escape"); await calm(page);
+    play: document.querySelectorAll("#screen-social .sc-kid-play").length, dead: [...document.querySelectorAll("#screen-social :is(.sc-kid-plan, .sc-kid-far) .sc-row")].filter((r) => !r.querySelector("button.sc-row-hit")).length }));
+  t.check("今の時期：生後12か月の少し前に 1歳の定期接種（公式リンクつき）と初誕生が出る。段取りの段は無く、節目と将来の行はどれも押せる",
+    tr.rows.some((r) => r[0] === "age.vaccine-1y" && r[2] && /から|あと/.test(r[1])) && tr.rows.some((r) => r[0] === "age.hatsutanjo") && tr.play === 0 && tr.dead === 0, JSON.stringify(tr));
   await page.click('#screen-social .sc-kid-timely [data-card="age.vaccine-1y"] .sc-row-hit');
   await calm(page);
   await page.click('.sheet .sc-care .js-booked .seg-btn[data-id="yes"]');
@@ -2143,18 +2135,45 @@ part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("「まだ」に戻すと予約と予約の日が外れる（付き添いは残る）", tu[0] === 1 && tu[1] === false && tu[2] === "", JSON.stringify(tu));
   await page.keyboard.press("Escape");
   await calm(page);
-  await page.click('#screen-social .sc-kid-play [data-play="shichigosan"] .sc-row-hit');
+  /* 節目の行 → 行事の紙（AUDIT 9 の段5）：準備は札と同じ一件。札の無い節目（入園）は 完了・あとで を持たない。 */
+  const inMark = () => page.evaluate(() => { const q = (s) => document.querySelector(`.sheet.is-open ${s}`), all = (s) => [...document.querySelectorAll(`.sheet.is-open ${s}`)];
+    return { t: q(".hero-title")?.textContent, cap: q(".hero-cap")?.textContent, n: all("[aria-label='準備'] .sc-prep-row").length, last: (all("[aria-label='準備'] .sc-prep-row").pop() || { textContent: "" }).textContent.replace(/\s+/g, ""), basis: all(".js-basis .seg-btn").map((b) => `${b.dataset.id}:${b.getAttribute("aria-pressed")}`).join(), react: all("[data-react]").length,
+      books: KN.store.social.list("playbooks").map((r) => `${r.key.split("|")[0]}:${r.steps.length}:${r.owner || ""}`).join(), saved: (KN.store.social.list("people")[0].childInfo || {}).shichigosanBasis || "" }; });
+  const tapMark = async (sel) => { await page.click(`#screen-social ${sel} .sc-row-hit`); await calm(page); };
+  await tapMark('.sc-kid-far [data-card="age.shichigosan"]');
+  const ps = await inMark();
+  await page.click('.sheet .js-basis .seg-btn[data-id="kazoe"]');
   await calm(page);
-  const ps = await page.evaluate(() => ({ ev: document.querySelector(".sheet .js-ev").textContent, n: document.querySelectorAll(".sheet .sc-step-row").length,
-    chips: [...document.querySelectorAll(".sheet .js-basis .chip")].map((e) => e.dataset.id).join() }));
-  await page.click('.sheet .js-basis .chip[data-id="kazoe"]');
+  const pk = await inMark();
+  t.check("七五三の紙：準備の見本が八つ、満年齢｜数え年を選ぶと子の記録に入り、その日の紙に替わる（一年早い）",
+    ps.n === 8 && /お礼・お返しの確認/.test(ps.last) && ps.basis === "man:true,kazoe:false" && ps.react === 2 && ps.saved === "" && pk.n === 8 && pk.basis === "man:false,kazoe:true" && pk.saved === "kazoe"
+    && parseInt(ps.cap, 10) === parseInt(pk.cap, 10) + 1, JSON.stringify({ ps, pk }));
+  await page.click("#toast-root .toast .toast-action"); await calm(page);
+  t.check("数え方は元に戻せる", (await inMark()).saved === "");
+  await page.keyboard.press("Escape"); await calm(page);
+  /* 担当だけ先に選んであった一件（見本の無かったころ）でも、見本の準備が出る。書けば一件に写る。 */
+  await page.evaluate(() => { const L = KN.store.social, k = L.list("people")[0], y = +KN.util.todayKey().slice(0, 4); L.add("playbooks", { key: `kid.enter|p:${k.id}`, cardId: "kid.enter", name: "入園", owner: "both", steps: [] }); L.update("people", k.id, { birthDate: `${y - 2}-06-01` }); });
   await calm(page);
-  const pk = await page.evaluate(() => ({ ev: document.querySelector(".sheet .js-ev").textContent, n: document.querySelectorAll(".sheet .sc-step-row").length,
-    saved: KN.store.social.list("people")[0].childInfo }));
-  t.check("七五三の段取りの紙：八つの段取りと 満年齢｜数え年（本番の日が変わる。見るだけで記録しない）",
-    ps.n === 8 && ps.chips === "man,kazoe" && pk.n === 8 && ps.ev !== pk.ev && !(pk.saved && pk.saved.shichigosanBasis), JSON.stringify({ ps, pk }));
-  await page.keyboard.press("Escape");
-  await calm(page);
+  await tapMark('.sc-kid-plan [data-card="kid.enter"][data-kind="prep"]').catch(() => tapMark('[data-card="kid.enter"]'));
+  const en = await inMark(), own = await page.evaluate(() => document.querySelector(".sheet .js-own [aria-pressed=true]")?.dataset.id);
+  t.check("札の無い節目（入園）：準備の行から同じ紙が開き、見本と担当が出る。完了・あとで は無い", /入園/.test(en.t) && en.n === 7 && en.react === 0 && own === "both" && en.books === "kid.enter:0:both", JSON.stringify([en, own]));
+  await page.click(".sheet .sc-prep-row:last-of-type .sc-prep-hit"); await calm(page);
+  const aft = await page.evaluate(() => [document.querySelector(".sheet .js-days").value, document.querySelector(".sheet .sc-prep-days span").textContent].join(""));
+  await page.fill(".sheet .js-days", "8"); await page.click(".sheet.is-open .js-ok:visible"); await calm(page);
+  const en2 = await page.evaluate(() => KN.store.social.list("playbooks").map((r) => [r.steps.length, r.owner, r.steps[r.steps.length - 1].offsetDays].join()).join("／"));
+  t.check("済んだあとの行（7日後）は、直しても後のまま。書くと見本が一件に写り、担当は残る", aft === "7日後" && en2 === "7,both,8", JSON.stringify([aft, en2]));
+  await page.keyboard.press("Escape"); await calm(page);
+  /* 準備 → 買うもの：品らしい字だけ欄に入り、直して足す。元に戻せる。 */
+  await tapMark('[data-card="kid.enter"]');
+  await page.click(".sheet .sc-prep-row:nth-child(3) .sc-prep-hit"); await calm(page);
+  await page.click(".sheet.is-open .js-buy"); await calm(page);
+  const bv = await page.inputValue(".sheet.is-open .js-input");
+  await page.fill(".sheet.is-open .js-input", "試験の上ばき、試験の水筒"); await page.keyboard.press("Enter"); await calm(page);
+  const cart = () => page.evaluate(() => { const S = KN.store, xs = S.get().items.filter((i) => !i.checked).map((i) => S.getProduct(i.productId).name); return xs.filter((n) => /^試験の/.test(n)).join(); });
+  const b0 = await cart();   // 足した順は新しいものが上
+  await page.click("#toast-root .toast .toast-action"); await calm(page);
+  t.check("準備の一件から買うものへ：すること の字から品だけが欄に入り、「、」で二品。元に戻せる", bv === "制服・持ち物" && b0.split(",").sort().join() === ["試験の上ばき", "試験の水筒"].sort().join() && (await cart()) === "", JSON.stringify([bv, b0]));
+  await page.evaluate(() => KN.ui.closeSheets()); await calm(page);
   await page.evaluate(() => KN.screens.social.toFace("home"));
 
   /* ---------- Phase 6 区切り5：まわりの人（先生・友だち・その保護者・クラス替え） ---------- */
@@ -4241,8 +4260,8 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const yenAt = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .js-yen`, dot = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .check`;
   await find("annual.otoshidama"); await calm(page);
   const w0 = await see(), l0 = await page.evaluate(() => [...document.querySelectorAll(".sheet .sc-plan > .field > .field-label, .sheet .sc-plan > details > summary")].map((e) => e.textContent.trim()).join());
-  t.check("お年玉の紙：担当・だれに・渡す日・準備・メモ・詳細。去年の子は前回、目安のある子は目安を薄く。書くまで記録しない",
-    l0 === "担当,だれに,渡す日,準備,メモ,詳細" && !(await page.$(".sheet .sheet-ok")) && w0.rows.join("／") === "試験 甥|小2・前回 ¥3,000||¥3,000|false／試験 弟甥|年中・目安 ¥2,000||¥2,000|false／試験 末甥|1歳児・目安 ¥2,000||¥2,000|false" && !w0.sum && (await gifts()).length === 0 && (await book()) === "", JSON.stringify([l0, w0]));
+  t.check("お年玉の紙：担当・だれに・渡す日・準備・メモ・関連・詳細。去年の子は前回、目安のある子は目安を薄く。書くまで記録しない",
+    l0 === "担当,だれに,渡す日,準備,メモ,関連,詳細" && !(await page.$(".sheet .sheet-ok")) && w0.rows.join("／") === "試験 甥|小2・前回 ¥3,000||¥3,000|false／試験 弟甥|年中・目安 ¥2,000||¥2,000|false／試験 末甥|1歳児・目安 ¥2,000||¥2,000|false" && !w0.sum && (await gifts()).length === 0 && (await book()) === "", JSON.stringify([l0, w0]));
   await page.fill(yenAt(1), "5,000"); await page.press(yenAt(1), "Enter"); await page.press(yenAt(2), "Enter"); await page.evaluate(() => document.activeElement.blur()); await calm(page);
   const w1 = await see(), g1 = await gifts();
   t.check("額を打つ・改行で薄い額のまま決める：渡す予定に一件ずつ（行事の日）、人数・合計・新札。触っただけの欄は書かない",
@@ -4286,6 +4305,24 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
     return [KN.socialSeed.cards.length, ...bad].join();
   });
   t.check("札67枚のどの紙にも担当の札とメモ", all === "67", all);
+  /* 字の場所を押せるように（AUDIT 9 の段5）：札が名指す所はどれも開く。頁なら紙を閉じて移り、紙なら上に重ねる。 */
+  const pl = await page.evaluate(async (id) => {
+    const S = KN.screens.social, wait = () => window.__quiet(), out = [], q = (s) => [...document.querySelectorAll(s)];
+    const s = (c) => ({ key: `${c.id}|p:${id.a}|2027`, cardId: c.id, title: c.title, text: c.suggestion, why: [], target: "person", personId: id.a, householdId: id.h, date: "2027-02-01", dueDate: "2027-02-01", startDate: "2027-01-01", status: "open", owner: "self" });
+    for (const c of KN.socialSeed.cards.filter((x) => KN.socialSeed.places[x.id])) {
+      S.toFace("home"); await wait();
+      const n0 = (S.suggSheet(s(c)), q(".sheet .sc-places button").length); KN.ui.closeSheets(); await wait();
+      const went = [];
+      for (let i = 0; i < n0; i++) {
+        S.toFace("home"); await wait(); S.suggSheet(s(c)); await wait();
+        const b = q(".sheet .sc-places button")[i]; b.click(); await wait();
+        went.push(q(".sheet.is-open").length === 2 ? "紙" : q(".sheet.is-open").length ? "動かない" : S.face()); while (KN.ui.closeSheets()) await wait(); await wait();
+      }
+      out.push(`${c.id.split(".").pop()}=${went.join("+")}`);
+    }
+    return out.join(" ");
+  }, ID);
+  t.check("札が名指す場所はどれも押すと開く（金額の目安・年賀状の表・決めたこと・ほしい物…）", !/動かない|=( |$)|home/.test(pl.replace(/(nendomatsu|shinnendo|tanaoroshi|choju)=\S*/g, "")) && /otoshidama=rates/.test(pl) && /nengajo=greet/.test(pl) && /kodomo-nisa=decided/.test(pl) && /birthday=紙/.test(pl), pl);
   const bd = await page.evaluate((id) => { KN.store.social.update("people", id, { birthDate: "2018-01-10" }); const s = KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.cardId === "age.birthday" && x.personId === id); KN.screens.social.suggSheet(s); return s.key; }, ID.a);
   await calm(page); await page.fill(yenAt(1), "2500"); await page.evaluate(() => document.activeElement.blur()); await calm(page);
   const b1 = [(await see()).rows.join(), await page.evaluate((k) => KN.socialRules.suggestionsOf(KN.screens.social.ruleCtx(), KN.util.todayKey(), { all: true }).find((x) => x.key === k).status, bd)];

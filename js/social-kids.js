@@ -20,71 +20,72 @@
       .sort((a, b) => String(a.kana || a.displayName || "").localeCompare(String(b.kana || b.displayName || ""), "ja"));
   }
 
-  /** 節目と準備開始日。{ date, kind: 'mark'|'prep', label, of?, approx? } の日の順（今日より前は出さない）。
+  /** 節目と準備開始日。{ date, kind: 'mark'|'prep', label, card（行事の紙の札の id。札の無い節目は kid.◯◯）, of?, due?, approx? } の日の順（今日より前は出さない）。
       節目：次の誕生日・初誕生・七五三（満か数えは childInfo.shichigosanBasis。既定は満）・入園（年少）・小中高の入学と卒業・成人。
-      0歳：お七夜・出生届・お宮参りと内祝い・お食い初め・ハーフバースデー・初正月（飾り）・初節句。
+      0歳：お七夜・出生届・お宮参りと内祝い・お食い初め・ハーフバースデー・初正月（飾り）・初節句。1歳からは次の節句。
       準備（due は節目の日。始まっていても節目の前なら出す）：初誕生の段取り（60日前）・七五三の写真館（180日前）・入園の申込（前の年の10月）・ランドセル（年中の5月）・
       就学前の手続き（年長の10月）・成人のお祝い（30日前）。卒業は月だけ（approx）。 */
   function plan(child, today) {
     const b = child && child.birthDate;
     if (!ok(b) || !ok(today)) return [];
     const U = V(), out = [];
-    const mark = (date, label, approx) => out.push({ date, kind: "mark", label, approx: !!approx });
-    const prep = (date, label, of, due) => out.push({ date, kind: "prep", label, of, due });
+    const mark = (date, label, card, approx) => out.push({ date, kind: "mark", label, card, approx: !!approx });
+    const prep = (date, label, card, of, due) => out.push({ date, kind: "prep", label, card, of, due });
     const age = U.ageOn(b, today);
     for (let y = +today.slice(0, 4); y <= +today.slice(0, 4) + 1; y++) {
       const d = sameDay(b, y);
-      if (d >= today && d > b) { mark(d, `誕生日（${U.ageOn(b, d)}歳）`); break; }
+      if (d >= today && d > b) { const n = U.ageOn(b, d); mark(d, n === 1 ? "初誕生（1歳）" : `誕生日（${n}歳）`, n === 1 ? "age.hatsutanjo" : "age.birthday"); break; }
     }
+    const sekku = [["female", 3, 3, "ひな祭り", "hina", "hinamatsuri"], ["male", 5, 5, "端午", "tango", "tango"]].filter((x) => !child.sex || x[0] === child.sex || !["female", "male"].includes(child.sex));
     if (age === 0) {
       const d = sameDay(b, +b.slice(0, 4) + 1);
-      prep(U.addDays(d, -60), "初誕生の段取り", "初誕生（1歳）", d);
+      prep(U.addDays(d, -60), "初誕生の段取り", "age.hatsutanjo", "初誕生（1歳）", d);
       /* 0歳の節目（生まれた日を1日目と数える）。お宮参りは男の子31日目・女の子32日目が目安。 */
-      mark(U.addDays(b, 6), "お七夜・命名");
-      prep(b, "出生届（14日以内）", "出生届の期限", U.addDays(b, 13));
+      mark(U.addDays(b, 6), "お七夜・命名", "kid.oshichiya");
+      prep(b, "出生届（14日以内）", "kid.shussei", "出生届の期限", U.addDays(b, 13));
       const miya = U.addDays(b, child.sex === "female" ? 31 : 30);
-      mark(miya, "お宮参り");
-      prep(U.addDays(b, 7), "出産内祝い（お宮参りのころ）", "お宮参り", miya);
-      mark(U.addDays(b, 99), "お食い初め（100日）");
-      mark(KN.socialRules.addMonths(b, 6), "ハーフバースデー");
+      mark(miya, "お宮参り", "kid.miyamairi");
+      prep(U.addDays(b, 7), "出産内祝い（お宮参りのころ）", "kid.miyamairi", "お宮参り", miya);
+      mark(U.addDays(b, 99), "お食い初め（100日）", "kid.okuizome");
+      mark(KN.socialRules.addMonths(b, 6), "ハーフバースデー", "kid.half");
       const ny = keyOf(+b.slice(0, 4) + 1, 1, 1);
-      prep(keyOf(+b.slice(0, 4), 12, 1) < b ? b : keyOf(+b.slice(0, 4), 12, 1), "初正月の飾り（破魔弓・羽子板）", "初正月", ny);
-      mark(ny, "初正月");
-      const sekku = child.sex === "female" ? [[3, 3, "ひな祭り"]] : child.sex === "male" ? [[5, 5, "端午"]] : [[3, 3, "ひな祭り"], [5, 5, "端午"]];
-      for (const [m, dd, name] of sekku) {
+      prep(keyOf(+b.slice(0, 4), 12, 1) < b ? b : keyOf(+b.slice(0, 4), 12, 1), "初正月の飾り（破魔弓・羽子板）", "kid.hatsushogatsu", "初正月", ny);
+      mark(ny, "初正月", "kid.hatsushogatsu");
+      for (const [, m, dd, name, first] of sekku) {
         const y0 = +b.slice(0, 4), s0 = keyOf(y0, m, dd);
-        mark(s0 > b ? s0 : keyOf(y0 + 1, m, dd), `初節句（${name}）`);
+        mark(s0 > b ? s0 : keyOf(y0 + 1, m, dd), `初節句（${name}）`, `annual.hatsuzekku-${first}`);
       }
+    } else for (const [, m, dd, name, , card] of sekku) {
+      const y0 = +today.slice(0, 4), s0 = keyOf(y0, m, dd);
+      mark(s0 >= today ? s0 : keyOf(y0 + 1, m, dd), name === "端午" ? "端午の節句" : name, `annual.${card}`);
     }
     const basis = child.childInfo && child.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
     for (const x of U.shichigosan(b, child.sex, basis)) {
-      mark(x.date, `七五三（${x.age}歳）`);
-      prep(x.bookFrom, "七五三の写真館・衣装", `七五三（${x.age}歳）`, x.date);
+      mark(x.date, `七五三（${x.age}歳）`, "age.shichigosan");
+      prep(x.bookFrom, "七五三の写真館・衣装", "age.shichigosan", `七五三（${x.age}歳）`, x.date);
     }
     const e = U.entryYear(b);
     const enrolled = !!(child.childInfo && child.childInfo.enrolled);
-    mark(keyOf(e - 3, 4, 1), enrolled ? "年少" : "入園（年少）");
-    if (!enrolled) prep(keyOf(e - 4, 10, 1), "入園の申し込み", "入園（年少）", keyOf(e - 3, 4, 1));
-    prep(keyOf(e - 2, 5, 1), "ランドセル選び", "小学校入学", keyOf(e, 4, 1));
-    prep(keyOf(e - 1, 10, 1), "就学前の手続き", "小学校入学", keyOf(e, 4, 1));
-    mark(keyOf(e, 4, 1), "小学校入学");
-    mark(keyOf(e + 6, 3, 31), "小学校卒業", true);
-    mark(keyOf(e + 6, 4, 1), "中学校入学");
-    mark(keyOf(e + 9, 3, 31), "中学校卒業", true);
-    mark(keyOf(e + 9, 4, 1), "高校入学");
-    mark(keyOf(e + 12, 3, 31), "高校卒業", true);
+    mark(keyOf(e - 3, 4, 1), enrolled ? "年少" : "入園（年少）", enrolled ? "kid.nensho" : "kid.enter");
+    if (!enrolled) prep(keyOf(e - 4, 10, 1), "入園の申し込み", "kid.enter", "入園（年少）", keyOf(e - 3, 4, 1));
+    prep(keyOf(e - 2, 5, 1), "ランドセル選び", "school.randoseru", "小学校入学", keyOf(e, 4, 1));
+    prep(keyOf(e - 1, 10, 1), "就学前の手続き", "school.shugakuji", "小学校入学", keyOf(e, 4, 1));
+    mark(keyOf(e, 4, 1), "小学校入学", "kid.school");
+    mark(keyOf(e + 6, 3, 31), "小学校卒業", "kid.school-end", true);
+    mark(keyOf(e + 6, 4, 1), "中学校入学", "kid.chugaku");
+    mark(keyOf(e + 9, 3, 31), "中学校卒業", "kid.chugaku-end", true);
+    mark(keyOf(e + 9, 4, 1), "高校入学", "kid.koko");
+    mark(keyOf(e + 12, 3, 31), "高校卒業", "kid.koko-end", true);
     const adult = sameDay(b, +b.slice(0, 4) + 18);
-    mark(adult, "成人（18歳）");
-    prep(U.addDays(adult, -30), "成人のお祝い", "成人（18歳）", adult);
-    /* 1歳の誕生日は初誕生と呼ぶ。 */
+    mark(adult, "成人（18歳）", "age.seijin");
+    prep(U.addDays(adult, -30), "成人のお祝い", "age.seijin", "成人（18歳）", adult);
     return out.filter((x) => (x.kind === "prep" ? x.due : x.date) >= today)
-      .map((x) => (x.kind === "mark" && /^誕生日（1歳）$/.test(x.label) ? { ...x, label: "初誕生（1歳）" } : x))
       .sort((a, c) => a.date.localeCompare(c.date) || (a.kind === c.kind ? 0 : a.kind === "prep" ? -1 : 1));
   }
   /* 生まれた月日の y 年の日（2/29 生まれは平年なら 2/28）。 */
   const sameDay = (birth, y) => V().onYear(birth.slice(5), y);
 
-  const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^誕生日/.test(x.label)) || null;
+  const nextMark = (rows) => rows.find((x) => x.kind === "mark" && !/^(age\.birthday|annual\.(hinamatsuri|tango))$/.test(x.card)) || null;
 
   /* ---------------- 時期カード（提案から引く。写さない） ---------------- */
 
@@ -105,51 +106,39 @@
     });
   }
 
-  /* ---------------- 行事の段取り（固定の見本。PLAN.md §4 Playbook。写さない） ---------------- */
+  /* ---------------- 節目 → 行事の紙（準備・担当・メモは、札と同じ棚 playbooks の一件） ---------------- */
 
   const OWNER = { self: "自分", spouse: "妻", both: "二人" };
-  const PLAYBOOKS = [
-    { id: "birthday", name: "誕生日会", steps: [
-      [-30, "日時と場所を決めて、招待する人に連絡する", "both"], [-21, "ケーキ・料理・飾りを決める", "both"],
-      [-14, "贈り物とほしい物リストを確かめる", "self"], [-7, "ケーキの予約・買い出し", "spouse"],
-      [-1, "飾りつけと写真の用意", "both"], [0, "当日：写真を撮る・いただいた物を記録する", "both"], [3, "お礼を送る", "self"]] },
-    { id: "shichigosan", name: "七五三", basis: true, steps: [
-      [-180, "写真館の予約・衣装を決める", "spouse"], [-120, "参拝先と日取りを決める", "both"],
-      [-90, "祖父母に日取りを知らせる", "self"], [-60, "食事会の予約", "self"], [-30, "草履・髪飾りなど小物と髪型", "spouse"],
-      [-7, "衣装・持ち物の確認", "both"], [0, "当日：参拝と写真", "both"], [7, "お礼・お返しの確認", "self"]] },
-    { id: "enter", name: "入園", steps: [
-      [-90, "入園までの書類と提出日を確かめる", "both"], [-60, "制服・持ち物をそろえる", "spouse"],
-      [-30, "持ち物に名前を付ける", "spouse"], [-14, "通園の道順と所要時間を確かめる", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]] },
-    { id: "school", name: "入学", steps: [
-      [-330, "ランドセルを選びはじめる（展示会・カタログ）", "both"], [-215, "ランドセルを決める（人気の色は夏に売り切れる）", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
-      [-30, "持ち物に名前を付ける", "spouse"], [-14, "通学路を歩く", "self"], [0, "入学式", "both"], [7, "お礼を送る", "self"]] },
-    { id: "sekku", name: "初節句", steps: [
-      [-30, "飾りを出す・用意する", "both"], [-21, "祖父母に知らせる・贈り物を確かめる", "self"],
-      [-7, "料理と食事会の用意", "spouse"], [0, "当日：お祝いと写真", "both"], [7, "飾りをしまう・お礼", "both"]] },
-  ];
-
-  /** 段取りの本番の日 { date, label }（無ければ null）。七五三は basis（man|kazoe）。 */
-  function playEvent(id, k, rows, today, basis) {
-    const U = V(), mark = (re) => (rows || []).find((x) => x.kind === "mark" && re.test(x.label));
-    if (id === "birthday") { const m = mark(/^(誕生日|初誕生)/); return m && { date: m.date, label: m.label }; }
-    if (id === "enter") { const m = mark(/^入園/); return m && { date: m.date, label: m.label }; }
-    if (id === "school") { const m = mark(/^小学校入学/); return m && { date: m.date, label: m.label }; }
-    if (id === "shichigosan") {
-      const x = U.shichigosan(k.birthDate, k.sex, basis === "kazoe" ? "kazoe" : "man").find((y) => y.date >= today);
-      return x && { date: x.date, label: `七五三（${x.age}歳）` };
-    }
-    if (id === "sekku") {
-      const sexes = k.sex === "female" ? [[3, 3, "ひな祭り"]] : k.sex === "male" ? [[5, 5, "端午の節句"]] : [[3, 3, "ひな祭り"], [5, 5, "端午の節句"]];
-      const y = +today.slice(0, 4), c = [];
-      for (const [m, d, name] of sexes) for (const yy of [y, y + 1]) if (keyOf(yy, m, d) >= today) c.push({ date: keyOf(yy, m, d), name });
-      c.sort((a, b) => a.date.localeCompare(b.date));
-      const e = c[0];
-      return e && { date: e.date, label: U.ageOn(k.birthDate, e.date) === 0 ? `初節句（${e.name}）` : e.name };
-    }
-    return null;
+  /** 節目の行 x の、行事の紙の鍵と日。準備の行は、その節目の紙（ランドセル選び・就学前の手続きは自分の札があるので、その日の紙）。家向けの札（節句）は家の鍵。 */
+  function keyFor(k, x) {
+    const date = x.due && !/^school\./.test(x.card) ? x.due : x.date, house = /^annual\./.test(x.card) && k.householdId;
+    return { date, house, key: house ? `${x.card}|h:${house}|${date.slice(0, 4)}` : `${x.card}|p:${k.id}|${date}` };
   }
-  function playSteps(pb, eventDate) {
-    return pb.steps.map(([n, text, owner]) => ({ date: V().addDays(eventDate, n), text, owner })).sort((a, b) => a.date.localeCompare(b.date));
+  /** 行事の紙に渡す一件：札の発生があればそれ、無ければ（札の無い節目・使わない札）同じ形を組む。bare＝一覧に出ないので、完了・あとで を持たない。 */
+  function markOf(k, x, today) {
+    const { date, house, key } = keyFor(k, x), R = KN.socialRules, days = Math.max(0, Math.round((Date.parse(date) - Date.parse(today)) / 864e5));
+    const s = /^kid\./.test(x.card) ? null : R.suggestionsOf(S().ruleCtx(), today, { all: true, horizon: days + 1 }).find((y) => y.key === key);
+    if (s) return s;
+    const c = KN.socialSeed.cards.find((y) => y.id === x.card) || {}, own = { key, cardId: x.card, title: date === x.date ? x.label : x.of, text: c.suggestion || "", noshi: c.noshi || "", why: [], label: "", name: k.displayName || "",
+      target: house ? "household" : "person", targetId: house || k.id, personId: house ? null : k.id, householdId: house || k.householdId || null, date, dueDate: date, startDate: date, status: "open", approx: !!x.approx, bare: true };
+    return { ...own, owner: (S().bookOf(own) || {}).owner || "self" };
+  }
+  const openMark = (k, x) => S().suggSheet(markOf(k, x, KN.util.todayKey()));
+
+  /** 七五三の紙の「数え方」（満か数えかで本番の日が変わる）。選ぶと子の記録に書き、その日の紙を開き直す。 */
+  function basisBlock(s, close) {
+    const k = s.cardId === "age.shichigosan" && s.personId && L().get("people", s.personId);
+    if (!k || !ok(k.birthDate)) return null;
+    const on = (k.childInfo || {}).shichigosanBasis || (/数え/.test(s.label) ? "kazoe" : "man"), wrap = node(html`<div class="field is-wrap js-basis" role="group" aria-label="数え方"><span class="field-label">数え方</span><div></div></div>`);
+    segIn(wrap.lastChild, [{ id: "man", label: "満年齢" }, { id: "kazoe", label: "数え年" }], on, (id) => {
+      const patch = { childInfo: { ...(k.childInfo || {}), shichigosanBasis: id } }, back = S().undoPatch(k, patch), today = KN.util.todayKey();
+      close();
+      L().update("people", k.id, patch);
+      KN.ui.toast(`「${id === "kazoe" ? "数え年" : "満年齢"}」に変更しました`, { action: { label: "元に戻す", onClick: () => L().update("people", k.id, back) } });
+      const now = L().get("people", k.id), xs = plan(now, today).filter((x) => x.kind === "mark" && x.card === s.cardId), age = /(\d+)歳/.exec(s.label || s.title), x = xs.find((y) => age && y.label.includes(age[0])) || xs[0];
+      if (x) openMark(now, x);
+    });
+    return wrap;
   }
 
   /* ---------------- まわりの人：人の欄 circles に子ごとの一件 { childId, kind, cls, of（保護者→友だちの id）, until }。
@@ -318,38 +307,6 @@
     return sec;
   }
 
-  function playPart(k, rows, today) {
-    const basis0 = k.childInfo && k.childInfo.shichigosanBasis === "kazoe" ? "kazoe" : "man";
-    const items = PLAYBOOKS.map((pb) => ({ pb, ev: playEvent(pb.id, k, rows, today, basis0) })).filter((x) => x.ev).sort((a, b) => String(a.ev.date).localeCompare(String(b.ev.date)));
-    if (!items.length) return null;
-    const sec = node(html`<section class="sc-part sc-kid-play" aria-label="行事の段取り"><h2 class="sc-h"><span>行事の段取り</span></h2></section>`);
-    sec.append(F().years(items.map(({ pb, ev }) => [ev.date, F().row({ title: ev.label, go: () => playSheet(k, pb, rows, today, basis0), attrs: { play: pb.id } })]), today));
-    return sec;
-  }
-
-  function playSheet(k, pb, rows, today, basis0) {
-    let basis = basis0;
-    const body = node(html`<div class="sc-form sc-plan" data-play="${pb.id}"><div class="field" hidden><span class="field-label">数え方</span><div class="js-basis"></div></div>
-      <div class="field"><span class="field-label">当日</span><span class="field-out js-ev"></span></div><div class="js-steps"></div></div>`);
-    const $ = (q) => body.querySelector(q);
-    const paint = () => {
-      const ev = playEvent(pb.id, k, rows, today, basis);
-      $(".js-ev").textContent = ev ? `${ev.label}・${sayDay(ev.date)}` : "日付は未定です";
-      $(".js-steps").replaceChildren(...(ev ? [F().years(playSteps(pb, ev.date).map((x) => [x.date, F().row({ title: x.text, sub: x.owner ? OWNER[x.owner] : "", end: false, cls: `sc-step-row${x.date < today ? " is-past" : ""}` })]), today)] : []));
-    };
-    if (pb.basis) {
-      $(".js-basis").parentElement.hidden = false;
-      const paintBasis = () => KN.ui.chipRow($(".js-basis"), [{ id: "man", label: "満年齢" }, { id: "kazoe", label: "数え年" }], {
-        activeId: basis, onPick: (id) => { basis = id; KN.motion.fire("select"); paintBasis(); paint(); },
-      });
-      paintBasis();
-    }
-    paint();
-    /* 節句は二年目から「初」が付かない。 */
-    const ev0 = pb.id === "sekku" && playEvent(pb.id, k, rows, today, basis);
-    return KN.ui.sheet({ title: `${k.displayName || "子ども"}の${ev0 && !/^初/.test(ev0.label) ? "節句" : pb.name}`, content: body });
-  }
-
   /** alone（その段だけの頁）で空なら、絵と「〜はありません」。 */
   function circlePart(k, alone) {
     const today = KN.util.todayKey(), people = L().list("people"), { now, past } = circleOf(people, k.id);
@@ -511,15 +468,14 @@
     if (want("plan") && near.length) {
       /* 年の見出しと日付の塊（日の分からないものは月の塊）・題・準備は灰の丸薬と何の準備か（朱は要ることだけ。AUDIT A2）。 */
       const sec = node(html`<section class="sc-part sc-kid-plan" aria-label="節目と準備"><h2 class="sc-h"><span>節目と準備</span></h2></section>`);
-      const rowOf = (x) => F().row({ title: x.label, sub: x.kind === "prep" ? x.of : "", pill: x.kind === "prep" && ["準備", "none"], attrs: { kind: x.kind } });
+      const rowOf = (x) => F().row({ title: x.label, sub: x.kind === "prep" ? x.of : "", pill: x.kind === "prep" && ["準備", "none"], go: () => openMark(k, x), attrs: { kind: x.kind, card: x.card } });
       sec.append(F().years(near.map((x) => [x.date, rowOf(x)]), today));
       for (const x of near.filter((x) => x.approx)) sec.querySelector(`.sc-dblock[data-date="${x.date}"]`)?.replaceWith(F().mblock(x.date, today));
       parts.push(sec);
     }
-    if (want("plan")) parts.push(playPart(k, rows, today));
     if (want("future") && far.length) {
       const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
-      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳` })));
+      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳`, go: () => openMark(k, x), attrs: { card: x.card } })));
       parts.push(sec);
     }
     if (want("circle")) parts.push(circlePart(k, !!sec));
@@ -701,5 +657,5 @@
   }
 
 
-  KN.socialKids = { adds, circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, PLAYBOOKS, playEvent, playSteps, careBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, at, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
+  KN.socialKids = { adds, circleOf, classChange, CIRCLE_KINDS, circleSheet, timely, markOf, careBlock, basisBlock, kidsOf, plan, nextMark, face, kidParts, addKid, SECS, open, at, sec: () => kidSec, leave: () => { kidSec = null; }, WORD_KINDS, wordsOf, vocab, wordSheet, giftsOf, giftYears, wishText, wishSheet };
 })();

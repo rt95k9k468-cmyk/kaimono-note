@@ -2,6 +2,11 @@
 (function () {
   "use strict";
 
+  /* 子どもの行事の準備の見本（下の prep で使う）。 */
+  const PARTY = [[-30, "日時と場所を決めて、招待する人に連絡する", "both"], [-21, "ケーキ・料理・飾りを決める", "both"], [-14, "贈り物とほしい物リストを確かめる", "self"], [-7, "ケーキの予約・買い出し", "spouse"],
+    [-1, "飾りつけと写真の用意", "both"], [0, "写真を撮る・いただいた物を記録する", "both"], [3, "お礼を送る", "self"]];
+  const SEKKU = [[-30, "飾りを出す・用意する", "both"], [-21, "祖父母に知らせる・贈り物を確かめる", "self"], [-7, "料理と食事会の用意", "spouse"], [0, "お祝いと写真", "both"], [7, "飾りをしまう・お礼", "both"]];
+
   window.KN.socialSeed = {
   version: "2026-12-12",
   cards: [
@@ -117,7 +122,16 @@
     "九州": {"start":"08-01","end":"08-15","note":"早まる傾向がある"},
     "沖縄": {"start":"lunar-07-13","end":"lunar-07-15","note":"旧暦"},
   },
-  /* 予定の紙の「準備」の見本：カードの id → [期限からの日, すること, 担当（self・spouse・both）]。写さず引き、手を入れたとき棚 playbooks へ写す。 */
+  /* 札の字が名指す場所：カードの id → 場所の id（空白区切り。開き方は screen-social.js の placesOf）。行事の紙・知識の紙の「関連」に並ぶ。 */
+  places: {
+    "annual.otoshidama": "rates", "annual.nyugaku-iwai": "rates", "event.enrollment": "rates",
+    "annual.nengajo": "greet", "annual.mochu": "greet", "annual.kanchu": "greet", "annual.shochu": "greet", "annual.zansho": "greet",
+    "annual.tanaoroshi": "greet rates rules chart", "annual.nendomatsu": "circle", "annual.shinnendo": "circle",
+    "age.birthday": "wish", "age.hatsutanjo": "wish", "annual.christmas": "ideas", "once.kodomo-nisa": "decided",
+    "age.choju": "rules", "event.moving": "address", "event.stay": "memo", "event.death": "death",
+  },
+  /* 予定の紙の「準備」の見本：カードの id → [期限からの日（済んだあとは正）, すること, 担当（self・spouse・both）]。写さず引き、手を入れたとき棚 playbooks へ写す。
+     kid.◯◯ は札の無い子どもの節目（js/social-kids.js の plan）と、わが家の子の誕生日。 */
   prep: {
     "annual.christmas": [[-21, "子どものプレゼントを決める", "both"], [-14, "親戚の子への贈り物を決めて送る", "self"], [-14, "ケーキ・料理の予約", "spouse"], [-10, "誕生日の近い子と重ならないか確かめる", "self"], [-1, "プレゼントを包んで隠す", "both"]],
     "annual.oseibo": [[-30, "贈る相手と額を決める", "both"], [-21, "品物を選んで注文する", "self"], [-7, "届いた日を確かめる", "self"]],
@@ -129,6 +143,17 @@
     "annual.keiro": [[-14, "贈り物を決める", "both"], [-7, "注文・用意する", "self"]],
     "age.birthday": [[-14, "贈り物を決める", "both"], [-7, "注文・用意する", "self"], [0, "お祝いを伝える", "self"]],
     "annual.kisei-nenmatsu": [[-30, "切符・宿を取る", "self"], [-14, "手みやげとお年玉を用意する", "spouse"], [-3, "荷造り", "both"]],
+    "kid.birthday": PARTY,
+    "age.hatsutanjo": [[-60, "一升餅・選び取りの段取りを決める", "both"], ...PARTY],
+    "age.shichigosan": [[-180, "写真館の予約・衣装を決める", "spouse"], [-120, "参拝先と日取りを決める", "both"], [-90, "祖父母に日取りを知らせる", "self"], [-60, "食事会の予約", "self"],
+      [-30, "草履・髪飾りなど小物と髪型", "spouse"], [-7, "衣装・持ち物の確認", "both"], [0, "参拝と写真", "both"], [7, "お礼・お返しの確認", "self"]],
+    "annual.hinamatsuri": SEKKU, "annual.tango": SEKKU, "annual.hatsuzekku-hina": SEKKU, "annual.hatsuzekku-tango": SEKKU,
+    "kid.enter": [[-182, "入園の申し込み", "both"], [-90, "入園までの書類と提出日を確かめる", "both"], [-60, "制服・持ち物をそろえる", "spouse"], [-30, "持ち物に名前を付ける", "spouse"],
+      [-14, "通園の道順と所要時間を確かめる", "self"], [0, "入園式", "both"], [7, "いただいたお祝いのお礼", "self"]],
+    "kid.school": [[-330, "ランドセルを選びはじめる（展示会・カタログ）", "both"], [-215, "ランドセルを決める（人気の色は夏に売り切れる）", "both"], [-90, "学用品を確かめる", "spouse"], [-60, "入学祝いの確認と、お礼の準備", "self"],
+      [-30, "持ち物に名前を付ける", "spouse"], [-14, "通学路を歩く", "self"], [0, "入学式", "both"], [7, "お礼を送る", "self"]],
+    "kid.miyamairi": [[0, "出産内祝いを贈る", "both"]],
+    "kid.hatsushogatsu": [[-31, "飾り（破魔弓・羽子板）を用意する", "both"]],
     "annual.kisei-bon": [[-45, "切符・宿を取る", "self"], [-14, "手みやげを用意する", "spouse"], [-3, "荷造り", "both"]],
   },
   };

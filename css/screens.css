@@ -5534,7 +5534,6 @@ button.sc-cand:active { opacity: var(--press-fade); }
 .sc-form .sc-care .js-on-field[hidden] { display: none; }
 .sc-form .sc-steps { list-style: none; margin: 0; padding: 0; }
 .sheet .sc-plan > .js-steps:not([hidden]) { margin: var(--sp-5) 0 0; }
-.sc-plan .sc-step-row.is-past .sc-row-text { color: var(--c-text-3); }
 /* 予定の紙の「準備」：題と、その下に 期限・担当。字を押すと直す・右に済ませる丸（.check）。済は薄く線。 */
 .sc-form .sc-prep .sc-steps { margin-right: calc(-1 * var(--gut)); }
 .sc-form .sc-prep .js-add { margin-top: 10px; }
@@ -5580,6 +5579,7 @@ button.sc-cand:active { opacity: var(--press-fade); }
 #screen-social .sc-chart .sc-tag { min-width: 0; }
 /* 予定の紙：人は顔と名を一続きに。中の行は、左の列が項目の名なので x=72 から（絵と顔は出さない）。 */
 .sheet .field.sc-who > div { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); margin-block: 0; }
+.sc-places svg { width: 22px; height: 22px; color: var(--c-text-2); }
 .sc-who button { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: calc(var(--row-h) - 1px); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-lg); cursor: var(--cur); }
 .sheet .field.sc-plan-part { align-items: start; }
 .sheet .field.sc-plan-part > .field-label { padding-top: 20px; }
