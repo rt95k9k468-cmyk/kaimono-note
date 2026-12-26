@@ -88,19 +88,24 @@
   const splitNames = (s) => String(s || "").split(/[\n\r、,，]/).map((x) => x.trim()).filter(Boolean);
 
   /** 人をまとめて入れる紙：名前を書く／貼る・連絡先（.vcf）から → 家・グループの札を一度 → 並びから外せる → 一括追加（元に戻す）。
-      居る名前（呼び名も）は並べない。ただし連絡先の無い人には、電話とメールだけ足せる（ほかの欄は書き換えない）。pick＝開いてすぐ連絡先を選ぶ。 */
+      同じ名の人が居る行は「登録済み」で足さず、「別の人」を押した分だけ足す（黙って落とさない・二人にしない）。連絡先の無い人には、電話とメールだけ足せる
+      （ほかの欄は書き換えない）。pick＝開いてすぐ連絡先を選ぶ。 */
   function bulkSheet({ pick } = {}) {
     const S = KN.screens.social, ui = KN.ui;
-    const have = new Set(live("people").flatMap((p) => [p.displayName, ...(p.aliases || [])]));
-    /* 連絡先の無い、居る人（名前か呼び名が同じ一人だけ）。 */
-    const lacks = (c) => { const ps = c.contacts ? live("people").filter((p) => p.displayName === c.displayName || (p.aliases || []).includes(c.displayName)) : []; return ps.length === 1 && !(ps[0].contacts || []).length ? ps[0] : null; };
-    let typed = [], vcf = [], house = null, grp = null;
-    const dropped = new Set(), houses = live("households").map((h) => ({ id: h.id, label: h.name }));
+    const same = new Map(), P0 = live("people"), X0 = KN.socialSame.kit();
+    /** 同じ名の、居る人たち（名前ごとに一度だけ照らす）。 */
+    const twins = (c) => { const k = c.displayName; if (!same.has(k)) same.set(k, KN.social.sameAs(P0, c).map((x) => x.x)); return same.get(k); };
+    /* 連絡先の無い、居る人（同じ名が一人だけ）。 */
+    const lacks = (c) => { const ps = c.contacts ? twins(c) : []; return ps.length === 1 && !(ps[0].contacts || []).length ? ps[0] : null; };
+    let typed = [], vcf = [], where = null, grp = null;
+    const dropped = new Set(), other = new Set(), box = S.madeBox();
+    /** 足す（new）・居る人へ連絡先だけ（reach）・居るので足さない（same）。 */
+    const wayOf = (c) => (!twins(c).length || other.has(c.displayName) ? "new" : lacks(c) ? "reach" : "same");
     const gs = [...new Set(live("people").flatMap((p) => (Array.isArray(p.groups) ? p.groups : [])))].map((g) => ({ id: g, label: g }));
     const body = node(html`<div class="sc-bulk">
       <label class="field"><span class="field-label">名前</span><textarea class="textarea is-ruled js-names" rows="5" autocomplete="off"></textarea></label>
       <div class="field"><button type="button" class="btn btn-soft js-vcf">${icon("upload")}連絡先から追加</button></div>
-      <div class="field js-house"><span class="field-label">家</span><div class="js-hh"></div></div>
+      <div class="field js-house"><span class="field-label">どこの人</span><div class="js-hh"></div></div>
       <div class="field js-grp"><span class="field-label">グループ</span><div class="js-gg"></div></div>
       <ul class="rows js-list" hidden></ul>
     </div>`);
@@ -110,7 +115,7 @@
       const seen = new Set();
       return [...typed.map((n) => ({ displayName: n })), ...vcf].filter((c) => {
         const k = c.displayName;
-        if ((have.has(k) && !lacks(c)) || dropped.has(k) || seen.has(k)) return false;
+        if (dropped.has(k) || seen.has(k)) return false;
         seen.add(k); return true;
       });
     };
@@ -118,22 +123,18 @@
       const list = rows(), ul = $(".js-list");
       ul.hidden = !list.length;
       ul.replaceChildren(...list.map((c) => {
-        const li = node(html`<li class="row sc-row"><span class="row-main">${c.displayName}${have.has(c.displayName) ? html`<span class="row-sub">連絡先を追加</span>` : ""}</span><button type="button" class="icon-btn js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
+        const way = wayOf(c), tw = twins(c), sub = way === "reach" ? "連絡先を追加" : way === "same" ? `登録済み：${tw[0].displayName}（${KN.socialSame.sayOf("people", tw[0], X0)}）` : "";
+        const li = node(html`<li class="row sc-row" data-way="${way}"><span class="row-main">${c.displayName}${sub ? html`<span class="row-sub">${sub}</span>` : ""}</span>${tw.length ? html`<button type="button" class="chip js-other" aria-pressed="${String(way === "new")}">別の人</button>` : ""}<button type="button" class="icon-btn js-x" aria-label="${c.displayName}を外す">${icon("close")}</button></li>`);
+        if (tw.length) li.querySelector(".js-other").addEventListener("click", () => { if (!other.delete(c.displayName)) other.add(c.displayName); KN.motion.fire("select"); paint(); });
         li.querySelector(".js-x").addEventListener("click", () => { dropped.add(c.displayName); KN.motion.fire("select"); paint(); });
         return li;
       }));
-      okBtn.textContent = `${list.length}人を追加`;
-      okBtn.disabled = !list.length;
+      const n = list.filter((c) => wayOf(c) !== "same").length;
+      okBtn.textContent = `${n}人を追加`;
+      okBtn.disabled = !n;
     }
-    const chips = (host, items, get, set, add) => {
-      const draw = () => {
-        ui.chipRow(host, items, { activeId: get(), onPick: (id) => { set(get() === id ? null : id); KN.motion.fire("select"); draw(); } });
-        if (add) S.addChip(host, add, (it) => { items.push(it); set(it.id); draw(); });
-      };
-      draw();
-    };
-    chips($(".js-hh"), houses, () => house, (v) => { house = v; }, S.ADD_HOUSE);
-    chips($(".js-gg"), gs, () => grp, (v) => { grp = v; },
+    KN.socialSame.placeChips($(".js-hh"), () => where, (v) => { where = v; });
+    S.pickChips($(".js-gg"), gs, () => grp, (v) => { grp = v; }, true,
       { what: "グループ", make: (name) => ({ id: name, label: name }) });
     $(".js-names").addEventListener("input", (e) => { typed = splitNames(e.target.value); paint(); });
     const choose = () => {
@@ -146,24 +147,26 @@
         const got = parseVcf(await file.text());
         vcf = [...vcf, ...got];
         got.forEach((c) => dropped.delete(c.displayName));
-        if (!rows().length) ui.toast("追加する人はいません");
+        if (!rows().some((c) => wayOf(c) !== "same")) ui.toast("追加する人はいません");
         paint();
       });
       inp.click();
     };
     $(".js-vcf").addEventListener("click", choose);
-    const h = ui.sheet({ title: "複数人を追加", content: body, footer: foot, guard: true });
+    let saved = false;
+    const h = ui.sheet({ title: "複数人を追加", content: body, footer: foot, guard: true, onClose: () => box.end(saved) });
     foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     okBtn.addEventListener("click", () => {
-      const list = rows();
+      const list = rows().map((c) => [wayOf(c), c]).filter((x) => x[0] !== "same");
       if (!list.length) return;
+      saved = true;
       h.close();
-      const old = list.filter((c) => have.has(c.displayName)).map((c) => [lacks(c), c]).filter((x) => x[0]);
+      const old = list.filter((x) => x[0] === "reach").map(([, c]) => [lacks(c), c]);
       old.forEach(([p, c]) => L().update("people", p.id, { contacts: c.contacts }));
-      const ids = list.filter((c) => !have.has(c.displayName)).map((c) => L().add("people", { displayName: c.displayName, ...(c.kana ? { kana: c.kana } : {}), ...(c.birth || {}), ...(c.contacts ? { contacts: c.contacts } : {}),
-        ...(house ? { householdId: house } : {}), ...(grp ? { groups: [grp] } : {}) }).id);
+      const ids = list.filter((x) => x[0] === "new").map(([, c]) => L().add("people", { displayName: c.displayName, ...(c.kana ? { kana: c.kana } : {}), ...(c.birth || {}), ...(c.contacts ? { contacts: c.contacts } : {}),
+        ...KN.socialSame.placeRec(where, true), ...(grp ? { groups: [grp] } : {}), ...(twins(c).length ? { notSame: twins(c).map((p) => p.id) } : {}) }).id);
       KN.motion.fire("save");
-      ui.toast(ids.length ? `${ids.length}人を追加しました` : "連絡先を追加しました", { action: { label: "元に戻す", onClick: () => { ids.forEach((id) => L().remove("people", id)); old.forEach(([p]) => L().update("people", p.id, { contacts: [] })); } } });
+      ui.toast(ids.length ? `${ids.length}人を追加しました` : "連絡先を追加しました", { action: { label: "元に戻す", onClick: () => { ids.forEach((id) => L().remove("people", id)); box.drop(); old.forEach(([p]) => L().update("people", p.id, { contacts: [] })); } } });
     });
     paint();
     if (pick) choose();

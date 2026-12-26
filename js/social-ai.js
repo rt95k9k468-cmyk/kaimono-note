@@ -388,6 +388,8 @@
       if (ids.length) { res.kind = kind; res.ids = ids; res.id = ids.length === 1 ? ids[0] : null; res.status = ids.length === 1 ? "ok" : "ambiguous"; return res; }
     }
     if (want === "any") res.kind = "person";
+    /* 下の名だけ同じ人が居れば、選べるように（黙って二人目を作らない。決めるのは画面で）。 */
+    if (res.kind === "person") res.near = KN.social.sameAs(live(ctx.people), { displayName: bare }).map((x) => x.x.id);
     return res;
   }
 
@@ -667,7 +669,7 @@
       if (c !== "create") return c;
       const kind = r.kind === "household" || r.as === "household" ? "household" : "person";
       const k = kind + "|" + r.name;
-      if (!made.has(k)) made.set(k, kind === "household" ? put("households", { name: r.name }).id : put("people", { displayName: r.name.replace(/(さん|くん|君|ちゃん|様|さま)$/, "") || r.name }).id);
+      if (!made.has(k)) made.set(k, kind === "household" ? put("households", { name: r.name }).id : put("people", { displayName: r.name.replace(/(さん|くん|君|ちゃん|様|さま)$/, "") || r.name, tie: "none" }).id);
       return made.get(k);
     };
 

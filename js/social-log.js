@@ -236,7 +236,7 @@
     }
     $(".js-adds").addEventListener("click", (e) => { const b = e.target.closest("[data-dir]"); if (b) { KN.motion.fire("select"); addLine(b.dataset.dir); } });
     $(".js-sum").addEventListener("change", paintOcc);
-    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paintWho, find: true, add: { ...S().ADD_PERSON, then: (it) => P.push(it.rec) } });
+    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paintWho, find: true, add: S().addTo(P) });
     for (const x of (preset || {}).lines || []) addLine(...x);   // 書きかけを戻すとき（下の draft）
     paintOcc();
 

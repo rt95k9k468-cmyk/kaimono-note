@@ -114,7 +114,7 @@
     const row = node(html`<div class="sc-ai-pick"><span class="sc-ai-who">${r.name}</span><div class="js-c"></div></div>`);
     const opts = [{ id: "inbox", label: "メモに追加" }];
     if (r.status === "missing" && !r.keep) opts.push({ id: "create", label: "新規作成" });
-    for (const id of r.ids || []) {
+    for (const id of [...(r.ids || []), ...(r.near || [])]) {
       const rec = r.kind === "household" ? L().get("households", id) : L().get("people", id);
       opts.push({ id, label: (rec && (rec.displayName || rec.name)) || "名前なし" });
     }
