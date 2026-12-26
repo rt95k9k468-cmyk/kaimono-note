@@ -2949,7 +2949,7 @@
   /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
      （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
   const wkTile = (o) => html`
-    <button type="button" class="wk-ev ${o.cls || ""} ${[...String(o.title)].length > 10 ? "is-long" : ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n">${foldTitle(o.title)}</span></button>`;
+    <button type="button" class="wk-ev ${o.cls || ""} ${[...String(o.title)].length > 10 ? "is-long" : ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n"><span>${foldTitle(o.title)}</span></span></button>`;
 
   /** 今日の行で、もう終わった時刻つきの用事（今日の升の「過ぎてまだ」と同じ数え方）。 */
   const overOf = (rows, min) => KN.tlLayout.tiles(rows.filter((t) => t.time).map((t) => ({ id: t.id, atMin: KN.plan.toMin(t.time),

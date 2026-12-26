@@ -2975,7 +2975,8 @@ a.btn { text-decoration: none; }
 .wk-t { justify-self: end; padding: 1px 4px 0 0; font: var(--fw-bold) var(--fs-sm) / 1.2 var(--font-num); color: var(--c-ink); white-space: nowrap; }
 .wk-ev.is-span > .wk-t, .wk-ev.is-long > .wk-n { font-size: var(--fs-xs); }   /* 「〜12/31」は絵に掛けない・長い題は三行に収める */
 .wk-ev:is(.is-star, .is-past) > .wk-t { color: inherit; }
-.wk-n { grid-column: 1 / -1; align-self: end; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; margin-top: 3px; font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.wk-n { grid-column: 1 / -1; align-self: end; min-width: 0; margin-top: 3px; font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.wk-n > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; word-break: keep-all; }   /* 行の止めは block の中に（升目の子にじかに付けると、Safari で高さ 0 に潰れうる） */
 /* 締切だけの日：右に壁（暦の .cal-due と同じ印）。 */
 .wk-ev.is-due { box-shadow: inset -3px 0 0 var(--c-fig); }
 /* 過ぎた日は低い升：絵と題だけ。 */
@@ -2983,7 +2984,8 @@ a.btn { text-decoration: none; }
 .wk-evs.is-past > .wk-ev > .tl-ico { --ch: 15px; width: 18px; height: 18px; }
 .wk-evs.is-past > .wk-ev > .wk-t { display: none; }
 .wk-evs.is-past > .wk-ev::before { content: ""; position: absolute; inset: -3px 0; }   /* 押せるのは 44px */
-.wk-evs.is-past > .wk-ev > .wk-n { grid-column: 2; align-self: center; -webkit-line-clamp: 2; margin: 0; font-size: var(--fs-xs); }
+.wk-evs.is-past > .wk-ev > .wk-n { grid-column: 2; align-self: center; margin: 0; font-size: var(--fs-xs); }
+.wk-evs.is-past > .wk-ev > .wk-n > span { -webkit-line-clamp: 2; }
 /* 押すと升が沈む（地の色は役が持つので、上に重ねる）。 */
 .wk-ev::after { content: ""; position: absolute; inset: 0; background: var(--sunk, none); transition: background 0s var(--m-press); }
 .wk-ev:is(:active, .is-act) { --sunk: color-mix(in srgb, var(--t-fg) 10%, transparent); }
