@@ -2456,7 +2456,6 @@ a.btn { text-decoration: none; }
 .arc-post-act[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); }
 .arc-post-act:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 .arc-post.is-blank .arc-post-text { color: var(--c-text-3); }
-.wk-pen:is(:active, .is-act) { opacity: var(--press-fade); transition-delay: var(--m-press); transition-duration: 0s; }
 
 /* ---- 書くシート ---- */
 
@@ -2864,9 +2863,6 @@ a.btn { text-decoration: none; }
 .wk-work::after { content: ""; position: absolute; inset: -6px 0; }
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* 日記の筆：札の行の右の端（三つの面とも同じ所）。絵の右の縁が字の列の端。 */
-.wk-pen { flex: none; display: grid; place-items: center; width: 44px; height: 48px; margin-right: calc((var(--ico) - 44px) / 2); color: var(--c-text-2); }
-.wk-work:has(+ .wk-pen) { margin-right: 0; }
-.wk-pen svg { width: var(--ico); height: var(--ico); }
 /* ---- 週・月の面 ---- 日付が左の列（--gut から --col）、右にその日の小さい升（docs/todo-timeline.md「週と月」）。
    大きな見出しは 今週・来週・これから（月の面は「◯月」）だけ、期限・やること・待つ・いつかはその中の小見出し（.is-sub）。 */
 .wk-h { display: flex; align-items: baseline; margin: 0; padding: var(--sp-8) var(--gut) var(--sp-2); font-size: var(--fs-xl); line-height: 1.4; font-weight: var(--fw-bold); color: var(--c-text); }
@@ -4811,7 +4807,7 @@ button.note-when:active { opacity: var(--press-fade); }
    重ねられるよう、塗りは background-image の一枚で（色の地はそのまま）。透けるカードは下の色で。 */
 @media (hover: hover) and (pointer: fine) {
   :is(.item-wrap .item, .tl-row:not(.is-dragging *), .tl-done-row, .arc-log-row, .topbar-day, .cal-day,
-      .seg-btn:not([aria-pressed="true"]), .tl-someday-add, .wk-day, .wk-ev, .wk-work, .wk-pen,
+      .seg-btn:not([aria-pressed="true"]), .tl-someday-add, .wk-day, .wk-ev, .wk-work,
       .sh-cmp-card, .rail-find, .btn:not(.btn-primary), .hl-met, .hl-hero, .arc-desk-write, .arc-desk-ic,
       .think-today-go, .think-today-other, .set-back, .note-pop-item):hover, :is(.sc-nav .sc-tab, #screen-social .sc-h-link):hover {
     --tint: color-mix(in srgb, var(--c-text) 6%, transparent);

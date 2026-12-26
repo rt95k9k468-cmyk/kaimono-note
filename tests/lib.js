@@ -240,12 +240,11 @@ async function openReview(page) {
   return true;
 }
 
-/* 今日を書く筆を押す（構4b の二つめ：今日を書く口は席3 の札の行の右の端と、席1 の机の「日記に書く」）。 */
+/* 今日を書く紙を開く（daily の札の行に書く口は無い。quick.js の「日記を書く」と同じ呼び方で）。 */
 async function pen(page) {
   await page.evaluate(() => { KN.screens.archive.goDay(KN.util.todayKey()); KN.app.showScreen("todo"); });
-  const b = page.locator("#screen-todo .wk-pen").first();
-  await b.waitFor({ timeout: 5000 });
-  await b.click();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => KN.screens.archive.pen(KN.util.todayKey()));
 }
 
 /** 届いた本文を字に。Dropbox へ送る控えは gzip（保1 ⑤）なので解いてから。分けて送る途中の切れなど解けないものは字のまま。 */

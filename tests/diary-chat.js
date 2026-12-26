@@ -168,7 +168,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(500);
 
-  /* ---- 席1 の今日：候の札のすぐ下に机（日記に書く・コピー・今日の問い）。席3 に問いは無く、筆はある（11月16日） ---- */
+  /* ---- 席1 の今日：候の札のすぐ下に机（日記に書く・コピー・今日の問い）。席3 に問いも筆も無い ---- */
   /* 札の絵は読み終わるまで待つ（混んだ機械では 500ms で読み終わらず揺れた。2026年10月31日、-j 6）。 */
   await page.waitForFunction(() => { const h = document.querySelector("#screen-archive .arc-desk .think-home");
     return !h || [...h.querySelectorAll("img")].every((im) => im.complete); }, null, { timeout: 8000 }).catch(() => {});
@@ -183,7 +183,7 @@ const AT = new Date(2026, 9, 6, 12, 34);
       emoji: /\p{Extended_Pictographic}/u.test(root.innerText) };
   });
   t.check("席1 の今日：候の札のすぐ下に机（日記に書く・コピー・今日の問い）。思考の札は無い", home.home && home.after && home.write && home.copy && !home.think, JSON.stringify(home));
-  t.check("書いていない今日に Daily Log は無く、daily に問いは無い・筆はある", !home.log && !home.mid && home.pen, JSON.stringify(home));
+  t.check("書いていない今日に Daily Log は無く、daily に問いも筆も無い", !home.log && !home.mid && !home.pen, JSON.stringify(home));
   t.check("今日の問いがあり、絵は無い（意6：紙色の机。朱は筆の絵だけ）", /[？。]$/.test(home.q || "") && home.arts.length === 0, JSON.stringify(home));
   t.check("絵文字なし", !home.emoji);
 

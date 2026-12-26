@@ -91,7 +91,7 @@ const read = (page) => page.evaluate(() => {
     const reach = (dx, dy) => { let n = 0; while (n < 60 && on(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; };
     return { w: reach(-1, 0) + reach(1, 0) + 1, h: reach(0, -1) + reach(0, 1) + 1 };
   }, sel);
-  for (const [name, sel] of [["日記の筆", ".wk-pen"], ["「自動配置」", ".day-slide:not(.is-peek) .tl-free > .tl-fill"], ["升の丸", ".day-slide:not(.is-peek) .tl-tile .check"]]) {
+  for (const [name, sel] of [["「自動配置」", ".day-slide:not(.is-peek) .tl-free > .tl-fill"], ["升の丸", ".day-slide:not(.is-peek) .tl-tile .check"]]) {
     const h = await hit(sel);
     c.check(`${name}の当たりは 44×44`, h.w >= 43 && h.h >= 43, JSON.stringify(h));
   }
