@@ -1627,7 +1627,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("上の日付を押すと予定の暦が開いて目の前に、もう一度で一覧", c6.face === "home" && c6.seen && c6.back && /タップで予定のカレンダーを表示/.test(c6.label), JSON.stringify(c6));
 
-  /* ---------- Phase 5B：daily との連携（今日の表の中の予定・畳んだ一行・週と月の重ね・オフ） ---------- */
+  /* ---------- Phase 5B：daily との連携（板の升になるのは時刻のある予定だけ・板のすぐ下の一行・週と月の重ね・オフ） ---------- */
   await page.evaluate(() => {
     const L = KN.store.social, today = KN.util.todayKey(), d = (n) => KN.social.addDays(today, n);
     KN.store.reset();
@@ -1636,20 +1636,28 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const g = L.add("people", { displayName: "贈り主さん" });
     L.add("gifts", { direction: "received", personIds: [g.id], item: "試験の品", occasion: "お土産", date: d(-5), thanks: "none", thanksDue: d(-2) });
     L.add("interactions", { date: today, time: "18:00", personIds: [g.id], summary: "試験の約束", planned: true });
+    L.add("gifts", { direction: "planned", personIds: [g.id], item: "試験の菓子", occasion: "その他", date: today });
+    L.add("interactions", { date: today, personIds: [g.id], summary: "時刻なしの会", planned: true });
+    L.add("interactions", { date: today, personIds: [g.id], summary: "二重の会", planned: true });
+    KN.store.addTodo({ title: "二重の会", due: today, kind: "event" });
     KN.app.showScreen("todo");
   });
   await calm(page);
   const dc = await page.evaluate(() => {
-    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), plan = S.querySelector(".tl-list > .tl-row.is-social"), head = S.querySelector(".sd-card .js-home"), after = S.querySelector(".tl-someday-sec");
-    return { plan: plan && [plan.dataset.at, plan.querySelector(".item-name").textContent.trim(), plan.querySelector(".tl-by").textContent.trim(), !!plan.querySelector(".check")].join("|"),
+    const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), plans = [...S.querySelectorAll(".tl-list > .tl-row.is-social")], plan = plans[0], head = S.querySelector(".sd-card .js-home"), R = (e) => e.getBoundingClientRect();
+    return { plan: plans.length === 1 && [plan.dataset.at, plan.querySelector(".item-name").textContent.trim(), plan.querySelector(".tl-by").textContent.trim(), !!plan.querySelector(".check")].join("|"),
       head: head && head.textContent.replace(/\s+/g, " ").trim(), open: head && head.getAttribute("aria-expanded"), rows: S.querySelectorAll(".sd-row").length,
-      low: head && after ? head.getBoundingClientRect().top >= after.getBoundingClientRect().bottom - 1 : null };
+      place: head ? R(head).top >= R(S.querySelector(".tl-list")).bottom - 1 && R(head).bottom <= R(S.querySelector(".tl-someday-sec")).top + 1 : null };
   });
-  t.check("daily の今日：自分で入れた今日の予定は、表の中のその時刻に（丸は無い）", dc.plan === "1080|試験の約束|贈り主さん|false", JSON.stringify(dc));
-  t.check("daily の今日（電話）：social は日付なしの下の畳んだ一行。件数と、今日の数だけ言う", /^social\d+今日 [1-9]$/.test(dc.head) && dc.open === "false" && dc.rows === 0 && dc.low, JSON.stringify(dc));
+  t.check("daily の今日：板の升になるのは、時刻を決めた予定だけ（丸は無い）", dc.plan === "1080|試験の約束|贈り主さん|false", JSON.stringify(dc));
+  t.check("daily の今日（電話）：準備と日付だけのものは板のすぐ下の一行。畳んだまま、いちばん近い日と名・ほかの数", /^social ?今日 (試験の菓子|時刻なしの会) ?ほか4件$/.test(dc.head) && dc.open === "false" && dc.rows === 0 && dc.place, JSON.stringify(dc));
   await page.click("#screen-todo .day-slide:not(.is-peek) .sd-card .js-home"); await calm(page);
-  const dr = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .sd-card .sd-t")].map((e) => e.textContent.trim()));
-  t.check("押すとその場で開き、行事・期限の近いお礼", String(dr.length) === dc.head.match(/\d+/)[0] && dr.some((x) => /^誕生日/.test(x)) && dr.some((x) => /^お礼/.test(x)), JSON.stringify(dr));
+  const dr = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .sd-card .sd-row")].map((e) => e.querySelector(".sd-t").textContent.trim() + (e.querySelector(".check") ? "○" : "")));
+  t.check("押すとその場で開き、今日のものが先、あとは日の近い順。丸は渡す物と用事だけ、daily に同じ題の予定があれば出さない", dr.length === 5 && ["試験の菓子○", "時刻なしの会", "誕生日○"].every((x) => dr.indexOf(x) >= 0 && dr.indexOf(x) < 3) && /^お礼.*○$/.test(dr[3]) && dr[4] === "クリスマス○", JSON.stringify(dr));
+  await page.click("#screen-todo .day-slide:not(.is-peek) .sd-row[data-own='gift'] .check");
+  await until(page, () => KN.store.social.list("gifts").some((g) => g.item === "試験の菓子" && g.direction === "given")); await calm(page);
+  const gv = await page.evaluate(() => ({ row: !!document.querySelector("#screen-todo .sd-row[data-own='gift']"), say: [...document.querySelectorAll(".toast")].pop().textContent.replace(/\s+/g, " ") }));
+  t.check("渡す物は丸で「あげた」に。一行から外れ、元に戻せる", !gv.row && /「あげた」にしました.*元に戻す/.test(gv.say), JSON.stringify(gv));
   /* 札の置き場：電話は隣の札と同じ左右、見開き（820）は頁の中（段の三つ目の列になると、頁が端の細い帯に潰れる）。 */
   const place = () => page.evaluate(() => {
     const c = document.querySelector("#screen-todo .day-slide:not(.is-peek) .sd-card"), s = c.closest(".day-slide"), f = s.querySelector(".tk-facing"), R = (e) => e.getBoundingClientRect();

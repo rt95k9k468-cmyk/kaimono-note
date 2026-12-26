@@ -2738,10 +2738,11 @@
       /* 右の縁に小口（その日の年。なぞると席1 のその日へ）。 */
       if (KN.seasonBook && KN.seasonBook.edgeOf) side.append(KN.seasonBook.edgeOf(day.slice(0, 4)));
     } else side.append(somedaySection(open));
-    /* social のこれからの用事（js/social-daily.js。今日の自分の予定は升の中＝timeline）。電話では日付なしの下に畳んだ一行。見開きでは右の頁の頭に開いたまま（段の外に置くと三つ目の列になって頁が潰れる）。 */
-    const page = side.querySelector(".tk-facing"), soc = day === todayKey() && !workOnly && KN.socialDaily
-      ? KN.socialDaily.card(page ? null : { open: shelfOpen.has("social"), flip: () => flipShelf("social") }) : null;
-    if (soc && page) page.prepend(soc); else if (soc) side.append(soc);
+    /* social の準備と日付だけの予定（js/social-daily.js。時刻のある予定は升＝timeline）。電話では板のすぐ下・日付なしの上の畳んだ一行
+       （日付なしの下では、三件もあれば最初の一画面に出ない）。見開きでは右の頁の頭に開いたまま（段の外に置くと三つ目の列になって頁が潰れる）。 */
+    const page = side.querySelector(".tk-facing"), soc = !workOnly && KN.socialDaily
+      ? KN.socialDaily.card(page ? null : { open: shelfOpen.has("social"), flip: () => flipShelf("social") }, day) : null;
+    if (soc) (page || side).prepend(soc);
     el.append(side);
     return el;
   }
@@ -3419,21 +3420,22 @@
     const ahead = day >= todayKey();
     const all = open.filter((t) => (t.endDay ? t.due <= day && day <= t.endDay : ahead ? store.fallsOn(t, day) : t.due === day || store.fellOn(t, day)));
     const closed = store.get().todos.filter((t) => doneOn(t, day));
-    /* 終日の予定は、時刻のある升の前に（今日済ませたものは頭の印へ）。 */
+    /* 終日の予定は板に入れず、面の札のすぐ下の一行に（今日済ませたものは頭の印へ）。 */
     const isWhole = (t) => KN.plan.wholeDay(t, day);
     const whole = (day === todayKey() ? all : all.concat(closed)).filter(isWhole);
     const rows = all.filter((t) => !isWhole(t)), done = closed.filter((t) => !whole.includes(t));
     // 帯は板の上か下（設定で選んだときだけ）。何も無い日にも出す（何も無かった過ぎた日だけは、空の罫を置かない）。
     const below = store.get().settings.todoRoadAt === "below", some = rows.length || done.length;
     const road = roadOn() && !(day < todayKey() && !some) ? dayStrip(day, rows.concat(done)) : null;
+    if (whole.length) sec.append(wholeLine(whole, day));
     if (road && !below) sec.append(road);
-    const prev = day === todayKey() ? prevRows(open) : [];
+    const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
     /* 今日はいつも板がある（「いま」と日記の筆が居る）。 */
-    if (day === todayKey() || some || whole.length) {
-      sec.append(timeline(rows, { day, whole, prev }));
+    if (day === todayKey() || some || plans.length) {
+      sec.append(timeline(rows, { day, plans, prev }));
     }
     /* 空の日も、全く無いときと同じ形（絵と題。一段ぶんの大きさ）。 */
-    if (!some && !prev.length) sec.append(node(html`
+    if (!some && !prev.length && !plans.length) sec.append(node(html`
         <div class="empty is-quiet">
           <div class="empty-art">${KN.util.raw(KN.emptyArt.donePad)}</div>
           <h2 class="empty-title">やることはありません</h2>
@@ -3441,6 +3443,19 @@
       `));
     if (road && below) sec.append(road);
     return sec;
+  }
+
+  /** 終日の予定：面の札のすぐ下の細い一行（日付の柱に「終日」、右に小さい絵・題・終わりの日。多ければ折り返す）。丸は無い——
+      升にすると一日じゅう一等地に残り、みな済ませた夜にも片づかない。 */
+  function wholeLine(whole, day) {
+    const el = node(html`<div class="tl-whole"><span class="tl-whole-h">終日</span><ul></ul></div>`), ul = el.querySelector("ul");
+    whole.forEach((t) => {
+      const li = node(html`<li class="tl-row is-whole" data-todo-id="${t.id}" data-flip="${t.id}"><span class="tl-ico" aria-hidden="true">${tileArt(t)}</span><button
+        type="button" class="tl-open"><span class="item-name">${t.title}</span>${t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : ""}</button></li>`);
+      KN.ui.holdMenu(li);   // 運ばないので、長押しの小窓は自分で受ける
+      ul.append(wireRow(li, t, day, false));
+    });
+    return el;
   }
 
   /* ---------------- 一日の帯（docs/redesign.md 6節） ----------------
@@ -4737,15 +4752,15 @@
   /* ---------------- 今日の面：絵の升（docs/todo-timeline.md の「升」） ----------------
 
      用事ごとに一枚の升。目を止めるのは字ではなく、升の大きさと絵。並びと役は tl-layout.js の tiles、時刻は plan.buildDay：
-       済んだ物の印 → いま（最中が無ければ、次の一件がその所に立つ）→ 次 → 星の付いた一件 → 終日 → 時刻の順の残り
-       → 前日まで・時刻なし → 空き。
+       済んだ物の印 → いま（最中が無ければ、次の一件がその所に立つ）→ 次 → 星の付いた一件 → 時刻の順の残り
+       → 前日まで・時刻なし → 空き。升になるのは時刻か丸のあるものだけ（終日は板の上の一行 wholeLine、social の日付だけのものは下の一行）。
      大きさは二つだけ（いま＝いっぱいの低い帯、ほか＝3分の1。次は地が一段濃いだけ）。升の背は字が決める（測らない）。
      評価はしない——遅れていても赤くせず、済んだ量は印が並ぶだけ（件数・割合・残りは言わない）。 */
 
   const timelineOn = () => store.get().settings.todoTimeline !== false;
 
-  /** @param {{day:string, whole:object[], prev:object[]}} o  whole＝終日の予定、prev＝前日までのやること（今日だけ） */
-  function timeline(rows, { day, whole, prev }) {
+  /** @param {{day:string, plans:object[], prev:object[]}} o  plans＝social の時刻のある予定、prev＝前日までのやること（今日だけ） */
+  function timeline(rows, { day, plans, prev }) {
     const P = KN.plan, s = store.get().settings, isToday = day === todayKey();
     const done = store.get().todos.filter((t) => doneOn(t, day));
     /* 今日を見ているときだけ「いま」を渡す：まだの時刻なしが、いまから先へ並ぶ。 */
@@ -4766,11 +4781,9 @@
     if (isToday && !doneItems.length) doneOpen = false;
     if (doneItems.length) sec.prepend(...doneMarks(doneItems));
 
-    /* 並べるもの。ほかの日に済ませたものは済ませた時刻の所へ。s＝social の自分の予定（時刻があれば点。無ければ終日の仲間）、
-       p＝前日までのやること（時刻なしの頭）。 */
-    const plans = (KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : []);
+    /* 並べるもの。ほかの日に済ませたものは済ませた時刻の所へ。s＝social の自分の予定（点）、p＝前日までのやること（時刻なしの頭）。 */
     const places = [
-      ...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), dot: true })).filter((x) => x.atMin != null),
+      ...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), dot: true })),
       ...prev.map((t, k) => ({ id: `p${k}`, atMin: 0, loose: 1, star: t.flagged })),
       ...items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
         : { id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), star: it.todo.flagged && !closedIt(it),
@@ -4808,8 +4821,6 @@
       put(freeRow(bar, day));
     }
     T.stars.forEach((k) => put(tileAt(k, "star")));
-    whole.forEach((t) => put(tileRow({ todo: t, whole: true }, day)));
-    plans.filter((x) => !x.time).forEach((x) => put(planRow(x)));
     [...T.rest, ...T.loose, ...T.last].forEach((k) => put(tileAt(k)));
     if (!T.bar && (T.gap || fill)) put(freeRow(freeTile(T.gap, nowMin, fill), day, T.gap && T.gap.at !== nowMin ? T.gap.at : null));
 
@@ -4912,7 +4923,7 @@
          button 全部を外すと掴む道がどこにも無くなる。掴んで欲しくないのは、
          押したら別のことが起きる小さな丸——それだけ。 */
       if (e.target.closest(".check, .fav, .tl-subs-chip, .tl-subs, .tl-doneat, .tl-move, .tl-now-pen")) return;
-      const row = e.target.closest(week ? WK_UP : ".tl-row:not(.is-whole, .is-social)");   // 終日の予定に時刻は付けない
+      const row = e.target.closest(week ? WK_UP : ".tl-row:not(.is-social)");
       /* 済ませたあとでも持てます——開始時刻がわかってから、事後的に
          リスケすることがあるので。止めていたのはここ一行だけでした。 */
       if (!row || (week && !wkCarries(row))) return;
@@ -5534,11 +5545,11 @@
     return li;
   }
 
-  /** social の自分の予定の升（丸は無い。押すとその予定の紙）。 */
+  /** social の時刻のある予定の升（丸は無い。押すとその予定の紙）。 */
   function planRow(x, o = {}) {
-    const at = x.time ? KN.plan.toMin(x.time) : null, sil = silOf({ title: x.title });
-    const li = tile({ ...o, flip: `:s${x.id}`, cls: `is-social ${x.time ? "is-ev" : "is-whole"}`, attrs: html`data-plan="${x.kind}" ${at == null ? "" : html`data-at="${at}" data-until="${at}"`}`,
-      art: sil ? tlMark({ title: x.title }) : icon(x.icon), time: x.time ? tlClock(x.time) : "終日", word: !x.time, at, title: x.title, tail: x.sub ? [html`<span class="tl-by">${x.sub}</span>`] : [] });
+    const at = KN.plan.toMin(x.time), sil = silOf({ title: x.title });
+    const li = tile({ ...o, flip: `:s${x.id}`, cls: "is-social is-ev", attrs: html`data-plan="${x.kind}" data-at="${at}" data-until="${at}"`,
+      art: sil ? tlMark({ title: x.title }) : icon(x.icon), time: tlClock(x.time), at, title: x.title, tail: x.sub ? [html`<span class="tl-by">${x.sub}</span>`] : [] });
     li.querySelector(".tl-open").addEventListener("click", x.open);
     KN.ui.rowMenu(li, x.menu);
     KN.ui.holdMenu(li);
@@ -5669,8 +5680,7 @@
     const t = it.todo, did = t.done || t.archived ? doneClock(t.doneAt) : "", goods = t.shop ? store.tripCount() : 0;   // 数は写しておくと、★をひとつ足した瞬間に古くなる
     return [...(say || []),
       did ? html`<button type="button" class="tl-doneat" aria-label="${t.title} の完了時刻 ${did} を変更">${did}</button>` : "",
-      goods ? html`<span class="tl-shop">${goods}品</span>` : "",
-      it.whole && t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : ""].filter(Boolean);
+      goods ? html`<span class="tl-shop">${goods}品</span>` : ""].filter(Boolean);
   }
   /* 繰り返す用事は、今日の行と翌日以降の行が**同じ t.id**を指すので、手順の済み方は日ごとに読む。 */
   const subsChip = (t, sc) => (sc.total && !t.trace
@@ -5728,7 +5738,7 @@
         <div class="item todo tl-item ${o.checked ? "is-checked" : ""}">
           <span class="tl-ico" aria-hidden="true">${o.art}</span>
           <button class="tl-open" type="button">
-            ${o.time && !big ? html`<span class="tl-time ${o.word ? "is-word" : "is-fixed"}">${o.time}</span>` : ""}
+            ${o.time && !big ? html`<span class="tl-time is-fixed">${o.time}</span>` : ""}
             <span class="item-name">${foldTitle(o.title)}</span>
             ${tell}
           </button>
@@ -5743,22 +5753,21 @@
     return li;
   }
 
-  /** 一つの用事の升：絵｜時刻・題・小さな一言｜丸。it … buildDay の一件（前日までは { todo }、終日の予定は { todo, whole }）。
+  /** 一つの用事の升：絵｜時刻・題・小さな一言｜丸。it … buildDay の一件（前日までは { todo }）。
       o … role・now（いま（分））・past（終わりを過ぎてまだ）・say。 */
   function tileRow(it, day, o = {}) {
     const t = it.todo, closed = t.done || t.archived, live = o.role === "live", sc = store.subCount(t, day);
-    const limit = !closed && t.deadline && !it.whole ? [html`<span class="tl-due">${formatDay(t.deadline)}まで</span>`] : [];
+    const limit = !closed && t.deadline ? [html`<span class="tl-due">${formatDay(t.deadline)}まで</span>`] : [];
     const li = tile({ role: o.role, now: o.now, at: it.fixed ? it.atMin : null, flip: t.id, checked: t.done, title: t.title, art: tileArt(t),
-      cls: [it.whole ? "is-whole" : "", t.kind === "event" ? "is-ev" : "", closed ? "is-done" : "", o.past ? "is-past" : ""].filter(Boolean).join(" "),
+      cls: [t.kind === "event" ? "is-ev" : "", closed ? "is-done" : "", o.past ? "is-past" : ""].filter(Boolean).join(" "),
       attrs: html`data-todo-id="${t.id}" ${live ? KN.util.raw('aria-current="time"') : ""} ${it.fixed ? html`data-at="${it.atMin}" data-until="${it.untilMin}"` : ""}`,
-      style: `--cat:${tlColorOf(t)}`, time: it.whole ? "終日" : it.fixed ? tlClock(it.at) : "", word: it.whole,
+      style: `--cat:${tlColorOf(t)}`, time: it.fixed ? tlClock(it.at) : "",
       /* 最中の言葉：終わりと残り。長さを決めていなければ、始まりだけ。 */
       till: !live ? "" : t.minutes ? html`<span class="tl-till">${tlClock(it.until)}まで<i data-say="あと" data-left="${it.untilMin}">${leftOf("あと", it.untilMin - o.now)}</i></span>`
         : html`<span class="tl-till">${tlClock(it.at)}から</span>`,
       fav: t.flagged && o.role && o.role !== "star", tail: tailOf(it, [...(o.say || []), ...limit]),
-      more: html`${subsChip(t, sc)}${it.whole ? "" : checkOf(t)}` });
+      more: html`${subsChip(t, sc)}${checkOf(t)}` });
     if (live && t.minutes) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf(it, o.now)}" aria-hidden="true"></i>`));
-    if (it.whole) KN.ui.holdMenu(li);   // 終日の予定は運ばないので、長押しの小窓は自分で受ける
     return wireRow(li, t, day, live);
   }
 

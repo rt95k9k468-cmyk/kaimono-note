@@ -66,10 +66,12 @@
     const g = x.rec, li = F().row({ lead: S().leadOf({ personId: (g.personIds || [])[0], householdId: g.householdId, giftId: g.id }, H.X.fo), title: g.item || g.occasion, sub: G().say(x, H.X, true).sub,
       pill: [md(x.date), F().near(x.date, H.t)], end: false, go: () => S().giftSheet(g.id), cls: "sc-act", attrs: { kind: "gift", id: g.id } });
     KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
-    return F().dot(li, g.item || g.occasion, () => {
-      L().update("gifts", g.id, { direction: "given" });
-      KN.ui.toast("「あげた」にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "編集", onClick: () => S().giftSheet(g.id) }] });
-    });
+    return F().dot(li, g.item || g.occasion, () => gave(g));
+  }
+  /** 渡す物を「あげた」に（daily の札の丸も同じ一つ）。 */
+  function gave(g) {
+    L().update("gifts", g.id, { direction: "given" });
+    KN.ui.toast("「あげた」にしました", { actions: [{ label: "元に戻す", onClick: () => L().update("gifts", g.id, { direction: "planned" }) }, { label: "編集", onClick: () => S().giftSheet(g.id) }] });
   }
 
   /** やること：期限の順（過ぎた・14日以内 → 日なし → その先）。過ぎた・14日以内・日なしは必ず、少なければ5件まで。残りと待っている「あとで」は畳む。 */
@@ -356,5 +358,5 @@
       agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list) }[kind])(id, seed == null ? undefined : seed);
   });
 
-  KN.socialHome = { calendar, fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, ADDS };
+  KN.socialHome = { calendar, fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, gave, ADDS };
 })();

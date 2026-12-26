@@ -484,8 +484,8 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
   await tp.evaluate(() => { const r = document.querySelector("#screen-todo .sd-row[data-key] .sd-hit"); if (r) r.scrollIntoView({ block: "center" }); }); await wait(400);   // 上の表が長い日は、行が画面の下に出る
   const born = await press1(await spotOf("#screen-todo .sd-row[data-key] .sd-hit"));
-  /* 自分で入れた会う予定：今日の表の行でも、social の記録の行でも同じ小窓。 */
-  const mine = await tp.evaluate(() => { const U = KN.util, L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の子"); return [L.add("interactions", { date: U.todayKey(), planned: true, personIds: [p.id], summary: "見本の食事" }), L.add("interactions", { date: U.shiftDay(U.todayKey(), -1), personIds: [p.id], summary: "見本の散歩" })].map((x) => (x && x.id) || x); });
+  /* 自分で入れた会う予定：今日の板の升（時刻のあるもの）でも、social の記録の行でも同じ小窓。 */
+  const mine = await tp.evaluate(() => { const U = KN.util, L = KN.store.social, p = L.list("people").find((x) => x.displayName === "見本の子"); return [L.add("interactions", { date: U.todayKey(), time: "23:30", planned: true, personIds: [p.id], summary: "見本の食事" }), L.add("interactions", { date: U.shiftDay(U.todayKey(), -1), personIds: [p.id], summary: "見本の散歩" })].map((x) => (x && x.id) || x); });
   await tp.evaluate(() => KN.app.showScreen("todo")); await wait(700);
   const meet = await press1(await spotOf("#screen-todo .tl-row.is-social .tl-open"));
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("log"); }); await wait(800);

@@ -2681,7 +2681,7 @@ a.btn { text-decoration: none; }
 .tl-tile, .wk-ev { --t-bg: var(--c-surface-2); --t-fg: var(--c-text); --t-sub: var(--c-text-2); --t-fig: var(--c-text); }   /* 役の色は、週・月の小さい升（.wk-ev）も同じ */
 .tl-tile { --t-ring: color-mix(in srgb, var(--t-fg) 42%, transparent); grid-column: span 2; display: grid; min-width: 0; }
 .tl-tile > .item.tl-item { flex-direction: column; align-items: stretch; min-height: 108px; padding: 12px 8px 12px 12px; background: var(--t-bg); color: var(--t-fg); --c-ln: var(--t-sub); }
-:is(.tl-tile, .wk-ev):is(.is-ev, .is-whole) { --t-bg: var(--c-ink-4); --t-fig: var(--c-fig); }
+:is(.tl-tile, .wk-ev).is-ev { --t-bg: var(--c-ink-4); --t-fig: var(--c-fig); }
 .tl-tile.is-next { --t-bg: var(--c-ink-3); --t-fig: var(--c-text); --t-sub: var(--c-text); }
 .tl-tile:is(.is-live, .is-ahead) { grid-column: 1 / -1; }
 :is(.tl-tile, .wk-ev).is-star { --t-bg: var(--c-sel); --t-fg: var(--c-sel-on); --t-sub: var(--c-sel-on); --t-fig: var(--c-sel-on); }
@@ -2699,7 +2699,6 @@ a.btn { text-decoration: none; }
 .tl-tile > .tl-item > .tl-open:focus-visible { outline: none; }
 .tl-tile > .tl-item > .tl-open:focus-visible::after { outline: 2px solid var(--t-fg); outline-offset: -4px; }
 .tl-tile .tl-time.is-fixed { font: var(--fw-bold) var(--fs-md) / 1.2 var(--font-num); color: var(--c-ink); }
-.tl-tile .tl-time.is-word { font: var(--fw-bold) var(--fs-sm) / 1.4 var(--font); color: var(--c-ink); }
 .tl-tile:is(.is-next, .is-star, .is-past, .is-done) .tl-time { color: inherit; }
 .tl-row.tl-tile > .tl-item .item-name { -webkit-line-clamp: 3; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.25; color: inherit; word-break: keep-all; }
 .tl-row.tl-tile:is(.is-social, .is-done) > .tl-item .item-name { font-weight: var(--fw-regular); }
@@ -2761,6 +2760,17 @@ a.btn { text-decoration: none; }
 .tl-free > .tl-fill { position: relative; min-height: 0; margin-top: 4px; line-height: 1.3; }
 .tl-free > .tl-fill::after { inset: auto -12px -14px; width: auto; height: 44px; transform: none; }
 .tl-under { grid-column: 1 / -1; }
+
+/* 終日の予定（面の札のすぐ下）：板に入れない細い一行。日付の柱に「終日」、右に小さい絵・題・終わりの日。多ければ折り返す。 */
+.tl-whole { display: flex; padding: 0 var(--gut); color: var(--c-text-2); }
+.tl-whole-h { flex: none; width: var(--col); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 44px; }
+.tl-whole > ul { display: flex; flex-wrap: wrap; column-gap: var(--sp-4); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.tl-row.is-whole { --ch: 15px; display: flex; align-items: center; gap: 6px; min-width: 44px; max-width: 100%; min-height: 44px; }
+.tl-row.is-whole > .tl-ico { width: 16px; height: 16px; margin: 0; color: inherit; }
+.tl-row.is-whole > .tl-ico > *, .tl-row.is-whole .todo-mark svg { width: 100%; height: 100%; }
+.tl-row.is-whole > .tl-open { font-size: var(--fs-md); line-height: 1.3; color: inherit; }
+.tl-row.is-whole .item-name { font-weight: var(--fw-regular); color: var(--c-text); overflow-wrap: anywhere; }
+.tl-row.is-whole .tl-until { margin-left: .4em; white-space: nowrap; }
 
 /* 済んだ物の印（板の頭）：済ませた順に絵が並ぶだけ。押すと、すぐ下に一行ずつ。 */
 .tl-marks { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; min-height: 46px; margin: 0; padding: 6px 0; border: 0; background: none; text-align: left; cursor: var(--cur); }
@@ -5649,11 +5659,15 @@ button.sc-cand:active { opacity: var(--press-fade); }
 
 /* daily とのつなぎ（social-daily.js） */
 .wk-ev.is-social.is-done .wk-n { text-decoration: line-through; }
-.sd-card.is-fold { margin-top: 0; }
-.sd-card.is-fold > .sd-head { justify-content: flex-start; gap: var(--sp-2); min-height: 48px; box-shadow: none; border-top: 1px solid var(--c-border); }
+/* 電話：板のすぐ下の一行。いちばん近い一件の日と名、ほかの数。 */
+.sd-card.is-fold { margin-top: var(--sp-1); }
+.sd-card.is-fold > .sd-head { justify-content: flex-start; gap: var(--sp-2); min-height: 48px; box-shadow: none; font-size: var(--fs-md); }
 .sd-card.is-fold .sd-h { font-size: var(--fs-md); color: var(--c-text-2); }
 .sd-card.is-fold .sd-go { margin-left: auto; color: var(--c-text-3); }
-.sd-now { font-size: var(--fs-md); font-weight: var(--fw-bold); color: var(--c-text); }
+.sd-near { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-text); }
+.sd-near > b { font: var(--fw-bold) 1em / 1 var(--font-num); }
+.sd-more { flex: none; font-size: var(--fs-sm); color: var(--c-text-2); }
+.sd-card.is-fold + .tl-someday-sec { margin-top: var(--sp-5); }
 .sd-card.is-fold > [aria-expanded="true"] .sd-go { rotate: 90deg; }
 .sd-card { margin: var(--sp-8) 0 0; padding: 0 var(--gut); }
 .tk-facing > .sd-card { margin: 0; }

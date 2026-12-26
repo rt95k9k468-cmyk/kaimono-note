@@ -42,27 +42,39 @@
     }).slice();
   }
 
-  /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。 */
-  const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => G().future(KN.util.todayKey()).filter((x) => x.date === day)) : []);
-  /** 同じものを、daily の表の行の材料に：{ id, kind, title, sub, icon, time（決めてあれば）, open }。 */
-  function plansOn(day) {
-    const own = ownOn(day), X = own.length ? G().kit() : null;
-    return own.map((x) => {
-      const y = G().say(x, X, true), time = KN.util.isTime(x.rec.time) ? x.rec.time : "";
-      return { id: x.id, kind: x.kind, title: y.title, sub: time ? y.sub.replace(time, "").replace(/^・/, "") : y.sub, icon: icoOf(y.k, y.ico), time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) };
-    });
-  }
+  const timeOf = (x) => (x.kind !== "trip" && KN.util.isTime(x.rec.time) ? x.rec.time : "");
+  /** daily に同じ題の予定が、その日々（from〜to）にもうあるか（二つ並べない。どちらにも時刻があって違うなら、別の用事）。 */
+  const inDaily = (title, from, to, time) => KN.store.get().todos.some((t) => t.kind === "event" && !t.archived && t.due && t.title === title
+    && t.due <= to && (t.endDay || t.due) >= from && !(time && t.time && t.time !== time));
+  /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。[{ x 予定, y 字と絵, time }] */
+  const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => {
+    const own = G().future(KN.util.todayKey()).filter((x) => x.date === day), X = own.length ? G().kit() : null;
+    return own.map((x) => ({ x, y: G().say(x, X, true), time: timeOf(x) })).filter((o) => !inDaily(o.y.title, day, day, o.time));
+  }) : []);
+  /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
+  const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
+    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) }));
 
-  /** これからの用事の札（無ければ null）。fold（電話）… 頭の一行に畳む（{ open, flip }）。広い幅は開いたままで、頭を押すと social へ。 */
-  function card(fold) {
-    const list = todayItems();
-    if (!list.length) return null;
+  const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
+  /** その日の札（無ければ null）：日付だけの自分の予定と、今日ならこれからの用事（準備・期限の近いお礼）。
+      fold（電話）… 板のすぐ下の一行に畳む（{ open, flip }）。いちばん近い一件の日と名が読める——数だけでは、何を用意するのか分からない。
+      広い幅は開いたままで、頭を押すと social へ。 */
+  function card(fold, day = KN.util.todayKey()) {
+    const today = KN.util.todayKey(), list = day === today ? todayItems() : [];
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
-    const rows = V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false }))), shut = fold && !fold.open;
-    const now = rows.filter((b) => b.date === KN.util.todayKey()).length;   // 畳んでいても、今日のことは頭で分かるように
+    const rows = [...ownOn(day).filter((o) => !o.time).map((o) => ({ own: o, date: day })), ...V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false })))];
+    if (!rows.length) return null;
+    const rank = (b) => (b.date === day ? "0" : b.date || "9");   // その日のものが先、あとは日の近い順、日の無いものは後ろ
+    rows.sort((a, b) => rank(a).localeCompare(rank(b)));
+    const first = rows[0], shut = fold && !fold.open;
+    const near = () => {
+      const when = first.date === today ? "今日" : first.date && first.date !== day ? md(first.date) : "", s = first.s;
+      const name = first.own ? first.own.y.title : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
+      return html`<span class="sd-near">${when ? html`<b>${when}</b> ` : ""}${name}</span>${rows.length > 1 ? html`<span class="sd-more">ほか${rows.length - 1}件</span>` : ""}`;
+    };
     const sec = node(html`
       <section class="card sd-card${fold ? " is-fold" : ""}" aria-label="social">
-        <button type="button" class="sd-head js-home"><span class="sd-h">social</span>${fold ? html`<span class="cat-head-count">${rows.length}</span>${now ? html`<span class="sd-now">今日 ${now}</span>` : ""}` : ""}<span class="sd-go">${icon("chevron")}</span></button>
+        <button type="button" class="sd-head js-home"><span class="sd-h">social</span>${shut ? near() : ""}<span class="sd-go">${icon("chevron")}</span></button>
         ${shut ? "" : html`<ul class="sd-rows"></ul>`}
       </section>`), head = sec.querySelector(".js-home");
     if (fold) head.setAttribute("aria-expanded", String(!shut));
@@ -70,10 +82,11 @@
     if (shut) return sec;
     const ul = sec.querySelector(".sd-rows");
     rows.forEach((b) => {
+      if (b.own) { ul.append(ownRow(b.own, b.date)); return; }
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
-          <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${+b.date.slice(5, 7)}/${+b.date.slice(8)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
+          <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${md(b.date)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
           ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>`}
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
@@ -83,6 +96,17 @@
     });
     KN.ui.holdMenu(sec);
     return sec;
+  }
+
+  /** 日付だけの自分の予定の一行。丸があるのは渡す物だけ（済ませると「あげた」）——会う・帰省・記念日は過ぎるだけ。 */
+  function ownRow({ x, y }, date) {
+    const li = node(html`
+      <li class="sd-row" data-own="${x.kind}">
+        <button type="button" class="sd-hit"><time class="sd-d" datetime="${date}">${md(date)}</time><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button>
+      </li>`);
+    li.querySelector(".sd-hit").addEventListener("click", () => G().openOf(x));
+    KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
+    return x.kind === "gift" ? KN.socialFace.dot(li, y.title, () => KN.socialHome.gave(x.rec)) : li;
   }
 
   /* ---- 週・月の重ね ---- */
@@ -138,7 +162,7 @@
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [L().settings().maskNames === true, day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map((x) => [x.kind, x.id, x.rec.updatedAt])];
+    const out = [L().settings().maskNames === true, day === today ? todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]) : "", ownOn(day).map(({ x }) => [x.kind, x.id, x.rec.updatedAt])];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
