@@ -301,15 +301,17 @@
     const homes = (houses || []).map((house) => { const ms = people.filter((p) => p.householdId === house.id); return { house, people: inHome(ms), at: homeAt(house, ms) }; })
       .sort((a, b) => a.at - b.at || String(a.house.createdAt || "").localeCompare(String(b.house.createdAt || "")));
     const inside = new Set(homes.flatMap((h) => h.people)), name = (p) => String(p.kana || p.displayName || "");
-    const tier = (p) => (role(p) < 3 ? 0 : p.tie === "kin" || way.get(p.id) || kinNamed(p) ? 1 + rank.get(p.id) : 99), out = people.filter((p) => !inside.has(p)).sort((a, b) => tier(a) - tier(b) || name(a).localeCompare(name(b), "ja"));
+    const tiers = new Map(people.map((p) => [p, role(p) < 3 ? 0 : p.tie === "kin" || way.get(p.id) || kinNamed(p) ? 1 + rank.get(p.id) : 99])), tier = (p) => tiers.get(p), ja = new Intl.Collator("ja");
+    const out = people.filter((p) => !inside.has(p)).sort((a, b) => tier(a) - tier(b) || ja.compare(name(a), name(b)));
     /* 家の無い人：名字か関係でつながる人どうしを一組に（組の中は家と同じ親から子へ）。親戚の組は年上から、ほかは二人以上の組を先に、名前の順。 */
-    const done = new Set(), clans = [];
+    const done = new Set(), clans = [], spot = new Map(out.map((p, i) => [p, i])), byId = new Map(out.map((p) => [p.id, p])), same = new Map();
+    for (const p of out) { const s = seis.get(p.id); if (s) same.has(s) ? same.get(s).push(p) : same.set(s, [p]); }
     for (const p of out) {
       if (done.has(p)) continue;
       const ms = [p];
       done.add(p);
-      for (const x of ms) for (const y of out) if (!done.has(y) && tier(y) === tier(p) && ((seis.get(x.id) && seis.get(x.id) === seis.get(y.id)) || (G.g.get(x.id) || []).some((e) => e.to === y.id))) { done.add(y); ms.push(y); }
-      clans.push(inHome(ms));
+      for (const x of ms) for (const y of [...(same.get(seis.get(x.id)) || []), ...(G.g.get(x.id) || []).map((e) => byId.get(e.to))]) if (y && !done.has(y) && tier(y) === tier(p)) { done.add(y); ms.push(y); }
+      clans.push(inHome(ms.sort((a, b) => spot.get(a) - spot.get(b))));
     }
     clans.sort((a, b) => tier(a[0]) - tier(b[0]) || (tier(a[0]) === 99 ? (b.length > 1) - (a.length > 1) : born(a[0]).localeCompare(born(b[0]))));
     return { homes, at: new Map([...homes.flatMap((h) => h.people), ...clans.flat()].map((p, i) => [p.id, i])), sei: seis };
