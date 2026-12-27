@@ -2,7 +2,7 @@
    - 20:00〜22:00 の「夜のルーティン」（毎晩）の途中、20:55 に「テスト」。板では重なりを言わず、升がそれぞれ立つ：最中は最後に始まった一件だけ、
      先に始まってまだ続く一件は灰にしない
    - 運ぶと開く物差しでは、重なる塊が列に分かれる（始まりの早いものが左・同じ幅・高さは時刻と長さ）
-   - 長い題・URL の題も升の外へ出ず、上も切れない。開いた手順は、升の下に板の幅で、頭に用事の題
+   - 長い題・URL の題も升の外へ出ず、上も切れない。開いた手順は、升の下に板の幅で、頭に用事の題。升と 2px の枠でひと続き（中も升の地）。開くのは一つ・頭を押すと閉じる
    `SHOTS=<置き場>` で撮る。 */
 const { open, checker } = require("./lib");
 
@@ -83,8 +83,27 @@ const DAY = "2026-09-29";
   /* 狭い升の手順は、升に押しこまず下へ板の幅で開く（丸の柱はどの手順とも同じ）。題は文節で折る。 */
   await page.click(`${S} .tl-tile:has-text("${LONG}") .tl-subs-chip >> nth=0`);
   await page.waitForTimeout(600);
-  const un = await page.evaluate((S) => { const u = document.querySelector(`${S} .tl-list > .tl-under`), l = u.parentElement, B = (e) => e.getBoundingClientRect(); return { of: u.querySelector(".tl-subs-of").textContent, full: Math.abs(B(u).width - B(l).width) < 1, n: u.querySelectorAll(".tl-sub").length }; }, S);
+  const un = await page.evaluate((S) => { const u = document.querySelector(`${S} .tl-list > .tl-under`), l = u.parentElement, B = (e) => e.getBoundingClientRect(); return { of: u.querySelector(".tl-subs-title").textContent, full: Math.abs(B(u).width - B(l).width) < 1, n: u.querySelectorAll(".tl-sub").length }; }, S);
   c.check("狭い升の手順は、下へ板の幅で開く（頭に用事の題）", un.full && un.of.startsWith(LONG) && un.n === 1, JSON.stringify(un));
+  const look = () => page.evaluate((S) => {
+    const us = [...document.querySelectorAll(`${S} .tl-list > .tl-under`)], u = us[0];
+    if (!u) return { n: 0 };
+    const tile = u.parentElement.querySelector(".tl-tile.is-open"), f = tile.querySelector(".tl-frame"), B = (e) => e.getBoundingClientRect();
+    const fs = getComputedStyle(f), us0 = getComputedStyle(u), fill = getComputedStyle(f, "::after");
+    return { n: us.length, of: u.querySelector(".tl-subs-title").textContent, art: !!u.querySelector(".tl-subs-ico > *"), chev: !!u.querySelector(".tl-subs-of .ui-ico"),
+      line: [fs.borderTopWidth, fs.borderLeftWidth, fs.borderBottomWidth, us0.borderTopWidth, us0.borderBottomWidth].join(), ink: fs.borderTopColor === us0.borderTopColor,
+      join: Math.round(B(f).bottom - B(u).top), same: us0.backgroundColor === fill.backgroundColor && us0.backgroundColor === getComputedStyle(tile.querySelector(".tl-item")).backgroundColor };
+  }, S);
+  const k1 = await look();
+  c.check("升と板は 2px の枠でひと続き（升の下の縁は開く・隙間は升の地・中も升の地）。頭は絵・題・⌃",
+    k1.n === 1 && k1.line === "2px,2px,0px,2px,2px" && k1.ink && k1.join === 2 && k1.same && k1.art && k1.chev, JSON.stringify(k1));
+  await page.click(`${S} .tl-tile:has(.item-name:text-is("${URL}")) .tl-subs-chip`);
+  await page.waitForTimeout(600);
+  const k2 = await look();
+  c.check("開くのは一度に一つ", k2.n === 1 && k2.of === URL, JSON.stringify(k2));
+  await page.click(`${S} .tl-under .tl-subs-of > button`);
+  await page.waitForTimeout(600);
+  c.check("頭のどこを押しても閉じる", (await look()).n === 0 && !(await page.$(`${S} .tl-frame`)));
   await page.evaluate((day) => { KN.store.addTodo({ title: "保険の書類を出す", due: day }); }, DAY); await page.waitForTimeout(500);
   await page.setViewportSize({ width: 375, height: 812 }); await page.waitForTimeout(500);
   const fold = await page.evaluate((S) => { const n = [...document.querySelectorAll(`${S} .tl-tile .item-name`)].find((x) => x.textContent === "保険の書類を出す"), out = {}; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);

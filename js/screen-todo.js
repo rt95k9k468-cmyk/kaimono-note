@@ -4915,12 +4915,20 @@
     if (marked.length) sec.prepend(...doneMarks(marked));
     const put = (el) => {
       list.append(el);
-      /* 開いた手順は升に押しこまず、下に板の幅で。どの用事のものかは頭の一行。 */
+      /* 開いた手順は升に押しこまず、下に板の幅で。升と枠でひと続き（升の下の縁だけ開け、隙間は升の地で埋める。中も升の地）。
+         頭は絵・題・⌃で、どこを押しても閉じる。 */
       const ol = el.querySelector(":scope > .tl-subs");
       if (!ol) return;
-      ol.prepend(node(html`<li class="tl-subs-of">${el.querySelector(".item-name").textContent}</li>`));
-      const under = node(html`<li class="tl-under" data-flip=":u${el.dataset.todoId}"></li>`);
+      const title = el.querySelector(".item-name").textContent;
+      const top = node(html`<li class="tl-subs-of"><button type="button" aria-expanded="true" aria-label="${title} の手順を閉じる"><span class="tl-subs-ico" aria-hidden="true"></span><span class="tl-subs-title">${title}</span>${icon("chevron")}</button></li>`);
+      top.querySelector(".tl-subs-ico").append(...[...el.querySelector(".tl-ico").childNodes].map((n) => n.cloneNode(true)));
+      top.firstElementChild.addEventListener("click", () => el.querySelector(".tl-subs-chip").click());
+      ol.prepend(top);
+      /* 役の色は升と同じ（--t-bg ほか。css の .tl-under）。 */
+      const roles = [...el.classList].filter((c) => /^is-(live|next|star|ev|past|done)$/.test(c));
+      const under = node(html`<li class="tl-under ${roles.join(" ")}" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);
+      el.append(node(html`<i class="tl-frame" aria-hidden="true"></i>`));
       list.append(under);
     };
     const tileAt = (k, role = "") => {
@@ -5785,7 +5793,7 @@
   /** dy … 新しい板が上下したぶん、押した拍の場所へ戻す。写しは板の外（.tl）に浮かせる（並びに入れると下の升が動く）。 */
   function land({ card: g, at: a, top, fresh, row, list, to, dy }) {
     g.querySelectorAll(".is-pop").forEach((x) => x.classList.remove("is-pop"));
-    g.querySelectorAll(".tl-subs").forEach((x) => x.remove());   // 縮むのは題の段だけ
+    g.querySelectorAll(".tl-subs, .tl-frame").forEach((x) => x.remove());   // 縮むのは題の段だけ
     g.removeAttribute("data-flip");
     g.removeAttribute("data-todo-id");
     g.setAttribute("aria-hidden", "true");
@@ -5926,7 +5934,10 @@
      行の下に、そのまま開く。丸はどの行とも同じ右の柱、段の背は 48px で、段のどこを押しても済む（丸の長押し＝できなかった）。
      開いているのは最中の一件と、右の数（4/9）を押したもの。開いたときに済んでいた手順は「完了 n」に畳み、そのあと済ませた
      ものはその場に残す——続けて押す指の下で段をずらさない。畳みなおすのは、開きなおしたときと席へ戻ったとき。 */
-  const subsOpen = new Map();   // 日:id → 数を押して開けた（true）・閉じた（false）。この窓のあいだだけ
+  /* 開くのは一度に一つ。この窓のあいだだけ（設定に入れない）。 */
+  let subsPick = "";            // 数を押して開いた一つ（日:id）
+  const subsShut = new Set();   // 閉じた・ほかを開いたので、自動では開かないもの（日:id）
+  let subsAuto = "";            // いま自動で開いている一つ（最中か、手順を押しているもの）
   const subsFold = new Map();   // 日:id → 「完了 n」に畳んだ手順の id（開いた拍に決める）
   let subsTicked = "";          // 手順を押している用事（日:id）。席を離れる・戻るまで、時間が過ぎても開いたまま
   function refoldSubs() {
@@ -5938,13 +5949,23 @@
 
   function hangSubs(li, t, day, live) {
     const key = `${day || ""}:${t.id}`, chip = li.querySelector(".tl-subs-chip"), box = li.querySelector(".tl-item > button.check");
-    const on = subsOpen.has(key) ? subsOpen.get(key) : live || key === subsTicked;
+    /* 数を押して開いたものがその日にまだ立っていれば、それだけ。無ければ、手順を押している用事か、最中の一件。 */
+    const picked = subsPick.startsWith(`${day || ""}:`) && store.openTodos().some((x) => `${day || ""}:${x.id}` === subsPick && (!day || store.fallsOn(x, day)));
+    const on = picked ? key === subsPick : !subsShut.has(key) && (subsTicked ? key === subsTicked : live);
+    if (on && !picked) subsAuto = key;
     const again = (fold) => { if (fold) subsFold.set(key, fold); else subsFold.delete(key); sheetSig = null; render(); };
     chip.setAttribute("aria-expanded", String(on));
     chip.addEventListener("click", (e) => {
       e.stopPropagation();
       KN.motion.fire("select", chip);
-      subsOpen.set(key, !on);
+      if (on) {
+        if (subsPick === key) subsPick = "";
+        subsShut.add(key);
+      } else {
+        if (subsAuto && subsAuto !== key) subsShut.add(subsAuto);
+        subsPick = key;
+        subsShut.delete(key);
+      }
       again();
     });
     if (!on) return;
@@ -5984,6 +6005,7 @@
       if (fresh && box && sc.total - sc.done === 1 && !store.getTodo(t.id).done) {
         KN.app.pokeTab("todo");
         li.classList.add("is-flash");
+        subsTicked = ""; if (subsPick === key) subsPick = "";
         finish(li, box, write, { id: t.id, sub: x.s.id, down: skip }, (res) => { if (res) sayDone(t, res); });
       } else {
         KN.app.holdTick(x.el, write, { away: putAway, down: skip });
