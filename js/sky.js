@@ -141,6 +141,17 @@
   let wasOn = null;
   let pic = null;
 
+  /** 帯の札を、上のきわの見えない帯にも写す（時計の段の色。base.css の「時計の段の色」）。 */
+  function mirror(head) {
+    const edge = document.querySelector("body > .edge-top");
+    if (!edge) return;
+    for (const a of ["data-sky", "data-sky-img"]) {
+      const v = head.getAttribute(a);
+      if (v === null) edge.removeAttribute(a);
+      else if (edge.getAttribute(a) !== v) edge.setAttribute(a, v);
+    }
+  }
+
   /** `#head` に、いまの時間帯の札を付ける（設定で切ってあれば外す）。同じ札なら触らない。 */
   function apply() {
     const head = document.getElementById("head");
@@ -153,10 +164,11 @@
     if (!want) { head.removeAttribute("data-sky"); head.removeAttribute("data-sky-img"); }
     else if (head.getAttribute("data-sky") !== want) head.setAttribute("data-sky", want);
     if (want && head.getAttribute("data-sky-img") !== key) {
-      preload(key, () => { if (pic === key && head.getAttribute("data-sky") === want) head.setAttribute("data-sky-img", key); });
+      preload(key, () => { if (pic === key && head.getAttribute("data-sky") === want) { head.setAttribute("data-sky-img", key); mirror(head); } });
       const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
       idle(() => preload(photoOf(new Date(+nextChange(now) + 1000))));
     }
+    mirror(head);
     clearTimeout(timer);
     /* 隠れているあいだの時計は止まることがある（iPhone）。戻ってきたときにも測り直す（下）。
        季節は日で替わるので、夜中の0時にも測り直す。 */

@@ -752,6 +752,7 @@ a { color: var(--c-primary); }
   /* 幕：左下（数字と月日）と右上（押す絵）だけ沈める。写真のまん中は素のまま見せる。 */
   --sky-veil: radial-gradient(320px 190px at 96px 76%, rgba(8, 12, 20, .68), rgba(8, 12, 20, .58) 50%, rgba(8, 12, 20, 0)),
     radial-gradient(58% 120% at 100% 0, rgba(8, 12, 20, .56), rgba(8, 12, 20, .22) 56%, rgba(8, 12, 20, 0));
+  --sky-fade: linear-gradient(to bottom, var(--sky-top), transparent 28px);
   background: none;
   transition: --sky-a var(--m-season) var(--ease), --sky-c var(--m-season) var(--ease);
 }
@@ -763,7 +764,7 @@ a { color: var(--c-primary); }
   height: var(--head-top);
   z-index: -1;
   pointer-events: none;
-  background: var(--sky-veil), linear-gradient(to bottom, var(--sky-a), var(--sky-c));
+  background: var(--sky-fade), var(--sky-veil), linear-gradient(to bottom, var(--sky-a), var(--sky-c));
 }
 :root[data-theme="dark"] .head[data-sky] { --head-num: #fff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .head[data-sky] { --head-num: #fff; } }
@@ -800,7 +801,37 @@ a { color: var(--c-primary); }
 .head[data-sky="day"][data-sky-img$="-day"]::before,
 .head[data-sky="evening"][data-sky-img$="-evening"]::before,
 .head[data-sky="night"][data-sky-img$="-night"]::before {
-  background: var(--sky-veil), var(--sky-photo) 50% 60% / cover no-repeat, linear-gradient(to bottom, var(--sky-a), var(--sky-c));
+  background: var(--sky-fade), var(--sky-veil), var(--sky-photo) 50% 60% / cover no-repeat, linear-gradient(to bottom, var(--sky-a), var(--sky-c));
+}
+/* 時計の段の色を空に合わせる（docs/sky.md）。iOS は上のきわの見えない帯（.edge-top）の地の色で時計の段を
+   塗るので、js が帯と同じ札を付け、その色を空の上の端（--sky-top。幕ごしの上端の平均）にする。 */
+:is(.head, .edge-top)[data-sky="dawn"] { --sky-top: #26374e; }
+:is(.head, .edge-top)[data-sky="morning"] { --sky-top: #1e3e54; }
+:is(.head, .edge-top)[data-sky="day"] { --sky-top: #19375a; }
+:is(.head, .edge-top)[data-sky="evening"] { --sky-top: #2c2746; }
+:is(.head, .edge-top)[data-sky="night"] { --sky-top: #0e182e; }
+:is(.head, .edge-top)[data-sky="dawn"][data-sky-img="spring-dawn"] { --sky-top: #683726; }
+:is(.head, .edge-top)[data-sky="morning"][data-sky-img="spring-morning"] { --sky-top: #3a2e48; }
+:is(.head, .edge-top)[data-sky="day"][data-sky-img="spring-day"] { --sky-top: #484d5a; }
+:is(.head, .edge-top)[data-sky="evening"][data-sky-img="spring-evening"] { --sky-top: #513a39; }
+:is(.head, .edge-top)[data-sky="night"][data-sky-img="spring-night"] { --sky-top: #272a34; }
+:is(.head, .edge-top)[data-sky="dawn"][data-sky-img="summer-dawn"] { --sky-top: #0d1316; }
+:is(.head, .edge-top)[data-sky="morning"][data-sky-img="summer-morning"] { --sky-top: #41576b; }
+:is(.head, .edge-top)[data-sky="day"][data-sky-img="summer-day"] { --sky-top: #24445d; }
+:is(.head, .edge-top)[data-sky="evening"][data-sky-img="summer-evening"] { --sky-top: #5c2c11; }
+:is(.head, .edge-top)[data-sky="night"][data-sky-img="summer-night"] { --sky-top: #14270e; }
+:is(.head, .edge-top)[data-sky="dawn"][data-sky-img="autumn-dawn"] { --sky-top: #4f393d; }
+:is(.head, .edge-top)[data-sky="morning"][data-sky-img="autumn-morning"] { --sky-top: #362e33; }
+:is(.head, .edge-top)[data-sky="day"][data-sky-img="autumn-day"] { --sky-top: #4d3d1b; }
+:is(.head, .edge-top)[data-sky="evening"][data-sky-img="autumn-evening"] { --sky-top: #44210c; }
+:is(.head, .edge-top)[data-sky="night"][data-sky-img="autumn-night"] { --sky-top: #171619; }
+:is(.head, .edge-top)[data-sky="dawn"][data-sky-img="winter-dawn"] { --sky-top: #12213b; }
+:is(.head, .edge-top)[data-sky="morning"][data-sky-img="winter-morning"] { --sky-top: #2f4971; }
+:is(.head, .edge-top)[data-sky="day"][data-sky-img="winter-day"] { --sky-top: #0e325a; }
+:is(.head, .edge-top)[data-sky="evening"][data-sky-img="winter-evening"] { --sky-top: #2a2739; }
+:is(.head, .edge-top)[data-sky="night"][data-sky-img="winter-night"] { --sky-top: #1e2129; }
+@media (max-width: 639px) {
+  :root:not([data-screen="settings"]):not(.is-note-full) .edge-top[data-sky] { background-color: var(--sky-top); }
 }
 /* 引くと、空が近づく（docs/motion.md の「反応を足す」）。いちばん上で紙を下へ引くと、
    引いたぶんだけ空が上の端を軸に少しふくらむ——紙を引く指に、

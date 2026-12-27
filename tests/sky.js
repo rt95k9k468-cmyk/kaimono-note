@@ -8,7 +8,7 @@
    - 空は題の段の後ろだけ。暦の段は地の色（写真のすぐ下から端から端まで）。札の無いとき（設定で外した）は空を敷かず、
      題は刷り色と墨の字
    - 戻ってきたとき（visibilitychange）に測り直す
-   - 時計の帯（theme-color）は空に合わせて変えない
+   - 時計の帯（theme-color）は空に合わせて変えない。時計の段の色は上のきわの帯（.edge-top）の地で合わせる
    - 設定で外せる（既定は入）
    - 字の濃さの比（画面の画素で）：題の白い字とボタンの絵（暗い丸の上）は 3:1 以上、「年・節気」の小さな一行は 4.5:1 以上。
      暦の字は盆（地の色）の上で、空の無いときと同じ。五つの時間帯 × 明るい面・暗い面 × 週・月
@@ -412,6 +412,31 @@ function rgbOf(s) {
   });
   c.check("上のきわに見えない一色の帯（fixed・押せない・字の形にだけ塗る）",
     !!edge && edge.pos === "fixed" && edge.top === 0 && edge.pe === "none" && edge.clip === "text", JSON.stringify(edge));
+
+  /* 時計の段の色：上のきわの帯の地が、空の上の端の色になる。設定の画面と空を切ったときは地の色 */
+  const tone = () => page.evaluate(() => {
+    const h = document.getElementById("head"), e = document.querySelector("body > .edge-top");
+    const probe = document.body.appendChild(document.createElement("i"));
+    const rgb = (v) => { probe.style.color = v; return getComputedStyle(probe).color; };
+    const r = { edge: getComputedStyle(e).backgroundColor, sky: rgb(getComputedStyle(h).getPropertyValue("--sky-top") || "transparent"),
+      bg: rgb("var(--c-bg)"), img: e.getAttribute("data-sky-img"), head: h.getAttribute("data-sky-img") };
+    probe.remove();
+    return r;
+  });
+  await page.evaluate(() => KN.store.update((s) => { s.settings.sky = true; }));
+  await wait(300);
+  await page.evaluate(() => KN.sky.apply());   // 上の試験が帯の札を手で替えているので、測り直す
+  await wait(400);
+  let t = await tone();
+  c.check("時計の段：上のきわの帯が空の上の端の色（写真の札も同じ）", t.edge === t.sky && t.edge !== t.bg && !!t.img && t.img === t.head, JSON.stringify(t));
+  await page.evaluate(() => KN.app.showScreen("settings"));
+  await wait(300);
+  t = await tone();
+  c.check("時計の段：設定の画面では地の色", t.edge === t.bg, JSON.stringify(t));
+  await page.evaluate(() => { KN.app.showScreen("list"); KN.store.update((s) => { s.settings.sky = false; }); });
+  await wait(300);
+  t = await tone();
+  c.check("時計の段：空を切ると地の色", t.edge === t.bg && t.img === null, JSON.stringify(t));
 
   c.check("ページのエラーが無い", errors.length === 0, errors.join(" / "));
   await browser.close();
