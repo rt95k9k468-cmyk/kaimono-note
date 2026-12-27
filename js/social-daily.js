@@ -127,7 +127,15 @@
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
   const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
-    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) }));
+    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), done: doneOf(x, y, day) }));
+  /** 丸で済ませる口（無ければ null）：渡す物は あげた、会う予定は今日のものだけ。帰省・記念日は過ぎるだけ。 */
+  const doneOf = (x, y, day) => (x.kind === "gift" ? () => KN.socialHome.gave(x.rec) : x.kind === "meet" && day === KN.util.todayKey() ? () => G().meetDone(x.id, y.title) : null);
+  /** 今日、丸で済ませた会（板の頭の印と、開いた一覧に）。 */
+  const metToday = () => (used() ? remember(`met|${KN.util.todayKey()}`, () => {
+    const t = KN.util.todayKey(), xs = L().list("interactions").filter((r) => r.date === t && G().met(r)), X = xs.length ? G().kit() : null;
+    return xs.map((rec) => { const x = { kind: "meet", id: rec.id, date: t, rec }, y = G().say(x, X, false);
+      return { id: x.id, title: y.title, icon: icoOf(y.k, y.ico), time: timeOf(x), doneAt: rec.doneAt, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), undo: () => L().update("interactions", x.id, { doneAt: null }) }; });
+  }) : []);
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
   /** その日の札（無ければ null）：日付だけの自分の予定と、今日ならこれからの用事（準備・行事・期限の近いお礼）。
@@ -188,7 +196,7 @@
     return KN.socialFace.dot(li, g.text, () => donePrep(g), () => dropPrep(g));
   }
 
-  /** 日付だけの自分の予定の一行。丸があるのは渡す物だけ（済ませると「あげた」）——会う・帰省・記念日は過ぎるだけ。 */
+  /** 日付だけの自分の予定の一行。丸は doneOf のあるものだけ。 */
   function ownRow({ x, y }, date) {
     const li = node(html`
       <li class="sd-row" data-own="${x.kind}">
@@ -196,7 +204,8 @@
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => G().openOf(x));
     KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
-    return x.kind === "gift" ? KN.socialFace.dot(li, y.title, () => KN.socialHome.gave(x.rec)) : li;
+    const done = doneOf(x, y, date);
+    return done ? KN.socialFace.dot(li, y.title, done) : li;
   }
 
   /* ---- 週・月の重ね ---- */
@@ -236,7 +245,7 @@
       const id = `own|${x.kind}|${x.id}`, names = x.kind === "trip" ? [] : y.ps.map((p) => p.displayName), key = `${d}|${y.title}`, twin = x.kind === "gift" && one.get(key);
       if (twin) { twin.names.push(...names); twin.xs.push(x); continue; }
       byKey.set(id, x);
-      const m = { kind: "own", title: y.title, names, xs: [x], icon: icoOf(y.k, y.ico), time, done: false, id };
+      const m = { kind: "own", title: y.title, names, xs: [x], icon: icoOf(y.k, y.ico), time, done: x.kind === "meet" && G().met(x.rec), id };
       if (x.kind === "gift") one.set(key, m);
       out.set(d, [...(out.get(d) || []), m]);
     }
@@ -289,7 +298,7 @@
   function sig(face, day) {
     if (!used()) return "";
     const today = KN.util.todayKey(), U = KN.util;
-    const out = [L().settings().maskNames === true, KN.socialTodo.sig(), day === today ? [todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]), prepsOf(today).map((g) => [g.id, g.items.map((o) => [o.s.key, o.x.id]), prepOwner(g)])] : "", ownOn(day).map(({ x }) => [x.kind, x.id, x.rec.updatedAt])];
+    const out = [L().settings().maskNames === true, KN.socialTodo.sig(), day === today ? [todayItems().map((s) => [s.key, s.status, s.snoozeUntil, s.left]), prepsOf(today).map((g) => [g.id, g.items.map((o) => [o.s.key, o.x.id]), prepOwner(g)])] : "", ownOn(day).map(({ x }) => [x.kind, x.id, x.rec.updatedAt]), day === today ? metToday().map((x) => [x.id, x.title, x.time, x.doneAt]) : ""];
     if (overlayOn() && (face === "week" || face === "month")) {
       let from, to;
       if (face === "week") { const w = U.weekOf(day); from = w.from; to = w.to; }
@@ -316,5 +325,5 @@
   }
   const isRung = (a) => heard().includes(occOf(a));
 
-  KN.socialDaily = { card, plansOn, marks, spans, open, menu, sig, overlayOn, alarms, toRing, markRung, isRung };
+  KN.socialDaily = { card, plansOn, metToday, marks, spans, open, menu, sig, overlayOn, alarms, toRing, markRung, isRung };
 })();

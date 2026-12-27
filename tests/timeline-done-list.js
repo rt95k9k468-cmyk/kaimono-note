@@ -182,7 +182,24 @@ const DAY = "2026-10-28";
       && before === await rec(), JSON.stringify(x));
     c.check("最中の升が画面の外なら、そこまで送る", x.moved && x.seen, JSON.stringify(x));
     const rows = await p.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-list > .tl-tile")].map((li) => [li.querySelector(".item-name").textContent, li.querySelectorAll(".check").length]).filter((r) => /面談|約束/.test(r[0])));
-    c.check("板の升：予定は丸で済ませられる・social の約束に丸は無い", JSON.stringify(rows) === '[["面談",1],["約束",0]]', JSON.stringify(rows));
+    c.check("板の升：予定も social の約束も丸で済ませられる", JSON.stringify(rows) === '[["面談",1],["約束",1]]', JSON.stringify(rows));
+    /* 約束の丸：頭の印へ・記録は「会った」・知らせから外れる・一覧の✓で元に戻る */
+    const S = "#screen-todo .day-slide:not(.is-peek)";
+    const soc = () => p.evaluate((S) => { const L = KN.store.social, r = L.list("interactions")[0], t = KN.util.todayKey(), scr = document.querySelector(S), m = scr.querySelector(".tl-marks");
+      return [!!scr.querySelector(".tl-list > .is-social"), m ? m.getAttribute("aria-label") : "", KN.socialLog.future(t).length, KN.socialLog.past(t).length, KN.socialDaily.alarms(t).length, !!r.doneAt].join("|"); }, S);
+    const seen = (q) => p.waitForSelector(`${S} ${q}`, { timeout: 4000 }).catch(() => {});
+    const s0 = await soc();
+    await p.click(`${S} .tl-list > .is-social .check`);
+    await seen(".tl-marks");
+    const s1 = await soc();
+    await p.click(`${S} .tl-marks`);
+    await p.click(`${S} .tl-done-row.is-social .check`);
+    await seen(".tl-list > .is-social");
+    const s2 = await soc();
+    c.check("social の約束の丸：頭の印へ・「会った」になる・知らせから外れる・✓で元に戻る", s0 === "true||1|0|1|false" && s1 === "false|完了済み：約束|0|1|0|true" && s2 === s0, JSON.stringify([s0, s1, s2]));
+    const later = await p.evaluate(() => { const t = KN.util.todayKey(), n = KN.util.shiftDay(t, 1), doneAt = new Date().toISOString(), A = KN.socialLog.ahead;
+      return [A({ date: t, planned: true, doneAt }, t), A({ date: n, planned: true, doneAt }, n)].join(); });
+    c.check("済ませたあと先の日へ動かした約束は、また これから", later === "false,true", later);
     c.check("（送りの窓）エラーなし", !errs.length, errs.join(" / "));
     await br.close();
   }

@@ -149,7 +149,7 @@
     switch (x.kind) {
       case "meet": {
         const soon = G().ahead(r, today()), move = day(el, r.date, (d) => G().moveMeet(x.id, d));
-        return [ways(one), ...(soon ? [map(r.place), one && talk(one)] : [ps.length && meetAt(ids), ps.length && give("贈り物を記録", { ...ids, date: r.date })]), move, last, del("interactions", x.id)];
+        return [soon && r.date === today() && item("check", "完了", () => G().meetDone(x.id, G().say(x, G().kit(), true).title)), ways(one), ...(soon ? [map(r.place), one && talk(one)] : [ps.length && meetAt(ids), ps.length && give("贈り物を記録", { ...ids, date: r.date })]), move, last, del("interactions", x.id)];
       }
       case "gift": return gift(r, el, one);
       case "event": { const [label, occasion] = FOR[r.kind] || ["贈り物を記録", "その他"]; return [ways(one), give(label, { ...ids, occasion }), last, del("events", x.id)]; }

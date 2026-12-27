@@ -17,8 +17,10 @@
 
   /* ---------------- 計算（記録に書かない） ---------------- */
 
+  /** 丸で済ませた会か（doneAt）。済ませたあと先の日へ動かしたら、また これから。 */
+  const met = (x) => !!x.doneAt && isDay(x.date) && KN.util.dayKey(new Date(x.doneAt)) >= x.date;
   /** やりとりは これから か。先の日のものと、今日の分は「予定」で入れたか前の日までに入れたもの（今日会って今日書いたものは記録）。 */
-  const ahead = (x, t) => x.date > t || (x.date === t && (x.planned === true || KN.util.dayKey(new Date(x.createdAt)) < t));
+  const ahead = (x, t) => x.date > t || (x.date === t && !met(x) && (x.planned === true || KN.util.dayKey(new Date(x.createdAt)) < t));
   const tripEnd = (x) => (isDay(x.end) ? x.end : x.start);
 
   /** 自分で入れた これから。[{ kind: meet・trip・gift・event・anniv・death（命日）, id, date（決まっていなければ null）, rec }]、日の近い順（日なしは後ろ）。
@@ -94,6 +96,12 @@
     L().update("interactions", id, { date, ...(ahead(d, t) && date === t ? { planned: true } : {}) });
     gs.forEach((g) => L().update("gifts", g.id, { date }));
     return () => { L().update("interactions", id, { date: d.date, planned: d.planned === true }); gs.forEach((g) => L().update("gifts", g.id, { date: d.date })); };
+  }
+  /** 会う予定を済ませる（daily の升と札の丸・小窓）。記録の「会った」になる。 */
+  function meetDone(id, name) {
+    const undo = () => L().update("interactions", id, { doneAt: null });
+    L().update("interactions", id, { doneAt: new Date().toISOString() });
+    KN.ui.toast(`「${name}」を完了しました`, { actions: [{ label: "元に戻す", onClick: undo }, { label: "編集", onClick: () => meetSheet(id) }] });
   }
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
@@ -283,5 +291,5 @@
     return h;
   }
 
-  KN.socialLog = { ahead, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
+  KN.socialLog = { ahead, met, meetDone, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
 })();

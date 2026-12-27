@@ -3544,16 +3544,17 @@
     // 帯は板の上か下（設定で選んだときだけ）。何も無い日にも出す（何も無かった過ぎた日だけは、空の罫を置かない）。
     const below = store.get().settings.todoRoadAt === "below", some = rows.length || done.length;
     const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
+    const met = KN.socialDaily && !workOnly && day === todayKey() ? KN.socialDaily.metToday() : [];   // 今日、丸で済ませた social の会
     const road = roadOn() && !(day < todayKey() && !some) ? dayStrip(day, rows.concat(done), plans) : null;
     const hid = day === todayKey() ? hiddenToday() : [], shown = whole.filter((t) => !hid.includes(t.id));
     if (shown.length) sec.append(wholeLine(shown, day));
     if (road && !below) sec.append(road);
     /* 今日はいつも板がある（済ませた物の印と、みな済ませた一枚が居る）。 */
     if (day === todayKey() || some || plans.length) {
-      sec.append(timeline(rows, { day, plans, prev }));
+      sec.append(timeline(rows, { day, plans, prev, met }));
     }
     /* 空の日も、全く無いときと同じ形（絵と題。一段ぶんの大きさ）。 */
-    if (!some && !prev.length && !plans.length) sec.append(node(html`
+    if (!some && !prev.length && !plans.length && !met.length) sec.append(node(html`
         <div class="empty is-quiet">
           <div class="empty-art">${KN.util.raw(KN.emptyArt.donePad)}</div>
           <h2 class="empty-title">やることはありません</h2>
@@ -4894,15 +4895,15 @@
 
   const timelineOn = () => store.get().settings.todoTimeline !== false;
 
-  /** @param {{day:string, plans:object[], prev:object[]}} o  plans＝social の時刻のある予定、prev＝前日までのやること（今日だけ） */
-  function timeline(rows, { day, plans, prev }) {
+  /** @param {{day:string, plans:object[], prev:object[]}} o  plans＝social の時刻のある予定、prev＝前日までのやること、met＝丸で済ませた social の会（今日だけ） */
+  function timeline(rows, { day, plans, prev, met = [] }) {
     const P = KN.plan, s = store.get().settings, isToday = day === todayKey();
     const done = store.get().todos.filter((t) => doneOn(t, day));
     /* 今日を見ているときだけ「いま」を渡す：まだの時刻なしが、いまから先へ並ぶ。 */
     const plan = P.buildDay(day, rows.concat(done), { start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null });
     /* **今日は、済ませたものを升の板から外す**（頭の印へ。終わったことが視界を邪魔しない）。ほかの日は、その日の記録として板の中に。 */
     const closedIt = (it) => it.todo.done || it.todo.archived;
-    const doneItems = isToday ? plan.items.filter(closedIt) : [];
+    const doneItems = isToday ? [...plan.items.filter(closedIt), ...met.map((x) => ({ social: x, at: x.time, atMin: x.time ? P.toMin(x.time) : 0, todo: { title: x.title, done: true, doneAt: x.doneAt } }))] : [];
     const items = isToday ? plan.items.filter((it) => !closedIt(it)) : plan.items;
     const nowMin = isToday ? P.toMin(KN.util.nowTime()) : null;
     /* 並べるもの。ほかの日に済ませたものは済ませた時刻の所へ。s＝social の自分の予定（長さを決めていなければ30分と見る）、p＝前日までのやること。 */
@@ -4918,8 +4919,8 @@
     const asOf = (min) => (inHand && min >= inHand.untilMin && !items.some((it) => it.fixed && it.atMin > inHand.atMin && it.atMin <= min) ? inHand.untilMin - 1 : min);
     const lay = (min) => KN.tlLayout.tiles(places, { now: asOf(min), end: plan.endMin, gaps: day >= todayKey() });
     const T = lay(nowMin);
-    /* 時刻を過ぎた予定も social の約束も、板に残る（勝手にしまわない。予定はやることと同じく、丸を押して完了）。 */
-    const left = items.length;
+    /* 時刻を過ぎた予定も social の約束も、板に残る（勝手にしまわない。どちらも、丸を押して完了）。 */
+    const left = items.length + plans.length;
     /* 今日のぶんをみな済ませたら、板の幅の一枚（restRow）。前日までのものが残っていれば出さない。 */
     const rest = isToday && !left && !prev.length && doneItems.some((it) => it.todo.done || it.todo.trace)
       ? restOf(nowMin, plan.endMin) : null;
@@ -5709,7 +5710,7 @@
   /** social の予定の始まりと終わり（分）。長さを決めていなければ同じ。 */
   const spanOf = (x) => { const at = KN.plan.toMin(x.time); return { atMin: at, untilMin: at + (x.minutes || 0) }; };
   const planArt = (x) => (silOf({ title: x.title }) ? tlMark({ title: x.title }) : icon(x.icon));
-  /** social の時刻のある予定の升（丸は無い。押すとその予定の紙）。 */
+  /** social の時刻のある予定の升（押すとその予定の紙。丸は x.done があるときだけ）。 */
   function planRow(x, o = {}) {
     const { atMin: at, untilMin: until } = spanOf(x), live = o.role === "live";
     const timed = live && !!x.minutes;
@@ -5719,6 +5720,7 @@
       tail: x.sub ? [html`<span class="tl-by">${x.sub}</span>`] : [] });
     if (timed) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf({ atMin: at, untilMin: until }, o.now)}" aria-hidden="true"></i>`));
     li.querySelector(".tl-open").addEventListener("click", x.open);
+    if (x.done) KN.socialFace.dot(li.querySelector(".tl-item"), x.title, x.done);
     KN.ui.rowMenu(li, x.menu);
     KN.ui.holdMenu(li);
     return li;
@@ -5744,13 +5746,28 @@
     };
     const list = items.slice().sort((a, b) => at(a) - at(b));
     const b = node(html`<button type="button" class="tl-marks" aria-expanded="${String(doneOpen)}" aria-label="完了済み：${list.map((it) => it.todo.title).join("、")}">
-      ${list.map((it) => html`<span class="tl-mark" data-flip="${it.todo.id}">${tileArt(it.todo)}</span>`)}</button>`);
+      ${list.map((it) => html`<span class="tl-mark" data-flip="${it.social ? `:s${it.social.id}` : it.todo.id}">${it.social ? planArt(it.social) : tileArt(it.todo)}</span>`)}</button>`);
     b.addEventListener("click", () => { haptic(); doneOpen = !doneOpen; sheetSig = null; render(); });
     if (!doneOpen) return [b];
     const ol = node(html`<ol class="tl-done" aria-label="完了したやること"></ol>`);
-    list.forEach((it) => ol.append(doneRow(it)));
+    list.forEach((it) => ol.append(it.social ? metRow(it.social) : doneRow(it)));
     KN.ui.holdMenu(ol);   // 運ばない一覧なので、行の小窓はここで受ける
     return [b, ol];
+  }
+
+  /** 済ませた social の会の一行：済ませた時刻・題（押すとその紙）・✓（押すと元に戻す）。 */
+  function metRow(x) {
+    const li = node(html`
+      <li class="tl-done-row is-social" data-flip=":ds${x.id}">
+        <span class="tl-doneat">${doneClock(x.doneAt)}</span>
+        <button class="tl-open" type="button"><span class="item-name">${x.title}</span></button>
+        <button class="check" role="checkbox" aria-checked="true" aria-label="${x.title} を未完了に戻す">${icon("check")}</button>
+      </li>
+    `);
+    li.querySelector(".tl-open").addEventListener("click", x.open);
+    KN.ui.rowMenu(li, x.menu);
+    li.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); KN.motion.fire("uncheck"); x.undo(); });
+    return li;
   }
 
   /** 済ませたものの一行：済ませた時刻（押すと直す）・題（押すと詳細）・✓（押すと元に戻す）。升と同じ口を使う。
@@ -5835,7 +5852,6 @@
     setTimeout(end, k.duration + 200);
   }
 
-  /** 終わった social の予定の一行：時刻・題（押すとその予定の紙）。丸は無い。 */
   /** 用事の丸。「やった記録」も押せる（押すと記録を消して、元を今日へ戻す）。くり返しの印は丸に入れないが、
       写しの端末（replica.js）が見分けるので名は残す。 */
   const checkOf = (t) => (t.trace

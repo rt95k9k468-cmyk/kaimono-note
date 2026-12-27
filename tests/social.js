@@ -1680,11 +1680,11 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
       head: head && head.textContent.replace(/\s+/g, " ").trim(), open: head && head.getAttribute("aria-expanded"), rows: S.querySelectorAll(".sd-row").length,
       place: head ? R(head).top >= R(S.querySelector(".tl-list")).bottom - 1 && R(head).bottom <= R(S.querySelector(".tl-someday-sec")).top + 1 : null };
   });
-  t.check("daily の今日：板の升になるのは、時刻を決めた予定だけ（丸は無い）", dc.plan === "1080|試験の約束|贈り主さん|false", JSON.stringify(dc));
+  t.check("daily の今日：板の升になるのは、時刻を決めた予定だけ（丸つき）", dc.plan === "1080|試験の約束|贈り主さん|true", JSON.stringify(dc));
   t.check("daily の今日（電話）：準備と日付だけのものは板のすぐ下の一行。畳んだまま、いちばん近い日と名・ほかの数", /^social ?今日 (試験の菓子|時刻なしの会) ?ほか4件$/.test(dc.head) && dc.open === "false" && dc.rows === 0 && dc.place, JSON.stringify(dc));
   await page.click("#screen-todo .day-slide:not(.is-peek) .sd-card .js-home"); await calm(page);
   const dr = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .sd-card .sd-row")].map((e) => e.querySelector(".sd-t").textContent.trim() + (e.querySelector(".check") ? "○" : "")));
-  t.check("押すとその場で開き、今日のものが先、あとは日の近い順。丸は渡す物と用事だけ、daily に同じ題の予定があれば出さない", dr.length === 5 && ["試験の菓子○", "時刻なしの会", "お祝いを伝える○"].every((x) => dr.indexOf(x) >= 0 && dr.indexOf(x) < 3) && /^お礼.*○$/.test(dr[3]) && dr[4] === "親戚の子への贈り物を決めて送る○", JSON.stringify(dr));
+  t.check("押すとその場で開き、今日のものが先、あとは日の近い順。丸は渡す物・会う予定・用事、daily に同じ題の予定があれば出さない", dr.length === 5 && ["試験の菓子○", "時刻なしの会○", "お祝いを伝える○"].every((x) => dr.indexOf(x) >= 0 && dr.indexOf(x) < 3) && /^お礼.*○$/.test(dr[3]) && dr[4] === "親戚の子への贈り物を決めて送る○", JSON.stringify(dr));
   await page.click("#screen-todo .day-slide:not(.is-peek) .sd-row[data-own='gift'] .check");
   await until(page, () => KN.store.social.list("gifts").some((g) => g.item === "試験の菓子" && g.direction === "given")); await calm(page);
   const gv = await page.evaluate(() => ({ row: !!document.querySelector("#screen-todo .sd-row[data-own='gift']"), say: [...document.querySelectorAll(".toast")].pop().textContent.replace(/\s+/g, " ") }));
