@@ -248,7 +248,7 @@ const touch = (cdp) => async (x, y, dx) => {
   await page.waitForTimeout(1300);
   const frames = await page.evaluate(() => window.__frames);
   const xs = frames.filter((f) => f.x != null).map((f) => f.x);
-  /* social の札どうしは流さない（docs/shopping.md「social の札」）。 */
+  /* social の札どうしは流さない（docs/shopping.md「daily のかご」）。 */
   c.check("価格から戻るとき、買うものはその場で替わる（横に流れない・紙は下がらない・影を持たない）",
     Math.min(...xs) === 0 && frames.every((f) => f.y === 0 && f.sh === "none"), JSON.stringify([Math.min(...xs), frames.filter((f) => f.y || f.sh !== "none").length]));
   const lastF = frames[frames.length - 1];

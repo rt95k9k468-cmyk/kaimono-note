@@ -26,11 +26,11 @@ const { open, checker } = require("./lib");
     await page.waitForTimeout(700);
   };
 
-  /* 買うものは暦なしで入る。日付（題）を押すと月が出る。 */
+  /* 買うものの暦は daily と同じ週／月。週なら日付（題）を押して月に。 */
   for (const id of ["todo", "diet", "list"]) {
     await page.evaluate((i) => KN.app.showScreen(i), id);
     await page.waitForTimeout(700);
-    if (id === "list") { await page.click("#head .js-day-title"); await page.waitForTimeout(700); }
+    if (id === "list" && await page.$("#head .cal.is-week")) { await page.click("#head .js-day-title"); await page.waitForTimeout(700); }
     await swipe(160);
     c.check(`${id}: 先月へめくると題が 8月1日`, (await title()).includes("8月1日"), await title());
     await swipe(-160);

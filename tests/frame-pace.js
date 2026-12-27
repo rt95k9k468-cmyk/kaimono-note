@@ -197,9 +197,9 @@ async function once() {
 
   const out = {};
   const moved = {};
-  await page.evaluate(() => KN.app.showScreen("social"));
+  await page.evaluate(() => KN.app.showScreen("todo"));
   await page.waitForTimeout(800);
-  out[name = "買うものへ"] = await measure(() => tap('#screen-social .sc-nav [data-id="shop"]'));
+  out[name = "買うものへ"] = await measure(() => tap("#screen-todo .wk-cart"));
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(800);
   out[name = "道を開く"] = await measure(() => tap('.tab[data-tab="todo"]'), 1200);

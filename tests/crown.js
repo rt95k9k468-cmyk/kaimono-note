@@ -244,7 +244,7 @@ const { open, checker } = require("./lib");
   });
   t.check("S1：店の札の当たりは 44px", chipHit >= 44, String(chipHit));
   const chip = async (l) => { await page.locator("#screen-list .shop-stores .chip", { hasText: l }).click(); await wait(500); };
-  const left = () => page.$eval('#screen-list .sc-nav [data-id="shop"]', (e) => e.dataset.n);   // 札の右肩の残りの品数
+  const left = () => page.$eval("#screen-list .wk-cart", (e) => e.dataset.n);   // かごの右肩の残りの品数
   const n0 = await left();
   await chip("試しの店A");
   const atA = await names();

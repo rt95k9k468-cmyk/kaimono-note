@@ -862,7 +862,7 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
-  /** やること・買うものは、それぞれの画面が本体。daily は共通の日で、買うものはその日を渡して開く（docs/shopping.md「social の札」）。 */
+  /** やること・買うものは、それぞれの画面が本体。daily は共通の日で、買うものはその日を渡して開く（docs/shopping.md「daily のかご」）。 */
   function toSource(src, day) {
     KN.app.showScreen(src === "todo" ? "todo" : "list");
     if (src !== "todo") KN.head.shopGo(day);

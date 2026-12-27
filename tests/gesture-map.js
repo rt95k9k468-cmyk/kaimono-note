@@ -207,7 +207,7 @@ function hands(page, cdp) {
   const now = () => page.evaluate(() => KN.app.activeScreen());
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(700);
-  const near = { archive: "日記を書く", notes: "新しいノート", todo: "やることを追加", social: "買うもの", diet: "食事を記録" };
+  const near = { archive: "日記を書く", notes: "新しいノート", todo: "やることを追加", social: "贈り物・会った記録", diet: "食事を記録" };
   for (const id of Object.keys(near)) {
     const xs = await holdAt(`.tab[data-tab="${id}"]`);
     c.check(`帯の席の近道（${id}）：四つまで、指に近い下がいちばん使うもの・席は移らない`, xs.length >= 2 && xs.length <= 4 && xs[xs.length - 1] === near[id] && await now() === "archive", xs.join());
@@ -288,7 +288,9 @@ function hands(page, cdp) {
   await undo();
   c.check("お礼も元に戻せる", await got((L, s) => L.get("gifts", s.g).thanks === "none"));
   const logTab = await holdAt('#screen-social .sc-tab[data-id="log"]'); await esc();
-  const goodsTab = await holdAt('#screen-social .sc-tab[data-id="shop"]'); await esc();
+  await page.evaluate(() => KN.app.showScreen("todo")); await page.waitForTimeout(700);
+  const goodsTab = await holdAt("#screen-todo .wk-cart"); await esc();
+  await page.evaluate(() => KN.app.showScreen("social")); await page.waitForTimeout(700);
   c.check("上の札：その面に足す物（面は替わらない）", logTab.join() === "もらった物を記録,あげた物を記録,会ったことを記録,近況を記録" && goodsTab[0] === "買うものを追加" && await page.evaluate(() => KN.app.activeScreen() === "social" && KN.screens.social.face() === "log"), logTab.concat(goodsTab).join());
   await page.evaluate(() => { KN.screens.social.toFace("lists"); KN.screens.social.openList("見本の棚"); }); await page.waitForTimeout(700);
   await holdAt('#screen-social .sc-list .sc-row-hit');
@@ -375,6 +377,9 @@ function hands(page, cdp) {
   /* 買うもの：丸の列をなぞる・すべて・リストから外す */
   await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("list"); }); await page.waitForTimeout(900);
   const LR = "#screen-list .cat-group .item-wrap";
+  /* 暦を畳んで測る（週の暦が出ていると五件目が下の端に入り、なぞると端の自動送りが始まる）。 */
+  await page.evaluate(() => KN.store.setCalPref(null, { shown: false, open: false }));
+  await page.waitForTimeout(700);
   await holdAt(`${LR} .item-name`); await choose("複数を選択");
   await page.keyboard.press("Escape"); await page.waitForTimeout(350);
   c.check("Escape でやめる（印は残らない）", !(await bar()) && !(await page.$(".pick-row, .is-picked")));
@@ -390,6 +395,8 @@ function hands(page, cdp) {
   const three = (await bar()).on;
   await put("touchEnd"); await page.waitForTimeout(200);
   c.check("丸の列をなぞると続けて選べ、戻れば外れる。頁は送られない", five === 5 && three === 3 && (await bar()).on === 3 && await page.evaluate((y) => KN.app.scrollerOf(document.getElementById("screen-list")).scrollTop === y, y0), `${five} ${three}`);
+  await page.evaluate(() => KN.store.setCalPref(null, { shown: true, open: false }));
+  await page.waitForTimeout(700);
   const items = () => page.evaluate(() => KN.store.get().items.map((i) => i.id + (i.checked ? "済" : "") + (i.fav ? "★" : "")).join());
   const i0 = await items();
   await tool("すべて選択");

@@ -15,7 +15,7 @@
    - 虫めがねは共通・窓はタブ側（暦の下）に開き、開いても帯は動かない。
    - 題を押したときの応えはタブごと（やること：週⇄月、daily：月を選ぶ小窓）。
    - 設定は帯ごと押しのける（deck が動き、設定の一枚が帯の上に重なる）。
-   - 買うもの・価格は social の札（docs/shopping.md「social の札」）：予定・リスト・買うもの・価格 のどのあいだも、
+   - 買うもの・価格は social の札（docs/shopping.md「daily のかご」）：予定・リスト・買うもの・価格 のどのあいだも、
      帯も上の札の一行も 0px・流れない。入ったときは暦なし・今日で、題を押すと買ったものの月の暦、もう一度で閉じる
      （全席の段 calPrefs には書かない）。日はこの二画面の中だけ（daily の日は動かない・出て戻れば今日）。
      価格の札は貼りつき、いちばん下の行まで送れる。紙の空白を横に払うと日が動く。
@@ -362,50 +362,60 @@ const { open, checker } = require("./lib");
     && await page.evaluate(() => document.getElementById("head").getBoundingClientRect().left === 0
       && !document.getElementById("deck").style.transform));
 
-  /* ---- 買うもの・価格は social の札：札の一行も帯も、面を替えて 1px も動かない ---- */
+  /* ---- 買うもの・価格は daily のかごから：帯も頭の行もかごも、行き来して 1px も動かない ---- */
   const title = () => page.$eval("#head .js-day-title", (e) => e.textContent.replace(/\s+/g, ""));
   const pref0 = await page.evaluate(() => JSON.stringify(KN.store.calPrefs(null)));
-  /** 札 id を本物のタッチで押し、毎フレームの 帯・札の一行・いまの画面の横ずれ を控える。 */
-  const tab = async (id) => {
+  /** 押して、毎フレームの 帯・頭の行・かご・いまの画面の横ずれ を控える。 */
+  const hop = async (sel) => {
     await page.evaluate(() => {
       const box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(); };
-      /* 札は押すと縮む（:active の scale）。混むと指のあいだに一コマ入るので、縮んでも変わらない 中心と組んだ大きさ で測る。 */
-      const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, e.offsetWidth, e.offsetHeight].map((v) => Math.round(v * 10) / 10).join(); };
       window.__nav = []; window.__on = true;
       const loop = () => {
         if (!window.__on) return;
-        const scr = document.querySelector(".screen.is-active"), nav = scr && scr.querySelector(".sc-nav");
-        window.__nav.push({ head: box(document.getElementById("head")), nav: nav ? [box(nav), ...[...nav.querySelectorAll("[data-id]")].map(mid)].join("|") : "無い",
+        const scr = document.querySelector(".screen.is-active"), row = scr && scr.querySelector(".wk-faces"), cart = row && row.querySelector(".wk-cart");
+        window.__nav.push({ head: box(document.getElementById("head")), nav: row && cart ? [box(row), box(cart)].join("|") : "無い",
           x: scr ? Math.abs(new DOMMatrix(getComputedStyle(scr).transform).m41) : 0 });
         requestAnimationFrame(loop);
       };
       requestAnimationFrame(loop);
     });
     await page.waitForTimeout(60);
-    await tapSel(`.screen.is-active .sc-nav [data-id="${id}"]`);
+    await tapSel(sel);
     await page.waitForTimeout(700);
     return page.evaluate(() => { window.__on = false; const f = window.__nav; return { n: f.length, head: new Set(f.map((x) => x.head)).size, nav: new Set(f.map((x) => x.nav)).size, x: Math.max(...f.map((x) => x.x)),
-      seen: [...new Set(f.map((x) => x.nav))].slice(1).map((v) => [f.findIndex((x) => x.nav === v), f.filter((x) => x.nav === v).length, v, f[0].nav]) }; });   // 違ったコマ：何枚目・何枚・その位置・はじめの位置
+      seen: [...new Set(f.map((x) => x.nav))] }; });
   };
-  const on = () => page.$eval(".screen.is-active .sc-nav", (n) => [...n.querySelectorAll('[aria-pressed="true"]')].map((b) => b.dataset.id).join());
-  await tapSel('.tab[data-tab="social"]');
+  await tapSel('.tab[data-tab="todo"]');
   await page.waitForTimeout(700);
-  for (const [id, scr] of [["lists", "social"], ["shop", "list"], ["prices", "prices"], ["people", "social"], ["prices", "prices"], ["shop", "list"], ["home", "social"]]) {
-    const r = await tab(id);
-    c.check(`札「${id}」：その画面へ・選ばれている・帯も札の一行も動かず、流れない（${r.n}フレーム）`,
-      (await owner()) === scr && (await on()) === id && r.n > 10 && r.head === 1 && r.nav === 1 && r.x === 0, JSON.stringify([await owner(), await on(), r]));
+  for (const [name, sel, scr] of [
+    ["かご", "#screen-todo .wk-cart", "list"], ["価格", '#screen-list .shop-faces [data-face="prices"]', "prices"],
+    ["買うもの", '#screen-prices .shop-faces [data-face="list"]', "list"], ["かご（戻る）", "#screen-list .wk-cart", "todo"],
+  ]) {
+    const r = await hop(sel);
+    c.check(`「${name}」：その画面へ・帯も頭の行もかごも動かず、横に流れない（${r.n}フレーム）`,
+      (await owner()) === scr && r.n > 10 && r.head === 1 && r.nav === 1 && r.x === 0, JSON.stringify([await owner(), r]));
   }
-  c.check("買うもの・価格・social の札は同じ七つ（六つと「…」）・的は 44px 以上", await page.evaluate(() => {
-    const of = (id) => [...document.querySelectorAll(`#screen-${id} .sc-nav [data-id]`)].map((b) => b.textContent.trim() || b.getAttribute("aria-label")).join();
-    const now = [...document.querySelectorAll("#screen-social .sc-nav [data-id]")].map((b) => b.getBoundingClientRect());
-    return of("social") === "予定,記録,人物,リスト,買うもの,価格,その他" && of("list") === of("social") && of("prices") === of("social") && now.every((r) => r.width >= 43.9 && r.height >= 44);
+  c.check("週の面でも、かごは同じ場所", await page.evaluate(async () => {
+    const at = () => { const r = document.querySelector("#screen-todo .wk-cart").getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)}`; };
+    const a = at();
+    KN.screens.todo.toFace("week");
+    await new Promise((r) => setTimeout(r, 500));
+    const b = at();
+    KN.screens.todo.toFace("today");
+    return a === b;
   }));
-  c.check("daily の頭に 買うもの・価格 は無い", await page.evaluate(() => !/買うもの|価格/.test(document.querySelector("#screen-todo .wk-faces").textContent)));
+  c.check("かごと 買うもの｜価格 の的は 44px 以上・social の札は四つと「…」", await page.evaluate(() => {
+    const big = [...document.querySelectorAll("#screen-todo .wk-cart, #screen-list .shop-faces button, #screen-prices .shop-faces button")];
+    const social = [...document.querySelectorAll("#screen-social .sc-nav [data-id]")].map((b) => b.textContent.trim() || b.getAttribute("aria-label")).join();
+    return big.length >= 7 && big.every((b) => { const h = parseFloat(getComputedStyle(b).minHeight) || parseFloat(getComputedStyle(b).height); return h >= 44; })
+      && (!social || social === "予定,記録,人物,リスト,その他");
+  }));
 
-  /* 価格は画面が送る：札は貼りつき、いちばん下の行まで送れる。 */
-  await tab("prices");
+  /* 価格は画面が送る：頭の行は貼りつき、いちばん下の行まで送れる。 */
+  await page.evaluate(() => KN.app.showScreen("prices"));
+  await page.waitForTimeout(700);
   const ground = await page.evaluate(async () => {
-    const head = document.getElementById("head").getBoundingClientRect(), scr = document.getElementById("screen-prices"), nav = scr.querySelector(".sc-nav");
+    const head = document.getElementById("head").getBoundingClientRect(), scr = document.getElementById("screen-prices"), nav = scr.querySelector(".shop-faces");
     const bar = document.getElementById("tabbar").getBoundingClientRect(), y0 = nav.getBoundingClientRect().top;
     scr.scrollTop = scr.scrollHeight;
     await new Promise((r) => setTimeout(r, 200));
@@ -414,26 +424,29 @@ const { open, checker } = require("./lib");
     scr.scrollTop = 0;
     return out;
   });
-  c.check("価格：札は帯のすぐ下で、送っても貼りつく", Math.abs(ground.y0 - ground.headBottom) <= 1 && Math.abs(ground.y1 - ground.y0) <= 1, JSON.stringify(ground));
+  c.check("価格：頭の行は帯のすぐ下で、送っても貼りつく", Math.abs(ground.y0 - ground.headBottom) <= 1 && Math.abs(ground.y1 - ground.y0) <= 1, JSON.stringify(ground));
   c.check("価格のいちばん下の行まで送れる（下の帯より上に出る）", ground.rows >= 20 && ground.canScroll && ground.lastBottom <= ground.barTop + 1, JSON.stringify(ground));
 
-  /* 席：もう一度押すと 予定 へ。よそから押すと最後に居た札へ。 */
-  await tapSel('.tab[data-tab="social"]');
-  await page.waitForTimeout(600);
-  c.check("価格で social の席をもう一度押すと 予定 へ", (await owner()) === "social" && (await on()) === "home", `${await owner()} ${await on()}`);
-  await tab("shop");
+  /* 席：daily を押すと、いつもやること（買うものは残らない）。 */
+  await tapSel('.tab[data-tab="todo"]');
+  await page.waitForTimeout(700);
+  c.check("価格で daily の席を押すと やること へ", (await owner()) === "todo", await owner());
+  await tapSel("#screen-todo .wk-cart");
+  await page.waitForTimeout(700);
   await tapSel('.tab[data-tab="diet"]');
   await page.waitForTimeout(700);
   c.check("買うもの → からだ：買うもの・価格は片づく", await page.evaluate(() => document.getElementById("screen-list").hidden && document.getElementById("screen-prices").hidden));
-  await tapSel('.tab[data-tab="social"]');
+  await tapSel('.tab[data-tab="todo"]');
   await page.waitForTimeout(700);
-  c.check("よその席から social を押すと、最後に居た買うものへ", (await owner()) === "list" && (await on()) === "shop", `${await owner()} ${await on()}`);
+  c.check("よその席から daily を押すと やること（買うものではない）", (await owner()) === "todo", await owner());
+  await tapSel("#screen-todo .wk-cart");
+  await page.waitForTimeout(700);
 
-  /* ---- 題は一段ずつ：暦なし → 週 → 月 → 週（設定で暦を消していても題から戻れる）。買うものは 暦なし ⇄ 月 ---- */
+  /* ---- 題は一段ずつ：暦なし → 週 → 月 → 週（設定で暦を消していても題から戻れる）。買うものは daily と同じ 週 ⇄ 月 ---- */
   c.check("買うものにカテゴリの札の帯は無い",
     await page.evaluate(() => !document.querySelector("#screen-list .js-filter, #screen-list .chip")));
   const cal = () => page.evaluate(() => { const k = document.querySelector("#head .cal"); return !k ? "無い" : k.classList.contains("is-week") ? "週" : "月"; });
-  c.check("買うものは、入ったとき暦なし", (await cal()) === "無い", await cal());
+  c.check("買うものは、入ったとき週の暦", (await cal()) === "週", await cal());
   await tapSel("#head .js-day-title");
   await page.waitForTimeout(700);
   c.check("買うものの題を押すと、買ったものの月の暦（価格へは行かない）", (await cal()) === "月" && (await owner()) === "list", await cal());
@@ -455,15 +468,15 @@ const { open, checker } = require("./lib");
     !!document.querySelector('#head .cal .cal-day.is-here[data-day="2026-09-17"]')));
   await tapSel("#head .js-day-title");
   await page.waitForTimeout(700);
-  c.check("題をもう一度押すと暦は閉じる・ほかの席の段は変わらない", (await cal()) === "無い"
+  c.check("題をもう一度押すと週へ・ほかの席の段は変わらない", (await cal()) === "週"
     && pref0 === await page.evaluate(() => JSON.stringify(KN.store.calPrefs(null))), await cal());
   await tapSel('.tab[data-tab="todo"]');
   await page.waitForTimeout(700);
   c.check("買うもので動かした日は、daily へ持ち出さない", (await title()).includes("9月15日")
     && await page.evaluate(() => KN.screens.todo.day() === "2026-09-15"), await title());
-  await tapSel('.tab[data-tab="social"]');
+  await tapSel("#screen-todo .wk-cart");
   await page.waitForTimeout(700);
-  c.check("戻ると買うものは今日・暦なしから", (await owner()) === "list" && (await title()).includes("9月15日") && (await cal()) === "無い", await title());
+  c.check("戻ると買うものは今日・週から", (await owner()) === "list" && (await title()).includes("9月15日") && (await cal()) === "週", await title());
   for (const id of ["diet", "todo"]) {
     await page.evaluate((i) => KN.store.setCalPref(i, { shown: false, open: false }), id);
     await go(id);

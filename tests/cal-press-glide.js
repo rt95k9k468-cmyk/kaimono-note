@@ -199,7 +199,7 @@ const { open, checker, toShop } = require("./lib");
         JSON.stringify([at, left, w.map((f) => f.p), w.map((f) => f.h)]));
     }
   }
-  // 買うもの（social の札）の題：買ったものの月の暦が、下の画面を押し下げて出る・もう一度で上がって消える
+  // 買うものの題：買ったものの暦が週⇄月に、下の画面を押し下げて開く・もう一度で週へ畳まれる
   await toShop(page);
   await page.waitForTimeout(800);
   for (const step of ["開く", "閉じる"]) {
@@ -211,7 +211,7 @@ const { open, checker, toShop } = require("./lib");
       return { cal: cal ? (cal.classList.contains("is-week") ? "週" : "月") : "無い", ring: cal ? Math.round(Math.abs(r.top - n.top) + Math.abs(r.left - n.left)) : 0, busy: document.getElementById("panes").className };
     });
     c.check(`買うものの題で${step}：下の画面が滑る（一コマで跳ばない）・輪は見ている日の上・何も残さない`,
-      at.cal === (step === "開く" ? "月" : "無い") && between(of(w, "p")) >= 3 && leap(of(w, "p")) < 200 && at.ring <= 3 && !/is-cal/.test(at.busy), JSON.stringify([at, w.map((f) => f.p)]));
+      at.cal === (step === "開く" ? "月" : "週") && between(of(w, "p")) >= 3 && leap(of(w, "p")) < 200 && at.ring <= 3 && !/is-cal/.test(at.busy), JSON.stringify([at, w.map((f) => f.p)]));
   }
   await page.click("#tabbar .tab-todo");
   await page.waitForTimeout(800);
