@@ -57,7 +57,7 @@
   /** 同じ用事が二件以上（年賀状を出す家ぜんぶ・初誕生のお礼など。題と期限が同じ）は一行に。押すと一件ずつの紙、丸でまとめて済に。 */
   function groupRow(xs, H) {
     const s = xs[0], d = dueOf(s), say = S().sayOf(s).text, ns = [...new Set(xs.map((x) => S().subOf(x) || (H.X.fo.houses.find((h) => h.id === x.householdId) || {}).name).filter(Boolean))];
-    const li = F().row({ lead: F().ped(F().kind(s), 40), title: say, sub: ns.length > 2 ? `${ns[0]} ほか${ns.length - 1}件` : ns.join("・"), pill: d && [`${md(d)}まで`, F().near(d, H.t)], end: false,
+    const li = F().row({ lead: F().pedOf(s, 40), title: say, sub: ns.length > 2 ? `${ns[0]} ほか${ns.length - 1}件` : ns.join("・"), pill: d && [`${md(d)}まで`, F().near(d, H.t)], end: false,
       go: () => S().openPlan({ date: d || s.startDate, kind: "due", s, done: false, by: "card", items: xs.map((x) => ({ s: x, date: d, kind: "due", done: false })) }), cls: "sc-act", attrs: { key: s.key, n: String(xs.length) } });
     KN.ui.rowMenu(li, () => KN.socialMenus.plan({ s, by: "card", items: xs.map((x) => ({ s: x })) }));
     return F().dot(li, say, () => S().reactAll(xs));
@@ -123,10 +123,10 @@
 
   const shiftYm = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
-  /** その月の日ごとのもの：行事（季節の手続きも）・自分の予定・済んだ記録（灰）。Map 日 → [{ k 種類の色, past, label, row }]。 */
+  /** その月の日ごとのもの：行事（季節の手続きも）・自分の予定・済んだ記録（灰）。Map 日 → [{ k 種類, who 相手（点の色はその家）, past, label, row }]。 */
   function monthOf(H, m) {
     const at = new Map(), { X, t } = H, put = (d, x) => { if (isDay(d) && d.slice(0, 7) === m) at.set(d, [...(at.get(d) || []), x]); };
-    const own = (x, soon) => { const y = G().say(x, X, soon), it = { k: y.k, past: !soon, label: y.title, row: () => G().rowOf(x, X, { soon, day: false }) };
+    const own = (x, soon) => { const y = G().say(x, X, soon), it = { k: y.k, who: y.ps[0] || y.home, past: !soon, label: y.title, row: () => G().rowOf(x, X, { soon, day: false }) };
       /* 帰省・旅行は、居るあいだの日ぜんぶに。 */
       if (x.kind !== "trip" || !isDay(x.rec.start)) return put(x.date, it);
       const end = isDay(x.rec.end) ? x.rec.end : x.rec.start;
@@ -136,10 +136,10 @@
     G().past(t, { todo: true }).forEach((x) => own(x, false));
     /* 提案は、その月の頭を今日にして引く（過ぎた月・ずっと先の月も出る）。 */
     for (const [d, xs] of W().monthMarks(R().suggestionsOf(S().ruleCtx(), `${m}-01`, { all: true }), m))
-      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, row: () => S().planRow(b, t, X.fo) });
+      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, row: () => S().planRow(b, t, X.fo) });
     return at;
   }
-  /** カレンダー：月の送り → 盤（種類の色の点・二つ以上は件数）→ 選んだ日の行。 */
+  /** カレンダー：月の送り → 盤（相手の家の色の点・二つ以上は件数）→ 選んだ日の行。 */
   function monthPart(H) {
     const now = H.t.slice(0, 7), w = node(html`<div class="sc-cal"></div>`), go = (m) => { ym = m; day = ""; S().render(); };
     ym = ym || now;
@@ -150,8 +150,8 @@
     KN.calGrid.fill(sec, { year: +ym.slice(0, 4), month: +ym.slice(5) - 1, here: day, pick: (k) => { ym = k.slice(0, 7); day = k; S().render(); },
       mark: (k, out) => {
         const xs = out ? [] : at.get(k) || [], seen = new Set();
-        const dots = xs.filter((x) => { const id = (x.past ? "-" : "") + x.k; return !seen.has(id) && seen.add(id); }).slice(0, 3);
-        return { html: dots.map((x) => `<i class="sc-pin${x.past ? " is-past" : ""}" data-k="${x.k}"></i>`).join("") + (xs.length > 1 ? `<i class="sc-pin-n">${xs.length}</i>` : ""),
+        const dots = xs.map((x) => ({ ...x, ink: F().inkOf(x.who, H.X.fo) })).filter((x) => !seen.has(x.ink) && seen.add(x.ink)).slice(0, 3);
+        return { html: dots.map((x) => `<i class="sc-pin${x.past ? " is-past" : ""}" data-k="${x.k}"${x.ink ? ` data-ink="${x.ink}"` : ""}></i>`).join("") + (xs.length > 1 ? `<i class="sc-pin-n">${xs.length}</i>` : ""),
           label: xs.map((x) => " " + x.label).join("") };
       } });
     const d = new Date(day + "T00:00:00Z"), xs = at.get(day) || [];
@@ -266,7 +266,7 @@
     const body = node(html`
       <div class="sc-add">
         <label class="field">${KN.ui.line("js-text", was, "done", 'placeholder="ひとこと" aria-label="ひとこと"')}</label>
-        <div class="sc-add-grid">${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${icon(ico)}<span>${l}</span></button>`)}</div>
+        <div class="sc-add-grid">${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${F().pic(ico)}<span>${l}</span></button>`)}</div>
       </div>
     `);
     const foot = node(html`

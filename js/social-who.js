@@ -191,10 +191,10 @@
   /* 札の絵：名のままでは当たらないもの・同じ絵になるものは、引き当ての言葉を替える（絵は todo の絵そのもの）。 */
   const ART = { 出産: "赤ちゃん", 入園入学: "ランドセル", 新築: "引っ越し", 快気: "退院", 法事: "お墓", お中元: "すいか", お歳暮: "みかん", お年賀: "鏡餅", 初誕生: "ケーキ", 七五三: "千歳飴", 節句: "団子", 長寿: "メダル", 敬老の日: "花束", 父の日: "ネクタイ", お土産: "旅行", お下がり: "シャツ", もてなし: "食事",
     妊娠: "母子手帳", 訃報: "お悔やみ", "入園・入学": "ランドセル", お世話になった: "感謝" };
-  const draw = (label) => { const a = label !== "その他" && KN.screens.todo.artOf(ART[label] || label); return a ? KN.util.raw(String(a)) : icon("more"); };
-  /** 絵の札で一つ選ぶ欄（きっかけ・近況の種類）。items … [{ id, label }]。top（よく使う id。八つまで）を渡せば、残りは「すべて見る」の一枚（題は title）。must でなければ、もう一度押すと外れる。 */
+  const draw = (label) => (label === "その他" || !KN.screens.todo.artOf(ART[label] || label) ? icon("more") : F().pic(ART[label] || label));
+  /** 絵の札で一つ選ぶ欄（きっかけ・近況の種類）。items … [{ id, label, ico 絵の名（無ければ label から）}]。top（よく使う id。八つまで）を渡せば、残りは「すべて見る」の一枚（題は title）。must でなければ、もう一度押すと外れる。 */
   function plates(host, items, { get, set, top, must, title }) {
-    const plate = (x, go) => { const b = node(html`<button type="button" class="sc-occ" data-id="${x.id}" aria-pressed="${String(get() === x.id)}">${draw(x.label)}<span>${x.label}</span></button>`); b.addEventListener("click", () => { set(!must && get() === x.id ? null : x.id); KN.motion.fire("select"); go(); }); return b; };
+    const plate = (x, go) => { const b = node(html`<button type="button" class="sc-occ" data-id="${x.id}" aria-pressed="${String(get() === x.id)}">${x.ico ? F().pic(x.ico) : draw(x.label)}<span class="${/^[ァ-ー]{6,}$/.test(x.label) ? "is-long" : ""}">${x.label}</span></button>`); b.addEventListener("click", () => { set(!must && get() === x.id ? null : x.id); KN.motion.fire("select"); go(); }); return b; };
     const wall = (xs, go) => { const w = node(html`<div class="sc-occs"></div>`); w.append(...xs.map((x) => plate(x, go))); return w; };
     const paint = () => { const id = get(), best = top && new Set(top.includes(id) || !id ? top : [...top.slice(0, 7), id]);
       const all = !id || items.some((x) => x.id === id) ? items : [{ id, label: id }, ...items];   // 前に入れた、いまは無い名も出す

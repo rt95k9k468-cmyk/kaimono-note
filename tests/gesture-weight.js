@@ -459,7 +459,8 @@ const { open, checker, toShop } = require("./lib.js");
   if (q) { await T("touchEnd"); await wait(600); }
   c.check("ノートの行：押さえたまま出た小窓を、なぞって選べる", !!nt && nt.n > 1 && ntOver.over === 0 && (await menu()).n === 0, JSON.stringify({ q, nt, ntOver }));
 
-  /* 運ばない一覧：週の面の一行と、人の行。離したあとの click で紙や頁が開かない。 */
+  /* 運ばない一覧：週の面の一行と、人の顔。離したあとの click で紙や頁が開かない。 */
+  const FACE = "#screen-social .sc-people .sc-faces [data-id]";
   await tp.evaluate(() => {
     KN.store.addTodo({ title: "押さえる予定", due: KN.util.todayKey(), time: "10:00", minutes: 30 });
     KN.store.social.add("people", { displayName: "見本の人", groups: ["友人"], contacts: [{ kind: "mail", value: "a@example.com" }] });
@@ -478,7 +479,7 @@ const { open, checker, toShop } = require("./lib.js");
   const line = await press1(await tp.evaluate(() => { const e = [...document.querySelectorAll("#screen-todo .wk-ev")].find((x) => x.textContent.includes("押さえる予定") && x.getClientRects().length), r = e && e.getBoundingClientRect(); return r && { x: r.x + 60, y: r.y + r.height / 2 }; }));
   await tp.evaluate(() => document.querySelector('#screen-todo .wk-faces [data-face="today"]').click()); await wait(500);
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
-  const who = await press1(await spotOf("#screen-social .sc-row-hit"));
+  const who = await press1(await spotOf(FACE));
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
   await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
   await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
@@ -496,7 +497,7 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
   const price = await press1(await spotOf("#screen-prices .product-wrap"));
   c.check("価格の行も、押さえたままで小窓が出て残る", !!price && price.n > 1 && price.stays === 1 && !price.sheets, JSON.stringify(price));
-  c.check("運ばない一覧（週の一行・人の行）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・今日会った・会う予定を追加・贈り物を記録・話すことを追加・近況を記録・編集"
+  c.check("運ばない一覧（週の一行・人の顔）も、押さえたままで小窓が出て残る", !!line && line.n > 2 && line.stays === 1 && !line.sheets && !!who && who.stays === 1 && who.say === "メール・今日会った・会う予定を追加・贈り物を記録・話すことを追加・近況を記録・編集"
     && !upped, JSON.stringify({ line, who, upped }));
 
   /* 時刻の車輪：離すと一段でぴったり行に着く・触れれば止まる・回っている途中で決めても行き先の値。 */
@@ -541,16 +542,16 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { document.querySelector("#kb-try").remove(); if (window.__vv) Object.defineProperty(window, "visualViewport", window.__vv); else delete window.visualViewport; }); await wait(200);
   c.check("打っている最中：読み返す指では しまわず、鍵盤の上の端まで来たら しまう", kb0.kb && kb0.on && kb1.on && !kb2.on, JSON.stringify({ kb0, kb1, kb2 }));
 
-  /* 奥へ入った行は沈んだまま待ち、払って戻るあいだも見え、戻ればすっと消える（設定と同じ）。 */
+  /* 奥へ入った顔は縮んだまま待ち、払って戻るあいだも見え、戻ればすっと元の大きさ（設定の行と同じ）。 */
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); window.__came = 0; new MutationObserver((ms) => ms.forEach((m) => { if (m.target.classList && m.target.classList.contains("is-came")) window.__came++; })).observe(document.querySelector("#screen-social"), { subtree: true, attributes: true, attributeFilter: ["class"] }); }); await wait(700);
-  const sunk = () => tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row.is-went")].map((e) => `${e.closest(".sc-ghost") ? "後ろ" : "前"}:${e.querySelector(".sc-row-text").textContent.trim()}:${getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)"}`).join("|"));
-  const kid = await spotOf('#screen-social .sc-row-hit:has(.sc-row-text)');
-  const kidName = await tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row-hit")].find((e) => e.getClientRects().length).querySelector(".sc-row-text").textContent.trim());
+  const sunk = () => tp.evaluate(() => [...document.querySelectorAll("#screen-social .is-went")].map((e) => `${e.closest(".sc-ghost") ? "後ろ" : "前"}:${e.dataset.id}:${getComputedStyle(e).scale !== "none"}`).join("|"));
+  const kid = await spotOf(FACE);
+  const kidId = await tp.evaluate((s) => [...document.querySelectorAll(s)].find((e) => e.getClientRects().length).dataset.id, FACE);
   await T("touchStart", kid); await wait(60); await T("touchEnd"); await wait(120); const goes = await sunk(); await wait(900);
   const mid0 = { x: 90, y: 520 }, mid1 = { x: 300, y: 524 };
   await T("touchStart", mid0); await trail(mid0, mid1); await wait(80); const drags = await sunk(); await T("touchEnd"); await wait(900);
-  const rests = await tp.evaluate(() => ({ came: window.__came, left: document.querySelectorAll("#screen-social .sc-row:is(.is-went, .is-came)").length, up: !!document.querySelector("#screen-social .js-up") }));
-  c.check("social：奥へ入った行は沈んで待ち、払って戻るあいだも見え、戻ればすっと消える", goes === `後ろ:${kidName}:true` && drags === `後ろ:${kidName}:true` && rests.came > 0 && !rests.left && !rests.up, JSON.stringify({ kidName, goes, drags, rests }));
+  const rests = await tp.evaluate(() => ({ came: window.__came, left: document.querySelectorAll("#screen-social :is(.is-went, .is-came)").length, up: !!document.querySelector("#screen-social .js-up") }));
+  c.check("social：奥へ入った顔は縮んで待ち、払って戻るあいだも見え、戻ればすっと元の大きさ", goes === `後ろ:${kidId}:true` && drags === `後ろ:${kidId}:true` && rests.came > 0 && !rests.left && !rests.up, JSON.stringify({ kidId, goes, drags, rests }));
 
   /* 日を選ぶ小窓：横に払えば隣の月が指についてきてめくれ、途中で戻せばそのまま。続けて払え、日は選ばれず、小窓の高さは変わらない。 */
   await tp.evaluate(() => { KN.app.showScreen("todo"); window.__day = []; window.__cal = KN.ui.popCalendar(document.querySelector("#head button") || document.body, { value: "2026-12-14", onPick: (k) => window.__day.push(k) }); }); await wait(600);
@@ -718,11 +719,11 @@ const { open, checker, toShop } = require("./lib.js");
     c.check("social の ‹ も同じ（一覧の長押しと重ならず、小窓は一つ）", road === "見本の道/人物 1", road);
   }
 
-  /* 面が替わったばかりの、同じ所への素早い二度目は、押したことにしない（純正は、面が替わるあいだ押せない）。人の行の二度押しが
+  /* 面が替わったばかりの、同じ所への素早い二度目は、押したことにしない（純正は、面が替わるあいだ押せない）。人の顔の二度押しが
      頁の「電話」に、× の二度押しが下の一覧の札に落ちていた。 */
   {
     await tp.evaluate(() => { window.__on = []; window.addEventListener("click", (e) => { const b = e.target.closest("a[href], button"); if (e.target.closest('a[href]:not([href^="#"])')) e.preventDefault(); if (e.isTrusted) window.__on.push(b && b.getAttribute("href") ? b.getAttribute("href").split(":")[0] : "押"); }, true);
-      const L = KN.store.social; for (let i = 0; i < 30; i++) L.add("people", { displayName: "見本の列" + i, groups: ["友人"], contacts: [{ kind: "tel", value: "000-0000-0000" }] }); });
+      const L = KN.store.social; for (let i = 0; i < 150; i++) L.add("people", { displayName: "見本の列" + i, groups: ["友人"], contacts: [{ kind: "tel", value: "000-0000-0000" }] }); });
     const hits = () => tp.evaluate(() => window.__on.splice(0).join()), press = async (p, gap = 0) => { await T("touchStart", p); await wait(40); await T("touchEnd"); await wait(gap); };
     const twice = async (p, gap = 110) => { await hits(); await press(p, gap); await press(p, 900); return hits(); };
     const now = () => tp.evaluate(() => [document.querySelectorAll(".sheet.is-open").length, document.querySelectorAll("#screen-settings .set-layer").length, KN.app.activeScreen(), /INPUT|TEXTAREA/.test(document.activeElement.tagName) ? "欄" : "-"].join(" "));
@@ -733,9 +734,9 @@ const { open, checker, toShop } = require("./lib.js");
     c.check("行・紙の × を素早く二度押しても、二度目は開いた紙の欄にも、下の一覧の札にも落ちない", l1.startsWith("押 1 ") && l1.endsWith("list -") && l2.startsWith("押 0 ") && l2.endsWith("list -"), JSON.stringify([l1, l2]));
 
     await seat("social"); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(700);
-    const ps = await tp.evaluate(() => [...document.querySelectorAll("#screen-social .sc-row-hit")].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }).filter((q) => q.y > 200 && q.y < innerHeight - 90));
+    const ps = await tp.evaluate((s) => [...document.querySelectorAll(s)].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }).filter((q) => q.y > 200 && q.y < innerHeight - 90), FACE);
     const calls = []; for (const q of ps.slice(0, 5)) { calls.push(await twice(q, 90)); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(500); }
-    c.check("人の行を素早く二度押しても、頁の「電話」には落ちない", ps.length > 3 && calls.every((x) => x === "押" || x === ""), JSON.stringify(calls));
+    c.check("人の顔を素早く二度押しても、頁の「電話」には落ちない", ps.length > 3 && calls.every((x) => x === "押" || x === ""), JSON.stringify(calls));
 
     await seat("settings"); await tp.evaluate(() => KN.screens.settings.goTo([{ id: "" }, { id: "keep" }, { id: "device" }, { id: "dropbox" }])); await wait(700);
     const up = await spotOf("#screen-settings .set-layer:last-child .set-back"), s1 = [await twice(up), (await now()).split(" ")[1]].join(" ");
@@ -761,7 +762,7 @@ const { open, checker, toShop } = require("./lib.js");
     c.check("流れている一覧を止めた指を休めても、小窓は出ない", flows && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([flows, f0, f1, f2, rest]));
 
     await tp.evaluate(() => { window.__put = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (x) => { window.__put.push(x); return Promise.resolve(); } } }); KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(300);
-    const who = await tp.evaluate(() => { const e = [...document.querySelectorAll("#screen-social .sc-row-hit")].find((x) => /見本の列/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; }); await wait(300);
+    const who = await tp.evaluate((s) => { const e = [...document.querySelectorAll(s)].find((x) => /見本の列/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, FACE); await wait(300);
     await press(who, 900); const tel = await spotOf('#screen-social .sc-reach-b[href^="tel:"]'); await hits();
     await T("touchStart", tel); await wait(900); const label = await tp.evaluate(() => [...document.querySelectorAll(".note-pop.is-open .note-pop-item")].map((e) => e.textContent.trim()).join("/")); await T("touchEnd"); await wait(200);
     await press(await spotOf(".note-pop.is-open .note-pop-item"), 400); const put = [await hits(), await tp.evaluate(() => window.__put.join())].join(" "); await press(tel, 200);

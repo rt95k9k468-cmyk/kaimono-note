@@ -284,7 +284,7 @@
   /** 結びの顔：相手（一人目）・家・行事の絵。何も選んでいなければ null。 */
   function faceOf(link) {
     const ln = link && KN.store.todoLink({ social: link }), X = ln && kit(), x = ln && (X.P.get(ln.personIds[0]) || X.fo.houses.find((h) => h.id === ln.householdId));
-    return x ? F().face(x, 24, X.fo) : ln && aboutName(ln) ? F().ped(F().kind(ln.about.split("|")[0]), 24) : null;
+    return x ? F().face(x, 24, X.fo) : ln && aboutName(ln) ? F().pedOf(ln.about.split("|")[0], 24) : null;
   }
   /** 結びの字：相手 → 家 → 行事。 */
   function nameOf(link) {

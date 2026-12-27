@@ -35,8 +35,22 @@
   for (const [k, [, ids]] of Object.entries(KIND)) for (const id of ids.split(" ")) BY[id] = k;
   /** 種類：gift・letter・kid・meet・cele・misc。s は予定（cardId・giftId）か cardId。 */
   const kind = (s) => (s && s.giftId ? "gift" : /^kid\./.test((s && s.cardId) || s || "") ? "kid" : BY[String((s && s.cardId) || s || "").split(".").pop()] || "misc");
-  /** 種類の絵（34・40・60）。ico を渡せば種類の絵の代わりに（"<" で始まれば絵そのもの）。 */
-  const ped = (k, size, ico) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${ico && ico[0] === "<" ? KN.util.raw(ico) : KN.util.icon(ico || (KIND[k] || KIND.misc)[0])}</span>`);
+  /* social の物・行い・行事の絵は影絵（js/icons-todo.js と品物の絵）。線の絵（icon）は押す口だけに使う。
+     FILL … 線の絵の名 → 影絵の名。PICS … 行事のカード（id の終わり）→ 影絵の名か、todo の絵を引く言葉。 */
+  const FILL = { gift: "giftBox", "hand-gift": "handHeart", "users-three": "people", "map-pin": "mapPin", "envelope-simple": "envelopeLetter", sprout: "backpack", calendar: "calendarCheck", chat: "chatReply", check: "checklist", list: "memoNote",
+    notes: "memoNote", phone: "phoneRing", quote: "chatReply", tray: "inboxTray", clock: "alarmClock", lock: "key", thought: "meeting", trend: "wallet", numbers: "tag", steps: "photoStack", sparkles: "robot", route: "question", download: "doc", "user-plus": "person",
+    drink: "mug", meal: "mealOut", snack: "shopBag", sun: "park" }, PICS = {};
+  for (const [w, ids] of Object.entries({ coins: "otoshidama", 豆まき: "setsubun", 団子: "hinamatsuri hatsuzekku-hina", 魚: "tango hatsuzekku-tango", backpack: "nyugaku-iwai shinnendo randoseru shugakuji enrollment", pray: "higan-haru higan-aki yakudoshi jusanmairi pregnancy-obi",
+    handHeart: "nendomatsu gift-received stay", 花束: "hahanohi keiro", ネクタイ: "chichinohi", すいか: "ochugen", みかん: "oseibo", suitcase: "kisei-bon kisei-nenmatsu", school: "hoikusho daredemo", クリスマス: "christmas", tidyBox: "tanaoroshi", 誕生日: "birthday hatsutanjo",
+    syringe: "vaccine-1y pregnancy-rsv", hospital: "kenshin-18m kenshin-3y kenshin-5y hospital pregnancy-bunben", 千歳飴: "shichigosan", chart: "kodomo-nisa", 花火: "seijin hatachi", doc: "hatachi-nenkin parent-65 parent-70 parent-75", medal: "choju", 赤ちゃん: "birth pregnancy-leave pregnancy",
+    ring: "marriage wedding parents-25 parents-50", lotus: "death memorial hatsubon", home: "moving", phoneRing: "keep-in-touch", study: "juken", gradCap: "hakama", bill: "furusato" })) for (const id of ids.split(" ")) PICS[id] = w;
+  /** 影絵一つ（svg）。x は影絵の名・線の絵の名・言葉・svg そのもの。当たらなければ線の絵。 */
+  const pic = (x) => { const n = FILL[x] || x, s = x[0] === "<" ? x : KN.iconsTodo.byKey(`do-${n}`) || KN.screens.todo.artOf(n); return s ? KN.util.raw(String(s)) : KN.util.icon(x); };
+  /** 行事の絵の名（予定か cardId）。 */
+  const picOf = (s) => (s && s.giftId ? "handHeart" : PICS[String((s && s.cardId) || s || "").split(".").pop()] || KIND[kind(s)][0]);
+  /** 種類の絵（34・40・60）。x を渡せば種類の絵の代わりに（pic）。pedOf は行事そのものの絵で。 */
+  const ped = (k, size, x) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${pic(x || (KIND[k] || KIND.misc)[0])}</span>`);
+  const pedOf = (s, size) => ped(kind(s), size, picOf(s));
 
   let io = null;
   const seen = () => io || (io = new IntersectionObserver((list) => list.forEach((e) => {
@@ -58,12 +72,13 @@
     if (I()) I().look(el.dataset.photo).then((v) => put(el, v));
   }
 
+  /** 人か家の記録の、家の色の番号（無ければ ""）。 */
+  const inkOf = (x, o) => colorOf(x && (x.householdId !== undefined ? x.householdId : String(x.id || "").startsWith("lh") ? x.id : null), o.people, o.houses);
   /** 顔。x は人か家の記録、size は 24・40・56・76・120（近いものへ）。opts.houses・opts.people は並べるときに一度引いて渡す。 */
   function face(x, size, opts) {
     const o = opts || {};
     const s = SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a), 40);
-    const hid = x && (x.householdId !== undefined ? x.householdId : String(x.id || "").startsWith("lh") ? x.id : null);
-    const c = colorOf(hid, o.people, o.houses);
+    const c = inkOf(x, o);
     const el = node(html`<span class="sc-face" data-size="${s}" aria-hidden="true"><b>${initialOf(x && maskLabel(x.id) ? { name: maskLabel(x.id) } : x)}</b></span>`);
     if (c) el.dataset.ink = c;
     const id = x && x.photo && x.photo.id;
@@ -165,7 +180,7 @@
 
   /** 行（AUDIT A2「行の文法」）：左（顔・絵か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
       丸薬（pill：節か [字, 色]、その並び）は右に置かず副の行へ（右に積むと 390px・特大の字で題が割れる）。go を渡すと押せる（無ければ div）。li を返す。 */
-  const bits = (s) => (typeof s === "string" && s.includes("・") ? s.split("・").map((x, i, a) => html`<span class="sc-bit">${x}${i < a.length - 1 ? "・" : ""}</span>`) : s);   // 折り返すなら「・」で（名や場所の途中で割らない）
+  const bits = (s) => (typeof s === "string" && s.includes("・") ? s.split("・").map((x, i) => html`<span class="sc-bit">${i ? html`<i>・</i>` : ""}${x}</span>`) : s);   // 折り返すなら「・」の前で（名や場所の途中で割らない。行の頭に来た「・」は css が切り落とす）
   function row({ lead, title, sub, pill: pl, end, go, cls, attrs }) {
     const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${bits(sub)}</span>` : ""}</span></button></li>`);
     let hit = li.firstChild;
@@ -271,5 +286,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { SIZES, KIND, colorOf, initialOf, kind, ped, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
+  KN.socialFace = { SIZES, KIND, colorOf, inkOf, initialOf, kind, pic, picOf, ped, pedOf, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();

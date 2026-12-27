@@ -84,7 +84,8 @@
   /** 一件の字と絵：{ k 種類の色, ico, title, sub, pill, ps 相手, act 一語, amt 額 }。soon は これから の言い方。daily も同じ字を使う。 */
   function say(x, X, soon) {
     if (x.kind === "todo") return Z().say(x, X);
-    const r = x.rec, act = (ACTS[x.kind === "gift" ? r.direction : x.kind] || [])[1] || "", ps = whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), out = (k, ico, title, sub, pill, more) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps, act, ...more });
+    const r = x.rec, act = (ACTS[x.kind === "gift" ? r.direction : x.kind] || [])[1] || "", whole = X.me && r.householdId && !(r.personIds || []).length, ps = whole ? [] : whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean);
+    const out = (k, ico, title, sub, pill, more) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps, act, home: whole ? X.fo.houses.find((h) => h.id === r.householdId) : null, ...more });   // 人の頁でも、家ぐるみの一件は家の顔（残りの家族の顔にしない）
     if (x.kind === "meet") {
       const who = whoSay(r.personIds, X), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
       return out("meet", "users-three", r.summary || `${who && `${who}と`}${soon ? "会う" : "会った"}`, [r.time, r.summary && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
@@ -136,15 +137,15 @@
   function rowOf(x, X, o) {
     const soon = o && o.soon, todo = x.kind === "todo";
     if (todo && soon) return Z().row(x, X, o);
-    const y = soon && say(x, X, true), li = soon ? F().row({ lead: F().ped(y.k, 34, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill, end: faceOf(y.ps, X), go: () => openOf(x), attrs: { kind: x.kind, id: x.id } }) : recRow(x, X, o);
+    const y = soon && say(x, X, true), li = soon ? F().row({ lead: F().ped(y.k, 34, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill, end: faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), go: () => openOf(x), attrs: { kind: x.kind, id: x.id } }) : recRow(x, X, o);
     KN.ui.rowMenu(li, () => (todo ? KN.screens.todo.rowMenu(x.id, li) : KN.socialMenus.fact(x, li)));
     return li;
   }
   /** 記録の一行：左に相手の顔（人の頁と相手の無いものは種類の絵）、題、副は 絵と一語（もらった・会った…。題が言えば絵だけ）から、右に額と日。go は押した先。 */
   function recRow(x, X, { go, day } = {}) {
-    const y = say(x, X), face = !X.me && faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), pic = y.ico && KN.util.icon(y.ico);
+    const y = say(x, X), face = !X.me && faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), pic = F().pic(y.ico || F().picOf({ anniv: "anniv.wedding", death: "event.death" }[x.kind] || `event.${x.rec.kind}`));
     const act = y.act && !y.title.includes(y.act) ? html`<b>${y.act}</b>` : "";
-    return F().row({ lead: face || F().ped(y.k, 40, y.art || y.ico), title: y.title, sub: (face && pic) || act || y.sub ? html`<span class="sc-act-w">${face ? pic || "" : ""}${act}</span> ${F().bits(y.sub)}` : "",
+    return F().row({ lead: face || F().ped(y.k, 40, y.art || String(pic)), title: y.title, sub: face || act || y.sub ? html`<span class="sc-act-w">${face ? pic : ""}${act}</span> ${F().bits(y.sub)}` : "",
       pill: y.pill, end: F().side(y.amt, day !== false && x.date), go: go || (() => openOf(x)), cls: "is-rec", attrs: { kind: x.kind, id: x.id, date: x.date || "", ...(x.kind === "gift" ? { dir: x.rec.direction } : {}) } });
   }
 

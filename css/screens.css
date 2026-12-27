@@ -1254,9 +1254,12 @@
 .set-row:is(:active, .is-act) { background: var(--press-sink); transition-delay: var(--m-press); transition-duration: 0s; }
 /* 奥へ入った行は沈んだまま待ち、戻ると、すっと戻る（screen-settings.js・screen-social.js の sinkRow／riseRow）。
    :not(#_) … social の一行目の地を消す決め（.sc-row:first-child）に負けないため。 */
-:is(.set-layer :is(.set-row, .row), #screen-social .sc-row).is-went:not(#_) { background-color: var(--press-sink); }
-:is(.set-layer :is(.set-row, .row), #screen-social .sc-row).is-came { animation: kn-came var(--m-push) var(--ease-in); }
+:is(.set-layer :is(.set-row, .row), #screen-social :is(.sc-row, .sc-hh-h)).is-went:not(#_) { background-color: var(--press-sink); }
+:is(.set-layer :is(.set-row, .row), #screen-social :is(.sc-row, .sc-hh-h)).is-came { animation: kn-came var(--m-push) var(--ease-in); }
 @keyframes kn-came { from { background-color: var(--press-sink); } }
+#screen-social :is(.sc-fam, .sc-faces button).is-went { scale: var(--press-dot); }   /* 顔のタイルは、縮んだまま待つ */
+#screen-social :is(.sc-fam, .sc-faces button).is-came { animation: kn-face-came var(--m-push) var(--ease-in); }
+@keyframes kn-face-came { from { scale: var(--press-dot); } }
 @media (hover: hover) {
   .set-row:hover { background: var(--c-surface-2); }
 }
@@ -5344,7 +5347,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(div, h3).sc-hh-h { cursor: auto; }
 .sc-hh-h > b { flex: none; max-width: 60%; }
 #screen-social .sc-hh-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--c-text-2); text-align: end; }
-#screen-social .sc-hh-h > .sc-chev { margin-inline-start: auto; }
+#screen-social .sc-hh-h > .sc-chev { display: grid; margin-inline-start: auto; }
 #screen-social .sc-hh-next + .sc-chev { margin-inline-start: calc(-1 * var(--sp-2)); }
 /* 行の文法（AUDIT A2）：右は一つだけ。丸薬・向きの字・小さなボタンは副の行に並べる（右に置くと 390px・特大の字で題が割れる）。 */
 :is(#screen-social, .sc-plan) .has-pill .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: var(--sp-1) var(--sp-2); }
@@ -5354,8 +5357,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-more > summary { color: var(--c-text-2); }
 /* 種類の絵は左の列に墨で。盤の点は刷り色の四角。 */
 #screen-social .sc-month .cal-dots { gap: 3px; }
-#screen-social .sc-pin { flex: none; inline-size: 7px; block-size: 7px; background: var(--c-fig); }
-#screen-social .sc-pin.is-past { background: var(--c-text-3); }
+#screen-social .sc-pin { flex: none; inline-size: 8px; block-size: 8px; background: var(--face, var(--c-text-3)); }
 #screen-social .sc-pin-n { font-style: normal; font-family: var(--font-num); font-size: var(--fs-xs); line-height: 1; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-ped { flex: none; display: grid; place-items: center start; inline-size: var(--col); block-size: 40px; color: var(--c-text); }
 :is(#screen-social, .sc-plan) .sc-ped svg { width: var(--ico-col); height: var(--ico-col); }
@@ -5385,7 +5387,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-faces button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-md); line-height: 1.35; text-align: start; word-break: keep-all; overflow-wrap: anywhere; cursor: var(--cur); }
 .sc-faces .sc-face { margin-block-end: 6px; }
-.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); }
+.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); margin-inline-end: calc(-1 * var(--sp-2)); }   /* 四字の名は、隣との間まで使って一行に */
 .sc-faces small { font-size: var(--fs-sm); color: var(--c-text-2); }
 .sc-split .sc-faces [aria-current="true"] .sc-face { outline: 2px solid var(--c-sel); outline-offset: 2px; }
 /* 選ぶ欄のタイル：選んだ人は、顔に墨の縁と ✓、名は太く。 */
@@ -5419,6 +5421,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-occs { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(70px * var(--fs-k)), 1fr)); gap: 2px; }
 .sc-occ { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; padding: var(--sp-2) 0; border: 0; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font: inherit; font-size: var(--fs-sm); line-height: var(--lh-tight); text-align: center; cursor: var(--cur); }
 .sc-occ svg { width: var(--ico-col); height: var(--ico-col); }
+.sc-occ > .is-long { font-size: var(--fs-xs); letter-spacing: -.04em; white-space: nowrap; }   /* 折る所の無いカタカナの長い名（テイクアウト） */
 .sc-occ:active { scale: var(--press-dot); }
 .sc-occ[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* 連絡のボタン（電話・メッセージ・メール・LINE・地図）：丸の絵と小さな字。 */
@@ -5463,7 +5466,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-h { display: flex; align-items: baseline; gap: var(--sp-2); margin: 0 0 var(--sp-2); font: var(--fw-bold) var(--fs-xl)/1.3 var(--font); color: var(--c-text); }
 #screen-social .sc-h .sc-n { font: 500 var(--fs-row)/1 var(--font-num); color: var(--c-text-2); }
 /* 「すべて見る ›」：44px は上下へはみ出させる。 */
-#screen-social .sc-h-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin: -12px 0 -12px auto; padding: 0 0 0 var(--sp-3);
+#screen-social .sc-h-link { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -12px 0 -12px auto; padding: 0 0 0 var(--sp-3);
   border: 0; background: none; color: var(--c-ink); font: var(--fw-bold) var(--fs-md) var(--font); cursor: var(--cur); }
 #screen-social .sc-h-link + .sc-h-link { margin-inline-start: 0; }
 #screen-social .sc-h-link svg { width: var(--ico-sm); height: var(--ico-sm); }
@@ -5477,8 +5480,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-chev svg { width: var(--ico-sm); height: var(--ico-sm); color: var(--c-text-3); }
 :is(#screen-social, .sc-plan) .sc-row-main .sc-tag { margin: 0; }
 /* 一覧の行の次の準備：いつも一行分をとって、行の終わりに（後から足る「あと◯日」より下）。 */
-:is(#screen-social, .sc-plan) .sc-next { order: 1; width: 100%; min-width: 0; display: flex; gap: var(--sp-2); font-size: var(--fs-md); color: var(--c-text-2); }
-:is(#screen-social, .sc-plan) .sc-next > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#screen-social, .sc-plan) .sc-next { order: 1; width: 100%; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); font-size: var(--fs-md); color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-next-by { flex: none; }
 :is(#screen-social, .sc-plan) .sc-next-by[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
 /* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。日付と題は同じ基線に乗る。 */
@@ -5562,11 +5564,11 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-place-box img { position: absolute; inset: 0 auto auto 0; max-width: none; user-select: none; }
 /* 顔（social-face.js）：写真か頭文字。家の色（data-ink。色が「曜日」のときだけ）で塗り、家の無い人は灰。 */
 .sc-face { --f: 40px; flex: none; display: inline-grid; place-items: center; inline-size: var(--f); block-size: var(--f);
-  overflow: hidden; background: var(--c-surface-2); color: var(--c-text-2); font: var(--fw-bold) calc(var(--f) * .42) / 1 var(--font); }
+  overflow: hidden; background: var(--face, var(--c-surface-2)); color: var(--face-on, var(--c-text-2)); font: var(--fw-bold) calc(var(--f) * .42) / 1 var(--font); }
 :is(#screen-social, .sc-plan) .sc-row-hit > :is(.sc-face, .sc-mix):first-child { margin-inline-end: calc(var(--col) - var(--f)); }
 :is(#screen-social, .sc-plan) .sc-dayg .sc-row-hit > :is(.sc-face, .sc-mix) { --f: 36px; margin-inline-start: var(--sp-2); }
 .sc-face img { inline-size: 100%; block-size: 100%; object-fit: cover; }
-:root[data-accent^="d"] :is(#screen-social, .sheet) .sc-face[data-ink]:not(.has-photo) { background: var(--c-primary-fill); color: var(--c-text-on); }
+:root[data-accent^="d"] :is(#screen-social, .sheet) :is(.sc-face, .sc-pin)[data-ink]:not(.has-photo) { --face: var(--c-primary-fill); --face-on: var(--c-text-on); }
 /* 何人もの顔：一つの升を割る。二人は左右、三人は左を縦に通す、四人からは田の字。 */
 .sc-mix { --f: 40px; flex: none; display: grid; grid: 1fr / 1fr 1fr; gap: 1px; inline-size: var(--f); block-size: var(--f); overflow: hidden; }
 .sc-mix:not([data-n="2"]) { grid-template-rows: 1fr 1fr; }
@@ -5577,11 +5579,17 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-act-w { margin-inline-end: 2px; color: var(--c-text); font-weight: var(--fw-bold); }
 .sc-act-w svg { width: var(--ico-sm); height: var(--ico-sm); vertical-align: -2px; }
 .sc-act-w svg + b { margin-inline-start: 4px; }
-.sc-bit { display: inline-block; }
+.sc-bit { display: inline-block; } .sc-bit > i { display: inline-block; width: 1em; font-style: normal; text-align: center; }
+/* 折り返した行の頭の「・」は、左へ一字ぶん出して切り落とす。 */
+:is(#screen-social, .sc-plan) .sc-row-main .sc-tag:has(> .sc-bit) { margin-inline-start: -1em; clip-path: inset(0 0 0 1em); }
+.sc-tag:has(> .sc-bit) > :first-child { margin-inline-start: 1em; }
 /* 顔・額・日は頭の線で揃える（副が何行でも、日の列が動かない）。 */
 :is(#screen-social, .sc-plan) .is-rec .sc-row-hit { align-items: flex-start; }
 :is(#screen-social, .sc-plan) .is-rec .sc-row-main { padding-block: 8px 9px; row-gap: 1px; }
 .is-rec .sc-row-hit > :not(.sc-row-main) { margin-block-start: 13px; }
+/* 題だけの記録（副が無い）：絵・題・日を一つの線に。 */
+:is(#screen-social, .sc-plan) .is-rec .sc-row-hit:not(:has(.sc-row-main > :nth-child(2))) { align-items: center; }
+:is(#screen-social, .sc-plan) .is-rec .sc-row-hit:not(:has(.sc-row-main > :nth-child(2))) > * { min-height: 0; margin-block-start: 0; }
 .sc-side { flex: none; min-height: calc(41px * var(--fs-k)); display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 5px; }
 .sc-when { padding-inline-start: var(--sp-2); font: 500 var(--fs-md) / 1 var(--font-num); color: var(--c-text-2); white-space: nowrap; }
 .sc-when i { margin-inline-start: 3px; font: 400 var(--fs-sm)/1 var(--font); }

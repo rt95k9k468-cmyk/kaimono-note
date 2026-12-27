@@ -61,7 +61,7 @@
     /* 顔（わが家のカード・家族の並び・関係図）はどこにあっても同じ小窓。 */
     KN.ui.rowMenus(els.body, ".sc-fam, .sc-faces [data-id], .sc-rm-n", (b) => KN.socialMenus.person(b.dataset.id));
     KN.ui.holdMenu(els.body);
-    els.body.addEventListener("click", (e) => { const li = e.target.closest(".sc-row"); hit = li ? { li, t: Date.now() } : null; }, true);
+    els.body.addEventListener("click", (e) => { const li = e.target.closest(SINKS); hit = li ? { li, t: Date.now() } : null; }, true);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
     /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
     KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
@@ -152,7 +152,7 @@
 
   /** 札の升（2列・絵＋字）。items は [id, 字, 絵]、pick(id)。子の頁の「子どもの記録」で使う。 */
   function tiles(items, pick) {
-    const el = node(html`<div class="sc-tiles">${items.map(([id, l, ico]) => html`<button type="button" class="sc-tile" data-to="${id}">${icon(ico)}<span>${l}</span></button>`)}</div>`);
+    const el = node(html`<div class="sc-tiles">${items.map(([id, l, ico]) => html`<button type="button" class="sc-tile" data-to="${id}">${F().pic(ico)}<span>${l}</span></button>`)}</div>`);
     el.addEventListener("click", (e) => { const b = e.target.closest("[data-to]"); if (b) pick(b.dataset.to); });
     return el;
   }
@@ -160,7 +160,7 @@
   /** その他：見出しごとの一枚の目次（絵・名前・件数・›）。 */
   function morePart() {
     const w = node(html`<div class="sc-others"></div>`);
-    const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"] };
+    const extra = { tour: ["使い方", "route"], out: ["書き出し", "download"], know: ["季節の行事", ["鏡餅", "花束", "すいか", "団子"][Math.floor(((+KN.util.todayKey().slice(5, 7)) % 12) / 3)]] };   // 季節の行事は、いまの季節の絵
     const go = (id) => (id === "tour" ? tour() : id === "out" ? outSheet() : toFace(id));
     for (const [h, ids, k] of MORE) {
       const sec = partOf("", h);
@@ -263,8 +263,9 @@
   }
   /* 奥へ入った行は沈んだまま待ち、戻る動きに連れてすっと戻る（設定の sinkRow と同じ形）。紙は組み直すので、行は中身で探す。 */
   let hit = null;
+  const SINKS = ".sc-row, .sc-fam, .sc-hh-h, .sc-faces [data-id]";   // 行と、顔のタイル・家の段の頭
   const rowKey = (li) => li.dataset.id || li.dataset.key || (li.querySelector(".sc-row-text") || li).textContent;
-  const likeRow = (sheet, key) => [...sheet.querySelectorAll(".sc-row")].filter((x) => rowKey(x) === key);
+  const likeRow = (sheet, key) => [...sheet.querySelectorAll(SINKS)].filter((x) => rowKey(x) === key);
   function sinkRow(old, step) {
     const li = hit && Date.now() - hit.t < 600 && old && old.contains(hit.li) && !old.matches(".sc-split") ? hit.li : null;
     hit = null;
@@ -416,7 +417,7 @@
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
   /** 相手の顔（贈り物は相手ぜんぶ・人か家）か絵。 */
   const leadOf = (s, fo) => { const by = (xs, i) => i && xs.find((x) => x.id === i), g = s.giftId && L().get("gifts", s.giftId), ps = ((g && g.personIds) || []).map((i) => by(fo.people, i)).filter(Boolean);
-    return KN.socialLog.faceOf(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), { fo, P: new Map(fo.people.map((p) => [p.id, p])) }) || F().ped(F().kind(s)); };
+    return KN.socialLog.faceOf(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), { fo, P: new Map(fo.people.map((p) => [p.id, p])) }) || F().pedOf(s); };
 
   /** 反応を書く（贈答のあとの済は贈答の欄を進める）。5秒の「元に戻す」。quiet は丸がもう震わせたとき。
       日時を決めて daily に入れてある用事の済は、その一件を済ませる（二つとも済み、元に戻すで二つとも戻る）。 */
@@ -513,6 +514,7 @@
     const line = [w && `${far ? `${w.getUTCFullYear()}年` : ""}${w.getUTCMonth() + 1}月${s.approx ? "" : `${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`}`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && !far ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
     const hero = KN.ui.recHero({ ico: F().KIND[k][0], ink: "var(--c-text)", title, cap: line });
     hero.dataset.k = k;
+    hero.querySelector(".hero-node").innerHTML = String(F().pic(F().picOf(s)));
     hero.querySelector(".hero-cap").hidden = !line;
     return { hero, body: node(html`<div class="sc-form sc-plan"></div>`) };
   }
@@ -765,7 +767,7 @@
   function planRow(m, today, fo, { bare, me } = {}) {
     const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["完了", "done"] : stOf(s, m.done, today);
     const own = !!me && s.personId === me, x = !own && m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
-    const li = F().row({ lead: F().ped(F().kind(s), 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
+    const li = F().row({ lead: F().pedOf(s, 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
       pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
     if (!m.done) KN.ui.rowMenu(li, () => KN.socialMenus.plan(m, li));
     if (!m.done && !many) nextPrep(li, s, today);
@@ -791,7 +793,7 @@
     if (tp) body.append(rowsOf([F().row({ lead: F().face(tp, 40), title: tp.displayName, go: () => { h.close(); toSocial(); openPerson(tp.id); } })]));
     body.append(rowsOf(b.items.map((x) => {
       const s = x.s, who = b.by === "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
-      const li = F().row({ lead: who ? F().face(who, 40, { people: P }) : F().ped(F().kind(s), 34), title: who ? whoOf(s) : sayOf(s).text, pill: stOf(s, x.done, today), end: false,
+      const li = F().row({ lead: who ? F().face(who, 40, { people: P }) : F().pedOf(s, 34), title: who ? whoOf(s) : sayOf(s).text, pill: stOf(s, x.done, today), end: false,
         go: () => { h.close(); suggSheet(s); }, cls: x.done ? "is-done" : "", attrs: { key: s.key } });
       return x.done ? li : F().dot(li, sayOf(s).text, () => react(s, "done", true));
     })));
@@ -885,7 +887,7 @@
     const ctx = ruleCtx(), region = ctx.settings.region, off = R().offIds(ctx), cards = KN.socialSeed.cards;
     const wrap = node(html`<div class="sc-know"></div>`), say = { 暦: "毎年の行事", 出来事: "慶弔・いただき物", 間隔: "連絡" };
     for (const cat of [...new Set(cards.map((c) => c.category))]) {
-      wrap.append(infoPart(say[cat] || cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().ped(F().kind(c.id), 34), text: cardName(c),
+      wrap.append(infoPart(say[cat] || cat, cards.filter((c) => c.category === cat).map((c) => ({ lead: F().pedOf(c.id, 34), text: cardName(c),
         tag: [R().whenOf(c, region), c.leadDays ? `${c.leadDays}日前から` : "", off.has(c.id) ? "表示しない" : ""].filter(Boolean).join("・"),
         tap: () => cardSheet(c.id), menu: () => KN.socialMenus.card(cardName(c), off.has(c.id), (v) => setCardOff(c, v)) }))));
     }
@@ -1286,9 +1288,9 @@
     const w = node(html`<div class="sc-house"></div>`), put = (sec) => { if (sec) w.append(sec); };
     w.append(hero(h, "households", [[!ours && h.owner && `担当：${ownerLabel(h.owner)}`, "none"], [h.travelTime && (/から/.test(h.travelTime) ? h.travelTime : `わが家から${h.travelTime}`), "none"]], X.fo));
     const who = plainPart("家族構成", facesRow(ms.map((p) => [p, p.deathDate ? "故" : ageLine(p, t)]), X.fo, W().shorten(ms)));
-    const add = node(html`<li><button type="button" class="js-add" aria-label="${h.name}に人物を追加"><span class="sc-face" data-size="56">${icon("plus")}</span><span>追加</span></button></li>`);
+    const add = node(html`<div class="sc-dos"><button type="button" class="sc-do js-add" aria-label="${h.name}に人物を追加">${icon("plus")}人を追加</button></div>`);
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
-    who.lastChild.append(add);
+    who.append(add);
     if (ms.length > 1) who.firstChild.append(linkOf("js-tree", "関係図", () => openTree(ms[0].id)));
     w.append(who);
     /* わが家は、これからと記録がそのまま上の札の中身なので、ここには出さない。 */
@@ -1798,9 +1800,9 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    pickChips($(".js-occ"), V.OCCASIONS.map((o) => ({ id: o, label: o })), () => occ, (v) => { occ = v; }, false);
+    W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; }, top: occTop(), must: true, title: "きっかけ" });
     const ctx = { people: P, G: V.graph(P), today: KN.util.todayKey() };
-    const rels = [...new Set(P.map((p) => V.relationOf(p, ctx)).filter((r) => r && r !== "その他"))].slice(0, 12);
+    const rels = [...new Set([...P].sort(byFamily).map((p) => V.relationOf(p, ctx)).filter((r) => r && r !== "その他"))].slice(0, 12);
     if (rels.length) KN.ui.chipRow($(".js-rels"), rels.map((r) => ({ id: r, label: r })), { activeId: null, onPick: (r) => { KN.util.putText($(".js-rel"), r, () => [0, $(".js-rel").value.length, r]); } });
     else $(".js-rel-f").hidden = true;
     const read = () => {
@@ -1941,7 +1943,7 @@
     const $ = (q) => body.querySelector(q);
     /* 日を触っていなければ、向きに合わせて今日と空を行き来する。 */
     $(".js-date").addEventListener("input", () => { dayTouched = true; });
-    pickChips($(".js-dir"), Object.entries(DIR).map(([k, label]) => ({ id: k, label: html`${icon(DIR_ICO[k])}<span>${label}</span>` })), () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
+    pickChips($(".js-dir"), Object.entries(DIR).map(([k, label]) => ({ id: k, label: html`${F().pic(DIR_ICO[k])}<span>${label}</span>` })), () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
     W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; paintRecv(); paintKnow(); }, top: occTop(), must: true, title: "きっかけ" });
     /* 名義は向きで「だれ宛て」「だれの名義」を言い分け、もらった物に財布は無い（記録の既定が夫婦・共通なので外せない）。 */
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);

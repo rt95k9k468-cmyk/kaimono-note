@@ -207,8 +207,7 @@
       body.append(b);
     }
     if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
-    const paint = () => KN.ui.chipRow(body.querySelector(".js-kind"), SPOT_KINDS, { activeId: spotKind(kind).id, onPick: (k) => { KN.motion.fire("select"); kind = k; paint(); } });
-    paint();
+    KN.socialWho.plates(body.querySelector(".js-kind"), SPOT_KINDS, { get: () => spotKind(kind).id, set: (k) => { kind = k; }, must: true });
     return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"), watch: () => String([...who.ids]), draft: () => ({ ...preset, kind, personIds: [...who.ids] }),
       read: () => { const name = $("name").value.trim(); if (!name) { $("name").focus(); return null; }
         return who.read({ name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim() }); } });
@@ -285,9 +284,9 @@
     const row = (to, k, ico, title, c) => F().row({ lead: F().ped(k, 40, ico), title, go: () => S().toFace(to), attrs: { to }, end: nChev(c) });
     const want = L().list("gifts").filter((g) => g.direction === "idea").length + L().list("people").filter((p) => !p.deathDate).reduce((c, p) => c + (p.wishes || []).filter((x) => x && x.text && !x.done).length, 0);
     const home = S().partOf("sc-lists-home", "わが家のこと");
-    home.append(listOf([row("agenda", "letter", "thought", "相談したいこと", n("agenda")), row("decided", "letter", "check", "決めたこと", n("decisions")), row("info", "misc", "lock", "連絡先と置き場所", n("info"))]));
+    home.append(listOf([row("agenda", "letter", "thought", "相談したいこと", n("agenda")), row("decided", "letter", "seal", "決めたこと", n("decisions")), row("info", "misc", "lock", "連絡先と置き場所", n("info"))]));
     w.append(listOf([row("spots", "meet", "map-pin", SPOTS, L().list("spots").filter(((went) => (x) => !went(x))(wentDays())).length), row("ideas", "gift", "gift", "贈り物の候補", want),
-      ...listNames().map((name) => S().withMenu(F().row({ lead: F().ped("misc", 40, "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }), () => KN.socialMenus.listName(name)))]), home);
+      ...listNames().map((name) => S().withMenu(F().row({ lead: F().ped("misc", 40, KN.screens.todo.artOf(name) ? name : "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }), () => KN.socialMenus.listName(name)))]), home);
     return w;
   }
   /** 済み（丸）・戻す。どちらも「元に戻す」つき。 */

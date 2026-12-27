@@ -455,6 +455,7 @@ function hands(page, cdp) {
   const close = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(300); };
   await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("todo"); }); await page.waitForTimeout(700);
   await page.locator('#screen-todo .seg-btn[data-face="week"]').click(); await page.waitForTimeout(700);
+  await page.$eval("#screen-todo .wk-day.is-today", (e) => e.scrollIntoView({ block: "center" })); await page.waitForTimeout(200);   // 日曜は週のいちばん下で、下の帯に隠れる
   await holdAt("#screen-todo .wk-day.is-today"); const d1 = await names(); await close();
   /* 升（運べる）は持ち上げる側が長押しを受けるが、本物の指でも同じ小窓。運ばずにすぐ払えば週送り。 */
   const up = await page.evaluate(() => { const d = KN.util.weekOf(KN.util.todayKey()).to; return [KN.store.addTodo({ title: "升の試し", due: d }).id, d]; }); await page.waitForTimeout(500);

@@ -1,5 +1,5 @@
 /* social タブ（docs/social/screen.md・docs/social/data.md）。組ごとに自分で開き、ほかの組に頼らない——同時に回す
-   （KN_LANES 本ずつ。既定 3、run-all の中では 2）。一組だけなら `node tests/social.js 記録`。字は架空だけ（個人データを置かない）。
+   （KN_LANES 本ずつ。既定 3）。一組だけなら `node tests/social.js 記録`。字は架空だけ（個人データを置かない）。
    組：土台（棚・札・＋・設定・読み直し）／人（人と家・関係・グループ・頁・はじめの準備）／贈り物／提案（計算・これから・カレンダー・daily・年賀状）／週と月（daily に重ねる帯・同じ行事は一つ）／
    記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／用事（social に切り替えた やること）／家にまとめる（同じ家？・親は？・家の紙の家の人）／用事をまとめる（social で書いた用事・題から読む・形を替える・記録する）／準備と日時（daily に出る準備・日時を決める・時刻の知らせ）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
 const { open, checker } = require("./lib");
@@ -1651,13 +1651,13 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("人の頁：これから（お礼・その人の行事。名は書かない）と記録（もらった物）", pu.join() === "2026-12-06>お礼（お土産）||お礼 12/6まで,2026-12-18>誕生日||" && pr.length === 1 && /^2026-12-03>試験の品\|/.test(pr[0]), JSON.stringify([pu, pr]));
   await goFace(page, "home");
 
-  /* カレンダー：予定の見出しの「カレンダー」で盤に。種類の色の点・二つ以上は件数、下に選んだ日の行。選んだ日は＋が引き継ぐ。 */
+  /* カレンダー：予定の見出しの「カレンダー」で盤に。相手の家の色の点・二つ以上は件数、下に選んだ日の行。選んだ日は＋が引き継ぐ。 */
   await page.click("#screen-social .sc-plans .js-mode"); await calm(page);
   const cal = async () => ({ ...(await page.evaluate(() => { const q = (s) => document.querySelector("#screen-social .sc-cal " + s), sel = q(".cal-day.is-here"), pin = (k) => { const c = q(`.cal-day[data-day="${k}"]:not(.is-out)`); return c ? [...c.querySelectorAll(".sc-pin")].map((e) => e.dataset.k + (e.classList.contains("is-past") ? "-" : "")).join("+") + (c.querySelector(".sc-pin-n")?.textContent || "") : "-"; };
     return { title: q(".sc-cal-title").textContent.trim(), sel: sel && sel.dataset.day, label: sel && sel.getAttribute("aria-label"), head: q(".js-day").textContent, names: document.querySelectorAll("#screen-social .sc-month .cal-name").length, meet: pin("2026-12-11"), past: pin("2026-12-03"),
       bg: !!q(".sc-pin") && getComputedStyle(q(".sc-pin")).backgroundColor !== "rgba(0, 0, 0, 0)", mode: document.querySelector("#screen-social .sc-plans .js-mode").textContent.trim() }; })), rows: await rowsIn(page, ".sc-cal") });
   const c1 = await cal();
-  t.check("カレンダー：今日を選び、マスは種類の色の点（済んだ記録は灰）、下にその日の行。見出しの口は「一覧」に",
+  t.check("カレンダー：今日を選び、マスは相手の家の色の点、下にその日の行。見出しの口は「一覧」に",
     c1.title === "2026年12月" && c1.sel === "2026-12-08" && /誕生日/.test(c1.label) && c1.head === "12月8日（火）" && c1.rows.some((x) => /^誕生日\|今日の誕生日さん/.test(x)) && c1.names === 0 && c1.meet === "meet" && /^gift-/.test(c1.past) && c1.bg && c1.mode === "一覧", JSON.stringify(c1));
   await page.click('#screen-social .sc-month .cal-day[data-day="2026-12-11"]:not(.is-out)'); await calm(page);
   const c2 = await cal();
@@ -2471,7 +2471,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const spf = await page.$$eval(".sheet .sc-form .field-label", (es) => es.map((e) => e.textContent.trim()).join(","));
   await page.fill('.sheet [data-k="name"]', "試験の宿");
-  await page.click('.sheet .js-kind .chip[data-id="stay"]');
+  await page.click('.sheet .js-kind [data-id="stay"]');
   await page.fill('.sheet [data-k="area"]', "架空温泉");
   await page.fill('.sheet [data-k="url"]', "https://example.com/s");
   await page.fill('.sheet [data-k="memo"]', "試験のメモ");
@@ -2500,7 +2500,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await page.click('#screen-social .sc-spots .sc-row:has-text("試験の店") .sc-row-hit');
   await calm(page);
-  const sp6 = await page.evaluate(() => ({ kind: document.querySelector(".sheet .js-kind .chip[aria-pressed=true]")?.dataset.id, open: !!document.querySelector(".sheet .sc-spot-open") }));
+  const sp6 = await page.evaluate(() => ({ kind: document.querySelector(".sheet .js-kind [aria-pressed=true]")?.dataset.id, open: !!document.querySelector(".sheet .sc-spot-open") }));
   await page.click(".sheet .js-ok");
   await calm(page);
   const sp7 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の店").kind);

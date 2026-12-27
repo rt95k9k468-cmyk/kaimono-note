@@ -110,7 +110,7 @@ function runOne(name) {
   return new Promise((done) => {
     const t0 = Date.now();
     const child = spawn(process.execPath, [path.join(DIR, `${name}.js`)],
-      { cwd: path.resolve(DIR, ".."), env: { KN_LANES: "2", KN_VERBOSE: "1", ...process.env } });  // social は組を同時に回す。並べるときは2本（1本では時間切れになる）
+      { cwd: path.resolve(DIR, ".."), env: { KN_LANES: "3", KN_VERBOSE: "1", ...process.env } });  // social は組を同時に回す。並べるときは3本（2本だと、毎日の全部で200秒かかり上限に近い）
     let out = "";
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, LIMIT_SEC * 1000);
