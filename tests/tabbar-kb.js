@@ -251,6 +251,45 @@ const H = 844;
   const log = await page.evaluate(() => KN.errlog.text().split("\n").find((l) => l.startsWith("キーボード |")) || "");
   c.check("困ったときの記録に、キーボードの寸法が届いた時が載る（数だけ）", /^キーボード \| 出 \d+ms \d+/.test(log), log);
 
+  /* 途中で横になって縦へ戻る：iOS は回した拍に欄の焦点を外す。欄と送りを戻し、高さを測り直して、書いている行を帯の上に。 */
+  await page.evaluate(() => {
+    const { node, html } = KN.util;
+    KN.util.fitFields = false;   // CSS で伸びない端末（古い iOS）の道
+    document.documentElement.classList.remove("fit-fields");
+    const body = node(html`<div class="stack"><textarea class="textarea grow-field js-t" rows="3"></textarea></div>`);
+    const ta = body.querySelector(".js-t");
+    ta.addEventListener("input", () => KN.ui.fit(ta));
+    window.__h = KN.ui.sheet({ title: "試験の紙", content: body, cls: "is-card", clear: true, footer: node(html`<button class="btn btn-primary btn-block">完了</button>`) });
+    ta.focus();
+  });
+  await page.waitForTimeout(700);
+  await page.keyboard.type("長めに書いている途中の文章です。".repeat(60));
+  await page.waitForTimeout(900);
+  const state = () => page.evaluate(() => {
+    const ta = document.querySelector(".sheet.is-open .js-t"), b = ta.closest(".sheet-body");
+    return { focus: document.activeElement === ta, st: Math.round(b.scrollTop), over: ta.scrollHeight - ta.clientHeight,
+      end: Math.round(ta.getBoundingClientRect().bottom), floor: Math.round(b.querySelector(".sheet-foot").getBoundingClientRect().top) };
+  });
+  const turn = async (width, height) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(1200);
+  };
+  const before = await state();
+  await turn(H, 390);
+  await page.evaluate(() => document.activeElement.blur());   // 回した拍に遅れて届く blur
+  await page.waitForTimeout(200);
+  await turn(390, H);
+  const turned = await state();
+  c.check("回して戻す：焦点が戻り、送りも縦のときの所", turned.focus && Math.abs(turned.st - before.st) <= 4, JSON.stringify({ before, turned }));
+  await turn(H, 390);
+  await page.keyboard.type("横で足す。".repeat(20));
+  await page.waitForTimeout(500);
+  await turn(390, H);
+  const typed = await state();
+  c.check("横で打って戻す：欄の高さを測り直し、書いている行が帯の上", typed.over <= 1 && typed.end <= typed.floor + 40, JSON.stringify(typed));
+  await page.evaluate(() => window.__h.close());
+  await page.waitForTimeout(500);
+
   c.check("エラーなし", !errors.length, errors.join("\n"));
   await browser.close();
   c.done();

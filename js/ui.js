@@ -1077,6 +1077,53 @@
     new MutationObserver(say).observe(main, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   }
 
+  /* 回した拍に iOS の WebKit は打っている欄の焦点を外す——鍵盤が閉じ、伸びた紙は送りが頭へ跳ぶ。欄とカーソルを戻し、
+     欄の高さを測り直し、縦へ戻ったら縦で見ていた所へ（書いている行は必ず見せる）。ノートの紙は自分で持つ（screen-notes.js の turnAt）。返すのは片づけ。 */
+  const TYPED = "textarea, input:not([type]), input[type=text], input[type=search], input[type=number], input[type=tel]";
+  function keepOverTurn(el) {
+    const body = el.querySelector(".sheet-body");
+    const mq = window.matchMedia && window.matchMedia("(orientation: landscape)");
+    if (!body || !mq || el.classList.contains("is-note")) return () => {};
+    let turnAt = -1e9, side = mq.matches, tall = 0, away = null;
+    const lately = (t, ms) => performance.now() - t < ms;
+    const back = () => {
+      if (!away || !away.turn || !el.isConnected || !el.classList.contains("is-open")) return;
+      const a = away, on = document.activeElement;
+      if (on && on !== a.field && on.matches("input, textarea, [contenteditable]")) { away = null; return; }
+      try { a.field.focus({ preventScroll: true }); } catch (_) { a.field.focus(); }
+      if (document.activeElement !== a.field) return;   // まだ隠れている（縦にの案内）。次に回ったときに
+      try { a.field.setSelectionRange(a.s, a.e); } catch (_) { /* 数の欄は持たない */ }
+      away = null;
+    };
+    /* focusin・focusout でなく focus・blur で（docs/traps.md の「欄の見張り」）。 */
+    el.addEventListener("focus", () => { away = null; }, true);
+    el.addEventListener("blur", (e) => {
+      if (!e.target.matches(TYPED)) return;
+      away = { field: e.target, s: e.target.selectionStart, e: e.target.selectionEnd, at: performance.now(), turn: lately(turnAt, 800) };
+      if (away.turn) setTimeout(back, 0);
+    }, true);
+    /* 回した拍の送り（scroll）は向きの知らせより先に届く——向きが替わる前の値を残す。 */
+    body.addEventListener("scroll", () => { if (!side && !mq.matches && !lately(turnAt, 1000)) tall = body.scrollTop; }, { passive: true });
+    const onTurn = () => {
+      turnAt = performance.now();
+      side = mq.matches;
+      if (away && lately(away.at, 500)) away.turn = true;
+      back();
+      const want = tall;
+      [100, 700].forEach((ms) => setTimeout(() => {
+        if (!el.classList.contains("is-open") || mq.matches !== side) return;
+        back();
+        /* 幅が替わると折り返しが替わる。中身ぶんの高さは打った時にしか測らないので、古い高さのまま書いている行が隠れる。 */
+        el.querySelectorAll("textarea.grow-field").forEach((t) => fit(t));
+        if (!side) body.scrollTop = want;
+        const on = document.activeElement;
+        if (el.contains(on) && on.tagName === "TEXTAREA") keepCaretInView(on);
+      }, ms));
+    };
+    mq.addEventListener("change", onTurn);
+    return () => mq.removeEventListener("change", onTurn);
+  }
+
   function sheet(opts) {
     const { title, titleMark, hero, menu, content, footer, onClose, guard } = opts || {};
     if (pageHost && opts && opts.as !== "dialog" && !hero && !menu && pageHost.wants()) {
@@ -1178,9 +1225,11 @@
     if (grown) queueMicrotask(begin); else requestAnimationFrame(begin);
 
     let closed = false, thrown = false;
+    const offTurn = keepOverTurn(el);
     function close() {
       if (closed) return;
       closed = true;
+      offTurn();
       KN.motion.faced(true);
       /* 頭の丸薬は、行の丸薬へ帰ります（行きの影武者がまだ飛んでいる
          あいだに閉じたときは帰しません——出どころの箱が決まらないので）。 */

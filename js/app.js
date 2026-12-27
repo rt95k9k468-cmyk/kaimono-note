@@ -1579,7 +1579,8 @@
       settle();
       setTimeout(() => { if (root.classList.contains("kb-up")) fit(); }, KB_TAIL + 20);   // 待っても窓が戻らないなら、そこで帯を出す
     });
-    window.addEventListener("orientationchange", settle);
+    /* 回すのは鍵盤の出入りより長くかかる。遅れて届く寸法も読む。 */
+    window.addEventListener("orientationchange", () => { settle(); [1000, 1600].forEach((ms) => setTimeout(fit, ms)); });
 
     /* Coming back from the app switcher is the other moment these numbers go
        stale. iOS suspends the page as it leaves, and on the way back it
