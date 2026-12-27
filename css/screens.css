@@ -4361,7 +4361,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-rb > .tl-ico > *, .tl-rb .todo-mark svg { width: 100%; height: 100%; }
 .tl-rb-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--fw-bold) var(--fs-lg) / 26px var(--font); }
 .tl-rb.is-ev { background: var(--c-ink-4); } .tl-rb.is-ev > .tl-ico { color: var(--c-fig); }
-.tl-rb.is-live { background: var(--c-primary-fill); color: var(--c-text-on); } .tl-rb.is-live > .tl-ico { color: inherit; }
+.tl-rb.is-live { background: var(--c-primary-soft); color: var(--c-text); } .tl-rb.is-live > .tl-ico { color: var(--c-fig); }
 .tl-rb.is-star { background: var(--c-sel); color: var(--c-sel-on); } .tl-rb.is-star > .tl-ico { color: inherit; }
 .tl-rb:is(.is-past, .is-done) { background: var(--c-sheet); color: var(--c-text-3); box-shadow: inset 0 0 0 1px var(--c-border-2); }
 .tl-rb.is-up { width: calc(100% - var(--axis)); z-index: 3; overflow: visible; box-shadow: inset 0 0 0 3px var(--c-fig), var(--shadow-2); }
@@ -4384,6 +4384,9 @@ button.note-when:active { opacity: var(--press-fade); }
 .is-hours > .tl-list > .tl-tile.is-at { left: calc(var(--axis) + (100% - var(--axis)) / var(--of) * var(--lane)); width: calc((100% - var(--axis)) / var(--of) - 2px); height: calc(var(--h) * 1px); grid-template-columns: minmax(0, 1fr); }
 .tl-tile.is-at > .item.tl-item { flex-direction: row; align-items: flex-start; gap: var(--sp-2); min-height: 0; height: 100%; padding: min(8px, max(0px, (var(--h) * 1px - 26px) / 2)) 10px 0 12px; overflow: clip; }
 .tl-tile.is-at > .tl-item > .tl-ico { flex: none; width: 26px; height: 26px; --ch: 22px; }
+/* 丈が長さのぶん伸びて広い面になるので、最中も塗らない：薄い地に、塗りの色の縁と左の帯。持ち上げた塊（.tl-rb）も同じ。 */
+.tl-tile.is-at.is-live { --t-bg: var(--c-primary-soft); --t-fg: var(--c-text); --t-sub: var(--c-text-2); --t-fig: var(--c-fig); --t-ring: var(--c-text-3); }
+:is(.tl-tile.is-at.is-live > .tl-item, .tl-rb.is-live) { box-shadow: inset 6px 0 0 var(--c-primary-fill), inset 0 0 0 2px var(--c-primary-fill); }
 /* 丈に入らない行（時刻・あと）は、切れ端を見せず丸ごと隠す：縦に折り返して、隣の列ごと切る。 */
 .tl-tile.is-at > .tl-item > .tl-open { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; display: flex; flex-flow: column wrap; place-content: flex-start; overflow: clip; }
 .tl-tile.is-at > .tl-item > .tl-open > * { flex: none; width: 100%; }
