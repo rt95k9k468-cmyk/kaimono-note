@@ -3924,8 +3924,8 @@
    * count when its clock comes round. Yesterday's is not counted: it went back
    * to 今週・これから, and a number that only grows is one more 済まなかった数.
    *
-   * 終日の予定（時刻の無い予定）も数えません。表の行に丸が無いので、数えると
-   * 一日じゅう消せない数になります。予定そのものは表の頭の「終日」に出ます。
+   * 終日の予定（時刻の無い予定）も数えません。時刻が来る用事ではないので、数えると
+   * 朝から一日じゅう残る数になります。予定そのものは表の頭の「終日」に出ます。
    */
   function todosDue() {
     const now = KN.util.nowTime();

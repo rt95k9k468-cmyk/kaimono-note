@@ -3563,13 +3563,14 @@
     return sec;
   }
 
-  /** 終日の予定：面の札のすぐ下の細い一行（日付の柱に「終日」、右に小さい絵・題・終わりの日。多ければ折り返す）。丸は無い——
-      升にすると一日じゅう一等地に残り、みな済ませた夜にも片づかない。 */
+  /** 終日の予定：面の札のすぐ下の細い一行（日付の柱に「終日」、右に小さい絵・題・終わりの日・丸。多ければ折り返す）。
+      丸は今日の行だけ。何日にもまたがる予定は終わりの日だけ（途中で押すと丸ごと済みになる）。 */
   function wholeLine(whole, day) {
     const el = node(html`<div class="tl-whole"><span class="tl-whole-h">終日</span><ul></ul></div>`), ul = el.querySelector("ul");
     whole.forEach((t) => {
+      const tickable = day === todayKey() && (!t.endDay || t.endDay <= day);
       const li = node(html`<li class="tl-row is-whole" data-todo-id="${t.id}" data-flip="${t.id}"><span class="tl-ico" aria-hidden="true">${lineArt(t)}</span><button
-        type="button" class="tl-open"><span class="item-name">${t.title}</span>${t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : ""}</button></li>`);
+        type="button" class="tl-open"><span class="item-name">${t.title}</span>${t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : ""}</button>${tickable ? checkOf(t) : ""}</li>`);
       KN.ui.holdMenu(li);   // 運ばないので、長押しの小窓は自分で受ける
       ul.append(wireRow(li, t, day, false));
     });

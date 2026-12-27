@@ -108,7 +108,7 @@
     /** 何件か選んだとき（js/pick-many.js）。end … 選び終える。くり返しの日付は動かさない（紙で：この回だけ・以後すべてを訊く）。 */
     function many(ids, end) {
       const list = ids.map((id) => store.getTodo(id)).filter(Boolean), n = list.length, now = today();
-      const free = list.filter((t) => !t.repeat), ticks = list.filter((t) => t.kind !== "event" || t.time);   // 終日の予定に丸は無い
+      const free = list.filter((t) => !t.repeat), ticks = list.filter((t) => t.kind !== "event" || t.time || !t.endDay || t.endDay <= now);   // 数日の終日は終わりの日まで済ませない
       const back = (xs) => () => xs.slice().reverse().forEach((f) => f());
       const word = (d) => (d === now ? "今日" : d === shift(now, 1) ? "明日" : U.formatDate(`${d}T00:00`));
       return [

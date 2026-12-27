@@ -149,7 +149,7 @@ async function schedule(c) {
   c.check("「ごろ」・長さ・くり返しは升に出さない", !r.rows.some((x) => /ごろ|\d時間|\d分|毎日|くり返し/.test(x.text.replace(/あと \S+/, ""))), r.rows.map((x) => x.text).join("｜"));
   c.check("手順の数・もとの日は小さく", find("朝のしたく").subs === "0/2" && find("はがき").tail === "昨日", JSON.stringify([find("朝のしたく").subs, find("はがき").tail]));
   const w0 = r.whole[0] || {};
-  c.check("終日の予定は板の外：面の札のすぐ下の細い一行に、絵と題。丸は無い", r.whole.length === 1 && w0.title === "町内の掃除" && w0.art && !w0.check && w0.y >= r.tabs - 1 && w0.y - r.tabs < 4 && w0.b <= r.top + 1 && w0.h >= 44 && w0.h <= 48
+  c.check("終日の予定は板の外：面の札のすぐ下の細い一行に、絵と題と丸", r.whole.length === 1 && w0.title === "町内の掃除" && w0.art && w0.check && w0.y >= r.tabs - 1 && w0.y - r.tabs < 4 && w0.b <= r.top + 1 && w0.h >= 44 && w0.h <= 48
     && r.rows.every((x) => x.check), JSON.stringify([r.whole, r.tabs, r.top]));
   const lone = await page.evaluate(async (day) => { const id = KN.store.addTodo({ title: "xyz", due: day, kind: "event" }).id; await new Promise((ok) => setTimeout(ok, 400));
     const li = document.querySelector(`#screen-todo .day-slide:not(.is-peek) .tl-whole [data-todo-id="${id}"]`), out = li && [!!li.querySelector(".tl-ch"), !!li.querySelector(".tl-ico svg")].join();
@@ -197,6 +197,20 @@ async function schedule(c) {
   await page.waitForTimeout(500);
   r = await read(page);
   c.check("一日の帯は、選ばなければ出さない", r.bars === null, String(r.bars));
+
+  /* 終日の丸：今日は押して済ませる。数日の予定は終わりの日まで丸が無い。 */
+  await page.evaluate((day) => { KN.store.addTodo({ title: "出張の留守", kind: "event", due: day, endDay: "2099-01-01" }); }, DAY);
+  await page.waitForTimeout(500);
+  const ticks = (await read(page)).whole.map((w) => `${w.title.replace(/〜.*/, "").trim()}:${w.check}`).sort().join();
+  c.check("終日の丸は、数日の予定には終わりの日まで出さない", ticks === "出張の留守:false,町内の掃除:true", ticks);
+  const n0 = (await read(page)).marks;
+  await page.click('#screen-todo .day-slide:not(.is-peek) .tl-whole .tl-row:has-text("町内の掃除") .check');
+  await page.waitForFunction((n) => document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-marks > .tl-mark").length > n, n0, { timeout: 8000 }).catch(() => {});
+  r = await read(page);
+  const done = await page.evaluate(() => KN.store.get().todos.find((x) => x.title === "町内の掃除").done);
+  c.check("丸を押すと当日に完了し、終日の行を出て頭の印へ", done && r.marks === n0 + 1 && !r.whole.some((w) => w.title.startsWith("町内の掃除")), JSON.stringify([done, n0, r.marks, r.whole]));
+  await page.evaluate(() => { const s = KN.store; const t = (n) => s.get().todos.find((x) => x.title === n); s.toggleTodo(t("町内の掃除").id); s.removeTodo(t("出張の留守").id); });
+  await page.waitForTimeout(500);
 
   /* 当たりは 44×44：日記の筆（見た目は 20）・空きの升の「自動配置」・升の丸（見た目は 22）。 */
   const hit = (sel) => page.evaluate((sel) => {
