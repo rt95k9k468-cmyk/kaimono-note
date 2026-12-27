@@ -200,6 +200,22 @@ const DAY = "2026-10-28";
     const later = await p.evaluate(() => { const t = KN.util.todayKey(), n = KN.util.shiftDay(t, 1), doneAt = new Date().toISOString(), A = KN.socialLog.ahead;
       return [A({ date: t, planned: true, doneAt }, t), A({ date: n, planned: true, doneAt }, n)].join(); });
     c.check("済ませたあと先の日へ動かした約束は、また これから", later === "false,true", later);
+    /* 帰省・記念日・命日・束も丸で退く。帰省は今日のぶんだけ（あすはまた出る）・元に戻せる */
+    await p.evaluate(() => { const L = KN.store.social, t = KN.util.todayKey(), md = t.slice(4), D = (n) => KN.util.shiftDay(t, n);
+      L.remove("interactions", L.list("interactions")[0].id);
+      L.add("trips", { name: "試験の帰省", start: t, end: D(2) }); L.add("people", { displayName: "試験の故人", deathDate: `2015${md}` });
+      L.setSettings({ annivs: [{ id: "an_t", label: "試験の記念日", date: `2020${md}` }] }); });
+    await p.click(`${S} .sd-card .js-home`);
+    await seen(".sd-row[data-own='trip'] .check");
+    const own = () => p.evaluate((S) => [...document.querySelectorAll(`${S} .sd-row[data-own]`)].map((e) => e.dataset.own + (e.querySelector(".check") ? "○" : "")).sort().join(), S);
+    const o0 = await own();
+    for (const k of ["trip", "anniv", "death"]) { await p.click(`${S} .sd-row[data-own='${k}'] .check`); await p.waitForSelector(`${S} .sd-row[data-own='${k}']`, { state: "detached", timeout: 4000 }).catch(() => {}); }
+    const o1 = await own(), kept = await p.evaluate(() => { const t = KN.util.todayKey(), n = KN.util.shiftDay(t, 1), G = KN.socialLog, trip = G.future(n).find((x) => x.kind === "trip");
+      return [KN.socialDaily.metToday().length, G.future(t).filter((x) => x.date === t).length, !!trip && !G.dayDone(trip, n)].join(); });
+    c.check("social の帰省・記念日・命日も丸で今日から退く。予定の記録はそのまま、帰省はあすまた出る", o0 === "anniv○,death○,trip○" && o1 === "" && kept === "3,3,true", JSON.stringify([o0, o1, kept]));
+    await p.evaluate(() => KN.socialDaily.metToday().forEach((x) => x.undo()));
+    await seen(".sd-row[data-own='trip']");
+    c.check("元に戻すと、また並ぶ", await own() === o0, await own());
     c.check("（送りの窓）エラーなし", !errs.length, errs.join(" / "));
     await br.close();
   }

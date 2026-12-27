@@ -25,7 +25,7 @@
   `interactions`・`trips` の `spotId`（行きたい所から作った予定）。行った日は `wentOn` か、過ぎた予定から引く（`wentOn` は丸で付けたときだけ書く）。
 - **骨組みの作り直しで足した欄**（どれも欠けてよい。移行なし・前の記録は書き換えない）：
   `gifts.meetId`＝その物をもらった／あげた会（`interactions` の id。会の紙は `meetId` で引く。物の側に会の字を写さない）、
-  `interactions.planned`＝今日の日付で「予定」として入れた印（日が過ぎれば印に関わらず記録と読む）・`doneAt`＝丸で済ませた時刻（その日より前なら効かない）・`time`・`memo`、
+  `interactions.planned`＝今日の日付で「予定」として入れた印（日が過ぎれば印に関わらず記録と読む）・`doneAt`＝丸で済ませた時刻（その日より前なら効かない。`trips`・`annivs` の `doneAt`、`people.deathDoneAt` は、押した日の daily から退くだけ）・`time`・`memo`、
   `people.contacts[]`＝`{ kind, value }`（tel・mail・line。知らない kind は残す）、`suggestions` の手で入れた一件＝`source: "manual"`・`title`・`dueDate`・`startDate`（思い出す日）・`targetPersonId`。
 - やることの「年賀状」の済は、その家の `greetings` の「出した」に書く（`screen-social.js` の `react`。提案の棚には書かない）。表で「出した」にしても済になる。
 - 画面から外した欄は残す：`settings.weeklyReview`・`lastReview`、棚 `areas`（担当の計算 `ownerOf` は読む）、`visibility`、`people.pinned`。

@@ -103,6 +103,19 @@
     L().update("interactions", id, { doneAt: new Date().toISOString() });
     KN.ui.toast(`「${name}」を完了しました`, { actions: [{ label: "元に戻す", onClick: undo }, { label: "編集", onClick: () => meetSheet(id) }] });
   }
+  /** 帰省・記念日・命日の丸：その日のぶんだけ済ませる（daily の今日の面から退くだけ。予定や記録の読みは変えない）。欄は doneAt、命日は人の deathDoneAt。 */
+  const stampOf = (x) => (x.kind === "death" ? x.rec.deathDoneAt : x.rec.doneAt) || null;
+  const dayDone = (x, day) => ["trip", "anniv", "death"].includes(x.kind) && !!stampOf(x) && KN.util.dayKey(new Date(stampOf(x))) === day;
+  function stamp(x, at) {
+    if (x.kind === "anniv") L().setSettings({ annivs: (L().settings().annivs || []).map((a) => (a.id === x.id ? { ...a, doneAt: at } : a)) });
+    else if (x.kind === "death") L().update("people", x.id, { deathDoneAt: at });
+    else L().update({ trip: "trips", meet: "interactions" }[x.kind], x.id, { doneAt: at });
+  }
+  function dayTick(x, name) {
+    const was = stampOf(x);
+    stamp(x, new Date().toISOString());
+    KN.ui.toast(`「${name}」を完了しました`, { action: { label: "元に戻す", onClick: () => stamp(x, was) } });
+  }
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
     anniv: () => KN.socialOps.annivSheet(x.id), death: () => S().openPerson(x.id), note: () => S().noteSheet(L().get("people", x.id), x.i), did: () => S().memoOf(x.id), todo: () => KN.screens.todo.open(x.id) })[x.kind]();
@@ -291,5 +304,5 @@
     return h;
   }
 
-  KN.socialLog = { ahead, met, meetDone, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
+  KN.socialLog = { ahead, met, meetDone, stampOf, dayDone, stamp, dayTick, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
 })();

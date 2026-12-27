@@ -122,19 +122,20 @@
   /** その日の自分の予定（会う・帰省・渡す物・記念日）。今日と先の日だけ。行事の行が持っている渡す物は入れない。[{ x 予定, y 字と絵, time }] */
   const ownOn = (day) => (used() && day >= KN.util.todayKey() ? remember(`own|${day}`, () => {
     const t = KN.util.todayKey(), inCard = KN.socialPlan.carried(() => allOf(t));
-    const own = G().future(t).filter((x) => x.date === day && !inCard(x)), X = own.length ? G().kit() : null;
+    const own = G().future(t).filter((x) => x.date === day && !inCard(x) && !(day === t && G().dayDone(x, t))), X = own.length ? G().kit() : null;
     return own.map((x) => ({ x, y: G().say(x, X, true), time: timeOf(x) })).filter((o) => !inDaily(o.y.title, day, day, o.time, o.y.ps.map((p) => p.id)));
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
   const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
     sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), done: doneOf(x, y, day) }));
-  /** 丸で済ませる口（無ければ null）：渡す物は あげた、会う予定は今日のものだけ。帰省・記念日は過ぎるだけ。 */
-  const doneOf = (x, y, day) => (x.kind === "gift" ? () => KN.socialHome.gave(x.rec) : x.kind === "meet" && day === KN.util.todayKey() ? () => G().meetDone(x.id, y.title) : null);
-  /** 今日、丸で済ませた会（板の頭の印と、開いた一覧に）。 */
+  /** 丸で済ませる口（無ければ null）：渡す物は あげた。ほかは今日のものだけ——会う予定は会った、帰省・記念日・命日は今日のぶん。 */
+  const doneOf = (x, y, day) => (x.kind === "gift" ? () => KN.socialHome.gave(x.rec) : day !== KN.util.todayKey() ? null : x.kind === "meet" ? () => G().meetDone(x.id, y.title) : () => G().dayTick(x, y.title));
+  /** 今日、丸で済ませたもの（板の頭の印と、開いた一覧に）。 */
   const metToday = () => (used() ? remember(`met|${KN.util.todayKey()}`, () => {
-    const t = KN.util.todayKey(), xs = L().list("interactions").filter((r) => r.date === t && G().met(r)), X = xs.length ? G().kit() : null;
-    return xs.map((rec) => { const x = { kind: "meet", id: rec.id, date: t, rec }, y = G().say(x, X, false);
-      return { id: x.id, title: y.title, icon: icoOf(y.k, y.ico), time: timeOf(x), doneAt: rec.doneAt, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), undo: () => L().update("interactions", x.id, { doneAt: null }) }; });
+    const t = KN.util.todayKey(), xs = [...L().list("interactions").filter((r) => r.date === t && G().met(r)).map((rec) => ({ kind: "meet", id: rec.id, date: t, rec })),
+      ...G().future(t).filter((x) => x.date === t && G().dayDone(x, t))], X = xs.length ? G().kit() : null;
+    return xs.map((x) => { const y = G().say(x, X, false);
+      return { id: x.id, title: y.title, icon: icoOf(y.k, y.ico), time: timeOf(x), doneAt: G().stampOf(x), open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), undo: () => G().stamp(x, null) }; });
   }) : []);
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
@@ -143,7 +144,7 @@
       広い幅は開いたままで、頭を押すと social へ。 */
   function card(fold, day = KN.util.todayKey()) {
     const today = KN.util.todayKey(), list = day === today ? todayItems() : [];
-    /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（済は中で一件ずつ）。 */
+    /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（一件ずつ）、丸でまとめて済。 */
     const rows = [...ownOn(day).filter((o) => !o.time).map((o) => ({ own: o, date: day })), ...(day === today ? prepsOf(today).map((g) => ({ prep: g, date: g.day })) : []), ...V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false })))];
     if (!rows.length) return null;
     const rank = (b) => (b.date === day ? "0" : b.date || "9");   // その日のものが先、あとは日の近い順、日の無いものは後ろ
@@ -170,15 +171,13 @@
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
           <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${md(b.date)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
-          ${many ? "" : html`<button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>`}
+          <button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
       KN.ui.rowMenu(li, () => KN.socialMenus.plan(b, li));
-      if (!many) {
-        const done = li.querySelector(".js-done");
-        KN.socialFace.holdDrop(done, `social:${s.key}`, () => S().react(s, "drop"));
-        done.addEventListener("click", () => S().react(s, "done"));
-      }
+      const done = li.querySelector(".js-done");
+      if (!many) KN.socialFace.holdDrop(done, `social:${s.key}`, () => S().react(s, "drop"));
+      done.addEventListener("click", () => (many ? S().reactAll(b.items.map((x) => x.s)) : S().react(s, "done")));
       ul.append(li);
     });
     KN.ui.holdMenu(sec);
