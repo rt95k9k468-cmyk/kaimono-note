@@ -1039,7 +1039,7 @@
 
   /** 実家・親戚（家ごとの段と、家の無い親戚）→ 友人・知人（グループごとの段と、ほかの人）→ 未分類（家も間柄も選ばずに足した人）。順は js/social-who.js。 */
   function othersParts(ctx, list) {
-    return [["実家・親戚", ["house", "kin"]], ["友人・知人", ["group", "tie"]], ["未分類", ["none"]]].map(([title, kinds]) => {
+    return [["実家・親戚", ["house", "kin"]], ["友人・知人", ["pals", "group", "tie"]], ["未分類", ["none"]]].map(([title, kinds]) => {
       const xs = list.filter((x) => kinds.includes(x.kind)), box = node(html`<div class="sc-hhs"></div>`);
       if (!xs.length) return null;
       box.append(...xs.map((x) => (xs.length === 1 && x.title === title ? tilesOf(x.people, ctx) : homePart(x, ctx))));
@@ -1590,7 +1590,7 @@
       preset.memberIds・elderIds＝はじめに選んでおく人、ask＝[鍵, 左の釦の字]（「同じ家？」「親は？」から。押せば次から出さない＝settings.homesOff）。 */
   function houseSheet(id, preset) {
     const { memberIds = [], elderIds = [], ask, ...more } = preset || {}, d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both", ...more };
-    let region = d.region || L().settings().region, owner = d.owner || "both";
+    let region = d.region || L().settings().region, owner = d.owner || "both", tie = d.tie === "friend" ? "friend" : "kin";
     const P = L().list("people"), were = P.filter((p) => id && p.householdId === id).map((p) => p.id), ids = new Set([...were, ...memberIds]), elders = new Set(elderIds);
     const inside = () => P.filter((p) => ids.has(p.id) && !p.deathDate).sort(byFamily), ours = P.some((p) => were.includes(p.id) && (hasRole(p, "self") || hasRole(p, "spouse")));
     const sure = () => { const ps = inside(); return ours || ps.length < 2 || W().kinIn(KN.social.graph(P), ps) || ps.every(W().relOf); };
@@ -1600,6 +1600,7 @@
           <input class="input js-name" value="${d.name}" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap js-in-f"><span class="field-label">家の人</span><div class="js-in"></div></div>
         <div class="field is-wrap js-elder-f"><span class="field-label">親</span><div class="js-elder"></div></div>
+        ${ours ? "" : html`<div class="field"><span class="field-label">間柄</span><div class="js-tie"></div></div>`}
         <div class="field"><span class="field-label">担当</span><div class="js-owner"></div></div>
       </div>
     `);
@@ -1628,10 +1629,11 @@
       <input class="input js-wed" value="${/^\d{4}-\d{2}-\d{2}$/.test(d.weddingDate || "") ? d.weddingDate.replace(/-0?/g, "/") : ""}" placeholder="1980/4/29" autocomplete="off" enterkeyhint="next"></label>`) : null;
     if (wed) body.insertBefore(wed, body.lastElementChild);
     pickChips($(".js-owner"), OWNERS, () => owner, (v) => { owner = v; }, false);
+    if (!ours) pickChips($(".js-tie"), KN.socialSame.TIES, () => tie, (v) => { tie = v; }, false);
     const read = () => {
       const name = $(".js-name").value.trim();
       if (!name) { $(".js-name").focus(); return null; }
-      const rec = { name, region, owner };
+      const rec = { name, region, owner, ...(tie === "friend" || d.tie ? { tie: tie === "friend" ? tie : null } : {}) };
       if (wed) {
         const v = $(".js-wed").value.trim(), w = KN.social.parseDay(v, KN.util.todayKey());
         if (!w || (v && !/\d{4}/.test(v.normalize("NFKC")))) { $(".js-wed").focus(); KN.ui.toast(w ? "年も入力してください" : "日付を読み取れませんでした"); return null; }
@@ -1645,7 +1647,7 @@
       delete rec.customsText;
       return rec;
     };
-    const h = formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, after, first: d.name ? null : $(".js-name"), edit: memberIds.length || ask ? false : undefined, watch: () => JSON.stringify([[...ids], [...elders]]), draft: () => ({ ...more, owner, memberIds: [...ids], elderIds: [...elders], ...(ask ? { ask } : {}) }) });
+    const h = formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, after, first: d.name ? null : $(".js-name"), edit: memberIds.length || ask ? false : undefined, watch: () => JSON.stringify([[...ids], [...elders]]), draft: () => ({ ...more, owner, tie, memberIds: [...ids], elderIds: [...elders], ...(ask ? { ask } : {}) }) });
     if (ask) {
       const b = h.el.querySelector(".js-cancel"), was = L().settings().homesOff, off = Array.isArray(was) ? was : [];
       b.textContent = ask[1];

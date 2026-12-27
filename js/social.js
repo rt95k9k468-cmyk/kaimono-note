@@ -271,7 +271,7 @@
     for (const p of bare) { const n = full(p), two = (SEI3.exec(n) || [n.slice(0, 2)])[0]; at.set(p.id, known.find((s) => n.startsWith(s) && n.length > s.length) || (bare.some((q) => q !== p && full(q).startsWith(two)) ? two : "")); }
     return at;
   }
-  /** 人と家の順。{ homes: [{ house, people }]（近い順、家の中は親から子へ）, at: Map（人の id → 何番め）, sei: Map（名字の見当） }。家の無い人は近い順、つながりの無い人は名前の順で後ろに。どちらも、同じ名字・関係のある人どうしは隣に。 */
+  /** 人と家の順。{ homes: [{ house, people }]（近い順、家の中は親から子へ）, at: Map（人の id → 何番め）, seat: Map（家の id → その頭）, sei: Map（名字の見当） }。家の無い人は近い順、つながりの無い人は名前の順で後ろに。どちらも、同じ名字・関係のある人どうしは隣に。 */
   function lineup(people, houses, today, G) {
     G = G || graph(people);
     const me = G.self, seis = surnames(people, houses), sei = surname(me), now = +String(today).slice(0, 4), way = new Map(), rank = new Map();
@@ -314,7 +314,10 @@
       clans.push(inHome(ms.sort((a, b) => spot.get(a) - spot.get(b))));
     }
     clans.sort((a, b) => tier(a[0]) - tier(b[0]) || (tier(a[0]) === 99 ? (b.length > 1) - (a.length > 1) : born(a[0]).localeCompare(born(b[0]))));
-    return { homes, at: new Map([...homes.flatMap((h) => h.people), ...clans.flat()].map((p, i) => [p.id, i])), sei: seis };
+    /* 通しの順：親戚の家 → 家の無い親戚 → 友人の家（households.tie が friend）→ ほかの人。seat は家ごとの頭の場所。 */
+    const line = [], seat = new Map(), kin = (c) => tier(c[0]) < 99, lay = (pals) => homes.forEach((h) => { if ((h.house.tie === "friend") === pals) { seat.set(h.house.id, line.length - .5); line.push(...h.people); } });
+    lay(false); line.push(...clans.filter(kin).flat()); lay(true); line.push(...clans.filter((c) => !kin(c)).flat());
+    return { homes: [...homes].sort((a, b) => seat.get(a.house.id) - seat.get(b.house.id)), at: new Map(line.map((p, i) => [p.id, i])), seat, sei: seis };
   }
 
   /** 生まれた日・性別が空でも当たりうる呼び方（kin が「きょうだい」「親」としか言えない人を 兄・姉・父… で引く。一語の続柄だけ）。 */

@@ -4291,6 +4291,16 @@ part("家にまとめる", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await press(page, "元に戻す");
   t.check("別々の家：家を変えてもう一度だけ訊き、その次は出さない。元に戻せば、また出る", say.join(" / ") === "川原家 / 同じ家？:川原 一郎・花子・太郎: / 川原家 / " && /同じ家/.test(await head()), JSON.stringify(say));
 
+  /* 友人の家：「同じ家？」でまとめると、親戚と分かる手がかりが無ければ「友人・知人」に。家の紙の「間柄」で替えられる。 */
+  await fresh((L, add) => { add("架空 健", { roles: ["self"] }); for (const n of ["川原 一郎", "川原 花子", "架空 正", "架空 和子"]) add(n, { tie: "none" }); });
+  await page.evaluate(() => KN.app.renderCurrent && KN.app.renderCurrent()); await calm(page);
+  const kinds = () => page.evaluate(() => KN.socialWho.sections().filter((s) => s.house).map((s) => `${s.kind}:${s.title}`).join());
+  for (let i = 0; i < 2; i++) { await page.click("#screen-social .sc-pairs .sc-row-hit"); await calm(page); await save(page); }
+  const k1 = await kinds(), under = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-sheet:not(.sc-ghost) .sc-part")].filter((x) => x.querySelector(".sc-hhs") && /川原家/.test(x.textContent)).map((x) => x.querySelector("h2").textContent.trim()).join());
+  await page.evaluate(() => KN.screens.social.houseSheet(KN.store.social.list("households").find((h) => h.name === "川原家").id)); await calm(page);
+  await page.click('.sheet .js-tie [data-id="kin"]'); await save(page);
+  t.check("友人の家は「友人・知人」に、自分と同じ名字の家は親戚に。家の紙の間柄で替えられる", k1 === "house:架空家,pals:川原家" && under === "友人・知人" && (await kinds()) === "house:架空家,house:川原家", JSON.stringify([k1, under, await kinds()]));
+
   /* 親は？：家に入っているが、だれが親か分からない家だけ。生まれた年が分かる家・関係のある家は訊かない。 */
   await fresh((L, add, rel) => { const h = (name) => L.add("households", { name }).id, a = h("川原家"), b = h("原の家"), c = h("森田家"); add("架空 健", { roles: ["self"] });
     for (const n of ["川原 一郎", "川原 太郎"]) add(n, { householdId: a }); for (const [n, d] of [["原 子", "2015-01-01"], ["原 親", "1980-01-01"]]) add(n, { householdId: b, birthDate: d }); const p = add("森田 親", { householdId: c }); add("森田 子", { householdId: c, relations: [rel("parent", p)] }); });

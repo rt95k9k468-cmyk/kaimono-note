@@ -238,5 +238,5 @@
     return out;
   }
 
-  KN.socialSame = { addSheet, ask, check, into, mergeSheet, pickSheet, menuOf, twinOf, pairsPart, placeChips, placeRec, placeAt, sayOf, kit };
+  KN.socialSame = { TIES, addSheet, ask, check, into, mergeSheet, pickSheet, menuOf, twinOf, pairsPart, placeChips, placeRec, placeAt, sayOf, kit };
 })();
