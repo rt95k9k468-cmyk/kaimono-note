@@ -1000,12 +1000,12 @@
   /** 期限の順（期間ものは終わりの日）。 */
   const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
   /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（期限の日。期間ものは終わりの日）。 */
-  const nextSay = (s) => [s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title, md(s.dueDate || s.date)].filter(Boolean).join(" ");
+  const nextSay = (s) => [[s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title].filter(Boolean).join(" "), md(s.dueDate || s.date)];
   /** 家の一段：頭に家の名と次の予定（押すと家の頁）、下に顔のタイル（名と呼び方。押すとその人の頁）。 */
   function homePart({ id, title, house: h, people }, ctx) {
     const ids = new Set(people.map((p) => p.id)), s = ctx.S.find((x) => (h && x.householdId === h.id) || ids.has(x.personId)), go = h && (() => openHouse(h.id, { list: true }));
     const w = node(html`<div class="sc-hh" data-home="${id}"></div>`), top = node(h ? html`<button type="button" class="sc-hh-h" data-id="${h.id}"></button>` : html`<div class="sc-hh-h"></div>`);
-    top.append(node(html`<b>${title}</b>`), ...(s ? [node(html`<span class="sc-hh-next">${nextSay(s)}</span>`)] : []), ...(h ? [node(html`<span class="sc-chev">${icon("chevron")}</span>`)] : []));
+    top.append(node(html`<b>${title}</b>`), ...(s ? [node(html`<span class="sc-hh-next"><span>${nextSay(s)[0]}</span> <b>${nextSay(s)[1]}</b></span>`)] : []), ...(h ? [node(html`<span class="sc-chev">${icon("chevron")}</span>`)] : []));
     if (h) { top.addEventListener("click", go); KN.ui.rowMenu(top, () => KN.socialMenus.house(h.id)); }
     w.append(top);
     if (people.length) w.append(tilesOf(people, ctx, h && W().shorten(people)));

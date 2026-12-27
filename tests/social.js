@@ -3520,7 +3520,7 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
       const bad = [...document.querySelectorAll("#screen-social *")].filter((e) => !e.closest(".chip-row") && e.getBoundingClientRect().right > W + 1);
       if (bad.length || document.documentElement.scrollWidth > W + 1) o.wide.push(f + ":" + bad.slice(0, 2).map((e) => e.className).join());
       if (f === "home") { const a = q(".sc-act"); o.act = a && !!a.querySelector(".sc-row-main > .sc-pill") && !a.querySelector(".sc-row-hit > .sc-pill"); o.cardX = x(q(".sc-part > .card")); }
-      if (f === "people") { const p = q(".sc-hh-next"), r = p.closest(".sc-hh-h"); o.pill = [p.textContent, p.getBoundingClientRect().right <= r.getBoundingClientRect().right, p.scrollWidth > p.clientWidth]; }
+      if (f === "people") { const p = q(".sc-hh-next"), r = p.closest(".sc-hh-h"), [say, day] = p.children; o.pill = [p.textContent, p.getBoundingClientRect().right <= r.getBoundingClientRect().right, say.scrollWidth > say.clientWidth && day.scrollWidth <= day.clientWidth && day.getBoundingClientRect().right <= p.getBoundingClientRect().right + .5]; }
       if (f === "more") o.more = [x(q(".sc-others .card")), w(q(".sc-others .card"))];
       if (f === "spots") o.went = [x(q(".sc-spots .card")), w(q(".sc-spots .card")), x(q(".sc-went")), w(q(".sc-went"))];
     }
@@ -3528,7 +3528,7 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   t.check("S6：特大の字で7つの面が横にあふれない・上の札の字は札の幅に収まる", s6.k === "1.25" && !s6.wide.length && !s6.tabs.length, JSON.stringify(s6));
   t.check("S6：その他の目次はほかの面のカードと同じ左・「行った」は上のカードと同じ幅", s6.more[0] === s6.cardX && s6.went[0] === s6.went[2] && s6.went[1] === s6.went[3], JSON.stringify(s6));
-  t.check("S6：家の段の次の予定は「名さん」で行の内に収まり切れたら「…」・やること の丸薬は副の行", /^とても長い名前の正さん/.test(s6.pill[0]) && s6.pill[1] && s6.pill[2] && s6.act, JSON.stringify(s6));
+  t.check("S6：家の段の次の予定は「名さん」で行の内に収まり、切れるのは名で日は残る・やること の丸薬は副の行", /^とても長い名前の正さん/.test(s6.pill[0]) && s6.pill[1] && s6.pill[2] && s6.act, JSON.stringify(s6));
   const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => (c.startsWith("color(") ? v : v / 255)).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const lowPed = [];
   for (const [theme, contrast] of [["dark", "no-preference"], ["light", "more"], ["dark", "more"]]) {
