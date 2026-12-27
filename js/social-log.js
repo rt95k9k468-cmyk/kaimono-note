@@ -97,7 +97,7 @@
     gs.forEach((g) => L().update("gifts", g.id, { date }));
     return () => { L().update("interactions", id, { date: d.date, planned: d.planned === true }); gs.forEach((g) => L().update("gifts", g.id, { date: d.date })); };
   }
-  /** 会う予定を済ませる（daily の升と札の丸・小窓）。記録の「会った」になる。 */
+  /** 会う予定を済ませる（daily の升と札の丸）。記録の「会った」になる。 */
   function meetDone(id, name) {
     const undo = () => L().update("interactions", id, { doneAt: null });
     L().update("interactions", id, { doneAt: new Date().toISOString() });
