@@ -2577,6 +2577,7 @@
     mc.fill(Array.from({ length: 60 }, (_, i) => i));
     if (lc) lc.fill([...new Set([...SPANS, was])].sort((a, b) => a - b));   // 輪に無い長さを持っていれば、それも一行
     box.append(...[hc, mc, lc].filter(Boolean).map((c) => c.el));
+    if (lc) box.prepend(node(html`<span class="note-wheels-cap" aria-hidden="true">長さ</span>`));   // 「なし・5分」が分の続きに見えない
     const p = popOver(anchor, {
       side: "left", label, cls: `is-pick is-wheel ${cls}`,
       onClose: () => {

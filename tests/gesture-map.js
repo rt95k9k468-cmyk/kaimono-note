@@ -161,6 +161,7 @@ function hands(page, cdp) {
   await pickIn("時刻を変更");
   const wheel = page.locator('.note-pop .note-wheel[aria-label="長さ"]');
   const len0 = await wheel.locator('[aria-selected="true"]').textContent();
+  const cap = await page.evaluate(() => { const a = document.querySelector(".note-pop .note-wheels-cap"), b = document.querySelector('.note-pop .note-wheel[aria-label="長さ"]'); if (!a) return null; const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return [a.textContent, Math.round(p.left - q.left), Math.round(q.top - p.bottom)]; });
   await wheel.locator(".note-wheel-row", { hasText: /^30分$/ }).click();
   await page.waitForFunction(() => { const r = document.querySelector('.note-pop [aria-label="長さ"] [aria-selected="true"]'); return r && r.textContent === "30分"; }, null, { timeout: 3000 }).catch(() => {});
   await page.locator(".note-pop .when-ok").click();
@@ -168,8 +169,8 @@ function hands(page, cdp) {
   const got30 = await page.evaluate((i) => { const x = KN.store.getTodo(i); return [x.time, x.minutes, (document.querySelector(".toast") || {}).textContent]; }, t2);
   await undo();
   await page.waitForTimeout(400);
-  c.check("時刻を変更：右の列で長さも（なし → 30分。時刻はそのまま・元に戻せる）", len0 === "なし" && got30[0] === "10:00" && got30[1] === 30 && /30分に変更しました/.test(got30[2])
-    && await page.evaluate((i) => KN.store.getTodo(i).minutes == null && KN.store.getTodo(i).time === "10:00", t2), JSON.stringify([len0, got30]));
+  c.check("時刻を変更：右の列で長さも（なし → 30分。時刻はそのまま・元に戻せる）", len0 === "なし" && String(cap) === "長さ,0,0" && got30[0] === "10:00" && got30[1] === 30 && /30分に変更しました/.test(got30[2])
+    && await page.evaluate((i) => KN.store.getTodo(i).minutes == null && KN.store.getTodo(i).time === "10:00", t2), JSON.stringify([len0, cap, got30]));
   await holdAt(`#screen-todo .tl-row[data-todo-id="${t2}"] .tl-open`);
   await pickIn("手順を追加");
   c.check("手順を追加：紙が開いて、手順の欄に", !!(await page.$(".sheet.is-open")) && await page.evaluate(() => { const e = document.activeElement; return !!e && !!e.closest(".sheet") && /手順/.test(e.getAttribute("aria-label") || e.placeholder || ""); }),

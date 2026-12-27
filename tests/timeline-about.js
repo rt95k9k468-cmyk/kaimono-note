@@ -97,6 +97,12 @@ async function schedule(c) {
   await page.setViewportSize({ width: 320, height: 700 }); await page.evaluate(() => document.documentElement.style.setProperty("--fs-k", "1.3")); await rest();
   const tight = await page.evaluate(() => { const [s, v, k] = [".seg", ".wk-view", ".wk-work"].map((q) => document.querySelector(`#screen-todo .wk-faces ${q}`).getBoundingClientRect()); return [Math.round(v.left - s.right), Math.round(k.left - v.right), Math.round(innerWidth - k.right), Math.round(Math.abs((v.top + v.bottom) - (k.top + k.bottom)))]; });
   c.check("スケジュールの釦：320px・大きな字でも帯は一段", tight[0] >= 0 && tight[1] >= 0 && tight[2] >= 0 && tight[3] <= 4, JSON.stringify(tight));
+  /* 午後に開く：過ぎてまだ（11:00 の資料）が、上の帯の裏に入らない。 */
+  await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => document.documentElement.style.removeProperty("--fs-k"));
+  await page.clock.setFixedTime(at(16, 30)); await page.evaluate(() => KN.app.showScreen("archive")); await rest();
+  await page.evaluate(() => KN.app.showScreen("todo")); await rest(); await page.click(".wk-view"); await rest(900);
+  const past = await page.evaluate(() => { const q = (s) => document.querySelector(`#screen-todo ${s}`).getBoundingClientRect(); return [Math.round(q(".day-slide:not(.is-peek) .tl-tile.is-at.is-past:not(.is-ev)").top), Math.round(q(".wk-faces").bottom), Math.round(q(".day-slide:not(.is-peek) .tl-hour-now").bottom), Math.round(document.getElementById("tabbar").getBoundingClientRect().top)]; });
+  c.check("スケジュール：過ぎてまだは帯の下から見え、いまの線も一画面に", past[0] >= past[1] && past[2] <= past[3], JSON.stringify(past));
   c.check("スケジュール：エラーなし", !errors.length, errors.join("\n"));
   await browser.close();
 }

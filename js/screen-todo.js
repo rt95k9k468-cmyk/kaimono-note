@@ -6178,6 +6178,12 @@
     const sc = KN.app.scrollerOf(root), line = hours && root.querySelector(".day-slide:not(.is-peek) .tl-hour-now");
     /* スケジュールは、いまの線が見える所まで（紙の上の4割に入っていれば頭のまま）。 */
     let y = line ? Math.max(0, Math.round(line.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight * 0.4)) : 0;
+    /* 過ぎてまだが、いまの線と一画面に入るなら、上の帯の裏へ送らない。 */
+    const past = y && root.querySelector(".day-slide:not(.is-peek) .tl-tile.is-at.is-past:not(.is-ev):not(.is-done)");
+    if (past) {
+      const r = past.getBoundingClientRect(), b = openBand(sc);
+      if (line.getBoundingClientRect().bottom - r.top <= b.low - b.top - 8) y = Math.min(y, Math.max(0, Math.round(r.top + sc.scrollTop - b.top - 8)));
+    }
     const live = !line && root.querySelector(".day-slide:not(.is-peek) .tl-tile.is-live");
     if (live) {
       const r = live.getBoundingClientRect(), b = openBand(sc), head = r.top + sc.scrollTop;   // head … 送り0のときの位置
