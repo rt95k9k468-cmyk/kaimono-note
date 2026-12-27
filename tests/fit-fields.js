@@ -115,6 +115,19 @@ async function measure(fit) {
   return out;
 }
 
+/* 会う紙の日付は、狭い幅でも切れない（入らなければ時刻が次の行。iPhone 14 Plus の幅では横並びのまま）。 */
+async function meetDate(width) {
+  const { browser, page, errors } = await open({ viewport: { width, height: 844 }, touch: true });
+  await page.evaluate(() => KN.socialLog.meetSheet(null, { planned: true, date: KN.util.dayKey(new Date(Date.now() + 2 * 864e5)), time: "18:30", minutes: 120 }));
+  await page.waitForTimeout(600);
+  const r = await page.evaluate(() => {
+    const [d, tm] = [...document.querySelectorAll(".sc-meet .sc-two .when-btn")];
+    return { cut: [d, tm].some((b) => b.querySelector("span").scrollWidth > b.querySelector("span").clientWidth), row: d.getBoundingClientRect().top === tm.getBoundingClientRect().top, text: d.textContent.trim() };
+  });
+  await browser.close();
+  return { ...r, errors };
+}
+
 (async () => {
   const t = checker("fit-fields");
   const a = await measure(true);
@@ -141,6 +154,10 @@ async function measure(fit) {
   t.check("長いメモの一番下で打っても、紙の送りが戻されない", a.jump.after >= a.jump.before - 2 && a.jump.before > 300, JSON.stringify(a.jump));
   t.check("ノートの色付けは、どちらの道でも素の字に落ちない", !a.plain && !b.plain, `${a.plain} / ${b.plain}`);
   t.check("頁のエラーなし", a.errors.length === 0 && b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
+  for (const w of [375, 390, 428]) {
+    const m = await meetDate(w);
+    t.check(`会う紙 ${w}px：日付も時刻も切れない${w === 428 ? "（横並び）" : ""}`, !m.cut && !m.errors.length && (w !== 428 || m.row), JSON.stringify(m));
+  }
   console.log(`（参考）効かない道で長いメモの下を打ったとき：${JSON.stringify(b.jump)}`);
   t.done();
 })().catch((e) => { console.error(e); process.exit(1); });

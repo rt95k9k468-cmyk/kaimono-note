@@ -256,6 +256,8 @@ button, [role="tab"] {
 /* 二つ並びは一行の中の二つ（罫は通しで一本）。大きい字で二段に折れたら、それぞれが自分の罫を持つ。 */
 .sheet .sc-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(9.4rem * var(--fs-k) + 14px)), 1fr)); margin-right: calc(-1 * var(--gut)); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
 .sheet .sc-two > .field:not([hidden]) { margin-right: 0; }
+/* 会う紙の日付は「明後日 12/29(火)」まで切らない。入らない幅では時刻が次の行。 */
+.sheet .sc-meet .sc-two { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(11.6rem * var(--fs-k) + 14px)), 1fr)); }
 /* 紙の中の畳み：これも一行。 */
 :is(.sheet, .sc-ai-part) .set-more, .sheet .stack > .set-more { margin: 0 calc(-1 * var(--gut)) 0 0; }
 :is(.sheet, .sc-ai-part) .set-more > summary { min-height: var(--row-h); padding: 0 var(--gut) 0 var(--col); color: var(--c-text); font-size: var(--fs-lg); font-weight: var(--fw-regular); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
