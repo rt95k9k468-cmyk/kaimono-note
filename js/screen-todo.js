@@ -2516,6 +2516,9 @@
     if (swiping) { missed = true; return; }
     takeSharedDay();
     renderBody();
+    /* かごの品数は紙の見分け（sheetDigest）の外なので、紙を組み直さずにここで塗る。 */
+    const cart = root && root.querySelector(".wk-cart");
+    if (cart) KN.screens.list.paintCart(cart);
     /* どの面か（幅の広い画面で、今日だけ道と時間割を左右に並べる。screens.css の「幅の広い画面」）。 */
     const f = oneDay() ? face : "";
     if (root && (root.dataset.face || "") !== f) { if (f) root.dataset.face = f; else delete root.dataset.face; }
@@ -3010,11 +3013,15 @@
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
         ${/* 押した先の姿の絵。今日の面だけ。仕事の左に置く（右だと、週へ移るたび「仕事」が動く）。 */""}
-        ${face === "today" ? html`<button type="button" class="wk-view" aria-label="${hours ? "ブロックで表示" : "スケジュールで表示"}">${icon(hours ? "tiles" : "clock")}</button>` : ""}
+        ${/* かご（買うもの・価格）は時計の左。週・月は時計の分を空けて、かごを動かさない（docs/shopping.md）。 */""}
+        <button type="button" class="wk-cart" aria-pressed="false">${icon("cart")}</button>
+        ${face === "today" ? html`<button type="button" class="wk-view" aria-label="${hours ? "ブロックで表示" : "スケジュールで表示"}">${icon(hours ? "tiles" : "clock")}</button>` : html`<span class="wk-gap" aria-hidden="true"></span>`}
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
       </div>
     `);
+    KN.screens.list.paintCart(el.querySelector(".wk-cart"));
     el.addEventListener("click", (e) => {
+      if (e.target.closest(".wk-cart")) { KN.app.showScreen("list"); return; }
       if (e.target.closest(".wk-work")) {
         haptic();
         workOnly = !workOnly;
@@ -3038,7 +3045,7 @@
       if (b.dataset.face === "month") { openMonth(); return; }
       setFace(b.dataset.face, b.dataset.face === "today" ? todayKey() : shownDay());
     });
-    KN.ui.pressMenus(el, ".seg-btn, .wk-work", (b) => menus().face(b.dataset.face || "work"));
+    KN.ui.pressMenus(el, ".seg-btn, .wk-work, .wk-cart", (b) => b.classList.contains("wk-cart") ? KN.socialMenus.tab("shop") : menus().face(b.dataset.face || "work"));
     return el;
   }
   /** その面の、その日（週・月）へ。 */

@@ -62,9 +62,8 @@
       filter:  chrome.querySelector(".js-filter"),
       body:    chrome.querySelector(".js-body"),
     };
-    /* 上の札（js/screen-social.js の navOf）。ここは画面が送るので、札は貼りつく（CSS）。 */
-    els.nav = KN.screens.social.navOf();
-    els.filter.before(els.nav);
+    els.row = KN.screens.list.rowOf("prices");
+    els.filter.before(els.row);
 
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。 */
@@ -103,7 +102,7 @@
     KN.head.putCal("prices", KN.head.shopCal());
     renderFilter();
     renderBody();
-    KN.screens.social.paintNav(els.nav, "prices");
+    KN.screens.list.paintCart(els.row.querySelector(".wk-cart"));
   }
 
   function renderFilter() {
@@ -463,7 +462,7 @@
 
   KN.screens = KN.screens || {};
   /** 設定の「カテゴリ」から：その棚だけにして価格へ。 */
-  function toCat(id) { categoryFilter = id; KN.screens.social.toTab("prices"); }
+  function toCat(id) { categoryFilter = id; KN.app.showScreen("prices"); }
 
   KN.screens.prices = { mount, render, dockButton, add: createProduct, toCat, toggleListed, toggleArchived };
 })();

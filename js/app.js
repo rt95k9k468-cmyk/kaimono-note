@@ -34,10 +34,10 @@
     /* **ノートは五つめの席**（docs/notes.md）。daily の紙の裏へ回る一手は、
        毎日書くものには重いので。 */
     { id: "notes", label: "notes", icon: "notes" },
-    { id: "todo", label: "daily", icon: "checklist" },
-    /* social（家・人・贈答ほか。docs/social/PLAN.md）。画面は js/screen-social.js。**買うもの・価格もここ**：上の札
-       予定｜記録｜人物｜リスト の右（docs/shopping.md「social の札」）。`holds` は「この席が受け持つ画面」。 */
-    { id: "social", holds: ["list", "prices"], label: "social", icon: "users-three" },
+    /* **買うもの・価格もここ**：頭の行のかごから開く（docs/shopping.md「daily のかご」）。`holds` は「この席が受け持つ画面」。 */
+    { id: "todo", holds: ["list", "prices"], label: "daily", icon: "checklist" },
+    /* social（家・人・贈答ほか。docs/social/PLAN.md）。画面は js/screen-social.js。 */
+    { id: "social", label: "social", icon: "users-three" },
     /* ダイエット → health。絵も「健康・人」を連想するものへ
        （`heart`、Phosphor Regular）。手描きの `scale`（体重計）だけが
        線の絵で他の三つから浮いていたので、これで一族も揃います。 */
@@ -53,15 +53,13 @@
     notes:    { label: "notes",    icon: "notes" },
     social:   { label: "social",   icon: "users-three" },
     diet:     { label: "health",   icon: "heart" },
-    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。social の札（買うもの・価格）は面の名で。 */
+    /* 席の名前は英語で通す——同じ系列の中でそこだけ言葉が変わると、混ざって見える。 */
     settings: { label: "Settings", icon: "gear" },
   };
 
   /** その席が、いまの画面を受け持っているか。 */
   /* 真か偽だけを返す（holds の無い席で undefined を返し、aria-selected="undefined"＝「選べない」と読まれていた）。 */
   const holdsId = (t, id) => t.id === id || (!!t.holds && t.holds.indexOf(id) >= 0);
-  /** 席ごとの、最後に居た画面（記録ではない）。買うものから daily へ行き、social を押すと買うものへ戻る。 */
-  const lastIn = {};
 
   /* 引き出し（価格・設定）を、どこから開けたか。**一つの変数ではなく積み木**
      です——買うもの → 価格 → 設定 と潜れるようになったので、「戻る」は
@@ -344,11 +342,9 @@
       `);
       btn.addEventListener("click", () => {
         /* いる席をもう一度＝はじめへ。まず画面が受け（daily は「いま」、notes・social は面を戻る）、次に今日へ、送ってあれば上へ。
-           受け持つ画面（買うもの・価格）では、もう頭に居れば席の一つめの面へ。よそからは、その席で最後に居た画面へ。 */
-        const held = holdsId(t, active) && active !== t.id, scr = KN.screens[t.id];
-        if (active === t.id ? (scr.again && scr.again()) || toStart() : held && toStart()) { /* 受けた */ }
-        else if (held) scr.toTab("home");
-        else show(lastIn[t.id] || t.id);
+           受け持つ画面（買うもの・価格）からも、よそからも、席の画面そのものへ（daily はいつもやること）。 */
+        const scr = KN.screens[t.id];
+        if (!(active === t.id && ((scr.again && scr.again()) || toStart()))) show(t.id);
         /* 押した席の絵が、一度だけその絵らしく応える（base.css の「押した席の
            絵が応える」）。いま居る席をもう一度押しても応えます——押したことへの
            返事なので、行き先が変わったかどうかとは別。 */
@@ -622,9 +618,9 @@
      daily → やること と押したなら、画面も左へ流れて次の面が右から入って
      きます。どちらへ動いたかが、動きそのもので分かるように。
 
-     並びは**下の帯の並び**です。買うもの・価格は social の札なので、social と
-     同じ番号——人物→リスト と同じく、席の中の面は流さずに替わる（docs/shopping.md「social の札」）。 */
-  const SLIDE = { archive: 0, notes: 1, todo: 2, social: 3, list: 3, prices: 3, diet: 4, settings: 5 };
+     並びは**下の帯の並び**です。買うもの・価格は daily の席の中なので、daily と
+     同じ番号——横に流さず、頭の行の下だけが入れ替わる（`swapIn`。docs/shopping.md「daily のかご」）。 */
+  const SLIDE = { archive: 0, notes: 1, todo: 2, list: 2, prices: 2, social: 3, diet: 4, settings: 5 };
   /* 流れ終わった面を片づけるまでの待ち時間。**CSS から読みます**
      ——動かしているのは base.css の `--m-nav`（席を移る）と `--m-push`
      （引き出しが押しのける）で、ここに数字を持つと二重帳簿になります。
@@ -682,6 +678,16 @@
   };
   const scrollerOf = KN.app.scrollerOf;
 
+  /** daily ⇄ 買うもの ⇄ 価格：頭と頭の行は動かさず、行の下だけを入れ替える。かご：下から満ちる・上へ戻る、
+      買うもの｜価格：押した札の側から。 */
+  function swapIn(el, from, to) {
+    if (!el || KN.motion.still() || from === to || SLIDE[from] !== SLIDE.todo || SLIDE[to] !== SLIDE.todo) return;
+    const side = from !== "todo" && to !== "todo";
+    const off = side ? (to === "prices" ? "16px 0" : "-16px 0") : (to === "todo" ? "0 -10px" : "0 16px");
+    el.querySelectorAll(".wk-faces ~ *").forEach((x) => x.animate([{ opacity: 0, translate: off }, { opacity: 1, translate: "0 0" }],
+      { duration: KN.motion.ms("--m-nav"), easing: KN.motion.ease("--push-e") }));
+  }
+
   function show(id, face) {
     if (!KN.screens[id]) return;
     /* 出ていく暦の印の写しは、何も書き換えないうちに（js/head.js の snapFor）。 */
@@ -704,8 +710,6 @@
     if (from !== id && KN.ui.closePops) KN.ui.closePops();
     if (from !== id) KN.motion.faced(goingBack);
     active = id;
-    const seat = TABS.find((t) => holdsId(t, id));
-    if (seat) lastIn[seat.id] = id;
     /* いまの画面を根に（下の帯の幕・ノートの左の木）。CSS の `:has(#screen-….is-active)`
        は使わない——画面の中で何かが出入りするたびに入れ物ごと見直しが掛かり、席を移る一拍が重くなる。 */
     document.documentElement.dataset.screen = id;
@@ -855,6 +859,7 @@
 
     paintTabs();
     if (glide) glide();
+    swapIn(inEl, from, id);
     /* 暦の出入り（ノートの席は暦を持たない）。横の流れと同じ一拍で動かします。
        測るのは組み終えたここで一度だけ——直前の paintTabs が席の箱を測って
        並べ直したばかりなので、もう一度は並べ直しません（js/head.js の moveCal）。 */

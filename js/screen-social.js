@@ -23,8 +23,6 @@
   /* その他：[見出し, 面の並び, 台の色]。 */
   const MORE = [["行事とお金", "greet know expense rates chart", "cele"], ["ツール", "ai tour out", "gift"]];
   const TABS = ["home", "log", "people", "lists"];
-  /* その右に並ぶ 買うもの・価格 は別の画面（[札の id, 字, 画面]。js/screen-list.js・js/screen-prices.js。docs/shopping.md「social の札」）。 */
-  const SHOP = [["shop", "買うもの", "list"], ["prices", "価格", "prices"]];
   /* 前の版の面の名（札の途中で開いたままの端末・ほかの js から）。 */
   const WAS = { cal: "home", anniv: "home", review: "home", ops: "home", trip: "home", staple: "home", gifts: "log", events: "log", check: "ideas" };
   const faceOf = (id) => FACES.find((f) => f.id === (WAS[id] || id)) || FACES[0];
@@ -113,7 +111,7 @@
   function navOf() {
     const el = node(html`
       <nav class="sc-nav" aria-label="social のページ">
-        <div class="sc-tabs">${TABS.map((id) => [id, faceOf(id).label]).concat(SHOP).map(([id, l]) => html`<button type="button" class="sc-tab" data-id="${id}"><span>${l}</span></button>`)}</div>
+        <div class="sc-tabs">${TABS.map((id) => [id, faceOf(id).label]).map(([id, l]) => html`<button type="button" class="sc-tab" data-id="${id}"><span>${l}</span></button>`)}</div>
         <button type="button" class="sc-tab is-more" data-id="more" aria-label="その他">${icon("more")}</button>
       </nav>`);
     const row = el.firstElementChild;
@@ -129,24 +127,15 @@
     const b = row.querySelector('[aria-pressed="true"]');
     if (b) row.scrollTo({ left: b.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: KN.motion.smooth() });
   }
-  /** いまの札と、買うものの残りの品数。 */
+  /** いまの札。 */
   function paintNav(el, on) {
     let moved = false;
     el.querySelectorAll("[data-id]").forEach((b) => { const v = String(b.dataset.id === on); if (b.getAttribute("aria-pressed") !== v) { b.setAttribute("aria-pressed", v); moved = true; } });
-    const n = KN.store.get().items.filter((i) => !i.checked && KN.store.getProduct(i.productId)).length, b = el.querySelector('[data-id="shop"]');
-    b.dataset.n = n || "";
-    b.setAttribute("aria-label", n ? `買うもの ${n}品` : "買うもの");
     if (moved && el.firstElementChild.scrollLeft !== undefined && navX) seeTab(el.firstElementChild);
   }
-  /** 札を押した：買うもの・価格はその画面へ、ほかは social の面へ（買うもの・価格からは、面を決めてから移る）。 */
+  /** 札を押した・よそから面を指して来た。 */
   function toTab(id) {
-    const shop = SHOP.find((x) => x[0] === id), old = sheetNow(), here = KN.app.activeScreen() === "social";
-    if (shop) {
-      if (here && old && !q) seen.set(rootNow(), trail.length ? trail[0].y || 0 : old.scrollTop);
-      KN.app.showScreen(shop[2]);
-      return;
-    }
-    if (here) { toFace(id); return; }
+    if (KN.app.activeScreen() === "social") { toFace(id); return; }
     trail = [];
     put({ f: id });
     KN.app.showScreen("social");

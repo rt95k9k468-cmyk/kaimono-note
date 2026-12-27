@@ -33,12 +33,12 @@
 
    席を移るときは、印だけを重ねて替えます（下の crossMarks）。
 
-   ■ 買うもの・価格の日と暦（docs/shopping.md「social の札」）
+   ■ 買うもの・価格の日と暦（docs/shopping.md「daily のかご」）
 
-   二つは social の札なので、**入ったときは今日・暦なし**——札の一行の高さが social の
-   六つの札で動かない。日はこの二画面の中だけのもの（共通の日 `dayShare` は引き取らず、
-   書きもしない。social と同じ）。題を押すと、居るあいだだけ、その日に買ったものの名を
-   載せた月の暦（`shopCal()`、二画面で同じ一枚）が出て、もう一度で閉じます。
+   二つは daily のかごから開く画面なので、**暦は daily と同じ週／月**（`calPrefs("todo")`）——頭が動かず、
+   かごが同じ場所に居る。日はこの二画面の中だけのもの（共通の日 `dayShare` は引き取らず、書きもしない）で、
+   入ったときは今日。題を押して週⇄月にしても、居るあいだだけ（記録には書かない）。暦の名は買ったもの
+   （`shopCal()`、二画面で同じ一枚）。
    ========================================================= */
 (function () {
   "use strict";
@@ -109,8 +109,10 @@
     els.dayTitle.addEventListener("click", () => {
       if (!shopMine()) return;
       KN.motion.fire("select");
-      sOpen = !sOpen;
-      putCal(owner, shopCal());
+      const v = view(), next = Object.assign({}, v, nextStep(v.shown, v.open));
+      const commit = () => { sView = next; putCal(owner, shopCal()); };
+      if (v.shown && sCal) { KN.calPeek.glide(shopPeek, commit); return; }
+      commit();
       moveCal(true);
     });
     /* 今日へ戻るのも、払いと同じ道（shopGo）を通します。日を戻して
@@ -167,7 +169,7 @@
     snap = id !== owner ? (early ? early.marks : snapMarks()) : null;
     const was = owner, shop = shopMine();
     owner = id;
-    if (!shop && shopMine()) { sDay = null; sMonth = null; sOpen = false; }
+    if (!shop && shopMine()) { sDay = null; sMonth = null; sView = null; }
     root.hidden = false;
     const notes = id === "notes";
     /* 題（日付 ⇄ Notes）の薄れは、印と**同じ拍で**付ける。moveCal の is-cal-moving を待つと、
@@ -380,8 +382,11 @@
   const shopMine = () => owner === "list" || owner === "prices";
   let sDay = null;      // 見ている日（null＝今日）
   let sMonth = null;    // 出している月（null＝見ている日の月）
-  let sOpen = false;    // 暦を出しているか（記録ではない。二画面を出れば閉じる）
+  let sView = null;     // 題で替えた段（記録ではない。二画面を出れば daily の段に戻る）
   let sCal = null;
+
+  const view = () => sView || KN.store.calPrefs("todo");
+  const sameWeek = (a, b) => U.weekOf(a).from === U.weekOf(b).from;
 
   const sCur = () => sDay || U.todayKey();
   function shownMonth() {
@@ -398,8 +403,9 @@
 
   function paintTitle() {
     if (!shopMine()) return;       // よそのタブの題を上書きしない
-    U.paintDayTitleInto(els.dayRow, sCur(), `タップで買ったもののカレンダーを${sOpen ? "閉じる" : "開く"}`);
-    els.dayTitle.setAttribute("aria-expanded", String(sOpen));
+    const open = view().shown && view().open;
+    U.paintDayTitleInto(els.dayRow, sCur(), `タップで買ったもののカレンダーを${open ? "閉じる" : "開く"}`);
+    els.dayTitle.setAttribute("aria-expanded", String(open));
   }
 
   /* ---- 買ったもの ----
@@ -453,11 +459,11 @@
       題と暦の輪を動かし、買うものの紙に知らせます（dayMoved）。 */
   function shopGo(key) {
     if (!key) return;
-    const cur = shownMonth();
+    const cur = shownMonth(), from = sCur();
     setDay(key);
-    const m = shownMonth();
-    if (!sOpen) paintTitle();
-    else if (m.year !== cur.year || m.month !== cur.month) fill(sCal);   // 隣の月のマス
+    const m = shownMonth(), v = view();
+    if (!v.shown || !sCal) paintTitle();
+    else if (m.year !== cur.year || m.month !== cur.month || (!v.open && !sameWeek(from, key))) fill(sCal);   // 隣の月のマス・別の週
     else {
       sCal.querySelectorAll(".cal-day.is-here").forEach((c) => c.classList.remove("is-here"));
       const b = sCal.querySelector(`.cal-day[data-day="${key}"]`);
@@ -480,9 +486,39 @@
       pick: (k) => { KN.motion.fire("select"); shopGo(k); },
     });
     if (only) return;
+    markWeek(sec);
     paintTitle();
     KN.calGrid.ring(grid, grid.querySelector(".cal-day.is-here"), true);
   }
+
+  /** 週で見ているあいだは、いまの週の外のマスに印を付けます（CSS が伏せる。screen-diet.js と同じ形）。 */
+  function markWeek(sec) {
+    const open = view().open;
+    sec.classList.toggle("is-week", !open);
+    if (open) sec.querySelectorAll(".is-off-week").forEach((c) => c.classList.remove("is-off-week"));
+    else tagOffWeek(sec, sCur());
+  }
+  function tagOffWeek(sec, here) {
+    const first = sec.querySelector(".cal-day");
+    const anchor = sec.querySelector(`.cal-day[data-day="${here}"]`) || !first ? here : first.dataset.day;
+    const w = U.weekOf(anchor);
+    sec.querySelectorAll(".cal-day").forEach((c) => c.classList.toggle("is-off-week", c.dataset.day < w.from || c.dataset.day > w.to));
+    const padsOn = !!first && first.dataset.day >= w.from && first.dataset.day <= w.to;
+    sec.querySelectorAll(".cal-pad").forEach((c) => c.classList.toggle("is-off-week", !padsOn));
+  }
+
+  const ringHere = () => sCal && KN.calGrid.ring(sCal.querySelector(".cal-grid"), sCal.querySelector(".cal-day.is-here"), true);
+  /** 題を押して段を替えるとき、cal-peek の glide へ渡す口。 */
+  const shopPeek = {
+    get root() { return document.querySelector(`.screen[data-screen="${owner}"]`); },
+    cal: () => sCal,
+    isOpen: () => view().open,
+    isShown: () => view().shown,
+    here: () => sCur(),
+    tagOffWeek: (sec, here) => tagOffWeek(sec, here),
+    ring: ringHere,
+    commit: ringHere,
+  };
 
   /** その月ぶんの盤。いま出している月なら、生きている盤をそのまま（KN.calGrid）。 */
   const monthGridFor = KN.calGrid.monthGridFor({
@@ -490,25 +526,25 @@
   });
 
   /**
-   * 買うもの・価格が `render()` の中で呼んで、`putCal` に渡す一枚。閉じているあいだは題だけ塗って null
-   * （暦の無い席。盆を透かす）。要素はいつも同じ一つです。
+   * 買うもの・価格が `render()` の中で呼んで、`putCal` に渡す一枚。暦を出さない設定のときは題だけ塗って null
+   * （盆を透かす）。要素はいつも同じ一つです。
    */
   function shopCal() {
-    if (!sOpen) { paintTitle(); return null; }
+    if (!view().shown) { paintTitle(); return null; }
     if (!sCal) {
       sCal = node(html`<section class="cal"></section>`);
       const grid = KN.calPeek.mount(sCal).grid;
       /* 暦を横に払う手つきは、ほかのタブと同じ一つ（cal-swipe.js）。出している月をめくります。 */
       KN.calSwipe.wire({
         sec: sCal, grid,
-        isWeek: () => false,
+        isWeek: () => !view().open,
         here: sCur,
         step: (delta) => U.shiftDay(sCur(), delta * 7),
         monthGrid: monthGridFor,
         go: (delta) => {
           KN.motion.fire("nav");
           const m = shownMonth(), d = new Date(m.year, m.month + delta, 1);
-          setDay(KN.calGrid.landing(d.getFullYear(), d.getMonth()));
+          setDay(view().open ? KN.calGrid.landing(d.getFullYear(), d.getMonth()) : U.shiftDay(sCur(), delta * 7));
           fill(sCal);
           dayMoved();
         },

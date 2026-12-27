@@ -37,7 +37,7 @@
         </div>
 
         ${/* 進み具合の帯も、カテゴリで絞る札の帯も置かない（見るのは「あと何を買うか」。価格の札は残す）。
-              上の札（social の 予定｜…｜買うもの｜価格）は紙の外、social と同じ所。 */""}
+              頭の行（買うもの｜価格とかご）は紙の頭、daily の「今日｜週｜月」と同じ所。 */""}
         <div class="tl-sheet js-sheet">
           <div class="js-body"></div>
         </div>
@@ -56,9 +56,8 @@
       body:       chrome.querySelector(".js-body"),
     };
 
-    /* 上の札（js/screen-social.js の navOf）。social と同じ所：さがす窓の下・紙の外。 */
-    els.nav = KN.screens.social.navOf();
-    chrome.querySelector(".js-sheet").before(els.nav);
+    els.row = rowOf("list");
+    chrome.querySelector(".js-sheet").prepend(els.row);
     els.stores = node(html`<div class="shop-stores"></div>`);
     els.body.before(els.stores);
     KN.ui.pressMenus(els.stores, ".chip", (chip) => {
@@ -79,7 +78,7 @@
       viewport: sheet,
       surface: sheet,
       track: els.body,
-      ignore: ".shop-stores",
+      ignore: ".shop-stores, .shop-faces",
       day: () => KN.head.shopDay(),
       step: (d, dir) => KN.util.shiftDay(d, dir),
       commit: (key) => KN.head.shopGo(key),
@@ -90,6 +89,36 @@
        持ち主のときだけ（`els.mine`）。境目の線（is-stuck）は、ほかのタブと
        同じく出しません——帯は送られないので「貼りついた」がありません。 */
     KN.ui.wireSearch(els, () => render(), (q) => { query = q; });
+  }
+
+  /* ---------------- 頭の行（docs/shopping.md「daily のかご」） ---------------- */
+
+  /** かごの右肩に残りの品数。押していないかご（daily）は読み上げにも言う。 */
+  function paintCart(b) {
+    const n = store.get().items.filter((i) => !i.checked && store.getProduct(i.productId)).length;
+    b.dataset.n = n || "";
+    if (b.getAttribute("aria-pressed") !== "true") b.setAttribute("aria-label", n ? `買うもの ${n}品` : "買うもの");
+  }
+
+  /** 買うもの・価格の頭の行。daily の行と同じ作りで、かごが同じ場所に来るよう、時計と仕事の分は空けておく。 */
+  function rowOf(on) {
+    const el = node(html`
+      <div class="wk-faces shop-faces">
+        <div class="seg" role="group" aria-label="表示の切り替え">
+          <button type="button" class="seg-btn" data-face="list" aria-pressed="${String(on === "list")}">買うもの</button>
+          <button type="button" class="seg-btn" data-face="prices" aria-pressed="${String(on === "prices")}">価格</button>
+        </div>
+        <button type="button" class="wk-cart" aria-pressed="true" aria-label="やることに戻る">${icon("cart")}</button>
+        <span class="wk-gap" aria-hidden="true"></span><span class="wk-gap is-work" aria-hidden="true">仕事</span>
+      </div>
+    `);
+    el.addEventListener("click", (e) => {
+      if (e.target.closest(".wk-cart")) { KN.app.showScreen("todo"); return; }
+      const b = e.target.closest(".seg-btn");
+      if (b && b.dataset.face !== on) KN.app.showScreen(b.dataset.face);
+    });
+    KN.ui.pressMenus(el, ".seg-btn, .wk-cart", (b) => KN.socialMenus.tab(b.dataset.face === "prices" ? "prices" : "shop"));
+    return el;
   }
 
   /* ---------------- the add sheet ---------------- */
@@ -522,7 +551,7 @@
     paintStores(today && !query && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
     const at = today && shopAt;
     renderBody((query ? items.filter(matchesQuery) : items).filter((i) => !at || i.checked || atShop(i, at)));
-    KN.screens.social.paintNav(els.nav, "shop");
+    paintCart(els.row.querySelector(".wk-cart"));
     awake.recheck();
   }
 
@@ -1331,5 +1360,5 @@
     if ([was, paintedDay].some((d) => d < KN.util.todayKey())) KN.motion.turn(els.body, paintedDay.localeCompare(was));   // 先の日はリストのまま（動くものが無い）
   }
 
-  KN.screens.list = { mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; } };
+  KN.screens.list = { rowOf, paintCart, mount, render, dockButton, openAdd: openAddSheet, dayMoved, onEnter: awake.touched, onLeave: () => { restock = null; } };
 })();

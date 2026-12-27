@@ -318,17 +318,21 @@ async function fakeDropbox(on, files, uploads) {
   });
 }
 
-/** 買うもの（か価格）へ。帯に席は無いので、social の上の札 買うもの｜価格 から（docs/shopping.md「social の札」）。
-    `tap` は本物のタッチ（open({ touch: true }) のとき）。 */
+/* 買うもの・価格は帯に席が無い：daily の頭の行のかごから（docs/shopping.md「daily のかご」）。 */
 async function toShop(page, { to = "list", tap = false } = {}) {
   const press = (sel) => (tap ? page.tap(sel) : page.click(sel));
-  const seat = ["social", "list", "prices"];
-  if (await page.evaluate((seat) => !seat.includes(KN.app.activeScreen()), seat)) {
-    await press('#tabbar .tab[data-tab="social"]');
-    await page.waitForFunction((seat) => seat.includes(KN.app.activeScreen()), seat);
+  const shop = ["list", "prices"];
+  const now = () => page.evaluate(() => KN.app.activeScreen());
+  if (!shop.includes(await now())) {
+    if (await now() !== "todo") {
+      await press('#tabbar .tab[data-tab="todo"]');
+      await page.waitForFunction(() => KN.app.activeScreen() === "todo");
+    }
+    await press("#screen-todo .wk-cart");
+    await page.waitForFunction((shop) => shop.includes(KN.app.activeScreen()), shop);
   }
-  if (await page.evaluate((to) => KN.app.activeScreen() === to, to)) return;
-  await press(`.screen.is-active .sc-nav [data-id="${to === "list" ? "shop" : "prices"}"]`);
+  if (await now() === to) return;
+  await press(`.screen.is-active .shop-faces [data-face="${to}"]`);
   await page.waitForFunction((to) => KN.app.activeScreen() === to, to);
 }
 

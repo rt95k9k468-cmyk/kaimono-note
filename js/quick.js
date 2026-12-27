@@ -70,14 +70,14 @@
         { icon: "rows", label: "今週の予定", onPick: go("todo", (s) => s.toFace("week")) },
         { icon: "chevron", label: "明日の予定", onPick: () => there("todo", shift(today(), 1)) },
         pen({ icon: "check", label: "やることを追加", onPick: sheet("todo", (s) => s.openNew()) }),
+        { icon: "cart", label: "買うもの", onPick: go("list") },
+        { icon: "tag", label: "価格", onPick: go("prices") },
       ];
     },
     social() {
       return [
         pen({ icon: "gift", label: "贈り物・会った記録", onPick: sheet("social", () => KN.socialHome.addSheet({})) }),
         { icon: "users-three", label: "人物", onPick: () => scr("social").toTab("people") },
-        { icon: "tag", label: "価格", onPick: () => scr("social").toTab("prices") },
-        { icon: "cart", label: "買うもの", onPick: () => scr("social").toTab("shop") },
       ];
     },
     diet() {
