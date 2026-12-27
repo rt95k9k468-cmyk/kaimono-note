@@ -135,6 +135,8 @@ async function schedule(c) {
   c.check("並び：時刻の順（空きはその時刻の所）→ 前日まで → 時刻なし",
     r.order === "朝のしたく 児童センターの催し 空 夜のルーティン はがきを出す xyz 本を返す", r.order);
   c.check("次の一件は時刻の席のまま。地が一段濃いだけで、「あと」は言わない", / is-next/.test(find("児童").cls) && find("児童").time === "10:30" && !find("児童").left, JSON.stringify(find("児童")));
+  const spoken = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-tile")].map((li) => `${li.querySelector(".item-name").textContent}${(li.querySelector(".tl-open .sr-only") || {}).textContent}`));
+  c.check("読み上げの名は 予定・やること・次 も言う（色と形だけにしない）", spoken.some((x) => /児童.*、予定、次$/.test(x)) && spoken.some((x) => /本を返す、やること$/.test(x)), JSON.stringify(spoken));
   c.check("升はどれも3分の1", r.rows.every((x) => x.third === 1), JSON.stringify(r.rows.map((x) => [x.title, x.third])));
   c.check("どの升にも絵。引けない題は頭の一字", r.rows.every((x) => x.art) && await page.evaluate(() => { const e = document.querySelector("#screen-todo .tl-list .tl-ch"); return e.textContent; }) === "x", JSON.stringify(r.rows.map((x) => [x.title, x.art])));
   c.check("時刻は決めたものだけ（時刻なしは空のまま）", r.rows.map((x) => x.time).join() === "7:00,10:30,19:00,,,", r.rows.map((x) => x.time).join());

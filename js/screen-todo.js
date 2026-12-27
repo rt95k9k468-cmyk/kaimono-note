@@ -3062,7 +3062,7 @@
   /* 週と月の面は、日ごとの行に小さい升（docs/todo-timeline.md「週と月」）。役の色は今日の升と同じ css。出すのは 絵・右肩の一言
      （決めた時刻・「期限」・終わりの日）・題だけ——長さ・くり返しは押した紙にある。丸も置かない（見渡す面。済ませるのは長押しから）。 */
   const wkTile = (o) => html`
-    <button type="button" class="wk-ev ${o.cls || ""} ${[...String(o.title)].length > 10 ? "is-long" : ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n"><span>${foldTitle(o.title)}</span></span></button>`;
+    <button type="button" class="wk-ev ${o.cls || ""} ${[...String(o.title)].length > 10 ? "is-long" : ""}" ${o.attrs} data-flip="${o.flip}"><span class="tl-ico" aria-hidden="true">${o.art}</span>${o.say ? html`<span class="wk-t">${o.say}</span>` : ""}<span class="wk-n"><span>${foldTitle(o.title)}</span></span>${spoken(o.cls || "", /(^| )is-star( |$)/.test(o.cls || "") && "star")}</button>`;
 
   /** 今日の行で、もう終わった時刻つきの用事（今日の升の「過ぎてまだ」と同じ数え方）。 */
   const overOf = (rows, min) => KN.tlLayout.tiles(rows.filter((t) => t.time).map((t) => ({ id: t.id, atMin: KN.plan.toMin(t.time),
@@ -5899,6 +5899,9 @@
   /** 狭い升の題は文節で折る（「保険の書類を出／す」と一字だけ落とさない）。折り目は「を」のあとと、かなから漢字・カナ・英数へ移る所（「お風呂」「りんご狩り」の中では折らない）。 */
   const foldTitle = (s) => KN.util.phrases(s).map((x, i) => html`${i ? KN.util.raw("<wbr>") : ""}${x}`);
 
+  /** 読み上げの名に足す一言（画面では色と形だけが言うこと）。 */
+  const spoken = (cls, role) => html`<span class="sr-only">、${[/(^| )is-ev( |$)/.test(cls) ? "予定" : "やること", role === "star" && "大事", role === "next" && "次"].filter(Boolean).join("、")}</span>`;
+
   /** 升の骨（用事も social の予定も）。role … live（最中）・next・star・""。大きさはどれも同じ。left … 題の下の「あと」（最中だけ）。 */
   function tile(o) {
     return node(html`
@@ -5909,6 +5912,7 @@
             ${o.time ? html`<span class="tl-time is-fixed">${o.time}</span>` : ""}
             <span class="item-name">${foldTitle(o.title)}</span>
             ${o.left || ""}
+            ${spoken(o.cls || "", o.fav ? "star" : o.role)}
           </button>
           ${o.tail && o.tail.length ? html`<span class="tl-tail">${o.tail}</span>` : ""}
           ${o.fav ? html`<span class="tl-fav" aria-hidden="true">${icon("star")}</span>` : ""}
