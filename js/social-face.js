@@ -165,8 +165,20 @@
   }
 
   /** 済ませる丸（やることの丸と同じ .check）を行の右に。印を付け、丸が満ちてから done()（ホームのすること）。 */
-  function dot(li, name, done) {
+  /** 丸の長押し＝「今回は不要」（−）。手つきは やることの丸と同じ（screen-todo の onHold）。決めた同じ指の click は捨てる。 */
+  function holdDrop(b, key, drop) {
+    const T = KN.screens.todo;
+    T.onHold(b, key, () => {
+      if (b.getAttribute("aria-checked") === "true") return false;
+      b.setAttribute("aria-checked", "true"); b.querySelector("svg").outerHTML = KN.icons.svg("minus");
+      KN.motion.fire("warn", b); setTimeout(drop, KN.motion.ms("--m-check"));
+    });
+    b.addEventListener("click", (e) => { if (T.held(key)) e.stopImmediatePropagation(); }, true);
+  }
+
+  function dot(li, name, done, drop) {
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="false" aria-label="${name}を完了にする">${KN.util.icon("check")}</button>`);
+    if (drop) holdDrop(b, `social:${name}`, drop);
     b.addEventListener("click", () => { if (b.getAttribute("aria-checked") === "true") return;
       b.setAttribute("aria-checked", "true"); KN.motion.fire("check"); setTimeout(done, KN.motion.ms("--m-check")); });
     li.append(b);
@@ -244,5 +256,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, maskLabel, maskText, maskSync };
+  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();

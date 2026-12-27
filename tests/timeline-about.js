@@ -133,13 +133,13 @@ async function schedule(c) {
   let r = await read(page);
   const find = (w) => r.rows.find((x) => x.title.includes(w)) || { cls: "", tail: "", subs: "" };
   c.check("並び：時刻の順（空きはその時刻の所）→ 前日まで → 時刻なし",
-    r.order === "朝のしたく 児童センターの催し 空 夜のルーティン はがきを出す xyz 本を返す", r.order);
+    r.order === "朝のしたく 児童センターの催し 空 夜のルーティン きのうの体操 はがきを出す xyz 本を返す", r.order);
   c.check("次の一件は時刻の席のまま。地が一段濃いだけで、「あと」は言わない", / is-next/.test(find("児童").cls) && find("児童").time === "10:30" && !find("児童").left, JSON.stringify(find("児童")));
   const spoken = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-tile")].map((li) => `${li.querySelector(".item-name").textContent}${(li.querySelector(".tl-open .sr-only") || {}).textContent}`));
   c.check("読み上げの名は 予定・やること・次 も言う（色と形だけにしない）", spoken.some((x) => /児童.*、予定、次$/.test(x)) && spoken.some((x) => /本を返す、やること$/.test(x)), JSON.stringify(spoken));
   c.check("升はどれも3分の1", r.rows.every((x) => x.third === 1), JSON.stringify(r.rows.map((x) => [x.title, x.third])));
   c.check("どの升にも絵。引けない題は頭の一字", r.rows.every((x) => x.art) && await page.evaluate(() => { const e = document.querySelector("#screen-todo .tl-list .tl-ch"); return e.textContent; }) === "x", JSON.stringify(r.rows.map((x) => [x.title, x.art])));
-  c.check("時刻は決めたものだけ（時刻なしは空のまま）", r.rows.map((x) => x.time).join() === "7:00,10:30,19:00,,,", r.rows.map((x) => x.time).join());
+  c.check("時刻は決めたものだけ（時刻なしは空のまま）", r.rows.map((x) => x.time).join() === "7:00,10:30,19:00,,,,", r.rows.map((x) => x.time).join());
   c.check("短い空き（30分未満）は言わず、いちばん手前の空きを頭の時刻と長さで。「自動配置」はその升に", r.free === "11:30 空き 7時間30分 自動配置", r.free);
   c.check("済ませたものは板の外、頭に絵の印だけ（数も割合も言わない）", r.marks === 1 && r.markTop && !/洗濯/.test(r.order), JSON.stringify([r.marks, r.markTop]));
   const bg = (w) => find(w).bg, nextBg = bg("児童センター");
@@ -225,7 +225,7 @@ async function schedule(c) {
   const live = find("児童センター"), next = find("夜のルーティン");
   c.check("最中の一件は塗りの升（大きさはほかと同じ）。終わり・残りを言い、下の縁に過ぎた長さ", / is-live/.test(live.cls) && live.third === 1 && live.time === "11:30まで" && live.left === "あと 50分"
     && live.bg !== nextBg && live.size === next.size && Math.abs(r.run - 10 / 60) < 0.01, JSON.stringify([live, r.run]));
-  c.check("次の一件も席は時刻のまま。地だけ一段濃く、「あと」は言わない", r.order.startsWith("朝のしたく 児童センターの催し 空 夜のルーティン はがき") && / is-next/.test(next.cls) && next.bg === nextBg && next.time === "19:00" && !next.left
+  c.check("次の一件も席は時刻のまま。地だけ一段濃く、「あと」は言わない", r.order.startsWith("朝のしたく 児童センターの催し 空 夜のルーティン きのうの体操 はがき") && / is-next/.test(next.cls) && next.bg === nextBg && next.time === "19:00" && !next.left
     && ![live.bg, find("はがき").bg].includes(next.bg), JSON.stringify([r.order, next]));
   c.check("最中の升は、同じ段の升と同じ背", Math.abs(live.h - find("朝のしたく").h) < 1, JSON.stringify([live.h, find("朝のしたく").h]));
   await pass(10, 45);
@@ -234,7 +234,7 @@ async function schedule(c) {
   await page.waitForTimeout(500);
   r = await read(page);
   const star = find("本を返す"), two = find("夜のルーティン");
-  c.check("星の付いた一件は墨の升で、次の右に並ぶ", / is-star/.test(star.cls) && star.third === 1 && two.third === 1 && Math.abs(star.y - two.y) < 1 && star.x > two.x && star.bg !== bg("xyz") && star.color !== find("xyz").color, JSON.stringify([star, two]));
+  c.check("星の付いた一件は墨の升で、次より後ろに並ぶ", / is-star/.test(star.cls) && star.third === 1 && two.third === 1 && star.y >= two.y && star.bg !== bg("xyz") && star.color !== find("xyz").color, JSON.stringify([star, two]));
   await page.evaluate(() => { const s = KN.store, t = s.get().todos.find((x) => x.title === "夜のルーティン"); s.updateTodo(t.id, { flagged: true }); });
   await page.waitForTimeout(500);
   r = await read(page);
@@ -242,12 +242,12 @@ async function schedule(c) {
   await page.evaluate(() => KN.store.update((s) => s.todos.forEach((t) => { t.flagged = false; })));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tiles-live.png` });
   await pass(12, 20);
-  c.check("終わった予定は頭の印へ。次の一件は時刻の席。時刻の無い用事は始まったことにしない",
-    r.order === "朝のしたく 空 夜のルーティン はがきを出す xyz 本を返す" && !r.rows.some((x) => x.title.includes("児童"))
+  c.check("時刻を過ぎた予定も、丸つきで板に残る（しまわない）。次の一件は時刻の席。時刻の無い用事は始まったことにしない",
+    r.order === "朝のしたく 児童センターの催し 空 夜のルーティン きのうの体操 はがきを出す xyz 本を返す" && find("児童").check && / is-past/.test(find("児童").cls)
       && r.rows.filter((x) => / is-(live|next)/.test(x.cls)).length === 1 && / is-next/.test(find("夜のルーティン").cls) && / is-past/.test(find("朝のしたく").cls) && !/is-(past|live)/.test(find("xyz").cls + find("本を返す").cls), r.order);
   c.check("いまからの空きは、頭の時刻を言わない", r.free === "空き 6時間40分 自動配置", r.free);
   await pass(22, 10);
-  c.check("このあと用事が無ければ、空きの升が一日の終わりまでを言う（いまの時刻は言わない）", r.order.startsWith("朝のしたく 夜のルーティン 空 はがき") && r.free === "空き 50分 自動配置", JSON.stringify([r.order, r.free]));
+  c.check("このあと用事が無ければ、空きの升が一日の終わりまでを言う（いまの時刻は言わない）", r.order.startsWith("朝のしたく 児童センターの催し 夜のルーティン 空 きのうの体操") && r.free === "空き 50分 自動配置", JSON.stringify([r.order, r.free]));
   await pass(12, 20);
 
   /* 一日の帯（設定の「1日の概要」で選んだとき）。 */

@@ -6,7 +6,7 @@
    - ほかの日（昨日）の済ませたものは、灰の升で板の中
    - 続けて✓：今日・一覧・週の面で、狙ったものだけが済む（その場に残り、一拍おいてまとめてしまう）
    - 送っても「今日｜週｜月」の帯は紙の頭に貼りつく
-   - 終わった予定（social も）は頭の印の列へ（記録は書かない）。最中の升が画面の外なら、そこまで送る */
+   - 時刻を過ぎた予定（social も）は板に残る（しまわない。記録は書かない）。最中の升が画面の外なら、そこまで送る */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-10-28";
@@ -178,13 +178,11 @@ const DAY = "2026-10-28";
         seen: !!r && r.top >= faces.bottom - 1 && r.bottom <= bar.top + 1, moved: KN.app.scrollerOf(scr).scrollTop > 0 };
     });
     const x = await look();
-    c.check("終わった予定と social の約束は板を出て、頭の印へ（記録は書かない）", !x.board.length && x.marks === "完了・終了：面談、約束"
+    c.check("時刻を過ぎた予定と social の約束も板に残る（完了を押すまでしまわない・記録は書かない）", x.board.join() === "面談,約束" && !x.marks
       && before === await rec(), JSON.stringify(x));
     c.check("最中の升が画面の外なら、そこまで送る", x.moved && x.seen, JSON.stringify(x));
-    await p.click("#screen-todo .tl-marks");
-    await p.waitForTimeout(500);
-    const rows = await p.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-done > .tl-done-row")].map((li) => [li.querySelector(".tl-doneat").textContent.trim(), li.querySelector(".item-name").textContent, li.querySelectorAll(".check").length]));
-    c.check("開いた行：予定は丸で済ませられる・social の約束に丸は無い", JSON.stringify(rows) === '[["13:00","面談",1],["15:00","約束",0]]', JSON.stringify(rows));
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-list > .tl-tile")].map((li) => [li.querySelector(".item-name").textContent, li.querySelectorAll(".check").length]).filter((r) => /面談|約束/.test(r[0])));
+    c.check("板の升：予定は丸で済ませられる・social の約束に丸は無い", JSON.stringify(rows) === '[["面談",1],["約束",0]]', JSON.stringify(rows));
     c.check("（送りの窓）エラーなし", !errs.length, errs.join(" / "));
     await br.close();
   }

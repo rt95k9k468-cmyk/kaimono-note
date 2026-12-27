@@ -706,7 +706,7 @@
      反応だけを suggestions の棚に書く（occurrenceKey で発生と突き合わせる）。発生そのものは毎回計算する（写さず引く）。 */
   const REACTIONS = [{ id: "done", label: "完了" }, { id: "later", label: "あとで" },
     { id: "skip", label: "今年はしない" }, { id: "nextYear", label: "来年からにする" }];
-  const STATUS = { done: "done", later: "snoozed", skip: "skipThisYear", nextYear: "fromNextYear", never: "never" };
+  const STATUS = { done: "done", later: "snoozed", skip: "skipThisYear", drop: "skipThisYear", nextYear: "fromNextYear", never: "never" };
   const CLOSED = ["done", "skipThisYear", "fromNextYear", "never"];
   /* カード＋対象（鍵の頭二つ）。「この家とはやめる（never）」はこの単位で効く。 */
   const pairOf = (key) => String(key).split("|").slice(0, 2).join("|");
@@ -785,6 +785,11 @@
   function reaction(s, kind, today) {
     if (s.giftId && kind === "done") {
       const patch = s.part === "thanks" ? { thanks: "done" } : { returnStage: "done" }, gifts = (s.giftIds || [s.giftId]).map((id) => ({ id, patch }));
+      return { gift: gifts[0], gifts };
+    }
+    /* 丸の長押し「今回は不要」：お礼・お返しは、その欄の「不要」。 */
+    if (s.giftId && kind === "drop") {
+      const patch = s.part === "thanks" ? { thanks: "skip" } : { returnPolicy: "notRequired" }, gifts = (s.giftIds || [s.giftId]).map((id) => ({ id, patch }));
       return { gift: gifts[0], gifts };
     }
     const greet = kind === "done" && greetOf(s);

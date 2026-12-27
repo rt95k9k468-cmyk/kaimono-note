@@ -3674,7 +3674,7 @@
   }
   /* 書き換える前の控え（元に戻すが全部を戻すように）。 */
   const SHELF_KEYS = ["due", "time", "lead", "part", "deadline", "carried", "shelf", "waitFor", "review",
-                      "editedAt", "archived", "archivedAt", "minutes", "slips", "weekMark"];
+                      "editedAt", "archived", "archivedAt", "minutes", "slips", "weekMark", "endDay"];
   function keepFields(id) {
     const t0 = getTodo(id);
     if (!t0) return () => {};

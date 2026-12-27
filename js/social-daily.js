@@ -90,6 +90,11 @@
     const back = g.items.map((o) => S().prepTick(o.s, o.x, true));
     KN.ui.toast(`「${g.text}」を完了しました`, { action: { label: "元に戻す", onClick: () => back.reverse().forEach((f) => f()) } });
   }
+  /** 準備の丸の長押し＝今回は不要（この回だけ）。 */
+  function dropPrep(g) {
+    const back = g.items.map((o) => S().prepSkip(o.s, o.x));
+    KN.ui.toast(`「${g.text}」を今回は不要にしました`, { action: { label: "元に戻す", onClick: () => back.reverse().forEach((f) => f()) } });
+  }
   const prepMenu = (g) => KN.socialMenus.prep(g.items, () => { KN.motion.fire("check"); donePrep(g); });
 
   /* ---- 今日の札 ---- */
@@ -161,7 +166,11 @@
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
       KN.ui.rowMenu(li, () => KN.socialMenus.plan(b, li));
-      if (!many) li.querySelector(".js-done").addEventListener("click", () => S().react(s, "done"));
+      if (!many) {
+        const done = li.querySelector(".js-done");
+        KN.socialFace.holdDrop(done, `social:${s.key}`, () => S().react(s, "drop"));
+        done.addEventListener("click", () => S().react(s, "done"));
+      }
       ul.append(li);
     });
     KN.ui.holdMenu(sec);
@@ -176,7 +185,7 @@
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => openPrep(g));
     KN.ui.rowMenu(li, () => prepMenu(g));
-    return KN.socialFace.dot(li, g.text, () => donePrep(g));
+    return KN.socialFace.dot(li, g.text, () => donePrep(g), () => dropPrep(g));
   }
 
   /** 日付だけの自分の予定の一行。丸があるのは渡す物だけ（済ませると「あげた」）——会う・帰省・記念日は過ぎるだけ。 */

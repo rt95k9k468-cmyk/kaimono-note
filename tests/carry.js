@@ -175,8 +175,8 @@ const { open, checker } = require("./lib");
   }));
   t.check("今日の面にも札は出ない・昨日の用事は道に立たない", day.late === 0 && !day.stop, JSON.stringify(day));
   t.check("時刻のある用事が残っていなければ、升の先頭は昨日のやること（空きの升はその時刻の所）", day.first && day.prev.includes("病院"), JSON.stringify(day));
-  t.check("七日より前・予定・買い物の一件は出さない",
-    !day.prev.some((n) => /古い用事|昨日の会議|買い物へ行く/.test(n)), JSON.stringify(day.prev));
+  t.check("完了を押していない昨日の予定も出る。七日より前・買い物の一件は出さない",
+    day.prev.includes("昨日の会議") && !day.prev.some((n) => /古い用事|買い物へ行く/.test(n)), JSON.stringify(day.prev));
   t.check("記録は書き換えない（昨日のまま）", day.due === scr.y, day.due);
 
   /* 行き先の札：行の右にもとの日。押すと小窓、選べばその場で動き、トーストで戻せる。 */
