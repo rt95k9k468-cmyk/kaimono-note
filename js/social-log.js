@@ -108,7 +108,7 @@
   function lineOf(x, X, { soon }) {
     if (x.kind === "gift" && !soon) return S().giftRow(x.rec, { fo: X.fo, bare: true, me: X.me });
     const y = say(x, X, soon), one = y.ps.length === 1 ? y.ps[0] : null;
-    return F().row({ lead: !soon && one ? F().face(one, 40, X.fo) : F().ped(y.k, soon ? 34 : 40, y.ico), title: y.title, sub: y.sub, pill: y.pill,
+    return F().row({ lead: !soon && one ? F().face(one, 40, X.fo) : F().ped(y.k, soon ? 34 : 40, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill,
       end: soon && one ? F().face(one, 24, X.fo) : null, go: () => openOf(x), attrs: { kind: x.kind, id: x.id } });
   }
 

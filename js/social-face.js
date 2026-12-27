@@ -47,8 +47,8 @@
   for (const [k, [, ids]] of Object.entries(KIND)) for (const id of ids.split(" ")) BY[id] = k;
   /** 種類：gift・letter・kid・meet・cele・misc。s は予定（cardId・giftId）か cardId。 */
   const kind = (s) => (s && s.giftId ? "gift" : /^kid\./.test((s && s.cardId) || s || "") ? "kid" : BY[String((s && s.cardId) || s || "").split(".").pop()] || "misc");
-  /** 種類の絵（34・40・60）。ico を渡せば種類の絵の代わりに。 */
-  const ped = (k, size, ico) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${KN.util.icon(ico || (KIND[k] || KIND.misc)[0])}</span>`);
+  /** 種類の絵（34・40・60）。ico を渡せば種類の絵の代わりに（"<" で始まれば絵そのもの）。 */
+  const ped = (k, size, ico) => node(html`<span class="sc-ped" data-k="${k}" data-size="${String(size || 40)}" aria-hidden="true">${ico && ico[0] === "<" ? KN.util.raw(ico) : KN.util.icon(ico || (KIND[k] || KIND.misc)[0])}</span>`);
 
   let io = null;
   const seen = () => io || (io = new IntersectionObserver((list) => list.forEach((e) => {

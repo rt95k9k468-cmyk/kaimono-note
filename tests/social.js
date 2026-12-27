@@ -4503,6 +4503,11 @@ part("用事", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await calm(page);
   const home = await rowsAt("home", ".sc-todo"), plan = await rowsIn(page, ".sc-plans"), person = await personRows("mom", ".sc-ahead"), ken = await personRows("ken", ".sc-ahead");
   t.check("これから：やることは「やること」に、予定は「今後の予定」に一つずつ", has(home, "母に電話") === 1 && has(home, "新札を下ろす") === 1 && has(plan, "母に電話") === 0 && has(plan, "架空の食事会") === 1 && has(home, "架空の食事会") === 0, JSON.stringify({ home, plan }));
+  await rowsAt("home", "");
+  const lead = await L(() => { const li = [...document.querySelectorAll("#screen-social .sc-todo .sc-row")].find((x) => x.textContent.includes("新札を下ろす")), e = li && li.querySelector(".sc-ped");
+    return e ? { own: !!e.querySelector(".p-icon, .todo-dot"), ui: !!e.querySelector(".ui-ico") } : null; });
+  t.check("相手の無い用事の左は daily と同じ用事の絵（✓ にしない。丸と二つに見える）", !!lead && lead.own && !lead.ui, JSON.stringify(lead));
+  await personRows("ken", "");
   t.check("人の頁に出る（相手の人だけ）", has(person, "母に電話") === 1 && has(ken, "架空の食事会") === 1 && has(ken, "母に電話") === 0, JSON.stringify({ person, ken }));
   await rowsAt("home", ""); await page.click("#screen-social .js-mode"); await calm(page);
   t.check("カレンダーの今日に一つ", has(await rowsIn(page, ".sc-cal"), "母に電話") === 1);
