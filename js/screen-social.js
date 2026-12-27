@@ -416,7 +416,7 @@
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
   /** 相手の顔（贈り物は相手ぜんぶ・人か家）か絵。 */
   const leadOf = (s, fo) => { const by = (xs, i) => i && xs.find((x) => x.id === i), g = s.giftId && L().get("gifts", s.giftId), ps = ((g && g.personIds) || []).map((i) => by(fo.people, i)).filter(Boolean);
-    return F().faces(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), 40, fo) || F().ped(F().kind(s)); };
+    return KN.socialLog.faceOf(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), { fo, P: new Map(fo.people.map((p) => [p.id, p])) }) || F().ped(F().kind(s)); };
 
   /** 反応を書く（贈答のあとの済は贈答の欄を進める）。5秒の「元に戻す」。quiet は丸がもう震わせたとき。
       日時を決めて daily に入れてある用事の済は、その一件を済ませる（二つとも済み、元に戻すで二つとも戻る）。 */
@@ -695,7 +695,7 @@
     /* 種類ごとの段：健診・予防接種＝予約と付き添い、贈る行事＝だれに×額と渡す日、お礼・お返し＝その贈答、帰省＝帰省の要約。 */
     const add = (label, go) => { const b = node(html`<button type="button" class="chip js-add">${icon("plus")}${label}</button>`); b.addEventListener("click", go); return b; };
     for (const x of [KN.socialKids.careBlock(s), KN.socialKids.basisBlock(s, () => h.close())]) if (x) body.append(x);
-    if (s.giftId) drawn("贈り物", () => { const gs = (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter((g) => g && !g.deletedAt); return gs.length ? [rowsOf(gs.map((g) => giftRow(g)))] : []; });
+    if (s.giftId) drawn("贈り物", () => { const gs = (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter((g) => g && !g.deletedAt); return gs.length ? [rowsOf(gs.map((g) => KN.socialLog.giftRow(g)))] : []; });
     else if (date && Pl.occasionOf(s)) {
       const give = Pl.giveList(s), on = Pl.dayList(s);
       part(Pl.isMany(s) ? "だれに" : "贈り物", [give.el]);
@@ -1753,29 +1753,18 @@
     if (st === "arranged") return ["手配済み", "none"];
     return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返しを検討中", "none"] : null;
   }
-  /** 贈り物の一行：顔（同じ家の二人以上なら家の名と顔）・品・「だれから／だれへ」ときっかけと日・右に金額。押すと紙。お礼・お返しの段は副の行に。
-      bare は日を書かない（日の塊の中）、me はその人の頁（名の代わりに もらった・あげた）、go は押した先。 */
-  function giftRow(g, { fo = { people: L().list("people"), houses: L().list("households") }, bare, me, go } = {}) {
-    const ps = fo.people.filter((p) => p.id !== me && (g.personIds || []).includes(p.id)), h = fo.houses.find((x) => x.id === g.householdId);
-    const one = ps.length > 1 && h && ps.every((p) => p.householdId === h.id), x = one ? h : ps[0] || (me ? null : h), pl = giftPill(g);
-    const names = one ? h.name : ps.length > 3 ? `${ps.slice(0, 2).map((p) => p.displayName).join("・")} ほか${ps.length - 2}人` : ps.map((p) => p.displayName).join("・") || (!me && h && h.name);
-    return F().row({ lead: x ? F().face(x, 40, fo) : F().ped("gift", 40, g.direction === "received" ? "gift" : "hand-gift"), title: g.item || g.occasion,
-      sub: [names ? `${names}${g.direction === "received" ? "から" : "へ"}` : DIR[g.direction], g.item && g.item !== g.occasion && g.occasion !== "その他" && g.occasion, !bare && g.date && md(g.date)].filter(Boolean).join("・"),
-      pill: pl, end: yen(g.amount) || null, go: go || (() => giftSheet(g.id)), cls: "sc-gift", attrs: { kind: "gift", id: g.id, dir: g.direction } });
-  }
-
   /** 贈り物の候補：人ごとに、アイデアの贈り物と、その人のほしい物。押すと紙（ほしい物は、その品で新しく）。 */
   function ideasFace() {
-    const gift = (g, o) => withMenu(giftRow(g, o), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
-    const P = L().list("people").sort(byFamily), fo = { people: P, houses: L().list("households") }, G = L().list("gifts").filter((g) => g.direction === "idea"), w = node(html`<div class="sc-ideas"></div>`), seen = new Set();
+    const gift = (g, me) => withMenu(KN.socialLog.giftRow(g, KN.socialLog.kit(me)), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
+    const P = L().list("people").sort(byFamily), G = L().list("gifts").filter((g) => g.direction === "idea"), w = node(html`<div class="sc-ideas"></div>`), seen = new Set();
     for (const p of P.filter((x) => !x.deathDate)) {
       const gs = G.filter((g) => !seen.has(g.id) && (g.personIds || []).includes(p.id)), ws = openWishes(p);
       gs.forEach((g) => seen.add(g.id));
-      if (gs.length + ws.length) w.append(plainPart(p.displayName, rowsOf([...gs.map((g) => gift(g, { fo, me: p.id })),
+      if (gs.length + ws.length) w.append(plainPart(p.displayName, rowsOf([...gs.map((g) => gift(g, p.id)),
         ...ws.map((x) => withMenu(F().row({ lead: F().ped("cele", 40), title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }), () => KN.socialMenus.wish(p.id, x)))])));
     }
     const rest = G.filter((g) => !seen.has(g.id));
-    if (rest.length) w.append(plainPart("その他", rowsOf(rest.map((g) => gift(g, { fo })))));
+    if (rest.length) w.append(plainPart("その他", rowsOf(rest.map((g) => gift(g)))));
     return w.childElementCount ? w : null;
   }
 
@@ -2162,5 +2151,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftPill, yen, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
 })();

@@ -61,7 +61,7 @@
     put("家", X.fo.houses.filter((h) => all(texts(h))).map((h) => plain(() => F().face(h, 40, X.fo), h.name, fk(h.name).includes(ws[0]) ? "" : why(h), page(() => S().openHouse(h.id)), h.id)));
 
     /* 一件の行は これから・記録 と同じ。渡した物の行は自前の字なので、題と副はここで引く。 */
-    const one = (soon) => (x) => { const y = G().say(x, X, soon); return { title: y.title, sub: y.sub, day: x.date, go: () => G().openOf(x), row: () => G().rowOf(x, X, { soon }) }; };
+    const one = (soon) => (x) => { const y = G().say(x, X, soon); return { title: y.title, sub: [!soon && !y.title.includes(y.act || "") && y.act, y.sub].filter(Boolean).join("・"), day: x.date, go: () => G().openOf(x), row: () => G().rowOf(x, X, { soon }) }; };
     const fits = (soon) => (x) => { const y = G().say(x, X, soon); return all([y.title, y.sub, ...(x.kind === "note" ? [] : x.kind === "todo" ? [x.rec.memo, ...(x.rec.subs || []).map((s) => s.title)] : texts(x.rec)), ...names(G().whoOf(x)), homeName(G().houseOf(x))]); };
     const todo = L().list("suggestions").filter((s) => (s.source === "manual" || s.source === "ai") && s.status !== "done" && all([...texts(s), ...names([s.targetPersonId]), homeName(s.targetHouseholdId)]));
     const later = L().list("holds").filter((x) => all(texts(x)));

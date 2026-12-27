@@ -126,7 +126,7 @@
   /** その月の日ごとのもの：行事（季節の手続きも）・自分の予定・済んだ記録（灰）。Map 日 → [{ k 種類の色, past, label, row }]。 */
   function monthOf(H, m) {
     const at = new Map(), { X, t } = H, put = (d, x) => { if (isDay(d) && d.slice(0, 7) === m) at.set(d, [...(at.get(d) || []), x]); };
-    const own = (x, soon) => { const y = G().say(x, X, soon), it = { k: y.k, past: !soon, label: y.title, row: () => G().rowOf(x, X, { soon }) };
+    const own = (x, soon) => { const y = G().say(x, X, soon), it = { k: y.k, past: !soon, label: y.title, row: () => G().rowOf(x, X, { soon, day: false }) };
       /* 帰省・旅行は、居るあいだの日ぜんぶに。 */
       if (x.kind !== "trip" || !isDay(x.rec.start)) return put(x.date, it);
       const end = isDay(x.rec.end) ? x.rec.end : x.rec.start;

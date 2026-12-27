@@ -126,11 +126,11 @@
     return ul;
   }
 
-  /** 月か年の見出し：「12月 今月」「2027年1月 来月」「2025年 去年」（key は 2027-01 か 2025。月は、今年でないときだけ年も言う）。 */
-  function head(key, today) {
+  /** 月か年の見出し：「12月 今月」「2027年1月 来月」「2025年 去年」（key は 2027-01 か 2025。月は、今年でないときと、前の見出し prev から年が替わったときだけ年も言う）。 */
+  function head(key, today, prev) {
     const [y, m] = key.split("-"), n = m ? (+y - +today.slice(0, 4)) * 12 + +m - +today.slice(5, 7) : +y - +today.slice(0, 4);
     const rel = (m ? { "-1": "先月", 0: "今月", 1: "来月", 2: "再来月" } : { "-1": "去年", 0: "今年", 1: "来年" })[n];
-    return node(html`<h3 class="sc-wk-h is-year" data-ym="${key}"><span>${KN.util.figured(`${m && y === today.slice(0, 4) ? "" : `${+y}年`}${m ? `${+m}月` : ""}`)}</span>${rel ? html`<em class="sc-rel">${rel}</em>` : ""}</h3>`);
+    return node(html`<h3 class="sc-wk-h is-year" data-ym="${key}"><span>${KN.util.figured(`${m && y === today.slice(0, 4) && (!prev || prev.slice(0, 4) === y) ? "" : `${+y}年`}${m ? `${+m}月` : ""}`)}</span>${rel ? html`<em class="sc-rel">${rel}</em>` : ""}</h3>`);
   }
   const groups = (list, n) => { const by = new Map(); for (const x of list) { const k = x[0].slice(0, n); by.set(k, [...(by.get(k) || []), x]); } return [...by]; };
   const plain = (list) => { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...list.map((x) => x[1])); return ul; };
@@ -147,19 +147,27 @@
   /** 状態の丸薬。tone：due（要ること＝朱）・done（済）・none（灰）。 */
   const pill = (text, tone) => node(html`<span class="sc-pill" data-t="${tone || "none"}">${text}</span>`);
 
-  /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出しで分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。 */
-  function years(list, today) {
+  /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出しで分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。
+      flat は塊にしない（記録の行は日を右の端に自分で言う）。 */
+  function years(list, today, flat) {
     const w = node(html`<div class="sc-years"></div>`), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), ys = groups(list.filter(ok), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4));
-    for (const [y, xs] of ys) w.append(...(solo ? [] : [head(y, today)]), days(xs, today));
+    for (const [y, xs] of ys) w.append(...(solo ? [] : [head(y, today)]), flat ? plain(xs) : days(xs, today));
     const rest = list.filter((x) => !ok(x));
     if (rest.length) w.append(plain(rest));
     return w;
   }
 
+  /** 記録の行の右の端：額と、その下に日（「12/25 金」）。どちらも無ければ null。 */
+  function side(amt, date) {
+    if (!amt && !date) return null;
+    return node(html`<span class="sc-side">${amt ? html`<span class="sc-end">${amt}</span>` : ""}${date ? html`<span class="sc-when">${`${+date.slice(5, 7)}/${+date.slice(8)}`}<i>${"日月火水木金土"[new Date(date + "T00:00:00Z").getUTCDay()]}</i></span>` : ""}</span>`);
+  }
+
   /** 行（AUDIT A2「行の文法」）：左（顔・絵か日付の塊）・題と副・右に一つだけ（金額か「›」か渡した物。end: false で何も出さない）。
       丸薬（pill：節か [字, 色]、その並び）は右に置かず副の行へ（右に積むと 390px・特大の字で題が割れる）。go を渡すと押せる（無ければ div）。li を返す。 */
+  const bits = (s) => (typeof s === "string" && s.includes("・") ? s.split("・").map((x, i, a) => html`<span class="sc-bit">${x}${i < a.length - 1 ? "・" : ""}</span>`) : s);   // 折り返すなら「・」で（名や場所の途中で割らない）
   function row({ lead, title, sub, pill: pl, end, go, cls, attrs }) {
-    const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${sub}</span>` : ""}</span></button></li>`);
+    const li = node(html`<li class="sc-row ${cls || ""}"><button type="button" class="sc-row-hit"><span class="sc-row-main"><span class="sc-row-text">${title}</span>${sub ? html`<span class="sc-tag">${bits(sub)}</span>` : ""}</span></button></li>`);
     let hit = li.firstChild;
     if (!go) { const d = document.createElement("div"); d.className = hit.className; d.append(...hit.childNodes); hit.replaceWith(d); hit = d; }
     if (pl) { li.classList.add("has-pill"); hit.firstChild.append(...(Array.isArray(pl) && typeof pl[0] !== "string" ? pl : [pl]).filter(Boolean).map((x) => (x.nodeType ? x : pill(...x)))); }
@@ -263,5 +271,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { SIZES, KIND, colorOf, initialOf, kind, ped, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, plain, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
+  KN.socialFace = { SIZES, KIND, colorOf, initialOf, kind, ped, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();

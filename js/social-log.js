@@ -63,16 +63,28 @@
 
   /** 行を組む材料（一度だけ引く）。me はその人の頁（自分の名は書かない）。 */
   const kit = (me) => { const people = L().list("people"), houses = L().list("households"); return { t: KN.util.todayKey(), P: new Map(people.map((p) => [p.id, p])), fo: { people, houses }, me }; };
-  /** 相手の字：その家の人みんななら家の名、三人まで名前、四人からは「二人 ほか◯人」。 */
-  function whoSay(ids, X) {
-    const ps = (ids || []).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), ns = ps.map((p) => p.displayName), h = ps.length > 1 && ps[0].householdId;
-    const home = h && ps.every((p) => p.householdId === h) && X.fo.people.filter((p) => p.householdId === h && !p.deathDate).length === ps.length && X.fo.houses.find((x) => x.id === h);
-    return home ? home.name : ns.length > 3 ? `${ns.slice(0, 2).join("・")} ほか${ns.length - 2}人` : ns.join("・");
+  /** 二人以上で、その家の人みんななら、その家。 */
+  function homeOf(ids, X) {
+    const ps = (ids || []).map((i) => X.P.get(i)).filter(Boolean), h = ps.length > 1 && ps[0].householdId;
+    return (h && ps.every((p) => p.householdId === h) && X.fo.people.every((p) => p.householdId !== h || p.deathDate || ids.includes(p.id)) && X.fo.houses.find((x) => x.id === h)) || null;
   }
-  /** 一件の字と絵：{ k 種類の色, ico, title, sub, pill, ps 相手 }。soon は これから の言い方。daily も同じ字を使う。 */
+  /** 相手の字：その家の人みんななら家の名、三人まで名前（同じ名字は二度書かない「森山 茂・恵子」）、四人からは「二人 ほか◯人」。人の頁（X.me）では、ほかの人を「◯◯も」。 */
+  function whoSay(ids, X) {
+    const home = homeOf(ids, X), full = L().settings().maskNames === true, all = (ids || []).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean).map((p) => p.displayName || "");
+    const ns = all.map((n, i) => { const at = n.indexOf(" ") + 1; return !full && i && at && all[i - 1].startsWith(n.slice(0, at)) ? n.slice(at) : n; });   // 続柄で出すときは、名の全部が要る
+    return home ? home.name : `${ns.length > 3 ? `${ns.slice(0, 2).join("・")} ほか${ns.length - 2}人` : ns.join("・")}${X.me && ns.length ? "も" : ""}`;
+  }
+  /** 相手の顔：その家の人みんななら家（写真のある人が居れば一人ずつ）、ほかは一人ずつ。居なければ null。 */
+  function faceOf(ps, X) {
+    const all = homeOf(ps.map((p) => p.id), X);
+    return F().faces(all && (all.photo || !ps.some((p) => p.photo)) ? [all] : ps, 40, X.fo);
+  }
+  /* 記録の一語と絵（行の副の頭）。 */
+  const ACTS = { received: ["gift", "もらった"], given: ["hand-gift", "あげた"], planned: ["hand-gift", "渡す予定"], idea: ["hand-gift", "候補"], meet: ["users-three", "会った"], trip: ["suitcase", ""], note: ["chat", "近況"], did: ["check", "完了"] };
+  /** 一件の字と絵：{ k 種類の色, ico, title, sub, pill, ps 相手, act 一語, amt 額 }。soon は これから の言い方。daily も同じ字を使う。 */
   function say(x, X, soon) {
     if (x.kind === "todo") return Z().say(x, X);
-    const r = x.rec, ps = whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), out = (k, ico, title, sub, pill) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps });
+    const r = x.rec, act = (ACTS[x.kind === "gift" ? r.direction : x.kind] || [])[1] || "", ps = whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), out = (k, ico, title, sub, pill, more) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps, act, ...more });
     if (x.kind === "meet") {
       const who = whoSay(r.personIds, X), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
       return out("meet", "users-three", r.summary || `${who && `${who}と`}${soon ? "会う" : "会った"}`, [r.time, r.summary && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
@@ -83,13 +95,13 @@
     }
     if (x.kind === "event") { const known = T().EVENT_KINDS.some((k) => k.id === r.kind), l = T().kindLabel(r.kind);
       return out(F().kind(`event.${r.kind}`), null, known ? l : r.memo || l, [whoSay(r.personIds, X), known ? r.memo : r.memo && l]); }
-    if (x.kind === "note") return out("misc", "chat", x.text, [X.me ? "" : r.displayName, "近況"]);
+    if (x.kind === "note") return out("misc", "chat", x.text, [!X.me && r.displayName]);
     if (x.kind === "anniv") { const n = +x.date.slice(0, 4) - +r.date.slice(0, 4); return out("cele", null, r.label, [n > 0 && `${n}年目`]); }
     if (x.kind === "death") return out("misc", null, "命日", [X.me ? "" : r.displayName, `${+x.date.slice(0, 4) - +r.deathDate.slice(0, 4)}年`]);
-    if (x.kind === "did") return out(F().kind(r), null, r.memo, [r.title, whoSay([r.targetPersonId], X)]);
-    const home = (X.fo.houses.find((h) => h.id === r.householdId) || {}).name;
-    const who = whoSay(r.personIds, X) || (!X.me && home);
-    return out("gift", "hand-gift", r.item || r.occasion, [who ? `${who}へ` : "渡す予定", r.item && r.item !== r.occasion && r.occasion !== "その他" && r.occasion]);
+    if (x.kind === "did") return out(F().kind(r), "check", r.memo, [r.title, whoSay([r.targetPersonId], X)]);
+    const home = !X.me && !ps.length && X.fo.houses.find((h) => h.id === r.householdId), who = whoSay(r.personIds, X) || (home && home.name), why = r.item && r.item !== r.occasion && r.occasion !== "その他" && r.occasion;
+    return soon ? out("gift", "hand-gift", r.item || r.occasion, [X.me ? "渡す予定" : who ? `${who}へ` : "渡す予定", why, X.me && who])
+      : out("gift", ACTS[r.direction][0], r.item || r.occasion, X.me ? [why, who] : [who, why], S().giftPill(r), { home, amt: S().yen(r.amount) });
   }
   /** 会の日だけを動かす（行の小窓から）。紙と同じく、同じ日だった物の日も合わせ、今日へ動かした予定には印（ahead）。戻す関数を返す。 */
   function moveMeet(id, date) {
@@ -120,57 +132,62 @@
   /** その一件の紙を開く。 */
   const openOf = (x) => ({ meet: () => meetSheet(x.id), trip: () => T().tripSheet(x.id), event: () => T().eventSheet(x.id), gift: () => S().giftSheet(x.id),
     anniv: () => KN.socialOps.annivSheet(x.id), death: () => S().openPerson(x.id), note: () => S().noteSheet(L().get("people", x.id), x.i), did: () => S().memoOf(x.id), todo: () => KN.screens.todo.open(x.id) })[x.kind]();
-  /** 一行。soon は これから の形（左に種類の台・右に相手の顔）、無ければ記録の形（左に相手の顔）。 */
+  /** 一行。soon は これから の形（左に種類の台・右に相手の顔）、無ければ記録の形（recRow）。o.day が false なら日を出さない。 */
   function rowOf(x, X, o) {
-    if (x.kind === "todo") return Z().row(x, X, o);
-    const li = lineOf(x, X, o || {});
-    KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
+    const soon = o && o.soon, todo = x.kind === "todo";
+    if (todo && soon) return Z().row(x, X, o);
+    const y = soon && say(x, X, true), li = soon ? F().row({ lead: F().ped(y.k, 34, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill, end: faceOf(y.ps, X), go: () => openOf(x), attrs: { kind: x.kind, id: x.id } }) : recRow(x, X, o);
+    KN.ui.rowMenu(li, () => (todo ? KN.screens.todo.rowMenu(x.id, li) : KN.socialMenus.fact(x, li)));
     return li;
   }
-  function lineOf(x, X, { soon }) {
-    if (x.kind === "gift" && !soon) return S().giftRow(x.rec, { fo: X.fo, bare: true, me: X.me });
-    const y = say(x, X, soon), who = F().faces(y.ps, 40, X.fo), pic = F().ped(y.k, soon ? 34 : 40, y.art || y.ico);
-    return F().row({ lead: soon ? pic : who || pic, title: y.title, sub: y.sub, pill: y.pill,
-      end: soon ? who : null, go: () => openOf(x), attrs: { kind: x.kind, id: x.id } });
+  /** 記録の一行：左に相手の顔（人の頁と相手の無いものは種類の絵）、題、副は 絵と一語（もらった・会った…。題が言えば絵だけ）から、右に額と日。go は押した先。 */
+  function recRow(x, X, { go, day } = {}) {
+    const y = say(x, X), face = !X.me && faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), pic = y.ico && KN.util.icon(y.ico);
+    const act = y.act && !y.title.includes(y.act) ? html`<b>${y.act}</b>` : "";
+    return F().row({ lead: face || F().ped(y.k, 40, y.art || y.ico), title: y.title, sub: (face && pic) || act || y.sub ? html`<span class="sc-act-w">${face ? pic || "" : ""}${act}</span> ${F().bits(y.sub)}` : "",
+      pill: y.pill, end: F().side(y.amt, day !== false && x.date), go: go || (() => openOf(x)), cls: "is-rec", attrs: { kind: x.kind, id: x.id, date: x.date || "", ...(x.kind === "gift" ? { dir: x.rec.direction } : {}) } });
   }
+
+  const giftRow = (g, X, o) => recRow({ kind: "gift", id: g.id, rec: g, date: isDay(g.date) ? g.date : null }, X || kit(), o);
 
   /* ---------------- 記録の面 ---------------- */
 
   const DIRS = [["all", "すべて"], ["meet", "会った"], ["received", "もらった"], ["given", "あげた"]], STEP = 80;
   /* 見方・絞り込み・出した件数は記録ではない（読み直すと戻る）。 */
   let dir = "all", f = {}, open = false, shown = STEP;
-  const ymText = (ym, t) => (ym.slice(0, 4) === t.slice(0, 4) ? `${+ym.slice(5)}月` : `${+ym.slice(0, 4)}年${+ym.slice(5)}月`);
 
   function pass(x, home) {
     if (dir === "meet" ? x.kind !== "meet" && x.kind !== "trip" : dir !== "all" && !(x.kind === "gift" && x.rec.direction === dir)) return false;
     return (!f.person || whoOf(x).includes(f.person)) && (!f.house || houseOf(x) === f.house || whoOf(x).some((i) => home.get(i) === f.house))
       && (!f.occasion || x.rec.occasion === f.occasion) && (!f.year || String(x.date || "").slice(0, 4) === f.year);
   }
-  /** 記録：すべて｜会った｜もらった｜あげた → 月ごとに、日の塊（新しい順）。最初の見出しの右に「絞り込み」と、贈り物なら「合計」。 */
+  /** 記録：すべて｜会った｜もらった｜あげた → 月ごとに一枚。最初の見出しの右に、いまの並び（新しい順｜古い順。押すと替わり、端末に残る）と「絞り込み」、贈り物なら「合計」。 */
   function logFace() {
     const X = kit(), all = past(X.t, { todo: true }), home = new Map(X.fo.people.map((p) => [p.id, p.householdId]));
     if (!all.length) return null;
     const w = node(html`<div class="sc-log" data-dir="${dir}"></div>`);
     w.append(S().segOf(DIRS, dir, (v) => { dir = v; shown = STEP; S().render(); }));
     const box = node(html`<div class="sc-filter" hidden></div>`), host = node(html`<div class="js-list"></div>`);
-    const btn = node(html`<button type="button" class="sc-h-link sc-filter-btn" aria-expanded="${String(open)}">絞り込み${icon("chevron-down")}</button>`);
+    const old = () => L().settings().logOld === true, btn = node(html`<button type="button" class="sc-h-link sc-filter-btn" aria-expanded="${String(open)}">絞り込み${icon("chevron-down")}</button>`);
+    const turn = () => { const b = node(html`<button type="button" class="sc-h-link js-order">${old() ? "古い順" : "新しい順"}${icon("updown")}</button>`); b.addEventListener("click", () => { L().setSettings({ logOld: !old() }); KN.motion.fire("select"); shown = STEP; paint(); }); return b; };
     btn.addEventListener("click", () => { open = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(open)); KN.motion.reveal(box.parentElement, open, (v) => { box.hidden = !v; }, box); });
     box.hidden = !open;
     const paint = () => {
-      const list = all.filter((x) => pass(x, home)), cut = list.slice(0, shown), mon = new Map();
+      const hit = all.filter((x) => pass(x, home)), list = old() ? [...hit.filter((x) => x.date).reverse(), ...hit.filter((x) => !x.date)] : hit, cut = list.slice(0, shown), mon = new Map();
       for (const x of cut) { const k = (x.date || "").slice(0, 7); mon.set(k, [...(mon.get(k) || []), x]); }
-      const secs = [...mon].map(([ym, xs]) => {
-        const sec = S().partOf("sc-log-mon", ym ? ymText(ym, X.t) : "日付なし"), rows = xs.map((x) => rowOf(x, X));
-        sec.append(ym ? F().days(xs.map((x, i) => [x.date, rows[i]]), X.t, true) : S().rowsOf(rows));
+      const secs = [...mon].map(([ym, xs], i, ms) => {
+        const sec = node(html`<section class="sc-part sc-log-mon"></section>`);
+        sec.append(ym ? F().head(ym, X.t, i && ms[i - 1][0]) : node(html`<h3 class="sc-wk-h is-year"><span>日付なし</span></h3>`), S().rowsOf(xs.map((x) => rowOf(x, X))));
         return sec;
       });
-      if (!secs.length) secs.push(node(html`<section class="sc-part"><h2 class="sc-h"></h2><p class="sc-none">見つかりませんでした</p></section>`));
-      const h = secs[0].querySelector(".sc-h");
+      if (!secs.length) secs.push(node(html`<section class="sc-part"><h3 class="sc-wk-h is-year"></h3><p class="sc-none">見つかりませんでした</p></section>`));
+      const h = secs[0].querySelector(".sc-wk-h"), n = Object.values(f).filter(Boolean).length;
       if (dir === "received" || dir === "given") { const b = node(html`<button type="button" class="sc-h-link js-total">合計${icon("chevron")}</button>`); b.addEventListener("click", () => S().toFace("expense")); h.append(b); }
-      h.append(btn);
+      btn.firstChild.data = `絞り込み${n ? ` ${n}` : ""}`;
+      h.append(turn(), btn);
       h.after(box);
       if (list.length > shown) {
-        const d = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-older">以前の記録を表示</button></div>`);
+        const d = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-older">${old() ? "次" : "以前"}の記録を表示</button></div>`);
         d.firstChild.addEventListener("click", () => { shown += STEP * 2; paint(); });
         secs.push(d);
       }
@@ -196,7 +213,7 @@
   function logOf(pick, X, max = 6) {
     const list = past(X.t, { todo: true }).filter(pick);
     if (!list.length) return null;
-    const rows = (xs) => F().years(xs.map((x) => [x.date, rowOf(x, X)]), X.t), w = node(html`<div class="sc-mylog"></div>`);
+    const rows = (xs) => F().years(xs.map((x) => [x.date, rowOf(x, X)]), X.t, true), w = node(html`<div class="sc-mylog"></div>`);
     w.append(rows(list.slice(0, max)));
     if (list.length > max) w.append(KN.socialHome.fold("", `ほか${list.length - max}件`, () => rows(list.slice(max))));
     return w;
@@ -238,7 +255,7 @@
       const ul = $(".js-had");
       ul.hidden = false;
       /* 押すと、この紙を外を押したのと同じに閉じて（書きかけは確かめる）贈り物の紙へ。 */
-      ul.append(...had.map((g) => S().giftRow(g, { fo: X.fo, bare: true, go: () => { const n = KN.ui.sheetsOpen(); (h.tryClose || h.close)(); if (KN.ui.sheetsOpen() < n) S().giftSheet(g.id); } })));
+      ul.append(...had.map((g) => giftRow(g, X, { day: false, go: () => { const n = KN.ui.sheetsOpen(); (h.tryClose || h.close)(); if (KN.ui.sheetsOpen() < n) S().giftSheet(g.id); } })));
     }
     const sayWho = (x) => `${x.who === ALL ? (ids.size > 1 ? "みんな" : nameOf([...ids][0]) || "だれか") : nameOf(x.who)}${x.dir === "received" ? "から" : "へ"}`;
     const paintWho = () => { for (const x of lines) { if (x.who !== ALL && !ids.has(x.who)) x.who = ALL; x.el.querySelector(".js-lw").textContent = sayWho(x); } };
@@ -305,5 +322,5 @@
     return h;
   }
 
-  KN.socialLog = { ahead, met, meetDone, stampOf, dayDone, stamp, dayTick, future, past, whoOf, houseOf, kit, whoSay, say, openOf, moveMeet, rowOf, logFace, logOf, meetSheet };
+  KN.socialLog = { ahead, met, meetDone, stampOf, dayDone, stamp, dayTick, future, past, whoOf, houseOf, kit, whoSay, faceOf, say, openOf, moveMeet, rowOf, giftRow, logFace, logOf, meetSheet };
 })();
