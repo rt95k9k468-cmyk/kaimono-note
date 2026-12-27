@@ -270,7 +270,7 @@ function hands(page, cdp) {
   await page.waitForTimeout(900);
   const got = (f, a) => page.evaluate(`(${f})(KN.store.social, window.soc, ${JSON.stringify(a || null)})`);
   const undo = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(350); };
-  const who = await holdAt('#screen-social .sc-row[data-id]:not(.is-house) .sc-row-hit');
+  const who = await holdAt('#screen-social .sc-people .sc-faces [data-id]');
   const side = await page.evaluate(() => { const r = document.querySelector(".note-pop.is-open").getBoundingClientRect(); return [Math.round(r.left), Math.round(innerWidth - r.right)]; });
   c.check("人：連絡は横一列・今日会った・会う予定・贈り物・話すこと・近況・編集", who.join() === "電話,メッセージ,メール,今日会った,会う予定を追加,贈り物を記録,話すことを追加,近況を記録,編集", who.join());
   c.check("行の左を押さえたら、小窓も左に出る", side[0] < side[1], side.join());

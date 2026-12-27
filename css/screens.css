@@ -5323,7 +5323,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   #screen-social :is(.sc-split, .sc-home) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   #screen-social .sc-home > :not(.sc-home-col) { grid-column: 1 / -1; }
   #screen-social .sc-split-r { position: sticky; top: 0; max-height: 100cqb; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--sp-6); }
-  #screen-social .sc-split [aria-current="true"] { background-color: var(--c-surface-2); }
+  #screen-social .sc-split [aria-current="true"]:not(.sc-faces *) { background-color: var(--c-surface-2); }
 }
 #screen-social .sc-seg { margin: var(--sp-3) var(--gut) 0; }
 /* わが家：写真の大きなカード（3列。4人なら4列）。家の行は重ねた顔、行の頭の絵は 40 の升。 */
@@ -5334,10 +5334,18 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-fam-name { font-weight: var(--fw-bold); overflow-wrap: anywhere; }
 #screen-social .sc-fam-sub { font-size: var(--fs-sm); color: var(--c-text-2); }
 #screen-social :is(.sc-fam, .sc-fact, .sc-faces button):active { scale: var(--press-dot); }
-#screen-social .sc-stack { flex: none; display: flex; margin-inline-end: var(--sp-3); }
-#screen-social .sc-stack .sc-face + .sc-face { margin-inline-start: 2px; }
-/* 家の行の丸薬（副の行）は切れたら「…」（flex の箱では text-overflow が効かないので block に）。 */
-#screen-social .is-house .sc-pill { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#screen-social .sc-stack { flex: none; display: flex; gap: 2px; margin-inline-end: var(--sp-3); }
+/* 家の一段（人物の面）：頭に家の名（人数によらず左の端から）と次の予定、下に顔のタイル。 */
+#screen-social .sc-hhs { margin-right: calc(-1 * var(--gut)); border-top: 1px solid var(--c-text); }
+#screen-social .sc-hhs > * { padding: 0 var(--gut) var(--sp-4) 0; }
+#screen-social .sc-hhs > .sc-faces { padding-top: var(--sp-3); }
+#screen-social .sc-hh + .sc-hh { border-top: 1px solid var(--c-border); }
+#screen-social .sc-hh-h { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: var(--cur); }
+#screen-social div.sc-hh-h { cursor: auto; }
+#screen-social .sc-hh-h > b { flex: none; max-width: 60%; }
+#screen-social .sc-hh-next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--c-text-2); text-align: end; }
+#screen-social .sc-hh-h > .sc-chev { margin-inline-start: auto; }
+#screen-social .sc-hh-next + .sc-chev { margin-inline-start: calc(-1 * var(--sp-2)); }
 /* 行の文法（AUDIT A2）：右は一つだけ。丸薬・向きの字・小さなボタンは副の行に並べる（右に置くと 390px・特大の字で題が割れる）。 */
 :is(#screen-social, .sc-plan) .has-pill .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: var(--sp-1) var(--sp-2); }
 :is(#screen-social, .sc-plan) .has-pill .sc-row-text { flex-basis: 100%; }
@@ -5372,10 +5380,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-fact :is(span, small) { font-size: var(--fs-sm); color: var(--c-text-2); }
 #screen-social .sc-fact b { font: var(--fw-bold) calc(23px * var(--fs-k)) / 1.3 var(--font-num); overflow-wrap: anywhere; }
 #screen-social button.sc-fact { cursor: var(--cur); }
-#screen-social .sc-faces { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-2); margin: 0; padding: 0; }
-#screen-social .sc-faces button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 72px; padding: 0; border: 0; background: none;
-  color: inherit; font: inherit; font-size: var(--fs-sm); text-align: start; overflow-wrap: anywhere; cursor: var(--cur); }
-#screen-social .sc-faces small { color: var(--c-text-2); }
+/* 顔のタイル（social-who.js）：顔の下に名と呼び方。名は空白でだけ折る。 */
+.sc-faces { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(62px * var(--fs-k)), 1fr)); gap: var(--sp-3) var(--sp-2); margin: 0; padding: 0; }
+.sc-faces button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; font-size: var(--fs-md); line-height: 1.35; text-align: start; word-break: keep-all; overflow-wrap: anywhere; cursor: var(--cur); }
+.sc-faces .sc-face { margin-block-end: 6px; }
+.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); }
+.sc-faces small { font-size: var(--fs-sm); color: var(--c-text-2); }
+.sc-split .sc-faces [aria-current="true"] .sc-face { outline: 2px solid var(--c-sel); outline-offset: 2px; }
 /* 連絡のボタン（電話・メッセージ・メール・LINE・地図）：丸の絵と小さな字。 */
 #screen-social .sc-reach { display: flex; gap: 2px; margin: var(--sp-5) var(--gut) 0; }
 #screen-social .sc-reach-b { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; border-radius: var(--r-sm); background: var(--c-surface-2); color: var(--c-text); font-size: var(--fs-sm); text-decoration: none; }
@@ -5530,7 +5542,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-face[data-size="24"] { --f: 24px; } .sc-face[data-size="56"] { --f: 56px; } .sc-face[data-size="76"] { --f: 76px; } .sc-face[data-size="120"] { --f: 120px; }
 /* 記録の行（social-log.js の recRow）：副の頭に絵と一語、右の端に額と日。 */
 .sc-act-w { margin-inline-end: 2px; color: var(--c-text); font-weight: var(--fw-bold); }
-.sc-act-w svg { width: 16px; height: 16px; vertical-align: -3px; }
+.sc-act-w svg { width: var(--ico-sm); height: var(--ico-sm); vertical-align: -2px; }
 .sc-act-w svg + b { margin-inline-start: 4px; }
 .sc-bit { display: inline-block; }
 /* 顔・額・日は頭の線で揃える（副が何行でも、日の列が動かない）。 */
@@ -5538,7 +5550,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .is-rec .sc-row-main { padding-block: 8px 9px; row-gap: 1px; }
 .is-rec .sc-row-hit > :not(.sc-row-main) { margin-block-start: 13px; }
 .sc-side { flex: none; min-height: calc(41px * var(--fs-k)); display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 5px; }
-.sc-when { padding-inline-start: var(--sp-2); font: 500 calc(15px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text-2); white-space: nowrap; }
+.sc-when { padding-inline-start: var(--sp-2); font: 500 var(--fs-md) / 1 var(--font-num); color: var(--c-text-2); white-space: nowrap; }
 .sc-when i { margin-inline-start: 3px; font: 400 var(--fs-sm)/1 var(--font); }
 #screen-social .sc-none { margin: var(--sp-5) var(--gut); color: var(--c-text-2); }
 #screen-social :is(.sc-part, .sc-pad) .sc-none { margin: var(--sp-2) 0 0; }

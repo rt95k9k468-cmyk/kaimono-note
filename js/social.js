@@ -253,6 +253,38 @@
     return termOf(G, pathOf(G, viewerId, targetId), hasRole(v, "child") ? KID : ADULT);
   }
 
+  /* ---- 並び（家族の順。見せ方だけで、記録には書かない） ---- */
+
+  /* 近い家から：わが家・自分の親・配偶者の親・きょうだい・配偶者のきょうだい・独立した子・祖父母・おじ/おば/いとこ。道（relations）が無ければ、家の名と呼び名の字で見る。 */
+  const LINE = [["", "spouse"], ["parent"], ["spouse.parent"], ["sibling"], ["spouse.sibling"], ["child"], ["parent.parent", "spouse.parent.parent"], ["parent.sibling", "spouse.parent.sibling"]];
+  const LINE_WORDS = [[2, /義理?の?(父|母|両親|実家)/], [4, /義理?の?(兄|姉|弟|妹)/], [6, /祖父|祖母|本家/], [7, /叔|伯|おじさ|おばさ|いとこ|従/], [3, /兄|姉|弟|妹/], [2, /実家/], [1, /両親|お?父|お?母/]];
+  const surname = (p) => (/^(\S+)\s+\S/.exec(String((p && p.displayName) || "")) || [])[1] || "";
+  /** 人と家の順。{ homes: [{ house, people }]（近い順、家の中は親から子へ）, at: Map（人の id → 何番め） }。家の無い人は、近い順・同じ名字を隣に、つながりの無い人は名前の順で後ろに。 */
+  function lineup(people, houses, today, G) {
+    G = G || graph(people);
+    const me = G.self, sei = surname(me), now = +String(today).slice(0, 4), way = new Map(), rank = new Map();
+    const year = (p) => +(/^(\d{4})-/.exec(p.birthDate || "") || [])[1] || now - 20;   // 生まれの分からない人は二十歳とみて、大人の後・子の前
+    const near = (key) => { let at = 0, len = -1; LINE.forEach((ks, i) => ks.forEach((k) => { if (k.length > len && (!k || key === k || key.startsWith(k + "."))) { at = i; len = k.length; } })); return at; };
+    const read = (s) => { const w = LINE_WORDS.find(([, re]) => re.test(s)); return w ? (w[0] === 2 && sei && s.startsWith(sei) ? 1 : w[0]) : 8; };
+    for (const p of people) {
+      const s = me && (p.id === me.id ? [] : pathOf(G, me.id, p.id));
+      way.set(p.id, s ? { gen: s.reduce((n, x) => n + ({ parent: 1, child: -1 }[x.kind] || 0), 0), n: s.length } : null);
+      rank.set(p.id, s ? near(s.map((x) => x.kind).join(".")) : read(String(p.displayName || "")));
+    }
+    /* 世代：道があればその数、無ければ、家の中でいちばん年の近い（道のある）人との差から。 */
+    const genIn = (p, ms) => { const w = way.get(p.id); if (w) return w.gen;
+      const m = ms.filter((x) => way.get(x.id)).sort((a, b) => Math.abs(year(a) - year(p)) - Math.abs(year(b) - year(p)))[0]; return m ? way.get(m.id).gen - Math.round((year(p) - year(m)) / 28) : 0; };
+    const born = (p) => (/^\d{4}-/.test(p.birthDate || "") ? p.birthDate : `${year(p)}-99`), role = (p) => (hasRole(p, "self") ? 0 : hasRole(p, "spouse") ? 1 : hasRole(p, "child") ? 2 : 3), steps = (p) => (way.get(p.id) || { n: 2 }).n;
+    const inHome = (ms) => { const gen = new Map(ms.map((p) => [p.id, genIn(p, ms)])); return [...ms].sort((a, b) => role(a) - role(b) || gen.get(b.id) - gen.get(a.id) || steps(a) - steps(b) || born(a).localeCompare(born(b))); };
+    /* 家の近さ：道のある人が居ればその人から、居なければ家の名、名でも分からなければ家の人の呼び名から。 */
+    const homeAt = (h, ms) => { const tied = ms.filter((p) => way.get(p.id)), said = read(String(h.name || "")); return !tied.length && said < 8 ? said : Math.min(8, ...(tied.length ? tied : ms).map((p) => rank.get(p.id))); };
+    const homes = (houses || []).map((house) => { const ms = people.filter((p) => p.householdId === house.id); return { house, people: inHome(ms), at: homeAt(house, ms) }; })
+      .sort((a, b) => a.at - b.at || String(a.house.createdAt || "").localeCompare(String(b.house.createdAt || "")));
+    const inside = new Set(homes.flatMap((h) => h.people)), name = (p) => String(p.kana || p.displayName || ""), kinOf = (p) => (p.tie === "kin" || way.get(p.id) || role(p) < 3 ? 0 : 1);
+    const loose = people.filter((p) => !inside.has(p)).sort((a, b) => kinOf(a) - kinOf(b) || (kinOf(a) ? 0 : role(a) - role(b) || rank.get(a.id) - rank.get(b.id) || surname(a).localeCompare(surname(b), "ja") || (way.get(b.id) || { gen: 0 }).gen - (way.get(a.id) || { gen: 0 }).gen || born(a).localeCompare(born(b))) || name(a).localeCompare(name(b), "ja"));
+    return { homes, at: new Map([...homes.flatMap((h) => h.people), ...loose].map((p, i) => [p.id, i])) };
+  }
+
   /** 生まれた日・性別が空でも当たりうる呼び方（kin が「きょうだい」「親」としか言えない人を 兄・姉・父… で引く。一語の続柄だけ）。 */
   function kinWords(people, viewerId, targetId, G) {
     G = G || graph(people);
@@ -970,6 +1002,6 @@
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, views, findPeople, nameKey, sameAs, samePairs, fuse,
+    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };
 })();
