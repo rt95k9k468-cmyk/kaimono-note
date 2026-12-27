@@ -112,7 +112,7 @@ const { open, checker } = require("./lib");
     const rgb = (name) => { probe.style.color = `var(${name})`; const c = getComputedStyle(probe).color, n = (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(/.test(c) ? n.map((x) => x * 255) : n; };
     const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
     const k = (a, b) => { const x = lum(rgb(a)), y = lum(rgb(b)); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    const PAIRS = [["--c-primary", "--c-bg", 4.5], ["--c-ink", "--c-bg", 4.5], ["--c-text-on", "--c-primary-fill", 4.5], ["--c-primary-ink", "--c-primary-soft", 4.5],
+    const PAIRS = [["--c-primary", "--c-bg", 4.5], ["--c-ink", "--c-bg", 4.5], ["--c-text-on", "--c-primary-fill", 4.5], ["--c-primary-ink", "--c-primary-soft", 4.5], ["--c-text", "--c-primary-soft", 4.5], ["--c-text-2", "--c-primary-soft", 4.5],
       ["--c-text-3", "--c-bg", 4.5], ["--c-text-2", "--c-surface-2", 4.5], ["--c-fig", "--c-bg", 3], ["--c-now", "--c-bg", 3]];
     const ids = ["d0", "d1", "d2", "d3", "d4", "d5", "d6", ...KN.store.ACCENTS.map((a) => a.id).filter((x) => x !== "day")];
     let n = 0;

@@ -126,14 +126,29 @@ t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない"
   t.check("選んだ駒は墨の塗り", pick === "var(--c-sel)" && /--c-sel:\s*var\(--c-text\)/.test(base), pick);
   const keys = [...base.matchAll(/--c-surface-2:\s*(#[0-9a-f]{6})/gi)].map((m) => m[1]), dark = keys.filter((k) => lum(k) < 0.1), light = keys.filter((k) => lum(k) >= 0.1);
   const low = [];
-  for (const m of base.matchAll(/:root\[data-accent="([a-z0-9]+)"\](?:\[data-sekki="(\d+)"\])?\s*\{([^}]*--a-p[^}]*)\}/g)) {
+  for (const m of base.matchAll(/:root\[data-accent="([a-z0-9]+)"\](?:\[data-sekki="(\d+)"\])?(?:, [^{]*)?\s*\{([^}]*--a-p[^}]*)\}/g)) {
     const v = (n) => (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(m[3]) || [])[1], id = m[1] + (m[2] ? ":" + m[2] : "");
     const f = v("f") || v("p");
-    /* 金は塗りが明るいので、色の差（黄と灰）と墨の字で分かる。明るさの比だけは求めない。 */
-    if (id !== "d5" && id !== "d2") light.forEach((k) => { if (ratio(f, k) < 3) low.push(`${id} ${f}/${k} ${ratio(f, k)}`); });
+    light.forEach((k) => { if (ratio(f, k) < 3) low.push(`${id} ${f}/${k} ${ratio(f, k)}`); });
     dark.forEach((k) => { if (ratio(v("np"), k) < 3) low.push(`${id} 暗 ${v("np")}/${k} ${ratio(v("np"), k)}`); });
   }
   t.check("刷る駒は、どの刷り色でも無彩の駒から 3 以上離れる", keys.length > 3 && !low.length, low.slice(0, 5).join(" ") || `面 ${keys.length}`);
+
+  /* 曜日の七色：原色を使わない・広い面ほど淡く（docs/look.md）。鮮やかさ（OKLCH の C）の上限と、塗りの明るさが七つで揃うこと。 */
+  const lc = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s)];
+  };
+  const CAP = { p: 0.07, g: 0.08, f: 0.055, s: 0.015, np: 0.055, ns: 0.02 }, over = [], tone = [];
+  const days = [...base.matchAll(/:root\[data-accent="(d[0-6])"\], [^{]*\{([^}]*)\}/g)];
+  days.forEach(([, id, body]) => Object.keys(CAP).forEach((n) => {
+    const hex = (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(body) || [])[1], [L, C] = hex ? lc(hex) : [NaN, NaN];
+    if (!(C <= CAP[n])) over.push(`${id} --a-${n} ${hex} ${C.toFixed(3)}>${CAP[n]}`);
+    if (n === "f") tone.push(L);
+  }));
+  t.check("曜日の七色は原色を使わない（鮮やかさの上限・塗りの明るさが揃う）", days.length === 7 && !over.length && Math.max(...tone) - Math.min(...tone) <= 0.02,
+    over.slice(0, 4).join(" ") || tone.map((x) => x.toFixed(3)).join(" "));
 }
 
 t.done();

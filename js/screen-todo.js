@@ -4941,7 +4941,7 @@
       top.querySelector(".tl-subs-ico").append(...[...el.querySelector(".tl-ico").childNodes].map((n) => n.cloneNode(true)));
       top.firstElementChild.addEventListener("click", () => el.querySelector(".tl-subs-chip").click());
       ol.prepend(top);
-      /* 役の色は升と同じ（--t-bg ほか。css の .tl-under）。 */
+      /* 役の色は升と同じ（--t-bg ほか。css の .tl-under。最中だけ薄い地）。 */
       const roles = [...el.classList].filter((c) => /^is-(live|next|star|ev|past|done)$/.test(c));
       const under = node(html`<li class="tl-under ${roles.join(" ")}" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);

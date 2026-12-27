@@ -272,7 +272,7 @@
      2026年11月10日に八つを同じ濃さの伝統色へ引き直し、「季節」（今日の節気の色）を足した（docs/redesign.md 4節）。
      見本の色（swatch）は明るい面の `--c-primary` と同じ数値。 */
   const ACCENTS = [
-    { id: "day",     label: "曜日",   swatch: "linear-gradient(90deg, #5d5689 14.3%, #9a5538 0 28.6%, #37707a 0 42.9%, #4a6f4f 0 57.1%, #7a642c 0 71.4%, #456788 0 85.7%, #9c4a55 0)" },
+    { id: "day",     label: "曜日",   swatch: "linear-gradient(90deg, #706a84 14.3%, #856758 0 28.6%, #567579 0 42.9%, #5f7564 0 57.1%, #7c6c51 0 71.4%, #5b7185 0 85.7%, #876469 0)" },
     { id: "sumi",    label: "墨",     swatch: "var(--c-text)" },
     { id: "orange",  label: "朱",     swatch: "#bf4128" },
     { id: "blue",    label: "藍",     swatch: "#2b5a8c" },

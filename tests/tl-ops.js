@@ -25,12 +25,19 @@ const DAY = "2026-10-20";
       KN.app.showScreen("todo");
     }, DAY);
     await q.waitForTimeout(700);
+    await q.evaluate(() => { window.groundOf = (S) => {
+      const v = (n) => { const i = document.createElement("i"); i.style.color = `var(${n})`; S.append(i); const x = getComputedStyle(i).color; i.remove(); return x; };
+      const tile = S.querySelector(".tl-tile.is-live > .tl-item"), under = S.querySelector(".tl-under.is-live"); if (!tile || !under) return "";
+      const u = getComputedStyle(under);
+      return [getComputedStyle(tile).backgroundColor === v("--c-primary-fill"), u.backgroundColor === v("--c-primary-soft"), u.borderTopColor === v("--c-primary-fill")].join();
+    }; });
     const see = (h, m) => q.clock.setFixedTime(at(h, m)).then(() => q.evaluate(async () => {
       KN.screens.todo.render(); await new Promise((r) => setTimeout(r, 700));
       const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), subs = [...S.querySelectorAll(".tl-sub")];
-      return { live: (S.querySelector(".tl-row.is-live .item-name") || {}).textContent, n: subs.length, top: subs[0] ? Math.round(subs[0].getBoundingClientRect().top) : null, left: (S.querySelector(".is-live [data-left]") || {}).textContent };
+      return { live: (S.querySelector(".tl-row.is-live .item-name") || {}).textContent, n: subs.length, top: subs[0] ? Math.round(subs[0].getBoundingClientRect().top) : null, left: (S.querySelector(".is-live [data-left]") || {}).textContent, ground: groundOf(S) };
     }));
     const a = await see(9, 58);
+    c.check("最中の塗りは升まで。開いた手順は薄い地で、枠は升の塗りの色（広い面を塗らない）", a.ground === "true,true,true", a.ground);
     await q.click("#screen-todo .tl-sub .check >> nth=0"); await q.waitForTimeout(1300);
     const b = await see(10, 5), d = await see(10, 31);
     c.check("手順を押している用事は、終わりを過ぎても開いたまま（段は動かず、残りの時間は言わない）",
