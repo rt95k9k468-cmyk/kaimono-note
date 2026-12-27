@@ -149,12 +149,12 @@
     switch (x.kind) {
       case "meet": {
         const soon = G().ahead(r, today()), move = day(el, r.date, (d) => G().moveMeet(x.id, d));
-        return [ways(one), ...(soon ? [map(r.place), one && talk(one)] : [ps.length && meetAt(ids), ps.length && give("贈り物を記録", { ...ids, date: r.date })]), move, last, del("interactions", x.id)];
+        return [soon && r.date === today() && item("check", "完了", () => G().meetDone(x.id, G().say(x, G().kit(), true).title)), ways(one), ...(soon ? [map(r.place), one && talk(one)] : [ps.length && meetAt(ids), ps.length && give("贈り物を記録", { ...ids, date: r.date })]), move, last, del("interactions", x.id)];
       }
       case "gift": return gift(r, el, one);
       case "event": { const [label, occasion] = FOR[r.kind] || ["贈り物を記録", "その他"]; return [ways(one), give(label, { ...ids, occasion }), last, del("events", x.id)]; }
       case "trip": { const h = r.householdId && L().get("households", r.householdId);
-        return [map(h && h.address), item("copy", "同じ内容で追加", () => T().tripSheet(null, { ...r, id: undefined, start: null, end: null, bookOn: null })), last, del("trips", x.id)]; }
+        return [map(h && h.address), item("copy", "同じ内容で追加", () => T().tripSheet(null, { ...r, id: undefined, start: null, end: null, bookOn: null, doneAt: null })), last, del("trips", x.id)]; }
       case "note": return [ways(one), copy(x.text), last, drop(x.id, "updates", x.i)];
       case "anniv": return [task(r.label, { limit: x.date >= today() ? x.date : null, pre: { personIds: ps.map((p) => p.id) } }), copy(`${r.label} ${U.formatDay(x.date)}`), last];
       case "death": return [give("お供えを記録", { personIds: [x.id], occasion: "法事" }), edit(() => S().personSheet(x.id))];

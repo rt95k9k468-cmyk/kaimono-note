@@ -182,7 +182,40 @@ const DAY = "2026-10-28";
       && before === await rec(), JSON.stringify(x));
     c.check("最中の升が画面の外なら、そこまで送る", x.moved && x.seen, JSON.stringify(x));
     const rows = await p.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-list > .tl-tile")].map((li) => [li.querySelector(".item-name").textContent, li.querySelectorAll(".check").length]).filter((r) => /面談|約束/.test(r[0])));
-    c.check("板の升：予定は丸で済ませられる・social の約束に丸は無い", JSON.stringify(rows) === '[["面談",1],["約束",0]]', JSON.stringify(rows));
+    c.check("板の升：予定も social の約束も丸で済ませられる", JSON.stringify(rows) === '[["面談",1],["約束",1]]', JSON.stringify(rows));
+    /* 約束の丸：頭の印へ・記録は「会った」・知らせから外れる・一覧の✓で元に戻る */
+    const S = "#screen-todo .day-slide:not(.is-peek)";
+    const soc = () => p.evaluate((S) => { const L = KN.store.social, r = L.list("interactions")[0], t = KN.util.todayKey(), scr = document.querySelector(S), m = scr.querySelector(".tl-marks");
+      return [!!scr.querySelector(".tl-list > .is-social"), m ? m.getAttribute("aria-label") : "", KN.socialLog.future(t).length, KN.socialLog.past(t).length, KN.socialDaily.alarms(t).length, !!r.doneAt].join("|"); }, S);
+    const seen = (q) => p.waitForSelector(`${S} ${q}`, { timeout: 4000 }).catch(() => {});
+    const s0 = await soc();
+    await p.click(`${S} .tl-list > .is-social .check`);
+    await seen(".tl-marks");
+    const s1 = await soc();
+    await p.click(`${S} .tl-marks`);
+    await p.click(`${S} .tl-done-row.is-social .check`);
+    await seen(".tl-list > .is-social");
+    const s2 = await soc();
+    c.check("social の約束の丸：頭の印へ・「会った」になる・知らせから外れる・✓で元に戻る", s0 === "true||1|0|1|false" && s1 === "false|完了済み：約束|0|1|0|true" && s2 === s0, JSON.stringify([s0, s1, s2]));
+    const later = await p.evaluate(() => { const t = KN.util.todayKey(), n = KN.util.shiftDay(t, 1), doneAt = new Date().toISOString(), A = KN.socialLog.ahead;
+      return [A({ date: t, planned: true, doneAt }, t), A({ date: n, planned: true, doneAt }, n)].join(); });
+    c.check("済ませたあと先の日へ動かした約束は、また これから", later === "false,true", later);
+    /* 帰省・記念日・命日・束も丸で退く。帰省は今日のぶんだけ（あすはまた出る）・元に戻せる */
+    await p.evaluate(() => { const L = KN.store.social, t = KN.util.todayKey(), md = t.slice(4), D = (n) => KN.util.shiftDay(t, n);
+      L.remove("interactions", L.list("interactions")[0].id);
+      L.add("trips", { name: "試験の帰省", start: t, end: D(2) }); L.add("people", { displayName: "試験の故人", deathDate: `2015${md}` });
+      L.setSettings({ annivs: [{ id: "an_t", label: "試験の記念日", date: `2020${md}` }] }); });
+    await p.click(`${S} .sd-card .js-home`);
+    await seen(".sd-row[data-own='trip'] .check");
+    const own = () => p.evaluate((S) => [...document.querySelectorAll(`${S} .sd-row[data-own]`)].map((e) => e.dataset.own + (e.querySelector(".check") ? "○" : "")).sort().join(), S);
+    const o0 = await own();
+    for (const k of ["trip", "anniv", "death"]) { await p.click(`${S} .sd-row[data-own='${k}'] .check`); await p.waitForSelector(`${S} .sd-row[data-own='${k}']`, { state: "detached", timeout: 4000 }).catch(() => {}); }
+    const o1 = await own(), kept = await p.evaluate(() => { const t = KN.util.todayKey(), n = KN.util.shiftDay(t, 1), G = KN.socialLog, trip = G.future(n).find((x) => x.kind === "trip");
+      return [KN.socialDaily.metToday().length, G.future(t).filter((x) => x.date === t).length, !!trip && !G.dayDone(trip, n)].join(); });
+    c.check("social の帰省・記念日・命日も丸で今日から退く。予定の記録はそのまま、帰省はあすまた出る", o0 === "anniv○,death○,trip○" && o1 === "" && kept === "3,3,true", JSON.stringify([o0, o1, kept]));
+    await p.evaluate(() => KN.socialDaily.metToday().forEach((x) => x.undo()));
+    await seen(".sd-row[data-own='trip']");
+    c.check("元に戻すと、また並ぶ", await own() === o0, await own());
     c.check("（送りの窓）エラーなし", !errs.length, errs.join(" / "));
     await br.close();
   }
