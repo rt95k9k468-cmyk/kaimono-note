@@ -174,10 +174,10 @@
     }
     return X.inks.get(id) || "";
   }
-  /** 親子の順が分からない家：中の人どうしに関係が無く、続柄も生まれた年も無い人が居る。 */
+  /** 親子の順が分からない家：中の人どうしに関係が無く、続柄も（「父」「母」のような呼び名も）生まれた年も無い人が居る。 */
   function unlinked() {
     const X = now(), off = offs();
-    return X.homes.map((h) => ({ house: h.house, ps: h.people.filter((p) => !p.deathDate) })).filter(({ house, ps }) => ps.length > 1 && !off.has(house.id) && !ps.some(mineOf) && !kinIn(X.G, ps) && ps.some((p) => !relOf(p) && !/^\d{4}/.test(p.birthDate || "")));
+    return X.homes.map((h) => ({ house: h.house, ps: h.people.filter((p) => !p.deathDate) })).filter(({ house, ps }) => ps.length > 1 && !off.has(house.id) && !ps.some(mineOf) && !kinIn(X.G, ps) && ps.some((p) => !relOf(p) && !V().kinNamed(p) && !/^\d{4}/.test(p.birthDate || "")));
   }
   /** その人たちどうしに関係があるか。 */
   const kinIn = (G, ps) => { const on = new Set(ps.map((p) => p.id)); return ps.some((p) => (G.g.get(p.id) || []).some((e) => on.has(e.to))); };

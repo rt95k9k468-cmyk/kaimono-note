@@ -4301,9 +4301,9 @@ part("家にまとめる", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click('.sheet .js-tie [data-id="kin"]'); await save(page);
   t.check("友人の家は「友人・知人」に、自分と同じ名字の家は親戚に。家の紙の間柄で替えられる", k1 === "house:架空家,pals:川原家" && under === "友人・知人" && (await kinds()) === "house:架空家,house:川原家", JSON.stringify([k1, under, await kinds()]));
 
-  /* 親は？：家に入っているが、だれが親か分からない家だけ。生まれた年が分かる家・関係のある家は訊かない。 */
-  await fresh((L, add, rel) => { const h = (name) => L.add("households", { name }).id, a = h("川原家"), b = h("原の家"), c = h("森田家"); add("架空 健", { roles: ["self"] });
-    for (const n of ["川原 一郎", "川原 太郎"]) add(n, { householdId: a }); for (const [n, d] of [["原 子", "2015-01-01"], ["原 親", "1980-01-01"]]) add(n, { householdId: b, birthDate: d }); const p = add("森田 親", { householdId: c }); add("森田 子", { householdId: c, relations: [rel("parent", p)] }); });
+  /* 親は？：家に入っているが、だれが親か分からない家だけ。生まれた年が分かる家・関係のある家・名が「父」「母」の家は訊かない。 */
+  await fresh((L, add, rel) => { const h = (name) => L.add("households", { name }).id, a = h("川原家"), b = h("原の家"), c = h("森田家"), e = h("架空の実家"); add("架空 健", { roles: ["self"] });
+    for (const n of ["父", "母"]) add(n, { householdId: e }); for (const n of ["川原 一郎", "川原 太郎"]) add(n, { householdId: a }); for (const [n, d] of [["原 子", "2015-01-01"], ["原 親", "1980-01-01"]]) add(n, { householdId: b, birthDate: d }); const p = add("森田 親", { householdId: c }); add("森田 子", { householdId: c, relations: [rel("parent", p)] }); });
   await page.evaluate(() => KN.app.renderCurrent && KN.app.renderCurrent()); await calm(page);
   const q1 = await head(), ord = await page.evaluate(() => KN.socialWho.sections().filter((s) => s.kind === "house").map((s) => s.people.map((p) => p.displayName).join("+")).join(" "));
   await page.click("#screen-social .sc-pairs .sc-row-hit"); await calm(page);
