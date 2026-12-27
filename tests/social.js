@@ -1513,6 +1513,13 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const pq2 = await prepOf();
   t.check("準備：もう一度押すと済が外れる", pq2.recs[0].steps[0][3] === 0 && pq2.rows[0][2] === false, JSON.stringify(pq2));
+  /* 丸の長押し＝今回は不要（−）。済とは別の欄。押すと戻る。 */
+  await page.hover(".sheet [aria-label='準備'] .sc-prep-row:first-child .check"); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); await page.waitForTimeout(400); await calm(page);
+  const skipOf = () => page.evaluate(() => { const x = KN.store.social.list("playbooks").find((r) => !r.deletedAt).steps[0]; return [Object.keys(x.skip || {}).length, Object.keys(x.done || {}).length, document.querySelector(".sheet [aria-label='準備'] .sc-prep-row").classList.contains("is-done")].join(); });
+  const sk1 = await skipOf();
+  await page.click(".sheet [aria-label='準備'] .sc-prep-row:first-child .check"); await calm(page);
+  const sk2 = await skipOf();
+  t.check("準備：丸の長押し＝今回は不要（済の印は付けない）。もう一度押すと戻る", sk1 === "1,0,true" && sk2 === "0,0,false", JSON.stringify([sk1, sk2]));
   await page.click(".sheet [aria-label='準備'] .js-add");
   await calm(page);
   await page.fill(".sheet .js-text", "カードを書く");
@@ -4688,6 +4695,23 @@ part("準備と日時", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const off = await L(() => { const S = KN.screens.social, s = SUG((x) => x.cardId === "annual.otoshidama"); S.react(s, "later"); const later = CARD(); [...[...document.querySelectorAll(".toast")].pop().querySelectorAll(".toast-action")][0].click();
     KN.store.social.add("trips", { name: "架空の帰省", start: "2026-12-29", end: "2027-01-03", householdId: KN.store.social.list("households")[1].id }); return { later, trip: CARD() }; });
   t.check("「あとで」にした行事の準備は出さない。帰省を入れたら、準備は出発の日から数える", !has(off.later, "お年玉") && off.trip.includes("12/26|荷造り|架空の帰省"), JSON.stringify(off));
+
+  /* ---------- 丸の長押し＝今回は不要：準備はこの回だけ、お礼は「不要」 ---------- */
+  const longOff = (w) => L(async (w) => { const row = ROW(w); document.body.append(row); const b = row.querySelector(".check");
+    b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true, pointerType: "touch" }));
+    await new Promise((ok) => setTimeout(ok, 700)); b.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); b.click();
+    await new Promise((ok) => setTimeout(ok, 500)); row.remove(); }, w);
+  await longOff("新札とぽち袋"); await calm(page);
+  const hd1 = await paid(), he1 = await card();
+  await press(page, "元に戻す");
+  t.check("準備の丸の長押し：今日の札から消え、元に戻すで戻る。済とは数えない欄に", hd1.endsWith("seed1:true") && !has(he1, "新札とぽち袋") && (await paid()).endsWith("seed1:false") && has(await card(), "新札とぽち袋") === 1, JSON.stringify([hd1, he1]));
+  const thank = () => L(() => KN.store.social.get("gifts", ID.g).thanks || "");
+  if (has(await card(), "お礼（")) {
+    await longOff("お礼（"); await calm(page);
+    const hg1 = await thank(), he2 = await card();
+    await press(page, "元に戻す");
+    t.check("お礼の丸の長押し：贈り物のお礼は「不要」に。元に戻せる", hg1 === "skip" && !has(he2, "お礼（") && await thank() !== "skip", JSON.stringify([hg1, he2]));
+  } else t.check("お礼の行が今日の札にある", false, JSON.stringify(await card()));
 
   /* ---------- 日時を決める ---------- */
   await L(() => { KN.app.showScreen("social"); KN.screens.social.suggSheet(SUG((x) => x.giftId === ID.g)); }); await calm(page);

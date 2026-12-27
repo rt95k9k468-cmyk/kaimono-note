@@ -6227,7 +6227,7 @@
     /** 今日・週・月の面へ（帯の席の近道・js/quick.js）。時間割を出していなければ、一覧の頭へ。 */
     toFace: (to) => { if (!oneDay()) { again(); return; } if (face === to) return; if (to === "month") openMonth(); else setFace(to, todayKey()); }, tick,   // tick：daily の線の下の札の丸（構3）
     /* social に出した用事の行（js/social-todo.js）も、丸の長押しと小窓は同じ道で。 */
-    holdSkip, held: heldNow, rowMenu: rowMenuOf,
+    holdSkip, onHold, held: heldNow, rowMenu: rowMenuOf,
     /* ほかから「その日を見せて」（これからの二週間・js/upcoming.js）。暦の月も
        その日へ合わせます——一日ずつの紙でなければ、その日の棚まで運びます
        （「今日へ戻る」と同じ二通り）。 */

@@ -460,7 +460,7 @@
     if (!p) return;
     if (!quiet) KN.motion.fire("save");
     const msg = kind === "later" ? `${KN.util.formatDay(p.r.rec.snoozeUntil)}にもう一度表示します` : kind === "skip" ? "今年は表示しません"
-      : kind === "nextYear" ? "来年もう一度表示します" : kind === "never" ? "今後は表示しません" : "完了にしました";
+      : kind === "drop" ? "今回は不要にしました" : kind === "nextYear" ? "来年もう一度表示します" : kind === "never" ? "今後は表示しません" : "完了にしました";
     const write = kind === "done" && (writeOf(s) || (p.id && (() => memoOf(p.id))));
     KN.ui.toast(msg, { actions: [{ label: "元に戻す", onClick: p.undo }, ...(write ? [{ label: "記録する", onClick: write }] : [])] });
   }
@@ -545,13 +545,17 @@
   /** その準備の「日時を決める」で入れた用事（socialTodo.ties の鍵）。 */
   const prepTie = (s, x) => KN.socialTodo.tieOf(`${s.key}#${x.id}`);
   /** 済んでいるか：この回の丸か、日時を決めた用事の済（写さず引く）。 */
-  const prepOn = (s, x) => !!(x.done && x.done[s.key]) || !!prepTie(s, x).status;
+  const prepSkipped = (s, x) => !!(x.skip && x.skip[s.key]);
+  const prepOn = (s, x) => !!(x.done && x.done[s.key]) || prepSkipped(s, x) || !!prepTie(s, x).status;
+  /** 今回は不要（この回だけ。次の年はまた出る）。元に戻す手を返す。 */
+  const prepSkip = (s, x) => prepWrite(s, (steps) => { const y = steps.find((z) => z.id === x.id); if (y) y.skip = { ...(y.skip || {}), [s.key]: new Date().toISOString() }; });
   /** 済にする・戻す（行事の紙の丸も daily の丸も同じ一つ）。日時を決めてあれば、その用事のほうを。元に戻す手を返す。 */
   function prepTick(s, x, on) {
     const tie = KN.socialTodo.ties().get(`${s.key}#${x.id}`) || {}, id = on ? tie.open : tie.done, back = [];
     if (id) { const r = KN.store.getTodo(id); back.push((r.trace && KN.store.undoTrace(id)) || KN.store.toggleTodo(id).undo); }
-    if (on ? !id : x.done && x.done[s.key]) back.push(prepWrite(s, (steps) => { const y = steps.find((z) => z.id === x.id); if (!y) return;
-      const done = { ...(y.done || {}) }; if (on) done[s.key] = new Date().toISOString(); else delete done[s.key]; y.done = done; }));
+    if (on ? !id : (x.done && x.done[s.key]) || prepSkipped(s, x)) back.push(prepWrite(s, (steps) => { const y = steps.find((z) => z.id === x.id); if (!y) return;
+      const done = { ...(y.done || {}) }; if (on) done[s.key] = new Date().toISOString(); else delete done[s.key]; y.done = done;
+      if (!on && y.skip) delete y.skip[s.key]; }));
     return () => back.reverse().forEach((f) => f());
   }
   /** 一件を消す（印だけ）。元に戻す手を返す。 */
@@ -587,7 +591,12 @@
     const wrap = node(html`<div class="sc-prep"><ul class="sc-steps"></ul></div>`), ul = wrap.firstChild;
     const rows = () => prepSteps(s).map((x) => {
       const on = prepOn(s, x), todo = !on && KN.store.getTodo(prepTie(s, x).todoId), set = todo && (todo.due || todo.deadline), open = () => (todo ? KN.screens.todo.open(todo.id) : prepSheet(s, x, paint)), d = date && Number.isFinite(x.offsetDays) ? KN.social.addDays(date, x.offsetDays) : "";
-      const li = node(html`<li class="sc-step-row sc-prep-row ${on ? "is-done" : ""}" data-step="${x.id}"><button type="button" class="sc-prep-hit"><span class="sc-row-text">${x.text}</span><span class="sc-row-when">${[set ? `${dayOf(set)}${todo.time ? ` ${todo.time}` : ""}に` : d && `${dayOf(d)}まで`, x.owner && ownerLabel(x.owner)].filter(Boolean).join("・")}</span></button><button type="button" class="check" role="checkbox" aria-checked="${on ? "true" : "false"}" aria-label="${x.text}">${icon("check")}</button></li>`);
+      const li = node(html`<li class="sc-step-row sc-prep-row ${on ? "is-done" : ""}" data-step="${x.id}"><button type="button" class="sc-prep-hit"><span class="sc-row-text">${x.text}</span><span class="sc-row-when">${[set ? `${dayOf(set)}${todo.time ? ` ${todo.time}` : ""}に` : d && `${dayOf(d)}まで`, x.owner && ownerLabel(x.owner)].filter(Boolean).join("・")}</span></button><button type="button" class="check" role="checkbox" aria-checked="${on ? "true" : "false"}" aria-label="${x.text}">${icon(prepSkipped(s, x) ? "minus" : "check")}</button></li>`);
+      if (!on) F().holdDrop(li.querySelector(".check"), `social:${s.key}#${x.id}`, () => {
+        const undo = prepSkip(s, x);
+        KN.ui.toast(`「${x.text}」を今回は不要にしました`, { action: { label: "元に戻す", onClick: () => { undo(); paint(); } } });
+        paint();
+      });
       li.querySelector(".sc-prep-hit").addEventListener("click", open);
       li.querySelector(".check").addEventListener("click", () => {
         prepTick(s, x, !on);
@@ -2164,5 +2173,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepDrop, prepSheet, bookSet, prepList, OWNERS };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftRow, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
 })();
