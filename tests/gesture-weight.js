@@ -490,8 +490,8 @@ const { open, checker, toShop } = require("./lib.js");
   const meet = await press1(await spotOf("#screen-todo .tl-row.is-social .tl-open"));
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("log"); }); await wait(800);
   const walk = await press1(await spotOf('#screen-social .sc-row[data-kind="meet"] .sc-row-hit'));
-  c.check("会う予定・会った記録の行：押さえたままで小窓（予定は話すこと、記録は次の予定と贈り物）", [meet, walk].every((m) => m && m.stays === 1 && !m.sheets)
-    && meet.say === "電話・メッセージ・話すことを追加・日付を変更・編集・削除" && walk.say === "電話・メッセージ・会う予定を追加・贈り物を記録・日付を変更・編集・削除", JSON.stringify({ mine, meet, walk }));
+  c.check("会う予定・会った記録の行：押さえたままで小窓（今日の予定は完了と話すこと、記録は次の予定と贈り物）", [meet, walk].every((m) => m && m.stays === 1 && !m.sheets)
+    && meet.say === "完了・電話・メッセージ・話すことを追加・日付を変更・編集・削除" && walk.say === "電話・メッセージ・会う予定を追加・贈り物を記録・日付を変更・編集・削除", JSON.stringify({ mine, meet, walk }));
   c.check("今日の面の誕生日（準備の行）も、押さえたままで小窓が出て残る（電話・完了・日時）", !!born && born.stays === 1 && !born.sheets && /^電話・メッセージ・完了・日時を決める/.test(born.say), JSON.stringify(born));
   await tp.evaluate(() => KN.app.showScreen("prices")); await wait(700);
   const price = await press1(await spotOf("#screen-prices .product-wrap"));
