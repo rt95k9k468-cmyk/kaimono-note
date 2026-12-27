@@ -259,10 +259,19 @@
   const LINE = [["", "spouse"], ["parent"], ["spouse.parent"], ["sibling"], ["spouse.sibling"], ["child"], ["parent.parent", "spouse.parent.parent"], ["parent.sibling", "spouse.parent.sibling"]];
   const LINE_WORDS = [[2, /義理?の?(父|母|両親|実家)/], [4, /義理?の?(兄|姉|弟|妹)/], [6, /祖父|祖母|本家/], [7, /叔|伯|おじさ|おばさ|いとこ|従/], [3, /兄|姉|弟|妹/], [2, /実家/], [1, /両親|お?父|お?母/]];
   const surname = (p) => (/^(\S+)\s+\S/.exec(String((p && p.displayName) || "")) || [])[1] || "";
-  /** 人と家の順。{ homes: [{ house, people }]（近い順、家の中は親から子へ）, at: Map（人の id → 何番め） }。家の無い人は、近い順・同じ名字を隣に、つながりの無い人は名前の順で後ろに。 */
+  const SEI3 = /^(佐々木|長谷川|五十嵐|久保田|小笠原|大久保|佐久間|小野寺|長谷部|宇佐美|波多野|阿久津|宇都宮|海老原|仲宗根)/;
+  /** 名字の見当（人の id → 字）。空けて書いた名はその前。続けて書いた名は、だれかの名字・家の名と頭が同じか、頭の二字が同じ人が居るときだけ。並べる・まとめる見当にだけ使う（名を縮めて出すのには使わない）。 */
+  function surnames(people, houses) {
+    const at = new Map(people.map((p) => [p.id, surname(p)])), full = (p) => String(p.displayName || "");
+    const bare = people.filter((p) => !at.get(p.id) && /^[\u4e00-\u9fff々]{2}(?!の)[\u3040-\u30ff\u4e00-\u9fff々]+$/.test(full(p)));
+    const known = [...new Set([...at.values(), ...(houses || []).map((h) => (/^([\u4e00-\u9fff々]{2,3}?)(?:家|の|さん|宅|$)/.exec(h.name || "") || [])[1] || "")])].filter((s) => s.length > 1).sort((a, b) => b.length - a.length);
+    for (const p of bare) { const n = full(p), two = (SEI3.exec(n) || [n.slice(0, 2)])[0]; at.set(p.id, known.find((s) => n.startsWith(s) && n.length > s.length) || (bare.some((q) => q !== p && full(q).startsWith(two)) ? two : "")); }
+    return at;
+  }
+  /** 人と家の順。{ homes: [{ house, people }]（近い順、家の中は親から子へ）, at: Map（人の id → 何番め）, sei: Map（名字の見当） }。家の無い人は近い順、つながりの無い人は名前の順で後ろに。どちらも、同じ名字・関係のある人どうしは隣に。 */
   function lineup(people, houses, today, G) {
     G = G || graph(people);
-    const me = G.self, sei = surname(me), now = +String(today).slice(0, 4), way = new Map(), rank = new Map();
+    const me = G.self, seis = surnames(people, houses), sei = surname(me), now = +String(today).slice(0, 4), way = new Map(), rank = new Map();
     const year = (p) => +(/^(\d{4})-/.exec(p.birthDate || "") || [])[1] || now - 20;   // 生まれの分からない人は二十歳とみて、大人の後・子の前
     const near = (key) => { let at = 0, len = -1; LINE.forEach((ks, i) => ks.forEach((k) => { if (k.length > len && (!k || key === k || key.startsWith(k + "."))) { at = i; len = k.length; } })); return at; };
     const read = (s) => { const w = LINE_WORDS.find(([, re]) => re.test(s)); return w ? (w[0] === 2 && sei && s.startsWith(sei) ? 1 : w[0]) : 8; };
@@ -271,18 +280,36 @@
       way.set(p.id, s ? { gen: s.reduce((n, x) => n + ({ parent: 1, child: -1 }[x.kind] || 0), 0), n: s.length } : null);
       rank.set(p.id, s ? near(s.map((x) => x.kind).join(".")) : read(String(p.displayName || "")));
     }
-    /* 世代：道があればその数、無ければ、家の中でいちばん年の近い（道のある）人との差から。 */
-    const genIn = (p, ms) => { const w = way.get(p.id); if (w) return w.gen;
-      const m = ms.filter((x) => way.get(x.id)).sort((a, b) => Math.abs(year(a) - year(p)) - Math.abs(year(b) - year(p)))[0]; return m ? way.get(m.id).gen - Math.round((year(p) - year(m)) / 28) : 0; };
+    /* 家の中の世代：自分からの道があればその数、無ければ家の人どうしのつながりから、それも無ければいちばん年の近い人との差から。 */
+    const gensOf = (ms) => {
+      const gen = new Map(ms.filter((p) => way.get(p.id)).map((p) => [p.id, way.get(p.id).gen])), here = new Set(ms.map((p) => p.id)), q = [...gen.keys()];
+      const walk = () => { for (let i; (i = q.shift());) for (const e of G.g.get(i) || []) if (here.has(e.to) && !gen.has(e.to)) { gen.set(e.to, gen.get(i) + ({ parent: 1, child: -1 }[e.kind] || 0)); q.push(e.to); } };
+      walk();
+      for (const p of ms) if (!gen.has(p.id)) {
+        const m = ms.filter((x) => gen.has(x.id)).sort((a, b) => Math.abs(year(a) - year(p)) - Math.abs(year(b) - year(p)))[0];
+        gen.set(p.id, m ? gen.get(m.id) - Math.round((year(p) - year(m)) / 28) : 0); q.push(p.id); walk();
+      }
+      return gen;
+    };
     const born = (p) => (/^\d{4}-/.test(p.birthDate || "") ? p.birthDate : `${year(p)}-99`), role = (p) => (hasRole(p, "self") ? 0 : hasRole(p, "spouse") ? 1 : hasRole(p, "child") ? 2 : 3), steps = (p) => (way.get(p.id) || { n: 2 }).n;
-    const inHome = (ms) => { const gen = new Map(ms.map((p) => [p.id, genIn(p, ms)])); return [...ms].sort((a, b) => role(a) - role(b) || gen.get(b.id) - gen.get(a.id) || steps(a) - steps(b) || born(a).localeCompare(born(b))); };
+    const inHome = (ms) => { const gen = gensOf(ms); return [...ms].sort((a, b) => role(a) - role(b) || gen.get(b.id) - gen.get(a.id) || steps(a) - steps(b) || born(a).localeCompare(born(b))); };
     /* 家の近さ：道のある人が居ればその人から、居なければ家の名、名でも分からなければ家の人の呼び名から。 */
     const homeAt = (h, ms) => { const tied = ms.filter((p) => way.get(p.id)), said = read(String(h.name || "")); return !tied.length && said < 8 ? said : Math.min(8, ...(tied.length ? tied : ms).map((p) => rank.get(p.id))); };
     const homes = (houses || []).map((house) => { const ms = people.filter((p) => p.householdId === house.id); return { house, people: inHome(ms), at: homeAt(house, ms) }; })
       .sort((a, b) => a.at - b.at || String(a.house.createdAt || "").localeCompare(String(b.house.createdAt || "")));
-    const inside = new Set(homes.flatMap((h) => h.people)), name = (p) => String(p.kana || p.displayName || ""), kinOf = (p) => (p.tie === "kin" || way.get(p.id) || role(p) < 3 ? 0 : 1);
-    const loose = people.filter((p) => !inside.has(p)).sort((a, b) => kinOf(a) - kinOf(b) || (kinOf(a) ? 0 : role(a) - role(b) || rank.get(a.id) - rank.get(b.id) || surname(a).localeCompare(surname(b), "ja") || (way.get(b.id) || { gen: 0 }).gen - (way.get(a.id) || { gen: 0 }).gen || born(a).localeCompare(born(b))) || name(a).localeCompare(name(b), "ja"));
-    return { homes, at: new Map([...homes.flatMap((h) => h.people), ...loose].map((p, i) => [p.id, i])) };
+    const inside = new Set(homes.flatMap((h) => h.people)), name = (p) => String(p.kana || p.displayName || "");
+    const tier = (p) => (role(p) < 3 ? 0 : p.tie === "kin" || way.get(p.id) ? 1 + rank.get(p.id) : 99), out = people.filter((p) => !inside.has(p)).sort((a, b) => tier(a) - tier(b) || name(a).localeCompare(name(b), "ja"));
+    /* 家の無い人：名字か関係でつながる人どうしを一組に（組の中は家と同じ親から子へ）。親戚の組は年上から、つながりの無い組は名前の順。 */
+    const done = new Set(), clans = [];
+    for (const p of out) {
+      if (done.has(p)) continue;
+      const ms = [p];
+      done.add(p);
+      for (const x of ms) for (const y of out) if (!done.has(y) && tier(y) === tier(p) && ((seis.get(x.id) && seis.get(x.id) === seis.get(y.id)) || (G.g.get(x.id) || []).some((e) => e.to === y.id))) { done.add(y); ms.push(y); }
+      clans.push(inHome(ms));
+    }
+    clans.sort((a, b) => tier(a[0]) - tier(b[0]) || (tier(a[0]) === 99 ? 0 : born(a[0]).localeCompare(born(b[0]))));
+    return { homes, at: new Map([...homes.flatMap((h) => h.people), ...clans.flat()].map((p, i) => [p.id, i])), sei: seis };
   }
 
   /** 生まれた日・性別が空でも当たりうる呼び方（kin が「きょうだい」「親」としか言えない人を 兄・姉・父… で引く。一語の続柄だけ）。 */

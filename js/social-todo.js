@@ -117,7 +117,7 @@
     const all = KN.socialRules.suggestionsOf(S().ruleCtx(), t, { all: true, horizon: 60 })
       .filter((s) => s.key && s.date && !s.giftId && !["manual", "ai"].includes(s.source) && s.cardId !== KN.socialView.KEEP && !CLOSED.includes(s.status) && (s.date <= end || s.startDate <= t))
       .sort((a, b) => a.date.localeCompare(b.date));
-    for (const s of all) { const id = aboutOf(s); if (!m.has(id)) m.set(id, { id, label: s.personId && s.name ? `${s.title}（${s.name} ${md(s.date)}）` : s.title }); }
+    for (const s of all) { const id = aboutOf(s); if (!m.has(id)) m.set(id, { id, label: s.personId && s.name ? `${s.title.replace("（情報）", "")}（${s.name} ${md(s.date)}）` : s.title }); }
     return [...m.values()];
   }
 
@@ -301,8 +301,7 @@
 
   /** 相手と行事を選ぶ紙。押すたびに set(結び)。as(形) … 形を替えられる用事だけ（canTurn）。 */
   function pick(link, set, as) {
-    const ln = KN.store.todoLink({ social: link || {} }), P = L().list("people").filter((p) => !p.deathDate || ln.personIds.includes(p.id)).sort(S().byFamily), H = L().list("households"), homes = new Set(H.map((h) => h.id));
-    const ids = new Set(ln.personIds), occ = occasions();
+    const ln = KN.store.todoLink({ social: link || {} }), ids = new Set(ln.personIds), occ = occasions();
     let about = ln.about;
     if (about && !occ.some((o) => o.id === about)) occ.unshift({ id: about, label: aboutName(ln) || "行事" });
     const body = node(html`<div class="sc-form sc-link"><div class="field is-wrap"><span class="field-label">だれ</span><div class="js-who"></div></div><div class="field is-wrap js-occ-f"><span class="field-label">行事</span><div class="js-occ"></div></div>

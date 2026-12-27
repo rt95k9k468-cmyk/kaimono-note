@@ -1133,7 +1133,7 @@
       w.lastChild.addEventListener("click", () => KN.socialIo.bulkSheet());
       return w; };
     const all = W().sections();
-    list.append(...KN.socialSame.pairsPart(ctx.fo), familyPart(ctx, (all.find((x) => x.kind === "mine") || { people: [] }).people), ...othersParts(ctx, all), adds());
+    list.append(...[...KN.socialSame.pairsPart(ctx.fo), W().straysPart(ctx.fo)].filter(Boolean), familyPart(ctx, (all.find((x) => x.kind === "mine") || { people: [] }).people), ...othersParts(ctx, all), adds());
     return wrap;
   }
 
@@ -1337,11 +1337,8 @@
   const made = (kind, r) => { if (boxes.length) boxes[boxes.length - 1].xs.push([kind, r.id]); return r; };
   const newHouse = (name, more) => { const r = made("households", L().add("households", { name, region: L().settings().region, owner: "both", ...(more || {}) })); return { id: r.id, label: r.name, rec: r }; };
   const newPerson = (name, more) => { const r = made("people", L().add("people", { displayName: name, aliases: [], roles: [], relations: [], ...(more || {}) })); return { id: r.id, label: r.displayName, rec: r }; };
-  const ADD_HOUSE = { what: "家", kind: "households" }, ADD_PERSON = { what: "人物", kind: "people" };
   /** 手元の一覧へ、まだ居なければ（＋の候補から居る人を選ぶことがある）。 */
   const join = (list, it) => { if (!list.some((x) => x.id === it.id)) list.push(it); };
-  /** 相手を選ぶ紙の＋：作った（選んだ）人を紙の手元の一覧 P へ。 */
-  const addTo = (P, more) => ({ ...ADD_PERSON, then: (it) => join(P, it.rec), ...more });
   /** 札の列に「＋追加」を一つ（first なら頭に）。人・家（kind）は js/social-same.js の紙で（候補・どこの人）、ほかは名前を訊いて make で作り、
       then（呼び手の手元の一覧へ）→ done（選んで塗り直す）。 */
   function addChip(host, { what, kind, label = "追加", make, then, first, extra, place, skip }, done) {
@@ -1376,7 +1373,7 @@
   let carry = null;
   function carrying(also, fn) { carry = also || null; try { return fn(); } finally { carry = null; } }
   /** 紙を開き、保存で kind に書く（write があればそれで。戻す関数を返す）。after は一緒に書くもの（同じく戻す関数を返す）。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu, draft }) {
+  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu, draft, edit }) {
     const twin = !id && !write && (kind === "people" || kind === "households"), box = madeBox();
     let saved = false;
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
@@ -1385,7 +1382,7 @@
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: !!was, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !!was : edit, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
       menu: menu || (was && !nodel ? [...(kind === "people" || kind === "households" ? KN.socialSame.menuOf(kind, id, () => { h.tryClose(); return !h.el.classList.contains("is-open"); }) : []),
         ...KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h })] : null) });
     /* 新しい人・家は、同じ名が居れば保存の前に訊く（js/social-same.js）。閉じれば紙に戻る。 */
@@ -1414,6 +1411,8 @@
       KN.ui.toast(isNew && !use ? "追加しました" : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); box.drop(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });
       if (isNew && next === true) again(rec);
     }
+    /* 金額は、打ち終えたら三桁ごとに区切る。 */
+    body.addEventListener("change", (e) => { const n = e.target.matches(".js-amount, .js-ramount, .js-la") && parseYen(e.target.value); if (typeof n === "number") e.target.value = n.toLocaleString("ja-JP"); });
     /* 改行は次の欄へ、見えている最後の欄で保存。 */
     body.addEventListener("keydown", (e) => {
       if (!e.target.matches("input, .is-line") || !KN.util.isEnter(e)) return;
@@ -1581,22 +1580,42 @@
       watch: () => JSON.stringify(rels), draft: () => ({ ...preset, sex, ...KN.socialSame.placeRec(hh, false), roles: roleList(), relations: rels }) });
   }
 
-  /** 家の紙。くわしく（住所・所要時間・宗派・菩提寺・もてなし・メモ）は畳む。 */
   const HOUSE_MORE = [["address", "住所"], ["travelTime", "わが家からの所要時間"], ["religion", "宗派"], ["temple", "菩提寺"],
     ["hostingNote", "来客時のもてなし"], ["memo", "メモ"]];
   /* 家の紙は 名前・担当・住所・この家の決まり・メモ。ほかの4つ（時間・宗派・菩提寺・もてなし）は値のある家だけ出す。
      出さない欄は rec に入れない（update は足し合わせなので記録は残る。REDESIGN-2 11節）。 */
+  /** 家の紙。家の人は、選べばこの家に入り、外せば出る（人の記録へ。after）。「親」は、家の人どうしに関係が無く、続柄の分からない人が居るときだけ訊き、選べば残りの人を子とする。
+      preset.memberIds・elderIds＝はじめに選んでおく人、ask＝[鍵, 左の釦の字]（「同じ家？」「親は？」から。押せば次から出さない＝settings.homesOff）。 */
   function houseSheet(id, preset) {
-    const d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both", ...preset };
+    const { memberIds = [], elderIds = [], ask, ...more } = preset || {}, d = (id && L().get("households", id)) || { name: "", region: L().settings().region, owner: "both", ...more };
     let region = d.region || L().settings().region, owner = d.owner || "both";
+    const P = L().list("people"), were = P.filter((p) => id && p.householdId === id).map((p) => p.id), ids = new Set([...were, ...memberIds]), elders = new Set(elderIds);
+    const inside = () => P.filter((p) => ids.has(p.id) && !p.deathDate).sort(byFamily), ours = P.some((p) => were.includes(p.id) && (hasRole(p, "self") || hasRole(p, "spouse")));
+    const sure = () => { const ps = inside(); return ours || ps.length < 2 || W().kinIn(KN.social.graph(P), ps) || ps.every(W().relOf); };
     const body = node(html`
       <div class="sc-form">
         <label class="field"><span class="field-label">名前</span>
           <input class="input js-name" value="${d.name}" autocomplete="off" enterkeyhint="next"></label>
+        <div class="field is-wrap js-in-f"><span class="field-label">家の人</span><div class="js-in"></div></div>
+        <div class="field is-wrap js-elder-f"><span class="field-label">親</span><div class="js-elder"></div></div>
         <div class="field"><span class="field-label">担当</span><div class="js-owner"></div></div>
       </div>
     `);
     const $ = (s) => body.querySelector(s);
+    const paintElder = () => { const off = sure(); for (const i of [...elders]) if (off || !ids.has(i)) elders.delete(i); $(".js-elder-f").hidden = off; redraw(); }, redraw = W().choose($(".js-elder"), inside, elders, 2);
+    W().pick($(".js-in"), { ids, near: [(p) => ids.has(p.id), (p) => !ids.has(p.id) && !p.householdId && !p.deathDate && !["self", "spouse", "child"].some((r) => hasRole(p, r))].flatMap((f) => P.filter(f).sort(byFamily).map((p) => p.id)), self: true, title: "家の人", onChange: paintElder, add: (it) => join(P, it.rec) });
+    paintElder();
+    /** 家の出入りと親子のつながりを、人の記録へ（変わる人だけ）。戻す手を返す。 */
+    const after = (r) => {
+      const all = L().list("people"), backs = [], two = [...elders];
+      for (const p of all) {
+        const now = ids.has(p.id), patch = {};
+        if (now ? p.householdId !== r.id : were.includes(p.id) && p.householdId === r.id) Object.assign(patch, KN.socialSame.placeRec(now ? r.id : null, !now));
+        if (two.length && now) { const to = two[0] === p.id ? two.slice(1).map((i) => ({ toPersonId: i, kind: "spouse" })) : two.includes(p.id) ? [] : two.map((i) => ({ toPersonId: i, kind: "parent" })); if (to.length) patch.relations = [...(p.relations || []), ...to]; }
+        if (Object.keys(patch).length) { backs.push([p.id, undoPatch(p, patch)]); L().update("people", p.id, patch); }
+      }
+      return () => backs.forEach(([i, b]) => L().update("people", i, b));
+    };
     /* この家の決まり：「お歳暮：やらない、年賀状：送る」のように、「、」区切りで一つずつ。欄はいつも出し、空のまま（前も無い）なら書かない。 */
     const rules = (Array.isArray(d.customs) ? d.customs : []).filter((c) => c && c.key);
     const fs = [...HOUSE_MORE.filter(([k]) => k !== "memo" && (k === "address" || d[k])).map(([k, l]) => [k, l, d[k] || ""]),
@@ -1624,7 +1643,13 @@
       delete rec.customsText;
       return rec;
     };
-    return formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, first: $(".js-name"), draft: () => ({ owner }) });
+    const h = formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, after, first: d.name ? null : $(".js-name"), edit: memberIds.length || ask ? false : undefined, watch: () => JSON.stringify([[...ids], [...elders]]), draft: () => ({ ...more, owner, memberIds: [...ids], elderIds: [...elders], ...(ask ? { ask } : {}) }) });
+    if (ask) {
+      const b = h.el.querySelector(".js-cancel"), was = L().settings().homesOff, off = Array.isArray(was) ? was : [];
+      b.textContent = ask[1];
+      b.addEventListener("click", () => { L().setSettings({ homesOff: [...off, ask[0]] }); KN.ui.toast(`${ask[1]}にしました`, { action: { label: "元に戻す", onClick: () => L().setSettings({ homesOff: off }) } }); });
+    }
+    return h;
   }
 
   /* ---------------- 贈答（PLAN.md §2.4・docs/social/screen.md） ---------------- */
@@ -1633,8 +1658,8 @@
   /* 画面の向きの字。「予定」は会う予定とまぎれるので 渡す物、アイデアは 候補。 */
   const DIR = { received: "もらった", given: "あげた", planned: "渡す予定", idea: "候補" }, DIR_ICO = { received: "gift", given: "hand-gift", planned: "calendar", idea: "heart" };
 
-  /** 何人でも選べる札（押すたび入れる・外す）。add があれば終わりに「＋追加」（作った人は選んだ形で）。 */
-  function multiChips(host, items, picked, onChange, add) {
+  /** いくつでも選べる札（押すたび入れる・外す）。 */
+  function multiChips(host, items, picked, onChange) {
     const row = node(html`<div class="chip-row"></div>`);
     for (const c of items) {
       const b = node(html`<button type="button" class="chip" data-id="${c.id}" aria-pressed="${String(picked.has(c.id))}">${c.label}</button>`);
@@ -1647,7 +1672,6 @@
       row.append(b);
     }
     host.replaceChildren(row);
-    if (add) addChip(host, add, (it) => { join(items, it); picked.add(it.id); multiChips(host, items, picked, onChange, add); if (onChange) onChange(); });
   }
 
   /** 最近の贈り物に出た相手・行事（新しい順・重ならない・n 件）。無ければ空。 */
@@ -1770,7 +1794,7 @@
           <input class="input js-rel" value="${d.rel || ""}" placeholder="小学生の甥" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap js-rel-f"><div class="js-rels"></div></div>
         <label class="field"><span class="field-label">金額</span>
-          <input class="input js-amount" value="${d.amount == null ? "" : d.amount}" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
+          <input class="input js-amount" value="${d.amount == null ? "" : Number(d.amount).toLocaleString("ja-JP")}" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
       </div>
     `);
     const $ = (q) => body.querySelector(q);
@@ -1883,7 +1907,7 @@
           ${KN.ui.line("js-item", d.item, "next")}</label>
         <div class="sc-two">
           <label class="field"><span class="field-label">金額</span>
-            <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount : ""}" placeholder="¥" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
+            <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount.toLocaleString("ja-JP") : ""}" placeholder="¥" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">日付</span>
             <input type="hidden" class="input js-date" data-when="day" data-clear aria-label="日付" value="${day0}"></label>
         </div>
@@ -1900,7 +1924,7 @@
           <label class="field js-ritem-f"><span class="field-label">お返しの<wbr>品物</span>
             ${KN.ui.line("js-ritem", d.returnItem, "next")}</label>
           <label class="field js-ramount-f"><span class="field-label">お返しの<wbr>金額</span>
-            <input class="input js-ramount" value="${typeof d.returnAmount === "number" ? d.returnAmount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
+            <input class="input js-ramount" value="${typeof d.returnAmount === "number" ? d.returnAmount.toLocaleString("ja-JP") : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
         </div>
         <details class="set-more sc-more"><summary>詳細</summary>
           <div class="field is-wrap"><span class="field-label js-nameon-l"></span><div class="js-nameon"></div></div>
@@ -2100,7 +2124,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
+    withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, join, plainPart, madeBox, madeBefore, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftPill, yen, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
 })();

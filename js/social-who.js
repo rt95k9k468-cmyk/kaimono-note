@@ -8,6 +8,7 @@
   const L = () => KN.store.social;
   const V = () => KN.social;
   const F = () => KN.socialFace;
+  const S = () => KN.screens.social;
   const has = (p, r) => Array.isArray(p.roles) && p.roles.includes(r);
 
   /* いまの並び（棚が変わるまで一度だけ計算する）。 */
@@ -67,7 +68,7 @@
   const doBtn = (cls, label, ico, go) => { const b = node(html`<button type="button" class="sc-do ${cls}">${ico === "plus" ? icon(ico) : ""}${label}${ico === "plus" ? "" : icon(ico)}</button>`); b.addEventListener("click", go); return b; };
   const doRow = (...kids) => { const w = node(html`<div class="sc-dos"></div>`); w.append(...kids.filter(Boolean)); return w; };
 
-  /** o … ids（何人でも。Set）か get/set（一人だけ）／home {get,set}（家ぐるみも選べる。人とは一緒に選ばない）／self 自分と家族から（だれのこと）／of 最近の相手を引く棚／
+  /** o … ids（何人でも。Set）か get/set（一人だけ）／home {get,set}（家ぐるみも選べる。人とは一緒に選ばない）／self 自分と家族から（だれのこと）／near はじめに出す id／of 最近の相手を引く棚／
       only 出してよい id（Set）／add 足した人の受け手（渡せば「人を追加」が付く。skip＝その候補に出さない id）／title 開いた一枚の題／onChange。返すのは塗り直す手。 */
   function pick(host, o) {
     const keep = new Set(o.ids || [o.get()].filter(Boolean)), some = () => (o.ids ? o.ids.size > 0 : !!o.get());
@@ -85,7 +86,7 @@
 
     /** 家ごとの一枚。何人でも選べる紙は「決定」で閉じ、一人だけの紙は押せば閉じる。 */
     function all() {
-      const body = node(html`<div class="sc-all"><label class="field"><span class="field-label">検索</span><input class="input js-q" type="search" autocomplete="off" enterkeyhint="search"></label><div class="sc-hhs"></div></div>`), inp = body.querySelector("input"), list = body.lastElementChild;
+      const body = node(html`<div class="sc-all"><div class="search-bar">${icon("search")}<input class="search-input js-q" placeholder="検索" aria-label="検索" autocomplete="off" spellcheck="false" enterkeyhint="search"></div><div class="sc-hhs"></div></div>`), inp = body.querySelector("input"), list = body.lastElementChild;
       const foot = o.ids ? node(html`<div class="btn-row"><button type="button" class="btn btn-primary js-ok grow">決定</button></div>`) : null;
       let h = null;
       const go = () => { tell(); if (o.ids) sync(body); else h.close(); };
@@ -112,14 +113,68 @@
 
     const me = now().G.self, first = secs().flatMap((s) => s.people), living = new Set([...first.map((p) => p.id), ...homes().map((h) => h.id)]);
     const ours = o.self ? now().P.filter((p) => ["self", "spouse", "child"].some((r) => has(p, r)) && living.has(p.id)).map((p) => p.id) : [], ok = (i) => living.has(i) && (o.self || !me || i !== me.id);
-    const near = new Set([...ours, ...recent(ok, o.of), ...first.map((p) => p.id).filter(ok)].slice(0, 99).filter((i, k, xs) => xs.indexOf(i) === k).slice(0, NEAR));
+    const near = new Set([...new Set([...(o.near || []), ...ours, ...recent(ok, o.of), ...first.map((p) => p.id).filter(ok)])].slice(0, NEAR));
     function paintNear() {
       const X = now(), xs = secs(), ps = xs.flatMap((s) => { const label = s.house ? shorten(s.people) : (p) => p.displayName; return s.people.map((p) => [X.at.get(p.id), p, label]); }), hs = homes();
-      const put = [...ps.filter(([, p]) => near.has(p.id) || on(p.id)).map(([at, p, label]) => [at, person(p, label, () => { tell(); sync(host); })]), ...hs.filter((h) => near.has(h.id) || homeOn(h.id)).map((h) => [X.homeAt.get(h.id), house(h, words(h.name), null, () => { tell(); sync(host); })])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      const first = o.near ? [...near] : [], seat = (id, at) => (first.includes(id) ? first.indexOf(id) - 1e4 : at);   // near を渡した紙は、その順のまま
+      const put = [...ps.filter(([, p]) => near.has(p.id) || on(p.id)).map(([at, p, label]) => [seat(p.id, at), person(p, label, () => { tell(); sync(host); })]), ...hs.filter((h) => near.has(h.id) || homeOn(h.id)).map((h) => [X.homeAt.get(h.id), house(h, words(h.name), null, () => { tell(); sync(host); })])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
       host.replaceChildren(...(put.length ? [gridOf(put, "is-pick")] : []), doRow(ps.length + hs.length > put.length && doBtn("js-all", "すべて見る", "chevron", all), addPerson(paintNear)));
     }
     paintNear();
     return paintNear;
+  }
+
+  /** 出ている人だけから選ぶ欄（家の紙の「親」）。people() の人を並べ、set（Set）へ入れる。max を越えたら、先に選んだ人を外す。返すのは塗り直す手。 */
+  function choose(host, people, set, max) {
+    const paint = () => { const ps = people(), label = shorten(ps);
+      host.replaceChildren(gridOf(ps.map((p) => tile({ id: p.id, lead: F().face(p, 56, now().fo), name: label(p), on: set.has(p.id), go: () => { if (!set.delete(p.id)) { if (set.size >= max) set.delete([...set][0]); set.add(p.id); } KN.motion.fire("select"); paint(); } })), "is-pick")); };
+    paint();
+    return paint;
+  }
+  const offs = () => { const xs = L().settings().homesOff; return new Set(Array.isArray(xs) ? xs : []); };
+  const mineOf = (p) => ["self", "spouse", "child"].some((r) => has(p, r));
+  /** 家に入っていない人の組 [{ key, ps, house（入る家。無ければ null）, name（新しい家の名） }]。夫婦（同じ子の親も）と所帯を持たない子は関係から、あとの人は同じ名字で。わが家の人と、「別々の家」と決めた組（settings.homesOff）は除く。 */
+  function strays() {
+    const X = now(), me = X.G.self, mine = me && me.householdId, off = offs(), out = [], teams = new Map(), names = new Map();
+    const link = (p, k) => (X.G.g.get(p.id) || []).filter((e) => e.kind === k).map((e) => X.G.byId.get(e.to)).filter((q) => q && !q.deathDate);
+    const mates = (p) => [...new Set([p, ...link(p, "spouse"), ...link(p, "child").flatMap((c) => link(c, "parent"))])], root = (p) => (mates(p).length > 1 || link(p, "child").length ? p : link(p, "parent")[0] || p);
+    const put = (m, k, p) => m.set(k, [...(m.get(k) || []), p]), free = (p) => !p.householdId && !mineOf(p);
+    const nameFor = (ps) => {
+      const s = X.sei.get(ps[0].id), [, t] = (me && ps.map((p) => [V().relKey(X.P, me.id, p.id, X.G).split(".").length, relOf(p)]).filter((x) => x[1]).sort((a, b) => a[0] - b[0])[0]) || [];
+      if (/^(義理?の?)?[父母親]$/.test(t || "")) return `${s ? `${s}の` : ""}実家`;
+      return /^祖[父母]$/.test(t || "") ? "祖父母の家" : /^(義?[兄姉弟妹]|[叔伯][父母]|いとこ|息子|娘)$/.test(t || "") ? `${t}の家` : s ? `${s}家` : "";   // 男女の分からない人（「きょうだい」）は名字で
+    };
+    const called = (n, s) => n.startsWith(s) && /^(家|の|宅|さん|$)/.test(n.slice(s.length));
+    const give = (key, ps, hs) => {
+      let h = hs.length === 1 ? X.H.find((x) => x.id === hs[0]) : null;
+      if (h && (h.id === mine || off.has(`${key}>${h.id}`))) h = null;   // 「その家ではない」と決めたら、次は新しい家として
+      ps.sort(byFamily);
+      if (ps.length > (h ? 0 : 1) && !off.has(key) && !(h && ps.length === 1 && ps[0].tie === "friend")) out.push({ key: h ? `${key}>${h.id}` : key, ps, house: h, name: h ? h.name : nameFor(ps) });
+    };
+    for (const p of X.P) if (!p.deathDate) put(teams, mates(root(p)).map((q) => q.id).sort()[0], p);
+    for (const [key, ps] of teams) {
+      if (ps.length < 2) { if (free(ps[0]) && X.sei.get(ps[0].id)) put(names, X.sei.get(ps[0].id), ps[0]); continue; }
+      const hs = [...new Set(ps.map((p) => p.householdId).filter(Boolean))];
+      if (!ps.some(mineOf) && hs.length < 2) give(key, ps.filter(free), hs);
+    }
+    for (const [s, ps] of names) give(s, ps, X.homes.filter((h) => h.house.id !== mine && (h.people.some((p) => X.sei.get(p.id) === s) || called(h.house.name || "", s))).map((h) => h.house.id));
+    return out.sort((a, b) => byFamily(a.ps[0], b.ps[0]));
+  }
+  /** 親子の順が分からない家：中の人どうしに関係が無く、続柄も生まれた年も無い人が居る。 */
+  function unlinked() {
+    const X = now(), off = offs();
+    return X.homes.map((h) => ({ house: h.house, ps: h.people.filter((p) => !p.deathDate) })).filter(({ house, ps }) => ps.length > 1 && !off.has(house.id) && !ps.some(mineOf) && !kinIn(X.G, ps) && ps.some((p) => !relOf(p) && !/^\d{4}/.test(p.birthDate || "")));
+  }
+  /** その人たちどうしに関係があるか。 */
+  const kinIn = (G, ps) => { const on = new Set(ps.map((p) => p.id)); return ps.some((p) => (G.g.get(p.id) || []).some((e) => on.has(e.to))); };
+  /** 人物の頭：「同じ家？」（押すと、その人たちを選んだ家の紙）。済めば「親は？」（家の紙の「親」）。どちらも無ければ null。 */
+  function straysPart(fo) {
+    if (KN.store.replica()) return null;
+    const give = (title, rows) => { const sec = S().plainPart(title, S().rowsOf(rows)); sec.classList.add("sc-pairs"); return sec; }, xs = strays().slice(0, 3);
+    const say = (ps) => { const s = V().surname(ps[0]); return s && ps.every((p) => V().surname(p) === s) ? `${s} ${ps.map((p) => p.displayName.slice(s.length).trim()).join("・")}` : ps.map((p) => p.displayName).join("・"); };
+    if (xs.length) return give("同じ家？", xs.map(({ key, ps, house, name }) => F().row({ lead: F().faces(ps, 40, fo), title: say(ps), sub: house ? name : "", attrs: { stray: key }, go: () => S().houseSheet(house ? house.id : null, { ...(house ? {} : { name }), memberIds: ps.map((p) => p.id), ask: [key, "別々の家"] }) })));
+    const hs = unlinked().slice(0, 3);
+    return hs.length ? give("親は？", hs.map(({ house, ps }) => F().row({ lead: F().faces(ps, 40, fo), title: house.name, sub: ps.map(shorten(ps)).join("・"), attrs: { stray: house.id }, go: () => S().houseSheet(house.id, { ask: [house.id, "このまま"] }) }))) : null;
   }
 
   /** 家を一つ選ぶ欄（どこの人・行き先）。ties … 家でない答え [{ id, label }]。わが家は後ろ（自分たちは、もう入っている）。 */
@@ -148,5 +203,5 @@
     paint();
   }
 
-  KN.socialWho = { now, byFamily, sections, shorten, grid, pick, place, plates, relOf };
+  KN.socialWho = { now, byFamily, sections, shorten, grid, pick, choose, place, plates, strays, unlinked, kinIn, straysPart, relOf };
 })();

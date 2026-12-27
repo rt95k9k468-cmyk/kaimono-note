@@ -257,9 +257,10 @@ const { open, checker, URL } = require("./lib");
 
   /* 8. social の紙：ほかのアプリから住所や URL を写しているあいだに閉じられても、字も札（向き・人・きっかけ・物の行）も戻る。 */
   const ppl = await page.evaluate(() => ["試しの母", "試しの父"].map((n) => KN.store.social.add("people", { displayName: n, aliases: [], roles: [], relations: [] }).id));
-  const on = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .chip[aria-pressed=true]")].filter((c) => c.getClientRects().length).map((c) => c.textContent.trim()));
+  /* 選ぶ札は、字の札（.chip）・顔のタイル（.sc-faces）・絵の札（.sc-occ）。名だけを読む（顔の字・続柄は読まない）。 */
+  const on = () => page.evaluate(() => [...document.querySelectorAll(".sheet.is-open [aria-pressed=true]")].filter((c) => c.getClientRects().length).map((c) => (c.querySelector(":scope > span:not(.sc-face)") || c).textContent.trim()));
   const esc = async () => { await page.keyboard.press("Escape"); await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300); };
-  const chip = (x) => page.evaluate((n) => [...document.querySelectorAll(".sheet.is-open .chip")].find((c) => c.getClientRects().length && c.textContent.trim() === n).click(), x);
+  const chip = (x) => page.evaluate((n) => [...document.querySelectorAll(".sheet.is-open :is(.chip, .sc-occ, .sc-faces button)")].find((c) => c.getClientRects().length && (c.querySelector(":scope > span:not(.sc-face)") || c).textContent.trim() === n).click(), x);
   await goScreen("social");
   await page.evaluate(() => KN.screens.social.giftSheet(null, { direction: "given" }));
   await sheetOpen(".js-item");

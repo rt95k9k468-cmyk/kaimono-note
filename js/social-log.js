@@ -200,12 +200,14 @@
       KN.socialWho.pick(el.lastElementChild, { get: () => f.person || null, set: set("person"), home: { get: () => f.house || null, set: set("house") }, self: true, only, title: "だれ", onChange: () => { shown = STEP; paint(); } });
       box.append(el);
     }
-    const folds = [["occasion", "きっかけ", used((x) => (x.kind === "gift" ? [x.rec.occasion] : [])).map((o) => ({ id: o, label: o }))],
+    const rank = (o) => V().OCCASIONS.indexOf(o) + 1 || 99;
+    const folds = [["occasion", "きっかけ", used((x) => (x.kind === "gift" ? [x.rec.occasion] : [])).sort((a, b) => rank(a) - rank(b)).map((o) => ({ id: o, label: o }))],
       ["year", "年", used((x) => [String(x.date || "").slice(0, 4)]).sort().reverse().map((y) => ({ id: y, label: `${y}年` }))]];
     for (const [key, label, items] of folds) {
       if (items.length < 2 && !f[key]) continue;
       const el = node(html`<div class="field is-wrap" data-f="${key}"><span class="field-label">${label}</span><div></div></div>`);
-      S().fewChips(el.lastElementChild, items, items.slice(0, 6).map((i) => i.id), { find: items.length > 12, get: () => f[key] || null, set: (v) => { f = { ...f, [key]: v }; shown = STEP; paint(); } });
+      const o = { get: () => f[key] || null, set: (v) => { set(key)(v); shown = STEP; paint(); } };
+      if (key === "year") S().fewChips(el.lastElementChild, items, items.slice(0, 6).map((i) => i.id), o); else KN.socialWho.plates(el.lastElementChild, items, { ...o, top: items.slice(0, 8).map((i) => i.id), title: label });
       box.append(el);
     }
     w.append(host);

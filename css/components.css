@@ -776,6 +776,7 @@ p.empty::after { content: none; }
     opacity: 0;
     border-radius: var(--r-lg);
     max-height: min(86dvh, 760px, calc(var(--vvh, 100dvh) - var(--pad, 0px) - 24px));
+    max-height: round(down, min(86dvh, 760px, calc(var(--vvh, 100dvh) - var(--pad, 0px) - 24px)), 2px);   /* 端数だと、足もとの下に中身が一筋のぞく */
     width: min(100% - 32px, 560px);
     /* 広い画面では真ん中の一枚になりますが、開く／閉じるの分け方は同じです。 */
     transition: transform var(--m-sheet-close) var(--ease-in), opacity var(--m-state) var(--ease);

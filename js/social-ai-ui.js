@@ -88,8 +88,8 @@
     const people = L().list("people"), houses = L().list("households");
     $(".js-people-f").hidden = !people.length;
     $(".js-houses-f").hidden = !houses.length;
-    if (people.length) S().multiChips($(".js-people"), people.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), st.people, touch);
-    if (houses.length) S().multiChips($(".js-houses"), houses.map((h) => ({ id: h.id, label: h.name || "名前なし" })), st.houses, touch);
+    if (people.length) KN.socialWho.pick($(".js-people"), { ids: st.people, self: true, title: "人物", onChange: touch });
+    if (houses.length) S().multiChips($(".js-houses"), KN.socialWho.now().homes.map(({ house: h }) => ({ id: h.id, label: h.name || "名前なし" })), st.houses, touch);
     const cons = $(".js-cons");
     cons.value = st.constraints;
     cons.addEventListener("input", () => { st.constraints = cons.value; touch(); });
