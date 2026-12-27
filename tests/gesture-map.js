@@ -413,6 +413,7 @@ function hands(page, cdp) {
     N.put({ ...N.draft(), id: "pk4", title: "選ぶ子", body: "本文", parent: "pk2" }); await new Promise((r) => setTimeout(r, 200)); KN.screens.notes.render(); });
   await page.waitForTimeout(400);
   await holdAt("#screen-notes .js-all"); await choose("複数を選択"); await page.waitForTimeout(500);
+  await page.waitForSelector(".pickbar:not(.is-off)", { timeout: 5000 }).catch(() => {});   // 混むと 500ms では出ないことがある
   c.check("「すべて」の札からも：一覧へ移って、何も選ばずに始まる", (await bar()).n === "項目を選択");
   const rowOf = (id) => `#screen-notes .notes-list .note-row[data-id="${id}"]`;
   for (const id of ["pk1", "pk2", "pk4"]) await tapAt(rowOf(id), 0);
