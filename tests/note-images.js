@@ -770,10 +770,10 @@ const IMG_DB = "kaimono-note-images";
   const face14 = await p14.evaluate((w) => {
     const F = KN.socialFace, L = KN.store.social;
     const a = F.face(L.get("people", w.me), 56), b = F.face(L.get("people", w.gone), 40), c = F.face({ displayName: "名" }, 30);
-    return [a.dataset.size, a.dataset.c, a.dataset.photo, b.dataset.c, b.textContent, c.dataset.size, c.dataset.c, c.textContent];
+    return [a.dataset.size, a.dataset.ink, a.dataset.photo, b.dataset.ink, b.textContent, c.dataset.size, c.dataset.ink || "", c.textContent];
   }, who);
-  t.check("顔：大きさは近い段・わが家は朱・ほかの家は次の色・家なしは灰・頭文字",
-    JSON.stringify(face14) === JSON.stringify(["56", "primary", ids14.me, "ai", "消", "24", "", "名"]), JSON.stringify(face14));
+  t.check("顔：大きさは近い段・わが家は縹・ほかの家は次の色・家なしは灰・頭文字",
+    JSON.stringify(face14) === JSON.stringify(["56", "6", ids14.me, "0", "消", "24", "", "名"]), JSON.stringify(face14));
   t.check("掃除と戻すは人と家の写真を数える（消した印の人も）", await p14.evaluate((i) => {
     const s = KN.noteImg.socialIds(); return [i.me, i.gone, i.h].every((x) => s.includes(x));
   }, ids14));

@@ -414,9 +414,9 @@
   const swipeOn = (li, act) => { li.classList.add("is-swipe"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
   const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
-  /** 相手の顔（人か家）か絵。 */
-  const leadOf = (s, fo) => { const x = (s.personId && fo.people.find((p) => p.id === s.personId)) || (s.householdId && fo.houses.find((h) => h.id === s.householdId));
-    return x ? F().face(x, 40, fo) : F().ped(F().kind(s)); };
+  /** 相手の顔（贈り物は相手ぜんぶ・人か家）か絵。 */
+  const leadOf = (s, fo) => { const by = (xs, i) => i && xs.find((x) => x.id === i), g = s.giftId && L().get("gifts", s.giftId), ps = ((g && g.personIds) || []).map((i) => by(fo.people, i)).filter(Boolean);
+    return F().faces(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), 40, fo) || F().ped(F().kind(s)); };
 
   /** 反応を書く（贈答のあとの済は贈答の欄を進める）。5秒の「元に戻す」。quiet は丸がもう震わせたとき。
       日時を決めて daily に入れてある用事の済は、その一件を済ませる（二つとも済み、元に戻すで二つとも戻る）。 */

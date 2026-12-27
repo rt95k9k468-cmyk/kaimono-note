@@ -113,7 +113,7 @@
     sec.querySelector(".js-mode").addEventListener("click", () => { mode = month ? "list" : "month"; ym = day = ""; KN.motion.fire("select"); S().render(); });
     if (month) { sec.append(monthPart(H)); return sec; }
     const xs = plans(H), dated = xs.filter(([d]) => d), none = xs.filter(([d]) => !d), edge = shift(H.t, SPAN);
-    const n = Math.max(dated.filter(([d]) => d <= edge).length, Math.min(LEAST, dated.length)), make = (l) => F().days(l.map(([d, f]) => [d, f()]), H.t);
+    const n = Math.max(dated.filter(([d]) => d <= edge).length, Math.min(LEAST, dated.length)), make = (l) => F().months(l.map(([d, f]) => [d, f()]), H.t);
     if (n) sec.append(make(dated.slice(0, n)));
     if (none.length) sec.append(node(html`<h3 class="sc-wk-h">日付なし</h3>`), S().rowsOf(none.map((x) => x[1]())));
     if (!xs.length) sec.append(node(html`<p class="sc-none">予定はありません</p>`));

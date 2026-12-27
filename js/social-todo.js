@@ -249,10 +249,10 @@
   }
   /** 一行。soon＝まだの用事：右に daily と同じ丸（先の予定には無い。数日の終日の予定は終わりの日から）。day＝やる日も丸薬で（日付の塊の外の行）。bare＝行事の紙の中（行事の名と左の絵は出さない）。 */
   function row(x, X, { soon, day, bare } = {}) {
-    const r = x.rec, y = say(x, X, bare), one = y.ps.length === 1 ? y.ps[0] : !y.ps.length && y.home, T = F(), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!x.date && (x.date < X.t || (x.date === X.t && (!!r.time || !r.endDay || r.endDay <= X.t)))));
+    const r = x.rec, y = say(x, X, bare), T = F(), who = T.faces(y.ps.length ? y.ps : [y.home].filter(Boolean), 40, X.fo), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!x.date && (x.date < X.t || (x.date === X.t && (!!r.time || !r.endDay || r.endDay <= X.t)))));
     const pill = !soon ? null : [day && r.due && [md(x.date), T.near(x.date, X.t)], r.deadline && [`${md(r.deadline)}まで`, T.near(r.deadline, X.t)]].filter(Boolean);
-    const li = T.row({ lead: bare ? null : one && (box || !soon) ? T.face(one, 40, X.fo) : T.ped(y.k, 40, y.art || y.ico), title: y.title, sub: y.sub, pill: pill && pill.length ? pill : null,
-      end: box ? false : soon && one ? T.face(one, 24, X.fo) : null, go: () => D().open(r.id), cls: box ? "sc-act" : "", attrs: { kind: "todo", id: r.id } });
+    const li = T.row({ lead: bare ? null : who && (box || !soon) ? who : T.ped(y.k, 40, y.art || y.ico), title: y.title, sub: y.sub, pill: pill && pill.length ? pill : null,
+      end: box ? false : soon ? who : null, go: () => D().open(r.id), cls: box ? "sc-act" : "", attrs: { kind: "todo", id: r.id } });
     KN.ui.rowMenu(li, () => D().rowMenu(r.id, li));
     if (!box) return li;
     T.dot(li, y.title, () => D().tick(r.id, null, writeOf(x)));

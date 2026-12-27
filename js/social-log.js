@@ -63,10 +63,11 @@
 
   /** 行を組む材料（一度だけ引く）。me はその人の頁（自分の名は書かない）。 */
   const kit = (me) => { const people = L().list("people"), houses = L().list("households"); return { t: KN.util.todayKey(), P: new Map(people.map((p) => [p.id, p])), fo: { people, houses }, me }; };
-  /** 相手の字：三人まで名前、四人からは「二人 ほか◯人」。 */
+  /** 相手の字：その家の人みんななら家の名、三人まで名前、四人からは「二人 ほか◯人」。 */
   function whoSay(ids, X) {
-    const ns = (ids || []).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean).map((p) => p.displayName);
-    return ns.length > 3 ? `${ns.slice(0, 2).join("・")} ほか${ns.length - 2}人` : ns.join("・");
+    const ps = (ids || []).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), ns = ps.map((p) => p.displayName), h = ps.length > 1 && ps[0].householdId;
+    const home = h && ps.every((p) => p.householdId === h) && X.fo.people.filter((p) => p.householdId === h && !p.deathDate).length === ps.length && X.fo.houses.find((x) => x.id === h);
+    return home ? home.name : ns.length > 3 ? `${ns.slice(0, 2).join("・")} ほか${ns.length - 2}人` : ns.join("・");
   }
   /** 一件の字と絵：{ k 種類の色, ico, title, sub, pill, ps 相手 }。soon は これから の言い方。daily も同じ字を使う。 */
   function say(x, X, soon) {
@@ -74,7 +75,7 @@
     const r = x.rec, ps = whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), out = (k, ico, title, sub, pill) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps });
     if (x.kind === "meet") {
       const who = whoSay(r.personIds, X), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
-      return out("meet", "users-three", r.summary || `${who && `${who}と`}${soon ? "会う" : "会った"}`, [r.time, r.summary && who, r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
+      return out("meet", "users-three", r.summary || `${who && `${who}と`}${soon ? "会う" : "会った"}`, [r.time, r.summary && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
     }
     if (x.kind === "trip") {
       const m = T().tripLine(r);
@@ -128,9 +129,9 @@
   }
   function lineOf(x, X, { soon }) {
     if (x.kind === "gift" && !soon) return S().giftRow(x.rec, { fo: X.fo, bare: true, me: X.me });
-    const y = say(x, X, soon), one = y.ps.length === 1 ? y.ps[0] : null;
-    return F().row({ lead: !soon && one ? F().face(one, 40, X.fo) : F().ped(y.k, soon ? 34 : 40, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill,
-      end: soon && one ? F().face(one, 24, X.fo) : null, go: () => openOf(x), attrs: { kind: x.kind, id: x.id } });
+    const y = say(x, X, soon), who = F().faces(y.ps, 40, X.fo), pic = F().ped(y.k, soon ? 34 : 40, y.art || y.ico);
+    return F().row({ lead: soon ? pic : who || pic, title: y.title, sub: y.sub, pill: y.pill,
+      end: soon ? who : null, go: () => openOf(x), attrs: { kind: x.kind, id: x.id } });
   }
 
   /* ---------------- 記録の面 ---------------- */

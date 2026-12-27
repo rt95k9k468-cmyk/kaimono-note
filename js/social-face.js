@@ -1,4 +1,4 @@
-/* social の顔（docs/social/REDESIGN.md 5・6節）：写真か頭文字（家の色の淡い地）。写真は画像の入れ物（note-img.js）の id だけを
+/* social の顔（docs/social/REDESIGN.md 5・6節）：写真か頭文字（家の色で塗る）。写真は画像の入れ物（note-img.js）の id だけを
    人・家の記録 `photo: {id}` に持つ。画像を先に書き、書けてから id を記録へ。写真は見えたときに読む。 */
 (function () {
   "use strict";
@@ -8,29 +8,17 @@
   const I = () => KN.noteImg;
   const L = () => KN.store.social;
 
-  /* 家の色：わが家（自分の家）は朱、ほかは家の並びの順に。わが家の人は一人ずつ（REDESIGN-2 2節の3）：
-     自分＝朱・配偶者＝藤・ほか（子）は生まれた順に 若竹→山吹→柿→藍。 */
-  const COLORS = ["primary", "ai", "take", "yamabuki", "fuji", "kaki"];
-  const MINE = ["primary", "fuji", "take", "yamabuki", "kaki", "ai"];
   const SIZES = [24, 40, 56, 76, 120];
-  const rank = (p) => (p.roles || []).includes("self") ? 0 : (p.roles || []).includes("spouse") ? 1 : 2;
+  /* 家の色（のれんのように、家ごとに一つ）：曜日の刷り色を借りる。わが家は縹、ほかは足した順に 小豆・松葉・金茶・葡萄・御納戸・栗皮。値は data-ink の番号（base.css）。 */
+  const MINE = "6", INKS = ["0", "4", "5", "1", "3", "2"];
 
-  /** 色の名（COLORS のどれか）。家の無い人は ""（灰）。houses を渡さなければ棚から引く。x（人）を渡せば、わが家は一人ずつ。 */
-  function colorOf(houseId, people, houses, x) {
+  /** 家の色の番号。家の無い人は ""（灰）。people・houses を渡さなければ棚から引く。 */
+  function colorOf(houseId, people, houses) {
     if (!houseId) return "";
-    houses = houses || L().list("households");
-    people = people || L().list("people");
-    const self = people.find((p) => Array.isArray(p.roles) && p.roles.includes("self"));
-    const mine = self && self.householdId;
-    if (houseId === mine) {
-      if (!x || x.householdId !== mine) return COLORS[0];
-      const fam = people.filter((p) => p.householdId === mine && !p.deletedAt)
-        .sort((a, b) => rank(a) - rank(b) || String(a.birthDate || "9").localeCompare(String(b.birthDate || "9")));
-      return MINE[Math.max(0, fam.findIndex((p) => p.id === x.id)) % MINE.length];
-    }
-    const rest = houses.filter((h) => h.id !== mine);
-    const i = rest.findIndex((h) => h.id === houseId);
-    return i < 0 ? "" : COLORS[1 + (i % (COLORS.length - 1))];
+    const self = (people || L().list("people")).find((p) => Array.isArray(p.roles) && p.roles.includes("self")), mine = self && self.householdId;
+    if (houseId === mine) return MINE;
+    const i = (houses || L().list("households")).filter((h) => h.id !== mine).sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || ""))).findIndex((h) => h.id === houseId);
+    return i < 0 ? "" : INKS[i % INKS.length];
   }
 
   /** 頭文字：名の一字。空白があれば後ろの語の頭（「佐藤 誠」→誠）。空なら「・」。 */
@@ -75,8 +63,9 @@
     const o = opts || {};
     const s = SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a), 40);
     const hid = x && (x.householdId !== undefined ? x.householdId : String(x.id || "").startsWith("lh") ? x.id : null);
-    const c = colorOf(hid, o.people, o.houses, x);
-    const el = node(html`<span class="sc-face" data-size="${s}" data-c="${c}" aria-hidden="true"><b>${initialOf(x && maskLabel(x.id) ? { name: maskLabel(x.id) } : x)}</b></span>`);
+    const c = colorOf(hid, o.people, o.houses);
+    const el = node(html`<span class="sc-face" data-size="${s}" aria-hidden="true"><b>${initialOf(x && maskLabel(x.id) ? { name: maskLabel(x.id) } : x)}</b></span>`);
+    if (c) el.dataset.ink = c;
     const id = x && x.photo && x.photo.id;
     /* 設定 hidePhotos：写真を読まず頭文字のまま（記録・画像は触らない。reconcile に足さず読むところで既定＝出す）。 */
     const hide = L() && L().settings().hidePhotos === true;
@@ -85,6 +74,14 @@
       const v = I().known(id);
       if (v) put(el, v); else if ("IntersectionObserver" in window) seen().observe(el); else fill(el);
     }
+    return el;
+  }
+
+  /** 何人もの顔を一つの升に：二人は左右、三人からは田の字（五人からは四つめに「+n」）。一人なら顔、居なければ null。 */
+  function faces(ps, size, opts) {
+    if (ps.length < 2) return ps.length ? face(ps[0], size, opts) : null;
+    const el = node(html`<span class="sc-mix" data-n="${String(Math.min(4, ps.length))}" aria-hidden="true"></span>`);
+    el.append(...ps.slice(0, ps.length > 4 ? 3 : 4).map((p) => face(p, 24, opts)), ...(ps.length > 4 ? [node(html`<span class="sc-face"><b>+${String(ps.length - 3)}</b></span>`)] : []));
     return el;
   }
 
@@ -98,12 +95,12 @@
 
   /* ---- 部品（REDESIGN 5節）：日付の塊・状態の丸薬・行。CSS は .sc-dblock・.sc-pill・.sc-row ---- */
 
-  /** 日付の塊：日の数字と、その下に月と曜。左の列に立つ。inMonth は月の見出しの下（月は言わない）。 */
-  function dblock(date, today, inMonth) {
-    const t = new Date(date + "T00:00:00Z"), w = t.getUTCDay();
-    return node(html`<span class="sc-dblock" data-date="${date}" data-ink="${String(KN.util.inkOf(date))}"><b>${String(t.getUTCDate())}</b><span>${inMonth ? "" : `${t.getUTCMonth() + 1}月 `}<i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
+  /** 日付の塊：「1/25」と、その下に曜。月と日は同じ大きさ（日だけ大きいと、来月の日を今月と読む）。左の列に立つ。 */
+  function dblock(date) {
+    const w = new Date(date + "T00:00:00Z").getUTCDay();
+    return node(html`<span class="sc-dblock" data-date="${date}" data-ink="${String(KN.util.inkOf(date))}"><b>${`${+date.slice(5, 7)}/${+date.slice(8)}`}</b><span><i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
   }
-  /** 「今日／明日／あと◯日」（14日以内）。一行目の題の下に立つ。 */
+  /** 「今日／明日／あと◯日」（14日以内）。日付の塊の、曜の下に立つ。 */
   function leftOf(date, today) {
     const n = Math.round((new Date(date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
     return n < 0 || n > 14 ? null : node(html`<span class="sc-left${n < 2 ? " is-near" : ""}">${n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`}</span>`);
@@ -113,24 +110,35 @@
   const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}"><b>${String(+date.slice(5, 7))}<small>月</small></b>${date.slice(0, 4) !== today.slice(0, 4) ? html`<span>${`${+date.slice(0, 4)}年`}</span>` : ""}</span>`);
 
   /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。
-      左の列は日だけ。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
-  function days(list, today, inMonth) {
+      左の列は日だけ（日付・曜・あと◯日）。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
+  function days(list, today) {
     const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
     for (const [d, li] of list) {
       if (!by.has(d)) ul.append(by.set(d, node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`)).get(d));
       const hit = li.querySelector(".sc-row-hit"), lead = hit && hit.firstElementChild, end = hit && hit.lastElementChild;
-      if (lead && lead.matches(".sc-ped, .sc-face")) {
+      if (lead && lead.matches(".sc-ped, .sc-face, .sc-mix")) {
         lead.remove();
-        if (end.matches(".sc-chev")) end.replaceWith(lead); else if (!end.matches(".sc-face, .sc-end") && !li.querySelector(":scope > .check")) hit.append(lead);
+        if (end.matches(".sc-chev")) end.replaceWith(lead); else if (!end.matches(".sc-face, .sc-mix, .sc-end") && !li.querySelector(":scope > .check")) hit.append(lead);
       }
       by.get(d).lastChild.append(li);
     }
-    for (const [d, g] of by) {
-      const left = leftOf(d, today), main = left && g.querySelector(".sc-row-main");
-      if (main) { main.append(left); main.closest(".sc-row").classList.add("has-pill"); }
-      g.prepend(dblock(d, today, inMonth));
-    }
+    for (const [d, g] of by) { const b = dblock(d), left = leftOf(d, today); if (left) b.append(left); g.prepend(b); }
     return ul;
+  }
+
+  /** 月か年の見出し：「12月 今月」「2027年1月 来月」「2025年 去年」（key は 2027-01 か 2025。月は、今年でないときだけ年も言う）。 */
+  function head(key, today) {
+    const [y, m] = key.split("-"), n = m ? (+y - +today.slice(0, 4)) * 12 + +m - +today.slice(5, 7) : +y - +today.slice(0, 4);
+    const rel = (m ? { "-1": "先月", 0: "今月", 1: "来月", 2: "再来月" } : { "-1": "去年", 0: "今年", 1: "来年" })[n];
+    return node(html`<h3 class="sc-wk-h is-year" data-ym="${key}"><span>${KN.util.figured(`${m && y === today.slice(0, 4) ? "" : `${+y}年`}${m ? `${+m}月` : ""}`)}</span>${rel ? html`<em class="sc-rel">${rel}</em>` : ""}</h3>`);
+  }
+  const groups = (list, n) => { const by = new Map(); for (const x of list) { const k = x[0].slice(0, n); by.set(k, [...(by.get(k) || []), x]); } return [...by]; };
+  const plain = (list) => { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...list.map((x) => x[1])); return ul; };
+  /** 月の見出しで分けた日ごとの塊（これから）。list は days() と同じ。 */
+  function months(list, today) {
+    const w = node(html`<div class="sc-months"></div>`);
+    for (const [k, xs] of groups(list, 7)) w.append(head(k, today), days(xs, today));
+    return w;
   }
 
   /** 期限の色（朱は要ることだけ）：14日以内か過ぎたら due、先なら none。 */
@@ -139,13 +147,12 @@
   /** 状態の丸薬。tone：due（要ること＝朱）・done（済）・none（灰）。 */
   const pill = (text, tone) => node(html`<span class="sc-pill" data-t="${tone || "none"}">${text}</span>`);
 
-  /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出し（「2025年」）で分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。 */
+  /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出しで分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。 */
   function years(list, today) {
-    const w = node(html`<div class="sc-years"></div>`), ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || ""), dated = list.filter(([d]) => ok(d));
-    const ys = [...new Set(dated.map(([d]) => d.slice(0, 4)))], solo = ys.length < 2 && (!ys.length || ys[0] === today.slice(0, 4));
-    for (const y of ys) w.append(...(solo ? [] : [node(html`<h3 class="sc-wk-h is-year">${KN.util.figure(y, "年")}</h3>`)]), days(dated.filter(([d]) => d.slice(0, 4) === y), today));
-    const rest = list.filter(([d]) => !ok(d));
-    if (rest.length) { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...rest.map((x) => x[1])); w.append(ul); }
+    const w = node(html`<div class="sc-years"></div>`), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), ys = groups(list.filter(ok), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4));
+    for (const [y, xs] of ys) w.append(...(solo ? [] : [head(y, today)]), days(xs, today));
+    const rest = list.filter((x) => !ok(x));
+    if (rest.length) w.append(plain(rest));
     return w;
   }
 
@@ -256,5 +263,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { COLORS, MINE, SIZES, KIND, colorOf, initialOf, kind, ped, near, face, setPhoto, clearPhoto, dblock, mblock, days, years, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
+  KN.socialFace = { SIZES, KIND, colorOf, initialOf, kind, ped, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, plain, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();

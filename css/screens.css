@@ -5436,10 +5436,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-next > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :is(#screen-social, .sc-plan) .sc-next-by { flex: none; }
 :is(#screen-social, .sc-plan) .sc-next-by[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
-/* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。日の数字と題、月・曜と副は、それぞれ同じ基線に乗る。 */
+/* 日ごとの塊（REDESIGN-2 5節）：左に日付の塊を一度、右にその日の行を重ねる。日付と題は同じ基線に乗る。 */
 :is(#screen-social, .sc-plan) .sc-dayg { display: flex; align-items: baseline; background: linear-gradient(var(--c-border) 0 0) var(--col) 0 / 100% 1px no-repeat; }
 :is(#screen-social, .sc-plan) .sc-dayg:first-child { background: none; }
-:is(#screen-social, .sc-plan) :is(.sc-dayg, .sc-row-hit:has(> .sc-dblock)) .sc-row-main { justify-content: flex-start; align-content: flex-start; align-self: stretch; row-gap: 1px; padding-block: 11px 5px; }
+:is(#screen-social, .sc-plan) :is(.sc-dayg, .sc-row-hit:has(> .sc-dblock)) .sc-row-main { justify-content: flex-start; align-content: flex-start; align-self: stretch; row-gap: 1px; padding-block: 9px 7px; }
 :is(#screen-social, .sc-plan) .sc-row-hit:has(> .sc-dblock) { align-items: baseline; }
 :is(#screen-social, .sc-plan) .sc-row-hit:has(> .sc-dblock) > .sc-row-main { align-self: baseline; }
 :is(#screen-social, .sc-plan) .sc-dblock ~ .sc-chev { align-self: center; }
@@ -5450,12 +5450,14 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan) .sc-pill { flex: none; font-size: var(--fs-md); line-height: 1.45; white-space: nowrap; color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .sc-pill[data-t="due"] { font-weight: var(--fw-bold); color: var(--c-ink); }
 /* 日付の塊 */
-:is(#screen-social, .sc-plan, .rows) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-xs); line-height: 1.4; color: var(--c-text-2); white-space: nowrap; }
-:is(#screen-social, .sc-plan, .rows) .sc-dblock b { margin-bottom: calc(12px * var(--fs-k)); font: 800 calc(26px * var(--fs-k)) / 1 var(--font-num); color: var(--c-text); }
-:is(#screen-social, .sc-plan, .rows) .sc-dblock[data-ink] b { color: var(--c-fig); }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock { flex: none; width: var(--col); display: flex; flex-direction: column; align-items: flex-start; font-size: var(--fs-sm); line-height: 1.35; color: var(--c-text-2); white-space: nowrap; }
+:is(#screen-social, .sc-plan, .rows) .sc-dblock b { margin-bottom: calc(5px * var(--fs-k)); font: 800 calc(20px * var(--fs-k)) / 1 var(--font-num); letter-spacing: -.01em; color: var(--c-text); }
+.rows .sc-dblock[data-ink] b { color: var(--c-fig); }
+:is(#screen-social, .sc-plan) .sc-dblock[data-ink="0"] :is(b, i) { color: var(--c-sun); }   /* social の色は家（顔）に使う。日付は墨、土日祝だけ暦の色 */
+:is(#screen-social, .sc-plan) .sc-dblock[data-ink="6"] :is(b, i) { color: var(--c-sat); }
 :is(#screen-social, .sc-plan, .rows) .sc-dblock b small { font: var(--fw-bold) .5em var(--font); }
 :is(#screen-social, .sc-plan, .rows) .sc-dblock i { font-style: normal; }
-:is(#screen-social, .sc-plan) .sc-left { font-size: var(--fs-md); color: var(--c-text-2); }
+:is(#screen-social, .sc-plan) .sc-left { letter-spacing: -.03em; }
 :is(#screen-social, .sc-plan) .sc-left.is-near { font-weight: var(--fw-bold); color: var(--c-ink); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 :is(#screen-social, .sc-plan) .sc-rows { list-style: none; margin: 0 calc(-1 * var(--gut)) 0 0; padding: 0; border-top: 1px solid var(--c-text); }
@@ -5513,12 +5515,18 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-place { margin: 0 calc(-1 * var(--gut)); }
 .sc-place-box { position: relative; width: min(100%, 56vh); aspect-ratio: 1; overflow: hidden; background: var(--c-surface-2); touch-action: none; cursor: grab; }
 .sc-place-box img { position: absolute; inset: 0 auto auto 0; max-width: none; user-select: none; }
-/* 顔（social-face.js）：写真か頭文字。家の色の淡い地（data-c）、無ければ灰。 */
+/* 顔（social-face.js）：写真か頭文字。家の色（data-ink。色が「曜日」のときだけ）で塗り、家の無い人は灰。 */
 .sc-face { --f: 40px; flex: none; display: inline-grid; place-items: center; inline-size: var(--f); block-size: var(--f);
   overflow: hidden; background: var(--c-surface-2); color: var(--c-text-2); font: var(--fw-bold) calc(var(--f) * .42) / 1 var(--font); }
-:is(#screen-social, .sc-plan) .sc-row-hit > .sc-face:first-child { margin-inline-end: calc(var(--col) - var(--f)); }
-:is(#screen-social, .sc-plan) .sc-dayg .sc-row-hit > .sc-face { --f: 32px; margin-inline-start: var(--sp-2); }
+:is(#screen-social, .sc-plan) .sc-row-hit > :is(.sc-face, .sc-mix):first-child { margin-inline-end: calc(var(--col) - var(--f)); }
+:is(#screen-social, .sc-plan) .sc-dayg .sc-row-hit > :is(.sc-face, .sc-mix) { --f: 36px; margin-inline-start: var(--sp-2); }
 .sc-face img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+:root[data-accent^="d"] :is(#screen-social, .sheet) .sc-face[data-ink]:not(.has-photo) { background: var(--c-primary-fill); color: var(--c-text-on); }
+/* 何人もの顔：一つの升を割る。二人は左右、三人は左を縦に通す、四人からは田の字。 */
+.sc-mix { --f: 40px; flex: none; display: grid; grid: 1fr / 1fr 1fr; gap: 1px; inline-size: var(--f); block-size: var(--f); overflow: hidden; }
+.sc-mix:not([data-n="2"]) { grid-template-rows: 1fr 1fr; }
+.sc-mix > .sc-face { inline-size: auto; block-size: auto; font-size: 11px; }
+.sc-mix[data-n="3"] > :first-child { grid-row: span 2; }
 .sc-face[data-size="24"] { --f: 24px; } .sc-face[data-size="56"] { --f: 56px; } .sc-face[data-size="76"] { --f: 76px; } .sc-face[data-size="120"] { --f: 120px; }
 #screen-social .sc-none { margin: var(--sp-5) var(--gut); color: var(--c-text-2); }
 #screen-social :is(.sc-part, .sc-pad) .sc-none { margin: var(--sp-2) 0 0; }
@@ -5698,7 +5706,8 @@ button.sc-cand:active { opacity: var(--press-fade); }
 @media (min-width: 640px) { #screen-social .sc-month .cal-dots { height: 44px; } }
 /* 週の見出し・日の列・済んだ行 */
 :is(#screen-social, .sc-plan) .sc-wk-h { margin: var(--sp-5) 0 var(--sp-1); font-size: var(--fs-row); font-weight: var(--fw-bold); color: var(--c-text); }
-:is(#screen-social, .sc-plan) .sc-wk-h.is-year { font: 700 var(--fs-xl) / 1.3 var(--font-num); }
+:is(#screen-social, .sc-plan) .sc-wk-h.is-year { display: flex; align-items: baseline; gap: 10px; margin-top: var(--sp-5); font: 700 calc(24px * var(--fs-k)) / 1.3 var(--font-num); }
+:is(#screen-social, .sc-plan) .sc-rel { font: 400 var(--fs-md)/1 var(--font); color: var(--c-text-2); }
 :is(#screen-social, .sc-plan) .is-year small { margin-left: 2px; font: var(--fw-bold) var(--fs-sm) var(--font); }
 #screen-social .sc-greet-row { flex-wrap: wrap; align-items: flex-start; padding-block: 10px; }
 #screen-social .sc-greet-name { flex: 1 1 100%; min-height: 40px; gap: 0; }

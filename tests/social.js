@@ -213,15 +213,19 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
     S.toFace("more");
     const more = [...document.querySelectorAll("#screen-social .sc-others .sc-part")].map((e) => e.querySelector(".sc-h").textContent.trim() + ":" + [...e.querySelectorAll("[data-to]")].map((b) => b.dataset.to).join(" ")).join("|");
     S.toFace("home");
-    const d = F.dblock("2026-12-24", "2026-12-17"), d2 = F.dblock("2027-01-05", "2026-12-17", true), p = F.pill("未予約", "due"), r = F.row({ title: "題", sub: "副", go: () => {} });
+    const d = F.dblock("2026-12-24"), d2 = F.dblock("2027-01-05"), p = F.pill("未予約", "due"), r = F.row({ title: "題", sub: "副", go: () => {} });
     const go = () => {}, who = { id: "p-x", displayName: "試" }, ul = F.days([["2026-12-24", F.row({ lead: F.ped("gift", 34), title: "甲", go, end: F.face(who, 24) })], ["2026-12-24", F.row({ lead: F.ped("gift", 34), title: "乙", go })], ["2027-01-05", F.row({ lead: F.ped("cele", 34), title: "丙", go })]], "2026-12-17");
-    const days = [...ul.querySelectorAll(".sc-row")].map((r) => { const h = r.querySelector(".sc-row-hit"); return [h.firstElementChild.matches(".sc-row-main") ? "" : "左に物", (r.querySelector(".sc-left") || {}).textContent || "", h.lastElementChild.className].join("|"); }).join("/");
-    return { was, more, days, parts: [d.textContent, d2.textContent, p.dataset.t, !!r.querySelector(".sc-chev"), r.querySelector(".sc-tag").textContent].join() };
+    const days = [...ul.querySelectorAll(".sc-row")].map((r) => { const h = r.querySelector(".sc-row-hit"); return [h.firstElementChild.matches(".sc-row-main") ? "" : "左に物", h.lastElementChild.className].join("|"); }).join("/") + " " + [...ul.querySelectorAll(".sc-dblock")].map((b) => b.textContent).join("/");
+    const mo = [...F.months(["2026-12-30", "2027-01-05", "2027-02-01", "2027-05-01"].map((x) => [x, F.row({ title: "題", go })]), "2026-12-17").querySelectorAll("h3")].map((h) => h.textContent).join();
+    const mix = [0, 1, 2, 3, 6].map((n) => { const e = F.faces(Array.from({ length: n }, (_, i) => ({ displayName: "甲乙丙丁戊己"[i] })), 40); return e ? `${e.dataset.n || ""}${e.textContent}` : ""; }).join();
+    return { was, more, days, mo, mix, parts: [d.textContent, d2.textContent, p.dataset.t, !!r.querySelector(".sc-chev"), r.querySelector(".sc-tag").textContent].join() };
   });
   t.check("前の版の面の名（予定・贈り物・出来事・贈る前ほか）は、いまの面へ読み替える", sk.was === "home,log,log,ideas,home,home,home,home,home", sk.was);
   t.check("その他：行事とお金・道具の目次", sk.more === "行事とお金:greet know expense rates chart|ツール:ai tour out", sk.more);
-  t.check("部品：日付の塊（日の数字・月と曜。月の見出しの下では曜だけ）・丸薬・行（›）", sk.parts === "2412月 木,5火,due,true,副", sk.parts);
-  t.check("日ごとの塊：左は日だけ・顔と絵は右の端に一つ・「あと◯日」は一行目の題の下（14日まで）", sk.days === "|あと7日|sc-face/||sc-ped/||sc-ped", sk.days);
+  t.check("部品：日付の塊（月/日 と曜）・丸薬・行（›）", sk.parts === "12/24木,1/5火,due,true,副", sk.parts);
+  t.check("これから の月見出し：今月・来月・再来月を字で言い、来年からは年も", sk.mo === "12月今月,2027年1月来月,2027年2月再来月,2027年5月", sk.mo);
+  t.check("何人もの顔は一つの升に：一人は顔・二人と三人は割る・五人からは四つめに残りの数", sk.mix === ",甲,2甲乙,3甲乙丙,4甲乙丙+3", sk.mix);
+  t.check("日ごとの塊：左は日付・曜・あと◯日（14日まで）だけ、顔と絵は右の端に一つ", sk.days === "|sc-face/|sc-ped/|sc-ped 12/24木あと7日/1/5火", sk.days);
 
   /* ---------- ＋：どの面でも同じ一枚（ひとこと と 9つの札）・メモ ---------- */
   /* ここから先は動きを見ない（中身・数・文言・読み直し）。 */
@@ -1839,7 +1843,7 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await goFace(page, "log");
   const lr = await rowsIn(page, ".sc-log");
   t.check("「元に戻す」で会も物もみな外れる", n0 === "0,0", n0);
-  t.check("記録：会った内容・相手・場所と、もらった物・あげた物が日の順に一本で読める", lr.length === 4 && lr.includes("2026-12-07>試験の初誕生の会|試験の甲・試験の乙・試験の店|") && lr.some((x) => /^2026-12-07>試験の積み木\|試験の甲から・初誕生\|/.test(x)), JSON.stringify(lr));
+  t.check("記録：会った内容・相手（家の全員なら家の名）・場所と、もらった物・あげた物が日の順に一本で読める", lr.length === 4 && lr.includes("2026-12-07>試験の初誕生の会|試験の家・試験の店|") && lr.some((x) => /^2026-12-07>試験の積み木\|試験の甲から・初誕生\|/.test(x)), JSON.stringify(lr));
   const openMeet = async () => { await page.click('#screen-social .sc-log .sc-row[data-kind="meet"] .sc-row-hit'); await calm(page); };
   await openMeet();
   const had = await page.evaluate(() => [...document.querySelectorAll(".sheet .js-had .sc-row-text")].map((e) => e.textContent.trim()).sort().join());
@@ -3455,13 +3459,12 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const hs = [{ id: "lh1" }, { id: "lh2" }], t = KN.util.todayKey(), li = (n) => F.days([[d(n), F.row({ title: "題", go() {} })]], t).querySelector(".sc-left");
     const h = document.querySelector("#screen-social .sc-h");
     return { lost: KN.socialSeed.cards.map((c) => c.id).filter((id) => !ids.includes(id.split(".").pop())), kinds: [F.kind({ giftId: "g" }), F.kind("annual.nengajo"), F.kind("x.y")].join(),
-      cols: ps.map((p) => F.colorOf("lh1", ps, hs, p)).join(), house: F.colorOf("lh1", ps, hs, hs[0]), ini: [F.initialOf({ displayName: "佐藤 誠" }), F.initialOf({ name: "高橋家" })].join(),
+      cols: ["lh1", "lh2", "lh3", null].map((h) => F.colorOf(h, ps, hs)).join(), ini: [F.initialOf({ displayName: "佐藤 誠" }), F.initialOf({ name: "高橋家" })].join(),
       near: [F.near(d(14), t), F.near(d(15), t), F.near(d(-3), t)].join(), left: [0, 1, 3].map((n) => (li(n).classList.contains("is-near") ? "is-near" : "")).join("|"),
       h: h && getComputedStyle(h).fontSize, prep: document.querySelectorAll('#screen-social .sc-pill[data-t="prep"]').length };
   });
   t.check("S1：シードのカードが全部種類の表にある・贈り物は gift・知らない id は misc", !s1.lost.length && s1.kinds === "gift,letter,misc", JSON.stringify(s1));
-  t.check("S1：わが家は一人ずつの色（自分朱・配偶者藤・子は生まれた順）・家は朱・頭文字は後ろの語の頭",
-    s1.cols === "primary,fuji,yamabuki,take" && s1.house === "primary" && s1.ini === "誠,高", JSON.stringify(s1));
+  t.check("S1：家の色は家ごとに一つ（わが家は縹・ほかは足した順・知らない家と家なしは灰）・頭文字は後ろの語の頭", s1.cols === "6,0,," && s1.ini === "誠,高", JSON.stringify(s1));
   t.check("S1：朱は14日以内か過ぎた期限だけ・「あと◯日」は今日明日だけ朱・見出し21px・藍の丸薬なし",
     s1.near === "due,none,due" && s1.left === "is-near|is-near|" && s1.h === "21px" && s1.prep === 0, JSON.stringify(s1));
 
