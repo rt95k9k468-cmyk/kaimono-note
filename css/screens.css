@@ -2580,6 +2580,13 @@ a.btn { text-decoration: none; }
 .strip-open { display: block; }
 .strip-wrap { display: block; padding-right: var(--gut); border-bottom: 1px solid var(--c-text); }
 .strip-bar { position: relative; display: block; height: 14px; background: linear-gradient(var(--c-surface-2) 0 0) 0 0 / calc(var(--at, 0) * 100%) 100% no-repeat; }
+.strip-icons { position: relative; display: block; height: 20px; margin-bottom: 4px; }
+.strip-ico { position: absolute; top: 0; width: 20px; height: 20px; translate: -50% 0; color: var(--c-text-2); --ch: 16px; }
+.strip-ico.is-live { color: var(--c-ink); }
+.strip-ico > *, .strip-ico .todo-mark svg { width: 100%; height: 100%; }
+.strip-ico > .todo-mark.is-split { background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+.strip-h { position: absolute; inset-block: 0; width: 1px; margin-left: -.5px; background: var(--c-border); }
+.strip-h.is-3 { background: var(--c-border-2); }
 .strip-b { position: absolute; inset-block: 0; box-sizing: border-box; min-width: 4px; border-right: 1px solid var(--c-sheet); background: var(--c-text-3); transform-origin: 50% 100%; }
 .is-m-arrive .strip-b { animation: bar-grow var(--m-fill) var(--ease-out) both; }
 .strip-b.is-ev { background: color-mix(in srgb, var(--c-fig) 55%, var(--c-sheet)); }

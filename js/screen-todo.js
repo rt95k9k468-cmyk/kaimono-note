@@ -3569,10 +3569,12 @@
   }
 
   /* ---------------- 一日の帯（docs/redesign.md 6節） ----------------
-     その日（5〜23時）を横一本にして、**時刻の決まった用事だけ**を立てる——時刻の無い用事は組み立てが空きへ仮に詰めた
-     だけなので、立てると決めたことのように読める。過ぎた分は薄く、これからは濃く、最中の一件だけ刷り色。いまは刷り色の縦の一本。
+     一日の始まりから終わりまでを横一本にして、1時間ごとに区切り、数字は3時間おき。**時刻の決まった用事だけ**を立てる——時刻の無い用事は
+     組み立てが空きへ仮に詰めただけなので、立てると決めたことのように読める。過ぎた分は薄く、これからは濃く、最中の一件だけ刷り色。いまは
+     刷り色の縦の一本。これから（最中も）の用事の絵は、棒の真上に（重なれば横へずらす）。
      組み立ては升と同じ buildDay（二つが別々に数えると食い違う）。升の板には要らないので、設定の「1日の概要」で上か下を選んだ
      ときだけ（既定は出さない）。 */
+  const ICO_STEP = 22;   // 帯の上の絵の幅と隙間（px）
   const roadOn = () => store.get().settings.todoRoad === true;
   /** 「自動配置」の口を出す日か（今日と先の日に動かせるやることが一つでもあれば、いつも）。 */
   const fillableDay = (day, rows) => day >= todayKey() && rows.some((t) => KN.plan.canFill(t, day));
@@ -3580,10 +3582,10 @@
   function dayStrip(day, todos, plans = []) {
     const s = store.get().settings, P = KN.plan, act = KN.activity, isToday = day === todayKey();
     const plan = P.buildDay(day, act ? act.forRoad(day, todos) : todos, { start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null });
-    const items = plan.items.filter((it) => it.fixed).concat(plans.map((x) => ({ ...spanOf(x), until: P.toTime(spanOf(x).untilMin), at: x.time, todo: { title: x.title, kind: "event", minutes: x.minutes } })))
+    const items = plan.items.filter((it) => it.fixed).concat(plans.map((x) => ({ ...spanOf(x), until: P.toTime(spanOf(x).untilMin), at: x.time, social: x, todo: { title: x.title, kind: "event", minutes: x.minutes } })))
       .sort((a, b) => a.atMin - b.atMin), shut = (t) => !!(t.done || t.archived);
     const bars = items.map((it, k) => ({ id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), done: shut(it.todo) }));
-    const at = (now) => KN.tlLayout.strip(bars, { now, past: day < todayKey() });
+    const at = (now) => KN.tlLayout.strip(bars, { now, past: day < todayKey(), start: P.toMin(s.dayStart || P.DEFAULT_START), end: P.toMin(s.dayEnd || P.DEFAULT_END) });
     const now = isToday ? P.toMin(KN.util.nowTime()) : null, S = at(now);
     const pct = (f) => `${(f * 100).toFixed(2)}%`, states = (x) => x.bars.map((b) => b.state).join();
     /* 絵なので、読み上げの名に 最中か次の用事・予定と空き（いまから先。過ぎた日の空きは言わない）を入れる。 */
@@ -3591,10 +3593,15 @@
     const next = now == null ? null : items.find((it) => !shut(it.todo) && it.atMin > now);
     const said = cur ? `現在は ${cur.todo.title}、${tlClock(cur.until)}まで。` : next ? `次は ${tlClock(next.at)} ${next.todo.title}、あと${P.humanSpan(next.atMin - now)}。` : "";
     const sum = [S.planned ? `予定 ${P.humanSpan(S.planned)}` : "", day < todayKey() ? "" : `空き ${P.humanSpan(Math.max(0, S.free))}`].filter(Boolean).join("・");
+    /* これからの用事の絵（活動の実績は記録なので出さない）。置き場は紙の幅から。 */
+    const ahead = S.bars.filter((b) => b.state !== "past" && !items[b.id].todo.act);
+    const wide = Math.max(240, ((root && root.clientWidth) || window.innerWidth) - 40);
+    const spots = KN.tlLayout.spread(ahead.map((b) => b.left + b.width / 2), ICO_STEP / wide);
     const box = node(html`
       <section class="card day-strip" data-day="${day}">
         <div class="strip-open" role="img" aria-label="${said}${sum}">
-          <span class="strip-wrap"><span class="strip-bar" style="--at:${now == null ? 0 : S.x(now).toFixed(4)}">
+          <span class="strip-wrap">${ahead.length ? html`<span class="strip-icons" aria-hidden="true">${ahead.map((b, k) => html`<span class="strip-ico ${b.state ? `is-${b.state}` : ""}" style="left:${pct(spots[k])}">${items[b.id].social ? planArt(items[b.id].social) : tileArt(items[b.id].todo)}</span>`)}</span>` : ""}<span class="strip-bar" style="--at:${now == null ? 0 : S.x(now).toFixed(4)}">
+            ${S.hours.map((m) => html`<i class="strip-h ${m % 180 ? "" : "is-3"}" style="left:${pct(S.x(m))}"></i>`)}
             ${S.bars.map((b) => html`<i class="strip-b ${b.state ? `is-${b.state}` : ""} ${items[b.id].todo.act ? "is-activity" : items[b.id].todo.kind === "event" ? "is-ev" : ""}" style="left:${pct(b.left)};width:${pct(b.width)}"></i>`)}
             ${now == null ? "" : html`<i class="strip-pin"></i>`}
           </span></span>

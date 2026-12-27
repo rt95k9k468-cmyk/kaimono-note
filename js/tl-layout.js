@@ -16,7 +16,7 @@
        past … 終わりを過ぎた id。gap … いまから先でいちばん手前の空き { at, until, before }（before はその空きの次の用事の id）。key … 並びの見分け字
    lanes(items) … 物差しの上の塊：重なる用事を列に分ける
    snap(raw, stops) … 指の高さの時刻 → 決める時刻
-   strip(items, opts) … 同じ一日を横一本に（「一日の帯」。docs/redesign.md 6節）
+   strip(items, opts) … 同じ一日を横一本に（「一日の帯」。docs/redesign.md 6節）。spread(centers, w) … その上の絵を重ねない置き場
    ========================================================= */
 (function () {
   "use strict";
@@ -95,28 +95,43 @@
     return Math.max(0, Math.min(24 * 60 - STEP, near != null ? near : Math.round(raw / STEP) * STEP));
   }
 
-  /* 一日の帯：同じ一日（5〜23時、はみ出す用事のぶん広げる）を横一本の 0〜1 に。長さ未定の用事は幅 0（見込みを長さのように
+  /** 帯の上の絵の置き場：中心（0〜1）を順に、幅 w ずつ空くように横へずらす（左から押し出し、右の端で折り返して詰める）。
+      入りきらない数なら、等分に重ねる。返りは渡した順。 */
+  function spread(centers, w) {
+    const n = centers.length, step = Math.min(w, 1 / Math.max(1, n)), order = centers.map((c, i) => i).sort((a, b) => centers[a] - centers[b]), at = [];
+    let edge = step / 2;
+    order.forEach((i) => { at[i] = Math.max(centers[i], edge); edge = at[i] + step; });
+    edge = 1 - step / 2;
+    order.slice().reverse().forEach((i) => { at[i] = Math.min(at[i], edge); edge = at[i] - step; });
+    return at;
+  }
+
+  /* 一日の帯：一日の始まりから終わりまで（opts.start・end。無ければ5〜23時。はみ出す用事のぶん広げる）を横一本の 0〜1 に。hours は
+     1時間ごとの区切り、ticks は数字（3時間おき）。長さ未定の用事は幅 0（見込みを長さのように
      描かない。画面は最低の幅の点にする）。state … past（過ぎた・済んだ）・live（最中の一件）・""（これから）。opts.past＝過ぎた日。
      合計と空き：now（分。無ければ一日の始まり）から終わりまでのうち、長さを決めた用事が占める分（重なりは一度だけ）と残り。 */
   function strip(items, opts) {
-    const o = Object.assign({ now: null, past: false }, opts || {});
+    const o = Object.assign({ now: null, past: false, start: DAY_START, end: DAY_END }, opts || {});
     const list = (items || []).filter((it) => it && Number.isFinite(it.atMin));
     const endOf = (it) => (it.known ? Math.max(it.atMin, Number(it.untilMin) || it.atMin) : it.atMin);
-    const from = Math.min(DAY_START, ...list.map((it) => it.atMin));
-    const to = Math.max(DAY_END, ...list.map(endOf));
+    const from = Math.min(o.start, ...list.map((it) => it.atMin));
+    const to = Math.max(o.end, ...list.map(endOf));
     const x = (min) => Math.min(1, Math.max(0, (min - from) / (to - from)));
     const run = spans(list.filter((it) => !it.done)), live = liveOf(run, o.now);
     const gone = new Set(run.filter((d) => o.now != null && d.end <= o.now).map((d) => d.id));
     const bars = list.map((it) => ({ id: it.id, left: x(it.atMin), width: x(endOf(it)) - x(it.atMin),
       state: o.past || it.done || gone.has(it.id) ? "past" : live && live.id === it.id ? "live" : "" }));
-    const ticks = [6, 12, 18].map((h) => h * 60).filter((m) => m >= from && m <= to);
+    const hours = [];
+    for (let m = Math.floor(from / 60) * 60 + 60; m < to; m += 60) hours.push(m);
+    const ticks = [];
+    for (let m = Math.ceil(from / 180) * 180; m <= to; m += 180) ticks.push(m);
     const after = o.now == null ? from : Math.min(to, Math.max(from, o.now));
     const busy = list.filter((it) => it.known).map((it) => [Math.max(after, it.atMin), Math.min(to, endOf(it))])
       .filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
     let planned = 0, reach = after;
     busy.forEach(([a, b]) => { if (b > reach) { planned += b - Math.max(a, reach); reach = b; } });
-    return { from, to, x, bars, ticks, planned: Math.round(planned), free: Math.round(to - after - planned) };
+    return { from, to, x, bars, hours, ticks, planned: Math.round(planned), free: Math.round(to - after - planned) };
   }
 
-  KN.tlLayout = { tiles, lanes, snap, strip };
+  KN.tlLayout = { tiles, lanes, snap, strip, spread };
 })();

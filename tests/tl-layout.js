@@ -8,7 +8,7 @@ const { checker } = require("./lib");
 const t = checker("tl-layout");
 const win = { KN: {} };
 new Function("window", fs.readFileSync(path.join(__dirname, "..", "js", "tl-layout.js"), "utf8"))(win);
-const { tiles, lanes, snap, strip } = win.KN.tlLayout;
+const { tiles, lanes, snap, strip, spread } = win.KN.tlLayout;
 const H = (h, m = 0) => h * 60 + m;
 const it = (id, a, u, known = true) => ({ id, atMin: a, untilMin: u, known });
 const any = (id, loose = 2) => ({ id, atMin: H(11), untilMin: H(12), known: true, loose });
@@ -80,7 +80,7 @@ t.check("一日の中で止まる", snap(-40, []) === 0 && snap(2000, []) === H(
 let st = strip([it("a", H(10), H(10, 30)), it("b", H(14), H(15)), it("c", H(14, 30), H(15, 30)), it("d", H(17), H(17, 30), false)], { now: H(10, 30) });
 t.check("帯：5〜23時の一本（x(5時)＝0・x(14時)＝0.5・x(23時)＝1）", st.from === H(5) && st.to === H(23) && near(st.x(H(14)), 0.5) && near(st.x(H(23)), 1), JSON.stringify([st.from, st.to]));
 t.check("帯：長さ未定は幅0（見込みを長さに描かない）", near(st.bars[3].width, 0) && near(st.bars[1].width, 1 / 18), JSON.stringify(st.bars));
-t.check("帯：字は 6・12・18 だけ", st.ticks.join() === [6, 12, 18].map((h) => H(h)).join(), st.ticks.join());
+t.check("帯：字は3時間おき、区切りは1時間ごと（端は線にしない）", st.ticks.join() === [6, 9, 12, 15, 18, 21].map((h) => H(h)).join() && st.hours.length === 17 && st.hours[0] === H(6) && st.hours[16] === H(22), [st.ticks, st.hours].join());
 t.check("帯：過ぎた・これから", st.bars.map((b) => b.state).join() === "past,,,", st.bars.map((b) => b.state).join());
 t.check("T2：予定はいまから先の長さを決めた分（重なりは一度・過ぎた分と長さ未定は数えない）＝90分", st.planned === 90, String(st.planned));
 t.check("T2：空き＝いまから終わりまで − 予定（12時間30分 − 90分）", st.free === 12 * 60 + 30 - 90, String(st.free));
@@ -89,5 +89,11 @@ t.check("帯：最中は一件だけ、済んだものは過ぎた色", st.bars.
 st = strip([it("a", H(22), H(24))], { past: true });
 t.check("帯：はみ出す用事のぶん広げる・いまが無ければ一日ぶん・過ぎた日はみな過ぎた色", st.to === H(24) && st.planned === 120
   && st.free === 19 * 60 - 120 && st.bars[0].state === "past", JSON.stringify([st.to, st.planned, st.free]));
+
+const own = strip([], { start: H(7), end: H(21) });
+t.check("帯：端は一日の始まりと終わり（設定）", own.from === H(7) && own.to === H(21) && own.ticks[0] === H(9), JSON.stringify([own.from, own.to, own.ticks]));
+const sp = spread([0.5, 0.5, 0.52, 0.99, 0], 0.1);
+t.check("帯の絵：重なれば横へずらし、端から出ない", [...sp].sort((a, b) => a - b).every((x, i, a) => x >= 0.05 - 1e-9 && x <= 0.95 + 1e-9 && (!i || x - a[i - 1] >= 0.1 - 1e-9)) && sp[0] === 0.5, JSON.stringify(sp));
+t.check("帯の絵：離れていれば動かさない", spread([0.2, 0.8], 0.1).join() === "0.2,0.8");
 
 t.done();

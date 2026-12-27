@@ -5,7 +5,7 @@
    - どの升にも絵（引けない題は頭の一字）。「ごろ」・長さ・くり返しの印は升に出さない
    - 済ませたものは板の頭に印。空きは30分以上でいちばん手前の一つ
    - 開いたまま時計が進んで始まり・終わりをまたいだら、並び直す
-   - 一日の帯は、設定で選んだときだけ。立つのは時刻の決まった用事だけ、字は 6・12・18
+   - 一日の帯は、設定で選んだときだけ。立つのは時刻の決まった用事だけ、1時間ごとの区切りと3時間おきの字。これからの用事の絵は棒の真上に
    - スケジュール（帯の釦）：時刻のある用事だけが時刻の高さに立ち、ほかは下に升のまま。端末に残り、記録は変えない
    `SHOTS=<置き場>` で撮る。 */
 const { open, checker } = require("./lib");
@@ -240,7 +240,11 @@ async function schedule(c) {
 
   /* 一日の帯（設定の「1日の概要」で選んだとき）。 */
   await page.evaluate(() => KN.store.update((s) => { s.settings.todoRoad = true; })); await pass(10, 12);
-  c.check("帯は時刻の決まった用事だけ（過ぎた・これからの予定・これからのやること）、字は 6・12・18 だけ", r.bars === "is-past,is-ev," && r.stripText === "6,12,18", JSON.stringify([r.bars, r.stripText]));
+  c.check("帯は時刻の決まった用事だけ（過ぎた・これからの予定・これからのやること）、字は3時間おき", r.bars === "is-past,is-ev," && r.stripText === "6,9,12,15,18,21", JSON.stringify([r.bars, r.stripText]));
+  const ico = await page.evaluate(() => { const s = document.querySelector("#screen-todo .day-slide:not(.is-peek) .day-strip"), B = (e) => e.getBoundingClientRect(), bar = B(s.querySelector(".strip-bar"));
+    const xs = [...s.querySelectorAll(".strip-ico")].map((e) => B(e)).sort((a, b) => a.left - b.left);
+    return { n: xs.length, hours: s.querySelectorAll(".strip-h").length, above: xs.every((r) => r.bottom <= bar.top + 0.5 && r.width === 20), inside: xs.every((r) => r.left >= bar.left - 1 && r.right <= bar.right + 1), apart: xs.every((r, i) => !i || r.left >= xs[i - 1].right - 0.5) }; });
+  c.check("帯の区切りは1時間ごと。これからの二件の絵が棒の真上に、重ならずに", ico.n === 2 && ico.hours === 17 && ico.above && ico.inside && ico.apart, JSON.stringify(ico));
   c.check("帯の読み上げに、次の用事と予定・空き", /^次は 10:30 児童センターの催し、あと18分。予定 .+・空き /.test(r.stripSay), r.stripSay);
   await pass(10, 40);
   c.check("帯は最中の一件だけ濃い刷り色。読み上げは いまの用事と終わり", r.bars === "is-past,is-liveis-ev," && r.stripSay.startsWith("現在は 児童センターの催し、11:30まで。"), JSON.stringify([r.bars, r.stripSay]));
