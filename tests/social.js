@@ -4533,6 +4533,17 @@ part("用事", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const outs = await L(() => { const G = KN.socialLog; return [G.future("2026-12-26"), G.past("2026-12-26"), KN.socialFind.hits("電話").flatMap((g) => g.list), KN.socialFind.hits("電話", { todo: true }).flatMap((g) => g.list)].map((x) => x.filter((y) => y.kind === "todo" || y.title === "母に電話").length).join(); });
   t.check("daily では一つだけ・升の右下に相手の顔・知らせや .ics が引く既定には入らない", board === 1 && face === "和" && outs === "0,0,0,1", JSON.stringify({ board, face, outs }));
 
+  /* ---------- 終日の予定の丸：当日に済ませる ---------- */
+  await L(() => { const s = KN.store, add = (title, endDay) => s.addTodo({ title, kind: "event", due: "2026-12-26", endDay, social: { personIds: [ID.mom] } }).id;
+    ID.day = add("架空の墓参り", null); ID.long = add("架空の滞在", "2026-12-28"); }); await calm(page);
+  await rowsAt("home", "");
+  const circle = (id) => page.evaluate((k) => !!document.querySelector(`#screen-social .sc-sheet:not(.sc-ghost) .sc-plans [data-id="${ID[k]}"] .check`), id);
+  const marks = [await circle("day"), await circle("long")];
+  t.check("終日の予定は当日から丸。数日の予定は終わりの日まで無い", marks.join() === "true,false", marks.join());
+  if (marks[0]) await tick(page, `#screen-social .sc-plans [data-id="${await L(() => ID.day)}"] .check`);
+  t.check("当日に丸で済む", await L(() => KN.store.getTodo(ID.day).done));
+  await L(() => { KN.store.removeTodo(ID.day); KN.store.removeTodo(ID.long); }); await calm(page);
+
   /* ---------- 済ませる・連絡の目安 ---------- */
   t.check("日を決めた用事だけで、その人の「連絡」は今日から消える", !(await keep()));
   await rowsAt("home", "");

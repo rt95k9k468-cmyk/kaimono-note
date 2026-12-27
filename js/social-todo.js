@@ -247,9 +247,9 @@
     const r = x.rec, ps = x.ln.personIds.filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean), home = !x.ln.personIds.length && X.fo.houses.find((h) => h.id === x.ln.householdId);
     return { k: isEv(r) ? "cele" : "letter", ico: isEv(r) ? "calendar" : "check", art: isEv(r) ? null : D().artOf(r.title, r.icon) || '<i class="todo-dot"></i>', title: r.title, sub: [r.time, G().whoSay(x.ln.personIds, X) || (home && home.name), !bare && aboutName(x.ln)].filter(Boolean).join("・"), pill: null, ps, home };
   }
-  /** 一行。soon＝まだの用事：右に daily と同じ丸（終日の予定・先の予定には無い）。day＝やる日も丸薬で（日付の塊の外の行）。bare＝行事の紙の中（行事の名と左の絵は出さない）。 */
+  /** 一行。soon＝まだの用事：右に daily と同じ丸（先の予定には無い。数日の終日の予定は終わりの日から）。day＝やる日も丸薬で（日付の塊の外の行）。bare＝行事の紙の中（行事の名と左の絵は出さない）。 */
   function row(x, X, { soon, day, bare } = {}) {
-    const r = x.rec, y = say(x, X, bare), one = y.ps.length === 1 ? y.ps[0] : !y.ps.length && y.home, T = F(), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!x.date && (x.date < X.t || (!!r.time && x.date === X.t))));
+    const r = x.rec, y = say(x, X, bare), one = y.ps.length === 1 ? y.ps[0] : !y.ps.length && y.home, T = F(), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!x.date && (x.date < X.t || (x.date === X.t && (!!r.time || !r.endDay || r.endDay <= X.t)))));
     const pill = !soon ? null : [day && r.due && [md(x.date), T.near(x.date, X.t)], r.deadline && [`${md(r.deadline)}まで`, T.near(r.deadline, X.t)]].filter(Boolean);
     const li = T.row({ lead: bare ? null : one && (box || !soon) ? T.face(one, 40, X.fo) : T.ped(y.k, 40, y.art || y.ico), title: y.title, sub: y.sub, pill: pill && pill.length ? pill : null,
       end: box ? false : soon && one ? T.face(one, 24, X.fo) : null, go: () => D().open(r.id), cls: box ? "sc-act" : "", attrs: { kind: "todo", id: r.id } });
