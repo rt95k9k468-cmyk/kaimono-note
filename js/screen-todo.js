@@ -3535,11 +3535,11 @@
     const rows = all.filter((t) => !isWhole(t)), done = closed.filter((t) => !whole.includes(t));
     // 帯は板の上か下（設定で選んだときだけ）。何も無い日にも出す（何も無かった過ぎた日だけは、空の罫を置かない）。
     const below = store.get().settings.todoRoadAt === "below", some = rows.length || done.length;
-    const road = roadOn() && !(day < todayKey() && !some) ? dayStrip(day, rows.concat(done)) : null;
+    const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
+    const road = roadOn() && !(day < todayKey() && !some) ? dayStrip(day, rows.concat(done), plans) : null;
     const hid = day === todayKey() ? hiddenToday() : [], shown = whole.filter((t) => !hid.includes(t.id));
     if (shown.length) sec.append(wholeLine(shown, day));
     if (road && !below) sec.append(road);
-    const prev = day === todayKey() ? prevRows(open) : [], plans = KN.socialDaily && !workOnly ? KN.socialDaily.plansOn(day) : [];
     /* 今日はいつも板がある（済ませた物の印と、みな済ませた一枚が居る）。 */
     if (day === todayKey() || some || plans.length) {
       sec.append(timeline(rows, { day, plans, prev }));
@@ -3577,10 +3577,11 @@
   /** 「自動配置」の口を出す日か（今日と先の日に動かせるやることが一つでもあれば、いつも）。 */
   const fillableDay = (day, rows) => day >= todayKey() && rows.some((t) => KN.plan.canFill(t, day));
 
-  function dayStrip(day, todos) {
+  function dayStrip(day, todos, plans = []) {
     const s = store.get().settings, P = KN.plan, act = KN.activity, isToday = day === todayKey();
     const plan = P.buildDay(day, act ? act.forRoad(day, todos) : todos, { start: s.dayStart, end: s.dayEnd, now: isToday ? planNow() : null });
-    const items = plan.items.filter((it) => it.fixed), shut = (t) => !!(t.done || t.archived);
+    const items = plan.items.filter((it) => it.fixed).concat(plans.map((x) => ({ ...spanOf(x), until: P.toTime(spanOf(x).untilMin), at: x.time, todo: { title: x.title, kind: "event", minutes: x.minutes } })))
+      .sort((a, b) => a.atMin - b.atMin), shut = (t) => !!(t.done || t.archived);
     const bars = items.map((it, k) => ({ id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), done: shut(it.todo) }));
     const at = (now) => KN.tlLayout.strip(bars, { now, past: day < todayKey() });
     const now = isToday ? P.toMin(KN.util.nowTime()) : null, S = at(now);
@@ -4491,8 +4492,9 @@
     function paint() {
       const st = store.get().settings;
       const rows = store.openTodos().filter((t) => store.fallsOn(t, day));
+      /* social の約束もよける（「仕事のみ」で板に出していなくても、その時刻は空いていない）。 */
       r = P.fill(day, rows, { from: fromOf(), gap, guess, keep: [...keep, ...toEvent], order,
-                              start: st.dayStart, end: st.dayEnd, now });
+                              start: st.dayStart, end: st.dayEnd, now, busy: KN.socialDaily ? KN.socialDaily.plansOn(day) : [] });
       chips();
       const seq = r.placed.map((p) => ({ todo: p.todo, at: p.at, minutes: p.minutes, guess: p.guess }))
         .concat(r.out.map((f) => ({ todo: f.todo, at: null, minutes: f.minutes, guess: !(Number(f.todo.minutes) > 0), out: true })));
@@ -4893,7 +4895,8 @@
 
     /* 並べるもの。ほかの日に済ませたものは済ませた時刻の所へ。s＝social の自分の予定（点）、p＝前日までのやること（時刻なしの頭）。 */
     const places = [
-      ...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), dot: true })),
+      ...plans.map((x, k) => (x.minutes ? { id: `s${k}`, atMin: P.toMin(x.time), untilMin: P.toMin(x.time) + x.minutes, known: true }
+        : { id: `s${k}`, atMin: P.toMin(x.time), dot: true })),
       ...prev.map((t, k) => ({ id: `p${k}`, atMin: 0, loose: 1, star: t.flagged })),
       ...items.map((it, k) => (it.doneAtMin != null ? { id: k, atMin: it.doneAtMin, dot: true }
         : { id: k, atMin: it.atMin, untilMin: it.untilMin, known: !!Number(it.todo.minutes), star: it.todo.flagged && !closedIt(it),
@@ -4915,7 +4918,7 @@
       list.append(under);
     };
     const tileAt = (k, role = "") => {
-      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin });
+      if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin, past: T.past.includes(k) });
       if (k[0] === "p") return prevRow(prev[k.slice(1)], role);
       return tileRow(items[k], day, { role, now: nowMin, past: T.past.includes(k) && !closedIt(items[k]) });
     };
@@ -4933,7 +4936,7 @@
     if (isToday) sec.__at = (min) => {
       list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
       const run = list.querySelector(".tl-run");
-      if (run) KN.util.setVar(run, "--run", runOf(items[T.live], min));
+      if (run) KN.util.setVar(run, "--run", runOf(String(T.live)[0] === "s" ? spanOf(plans[String(T.live).slice(1)]) : items[T.live], min));
       return lay(min).key !== T.key;
     };
     wireDrag(list, day);
@@ -4944,7 +4947,7 @@
       時刻の無いものは、その下に升のまま——決めていない用事に時刻を言い切らない。升は同じ物なので、紙・丸・小窓・運ぶ手つきも同じ。 */
   function hourBoard({ sec, list, day, items, plans, T, tileAt, put, fill, nowMin, endMin, startMin, lay }) {
     const P = KN.plan, isToday = nowMin != null, floor = (m) => Math.floor(m / 60) * 60;
-    const at = [...plans.map((x, k) => ({ id: `s${k}`, atMin: P.toMin(x.time), untilMin: P.toMin(x.time) })),
+    const at = [...plans.map((x, k) => ({ id: `s${k}`, ...spanOf(x) })),
       ...items.map((it, k) => (it.fixed ? { id: k, atMin: it.atMin, untilMin: it.untilMin } : null)).filter(Boolean)];
     /* 今日は、いま（か、まだの用事のいちばん早いもの）から。ほかの日は一日の始まりから。終わりは一日の終わりまで、少なくとも6時間。 */
     const range = (min) => {
@@ -5666,11 +5669,16 @@
     return li;
   }
 
+  /** social の予定の始まりと終わり（分）。長さを決めていなければ同じ。 */
+  const spanOf = (x) => { const at = KN.plan.toMin(x.time); return { atMin: at, untilMin: at + (x.minutes || 0) }; };
   /** social の時刻のある予定の升（丸は無い。押すとその予定の紙）。 */
   function planRow(x, o = {}) {
-    const at = KN.plan.toMin(x.time), sil = silOf({ title: x.title });
-    const li = tile({ ...o, flip: `:s${x.id}`, cls: "is-social is-ev", attrs: html`data-plan="${x.kind}" data-at="${at}" data-until="${at}"`,
-      art: sil ? tlMark({ title: x.title }) : icon(x.icon), time: tlClock(x.time), at, title: x.title, tail: x.sub ? [html`<span class="tl-by">${x.sub}</span>`] : [] });
+    const { atMin: at, untilMin: until } = spanOf(x), sil = silOf({ title: x.title }), live = o.role === "live";
+    const li = tile({ ...o, flip: `:s${x.id}`, cls: `is-social is-ev ${o.past ? "is-past" : ""}`, attrs: html`data-plan="${x.kind}" data-at="${at}" data-until="${until}" ${live ? KN.util.raw('aria-current="time"') : ""}`,
+      art: sil ? tlMark({ title: x.title }) : icon(x.icon), time: live ? `${tlClock(KN.plan.toTime(until))}まで` : tlClock(x.time), at, title: x.title,
+      left: live ? html`<span class="tl-left" data-say="あと" data-left="${until}">${leftOf("あと", until - o.now)}</span>` : "",
+      tail: x.sub ? [html`<span class="tl-by">${x.sub}</span>`] : [] });
+    if (live) li.querySelector(".tl-item").append(node(html`<i class="tl-run" style="--run:${runOf({ atMin: at, untilMin: until }, o.now)}" aria-hidden="true"></i>`));
     li.querySelector(".tl-open").addEventListener("click", x.open);
     KN.ui.rowMenu(li, x.menu);
     KN.ui.holdMenu(li);

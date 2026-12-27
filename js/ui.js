@@ -2655,7 +2655,8 @@
      **値は隠した <input> に持つ**：紙を閉じたときの書きかけの保存（makeGuard）は欄の value しか見ないので、
      JS の変数に持つと日や時刻だけ変えて閉じた分が黙って落ちる。選んだら value を書いて
      `input`・`change` を投げる——`addEventListener("change")` も `.value` もそのまま動く。
-     `data-clear` があれば小窓に「なし」（空へ戻す口）。 */
+     `data-clear` があれば小窓に「なし」（空へ戻す口）。
+    time の `data-len="js-…の選択子"` … 長さ（分）も同じ車輪で決め、その隠した欄へ（字は「14:00〜15:30」）。 */
   const WHEN_EMPTY = { day: "--/--/--", far: "--/--/--", time: "--:--" };
   function whenText(kind, v) {
     const U = KN.util;
@@ -2674,10 +2675,11 @@
       const kind = inp.dataset.when;
       const label = inp.getAttribute("aria-label") || (kind === "time" ? "時刻" : "日付");
       const btn = node(html`<button type="button" class="input when-btn" aria-label="${label}"></button>`);
+      const len = kind === "time" && inp.dataset.len ? root.querySelector(inp.dataset.len) : null;
       const paint = () => {
-        const v = own.get.call(inp);
+        const v = own.get.call(inp), mins = len ? Number(len.value) || 0 : 0;
         const say = document.createElement("span");   // 「…」は中の span で切る（欄の当たりを 44px へ外に出すため。screens.css の .when-btn）
-        say.textContent = whenText(kind, v);
+        say.textContent = whenText(kind, v) + (mins && KN.util.isTime(v) ? `〜${whenText(kind, KN.plan.toTime(KN.plan.toMin(v) + mins))}` : "");
         btn.replaceChildren(say);
         btn.setAttribute("aria-label", `${label} ${say.textContent}`.trim());   // 名だけだと読み上げが値を言わない
         btn.classList.toggle("is-empty", !v);
@@ -2688,16 +2690,21 @@
         get() { return own.get.call(this); },
         set(v) { own.set.call(this, v); paint(); },
       });
-      const put = (v) => {
-        if (v === inp.value) return;
+      const put = (v, moved) => {
+        if (v === inp.value && !moved) return;
         inp.value = v;
         inp.dispatchEvent(new Event("input", { bubbles: true }));
         inp.dispatchEvent(new Event("change", { bubbles: true }));
       };
       btn.addEventListener("click", () => {
         let cleared = false;
-        const onPick = (v) => { if (!cleared) put(v); };
-        const opts = { value: inp.value || null, label, onPick };
+        const onPick = (v, mins) => {
+          if (cleared) return;
+          const moved = !!len && String(mins || "") !== len.value;
+          if (moved) len.value = mins || "";
+          put(v, moved);
+        };
+        const opts = { value: inp.value || null, label, onPick, ...(len ? { minutes: Number(len.value) || null } : {}) };
         const y = new Date().getFullYear();
         const vy = inp.value ? Number(inp.value.slice(0, 4)) : y;
         /* data-chips … 暦の上の札（用事の紙の札と同じ形）。past＝記録の日（今日・昨日・おととい）、next＝これからの日（今日・明日・あさって）。 */
@@ -2709,12 +2716,13 @@
         if (inp.hasAttribute("data-clear") && inp.value) {
           const foot = p.el.querySelector(".when-foot");
           const none = node(html`<button type="button" class="btn ${foot ? "" : "btn-block "}btn-soft when-none">なし</button>`);
-          none.addEventListener("click", () => { cleared = true; put(""); p.close(); });
+          none.addEventListener("click", () => { cleared = true; if (len) len.value = ""; put(""); p.close(); });
           if (foot) foot.prepend(none); else p.el.append(none);
           p.place();
         }
       });
       inp.after(btn);
+      if (len) len.addEventListener("change", paint);   // 書きかけを戻すときは、長さの欄にだけ書かれる
       paint();
     });
     return root;

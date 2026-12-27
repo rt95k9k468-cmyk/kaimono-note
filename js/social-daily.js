@@ -122,7 +122,7 @@
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
   const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
-    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) }));
+    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x) }));
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
   /** その日の札（無ければ null）：日付だけの自分の予定と、今日ならこれからの用事（準備・行事・期限の近いお礼）。

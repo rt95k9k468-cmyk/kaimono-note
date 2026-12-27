@@ -348,6 +348,7 @@
    *   gap   … ゆとり（分）。前後の用事とのあいだ（動かさないものとのあいだも）
    *   guess … 決めていない長さ（15 か 30。無ければ設定）
    *   keep  … 今回は動かさない id の並び
+   *   busy  … やること以外の先約（social の予定）[{ id, title, time, minutes }]。よけるだけ。長さが無ければ30分
    *   order … 動かすものの並び（id）。無ければ表の上から（過ぎた時刻のもの → 時刻なしと時刻の順）
    *   start / end / now … buildDay と同じ
    * @returns {{ from, fromMin, end, endMin, gap, placed, fixed, out }}
@@ -387,6 +388,12 @@
       const anchored = U.isTime(t.time) || t.part === "dawn" || t.part === "dusk";
       fixed.push({ todo: t, at: anchored ? it.at : null, atMin: anchored ? it.atMin : null });
       if (anchored) blocks.push({ start: it.atMin - gap, end: it.untilMin + gap });
+    });
+    (o.busy || []).forEach((b) => {
+      const at = toMin(b.time);
+      if (at == null) return;
+      fixed.push({ todo: { id: `social:${b.id}`, title: b.title }, at: toTime(at), atMin: at });
+      blocks.push({ start: at - gap, end: at + (Number(b.minutes) || DEFAULT_MINUTES) + gap });
     });
     blocks.sort((a, b) => a.start - b.start);
     fixed.sort((a, b) => (a.atMin == null) - (b.atMin == null) || (a.atMin || 0) - (b.atMin || 0));

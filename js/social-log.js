@@ -198,7 +198,8 @@
           <label class="field"><span class="field-label">日付</span>
             <input type="hidden" class="input js-date" data-when="day" data-chips="${plan ? "next" : "past"}" aria-label="日付" value="${d.date || (plan ? "" : t)}"></label>
           <label class="field"><span class="field-label">時刻</span>
-            <input type="hidden" class="input js-time" data-when="time" data-clear aria-label="時刻" value="${d.time || ""}"></label>
+            <input type="hidden" class="input js-time" data-when="time" data-clear data-len=".js-mins" aria-label="時刻" value="${d.time || ""}">
+            <input type="hidden" class="js-mins" value="${d.minutes || ""}"></label>
         </div>
         <div class="field is-wrap"><span class="field-label">だれと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">場所</span>
@@ -259,6 +260,8 @@
       }
       const rec = { date, personIds: [...ids], summary };
       for (const [k, v] of [["time", $(".js-time").value], ["place", $(".js-place").value.trim()], ["memo", $(".js-memo").value.trim()]]) if (v || d[k]) rec[k] = v;
+      const mins = rec.time ? Number($(".js-mins").value) || 0 : 0;   // 長さは任意。決めていない記録には欄を足さない
+      if (mins || d.minutes) rec.minutes = mins || null;
       if (d.spotId) rec.spotId = d.spotId;   // 行きたい所から作った予定。過ぎれば「行った」（social-ops の wentDays）
       if (plan && date === t) rec.planned = true;   // 予定を今日へ直したときも。印が無いと、今日作った一件は「会った」に数える（ahead）
       return rec;

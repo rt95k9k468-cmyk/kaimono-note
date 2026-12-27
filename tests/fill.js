@@ -196,6 +196,57 @@ const YESTERDAY = "2026-11-10";
     && JSON.stringify(r.rows) === '["9:00 か"]', JSON.stringify([r.from, r.fromChips, r.rows]));
   await page.keyboard.press("Escape");
   await wait(500);
+  /* social の約束もよける（重ねて置いていた）。9:00 は長さなし＝30分、9:45 は60分 → か は 10:50 */
+  const meets = await page.evaluate((tm) => {
+    KN.store.update((s) => { s.settings.fillGap = 5; });
+    const add = (o) => KN.store.social.add("interactions", { date: tm, personIds: [], planned: true, ...o }).id;
+    return [add({ summary: "約束一", time: "09:00" }), add({ summary: "約束二", time: "09:45", minutes: 60 })];
+  }, TOMORROW);
+  await wait(500);
+  await dayBtn(TOMORROW);
+  await openFill();
+  r = await read();
+  c.check("social の約束に重ねない（長さなしは30分）", JSON.stringify(r.rows) === '["10:50 か"]', JSON.stringify(r.rows));
+  const fixedSoc = await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .fill-fixed .fill-row")].map((li) => li.textContent.replace(/\s+/g, " ").trim()));
+  c.check("約束は「変更しない」に出る", JSON.stringify(fixedSoc) === '["9:00 約束一","9:45 約束二","13:30 薬"]', JSON.stringify(fixedSoc));
+  await page.keyboard.press("Escape");
+  await wait(500);
+  const tiles = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-tile.is-social")].map((li) => `${li.dataset.at}-${li.dataset.until}`));
+  c.check("升は長さを持つ", JSON.stringify(tiles.sort()) === '["540-540","585-645"]', JSON.stringify(tiles));
+
+  /* 約束の紙：時刻の車輪の三列目で長さ。決めていない記録には欄を足さない */
+  const rec = () => page.evaluate((ids) => ids.map((i) => { const x = KN.store.social.get("interactions", i); return [x.time, "minutes" in x ? x.minutes : "-"]; }), meets);
+  await page.evaluate((id) => KN.socialLog.meetSheet(id), meets[0]);
+  await wait(700);
+  await page.click(".sheet.is-open .sc-meet .js-time + .when-btn");
+  await wait(400);
+  const cols = await page.evaluate(() => document.querySelectorAll(".note-pop.is-open .note-wheel").length);
+  c.check("約束の時刻の小窓は三列（長さ）", cols === 3, String(cols));
+  await page.evaluate(() => { const w = document.querySelectorAll(".note-pop.is-open .note-wheel")[2]; const o = [...w.querySelectorAll('[role="option"]')]; w.scrollTop = o.findIndex((x) => x.textContent.replace(/\s/g, "") === "1時間30分") * o[0].offsetHeight; });
+  await wait(500);
+  await page.click(".note-pop.is-open .when-ok");
+  await wait(400);
+  const say = await page.locator(".sheet.is-open .sc-meet .js-time + .when-btn").textContent();
+  c.check("欄は始まり〜終わり", say === "9:00〜10:30", say);
+  await page.locator(".sheet.is-open .js-ok").click();
+  await wait(700);
+  await page.evaluate((id) => KN.socialLog.meetSheet(id), meets[0]);
+  await wait(700);
+  c.check("保存して開き直しても残る", (await page.locator(".sheet.is-open .sc-meet .js-time + .when-btn").textContent()) === "9:00〜10:30");
+  await page.keyboard.press("Escape");
+  await wait(500);
+  const plain = await page.evaluate((tm) => KN.store.social.add("interactions", { date: tm, personIds: [], planned: true, summary: "約束三", time: "13:00" }).id, TOMORROW);
+  await page.evaluate((id) => KN.socialLog.meetSheet(id), plain);
+  await wait(700);
+  await page.fill(".sheet.is-open .sc-meet .js-sum", "約束三改");
+  await page.locator(".sheet.is-open .js-ok").click();
+  await wait(700);
+  meets.push(plain);
+  const saved = JSON.stringify(await rec());
+  c.check("長さを決めていない約束には minutes を足さない", saved === '[["09:00",90],["09:45",60],["13:00","-"]]', saved);
+  const ics = await page.evaluate(() => KN.socialIo.icsText({ people: [], households: [], gifts: [], events: [], interactions: [], suggestions: [], customs: [], trips: [], areas: [], todos: [], settings: {} }, "2026-11-11"));
+  c.check("暦（.ics）の終わりは決めた長さ", ["PT90M", "PT60M", "PT1H"].every((x) => ics.includes(`DURATION:${x}`)), (ics.match(/DURATION:\S+/g) || []).join());
+
   await dayBtn(YESTERDAY);
   const pastBtn = await page.evaluate(() => !!document.querySelector("#screen-todo .js-fill"));
   c.check("過ぎた日には「詰める」を出さない", !pastBtn);
