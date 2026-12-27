@@ -194,9 +194,13 @@
       host.replaceChildren(...secs);
     };
     const used = (pick) => [...new Set(all.flatMap(pick).filter(Boolean))];
-    const folds = [["person", "人", used(whoOf).filter((i) => X.P.has(i)).map((i) => ({ id: i, label: X.P.get(i).displayName, hay: X.P.get(i).kana }))],
-      ["house", "家", used((x) => [houseOf(x), ...whoOf(x).map((i) => home.get(i))]).map((i) => X.fo.houses.find((h) => h.id === i)).filter(Boolean).map((h) => ({ id: h.id, label: h.name }))],
-      ["occasion", "きっかけ", used((x) => (x.kind === "gift" ? [x.rec.occasion] : [])).map((o) => ({ id: o, label: o }))],
+    const only = new Set(used((x) => [...whoOf(x), houseOf(x), ...whoOf(x).map((i) => home.get(i))])), set = (key) => (v) => { f = { ...f, [key]: v }; };
+    if (only.size > 1) {
+      const el = node(html`<div class="field is-wrap" data-f="who"><span class="field-label">だれ</span><div></div></div>`);
+      KN.socialWho.pick(el.lastElementChild, { get: () => f.person || null, set: set("person"), home: { get: () => f.house || null, set: set("house") }, self: true, only, title: "だれ", onChange: () => { shown = STEP; paint(); } });
+      box.append(el);
+    }
+    const folds = [["occasion", "きっかけ", used((x) => (x.kind === "gift" ? [x.rec.occasion] : [])).map((o) => ({ id: o, label: o }))],
       ["year", "年", used((x) => [String(x.date || "").slice(0, 4)]).sort().reverse().map((y) => ({ id: y, label: `${y}年` }))]];
     for (const [key, label, items] of folds) {
       if (items.length < 2 && !f[key]) continue;
@@ -231,6 +235,7 @@
     let occ = (had[0] || {}).occasion || null, occMine = !!occ, h = null;
     const body = node(html`
       <div class="sc-form sc-plan sc-meet">
+        <div class="field is-wrap js-who-f"><span class="field-label">だれと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">内容</span>
           ${KN.ui.line("js-sum", d.summary, "next")}</label>
         <div class="sc-two">
@@ -240,7 +245,6 @@
             <input type="hidden" class="input js-time" data-when="time" data-clear data-len=".js-mins" aria-label="時刻" value="${d.time || ""}">
             <input type="hidden" class="js-mins" value="${d.minutes || ""}"></label>
         </div>
-        <div class="field is-wrap"><span class="field-label">だれと</span><div class="js-who"></div></div>
         <label class="field"><span class="field-label">場所</span>
           ${KN.ui.line("js-place", d.place)}</label>
         <div class="field is-wrap"><span class="field-label">${plan ? "渡す物" : "贈り物"}</span><ul class="card sc-rows js-had" hidden></ul><div class="js-lines"></div>
@@ -262,7 +266,7 @@
     const paintOcc = () => {
       $(".js-occ-f").hidden = !lines.length;
       if (!occMine) occ = V().parseGift($(".js-sum").value, { people: [], households: [], today: t }).occasion || occ;
-      S().fewChips($(".js-occ"), V().OCCASIONS.map((o) => ({ id: o, label: o })), S().occTop(), { get: () => occ, set: (v) => { occ = v; occMine = true; } });
+      KN.socialWho.plates($(".js-occ"), S().OCCS, { get: () => occ, set: (v) => { occ = v; occMine = true; }, top: S().occTop(), title: "きっかけ" });
     };
     /** 物を一行：だれから／へ（押すと選び直す）・品物・金額。もらった物は、まだ行の無い人から順に。 */
     function addLine(way, who) {
@@ -282,7 +286,7 @@
     }
     $(".js-adds").addEventListener("click", (e) => { const b = e.target.closest("[data-dir]"); if (b) { KN.motion.fire("select"); addLine(b.dataset.dir); } });
     $(".js-sum").addEventListener("change", paintOcc);
-    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paintWho, find: true, add: S().addTo(P) });
+    KN.socialWho.pick($(".js-who"), { ids, of: "interactions", title: "だれと", onChange: paintWho, add: (it) => S().join(P, it.rec) });
     for (const x of (preset || {}).lines || []) addLine(...x);   // 書きかけを戻すとき（下の draft）
     paintOcc();
 
@@ -316,7 +320,7 @@
       for (const g of move) L().update("gifts", g.id, { date: r.date });
       return () => { add.forEach((g) => L().remove("gifts", g)); for (const g of move) L().update("gifts", g.id, { date: g.date }); };
     };
-    h = S().formSheet({ kind: "interactions", id, title: plan ? "予定" : "会った", body, read, also, after, first: d.summary ? null : $(".js-sum"),
+    h = S().formSheet({ kind: "interactions", id, title: plan ? "予定" : "会った", body, read, also, after,
       watch: () => JSON.stringify([[...ids], occ, lines.map((x) => [x.who, x.el.querySelector(".js-li").value, x.el.querySelector(".js-la").value])]),
       draft: () => ({ ...preset, personIds: [...ids], lines: lines.map((x) => [x.dir, x.who]) }) });
     return h;

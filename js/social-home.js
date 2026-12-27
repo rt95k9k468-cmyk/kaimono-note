@@ -216,7 +216,7 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { get: () => who, set: (v) => { who = v; }, find: true });
+    KN.socialWho.pick($(".js-who"), { get: () => who, set: (v) => { who = v; }, self: true, title: "だれのこと" });
     const read = () => {
       const title = $(".js-text").value.trim();
       if (!title) { $(".js-text").focus(); return null; }

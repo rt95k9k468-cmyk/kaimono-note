@@ -302,15 +302,14 @@
   /** 相手と行事を選ぶ紙。押すたびに set(結び)。as(形) … 形を替えられる用事だけ（canTurn）。 */
   function pick(link, set, as) {
     const ln = KN.store.todoLink({ social: link || {} }), P = L().list("people").filter((p) => !p.deathDate || ln.personIds.includes(p.id)).sort(S().byFamily), H = L().list("households"), homes = new Set(H.map((h) => h.id));
-    const ids = new Set([...ln.personIds, ln.householdId].filter(Boolean)), occ = occasions();
+    const ids = new Set(ln.personIds), occ = occasions();
     let about = ln.about;
     if (about && !occ.some((o) => o.id === about)) occ.unshift({ id: about, label: aboutName(ln) || "行事" });
     const body = node(html`<div class="sc-form sc-link"><div class="field is-wrap"><span class="field-label">だれ</span><div class="js-who"></div></div><div class="field is-wrap js-occ-f"><span class="field-label">行事</span><div class="js-occ"></div></div>
       ${as ? html`<div class="field is-wrap"><span class="field-label">種類</span><div class="chip-row js-as"><button type="button" class="chip" data-as="gift">渡す物に変更</button><button type="button" class="chip" data-as="trip">帰省・旅行に変更</button></div></div>` : ""}</div>`);
-    const put = () => set({ personIds: [...ids].filter((i) => !homes.has(i)), householdId: [...ids].find((i) => homes.has(i)) || null, about, of: ln.of });
-    /* 家は一つだけ（あとから押したほう）。 */
-    const onWho = () => { const hs = [...ids].filter((i) => homes.has(i)); if (hs.length > 1) ids.delete(hs[0]); put(); };
-    S().fewChips(body.querySelector(".js-who"), [...S().whoItems(P), ...H.map((h) => ({ id: h.id, label: h.name }))], S().whoTop(P), { picked: ids, onChange: onWho, find: true });
+    let hh = ln.householdId || null;
+    const put = () => set({ personIds: [...ids], householdId: hh, about, of: ln.of });
+    KN.socialWho.pick(body.querySelector(".js-who"), { ids, home: { get: () => hh, set: (v) => { hh = v; } }, self: true, title: "だれ", onChange: put });
     body.querySelector(".js-occ-f").hidden = !occ.length;
     S().fewChips(body.querySelector(".js-occ"), occ, occ.slice(0, 4).map((o) => o.id), { get: () => about, set: (v) => { about = v; put(); }, find: occ.length > 12 });
     const h = KN.ui.sheet({ title: "social", content: body });

@@ -34,7 +34,17 @@ const tick = async (p, sel) => { const b = await p.$(sel); await b.click(); awai
 /* 共通の日付・時刻の欄（data-when）に値を入れる。押して選ぶところは「記録」の組で一度見る。 */
 const setWhen = (p, sel, v) => p.evaluate(([s, x]) => { const f = document.querySelector(s); f.value = x; for (const k of ["input", "change"]) f.dispatchEvent(new Event(k, { bubbles: true })); }, [sel, v]);
 /* よく使う分に無い札は「ほか」を開いて押す。 */
-const pickOne = async (p, host, sel) => { if (!(await p.$(`${host} ${sel}`))) await p.click(`${host} .chip[aria-expanded]`); await p.click(`${host} ${sel}`); };
+/** 選ぶ欄（js/social-who.js・fewChips）で一つ選ぶ。畳んだ姿に無ければ「すべて見る」で（重なった一枚なら、選んで閉じる）。 */
+const pickOne = async (p, host, sel) => {
+  if (await p.$(`${host} ${sel}`)) { await p.click(`${host} ${sel}`); return; }
+  const n = await p.locator(".sheet.is-open").count();
+  await p.click(`${host} :is(.js-all, [aria-expanded])`); await calm(p);
+  if ((await p.locator(".sheet.is-open").count()) === n) { await p.click(`${host} ${sel}`); return; }
+  const top = p.locator(".sheet.is-open").last();
+  await top.locator(sel).first().click();
+  if (await top.locator(".js-ok").count()) await top.locator(".js-ok").click();
+  await calm(p);
+};
 /* いちばん新しい一言のボタン：名を読む・押す。 */
 const acts = (p) => p.evaluate(() => { const x = [...document.querySelectorAll(".toast")].pop(); return x ? [...x.querySelectorAll(".toast-action")].map((b) => b.textContent.trim()).join("+") : ""; });
 const press = async (p, label) => { await p.evaluate((l) => [...[...document.querySelectorAll(".toast")].pop().querySelectorAll(".toast-action")].find((b) => b.textContent.trim() === l).click(), label); await calm(p); };
@@ -397,8 +407,8 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.personSheet(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await calm(page);
   await page.click('.sheet .sc-form .js-kind .chip[data-id="child"]');
-  const toNames = await page.$$eval(".sheet .sc-form .js-to .chip", (bs) => bs.map((b) => b.textContent.trim()));
-  await page.locator(".sheet .sc-form .js-to .chip", { hasText: "試験の自分" }).click();
+  const toNames = await page.$$eval(".sheet .sc-form .js-to button", (bs) => bs.map((b) => (b.querySelector(":scope > span:not(.sc-face)") || b).textContent.trim()));
+  await page.locator(".sheet .sc-form .js-to button", { hasText: "試験の自分" }).click();
   await calm(page);
   const rowsOf = (sel) => page.$$eval(sel, (es) => es.map((e) => e.textContent.replace(/\s+/g, "") + (e.querySelector(".js-x") ? "×" : "")));
   const pv = { links: await rowsOf(".sheet .sc-links li"), kin: await rowsOf(".sheet .sc-kin li"),
@@ -443,7 +453,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await addNew(".js-house", "試験の新しい家");
   await page.click('.sheet .sc-form .js-kind .chip[data-id="child"]');
   await addNew(".js-to", "試験の新しい子");
-  const nn = await page.evaluate(() => ({ house: [...document.querySelectorAll('.sheet .js-house .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(),
+  const nn = await page.evaluate(() => ({ house: [...document.querySelectorAll('.sheet .js-house [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join(),
     links: [...document.querySelectorAll(".sheet .sc-links li")].map((e) => e.textContent.replace(/\s+/g, "")).join("|"), sheets: document.querySelectorAll(".sheet").length }));
   await page.click(".sheet .js-ok");
   await calm(page);
@@ -453,7 +463,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.giftSheet());
   await calm(page);
   await addNew(".js-who", "試験の初めての人");
-  const gw = await page.evaluate(() => [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
+  const gw = await page.evaluate(() => [...document.querySelectorAll('.sheet .js-who [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join());
   await page.fill(".sheet .js-item", "試験の品"); await page.click(".sheet .js-ok");
   await calm(page);
   t.check("その場で作る：人の紙の家・つながりの相手、贈り物の相手は「＋追加」で作って選んだ形。紙は開いたまま、保存で家と線が付く",
@@ -589,7 +599,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "試験の母").id));
   await calm(page);
   await addBy(page, "", "news");
-  const nWho = await page.$$eval('.sheet .js-who .chip[aria-pressed="true"]', (es) => es.map((e) => e.textContent.trim()).join());
+  const nWho = await page.$$eval('.sheet .js-who [aria-pressed="true"] > span:not(.sc-face)', (es) => es.map((e) => e.textContent.trim()).join());
   await page.fill(".sheet .js-memo", "試験の近況"); await save(page);
   const png4 = Buffer.from(await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 200;
     const g = c.getContext("2d"); g.fillStyle = "#3a3"; g.fillRect(0, 0, 300, 200); return c.toDataURL("image/png").split(",")[1]; }), "base64");
@@ -888,8 +898,8 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.fill(".sheet .sc-form .js-item", "絵本");
   await setWhen(page, ".sheet .js-date", "2026-12-03");
   await page.fill(".sheet .sc-form .js-amount", "3,000円");
-  await chipOf('.sheet .sc-form .js-who', '.chip:has-text("試験の母")');
-  await chipOf('.sheet .sc-form .js-occ', '.chip[data-id="誕生日"]');
+  await chipOf('.sheet .sc-form .js-who', 'button:has-text("試験の母")');
+  await chipOf('.sheet .sc-form .js-occ', '[data-id="誕生日"]');
   await page.click('.sheet .sc-more summary');
   await page.click('.sheet .sc-form .js-wallet .chip[data-id="self"]');
   await save(page);
@@ -1019,7 +1029,7 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   /* 札を押すと、字を読めたところまで入れて本物の紙が開く。 */
   await addBy(page, "試験の佐藤さんに ベビー服 5000円 出産", "given");
   const pre = await page.evaluate(() => ({ item: document.querySelector(".sheet .js-item").value, amount: document.querySelector(".sheet .js-amount").value, dir: document.querySelector('.sheet .js-dir .chip[aria-pressed="true"]')?.dataset.id,
-    occ: document.querySelector('.sheet .js-occ .chip[aria-pressed="true"]')?.dataset.id, who: [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join(",") }));
+    occ: document.querySelector('.sheet .js-occ [aria-pressed="true"]')?.dataset.id, who: [...document.querySelectorAll('.sheet .js-who [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join(",") }));
   await page.click(".sheet .js-cancel"); await calm(page);
   t.check("＋の「あげた」：字から 品・金額・きっかけ・相手 が入った紙", pre.item === "ベビー服" && pre.amount === "5000" && pre.dir === "given" && pre.occ === "出産" && pre.who === "試験の佐藤", JSON.stringify(pre));
 
@@ -1118,9 +1128,9 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const chain = [];
   for (const [who, item, last] of [["試験の甲", "試験の積み木"], ["試験の甲", "試験の服"], ["試験の乙", "試験の本", true]]) {
     chain.push(await page.evaluate(() => { const q = (x) => document.querySelector(".sheet " + x);
-      return [q('.js-dir .chip[aria-pressed="true"]')?.dataset.id, q('.js-occ .chip[aria-pressed="true"]')?.textContent.trim(), q(".js-date").value === KN.util.todayKey(),
-        document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]').length, q(".js-item").value, !!q(".js-again")].join(); }));
-    await page.click(`.sheet .js-who .chip:has-text("${who}")`);
+      return [q('.js-dir .chip[aria-pressed="true"]')?.dataset.id, q('.js-occ [aria-pressed="true"]')?.textContent.trim(), q(".js-date").value === KN.util.todayKey(),
+        document.querySelectorAll('.sheet .js-who [aria-pressed="true"]').length, q(".js-item").value, !!q(".js-again")].join(); }));
+    await page.click(`.sheet .js-who button:has-text("${who}")`);
     await page.fill(".sheet .js-item", item);
     await page.click(last ? ".sheet .js-ok" : ".sheet .js-again");
     await calm(page);
@@ -1180,8 +1190,8 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.giftSheet(null, { direction: "planned" }));
   await calm(page);
   const kn0 = await page.evaluate(() => document.querySelector(".sheet .js-know").hidden);
-  await chipOf(".sheet .js-who", '.chip:has-text("試験の母")');
-  await chipOf(".sheet .js-occ", '.chip[data-id="誕生日"]');
+  await chipOf(".sheet .js-who", 'button:has-text("試験の母")');
+  await chipOf(".sheet .js-occ", '[data-id="誕生日"]');
   const know = () => page.evaluate(() => [...document.querySelectorAll(".sheet .js-know .chip, .sheet .js-know .sc-hint")].map((e) => e.textContent.trim()).join("|"));
   const kn1 = await know();
   await page.click('.sheet .js-know .chip[data-wish="膝掛け"]');
@@ -1192,14 +1202,14 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const kn4 = await page.evaluate(() => document.querySelector(".sheet .js-know").hidden);
   await page.click(".sheet .js-cancel"); await calm(page);
   t.check("その人のこと：相手を選ぶと ほしい物・前回・めやす・好き・苦手。ほしい物を押すと品と URL に。もらった では出ない",
-    kn0 && /^膝掛け\|前回：和菓子の詰め合わせ ¥3,000 .+\|目安：¥5,000\|好き：和菓子\|苦手：甘い洋菓子$/.test(kn1) && kn2 === "膝掛け|https://example.com/a" && /以前の贈り物：和菓子の詰め合わせ/.test(kn3) && kn4, JSON.stringify({ kn1, kn2, kn3 }));
+    kn0 && /^膝掛け\|前回和菓子の詰め合わせ ¥3,000 .+\|目安¥5,000\|好き和菓子\|苦手甘い洋菓子$/.test(kn1) && kn2 === "膝掛け|https://example.com/a" && /同じ物和菓子の詰め合わせ/.test(kn3) && kn4, JSON.stringify({ kn1, kn2, kn3 }));
   await page.evaluate(() => KN.screens.social.toFace("rates"));
   await calm(page);
   const rt = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-rates .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")));
   t.check("金額のめやす（画面）：きっかけごとに 関係・実績・額", rt.length === 1 && /母/.test(rt[0]) && /実績¥3,000/.test(rt[0]) && /¥5,000/.test(rt[0]), rt.join("|"));
   await page.click("#dock .js-new");
   await calm(page);
-  await chipOf('.sheet .sc-form .js-occ', '.chip[data-id="お年玉"]');
+  await chipOf('.sheet .sc-form .js-occ', '[data-id="お年玉"]');
   await page.fill(".sheet .sc-form .js-rel", "小学生の甥");
   await page.fill(".sheet .sc-form .js-amount", "3000");
   await page.click(".sheet .js-ok");
@@ -1829,7 +1839,7 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
     KN.app.showScreen("social"); KN.screens.social.toFace("home"); });
   await calm(page);
   const title = () => page.evaluate(() => (document.querySelector(".sheet .sheet-title") || {}).textContent || ""), n = () => page.evaluate(() => ["interactions", "gifts"].map((k) => KN.store.social.list(k).length).join());
-  const who = async (...ns) => { for (const x of ns) await page.click(`.sheet .js-who .chip:has-text("${x}")`); };
+  const who = async (...ns) => { for (const x of ns) await page.click(`.sheet .js-who button:has-text("${x}")`); };
   const gone = async () => { await page.click(".sheet .js-menu"); await calm(page); await page.click('.note-pop-item:has-text("削除")'); await calm(page); };
   await addBy(page, "", "meet");
   const mt0 = [await title(), await page.inputValue(".sheet .js-date")].join("|");
@@ -1841,7 +1851,7 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.fill(".sheet .js-place", "試験の店");
   const line = async (dir, item, yen) => { await page.click(`.sheet .js-adds [data-dir="${dir}"]`); const l = page.locator(".sheet .sc-line").last(); await l.locator(".js-li").fill(item); if (yen) await l.locator(".js-la").fill(yen); };
   await line("received", "試験の積み木", "3,000円"); await line("received", "試験の服"); await line("given", "試験のおみやげ", "500");
-  const ln = await page.evaluate(() => [[...document.querySelectorAll(".sheet .sc-line .js-lw")].map((b) => b.textContent.trim()).join(), document.querySelector('.sheet .js-occ .chip[aria-pressed="true"]')?.textContent.trim()].join("|"));
+  const ln = await page.evaluate(() => [[...document.querySelectorAll(".sheet .sc-line .js-lw")].map((b) => b.textContent.trim()).join(), document.querySelector('.sheet .js-occ [aria-pressed="true"]')?.textContent.trim()].join("|"));
   await save(page);
   t.check("会ったの紙：日は今日から・札は 今日・昨日・おととい。もらった物は一人ずつ順に、あげた物は「みんな」、きっかけは内容から",
     mt0 === "会った|2026-12-08" && nearC === "今日,昨日,おととい" && ln === "試験の甲から,試験の乙から,みんなへ|初誕生", JSON.stringify([mt0, nearC, ln]));
@@ -1911,7 +1921,7 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
 
   /* ---------- 近況：種類なしは人に一行・記録の面で読めて、直せて、消せる ---------- */
   await addBy(page, "試験の乙 引っ越した", "news");
-  const nw = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-memo").value, [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join()].join("|"));
+  const nw = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-memo").value, [...document.querySelectorAll('.sheet .js-who [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join()].join("|"));
   await save(page); await goFace(page, "log");
   const nr = (await rowsIn(page, ".sc-log")).filter((x) => /引っ越した/.test(x)).join();
   await page.click('#screen-social .sc-log .sc-row:has-text("引っ越した") .sc-row-hit'); await calm(page);
@@ -2296,9 +2306,9 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   await goFace(page, "log");
   await addBy(page, "", "news");
-  await page.click('.sc-event-form .js-kind .chip[data-id="death"]');
+  await page.click('.sc-event-form .js-kind [data-id="death"]');
   await setWhen(page, ".sc-event-form .js-date", `${y7}-01-02`);
-  await page.click('.sc-event-form .js-who .chip:has-text("架空の祖父")');
+  await page.click('.sc-event-form .js-who button:has-text("架空の祖父")');
   const mournOn = await page.evaluate(() => { const f = document.querySelector(".sc-event-form .js-mourn-f"); return !f.hidden && !!f.querySelector('.chip[data-id="yes"][aria-pressed="true"], .chip[data-id="yes"].is-active'); });
   await page.click(".js-ok:visible");
   await calm(page);
@@ -2330,9 +2340,9 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     q(".js-wed").value = "1977/4/29"; q(".js-ok").click(); await wait(400);
     const wd = L.get("households", hp.id).weddingDate;
     KN.socialTies.eventSheet(null); await wait(350); const hidBirth = q(".js-due-f").hidden;
-    q('.js-kind .chip[data-id="pregnancy"]').click(); await wait(100); const dueOn = !q(".js-due-f").hidden;
+    q('.js-kind [data-id="pregnancy"]').click(); await wait(100); const dueOn = !q(".js-due-f").hidden;
     const today = KN.util.todayKey();
-    q(".js-due").value = `${+today.slice(0, 4) + 1}-01-01`; [...document.querySelectorAll(".sheet .js-who .chip")].find((c) => c.textContent.includes(self.displayName)).click(); await wait(100);
+    q(".js-due").value = `${+today.slice(0, 4) + 1}-01-01`; [...document.querySelectorAll(".sheet .js-who [data-id]")].find((c) => c.textContent.includes(self.displayName)).click(); await wait(100);
     q(".js-ok").click(); await wait(450);
     const e = L.list("events").find((x) => x.kind === "pregnancy" && !x.deletedAt);
     const out = { other, shown, noYear, wd, hidBirth, dueOn, due: e && e.dueDate, want: `${+today.slice(0, 4) + 1}-01-01` };
@@ -2417,9 +2427,9 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await addBy(page, "", "trip");
   await page.fill(".sheet .js-name", "試験の帰省");
   await setWhen(page, ".sheet .js-start", KN_add("2026-12-08", 60)); await setWhen(page, ".sheet .js-end", KN_add("2026-12-08", 62));
-  await page.click(".sheet .js-house .chip:has-text('架空の実家')");
+  await page.click(".sheet .js-house button:has-text('架空の実家')");
   await page.click(".sheet .js-sou-more summary");
-  await page.click(".sheet .js-sou-who .chip:has-text('試験の祖母')");
+  await page.click(".sheet .js-sou-who button:has-text('試験の祖母')");
   await page.fill(".sheet .js-sou-row input", "どら焼き");
   const z_warn = await page.evaluate(() => (document.querySelector(".sheet .js-sou-row .sc-hint") || {}).textContent || "");
   const z_sum = await page.evaluate(() => { const f = document.querySelector(".sheet .js-to"); return [f.hidden, !!f.querySelector(".js-add"), f.querySelectorAll("input").length].join(); });
@@ -3265,7 +3275,7 @@ part("出し入れ", { at: [2026, 12, 8] }, async ({ page, t }) => {
     await page.fill(".sheet .js-names", "試験の一、試験の二\n試験の三 子\n試験の甲、試験の二");
     const rowsOf = () => page.$$eval(".sheet .sc-row", (es) => es.map((e) => (e.dataset.way === "same" ? "済:" : "") + e.querySelector(".row-main").firstChild.textContent.trim()));
     const r1 = await rowsOf();
-    await page.click('.sheet .js-hh .chip:has-text("まとめの家")');
+    await page.click('.sheet .js-hh button:has-text("まとめの家")');
     await page.click('.sheet .js-x[aria-label="試験の一を外す"]');
     const vc = "BEGIN:VCARD\r\nFN:試験の連 絡\r\nX-PHONETIC-LAST-NAME:しけん\r\nX-PHONETIC-FIRST-NAME:れんらく\r\nEND:VCARD\r\n";
     const [fc] = await Promise.all([page.waitForEvent("filechooser"), page.click(".sheet .js-vcf")]);
@@ -3569,7 +3579,7 @@ part("A1", { at: [2026, 12, 12] }, async ({ page, t }) => {
     const labels = [...document.querySelectorAll(".sheet .sc-form > :is(.field, .sc-two):not([hidden]) .field-label")].map((x) => x.textContent);
     const dirBox = document.querySelector(".sheet .js-dir").getBoundingClientRect();
     const b5 = { labels: labels.join(" "), date: document.querySelector(".sheet .js-date").value, focus: document.activeElement.tagName,
-      dirSeen: dirBox.top >= 0 && dirBox.bottom <= innerHeight, who: [...document.querySelectorAll(".sheet .js-who .chip")].map((b) => b.textContent.trim()) };
+      dirSeen: dirBox.top >= 0 && dirBox.bottom <= innerHeight, who: [...document.querySelectorAll(".sheet .js-who [data-id] > span:not(.sc-face)")].map((b) => b.textContent.trim()) };
     document.querySelector('.sheet .js-dir .chip[data-id="planned"]').click(); await wait(100);
     b5.planned = document.querySelector(".sheet .js-date").value;
     document.querySelector('.sheet .js-dir .chip[data-id="received"]').click(); await wait(100);
@@ -3599,7 +3609,7 @@ part("A1", { at: [2026, 12, 12] }, async ({ page, t }) => {
     b7.name = document.querySelector("#screen-social .sc-hero-name")?.textContent;
     b7.facts = [...document.querySelectorAll("#screen-social .sc-fact")].map((f) => f.textContent.replace(/\s+/g, "")).join("|");
     KN.socialLog.meetSheet(null, {}); await wait();
-    b7.meet = [...document.querySelectorAll(".sheet .js-who .chip")].map((b) => b.textContent.trim()).join(",");
+    b7.meet = [...document.querySelectorAll(".sheet .js-who [data-id] > span:not(.sc-face)")].map((b) => b.textContent.trim()).join(",");
     await close();
     /* ひとこと */
     const P = L.list("people"), today = KN.util.todayKey();
@@ -4086,15 +4096,15 @@ part("同じ人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     await page.click(".sheet .js-who .js-new"); await calm(page); await page.fill(".sheet .js-input", name); await calm(page); };
   const n0 = (await names()).length;
   await giftTo("はると");
-  const cand = await seen(), place = await top((el) => [...el.querySelectorAll(".js-place .chip")].map((b) => b.textContent.trim()).join("|"));
+  const cand = await seen(), place = await top((el) => [...el.querySelectorAll(".js-place button")].map((b) => [...b.children].filter((x) => x.matches("span:not(.sc-face)")).map((x) => x.textContent).join("") || b.textContent.trim()).join("|"));
   await tap(".sc-cand", "姉野 はると");
-  const used = await page.evaluate(() => [...document.querySelectorAll('.sheet .js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join());
+  const used = await page.evaluate(() => [...document.querySelectorAll('.sheet .js-who [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join());
   t.check("＋の紙：候補に居る人（下の名だけでも）、押せばその人を選ぶ（増えない）。どこの人は家・親戚・友人・＋家",
-    cand.rows.join() === "姉野 はると" && cand.ok === "新しく追加" && place === "姉の家|架空の家|親戚|友人|家" && used === "姉野 はると" && (await names()).length === n0, JSON.stringify({ cand, place, used }));
+    cand.rows.join() === "姉野 はると" && cand.ok === "新しく追加" && place === "姉の家|架空の家|親戚|友人|家を追加" && used === "はると" && (await names()).length === n0, JSON.stringify({ cand, place, used }));
   await page.click(".sheet .js-cancel"); await calm(page);
 
   await giftTo("架空の初子");
-  await tap(".js-place .chip", "親戚");
+  await tap(".js-place button", "親戚");
   await tap(".js-ok");
   const put1 = await count("架空の初子");
   await page.click(".sheet .js-cancel"); await calm(page);
@@ -4336,7 +4346,7 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
   t.check("渡す日：近い予定とつなぐと、贈り物の日と会もそろう（元の予定は変えない）", /試験の新年会.*1\/3.日.・試験の家/.test(d1[0].replace(/\s+/g, "")) && d1[1].every((x) => x.endsWith(",2027-01-03,会")) && /^annual\.otoshidama\|self,,,2027,2$/.test(d1[2]), JSON.stringify(d1));
   await page.click(".sheet .sc-give .js-add"); await calm(page);
   const pre = await page.evaluate(() => { const s = [...document.querySelectorAll(".sheet")].pop(); return [s.querySelector(".js-date").value, s.querySelector(".js-item").value, s.querySelector(".js-occ [aria-pressed=true]").dataset.id].join(); });
-  await pickOne(page, ".sheet .js-who", `.chip[data-id="${ID.c}"]`); await page.fill(".sheet .js-amount", "1000"); await save(page);
+  await pickOne(page, ".sheet .js-who", `[data-id="${ID.c}"]`); await page.fill(".sheet .js-amount", "1000"); await save(page);
   const w2 = await see();
   t.check("＋追加：日は渡す日・品物が空でも額で保存でき、行事の紙へ戻って出る", pre === "2027-01-03,,お年玉" && w2.rows[2] === "試験 末甥|1歳児・目安 ¥2,000|¥1,000|¥2,000|false" && w2.sum.startsWith("3人・¥8,000"), JSON.stringify([pre, w2]));
   await page.fill(yenAt(3), ""); await page.evaluate(() => document.activeElement.blur()); await calm(page);
@@ -4684,9 +4694,9 @@ part("用事をまとめる", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await L(() => { KN.store.updateTodo(ID.ph, { social: { personIds: [ID.mom] } }); KN.screens.social.toFace("home"); }); await calm(page);
   await tick(page, `#screen-social .sc-todo [data-id="${await id("ph")}"] .check`); const ac = await acts(page);
   await press(page, "記録する");
-  const meet = await L(() => { const x = [...document.querySelectorAll(".sheet.is-open")].pop(); return x && x.querySelector(".sc-meet") ? [...x.querySelectorAll('.js-who .chip[aria-pressed="true"]')].map((b) => b.textContent.trim()).join() : ""; });
+  const meet = await L(() => { const x = [...document.querySelectorAll(".sheet.is-open")].pop(); return x && x.querySelector(".sc-meet") ? [...x.querySelectorAll('.js-who [aria-pressed="true"] > span:not(.sc-face)')].map((b) => b.textContent.trim()).join() : ""; });
   await page.click(".sheet .js-cancel"); await calm(page);
-  t.check("social の丸で済ませた一言は「記録する」（相手が居れば会ったの紙）", ac === "元に戻す+記録する" && meet === "架空 和子", JSON.stringify({ ac, meet }));
+  t.check("social の丸で済ませた一言は「記録する」（相手が居れば会ったの紙）", ac === "元に戻す+記録する" && meet === "和子", JSON.stringify({ ac, meet }));
   const wr = await L(() => { const S = KN.store, r = S.addTodo({ title: "切手を貼る", due: "2026-12-26", social: {} }); ID.st = r.id; return true; }); await calm(page);
   await tick(page, `#screen-social .sc-todo [data-id="${await id("st")}"] .check`);
   t.check("書く所の無い用事は、いままでどおり「時刻」", wr && (await acts(page)) === "時刻+元に戻す", await acts(page));

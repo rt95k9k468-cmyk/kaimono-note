@@ -1103,7 +1103,7 @@
     const gp3 = par(c.id).flatMap((x) => par(x.id)).some((x) => par(x.id).length);
     const opts = [["up", "上の世代", gp3, tUp], ["kin", "その他の親族", rest.length || sibs.length, tKin]].filter((o) => o[2] || o[3]);
     w.querySelector(".sc-rm-opts").append(...opts.map(([k, l, , on]) => node(html`<button type="button" class="chip" data-o="${k}" aria-pressed="${String(!!on)}">${l}</button>`)));
-    const who = uniq(P.filter((p) => (G.g.get(p.id) || []).length));
+    const who = uniq(P.filter((p) => (G.g.get(p.id) || []).length)).sort(byFamily);
     KN.ui.chipRow(w.querySelector(".js-who"), who.map((p) => ({ id: p.id, label: p.displayName })), { activeId: c.id, onPick: (id) => go(id) });
     function go(id) { if (id === c.id) { openPerson(id); return; } tc = id; tSib = false; render(); }
     w.addEventListener("click", (e) => {
@@ -1555,15 +1555,14 @@
       $(".js-kin-f").hidden = !vs.length;
       paintTo(new Set(edges.map((e) => e.to)));
     }
-    /* 種類を選ぶと、まだつながっていない人の札。選べば線を足して種類は外れる。 */
+    /* 種類を選ぶと、まだつながっていない人。選べば線を足して種類は外れる。 */
     function paintTo(linked) {
-      const host = $(".js-to"), cand = P.filter((p) => p.id !== me && !linked.has(p.id)).sort(byFamily);
+      const host = $(".js-to");
       host.hidden = !kind;
       if (host.hidden) return;
-      const link = (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; KN.motion.fire("select"); paintKind(); paintLinks(); };
-      KN.ui.chipRow(host, cand.map((p) => ({ id: p.id, label: p.displayName })), { activeId: null, onPick: link });
-      /* 人の多い横送りの列なので、作る口は頭に。 */
-      addChip(host, addTo(P, { first: true, skip: () => [me, ...linked], then: (it) => { join(P, it.rec); nameOf.set(it.id, it.label); } }), (it) => link(it.id));
+      const link = (pid) => { rels.push({ toPersonId: pid, kind }); kind = null; paintKind(); paintLinks(); };
+      W().pick(host, { get: () => null, set: link, self: true, only: new Set(P.filter((p) => p.id !== me && !linked.has(p.id)).map((p) => p.id)), title: kindLabel(kind),
+        skip: () => [me, ...linked], add: (it) => { join(P, it.rec); nameOf.set(it.id, it.label); } });
     }
     const paintKind = () => pickChips($(".js-kind"), KINDS, () => kind, (v) => { kind = v; paintLinks(); });
     paintKind();
@@ -1632,7 +1631,7 @@
 
   const yen = (n) => (typeof n === "number" ? "¥" + n.toLocaleString("ja-JP") : "");
   /* 画面の向きの字。「予定」は会う予定とまぎれるので 渡す物、アイデアは 候補。 */
-  const DIR = { received: "もらった", given: "あげた", planned: "渡す予定", idea: "候補" };
+  const DIR = { received: "もらった", given: "あげた", planned: "渡す予定", idea: "候補" }, DIR_ICO = { received: "gift", given: "hand-gift", planned: "calendar", idea: "heart" };
 
   /** 何人でも選べる札（押すたび入れる・外す）。add があれば終わりに「＋追加」（作った人は選んだ形で）。 */
   function multiChips(host, items, picked, onChange, add) {
@@ -1663,52 +1662,33 @@
   /* お礼（しない＝お礼はしないと決めた。済と同じく段を進める）・お返しの段（空＝まだ。データの returnStage は data.md）。 */
   const THANKS = [{ id: "none", label: "未完了" }, { id: "done", label: "完了" }, { id: "skip", label: "不要" }];
   const RSTAGES = [{ id: "", label: "未着手" }, { id: "considering", label: "検討中" }, { id: "arranged", label: "手配済み" }, { id: "done", label: "完了" }];
+  const OCCS = KN.social.OCCASIONS.map((o) => ({ id: o, label: o }));
   const OCC_TOP = ["誕生日", "クリスマス", "お年玉", "お中元", "お歳暮", "母の日", "父の日", "その他"];
-  const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4), ...OCC_TOP])].slice(0, 8);
-  /** 相手の「よく使う」：最近の贈り物の人、足りなければ家族の並びから（6人まで）。 */
-  const whoTop = (P) => [...new Set([...recentOf((g) => g.personIds || [], 6).filter((x) => P.some((p) => p.id === x)), ...P.map((p) => p.id)])].slice(0, 6);
-  const whoItems = (P) => P.map((p) => ({ id: p.id, label: p.displayName, hay: [p.kana, ...(p.aliases || [])].join(" ") }));
+  const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4).filter((o) => KN.social.OCCASIONS.includes(o)), ...OCC_TOP])].slice(0, 8);
 
-  /** 札の壁を縮める：よく使う分と選んだ分だけ出し、「ほか」で全部（人は さがす つき）。
-      many＝何人でも。get/set は一つだけ選ぶとき、picked は何人でも。記録ではない（開き・字は組み直しで消える）。 */
-  function fewChips(host, items, top, { picked, get, set, onChange, find, must, add }) {
+  /** 札の壁を縮める（字だけの札。行事・年）：よく使う分と選んだ分だけ出し、「すべて見る」で全部（多ければ検索つき）。人・家・きっかけは js/social-who.js。 */
+  function fewChips(host, items, top, { get, set, find }) {
     let open = false, q = "";
-    const on = (id) => (picked ? picked.has(id) : get() === id);
-    const fk = (t) => String(t || "").normalize("NFKC").toLowerCase();
-    const hit = (c) => !q || fk(c.label).includes(fk(q)) || (c.hay && fk(c.hay).includes(fk(q)));
+    const fk = (t) => String(t || "").normalize("NFKC").toLowerCase(), hit = (c) => !q || fk(c.label).includes(fk(q));
     const paint = () => {
-      const keep = new Set(top);
-      const shown = items.filter((c) => (open ? hit(c) : keep.has(c.id) || on(c.id)));
-      const row = node(html`<div class="chip-row"></div>`);
+      const near = new Set(top), shown = items.filter((c) => (open ? hit(c) : near.has(c.id) || get() === c.id)), row = node(html`<div class="chip-row"></div>`);
       for (const c of shown) {
-        const b = node(html`<button type="button" class="chip" data-id="${c.id}" aria-pressed="${String(on(c.id))}">${c.label}</button>`);
-        b.addEventListener("click", () => {
-          if (picked) { if (picked.has(c.id)) picked.delete(c.id); else picked.add(c.id); } else set(!must && get() === c.id ? null : c.id);
-          KN.motion.fire("select");
-          if (onChange) onChange();
-          paint();
-        });
+        const b = node(html`<button type="button" class="chip" data-id="${c.id}" aria-pressed="${String(get() === c.id)}">${c.label}</button>`);
+        b.addEventListener("click", () => { set(get() === c.id ? null : c.id); KN.motion.fire("select"); paint(); });
         row.append(b);
       }
-      const rest = items.length - items.filter((c) => keep.has(c.id) || on(c.id)).length;
-      if (rest > 0 || open) {
-        const m = node(html`<button type="button" class="chip" aria-expanded="${String(open)}">${open ? "閉じる" : "もっと見る"}</button>`);
-        m.addEventListener("click", () => { open = !open; q = ""; paint(); });
-        row.append(m);
-      }
       const kids = [row];
+      if (open || shown.length < items.length) {
+        const m = node(html`<div class="sc-dos"><button type="button" class="sc-do" aria-expanded="${String(open)}">${open ? "閉じる" : "すべて見る"}${icon("chevron-down")}</button></div>`);
+        m.firstChild.addEventListener("click", () => { open = !open; q = ""; paint(); });
+        kids.push(m);
+      }
       if (open && find) {
         const inp = node(html`<input class="input" type="search" value="${q}" placeholder="検索" autocomplete="off" enterkeyhint="search" aria-label="検索">`);
         inp.addEventListener("input", () => { q = inp.value; const pos = inp.selectionStart; paint(); const n = host.querySelector("input"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
         kids.unshift(inp);
       }
       host.replaceChildren(...kids);
-      if (add) addChip(host, add, (it) => {
-        join(items, it);
-        if (picked) picked.add(it.id); else set(it.id);
-        if (onChange) onChange();
-        paint();
-      });
     };
     paint();
   }
@@ -1895,16 +1875,15 @@
     let dayTouched = !!(id || d.date);
     const day0 = d.date || (!id && dated(dir) ? today : "");
     const body = node(html`
-      <div class="sc-form">
+      <div class="sc-form sc-gift">
         <div class="js-dir"></div>
         <div class="field is-wrap js-who-f"><span class="field-label js-who-l"></span><div class="js-who"></div></div>
-        <div class="field is-wrap js-house-f"><span class="field-label">家</span><div class="js-house"></div></div>
         <div class="sc-recall js-know" hidden></div>
         <label class="field"><span class="field-label">品物</span>
           ${KN.ui.line("js-item", d.item, "next")}</label>
         <div class="sc-two">
           <label class="field"><span class="field-label">金額</span>
-            <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount : ""}" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
+            <input class="input js-amount" value="${typeof d.amount === "number" ? d.amount : ""}" placeholder="¥" inputmode="numeric" autocomplete="off" enterkeyhint="next"></label>
           <label class="field"><span class="field-label">日付</span>
             <input type="hidden" class="input js-date" data-when="day" data-clear aria-label="日付" value="${day0}"></label>
         </div>
@@ -1938,8 +1917,8 @@
     const $ = (q) => body.querySelector(q);
     /* 日を触っていなければ、向きに合わせて今日と空を行き来する。 */
     $(".js-date").addEventListener("input", () => { dayTouched = true; });
-    pickChips($(".js-dir"), Object.entries(DIR).map(([k, label]) => ({ id: k, label })), () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
-    fewChips($(".js-occ"), KN.social.OCCASIONS.map((o) => ({ id: o, label: o })), occTop(), { get: () => occ, set: (v) => { occ = v; paintRecv(); paintKnow(); }, must: true });
+    pickChips($(".js-dir"), Object.entries(DIR).map(([k, label]) => ({ id: k, label: html`${icon(DIR_ICO[k])}<span>${label}</span>` })), () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
+    W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; paintRecv(); paintKnow(); }, top: occTop(), must: true, title: "きっかけ" });
     /* 名義は向きで「だれ宛て」「だれの名義」を言い分け、もらった物に財布は無い（記録の既定が夫婦・共通なので外せない）。 */
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
@@ -1957,11 +1936,11 @@
       if (dir === "received" || (!one && !hh)) return;
       const G = L().list("gifts"), c = KN.social.checkOf({ personId: one, householdId: hh, occasion: occ, item: $(".js-item").value.trim() }, { people: P, households: H, gifts: G.filter((g) => g.id !== id), customs: L().list("customs"), today });
       const want = [...c.wishes, ...G.filter((g) => g.direction === "idea" && g.id !== id && one && (g.personIds || []).includes(one)).map((g) => ({ text: g.item, url: g.url }))], day = (x) => (x ? KN.util.formatDay(x) : "");
-      const say = [c.dupes.length && `以前の贈り物：${c.dupes.slice(0, 2).map((g) => `${g.item} ${day(g.date)}`).join("、")}`, c.last && `前回：${[c.last.item, yen(c.last.amount), day(c.last.date)].filter(Boolean).join(" ")}`,
-        c.rate && `目安：${yen(c.rate.amount)}`, c.likes.length && `好き：${c.likes.join("、")}`, c.dislikes.length && `苦手：${c.dislikes.join("、")}`, c.considerations.length && `気をつけること：${c.considerations.join("、")}`].filter(Boolean);
+      const say = [c.dupes.length && ["同じ物", c.dupes.slice(0, 2).map((g) => `${g.item} ${day(g.date)}`).join("、")], c.last && ["前回", [c.last.item, yen(c.last.amount), day(c.last.date)].filter(Boolean).join(" ")],
+        c.rate && ["目安", yen(c.rate.amount)], c.likes.length && ["好き", c.likes.join("、")], c.dislikes.length && ["苦手", c.dislikes.join("、")], c.considerations.length && ["注意", c.considerations.join("、")]].filter(Boolean);
       if (!want.length && !say.length) return;
       el.hidden = false;
-      el.replaceChildren(...say.map((x) => node(html`<p class="sc-hint">${x}</p>`)));
+      el.replaceChildren(...say.map(([k, v]) => node(html`<p class="sc-hint"><b>${k}</b><span>${v}</span></p>`)));
       if (!want.length) return;
       const row = node(html`<div class="chip-row"></div>`);
       for (const w of want) {
@@ -1972,11 +1951,9 @@
       el.prepend(row);
     }
     $(".js-item").addEventListener("change", paintKnow);
-    /* 家：相手を選ぶと家は相手から決まるので、相手が空のとき（家ぐるみの贈り物）だけ出す。 */
-    const paintHouseF = () => { $(".js-house-f").hidden = ids.size > 0; paintKnow(); };
-    fewChips($(".js-who"), whoItems(P), whoTop(P), { picked: ids, onChange: paintHouseF, find: true, add: addTo(P) });
-    pickChips($(".js-house"), H.map((h) => ({ id: h.id, label: h.name })), () => hh, (v) => { hh = v; paintKnow(); }, true, ADD_HOUSE);
-    paintWay(); paintHouseF();
+    /* 相手は人か、家ぐるみ（その家の「みんな」）。人を選べば、家は相手から決まる（read）。 */
+    W().pick($(".js-who"), { ids, home: { get: () => hh, set: (v) => { hh = v; } }, title: () => $(".js-who-l").textContent, onChange: paintKnow, add: (it) => join(P, it.rec) });
+    paintWay();
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId || (id && (nameOn !== "couple" || wallet !== "shared")));
 
     /* もらったときだけ：お礼とお返し。要否・期限・目安は行事と日と金額から自動で付き、直せば直した値が残る。 */
@@ -2123,7 +2100,7 @@
   KN.screens = KN.screens || {};
   KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
-    withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, whoItems, whoTop, occTop, parseYen, withFollow, swipeOn,
+    withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, addTo, join, plainPart, madeBox, madeBefore, ADD_HOUSE, ADD_PERSON, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
     sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftPill, yen, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
 })();

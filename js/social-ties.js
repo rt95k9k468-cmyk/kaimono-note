@@ -59,14 +59,14 @@
     const $ = (q) => body.querySelector(q);
     const paint = () => {
       /* 入っている出来事は種類を外せない（外すと行き先の棚が変わる）。 */
-      S().pickChips($(".js-kind"), EVENT_KINDS, () => kind, (k) => { kind = k; paint(); }, !id);
+      KN.socialWho.plates($(".js-kind"), EVENT_KINDS, { get: () => kind, set: (k) => { kind = k; paint(); }, must: !!id });
       $(".js-due-f").hidden = kind !== "pregnancy";
       /* 喪中にするかは、新しい訃報で家のある人を選んだときだけ訊く。 */
       const f = $(".js-mourn-f");
       f.hidden = !!id || kind !== "death" || ![...ids].some((i) => (P.find((p) => p.id === i) || {}).householdId);
       if (!f.hidden) S().pickChips($(".js-mourn"), [{ id: "yes", label: "その家を喪中にする" }, { id: "no", label: "しない" }], () => (mourn ? "yes" : "no"), (v) => { mourn = v === "yes"; }, false);
     };
-    S().fewChips($(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, onChange: paint, find: true, add: S().addTo(P) });
+    KN.socialWho.pick($(".js-who"), { ids, self: true, title: "だれのこと", onChange: paint, add: (it) => S().join(P, it.rec) });
     paint();
     const read = () => {
       const memo = $(".js-memo").value.trim();
@@ -304,8 +304,6 @@
   function tripSheet(id, preset) {
     const d = (id && L().get("trips", id)) || { name: "", start: null, end: null, souvenirs: [], toshidama: [], packing: [], plans: [], ...(preset || {}) };
     const ctx = tripCtx(), people = live(L().list("people")).filter((p) => !p.deathDate && !(p.roles || []).includes("self"));
-    const houses = live(L().list("households")).sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
-    const byName = (a, b) => String(a.kana || a.displayName).localeCompare(String(b.kana || b.displayName), "ja");
     let house = d.householdId || null;
     const sou = new Map((d.souvenirs || []).filter((r) => r && r.personId).map((r) => [r.personId, r.item || ""]));
     const souIds = new Set(sou.keys());
@@ -354,22 +352,11 @@
       });
       paintClash();
     };
-    const paintWho = () => {
-      const first = (p) => (house && p.householdId === house ? 0 : 1);
-      const L2 = [...people].sort((a, b) => first(a) - first(b) || byName(a, b));
-      /* 作った人も列に出るよう、手元の一覧へ。 */
-      const add = S().addTo(people);
-      S().multiChips($(".js-sou-who"), L2.map((p) => ({ id: p.id, label: p.displayName || "名前なし" })), souIds, paintSou, add);
-    };
-    const paintHouse = () => {
-      KN.ui.chipRow($(".js-house"), houses.map((h) => ({ id: h.id, label: h.name })), { activeId: house,
-        onPick: (v) => { house = house === v ? null : v; KN.motion.fire("select"); paintHouse(); paintWho(); home.paint(); } });
-      S().addChip($(".js-house"), { ...S().ADD_HOUSE, then: (it) => S().join(houses, it.rec) }, (it) => { house = it.id; paintHouse(); paintWho(); home.paint(); });
-    };
+    KN.socialWho.pick($(".js-sou-who"), { ids: souIds, title: "お土産", onChange: paintSou, add: (it) => S().join(people, it.rec) });   // 作った人は手元の一覧へも（名を引く）
     paintSou();
     const span = () => ({ start: $(".js-start").value, end: $(".js-end").value, toshidama: d.toshidama });
     const to = KN.socialPlan.tripPart(span), meets = meetPart(span), home = homePart(() => ({ ...span(), name: $(".js-name").value.trim() || "帰省", householdId: house }));
-    paintHouse(); paintWho();
+    KN.socialWho.place($(".js-house"), { get: () => house, set: (v) => { house = v; home.paint(); } });
     $(".js-prep").before(meets.el, to.el, ...home.els);
     for (const q of [".js-start", ".js-end"]) $(q).addEventListener("input", () => { to.paint(); meets.paint(); home.paint(); });
     $(".js-name").addEventListener("input", home.paint);

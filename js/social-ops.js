@@ -51,7 +51,7 @@
     const P = L().list("people").sort(S().byFamily), ids = new Set(d.personIds || []);
     const el = node(html`<div class="field is-wrap js-who-f"><span class="field-label">${label}</span><div class="js-who"></div></div>`);
     el.hidden = !P.length;
-    S().fewChips(el.querySelector(".js-who"), S().whoItems(P), S().whoTop(P), { picked: ids, find: true });
+    if (P.length) KN.socialWho.pick(el.querySelector(".js-who"), { ids, self: true, title: String(label).replace("<wbr>", "") });
     return { el, ids, read: (rec) => ({ ...rec, ...(ids.size || (d.personIds || []).length ? { personIds: [...ids] } : {}), ...(d.about ? { about: d.about } : {}) }) };
   }
   const namesOf = (x) => (x.personIds || []).map((i) => (L().get("people", i) || {}).displayName).filter(Boolean).join("・");
