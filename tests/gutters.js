@@ -59,12 +59,13 @@ const measure = ([sel, root, skip]) => {
     if (wide.length && s !== "todo") t.check(`393 ${name}：済ませる丸の当たりは右の端まで`, wide.every(Boolean), JSON.stringify(wide));
   }
 
+  /* 時刻を過ぎると升の並びが変わる（一枚目と二枚目の間に別の板が入る）ので、隙間は同じ段でいちばん近い二枚で測る。 */
   /* 今日の升：板は紙の端から端まで、隙間は 2px。字は升の縁から 12px。「仕事」の字の右の縁は 20px。 */
   await seat("todo");
   const board = await page.evaluate(() => {
     const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), work = document.createRange(); work.selectNodeContents(document.querySelector("#screen-todo .wk-work"));
     const small = [...S.querySelectorAll(".tl-tile")].filter((e) => B(e).width < W / 2), in12 = small.map((e) => Math.round(B(e.querySelector(".item-name")).left - B(e).left));
-    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.round(B(small[1]).left - B(small[0]).right), all: small.length === S.querySelectorAll(".tl-tile").length, work: Math.round(W - work.getBoundingClientRect().right) };
+    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.min(...small.flatMap((a) => small.filter((b) => Math.abs(B(b).top - B(a).top) < 1 && B(b).left > B(a).left).map((b) => Math.round(B(b).left - B(a).right)))), all: small.length === S.querySelectorAll(".tl-tile").length, work: Math.round(W - work.getBoundingClientRect().right) };
   });
   t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・「仕事」の字の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.work === 20, JSON.stringify(board));
 
