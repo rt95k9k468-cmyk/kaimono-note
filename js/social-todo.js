@@ -15,13 +15,14 @@
   const isEv = (r) => r.kind === "event";
   const linked = () => KN.store.get().todos.filter((r) => r.social);
   const of = (r, date) => ({ kind: "todo", id: r.id, date, rec: r, ln: KN.store.todoLink(r) });
-  /** 日の過ぎた予定（丸を押さなくても、過ぎれば済んだこと）。 */
-  const over = (r, t) => isEv(r) && !r.repeat && !!r.due && (r.endDay || r.due) < t;
+  /** 日の過ぎた予定。over … 七日より前に過ぎて、丸を押さなくても済んだ側に置くもの（それまでは、これからに丸つきで残る）。 */
+  const gone = (r, t) => isEv(r) && !r.repeat && !!r.due && (r.endDay || r.due) < t;
+  const over = (r, t) => gone(r, t) && (r.endDay || r.due) < KN.util.shiftDay(t, -7);
   /** 次に立つ日。くり返しの予定は次の一回、またがる予定の途中は今日。日が無ければ期限（どちらも無ければ null）。 */
   function nextOf(r, t) {
     if (!r.due) return r.deadline || null;
     if (!isEv(r)) return r.due;
-    return r.repeat && r.repeat !== "after" ? KN.store.firstFallOn(r, r.due > t ? r.due : t) : r.due < t ? t : r.due;
+    return r.repeat && r.repeat !== "after" ? KN.store.firstFallOn(r, r.due > t ? r.due : t) : r.due < t && r.endDay >= t ? t : r.due;
   }
   /** 済んだ日：済ませた日。前の日のぶんを あとで押したら、その日。 */
   function wentOn(r) {
@@ -40,7 +41,7 @@
     const t = KN.util.todayKey(), P = L().list("people");
     for (const r of rs) {
       const next = r.done || r.archived || !r.due ? null : nextOf(r, t);
-      const date = r.skipped ? null : r.done ? wentOn(r) : !r.archived && over(r, t) ? r.due : next && next >= t ? next : null;
+      const date = r.skipped ? null : r.done ? wentOn(r) : !r.archived && gone(r, t) ? r.due : next && next >= t ? next : null;
       if (!date) continue;
       const ln = KN.store.todoLink(r);
       if (ln.of && ln.of.includes("#")) continue;   // 準備（贈り物を決める）は、連絡したことにしない
@@ -248,7 +249,7 @@
   }
   /** 一行。soon＝まだの用事：右に daily と同じ丸（終日の予定・先の予定には無い）。day＝やる日も丸薬で（日付の塊の外の行）。bare＝行事の紙の中（行事の名と左の絵は出さない）。 */
   function row(x, X, { soon, day, bare } = {}) {
-    const r = x.rec, y = say(x, X, bare), one = y.ps.length === 1 ? y.ps[0] : !y.ps.length && y.home, T = F(), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!r.time && !!x.date && x.date <= X.t));
+    const r = x.rec, y = say(x, X, bare), one = y.ps.length === 1 ? y.ps[0] : !y.ps.length && y.home, T = F(), box = !!soon && !KN.store.replica() && (!isEv(r) || (!!x.date && (x.date < X.t || (!!r.time && x.date === X.t))));
     const pill = !soon ? null : [day && r.due && [md(x.date), T.near(x.date, X.t)], r.deadline && [`${md(r.deadline)}まで`, T.near(r.deadline, X.t)]].filter(Boolean);
     const li = T.row({ lead: bare ? null : one && (box || !soon) ? T.face(one, 40, X.fo) : T.ped(y.k, 40, y.art || y.ico), title: y.title, sub: y.sub, pill: pill && pill.length ? pill : null,
       end: box ? false : soon && one ? T.face(one, 24, X.fo) : null, go: () => D().open(r.id), cls: box ? "sc-act" : "", attrs: { kind: "todo", id: r.id } });
