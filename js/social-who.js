@@ -29,7 +29,7 @@
     const ours = (h) => h.people.some((p) => has(p, "self") || has(p, "spouse")), mine = X.homes.find((h) => me && h.house.id === me.householdId);
     put("mine", "わが家", "mine", take(X.P.filter((p) => ["self", "spouse", "child"].some((r) => has(p, r)) || (mine && p.householdId === mine.house.id))), mine && mine.house);
     for (const h of X.homes) if (!ours(h)) put(h.house.id, h.house.name, "house", take(h.people), h.house);
-    put("kin", "その他の親戚", "kin", take(X.P.filter((p) => p.tie === "kin" || (me && V().kin(X.P, me.id, p.id, X.G)))));
+    put("kin", "その他の親戚", "kin", take(X.P.filter((p) => p.tie === "kin" || V().kinNamed(p) || (me && V().kin(X.P, me.id, p.id, X.G)))));
     const n = new Map();
     for (const p of X.P) for (const g of Array.isArray(p.groups) ? p.groups : []) n.set(g, (n.get(g) || 0) + 1);
     for (const [g] of [...n].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ja"))) put(`g:${g}`, g, "group", take(X.P.filter((p) => (p.groups || []).includes(g))));
@@ -43,9 +43,11 @@
     const s = ps.map(V().surname), same = ps.length && s[0] && s.every((x) => x === s[0]) && L().settings().maskNames !== true;
     return (p) => (same ? p.displayName.slice(s[0].length).trim() : p.displayName);
   }
+  /** 名の折り目：「の」の後ろと、さん・ちゃん・先生の前（「おばあち／ゃん」と割れない）。 */
+  const words = (s) => html`${String(s).replace(/の(?=.)/g, "の\n").replace(/(..)(ちゃん|さん|くん|先生|ママ|パパ)$/, "$1\n$2").split("\n").map((x, i) => html`${i ? html`<wbr>` : ""}${x}`)}`;
   /** 顔のタイル一つ。on を渡せば選べる札（押すと ✓）。 */
   function tile({ id, lead, name, sub, on, go }) {
-    const li = node(html`<li><button type="button" data-id="${id}"><span>${name}</span>${sub ? html`<small>${sub}</small>` : ""}${on == null ? "" : html`<i class="sc-tick">${icon("check")}</i>`}</button></li>`), b = li.firstChild;
+    const li = node(html`<li><button type="button" data-id="${id}"><span>${words(name)}</span>${sub ? html`<small>${sub}</small>` : ""}${on == null ? "" : html`<i class="sc-tick">${icon("check")}</i>`}</button></li>`), b = li.firstChild;
     b.prepend(lead);
     if (on != null) b.setAttribute("aria-pressed", String(on));
     b.addEventListener("click", () => go(b));
@@ -57,7 +59,7 @@
 
   /* ---- 人を選ぶ欄（どの紙でも同じ）：畳んだ姿は最近の相手と選んだ人（二段）、「すべて見る」で家ごとの一枚。 ---- */
 
-  const NEAR = 8, words = (s) => html`${String(s).split("の").map((x, i) => html`${i ? html`の<wbr>` : ""}${x}`)}`;   // 家の名は「の」で折る
+  const NEAR = 8;
   const relOf = (p) => { const X = now(), me = X.G.self; X.rel = X.rel || new Map(); if (me && !X.rel.has(p.id)) X.rel.set(p.id, p.id === me.id ? "自分" : V().kin(X.P, me.id, p.id, X.G)); return X.rel.get(p.id) || ""; };
   /** 最近の相手（of の棚の新しい順、足りなければもう一方の棚から）。家ぐるみの物は家の id。 */
   function recent(ok, of) {
@@ -117,7 +119,7 @@
     function paintNear() {
       const X = now(), xs = secs(), ps = xs.flatMap((s) => { const label = s.house ? shorten(s.people) : (p) => p.displayName; return s.people.map((p) => [X.at.get(p.id), p, label]); }), hs = homes();
       const first = o.near ? [...near] : [], seat = (id, at) => (first.includes(id) ? first.indexOf(id) - 1e4 : at);   // near を渡した紙は、その順のまま
-      const put = [...ps.filter(([, p]) => near.has(p.id) || on(p.id)).map(([at, p, label]) => [seat(p.id, at), person(p, label, () => { tell(); sync(host); })]), ...hs.filter((h) => near.has(h.id) || homeOn(h.id)).map((h) => [X.homeAt.get(h.id), house(h, words(h.name), null, () => { tell(); sync(host); })])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+      const put = [...ps.filter(([, p]) => near.has(p.id) || on(p.id)).map(([at, p, label]) => [seat(p.id, at), person(p, label, () => { tell(); sync(host); })]), ...hs.filter((h) => near.has(h.id) || homeOn(h.id)).map((h) => [X.homeAt.get(h.id), house(h, h.name, null, () => { tell(); sync(host); })])].sort((a, b) => a[0] - b[0]).map((x) => x[1]);
       host.replaceChildren(...(put.length ? [gridOf(put, "is-pick")] : []), doRow(ps.length + hs.length > put.length && doBtn("js-all", "すべて見る", "chevron", all), addPerson(paintNear)));
     }
     paintNear();
@@ -160,6 +162,16 @@
     for (const [s, ps] of names) give(s, ps, X.homes.filter((h) => h.house.id !== mine && (h.people.some((p) => X.sei.get(p.id) === s) || called(h.house.name || "", s))).map((h) => h.house.id));
     return out.sort((a, b) => byFamily(a.ps[0], b.ps[0]));
   }
+  /** 家に入っていない人の色：わが家の人はわが家の、「同じ家？」の組は組ごとに一つ（入りそうな家があればその家の）。ひとりの人は ""。 */
+  function inkAt(id) {
+    const X = now(), f = F();
+    if (!X.inks) {
+      let n = X.H.filter((h) => !X.G.self || h.id !== X.G.self.householdId).length;
+      X.inks = new Map(X.P.filter(mineOf).map((p) => [p.id, f.MINE]));
+      for (const { ps, house } of strays()) { const c = house ? f.colorOf(house.id, X.P, X.H) : f.nth(n++); ps.forEach((p) => X.inks.set(p.id, c)); }
+    }
+    return X.inks.get(id) || "";
+  }
   /** 親子の順が分からない家：中の人どうしに関係が無く、続柄も生まれた年も無い人が居る。 */
   function unlinked() {
     const X = now(), off = offs();
@@ -182,7 +194,7 @@
     const paint = () => {
       const X = now(), mine = X.G.self && X.G.self.householdId, hs = X.homes.map((h) => h.house).sort((a, b) => (a.id === mine) - (b.id === mine));
       const put = (id, lead, name) => tile({ id, lead, name, on: get() === id, go: () => { set(get() === id ? null : id); KN.motion.fire("select"); host.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", String(get() === b.dataset.id))); } });
-      host.replaceChildren(gridOf([...hs.map((h) => put(h.id, F().face(h, 56, X.fo), words(h.name))), ...ties.map((t) => put(t.id, node(html`<span class="sc-face" data-size="56" aria-hidden="true"><b>${t.label[0]}</b></span>`), t.label))], "is-pick"),
+      host.replaceChildren(gridOf([...hs.map((h) => put(h.id, F().face(h, 56, X.fo), h.name)), ...ties.map((t) => put(t.id, node(html`<span class="sc-face" data-size="56" aria-hidden="true"><b>${t.label[0]}</b></span>`), t.label))], "is-pick"),
         doRow(doBtn("js-new", "家を追加", "plus", async () => { const it = await KN.socialSame.addSheet("households", { what: "家" }); if (it) { KN.motion.fire("save"); set(it.id); paint(); } })));
     };
     paint();
@@ -203,5 +215,5 @@
     paint();
   }
 
-  KN.socialWho = { now, byFamily, sections, shorten, grid, pick, choose, place, plates, strays, unlinked, kinIn, straysPart, relOf };
+  KN.socialWho = { now, byFamily, sections, shorten, grid, pick, choose, place, plates, inkAt, strays, unlinked, kinIn, straysPart, relOf };
 })();

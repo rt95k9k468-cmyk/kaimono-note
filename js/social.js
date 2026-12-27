@@ -257,7 +257,10 @@
 
   /* 近い家から：わが家・自分の親・配偶者の親・きょうだい・配偶者のきょうだい・独立した子・祖父母・おじ/おば/いとこ。道（relations）が無ければ、家の名と呼び名の字で見る。 */
   const LINE = [["", "spouse"], ["parent"], ["spouse.parent"], ["sibling"], ["spouse.sibling"], ["child"], ["parent.parent", "spouse.parent.parent"], ["parent.sibling", "spouse.parent.sibling"]];
-  const LINE_WORDS = [[2, /義理?の?(父|母|両親|実家)/], [4, /義理?の?(兄|姉|弟|妹)/], [6, /祖父|祖母|本家/], [7, /叔|伯|おじさ|おばさ|いとこ|従/], [3, /兄|姉|弟|妹/], [2, /実家/], [1, /両親|お?父|お?母/]];
+  const LINE_WORDS = [[2, /義理?の?(父|母|両親|実家)/], [4, /義理?の?(兄|姉|弟|妹)/], [6, /祖父|祖母|本家/], [7, /叔|伯|おじさ|おばさ|いとこ|従/], [3, /兄|姉|弟|妹/], [2, /実家/], [1, /両親|お?父|お?母|じい|ばあ/]];
+  const KIN_NAME = /^(?:[妻夫父母嫁]方?の)?お?(?:義理?の?)?(?:両親|[父母兄姉弟妹]|祖[父母]|[叔伯][父母]|じい|ばあ|いとこ)[じば]?(?:さん|ちゃん|さま|様|くん)?$/;
+  /** 続柄だけで書いた名（おばあちゃん・お義母さん）。友人と決めた人は除く。並べる・まとめる見当にだけ使う。 */
+  const kinNamed = (p) => p.tie !== "friend" && KIN_NAME.test(String(p.displayName || "").trim());
   const surname = (p) => (/^(\S+)\s+\S/.exec(String((p && p.displayName) || "")) || [])[1] || "";
   const SEI3 = /^(佐々木|長谷川|五十嵐|久保田|小笠原|大久保|佐久間|小野寺|長谷部|宇佐美|波多野|阿久津|宇都宮|海老原|仲宗根)/;
   /** 名字の見当（人の id → 字）。空けて書いた名はその前。続けて書いた名は、だれかの名字・家の名と頭が同じか、頭の二字が同じ人が居るときだけ。並べる・まとめる見当にだけ使う（名を縮めて出すのには使わない）。 */
@@ -298,8 +301,8 @@
     const homes = (houses || []).map((house) => { const ms = people.filter((p) => p.householdId === house.id); return { house, people: inHome(ms), at: homeAt(house, ms) }; })
       .sort((a, b) => a.at - b.at || String(a.house.createdAt || "").localeCompare(String(b.house.createdAt || "")));
     const inside = new Set(homes.flatMap((h) => h.people)), name = (p) => String(p.kana || p.displayName || "");
-    const tier = (p) => (role(p) < 3 ? 0 : p.tie === "kin" || way.get(p.id) ? 1 + rank.get(p.id) : 99), out = people.filter((p) => !inside.has(p)).sort((a, b) => tier(a) - tier(b) || name(a).localeCompare(name(b), "ja"));
-    /* 家の無い人：名字か関係でつながる人どうしを一組に（組の中は家と同じ親から子へ）。親戚の組は年上から、つながりの無い組は名前の順。 */
+    const tier = (p) => (role(p) < 3 ? 0 : p.tie === "kin" || way.get(p.id) || kinNamed(p) ? 1 + rank.get(p.id) : 99), out = people.filter((p) => !inside.has(p)).sort((a, b) => tier(a) - tier(b) || name(a).localeCompare(name(b), "ja"));
+    /* 家の無い人：名字か関係でつながる人どうしを一組に（組の中は家と同じ親から子へ）。親戚の組は年上から、ほかは二人以上の組を先に、名前の順。 */
     const done = new Set(), clans = [];
     for (const p of out) {
       if (done.has(p)) continue;
@@ -308,7 +311,7 @@
       for (const x of ms) for (const y of out) if (!done.has(y) && tier(y) === tier(p) && ((seis.get(x.id) && seis.get(x.id) === seis.get(y.id)) || (G.g.get(x.id) || []).some((e) => e.to === y.id))) { done.add(y); ms.push(y); }
       clans.push(inHome(ms));
     }
-    clans.sort((a, b) => tier(a[0]) - tier(b[0]) || (tier(a[0]) === 99 ? 0 : born(a[0]).localeCompare(born(b[0]))));
+    clans.sort((a, b) => tier(a[0]) - tier(b[0]) || (tier(a[0]) === 99 ? (b.length > 1) - (a.length > 1) : born(a[0]).localeCompare(born(b[0]))));
     return { homes, at: new Map([...homes.flatMap((h) => h.people), ...clans.flat()].map((p, i) => [p.id, i])), sei: seis };
   }
 
@@ -1029,6 +1032,6 @@
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
     REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
-    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
+    ageText, schoolText, monthDay, onYear, graph, kin, kinWords, kinNamed, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };
 })();

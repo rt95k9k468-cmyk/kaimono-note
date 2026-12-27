@@ -5389,7 +5389,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-faces button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-md); line-height: 1.35; text-align: start; word-break: keep-all; overflow-wrap: anywhere; cursor: var(--cur); }
 .sc-faces .sc-face { margin-block-end: 6px; }
-.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); margin-inline-end: calc(-1 * var(--sp-2)); }   /* 四字の名は、隣との間まで使って一行に */
+.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); margin-inline-end: -5px; }   /* 四字の名は、隣との間まで使って一行に */
 .sc-faces small { font-size: var(--fs-sm); color: var(--c-text-2); }
 .sc-split .sc-faces [aria-current="true"] .sc-face { outline: 2px solid var(--c-sel); outline-offset: 2px; }
 /* 選ぶ欄のタイル：選んだ人は、顔に墨の縁と ✓、名は太く。 */

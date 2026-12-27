@@ -12,13 +12,14 @@
   /* 家の色（のれんのように、家ごとに一つ）：曜日の刷り色を借りる。わが家は縹、ほかは足した順に 小豆・松葉・金茶・葡萄・御納戸・栗皮。値は data-ink の番号（base.css）。 */
   const MINE = "6", INKS = ["0", "4", "5", "1", "3", "2"];
 
-  /** 家の色の番号。家の無い人は ""（灰）。people・houses を渡さなければ棚から引く。 */
+  const nth = (i) => INKS[i % INKS.length];
+  /** 家の色の番号。家が無ければ ""。people・houses を渡さなければ棚から引く。 */
   function colorOf(houseId, people, houses) {
     if (!houseId) return "";
     const self = (people || L().list("people")).find((p) => Array.isArray(p.roles) && p.roles.includes("self")), mine = self && self.householdId;
     if (houseId === mine) return MINE;
     const i = (houses || L().list("households")).filter((h) => h.id !== mine).sort((x, y) => String(x.createdAt || "").localeCompare(String(y.createdAt || ""))).findIndex((h) => h.id === houseId);
-    return i < 0 ? "" : INKS[i % INKS.length];
+    return i < 0 ? "" : nth(i);
   }
 
   /** 頭文字：名の一字。空白があれば後ろの語の頭（「佐藤 誠」→誠）。空なら「・」。 */
@@ -72,8 +73,8 @@
     if (I()) I().look(el.dataset.photo).then((v) => put(el, v));
   }
 
-  /** 人か家の記録の、家の色の番号（無ければ ""）。 */
-  const inkOf = (x, o) => colorOf(x && (x.householdId !== undefined ? x.householdId : String(x.id || "").startsWith("lh") ? x.id : null), o.people, o.houses);
+  /** 人か家の記録の、家の色の番号。家に入っていない人は、つながる組の色（social-who.js の inkAt）。無ければ ""（灰）。 */
+  const inkOf = (x, o) => { const h = x && (String(x.id || "").startsWith("lh") ? x.id : x.householdId); return h ? colorOf(h, o.people, o.houses) : x && x.id ? KN.socialWho.inkAt(x.id) : ""; };
   /** 顔。x は人か家の記録、size は 24・40・56・76・120（近いものへ）。opts.houses・opts.people は並べるときに一度引いて渡す。 */
   function face(x, size, opts) {
     const o = opts || {};
@@ -286,5 +287,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { SIZES, KIND, colorOf, inkOf, initialOf, kind, pic, picOf, ped, pedOf, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
+  KN.socialFace = { SIZES, KIND, MINE, nth, colorOf, inkOf, initialOf, kind, pic, picOf, ped, pedOf, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();

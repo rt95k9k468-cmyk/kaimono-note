@@ -4254,6 +4254,11 @@ part("家にまとめる", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await fresh((L, add) => { add("架空 健", { roles: ["self"] }); for (const n of ["川原太郎", "川原花子", "佐々木恵", "佐々木光", "森一郎", "森田健", "お母さん", "鈴木さん", "高橋 進", "高橋優"]) add(n, { tie: "none" }); });
   const byName = await teams();
   t.check("同じ家？：空けずに書いた名も同じ名字で組に（一字の名字・呼び名・一人だけの名字は出さない）", byName.split(" / ").map((x) => x.split(/[+>]/).sort().join()).sort().join(" ") === [["佐々木光", "佐々木家", "佐々木恵"], ["川原太郎", "川原家", "川原花子"], ["高橋 進", "高橋家", "高橋優"]].map((x) => x.sort().join()).sort().join(" "), byName);
+  const look = () => page.evaluate(() => ({ ink: Object.fromEntries(KN.store.social.list("people").map((p) => [p.displayName, KN.socialWho.inkAt(p.id)])), row: KN.socialWho.sections().flatMap((s) => s.people.map((p) => `${s.kind}:${p.displayName}`)).join(" ") }));
+  const l1 = await look(), c = (n) => l1.ink[n]; await page.evaluate(() => KN.store.social.setSettings({ homesOff: ["川原"] })); const l2 = await look();
+  t.check("家に入っていない人：つながる組ごとに一色（ひとりは灰、「別々の家」と決めた組も灰）、組を先に、ひとりを後に。続柄だけの名は親戚へ",
+    c("架空 健") === "6" && c("川原太郎") === c("川原花子") && c("佐々木恵") === c("佐々木光") && c("高橋 進") === c("高橋優") && new Set([c("架空 健"), c("川原太郎"), c("佐々木恵"), c("高橋 進")]).size === 4 && !c("鈴木さん") && !c("森一郎") && l2.ink["川原太郎"] === "" && !!l2.ink["高橋 進"]
+    && /kin:お母さん/.test(l1.row) && /(none:(川原|佐々木|高橋)\S*( 進)? ){6}(none:(森一郎|森田健|鈴木さん) ?){3}$/.test(l1.row), JSON.stringify(l1));
   await fresh((L, add, rel) => {
     const dad = add("架空 正", { sex: "male" }), mom = add("架空 和子"), me = add("架空 健", { roles: ["self"], relations: [rel("parent", dad), rel("parent", mom)] });
     const bro = add("架空 大輔", { sex: "male", relations: [rel("parent", dad), rel("parent", mom)] }), sis = add("架空 由美", { relations: [rel("spouse", bro)] });
