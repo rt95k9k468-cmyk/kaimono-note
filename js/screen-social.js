@@ -680,7 +680,7 @@
     const away = (el) => { el.addEventListener("click", (e) => { if (e.target.closest("button")) { h.close(); toSocial(); } }, true); return el; };
     const P = L().list("people").filter((p) => !p.deletedAt), of = (o) => P.filter((p) => (o === "both" ? ["self", "spouse"] : [o]).some((r) => hasRole(p, r)));
     /* 左に項目・右に中身（紙はどこも罫の用紙）。 */
-    const part = (label, xs, cls = "sc-plan-part", to = body) => { const f = node(html`<div class="field ${cls}" role="group" aria-label="${label}"><span class="field-label">${label}</span><div></div></div>`); f.lastElementChild.append(...xs); to.append(f); return f; };
+    const part = (label, xs, cls = "sc-plan-part", to = body) => { const f = node(html`<div class="field ${cls}" role="group" aria-label="${label}"><span class="field-label">${raw(KN.util.escapeHtml(label).replace(/・/g, "・<wbr>"))}</span><div></div></div>`); f.lastElementChild.append(...xs); to.append(f); return f; };
     const who = (label, xs, to) => xs.length && away(part(label, xs.map((x) => { const b = node(html`<button type="button" data-id="${x.id}"><span>${x.displayName || x.name}</span></button>`);
       b.prepend(F().face(x, 24, { people: P })); b.addEventListener("click", () => (x.displayName ? openPerson : openHouse)(x.id)); return b; }), "sc-who", to));
     /** 記録から引く段：make() の中身を、記録が動いて変わったときだけ組み直す。 */

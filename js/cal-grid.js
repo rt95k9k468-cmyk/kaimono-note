@@ -53,8 +53,9 @@
       一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
       （月の面の高い升は画面が数えて --moret）。past は過ぎた日（薄い灰）。 */
   const names = (list, past) => { const room = roomOf(list.length - 1); return list.map((x, i) => {
-    const t = String(x || ""), at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), esc = KN.util.escapeHtml;
-    return `<i class="cal-name${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${f ? `${esc(t.slice(0, f))}<wbr>${esc(t.slice(f))}` : esc(t)}</b></i>`;
+    const t = String(x || ""), at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), c = f ? 0 : cutAt(t, room), esc = KN.util.escapeHtml;
+    const body = f ? `${esc(t.slice(0, f))}<wbr>${esc(t.slice(f))}` : c ? `${esc(t.slice(0, c))}<span class="cal-rest">${esc(t.slice(c))}</span>` : esc(t);
+    return `<i class="cal-name${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${body}</b></i>`;
   }).join(""); };
   /** 五・六字の名は四字で折ると、終わりの一字だけが落ちる（打ち合わ／せ）。一行目が三字まで、二行目が room 字までになる文節があれば、
       そこで折る。無ければ 0。room … 二行目に入る字（「+n」が二桁か、幅が狭い・字が大きいと二字。入りきらない字は消えるので）。 */
@@ -64,7 +65,15 @@
     if (n === 5 || n === 6) for (const x of KN.util.phrases(t)) { a += x.length; if (a <= 3 && n - a <= room) return a; }
     return 0;
   }
-  const roomOf = (more) => (more > 9 || (more > 0 && (innerWidth < 360 || Number(document.documentElement.style.getPropertyValue("--fs-k") || 1) > 1.05)) ? 2 : 3);
+  const big = () => Number(document.documentElement.style.getPropertyValue("--fs-k") || 1) > 1.05;
+  const roomOf = (more) => (more > 9 || (more > 0 && (innerWidth < 360 || big())) ? 2 : 3);
+  /** 「+n」の付く二行に入りきらない題の、残せる字の終わり（「…」一字ぶんを空ける。半角は半字）。入りきるなら 0。 */
+  function cutAt(t, room) {
+    const max = (innerWidth < 360 || (big() && innerWidth < 414) ? 3 : 4) + room;
+    let w = 0, c = 0, i = 0;
+    for (const ch of t) { w += ch < "\u2e80" ? 0.5 : 1; i += ch.length; if (w <= max - 1) c = i; }
+    return w > max ? c : 0;
+  }
 
   /**
    * 盤を組みます（節と `.cal-grid`・`.cal-wds` の要素は使い回し）。

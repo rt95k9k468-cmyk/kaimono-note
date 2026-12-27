@@ -2880,6 +2880,8 @@ a.btn { text-decoration: none; }
 .wk-faces .seg, .sc-tabs { position: relative; display: flex; flex: none; gap: 0; background: none; }
 .wk-faces .seg-btn, .sc-nav .sc-tab { position: relative; min-width: 44px; min-height: 48px; padding: 0 var(--tab-x); background: none; box-shadow: none; white-space: nowrap;
   color: var(--c-text-2); font: var(--fw-regular) min(calc(clamp(15px, 4.5vw, 18px) * var(--fs-k)), 5vw, 21px) / 1.2 var(--font); }
+/* 上の端と横に送る帯が外の枠を切るので、焦点の枠は内側へ。 */
+:is(.wk-faces .seg-btn, .sc-nav .sc-tab, .sc-nav .is-more):focus-visible { outline-offset: -2px; }
 :is(.wk-faces .seg-btn, .sc-nav .sc-tab)[aria-pressed="true"] { background: none; box-shadow: none; color: var(--c-text); font-weight: var(--fw-bold); }
 :is(.wk-faces .seg-btn, .sc-tabs .sc-tab)[aria-pressed="true"]::before { content: ""; position: absolute; inset: auto var(--tab-x) 0; height: 4px; z-index: 0; background: var(--c-text); }
 /* 今日｜週｜月 と 仕事だけ は、下へ送っても常に見える（2026年10月20日、利用者）。紙の頭に貼りつく。
@@ -3014,6 +3016,11 @@ a.btn { text-decoration: none; }
 .cal-name.is-fold { word-break: keep-all; }   /* 文節（js の foldAt の <wbr>）で折る */
 .cal-name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: inherit; }
 @media (max-width: 639.98px) { :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] b, .cal-name[style*="--moret"] b { display: block; overflow: visible; } }
+/* 「+n」の札は浮きと重なるので CSS の「…」が使えない。入らない後ろ（js の .cal-rest）を「…」一字に替える。 */
+@media (max-width: 639.98px) {
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] .cal-rest, .cal-name[style*="--moret"] .cal-rest { font-size: 0; }
+  :is(.cal, .head-ghost):not(.is-tall) .cal-name[style*="--more1"] .cal-rest::before, .cal-name[style*="--moret"] .cal-rest::before { content: "…"; font-size: var(--fs-xs); }
+}
 .cal-name b::before { content: var(--more, none); float: right; margin-right: -2px; padding: 15px 0 0 2px; shape-outside: inset(15px 0 0); font-family: var(--font-num); }
 .cal-dots:has(> .cal-due) .cal-name { max-width: calc(100% - 3px); margin-right: 3px; padding-left: 0; }   /* 締切の壁に「+n」が触れない */
 .cal-name.is-past { color: var(--c-text-3); }
