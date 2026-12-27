@@ -2962,7 +2962,7 @@ a.btn { text-decoration: none; }
 .mo-day { display: grid; grid-template-columns: calc(var(--gut) + var(--col)) minmax(0, 1fr); border-top: 1px solid var(--c-border); }
 .mo-day:has(> .is-past) + .mo-day:not(:has(> .is-past)) { margin-top: 10px; }   /* 過ぎた日との境（降り立ったとき、上の帯の溶かしに前の升が透けない） */
 .wk-day, .mo-date { position: relative; display: flex; align-items: baseline; gap: 3px; margin-right: 6px; padding: 8px 0 8px var(--gut); line-height: 1; -webkit-tap-highlight-color: transparent; }
-.wk-day { grid-column: 1; }
+.wk-day { grid-column: 1; min-height: 44px; }   /* 過ぎた日は行が詰まって並ぶので、当たりだけは広げられない */
 :is(.wk-day, .mo-date):active { background: var(--press-sink); }
 .wk-dn, .mo-dn { font: var(--w, 400) var(--fs-2xl) / 1 var(--font-num); letter-spacing: -.02em; color: var(--c-text); }
 .wk-wd, .mo-wd { font-size: var(--fs-xs); color: var(--c-text-2); }
@@ -3030,6 +3030,9 @@ a.btn { text-decoration: none; }
   display: flex; flex-direction: column; margin: 5px 2px 5px 0; padding: 7px 0; overflow: hidden; overflow: clip; line-height: 1.25; font-size: var(--fs-sm); color: var(--c-text); background: var(--c-ink-4);
 }
 .wk-band.is-from { margin-top: 1px; } .wk-band.is-to { margin-bottom: 0; }
+/* 幅 28px の帯の当たりは 44px。左の日付との間へ広げる（横は切らないので overflow は縦だけ）。 */
+.wk-band { position: relative; z-index: 1; overflow: visible; overflow-y: clip; }
+.wk-band::after { content: ""; position: absolute; inset: 0 -2px 0 -14px; }
 .wk-band > b { position: sticky; top: 64px; display: flex; flex-direction: column; align-items: center; font-weight: inherit; }   /* 帯の途中まで送っても、名が見える */
 .wk-band .tl-ico { width: 18px; height: 18px; margin: 0 0 4px; color: var(--c-fig); --ch: 15px; }
 .wk-band .tl-ico > *, .wk-band .tl-ico > .todo-mark svg { width: 100%; height: 100%; }

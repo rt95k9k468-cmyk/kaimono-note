@@ -68,6 +68,13 @@ const { open, checker } = require("./lib");
 
   let a = await look();
   c.check("開いたときは週", a.pressed === "週" && !!a.week && !a.road, JSON.stringify(a));
+  await page.waitForTimeout(1500);   // 行の置き直しの動きが終わってから
+  const hit = await page.evaluate(() => {
+    const b = document.querySelector("#screen-todo .day-slide:not(.is-peek) .wk-band"), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+    const at = [r.left - 13, r.right + 1].map((x) => document.elementFromPoint(x, y));
+    return { band: at.every((e) => !!e && b.contains(e)), at: at.map((e) => e && String(e.className)), rows: [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .wk-day")].map((e) => Math.round(e.getBoundingClientRect().height)) };
+  });
+  c.check("帯と過ぎた日の行の当たりは 44px 以上", hit.band && hit.rows.every((h) => h >= 44), JSON.stringify(hit));
   c.check("見出しは 今週 → 期限 → やること → 来週 → これから（日付の幅は来週だけ。今週はすぐ上の暦が言う）",
     a.heads.join() === "今週,期限,やること,来週,今後のやること" && a.range.join() === "10月26日〜11月1日", JSON.stringify([a.heads, a.range]));
   c.check("大きな見出しは 今週・来週・これから だけ（期限・やることは今週の中の小見出し）",
