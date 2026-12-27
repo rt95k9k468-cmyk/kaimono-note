@@ -69,8 +69,8 @@ const DAY = "2026-10-20";
   const rec = (w) => page.evaluate((w) => { const t = KN.store.get().todos.find((x) => x.title === w); return { due: t.due || null, time: t.time || null, minutes: t.minutes }; }, w);
 
   const a0 = await box("朝のしたく"), b0 = await box("会議"), l0 = await box("昼ごはん"), k0 = await box("電球");
-  c.check("次の一件も、ほかの升と同じ3分の1。2px 空けて三枚ずつ並ぶ", [a0, b0, l0, k0].every((x) => Math.abs(x.wide - 1 / 3) < 0.01) && a0.top === b0.top && b0.top === l0.top
-    && Math.abs(b0.x - a0.x - a0.w - 2) < 0.6 && Math.abs(l0.x - b0.x - b0.w - 2) < 0.6 && Math.abs(k0.top - a0.bottom - 2) < 0.6 && k0.x === a0.x, JSON.stringify([a0, b0, l0, k0]));
+  c.check("次の一件も、ほかの升と同じ3分の1。2px 空けて三枚ずつ並ぶ（頭の一枚は空き）", [a0, b0, l0, k0].every((x) => Math.abs(x.wide - 1 / 3) < 0.01) && a0.top === b0.top && l0.top === k0.top
+    && Math.abs(b0.x - a0.x - a0.w - 2) < 0.6 && Math.abs(k0.x - l0.x - l0.w - 2) < 0.6 && Math.abs(l0.top - a0.bottom - 2) < 0.6 && l0.x < a0.x, JSON.stringify([a0, b0, l0, k0]));
 
   const chip = `${S} .tl-row:has-text("朝のしたく") .tl-subs-chip`;
   const steps = () => page.evaluate((S) => {

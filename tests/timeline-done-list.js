@@ -5,7 +5,8 @@
    - みな済ませたら、板は一枚だけ（中身は timeline-all-done.js）
    - ほかの日（昨日）の済ませたものは、灰の升で板の中
    - 続けて✓：今日・一覧・週の面で、狙ったものだけが済む（その場に残り、一拍おいてまとめてしまう）
-   - 送っても「今日｜週｜月」の帯は紙の頭に貼りつく */
+   - 送っても「今日｜週｜月」の帯は紙の頭に貼りつく
+   - 終わった予定（social も）は頭の印の列へ（記録は書かない）。最中の升が画面の外なら、そこまで送る */
 const { open, checker } = require("./lib");
 
 const DAY = "2026-10-28";
@@ -40,14 +41,14 @@ const DAY = "2026-10-28";
       done: [...scr.querySelectorAll(".tl-done > .tl-done-row")].map((li) =>
         `${li.querySelector(".tl-doneat").textContent.trim()} ${li.querySelector(".item-name").textContent.trim()}`),
       ruler: [...list.querySelectorAll(":scope > .tl-row .item-name")].map((x) => x.textContent.trim()),
-      next: list.firstElementChild.matches(".tl-tile.is-next") && list.firstElementChild.querySelector(".tl-time").textContent.trim(),
+      next: (list.querySelector(":scope > .tl-tile.is-next .tl-time") || { textContent: "" }).textContent.trim(),
       rest: list.querySelectorAll(":scope > .tl-rest").length,
     };
   });
   let r = await read();
   c.check("済ませた二件は板の頭の印（絵だけ。数も題も字にしない）。初めは畳んである", r.marks === 2 && r.bare && r.head && r.open === "false" && !r.done.length, JSON.stringify(r));
   c.check("板にはまだの二件だけ", r.ruler.join("/") === "夕ごはん/ゴミ出し", JSON.stringify(r.ruler));
-  c.check("板の頭は次の一件", r.next === "19:00", JSON.stringify(r));
+  c.check("次の一件の升", r.next === "19:00", JSON.stringify(r));
   await page.click("#screen-todo .tl-marks"); await page.waitForTimeout(500);
   r = await read();
   c.check("印を押すと、すぐ下に一行ずつ（済ませた順・済ませた時刻）", r.done.join("/") === "11:15 見学/14:17 洗濯" && r.open === "true" && r.head, JSON.stringify(r));
@@ -151,6 +152,41 @@ const DAY = "2026-10-28";
       was.length === 4 && at0.done === "続けあ" && still && !two.due && two.done === "続けあ,続けい跡" && back.due && back.done === "続けあ"
         && end.done === "続けあ,続けう" && end.due && left === "続けい,続けえ",
       JSON.stringify({ n: was.length, at0, still, two, back, end, left }));
+  }
+
+  {
+    const { page: p, browser: br, errors: errs } = await open({ before: async (cx, q) => { await q.clock.setFixedTime(new Date(2026, 9, 28, 16, 53)); } });
+    await p.evaluate((day) => {
+      const s = KN.store;
+      s.addTodo({ title: "面談", due: day, time: "13:00", minutes: 60, kind: "event" });
+      s.social.add("interactions", { date: day, personIds: [], planned: true, summary: "約束", time: "15:00" });
+      for (let h = 5; h < 17; h++) s.addTodo({ title: `朝の用事${h}`, due: day, time: `${String(h).padStart(2, "0")}:00`, minutes: 5 });
+      s.addTodo({ title: "いまの作業", due: day, time: "16:30", minutes: 60 });
+    }, DAY);
+    const rec = () => p.evaluate(() => JSON.stringify(KN.store.get().todos.map((t) => [t.title, t.due, t.time, t.done, !!t.archived])));
+    const before = await rec();
+    /* 開き直し（起動の道）でも寄ること */
+    await p.waitForTimeout(600);
+    await p.reload();
+    await p.waitForFunction(() => window.KN && KN.screens.todo && document.querySelector("#screen-todo .tl-tile.is-live") && !document.querySelector(".screen.is-m-arrive"), null, { timeout: 8000 });
+    await p.waitForTimeout(500);
+    const look = () => p.evaluate(() => {
+      const scr = document.querySelector("#screen-todo"), live = scr.querySelector(".tl-tile.is-live"), bar = document.getElementById("tabbar").getBoundingClientRect();
+      const r = live && live.getBoundingClientRect(), faces = scr.querySelector(".wk-faces").getBoundingClientRect();
+      return { board: [...scr.querySelectorAll(".tl-list > .tl-tile .item-name")].map((e) => e.textContent).filter((t) => /面談|約束/.test(t)),
+        marks: scr.querySelector(".tl-marks") && scr.querySelector(".tl-marks").getAttribute("aria-label"),
+        seen: !!r && r.top >= faces.bottom - 1 && r.bottom <= bar.top + 1, moved: KN.app.scrollerOf(scr).scrollTop > 0 };
+    });
+    const x = await look();
+    c.check("終わった予定と social の約束は板を出て、頭の印へ（記録は書かない）", !x.board.length && x.marks === "完了・終了：面談、約束"
+      && before === await rec(), JSON.stringify(x));
+    c.check("最中の升が画面の外なら、そこまで送る", x.moved && x.seen, JSON.stringify(x));
+    await p.click("#screen-todo .tl-marks");
+    await p.waitForTimeout(500);
+    const rows = await p.evaluate(() => [...document.querySelectorAll("#screen-todo .tl-done > .tl-done-row")].map((li) => [li.querySelector(".tl-doneat").textContent.trim(), li.querySelector(".item-name").textContent, li.querySelectorAll(".check").length]));
+    c.check("開いた行：予定は丸で済ませられる・social の約束に丸は無い", JSON.stringify(rows) === '[["13:00","面談",1],["15:00","約束",0]]', JSON.stringify(rows));
+    c.check("（送りの窓）エラーなし", !errs.length, errs.join(" / "));
+    await br.close();
   }
 
   c.check("ページのエラーなし", errors.length === 0, errors.join(" / "));

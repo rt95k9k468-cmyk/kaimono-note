@@ -2072,6 +2072,7 @@
       （daily の holdTop と同じ）。 */
   function putPlace(p) {
     if (active !== p.seat) return;     // ノート → daily に降ろしたときは、送り位置が別の器のもの
+    if (p.seat === "todo" && !(p.top > 1)) return;   // 頭に居たなら戻すものは無い（daily が最中の升へ寄せたのを打ち消さない）
     if (active === "settings") {
       if (KN.screens.settings.goTo) KN.screens.settings.goTo(p.set);
       return;

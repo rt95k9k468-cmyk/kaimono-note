@@ -125,7 +125,7 @@ const DAY = "2026-10-28";
   await page.evaluate(() => KN.store.addTodo({ title: "書類を出す", due: "2026-10-27", minutes: 15 }));
   await enter();
   r = await read();
-  c.check("前日までのやることは、時刻のある用事のあと・今日の時刻なしの前", r.titles === "夕ごはん ゴミ出し 書類を出す 下ごしらえ 空" && !!r.prev && r.top === 0, JSON.stringify(r));
+  c.check("前日までのやることは、時刻のある用事のあと・今日の時刻なしの前", r.titles === "空 夕ごはん ゴミ出し 書類を出す 下ごしらえ" && !!r.prev && r.top === 0, JSON.stringify(r));
 
   /* ---- 今日の記録は席1 の今日の頁へ。ここには出さず、紙の頭から始まる。一日の終わりを過ぎても、頭に一言を出さない ---- */
   await page.evaluate((day) => { const s = KN.store, W = KN.diaryPosts.TAG;

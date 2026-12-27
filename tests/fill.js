@@ -76,7 +76,7 @@ const YESTERDAY = "2026-11-10";
     return { n: bs.length, text: b.textContent.trim(), last: !!free && !free.nextElementSibling, under: !!q && r.top >= q.bottom - 1 && Math.abs(r.left - q.left) <= 1 };
   });
   const btn = await where();
-  c.check("板の終わりの空きの升に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.last && btn.under, JSON.stringify(btn));
+  c.check("空きの升に「自動配置」（一つ）", btn && btn.n === 1 && btn.text === "自動配置" && btn.under, JSON.stringify(btn));
   const before = await snap();
 
   const read = () => page.evaluate(() => {

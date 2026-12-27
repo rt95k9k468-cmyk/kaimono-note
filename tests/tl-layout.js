@@ -11,42 +11,46 @@ new Function("window", fs.readFileSync(path.join(__dirname, "..", "js", "tl-layo
 const { tiles, lanes, snap, strip } = win.KN.tlLayout;
 const H = (h, m = 0) => h * 60 + m;
 const it = (id, a, u, known = true) => ({ id, atMin: a, untilMin: u, known });
-const any = (id, loose = 1) => ({ id, atMin: H(11), untilMin: H(12), known: true, loose });
+const any = (id, loose = 2) => ({ id, atMin: H(11), untilMin: H(12), known: true, loose });
 const near = (a, b) => Math.abs(a - b) < 0.01;
 const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
 /** 並びを一行の字に：!最中 >次 ★大事 残り [時刻なし] {一日の終わり} ~空き。時刻のある残りが無い今日は |。 */
-const say = (r) => [r.bar && "|", r.live && `!${r.live}`, r.next && `>${r.next}`, ...r.stars.map((x) => `★${x}`), ...r.rest,
-  r.loose.length && `[${r.loose.join(" ")}]`, r.last.length && `{${r.last.join(" ")}}`, r.gap && `~${hm(r.gap.at)}-${hm(r.gap.until)}`].filter(Boolean).join(" ");
+const mark = (r, id) => (id === r.live ? `!${id}` : id === r.next ? `>${id}` : r.stars.includes(id) ? `★${id}` : id);
+const say = (r) => [r.bar && "|", ...r.order.map((id) => mark(r, id)), r.prev.length && `(${r.prev.join(" ")})`,
+  r.loose.length && `[${r.loose.map((id) => mark(r, id)).join(" ")}]`, r.last.length && `{${r.last.join(" ")}}`, r.gap && `~${hm(r.gap.at)}-${hm(r.gap.until)}`].filter(Boolean).join(" ");
 const star = (x) => ({ ...x, star: true });
 
 /* ---- 並び ---- */
 const day = [it("a", H(6), H(7)), it("b", H(10), H(11)), it("c", H(12, 30), H(13, 30)), it("d", H(14), H(15))];
-let r = tiles([any("x"), it("d", H(14), H(15)), any("z", 2), ...day.slice(0, 3), any("y")], { now: H(10, 30), end: H(23) });
-t.check("いま → 次 → 時刻の順の残り → 時刻なし → 毎晩 → 空き", say(r) === "!b >c a d [x y] {z} ~11:00-12:30" && !r.bar, say(r));
+let r = tiles([any("x"), it("d", H(14), H(15)), any("z", 3), ...day.slice(0, 3), any("y"), any("q", 1)], { now: H(10, 30), end: H(23) });
+t.check("時刻のあるものは始まりの順（最中・次も席は時刻）→ 前日まで → 時刻なし → 毎晩 → 空き", say(r) === "a !b >c d (q) [x y] {z} ~11:00-12:30" && !r.bar, say(r));
+t.check("空きはその時刻の次の用事の手前", r.gap.before === "c", r.gap.before);
 t.check("終わりを過ぎたものは past（まだの用事。役は残りのまま）", r.past.join() === "a", r.past.join());
 r = tiles(day, { now: H(8), end: H(23) });
-t.check("最中が無ければ、次が立つ。空きはいまから", say(r) === ">b a c d ~8:00-10:00" && r.live === null, say(r));
+t.check("最中が無ければ、次が立つ。空きはいまから", say(r) === "a >b c d ~8:00-10:00" && r.live === null, say(r));
 r = tiles([...day, any("x")], { now: H(15), end: H(23) });
 t.check("次も無ければ、一日の終わりまでの空き（終わりちょうどは、もう過ぎた）", say(r) === "| a b c d [x] ~15:00-23:00" && r.bar && r.past.join() === "a,b,c,d", say(r));
 t.check("始まりちょうどは最中", tiles(day, { now: H(10) }).live === "b");
 t.check("用事が無い今日も、印（bar）は立つ", say(tiles([], { now: H(10), end: H(23) })) === "| ~10:00-23:00");
 r = tiles([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(15, 30) });
-t.check("最中が二つなら、あとに始まったほう。もう一つは残り（過ぎてはいない）", say(r) === "!b a" && !r.past.length, say(r));
+t.check("最中が二つなら、あとに始まったほう。もう一つは残り（過ぎてはいない）", say(r) === "a !b" && !r.past.length, say(r));
 t.check("短いほうが終われば、長いほうが最中に戻る", tiles([it("a", H(14), H(18)), it("b", H(15), H(16))], { now: H(17) }).live === "a");
 r = tiles([it("a", H(9), H(11, 5), false), it("b", H(11), H(12))], { now: H(11, 2) });
 t.check("長さ未定の見込みは、次の頭で止める", r.live === "b" && r.past.join() === "a", r.live + r.past);
 r = tiles([it("a", H(9), H(10)), { id: "p", atMin: H(12), dot: true }], { now: H(10, 30), end: H(23) });
-t.check("時刻だけの点（social の予定）も次になる。空きはそこまで", say(r) === ">p a ~10:30-12:00", say(r));
+t.check("時刻だけの点（social の予定）も次になる。空きはそこまで", say(r) === "a >p ~10:30-12:00", say(r));
 
 /* ---- 大事な一件 ---- */
 r = tiles([...day.slice(0, 3), star(any("x")), any("y"), star(day[3])], { now: H(10, 30), end: H(23) });
-t.check("星は次のすぐあと（時刻のあるものが先）。付いたものだけで、選ばない", say(r) === "!b >c ★d ★x a [y] ~11:00-12:30", say(r));
+t.check("星は色だけ（時刻のあるものは動かない）。時刻なしでは星が先。付いたものだけで、選ばない", say(r) === "a !b >c ★d [★x y] ~11:00-12:30", say(r));
 r = tiles([star(day[1]), star(day[2]), day[3]], { now: H(10, 30), end: H(23) });
 t.check("最中・次に星が付いていれば、そこで言う（二度出さない）", say(r) === "!b >c d ~11:00-12:30", say(r));
+r = tiles([any("y"), star(any("x"))], {});
+t.check("時刻なしの星は先", say(r) === "[★x y]", say(r));
 
 /* ---- ほかの日 ---- */
 r = tiles([it("m", H(9), H(10)), any("x"), it("n", H(12), H(13)), star(any("y"))], {});
-t.check("いまを渡さない日：最中も次も過ぎたものも無い。空きは用事のあいだだけ", say(r) === "★y m n [x] ~10:00-12:00" && !r.past.length && !r.bar, say(r));
+t.check("いまを渡さない日：最中も次も過ぎたものも無い。空きは用事のあいだだけ", say(r) === "m n [★y x] ~10:00-12:00" && !r.past.length && !r.bar, say(r));
 t.check("過ぎた日は空きを言わない", tiles([it("a", H(9), H(10)), it("c", H(14), H(15))], { gaps: false }).gap === null);
 r = tiles([it("a", H(9), H(11)), { id: "p", atMin: H(10), dot: true }, { id: "q", atMin: H(8), dot: true }], { gaps: false });
 t.check("済ませた時刻の点も、時刻の順に", say(r) === "q a p", say(r));
