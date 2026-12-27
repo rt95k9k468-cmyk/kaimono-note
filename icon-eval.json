@@ -939,6 +939,10 @@
     { "screen": "todo", "text": "来週の予定を立てる", "want": ["do-calendarCheck"] },
     { "screen": "todo", "text": "思いついたことを書いておく", "want": ["do-memoNote", "do-pencil", "do-think"] },
     { "screen": "todo", "text": "英検の申し込み", "want": ["do-signPen", "do-study", "do-translate"] },
-    { "screen": "todo", "text": "会議室の鍵を返す", "want": ["do-key", "do-returnArrow", "do-meeting"] }
+    { "screen": "todo", "text": "会議室の鍵を返す", "want": ["do-key", "do-returnArrow", "do-meeting"] },
+    { "screen": "todo", "text": "冬休み", "want": ["do-snow"] },
+    { "screen": "todo", "text": "夏休み", "want": ["sea"] },
+    { "screen": "todo", "text": "春休み", "want": ["do-flower"] },
+    { "screen": "todo", "text": "夏休みの宿題", "want": ["do-study", "do-pencil"] }
   ]
 }

@@ -143,6 +143,10 @@ async function schedule(c) {
   const w0 = r.whole[0] || {};
   c.check("終日の予定は板の外：面の札のすぐ下の細い一行に、絵と題。丸は無い", r.whole.length === 1 && w0.title === "町内の掃除" && w0.art && !w0.check && w0.y >= r.tabs - 1 && w0.y - r.tabs < 4 && w0.b <= r.top + 1 && w0.h >= 44 && w0.h <= 48
     && r.rows.every((x) => x.check), JSON.stringify([r.whole, r.tabs, r.top]));
+  const lone = await page.evaluate(async (day) => { const id = KN.store.addTodo({ title: "xyz", due: day, kind: "event" }).id; await new Promise((ok) => setTimeout(ok, 400));
+    const li = document.querySelector(`#screen-todo .day-slide:not(.is-peek) .tl-whole [data-todo-id="${id}"]`), out = li && [!!li.querySelector(".tl-ch"), !!li.querySelector(".tl-ico svg")].join();
+    KN.store.update((s) => { s.todos = s.todos.filter((t) => t.id !== id); }); await new Promise((ok) => setTimeout(ok, 400)); return out; }, DAY);
+  c.check("終日の一行：引けない題は頭の一字でなく予定の絵", lone === "false,true", String(lone));
   await page.click("#screen-todo .day-slide:not(.is-peek) .tl-whole .tl-open", { button: "right" });
   c.check("終日の一行も、押さえると行の小窓", await page.waitForSelector(".note-pop.is-open", { timeout: 3000 }).then(() => true, () => false));
   await page.keyboard.press("Escape"); await page.waitForSelector(".note-pop", { state: "detached", timeout: 3000 }).catch(() => {});
@@ -240,6 +244,8 @@ async function schedule(c) {
 
   /* 一日の帯（設定の「1日の概要」で選んだとき）。 */
   await page.evaluate(() => KN.store.update((s) => { s.settings.todoRoad = true; })); await pass(10, 12);
+  const edge = await page.evaluate(() => { const S = document.querySelector("#screen-todo .day-slide:not(.is-peek) .day-strip"), r = (q) => Math.round(S.querySelector(q).getBoundingClientRect().right); return [r(".strip-wrap"), r(".strip-bar"), r(".strip-tk")]; });
+  c.check("帯の下の罫は、棒と同じ右端で止まる", edge[0] === edge[1] && edge[1] === edge[2], edge.join());
   c.check("帯は時刻の決まった用事だけ（過ぎた・これからの予定・これからのやること）、字は3時間おき", r.bars === "is-past,is-ev," && r.stripText === "6,9,12,15,18,21", JSON.stringify([r.bars, r.stripText]));
   const ico = await page.evaluate(() => { const s = document.querySelector("#screen-todo .day-slide:not(.is-peek) .day-strip"), B = (e) => e.getBoundingClientRect(), bar = B(s.querySelector(".strip-bar"));
     const xs = [...s.querySelectorAll(".strip-ico")].map((e) => B(e)).sort((a, b) => a.left - b.left);

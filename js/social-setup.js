@@ -1,5 +1,5 @@
 /* はじめの準備（docs/social/REDESIGN.md 4節）：ホームのカードと一歩ずつの紙。段が済んだかは記録から読む。
-   端末だけの印 social.settings.setup = { skip:[段], ok:[段], doneAt } に、「ない」で飛ばした段・確かめた段・そろった時だけ。
+   端末だけの印 social.settings.setup = { skip:[段], ok:[段], doneAt, later:カードを畳んだ } に、「ない」で飛ばした段・確かめた段・そろった時だけ。
    「ない」で飛ばした段も済に数える（必ず100%に届く）。そろったら一度だけ「そろいました」、以後は出さない。 */
 (function () {
   "use strict";
@@ -59,14 +59,20 @@
     if (st.now < 0 && !st.m.doneAt) { cheer = true; setTimeout(() => mark({ doneAt: new Date().toISOString() }), 0); }
     const end = st.now < 0, s = STEPS[st.now];
     const stOf = (i) => (st.done[i] ? "done" : i === st.now ? "now" : "todo");
+    if (!end && st.m.later === true) {
+      const li = node(html`<section class="sc-part sc-ready is-later" data-pct="${String(st.pct)}"><button type="button" class="sc-ready-line"><span>初期設定</span><b class="sc-pct">${String(st.pct)}<small>%</small></b></button></section>`);
+      li.firstChild.addEventListener("click", () => open(s.id));
+      return li;
+    }
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
         <div class="sc-ready-h"><h2>${end ? "設定が完了しました" : "初期設定"}</h2><b class="sc-pct">${String(st.pct)}<small>%</small></b></div>
         <div class="sc-gauge">${STEPS.map((x, i) => html`<button type="button" class="sc-step-chip" data-step="${x.id}" data-s="${stOf(i)}" aria-current="${i === st.now ? "step" : "false"}"${st.done[i] ? KN.util.raw(` aria-label="${x.label}・完了"`) : ""}><span>${x.label.split("の").flatMap((w, k) => (k ? ["の", html`<wbr>`, w] : [w]))}</span></button>`)}</div>
-        ${end ? "" : html`<button type="button" class="btn btn-primary sc-ready-go">${s.label}を登録</button>`}
+        ${end ? "" : html`<div class="sc-ready-b"><button type="button" class="btn btn-soft sc-ready-later">あとで</button><button type="button" class="btn btn-primary sc-ready-go">${s.label}を登録</button></div>`}
       </section>
     `);
     el.addEventListener("click", (e) => {
+      if (e.target.closest(".sc-ready-later")) { KN.motion.fire("select"); mark({ later: true }); return; }
       const b = e.target.closest("[data-step], .sc-ready-go");
       if (b) open(b.dataset.step || s.id);
     });
@@ -230,23 +236,44 @@
     return { el, save: () => true };
   }
 
-  /** 実家の段：家の名前と、この家の人一人。 */
+  /* 実家の人の続柄（自分・妻から見て）。記録は人の紙と同じ relations（「相手は この人の kind」）と性別。 */
+  const KIN = [["father", "父", "child", "male"], ["mother", "母", "child", "female"], ["brother", "兄弟", "sibling", "male"], ["sister", "姉妹", "sibling", "female"]]
+    .map(([id, label, kind, sex]) => ({ id, label, kind, sex }));
+
+  /** 実家の段：家の名前と、この家の人（名前と続柄）。 */
   function houseForm(owner) {
     const P = L().list("people"), H = L().list("households"), h = H.find((x) => x.owner === owner) || null;
-    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`家族の<wbr>名前`, "js-p", "", "")}</div>`);
+    const el = node(html`<div class="sc-step-form">${field("家の名前", "js-h", "", "")}${field(html`家族の<wbr>名前`, "js-p", "", "")}<div class="sc-kin-pick"></div></div>`);
     const $ = (s) => el.querySelector(s);
     if (h) $(".js-h").value = h.name || "";
     const inside = h ? P.filter((p) => p.householdId === h.id) : [];
     if (inside.length) $(".js-p").placeholder = inside.map((p) => p.displayName).join("・");
+    /* 続柄の札：打った名ごとに一列。前に入れた人は、まだつながりの無い人だけ。自分（妻）がまだ居なければ結ぶ相手が無いので出さない。 */
+    const root = family(P)[owner], G = KN.social.graph(P), bare = root ? inside.filter((p) => !(G.g.get(p.id) || []).length) : [];
+    const kin = new Map(), names = () => KN.socialIo.splitNames($(".js-p").value.replace(/[・･]/g, "、"));
+    const tie = (key) => { const k = KIN.find((x) => x.id === kin.get(key)); return k ? { sex: k.sex, relations: [{ toPersonId: root.id, kind: k.kind }] } : {}; };
+    function paintKin() {
+      if (!root) return;
+      const rows = [...bare.map((p) => [p.id, p.displayName]), ...names().map((n) => [`+${n}`, n])];
+      $(".sc-kin-pick").replaceChildren(...rows.map(([key, name]) => {
+        const r = node(html`<div data-kin="${name}"><span class="sc-kin-name">${name}</span><div class="js-k"></div></div>`), host = r.querySelector(".js-k");
+        const chips = () => KN.ui.chipRow(host, KIN, { activeId: kin.get(key) || null, onPick: (id) => { if (kin.get(key) === id) kin.delete(key); else kin.set(key, id); KN.motion.fire("select"); chips(); } });
+        chips();
+        return r;
+      }));
+    }
+    $(".js-p").addEventListener("input", paintKin);
+    paintKin();
     async function save() {
-      const name = $(".js-h").value.trim(), who = $(".js-p").value.trim();
-      if (!name && !who) return true;
+      const name = $(".js-h").value.trim(), who = names();
+      if (!name && !who.length) return true;
       if (!name) { $(".js-h").focus(); return false; }
       const r = h ? { use: h } : await sameOr("households", { name });
       if (!r) return false;
       const id = h ? (name !== h.name && L().update("households", h.id, { name }), h.id) : r.use ? L().update("households", r.use.id, { owner }).id : L().add("households", { name, region: L().settings().region, owner, ...r.more }).id;
-      for (const n of KN.socialIo.splitNames(who.replace(/[・･]/g, "、"))) {
-        const one = { displayName: n, householdId: id }, q = await sameOr("people", one);
+      for (const p of bare) if (kin.has(p.id)) { const k = tie(p.id); L().update("people", p.id, { relations: [...(Array.isArray(p.relations) ? p.relations : []), ...k.relations], ...(p.sex ? {} : { sex: k.sex }) }); }
+      for (const n of who) {
+        const one = { displayName: n, householdId: id, ...tie(`+${n}`) }, q = await sameOr("people", one);
         if (q && q.use) KN.socialSame.into("people", q.use, one); else if (q) L().add("people", { ...one, ...q.more });
       }
       KN.motion.fire("save");

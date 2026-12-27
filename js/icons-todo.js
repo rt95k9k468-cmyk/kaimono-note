@@ -854,6 +854,9 @@
   /* 短い言葉を中に隠している、別の語。引く前に外す（スマイル＝マイル、ドローン＝ローン、昼休み＝休み）。 */
   const HIDE = /スマイル|ドローン|クローン|プラットフォーム|ショートカット|[昼中夏冬春秋長]休み/g;
 
+  /* 学校の長い休み。ほかの言葉（「夏休みの宿題」）が無いときだけ、季節の絵。 */
+  const LONG = [["冬休み", "do-snow"], ["夏休み", "sea"], ["春休み", "do-flower"]];
+
   function scan(flat, f) {
     for (const [k, key, short, kata] of flat) {
       if (k instanceof RegExp ? k.test(f.text) : place(f, k, isWord, short, kata) >= 0) return key;
@@ -878,7 +881,7 @@
     const title = raw.replace(HIDE, "・"), f = KN.util.foldRuns(title);
     if (!f.text) return "";
     return scan(FIRST, f) || KN.productIcons.findKey(title, goodsPlace)
-      || LATER.reduce((hit, flat) => hit || scan(flat, f), "");
+      || LATER.reduce((hit, flat) => hit || scan(flat, f), "") || (LONG.find(([w]) => raw.includes(w)) || ["", ""])[1];
   }
 
   /** 名前が指す絵。名前でなければ ""。 */

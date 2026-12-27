@@ -3055,7 +3055,7 @@
   /** from〜to に掛かる、またがるもの（始まりの順）：daily のまたがる予定と、social の帰省・旅行（data-id が無いので運べない）。 */
   const bandsOn = (from, to, all) => [
     ...all.filter((t) => t.endDay && t.due && !t.archived && (!t.done || t.kind === "event") && t.due <= to && t.endDay >= from)
-      .map((t) => ({ id: t.id, title: t.title, art: tileArt(t), from: t.due, to: t.endDay, cls: "js-open", attrs: html`data-id="${t.id}"` })),
+      .map((t) => ({ id: t.id, title: t.title, art: lineArt(t), from: t.due, to: t.endDay, cls: "js-open", attrs: html`data-id="${t.id}"` })),
     ...(KN.socialDaily && !workOnly ? KN.socialDaily.spans(from, to) : [])
       .map((x) => ({ ...x, art: silOf({ title: x.title }) ? tlMark({ title: x.title }) : icon(x.icon), cls: "is-social js-social", attrs: html`data-sid="${x.id}"` })),
   ].sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
@@ -3560,7 +3560,7 @@
   function wholeLine(whole, day) {
     const el = node(html`<div class="tl-whole"><span class="tl-whole-h">終日</span><ul></ul></div>`), ul = el.querySelector("ul");
     whole.forEach((t) => {
-      const li = node(html`<li class="tl-row is-whole" data-todo-id="${t.id}" data-flip="${t.id}"><span class="tl-ico" aria-hidden="true">${tileArt(t)}</span><button
+      const li = node(html`<li class="tl-row is-whole" data-todo-id="${t.id}" data-flip="${t.id}"><span class="tl-ico" aria-hidden="true">${lineArt(t)}</span><button
         type="button" class="tl-open"><span class="item-name">${t.title}</span>${t.endDay ? html`<span class="tl-until">〜${md(t.endDay)}</span>` : ""}</button></li>`);
       KN.ui.holdMenu(li);   // 運ばないので、長押しの小窓は自分で受ける
       ul.append(wireRow(li, t, day, false));
@@ -5892,6 +5892,9 @@
     const ch = silOf(t) || t.icon ? "" : (String(t.title || "").match(/[\p{L}\p{N}]/u) || [""])[0];
     return ch ? html`<span class="tl-ch">${ch}</span>` : tlMark(t);
   }
+
+  /** 題の横に並ぶ絵（終日の一行・週の帯）。頭の一字は題の続きに読めるので、引けない題は予定の絵。 */
+  function lineArt(t) { return silOf(t) || t.icon ? tlMark(t) : icon("calendar"); }
 
   /** 狭い升の題は文節で折る（「保険の書類を出／す」と一字だけ落とさない）。折り目は「を」のあとと、かなから漢字・カナ・英数へ移る所（「お風呂」「りんご狩り」の中では折らない）。 */
   const foldTitle = (s) => KN.util.phrases(s).map((x, i) => html`${i ? KN.util.raw("<wbr>") : ""}${x}`);

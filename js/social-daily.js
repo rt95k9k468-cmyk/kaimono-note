@@ -236,13 +236,13 @@
       const s = every.find((e) => P.occasionOf(e) && P.giftsOf(e).some((g) => g.id === m.xs[0].id));
       if (s) { m.id = `gifts|${key}`; byKey.set(m.id, { kind: "due", date: key.slice(0, 10), s, items: [{ s, done: false }], by: "" }); }
     }
-    for (const xs of out.values()) for (const m of xs) m.name = `${m.names.slice(0, 2).join("・")}${m.names.length > 2 ? ` ほか${m.names.length - 2}人` : ""}`;
+    for (const xs of out.values()) for (const m of xs) { const ns = m.names.filter((n) => !m.title.includes(n)); m.name = `${ns.slice(0, 2).join("・")}${ns.length > 2 ? ` ほか${ns.length - 2}人` : ""}`; }   // 題が言う名は足さない
     for (const b of bs) {
       const id = `${b.kind}|${b.s.key}`, many = b.items.length > 1, title = many ? S().bundleSay(b).title : b.s.title;
       if (b.kind !== "prep" && twice(title, b.date, "", b.items.map((x) => x.s.personId).filter(Boolean))) continue;
       byKey.set(id, b);
       if (!out.has(b.date)) out.set(b.date, []);
-      out.get(b.date).push({ kind: b.kind, title, name: many ? "" : b.s.name || "", icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done && !wait.has(b), s: b.s, b, id });
+      out.get(b.date).push({ kind: b.kind, title, name: many || title.includes(b.s.name || "") ? "" : b.s.name, icon: icoOf(KN.socialFace.kind(b.s)), time: "", done: b.done && !wait.has(b), s: b.s, b, id });
     }
     /* 準備：行事ごとに次の一件だけ。行事の日そのものの準備は、行事の升があればそちらが言う。 */
     const days = new Set(bs.filter((b) => b.kind === "due").flatMap((b) => b.items.map((x) => `${x.s.key}|${b.date}`)));
