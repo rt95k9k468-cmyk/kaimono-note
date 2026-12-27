@@ -71,9 +71,9 @@ async function schedule(c) {
   const calm = await page.evaluate(() => {
     const li = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-tile.is-at.is-live"); if (!li) return "無い";
     const i = document.createElement("i"), v = (n) => { i.style.color = `var(${n})`; return getComputedStyle(i).color; }; li.append(i);
-    const s = getComputedStyle(li.querySelector(".tl-item")), r = [s.backgroundColor === v("--c-primary-soft"), s.boxShadow.includes(v("--c-primary-fill"))].join(); i.remove(); return r;
+    const s = getComputedStyle(li.querySelector(".tl-item")), ink = v("--c-primary-fill"), r = [s.backgroundColor === v("--c-sheet"), s.backgroundImage.includes(ink) && s.backgroundSize === "100% 78px", s.boxShadow === `${ink} 0px 0px 0px 2px inset`].join(); i.remove(); return r;
   });
-  c.check("スケジュール：最中も塗らない（長さのぶん広い面になる）。薄い地に、塗りの色の縁", calm === "true,true", calm);
+  c.check("スケジュール：最中の塗りは升ひとつぶん（78px）まで、残りは紙に枠（片側だけの帯は付けない）", calm === "true,true,true", calm);
   c.check("スケジュール：時刻の無い用事は、その下に升のまま。空きは言わない", ["洗濯", "母に"].every((t) => !T(r1, t).at && T(r1, t).y >= 540 && T(r1, t).h > 80) && !r1.free && r0.free, JSON.stringify(r1.tiles));
   c.check("スケジュール：重なる用事は列に。字の行は途中で切れず、長い題は「…」。丸はどれにも", T(r1, "電話を").x >= T(r1, "打ち合わせ").x + T(r1, "打ち合わせ").w && T(r1, "電話を").short
     && r1.tiles.filter((x) => x.at).every((x) => !x.cut && x.over <= 0 && x.check && x.dots === "ellipsis"), JSON.stringify(r1.tiles));

@@ -116,7 +116,7 @@ for (const k of new Set([...sys.keys(), ...own.keys()])) {
 t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない", !diff.length, diff.slice(0, 5).join("\n      "));
 
 /* 選んだ駒は墨（--c-sel＝字の色）。刷る駒（保存・＋。--c-primary-fill）は、どの面・どの刷り色でも隣の無彩の駒
-   （--c-surface-2）から 3 以上離れる。刷り色の行（--a-f・--a-p・--a-np）は base.css から。 */
+   （--c-surface-2）から 3 以上離れる。刷り色の行（--a-f・--a-p・--a-nf・--a-np）は base.css から。 */
 {
   const lum = (hex) => { const c = /^#([0-9a-f]{6})$/i.exec(hex); if (!c) return NaN;
     return [0, 2, 4].map((i) => parseInt(c[1].slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
@@ -130,24 +130,27 @@ t.check("暗い面の @media と [data-theme=\"dark\"] が一行も違わない"
     const v = (n) => (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(m[3]) || [])[1], id = m[1] + (m[2] ? ":" + m[2] : "");
     const f = v("f") || v("p");
     light.forEach((k) => { if (ratio(f, k) < 3) low.push(`${id} ${f}/${k} ${ratio(f, k)}`); });
-    dark.forEach((k) => { if (ratio(v("np"), k) < 3) low.push(`${id} 暗 ${v("np")}/${k} ${ratio(v("np"), k)}`); });
+    const nf = v("nf") || v("np");
+    dark.forEach((k) => { if (ratio(nf, k) < 3) low.push(`${id} 暗 ${nf}/${k} ${ratio(nf, k)}`); });
   }
   t.check("刷る駒は、どの刷り色でも無彩の駒から 3 以上離れる", keys.length > 3 && !low.length, low.slice(0, 5).join(" ") || `面 ${keys.length}`);
 
-  /* 曜日の七色：原色を使わない・広い面ほど淡く（docs/look.md）。鮮やかさ（OKLCH の C）の上限と、塗りの明るさが七つで揃うこと。 */
+  /* 曜日の七色（docs/look.md「原色も、AI じみた揃い方もしない」）：鮮やかさ（OKLCH の C）の上限、塗りの深さが揃いすぎない、紫が藤色（h 270〜312）へ寄らない。 */
   const lc = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
     const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s)];
+    const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, q = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(a, q), (Math.atan2(q, a) * 180 / Math.PI + 360) % 360];
   };
-  const CAP = { p: 0.07, g: 0.08, f: 0.055, s: 0.015, np: 0.055, ns: 0.02 }, over = [], tone = [];
+  const CAP = { p: 0.082, g: 0.088, f: 0.07, s: 0.015, np: 0.058, nf: 0.07, ns: 0.02 }, over = [], tone = [];
   const days = [...base.matchAll(/:root\[data-accent="(d[0-6])"\], [^{]*\{([^}]*)\}/g)];
   days.forEach(([, id, body]) => Object.keys(CAP).forEach((n) => {
-    const hex = (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(body) || [])[1], [L, C] = hex ? lc(hex) : [NaN, NaN];
-    if (!(C <= CAP[n])) over.push(`${id} --a-${n} ${hex} ${C.toFixed(3)}>${CAP[n]}`);
+    const hex = (new RegExp(`--a-${n}:\\s*(#[0-9a-f]{6})`, "i").exec(body) || [])[1], [L, C, h] = hex ? lc(hex) : [NaN, NaN, NaN];
+    if (!(C <= CAP[n])) over.push(`${id} --a-${n} ${hex} 鮮やかさ ${C.toFixed(3)}>${CAP[n]}`);
+    if (C > 0.02 && h > 270 && h < 312) over.push(`${id} --a-${n} ${hex} 藤色 h${Math.round(h)}`);
     if (n === "f") tone.push(L);
   }));
-  t.check("曜日の七色は原色を使わない（鮮やかさの上限・塗りの明るさが揃う）", days.length === 7 && !over.length && Math.max(...tone) - Math.min(...tone) <= 0.02,
+  t.check("曜日の七色：原色を使わない・藤色へ寄せない・塗りの深さを一律に揃えない", days.length === 7 && !over.length && Math.max(...tone) - Math.min(...tone) >= 0.05,
     over.slice(0, 4).join(" ") || tone.map((x) => x.toFixed(3)).join(" "));
 }
 

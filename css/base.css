@@ -32,7 +32,7 @@
   --c-text:        #15171a;
   --c-text-2:      #4c5056;
   --c-text-3:      #666a71;
-  --c-text-on:     #ffffff;   /* 塗りの上の字。白、暗い面は地の黒 */
+  --c-text-on:     #ffffff;   /* --c-primary-fill の上の字だけ（ほかの地には乗せない） */
 
   --c-border:      #e4e6ea;
   --c-border-2:    #b7bcc4;
@@ -52,7 +52,7 @@
   --c-ink-3:       color-mix(in srgb, var(--c-fig) 30%, var(--c-bg));
   --c-ink-4:       color-mix(in srgb, var(--c-fig) 13%, var(--c-bg));
   --c-now:         var(--c-fig);   /* いまの線 */
-  --c-sun:         #8e4d56;   /* 日曜・祝日 */
+  --c-sun:         #894a4b;   /* 日曜・祝日 */
   --c-sat:         #446786;
 
   /* --- 役目の名前は残し、値は一色から引く --- */
@@ -435,7 +435,7 @@
     --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
     --c-border: #282b30; --c-border-2: #4a4f57;
     --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
-    --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e09ca4; --c-sat: #96b8d9;
+    --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e0a1a0; --c-sat: #96b8d9;
     --c-danger: #ea8d8c; --c-danger-soft: #3f1a1b; --c-warn: #f0b65a;
     --push-shadow: -1px 0 0 rgba(255, 255, 255, .12), -14px 0 28px rgba(0, 0, 0, .5);
     --shadow-2: 0 0 0 1px rgba(255, 255, 255, .1), 0 12px 32px rgba(0, 0, 0, .6); --shadow-3: 0 0 0 1px rgba(255, 255, 255, .08), 0 -6px 40px rgba(0, 0, 0, .6);
@@ -447,7 +447,7 @@
   --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
   --c-border: #282b30; --c-border-2: #4a4f57;
   --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
-  --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e09ca4; --c-sat: #96b8d9;
+  --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e0a1a0; --c-sat: #96b8d9;
   --c-danger: #ea8d8c; --c-danger-soft: #3f1a1b; --c-warn: #f0b65a;
   --push-shadow: -1px 0 0 rgba(255, 255, 255, .12), -14px 0 28px rgba(0, 0, 0, .5);
   --shadow-2: 0 0 0 1px rgba(255, 255, 255, .1), 0 12px 32px rgba(0, 0, 0, .6); --shadow-3: 0 0 0 1px rgba(255, 255, 255, .08), 0 -6px 40px rgba(0, 0, 0, .6);
@@ -1385,18 +1385,19 @@ a { color: var(--c-primary); }
 
    既定は「曜日」：見ている日の曜日の字が、そのまま色になる（d0＝日・祝日 〜 d6＝土。js/app.js の applyInk が付ける）。
    土日は暦の約束どおり青と赤。一行に、明るい面の 字（--a-p）・線と図（-g）・塗り（-f）・塗りの上の字（-o）・薄い地（-s）・
-   その上の字（-i）と、暗い面の 字と塗り（-np）・薄い地（-ns）・その上の字（-ni）。-g・-f・-o が無い色は字の色と白。
-   **原色を使わない・広い面ほど淡く**：七つとも同じ明るさと鮮やかさのくすみ色（上限は tests/look-tokens.js）。どれも字は 4.5・線は 3 以上（tests/attire.js）。
+   その上の字（-i）と、暗い面の 字と線（-np）・塗り（-nf）・塗りの上の字（-no）・薄い地（-ns）・その上の字（-ni）。
+   -g・-f・-o・-nf・-no が無い色は、字の色を塗って、字は白（暗い面は墨）。
+   **原色も、AI じみた揃い方もしない**（docs/look.md）：くすませるが、深さと鮮やかさは色ごとに変える。紫は藤色でなく赤みの葡萄。どれも字は 4.5・線は 3 以上（tests/attire.js）。
    ========================================================= */
 /* data-ink … 頁とは別の日を言う数字（これからの二週間・social の日付）は、その日の曜日の色で刷る（util.js の inkOf）。「曜日」のときだけ。 */
-:root[data-accent^="d"] [data-ink] { --a-g: initial; --a-f: initial; --a-o: initial; }
-:root[data-accent="d1"], :root[data-accent^="d"] [data-ink="1"] { --a-p: #5d5576; --a-g: #726991; --a-f: #706a84; --a-s: #efeef4; --a-i: #49435e; --a-np: #aba4c2; --a-ns: #28272d; --a-ni: #d5d1e4; }  /* 月：藤鼠 */
-:root[data-accent="d2"], :root[data-accent^="d"] [data-ink="2"] { --a-p: #77503d; --a-g: #92644d; --a-f: #856758; --a-s: #f5edea; --a-i: #5f3f30; --a-np: #c3a190; --a-ns: #2d2623; --a-ni: #e4d0c6; }  /* 火：利休茶 */
-:root[data-accent="d3"], :root[data-accent^="d"] [data-ink="3"] { --a-p: #386368; --a-g: #467a80; --a-f: #567579; --a-s: #eaf1f1; --a-i: #2b4e52; --a-np: #8eb1b5; --a-ns: #21292a; --a-ni: #c1dadc; }  /* 水：錆浅葱 */
-:root[data-accent="d4"], :root[data-accent^="d"] [data-ink="4"] { --a-p: #45634d; --a-g: #567a5f; --a-f: #5f7564; --a-s: #ebf1ec; --a-i: #364e3c; --a-np: #98b19d; --a-ns: #232925; --a-ni: #c8d9cc; }  /* 木：木賊 */
-:root[data-accent="d5"], :root[data-accent^="d"] [data-ink="5"] { --a-p: #6c5832; --a-g: #846c3f; --a-f: #7c6c51; --a-s: #f2efe8; --a-i: #554526; --a-np: #b8a788; --a-ns: #2b2721; --a-ni: #ddd3c2; }  /* 金：岩井茶 */
-:root[data-accent="d6"], :root[data-accent^="d"] [data-ink="6"] { --a-p: #415e78; --a-g: #517493; --a-f: #5b7185; --a-s: #ebf0f5; --a-i: #334a5f; --a-np: #94adc3; --a-ns: #23282d; --a-ni: #c7d6e5; }  /* 土：舛花 */
-:root[data-accent="d0"], :root[data-accent^="d"] [data-ink="0"] { --a-p: #794c54; --a-g: #945e68; --a-f: #876469; --a-s: #f5edee; --a-i: #603c42; --a-np: #c59da3; --a-ns: #2d2526; --a-ni: #e5ced1; }  /* 日・祝日：葡萄鼠 */
+:root[data-accent^="d"] [data-ink] { --a-g: initial; --a-f: initial; --a-o: initial; --a-nf: initial; --a-no: initial; }
+:root[data-accent="d1"], :root[data-accent^="d"] [data-ink="1"] { --a-p: #6c4f70; --a-g: #795a7d; --a-f: #715a74; --a-s: #f3eef4; --a-i: #534055; --a-np: #b99fbc; --a-nf: #7c6680; --a-no: #f3f4f5; --a-ns: #292529; --a-ni: #ddcfdf; }  /* 月：葡萄鼠 */
+:root[data-accent="d2"], :root[data-accent^="d"] [data-ink="2"] { --a-p: #7a4f38; --a-g: #8f5f47; --a-f: #84604d; --a-s: #f6eeeb; --a-i: #5d4031; --a-np: #c79f8c; --a-nf: #8b6754; --a-no: #f3f4f5; --a-ns: #2b2522; --a-ni: #e3d0c6; }  /* 火：栗皮 */
+:root[data-accent="d3"], :root[data-accent^="d"] [data-ink="3"] { --a-p: #2f646b; --a-g: #3d757c; --a-f: #457075; --a-s: #eaf2f3; --a-i: #2c4e52; --a-np: #86b2b8; --a-nf: #4b757b; --a-no: #f3f4f5; --a-ns: #212829; --a-ni: #c1dadd; }  /* 水：鉄御納戸 */
+:root[data-accent="d4"], :root[data-accent^="d"] [data-ink="4"] { --a-p: #486442; --a-g: #5b7954; --a-f: #5d7358; --a-s: #edf2ec; --a-i: #3c4e38; --a-np: #99b194; --a-nf: #5e7559; --a-no: #f3f4f5; --a-ns: #242823; --a-ni: #ccd9c9; }  /* 木：松葉鼠 */
+:root[data-accent="d5"], :root[data-accent^="d"] [data-ink="5"] { --a-p: #6f5723; --a-g: #8c723b; --a-f: #867249; --a-s: #f3f0e9; --a-i: #554525; --a-np: #baa782; --a-nf: #806c44; --a-no: #f3f4f5; --a-ns: #292621; --a-ni: #dcd3c1; }  /* 金：金茶鼠 */
+:root[data-accent="d6"], :root[data-accent^="d"] [data-ink="6"] { --a-p: #385e81; --a-g: #3e668c; --a-f: #426281; --a-s: #ecf1f6; --a-i: #304a63; --a-np: #8eadcb; --a-nf: #51718f; --a-no: #f3f4f5; --a-ns: #23272b; --a-ni: #c7d6e5; }  /* 土：縹 */
+:root[data-accent="d0"], :root[data-accent^="d"] [data-ink="0"] { --a-p: #824748; --a-g: #915252; --a-f: #865353; --a-s: #f6eeee; --a-i: #633b3b; --a-np: #ca9c9b; --a-nf: #946161; --a-no: #f3f4f5; --a-ns: #2b2524; --a-ni: #e5cecd; }  /* 日・祝日：小豆 */
 :root[data-accent="orange"] { --a-p: #bf4128; --a-s: #f9e6df; --a-i: #8e2e1b; --a-np: #ee8468; --a-ns: #46261d; --a-ni: #f6b29f; }  /* 朱 */
 :root[data-accent="blue"]    { --a-p: #2b5a8c; --a-s: #dfe8f2; --a-i: #1e4268; --a-np: #8db5e2; --a-ns: #1f3147; --a-ni: #b9d2ee; }  /* 藍 */
 :root[data-accent="green"]   { --a-p: #3f6b2f; --a-s: #e3ecd9; --a-i: #2c4d20; --a-np: #9cc487; --a-ns: #26351d; --a-ni: #c3dcb5; }  /* 松葉 */
@@ -1435,9 +1436,9 @@ a { color: var(--c-primary); }
   --c-ink: var(--a-p, #15171a); --c-fig: var(--a-g, var(--a-p, #15171a)); --c-primary-fill: var(--a-f, var(--a-p, #15171a)); --c-text-on: var(--a-o, #fff);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"])[data-accent], :root:not([data-theme="light"])[data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+  :root:not([data-theme="light"])[data-accent], :root:not([data-theme="light"])[data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-nf, var(--a-np, #f3f4f5)); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: var(--a-no, #0e0f11); }
 }
-:root[data-theme="dark"][data-accent], :root[data-theme="dark"][data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-np, #f3f4f5); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: #0e0f11; }
+:root[data-theme="dark"][data-accent], :root[data-theme="dark"][data-accent^="d"] [data-ink] { --c-primary: var(--a-np, #f3f4f5); --c-primary-soft: var(--a-ns, #2a2d32); --c-primary-ink: var(--a-ni, #f3f4f5); --c-primary-fill: var(--a-nf, var(--a-np, #f3f4f5)); --c-ink: var(--a-np, #f3f4f5); --c-fig: var(--a-np, #f3f4f5); --c-text-on: var(--a-no, #0e0f11); }
 [data-ink] { --c-ink-2: color-mix(in srgb, var(--c-fig) 58%, var(--c-bg)); --c-ink-3: color-mix(in srgb, var(--c-fig) 30%, var(--c-bg)); --c-ink-4: color-mix(in srgb, var(--c-fig) 13%, var(--c-bg)); }   /* 濃淡もその日の色から引き直す */
 
 /* ---- iPhone の「コントラストを上げる」（roadmap-seamless の N15 (b)・X19） ----
