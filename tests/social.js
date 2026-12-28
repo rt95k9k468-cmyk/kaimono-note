@@ -2504,13 +2504,48 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const sp7 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の店").kind);
-  t.check("行きたい所：空は一言、＋は「行きたい所を追加」、紙は 名前・種類・どこ・リンク・メモ",
-    sp0.empty === "行きたい所はありません" && sp0.fab === "行きたい所を追加" && spf === "名前,種類,場所,リンク,だれと,メモ", JSON.stringify({ sp0, spf }));
+  t.check("行きたい所：空は一言、＋は「行きたい所を追加」、紙は 名前・種類・部門・どこ・リンク・メモ",
+    sp0.empty === "行きたい所はありません" && sp0.fab === "行きたい所を追加" && spf === "名前,種類,部門,場所,リンク,だれと,メモ", JSON.stringify({ sp0, spf }));
   t.check("行きたい所：種類ごとの見出し（知らない種類は「ほか」）・リストの一覧の件数・丸で「行った」へ畳み・元に戻すで戻る・畳みの丸を外すと戻る",
     sp1.rows === "泊まる:試験の宿/その他:試験の店|行った:" && sp1.n === "2" && sp2.rows === "その他:試験の店|行った:試験の宿" && /^\d{4}-\d{2}-\d{2}$/.test(sp2.went)
     && sp3 === sp1.rows && sp4 === sp1.rows, JSON.stringify({ sp1, sp2, sp3, sp4 }));
   t.check("行きたい所：読み直しで残り、知らない種類は記録に残る（紙では「ほか」・保存しても書き換えない）。リンクの無い所に「開く」は無い",
     sp5 === "試験の宿|stay|架空温泉|https://example.com/s|試験のメモ|true/試験の店|未来の種類||||false" && sp6.kind === "other" && !sp6.open && sp7 === "未来の種類", JSON.stringify({ sp5, sp6, sp7 }));
+  /* 部門（テイクアウトだけ。欄 genre）：札で選ぶ・足す・外す、面は部門ごとの見出し、AI の 部門= */
+  await calm(page);
+  await page.click("#dock .js-new");
+  await calm(page);
+  const gn0 = await page.locator(".sheet .js-genre").isVisible();
+  await page.fill('.sheet [data-k="name"]', "試験の持ち帰り甲");
+  await page.click('.sheet .js-kind [data-id="takeout"]');
+  const gn1 = { seen: await page.locator(".sheet .js-genre").isVisible(), chips: await page.$$eval(".sheet .js-genres .chip[data-id]", (es) => es.map((e) => e.dataset.id).join()) };
+  await page.click('.sheet .js-genres [data-id="パン"]');
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  await page.click("#dock .js-new");
+  await calm(page);
+  await page.fill('.sheet [data-k="name"]', "試験の持ち帰り乙");
+  await page.click('.sheet .js-kind [data-id="takeout"]');
+  await page.click(".sheet .js-genre-add");
+  await calm(page);
+  await page.fill(".sheet .js-input", "試験の部門");
+  await page.press(".sheet .js-input", "Enter");
+  await calm(page);
+  const gn2 = await page.$eval(".sheet .js-genres [aria-pressed=true]", (e) => e.dataset.id);
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  await page.evaluate(() => KN.store.social.add("spots", { name: "試験の持ち帰り丙", kind: "takeout" }));
+  await calm(page);
+  const gn3 = await page.evaluate(() => [...document.querySelectorAll('#screen-social .sc-spots > .sc-part[aria-label^="テイクアウト"]')].map((e) => e.getAttribute("aria-label")).join("/"));
+  await page.click('#screen-social .sc-spots .sc-row:has-text("試験の持ち帰り甲") .sc-row-hit');
+  await calm(page);
+  await page.click('.sheet .js-genres [data-id="パン"]');
+  await page.click(".sheet .js-ok");
+  await calm(page);
+  const gn4 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の持ち帰り甲").genre);
+  const gn5 = await page.evaluate(() => KN.socialAi.parse(["【取り込み】", "+行きたい所 | 名前=試験の持ち帰り丁 | 種類=テイクアウト | 部門=惣菜部門", "【取り込み終わり】"].join("\n"), { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), holds: [], trips: [], ai: [] }).items.map((x) => x.fields.genre).join());
+  t.check("部門：テイクアウトだけに出る・札で選ぶ／足す／外す・部門ごとの見出し・AI の 部門=",
+    !gn0 && gn1.seen && gn1.chips.startsWith("バーガー,パン,惣菜") && gn2 === "試験の部門" && gn3 === "テイクアウト/テイクアウト・パン/テイクアウト・試験の部門" && gn4 === "" && gn5 === "惣菜", JSON.stringify({ gn0, gn1, gn2, gn3, gn4, gn5 }));
 
   /* ---------- リスト（上の札の5つ目・棚 lists。plan.md 取2）：一覧（行きたい所が頭）・＋で選ぶか新しい名前・済み・元に戻す・名前を直す・消す・読み直し ---------- */
   await page.evaluate(() => { const L = KN.store.social; L.add("lists", { list: "試験のお土産", text: "試験の菓子", memo: "試験の二箱" }); L.add("lists", { list: "試験の候補", text: "試験の本" });

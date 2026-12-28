@@ -192,12 +192,15 @@
     ["takeout", "テイクアウト", "snack"], ["other", "その他", "map-pin"]].map(([id, label, ico]) => ({ id, label, ico }));
   /** 知らない kind は記録に残したまま「ほか」として読む。 */
   const spotKind = (id) => SPOT_KINDS.find((k) => k.id === id) || SPOT_KINDS[5];
+  /** テイクアウトの部門（欄 genre）。下の三つと、自分で足した名。 */
+  const genresOf = () => [...new Set(["バーガー", "パン", "惣菜", ...L().list("spots").filter((x) => x.kind === "takeout").sort(byMade).map((x) => x.genre).filter(Boolean)])];
   const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
   function spotSheet(id, preset) {
     const d = (id && L().get("spots", id)) || { ...(preset || {}) };
-    let kind = d.kind || "play";
+    let kind = d.kind || "play", genre = d.genre || "";
     const f = (k, label, v, ty = "text") => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" type="${ty}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
     const body = node(html`<div class="sc-form">${f("name", "名前", d.name)}<div class="field"><span class="field-label">種類</span><div class="js-kind"></div></div>
+      <div class="field is-wrap js-genre"><span class="field-label">部門</span><div class="js-genres"></div></div>
       ${f("area", "場所", d.area)}${f("url", "リンク", d.url, "url")}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`), url = webUrl(d.url), who = whoField("だれと", d);
     body.querySelector('[data-k="memo"]').closest(".field").before(who.el);
@@ -207,10 +210,22 @@
       body.append(b);
     }
     if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
-    KN.socialWho.plates(body.querySelector(".js-kind"), SPOT_KINDS, { get: () => spotKind(kind).id, set: (k) => { kind = k; }, must: true });
-    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"), watch: () => String([...who.ids]), draft: () => ({ ...preset, kind, personIds: [...who.ids] }),
+    const genreField = body.querySelector(".js-genre");
+    const paintGenre = () => {
+      const names = genresOf();
+      if (genre && !names.includes(genre)) names.push(genre);
+      const row = KN.ui.chipRow(body.querySelector(".js-genres"), names.map((n) => ({ id: n, label: n })), { activeId: genre, onPick: (k) => { genre = k === genre ? "" : k; KN.motion.fire("select"); paintGenre(); } });
+      if (row.querySelector(".js-genre-add")) return;
+      const add = node(html`<button type="button" class="chip js-genre-add" aria-label="部門を追加">${icon("plus")}</button>`);
+      add.addEventListener("click", async () => { const v = String((await KN.ui.prompt({ title: "部門を追加", label: "名前" })) || "").trim(); if (v) { genre = v; paintGenre(); } });
+      row.append(add);
+    };
+    paintGenre();
+    genreField.hidden = spotKind(kind).id !== "takeout";
+    KN.socialWho.plates(body.querySelector(".js-kind"), SPOT_KINDS, { get: () => spotKind(kind).id, set: (k) => { kind = k; genreField.hidden = k !== "takeout"; }, must: true });
+    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"), watch: () => String([genre, ...who.ids]), draft: () => ({ ...preset, kind, genre, personIds: [...who.ids] }),
       read: () => { const name = $("name").value.trim(); if (!name) { $("name").focus(); return null; }
-        return who.read({ name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim() }); } });
+        return who.read({ name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim(), ...(kind === "takeout" ? { genre } : {}) }); } });
   }
   /** 行きたい所から作る予定（泊まる は帰省・旅行）。spotId を持たせる。 */
   const planFrom = (x) => {
@@ -257,9 +272,14 @@
     for (const k of SPOT_KINDS) {
       const xs = open.filter((x) => spotKind(x.kind).id === k.id);
       if (!xs.length) continue;
-      const sec = node(html`<section class="sc-part" aria-label="${k.label}"><h2 class="sc-h"><span>${k.label}</span></h2></section>`);
-      sec.append(listOf(xs.map(row)));
-      w.append(sec);
+      /* テイクアウトは部門ごとに分ける（部門の無い物が先）。 */
+      for (const g of k.id === "takeout" ? ["", ...genresOf()] : [null]) {
+        const ys = g === null ? xs : xs.filter((x) => (x.genre || "") === g), label = g ? `${k.label}・${g}` : k.label;
+        if (!ys.length) continue;
+        const sec = node(html`<section class="sc-part" aria-label="${label}"><h2 class="sc-h"><span>${label}</span></h2></section>`);
+        sec.append(listOf(ys.map(row)));
+        w.append(sec);
+      }
     }
     if (went.length) {
       const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った所</summary></details>`);
