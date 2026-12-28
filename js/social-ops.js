@@ -245,7 +245,7 @@
     S().withMenu(li, () => KN.socialMenus.spot(x));
     if (!went(x)) return F().dot(li, x.name, () => wentTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「行きたい所」に戻す">${icon("check")}</button>`);
-    b.addEventListener("click", () => wentTo(x, false));
+    b.addEventListener("click", () => { KN.motion.fire("uncheck"); wentTo(x, false); });
     li.append(b);
     return li;
   }
@@ -300,7 +300,7 @@
     S().withMenu(li, (el) => KN.socialMenus.listItem(x, el));
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
-    b.addEventListener("click", () => doneTo(x, false));
+    b.addEventListener("click", () => { KN.motion.fire("uncheck"); doneTo(x, false); });
     li.append(b);
     return li;
   }

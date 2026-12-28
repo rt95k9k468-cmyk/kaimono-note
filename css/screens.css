@@ -659,28 +659,22 @@
   .check:hover { border-color: var(--c-take); }
 }
 .check:active { scale: var(--press-dot); }
-/* iPhone で震わせる、見えないつまみ（motion.js の FEEL・C1）。押すもの
-   （button）にぴったり重ねる。見えなくても**描かれている**こと（opacity 0。
-   display:none は不可——WebKit は描かれていないつまみの指を受け取らない）。
-   z-index は、押すものの中の飾りや ::after（指の的）より上に置くため。
-   つまみは button の枠の中だけ。指の的を広げてある ::after（44px）までは
-   広げない——送る指が当たるところを、見えているものの中にとどめるので
-   （motion.js の但し書き）。広げた的を押したときは、動くが震えない。 */
-.feel-switch {
-  position: absolute;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  margin: 0; padding: 0;
-  opacity: 0;
-  z-index: 1;
+/* iPhone で震わせる、見えないつまみ（js/feel.js）。押すものにぴったり重なる入れ物の中に、ずっと幅の広いつまみ（指が少しずれても
+   真ん中をまたがない。置き場は feel.js の LEFT・RIGHT）。見えなくても**描かれている**こと（opacity 0。display:none は不可——WebKit は
+   描かれていないつまみの指を受け取らない）。pointer-events は書かない：押せない釦では、つまみも押せない。 */
+:where([feel]) { position: relative; }
+feel-pad {
+  position: absolute; inset: 0; z-index: 1;
+  overflow: clip;
   border-radius: inherit;
+  opacity: 0;
+  direction: ltr;
 }
-/* 済ませる丸は、縁（1.5px）が見えている輪そのもの。縁まで覆う。 */
-.check > .feel-switch {
-  top: -1.5px; left: -1.5px;
-  width: calc(100% + 3px); height: calc(100% + 3px);
-  border-radius: var(--r-full);
-}
+.feel-switch { position: absolute; top: 0; left: -1000px; width: 4000px; max-width: none; height: 100%; margin: 0; padding: 0; }
+.check > feel-pad { inset: -1.5px; border-radius: var(--r-full); }   /* 済ませる丸は、縁（1.5px）が見えている輪そのもの */
+/* 触れているあいだだけ、指の下に居る透明な label と、その中へ入れるつまみ。 */
+.feel-tap { position: absolute; z-index: 2; display: block; width: 32px; height: 32px; margin: 0; padding: 0; }
+.feel-tick { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
 .check[aria-checked="true"] { background: var(--c-primary-fill); border-color: var(--c-primary-fill); }
 .check[aria-checked="true"] svg { opacity: 1; transform: scale(1); }
 /* ---- ✓は描かれる（2026年9月29日）----

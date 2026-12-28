@@ -26,10 +26,9 @@
    速さは css/base.css の --m-* を読みます。JS 側に数字を二重に持つと、
    いつか必ず片方だけ直されるので、**CSS を唯一の出どころ**にします。
 
-   震えについて：iOS の Safari は navigator.vibrate を持ちません。それでも
-   呼ぶ形を残すのは、ここが将来ネイティブへ移ったときに UIFeedbackGenerator
-   へ差し替える一点になるからです。呼び出し側を書き換えずに済みます。
-   iPhone では、主な押すものだけ別の手で震わせます（下の FEEL）。
+   震えについて：iOS の Safari は navigator.vibrate を持ちません。iPhone の
+   震えは js/feel.js が引き受けます。頼む形はどの端末でも同じ（util.js の
+   haptic() か、ここの fire()）で、呼び出し側は端末を見ません。
    ========================================================= */
 (function () {
   "use strict";
@@ -41,7 +40,8 @@
      ms   … 震えの長さ。強さは指定できないので、長さで軽重を表します。
      cls  … その間だけ付ける class（css/components.css の .is-m-* ）。
      tok  … 長さを読む CSS 変数の名前。
-     snd  … 鳴らす音（下の SOUNDS）。震えの届かない出来事だけ（docs/motion.md の「手ざわりの表」）。 */
+     snd  … 鳴らす音（下の SOUNDS）。震えの届かない出来事だけ（docs/motion.md の「手ざわりの表」）。
+     hush … iPhone では震わせない。移るだけの拍（iPhone は、払ってめくった拍を震わせられない。釦だけ震えるとちぐはぐ）。 */
   const EVENTS = {
     press:      { ms: 0,  cls: null,          tok: "--m-press" },
     check:      { ms: 12, cls: "is-m-check",  tok: "--m-check" },
@@ -56,7 +56,7 @@
     save:       { ms: 12, cls: null,          tok: "--m-check" },
     sheetOpen:  { ms: 0,  cls: null,          tok: "--m-sheet-open" },
     sheetClose: { ms: 0,  cls: null,          tok: "--m-sheet-close" },
-    nav:        { ms: 4,  cls: null,          tok: "--m-nav" },
+    nav:        { ms: 4,  cls: null,          tok: "--m-nav",     hush: true },
     number:     { ms: 0,  cls: "is-m-number", tok: "--m-number" },
     /* 押された絵が、一度だけその絵らしく応える（席の絵・歯車）。震えは
        席を移る nav が受け持つので、ここでは鳴らしません（二度鳴ると重い）。 */
@@ -223,7 +223,8 @@
   }
 
   function buzz(spec) {
-    if (!navigator.vibrate) return;
+    if (!spec.pattern && !spec.ms) return;
+    if (!navigator.vibrate) { if (!spec.hush) KN.feel.pulse(); return; }     // iPhone（js/feel.js。ほかの端末では何もしない）
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;   // まだ触れていない頁（util の haptic と同じ）
     try {
       if (spec.pattern) navigator.vibrate(spec.pattern);
@@ -234,8 +235,8 @@
   /* ---------------------------------------------------------------
      音（docs/motion.md の「手ざわりの表」・N6）
 
-     iPhone の Safari は震えを出せず、下の FEEL のつまみも押すものにしか重ねられません。
-     回す・持ち上げる・置くには、震えの代わりに短い音を返します。鳴らすのは fire() だけ
+     回す・持ち上げる・置くには、短い音も返します（iPhone の震えは、指が触れている
+     あいだしか出せません。勢いで回るドラムと、置いた拍には届かない）。鳴らすのは fire() だけ
      ——EVENTS の snd を持つ行からだけです（tests/feel-sound.js が見張る）。
 
      音の場は ambient——消音スイッチで黙り、流れている音楽も止めない。音は一度だけ作って
@@ -327,163 +328,6 @@
       src.connect(g).connect(actx.destination);
       src.start();
     } catch (_) {}
-  }
-
-  /* ---------------------------------------------------------------
-     iPhone で、主な押すものを震わせる（docs/motion.md の C1）
-
-     iOS 18 から、Safari の `<input type="checkbox" switch>`（切り替えの
-     つまみ）は、**指で押されて**切り替わるときに端末を軽く震わせます。
-
-     **押したことにする（`label.click()`）では震えません。** WebKit は click が本物か
-     （isTrusted）を見ていて、本物でない切り替えでは震わせない
-     （CheckboxInputType.cpp の willDispatchClick → `state.trusted` のときだけ
-     performSwitchVisuallyOnAnimation）。
-
-     だから、**指が本当にそのつまみを押す**ようにします。押すもの（button）の
-     中に、見えないつまみを同じ大きさで重ねる。指はつまみを押し（震える）、
-     その click は button へ上がって、いつもの動きが走ります。
-
-     **どれに重ねるかは、下の FEEL の一覧だけが決めます。** 画面に出てきた
-     ものへ、見張り（MutationObserver）が付けて回ります——画面ごとに呼ぶと、
-     組み直しのたびに付け忘れが生まれるので。
-
-     一覧に入れないもの（入れると壊れるもの）：
-     ・**送る面の上の広いもの**（行・カード・札の並び）。iPhone は、つまみの
-       上で始まった指を「つまみを動かす」と受け取り、画面を送りません
-       （WebKit は touchstart を自分で受け取る＝defaultHandled）。小さな丸や
-       ★のように、送る指がめったに乗らないものだけ。
-     ・**押したまま滑らせるもの**（下の帯の席・掴み手・並べ替え）。つまみは
-       指を離した場所に関係なく「押した」と受け取るので、「席の外で離せば
-       変わらない」が崩れる。
-     ・**a 要素**（リンク）。中のつまみが押されると、リンクのほうは開かない
-       （一度の click で動くのは、いちばん内側の一つだけ）。
-     ・**form の送信ボタン**（type="submit" で form を持つもの）。同じ理由で、
-       送信が起きなくなる（商品の紙の値段の「追加」がこれ）。一覧の書き方に
-       かかわらず、付けるときに外します。
-
-     ・重ねるのは Apple の指で触る端末で、navigator.vibrate が無いときだけ。
-       ほかの端末の DOM は変えません（そちらは上の buzz が震わせる）。
-     ・つまみは読み上げにも Tab にも出しません（button がそれを持つ）。
-     ・見えない（opacity 0）が**描かれている**こと——WebKit は描かれていない
-       つまみの指を受け取らないので、display:none や head の中では震えない。
-     ・押せない button（disabled）は `pointer-events: none` を子へ継ぐので、
-       つまみも押されない（震えない）。
-     ・一度の指で click が二度来ても、button へは一度だけ渡します（指を
-       置いた回数で数えるので、数字キーの速い連打は落としません）。
-     ・持ち上げて「置いた」、払って「閉じた」は震わせられません。そこには
-       指で押すつまみが無いので。
-     --------------------------------------------------------------- */
-  const FEEL = [
-    "button.check",        // 済ませる（やること・手順・買うもの）
-    "button.fav",          // ★ 今回買う
-    "button.btn-primary",  // 保存・追加・記録する（紙の足もと・確かめの紙）
-    "button.btn-danger",   // 消す・置き換える（確かめの紙）
-    "button.add-fab",      // ＋
-    "button.fab-menu-b",   // ＋ から出る行き先
-    "button.key",          // 数字キー
-    "button.low-add",      // そろそろ切れそう → 入れる
-    '[role="switch"] .toggle', // スイッチのつまみ（行ぜんぶには重ねない——送る指が乗る）
-  ].join(",");
-
-  const appleTouch = (() => {
-    try {
-      const ua = navigator.userAgent || "";
-      return /iP(hone|ad|od)/.test(ua)
-        || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    } catch (_) { return false; }
-  })();
-  const feels = () => appleTouch && !navigator.vibrate;
-
-  function makeSwitch() {
-    const sw = document.createElement("input");
-    sw.type = "checkbox";
-    sw.setAttribute("switch", "");
-    sw.className = "feel-switch";
-    sw.tabIndex = -1;
-    sw.setAttribute("aria-hidden", "true");
-    sw.addEventListener("focus", () => sw.blur());   // 焦点は持たない（入力欄なので「打っている最中」に数えられ、描き直しが見送られる）
-    /* 一度の指に、button へ渡す click は一つ。数えるのは指を置いた回数
-       （pointerdown）——時間で切ると、数字キーの速い連打を落とします。 */
-    let downs = 0, used = -1;
-    /* 送った指は、押したことにしない。iPhone のつまみは、指が上下に動いて
-       画面が送られても、離したところで click を出す（実機で踏んだ：★や丸の
-       上から送ると、離した瞬間に押されていた）。ふつうの button なら
-       ブラウザが「送ったから押していない」と決めるところを、ここで決める。
-       見るのは三つ——指が TAP_SLOP より動いた・何かが送られた（紙の scroll は
-       泡立たないので window の capture で聞く）・pointercancel。どれか一つ
-       でも立てば、その指の click は button へ渡さない。 */
-    let x0 = 0, y0 = 0, moved = false;
-    const onScroll = () => { moved = true; };
-    const stopWatch = () => window.removeEventListener("scroll", onScroll, true);
-    const begin = (x, y) => {
-      x0 = x; y0 = y; moved = false;
-      window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    };
-    sw.addEventListener("pointerdown", (e) => { downs++; begin(e.clientX, e.clientY); });
-    sw.addEventListener("pointercancel", () => { moved = true; });
-    sw.addEventListener("touchstart", (e) => {
-      const p = e.touches[0];
-      if (p) begin(p.clientX, p.clientY);
-    }, { passive: true });
-    sw.addEventListener("touchmove", (e) => {
-      const p = e.touches[0];
-      if (p && Math.hypot(p.clientX - x0, p.clientY - y0) > KN.gesture.TAP_SLOP) moved = true;
-    }, { passive: true });
-    sw.addEventListener("touchend", stopWatch, { passive: true });
-    sw.addEventListener("touchcancel", () => { moved = true; stopWatch(); }, { passive: true });
-    sw.addEventListener("click", (e) => {
-      stopWatch();
-      if (moved || used === downs) {
-        e.stopPropagation();
-        e.preventDefault();   // つまみの入/切も戻す（見えないが、次の指のため）
-        return;
-      }
-      used = downs;
-    });
-    return sw;
-  }
-
-  /* 付けて回る。まず全部の要否と位置を**読んでから**、まとめて書く
-     （一つずつ読み書きすると、そのたびに組み直しの計算が走るので）。 */
-  function attach(buttons) {
-    const need = buttons.filter((b) => b.isConnected
-      && !(b.type === "submit" && b.form)
-      && !b.querySelector(":scope > .feel-switch"));
-    if (!need.length) return;
-    const statics = need.filter((b) => getComputedStyle(b).position === "static");
-    statics.forEach((b) => { b.style.position = "relative"; });
-    need.forEach((b) => b.append(makeSwitch()));
-  }
-
-  function collect(node, into) {
-    if (!node || node.nodeType !== 1) return;
-    if (node.matches(FEEL)) into.push(node);
-    node.querySelectorAll(FEEL).forEach((b) => into.push(b));
-  }
-
-  function watchFeel() {
-    if (!feels() || !window.MutationObserver) return;
-    const first = [];
-    collect(document.body, first);
-    attach(first);
-    new MutationObserver((records) => {
-      const found = [];
-      records.forEach((r) => {
-        r.addedNodes.forEach((n) => collect(n, found));
-        /* 中身を書き直された button（textContent など）は、つまみを失う。 */
-        if (r.target.nodeType === 1 && r.target.matches(FEEL)) found.push(r.target);
-      });
-      if (found.length) attach(found);
-    }).observe(document.body, { childList: true, subtree: true });
-  }
-  if (document.body) watchFeel();
-  else document.addEventListener("DOMContentLoaded", watchFeel, { once: true });
-
-  /** 一覧の外のものに、そのつど付けたいとき（いまは使っていない）。 */
-  function feel(btn) {
-    if (!btn || !feels()) return;
-    attach([btn]);
   }
 
   /**
@@ -685,7 +529,7 @@
     const d = s.parentElement;
     if (!d || d.tagName !== "DETAILS" || d.firstElementChild !== s) return;
     /* 題の中に置いた押せるもの（ボタンなど）は、そのものの出来事。 */
-    const ctl = e.target.closest("a, button, input, select, textarea, label");
+    const ctl = e.target.closest("a, button, input, select, textarea, label:not(.feel-tap)");
     if (ctl && s.contains(ctl)) return;
     e.preventDefault();
     fold(d);
@@ -774,6 +618,7 @@
       if (to === s.at) return;
       const from = s.box.find(([b]) => b === s.at);
       light(s.at, false); light(to, true); s.at = to;
+      KN.feel.pulse();                         // iPhone は、離した拍には震わせられない
       if (from && to) slideSeg(to, from[1]);
       return;
     }
@@ -807,7 +652,7 @@
         if (!live && Math.abs(ev.clientY - e.clientY) > Math.max(AXIS, Math.abs(dx))) { off(); return; }   // 縦は紙の送り
         if (Math.abs(dx) < AXIS) return;
         live = true; x = ev.clientX;           // 戻すときは、いちばん遠い所から測る
-        if (is() !== dx > 0) put(dx > 0);
+        if (is() !== dx > 0) { put(dx > 0); KN.feel.pulse(); }
         return;
       }
       off();
@@ -853,7 +698,7 @@
   }, true);
   function sink(el) {
     const on = [];
-    for (let n = el; n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
+    for (let n = KN.feel.host(el); n && on.length < 6 && !n.matches(".screen, .deck, .sheet, .set-layer, .note-pop, body"); n = n.parentElement) on.push(n);
     requestAnimationFrame(() => {
       on.forEach((n) => n.classList.add("is-act"));
       setTimeout(() => on.forEach((n) => n.classList.remove("is-act")), ms("--m-press"));
@@ -896,7 +741,7 @@
     return o;
   };
   const push = (d) => {
-    const to = d.to.isConnected && !d.to.closest(".feel-switch") ? d.to : d.b;
+    const to = d.to.isConnected ? KN.feel.host(d.to) : d.b;
     sink(to);
     to.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: d.x, clientY: d.y }));
     eatNext();                 // 端末が遅れて出す click で、二度押さない
@@ -927,13 +772,17 @@
     if (!d) return;
     downs.delete(q.identifier);
     lit(d, false);
-    if (d.dead || e.defaultPrevented || busy.size || ate >= d.t || !(d.lane || (d.many && e.timeStamp - d.at < REST))) return;
+    const grip = KN.feel.held(d.to);
+    if (d.dead || e.defaultPrevented || busy.size || ate >= d.t || !(d.lane || ((d.many || grip) && e.timeStamp - d.at < REST))) return;
     if (!d.b.isConnected || !d.b.contains(document.elementFromPoint(d.x, d.y)) || !near(d.b, q.clientX, q.clientY)) return;
-    if (d.lane || !d.to.closest(".feel-switch")) { push(d); return; }
-    /* つまみは、指が二本でも自分で click を出す（震えはそこから）。来なければ押す。 */
-    const got = (c) => { if (c.isTrusted && d.b.contains(c.target)) off(); }, off = () => { clearTimeout(tm); window.removeEventListener("click", got, true); };
-    const tm = setTimeout(() => { off(); if (d.b.isConnected) push(d); }, 40);
-    window.addEventListener("click", got, true);
+    if (d.lane || (d.many && grip) || !KN.feel.isSwitch(d.to)) { push(d); return; }
+    /* 重ねたつまみ（js/feel.js）の釦は、いつもの click を待つ（指が二本でも、つまみは自分で出す）。来なければ押す。 */
+    const t0 = performance.now();
+    setTimeout(() => {
+      if (KN.feel.clicked() >= t0 || ate >= d.t || !d.b.isConnected) return;
+      if (grip) KN.feel.lost();
+      push(d);
+    }, grip ? 90 : 40);
   });
   window.addEventListener("scroll", (e) => {
     const el = e.target;
@@ -991,7 +840,7 @@
   window.addEventListener("touchcancel", (e) => { fingers(e).forEach((q) => mute.delete(q.identifier)); }, { capture: true, passive: true });
   window.addEventListener("mousedown", (e) => { if (!e.button && again(e, e.target, e.clientX, e.clientY)) { e.preventDefault(); eatClick(); } }, true);
   window.addEventListener("wheel", (e) => { halt(e.target); }, { capture: true, passive: true });
-  window.addEventListener("input", () => { one = null; }, true);   // あいだに字を打ったなら、二度押しではない
+  window.addEventListener("input", (e) => { if (!KN.feel.isSwitch(e.target)) one = null; }, true);   // あいだに字を打ったなら、二度押しではない
 
   /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
       ・押した指が隣へずれたら、離した所のキーが入る。
@@ -1095,7 +944,7 @@
     ["touchend", "touchcancel"].forEach((k) => from.addEventListener(k, end));   // 押した釦が組み直しで消えたら、ここへだけ届く
   }, true);
 
-  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, feel, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near, faced, turning, rolls, rolling };
+  KN.motion = { fire, press, ms, ease, curve, glide, rubber, still, smooth, arrive, onArrive, depart, warm, wakeSound, reveal, turn, EVENTS, SCRUB, eatClick, holdable, keys, take, near, faced, turning, rolls, rolling };
 
   /* 指の重さ（roadmap-unify の U4・docs/motion.md の「指の重さは一か所」）。同じ身ぶりは
      どこでも同じ重さ。払いだけ二つ——行き先へ送る（日・面・暦の段）と、閉じる・戻る（紙・

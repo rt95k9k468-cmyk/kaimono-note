@@ -194,6 +194,7 @@
         </button>
       `);
       row.addEventListener("click", () => {
+        KN.motion.fire("save");
         store.putBackGone(g);
         row.remove();
         KN.ui.toast("元に戻しました");

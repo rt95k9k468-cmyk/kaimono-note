@@ -169,6 +169,7 @@
     foot.querySelector(".js-no").addEventListener("click", () => {
       h.close();
       if (!hint) return;
+      KN.motion.fire("select");
       const was = from.notSame || [];
       L().update(kind, from.id, { notSame: [...was, keep.id] });
       KN.ui.toast(`${say.other}として残しました`, { action: { label: "元に戻す", onClick: () => L().update(kind, from.id, { notSame: was }) } });

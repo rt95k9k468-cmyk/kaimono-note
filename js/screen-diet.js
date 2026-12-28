@@ -256,7 +256,7 @@
     /* 指を置いた時点の位置を、いちばん早いところで覚えておきます
        （タップ→フォーカス→ブラウザ自身のスクロール、の一番手前）。 */
     root.addEventListener("pointerdown", (e) => {
-      const field = e.target.closest && e.target.closest("input, textarea, select");
+      const field = e.target.closest && e.target.closest("input:not(.feel-switch), textarea, select");
       if (field && kbScrollBase == null) kbScrollBase = sheetEl().scrollTop;
     }, true);
     root.addEventListener("focusin", (e) => {
@@ -862,6 +862,7 @@
 
     sec.querySelectorAll(".js-range .seg-btn").forEach((b) => b.addEventListener("click", () => {
       /* 組み直すのは store を書いた拍の subscribe（app.js）。ここで render() を重ねると二度組む（docs/traps.md）。 */
+      KN.motion.fire("select");
       range = Number(b.dataset.id); store.setDietRange(range);
     }));
     sec.querySelector(".js-goal-stat").addEventListener("click", openGoalSheet);
@@ -3986,6 +3987,7 @@
     `);
     const use = el.querySelector(".js-use");
     if (use) use.addEventListener("click", () => {
+      KN.motion.fire("select");
       const k = Math.round(suggest);
       body.querySelector(".js-kcal").value = String(k);
       // PFCは、たんぱく質を体重×1.6g、脂質を熱量の25%、残りを炭水化物に。

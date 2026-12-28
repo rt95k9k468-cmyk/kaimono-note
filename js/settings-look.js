@@ -480,6 +480,7 @@
           </div>
         `);
         row.querySelector(".js-rep-del").addEventListener("click", () => {
+          KN.motion.fire("delete");
           store.removeIconReport(r.id);
           paint();
         });
@@ -511,6 +512,7 @@
       const input = wrap.querySelector(".js-rep-text");
       const text = input.value.trim();
       if (!text) return;
+      KN.motion.fire("add");
       /* どの画面のつもりかを、この欄は知りません（品目にも用事にも
          まだ結びついていない、思いついた言葉を確かめるための入口
          なので）。両方の辞書に聞いて、当たったほうを採ります——こと

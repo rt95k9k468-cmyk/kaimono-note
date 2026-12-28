@@ -91,8 +91,8 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
   /* つまみが付いている */
   const has = await page.evaluate(() => ({
-    sub: !!document.querySelector("#screen-todo .tl-sub .check.is-sub > .feel-switch"),
-    main: !!document.querySelector("#screen-todo .tl-row .check:not(.is-sub) > .feel-switch"),
+    sub: !!document.querySelector("#screen-todo .tl-sub .check.is-sub > feel-pad > .feel-switch"),
+    main: !!document.querySelector("#screen-todo .tl-row .check:not(.is-sub) > feel-pad > .feel-switch"),
   }));
   c.check("iPhone の振り：手順の丸・済ませる丸につまみ", has.sub && has.main, JSON.stringify(has));
 
@@ -263,7 +263,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     const b = [...document.querySelectorAll('[role="switch"]')].find((e) => e.textContent.trim() === "カレンダー" && e.getClientRects().length);
     if (bring) b.closest(".set-scroll").scrollTop += b.getBoundingClientRect().top - innerHeight / 2;
     const p = b.querySelector(".toggle"), r = p.getBoundingClientRect();
-    return { on: b.getAttribute("aria-checked") === "true", sw: !!p.querySelector(":scope > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    return { on: b.getAttribute("aria-checked") === "true", sw: !!p.querySelector(":scope > feel-pad > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 };
   }, bring);
   const point = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   await knobAt(true); await page.waitForTimeout(300);
@@ -301,7 +301,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
   /* 電卓のキー：つまみが載っていても、押せば一つ、少しずれても一つ、隣へずれたら離した所の一つ。 */
   await page.evaluate(() => { KN.app.showScreen("todo"); const i = document.createElement("input"); i.id = "pad-try"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); }); await page.waitForTimeout(500);
-  const keyMid = (k) => page.evaluate((s) => { const e = [...document.querySelectorAll(".keypad .js-grid .key")].find((x) => x.textContent.trim() === s), r = e.getBoundingClientRect(); return { sw: !!e.querySelector(":scope > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
+  const keyMid = (k) => page.evaluate((s) => { const e = [...document.querySelectorAll(".keypad .js-grid .key")].find((x) => x.textContent.trim() === s), r = e.getBoundingClientRect(); return { sw: !!e.querySelector(":scope > feel-pad > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
   const typed = async (a, b) => {
     await page.evaluate(() => { const i = document.querySelector("#pad-try"); i.value = ""; i.setSelectionRange(0, 0); });
     await point("touchStart", a.x, a.y); for (let i = 1; i <= 6; i++) { await point("touchMove", a.x + (b.x - a.x) * i / 6, a.y + (b.y - a.y) * i / 6); await page.waitForTimeout(16); } await point("touchEnd"); await page.waitForTimeout(250);

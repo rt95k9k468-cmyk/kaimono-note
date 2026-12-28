@@ -180,7 +180,7 @@
     Object.keys(TAKE).forEach((t) => window.addEventListener(t, TAKE[t], { capture: true, passive: false }));
     cur.size = new ResizeObserver(fit);   // 窓の幅だけでなく、左の列をたたんだときも
     cur.size.observe(root);
-    cur.rows = new MutationObserver(paint);
+    cur.rows = new MutationObserver((ms) => { if (!KN.feel.own(ms)) paint(); });
     cur.rows.observe(root, { childList: true, subtree: true });
     cur.seat = new MutationObserver(() => { if (cur && doc.dataset.screen !== cur.screen) close(); });
     cur.seat.observe(doc, { attributes: true, attributeFilter: ["data-screen"] });
