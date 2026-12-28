@@ -2528,8 +2528,8 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click('.sheet .js-kind [data-id="takeout"]');
   await page.click(".sheet .js-genre-add");
   await calm(page);
-  await page.keyboard.type("試験の部門");
-  await page.keyboard.press("Enter");
+  await page.fill(".sheet .js-input", "試験の部門");
+  await page.press(".sheet .js-input", "Enter");
   await calm(page);
   const gn2 = await page.$eval(".sheet .js-genres [aria-pressed=true]", (e) => e.dataset.id);
   await page.click(".sheet .js-ok");
@@ -2543,7 +2543,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const gn4 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の持ち帰り甲").genre);
-  const gn5 = await page.evaluate(() => KN.socialAi.parse(["【取り込み】", "+行きたい所 | 名前=試験の持ち帰り丁 | 種類=テイクアウト | 部門=惣菜部門", "【取り込み終わり】"].join("\n"), {}).items.map((x) => x.fields.genre).join());
+  const gn5 = await page.evaluate(() => KN.socialAi.parse(["【取り込み】", "+行きたい所 | 名前=試験の持ち帰り丁 | 種類=テイクアウト | 部門=惣菜部門", "【取り込み終わり】"].join("\n"), { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), holds: [], trips: [], ai: [] }).items.map((x) => x.fields.genre).join());
   t.check("部門：テイクアウトだけに出る・札で選ぶ／足す／外す・部門ごとの見出し・AI の 部門=",
     !gn0 && gn1.seen && gn1.chips.startsWith("バーガー,パン,惣菜") && gn2 === "試験の部門" && gn3 === "テイクアウト/テイクアウト・パン/テイクアウト・試験の部門" && gn4 === "" && gn5 === "惣菜", JSON.stringify({ gn0, gn1, gn2, gn3, gn4, gn5 }));
 
