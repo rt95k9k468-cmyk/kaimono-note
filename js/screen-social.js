@@ -955,7 +955,7 @@
   const fabLabel = () => { const a = addsOf(); return a.length === 1 ? `${a[0][0]}を追加` : "追加"; };
   const presetNow = () => (face === "person" ? { personIds: [pid] } : face === "house" ? { householdId: hid } : face === "home" ? KN.socialHome.picked() : {});
   /** ＋で開く紙の頭に、AI の返事を貼る口。コピー済みの【取り込み】は確かめまで、ほかは貼る欄へ。 */
-  const PASTE = "AIの返事を貼る";
+  const PASTE = "AI の返事を貼る";
   async function pasteAi() {
     let t = "";
     try { t = await navigator.clipboard.readText(); } catch (e) { /* 読めない端末は、貼る欄で */ }

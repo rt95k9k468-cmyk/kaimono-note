@@ -2554,7 +2554,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ai-paste");
   await calm(page);
   const pa1 = await page.evaluate(() => ({ face: KN.screens.social.face(), sheets: document.querySelectorAll(".sheet.is-open").length, seen: document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)").textContent.includes("試験の持ち帰り己") }));
-  t.check("＋の紙の「AIの返事を貼る」で、コピーした返事の確かめが開く", pa1.face === "ai" && pa1.sheets === 0 && pa1.seen, JSON.stringify(pa1));
+  t.check("＋の紙の「AI の返事を貼る」で、コピーした返事の確かめが開く", pa1.face === "ai" && pa1.sheets === 0 && pa1.seen, JSON.stringify(pa1));
   await page.evaluate(() => KN.screens.social.toFace("lists"));
   await calm(page);
 
@@ -3965,7 +3965,7 @@ part("A5", { at: [2026, 12, 5], motion: true }, async ({ page, t }) => {
   t.check("A5 ＋：頁の中の＋は無い", Object.values(R5.inPage).every((x) => x === 0), JSON.stringify(R5.inPage));
   t.check("A5 ＋：下の帯の＋の名。リストの頁はその物、ほかの面は「追加」（どの面でも同じ一枚）",
     Object.entries(R5.fab).map((x) => x.join(":")).join() === "home:追加,log:追加,people:追加,lists:リストを追加,ideas:贈り物を追加,agenda:相談したいことを追加,decided:決めたことを追加,info:連絡先と置き場所を追加,rates:金額の目安を追加,kids:追加,spots:行きたい所を追加"
-    && R5.kidAdds.join() === "先生・友だち,ことば,もらった物,ほしい物,AIの返事を貼る", JSON.stringify([R5.fab, R5.kidAdds]));
+    && R5.kidAdds.join() === "先生・友だち,ことば,もらった物,ほしい物,AI の返事を貼る", JSON.stringify([R5.fab, R5.kidAdds]));
   t.check("A5 戻る：人の頁は左端から少し引いても戻らず、深く引くと「人」へ（写しは残らない）",
     R5.person === "person" && short.join() === "person,0" && long.join() === "people,0", JSON.stringify([R5.person, short, long]));
 });
