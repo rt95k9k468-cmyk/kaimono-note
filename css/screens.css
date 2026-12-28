@@ -674,6 +674,7 @@ feel-pad {
 }
 /* 押さえるほうのつまみは、隣の釦が ::after で広げた押し所より上に出さない。広げた側は、つまみも同じ形で上に（--zone。規則に「> feel-pad」を並べる）。 */
 feel-pad.is-grip { z-index: var(--zone, auto); }
+.cal-day > feel-pad { --zone: 1; }   /* 日の数（.cal-n は 1）の上でも、指を受ける */
 .feel-switch { position: absolute; top: 0; left: -1000px; width: 4000px; max-width: none; height: 100%; margin: 0; padding: 0; }
 /* 触れているあいだだけ、指の下に居る透明な label と、その中へ入れるつまみ。 */
 .feel-tap { position: absolute; z-index: 2; display: block; width: 32px; height: 32px; margin: 0; padding: 0; }

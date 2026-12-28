@@ -350,11 +350,13 @@ async function feels(c) {
   /* 0. 押し所の地図：つまみを重ねても、どの点がどの釦に当たるかは変わらない（隣の広げた押し所を食わない・升の余白も押せる） */
   const map = () => page.evaluate(() => {
     const own = () => { const v = []; for (let y = 3; y < innerHeight; y += 5) for (let x = 3; x < innerWidth; x += 5) { const e = KN.feel.host(document.elementFromPoint(x, y)); v.push(e && e.closest("button, a[href], input:not(.feel-switch), textarea, [role=button]")); } return v; };
+    let area = 0, held = 0;    // つまみを付けた釦の押し所のうち、つまみが指を受ける所
+    for (let y = 3; y < innerHeight; y += 5) for (let x = 3; x < innerWidth; x += 5) { const e = document.elementFromPoint(x, y), h = KN.feel.host(e), b = h && h.closest("button, [role=button]"); if (b && b.querySelector(":scope > feel-pad")) { area++; if (KN.feel.isSwitch(e)) held++; } }
     const pads = [...document.querySelectorAll("feel-pad")], based = [...document.querySelectorAll("[feel]")].map((n) => [n, n.getAttribute("feel")]), a = own();
     pads.forEach((p) => { p.style.display = "none"; }); based.forEach(([n]) => n.removeAttribute("feel"));
     const b = own(); pads.forEach((p) => { p.style.display = ""; }); based.forEach(([n, v]) => n.setAttribute("feel", v));
     const odd = a.map((x, i) => x !== b[i] && `${b[i] && b[i].className} → ${x && x.className}`).filter(Boolean);
-    return { pads: pads.length, n: odd.length, eg: odd[0] };
+    return { pads: pads.length, n: odd.length, eg: odd[0], reach: +(held / area).toFixed(3) };
   });
   const maps = [];
   for (const s of ["todo", "list", "prices"]) { await show(s, 1100); maps.push(await map()); }
@@ -362,6 +364,7 @@ async function feels(c) {
   await wait(1200); await page.evaluate(() => document.querySelector(".sheet.is-open .js-sub-check").scrollIntoView({ block: "center" })); await wait(700);
   maps.push({ ...await map(), sub: !!await at(".sheet.is-open .js-sub-check") }); await shut();
   c.check("つまみを重ねても、押し所の地図は一点も変わらない（やること・買うもの・価格・用事の紙）", maps.every((m) => m.pads > 5 && m.n === 0) && maps[3].sub, J(maps));
+  c.check("つまみを付けた釦は、どこを押さえてもほぼつまみが指を受ける（暦の日の数の上も）", maps.every((m) => m.reach > .985), J(maps));
 
   /* 1. 押す：つまみの無い釦でも、頼まれた拍に一度。label は残らない */
   await show("todo");
