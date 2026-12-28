@@ -211,13 +211,13 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
       return { face: sh.dataset.face, on: scr.querySelector('.sc-nav [aria-pressed="true"]').dataset.id, up: !!sh.querySelector(".sc-page-h .js-up"), title: e ? e.textContent.trim() : "", active: KN.app.activeScreen() }; })) });
   };
   for (const id of ["log", "people", "lists", "more", "home"]) await see(id, id, () => page.click(`#screen-social .sc-nav [data-id="${id}"]`));
-  const subs = await page.evaluate(() => KN.screens.social.FACES.filter((f) => (f.up === "more" || f.up === "lists") && f.id !== "list").map((f) => [f.id, f.up]));
+  const subs = await page.evaluate(() => KN.screens.social.FACES.filter((f) => (f.up === "more" || f.up === "lists") && !["list", "agenda", "decided", "info"].includes(f.id)).map((f) => [f.id, f.up]));
   for (const [id, up] of subs) { await goFace(page, up); await see(id, up, () => page.click(`#screen-social .sc-sheet:not(.sc-ghost) .sc-row[data-to="${id}"]`)); }
   const badFace = faces.filter((f) => f.face !== f.want || f.on !== f.root || f.up !== (f.want !== f.root) || f.active !== "social");
-  t.check("札を押すとその面へ・リストと「…」の行はその頁へ（戻る ‹ つき、札はそのまま）", !badFace.length && subs.length === 11, JSON.stringify([subs.length, badFace]));
+  t.check("札を押すとその面へ・リストと「…」の行はその頁へ（戻る ‹ つき、札はそのまま）", !badFace.length && subs.length === 9, JSON.stringify([subs.length, badFace]));
   t.check("面を替えても流れない（同じ席の中）", faces.filter((f) => f.want === f.root).every((f) => !f.slid));
   t.check("空の面は絵と一言だけ", faces.filter((f) => f.title).every((f) => /^\S+はありません$/.test(f.title))
-    && ["log", "people", "ideas", "agenda", "decided", "info", "greet", "expense", "chart"].every((id) => faces.find((f) => f.want === id).title), faces.map((f) => `${f.want}:${f.title}`).join("／"));
+    && ["log", "people", "ideas", "greet", "expense", "chart"].every((id) => faces.find((f) => f.want === id).title), faces.map((f) => `${f.want}:${f.title}`).join("／"));
   const sk = await page.evaluate(() => {
     const S = KN.screens.social, F = KN.socialFace, was = "cal gifts events check trip staple review ops anniv".split(" ").map((x) => (S.toFace(x), S.face())).join();
     S.toFace("more");
@@ -2504,28 +2504,28 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const sp7 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の店").kind);
-  t.check("行きたい所：空は一言、＋は「行きたい所を追加」、紙は 名前・種類・部門・どこ・リンク・メモ",
-    sp0.empty === "行きたい所はありません" && sp0.fab === "行きたい所を追加" && spf === "名前,種類,部門,場所,リンク,だれと,メモ", JSON.stringify({ sp0, spf }));
+  t.check("行きたい所：空は一言、＋は「行きたい所を追加」、紙は 名前・種類・どこ・リンク・メモ",
+    sp0.empty === "行きたい所はありません" && sp0.fab === "行きたい所を追加" && spf === "名前,種類,場所,リンク,だれと,メモ", JSON.stringify({ sp0, spf }));
   t.check("行きたい所：種類ごとの見出し（知らない種類は「ほか」）・リストの一覧の件数・丸で「行った」へ畳み・元に戻すで戻る・畳みの丸を外すと戻る",
     sp1.rows === "泊まる:試験の宿/その他:試験の店|行った:" && sp1.n === "2" && sp2.rows === "その他:試験の店|行った:試験の宿" && /^\d{4}-\d{2}-\d{2}$/.test(sp2.went)
     && sp3 === sp1.rows && sp4 === sp1.rows, JSON.stringify({ sp1, sp2, sp3, sp4 }));
   t.check("行きたい所：読み直しで残り、知らない種類は記録に残る（紙では「ほか」・保存しても書き換えない）。リンクの無い所に「開く」は無い",
     sp5 === "試験の宿|stay|架空温泉|https://example.com/s|試験のメモ|true/試験の店|未来の種類||||false" && sp6.kind === "other" && !sp6.open && sp7 === "未来の種類", JSON.stringify({ sp5, sp6, sp7 }));
-  /* 部門（テイクアウトだけ。欄 genre）：札で選ぶ・足す・外す、面は部門ごとの見出し、AI の 部門= */
+  /* 部門とテイクアウト（行きたい所とは別の一つ。棚は同じ）：札で選ぶ・足す・外す、部門ごとの見出し、AI の +テイクアウト */
+  await calm(page);
+  const gn0 = await page.$$eval('#screen-social .sc-spots .sc-h', (es) => es.some((e) => e.textContent.includes("テイクアウト")));
+  await page.evaluate(() => KN.screens.social.toFace("takeout"));
   await calm(page);
   await page.click("#dock .js-new");
   await calm(page);
-  const gn0 = await page.locator(".sheet .js-genre").isVisible();
   await page.fill('.sheet [data-k="name"]', "試験の持ち帰り甲");
-  await page.click('.sheet .js-kind [data-id="takeout"]');
-  const gn1 = { seen: await page.locator(".sheet .js-genre").isVisible(), chips: await page.$$eval(".sheet .js-genres .chip[data-id]", (es) => es.map((e) => e.dataset.id).join()) };
+  const gn1 = { kinds: await page.locator(".sheet .js-kind").count(), chips: await page.$$eval(".sheet .js-genres .chip[data-id]", (es) => es.map((e) => e.dataset.id).join()) };
   await page.click('.sheet .js-genres [data-id="パン"]');
   await page.click(".sheet .js-ok");
   await calm(page);
   await page.click("#dock .js-new");
   await calm(page);
   await page.fill('.sheet [data-k="name"]', "試験の持ち帰り乙");
-  await page.click('.sheet .js-kind [data-id="takeout"]');
   await page.click(".sheet .js-genre-add");
   await calm(page);
   await page.fill(".sheet .js-input", "試験の部門");
@@ -2536,16 +2536,27 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await page.evaluate(() => KN.store.social.add("spots", { name: "試験の持ち帰り丙", kind: "takeout" }));
   await calm(page);
-  const gn3 = await page.evaluate(() => [...document.querySelectorAll('#screen-social .sc-spots > .sc-part[aria-label^="テイクアウト"]')].map((e) => e.getAttribute("aria-label")).join("/"));
+  const gn3 = await page.evaluate(() => [...document.querySelectorAll('#screen-social .sc-spots > .sc-part')].map((e) => e.getAttribute("aria-label")).join("/"));
   await page.click('#screen-social .sc-spots .sc-row:has-text("試験の持ち帰り甲") .sc-row-hit');
   await calm(page);
   await page.click('.sheet .js-genres [data-id="パン"]');
   await page.click(".sheet .js-ok");
   await calm(page);
   const gn4 = await page.evaluate(() => KN.store.social.list("spots").find((x) => x.name === "試験の持ち帰り甲").genre);
-  const gn5 = await page.evaluate(() => KN.socialAi.parse(["【取り込み】", "+行きたい所 | 名前=試験の持ち帰り丁 | 種類=テイクアウト | 部門=惣菜部門", "【取り込み終わり】"].join("\n"), { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), holds: [], trips: [], ai: [] }).items.map((x) => x.fields.genre).join());
-  t.check("部門：テイクアウトだけに出る・札で選ぶ／足す／外す・部門ごとの見出し・AI の 部門=",
-    !gn0 && gn1.seen && gn1.chips.startsWith("バーガー,パン,惣菜") && gn2 === "試験の部門" && gn3 === "テイクアウト/テイクアウト・パン/テイクアウト・試験の部門" && gn4 === "" && gn5 === "惣菜", JSON.stringify({ gn0, gn1, gn2, gn3, gn4, gn5 }));
+  const gn5 = await page.evaluate(() => KN.socialAi.parse(["【取り込み】", "+テイクアウト | 名前=試験の持ち帰り丁 | 部門=惣菜部門", "+行きたい所 | 名前=試験の持ち帰り戊 | 種類=テイクアウト | 部門=パン", "【取り込み終わり】"].join("\n"), { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), holds: [], trips: [], ai: [] }).items.map((x) => `${x.kind}:${x.fields.kind}:${x.fields.genre}`).join());
+  t.check("テイクアウト：行きたい所とは別の面・部門を選ぶ／足す／外す・部門ごとの見出し・AI の +テイクアウト",
+    !gn0 && gn1.kinds === 0 && gn1.chips.startsWith("バーガー,パン,惣菜") && gn2 === "試験の部門" && gn3 === "パン/試験の部門/その他" && gn4 === "" && gn5 === "テイクアウト:takeout:惣菜,テイクアウト:takeout:パン", JSON.stringify({ gn0, gn1, gn2, gn3, gn4, gn5 }));
+  /* ＋の紙の頭から、コピーしてある AI の返事を確かめへ */
+  await calm(page);
+  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => "【取り込み】\n+テイクアウト | 名前=試験の持ち帰り己 | 部門=パン\n【取り込み終わり】", writeText: async () => {} } }); });
+  await page.click("#dock .js-new");
+  await calm(page);
+  await page.click(".sheet .js-ai-paste");
+  await calm(page);
+  const pa1 = await page.evaluate(() => ({ face: KN.screens.social.face(), sheets: document.querySelectorAll(".sheet.is-open").length, seen: document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)").textContent.includes("試験の持ち帰り己") }));
+  t.check("＋の紙の「AI の返事を貼る」で、コピーした返事の確かめが開く", pa1.face === "ai" && pa1.sheets === 0 && pa1.seen, JSON.stringify(pa1));
+  await page.evaluate(() => KN.screens.social.toFace("lists"));
+  await calm(page);
 
   /* ---------- リスト（上の札の5つ目・棚 lists。plan.md 取2）：一覧（行きたい所が頭）・＋で選ぶか新しい名前・済み・元に戻す・名前を直す・消す・読み直し ---------- */
   await page.evaluate(() => { const L = KN.store.social; L.add("lists", { list: "試験のお土産", text: "試験の菓子", memo: "試験の二箱" }); L.add("lists", { list: "試験の候補", text: "試験の本" });
@@ -2603,15 +2614,15 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const ls8 = await lsRows();
   t.check("リスト：わが家のこと（決まった頁）のあいだに名前をつけたリストが足した順・件数はまだの数、＋は「リストを追加」（札で選ぶと内容へ）",
-    ls0.rows === "spots/ideas/試験のお土産:1/試験の候補:1/agenda/decided/info" && ls0.fab === "リストを追加" && lsf === "追加先のリスト,新しいリスト,内容,メモ" && lsFocus === "text"
-    && ls1 === "spots/ideas/試験のお土産:2/試験の候補:1/試験の新しい:1/agenda/decided/info", JSON.stringify({ ls0, lsf, lsFocus, ls1 }));
+    ls0.rows === "spots/takeout/ideas/試験のお土産:1/試験の候補:1" && ls0.fab === "リストを追加" && lsf === "追加先のリスト,新しいリスト,内容,メモ" && lsFocus === "text"
+    && ls1 === "spots/takeout/ideas/試験のお土産:2/試験の候補:1/試験の新しい:1", JSON.stringify({ ls0, lsf, lsFocus, ls1 }));
   t.check("リスト：頁は題がリストの名前・＋は「◯を追加」・丸で「済み」へ畳み・元に戻すで戻る",
     ls2.face === "list" && ls2.h === "試験のお土産" && ls2.rows === "試験の菓子,試験の茶" && ls2.fab === "試験のお土産を追加"
     && ls3.rows === "試験の茶" && ls3.done === "試験の菓子" && /^\d{4}-\d{2}-\d{2}$/.test(ls3.on) && ls4.rows === ls2.rows && !ls4.done, JSON.stringify({ ls2, ls3, ls4 }));
   t.check("リスト：名前を直すとどの行も移り題も替わる・読み直しで残る・消すと一覧へ戻り、元に戻すで戻る",
     ls5.h === "試験の土産" && ls5.rows === ls2.rows && ls5.names === "試験の土産,試験の候補,試験の新しい"
     && ls6 === "試験の候補|試験の本||false/試験の土産|試験の茶||false/試験の土産|試験の菓子|試験の二箱|false/試験の新しい|試験の一つ目||false"
-    && lsDel && ls7.face === "lists" && ls7.rows === "spots/ideas/試験の候補:1/試験の新しい:1/agenda/decided/info" && ls8 === "spots/ideas/試験の土産:2/試験の候補:1/試験の新しい:1/agenda/decided/info",
+    && lsDel && ls7.face === "lists" && ls7.rows === "spots/takeout/ideas/試験の候補:1/試験の新しい:1" && ls8 === "spots/takeout/ideas/試験の土産:2/試験の候補:1/試験の新しい:1",
     JSON.stringify({ ls5, ls6, lsDel, ls7, ls8 }));
   /* AI の +リスト：今のリストへは字の幅・かなを見ずに寄せ、無い名前は「新しいリスト」（外せる）、行きたい所は棚 spots へ。いつもの指示にリストの名前。 */
   const lsAi = await page.evaluate(() => {
@@ -3953,8 +3964,8 @@ part("A5", { at: [2026, 12, 5], motion: true }, async ({ page, t }) => {
     JSON.stringify([R5.lateral, R5.deep, R5.deepEnd, R5.sheets]));
   t.check("A5 ＋：頁の中の＋は無い", Object.values(R5.inPage).every((x) => x === 0), JSON.stringify(R5.inPage));
   t.check("A5 ＋：下の帯の＋の名。リストの頁はその物、ほかの面は「追加」（どの面でも同じ一枚）",
-    Object.entries(R5.fab).map((x) => x.join(":")).join() === "home:追加,log:追加,people:追加,lists:リストを追加,ideas:贈り物の候補を追加,agenda:相談したいことを追加,decided:決めたことを追加,info:連絡先と置き場所を追加,rates:金額の目安を追加,kids:追加,spots:行きたい所を追加"
-    && R5.kidAdds.join() === "先生・友だち,ことば,もらった物,ほしい物", JSON.stringify([R5.fab, R5.kidAdds]));
+    Object.entries(R5.fab).map((x) => x.join(":")).join() === "home:追加,log:追加,people:追加,lists:リストを追加,ideas:贈り物を追加,agenda:相談したいことを追加,decided:決めたことを追加,info:連絡先と置き場所を追加,rates:金額の目安を追加,kids:追加,spots:行きたい所を追加"
+    && R5.kidAdds.join() === "先生・友だち,ことば,もらった物,ほしい物,AI の返事を貼る", JSON.stringify([R5.fab, R5.kidAdds]));
   t.check("A5 戻る：人の頁は左端から少し引いても戻らず、深く引くと「人」へ（写しは残らない）",
     R5.person === "person" && short.join() === "person,0" && long.join() === "people,0", JSON.stringify([R5.person, short, long]));
 });

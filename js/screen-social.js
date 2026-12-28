@@ -15,7 +15,7 @@
     { id: "lists",  label: "リスト",   empty: "リストはありません" },
     { id: "more",   label: "その他" },
     ...[["person", "人物", "", "見つかりませんでした"], ["house", "家", "", "見つかりませんでした"], ["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "関係図", "tree-structure", "関係図はありません"]].map((x) => [...x, "people"]),
-    ...[["list", "リスト", "list", "リストはありません"], ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["ideas", "贈り物の候補", "gift", "候補はありません"],
+    ...[["list", "リスト", "list", "リストはありません"], ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["takeout", "テイクアウト", "snack", "テイクアウトはありません"], ["ideas", "贈り物", "gift", "贈り物はありません"],
       ["agenda", "相談したいこと", "thought", "相談したいことはありません"], ["decided", "決めたこと", "check", "決めたことはありません"], ["info", "連絡先と置き場所", "lock", "登録はありません"]].map((x) => [...x, "lists"]),
     ...[["greet", "年賀状・挨拶状", "envelope-simple", "送り先はありません"], ["know", "季節の行事", "book", "季節の行事はありません"], ["expense", "交際費", "trend", "交際費はありません"],
       ["rates", "金額の目安", "numbers", "目安はありません"], ["chart", "家族年表", "steps", "家族の記録はありません"], ["ai", "AI", "sparkles", "やりとりはありません"]].map((x) => [...x, "more"]),
@@ -950,16 +950,32 @@
       カレンダーでは選んだ日を引き継ぐ。帯は席を移るときだけ組むので、押した時の面で決める。[字, 絵, 開く] が二つ以上なら選ぶ小窓。 */
   function addsOf() {
     const O = KN.socialOps;
-    return ({ lists: [["リスト", "list", () => O.listSheet(null, null)]], list: [[ln, "list", () => O.listSheet(null, ln)]], spots: [["行きたい所", "map-pin", () => O.spotSheet(null)]], ideas: [["贈り物の候補", "gift", () => giftSheet(null, { direction: "idea" })]],
+    return ({ lists: [["リスト", "list", () => O.listSheet(null, null)]], list: [[ln, "list", () => O.listSheet(null, ln)]], spots: [["行きたい所", "map-pin", () => O.spotSheet(null)]], takeout: [["テイクアウト", "snack", () => O.spotSheet(null, { kind: "takeout" })]], ideas: [["贈り物", "gift", () => giftSheet(null, { direction: "idea" })]],
       agenda: [["相談したいこと", "thought", () => O.agendaSheet(null)]], decided: [["決めたこと", "check", () => O.decideSheet(null)]], info: [["連絡先と置き場所", "lock", () => O.infoSheet(null)]], rates: [["金額の目安", "numbers", () => rateSheet(null)]], kids: KN.socialKids.adds() }[face]) || [];
   }
   const fabLabel = () => { const a = addsOf(); return a.length === 1 ? `${a[0][0]}を追加` : "追加"; };
   const presetNow = () => (face === "person" ? { personIds: [pid] } : face === "house" ? { householdId: hid } : face === "home" ? KN.socialHome.picked() : {});
+  /** ＋で開く紙の頭に、AI の返事を貼る口。コピー済みの【取り込み】は確かめまで、ほかは貼る欄へ。 */
+  const PASTE = "AI の返事を貼る";
+  async function pasteAi() {
+    let t = "";
+    try { t = await navigator.clipboard.readText(); } catch (e) { /* 読めない端末は、貼る欄で */ }
+    if (KN.ui.closeSheets()) return;
+    KN.socialAiUi.openPaste(t.includes("【取り込み】") ? t : "");
+  }
+  function withPaste(h) {
+    const box = h && h.el && h.el.querySelector(".sheet-body");
+    if (!box) return;
+    const b = node(html`<button type="button" class="btn btn-soft btn-sm js-ai-paste" style="margin-top:var(--sp-3)">${icon("sparkles")} ${PASTE}</button>`);
+    b.addEventListener("click", pasteAi);
+    box.prepend(b);
+  }
   function dockButton() {
     const fab = node(html`<div class="quick-add"><button class="add-fab js-new" aria-label="${fabLabel()}">${icon("plus")}</button></div>`);
     fab.querySelector(".js-new").addEventListener("click", () => {
       const a = addsOf();
-      return a.length === 1 ? a[0][2]() : a.length ? KN.ui.actionSheet(a.map(([label, ico, run]) => ({ label, icon: ico, onPick: run })), "追加") : KN.socialHome.addSheet(presetNow());
+      if (a.length > 1) return KN.ui.actionSheet([...a.map(([label, ico, run]) => ({ label, icon: ico, onPick: run })), { label: PASTE, icon: "sparkles", onPick: pasteAi }], "追加");
+      return withPaste(a.length ? a[0][2]() : KN.socialHome.addSheet(presetNow()));
     });
     return fab;
   }
@@ -1251,7 +1267,7 @@
     if (facts.childElementCount) w.append(facts);
     const put = (sec) => { if (sec) w.append(sec); };
     put(askPart(p));
-    for (const [title, kinds] of [["相談・決めたこと", ["agenda", "decisions"]], ["行きたい所", ["spots"]]]) {
+    for (const [title, kinds] of [["相談・決めたこと", ["agenda", "decisions"]], ["行きたい所", ["spots"]], ["テイクアウト", ["takeout"]]]) {
       const rows = KN.socialOps.linked((x) => (x.personIds || []).includes(p.id), kinds);
       put(rows.length ? plainPart(title, rowsOf(rows)) : null);
     }
@@ -1736,7 +1752,7 @@
     if (st === "arranged") return ["手配済み", "none"];
     return st === "consider" || (st === "thanked" && g.returnPolicy === "required") ? [at ? "お返し" + at : "お返しを検討中", "none"] : null;
   }
-  /** 贈り物の候補：人ごとに、アイデアの贈り物と、その人のほしい物。押すと紙（ほしい物は、その品で新しく）。 */
+  /** 贈り物（リストの中）：人ごとに、アイデアの贈り物と、その人のほしい物。押すと紙（ほしい物は、その品で新しく）。 */
   function ideasFace() {
     const gift = (g, me) => withMenu(KN.socialLog.giftRow(g, KN.socialLog.kit(me)), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
     const P = L().list("people").sort(byFamily), G = L().list("gifts").filter((g) => g.direction === "idea"), w = node(html`<div class="sc-ideas"></div>`), seen = new Set();
