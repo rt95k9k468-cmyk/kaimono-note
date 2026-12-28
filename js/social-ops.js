@@ -68,7 +68,7 @@
   /** 人の頁・行事の紙に出す行：match に合う相談（済んでいないもの）→ 決めたこと → 行きたい所（まだのもの）。 */
   function linked(match, kinds) {
     const of = (k) => (kinds.includes(k) ? L().list(k).filter(match) : []), went = wentDays();
-    return [...of("agenda").sort(newest).map(agendaRow), ...of("decisions").sort(byDate).map(decisionRow), ...of("spots").filter((x) => !went(x)).map((x) => spotRow(x, went))];
+    return [...of("agenda").sort(newest).map(agendaRow), ...of("decisions").sort(byDate).map(decisionRow), ...(kinds.includes("takeout") ? L().list("spots").filter((x) => match(x) && isTake(x)) : of("spots").filter((x) => !isTake(x))).filter((x) => !went(x)).map((x) => spotRow(x, went))];
   }
 
   /** 相談したいこと：丸で済み（元に戻す・決めたことを書く）。 */
@@ -194,13 +194,15 @@
   const spotKind = (id) => SPOT_KINDS.find((k) => k.id === id) || SPOT_KINDS[5];
   /** テイクアウトの部門（欄 genre）。下の三つと、自分で足した名。 */
   const genresOf = () => [...new Set(["バーガー", "パン", "惣菜", ...L().list("spots").filter((x) => x.kind === "takeout").sort(byMade).map((x) => x.genre).filter(Boolean)])];
+  /** テイクアウトは同じ棚の kind=takeout を、行きたい所とは別の一つとして見せる。 */
+  const SPOTS = "行きたい所", TAKE = "テイクアウト", isTake = (x) => x.kind === "takeout";
   const webUrl = (u) => (/^https?:\/\/\S+$/i.test(String(u || "").trim()) ? String(u).trim() : "");
   function spotSheet(id, preset) {
     const d = (id && L().get("spots", id)) || { ...(preset || {}) };
+    const take = isTake(d);
     let kind = d.kind || "play", genre = d.genre || "";
     const f = (k, label, v, ty = "text") => html`<label class="field"><span class="field-label">${label}</span><input class="input" data-k="${k}" type="${ty}" value="${v || ""}" autocomplete="off" enterkeyhint="next"></label>`;
-    const body = node(html`<div class="sc-form">${f("name", "名前", d.name)}<div class="field"><span class="field-label">種類</span><div class="js-kind"></div></div>
-      <div class="field is-wrap js-genre"><span class="field-label">部門</span><div class="js-genres"></div></div>
+    const body = node(html`<div class="sc-form">${f("name", "名前", d.name)}${take ? html`<div class="field is-wrap js-genre"><span class="field-label">部門</span><div class="js-genres"></div></div>` : html`<div class="field"><span class="field-label">種類</span><div class="js-kind"></div></div>`}
       ${f("area", "場所", d.area)}${f("url", "リンク", d.url, "url")}${f("memo", "メモ", d.memo)}</div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`), url = webUrl(d.url), who = whoField("だれと", d);
     body.querySelector('[data-k="memo"]').closest(".field").before(who.el);
@@ -210,7 +212,6 @@
       body.append(b);
     }
     if (url) body.append(node(html`<a class="btn btn-soft btn-sm sc-spot-open" href="${url}" target="_blank" rel="noopener noreferrer">開く</a>`));
-    const genreField = body.querySelector(".js-genre");
     const paintGenre = () => {
       const names = genresOf();
       if (genre && !names.includes(genre)) names.push(genre);
@@ -220,12 +221,11 @@
       add.addEventListener("click", async () => { const v = String((await KN.ui.prompt({ title: "部門を追加", label: "名前" })) || "").trim(); if (v) { genre = v; paintGenre(); } });
       row.append(add);
     };
-    paintGenre();
-    genreField.hidden = spotKind(kind).id !== "takeout";
-    KN.socialWho.plates(body.querySelector(".js-kind"), SPOT_KINDS, { get: () => spotKind(kind).id, set: (k) => { kind = k; genreField.hidden = k !== "takeout"; }, must: true });
-    return S().formSheet({ kind: "spots", id, title: id ? d.name : "行きたい所", body, first: d.name ? null : $("name"), watch: () => String([genre, ...who.ids]), draft: () => ({ ...preset, kind, genre, personIds: [...who.ids] }),
+    if (take) paintGenre();
+    else KN.socialWho.plates(body.querySelector(".js-kind"), SPOT_KINDS.filter((k) => k.id !== "takeout"), { get: () => spotKind(kind).id, set: (k) => { kind = k; }, must: true });
+    return S().formSheet({ kind: "spots", id, title: id ? d.name : take ? TAKE : SPOTS, body, first: d.name ? null : $("name"), watch: () => String([genre, ...who.ids]), draft: () => ({ ...preset, kind, genre, personIds: [...who.ids] }),
       read: () => { const name = $("name").value.trim(); if (!name) { $("name").focus(); return null; }
-        return who.read({ name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim(), ...(kind === "takeout" ? { genre } : {}) }); } });
+        return who.read({ name, kind, area: $("area").value.trim(), url: $("url").value.trim(), memo: $("memo").value.trim(), ...(take ? { genre } : {}) }); } });
   }
   /** 行きたい所から作る予定（泊まる は帰省・旅行）。spotId を持たせる。 */
   const planFrom = (x) => {
@@ -249,7 +249,7 @@
     const was = x.wentOn || null, tied = on ? [] : plansOf().filter(([, r, , done]) => done && r.spotId === x.id);
     for (const [k, r] of tied) L().update(k, r.id, { spotId: null });
     L().update("spots", x.id, { wentOn: on ? KN.util.todayKey() : null });
-    KN.ui.toast(on ? "「行った」に変更しました" : "「行きたい所」に戻しました", { action: { label: "元に戻す", onClick: () => {
+    KN.ui.toast(on ? "「行った」に変更しました" : `「${isTake(x) ? TAKE : SPOTS}」に戻しました`, { action: { label: "元に戻す", onClick: () => {
       L().update("spots", x.id, { wentOn: was });
       for (const [k, r] of tied) L().update(k, r.id, { spotId: x.id });
     } } });
@@ -259,27 +259,25 @@
     const li = F().row({ lead: F().ped("meet", 40, k.ico), title: x.name, sub: [next && `予定 ${+next.slice(5, 7)}/${+next.slice(8)}`, namesOf(x), x.area, x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => spotSheet(x.id), attrs: { id: x.id } });
     S().withMenu(li, () => KN.socialMenus.spot(x));
     if (!went(x)) return F().dot(li, x.name, () => wentTo(x, true));
-    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「行きたい所」に戻す">${icon("check")}</button>`);
+    const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「${isTake(x) ? TAKE : SPOTS}」に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => wentTo(x, false));
     li.append(b);
     return li;
   }
-  function spotsPart() {
-    const list = L().list("spots").sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
+  /** 行きたい所は種類ごと、テイクアウトは部門ごと（部門の無い物は「その他」）。 */
+  function spotsPart(take) {
+    const list = L().list("spots").filter((x) => isTake(x) === take).sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
     if (!list.length) return null;
     const wentOn = wentDays(), row = (x) => spotRow(x, wentOn);
     const w = node(html`<div class="sc-ops-part sc-spots"></div>`), open = list.filter((x) => !wentOn(x)), went = list.filter((x) => wentOn(x));
-    for (const k of SPOT_KINDS) {
-      const xs = open.filter((x) => spotKind(x.kind).id === k.id);
+    const [of, heads] = take ? [(x) => x.genre || "その他", [...genresOf().filter((g) => g !== "その他"), "その他"].map((g) => [g, g])]
+      : [(x) => spotKind(x.kind).id, SPOT_KINDS.map((k) => [k.id, k.label])];
+    for (const [key, label] of heads) {
+      const xs = open.filter((x) => of(x) === key);
       if (!xs.length) continue;
-      /* テイクアウトは部門ごとに分ける（部門の無い物が先）。 */
-      for (const g of k.id === "takeout" ? ["", ...genresOf()] : [null]) {
-        const ys = g === null ? xs : xs.filter((x) => (x.genre || "") === g), label = g ? `${k.label}・${g}` : k.label;
-        if (!ys.length) continue;
-        const sec = node(html`<section class="sc-part" aria-label="${label}"><h2 class="sc-h"><span>${label}</span></h2></section>`);
-        sec.append(listOf(ys.map(row)));
-        w.append(sec);
-      }
+      const sec = node(html`<section class="sc-part" aria-label="${label}"><h2 class="sc-h"><span>${label}</span></h2></section>`);
+      sec.append(listOf(xs.map(row)));
+      w.append(sec);
     }
     if (went.length) {
       const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った所</summary></details>`);
@@ -290,23 +288,28 @@
   }
 
   /* ---------------- リスト（棚 lists。一行一件・どのリストかは行の欄 list。並びと件数は描くたびに引く。docs/social/screen.md「リスト」） ----------------
-     リストは名前をつけていくつでも（一件も無いリストは無い）。行きたい所（棚 spots）・贈り物の候補（贈り物の棚と、人のほしい物）・
+     リストは名前をつけていくつでも（一件も無いリストは無い）。行きたい所・テイクアウト（棚 spots）・贈り物（贈り物の棚と、人のほしい物）・
      相談したいこと・決めたこと・連絡先と置き場所も、日付のない物としてここから。写真は付けない。 */
-  const SPOTS = "行きたい所";
   const byMade = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt));
   /** リストの名前（一件目を足した順）。 */
   const listNames = () => [...new Set(L().list("lists").sort(byMade).map((x) => x.list || "リスト"))];
   const itemsOf = (name) => L().list("lists").filter((x) => (x.list || "リスト") === name).sort(byMade);
   const nChev = (n) => node(html`<span class="sc-chev">${n ? html`<span class="sc-n">${String(n)}</span>` : ""}${icon("chevron")}</span>`);
-  /** リストの一覧：行きたい所・贈り物の候補・名前をつけたリスト、わが家のこと（相談・決めたこと・連絡先）。件数はまだ済んでいない数。 */
+  /** リストの一覧：行きたい所・テイクアウト・贈り物・名前をつけたリスト、わが家のこと（相談・決めたこと・連絡先）。件数はまだ済んでいない数。 */
   function listsPart() {
     const w = node(html`<div class="sc-ops-part sc-lists"></div>`), n = (k) => L().list(k).length;
     const row = (to, k, ico, title, c) => F().row({ lead: F().ped(k, 40, ico), title, go: () => S().toFace(to), attrs: { to }, end: nChev(c) });
     const want = L().list("gifts").filter((g) => g.direction === "idea").length + L().list("people").filter((p) => !p.deathDate).reduce((c, p) => c + (p.wishes || []).filter((x) => x && x.text && !x.done).length, 0);
-    const home = S().partOf("sc-lists-home", "わが家のこと");
-    home.append(listOf([row("agenda", "letter", "thought", "相談したいこと", n("agenda")), row("decided", "letter", "seal", "決めたこと", n("decisions")), row("info", "misc", "lock", "連絡先と置き場所", n("info"))]));
-    w.append(listOf([row("spots", "meet", "map-pin", SPOTS, L().list("spots").filter(((went) => (x) => !went(x))(wentDays())).length), row("ideas", "gift", "gift", "贈り物の候補", want),
-      ...listNames().map((name) => S().withMenu(F().row({ lead: F().ped("misc", 40, KN.screens.todo.artOf(name) ? name : "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }), () => KN.socialMenus.listName(name)))]), home);
+    const went = wentDays(), open = L().list("spots").filter((x) => !went(x)), takes = open.filter(isTake).length;
+    w.append(listOf([row("spots", "meet", "map-pin", SPOTS, open.length - takes), row("takeout", "meet", "snack", TAKE, takes), row("ideas", "gift", "gift", "贈り物", want),
+      ...listNames().map((name) => S().withMenu(F().row({ lead: F().ped("misc", 40, KN.screens.todo.artOf(name) ? name : "list"), title: name, go: () => S().openList(name), attrs: { list: name }, end: nChev(itemsOf(name).filter((x) => !x.doneOn).length) }), () => KN.socialMenus.listName(name)))]));
+    /* わが家のこと（相談・決めたこと・連絡先）は、記録がある物だけ出す（無ければ段ごと出さない。記録は消さない）。 */
+    const kept = [["agenda", "letter", "thought", "相談したいこと", "agenda"], ["decided", "letter", "seal", "決めたこと", "decisions"], ["info", "misc", "lock", "連絡先と置き場所", "info"]].filter((r) => n(r[4]));
+    if (kept.length) {
+      const home = S().partOf("sc-lists-home", "わが家のこと");
+      home.append(listOf(kept.map(([to, k, ico, title, shelf]) => row(to, k, ico, title, n(shelf)))));
+      w.append(home);
+    }
     return w;
   }
   /** 済み（丸）・戻す。どちらも「元に戻す」つき。 */
@@ -338,10 +341,10 @@
     return w;
   }
   /** 一件の紙。name が無い（リストの一覧の＋）ときだけ、どのリストかを選ぶ・新しい名前を打つ。
-      行きたい所・相談したいこと・決めたことを選ぶと、書いた字を持ってその紙へ。 */
+      行きたい所・テイクアウトを選ぶと、書いた字を持ってその紙へ。 */
   function listSheet(id, name, preset, also) {
     const d = (id && L().get("lists", id)) || { ...(preset || {}) }, pick = !id && !name, names = listNames();
-    const own = [[SPOTS, (v) => spotSheet(null, { name: v })], ["相談したいこと", (v) => agendaSheet(null, { text: v })], ["決めたこと", (v) => decideSheet(null, { text: v })]];
+    const own = [[SPOTS, (v) => spotSheet(null, { name: v })], [TAKE, (v) => spotSheet(null, { name: v, kind: "takeout" })]];
     let h = null;
     const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}"`)}</label>`;
     const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">追加先の<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
@@ -375,7 +378,7 @@
     const rename = (to) => { moved(to); ids.forEach((id) => L().update("lists", id, { list: to })); };
     const submit = () => {
       const to = nm.value.trim();
-      if (!to || to === SPOTS) { nm.focus(); return; }
+      if (!to || to === SPOTS || to === TAKE) { nm.focus(); return; }
       h.close();
       if (to === name) return;
       rename(to);
@@ -390,12 +393,12 @@
 
   /** リストの中の頁（id は 行きたい所・相談したいこと・決めたこと・連絡先と置き場所）。空なら null。 */
   function face(id) {
-    const part = ({ agenda: agendaPart, decided: decidedPart, info: infoPart, spots: spotsPart }[id] || (() => null))();
+    const part = ({ agenda: agendaPart, decided: decidedPart, info: infoPart, spots: () => spotsPart(false), takeout: () => spotsPart(true) }[id] || (() => null))();
     if (!part) return null;
     const wrap = node(html`<div class="sc-ops" data-tab="${id}"></div>`);
     wrap.append(part);
     return wrap;
   }
 
-  KN.socialOps = { agendaSheet, decideSheet, linked, linksOf, planFrom, wentDays, annivSheet, weddingSheet, annivPart, infoSheet, INFO_KINDS, SPOT_KINDS, spotSheet, SPOTS, listNames, listsPart, listPart, listSheet, listNameSheet, nextMd, anniversaries, face };
+  KN.socialOps = { agendaSheet, decideSheet, linked, linksOf, planFrom, wentDays, annivSheet, weddingSheet, annivPart, infoSheet, INFO_KINDS, SPOT_KINDS, spotSheet, SPOTS, TAKE, listNames, listsPart, listPart, listSheet, listNameSheet, nextMd, anniversaries, face };
 })();

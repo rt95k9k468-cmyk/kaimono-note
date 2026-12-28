@@ -340,7 +340,7 @@
 
   /** ほかの口（ひとことの紙）に貼られた【取り込み】を持って「返事を貼る」を開き、読んだ差分まで出す。 */
   function openPaste(text) {
-    tab = "paste"; st.text = String(text || ""); st.last = null; st.parsed = read(st.text);
+    tab = "paste"; st.text = String(text || ""); st.last = null; st.parsed = st.text ? read(st.text) : null;
     KN.motion.fire("select");
     if (S().face() === "ai") S().render(); else S().toFace("ai");
   }

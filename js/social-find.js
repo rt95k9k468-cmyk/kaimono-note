@@ -26,7 +26,7 @@
   const O = () => KN.socialOps;
   const REST = [
     ["lists", (x) => x.list || "リスト", "checklist", (x) => x.text, (x) => page(() => S().openList(x.list || "リスト"))],
-    ["spots", () => "行きたい所", "map-pin", (x) => x.name, (x) => () => O().spotSheet(x.id)],
+    ["spots", (x) => (x.kind === "takeout" ? "テイクアウト" : "行きたい所"), "map-pin", (x) => x.name, (x) => () => O().spotSheet(x.id)],
     ["agenda", () => "相談したいこと", "chat", (x) => x.text, (x) => () => O().agendaSheet(x.id)],
     ["decisions", () => "決めたこと", "seal", (x) => x.text, (x) => () => O().decideSheet(x.id)],
     ["info", () => "連絡先と置き場所", "phone", (x) => x.label, (x) => () => O().infoSheet(x.id)],

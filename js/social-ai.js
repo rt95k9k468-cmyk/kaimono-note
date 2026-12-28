@@ -68,7 +68,8 @@
     `+出来事 | 種類=${labels(KN.socialTies.EVENT_KINDS)} | 日付=YYYY-MM-DD | 人=… | メモ=…`,
     "+帰省 | 出発=YYYY-MM-DD | 帰り=YYYY-MM-DD | 家=… | 名前=… | 持ち物=… | 予定=…",
     "+相談 | 内容=…",
-    `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS)} | 部門=… | どこ=… | リンク=… | メモ=…`,
+    `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS.filter((k) => k.id !== "takeout"))} | どこ=… | リンク=… | メモ=…`,
+    "+テイクアウト | 名前=… | 部門=… | どこ=… | リンク=… | メモ=…",
     "+リスト | リスト=… | 内容=… | メモ=…",
     `+ことば | 子=… | ことば=… | 種類=${labels(KN.socialKids.WORD_KINDS)} | 日付=YYYY-MM-DD`,
     "+もらった物 | 子=… | 相手=… | 品=… | 日付=YYYY-MM-DD | 金額=… | 行事=…",
@@ -77,7 +78,7 @@
   ];
   /* 反映のあとの一言の行き先（種類 → 字）。受信箱は「メモ」（画面の字）。 */
   const DEST = { やること: "やること", 予定: "予定", 贈答: "贈り物", 人メモ: "近況", 家メモ: "家のメモ", 決定: "決めたこと", 保留: "あとで", 会った: "会った",
-    ほしい物: "ほしい物", 出来事: "近況", 帰省: "帰省", 相談: "相談したいこと", 行きたい所: "行きたい所", ことば: "ことば", もらった物: "もらった物",
+    ほしい物: "ほしい物", 出来事: "近況", 帰省: "帰省", 相談: "相談したいこと", 行きたい所: "行きたい所", テイクアウト: "テイクアウト", ことば: "ことば", もらった物: "もらった物",
     買うもの: "買うもの", 用事: "daily のやること", リスト: "リスト" };
   /** 「贈り物に1・予定に1」（to は apply の戻り）。 */
   const toText = (to, sep = "に") => Object.entries(to || {}).filter(([, n]) => n > 0).map(([k, n]) => `${k}${sep}${n}`).join("・");
@@ -284,13 +285,13 @@
       "買ったあと、まだ渡していない贈り物は 向き=予定（日付は渡す日）",
       `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
       "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買うものは +買うもの",
-      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。部門はテイクアウトだけ（バーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
+      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。持ち帰りの店は +テイクアウト（部門はバーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
       "子どもが1人の場合、子= は書かない",
       "人・家は下の呼び方で書く。一覧にない場合は、言ったとおりに書く"];
     const fmt = FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l));
     fmt.splice(fmt.findIndex((l) => l.startsWith("?")), 0, ...MORE());
     return ["【くらしノート 基本の指示】",
-      "私が話したことや貼り付けた日記から（買った・もらった・あげた・会った・予定・やること・決めたこと・保留・人や家のメモ・ほしい物・出来事・帰省・相談・行きたい所・子どものことば・買うもの・用事・リスト）を、くらしノートに貼れる形にしてください。",
+      "私が話したことや貼り付けた日記から（買った・もらった・あげた・会った・予定・やること・決めたこと・保留・人や家のメモ・ほしい物・出来事・帰省・相談・行きたい所・テイクアウト・子どものことば・買うもの・用事・リスト）を、くらしノートに貼れる形にしてください。",
       "ルール：", ...rules.map((r) => `- ${r}`),
       "形式：", ...fmt,
       "例：「昨日、妹に出産祝いでスタイを3000円で渡した。来月10日に母と食事。牛乳を買う」",
@@ -307,7 +308,7 @@
   const NAME_ON = { 夫婦: "couple", 二人: "couple", 自分: "self", 妻: "spouse", 子: "child", 子ども: "child" };
   const WALLET = { 共通: "shared", 自分: "self", 妻: "spouse" };
   const KINDS = ["やること", "予定", "会った", "贈答", "人メモ", "家メモ", "決定", "保留", "要確認",
-    "ほしい物", "出来事", "帰省", "相談", "行きたい所", "ことば", "もらった物", "買うもの", "用事", "リスト"];
+    "ほしい物", "出来事", "帰省", "相談", "行きたい所", "テイクアウト", "ことば", "もらった物", "買うもの", "用事", "リスト"];
   /* 種類の字 → id（・と空白は見ない）。無ければ null。 */
   const idOf = (list, s) => { const k = String(s || "").replace(/[・\s]/g, ""); const x = list.find((e) => e.label.replace(/・/g, "") === k); return x ? x.id : null; };
   const listOf = (s) => String(s || "").split(/[、,，・]/).map((w) => w.trim()).filter(Boolean);
@@ -546,21 +547,24 @@
       } else if (kind === "相談") {
         if (!need("内容")) { bad("内容がありません"); continue; }
         out.items.push({ ...base, op: "add", fields: { text: kv.内容 }, label: `相談：${kv.内容}`, show: [] });
-      } else if (kind === "行きたい所") {
+      } else if (kind === "行きたい所" || kind === "テイクアウト") {
         if (!need("名前")) { bad("名前がありません"); continue; }
-        const sk = need("種類") ? idOf(KN.socialOps.SPOT_KINDS, kv.種類) || "other" : "play", dup = hasSpot(kv.名前);
+        const sk = kind === "テイクアウト" ? "takeout" : need("種類") ? idOf(KN.socialOps.SPOT_KINDS, kv.種類) || "other" : "play", dup = hasSpot(kv.名前);
+        const to = sk === "takeout" ? "テイクアウト" : "行きたい所";
         if (dup) base.warn.push(HAD);
-        out.items.push({ ...base, on: !dup, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "", ...(sk === "takeout" && kv.部門 ? { genre: kv.部門.replace(/部門$/, "") } : {}) },
-          label: `行きたい所：${kv.名前}`, show: [need("種類") ? kv.種類 : "", sk === "takeout" ? kv.部門 || "" : "", kv.どこ || ""].filter(Boolean) });
+        out.items.push({ ...base, on: !dup, kind: to, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "", ...(sk === "takeout" && kv.部門 ? { genre: kv.部門.replace(/部門$/, "") } : {}) },
+          label: `${to}：${kv.名前}`, show: [sk !== "takeout" && need("種類") ? kv.種類 : "", sk === "takeout" ? kv.部門 || "" : "", kv.どこ || ""].filter(Boolean) });
       } else if (kind === "リスト") {
         /* 無いリストの名前は「新しいリスト」と出す（外せる）。行きたい所は棚 spots へ。名前は字の幅とかなを見ずに今のリストへ寄せる。 */
         const nm = kv.リスト || kv.名前 || "";
         if (!nm) { bad("リスト名がありません"); continue; }
         if (!need("内容")) { bad("内容がありません"); continue; }
-        if (fk(nm) === fk(KN.socialOps.SPOTS)) {
+        const take = fk(nm) === fk(KN.socialOps.TAKE);
+        if (take || fk(nm) === fk(KN.socialOps.SPOTS)) {
+          const to = take ? KN.socialOps.TAKE : KN.socialOps.SPOTS;
           const dup = hasSpot(kv.内容);
           if (dup) base.warn.push(HAD);
-          out.items.push({ ...base, on: !dup, kind: "行きたい所", op: "add", fields: { name: kv.内容, kind: "play", area: "", url: "", memo: kv.メモ || "" }, label: `行きたい所：${kv.内容}`, show: [] });
+          out.items.push({ ...base, on: !dup, kind: to, op: "add", fields: { name: kv.内容, kind: take ? "takeout" : "play", area: "", url: "", memo: kv.メモ || "" }, label: `${to}：${kv.内容}`, show: [] });
           continue;
         }
         const has = (ctx.lists || KN.socialOps.listNames()).find((x) => fk(x) === fk(nm));
@@ -766,7 +770,7 @@
       } else if (it.kind === "相談") {
         put("agenda", { text: f.text });
         counts.add++;
-      } else if (it.kind === "行きたい所") {
+      } else if (it.kind === "行きたい所" || it.kind === "テイクアウト") {
         put("spots", { ...f });
         counts.add++;
       } else if (it.kind === "リスト") {
