@@ -89,7 +89,7 @@
 | | 全部をガラスに・全部の操作に動き・音を全部の出来事に | 外した | roadmap 7節・2.0 7節・seamless 7節 |
 | | View Transitions・Navigation API | 試して採らない | 2.0 V14 |
 | | 今ある小窓を anchor positioning に・`text-spacing-trim`・`light-dark()` | 外した | 3.1 6節・unify 7節 |
-| | スイッチを iOS の素の形に・行やカードに震えのつまみ・値段の電卓を端末の鍵盤に | 外した | unify 7節 |
+| | スイッチを iOS の素の形に・値段の電卓を端末の鍵盤に | 外した | unify 7節 |
 | | 「新しい版があります」の帯・読み直すボタン | 外した | seamless 7節 |
 | | 「透明度を下げる」に応える・ごみ箱を全部の記録に | 外した | seamless 7節 |
 | 土台・作り | 家族と使う・家族との常時同期（一人の3台の同期は別：sync） | 断られた | roadmap X2 |

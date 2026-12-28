@@ -336,4 +336,72 @@ async function toShop(page, { to = "list", tap = false } = {}) {
   await page.waitForFunction((to) => KN.app.activeScreen() === to, to);
 }
 
-module.exports = { toShop, abortNoise, fakeDropbox, unzText, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };
+/* iPhone のふり：WebKit の `<input type="checkbox" switch>` の指の扱い（CheckboxInputType.cpp・HTMLLabelElement.cpp・EventHandler.cpp）を写す。
+   震えた拍を __sw.ticks に、つまみが握ったままのマウスの行き先を __sw.cap に。app より先に登録するので、init script で入れる（js/feel.js の試験）。 */
+function switchModel(ua) {
+  Object.defineProperty(Navigator.prototype, "userAgent", { get: () => ua });
+  delete Navigator.prototype.vibrate;
+  const W = (window.__sw = { ticks: [], starts: [], clicks: [], lose: false });
+  const S = new WeakMap(), st = (el) => { if (!S.has(el)) S.set(el, {}); return S.get(el); };
+  const isSw = (el) => !!el && el.nodeName === "INPUT" && el.type === "checkbox" && el.hasAttribute("switch");
+  const drawn = (el) => el.isConnected && el.getClientRects().length > 0;
+  const name = (el) => { const h = el && el.closest && (el.closest("feel-pad, .feel-tap") || el).parentElement; return h ? `${h.nodeName.toLowerCase()}.${String(h.className).split(" ").filter(Boolean).slice(0, 2).join(".")}` : "(離れた)"; };
+  const ch = new MessageChannel(), q = [];
+  ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
+  const after = (f) => { q.push(f); ch.port2.postMessage(0); };      // 既定の動き：見張りがぜんぶ走ったあと
+  /* つまみが指を追いはじめると、以後のマウスの出来事は全部そのつまみへ行く（EventHandler の capturing element）。 */
+  W.cap = null;
+  const stop = (el) => { const s = st(el); s.track = s.changed = false; if (W.cap === el) W.cap = null; };
+  const C = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked");
+  Object.defineProperty(HTMLInputElement.prototype, "checked", { ...C, set(v) { if (isSw(this) && C.get.call(this) !== !!v) stop(this); C.set.call(this, v); } });
+  const tick = (why, el) => W.ticks.push({ why, on: name(el), t: performance.now() });
+  const local = (el, x) => { const r = el.getBoundingClientRect(); return { x: x - r.left, w: r.width, h: r.height }; };
+  addEventListener("touchstart", (e) => {
+    const el = e.target; W.starts.push(el);
+    if (!(el instanceof HTMLInputElement)) return;
+    const n = e.targetTouches.length, x = e.changedTouches[0].clientX;
+    after(() => {
+      const s = st(el);
+      if (e.defaultPrevented) return;
+      if (!isSw(el) || el.disabled || !drawn(el)) { stop(el); return; }
+      if (n !== 1) return;
+      clearTimeout(s.tm);
+      s.tm = setTimeout(() => { if (!isSw(el) || !drawn(el)) return; s.track = true; W.cap = el; s.changed = false; s.vis = el.checked; s.start = local(el, x).x; }, 200);
+    });
+  }, { capture: true, passive: true });
+  addEventListener("touchmove", (e) => {
+    const el = e.target; if (!(el instanceof HTMLInputElement)) return;
+    const x = [...e.targetTouches].map((t) => t.clientX)[0];
+    after(() => {
+      const s = st(el);
+      if (e.defaultPrevented) return;
+      if (!isSw(el) || !drawn(el)) { stop(el); return; }
+      if (!s.track || x == null) return;
+      const g = local(el, x), left = !s.vis; let mid = g.w / 2;
+      if (!s.changed) { const no = g.w - g.h, off = g.w * .4; if (left && s.start > no) mid = s.start + off; else if (!left && s.start < no) mid = s.start - off; }
+      if ((g.x < mid) !== left) { s.changed = true; s.vis = !s.vis; tick("またぐ", el); }
+    });
+  }, { capture: true, passive: true });
+  ["touchend", "touchcancel"].forEach((n) => addEventListener(n, (e) => {
+    const el = e.target; if (!(el instanceof HTMLInputElement)) return;
+    after(() => { const s = st(el); if (e.defaultPrevented) return; if (isSw(el) && drawn(el)) { clearTimeout(s.tm); s.skip = s.track && s.changed; } stop(el); });
+  }, { capture: true, passive: true }));
+  /* 画面から外れた label の中のつまみにも、WebKit は同じ click を渡す（窓までは届かない）。 */
+  const a0 = Element.prototype.append;
+  Element.prototype.append = function (...n) {
+    n.forEach((x) => { if (isSw(x) && this.nodeName === "LABEL" && !x.__hook) { x.__hook = true; x.addEventListener("click", (e) => { if (e.isTrusted) tick("押す", this); }); } });
+    return a0.apply(this, n);
+  };
+  /* click：本物だけ。label からの一押しも本物（WebKit・Chromium とも同じ） */
+  addEventListener("click", (e) => {
+    const el = e.target;
+    if (W.lose && e.isTrusted) { e.stopImmediatePropagation(); e.preventDefault(); return; }   // 端末が click をよこさなかったことに
+    W.clicks.push({ el, trusted: e.isTrusted, live: el.isConnected, sw: !!(el.classList && el.classList.contains("feel-switch")) });
+    if (!isSw(el) || !e.isTrusted) return;
+    const s = st(el), skip = s.skip || (s.track && s.changed);
+    s.skip = false; stop(el);
+    if (!skip) tick("押す", el);
+  }, { capture: true });
+}
+
+module.exports = { switchModel, toShop, abortNoise, fakeDropbox, unzText, open, checker, ensureServer, noFit, noAnchor, openReview, pen, URL, ROOT, ASKS };

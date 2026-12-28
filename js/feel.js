@@ -39,8 +39,8 @@
     "button.low-add",      // そろそろ切れそう → 入れる
     '[role="switch"] .toggle', // スイッチのつまみ
   ].join(",");
-  /* 名乗る口を通らない、押さえて動かす物：なぞって選ぶ札・回すドラム・掴み手・開いたまま選べる小窓の口。 */
-  const GRIP = '.seg > .seg-btn, .note-wheel-row, .js-sub-grip, button[aria-haspopup="menu"]';
+  /* 名乗る口を通らない、押さえて動かす物：なぞって選ぶ札・回すドラム・掴み手・開いたまま選べる小窓の口・続けて効く −／＋。 */
+  const GRIP = '.seg > .seg-btn, .note-wheel-row, .js-sub-grip, button[aria-haspopup="menu"], .stepper-btn';
   const PRESS = "button, [role='button'], [role='checkbox'], [role='radio'], [role='tab'], [role='option'], [role='menuitem'], [role='switch']";
   const LEAVE = "a[href], summary, label, input, textarea, select";
   const WRITE = "[contenteditable]:not([contenteditable='false'])";
@@ -103,15 +103,10 @@
       const old = b.querySelector(":scope > feel-pad");
       if (old && old.classList.contains("is-grip") === grip) return;
       if (old) old.remove();
-      /* 触れているあいだに中身を書き直された釦には、いま指の乗っているつまみを戻す（新しいつまみは、その指を知らない）。 */
-      let pad = hand && hand.host === b ? hand.sw.parentElement : null;
-      if (!pad) {
-        const sw = makeSwitch("feel-switch");
-        pad = document.createElement("feel-pad");
-        if (grip) pad.className = "is-grip";      // こちらの switch は触れた拍に付ける（始めから付けると、端末がその所の指を自分のものにする）
-        else sw.setAttribute("switch", "");
-        pad.append(sw);
-      }
+      const sw = makeSwitch("feel-switch"), pad = document.createElement("feel-pad");
+      if (grip) pad.className = "is-grip";        // こちらの switch は触れた拍に付ける（始めから付けると、端末がその所の指を自分のものにする）
+      else sw.setAttribute("switch", "");
+      pad.append(sw);
       b.setAttribute("feel", "");                 // 置き場の基準になる（css）。data- にしない：dataset を丸ごと比べる所がある（face.js）
       b.append(pad);
     });
@@ -138,6 +133,9 @@
         r.addedNodes.forEach((n) => collect(n, found));
         if (r.target.matches(FEEL)) found.add(r.target);    // 中身を書き直された釦は、つまみを失う
       });
+      /* 触れているあいだに中身を書き直された釦には、指の乗っているつまみを戻す。指の知らせは始まった物へ届き続けるので、外れたままだと
+         その手つきが頁に届かなくなる（新しいつまみは、その指を知らない）。 */
+      held.forEach((h) => { if (!h.sw.isConnected && h.host.isConnected) h.host.append(h.sw.parentElement); });
       if (found.size) attach(found, false);
       if (grew) later();
     }).observe(document.body, { childList: true, subtree: true });
@@ -183,10 +181,18 @@
   const last = new WeakMap();   // つまみ → 最後に乗った指（離したあとも。つまみの click が見る）
   let hand = null;              // 震わせる相手（先に触れた一本）
   let touching = 0;
+  let bold = true;              // 止められるはずの知らせを、震わせる一回だけ通してよいか
 
   const place = (h, right) => { h.sw.style.left = right ? RIGHT : LEFT; h.sw.getBoundingClientRect(); };   // 読んで、次の指の知らせまでに確かに動かす
+  /** 動かしたあとの指の知らせが、つまみに届いたか（途中で止められなかったか）。届いていれば、もう震えた。 */
+  function seen(h) {
+    const e = h.sent;
+    h.sent = null;
+    if (e && h.due && !e.defaultPrevented) { h.due = false; h.right = !h.right; }
+  }
   /** つまみを、指の反対側へ。震えるのは、次に指が揺れた拍（押さえた指は必ず少し揺れる）。まだ震えていない分とは一つに。 */
   function beat(h) {
+    seen(h);
     if (h.due || h.tm) return;
     const wait = Math.max(HELD - (now() - h.t), GAP - (now() - h.last));
     const go = () => { h.tm = 0; if (hand === h && h.sw.isConnected) { h.due = true; place(h, !h.right); } };
@@ -211,7 +217,7 @@
     for (const q of e.changedTouches) {
       const sw = q.target;
       if (!isSwitch(sw)) continue;
-      const grip = isGrip(sw), h = { sw, grip, host: host(sw), x: q.clientX, y: q.clientY, t: now(), last: 0, end: 0, right: false, due: false, tm: 0, moved: false, used: false, prev: null, kept: false };
+      const grip = isGrip(sw), h = { sw, grip, host: host(sw), x: q.clientX, y: q.clientY, t: now(), last: 0, end: 0, right: false, due: false, tm: 0, moved: false, used: false, prev: null, sent: null, kept: false, lent: 0 };
       if (!sw.hasAttribute("switch")) sw.setAttribute("switch", "");
       if (sw.checked) sw.checked = false;        // いつも左から
       place(h, false);
@@ -220,30 +226,36 @@
       hand = hand || h;
     }
     const q = e.changedTouches[0];
-    if (touching === 1 && !(hand && !hand.grip)) lay(q.target, q.clientX, q.clientY); else lift();
+    if (touching > 1) return;
+    from = q;
+    under = q.target === tap;
+    if (hand && !hand.grip) lift(); else lay(q.target, q.clientX, q.clientY);
   });
 
   listen("touchmove", (e) => {
+    const f = e.touches[0];
+    if (from && f && Math.hypot(f.clientX - from.clientX, f.clientY - from.clientY) > KN.gesture.TAP_SLOP) { from = null; lift(); }   // もう押さない指
     for (const q of e.changedTouches) {
       const h = held.get(q.identifier);
       if (!h) continue;
       const far = Math.hypot(q.clientX - h.x, q.clientY - h.y);
       if (far > KN.gesture.TAP_SLOP) h.moved = true;
+      seen(h);
       h.kept = h.kept || !!(h.prev && h.prev.defaultPrevented);
       h.prev = e;
+      if (!h.due) continue;
+      h.sent = e;
+      h.last = now();
       /* 止められた（preventDefault）指の知らせは、つまみに届かない。運ぶ手つきは送りを止めるために毎回止めるので、震わせる一回だけ
          止めさせない。端末が送りを始めないと分かっているときだけ——もう一度止めてある（その指ではもう送らない）か、まだほとんど動いていない。 */
-      if (!h.due || (e.cancelable && !h.kept && far >= KN.gesture.HOLD_SLOP)) continue;
-      if (e.cancelable) e.preventDefault = () => {};
-      h.due = false;
-      h.right = !h.right;
-      h.last = now();
+      if (bold && e.cancelable && (h.kept || far < KN.gesture.HOLD_SLOP)) { e.preventDefault = () => {}; h.lent = h.last; }
     }
   });
 
   /** 指が離れた。間に合わなかった一拍は、すぐあとの click に。 */
   function letGo(h) {
     if (hand === h) hand = null;
+    seen(h);
     h.end = now();
     if (h.tm || h.due) want = h.end;
     clearTimeout(h.tm);
@@ -253,14 +265,20 @@
     for (const q of e.changedTouches) {
       const h = held.get(q.identifier);
       if (!h) continue;
-      if (e.type === "touchcancel") h.moved = true;
+      if (e.type === "touchcancel") {
+        h.moved = true;
+        if (h.kept && now() - h.lent < 150) bold = false;          // 通した一回で、端末が送りはじめた。運ぶ手つきが切れるので、もうしない
+      }
       held.delete(q.identifier);
       letGo(h);
       /* grip のつまみと、送った指の FEEL は、click を出さずに終わる。FEEL の一押しは、つまみが自分で click を出して終わる
          ——その知らせが止められたときだけ、こちらで。 */
       if (h.grip || h.moved) quit(h.sw); else setTimeout(() => { if (e.defaultPrevented) quit(h.sw); }, 0);
     }
-    if (e.type === "touchcancel") lift(); else { clearTimeout(off); off = setTimeout(lift, 700); }   // click の来なかった指
+    if (touching) return;
+    under = false;
+    clearTimeout(off);
+    if (e.type === "touchcancel" || !from) lift(); else off = setTimeout(lift, 700);    // click の来なかった指
   });
   const sent = () => held.forEach((h) => { h.moved = true; });
   listen("scroll", (e) => { sent(); if (e.target === document || e.target.clientHeight > 200) later(); });
@@ -287,9 +305,12 @@
   let state = "";     // click の途中か："tap" … label に当たった・"done" … もう震えた
   let want = 0;       // 離した拍に頼まれた時刻
   let off = 0, over = 0, at0 = 0;
+  let from = null;    // 触れた所（押すつもりのあいだだけ）
+  let under = false;  // いま触れている指の相手が、前の一押しで置いた label そのものか
 
   const based = [];   // 触れているあいだだけ、置き場の基準にした物
   function lift() {
+    if (under) return;                           // 外すと、この指の知らせが頁へ届かなくなる（引く・払うが丸ごと失われる）
     clearTimeout(off);
     if (tap.isConnected) tap.remove();
     tick.remove();
@@ -298,17 +319,17 @@
 
   /** 触れた物の中へ、透明な label を指の下に置く。触れた物の中に入れるので、click の道（target.closest・途中の受け口）は変わらない。 */
   function lay(t, x, y) {
-    lift();
     let at = t instanceof Element ? host(t.closest("svg") || t) : null;
+    lift();
     if (at && (!(at instanceof HTMLElement) || at.matches("img, canvas, video, br, hr"))) at = at.parentElement;
     const b = at && at.closest(`${PRESS}, ${LEAVE}`);
     if (!b || !b.matches(PRESS) || b.disabled || (b.type === "submit" && b.form) || at.closest(`a[href], summary, ${WRITE}`)) return;
     /* 基準は、触れた物そのもの。よその物だと、押した拍に釦が縮んだとき（scale は基準を替える）、label が指の下から飛ぶ。 */
     [b, at].forEach((n) => { if (!n.hasAttribute("feel")) { n.setAttribute("feel", ""); based.push(n); } });
     tap.style.left = tap.style.top = "0";
-    at.append(tap);
+    if (!under) at.append(tap);
     let r = tap.getBoundingClientRect();
-    if (at !== b && Math.min(r.width, r.height) < HALF) { b.append(tap); r = tap.getBoundingClientRect(); }   // 縮めて描いている物（棒グラフの棒）の中
+    if (!under && at !== b && Math.min(r.width, r.height) < HALF) { b.append(tap); r = tap.getBoundingClientRect(); }   // 縮めて描いている物（棒グラフの棒）の中
     tap.style.left = `${x - HALF - r.left}px`;
     tap.style.top = `${y - HALF - r.top}px`;
   }
@@ -344,7 +365,7 @@
   function lost() {
     if (++gripless < 2) return;
     clearTimeout(look);
-    document.querySelectorAll("feel-pad.is-grip").forEach((p) => p.remove());
+    document.querySelectorAll("feel-pad.is-grip").forEach((p) => { if (!held.size || ![...held.values()].some((h) => p.contains(h.sw))) p.remove(); });
   }
 
   Object.assign(KN.feel, { pulse, grip, own: (ms) => ms.every(own), held: (t) => isSwitch(t) && isGrip(t), clicked: () => at0, lost });

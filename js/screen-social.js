@@ -290,7 +290,7 @@
     put(s);
     if (document.activeElement === els.search) els.search.blur();
     if (!q) els.searchWrap.hidden = true;
-    KN.motion.fire("select");
+    KN.motion.fire(dir ? "nav" : "select");      // 頁を行き来するのは「移る」、面を替えるのは「選ぶ」
     render();
     const now = sheetNow(), sc = KN.app.scrollerOf(root);
     if (sc && sc !== now) sc.scrollTop = 0;
