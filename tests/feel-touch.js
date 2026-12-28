@@ -347,6 +347,22 @@ async function feels(c) {
     S.flush();
   });
 
+  /* 0. 押し所の地図：つまみを重ねても、どの点がどの釦に当たるかは変わらない（隣の広げた押し所を食わない・升の余白も押せる） */
+  const map = () => page.evaluate(() => {
+    const own = () => { const v = []; for (let y = 3; y < innerHeight; y += 5) for (let x = 3; x < innerWidth; x += 5) { const e = KN.feel.host(document.elementFromPoint(x, y)); v.push(e && e.closest("button, a[href], input:not(.feel-switch), textarea, [role=button]")); } return v; };
+    const pads = [...document.querySelectorAll("feel-pad")], based = [...document.querySelectorAll("[feel]")].map((n) => [n, n.getAttribute("feel")]), a = own();
+    pads.forEach((p) => { p.style.display = "none"; }); based.forEach(([n]) => n.removeAttribute("feel"));
+    const b = own(); pads.forEach((p) => { p.style.display = ""; }); based.forEach(([n, v]) => n.setAttribute("feel", v));
+    const odd = a.map((x, i) => x !== b[i] && `${b[i] && b[i].className} → ${x && x.className}`).filter(Boolean);
+    return { pads: pads.length, n: odd.length, eg: odd[0] };
+  });
+  const maps = [];
+  for (const s of ["todo", "list", "prices"]) { await show(s, 1100); maps.push(await map()); }
+  await page.evaluate(() => { const t = KN.store.addTodo({ title: "手順の用事", due: KN.util.todayKey(), minutes: 30, subs: ["一", "二"].map((x) => ({ title: x })) }); KN.app.showScreen("todo"); KN.screens.todo.open(t.id); });
+  await wait(1200); await page.evaluate(() => document.querySelector(".sheet.is-open .js-sub-check").scrollIntoView({ block: "center" })); await wait(700);
+  maps.push({ ...await map(), sub: !!await at(".sheet.is-open .js-sub-check") }); await shut();
+  c.check("つまみを重ねても、押し所の地図は一点も変わらない（やること・買うもの・価格・用事の紙）", maps.every((m) => m.pads > 5 && m.n === 0) && maps[3].sub, J(maps));
+
   /* 1. 押す：つまみの無い釦でも、頼まれた拍に一度。label は残らない */
   await show("todo");
   await zero(); await press(await at(".tab-notes")); await wait(100);
@@ -432,6 +448,18 @@ async function feels(c) {
   const p3 = await pull(800);
   c.check("同じ所からすぐ引き直しても、指の知らせは頁へ届く", [p1, p2, p3].every((v) => /^start,[2-6],end$/.test(v)) && rest1[0] === "feel-tap" && !(await got()).left, J([p1, p2, rest1, p3, await got()]));
   await page.evaluate(() => document.querySelector("#again-try").remove());
+
+  /* 流れている面と一押し：よその面（回っている車輪）が流れていても OK は効く。押した物ごと流れているなら、止めただけの指 */
+  await page.evaluate(() => {
+    const box = document.createElement("div"); box.id = "flow-try"; box.style.cssText = "position:fixed;left:20px;top:200px;width:380px;z-index:99999;background:var(--c-bg)";
+    box.innerHTML = '<div class="other" style="height:120px;overflow:auto"><div style="height:9000px"></div></div><div class="mine" style="height:160px;overflow:auto"><div style="height:60px"></div><button type="button" class="btn btn-primary in" style="position:sticky;top:20px">中</button><div style="height:9000px"></div></div><button type="button" class="btn btn-primary out">外</button>';
+    document.body.append(box); window.__p = []; box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) __p.push(b.textContent); });
+    window.__flow = (sel) => { const el = box.querySelector(sel); let n = 0; const f = () => { el.scrollTop += 3; if (n++ < 40) requestAnimationFrame(f); }; f(); };
+  });
+  await wait(500);
+  const flow = []; for (const [sel, b] of [[".other", ".out"], [".mine", ".in"]]) { const q = await at(`#flow-try ${b}`); await page.evaluate((s) => __flow(s), sel); await wait(60); await press(q, 60); await wait(700); flow.push(await page.evaluate(() => __p.splice(0).join())); }
+  c.check("よその面が流れていても一押しは効き、押した物ごと流れていれば効かない", flow.join("｜") === "外｜", J(flow));
+  await page.evaluate(() => document.querySelector("#flow-try").remove());
 
   /* 7. なぞる札・払うスイッチ・回すドラム */
   await shut(); await page.evaluate(() => {

@@ -97,17 +97,26 @@
      --------------------------------------------------------------- */
   const LEFT = "-1000px", RIGHT = "-3000px";     // つまみの置き場（幅 4000px。css の feel-pad と揃える）
 
+  /** 押し所（::after）を、自分ではなく外の入れ物いっぱいに広げた物か。置き場の基準にすると、押し所が字の幅まで縮む。 */
+  const isWide = (b) => {
+    if (getComputedStyle(b).position !== "static") return false;
+    const c = getComputedStyle(b, "::after");
+    return c.position === "absolute" && c.content !== "none";
+  };
   function attach(els, grip) {
+    const need = [];
     els.forEach((b) => {
       if (!b.isConnected || (b.type === "submit" && b.form)) return;
       const old = b.querySelector(":scope > feel-pad");
-      if (old && old.classList.contains("is-grip") === grip) return;
+      if (!old || old.classList.contains("is-grip") !== grip) need.push([b, old, isWide(b)]);   // 先にぜんぶ読んでから書く
+    });
+    need.forEach(([b, old, wide]) => {
       if (old) old.remove();
       const sw = makeSwitch("feel-switch"), pad = document.createElement("feel-pad");
       if (grip) pad.className = "is-grip";        // こちらの switch は触れた拍に付ける（始めから付けると、端末がその所の指を自分のものにする）
       else sw.setAttribute("switch", "");
       pad.append(sw);
-      b.setAttribute("feel", "");                 // 置き場の基準になる（css）。data- にしない：dataset を丸ごと比べる所がある（face.js）
+      b.setAttribute("feel", wide ? "wide" : ""); // 置き場の基準になる（css）。data- にしない：dataset を丸ごと比べる所がある（face.js）
       b.append(pad);
     });
   }
@@ -226,7 +235,7 @@
       hand = hand || h;
     }
     const q = e.changedTouches[0];
-    if (touching > 1) return;
+    if (!q || touching > 1) return;
     from = q;
     under = q.target === tap;
     if (hand && !hand.grip) lift(); else lay(q.target, q.clientX, q.clientY);
@@ -280,9 +289,10 @@
     clearTimeout(off);
     if (e.type === "touchcancel" || !from) lift(); else off = setTimeout(lift, 700);    // click の来なかった指
   });
-  const sent = () => held.forEach((h) => { h.moved = true; });
-  listen("scroll", (e) => { sent(); if (e.target === document || e.target.clientHeight > 200) later(); });
-  listen("pointercancel", sent);
+  /* 送られたのが、押した物を抱えた面のときだけ。よその面（まだ回っている車輪）が流れているあいだの一押しは効く。 */
+  const sent = (box) => held.forEach((h) => { if (box.contains(h.host)) h.moved = true; });
+  listen("scroll", (e) => { sent(e.target); if (e.target === document || e.target.clientHeight > 200) later(); });
+  listen("pointercancel", () => sent(document));
   listen("focus", (e) => { if (isSwitch(e.target)) e.target.blur(); });   // 焦点は持たない（入力欄なので「打っている最中」に数えられ、描き直しが見送られる）
 
   /** つまみが出した click を、押すものへ渡してよいか。一度の指に一つ。送った指（動いた・何かが送られた・取り上げられた）は、押した
@@ -325,7 +335,7 @@
     const b = at && at.closest(`${PRESS}, ${LEAVE}`);
     if (!b || !b.matches(PRESS) || b.disabled || (b.type === "submit" && b.form) || at.closest(`a[href], summary, ${WRITE}`)) return;
     /* 基準は、触れた物そのもの。よその物だと、押した拍に釦が縮んだとき（scale は基準を替える）、label が指の下から飛ぶ。 */
-    [b, at].forEach((n) => { if (!n.hasAttribute("feel")) { n.setAttribute("feel", ""); based.push(n); } });
+    [b, at].forEach((n) => { if (!n.hasAttribute("feel") && !isWide(n)) { n.setAttribute("feel", ""); based.push(n); } });
     tap.style.left = tap.style.top = "0";
     if (!under) at.append(tap);
     let r = tap.getBoundingClientRect();

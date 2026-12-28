@@ -44,8 +44,9 @@
 .topbar-day::after,
 .chip::after, .btn-sm::after, .seg-btn::after, .tl-fill::after, .tw-sw::after, .tw-x::after, .pop-cal-now::after, .arc-post-act::after,
 .note-nb-btn::after, button.note-when::after, .sb-mh::after,
-.item-wrap .item-emoji.js-emoji::after {
-  content: "";
+.item-wrap .item-emoji.js-emoji::after,
+:is(.topbar-day, .chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, .note-when, .sb-mh, .js-emoji) > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   top: 50%;
   left: 50%;
@@ -191,8 +192,8 @@ button, [role="tab"] {
 /* 38px of artwork, 44px of reach. Rows that stack these use a 12px gap,
    so the 3px of growth per side stays clear of the next button — hitting
    「削除」when aiming for「編集」would be worse than a small target. */
-.icon-btn::after {
-  content: "";
+.icon-btn::after, .icon-btn > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   top: 50%; left: 50%;
   width: 44px; height: 44px;
@@ -1444,8 +1445,8 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
    pressed nothing at all. Each key reaches half a gap further in every
    direction — neighbours meet exactly in the middle, so the pad has no gaps
    left to miss, while the keys still look separated. */
-.key::after {
-  content: "";
+.key::after, .key > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   inset: calc(var(--sp-2) / -2);
 }

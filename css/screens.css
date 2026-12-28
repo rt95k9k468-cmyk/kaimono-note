@@ -283,8 +283,8 @@
    絵そのものは左向き一つだけ持ち、右向きは鏡に映すだけ——`arrow-u-up-right`
    はこの絵のちょうど鏡像なので、絵を二つ持つ必要がありません。 */
 .topbar-today.is-flip svg { transform: scaleX(-1); }
-.topbar-today::after {
-  content: "";
+.topbar-today::after, .topbar-today > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   top: 50%; left: 50%;
   width: 44px; height: 44px;
@@ -641,17 +641,18 @@
   transition: background var(--m-state) var(--ease), border-color var(--m-state) var(--ease), transform var(--m-state) var(--ease-out), scale var(--m-press) var(--ease);
   background: transparent;
 }
-.check::after {
-  content: "";
+.check::after, .check > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   top: 50%; left: 50%;
   width: 48px; height: 48px;
   transform: translate(-50%, -50%);
 }
 /* 行の右の端の丸は、当たりを画面の端まで・行の高さいっぱいに（端を外して押すと、済まずに紙が開いた）。 */
-:is(#screen-list .item, .tl-row:not(.tl-tile) > .tl-item, #screen-social .sc-row) > .check::after { left: calc(50% + 3px); width: 62px; }
-:is(#screen-list .item, #screen-social .sc-row) > .check::after { height: 60px; }
-.tl-row > .tl-item > .check::after { height: 54px; }   /* 行の背（--tl-h）。続く行の丸と重ねない */
+:is(#screen-list .item, .tl-row:not(.tl-tile) > .tl-item, #screen-social .sc-row) > .check::after,
+:is(#screen-list .item, .tl-row:not(.tl-tile) > .tl-item, #screen-social .sc-row) > .check > feel-pad { left: calc(50% + 3px); width: 62px; }
+:is(#screen-list .item, #screen-social .sc-row) > .check::after, :is(#screen-list .item, #screen-social .sc-row) > .check > feel-pad { height: 60px; }
+.tl-row > .tl-item > .check::after, .tl-row > .tl-item > .check > feel-pad { height: 54px; }   /* 行の背（--tl-h）。続く行の丸と重ねない */
 /* 大きさは輪（18px）が決めます。太さ 3.2 は白い✓が緑に沈まないための
    もので、二段階の外です——輪の中身なので、輪と一緒に決まります。 */
 .check svg { width: var(--ico-sm); height: var(--ico-sm); stroke-width: 3.2; color: var(--c-text-on); opacity: 0; transform: scale(.5); transition: opacity var(--m-state), transform var(--m-state) var(--ease-out); }
@@ -662,16 +663,18 @@
 /* iPhone で震わせる、見えないつまみ（js/feel.js）。押すものにぴったり重なる入れ物の中に、ずっと幅の広いつまみ（指が少しずれても
    真ん中をまたがない。置き場は feel.js の LEFT・RIGHT）。見えなくても**描かれている**こと（opacity 0。display:none は不可——WebKit は
    描かれていないつまみの指を受け取らない）。pointer-events は書かない：押せない釦では、つまみも押せない。 */
-:where([feel]) { position: relative; }
+:where([feel=""]) { position: relative; }
+[feel="wide"]::after { pointer-events: none; }   /* 押し所を外の入れ物いっぱいに広げた物（.tl-open・.product-main）。基準にせず、つまみが同じ広さを受け持つ */
 feel-pad {
   position: absolute; inset: 0; z-index: 1;
   overflow: clip;
-  border-radius: inherit;
+  border-radius: var(--zone, inherit);         /* 広げた形は四角のまま（数は長さにならず 0 に落ちる） */
   opacity: 0;
   direction: ltr;
 }
+/* 押さえるほうのつまみは、隣の釦が ::after で広げた押し所より上に出さない。広げた側は、つまみも同じ形で上に（--zone。規則に「> feel-pad」を並べる）。 */
+feel-pad.is-grip { z-index: var(--zone, auto); }
 .feel-switch { position: absolute; top: 0; left: -1000px; width: 4000px; max-width: none; height: 100%; margin: 0; padding: 0; }
-.check > feel-pad { inset: -1.5px; border-radius: var(--r-full); }   /* 済ませる丸は、縁（1.5px）が見えている輪そのもの */
 /* 触れているあいだだけ、指の下に居る透明な label と、その中へ入れるつまみ。 */
 .feel-tap { position: absolute; z-index: 2; display: block; width: 32px; height: 32px; margin: 0; padding: 0; }
 .feel-tick { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; }
@@ -734,8 +737,8 @@ feel-pad {
   color: var(--c-text-3);
   transition: color var(--m-state) var(--ease), transform var(--m-state) var(--ease-out), scale var(--m-press) var(--ease);
 }
-.fav::after {
-  content: "";
+.fav::after, .fav > feel-pad {
+  content: ""; --zone: 1;
   position: absolute;
   top: 50%; left: 50%;
   width: 44px; height: 44px;
@@ -1729,8 +1732,8 @@ feel-pad {
    ——押せることを大きさで言うと、見出しの右が騒がしくなるので。的だけを
    ::after で広げます（.icon-btn と同じ手で、まわりの並びを動かさずに）。 */
 button.section-note { position: relative; color: var(--c-primary); }
-button.section-note::after {
-  content: ""; position: absolute; left: 50%; top: 50%;
+button.section-note::after, button.section-note > feel-pad {
+  content: ""; --zone: 1; position: absolute; left: 50%; top: 50%;
   width: max(100%, 44px); height: 44px; transform: translate(-50%, -50%);
 }
 button.section-note:active { opacity: var(--press-fade); }
@@ -2003,7 +2006,7 @@ a.btn { text-decoration: none; }
   transition: border-color var(--m-state) var(--ease), box-shadow var(--m-state) var(--ease), scale var(--m-press) var(--ease);
 }
 .when-btn > span { display: block; overflow: hidden; text-overflow: ellipsis; }
-.when-btn::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); translate: 0 -50%; }
+.when-btn::after, .when-btn > feel-pad { content: ""; --zone: 1; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); translate: 0 -50%; }
 .when-btn.is-empty { color: var(--c-text-3); }
 .when-btn:active { scale: var(--press-wide); }
 .note-wheels.is-time { grid-template-columns: 1fr 1fr; }
@@ -2651,7 +2654,7 @@ a.btn { text-decoration: none; }
 /* 右の一言（手順の数・期限・もとの日・済ませた時刻）。押せるものの的は行の背いっぱい。 */
 .tl-tail { flex: none; display: flex; align-items: center; gap: var(--sp-3); margin-left: var(--sp-2); font: var(--fw-regular) var(--fs-md) / 1.3 var(--font-num); color: var(--c-text-2); white-space: nowrap; }
 .tl-tail > button { position: relative; z-index: 1; padding: 0; border: 0; background: none; color: inherit; font: inherit; }
-.tl-tail > button::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(44px, 100% + 12px); height: 44px; translate: -50% -50%; }
+.tl-tail > button::after, .tl-tail > button > feel-pad { content: ""; --zone: 1; position: absolute; left: 50%; top: 50%; width: max(44px, 100% + 12px); height: 44px; translate: -50% -50%; }
 .tl-tail > button:active { opacity: var(--press-fade); }
 .tl-due.is-over { color: var(--c-danger); font-weight: var(--fw-bold); }   /* 過ぎたものは字で言う（色だけにしない） */
 .tl-row .check { z-index: 1; margin: 0 0 0 14px; }
@@ -2719,10 +2722,10 @@ a.btn { text-decoration: none; }
 .tl-tile .tl-who svg { width: var(--ico); height: var(--ico); }
 .tl-tile.has-who > .tl-item > .tl-open { padding-right: 26px; }
 .tl-tile .tl-subs-chip { align-self: flex-start; min-width: 44px; height: 24px; margin: 2px 0 -4px; padding: 0; justify-content: flex-start; font-size: var(--fs-sm); color: var(--t-sub); }
-.tl-tile .tl-subs-chip::after { content: ""; position: absolute; inset: -6px -8px -14px -12px; }
+.tl-tile .tl-subs-chip::after, .tl-tile .tl-subs-chip > feel-pad { content: ""; --zone: 1; position: absolute; inset: -6px -8px -14px -12px; }
 /* 丸は升の右上。字より先に目に入らない細さで（同じ空の丸が並ぶと、いちばん強い形になる）。 */
 .tl-tile > .tl-item > .check { position: absolute; right: 10px; top: 10px; width: 22px; height: 22px; margin: 0; border-width: 1.5px; border-color: var(--t-ring); }
-.tl-tile > .tl-item > .check::after { left: 50%; width: 48px; height: 48px; }
+.tl-tile > .tl-item > .check::after, .tl-tile > .tl-item > .check > feel-pad { left: 50%; width: 48px; height: 48px; }
 .tl-tile > .tl-item > .check svg { width: calc(var(--ico-sm) * .87); height: calc(var(--ico-sm) * .87); }
 .tl-tile:is(.is-live, .is-star) > .tl-item > .check[aria-checked="true"] { background: var(--t-fg); border-color: var(--t-fg); }
 .tl-tile:is(.is-live, .is-star) > .tl-item > .check svg { color: var(--t-bg); }
@@ -2772,7 +2775,7 @@ a.btn { text-decoration: none; }
 .tl-row.is-whole .item-name { font-weight: var(--fw-regular); color: var(--c-text); overflow-wrap: anywhere; }
 .tl-row.is-whole .tl-until { margin-left: .4em; white-space: nowrap; }
 .tl-row.is-whole > .check { width: 22px; height: 22px; margin: 0 0 0 4px; }
-.tl-row.is-whole > .check::after { width: 40px; height: 44px; }   /* 題の押し所にかぶせない */
+.tl-row.is-whole > .check::after, .tl-row.is-whole > .check > feel-pad { width: 40px; height: 44px; }   /* 題の押し所にかぶせない */
 
 /* 済んだ物の印（板の頭）：済ませた順に絵が並ぶだけ。押すと、すぐ下に一行ずつ。 */
 .tl-marks { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; min-height: 46px; margin: 0; padding: 6px 0; border: 0; background: none; text-align: left; cursor: var(--cur); }
@@ -2824,9 +2827,9 @@ a.btn { text-decoration: none; }
 .tl-done-row > .tl-doneat { flex: none; width: var(--col); padding: 0; margin: 0; font: var(--fw-regular) var(--fs-md) var(--font-num); color: var(--c-text-3); text-align: left; }
 .tl-doneat > i { font-style: normal; }
 .tl-done-row > .check { width: 20px; height: 20px; margin: 0 4px; border-width: 1.5px; }   /* 中心は、ほかの行の丸（28px）と同じ柱 */
-.tl-done-row > .check::after { left: calc(50% + 3px); width: 62px; height: 44px; }
+.tl-done-row > .check::after, .tl-done-row > .check > feel-pad { left: calc(50% + 3px); width: 62px; height: 44px; }
 .tl-done-row > button.tl-doneat { position: relative; }
-.tl-done-row > button.tl-doneat::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
+.tl-done-row > button.tl-doneat::after, .tl-done-row > button.tl-doneat > feel-pad { content: ""; --zone: 1; position: absolute; left: 0; right: 0; top: 50%; height: 44px; translate: 0 -50%; }
 .tl-done-row > .check[aria-checked="true"], .tl-done-row > .check.is-trace {
   --done-dot: color-mix(in srgb, var(--c-text-3) 55%, var(--c-sheet)); background: var(--done-dot); border-color: var(--done-dot); --c-text-on: var(--c-bg);
 }
@@ -2899,7 +2902,7 @@ a.btn { text-decoration: none; }
 }
 /* 仕事だけ（絞り）は面ではないので、罫は引かない。効いているあいだだけ墨の押し板。上下の透けた 6px も押せる。 */
 .wk-work { position: relative; flex: none; min-width: 44px; height: 36px; margin: 0 calc(-10px / var(--fs-k)) 0 auto; padding: 0 calc(10px / var(--fs-k)); color: var(--c-text-2); font: var(--fw-regular) var(--fs-md) / 1 var(--font); white-space: nowrap; }
-.wk-work::after { content: ""; position: absolute; inset: -6px 0; }
+.wk-work::after, .wk-work > feel-pad { content: ""; --zone: 1; position: absolute; inset: -6px 0; }
 .wk-work[aria-pressed="true"] { background: var(--c-sel); color: var(--c-sel-on); font-weight: var(--fw-bold); }
 /* 升 ⇄ スケジュール（今日の面だけ）。仕事の左。 */
 .wk-view { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 48px; margin-left: auto; color: var(--c-text-2); }
@@ -3450,7 +3453,7 @@ a.btn { text-decoration: none; }
 .notes-rest:not([open]) > summary .section-title { color: var(--c-text-3); }
 /* 問いの「考えない」（×）と、考えない段の「戻す」：カードの縦の真ん中に、★と同じ大きさ（押せる広さは 44px）。 */
 .note-row.is-card .note-side { position: relative; flex: none; align-self: center; width: 24px; height: 24px; display: grid; place-items: center; color: var(--c-text-3); }
-.note-row.is-card .note-side::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+.note-row.is-card .note-side::after, .note-row.is-card .note-side > feel-pad { content: ""; --zone: 1; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 .note-row.is-card .note-side svg { width: var(--ico-sm); height: var(--ico-sm); }
 .note-row.is-card .note-side:active { opacity: var(--press-fade); }
 .note-row.is-no .note-t { color: var(--c-text-2); }
@@ -4106,7 +4109,7 @@ textarea.note-title-in {
 }
 .sub-check svg { width: 14px; height: 14px; stroke-width: 3; }  /* 入れもの：手順の丸 */
 /* 当たりは左右の隙間（掴み手・欄まで 6px）と行の背まで：36×48（見た目 24px。点検26）。 */
-.sub-check::after { content: ""; position: absolute; inset: -12px -6px; }
+.sub-check::after, .sub-check > feel-pad { content: ""; --zone: 1; position: absolute; inset: -12px -6px; }
 .sub-check.is-on { background: var(--c-primary-fill); border-color: var(--c-primary-fill); color: var(--c-text-on); }
 .tw-row { min-height: var(--row-h); padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .tw-row:active { background: none; }
