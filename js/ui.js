@@ -581,7 +581,7 @@
        ボタンなら、そのボタンを押したことにする（開ききると指の下から逃げる。docs/redesign.md 8節の R2）。 */
     el.addEventListener("pointerdown", (e) => {
       if (run.playState !== "running") return;
-      const aim = e.target.closest && e.target.closest("button, a, input, textarea, select, [role=button], [contenteditable]");
+      const aim = e.target.closest && e.target.closest("button, a, input:not(.feel-switch), textarea, select, [role=button], [contenteditable]");
       run.finish();
       if (aim && el.contains(aim)) keepAim(aim, e);
     }, { once: true });
@@ -762,7 +762,7 @@
 
   function makeGuard({ el, footer, guard, watch, close, isClosed }) {
     const inFoot = (n) => !!(footer && footer.contains && footer.contains(n));
-    const fields = () => [...el.querySelectorAll("input, textarea, select")]
+    const fields = () => [...el.querySelectorAll("input:not(.feel-switch), textarea, select")]
       .filter((f) => !f.readOnly && !f.disabled && f.type !== "file" && !inFoot(f));
     /* 空のままの `data-blank-ok` の欄（足したばかりの手順など）は数えない。空の手順は保存で落ちるので、
        足して何も書かずに閉じただけで「直しました」と保存が走る。 */
@@ -1519,7 +1519,7 @@
     setTimeout(() => {
       /* calm … 自分から開いた紙（ノートの席に入ると開く右の段。意5）は、居るところから奪わない。 */
       if (closed || (opts && opts.calm) || el.contains(document.activeElement)) return;
-      const target = el.querySelector("input, textarea, select, button:not(.js-close):not(.js-menu)");
+      const target = el.querySelector("input:not(.feel-switch), textarea, select, button:not(.js-close):not(.js-menu)");
       if (target && !("ontouchstart" in window)) focusLanded(() => target, () => !closed && !el.contains(document.activeElement));
       /* 指の端末は欄へ入れない（キーボードを上げない）。紙そのものへ——読み上げが後ろの画面に残らない（B3）。 */
       else if (!typingField(document.activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); }
@@ -1858,6 +1858,7 @@
         </button>
       `);
       row.addEventListener("click", () => {
+        KN.motion.fire("select");
         handle.close();
         /* 閉じ終わってから動かします。紙が消えるのと画面が組み直るのが
            同じ拍だと、閉じる動きが飛んで見えます。 */
@@ -2059,6 +2060,7 @@
   const MENUS = new WeakMap();
   function rowMenu(el, items) {
     MENUS.set(el, items);
+    KN.feel.grip(el);
     el.addEventListener("contextmenu", (e) => {
       if (e.defaultPrevented) return;   // 中の釦（丸・時刻）が自分の小窓を出した
       if (e.pointerType === "touch" || e.pointerType === "pen" || !FINE || !FINE.matches) return;
@@ -2142,6 +2144,7 @@
   }
   /** 右クリックと、よそ（並べ替え・運ぶ）が受ける長押しのぶんだけ。 */
   function rowMenus(box, sel, items) {
+    KN.feel.grip(box, sel);
     box.addEventListener("pointerdown", (e) => {
       const c = e.target.closest && e.target.closest(sel);
       if (c && box.contains(c) && !MENUS.has(c)) rowMenu(c, () => items(c));
@@ -2852,6 +2855,7 @@
         /* 一度きり。消えかけは CSS が押しを止めるが、キーボード（Enter の二度押し）は通るので、二度目の「元に戻す」で
            同じ一件が二重に戻る（品物の紙の「リストから外しました」ほか）。 */
         if (gone) return;
+        haptic();
         acts[i].onClick(b);
         dismiss();
       });
@@ -3017,6 +3021,7 @@
           </button>
         `);
         chip.addEventListener("click", () => {
+          KN.motion.fire("select");
           current = s.id;
           wrap.querySelectorAll("[aria-pressed]").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));   // 組み直すと送りが頭へ戻った
           onSelect(current);
@@ -3088,7 +3093,7 @@
           ${c.count != null ? html`<span class="chip-count">${String(c.count)}</span>` : ""}
         </button>
       `);
-      el.addEventListener("click", () => onPick(c.id));
+      el.addEventListener("click", () => { KN.motion.fire("select"); onPick(c.id); });
       row.append(el);
     });
 
@@ -3147,6 +3152,7 @@
     let armed = false;
     const reportBtn = body.querySelector(".js-report-toggle");
     reportBtn.addEventListener("click", () => {
+      KN.motion.fire("select");
       armed = !armed;
       reportBtn.classList.toggle("is-on", armed);
       reportBtn.setAttribute("aria-pressed", String(armed));
@@ -3265,6 +3271,7 @@
             </div>
           `);
           empty.querySelector(".js-report-empty").addEventListener("click", () => {
+            KN.motion.fire("save");
             const gotIcon = o.guess(query) || "";
             store.addIconReport({ text: query, screen: o.screen, gotIcon, kind: gotIcon ? "wrong" : "missing" });
             toast("報告を保存しました");

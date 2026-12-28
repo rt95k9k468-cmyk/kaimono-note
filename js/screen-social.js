@@ -290,7 +290,7 @@
     put(s);
     if (document.activeElement === els.search) els.search.blur();
     if (!q) els.searchWrap.hidden = true;
-    KN.motion.fire("select");
+    KN.motion.fire(dir ? "nav" : "select");      // 頁を行き来するのは「移る」、面を替えるのは「選ぶ」
     render();
     const now = sheetNow(), sc = KN.app.scrollerOf(root);
     if (sc && sc !== now) sc.scrollTop = 0;
@@ -597,7 +597,7 @@
       KN.ui.rowMenu(li, () => KN.socialMenus.prep([{ s, x }]));
       return li;
     });
-    function paint() { const w = node(html`<ul></ul>`); w.append(...rows()); if (w.innerHTML !== ul.innerHTML) ul.replaceChildren(...w.childNodes); }
+    function paint() { const w = node(html`<ul></ul>`); w.append(...rows()); if (w.innerHTML !== KN.feel.bare(ul)) ul.replaceChildren(...w.childNodes); }
     paint();
     /* 上に開いた紙（日時・編集）や小窓で動いたら、塗り直す。紙が閉じたら外れる。 */
     const off = KN.store.subscribe(() => { if (wrap.isConnected) paint(); else off(); });
@@ -684,7 +684,7 @@
     const who = (label, xs, to) => xs.length && away(part(label, xs.map((x) => { const b = node(html`<button type="button" data-id="${x.id}"><span>${x.displayName || x.name}</span></button>`);
       b.prepend(F().face(x, 24, { people: P })); b.addEventListener("click", () => (x.displayName ? openPerson : openHouse)(x.id)); return b; }), "sc-who", to));
     /** 記録から引く段：make() の中身を、記録が動いて変わったときだけ組み直す。 */
-    const live = (make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== box.innerHTML) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); return box; };
+    const live = (make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== KN.feel.bare(box)) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); return box; };
     const drawn = (label, make) => part(label, [live(make)]);
     who("相手", [(s.personId && P.find((p) => p.id === s.personId)) || (s.householdId && L().get("households", s.householdId))].filter(Boolean));
     if (s.key) part("担当", [Pl.ownerChips(s, OWNERS)], "is-wrap");
@@ -838,6 +838,7 @@
     out.addEventListener("click", () => {
       const list = houses.filter((h) => to.has(h.id));
       if (!list.length) { KN.ui.toast("宛名の対象になる家はありません"); return; }
+      KN.motion.fire("save");
       saveCsv(V.addressCsv(list), `kurashi-social-nengajo-${y}.csv`);
     });
     sec.append(out);
@@ -1667,7 +1668,7 @@
     if (ask) {
       const b = h.el.querySelector(".js-cancel"), was = L().settings().homesOff, off = Array.isArray(was) ? was : [];
       b.textContent = ask[1];
-      b.addEventListener("click", () => { L().setSettings({ homesOff: [...off, ask[0]] }); KN.ui.toast(`${ask[1]}にしました`, { action: { label: "元に戻す", onClick: () => L().setSettings({ homesOff: off }) } }); });
+      b.addEventListener("click", () => { KN.motion.fire("select"); L().setSettings({ homesOff: [...off, ask[0]] }); KN.ui.toast(`${ask[1]}にしました`, { action: { label: "元に戻す", onClick: () => L().setSettings({ homesOff: off }) } }); });
     }
     return h;
   }

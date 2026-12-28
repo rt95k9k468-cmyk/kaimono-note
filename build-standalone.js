@@ -36,6 +36,7 @@ const JS = [
   "js/icons.js",
   "js/icons-phosphor.js",
   "js/motion.js",
+  "js/feel.js",
   "js/plan.js",
   "js/tl-layout.js",
   "js/activity.js",

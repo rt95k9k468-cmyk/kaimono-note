@@ -58,6 +58,7 @@
   function attach(container, opts) {
     container.addEventListener("pointerdown", (e) => arm(e, container, opts));
     KN.motion.holdable(container);
+    KN.feel.grip(container, opts.item);
   }
 
   /* ---------------- the press ---------------- */

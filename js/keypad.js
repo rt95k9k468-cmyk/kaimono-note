@@ -344,9 +344,9 @@
 
   document.addEventListener("click", (e) => {
     if (!guardUntil || Date.now() > guardUntil) return;
-    const from = downTarget;
+    const from = KN.feel.host(downTarget), at = KN.feel.host(e.target);
     // Same element, or one contains the other: the tap stayed where it began.
-    if (from && (from === e.target || from.contains(e.target) || e.target.contains(from))) return;
+    if (from && (from.contains(at) || at.contains(from))) return;
     guardUntil = 0;
     e.stopPropagation();
     e.preventDefault();

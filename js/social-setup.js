@@ -321,7 +321,7 @@
     }
     foot.querySelector(".js-next").addEventListener("click", () => go(() => cur.save()));
     foot.querySelector(".js-later").addEventListener("click", () => go(() => true));
-    body.addEventListener("click", (e) => { if (e.target.closest(".js-none")) go(() => { markOf("skip", STEPS[i].id); return true; }); });
+    body.addEventListener("click", (e) => { if (e.target.closest(".js-none")) { KN.motion.fire("select"); go(() => { markOf("skip", STEPS[i].id); return true; }); } });
     body.addEventListener("keydown", (e) => {
       if (e.target.tagName !== "INPUT" || !KN.util.isEnter(e)) return;
       e.preventDefault();

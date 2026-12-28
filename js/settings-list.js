@@ -297,6 +297,7 @@
         </div>
       `);
       row.querySelector(".js-forget").addEventListener("click", () => {
+        KN.motion.fire("delete");
         store.forgetCategory(r.key);
         KN.ui.toast(`「${r.label}」の学習内容を削除しました`);
       });

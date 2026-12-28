@@ -847,7 +847,8 @@
   /* まだ一度も触れていない頁では震わせない（起動の一枚目で呼ぶと、ブラウザが断って誤りの行を残す）。 */
   const touched = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
   function haptic(ms) {
-    if (navigator.vibrate && touched()) { try { navigator.vibrate(ms || 8); } catch (_) {} }
+    if (!navigator.vibrate) { if (KN.feel) KN.feel.pulse(); return; }    // iPhone（js/feel.js）
+    if (touched()) { try { navigator.vibrate(ms || 8); } catch (_) {} }
   }
 
   /* ---------- 写す ---------- */
@@ -864,6 +865,7 @@
    */
   function copy(text, opts) {
     const o = opts || {};
+    if (KN.feel) KN.feel.pulse();                // iPhone は、写し終わった拍（押したあと）には震わせられない
     const byCommand = () => {
       const ta = document.createElement("textarea");
       ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";

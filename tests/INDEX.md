@@ -50,7 +50,7 @@
 | `shared-day.js` | 共通の日と暦の段（2026年9月27日、docs/shared-header.md の段1）。 |
 | `head-still.js` | 上の帯と暦は全タブで一つ（2026年9月27日、docs/shared-header.md の段2・段3）。 |
 | `feel-sound.js` | 手ざわりの音（2026年10月10日、docs/motion.md の「手ざわりの表」・roadmap-seamles… |
-| `feel-touch.js` | iPhone の震えるつまみと本物の指（2026年9月27日、docs/motion.md の FEEL）。 |
+| `feel-touch.js` | iPhone の震え（js/feel.js）：押す・長押し・運ぶ・なぞる・送る、の回数と後始末。 |
 | `motion-dict.js` | 動きの辞書（V4、docs/motion.md）。 |
 | `look-tokens.js` | 見た目の札（V12、docs/look.md の「見た目の札の表」）。 |
 | `shape-tokens.js` | 形の札（docs/look.md「形の札」、総点検 Y1〜Y3・2026年10月21日）。門・画面を開かない。 |

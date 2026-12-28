@@ -169,7 +169,7 @@
       const h = KN.ui.sheet({ title: "天気の場所", content: body });
       W.PREFS.forEach((x) => {
         const row = node(html`<button type="button" class="set-row is-choice"><span class="set-title">${x.name}</span></button>`);
-        row.addEventListener("click", () => { h.close(); set(x); });
+        row.addEventListener("click", () => { KN.motion.fire("select"); h.close(); set(x); });
         body.append(row);
       });
     };
