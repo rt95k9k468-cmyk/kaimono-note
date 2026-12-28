@@ -68,7 +68,7 @@
     `+出来事 | 種類=${labels(KN.socialTies.EVENT_KINDS)} | 日付=YYYY-MM-DD | 人=… | メモ=…`,
     "+帰省 | 出発=YYYY-MM-DD | 帰り=YYYY-MM-DD | 家=… | 名前=… | 持ち物=… | 予定=…",
     "+相談 | 内容=…",
-    `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS)} | どこ=… | リンク=… | メモ=…`,
+    `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS)} | 部門=… | どこ=… | リンク=… | メモ=…`,
     "+リスト | リスト=… | 内容=… | メモ=…",
     `+ことば | 子=… | ことば=… | 種類=${labels(KN.socialKids.WORD_KINDS)} | 日付=YYYY-MM-DD`,
     "+もらった物 | 子=… | 相手=… | 品=… | 日付=YYYY-MM-DD | 金額=… | 行事=…",
@@ -284,7 +284,7 @@
       "買ったあと、まだ渡していない贈り物は 向き=予定（日付は渡す日）",
       `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
       "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買うものは +買うもの",
-      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
+      "行きたいお店・場所は +行きたい所（部門はテイクアウトだけ。バーガー・パン・惣菜など）、ほかの候補（お土産・贈り物など）は +リスト。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
       "子どもが1人の場合、子= は書かない",
       "人・家は下の呼び方で書く。一覧にない場合は、言ったとおりに書く"];
     const fmt = FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l));
@@ -550,8 +550,8 @@
         if (!need("名前")) { bad("名前がありません"); continue; }
         const sk = need("種類") ? idOf(KN.socialOps.SPOT_KINDS, kv.種類) || "other" : "play", dup = hasSpot(kv.名前);
         if (dup) base.warn.push(HAD);
-        out.items.push({ ...base, on: !dup, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "" },
-          label: `行きたい所：${kv.名前}`, show: [need("種類") ? kv.種類 : "", kv.どこ || ""].filter(Boolean) });
+        out.items.push({ ...base, on: !dup, op: "add", fields: { name: kv.名前, kind: sk, area: kv.どこ || "", url: kv.リンク || "", memo: kv.メモ || "", ...(sk === "takeout" && kv.部門 ? { genre: kv.部門.replace(/部門$/, "") } : {}) },
+          label: `行きたい所：${kv.名前}`, show: [need("種類") ? kv.種類 : "", sk === "takeout" ? kv.部門 || "" : "", kv.どこ || ""].filter(Boolean) });
       } else if (kind === "リスト") {
         /* 無いリストの名前は「新しいリスト」と出す（外せる）。行きたい所は棚 spots へ。名前は字の幅とかなを見ずに今のリストへ寄せる。 */
         const nm = kv.リスト || kv.名前 || "";
