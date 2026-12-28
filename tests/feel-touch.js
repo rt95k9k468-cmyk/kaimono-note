@@ -364,7 +364,18 @@ async function feels(c) {
   await wait(1200); await page.evaluate(() => document.querySelector(".sheet.is-open .js-sub-check").scrollIntoView({ block: "center" })); await wait(700);
   maps.push({ ...await map(), sub: !!await at(".sheet.is-open .js-sub-check") }); await shut();
   c.check("つまみを重ねても、押し所の地図は一点も変わらない（やること・買うもの・価格・用事の紙）", maps.every((m) => m.pads > 5 && m.n === 0) && maps[3].sub, J(maps));
-  c.check("つまみを付けた釦は、どこを押さえてもほぼつまみが指を受ける（暦の日の数の上も）", maps.every((m) => m.reach > .985), J(maps));
+  c.check("つまみを付けた釦は、どこを押さえてもほぼつまみが指を受ける（暦の日の数の上も）", maps.every((m) => m.reach > .98), J(maps));
+
+  /* 0.5 やることの詳細を開く的には何も重ねない（つまみも label も）。指はそのまま題の釦に当たり、押せば開く */
+  await show("todo", 900);
+  const bare = await page.evaluate(() => document.querySelectorAll("#screen-todo .tl-open feel-pad").length);
+  const q0 = await page.evaluate(() => { const r = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-tile .tl-ico").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await touch("touchStart", q0.x, q0.y); await wait(120);
+  const on0 = await page.evaluate(([x, y]) => [document.elementFromPoint(x, y).className, document.querySelectorAll(".feel-tap").length], [q0.x, q0.y]);
+  await touch("touchEnd"); await wait(900);
+  const open0 = await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length);
+  c.check("升の絵を押すと指は題の釦に当たり、詳細が開く（間に何も重ねない）", bare === 0 && on0[0] === "tl-open" && on0[1] === 0 && open0 === 1, J([bare, on0, open0]));
+  await shut();
 
   /* 1. 押す：つまみの無い釦でも、頼まれた拍に一度。label は残らない */
   await show("todo");

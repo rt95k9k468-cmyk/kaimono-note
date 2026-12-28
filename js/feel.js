@@ -41,6 +41,8 @@
   ].join(",");
   /* 名乗る口を通らない、押さえて動かす物：なぞって選ぶ札・回すドラム・掴み手・開いたまま選べる小窓の口・続けて効く −／＋。 */
   const GRIP = '.seg > .seg-btn, .note-wheel-row, .js-sub-grip, button[aria-haspopup="menu"], .stepper-btn';
+  /* やることの詳細を開く的には、つまみも label も重ねない——指と click のあいだに物が入ると、実機で開かないことがある。 */
+  const BARE = ".tl-open, .wk-ev, .wk-name";
   const PRESS = "button, [role='button'], [role='checkbox'], [role='radio'], [role='tab'], [role='option'], [role='menuitem'], [role='switch']";
   const LEAVE = "a[href], summary, label, input, textarea, select";
   const WRITE = "[contenteditable]:not([contenteditable='false'])";
@@ -173,7 +175,7 @@
     if (touching) { later(); return; }
     const W = window.innerWidth, H = window.innerHeight, need = [];
     for (const b of document.querySelectorAll(`${PRESS}, ${GRIP}`)) {
-      if (b.querySelector("feel-pad") || b.disabled || b.matches(FEEL)) continue;
+      if (b.querySelector("feel-pad") || b.disabled || b.matches(FEEL) || b.matches(BARE)) continue;
       const r = b.getBoundingClientRect();
       if (r.width < 1 || r.bottom < -H / 2 || r.top > H * 1.5 || r.right < 0 || r.left > W) continue;
       /* 中にほかの釦や欄を抱えた物には重ねない（中の物が押せなくなる）。 */
@@ -341,7 +343,7 @@
     if (plain) return;
     if (at && (!(at instanceof HTMLElement) || at.matches("img, canvas, video, br, hr"))) at = at.parentElement;
     const b = at && at.closest(`${PRESS}, ${LEAVE}`);
-    if (!b || !b.matches(PRESS) || b.disabled || (b.type === "submit" && b.form) || at.closest(`a[href], summary, ${WRITE}`)) return;
+    if (!b || !b.matches(PRESS) || b.matches(BARE) || b.disabled || (b.type === "submit" && b.form) || at.closest(`a[href], summary, ${WRITE}`)) return;
     /* 基準は、触れた物そのもの。よその物だと、押した拍に釦が縮んだとき（scale は基準を替える）、label が指の下から飛ぶ。 */
     [b, at].forEach((n) => { if (!n.hasAttribute("feel") && !isWide(n)) { n.setAttribute("feel", ""); based.push(n); } });
     tap.style.left = tap.style.top = "0";
