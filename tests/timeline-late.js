@@ -1,5 +1,5 @@
 /* 過ぎてもまだの用事と、手順（docs/todo-timeline.md）。時計を 7:33 に止める。
-   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：灰の字の小さい升で、最中のメール（7:20〜）の下、次のしたくの右に。線・橙・評価の言葉は無い
+   - 5:00〜5:20 の水やりと 6:00〜7:00 の朝のルーティンがまだ：濃い題・茶の時刻「過ぎ」の小さい升で、最中のメール（7:20〜）の下、次のしたくの右に。線・橙・評価の言葉は無い
    - 手順：済ませた段はその場に残る。開き直す・席へ戻ると「完了 n」に畳む。ぜんぶ済むと親も済む
    - 済ませると板を出て、頭の印へ（押すと一行ずつ）
    - 始まりより前に済ませた用事（9:00 のしたく）は、印を開いた行が済ませた時刻（7:33）。記録はそのまま */
@@ -29,22 +29,23 @@ const DAY = "2026-09-30";
   /* 位置は一覧の頭から（ひらく押しで画面が送られても揺れない）。 */
   const read = () => page.evaluate((ids) => {
     const scr = document.querySelector("#screen-todo"), list = scr.querySelector(".tl-list"), o = list.getBoundingClientRect().top;
-    const probe = document.createElement("i"); probe.style.color = "var(--c-text-3)"; document.body.append(probe);
-    const gray = getComputedStyle(probe).color; probe.remove();
+    const probe = document.createElement("i"); document.body.append(probe);
+    const tone = (v) => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }, ink = tone("--c-text"), brown = tone("--c-past"); probe.remove();
     const row = (id) => {
       const li = scr.querySelector(`.tl-row[data-todo-id="${id}"]`);
       if (!li) return null;   // 済ませたものは板に居ない（頭の印）
       const r = li.getBoundingClientRect();
-      return { y: Math.round(r.top - o), x: Math.round(r.left), w: Math.round(r.width / list.getBoundingClientRect().width * 3), past: li.classList.contains("is-past"), live: li.classList.contains("is-live"), gray: getComputedStyle(li.querySelector(".item-name")).color === gray };
+      return { y: Math.round(r.top - o), x: Math.round(r.left), w: Math.round(r.width / list.getBoundingClientRect().width * 3), past: li.classList.contains("is-past"), live: li.classList.contains("is-live"), ink: getComputedStyle(li.querySelector(".item-name")).color === ink, time: (li.querySelector(".tl-time") || { textContent: "" }).textContent,
+        brown: !!li.querySelector(".tl-time") && getComputedStyle(li.querySelector(".tl-time")).color === brown };
     };
     return { water: row(ids.water), routine: row(ids.routine), mail: row(ids.mail), prep: row(ids.prep),
       marks: [...scr.querySelectorAll(".tl-marks > .tl-mark")].map((x) => Object.keys(ids).find((k) => ids[k] === x.dataset.flip)).join(), text: scr.querySelector(".tl").textContent };
   }, ids);
 
   let r = await read();
-  c.check("過ぎてもまだの二件は灰の字の升で、時刻の席のまま。大きさはどれも同じ", [r.water, r.routine].every((x) => x.past && x.gray && !x.live && x.w === 1) && [r.mail, r.prep].every((x) => x.w === 1)
+  c.check("過ぎてもまだの二件は濃い題・茶の「過ぎ」で、時刻の席のまま。大きさはどれも同じ", [r.water, r.routine].every((x) => x.past && x.ink && x.brown && / 過ぎ$/.test(x.time) && !x.live && x.w === 1) && [r.mail, r.prep].every((x) => x.w === 1)
     && r.water.y === r.routine.y && r.routine.y === r.mail.y && r.water.x < r.routine.x && r.routine.x < r.mail.x && r.prep.y > r.water.y, JSON.stringify(r));
-  c.check("最中の一件と先の用事は灰にしない", r.mail.live && !r.mail.past && !r.mail.gray && !r.prep.past && !r.prep.gray, JSON.stringify([r.mail, r.prep]));
+  c.check("最中の一件と先の用事に「過ぎ」は付けない", r.mail.live && !r.mail.past && !r.mail.brown && !/過ぎ/.test(r.mail.time) && !r.prep.past && !r.prep.brown && !/過ぎ/.test(r.prep.time), JSON.stringify([r.mail, r.prep]));
 
   /* 手順は升の下に開く。済ませた段はその場に残り、開き直すと「完了 1」に畳む。 */
   const chip = `#screen-todo .tl-row[data-todo-id="${ids.prep}"] .tl-subs-chip`;

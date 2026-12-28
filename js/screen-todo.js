@@ -5920,12 +5920,13 @@
 
   /** 升の骨（用事も social の予定も）。role … live（最中）・next・star・""。大きさはどれも同じ。left … 題の下の「あと」（最中だけ）。 */
   function tile(o) {
+    const over = /(^| )is-past( |$)/.test(o.cls || "") && !/(^| )is-done( |$)/.test(o.cls || "");   // 過ぎてまだ
     return node(html`
       <li class="tl-row tl-tile ${o.role ? `is-${o.role}` : ""} ${o.cls || ""}" data-flip="${o.flip}" ${o.attrs || ""} style="${o.style || ""}">
         <div class="item todo tl-item ${o.checked ? "is-checked" : ""}">
           <span class="tl-ico" aria-hidden="true">${o.art}</span>
           <button class="tl-open" type="button">
-            ${o.time ? html`<span class="tl-time is-fixed">${o.time}</span>` : ""}
+            ${o.time ? html`<span class="tl-time is-fixed">${o.time}${over ? " 過ぎ" : ""}</span>` : ""}
             <span class="item-name">${foldTitle(o.title)}</span>
             ${o.left || ""}
             ${spoken(o.cls || "", o.fav ? "star" : o.role)}

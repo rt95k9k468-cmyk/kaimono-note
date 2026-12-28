@@ -33,6 +33,7 @@
   --c-text-2:      #4c5056;
   --c-text-3:      #666a71;
   --c-text-on:     #ffffff;   /* --c-primary-fill の上の字だけ（ほかの地には乗せない） */
+  --c-past:        #9a5b12;   /* 過ぎてまだの升の時刻と「過ぎ」だけ */
 
   --c-border:      #e4e6ea;
   --c-border-2:    #b7bcc4;
@@ -431,7 +432,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --c-bg: #0e0f11; --c-rail: #08090a; --c-bg-elev: #1a1c1f; --c-surface-2: #1f2226; --c-surface-3: #33373d; --c-seg-knob: #454a52;
-    --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
+    --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11; --c-past: #d99a52;
     --c-border: #282b30; --c-border-2: #4a4f57;
     --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
     --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e0a1a0; --c-sat: #96b8d9;
@@ -443,7 +444,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --c-bg: #0e0f11; --c-rail: #08090a; --c-bg-elev: #1a1c1f; --c-surface-2: #1f2226; --c-surface-3: #33373d; --c-seg-knob: #454a52;
-  --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11;
+  --c-text: #f3f4f5; --c-text-2: #b8bcc3; --c-text-3: #90959d; --c-text-on: #0e0f11; --c-past: #d99a52;
   --c-border: #282b30; --c-border-2: #4a4f57;
   --c-primary: #f3f4f5; --c-primary-2: color-mix(in srgb, var(--c-primary) 88%, #fff); --c-primary-soft: #2a2d32; --c-primary-ink: #f3f4f5;
   --c-primary-fill: #f3f4f5; --c-ink: #f3f4f5; --c-fig: #f3f4f5; --c-sun: #e0a1a0; --c-sat: #96b8d9;

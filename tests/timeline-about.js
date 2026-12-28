@@ -145,13 +145,13 @@ async function schedule(c) {
   c.check("読み上げの名は 予定・やること・次 も言う（色と形だけにしない）", spoken.some((x) => /児童.*、予定、次$/.test(x)) && spoken.some((x) => /本を返す、やること$/.test(x)), JSON.stringify(spoken));
   c.check("升はどれも3分の1", r.rows.every((x) => x.third === 1), JSON.stringify(r.rows.map((x) => [x.title, x.third])));
   c.check("どの升にも絵。引けない題は頭の一字", r.rows.every((x) => x.art) && await page.evaluate(() => { const e = document.querySelector("#screen-todo .tl-list .tl-ch"); return e.textContent; }) === "x", JSON.stringify(r.rows.map((x) => [x.title, x.art])));
-  c.check("時刻は決めたものだけ（時刻なしは空のまま）", r.rows.map((x) => x.time).join() === "7:00,10:30,19:00,,,,", r.rows.map((x) => x.time).join());
+  c.check("時刻は決めたものだけ（時刻なしは空のまま）", r.rows.map((x) => x.time).join() === "7:00 過ぎ,10:30,19:00,,,,", r.rows.map((x) => x.time).join());
   c.check("短い空き（30分未満）は言わず、いちばん手前の空きを頭の時刻と長さで。「自動配置」はその升に", r.free === "11:30 空き 7時間30分 自動配置", r.free);
   c.check("済ませたものは板の外、頭に絵の印だけ（数も割合も言わない）", r.marks === 1 && r.markTop && !/洗濯/.test(r.order), JSON.stringify([r.marks, r.markTop]));
   const bg = (w) => find(w).bg, nextBg = bg("児童センター");
   c.check("地：次は一段濃い刷り色、やることは別の地", bg("本を返す") !== nextBg && bg("夜のルーティン") === bg("本を返す"), JSON.stringify(r.rows.map((x) => [x.title, x.bg])));
-  c.check("過ぎてまだの升だけ、紙の地に灰の字", / is-past/.test(find("朝のしたく").cls) && find("朝のしたく").color !== find("本を返す").color && bg("朝のしたく") !== bg("本を返す")
-    && r.rows.filter((x) => x.color === find("朝のしたく").color).length === 1, JSON.stringify(r.rows.map((x) => [x.title, x.color])));
+  c.check("過ぎてまだの升だけ、紙の地に「過ぎ」。題はほかと同じ濃さ", / is-past/.test(find("朝のしたく").cls) && find("朝のしたく").color === find("本を返す").color && bg("朝のしたく") !== bg("本を返す")
+    && r.rows.filter((x) => /過ぎ/.test(x.time)).length === 1, JSON.stringify(r.rows.map((x) => [x.title, x.color, x.time])));
   c.check("「ごろ」・長さ・くり返しは升に出さない", !r.rows.some((x) => /ごろ|\d時間|\d分|毎日|くり返し/.test(x.text.replace(/あと \S+/, ""))), r.rows.map((x) => x.text).join("｜"));
   c.check("手順の数・もとの日は小さく", find("朝のしたく").subs === "0/2" && find("はがき").tail === "昨日", JSON.stringify([find("朝のしたく").subs, find("はがき").tail]));
   const w0 = r.whole[0] || {};

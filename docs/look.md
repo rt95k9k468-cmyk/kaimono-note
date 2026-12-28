@@ -161,7 +161,7 @@ theme-color・manifest は白と墨のまま。
 | 種類 | 札 | 値（明るい面） | 暗い面 |
 |---|---|---|---|
 | 地・紙 | `--c-bg` `--c-rail` `--c-bg-elev` `--c-surface` `--c-surface-2` `--c-surface-3` `--c-seg-knob` `--c-sheet` | 白 #ffffff・左の列 #f4f5f7・無彩の駒 #f1f2f4・#dfe2e6 | 変わる |
-| 字 | `--c-text` `--c-text-2` `--c-text-3` `--c-text-on` | #15171a・#4c5056・#666a71・塗りの上 | 変わる |
+| 字 | `--c-text` `--c-text-2` `--c-text-3` `--c-text-on` `--c-past` | #15171a・#4c5056・#666a71・塗りの上・過ぎてまだの時刻 #9a5b12 | 変わる |
 | 線 | `--c-border` `--c-border-2` | 行の罫 #e4e6ea・押せる縁 #b7bcc4（表の頭の罫は `--c-text`） | 変わる |
 | 刷り色 | `--c-ink` `--c-fig` `--c-ink-2` `--c-ink-3` `--c-ink-4` `--c-primary` `--c-primary-2` `--c-primary-soft` `--c-primary-ink` `--c-primary-fill` `--c-now` | その日の色。字は -ink（4.5）、図・絵・いまの線・大きな数は -fig（3）、その濃さ違いが 58・30・13%、塗りは -fill、薄い地は -soft | 変わる |
 | 選び | `--c-sel` `--c-sel-on` | 選んでいる駒・札・見ている日の四角・いまの席の罫は墨（`--c-text`）、その上の字は地 | 変わる |

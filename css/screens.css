@@ -2685,7 +2685,7 @@ a.btn { text-decoration: none; }
 
 /* ---- 升（今日の面） ----
    2px の隙間で敷く板。どの升も3分の1で、読む所が揃う。最中は塗りの地と、下の縁に過ぎた長さ。
-   地の濃さ＝役：最中＝塗り、予定＝薄い刷り色（次は一段濃く）、やること＝沈んだ面、星の一件＝墨、過ぎてまだ＝紙に縁だけ（灰の字）。
+   地の濃さ＝役：最中＝塗り、予定＝薄い刷り色（次は一段濃く）、やること＝沈んだ面、星の一件＝墨、過ぎてまだ＝紙に縁だけ（題は濃く、時刻は茶）。
    色を足して種類を増やさない（どれも同じ重さになると、また見分けがつかない）。升の背は字が決める。 */
 .is-tiles > .tl-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 2px; }
 .tl-tile, .tl-under, .wk-ev { --t-bg: var(--c-surface-2); --t-fg: var(--c-text); --t-sub: var(--c-text-2); --t-fig: var(--c-text); }   /* 役の色は、週・月の小さい升（.wk-ev）も同じ */
@@ -2709,6 +2709,9 @@ a.btn { text-decoration: none; }
 .tl-tile > .tl-item > .tl-open:focus-visible::after { outline: 2px solid var(--t-fg); outline-offset: -4px; }
 .tl-tile .tl-time.is-fixed { font: var(--fw-bold) var(--fs-md) / 1.2 var(--font-num); color: var(--c-ink); }
 .tl-tile:is(.is-live, .is-next, .is-star, .is-past, .is-done) .tl-time { color: inherit; }
+/* 過ぎてまだ：題は濃い字、時刻（と「過ぎ」）だけ茶。絵・小さな一言は灰のまま。墨の升（星）は色を変えない。 */
+.tl-tile.is-past:not(.is-star, .is-done) > .tl-item .item-name { color: var(--c-text); }
+.tl-tile.is-past:not(.is-star, .is-done) .tl-time { color: var(--c-past); }
 .tl-left { min-height: 1.35em; font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.35; }   /* 終わりを過ぎて字が消えても、行の場所は残す（下に開いた手順が、押している指の下で動かない） */
 .tl-row.tl-tile > .tl-item .item-name { -webkit-line-clamp: 3; font-size: var(--fs-md); font-weight: var(--fw-bold); line-height: 1.25; color: inherit; word-break: keep-all; }
 .tl-row.tl-tile:is(.is-social, .is-done) > .tl-item .item-name { font-weight: var(--fw-regular); }
