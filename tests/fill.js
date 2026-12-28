@@ -247,6 +247,25 @@ const YESTERDAY = "2026-11-10";
   const ics = await page.evaluate(() => KN.socialIo.icsText({ people: [], households: [], gifts: [], events: [], interactions: [], suggestions: [], customs: [], trips: [], areas: [], todos: [], settings: {} }, "2026-11-11"));
   c.check("暦（.ics）の終わりは決めた長さ", ["PT90M", "PT60M", "PT1H"].every((x) => ics.includes(`DURATION:${x}`)), (ics.match(/DURATION:\S+/g) || []).join());
 
+  /* 収まらないもの：何度置き直していても既定は翌日（配置している日の次の日）。こちらから日付を外さない */
+  const stuck = await page.evaluate((tm) => {
+    const S = KN.store, id = S.openTodos().find((t) => t.title === "か" && t.due === tm).id;
+    S.update((s) => {
+      s.settings.dayEnd = "09:10";
+      s.todos.find((t) => t.id === id).slips = [1, 2, 3].map((n) => ({ on: `2026-11-0${n}`, from: `2026-11-0${n}`, how: "hand" }));
+    });
+    return id;
+  }, TOMORROW);
+  await wait(500);
+  await dayBtn(TOMORROW);
+  await openFill();
+  r = await read();
+  c.check("3回置き直していても既定は翌日（日付なしにしない）", JSON.stringify(r.out) === '["か:翌日"]', JSON.stringify(r.out));
+  await page.locator(".sheet.is-open .js-apply").click();
+  await wait(600);
+  const moved = await page.evaluate((id) => KN.store.getTodo(id).due, stuck);
+  c.check("先の日の「翌日」は、今日の翌日でなく配置した日の次の日", moved === "2026-11-13", String(moved));
+
   await dayBtn(YESTERDAY);
   const pastBtn = await page.evaluate(() => !!document.querySelector("#screen-todo .js-fill"));
   c.check("過ぎた日には「詰める」を出さない", !pastBtn);

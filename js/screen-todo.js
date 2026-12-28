@@ -4425,7 +4425,7 @@
     const paint = () => {
       const c = choice.get(t.id);
       const opts = [
-        { id: "tomorrow", label: "明日" },
+        { id: "tomorrow", label: day === todayKey() ? "明日" : "翌日" },
         { id: "day", label: c.to === "day" && c.day ? formatDay(c.day) : "別の日" },
         { id: "next", label: "日付なし" },
         { id: "someday", label: "いつか" },
@@ -4553,14 +4553,14 @@
         fx.append(node(html`<h3 class="refit-h">変更しない <span class="cat-head-count">${r.fixed.length}</span></h3>`), ul);
       }
 
-      /* 入らないもの。行き先の既定は明日、3回以上置き直したものは「これから」。 */
+      /* 入らないもの。行き先の既定はいつも翌日——こちらからは日付を外さない（外すのは本人が札を押したときだけ）。 */
       const oh = box.querySelector(".js-out");
       oh.replaceChildren();
       if (r.out.length) {
         oh.append(node(html`<h3 class="refit-h">収まらない <span class="cat-head-count">${r.out.length}</span></h3>`));
         r.out.forEach((f) => {
           const t = f.todo;
-          if (!choice.has(t.id)) choice.set(t.id, { to: (t.slips || []).length >= 3 ? "next" : "tomorrow" });
+          if (!choice.has(t.id)) choice.set(t.id, { to: "tomorrow" });
           const row = outRow(t, f.minutes);
           outPicks(row, t, f.minutes, choice, day, () => { if (handle) handle.close(); });
           oh.append(row);

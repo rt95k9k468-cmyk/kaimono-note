@@ -3763,11 +3763,11 @@
 
   /**
    * 組み直しを一度に書く（3.0 の B3）。moves は [{ id, to, day }]。to は
-   * "tomorrow" | "day"（day の日へ）| "next"（これから）| "someday"（いつか）| "half"（今日は長さを半分）。
+   * "tomorrow"（base の翌日。無ければ明日）| "day"（day の日へ）| "next"（これから）| "someday"（いつか）| "half"（今日は長さを半分）。
    * 明日・後日は日を後ろへ動かすので控え（hand）を書く。**元に戻す一回で全部戻る。**
    * @returns {() => void}
    */
-  function applyRefit(moves) {
+  function applyRefit(moves, base) {
     const U = KN.util;
     const today = U.todayKey();
     const undos = [];
@@ -3776,7 +3776,7 @@
       if (!t || t.repeat || t.done) return;
       if (m.to === "next" || m.to === "someday") { undos.push(setShelf(m.id, m.to === "next" ? null : "someday")); return; }
       const undo = keepFields(m.id);
-      if (m.to === "tomorrow") updateTodo(m.id, { due: U.shiftDay(today, 1), time: null });
+      if (m.to === "tomorrow") updateTodo(m.id, { due: U.shiftDay(base || today, 1), time: null });
       else if (m.to === "day" && /^\d{4}-\d{2}-\d{2}$/.test(m.day)) updateTodo(m.id, { due: m.day, time: null });
       else if (m.to === "half") {
         const len = Number(t.minutes) > 0 ? Number(t.minutes) : (usualMinutes(t) || 30);
@@ -3815,7 +3815,7 @@
       undos.push(() => update((s) => { const x = s.todos.find((y) => y.id === id); if (x) delete x.kind; }));
       updateTodo(id, { kind: "event" }, { slip: false });
     });
-    if (o.outs && o.outs.length) undos.push(applyRefit(o.outs));
+    if (o.outs && o.outs.length) undos.push(applyRefit(o.outs, day));
     const gap = Number(o.gap), guess = Number(o.guess);
     update((s) => {
       if ([0, 5, 10, 15].includes(gap)) s.settings.fillGap = gap;
