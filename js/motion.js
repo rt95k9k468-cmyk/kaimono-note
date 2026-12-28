@@ -780,7 +780,6 @@
     const t0 = performance.now();
     setTimeout(() => {
       if (KN.feel.clicked() >= t0 || ate >= d.t || !d.b.isConnected) return;
-      if (grip) KN.feel.lost();
       push(d);
     }, grip ? 90 : 40);
   });

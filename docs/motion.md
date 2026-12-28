@@ -382,7 +382,7 @@ iOS の Safari は `navigator.vibrate` を持たない。震えるのは `<input
 - **重ねたつまみ（FEEL）の釦は click で決める。** pointerup で描き直すと、震える前に外れる（docs/todo-items.md）。`label` は外れても震える。
 - 送った指は押したことにしない（つまみは送られても離した所で click を出す）：動いた・何かが送られた・取り上げられた、のどれかで捨てる（`mine`）。
 - 釦の中に `feel-pad`・`.feel-tap` が居る。子の数・末尾・`innerHTML` で比べない（`KN.feel.bare`・`own`・`host`）。
-- 端末が click をよこさなければ `motion.js` が拾い、二度続いたら押さえるほうのつまみをやめる（`lost`）。
+- 安全弁（`lost`）：すっと押したのに click が三度続けて来なければ、次に開くまで label も押さえるほうのつまみもやめ、釦をもとに戻す。
 - 試験は `tests/feel-touch.js`（つまみの写し `switchModel` は WebKit のソースから起こしたもの。**実機ではない**）。
 
 ### 開いたとき、満ちる（`KN.motion.arrive`・`is-m-arrive`）

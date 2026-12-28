@@ -480,14 +480,18 @@ async function feels(c) {
   c.check("ドラムを回す：指が触れているあいだ、行をまたぐたびに震える", dr.n >= 2 && dr.n <= 4, J(dr));
   await page.evaluate(() => document.querySelector("#feel-try").remove());
 
-  /* 8. 端末が click をよこさなくても押せる。二度続いたら、押さえるほうのつまみをやめる */
+  /* 8. 安全弁：端末が click をよこさなければ、行は motion.js が押す。すっと押した一押しで三度続いたら、label も押さえるつまみもやめる。
+        流れている面を止めた指は数えない（click が来ないのがふつう） */
   await show("list");
-  const pads = () => page.evaluate(() => document.querySelectorAll("feel-pad.is-grip").length);
-  const p0 = await pads(); await page.evaluate(() => { __sw.lose = true; });
-  const lost = [];
-  for (let i = 0; i < 2; i++) { await press(await at("#screen-list .item-body", 2)); await wait(500); lost.push(await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length)); await page.evaluate(() => { const b = [...document.querySelectorAll(".sheet-backdrop.is-open")].pop(); if (b) b.click(); }); await wait(600); }
-  await page.evaluate(() => { __sw.lose = false; });
-  c.check("端末が click をよこさなくても行は開き、二度で押さえるつまみをやめる", p0 > 5 && lost.every((n) => n === 1) && await pads() === 0, J([p0, lost, await pads()]));
+  const pads = () => page.evaluate(() => document.querySelectorAll("feel-pad.is-grip").length), p0 = await pads(), lost = [];
+  await page.evaluate(() => { __sw.lose = true; });
+  const tryOnce = async () => { await press(await at("#screen-list .item-body", 2)); await wait(800); lost.push([await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length), await pads() > 0]); await page.evaluate(() => { const b = [...document.querySelectorAll(".sheet-backdrop.is-open")].pop(); if (b) b.click(); }); await wait(700); };
+  await tryOnce();
+  for (let i = 0; i < 3; i++) { await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-list")).scrollTop += 2; }); await wait(40); const q = await at("#screen-list .shelf-head, #screen-list .item-body", 1); await touch("touchStart", q.x, q.y); await wait(40); await touch("touchEnd"); await wait(800); await shut(); }
+  const calm = await pads() > 0;
+  await tryOnce(); await tryOnce(); await page.evaluate(() => { __sw.lose = false; });
+  const q8 = await at("#screen-list .item-body", 2); await touch("touchStart", q8.x, q8.y); await wait(40); const laid = await page.evaluate(() => document.querySelectorAll(".feel-tap").length); await touch("touchEnd"); await wait(900);
+  c.check("端末が click をよこさなくても行は開き、三度続けば label もつまみもやめて元の釦に戻る", p0 > 5 && lost.every(([n]) => n === 1) && lost[1][1] && !lost[2][1] && calm && laid === 0 && await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length === 1), J([p0, lost, calm, laid]));
 
   c.check("震えの試験でもエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();
