@@ -65,7 +65,10 @@
      brushes against without landing on, which is where the right one usually
      is. Below that the whole set, because sometimes the right picture has
      nothing to do with the name at all. */
-  function openIconPicker(productId, onChanged) {
+  function openIconPicker(target, onChanged) {
+    /* target は品物の id か、足す前の下書き（{name, categoryId, icon}）。下書きは選んだ鍵を自分に持つ。 */
+    const draft = typeof target === "object" ? target : null;
+    const get = () => draft || store.getProduct(target);
     /* 紙の作り（探す・報告・おまかせ・もしかして・見出しで束ねる・流し込み）は
        やることと一つ（KN.ui.iconPicker）。ここが渡すのは品物の絵の出どころと、
        選んだあとの保存だけ。
@@ -75,7 +78,7 @@
        挟んだあとに報告しても、辞書がどちらの困りごとを起こしているかは
        変わらないので。 */
     function autoGuess() {
-      const p = store.getProduct(productId);
+      const p = get();
       if (!p) return "";
       const name = String(p.name || "").trim();
       if (!name) return "";
@@ -87,19 +90,19 @@
 
     return KN.ui.iconPicker({
       screen: "shop",
-      current: () => (store.getProduct(productId) || {}).icon || "",
+      current: () => (get() || {}).icon || "",
       reportOf: () => {
-        const p = store.getProduct(productId);
+        const p = get();
         return { text: (p && p.name) || "", gotIcon: autoGuess() };
       },
       guess: (text) => KN.productIcons.findKey(text) || "",
       autoMark: () => {
-        const rec = store.getProduct(productId);
+        const rec = get();
         return rec ? store.autoMark(rec) : null;
       },
       search: (query) => KN.productIcons.search(query),
       maybe: () => {
-        const rec = store.getProduct(productId);
+        const rec = get();
         const maybe = KN.productIcons.suggest(rec.name, 8);
         return KN.productIcons.list().filter((x) => maybe.includes(x.key))
           .sort((a, b) => maybe.indexOf(a.key) - maybe.indexOf(b.key));
@@ -107,8 +110,9 @@
       /* 「ぜんぶ」は見出しで束ねて出します（`KN.productIcons.groups()`）。 */
       groups: () => KN.productIcons.groups(),
       onChoose: (key) => {
-        store.update((s) => {
-          const rec = s.products.find((x) => x.id === productId);
+        if (draft) draft.icon = key || null;
+        else store.update((s) => {
+          const rec = s.products.find((x) => x.id === target);
           if (rec) rec.icon = key || null;
         });
         haptic(12);
@@ -767,13 +771,11 @@
 
      数量は出しません（記録の qty はそのまま残す）。 */
 
-  function frame({ name = "", categoryId, fav = null, memo = "", add = false, chips = false } = {}) {
+  function frame({ name = "", categoryId, fav = null, memo = "", chips = false } = {}) {
     const hero = node(html`
       <div class="sheet-hero pd-hero">
         <span class="hero-mark">
-          ${/* 足す紙では、まだ品物が無いので絵は推すだけ（ボタンにしない＝最初の欄は名前）。 */""}
-          ${add ? html`<span class="hero-node js-icon-pick" aria-hidden="true"></span>`
-            : html`<button type="button" class="hero-node js-icon-pick" aria-label="アイコンを選択"></button>`}
+          <button type="button" class="hero-node js-icon-pick" aria-label="アイコンを選択"></button>
         </span>
         <span class="hero-text">
           <span class="hero-cap js-cap" hidden></span>

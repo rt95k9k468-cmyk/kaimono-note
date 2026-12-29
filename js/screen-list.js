@@ -149,7 +149,7 @@
        is the trip through the list the button was meant to save. */
     /* 直す紙と同じ形（product-sheet.js の frame、roadmap-2.0 の V23）。下の配線は
        その口（名前・★・メモ・候補・最安・行き先・カテゴリ）を使います。 */
-    const f = KN.productSheet.frame({ fav: false, add: true, chips: true });
+    const f = KN.productSheet.frame({ fav: false, chips: true });
     const body = f.body;
     const nameEl = f.name;
     nameEl.setAttribute("data-yomi", "");   // 変換を覚える欄（KN.yomi）
@@ -169,12 +169,27 @@
 
     const cat = f.cat;
     cat.onSelect(() => { catTouched = true; paintMark(); });
-    /* 頭の絵は、打った名前から推す絵（足す前なので、選び直すのは足してから）。 */
-    function paintMark() {
-      f.mark.innerHTML = picked ? store.productMark(picked)
-        : store.productMark({ name: nameEl.value.trim(), categoryId: cat.current });
+    /* 頭の絵。押すと選べる。icon は undefined＝触っていない（品物の絵か、名前から推す絵）・null＝自動・鍵。 */
+    let icon;
+    function draftOf() {
+      const name = nameEl.value.trim();
+      const base = picked || store.findProductByName(name);
+      return { name: base ? base.name : name, categoryId: picked ? picked.categoryId : cat.current,
+        icon: icon !== undefined ? icon : base && base.icon };
     }
+    function paintMark() { f.mark.innerHTML = store.productMark(draftOf()); }
     paintMark();
+    f.mark.addEventListener("click", () => {
+      const d = draftOf();
+      KN.productSheet.openIconPicker(d, () => { icon = d.icon; paintMark(); });
+    });
+    function saveIcon(productId) {
+      if (icon === undefined) return;
+      store.update((s) => {
+        const rec = s.products.find((x) => x.id === productId);
+        if (rec) rec.icon = icon;
+      });
+    }
 
     favBtn.addEventListener("click", () => {
       /* ★の印は frame が先に付け替えている。 */
@@ -190,6 +205,7 @@
       // Typing on past a chosen suggestion means it is no longer that product.
       if (picked && KN.util.foldKana(picked.name) !== KN.util.foldKana(typed)) {
         picked = null;
+        icon = undefined;   // 前の品物に選んだ絵は持ち越さない
         known.hidden = true;
       }
       if (!picked && !catTouched) cat.set(typed ? store.guessCategory(typed) : store.OTHER_CATEGORY);
@@ -227,6 +243,7 @@
        category comes along and the sheet says which one it landed on. */
     function choose(product) {
       picked = product;
+      icon = undefined;
       KN.util.putText(nameEl, product.name, null, chosen);   // 変換中に押されても打てなくならないように（後始末は置いたあと）
     }
     function chosen() {
@@ -262,6 +279,7 @@
     /* 続けて打つために、紙を開いたときの姿へ戻す（キーボードは出したまま）。 */
     function again() {
       picked = null;
+      icon = undefined;
       catTouched = false;
       fav = false;
       nameEl.value = "";
@@ -311,6 +329,8 @@
         });
         store.learnCategory(product.name, cat.current);
       }
+
+      saveIcon(product.id);
 
       const memo = [cut.qty, memoEl.value.trim()].filter(Boolean).join(" ");
       const already = store.get().items.find((i) => i.productId === product.id && !i.checked);
