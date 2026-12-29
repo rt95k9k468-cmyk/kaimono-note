@@ -684,8 +684,9 @@ const AT = new Date(2026, 9, 6, 12, 34);
     await page.evaluate(() => { const x = document.querySelector(".sheet.is-open .wr-prev [data-was]"); x.textContent = x.dataset.was; });
     t.check("前の一件の時刻は、長くても短くても行の横", long1 < 4 && short1 < 4, JSON.stringify([long1, short1]));
     const pitch = await page.evaluate(async () => { const m = document.querySelector(".sheet.is-open .js-memo"), cs = getComputedStyle(m);
-      return { lh: cs.lineHeight, rule: getComputedStyle(m.parentElement, "::before").backgroundSize, face: cs.fontFamily.slice(0, 9), got: (await document.fonts.load('17px "KN Rule"', "\u{10FFFD}")).length }; });
-    t.check("書く欄：行の背は罫の間と同じ整数・先頭は背だけの字（iPhone のカーソルが罫に収まる）", pitch.lh === "31px" && pitch.rule === "100% 31px" && pitch.face === '"KN Rule"' && pitch.got === 1, JSON.stringify(pitch));
+      return { lh: cs.lineHeight, rule: getComputedStyle(m.parentElement, "::before").backgroundSize, face: cs.fontFamily.slice(0, 9), got: (await document.fonts.load('17px "KN Rule"', "\u{10FFFD}")).length,
+        tall: (() => { const d = document.createElement("div"); d.style.cssText = `font-family:${cs.fontFamily};font-size:${cs.fontSize};line-height:normal`; d.textContent = "あ"; document.body.append(d); const h = d.getBoundingClientRect().height; d.remove(); return h; })() }; });
+    t.check("書く欄：行の背は罫の間と同じ整数・先頭は背だけの字（iPhone のカーソルが罫に収まる）", pitch.lh === "31px" && pitch.rule === "100% 31px" && pitch.face === '"KN Rule"' && pitch.got === 1 && pitch.tall >= 30, JSON.stringify(pitch));
     await page.keyboard.insertText(Array.from({ length: 30 }, (_, i) => `行${i + 1}`).join("\n"));
     await page.evaluate(() => {
       Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 });
