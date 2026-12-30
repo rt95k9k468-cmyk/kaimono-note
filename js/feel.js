@@ -320,6 +320,9 @@
   tap.className = "feel-tap";
   tap.setAttribute("aria-hidden", "true");
   tick.setAttribute("switch", "");
+  /* label が渡す二度目の click は、ここで止める。押した拍に自分が消える釦（候補の札）では、window の受け口を通らずに
+     外れた釦へ上がって、もう一度押される。 */
+  tick.addEventListener("click", (e) => e.stopPropagation());
   const HALF = 16;    // label は、指の下の 32px 四方（iOS は押し所を決めるとき、指の中心から 13.5px 先まで見る）
   let state = "";     // click の途中か："tap" … label に当たった・"done" … もう震えた
   let want = 0;       // 離した拍に頼まれた時刻

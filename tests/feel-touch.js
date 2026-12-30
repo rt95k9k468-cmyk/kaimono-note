@@ -494,6 +494,15 @@ async function feels(c) {
   c.check("ドラムを回す：指が触れているあいだ、行をまたぐたびに震える", dr.n >= 2 && dr.n <= 4, J(dr));
   await page.evaluate(() => document.querySelector("#feel-try").remove());
 
+  /* 7b. 押した拍に消える釦（食事の候補の札）：label がつまみへ渡す二度目の click で、もう一度押されない */
+  await page.evaluate(() => { const U = KN.util; [1, 2, 3].forEach((n) => KN.store.setSlotMemo(U.shiftDay(U.todayKey(), -n), "breakfast", "納豆")); });
+  await show("diet");
+  await press(await at('#screen-diet .diet-slot-view[data-slot="breakfast"]')); await wait(500);
+  await zero(); await press(await at(".diet-slot-cands .chip"));
+  const memo = await page.evaluate(() => document.querySelector(".diet-slot-edit textarea").value), mk = await got();
+  c.check("食事の候補を一度押すと、入るのも震えるのも一度", memo === "納豆 " && mk.n === 1, J([memo, mk]));
+  await page.keyboard.press("Escape"); await page.evaluate(() => document.activeElement.blur()); await wait(500);
+
   /* 8. 安全弁：端末が click をよこさなければ、行は motion.js が押す。すっと押した一押しで三度続いたら、label も押さえるつまみもやめる。
         流れている面を止めた指は数えない（click が来ないのがふつう） */
   await show("list");
