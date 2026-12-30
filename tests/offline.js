@@ -216,12 +216,14 @@ const TABS = ["archive", "todo", "list", "diet"];
   const f2 = await faceOf(p2);
   await p2.close();
   t.check("顔：組み終わらなかった回の次は出さない", f2.kind === "", JSON.stringify(f2));
+  /* 日の終わりの31分は、進めた先が次の日になる（その日は字を伏せるのが正しい。下の f4 と同じ）。 */
+  const over = new Date(Date.now() + 31 * 60 * 1000).getDate() !== new Date().getDate();
   p2 = await nextFace({ later: 31 * 60 * 1000 });
   const f3 = await faceOf(p2);
   await p2.evaluate(() => localStorage.removeItem("kurashi-face-try"));
   await p2.close();
   t.check("顔：30分を越えたら、やることの骨組み（上の帯と下の帯）だけ", f3.kind === "home" && f3.seat === "todo" && f3.screens === 0 && f3.tabs === 5
-    && f3.head === "visible", JSON.stringify(f3));
+    && f3.head === (over ? "hidden" : "visible"), JSON.stringify(f3));
   p2 = await nextFace({ later: 25 * 60 * 60 * 1000 });
   const f4 = await faceOf(p2);
   await p2.evaluate(() => localStorage.removeItem("kurashi-face-try"));
