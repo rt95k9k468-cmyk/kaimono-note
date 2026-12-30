@@ -135,7 +135,8 @@ const { open, checker } = require("./lib");
     const cut = async (open) => { open(); await wait(700); const sh = [...document.querySelectorAll(".sheet.is-open")].pop();
       const r = [...sh.querySelectorAll(".d-label")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim());
       out.wide = Math.max(out.wide || 0, sh.scrollWidth - sh.clientWidth); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await wait(500); return r; };
-    out.todo = await cut(() => KN.screens.todo.open(KN.store.addTodo({ title: "泊まりの研修", due: KN.util.shiftDay(KN.util.todayKey(), 9), endDay: KN.util.shiftDay(KN.util.todayKey(), 11), kind: "event" }).id));
+    const next = +KN.util.todayKey().slice(0, 4) + 1;   // 一番長い形（年つき・2桁の月日）。今日の日付で通ったり落ちたりしない
+    out.todo = await cut(() => KN.screens.todo.open(KN.store.addTodo({ title: "泊まりの研修", due: `${next}-12-28`, endDay: `${next}-12-30`, kind: "event" }).id));
     out.goods = await cut(() => KN.productSheet.open(KN.store.addProduct({ name: "ほうれん草", categoryId: KN.store.guessCategory("ほうれん草") }).id));
     return out;
   });

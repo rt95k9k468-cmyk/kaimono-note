@@ -888,8 +888,11 @@
     /* 日付の札（今日・明日…）は暦の小窓が押したら自分で閉じる（popCalendar）。時刻の小窓は車輪・長さ・期限を
        一つに持つので、札一つでは閉じない。 */
     function paintRows() {
+      /* label を配列で渡すと、入りきらないときはその切れ目で二段になる（日付の行。名は切らない）。 */
       const row = (sel, label, value) => {
-        body.querySelector(sel + " .d-label").textContent = label;
+        const el = body.querySelector(sel + " .d-label");
+        if (Array.isArray(label)) el.replaceChildren(...label.filter(Boolean).flatMap((x) => [node(html`<span>${x}</span>`), document.createElement("wbr")]));
+        else el.textContent = label;
         body.querySelector(sel + " .d-value").textContent = value;
       };
       /* 左は**日付そのもの**、右は「今日」「明日」のような呼び名。
@@ -899,7 +902,7 @@
         const n = daysUntil(due);
         const near = n === 0 ? "今日" : n === 1 ? "明日" : n === 2 ? "明後日"
           : n === -1 ? "昨日" : (n < 0 ? `${-n}日前` : `${n}日後`);
-        const full = `${d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? "" : d.getFullYear() + "年"}${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`;   // 年は formatDay と同じ決まり
+        const full = [d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? "" : d.getFullYear() + "年", `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`];   // 年は formatDay と同じ決まり
         row(".js-row-due", full, near);
       } else {
         row(".js-row-due", "日付なし", "");
@@ -907,7 +910,7 @@
       /* 終わりの日：終日の予定だけ（時刻のある予定ではまず要らない。もう持っていれば出す）。 */
       body.querySelector(".js-row-end").hidden = !(due && kind === "event" && (endDay || !(time || repeat)));
       const end = endDay && KN.util.dayDate(endDay);
-      row(".js-row-end", end ? `${end.getMonth() + 1}月${end.getDate()}日(${WD[end.getDay()]})まで` : "終了日", end ? `${daysUntil(endDay) - daysUntil(due) + 1}日間` : "なし");
+      row(".js-row-end", end ? [`${end.getMonth() + 1}月${end.getDate()}日(${WD[end.getDay()]})`, "まで"] : "終了日", end ? `${daysUntil(endDay) - daysUntil(due) + 1}日間` : "なし");
       /* 時刻と時間と期限は一つの札。左が時刻（長さが決まっていれば
          「9:00 〜 9:30」）、右が長さと期限。長さが「なし」なら長さは言わない。 */
       const len = minutes || usual || null;

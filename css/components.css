@@ -959,6 +959,8 @@ button.hero-node:active { scale: var(--press-dot); }
   color: var(--c-text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.d-label:has(> span) { white-space: normal; }
+.d-label > span { white-space: nowrap; }
 .d-value {
   flex: 0 4 auto; min-width: 2em; text-align: right; text-wrap: balance;
   font-size: var(--fs-md);
