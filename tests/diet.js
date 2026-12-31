@@ -11,6 +11,7 @@
      前の日へ戻ると、その記録が出る
    - 食事：＋ →「食事」で一行書くと、その日の食事の記録になる
    - 全角の数（体脂肪・目標・ワークアウト）を読む。AI の返事の「夜食」は間食。取り込みの見本の日は開いた日
+   - 席を開いただけではクリップボードを読まない（読むのは「コピーした内容を取り込む」を押したときだけ）
    - 評価の色や言葉を足さない決まりは health の側には無いが、絵文字は出さない（CLAUDE.md） */
 const { open, checker } = require("./lib");
 
@@ -252,8 +253,25 @@ const { open, checker } = require("./lib");
   await page.waitForSelector(sheet);
   const sample = await page.locator(`${sheet} .js-t`).inputValue();
   t.check("取り込みの見本の日は開いた日", sample.startsWith("day=2026-09-30"), sample);
+  /* 席を開いただけでは、クリップボードを読まない（iOS は「ペースト」の返事まで画面を止める）。押したときだけ読む。 */
+  await page.evaluate(() => {
+    window.__reads = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => { window.__reads++; return "健康の記録ではない字"; }, writeText: async () => {} } });
+  });
+  await page.locator(`${sheet} .js-paste`).click();
+  await page.waitForTimeout(200);
+  const pressed = await page.evaluate(() => window.__reads);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
+  const entered = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__reads = 0;
+    KN.app.showScreen("todo"); await wait(500);
+    KN.app.showScreen("diet"); await wait(500);
+    return { reads: window.__reads, relay: KN.healthRelay.configured(), auto: KN.store.get().settings.dietAutoSync !== false };
+  });
+  t.check("コピーした内容を取り込む：押すと読む", pressed === 1, String(pressed));
+  t.check("中継サーバーの無い端末でも、席を開いただけでは読まない", entered.reads === 0 && !entered.relay && entered.auto, JSON.stringify(entered));
 
   /* 長押しの候補（js/diet-menus.js）。右クリックで同じ小窓。 */
   {

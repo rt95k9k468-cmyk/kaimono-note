@@ -146,7 +146,7 @@
         })
       ),
       head("取り込み"),
-      /* 開いたときに、中継所とコピーした記録を読む（health-relay.js・screen-diet.js の onEnter）。 */
+      /* 開いたときに、中継所を読む（health-relay.js・screen-diet.js の onEnter）。 */
       card(
         switchRow({
           title: "開いたときに自動で取り込む", on: s.settings.dietAutoSync !== false,
