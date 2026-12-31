@@ -420,6 +420,17 @@ const OPS = [
     const after = await C.page.waitForFunction(() => KN.store.get().todos.some((y) => y.title === "紙のあいだの用事"), null, { timeout: 4000 }).then(() => true, () => false);
     t.check("紙を開いているあいだは当てない（自分の直しは送る）・閉じればすぐ当てる", sent && !during && after, JSON.stringify([sent, during, after]));
 
+    /* 押しているあいだ・流れているあいだも当てない（組み直しで、送りが止まり、指の下の行が替わる）。 */
+    const seen = (title) => C.run((ti) => KN.store.get().todos.some((y) => y.title === ti), title);
+    await C.page.mouse.move(700, 500); await C.page.mouse.down();
+    await A.run(() => { KN.store.addTodo({ title: "指の下の用事", due: KN.util.todayKey() }); });
+    await now(A);
+    await sleep(900);
+    const under = await seen("指の下の用事");
+    await C.page.mouse.up();
+    const up = await C.page.waitForFunction(() => KN.store.get().todos.some((y) => y.title === "指の下の用事"), null, { timeout: 4000 }).then(() => true, () => false);
+    t.check("押しているあいだは当てない・離せばすぐ当てる", !under && up, JSON.stringify([under, up]));
+
     /* 消しすぎ：送る側で訊き、受ける側でも止めて訊く。 */
     await settle();
     const n12 = await B.run((ids) => { KN.store.update((s) => { s.items = s.items.concat(ids.map((p, i) => ({ id: `i-z${i}`, productId: p, qty: 1, memo: "", checked: true, checkedAt: "2026-12-01T00:00:00.000Z", fav: false, addedAt: "2026-12-01" }))); }); return KN.store.get().items.length; }, Array(12).fill(x.milk));

@@ -56,7 +56,7 @@
 
   let phase = "idle";             // idle → loading → on | off
   let meta = {};
-  let base = new Map();           // k → { k, ver, json|null }
+  let base = new Map();           // k → { k, ver, json|null }（対等の道は、部屋で書かれた時刻 at・暗号文の頭 sig も）
   let out = new Map();            // k → { k, shelf, key, op, base, json|null, tried, sure, bad }
   const fresh = new Map();        // k → write() が IDB へ書きかけの数（load が記憶の out を置き換えるときに残す）
   const sent = new Map();         // k → { shelf, key, json, at }：写しの端末で届いた直し。at より後に組んだ部屋の写しが見えるまで lay で重ねる
@@ -796,7 +796,7 @@
      - 二つの一件にまたがる決まり（同じ品・同じ跡・同じ名の新しい品物）は、**どの端末で計算しても同じ答え**に（twins）。片方だけの決まりだと、
        互いに相手の一件を消し合って両方なくなる。
      - 控えは一日に一度と、20件を越えて変わる前だけ。消しすぎ（送る側と同じ数え方）は受ける側でも止めて訊く。
-     - 部屋の番号が戻った（巻き戻し）・つなぎ直した部屋（作り直し）は、前に合わせた中身を元に三方で合わせ直す（align）。
+     - 読み飛ばしがあれば頭から合わせ直す（align）。途切れた部屋（fork。巻き戻った・作り直した）では、前に合わせた中身を元にしない。
      - 始めるのは seed（前からの記録を控えに残し、部屋の中身で始める）か、もう送っている一台を setPeer。 */
   const peer = () => !reader && !!meta.peer;
   const J = (t) => (t == null ? null : JSON.parse(t));
@@ -806,9 +806,22 @@
   const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, sig: sigOf(c.x) });
   const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
   const waiting = () => [...out.values()].some((e) => e.wait > e.base);
-  /* いま当てると手元が動く：紙が開いている・字の欄にいる。 */
+  /* いま当てると手元が動く：紙が開いている・字の欄にいる・指が触れている・面が流れている（組み直しで送りが止まり、押した指の下で行が替わる）。
+     離した知らせの来ない指もあるので、5秒動かなければ離れたとみなす。 */
+  let down = 0, rolled = 0, felt = false;
+  const touching = () => Date.now() - down < 5000 || Date.now() - rolled < 250;
+  function feel() {
+    if (felt) return;
+    felt = true;
+    const on = (n, fn) => document.addEventListener(n, fn, { capture: true, passive: true });
+    on("pointerdown", () => { down = Date.now(); });
+    on("pointermove", () => { if (down) down = Date.now(); });
+    on("pointerup", () => { down = 0; });
+    on("pointercancel", () => { down = 0; });
+    on("scroll", () => { rolled = Date.now(); });
+  }
   function handsOn() {
-    if (busy()) return true;
+    if (busy() || touching()) return true;
     const a = document.activeElement;
     return !!a && (a.isContentEditable || a.tagName === "TEXTAREA"
       || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type)));
@@ -885,7 +898,7 @@
     if (!settled() || (KN.diaryIdb && KN.diaryIdb.body() !== "ok") || !(await sound())) return stopped();
     if (!(meta.firstDone || meta.realign) || meta.trouble) return true;
     if (inFlight() && !meta.realign) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）。頭から合わせ直すなら、待たない（返事より部屋の今の中身）
-    if (handsOn()) { soon(1500); return true; }
+    if (handsOn()) { soon(touching() ? 300 : 1500); return true; }
     let align = !!meta.realign, fork = !!meta.fork;   // fork … 途切れた部屋（巻き戻った・作り直した）
     const again0 = meta.know !== KNOW, calm = linked && wsHead <= (meta.takeSeq || 0) && Date.now() - pulledAt < CALM;
     if (calm && !align && !again0 && !allow && !waiting() && !(meta.held || []).length) {   // 知らせがつながっていて、読んだ番号の先が無い
@@ -971,7 +984,7 @@
         const r = KN.backup && KN.backup.take ? await KN.backup.take("部屋からの取りこみ前") : "failed";
         if (!["taken", "same", "empty"].includes(r)) return stopped();
         await putMeta({ snapDay: day });
-        if (handsOn() || !settled()) { soon(1500); return true; }
+        if (handsOn() || !settled()) { soon(touching() ? 300 : 1500); return true; }
         p = look();   // 控えを取るあいだに直された分も数える
       }
       store.absorb((s) => {
@@ -1600,7 +1613,7 @@
      ぶつかれば版で分かる）。知らせの来ないまま切れていることがあるので、CALM を越えたら一度読む。 */
   let linked = false, wsHead = 0, pulledAt = 0, beatTimer = 0, beatOk = null;
   const CALM = 5 * 60000, BEAT = 25000, PONG = 8000;
-  const listen = () => { if (peer() && lockHeld) watch(() => soon(0)); };
+  const listen = () => { if (peer() && lockHeld) { feel(); watch(() => soon(0)); } };
   function watch(fn) {
     wsFn = fn;
     if (!fn) { clearTimeout(wsTimer); hangUp(); return; }
