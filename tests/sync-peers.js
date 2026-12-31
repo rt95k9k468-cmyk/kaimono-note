@@ -6,7 +6,8 @@
    - 全操作：iPad・Surface で記録を変える操作を一つずつ。三台とも同じ中身・同じ並び。一件足して送るのは一件
    - 知らせ：両方開いていれば、つつかなくても2秒以内
    - 電波なしで三台が同時に書く：一つも消えない。同じ品・同じ名の品物・同じ回の済みは一つに寄り、両方なくなることはない
-   - 送る途中で切れる・読み直し・作り直した部屋・巻き戻った部屋・消しすぎ（受ける側でも止める）・版の新しい端末の知らない棚
+   - 送る途中で切れる・読み直し・作り直した部屋・巻き戻った部屋・消しすぎ（受ける側でも止める）・版の新しい端末の知らない棚・
+     記録の一本だけが落ちて古い控えから戻した日
    - 照らす：三台ともずれ 0
    引数で絞れる：node tests/sync-peers.js 操作 同時 切れる 作り直し（既定は全部） */
 const path = require("path");
@@ -214,6 +215,8 @@ const OPS = [
     o.entry2 = S.addEntry({ date: day, type: "study", title: "年をまたぐ", amount: 10, unit: "分" }).id;
     o.person = S.social.add("people", { displayName: "見本 太郎" }).id;
     o.event = S.social.add("events", { title: "動かす行事", date: "2030-12-31" }).id;
+    o.event2 = S.social.add("events", { title: "片方が動かし片方が直す行事", date: "2030-12-31" }).id;
+    o.event3 = S.social.add("events", { title: "両方が動かす行事", date: "2030-12-31" }).id;
     S.setDayLog(day, { memo: "朝のこと" });
     S.update((st2) => { st2.archive.days.push({ date: "2025-12-30", memo: "同じ日の一つめ" }, { date: "2025-12-30", memo: "同じ日の二つめ" }); });
     S.saveNow();
@@ -248,13 +251,25 @@ const OPS = [
   await A.run(() => KN.sync.setPeer(true));
   await now(A);
   const h1 = head();
+  const full = await B.run(async () => {
+    const S = KN.store, keep = S.saveNow;
+    let n = 0;
+    S.saveNow = () => (n++ ? keep() : false);   // 一度だけ、入りきらない
+    const say = await KN.sync.seed().then(() => "始まった", (e) => e.message);
+    S.saveNow = keep;
+    return [say, S.get().todos.some((q) => q.title === "iPad の前からの用事"), S.dayLog("2024-05-05").memo, KN.sync.status().peer];
+  });
+  t.check("端末に入りきらなければ、前からの記録へ戻して始めない", /空き容量/.test(full[0]) && full[1] && full[2] === "iPad の前からの日記" && !full[3], JSON.stringify(full));
   const got = await B.run(() => KN.sync.seed().then((r) => r.n, (e) => e.message));
   await pair(C);
-  const got2 = await C.run(() => KN.sync.seed().then((r) => r.n, (e) => e.message));
+  await C.run(() => { KN.store.importBackup = () => Promise.reject(new Error("ここで落ちた")); return KN.sync.seed().catch(() => {}); });
+  await C.page.reload();
+  const got2 = await C.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().peer, null, { timeout: 8000 }).then(() => true, () => false);
   await now(B); await now(C);
   const z0 = await settle();
   const live = await A.run(() => [...KN.sync.shelvesOf(KN.store.get()).values()].reduce((n, m) => n + m.size, 0));
-  t.check("始めると部屋の中身になる（件数・中身・並びが iPhone と同じ。空の端末も）", !z0.left.length && got === live && got2 === live, JSON.stringify([z0.left, got, got2, live]));
+  t.check("始めると部屋の中身になる（件数・中身・並びが iPhone と同じ）", !z0.left.length && got === live, JSON.stringify([z0.left, got, live]));
+  t.check("始める途中で落ちても、開き直せば続きから（空の端末）", got2);
   t.check("始めただけでは部屋へ何も送らない（空の端末・前からの記録）", head() === h1, `${h1} → ${head()}`);
   const kept = await B.run(async () => {
     const h = KN.backup.list().find((b) => b.reason === "同期を始める前");
@@ -332,6 +347,7 @@ const OPS = [
         if (k2 === 2) { const p = S.addProduct({ name: "同じ名の品" }); S.addItem(p.id, { qty: i2 + 1 }); S.addPrice(p.id, { storeId: y.store, price: 5000 + i2, date: y.day }); out.push(`"price":${5000 + i2}`); }
         if (k2 === 3 && i2 < 2) S.toggleTodo(y.tw);
         if (k2 === 4) S.setHealth("2026-06-01", "steps", 1000 + i2);
+        if (k2 === 5 && i2 < 2) { S.social.update("events", y.event2, i2 ? { memo: "直した" } : { date: "2031-03-03" }); S.social.update("events", y.event3, { date: `203${1 + i2}-04-04` }); }
         S.saveNow();
         return out;
       }, [i, k, x])));
@@ -349,6 +365,7 @@ const OPS = [
         dup: un(y.pfree2).map((i) => i.memo).join("|"), prods: same.length, prices: same.map((p) => p.prices.map((q) => q.price).sort().join()).join("|"), its: same.map((p) => un(p.id).map((i) => i.qty).join()).join("|"),
         orphan: s.items.filter((i) => !s.products.some((p) => p.id === i.productId)).length,
         trace: s.todos.filter((q) => q.trace && q.title === "二台で済ませる用事").length, steps: s.diet.health.filter((h) => h.day === "2026-06-01").length,
+        ev2: s.social.events.filter((e) => e.id === y.event2).map((e) => `${e.date} ${e.memo}`).join("|"), ev3: s.social.events.filter((e) => e.id === y.event3).length,
       };
     }, x);
     t.check("電波なしで三台が同時に書く 6回：三台とも同じ中身・並びにそろう", !odd.length, odd.join(" / "));
@@ -357,6 +374,7 @@ const OPS = [
     t.check("三台で足した同じ品は一つに寄る（両方なくならない。メモは残る）", r.dup === "三台で足した", r.dup);
     t.check("三台で足した同じ名の品物は一つに寄り、値段はみな残り、品も一つ", r.prods === 1 && r.prices === "5000,5001,5002" && r.its === "3" && r.orphan === 0, JSON.stringify(r));
     t.check("二台で済ませた同じ回の跡は一つ（両方なくならない）・手で直した同じ日の歩数も一つ", r.trace === 1 && r.steps === 1, JSON.stringify([r.trace, r.steps]));
+    t.check("年をまたいで動かした行事は一つのまま（片方の直しも残る・両方が動かしても二つにならない）", r.ev2 === "2031-03-03 直した" && r.ev3 === 1, JSON.stringify([r.ev2, r.ev3]));
   }
 
   /* ---- 送る途中で切れる・読み直し ---- */
@@ -401,11 +419,37 @@ const OPS = [
     await sleep(300);
     await now(A);
     const askA = (await st(A)).ask, stay = await A.run(() => KN.store.get().items.filter((i) => /^i-z/.test(i.id)).length);
+    await A.run(() => { KN.store.addTodo({ title: "訊いているあいだの用事", due: KN.util.todayKey() }); });
+    await now(A);
+    const flow = await B.page.waitForFunction(() => KN.store.get().todos.some((y) => y.title === "訊いているあいだの用事"), null, { timeout: 4000 }).then(() => true, () => false);
     await A.run(() => KN.sync.go()); await now(A);
     await C.run(() => KN.sync.go()); await now(C);
     const z3 = await settle();
-    t.check("消しすぎは、送る側で訊く・受ける側でも当てずに訊く・答えれば当たる", n12 > 12 && askB && askB.kind === "many" && askA && askA.kind === "gone" && askA.n === 12 && stay === 12 && !z3.left.length
+    t.check("消しすぎは、送る側で訊く・受ける側でも当てずに訊く（そのあいだも自分の直しは送る）・答えれば当たる", flow && n12 > 12 && askB && askB.kind === "many" && askA && askA.kind === "gone" && askA.n === 12 && stay === 12 && !z3.left.length
       && await A.run(() => !KN.store.get().items.some((i) => /^i-z/.test(i.id))), JSON.stringify([askB, askA, stay, z3.left]));
+
+    /* 記録の一本（と写し）だけが落ち、古い控えから戻した iPhone：古い中身を「直した」と読んで、ほかの端末まで巻き戻さない。 */
+    await A.run(() => KN.backup.take("試験の古い控え", { force: true }));
+    await B.run((y) => { KN.store.updateTodo(y.many[105], { title: "控えのあとで直した" }); KN.store.addTodo({ title: "控えのあとの用事", due: y.day }); }, x);
+    await now(B);
+    await settle();
+    await A.run(async () => {
+      await KN.idb.run(["meta"], "readwrite", (tx) => { tx.objectStore("meta").delete("live"); });
+      Object.keys(localStorage).filter((k) => !["kaimono-note-dropbox", "kn-export-nudge", "kn-moment-seen", "kn-tour"].includes(k)).forEach((k) => localStorage.removeItem(k));
+    });
+    await A.page.reload();
+    await A.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock);
+    const back = await A.run(async () => {
+      await KN.backup.checked();
+      const lost = !!KN.backup.lost(), h = KN.backup.list().find((b) => b.reason === "試験の古い控え");
+      await KN.backup.restore(h.at);
+      return [lost, KN.store.get().todos.some((q) => q.title === "控えのあとの用事")];
+    });
+    await now(A);
+    const z5 = await settle();
+    const ok5 = await Promise.all(devs.map((d) => d.run((y) => KN.store.getTodo(y.many[105]).title === "控えのあとで直した" && KN.store.get().todos.some((q) => q.title === "控えのあとの用事"), x)));
+    t.check("記録だけが落ちて古い控えから戻しても、同期の覚えへ戻る（ほかの端末を巻き戻さない・訊かない）", back[0] && !back[1] && !z5.left.length && ok5.every(Boolean) && !(await st(A)).ask,
+      JSON.stringify([back, z5.left, ok5, (await st(A)).ask]));
 
     /* 版の新しい端末が、この版の知らない棚を送った：飛ばす（ずれにも困りごとにも数えない）。 */
     await B.run(() => { KN.sync.SEND.add("archive.zzz"); KN.store.update((s) => { s.archive.zzz = [{ id: "z1", text: "新しい棚" }]; }); });
@@ -476,6 +520,15 @@ const OPS = [
   }
 
   /* ---- 今までの道へ戻す ---- */
+  const paper = await A.run(async () => {
+    KN.app.showScreen("settings"); await new Promise((r) => setTimeout(r, 500));
+    KN.settingsParts.go("sync"); await new Promise((r) => setTimeout(r, 500));
+    const l = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length);
+    return l[l.length - 1].textContent;
+  });
+  t.check("設定の紙：対等のあいだ、棚ごとの「取り込む」は出さない", /接続を解除/.test(paper) && !/サーバーから取り込む/.test(paper), paper.slice(0, 120));
+  const keepB = await B.run(() => KN.sync.setPeer(false).then(() => "切れた", (e) => e.message));
+  t.check("部屋の中身で始めた端末は、今までの道では回さない（ほかの端末の版の上に送るので）", /解除/.test(keepB) && (await st(B)).peer, keepB);
   await A.run(() => KN.sync.setPeer(false));
   await sleep(100);
   const sa = await st(A);
