@@ -93,7 +93,7 @@ const OPS = [
     core = new Room({
       sql: (q, ...b) => mine.prepare(q).all(...b).map((r) => ({ ...r })),
       tx: (fn) => { mine.exec("BEGIN"); try { const r = fn(); mine.exec("COMMIT"); return r; } catch (e) { mine.exec("ROLLBACK"); throw e; } },
-      io: { list: () => devs.filter((d) => d.sock && !d.off).map((d) => d.sock) },
+      io: { list: () => devs.filter((d) => d.sock && !d.off && d.sock !== d.dead).map((d) => d.sock) },
     });
   };
   build();
@@ -121,7 +121,7 @@ const OPS = [
         await ctx.routeWebSocket(/\/ws$/, (ws) => {
           if (d.off) { ws.close(); return; }
           d.sock = ws; d.socks++;
-          ws.onMessage((m) => { if (m === "ping") ws.send("pong"); });
+          ws.onMessage((m) => { if (m === "ping" && ws !== d.dead) ws.send("pong"); });
           ws.onClose(() => { if (d.sock === ws) d.sock = null; });
         });
         await ctx.addInitScript((m) => {
@@ -377,6 +377,12 @@ const OPS = [
     t.check("年をまたいで動かした行事は一つのまま（片方の直しも残る・両方が動かしても二つにならない）", r.ev2 === "2031-03-03 直した" && r.ev3 === 1, JSON.stringify([r.ev2, r.ev3]));
   }
 
+  /* localStorage だけが落ちた（つなぎ先と、一度きりの案内の印は残す）。 */
+  const wipe = async (d) => {
+    await d.run(() => Object.keys(localStorage).filter((k) => !["kaimono-note-dropbox", "kn-export-nudge", "kn-moment-seen", "kn-tour"].includes(k)).forEach((k) => localStorage.removeItem(k)));
+    await d.page.reload();
+    await d.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock);
+  };
   /* ---- 送る途中で切れる・読み直し ---- */
   if (part("切れる")) {
     B.cut = true;
@@ -393,6 +399,14 @@ const OPS = [
     for (const d of devs) { await d.page.reload(); await d.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock); }
     for (const d of devs) await now(d);
     t.check("読み直しても、同じ中身を送り直さない・中身も並びも変わらない", !(await settle()).left.length && head() === h2, `${h2} → ${head()}`);
+    /* 知らせの線が、閉じた知らせも無いまま切れていた（電波が替わった日の iPad）：画面に戻ったとき確かめて、つなぎ直す。 */
+    C.dead = C.sock;
+    await C.run(() => document.dispatchEvent(new Event("visibilitychange")));
+    await sleep(700);   // 戻ったときに一度読む分は済んでいる
+    const t9 = Date.now();
+    await A.run(() => { KN.store.addTodo({ title: "切れた線の向こうの用事", due: KN.util.todayKey() }); });
+    const heard = await C.page.waitForFunction(() => KN.store.get().todos.some((y) => y.title === "切れた線の向こうの用事"), null, { timeout: 15000 }).then(() => Date.now() - t9, () => -1);
+    t.check(`知らせの線が黙って切れていても、確かめてつなぎ直す（${heard}ms）`, heard > 1500 && C.sock !== C.dead, String(heard));
     /* 紙を開いているあいだは当てず、閉じればすぐ。そのあいだの自分の直しは送る。 */
     await C.run(() => KN.ui.sheet({ title: "試験の紙", as: "dialog", content: document.createElement("div") }));
     await C.page.waitForFunction(() => KN.ui.sheetsOpen() > 0);
@@ -428,17 +442,46 @@ const OPS = [
     t.check("消しすぎは、送る側で訊く・受ける側でも当てずに訊く（そのあいだも自分の直しは送る）・答えれば当たる", flow && n12 > 12 && askB && askB.kind === "many" && askA && askA.kind === "gone" && askA.n === 12 && stay === 12 && !z3.left.length
       && await A.run(() => !KN.store.get().items.some((i) => /^i-z/.test(i.id))), JSON.stringify([askB, askA, stay, z3.left]));
 
+    /* 電波の無いあいだに、送りかけの一件をさらに直し、記録の一本だけが落ちて、記録の写し（live-idb）から戻った：戻った記録のほうが新しい。覚えへ戻さない。 */
+    drop(C);
+    await C.run((y) => { KN.store.setDayLog(y.prev, { memo: "電波なしの一" }); KN.store.updateTodo(y.many[104], { memo: "電波なしの一" }); }, x);
+    await now(C);
+    await C.run((y) => { KN.store.setDayLog(y.prev, { memo: "電波なしの一\n電波なしの二" }); KN.store.updateTodo(y.many[104], { memo: "電波なしの一\n電波なしの二" }); KN.store.update((s) => { s.products.find((p) => p.id === y.p1).note = "電波なしの三"; }); }, x);
+    await now(C);
+    await C.run(() => KN.liveIdb.flush());
+    await wipe(C);
+    const did = await C.run(() => KN.liveIdb.status().did);
+    await wake(C);
+    const z6 = await settle();
+    t.check("記録だけが落ちて写しから戻った日は、戻った新しいほうのまま（返事を待っていた一件への続きも残る）", did === "restored" && !z6.left.length
+      && await A.run((y) => KN.store.dayLog(y.prev).memo === "電波なしの一\n電波なしの二" && KN.store.getTodo(y.many[104]).memo === "電波なしの一\n電波なしの二" && KN.store.getProduct(y.p1).note === "電波なしの三", x), JSON.stringify([did, z6.left]));
+
+    /* 古い控えへ自分で戻し、答える前に開き直した：黙って送らず、もう一度訊く。もとの控えへ戻せば、問いは消える。 */
+    const text = (d) => d.run(() => JSON.stringify(KN.store.get())), to = (d, w) => d.run(async (v) => { await KN.store.importBackup(v); KN.store.saveNow(); }, w);
+    const old1 = await text(B);
+    await B.run((y) => { KN.store.updateTodo(y.many[103], { title: "控え1のあとの題" }); KN.store.saveNow(); }, x);
+    await now(B);
+    await settle();
+    const old2 = await text(B);
+    await to(B, old1);
+    await now(B);
+    const q1 = (await st(B)).ask;
+    await B.page.reload();
+    await B.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock);
+    await now(B);
+    const q2 = (await st(B)).ask, held = await A.run((y) => KN.store.getTodo(y.many[103]).title, x);
+    await to(B, old2);
+    await now(B);
+    const z7 = await settle();
+    t.check("自分で古い控えへ戻したら、送る前に訊く（開き直しても）・戻し直せば問いは消える", q1 && q1.kind === "bulk" && q2 && q2.kind === "bulk" && held === "控え1のあとの題" && !(await st(B)).ask && !z7.left.length, JSON.stringify([q1, q2, held, (await st(B)).ask, z7.left]));
+
     /* 記録の一本（と写し）だけが落ち、古い控えから戻した iPhone：古い中身を「直した」と読んで、ほかの端末まで巻き戻さない。 */
     await A.run(() => KN.backup.take("試験の古い控え", { force: true }));
     await B.run((y) => { KN.store.updateTodo(y.many[105], { title: "控えのあとで直した" }); KN.store.addTodo({ title: "控えのあとの用事", due: y.day }); }, x);
     await now(B);
     await settle();
-    await A.run(async () => {
-      await KN.idb.run(["meta"], "readwrite", (tx) => { tx.objectStore("meta").delete("live"); });
-      Object.keys(localStorage).filter((k) => !["kaimono-note-dropbox", "kn-export-nudge", "kn-moment-seen", "kn-tour"].includes(k)).forEach((k) => localStorage.removeItem(k));
-    });
-    await A.page.reload();
-    await A.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock);
+    await A.run(() => KN.idb.run(["meta"], "readwrite", (tx) => { tx.objectStore("meta").delete("live"); }));
+    await wipe(A);
     const back = await A.run(async () => {
       await KN.backup.checked();
       const lost = !!KN.backup.lost(), h = KN.backup.list().find((b) => b.reason === "試験の古い控え");
@@ -450,6 +493,26 @@ const OPS = [
     const ok5 = await Promise.all(devs.map((d) => d.run((y) => KN.store.getTodo(y.many[105]).title === "控えのあとで直した" && KN.store.get().todos.some((q) => q.title === "控えのあとの用事"), x)));
     t.check("記録だけが落ちて古い控えから戻しても、同期の覚えへ戻る（ほかの端末を巻き戻さない・訊かない）", back[0] && !back[1] && !z5.left.length && ok5.every(Boolean) && !(await st(A)).ask,
       JSON.stringify([back, z5.left, ok5, (await st(A)).ask]));
+
+    /* 品物がまだ届かない品（持ち越す）を含む並び：持っている品が端末で違うあいだも、並びの印を送り合わない。 */
+    const pid = "p-later";
+    await A.run((p) => {
+      KN.store.update((s) => {
+        s.items.unshift({ id: "i-zlater", productId: p, qty: 1, memo: "", checked: false, checkedAt: null, fav: false, addedAt: "2026-12-31" });
+        const at = s.items.map((i, n) => (i.checked ? -1 : n)).filter((n) => n >= 0), [a, b] = [at[0], at[at.length - 1]];
+        [s.items[a], s.items[b]] = [s.items[b], s.items[a]];
+      });
+    }, pid);
+    await now(A);
+    await sleep(900);
+    const h8 = head(), held8 = await Promise.all([B, C].map((d) => d.run((p) => [KN.sync.status().held, KN.store.get().items.some((i) => i.productId === p)], pid)));
+    await sleep(1500);
+    const h9 = head();
+    await A.run((p) => { KN.store.update((s) => { s.products.push({ ...s.products[0], id: p, name: "あとから届く品物", prices: [] }); }); }, pid);
+    await now(A);
+    const z8 = await settle();
+    t.check("品物の届いていない品は持ち越す・そのあいだ並びの印を送り合わない・届けば三台とも同じ並び", held8.every(([n, on]) => n === 1 && !on) && h8 === h9 && !z8.left.length
+      && await B.run((p) => KN.store.get().items.some((i) => i.productId === p), pid), JSON.stringify([held8, h8, h9, z8.left]));
 
     /* 版の新しい端末が、この版の知らない棚を送った：飛ばす（ずれにも困りごとにも数えない）。 */
     await B.run(() => { KN.sync.SEND.add("archive.zzz"); KN.store.update((s) => { s.archive.zzz = [{ id: "z1", text: "新しい棚" }]; }); });
@@ -482,18 +545,29 @@ const OPS = [
     await settle();
     /* 巻き戻し：部屋だけが少し前の姿に戻る（端末の鍵はそのまま）。端末のほうが新しいので、端末の中身へ戻す。 */
     const TABLES = ["meta", "rec", "log", "ops"], back = TABLES.map((n) => rows(`SELECT * FROM ${n}`));
-    await A.run((y) => { KN.store.addTodo({ title: "巻き戻る前の用事", due: KN.util.todayKey() }); KN.store.update((s) => { s.products.find((p) => p.id === y.p2).note = "巻き戻る前の直し"; }); }, x);
-    await now(A);
+    await A.run(() => { KN.store.addTodo({ title: "巻き戻る前の用事", due: KN.util.todayKey() }); });
+    for (let i = 5; i >= 0; i--) {   // 同じ一件を何度も：番号は進むが、送り直すのは一件
+      await A.run(([y, n]) => { KN.store.update((s) => { s.products.find((p) => p.id === y.p2).note = "巻き戻る前の直し" + (n || ""); }); }, [x, i]);
+      await now(A);
+    }
     await settle();
+    const top = head();   // 三台が読んだ番号
     TABLES.forEach((n, i) => {
       db.exec(`DELETE FROM ${n}`);
       back[i].forEach((r) => { const ks = Object.keys(r); db.prepare(`INSERT INTO ${n} (${ks.join()}) VALUES (${ks.map(() => "?").join()})`).run(...ks.map((k) => r[k])); });
     });
+    /* iPad は電波なし。そのあいだに iPhone と Surface が送り直して、部屋の番号は iPad の読んだ番号を越える（続きに見えて、間を取りこぼす所）。 */
+    drop(B);
     await C.run(() => { KN.store.addTodo({ title: "巻き戻ったあとの用事", due: KN.util.todayKey() }); });
-    for (const d of devs) await wake(d);
+    for (const d of [A, C]) await wake(d);
+    await settle(12000, [A, C]);
+    await A.run((y) => { for (let i = 20; i < 40; i++) KN.store.updateTodo(y.many[i], { memo: "番号を進める" + i }); KN.store.saveNow(); }, x);
+    await now(A);
+    const past = head();
+    await wake(B);
     const z = await settle(12000);
     const w = await Promise.all(devs.map((d) => d.run((y) => KN.store.getProduct(y.p2).note === "巻き戻る前の直し" && ["巻き戻る前の用事", "巻き戻ったあとの用事"].every((n) => KN.store.get().todos.some((q) => q.title === n)), x)));
-    t.check("部屋だけが巻き戻っても、端末の中身へ戻す（新しい直しが消えない）", !z.left.length && w.every(Boolean), JSON.stringify([z.left, w]));
+    t.check("部屋だけが巻き戻っても、端末の中身へ戻す（新しい直しが消えない・番号が追いついたあとに戻った端末も気づく）", past > top && !z.left.length && w.every(Boolean), JSON.stringify([top, past, z.left, w]));
 
     /* 作り直し：空の部屋。端末は切られる（401）→ つなぎ直す。最初の一台は全部を送ってよいか訊き、ほかは三方で合わせる。 */
     const old = db;

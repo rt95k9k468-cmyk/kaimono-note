@@ -446,7 +446,7 @@
     if (!settled()) return false;
     if (peer()) {
       /* まだ端末に書けていない記録は送らない：送ったあとで落ちると、次に開いたとき前の中身が「直した」に見えて、部屋ごと巻き戻る。 */
-      if (store.saveError() || meta.realign) return false;
+      if (store.saveError() || meta.realign || known !== store.loadInfo()) return false;
       if (store.pending()) { soon(150); return false; }
       if (seenVer === store.version() && !allow && !ask) return true;   // 前に比べてから、記録が動いていない
     }
@@ -454,7 +454,7 @@
     /* 取りこむ印（写しの端末は見えたときだけ書く。対等なら始めた一台だけが置き、ほかは読むだけ）。 */
     if (peer()) {
       if (!meta.seeded) cur.set("take", new Map([["_", PEERS]]));
-      const o = orderOf(store.get());
+      const o = orderOf(store.get(), mark());
       if (o) cur.set("order", new Map([["items", o]]));
     } else if (takes().size || view.has("take")) cur.set("take", new Map([["_", [...takes()]]]));
     const puts = [], dels = [], texts = new Map();
@@ -473,7 +473,12 @@
       }
       for (const key of was.keys()) if (!m.has(key)) dels.push({ shelf, key, json: null });
     }
-    if (!puts.length && !dels.length) { texts.forEach((t, n) => shown.set(n, t)); replaced = rep; seenVer = ver0; return true; }
+    if (!puts.length && !dels.length) {
+      texts.forEach((t, n) => shown.set(n, t)); replaced = rep; seenVer = ver0;
+      if (meta.swap) await putMeta({ swap: undefined });
+      if (peer() && ask && /^(bulk|many)$/.test(ask.kind) && ![...out.values()].some((e) => e.json === null && !e.sure)) setAsk(null);   // 戻し直して、違いが無くなった
+      return true;
+    }
 
     const ok = allow;
     if (ok !== "room" && ok !== "held" && ok !== "gone") allow = null;
@@ -482,7 +487,10 @@
     } else {
       /* 復元・すべて削除・写しから戻す（利用者の選んだ入れ替え）のあとは、直した・消した分を送る前に訊く。 */
       const changed = puts.filter((p) => !p.fresh).length + dels.length;
-      if (ok !== "bulk" && rep !== replaced && changed) return hold({ kind: "bulk", n: changed });
+      if (ok !== "bulk" && (rep !== replaced || meta.swap) && changed) {
+        if (peer() && !meta.swap) await putMeta({ swap: true });   // 答える前に開き直しても、訊く（黙って送ると、ほかの端末まで古い控えに替わる）
+        return hold({ kind: "bulk", n: changed });
+      }
       if (ok !== "bulk" && ok !== "many") {
         const per = new Map();
         dels.forEach((d) => per.set(d.shelf, (per.get(d.shelf) || 0) + 1));
@@ -516,8 +524,10 @@
       puts2.forEach((e) => s.put(e));
       gone.forEach((k) => s.delete(k));
       if (!meta.firstDone) t.objectStore("meta").put({ k: "firstDone", v: Date.now() });
+      t.objectStore("meta").delete("swap");
     });
     if (!meta.firstDone) meta.firstDone = Date.now();
+    delete meta.swap;
     texts.forEach((t, n) => { if (!skipped.has(n)) shown.set(n, t); });
     if (!skipped.size) seenVer = ver0;
     tell();
@@ -554,8 +564,9 @@
     for (let guard = 0; guard < 200; guard++) {
       /* 部屋が断った消しは、利用者が答えるまで送り直さない（対等の道。ほかの直しは送る）。 */
       const many = peer() && !!ask && ask.kind === "many";
-      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base) && !(many && e.json === null && !e.sure));
-      if (!ready.length) return;
+      const loop = peer() && [...out.values()].some((e) => looping(e.k));
+      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base) && !(many && e.json === null && !e.sure) && !(loop && looping(e.k)));
+      if (!ready.length) { if (loop) soon(LOOP_REST); return; }
       /* 訊いて決めた消し（sure）は、それだけで一回に（部屋は sure を消しの数ちょうどで受ける）。 */
       const sures = ready.filter((e) => e.sure);
       const pick = sures.length ? sures : ready;
@@ -583,7 +594,8 @@
       if (r.status === 200 && Array.isArray(r.body.results)) {
         await took(batch, r.body.results);
         if (peer()) {
-          await ownSeq(r.body);
+          batch.forEach(([e]) => turns.set(e.k, { n: (turns.get(e.k) || { n: 0 }).n + 1, at: Date.now() }));
+          await ownSeq(batch, r.body);
           if (meta.realign) return;   // 部屋の版が戻っていた：合わせ直してから
         }
         continue;
@@ -607,10 +619,16 @@
       return;
     }
   }
-  /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。 */
-  async function ownSeq(body) {
-    const at = meta.takeSeq || 0, mine = new Set(body.results.filter((x) => x.ok && x.seq > at).map((x) => x.seq));
-    if (Number.isInteger(body.head) && mine.size && body.head - at === mine.size) await putMeta({ takeSeq: body.head });
+  /* 歯止め：同じ一件を送り続けているなら（版の違う二台の整えが互いに直し合う、など）、その一件は間をあける。部屋の一日の回数には限りがある。 */
+  const LOOP = 2000, LOOP_REST = 10 * 60000, turns = new Map();   // 一件ごとに、この起動のあいだに送った回数と時刻
+  const looping = (k) => { const x = turns.get(k); return !!x && x.n >= LOOP && Date.now() - x.at < LOOP_REST; };
+  /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。読んだ番号より前の番号が振られたら、巻き戻った部屋。 */
+  async function ownSeq(batch, body) {
+    const at = meta.takeSeq || 0;
+    if (body.results.some((x) => x.ok && x.seq <= at && (batch.find((y) => y[1].op === x.op) || [0, 0, null])[2] !== null)) { again = true; await putMeta({ realign: true }); return; }
+    const mine = new Map(body.results.filter((x) => x.ok && x.seq > at).map((x) => [x.seq, x])), x = mine.get(body.head);
+    const e = x && batch.find((y) => y[1].op === x.op);
+    if (e && body.head - at === mine.size) await putMeta({ takeSeq: body.head, tail: { h: e[1].shelf + "." + e[1].item, ver: x.ver } });
   }
   /** 返事を当てる。受け取った → 前に合わせた中身へ（送るあいだに直した分は続けて）。版が違った → 写しの端末は部屋の版と三方で、
       取りこめる棚は取りこんでから三方で（wait。取りこまないあいだも上書きせず点で訊く＝over）、ほかの棚は書くのはこの一台なので、
@@ -619,8 +637,8 @@
     const byOp = new Map(results.map((r) => [r.op, r]));
     const done = [], redo = [];
     let back0 = false;   // 部屋の版が、前に合わせた版より古い（巻き戻し・作り直し）
-    const fix = (e, c, ver, json, next) => {
-      const b = { ...base.get(e.k), k: e.k, ver, json, at: Date.now() };
+    const fix = (e, c, x, json, next) => {
+      const ver = x.ver, b = { ...base.get(e.k), k: e.k, ver, json, at: Date.now(), seq: x.seq };
       if (reader) b.h = c.shelf + "." + c.item;
       base.set(e.k, b); done.push(b);
       if (reader && TAKE.has(e.shelf)) sent.set(e.k, { shelf: e.shelf, key: e.key, json, at: built });
@@ -630,14 +648,14 @@
     for (const [e, c, j] of batch) {
       const r = byOp.get(e.op);
       if (!r) continue;
-      if (r.ok) fix(e, c, r.ver, j, e.json);
+      if (r.ok) fix(e, c, r, j, e.json);
       else if (r.why === "ver" && r.cur) {
-        if (e.json === null && r.cur.del && !(peer() && /:\d{4}$/.test(e.shelf))) fix(e, c, r.cur.ver, null, null);   // 年の棚は、両方が動かしたのかを取りこみで見る（planAll）
+        if (e.json === null && r.cur.del && !(peer() && /:\d{4}$/.test(e.shelf))) fix(e, c, r.cur, null, null);   // 年の棚は、両方が動かしたのかを取りこみで見る（planAll）
         else if (reader) {
           let d = null;
           if (r.cur.body) { try { d = (await unseal(r.cur.body, c.shelf, c.item)).d; } catch (_) { continue; } }
           const p = (x) => (x == null ? null : JSON.parse(x)), v = merge3(p(e.from), p(e.json), d, e.shelf);
-          fix(e, c, r.cur.ver, d === null ? null : canon(d), v === null ? null : canon(v));
+          fix(e, c, r.cur, d === null ? null : canon(d), v === null ? null : canon(v));
         } else if (peer() ? e.shelf !== "take" : TAKE.has(e.shelf)) {
           Object.assign(e, { wait: r.cur.ver, op: newOp(), tried: false });
           redo.push(e);
@@ -780,6 +798,7 @@
   const pathOf = (k) => splitK(k)[0].replace(/:\d{4}$/, "");
   const ours = (k) => k === MARK || k === ORDER || SEND.has(pathOf(k));
   const KNOW = [...SEND].sort().join();   // この版の知っている棚。変わったら頭から読み直す（前の版が飛ばした棚を拾う）
+  const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, seq: c.x.seq });
   const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
   const waiting = () => [...out.values()].some((e) => e.wait > e.base);
   /* いま当てると手元が動く：紙が開いている・字の欄にいる。 */
@@ -789,10 +808,12 @@
     return !!a && (a.isContentEditable || a.tagName === "TEXTAREA"
       || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type)));
   }
-  /** since より後を全部。{ items, next, room }・部屋の番号のほうが古ければ { ahead }・取れなければ null。 */
+  /** since より後を全部。{ items, next, room, tail }・巻き戻った部屋なら { ahead }・取れなければ null。
+      巻き戻った部屋は、番号が追いつくと見分けられない（続きに見えて、間を取りこぼす）。読んだ番号の一件（tail）から取り、それが同じ番号・同じ版か、
+      もっと後の版で居ることを確かめる。 */
   async function pullFrom(since) {
-    const items = [];
-    let next = since, room = "";
+    const items = [], tail = since && meta.tail;
+    let next = tail ? since - 1 : since, room = "";
     for (let guard = 0; guard < 1000; guard++) {
       let r;
       try { r = await call("GET", `/pull?since=${next}&limit=1000`); } catch (_) { return null; }
@@ -803,7 +824,10 @@
       room = r.body.room || "";
       items.push(...r.body.items);
       next = Number.isInteger(r.body.next) ? r.body.next : next;
-      if (!r.body.more) return { items, next, room };
+      if (r.body.more) continue;
+      if (tail && !items.some((x) => x.shelf + "." + x.item === tail.h && (x.seq === since ? x.ver === tail.ver : x.ver > tail.ver))) return { ahead: true };
+      const x = items[items.length - 1];
+      return { items, next, room, tail: x ? { h: x.shelf + "." + x.item, ver: x.ver } : undefined };
     }
     return null;
   }
@@ -811,37 +835,50 @@
   /* 取りこめないまま（記録を読めない・控えを取れない）の印。3日続けば歯車の点（trouble）。 */
   const stopped = async () => { if (!meta.blockAt) await putMeta({ blockAt: Date.now() }); return true; };
 
-  /* 記録（localStorage の一本）と同期の覚え（IndexedDB）が同じ時のものか。記録だけが落ちて控えから戻った・古い写しから立ち上がった日は、覚えのほうが
-     新しい。そのまま比べると、古い中身を「直した」と読んで、ほかの端末まで巻き戻す。合い札（片方だけ落ちれば合わない）と、書いた回数で見る。 */
+  /* 記録（localStorage の一本）と同期の覚え（IndexedDB）が続いているか。記録だけが落ちて控えから戻った・巻き戻った日は、覚えのほうが新しい。
+     そのまま比べると、古い中身を「直した」と読んで、ほかの端末まで巻き戻す。読みこむたび（store.loadInfo が替わる）に一度、書いた回数と合い札
+     （記録と一緒に落ちる）で見る。記録の写し（js/live-idb.js）から戻ったなら、合い札は無くても続いている。 */
   const TAG = "kn-sync-tag";
   const tagOf = () => { try { return localStorage.getItem(TAG) || ""; } catch (_) { return meta.tag; } };
+  let known = null;   // 確かめた読みこみ
   async function tie() {
     const tag = meta.tag || newOp();
+    known = store.loadInfo();
     try { localStorage.setItem(TAG, tag); } catch (_) { return; }
     await putMeta({ tag, recSeq: store.lsSeq() });
   }
-  /** 覚え（前に合わせた中身に送り待ちを重ねたもの）へ記録を戻す。記録にだけある一件は残す（比べが新しい一件として送る）。先に控え。 */
-  async function heal() {
-    const cur = shelvesOf(store.get()), list = [];
-    view.forEach((m, sh) => {
-      const c = cur.get(sh) || new Map();
-      if (SEND.has(sh.replace(/:\d{4}$/, ""))) m.forEach((json, key) => { if (!c.has(key) || canon(c.get(key)) !== json) list.push({ k: sh + "\n" + key, v: JSON.parse(json) }); });
-    });
-    if (list.length) {
-      const r = KN.backup && KN.backup.take ? await KN.backup.take("部屋からの取りこみ前", { force: true }) : "failed";
-      if (r !== "taken" && r !== "empty") return false;
-      store.absorb((s) => { putAll(s, list); arrange(s, J((view.get("order") || new Map()).get("items"))); });
-      if (store.saveNow() === false) return false;
-    }
-    await tie();
-    shown.clear(); seenVer = -1;
+  async function sound() {
+    const info = store.loadInfo(), cut = tagOf() !== meta.tag, copy = KN.liveIdb && KN.liveIdb.status().did === "restored";
+    const old = known !== info && (info.seq < (meta.recSeq || 0) || (cut && !copy));
+    if (old && !(await heal())) return false;
+    if (old || cut) await tie();
+    known = store.loadInfo();
     return true;
+  }
+  /** 覚え（前に合わせた中身に送り待ちを重ねたもの）へ記録を戻す。先に控え。記録のほうが後に直された一件（updatedAt）と、記録にだけある一件は残し
+      （比べが送る）、消したと覚えている一件は消す。 */
+  async function heal() {
+    const cur = shelvesOf(store.get()), list = [], at = (v) => String((isMap(v) && v.updatedAt) || "");
+    const add = (sh, key, v) => { if (SEND.has(sh.replace(/:\d{4}$/, ""))) list.push({ k: sh + "\n" + key, v }); };
+    view.forEach((m, sh) => m.forEach((json, key) => {
+      const v = (cur.get(sh) || new Map()).get(key), w = JSON.parse(json);
+      if (v === undefined || (canon(v) !== json && !(at(v) > at(w)))) add(sh, key, w);
+    }));
+    cur.forEach((m, sh) => m.forEach((v, key) => {
+      const k = sh + "\n" + key, b = base.get(k);
+      if ((b || out.has(k)) && !(view.get(sh) || new Map()).has(key) && !(Date.parse(at(v)) > ((b && b.at) || 0))) add(sh, key, null);
+    }));
+    if (!list.length) return true;
+    const r = KN.backup && KN.backup.take ? await KN.backup.take("部屋からの取りこみ前", { force: true }) : "failed";
+    if (!["taken", "same", "empty"].includes(r)) return false;
+    store.absorb((s) => { putAll(s, list); arrange(s, mark()); });
+    shown.clear(); seenVer = -1;
+    return store.saveNow() !== false;
   }
 
   async function takeAll() {
-    if (!settled() || (KN.diaryIdb && KN.diaryIdb.body() !== "ok")) return stopped();
+    if (!settled() || (KN.diaryIdb && KN.diaryIdb.body() !== "ok") || !(await sound())) return stopped();
     if (!(meta.firstDone || meta.realign) || meta.trouble) return true;
-    if (tagOf() !== meta.tag || store.lsSeq() < (meta.recSeq || 0)) { if (!(await heal())) return stopped().then(() => false); }
     if (inFlight()) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）
     if (handsOn()) { soon(1500); return true; }
     let align = !!meta.realign;
@@ -869,6 +906,7 @@
         t.objectStore("base").clear(); t.objectStore("out").clear();
         const m = t.objectStore("meta");
         ["realign", "held", "alien"].forEach((k) => m.delete(k));
+        m.delete("tail");
         m.put({ k: "firstDone", v: Date.now() }); m.put({ k: "takeSeq", v: got.next }); m.put({ k: "room", v: got.room }); m.put({ k: "know", v: KNOW });
       });
       await load();
@@ -893,7 +931,7 @@
       }
       seen.add(k);
       const b = base.get(k), room = d === null ? null : canon(d), c = { k, x, d, room };
-      if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && b.ver !== x.ver) quiet.push(c); continue; }
+      if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && (b.ver !== x.ver || b.seq !== x.seq)) quiet.push(c); continue; }
       /* 合わせ直し（align）：この端末が合わせたあとに部屋で書かれた版なら三方、前からの版（巻き戻った）ならこの端末の中身を送り直す。 */
       const news = align ? !b || x.at > (b.at || meta.sentAt || 0) : !(b && b.ver >= x.ver);
       if (!news && !align) continue;
@@ -903,10 +941,12 @@
     }
 
     const ok = allow === "gone", drop = allow === "held";
-    /* 当てたらどうなるか。並びの印は欄と同じ三方：自分だけが動かしていれば自分の並びのまま。 */
+    /* 当てたらどうなるか。並び（to）は欄と同じ三方：届いた印が替わっていればその並び、いまの印どおりなら当てたあとも印どおり、
+       自分だけが動かしていれば触らない（undefined）。 */
     const look = () => {
-      const q = planAll(store.get(), recs, drop), mine = turn && orderOf(store.get());
-      return { ...q, turned: !!turn && (same(mine, turn.b) || !same(turn.d, turn.b)) && !same(mine, turn.d) };
+      const s = store.get(), now = idsOf(openItems(s)), as = (l) => same(now, idsOf(lined(s, l)));
+      const to = turn && !same(turn.d, turn.b) ? turn.d : as(mark()) ? mark() : undefined;
+      return { ...planAll(s, recs, drop), to, turned: to !== undefined && !as(to) };
     };
     let p = look();
     if (p.n || p.turned) {
@@ -921,8 +961,9 @@
       }
       store.absorb((s) => {
         putAll(s, p.res.filter((c) => c.json !== c.was));
-        if (p.turned) arrange(s, turn.d);
+        if (p.to !== undefined) arrange(s, p.to);
       });
+      await new Promise((r) => setTimeout(r));   // 描くのと書くのを一息にしない
       if (store.saveNow() === false) return stopped();   // 端末に書けなければ、合わせたことにしない（次にもう一度）
     }
     if (ok || drop) allow = null;
@@ -931,7 +972,7 @@
     const gone = align ? [...base.keys()].filter((k) => !seen.has(k)) : [], ups = [], cut = [];
     gone.forEach((k) => { base.delete(k); viewSet(k, null); });   // 部屋に無い一件：消したとは扱わない（比べが、新しい一件として送る）
     if (align) { cut.push(...out.keys()); out.clear(); shown.clear(); }
-    const rows = quiet.concat(p.res.filter((c) => c.x)).map((c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at }));
+    const rows = quiet.concat(p.res.filter((c) => c.x)).map(baseOf);
     rows.forEach((b) => {
       base.set(b.k, b);
       const e = out.get(b.k);
@@ -942,7 +983,7 @@
     });
     if (align) { view = new Map(); base.forEach((b) => { if (b.json !== null) viewSet(b.k, b.json); }); }   // 送り待ちは比べが組み直す
     if (rows.length || align) seenVer = -1;
-    const put = { takeSeq: got.next, held: p.held, alien: [...alien], know: KNOW, room: got.room, recSeq: store.lsSeq(), ...(align ? { firstDone: meta.firstDone || Date.now() } : {}) };
+    const put = { takeSeq: got.next, tail: got.tail, held: p.held, alien: [...alien], know: KNOW, room: got.room, recSeq: store.lsSeq(), ...(align ? { firstDone: meta.firstDone || Date.now() } : {}) };
     await run(["base", "out", "meta"], "readwrite", (t) => {
       gone.forEach((k) => t.objectStore("base").delete(k));
       rows.forEach((b) => t.objectStore("base").put(b));
@@ -957,6 +998,9 @@
     delete meta.blockAt;
     pulledAt = Date.now();
     linked = !!wsWas && ws === wsWas;
+    /* 部屋の新しい版を待っている直し（wait）に、その版が来なかった：どこかで読み飛ばしている。頭から合わせ直す（持ち越した一件は除く）。 */
+    const late = new Set(p.held.map((x) => back.get(x.shelf + "." + x.item)));
+    if ([...out.values()].some((e) => e.wait > e.base && !late.has(e.k))) { again = true; await putMeta({ realign: true }); }
     if (ask && ["gone", "room", "first"].includes(ask.kind)) setAsk(null);
     if (rows.length) tell();
     return true;
@@ -1045,8 +1089,8 @@
       await putMeta({ seeding: undefined });
       throw say("この端末の空き容量が足りません");
     }
-    const bs = rows.map((c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at }));
-    const put = { peer: true, seeded: true, firstDone: Date.now(), takeSeq: got.next, room: got.room, held: [], alien: rows.alien, know: KNOW };
+    const bs = rows.map(baseOf);
+    const put = { peer: true, seeded: true, firstDone: Date.now(), takeSeq: got.next, tail: got.tail, room: got.room, held: [], alien: rows.alien, know: KNOW };
     await run(["base", "out", "meta"], "readwrite", (t) => {
       const b = t.objectStore("base"), m = t.objectStore("meta");
       b.clear(); t.objectStore("out").clear();
@@ -1187,18 +1231,27 @@
       box[f] = weave(path, rows.filter((_, i) => !dead.has(i)), adds);
     });
   }
-  /* 買うものの行を持って動かすと、変わるのは配列の順だけ（一件ずつの中身は同じ）で、比べても見えない。新しい順のままなら何も送らず、手で動かしてあれば、
-     まだ買っていない品の id の並びを一つの印（棚 "order"）として送る。記録の形は変えない。両方で動かしていれば、部屋（先に着いたほう）の並び。 */
+  /* 買うものの行を持って動かすと、変わるのは配列の順だけ（一件ずつの中身は同じ）で、比べても見えない。手で動かしたときだけ、まだ買っていない品の
+     id の並びを一つの印（棚 "order"）として送る。記録の形は変えない。両方で動かしていれば、部屋（先に着いたほう）の並び。
+     **印どおりに並んでいれば送らない**（印に無い品は weave の入る所、印にあって手元に無い品は飛ばす）——いまの並びをそのまま送ると、持っている品が
+     違う二台が、互いの印を直し合って止まらない。 */
   const ORDER = "order\nitems";
-  const openItems = (s) => (s.items || []).filter((x) => x && !x.checked);
-  function orderOf(s) {
-    const l = openItems(s).map((x) => String(x.id));
-    return l.some((id, i) => i && l[i - 1] < id) ? l : null;
+  const openItems = (s) => (s.items || []).filter((x) => x && !x.checked), idsOf = (l) => l.map((x) => String(x.id));
+  const mark = () => J((view.get("order") || new Map()).get("items"));   // いまの印（null＝新しい順）
+  /** まだ買っていない品を、印（l）どおりに。 */
+  function lined(s, l) {
+    const open = openItems(s), by = new Map(open.map((x) => [String(x.id), x])), on = new Set((l || []).filter((id) => by.has(id)));
+    return weave("items", [...on].map((id) => by.get(id)), open.filter((x) => !on.has(String(x.id))).map((v) => ({ v, k: "" })));
   }
-  /** 並びの印（null＝新しい順）どおりに並べる。印に無い品は、新しい順で入る所へ。買った品の行は動かさない。 */
-  function arrange(s, ids) {
-    const open = openItems(s), by = new Map(open.map((x) => [String(x.id), x])), on = new Set((ids || []).filter((id) => by.has(id)));
-    const res = weave("items", [...on].map((id) => by.get(id)), open.filter((x) => !on.has(String(x.id))).map((v) => ({ v, k: "" })));
+  /** 送る印：印どおりならそのまま（印の品がもう一つも無ければ消す）。手で動かしてあれば、いまの並び。新しい順へ戻したなら null。 */
+  function orderOf(s, l) {
+    const now = idsOf(openItems(s));
+    if (same(now, idsOf(lined(s, l)))) return l && l.some((id) => now.includes(id)) ? l : null;
+    return same(now, idsOf(lined(s, null))) ? null : now;
+  }
+  /** 印どおりに並べる。買った品の行は動かさない。 */
+  function arrange(s, l) {
+    const res = lined(s, l);
     let i = 0;
     s.items = (s.items || []).map((x) => (x && !x.checked ? res[i++] : x));
   }
@@ -1315,7 +1368,7 @@
       room.delete(sh + "." + ih);
       if (skip.has(sh + "." + ih)) continue;
       n++;
-      if (!x || x.ver !== b.ver || !!x.del !== (b.json === null)) miss++;
+      if (!x || x.ver !== b.ver || !!x.del !== (b.json === null) || (peer() && b.seq && b.seq !== x.seq)) miss++;
       else if (b.json !== null) live.push([b, x, sh, ih, shelf, key]);
     }
     /* 一件だけ開いて読み比べる（中身・棚・鍵が合うか）。 */
@@ -1329,6 +1382,11 @@
     }
     skip.forEach((h) => room.delete(h));
     const row = { day, n, miss, extra: room.size, body };
+    if (peer() && meta.mendDay !== day && (miss || room.size || body === false)) {   // ずれていたら、合わせ直してからもう一度照らす（一日に一度）
+      await putMeta({ mendDay: day, realign: true });
+      again = true;
+      return;
+    }
     await putMeta({ checkDay: day, checks: (meta.checks || []).concat([row]).slice(-30) });
     tell();
   }
