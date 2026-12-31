@@ -72,7 +72,7 @@
 
   KN.feel = {
     on, host, bare, isSwitch, FEEL,
-    grip: () => {},                             // (el, sel?) … el の中（sel の付いた物）を押さえると、何かが起きる
+    grip: () => {},                             // (el, sel?, menu?) … el の中（sel の付いた物）を押さえると、何かが起きる。menu … 小窓が出るだけ
     pulse: () => {},                            // 一度、震わせる
     own: () => false,                           // ここが入れた物だけの変化か（MutationObserver の知らせ）
     held: () => false, clicked: () => 0,        // 来なかった click を拾う motion.js のため
@@ -156,21 +156,28 @@
 
   /* 押さえて動かす物：見えている釦のうち、名乗った物の中に居るものへ。面が落ち着いてから、指の触れていない拍に少しずつ。 */
   const grips = new WeakMap();                   // 名乗った物 → true か、中の相手（選び方の配列）
+  const calm = new WeakMap();                    // 同じ形。長押しの小窓だけの物
   let look = 0;
   let dry = 0, plain = false;                    // 続けて click の来なかった一押しの数・あきらめたか（下の lost）
   const later = (ms) => { clearTimeout(look); if (!plain) look = setTimeout(seek, ms || 300); };
-  function grip(el, sel) {
-    if (!sel) grips.set(el, true);
-    else if (grips.get(el) !== true) grips.set(el, [...new Set([...(grips.get(el) || []), sel])]);
+  function grip(el, sel, menu) {
+    const to = menu ? calm : grips;
+    if (!sel) to.set(el, true);
+    else if (to.get(el) !== true) to.set(el, [...new Set([...(to.get(el) || []), sel])]);
   }
-  const wants = (b) => {
-    if (b.matches(GRIP)) return true;
+  const named = (map, b) => {
     for (let n = b; n && n !== document.body; n = n.parentElement) {
-      const g = grips.get(n);
+      const g = map.get(n);
       if (g && (g === true || g.some((s) => { const m = b.closest(s); return m && n.contains(m); }))) return true;
     }
     return false;
   };
+  /** 縦に送る面の中か。つまみは触れて 200ms で指を自分のものにするので、ゆっくり送りはじめた指が送れなくなる。小窓の一拍より、送れること。 */
+  const rolls = (b) => {
+    for (let n = b.parentElement; n && n !== document.body; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowY)) return true;
+    return false;
+  };
+  const wants = (b) => b.matches(GRIP) || named(grips, b) || (named(calm, b) && !rolls(b));
   function seek() {
     if (touching) { later(); return; }
     const W = window.innerWidth, H = window.innerHeight, need = [];
