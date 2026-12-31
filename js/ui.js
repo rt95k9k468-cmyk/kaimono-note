@@ -2060,7 +2060,7 @@
   const MENUS = new WeakMap();
   function rowMenu(el, items) {
     MENUS.set(el, items);
-    KN.feel.grip(el);
+    KN.feel.grip(el, null, true);
     el.addEventListener("contextmenu", (e) => {
       if (e.defaultPrevented) return;   // 中の釦（丸・時刻）が自分の小窓を出した
       if (e.pointerType === "touch" || e.pointerType === "pen" || !FINE || !FINE.matches) return;
@@ -2144,7 +2144,7 @@
   }
   /** 右クリックと、よそ（並べ替え・運ぶ）が受ける長押しのぶんだけ。 */
   function rowMenus(box, sel, items) {
-    KN.feel.grip(box, sel);
+    KN.feel.grip(box, sel, true);
     box.addEventListener("pointerdown", (e) => {
       const c = e.target.closest && e.target.closest(sel);
       if (c && box.contains(c) && !MENUS.has(c)) rowMenu(c, () => items(c));
