@@ -112,7 +112,7 @@
   let late = 0, lateAt = 0;          // 預かっているあいだの時計と、預かった時刻
   {
     const on = (names, fn) => names.split(" ").forEach((k) => window.addEventListener(k, (e) => fn(e, performance.now()), { capture: true, passive: true }));
-    on("touchstart touchmove touchend touchcancel", (e, t) => { hand.down = e.touches.length; hand.at = t; if (!/start|move/.test(e.type)) hand.up = t; });
+    on("touchstart touchmove touchend touchcancel", (e, t) => { hand.down = e.touches ? e.touches.length : 0; hand.at = t; if (!/start|move/.test(e.type)) hand.up = t; });
     on("pointerdown pointermove pointerup pointercancel", (e, t) => {
       hand.at = t;
       if (e.pointerType === "mouse") { if (e.type !== "pointermove") hand.down = e.type === "pointerdown" ? 1 : 0; }
