@@ -216,9 +216,11 @@
   }
   /* 中身：版1の印・IV・暗号文。棚と鍵（素の名前）も中に入れる——部屋のハッシュからは戻せないので、
      新しい端末が読むときに要る。名前のハッシュを AAD にして、部屋が中身を入れ替えても開けないように。 */
-  async function seal(shelf, key, json, sh, ih, p) {
-    const iv = random(12);
-    const pt = enc.encode(`{"s":${JSON.stringify(shelf)},"i":${JSON.stringify(key)},"d":${json}${p ? `,"p":"${p}"` : ""}}`);
+  async function seal(shelf, key, json, sh, ih, p, op) {
+    const text = `{"s":${JSON.stringify(shelf)},"i":${JSON.stringify(key)},"d":${json}${p ? `,"p":"${p}"` : ""}}`, pt = enc.encode(text);
+    /* 対等の道（op）：IV を操作の番号と中身から作り、同じ操作の送り直しは同じ暗号文にする——返事が届かなかった送りでも、部屋にある中身の印（sigOf）が分かる。
+       番号か中身が違えば IV も違う（同じ IV で違う中身を封じない）。 */
+    const iv = op ? new Uint8Array(await crypto.subtle.sign("HMAC", keys.name, enc.encode(`v\n${op}\n${text}`))).slice(0, 12) : random(12);
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(sh + "." + ih) }, keys.body, pt));
     const o = new Uint8Array(13 + ct.length);
     o[0] = 1; o.set(iv, 1); o.set(ct, 13);
@@ -579,7 +581,7 @@
         const [sh, ih] = await nameOf(e.shelf, e.key), b = base.get(e.k), p = peer() && b && b.ver === e.base ? lineOf(b) : undefined;
         const c = { op: e.op, shelf: sh, item: ih, base: e.base };
         if (e.json === null) c.del = true;
-        else c.body = await seal(e.shelf, e.key, e.json, sh, ih, p);
+        else c.body = await seal(e.shelf, e.key, e.json, sh, ih, p, peer() ? e.op : null);
         const len = (c.body || "").length + 200;
         if (batch.length && chars + len > BATCH_CHARS) break;
         chars += len;
@@ -624,8 +626,8 @@
   /* 歯止め：同じ一件を送り続けているなら（版の違う二台の整えが互いに直し合う、など）、その一件は間をあける。部屋の一日の回数には限りがある。 */
   const LOOP = 2000, LOOP_REST = 10 * 60000, turns = new Map();   // 一件ごとに、この起動のあいだに送った回数と時刻
   const looping = (k) => { const x = turns.get(k); return !!x && x.n >= LOOP && Date.now() - x.at < LOOP_REST; };
-  /* 部屋の一件の印：暗号文の頭（IV は送るたびに違う）・消した印。同じ番号・同じ版でも、巻き戻ったあとに書かれた別の中身を見分ける。
-     送り直しの返事（again）は、部屋にあるのが前の回の暗号文なので、分からないことにする。 */
+  /* 部屋の一件の印：暗号文の頭（IV。操作ごとに違う）・消した印。同じ番号・同じ版でも、巻き戻ったあとに書かれた別の中身を見分ける。
+     今までの道の送り直しの返事（again）は、部屋にあるのが前の回の暗号文なので、分からないことにする。 */
   const sigOf = (x) => (x.del ? "x" : typeof x.body === "string" ? x.body.slice(0, 18) : undefined);
   /* 一件の続きがら：送るとき、それまでの版の印（新しい 40）を中身に添える。受けた端末は、前に合わせた版がその列に居るかで、続きか、途切れた部屋で
      書かれた別の枝かを見分ける（版と番号が先へ進んでいても分かる）。40 より離れていれば分からない＝続きとみなす。 */
@@ -635,7 +637,7 @@
     const l = p ? p.split(".") : [], w = l[l.length - (x.ver - b.ver)];
     return !w || w === "?" || !b.sig || w === bit(b.sig);
   }
-  const sentOf = (r, c) => ({ ver: r.ver, ...(r.again ? {} : { del: c.del, body: c.body }) });
+  const sentOf = (r, c) => ({ ver: r.ver, ...(r.again && !peer() ? {} : { del: c.del, body: c.body }) });
   /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。読んだ番号より前の番号が振られたら、巻き戻った部屋。 */
   async function ownSeq(batch, body) {
     const at = meta.takeSeq || 0;
@@ -882,14 +884,16 @@
     known = store.loadInfo();
     return true;
   }
-  /** 覚え（前に合わせた中身に送り待ちを重ねたもの）へ記録を戻す。先に控え。記録のほうが後に直された一件（updatedAt）と、記録にだけある一件は残し
-      （比べが送る）、消したと覚えている一件は消す。 */
+  /** 覚え（前に合わせた中身に送り待ちを重ねたもの）へ記録を戻す。先に控え。記録のほうが後に直された一件（updatedAt）と送り待ちの一件は、どちらの字も残す
+      （元の無い二つとして合わせる。送りかけの一件への続きの直しは、覚えに無い）。記録にだけある一件は残し（比べが送る）、消したと覚えている一件は消す。 */
   async function heal() {
     const cur = shelvesOf(store.get()), list = [], at = (v) => String((isMap(v) && v.updatedAt) || "");
     const add = (sh, key, v) => { if (SEND.has(sh.replace(/:\d{4}$/, ""))) list.push({ k: sh + "\n" + key, v }); };
     view.forEach((m, sh) => m.forEach((json, key) => {
       const v = (cur.get(sh) || new Map()).get(key), w = JSON.parse(json);
-      if (v === undefined || (canon(v) !== json && !(at(v) > at(w)))) add(sh, key, w);
+      if (v !== undefined && canon(v) === json) return;
+      const u = v !== undefined && (at(v) > at(w) || out.has(sh + "\n" + key)) ? merge3(null, v, w, pathOf(sh + "\n"), true) : w;
+      if (v === undefined || !same(u, v)) add(sh, key, u);
     }));
     cur.forEach((m, sh) => m.forEach((v, key) => {
       const k = sh + "\n" + key, b = base.get(k);
@@ -969,7 +973,7 @@
     if (torn) fork = true;
     for (const c of opened) {
       const { k, x, d } = c, b = base.get(k);
-      if (b && b.json === c.room && (align || b.ver >= x.ver)) { if (align && (b.ver !== x.ver || b.sig !== sigOf(x))) quiet.push(c); continue; }
+      if (b && b.json === c.room && (align || b.ver >= x.ver)) { if (align ? b.ver !== x.ver || b.sig !== sigOf(x) : b.ver === x.ver && !b.sig) quiet.push(c); continue; }   // 中身は同じ：版と印だけ
       /* 新しい版か。続いている部屋なら版で。途切れた部屋では版が当てにならないので、この端末が合わせたあとに書かれたかを時刻で見る：
          前からの版ならこの端末の中身を送り直す。あとの版でも、書いた端末がこちらより遅れていたかもしれない（前に合わせた中身を元にすると、
          向こうが知らないだけの字を「消した」と読む）ので、元の無い二つとして合わせる（bare）。 */

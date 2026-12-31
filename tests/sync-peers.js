@@ -598,7 +598,8 @@ const OPS = [
     /* 三度め。iPad だけが送って離れ、部屋が巻き戻り、それを知らない二台が同じ一件を続けて直す：版も番号も iPad の覚えより先へ進んで、ふつうの続きに見える。 */
     drop(A); drop(C);
     const back3 = keep();
-    await line(B, "iPad だけが送った行"); await now(B);
+    B.cut = true;   // 返事が届かず、送り直した一件（部屋にあるのがどの回の暗号文かも、分かっていなければならない）
+    await line(B, "iPad だけが送った行"); await now(B); await now(B);
     drop(B);
     rewind(back3);
     for (const [d, w] of [[A, "そのあとの iPhone の行"], [C, "そのあとの Surface の行"], [A, "もう一つの行"]]) { await wake(d); await settle(8000, d === A && w !== "もう一つの行" ? [A] : [A, C]); await line(d, w); await now(d); await settle(8000, d === A && w !== "もう一つの行" ? [A] : [A, C]); }
