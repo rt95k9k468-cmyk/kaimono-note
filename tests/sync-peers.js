@@ -595,6 +595,18 @@ const OPS = [
     const z9 = await settle(12000), memo9 = await B.run((y) => KN.store.dayLog(y.prev).memo, x);
     t.check("巻き戻った部屋へ、遅れていた端末が先に送っても、ほかの端末の字は消えない", !z9.left.length && ["巻き戻る前に書いた行", "遅れた iPad の行"].every((w) => memo9.split("\n").filter((l) => l === w).length === 1), JSON.stringify([z9.left, memo9]));
 
+    /* 三度め。iPad だけが送って離れ、部屋が巻き戻り、それを知らない二台が同じ一件を続けて直す：版も番号も iPad の覚えより先へ進んで、ふつうの続きに見える。 */
+    drop(A); drop(C);
+    const back3 = keep();
+    await line(B, "iPad だけが送った行"); await now(B);
+    drop(B);
+    rewind(back3);
+    for (const [d, w] of [[A, "そのあとの iPhone の行"], [C, "そのあとの Surface の行"], [A, "もう一つの行"]]) { await wake(d); await settle(8000, d === A && w !== "もう一つの行" ? [A] : [A, C]); await line(d, w); await now(d); await settle(8000, d === A && w !== "もう一つの行" ? [A] : [A, C]); }
+    await wake(B);
+    const z10 = await settle(12000), memo10 = await A.run((y) => KN.store.dayLog(y.prev).memo, x);
+    t.check("巻き戻ったのを誰も知らないまま直し続けても、離れていた端末だけが送った字は消えない", !z10.left.length
+      && ["iPad だけが送った行", "そのあとの iPhone の行", "そのあとの Surface の行", "もう一つの行"].every((w) => memo10.split("\n").filter((l) => l === w).length === 1), JSON.stringify([z10.left, memo10]));
+
     /* 作り直し：空の部屋。端末は切られる（401）→ つなぎ直す。最初の一台は全部を送ってよいか訊き、ほかは三方で合わせる。 */
     const old = db;
     build();
