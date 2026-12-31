@@ -16,6 +16,7 @@
    - 鍵：32バイトの元から HKDF で二つ（中身の AES-GCM・名前の HMAC）。元はこの入れ物と Dropbox の
      `sync-key.json`（利用者に打たせない）。部屋に見えるのは版・順・消した印・大きさ・時刻だけ。
    - 照らす：一日に一度、部屋の版を全部と、一件の中身を開いて読み比べる（残すのは数だけ）。
+   - 対等の道（meta.peer。既定は無い）：iPhone も iPad・Surface も同じに回す——全部の棚を取りこみ、比べて送る。下の「対等の道」。
    - 同期は一つの窓だけ（Web Locks）。本文・棚の名前・部屋の URL・鍵を書き出さない（console・errlog に出さない）。 */
 (function () {
   "use strict";
@@ -31,6 +32,10 @@
   const STALE = 3 * 86400000;     // 送れないままこれだけ経ったら歯車の点
   const CALL_WAIT = 30000;
   const HELD = 7 * 86400000;      // 品物の無い一件を持ち越してこれだけ経ったら歯車の点
+  const PEER_WAIT = 500;          // 対等の端末：保存のあと比べるまで
+  /* 対等の iPhone が部屋に置く印（"*"＝どの棚も取りこむ＝ほかの端末が始めてよい）。前の版の写しの端末は items・todos だけを読む。
+     **版で変えない**——版の違う端末どうしが書き直しあう。 */
+  const PEERS = ["items", "todos", "*"];
 
   /* 棚：送るもの／この端末だけのもの。**記録に新しい欄を足したら、どちらかに書く**（tests/sync-device.js が
      見張る）。archive・diet は入れ物で、中の欄ごとに決める。設定は送らない（中継所の URL・鍵は特に）。 */
@@ -58,8 +63,10 @@
   let built = 0;                  // read が組んだ部屋の写しの数
   let view = new Map();           // shelf → Map key → json（base に送り待ちを重ねたもの。生きているものだけ）
   const shown = new Map();        // shelf → 前に比べた棚の字（同じなら一件ずつは見ない）
+  let seenVer = -1;               // 全部を比べ終えたときの store.version()（対等の道。同じなら比べない）
   let keys = null;
   const names = new Map();        // 名前のハッシュの覚え
+  const back = new Map();         // その逆：ハッシュ（棚.鍵）→ k（部屋の消した一件は中身が無く、ハッシュしか来ない）
   let ask = null;                 // { kind: "first"|"bulk"|"many", n }
   let allow = null;               // 訊いて「送る」と決まったもの（次の一回だけ）
   let replaced = null;            // 前に比べたときの store.replaced()（丸ごと入れ替わったら訊く）
@@ -200,7 +207,11 @@
   }
   async function nameOf(shelf, key) {
     const k = shelf + "\n" + key;
-    if (!names.has(k)) names.set(k, [await hmac("s\n" + shelf), await hmac("i\n" + k)]);
+    if (!names.has(k)) {
+      const n = [await hmac("s\n" + shelf), await hmac("i\n" + k)];
+      names.set(k, n);
+      back.set(n.join("."), k);
+    }
     return names.get(k);
   }
   /* 中身：版1の印・IV・暗号文。棚と鍵（素の名前）も中に入れる——部屋のハッシュからは戻せないので、
@@ -231,9 +242,10 @@
   }
   /** 三方（docs/sync.md「書く」）。元・自分・部屋の一件（null＝無い・消した）。欄ごとに変えたほうを取り、両方が違う値なら部屋
       （先に着いたほう）。消すと直すは直すが勝つ。欄の中（配列・入れ子）は分けない。やること（shelf "todos"）だけ、両方が違えば
-      題・メモは文の三方（text3）、くり返しの due は遅いほう（済んだ回をもう一度出さない）。 */
-  function merge3(b, mine, room, shelf) {
-    const same = (x, y) => canon(x) === canon(y);
+      題・メモは文の三方（text3）、くり返しの due は遅いほう（済んだ回をもう一度出さない）。
+      deep（対等の道）は欄の中まで分ける（field3）。どの端末でも同じ答えになること。 */
+  const same = (x, y) => canon(x) === canon(y);
+  function merge3(b, mine, room, shelf, deep) {
     if (mine == null || room == null) {
       const left = mine == null ? room : mine;
       return left == null || (b != null && same(left, b)) ? null : left;
@@ -247,10 +259,69 @@
       if (shelf === "todos" && !same(m, x) && !same(r, x) && !same(m, r)) {
         if (k === "title" || k === "memo") v = text3(x, m, r, k === "memo");
         else if (k === "due" && (mine.repeat || room.repeat) && typeof m === "string" && typeof r === "string") v = m > r ? m : r;
+        else if (deep) v = field3(k, x, m, r, shelf, room);
+      } else if (deep && !same(m, x) && !same(r, x) && !same(m, r)) v = field3(k, x, m, r, shelf, room);
+      if (v !== undefined) o[k] = v;
+    }
+    if (deep && shelf === "archive.days") {
+      /* 起きた・寝た時刻は、手で打ったほう（取り込みは手の時刻を上書きしない）。出どころの印も、残した時刻と同じ側から。 */
+      for (const [k, w] of [["wake", "wakeSource"], ["sleep", "sleepSource"]]) {
+        if (same(mine[k], room[k])) continue;
+        const both = !same(mine[k], bo[k]) && !same(room[k], bo[k]);
+        const s1 = both && mine[k] && mine[w] === "manual" && room[w] !== "manual" ? mine : same(o[k], room[k]) ? room : mine;
+        for (const f of [k, w]) { if (s1[f] === undefined) delete o[f]; else o[f] = s1[f]; }
       }
+    }
+    /* social の「消す」は印（deletedAt）。片方が消し、もう片方が直していたら残す（ほかの棚の「直すが勝つ」と同じ。統合で隠した一件は除く）。 */
+    if (deep && obj(b) && /^social\./.test(shelf || "") && o.deletedAt && !bo.deletedAt && !o.mergedInto && !(mine.deletedAt && room.deletedAt)) {
+      const alive = mine.deletedAt ? room : mine;
+      if ([...new Set([...Object.keys(alive), ...Object.keys(bo)])].some((k) => k !== "updatedAt" && !same(alive[k], bo[k]))) o.deletedAt = null;
+    }
+    return o;
+  }
+  /* 欄の中の三方（対等の道。両方が違う値にした欄だけ）。x … 前に合わせた値、m … 自分、r … 部屋、rec … 部屋の一件。 */
+  const blank = (v) => v == null || v === "" || (typeof v === "object" && !Object.keys(v).length);
+  const isMap = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const NEST = new Set(["subState", "flags", "days"]);   // 鍵ごとに独立した入れ子。ほかの入れ子は一組の値なので分けない
+  function field3(k, x, m, r, shelf, rec) {
+    if (blank(r) && blank(x)) return m;   // 部屋の空は「書いた」に数えない（開いただけで置かれる今日の空の行が、書いた日記に勝たないように）
+    if (shelf === "archive.days" && k === "memo") return memo3(x, m, r, rec.date);
+    if (typeof m === "string" && typeof r === "string") {
+      if (k === "updatedAt") return m > r ? m : r;
+      return shelf !== "items" && (k === "memo" || /\n/.test(m + r)) ? text3(x, m, r, true) : r;
+    }
+    if (Array.isArray(m) && Array.isArray(r)) return list3(Array.isArray(x) ? x : [], m, r);
+    return NEST.has(k) && isMap(m) && isMap(r) ? map3(isMap(x) ? x : {}, m, r) : r;
+  }
+  /** 並び：id のあるもの（値段・手順）は一件ずつ、ほかは足した分と外した分を部屋の並びへ当てる。数の並び（曜日）は一組の値なので部屋。 */
+  function list3(b, m, r) {
+    const all3 = [b, m, r];
+    if (all3.some((l) => l.some((y) => typeof y === "number"))) return r;
+    if (all3.every((l) => l.every((y) => y && typeof y === "object" && typeof y.id === "string"))) {
+      const [B, M, R] = all3.map((l) => new Map(l.map((y) => [y.id, y]))), g = (mp, id) => (mp.has(id) ? mp.get(id) : null);
+      const one = (id) => merge3(g(B, id), g(M, id), g(R, id), "", true);
+      return [...R.keys(), ...[...M.keys()].filter((id) => !R.has(id))].map(one).filter((y) => y !== null);
+    }
+    const [B, M] = [b, m].map((l) => new Set(l.map(canon)));
+    const res = r.filter((y) => !(B.has(canon(y)) && !M.has(canon(y)))), have = new Set(res.map(canon));
+    return res.concat(m.filter((y) => !B.has(canon(y)) && !have.has(canon(y))));
+  }
+  function map3(b, m, r) {
+    const o = {};
+    for (const k of new Set([...Object.keys(r), ...Object.keys(m), ...Object.keys(b)])) {
+      const [x, p, q] = [b[k], m[k], r[k]];
+      const v = same(p, x) ? q : same(q, x) ? p : isMap(p) && isMap(q) ? map3(isMap(x) ? x : {}, p, q) : q === undefined ? p : q;
       if (v !== undefined) o[k] = v;
     }
     return o;
+  }
+  /** 日記の本文：時刻の行で一件ずつ（js/diary-posts.js の merge3）。頭の地の文は行ごと。 */
+  function memo3(x, m, r, day) {
+    const b = typeof x === "string" ? x : "";
+    if (typeof m !== "string" || typeof r !== "string") return r;
+    if (m === b || m === r) return r;
+    if (r === b) return m;
+    return KN.diaryPosts.merge3(b, m, r, day, (h, p, q) => text3(h || undefined, p, q, true));
   }
   /** 元 a から b への違い（最長の共通部分で）：[{ s, e, l }]＝元の s〜e を l に。 */
   function hunks(a, b) {
@@ -265,16 +336,26 @@
     if (s < n || t < m) res.push({ s, e: n, l: b.slice(t) });
     return res;
   }
+  /** 直していない所だけ（二つに共通の行）。 */
+  function kept(a, hs) {
+    const res = [];
+    let p = 0;
+    hs.forEach((h) => { res.push(...a.slice(p, h.s)); p = h.e; });
+    return res.concat(a.slice(p));
+  }
   /** 文の三方（元・自分・部屋）。重ならない直しは両方入れる。メモ（lines）は行ごと：同じ行を両方が違う字にしたら部屋の行の下に
-      自分の行、片方が消した行をもう片方が直していたら直したほう。題は字ごと（触れ合うだけでも重なり）、重なったら部屋。 */
+      自分の行（片方の字がもう片方を含めば、含むほうだけ——途中で落ちて二度合わせても増えない）、片方が消した行をもう片方が直していたら直したほう。
+      元が無ければ（両方で新しい・覚えを失くした）、二つに共通の行を元とみなす。題は字ごと（触れ合うだけでも重なり）、重なったら部屋。 */
   function text3(b, mine, room, lines) {
     if (typeof mine !== "string" || typeof room !== "string") return room;
     const o = typeof b === "string" ? b : "";
     if (mine === o || mine === room) return room;
     if (room === o) return mine;
-    const sp = (s) => (lines ? s.split("\n") : Array.from(s)), A = sp(o), X = sp(mine), Y = sp(room);
-    if (A.length * Math.max(X.length, Y.length) > 250000) return lines ? room + "\n" + mine : room;   // 長すぎる：丸ごと重なりとして
-    const pick = (m, r) => (!lines || !m.length || m.join("\n") === r.join("\n") ? r : !r.length ? m : r.concat(m));
+    const sp = (s) => (lines ? s.split("\n") : Array.from(s)), X = sp(mine), Y = sp(room), bare = lines && typeof b !== "string";
+    if (Math.max(bare ? 0 : sp(o).length, bare ? X.length : 0) * Math.max(X.length, Y.length) > 250000) return lines ? room + "\n" + mine : room;   // 長すぎる：丸ごと重なりとして
+    const A = bare ? kept(X, hunks(X, Y)) : sp(o);
+    const has = (l, p) => { let i = 0; l.forEach((y) => { if (i < p.length && y === p[i]) i++; }); return i === p.length; };
+    const pick = (m, r) => (!lines || has(r, m) ? r : has(m, r) ? m : r.concat(m));
     const hs = hunks(A, X).map((h) => ({ ...h, w: 0 })).concat(hunks(A, Y).map((h) => ({ ...h, w: 1 }))).sort((p, q) => p.s - q.s || p.e - q.e);
     const res = [];
     let at = 0;
@@ -300,6 +381,19 @@
     const d = x && (x.date || x.day);
     return typeof d === "string" && /^\d{4}-/.test(d) ? d.slice(0, 4) : "";
   };
+  /** 並びの一行ずつの [棚, 鍵]。同じ鍵の二つめからは「#2」（前の版の控え由来の、同じ日付の二行）。 */
+  function rowKeys(path, rows) {
+    const used = new Set();
+    return rows.map((x) => {
+      const y = yearOf(x), shelf = y ? `${path}:${y}` : path, obj = x && typeof x === "object";
+      const key = obj && (typeof x.id === "string" || typeof x.id === "number") ? "id:" + x.id
+        : obj && typeof x.date === "string" ? "date:" + x.date : "v:" + JSON.stringify(x);
+      let k = key, n = 1;
+      while (used.has(shelf + "\n" + k)) k = `${key}#${++n}`;
+      used.add(shelf + "\n" + k);
+      return [shelf, k];
+    });
+  }
   /** 記録を棚へ。Map 棚 → Map 鍵 → 値。id か日付のある配列は一件ずつ・年で棚を分ける。 */
   function shelvesOf(s) {
     const res = new Map();
@@ -307,19 +401,11 @@
     const put = (shelf, key, v) => {
       let m = res.get(shelf);
       if (!m) res.set(shelf, m = new Map());
-      let k = key, n = 1;
-      while (m.has(k)) k = `${key}#${++n}`;
-      m.set(k, v);
+      m.set(key, v);
     };
     const split = (path, v) => {
       if (Array.isArray(v)) {
-        v.forEach((x) => {
-          const y = yearOf(x);
-          const shelf = y ? `${path}:${y}` : path;
-          if (x && typeof x === "object" && (typeof x.id === "string" || typeof x.id === "number")) put(shelf, "id:" + x.id, x);
-          else if (x && typeof x === "object" && typeof x.date === "string") put(shelf, "date:" + x.date, x);
-          else put(shelf, "v:" + JSON.stringify(x), x);
-        });
+        rowKeys(path, v).forEach(([shelf, key], i) => put(shelf, key, v[i]));
       } else if (MAPS.has(path) && v && typeof v === "object") {
         Object.keys(v).forEach((k) => put(path, "k:" + k, v[k]));
       } else if (v !== undefined) put(path, "_", v);
@@ -353,14 +439,29 @@
 
   /* ---------------- 比べる ---------------- */
 
+  /** 消しすぎ（一つの棚で、生きている size 件のうち n 件）。部屋の many と同じ数え方。 */
+  const tooMany = (n, size) => n > 100 || (n > 10 && n * 5 > size);
+
   async function compare() {
     if (!settled()) return false;
-    const cur = shelvesOf(store.get());
-    if (takes().size || view.has("take")) cur.set("take", new Map([["_", [...takes()]]]));   // 取りこむ印（写しの端末は見えたときだけ書く）
+    if (peer()) {
+      /* まだ端末に書けていない記録は送らない：送ったあとで落ちると、次に開いたとき前の中身が「直した」に見えて、部屋ごと巻き戻る。 */
+      if (store.saveError()) return false;
+      if (store.pending()) { soon(150); return false; }
+      if (seenVer === store.version() && !allow && !ask) return true;   // 前に比べてから、記録が動いていない
+    }
+    const ver0 = store.version(), cur = shelvesOf(store.get());
+    /* 取りこむ印（写しの端末は見えたときだけ書く。対等なら始めた一台だけが置き、ほかは読むだけ）。 */
+    if (peer()) {
+      if (!meta.seeded) cur.set("take", new Map([["_", PEERS]]));
+      const o = orderOf(store.get());
+      if (o) cur.set("order", new Map([["items", o]]));
+    } else if (takes().size || view.has("take")) cur.set("take", new Map([["_", [...takes()]]]));
     const puts = [], dels = [], texts = new Map();
     const rep = store.replaced();
     if (replaced === null) replaced = rep;
     for (const shelf of new Set([...cur.keys(), ...view.keys()])) {
+      if (shelf === "take" && !cur.has("take")) continue;
       const m = cur.get(shelf) || new Map();
       const text = JSON.stringify([...m]);
       if (shown.get(shelf) === text) continue;
@@ -372,10 +473,10 @@
       }
       for (const key of was.keys()) if (!m.has(key)) dels.push({ shelf, key, json: null });
     }
-    if (!puts.length && !dels.length) { texts.forEach((t, n) => shown.set(n, t)); replaced = rep; return true; }
+    if (!puts.length && !dels.length) { texts.forEach((t, n) => shown.set(n, t)); replaced = rep; seenVer = ver0; return true; }
 
     const ok = allow;
-    if (ok !== "room" && ok !== "held") allow = null;
+    if (ok !== "room" && ok !== "held" && ok !== "gone") allow = null;
     if (!meta.firstDone) {
       if (ok !== "first") return hold({ kind: "first", n: puts.length });
     } else {
@@ -386,8 +487,7 @@
         const per = new Map();
         dels.forEach((d) => per.set(d.shelf, (per.get(d.shelf) || 0) + 1));
         for (const [shelf, n] of per) {
-          const live = (view.get(shelf) || new Map()).size;
-          if (n > 100 || (n > 10 && n * 5 > live)) return hold({ kind: "many", n: dels.length });
+          if (tooMany(n, (view.get(shelf) || new Map()).size)) return hold({ kind: "many", n: dels.length });
         }
       }
     }
@@ -399,11 +499,12 @@
     for (const c of puts.concat(dels)) {
       const k = c.shelf + "\n" + c.key;
       const e = out.get(k);
-      if (e && e.tried) { skipped.add(c.shelf); again = true; continue; }   // 送っている途中のものは、返事のあとで
+      if (e && e.tried && !e.bad) { skipped.add(c.shelf); again = true; continue; }   // 送っている途中のものは、返事のあとで
       const b = base.get(k);
       viewSet(k, c.json);
       if (b ? b.json === c.json : c.json === null) { if (e) { out.delete(k); gone.push(k); } continue; }
       const n = e || { k, shelf: c.shelf, key: c.key, op: newOp(), base: b ? b.ver : 0, tried: false };
+      if (n.bad) Object.assign(n, { bad: false, tried: false, op: newOp() });   // 部屋が預かれなかった一件も、直せばもう一度
       n.json = c.json;
       n.sure = sure && c.json === null;
       n.at = Date.now();
@@ -418,6 +519,7 @@
     });
     if (!meta.firstDone) meta.firstDone = Date.now();
     texts.forEach((t, n) => { if (!skipped.has(n)) shown.set(n, t); });
+    if (!skipped.size) seenVer = ver0;
     tell();
     return true;
   }
@@ -448,9 +550,11 @@
   }
 
   async function push() {
-    if (!meta.token || meta.trouble || !out.size || !(await ensureKey(!reader))) return;
+    if (!meta.token || meta.trouble || meta.realign || !out.size || !(await ensureKey(!reader))) return;
     for (let guard = 0; guard < 200; guard++) {
-      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base));
+      /* 部屋が断った消しは、利用者が答えるまで送り直さない（対等の道。ほかの直しは送る）。 */
+      const many = peer() && !!ask && ask.kind === "many";
+      const ready = [...out.values()].filter((e) => !e.bad && !(e.wait > e.base) && !(many && e.json === null && !e.sure));
       if (!ready.length) return;
       /* 訊いて決めた消し（sure）は、それだけで一回に（部屋は sure を消しの数ちょうどで受ける）。 */
       const sures = ready.filter((e) => e.sure);
@@ -476,8 +580,21 @@
       let r;
       try { r = await call("POST", "/push", body); } catch (_) { failed(); return; }
       const why = r.body.why;
-      if (r.status === 200 && Array.isArray(r.body.results)) { await took(batch, r.body.results); continue; }
-      if (r.status === 409 && why === "many") { setAsk({ kind: "many", n: [...out.values()].filter((e) => e.json === null).length }); return; }
+      if (r.status === 200 && Array.isArray(r.body.results)) {
+        await took(batch, r.body.results);
+        if (peer()) {
+          await ownSeq(r.body);
+          if (meta.realign) return;   // 部屋の版が戻っていた：合わせ直してから
+        }
+        continue;
+      }
+      if (r.status === 409 && why === "many") {
+        setAsk({ kind: "many", n: [...out.values()].filter((e) => e.json === null).length });
+        if (!peer()) return;
+        batch.forEach(([e]) => { e.tried = false; });   // 部屋は一件も受け取っていない（断りはひとまとまり）
+        if (batch.every(([e]) => e.json === null)) return;
+        continue;
+      }
       if (r.status === 401) { await putMeta({ trouble: "who" }); tell(); return; }
       if (r.status === 426) { await putMeta({ trouble: "old" }); tell(); return; }
       if (r.status === 400 && why === "form" && Number.isInteger(r.body.at) && batch[r.body.at]) {
@@ -490,14 +607,20 @@
       return;
     }
   }
+  /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。 */
+  async function ownSeq(body) {
+    const at = meta.takeSeq || 0, mine = new Set(body.results.filter((x) => x.ok && x.seq > at).map((x) => x.seq));
+    if (Number.isInteger(body.head) && mine.size && body.head - at === mine.size) await putMeta({ takeSeq: body.head });
+  }
   /** 返事を当てる。受け取った → 前に合わせた中身へ（送るあいだに直した分は続けて）。版が違った → 写しの端末は部屋の版と三方で、
       取りこめる棚は取りこんでから三方で（wait。取りこまないあいだも上書きせず点で訊く＝over）、ほかの棚は書くのはこの一台なので、
       今の版の上に送り直す。 */
   async function took(batch, results) {
     const byOp = new Map(results.map((r) => [r.op, r]));
     const done = [], redo = [];
+    let back0 = false;   // 部屋の版が、前に合わせた版より古い（巻き戻し・作り直し）
     const fix = (e, c, ver, json, next) => {
-      const b = { ...base.get(e.k), k: e.k, ver, json };
+      const b = { ...base.get(e.k), k: e.k, ver, json, at: Date.now() };
       if (reader) b.h = c.shelf + "." + c.item;
       base.set(e.k, b); done.push(b);
       if (reader && TAKE.has(e.shelf)) sent.set(e.k, { shelf: e.shelf, key: e.key, json, at: built });
@@ -515,10 +638,11 @@
           if (r.cur.body) { try { d = (await unseal(r.cur.body, c.shelf, c.item)).d; } catch (_) { continue; } }
           const p = (x) => (x == null ? null : JSON.parse(x)), v = merge3(p(e.from), p(e.json), d, e.shelf);
           fix(e, c, r.cur.ver, d === null ? null : canon(d), v === null ? null : canon(v));
-        } else if (TAKE.has(e.shelf)) {
+        } else if (peer() ? e.shelf !== "take" : TAKE.has(e.shelf)) {
           Object.assign(e, { wait: r.cur.ver, op: newOp(), tried: false });
           redo.push(e);
           again = true;
+          if (peer() && r.cur.ver < e.base) back0 = true;
         } else {
           Object.assign(e, { base: r.cur.ver, op: newOp(), tried: false });
           redo.push(e);
@@ -534,13 +658,14 @@
     meta.sentAt = Date.now();
     meta.failSince = 0;
     if (redo.length) await putMeta({ redo: (meta.redo || 0) + redo.length });
+    if (back0) await putMeta({ realign: true });
     fails = 0;
     tell();
   }
   function failed() {
     fails++;
     if (!meta.failSince) putMeta({ failSince: Date.now() }).catch(() => {});
-    soon(Math.min(30000 * 2 ** Math.min(fails, 6), 30 * 60000));
+    soon(peer() ? Math.min(2500 * 2 ** Math.min(fails, 8), 10 * 60000) : Math.min(30000 * 2 ** Math.min(fails, 6), 30 * 60000));
     tell();
   }
 
@@ -574,6 +699,7 @@
     return { res, held, n: res.filter((c) => c.json !== c.was).length };
   }
   async function take() {
+    if (peer()) return takeAll();
     const open = takes();
     if (!open.size || !meta.firstDone || !settled() || [...out.values()].some((e) => e.tried && open.has(e.shelf))) return true;
     if (busy()) { soon(15000); return true; }
@@ -640,6 +766,397 @@
     if (ask && ask.kind === "room") setAsk(null);
     return true;
   }
+  /* ---------------- 対等の道（docs/sync.md「対等にする」） ----------------
+     meta.peer の端末（既定は無い）は、iPhone も iPad・Surface も同じ：全部の棚を部屋から取りこみ（三方は欄の中まで）、比べて、送る。
+     知らせ（WebSocket）はどの端末でも受ける。
+     - 二つの一件にまたがる決まり（同じ品・同じ跡・同じ名の新しい品物）は、**どの端末で計算しても同じ答え**に（twins）。片方だけの決まりだと、
+       互いに相手の一件を消し合って両方なくなる。
+     - 控えは一日に一度と、20件を越えて変わる前だけ。消しすぎ（送る側と同じ数え方）は受ける側でも止めて訊く。
+     - 部屋の番号が戻った（巻き戻し）・つなぎ直した部屋（作り直し）は、前に合わせた中身を元に三方で合わせ直す（align）。
+     - 始めるのは seed（前からの記録を控えに残し、部屋の中身で始める）か、もう送っている一台を setPeer。 */
+  const peer = () => !reader && !!meta.peer;
+  const J = (t) => (t == null ? null : JSON.parse(t));
+  const pathOf = (k) => splitK(k)[0].replace(/:\d{4}$/, "");
+  const ours = (k) => k === MARK || k === ORDER || SEND.has(pathOf(k));
+  const KNOW = [...SEND].sort().join();   // この版の知っている棚。変わったら頭から読み直す（前の版が飛ばした棚を拾う）
+  const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
+  const waiting = () => [...out.values()].some((e) => e.wait > e.base);
+  /* いま当てると手元が動く：紙が開いている・字の欄にいる。 */
+  function handsOn() {
+    if (busy()) return true;
+    const a = document.activeElement;
+    return !!a && (a.isContentEditable || a.tagName === "TEXTAREA"
+      || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type)));
+  }
+  /** since より後を全部。{ items, next, room }・部屋の番号のほうが古ければ { ahead }・取れなければ null。 */
+  async function pullFrom(since) {
+    const items = [];
+    let next = since, room = "";
+    for (let guard = 0; guard < 1000; guard++) {
+      let r;
+      try { r = await call("GET", `/pull?since=${next}&limit=1000`); } catch (_) { return null; }
+      if (r.status === 401) { await putMeta({ trouble: "who" }); tell(); return null; }
+      if (r.status === 409 && r.body.why === "ahead") return { ahead: true };
+      if (r.status !== 200 || !Array.isArray(r.body.items)) return null;
+      if (r.body.schema > SCHEMA) { await putMeta({ trouble: "old" }); tell(); return null; }
+      room = r.body.room || "";
+      items.push(...r.body.items);
+      next = Number.isInteger(r.body.next) ? r.body.next : next;
+      if (!r.body.more) return { items, next, room };
+    }
+    return null;
+  }
+
+  async function takeAll() {
+    if (!settled()) { if (!meta.blockAt) await putMeta({ blockAt: Date.now() }); return true; }
+    if (meta.blockAt) await putMeta({ blockAt: undefined });
+    if (!(meta.firstDone || meta.realign) || meta.trouble || inFlight()) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）
+    if (KN.diaryIdb && KN.diaryIdb.body() !== "ok") return true;
+    if (handsOn()) { soon(1500); return true; }
+    let align = !!meta.realign;
+    const again0 = meta.know !== KNOW, calm = linked && wsHead <= (meta.takeSeq || 0) && Date.now() - pulledAt < CALM;
+    if (calm && !align && !again0 && !allow && !waiting() && !(meta.held || []).length) return true;   // 知らせがつながっていて、読んだ番号の先が無い
+    await ensureKey();
+    const wsWas = ws;
+    let got = await pullFrom(align || again0 ? 0 : meta.takeSeq || 0);
+    if (got && (got.ahead || (meta.room && got.room !== meta.room))) { align = true; got = await pullFrom(0); }
+    if (!got || got.ahead) return true;
+
+    /* 一件ずつ開く。消した一件は中身が無いので、名前のハッシュから戻す（この端末が知らない一件なら、することは無い）。 */
+    const byH = new Map(), alien = new Set(align || again0 ? [] : meta.alien || []);
+    const add = (x) => { const h = x.shelf + "." + x.item; if (!((byH.get(h) || {}).ver >= x.ver)) byH.set(h, x); };
+    if (!align) (meta.held || []).forEach(add);
+    got.items.forEach(add);
+    if (align && ![...byH.values()].some((x) => !x.del)) {
+      /* 空の部屋（作り直した最初の一台）：全部を送るのは訊いてから。それまで、前に合わせた中身は捨てない。 */
+      if (allow !== "first") return hold({ kind: "first", n: [...shelvesOf(store.get()).values()].reduce((n, m) => n + m.size, 0) });
+      allow = null;
+      await run(["base", "out", "meta"], "readwrite", (t) => {
+        t.objectStore("base").clear(); t.objectStore("out").clear();
+        const m = t.objectStore("meta");
+        ["realign", "held", "alien"].forEach((k) => m.delete(k));
+        m.put({ k: "firstDone", v: Date.now() }); m.put({ k: "takeSeq", v: got.next }); m.put({ k: "room", v: got.room }); m.put({ k: "know", v: KNOW });
+      });
+      await load();
+      shown.clear(); seenVer = -1; setAsk(null);
+      return true;
+    }
+    const recs = [], quiet = [], seen = new Set();
+    let mapped = false, turn = null;   // turn … 届いた並びの印
+    for (const [h, x] of byH) {
+      let k = null, d = null;
+      if (x.del) {
+        if (!back.has(h) && !mapped) { mapped = true; for (const b of base.values()) await nameOf(...splitK(b.k)); }
+        k = back.get(h);
+        if (!k) continue;
+      } else {
+        let o;
+        try { o = await unseal(x.body, x.shelf, x.item); } catch (_) { await putMeta({ trouble: "key" }); tell(); return true; }
+        k = `${o && o.s}\n${o && o.i}`;
+        if (!o || typeof o.s !== "string" || typeof o.i !== "string" || !ours(k)) { alien.add(h); continue; }   // 新しい版の棚：数えず、知る版になってから
+        back.set(h, k);
+        d = o.d;
+      }
+      seen.add(k);
+      const b = base.get(k), room = d === null ? null : canon(d), c = { k, x, d, room };
+      if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && b.ver !== x.ver) quiet.push(c); continue; }
+      /* 合わせ直し（align）：この端末が合わせたあとに部屋で書かれた版なら三方、前からの版（巻き戻った）ならこの端末の中身を送り直す。 */
+      const news = align ? !b || x.at > (b.at || meta.sentAt || 0) : !(b && b.ver >= x.ver);
+      if (!news && !align) continue;
+      if (k === MARK || !news) quiet.push(c);
+      else if (k === ORDER) { quiet.push(c); turn = { b: J((b || {}).json), d }; }
+      else recs.push(c);
+    }
+
+    const ok = allow === "gone", drop = allow === "held";
+    let p = planAll(store.get(), recs, drop);
+    /* 並びの印は欄と同じ三方：自分だけが動かしていれば自分の並びのまま。 */
+    const mine = turn && orderOf(store.get()), turned = turn && (same(mine, turn.b) || !same(turn.d, turn.b)) && !same(mine, turn.d);
+    if (p.n || turned) {
+      if (!ok && p.mass) return hold({ kind: "gone", n: p.mass });
+      const day = KN.util.todayKey();
+      if (KN.backup && KN.backup.take && (p.n > 20 || meta.snapDay !== day)) {
+        const r = await KN.backup.take("部屋からの取りこみ前");
+        if (!["taken", "same", "empty"].includes(r)) return true;
+        await putMeta({ snapDay: day });
+      }
+      if (handsOn() || !settled()) { soon(1500); return true; }
+      p = planAll(store.get(), recs, drop);
+      store.absorb((s) => {
+        putAll(s, p.res.filter((c) => c.json !== c.was));
+        if (turned) arrange(s, turn.d);
+      });
+      if (store.saveNow() === false) return true;   // 端末に書けなければ、合わせたことにしない（次にもう一度）
+    }
+    if (ok || drop) allow = null;
+
+    /* 部屋の版を覚える。中身・送り待ち・読んだ番号は、ひとまとまりで書く（番号だけ進むと、その分を永く取りこぼす）。 */
+    const gone = align ? [...base.keys()].filter((k) => !seen.has(k)) : [], ups = [], cut = [];
+    gone.forEach((k) => { base.delete(k); viewSet(k, null); });   // 部屋に無い一件：消したとは扱わない（比べが、新しい一件として送る）
+    if (align) { cut.push(...out.keys()); out.clear(); shown.clear(); }
+    const rows = quiet.concat(p.res.filter((c) => c.x)).map((c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at }));
+    rows.forEach((b) => {
+      base.set(b.k, b);
+      const e = out.get(b.k);
+      if (e && e.json === b.json) { out.delete(b.k); cut.push(b.k); }
+      else if (e) { Object.assign(e, { base: b.ver, op: newOp(), tried: false, wait: 0 }); ups.push(e); }
+      viewSet(b.k, out.has(b.k) ? e.json : b.json);
+      shown.delete(splitK(b.k)[0]);
+    });
+    if (align) { view = new Map(); base.forEach((b) => { if (b.json !== null) viewSet(b.k, b.json); }); }   // 送り待ちは比べが組み直す
+    if (rows.length || align) seenVer = -1;
+    const put = { takeSeq: got.next, held: p.held, alien: [...alien], know: KNOW, room: got.room, ...(align ? { firstDone: meta.firstDone || Date.now() } : {}) };
+    await run(["base", "out", "meta"], "readwrite", (t) => {
+      gone.forEach((k) => t.objectStore("base").delete(k));
+      rows.forEach((b) => t.objectStore("base").put(b));
+      cut.forEach((k) => t.objectStore("out").delete(k));
+      ups.forEach((e) => t.objectStore("out").put(e));
+      Object.keys(put).forEach((k) => t.objectStore("meta").put({ k, v: put[k] }));
+      if (align) t.objectStore("meta").delete("realign");
+    });
+    Object.assign(meta, put);
+    if (align) delete meta.realign;
+    pulledAt = Date.now();
+    linked = !!wsWas && ws === wsWas && ws.readyState === 1;
+    if (ask && ["gone", "room", "first"].includes(ask.kind)) setAsk(null);
+    if (rows.length) tell();
+    return true;
+  }
+
+  /* 始める・戻る（口は設定から。対2）。 */
+
+  /** もう部屋へ送っている一台（iPhone）を対等の道へ／今までの道へ。記録には触れない。 */
+  async function setPeer(on) {
+    if (phase !== "on" || reader) throw say("この端末では使えません");
+    if (on && !meta.firstDone) throw say("先に最初のデータを送信してください");
+    await alone();
+    await putMeta(on ? { peer: true, takeSeq: 0, held: [] } : { peer: undefined, seeded: undefined, realign: undefined, takeSeq: 0, held: [] });
+    if (!on) watch(null);
+    linked = false; seenVer = -1; shown.clear();
+    listen();
+    soon(0);
+    tell();
+  }
+  /** 二台めから：この端末を部屋の中身で始める。**前からの記録は先に控え「同期を始める前」へ**（間引かない）。控えが取れない・部屋を開けない・
+      中身が一件でも合わないなら、記録に触れずに投げる。設定（字の大きさ・URL ほか、送らない欄）はこの端末のまま。 */
+  async function seed() {
+    if (phase !== "on" || reader || !meta.token) throw say("先にこの端末を接続してください");
+    if (peer()) throw say("すでに始めています");
+    await alone();
+    running = true;
+    try { return await seedNow(); } finally { running = false; again = false; soon(0); }
+  }
+  const say = (m) => new Error(m);
+  /** 回しているのがこの窓だけになるまで待つ（ほかの窓が回しているなら、覚えが食い違うので断る）。 */
+  async function alone() {
+    for (let i = 0; !lockHeld && i < 100; i++) await new Promise((r) => setTimeout(r, 30));
+    if (!lockHeld) throw say("ほかのウィンドウを閉じてから、もう一度お試しください");
+    while (running) await new Promise((r) => setTimeout(r, 30));
+  }
+  async function seedNow() {
+    if (!settled()) throw say("この端末のデータを読み込めていません");
+    const got = await pullFrom(0);
+    if (!got || got.ahead) throw say(meta.trouble === "who" ? "サーバーとの接続が解除されています" : "サーバーに接続できませんでした");
+    let rows = null;
+    try { rows = (await ensureKey(false)) && await openAll(got.items); } catch (_) { rows = null; }
+    if (!rows && !meta.firstDone) {
+      /* まだ何も送っていない端末が別の鍵を持っている（つないだときに Dropbox を読めず、自分で作った）：Dropbox の鍵で開き直す。 */
+      keys = null; names.clear(); back.clear();
+      await putMeta({ key: undefined, keyOut: undefined });
+      try { rows = (await ensureKey(false)) && await openAll(got.items); } catch (_) { rows = null; }
+    }
+    if (!rows) throw say("暗号化キーが Dropbox のものと一致しません");
+    const mark = rows.find((c) => c.k === MARK), turn = rows.find((c) => c.k === ORDER), recs = rows.filter((c) => c !== mark && c !== turn);
+    if (!mark || !mark.d.includes("*")) throw say("先に iPhone で同期をオンにしてください");
+
+    /* この端末のものは残す：設定と、送らない欄（下ごしらえの字だけ。記録はまだ書かない）。 */
+    const own = store.get(), s = { schema: store.SCHEMA };
+    putAll(s, recs.map((c) => ({ k: c.k, v: c.d })));
+    arrange(s, turn && turn.d);
+    LOCAL.forEach((p) => {
+      const [a, b] = p.split("."), v = b ? (own[a] || {})[b] : own[a];
+      if (v === undefined || ["schema", "todoOut", "dietOut"].includes(a)) return;
+      if (b) (s[a] = s[a] || {})[b] = v; else s[a] = v;
+    });
+    const text = JSON.stringify(s), made = new Map();
+    shelvesOf(store.peek(text)).forEach((m, sh) => m.forEach((v, key) => made.set(sh + "\n" + key, v)));
+    /* 読みこむ整え（reconcile）を通しても、部屋の一件ずつがそのまま残るか：欠けた欄が補われるのはよい。消える・増える・値が変わるなら始めない。 */
+    const odd = recs.filter((c) => {
+      const v = made.get(c.k);
+      made.delete(c.k);
+      return v === undefined || (isMap(c.d) ? !isMap(v) || Object.keys(c.d).some((f) => !blank(c.d[f]) && !same(c.d[f], v[f])) : !same(c.d, v));
+    }).length + made.size;
+    if (odd) throw say(`${odd} 件のデータが iPhone と一致しません。アプリを最新にしてから、もう一度お試しください`);
+
+    /* 控えを取るあいだに直されたら、取り直す（控えに無い直しを置き換えない）。始める途中で閉じた続き（seeding）でも、そのあいだの直しがあれば取る。 */
+    const old = JSON.stringify(own);
+    for (let i = 0; ; i++) {
+      const v0 = store.version(), r = KN.backup && KN.backup.take ? await KN.backup.take("同期を始める前", { force: !meta.seeding }) : "failed";
+      if (!["taken", "same", "empty"].includes(r)) throw say("現在の状態をバックアップに保存できませんでした");
+      if (!meta.seeding) await putMeta({ seeding: true });
+      if (store.version() === v0) break;
+      if (i > 4) { await putMeta({ seeding: undefined }); throw say("変更中のため始められませんでした"); }
+    }
+    await store.importBackup(text);
+    if (store.saveNow() === false) {
+      await store.importBackup(old);
+      store.saveNow();
+      await putMeta({ seeding: undefined });
+      throw say("この端末の空き容量が足りません");
+    }
+    const bs = rows.map((c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at }));
+    const put = { peer: true, seeded: true, firstDone: Date.now(), takeSeq: got.next, room: got.room, held: [], alien: rows.alien, know: KNOW };
+    await run(["base", "out", "meta"], "readwrite", (t) => {
+      const b = t.objectStore("base"), m = t.objectStore("meta");
+      b.clear(); t.objectStore("out").clear();
+      bs.forEach((r) => b.put(r));
+      ["seeding", "realign", "seq", "n", "readRoom", "readAt", "checkDay", "checks", "failSince", "take", "write"].forEach((k) => m.delete(k));
+      Object.keys(put).forEach((k) => m.put({ k, v: put[k] }));
+    });
+    await load();
+    sent.clear(); shown.clear(); seenVer = -1; setAsk(null); fails = 0;
+    replaced = store.replaced();
+    listen();
+    tell();
+    return { n: recs.length };
+  }
+  /** 部屋の一件ずつを開く（消した印は飛ばす）。知らない棚の名は alien に。 */
+  async function openAll(items) {
+    const byH = new Map(), rows = [];
+    items.forEach((x) => byH.set(x.shelf + "." + x.item, x));
+    rows.alien = [];
+    for (const [h, x] of byH) {
+      if (x.del) continue;
+      const o = await unseal(x.body, x.shelf, x.item), k = `${o.s}\n${o.i}`;
+      if (!ours(k)) { rows.alien.push(h); continue; }
+      back.set(h, k);
+      rows.push({ k, x, d: o.d, room: canon(o.d) });
+    }
+    return rows;
+  }
+
+  /** 届いた一件ずつ（recs）を記録に当てた形。res … 変える一件（x のあるものは部屋から届いた分）、held … 品物がまだ無い一件、n … 変わる数、
+      mass … 消しすぎに当たる数（送る側の many と同じ数え方。棚ごと）。 */
+  function planAll(s, recs, drop) {
+    const cur = shelvesOf(s), next = new Map(), from = new Map(recs.map((r) => [r.k, r])), held = [];
+    const here = (k) => { const [sh, key] = splitK(k), m = cur.get(sh); return m && m.has(key) ? m.get(key) : null; };
+    recs.forEach((r) => next.set(r.k, merge3(J((base.get(r.k) || {}).json), here(r.k), r.d, pathOf(r.k), true)));
+    const came = (k) => from.has(k) && next.get(k) !== null && here(k) === null;   // この端末に無かった一件
+    const rows = (shelf) => [...(cur.get(shelf) || new Map())].map(([key, v]) => [shelf + "\n" + key, v]).filter(([k]) => !next.has(k))
+      .concat([...next].filter(([k, v]) => v !== null && splitK(k)[0] === shelf));
+    /* 別々の端末で足した同じもの（of の答えが同じ）を一つに。残すのは first の順で頭の一件＝id の小さい（先に作った）ほう。join(残す, 消す) が残す一件の中身。 */
+    const byId = (p, q) => (String(p.id) < String(q.id) ? -1 : 1);
+    const twins = (shelf, of, join, first = byId) => {
+      const by = new Map();
+      if (![...next.keys()].some((k) => splitK(k)[0] === shelf && came(k))) return;
+      rows(shelf).forEach(([k, v]) => { const t = of(v); if (t != null) by.set(t, [...(by.get(t) || []), [k, v]]); });
+      by.forEach((l) => {
+        if (l.length < 2 || !l.some(([k]) => came(k))) return;
+        l.sort((p, q) => first(p[1], q[1]));
+        const v = l.slice(1).reduce((a, [k, w]) => { const r = join(a, w); next.set(k, null); return r; }, l[0][1]);
+        next.set(l[0][0], v);
+      });
+    };
+    const fill = (a, b, ks) => { const o = { ...a }; ks.forEach((k) => { if (blank(o[k]) && !blank(b[k])) o[k] = b[k]; }); return o; };
+
+    /* 同じ名の新しい品物（store.addProduct と同じ「名が同じなら同じ品物」）：値段は両方のぶん、品はみな残したほうを指す。 */
+    const nm = (p) => String((p && p.name) || "").trim().toLowerCase() || null;
+    const turn = (old, now) => rows("items").forEach(([k, v]) => { if (v.productId === old) next.set(k, { ...v, productId: now }); });
+    twins("products", nm, (a, b) => {
+      turn(b.id, a.id);
+      const o = fill(a, b, ["amount", "unit", "note", "icon", "order"]), ids = new Set((a.prices || []).map((x) => x.id));
+      o.prices = (a.prices || []).concat((b.prices || []).filter((x) => !ids.has(x.id)));
+      if (a.archived && !b.archived) o.archived = false;
+      return o;
+    });
+    /* 品物の無い品：片方で消した品物を、もう片方の品がまだ指している——品物を残す（直したほうが勝つ。同じ名の品物があれば、品をそちらへ）。
+       どこにも無い品物の品は、届くまで持ち越す。 */
+    const goods = new Map(rows("products").map(([, v]) => [v.id, v]));
+    rows("items").forEach(([k, v]) => {
+      if (v.productId == null || goods.has(v.productId)) return;
+      const pk = "products\nid:" + v.productId, w = here(pk) || J((base.get(pk) || {}).json), twin = w && [...goods.values()].find((p) => nm(p) === nm(w));
+      if (twin) next.set(k, { ...v, productId: twin.id });
+      else if (w) { next.set(pk, w); goods.set(w.id, w); }
+      else if (drop) next.set(k, here(k));
+      else if (from.has(k)) { held.push(from.get(k).x); next.delete(k); from.delete(k); }
+    });
+    /* リストの同じ品（まだ買っていないもの）は一つ。 */
+    twins("items", (x) => (x.checked || x.productId == null ? null : String(x.productId)),
+      (a, b) => ({ ...fill(a, b, ["memo"]), qty: Math.max(a.qty || 1, b.qty || 1), fav: !!(a.fav || b.fav) }));
+    /* くり返しの同じ回の跡は一つ（元から写る作った日・時刻で、同じ題の別の用事と見分ける）。 */
+    twins("todos", (x) => (x.trace ? [x.title, x.part || "", x.due, x.createdAt || "", x.time || ""].join("\n") : null), (a) => a);
+    /* からだの一日に一つの値は、手で直したほう・新しく取り込んだほう。 */
+    new Set([...next.keys()].filter((k) => pathOf(k) === "diet.health").map((k) => splitK(k)[0])).forEach((sh) =>
+      twins(sh, (x) => (x.externalId ? "x" + x.externalId : x.type !== "workout" ? x.type + "\n" + x.day : null), (a) => a,
+        (p, q) => (q.source === "manual") - (p.source === "manual") || String(q.importedAt || "").localeCompare(String(p.importedAt || "")) || byId(p, q)));
+
+    const res = [...next].map(([k, v]) => {
+      const w = here(k), r = from.get(k);
+      return { ...(r || {}), k, v, json: v === null ? null : canon(v), was: w === null ? null : canon(w) };
+    });
+    const per = new Map();
+    res.forEach((c) => { if (c.json === null && c.was !== null) { const sh = splitK(c.k)[0]; per.set(sh, (per.get(sh) || 0) + 1); } });
+    let mass = 0;
+    per.forEach((n, sh) => { if (tooMany(n, cur.get(sh).size)) mass += n; });
+    return { res, held, n: res.filter((c) => c.json !== c.was).length, mass };
+  }
+
+  /** 一件ずつを記録へ（shelvesOf の逆）。[{ k, v }]、v が null なら消す。**行は年の棚まで見て探す**——日を年またぎで動かした一件は「新しい年に
+      足す」「前の年から消す」の二つで届くので、id だけで探すと、足したほうを消してしまう。 */
+  function putAll(s, list) {
+    const by = new Map();
+    list.forEach((c) => { const p = pathOf(c.k); if (by.has(p)) by.get(p).push(c); else by.set(p, [c]); });
+    by.forEach((cs, path) => {
+      const dot = path.indexOf("."), f = dot < 0 ? path : path.slice(dot + 1);
+      const box = dot < 0 ? s : (s[path.slice(0, dot)] = s[path.slice(0, dot)] || {});
+      if (MAPS.has(path)) {
+        const m = box[f] = isMap(box[f]) ? box[f] : {};
+        cs.forEach((c) => { const n = splitK(c.k)[1].slice(2); if (c.v === null) delete m[n]; else m[n] = c.v; });
+        return;
+      }
+      const one = cs.find((c) => splitK(c.k)[1] === "_");
+      if (one) { if (one.v === null) delete box[f]; else box[f] = one.v; return; }
+      const rows = Array.isArray(box[f]) ? box[f].slice() : [], at = new Map(rowKeys(path, rows).map((k, i) => [k.join("\n"), i]));
+      const dead = new Set(), adds = [];
+      cs.forEach((c) => {
+        const i = at.get(c.k);
+        if (c.v === null) { if (i !== undefined) dead.add(i); } else if (i !== undefined) rows[i] = c.v; else adds.push(c);
+      });
+      box[f] = weave(path, rows.filter((_, i) => !dead.has(i)), adds);
+    });
+  }
+  /* 買うものの行を持って動かすと、変わるのは配列の順だけ（一件ずつの中身は同じ）で、比べても見えない。新しい順のままなら何も送らず、手で動かしてあれば、
+     まだ買っていない品の id の並びを一つの印（棚 "order"）として送る。記録の形は変えない。両方で動かしていれば、部屋（先に着いたほう）の並び。 */
+  const ORDER = "order\nitems";
+  const openItems = (s) => (s.items || []).filter((x) => x && !x.checked);
+  function orderOf(s) {
+    const l = openItems(s).map((x) => String(x.id));
+    return l.some((id, i) => i && l[i - 1] < id) ? l : null;
+  }
+  /** 並びの印（null＝新しい順）どおりに並べる。印に無い品は、新しい順で入る所へ。買った品の行は動かさない。 */
+  function arrange(s, ids) {
+    const open = openItems(s), by = new Map(open.map((x) => [String(x.id), x])), on = new Set((ids || []).filter((id) => by.has(id)));
+    const res = weave("items", [...on].map((id) => by.get(id)), open.filter((x) => !on.has(String(x.id))).map((v) => ({ v, k: "" })));
+    let i = 0;
+    s.items = (s.items || []).map((x) => (x && !x.checked ? res[i++] : x));
+  }
+  /** 新しい行の入る所。やることは並びの値の順（同じなら新しい順）、買うものは新しい順、売り場・店は並びの値の順、ほかは古い順。**どの端末でも同じ所へ**——届いた順に足すと、並びの値が同じ行が
+      端末ごとに違う順で見える。 */
+  function weave(path, rows, add) {
+    const id = (x) => String((x && (x.id != null ? x.id : x.date)) || ""), n = (x) => (x && typeof x.order === "number" ? x.order : 0);
+    const top = path === "items" || path === "todos", byN = path === "todos" || path === "categories" || path === "stores";
+    const lt = (a, b) => (byN && n(a) !== n(b) ? n(a) < n(b) : top ? id(a) > id(b) : id(a) < id(b));
+    const xs = add.slice().sort((a, b) => (lt(a.v, b.v) ? -1 : lt(b.v, a.v) ? 1 : id(a.v) && a.k !== b.k ? (a.k < b.k ? -1 : 1) : 0)).map((c) => c.v);
+    if (top) {
+      let i = 0;
+      xs.forEach((v) => { while (i < rows.length && !lt(v, rows[i])) i++; rows.splice(i++, 0, v); });
+    } else {
+      let i = rows.length;
+      xs.reverse().forEach((v) => { while (i > 0 && lt(v, rows[i - 1])) i--; rows.splice(i, 0, v); });
+    }
+    return rows;
+  }
+
   /** 取りこむ棚を決める（既定は切る）。開け直すと頭から読む（自分の送った版は飛ばす）。 */
   async function takeFrom(list) {
     await putMeta({ take: (list || []).filter((x) => TAKE.has(x)), takeSeq: 0, held: [] });
@@ -707,7 +1224,7 @@
     const day = KN.util.todayKey();
     if (!meta.firstDone || meta.checkDay === day || meta.trouble) return;
     await ensureKey();
-    const room = new Map();
+    const room = new Map(), read = meta.takeSeq || 0;
     let since = 0;
     for (let guard = 0; guard < 1000; guard++) {
       let r;
@@ -721,6 +1238,12 @@
     /* 送り待ちの鍵・持ち越した一件は数えない（届くまで部屋と違って当たり前。待ちが永くても照らす）。 */
     const skip = new Set((meta.held || []).map((x) => x.shelf + "." + x.item));
     for (const e of out.values()) skip.add((await nameOf(e.shelf, e.key)).join("."));
+    /* 対等の端末：まだ読んでいない版（ほかの端末がいま書いた分）・この版の知らない棚・この端末の知らない消した印も数えない。 */
+    if (peer()) {
+      (meta.alien || []).forEach((h) => skip.add(h));
+      for (const b of base.values()) await nameOf(...splitK(b.k));
+      room.forEach((x, h) => { if (x.seq > read || (x.del && !base.has(back.get(h)))) skip.add(h); });
+    }
     let miss = 0, n = 0;
     const live = [];
     for (const b of base.values()) {
@@ -752,7 +1275,7 @@
 
   function soon(ms) {
     clearTimeout(timer);
-    timer = setTimeout(round, ms === undefined ? WAIT : ms);
+    timer = setTimeout(round, ms === undefined ? (peer() ? PEER_WAIT : WAIT) : ms);
   }
   async function round() {
     if (phase !== "on" || !meta.token || !(lockHeld || reader)) return;
@@ -760,15 +1283,25 @@
     running = true;
     try {
       if (reader) await lockRead(push);   // 読む（load）と重ねない：返事が古い入れ物に当たる
-      else if ((await keyOut(), await take()) && await compare()) {
-        await push();
-        await check();
+      else if (meta.seeding) await seedNow();   // 始める途中で閉じた：続きから
+      else {
+        const stuck = peer() && inFlight();
+        if ((await keyOut(), await take()) && await compare()) {
+          await push();
+          await check();
+        }
+        if (stuck && !inFlight()) again = true;   // 送りかけの返事を当てた：飛ばした「取る」をもう一度
       }
     } catch (err) {
       if (KN.errlog) KN.errlog.note("sync", new Error(String((err && err.name) || "error")), { file: "sync.js" });
     } finally {
       running = false;
-      if (again) { again = false; soon(); }
+      if (again) {
+        again = false;
+        /* 対等の端末はすぐ次へ。届かない・訊いている・困っているあいだは回り続けない（送り直しの間隔・利用者の答えを待つ）。 */
+        if (!peer()) soon();
+        else if (!fails && !ask && !meta.trouble) soon(0);
+      }
     }
   }
 
@@ -778,17 +1311,24 @@
     store.subscribe(() => soon());
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "hidden") soon(0);
-      else soon(1000);
+      else { linked = false; soon(peer() ? 0 : 1000); }   // 隠れているあいだの知らせは届いていないかもしれない：一度読む
     });
-    window.addEventListener("online", () => soon(0));
-    const go = () => { lockHeld = true; soon(0); };
+    window.addEventListener("online", () => { linked = false; soon(0); });
+    /* ほかの窓が回していて、あとから引き継いだとき（late）：覚え（前に合わせた中身・番号）を読み直してから。 */
+    const go = async (late) => {
+      if (late) { try { await load(); shown.clear(); seenVer = -1; } catch (_) { /* 前の覚えのまま：食い違いは版が見つける */ } }
+      lockHeld = true;
+      listen();
+      soon(0);
+    };
     /* 起動の途中は比べない：日記の写し・過去のやること・記録の点検が済んでから。 */
     const wait = [KN.diaryIdb && KN.diaryIdb.ready(), KN.todoPast && KN.todoPast.ready(),
       KN.dietPast && KN.dietPast.ready(),
       KN.backup && KN.backup.checked && KN.backup.checked()].filter(Boolean);
     Promise.all(wait).catch(() => {}).then(() => {
       if (navigator.locks && navigator.locks.request) {
-        navigator.locks.request("kaimono-note-sync", () => { go(); return new Promise(() => {}); }).catch(() => {});
+        const t0 = Date.now();
+        navigator.locks.request("kaimono-note-sync", () => { go(Date.now() - t0 > 1000); return new Promise(() => {}); }).catch(() => {});
       } else go();
     });
   }
@@ -799,6 +1339,8 @@
     reader = store.replica();
     phase = "loading";
     try { await load(); phase = "on"; } catch (_) { phase = "off"; tell(); return; }
+    /* 古い版で止まっていた：開き直した今の版で、もう一度確かめる（まだ古ければ部屋がまた断る）。 */
+    if (meta.trouble === "old") await putMeta({ trouble: undefined }).catch(() => {});
     if (!reader) begin();
     else if (out.size) soon(0);
     tell();
@@ -856,7 +1398,7 @@
         put.forEach((b) => { if (b.json === null) base.delete(b.k); else base.set(b.k, b); });
         Object.assign(meta, { seq: since, n, readRoom: room, readAt: Date.now() });
       }
-      const live = [...base.values()].filter((b) => b.json !== null && b.k !== MARK);
+      const live = [...base.values()].filter((b) => b.json !== null && SEND.has(pathOf(b.k)));
       if (!live.length) return { why: "empty" };
       tell();
       return { state: stateOf(live, ref), seq: since, n: ++built };
@@ -904,32 +1446,69 @@
   /* 開いているあいだは WebSocket で知らせを受ける（{"head":N} だけ）。読んだ番号より先なら fn。
      閉じたら、見えているときに間をあけてつなぎ直す（つないだら一度読む＝閉じていたあいだの分）。 */
   let ws = null, wsFn = null, wsTimer = 0, wsTries = 0;
+  /* 対等の端末：つながっていて、読んだ番号の先に何も無いと分かっているあいだ（linked）は、直しを送る前に取りに行かない（往復が一つ減る。
+     ぶつかれば版で分かる）。知らせの来ないまま切れていることがあるので、CALM を越えたら一度読む。 */
+  let linked = false, wsHead = 0, pulledAt = 0, beatTimer = 0, beatOk = null;
+  const CALM = 5 * 60000, BEAT = 25000, PONG = 8000;
+  const listen = () => { if (peer() && lockHeld) watch(() => soon(0)); };
   function watch(fn) {
     wsFn = fn;
-    if (!fn) { clearTimeout(wsTimer); if (ws) { const w = ws; ws = null; try { w.close(); } catch (_) { /* もう閉じている */ } } return; }
+    if (!fn) { clearTimeout(wsTimer); hangUp(); return; }
     connect();
+  }
+  function hangUp() {
+    linked = false;
+    clearTimeout(beatTimer);
+    if (ws) { const w = ws; ws = null; try { w.close(); } catch (_) { /* もう閉じている */ } }
+  }
+  /* 生きているか：見えているあいだ ping を送る（部屋は眠ったまま pong を返す）。返らなければつなぎ直す——電波が替わると、閉じた知らせが来ないまま
+     切れていることがある。 */
+  function beat(ms) {
+    clearTimeout(beatTimer);
+    const w = ws;
+    if (!w || !peer()) return;
+    beatTimer = setTimeout(() => {
+      if (ws !== w) return;
+      if (document.visibilityState === "hidden") { beat(BEAT); return; }
+      let ok = false;
+      beatOk = () => { ok = true; };
+      try { w.send("ping"); } catch (_) { /* 下で返事が無いとみなす */ }
+      beatTimer = setTimeout(() => {
+        if (ws !== w) return;
+        if (ok) { beat(BEAT); return; }
+        hangUp();
+        connect();
+      }, PONG);
+    }, ms);
   }
   function connect() {
     clearTimeout(wsTimer);
-    if (ws || !wsFn || !reader || !meta.token || !meta.url || meta.trouble || typeof WebSocket !== "function") return;
+    if (ws || !wsFn || !(reader || peer()) || !meta.token || !meta.url || meta.trouble || typeof WebSocket !== "function") return;
     if (document.visibilityState === "hidden") return;
     let w;
     try { w = new WebSocket(meta.url.replace(/^http/, "ws") + "/ws", ["kn-sync", meta.token]); } catch (_) { return; }
     ws = w;
-    w.onopen = () => { wsTries = 0; if (wsFn) wsFn(); };
+    w.onopen = () => { wsTries = 0; beat(BEAT); if (wsFn) wsFn(); };
     w.onmessage = (e) => {
+      if (e.data === "pong") { if (beatOk) beatOk(); return; }
       let m = null;
       try { m = JSON.parse(e.data); } catch (_) { return; }
-      if (m && Number.isInteger(m.head) && m.head > (meta.seq || 0) && wsFn) wsFn();
+      if (!m || !Number.isInteger(m.head)) return;
+      wsHead = m.head;
+      if (m.head > ((peer() ? meta.takeSeq : meta.seq) || 0) && wsFn) wsFn();
     };
     w.onclose = () => {
       if (ws !== w) return;
       ws = null;
-      if (wsFn) wsTimer = setTimeout(connect, Math.min(5000 * 2 ** Math.min(wsTries++, 6), 10 * 60000));
+      linked = false;
+      if (!wsFn) return;
+      /* 対等の端末は、つなぎ直すたびに一度読む（WebSocket だけを通さない網でも、見えているあいだは一分おきに追いつく）。 */
+      if (peer()) wsTimer = setTimeout(() => { connect(); if (document.visibilityState !== "hidden") soon(0); }, Math.min(3000 * 2 ** Math.min(wsTries++, 6), 60000));
+      else wsTimer = setTimeout(connect, Math.min(5000 * 2 ** Math.min(wsTries++, 6), 10 * 60000));
     };
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") connect(); });
-  window.addEventListener("online", () => { wsTries = 0; connect(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { connect(); beat(0); } });
+  window.addEventListener("online", () => { wsTries = 0; if (peer()) hangUp(); connect(); });
 
   /* ---------------- 設定から ---------------- */
 
@@ -968,6 +1547,7 @@
     await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined });
     if (reader) { tell(); return true; }
     begin();
+    listen();
     soon(0);
     tell();
     return true;
@@ -1003,15 +1583,19 @@
   async function leave(drop) {
     if (reader && out.size && !(await writeTo([], drop))) return false;
     watch(null);
+    while (peer() && running) await new Promise((r) => setTimeout(r, 30));
     if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
+    const keep = peer();   // 対等の端末は、前に合わせた中身を残す：つなぎ直した（作り直した）部屋と、三方で合わせ直すため（送り待ちは記録との比べで出る）
     await run(["meta", "base", "out"], "readwrite", (t) => {
-      ["url", "token", "device", "room", "joinedAt", "firstDone", "sentAt", "failSince", "checkDay", "checks", "trouble", "redo",
-        "seq", "n", "readRoom", "readAt", "take", "takeSeq", "held", "write"]
+      ["url", "token", "device", "room", "joinedAt", "firstDone", "failSince", "checkDay", "checks", "trouble", "redo",
+        "seq", "n", "readRoom", "readAt", "take", "takeSeq", "held", "write", "blockAt", ...(keep ? [] : ["sentAt"])]
         .forEach((k) => t.objectStore("meta").delete(k));
-      t.objectStore("base").clear();
+      if (keep) t.objectStore("meta").put({ k: "realign", v: true });
+      else t.objectStore("base").clear();
       t.objectStore("out").clear();
     });
     await load();
+    seenVer = -1;
     shown.clear();
     ask = null;
     tell();
@@ -1022,9 +1606,11 @@
   function trouble() {
     if (phase !== "on" || !meta.token) return null;
     if (meta.trouble) return meta.trouble;
-    if ([...out.values()].some((e) => e.wait > e.base && !takes().has(e.shelf))) return "over";
+    if (!peer() && [...out.values()].some((e) => e.wait > e.base && !takes().has(e.shelf))) return "over";
     if ((meta.held || []).some((x) => Date.now() - x.at > HELD)) return "held";
     if (meta.failSince && Date.now() - meta.failSince > STALE) return "stale";
+    /* 対等の端末：比べられないまま（過去の記録・日記を読めない）3日・部屋が預かれない一件（大きすぎる）も、送れていないのと同じ。 */
+    if (peer() && ((meta.blockAt && Date.now() - meta.blockAt > STALE) || [...out.values()].some((e) => e.bad))) return "stale";
     const last = (meta.checks || [])[(meta.checks || []).length - 1];
     if (last && (last.miss || last.extra || last.body === false)) return "far";
     return null;
@@ -1037,15 +1623,16 @@
       live, sentAt: meta.sentAt || 0, checks: (meta.checks || []).slice(), keyOut: !!meta.keyOut, firstDone: !!meta.firstDone,
       redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(), writable: marks(),
       over: [...new Set([...out.values()].filter((e) => e.wait > e.base).map((e) => e.shelf))],
+      peer: peer(), seeded: !!meta.seeded, seeding: !!meta.seeding, linked,
     };
   }
   function tell() { listeners.forEach((fn) => { try { fn(); } catch (_) { /* 聞き手の失敗は回すほうへ持ちこまない */ } }); }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   KN.sync = {
-    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, SCHEMA,
+    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
-    shelvesOf, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: async () => {
+    shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: async () => {
       clearTimeout(timer);
       while (running) await new Promise((r) => setTimeout(r, 30));
       return round();

@@ -156,8 +156,12 @@
   const PINNED = new Set(["削除前", "復元前", "サンプル読込前", "日記の突き合わせ前", "日記を外す前", "やることを外す前", "からだを外す前",
     "写しから戻す前", "写しを置き換える前", "大きく減る前", "育休の数え直し前", "ほかの窓を読む前",
     "取り込む前", "取り消す前", "束ねる前", "リンク先を中へ移す前", "ノートを合わせる前",
-    "整理する前", "リンクのとおりに中へ移す前", "使っていない冊を消す前", "整理を戻す前", "thinking へ移したのを戻す前"]);
+    "整理する前", "リンクのとおりに中へ移す前", "使っていない冊を消す前", "整理を戻す前", "thinking へ移したのを戻す前", "同期を始める前"]);
   const pinned = (s) => !!s && PINNED.has(s.reason);
+  /* 日がたっても手放さない控え。「同期を始める前」は、部屋の中身で始める（js/sync.js の seed）端末の、それまでの記録——置き換えたあとは
+     ここにしか無いので、14日・週・月の間引きに掛けない（容量が尽きたときだけ、いちばん最後に）。 */
+  const KEPT = new Set(["同期を始める前"]);
+  const forever = (s) => !!s && KEPT.has(s.reason);
 
   /* 本文の入った最後の控え（docs/storage.md の案B の6）。日記の本文を元から
      外したあと、日記の保存場所を読めない日の控えには、外した日の本文が
@@ -194,7 +198,7 @@
     let cut = -1;
     for (let i = 0; i < last && cut < 0; i++) {
       const t = new Date(list[i].at).getTime();
-      if (list[i] !== full && !(t >= dayFrom)) cut = i;
+      if (list[i] !== full && !forever(list[i]) && !(t >= dayFrom)) cut = i;
     }
     for (let i = 0; i < last && cut < 0; i++) {
       if (!held(list[i]) && !seed.has(list[i]) && new Date(list[i].at).getTime() >= fineFrom) cut = i;
@@ -203,7 +207,7 @@
       if (!held(list[i])) cut = i;
     }
     for (let i = 0; i < last && cut < 0; i++) {
-      if (list[i] !== full) cut = i;
+      if (list[i] !== full && !forever(list[i])) cut = i;
     }
     if (cut < 0) cut = 0;
     return list.slice(0, cut).concat(list.slice(cut + 1));
@@ -228,6 +232,7 @@
     for (let i = list.length - 1; i >= 0; i--) {
       const s = list[i];
       const t = new Date(s.at).getTime();
+      if (forever(s)) { keep.push(s); continue; }
       if (!isFinite(t) || t < oldest) {
         // 本文の入った最後の控えは、古くても残す（上の fullest）。
         if (s === full) keep.push(s);

@@ -29,6 +29,7 @@
     bulk: (n) => `変更された ${n} 件を送信`,
     many: (n) => `${n} 件の削除を送信`,
     room: (n) => `サーバーから ${n} 件を取り込む`,
+    gone: (n) => `サーバーから ${n} 件の削除を取り込む`,
   };
   const TROUBLE = {
     who: "サーバーとの接続が解除されています", old: "アプリのバージョンがサーバーより古くなっています", key: "暗号化キーが Dropbox のものと一致しません",
@@ -81,16 +82,17 @@
     const rows = [];
     if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
     if (st.ask) {
+      const inward = st.ask.kind === "room" || st.ask.kind === "gone";
       rows.push(card(navRow({
-        ico: st.ask.kind === "room" ? "download" : "upload", tint: TINT.data, title: ASK[st.ask.kind](st.ask.n), act: true,
+        ico: inward ? "download" : "upload", tint: TINT.data, title: ASK[st.ask.kind](st.ask.n), act: true,
         onTap: () => KN.ui.confirm({
-          title: st.ask.kind === "first" ? "サーバーに最初のデータを送信しますか？" : st.ask.kind === "room" ? "サーバーから取り込みますか？" : "サーバーに送信しますか？",
+          title: st.ask.kind === "first" ? "サーバーに最初のデータを送信しますか？" : inward ? "サーバーから取り込みますか？" : "サーバーに送信しますか？",
           message: st.ask.kind === "first" ? "この端末のデータを、暗号化してサーバーに送信します。" : "",
-          okLabel: st.ask.kind === "room" ? "取り込む" : "送信",
+          okLabel: inward ? "取り込む" : "送信",
         }).then((ok) => { if (ok) sync.go(); }),
       })));
     }
-    rows.push(card(...SHELVES.map((n) => switchRow({
+    if (!st.peer) rows.push(card(...SHELVES.map((n) => switchRow({
       title: `${NAME[n]}をサーバーから取り込む`, on: st.take.includes(n),
       onTap: (v) => Promise.resolve(v || KN.ui.confirm({ title: "サーバーからの取り込みを停止しますか？", message: "まだ取り込んでいないデータは削除されます。", okLabel: "停止", danger: true }))
         .then((ok) => ok && sync.takeFrom(v ? [...st.take, n] : st.take.filter((x) => x !== n))).then(render, render),
