@@ -214,32 +214,7 @@
 
   /* ---------------- 当てる（記録にも写しにも同じ決まり。s を書き換える） ---------------- */
 
-  /** 印の行の時刻（並べるため）。日付つき（あとで書いた）は、その月日へ。 */
-  function whenOf(day, mk) {
-    const dt = U.dayDate(day);
-    if (!dt || !mk) return 0;
-    let y = dt.getFullYear(), mo = dt.getMonth(), d = dt.getDate();
-    if (mk.date) {
-      const [mm, dd] = mk.date.split("/").map(Number);
-      if (mm - 1 < mo || (mm - 1 === mo && dd < d)) y += 1;
-      mo = mm - 1; d = dd;
-    }
-    const [hh, mi] = mk.at.split(":").map(Number);
-    return new Date(y, mo, d, hh, mi).getTime();
-  }
-
-  /** 一件を、その日の時刻の順の位置へ。後ろに書いた一件が無ければ終わりに足す。 */
-  function insert(memo, day, markLine, text) {
-    const D = P();
-    const body = D.clean(text);
-    if (!body) return null;
-    const s = String(memo || "");
-    const mine = whenOf(day, D.markOf(markLine));
-    const later = D.parse(s).find((x) => x.mark && whenOf(day, D.markOf(x.mark)) > mine);
-    if (!later) { const r = D.add(s, body, markLine, ""); return r && r.memo; }
-    const a = s.slice(0, later.start).replace(/\s+$/, "");
-    return `${a ? `${a}\n\n` : ""}${markLine}\n${body}\n\n${s.slice(later.start)}`;
-  }
+  const insert = (memo, day, markLine, text) => P().insert(memo, day, markLine, text);
 
   /** was の一件のいまの場所。pos に一件として丸ごとあればそこ、無ければ同じ字の一件が一つだけのとき。無ければ -1。 */
   function locate(memo, pos, was) {
@@ -279,8 +254,7 @@
       const rec = store.buildTodo(pick(o.todo));
       if (!rec) return "kept";
       rec.id = o.todo.id;
-      const cut = store.pastCutoff();
-      s.todos.forEach((t) => { if (!store.isPastTodo(t, cut)) t.order = (t.order || 0) + 1; });
+      rec.order = store.topOrder(s);
       s.todos.unshift(rec);
       return "ok";
     }

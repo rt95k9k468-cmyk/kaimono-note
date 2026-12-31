@@ -145,6 +145,72 @@
     return a && b ? `${a}\n\n${b}` : a || b;
   }
 
+  /** 印の行の時刻（並べるため）。日付つき（あとで書いた）は、その月日へ。 */
+  function whenOf(day, mk) {
+    const dt = KN.util.dayDate(day);
+    if (!dt || !mk) return 0;
+    let y = dt.getFullYear(), mo = dt.getMonth(), d = dt.getDate();
+    if (mk.date) {
+      const [mm, dd] = mk.date.split("/").map(Number);
+      if (mm - 1 < mo || (mm - 1 === mo && dd < d)) y += 1;
+      mo = mm - 1; d = dd;
+    }
+    const [hh, mi] = mk.at.split(":").map(Number);
+    return new Date(y, mo, d, hh, mi).getTime();
+  }
+
+  /** 一件を、その日の時刻の順の位置へ。後ろに書いた一件が無ければ終わりに足す。 */
+  function insert(memo, day, markLine, text) {
+    const body = clean(text);
+    if (!body) return null;
+    const s = String(memo || "");
+    const mine = whenOf(day, markOf(markLine));
+    const later = parse(s).find((x) => x.mark && whenOf(day, markOf(x.mark)) > mine);
+    if (!later) { const r = add(s, body, markLine, ""); return r && r.memo; }
+    const a = s.slice(0, later.start).replace(/\s+$/, "");
+    return `${a ? `${a}\n\n` : ""}${markLine}\n${body}\n\n${s.slice(later.start)}`;
+  }
+
+  /**
+   * 二台で書いた一日の本文を合わせる（js/sync.js の三方）。b … 前に合わせた本文（無ければ ""）。先に届いた本文 room に、
+   * こちら（mine）の直しを一件ずつ当てる：
+   *   足した一件 … 時刻の順の位置へ。同じ字の一件がもうあれば足さない（途中で落ちて二度合わせても増えない）
+   *   直した一件 … 向こうも直していた・消していたら、上書きせずもう一件として足す（両方残る。受け箱の依頼と同じ決まり）
+   *   消した一件 … 向こうが直していなければ外す
+   * 頭（印の無い地の文）は一件に分けられないので、呼ぶ側の三方 head3(b, mine, room) へ渡す。
+   */
+  function merge3(b, mine, room, day, head3) {
+    const cut = (s) => {
+      const l = parse(s).map((x) => ({ mark: x.mark, raw: chunkOf(s, x) }));
+      return { h: l.length && !l[0].mark ? l.shift().raw : "", l };
+    };
+    const B = cut(b), M = cut(mine), R = cut(room);
+    /* b の一件が相手のどれになったか：同じ字のもの、残りは同じ時刻の行のもの（上から順に）。 */
+    const pair = (X) => {
+      const hit = new Map(), used = new Set();
+      [(o, z) => o.raw === z.raw, (o, z) => o.mark === z.mark].forEach((ok) => B.l.forEach((o) => {
+        const z = hit.has(o) ? null : X.l.find((y) => !used.has(y) && ok(o, y));
+        if (z) { hit.set(o, z); used.add(z); }
+      }));
+      return hit;
+    };
+    const m = pair(M), r = pair(R), out = R.l.slice();
+    const put = (z) => {
+      if (out.some((y) => y.raw === z.raw)) return;
+      const t = whenOf(day, markOf(z.mark)), i = out.findIndex((y) => whenOf(day, markOf(y.mark)) > t);
+      out.splice(i < 0 ? out.length : i, 0, z);
+    };
+    B.l.forEach((o) => {
+      const x = m.get(o), y = r.get(o), still = !!y && y.raw === o.raw;
+      if (x && x.raw === o.raw) return;
+      if (!x) { if (still) out.splice(out.indexOf(y), 1); } else if (still) out[out.indexOf(y)] = x; else put(x);
+    });
+    const old = new Set(m.values());
+    M.l.forEach((z) => { if (!old.has(z)) put(z); });
+    const h = M.h === B.h ? R.h : R.h === B.h ? M.h : head3(B.h, M.h, R.h);
+    return [h, ...out.map((y) => y.raw)].filter(Boolean).join("\n\n");
+  }
+
   /* よかったこと（docs/thinking.md）：一件の中身の頭に見えない印 U+2063。字は本文のまま運ぶ
      （NFKC でも trim でも落ちない。古い版では印の見えない普通の一件）。コピー・書き出しの字にだけ
      「よかった：」を付ける（本文には書かない）。 */
@@ -158,5 +224,5 @@
   /** 開いたときの一件が、いまの本文の同じ場所にまだあるか。 */
   const still = (memo, item) => parse(memo).some((x) => x.start === item.start && x.mark === item.mark && x.text === item.text);
 
-  KN.diaryPosts = { TAG, GOOD, isGood, bare, outText, parse, markOf, mark, clean, add, swap, take, still, chunkOf, chunk, chunkAt };
+  KN.diaryPosts = { TAG, GOOD, isGood, bare, outText, parse, markOf, mark, clean, add, insert, merge3, swap, take, still, chunkOf, chunk, chunkAt };
 })();

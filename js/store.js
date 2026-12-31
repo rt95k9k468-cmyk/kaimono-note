@@ -1945,6 +1945,19 @@
     emit();
   }
 
+  /** ほかの端末の版を当てる（js/sync.js の対等の道）。当てたあと、開いたときと同じ整え（reconcile）を通す——版の違う端末から
+      届いた一件に欄が欠けていても、画面が落ちないように。丸ごとの入れ替えではないので、replacedN は進めない。 */
+  function absorb(mutator) {
+    if (replica || loadError) return false;
+    update((s) => {
+      mutator(s);
+      const r = reconcile(s);
+      Object.keys(s).forEach((k) => { if (!(k in r)) delete s[k]; });
+      Object.assign(s, r);
+    });
+    return true;
+  }
+
   function subscribe(fn) {
     listeners.add(fn);
     return () => listeners.delete(fn);
@@ -2398,13 +2411,17 @@
     return rec;
   }
 
+  /** いちばん上に足すときの並びの値。**ほかの行はずらさない**——ずらすと、一件足すたびに全部の行が直したことになり、
+      同期の部屋へ100件あまり送る。過去のやること（棚 todoPast に写す行。順番の値は古いまま）は数えない。 */
+  function topOrder(s) {
+    const cut = pastCutoff();
+    return s.todos.reduce((m, t) => (isPastTodo(t, cut) ? m : Math.min(m, (t.order || 0) - 1)), 0);
+  }
   function addTodo(args) {
     const rec = buildTodo(args);
     if (!rec) return null;
-    const cut = pastCutoff();
     update((s) => {
-      // 過去のやること（棚 todoPast に写す行）はずらさない（R26 の罠d。ずらすと全部を写し直す）。
-      s.todos.forEach((t) => { if (!isPastTodo(t, cut)) t.order = (t.order || 0) + 1; });
+      rec.order = topOrder(s);
       s.todos.unshift(rec);
     });
     return rec;
@@ -2526,10 +2543,9 @@
   function importGoogle(list, batch) {
     const recs = (list || []).map((x) => buildTodo({ ...x, gbatch: batch })).filter(Boolean);
     if (!recs.length) return 0;
-    const cut = pastCutoff();
     update((s) => {
-      s.todos.forEach((t) => { if (!isPastTodo(t, cut)) t.order = (t.order || 0) + recs.length; });
-      recs.forEach((r, i) => { r.order = i; });
+      const top = topOrder(s) - recs.length + 1;
+      recs.forEach((r, i) => { r.order = top + i; });
       s.todos.unshift(...recs);
     });
     return recs.length;
@@ -6005,7 +6021,11 @@
     // 守4：ほかの窓に譲ったときの読み直し（app.js の otherWindow）と、読み直したあとの一言。
     onYield: (fn) => { clashHook = fn; }, sayYield,
     yielded,
-    get, update, subscribe, reload, flush, saveNow, saveSoon: persist,
+    get, update, absorb, subscribe, reload, flush, saveNow, saveSoon: persist,
+    // まだ元に書いていない変更があるか（js/sync.js：書けていない記録は部屋へ送らない）。
+    pending: () => !!saveTimer,
+    // 戻したらどんな記録になるか（読むだけ。バックアップの形でなければ投げる）。
+    peek: (text) => readBackup(text).next,
     // 元（localStorage）に書く形の字数（日記の本文を外したあとは、外した形で）。
     liveChars: (o) => JSON.stringify(liveShape(o)).length,
     slimKeys: () => Object.keys(slimDefaults()),
@@ -6018,7 +6038,7 @@
     currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,
     addStore, addProduct, addItem, addPrice, setArchived,
     reorderProducts, sortProductsInCategory,
-    addTodo, buildTodo, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
+    addTodo, buildTodo, topOrder, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,

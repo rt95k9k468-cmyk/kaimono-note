@@ -89,7 +89,9 @@ const NOW = new Date(2026, 9, 15, 12, 30);   // 過去の線は 2026-09-15
     await save();
     const after = await page.evaluate(() => Object.fromEntries(KN.store.get().todos.map((x) => [x.id, x.order])));
     t.check("足しても過去の行の並びはずらさない", ["p1", "p2", "tr"].every((id) => after[id] === before[id]), JSON.stringify(after));
-    t.check("ほかの行はこれまでどおりずらす", ["rp", "op", "nd", "rc"].every((id) => after[id] === before[id] + 1), JSON.stringify(after));
+    const mine = Object.keys(after).filter((id) => !(id in before));
+    t.check("ほかの行もずらさず、足した一件がいちばん上（ずらすと同期の部屋へ全部を送る）", ["rp", "op", "nd", "rc"].every((id) => after[id] === before[id])
+      && mine.length === 1 && ["rp", "op", "nd", "rc"].every((id) => after[mine[0]] < after[id]), JSON.stringify(after));
   }
   await page.evaluate(() => KN.store.removeTodo("p2"));
   await save();
