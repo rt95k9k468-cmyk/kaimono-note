@@ -35,7 +35,7 @@ const OPS = [
   ["やること", "くり返しの題を直す", (S, x) => S.updateTodo(x.tr, { title: "直した題" })],
   ["やること", "手順を足す", (S, x) => S.setSubs(x.t1, [{ id: "s1", title: "手順1" }])],
   ["やること", "手順を済みにする", (S, x) => S.toggleSub(x.ts, x.sub, x.day)],
-  ["やること", "並べ替える", (S) => S.update((s) => { const a = s.todos.filter((t) => !t.done); const o = a[0].order; a[0].order = a[1].order + 10; a[1].order = o; })],
+  ["やること", "並べ替える", (S, x) => { const l = S.sortedTodos().filter((t) => !t.done && t.due === x.day && !t.time).map((t) => t.id); S.reorderTodos([l[3], l[0], l[1], l[2], ...l.slice(4)]); }],
   ["やること", "削除（単発）", (S, x) => S.removeTodo(x.t1)],
   ["やること", "削除（くり返し）", (S, x) => S.removeTodo(x.tr)],
   ["やること", "アーカイブ", (S, x) => S.archiveTodo(x.t1, true)],
@@ -301,6 +301,7 @@ const OPS = [
       const t0 = Date.now();
       await now(d);
       const z = await settle(5000);
+      if (name === "並べ替える") t.check("一つ運んで送るのは、動いた行だけ", d.log.slice(n0).reduce((a, l) => a + l.n, 0) === 4, JSON.stringify(d.log.slice(n0)));
       if (/^追加$/.test(name)) t.check("一件足して送るのは一件（並びの値をずらさない）", d.log.slice(n0).reduce((a, l) => a + l.n, 0) === 1, JSON.stringify(d.log.slice(n0)));
       if (!r && !z.left.length) { ok++; ms.push(Date.now() - t0); } else ng.push(`${seat}／${name}: ${r} ${z.left.join(",")}`);
     }

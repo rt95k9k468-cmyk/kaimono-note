@@ -6078,22 +6078,7 @@
         const ids = Array.prototype.map.call(box.children, (w) => w.dataset.todoId).filter(Boolean);
         const [moved] = ids.splice(from, 1);
         ids.splice(to, 0, moved);
-        store.update((s) => {
-          const inGroup = new Set(ids);
-          const slots = [];
-          s.todos.forEach((t, i) => { if (inGroup.has(t.id)) slots.push(i); });
-          const byId = new Map(s.todos.map((t) => [t.id, t]));
-          /* 持っているあいだに用事が消えていたら書かない（screen-list の並べ替えと同じ。数が食い違うと
-             用事が一つ消えて空が入り、下の order を書く所で落ちて、消えたまま次の保存に乗る）。 */
-          const want = ids.filter((id) => byId.has(id));
-          if (want.length !== slots.length) return;
-          want.forEach((id, k) => { s.todos[slots[k]] = byId.get(id); });
-          // The hand-order is what sorts within a day, so it has to be written
-          // down rather than left to the order of the array alone.
-          // 過去のやることはずらさない（store.addTodo と同じ。docs/storage.md の罠d）。
-          const cut = store.pastCutoff();
-          s.todos.forEach((t, i) => { if (!store.isPastTodo(t, cut)) t.order = i; });
-        });
+        store.reorderTodos(ids);
         haptic(12);
       },
 

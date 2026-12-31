@@ -2417,6 +2417,19 @@
     const cut = pastCutoff();
     return s.todos.reduce((m, t) => (isPastTodo(t, cut) ? m : Math.min(m, (t.order || 0) - 1)), 0);
   }
+  /** やることの手の並び（ids … 一つの群の行を、置いた順に）。一日の中は order で並ぶ。**この群の中で値を入れ替えるだけ**——全部を振り直すと、一つ運ぶ
+      たびに100件あまりが直したことになって同期の部屋へ送られ、ほかの日の並びまで、この端末の配列の順に変わる。過去のやることは触らない（docs/storage.md の罠d）。
+      持っているあいだに用事が消えていたら書かない（数が食い違うと用事が一つ消えて空が入り、消えたまま次の保存に乗る）。 */
+  function reorderTodos(ids) {
+    update((s) => {
+      const on = new Set(ids), slots = [], byId = new Map(s.todos.map((t) => [t.id, t])), want = ids.filter((id) => byId.has(id));
+      s.todos.forEach((t, i) => { if (on.has(t.id)) slots.push(i); });
+      if (want.length !== slots.length) return;
+      want.forEach((id, k) => { s.todos[slots[k]] = byId.get(id); });
+      const cut = pastCutoff(), rows = want.map((id) => byId.get(id)).filter((t) => !isPastTodo(t, cut)), vals = rows.map((t) => t.order || 0).sort((a, b) => a - b);
+      rows.forEach((t, i) => { if (i && vals[i] <= vals[i - 1]) vals[i] = vals[i - 1] + 1; t.order = vals[i]; });
+    });
+  }
   function addTodo(args) {
     const rec = buildTodo(args);
     if (!rec) return null;
@@ -6038,7 +6051,7 @@
     currentPrices, bestPrice, priceAt, taxRate, setTaxRate, lowestEver, lastPrice, setBoughtAt, setPriceDate,
     addStore, addProduct, addItem, addPrice, setArchived,
     reorderProducts, sortProductsInCategory,
-    addTodo, buildTodo, topOrder, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
+    addTodo, buildTodo, topOrder, reorderTodos, importGoogle, unimportGoogle, pastCutoff, pastDay, isPastTodo, todoOut, bringTodos, dietPastKinds, isPastDiet, dietOut, bringDiet, googleIds, googleBatches, getTodo, updateTodo, editRepeating, removeTodo, toggleTodo, skipTodo, setDoneTime, undoTrace, usualMinutes, todoTitles, sortedTodos, todosDue, rescheduleOverdue, inWeek, carriedToday, carryWeek, settleCarried, passedToday, settlePassed, nextDue, snapToRule,
     tripCount, tripTodo, planTrip, unplanTrip,
     setSubs, toggleSub, toggleSubSkip, subCount, subStatus,
     dayFeed, monthDigest,
