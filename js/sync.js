@@ -545,10 +545,10 @@
 
   async function call(method, path, body) {
     const ctl = typeof AbortController === "function" ? new AbortController() : null;
-    const cut = ctl ? setTimeout(() => ctl.abort(), CALL_WAIT) : 0;
+    const cut = ctl ? setTimeout(() => ctl.abort(), CALL_WAIT) : 0, token = meta.token;
     try {
       const headers = {};
-      if (meta.token) headers.Authorization = `Bearer ${meta.token}`;
+      if (token) headers.Authorization = `Bearer ${token}`;
       if (body) headers["Content-Type"] = "application/json";
       const res = await fetch(meta.url + path, {
         method, headers, body: body ? JSON.stringify(body) : undefined,
@@ -556,7 +556,8 @@
       });
       let b = null;
       try { b = await res.json(); } catch (_) { b = null; }
-      return { status: res.status, body: b || {} };
+      /* 外した・つなぎ直したあとに来た、前の鍵への「切られた」は、いまの鍵の話ではない。 */
+      return { status: res.status === 401 && token !== meta.token ? 0 : res.status, body: b || {} };
     } finally { clearTimeout(cut); }
   }
 
@@ -1749,16 +1750,19 @@
     if (reader && out.size && !(await writeTo([], drop))) return false;
     watch(null);
     while (peer() && running) await new Promise((r) => setTimeout(r, 30));
-    if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
     const keep = peer();   // 対等の端末は、前に合わせた中身と読んだ番号を残す：つなぎ直せば続きから、作り直した部屋なら合わせ直す（送り待ちは記録との比べで出る）
-    await run(["meta", "base", "out"], "readwrite", (t) => {
-      ["url", "token", "device", "joinedAt", "failSince", "checkDay", "checks", "trouble", "redo",
-        "seq", "n", "readRoom", "readAt", "take", "write", "blockAt", "seeding", ...(keep ? [] : ["room", "firstDone", "takeSeq", "held", "sentAt"])]
-        .forEach((k) => t.objectStore("meta").delete(k));
-      if (!keep) t.objectStore("base").clear();
-      t.objectStore("out").clear();
-    });
-    await load();
+    if (keep) running = true;   // 外し終えるまで回さない
+    try {
+      if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
+      await run(["meta", "base", "out"], "readwrite", (t) => {
+        ["url", "token", "device", "joinedAt", "failSince", "checkDay", "checks", "trouble", "redo",
+          "seq", "n", "readRoom", "readAt", "take", "write", "blockAt", "seeding", ...(keep ? [] : ["room", "firstDone", "takeSeq", "held", "sentAt"])]
+          .forEach((k) => t.objectStore("meta").delete(k));
+        if (!keep) t.objectStore("base").clear();
+        t.objectStore("out").clear();
+      });
+      await load();
+    } finally { if (keep) running = false; }
     seenVer = -1;
     shown.clear();
     ask = null;
