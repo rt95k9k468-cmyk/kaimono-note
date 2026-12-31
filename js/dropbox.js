@@ -380,6 +380,9 @@
   let dirty = false;
   let lastRev = "";
 
+  /* 写しの端末と、写しから替えてこの端末でも編集する端末（docs/sync.md 対2）：設定がどうあれ、控えを送る役にならない。 */
+  const guest = () => store.replica() || !!(KN.replica && KN.replica.guest());
+
   /* ---- 控えを送る端末は一台だけ（docs/notes-unify.md「守り」。ノートの同期の前に） ----
 
      ノートのために iPad・パソコンをつなぐと、記録の空に近い端末が kurashi-latest.json を
@@ -657,8 +660,8 @@
     if (!connected() || !cfg.appKey) return "off";
     clearTimeout(timer);
     timer = null;
-    /* 写しの端末（js/replica.js）は控えを送らない——記憶の state は iPhone の写し。ノートの画像だけ。 */
-    if (store.replica()) { dirty = false; await sendImages(); return "other"; }
+    /* 写しの端末（js/replica.js）は控えを送らない——記憶の state は iPhone の写し。ノートの画像だけ。この端末でも編集する端末も同じ（送るのは iPhone だけ）。 */
+    if (guest()) { dirty = false; await sendImages(); return "other"; }
     /* 記録が見当たらない日（backup.js）は、空に近い中身で kurashi-latest.json を
        上書きしてしまうので、戻すか「このまま始める」まで送りません。 */
     if (KN.backup && KN.backup.lost) {
@@ -902,7 +905,7 @@
 
   async function glance(force) {
     await recovered;
-    if (!connected() || !cfg.appKey || store.get().settings.glance !== true || store.replica()) return "off";
+    if (!connected() || !cfg.appKey || store.get().settings.glance !== true || guest()) return "off";
     if (store.isBlank(store.get())) return "empty";
     const now = new Date();
     const data = glanceData(now);
@@ -978,7 +981,7 @@
   async function inboxTake() {
     if (taking) return 0;
     await recovered;
-    if (!connected() || !cfg.appKey || store.get().settings.inboxPost === true || cfg.sender === false || store.replica()) return 0;
+    if (!connected() || !cfg.appKey || store.get().settings.inboxPost === true || cfg.sender === false || guest()) return 0;
     const todo = KN.screens && KN.screens.todo;
     if (!todo || !todo.weekAdd) return 0;
     taking = true;
@@ -1052,12 +1055,12 @@
       sent: cfg.sent || null,                                                   // { at, bytes } 最後に最新が届いた
       part: part && part.bytes ? { offset: part.offset || 0, size: part.bytes.length } : null,   // 送りかけの位置
       /* false … 控えはほかの端末が送っている（この端末はノートの画像だけ） */
-      sender: cfg.sender !== false,
+      sender: cfg.sender !== false && !guest(),
       /* 控えを送る役と決まった（主の一台。写しの端末の受け箱を取りこむ。js/desk-inbox.js） */
-      main: cfg.sender === true,
+      main: cfg.sender === true && !guest(),
       /* 送っていたのに、役を降りた（ほかの端末が kurashi-latest.json を置いた）。stepDown は error を消すので、
          降りたことは黙って残る——設定の頭に知らせる（settings-backup.js の senderAlert）。 */
-      stepped: connected() && !!cfg.lastAt && cfg.sender === false && !store.replica(),
+      stepped: connected() && !!cfg.lastAt && cfg.sender === false && !guest(),
       error: cfg.error || "",
       errorAt: cfg.errorAt || "",
       keep: KEEP,

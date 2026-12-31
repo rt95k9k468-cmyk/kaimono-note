@@ -882,7 +882,7 @@
   }
 
   /* ---- 通知・プライバシー ---- */
-  const notifyCan = () => !!(KN.notify && KN.notify.supported());
+  const notifyCan = () => !!(KN.notify && KN.notify.supported()) && !(KN.replica && KN.replica.guest());
   const badgeCan = () => !!(KN.app.appBadge && KN.app.appBadge.supported());
   /** 入口の値：オンのものだけ名前で。どちらも切ってあれば「オフ」。 */
   function privacyNow() {
@@ -909,7 +909,7 @@
     return [
       card(
         room ? navRow({ title: "端末間の同期", value: S.syncValue(), onTap: () => go("sync") }) : null,
-        navRow({
+        KN.replica && KN.replica.guest() ? null : navRow({
           title: "中継サーバー", value: KN.healthRelay && KN.healthRelay.configured() ? KN.healthRelay.host() : "未設定",
           onTap: () => go("relay"),
         })

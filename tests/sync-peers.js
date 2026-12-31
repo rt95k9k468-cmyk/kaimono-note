@@ -9,7 +9,9 @@
    - 送る途中で切れる・読み直し・作り直した部屋・巻き戻った部屋・消しすぎ（受ける側でも止める）・版の新しい端末の知らない棚・
      記録の一本だけが落ちて古い控えから戻した日
    - 照らす：三台ともずれ 0
-   引数で絞れる：node tests/sync-peers.js 操作 同時 切れる 作り直し（既定は全部） */
+   - 替える（対2）：写しの iPad を設定の「この端末でも編集」で。受け箱の残り・iPhone の控えとの違い・部屋に届かないなら始めず写しのまま、
+     件数と控えの名を言って訊く、やめれば何も変わらない、中継所と控えの送りは iPhone だけ、一押しで閲覧専用へ、写しをやめただけの端末は送らない
+   引数で絞れる：node tests/sync-peers.js 替える 操作 同時 切れる 作り直し（既定は全部） */
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { open, checker, fakeDropbox, ROOT } = require("./lib");
@@ -85,6 +87,7 @@ const OPS = [
   const { DatabaseSync } = require("node:sqlite");
   const { Room } = await import(pathToFileURL(path.join(ROOT, "sync", "room.mjs")).href);
   const devs = [], files = new Map(), uploads = [], errs = [];
+  files.revs = new Map();
   let db, core;
   /* 部屋。知らせは、つないでいる端末の WebSocket へ（worker.mjs と同じく、書いた端末にも届く）。 */
   const build = () => {
@@ -285,6 +288,137 @@ const OPS = [
   });
   t.check("その控えは、1年を過ぎても・容量で間引いても残る", pin.every((r) => r === "同期を始める前"), pin.join());
   t.check("知らせはどの端末でも受ける", devs.every((d) => d.sock), devs.map((d) => d.socks).join());
+
+  /* ---- 写しの iPad を替える（対2） ---- */
+  if (part("替える")) {
+    const D = await mk("写しの iPad", { width: 834, height: 1194 }, false);
+    devs.pop();   // 三台の突き合わせには数えない（写しに戻したり電波を切ったりする）。知らせは要るので下で足す
+    const three = devs.slice(), LIVE = "kaimono-note-v2", relay = [];
+    await D.page.context().route("https://relay.test.example/**", (r) => { relay.push(r.request().url()); return r.abort(); });
+    devs.push(D);
+    const ready = () => D.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().phase === "on" && KN.app && KN.app.activeScreen, null, { timeout: 15000 });
+    const own = () => D.run((k) => localStorage.getItem(k), LIVE);
+    const text = () => D.run(() => { const l = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return l.length ? l[l.length - 1].textContent : ""; });
+    const paper = async () => {
+      await D.run(async () => { KN.app.showScreen("settings"); await new Promise((r) => setTimeout(r, 500)); KN.settingsParts.go("sync"); await new Promise((r) => setTimeout(r, 500)); });
+      return text();
+    };
+    const press = (name) => D.page.locator("#screen-settings button.is-sw", { hasText: name }).last().click();
+    const dialog = async () => { await D.page.waitForSelector(".js-ok", { timeout: 15000 }); await sleep(300); return D.run(() => [...document.querySelectorAll(".sheet")].pop().textContent); };
+    const put = () => A.run(async () => { KN.store.saveNow(); await KN.sync.now(); await KN.dropbox.sync(); });
+    const row = (v) => D.run((n) => { const b = [...document.querySelectorAll("#screen-settings button.is-sw")].filter((q) => q.textContent.includes(n)).pop(); return b ? b.getAttribute("aria-checked") || b.getAttribute("aria-pressed") : null; }, v);
+
+    await D.run(() => {
+      const S = KN.store;
+      S.addTodo({ title: "写しの前からの用事", due: KN.util.todayKey() });
+      S.setDayLog("2024-06-06", { memo: "写しの前からの日記" });
+      S.update((s) => { s.settings.textSize = "xl"; s.settings.todoNotify = true; s.settings.glance = true; });
+      KN.healthRelay.setUrl("https://relay.test.example/h/abcdefgh");
+      S.saveNow();
+    });
+    await put();
+    await D.run(() => { KN.replica.enable(); });
+    await D.page.waitForFunction(() => window.KN && KN.replica && KN.replica.on() && KN.store.get().todos.length > 50, null, { timeout: 15000 });
+    await ready();
+    await pair(D);
+    await D.run(() => KN.store.update((s) => { s.settings.textSize = "l"; }));
+    const raw = await own(), h2 = head();
+    relay.length = 0;
+
+    /* 受け箱に残りがある */
+    const held = await D.run(() => { KN.deskInbox.put("todo", { todo: { id: "t-held1", title: "写しで足した用事", due: null, time: null } }); return KN.deskInbox.waiting(); });
+    const r1 = await D.run(() => KN.replica.ready().then(() => "", (e) => e.message));
+    t.check("替える：iPhone に取り込まれていない変更があれば始めない", held > 0 && /取り込まれていません/.test(r1) && await own() === raw, JSON.stringify([held, r1]));
+    const asks = await D.run(() => JSON.parse(localStorage.getItem("kn-desk-held")).map((h) => h.o));
+    await A.run((l) => KN.store.update((s) => { s.inboxSeen = s.inboxSeen || {}; l.forEach((o) => { KN.deskInbox.applyTo(s, o, () => true); s.inboxSeen[o.id] = Date.now(); }); }), asks);
+    await put();
+    /* iPhone の控えがまだ古い */
+    await A.run(() => { KN.store.addTodo({ title: "控えにまだ無い用事", due: KN.util.todayKey() }); KN.store.saveNow(); });
+    await A.run(() => KN.sync.now());
+    const r2 = await D.run(() => KN.replica.ready().then(() => null, (e) => [e.message, e.far]));
+    t.check("替える：件数か中身が iPhone の控えと違えば始めない（どの記録が何件か）", !!r2 && /一致していません/.test(r2[0]) && r2[1].todos === 1 && Object.keys(r2[1]).length === 1, JSON.stringify(r2));
+    /* 設定から：まだ始められない → もう一度 → 件数と控えの名 → やめる */
+    const page0 = await paper();
+    await press("この端末でも編集");
+    const no1 = await dialog();
+    await put();
+    await D.page.locator(".js-ok").last().click();
+    await D.page.waitForFunction(() => /入れ替えますか/.test(([...document.querySelectorAll(".sheet")].pop() || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    await sleep(300);
+    const yes1 = await dialog(), many = await A.run(() => KN.store.countsOf(KN.store.get()));
+    if (process.env.KN_SHOT) await D.page.screenshot({ path: `${process.env.KN_SHOT}/move.png` });
+    t.check("設定：違えばわけを言い、合えば iPhone とこの端末の件数・控えの名を言って訊く", /この端末でも編集/.test(page0) && /やること1件/.test(no1)
+      && yes1.includes(`やること${many.todos}件`) && yes1.includes(`日記${many.days}日`) && /日記1日・やること1件/.test(yes1) && /「同期を始める前」/.test(yes1), JSON.stringify([no1, yes1]));
+    await D.page.locator(".js-cancel").last().click();
+    await sleep(500);
+    t.check("やめれば何も変わらない（写しのまま・前からの記録・部屋）", await own() === raw && await D.run(() => KN.replica.on()) && !await D.run(() => localStorage.getItem("kn-move") || localStorage.getItem("kn-guest")), "");
+
+    /* 読み直したあと部屋に届かない：写しへ戻る */
+    D.off = true; if (D.sock) D.sock.close();
+    await D.run(() => { KN.replica.moveIn(); });
+    await D.page.waitForFunction(() => window.KN && KN.replica && KN.replica.on() && !localStorage.getItem("kn-move") && KN.store.get().todos.length > 50, null, { timeout: 30000 }).catch(() => {});
+    const f = await D.run(() => [KN.replica.on(), KN.replica.guest(), localStorage.getItem("kn-guest"), document.querySelector(".move-cover") ? 1 : 0, KN.store.get().settings.textSize]);
+    t.check("替える途中で部屋に届かなければ、記録に触れずに写しへ戻る", f[0] && !f[1] && !f[2] && !f[3] && f[4] === "l" && await own() === raw, JSON.stringify(f));
+    await ready();
+    D.off = false;
+
+    /* 替える */
+    const up0 = uploads.length, h3 = head();
+    await paper(); await press("この端末でも編集"); await dialog();
+    await D.page.locator(".js-ok").last().click();
+    await D.page.waitForFunction(() => window.KN && KN.replica && !KN.replica.on(), null, { timeout: 15000 });
+    const cover = await D.page.waitForFunction(() => !!document.querySelector(".move-cover"), null, { timeout: 5000 }).then(() => true, () => false);
+    if (cover && process.env.KN_SHOT) await D.page.screenshot({ path: `${process.env.KN_SHOT}/cover.png` }).catch(() => {});
+    const done = await D.page.waitForFunction(() => KN.sync && KN.sync.status().peer && !localStorage.getItem("kn-move") && !document.querySelector(".move-cover"), null, { timeout: 30000 }).then(() => true, () => false);
+    await now(D);
+    const z = await settle(12000, [A, D]);
+    const g = await D.run(async () => {
+      const h = KN.backup.list().filter((b) => b.reason === "同期を始める前").pop();
+      return { text: h ? await KN.backup.text(h.at) : "", now: JSON.stringify(KN.store.get()), size: KN.store.get().settings.textSize, guest: KN.replica.guest(), db: KN.dropbox.status(), st: KN.sync.status(), stale: KN.backup.offDeviceStale(), bell: KN.bell.active() };
+    });
+    t.check("替えると iPhone と同じ中身・並び（覆いの下で）。部屋へは何も送らない", cover && done && !z.left.length && head() === h3 && !g.st.ask, JSON.stringify([cover, done, z.left, h3, head(), g.st.ask]));
+    t.check("前からの記録は控え「同期を始める前」に丸ごと残る・設定は写しで使っていたもの", /写しの前からの用事/.test(g.text) && /写しの前からの日記/.test(g.text) && !/写しの前から/.test(g.now) && g.size === "l", JSON.stringify([!!g.text, g.size]));
+    await D.run(async () => { await KN.dropbox.sync(); await KN.healthRelay.pullNow(); await KN.bell.sync(); await KN.dropbox.glance(true); });
+    const p2 = await paper(), set = await D.run(() => KN.settingsParts.dropboxRows().filter(Boolean).map((n) => n.textContent).join("／"));
+    t.check("中継所・鳴らす・控えとウィジェットの送りは iPhone だけ（この端末に URL が残っていても）", g.guest && !relay.length && !g.db.main && !g.db.sender && !g.stale && !g.bell
+      && !uploads.slice(up0).some((q) => /kurashi-latest|glance/.test(q)) && !/この端末から送信|今すぐ送信|ウィジェット/.test(set), JSON.stringify([g.guest, relay.length, uploads.slice(up0), set.slice(0, 80)]));
+    t.check("設定：オンのまま見え、棚ごとの行や「最初のデータを送信」は出さない", await row("この端末でも編集") === "true" && !/サーバーから取り込む|サーバーに書き込む|最初のデータ/.test(p2), p2.slice(0, 120));
+    /* 全部の操作が通る（題と時刻を一緒に・人と行事・足す）。両方開いていれば2秒 */
+    await D.run((id) => { const S = KN.store; S.updateTodo(id, { title: "iPad で直した題", time: "11:30" }); S.social.add("people", { displayName: "見本 次郎" }); S.addTodo({ title: "iPad で足した用事", due: KN.util.todayKey() }); }, x.many[60]);
+    const got3 = await A.page.waitForFunction((id) => { const q = KN.store.getTodo(id); return q && q.title === "iPad で直した題" && q.time === "11:30" && KN.store.get().todos.some((w) => w.title === "iPad で足した用事") && JSON.stringify(KN.store.get().social.people).includes("見本 次郎"); }, x.many[60], { timeout: 5000 }).then(() => true, () => false);
+    t.check("写しでは通らなかった操作が iPhone へ届く", got3);
+
+    /* 閲覧専用へ：電波が無ければ訊く、あれば一押し */
+    drop(D);
+    await D.run((id) => { KN.store.updateTodo(id, { memo: "切れているあいだのメモ" }); }, x.many[61]);
+    const out1 = await D.run(() => KN.replica.moveOut());
+    t.check("送り切れていないうちは、黙って戻らない", out1 === false && await D.run(() => !KN.replica.on()));
+    await wake(D);
+    await paper(); await press("この端末でも編集");
+    const back = await D.page.waitForFunction(() => window.KN && KN.replica && KN.replica.on() && KN.sync && KN.sync.status().phase === "on" && KN.replica.from().room
+      && KN.store.get().todos.some((q) => q.title === "iPad で足した用事"), null, { timeout: 20000 }).then(() => true, () => false);
+    const b1 = await D.run((id) => [KN.store.getTodo(id).memo, KN.sync.status(), localStorage.getItem("kn-guest"), KN.store.get().settings.textSize], x.many[61]);
+    t.check("一押しで閲覧専用へ戻り、送った分も見える", back && b1[0] === "切れているあいだのメモ" && b1[1].reader && b1[1].copy && !b1[1].peer && !b1[1].out && !b1[2] && b1[3] === "l", JSON.stringify([back, b1[0], b1[1], b1[2]]));
+
+    /* 写しをやめただけの端末：前に合わせた覚えで送らない・「最初のデータを送信」も出さない */
+    const h4 = head();
+    await D.run(() => { KN.replica.disable(); });
+    await D.page.waitForFunction(() => window.KN && KN.replica && !KN.replica.on() && KN.sync && KN.sync.status().lock, null, { timeout: 15000 });
+    await D.run(() => KN.store.addTodo({ title: "写しをやめた端末だけの用事", due: KN.util.todayKey() }));
+    await now(D); await now(D);
+    const c1 = await st(D), p3 = await paper();
+    t.check("写しをやめただけの端末は何も送らず、「最初のデータを送信」も出さない", head() === h4 && !c1.ask && !c1.peer && /この端末でも編集/.test(p3) && !/最初のデータ/.test(p3), JSON.stringify([h4, head(), c1.ask, p3.slice(0, 80)]));
+    /* もう一度替える：そのあいだの記録も控えに残る */
+    await put();
+    const again = await D.run(() => KN.replica.ready().then(() => { KN.replica.moveIn(); return ""; }, (e) => e.message + JSON.stringify(e.far || "")));
+    const on2 = await D.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().peer && !document.querySelector(".move-cover"), null, { timeout: 30000 }).then(() => true, () => false);
+    await now(D);
+    const z5 = await settle(12000, [A, D]), l5 = await D.run(async () => Promise.all(KN.backup.list().filter((b) => b.reason === "同期を始める前").map((b) => KN.backup.text(b.at))));
+    t.check("もう一度替えても iPhone と同じ・そのあいだの記録も控えに", !again && on2 && !z5.left.length && l5.length >= 2 && l5.some((q) => /写しをやめた端末だけの用事/.test(q)) && l5.some((q) => /写しの前からの日記/.test(q)), JSON.stringify([again, on2, z5.left, l5.length]));
+    await D.browser.close();
+    devs.length = 0; devs.push(...three);
+    await settle();
+  }
 
   /* ---- 全操作 ---- */
   if (part("操作")) {

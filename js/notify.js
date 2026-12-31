@@ -113,6 +113,7 @@
    * four things to dismiss for one moment in the day.
    */
   function tick() {
+    if (KN.replica && KN.replica.guest()) return Promise.resolve(0);   // 鳴らすのは iPhone だけ（docs/sync.md 対2）
     if (!enabled() || blocked()) return Promise.resolve(0);
     if (KN.socialIo) KN.socialIo.ring(show);
     /* social の時刻つき予定も一緒に（同じ時刻に二通にしない）。 */

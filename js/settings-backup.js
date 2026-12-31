@@ -1102,7 +1102,8 @@
     }
     /* 写しの端末（docs/desk.md「段15」）。入れるのは控えを送っていない端末だけ。写しのあいだは送る・戻すを出さない。 */
     const rep = KN.replica;
-    const mirror = rep && (rep.on() || !s.sender) ? card(switchRow({
+    const guest = !!rep && rep.guest();   // この端末でも編集する端末（docs/sync.md 対2）：控え・ウィジェットは iPhone だけ。閲覧専用へ戻るのは同期の一枚から
+    const mirror = rep && (rep.on() || !s.sender) && !(guest && KN.sync && KN.sync.status().joined) ? card(switchRow({
       title: "iPhone のデータを表示", on: rep.on(), onTap: (v) => (v ? rep.enable() : rep.disable()),
     })) : null;
     /* 同期の部屋は連携から（前はここにも畳んだ入口があった。道は一つ）。 */
@@ -1141,6 +1142,7 @@
     /* Dropbox の使いみちは全部この一枚に：バックアップを送る・ノートの同期・小窓・職場PC。
        Dropbox から戻すは「バックアップ › 戻す」（戻す道を一か所に）。 */
     const notes = S.notesSyncRowList ? S.notesSyncRowList() : [];
+    if (guest) return [foot("バックアップは iPhone から送信しています。"), mirror, ...(notes.length ? [head("ノート"), card(...notes)] : []), card(cutRow())];
     return [
       card(send),
       foot(s.sender ? last + err : "バックアップは別の端末から送信しています。"),

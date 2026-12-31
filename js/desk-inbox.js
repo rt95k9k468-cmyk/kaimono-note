@@ -602,7 +602,7 @@
     return n;
   }
 
-  KN.deskInbox = { on: replica, put, send, lay, take, post, addTodo, addItem, valid, applyTo, insert, locate, edit };
+  KN.deskInbox = { on: replica, waiting: () => readHeld().length, put, send, lay, take, post, addTodo, addItem, valid, applyTo, insert, locate, edit };
 
   /* ---------------- 起動（KN.deskInbox を置いてから。写しの redraw が lay を引く） ---------------- */
 

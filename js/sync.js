@@ -1055,7 +1055,7 @@
   /** もう部屋へ送っている一台（iPhone）を対等の道へ／今までの道へ。記録には触れない。 */
   async function setPeer(on) {
     if (phase !== "on" || reader) throw say("この端末では使えません");
-    if (on && !meta.firstDone) throw say("先に最初のデータを送信してください");
+    if (on && (!meta.firstDone || meta.copy)) throw say("先に最初のデータを送信してください");
     /* 部屋の中身で始めた端末は、今までの道（この一台だけが書く前提で、ほかの端末の版の上に送る）では回さない。 */
     if (!on && meta.seeded) throw say("この端末の接続を解除してください");
     await alone();
@@ -1082,8 +1082,8 @@
     if (!lockHeld) throw say("ほかのウィンドウを閉じてから、もう一度お試しください");
     while (running) await new Promise((r) => setTimeout(r, 30));
   }
-  async function seedNow() {
-    if (!settled()) throw say("この端末のデータを読み込めていません");
+  /** 部屋を頭から開く：{ got, rows, recs … 記録の一件ずつ, turn … 並びの印 }。取れない・開けない・iPhone が入れていなければ投げる。 */
+  async function opened() {
     const got = await pullFrom(0);
     if (!got || got.ahead) throw say(meta.trouble === "who" ? "サーバーとの接続が解除されています" : "サーバーに接続できませんでした");
     let rows = null;
@@ -1096,14 +1096,41 @@
     }
     if (!rows) throw say("暗号化キーが Dropbox のものと一致しません");
     const mark = rows.find((c) => c.k === MARK), turn = rows.find((c) => c.k === ORDER), recs = rows.filter((c) => c !== mark && c !== turn);
-    if (!mark || !mark.d.includes("*")) throw say("先に iPhone で同期をオンにしてください");
-
-    /* この端末のものは残す：設定と、送らない欄（下ごしらえの字だけ。記録はまだ書かない）。 */
-    const own = store.get(), s = { schema: store.SCHEMA };
+    if (!mark || !mark.d.includes("*")) throw say("先に iPhone で「別の端末での編集を許可」をオンにしてください");
+    return { got, rows, recs, turn };
+  }
+  const formOf = (recs, turn) => {
+    const s = { schema: store.SCHEMA };
     putAll(s, recs.map((c) => ({ k: c.k, v: c.d })));
     arrange(s, turn && turn.d);
+    return s;
+  };
+  /** 始める前の下調べ：部屋の中身を、iPhone が Dropbox に置いた控え（text）と一件ずつ比べる。記録にも覚えにも書かない。
+      { s … 部屋の中身の形, far … 棚ごとの違う件数, n … その合計 }。両方をこの版の整え（reconcile）に通してから比べる（空の欄の有る無しは問わない）。 */
+  async function survey(text) {
+    if (phase !== "on" || !meta.token) throw say("先にこの端末を接続してください");
+    if (peer()) throw say("すでに始めています");
+    const { recs, turn } = await opened(), keep = unknown, s = store.peek(JSON.stringify(formOf(recs, turn)));
+    const flat = (x) => new Map([...shelvesOf(x)].flatMap(([sh, m]) => [...m].map(([key, v]) => [sh + "\n" + key, v])));
+    const a = flat(s), b = flat(store.peek(text)), far = {};
+    unknown = keep;
+    const alike = (v, w) => (isMap(v) && isMap(w) ? [...new Set([...Object.keys(v), ...Object.keys(w)])].every((f) => (blank(v[f]) && blank(w[f])) || same(v[f], w[f])) : same(v, w));
+    let n = 0;
+    new Set([...a.keys(), ...b.keys()]).forEach((k) => {
+      if (a.has(k) && b.has(k) && alike(a.get(k), b.get(k))) return;
+      far[pathOf(k)] = (far[pathOf(k)] || 0) + 1;
+      n++;
+    });
+    return { s, far, n };
+  }
+  async function seedNow() {
+    if (!settled()) throw say("この端末のデータを読み込めていません");
+    const { got, rows, recs, turn } = await opened();
+
+    /* この端末のものは残す：設定（写しから替えるなら、写しで使っていた設定）と、送らない欄（下ごしらえの字だけ。記録はまだ書かない）。 */
+    const own = store.get(), s = formOf(recs, turn), look = KN.replica && KN.replica.look ? KN.replica.look() : null;
     LOCAL.forEach((p) => {
-      const [a, b] = p.split("."), v = b ? (own[a] || {})[b] : own[a];
+      const [a, b] = p.split("."), v = p === "settings" && look ? { ...own.settings, ...look } : b ? (own[a] || {})[b] : own[a];
       if (v === undefined || ["schema", "todoOut", "dietOut"].includes(a)) return;
       if (b) (s[a] = s[a] || {})[b] = v; else s[a] = v;
     });
@@ -1139,7 +1166,7 @@
       const b = t.objectStore("base"), m = t.objectStore("meta");
       b.clear(); t.objectStore("out").clear();
       bs.forEach((r) => b.put(r));
-      ["seeding", "realign", "fork", "seq", "n", "readRoom", "readAt", "checkDay", "checks", "failSince", "take", "write"].forEach((k) => m.delete(k));
+      ["seeding", "realign", "fork", "seq", "n", "readRoom", "readAt", "checkDay", "checks", "failSince", "take", "write", "copy"].forEach((k) => m.delete(k));
       Object.keys(put).forEach((k) => m.put({ k, v: put[k] }));
     });
     await load();
@@ -1463,6 +1490,7 @@
     try {
       if (reader) await lockRead(push);   // 読む（load）と重ねない：返事が古い入れ物に当たる
       else if (meta.seeding) await seedNow();   // 始める途中で閉じた：続きから
+      else if (meta.copy) { /* 写しをやめただけの端末：部屋には iPhone の中身が居る。「最初のデータを送信」を出さず、seed() まで待つ */ }
       else {
         const stuck = peer() && inFlight();
         if ((await keyOut(), await take()) && await compare()) {
@@ -1512,12 +1540,26 @@
     });
   }
 
+  /* 写しとして開いた端末の印（copy）。書いていた端末が写しに戻ったなら、その覚え（前に合わせた中身・番号）も捨てる
+     ——残すと、写しの読んだ中身を元に、隠れていた前の記録を「直した」と送ってしまう。 */
+  async function copied() {
+    if (!meta.peer && !meta.firstDone) { if (meta.token && !meta.copy) await putMeta({ copy: true }); return; }
+    const keep = ["url", "token", "device", "room", "joinedAt", "key", "keyOut", "setup", "trouble"];
+    await run(["base", "out", "meta"], "readwrite", (t) => {
+      const m = t.objectStore("meta");
+      t.objectStore("base").clear(); t.objectStore("out").clear();
+      Object.keys(meta).filter((k) => !keep.includes(k)).forEach((k) => m.delete(k));
+      m.put({ k: "copy", v: true });
+    });
+    await load();
+  }
+
   async function start() {
     if (phase !== "idle") return;
     if (!window.indexedDB || !window.crypto || !crypto.subtle) { phase = "off"; return; }
     reader = store.replica();
     phase = "loading";
-    try { await load(); phase = "on"; } catch (_) { phase = "off"; tell(); return; }
+    try { await load(); if (reader) await copied(); phase = "on"; } catch (_) { phase = "off"; tell(); return; }
     /* 古い版で止まっていた：開き直した今の版で、もう一度確かめる（まだ古ければ部屋がまた断る）。 */
     if (meta.trouble === "old") await putMeta({ trouble: undefined }).catch(() => {});
     if (!reader) begin();
@@ -1725,7 +1767,7 @@
       const why = r.body.why;
       throw new Error(why === "code" ? "合言葉が一致しません" : why === "wait" ? "しばらく待ってから、もう一度お試しください" : why === "old" ? "アプリのバージョンが古くなっています" : "接続できませんでした");
     }
-    await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined,
+    await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined, copy: reader || undefined,
       ...(peer() && was !== r.body.room ? { realign: true, fork: true } : {}) });   // 作り直した部屋：三方で合わせ直してから。同じ部屋なら続きから
     if (reader) { tell(); return true; }
     begin();
@@ -1772,7 +1814,7 @@
       if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
       await run(["meta", "base", "out"], "readwrite", (t) => {
         ["url", "token", "device", "joinedAt", "failSince", "checkDay", "checks", "trouble", "redo",
-          "seq", "n", "readRoom", "readAt", "take", "write", "blockAt", "seeding", ...(keep ? [] : ["room", "firstDone", "takeSeq", "held", "sentAt"])]
+          "seq", "n", "readRoom", "readAt", "take", "write", "blockAt", "seeding", "copy", ...(keep ? [] : ["room", "firstDone", "takeSeq", "held", "sentAt"])]
           .forEach((k) => t.objectStore("meta").delete(k));
         if (!keep) t.objectStore("base").clear();
         t.objectStore("out").clear();
@@ -1784,6 +1826,21 @@
     ask = null;
     tell();
     return true;
+  }
+
+  const turnNow = async () => {
+    clearTimeout(timer);
+    while (running) await new Promise((r) => setTimeout(r, 30));
+    return round();
+  };
+  /** 手元の直しを部屋へ送り切る（写しへ戻る前）。切り残しがあれば false。 */
+  async function drain() {
+    for (let i = 0; i < 6; i++) {
+      store.saveNow();
+      await turnNow();
+      if (!out.size && !ask && !meta.trouble && !(meta.held || []).length && !store.pending() && seenVer === store.version()) return true;
+    }
+    return false;
   }
 
   /** 困ったときだけ（歯車の点）：切られた who・古い版 old・鍵が二つ key・ほかの端末の版を待つ over・品物の無い一件 held・送れないまま stale・照らしてずれ far。 */
@@ -1807,19 +1864,15 @@
       live, sentAt: meta.sentAt || 0, checks: (meta.checks || []).slice(), keyOut: !!meta.keyOut, firstDone: !!meta.firstDone,
       redo: meta.redo || 0, take: [...takes()], held: (meta.held || []).length, write: (meta.write || []).slice(), writable: marks(),
       over: [...new Set([...out.values()].filter((e) => e.wait > e.base).map((e) => e.shelf))],
-      peer: peer(), seeded: !!meta.seeded, seeding: !!meta.seeding, linked,
+      peer: peer(), seeded: !!meta.seeded, seeding: !!meta.seeding, copy: !!meta.copy, linked,
     };
   }
   function tell() { listeners.forEach((fn) => { try { fn(); } catch (_) { /* 聞き手の失敗は回すほうへ持ちこまない */ } }); }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   KN.sync = {
-    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, SCHEMA,
+    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, survey, drain, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
-    shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: async () => {
-      clearTimeout(timer);
-      while (running) await new Promise((r) => setTimeout(r, 30));
-      return round();
-    },
+    shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: turnNow,
   };
 })();

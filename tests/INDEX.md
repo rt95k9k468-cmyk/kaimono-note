@@ -209,7 +209,7 @@
 | `mouse-back.js` | マウスの「戻る」ボタン（js/keys.js）：Esc と同じ一歩——やることの紙を閉じる・設定は一枚もどり根で前の席… |
 | `sync-room.js` | 3台の同期 段1（docs/sync.md）：sync/room.test.mjs を門から回す——偽の部屋（node… |
 | `sync-device.js` | 3台の同期 段2・3（docs/sync.md・js/sync.js）：偽の部屋（本物の room.mjs を nod… |
-| `sync-peers.js` | 3台を対等に（docs/sync.md 対1）：全操作・同時・切れる・作り直し。偽の部屋で三つの窓。 |
+| `sync-peers.js` | 3台を対等に（docs/sync.md 対1・対2）：全操作・同時・切れる・作り直し・写しから替える。 |
 | `settings-map.js` | 設定の 入口 → 中身（2026年11月5日）：九つの入口がどの歯車からも同じ並び・既定でない値が移した先の一枚で読め… |
 | `one-screen.js` | 一度だけ描く決まり三つ（design-review 12節・2026年11月7日）：393×852で開いたところ——①… |
 | `attire.js` | 刷り色（曜日が既定）と紙の色五つ、字と図の濃さ、前の値の読み替え。 |

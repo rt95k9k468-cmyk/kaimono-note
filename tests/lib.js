@@ -277,8 +277,10 @@ async function fakeDropbox(on, files, uploads) {
     };
   });
   const text = (req) => { const b = req.postDataBuffer(); return b ? b.toString("utf8") : ""; };
-  const revs = new Map();
-  let n = 0;
+  /* files.revs を渡せば、同じ files を分け合う端末どうしで版も一つ（ほかの端末が置いたのが、版の違いで分かる）。 */
+  const revs = files.revs || new Map();
+  let own = 0;
+  const next = () => (files.revs ? `r${(files.n = (files.n || 0) + 1)}` : `r${++own}`);
   const json = (route, status, obj) => route.fulfill({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(obj) });
   await on.route(/https:\/\/(api|content|notify)\.dropboxapi\.com\/.*/, async (route) => {
     const req = route.request();
@@ -295,7 +297,7 @@ async function fakeDropbox(on, files, uploads) {
       if (arg.mode && arg.mode[".tag"] === "update" && revs.get(arg.path) !== arg.mode.update) return json(route, 409, { error_summary: "path/conflict/file/.." });
       files.set(arg.path, unzText(req.postDataBuffer()));
       uploads.push(arg.path);
-      revs.set(arg.path, `r${++n}`);
+      revs.set(arg.path, next());
       return json(route, 200, { name: arg.path.split("/").pop(), rev: revs.get(arg.path) });
     }
     if (u.pathname === "/2/files/list_folder") {
@@ -306,7 +308,7 @@ async function fakeDropbox(on, files, uploads) {
     if (u.pathname === "/2/files/get_metadata") {
       const { path } = JSON.parse(text(req));
       if (!files.has(path)) return json(route, 409, { error_summary: "path/not_found/.." });
-      if (!revs.has(path)) revs.set(path, `r${++n}`);
+      if (!revs.has(path)) revs.set(path, next());
       return json(route, 200, { ".tag": "file", name: path.slice(1), rev: revs.get(path), server_modified: "2026-10-31T03:00:00Z", size: files.get(path).length });
     }
     if (u.pathname === "/2/files/download") {

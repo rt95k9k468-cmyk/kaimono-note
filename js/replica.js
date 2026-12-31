@@ -17,6 +17,8 @@
    - 段3（docs/sync.md）：出どころを部屋に（FROM が "room" で、部屋につないであるときだけ。既定は切ったまま）。
      Dropbox の控えは戻る先と inboxSeen（受け箱の重ねを外す印。部屋には無い欄）・並びの目安に使う。取れない・
      鍵が無い・作り直されたときは Dropbox の写しへ黙って戻る。紙が開いているあいだは当てず、15秒おきに待つ。
+   - 対2（docs/sync.md「対等にする」）：この端末でも編集する（写しをやめて、部屋の中身で始める）・閲覧専用へ戻る。
+     下の「この端末でも編集」。始められなければ写しへ戻す。
    ========================================================= */
 (function () {
   "use strict";
@@ -31,7 +33,12 @@
   const WAIT_SHEET = 15000;
   const DAY = 86400000;
   const STUCK = 3;     // 送れないまま3日（backup.js の REMIND_STUCK_DAYS・notes-sync の STUCK）と同じ
+  const MOVE = "kn-move";     // 写しから替える途中（"1"。読み直しをまたぐ）
+  const GUEST = "kn-guest";   // 部屋の中身で始めた、iPhone でない端末（"1"）：中継所・鳴らす・控えを送るのは iPhone だけ
+  const WHY = "kn-move-why";  // 始められなかったわけ（読み直したあとの一言。sessionStorage）
+  const mine = (k) => { try { return localStorage.getItem(k) === "1"; } catch (_) { return false; } };
   const on = store.replica();
+  const moving = !on && mine(MOVE), guest = !on && mine(GUEST);
   const listeners = new Set();
   let info = null;     // { rev, at }（at は Dropbox に置かれた時刻）
   let text0 = "";      // いま見せている控えの字（足した依頼を重ね直すため）
@@ -51,11 +58,12 @@
   }
 
   /* 入れる・切る。どちらも読み直して始め直す（記録には触れない。切れば前からの記録のまま開く）。
-     設定は印に残す（次に入れたときのため）。 */
-  function setOn(v) {
+     設定は印に残す（次に入れたときのため）。編集していた端末は、いまの設定を持っていく。 */
+  function setOn(v, now) {
     const cur = readMark();
-    const settings = (cur && cur.settings) || store.get().settings;
+    const settings = now || (on && store.get().settings) || (cur && cur.settings) || store.get().settings;   // 写しのあいだは記憶のほうが新しい（印へはあとから書く）
     localStorage.setItem(store.REPLICA_KEY, JSON.stringify({ on: !!v, settings }));
+    if (v) unmark();
     try { if (v) localStorage.setItem(OK_KEY, new Date().toISOString()); else localStorage.removeItem(OK_KEY); } catch (_) { /* 印が無くても動く */ }
     const gone = !v && KN.idb && KN.idb.available()
       ? KN.idb.run(["meta"], "readwrite", (t) => { t.objectStore("meta").delete(META); }).catch(() => {})
@@ -64,6 +72,92 @@
     Promise.race([Promise.all([gone, notes]).catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))])
       .then(() => (KN.app && KN.app.reloadHere ? KN.app.reloadHere() : location.reload()));
   }
+
+  function unmark() { [MOVE, GUEST].forEach((k) => { try { localStorage.removeItem(k); } catch (_) { /* 次に */ } }); }
+
+  /* ---- この端末でも編集（docs/sync.md 対2） ----
+     ready（合うかを見て、件数を返す。何も書かない）→ 設定が件数と控えの名を言って訊く → moveIn（印を置いて読み直す）→
+     move（覆いの下で KN.sync.seed()：控え「同期を始める前」→ 部屋の中身。だめなら写しへ戻す）。戻るのは moveOut。 */
+  const say = (m) => new Error(m);
+  const nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  /** iPhone が Dropbox に置いた今の控えの字。 */
+  async function latest() {
+    const db = KN.dropbox && KN.dropbox.api;
+    try {
+      if (db && await db.ready()) {
+        const d = await db.call(db.CONTENT, "/2/files/download", { arg: { path: LATEST }, raw: true });
+        if (d.res.ok) return await KN.dropbox.unpack(await d.res.arrayBuffer());
+      }
+    } catch (_) { /* 下で言う */ }
+    throw say("Dropbox から iPhone のバックアップを読み込めませんでした");
+  }
+
+  /** 始めてよいか：受け箱と送り待ちが空・部屋の中身が iPhone の控えと一件も違わない。よければ { room, own }（件数。own は隠れている前からの記録、無ければ null）。
+      だめなら、わけを投げる（far … 棚ごとの違う件数）。 */
+  async function ready() {
+    const I = KN.deskInbox, sync = KN.sync;
+    if (on) {
+      if (I) await I.send();
+      await refresh();
+      if (sync.status().out) await sync.now();
+    }
+    if ((I && I.waiting()) || (on && sync.status().out)) throw say("この端末での変更が、まだ iPhone に取り込まれていません。iPhone でアプリを開いてください");
+    const { s, far, n } = await sync.survey(await latest());
+    if (n) throw Object.assign(say("サーバーと iPhone のバックアップが一致していません"), { far });
+    let raw = null;
+    try { raw = localStorage.getItem(store.KEY); } catch (_) { throw say("この端末のデータを読み込めていません"); }
+    const own = raw ? store.countsOf(store.peek(raw)) : null;
+    return { room: store.countsOf(s), own: own && Object.values(own).some(Boolean) ? own : null };
+  }
+
+  function moveIn() {
+    localStorage.setItem(MOVE, "1");
+    if (!/iPhone/.test(navigator.userAgent || "")) localStorage.setItem(GUEST, "1");
+    setOn(false);
+  }
+
+  /** 写しで使っていた設定（替える途中だけ。seed が引く）。 */
+  const lookOf = () => { const m = moving ? readMark() : null; return (m && m.settings) || null; };
+
+  async function move() {
+    const el = KN.util.node(KN.util.html`<div class="move-cover" role="status"><p>iPhone のデータを読み込んでいます</p></div>`);
+    document.body.appendChild(el);
+    try {
+      const st = () => KN.sync.status(), t0 = Date.now();
+      while (!KN.sync || /^(idle|loading)$/.test(st().phase)) { if (Date.now() - t0 > 30000) throw say("この端末では使えません"); await nap(100); }
+      /* 起動の突き合わせが済んで、この窓が回す役になるまで。ほかの窓が終えたら、読み直して合わせる。 */
+      while (!st().lock) {
+        if (!mine(MOVE)) { reload(); return; }
+        if (!st().joined || st().phase === "off" || Date.now() - t0 > 60000) throw say("ほかのウィンドウを閉じてから、もう一度お試しください");
+        await nap(100);
+      }
+      if (!st().seeded) await KN.sync.seed().catch((err) => { if (!st().seeded) throw err; });   // 途中で閉じた続きは、同期の側が先に始めていることがある
+    } catch (err) {
+      try { sessionStorage.setItem(WHY, (err && err.message) || "始められませんでした"); } catch (_) { /* 言えなくても戻す */ }
+      setOn(true);
+      return;
+    }
+    try { localStorage.removeItem(MOVE); } catch (_) { /* 次に開いたとき、seeded を見て外す */ }
+    el.remove();
+    if (KN.ui) KN.ui.toast("この端末でも編集できるようになりました");
+  }
+
+  /** 閲覧専用へ戻る。送り切れなければ false（force … 切り残しがあっても戻る。記録はこの端末に残る）。 */
+  async function moveOut(force) {
+    if (!(await KN.sync.drain()) && !force) return false;
+    try { localStorage.setItem(FROM, "room"); } catch (_) { /* Dropbox の写しから */ }   // iPhone の控えには、この端末で足した分がまだ無いことがある
+    setOn(true, store.get().settings);
+    return true;
+  }
+  const reload = () => (KN.app && KN.app.reloadHere ? KN.app.reloadHere() : location.reload());
+
+  /* ほかの窓が写しを入れた・切った：この窓も同じ側で開き直す（前の側のまま書くと、同期の覚えを二つの窓が別々に進める）。 */
+  window.addEventListener("storage", (e) => {
+    if (e.key !== store.REPLICA_KEY) return;
+    const m = readMark();
+    if (!!(m && m.on === true) !== on) reload();
+  });
 
   /* 足した依頼（js/desk-inbox.js）を写しの上に重ねて見せる。 */
   function show(text, n) {
@@ -145,11 +239,18 @@
 
   /* ---- 写しのあいだ、記録まわりの口を動かないものに ---- */
 
+  const done = () => Promise.resolve(), nop = () => {};
+  const put = (M, over) => { if (M) Object.assign(M, over); };
+  /* 中継所を見に行く・鳴らす・端末の外の控えの見張りは iPhone だけ（写しの端末も、この端末でも編集する端末も）。 */
+  function holdPhone() {
+    const off = () => Promise.resolve({ ok: false, off: true, error: "この操作は iPhone で行ってください", added: 0, updated: 0, skipped: 0 });
+    put(KN.healthRelay, { watch: nop, pull: off, pullAndImport: off, pullNow: off, takeInbox: off });
+    put(KN.bell, { init: nop, sync: done, flush: nop, start: done, absorb: done, noteRung: nop, available: () => false, active: () => false });
+    put(KN.backup, { offDeviceStale: () => null, exportDue: () => false });
+  }
+
   function hold() {
-    const done = () => Promise.resolve();
-    const nop = () => {};
     const no = () => Promise.reject(new Error("この操作は iPhone で行ってください"));
-    const put = (M, over) => { if (M) Object.assign(M, over); };
     put(KN.liveIdb, { start: done, ready: done, afterWrite: nop, note: nop, flush: done });
     const shelf = {
       start: done, ready: done, settled: () => true, retry: nop, afterWrite: nop, reloaded: nop,
@@ -161,14 +262,11 @@
     put(KN.dietPast, shelf);
     /* この端末は控えを送らないので、端末の外の控えの見張り（歯車の点）は写しの trouble が受け持つ。 */
     put(KN.backup, {
-      offDeviceStale: () => null, exportDue: () => false,
       init: nop, ready: done, snapshot: done, take: done, maybeDaily: done, maybeHourly: done, maybeEvery: done,
       prune: done, restore: no, clear: no, markExported: nop, settleLost: nop, mergeNotes: no,
       lost: () => null, doubt: () => null, checked: done,
     });
-    const off = () => Promise.resolve({ ok: false, off: true, error: "この操作は iPhone で行ってください", added: 0, updated: 0, skipped: 0 });
-    put(KN.healthRelay, { watch: nop, pull: off, pullAndImport: off, pullNow: off, takeInbox: off });
-    put(KN.bell, { init: nop, sync: done, flush: nop, start: done, absorb: nop, noteRung: nop, active: () => false });
+    holdPhone();
     put(KN.notify, { init: nop, tick: nop });
   }
 
@@ -272,13 +370,13 @@
     if (!r || !r.state || !wantRoom()) { back(); return false; }
     roomLast = r.state;
     roomN = r.n || 0;
-    return put();
+    return paste();
   }
   /* 紙が開いているあいだは当てない（打っている一件が描き直しで動かないように）。閉じてから。 */
-  function put() {
+  function paste() {
     clearTimeout(sheetTimer);
     if (!roomLast) return false;
-    if (KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen()) { sheetTimer = setTimeout(put, WAIT_SHEET); return false; }
+    if (KN.ui && KN.ui.sheetsOpen && KN.ui.sheetsOpen()) { sheetTimer = setTimeout(paste, WAIT_SHEET); return false; }
     const text = compose(roomLast);
     if (fromRoom && text === text0) { n0 = roomN; return false; }
     try { show(text, roomN); } catch (err) { console.warn("replica room not shown", err); back(); return false; }
@@ -306,16 +404,25 @@
   }
   function fromOn() { try { return localStorage.getItem(FROM) === "room"; } catch (_) { return false; } }
 
-  if (on) { hold(); start(); }
+  if (on) {
+    hold();
+    start();
+    unmark();
+    try {
+      const why = sessionStorage.getItem(WHY);
+      if (why) { sessionStorage.removeItem(WHY); setTimeout(() => { if (KN.ui) KN.ui.toast(why); }, 800); }
+    } catch (_) { /* 言えないだけ */ }
+  } else if (guest) holdPhone();
+  if (moving) move();
 
   KN.replica = {
-    on: () => on,
+    on: () => on, guest: () => guest, ready, moveIn, moveOut, look: lookOf,
     /** 写しの元が Dropbox に置かれた時刻（ISO。まだ無ければ ""）。 */
     at: () => (info && info.at) || "",
     trouble,
     /** 出どころ：部屋を望むか・いま部屋の中身を見せているか。 */
     from: () => ({ want: fromOn(), room: fromRoom }), setFrom, room,
     refresh, redraw, onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-    enable: () => setOn(true), disable: () => setOn(false),
+    enable: () => setOn(true, guest ? store.get().settings : null), disable: () => setOn(false),
   };
 })();

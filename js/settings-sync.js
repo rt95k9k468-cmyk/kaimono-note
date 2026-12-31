@@ -47,11 +47,59 @@
     return st.trouble ? "!" : st.ask ? "確認待ち" : "接続中";
   }
 
+  /* この端末でも編集（写しをやめて、部屋の中身で始める。docs/sync.md 対2）。入れ替える前に、件数と控えの取り方を言って訊く。 */
+  const KIND = { "archive.days": "日記", "archive.entries": "積み上げ", todos: "やること", items: "買うもの", products: "商品", stores: "店", categories: "分類" };
+  const kindOf = (path) => KIND[path] || (/^diet\./.test(path) ? "からだ" : /^social\./.test(path) ? "人と行事" : "その他");
+  const countLine = (c) => [["日記", c.days, "日"], ["やること", c.todos, "件"], ["買うもの", c.items, "件"], ["商品", c.products, "件"], ["店", c.stores, "件"],
+    ["積み上げ", c.entries, "件"], ["からだ", c.diet, "件"], ["人と行事", c.social, "件"]].filter((x) => x[1]).map(([w, n, u]) => `${w}${n.toLocaleString("ja-JP")}${u}`).join("・");
+  let trying = false;
+  async function editHere() {
+    if (trying) return;
+    trying = true;
+    try {
+      for (;;) {
+        KN.ui.toast("iPhone のデータと照合しています");
+        let got = null, err = null;
+        try { got = await KN.replica.ready(); } catch (e) { err = e; }
+        if (got) {
+          const ok = await KN.ui.confirm({
+            title: "この端末のデータを入れ替えますか？",
+            message: html`<b>iPhone のデータ</b><br>${countLine(got.room)}<br><br>${got.own
+              ? html`<b>この端末の以前のデータ</b><br>${countLine(got.own)}<br>入れ替える前に、この端末の自動バックアップに「同期を始める前」として保存します。自動では削除されません。`
+              : "この端末に以前のデータはありません。"}`,
+            okLabel: "入れ替える",
+          });
+          if (ok) KN.replica.moveIn();
+          return;
+        }
+        const by = new Map();
+        Object.entries(err.far || {}).forEach(([p, n]) => by.set(kindOf(p), (by.get(kindOf(p)) || 0) + n));
+        const again = await KN.ui.confirm({
+          title: "まだ始められません",
+          message: by.size ? html`iPhone と一致しないデータ：${[...by].map(([w, n]) => `${w}${n}件`).join("・")}<br>iPhone でアプリを開き、3分ほど待ってください。` : `${err.message}。`,
+          okLabel: "もう一度試す",
+        });
+        if (!again) return;
+      }
+    } finally { trying = false; }
+  }
+  /** 閲覧専用へ戻る。送り切れていれば、訊かずに。 */
+  async function viewOnly() {
+    if (trying) return;
+    trying = true;
+    try {
+      if (await KN.replica.moveOut()) return;
+      const ok = await KN.ui.confirm({ title: "未送信の変更があります", message: "このまま閲覧専用に戻すと、未送信の変更は iPhone に届きません。この端末には残ります。", okLabel: "戻す", danger: true });
+      if (ok) await KN.replica.moveOut(true);
+    } finally { trying = false; }
+  }
+  const editRow = (on) => card(switchRow({ title: "この端末でも編集", on, onTap: (v) => (v ? editHere() : viewOnly()).then(render, render) }));
+
   function syncRows() {
     const sync = KN.sync;
     const st = sync.status();
     if (st.phase === "off") return [foot("この端末では使えません。")];
-    if (st.reader) return readerRows(st);
+    if (st.reader || (!st.joined && KN.replica && KN.replica.guest())) return readerRows(st);
     if (!st.joined) {
       return [
         fieldCard({
@@ -92,7 +140,13 @@
         }).then((ok) => { if (ok) sync.go(); }),
       })));
     }
-    if (!st.peer) rows.push(card(...SHELVES.map((n) => switchRow({
+    if (st.seeded || st.copy) rows.push(editRow(st.seeded));
+    else if (st.firstDone) rows.push(card(switchRow({
+      title: "別の端末での編集を許可", on: st.peer,
+      onTap: (v) => Promise.resolve(v || KN.ui.confirm({ title: "別の端末での編集を停止しますか？", message: "先に、別の端末で「この端末でも編集」をオフにしてください。", okLabel: "停止", danger: true }))
+        .then((ok) => ok && sync.setPeer(v)).catch((e) => KN.ui.toast(e.message)).then(render, render),
+    })));
+    if (!st.peer && !st.copy) rows.push(card(...SHELVES.map((n) => switchRow({
       title: `${NAME[n]}をサーバーから取り込む`, on: st.take.includes(n),
       onTap: (v) => Promise.resolve(v || KN.ui.confirm({ title: "サーバーからの取り込みを停止しますか？", message: "まだ取り込んでいないデータは削除されます。", okLabel: "停止", danger: true }))
         .then((ok) => ok && sync.takeFrom(v ? [...st.take, n] : st.take.filter((x) => x !== n))).then(render, render),
@@ -138,6 +192,7 @@
     }
     const rows = [];
     if (st.trouble) rows.push(card(navRow({ ico: "download", tint: TINT.warn, title: TROUBLE[st.trouble], alert: true, act: true, onTap: () => FIX[st.trouble] && FIX[st.trouble]().then(render, render) })));
+    if (rep) rows.push(editRow(false));
     if (rep) rows.push(card(switchRow({ title: "サーバーから読み込む", on: rep.from().want, onTap: (v) => rep.setFrom(v).then(render, render) })));
     const ws = SHELVES.filter((n) => st.writable.includes(n) || st.write.includes(n));
     if (rep && rep.from().want && ws.length) {

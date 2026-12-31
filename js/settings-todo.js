@@ -160,7 +160,7 @@
        だけ書くと「19:30 に鳴る」と読まれますが、アプリを閉じているあいだは
        鳴りません。そこを言うかどうかが、機能と、黙って裏切るものの差です。 */
     const notify = KN.notify;
-    const canNotify = notify && notify.supported();
+    const canNotify = notify && notify.supported() && !(KN.replica && KN.replica.guest());   // 鳴らすのは iPhone だけ（docs/sync.md 対2）
     const notifyOn = canNotify && notify.enabled();
     const notifyBlocked = canNotify && notifyOn && notify.blocked();
     const bellCan = canNotify && !!KN.bell && KN.bell.available();
