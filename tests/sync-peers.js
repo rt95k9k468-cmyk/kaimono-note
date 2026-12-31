@@ -544,7 +544,12 @@ const OPS = [
   if (part("作り直し")) {
     await settle();
     /* 巻き戻し：部屋だけが少し前の姿に戻る（端末の鍵はそのまま）。端末のほうが新しいので、端末の中身へ戻す。 */
-    const TABLES = ["meta", "rec", "log", "ops"], back = TABLES.map((n) => rows(`SELECT * FROM ${n}`));
+    const TABLES = ["meta", "rec", "log", "ops"], keep = () => TABLES.map((n) => rows(`SELECT * FROM ${n}`));
+    const rewind = (back) => TABLES.forEach((n, i) => {
+      db.exec(`DELETE FROM ${n}`);
+      back[i].forEach((r) => { const ks = Object.keys(r); db.prepare(`INSERT INTO ${n} (${ks.join()}) VALUES (${ks.map(() => "?").join()})`).run(...ks.map((k) => r[k])); });
+    });
+    const back = keep();
     await A.run(() => { KN.store.addTodo({ title: "巻き戻る前の用事", due: KN.util.todayKey() }); });
     for (let i = 5; i >= 0; i--) {   // 同じ一件を何度も：番号は進むが、送り直すのは一件
       await A.run(([y, n]) => { KN.store.update((s) => { s.products.find((p) => p.id === y.p2).note = "巻き戻る前の直し" + (n || ""); }); }, [x, i]);
@@ -552,10 +557,7 @@ const OPS = [
     }
     await settle();
     const top = head();   // 三台が読んだ番号
-    TABLES.forEach((n, i) => {
-      db.exec(`DELETE FROM ${n}`);
-      back[i].forEach((r) => { const ks = Object.keys(r); db.prepare(`INSERT INTO ${n} (${ks.join()}) VALUES (${ks.map(() => "?").join()})`).run(...ks.map((k) => r[k])); });
-    });
+    rewind(back);
     /* iPad は電波なし。そのあいだに iPhone と Surface が送り直して、部屋の番号は iPad の読んだ番号を越える（続きに見えて、間を取りこぼす所）。 */
     drop(B);
     await C.run(() => { KN.store.addTodo({ title: "巻き戻ったあとの用事", due: KN.util.todayKey() }); });
@@ -568,6 +570,18 @@ const OPS = [
     const z = await settle(12000);
     const w = await Promise.all(devs.map((d) => d.run((y) => KN.store.getProduct(y.p2).note === "巻き戻る前の直し" && ["巻き戻る前の用事", "巻き戻ったあとの用事"].every((n) => KN.store.get().todos.some((q) => q.title === n)), x)));
     t.check("部屋だけが巻き戻っても、端末の中身へ戻す（新しい直しが消えない・番号が追いついたあとに戻った端末も気づく）", past > top && !z.left.length && w.every(Boolean), JSON.stringify([top, past, z.left, w]));
+
+    /* もう一度。今度は iPad が遅れていて、巻き戻る前に書かれた字を知らないまま、戻った部屋へ先に自分の直しを送る：知らないだけの字を「消した」と読まない。 */
+    const back2 = keep(), line = (d, w) => d.run(([y, l]) => { const S = KN.store; S.setDayLog(y.prev, { memo: [(S.dayLog(y.prev) || {}).memo, l].filter(Boolean).join("\n") }); }, [x, w]);
+    drop(B);
+    await line(A, "巻き戻る前に書いた行"); await now(A);
+    await settle(8000, [A, C]);
+    await line(B, "遅れた iPad の行"); await now(B);
+    rewind(back2);
+    await wake(B); await now(B);
+    for (const d of [A, C]) await wake(d);
+    const z9 = await settle(12000), memo9 = await B.run((y) => KN.store.dayLog(y.prev).memo, x);
+    t.check("巻き戻った部屋へ、遅れていた端末が先に送っても、ほかの端末の字は消えない", !z9.left.length && ["巻き戻る前に書いた行", "遅れた iPad の行"].every((w) => memo9.split("\n").filter((l) => l === w).length === 1), JSON.stringify([z9.left, memo9]));
 
     /* 作り直し：空の部屋。端末は切られる（401）→ つなぎ直す。最初の一台は全部を送ってよいか訊き、ほかは三方で合わせる。 */
     const old = db;

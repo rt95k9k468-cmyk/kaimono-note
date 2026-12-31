@@ -623,13 +623,17 @@
   /* 歯止め：同じ一件を送り続けているなら（版の違う二台の整えが互いに直し合う、など）、その一件は間をあける。部屋の一日の回数には限りがある。 */
   const LOOP = 2000, LOOP_REST = 10 * 60000, turns = new Map();   // 一件ごとに、この起動のあいだに送った回数と時刻
   const looping = (k) => { const x = turns.get(k); return !!x && x.n >= LOOP && Date.now() - x.at < LOOP_REST; };
+  /* 部屋の一件の印：暗号文の頭（IV は送るたびに違う）・消した印。同じ番号・同じ版でも、巻き戻ったあとに書かれた別の中身を見分ける。
+     送り直しの返事（again）は、部屋にあるのが前の回の暗号文なので、分からないことにする。 */
+  const sigOf = (x) => (x.del ? "x" : typeof x.body === "string" ? x.body.slice(0, 18) : undefined);
+  const sentOf = (r, c) => ({ ver: r.ver, ...(r.again ? {} : { del: c.del, body: c.body }) });
   /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。読んだ番号より前の番号が振られたら、巻き戻った部屋。 */
   async function ownSeq(batch, body) {
     const at = meta.takeSeq || 0;
     if (body.results.some((x) => x.ok && x.seq <= at && (batch.find((y) => y[1].op === x.op) || [0, 0, null])[2] !== null)) { again = true; await putMeta({ realign: true, fork: true }); return; }
     const mine = new Map(body.results.filter((x) => x.ok && x.seq > at).map((x) => [x.seq, x])), x = mine.get(body.head);
     const e = x && batch.find((y) => y[1].op === x.op);
-    if (e && body.head - at === mine.size) await putMeta({ takeSeq: body.head, tail: { h: e[1].shelf + "." + e[1].item, ver: x.ver } });
+    if (e && body.head - at === mine.size) await putMeta({ takeSeq: body.head, tail: { h: e[1].shelf + "." + e[1].item, ver: x.ver, sig: sigOf(sentOf(x, e[1])) } });
   }
   /** 返事を当てる。受け取った → 前に合わせた中身へ（送るあいだに直した分は続けて）。版が違った → 写しの端末は部屋の版と三方で、
       取りこめる棚は取りこんでから三方で（wait。取りこまないあいだも上書きせず点で訊く＝over）、ほかの棚は書くのはこの一台なので、
@@ -639,7 +643,7 @@
     const done = [], redo = [];
     let back0 = false;   // 部屋の版が、前に合わせた版より古い（巻き戻し・作り直し）
     const fix = (e, c, x, json, next) => {
-      const ver = x.ver, b = { ...base.get(e.k), k: e.k, ver, json, at: Date.now(), seq: x.seq };
+      const ver = x.ver, b = { ...base.get(e.k), k: e.k, ver, json, at: Date.now(), sig: sigOf(x) };
       if (reader) b.h = c.shelf + "." + c.item;
       base.set(e.k, b); done.push(b);
       if (reader && TAKE.has(e.shelf)) sent.set(e.k, { shelf: e.shelf, key: e.key, json, at: built });
@@ -649,7 +653,7 @@
     for (const [e, c, j] of batch) {
       const r = byOp.get(e.op);
       if (!r) continue;
-      if (r.ok) fix(e, c, r, j, e.json);
+      if (r.ok) fix(e, c, sentOf(r, c), j, e.json);
       else if (r.why === "ver" && r.cur) {
         if (e.json === null && r.cur.del && !(peer() && /:\d{4}$/.test(e.shelf))) fix(e, c, r.cur, null, null);   // 年の棚は、両方が動かしたのかを取りこみで見る（planAll）
         else if (reader) {
@@ -799,7 +803,7 @@
   const pathOf = (k) => splitK(k)[0].replace(/:\d{4}$/, "");
   const ours = (k) => k === MARK || k === ORDER || SEND.has(pathOf(k));
   const KNOW = [...SEND].sort().join();   // この版の知っている棚。変わったら頭から読み直す（前の版が飛ばした棚を拾う）
-  const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, seq: c.x.seq });
+  const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, sig: sigOf(c.x) });
   const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
   const waiting = () => [...out.values()].some((e) => e.wait > e.base);
   /* いま当てると手元が動く：紙が開いている・字の欄にいる。 */
@@ -811,7 +815,7 @@
   }
   /** since より後を全部。{ items, next, room, tail, cut }・部屋の番号のほうが古ければ { ahead }・取れなければ null。
       cut … 途切れた部屋（巻き戻った）。番号が追いつくと続きに見えて、間を取りこぼすので、読んだ番号の一件（meta.tail）から取り、
-      それが同じ番号・同じ版か、もっと後の版で居ることを確かめる。 */
+      それがそのまま居るか、もっと後の版で居ることを確かめる。 */
   async function pullFrom(since) {
     const items = [], at = meta.takeSeq || 0, tail = at ? meta.tail : null, hash = (x) => x.shelf + "." + x.item;
     let next = since && tail ? since - 1 : since, room = "";
@@ -826,9 +830,9 @@
       items.push(...r.body.items);
       next = Number.isInteger(r.body.next) ? r.body.next : next;
       if (r.body.more) continue;
-      const cut = !!tail && !items.some((x) => hash(x) === tail.h && (x.seq === at ? x.ver === tail.ver : x.seq > at && x.ver > tail.ver));
+      const cut = !!tail && !items.some((x) => hash(x) === tail.h && (x.seq === at ? x.ver === tail.ver && (!tail.sig || tail.sig === sigOf(x)) : x.seq > at && x.ver > tail.ver));
       const x = items[items.length - 1];
-      return { items, next, room, cut, tail: x ? { h: hash(x), ver: x.ver } : undefined };
+      return { items, next, room, cut, tail: x ? { h: hash(x), ver: x.ver, sig: sigOf(x) } : undefined };
     }
     return null;
   }
@@ -916,7 +920,7 @@
       shown.clear(); seenVer = -1; setAsk(null);
       return true;
     }
-    const recs = [], quiet = [], seen = new Set();
+    const recs = [], quiet = [], seen = new Set(), came0 = new Set(got.items);   // came0 … いま届いた分（持ち越しは除く）
     let mapped = false, turn = null;   // turn … 届いた並びの印
     for (const [h, x] of byH) {
       let k = null, d = null;
@@ -934,7 +938,12 @@
       }
       seen.add(k);
       const b = base.get(k), room = d === null ? null : canon(d), c = { k, x, d, room };
-      if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && (b.ver !== x.ver || b.seq !== x.seq)) quiet.push(c); continue; }
+      if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && (b.ver !== x.ver || b.sig !== sigOf(x))) quiet.push(c); continue; }
+      if (!align && b && came0.has(x) && (x.ver < b.ver || (x.ver === b.ver && b.sig && b.sig !== sigOf(x)))) {   // 前に合わせた版より古い・同じ版で中身が違う：途切れた部屋
+        again = true;
+        await putMeta({ realign: true, fork: true });
+        return false;
+      }
       /* 新しい版か。続いている部屋なら版で。途切れた部屋では版が当てにならないので、この端末が合わせたあとに書かれたかを時刻で見る：
          前からの版ならこの端末の中身を送り直す。あとの版でも、書いた端末がこちらより遅れていたかもしれない（前に合わせた中身を元にすると、
          向こうが知らないだけの字を「消した」と読む）ので、元の無い二つとして合わせる（bare）。 */
@@ -1146,14 +1155,10 @@
       if (sh === path || !b || !key.startsWith("id:") || (d !== null && mine !== null)) return;
       const l = [...years.get(path)].map((y) => y + "\n" + key).filter((q) => q !== k && val(q));
       if (!l.length || (!val(k) && (d !== null || mine !== null || l.length < 2))) return;
-      const at = (q) => String(val(q).updatedAt || "");
-      l.sort((p, q) => (at(p) !== at(q) ? (at(p) > at(q) ? -1 : 1) : p > q ? -1 : 1));
-      const to = val(l[0]), all = l.filter((q) => here(q) !== null).concat(l.filter((q) => here(q) === null)).map(val);
-      let v = mine || all.shift();
-      if (d !== null) all.push(d);
-      all.forEach((w) => { v = merge3(b, v, w, path, true); });
+      const to = latest(l.map((q) => [q, val(q)])), all = l.filter((q) => here(q) !== null).concat(l.filter((q) => here(q) === null)).map(val);
+      const v = (mine ? [mine] : []).concat(all, d === null ? [] : [d]).reduce((x, w) => merge3(b, x, w, path, true));
       l.concat(k).forEach((q) => next.set(q, null));
-      next.set(l[0], { ...v, ...(to.date !== undefined ? { date: to.date } : {}), ...(to.day !== undefined ? { day: to.day } : {}) });
+      next.set(to[0], onDay(v, to[1]));
     });
     /* 別々の端末で足した同じもの（of の答えが同じ）を一つに。残すのは first の順で頭の一件＝id の小さい（先に作った）ほう。join(残す, 消す) が残す一件の中身。 */
     const byId = (p, q) => (String(p.id) < String(q.id) ? -1 : 1);
@@ -1210,6 +1215,24 @@
     let mass = 0;
     per.forEach((n, sh) => { if (tooMany(n, cur.get(sh).size)) mass += n; });
     return { res, held, n: res.filter((c) => c.json !== c.was).length, mass };
+  }
+
+  /* 同じ一件が二つの年にあるとき：後に直したほう（どの端末でも同じ答え）と、その日に置いた中身。 */
+  const latest = (l) => l.slice().sort(([p, v], [q, w]) => { const x = String(v.updatedAt || ""), y = String(w.updatedAt || ""); return x !== y ? (x > y ? -1 : 1) : p > q ? -1 : 1; })[0];
+  const onDay = (v, to) => ({ ...v, ...(to.date !== undefined ? { date: to.date } : {}), ...(to.day !== undefined ? { day: to.day } : {}) });
+  /** 照らして合ったあとに：巻き戻った部屋のあとなど、同じ一件が二つの年に残っていたら、後に直したほうの年へ寄せる（文は両方）。 */
+  function tidy() {
+    const by = new Map(), list = [];
+    shelvesOf(store.get()).forEach((m, sh) => {
+      if (/:\d{4}$/.test(sh)) m.forEach((v, key) => { if (/^id:[^#]*$/.test(key)) { const p = pathOf(sh + "\n") + "\n" + key; by.set(p, (by.get(p) || []).concat([[sh + "\n" + key, v]])); } });
+    });
+    by.forEach((l, p) => {
+      if (l.length < 2) return;
+      const to = latest(l);
+      l.forEach(([k]) => { if (k !== to[0]) list.push({ k, v: null }); });
+      list.push({ k: to[0], v: onDay(l.map(([, v]) => v).reduce((x, w) => merge3(null, x, w, splitK(p)[0], true)), to[1]) });
+    });
+    if (list.length) { store.absorb((s) => putAll(s, list)); again = true; }
   }
 
   /** 一件ずつを記録へ（shelvesOf の逆）。[{ k, v }]、v が null なら消す。**行は年の棚まで見て探す**——日を年またぎで動かした一件は「新しい年に
@@ -1373,7 +1396,7 @@
       room.delete(sh + "." + ih);
       if (skip.has(sh + "." + ih)) continue;
       n++;
-      if (!x || x.ver !== b.ver || !!x.del !== (b.json === null) || (peer() && b.seq && b.seq !== x.seq)) miss++;
+      if (!x || x.ver !== b.ver || !!x.del !== (b.json === null) || (peer() && b.sig && b.sig !== sigOf(x))) miss++;
       else if (b.json !== null) live.push([b, x, sh, ih, shelf, key]);
     }
     /* 一件だけ開いて読み比べる（中身・棚・鍵が合うか）。 */
@@ -1393,6 +1416,7 @@
       return;
     }
     await putMeta({ checkDay: day, checks: (meta.checks || []).concat([row]).slice(-30) });
+    if (peer() && !handsOn()) tidy();
     tell();
   }
 
