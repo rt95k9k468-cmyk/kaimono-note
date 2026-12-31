@@ -410,7 +410,7 @@
     unmark();
     try {
       const why = sessionStorage.getItem(WHY);
-      if (why) { sessionStorage.removeItem(WHY); setTimeout(() => { if (KN.ui) KN.ui.toast(why); }, 800); }
+      if (why) { sessionStorage.removeItem(WHY); setTimeout(() => { if (KN.ui) KN.ui.toast(why, { long: true }); }, 800); }
     } catch (_) { /* 言えないだけ */ }
   } else if (guest) holdPhone();
   if (moving) move();

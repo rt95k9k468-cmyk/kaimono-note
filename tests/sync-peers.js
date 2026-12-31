@@ -10,7 +10,7 @@
      記録の一本だけが落ちて古い控えから戻した日
    - 照らす：三台ともずれ 0
    - 替える（対2）：写しの iPad を設定の「この端末でも編集」で。受け箱の残り・iPhone の控えとの違い・部屋に届かないなら始めず写しのまま、
-     件数と控えの名を言って訊く、やめれば何も変わらない、中継所と控えの送りは iPhone だけ、一押しで閲覧専用へ、写しをやめただけの端末は送らない
+     件数と控えの名を言って訊く、やめれば何も変わらない、日記を移動した iPhone の記録が iPad の枠（Safari の 5MB）に入らなければ iPad でも移して書く、中継所と控えの送りは iPhone だけ、一押しで閲覧専用へ、写しをやめただけの端末は送らない
    引数で絞れる：node tests/sync-peers.js 替える 操作 同時 切れる 作り直し（既定は全部） */
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -257,12 +257,12 @@ const OPS = [
   const full = await B.run(async () => {
     const S = KN.store, keep = S.saveNow;
     let n = 0;
-    S.saveNow = () => (n++ ? keep() : false);   // 一度だけ、入りきらない
+    S.saveNow = () => (n++ < 4 ? false : keep());   // 部屋の中身は、日記・過去のやること・からだを移した形でも入りきらない
     const say = await KN.sync.seed().then(() => "始まった", (e) => e.message);
     S.saveNow = keep;
     return [say, S.get().todos.some((q) => q.title === "iPad の前からの用事"), S.dayLog("2024-05-05").memo, KN.sync.status().peer];
   });
-  t.check("端末に入りきらなければ、前からの記録へ戻して始めない", /空き容量/.test(full[0]) && full[1] && full[2] === "iPad の前からの日記" && !full[3], JSON.stringify(full));
+  t.check("端末に入りきらなければ、前からの記録へ戻して始めない", /保存領域/.test(full[0]) && full[1] && full[2] === "iPad の前からの日記" && !full[3], JSON.stringify(full));
   const got = await B.run(() => KN.sync.seed().then((r) => r.n, (e) => e.message));
   await pair(C);
   await C.run(() => { KN.store.importBackup = () => Promise.reject(new Error("ここで落ちた")); return KN.sync.seed().catch(() => {}); });
@@ -296,6 +296,34 @@ const OPS = [
     const three = devs.slice(), LIVE = "kaimono-note-v2", relay = [];
     await D.page.context().route("https://relay.test.example/**", (r) => { relay.push(r.request().url()); return r.abort(); });
     devs.push(D);
+    /* 記録の枠（Safari の localStorage はサイトごとに約5MB）を小さく真似る。大きさは sessionStorage の __cap（字数。無ければ素のまま）。 */
+    await D.page.context().addInitScript(() => {
+      const put0 = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        const cap = this === window.localStorage ? Number(sessionStorage.getItem("__cap")) : 0;
+        if (cap) {
+          let n = String(k).length + String(v).length;
+          for (let i = 0; i < this.length; i++) { const q = this.key(i); if (q !== String(k)) n += q.length + (this.getItem(q) || "").length; }
+          if (n > cap) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+        }
+        return put0.call(this, k, v);
+      };
+    });
+    const cap = (n) => D.run((v) => sessionStorage.setItem("__cap", String(v)), n);
+    const outOf = () => D.run(() => new Promise((ok) => { const q = indexedDB.open("kaimono-note"); q.onsuccess = () => { const g = q.result.transaction("meta").objectStore("meta").get("diaryOut"); g.onsuccess = () => { q.result.close(); ok(!!g.result); }; }; }));
+    /* iPhone は「日記を移動」を済ませてある：枠には軽い形、記憶には全部。 */
+    const BIG = 60, LONG = 10000;
+    await A.run(async ([n, len]) => {
+      const S = KN.store, U = KN.util;
+      for (let i = 0; i < n; i++) S.setDayLog(U.shiftDay("2023-01-01", i), { memo: `長い日記${i} ` + "あ".repeat(len) });
+      const at = "2023-02-01T03:00:00.000Z";
+      S.update((s) => { for (let i = 0; i < 200; i++) s.todos.push({ ...S.buildTodo({ title: `昔の用事${i}`, due: "2023-02-01" }), id: `t-old${i}`, createdAt: "2023-02-01", order: 5000 + i, done: true, doneAt: new Date(Date.parse(at) + i * 60000).toISOString(), memo: "い".repeat(700) }); });
+      S.saveNow();
+      if (!(await KN.diaryIdb.prepare()) || !(await KN.diaryIdb.markOut(null))) throw new Error("移せない");
+    }, [BIG, LONG]);
+    await A.page.reload();
+    await A.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().lock && KN.diaryIdb.body() === "ok");
+    const small = await A.run((k) => localStorage.getItem(k).length, LIVE);
     const ready = () => D.page.waitForFunction(() => window.KN && KN.sync && KN.sync.status().phase === "on" && KN.app && KN.app.activeScreen, null, { timeout: 15000 });
     const own = () => D.run((k) => localStorage.getItem(k), LIVE);
     const text = () => D.run(() => { const l = [...document.querySelectorAll("#screen-settings .set-layer")].filter((e) => e.getClientRects().length); return l.length ? l[l.length - 1].textContent : ""; });
@@ -362,7 +390,17 @@ const OPS = [
     await ready();
     D.off = false;
 
-    /* 替える */
+    /* 枠に、移した形でも入らない：前からの記録へ戻し、写しのまま。わけは「端末の空き容量」と言わない */
+    await cap(15000);
+    await D.run(() => { KN.replica.moveIn(); });
+    await D.page.waitForFunction(() => window.KN && KN.replica && KN.replica.on() && !localStorage.getItem("kn-move") && KN.store.get().todos.length > 50 && !sessionStorage.getItem("kn-move-why"), null, { timeout: 30000 }).catch(() => {});
+    const why = await D.page.waitForFunction(() => { const q = document.querySelector("#toast-root .toast-msg"); return q && q.textContent; }, null, { timeout: 4000 }).then((h) => h.jsonValue(), () => "");
+    const lean = (v) => JSON.stringify({ ...JSON.parse(v), lsSeq: 0, settings: 0 });
+    t.check("記録の枠に入りきらなければ、前からの記録に戻して写しのまま（端末の空き容量とは言わない）", /アプリの保存領域/.test(why) && await D.run(() => KN.replica.on()) && lean(await own()) === lean(raw) && !await outOf(), JSON.stringify([why, lean(await own()) === lean(raw), await outOf()]));
+    await ready();
+
+    /* 替える（全文でも、日記だけ移した形でも枠に入らず、過去のやることも移せば入る） */
+    await cap(120000);
     const up0 = uploads.length, h3 = head();
     await paper(); await press("この端末でも編集"); await dialog();
     await D.page.locator(".js-ok").last().click();
@@ -377,6 +415,8 @@ const OPS = [
       return { text: h ? await KN.backup.text(h.at) : "", now: JSON.stringify(KN.store.get()), size: KN.store.get().settings.textSize, guest: KN.replica.guest(), db: KN.dropbox.status(), st: KN.sync.status(), stale: KN.backup.offDeviceStale(), bell: KN.bell.active() };
     });
     t.check("替えると iPhone と同じ中身・並び（覆いの下で）。部屋へは何も送らない", cover && done && !z.left.length && head() === h3 && !g.st.ask, JSON.stringify([cover, done, z.left, h3, head(), g.st.ask]));
+    const fits = await D.run((k) => [localStorage.getItem(k).length, KN.diaryIdb.isOut(), KN.store.get().archive.days.filter((d) => /^長い日記/.test(d.memo)).length, KN.store.saveError(), KN.todoPast.isOut(), KN.store.get().todos.filter((q) => /^t-old/.test(q.id)).length], LIVE);
+    t.check("全文では枠に入らない iPhone の記録も、日記の本文と過去のやることを大きな保存場所へ移した形で始まる", small > 120000 && small < 400000 && fits[0] < 120000 && fits[4] && fits[5] === 200 && fits[1] && fits[2] === BIG && !fits[3], JSON.stringify([small, fits]));
     t.check("前からの記録は控え「同期を始める前」に丸ごと残る・設定は写しで使っていたもの", /写しの前からの用事/.test(g.text) && /写しの前からの日記/.test(g.text) && !/写しの前から/.test(g.now) && g.size === "l", JSON.stringify([!!g.text, g.size]));
     await D.run(async () => { await KN.dropbox.sync(); await KN.healthRelay.pullNow(); await KN.bell.sync(); await KN.dropbox.glance(true); });
     const p2 = await paper(), set = await D.run(() => KN.settingsParts.dropboxRows().filter(Boolean).map((n) => n.textContent).join("／"));
@@ -387,6 +427,15 @@ const OPS = [
     await D.run((id) => { const S = KN.store; S.updateTodo(id, { title: "iPad で直した題", time: "11:30" }); S.social.add("people", { displayName: "見本 次郎" }); S.addTodo({ title: "iPad で足した用事", due: KN.util.todayKey() }); }, x.many[60]);
     const got3 = await A.page.waitForFunction((id) => { const q = KN.store.getTodo(id); return q && q.title === "iPad で直した題" && q.time === "11:30" && KN.store.get().todos.some((w) => w.title === "iPad で足した用事") && JSON.stringify(KN.store.get().social.people).includes("見本 次郎"); }, x.many[60], { timeout: 5000 }).then(() => true, () => false);
     t.check("写しでは通らなかった操作が iPhone へ届く", got3);
+
+    /* 移した形のまま開き直しても、日記が両方向に届き、消したと読まれない */
+    await D.page.reload(); await ready();
+    await D.page.waitForFunction(() => KN.sync.status().lock, null, { timeout: 15000 });
+    await D.run(() => KN.store.setDayLog("2023-01-05", { memo: "iPad で書き直した日記" }));
+    await A.run(() => KN.store.setDayLog("2023-01-06", { memo: "iPhone で書き直した日記" }));
+    await now(D); await now(A); await now(D);
+    const z6 = await settle(12000, [A, D]), days = await Promise.all([A, D].map((d) => d.run(() => [KN.store.dayLog("2023-01-05").memo, KN.store.dayLog("2023-01-06").memo, KN.store.get().archive.days.filter((q) => /^長い日記/.test(q.memo)).length, KN.store.get().todos.filter((q) => /^t-old/.test(q.id)).length])));
+    t.check("移した形で開き直しても、日記は両方向に届き、一日も一件も消えない", !z6.left.length && days.every((q) => q[0] === "iPad で書き直した日記" && q[1] === "iPhone で書き直した日記" && q[2] === BIG - 2 && q[3] === 200), JSON.stringify([z6.left, days]));
 
     /* 閲覧専用へ：電波が無ければ訊く、あれば一押し */
     drop(D);

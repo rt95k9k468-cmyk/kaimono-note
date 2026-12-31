@@ -1123,6 +1123,21 @@
     });
     return { s, far, n };
   }
+  /** 始めた記録を書く。書けたら true。記録の枠（localStorage。Safari はサイトごとに約5MB で、端末の空き容量とは別）に入らなければ、日記の本文・過去のやること・
+      からだの順に、大きな保存場所へ移した形で書く（設定の「日記を移動」と同じ部品。読み比べて一字も違わないときだけ）。先に移してある iPhone の記録は、
+      iPhone の枠には入っていても、全文では入らない。moved … ここで移したもの。 */
+  async function fit(moved) {
+    if (store.saveNow() !== false) return true;
+    for (const P of [KN.diaryIdb, KN.todoPast, KN.dietPast]) {
+      if (!P || !P.markOut || P.isOut()) continue;
+      try {
+        if (!(await P.prepare())) continue;
+        moved.push(P);
+        if (await P.markOut(null)) return true;
+      } catch (_) { /* 次の棚で */ }
+    }
+    return false;
+  }
   async function seedNow() {
     if (!settled()) throw say("この端末のデータを読み込めていません");
     const { got, rows, recs, turn } = await opened();
@@ -1153,12 +1168,14 @@
       if (store.version() === v0) break;
       if (i > 4) { await putMeta({ seeding: undefined }); throw say("変更中のため始められませんでした"); }
     }
+    const moved = [];
     await store.importBackup(text);
-    if (store.saveNow() === false) {
+    if (!(await fit(moved))) {
       await store.importBackup(old);
       store.saveNow();
+      for (const P of moved.reverse()) await P.putBack().catch(() => {});   // 枠に戻しきれなければ、移した形のまま（失うものは無い）
       await putMeta({ seeding: undefined });
-      throw say("この端末の空き容量が足りません");
+      throw say("アプリの保存領域に入りきりませんでした");
     }
     const bs = rows.map(baseOf);
     const put = { peer: true, seeded: true, firstDone: Date.now(), takeSeq: got.next, tail: got.tail, room: got.room, held: [], alien: rows.alien, know: KNOW };
