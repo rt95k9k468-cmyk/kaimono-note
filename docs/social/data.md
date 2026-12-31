@@ -140,5 +140,5 @@
 
 - 棚を二つ足した：`agenda`（相談したいこと。`text`）・`info`（家の大事な情報。`kind`・`label`・`value`）。どちらも送る棚（`sync.js` の `SEND`）。
 - 行きたい所 `spots`（頭 `ly`。`name`・`kind`〔play・stay・izakaya・dinner・takeout・other。`genre`＝テイクアウトの部門の名、任意。知らない kind は残して「ほか」と読む〕・`area`・`url`・`memo`・`wentOn`〔行った日。null で戻る〕）。送る棚。移行なし。棚は全部で18。
-- リスト `lists`（頭 `lr`。`list`〔どのリストか＝名前〕・`text`・`memo`・`doneOn`〔済んだ日。null で戻る〕）。リストの入れ物は無い（並びと件数は描くたびに引く）。送る棚。移行なし（plan.md 取2）。
+- リスト `lists`（頭 `lr`。`list`〔どのリストか＝名前〕・`text`・`memo`・`doneOn`〔済んだ日。null で戻る〕・`photo` `{id}`〔顔と同じ画像の入れ物。無ければ欄ごと無い〕）。リストの入れ物は無い（並びと件数は描くたびに引く）。送る棚。移行なし（plan.md 取2）。
 - 家と領域に `minimumStandard`（最低限の約束。欠けていてよい）。

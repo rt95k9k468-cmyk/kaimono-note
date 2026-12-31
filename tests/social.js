@@ -2614,7 +2614,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const ls8 = await lsRows();
   t.check("リスト：わが家のこと（決まった頁）のあいだに名前をつけたリストが足した順・件数はまだの数、＋は「リストを追加」（札で選ぶと内容へ）",
-    ls0.rows === "spots/takeout/ideas/試験のお土産:1/試験の候補:1" && ls0.fab === "リストを追加" && lsf === "追加先のリスト,新しいリスト,内容,メモ" && lsFocus === "text"
+    ls0.rows === "spots/takeout/ideas/試験のお土産:1/試験の候補:1" && ls0.fab === "リストを追加" && lsf === "追加先のリスト,新しいリスト,内容,メモ,写真" && lsFocus === "text"
     && ls1 === "spots/takeout/ideas/試験のお土産:2/試験の候補:1/試験の新しい:1", JSON.stringify({ ls0, lsf, lsFocus, ls1 }));
   t.check("リスト：頁は題がリストの名前・＋は「◯を追加」・丸で「済み」へ畳み・元に戻すで戻る",
     ls2.face === "list" && ls2.h === "試験のお土産" && ls2.rows === "試験の菓子,試験の茶" && ls2.fab === "試験のお土産を追加"
@@ -2624,6 +2624,20 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && ls6 === "試験の候補|試験の本||false/試験の土産|試験の茶||false/試験の土産|試験の菓子|試験の二箱|false/試験の新しい|試験の一つ目||false"
     && lsDel && ls7.face === "lists" && ls7.rows === "spots/takeout/ideas/試験の候補:1/試験の新しい:1" && ls8 === "spots/takeout/ideas/試験の土産:2/試験の候補:1/試験の新しい:1",
     JSON.stringify({ ls5, ls6, lsDel, ls7, ls8 }));
+  /* 行の左：内容 → メモの品物の言葉（「休み」「現金」の絵は引かない）→ リストの名前。無ければ丸。一件も当たらないリストは空けたまま。 */
+  const lsArt = await page.evaluate(() => {
+    const L = KN.store.social, F = KN.socialFace, A = KN.screens.todo.artOf, cookie = A("クッキー"), ids = [];
+    const add = (list, text, memo) => { const x = L.add("lists", { list, text, memo }); ids.push(x.id); return x; };
+    const a = add("候補甲", "あのみせ", "月曜休み。クッキー缶1,000円。現金のみ"), b = add("候補甲", "チョコレートのみせ", "クッキーもある"), c = add("候補甲", "あのみせ", "月曜休み。現金のみ"), d = add("お菓子", "あのみせ", "");
+    add("候補乙", "あのみせ", "月曜休み");
+    const svg = (s) => { const t = document.createElement("div"); t.innerHTML = s; return t.innerHTML; }, is = (x, s) => !!s && F.itemLead(x).innerHTML === svg(s);
+    const lead = (n) => [...KN.socialOps.listPart(n).querySelectorAll(".sc-row")].map((r) => (r.matches(".is-bare") ? "bare" : r.querySelector(".sc-ped .todo-dot") ? "dot" : "art")).join();
+    const out = { memo: is(a, cookie), name: is(b, A("チョコレート")), none: !F.hasLead(c), list: is(d, A("お菓子")), ko: lead("候補甲"), otsu: lead("候補乙") };
+    ids.forEach((id) => L.remove("lists", id));
+    return out;
+  });
+  t.check("リスト：左の絵は内容 → メモの品物 → リストの名前（休み・現金の絵は出ない）。無い行は丸・一件も無いリストは空けたまま",
+    lsArt.memo && lsArt.name && lsArt.none && lsArt.list && lsArt.ko === "art,art,dot" && lsArt.otsu === "bare", JSON.stringify(lsArt));
   /* AI の +リスト：今のリストへは字の幅・かなを見ずに寄せ、無い名前は「新しいリスト」（外せる）、行きたい所は棚 spots へ。いつもの指示にリストの名前。 */
   const lsAi = await page.evaluate(() => {
     const L = KN.store.social, A = KN.socialAi, ctx = { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} };

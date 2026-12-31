@@ -765,6 +765,43 @@ const IMG_DB = "kaimono-note-images";
     KN.store.social.remove("people", w.gone);
     return { me: KN.store.social.get("people", w.me).photo.id, gone: g.photo.id, h: h.photo.id };
   }, who);
+  await sq(700, 900, 300);
+  /* リストの写真：紙で選んで保存 → 元に戻す → もう一度 → 消した印のものも掃除で数える。 */
+  await p14.evaluate(() => { KN.store.social.add("lists", { list: "候補", text: "甲" }); KN.app.showScreen("social"); KN.screens.social.toFace("lists"); KN.screens.social.openList("候補"); });
+  const buf14 = Buffer.from(await p14.evaluate(async () => [...new Uint8Array(await window.__f.arrayBuffer())]));
+  const item14 = () => p14.evaluate(() => { const x = KN.store.social.list("lists").find((y) => y.text === "甲"); return (x && x.photo && x.photo.id) || ""; });
+  const face14l = () => p14.evaluate(() => { const r = document.querySelector("#screen-social .sc-list .sc-row"); return r.matches(".is-bare") ? "bare" : r.querySelector(".sc-face.has-photo img") ? "photo" : "other"; });
+  const photo14 = async () => {
+    await p14.click("#screen-social .sc-list .sc-row-hit");
+    const [fc] = await Promise.all([p14.waitForEvent("filechooser"), p14.click(".sheet.is-open .sc-photo-dot")]);
+    await fc.setFiles({ name: "f.jpg", mimeType: "image/jpeg", buffer: buf14 });
+    await p14.waitForFunction(() => { const i = document.querySelector(".sc-place-box img"); return i && i.naturalWidth && i.style.width; });
+    await p14.locator(".sheet.is-open:has(.sc-place) .js-ok").click();
+    await p14.waitForSelector(".sheet.is-open .sc-photo-dot .has-photo");
+    await p14.waitForFunction(() => !document.querySelector(".sc-place") && !KN.motion.turning());   // 「決定」と「保存」は同じ所：明けるまでは二度押しの二度目として捨てられる
+    await p14.locator(".sheet.is-open:has(.sc-photo-dot) .js-ok").click();
+    await p14.waitForSelector("#screen-social .sc-list .sc-face.has-photo img");
+  };
+  await photo14();
+  const li14 = { on: await item14(), row: await face14l() };
+  await p14.click(".toast .toast-action");
+  await p14.waitForSelector("#screen-social .sc-list .sc-row.is-bare");
+  li14.undo = await item14();
+  await photo14();
+  li14.again = await item14();
+  li14.hide = await p14.evaluate(() => { const L = KN.store.social, x = L.list("lists")[0]; L.setSettings({ hidePhotos: true }); const v = KN.socialFace.hasLead(x); L.setSettings({ hidePhotos: false }); return v; });
+  await p14.click("#screen-social .sc-list .sc-row-hit");
+  await p14.click(".sheet.is-open .sc-photo-dot");
+  await p14.getByText("写真を削除", { exact: true }).click();
+  await p14.locator(".sheet.is-open:has(.sc-photo-dot) .js-ok").click();
+  await p14.waitForSelector("#screen-social .sc-list .sc-row.is-bare");
+  li14.cut = await item14();
+  await p14.click(".toast .toast-action");
+  await p14.waitForSelector("#screen-social .sc-list .sc-face.has-photo img");
+  li14.back = await item14();
+  li14.kept = await p14.evaluate(() => { const L = KN.store.social, x = L.list("lists")[0]; L.remove("lists", x.id); return KN.noteImg.socialIds().filter((i) => i === x.photo.id).length; });
+  t.check("リストの写真：紙で選ぶと行の左に・元に戻す・削除と戻す・「写真を表示しない」では読まない・消した印のものも掃除で数える",
+    /^[0-9a-f]{16}$/.test(li14.on) && li14.row === "photo" && li14.undo === "" && li14.again === li14.on && li14.hide === false && li14.cut === "" && li14.back === li14.on && li14.kept === 1, JSON.stringify(li14));
   await sq(800, 800, 120);
   const loose14 = await p14.evaluate(() => KN.noteImg.addSquare(window.__f));
   const face14 = await p14.evaluate((w) => {
@@ -787,8 +824,8 @@ const IMG_DB = "kaimono-note-images";
   await p14.waitForFunction(() => window.KN && KN.noteImg && KN.noteImg.swept(), null, { timeout: 15000 }).catch(() => {});
   const r14b = await p14.evaluate(() => (KN.noteImg.swept() ? KN.noteImg.swept() : null));
   const k14 = (await imgKeys(p14)).map((x) => x.id);
-  t.check("人の写真・消した人の写真は30日過ぎても残る（参照の無い画像は消える）",
-    r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
+  t.check("人の写真・消した人の写真・消したリストの一件の写真は30日過ぎても残る（参照の無い画像は消える）",
+    r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && k14.includes(li14.on) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
   t.check("頁のエラーなし（social の顔）", o14.errors.length === 0, o14.errors.join(" / "));
   await o14.browser.close();
   /* ---- 写した画像を貼る・引きずって落とす（画像の道具と同じ道）。よそへ落としても頁は置き換わらない ---- */
