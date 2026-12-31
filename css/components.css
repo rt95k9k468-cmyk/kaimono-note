@@ -1447,7 +1447,7 @@ button.row:is(:active, .is-act) { background-color: var(--press-sink); transitio
    pressed nothing at all. Each key reaches half a gap further in every
    direction — neighbours meet exactly in the middle, so the pad has no gaps
    left to miss, while the keys still look separated. */
-.key::after, .key > feel-pad {
+.key::after {
   content: ""; --zone: 1;
   position: absolute;
   inset: calc(var(--sp-2) / -2);

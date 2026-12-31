@@ -1,4 +1,5 @@
-/* iPhone の震え（js/feel.js）と、本物の指。前半は重ねておくつまみ（FEEL）、後半（feels）は頼んだ震えがどの手つきでも届くか。
+/* iPhone の震え（js/feel.js）と、本物の指。前半は重ねておくつまみ（FEEL）、後半（feels）は五つ（済ませる・切り替え・車輪・長押し・
+   運ぶ）だけが震え、ほかの釦には何も重ならないか。
    - 手順の丸を押すと、指を受けたつまみが**DOM に居るまま** click を出す
      （前は pointerup で行ごと描き直され、震える前に外れていた）。一度だけ済む。
      すぐ押し直せば戻る・長押しは「できなかった」だけ（済みにならない）。
@@ -299,7 +300,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
   early.やること = await ready("#screen-todo .tl-open");
   c.check("押さえてから動かす口は、触れる前から送りを止められる", Object.values(early).every(Boolean), JSON.stringify(early));
 
-  /* 電卓のキー：つまみが載っていても、押せば一つ、少しずれても一つ、隣へずれたら離した所の一つ。 */
+  /* 電卓のキー：何も重ねない。押せば一つ、少しずれても一つ、隣へずれたら離した所の一つ。 */
   await page.evaluate(() => { KN.app.showScreen("todo"); const i = document.createElement("input"); i.id = "pad-try"; i.style.cssText = "position:fixed;top:120px;left:20px;z-index:9999"; document.body.append(i); i.focus(); KN.keypad.open(i, {}); }); await page.waitForTimeout(500);
   const keyMid = (k) => page.evaluate((s) => { const e = [...document.querySelectorAll(".keypad .js-grid .key")].find((x) => x.textContent.trim() === s), r = e.getBoundingClientRect(); return { sw: !!e.querySelector(":scope > feel-pad > .feel-switch"), x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, k);
   const typed = async (a, b) => {
@@ -308,7 +309,7 @@ const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
     return page.evaluate(() => document.querySelector("#pad-try").value);
   };
   const k5 = await keyMid("5"), k6 = await keyMid("6"), keys = { 押す: await typed(k5, k5), ずれ: await typed(k5, { x: k5.x + 20, y: k5.y }), 隣: await typed(k5, k6) };
-  c.check("電卓のキー：押せば一つ・少しずれても一つ・隣へずれたら離した所の一つ", k5.sw && keys.押す === "5" && keys.ずれ === "5" && keys.隣 === "6", JSON.stringify([k5.sw, keys]));
+  c.check("電卓のキー：何も重ねず、押せば一つ・少しずれても一つ・隣へずれたら離した所の一つ", !k5.sw && keys.押す === "5" && keys.ずれ === "5" && keys.隣 === "6", JSON.stringify([k5.sw, keys]));
   await page.evaluate(() => { KN.keypad.close(); document.querySelector("#pad-try").remove(); }); await page.waitForTimeout(300);
 
   c.check("ページのエラーなし", errors.length === 0, errors.join("\n"));
@@ -335,7 +336,7 @@ async function feels(c) {
     const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: r.height, w: r.width };
   }, [sel, i]);
   const zero = () => page.evaluate(() => { __sw.ticks.length = __sw.clicks.length = 0; });
-  const got = () => page.evaluate(() => ({ n: __sw.ticks.length, on: __sw.ticks.map((t) => `${t.why} ${t.on}`).join(), hold: __sw.cap && `${__sw.cap.isConnected} ${__sw.cap.hasAttribute("switch")} ${(__sw.cap.closest("[feel]") || {}).className}`, cap: !!__sw.cap, left: document.querySelectorAll(".feel-tap").length, clicks: __sw.clicks.filter((k) => k.trusted).length }));
+  const got = () => page.evaluate(() => ({ n: __sw.ticks.length, on: __sw.ticks.map((t) => `${t.why} ${t.on}`).join(), hold: __sw.cap && `${__sw.cap.isConnected} ${__sw.cap.hasAttribute("switch")} ${(__sw.cap.closest("[feel]") || {}).className}`, cap: !!__sw.cap, clicks: __sw.clicks.filter((k) => k.trusted).length }));
   const show = async (id, ms = 900) => { await page.evaluate((s) => KN.app.showScreen(s), id); await wait(ms); };
   const shut = async () => { for (let i = 0; i < 3; i++) { await page.keyboard.press("Escape"); await wait(280); } };
 
@@ -366,22 +367,29 @@ async function feels(c) {
   c.check("つまみを重ねても、押し所の地図は一点も変わらない（やること・買うもの・価格・用事の紙）", maps.every((m) => m.pads > 5 && m.n === 0) && maps[3].sub, J(maps));
   c.check("つまみを付けた釦は、どこを押さえてもほぼつまみが指を受ける（暦の日の数の上も）", maps.every((m) => m.reach > .98), J(maps));
 
-  /* 0.5 やることの詳細を開く的には何も重ねない（つまみも label も）。指はそのまま題の釦に当たり、押せば開く */
+  /* 0.5 やることの詳細を開く的には何も重ねない。指はそのまま題の釦に当たり、押せば開く */
   await show("todo", 900);
   const bare = await page.evaluate(() => document.querySelectorAll("#screen-todo .tl-open feel-pad").length);
   const q0 = await page.evaluate(() => { const r = document.querySelector("#screen-todo .day-slide:not(.is-peek) .tl-tile .tl-ico").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
   await touch("touchStart", q0.x, q0.y); await wait(120);
-  const on0 = await page.evaluate(([x, y]) => [document.elementFromPoint(x, y).className, document.querySelectorAll(".feel-tap").length], [q0.x, q0.y]);
+  const on0 = await page.evaluate(([x, y]) => document.elementFromPoint(x, y).className, [q0.x, q0.y]);
   await touch("touchEnd"); await wait(900);
   const open0 = await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length);
-  c.check("升の絵を押すと指は題の釦に当たり、詳細が開く（間に何も重ねない）", bare === 0 && on0[0] === "tl-open" && on0[1] === 0 && open0 === 1, J([bare, on0, open0]));
+  c.check("升の絵を押すと指は題の釦に当たり、詳細が開く（間に何も重ねない）", bare === 0 && on0 === "tl-open" && open0 === 1, J([bare, on0, open0]));
   await shut();
 
-  /* 1. 押す：つまみの無い釦でも、頼まれた拍に一度。label は残らない */
+  /* 1. ふつうの釦には何も重ねず、押しても震えない。押さえると小窓の出る席（下の帯）は、つまみごしでも一度で移る */
+  const plain = [];
+  const look = () => page.evaluate(() => [
+    ...[...document.querySelectorAll("feel-pad:not(.is-grip)")].map((p) => p.parentElement).filter((b) => !b.matches('button.check, [role="switch"] .toggle')),
+    ...[...document.querySelectorAll(".add-fab, .fab-menu-b, .btn-primary, .btn-danger, .key, .stepper-btn, .low-add, .diet-slot-cands .chip")].filter((b) => b.querySelector("feel-pad"))].map((b) => b.className));
+  for (const s of ["todo", "list", "diet", "notes", "social", "archive"]) { await show(s, 1000); plain.push(...await look()); }
+  await page.evaluate((id) => { KN.app.showScreen("todo"); KN.screens.todo.open(KN.store.get().todos[0].id); }); await wait(1200); plain.push(...await look()); await shut();
+  c.check("ふつうの釦（＋・保存・候補・数字キー・−／＋）には何も重ねない", !plain.length, J([...new Set(plain)]));
   await show("todo");
   await zero(); await press(await at(".tab-notes")); await wait(100);
   let g = await got();
-  c.check("押す：下の帯の席で一度だけ震え、label もマウスの印も残らない", g.n === 1 && !g.left && !g.cap && await page.evaluate(() => document.documentElement.dataset.screen === "notes"), J(g));
+  c.check("押す：下の帯の席は震えずに一度で移り、マウスの印も残らない", g.n === 0 && !g.cap && await page.evaluate(() => document.documentElement.dataset.screen === "notes"), J(g));
   await show("settings"); await zero(); await press(await at("#screen-settings .set-row[data-page]")); await wait(300);
   g = await got();
   c.check("移るだけ（設定の行）は震えない", g.n === 0 && g.clicks === 1, J(g));
@@ -403,7 +411,7 @@ async function feels(c) {
   c.check("長押しの小窓：出る拍に一度、行をまたぐたびに一度", items.length > 1 && open1.n === 1 && over.n === 3, J([items.length, open1, over]));
   await shut(); await zero(); await press(await at(".tab-social")); await wait(300);
   g = await got();
-  c.check("手つきのあとの一押しは、前のつまみに奪われない", !g.cap && g.n === 1 && await page.evaluate(() => document.documentElement.dataset.screen === "social"), J(g));
+  c.check("手つきのあとの一押しは、前のつまみに奪われない", !g.cap && g.n === 0 && await page.evaluate(() => document.documentElement.dataset.screen === "social"), J(g));
 
   /* 4. 持ち上げて運ぶ：持ち上がった拍と、またぐたびに一度。震わせる一回だけ、送りを止めるのをやめる——iPhone は一度止めた指では
         もう送らないが、Chromium はそこで送りはじめるので、ここだけ touch-action で止めておく */
@@ -452,40 +460,23 @@ async function feels(c) {
   c.check("リストの行：長押しの小窓は出る", lp === 1, J(lp));
   await shut();
 
-  /* 6. ＋：立つ拍と、行き先をまたぐたび */
+  /* 6. ＋：何も重ねない。押さえれば行き先が立ち、なぞって離せばそこへ */
   await show("todo"); await shut();
   const fab = await at("#dock .add-fab"); await zero(); await rest(fab, 900);
   const rose = await got(), to = await at("#dock .fab-menu-b", 0);
   if (to) { await touch("touchMove", to.x, to.y); await wait(90); await touch("touchMove", to.x + 1, to.y); await wait(90); }
   const hot = await got();
-  c.check("＋を押さえる：立つ拍と、行き先に乗った拍に震える", !!to && rose.n === 1 && hot.n === 2, J([!!to, rose, hot]));
-  /* 行き先の上で離す：＋はここで離した知らせを止める（preventDefault）。つまみが指を追うのをやめないと、次の一押しがそれに吸われる。
-     Chromium は通した一回のあと、離した知らせを止めさせないので、止めたことにする */
-  await page.evaluate(() => addEventListener("touchend", (e) => Object.defineProperty(e, "defaultPrevented", { get: () => true }), { capture: true, once: true }));
+  c.check("＋を押さえると行き先が立ち、なぞっても震えない", !!to && rose.n === 0 && hot.n === 0, J([!!to, rose, hot]));
   await touch("touchEnd"); await wait(900);
   const went = await page.evaluate(() => document.activeElement.matches(".js-search")); g = await got();   // 一つめは「検索」
   await shut(); await wait(400); await zero(); await press(await at(".tab-notes")); await wait(300);
   const next = await got();
-  c.check("行き先の上で離しても、次の一押しは押した物に届く", went && !g.cap && !next.cap && next.n === 1 && await page.evaluate(() => document.documentElement.dataset.screen === "notes"), J([went, g, next]));
+  c.check("行き先の上で離しても、次の一押しは押した物に届く", went && !g.cap && !next.cap && await page.evaluate(() => document.documentElement.dataset.screen === "notes"), J([went, g, next]));
 
-  /* 同じ所を続けて触る：前の指で置いた label が残っていて、次の指がそれに当たっても、指の知らせは頁へ届き続ける
-     （外すと、紙を引き直す・日を続けてめくる、が丸ごと失われる） */
-  await page.evaluate(() => {
-    const b = document.createElement("button"); b.id = "again-try"; b.textContent = "見本"; b.style.cssText = "position:fixed;left:60px;top:300px;width:300px;height:200px;z-index:99999";
-    document.body.append(b); window.__t = []; ["touchstart", "touchmove", "touchend"].forEach((n) => b.addEventListener(n, () => __t.push(n.slice(5))));
-  });
-  const pull = async (ms) => { await touch("touchStart", 200, 340); for (let i = 1; i <= 6; i++) { await touch("touchMove", 200, 340 + i * 15); await wait(12); } await touch("touchEnd"); await wait(ms); return page.evaluate(() => { const v = __t.splice(0); return [v[0], v.filter((x) => x === "move").length, v[v.length - 1]].join(); }); };
-  const p1 = await pull(60), p2 = await pull(60);
-  await touch("touchStart", 200, 340); await wait(900); await touch("touchEnd"); await wait(60);   // 動かさず長く押さえる：click は来ないが、まだ押すつもりの指
-  const rest1 = await page.evaluate(() => { __t.length = 0; return [document.elementFromPoint(200, 340).className, document.querySelectorAll("#again-try > .feel-tap").length]; });
-  const p3 = await pull(800);
-  c.check("同じ所からすぐ引き直しても、指の知らせは頁へ届く", [p1, p2, p3].every((v) => /^start,[2-6],end$/.test(v)) && rest1[0] === "feel-tap" && !(await got()).left, J([p1, p2, rest1, p3, await got()]));
-  await page.evaluate(() => document.querySelector("#again-try").remove());
-
-  /* 流れている面と一押し：よその面（回っている車輪）が流れていても OK は効く。押した物ごと流れているなら、止めただけの指 */
+  /* 流れている面と一押し（重ねたつまみの釦で）：よその面（回っている車輪）が流れていても効く。押した物ごと流れているなら、止めただけの指 */
   await page.evaluate(() => {
     const box = document.createElement("div"); box.id = "flow-try"; box.style.cssText = "position:fixed;left:20px;top:200px;width:380px;z-index:99999;background:var(--c-bg)";
-    box.innerHTML = '<div class="other" style="height:120px;overflow:auto"><div style="height:9000px"></div></div><div class="mine" style="height:160px;overflow:auto"><div style="height:60px"></div><button type="button" class="btn btn-primary in" style="position:sticky;top:20px">中</button><div style="height:9000px"></div></div><button type="button" class="btn btn-primary out">外</button>';
+    box.innerHTML = '<div class="other" style="height:120px;overflow:auto"><div style="height:9000px"></div></div><div class="mine" style="height:160px;overflow:auto"><div style="height:60px"></div><button type="button" class="check in" style="position:sticky;top:20px">中</button><div style="height:9000px"></div></div><button type="button" class="check out">外</button>';
     document.body.append(box); window.__p = []; box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) __p.push(b.textContent); });
     window.__flow = (sel) => { const el = box.querySelector(sel); let n = 0; const f = () => { el.scrollTop += 3; if (n++ < 40) requestAnimationFrame(f); }; f(); };
   });
@@ -494,7 +485,7 @@ async function feels(c) {
   c.check("よその面が流れていても一押しは効き、押した物ごと流れていれば効かない", flow.join("｜") === "外｜", J(flow));
   await page.evaluate(() => document.querySelector("#flow-try").remove());
 
-  /* 7. なぞる札・払うスイッチ・回すドラム */
+  /* 7. 払うスイッチ・回すドラム（なぞる札には何も重ねない） */
   await shut(); await page.evaluate(() => {
     const box = document.createElement("div"); box.id = "feel-try"; box.style.cssText = "position:fixed;left:20px;top:200px;width:380px;z-index:99999;background:var(--c-bg)";
     box.innerHTML = '<div class="seg"><button class="seg-btn" aria-pressed="true">一</button><button class="seg-btn" aria-pressed="false">二</button><button class="seg-btn" aria-pressed="false">三</button></div>'
@@ -506,23 +497,23 @@ async function feels(c) {
   await wait(700);
   const drag = async (a, dx, dy, n = 14) => { await touch("touchStart", a.x, a.y); for (let i = 0; i < 4; i++) { await wait(60); await shake(a.x, a.y); } for (let i = 1; i <= n; i++) { await touch("touchMove", a.x + dx * i / n, a.y + dy * i / n); await wait(24); } const r = await got(); await touch("touchEnd"); await wait(350); return r; };
   await zero(); const sg = await drag(await at("#feel-try .seg-btn", 0), 250, 0);
-  c.check("札をなぞる：札をまたぐたびに震える", sg.n === 2, J(sg));
+  c.check("札をなぞっても震えない", sg.n === 0, J(sg));
   await zero(); const tg = await drag(await at("#feel-try .toggle"), 30, 0);
   c.check("スイッチを払う：替わった拍に一度", tg.n === 1 && !(await got()).cap, J([tg, await got()]));
   await zero(); const dr = await drag(await at("#feel-try .note-wheel"), 0, -130, 20);
   c.check("ドラムを回す：指が触れているあいだ、行をまたぐたびに震える", dr.n >= 2 && dr.n <= 4, J(dr));
   await page.evaluate(() => document.querySelector("#feel-try").remove());
 
-  /* 7b. 押した拍に消える釦（食事の候補の札）：label がつまみへ渡す二度目の click で、もう一度押されない */
+  /* 7b. 押した拍に消える釦（食事の候補の札）：一度だけ入る */
   await page.evaluate(() => { const U = KN.util; [1, 2, 3].forEach((n) => KN.store.setSlotMemo(U.shiftDay(U.todayKey(), -n), "breakfast", "納豆")); });
   await show("diet");
   await press(await at('#screen-diet .diet-slot-view[data-slot="breakfast"]')); await wait(500);
   await zero(); await press(await at(".diet-slot-cands .chip"));
   const memo = await page.evaluate(() => document.querySelector(".diet-slot-edit textarea").value), mk = await got();
-  c.check("食事の候補を一度押すと、入るのも震えるのも一度", memo === "納豆 " && mk.n === 1, J([memo, mk]));
+  c.check("食事の候補を一度押すと、一度だけ入る", memo === "納豆 " && mk.n === 0, J([memo, mk]));
   await page.keyboard.press("Escape"); await page.evaluate(() => document.activeElement.blur()); await wait(500);
 
-  /* 8. 安全弁：端末が click をよこさなければ、行は motion.js が押す。すっと押した一押しで三度続いたら、label も押さえるつまみもやめる。
+  /* 8. 安全弁：端末が click をよこさなければ、行は motion.js が押す。すっと押した一押しで三度続いたら、押さえるつまみをやめる。
         流れている面を止めた指は数えない（click が来ないのがふつう） */
   await show("list");
   const pads = () => page.evaluate(() => document.querySelectorAll("feel-pad.is-grip").length), p0 = await pads(), lost = [];
@@ -532,8 +523,8 @@ async function feels(c) {
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-list")).scrollTop += 2; }); await wait(40); const q = await at("#screen-list .shelf-head, #screen-list .item-body", 1); await touch("touchStart", q.x, q.y); await wait(40); await touch("touchEnd"); await wait(800); await shut(); }
   const calm = await pads() > 0;
   await tryOnce(); await tryOnce(); await page.evaluate(() => { __sw.lose = false; });
-  const q8 = await at("#screen-list .item-body", 2); await touch("touchStart", q8.x, q8.y); await wait(40); const laid = await page.evaluate(() => document.querySelectorAll(".feel-tap").length); await touch("touchEnd"); await wait(900);
-  c.check("端末が click をよこさなくても行は開き、三度続けば label もつまみもやめて元の釦に戻る", p0 > 5 && lost.every(([n]) => n === 1) && lost[1][1] && !lost[2][1] && calm && laid === 0 && await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length === 1), J([p0, lost, calm, laid]));
+  await press(await at("#screen-list .item-body", 2)); await wait(900);
+  c.check("端末が click をよこさなくても行は開き、三度続けばつまみをやめて元の釦に戻る", p0 > 5 && lost.every(([n]) => n === 1) && lost[1][1] && !lost[2][1] && calm && await page.evaluate(() => document.querySelectorAll(".sheet.is-open").length === 1), J([p0, lost, calm]));
 
   c.check("震えの試験でもエラーなし", errors.length === 0, errors.join("\n"));
   await browser.close();

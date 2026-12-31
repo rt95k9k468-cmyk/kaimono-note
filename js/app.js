@@ -1336,7 +1336,7 @@
     document.addEventListener("click", (e) => {
       const bar = e.target.closest && e.target.closest(".topbar");
       if (!bar) return;
-      if (e.target.closest("button, a, input, textarea, select, label:not(.feel-tap)")) return;
+      if (e.target.closest("button, a, input, textarea, select, label")) return;
       /* 戻すのは**送る器**（紙が器になった画面では、画面そのものは送れない。
          `activeScreen()` を戻しても何も起きない）。 */
       glideToTop(scrollerOf(activeScreen()));

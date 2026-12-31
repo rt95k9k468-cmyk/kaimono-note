@@ -345,7 +345,7 @@ function switchModel(ua) {
   const S = new WeakMap(), st = (el) => { if (!S.has(el)) S.set(el, {}); return S.get(el); };
   const isSw = (el) => !!el && el.nodeName === "INPUT" && el.type === "checkbox" && el.hasAttribute("switch");
   const drawn = (el) => el.isConnected && el.getClientRects().length > 0;
-  const name = (el) => { const h = el && el.closest && (el.closest("feel-pad, .feel-tap") || el).parentElement; return h ? `${h.nodeName.toLowerCase()}.${String(h.className).split(" ").filter(Boolean).slice(0, 2).join(".")}` : "(離れた)"; };
+  const name = (el) => { const h = el && el.closest && (el.closest("feel-pad") || el).parentElement; return h ? `${h.nodeName.toLowerCase()}.${String(h.className).split(" ").filter(Boolean).slice(0, 2).join(".")}` : "(離れた)"; };
   const ch = new MessageChannel(), q = [];
   ch.port1.onmessage = () => { const f = q.shift(); if (f) f(); };
   const after = (f) => { q.push(f); ch.port2.postMessage(0); };      // 既定の動き：見張りがぜんぶ走ったあと
@@ -386,13 +386,7 @@ function switchModel(ua) {
     const el = e.target; if (!(el instanceof HTMLInputElement)) return;
     after(() => { const s = st(el); if (e.defaultPrevented) return; if (isSw(el) && drawn(el)) { clearTimeout(s.tm); s.skip = s.track && s.changed; } stop(el); });
   }, { capture: true, passive: true }));
-  /* 画面から外れた label の中のつまみにも、WebKit は同じ click を渡す（窓までは届かない）。 */
-  const a0 = Element.prototype.append;
-  Element.prototype.append = function (...n) {
-    n.forEach((x) => { if (isSw(x) && this.nodeName === "LABEL" && !x.__hook) { x.__hook = true; x.addEventListener("click", (e) => { if (e.isTrusted) tick("押す", this); }); } });
-    return a0.apply(this, n);
-  };
-  /* click：本物だけ。label からの一押しも本物（WebKit・Chromium とも同じ） */
+  /* click：本物だけ。 */
   addEventListener("click", (e) => {
     const el = e.target;
     if (W.lose && e.isTrusted) { e.stopImmediatePropagation(); e.preventDefault(); return; }   // 端末が click をよこさなかったことに

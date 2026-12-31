@@ -4,21 +4,15 @@
    iPhone の Safari には、震えを頼む命令が無い（navigator.vibrate を持たない）。震えるのは、切り替えのつまみ
    `<input type="checkbox" switch>` が**本物の指で**切り替わった拍だけ。JS から押したことにしても震えない。
 
-   頼む側は、どの端末でも同じ `haptic()`・`KN.motion.fire()` を呼ぶ。ここの pulse() が、いまの指に合う道を選ぶ：
+   なので、震わせる物にだけ、見えないつまみを前もって重ねる。**重ねるのは五つだけ**：済ませる・切り替え・車輪・長押し・運ぶ。
+   指と釦のあいだに物が入ると、実機で二度入る・開かない・送れないことがある。ほかの釦には何も重ねず、震わせない。
 
-     ・**押した拍**（click の途中）… 触れた拍に、透明な <label> を指の下へ置いておく（lay）。離すと click は label に
-       当たり、いつもの道で押すものへ上がる。その途中で頼まれたら、label の中へつまみを入れる。label は click の終わりに
-       中のつまみへ渡し、つまみが震える。頼まれなければ、つまみの無い label は何もしない。指を奪わないので、送り・滑り・
-       取り消しは端末のまま。
-     ・**押さえているあいだ**（長押し・持ち上げ・またぐたび）… 指がつまみの上から始まっていれば、指ではなく**つまみのほうを
-       動かす**（beat）。次に指が揺れた拍に、指がつまみの真ん中をまたいだことになって震える。
-     ・**離した拍**（pointerup・touchend）… すぐあとの click に乗せる。click の来ない指（払った・運んだ）は震えない。
+   頼む側は、どの端末でも同じ `haptic()`・`KN.motion.fire()` を呼ぶ。指がつまみに乗っていれば pulse() が震わせ、無ければ何もしない：
 
-   つまみは、触れる前から指の下に居ないと働かない。先に重ねておくのは二つだけ：
-
-     FEEL … 離した拍にいつも震える、小さな釦（下の一覧）。出てきたらすぐ付ける。仕事より先に震える。
-     grip … 押さえると何かが起きる物の中の釦。長押しを付ける所（ui.js の rowMenu・reorder.js ほか）が名乗る。つまみは触れて
-            いるあいだだけ働き、押した拍は label に任せる（送りを奪わない）。見えている分だけ、手の空いた拍に付ける。
+     FEEL … 済ませる丸・スイッチ。離した拍にいつも震える。出てきたらすぐ付ける。仕事より先に震える。
+     grip … 押さえると何かが起きる物の中の釦。長押しを付ける所（ui.js の rowMenu・reorder.js ほか）が名乗る。指ではなく**つまみの
+            ほうを動かし**（beat）、次に指が揺れた拍に、指がつまみの真ん中をまたいだことにして震わせる。つまみは触れているあいだだけ
+            働く。見えている分だけ、手の空いた拍に付ける。
 
    入れないもの：a[href]・summary・form の送信ボタン（つまみが click を受け取ると、端末の仕事——開く・送る——が起きない）、
    書ける面の中（本文に混ざる）。
@@ -28,27 +22,17 @@
 
   const KN = window.KN;
 
-  const FEEL = [
-    "button.check",        // 済ませる（やること・手順・買うもの）
-    "button.fav",          // ★ 今回買う
-    "button.btn-primary",  // 保存・追加・記録する（紙の足もと・確かめの紙）
-    "button.btn-danger",   // 消す・置き換える（確かめの紙）
-    "button.add-fab",      // ＋
-    "button.fab-menu-b",   // ＋ から出る行き先
-    "button.key",          // 数字キー
-    "button.low-add",      // そろそろ切れそう → 入れる
-    '[role="switch"] .toggle', // スイッチのつまみ
-  ].join(",");
-  /* 名乗る口を通らない、押さえて動かす物：なぞって選ぶ札・回すドラム・掴み手・開いたまま選べる小窓の口・続けて効く −／＋。 */
-  const GRIP = '.seg > .seg-btn, .note-wheel-row, .js-sub-grip, button[aria-haspopup="menu"], .stepper-btn';
-  /* やることの詳細を開く的には、つまみも label も重ねない——指と click のあいだに物が入ると、実機で開かないことがある。 */
+  const FEEL = 'button.check, [role="switch"] .toggle';   // 済ませる（やること・手順・買うもの）・スイッチのつまみ
+  /* 名乗る口を通らない、押さえて動かす物：回すドラム・掴み手。 */
+  const GRIP = ".note-wheel-row, .js-sub-grip";
+  /* やることの詳細を開く的には、つまみを重ねない——指と click のあいだに物が入ると、実機で開かないことがある。 */
   const BARE = ".tl-open, .wk-ev, .wk-name";
   const PRESS = "button, [role='button'], [role='checkbox'], [role='radio'], [role='tab'], [role='option'], [role='menuitem'], [role='switch']";
   const LEAVE = "a[href], summary, label, input, textarea, select";
   const WRITE = "[contenteditable]:not([contenteditable='false'])";
-  const OWN = "feel-pad, .feel-tap";            // ここが入れた物
+  const OWN = "feel-pad";                       // ここが入れた物
 
-  /* 重ねる・置くのは iPhone だけ（iPad は震える部品を持たない。パソコン用の表示にした iPhone は、画面の小ささで見分ける）。ほかの端末の
+  /* 重ねるのは iPhone だけ（iPad は震える部品を持たない。パソコン用の表示にした iPhone は、画面の小ささで見分ける）。ほかの端末の
      DOM は変えない。 */
   const on = (() => {
     try {
@@ -59,7 +43,7 @@
 
   const isSwitch = (t) => !!(t && t.classList && t.classList.contains("feel-switch"));
   const isGrip = (sw) => !!sw.parentElement && sw.parentElement.classList.contains("is-grip");
-  /** 指の当たった物の、本当の相手（重ねたつまみ・label なら、それを入れた物）。 */
+  /** 指の当たった物の、本当の相手（重ねたつまみなら、それを入れた物）。 */
   const host = (t) => { const f = t && t.closest && t.closest(OWN); return f ? f.parentElement || t : t; };
   /** 中身の字（innerHTML）。ここが入れた物は数えない——中身が変わったかを字で比べる所のため。 */
   const bare = (el) => {
@@ -71,7 +55,7 @@
   };
 
   KN.feel = {
-    on, host, bare, isSwitch, FEEL,
+    on, host, bare, isSwitch,
     grip: () => {},                             // (el, sel?, menu?) … el の中（sel の付いた物）を押さえると、何かが起きる。menu … 小窓が出るだけ
     pulse: () => {},                            // 一度、震わせる
     own: () => false,                           // ここが入れた物だけの変化か（MutationObserver の知らせ）
@@ -202,7 +186,7 @@
   const last = new WeakMap();   // つまみ → 最後に乗った指（離したあとも。つまみの click が見る）
   let hand = null;              // 震わせる相手（先に触れた一本）
   let touching = 0;
-  let t1 = 0, rolled = 0;       // 触れた時刻・最後に何かが送られた時刻
+  let rolled = 0;               // 最後に何かが送られた時刻
   let bold = true;              // 止められるはずの知らせを、震わせる一回だけ通してよいか
 
   const place = (h, right) => { h.sw.style.left = right ? RIGHT : LEFT; h.sw.getBoundingClientRect(); };   // 読んで、次の指の知らせまでに確かに動かす
@@ -233,8 +217,6 @@
   }
 
   listen("touchstart", (e) => {
-    want = 0;
-    t1 = now();
     touching = e.touches.length;
     if (touching === 1) { held.forEach((h) => { letGo(h); quit(h.sw); }); held.clear(); hand = null; }   // 離した知らせの来なかった指（触れているあいだに外れた釦）
     for (const q of fingers(e)) {
@@ -248,16 +230,9 @@
       last.set(sw, h);
       hand = hand || h;
     }
-    const q = fingers(e)[0];
-    if (!q || touching > 1) return;
-    from = q;
-    under = q.target === tap;
-    if (hand && !hand.grip) lift(); else lay(q.target, q.clientX, q.clientY);
   });
 
   listen("touchmove", (e) => {
-    const f = e.touches[0];
-    if (from && f && Math.hypot(f.clientX - from.clientX, f.clientY - from.clientY) > KN.gesture.TAP_SLOP) { from = null; lift(); }   // もう押さない指
     for (const q of fingers(e)) {
       const h = held.get(q.identifier);
       if (!h) continue;
@@ -275,12 +250,10 @@
     }
   });
 
-  /** 指が離れた。間に合わなかった一拍は、すぐあとの click に。 */
   function letGo(h) {
     if (hand === h) hand = null;
     seen(h);
     h.end = now();
-    if (h.tm || h.due) want = h.end;
     clearTimeout(h.tm);
   }
   listen(["touchend", "touchcancel"], (e) => {
@@ -297,13 +270,9 @@
       /* grip のつまみと、送った指の FEEL は、click を出さずに終わる。FEEL の一押しは、つまみが自分で click を出して終わる
          ——その知らせが止められたときだけ、こちらで。 */
       if (h.grip || h.moved) quit(h.sw); else setTimeout(() => { if (e.defaultPrevented) quit(h.sw); }, 0);
+      /* すっと押したのに click の来なかった指を数える（流れている面を止めた指には、来ないのがふつう）。 */
+      if (h.grip && !h.moved && h.end - h.t < 400 && h.t - rolled > 300) { clearTimeout(off); off = setTimeout(() => { if (!e.defaultPrevented) lost(); }, 700); }
     }
-    if (touching) return;
-    under = false;
-    clearTimeout(off);
-    if (e.type === "touchcancel" || !from) { lift(); return; }
-    const quick = now() - t1 < 400 && t1 - rolled > 300;       // すっと押した一押し（流れている面を止めた指には、click は来ない）
-    off = setTimeout(() => { if (quick && tap.isConnected && !e.defaultPrevented) lost(); lift(); }, 700);    // click の来なかった指
   });
   /* 送られたのが、押した物を抱えた面のときだけ。よその面（まだ回っている車輪）が流れているあいだの一押しは効く。 */
   const sent = (box) => held.forEach((h) => { if (box.contains(h.host)) h.moved = true; });
@@ -323,77 +292,30 @@
   /* ---------------------------------------------------------------
      押した拍
      --------------------------------------------------------------- */
-  const tap = document.createElement("label"), tick = makeSwitch("feel-tick");
-  tap.className = "feel-tap";
-  tap.setAttribute("aria-hidden", "true");
-  tick.setAttribute("switch", "");
-  /* label が渡す二度目の click は、ここで止める。押した拍に自分が消える釦（候補の札）では、window の受け口を通らずに
-     外れた釦へ上がって、もう一度押される。 */
-  tick.addEventListener("click", (e) => e.stopPropagation());
-  const HALF = 16;    // label は、指の下の 32px 四方（iOS は押し所を決めるとき、指の中心から 13.5px 先まで見る）
-  let state = "";     // click の途中か："tap" … label に当たった・"done" … もう震えた
-  let want = 0;       // 離した拍に頼まれた時刻
-  let off = 0, over = 0, at0 = 0;
-  let from = null;    // 触れた所（押すつもりのあいだだけ）
-  let under = false;  // いま触れている指の相手が、前の一押しで置いた label そのものか
-
-  const based = [];   // 触れているあいだだけ、置き場の基準にした物
-  function lift() {
-    if (under) return;                           // 外すと、この指の知らせが頁へ届かなくなる（引く・払うが丸ごと失われる）
-    clearTimeout(off);
-    if (tap.isConnected) tap.remove();
-    tick.remove();
-    based.splice(0).forEach((n) => { if (!n.querySelector(":scope > feel-pad")) n.removeAttribute("feel"); });
-  }
-
-  /** 触れた物の中へ、透明な label を指の下に置く。触れた物の中に入れるので、click の道（target.closest・途中の受け口）は変わらない。 */
-  function lay(t, x, y) {
-    let at = t instanceof Element ? host(t.closest("svg") || t) : null;
-    lift();
-    if (plain) return;
-    if (at && (!(at instanceof HTMLElement) || at.matches("img, canvas, video, br, hr"))) at = at.parentElement;
-    const b = at && at.closest(`${PRESS}, ${LEAVE}`);
-    if (!b || !b.matches(PRESS) || b.matches(BARE) || b.disabled || (b.type === "submit" && b.form) || at.closest(`a[href], summary, ${WRITE}`)) return;
-    /* 基準は、触れた物そのもの。よその物だと、押した拍に釦が縮んだとき（scale は基準を替える）、label が指の下から飛ぶ。 */
-    [b, at].forEach((n) => { if (!n.hasAttribute("feel") && !isWide(n)) { n.setAttribute("feel", ""); based.push(n); } });
-    tap.style.left = tap.style.top = "0";
-    if (!under) at.append(tap);
-    let r = tap.getBoundingClientRect();
-    if (!under && at !== b && Math.min(r.width, r.height) < HALF) { b.append(tap); r = tap.getBoundingClientRect(); }   // 縮めて描いている物（棒グラフの棒）の中
-    tap.style.left = `${x - HALF - r.left}px`;
-    tap.style.top = `${y - HALF - r.top}px`;
-  }
+  let at0 = 0, off = 0;   // 最後の click の時刻・click の来ない指を待つ時計
 
   listen("click", (e) => {
     const t = e.target;
-    if (t === tick) { e.stopImmediatePropagation(); return; }            // つまみ自身の click は、どこへも渡さない
     if (isSwitch(t) && !mine(t)) { e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (!e.isTrusted) return;                    // 途中で起こされた作りものの click は、もとの指のまま
     dry = 0;
+    clearTimeout(off);
     at0 = now();
-    state = t === tap ? "tap" : isSwitch(t) && !isGrip(t) ? "done" : "";
-    if (state === "tap" && want && at0 - want < 400) tap.append(tick);
-    want = 0;
-    clearTimeout(over);
-    over = setTimeout(() => { state = ""; lift(); }, 0);                 // label が渡し終えてから片づける
     later();
   }, { passive: false });
-  listen(["input", "change"], (e) => { if (e.target === tick || isSwitch(e.target)) e.stopImmediatePropagation(); });
+  listen(["input", "change"], (e) => { if (isSwitch(e.target)) e.stopImmediatePropagation(); });
 
-  let up = false;     // 離した拍か
+  let up = false;     // 離した拍か（丸・スイッチは、もう自分で震えた）
   listen("pointerdown", () => { up = false; });
   listen("pointerup", () => { up = true; });
 
-  /** 一度、震わせる。道が無ければ何もしない（指が触れていない・もう離れて時間が経った）。 */
+  /** 一度、震わせる。指がつまみに乗っていなければ何もしない。 */
   function pulse() {
-    if (state === "tap") tap.append(tick);
-    else if (state === "done") return;
-    else if (hand && !up) beat(hand);
-    else want = now();
+    if (hand && !up) beat(hand);
   }
 
-  /** 安全弁：押した click が来なかった（置いた物が、端末の一押しを妨げている）。続けて三度なら、次に開くまで label も押さえるほうの
-      つまみもやめて、釦をもとに戻す。 */
+  /** 安全弁：押した click が来なかった（重ねた物が、端末の一押しを妨げている）。続けて三度なら、次に開くまで押さえるほうの
+      つまみをやめて、釦をもとに戻す。 */
   function lost() {
     if (plain || ++dry < 3) return;
     plain = true;

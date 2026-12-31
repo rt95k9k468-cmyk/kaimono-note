@@ -529,7 +529,7 @@
     const d = s.parentElement;
     if (!d || d.tagName !== "DETAILS" || d.firstElementChild !== s) return;
     /* 題の中に置いた押せるもの（ボタンなど）は、そのものの出来事。 */
-    const ctl = e.target.closest("a, button, input, select, textarea, label:not(.feel-tap)");
+    const ctl = e.target.closest("a, button, input, select, textarea, label");
     if (ctl && s.contains(ctl)) return;
     e.preventDefault();
     fold(d);
@@ -709,7 +709,7 @@
      釦は、指が少し滑っても、別の指が画面に触れていても効く（純正の釦と同じ）
 
      ブラウザは、指が 10〜15px 動くか、触れている指が二本になると、もう click を出さない。そのぶんだけ、離した拍にここで
-     押す（ふつうの一押しは、いつもの click のまま。震えもそこから）。
+     押す（ふつうの一押しは、いつもの click のまま）。
      ・滑り … 箱から REACH 外れるまでは釦の上。送る面では、送る向きの滑りは送り。
      ・別の指 … 動かさずに離したぶん。休めていた指（REST より長い）・送っている面を止めた指は、押したのではない。
      ・面や紙を動かす指（take）・手つきで済んだ指（eatClick）・既定を止められた指は、そちらのもの。
@@ -844,7 +844,7 @@
   /** 盤のキー（電卓・番号の画面）を、鍵盤と同じ打ち心地にする（速い打ちで数字を落とさない・順を替えない）。
       ・押した指が隣へずれたら、離した所のキーが入る。
       ・次の指が載ったら、前の指のキーはその拍に入る（両手の親指が重なっても、載せた順）。
-      ひとつの指をずらさずに離したぶんは、いつもの click に任せる（iPhone の震えもそこから出る）。重なった指には click が来ない端末が
+      ひとつの指をずらさずに離したぶんは、いつもの click に任せる。重なった指には click が来ない端末が
       あるので、少し待って来なければここで入れる。 */
   function keys(pad, sel) {
     pad.dataset.keys = "";                                  // 釦の滑り（上の downs）は、ここでは見ない
