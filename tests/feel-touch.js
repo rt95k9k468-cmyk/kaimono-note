@@ -433,6 +433,25 @@ async function feels(c) {
   g = await got();
   c.check("丸の上からすばやく払っても、つまみは次の一押しを握らない", !g.cap && g.n === 0, J(g));
 
+  /* 5b. 長押しの小窓だけの行（social のリスト）：少し休めてから送りはじめても送れる。つまみは追いはじめた指の動きを自分で使うので
+         （WebKit。ここでは止めて真似る）、送る面の行には居ないこと。長押しの小窓は出る */
+  await page.evaluate(() => { for (let i = 0; i < 16; i++) KN.store.social.add("lists", { list: "見本の棚", text: `品${i}`, memo: "見本の一言" }); });
+  await show("social"); await page.evaluate(() => { KN.screens.social.toFace("lists"); KN.screens.social.openList("見本の棚"); }); await wait(1300);
+  await page.evaluate(() => { window.__eat = (e) => { if (e.cancelable && e.target.matches("input[switch]")) e.preventDefault(); }; addEventListener("touchmove", __eat, { passive: false }); });
+  const li = await at("#screen-social .sc-list .sc-row-hit", 4), rolled = [];
+  for (const ms of [0, 280]) {
+    await page.evaluate(() => { KN.app.scrollerOf(document.querySelector("#screen-social")).scrollTop = 0; }); await wait(350);
+    await touch("touchStart", li.x, li.y); await wait(ms);
+    for (let i = 1; i <= 10; i++) { await touch("touchMove", li.x, li.y - i * 14); await wait(16); }
+    await touch("touchEnd"); await wait(400);
+    rolled.push(await page.evaluate(() => [KN.app.scrollerOf(document.querySelector("#screen-social")).scrollTop, document.querySelectorAll(".sheet.is-open, .note-pop").length]));
+  }
+  c.check("リストの行：休めてから送りはじめても送れて、何も開かない", rolled.every(([y, n]) => y > 60 && n === 0), J(rolled));
+  await page.evaluate(() => { removeEventListener("touchmove", __eat); KN.app.scrollerOf(document.querySelector("#screen-social")).scrollTop = 0; }); await wait(350);
+  await rest(li, 900); const lp = await page.evaluate(() => document.querySelectorAll(".note-pop").length); await touch("touchEnd"); await wait(200);
+  c.check("リストの行：長押しの小窓は出る", lp === 1, J(lp));
+  await shut();
+
   /* 6. ＋：立つ拍と、行き先をまたぐたび */
   await show("todo"); await shut();
   const fab = await at("#dock .add-fab"); await zero(); await rest(fab, 900);
