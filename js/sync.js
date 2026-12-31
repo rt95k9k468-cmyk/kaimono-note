@@ -879,7 +879,7 @@
   async function takeAll() {
     if (!settled() || (KN.diaryIdb && KN.diaryIdb.body() !== "ok") || !(await sound())) return stopped();
     if (!(meta.firstDone || meta.realign) || meta.trouble) return true;
-    if (inFlight()) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）
+    if (inFlight() && !meta.realign) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）。頭から合わせ直すなら、待たない（返事より部屋の今の中身）
     if (handsOn()) { soon(1500); return true; }
     let align = !!meta.realign;
     const again0 = meta.know !== KNOW, calm = linked && wsHead <= (meta.takeSeq || 0) && Date.now() - pulledAt < CALM;
@@ -1608,6 +1608,7 @@
     let w;
     try { w = new WebSocket(meta.url.replace(/^http/, "ws") + "/ws", ["kn-sync", meta.token]); } catch (_) { return; }
     ws = w;
+    wsHead = 0;
     w.onopen = () => { wsTries = 0; beat(BEAT); if (wsFn) wsFn(); };
     w.onmessage = (e) => {
       if (e.data === "pong") { if (beatOk) beatOk(); return; }
