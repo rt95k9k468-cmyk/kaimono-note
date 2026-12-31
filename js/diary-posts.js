@@ -178,13 +178,15 @@
    *   直した一件 … 向こうも直していた・消していたら、上書きせずもう一件として足す（両方残る。受け箱の依頼と同じ決まり）
    *   消した一件 … 向こうが直していなければ外す
    * 頭（印の無い地の文）は一件に分けられないので、呼ぶ側の三方 head3(b, mine, room) へ渡す。
+   * 元が分からない（b が null）ときは、同じ時刻の一件の片方の字がもう片方を含めば、含むほうだけ（同じ一件の前と後）。
    */
   function merge3(b, mine, room, day, head3) {
+    const bare = b == null;
     const cut = (s) => {
       const l = parse(s).map((x) => ({ mark: x.mark, raw: chunkOf(s, x) }));
       return { h: l.length && !l[0].mark ? l.shift().raw : "", l };
     };
-    const B = cut(b), M = cut(mine), R = cut(room);
+    const B = cut(b || ""), M = cut(mine), R = cut(room), words = (z) => z.raw.slice(z.raw.indexOf("\n") + 1).trim();
     /* b の一件が相手のどれになったか：同じ字のもの、残りは同じ時刻の行のもの（上から順に）。 */
     const pair = (X) => {
       const hit = new Map(), used = new Set();
@@ -197,6 +199,8 @@
     const m = pair(M), r = pair(R), out = R.l.slice();
     const put = (z) => {
       if (out.some((y) => y.raw === z.raw)) return;
+      const like = bare ? out.findIndex((y) => y.mark === z.mark && (words(y).includes(words(z)) || words(z).includes(words(y)))) : -1;
+      if (like >= 0) { if (words(z).length > words(out[like]).length) out[like] = z; return; }
       const t = whenOf(day, markOf(z.mark)), i = out.findIndex((y) => whenOf(day, markOf(y.mark)) > t);
       out.splice(i < 0 ? out.length : i, 0, z);
     };

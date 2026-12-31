@@ -252,6 +252,7 @@
     }
     const obj = (x) => x && typeof x === "object" && !Array.isArray(x);
     if (!obj(mine) || !obj(room)) return same(mine, b) || !same(room, b) ? room : mine;
+    if (deep && b == null && String(mine.updatedAt || "") > String(room.updatedAt || "")) [mine, room] = [room, mine];   // 元が分からない二つは、後に直したほうの値
     const o = {}, bo = obj(b) ? b : {};
     for (const k of new Set([...Object.keys(room), ...Object.keys(mine), ...Object.keys(bo)])) {
       const m = mine[k], r = room[k], x = bo[k];
@@ -321,7 +322,7 @@
     if (typeof m !== "string" || typeof r !== "string") return r;
     if (m === b || m === r) return r;
     if (r === b) return m;
-    return KN.diaryPosts.merge3(b, m, r, day, (h, p, q) => text3(h || undefined, p, q, true));
+    return KN.diaryPosts.merge3(x == null ? null : b, m, r, day, (h, p, q) => text3(h || undefined, p, q, true));
   }
   /** 元 a から b への違い（最長の共通部分で）：[{ s, e, l }]＝元の s〜e を l に。 */
   function hunks(a, b) {
@@ -625,7 +626,7 @@
   /** 読んだ番号の先が自分の送った分だけなら、番号を進める（自分の送った分を取り直さない）。読んだ番号より前の番号が振られたら、巻き戻った部屋。 */
   async function ownSeq(batch, body) {
     const at = meta.takeSeq || 0;
-    if (body.results.some((x) => x.ok && x.seq <= at && (batch.find((y) => y[1].op === x.op) || [0, 0, null])[2] !== null)) { again = true; await putMeta({ realign: true }); return; }
+    if (body.results.some((x) => x.ok && x.seq <= at && (batch.find((y) => y[1].op === x.op) || [0, 0, null])[2] !== null)) { again = true; await putMeta({ realign: true, fork: true }); return; }
     const mine = new Map(body.results.filter((x) => x.ok && x.seq > at).map((x) => [x.seq, x])), x = mine.get(body.head);
     const e = x && batch.find((y) => y[1].op === x.op);
     if (e && body.head - at === mine.size) await putMeta({ takeSeq: body.head, tail: { h: e[1].shelf + "." + e[1].item, ver: x.ver } });
@@ -677,7 +678,7 @@
     meta.sentAt = Date.now();
     meta.failSince = 0;
     if (redo.length) await putMeta({ redo: (meta.redo || 0) + redo.length });
-    if (back0) await putMeta({ realign: true });
+    if (back0) await putMeta({ realign: true, fork: true });
     fails = 0;
     tell();
   }
@@ -808,12 +809,12 @@
     return !!a && (a.isContentEditable || a.tagName === "TEXTAREA"
       || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type)));
   }
-  /** since より後を全部。{ items, next, room, tail }・巻き戻った部屋なら { ahead }・取れなければ null。
-      巻き戻った部屋は、番号が追いつくと見分けられない（続きに見えて、間を取りこぼす）。読んだ番号の一件（tail）から取り、それが同じ番号・同じ版か、
-      もっと後の版で居ることを確かめる。 */
+  /** since より後を全部。{ items, next, room, tail, cut }・部屋の番号のほうが古ければ { ahead }・取れなければ null。
+      cut … 途切れた部屋（巻き戻った）。番号が追いつくと続きに見えて、間を取りこぼすので、読んだ番号の一件（meta.tail）から取り、
+      それが同じ番号・同じ版か、もっと後の版で居ることを確かめる。 */
   async function pullFrom(since) {
-    const items = [], tail = since && meta.tail;
-    let next = tail ? since - 1 : since, room = "";
+    const items = [], at = meta.takeSeq || 0, tail = at ? meta.tail : null, hash = (x) => x.shelf + "." + x.item;
+    let next = since && tail ? since - 1 : since, room = "";
     for (let guard = 0; guard < 1000; guard++) {
       let r;
       try { r = await call("GET", `/pull?since=${next}&limit=1000`); } catch (_) { return null; }
@@ -825,9 +826,9 @@
       items.push(...r.body.items);
       next = Number.isInteger(r.body.next) ? r.body.next : next;
       if (r.body.more) continue;
-      if (tail && !items.some((x) => x.shelf + "." + x.item === tail.h && (x.seq === since ? x.ver === tail.ver : x.ver > tail.ver))) return { ahead: true };
+      const cut = !!tail && !items.some((x) => hash(x) === tail.h && (x.seq === at ? x.ver === tail.ver : x.seq > at && x.ver > tail.ver));
       const x = items[items.length - 1];
-      return { items, next, room, tail: x ? { h: x.shelf + "." + x.item, ver: x.ver } : undefined };
+      return { items, next, room, cut, tail: x ? { h: hash(x), ver: x.ver } : undefined };
     }
     return null;
   }
@@ -881,7 +882,7 @@
     if (!(meta.firstDone || meta.realign) || meta.trouble) return true;
     if (inFlight() && !meta.realign) return true;   // 送りかけの返事が先（round がもう一度呼ぶ）。頭から合わせ直すなら、待たない（返事より部屋の今の中身）
     if (handsOn()) { soon(1500); return true; }
-    let align = !!meta.realign;
+    let align = !!meta.realign, fork = !!meta.fork;   // fork … 途切れた部屋（巻き戻った・作り直した）
     const again0 = meta.know !== KNOW, calm = linked && wsHead <= (meta.takeSeq || 0) && Date.now() - pulledAt < CALM;
     if (calm && !align && !again0 && !allow && !waiting() && !(meta.held || []).length) {   // 知らせがつながっていて、読んだ番号の先が無い
       if (meta.blockAt) await putMeta({ blockAt: undefined });
@@ -890,7 +891,10 @@
     await ensureKey();
     const wsWas = ws && ws.readyState === 1 ? ws : null;   // 取り始める前から開いていたか（取るあいだに開いたなら、その前の変更の知らせは来ない）
     let got = await pullFrom(align || again0 ? 0 : meta.takeSeq || 0);
-    if (got && (got.ahead || (meta.room && got.room !== meta.room))) { align = true; got = await pullFrom(0); }
+    if (got && (got.ahead || got.cut || (meta.room && got.room !== meta.room))) {
+      if (!align && !again0) got = await pullFrom(0);
+      align = fork = true;
+    }
     if (!got || got.ahead) return true;
 
     /* 一件ずつ開く。消した一件は中身が無いので、名前のハッシュから戻す（この端末が知らない一件なら、することは無い）。 */
@@ -905,8 +909,7 @@
       await run(["base", "out", "meta"], "readwrite", (t) => {
         t.objectStore("base").clear(); t.objectStore("out").clear();
         const m = t.objectStore("meta");
-        ["realign", "held", "alien"].forEach((k) => m.delete(k));
-        m.delete("tail");
+        ["realign", "fork", "held", "alien", "tail"].forEach((k) => m.delete(k));
         m.put({ k: "firstDone", v: Date.now() }); m.put({ k: "takeSeq", v: got.next }); m.put({ k: "room", v: got.room }); m.put({ k: "know", v: KNOW });
       });
       await load();
@@ -932,9 +935,12 @@
       seen.add(k);
       const b = base.get(k), room = d === null ? null : canon(d), c = { k, x, d, room };
       if (b && b.json === room && (align || b.ver >= x.ver)) { if (align && (b.ver !== x.ver || b.seq !== x.seq)) quiet.push(c); continue; }
-      /* 合わせ直し（align）：この端末が合わせたあとに部屋で書かれた版なら三方、前からの版（巻き戻った）ならこの端末の中身を送り直す。 */
-      const news = align ? !b || x.at > (b.at || meta.sentAt || 0) : !(b && b.ver >= x.ver);
+      /* 新しい版か。続いている部屋なら版で。途切れた部屋では版が当てにならないので、この端末が合わせたあとに書かれたかを時刻で見る：
+         前からの版ならこの端末の中身を送り直す。あとの版でも、書いた端末がこちらより遅れていたかもしれない（前に合わせた中身を元にすると、
+         向こうが知らないだけの字を「消した」と読む）ので、元の無い二つとして合わせる（bare）。 */
+      const news = !b || (fork ? x.at > (b.at || meta.sentAt || 0) : x.ver > b.ver);
       if (!news && !align) continue;
+      c.bare = fork;
       if (k === MARK || !news) quiet.push(c);
       else if (k === ORDER) { quiet.push(c); turn = { b: J((b || {}).json), d }; }
       else recs.push(c);
@@ -990,11 +996,10 @@
       cut.forEach((k) => t.objectStore("out").delete(k));
       ups.forEach((e) => t.objectStore("out").put(e));
       Object.keys(put).forEach((k) => t.objectStore("meta").put({ k, v: put[k] }));
-      if (align) t.objectStore("meta").delete("realign");
-      t.objectStore("meta").delete("blockAt");
+      ["blockAt", ...(align ? ["realign", "fork"] : [])].forEach((k) => t.objectStore("meta").delete(k));
     });
     Object.assign(meta, put);
-    if (align) delete meta.realign;
+    if (align) { delete meta.realign; delete meta.fork; }
     delete meta.blockAt;
     pulledAt = Date.now();
     linked = !!wsWas && ws === wsWas;
@@ -1015,7 +1020,7 @@
     /* 部屋の中身で始めた端末は、今までの道（この一台だけが書く前提で、ほかの端末の版の上に送る）では回さない。 */
     if (!on && meta.seeded) throw say("この端末の接続を解除してください");
     await alone();
-    await putMeta(on ? { peer: true, takeSeq: 0, held: [] } : { peer: undefined, seeded: undefined, realign: undefined, takeSeq: 0, held: [] });
+    await putMeta(on ? { peer: true, takeSeq: 0, held: [] } : { peer: undefined, seeded: undefined, realign: undefined, fork: undefined, takeSeq: 0, held: [] });
     if (on) await tie(); else watch(null);
     linked = false; seenVer = -1; shown.clear();
     listen();
@@ -1095,7 +1100,7 @@
       const b = t.objectStore("base"), m = t.objectStore("meta");
       b.clear(); t.objectStore("out").clear();
       bs.forEach((r) => b.put(r));
-      ["seeding", "realign", "seq", "n", "readRoom", "readAt", "checkDay", "checks", "failSince", "take", "write"].forEach((k) => m.delete(k));
+      ["seeding", "realign", "fork", "seq", "n", "readRoom", "readAt", "checkDay", "checks", "failSince", "take", "write"].forEach((k) => m.delete(k));
       Object.keys(put).forEach((k) => m.put({ k, v: put[k] }));
     });
     await load();
@@ -1126,7 +1131,7 @@
   function planAll(s, recs, drop) {
     const cur = shelvesOf(s), next = new Map(), from = new Map(recs.map((r) => [r.k, r])), held = [];
     const here = (k) => { const [sh, key] = splitK(k), m = cur.get(sh); return m && m.has(key) ? m.get(key) : null; };
-    recs.forEach((r) => next.set(r.k, merge3(J((base.get(r.k) || {}).json), here(r.k), r.d, pathOf(r.k), true)));
+    recs.forEach((r) => next.set(r.k, merge3(r.bare && r.d !== null && here(r.k) !== null ? null : J((base.get(r.k) || {}).json), here(r.k), r.d, pathOf(r.k), true)));
     const came = (k) => from.has(k) && next.get(k) !== null && here(k) === null;   // この端末に無かった一件
     const rows = (shelf) => [...(cur.get(shelf) || new Map())].map(([key, v]) => [shelf + "\n" + key, v]).filter(([k]) => !next.has(k))
       .concat([...next].filter(([k, v]) => v !== null && splitK(k)[0] === shelf));
@@ -1479,6 +1484,7 @@
     const res = await lockRead(async () => {
       await load();   // ほかの窓が進めた分
       if (meta.trouble) return { why: "off" };
+      if (base.size && !meta.readRoom && ![...base.values()].some((b) => b.h)) await forget();   // 対等だった端末の覚え（写しのものではない）
       try { if (!(await ensureKey(false))) return { why: "key" }; } catch (_) { return { why: "key" }; }
       const items = [];
       let since = meta.seq || 0, room = "";
@@ -1655,7 +1661,7 @@
     if (u.protocol !== "https:") throw new Error("https:// で始まる URL を入力してください");
     if (!reader) await ensureKey();
     else { try { await ensureKey(false); } catch (_) { /* 鍵はあとで（読むときに Dropbox から） */ } }
-    const prev = meta.url;
+    const prev = meta.url, was = meta.room;
     meta.url = u.origin;
     let r;
     try { r = await call("POST", "/join", { code: String(code || "").trim(), name: deviceName(), schema: SCHEMA }); }
@@ -1665,7 +1671,8 @@
       const why = r.body.why;
       throw new Error(why === "code" ? "合言葉が一致しません" : why === "wait" ? "しばらく待ってから、もう一度お試しください" : why === "old" ? "アプリのバージョンが古くなっています" : "接続できませんでした");
     }
-    await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined });
+    await putMeta({ url: u.origin, token: r.body.token, device: r.body.device, room: r.body.room, joinedAt: Date.now(), setup: undefined,
+      ...(peer() && was !== r.body.room ? { realign: true, fork: true } : {}) });   // 作り直した部屋：三方で合わせ直してから。同じ部屋なら続きから
     if (reader) { tell(); return true; }
     begin();
     listen();
@@ -1706,13 +1713,12 @@
     watch(null);
     while (peer() && running) await new Promise((r) => setTimeout(r, 30));
     if (meta.token) { try { await call("DELETE", `/devices/${encodeURIComponent(meta.device || "")}`); } catch (_) { /* 部屋に届かなくても、こちらは忘れる */ } }
-    const keep = peer();   // 対等の端末は、前に合わせた中身を残す：つなぎ直した（作り直した）部屋と、三方で合わせ直すため（送り待ちは記録との比べで出る）
+    const keep = peer();   // 対等の端末は、前に合わせた中身と読んだ番号を残す：つなぎ直せば続きから、作り直した部屋なら合わせ直す（送り待ちは記録との比べで出る）
     await run(["meta", "base", "out"], "readwrite", (t) => {
-      ["url", "token", "device", "room", "joinedAt", "firstDone", "failSince", "checkDay", "checks", "trouble", "redo",
-        "seq", "n", "readRoom", "readAt", "take", "takeSeq", "held", "write", "blockAt", "seeding", ...(keep ? [] : ["sentAt"])]
+      ["url", "token", "device", "joinedAt", "failSince", "checkDay", "checks", "trouble", "redo",
+        "seq", "n", "readRoom", "readAt", "take", "write", "blockAt", "seeding", ...(keep ? [] : ["room", "firstDone", "takeSeq", "held", "sentAt"])]
         .forEach((k) => t.objectStore("meta").delete(k));
-      if (keep) t.objectStore("meta").put({ k: "realign", v: true });
-      else t.objectStore("base").clear();
+      if (!keep) t.objectStore("base").clear();
       t.objectStore("out").clear();
     });
     await load();
