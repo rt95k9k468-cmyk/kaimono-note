@@ -2080,6 +2080,7 @@
   /** 長押しで持ち上げて、動かさずにいる行（reorder の onStill・時間割・ノートの行）：その行の小窓を行の下に。
       held … 指はまだ載っている。返すのは小窓（出すものが無ければ null）。 */
   function openRowMenu(el, held) {
+    if (!el.isConnected) return null;   // 押さえているあいだに組み直された行
     for (let n = el; n; n = n.parentElement) {
       const f = MENUS.get(n);
       if (!f) continue;
@@ -2119,6 +2120,7 @@
       if (!row || !MENUS.has(row)) return;
       d = { row, x: e.clientX, y: e.clientY, t: e.timeStamp };
       tm = setTimeout(() => {
+        if (!row.isConnected) { stop(); return; }   // 器ごと外れると、離した知らせはここへ来ない（短く押しただけの指で小窓が開く）
         haptic();
         tm = setTimeout(() => {
           const p = d && !picking(e) && openRowMenu(row, true);

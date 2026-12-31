@@ -110,7 +110,7 @@
     if (drag) return;
     const kids = Array.prototype.filter.call(container.children, (k) => k.matches(opts.item));
     const from = kids.indexOf(el);
-    if (from < 0) return;
+    if (from < 0 || !el.isConnected) return;   // 待つあいだに組み直された
     /* One row on its own has nowhere to go *within* its list — but if the
        screen accepts drops elsewhere (the todo groups are days), picking it up
        is exactly how it gets there, so a group of one still lifts. */

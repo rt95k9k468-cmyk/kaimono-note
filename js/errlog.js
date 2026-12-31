@@ -169,6 +169,25 @@
     });
   } catch (_) { /* 測れなければ引かない */ }
 
+  /* 押してから絵が変わるまでが遅かった一押し（端末が 104ms 以上だけ知らせる。Event Timing）。一押しに何度か届くので番号で
+     まとめる。ms と席だけ・メモリだけ。 */
+  const slow = new Map();
+  try {
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => {
+      if (!e.interactionId) return;
+      const was = slow.get(e.interactionId);
+      slow.set(e.interactionId, [Math.max(e.duration, was ? was[0] : 0), document.documentElement.dataset.screen || "?"]);
+      if (slow.size > 200) slow.delete(slow.keys().next().value);
+    })).observe({ type: "event", durationThreshold: 104, buffered: true });
+  } catch (_) { /* 測れない端末 */ }
+  /** 触った感じの一行：遅かった一押し（遅い順に三つ）と、裏から届いた変更を待たせた回数（app.js の waits）。 */
+  function touchLine() {
+    const w = KN.app && KN.app.waits, a = [...slow.values()].sort((x, y) => y[0] - x[0]);
+    const all = performance.eventCounts ? performance.eventCounts.get("click") || 0 : "?";
+    return `操作 | タップ ${all}回 | 100ms超 ${a.length}回${a.length ? `（${a.slice(0, 3).map(([ms, at]) => `${at} ${Math.round(ms)}ms`).join("・")}）` : ""}`
+      + (w ? ` | 表示の待機 ${w.n}回${w.n ? `（最長 ${w.max}ms）` : ""}` : "");
+  }
+
   /** app.js の boot() の終わりで一度。 */
   let launched = false;
   function ready() {
@@ -270,7 +289,9 @@
           + (d.error ? ` | ${d.error}` : "");
       }
     } catch (_) { /* 測れない */ }
-    return [head, dbx, size, parts, room, snapLine, ...rows, keys && `キーボード | ${keys}`].filter(Boolean).join("\n");
+    let hand = "";
+    try { hand = touchLine(); } catch (_) { /* 測れない */ }
+    return [head, dbx, size, parts, room, snapLine, ...rows, hand, keys && `キーボード | ${keys}`].filter(Boolean).join("\n");
   }
 
   /* ---------------- 控え一件の内訳（総点検 B2 の案C を決める物差し） ----------------

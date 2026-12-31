@@ -92,16 +92,17 @@ const { open, checker, toShop } = require("./lib.js");
   const had = await open3(), n0 = await count();
   await page.mouse.click(had[0].x, had[0].y);
   t.check("続けて✓：押した拍に書く", await checked(had[0].id));
-  /* 待つあいだに時計（onMinute）が「時刻の来た用事が増えた」と見ても、その場で組み直さない。 */
+  /* 待つあいだに時計（onMinute）が「時刻の来た用事が増えた」と見ても、裏から記録が届いても、その場で組み直さない。 */
   await page.evaluate(() => {
     const real = KN.store.todosDue;
     KN.store.todosDue = () => ({ length: real().length + 1 });
     KN.app.onMinute();
     KN.store.todosDue = real;
+    KN.store.update(() => {});   // 裏から届いた書き込みも、片づけまで待つ
   });
   await page.waitForTimeout(100);
   const ticked = await open3();
-  t.check("続けて✓：待つあいだの onMinute でも、行は一つも動かない", JSON.stringify(ticked) === JSON.stringify(had), JSON.stringify(ticked));
+  t.check("続けて✓：待つあいだの onMinute・裏から届いた書き込みでも、行は一つも動かない", JSON.stringify(ticked) === JSON.stringify(had), JSON.stringify(ticked));
   await page.waitForTimeout(430);
   await page.mouse.click(had[1].x, had[1].y);
   await page.waitForTimeout(430);

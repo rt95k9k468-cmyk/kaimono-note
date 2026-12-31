@@ -5143,7 +5143,7 @@
   /** 持ち上げる。升はその場で浮くだけ。動かしたら物差しが開く（openRule）。週の面では、指の下の日の行が灯る（weekAim）。 */
   function lift(row, id, list, day, { x0, y0, corner }) {
     const t = store.getTodo(id);
-    if (!t) return;
+    if (!t || !row.isConnected) return;   // 待つあいだに消えた・組み直された
     const someday = list.classList.contains("tl-someday");
     /* 日付なしの欄から運ぶときの落とし先は、見えている日（日付もその日になる）。板の無い空の日にも置ける。 */
     const sec = root && root.querySelector(".day-slide:not(.is-peek) .todo-day");

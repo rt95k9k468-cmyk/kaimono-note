@@ -302,6 +302,9 @@ const { open, checker, URL: HOME } = require("./lib");
   /* 写したら片付いた扱い：数から外れ、一覧の下へ。時刻は端末の時刻。枠の合計と自動の控えの大きさ。30日で消える（11月29日）。 */
   t.check("コピーの時刻は端末の時刻（UTC の Z ではない）", /^\d{4}-\d\d-\d\d \d\d:\d\d \| /m.test(clip) && !/\d\dZ \|/.test(clip), clip.slice(0, 160));
   t.check("コピーに枠の合計と自動の控えの大きさ", /^使用量 計 \d+文字 \| 自動バックアップ \d+文字$/m.test(clip));
+  t.check("コピーに触った感じの一行（タップの数・100ms を超えた数・表示を待たせた数。数と席の名だけ）",
+    /^操作 \| タップ \d+回 \| 100ms超 \d+回(（[a-z]+ \d+ms(・[a-z]+ \d+ms){0,2}）)? \| 表示の待機 \d+回(（最長 \d+ms）)?$/m.test(clip),
+    clip.split("\n").find((l) => l.startsWith("操作")) || "無い");
   const E3 = await page.locator(top).innerText();
   t.check("コピーしたら数から外れ、「コピーした」の下に残る",
     (await page.evaluate(() => KN.errlog.unseen().length)) === 0 && /コピー済み[\s\S]*一覧に出るエラー/.test(E3), E3.slice(0, 200));

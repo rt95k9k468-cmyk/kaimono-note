@@ -12,6 +12,7 @@
    - 釦は、24px 滑っても・別の指が触れていても一度だけ効く。紙や暦を動かした指・休めていた指・二本の送りでは効かない。
    - ‹ を押さえると来た道の一覧（設定・social）。早く離せば一つ前。
    - 面が替わったばかりの同じ所への二度目・送りを止めた指は、押したことにしない（‹ の続け押し・別の所は効く）。
+   - 裏で記録が変わっても、流れている面は止まらない・押さえていた行から小窓が勝手に開かない。
    - 連絡の釦は、押さえると写せる（電話へは行かない）。
    - スイッチは払っても切り替わる（戻る払いに取られない・指を戻せば元のまま）。押すとつまみが滑る（行が組み直されても跳ばない）。
    - 左端から：EDGE より内側から始めた指は取らない・ゆっくり少し引いて離すと戻らない・
@@ -760,6 +761,27 @@ const { open, checker, toShop } = require("./lib.js");
     let flows = false; for (let i = 0; i < 4 && !flows; i++) flows = await flick();
     const f0 = await topOf(); await T("touchStart", mid); await wait(60); const f1 = await topOf(); await wait(800); const f2 = await topOf(), rest = await pops(); await T("touchEnd"); await wait(400);
     c.check("流れている一覧を止めた指を休めても、小窓は出ない", flows && f1 >= f0 && f2 === f1 && !rest && await hits() === "", JSON.stringify([flows, f0, f1, f2, rest]));
+    /* 流れている最中に裏で記録が変わる（からだの便・ほかの端末）：面は止まらず、止まってから一度だけ組む。 */
+    let ran = null;
+    for (let i = 0; i < 4 && !ran; i++) if (await flick()) ran = await tp.evaluate(() => new Promise((ok) => {
+      const sc = () => KN.app.scrollerOf(document.querySelector(".screen.is-active")), scr = KN.screens.social, own = scr.render, from = sc().scrollTop;
+      let n = 0, at = null;
+      scr.render = function (...a) { n++; at = sc().scrollTop; return own.apply(this, a); };
+      KN.store.update(() => {});
+      const now = n;
+      setTimeout(() => { scr.render = own; ok({ now, n, ran: Math.round((at == null ? from : at) - from), kept: Math.abs(sc().scrollTop - at) < 2 }); }, 2500);
+    }));
+    c.check("流れている最中に裏で記録が変わっても流れ続け、止まってから一度だけ組む（位置はそのまま）", !!ran && ran.now === 0 && ran.n === 1 && ran.ran > 20 && ran.kept, JSON.stringify(ran));
+    /* 押さえているあいだに席が組み直される（行も器も別の物になり、離した知らせがその行へ届かない）：短く押しただけなら、小窓は開かない。 */
+    await seat("diet"); const ghosts = [];
+    for (const q of ["#screen-diet .diet-slot-view", "#screen-diet .hl-cell, #screen-diet .hl-hero"]) {
+      const at = await spotOf(q); if (!at) { ghosts.push(`${q} 無い`); continue; }
+      await T("touchStart", at); await wait(90); await tp.evaluate(() => KN.screens.diet.render()); await wait(30); await T("touchEnd"); await wait(900);
+      if (await pops()) ghosts.push(q);
+      await tp.evaluate(() => { KN.ui.closePops(); KN.ui.closeSheets(); if (document.activeElement) document.activeElement.blur(); }); await wait(400);
+    }
+    c.check("押さえているあいだに組み直された行から、小窓は開かない", !ghosts.length, ghosts.join(" ｜ "));
+    await seat("social"); await tp.evaluate(() => KN.screens.social.toFace("people")); await wait(700); await hits();
 
     await tp.evaluate(() => { window.__put = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (x) => { window.__put.push(x); return Promise.resolve(); } } }); KN.app.scrollerOf(document.querySelector(".screen.is-active")).scrollTop = 0; }); await wait(300);
     const who = await tp.evaluate((s) => { const e = [...document.querySelectorAll(s)].find((x) => /見本の列/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, FACE); await wait(300);

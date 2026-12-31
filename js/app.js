@@ -93,16 +93,64 @@
     return !!(a && a.closest && isTyping() && a.closest("#sheet-root .sheet"));
   }
   function repaint() {
+    dropLate();
     behindStale = typingInSheet();
     if (!behindStale && KN.screens[active]) KN.screens[active].render();
   }
   const catchUpBehind = () => { if (behindStale) repaint(); };
 
+  /* ---------------- 裏から届いた変更は、止まってから描く ----------------
+
+     からだの便・ほかの端末・時計の拍で席を組み直すと、流れている面はその場で止まり、押さえている指の下の行は別の物に
+     なる。**記録はすぐ書く。待つのは絵だけ**——指が離れ、送りが終わったら一度だけ組む。自分の操作の結果（押した・離した・
+     打った、その続きの書き込み）は待たせない（docs/motion.md「裏から届いた変更は、止まってから描く」）。 */
+  const OWN = 700;       // 自分の操作の続きとみなす長さ（しまう動きを見せてから書く所がある）
+  const CLICK = 300;     // 離した指の click を待つ長さ（先に組み直すと、押した物が無くなる）
+  const LOST = 5000;     // 離した知らせの来なかった指は、これだけ動かなければ居ない
+  const hand = { down: 0, at: -1e9, up: -1e9, own: -1e9, rolls: false, moved: -1e9 };
+  KN.app.waits = { n: 0, max: 0 };   // 待たせた回数と、いちばん長かった ms（困ったときの記録。数だけ）
+  let late = 0, lateAt = 0;          // 預かっているあいだの時計と、預かった時刻
+  {
+    const on = (names, fn) => names.split(" ").forEach((k) => window.addEventListener(k, (e) => fn(e, performance.now()), { capture: true, passive: true }));
+    on("touchstart touchmove touchend touchcancel", (e, t) => { hand.down = e.touches.length; hand.at = t; if (!/start|move/.test(e.type)) hand.up = t; });
+    on("pointerdown pointermove pointerup pointercancel", (e, t) => {
+      hand.at = t;
+      if (e.pointerType === "mouse") { if (e.type !== "pointermove") hand.down = e.type === "pointerdown" ? 1 : 0; }
+      else if (e.type === "pointerup") hand.down = Math.max(0, hand.down - 1);   // 置いた拍（touchend はこのあと）
+      if (e.type === "pointerup") hand.up = hand.own = t;                         // 端末が送りに取った指には来ない
+    });
+    on("click keydown input change", (e, t) => { hand.own = t; });
+    on("scroll", (e, t) => { hand.rolls = true; hand.moved = t; });
+    on("scrollend", () => { hand.rolls = false; });
+    document.addEventListener("visibilitychange", () => { hand.down = 0; hand.rolls = false; });
+  }
+  /** 指が離れ、送りも終わっているか。scrollend の来ない送り（途中で外れた面）は、1秒動かなければ。 */
+  function atRest() {
+    const t = performance.now();
+    if (hand.down && t - Math.max(hand.at, hand.moved) < LOST) return false;
+    return t - hand.up > CLICK && t - hand.moved > (hand.rolls ? 1000 : 60);
+  }
+  function dropLate() {
+    if (!late) return;
+    clearTimeout(late);
+    late = 0;
+    KN.app.waits.max = Math.max(KN.app.waits.max, Math.round(performance.now() - lateAt));
+  }
+  const lookLate = () => { if (ticked || !atRest()) late = setTimeout(lookLate, 120); else repaint(); };
+  /** 記録が変わった：自分の操作の結果はすぐ、裏から届いたものは（✓を待っているあいだも）止まってから一度だけ組む。 */
+  function changed() {
+    if (performance.now() - hand.own < OWN || (!ticked && atRest())) { forgetTicks(); repaint(); return; }
+    if (late) return;
+    KN.app.waits.n++;
+    lateAt = performance.now();
+    late = setTimeout(lookLate, 120);
+  }
+
   /* ---------------- ✓を続けて押しているあいだは、行を動かさない ----------------
 
      ✓を押した行は線を引いてその場に残り、下の行も動かない——続けて押しても、狙った行が逃げない（iPhone の
      リマインダーと同じ）。**記録は押した拍に書く。待つのは絵だけ**：最後の✓から一拍（REST）おいて、指が離れ
-     送りも止まっていれば、その画面のしまい方（away）で一度に片づける。✓のほかの書き込みは待たずに組み直し、
+     送りも止まっていれば、その画面のしまい方（away）で一度に片づける。✓のほかの自分の書き込みは待たずに組み直し、
      席を移れば show() が組むので、どちらも待ちは忘れる（docs/motion.md「✓は、続けて押せる」）。 */
   const REST = 900;
   const WATCH = ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "scroll"];
@@ -137,7 +185,7 @@
   KN.app.holdTick = (row, write, { ms = 0, away, off, down, ...more }) => {
     ticking = true;
     let res;
-    try { res = write(); } finally { ticking = false; }
+    try { res = write(); } finally { ticking = false; hand.own = -1e9; }   // この一押しのぶんは書き終えた。続きは裏から届いたもの
     if (!ticked) {
       ticked = { rows: new Map(), moved: 0, down: false, timer: 0 };
       WATCH.forEach((t) => document.addEventListener(t, watchHand, { capture: true, passive: true }));
@@ -776,6 +824,7 @@
       preparing = false;
     }
     behindStale = false;   // ここで組むので、預かっていた組み直しは要らない
+    dropLate();
     forgetTicks();
     KN.screens[id].render();
 
@@ -1064,7 +1113,7 @@
       if (preparing) return;
       /* 左の列を畳んだ・ひらいた（控えを戻したときも）。組む前に——輪や印は組むときに測るので、新しい幅で。 */
       if (document.documentElement.classList.contains("rail-fold") !== railOn()) applyRail();
-      if (!ticking) { forgetTicks(); repaint(); }   // 紙の中で打っているあいだは預かる（上の behindStale）
+      if (!ticking) changed();   // 紙の中で打っているあいだ・裏から届いて指が動いているあいだは預かる（上の behindStale・late）
       paintTabs();
     });
     /* 欄を出たら（紙を閉じるときも、紙が欄から指を外す）、預かっていた組み直しを。 */
@@ -1143,7 +1192,7 @@
       dayNow = key;
       dueNow = due;
       /* ✓を待っているあいだは組まない（行が跳ぶ）。片づけの組み直し（settleTicks）が新しい時刻で描く。 */
-      if (!ticked && KN.screens[active]) KN.screens[active].render();
+      if (!ticked) changed();
       paintTabs();
       paintAppBadge(true);
     };
@@ -1170,7 +1219,7 @@
          描き直します——「読めません」を出す・引っ込める。写しから戻した
          本文は store の subscribe が描くので、ここは中身が同じだったときの分。 */
       KN.diaryIdb.onChange(() => {
-        if (active === "archive" && KN.screens.archive) KN.screens.archive.render();
+        if (active === "archive") changed();
       });
       /* 読めなかった日は、前に出てきたときにもう一度読みにいきます
          （ホーム画面のアプリは、何日も裏で生きたままなので）。 */
@@ -1199,7 +1248,7 @@
        出ているときだけ描き直します。控えは離れるたびに取るので、ほかの
        画面まで描き直す理由はありません。 */
     if (KN.idb) KN.idb.onChange(() => {
-      if (active === "settings" && KN.screens.settings) KN.screens.settings.render();
+      if (active === "settings") changed();
     });
     KN.notify.init();
     /* 中継所の見張り。**画面ではなくここから立てる**——画面が持つと、

@@ -482,6 +482,36 @@ const t = checker("smooth");
   t.check("ぱらぱら：動きを減らす設定では払わない（終わりの姿だけ）",
     rfCalm.any && rfCalm.went && rfCalm.leaves === 0 && !rfCalm.mid && !rfCalm.mark, JSON.stringify(rfCalm));
 
+  /* ---- 裏から届いた変更は、指と送りが止まってから一度だけ描く（app.js の changed。流れの実測は gesture-weight） ---- */
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(1100);   // ここまでの指と送りから離れる
+  const W = await page.evaluate(async () => {
+    const scr = KN.screens.todo, own = scr.render, nap = (ms) => new Promise((r) => setTimeout(r, ms)), out = { was: KN.app.waits.n };
+    let n = 0;
+    scr.render = function (...a) { n++; return own.apply(this, a); };
+    const count = async (f) => { n = 0; await f(); return n; }, poke = () => KN.store.update(() => {});
+    const roll = (k) => KN.app.scrollerOf(document.getElementById("screen-todo")).dispatchEvent(new Event(k));
+    const touch = (k, on) => document.body.dispatchEvent(new TouchEvent(k, { bubbles: true, touches: on ? [new Touch({ identifier: 9, target: document.body })] : [] }));
+    out.idle = await count(poke);
+    out.during = await count(async () => { for (let i = 0; i < 6; i++) { roll("scroll"); if (i % 2) poke(); await nap(60); } });
+    out.after = await count(async () => { roll("scrollend"); await nap(500); });
+    out.mute = await count(async () => { roll("scroll"); poke(); await nap(700); });
+    out.muteEnd = await count(() => nap(700));
+    out.held = await count(async () => { touch("touchstart", true); poke(); await nap(400); });
+    out.click = await count(async () => { touch("touchend", false); await nap(200); });
+    out.off = await count(() => nap(400));
+    out.own = await count(() => { roll("scroll"); document.body.dispatchEvent(new Event("change", { bubbles: true })); poke(); });
+    out.rest = await count(() => nap(1300));
+    out.waits = KN.app.waits.n - out.was;
+    scr.render = own;
+    return out;
+  });
+  t.check("裏から届いた変更：何も動いていなければ、その拍に描く", W.idle === 1, JSON.stringify(W));
+  t.check("…送っている最中は描かず、送り終わったら一度だけ", W.during === 0 && W.after === 1, JSON.stringify(W));
+  t.check("…送り終わりの合図が来なくても、1秒で一度描く", W.mute === 0 && W.muteEnd === 1, JSON.stringify(W));
+  t.check("…指が載っているあいだと、離した指の click を待つあいだは描かず、そのあと一度だけ", W.held === 0 && W.click === 0 && W.off === 1, JSON.stringify(W));
+  t.check("…自分の操作の結果は、送っている最中でもその拍に（あとから二度描かない）", W.own === 1 && W.rest === 0 && W.waits === 3, JSON.stringify(W));
+
   t.check("エラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();
   t.done();
