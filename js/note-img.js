@@ -14,7 +14,7 @@
    - 一覧・起動時に画像は読まない。読むのは開いたノートが参照するものだけ。
    - daily の今日の一枚も同じ入れ物：大きい一枚（長辺1600）と小さい写し（長辺320）を同じ形の二件で
      （`addPair`）。日の行の参照 `photo: {id, s}`（store.photoOf）も、掃除と Dropbox から戻すときに数える。
-   - social の人・家の顔（`addSquare`：真ん中の正方形・480px）。`photo: {id}` を消した印の人・家まで数える（`socialIds`）。
+   - social の人・家の顔とリストの写真（`addSquare`：真ん中の正方形・480px）。`photo: {id}` を消した印のものまで数える（`socialIds`）。
    ========================================================= */
 (function () {
   "use strict";
@@ -358,12 +358,12 @@
     return out;
   }
 
-  /** social の人・家の顔（`photo: {id}`）。消した印のものも数える（戻せるように）。 */
+  /** social の人・家の顔とリストの写真（`photo: {id}`）。消した印のものも数える（戻せるように）。写真を持つ棚を足したらここにも（足さないと30日で消える）。 */
   function socialIds() {
     const L = KN.store && KN.store.social;
     const out = [];
     if (!L) return out;
-    ["people", "households"].forEach((k) => {
+    ["people", "households", "lists"].forEach((k) => {
       try { L.list(k, { all: true }).forEach((x) => { const id = x && x.photo && x.photo.id; if (typeof id === "string") out.push(id); }); } catch (_) { /* 棚が無い版 */ }
     });
     return out;

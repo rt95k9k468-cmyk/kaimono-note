@@ -151,8 +151,8 @@
     });
   }
 
-  /** 写真の丸（打つ欄の横）。get/set で選んだ Blob を持つ。 */
-  function photoDot(rec, get, set) {
+  /** 写真の升（打つ欄の横）。get/set で選んだ Blob を持つ。drop を渡すと、写真があるときは押して変更か削除を選ぶ。 */
+  function photoDot(rec, get, set, drop) {
     const b = node(html`<button type="button" class="sc-photo-dot" aria-label="写真"></button>`);
     const paint = () => {
       const blob = get();
@@ -160,7 +160,11 @@
       else if (rec && rec.photo) b.replaceChildren(F().face(rec, 76));
       else b.replaceChildren(node(html`<span class="sc-face" data-size="76">${icon("camera-plus")}</span>`));
     };
-    b.addEventListener("click", () => pickPhoto().then((x) => { if (x) { set(x); paint(); } }));
+    const pick = () => pickPhoto().then((x) => { if (x) { set(x); paint(); } });
+    b.addEventListener("click", () => {
+      if (!drop || !(get() || (rec && rec.photo))) { pick(); return; }
+      KN.ui.popMenu(b, [{ label: "写真を変更", onPick: pick }, { label: "写真を削除", onPick: () => { rec = null; drop(); paint(); } }]);
+    });
     paint();
     return b;
   }
@@ -332,5 +336,5 @@
     return h;
   }
 
-  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet, pickPhoto, putPhoto };
+  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet, pickPhoto, putPhoto, photoDot };
 })();

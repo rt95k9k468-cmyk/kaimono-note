@@ -289,7 +289,7 @@
 
   /* ---------------- リスト（棚 lists。一行一件・どのリストかは行の欄 list。並びと件数は描くたびに引く。docs/social/screen.md「リスト」） ----------------
      リストは名前をつけていくつでも（一件も無いリストは無い）。行きたい所・テイクアウト（棚 spots）・贈り物（贈り物の棚と、人のほしい物）・
-     相談したいこと・決めたこと・連絡先と置き場所も、日付のない物としてここから。写真は付けない。 */
+     相談したいこと・決めたこと・連絡先と置き場所も、日付のない物としてここから。左は選んだ写真か、言葉から引いた絵（social-face.js の itemLead）。 */
   const byMade = (a, b) => String(a.createdAt).localeCompare(String(b.createdAt));
   /** リストの名前（一件目を足した順）。 */
   const listNames = () => [...new Set(L().list("lists").sort(byMade).map((x) => x.list || "リスト"))];
@@ -318,8 +318,8 @@
     L().update("lists", x.id, { doneOn: on ? KN.util.todayKey() : null });
     KN.ui.toast(on ? "完了にしました" : "未完了に戻しました", { action: { label: "元に戻す", onClick: () => L().update("lists", x.id, { doneOn: was }) } });
   }
-  function itemRow(x) {
-    const li = F().row({ title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
+  function itemRow(x, lead) {
+    const li = F().row({ lead: lead ? F().itemLead(x) : null, title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
     S().withMenu(li, (el) => KN.socialMenus.listItem(x, el));
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
@@ -332,10 +332,11 @@
     const xs = itemsOf(name);
     if (!xs.length) return null;
     const w = node(html`<div class="sc-ops-part sc-list"></div>`), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
-    if (open.length) w.append(listOf(open.map(itemRow)));
+    const lead = xs.some(F().hasLead), row = (x) => itemRow(x, lead);   // 一件も当たらないリストは、丸を並べず左を空けたまま
+    if (open.length) w.append(listOf(open.map(row)));
     if (done.length) {
       const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>完了済み</summary></details>`);
-      d.append(listOf(done.sort((a, b) => String(b.doneOn).localeCompare(String(a.doneOn))).map(itemRow)));
+      d.append(listOf(done.sort((a, b) => String(b.doneOn).localeCompare(String(a.doneOn))).map(row)));
       w.append(d);
     }
     return w;
@@ -348,8 +349,18 @@
     let h = null;
     const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}"`)}</label>`;
     const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">追加先の<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
-      ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}</div>`);
+      ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
+    let pic = null, cut = false, turn = 0;
+    body.querySelector(".js-dot").replaceWith(KN.socialSetup.photoDot({ ...d, name: d.text }, () => pic, (b) => { pic = b; cut = false; turn++; }, () => { pic = null; cut = true; turn++; }));
+    /* 写真は記録のあとに書く（画像が先・書けてから id）。書き終える前に「元に戻す」を押されても戻る。 */
+    const after = (now) => {
+      if (!pic) return null;
+      const was = d.photo || null, back = () => { if (L().get("lists", now.id)) L().update("lists", now.id, { photo: was }); };
+      let off = false;
+      KN.socialSetup.putPhoto("lists", now.id, pic).then(() => { if (off) back(); });
+      return () => { off = true; back(); };
+    };
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {
       KN.motion.fire("select");
       const go = own.find((x) => x[0] === k);
@@ -357,12 +368,12 @@
       KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); });
     } });
     if (pick) { paint(); $("list").addEventListener("input", paint); }
-    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), draft: () => ({ list: name }),
+    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(turn), after, draft: () => ({ list: name }),
       read: () => {
         const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
         if (!list) { $("list").focus(); return null; }
         if (!text) { $("text").focus(); return null; }
-        return id ? { text, memo: $("memo").value.trim() } : { list, text, memo: $("memo").value.trim() };
+        return id ? { text, memo: $("memo").value.trim(), ...(cut ? { photo: null } : {}) } : { list, text, memo: $("memo").value.trim() };
       } });
     return h;
   }

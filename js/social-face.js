@@ -1,5 +1,5 @@
 /* social の顔（docs/social/REDESIGN.md 5・6節）：写真か頭文字（家の色で塗る）。写真は画像の入れ物（note-img.js）の id だけを
-   人・家の記録 `photo: {id}` に持つ。画像を先に書き、書けてから id を記録へ。写真は見えたときに読む。 */
+   人・家・リストの一件の記録 `photo: {id}` に持つ。画像を先に書き、書けてから id を記録へ。写真は見えたときに読む。 */
 (function () {
   "use strict";
 
@@ -82,16 +82,37 @@
     const c = inkOf(x, o);
     const el = node(html`<span class="sc-face" data-size="${s}" aria-hidden="true"><b>${initialOf(x && maskLabel(x.id) ? { name: maskLabel(x.id) } : x)}</b></span>`);
     if (c) el.dataset.ink = c;
+    const id = photoId(x);
+    return id ? load(el, id) : el;
+  }
+  /** 見せてよい写真の id（無ければ ""）。設定 hidePhotos：写真を読まず頭文字か絵のまま（記録・画像は触らない。reconcile に足さず読むところで既定＝出す）。 */
+  function photoId(x) {
     const id = x && x.photo && x.photo.id;
-    /* 設定 hidePhotos：写真を読まず頭文字のまま（記録・画像は触らない。reconcile に足さず読むところで既定＝出す）。 */
-    const hide = L() && L().settings().hidePhotos === true;
-    if (typeof id === "string" && I() && !hide) {
-      el.dataset.photo = id;
-      const v = I().known(id);
-      if (v) put(el, v); else if ("IntersectionObserver" in window) seen().observe(el); else fill(el);
-    }
+    return typeof id === "string" && I() && !(L() && L().settings().hidePhotos === true) ? id : "";
+  }
+  function load(el, id) {
+    el.dataset.photo = id;
+    const v = I().known(id);
+    if (v) put(el, v); else if ("IntersectionObserver" in window) seen().observe(el); else fill(el);
     return el;
   }
+
+  /** リストの一件の絵（svg。無ければ ""）：内容 → メモの品物の言葉 → リストの名前。メモの「こと」の絵（do-）は引かない——「月曜休み」で暦、「現金」で財布になる。 */
+  const artKept = new Map();
+  function itemArt(x) {
+    const key = [x.text, x.memo, x.list].join("\u0001");
+    if (!artKept.has(key)) {
+      const goods = String(x.memo || "").split(/[。、\n]/).filter((s) => { const k = KN.iconsTodo.findKey(s); return k && !k.startsWith("do-"); });
+      artKept.set(key, [x.text, ...goods, x.list].reduce((art, s) => art || (s && KN.screens.todo.artOf(s)) || "", ""));
+    }
+    return artKept.get(key);
+  }
+  /** リストの一件の左：選んだ写真、無ければ絵、どちらも無ければ丸。 */
+  function itemLead(x) {
+    const id = photoId(x);
+    return id ? load(node(html`<span class="sc-face" data-size="40" aria-hidden="true"></span>`), id) : ped("misc", 40, itemArt(x) || '<i class="todo-dot"></i>');
+  }
+  const hasLead = (x) => !!(photoId(x) || itemArt(x));
 
   /** 何人もの顔を一つの升に：二人は左右、三人からは田の字（五人からは四つめに「+n」）。一人なら顔、居なければ null。 */
   function faces(ps, size, opts) {
@@ -101,7 +122,7 @@
     return el;
   }
 
-  /** 写真を付ける：縮めて画像を書き（失敗なら記録はそのまま・断る）、書けてから記録に id。kind は people か households。 */
+  /** 写真を付ける：縮めて画像を書き（失敗なら記録はそのまま・断る）、書けてから記録に id。kind は people・households・lists。 */
   async function setPhoto(kind, id, file) {
     const pid = await I().addSquare(file);
     return L().update(kind, id, { photo: { id: pid } });
@@ -287,5 +308,5 @@
   if (KN.store && KN.store.subscribe) KN.store.subscribe(maskSync);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", maskSync); else maskSync();
 
-  KN.socialFace = { SIZES, KIND, MINE, nth, colorOf, inkOf, initialOf, kind, pic, picOf, ped, pedOf, near, face, faces, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
+  KN.socialFace = { SIZES, KIND, MINE, nth, colorOf, inkOf, initialOf, kind, pic, picOf, ped, pedOf, near, face, faces, itemLead, hasLead, setPhoto, clearPhoto, dblock, mblock, days, years, months, head, side, bits, pill, row, dot, holdDrop, maskLabel, maskText, maskSync };
 })();
