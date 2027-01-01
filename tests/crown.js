@@ -147,6 +147,8 @@ const { open, checker } = require("./lib");
   await wait(400);
   /* 月の頭なら昨日は前の月——‹ で戻してから押す。 */
   const pick = (k) => page.evaluate((k) => { const b = document.querySelector(`.pop-cal [data-day="${k}"]`); if (b) b.click(); return !!b; }, k);
+  const onTop = await page.$eval(".pop-cal .js-next", (e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); });
+  t.check("日付：知らせから開く暦は、開いている紙の上に出る", onTop);
   if (!(await pick(yest))) { await page.click(".pop-cal .js-prev"); await wait(200); await pick(yest); }
   await wait(400);
   const moved = await bDay();

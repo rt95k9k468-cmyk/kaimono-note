@@ -2725,7 +2725,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const ch7 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-chart .sc-week")].flatMap((w) => [...w.querySelectorAll(".sc-row")]
     .filter((r) => /試験の数え人/.test(r.textContent) && /還暦/.test(r.textContent)).map(() => w.dataset.year)).join());
-  t.check("年表の画面：家のならわし「長寿祝い：数え」を見て、満より1年早い今年に還暦が出る", ch7 === String(new Date().getFullYear()), ch7);
+  t.check("年表の画面：家のならわし「長寿祝い：数え」を見て、満より1年早い今年に還暦が出る", ch7 === "2026", ch7);   // 頁の時計（part の at）の年
   await page.evaluate(() => KN.screens.social.toFace("home"));
 });
 

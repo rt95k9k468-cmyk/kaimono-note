@@ -252,8 +252,8 @@ const FORBIDDEN = [
     return { years: sp.map((b) => b.dataset.year), now: sp.filter((b) => b.classList.contains("is-now")).map((b) => b.dataset.year),
       same: new Set(sz).size === 1, text: document.querySelector("#screen-archive .arc-shelf").innerText, want: KN.yearbook.years() };
   });
-  t.check("構4b：棚は記録のある年と今年の背表紙（新しい年から）・今年に栞", shelf.years.join() === [...new Set([String(new Date().getFullYear())].concat(shelf.want))].sort().reverse().join()
-    && shelf.years.includes("2024") && shelf.now.join() === String(new Date().getFullYear()), JSON.stringify(shelf));
+  t.check("構4b：棚は記録のある年と今年の背表紙（新しい年から）・今年に栞", shelf.years.join() === [...new Set(["2026"].concat(shelf.want))].sort().reverse().join()
+    && shelf.years.includes("2024") && shelf.now.join() === "2026", JSON.stringify(shelf));
   t.check("構4b：背表紙はどの年も同じ大きさ（年を比べない）・禁止語なし", shelf.same && !FORBIDDEN.some((w) => shelf.text.includes(w)), JSON.stringify(shelf));
   await page.click('#screen-archive .arc-spine[data-year="2025"]');
   await page.waitForTimeout(300);
