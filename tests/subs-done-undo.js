@@ -78,6 +78,25 @@ const DAY = "2026-10-20";
     return { w: reach(-1, 0) + reach(1, 0) + 1, h: reach(0, -1) + reach(0, 1) + 1 };
   });
   c.check("点検26：手順の丸の当たりは縦 44px 以上・横 30px 以上", sub.h >= 43 && sub.w >= 30, JSON.stringify(sub));
+
+  /* 紙の丸の長押し＝「できなかった」（−）。行は持ち上がらない。もう一度押せば外れる。 */
+  const second = ".sheet.is-open .sub-line:nth-child(2) .js-sub-check";
+  const mark2 = () => page.evaluate((q) => document.querySelector(q).getAttribute("aria-checked"), second);
+  await page.locator(second).scrollIntoViewIfNeeded();
+  const at = await page.locator(second).boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(450);
+  const lifted = await page.evaluate(() => !!document.querySelector(".sheet.is-open .reorder-lift"));
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const held = await mark2();
+  c.check("紙の丸の長押しは−・行は持ち上がらない", !lifted && held === "mixed", JSON.stringify({ lifted, held }));
+  await page.click(second);
+  await page.waitForTimeout(200);
+  const cleared = await mark2();
+  c.check("−をもう一度押すと外れる", cleared === "false", cleared);
   /* 点検31：手順を足して改行せずに打つだけで、頭の「☑ n/m」が増える。 */
   const subN = () => page.evaluate(() => { const f = document.querySelector(".sheet.is-open .hero-fact.is-subs i"); return f ? f.textContent : ""; });
   const before = await subN();

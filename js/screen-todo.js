@@ -1091,7 +1091,7 @@
                   無くなりました。 */""}
             <span class="sub-grip js-sub-grip" aria-hidden="true">${icon("grip")}</span>
             <button type="button" class="sub-check js-sub-check ${subOn(s) || subSkip(s) ? "is-on" : ""}" role="checkbox"
-                    aria-checked="${subOn(s) ? "true" : subSkip(s) ? "mixed" : "false"}" aria-label="${i + 1}つ目の手順を完了にする${subSkip(s) ? "（できなかった）" : ""}">${subSkip(s) && !subOn(s) ? icon("minus") : icon("check")}</button>
+                    aria-checked="${subOn(s) ? "true" : subSkip(s) ? "mixed" : "false"}" aria-label="${i + 1}つ目の手順を完了にする${subSkip(s) ? "（できなかった）" : ""}（長押しで「できなかった」にする）">${subSkip(s) && !subOn(s) ? icon("minus") : icon("check")}</button>
             <textarea class="input grow-field js-sub" rows="1" placeholder="手順" data-blank-ok data-draft="sub:${s.id}"
                    aria-label="${i + 1}つ目の手順" autocomplete="off" enterkeyhint="enter">${s.title}</textarea>
             <button type="button" class="icon-btn js-sub-del"
@@ -1122,13 +1122,16 @@
           subs.splice(i + 1, 0, { id: "s" + Date.now() + i, title: "", done: false });
           paintSubs(i + 1);
         });
-        line.querySelector(".js-sub-check").addEventListener("click", () => {
+        const check = line.querySelector(".js-sub-check");
+        const key = `sheet:${s.id}`;
+        /* 押せば済み（−なら外す）、長押しで「できなかった」（−）。時間割の手順と同じ。 */
+        const mark = (skip) => {
           /* 詳細の紙の中でも済ませられる。保存してある
              手順は時間割の行と同じ道（toggleSub。くり返しはその日だけ）ですぐに。まだ
              保存していない手順は、紙の中の控えに印を付けて、保存で一緒に入る。 */
           const saved = editing && store.getTodo(todoId);
           if (saved && (saved.subs || []).some((x) => x.id === s.id)) {
-            const res = store.toggleSub(todoId, s.id, subDay);
+            const res = (skip || subSkip(s) ? store.toggleSubSkip : store.toggleSub)(todoId, s.id, subDay);
             const now = store.getTodo(todoId);
             const cur = (now.subs || []).find((x) => x.id === s.id);
             if (!now.repeat && cur) { s.done = cur.done; s.skipped = cur.skipped; }
@@ -1142,12 +1145,17 @@
               });
               paintSubs();
             } });
+          } else if (skip || s.skipped) {
+            s.skipped = !s.skipped;
+            s.done = false;
           } else {
             s.done = !s.done;
           }
-          haptic();
+          if (skip) KN.motion.fire("warn", check); else haptic();
           paintSubs();
-        });
+        };
+        onHold(check, key, () => mark(true));
+        check.addEventListener("click", () => { if (!heldNow(key)) mark(false); });
         line.querySelector(".js-sub-del").addEventListener("click", () => {
           subs.splice(i, 1);
           KN.motion.fire("delete");
@@ -1170,6 +1178,7 @@
     KN.reorder.attach(subHost, {
       item: ".sub-line",
       handle: ".js-sub-grip",
+      ignore: ".js-sub-check",   // 丸の長押しは「できなかった」。行は持ち上げない
       onDrop: (from, to) => {
         const [moved] = subs.splice(from, 1);
         subs.splice(to, 0, moved);
