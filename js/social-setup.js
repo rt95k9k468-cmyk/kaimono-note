@@ -151,8 +151,8 @@
     });
   }
 
-  /** 写真の升（打つ欄の横）。get/set で選んだ Blob を持つ。drop を渡すと、写真があるときは押して変更か削除を選ぶ。 */
-  function photoDot(rec, get, set, drop) {
+  /** 写真の升（打つ欄の横）。get/set で選んだ Blob を持つ。 */
+  function photoDot(rec, get, set) {
     const b = node(html`<button type="button" class="sc-photo-dot" aria-label="写真"></button>`);
     const paint = () => {
       const blob = get();
@@ -161,10 +161,7 @@
       else b.replaceChildren(node(html`<span class="sc-face" data-size="76">${icon("camera-plus")}</span>`));
     };
     const pick = () => pickPhoto().then((x) => { if (x) { set(x); paint(); } });
-    b.addEventListener("click", () => {
-      if (!drop || !(get() || (rec && rec.photo))) { pick(); return; }
-      KN.ui.popMenu(b, [{ label: "写真を変更", onPick: pick }, { label: "写真を削除", onPick: () => { rec = null; drop(); paint(); } }]);
-    });
+    b.addEventListener("click", pick);
     paint();
     return b;
   }
@@ -172,6 +169,120 @@
     if (!blob) return;
     try { await F().setPhoto(kind, id, blob); } catch (_) { KN.ui.toast("写真を保存できませんでした"); }
   }
+
+  /* ---------------- リストの一件の写真：何枚でも保管し、一覧に出すのは一枚 ----------------
+     欄 pics [{ id 大きい一枚, s 小さい写し }]（今日の一枚と同じ二件）と、左の升の photo { id 正方形, of もとの写真（pics の id） }。
+     画像は選んだときに書き、記録へ入れるのは紙の「保存」（入れずに閉じた画像は、掃除が30日後に）。 */
+
+  const I = () => KN.noteImg;
+  const ofTop = (ph) => (ph && ph.id ? ph.of || ph.id : "");
+  /** 保管した写真。前からの一枚（もとの写真の無い正方形だけ）も、一枚として頭に並べる（ほかをサムネイルにしても失くさない）。 */
+  function picsOf(x) {
+    const xs = (Array.isArray(x.pics) ? x.pics : []).filter((p) => p && typeof p.id === "string"), top = ofTop(x.photo);
+    return top && !xs.some((p) => p.id === top) ? [{ id: x.photo.id, s: x.photo.id }, ...xs] : xs;
+  }
+  const pickFiles = () => new Promise((res) => {
+    const inp = node(html`<input type="file" accept="image/*" multiple hidden>`);
+    inp.addEventListener("change", () => { const fs = [...(inp.files || [])]; inp.remove(); res(fs); });
+    document.body.append(inp);
+    inp.click();
+  });
+  const blobOf = (id) => I().ready().then(() => I().get(id)).then((r) => (r && r.bytes ? new Blob([r.bytes], { type: r.type || "image/jpeg" }) : null)).catch(() => null);
+  const NONE = "この端末に写真がありません";
+
+  /** 写真の画面で（横へ払うと次）。box … 升の並び（そこから飛び、そこへ帰る。無ければ薄れて開く）。 */
+  async function viewPics(pics, at, box) {
+    await Promise.all(pics.map((p) => I().look(p.id)));
+    const one = (k) => {
+      const v = pics[k] && I().known(pics[k].id), el = () => (box && box.isConnected ? box.querySelector(`[data-pic="${pics[k].id}"] > .sc-face`) : null);
+      return v ? { url: v.url, label: "写真", from: el(), back: el, next: (d) => { for (let j = k + d; pics[j]; j += d) { const o = one(j); if (o) return o; } return null; } } : null;
+    };
+    const o = one(at) || pics.map((_, k) => one(k)).find(Boolean);
+    if (o) KN.pic.open(o); else KN.ui.toast(NONE);
+  }
+
+  /** 写真の欄：保管した写真の升（押すと 表示・サムネイル・削除）と、足す升（一度に何枚でも）。
+      返す { el, add() 足した枚数, turn() 変えた回数, rec() 記録へ入れる欄, settle(id) 保存した（書いている途中の写真は、書けしだいその記録へ）, cancel() }。 */
+  function picsField(d) {
+    const el = node(html`<div class="sc-pics"></div>`);
+    let pics = picsOf(d), photo = d.photo && d.photo.id ? d.photo : null, turn = 0, wait = 0, to = null, off = false;
+    /* 入れるのは「足した・外した・選んだ」の差だけ（開いているあいだに入った別の写真を、古い並びで上書きしない）。 */
+    const had = new Set(pics.map((p) => p.id)), cut = new Set(), first = photo;
+    const rec = () => {
+      const x = (to || d.id) && L().get("lists", to || d.id) || d, xs = picsOf(x).filter((p) => !cut.has(p.id));
+      const all = [...xs, ...pics.filter((p) => !had.has(p.id) && !xs.some((q) => q.id === p.id))], top = photo === first && x.photo ? x.photo : photo;
+      return { pics: all, photo: top && all.some((p) => p.id === ofTop(top)) ? top : null };
+    };
+    const flush = () => { if (to && !off && L().get("lists", to)) { L().update("lists", to, rec()); crown(); } };
+    /** 保存した記録に、写真はあるのにサムネイルが無ければ、頭の一枚を（外したのと書き終わりが前後したとき）。 */
+    async function crown() {
+      const now = () => { const x = !off && !wait && L().get("lists", to); return x && !x.photo && picsOf(x)[0]; }, p = now(), b = p && await blobOf(p.id);
+      const id = b && await I().addSquare(b).catch(() => null), q = id && now();
+      if (q && q.id === p.id) L().update("lists", to, { photo: { id, of: p.id } });
+    }
+    const moved = () => { turn++; paint(); flush(); };
+    async function add() {
+      const fs = await pickFiles();
+      let top = null, n = 0, bad = 0;
+      if (!fs.length) return 0;
+      if (!photo && fs.length === 1) { top = await placeSheet(fs[0]); if (!top) return 0; }   // はじめの一枚だけなら、そのまま位置を決める
+      turn++; wait = fs.length; paint();
+      for (const f of fs) {
+        try {
+          const one = await I().addPair(f);
+          cut.delete(one.id);
+          if (!pics.some((p) => p.id === one.id)) { pics = [...pics, one]; n++; }
+          if (!photo) photo = { id: await I().addSquare(top || f), of: one.id };
+        } catch (_) { bad++; }
+        wait--;
+        moved();
+      }
+      if (bad) KN.ui.toast(fs.length > 1 ? `${bad}枚の写真を保存できませんでした` : "写真を保存できませんでした");
+      return n;
+    }
+    /** サムネイルにする：位置を決めて正方形に。 */
+    async function lift(p) {
+      const was = await blobOf(p.id), b = was && await placeSheet(was);
+      if (!was) KN.ui.toast(NONE);
+      if (!b) return;
+      try { photo = { id: await I().addSquare(b), of: p.id }; } catch (_) { KN.ui.toast("写真を保存できませんでした"); return; }
+      moved();
+    }
+    /** 一枚を外す。サムネイルなら、残りの頭の一枚が代わる。 */
+    async function drop(p) {
+      const top = ofTop(photo) === p.id;
+      pics = pics.filter((q) => q.id !== p.id);
+      cut.add(p.id);
+      if (top) photo = null;
+      moved();
+      const b = top && pics.length && await blobOf(pics[0].id);
+      if (!b || photo) return;
+      const of = pics[0].id, id = await I().addSquare(b).catch(() => null);
+      if (id && !photo && pics.some((q) => q.id === of)) { photo = { id, of }; moved(); }
+    }
+    function tile(p, i) {
+      const top = ofTop(photo) === p.id, b = node(html`<button type="button" class="sc-photo-dot ${top && pics.length > 1 ? "is-top" : ""}" data-pic="${p.id}" aria-label="写真${String(i + 1)}${top ? "（サムネイル）" : ""}"></button>`);
+      b.append(F().face({ name: d.text, photo: { id: p.s } }, 76));
+      if (top && pics.length > 1) b.append(node(html`<i class="sc-top">${icon("check")}</i>`));
+      b.addEventListener("click", () => KN.ui.popMenu(b, [{ label: "大きく表示", onPick: () => viewPics(pics, i, el) }, { label: top ? "サムネイルの位置を変更" : "サムネイルにする", onPick: () => lift(p) }, { label: "写真を削除", onPick: () => drop(p) }]));
+      return b;
+    }
+    function paint() {
+      const more = node(html`<button type="button" class="sc-photo-dot js-more" aria-label="写真を追加"><span class="sc-face" data-size="76">${icon("camera-plus")}</span></button>`);
+      more.addEventListener("click", add);
+      el.replaceChildren(...pics.map(tile), ...Array.from({ length: wait }, () => node(html`<span class="sc-pic-wait"><span class="sc-face" data-size="76"></span></span>`)), more);
+    }
+    paint();
+    return { el, add, turn: () => turn, rec, settle: (id) => { to = id; if (turn) crown(); }, cancel: () => { off = true; } };
+  }
+  /** 紙を開かずに足す（行の長押し）。 */
+  function addPics(x) {
+    const f = picsField(x), was = { pics: x.pics || null, photo: x.photo || null };
+    f.settle(x.id);
+    f.add().then((n) => { if (n) KN.ui.toast("写真を追加しました", { action: { label: "元に戻す", onClick: () => { f.cancel(); L().update("lists", x.id, was); } } }); });
+  }
+  /** 行の長押しから見る（サムネイルの一枚から）。 */
+  const showPics = (x) => { const ps = picsOf(x); return viewPics(ps, Math.max(0, ps.findIndex((p) => p.id === ofTop(x.photo)))); };
 
   /* ---------------- 一歩ずつの紙 ---------------- */
 
@@ -336,5 +447,5 @@
     return h;
   }
 
-  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet, pickPhoto, putPhoto, photoDot };
+  KN.socialSetup = { STEPS, status, isDone, card, open, placeSheet, pickPhoto, putPhoto, photoDot, picsOf, picsField, addPics, showPics };
 })();

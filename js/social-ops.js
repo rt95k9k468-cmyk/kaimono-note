@@ -417,18 +417,12 @@
     const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">追加先の<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
-    let pic = null, cut = false, turn = 0;
     /* 店の位置は、持っている一件だけ（直す・消す）。 */
     if (d.geo) $("memo").closest(".field").after(node(html`<label class="field"><span class="field-label">位置</span><input class="input" data-k="geo" value="${d.geo.lat},${d.geo.lon}" autocomplete="off" enterkeyhint="done"></label>`));
-    body.querySelector(".js-dot").replaceWith(KN.socialSetup.photoDot({ ...d, name: d.text }, () => pic, (b) => { pic = b; cut = false; turn++; }, () => { pic = null; cut = true; turn++; }));
-    /* 写真は記録のあとに書く（画像が先・書けてから id）。書き終える前に「元に戻す」を押されても戻る。 */
-    const after = (now) => {
-      if (!pic) return null;
-      const was = d.photo || null, back = () => { if (L().get("lists", now.id)) L().update("lists", now.id, { photo: was }); };
-      let off = false;
-      KN.socialSetup.putPhoto("lists", now.id, pic).then(() => { if (off) back(); });
-      return () => { off = true; back(); };
-    };
+    const shots = KN.socialSetup.picsField(d);
+    body.querySelector(".js-dot").replaceWith(shots.el);
+    /* まだ書いている途中の写真は、書けしだいこの記録へ（その前に「元に戻す」なら入れない）。 */
+    const after = (now) => { shots.settle(now.id); return shots.cancel; };
     const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {
       KN.motion.fire("select");
       const go = own.find((x) => x[0] === k);
@@ -436,15 +430,15 @@
       KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); });
     } });
     if (pick) { paint(); $("list").addEventListener("input", paint); }
-    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(turn), after, draft: () => ({ list: name }),
+    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(shots.turn()), after, draft: () => ({ list: name }),
       read: () => {
         const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
         if (!list) { $("list").focus(); return null; }
         if (!text) { $("text").focus(); return null; }
         const spot = d.geo ? $("geo").value.trim() : "", geo = geoOf(spot);
         if (spot && !geo) { $("geo").focus(); return null; }
-        const rec = { text, memo: $("memo").value.trim(), ...(d.geo ? { geo } : {}) };
-        return id ? { ...rec, ...(cut ? { photo: null } : {}) } : { list, ...rec };
+        const rec = { text, memo: $("memo").value.trim(), ...(d.geo ? { geo } : {}), ...(shots.turn() ? shots.rec() : {}) };
+        return id ? rec : { list, ...rec };
       } });
     return h;
   }

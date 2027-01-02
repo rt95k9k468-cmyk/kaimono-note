@@ -12,7 +12,7 @@
   const G = () => KN.socialLog;
 
   /* 字でない欄：番号・日・決まった符丁・つながり。近況（updates）は記録の一件として別に出す。 */
-  const SKIP = /(^id|Ids?|At|On|Off|Key|Date|Day)$|^(date|start|end|time|due|status|source|kind|direction|wallet|nameOn|owner|visibility|region|scope|type|roles|relations|flags|greetings|thanks|returnPolicy|returnStage|photo|contacts|updates)$/;
+  const SKIP = /(^id|Ids?|At|On|Off|Key|Date|Day)$|^(date|start|end|time|due|status|source|kind|direction|wallet|nameOn|owner|visibility|region|scope|type|roles|relations|flags|greetings|thanks|returnPolicy|returnStage|photo|pics|contacts|updates)$/;
   function texts(x, out = []) {
     if (typeof x === "string") out.push(x);
     else if (Array.isArray(x)) for (const y of x) texts(y, out);

@@ -799,6 +799,56 @@ const IMG_DB = "kaimono-note-images";
   li14.kept = await p14.evaluate(() => { const L = KN.store.social, x = L.list("lists")[0]; L.remove("lists", x.id); return KN.noteImg.socialIds().filter((i) => i === x.photo.id).length; });
   t.check("リストの写真：紙で選ぶと行の左に・元に戻す・削除と戻す・「写真を表示しない」では読まない・消した印のものも掃除で数える",
     /^[0-9a-f]{16}$/.test(li14.on) && li14.row === "photo" && li14.undo === "" && li14.again === li14.on && li14.hide === false && li14.cut === "" && li14.back === li14.on && li14.kept === 1, JSON.stringify(li14));
+  /* 一件に何枚でも：一度に三枚 → はじめがサムネイル → ほかを選ぶ → 外すと残りの頭が代わる。前からの一枚（もとの写真が無い）も失くさない。 */
+  const many14 = await p14.evaluate(async () => {
+    const shot = async (w, h, c) => { const k = document.createElement("canvas"); k.width = w; k.height = h; const x = k.getContext("2d"); x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = "#fff"; x.fillRect(w / 4, h / 4, w / 3, h / 5); return [...new Uint8Array(await (await new Promise((r) => k.toBlob(r, "image/jpeg", 0.9))).arrayBuffer())]; };
+    const L = KN.store.social, old = await KN.noteImg.addSquare(window.__f);
+    L.add("lists", { list: "候補", text: "乙" }); L.add("lists", { list: "候補", text: "丙", photo: { id: old } });
+    return { old, files: [await shot(900, 600, "#a33"), await shot(600, 900, "#3a3"), await shot(700, 700, "#33a")] };
+  });
+  const rec14 = (n) => p14.evaluate((t) => { const x = KN.store.social.list("lists").find((y) => y.text === t), P = x.pics || []; return { n: P.length, pair: P.every((p) => /^[0-9a-f]{16}$/.test(p.id) && /^[0-9a-f]{16}$/.test(p.s)), at: x.photo ? P.findIndex((p) => p.id === (x.photo.of || x.photo.id)) : -1, all: P.flatMap((p) => [p.id, p.s]).concat(x.photo ? x.photo.id : []) }; }, n);
+  const open14 = async (t) => { await p14.click(`#screen-social .sc-list .sc-row:has-text("${t}") .sc-row-hit`); await p14.waitForSelector(".sheet.is-open .sc-pics"); };
+  const put14 = async (list) => { const [fc] = await Promise.all([p14.waitForEvent("filechooser"), p14.click(".sheet.is-open .sc-pics .js-more")]); const multi = fc.isMultiple();
+    await fc.setFiles(list.map((b, i) => ({ name: `${i}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(b) }))); return multi; };
+  const dots14 = (n) => p14.waitForFunction((k) => document.querySelectorAll(".sheet.is-open .sc-pics [data-pic] img").length === k && !document.querySelector(".sc-pic-wait"), n, { timeout: 8000 });
+  const save14 = async () => { await p14.waitForFunction(() => !document.querySelector(".sc-place") && !KN.motion.turning()); await p14.locator(".sheet.is-open:has(.sc-pics) .js-ok").click(); await p14.waitForFunction(() => !document.querySelector(".sheet.is-open")); };
+  const menu14 = async (i, label) => { await p14.click(`.sheet.is-open .sc-pics [data-pic] >> nth=${i}`); await p14.getByText(label, { exact: true }).click(); };
+  await open14("乙"); const multi14 = await put14(many14.files); await dots14(3); await save14();
+  const pics14m1 = await rec14("乙");
+  await open14("乙"); await dots14(3); await menu14(2, "サムネイルにする");
+  await p14.waitForFunction(() => { const i = document.querySelector(".sc-place-box img"); return i && i.naturalWidth && i.style.width; }); await p14.locator(".sheet.is-open:has(.sc-place) .js-ok").click();
+  await p14.waitForFunction(() => { const x = [...document.querySelectorAll(".sheet.is-open .sc-pics [data-pic]")]; return x.length === 3 && x[2].classList.contains("is-top"); }); await save14();
+  const pics14m2 = await rec14("乙");
+  await open14("乙"); await dots14(3); await menu14(0, "大きく表示"); await p14.waitForSelector(".pz.is-on, .pz .pz-img[src]"); const big14 = await p14.evaluate(() => new Promise((ok) => { const i = document.querySelector(".pz-img"), go = () => ok([i.naturalWidth, i.naturalHeight].join("x")); if (i.complete && i.naturalWidth) go(); else i.onload = go; }));
+  await p14.keyboard.press("Escape"); await p14.waitForFunction(() => !document.querySelector(".pz")); await menu14(2, "写真を削除");
+  await p14.waitForFunction(() => { const x = [...document.querySelectorAll(".sheet.is-open .sc-pics [data-pic]")]; return x.length === 2 && x[0].classList.contains("is-top"); }); await save14();
+  const pics14m3 = await rec14("乙");
+  await p14.click(".toast .toast-action"); await p14.waitForTimeout(80); const pics14m4 = await rec14("乙");
+  t.check("リストの写真を何枚でも：一度に選べて、はじめの一枚がサムネイル。選び替え・大きく表示・外す（残りの頭が代わる）・元に戻す",
+    multi14 && pics14m1.n === 3 && pics14m1.pair && pics14m1.at === 0 && pics14m2.n === 3 && pics14m2.at === 2 && big14 === "900x600" && pics14m3.n === 2 && pics14m3.at === 0 && pics14m4.n === 3 && pics14m4.at === 2, JSON.stringify({ multi14, pics14m1, pics14m2, big14, pics14m3, pics14m4 }));
+  await open14("丙"); await dots14(1); await put14([many14.files[0]]); await dots14(2); await save14();
+  const pics14m5 = await rec14("丙");
+  /* 書いている途中で保存しても、書けしだい記録に入る。 */
+  await p14.evaluate(() => { const real = KN.noteImg.addPair; KN.noteImg.addPair = (f) => new Promise((r) => setTimeout(r, 500)).then(() => real(f)); });
+  await open14("丙"); await put14([many14.files[1], many14.files[2]]); await p14.waitForSelector(".sc-pic-wait"); await save14(); const pics14m6 = (await rec14("丙")).n;
+  await p14.waitForFunction(() => (KN.store.social.list("lists").find((y) => y.text === "丙").pics || []).length === 4, null, { timeout: 5000 }).catch(() => {}); const pics14m7 = await rec14("丙");
+  /* 書いている途中に同じ紙を開き直して別の一枚を外しても、先の写真は失くならない。読めない一枚が混じっても、ほかは入る。 */
+  await p14.evaluate(() => { const L = KN.store.social; L.add("lists", { list: "候補", text: "丁" }); });
+  await open14("丁"); await put14([many14.files[0]]); await p14.waitForFunction(() => { const i = document.querySelector(".sc-place-box img"); return i && i.naturalWidth && i.style.width; }); await p14.locator(".sheet.is-open:has(.sc-place) .js-ok").click(); await dots14(1); await save14(); const pics14m0 = await rec14("丁");
+  await open14("丁"); await put14([many14.files[1]]); await p14.waitForSelector(".sc-pic-wait"); await save14();
+  await open14("丁"); await menu14(0, "写真を削除"); await p14.waitForTimeout(900); await save14();
+  await p14.waitForFunction(() => KN.store.social.list("lists").find((y) => y.text === "丁").photo, null, { timeout: 5000 }).catch(() => {}); const pics14m8 = await rec14("丁");
+  await open14("丁"); await put14([[1, 2, 3], many14.files[2]]); await p14.waitForFunction(() => !document.querySelector(".sc-pic-wait")); await save14(); const pics14m9 = await rec14("丁");
+  t.check("途中で開き直して外しても先の写真は残る・読めない一枚が混じっても、ほかは入る", pics14m8.n === 1 && pics14m8.at === 0 && !pics14m8.all.includes(pics14m1.all[0]) && pics14m9.n === 2 && pics14m9.at === 0, JSON.stringify({ pics14m8, pics14m9 }));
+  /* 行の長押しから：紙を開かずに足し、「元に戻す」で足す前へ。 */
+  await p14.click('#screen-social .sc-list .sc-row:has-text("丁") .sc-row-hit', { button: "right" });
+  const [fc14] = await Promise.all([p14.waitForEvent("filechooser"), p14.getByText("写真を追加", { exact: true }).click()]);
+  await fc14.setFiles([0, 1].map((i) => ({ name: `${i}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(many14.files[i]) })));
+  await p14.waitForSelector('.toast:has-text("写真を追加しました")'); const long14 = [await rec14("丁")];
+  await p14.click(".toast .toast-action"); await p14.waitForTimeout(80); long14.push(await rec14("丁"));
+  t.check("リストの行の長押しから写真を足す・元に戻す", long14[0].n === 3 && long14[0].at === 0 && JSON.stringify(long14[1]) === JSON.stringify(pics14m9), JSON.stringify(long14));
+  const safe14 = await p14.evaluate((ids) => { const s = KN.noteImg.socialIds(); return ids.every((i) => s.includes(i)); }, [...pics14m4.all, ...pics14m7.all]);
+  t.check("前からの一枚は失くさず並ぶ・保存を先に押しても写真は入る・どの写真も掃除で数える", pics14m5.n === 2 && pics14m5.at === 0 && pics14m5.all.includes(many14.old) && pics14m6 === 2 && pics14m7.n === 4 && safe14, JSON.stringify({ pics14m5, pics14m6, pics14m7, safe14 }));
   await sq(800, 800, 120);
   const loose14 = await p14.evaluate(() => KN.noteImg.addSquare(window.__f));
   const face14 = await p14.evaluate((w) => {
@@ -821,8 +871,9 @@ const IMG_DB = "kaimono-note-images";
   await p14.waitForFunction(() => window.KN && KN.noteImg && KN.noteImg.swept(), null, { timeout: 15000 }).catch(() => {});
   const r14b = await p14.evaluate(() => (KN.noteImg.swept() ? KN.noteImg.swept() : null));
   const k14 = (await imgKeys(p14)).map((x) => x.id);
+  const lost14 = [loose14, pics14m0.all.at(-1), pics14m1.all.at(-1), pics14m3.all.at(-1)];   // 選び替えて使わなくなった左の正方形は消えてよい
   t.check("人の写真・消した人の写真・消したリストの一件の写真は30日過ぎても残る（参照の無い画像は消える）",
-    r14b && r14b.gone === 1 && k14.includes(ids14.me) && k14.includes(ids14.gone) && k14.includes(li14.on) && !k14.includes(loose14), JSON.stringify([r14b, k14]));
+    r14b && r14b.gone === lost14.length && lost14.length === 4 && lost14.every((i) => !k14.includes(i)) && k14.includes(ids14.me) && k14.includes(ids14.gone) && k14.includes(li14.on) && !k14.includes(loose14) && [...pics14m4.all, ...pics14m7.all, ...pics14m9.all].every((i) => k14.includes(i)), JSON.stringify([r14b, k14]));
   t.check("頁のエラーなし（social の顔）", o14.errors.length === 0, o14.errors.join(" / "));
   await o14.browser.close();
   /* ---- 写した画像を貼る・引きずって落とす（画像の道具と同じ道）。よそへ落としても頁は置き換わらない ---- */
