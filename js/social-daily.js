@@ -107,7 +107,9 @@
       /* 同じ人・同じ日の行事（誕生日と古希）は一行（AUDIT A3）なので、準備が出ていれば連れのぶんも出さない。 */
       const twin = (s) => (s.personId && !s.giftId ? `${s.personId}|${s.date}` : s.key), shown = new Set(prepsOf(today).flatMap((g) => g.items.map((o) => twin(o.s))));
       const list = allOf(today).filter((s) => !s.hidden && !s.todoId && !shown.has(twin(s)));
-      const act = R().todayOf(V().nowOf(list), today, L().settings().todayLimit);
+      /* 贈り合わない相手の誕生日（light）は当日だけ出る知らせなので、件数に数えず、その日は必ず出す。 */
+      const now = V().nowOf(list), born = now.filter((s) => s.light && s.date === today);
+      const act = [...born, ...R().todayOf(now.filter((s) => !s.light), today, L().settings().todayLimit)];
       const wait = V().waitingOf(list).filter((s) => s.startDate <= today && s.dueDate && s.left <= R().NOTICE[0]);
       return [...act, ...wait];
     }).slice();
@@ -153,7 +155,7 @@
     const first = rows[0], shut = fold && !fold.open;
     const near = () => {
       const at = on(first), when = at === today ? "今日" : at && at !== day && !(first.prep && at < today) ? md(at) : "", s = first.s;
-      const name = first.own ? first.own.y.title : first.prep ? [first.prep.text, ...prepOwner(first.prep)].join(" ") : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
+      const name = first.own ? first.own.y.title : first.prep ? [first.prep.text, ...prepOwner(first.prep)].join(" ") : first.items.length > 1 || S().isBorn(first) ? [S().bundleSay(first)].map((y) => `${y.title} ${y.sub}`)[0] : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
       return html`<span class="sd-near">${when ? html`<b>${when}</b> ` : ""}${name}</span>${rows.length > 1 ? html`<span class="sd-more">ほか${rows.length - 1}件</span>` : ""}`;
     };
     const sec = node(html`
@@ -169,7 +171,7 @@
     rows.forEach((b) => {
       if (b.own) { ul.append(ownRow(b.own, b.date)); return; }
       if (b.prep) { ul.append(prepRow(b.prep)); return; }
-      const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
+      const s = b.s, many = b.items.length > 1, { text, tag } = many || S().isBorn(b) ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
           <button type="button" class="sd-hit">${on(b) ? html`<time class="sd-d" datetime="${on(b)}">${md(on(b))}</time>` : ""}${said(text, tag)}</button>

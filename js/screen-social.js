@@ -2251,5 +2251,5 @@
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, join, plainPart, madeBox, madeBefore, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
-    sayOf, subOf, stOf, leadOf, planRow, bundleSay, giftPill, yen, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
+    sayOf, subOf, stOf, leadOf, planRow, bundleSay, isBorn, giftPill, yen, personSheet, houseSheet, giftSheet, noteSheet, tasteSheet, memoOf, rateSheet, suggSheet, openPlan, cardSheet, react, reactAll, writeRec, bookOf: prepRec, prepKey, prepSteps, prepOn, prepTie, prepTick, prepSkip, prepDrop, prepSheet, bookSet, prepList, OWNERS };
 })();

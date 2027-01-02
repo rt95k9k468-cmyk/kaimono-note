@@ -476,7 +476,7 @@ const { open, checker, toShop } = require("./lib.js");
   await tp.evaluate(() => { KN.app.showScreen("social"); KN.screens.social.toFace("people"); }); await wait(700);
   const who = await press1(await spotOf(FACE));
   const upped = await tp.evaluate(() => !!document.querySelector("#screen-social .js-up"));   // 人の頁へ入ってしまった
-  await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.app.showScreen("todo"); }); await wait(700);
+  await tp.evaluate(() => { const U = KN.util, t = U.todayKey(); const q = KN.store.social.add("people", { displayName: "見本の子", groups: ["友人"], birthDate: `1990${t.slice(4)}`, contacts: [{ kind: "tel", value: "000-0000-0000" }] }); KN.store.social.add("gifts", { direction: "given", occasion: "誕生日", item: "見本の本", date: `${+t.slice(0, 4) - 1}${t.slice(4)}`, personIds: [q.id] }); KN.app.showScreen("todo"); }); await wait(700);   // 贈り合う相手だけ準備の行になる
   await tp.evaluate(() => { const h = document.querySelector('#screen-todo .sd-card .js-home[aria-expanded="false"]'); if (h) h.click(); }); await wait(500);   // 電話では頭の一行に畳まれている
   await tp.evaluate(() => { const r = document.querySelector("#screen-todo .sd-row[data-prep] .sd-hit"); if (r) r.scrollIntoView({ block: "center" }); }); await wait(400);   // 上の表が長い日は、行が画面の下に出る
   const born = await press1(await spotOf("#screen-todo .sd-row[data-prep] .sd-hit"));
