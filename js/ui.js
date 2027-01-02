@@ -1511,6 +1511,8 @@
     const handle = { close, tryClose, el, backdrop };
     /* 隠れる瞬間に書きかけを控える紙（上の keepDraft）。 */
     if (opts && opts.draft) handle.draft = opts.draft;
+    /* この紙が書いている一件（下の penned）。 */
+    if (opts && opts.rec) handle.rec = opts.rec;
     openSheets.push(handle);
     KN.motion.faced();
 
@@ -1528,6 +1530,14 @@
     }, 320);
 
     return handle;
+  }
+
+  /** 開いている紙が書いている一件の [棚, id] の並び（js/sync.js が、ほかの端末の直しを当てるのを、そこだけ待つ）。名乗らない紙が一枚でも
+      あれば null（全部を待つ）。名乗ってよいのは、保存が id で引いて書く紙だけ（開いた拍の物をそのまま書く紙は名乗らない）。 */
+  function penned() {
+    const l = [];
+    for (const h of openSheets) { if (!h.rec) return null; l.push(...(typeof h.rec === "function" ? h.rec() : h.rec)); }
+    return l.filter((x) => x && x[1]);
   }
 
   /* aria-modal="true" だけでは、キーボードのTabは紙の外へも出て行けます
@@ -2862,7 +2872,9 @@
            同じ一件が二重に戻る（品物の紙の「リストから外しました」ほか）。 */
         if (gone) return;
         haptic();
-        acts[i].onClick(b);
+        const go = () => acts[i].onClick(b);
+        /* 元に戻すのは自分の一手だけ（出してから届いた、ほかの端末の直しは残す。js/sync.js の undo）。 */
+        if (acts[i].label === "元に戻す" && KN.sync && KN.sync.undo) KN.sync.undo(self.at, go); else go();
         dismiss();
       });
     });
@@ -3711,7 +3723,7 @@
 
   KN.ui = {
     line, fit, sheet, actionSheet, popOver, closePops, popMenu, rowMenu, rowMenus, openRowMenu, holdMenu, ownHold, slideMenu, delMenu, popCalendar, calBoard, popDate, popTime, popStamp, stampText, whenFields, recHero, dateDrums, drum, toast, confirm, prompt, storePicker, categoryPicker, iconPicker, chipRow,
-    setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, keepDraft, dropDraft, takeDraft, takeGone,
+    setPageHost, makeGuard, reopen, sheetsOpen: () => openSheets.length, penned, keepDraft, dropDraft, takeDraft, takeGone,
     /* 開いている紙を上から閉じる（外を押したのと同じ：書きかけは保存を試す）。残った数を返す。 */
     closeSheets: () => { for (const h of openSheets.slice().reverse()) (h.tryClose || h.close)(); return openSheets.length; },
     swipeActions, wireSearch, focusNow, pressAt, wayBack, pressMenu, pressMenus,

@@ -3702,7 +3702,7 @@
     KN.ui.whenFields(hero);
     const dayEl = hero.querySelector(".js-day"), timeEl = hero.querySelector(".js-time");
     const h = KN.ui.sheet({ title: w ? "体重を編集" : "体重を記録", hero, content: body, footer: foot, guard: true, edit: !!w,
-      draft: { kind: "weight", id: w ? w.id : null },
+      rec: [["diet.weights", w && w.id]], draft: { kind: "weight", id: w ? w.id : null },
       menu: w ? KN.ui.delMenu(() => store.removeWeight(w.id), { sheet: () => h, after: render }) : null });
     const kgEl = body.querySelector(".js-kg");
     const fatEl = body.querySelector(".js-fat");

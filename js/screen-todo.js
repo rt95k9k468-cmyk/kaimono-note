@@ -802,6 +802,7 @@
       watch: () => JSON.stringify([hop, due, endDay, time, part, minutes, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
         deadline, kind, side, flagged, lead, iconKey, soc]),
       /* iOS に閉じられたら、書きかけを戻す（ui.js の keepDraft・N8）。 */
+      rec: [["todos", todoId]],
       draft: { kind: "todo", id: [todoId || null, !!(opts && opts.noDue)],
         more: () => ({ due, endDay, time, part, minutes, minsPicked, repeat, repeatDays, repeatNth, repeatEvery, repeatWeeks,
           deadline, kind, kindHand, side, sideHand, flagged, lead, iconKey, subs, doneAt, soc, socHand }),

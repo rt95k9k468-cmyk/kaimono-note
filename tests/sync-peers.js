@@ -19,6 +19,7 @@ const { open, checker, fakeDropbox, ROOT } = require("./lib");
 const HOST = "https://kurashi-sync.test.workers.dev";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const only = process.argv.slice(2);
+/* 組：替える・操作・同時・切れる・書く・作り直し（名前を並べると、その組だけ）。 */
 const part = (name) => !only.length || only.includes(name);
 
 /* 記録を変える操作：[席, 名前, 頁の中で走る関数(store, 下ごしらえの id)]。t1 は毎回ちがう単発、tr は毎回ちがうくり返し。 */
@@ -733,6 +734,108 @@ const OPS = [
       checks.push({ ...s.checks[s.checks.length - 1], trouble: s.trouble });
     }
     t.check("照らす：三台ともずれ 0・一件を開いて合う", checks.every((c) => c.n > 100 && !c.miss && !c.extra && c.body === true && !c.trouble), JSON.stringify(checks));
+  }
+
+  /* ---- 書いている最中（対3）：待つのは書いている一件だけ・字とカーソルは動かない・「元に戻す」は自分の一手だけ ---- */
+  if (part("書く")) {
+    await settle();
+    const day = x.day, j = JSON.stringify;
+    const comes = (d, title) => d.page.waitForFunction((ti) => KN.store.get().todos.some((y) => y.title === ti), title, { timeout: 6000 }).then(() => true, () => false);
+    const add = (d, title) => d.run(([ti, dy]) => KN.store.addTodo({ title: ti, due: dy }).id, [title, day]);
+    const todo = (d, id) => d.run((i) => { const l = KN.store.get().todos.filter((y) => y.id === i); return l.length === 1 ? [l[0].title, l[0].memo || "", !!l[0].done].join("|") : `${l.length}件`; }, id);
+    const pulls = (d) => d.log.filter((l) => l.p === "/pull").length;
+    const field = (d, sel) => d.run((q) => { const e = document.querySelector(q), b = e && e.closest(".sheet-body"); return j2(); function j2() { return e ? [e.value, e.selectionStart, document.activeElement === e, b ? b.scrollTop : 0, KN.ui.sheetsOpen()].join("|") : "無い"; } }, sel);
+
+    /* やることの紙（iPad）。 */
+    const one = await add(A, "書いている用事");
+    await now(A); await settle();
+    await B.run((id) => KN.screens.todo.open(id), one);
+    await B.page.locator("#sheet-root .js-title").click();
+    await B.page.keyboard.press("End");
+    await B.page.keyboard.type("を直す");
+    await B.run(() => document.querySelector("#sheet-root .js-title").setSelectionRange(2, 2));
+    const f0 = await field(B, "#sheet-root .js-title");
+    await A.run((id) => { KN.store.updateTodo(id, { memo: "iPhone のメモ" }); }, one);
+    await add(A, "紙のあいだに届く用事");
+    await now(A);
+    const came = await comes(B, "紙のあいだに届く用事"), held = await todo(B, one), f1 = await field(B, "#sheet-root .js-title");
+    t.check("紙で書いているあいだも、ほかの一件は届く・書いている一件だけ待つ", came && held === "書いている用事||false", j([came, held]));
+    t.check("字・カーソル・紙の送りは動かない", f0 === f1 && /^書いている用事を直す\|2\|true/.test(f1), `${f0} → ${f1}`);
+    const p1 = pulls(B);
+    await sleep(4000);
+    t.check("待っているあいだ、部屋へ取りに行き続けない", pulls(B) - p1 <= 1, String(pulls(B) - p1));
+    await B.page.locator("#sheet-root .sheet-foot .btn-primary").first().click();
+    await B.page.waitForFunction(() => !KN.ui.sheetsOpen());
+    const z1 = await settle(), got = await todo(A, one);
+    t.check("保存すれば、両方の直しが一件に合わさって三台に届く", !z1.left.length && got === "書いている用事を直す|iPhone のメモ|false", j([z1.left, got]));
+
+    /* 日記を書く紙（Surface）と、人の紙（iPad）：書いているあいだに、同じ日・同じ人をほかの端末が直す。 */
+    await C.run((dy) => KN.screens.archive.pen(dy), day);
+    await C.page.locator("#sheet-root .js-memo").click();
+    await C.page.keyboard.type("Surface の一言");
+    await B.run((id) => KN.screens.social.personSheet(id), x.person);
+    await B.page.locator("#sheet-root .js-name").fill("見本 次郎");
+    await A.run(([dy, pid]) => {
+      const S = KN.store;
+      S.setDayLog(dy, { memo: `${(S.dayLog(dy) || {}).memo || ""}\n\n00:01\u2060\niPhone の一件`.trim() });
+      S.social.update("people", pid, { kana: "みほん" });
+    }, [day, x.person]);
+    await add(A, "日記のあいだに届く用事");
+    await now(A);
+    const both = [await comes(C, "日記のあいだに届く用事"), await comes(B, "日記のあいだに届く用事")];
+    const wait = [await C.run((dy) => /iPhone の一件/.test(KN.store.dayLog(dy).memo), day), await B.run((id) => KN.store.social.get("people", id).kana || "", x.person)];
+    await C.page.locator("#sheet-root .js-ok").click();
+    await B.page.locator("#sheet-root .js-ok").click();
+    const z2 = await settle(), end2 = await A.run(([dy, pid]) => { const m = KN.store.dayLog(dy).memo, p = KN.store.social.get("people", pid); return [/iPhone の一件/.test(m) && /Surface の一言/.test(m) && /朝のこと/.test(m), p.displayName, p.kana]; }, [day, x.person]);
+    t.check("日記・人の紙も同じ（書いている日・人だけ待つ。閉じれば両方の字が残る）", both.every(Boolean) && !wait[0] && wait[1] === "" && !z2.left.length && end2.join() === "true,見本 次郎,みほん", j([both, wait, z2.left, end2]));
+
+    /* 検索の欄に入っていても届く（記録を書く欄ではない）。 */
+    await C.page.keyboard.press("Control+k");
+    await sleep(300);
+    const inSearch = await C.run(() => document.activeElement.matches(".search-input"));
+    await add(A, "検索のあいだに届く用事");
+    await now(A);
+    t.check("検索の欄に入っていても届く・欄から出されない", inSearch && await comes(C, "検索のあいだに届く用事") && await C.run(() => document.activeElement.matches(".search-input")), String(inSearch));
+    await C.run(() => document.activeElement.blur());
+
+    /* 元に戻す：知らせを出したあとに届いた、ほかの端末の直しは残す。 */
+    const ids = { gone: await add(A, "消してから戻す用事"), done: await add(A, "済ませてから戻す用事") };
+    await now(A); await settle();
+    const press = (d) => d.page.locator(".toast:not(.is-out) .toast-action", { hasText: "元に戻す" }).click();
+    const say = (d, fn, arg) => d.run(([f, a]) => { const back = eval(`(${f})`)(a); KN.ui.toast("試験", { action: { label: "元に戻す", onClick: back } }); }, [fn.toString(), arg]);
+    await say(B, (id) => KN.store.removeTodo(id), ids.gone);
+    await A.run((id) => { KN.store.updateTodo(id, { title: "iPhone が直した用事" }); }, ids.gone);
+    await now(B); await now(A);
+    const back1 = await comes(B, "iPhone が直した用事");
+    await press(B);
+    const u1 = await todo(B, ids.gone), z3 = await settle();
+    t.check("消した用事をほかの端末が直していたら、元に戻しても一件のまま・直しが残る", back1 && u1 === "iPhone が直した用事||false" && !z3.left.length && (await todo(C, ids.gone)) === u1, j([back1, u1, z3.left]));
+    /* 丸ごと前の姿へ戻す手（前の写しを書き戻す）でも、届いた題は残る。 */
+    await say(B, (id) => {
+      const S = KN.store, was = { ...S.getTodo(id) };
+      S.updateTodo(id, { memo: "済ませたときのメモ", done: true });
+      return () => S.update((s) => { const i = s.todos.findIndex((y) => y.id === id); s.todos[i] = was; });
+    }, ids.done);
+    await now(B);
+    await A.page.waitForFunction((id) => (KN.store.getTodo(id).memo || "") === "済ませたときのメモ", ids.done, { timeout: 6000 }).catch(() => {});
+    await A.run((id) => { KN.store.updateTodo(id, { title: "iPhone が題を直した" }); }, ids.done);
+    await now(A);
+    const back2 = await comes(B, "iPhone が題を直した");
+    await press(B);
+    const u2 = await todo(B, ids.done), z4 = await settle();
+    t.check("前の姿へ戻す手でも、戻るのは自分の一手だけ（届いた題は残る）", back2 && u2 === "iPhone が題を直した||false" && !z4.left.length && (await todo(A, ids.done)) === u2, j([back2, u2, z4.left]));
+    /* 買うものから外して戻す。 */
+    await say(B, (id) => {
+      const S = KN.store, was = S.get().items.find((y) => y.id === id);
+      S.update((s) => { s.items = s.items.filter((y) => y.id !== id); });
+      return () => S.update((s) => { s.items.unshift(was); });
+    }, x.item);
+    await A.run((id) => { KN.store.update((s) => { s.items.find((y) => y.id === id).qty = 7; }); }, x.item);
+    await now(B); await now(A);
+    const back3 = await B.page.waitForFunction((id) => (KN.store.get().items.find((y) => y.id === id) || {}).qty === 7, x.item, { timeout: 6000 }).then(() => true, () => false);
+    await press(B);
+    const u3 = await B.run((id) => KN.store.get().items.filter((y) => y.id === id).map((y) => y.qty).join(), x.item), z5 = await settle();
+    t.check("買うものから外して戻しても、同じ品が二つにならない", back3 && u3 === "7" && !z5.left.length, j([back3, u3, z5.left]));
   }
 
   /* ---- 部屋が作り直された・巻き戻った ---- */

@@ -817,9 +817,9 @@
   const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, sig: sigOf(c.x), p: c.p });
   const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
   const waiting = () => [...out.values()].some((e) => e.wait > e.base);
-  /* いま当てると手元が動く：紙が開いている・字の欄にいる・指が触れている・面が流れている（組み直しで送りが止まり、押した指の下で行が替わる）。
-     離した知らせの来ない指もあるので、5秒動かなければ離れたとみなす。 */
-  let down = 0, rolled = 0, felt = false;
+  /* いま当てると手元が動く：指が触れている・面が流れている・字を打っている最中（手が止まって1秒まで。当てて書く一拍で字が遅れる）・
+     紙の外の、記録を書く欄にいる（検索は除く）・書いている一件を名乗らない紙が開いている（KN.ui.penned）。離した知らせの来ない指もあるので、5秒動かなければ離れたとみなす。 */
+  let down = 0, rolled = 0, keyed = 0, ime = false, felt = false;
   const touching = () => Date.now() - down < 5000 || Date.now() - rolled < 250;
   function feel() {
     if (felt) return;
@@ -830,12 +830,46 @@
     on("pointerup", () => { down = 0; });
     on("pointercancel", () => { down = 0; });
     on("scroll", () => { rolled = Date.now(); });
+    on("input", () => { keyed = Date.now(); });
+    on("compositionstart", () => { ime = true; });
+    on("compositionend", () => { ime = false; keyed = Date.now(); });
   }
+  const penned = () => (KN.ui && KN.ui.penned ? KN.ui.penned() : null);
   function handsOn() {
-    if (busy() || touching()) return true;
+    if (touching() || ime || Date.now() - keyed < 1000) return true;
+    if (busy() && (!penned() || document.querySelector(".note-pop"))) return true;
     const a = document.activeElement;
-    return !!a && (a.isContentEditable || a.tagName === "TEXTAREA"
+    return !!a && !(busy() && a.closest(".sheet")) && !a.matches(".search-input") && (a.isContentEditable || a.tagName === "TEXTAREA"
       || (a.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(a.type)));
+  }
+  /** 開いている紙が書いている一件か。そこだけは、紙が閉じるまで持ち越す（閉じたら、いつもの三方）。 */
+  const inPen = (k) => (penned() || []).some(([p, id]) => pathOf(k) === p && /^(id|date):/.test(splitK(k)[1]) && splitK(k)[1].replace(/^\w+:|#\d+$/g, "") === String(id));
+  let wet = [];        // 紙が閉じるのを待たせている一件
+
+  /* 部屋から当てた一件の控え（「元に戻す」のため。この起動のあいだ・30分・500件まで）：{ t, k, was } の was は当てる前の字。 */
+  let came = [];
+  function noteCame(list) {
+    const t = Date.now();
+    came = came.filter((c) => t - c.t < 1800000).concat(list.map((c) => ({ t, k: c.k, was: c.was }))).slice(-500);
+  }
+  /** 「元に戻す」を走らせる（at … その知らせを出した時刻）。戻すのは自分の一手だけ：at のあとに届いた一件は、戻した姿と、いまの姿を三方で合わせる
+      （元＝届く前）。消した一件をほかの端末が直していたら、戻して二つになった行も一つに。 */
+  function undo(at, fn) {
+    const was = new Map();
+    if (peer()) came.forEach((c) => { if (c.t >= at && !was.has(c.k)) was.set(c.k, c.was); });
+    if (!was.size) return fn();
+    const get = (m, k) => { const [sh, key] = splitK(k), v = (m.get(sh) || new Map()).get(key); return v === undefined ? null : canon(v); };
+    const s0 = shelvesOf(store.get()), now = new Map([...was.keys()].map((k) => [k, get(s0, k)]));
+    const r = fn(), s1 = shelvesOf(store.get()), list = [];
+    was.forEach((w, k) => {
+      const mine = get(s1, k), two = get(s1, k + "#2"), room = now.get(k);
+      if (two !== null) list.push({ k: k + "#2", v: null });
+      if (mine === room && two === null) return;
+      const v = two === null ? merge3(J(w), J(mine), J(room), pathOf(k), true) : J(room);   // 二つになった：ほかの端末が直したほう
+      if ((v === null ? null : canon(v)) !== mine) list.push({ k, v });
+    });
+    if (list.length) store.absorb((s) => putAll(s, list));
+    return r;
   }
   /** since より後を全部。{ items, next, room, tail, cut }・部屋の番号のほうが古ければ { ahead }・取れなければ null。
       cut … 途切れた部屋（巻き戻った）。番号が追いつくと続きに見えて、間を取りこぼすので、読んだ番号の一件（meta.tail）から取り、
@@ -914,8 +948,11 @@
     if (handsOn()) { soon(touching() ? 300 : 1500); return true; }
     let align = !!meta.realign, fork = !!meta.fork;   // fork … 途切れた部屋（巻き戻った・作り直した）
     const again0 = meta.know !== KNOW, calm = linked && wsHead <= (meta.takeSeq || 0) && Date.now() - pulledAt < CALM;
-    if (calm && !align && !again0 && !allow && !waiting() && !(meta.held || []).length) {   // 知らせがつながっていて、読んだ番号の先が無い
+    /* 持ち越しと待ちが、まだ開いている紙の一件だけなら、取りに行かずに紙を待つ。 */
+    const pen = wet.length > 0 && wet.every(inPen), held0 = (meta.held || []).length;
+    if (calm && !align && !again0 && !allow && ![...out.values()].some((e) => e.wait > e.base && !(pen && wet.includes(e.k))) && (!held0 || (pen && wet.length === held0))) {   // 知らせがつながっていて、読んだ番号の先が無い
       if (meta.blockAt) await putMeta({ blockAt: undefined });
+      if (pen) soon(1500);
       return true;
     }
     await ensureKey();
@@ -993,7 +1030,12 @@
       const to = turn && !same(turn.d, turn.b) ? turn.d : as(mark()) ? mark() : undefined;
       return { ...planAll(s, recs, drop), to, turned: to !== undefined && !as(to) };
     };
+    /* 紙が書いている一件は持ち越す。ほかの一件を当てると、そこまで動くとき（同じ名の品物を寄せる、など）も、紙が閉じるまで待つ。 */
+    const late0 = recs.filter((c) => inPen(c.k));
+    late0.forEach((c) => recs.splice(recs.indexOf(c), 1));
+    wet = late0.map((c) => c.k);
     let p = look();
+    if (p.res.some((c) => c.json !== c.was && inPen(c.k))) { soon(1500); return true; }
     if (p.n || p.turned) {
       if (!ok && p.mass) { setAsk({ kind: "gone", n: p.mass }); return true; }   // 当てずに訊く。自分の直しは送り続ける
       const day = KN.util.todayKey();
@@ -1004,10 +1046,12 @@
         if (handsOn() || !settled()) { soon(touching() ? 300 : 1500); return true; }
         p = look();   // 控えを取るあいだに直された分も数える
       }
+      const news = p.res.filter((c) => c.json !== c.was);
       store.absorb((s) => {
-        putAll(s, p.res.filter((c) => c.json !== c.was));
+        putAll(s, news);
         if (p.to !== undefined) arrange(s, p.to);
       });
+      noteCame(news);
       await new Promise((r) => setTimeout(r));   // 描くのと書くのを一息にしない
       if (store.saveNow() === false) return stopped();   // 端末に書けなければ、合わせたことにしない（次にもう一度）
     }
@@ -1028,7 +1072,8 @@
     });
     if (align) { view = new Map(); base.forEach((b) => { if (b.json !== null) viewSet(b.k, b.json); }); }   // 送り待ちは比べが組み直す
     if (rows.length || align) seenVer = -1;
-    const put = { takeSeq: got.next, tail: got.tail, held: p.held, alien: [...alien], know: KNOW, room: got.room, recSeq: store.lsSeq(), ...(align ? { firstDone: meta.firstDone || Date.now() } : {}) };
+    const held = p.held.concat(late0.map((c) => c.x));
+    const put = { takeSeq: got.next, tail: got.tail, held, alien: [...alien], know: KNOW, room: got.room, recSeq: store.lsSeq(), ...(align ? { firstDone: meta.firstDone || Date.now() } : {}) };
     await run(["base", "out", "meta"], "readwrite", (t) => {
       gone.forEach((k) => t.objectStore("base").delete(k));
       rows.forEach((b) => t.objectStore("base").put(b));
@@ -1043,7 +1088,8 @@
     pulledAt = Date.now();
     linked = !!wsWas && ws === wsWas;
     /* 部屋の新しい版を待っている直し（wait）に、その版が来なかった：どこかで読み飛ばしている。頭から合わせ直す（持ち越した一件は除く）。 */
-    const late = new Set(p.held.map((x) => back.get(x.shelf + "." + x.item)));
+    const late = new Set(held.map((x) => back.get(x.shelf + "." + x.item)));
+    if (late0.length) soon(1500);
     if ([...out.values()].some((e) => e.wait > e.base && !late.has(e.k))) { again = true; await putMeta({ realign: true }); }
     if (ask && ["gone", "room", "first"].includes(ask.kind)) setAsk(null);
     if (rows.length) tell();
@@ -1865,7 +1911,7 @@
     if (phase !== "on" || !meta.token) return null;
     if (meta.trouble) return meta.trouble;
     if (!peer() && [...out.values()].some((e) => e.wait > e.base && !takes().has(e.shelf))) return "over";
-    if ((meta.held || []).some((x) => Date.now() - x.at > HELD)) return "held";
+    if ((meta.held || []).some((x) => Date.now() - x.at > HELD && !wet.includes(back.get(x.shelf + "." + x.item)))) return "held";
     if (meta.failSince && Date.now() - meta.failSince > STALE) return "stale";
     /* 対等の端末：比べられないまま（過去の記録・日記を読めない）3日・部屋が預かれない一件（大きすぎる）も、送れていないのと同じ。 */
     if (peer() && ((meta.blockAt && Date.now() - meta.blockAt > STALE) || [...out.values()].some((e) => e.bad))) return "stale";
@@ -1888,7 +1934,7 @@
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
   KN.sync = {
-    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, survey, drain, SCHEMA,
+    start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, survey, drain, undo, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
     shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: turnNow,
   };

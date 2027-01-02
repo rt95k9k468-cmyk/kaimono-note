@@ -1399,7 +1399,7 @@
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, rec: write ? null : [[`social.${kind}`, id]], onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
       menu: menu || (was && !nodel ? [...(kind === "people" || kind === "households" ? KN.socialSame.menuOf(kind, id, () => { h.tryClose(); return !h.el.classList.contains("is-open"); }) : []),
         ...KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h })] : null) });
     /* 新しい人・家は、同じ名が居れば保存の前に訊く（js/social-same.js）。閉じれば紙に戻る。 */

@@ -2461,6 +2461,7 @@
       guard: false,
       /* 据えた紙の印（席の印が替わっても、閉じ終わるまで段の形のまま。screens.css の右の段）。 */
       cls: docked() ? "is-note is-docked" : "is-note",
+      rec: [],   // ノートは部屋に無い：ほかの記録は、書いているあいだも当ててよい
       clear: true,
       calm: !!o.calm,
       /* 右の段は一覧のカードから膨らまない（据える場所が決まっている）。 */

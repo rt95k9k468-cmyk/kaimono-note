@@ -1069,6 +1069,7 @@
       content: body,
       /* 日記・積み上げの書く紙は、ノートと同じ四隅の丸い白いカード。後ろは暗くしない。 */
       cls: "is-card",
+      rec: [["archive.days", day]],
       clear: true,
       // 自動で保存しているので、閉じるときに引き止めません。
       guard: false,
@@ -1813,6 +1814,7 @@
       content: body,
       menu,
       cls: "is-card is-write",
+      rec: [["archive.days", day]],
       clear: true,
       // 打った先から残しているので、閉じるときに引き止めません。
       guard: false,

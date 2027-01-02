@@ -161,7 +161,7 @@
     const addBtn = foot;
 
     const handle = KN.ui.sheet({ title: "買うものを追加", hero: f.hero, content: body, footer: foot, guard: true,
-      draft: { kind: "shop-add" } });
+      rec: [], draft: { kind: "shop-add" } });
     /* ＋を押した一拍のうちに名前の欄へ（iOS は操作のうちの focus でしかキーボードを出さない。
        ui.js の focusNow）。 */
     KN.ui.focusNow(nameEl);

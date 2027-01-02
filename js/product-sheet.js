@@ -999,6 +999,7 @@
     const foot = node(html`<button class="btn btn-primary btn-block">保存</button>`);
     /* 物から生まれる紙（roadmap-unify の U15）：押した行の絵が頭の絵へ伸び、閉じると行へ帰る。 */
     const handle = KN.ui.sheet({ title: product.name, hero: f.hero, menu, content: f.body, footer: foot, guard: true, edit: true, watch: seen,
+      rec: [["products", productId], ["items", itemId]],
       morph: from ? { from, to: f.mark, back } : null, onClose: updated });
     /* 打ったまま「追加」を押していない値段も、保存・閉じるで記録する（前は黙って消えた）。読めない・店が無いなら紙に留まる。 */
     foot.addEventListener("click", () => {
