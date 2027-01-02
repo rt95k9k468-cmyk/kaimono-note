@@ -82,11 +82,11 @@ async function schedule(c) {
   c.check("スケジュール：いまの線は塊の後ろで、時計といっしょに下りる", r1.now.t === "10:20" && r1.now.y === 80 && r2.now.t === "10:45" && r2.now.y === 105 && !!r1.under, JSON.stringify([r1.now, r2.now, r1.under]));
   /* いまの札とかぶる時の数字は出さない（かぶらない分では出す）。 */
   const hush = await page.evaluate(() => {
-    const tl = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl")].find((e) => e.__at && e.querySelector(".tl-hour-now")), now = tl.querySelector(".tl-hour-now > b");
+    const tl = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl")].find((e) => e.querySelector(".tl-hour-now")), at = (m) => KN.keep.now(tl)(tl, m), now = tl.querySelector(".tl-hour-now > b");
     const box = (b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect(); };
-    const out = [5, 9, 20, 30, 43, 48, 59].map((m) => { tl.__at(600 + m); const n = box(now), on = [...tl.querySelectorAll(".tl-hour > b")].filter((b) => getComputedStyle(b).visibility !== "hidden");
+    const out = [5, 9, 20, 30, 43, 48, 59].map((m) => { at(600 + m); const n = box(now), on = [...tl.querySelectorAll(".tl-hour > b")].filter((b) => getComputedStyle(b).visibility !== "hidden");
       return `${m}:${on.some((b) => b.textContent === "10") ? "出す" : "出さない"}${on.some((b) => { const r = box(b); return r.top < n.bottom - 1 && r.bottom > n.top + 1; }) ? "かぶる" : ""}`; });
-    tl.__at(645);
+    at(645);
     return out.join();
   });
   c.check("スケジュール：いまの札とかぶる時の数字は出さず、離れたら出す", hush === "5:出す,9:出さない,20:出さない,30:出さない,43:出さない,48:出す,59:出す", hush);

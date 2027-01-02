@@ -760,7 +760,7 @@
         ${KN.util.raw(spark(card.day, sum.avgWindowDays))}
       </span>
     `);
-    const fig = KN.keep.loose(sec.querySelector(".diet-hero-value b"), "data-from", "data-show");   // 途中の数は countWeight が書く
+    const fig = KN.keep.loose(sec.querySelector(".diet-hero-value b"), "data-show");   // 途中の数は countWeight が書く
     if (from != null) fig.dataset.from = from;
     KN.keep.copy(host, card.day, card.weight).addEventListener("click", () => openWeightSheet(card.weight, card.day));
     KN.ui.pressMenu(host, () => menus().weight(card));

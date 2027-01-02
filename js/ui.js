@@ -1037,7 +1037,9 @@
     leaving = gone;
     paint();
     leaving = null;
-    rehold(true);
+    /* 次の行が前の物のまま残っていれば（js/keep.js）、そこへ。入れ替わっていれば探し直す。 */
+    if (held && shownEl(held.el) && document.activeElement === document.body) held.el.focus({ preventScroll: true });
+    else rehold(true);
   }
   document.addEventListener("click", () => { hold(document.activeElement); if (held) requestAnimationFrame(rehold); }, true);
   document.addEventListener("focusin", (e) => { if (held && e.target !== held.el) held = null; });

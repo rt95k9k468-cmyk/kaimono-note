@@ -120,8 +120,8 @@ const { open, checker } = require("./lib");
   t.check("帯の濃さは互いに違い、行の頭の棒（行の無いものは帯の真下の点）と同じ色・同じ数・同じ長さ", r.stackInk.length >= 2 && new Set(r.stackInk).size === r.stackInk.length
     && JSON.stringify(r.keyInk) === JSON.stringify(r.stackInk) && r.keyW[1].length >= 1 && r.keyW[1].every((w, i) => Math.abs(w - r.keyW[0][i]) <= 4), JSON.stringify([r.stackInk, r.keyInk, r.keyW]));
   t.check("底にたんぱく質の量と目安の割合（棒つき）", /^たんぱく質\d+g\d+%$/.test(r.prot) && r.protW > 0, `${r.prot} ${r.protW}`);
-  t.check("食事の行は、書いた枠が 54px まで・空の枠が 44〜46px・絵は左の列（52px）", r.rows.length === 4 && r.rows.some((x) => x.on)
-    && r.rows.every((x) => (x.on ? x.h >= 48 && x.h <= 54 : x.h >= 44 && x.h <= 46) && x.tile === 52), JSON.stringify(r.rows));
+  t.check("食事の行は、書いた枠も空の枠もほかの席の行と同じ高さ（--row-h の 56px）・絵は左の列（52px）", r.rows.length === 4 && r.rows.some((x) => x.on)
+    && r.rows.every((x) => x.h === 56 && x.tile === 52), JSON.stringify(r.rows));
   t.check("画面に「飲みたくなった」・週の一行は無い（お酒の紙の中）", r.urgeBg === null && !r.urge && !r.wk, JSON.stringify([r.urge, r.wk]));
   t.check("目標の点線と下の札は同じ刷り色", r.goalDash && r.goalDash !== "none" && r.aiInk === r.ink && r.goalInk === r.ink, `${r.goalDash} ${r.goalInk} ${r.aiInk}`);
   t.check("グラフは段の幅いっぱい（左右の余白 20px だけ）", r.chartW >= r.chartInner - 41, `${r.chartW} / ${r.chartInner}`);

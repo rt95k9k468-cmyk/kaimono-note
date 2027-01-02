@@ -75,8 +75,11 @@ const { open, checker } = require("./lib");
     KN.app.showScreen("diet");
   });
   await page.waitForTimeout(700);
+  const nameY = () => page.evaluate(() => document.querySelector('#screen-diet .diet-slot[data-slot="breakfast"] .diet-slot-name').getBoundingClientRect().top), y0 = await nameY();
   await page.click('#screen-diet .diet-slot-view[data-slot="breakfast"]');
   await page.waitForTimeout(400);
+  const y1 = await nameY();
+  c.check("空の枠を開いても、名前はその場のまま（行の高さを変えたら --mid の元も）", Math.abs(y1 - y0) < 1, `${y0} → ${y1}`);
   const pop = await page.evaluate(() => ({
     sheet: !!document.querySelector(".sheet, .note-pop"),
     inPlace: !!document.querySelector('#screen-diet .diet-slots > .diet-slot-edit[data-slot="breakfast"]'),

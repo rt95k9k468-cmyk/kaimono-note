@@ -250,7 +250,7 @@ const { open, checker } = require("./lib");
     return { next, names: all.map((e) => e.querySelector(".wk-n").textContent), says: all.map((e) => (e.querySelector(".wk-t") || {}).textContent || ""),
       art: [...scr.querySelectorAll(".wk-ev")].every((e) => e.querySelector(".tl-ico").childElementCount), bg: all.map(bg), want,
       size: all.map((e) => [e.offsetWidth, e.offsetHeight]), old: [bg(old), old.offsetHeight, parseFloat(getComputedStyle(old, "::before").height)],
-      room: scr.querySelector(".wk-week").scrollWidth <= scr.clientWidth, at: [row("2026-10-21").__at(630), row("2026-10-21").__at(665)] };
+      room: scr.querySelector(".wk-week").scrollWidth <= scr.clientWidth, at: [630, 665].map((m) => { const r = row("2026-10-21"); return KN.keep.now(r)(r, m); }) };   // 分の拍（paintNowAll と同じ呼び方）
   });
   c.check("升の並び：終日 → 時刻 → 時刻なし（星が先）→ 期限", tiles.names.join() === "展示会,夕食会,書類を出す,本を返す,申し込み" && tiles.says.join() === ",19:00,,,期限", JSON.stringify([tiles.names, tiles.says]));
   c.check("どの升にも絵", tiles.art);
