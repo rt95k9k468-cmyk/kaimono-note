@@ -1243,6 +1243,12 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   const rt2 = await page.evaluate(() => KN.social.ratesOf(KN.store.social.list("customs")).map((x) => `${x.occasion}:${x.rel}:${x.amount}`).sort().join());
   t.check("めやすを足す：お年玉・小学生の甥・3000", rt2 === "お年玉:小学生の甥:3000,誕生日:母:5000", rt2);
+  const tmp = await page.evaluate(() => { const L = KN.store.social, p = L.add("people", { displayName: "試験の友人" }).id; return [p, L.add("gifts", { direction: "given", occasion: "結婚", item: "祝儀", amount: 30000, date: "2026-05-01", personIds: [p] }).id]; });
+  await calm(page);
+  await page.click("#screen-social .sc-rates .sc-row:has-text('¥30,000')"); await calm(page);
+  const fr0 = await page.inputValue(".sheet .js-rel"); await page.fill(".sheet .js-amount", "20000"); await page.click(".sheet .js-ok"); await calm(page);
+  const fr1 = await page.evaluate((ids) => { const L = KN.store.social, r = KN.social.ratesOf(L.list("customs")).find((x) => x.occasion === "結婚"), say = [...document.querySelectorAll("#screen-social .sc-rates .sc-row")].map((e) => e.textContent.replace(/\s+/g, "")).find((x) => x.includes("¥20,000")); L.remove("customs", r.id); L.remove("gifts", ids[1]); L.remove("people", ids[0]); return [r.rel, say]; }, tmp);
+  t.check("めやす：続柄の無い大人は画面で「友人・知人」、鍵は前のまま「その他」", fr0 === "友人・知人" && fr1[0] === "その他" && /^友人・知人/.test(fr1[1] || ""), JSON.stringify([fr0, fr1]));
 
   await page.evaluate((id) => KN.screens.social.personSheet(id), ids.mom);
   await calm(page);

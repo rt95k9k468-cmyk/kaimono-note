@@ -1876,6 +1876,8 @@
 
   /* ---------------- 相場表（行事×関係。額は ならわし の棚に「相場／行事／関係」で） ---------------- */
 
+  /* 続柄も学齢も無い大人（友人・近所・仕事）の鍵は「その他」。画面では 友人・知人 と言い、並びは終わりに。 */
+  const relSay = (r) => (r === "その他" ? "友人・知人" : r), relKey = (s) => (s === "友人・知人" ? "その他" : s);
   function ratePart(G, P) {
     const V = KN.social, today = KN.util.todayKey();
     const ctx = { people: P, G: V.graph(P), today };
@@ -1890,9 +1892,9 @@
     const order = (o) => { const i = V.OCCASIONS.indexOf(o); return i < 0 ? 99 : i; };
     const groups = [...new Set([...rows.values()].map((r) => r.occ))].sort((a, b) => order(a) - order(b));
     for (const occ of groups) {
-      const rs = [...rows.values()].filter((r) => r.occ === occ).sort((a, b) => a.rel.localeCompare(b.rel, "ja"));
+      const rs = [...rows.values()].filter((r) => r.occ === occ).sort((a, b) => (a.rel === "その他") - (b.rel === "その他") || a.rel.localeCompare(b.rel, "ja"));
       list.append(infoPart(occ, rs.map((r) => ({
-        text: r.rel,
+        text: relSay(r.rel),
         tag: r.amounts.length ? "実績 " + r.amounts.slice(0, 3).map(yen).join("・") : "",
         when: r.rate ? yen(r.rate.amount) : "未設定",
         tap: () => rateSheet(r.rate && r.rate.id, { occasion: r.occ, rel: r.rel, amount: r.rate ? r.rate.amount : (r.amounts[0] || null) }),
@@ -1912,7 +1914,7 @@
       <div class="sc-form">
         <div class="field is-wrap"><span class="field-label">きっかけ</span><div class="js-occ"></div></div>
         <label class="field"><span class="field-label">関係</span>
-          <input class="input js-rel" value="${d.rel || ""}" placeholder="小学生の甥" autocomplete="off" enterkeyhint="next"></label>
+          <input class="input js-rel" value="${relSay(d.rel || "")}" placeholder="小学生の甥" autocomplete="off" enterkeyhint="next"></label>
         <div class="field is-wrap js-rel-f"><div class="js-rels"></div></div>
         <label class="field"><span class="field-label">金額</span>
           <input class="input js-amount" value="${d.amount == null ? "" : Number(d.amount).toLocaleString("ja-JP")}" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
@@ -1921,18 +1923,18 @@
     const $ = (q) => body.querySelector(q);
     W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; }, top: occTop(), must: true, title: "きっかけ" });
     const ctx = { people: P, G: V.graph(P), today: KN.util.todayKey() };
-    const rels = [...new Set([...P].sort(byFamily).map((p) => V.relationOf(p, ctx)).filter((r) => r && r !== "その他"))].slice(0, 12);
+    const all = [...new Set([...P].sort(byFamily).map((p) => V.relationOf(p, ctx)).filter(Boolean))], rels = [...all.filter((r) => r !== "その他").slice(0, 12), ...all.filter((r) => r === "その他").map(relSay)];
     if (rels.length) KN.ui.chipRow($(".js-rels"), rels.map((r) => ({ id: r, label: r })), { activeId: null, onPick: (r) => { KN.util.putText($(".js-rel"), r, () => [0, $(".js-rel").value.length, r]); } });
     else $(".js-rel-f").hidden = true;
     const read = () => {
-      const rel = $(".js-rel").value.trim().replace(/／/g, "・");
+      const rel = relKey($(".js-rel").value.trim().replace(/／/g, "・"));
       const amount = parseYen($(".js-amount").value);
       if (!occ) { KN.ui.toast("きっかけを選択してください"); return null; }
       if (!rel) { $(".js-rel").focus(); return null; }
       if (!amount) { $(".js-amount").focus(); return null; }
       return { scope: "global", key: V.rateKey(occ, rel), value: String(amount) };
     };
-    return formSheet({ kind: "customs", id: was ? was.id : null, title: was ? `${was.occasion}・${was.rel}` : "目安を追加", body, read, first: $(".js-rel") });
+    return formSheet({ kind: "customs", id: was ? was.id : null, title: was ? `${was.occasion}・${relSay(was.rel)}` : "目安を追加", body, read, first: $(".js-rel") });
   }
 
   /* ---------------- 交際費（贈答の面の札。年は記録ではない） ---------------- */
