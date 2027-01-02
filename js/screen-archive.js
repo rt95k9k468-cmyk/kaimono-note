@@ -657,8 +657,8 @@
         + tag("完了", "todo") + tag("購入", "item") + "</button>";
     };
     const sec = node(html`<section class="card arc-then is-years">${U.raw(days.map(block).join(""))}</section>`);
-    sec.querySelectorAll(".fc-year").forEach((b) => b.addEventListener("click", () => { KN.motion.fire("select"); goHere(b.dataset.day); }));
-    return sec;
+    sec.querySelectorAll(".fc-year").forEach((b) => KN.keep.row(b).addEventListener("click", () => { KN.motion.fire("select"); goHere(b.dataset.day); }));
+    return KN.keep.box(sec);
   }
   const facing = (day) => ({ years: yearsCard(day), ima: imaCard(day, goHere) });
 
@@ -2257,7 +2257,8 @@
 
     /* 同じ日の組み直しは、いまの紙の中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手はそのまま。 */
     const slide = daySlide(day), was = sameDay ? els.body.querySelectorAll(".day-slide") : [];
-    if (KN.keep.swap(was.length === 1 ? was[0] : null, slide, [day, diaryBody(), diaryShut()])) { rendering = false; calLater(); return; }
+    const stays = KN.keep.swap(was.length === 1 ? was[0] : null, slide, [day, diaryBody(), diaryShut()]);
+    if (stays) { rendering = false; if (stays === "kept") KN.daySwipe.renew(root); calLater(); return; }
     els.body.innerHTML = "";
 
     /* 暦から下は、**白い紙**の上に乗ります（やることと同じ組み）。角の丸い

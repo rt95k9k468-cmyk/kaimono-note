@@ -610,20 +610,21 @@
        （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
        は、向こうが自分で見送ります。 */
     const settle = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
-    els.body.innerHTML = "";
+    /* 一覧は外で組み、いまの一覧の違う物だけを差し替える（js/keep.js）。変わらない行は前の行のまま。 */
+    const put = (...xs) => { const f = document.createDocumentFragment(); f.append(...xs); KN.keep.kids(els.body, [...f.childNodes]); };
 
     /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。探しているあいだは、日に
        関係なくリストを探します（探した結果によその日を混ぜないので）。 */
     const day = KN.head.shopDay();
     if (!query && day && day < KN.util.todayKey()) {
-      els.body.append(dayBought(items.filter((i) => i.checked), day));
+      put(dayBought(items.filter((i) => i.checked), day));
       settle();
       return;
     }
 
     if (!items.length) {
       // An empty search is not an empty list.
-      els.body.append(query || shopAt
+      put(query || shopAt
         ? node(html`
             <p class="empty is-quiet">
               見つかりませんでした
@@ -637,9 +638,8 @@
     const trip = active.filter((i) => i.fav);
     /* 左にリスト、右に選んだ品の値段と「そろそろ」（docs/redesign.md R5。二列は中身 768px から、狭い幅は右が下へ）。
        並べ替えは左の一列の中だけ。 */
-    const main = node(html`<div class="sh-main"></div>`);
-    els.body.append(main);
-    const done = () => { main.after(sideCol(main)); settle(); };
+    const main = KN.keep.box(node(html`<div class="sh-main"></div>`));
+    const done = () => { put(main, sideCol(main)); settle(); };
     if (!query && (!active.length || restock)) main.append(emptyState(!active.length));
 
     if (!trip.length) {
@@ -668,9 +668,9 @@
        list. 「4品は値段が未登録」 next to it was an admission that the figure
        above was answering a different question. Each row still says what that
        one costs, which is a fact rather than an estimate. */
-    const box = node(html`<section class="trip"></section>`);
+    const box = KN.keep.box(node(html`<section class="trip"></section>`));
     box.append(sectionHead("今回買うもの", trip.length, "trip"));
-    const inner = node(html`<div class="trip-body"></div>`);
+    const inner = KN.keep.box(node(html`<div class="trip-body"></div>`));
     appendGroups(trip, inner);
     box.append(inner);
     box.append(tripPlanRow());
@@ -700,7 +700,7 @@
     return ps.find((x) => store.currentPrices(x).length > 1) || ps.find((x) => store.currentPrices(x).length) || null;
   }
   function sideCol(main) {
-    const side = node(html`<aside class="sh-side m-in"></aside>`);
+    const side = KN.keep.box(node(html`<aside class="sh-side m-in"></aside>`));
     const p = query ? null : pickedProduct(main);
     if (p && store.currentPrices(p).length) {
       const sec = node(html`
@@ -711,7 +711,7 @@
       `);
       const card = sec.querySelector(".sh-cmp-card");
       card.append(KN.productSheet.bars(p));
-      card.addEventListener("click", () => KN.productSheet.open(p.id));
+      KN.keep.row(card).addEventListener("click", () => KN.productSheet.open(p.id));
       side.append(sec);
     }
     side.append(lowSection());
@@ -773,9 +773,9 @@
           },
         });
       });
-      listEl.append(row);
+      listEl.append(KN.keep.row(row, product));
     });
-    return section;
+    return KN.keep.boxes(section, ".low-list");
   }
 
   /* ---------------- 「いつ行くか」を、予定のほうへ ----------------
@@ -813,7 +813,7 @@
       }
       render();
     });
-    return row;
+    return KN.keep.row(row, day);
   }
 
   /** 画面に出る組：カテゴリごと。並べるのは
@@ -843,7 +843,7 @@
         `・${product.name}${item.qty > 1 ? ` ×${item.qty}` : ""}${item.memo ? `　${item.memo}` : ""}`);
       navigator.share({ text: [title, ...lines].join("\n") }).catch(() => {});
     });
-    return row;
+    return KN.keep.row(row, title, ...list);
   }
 
   function appendGroups(list, host) {
@@ -857,15 +857,16 @@
       /* 棚ごとに一枚のカード、頭に棚の名前（Apple リマインダーの組。docs/shopping.md）。
          組は色の続く塊であり、掴んで並べ替える範囲でもある。 */
       const group = node(html`
-        <section class="cat-group is-run" style="--cat:${store.catInk(cat.color)}">
+        <section class="cat-group is-run" data-key="${cat.id}" style="--cat:${store.catInk(cat.color)}">
           <h3 class="shelf-head" data-flip=":${into === els.body ? "" : into.className}${cat.id}">${cat.name}</h3>
           <div class="item-list"></div>
         </section>
       `);
-      const listEl = group.querySelector(".item-list");
+      const listEl = KN.keep.box(KN.keep.box(group, entries.map((e) => e.item)).querySelector(".item-list"));
       entries.forEach(({ item, product }) => listEl.append(itemRow(item, product)));
       wireReorder(listEl);
-      KN.ui.pressMenu(group.querySelector(".shelf-head"), () => KN.shopMenus.shelf(cat, entries.map((e) => e.item)));
+      const head = KN.keep.row(group.querySelector(".shelf-head"), cat);
+      KN.ui.pressMenu(head, () => KN.shopMenus.shelf(cat, KN.keep.now(head.closest(".cat-group"))));
       into.append(group);
       /* 名前から棚が分かる品が「その他」に居るあいだだけ、頭の右に口（前の推しで入った品を一押しで。記録を勝手に書きかえない）。 */
       if (!entries.some((e) => store.isStray(e.product))) return;
@@ -875,7 +876,7 @@
         KN.motion.fire("save");
         KN.ui.toast(`${did.n}品をカテゴリに分類しました`, { action: { label: "元に戻す", onClick: did.undo } });
       });
-      group.querySelector(".shelf-head").append(sort);
+      head.append(sort);
     });
   }
 
@@ -1094,7 +1095,7 @@
     KN.ui.rowMenu(wrap, () => KN.shopMenus.row(rec(), product, { fav: () => toggleFav(item.id), tick, at, some: () => startPick(item.id) }));
     KN.ui.rowMenu(box, () => KN.shopMenus.check(rec(), product, { shop: shopAt, ask: (st) => { askAt = st; tick(); }, at }));
 
-    return wrap;
+    return KN.keep.row(wrap, item, product);
   }
 
   /* ---------------- 済ませたその場で値段（S2） ----------------
@@ -1179,9 +1180,9 @@
         <div class="item-list" ${open ? "" : KN.util.raw("hidden")}></div>
       </section>
     `);
-    const list = section.querySelector(".item-list");
+    const list = KN.keep.box(KN.keep.box(section).querySelector(".item-list"));
     if (isToday) {
-      section.querySelector(".day-bought-toggle").addEventListener("click", () => {
+      KN.keep.row(section.querySelector(".day-bought-toggle")).addEventListener("click", () => {
         store.update((s) => { s.settings.showChecked = !open; });
       });
     }
@@ -1234,6 +1235,7 @@
       if (over) return;
       over = true;
       done();
+      wraps.forEach((w) => { if (w.isConnected) w.getAnimations().forEach((a) => a.cancel()); });   // 取り消されて残った行は、元の姿へ
       const count = els.body.querySelector(".day-bought.is-today .day-bought-toggle .cat-head-count");
       if (count) {
         count.animate([{ transform: "none" }, { transform: "scale(1.35)" }, { transform: "none" }],
@@ -1295,9 +1297,9 @@
         if (had) store.update((s) => { s.items = s.items.filter((i) => i.id !== had); });
         else flashRow(store.addItem(p.id).id);
       });
-      wrap.querySelector(".empty-chips").append(chip);
+      wrap.querySelector(".empty-chips").append(KN.keep.row(chip, had, String(ids)));
     });
-    return wrap;
+    return KN.keep.boxes(wrap, ".empty-chips");
   }
 
   /* The ＋ the shell floats over this screen. Adding something is the one

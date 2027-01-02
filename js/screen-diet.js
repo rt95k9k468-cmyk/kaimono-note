@@ -332,8 +332,7 @@
     renderMeals(slide.querySelector(".js-meals"), card, { peek });
     renderGraph(slide.querySelector(".js-trend-card"), opts && opts.chartEl, sum);
     if (peek) slide.inert = true;
-    [slide, ...slide.querySelectorAll(":scope > div, .hl-body-in, .hl-mets, .hl-sub, .hl-meals-in, .hl-list, .js-slots")].forEach((x) => KN.keep.box(x));
-    return slide;
+    return KN.keep.boxes(slide, ":scope > div, .hl-body-in, .hl-mets, .hl-sub, .hl-meals-in, .hl-list, .js-slots");
   }
 
   /* ---------------- 見つかった日を並べる ----------------
@@ -435,7 +434,7 @@
     /* 並べておくのは、いま見ている日の一枚だけです。隣の二枚は、横に
        払うと決まった瞬間に day-swipe.js が組みます（下の slide）。 */
     const track = diet.querySelector(".js-track");
-    [diet, diet.firstElementChild, track].forEach((x) => KN.keep.box(x));
+    KN.keep.boxes(diet, ".js-carousel, .js-track");
     /* まだ来ていない日は、見るだけ（隣の日を覗くときと同じ、押せない紙）。
        見ている日は全タブで一つなので、やることで来週を見たまま移って
        くると、ここにその日が来ます（docs/shared-header.md）。 */
@@ -449,7 +448,8 @@
 
     /* 同じ日の組み直しは、いまの紙の中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手はそのまま。 */
     const prev = laidDay === day && els.body.querySelector(":scope > .tl-sheet > .diet");
-    if (KN.keep.swap(prev && prev.querySelectorAll(".day-slide").length === 1 ? prev : null, diet, day)) { placeRing(true); putKbRoom(); return; }
+    const stays = KN.keep.swap(prev && prev.querySelectorAll(".day-slide").length === 1 ? prev : null, diet, day);
+    if (stays) { if (stays === "kept") KN.daySwipe.renew(root); placeRing(true); putKbRoom(); return; }
     const sheet = node(html`<div class="tl-sheet is-bare"></div>`);
     sheet.append(diet);
     els.body.replaceChildren(sheet);
@@ -760,7 +760,8 @@
         ${KN.util.raw(spark(card.day, sum.avgWindowDays))}
       </span>
     `);
-    if (from != null) sec.querySelector(".diet-hero-value b").dataset.from = from;
+    const fig = KN.keep.loose(sec.querySelector(".diet-hero-value b"), "data-from", "data-show");   // 途中の数は countWeight が書く
+    if (from != null) fig.dataset.from = from;
     KN.keep.copy(host, card.day, card.weight).addEventListener("click", () => openWeightSheet(card.weight, card.day));
     KN.ui.pressMenu(host, () => menus().weight(card));
     host.append(sec);

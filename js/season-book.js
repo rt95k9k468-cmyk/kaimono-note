@@ -99,7 +99,8 @@
     edge.addEventListener("pointermove", (e) => { if (hit) hit = at(e); });
     edge.addEventListener("pointerup", () => { tip.hidden = true; const m = hit; hit = null; if (m) jump(target(m)); });
     edge.addEventListener("pointercancel", () => { tip.hidden = true; hit = null; });
-    return edge;
+    KN.keep.loose(tip, "*", "hidden", "style");
+    return KN.keep.row(edge, year, [...rows.keys()].join());
   }
 
   /* ---- 一年の一冊 ---- */

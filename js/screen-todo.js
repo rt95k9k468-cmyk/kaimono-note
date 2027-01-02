@@ -2330,7 +2330,7 @@
        です——一覧で見て
        いるときも同じ（下の wireShelfSwipe）。アーカイブは用事の紙の ⋯ に、
        今日にするのは今日の棚へ運ぶ・紙の日付で。 */
-    return wrap;
+    return KN.keep.row(wrap, t);
   }
 
   /* いま動いている行。二度押しで二重に走らせないための札。landing は済ませた札の並び（landFrom）。 */
@@ -2606,7 +2606,7 @@
 
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
-    const at = face + shownDay(), settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
+    const at = oneDay() ? face + shownDay() : query ? "" : "list", settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
       : KN.ui.flipRows(els.body, ".tl-row, .tl-mark, .tl-done-row, .tl-free, .tl-under, .wk [data-flip], .item-wrap, .todo-head");   // 済ませた升は、頭の印へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
@@ -2631,10 +2631,6 @@
       && sheetNode.parentNode === els.body
       && sheetSig === sheetDigest(shownDay())) ? sheetNode : null;
 
-    [...els.body.childNodes].forEach((n) => {
-      if (n !== keepSheet) n.remove();
-    });
-
     /* 紙がそのままならおしまい（払う・引く・運ぶ・30秒の拍は紙に付いたまま）。 */
     if (keepSheet) {
       // 広い幅の月の面：暦は紙の左のカードに。盤が組み直されていたら差し替える。
@@ -2642,13 +2638,21 @@
       if (slot && slot.firstChild !== els.cal) { slot.replaceChildren(els.cal); fitTall(els.cal); }
       restoreTop(keepTop); settle(); return;
     }
-    sheetNode = null;
 
-    /* 一日ぶんは白い紙の上に（暦と別の層）。探しているあいだは出さない（絞った結果は「一日」ではない）。 */
-    const sheet = query ? els.body : node(html`
+    /* 一日ぶんは白い紙の上に（暦と別の層）。探しているあいだは出さない（絞った結果は「一日」ではない）。
+       紙は外で組み、同じ日・同じ面の紙がもう居るなら、その中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手は前のまま。 */
+    const sheet = query ? els.body : KN.keep.box(node(html`
       <div class="tl-sheet"></div>
-    `);
-    if (sheet !== els.body) els.body.append(sheet);
+    `));
+    if (query) { sheetNode = null; els.body.replaceChildren(); }
+    /** 紙を置く。返すのは、画面に居る紙（前の紙か、いま組んだ紙）。 */
+    const lay = () => {
+      const old = sheetNode && sheetNode.parentNode === els.body && sheetNode.__at === at && sheetNode.querySelectorAll(".day-slide").length < 2 ? sheetNode : null;
+      if (KN.keep.swap(old, sheet, sheetDigest(shownDay()))) { KN.daySwipe.renew(root); return old; }
+      els.body.replaceChildren(sheet);
+      sheet.__at = at;
+      return sheetNode = sheet;
+    };
 
     /* 空の画面は紙の中に（外に出すと、白い紙が空のまま上に残る）。一日ずつ見ているときは、用事が一件も無くても
        「今日｜週｜月」と一日の帯を出す（出さないと、初めての人が週・月へ行けない）——空は日の中で出す。 */
@@ -2659,6 +2663,7 @@
           <h2 class="empty-title">やることはありません</h2>
         </div>
       `));
+      if (!query) lay();
       restoreTop(keepTop);
       settle();
       return;
@@ -2681,21 +2686,24 @@
       /* 一日ぶんの中身は、横に払える一枚（.day-slide）にまとめて入れます。
          払っているあいだ、隣の日の紙が指のぶんだけ入ってきます。 */
       sheet.append(faceTabs());
-      const car = node(html`<div class="day-car"><div class="day-track"></div></div>`);
-      const track = car.querySelector(".day-track");
+      const car = KN.keep.boxes(node(html`<div class="day-car"><div class="day-track"></div></div>`), ".day-track");
+      const track = car.firstElementChild;
+      openNow = open;
       track.append(faceSlide(shownDay(), open));
-      const cols = deskMonth() ? node(html`<div class="mo-cols"><div class="card mo-cal"></div></div>`) : null;
-      if (cols) { cols.firstChild.append(els.cal); cols.append(car); sheet.append(cols); } else sheet.append(car);
-      // 月の面は、送ると暦の輪と題がついてくる（紙は組み直すたびに新しいので、ここで結ぶ）。
-      if (monthFace()) sheet.addEventListener("scroll", followMonth, { passive: true });
-      /* 指を受けるのは紙ぜんぶ——長期タスクの下の空白からも払えるように
-         （day-swipe.js の「受け口は紙ぜんぶ」）。 */
-      wireDaySwipe(car, track, open, cols ? car : sheet);
-      if (cols) fitTall(els.cal);
+      const desk = deskMonth(), cols = desk ? KN.keep.boxes(node(html`<div class="mo-cols"><div class="card mo-cal"></div></div>`), ".mo-cal") : sheet;
+      if (desk) { KN.keep.loose(cols.firstChild, "*"); sheet.append(cols); }   // 暦は置いたあとに入れる（盤は使い回す）
+      cols.append(car);
+      const now = lay();
+      if (desk) { const slot = now.querySelector(".mo-cal"); if (slot.firstChild !== els.cal) slot.replaceChildren(els.cal); fitTall(els.cal); }
+      if (now === sheet) {
+        // 月の面は、送ると暦の輪と題がついてくる。
+        if (monthFace()) sheet.addEventListener("scroll", followMonth, { passive: true });
+        /* 指を受けるのは紙ぜんぶ——長期タスクの下の空白からも払えるように
+           （day-swipe.js の「受け口は紙ぜんぶ」）。 */
+        wireDaySwipe(car, track, desk ? car : sheet);
+      }
 
       /* 次の組み直しで使い回せるように、いまの姿を控えます。 */
-      sheetNode = sheet;
-      sheet.__at = at;
       sheetSig = sheetDigest(shownDay());
       restoreTop(keepTop);
       if (settle.still) settle.still();
@@ -2709,7 +2717,7 @@
 
     /* 棚は紙の中の一枚（.tl-shelves）に入れます。紙は送る器なので、横払いで指につかせる相手（transform）は
        紙そのものではなく中身。探しているあいだは紙が無いので、直に並べます。 */
-    const shelves = sheet === els.body ? sheet : node(html`<div class="tl-shelves"></div>`);
+    const shelves = sheet === els.body ? sheet : KN.keep.box(node(html`<div class="tl-shelves"></div>`));
     if (shelves !== sheet) sheet.append(shelves);
 
     /* 期限切れ and 「もっと先」 are the two that only appear when they have
@@ -2730,7 +2738,7 @@
 
     if (closed.length) shelves.append(archiveSection(closed));
     shelves.querySelectorAll("[data-group]").forEach((g) => { g.firstElementChild.dataset.flip = `:${g.dataset.group}`; });   // 頭も行と一緒に滑る
-    if (shelves !== sheet) wireShelfSwipe(sheet, shelves);
+    if (shelves !== sheet && lay() === sheet) wireShelfSwipe(sheet, shelves);
     restoreTop(keepTop);
     settle();
   }
@@ -2851,8 +2859,8 @@
     const page = side.querySelector(".tk-facing"), soc = !workOnly && KN.socialDaily
       ? KN.socialDaily.card(page ? null : { open: shelfOpen.has("social"), flip: () => flipShelf("social") }, day) : null;
     if (soc) (page || side).prepend(soc);
-    el.append(side);
-    return el;
+    el.append(KN.keep.box(side));
+    return KN.keep.box(el);
   }
 
   /** 右の段の「今週」（中身 768px から。電話では組まない）。七日の行は週の面と同じ組み（weekDays）、日を押せばその日。 */
@@ -2871,8 +2879,8 @@
       ${rows.map((t) => html`<button type="button" class="fc-row js-open" data-id="${t.id}"><time>${t.time ? tlClock(t.time) : ""}</time><span>${t.title || ""}</span></button>`)}
     </section>`);
     list.addEventListener("click", (e) => { const b = e.target.closest(".js-open"); if (b) { haptic(); openSheet(b.dataset.id, null); } });
-    box.append(list, weekCard(day, open));
-    return box;
+    box.append(KN.keep.box(list), weekCard(day, open));
+    return KN.keep.box(box);
   }
   function facingNotes() {
     const NS = KN.screens.notes, list = NS && NS.recent ? NS.recent(6) : [];
@@ -2881,7 +2889,7 @@
       ${list.map((n) => html`<button type="button" class="fc-row" data-note="${n.id}"><time>${KN.util.dayKey(n.updatedAt).slice(5).split("-").map(Number).join("/")}</time><span>${NS.headOf(n) || "ノート"}</span></button>`)}
     </section>`);
     sec.addEventListener("click", (e) => { const b = e.target.closest("[data-note]"); if (b) { haptic(); NS.open(b.dataset.note); } });
-    return sec;
+    return KN.keep.box(sec);
   }
   function facingPage(day, open) {
     const A = KN.screens.archive, f = A && A.facing ? A.facing(day) : {};
@@ -2894,7 +2902,7 @@
       </div>
     </div>`);
     el.append(pick === "next" ? facingNext(day, open) : parts[pick]);
-    el.querySelector(".seg").addEventListener("click", (e) => {
+    KN.keep.row(KN.keep.box(el).querySelector(".seg")).addEventListener("click", (e) => {
       const b = e.target.closest("[data-facing]");
       if (!b || b.dataset.facing === pick) return;
       haptic();
@@ -2924,11 +2932,11 @@
 
   /** 週と月の面の行の小窓（時刻の一行・またがる帯・丸の行）：右クリックと、指で押さえたまま。 */
   function lineMenus(el) {
-    el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(b, () => rowMenuOf(b.dataset.id, b)));
-    el.querySelectorAll(".js-social[data-sid]").forEach((b) => KN.ui.rowMenu(b, () => KN.socialDaily.menu(b.dataset.sid)));
+    el.querySelectorAll(".js-open[data-id]").forEach((b) => KN.ui.rowMenu(KN.keep.row(b, b.matches(WK_UP) && wkCarries(b)), () => rowMenuOf(b.dataset.id, b)));
+    el.querySelectorAll(".js-social[data-sid]").forEach((b) => KN.ui.rowMenu(KN.keep.row(b), () => KN.socialDaily.menu(b.dataset.sid)));
     KN.ui.rowMenus(el, ".js-day, .wk-evs", (b) => KN.quick.cell("todo", b.dataset.day));   // 日付と、その日の空いた所
     KN.ui.holdMenu(el);
-    return el;
+    return KN.keep.boxes(el, ".wk-main, .wk-side, .wk-week, .wk-evs, .wk-list, .wk-copy, .wk-later, .mo-list, .mo-day");
   }
   const faceSlide = (d, open) => {
     const el = monthFace() ? lineMenus(monthSlide(d, open)) : weekFace() ? lineMenus(weekSlide(d, open)) : daySlide(d, open);
@@ -3058,7 +3066,7 @@
       setFace(b.dataset.face, b.dataset.face === "today" ? todayKey() : shownDay());
     });
     KN.ui.pressMenus(el, ".seg-btn, .wk-work, .wk-cart", (b) => b.classList.contains("wk-cart") ? KN.socialMenus.tab("shop") : menus().face(b.dataset.face || "work"));
-    return el;
+    return KN.keep.boxes(el, ".seg, button");
   }
   /** その面の、その日（週・月）へ。 */
   function faceTo(to, day) {
@@ -3105,7 +3113,7 @@
   /** 今日の行に分の拍（paintNowAll）を付ける：終わった用事が替わる拍なら true（組み直して灰に）。 */
   function tickToday(el, rows) {
     const box = el.querySelector(`.wk-evs[data-day="${todayKey()}"]`), key = box && overOf(rows, nowMinute()).join();
-    if (box) box.__at = (min) => overOf(rows, min).join() !== key;
+    if (box) KN.keep.box(box, (_, min) => overOf(rows, min).join() !== key);
   }
 
   const wkHours = (min) => (min >= 60 ? `${Math.floor(min / 60)}時間${min % 60 ? `${min % 60}分` : ""}` : `${min}分`);
@@ -3152,7 +3160,7 @@
       r.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); tick(t.id, e.currentTarget); });
       holdSkip(r.querySelector(".check"), t.id);
       KN.ui.rowMenu(r, () => rowMenuOf(t.id, r));
-      return r;
+      return KN.keep.row(r);
     };
     const list = (rows) => { const box = node(html`<div class="wk-list"></div>`); rows.forEach((r) => box.append(r)); return box; };
 
@@ -3185,7 +3193,7 @@
       if (marked.length || picks) {
         const h = node(html`<h3 class="wk-h is-sub">やること<button type="button" class="wk-pick ${ask ? "is-ask" : ""}">選択</button></h3>`);
         h.querySelector(".wk-pick").addEventListener("click", (e) => { haptic(); pickSheet(e.currentTarget); });
-        side.append(h);
+        side.append(KN.keep.row(h));
       }
       if (marked.length) {
         const box = list((weekMore ? marked : marked.slice(0, 5))
@@ -3193,7 +3201,7 @@
         if (marked.length > 5) {
           const more = node(html`<button type="button" class="wk-more">${weekMore ? "閉じる" : `ほか${marked.length - 5}件`}</button>`);
           more.addEventListener("click", () => { haptic(); weekMore = !weekMore; render(); });
-          box.append(more);
+          box.append(KN.keep.row(more));
         }
         side.append(box);
       }
@@ -3264,14 +3272,14 @@
         c.disabled = sent;
         c.addEventListener("click", (e) => { e.stopPropagation(); copySend("done", kind, it, name); });
       }
-      to.append(r);
+      to.append(KN.keep.copy(r, kind, it));
     };
     d.events.forEach((e) => line(lst, "event", e, e.time ? tlClock(e.time) : ""));
     todo.forEach((t) => line(lst, "todo", t, t.due === d.day ? "今日" : ""));
     if (later.length) {
       const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(copyLaterOpen)}">今後のやること<span class="wk-twist">${icon("chevron")}</span></button>`);
       head.addEventListener("click", () => { haptic(); copyLaterOpen = !copyLaterOpen; render(); });
-      box.append(head);
+      box.append(KN.keep.row(head));
       if (copyLaterOpen) {
         const l = node(html`<div class="wk-list"></div>`);
         later.forEach((t) => line(l, "later", t, t.due && COPY_DAY.test(t.due) ? mdJa(t.due) : ""));
@@ -3322,7 +3330,7 @@
     const box = node(html`<div class="wk-later"></div>`);
     const head = node(html`<button type="button" class="wk-h wk-later-h" aria-expanded="${String(laterOpen)}">今後のやること<span class="wk-twist">${icon("chevron")}</span></button>`);
     head.addEventListener("click", () => { haptic(); laterOpen = !laterOpen; render(); });
-    box.append(head);
+    box.append(KN.keep.row(head));
     if (!laterOpen) return box;
     const rest = tasks.filter((t) => !dues.includes(t) && !marked.includes(t)
       && !(t.due && t.due >= from && t.due <= to) && !(t.repeat && t.due));
@@ -3339,7 +3347,7 @@
       r.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); tick(t.id, e.currentTarget); });
       holdSkip(r.querySelector(".check"), t.id);
       KN.ui.rowMenu(r, () => rowMenuOf(t.id, r));
-      return r;
+      return KN.keep.row(r);
     };
     const byDay = (a, b) => ((a.due || a.deadline || "~") < (b.due || b.deadline || "~") ? -1
       : (a.due || a.deadline || "~") > (b.due || b.deadline || "~") ? 1 : (a.order || 0) - (b.order || 0));
@@ -3572,7 +3580,7 @@
         </div>
       `));
     if (road && below) sec.append(road);
-    return sec;
+    return KN.keep.box(sec);
   }
 
   /** 終日の予定：面の札のすぐ下の細い一行（日付の柱に「終日」、右に小さい絵・題・終わりの日・丸。多ければ折り返す）。
@@ -3586,7 +3594,7 @@
       KN.ui.holdMenu(li);   // 運ばないので、長押しの小窓は自分で受ける
       ul.append(wireRow(li, t, day, false));
     });
-    return el;
+    return KN.keep.boxes(el, "ul");
   }
 
   /* ---------------- 一日の帯（docs/redesign.md 6節） ----------------
@@ -3630,12 +3638,11 @@
         </div>
       </section>`);
     /* 分の拍（paintNowAll）：一本を動かす。棒の色が変わる拍なら true（組み直す）。 */
-    if (isToday) box.__at = (min) => {
+    return KN.keep.box(box, isToday && ((el, min) => {
       const x = at(min);
-      KN.util.setVar(box.querySelector(".strip-bar"), "--at", x.x(min).toFixed(4));
+      KN.util.setVar(el.querySelector(".strip-bar"), "--at", x.x(min).toFixed(4));
       return states(x) !== states(S);
-    };
-    return box;
+    }));
   }
 
   /* ---------------- 長期タスク ----------------
@@ -3695,15 +3702,16 @@
       if (e.target.closest("li, .tl-shelf-head, a, input, textarea, select, button:not(.tl-someday-add)")) return;
       openSheet(null, null, { noDue: true, home: () => document.querySelector("#screen-todo .tl-someday-plus") });
     });
+    KN.keep.boxes(sec, ".todo-head, .tl-someday-add");
     if (!all.length) return sec;
-    sec.append(card);
+    sec.append(KN.keep.box(card));
     /* 並びは**手で決めたもの**（order）です。期限は文字で見えているので、
        並び順まで期限に決めさせると、二つのやり方で同じことを言うことに
        なります——並べ替えられるようにした以上、並びの持ち主は order の
        ほうにします。急ぐものを上に置きたければ、運べば済みます。 */
     const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
     const week = (t) => (store.inWeek(t, today) ? 0 : 1);
-    const list = node(html`<ul class="tl tl-someday"></ul>`);
+    const list = KN.keep.box(node(html`<ul class="tl tl-someday"></ul>`));
     rows.slice().sort((a, b) => week(a) - week(b) || byOrder(a, b)).forEach((t) => list.append(somedayRow(t)));
     if (rows.length) card.append(list);
     /* 運ぶ手つきは時間割と同じもの。day は渡しません——この欄の行は
@@ -3721,9 +3729,9 @@
           </button>
         </div>
       `);
-      fold.querySelector(".tl-shelf-head").addEventListener("click", () => flipShelf(key));
+      KN.keep.row(KN.keep.box(fold).firstElementChild).addEventListener("click", () => flipShelf(key));
       if (on) {
-        const ul = node(html`<ul class="tl tl-someday is-shelf"></ul>`);
+        const ul = KN.keep.box(node(html`<ul class="tl tl-someday is-shelf"></ul>`));
         items.slice().sort(byOrder).forEach((t) => ul.append(somedayRow(t)));
         fold.append(ul);
         wireDrag(ul, null);
@@ -4634,10 +4642,10 @@
     if (rows.length) {
       const box = node(html`<div class="item-list js-rows"></div>`);
       rows.forEach((t) => box.append(todoRow(t, groups, g)));
-      section.append(box);
+      section.append(KN.keep.box(box));
       wireReorder(box, g);
     }
-    return section;
+    return KN.keep.box(section);
   }
 
   /* 今日は枠の中に行が並ぶ：毎朝 → 時刻を決めていない今日のこと → 朝・午後・夜 → 毎晩。両端の見出しは、中身があるときだけ。 */
@@ -4722,7 +4730,8 @@
      つまんで運んでいる最中は取らない。 */
   let swiping = false, missed = false;
 
-  function wireDaySwipe(viewport, track, open, surface) {
+  let openNow = [];   // いまの組み直しで拾った、まだのもの（日で絞る前）。隣の日も同じ一覧から組む
+  function wireDaySwipe(viewport, track, surface) {
     KN.daySwipe.wire({
       viewport,
       track,
@@ -4731,10 +4740,7 @@
       /* 先の日へも行けます。ここは「これから何をするか」を組む画面なので、
          明日・あさっての時間割にも用があります。 */
       step: (d, dir) => (monthFace() ? monthStep(d, dir) : shiftDay(d, weekFace() ? dir * 7 : dir)),   // 週の面は週ずつ・月の面は月ずつ
-      /* 隣の日も、いまの組み直しで拾った同じ一覧から組みます（`open` は
-         日で絞る前のもの）。掴んでいるあいだ組み直しは止まっているので、
-         この控えが古くなることはありません。 */
-      slide: (d) => faceSlide(d, open),
+      slide: (d) => faceSlide(d, openNow),
       /* 隣の紙は、着いたときに据える送り位置（紙の頭。goDay と同じ）に見せる——送り位置を持ち越すと、着いた瞬間に
          中身が跳ぶ。週・月の面は今までどおり。 */
       lift: () => (dayFaceNow() ? swipeTop : 0),
@@ -4885,13 +4891,13 @@
     if (rows.length) {
       const box = node(html`<div class="item-list js-rows"></div>`);
       rows.forEach((t) => box.append(todoRow(t, groups, plain)));
-      top.append(box);
+      top.append(KN.keep.box(box));
       wireReorder(box, plain);
     } else {
       top.append(node(html`<p class="todo-today-empty">今日のやることはありません</p>`));
     }
-    panel.append(top);
-    return panel;
+    panel.append(KN.keep.box(top));
+    return KN.keep.box(panel);
   }
 
   /* ---------------- 今日の面：絵の升（docs/todo-timeline.md の「升」） ----------------
@@ -4937,7 +4943,7 @@
     if (isToday) restLeft = left + prev.length;
 
     const sec = node(html`<div class="tl is-tiles${rest ? " is-rest" : ""}"><ol class="tl-list js-tl"></ol></div>`);
-    const list = sec.querySelector(".js-tl");
+    const list = KN.keep.box(sec.querySelector(".js-tl"));
     if (isToday && !doneItems.length) doneOpen = false;
     if (doneItems.length) sec.prepend(...doneMarks(doneItems));
     const put = (el) => {
@@ -4949,14 +4955,14 @@
       const title = el.querySelector(".item-name").textContent;
       const top = node(html`<li class="tl-subs-of"><button type="button" aria-expanded="true" aria-label="${title} の手順を閉じる"><span class="tl-subs-ico" aria-hidden="true"></span><span class="tl-subs-title">${title}</span>${icon("chevron")}</button></li>`);
       top.querySelector(".tl-subs-ico").append(...[...el.querySelector(".tl-ico").childNodes].map((n) => n.cloneNode(true)));
-      top.firstElementChild.addEventListener("click", () => el.querySelector(".tl-subs-chip").click());
+      top.firstElementChild.addEventListener("click", () => under.previousElementSibling.querySelector(".tl-subs-chip").click());
       ol.prepend(top);
       /* 役の色は升と同じ（--t-bg ほか。css の .tl-under。最中だけ紙）。 */
       const roles = [...el.classList].filter((c) => /^is-(live|next|star|ev|past|done)$/.test(c));
       const under = node(html`<li class="tl-under ${roles.join(" ")}" data-flip=":u${el.dataset.todoId}"></li>`);
       under.append(ol);
       el.append(node(html`<i class="tl-frame" aria-hidden="true"></i>`));
-      list.append(under);
+      list.append(KN.keep.like(under, el));
     };
     const tileAt = (k, role = "") => {
       if (k[0] === "s") return planRow(plans[k.slice(1)], { role, now: nowMin, past: T.past.includes(k) });
@@ -4980,15 +4986,16 @@
     if (waiting) put(waiting);   // 空きを言わず「自動配置」だけの日は、板の終わり
 
     /* 分の拍（paintNowAll）：残りの字（空き・あと）と過ぎた長さを直す。最中・次・空きが替わる拍なら true（組み直す）。 */
-    if (isToday) sec.__at = (min) => {
-      list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
-      const run = list.querySelector(".tl-run");
+    wireDrag(list, day);
+    return KN.keep.box(sec, isToday && ((el, min) => {
+      paintLeft(el, min);
+      const run = el.querySelector(".tl-list .tl-run");
       if (run) KN.util.setVar(run, "--run", runOf(String(T.live)[0] === "s" ? spanOf(plans[String(T.live).slice(1)]) : items[T.live], min));
       return lay(min).key !== T.key;
-    };
-    wireDrag(list, day);
-    return sec;
+    }));
   }
+
+  const paintLeft = (el, min) => el.querySelectorAll(".tl-list [data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
 
   /** 時刻の高さに並べた今日の面（スケジュール）。時刻のある升だけが物差し（openRule と同じ 1分＝1px・同じ列）の上に立ち、
       時刻の無いものは、その下に升のまま——決めていない用事に時刻を言い切らない。升は同じ物なので、紙・丸・小窓・運ぶ手つきも同じ。 */
@@ -5004,11 +5011,11 @@
     const [from, to] = range(nowMin), on = new Set(at.map((x) => x.id));
     sec.classList.add("is-hours");
     list.style.setProperty("--span", String(to - from));
-    const marks = new Map();
-    for (let h = from; h < to; h += 60) { const li = freeRow(node(html`<li class="tl-hour" style="--at:${h - from}"><b aria-hidden="true">${h / 60}</b></li>`), day, h); marks.set(h, li); list.append(li); }
+    for (let h = from; h < to; h += 60) { const li = freeRow(node(html`<li class="tl-hour" style="--at:${h - from}"><b aria-hidden="true">${h / 60}</b></li>`), day, h); list.append(li); }
     /* いまの札（線の上へ 21px）とかぶる時の数字（線の下 7〜24px）は出さない。 */
-    const hush = (min) => marks.forEach((li, h) => li.classList.toggle("is-hush", isToday && min - h > 6 && min - h < 1 + 45 * (+document.documentElement.style.getPropertyValue("--fs-k") || 1)));
-    hush(nowMin);
+    const hush = (el, min) => el.querySelectorAll(".tl-hour").forEach((li, i) => { const gone = min - from - i * 60;
+      li.classList.toggle("is-hush", isToday && gone > 6 && gone < 1 + 45 * (+document.documentElement.style.getPropertyValue("--fs-k") || 1)); });
+    hush(list, nowMin);
     const nowEl = isToday ? node(html`<li class="tl-hour-now" aria-hidden="true" style="--at:${nowMin - from}"><b>${tlClock(P.toTime(nowMin))}</b></li>`) : null;
     if (nowEl) list.append(nowEl);
     const cells = new Map(KN.tlLayout.lanes(at.map((x) => ({ ...x, untilMin: Math.max(x.untilMin, x.atMin + BLOCK_MIN), known: true }))).map((c) => [c.id, c]));
@@ -5023,15 +5030,15 @@
     });
     [...T.order, ...T.prev, ...T.loose, ...T.last].filter((k) => !on.has(k)).forEach((k) => put(tileAt(k, role(k))));
     if (fill) put(freeRow(freeTile(null, nowMin, fill), day, null));
-    if (isToday) sec.__at = (min) => {
-      list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
-      KN.util.setVar(nowEl, "--at", String(min - from));
-      nowEl.firstChild.textContent = tlClock(P.toTime(min));
-      hush(min);
-      return lay(min).key !== T.key || range(min).join() !== `${from},${to}`;
-    };
     wireDrag(list, day);
-    return sec;
+    return KN.keep.box(sec, isToday && ((el, min) => {
+      const line = el.querySelector(".tl-hour-now");
+      paintLeft(el, min);
+      KN.util.setVar(line, "--at", String(min - from));
+      line.firstChild.textContent = tlClock(P.toTime(min));
+      hush(el, min);
+      return lay(min).key !== T.key || range(min).join() !== `${from},${to}`;
+    }));
   }
 
   function fillButton(day) {
@@ -5046,7 +5053,7 @@
   function paintNowAll() {
     const min = KN.plan.toMin(KN.util.nowTime());
     let moved = false;
-    root.querySelectorAll(".day-slide:not(.is-peek) :is(.tl, .day-strip, .wk-evs)").forEach((el) => { if (el.__at) moved = el.__at(min) || moved; });
+    root.querySelectorAll(".day-slide:not(.is-peek) :is(.tl, .day-strip, .wk-evs)").forEach((el) => { const at = KN.keep.now(el); if (at) moved = at(el, min) || moved; });
     if (moved) { sheetSig = null; render(); }
   }
 
@@ -5684,7 +5691,7 @@
       return [{ icon: "plus", label: time ? `${tlClock(time)} に追加` : "追加", onPick: () => openSheet(null, null, { due: day, time, focus: true }) }];
     });
     KN.ui.holdMenu(li);
-    return li;
+    return KN.keep.row(li, day, at);
   }
   /** 残りの言い方（過ぎたら言わない）。 */
   const leftOf = (say, min) => (min > 0 ? `${say} ${KN.plan.humanSpan(min)}`.trim() : "");
@@ -5737,7 +5744,7 @@
     if (x.done) KN.socialFace.dot(li.querySelector(".tl-item"), x.title, x.done);
     KN.ui.rowMenu(li, x.menu);
     KN.ui.holdMenu(li);
-    return li;
+    return KN.keep.copy(li, x);
   }
 
   /** 済ませた時刻。`doneAt` は UTC の ISO なので、**読むのは地元の時刻**
@@ -5761,12 +5768,12 @@
     const list = items.slice().sort((a, b) => at(a) - at(b));
     const b = node(html`<button type="button" class="tl-marks" aria-expanded="${String(doneOpen)}" aria-label="完了済み：${list.map((it) => it.todo.title).join("、")}">
       ${list.map((it) => html`<span class="tl-mark" data-flip="${it.social ? `:s${it.social.id}` : it.todo.id}">${it.social ? planArt(it.social) : tileArt(it.todo)}</span>`)}</button>`);
-    b.addEventListener("click", () => { haptic(); doneOpen = !doneOpen; sheetSig = null; render(); });
+    KN.keep.row(b).addEventListener("click", () => { haptic(); doneOpen = !doneOpen; sheetSig = null; render(); });
     if (!doneOpen) return [b];
     const ol = node(html`<ol class="tl-done" aria-label="完了したやること"></ol>`);
     list.forEach((it) => ol.append(it.social ? metRow(it.social) : doneRow(it)));
     KN.ui.holdMenu(ol);   // 運ばない一覧なので、行の小窓はここで受ける
-    return [b, ol];
+    return [b, KN.keep.box(ol)];
   }
 
   /** 済ませた social の会の一行：済ませた時刻・題（押すとその紙）・✓（押すと元に戻す）。 */
@@ -5781,7 +5788,7 @@
     li.querySelector(".tl-open").addEventListener("click", x.open);
     KN.ui.rowMenu(li, x.menu);
     li.querySelector(".check").addEventListener("click", (e) => { e.stopPropagation(); KN.motion.fire("uncheck"); x.undo(); });
-    return li;
+    return KN.keep.copy(li, x);
   }
 
   /** 済ませたものの一行：済ませた時刻（押すと直す）・題（押すと詳細）・✓（押すと元に戻す）。升と同じ口を使う。
@@ -5812,7 +5819,7 @@
       tick(t.id, e.currentTarget);
     });
     if (!t.trace && !t.done) holdSkip(li.querySelector("button.check"), t.id);
-    return li;
+    return KN.keep.row(li, t);
   }
 
   /* 定まる（構7①・docs/motion.md の辞書）：済ませた升（その要素）が頭の印へ縮み薄れ、印が濃くなる。
@@ -5897,8 +5904,8 @@
       if (t.trace) { untrace(t); return; }
       tick(t.id, e.currentTarget);
     });
-    if (li.querySelector(".tl-subs-chip")) hangSubs(li, t, day, live);
-    return li;
+    const subs = li.querySelector(".tl-subs-chip") && hangSubs(li, t, day, live);
+    return KN.keep.live(li, () => [t, day, live, subs && subs()]);
   }
 
   /** 日付なしの欄の一行：絵｜題｜小さな一言｜丸。 */
@@ -5993,7 +6000,7 @@
   }
 
   function hangSubs(li, t, day, live) {
-    const key = `${day || ""}:${t.id}`, chip = li.querySelector(".tl-subs-chip"), box = li.querySelector(".tl-item > button.check");
+    const key = `${day || ""}:${t.id}`, chip = li.querySelector(".tl-subs-chip");
     /* 数を押して開いたものがその日にまだ立っていれば、それだけ。無ければ、手順を押している用事か、最中の一件。 */
     const picked = subsPick.startsWith(`${day || ""}:`) && store.openTodos().some((x) => `${day || ""}:${x.id}` === subsPick && (!day || store.fallsOn(x, day)));
     const on = picked ? key === subsPick : !subsShut.has(key) && (subsTicked ? key === subsTicked : live);
@@ -6025,18 +6032,21 @@
     if (!subsFold.has(key)) subsFold.set(key, new Set(gone.length < all.length ? gone.map((x) => x.s.id) : []));
     const fold = subsFold.get(key), hid = gone.filter((x) => fold.has(x.s.id));
     const ol = node(html`<ol class="tl-subs" aria-label="${t.title} の手順"></ol>`);
+    /** この手順の升。升の下の枠（put）に居れば、すぐ上の升——升だけが新しい物に替わっていることがある。 */
+    const tileNow = () => { const u = ol.closest(".tl-under"); return (u && u.previousElementSibling) || li; };
     const paint = (x) => {
       x.el.classList.toggle("is-done", !!x.st.done);
       x.el.classList.toggle("is-skipped", !!x.st.skipped);
       x.btn.setAttribute("aria-checked", x.st.done ? "true" : x.st.skipped ? "mixed" : "false");
       x.btn.setAttribute("aria-label", `${x.s.title}${x.st.skipped ? "（できなかった）" : ""} を完了にする（長押しで「できなかった」にする）`);
       x.btn.querySelector("svg").outerHTML = KN.icons.svg(x.st.skipped ? "minus" : "check");
-      chip.firstElementChild.textContent = `${all.filter(shut).length}/${all.length}`;
+      tileNow().querySelector(".tl-subs-chip").firstElementChild.textContent = `${all.filter(shut).length}/${all.length}`;
     };
     /* 書くのは押した拍、組み直すのは最後の✓から一拍おいて（app.js の holdTick）。最後の一つなら親も済む
        （親の丸を押したときと同じ finish。直後にもう一度押せば、親ごと戻る）。 */
     const put = (x, skip) => {
-      const held = KN.app.heldTick(li), mine = KN.app.heldTick(x.el);
+      const row = tileNow(), box = row.querySelector(".tl-item > button.check");
+      const held = KN.app.heldTick(row), mine = KN.app.heldTick(x.el);
       if (!skip && ((held && held.twice) || (mine && mine.twice))) return;
       if (held) {
         takeBack(held, box);
@@ -6049,9 +6059,9 @@
       if (fresh && !skip) KN.ui.burst(x.btn);
       if (fresh && box && sc.total - sc.done === 1 && !store.getTodo(t.id).done) {
         KN.app.pokeTab("todo");
-        li.classList.add("is-flash");
+        row.classList.add("is-flash");
         subsTicked = ""; if (subsPick === key) subsPick = "";
-        finish(li, box, write, { id: t.id, sub: x.s.id, down: skip }, (res) => { if (res) sayDone(t, res); });
+        finish(row, box, write, { id: t.id, sub: x.s.id, down: skip }, (res) => { if (res) sayDone(t, res); });
       } else {
         KN.app.holdTick(x.el, write, { away: putAway, down: skip });
         sheetSig = null;
@@ -6077,6 +6087,7 @@
       ol.append(more);
     }
     li.append(ol);
+    return () => JSON.stringify(all.map((x) => [x.s.id, x.s.title, !!x.st.done, !!x.st.skipped]));
   }
 
   /* ---------------- picking one up ----------------
@@ -6170,11 +6181,11 @@
         .forEach((t) => box.append(todoRow(t, groups)));
     }
 
-    section.querySelector(".done-head").addEventListener("click", () => {
+    KN.keep.row(section.querySelector(".done-head")).addEventListener("click", () => {
       store.update((s) => { s.settings.showTodoArchive = !open; });
     });
 
-    return section;
+    return KN.keep.boxes(section, ".js-done");
   }
 
   /** The ＋ the shell floats over this screen. */

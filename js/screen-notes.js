@@ -329,15 +329,19 @@
     const keepY = sc ? sc.scrollTop : 0;
     /* 問いの面を同じ面のまま組み直すとき（答えた・考えない・戻す）は、カードがもといた場所から滑る（FLIP）。 */
     const settle = jump == null && !query && page().k === "ask" ? KN.ui.flipRows(box, ".notes-asks .note-row[data-flip]") : null;
-    box.innerHTML = "";
     const st = N().state();
-    if (st === "off") {
-      box.append(node(html`<p class="notes-off">ノートを開けませんでした</p>`));
+    if (st !== "on") {
+      box.replaceChildren(...(st === "off" ? [node(html`<p class="notes-off">ノートを開けませんでした</p>`)] : []));
       return;
     }
-    if (st !== "on") return;
 
-    fill(box, N().tree(), page(), keepX);
+    /* 面は外で組み、同じ面の組み直しなら、いまの面の違う物だけを差し替える（js/keep.js）。面を移るとき（jump）は丸ごと。 */
+    const made = document.createElement("div");
+    fill(made, N().tree(), page(), 0);
+    ["is-home", "nt-home-two"].forEach((k) => box.classList.toggle(k, made.classList.contains(k)));
+    if (jump == null) KN.keep.kids(box, [...made.childNodes]); else box.replaceChildren(...made.childNodes);
+    const chips = box.querySelector(".notes-chips");
+    if (chips && chips.scrollLeft !== keepX) chips.scrollLeft = keepX;
     const y = jump == null ? keepY : jump;
     if (sc && sc.scrollTop !== y) sc.scrollTop = y;
     if (settle) settle();
@@ -373,7 +377,7 @@
     if (!query && N().trash().length) {
       const b = node(html`<button class="notes-trash-row js-trash">最近削除した項目</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); openTrash(); });
-      box.append(b);
+      box.append(KN.keep.row(b));
     }
   }
 
@@ -387,13 +391,13 @@
   function homeBody(box, t) {
     const all = N().list();
     const two = window.matchMedia(WIDE).matches;
-    const gates = node(html`<div class="notes-books nt-gates"></div>`);
+    const gates = KN.keep.box(node(html`<div class="notes-books nt-gates"></div>`));
     /* hide：名前は読み上げだけ（★の札は絵の★が名前。字の「★」も並べると同じ印が二つになる）。 */
     const gate = (id, label, mark, to, cls, hide) => {
       const b = node(html`<button type="button" class="nt-gate notes-book ${cls}">${mark}<span class="nt-name${hide ? " sr-only" : ""}">${label}</span></button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); go(to); });
       KN.ui.pressMenu(b, () => menus().gate(id));
-      gates.append(b);
+      gates.append(KN.keep.row(b));
     };
     gate("all", "すべて", "", { k: "list" }, "js-all");
     gate("fav", "スター付きのノート", icon("star"), { k: "list", pick: { k: "fav" } }, "js-favs", true);
@@ -403,19 +407,19 @@
     const shelf = books.childElementCount ? [secTitle("ノートブック"), books] : [];
     const tags = N().tagNames();
     if (tags.length) {
-      const row = node(html`<div class="chip-row nt-tags"></div>`);
+      const row = KN.keep.box(node(html`<div class="chip-row nt-tags"></div>`));
       tags.forEach((v) => {
         const c = node(html`<button type="button" class="chip">${dot(v)}<span>${v}</span></button>`);
         c.addEventListener("click", () => { KN.motion.fire("select"); go({ k: "list", pick: { k: "tag", v } }); });
         KN.ui.pressMenu(c, () => menus().tag(v));
-        row.append(c);
+        row.append(KN.keep.row(c));
       });
       shelf.push(secTitle("タグ"), row);
     }
     /* 取り込んだまま触っていないノートは出さない（Notion は取り込んだ時刻が直した日になる）。 */
     const recent = recentOf(all, 3);
     const met = chance(all, recent);
-    const meet = met ? [secTitle(met.label), cards([met.n], t)] : [];
+    const meet = met ? [secTitle(met.label), cards([met.n], t, null, "", "meet")] : [];
     /* ノートが一つも無いときは、ほかの席と同じ額の絵（言葉は足さない。docs/redesign.md 6節「空の画面」）。 */
     const none = all.length ? [] : [node(html`<div class="empty nt-empty"><div class="empty-art">${KN.util.raw(KN.emptyArt.notebook)}</div></div>`)];
     /* 広い幅も同じ一列を全幅に（W6）：さがすは左の列にあるので出さず、最近は横へ送らず四列に折る。 */
@@ -425,7 +429,7 @@
       const find = node(html`<button type="button" class="nt-find">${icon("search")}<span>ノートを検索</span></button>`);
       find.addEventListener("click", () => els.searchBtn.click());
       KN.ui.pressMenu(find, () => KN.quick.find("notes", els.searchBtn));
-      box.append(find);
+      box.append(KN.keep.row(find));
     }
     box.append(...meet);
     if (recent.length) box.append(secTitle("最近"), cards(recent, t, null, "nt-recent"));
@@ -448,12 +452,12 @@
         if (h) openNote(h.id, b, { back: ".nt-bks .nt-bk" });
         else go({ k: "nb", v: nb });
       });
-      box.append(b);
+      box.append(KN.keep.row(b));
     });
     KN.ui.rowMenus(box, ".nt-bk", (b) => menus().book(b.dataset.nb));
     /* 長押しで冊を運ぶ（電話にも並べ替えの口。左の木・設定と同じ並び）。動かさなければ冊の小窓。 */
     if (KN.noteDrag) KN.noteDrag.shelf(box);
-    return box;
+    return KN.keep.box(box);
   }
 
   /** 本棚の一冊の面：その冊の木（行・運ぶ・前のものは左の木と同じ）。名前は帯の題が言うので、冊の行は出さない
@@ -471,7 +475,7 @@
     if (nb) bookRows(tree, t, o);
     else treeRows(tree, t.tops(""), 1, { ...o, kids: (n) => t.branch(n.id) });
     if (!tree.querySelector(".nt-row")) { box.append(noNotes()); return; }
-    box.append(tree);
+    box.append(KN.keep.box(tree));
     carry(tree, { scope: "books", one: nb, open: treeOpen, scroller: () => KN.app.scrollerOf(root),
       root: () => root && root.querySelector(TREE_ROW.replace(" .nt-row", "")) });
   }
@@ -539,6 +543,10 @@
     : html`<span class="nt-twist is-leaf" aria-hidden="true"></span>`);
   const flip = (set, key) => { if (set.has(key)) set.delete(key); else set.add(key); };
 
+  /** 枝の群（頭の行と、開いた中身）。名は組み直しの見分け（js/keep.js）——頭の行だけが新しい物に替わることがあるので、手は群を
+      持たず r.parentElement で引く。 */
+  const grp = (key, more) => KN.keep.box(node(html`<div class="nt-grp ${more ? "nt-shelf" : ""}" role="none" data-key="${key}" ${more ? html`data-shelf="${more}"` : ""}></div>`));
+
   /** ノートの行を box へ。開いた枝は、その行と同じ群の中に続けて。
       o … { open: Set, kids(n), cur（印の id）, stick, onNote(n, 行), redraw() } */
   function treeRows(box, list, d, o) {
@@ -546,7 +554,7 @@
       const kids = o.kids(n);
       const open = kids.length > 0 && o.open.has(n.id);
       const look = rowLook(d, open, o.stick, o.only != null);
-      const g = node(html`<div class="nt-grp" role="none"></div>`);
+      const g = grp(n.id);
       const r = node(html`
         <button type="button" class="nt-row js-tree-note ${look.cls}" role="treeitem" data-id="${n.id}" data-d="${d}" style="${look.style}"
                 ${N().isTable(n) ? html`data-table="1"` : ""}
@@ -558,9 +566,9 @@
         if (kids.length && e.target.closest(".nt-twist")) { slide(r, () => { flip(o.open, n.id); o.redraw(); }); return; }
         o.onNote(n, r);
       });
-      g.append(r);
+      g.append(KN.keep.row(r, n, ...kids));
       if (open) treeRows(g, kids, d + 1, o);
-      else if (kids.length) springs.set(r, () => { o.open.add(n.id); opened(r); treeRows(g, kids, d + 1, o); });
+      else if (kids.length) springs.set(r, () => { o.open.add(n.id); opened(r); treeRows(r.parentElement, kids, d + 1, o); });
       box.append(g);
     });
   }
@@ -630,7 +638,7 @@
       const h = t.head(nb);
       const open = tops.length > 0 && (one || o.open.has(key));
       const look = rowLook(0, open, o.stick && !one);
-      const g = node(html`<div class="nt-grp ${shelf ? "nt-shelf" : ""}" role="none" ${shelf ? html`data-shelf="${nb}"` : ""}></div>`);
+      const g = grp(key, shelf && nb);
       const r = node(html`
         <button type="button" class="nt-row is-book js-book ${look.cls}" role="treeitem" data-nb="${nb}" ${h ? html`data-id="${h.id}"` : ""} data-d="0" style="${look.style}"
                 ${o.curNb === nb ? html`aria-current="true"` : ""} ${tops.length && !one ? html`aria-expanded="${String(open)}"` : ""}>
@@ -642,16 +650,16 @@
         if (h && !e.target.closest(".nt-twist")) { o.onNote(h, r); return; }
         if (tops.length && !one) slide(r, () => { flip(o.open, key); o.redraw(); });
       });
-      if (!one || h) g.append(r);
+      if (!one || h) g.append(KN.keep.row(r, h, ...tops));
       /* thinking の問いの答え（★でも枝のあるものでもない）は棚に並べない。入口は上の「問い」（まだの問いも答えも
          そこに一つ）。見せ方だけ——冊・本文は変えない。 */
       const ans = nb === THINK ? tops.filter((n) => !n.fav && !t.kids(n.id).length && offShelf(n)) : [];
       const own = ans.length ? tops.filter((n) => !ans.includes(n)) : tops;
       const fold = shelf && FOLD[nb] ? splitOld(own, t, FOLD[nb]) : null;
       const shown = fold ? fold.keep : own;
-      const tail = () => { if (fold && fold.old.length) foldRows(g, nb, fold.old, o); };
-      if (open) { treeRows(g, shown, 1, sub); tail(); }
-      else if (tops.length) springs.set(r, () => { o.open.add(key); opened(r); treeRows(g, shown, 1, sub); tail(); });
+      const fill = (to) => { treeRows(to, shown, 1, sub); if (fold && fold.old.length) foldRows(to, nb, fold.old, o); };
+      if (open) fill(g);
+      else if (tops.length) springs.set(r, () => { o.open.add(key); opened(r); fill(r.parentElement); });
       box.append(g);
     });
     if (!one) treeRows(box, t.tops(""), 0, sub);
@@ -691,7 +699,7 @@
     const fold = (into, k, d, label, cls, fill) => {
       const open = o.open.has(k);
       const look = rowLook(d, open, o.stick, o.only != null);
-      const g = node(html`<div class="nt-grp" role="none"></div>`);
+      const g = grp(k);
       const r = node(html`
         <button type="button" class="nt-row ${cls} ${look.cls}" role="treeitem" data-fold="${k}" data-d="${d}" style="${look.style}" aria-expanded="${String(open)}">
           ${twistOf(true, open)}<span class="nt-name">${label}</span>
@@ -700,7 +708,7 @@
         KN.motion.fire("select");
         slide(r, () => { flip(o.open, k); o.redraw(); });
       });
-      g.append(r);
+      g.append(KN.keep.row(r));
       if (open) fill(g);
       into.append(g);
     };
@@ -718,8 +726,8 @@
         ${twistOf(0, false)}<span class="nt-name">${headOf(n) || "ノート"}</span>
       </button>`);
     r.addEventListener("click", () => { KN.motion.fire("select"); o.onNote(n, r); });
-    const g = node(html`<div class="nt-grp" role="none"></div>`);
-    g.append(r);
+    const g = grp(n.id);
+    g.append(KN.keep.row(r, n));
     return g;
   }
 
@@ -810,6 +818,7 @@
   /** 畳んだ段は、組み直しても開いたまま（答えて閉じるたびに畳まれていた）。 */
   const foldOpen = new Set();
   function keepFold(k, d) {
+    KN.keep.box(d).dataset.key = k;
     d.open = foldOpen.has(k);
     d.addEventListener("toggle", () => { if (d.open) foldOpen.add(k); else foldOpen.delete(k); });
     return d;
@@ -835,7 +844,7 @@
 
     const add = node(html`<div class="notes-list notes-asks is-new"><div class="note-row is-card is-ask"><button class="note-open notes-ask-new js-ask-new">${icon("plus")}<span class="note-t">問いを追加</span></button></div></div>`);
     add.querySelector(".js-ask-new").addEventListener("click", () => { KN.motion.fire("select"); makeAsk(add.firstElementChild); });
-    box.append(add);
+    box.append(KN.keep.row(add));
     if (!rows.length && !yet.length && !restYet.length && !noYet.length) { box.append(node(html`<div class="empty"><h2 class="empty-title">問いはありません</h2></div>`)); return; }
 
     const card = (r) => {
@@ -856,7 +865,7 @@
         else openNote(r.n.id, el, r.line != null ? { line: r.line } : null);
       });
       KN.ui.pressMenu(el, () => menus().ask(r));
-      return el;
+      return KN.keep.row(el, r.n, r.line, r.go, r.at);
     };
     const yetCard = (a) => {
       const el = node(html`
@@ -879,7 +888,7 @@
         el.classList.add("is-m-delete");
         setTimeout(put, KN.motion.ms("--m-delete"));
       });
-      return el;
+      return KN.keep.copy(el, a);
     };
     /* 考えない問い：畳んだ段に、押せば戻す（字だけ。答えの紙は開かない）。 */
     const noCard = (x) => {
@@ -890,9 +899,9 @@
         </div>
       `);
       el.querySelector(".js-ask-back").addEventListener("click", () => { KN.motion.fire("select"); setNo(x, false); });
-      return el;
+      return KN.keep.copy(el, x);
     };
-    const listOf = (cls, items, fn) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((x) => l.append(fn(x))); return l; };
+    const listOf = (cls, items, fn) => { const l = KN.keep.box(node(html`<div class="notes-list notes-asks ${cls}" data-key="${cls}"></div>`)); items.forEach((x) => l.append(fn(x))); return l; };
 
     if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go, card));
     if (made.length || yet.length) {
@@ -904,7 +913,7 @@
         if (!more || a.g !== g) {
           g = a.g;
           if (g) box.append(node(html`<div class="notes-sec is-sub"><div class="section-title">${g}</div></div>`));
-          more = node(html`<div class="notes-list notes-asks is-yet"></div>`);
+          more = KN.keep.box(node(html`<div class="notes-list notes-asks is-yet" data-key="g:${g || ""}"></div>`));
           box.append(more);
         }
         more.append(yetCard(a));
@@ -986,7 +995,7 @@
       KN.motion.fire("select");
       KN.cards.open({ from: add.firstElementChild, onTake: () => { if (root && page().k === "sage") renderBody(); } });
     });
-    box.append(add);
+    box.append(KN.keep.row(add));
     const list = N().list().filter(isSage);
     const by = (k) => (x, y) => String(y[k]).localeCompare(String(x[k]));
     const go = list.filter(KN.cards.own).sort(by("updatedAt"));
@@ -998,9 +1007,9 @@
         </div>`);
       el.querySelector(".js-open").addEventListener("click", () => { KN.motion.fire("select"); openNote(n.id, el); });
       KN.ui.pressMenu(el, () => menus().row(n.id, true));
-      return el;
+      return KN.keep.row(el, n);
     };
-    const listOf = (cls, items) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((n) => l.append(card(n))); return l; };
+    const listOf = (cls, items) => { const l = KN.keep.box(node(html`<div class="notes-list notes-asks ${cls}" data-key="${cls}"></div>`)); items.forEach((n) => l.append(card(n))); return l; };
     if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go));
     if (yet.length) box.append(secTitle("これから考える"), listOf("is-yet", yet));
     if (!list.length) box.append(node(html`<div class="empty"><h2 class="empty-title">引いたカードはありません</h2></div>`));
@@ -1065,8 +1074,8 @@
   }
 
   /** カードの並び。o … { open(n, el) } 押したとき（無ければ書く紙を重ねる）。 */
-  function cards(list, t, o, cls) {
-    const box = node(html`<div class="notes-list ${cls || ""}"></div>`);
+  function cards(list, t, o, cls, key) {
+    const box = KN.keep.box(node(html`<div class="notes-list ${cls || ""}" ${key ? html`data-key="${key}"` : ""}></div>`));
     list.forEach((n) => box.append(row(n, t, o)));
     return box;
   }
@@ -1075,7 +1084,7 @@
   function months(box, list, t) {
     const key = byCreated() ? "createdAt" : "updatedAt";
     let at = null, part = [];
-    const flush = () => { if (part.length) box.append(cards(part, t)); part = []; };
+    const flush = () => { if (part.length) box.append(cards(part, t, null, "", at || "none")); part = []; };
     list.forEach((n) => {
       const d = new Date(n[key]);
       const m = isNaN(d.getTime()) ? "" : `${d.getFullYear()}年${d.getMonth() + 1}月`;
@@ -1126,13 +1135,13 @@
       if (!b) return;
       const k = b.dataset.k;
       KN.motion.fire("select");
-      if (k === "nb" || k === "tag") { pickFilter(b, k, k === "nb" ? books : tags); return; }
+      if (k === "nb" || k === "tag") { pickFilter(b, k, KN.keep.now(el)[k]); return; }
       /* ★をもう一度押したら、すべてへ戻ります。 */
       pick = k === "fav" && !(pick && pick.k === "fav") ? { k } : null;
       renderBody();
     });
     KN.ui.pressMenus(el, ".js-pick", (b) => { const k = b.dataset.k; return pick && pick.k === k && (k === "nb" || k === "tag") ? menus()[k === "nb" ? "book" : "tag"](pick.v) : menus().gate(k); });
-    return el;
+    return KN.keep.boxes(KN.keep.box(el, { nb: books, tag: tags }), ".chip");
   }
 
   /* 絞り込みの小窓：名前を折り返して並べ、押すとその名前で絞って閉じる。選んでいる
@@ -1188,7 +1197,9 @@
     `);
     el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el, query ? { hit: query } : null)));
     KN.ui.pressMenu(el, () => menus().row(n.id));
-    return paintPics(el);
+    const cv = el.querySelector(".nt-cv");
+    if (cv) KN.keep.loose(cv, "is-pic", "style");   // 写真はあとから入る
+    return KN.keep.row(paintPics(el), n, n.notebook, o);
   }
 
 
@@ -2849,10 +2860,9 @@
       document.body.append(treeEl);
       carry(treeEl.firstElementChild, { scope: "books", open: treeOpen, scroller: () => treeEl, root: () => treeEl.firstElementChild });
     }
-    const box = treeEl.firstElementChild;
     const keep = treeEl.scrollTop;
-    box.innerHTML = "";
-    if (N().state() !== "on") return;
+    if (N().state() !== "on") { treeEl.firstElementChild.replaceChildren(); return; }
+    const box = document.createElement("div");   // 外で組み、違う物だけを差し替える（js/keep.js）
     const t = N().tree();
     const cur = papers.length ? papers[papers.length - 1].id : null;
     const curNote = cur ? N().get(cur) : null;
@@ -2867,7 +2877,7 @@
       const b = node(html`
         <button type="button" class="nt-row ${cls}" role="treeitem" ${on ? html`aria-current="true"` : ""}><span class="nt-twist is-leaf" aria-hidden="true"></span>${inner}</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); act(); });
-      box.append(b);
+      box.append(KN.keep.row(b));
     };
     line(html`<span class="nt-name">Notes</span>`, !cur && !query && p.k === "home", () => { closePapers(); again(); }, "is-head js-tree-home");
     line(html`${icon("notes")}<span class="nt-name">すべてのノート</span>`, !cur && (!!query || p.k === "list"), () => {
@@ -2893,9 +2903,9 @@
         const r = node(html`
           <button type="button" class="nt-row is-flat" data-id="${n.id}">${n.notebook ? book(n.notebook) : html`<span class="nb-ico is-blank">${icon("book")}</span>`}<span class="nt-name">${headOf(n) || "ノート"}</span></button>`);
         r.addEventListener("click", () => { KN.motion.fire("select"); fromTree(n.id); });
-        sec.append(r);
+        sec.append(KN.keep.row(r));
       });
-      box.append(sec);
+      box.append(KN.keep.box(sec));
     });
     bookRows(box, t, {
       open: treeOpen, stick: false, cur,
@@ -2903,6 +2913,7 @@
       onNote: (n) => fromTree(n.id),
       redraw: () => renderBody(),
     });
+    KN.keep.kids(treeEl.firstElementChild, [...box.childNodes]);
     treeEl.scrollTop = keep;
   }
 

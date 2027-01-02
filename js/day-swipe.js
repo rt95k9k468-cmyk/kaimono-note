@@ -658,7 +658,7 @@
       return true;
     }
     wired.forEach((w) => { if (w.viewport === viewport || !w.viewport.isConnected) wired.delete(w); });
-    wired.add({ viewport, flip });
+    wired.add({ viewport, flip, renew: () => { drop(); warm(); } });
 
     return { warm, drop, flip };
   }
@@ -672,5 +672,8 @@
     return false;
   }
 
-  KN.daySwipe = { wire, flipIn };
+  /** root の中の器の、控え（隣の二枚）を組み直す：紙を残したまま中身だけ替えたとき（js/keep.js）。 */
+  const renew = (root) => wired.forEach((w) => { if (root.contains(w.viewport)) w.renew(); });
+
+  KN.daySwipe = { wire, flipIn, renew };
 })();

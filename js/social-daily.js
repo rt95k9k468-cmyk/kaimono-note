@@ -127,7 +127,7 @@
   }) : []);
   /** そのうち時刻を決めたもの（板の升になる）。日付だけのものは、板の下の一行（card）に。 */
   const plansOn = (day) => ownOn(day).filter((o) => o.time).map(({ x, y, time }) => ({ id: x.id, kind: x.kind, title: y.title,
-    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), done: doneOf(x, y, day) }));
+    sub: y.sub.replace(time, "").replace(/^・/, ""), icon: icoOf(y.k, y.ico), time, minutes: Number(x.rec.minutes) || null, rec: x.rec, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), done: doneOf(x, y, day) }));
   /** 丸で済ませる口（無ければ null）：渡す物は あげた。ほかは今日のものだけ——会う予定は会った、帰省・記念日・命日は今日のぶん。 */
   const doneOf = (x, y, day) => (x.kind === "gift" ? () => KN.socialHome.gave(x.rec) : day !== KN.util.todayKey() ? null : x.kind === "meet" ? () => G().meetDone(x.id, y.title) : () => G().dayTick(x, y.title));
   /** 今日、丸で済ませたもの（板の頭の印と、開いた一覧に）。 */
@@ -135,7 +135,7 @@
     const t = KN.util.todayKey(), xs = [...L().list("interactions").filter((r) => r.date === t && G().met(r)).map((rec) => ({ kind: "meet", id: rec.id, date: t, rec })),
       ...G().future(t).filter((x) => x.date === t && G().dayDone(x, t))], X = xs.length ? G().kit() : null;
     return xs.map((x) => { const y = G().say(x, X, false);
-      return { id: x.id, title: y.title, icon: icoOf(y.k, y.ico), time: timeOf(x), doneAt: G().stampOf(x), open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), undo: () => G().stamp(x, null) }; });
+      return { id: x.id, title: y.title, icon: icoOf(y.k, y.ico), time: timeOf(x), doneAt: G().stampOf(x), rec: x.rec, open: () => G().openOf(x), menu: () => KN.socialMenus.fact(x), undo: () => G().stamp(x, null) }; });
   }) : []);
 
   const md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`;
@@ -161,9 +161,9 @@
         ${shut ? "" : html`<ul class="sd-rows"></ul>`}
       </section>`), head = sec.querySelector(".js-home");
     if (fold) head.setAttribute("aria-expanded", String(!shut));
-    head.addEventListener("click", () => { if (fold) fold.flip(); else { KN.app.showScreen("social"); S().toFace("home"); } });
+    KN.keep.row(KN.keep.box(sec).firstElementChild).addEventListener("click", () => { if (fold) fold.flip(); else { KN.app.showScreen("social"); S().toFace("home"); } });
     if (shut) return sec;
-    const ul = sec.querySelector(".sd-rows");
+    const ul = KN.keep.box(sec.querySelector(".sd-rows"));
     rows.forEach((b) => {
       if (b.own) { ul.append(ownRow(b.own, b.date)); return; }
       if (b.prep) { ul.append(prepRow(b.prep)); return; }
@@ -178,7 +178,7 @@
       const done = li.querySelector(".js-done");
       if (!many) KN.socialFace.holdDrop(done, `social:${s.key}`, () => S().react(s, "drop"));
       done.addEventListener("click", () => (many ? S().reactAll(b.items.map((x) => x.s)) : S().react(s, "done")));
-      ul.append(li);
+      ul.append(KN.keep.copy(li, b));
     });
     KN.ui.holdMenu(sec);
     return sec;
@@ -192,7 +192,7 @@
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => openPrep(g));
     KN.ui.rowMenu(li, () => prepMenu(g));
-    return KN.socialFace.dot(li, g.text, () => donePrep(g), () => dropPrep(g));
+    return KN.keep.copy(KN.socialFace.dot(li, g.text, () => donePrep(g), () => dropPrep(g)), g);
   }
 
   /** 日付だけの自分の予定の一行。丸は doneOf のあるものだけ。 */
@@ -204,7 +204,7 @@
     li.querySelector(".sd-hit").addEventListener("click", () => G().openOf(x));
     KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
     const done = doneOf(x, y, date);
-    return done ? KN.socialFace.dot(li, y.title, done) : li;
+    return KN.keep.copy(done ? KN.socialFace.dot(li, y.title, done) : li, x);
   }
 
   /* ---- 週・月の重ね ---- */
