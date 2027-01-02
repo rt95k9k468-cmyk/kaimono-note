@@ -3548,9 +3548,9 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const ring = [];
   for (const k of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
     await page.keyboard.press(k);
-    ring.push(await page.evaluate(() => { const a = document.activeElement; return a.closest(".tour") ? a.textContent.trim() : a.closest("#screen-social .sc-plans") ? "光" : a.tagName; }));
+    ring.push(await page.evaluate(() => { const a = document.activeElement; return a.closest(".tour") ? a.textContent.trim() : a.closest("#screen-social .sc-nav") ? "光" : a.tagName; }));
   }
-  t.check("案内：Tab は吹き出しの釦と光った所だけを回る", ring.join() === "光,スキップ,次へ,スキップ,光", ring.join());
+  t.check("案内：Tab は吹き出しの釦と光った所だけを回る", ring.join() === "スキップ,次へ,光,次へ,スキップ", ring.join());
   for (let i = 0; i < 4; i++) { await page.click(".tour .js-next"); await next(); said.push(await say()); }
   await page.click("#screen-social .sc-fam"); await next();
   said.push(await say(), await page.evaluate(() => KN.screens.social.face()));
