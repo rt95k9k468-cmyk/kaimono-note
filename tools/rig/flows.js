@@ -6,6 +6,7 @@ const rig=require("./rig.js");
 const SEAT=(n)=>`#tabbar .tab-${n}`,SEG=(t)=>`text=.seg-btn=${t}`,FAB=".add-fab",CART="#screen-todo .wk-cart",OK=".sheet.is-open .sheet-ok,.sheet.is-open .btn-primary",ROW="text=#screen-todo .tl-open=買い物へ行く";
 /* 一手：{tap 的}（"text=器=字" は字で選ぶ）・{type 字}・{swipe dx}・{hold 的}・{out 1}（小窓の外）。m:0 は考えずに続けて押す手。 */
 const day=(n)=>{const d=new Date(Date.now()+9*36e5+n*864e5);return d.toISOString().slice(0,10)},md=(n)=>day(n).replace(/^\d+-0?(\d+)-0?(\d+)$/,"$1/$2");
+const LM=(()=>{const d=new Date(Date.now()+9*36e5);d.setUTCDate(0);return `${d.getUTCMonth()+1}/15`})();   // 先月の15日（月の初めに走らせても、一つ前の月に居る日）
 const FLOWS={
   "次の予定を見る":[],
   "用事を済ませる":[{tap:"#screen-todo .tl-row .check"}],
@@ -34,8 +35,8 @@ const FLOWS={
   "週・予定を二日あとへ":[{tap:ROW},{tap:".sheet.is-open .js-row-due"},{tap:`.pop-cal-day[data-day="${day(2)}"]`},{tap:OK,m:0}],
   "週・くり返しを足す":[{tap:FAB},{type:"ごみ出し 毎週火曜"},{tap:OK,m:0}],
   "週・来週を見る":[{tap:SEG("週")},{tap:"#screen-todo .js-wk-next, #screen-todo .wk-next"}],
-  "週・先月の日記を読む":[{tap:SEAT("archive")},{tap:".js-day-title"},{tap:".mp-head .js-prev"},{tap:`.mp-cell[aria-label^="${md(-35).replace("/","月")}日"]`}],
-  "週・先月の日を打って読む":[{tap:".js-search-btn"},{type:md(-35)},{tap:"[data-place=when] .sa-row:last-child"}],
+  "週・先月の日記を読む":[{tap:SEAT("archive")},{tap:".js-day-title"},{tap:".mp-head .js-prev"},{tap:`.mp-cell[aria-label^="${LM.replace("/","月")}日"]`}],
+  "週・先月の日を打って読む":[{tap:".js-search-btn"},{type:LM},{tap:"[data-place=when] .sa-row:last-child"}],
   "週・きのうの夕食を書く":[{tap:SEAT("diet")},{swipe:[220,0]},{tap:"text=#screen-diet .diet-slot=夕食"},{type:"さんま"}],
   "週・三つ一度に買うもの":[{tap:CART},{tap:FAB},{type:"牛乳 卵 パン"},{tap:OK,m:0}],
   "週・人を見る":[{tap:SEAT("social")},{tap:"text=#screen-social .sc-tab=人"},{tap:"text=#screen-social button=試しの母"}],
