@@ -846,13 +846,12 @@
     const V = KN.social, me = L().list("people").find((p) => hasRole(p, "self")), houses = L().list("households").filter((h) => !me || h.id !== me.householdId).sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
     if (!houses.length) return null;
     const to = new Set(R().sendsTo(ctx, "annual.nengajo", "sendsNengajo", y).map((h) => h.id));
-    const sec = node(html`<section class="sc-part sc-greet" aria-label="年賀状・挨拶状"><ul class="card sc-rows"></ul></section>`);
-    const ul = sec.querySelector(".sc-rows");
+    const w = node(html`<div class="sc-greet"></div>`), sends = [], rest = [];
     for (const h of houses) {
       const g = V.greetingOf(h, y);
       const li = node(html`
         <li class="sc-row sc-greet-row" data-id="${h.id}">
-          <button type="button" class="sc-row-hit sc-greet-name"><span class="sc-row-text">${h.name}${to.has(h.id) ? html`<span class="sc-tag">宛名の対象</span>` : ""}</span></button>
+          <button type="button" class="sc-row-hit sc-greet-name"><span class="sc-row-text">${W().words(h.name)}</span></button>
           <div class="chip-row sc-greet-chips"></div>
         </li>`);
       li.querySelector(".sc-greet-name").prepend(F().face(h, 40));
@@ -872,7 +871,14 @@
         });
         row.append(b);
       }
-      ul.append(li);
+      /* 送る家（宛名に入る家・もう出した家・今年は喪中の家）と、そのほか。札を押しても行は動かない。 */
+      (to.has(h.id) || g.nengajoSent || g.mourning ? sends : rest).push(li);
+    }
+    const sent = sends.filter((li) => li.querySelector('[data-id="nengajoSent"][aria-pressed="true"]')).length;
+    for (const [title, rows, say] of [["送る家", sends, `出した ${sent}/${sends.length}軒`], [sends.length ? "そのほか" : "家", rest, ""]]) if (rows.length) {
+      const sec = plainPart(title, rowsOf(rows));
+      if (say) sec.firstChild.append(node(html`<small class="sc-h-say">${say}</small>`));
+      w.append(sec);
     }
     const out = node(html`<button type="button" class="btn btn-soft btn-sm sc-start js-address">${icon("download")}<span>宛名を書き出す</span></button>`);
     out.addEventListener("click", () => {
@@ -881,8 +887,8 @@
       KN.motion.fire("save");
       saveCsv(V.addressCsv(list), `kurashi-social-nengajo-${y}.csv`);
     });
-    sec.append(out);
-    return sec;
+    w.append(out);
+    return w;
   }
 
   /** 家族年表：今年から10年。年ごとに、わが家の一人ずつの年齢（年末）・学年・節目と、年忌。 */

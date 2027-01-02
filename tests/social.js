@@ -1848,18 +1848,19 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await page.evaluate(() => KN.screens.social.toFace("greet"));
   await calm(page);
-  const gr = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-greet-row")].map((r) => [r.querySelector(".sc-row-text").textContent.trim(), [...r.querySelectorAll(".chip")].map((c) => c.textContent.trim()).join("/")]));
-  t.check("年賀状など：家ごとに 出した・もらった・喪中（寒中・暑中は要る家と季節だけ）。宛名に入るのは年賀状を出す家。わが家は表に出ない（B12）",
-    gr.length === 2 && !gr.some((x) => /わが家/.test(x[0])) && gr.every((x) => x[1] === "出した/もらった/喪中") && gr.filter((x) => /宛名の対象/.test(x[0])).length === 2, JSON.stringify(gr));
+  const gr = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-greet-row")].map((r) => [r.querySelector(".sc-row-text").textContent.trim(), [...r.querySelectorAll(".chip")].map((c) => c.textContent.trim()).join("/"), r.closest(".sc-part").getAttribute("aria-label")]));
+  const grH = await page.$$eval("#screen-social .sc-greet .sc-h", (es) => es.map((e) => e.textContent.replace(/\s+/g, " ").trim()).join("|"));
+  t.check("年賀状など：家ごとに 出した・もらった・喪中（寒中・暑中は要る家と季節だけ）。年賀状を出す家は「送る家」に、出した数つき。わが家は表に出ない（B12）",
+    gr.length === 2 && !gr.some((x) => /わが家/.test(x[0])) && gr.every((x) => x[1] === "出した/もらった/喪中" && x[2] === "送る家") && /^送る家 ?出した 0\/2軒$/.test(grH), JSON.stringify([gr, grH]));
   await page.click("#screen-social .sc-greet-row:has-text('年賀の家') .chip[data-id=nengajoSent]");
   await calm(page);
   await page.click("#screen-social .sc-greet-row:has-text('年賀の家') .chip[data-id=mourning]");
   await calm(page);
   const gs = await page.evaluate((y) => { const row = [...document.querySelectorAll("#screen-social .sc-greet-row")].find((r) => /年賀の家/.test(r.textContent));
-    return { g: KN.store.social.list("households").find((h) => h.name === "年賀の家").greetings, tag: /宛名の対象/.test(row.textContent),
+    return { g: KN.store.social.list("households").find((h) => h.name === "年賀の家").greetings, tag: KN.socialRules.sendsTo(KN.screens.social.ruleCtx(), "annual.nengajo", "sendsNengajo", y).some((h) => h.name === "年賀の家"), part: row.closest(".sc-part").getAttribute("aria-label"),
       off: row.querySelector(".chip[data-id=nengajoSent]").disabled, kan: !!row.querySelector(".chip[data-id=kanchuSent]") }; }, yr0);
-  t.check("札を押すと家の greetings に書く。喪中にすると宛名から外れ、出したは押せず、寒中が出る",
-    gs.g.length === 1 && gs.g[0].year === yr0 && gs.g[0].nengajoSent === true && gs.g[0].mourning === true && !gs.tag && gs.off && gs.kan, JSON.stringify(gs));
+  t.check("札を押すと家の greetings に書く。喪中にすると宛名から外れ（行は動かない）、出したは押せず、寒中が出る",
+    gs.g.length === 1 && gs.g[0].year === yr0 && gs.g[0].nengajoSent === true && gs.g[0].mourning === true && !gs.tag && gs.part === "送る家" && gs.off && gs.kan, JSON.stringify(gs));
   const csv = await page.evaluate(() => KN.social.addressCsv(KN.store.social.list("households").filter((h) => h.address)));
   t.check("宛名の CSV：宛名・住所、式に読まれる字は ' を付ける", csv.startsWith("宛名,住所\r\n") && csv.includes("年賀の家,試験の住所1") && csv.includes("'=式の家,試験の住所2"), JSON.stringify(csv));
   const dlp = page.waitForEvent("download", { timeout: 5000 }).catch(() => null);
