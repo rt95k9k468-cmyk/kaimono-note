@@ -294,6 +294,10 @@
     const menu = memo ? KN.ui.delMenu(() => { L().remove("inbox", memo.id); return undoMemo; }, { sheet: () => h }) : null;
     /* 払って閉じても、書いた字は「入れる」と同じ（読めたところへ、読めなければメモへ。元に戻せる）。 */
     h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, edit: !!memo, as: "dialog", menu, rec: [["social.inbox", memo && memo.id]], draft: { kind: "social", id: ["add", null, pre] } });
+    /* 足す紙は、書くまで「追加」を押せない（daily・買うものと同じ）。 */
+    const ok = foot.querySelector(".js-ok"), idle = () => { ok.disabled = !memo && !input.value.trim(); };
+    input.addEventListener("input", idle);
+    idle();
     /* メモの字を直して選ぶときは貼る口を読まない（一行のまま）。 */
     if (memo) input.dataset.ai = "off";
     const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "編集", onClick: edit }] : [])] }); };
@@ -354,7 +358,7 @@
       return done("メモに追加しました", () => L().remove("inbox", r.id), () => addSheet({ memo: r }));
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
-    foot.querySelector(".js-ok").addEventListener("click", submit);
+    ok.addEventListener("click", submit);
     return h;
   }
 

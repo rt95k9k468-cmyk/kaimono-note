@@ -3742,12 +3742,14 @@ part("A1", { at: [2026, 12, 12] }, async ({ page, t }) => {
     const q = { name: run("翔太と飲んだ"), next: run("来週 ランドセル"), end: run("週末 ランドセル"), tmr: run("明日 ランドセル"),
       recv: run("試験の祖母さんから りんご", "もらった"), give: run("試験の祖母さんに りんご", "あげた") };
     KN.socialHome.addSheet(); await wait();
-    document.querySelector(".sheet .sc-add .js-text").value = "昨日 翔太と会った 飲み会";
-    document.querySelector(".sheet .js-ok").click(); await wait();
+    const say = document.querySelector(".sheet .sc-add .js-text"), ok = document.querySelector(".sheet .js-ok");
+    q.idle = ok.disabled; say.value = "昨日 翔太と会った 飲み会"; say.dispatchEvent(new Event("input", { bubbles: true }));
+    q.idle = `${q.idle},${ok.disabled}`; ok.click(); await wait();
     q.met = L.list("interactions").map((x) => [x.date, x.personIds.length, x.summary].join("|")).join(",");
     q.inbox = L.list("inbox").length;
     return { b5, b6, b7, q };
   });
+  t.check("追加の紙：書くまで「追加」は押せない", A.q.idle === "true,false", A.q.idle);
   t.check("A1 B5：贈り物の紙は 向き→相手→家→品→金額→日→きっかけ、頭から（向きが見え・欄に寄せない）",
     /^だれへ( 家)? 品物 金額 日付 きっかけ( |$)/.test(A.b5.labels) && A.b5.dirSeen && A.b5.focus !== "INPUT", JSON.stringify(A.b5));
   t.check("A1 B5：日の既定は今日、「渡す物」にすると空・もらったで今日に戻る", A.b5.date === "2026-12-12" && A.b5.planned === "" && A.b5.back === "2026-12-12", JSON.stringify(A.b5));

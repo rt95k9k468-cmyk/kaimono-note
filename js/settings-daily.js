@@ -132,15 +132,14 @@
         }),
         weatherRow()
       ),
-      /* 何が出るかが題だけでは分からないのは「いまごろ・年々」だけ。天気は出典（CC BY 4.0）と、送るもの。 */
-      foot("過去の年の同じ時期の記録を、今日のページに表示します。"),
+      /* 天気は出典（CC BY 4.0）と、送るもの。 */
       KN.weather ? foot("天気は Open-Meteo.com（CC BY 4.0）から取得します。送信するのは、おおよその位置だけです。") : null,
       head("季節"),
       /* 季節の絵（3.0 の E1）。daily の紙の後ろの、候ごとの色と写真（Wikimedia Commons）。既定は入。
          出典は畳んで——CC BY／BY-SA は作者・ライセンス・URL の表示が要る（docs/season-art.md）。広重はノートの設定へ。 */
       card(
         switchRow({
-          title: "季節のひとこと", on: s.showSeason !== false,
+          title: "二十四節気・七十二候", on: s.showSeason !== false,
           onTap: (v) => dailySet("showSeason", v),
         }),
         switchRow({
@@ -148,7 +147,6 @@
           onTap: (v) => dailySet("seasonArt", v),
         })
       ),
-      foot("「季節のひとこと」は、二十四節気と七十二候を1行で表示します。"),
       /* 出典は写真の一揃い（daily は装いを問わず写真。js/season-art.js）。 */
       !KN.seasonArt || !KN.seasonArt.credits("daily").length ? null
         : S.more("写真の出典", "Wikimedia Commons ／ " + KN.seasonArt.credits("daily")
