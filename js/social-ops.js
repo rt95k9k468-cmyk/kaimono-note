@@ -297,30 +297,57 @@
   /** リストの名前（一件目を足した順）。 */
   const listNames = () => [...new Set(L().list("lists").sort(byMade).map((x) => x.list || "リスト"))];
   const itemsOf = (name) => L().list("lists").filter((x) => (x.list || "リスト") === name).sort(byMade);
-  /** 距離（欄 km）を出すリストか：名に「土産」「みやげ」があるか、距離の付いた一件が居る（リストの設定は持たない）。 */
-  const byKm = (name) => /土産|みやげ/.test(name || "") || itemsOf(name).some((x) => x.km != null);
-  const BANDS = [[1, "1kmまで"], [3, "3kmまで"], [5, "5kmまで"], [10, "10kmまで"], [Infinity, "それより遠く"]], FAR = "距離なし";
-  const bandOf = (x) => (x.km == null ? FAR : BANDS.find(([n]) => x.km <= n)[1]);
-  /** 「2.4km」「約3キロ」「800m」→ km（0.1 まで）。読めなければ null。 */
-  function kmOf(s) {
-    const m = /(\d+(?:\.\d+)?)\s*(km|キロ|m|メートル)?/i.exec(String(s == null ? "" : s).normalize("NFKC").replace(/,/g, ""));
-    return m ? Math.max(0.1, Math.round(+m[1] * (/^(m|メートル)$/i.test(m[2] || "") ? 0.01 : 10)) / 10) : null;
-  }
+  /** 近い順に並べるリストか：名に「土産」「みやげ」があるか、店の位置（欄 geo）の付いた一件が居る（リストの設定は持たない）。 */
+  const byNear = (name) => /土産|みやげ/.test(name || "") || itemsOf(name).some((x) => x.geo);
+  const BANDS = [[1, "1kmまで"], [3, "3kmまで"], [5, "5kmまで"], [10, "10kmまで"], [Infinity, "それより遠く"]], NOWHERE = "位置なし";
   const kmText = (n) => (n < 1 ? `${Math.round(n * 1000)}m` : `${n}km`);
-  /** AI に距離を調べさせる文を写す（返事は ＋ の「AI の返事を貼る」で ~リスト として入る）。起点の地名はこの端末だけ（記録・控えに入れない）。
-      まだ無いものだけ。全部あれば全部。メモの人の名前は伏せる。 */
-  const FROM = "kn-list-from";
-  async function askKm(name) {
-    let was = "";
-    try { was = localStorage.getItem(FROM) || ""; } catch (e) { /* 読めなければ空から */ }
-    const from = String((await KN.ui.prompt({ title: "どこからの距離", label: "地名", value: was, okLabel: "コピー" })) || "").trim();
-    if (!from) return;
-    try { localStorage.setItem(FROM, from); } catch (e) { /* 次も訊く */ }
-    const open = itemsOf(name).filter((x) => !x.doneOn), none = open.filter((x) => x.km == null);
+  /* 現在地は10分だけここに持つ（どこにも書かない・外へ出さない）。距離は店の位置までの直線。 */
+  const KEEP = 600000;
+  let here = null, tried = 0;
+  const hereNow = () => (here && Date.now() - here.t < KEEP ? here : null);
+  /** その一件までの km（0.1 まで）。現在地か位置が無ければ null。 */
+  function farOf(x) {
+    const a = hereNow(), b = x.geo, r = Math.PI / 180;
+    if (!a || !b) return null;
+    const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+    return Math.max(0.1, Math.round(127420 * Math.asin(Math.sqrt(h))) / 10);
+  }
+  const bandOf = (x) => { const d = farOf(x); return d == null ? NOWHERE : BANDS.find(([n]) => d <= n)[1]; };
+  function locate(fail) {
+    if (!navigator.geolocation) return fail();
+    navigator.geolocation.getCurrentPosition((p) => {
+      here = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() };
+      if (KN.app.activeScreen() === "social") S().render();
+    }, fail, { enableHighAccuracy: true, maximumAge: 60000, timeout: 15000 });
+  }
+  /** 許しが済んでいれば、開いただけで並べる（まだなら訊かない。落ちても黙ってボタンに任せる）。 */
+  function locateQuietly() {
+    if (Date.now() - tried < KEEP || !navigator.permissions) return;
+    tried = Date.now();
+    navigator.permissions.query({ name: "geolocation" }).then((p) => { if (p.state === "granted") locate(() => {}); }).catch(() => {});
+  }
+  function nearBtn() {
+    const b = node(html`<button type="button" class="btn btn-soft btn-sm sc-near">${icon("map-pin")}${hereNow() ? "現在地を更新" : "現在地から近い順"}</button>`);
+    KN.keep.row(b).addEventListener("click", () => {
+      KN.motion.fire("select");
+      b.disabled = true;
+      locate(() => { b.disabled = false; KN.ui.toast("現在地を取得できませんでした"); });
+    });
+    return b;
+  }
+  /** 「35.68,139.76」「北緯35.68度、東経139.76度」→ { lat, lon }。日本の外・読めないものは null（順が逆でも読む）。 */
+  function geoOf(s) {
+    const m = /(\d+\.\d+)\D+?(\d+\.\d+)/.exec(String(s == null ? "" : s).normalize("NFKC")), [lat, lon] = m ? [+m[1], +m[2]].sort((a, b) => a - b) : [];
+    return lat >= 20 && lat <= 46 && lon >= 122 && lon <= 154 ? { lat, lon } : null;
+  }
+  /** AI に店の位置を調べさせる文を写す（返事は ＋ の「AI の返事を貼る」で ~リスト として入る）。まだ無いものだけ、全部あれば全部。メモの人の名前は伏せる。 */
+  async function askGeo(name) {
+    const open = itemsOf(name).filter((x) => !x.doneOn), none = open.filter((x) => !x.geo);
     const hide = KN.social.hider(L().list("people").map((p) => [[p.displayName, p.kana, ...(p.aliases || [])], "◯◯"]));
-    const ok = await KN.util.copy([`${from}から、次の手土産を買える店まで、車で行くときの距離（km）を調べてください。`,
-      "Web で店の場所を確かめ、店がいくつもあるときは一番近い店で。分からないものは行を書かず、最後にその名前だけ挙げてください。",
-      "返事は次の形で、一件一行。内容= は下の字をそのまま使ってください。", "", "【取り込み】", `~リスト | リスト=${name} | 内容=… | 距離=2.4km`, "【取り込み終わり】", "",
+    const ok = await KN.util.copy(["次の手土産を買える店の位置（緯度,経度）を調べてください。",
+      "店がいくつもあるとき・どの店か決められないときは、どのあたりの店かを先に訊いてください。",
+      "Web で店の住所を確かめ、小数5けたで。確かめられないものは行を書かず、最後にその名前だけ挙げてください。",
+      "返事は次の形で、一件一行。内容= は下の字をそのまま使ってください。", "", "【取り込み】", `~リスト | リスト=${name} | 内容=… | 位置=35.68124,139.76713`, "【取り込み終わり】", "",
       ...(none.length ? none : open).map((x) => `・内容=${x.text}${x.memo ? `（メモ：${hide(x.memo).replace(/\s+/g, " ")}）` : ""}`)].join("\n"));
     KN.ui.toast(ok ? "コピーしました。AI に貼り付けてください" : "コピーできませんでした");
   }
@@ -349,7 +376,8 @@
     KN.ui.toast(on ? "完了にしました" : "未完了に戻しました", { action: { label: "元に戻す", onClick: () => L().update("lists", x.id, { doneOn: was }) } });
   }
   function itemRow(x, lead) {
-    const li = F().row({ lead: lead ? F().itemLead(x) : null, title: x.text, sub: [x.km != null && kmText(x.km), x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
+    const far = farOf(x);
+    const li = F().row({ lead: lead ? F().itemLead(x) : null, title: x.text, sub: [far != null && kmText(far), x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
     S().withMenu(KN.keep.copy(li, x), (el) => KN.socialMenus.listItem(x, el));
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
@@ -357,16 +385,18 @@
     li.append(b);
     return li;
   }
-  /** 一つのリスト：まだのもの（足した順。手土産は近い順に、距離の見出しで）と、畳んだ「済み」（新しい順）。 */
+  /** 一つのリスト：まだのもの（足した順。手土産は現在地から近い順に、距離の見出しで）と、畳んだ「済み」（新しい順）。 */
   function listPart(name) {
     const xs = itemsOf(name);
     if (!xs.length) return null;
     const w = box(node(html`<div class="sc-ops-part sc-list"></div>`)), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
     const lead = xs.some(F().hasLead), row = (x) => itemRow(x, lead);   // 一件も当たらないリストは、丸を並べず左を空けたまま
-    if (byKm(name)) {
-      byHead(w, open.sort((a, b) => (a.km || 0) - (b.km || 0)), bandOf, [...BANDS.map((b) => b[1]), FAR].map((n) => [n, n]), row);
-      const h = w.querySelector(`[aria-label="${FAR}"] .sc-h`), ask = node(html`<button type="button" class="sc-h-link js-ask-km">AI に聞く${icon("chevron")}</button>`);
-      KN.keep.row(ask, name).addEventListener("click", () => askKm(name));
+    if (byNear(name) && open.length) {
+      const now = hereNow(), some = open.filter((x) => x.geo);
+      if (some.length) { w.append(nearBtn()); if (!now) { locateQuietly(); w.append(listOf(some.map(row))); } }
+      byHead(w, now ? open.sort((a, b) => (farOf(a) || 0) - (farOf(b) || 0)) : open.filter((x) => !x.geo), bandOf, [...BANDS.map((b) => b[1]), NOWHERE].map((n) => [n, n]), row);
+      const h = w.querySelector(`[aria-label="${NOWHERE}"] .sc-h`), ask = node(html`<button type="button" class="sc-h-link js-ask-geo">AI に聞く${icon("chevron")}</button>`);
+      KN.keep.row(ask, name).addEventListener("click", () => askGeo(name));
       if (h) h.append(ask);
     }
     else if (open.length) w.append(listOf(open.map(row)));
@@ -388,9 +418,8 @@
       ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     let pic = null, cut = false, turn = 0;
-    /* 距離は、距離で分けるリストのときだけ（一覧の＋では、選んだ・打った名に合わせて出し入れする）。 */
-    const kmF = node(html`<label class="field"><span class="field-label">距離<wbr>（km）</span><input class="input" data-k="km" inputmode="decimal" value="${d.km == null ? "" : d.km}" autocomplete="off" enterkeyhint="next"></label>`);
-    const fitKm = () => { const on = byKm(pick ? $("list").value.trim() : d.list || name); if (on === body.contains(kmF)) return; if (on) $("memo").closest(".field").before(kmF); else kmF.remove(); };
+    /* 店の位置は、持っている一件だけ（直す・消す）。 */
+    if (d.geo) $("memo").closest(".field").after(node(html`<label class="field"><span class="field-label">位置</span><input class="input" data-k="geo" value="${d.geo.lat},${d.geo.lon}" autocomplete="off" enterkeyhint="done"></label>`));
     body.querySelector(".js-dot").replaceWith(KN.socialSetup.photoDot({ ...d, name: d.text }, () => pic, (b) => { pic = b; cut = false; turn++; }, () => { pic = null; cut = true; turn++; }));
     /* 写真は記録のあとに書く（画像が先・書けてから id）。書き終える前に「元に戻す」を押されても戻る。 */
     const after = (now) => {
@@ -404,18 +433,17 @@
       KN.motion.fire("select");
       const go = own.find((x) => x[0] === k);
       if (go) { const v = $("text").value.trim(); h.close(); return S().carrying(also, () => go[1](v)); }
-      KN.util.putText($("list"), k, null, () => { paint(); fitKm(); $("text").focus(); });
+      KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); });
     } });
-    if (pick) { paint(); $("list").addEventListener("input", () => { paint(); fitKm(); }); }
-    fitKm();
+    if (pick) { paint(); $("list").addEventListener("input", paint); }
     h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(turn), after, draft: () => ({ list: name }),
       read: () => {
         const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
         if (!list) { $("list").focus(); return null; }
         if (!text) { $("text").focus(); return null; }
-        const far = body.contains(kmF) ? $("km").value.trim() : null, km = kmOf(far);
-        if (far && km == null) { $("km").focus(); return null; }
-        const rec = { text, memo: $("memo").value.trim(), ...(km != null || (far != null && d.km != null) ? { km } : {}) };
+        const spot = d.geo ? $("geo").value.trim() : "", geo = geoOf(spot);
+        if (spot && !geo) { $("geo").focus(); return null; }
+        const rec = { text, memo: $("memo").value.trim(), ...(d.geo ? { geo } : {}) };
         return id ? { ...rec, ...(cut ? { photo: null } : {}) } : { list, ...rec };
       } });
     return h;
@@ -453,5 +481,5 @@
     return wrap;
   }
 
-  KN.socialOps = { agendaSheet, decideSheet, linked, linksOf, planFrom, wentDays, annivSheet, weddingSheet, annivPart, infoSheet, INFO_KINDS, SPOT_KINDS, spotSheet, SPOTS, TAKE, listNames, byKm, kmOf, kmText, askKm, listsPart, listPart, listSheet, listNameSheet, nextMd, anniversaries, face };
+  KN.socialOps = { agendaSheet, decideSheet, linked, linksOf, planFrom, wentDays, annivSheet, weddingSheet, annivPart, infoSheet, INFO_KINDS, SPOT_KINDS, spotSheet, SPOTS, TAKE, listNames, byNear, geoOf, askGeo, listsPart, listPart, listSheet, listNameSheet, nextMd, anniversaries, face };
 })();
