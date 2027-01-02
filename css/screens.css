@@ -2904,16 +2904,17 @@ a.btn { text-decoration: none; }
 }
 /* 留まる見出し（棚・月・年）：長い一覧で、いまどこかが上に残る。組の箱が終わると、次の見出しに押されて上がる。地は background-color だけ、
    左右の余白は影で埋める。2 は、行の丸に重ねる震えのつまみ（1）より上。上の 12px は、帯の溶かしの下に字が入らないだけの空き。 */
-.shelf-head, .nt-month, :is(#screen-social, .sc-plan) .sc-wk-h.is-year { position: sticky; top: var(--stick, 0px); z-index: 2; background-color: var(--c-bg); box-shadow: calc(-1 * var(--gut)) 0 var(--c-bg), var(--gut) 0 var(--c-bg); }
+.shelf-head, .nt-month, :is(#screen-social, .sc-plan) .sc-wk-h.is-year, #screen-social .is-toc > .sc-h { position: sticky; top: var(--stick, 0px); z-index: 2; background-color: var(--c-bg); box-shadow: calc(-1 * var(--gut)) 0 var(--c-bg), var(--gut) 0 var(--c-bg); }
 :is(#screen-list, #screen-prices) { --stick: 48px; }   /* 帯（.wk-faces）の下 */
 .nt-month { --stick: -12px; }
 :is(#screen-list .tl-sheet, #screen-prices, #screen-notes, #screen-social .sc-sheet) { scroll-padding-top: calc(var(--stick, 0px) + 48px); }   /* 着いた行が見出しの裏に入らない（hits.js も読む） */
-:is(.shelf-head, .nt-month, .sc-wk-h.is-year)::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--sp-4); background: linear-gradient(var(--c-bg), transparent); pointer-events: none; opacity: 0; }
-:is(.shelf-head, .sc-wk-h.is-year)::after { left: calc(-1 * var(--gut)); } .sc-wk-h.is-year::after { right: calc(-1 * var(--gut)); }
+:is(.shelf-head, .nt-month, .sc-wk-h.is-year, .is-toc > .sc-h)::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--sp-4); background: linear-gradient(var(--c-bg), transparent); pointer-events: none; opacity: 0; }
+:is(.shelf-head, .sc-wk-h.is-year, .is-toc > .sc-h)::after { left: calc(-1 * var(--gut)); } :is(.sc-wk-h.is-year, .is-toc > .sc-h)::after { right: calc(-1 * var(--gut)); }
 @supports (animation-timeline: view()) {
-  .cat-group.is-run, .nt-mon, .sc-mon, .sc-log-mon { view-timeline: --held block; view-timeline-inset: var(--stick, 0px) 0px; }
-  :is(.shelf-head, .nt-month, .sc-wk-h.is-year)::after { animation: edge-in linear both; animation-timeline: --held; animation-range: exit-crossing 0px exit-crossing var(--sp-6); }
+  .cat-group.is-run, .nt-mon, .sc-mon, .sc-log-mon, .sc-part.is-toc { view-timeline: --held block; view-timeline-inset: var(--stick, 0px) 0px; }
+  :is(.shelf-head, .nt-month, .sc-wk-h.is-year, .is-toc > .sc-h)::after { animation: edge-in linear both; animation-timeline: --held; animation-range: exit-crossing 0px exit-crossing var(--sp-6); }
 }
+#screen-social .is-toc > .sc-h { margin-block-start: calc(-1 * var(--sp-2)); padding-block-start: var(--sp-2); }
 /* social の帯は送る器の外に居るので、器の頭に溶かしを置く（留まる見出しは、その上に立つ）。 */
 #screen-social .sc-sheet::before { content: ""; display: block; grid-column: 1 / -1; position: sticky; top: 0; z-index: 1; height: var(--sp-4); margin-bottom: calc(-1 * var(--sp-4)); background: linear-gradient(var(--c-sheet), transparent); pointer-events: none; opacity: 0; }
 @supports (animation-timeline: scroll()) { #screen-social .sc-sheet::before { animation: edge-in linear both; animation-timeline: scroll(nearest block); animation-range: 0 var(--sp-6); } }
@@ -5366,19 +5367,24 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 #screen-social .sc-fam-sub { font-size: var(--fs-sm); color: var(--c-text-2); }
 #screen-social :is(.sc-fam, .sc-fact, .sc-faces button):active { scale: var(--press-dot); }
 #screen-social .sc-stack { flex: none; display: flex; gap: 2px; margin-inline-end: var(--sp-3); }
-/* 家の一段（人物の面）：頭に家の名（人数によらず左の端から）と次の予定、下に顔のタイル。 */
+/* まとまり一つ（人物の面・人を選ぶ一枚）：左の列に家・グループの名、右にその人たち（顔の右に名と呼び方）。 */
 .sc-hhs { margin-right: calc(-1 * var(--gut)); border-top: 1px solid var(--c-text); }
-.sc-hhs > * { padding: 0 var(--gut) var(--sp-4) 0; }
-.sc-hhs > .sc-faces { padding-top: var(--sp-3); }
+.sc-hhs > .sc-faces { padding: var(--sp-3) var(--gut) var(--sp-3) 0; }
+.sc-hh { display: grid; grid-template-columns: calc(80px * var(--fs-k)) minmax(0, 1fr); column-gap: var(--sp-3); padding: 10px var(--gut) 10px 0; }
 .sc-hh + .sc-hh { border-top: 1px solid var(--c-border); }
-.sc-hh-h { margin: 0; display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-row); text-align: start; cursor: var(--cur); }
+.sc-hh-h { display: flex; flex-direction: column; justify-content: center; align-self: start; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-md); line-height: 1.35; text-align: start; word-break: keep-all; overflow-wrap: anywhere; cursor: var(--cur); }
 :is(div, h3).sc-hh-h { cursor: auto; }
-.sc-hh-h > b { flex: none; max-width: 60%; }
-#screen-social .sc-hh-next { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: 6px; font-size: var(--fs-sm); color: var(--c-text-2); }
-#screen-social .sc-hh-next > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 入りきらなければ、日ではなく名を省く */
-#screen-social .sc-hh-next > b { flex: none; font: 500 var(--fs-sm) / var(--lh-ui) var(--font-num); }
-#screen-social .sc-hh-h > .sc-chev { display: grid; margin-inline-start: auto; }
-#screen-social .sc-hh-next + .sc-chev { margin-inline-start: calc(-1 * var(--sp-2)); }
+.sc-hh-h small { font-size: var(--fs-sm); color: var(--c-text-2); }
+button.sc-hh-h:active { opacity: var(--press-fade); }
+.sc-hh-h[aria-pressed] { -webkit-tap-highlight-color: transparent; }
+.sc-hh-h[aria-pressed] small { display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; margin-block-start: 4px; padding: 1px 6px; box-shadow: inset 0 0 0 1px var(--c-border); }
+.sc-hh-h[aria-pressed] svg { display: none; width: var(--ico-sm); height: var(--ico-sm); }
+.sc-hh-h[aria-pressed="true"] small { background: var(--c-sel); color: var(--c-sel-on); box-shadow: none; }
+.sc-hh-h[aria-pressed="true"] svg { display: block; }
+.sc-faces.is-list { grid-template-columns: repeat(auto-fill, minmax(calc(112px * var(--fs-k)), 1fr)); gap: var(--sp-1) var(--sp-2); }
+.sc-faces.is-list button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: var(--sp-2); min-height: 44px; }
+.sc-faces.is-list .sc-face { --f: 36px; grid-row: 1 / span 2; align-self: center; margin: 0; }
+.sc-faces.is-list button > span:last-child { grid-row: 1 / span 2; align-self: center; }
 /* 行の文法（AUDIT A2）：右は一つだけ。丸薬・向きの字・小さなボタンは副の行に並べる（右に置くと 390px・特大の字で題が割れる）。 */
 :is(#screen-social, .sc-plan) .has-pill .sc-row-main { flex-flow: row wrap; justify-content: flex-start; align-items: center; align-content: center; gap: var(--sp-1) var(--sp-2); }
 :is(#screen-social, .sc-plan) .has-pill .sc-row-text { flex-basis: 100%; }
@@ -5421,7 +5427,7 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-faces button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; padding: 0; border: 0; background: none;
   color: inherit; font: inherit; font-size: var(--fs-md); line-height: 1.35; text-align: start; word-break: keep-all; overflow-wrap: anywhere; cursor: var(--cur); }
 .sc-faces .sc-face { margin-block-end: 6px; }
-.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); margin-inline-end: -5px; }   /* 四字の名は、隣との間まで使って一行に */
+.sc-faces button > span:not(.sc-face) { font-weight: var(--fw-bold); margin-inline-end: -2px; }   /* 隣の名とつながって読めない所まで。入らない姓名は、あいだで折れる */
 .sc-faces small { font-size: var(--fs-sm); color: var(--c-text-2); }
 .sc-split .sc-faces [aria-current="true"] .sc-face { outline: 2px solid var(--c-sel); outline-offset: 2px; }
 /* 選ぶ欄のタイル：選んだ人は、顔に墨の縁と ✓、名は太く。 */
@@ -5430,6 +5436,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sc-faces.is-pick small { font-size: var(--fs-xs); }
 .sc-tick { display: none; position: absolute; top: 34px; left: 34px; width: 22px; height: 22px; place-items: center; background: var(--c-sel); color: var(--c-sel-on); }
 .sc-tick svg { width: var(--ico-sm); height: var(--ico-sm); }
+.sc-faces.is-pick.is-list button { font-size: var(--fs-md); }
+.sc-faces.is-pick.is-list small { font-size: var(--fs-sm); }
+.sc-faces.is-list .sc-tick { top: 50%; left: 18px; width: 18px; height: 18px; }
 .sc-faces.is-pick [aria-pressed="true"] > .sc-tick { display: grid; }
 .sc-faces.is-pick [aria-pressed="true"] > .sc-face { box-shadow: 0 0 0 3px var(--c-sel); }
 .sc-faces.is-pick [aria-pressed="true"] > span:not(.sc-face) { font-weight: var(--fw-bold); }
@@ -5544,10 +5553,10 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 低い行（贈り合わない相手の誕生日）：題と副を一行に。その日に低い行しか無ければ、日付も一行。 */
 #screen-social .is-low .sc-row-main { flex-flow: row wrap; align-items: baseline; gap: 0 var(--sp-2); }
 #screen-social .is-low .sc-row-text { flex: none; max-width: 100%; }
-#screen-social .sc-row.is-low .sc-row-hit:has(> .sc-row-main) { min-height: 44px; }
+#screen-social .sc-row.is-low .sc-row-hit:has(> .sc-row-main) { min-height: var(--row-h-compact); }
 #screen-social .sc-dayg .is-low .sc-row-hit > .sc-face { --f: 28px; }
 #screen-social .sc-dblock.is-low { flex-direction: row; align-items: baseline; gap: 3px; }
-#screen-social .sc-dblock.is-low b { margin: 0; font-size: calc(17px * var(--fs-k)); }
+#screen-social .sc-dblock.is-low b { margin: 0; font-size: var(--fs-row); }
 #screen-social .sc-todo + .sc-inbox { margin-top: 0; }
 /* やることの畳みの中：前に過ぎたものの見出しと「まとめて完了」。 */
 #screen-social .sc-wk-h.js-gone { display: flex; align-items: baseline; margin-top: var(--sp-5); }

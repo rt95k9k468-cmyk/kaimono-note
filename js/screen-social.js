@@ -417,6 +417,29 @@
   const swipeOn = (li, act) => { li.classList.add("is-swipe"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
   const partOf = (cls, title, link) => KN.keep.box(node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`));
+  /* 目次：数が増えるほど長くなる面で、段の見出しを上に留め、右の「目次」から段へ跳ぶ。跳ぶ先は見出しのある段と、data-toc を持つまとまり（人物のグループ）。短い面には付けない。 */
+  const TOC = new Set("people spots takeout ideas agenda decided info know rates".split(" "));
+  function withToc(body) {
+    const secs = [...body.querySelectorAll(".sc-part")].filter((x) => x.querySelector(":scope > .sc-h"));
+    if (body.querySelectorAll(".sc-row, .sc-faces > li").length < 30 || secs.length + body.querySelectorAll("[data-toc]").length < 4) return body;
+    for (const x of secs) {
+      const h = x.querySelector(":scope > .sc-h");
+      x.dataset.toc = x.getAttribute("aria-label");
+      x.classList.add("is-toc");
+      if (h.querySelector("button")) continue;
+      const b = node(html`<button type="button" class="sc-h-link js-toc">${icon("list")}目次</button>`);
+      KN.keep.row(b).addEventListener("click", () => KN.ui.popMenu(b, [...b.closest(".sc-sheet").querySelectorAll("[data-toc]")].map((y) => ({ label: y.dataset.toc, onPick: () => jump(y) }))));
+      h.append(b);
+    }
+    return body;
+  }
+  /** 段 x を、留まる見出しのすぐ下へ。 */
+  function jump(x) {
+    let sc = x.parentElement;
+    while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const h = x.matches(".sc-part") ? null : x.closest(".sc-part").querySelector(":scope > .sc-h");
+    if (sc) KN.app.glideTo(sc, sc.scrollTop + x.getBoundingClientRect().top - sc.getBoundingClientRect().top - (h ? h.offsetHeight : 0));
+  }
   /** 相手の顔（贈り物は相手ぜんぶ・人か家）か絵。 */
   const leadOf = (s, fo) => { const by = (xs, i) => i && xs.find((x) => x.id === i), g = s.giftId && L().get("gifts", s.giftId), ps = ((g && g.personIds) || []).map((i) => by(fo.people, i)).filter(Boolean);
     return KN.socialLog.faceOf(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), { fo, P: new Map(fo.people.map((p) => [p.id, p])) }) || F().pedOf(s); };
@@ -1029,21 +1052,18 @@
   const ofPerson = (p, o) => withMenu(F().row(o), () => KN.socialMenus.person(p.id));
   const rowsOf = (rows, pad) => { const ul = KN.keep.box(node(html`<ul class="card sc-rows"></ul>`)), d = KN.keep.box(node(html`<div class="sc-pad"></div>`)); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-  /** 期限の順（期間ものは終わりの日）。 */
-  const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
-  /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（期限の日。期間ものは終わりの日）。 */
-  const nextSay = (s) => [[s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.cardId === KN.socialView.KEEP ? "連絡" : s.label || s.title].filter(Boolean).join(" "), md(s.dueDate || s.date)];
-  /** 家の一段：頭に家の名と次の予定（押すと家の頁）、下に顔のタイル（名と呼び方。押すとその人の頁）。 */
-  function homePart({ id, title, house: h, people }, ctx) {
-    const ids = new Set(people.map((p) => p.id)), s = ctx.S.find((x) => (h && x.householdId === h.id) || ids.has(x.personId)), go = h && (() => openHouse(h.id, { list: true }));
+  /** まとまり一つ：左の列に家（押すと家の頁）かグループの名、右にその人たち（顔の右に名と呼び方。押すとその人の頁）。顔のタイルを下に並べると、二人の家でも右が空いたまま 160px 取る。
+      次の予定は書かない（予定の面と、その人・その家の頁が言う）。 */
+  function homePart({ id, title, kind, house: h, people }, ctx) {
     const w = node(html`<div class="sc-hh" data-home="${id}"></div>`), top = node(h ? html`<button type="button" class="sc-hh-h" data-id="${h.id}"></button>` : html`<div class="sc-hh-h"></div>`);
-    top.append(node(html`<b>${title}</b>`), ...(s ? [node(html`<span class="sc-hh-next"><span>${nextSay(s)[0]}</span> <b>${nextSay(s)[1]}</b></span>`)] : []), ...(h ? [node(html`<span class="sc-chev">${icon("chevron")}</span>`)] : []));
-    if (h) { top.addEventListener("click", go); KN.ui.rowMenu(top, () => KN.socialMenus.house(h.id)); }
+    top.append(node(html`<b>${W().words(title)}</b>`), ...(h ? [] : [node(html`<small>${String(people.length)}人</small>`)]));
+    if (h) { top.addEventListener("click", () => openHouse(h.id, { list: true })); KN.ui.rowMenu(top, () => KN.socialMenus.house(h.id)); }
+    if (!/^(house|pals)$/.test(kind)) w.dataset.toc = title;
     w.append(top);
-    if (people.length) w.append(tilesOf(people, ctx, h && W().shorten(people)));
+    if (people.length) w.append(tilesOf(people, ctx, h && W().shorten(people), "is-list"));
     return w;
   }
-  const tilesOf = (ps, ctx, label) => W().grid(ps.map((p) => [p, relOf(p, ctx) || ageLine(p, ctx.today)]), { fo: ctx.fo, label: label || undefined, go: (p) => openPerson(p.id, { list: true }) });
+  const tilesOf = (ps, ctx, label, cls) => W().grid(ps.map((p) => [p, relOf(p, ctx) || ageLine(p, ctx.today)]), { fo: ctx.fo, label: label || undefined, cls, go: (p) => openPerson(p.id, { list: true }) });
   function plainPart(title, list) {
     const sec = node(html`<section class="sc-part" aria-label="${title}"><h2 class="sc-h"><span>${title}</span></h2></section>`);
     sec.append(list);
@@ -1069,12 +1089,19 @@
     return sec;
   }
 
-  /** 実家・親戚（家ごとの段と、家の無い親戚）→ 友人・知人（グループごとの段と、ほかの人）→ 未分類（家も間柄も選ばずに足した人）。順は js/social-who.js。 */
+  /** 最近：よくやり取りする人（js/social-who.js の often。わが家のほか）。人が増えて、名簿を送らないと着けなくなってから。 */
+  function oftenPart(ctx, mine) {
+    const out = new Set(mine.map((p) => p.id)), by = new Map(ctx.P.filter((p) => !p.deathDate && !out.has(p.id)).map((p) => [p.id, p]));
+    if (by.size < 13) return null;
+    const ps = W().often((i) => by.has(i)).map((i) => by.get(i));
+    return ps.length < 4 ? null : plainPart("最近", tilesOf(ps, ctx));
+  }
+  /** 実家・親戚（家ごとの段と、家の無い親戚）→ 友人・知人（友人の家・グループ・子の園や学校の人・ほかの人）→ 未分類（家も間柄も選ばずに足した人）。順は js/social-who.js。 */
   function othersParts(ctx, list) {
-    return [["実家・親戚", ["house", "kin"]], ["友人・知人", ["pals", "group", "tie"]], ["未分類", ["none"]]].map(([title, kinds]) => {
+    return [["実家・親戚", ["house", "kin"]], ["友人・知人", ["pals", "group", "circle", "tie"]], ["未分類", ["none"]]].map(([title, kinds]) => {
       const xs = list.filter((x) => kinds.includes(x.kind)), box = node(html`<div class="sc-hhs"></div>`);
       if (!xs.length) return null;
-      box.append(...xs.map((x) => (xs.length === 1 && x.title === title ? tilesOf(x.people, ctx) : homePart(x, ctx))));
+      box.append(...xs.map((x) => (xs.length === 1 && x.title === title ? tilesOf(x.people, ctx, null, "is-list") : homePart(x, ctx))));
       return plainPart(title, box);
     }).filter(Boolean);
   }
@@ -1150,12 +1177,11 @@
     return w;
   }
 
-  /** 人の面（札なしの一本）：わが家 → 実家・親戚 → グループ・友人・知人 → 家を足す・まとめて入れる。 */
+  /** 人の面（札なしの一本）：わが家 → 最近 → 訊くこと（同じ人？・同じ家？・親は？。件数だけの畳み）→ 実家・親戚 → グループ・友人・知人 → 家を足す・まとめて入れる。 */
   function peopleFace() {
     const P = L().list("people"), H = L().list("households");
     if (!P.length && !H.length) { const e = emptyOf(faceOf("people")); e.append(startBtn()); return e; }
-    const t = KN.util.todayKey(), ctx = { P, H, G: KN.social.graph(P), today: t, fo: { people: P, houses: H },
-      S: R().suggestionsOf(ruleCtx(), t).filter((s) => s.date && !KN.socialView.quiet(s)).sort(byDue) };
+    const t = KN.util.todayKey(), ctx = { P, H, G: KN.social.graph(P), today: t, fo: { people: P, houses: H } };
     const wrap = node(html`
       <div class="sc-people">
         <div class="js-list"></div>
@@ -1166,8 +1192,9 @@
       w.firstChild.addEventListener("click", () => houseSheet(null));
       w.lastChild.addEventListener("click", () => KN.socialIo.bulkSheet());
       return w; };
-    const all = W().sections();
-    list.append(...[...KN.socialSame.pairsPart(ctx.fo), W().straysPart(ctx.fo)].filter(Boolean), familyPart(ctx, (all.find((x) => x.kind === "mine") || { people: [] }).people), ...othersParts(ctx, all), adds());
+    const all = W().sections(), mine = (all.find((x) => x.kind === "mine") || { people: [] }).people;
+    const asks = [...KN.socialSame.pairsPart(ctx.fo), W().straysPart(ctx.fo)].filter(Boolean).map((sec) => { const rows = sec.lastElementChild; return padOf(KN.socialHome.fold("sc-pairs", `${sec.getAttribute("aria-label")} ${rows.childElementCount}件`, () => rows)); });
+    list.append(...[familyPart(ctx, mine), oftenPart(ctx, mine), ...asks, ...othersParts(ctx, all), adds()].filter(Boolean));
     return wrap;
   }
 
@@ -2098,12 +2125,13 @@
     if (q) { sheet.append(KN.searchAll.board(q, "social")); sheet.dataset.root = rootNow(); return sheet; }
     const bodyOf = (f) => ({ home: () => KN.socialHome.homeFace(mq.matches), log: KN.socialLog.logFace, people: peopleFace, lists: O.listsPart, more: morePart, person: personPage, house: housePage, kids: KN.socialKids.face, tree: treePart,
       list: () => O.listPart(ln), ideas: ideasFace, greet: greetFace, know: knowFace, expense: () => expensePart(...G()), rates: () => ratePart(...G()), chart: chartPart, ai: KN.socialAiUi.face }[f.id] || (() => O.face(f.id)))() || emptyOf(f);
+    const faceBody = (f) => (TOC.has(f.id) ? withToc(bodyOf(f)) : bodyOf(f));
     const P = L().list("people");
     if (f.id === "people" && !P.some((p) => p.id === pid)) pid = (P.find((p) => hasRole(p, "self")) || P[0] || {}).id;
     const r = f.id === "people" && pid ? faceOf("person") : /^(person|house)$/.test(f.id) && rootNow() === "people" && f;
-    if (!mq.matches || !r) { if (trail.length) sheet.append(pageHead(f)); sheet.append(bodyOf(f)); }
+    if (!mq.matches || !r) { if (trail.length) sheet.append(pageHead(f)); sheet.append(faceBody(f)); }
     else {
-      const left = bodyOf(faceOf("people")), right = node(html`<div class="sc-split-r"></div>`), v = r.id === "house" ? hid : pid, on = v && left.querySelector(`[data-id="${CSS.escape(v)}"]`);
+      const left = faceBody(faceOf("people")), right = node(html`<div class="sc-split-r"></div>`), v = r.id === "house" ? hid : pid, on = v && left.querySelector(`[data-id="${CSS.escape(v)}"]`);
       right.append(pageHead(r, trail, true), bodyOf(r));
       if (on) on.setAttribute("aria-current", "true");
       sheet.classList.add("sc-split");
