@@ -2162,7 +2162,7 @@ a.btn { text-decoration: none; }
   min-width: 0; font-size: var(--fs-row); line-height: var(--lh-body); color: var(--c-text);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word;
 }
-:is(.ima-text, .ima-tail, .pg-body, .arc-read-t, .set-foot, .sheet-text, .sc-say, .empty-text) { text-wrap: pretty; }   /* 終わりの行に一字だけ残さない */
+:is(.ima-text, .ima-tail, .pg-body, .arc-read-t, .arc-post-text, .set-foot, .sheet-text, .sc-say, .empty-text, .item-name, .product-name, .sa-title) { text-wrap: pretty; }   /* 終わりの行に一字だけ残さない */
 .ima-text.is-blank { color: var(--c-text-3); }
 .ima-line { display: flex; gap: var(--sp-2); margin: 0; min-width: 0; font-size: var(--fs-md); line-height: 1.7; color: var(--c-text-2); }
 .ima-line b { flex: none; font-weight: var(--fw-bold); color: var(--c-text-3); }
@@ -3178,9 +3178,6 @@ a.btn { text-decoration: none; }
 /* 買ったもの・済ませたものは、地を塗るかわりに薄くします。 */
 .item-wrap .item.is-checked { background: none; opacity: .5; }
 
-/* ---- 価格の行も、同じ形に ---- */
-
-.product-wrap:not(.is-tile-wrap) { }
 
 
 
@@ -4746,7 +4743,7 @@ button.note-when:active { opacity: var(--press-fade); }
 .sa-row > .sa-add { margin: 0 -6px 0 10px; color: var(--c-text); }   /* ＋の真ん中を、ほかの組の丸の真ん中に */
 .sa-row.is-done :is(.sa-title, .sc-dblock b) { color: var(--c-text-3); }
 /* 当たった字。行の中（mark）も、着いた先の字（js/hits.js）も同じ色。いま居る一つだけ濃い。 */
-.sa mark, .note-row mark { background: var(--c-ink-4); color: inherit; }
+.sa mark { background: var(--c-ink-4); color: inherit; }
 ::highlight(kn-hit) { background-color: var(--c-ink-4); }
 ::highlight(kn-hit-now) { background-color: var(--c-ink-3); }
 .kn-hit-pop { position: fixed; z-index: var(--z-top); pointer-events: none; background: var(--c-fig); opacity: 0; animation: kn-hit-pop var(--m-flash) var(--ease-out); }

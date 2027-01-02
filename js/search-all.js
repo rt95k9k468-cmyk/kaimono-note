@@ -229,8 +229,8 @@
     return out.sort(byDayDesc);
   }
 
-  /** ノート（docs/notes.md の段3）。題・本文・ノートブック・タグに
-      当てます。読み終えていない・開けない日は探しません。 */
+  /** ノート（docs/notes.md の段3）。題・ノートブック・タグに当たったものを先に、本文だけのものを後に、どちらも左の列の日の新しい順。
+      読み終えていない・開けない日は探しません。 */
   function findNotes(s, q) {
     const N = KN.notes;
     if (!N || N.state() !== "on") return [];
@@ -245,9 +245,9 @@
         return {
           title: head || "（無題）", x: text ? around(bodyOf(n).split("\n").map(KN.noteFormat.plain).filter(Boolean).join(" "), q) : "",
           sub: [n.notebook, ...n.tags.filter((g) => has(g, q))].filter(Boolean).join("・"), day: isNaN(d.getTime()) ? null : U.dayKey(d),
-          menu: () => KN.screens.notes.rowMenu(n.id), go: { screen: "notes", note: n.id },
+          menu: () => KN.screens.notes.rowMenu(n.id), go: { screen: "notes", note: n.id }, rank: text ? 1 : 0,
         };
-      });
+      }).sort((a, b) => a.rank - b.rank || byDayDesc(a, b));
   }
 
   /** social（docs/social/screen.md「さがす」）。人・家・リストは頁へ、一件は紙をその場で。 */

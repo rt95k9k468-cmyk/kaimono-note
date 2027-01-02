@@ -356,6 +356,12 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await wait(600);
   await typeIn("notes", W);
   t.check("ノートの行の抜粋も、当たった前後", await page.$eval('#screen-notes .sa-in [data-place="notes"] .sa-sub mark', (m) => m.textContent).catch(() => "") === W);
+  t.check("ノートの結果は、題で当たったものが先。どちらも左の列の日の新しい順", await page.evaluate((w) => {
+    const N = KN.notes, put = (id, title, body, d) => N.put({ ...N.draft(), id, title, body, createdAt: new Date(2026, 5, d, 9).toISOString() });
+    put("ord1", `${w}の地図`, "", 1); put("ord2", "道順", w, 9); put("ord3", `${w}の宿`, "", 5); put("ord4", "荷物", w, 3);
+    const r = KN.searchAll.find(w, "notes").groups[0].rows.map((x) => x.go.note).filter((x) => /^ord/.test(x));
+    return r.join(" ");
+  }, W) === "ord3 ord1 ord2 ord4");
   await page.click("#screen-notes .js-search-clear");
   await page.evaluate(() => KN.app.showScreen("diet"));
   await wait(500);
