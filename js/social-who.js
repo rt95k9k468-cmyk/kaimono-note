@@ -219,13 +219,22 @@
     return hs.length ? give("親は？", hs.map(({ house, ps }) => F().row({ lead: F().faces(ps, 40, fo), title: house.name, sub: ps.map(shorten(ps)).join("・"), attrs: { stray: house.id }, go: () => S().houseSheet(house.id, { ask: [house.id, "このまま"] }) }))) : null;
   }
 
-  /** 家を一つ選ぶ欄（どこの人・行き先）。ties … 家でない答え [{ id, label }]。わが家は後ろ（自分たちは、もう入っている）。 */
-  function place(host, { get, set, ties = [] }) {
-    const paint = () => {
+  /** 家を一つ選ぶ欄（どこの人・行き先）。ties … 家でない答え [{ id, label }]。わが家は後ろ（自分たちは、もう入っている）。
+      家が増えたら、よくやり取りする家と 近ごろ人か家を足した家の六軒まで（選んだ家は必ず）。残りは「すべて見る」の一枚（題は title）。 */
+  function place(host, { get, set, ties = [], title = "家" }) {
+    const ROOM = 6, paint = () => {
       const X = now(), mine = X.G.self && X.G.self.householdId, hs = X.homes.map((h) => h.house).sort((a, b) => (a.id === mine) - (b.id === mine));
-      const put = (id, lead, name) => tile({ id, lead, name, on: get() === id, go: () => { set(get() === id ? null : id); KN.motion.fire("select"); host.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", String(get() === b.dataset.id))); } });
-      host.replaceChildren(gridOf([...hs.map((h) => put(h.id, F().face(h, 56, X.fo), h.name)), ...ties.map((t) => put(t.id, node(html`<span class="sc-face" data-size="56" aria-hidden="true"><b>${t.label[0]}</b></span>`), t.label))], "is-pick"),
-        doRow(doBtn("js-new", "家を追加", "plus", async () => { const it = await KN.socialSame.addSheet("households", { what: "家" }); if (it) { KN.motion.fire("save"); set(it.id); paint(); } })));
+      const put = (id, lead, name, then) => tile({ id, lead, name, on: get() === id, go: () => { set(get() === id ? null : id); KN.motion.fire("select"); if (then) then(); else host.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", String(get() === b.dataset.id))); } });
+      const homes = (xs, then) => xs.map((h) => put(h.id, F().face(h, 56, X.fo), h.name, then));
+      const some = () => {
+        const of = new Map(X.P.map((p) => [p.id, p.householdId])), made = new Map(hs.map((h) => [h.id, h.createdAt || ""]));
+        for (const p of X.P) if (made.has(p.householdId) && (p.createdAt || "") > made.get(p.householdId)) made.set(p.householdId, p.createdAt);
+        const best = new Set([get(), ...[...made].sort((a, b) => b[1].localeCompare(a[1])).slice(0, 2).map(([i]) => i), ...often((i) => of.get(i) ? of.get(i) !== mine : made.has(i) && i !== mine).map((i) => of.get(i) || i)].filter((i) => made.has(i)));
+        return hs.filter((h) => [...best].slice(0, ROOM).includes(h.id));
+      };
+      const few = hs.length > ROOM + 2 ? some() : hs, all = () => { const h = KN.ui.sheet({ title, content: gridOf(homes(hs, () => h.close()), "is-pick"), guard: false, onClose: paint }); };
+      host.replaceChildren(gridOf([...homes(few), ...ties.map((t) => put(t.id, node(html`<span class="sc-face" data-size="56" aria-hidden="true"><b>${t.label[0]}</b></span>`), t.label))], "is-pick"),
+        doRow(few.length < hs.length && doBtn("js-all", "すべて見る", "chevron", all), doBtn("js-new", "家を追加", "plus", async () => { const it = await KN.socialSame.addSheet("households", { what: "家" }); if (it) { KN.motion.fire("save"); set(it.id); paint(); } })));
     };
     paint();
   }

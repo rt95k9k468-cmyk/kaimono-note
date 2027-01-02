@@ -3680,6 +3680,14 @@ part("書く手間", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const spot = (x) => page.evaluate((x) => { const r = [...document.querySelectorAll("#screen-social .sc-row")].find((e) => e.textContent.includes(x)).getBoundingClientRect(), b = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)"); return { seen: r.top >= b.getBoundingClientRect().top && r.bottom <= document.getElementById("dock").getBoundingClientRect().top, at: Math.round(b.scrollTop) }; }, x);
   const put = async (x, more) => { await page.click("#dock .js-new"); await calm(page); await page.fill('.sheet [data-k="text"]', x); if (more) { await page.press('.sheet [data-k="text"]', "Enter"); await calm(page); await page.click(".sheet .js-close"); } else await page.click(".sheet .js-ok"); await calm(page); await page.waitForTimeout(700); return spot(x); };
   const s0 = await spot("架空の品 39"), s1 = await put("終わりに入る一件"), top0 = await page.evaluate(() => { document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)").scrollTop = 0; return 0; }), s2 = await put("続けて入れた一件", true), s3 = await put("もう見えている所の一件");
+  /* 家が増えても、どこの人・行き先の欄は六軒まで。 */
+  await page.evaluate(() => { const L = KN.store.social, hs = Array.from({ length: 12 }, (_, i) => L.add("households", { name: `架空の家 ${i}` }).id); W0.hs = hs; L.add("interactions", { householdId: hs[2], personIds: [L.add("people", { displayName: "家の人", householdId: hs[2] }).id], date: "2026-12-01", summary: "ごはん" }); KN.screens.social.personSheet(null); });
+  await calm(page);
+  const homes = () => page.evaluate(() => { const s = [...document.querySelectorAll(".sheet.is-open")].pop(), q = [...s.querySelectorAll(".sc-faces.is-pick button[data-id]")].filter((b) => W0.hs.includes(b.dataset.id)); return { n: q.length, two: q.some((b) => b.dataset.id === W0.hs[2]), on: q.filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => W0.hs.indexOf(b.dataset.id)).join() }; });
+  const p0 = await homes(); await page.click(".sheet.is-open .js-all"); await calm(page); const pA = await homes();
+  await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(`[data-id="${W0.hs[5]}"]`).click()); await calm(page); const pB = await homes();
+  t.check("どこの人：家が増えたら六軒まで（よくやり取りする家は必ず）、残りは「すべて見る」。選べば、その家が欄に出る", p0.n > 0 && p0.n <= 6 && p0.two && pA.n === 12 && pB.n <= 6 && pB.on === "5", JSON.stringify([p0, pA, pB]));
+  await leave(page);
   t.check("長いリストへ足すと、入った行が見える所まで送られる（続けて足したあとも）", !s0.seen && s1.seen && s1.at > 1000 && s2.seen && s2.at > 1000 && s3.seen, JSON.stringify([s0, s1, s2, s3, top0]));
 });
 

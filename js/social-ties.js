@@ -356,7 +356,7 @@
     paintSou();
     const span = () => ({ start: $(".js-start").value, end: $(".js-end").value, toshidama: d.toshidama });
     const to = KN.socialPlan.tripPart(span), meets = meetPart(span), home = homePart(() => ({ ...span(), name: $(".js-name").value.trim() || "帰省", householdId: house }));
-    KN.socialWho.place($(".js-house"), { get: () => house, set: (v) => { house = v; home.paint(); } });
+    KN.socialWho.place($(".js-house"), { get: () => house, set: (v) => { house = v; home.paint(); }, title: "行き先" });
     $(".js-prep").before(meets.el, to.el, ...home.els);
     for (const q of [".js-start", ".js-end"]) $(q).addEventListener("input", () => { to.paint(); meets.paint(); home.paint(); });
     $(".js-name").addEventListener("input", home.paint);

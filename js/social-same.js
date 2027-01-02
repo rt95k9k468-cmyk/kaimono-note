@@ -39,7 +39,7 @@
   /** 札の値（家の id・kin・friend・null）→ 記録の欄。何も選ばずに足した人は「未分類」（tie: none）。もう居る人の空は空のまま。 */
   const placeRec = (v, isNew) => (TIES.some((t) => t.id === v) ? { householdId: null, tie: v } : { householdId: v || null, tie: v || !isNew ? null : "none" });
   const placeAt = (p) => p.householdId || (TIES.some((t) => t.id === p.tie) ? p.tie : null);
-  const placeChips = (host, get, set) => KN.socialWho.place(host, { get, set, ties: TIES });
+  const placeChips = (host, get, set) => KN.socialWho.place(host, { get, set, ties: TIES, title: "どこの人" });
 
   /* ---------------- ＋で足す紙 ---------------- */
 

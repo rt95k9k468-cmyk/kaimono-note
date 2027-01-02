@@ -524,7 +524,7 @@
    so without this you arrive at a list and have to work out which line you
    asked for. Twice, quickly, then gone: a highlight that stayed would be a
    state to dismiss, and there is nothing here to dismiss. */
-:is(.item-wrap.is-flash .item, #screen-social li.is-flash) { animation: m-glow calc(var(--m-flash) / 2) var(--ease) 2 alternate; }
+.item-wrap.is-flash .item, #screen-social li.is-flash { animation: m-glow calc(var(--m-flash) / 2) var(--ease) 2 alternate; }
 
 @media (prefers-reduced-motion: reduce) {
   .item-wrap.is-flash .item { animation-duration: .01ms; }
