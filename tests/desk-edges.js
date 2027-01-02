@@ -102,6 +102,10 @@ const { open, checker, pen, toShop } = require("./lib");
       if (s === "list" && (w === 1023 || w === 1024)) {
         const c = await box("#screen-list .sh-cmp"), m = await box("#screen-list .sh-main");
         const on = !!(c && m && c.l >= m.r && Math.abs(c.t - m.t) < 40);
+        /* 長く送っても、値段のカードは帯の下に留まる（下のほうの行を押しても、変わるのが見える）。 */
+        const stay = w < 1024 ? null : await page.evaluate(() => { const c = document.querySelector("#screen-list .sh-cmp"), m = document.querySelector("#screen-list .sh-main"); m.style.minHeight = "2400px"; const s = KN.hits.scroller(m); s.scrollTop = 900;
+          const d = c.getBoundingClientRect().top - document.querySelector("#screen-list .wk-faces").getBoundingClientRect().bottom; s.scrollTop = 0; m.style.minHeight = ""; return Math.round(d); });
+        if (stay !== null) t.check(`${w}px：買うものを送っても、右の値段は帯の下に留まる`, Math.abs(stay) <= 1, String(stay));
         t.check(`${w}px：買うものは${w >= 1024 ? "左にリスト・右に選んだ品の値段" : "一列（値段のカードは出さない）"}`, on === (w >= 1024) && (w >= 1024 || !c),
           JSON.stringify({ c, m }));
       }

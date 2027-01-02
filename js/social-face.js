@@ -170,11 +170,13 @@
     return node(html`<h3 class="sc-wk-h is-year" data-ym="${key}"><span>${KN.util.figured(`${m && y === today.slice(0, 4) && (!prev || prev.slice(0, 4) === y) ? "" : `${+y}年`}${m ? `${+m}月` : ""}`)}</span>${rel ? html`<em class="sc-rel">${rel}</em>` : ""}</h3>`);
   }
   const groups = (list, n) => { const by = new Map(); for (const x of list) { const k = x[0].slice(0, n); by.set(k, [...(by.get(k) || []), x]); } return [...by]; };
+  /** 見出しとその行で一つの箱（見出しは、この中だけで上に留まる）。 */
+  const sect = (k, h, ul) => { const s = box(node(html`<section class="sc-mon" data-key="${k}"></section>`)); s.append(h, ul); return s; };
   const plain = (list) => { const ul = box(node(html`<ul class="card sc-rows"></ul>`)); ul.append(...list.map((x) => x[1])); return ul; };
   /** 月の見出しで分けた日ごとの塊（これから）。list は days() と同じ。 */
   function months(list, today) {
     const w = box(node(html`<div class="sc-months"></div>`));
-    for (const [k, xs] of groups(list, 7)) w.append(head(k, today), days(xs, today));
+    for (const [k, xs] of groups(list, 7)) w.append(sect(k, head(k, today), days(xs, today)));
     return w;
   }
 
@@ -189,7 +191,7 @@
   function years(list, today, flat, ahead) {
     const w = box(node(html`<div class="sc-years"></div>`)), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), on = list.filter(ok), late = ahead ? on.filter(([d]) => d < today) : [],
       ys = groups(on.slice(late.length), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4)), put = (xs) => (flat ? plain(xs) : days(xs, today));
-    if (solo) { if (on.length) w.append(put(on)); } else { if (late.length) w.append(put(late)); for (const [y, xs] of ys) w.append(head(y, today), put(xs)); }
+    if (solo) { if (on.length) w.append(put(on)); } else { if (late.length) w.append(put(late)); for (const [y, xs] of ys) w.append(sect(y, head(y, today), put(xs))); }
     const rest = list.filter((x) => !ok(x));
     if (rest.length) w.append(plain(rest));
     return w;

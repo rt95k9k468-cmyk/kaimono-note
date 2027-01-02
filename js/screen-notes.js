@@ -1080,19 +1080,21 @@
     return box;
   }
 
-  /** 一覧を月の見出しで区切る。月は並びの日（直した日・作った日）から。 */
+  /** 一覧を月の見出しで区切る（月ごとに一つの箱。見出しは、その中だけで上に留まる）。月は並びの日（直した日・作った日）から。 */
   function months(box, list, t) {
     const key = byCreated() ? "createdAt" : "updatedAt";
     let at = null, part = [];
-    const flush = () => { if (part.length) box.append(cards(part, t, null, "", at || "none")); part = []; };
+    const flush = () => {
+      if (!part.length) return;
+      const mon = KN.keep.box(node(html`<section class="nt-mon" data-key="m:${at || "none"}">${at ? html`<div class="nt-month" role="heading" aria-level="3">${at}</div>` : ""}</section>`));
+      mon.append(cards(part, t, null, "", at || "none"));
+      box.append(mon);
+      part = [];
+    };
     list.forEach((n) => {
       const d = new Date(n[key]);
       const m = isNaN(d.getTime()) ? "" : `${d.getFullYear()}年${d.getMonth() + 1}月`;
-      if (m !== at) {
-        flush();
-        at = m;
-        if (m) box.append(node(html`<div class="nt-month" role="heading" aria-level="3">${m}</div>`));
-      }
+      if (m !== at) { flush(); at = m; }
       part.push(n);
     });
     flush();

@@ -89,9 +89,9 @@
   /** x（Range か要素）を読みやすい高さ（上から三割）へ。もう見えていれば動かさない。 */
   function bring(x, sc) {
     if (!sc) return;
-    const q = x.getBoundingClientRect(), b = sc.getBoundingClientRect(), y = q.top - b.top;
-    if (y > b.height * 0.18 && y + Math.min(q.height, 60) < b.height * 0.7) return;
-    sc.scrollTop += y - b.height * 0.3;
+    const q = x.getBoundingClientRect(), b = sc.getBoundingClientRect(), y = q.top - b.top, held = parseFloat(getComputedStyle(sc).scrollPaddingTop) || 0;   // 上に留まる見出しの丈
+    if (y > Math.max(b.height * 0.18, held) && y + Math.min(q.height, 60) < b.height * 0.7) return;
+    sc.scrollTop += y - Math.max(b.height * 0.3, held);
   }
 
   /** 一度だけ光る：字の上に箱を重ね、縮みながら消える（送れば、置いていかれる前に消す）。wide は行まるごと。 */
