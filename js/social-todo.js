@@ -253,7 +253,7 @@
     const pill = !soon ? null : [day && r.due && [md(x.date), T.near(x.date, X.t)], r.deadline && [`${md(r.deadline)}まで`, T.near(r.deadline, X.t)]].filter(Boolean);
     const li = T.row({ lead: bare ? null : who && (box || !soon) ? who : T.ped(y.k, 40, y.art || y.ico), title: y.title, sub: y.sub, pill: pill && pill.length ? pill : null,
       end: box ? false : soon ? who : null, go: () => D().open(r.id), cls: box ? "sc-act" : "", attrs: { kind: "todo", id: r.id } });
-    KN.ui.rowMenu(li, () => D().rowMenu(r.id, li));
+    KN.ui.rowMenu(KN.keep.copy(li, x), () => D().rowMenu(r.id, li));
     if (!box) return li;
     T.dot(li, y.title, () => D().tick(r.id, null, writeOf(x)));
     D().holdSkip(li.querySelector(":scope > .check"), r.id);

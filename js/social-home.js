@@ -24,8 +24,8 @@
 
   /** 畳み：中は開いたときに組む（一年ぶんの行を、開くまで作らない）。 */
   function fold(cls, label, make) {
-    const d = node(html`<details class="set-more sc-more ${cls}"><summary>${label}</summary></details>`);
-    d.addEventListener("toggle", () => { if (d.open && d.childElementCount < 2) d.append(make()); });
+    const d = KN.keep.box(node(html`<details class="set-more sc-more ${cls}"><summary>${label}</summary></details>`), make);
+    d.addEventListener("toggle", () => { if (d.open && d.childElementCount < 2) d.append(KN.keep.now(d)()); });
     return d;
   }
 
@@ -49,6 +49,7 @@
     const st = keep ? null : R().isCare(s.cardId) ? [S().stOf(s, false, H.t), lim && [lim[0], "none"]].filter(Boolean) : lim;
     const li = F().row({ lead: S().leadOf(s, H.X.fo), title: keep ? `${s.name}に連絡` : say, sub: keep ? (s.why || []).join("・") : S().subOf(s), pill: st, end: false,
       go: () => (mine(s) ? todoSheet(s.recId) : S().suggSheet(s)), cls: "sc-act", attrs: { key: s.key } });
+    KN.keep.copy(li, s);
     S().nextPrep(li, s, H.t);
     S().swipeOn(li, (k) => S().react(s, k));
     KN.ui.rowMenu(li, () => KN.socialMenus.plan({ s }, li));
@@ -60,6 +61,7 @@
     const li = F().row({ lead: F().pedOf(s, 40), title: say, sub: ns.length > 2 ? `${ns[0]} ほか${ns.length - 1}件` : ns.join("・"), pill: d && [`${md(d)}まで`, F().near(d, H.t)], end: false,
       go: () => S().openPlan({ date: d || s.startDate, kind: "due", s, done: false, by: "card", items: xs.map((x) => ({ s: x, date: d, kind: "due", done: false })) }), cls: "sc-act", attrs: { key: s.key, n: String(xs.length) } });
     KN.ui.rowMenu(li, () => KN.socialMenus.plan({ s, by: "card", items: xs.map((x) => ({ s: x })) }));
+    KN.keep.copy(li, xs);
     return F().dot(li, say, () => S().reactAll(xs));
   }
   const groupKey = (s) => (mine(s) || s.cardId === W().KEEP || R().isCare(s.cardId) ? s.key : `${S().sayOf(s).text}|${dueOf(s)}`);
@@ -68,6 +70,7 @@
     const g = x.rec, li = F().row({ lead: S().leadOf({ personId: (g.personIds || [])[0], householdId: g.householdId, giftId: g.id }, H.X.fo), title: g.item || g.occasion, sub: G().say(x, H.X, true).sub,
       pill: [md(x.date), F().near(x.date, H.t)], end: false, go: () => S().giftSheet(g.id), cls: "sc-act", attrs: { kind: "gift", id: g.id } });
     KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));
+    KN.keep.copy(li, x);
     return F().dot(li, g.item || g.occasion, () => gave(g));
   }
   /** 渡す物を「あげた」に（daily の札の丸も同じ一つ）。 */
@@ -110,7 +113,7 @@
 
   function planPart(H) {
     const month = mode === "month", sec = S().partOf("sc-plans", month ? "カレンダー" : "今後の予定", html`<button type="button" class="sc-h-link js-mode">${icon(month ? "list" : "calendar")}${month ? "一覧" : "カレンダー"}</button>`);
-    sec.querySelector(".js-mode").addEventListener("click", () => { mode = month ? "list" : "month"; ym = day = ""; KN.motion.fire("select"); S().render(); });
+    KN.keep.row(sec.querySelector(".js-mode")).addEventListener("click", () => { mode = month ? "list" : "month"; ym = day = ""; KN.motion.fire("select"); S().render(); });
     if (month) { sec.append(monthPart(H)); return sec; }
     const xs = plans(H), dated = xs.filter(([d]) => d), none = xs.filter(([d]) => !d), edge = shift(H.t, SPAN);
     const n = Math.max(dated.filter(([d]) => d <= edge).length, Math.min(LEAST, dated.length)), make = (l) => F().months(l.map(([d, f]) => [d, f()]), H.t);
@@ -191,7 +194,7 @@
     const xs = L().list("inbox").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     if (!xs.length) return null;
     const sec = S().partOf("sc-inbox", "メモ", html`<span class="sc-n">${String(xs.length)}</span>`);
-    sec.append(S().rowsOf(xs.map((x) => F().dot(S().withMenu(F().row({ lead: F().ped("misc", 40, "tray"), title: x.text, sub: KN.util.formatDay(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => addSheet({ memo: x }), attrs: { id: x.id } }), () => KN.socialMenus.memo(x)),
+    sec.append(S().rowsOf(xs.map((x) => F().dot(S().withMenu(KN.keep.copy(F().row({ lead: F().ped("misc", 40, "tray"), title: x.text, sub: KN.util.formatDay(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => addSheet({ memo: x }), attrs: { id: x.id } }), x), () => KN.socialMenus.memo(x)),
       x.text, () => { L().remove("inbox", x.id); KN.ui.toast("メモを削除しました", { action: { label: "元に戻す", onClick: () => L().restore("inbox", x.id) } }); }))));
     return sec;
   }
@@ -199,8 +202,8 @@
   /** これからの面。広い幅は二段（左にやること・右に予定）。 */
   function homeFace(wide) {
     const H = gather(), ready = KN.socialSetup.card(), todo = todoPart(H), plan = planPart(H), rest = [quietPart(H), lastYearPart(H), memoPart()];
-    const w = node(html`<div class="sc-home"></div>`), left = [todo, ...rest].filter(Boolean);
-    const col = (xs) => { const c = node(html`<div class="sc-home-col"></div>`); c.append(...xs); return c; };
+    const w = KN.keep.box(node(html`<div class="sc-home"></div>`)), left = [todo, ...rest].filter(Boolean);
+    const col = (xs) => { const c = KN.keep.box(node(html`<div class="sc-home-col"></div>`)); c.append(...xs); return c; };
     if (ready) w.append(ready);
     w.append(...(wide && left.length ? [col(left), col([plan])] : [todo, plan, ...rest].filter(Boolean)));
     return w;

@@ -62,7 +62,7 @@
     if (!end && st.m.later === true) {
       const li = node(html`<section class="sc-part sc-ready is-later" data-pct="${String(st.pct)}"><button type="button" class="sc-ready-line"><span>初期設定</span><b class="sc-pct">${String(st.pct)}<small>%</small></b></button></section>`);
       li.firstChild.addEventListener("click", () => open(s.id));
-      return li;
+      return KN.keep.row(li, st.now);
     }
     const el = node(html`
       <section class="sc-part sc-ready" data-pct="${String(st.pct)}">
@@ -76,7 +76,7 @@
       const b = e.target.closest("[data-step], .sc-ready-go");
       if (b) open(b.dataset.step || s.id);
     });
-    return el;
+    return KN.keep.row(el, st.now);
   }
 
   /* ---------------- 写真：選ぶ → 位置の紙（指で寄せて広げる）→ 正方形の Blob ---------------- */

@@ -33,6 +33,7 @@ const JS = [
   "js/frame-guard.js",
   "js/errlog.js",
   "js/util.js",
+  "js/keep.js",
   "js/icons.js",
   "js/icons-phosphor.js",
   "js/motion.js",

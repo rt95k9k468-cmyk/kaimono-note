@@ -262,7 +262,7 @@
   let deskV = null, deskEl = null, away = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { away = Date.now(); return; }
-    if (away && Date.now() - away > 2 * 60 * 1000) { deskV = null; if (deskEl && deskEl.isConnected) paintDesk(deskEl); }
+    if (away && Date.now() - away > 2 * 60 * 1000) { deskV = null; const el = document.querySelector("#screen-archive .kc-desk"); if (el) paintDesk(el); }
     away = 0;
   });
   function paintDesk(el) {
@@ -311,7 +311,7 @@
     KN.ui.pressMenu(el.querySelector(".kc-card"), () => (deskV && deskV.cur ? menuOf(deskV, () => paintDesk(el)) : []));
     if (all) paintDesk(el);
     else load().then(() => { if (el.isConnected || el === deskEl) paintDesk(el); });
-    return el;
+    return KN.keep.row(el);
   }
 
   KN.cards = { open, desk, load, own, isSage, TAG, limit, FILES, KEY };

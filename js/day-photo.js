@@ -54,7 +54,7 @@
     const el = node(html`<button type="button" class="nv-img arc-photo ${small ? "is-s" : ""}" data-id="${small ? p.s : p.id}" aria-label="この日の写真"></button>`);
     el.addEventListener("click", (e) => { e.stopPropagation(); view(p.id, el); });
     seen().observe(el);
-    return el;
+    return KN.keep.loose(KN.keep.row(el), "is-on", "hidden", "*");
   }
 
   /** 写真の画面で全体を（js/pic-zoom.js。ノートの画像と同じ画面）。from … 押した額（そこから飛び、そこへ帰る）。 */

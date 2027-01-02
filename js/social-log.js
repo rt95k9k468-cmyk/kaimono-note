@@ -139,7 +139,7 @@
     if (todo && soon) return Z().row(x, X, o);
     const y = soon && say(x, X, true), li = soon ? F().row({ lead: F().ped(y.k, 34, y.art || y.ico), title: y.title, sub: y.sub, pill: y.pill, end: faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), go: () => openOf(x), attrs: { kind: x.kind, id: x.id } }) : recRow(x, X, o);
     KN.ui.rowMenu(li, () => (todo ? KN.screens.todo.rowMenu(x.id, li) : KN.socialMenus.fact(x, li)));
-    return li;
+    return o && o.go ? li : KN.keep.copy(li, x);
   }
   /** 記録の一行：左に相手の顔（人の頁と相手の無いものは種類の絵）、題、副は 絵と一語（もらった・会った…。題が言えば絵だけ）から、右に額と日。go は押した先。 */
   function recRow(x, X, { go, day } = {}) {

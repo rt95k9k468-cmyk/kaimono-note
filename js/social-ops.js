@@ -7,7 +7,7 @@
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
   const V = () => KN.social;
-  const F = () => KN.socialFace;
+  const F = () => KN.socialFace, { box } = KN.keep;
 
   const INFO_KINDS = [{ id: "emergency", label: "緊急連絡先" }, { id: "doctor", label: "かかりつけ" }, { id: "school", label: "園・学校" },
     { id: "docs", label: "書類の置き場所" }, { id: "other", label: "その他" }];
@@ -40,7 +40,7 @@
     const paint = () => KN.ui.chipRow(host, items, { activeId: get(), onPick: (id) => { set(id); KN.motion.fire("select"); paint(); } });
     paint();
   }
-  const listOf = (rows) => { const ul = node(html`<ul class="card sc-rows"></ul>`); rows.forEach((r) => ul.append(r)); return ul; };
+  const listOf = (rows) => { const ul = box(node(html`<ul class="card sc-rows"></ul>`)); rows.forEach((r) => ul.append(r)); return ul; };
   const boxOf = (el) => { const w = node(html`<div class="sc-ops-part"></div>`); w.append(el); return w; };
 
   /* ---------------- 相談したいこと・決めたこと ----------------
@@ -208,7 +208,7 @@
     for (const [key, label] of heads) {
       const on = xs.filter((x) => of(x) === key);
       if (!on.length) continue;
-      const sec = node(html`<section class="sc-part" aria-label="${label}"><h2 class="sc-h"><span>${label}</span></h2></section>`);
+      const sec = box(node(html`<section class="sc-part" aria-label="${label}"><h2 class="sc-h"><span>${label}</span></h2></section>`));
       sec.append(listOf(on.map(row)));
       w.append(sec);
     }
@@ -267,7 +267,7 @@
   function spotRow(x, went = wentDays()) {
     const k = spotKind(x.kind), next = went(x) ? null : plansOf().filter(([, r, , done]) => !done && r.spotId === x.id).map((v) => v[2]).sort()[0];
     const li = F().row({ lead: F().ped("meet", 40, k.ico), title: x.name, sub: [next && `予定 ${+next.slice(5, 7)}/${+next.slice(8)}`, namesOf(x), x.area, x.memo].filter(Boolean).join("・") || undefined, end: false, go: () => spotSheet(x.id), attrs: { id: x.id } });
-    S().withMenu(li, () => KN.socialMenus.spot(x));
+    S().withMenu(KN.keep.copy(li, x, went(x)), () => KN.socialMenus.spot(x));
     if (!went(x)) return F().dot(li, x.name, () => wentTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.name}を「${isTake(x) ? TAKE : SPOTS}」に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => { KN.motion.fire("uncheck"); wentTo(x, false); });
@@ -279,11 +279,11 @@
     const list = L().list("spots").filter((x) => isTake(x) === take).sort((a, b) => String(a.name).localeCompare(String(b.name), "ja"));
     if (!list.length) return null;
     const wentOn = wentDays(), row = (x) => spotRow(x, wentOn);
-    const w = node(html`<div class="sc-ops-part sc-spots"></div>`), open = list.filter((x) => !wentOn(x)), went = list.filter((x) => wentOn(x));
+    const w = box(node(html`<div class="sc-ops-part sc-spots"></div>`)), open = list.filter((x) => !wentOn(x)), went = list.filter((x) => wentOn(x));
     if (take) byHead(w, open, (x) => x.genre || REST, headsOf(genresOf()), row);
     else byHead(w, open, (x) => spotKind(x.kind).id, SPOT_KINDS.map((k) => [k.id, k.label]), row);
     if (went.length) {
-      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った所</summary></details>`);
+      const d = box(node(html`<details class="set-more sc-more sc-pad sc-went"><summary>行った所</summary></details>`));
       d.append(listOf(went.sort((a, b) => wentOn(b).localeCompare(wentOn(a))).map(row)));
       w.append(d);
     }
@@ -327,7 +327,7 @@
   }
   function itemRow(x, lead) {
     const li = F().row({ lead: lead ? F().itemLead(x) : null, title: x.text, sub: x.memo || undefined, end: false, go: () => listSheet(x.id), attrs: { id: x.id } });
-    S().withMenu(li, (el) => KN.socialMenus.listItem(x, el));
+    S().withMenu(KN.keep.copy(li, x), (el) => KN.socialMenus.listItem(x, el));
     if (!x.doneOn) return F().dot(li, x.text, () => doneTo(x, true));
     const b = node(html`<button type="button" class="check" role="checkbox" aria-checked="true" aria-label="${x.text}を未完了に戻す">${icon("check")}</button>`);
     b.addEventListener("click", () => { KN.motion.fire("uncheck"); doneTo(x, false); });
@@ -338,12 +338,12 @@
   function listPart(name) {
     const xs = itemsOf(name);
     if (!xs.length) return null;
-    const w = node(html`<div class="sc-ops-part sc-list"></div>`), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
+    const w = box(node(html`<div class="sc-ops-part sc-list"></div>`)), open = xs.filter((x) => !x.doneOn), done = xs.filter((x) => x.doneOn);
     const lead = xs.some(F().hasLead), row = (x) => itemRow(x, lead);   // 一件も当たらないリストは、丸を並べず左を空けたまま
     if (open.some((x) => x.area)) byHead(w, open, (x) => x.area || REST, headsOf(areasOf()), row);
     else if (open.length) w.append(listOf(open.map(row)));
     if (done.length) {
-      const d = node(html`<details class="set-more sc-more sc-pad sc-went"><summary>完了済み</summary></details>`);
+      const d = box(node(html`<details class="set-more sc-more sc-pad sc-went"><summary>完了済み</summary></details>`));
       d.append(listOf(done.sort((a, b) => String(b.doneOn).localeCompare(String(a.doneOn))).map(row)));
       w.append(d);
     }

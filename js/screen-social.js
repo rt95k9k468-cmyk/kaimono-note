@@ -227,6 +227,7 @@
     KN.ui.wayBack(h.querySelector(".js-up"), () => path.map((s, i) => shown[i] && { label: stepName(s), onPick: () => back(i) }).filter(Boolean).reverse());
     h.querySelector(".sc-trail").addEventListener("click", (e) => { const b = e.target.closest(".sc-crumb"); if (b) back(+b.dataset.i); });
     h.querySelectorAll(".sc-crumb").forEach((b, i) => { b.hidden = !shown[i]; });
+    KN.keep.copy(h, path, pid, hid, ln);
     if (split) h.querySelector(".js-up").hidden = path.length < 2;
     const edit = f.id === "person" ? () => personSheet(pid) : f.id === "house" ? () => houseSheet(hid) : f.id === "list" ? () => KN.socialOps.listNameSheet(ln, relist) : null;
     if (edit) { const b = node(html`<button type="button" class="btn btn-soft btn-sm js-edit">編集</button>`); b.addEventListener("click", edit); h.append(b); }
@@ -291,7 +292,7 @@
     if (document.activeElement === els.search) els.search.blur();
     if (!q) els.searchWrap.hidden = true;
     KN.motion.fire(dir ? "nav" : "select");      // 頁を行き来するのは「移る」、面を替えるのは「選ぶ」
-    render();
+    render(true);
     const now = sheetNow(), sc = KN.app.scrollerOf(root);
     if (sc && sc !== now) sc.scrollTop = 0;
     else if (now && (dir < 0 || s.y) && !now.matches(".sc-split")) now.scrollTop = s.y || 0;
@@ -414,7 +415,7 @@
   /** 払える（右＝済・左＝あとで。設定 swipeAct でオフ）。 */
   const swipeOn = (li, act) => { li.classList.add("is-swipe"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
-  const partOf = (cls, title, link) => node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`);
+  const partOf = (cls, title, link) => KN.keep.box(node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`));
   /** 相手の顔（贈り物は相手ぜんぶ・人か家）か絵。 */
   const leadOf = (s, fo) => { const by = (xs, i) => i && xs.find((x) => x.id === i), g = s.giftId && L().get("gifts", s.giftId), ps = ((g && g.personIds) || []).map((i) => by(fo.people, i)).filter(Boolean);
     return KN.socialLog.faceOf(ps.length ? ps : [by(fo.people, s.personId) || by(fo.houses, s.householdId)].filter(Boolean), { fo, P: new Map(fo.people.map((p) => [p.id, p])) }) || F().pedOf(s); };
@@ -771,7 +772,7 @@
       pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
     if (!m.done) KN.ui.rowMenu(li, () => KN.socialMenus.plan(m, li));
     if (!m.done && !many) nextPrep(li, s, today);
-    return li;
+    return KN.keep.copy(li, m);
   }
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希（知らせは言わない）、家族向け＝カードの題と 娘・息子。 */
   const partName = (s) => (/（情報）$/.test(s.title || "") ? "" : s.cardId === "age.choju" && s.label ? s.label.replace(/（.*$/, "") : s.title);
@@ -1012,7 +1013,7 @@
   /** 行に、押さえたとき（右クリック）の小窓を付ける。 */
   const withMenu = (li, items) => { KN.ui.rowMenu(li, () => items(li)); return li; };
   const ofPerson = (p, o) => withMenu(F().row(o), () => KN.socialMenus.person(p.id));
-  const rowsOf = (rows, pad) => { const ul = node(html`<ul class="card sc-rows"></ul>`), d = node(html`<div class="sc-pad"></div>`); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
+  const rowsOf = (rows, pad) => { const ul = KN.keep.box(node(html`<ul class="card sc-rows"></ul>`)), d = KN.keep.box(node(html`<div class="sc-pad"></div>`)); ul.append(...rows); if (!pad) return ul; d.append(ul); return d; };
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   /** 期限の順（期間ものは終わりの日）。 */
   const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
@@ -2078,7 +2079,7 @@
   /** 面の紙を組む（器には入れない）。左端で引くあいだ後ろに見せる一枚も、これで組む。 */
   function build(f) {
     const G = () => [L().list("gifts"), L().list("people"), L().list("households")], O = KN.socialOps;
-    const sheet = node(html`<div class="tl-sheet sc-sheet" data-face="${q ? "find" : f.id}"></div>`);
+    const sheet = KN.keep.box(node(html`<div class="tl-sheet sc-sheet" data-face="${q ? "find" : f.id}"></div>`));
     if (q) { sheet.append(KN.socialFind.face(q)); sheet.dataset.root = rootNow(); return sheet; }
     const bodyOf = (f) => ({ home: () => KN.socialHome.homeFace(mq.matches), log: KN.socialLog.logFace, people: peopleFace, lists: O.listsPart, more: morePart, person: personPage, house: housePage, kids: KN.socialKids.face, tree: treePart,
       list: () => O.listPart(ln), ideas: ideasFace, greet: greetFace, know: knowFace, expense: () => expensePart(...G()), rates: () => ratePart(...G()), chart: chartPart, ai: KN.socialAiUi.face }[f.id] || (() => O.face(f.id)))() || emptyOf(f);
@@ -2097,25 +2098,17 @@
     return sheet;
   }
 
-  /* B9：書くと面ごと組み直すが、同じ面なら開いた畳み（details）と打っている欄（字・カーソル）は持ち越す。
-     畳みは囲む段の名（aria-label）とその中の順で、欄は js- の名とその順で引き当てる。畳みの中は開いたときに組む（js/social-home.js の fold）ので、知らせも送る。 */
-  function held(old) {
+  /* B9：書いて面を組み直しても、開いた畳み（details）は開いたまま。囲む段の名（aria-label）とその中の順で引き当てる。
+     畳みの中は開いたときに組む（js/social-home.js の fold）ので、知らせも送る。打っている欄は KN.keep が持ち越す。 */
+  function held(old, sheet) {
     const keyOf = (el, top) => { const sec = el.parentElement.closest("[aria-label]"), scope = sec && top.contains(sec) ? sec : top;
       return `${scope === top ? "" : sec.getAttribute("aria-label")}#${[...scope.querySelectorAll("details")].indexOf(el)}`; };
     const open = new Map([...old.querySelectorAll("details")].map((d) => [keyOf(d, old), d.open]));
-    const a = document.activeElement, js = a && old.contains(a) && a.matches("input, textarea") && [...a.classList].find((c) => c.startsWith("js-"));
-    const field = js ? { sel: `.${js}`, i: [...old.querySelectorAll(`.${js}`)].indexOf(a), value: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
-    return (sheet) => {
-      for (const d of sheet.querySelectorAll("details")) { const k = keyOf(d, sheet); if (open.has(k) && d.open !== open.get(k)) { d.open = open.get(k); d.dispatchEvent(new Event("toggle")); } }
-      const n = field && sheet.querySelectorAll(field.sel)[field.i];
-      if (!n) return;
-      if (n.value !== field.value) n.value = field.value;
-      n.focus({ preventScroll: true });
-      try { n.setSelectionRange(field.s, field.e); } catch (_) { /* 選べない種類の欄 */ }
-    };
+    for (const d of sheet.querySelectorAll("details")) { const k = keyOf(d, sheet); if (open.has(k) && d.open !== open.get(k)) { d.open = open.get(k); d.dispatchEvent(new Event("toggle")); } }
   }
 
-  function render() {
+  /** 面を組む。同じ面の組み直しは、変わった行だけを差し替える（js/keep.js）。turn … 頁が替わる（前の紙は別の物のまま、滑らせる）。 */
+  function render(turn) {
     if (!root) return;
     /* 暦は持たない（ノート・archive と同じ。帯の盆を透かす）。 */
     KN.head.putCal("social", null);
@@ -2123,15 +2116,14 @@
     paintNav(els.nav, rootNow());
     paintFind();
     const f = faceOf(face), sheet = build(f);
-    /* 紙が送る器のとき（広い幅）、同じ面の組み直しと二段の中の移りは送りを持ち越す。 */
-    const old = sheetNow(), top = old ? old.scrollTop : 0, same = old && old.dataset.face === sheet.dataset.face;
-    const keep = same && held(old);
-    /* 新しい紙を先に入れて欄へ移してから前の紙を外す（打っている欄を外してから移すと、iPhone はキーボードを下げる）。 */
-    els.body.append(sheet);
-    if (keep) keep(sheet);
-    for (const c of [...els.body.children]) if (c !== sheet) c.remove();
+    const old = sheetNow(), top = old ? old.scrollTop : 0, same = old && turn !== true && old.dataset.face === sheet.dataset.face;
+    if (same) held(old, sheet);
+    const stays = KN.keep.swap(same ? old : null, sheet, face + pid + hid + tc + ln);
+    if (!stays) els.body.append(sheet);
+    for (const c of [...els.body.children]) if (c !== (stays ? old : sheet)) c.remove();
     els.body.classList.remove("is-two");
-    if (old && (same || [old, sheet].every((x) => x.matches(".sc-split")) && old.dataset.root === sheet.dataset.root)) sheet.scrollTop = top;
+    /* 二段（広い幅）の中の移りは、紙が替わっても送りを持ち越す。 */
+    if (!stays && old && [old, sheet].every((x) => x.matches(".sc-split")) && old.dataset.root === sheet.dataset.root) sheet.scrollTop = top;
     const fab = KN.app.activeScreen() === "social" && document.querySelector("#dock .js-new");
     if (fab) fab.setAttribute("aria-label", fabLabel());
     if (!KN.tour.seen("social") && KN.socialSetup.isDone() && KN.app.activeScreen() === "social") setTimeout(() => KN.tour.seen("social") || KN.app.activeScreen() !== "social" || tour(), KN.motion.ms("--m-face"));

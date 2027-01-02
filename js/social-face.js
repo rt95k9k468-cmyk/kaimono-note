@@ -4,7 +4,7 @@
   "use strict";
 
   const KN = window.KN;
-  const { html, node } = KN.util;
+  const { html, node } = KN.util, { box } = KN.keep;
   const I = () => KN.noteImg;
   const L = () => KN.store.social;
 
@@ -149,9 +149,9 @@
   /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。
       左の列は日だけ（日付・曜・あと◯日）。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
   function days(list, today) {
-    const ul = node(html`<ul class="card sc-rows sc-days"></ul>`), by = new Map();
+    const ul = box(node(html`<ul class="card sc-rows sc-days"></ul>`)), by = new Map();
     for (const [d, li] of list) {
-      if (!by.has(d)) ul.append(by.set(d, node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`)).get(d));
+      if (!by.has(d)) { ul.append(by.set(d, box(node(html`<li class="sc-dayg" data-date="${d}"><ul class="sc-dayg-rows"></ul></li>`))).get(d)); box(by.get(d).lastChild); }
       const hit = li.querySelector(".sc-row-hit"), lead = hit && hit.firstElementChild, end = hit && hit.lastElementChild;
       if (lead && lead.matches(".sc-ped, .sc-face, .sc-mix")) {
         lead.remove();
@@ -170,10 +170,10 @@
     return node(html`<h3 class="sc-wk-h is-year" data-ym="${key}"><span>${KN.util.figured(`${m && y === today.slice(0, 4) && (!prev || prev.slice(0, 4) === y) ? "" : `${+y}年`}${m ? `${+m}月` : ""}`)}</span>${rel ? html`<em class="sc-rel">${rel}</em>` : ""}</h3>`);
   }
   const groups = (list, n) => { const by = new Map(); for (const x of list) { const k = x[0].slice(0, n); by.set(k, [...(by.get(k) || []), x]); } return [...by]; };
-  const plain = (list) => { const ul = node(html`<ul class="card sc-rows"></ul>`); ul.append(...list.map((x) => x[1])); return ul; };
+  const plain = (list) => { const ul = box(node(html`<ul class="card sc-rows"></ul>`)); ul.append(...list.map((x) => x[1])); return ul; };
   /** 月の見出しで分けた日ごとの塊（これから）。list は days() と同じ。 */
   function months(list, today) {
-    const w = node(html`<div class="sc-months"></div>`);
+    const w = box(node(html`<div class="sc-months"></div>`));
     for (const [k, xs] of groups(list, 7)) w.append(head(k, today), days(xs, today));
     return w;
   }
@@ -187,7 +187,7 @@
   /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出しで分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。
       flat は塊にしない（記録の行は日を右の端に自分で言う）。 */
   function years(list, today, flat) {
-    const w = node(html`<div class="sc-years"></div>`), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), ys = groups(list.filter(ok), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4));
+    const w = box(node(html`<div class="sc-years"></div>`)), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), ys = groups(list.filter(ok), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4));
     for (const [y, xs] of ys) w.append(...(solo ? [] : [head(y, today)]), flat ? plain(xs) : days(xs, today));
     const rest = list.filter((x) => !ok(x));
     if (rest.length) w.append(plain(rest));

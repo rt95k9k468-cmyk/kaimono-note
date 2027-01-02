@@ -628,7 +628,7 @@
       if (b.dataset.go) KN.ui.pressMenu(b, its); else { KN.ui.rowMenu(b, its); KN.ui.pressMenu(b.querySelector(".ima-d"), its); }   // 文の字は、端末の字選び
     });
     watchLong(sec);
-    return sec;
+    return KN.keep.loose(KN.keep.row(sec, go), "is-long");
   }
 
   /* 見開きの右の頁（構6・shots/vision/README.md 10。席3 の今日の面の右の段）。年々＝同じ月日のほかの年の頁を新しい順に三つまで、
@@ -715,7 +715,9 @@
         <div class="arc-log-body"></div>
       </section>
     `);
-    const body = sec.querySelector(".arc-log-body");
+    const body = KN.keep.box(sec.querySelector(".arc-log-body"));
+    KN.keep.box(sec);
+    KN.keep.row(sec.firstElementChild, only);
     const moreBtn = sec.querySelector(".js-log-more");
     if (moreBtn) moreBtn.addEventListener("click", () => KN.ui.popMenu(moreBtn, logMore(only)));
     /* 開いた日は本文の上に一枚（額の背は CSS が先に取る）。月ぜんぶのときは日の行の右に小さく（下の rows）。 */
@@ -813,7 +815,7 @@
       });
       const th = thumb(d);
       if (th) row.append(th);
-      body.append(row);
+      body.append(KN.keep.loose(KN.keep.row(row, d.date, d.isBlank, shut, unread, only), "is-cut"));
       /* 上を切ったときだけ、頭を薄くして「続きは上に」を見せます。 */
       const tail = row.querySelector(".arc-log-memo.is-tail");
       if (tail) tailSeen().observe(tail);
@@ -873,7 +875,7 @@
 
     /* 小さな札で引く（docs/redesign.md 6節）。種類は絵が言う（やること＝✓・買うもの＝カート）——
        枠と「やること」の見出しは置かない。並びは種類ごと、中は時刻の順。時刻は読み上げにだけ残す。 */
-    const wrap = node(html`<div class="arc-feed"></div>`);
+    const wrap = KN.keep.box(node(html`<div class="arc-feed"></div>`));
     FEED_ORDER.forEach((src) => feed.filter((f) => f.src === src).forEach((f) => {
       const at = feedClock(f.at);
       const row = node(html`
@@ -884,7 +886,7 @@
         KN.motion.fire("select");
         toSource(f.src, day);
       });
-      wrap.append(row);
+      wrap.append(KN.keep.row(row, day));
     }));
     return wrap;
   }
@@ -1143,10 +1145,11 @@
     }
     return other;
   }
-  let askRepaint = null, askAway = 0;
+  let askAway = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") { askAway = Date.now(); return; }
-    if (askAway && Date.now() - askAway > 2 * 60 * 1000 && askRepaint) askRepaint();
+    const el = askAway && Date.now() - askAway > 2 * 60 * 1000 && root && root.querySelector(".think-home");
+    if (el) el.askAgain();
     askAway = 0;
   });
   /** 分け（問いの g。null は自分の問い）を決めて引く。無ければ 0。 */
@@ -1225,7 +1228,7 @@
     };
     paint();
     if (fresh) askSaw(cur.text);
-    askRepaint = () => { if (!el.isConnected) return; askTurns.set(day, askPick(day, past, cur.text)); paint(); askSaw(cur.text); };
+    el.askAgain = () => { askTurns.set(day, askPick(day, past, cur.text)); paint(); askSaw(cur.text); };
     /* 問いの元が無い端末（取り込む前・ほかの人）で、自分の問いも無いときは、札ごと出さない。 */
     if (!cur.text) return null;
     else el.querySelector(".js-think-other").addEventListener("click", () => {
@@ -1280,7 +1283,7 @@
       if (cur.note && cur.line === 0 && NS && NS.answer && NS.answer(cur.text, grow)) return;
       if (cur.note) { KN.app.showScreen("notes"); KN.screens.notes.open(cur.note, null, { line: cur.line, after: backHere }); }
     });
-    return el;
+    return KN.keep.copy(el, day, cur, past);
   }
 
   /* 長い一件は頭の三行と終わりの三行だけ見せて畳み（どこまで書いたかがすぐ読めるように）、吹き出しを押すと
@@ -1523,7 +1526,8 @@
       text.addEventListener("keydown", (e) => { if (!KN.util.isEnter(e) && e.key !== " ") return; e.preventDefault(); toggle(); });
     });
     watchFold([...row.querySelectorAll(".arc-post.is-folded")]);
-    return row;
+    /* 畳み（測ってから付く）と、開いた道具は、組み直しても前の行のまま。 */
+    return KN.keep.loose(KN.keep.copy(row, d.date, d.memo || "", list), "is-folded", "can-more", "is-tools", "aria-expanded", "aria-label");
   }
 
   /* 日記の紙の ↶ ↷。ノートの帯と同じ控え
@@ -2106,7 +2110,7 @@
       face.setAttribute("aria-expanded", String(on));
       KN.motion.reveal(el, on, (v) => el.classList.toggle("is-open", v), el.querySelector(".arc-season-main"));
     });
-    return el;
+    return KN.keep.loose(KN.keep.row(el, day), "is-open", "aria-expanded");
   }
 
   /** 棚（構4b・README 8）：年の背表紙（記録のある年と今年。新しい年から）。色は年ごとに決め打ちで、幅と高さは
@@ -2132,7 +2136,7 @@
     }));
     const any = anyDay(day);
     if (any) el.append(any);
-    return el;
+    return KN.keep.row(el, day);
   }
 
   /* 偶然の一日（F6 の D1）：押すたびに書いてある過ぎた日のどれかへ（いまの日は除く）。今日は棚の右端、過ぎた日は頁の足もと。 */
@@ -2151,7 +2155,7 @@
     };
     any.addEventListener("click", () => { KN.motion.fire("select"); go(); });
     KN.ui.pressMenu(any, () => menus().any(focusDay(), go));
-    return any;
+    return KN.keep.row(any);
   }
 
   /* 今日の机（意6・shots/design 05）：候の札のすぐ下の紙色の一枚。一行の書く口（押すと今の書く紙）・写す（小さな絵）、
@@ -2172,7 +2176,8 @@
       if (chatView()) openPost(day, null);
       else openLogSheet(day);
     });
-    KN.ui.pressMenu(el.querySelector(".js-desk-write"), () => (diaryShut() || !chatView() ? [] : menus().write(day, () => nowEl(el.querySelector(".js-desk-write"), ".js-desk-write"))));
+    const write = el.querySelector(".js-desk-write");
+    KN.ui.pressMenu(write, () => (diaryShut() || !chatView() ? [] : menus().write(day, () => nowEl(write, ".js-desk-write"))));
     KN.ui.pressMenu(el.querySelector(".js-desk-copy"), () => menus().copies(day));
     KN.ui.pressMenu(el.querySelector(".js-desk-think"), () => menus().ask(""));
     el.querySelector(".js-desk-think").addEventListener("click", () => {
@@ -2193,12 +2198,13 @@
     if (sage) el.append(sage);
     const ask = askOK() ? thinkHome(day) : null;
     if (ask) { el.append(ask); el.querySelector(".js-desk-think").remove(); }
-    return el;
+    KN.keep.row(el.firstElementChild, day);
+    return KN.keep.box(el);
   }
 
   function daySlide(day) {
     const ym = day.slice(0, 7);
-    const el = node(html`<div class="day-slide m-in" data-ink="${U.inkOf(day)}"></div>`);   // 刷り色は紙が持つ（めくるとき、隣の日は隣の日の色で入ってくる）
+    const el = KN.keep.box(node(html`<div class="day-slide m-in" data-ink="${U.inkOf(day)}"></div>`));   // 刷り色は紙が持つ（めくるとき、隣の日は隣の日の色で入ってくる）
     /* 二段の器：電話は一列（候の札 → 書く口 → Daily Log → いまごろ）、中身 768px からは左に書く口と Daily Log、
        右に候の札といまごろ（CSS の grid。紙を払う幅は変えない）。 */
     /* 今日と過ぎた日（一日ぶん）は扉・机・Daily Log・棚・いまごろ（docs/daily.md「章の扉・棚」）。今日の Daily Log は、書いたものが
@@ -2206,7 +2212,7 @@
     const front = day <= U.todayKey() && oneDayLog(), logged = front && (day < U.todayKey() || wroteOn(day));
     const season = seasonCard(day);
     if (season) el.append(season);
-    const log = () => { const main = node(html`<div class="day-main"></div>`); main.append(dailyLog(ym, day)); return main; };
+    const log = () => { const main = KN.keep.box(node(html`<div class="day-main"></div>`)); main.append(dailyLog(ym, day)); return main; };
     if (front) { el.classList.add("is-front"); el.append(todayDesk(day)); if (day < U.todayKey()) el.classList.add("is-past"); if (logged) { el.classList.add("has-log"); el.append(log()); } el.append(shelfOf(day)); }
     else el.append(log());
     const then = imaCard(day);
@@ -2244,11 +2250,15 @@
 
     rendering = true;
     els.searchClear.hidden = !els.search.value;
-    els.body.innerHTML = "";
 
     /* daily は暦を持たない（ノートと同じ）。日は題の小窓と横に払う手で選ぶ。 */
     KN.head.putCal("archive", null);
     paintDayTitle();
+
+    /* 同じ日の組み直しは、いまの紙の中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手はそのまま。 */
+    const slide = daySlide(day), was = sameDay ? els.body.querySelectorAll(".day-slide") : [];
+    if (KN.keep.swap(was.length === 1 ? was[0] : null, slide, [day, diaryBody(), diaryShut()])) { rendering = false; calLater(); return; }
+    els.body.innerHTML = "";
 
     /* 暦から下は、**白い紙**の上に乗ります（やることと同じ組み）。角の丸い
        一枚と上の掴み手が「ここから下は別の層」と言っていて、線を一本も
@@ -2264,7 +2274,7 @@
        あいだ、隣の日の紙が指のぶんだけ入ってきます。 */
     const car = node(html`<div class="day-car"><div class="day-track"></div></div>`);
     const track = car.querySelector(".day-track");
-    track.append(daySlide(focusDay()));
+    track.append(slide);
     sheet.append(car);
     /* 指を受けるのは紙ぜんぶ（中身の下の空白からも払えるように）。 */
     wireDaySwipe(car, track, sheet);

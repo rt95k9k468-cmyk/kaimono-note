@@ -332,6 +332,7 @@
     renderMeals(slide.querySelector(".js-meals"), card, { peek });
     renderGraph(slide.querySelector(".js-trend-card"), opts && opts.chartEl, sum);
     if (peek) slide.inert = true;
+    [slide, ...slide.querySelectorAll(":scope > div, .hl-body-in, .hl-mets, .hl-sub, .hl-meals-in, .hl-list, .js-slots")].forEach((x) => KN.keep.box(x));
     return slide;
   }
 
@@ -406,9 +407,6 @@
     // 上の枠はその日の話、下の「目標」はいまの話。
     const sum = D.weightSummary(win, day);
 
-    /* 日付は暦と、その日の紙の見出しが持っています。題の下でもう一度
-       言う必要はありません（「さがす」の結果だけは、ここに出します）。 */
-    els.body.innerHTML = "";
     /* その日の話は、一枚の紙にまとめます。からだ・食事・体重は
        別々の話ではなく、同じ一日の三つの面なので——横に払って日を
        めくるときも、三つが**一緒に**流れたほうが「日が変わった」と読めます。
@@ -419,12 +417,7 @@
        の面を持っていて、その上にもう一枚白を敷くと、面が二重になります。
        出すのは掴み手だけ。**下へ引けば暦が月ぜんぶまで開き**、掴み手から
        上へ押せば週へ戻ります。 */
-    const sheet = node(html`
-      <div class="tl-sheet is-bare"></div>
-    `);
-    els.body.append(sheet);
-
-    sheet.append(node(html`
+    const diet = node(html`
       <div class="diet">
         ${/* 並べておくのは、いま見ている日の一枚だけ。隣の二枚は、横に
               払うと決まった瞬間に day-swipe.js がその場で組みます——
@@ -437,31 +430,38 @@
           <div class="js-insight"></div>
         </section>
       </div>
-    `));
+    `);
 
     /* 並べておくのは、いま見ている日の一枚だけです。隣の二枚は、横に
        払うと決まった瞬間に day-swipe.js が組みます（下の slide）。 */
-    const track = els.body.querySelector(".js-track");
+    const track = diet.querySelector(".js-track");
+    [diet, diet.firstElementChild, track].forEach((x) => KN.keep.box(x));
     /* まだ来ていない日は、見るだけ（隣の日を覗くときと同じ、押せない紙）。
        見ている日は全タブで一つなので、やることで来週を見たまま移って
        くると、ここにその日が来ます（docs/shared-header.md）。 */
     track.append(buildDaySlide(day, { peek: day > U.todayKey(), card, sum, chartEl: chart() }));
-    /* 日が替わったら、棒・帯・線を描き直す（払った・暦で選んだ。保存の組み直しでは動かない。RM） */
-    if (laidDay && laidDay !== day) KN.motion.arrive(track.firstElementChild);
-    laidDay = day;
 
     /* 「気づいたこと」は、出すと決めた人にだけ出します（設定 → ダイエット）。
        出さないなら、この紙自体を置きません（中身が無い枠が浮くので）。 */
     const showInsight = store.get().settings.showInsight === true;
-    const lookCard = els.body.querySelector(".diet-look");
-    if (showInsight) renderInsight(els.body.querySelector(".js-insight"));
-    else if (lookCard) lookCard.remove();
+    if (showInsight) renderInsight(diet.querySelector(".js-insight"));
+    else diet.querySelector(".diet-look").remove();
+
+    /* 同じ日の組み直しは、いまの紙の中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手はそのまま。 */
+    const prev = laidDay === day && els.body.querySelector(":scope > .tl-sheet > .diet");
+    if (KN.keep.swap(prev && prev.querySelectorAll(".day-slide").length === 1 ? prev : null, diet, day)) { placeRing(true); putKbRoom(); return; }
+    const sheet = node(html`<div class="tl-sheet is-bare"></div>`);
+    sheet.append(diet);
+    els.body.replaceChildren(sheet);
+    /* 日が替わったら、棒・帯・線を描き直す（払った・暦で選んだ。保存の組み直しでは動かない。RM） */
+    if (laidDay && laidDay !== day) KN.motion.arrive(track.firstElementChild);
+    laidDay = day;
 
     /* その日の紙は、横に払えば日をめくれます。カレンダーまで手を
        伸ばさずに、昨日・一昨日と辿れるように。仕掛けは day-swipe.js が
        持ちます——やること・daily と同じ一つを分け合っています。 */
     KN.daySwipe.wire({
-      viewport: els.body.querySelector(".js-carousel"),
+      viewport: diet.querySelector(".js-carousel"),
       track,
       /* 指を受けるのは紙ぜんぶ（「気づいたこと」や下の空白からも払える）。 */
       surface: sheet,
@@ -761,7 +761,7 @@
       </span>
     `);
     if (from != null) sec.querySelector(".diet-hero-value b").dataset.from = from;
-    host.addEventListener("click", () => openWeightSheet(card.weight, card.day));
+    KN.keep.copy(host, card.day, card.weight).addEventListener("click", () => openWeightSheet(card.weight, card.day));
     KN.ui.pressMenu(host, () => menus().weight(card));
     host.append(sec);
   }
@@ -816,7 +816,7 @@
         </span>` : ""}
       </span>
     `);
-    host.addEventListener("click", () => openMealMemoSheet(card.day));
+    KN.keep.row(host, card.day).addEventListener("click", () => openMealMemoSheet(card.day));
     KN.ui.pressMenu(host, () => menus().meals(card.day));
     host.append(sec);
   }
@@ -879,7 +879,7 @@
     /* 線の無いグラフに凡例は要りません（目標の札は残す）。印の無い期間に「飲んだ日」も。 */
     if (drawn.classList.contains("diet-empty")) sec.querySelectorAll(".diet-legend-item").forEach((e) => e.remove());
     else if (!drawn.dataset.marks) sec.querySelector(".js-leg-beer").remove();
-    host.append(sec);
+    host.append(KN.keep.copy(sec, drawn._read));
   }
 
   /** 推移の図をなぞって読む（iPhone の「ヘルスケア」「株価」と同じ）：横へ動かすか指を止めると、題の場所にいちばん近い日の値が出て、
@@ -902,6 +902,7 @@
       box.style.translate = `${Math.max(0, Math.min(r.width - w, p.x * r.width - w / 2)).toFixed(1)}px 0`;
       sec.classList.add("is-reading");
     };
+    KN.keep.loose(tip, "*");
     plot.dataset.scrub = "";                     // 日をめくる払い・戻る払いに取らせない（KN.motion.SCRUB）
     plot.append(tip);
     plot.addEventListener("pointerdown", (e) => {
@@ -1859,7 +1860,7 @@
       </div>
     `);
     sec.querySelectorAll(".js-cell").forEach((c) => {
-      c.addEventListener("click", () => {
+      KN.keep.row(c, card.day).addEventListener("click", () => {
         if (c.dataset.type === "drink") { openDrinkSheet(card.day); return; }
         openBodySheet(card.day, c.dataset.type);   // 歩数・総消費・睡眠それぞれの紙
       });
@@ -1868,7 +1869,7 @@
         : menus().body(card.day, met.type, c.classList.contains("is-blank") ? "" : `${met.label} ${val.textContent.replace(/\s+/g, " ").trim()}`)));
     });
     const f = sec.querySelector(".js-fresh");
-    if (f) f.addEventListener("click", askForFresh);
+    if (f) KN.keep.row(f).addEventListener("click", askForFresh);
     host.append(sec);
   }
 
@@ -2528,6 +2529,7 @@
     `);
 
     buildSlotBoxes(sec.querySelector(".js-slots"), card.day, st, { peek });
+    KN.keep.row(sec.querySelector(".diet-memo"), card.day, peek);
 
     sec.querySelector(".js-ai-prompt").addEventListener("click", () => copyAiPrompt(card.day));
     sec.querySelector(".js-ai-paste").addEventListener("click", () => pasteAiResult(card.day));
@@ -2628,7 +2630,7 @@
       });
       KN.ui.pressMenu(row, () => menus().slot(day, sl));
     }
-    return row;
+    return KN.keep.row(row, day, tappable);
   }
 
   /* 枠を押したら、**その枠がその場で書く欄になります**（シートは開かない。
