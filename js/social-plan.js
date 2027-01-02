@@ -1,7 +1,7 @@
 /* social の行事の紙に書くもの（docs/social/screen.md「行事の紙」・data.md「行事の紙に書くもの」）：担当・だれに×額・渡す日・メモ。
    担当・メモ・渡す日は棚 playbooks（鍵＝カード|対象。準備と同じ一件なので来年も引き継ぐ）、額は贈り物の記録（渡す前は planned・丸で given）。
    前回・目安・去年の相手は引くだけで、触るまで書かない（写さず引く）。
-   お年玉は、この紙・帰省の紙（tripPart）・ひとこと（fromWord）が同じ贈り物の記録を読み書きする。 */
+   お年玉は、この紙・帰省の紙（tripPart）・ひとこと（fromWord）が同じ贈り物の記録を読み書きする。わが子がもらった分（takenOf）も同じ一枚に並べる。 */
 (function () {
   "use strict";
 
@@ -21,6 +21,11 @@
   const TOSHI = "annual.otoshidama", OTOSHI = "お年玉", gap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 864e5;
   /** 贈り物の日が、どの年の行事のぶんか。12月に渡すお年玉は、次の元日のぶん。 */
   const yearOf = (occ, d) => +d.slice(0, 4) + (occ === OTOSHI && d.slice(5, 7) === "12" ? 1 : 0);
+
+  const isToshi = (s) => s.cardId === TOSHI, has = (p, ...rs) => rs.some((r) => (p.roles || []).includes(r)), OURS = ["self", "spouse", "child"];
+  /** お年玉を書く季節（準備の始まる12/11から1月いっぱい）の年。ほかの時季は null。 */
+  const toshiNow = (d = KN.util.todayKey()) => (d.slice(5) >= "12-11" || d.slice(5, 7) === "01" ? yearOf(OTOSHI, d) : null);
+  const kidsOf = () => KN.socialKids.kidsOf(L().list("people"));
 
   /* ---------------- 渡す日（予定とつなぐ） ---------------- */
 
@@ -76,9 +81,9 @@
   const oldOf = (t) => (t.toshidama || []).filter((r) => r && r.personId && +r.amount > 0).map((r) => ({ id: r.personId, amount: +r.amount, y: tripYear(t) }));
 
   /** 並べる行：{ key, personIds, householdId, g 記録か null, hint 記録が無くても出す行, last 前回, rate 目安, wrote 帰省の紙に前に書いた額 }。
-      記録の無い行は、この2年にその行事であげた相手と、お年玉なら金額の目安のある子。並びは家族の順（記録しても動かさない）。
+      記録の無い行は、この2年にその行事であげた相手と、お年玉なら親戚の子・金額の目安のある子、紙で足した相手（extra）。並びは家族の順（記録しても動かさない）。
       c は引く棚（提案の計算は、渡された一覧だけで数える）。 */
-  function linesOf(s, c) {
+  function linesOf(s, c, extra = []) {
     const of = (k) => (c ? c[k] || [] : L().list(k)).filter((x) => x && !x.deletedAt), G0 = of("gifts");
     const occ = occasionOf(s), y = +when(s).slice(0, 4), P = of("people").filter((p) => !p.deathDate).sort(S().byFamily), at = new Map(P.map((p, i) => [p.id, i]));
     const past = G0.filter((g) => g.direction === "given" && g.occasion === occ && isDay(g.date) && yearOf(occ, g.date) < y).sort((a, b) => b.date.localeCompare(a.date));
@@ -101,6 +106,9 @@
       }
       for (const o of old) if (o.y <= y && o.y >= y - 2) hint({ personIds: [o.id], householdId: P[at.get(o.id)].householdId || null });
       if (occ === OTOSHI && rates.length) for (const p of P) if (V().schoolText(p, when(s)) && rateOf({ personIds: [p.id] })) hint({ personIds: [p.id], householdId: p.householdId || null });
+      const me = X.G.self, near = (p) => { const k = V().relKey(P, me.id, p.id, X.G); return !!k && k.split(".").length <= 4 && (p.birthDate ? !!V().schoolText(p, when(s)) : /(^|\.)sibling\.child$/.test(k)); };
+      if (occ === OTOSHI && me) for (const p of P) if (!has(p, ...OURS) && near(p)) hint({ personIds: [p.id], householdId: p.householdId || null });
+      extra.forEach(hint);
     }
     for (const x of rows) x.hint = hints.has(keyOf(x));
     for (const w of hints.values()) if (isMany(s) ? !(w.personIds.length ? w.personIds.some((i) => took.has(i)) : took.has(keyOf(w))) : !rows.length) rows.push({ ...w, g: null, hint: true });
@@ -108,6 +116,40 @@
     return rows.map((x) => ({ ...x, key: keyOf(x), last: lastOf(x), rate: rateOf(x), wrote: (oldAt(x, (n) => n === y) || {}).amount || null, who: x.personIds.map((i) => P[at.get(i)] || L().get("people", i)).filter(Boolean) }))
       .sort((a, b) => rank(a) - rank(b) || String((a.g || {}).createdAt || "").localeCompare(String((b.g || {}).createdAt || "")));
   }
+  /** わが子がもらったお年玉の行（形は linesOf と同じ）。記録の無い行は、この2年にくれた人と、近い親戚の家（家の無い人は本人）、紙で足した相手。
+      だれ宛てか書いていない記録は、子が一人ならその子の分に数える（二度書かせない）。 */
+  function takenOf(s, kid, extra = []) {
+    const y = +when(s).slice(0, 4), P = L().list("people").filter((p) => !p.deathDate).sort(S().byFamily), at = new Map(P.map((p, i) => [p.id, i])), X = V().graph(P), one = kidsOf().length === 1;
+    const yr = (g) => yearOf(OTOSHI, isDay(g.date) ? g.date : KN.util.dayKey(new Date(g.createdAt))), mine = X.self && X.self.householdId;
+    const all = L().list("gifts").filter((g) => g.direction === "received" && g.occasion === OTOSHI && (g.childId ? g.childId === kid.id : one)).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const rows = all.filter((g) => yr(g) === y).map((g) => ({ g, personIds: g.personIds || [], householdId: g.householdId || null })), past = all.filter((g) => yr(g) < y);
+    const homeOf = (w) => w.householdId || (w.personIds.map((i) => (P[at.get(i)] || {}).householdId).find(Boolean) || null), hints = new Map();
+    /* 同じ相手か：人が重なるか、片方が家ぐるみで同じ家。 */
+    const same = (a, b) => a.personIds.some((i) => b.personIds.includes(i)) || (!(a.personIds.length && b.personIds.length) && !!homeOf(a) && homeOf(a) === homeOf(b));
+    const hint = (w) => { if ((w.personIds.length || (w.householdId && L().get("households", w.householdId))) && ![...hints.values()].some((v) => same(v, w))) hints.set(keyOf(w), w); };
+    extra.forEach(hint);
+    for (const g of past) if (yr(g) >= y - 2) hint({ personIds: (g.personIds || []).filter((i) => at.has(i)), householdId: g.householdId || null });
+    for (const p of P) {
+      const k = V().relKey(P, kid.id, p.id, X);
+      if (has(p, ...OURS) || (mine && p.householdId === mine) || (k ? k.split(".").length > 3 || /child$/.test(k) : !V().kinNamed(p))) continue;
+      const h = p.householdId || null;
+      if (!h) hint({ personIds: [p.id], householdId: null });
+      else if (![...rows, ...hints.values()].some((v) => homeOf(v) === h)) hint({ personIds: [], householdId: h });
+    }
+    const got = rows.slice(), rank = (x) => (x.personIds.length ? at.get(x.personIds[0]) ?? P.length : Math.min(P.length, ...P.filter((p) => p.householdId === x.householdId).map((p) => at.get(p.id))));
+    for (const w of hints.values()) if (!got.some((x) => same(x, w))) rows.push({ ...w, g: null });
+    return rows.map((x) => ({ ...x, hint: true, key: keyOf(x), last: past.find((g) => keyOf(g) === keyOf(x)) || null, rate: null, wrote: null, who: x.personIds.map((i) => P[at.get(i)] || L().get("people", i)).filter(Boolean) }))
+      .sort((a, b) => rank(a) - rank(b) || String((a.g || {}).createdAt || "").localeCompare(String((b.g || {}).createdAt || "")));
+  }
+  /** もらった一件を書く（贈り物の紙で入れたのと同じ形）。日は今日、行事と年が違えば行事の日。 */
+  function addGot(s, kid, x, amount) {
+    const t = KN.util.todayKey(), homes = [...new Set(x.who.map((p) => p.householdId || null))];
+    return L().add("gifts", S().withFollow({ direction: "received", date: yearOf(OTOSHI, t) === +when(s).slice(0, 4) ? t : when(s), personIds: x.personIds, householdId: homes.length === 1 ? homes[0] : x.householdId,
+      item: "", amount, occasion: OTOSHI, nameOn: "child", childId: kid.id, wallet: "shared", thanks: "none", memo: "", url: "" }));
+  }
+  /** ひとことの「◯◯からお年玉」は、子が一人ならその子の物に。 */
+  const forKid = (g) => { const ks = g.direction === "received" && g.occasion === OTOSHI && !g.childId ? kidsOf() : []; return ks.length === 1 ? { nameOn: "child", childId: ks[0].id } : {}; };
+
   /** お年玉の札の済：紙に並ぶ全員（薄い行も）に渡したか。印は書かないので、丸を外せば戻る。c は linesOf と同じ。 */
   function everyGiven(s, c) {
     if (s.cardId !== TOSHI || !(c ? c.gifts || [] : L().list("gifts")).some((g) => g.direction === "given" && belongs(s, g, null))) return false;
@@ -130,12 +172,16 @@
   /** 人数・合計・新札の字（額を書いた記録だけ）：[「3人」, 「¥8,000」, 「新札 …」]。無ければ空。 */
   function totalOf(xs, occ) {
     const got = xs.filter((x) => x.g && typeof x.g.amount === "number" && x.g.amount > 0), b = KN.socialTies.billsOf(got.filter((x) => !x.g.item).map((x) => x.g.amount));
-    return !got.length ? [] : [`${got.length}${got.every((x) => x.who.length) ? "人" : "件"}`, yen(got.reduce((n, x) => n + x.g.amount, 0)), /お年玉|入園入学/.test(occ) && b.text && `新札 ${b.text}`].filter(Boolean);
+    return !got.length ? [] : [`${got.length}${got.every((x) => x.who.length) ? "人" : "件"}`, yen(got.reduce((n, x) => n + x.g.amount, 0)), !xs.some((x) => x.g && x.g.direction === "received") && /お年玉|入園入学/.test(occ) && b.text && `新札 ${b.text}`].filter(Boolean);
   }
 
-  /** だれに×額：名（押すと贈り物の紙）・額（その場で）・丸（渡した）。下に ＋追加 と 人数・合計・新札。{ el, paint, flush }。 */
-  function giveList(s) {
-    const many = isMany(s), occ = occasionOf(s), el = node(html`<div class="sc-prep sc-give"><ul class="sc-steps"></ul><button type="button" class="chip js-add">${icon("plus")}追加</button><p class="sc-hint js-sum" hidden></p></div>`);
+  /* よくある額（お年玉。打つ欄の下に出て、押すと入って次の欄へ）。 */
+  const YENS = [[1000, "1千"], [2000, "2千"], [3000, "3千"], [5000, "5千"], [10000, "1万"]];
+
+  /** だれに×額：名（押すと贈り物の紙）・額（その場で）・丸（渡した）。下に ＋追加 と 人数・合計・新札。{ el, paint, flush }。
+      kid を渡せば、その子がもらったお年玉（だれから×額。丸＝もらった）。 */
+  function giveList(s, kid) {
+    const many = isMany(s), occ = occasionOf(s), toshi = isToshi(s), extra = [], made = new Set(), lines = () => (kid ? takenOf(s, kid, extra) : linesOf(s, null, extra)), el = node(html`<div class="sc-prep sc-give"><ul class="sc-steps"></ul><button type="button" class="chip js-add">${icon("plus")}追加</button><p class="sc-hint js-sum" hidden></p></div>`);
     const ul = el.firstElementChild, sumEl = el.querySelector(".js-sum");
     let xs = [], busy = false;
     const mine = (fn) => { busy = true; try { return fn(); } finally { busy = false; } };
@@ -151,8 +197,8 @@
       sumEl.textContent = got.join("・");
     };
     function paintRow(x) {
-      const on = !!x.g && x.g.direction === "given", f = faintOf(x), i = x.li.querySelector(".js-yen"), c = x.li.querySelector(".check"), sub = subOf(x);
-      x.li.classList.toggle("is-done", on);
+      const on = !!x.g && (!!kid || x.g.direction === "given"), f = faintOf(x), i = x.li.querySelector(".js-yen"), c = x.li.querySelector(".check"), sub = subOf(x);
+      x.li.classList.toggle("is-done", on && !toshi);   // お年玉は読み返す控えなので、線を引かない
       c.setAttribute("aria-checked", String(on));
       x.li.querySelector(".sc-row-text").textContent = titleOf(x);
       x.li.querySelector(".sc-row-when").textContent = sub;
@@ -165,9 +211,13 @@
       const g = x.g;
       if (n === (g && typeof g.amount === "number" ? g.amount : null)) return;
       mine(() => {
-        if (g && n == null && x.hint && g.direction === "planned" && !g.item && !g.memo) { L().remove("gifts", g.id); x.g = null; }
+        if (g && n == null && x.hint && (g.direction === "planned" || made.has(g.id)) && !g.item && !g.memo) { L().remove("gifts", g.id); x.g = null; }
         else if (g) x.g = L().update("gifts", g.id, { amount: n });
-        else x.g = addGift(s, x, { amount: n });
+        else {
+          /* お年玉は、渡す日が来ていれば額を書いた＝渡した（贈り物の紙・ひとことと同じ）。 */
+          x.g = kid ? addGot(s, kid, x, n) : addGift(s, x, { amount: n, ...(toshi && dayOf(s) <= KN.util.todayKey() ? { direction: "given", date: gaveOn(s) } : {}) });
+          made.add(x.g.id);
+        }
       });
       x.born = false;
       paintSum();
@@ -185,6 +235,14 @@
     function tick(x) {
       commit(x);
       const g = x.g, f = faintOf(x), on = !!g && g.direction === "given";
+      if (kid) {
+        if (g) { untake(x); return; }
+        if (f == null) { x.li.querySelector(".js-yen").focus(); return; }
+        put(x, f);
+        KN.motion.fire("check");
+        paintRow(x);
+        return;
+      }
       mine(() => {
         if (on && x.born) { L().remove("gifts", g.id); x.g = null; x.born = false; }
         else if (on) x.g = L().update("gifts", g.id, { direction: "planned", date: dayOf(s) });
@@ -197,13 +255,46 @@
       if (!on) KN.motion.fire("check");
       paintRow(x); paintSum();
     }
+    /** もらった丸を外す：額だけの記録は消す（元に戻せる）。品物・お礼などを書いた物は、贈り物の紙で。 */
+    function untake(x) {
+      const g = x.g;
+      if (g.item || g.memo || g.use || g.meetId || (g.thanks && g.thanks !== "none")) { S().giftSheet(g.id); return; }
+      mine(() => L().remove("gifts", g.id));
+      x.g = null;
+      paintRow(x); paintSum();
+      if (!made.has(g.id)) KN.ui.toast("削除しました", { action: { label: "元に戻す", onClick: () => L().restore("gifts", g.id) } });
+    }
+    /** 次の額の欄へ（お年玉は あげた の最後から もらった へ続く）。無ければ離れる。 */
+    function onward(i) {
+      const all = [...((toshi && el.closest(".sc-plan")) || ul).querySelectorAll(".js-yen")], next = all[all.indexOf(i) + 1];
+      if (next) next.focus(); else i.blur();
+    }
+    /** よくある額の札を、打っている行の下へ（一つを使い回す）。押しても欄はカーソルを持ったまま。 */
+    function offer(x, i) {
+      const was = (el.closest(".sc-plan") || el).querySelector(".sc-yens");
+      if (was && was.parentElement === x.li) return;
+      if (was) { delete was.parentElement.dataset.see; was.remove(); }
+      const w = node(html`<div class="sc-yens">${YENS.map(([n, l]) => html`<button type="button" class="chip" data-yen="${String(n)}">${l}</button>`)}</div>`);
+      w.addEventListener("pointerdown", (e) => e.preventDefault());
+      w.addEventListener("mousedown", (e) => e.preventDefault());
+      w.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-yen]");
+        if (!b) return;
+        KN.motion.fire("select");
+        clearTimeout(x.timer); x.typed = false;
+        put(x, +b.dataset.yen);
+        onward(i); paintRow(x);
+      });
+      x.li.append(w);
+      x.li.dataset.see = "";
+    }
     function build(x) {
       x.li = node(html`<li class="sc-step-row sc-prep-row" data-key="${x.key}"><button type="button" class="sc-prep-hit"><span class="sc-row-text"></span><span class="sc-row-when"></span></button>
-        <input class="input js-yen" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${nameOf(x)} 金額"><button type="button" class="check" role="checkbox" aria-label="${nameOf(x)} 渡した">${icon("check")}</button></li>`);
+        <input class="input js-yen" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-label="${nameOf(x)} 金額"><button type="button" class="check" role="checkbox" aria-label="${nameOf(x)} ${kid ? "もらった" : "渡した"}">${icon("check")}</button></li>`);
       const i = x.li.querySelector(".js-yen");
-      x.li.querySelector(".sc-prep-hit").addEventListener("click", () => { commit(x); if (x.g) S().giftSheet(x.g.id); else S().giftSheet(null, presetOf(s, x)); });
+      x.li.querySelector(".sc-prep-hit").addEventListener("click", () => { commit(x); if (x.g) S().giftSheet(x.g.id); else S().giftSheet(null, kid ? gotPreset(x) : presetOf(s, x)); });
       x.li.querySelector(".check").addEventListener("click", () => tick(x));
-      i.addEventListener("focus", () => { const n = x.g && typeof x.g.amount === "number" ? x.g.amount : faintOf(x); i.value = n == null ? "" : String(n); i.select(); });
+      i.addEventListener("focus", () => { const n = x.g && typeof x.g.amount === "number" ? x.g.amount : faintOf(x); i.value = n == null ? "" : String(n); i.select(); if (toshi) offer(x, i); });
       /* 打つそばから書く（紙を閉じずにアプリを離れても残る）。空にした途中では消さない。 */
       i.addEventListener("input", () => { x.typed = true; clearTimeout(x.timer); x.timer = setTimeout(() => { const n = S().parseYen(i.value); if (n) put(x, n); }, 500); });
       i.addEventListener("blur", () => { commit(x); setTimeout(() => { if (ul.isConnected && document.activeElement !== i) paintRow(x); }, 0); });
@@ -213,8 +304,7 @@
         e.preventDefault();
         x.typed = true;
         commit(x);
-        const all = [...ul.querySelectorAll(".js-yen")], next = all[all.indexOf(i) + 1];
-        if (next) next.focus(); else i.blur();
+        onward(i);
       });
       paintRow(x);
       return x.li;
@@ -223,7 +313,7 @@
     const markOf = (list) => JSON.stringify(list.map((x) => [x.key, x.g && [x.g.id, x.g.direction, x.g.amount, x.g.item], x.last && [x.last.id, x.last.amount], x.rate, x.wrote, x.who.map((p) => p.displayName)]));
     function paint() {
       if (busy || ul.contains(document.activeElement)) return;
-      const now = linesOf(s), born = new Set(xs.filter((x) => x.born && x.g).map((x) => x.g.id));
+      const now = lines(), born = new Set(xs.filter((x) => x.born && x.g).map((x) => x.g.id));
       if (xs.length && markOf(now) === markOf(xs)) return;
       xs = now;
       for (const x of xs) x.born = !!x.g && born.has(x.g.id);
@@ -231,7 +321,17 @@
       paintSum();
     }
     paint();
-    el.querySelector(".js-add").addEventListener("click", () => S().giftSheet(null, { ...presetOf(s), ...(many ? { personIds: [], householdId: null } : {}) }));
+    const gotPreset = (x) => ({ direction: "received", occasion: OTOSHI, nameOn: "child", childId: kid.id, personIds: x.personIds, householdId: x.householdId });
+    /** お年玉の ＋追加：顔から何人でも選ぶと行が並び、額だけ打てばよい。 */
+    function choose() {
+      const ids = new Set(), ours = (V().graph(L().list("people")).self || {}).householdId, took = new Set([ours, ...xs.flatMap((x) => (x.personIds.length ? x.personIds : [x.householdId]))]), only = new Set([...L().list("people").filter((p) => !has(p, ...OURS)), ...L().list("households")].map((r) => r.id).filter((i) => !took.has(i)));
+      let home = null;
+      KN.socialWho.pick(node(html`<div></div>`), { ids, only, title: kid ? "だれから" : "だれに", add: (it) => only.add(it.rec.id), ...(kid ? { home: { get: () => home, set: (v) => { home = v; } } } : {}), done: () => {
+        extra.push(...[...ids].map((i) => ({ personIds: [i], householdId: (L().get("people", i) || {}).householdId || null })), ...(home && !ids.size ? [{ personIds: [], householdId: home }] : []));
+        paint();
+      } }).all();
+    }
+    el.querySelector(".js-add").addEventListener("click", () => (toshi ? choose() : S().giftSheet(null, { ...presetOf(s), ...(many ? { personIds: [], householdId: null } : {}) })));
     return { el, paint, flush: () => xs.forEach(commit) };
   }
 
@@ -367,5 +467,5 @@
     return { el, flush };
   }
 
-  KN.socialPlan = { occasionOf, isMany, presetOf, gaveOn, carried, giveList, dayList, ownerChips, memoField, linesOf, giftsOf, meetOf, everyGiven, tripPart, fromWord };
+  KN.socialPlan = { toshiNow, toshiOf, kidsOf, forKid, isToshi, takenOf, occasionOf, isMany, presetOf, gaveOn, carried, giveList, dayList, ownerChips, memoField, linesOf, giftsOf, meetOf, everyGiven, tripPart, fromWord };
 })();

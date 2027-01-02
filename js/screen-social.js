@@ -691,6 +691,19 @@
     const live = (make) => { const box = node(html`<div></div>`), paint = () => { const now = node(html`<div></div>`); now.append(...make()); if (now.innerHTML !== KN.feel.bare(box)) box.replaceChildren(...now.childNodes); }; paint(); lively.push(paint); return box; };
     const drawn = (label, make) => part(label, [live(make)]);
     who("相手", [(s.personId && P.find((p) => p.id === s.personId)) || (s.householdId && L().get("households", s.householdId))].filter(Boolean));
+    /* だれに×額と渡す日。お年玉は額が主役なので紙の頭に、わが子がもらった分と並べて（一枚で両方書ける）。 */
+    const gives = !s.giftId && date && Pl.occasionOf(s), money = () => {
+      const on = Pl.dayList(s), toshi = Pl.isToshi(s), kids = toshi ? Pl.kidsOf() : [], lists = [Pl.giveList(s), ...kids.map((k) => Pl.giveList(s, k))];
+      lists.forEach((x, i) => part(i ? `もらった${kids.length > 1 ? `・${kids[i - 1].displayName || "子ども"}` : ""}` : toshi ? (date > today ? "あげる" : "あげた") : Pl.isMany(s) ? "だれに" : "贈り物", [x.el]));
+      part("渡す日", [on.el]);
+      lively.push(...lists.map((x) => x.paint), on.paint);
+      /* お年玉は全員に渡したら済：頭の字もその場で。 */
+      const cap = hero.querySelector(".hero-cap"), hand = s.status === "done" && !s.paidBy, all = () => hand || Pl.everyGiven(s);
+      let on0 = all();
+      lively.push(() => { const now = all(); if (now !== on0) { on0 = now; cap.replaceChildren(...planHead(s, date, "", stOf(s, now, today)).hero.querySelector(".hero-cap").childNodes); } });
+      ends.push(...lists.map((x) => x.flush));
+    };
+    if (gives && Pl.isToshi(s)) money();
     if (s.key) part("担当", [Pl.ownerChips(s, OWNERS)], "is-wrap");
     /* 日時：daily に入れた一件。まだなら入れる口（お礼・行事をいつするか）。 */
     if (s.key && !KN.store.replica()) drawn("日時", () => { const li = KN.socialTodo.rowOfTie(s);
@@ -702,17 +715,7 @@
     const add = (label, go) => { const b = node(html`<button type="button" class="chip js-add">${icon("plus")}${label}</button>`); b.addEventListener("click", go); return b; };
     for (const x of [KN.socialKids.careBlock(s), KN.socialKids.basisBlock(s, () => h.close())]) if (x) body.append(x);
     if (s.giftId) drawn("贈り物", () => { const gs = (s.giftIds || [s.giftId]).map((id) => L().get("gifts", id)).filter((g) => g && !g.deletedAt); return gs.length ? [rowsOf(gs.map((g) => KN.socialLog.giftRow(g)))] : []; });
-    else if (date && Pl.occasionOf(s)) {
-      const give = Pl.giveList(s), on = Pl.dayList(s);
-      part(Pl.isMany(s) ? "だれに" : "贈り物", [give.el]);
-      part("渡す日", [on.el]);
-      lively.push(give.paint, on.paint);
-      /* お年玉は全員に渡したら済：頭の字もその場で。 */
-      const cap = hero.querySelector(".hero-cap"), hand = s.status === "done" && !s.paidBy, all = () => hand || Pl.everyGiven(s);
-      let on0 = all();
-      lively.push(() => { const now = all(); if (now !== on0) { on0 = now; cap.replaceChildren(...planHead(s, date, "", stOf(s, now, today)).hero.querySelector(".hero-cap").childNodes); } });
-      ends.push(give.flush);
-    }
+    else if (gives && !Pl.isToshi(s)) money();
     if (/kisei/.test(s.cardId || "") && date) drawn("帰省・旅行", () => { const T = KN.socialTies, near = tripsNear(s);
       return near.length ? [rowsOf(near.map((t) => F().row({ title: t.name || "帰省", sub: tripSay(t), go: () => T.tripSheet(t.id) })))] : [add("追加", () => T.tripSheet(null, { start: date }))]; });
     if (s.status === "done" && s.recId && !writeOf(s)) {

@@ -1,7 +1,7 @@
 /* social タブ（docs/social/screen.md・docs/social/data.md）。組ごとに自分で開き、ほかの組に頼らない——同時に回す
    （KN_LANES 本ずつ。既定 3）。一組だけなら `node tests/social.js 記録`。字は架空だけ（個人データを置かない）。
    組：土台（棚・札・＋・設定・読み直し）／人（人と家・関係・グループ・頁・はじめの準備）／贈り物／提案（計算・これから・カレンダー・daily・年賀状）／週と月（daily に重ねる帯・同じ行事は一つ）／
-   記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／用事（social に切り替えた やること）／家にまとめる（同じ家？・親は？・家の紙の家の人）／用事をまとめる（social で書いた用事・題から読む・形を替える・記録する）／準備と日時（daily に出る準備・日時を決める・時刻の知らせ）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
+   記録（会う・会った・近況・帰省・やること・連絡先・相談と決めたこと）／用事（social に切り替えた やること）／家にまとめる（同じ家？・親は？・家の紙の家の人）／お年玉（あげた・もらったの一枚）／用事をまとめる（social で書いた用事・題から読む・形を替える・記録する）／準備と日時（daily に出る準備・日時を決める・時刻の知らせ）／同じ人（足す前の問い・＋の紙・統合と分け直し）／子ども／親戚／AI／出し入れ／払い・案内・広い幅／日を決めて見る組（A0〜A6・道・時刻）。 */
 const { open, checker } = require("./lib");
 const KN_add = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 /* 決め打ちの ms で待たず、画面が落ち着くまで待つ（tests/README.md「試験の罠」：狙いの状態を待つ）。
@@ -250,7 +250,7 @@ part("土台", { at: [2026, 12, 8], motion: true }, async ({ page, t }) => {
   await goFace(page, "people");
   const plus = { label: await page.getAttribute("#dock .js-new", "aria-label") };
   await page.click("#dock .js-new"); await calm(page);
-  plus.tiles = await page.$$eval(".sheet .sc-add-tile", (bs) => bs.map((b) => b.textContent.trim()).join());
+  plus.tiles = await page.$$eval(".sheet .sc-add-tile:not(.is-wide)", (bs) => bs.map((b) => b.textContent.trim()).join());
   t.check("＋はどの面でも同じ一枚：ひとことの欄と、もらった〜人の9つの札", plus.label === "追加" && plus.tiles === "もらった,あげた,会った,予定,やること,帰省・旅行,近況,リスト,人物", JSON.stringify(plus));
   await page.fill(".sheet .sc-add .js-text", "試験のひとこと"); await save(page);
   await goFace(page, "home");
@@ -4543,8 +4543,8 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const yenAt = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .js-yen`, dot = (i) => `.sheet .sc-give .sc-prep-row:nth-child(${i}) .check`;
   await find("annual.otoshidama"); await calm(page);
   const w0 = await see(), l0 = await page.evaluate(() => [...document.querySelectorAll(".sheet .sc-plan > .field > .field-label, .sheet .sc-plan > details > summary")].map((e) => e.textContent.trim()).join());
-  t.check("お年玉の紙：担当・だれに・渡す日・準備・メモ・関連・詳細。去年の子は前回、目安のある子は目安を薄く。書くまで記録しない",
-    l0 === "担当,日時,だれに,渡す日,準備,相談・決定,メモ,関連,詳細" && !(await page.$(".sheet .sheet-ok")) && w0.rows.join("／") === "試験 甥|小2・前回 ¥3,000||¥3,000|false／試験 弟甥|年中・目安 ¥2,000||¥2,000|false／試験 末甥|1歳児・目安 ¥2,000||¥2,000|false" && !w0.sum && (await gifts()).length === 0 && (await book()) === "", JSON.stringify([l0, w0]));
+  t.check("お年玉の紙：額が頭（あげる）・渡す日・担当・準備・メモ・関連・詳細。去年の子は前回、目安のある子は目安を薄く。書くまで記録しない",
+    l0 === "あげる,渡す日,担当,日時,準備,相談・決定,メモ,関連,詳細" && !(await page.$(".sheet .sheet-ok")) && w0.rows.join("／") === "試験 甥|小2・前回 ¥3,000||¥3,000|false／試験 弟甥|年中・目安 ¥2,000||¥2,000|false／試験 末甥|1歳児・目安 ¥2,000||¥2,000|false" && !w0.sum && (await gifts()).length === 0 && (await book()) === "", JSON.stringify([l0, w0]));
   await page.fill(yenAt(1), "5,000"); await page.press(yenAt(1), "Enter"); await page.press(yenAt(2), "Enter"); await page.evaluate(() => document.activeElement.blur()); await calm(page);
   const w1 = await see(), g1 = await gifts();
   t.check("額を打つ・改行で薄い額のまま決める：渡す予定に一件ずつ（行事の日）、人数・合計・新札。触っただけの欄は書かない",
@@ -4561,11 +4561,11 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await page.click('.sheet .act-row:has-text("試験の新年会")'); await calm(page);
   const d1 = [await page.textContent(".sheet [aria-label='渡す日'] .sc-row"), await gifts(), await book()];
   t.check("渡す日：近い予定とつなぐと、贈り物の日と会もそろう（元の予定は変えない）", /試験の新年会.*1\/3.日.・試験の家/.test(d1[0].replace(/\s+/g, "")) && d1[1].every((x) => x.endsWith(",2027-01-03,会")) && /^annual\.otoshidama\|self,,,2027,2$/.test(d1[2]), JSON.stringify(d1));
-  await page.click(".sheet .sc-give .js-add"); await calm(page);
+  await page.click(".sheet .sc-give .sc-prep-row:nth-child(3) .sc-prep-hit"); await calm(page);
   const pre = await page.evaluate(() => { const s = [...document.querySelectorAll(".sheet")].pop(); return [s.querySelector(".js-date").value, s.querySelector(".js-item").value, s.querySelector(".js-occ [aria-pressed=true]").dataset.id].join(); });
-  await pickOne(page, ".sheet .js-who", `[data-id="${ID.c}"]`); await page.fill(".sheet .js-amount", "1000"); await save(page);
+  await page.fill(".sheet .js-amount", "1000"); await save(page);
   const w2 = await see();
-  t.check("＋追加：日は渡す日・品物が空でも額で保存でき、行事の紙へ戻って出る", pre === "2027-01-03,,お年玉" && w2.rows[2] === "試験 末甥|1歳児・目安 ¥2,000|¥1,000|¥2,000|false" && w2.sum.startsWith("3人・¥8,000"), JSON.stringify([pre, w2]));
+  t.check("名を押すと贈り物の紙：相手は入っていて、日は渡す日・品物が空でも額で保存でき、行事の紙へ戻って出る", pre === "2027-01-03,,お年玉" && w2.rows[2] === "試験 末甥|1歳児・目安 ¥2,000|¥1,000|¥2,000|false" && w2.sum.startsWith("3人・¥8,000"), JSON.stringify([pre, w2]));
   await page.fill(yenAt(3), ""); await page.evaluate(() => document.activeElement.blur()); await calm(page);
   const g6 = await gifts();
   await page.click('.sheet .js-own .chip[data-id="spouse"]'); await page.fill(".sheet .js-note", "試験のメモ書き"); await page.fill(yenAt(1), "4000");
@@ -4662,6 +4662,59 @@ part("行事の紙", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const pg = await page.evaluate(() => [...document.querySelectorAll('#screen-social .sc-sheet:not(.sc-ghost) .sc-row[data-kind="gift"]')].map((r) => r.textContent.replace(/\s+/g, "")).join("|"));
   t.check("同じ額が 交際費・人の頁・目安の実績に出る。前回は本人のもの（きょうだいの額を出さない）。実績は渡した日の学齢で",
     one.sum === 10500 && one.last === "3000,0,0" && one.act === "お年玉／小学生の甥:5000+3000|お年玉／未就学の甥:2000+1000" && /¥10,500/.test(ex) && /¥5,000/.test(pg), JSON.stringify([one, ex, pg]));
+});
+
+/* お年玉を、あげた分もわが子がもらった分も一枚で（js/social-plan.js の giveList・takenOf）。過ぎてから書く1月2日に見る。 */
+part("お年玉", { at: [2027, 1, 2] }, async ({ page, t }) => {
+  const ID = await page.evaluate(() => {
+    const L = KN.store.social, H = (n) => L.add("households", { name: n }).id, P = (n, x) => L.add("people", { displayName: n, ...x }).id, to = (id, kind) => ({ relations: [{ toPersonId: id, kind }] });
+    const mine = H("試験の家"), ha = H("試験の姉の家"), hb = H("試験の実家"), hc = H("試験の友の家");
+    const me = P("架空 自分", { roles: ["self"], householdId: mine, birthDate: "1988-04-10" }), kid = P("架空 娘", { roles: ["child"], sex: "female", householdId: mine, birthDate: "2024-02-10" });
+    const pa = P("架空 父", { sex: "male", householdId: hb }), ma = P("架空 母", { sex: "female", householdId: hb });
+    L.update("people", me, { relations: [{ toPersonId: pa, kind: "parent" }, { toPersonId: ma, kind: "parent" }] });
+    const sis = P("試験 姉", { sex: "female", householdId: ha, ...to(me, "sibling") }), a = P("試験 甥", { sex: "male", householdId: ha, birthDate: "2018-06-01", ...to(sis, "parent") }), b = P("試験 姪", { sex: "female", householdId: ha, birthDate: "2021-05-01", ...to(sis, "parent") });
+    const f = P("試験 友", { householdId: hc, tie: "friend" }), g = P("試験 友の子", { householdId: hc, birthDate: "2022-05-01", tie: "friend" });
+    KN.app.showScreen("social"); KN.screens.social.toFace("home");
+    return { kid, pa, ma, a, b, f, g, ha, hb, hc };
+  });
+  await calm(page);
+  const see = () => page.evaluate(() => [...document.querySelectorAll(".sheet .sc-give")].map((g) => `${g.closest(".field").getAttribute("aria-label")}：${[...g.querySelectorAll(".sc-prep-row")].map((r) => [r.querySelector(".sc-row-text").textContent, r.querySelector(".js-yen").value || r.querySelector(".js-yen").placeholder, r.querySelector(".check").getAttribute("aria-checked") === "true" ? "済" : ""].join("|")).join("／")}${g.querySelector(".js-sum").hidden ? "" : `＝${g.querySelector(".js-sum").textContent}`}`));
+  const gifts = () => page.evaluate(() => KN.store.social.list("gifts").map((g) => [g.direction, g.date, (g.personIds || []).map((i) => KN.store.social.get("people", i).displayName).join("+") || KN.store.social.get("households", g.householdId).name, g.amount, g.occasion, g.direction === "received" ? [g.nameOn, KN.store.social.get("people", g.childId).displayName, g.thanks, g.returnPolicy].join("・") : ""].join()).sort());
+  const yen = (n) => page.click(`.sheet .sc-yens [data-yen="${n}"]`), rest = async () => { await page.evaluate(() => document.activeElement.blur()); await calm(page); };
+  await page.click("#dock .js-new"); await calm(page); await page.click('.sheet .sc-add-tile[data-add="toshi"]'); await calm(page);
+  const s0 = await see(), g0 = (await gifts()).length;
+  t.check("＋の「お年玉」から一枚に：記録が無くても親戚の子と、わが子にくれる近い家が並ぶ（友人は出さない・書くまで記録しない）", s0.join("‖") === "あげた：試験 甥|金額|／試験 姪|金額|‖もらった：試験の実家|金額|／試験の姉の家|金額|" && g0 === 0, JSON.stringify([s0, g0]));
+  await page.click(".sheet .sc-give .js-yen >> nth=0"); await yen(5000); await yen(3000); await yen(10000); await page.keyboard.type("7,000"); await page.keyboard.press("Enter"); await rest();
+  const s1 = await see(), g1 = await gifts();
+  t.check("額の札を押すたびに次の人へ、あげた の最後から もらった へ続く。渡す日が来ていれば「あげた」、もらった分はわが子の物（お礼まだ）", s1.join("‖") === "あげた：試験 甥|¥5,000|済／試験 姪|¥3,000|済＝2人・¥8,000・新札 5千円×1・千円×3‖もらった：試験の実家|¥10,000|済／試験の姉の家|¥7,000|済＝2件・¥17,000"
+    && g1.join("／") === "given,2027-01-02,試験 姪,3000,お年玉,／given,2027-01-02,試験 甥,5000,お年玉,／received,2027-01-02,試験の姉の家,7000,お年玉,child・架空 娘・none・notRequired／received,2027-01-02,試験の実家,10000,お年玉,child・架空 娘・none・notRequired", JSON.stringify([s1, g1]));
+  const add = (i) => page.evaluate((n) => document.querySelectorAll(".sheet .sc-give")[n].querySelector(".js-add").click(), i);
+  await add(0); await calm(page);
+  const box = page.locator(".sheet.is-open").last(), had = [await box.locator(`[data-id="${ID.a}"]`).count(), await box.locator(`[data-id="${ID.kid}"]`).count()].join();
+  await box.locator(`[data-id="${ID.g}"]`).click(); await box.locator(`[data-id="${ID.ma}"]`).click(); await box.locator(".js-ok").click(); await calm(page);
+  await add(1); await calm(page);
+  const box2 = page.locator(".sheet.is-open").last(); await box2.locator(`[data-id="${ID.hc}"]`).click(); await box2.locator(".js-ok").click(); await calm(page);
+  const s2 = await see(), g2 = (await gifts()).length;
+  await page.click('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen'); await yen(1000); await rest();
+  const s3 = await see();
+  t.check("＋追加：顔から何人でも選ぶと行が並び、額だけ（並んでいる人とわが家は出さない）。もらったは家ぐるみでも", had === "0,0" && g2 === 4 && /架空 母\|金額\|/.test(s2[0]) && /試験 友の子\|金額\|/.test(s2[0]) && /試験の友の家\|金額\|/.test(s2[1]) && /試験 友の子\|¥1,000\|済/.test(s3[0]), JSON.stringify([had, g2, s2, s3]));
+  const dot = (name) => page.click(`.sheet .sc-prep-row:has-text("${name}") .check`);
+  await dot("試験の姉の家"); await calm(page); const g3 = await gifts();
+  await page.click('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen'); await page.fill('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen', ""); await rest();
+  const g4 = await gifts();
+  t.check("もらった の丸を外すと消え、いま打ったばかりの額は空にすれば無かったことに", g3.length === 4 && !g3.some((x) => /姉の家/.test(x)) && g4.length === 3 && !g4.some((x) => /友の子/.test(x)), JSON.stringify([g3, g4]));
+  await page.evaluate(() => KN.ui.closeSheets()); await calm(page);
+  /* ほかの紙で入れた分も同じ一枚に（二度書かせない）。ひとことの「◯◯からお年玉」はわが子の物に。 */
+  await addBy(page, "架空 父からお年玉 3000円");
+  const own = (await gifts()).find((x) => /架空 父/.test(x));
+  await page.evaluate((id) => KN.store.social.add("gifts", { direction: "received", personIds: [], householdId: id, item: "", amount: 2000, occasion: "お年玉", date: "2027-01-02", nameOn: "couple" }), ID.ha);
+  const next = await page.evaluate(() => { KN.screens.social.suggSheet(KN.socialPlan.toshiOf(2028)); }); await calm(page);
+  const s5 = await see(); await page.evaluate(() => KN.ui.closeSheets()); await calm(page);
+  await page.evaluate(() => { KN.screens.social.suggSheet(KN.socialPlan.toshiOf(2027)); }); await calm(page);
+  const s6 = await see();
+  t.check("ほかの口で入れた分も並ぶ・次の年は前の額が薄く出て、丸を押せばそのまま", /^received,2027-01-02,架空 父,3000,お年玉,child・架空 娘/.test(own || "") && /架空 父\|¥3,000\|済/.test(s6[1]) && /姉の家\|¥2,000\|済/.test(s6[1]) && /甥\|¥5,000\|(／|$)/.test(s5[0]) && /実家\|¥10,000\|(／|$)/.test(s5[1]), JSON.stringify([own, s5, s6, next]));
+  const on = await page.evaluate(() => ["2026-12-10", "2026-12-11", "2027-01-31", "2027-02-01"].map((d) => KN.socialPlan.toshiNow(d)).join());
+  t.check("＋の札は 12/11〜1/31 だけ（暮れは次の年のぶん）", on === ",2027,2027,", on);
 });
 
 part("仕上げ", { at: [2026, 12, 26] }, async ({ page, t }) => {

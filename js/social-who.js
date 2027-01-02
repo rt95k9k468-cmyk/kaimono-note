@@ -110,7 +110,7 @@
       inp.addEventListener("input", paint);
       paint();
       if (o.add) body.append(doRow(addPerson(paint), o.home && doBtn("js-new-home", "家を追加", "plus", () => added("households", (it) => { flipHome(it.id); paint(); }))));
-      h = KN.ui.sheet({ title: typeof o.title === "function" ? o.title() : o.title, content: body, footer: foot, guard: false, cls: "is-who", onClose: paintNear });
+      h = KN.ui.sheet({ title: typeof o.title === "function" ? o.title() : o.title, content: body, footer: foot, guard: false, cls: "is-who", onClose: () => { paintNear(); if (o.done) o.done(); } });
       if (foot) foot.firstChild.addEventListener("click", () => h.close());
       return h;
     }
@@ -125,6 +125,7 @@
       host.replaceChildren(...(put.length ? [gridOf(put, "is-pick")] : []), doRow(ps.length + hs.length > put.length && doBtn("js-all", "すべて見る", "chevron", all), addPerson(paintNear)));
     }
     paintNear();
+    paintNear.all = all;   // 欄を出さず、家ごとの一枚だけを開く紙のために（done は閉じたとき）
     return paintNear;
   }
 

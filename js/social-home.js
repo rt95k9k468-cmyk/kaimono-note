@@ -258,6 +258,12 @@
 
   /** 書いた字を読めたところまで入れて、本物の紙を開く。way は年の無い日の寄せ方（1＝これからのこと・-1＝済んだこと）。 */
   function openAdd(kind, text, pre, also) {
+    /* お年玉（季節だけの札）：書いた字が「◯◯に3000円」と読めれば入れてから、読めなければメモに残して、あげた・もらったの一枚へ。 */
+    if (kind === "toshi") {
+      const w = text && KN.socialPlan.fromWord(/年玉/.test(text) ? text : `お年玉 ${text}`, ctx());
+      if (w && also) also.save(); else if (text && !w && !also) { L().add("inbox", { text }); KN.ui.toast("メモに追加しました"); }
+      return S().suggSheet(KN.socialPlan.toshiOf(KN.socialPlan.toshiNow() || +KN.util.todayKey().slice(0, 4)));
+    }
     const c = ctx(), t = c.today, dir = { received: "もらった", given: "あげた" }[kind], g = text ? V().parseGift(text, { ...c, tag: dir || null }) : null;
     const ids = g && g.personIds.length ? g.personIds : pre.personIds || [], note = text ? T().noteOf(text, c, kind === "meet" || kind === "plan") : "", year = /\d{4}/.test(text || "");
     const on = (way) => { const d = (g && g.dateFound && g.date) || pre.date || null; if (!d || !g || !g.dateFound || year) return d;
@@ -285,7 +291,7 @@
     const body = node(html`
       <div class="sc-add">
         <label class="field">${KN.ui.line("js-text", was, "done", 'placeholder="ひとこと" aria-label="ひとこと"')}</label>
-        <div class="sc-add-grid">${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${F().pic(ico)}<span>${l}</span></button>`)}</div>
+        <div class="sc-add-grid">${KN.socialPlan.toshiNow() ? html`<button type="button" class="sc-add-tile is-wide" data-add="toshi" data-k="gift">${F().pic("coins")}<span>お年玉</span></button>` : ""}${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${F().pic(ico)}<span>${l}</span></button>`)}</div>
       </div>
     `);
     const foot = S().okFoot(memo ? "" : "追加");
@@ -320,7 +326,7 @@
       const g = V().parseGift(text, c), sure = g.personIds.length && !g.unknown.length && !g.ambiguous.length;
       /* 「◯◯さんにみかんをあげた」はきっかけが無くても（その他）。家の子に「薬をあげた」は贈り物でない。 */
       const gave = sure && g.direction === "given" && g.item && !g.personIds.some((i) => (L().get("people", i).roles || []).some((r) => r === "child" || r === "self"));
-      if (g.ok || gave) { const r = L().add("gifts", S().withFollow({ ...g.rec, occasion: g.rec.occasion || "その他" })); return done("贈り物に追加しました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
+      if (g.ok || gave) { const r = L().add("gifts", S().withFollow({ ...g.rec, occasion: g.rec.occasion || "その他", ...KN.socialPlan.forKid(g.rec) })); return done("贈り物に追加しました", () => L().remove("gifts", r.id), () => S().giftSheet(r.id)); }
       const met = /会った|会いました|遊んだ|遊びました/.test(text), will = /会う|会います|会える|遊ぶ|約束|予定/.test(text);
       if (sure && (met || (will && g.dateFound))) {
         const d = !g.dateFound ? c.today : !met && g.date < c.today && !/\d{4}/.test(text) ? `${+g.date.slice(0, 4) + 1}${g.date.slice(4)}` : g.date;

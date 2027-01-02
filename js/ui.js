@@ -1312,7 +1312,7 @@
     const scrollFieldIntoView = (field) => {
       const scroller = el.querySelector(".sheet-body");
       if (!scroller) return;
-      const f = field.getBoundingClientRect();
+      const f = (field.closest("[data-see]") || field).getBoundingClientRect();   // data-see：欄の下に出す札ごと見せる囲み
       const s = scroller.getBoundingClientRect(), foot = scroller.querySelector(".sheet-foot");
       /* 底は、貼った帯の上端（鍵盤の上に貼った帯の裏で、打っている字が見えなかった）。 */
       const low = foot && getComputedStyle(foot).position === "sticky" ? Math.min(s.bottom, foot.getBoundingClientRect().top) : s.bottom;
