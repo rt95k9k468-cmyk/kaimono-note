@@ -2624,7 +2624,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && ls6 === "試験の候補|試験の本||false/試験の土産|試験の茶||false/試験の土産|試験の菓子|試験の二箱|false/試験の新しい|試験の一つ目||false"
     && lsDel && ls7.face === "lists" && ls7.rows === "spots/takeout/ideas/試験の候補:1/試験の新しい:1" && ls8 === "spots/takeout/ideas/試験の土産:2/試験の候補:1/試験の新しい:1",
     JSON.stringify({ ls5, ls6, lsDel, ls7, ls8 }));
-  /* 距離：手土産の名のリストは近い順の見出し。紙で打つ・「AIで調べる」で写した文の返事（~リスト）を貼る・元に戻す。起点の地名は記録に入れない。 */
+  /* 距離：手土産の名のリストは近い順の見出し。紙で打つ・「AI に聞く」で写した文の返事（~リスト）を貼る・元に戻す。起点の地名は記録に入れない。 */
   await page.evaluate(() => { const L = KN.store.social; window.kmWho = L.add("people", { displayName: "架空太郎" }).id;
     for (const [text, memo] of [["品甲", "架空太郎に 箱入り"], ["品乙"], ["品丙"]]) L.add("lists", { list: "試験の手土産", text, memo });
     KN.screens.social.toFace("lists"); KN.screens.social.openList("試験の手土産"); });
@@ -2660,7 +2660,7 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const kmRead = await page.evaluate(() => ["2.4km", "約３キロ", "800m", "1,200 メートル", "0", "近い", ""].map(KN.socialOps.kmOf).join());
   t.check("手土産は近い順：距離の見出し・紙で打つ・ほかのリストの紙には出ない・距離の字を読む",
     km0 === "距離なし:品甲,品乙,品丙" && km1 === "3kmまで:品乙/距離なし:品甲,品丙" && km6.join() === "0,1,0" && kmRead === "2.4,3,0.8,1.2,0.1,,", JSON.stringify({ km0, km1, km6, kmRead }));
-  t.check("AIで調べる：まだ無い物だけ写す（名は伏せる・起点は端末だけ）。返事は居る物の距離だけ入り、足さず、元に戻せる",
+  t.check("AI に聞く：まだ無い物だけ写す（名は伏せる・起点は端末だけ）。返事は居る物の距離だけ入り、足さず、元に戻せる",
     km2 === "true,true,false,false,true,true,true,false" && km3 === "距離：品甲|800m,試験の手土産|true/距離：品丙|12.3km,試験の手土産|true/距離：品乙|2.4km,試験の手土産|false//リストにありません//0"
     && km4 === "1kmまで:品甲/3kmまで:品乙/それより遠く:品丙|true|0" && km5 === km1, JSON.stringify({ km2, km3, km4, km5 }));
   /* 行の左：内容 → メモの品物の言葉（「休み」「現金」の絵は引かない）→ リストの名前。無ければ丸。一件も当たらないリストは空けたまま。 */

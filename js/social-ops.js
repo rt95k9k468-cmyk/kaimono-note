@@ -320,9 +320,9 @@
     try { localStorage.setItem(FROM, from); } catch (e) { /* 次も訊く */ }
     const open = itemsOf(name).filter((x) => !x.doneOn), none = open.filter((x) => x.km == null);
     const hide = KN.social.hider(L().list("people").map((p) => [[p.displayName, p.kana, ...(p.aliases || [])], "◯◯"]));
-    const ok = await KN.util.copy([`${from}から、次の手土産を買える店までの車での道のり（km）を調べてください。`,
+    const ok = await KN.util.copy([`${from}から、次の手土産を買える店まで、車で行くときの距離（km）を調べてください。`,
       "Web で店の場所を確かめ、店がいくつもあるときは一番近い店で。分からないものは行を書かず、最後にその名前だけ挙げてください。",
-      "返事は次の形で、一件一行。内容= は下の字のまま写してください。", "", "【取り込み】", `~リスト | リスト=${name} | 内容=… | 距離=2.4km`, "【取り込み終わり】", "",
+      "返事は次の形で、一件一行。内容= は下の字をそのまま使ってください。", "", "【取り込み】", `~リスト | リスト=${name} | 内容=… | 距離=2.4km`, "【取り込み終わり】", "",
       ...(none.length ? none : open).map((x) => `・内容=${x.text}${x.memo ? `（メモ：${hide(x.memo).replace(/\s+/g, " ")}）` : ""}`)].join("\n"));
     KN.ui.toast(ok ? "コピーしました。AI に貼り付けてください" : "コピーできませんでした");
   }
@@ -367,7 +367,7 @@
     const lead = xs.some(F().hasLead), row = (x) => itemRow(x, lead);   // 一件も当たらないリストは、丸を並べず左を空けたまま
     if (byKm(name)) {
       byHead(w, open.sort((a, b) => (a.km || 0) - (b.km || 0)), bandOf, [...BANDS.map((b) => b[1]), FAR].map((n) => [n, n]), row);
-      const h = w.querySelector(`[aria-label="${FAR}"] .sc-h`), ask = node(html`<button type="button" class="sc-h-link js-ask-km">AIで調べる${icon("chevron")}</button>`);
+      const h = w.querySelector(`[aria-label="${FAR}"] .sc-h`), ask = node(html`<button type="button" class="sc-h-link js-ask-km">AI に聞く${icon("chevron")}</button>`);
       ask.addEventListener("click", () => askKm(name));
       if (h) h.append(ask);
     }
