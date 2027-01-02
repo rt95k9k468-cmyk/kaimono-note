@@ -1044,7 +1044,8 @@
     late0.forEach((c) => recs.splice(recs.indexOf(c), 1));
     wet = late0.map((c) => c.k);
     let p = look();
-    if (p.res.some((c) => c.json !== c.was && inPen(c.k))) { soon(1500); return true; }
+    const hit = () => p.res.some((c) => c.json !== c.was && inPen(c.k));
+    if (hit()) { soon(1500); return true; }
     if (p.n || p.turned) {
       if (!ok && p.mass) { setAsk({ kind: "gone", n: p.mass }); return true; }   // 当てずに訊く。自分の直しは送り続ける
       const day = KN.util.todayKey();
@@ -1054,6 +1055,7 @@
         await putMeta({ snapDay: day });
         if (handsOn() || !settled()) { soon(touching() ? 300 : 1500); return true; }
         p = look();   // 控えを取るあいだに直された分も数える
+        if (hit()) { soon(1500); return true; }   // そのあいだに、その一件の紙が開いた
       }
       const news = p.res.filter((c) => c.json !== c.was);
       store.absorb((s) => {

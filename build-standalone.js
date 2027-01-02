@@ -103,7 +103,6 @@ const JS = [
   "js/search-all.js",
   "js/notify.js",
   "js/ics.js",
-  "js/food-data.js",
   "js/diet.js",
   "js/sleep-stages.js",
   "js/health-sync.js",

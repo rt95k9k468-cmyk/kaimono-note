@@ -65,7 +65,16 @@
     T.w.hidden = true;
     T.wait = setTimeout(wait, 80);
   }
-  function onKey(e) { if (e.key === "Escape" && T && !T.w.hidden) { e.stopImmediatePropagation(); stop(); } }
+  /* Tab は吹き出しの釦と光った所だけを回る（ほかは四枚の地の下で、押せない）。 */
+  const FOC = "button, a[href], input, select, textarea, [tabindex]";
+  function onKey(e) {
+    if (!T || T.w.hidden || (e.key !== "Escape" && e.key !== "Tab")) return;
+    e.stopImmediatePropagation();
+    if (e.key === "Escape") { stop(); return; }
+    e.preventDefault();
+    const lit = T.el.matches(FOC) ? T.el : T.el.querySelector(FOC), l = [...T.bub.querySelectorAll("button"), lit].filter(Boolean), i = l.indexOf(document.activeElement);
+    l[(i + (e.shiftKey ? l.length - 1 : 1)) % l.length].focus({ preventScroll: true });
+  }
 
   function stop() {
     if (!T) return;

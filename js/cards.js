@@ -146,19 +146,21 @@
   async function take(v, onTake) {
     const N = KN.notes, c = v.cur;
     if (!c || !N || N.state() !== "on") return;
-    v.h.t[c.id] = Date.now();
-    keep(v.h);
     v.cur = null;
     v.end = true;
+    /* 使った印は、ノートに置けてから。置けなければ、その一枚が机に戻る。 */
+    const used = () => { v.h.t[c.id] = Date.now(); keep(v.h); };
+    const no = () => { v.cur = c; v.end = false; KN.ui.toast("ノートに保存できませんでした"); };
     const had = N.list().find((n) => isSage(n) && headOf(n) === c.text);
-    if (had) { KN.ui.toast("「先哲の言葉」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
+    if (had) { used(); KN.ui.toast("「先哲の言葉」に追加済みです", { action: { label: "開く", onClick: () => openNoteOf(had.id) } }); return; }
     const n = N.draft();
     n.notebook = THINK;
     n.tags = [TAG];
     n.body = bodyOf(c);
-    if (!N.put(n)) { KN.ui.toast("ノートに保存できませんでした"); return; }
+    if (!N.put(n)) { no(); return; }
     await N.flush();
-    if (N.pending(n.id)) { KN.ui.toast("ノートに保存できませんでした"); return; }
+    if (N.pending(n.id)) { no(); return; }
+    used();
     if (onTake) onTake(n);
     KN.ui.toast("「先哲の言葉」に追加しました", { action: { label: "開く", onClick: () => openNoteOf(n.id) } });
   }
@@ -169,7 +171,7 @@
     return [
       { icon: "copy", label: "コピー", onPick: () => U.copy(text).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした")) },
       navigator.share && { icon: "upload", label: "共有", onPick: () => { navigator.share({ text }).catch(() => {}); } },
-      { icon: "notes", label: "ノートに追加", onPick: () => { const t = take(v); done(); return t; } },
+      { icon: "notes", label: "ノートに追加", onPick: () => { const t = take(v); done(); return t.then(done); } },
       { icon: "rows", label: "先哲の言葉の一覧", line: true, onPick: () => { KN.app.showScreen("notes"); KN.screens.notes.sages(); } },
     ].filter(Boolean);
   }
@@ -306,7 +308,7 @@
       if (!deskV.open) { deskV.open = true; paintDesk(el); return; }
       const t = take(deskV);
       paintDesk(el);
-      return t;
+      return t.then(() => paintDesk(el));
     });
     KN.ui.pressMenu(el.querySelector(".kc-card"), () => (deskV && deskV.cur ? menuOf(deskV, () => paintDesk(el)) : []));
     if (all) paintDesk(el);

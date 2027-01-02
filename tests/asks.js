@@ -545,6 +545,17 @@ const { open, checker, ASKS } = require("./lib");
   await page.waitForTimeout(300);
   t.check("机：考えたいで解説が開き、押し口は「ノートで考える」", await page.evaluate((sel) => document.querySelector(`${sel} .js-kc-take`).textContent.trim() === "ノートで考える"
     && getComputedStyle(document.querySelector(`${sel} .kc-more`)).visibility === "visible", deskSel));
+  /* ノートに置けなかったら、その一枚は使ったことにせず、机に残る。 */
+  const notPut = await page.evaluate(async (sel) => {
+    const put = KN.notes.put, used = () => Object.keys(JSON.parse(localStorage.getItem("kn-cards") || "{}").t || {}).length, n0 = used();
+    KN.notes.put = () => false;
+    document.querySelector(`${sel} .js-kc-take`).click();
+    await new Promise((r) => setTimeout(r, 300));
+    KN.notes.put = put;
+    return { text: (document.querySelector(`${sel} .js-kc-text`) || {}).textContent, used: used() - n0, end: !document.querySelector(".kc-desk:not([hidden]) .js-kc-end").hidden, go: document.querySelector(`${sel} .js-kc-take`).textContent.trim() };
+  }, deskSel);
+  t.check("机：ノートに置けなければ、その一枚は残る（使ったことにしない）", notPut.text === d1 && !notPut.used && !notPut.end, JSON.stringify(notPut));
+  if (notPut.go === "考える") { await page.click(`${deskSel} .js-kc-take`); await page.waitForTimeout(300); }
   await page.click(`${deskSel} .js-kc-take`);
   await page.waitForTimeout(800);
   const deskTook = await page.evaluate((txt) => ({ note: KN.notes.list().some((n) => n.tags.includes("先哲") && n.body.split("\n")[0] === txt && n.notebook === "thinking"),

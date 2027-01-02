@@ -60,7 +60,7 @@ function strings(src) {
 }
 
 /* 見ないファイル：人が打つ言葉の辞書（引き当て）、品物・食品・季節の名、中継サーバーに貼るコード。 */
-const SKIP = /^(relay-code|icons-.*|product-icons|food-data|drinks|shun|season.*|sky|split-items|when-parse|note-organize)\.js$/;
+const SKIP = /^(relay-code|icons-.*|product-icons|drinks|shun|season.*|sky|split-items|when-parse|note-organize)\.js$/;
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 const files = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && !SKIP.test(f));
 const all = files.flatMap((f) => strings(fs.readFileSync(path.join(dir, f), "utf8")).filter(([, s]) => JA.test(s)).map(([l, s]) => ({ f, l, s })));

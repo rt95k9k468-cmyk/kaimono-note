@@ -4854,15 +4854,6 @@
     return rec;
   }
 
-  /** その人の食品を先に、無ければ成分表から。直した値のほうが本人には正しい。 */
-  function findFood(name) {
-    const key = KN.util.foldKana(String(name || "").trim());
-    if (!key) return null;
-    const mine = diet().foods.find((f) => KN.util.foldKana(f.name) === key);
-    if (mine) return mine;
-    return KN.foodData.lookup(name);
-  }
-
   /* --- 機械が測ったもの --- */
 
   /**
@@ -6066,7 +6057,7 @@
     getIconOverride, setIconOverride, addIconReport, removeIconReport,
     addDrink, updateDrink, removeDrink, drinksOfDay, drinkTotals,
     addUrge, updateUrge, removeUrge, urgesOfDay,
-    addUserFood, findFood,
+    addUserFood,
     putHealth, setHealth, clearHealth, removeHealth, healthOfDay, healthValue, healthSeenAt,
     setGoal, markSynced, markSyncLocked,
     archiveType, ACCENTS, PAPERS,

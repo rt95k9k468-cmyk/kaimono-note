@@ -166,8 +166,8 @@ CLAUDE.md から見出しごと移した、詳しい決めごと（2026年9月26
 - 正規表現に後読み（`(?<=`）を使わない。古い iOS では台本ごと読めなくなる。
 
 **この表を回す道具（node harness）は `js/icons-v2-keys.js`
-→ `js/util.js` → `js/product-icons.js` → `js/icons-todo.js` →
-`js/food-data.js` の順で読み込むこと。**（言葉の表は2026年9月27日に
+→ `js/util.js` → `js/product-icons.js` → `js/icons-todo.js`
+の順で読み込むこと。**（言葉の表は2026年9月27日に
 `icons-v2.js` から `icons-v2-keys.js` へ分けた。C3。絵のほうの `icons-v2.js` は
 2026年9月28日に消した。）
 `icons-v2-keys.js` を抜かすと

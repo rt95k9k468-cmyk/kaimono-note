@@ -147,11 +147,12 @@
     /* 同じ人・同じ日は一行（AUDIT A3）。束は押すと束の紙（一件ずつ）、丸でまとめて済。 */
     const rows = [...ownOn(day).filter((o) => !o.time).map((o) => ({ own: o, date: day })), ...(day === today ? prepsOf(today).map((g) => ({ prep: g, date: g.day })) : []), ...V().bundle(list.map((s) => ({ s, date: s.date, kind: "due", done: false })))];
     if (!rows.length) return null;
-    const rank = (b) => (b.date === day ? "0" : b.date || "9");   // その日のものが先、あとは日の近い順、日の無いものは後ろ
+    const on = (b) => (b.s && b.s.part === "thanks" && b.s.dueDate) || b.date;   // お礼は期限の日（もらった日でなく。social の「◯/◯まで」と同じ日）
+    const rank = (b) => (on(b) === day ? "0" : on(b) || "9");   // その日のものが先、あとは日の近い順、日の無いものは後ろ
     rows.sort((a, b) => rank(a).localeCompare(rank(b)));
     const first = rows[0], shut = fold && !fold.open;
     const near = () => {
-      const when = first.date === today ? "今日" : first.date && first.date !== day && !(first.prep && first.date < today) ? md(first.date) : "", s = first.s;
+      const at = on(first), when = at === today ? "今日" : at && at !== day && !(first.prep && at < today) ? md(at) : "", s = first.s;
       const name = first.own ? first.own.y.title : first.prep ? [first.prep.text, ...prepOwner(first.prep)].join(" ") : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
       return html`<span class="sd-near">${when ? html`<b>${when}</b> ` : ""}${name}</span>${rows.length > 1 ? html`<span class="sd-more">ほか${rows.length - 1}件</span>` : ""}`;
     };
@@ -171,7 +172,7 @@
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
-          <button type="button" class="sd-hit">${b.date ? html`<time class="sd-d" datetime="${b.date}">${md(b.date)}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
+          <button type="button" class="sd-hit">${on(b) ? html`<time class="sd-d" datetime="${on(b)}">${md(on(b))}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
           <button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));

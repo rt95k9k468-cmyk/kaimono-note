@@ -2021,7 +2021,7 @@
     /* 背いっぱいの丸角カード（日記の書く紙と同じ .is-card）。高さが決まっているので、
        札を押して行が増えても札が上へ逃げない（中身ぶんの紙だと上へ伸び、続けて押すと下の札に当たる）。 */
     const hero = KN.ui.recHero({ ico: "drink", ink: "var(--c-yamabuki-fill)", title: editing ? "お酒の記録を編集" : "お酒を記録" });
-    const h = KN.ui.sheet({ title: editing ? "お酒の記録を編集" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true, edit: !!editing,
+    const h = KN.ui.sheet({ title: editing ? "お酒の記録を編集" : "お酒を記録", hero, cls: "is-card", content: body, footer: foot, guard: true, edit: !!editing, rec: [["diet.drinks", editId]],
       menu: editing ? KN.ui.delMenu(() => store.removeDrink(editing.id), { sheet: () => h, after: render }) : null });
     const paintCap = () => {
       const t = body.querySelector(".js-time").value ? body.querySelector(".js-time + .when-btn").textContent : "";

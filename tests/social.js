@@ -847,6 +847,8 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("§5.2 2027年：母の日 05-09・父の日 06-20・敬老の日 09-20", c.hol.join(",") === "2027-05-09,2027-06-20,2027-09-20", c.hol.join(","));
   t.check("§5.2 命日 2025-03-10：一周忌 2026-03-10・三回忌 2027・七回忌 2031",
     c.mem.join(",") === "2026-03-10,2027-03-10,2031-03-10", c.mem.join(","));
+  const leapMem = await page.evaluate(() => [KN.social.memorials("2024-02-29").filter((m) => [1, 3, 13].includes(m.nth)).map((m) => m.date).join(), KN.socialOps.nextMd("02-29", "2025-01-10")].join("|"));
+  t.check("2/29 の命日：年忌も毎年の命日と同じ日に引く（平年は 2/28）", leapMem === "2025-02-28,2026-02-28,2036-02-29|2025-02-28", leapMem);
   t.check("§5.2 1961年生まれの古希：満 2031／数え 2030", c.koki.join(",") === "2031,2030", c.koki.join(","));
   t.check("満年齢は誕生日の前日に一つ加わる（2/29 生まれは平年の 2/28）",
     c.eve.join(",") === "5,6,6" && c.leap.join(",") === "22,23", c.eve.join(",") + " " + c.leap.join(","));
@@ -3543,6 +3545,12 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.mouse.click(gb.x + gb.width / 2, gb.y + gb.height / 2); await calm(page);
   const out = await page.evaluate(() => KN.screens.social.face() + (document.querySelector("#screen-social .sc-cal") ? ":盤" : ""));
   t.check("案内：初めて開くと札に「ここで画面を切り替えます」・見た印は記録の外・輪の外は押せない", said[0] === "ここで画面を切り替えます" && mk === "social" && out === "home", `${said}|${mk}|${out}`);
+  const ring = [];
+  for (const k of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(k);
+    ring.push(await page.evaluate(() => { const a = document.activeElement; return a.closest(".tour") ? a.textContent.trim() : a.closest("#screen-social .sc-plans") ? "光" : a.tagName; }));
+  }
+  t.check("案内：Tab は吹き出しの釦と光った所だけを回る", ring.join() === "光,スキップ,次へ,スキップ,光", ring.join());
   for (let i = 0; i < 4; i++) { await page.click(".tour .js-next"); await next(); said.push(await say()); }
   await page.click("#screen-social .sc-fam"); await next();
   said.push(await say(), await page.evaluate(() => KN.screens.social.face()));
@@ -4913,6 +4921,7 @@ part("準備と日時", { at: [2026, 12, 26] }, async ({ page, t }) => {
   const c0 = await card();
   t.check("準備：今日の札に、その日とすることの名・行事の名で。行事そのものの行は出さない", c0.includes("|新札とぽち袋を用意する|お年玉") && c0.includes("12/26|注文・用意する|誕生日（71歳）・架空 和子")
     && !c0.some((x) => /^[^|]*\|(お年玉|誕生日)/.test(x)), JSON.stringify(c0));
+  t.check("お礼：行の頭の日は期限（もらった日でなく。social の「◯/◯まで」と同じ日）", c0.some((x) => x.startsWith("12/29|お礼")) && !c0.some((x) => x.startsWith("12/24|")), JSON.stringify(c0));
   t.check("準備：行事ごとに次の一件だけ。過ぎて7日を越えたもの・担当が妻のものは出ない", has(c0, "お年玉") === 1 && has(c0, "架空 和子") === 1 && !has(c0, "渡す子どもと額") && !has(c0, "切符") && !has(c0, "手みやげ"), JSON.stringify(c0));
   t.check("準備：行事の日のあとの準備（お礼を送る）は、その行事が過ぎても出る", c0.includes("12/27|お礼を送る|誕生日（3歳）・架空 そら"), JSON.stringify(c0));
   const wk = await L(() => [...KN.socialDaily.marks("2026-12-01", "2027-01-31")].flatMap(([d, xs]) => xs.filter((m) => m.kind === "prep").map((m) => `${d}|${m.title}|${m.name}`)));

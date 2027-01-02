@@ -77,12 +77,12 @@
     });
   }
 
-  /** 年忌。一周忌＝命日＋1年、n回忌（n≥3）＝命日の年＋(n−1)年。 */
+  /** 年忌。一周忌＝命日＋1年、n回忌（n≥3）＝命日の年＋(n−1)年。日は毎年の命日と同じ引き方（onYear）。 */
   const MEMORIAL = [1, 3, 7, 13, 17, 23, 27, 33];
   function memorials(death) {
     const d = parts(death);
     if (!d) return [];
-    return MEMORIAL.map((n) => ({ nth: n, date: sameDayIn(death, d.y + (n === 1 ? 1 : n - 1)) }));
+    return MEMORIAL.map((n) => ({ nth: n, date: onYear(death.slice(5), d.y + (n === 1 ? 1 : n - 1)) }));
   }
 
   /** 長寿の祝い。満なら生年＋年齢、数えなら生年＋年齢−1。 */

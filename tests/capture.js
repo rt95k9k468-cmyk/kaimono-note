@@ -104,8 +104,7 @@ const SEP = "\u001E";
   const CASES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "icon-eval.json"), "utf8")).cases;
   const keys = await page.evaluate((list) => list.map((c) => {
     if (c.screen === "todo") return KN.iconsTodo.findKey(c.text);
-    const line = c.screen === "meal" ? KN.foodData.parseLine(c.text) : null;
-    return KN.productIcons.findKey((line && line.name) || c.text);
+    return KN.productIcons.findKey(c.text);
   }), CASES);
   const tally = {}, bad = { 絵なし: [], 外れ: [] };
   CASES.forEach((c, i) => {

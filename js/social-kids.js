@@ -560,7 +560,7 @@
       </div>
     `);
     const $ = (q) => body.querySelector(q);
-    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: true, edit: !!w, as: "dialog", draft: { kind: "social", id: ["wish", k.id, i] } });
+    const h = KN.ui.sheet({ title: `${k.displayName || "子ども"}のほしい物`, content: body, footer: foot, guard: true, edit: !!w, as: "dialog", rec: [["social.people", k.id]], draft: { kind: "social", id: ["wish", k.id, i] } });
     /* 書くのは人の wishes の一件だけ（ほかの物と、知らない欄はそのまま）。 */
     const put = (next, msg) => {
       h.close();

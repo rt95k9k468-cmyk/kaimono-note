@@ -182,8 +182,8 @@
   const BOOK_LEAD = 45;
   /** 予約を始める日：入れた日、無ければ出発の45日前（知識カード「帰省」の準備開始と同じ）。 */
   const bookOn = (t) => (isDay(t.bookOn) ? t.bookOn : isDay(t.start) ? V().addDays(t.start, -BOOK_LEAD) : null);
-  /** その年のその月日（2/29 は平年なら 3/1）。 */
-  const inYear = (d, y) => (!isDay(d) ? "" : d.slice(5) === "02-29" && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0) ? `${y}-03-01` : `${y}-${d.slice(5)}`);
+  /** その年のその月日（2/29 は平年なら 2/28）。 */
+  const inYear = (d, y) => (isDay(d) ? KN.social.onYear(d.slice(5), y) : "");
 
   /** お年玉の袋の数と合計と、要る新札（1万・5千・千円）。千円に満たない分は小銭として数えない。 */
   function billsOf(amounts) {

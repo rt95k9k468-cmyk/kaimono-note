@@ -288,7 +288,7 @@
     let h = null;
     const menu = memo ? KN.ui.delMenu(() => { L().remove("inbox", memo.id); return undoMemo; }, { sheet: () => h }) : null;
     /* 払って閉じても、書いた字は「入れる」と同じ（読めたところへ、読めなければメモへ。元に戻せる）。 */
-    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, edit: !!memo, as: "dialog", menu, draft: { kind: "social", id: ["add", null, pre] } });
+    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, edit: !!memo, as: "dialog", menu, rec: [["social.inbox", memo && memo.id]], draft: { kind: "social", id: ["add", null, pre] } });
     /* メモの字を直して選ぶときは貼る口を読まない（一行のまま）。 */
     if (memo) input.dataset.ai = "off";
     const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "編集", onClick: edit }] : [])] }); };
