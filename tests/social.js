@@ -52,7 +52,7 @@ const press = async (p, label) => { await p.evaluate((l) => [...[...document.que
 const rowsIn = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(`#screen-social .sc-sheet:not(.sc-ghost) ${s} .sc-row`)].map((r) => { const q = (x) => [...r.querySelectorAll(x)].map((e) => e.textContent.trim()).join("+"), d = (r.closest(".sc-dayg, .is-rec") || { dataset: {} }).dataset.date;
   return `${d ? d + ">" : ""}${q(".sc-row-text")}|${q(".sc-tag")}|${q(".sc-pill")}`; }), sel);
 /** 上の帯の虫めがねで さがす。空なら閉じる。 */
-const seek = async (p, raw) => { if (await p.evaluate(() => document.querySelector("#screen-social .js-search-wrap").hidden)) await p.click("#head .js-search-btn"); if (raw) await p.fill("#screen-social .js-search", raw); else { await p.fill("#screen-social .js-search", ""); await p.click("#head .js-search-btn"); } await calm(p); };
+const seek = async (p, raw) => { if (await p.evaluate(() => document.querySelector("#screen-social .js-search-wrap").hidden)) await p.click("#head .js-search-btn"); if (raw) { await p.fill("#screen-social .js-search", raw); await p.waitForTimeout(260); } else { await p.fill("#screen-social .js-search", ""); await p.click("#head .js-search-btn"); } await calm(p); };
 const goFace = async (p, id) => { await p.evaluate((x) => KN.screens.social.toFace(x), id); await calm(p); };
 /* ＋の紙から：ひとことを書いて（空でもよい）札か「入れる」を押す。 */
 const addBy = async (p, text, tile) => {
@@ -385,11 +385,12 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
     L.update("people", m.id, { aliases: ["ばあば"] }); KN.screens.social.toFace("people"); });
   await calm(page);
   await seek(page, "ばあば");
-  const f2 = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-part .sc-row-main")].map((e) => e.textContent.replace(/\s+/g, "")));
+  const mains = () => page.evaluate(() => [...document.querySelectorAll('#screen-social .sa-group[data-place="social"] .sa-main')].map((e) => e.textContent.replace(/\s+/g, "")));
+  const f2 = await mains();
   await seek(page, "実家");
-  const f3 = await page.evaluate(() => [...document.querySelectorAll('#screen-social .sc-part[aria-label="家"] .sc-row-main')].map((e) => e.textContent.replace(/\s+/g, "")));
+  const f3 = await mains();
   await seek(page, "");
-  t.check("さがす：別名で人（副に合った別名）、名前で家", f2.length === 1 && f2[0] === "試験の母ばあば" && f3.length === 1 && f3[0] === "試験の実家",
+  t.check("さがす：別名で人（副に合った別名）、名前で家", f2.length === 1 && f2[0] === "試験の母ばあば" && f3.filter((x) => x === "試験の実家家").length === 1,
     JSON.stringify({ f2, f3 }));
   await page.click("#screen-social button.sc-hh-h");
   await calm(page);
@@ -562,7 +563,7 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await calm(page);
   await seek(page, "先生");
   const lensOff = await page.evaluate(() => !document.querySelector("#screen-social .sc-fam") && !document.querySelector("#screen-social .sc-ped")
-    && document.querySelector("#screen-social .sc-finds .sc-part").getAttribute("aria-label") === "人物");
+    && !!document.querySelector('#screen-social .sa-group[data-place="social"] .sa-row .sc-face'));
   await seek(page, "");
   t.check("さがすあいだは結果だけ、消すと一本に戻る", lensOff && !!(await page.$("#screen-social .sc-fam")), String(lensOff));
 
@@ -3472,12 +3473,8 @@ part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {
     for (const f of ["people", "log", "ideas", "kids", "expense", "know", "home"]) {
       const t0 = performance.now(); KN.screens.social.toFace(f); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[f] = performance.now() - t0;
     }
-    /* さがすは一字ごとに引くので、打つたびの重さを（多く当たる・一件・当たらない・続柄）。 */
-    const box = document.querySelector("#screen-social .js-search");
-    for (const w of ["速さ", "品777", "どこにもない", "お母さん"]) {
-      const t2 = performance.now(); box.value = w; box.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); out[`検索 ${w}`] = performance.now() - t2;
-    }
-    box.value = ""; box.dispatchEvent(new Event("input", { bubbles: true }));
+    /* さがす一枚を組む重さ（多く当たる・一件・当たらない・続柄）。 */
+    for (const w of ["速さ", "品777", "どこにもない", "お母さん"]) { const t2 = performance.now(); KN.searchAll.board(w, "social"); out[`検索 ${w}`] = performance.now() - t2; }
     const t1 = performance.now(); KN.socialIo.icsText(KN.screens.social.ruleCtx(), today); out.ics = performance.now() - t1;
     for (const k in out) out[k] = Math.round(out[k]);
     return out;
@@ -4075,7 +4072,7 @@ part("A6", { at: [2026, 12, 8] }, async ({ page, t }) => {
       KN.app.showScreen("social"); KN.screens.social.toFace("people"); await window.__quiet();
       const txt = () => document.querySelector("#screen-social").textContent;
       const list = txt();
-      const f = document.querySelector("#screen-social .js-search"); f.value = "故人"; f.dispatchEvent(new Event("input", { bubbles: true }));
+      const f = document.querySelector("#screen-social .js-search"); f.value = "故人"; f.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 400));
       return { list: list.includes("試験の故人"), alive: list.includes("試験の存命"), found: txt().includes("試験の故人") };
     });
     t.check("A6 亡くなった人：「人」の一覧と検索に出ない（生きている人は出る）", !r6.list && r6.alive && !r6.found, JSON.stringify(r6));
@@ -4124,34 +4121,38 @@ part("検索", { at: [2026, 12, 8] }, async ({ page, t }) => {
     KN.app.showScreen("social"); KN.screens.social.toFace("home");
   });
   await calm(page);
-  const found = () => page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-sheet:not(.sc-ghost) .sc-finds .sc-part")].map((s) => `${s.getAttribute("aria-label")}${s.querySelector(".sc-n").textContent}:${[...s.querySelectorAll(".sc-row")].map((r) => [r.querySelector(".sc-row-text"), r.querySelector(".sc-tag")].map((x) => (x ? x.textContent.trim() : "")).join("|")).join("/")}`));
+  /* social の組の全部（日|題|副）。その場に出るのは頭の5行。 */
+  const hitsOf = (w) => page.evaluate((w) => KN.socialFind.hits(w).flatMap((g) => g.list.map((x) => `${g.label}:${x.day || ""}|${x.title}|${x.sub}`)), w);
+  const found = () => page.evaluate(() => { const g = document.querySelector('#screen-social .sc-sheet:not(.sc-ghost) .sa-group[data-place="social"]'), q = (r, c) => (r.querySelector(c) || { textContent: "" }).textContent.trim();
+    return g ? [q(g, ".sa-head b"), ...[...g.querySelectorAll(".sa-row")].map((r) => `${q(r, ".sc-dblock b")}|${q(r, ".sa-title")}|${q(r, ".sa-sub")}`)] : []; });
   const win = () => page.evaluate(() => { const w = document.querySelector("#screen-social .js-search-wrap"); return [w.hidden, w.querySelector(".js-search").value, KN.screens.social.face()].join("|"); });
   await page.click("#head .js-search-btn");
   t.check("虫めがねで窓が開いて、そのまま打てる", await page.evaluate(() => document.activeElement.matches("#screen-social .js-search") && !document.activeElement.closest(".js-search-wrap").hidden));
   await seek(page, "ミカン");
-  const a1 = await found();
-  t.check("一度に：人（書いた字）・家・やること・これから・記録・リスト・メモ。かなの違いも拾い、亡くなった人・済んだ用事は出ない", a1.length === 6
-    && a1[0] === "人物1:試験花子|みかんの皮でかぶれる" && a1[1] === "家1:みかん畑の家|" && a1[2].startsWith("やること1:みかんを注文|") && a1[3] === "今後の予定1:みかん狩り|試験花子"
-    && a1[4].startsWith("記録2:試験花子と会った|みかん山/みかん一箱") && a1[5] === "リスト・メモ4:みかんの苗|ほしい物・試験花子/みかんジャム|買って帰る物/金庫|連絡先と置き場所/みかんの木の話|メモ", JSON.stringify(a1));
+  const h1 = await hitsOf("ミカン"), a1 = await found();
+  t.check("一度に：人（書いた字）・家・やること・これから・記録・リスト・メモ。かなの違いも拾い、亡くなった人・済んだ用事は出ない", h1.join("/") === ["人物:|試験花子|みかんの皮でかぶれる", "家:|みかん畑の家|", "やること:2026-12-15|みかんを注文|", "今後の予定:2026-12-20|みかん狩り|試験花子",
+    "記録:2026-11-02|試験花子と会った|みかん山", "記録:2025-12-10|みかん一箱|もらった・試験花子・お歳暮", "リスト・メモ:|みかんの苗|ほしい物・試験花子", "リスト・メモ:|みかんジャム|買って帰る物", "リスト・メモ:|金庫|連絡先と置き場所", "リスト・メモ:|みかんの木の話|メモ"].join("/"), h1.join("/"));
+  t.check("面には頭の5行と数。日のある物は左に日、副の無い物は組の名", a1.join("/") === "10/|試験花子|みかんの皮でかぶれる/|みかん畑の家|家/12/15|みかんを注文|やること/12/20|みかん狩り|試験花子/11/2|試験花子と会った|みかん山", a1.join("/"));
+  t.check("探すあいだ、面の札は出さない", await page.evaluate(() => document.querySelector("#screen-social .sc-nav").hidden));
   await seek(page, "はなちゃん　お歳暮");
   const a2 = await found();
-  t.check("空白で区切ると、ぜんぶ入っているもの（別名でも、その人の記録）", a2.length === 1 && a2[0].startsWith("記録1:みかん一箱"), JSON.stringify(a2));
+  t.check("空白で区切ると、ぜんぶ入っているもの（別名でも、その人の記録）", a2.length === 2 && a2[1].includes("|みかん一箱|"), JSON.stringify(a2));
   await page.evaluate(() => { const L = KN.store.social, me = L.list("people").find((p) => p.displayName === "試験の自分"), m = L.add("people", { displayName: "試験和子" }); L.update("people", me.id, { relations: [{ toPersonId: m.id, kind: "parent" }] }); });
   await seek(page, "お母さん");
   const a3 = await found();
-  t.check("続柄の言い方でも（性別を入れていない親は お母さん でも お父さん でも）", a3.length === 1 && a3[0] === "人物1:試験和子|親", JSON.stringify(a3));
+  t.check("続柄の言い方でも（性別を入れていない親は お母さん でも お父さん でも）", a3.join("/") === "1/|試験和子|親", JSON.stringify(a3));
   await seek(page, "どこにもない字");
-  t.check("無ければ一言", await page.evaluate(() => document.querySelector("#screen-social .sc-finds").textContent.trim()) === "見つかりませんでした");
+  t.check("無ければ一言", await page.evaluate(() => document.querySelector("#screen-social .sa-in").textContent.trim()) === "見つかりませんでした");
   await seek(page, "みかん");
-  await page.click('#screen-social .sc-finds [aria-label="人物"] .sc-row-hit'); await calm(page);
+  await page.click('#screen-social .sa-group[data-place="social"] .sa-hit'); await calm(page);
   const b1 = await win(), crumb = await page.evaluate(() => document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-crumb").textContent.trim());
   await page.click("#screen-social .sc-sheet:not(.sc-ghost) .js-up"); await calm(page);
   const b2 = await win(), b3 = await found();
   t.check("人を押すと頁へ（窓は閉じる）、‹ で結果に戻る（字もそのまま）", b1 === "true||person" && crumb === "「みかん」" && b2 === "false|みかん|home" && b3.length === 6, JSON.stringify([b1, crumb, b2, b3.length]));
-  await page.click('#screen-social .sc-nav [data-id="home"]'); await calm(page);
-  t.check("いまの札をもう一度で、さがすを終える", (await win()) === "true||home" && !!(await page.$("#screen-social .sc-home")), await win());
+  await page.click('.tab[data-tab="social"]'); await calm(page);
+  t.check("席をもう一度で、さがすを終える", (await win()) === "true||home" && !!(await page.$("#screen-social .sc-home")), await win());
   await seek(page, "みかん");
-  await page.click('#screen-social .sc-finds [aria-label="記録"] .sc-row-hit'); await calm(page);
+  await page.click('#screen-social .sa-group[data-place="social"] .sa-row:nth-child(5) .sa-hit'); await calm(page);
   t.check("記録を押すと、その紙がその場で開く", (await page.$eval(".sheet.is-open .js-place", (e) => e.value).catch(() => null)) === "みかん山");
   await page.click(".sheet.is-open .js-close"); await calm(page);
   await seek(page, "");
@@ -4161,10 +4162,10 @@ part("検索", { at: [2026, 12, 8] }, async ({ page, t }) => {
     const g = KN.searchAll.find("みかん", "todo").groups.find((x) => x.id === "social");
     const h = KN.searchAll.open("みかん", "todo", "social"); await window.__quiet();
     const rows = [...document.querySelectorAll('.sa-group[data-place="social"] .sa-row')], text = rows.map((r) => r.textContent.replace(/\s+/g, " ").trim());
-    rows[0].click(); await window.__quiet();
+    rows[0].querySelector(".sa-hit").click(); await window.__quiet();
     return { n: g && g.count, text, at: [KN.app.activeScreen(), KN.screens.social.face()], open: !!document.querySelector(".sheet.is-open") };
   });
-  t.check("ぜんぶをさがすにも出て、人の行で social のその人へ（金庫の中身は出さない）", c.n === 10 && c.text.some((x) => /2025年12月10日.*試験花子|みかん一箱/.test(x)) && !c.text.join().includes("箱の下") && c.at.join() === "social,person" && !c.open, JSON.stringify(c));
+  t.check("ぜんぶをさがすにも出て、人の行で social のその人へ（金庫の中身は出さない）", c.n === 10 && c.text.some((x) => /12\/10.*みかん一箱.*試験花子/.test(x)) && !c.text.join().includes("箱の下") && c.at.join() === "social,person" && !c.open, JSON.stringify(c));
 });
 
 /* 道：戻る先は来た道（screen.md「道」） */
@@ -4777,7 +4778,7 @@ part("用事", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await L(() => KN.app.showScreen("todo")); await calm(page);
   const board = await page.$$eval("#screen-todo .tl-row, #screen-todo .sd-row", (x) => x.map((r) => r.textContent.replace(/\s+/g, "")).filter((s) => s.includes("母に電話")).length);
   const face = await page.$eval(`#screen-todo .tl-tile[data-todo-id="${await L(() => ID.bare)}"] .tl-who`, (e) => e.textContent).catch(() => "");
-  const outs = await L(() => { const G = KN.socialLog; return [G.future("2026-12-26"), G.past("2026-12-26"), KN.socialFind.hits("電話").flatMap((g) => g.list), KN.socialFind.hits("電話", { todo: true }).flatMap((g) => g.list)].map((x) => x.filter((y) => y.kind === "todo" || y.title === "母に電話").length).join(); });
+  const outs = await L(() => { const G = KN.socialLog; return [G.future("2026-12-26"), G.past("2026-12-26"), KN.socialFind.hits("電話").flatMap((g) => g.list), KN.searchAll.find("電話", "social").groups.flatMap((g) => g.rows)].map((x) => x.filter((y) => y.kind === "todo" || y.title === "母に電話").length).join(); });
   t.check("daily では一つだけ・升の右下に相手の顔・知らせや .ics が引く既定には入らない", board === 1 && face === "和" && outs === "0,0,0,1", JSON.stringify({ board, face, outs }));
 
   /* ---------- 終日の予定の丸：当日に済ませる ---------- */

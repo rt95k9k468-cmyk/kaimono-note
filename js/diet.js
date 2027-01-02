@@ -322,6 +322,8 @@
 
   const MEAL_SLOTS = ["breakfast", "lunch", "dinner", "snack"];
   const SLOT_LABEL = { breakfast: "朝", lunch: "昼", dinner: "夜", snack: "間食" };
+  /** 文の中での名（一日の順）。 */
+  const MEAL_NAME = { breakfast: "朝食", lunch: "昼食", dinner: "夕食", snack: "間食" };
 
   /** 区分ごとの合計。AIが食品ごとに区分を付けてくれた日は、ここが埋まります。 */
   function slotTotals(day) {
@@ -1705,7 +1707,7 @@
     burnedOf,
     daysBetween, weightPoints, movingAverage, trendLine, slopePerWeek, WEAR, wearKg, bodyKg,
     weightSummary, neededPace, outlook,
-    NONE_MEMO,
+    NONE_MEMO, MEAL_NAME,
     dayTotals, remaining, pfcRatio, dayCard, slotTotals, guessedItems, countedWord, energySplit, countedIntake,
     analyze, coverage,
     EXPORT_COLS, exportRows, exportCsv, exportText,

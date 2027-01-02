@@ -64,7 +64,7 @@ const ROWS = [
   ["ノート", /\.note-row\.is-card:has\(> \.note-open:active\)/],
   ["設定", /^\.set-row:active$/],
   ["暦の升", /^\.cal-day:active$/], ["紙の中の一覧", /^button\.row:active$/],
-  ["social", /\.sc-row:has\(> button\.sc-row-hit:active\)/], ["daily の中の social", /\.sd-row:has\(> \.sd-hit:active\)/],
+  ["social", /\.sc-row:has\(> button\.sc-row-hit:active\)/], ["daily の中の social", /\.sd-row:has\(> \.sd-hit:active\)/], ["さがした結果", /\.sa-row:has\(> \.sa-hit:active\)/],
 ];
 for (const [name, re] of ROWS) {
   const r = rules.find((x) => re.test(x.sel));

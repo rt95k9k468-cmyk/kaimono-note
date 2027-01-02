@@ -11,7 +11,6 @@
   let root = null;
   let startPick = null;   // まとめて選ぶ（js/pick-many.js）
   let els = {};
-  let query = "";              // folded, from the search bar
   /* 店で絞る（S1。docs/shopping.md「S1〜S4」）：選んだ店の id、null＝すべて。覚えない（開き直せば すべて）。 */
   let shopAt = null;
   let askAt = null;   // 次の一回の丸で値段を訊く店（丸の長押しから）
@@ -88,7 +87,7 @@
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。境目の線（is-stuck）は、ほかのタブと
        同じく出しません——帯は送られないので「貼りついた」がありません。 */
-    KN.ui.wireSearch(els, () => render(), (q) => { query = q; });
+    KN.ui.wireSearch(els);
   }
 
   /* ---------------- 頭の行（docs/shopping.md「daily のかご」） ---------------- */
@@ -563,13 +562,11 @@
     const items = drawable();
     paintedDay = KN.head.shopDay() || "";
 
-    /* Searching narrows the rows, not the header: the counts above still
-       describe the whole trip, because a search is a way of looking at the
-       list rather than a change to it. 店で絞るのも同じ（数は旅ぜんぶ）。 */
+    /* 店で絞るのは行だけ（数は旅ぜんぶ）。 */
     const today = !(KN.head.shopDay() < KN.util.todayKey());   // 先の日もリストのまま
-    paintStores(today && !query && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
+    paintStores(today && !restock && items.some((i) => !i.checked));   // よく買う物を足しているあいだは出さない（札が下へ逃げる）
     const at = today && shopAt;
-    renderBody((query ? items.filter(matchesQuery) : items).filter((i) => !at || i.checked || atShop(i, at)));
+    renderBody(items.filter((i) => !at || i.checked || atShop(i, at)));
     paintCart(els.row.querySelector(".wk-cart"));
     awake.recheck();
   }
@@ -594,37 +591,24 @@
     });
   }
 
-  /** Name, memo, or category — whichever the query happens to be. */
-  function matchesQuery(item) {
-    const p = store.getProduct(item.productId);
-    if (!p) return false;
-    const cat = store.getCategory(p.categoryId);
-    return KN.yomi.has(p.name, query)
-      || KN.yomi.has(item.memo, query)
-      || (!!cat && KN.yomi.has(cat.name, query));
-  }
-
   function renderBody(items) {
     /* 組み直す前に、いまどの行がどこに居るかを測ります。組み終わってから
        settle() を呼ぶと、動いた行が「もといた場所」から滑ってきます
-       （ui.js の flipRows）。丸ごと入れ替わるとき（検索）
-       は、向こうが自分で見送ります。 */
+       （ui.js の flipRows）。 */
     const settle = KN.ui.flipRows(els.body, ".item-wrap, .shelf-head, .trip-head, .day-bought-head");   // 頭も行と一緒に
     /* 一覧は外で組み、いまの一覧の違う物だけを差し替える（js/keep.js）。変わらない行は前の行のまま。 */
     const put = (...xs) => { const f = document.createDocumentFragment(); f.append(...xs); KN.keep.kids(els.body, [...f.childNodes]); };
 
-    /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。探しているあいだは、日に
-       関係なくリストを探します（探した結果によその日を混ぜないので）。 */
+    /* 暦で今日でない日に合わせていたら、紙は**その日に買ったもの**だけ。何も買っていない日は「◯月◯日に買ったもの 0」だけ。 */
     const day = KN.head.shopDay();
-    if (!query && day && day < KN.util.todayKey()) {
+    if (day && day < KN.util.todayKey()) {
       put(dayBought(items.filter((i) => i.checked), day));
       settle();
       return;
     }
 
     if (!items.length) {
-      // An empty search is not an empty list.
-      put(query || shopAt
+      put(shopAt
         ? node(html`
             <p class="empty is-quiet">
               見つかりませんでした
@@ -640,7 +624,7 @@
        並べ替えは左の一列の中だけ。 */
     const main = KN.keep.box(node(html`<div class="sh-main"></div>`));
     const done = () => { put(main, sideCol(main)); settle(); };
-    if (!query && (!active.length || restock)) main.append(emptyState(!active.length));
+    if (!active.length || restock) main.append(emptyState(!active.length));
 
     if (!trip.length) {
       /* Nothing starred: just the list. A total and a 「今回は◯◯だけで足ります」
@@ -650,7 +634,7 @@
          back the moment something is starred, where they mean this trip. */
       appendGroups(active, main);
       main.append(shareRow(active, "買うもの"));
-      if (!query) main.append(dayBought(checked, KN.util.todayKey()));
+      main.append(dayBought(checked, KN.util.todayKey()));
       done();
       return;
     }
@@ -682,7 +666,7 @@
       main.append(sectionHead("その他", rest.length, "rest"));
       appendGroups(rest, main);
     }
-    if (!query) main.append(dayBought(checked, KN.util.todayKey()));
+    main.append(dayBought(checked, KN.util.todayKey()));
     done();
   }
 
@@ -701,7 +685,7 @@
   }
   function sideCol(main) {
     const side = KN.keep.box(node(html`<aside class="sh-side m-in"></aside>`));
-    const p = query ? null : pickedProduct(main);
+    const p = pickedProduct(main);
     if (p && store.currentPrices(p).length) {
       const sec = node(html`
         <section class="sh-cmp" data-product-id="${p.id}">
@@ -734,12 +718,10 @@
      ここからは消えます（入ったものは数えない）。
 
      「要らない」を押す欄は置きません。覚えておく入れ物が要るので。
-     かわりに、いつもの 2.5 倍を過ぎたら黙ります（insights.js）。
-     探しているあいだは出しません——探した結果は「リストの見方」で、
-     そこに外のものを混ぜると見方が崩れるので。 */
+     かわりに、いつもの 2.5 倍を過ぎたら黙ります（insights.js）。 */
   function lowSection() {
     /* 既定で畳む（roadmap-3.1 の S4。設定の買うものから戻せる）。 */
-    if (query || store.get().settings.showLow !== true) return document.createDocumentFragment();
+    if (store.get().settings.showLow !== true) return document.createDocumentFragment();
     const low = KN.insights.runningLow();
     if (!low.length) return document.createDocumentFragment();
     const section = node(html`
@@ -831,7 +813,7 @@
 
   /* 一覧を端末の共有の窓へ：いま見えている未購入を、棚の順で。窓の無い端末には行を出さない。 */
   function shareRow(list, title) {
-    if (!navigator.share || query || !list.length) return document.createDocumentFragment();
+    if (!navigator.share || !list.length) return document.createDocumentFragment();
     const row = node(html`
       <div class="trip-plan is-share">
         <button type="button" class="trip-plan-btn">${icon("upload")}<span>買うものを共有</span></button>

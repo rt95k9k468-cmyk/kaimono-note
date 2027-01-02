@@ -179,8 +179,9 @@ const { open, checker } = require("./lib");
   /* ---- 虫めがねはタグ・ノートブックの名前にも ---- */
   await page.click(".js-search-btn");
   await page.fill("#screen-notes .js-search", "予定");
-  await page.waitForTimeout(300);
-  t.check("虫めがねがタグの名前に当たる", (await titles()).join(",") === "旅の計画", (await titles()).join(","));
+  await page.waitForTimeout(400);
+  const byName = await page.$$eval('#screen-notes .sa-in [data-place="notes"] .sa-title', (x) => x.map((e) => e.textContent.trim()).join());
+  t.check("虫めがねがタグの名前に当たる", byName === "旅の計画", byName);
   await page.fill("#screen-notes .js-search", "");
   await page.waitForTimeout(250);
 

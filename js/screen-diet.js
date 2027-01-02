@@ -43,9 +43,6 @@
   /* いま見ている日。null は「今日」——日付を焼き込まないのは、日付が
      変わったあともアプリを開きっぱなしにしていることがあるからです。 */
   let viewDay = null;
-  /* 「食べたものを探す」の文字。入っているあいだは、その日の紙のかわりに
-     見つかった日を並べます（下の renderFound）。 */
-  let query = "";
   const curDay = () => viewDay || U.todayKey();
   /** ＋ で書く先の日。まだ来ていない日を見ているときは、今日へ書きます。 */
   const writeDay = () => (curDay() > U.todayKey() ? U.todayKey() : curDay());
@@ -149,7 +146,7 @@
     });
 
 
-    KN.ui.wireSearch(els, () => render(), (q) => { query = q; });
+    KN.ui.wireSearch(els);
 
     /* **紙（`.tl-sheet`）が器になったので**（やること・daily と同じ）、上の
        バーも暦も、掴み手が避ける相手ではなくなりました——どちらも紙の外の、
@@ -335,47 +332,6 @@
     return KN.keep.boxes(slide, ":scope > div, .hl-body-in, .hl-mets, .hl-sub, .hl-meals-in, .hl-list, .js-slots");
   }
 
-  /* ---------------- 見つかった日を並べる ----------------
-
-     ここで探しているのは「言葉」ではなく「日」です。「唐揚げ」と打つ人は
-     文そのものではなく、**唐揚げを食べた日**を探しています。だから答えは
-     日付の一覧で、押せばその日の紙の、その枠へ着きます（打った字は残り、
-     欄か虫めがねを押すと一覧へ戻る）。 */
-  function renderFound() {
-    const found = store.searchDietDays(query);
-    els.body.innerHTML = "";
-    if (!found.length) {
-      els.body.append(node(html`<p class="empty is-quiet">見つかりませんでした</p>`));
-      return;
-    }
-
-    const list = node(html`<div class="rows diet-found"></div>`), year = U.todayKey().slice(0, 4);
-    found.slice(0, 60).forEach((f) => {
-      const sub = [f.day.slice(0, 4) === year ? "" : `${f.day.slice(0, 4)}年`,
-        ...f.slots.map((id) => (SLOTS.find((s) => s.id === id) || {}).short || "メモ")].filter(Boolean).join("・");
-      const row = node(html`
-        <button type="button" class="row diet-found-row" data-day="${f.day}">
-          <span class="row-main">${f.text.join(" ／ ")}<span class="row-sub">${sub}</span></span>
-        </button>
-      `);
-      row.prepend(KN.socialFace.dblock(f.day));
-      row.addEventListener("click", () => {
-        const raw = els.search.value;
-        viewDay = f.day === U.todayKey() ? null : f.day;
-        calMonth = null;
-        KN.motion.fire("select");
-        els.search.dispatchEvent(new CustomEvent("kn-rest"));   // 絞りこみだけ外す（字は残る。欄か虫めがねで一覧へ戻る）
-        if (root) KN.app.scrollerOf(root).scrollTop = 0;
-        KN.searchAll.landOn("diet", { slot: f.slots[0] }, raw);
-      });
-      list.append(row);
-    });
-    if (found.length > 60) {
-      list.append(node(html`<p class="row row-sub">ほか${String(found.length - 60)}日</p>`));
-    }
-    els.body.append(list);
-  }
-
   let laidDay = null;
   function render() {
     // 食事の四枠を保存した直後は、組み直しません（上の saving を参照）。
@@ -390,12 +346,9 @@
     flushSlots();
     flushSlots = () => {};
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
-    /* 暦は帯（画面の外、全タブで一つ）に置く。**探しているあいだも出したまま**——帯の暦が消えると帯
-       の厚みが変わり、「探しているタブだけ帯が縮む」。 */
+    /* 暦は帯（画面の外、全タブで一つ）に置く。 */
     els.cal = monthCalendar();
     KN.head.putCal("diet", els.cal);
-    // 探しているあいだは、その日の紙のかわりに、見つかった日を並べます。
-    if (query.trim()) { renderFound(); placeRing(true); return; }
     const day = curDay();
     const card = D.dayCard(day);
     // range === 0 は「全部」。365で丸めると、グラフ本体（chart()）は

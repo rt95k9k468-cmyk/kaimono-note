@@ -1,11 +1,10 @@
-/* ぜんぶをさがす（docs/roadmap.md の R8）。
+/* ぜんぶをさがす（docs/screens-nav.md「さがす」）。
 
    前半は表：過去の日付の言葉（pastWhen。9月28日に止めて読む。先の月は読まない）と、
-   探し方（find：いまのタブの場所は数えない・やることは済んだものも・品物・日記の本文・
-   積み上げ・食べたもの・本文が読めない日は本文を探さず一言・記録は増えない）。
-   後半は画面：タブの中の絞り込みはそのまま・窓の下に「ほかの場所に◯件」・押すと紙・
-   daily の行でその日へ・品物の行で買うものの窓に同じ字・日付の言葉で archive のその月へ・
-   消すと一行も消える・絵文字なし。
+   探し方（find：いまの席が先頭・やることは近い順で済んだものも・買うものと価格は別の組・日記の本文・
+   食べたもの・本文が読めない日は本文を探さず一言・記録は増えない）。
+   後半は画面：どの席でも同じ一枚（席の中身は伏せる・5行と「ほか◯件」・題は言葉の線から）・右の丸と＋は押した行が残り、
+   もう一度で戻る・行を押せばその日・その一件・日付の言葉で archive のその月へ・消すと元の姿へ・絵文字なし。
    日記の本文は試験用の無難な字だけ（「しおかぜ」）。
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/search-all.js */
@@ -73,9 +72,9 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     KN.diaryIdb.body = real;
     const daily = fromTodo.groups.find((g) => g.id === "daily");
     return {
-      list: pick(fromList), todo: pick(fromTodo), first: fromList.groups[0] && [fromList.groups[0].id, fromList.groups[0].here],
+      list: pick(fromList), todo: pick(fromTodo), first: fromList.groups.slice(0, 2).map((g) => g.id + (g.here ? "*" : "")).join(),
       order: fromTodo.groups.map((g) => g.id), set: KN.searchAll.find("バックアップ", "todo").settings.map((x) => x.path.join("/")), none: none.total, off: pick(off), offNote: off.bodyNote,
-      done: (fromList.groups.find((g) => g.id === "todo") || { rows: [] }).rows.map((x) => x.sub),
+      done: (fromList.groups.find((g) => g.id === "todo") || { rows: [] }).rows.map((x) => [x.title, x.sub, !!x.day, x.check.on].join("|")).join("/"),
       dailyRow: daily && daily.rows[0].title,
       after: JSON.stringify(KN.store.get()).length, before,
     };
@@ -83,17 +82,24 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const has = (arr, id) => arr.some((x) => x[0] === id);
   t.check("買うものから：やること・daily・からだ（買うものは数えない）",
     has(r.list, "todo") && has(r.list, "daily") && has(r.list, "body") && !has(r.list, "shop"), JSON.stringify(r.list));
-  t.check("いまの席（買うもの）が先頭に", JSON.stringify(r.first) === '["shop",true]', JSON.stringify(r.first));
-  t.check("並びは いまの席 → 帯の順（daily・tasks・shopping・health）", r.order.join() === "todo,daily,shop,body", r.order.join());
+  t.check("いまの席（買うもの）が先頭に、次に価格", r.first === "shop*,price", r.first);
+  t.check("並びは いまの席 → 帯の順", r.order.join() === "todo,daily,shop,price,body", r.order.join());
   t.check("設定の入口：バックアップ → 控え", r.set.join() === "keep", r.set.join());
-  t.check("やることは済んだものも（と日付の無いもの）", r.done.length === 2 && r.done.some((x) => x.includes("完了"))
-    && r.done.some((x) => x.includes("日付なし")), JSON.stringify(r.done));
-  t.check("やることから：やることは数えない・品物は2つ・かなの違いも拾う",
-    !has(r.todo, "todo") && r.todo.some((x) => x[0] === "shop" && x[1] === 2), JSON.stringify(r.todo));
+  t.check("やることは済んだものも（日付の無いものが先、済んだものは後ろ）", r.done === "しおかぜ公園||false|false/しおかぜの手紙を出す|完了|true|true", r.done);
+  t.check("やることから：やることは数えない・品は買うものに1つ、価格に1つ・かなの違いも拾う",
+    !has(r.todo, "todo") && ["shop", "price"].every((k) => r.todo.some((x) => x[0] === k && x[1] === 1)), JSON.stringify(r.todo));
   t.check("日記の本文の当たった前後", typeof r.dailyRow === "string" && r.dailyRow.includes("しおかぜ"), r.dailyRow);
   t.check("無ければ0件", r.none === 0);
   t.check("本文が読めない日は本文を探さず、一言", !has(r.off, "daily") && r.offNote === "off", JSON.stringify([r.off, r.offNote]));
   t.check("探しても記録は変わらない", r.before === r.after);
+  const near = await page.evaluate(() => {
+    const S = KN.store, U = KN.util, at = (n) => (n == null ? null : U.shiftDay(U.todayKey(), n));
+    [[9, "九日先"], [-3, "三日前"], [null, "日付なし"], [1, "明日の昼", "12:00"], [1, "明日の朝", "08:00"], [0, "今日"]].forEach(([n, title, time]) => S.addTodo({ title: `ちかみち ${title}`, due: at(n), time }));
+    S.toggleTodo(S.addTodo({ title: "ちかみち 済み", due: at(0) }).id);
+    for (let i = 0; i < 37; i++) S.addTodo({ title: `なみうちの用事 ${i + 1}`, due: at(i) });
+    return KN.searchAll.find("ちかみち", "todo").groups[0].rows.map((x) => x.title.slice(5)).join();
+  });
+  t.check("daily は今日に近い順（過ぎたものも）→ 日付の無いもの → 済んだもの", near === "今日,明日の朝,明日の昼,三日前,九日先,日付なし,済み", near);
 
   /* ---- 画面 ---- */
   await page.evaluate(() => KN.app.showScreen("todo"));
@@ -105,11 +111,78 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     await page.fill(`#screen-${scr} .js-search`, text);
     await page.waitForTimeout(450);
   };
-  await typeIn("todo", "しおかぜ");
-  const h = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .sa-hint .sa-link")]
-    .filter((b) => b.offsetWidth).map((b) => b.textContent.trim() + (b.classList.contains("is-here") ? "*" : "")));
-  t.check("窓の下の札：いまの席 → ほかの席（品物2・daily1・からだ1）", h.join() === "daily2*,archive1,買うもの2,health1", h.join());
-  await page.click('#screen-todo .sa-seat[data-place="shop"]');
+  /* どの席でも同じ一枚：いまの席が先頭、ほかの席は帯の順。席の中身（札・面の列・棚の札）は伏せ、題は言葉の線（x=72）から細い字で。 */
+  const WANT = { todo: "daily2,archive1,買うもの1,価格1,health1", list: "買うもの1,価格1,archive1,daily2,health1", prices: "価格1,買うもの1,archive1,daily2,health1",
+    archive: "archive1,daily2,買うもの1,価格1,health1", social: "archive1,daily2,買うもの1,価格1,health1", diet: "health1,archive1,daily2,買うもの1,価格1", notes: "archive1,daily2,買うもの1,価格1,health1" };
+  const faces = {};
+  for (const scr of Object.keys(WANT)) {
+    await page.evaluate((x) => KN.app.showScreen(x), scr);
+    await page.waitForTimeout(350);
+    await typeIn(scr, "しおかぜ");
+    faces[scr] = await page.evaluate((scr) => {
+      const root = document.querySelector(`#screen-${scr}`), vis = (e) => e.getClientRects().length > 0, x0 = root.getBoundingClientRect().left;
+      const stack = root.querySelector(".search-wrap").parentElement, rows = [...root.querySelectorAll(".sa-row")].filter(vis);
+      return { heads: [...root.querySelectorAll(".sa-head")].filter(vis).map((e) => e.textContent.trim()).join(),
+        else: [...stack.children].filter((e) => vis(e) && !e.matches(".search-wrap") && !e.querySelector(".sa-rows")).map((e) => e.className),
+        x: [...new Set(rows.map((r) => Math.round(r.querySelector(".sa-title").getBoundingClientRect().left - x0)))].join(), w: [...new Set(rows.map((r) => getComputedStyle(r.querySelector(".sa-title")).fontWeight))].join(),
+        lead: rows.every((r) => r.querySelector(".sa-lead").childElementCount === 1), wide: root.querySelector(".sa-in").scrollWidth <= root.clientWidth };
+    }, scr);
+    await page.click(`#screen-${scr} .js-search-clear`);
+    await page.waitForTimeout(120);
+    faces[scr].gone = await page.evaluate((scr) => !document.querySelector(`#screen-${scr} .sa-in, #screen-${scr} .is-found`), scr);
+  }
+  const odd = Object.keys(WANT).filter((k) => faces[k].heads !== WANT[k] || faces[k].else.length || faces[k].x !== "72" || faces[k].w !== "400" || !faces[k].lead || !faces[k].wide || !faces[k].gone);
+  t.check("七つの面のどこでも同じ一枚（並び・伏せた中身・言葉の線・細い題・左の列に日か絵・消すと元の姿）", !odd.length, JSON.stringify(odd.map((k) => [k, faces[k]])));
+  await page.evaluate(() => KN.app.showScreen("todo"));
+  await page.waitForTimeout(350);
+
+  /* 5行ずつ。残りは紙で（30行ずつ足す）。 */
+  await typeIn("todo", "なみうち");
+  const five = await page.$eval("#screen-todo .sa-in", (e) => [e.querySelectorAll(".sa-row").length, e.querySelector(".sa-more").textContent.trim()].join());
+  await page.click("#screen-todo .sa-in .sa-more");
+  await page.waitForSelector(".sheet .sa", { state: "visible" });
+  await page.waitForTimeout(350);
+  const inSheet = () => page.$eval(".sheet .sa", (e) => [e.querySelectorAll(".sa-row").length, (e.querySelector(".sa-more") || { textContent: "" }).textContent.trim()].join());
+  const s30 = await inSheet();
+  await page.$eval(".sheet .sa-more", (b) => b.click());
+  const s37 = await inSheet();
+  t.check("その場に5行と「ほか◯件」、紙では30行ずつ", five === "5,ほか 32件" && s30 === "30,ほか 7件" && s37 === "37,", [five, s30, s37].join(" / "));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+
+  /* 右の手：押した行は押した所に残り、もう一度で戻る。 */
+  const hands = await page.evaluate(async () => {
+    const S = KN.store, wait = (ms) => new Promise((r) => setTimeout(r, ms)), box = document.querySelector("#screen-todo .js-search"), out = {};
+    const type = async (v) => { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); await wait(400); };
+    const press = async (place, css, read) => {
+      const b = document.querySelector(`#screen-todo .sa-in [data-place="${place}"] ${css}`), row = b.closest(".sa-row"), at = () => [...document.querySelectorAll("#screen-todo .sa-in .sa-row")].indexOf(row);
+      const was = at(), a = read(); b.click(); await wait(1900); const c = read(), stays = at() === was; b.click(); await wait(1900);
+      return [a, c, read(), stays && at() === was].join();
+    };
+    await type("ちかみち 今日"); out.todo = await press("todo", ".check", () => S.get().todos.find((x) => x.title === "ちかみち 今日").done);
+    await type("しおかぜ");
+    const item = (n) => S.get().items.find((i) => S.getProduct(i.productId).name === n);
+    out.shop = await press("shop", ".check", () => item("しおかぜ茶").checked);
+    out.price = await press("price", ".sa-add", () => !!item("しおかぜ塩"));
+    await type("");
+    document.querySelectorAll(".toast").forEach((x) => x.remove());
+    return out;
+  });
+  t.check("丸と＋：押した拍に書き、行はその場に残り、もう一度で戻る（やること・買うもの・価格）", Object.values(hands).every((x) => x === "false,true,false,true"), JSON.stringify(hands));
+
+  /* 暦の日・いまの席をもう一度で、さがすを終える。 */
+  const ends = {};
+  for (const [k, css] of [["暦の日", "#head .cal-day:not([aria-current])"], ["席をもう一度", '.tab[data-tab="todo"]']]) {
+    await typeIn("todo", "しおかぜ");
+    await page.evaluate((c) => [...document.querySelectorAll(c)].find((x) => x.getClientRects().length).click(), css);
+    await page.waitForTimeout(500);
+    ends[k] = await page.evaluate(() => !document.querySelector("#screen-todo .sa-in") && document.querySelector("#screen-todo .search-wrap").hidden && !!document.querySelector("#screen-todo .tl-sheet").offsetHeight);
+  }
+  t.check("暦の日・いまの席をもう一度で、さがすを終える（席の中身が見える）", Object.values(ends).every(Boolean), JSON.stringify(ends));
+  await page.evaluate(() => KN.screens.todo.goDay(KN.util.todayKey()));
+
+  /* 紙も同じ並び。 */
+  await page.evaluate(() => KN.searchAll.open("しおかぜ", "todo"));
   await page.waitForSelector(".sheet .sa", { state: "visible" });
   await page.waitForTimeout(350);
   const sh = await page.evaluate(() => {
@@ -118,7 +191,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
       heads: [...s.querySelectorAll(".sa-head")].map((e) => e.textContent.trim()), text: s.textContent };
   });
   t.check("紙の題", sh.title === "「しおかぜ」の検索結果", sh.title);
-  t.check("紙も同じ並び（いまの席が先頭）", sh.heads.join() === "daily2,archive1,買うもの2,health1", sh.heads.join());
+  t.check("紙も同じ並び（いまの席が先頭）", sh.heads.join() === WANT.todo, sh.heads.join());
   t.check("絵文字なし", !EMOJI.test(sh.text));
   await page.click('.sheet .sa-group[data-place="daily"] .sa-row');
   await page.waitForTimeout(700);
@@ -138,7 +211,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const far = await page.evaluate(() => { const U = KN.util, d = U.shiftDay(U.todayKey(), 40); KN.store.addTodo({ title: "先の約束", due: d }); KN.store.addTodo({ title: "朝の用事", due: d, time: "09:30" }); KN.store.addTodo({ title: "済んだ用事", due: d, done: true, doneAt: new Date().toISOString() }); return { d, md: `${+d.slice(5, 7)}/${+d.slice(8)}` }; });
   await page.evaluate(() => KN.app.showScreen("todo"));
   await typeIn("todo", far.md);
-  const dayRows = await page.$$eval('#screen-todo .sa-in [data-place="when"] .sa-row', (bs) => bs.map((b) => [...b.children].map((x) => x.textContent)));
+  const dayRows = await page.$$eval('#screen-todo .sa-in [data-place="when"] .sa-row', (bs) => bs.map((b) => [".sa-title", ".sa-sub"].map((q) => b.querySelector(q).textContent)));
   t.check("daily で日を打つと、次のその日（用事の名つき）→ 前のその日", dayRows.length === 2 && dayRows[0][1] === "9:30 朝の用事・先の約束" && dayRows[1][1] === "archive でこの日を開く", JSON.stringify(dayRows));
   await page.click('#screen-todo .sa-in [data-place="when"] .sa-row');
   await page.waitForTimeout(700);
@@ -151,52 +224,39 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   const body3 = await page.evaluate(() => [KN.app.activeScreen(), KN.util.dayShare.get(), KN.util.shiftDay(KN.util.todayKey(), -3)]);
   t.check("からだの席で「3日前」は、からだのその日", body3[0] === "diet" && body3[1] === body3[2], JSON.stringify(body3));
 
-  // いまの席に無い字は、ほかの席の当たりをその場に（「見つかりませんでした」と言わない。一度押せば着く）
-  await page.evaluate(() => KN.app.showScreen("todo"));
-  await page.waitForTimeout(500);
-  await typeIn("todo", "しおかぜ茶");
-  const inl = await page.evaluate(() => {
-    const vis = (e) => !!e && e.getClientRects().length > 0, scr = document.querySelector("#screen-todo");
-    return { rows: [...scr.querySelectorAll(".sa-in .sa-row .sa-title")].filter(vis).map((e) => e.textContent.trim()),
-      none: [...scr.querySelectorAll(".empty.is-quiet")].some(vis), seats: scr.querySelectorAll(".sa-seat").length };
-  });
-  t.check("いまの席に無ければ、ほかの席の当たりをその場に並べる", inl.rows.join() === "しおかぜ茶" && !inl.none && !inl.seats, JSON.stringify(inl));
-  await page.click("#screen-todo .sa-in .sa-row");
-  await page.waitForTimeout(600);
-  t.check("その行を一度押せば着く", await page.evaluate(() => KN.app.activeScreen() === "list" && document.querySelector("#screen-list .js-search").value === "しおかぜ茶"));
-  await page.click("#screen-list .js-search-clear");
-  await page.evaluate(() => KN.app.showScreen("todo"));
-  await page.waitForTimeout(400);
-  await page.click("#screen-todo .js-search-clear");
-  await page.waitForTimeout(300);
-  t.check("消すと元の姿へ", await page.evaluate(() => !document.querySelector("#screen-todo .sa-in, #screen-todo .is-found")));
-
-  // archive（画面を絞らない席）は、いつもその場に並べる → 品物の行で、買うものの窓に同じ字
+  // 品の行は、どの席からでもその品の紙がその場で開く（席は移らない）。日付の無い用事も紙。
   await page.evaluate(() => KN.app.showScreen("archive"));
   await page.waitForTimeout(500);
-  await typeIn("archive", "しおかぜ");
-  await page.click('#screen-archive .sa-in .sa-group[data-place="shop"] .sa-row');
-  await page.waitForTimeout(700);
-  const g2 = await page.evaluate(() => ({ active: KN.app.activeScreen(),
-    q: document.querySelector("#screen-list .js-search").value,
-    wrap: !document.querySelector("#screen-list .js-search-wrap").hidden }));
-  t.check("品物の行で買うものへ、窓に同じ字", g2.active === "list" && g2.q === "しおかぜ" && g2.wrap, JSON.stringify(g2));
+  const opens = {};
+  for (const [place, word] of [["shop", "しおかぜ茶"], ["todo", "しおかぜ公園"]]) {
+    await page.evaluate(() => KN.app.showScreen("archive"));
+    await page.waitForTimeout(350);
+    await typeIn("archive", word);
+    await page.click(`#screen-archive .sa-in .sa-group[data-place="${place}"] .sa-hit`);
+    await page.waitForSelector(".sheet.is-open", { timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    opens[place] = await page.evaluate((w) => [KN.app.activeScreen(), !!document.querySelector(".sheet.is-open") && ([...document.querySelectorAll(".sheet.is-open input, .sheet.is-open textarea")].some((e) => e.value === w) || document.querySelector(".sheet.is-open").textContent.includes(w))].join(), word);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+  }
+  t.check("品の行はその場で品の紙、日付の無い用事の行は用事の紙", opens.shop === "archive,true" && opens.todo === "todo,true", JSON.stringify(opens));
 
   // からだの行 → その日のダイエット
-  await page.click('#screen-list .sa-seat[data-place="body"]');
-  await page.waitForSelector(".sheet .sa", { state: "visible" });
-  await page.waitForTimeout(350);
-  await page.click('.sheet .sa-group[data-place="body"] .sa-row');
+  await page.evaluate(() => KN.app.showScreen("list"));
+  await page.waitForTimeout(400);
+  await typeIn("list", "しおかぜ");
+  await page.click('#screen-list .sa-in .sa-group[data-place="body"] .sa-row');
   await page.waitForTimeout(700);
   const g3 = await page.evaluate(() => ({ active: KN.app.activeScreen(), day: KN.screens.diet.day() }));
   t.check("からだの行でその日のダイエットへ", g3.active === "diet" && g3.day === setup.meal, JSON.stringify(g3));
 
-  // 消すと一行も消える
+  // 消すと元の姿へ（さがしたまま離れて戻っても、結果が出ている）
   await page.evaluate(() => KN.app.showScreen("list"));
   await page.waitForTimeout(400);
+  const back0 = await page.$$eval("#screen-list .sa-in .sa-row", (x) => x.length);
   await page.click("#screen-list .js-search-clear");
   await page.waitForTimeout(300);
-  t.check("窓を消すと一行も消える", !(await page.$("#screen-list .sa-hint")));
+  t.check("離れて戻っても結果のまま、窓を消すと元の姿へ", back0 > 0 && await page.evaluate(() => !document.querySelector("#screen-list .sa-in") && !!document.querySelector("#screen-list .item-wrap").offsetHeight));
 
   /* 閉じる（2026年9月29日、実機で「消す方法がない」）。キーボードを下ろしたあと
      の空の窓も、虫めがね・×のどちらでも閉じる。 */
@@ -254,7 +314,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     KN.app.showScreen("list"); await wait(400);
     const wrap = document.querySelector("#screen-list .js-search-wrap"), q = wrap.querySelector(".js-search"); wrap.hidden = false;
     const type = async (v) => { q.value = v; q.dispatchEvent(new Event("input")); await wait(400); };
-    await type("ぎゅう"); const rows = [...document.querySelectorAll("#screen-list .item-wrap .item-name")].map((x) => x.textContent.trim()).join();
+    await type("ぎゅう"); const rows = [...document.querySelectorAll('#screen-list .sa-in [data-place="shop"] .sa-title')].map((x) => x.textContent.trim()).join();
     await type("はいし"); const mark = [...document.querySelectorAll("#screen-list .sa-in mark")].map((x) => x.textContent).join();
     await type("");
     return { was, now: at("ぎゅう"), todo: at("はいし"), one: at("ぎ"), rows, mark, learns: q.hasAttribute("data-yomi") };
@@ -295,21 +355,18 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
   await page.keyboard.press("Escape");
   await wait(600);
   await typeIn("notes", W);
-  t.check("ノートの一覧の抜粋も、当たった前後", await page.$eval("#screen-notes .note-row .note-x mark", (m) => m.textContent).catch(() => "") === W);
+  t.check("ノートの行の抜粋も、当たった前後", await page.$eval('#screen-notes .sa-in [data-place="notes"] .sa-sub mark', (m) => m.textContent).catch(() => "") === W);
   await page.click("#screen-notes .js-search-clear");
   await page.evaluate(() => KN.app.showScreen("diet"));
   await wait(500);
   await typeIn("diet", W);
-  await page.click("#screen-diet .diet-found-row");
+  await page.click('#screen-diet .sa-in [data-place="body"] .sa-row');
   await wait(700);
   t.check("食事：その枠の字が見える所に（字は残る）", await seen('#screen-diet .diet-slot[data-slot="dinner"]') && await page.$eval("#screen-diet .js-search", (e) => e.value) === W);
   await page.click("#screen-diet .js-search");
   await wait(500);
-  t.check("欄を押すと、見つかった日の一覧へ戻る", await page.$$eval("#screen-diet .diet-found-row", (b) => b.length) === 1);
-  await page.click('#screen-diet .sa-seat[data-place="todo"]');
-  await page.waitForSelector(".sheet .sa", { state: "visible" });
-  await wait(350);
-  await page.click('.sheet .sa-group[data-place="todo"] .sa-row');
+  t.check("欄を押すと、結果へ戻る", await page.$$eval('#screen-diet .sa-in [data-place="body"] .sa-row', (b) => b.length) === 1);
+  await page.click('#screen-diet .sa-in [data-place="todo"] .sa-hit');
   await wait(900);
   t.check("用事のメモ：その用事の紙が開く", await page.evaluate((w) => [...document.querySelectorAll(".sheet .js-memo, .sheet textarea")].some((x) => (x.value || x.textContent).includes(w)), W));
 

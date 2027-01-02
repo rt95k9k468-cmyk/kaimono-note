@@ -429,9 +429,9 @@ const { open, checker, toShop } = require("./lib");
   /* ---- 探す（かな畳み） ---- */
   await page.click(".js-search-btn");
   await page.fill("#screen-notes .js-search", "ナシノ");
-  await page.waitForTimeout(300);
-  const found = await page.$$eval("#screen-notes .note-row", (rs) => rs.map((r) => r.querySelector(".note-t").textContent));
-  t.check("虫めがねで題と本文を絞る（かたかなでも）", found.length === 1 && found[0] === "題なしの本文", found.join(","));
+  await page.waitForTimeout(400);
+  const found = await page.$$eval('#screen-notes .sa-in [data-place="notes"] .sa-title', (rs) => rs.map((r) => r.textContent.trim()));
+  t.check("虫めがねで題と本文をさがす（かたかなでも）", found.length === 1 && found[0] === "題なしの本文", found.join(","));
 
   /* ---- 一覧に件数・説明・絵文字を出さない ---- */
   await page.fill("#screen-notes .js-search", "");

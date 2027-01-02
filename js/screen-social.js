@@ -63,8 +63,9 @@
     KN.ui.holdMenu(els.body);
     els.body.addEventListener("click", (e) => { const li = e.target.closest(SINKS); hit = li ? { li, t: Date.now() } : null; }, true);
     KN.head.els.dayTitle.addEventListener("click", () => { if (mine()) KN.socialHome.calendar(); });
-    /* さがす：字があるあいだは、どの面でも結果（js/social-find.js）が面の代わりに出る。 */
-    KN.ui.wireSearch(els, render, () => { q = els.search.value.trim(); });
+    /* さがす：字があるあいだは、どの面でも結果の一枚（js/search-all.js の board）が面の代わりに出る。 */
+    let typed = 0;
+    KN.ui.wireSearch(els, () => { q = els.search.value.trim(); clearTimeout(typed); if (q) typed = setTimeout(render, KN.searchAll.WAIT); else render(); });
     mq.addEventListener("change", render);
     /* 頁は、どこからでも右へ払って戻る（設定・ノートと同じ。AUDIT A5）。引くあいだ一つ前の紙を組んで後ろに置き、戻ると決めたら組み直す。 */
     KN.edgeBack.wire({
@@ -2082,7 +2083,7 @@
   function build(f) {
     const G = () => [L().list("gifts"), L().list("people"), L().list("households")], O = KN.socialOps;
     const sheet = KN.keep.box(node(html`<div class="tl-sheet sc-sheet" data-face="${q ? "find" : f.id}"></div>`));
-    if (q) { sheet.append(KN.socialFind.face(q)); sheet.dataset.root = rootNow(); return sheet; }
+    if (q) { sheet.append(KN.searchAll.board(q, "social")); sheet.dataset.root = rootNow(); return sheet; }
     const bodyOf = (f) => ({ home: () => KN.socialHome.homeFace(mq.matches), log: KN.socialLog.logFace, people: peopleFace, lists: O.listsPart, more: morePart, person: personPage, house: housePage, kids: KN.socialKids.face, tree: treePart,
       list: () => O.listPart(ln), ideas: ideasFace, greet: greetFace, know: knowFace, expense: () => expensePart(...G()), rates: () => ratePart(...G()), chart: chartPart, ai: KN.socialAiUi.face }[f.id] || (() => O.face(f.id)))() || emptyOf(f);
     const P = L().list("people");
@@ -2111,11 +2112,12 @@
 
   /** 面を組む。同じ面の組み直しは、変わった行だけを差し替える（js/keep.js）。turn … 頁が替わる（前の紙は別の物のまま、滑らせる）。 */
   function render(turn) {
-    if (!root) return;
+    if (!root || (q && turn !== true && KN.searchAll.still())) return;
     /* 暦は持たない（ノート・archive と同じ。帯の盆を透かす）。 */
     KN.head.putCal("social", null);
     paintTitle();
     paintNav(els.nav, rootNow());
+    els.nav.hidden = !!q;
     paintFind();
     const f = faceOf(face), sheet = build(f);
     const old = sheetNow(), top = old ? old.scrollTop : 0, same = old && turn !== true && old.dataset.face === sheet.dataset.face;

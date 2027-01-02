@@ -565,12 +565,9 @@ const IMG_DB = "kaimono-note-images";
   /* 「古い」は参照でない形の「img」を素の文字で持つ（効いた印）。「画像の試験」は参照の行だけ。 */
   await page.click(".js-search-btn");
   await page.fill("#screen-notes .js-search", "img");
-  await page.waitForFunction((b) => {
-    const rows = [...document.querySelectorAll("#screen-notes .note-row")];
-    return rows.length && rows.every((r) => r.dataset.id === b);
-  }, ids.b, { timeout: 3000 }).catch(() => {});
-  const cards = await page.evaluate(() => [...document.querySelectorAll("#screen-notes .note-row")].map((r) => r.dataset.id));
-  t.check("ノートの検索が参照の字を拾わない", cards.length === 1 && cards[0] === ids.b, cards.join(" "));
+  await page.waitForSelector("#screen-notes .sa-in", { timeout: 3000 }).catch(() => {});
+  const cards = await page.$$eval('#screen-notes .sa-in [data-place="notes"] .sa-title', (x) => x.map((e) => e.textContent.trim()));
+  t.check("ノートの検索が参照の字を拾わない", cards.length === 1 && cards[0] === await page.evaluate((id) => KN.notes.headOf(KN.notes.get(id)), ids.b), cards.join(" "));
   await page.fill("#screen-notes .js-search", "");
   /* カードは「すべてのノート」に（③）。探すのをやめるとホームへ戻る。 */
   await page.waitForSelector("#screen-notes .notes-books .js-all", { timeout: 3000 });

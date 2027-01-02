@@ -346,7 +346,7 @@ const { open, checker, toShop } = require("./lib.js");
   c.check("紙：つかみ直したあとも遅れず、離せば元の所へ戻る",
     Math.abs(grab.late - 10) <= 1 && Math.abs(grab.rest - grab.home) <= 1, JSON.stringify(grab));
 
-  /* 価格の棚：検索で絞ったまま並べ替えても、見えていない商品の席は動かない（12月の精読）。
+  /* 価格の棚：組み終えたあとに増えた（まだ棚に出ていない）商品の席は、並べ替えても動かない。
      前は見えている分だけに 0,1,… を振り直し、隠れた商品と番号が重なって棚が崩れた。 */
   /* 棚の器は、はじめて組んだ物が絞っても残る（js/keep.js）ので、手は席に入る前から聞いておく。 */
   await page.evaluate(() => { const got = (window.__got = []), attach = KN.reorder.attach; KN.reorder.attach = (el, o) => { got.push({ el, o }); return attach(el, o); }; window.__unhear = () => { KN.reorder.attach = attach; }; KN.app.showScreen("prices"); });
@@ -359,22 +359,18 @@ const { open, checker, toShop } = require("./lib.js");
     const ids = names.map((n) => S.findProductByName(n).id);
     const rest = S.get().products.filter((p) => p.categoryId === cat && !p.archived && !ids.includes(p.id)).map((p) => p.id);
     S.reorderProducts(ids.concat(rest));
-    const input = document.querySelector("#screen-prices .js-search");
-    input.value = "棚松";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 300));
     __unhear();
     const hit = __got.find(({ el }) => el.isConnected && el.querySelector(`[data-product-id="${ids[4]}"]`));
     if (!hit) return null;
+    [...hit.el.children].forEach((w) => { if (![ids[0], ids[2], ids[4]].includes(w.dataset.productId)) w.remove(); });   // 竹は、まだ出ていないことに
     const seen = [...hit.el.children].map((w) => w.dataset.productId);
     hit.o.onDrop(seen.indexOf(ids[4]), 0);
-    input.value = "";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
     const order = S.sortProductsInCategory(S.get().products.filter((p) => p.categoryId === cat && !p.archived)).map((p) => p.id);
     return { seen: seen.length, at: ids.map((id) => order.indexOf(id)) };
   });
-  c.check("価格：検索で三つに絞れて、並べ替えの手が付く", !!shelf && shelf.seen === 3, JSON.stringify(shelf));
-  c.check("価格：絞ったまま並べ替えても、隠れた商品の席は動かない（松五が先頭・竹は 1 と 3 のまま）",
+  c.check("価格：棚に三つ出ていて、並べ替えの手が付く", !!shelf && shelf.seen === 3, JSON.stringify(shelf));
+  c.check("価格：並べ替えても、棚に出ていない商品の席は動かない（松五が先頭・竹は 1 と 3 のまま）",
     !!shelf && shelf.at[4] === 0 && shelf.at[1] === 1 && shelf.at[3] === 3 && shelf.at[0] === 2 && shelf.at[2] === 4,
     JSON.stringify(shelf && shelf.at));
 

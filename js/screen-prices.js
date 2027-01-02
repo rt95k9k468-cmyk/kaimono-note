@@ -10,7 +10,6 @@
 
   let root = null;
   let els = {};
-  let query = "";
   let categoryFilter = null;
 
   function mount(el) {
@@ -67,7 +66,7 @@
 
     /* 歯車は帯（head.js）が結びます。虫めがねは共通の一つで、応えるのは
        持ち主のときだけ（`els.mine`）。 */
-    KN.ui.wireSearch(els, () => renderBody(), (q) => { query = q; });
+    KN.ui.wireSearch(els);
     KN.ui.pressMenus(els.filter, ".chip", (chip) => shelfMenu(store.getCategory(chip.dataset.id)));
   }
 
@@ -157,9 +156,7 @@
        同じ絵のものは束ねます（「牛乳」と「低脂肪牛乳」が棚の端と端に
        離れない）。束ね方はカテゴリ単位なので、まずカテゴリで割ってから
        それぞれを並べ、あとで繋ぎ直します。 */
-    const picked = all
-      .filter((p) => !categoryFilter || p.categoryId === categoryFilter)
-      .filter((p) => !query || KN.yomi.has(p.name, query));
+    const picked = all.filter((p) => !categoryFilter || p.categoryId === categoryFilter);
 
     const byCat = new Map();
     picked.forEach((p) => {
@@ -231,7 +228,7 @@
         const ids = Array.prototype.map.call(listEl.children, (w) => w.dataset.productId);
         const [moved] = ids.splice(from, 1);
         ids.splice(to, 0, moved);
-        /* 検索で絞っていても、見えている商品を棚の中で元いた席へ書き戻す——隠れた商品の席は動かない
+        /* 見えている商品だけを、棚の中で元いた席へ書き戻す——隠れた商品の席は動かない
            （見えている分だけに 0,1,… を振ると、隠れた商品と番号が重なって棚が崩れた）。 */
         const cats = new Set(store.sortedCategories().map((c) => c.id));
         const shelf = store.sortProductsInCategory(store.get().products.filter((p) =>
@@ -256,11 +253,9 @@
      deleted nor listed: the records stay, the card moves to the bottom, and
      the same swipe brings it back.
 
-     Left open or shut as it was last time, except while searching — a name
-     typed into the box is a question, and answering it with a closed drawer
-     that happens to contain the answer would be a poor joke. */
+     Left open or shut as it was last time. */
   function archiveSection(list) {
-    const open = query ? true : store.get().settings.showArchived === true;
+    const open = store.get().settings.showArchived === true;
 
     const section = node(html`
       <section class="archive ${open ? "is-open" : ""}">

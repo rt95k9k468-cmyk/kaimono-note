@@ -32,6 +32,7 @@
     const back = patch(items, bought(when));
     KN.motion.fire("check");
     did(items.length > 1 ? `${items.length}品を購入済みにしました` : `「${nameOf(items[0])}」を購入済みにしました`, back);
+    return back;
   }
   const P = () => KN.screens.prices;
   const list = (product) => { const on = store.get().items.some((i) => i.productId === product.id && !i.checked);
@@ -176,5 +177,5 @@
     ]);
   }
 
-  KN.shopMenus = { check, row, many, done, shelf, shop, prices, product, map };
+  KN.shopMenus = { check, row, many, done, shelf, shop, prices, product, map, buy };
 })();

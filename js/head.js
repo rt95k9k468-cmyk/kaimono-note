@@ -103,6 +103,8 @@
     KN.ui.pressMenu(els.searchBtn, () => KN.quick.find(owner, els.searchBtn));
     KN.ui.pressMenu(root.querySelector(".js-settings"), () => KN.quick.gear(owner));
     KN.ui.pressMenus(els.cal, ".cal-day", (c) => KN.quick.cell(owner, c.dataset.day));
+    /* 暦の日・今日へ戻る を押したら、さがすのは終わり（結果の下で日が替わると、押しても何も起きないように見える）。席の手が済んでから。 */
+    root.addEventListener("click", (e) => { if (e.target.closest(".cal-day, .js-go-today")) setTimeout(KN.searchAll.close); }, true);
     /* 買うもの・価格の題と「今日へ戻る」の応えは、ここが持ちます（二つの
        画面は日を持たないので、暦と日はこのファイルの中にあります）。ほかの
        タブと同じく、持ち主でなければ黙ります。 */

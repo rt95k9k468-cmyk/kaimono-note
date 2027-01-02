@@ -3521,11 +3521,12 @@
     if (scroller) KN.app.glideTo(scroller, 0);
   }
 
-  function wireSearch(els, onChange, setQuery) {
+  /** さがす窓の手（開け閉め・消す・休ませる）。結果の一枚は js/search-all.js が置く。onChange … 自分の紙に置く席（social）だけ。 */
+  function wireSearch(els, onChange = () => {}) {
     const scroller = els.screen || (els.searchWrap && els.searchWrap.closest(".screen"));
 
     const paint = () => {
-      // 光るのは「いま絞り込んでいる」ときだけ。出ているかどうかではなく。
+      // 光るのは、字が入っているときだけ。窓が出ているかどうかではなく。
       const on = !!els.search.value;
       els.searchBtn.classList.toggle("is-on", on);
       els.searchBtn.setAttribute("aria-expanded", String(on));
@@ -3535,10 +3536,9 @@
       els.search.value = "";
       els.searchClear.hidden = true;
       if (els.searchWrap) els.searchWrap.classList.remove("is-rest");
-      setQuery("");
       onChange();
       paint();
-      if (KN.searchAll) KN.searchAll.hint(els);
+      KN.searchAll.hint(els);
     };
 
     /* ふだんは畳んでおきます。虫めがねを押したときだけ開きます——探し終えたら、また畳みます。 */
@@ -3583,23 +3583,21 @@
       els.searchClear.setAttribute("aria-label", els.search.value ? "検索をクリア" : "検索を閉じる");
     };
 
-    /* 当たりから同じ席の日へ着いたとき（search-all.js の go・からだの「見つかった日」）：絞りこみと結果だけ外し、打った字は残す。
+    /* 当たりから同じ席の日へ着いたとき（search-all.js の go）：結果だけ外し、打った字は残す。
        欄か虫めがねを押すと結果へ戻る（紙で選んでいたなら、その紙の同じ所へ）。 */
     let back = null;
     const rest = (e) => {
       if (!isOpen()) return;
       back = e.detail || null;
       els.searchWrap.classList.add("is-rest");
-      setQuery("");
-      onChange();
-      if (KN.searchAll) KN.searchAll.hint(els);
+      KN.searchAll.hint(els);
       els.search.blur();
     };
     const wake = () => {
       if (!els.searchWrap || !els.searchWrap.classList.contains("is-rest")) return false;
       if (scroller) scroller.scrollTop = 0;
       els.search.dispatchEvent(new Event("input"));
-      if (back && KN.searchAll) {
+      if (back) {
         const h = KN.searchAll.open(els.search.value, els.searchWrap.closest(".screen").dataset.screen), top = back.top;
         requestAnimationFrame(() => { h.el.querySelector(".sheet-body").scrollTop = top; });
       }
@@ -3626,15 +3624,11 @@
     els.search.addEventListener("kn-close", close);   // 当たりからこの席の日へ飛ぶとき（js/search-all.js の go）
     els.search.setAttribute("data-yomi", "");   // さがすときの変換も覚える（次からは変換の前に当たる）
     els.search.addEventListener("input", () => {
-      // Folded, so 「え」 finds 「エマール」 — the same rule the suggestions use.
       if (els.searchWrap) els.searchWrap.classList.remove("is-rest");
       paintClear();
-      setQuery(KN.util.foldKana(els.search.value));
       onChange();
       paint();
-      /* ほかの場所にもあれば、窓の下に一行（js/search-all.js）。
-         タブの中の絞り込みは、上の三行のまま。 */
-      if (KN.searchAll) KN.searchAll.hint(els);
+      KN.searchAll.hint(els);
     });
 
     els.searchClear.addEventListener("click", () => {
@@ -3642,7 +3636,7 @@
       else close();
     });
 
-    /* 打ち終えて改行を押したら、キーボードだけ下ろします（絞り込みは
+    /* 打ち終えて改行を押したら、キーボードだけ下ろします（結果は
        残したまま——見に行くのはこれからなので）。 */
     els.search.addEventListener("keydown", (e) => {
       if (KN.util.isEnter(e)) { e.preventDefault(); els.search.blur(); }

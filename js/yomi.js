@@ -93,8 +93,6 @@
     last = { f, n: load().size, out };
     return out;
   }
-  /** 字の中に q があるか（alts のどれかで）。 */
-  const has = (text, q) => { const t = fold(text || ""); return alts(q).some((a) => t.includes(a)); };
 
   /* 覚えるのは data-yomi の付いた欄だけ。変換の途中の平仮名のうち、最後のもの
      （ライブ変換で途中から漢字になる手では、その手前まで）を読みとする。 */
@@ -110,5 +108,5 @@
     kana = "";
   }, true);
 
-  KN.yomi = { hit, reading, learn, alts, has };
+  KN.yomi = { hit, reading, learn, alts };
 })();

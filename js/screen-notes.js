@@ -15,7 +15,6 @@
 
   let root = null;
   let els = {};
-  let query = "";
   /* 上のチップで選んだ絞り込み。null は「すべて」。一度に一つだけ。
      記憶だけに持ちます（localStorage には書きません）。
      { k: "fav" } ／ { k: "nb", v: 名前 } ／ { k: "tag", v: 名前 } */
@@ -68,7 +67,7 @@
   function openNewest() {
     if (!owedNewest || N().state() !== "on") return;
     owedNewest = false;
-    if (!three() || papers.length || query || (KN.lock && KN.lock.hides("notes"))) return;
+    if (!three() || papers.length || searching() || (KN.lock && KN.lock.hides("notes"))) return;
     const n = recentOf(N().list(), 1)[0];
     if (n) openNote(n.id, null, { calm: true });
   }
@@ -80,6 +79,7 @@
   let treeEl = null;
   let treeCur = null;              // 木が枝を開いてみせたノート（paintTree）
   let seeking = false;             // さがす窓に指が入っている
+  const searching = () => !!(els && els.search.value);   // 字が入っている（結果の一枚は js/search-all.js）
   /* ホームの木の印：木から開いて閉じたノート（homeCur）か、道すじから戻ったノートブック（homeNb）。 */
   let homeCur = null;
   let homeNb = null;
@@ -188,7 +188,8 @@
       if (root.matches(":active")) window.addEventListener("pointerup", () => setTimeout(unseek), { once: true });
       else unseek();
     });
-    KN.ui.wireSearch(els, () => renderBody(), (q) => { query = q; });
+    els.search.addEventListener("input", () => paintTree());   // 結果が出ているあいだ、左の木の面の名に印を付けない
+    KN.ui.wireSearch(els);
 
     /* 読み終えた・★・消した・戻した。打つたびには来ません（紙を閉じたときに
        組み直します）。 */
@@ -201,7 +202,7 @@
       KN.edgeBack.wire({
         el: root,
         edge: Infinity,
-        busy: () => pages.length < 2 || !!query || !!document.querySelector(".sheet"),
+        busy: () => pages.length < 2 || searching() || !!document.querySelector(".sheet"),
         begin: () => {
           const under = underPage();
           const off = () => { if (under) under.remove(); KN.edgeBack.clear(els.body); };
@@ -305,10 +306,6 @@
   /** 一覧の並び。設定（notes → 並び）で作った日の順にもできる。 */
   const byCreated = () => (KN.store.get().settings || {}).notesOrder === "created";
 
-  /* 窓の字は、題・本文に加えてノートブックとタグの名前にも当てます。 */
-  /* 画像の参照の行は探さない。 */
-  const hit = (n, q) => !q || KN.yomi.has(`${n.title}\n${KN.noteFormat.searchable(n.body)}\n${n.notebook}\n${n.tags.join("\n")}`, q);
-
   const picked = (n) => !pick
     || (pick.k === "fav" ? n.fav
       : pick.k === "nb" ? n.notebook === pick.v
@@ -328,7 +325,7 @@
     const sc = root ? KN.app.scrollerOf(root) : null;
     const keepY = sc ? sc.scrollTop : 0;
     /* 問いの面を同じ面のまま組み直すとき（答えた・考えない・戻す）は、カードがもといた場所から滑る（FLIP）。 */
-    const settle = jump == null && !query && page().k === "ask" ? KN.ui.flipRows(box, ".notes-asks .note-row[data-flip]") : null;
+    const settle = jump == null && page().k === "ask" ? KN.ui.flipRows(box, ".notes-asks .note-row[data-flip]") : null;
     const st = N().state();
     if (st !== "on") {
       box.replaceChildren(...(st === "off" ? [node(html`<p class="notes-off">ノートを開けませんでした</p>`)] : []));
@@ -348,11 +345,11 @@
     paintTree();
   }
 
-  /** 面 p の中身を box へ。探しているあいだは、どの面からでも今の一覧（平らに全部）。 */
+  /** 面 p の中身を box へ。 */
   function fill(box, t, p, keepX) {
     box.classList.remove("nt-home-two");
-    box.classList.toggle("is-home", !query && !["list", "ask", "sage", "nb"].includes(p.k));
-    if (query || p.k === "list") listBody(box, t, keepX);
+    box.classList.toggle("is-home", !["list", "ask", "sage", "nb"].includes(p.k));
+    if (p.k === "list") listBody(box, t, keepX);
     else if (p.k === "ask") askBody(box);
     else if (p.k === "sage") sageBody(box);
     else if (p.k === "nb") bookBody(box, t, p.v);
@@ -369,12 +366,12 @@
     const chips = chipRow(all);
     if (chips) { box.append(chips); chips.scrollLeft = keepX; }
 
-    const rows = all.filter((n) => picked(n) && hit(n, query));
+    const rows = all.filter(picked);
     if (rows.length) months(box, rows, t);
-    else box.append(query ? node(html`<p class="empty is-quiet">見つかりませんでした</p>`) : noNotes());
+    else box.append(noNotes());
 
-    /* 最近削除した項目は、探していないときだけ、いちばん下に一行。 */
-    if (!query && N().trash().length) {
+    /* 最近削除した項目は、いちばん下に一行。 */
+    if (N().trash().length) {
       const b = node(html`<button class="notes-trash-row js-trash">最近削除した項目</button>`);
       b.addEventListener("click", () => { KN.motion.fire("select"); openTrash(); });
       box.append(KN.keep.row(b));
@@ -1025,6 +1022,7 @@
   /** 面を降りる・戻る。降りる前の送りを持っておき、戻ったらそこへ。 */
   /** fly … 本棚の表紙が飛んでくる（面は寄せずに、行が上から順に入る）。 */
   function go(p) {
+    KN.searchAll.close();
     const sc = root ? KN.app.scrollerOf(root) : null;
     page().y = sc ? sc.scrollTop : 0;
     pages.push(p);
@@ -1062,10 +1060,11 @@
   /** 真ん中の一覧を出すか：すべてのノート・問い・探しているときだけ。ホームは木｜本文の二列
       （ホームの中身は左の木と同じなので。docs/desk.md）。効くのは css の notes-dock の中だけ。 */
   function paintMid() {
-    document.documentElement.classList.toggle("notes-mid", page().k !== "home" || !!query || seeking);
+    document.documentElement.classList.toggle("notes-mid", page().k !== "home" || searching() || seeking);
   }
   /** 席をもう一度押したら、ホームへ。ホームに居れば断る（今までどおり）。 */
   function again() {
+    KN.searchAll.close();
     if (pages.length < 2) return false;
     pages = [pages[0]];
     renderBody(pages[0].y || 0);
@@ -1176,9 +1175,7 @@
      右の四角は画像のあるノートだけ。★の付け外しは行の小窓（右クリック・長押し）と紙の「⋯」（shopping と同じ）。 */
   function row(n, t, o) {
     const head = headOf(n);
-    /* 探しているあいだは、本文の当たった前後を（題で当たったものは、いつもの冒頭）。 */
-    const at = query && !KN.yomi.has(head, query) && KN.yomi.has(KN.noteFormat.searchable(n.body), query);
-    const lead = at ? KN.searchAll.around(KN.noteFormat.searchable(n.body), query) : leadOf(n);
+    const lead = leadOf(n);
     /* 中のノートには、親の題を小さく添えます。 */
     const up = t ? t.parentOf(n.id) : null;
     const where = [n.notebook, up && !t.isHead(up.id) ? headOf(up) : ""].filter(Boolean).join(" › ");
@@ -1186,8 +1183,8 @@
     const el = node(html`
       <div class="note-row is-card" data-id="${n.id}">
         <button class="note-open js-open">
-          <span class="note-hd"><span class="note-t">${query ? KN.searchAll.marked(head, query) : head}</span>${n.fav ? html`<span class="note-star" aria-label="スター付き">${icon("star")}</span>` : ""}</span>
-          ${lead ? html`<span class="note-x">${at ? KN.searchAll.marked(lead, query) : lead}</span>` : ""}
+          <span class="note-hd"><span class="note-t">${head}</span>${n.fav ? html`<span class="note-star" aria-label="スター付き">${icon("star")}</span>` : ""}</span>
+          ${lead ? html`<span class="note-x">${lead}</span>` : ""}
           <span class="note-foot">
             ${where ? html`<span class="note-nb"><span class="note-mk" ${cover(n.notebook)}></span><span>${where}</span></span>` : ""}
             <span class="note-d">${shortOf(n)}</span>
@@ -1197,7 +1194,7 @@
         ${pic ? html`<span class="nt-cv is-mini" ${cover(n.notebook)} ${pic} aria-hidden="true"></span>` : ""}
       </div>
     `);
-    el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el, query ? { hit: query } : null)));
+    el.querySelector(".js-open").addEventListener("click", () => (o && o.open ? o.open(n, el) : openNote(n.id, el)));
     KN.ui.pressMenu(el, () => menus().row(n.id));
     const cv = el.querySelector(".nt-cv");
     if (cv) KN.keep.loose(cv, "is-pic", "style");   // 写真はあとから入る
@@ -1208,14 +1205,14 @@
   /** 移したと言う。元に戻すは、移す前の親・冊・並びへ（was … move の返す控え）。 */
   const sayMoved = (was, then) => was && KN.ui.toast("移動しました", { action: { label: "元に戻す", onClick: () => { N().unplace(was); if (then) then(); } } });
 
-  /** まとめて選ぶ（js/pick-many.js）。行から選べるのは、平らな一覧（すべて・絞り込み・探した結果）だけ。返すのは選びはじめる手。 */
+  /** まとめて選ぶ（js/pick-many.js）。行から選べるのは、平らな一覧（すべて・絞り込み）だけ。返すのは選びはじめる手。 */
   let startPick = null;
-  const flat = () => !!query || page().k === "list";
+  const flat = () => page().k === "list";
   const wirePick = () => { startPick = KN.pickMany.wire(root, {
     rows: ".notes-list:not(.notes-asks) .note-row.is-card[data-id]", id: (el) => el.dataset.id,
     can: () => flat() && !KN.store.replica(), start: () => closePapers(), tools: (ids, end) => menus().many(ids, end),
   }); };
-  const pickFrom = (id) => ((id == null || flat()) && !KN.store.replica() ? () => { if (!flat()) go({ k: "list" }); startPick(id); } : null);
+  const pickFrom = (id) => ((id == null || flat()) && !KN.store.replica() ? () => { KN.searchAll.close(); if (!flat()) go({ k: "list" }); startPick(id); } : null);
 
   /** 長押し・右クリックの候補（js/note-menus.js）。 */
   let menuKit = null;
@@ -2282,7 +2279,7 @@
       N().flush();
       N().end(note.id);
       /* 木から開いた紙を全部閉じたら、一冊の面の木のその行に印を付けて見せる（ほかの冊へ移していたら、その冊の面へ）。 */
-      const mark = !!o.tree && !papers.length && page().k === "nb" && !query;
+      const mark = !!o.tree && !papers.length && page().k === "nb" && !searching();
       if (mark) {
         reveal(note.id);
         const n = N().get(note.id);
@@ -2879,21 +2876,22 @@
     const line = (inner, on, act, cls) => {
       const b = node(html`
         <button type="button" class="nt-row ${cls}" role="treeitem" ${on ? html`aria-current="true"` : ""}><span class="nt-twist is-leaf" aria-hidden="true"></span>${inner}</button>`);
-      b.addEventListener("click", () => { KN.motion.fire("select"); act(); });
+      b.addEventListener("click", () => { KN.motion.fire("select"); KN.searchAll.close(); act(); });
       box.append(KN.keep.row(b));
     };
-    line(html`<span class="nt-name">Notes</span>`, !cur && !query && p.k === "home", () => { closePapers(); again(); }, "is-head js-tree-home");
-    line(html`${icon("notes")}<span class="nt-name">すべてのノート</span>`, !cur && (!!query || p.k === "list"), () => {
+    const at = (k) => !cur && !searching() && p.k === k;
+    line(html`<span class="nt-name">Notes</span>`, at("home"), () => { closePapers(); again(); }, "is-head js-tree-home");
+    line(html`${icon("notes")}<span class="nt-name">すべてのノート</span>`, at("list"), () => {
       closePapers();
       if (pages[0].k === "list") { pages = [{ k: "list" }]; pick = null; renderBody(0); }   // 三面（意5）：いちばん下の面へ
       else if (page().k !== "list") go({ k: "list" });
       else if (pick) { pages[pages.length - 1] = { k: "list" }; pick = null; renderBody(0); }   // ★の札から来た一覧も、全部へ
     }, "is-all js-tree-all");
-    line(html`${icon("thought")}<span class="nt-name">問い</span>`, !cur && !query && p.k === "ask", () => {
+    line(html`${icon("thought")}<span class="nt-name">問い</span>`, at("ask"), () => {
       closePapers();
       if (page().k !== "ask") go({ k: "ask" });
     }, "is-all js-tree-asks");
-    if (KN.cards) line(html`${icon("quote")}<span class="nt-name">先哲の言葉</span>`, !cur && !query && p.k === "sage", () => {
+    if (KN.cards) line(html`${icon("quote")}<span class="nt-name">先哲の言葉</span>`, at("sage"), () => {
       closePapers();
       if (page().k !== "sage") go({ k: "sage" });
     }, "is-all js-tree-sages");
@@ -3285,7 +3283,7 @@
 
   /** いま開いている一冊（＋の行き先）。ほかの面・探しているあいだは、決めない。 */
   function hereBook() {
-    const p = page(), nb = p.k === "nb" && !query ? p.v : "";
+    const p = page(), nb = p.k === "nb" && !searching() ? p.v : "";
     if (!nb) return null;
     const h = N().tree().head(nb);
     return { ...(h ? { parent: h.id } : { nb }), tree: true, back: TREE_ROW };
@@ -3301,6 +3299,7 @@
 
   KN.screens.notes = { mount, render, prepare, onEnter: entered, dockButton, again, onLeave, open: openNote, makeAsk, colorOf, inkOf, ink, COLORS: TAG_COLORS, COLOR_NAMES,
     pick: pickNote, asks, sages, answer, newBook, think,
+    rowMenu: (id) => { KN.app.ready("notes"); return menus().row(id); },   // 探した結果の行
     /** ノートブック（"nb"）・タグの長押しの候補（設定の一覧の行）。 */
     labelMenu: (kind, name) => { KN.app.ready("notes"); return kind === "nb" ? menus().book(name) : menus().tag(name); },
     /** 最近直したノート（見開きの右の頁）。鍵のあいだ・読めないあいだは空。 */

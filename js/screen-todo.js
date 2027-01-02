@@ -22,7 +22,6 @@
   /* 暦の厚みを測り直す。mount が中身を入れます（render から呼びます）。 */
   let fitCalH = () => {};
   let els = {};
-  let query = "";
 
   /* くりかえしの選択肢。毎朝と毎晩は、かつて「いつまでに」の下に別の列で
      置いていましたが、あれは同じ問いを二か所で聞いていました——毎朝は
@@ -127,7 +126,7 @@
       mine,
     };
 
-    KN.ui.wireSearch(els, () => renderBody(), (q) => { query = q; });
+    KN.ui.wireSearch(els);
 
     /* 題を押すと、暦が月ぜんぶに開きます（参考画面の「›」と同じ役目）。
        題は上のバーにいるので、結ぶのは組み立てのとき一度きりです
@@ -269,7 +268,7 @@
     if (followFrame) return;
     followFrame = requestAnimationFrame(() => {
       followFrame = 0;
-      if (!root || !els.cal || query) return;
+      if (!root || !els.cal) return;
       /* 自分で滑らせているあいだは、ついていきません。こちらが運んでいる
          最中に位置から月を読み直すと、めくったばかりの月が、通り道の月に
          書き換わります。 */
@@ -2600,35 +2599,28 @@
   }
 
   function renderBody() {
-    /* 探しているあいだは紙が無いので、画面の地を頭から塗る（css の .is-query。写真の下端が結果の札を横切っていた）。 */
-    if (root) root.classList.toggle("is-query", !!query);
     /* 読んでいた場所は動かさない（空にすると送りが0へ落ちるので、組み直したあとに返す）。 */
     const keepTop = root ? KN.app.scrollerOf(root).scrollTop : 0;
 
     /* 組む前に行の居場所を測り、組んだあと settle() で、もといた場所から滑らせる（ui.js の flipRows。
        日を丸ごと替えたときは向こうが見送る）。 */
-    const at = oneDay() ? face + shownDay() : query ? "" : "list", settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
+    const at = oneDay() ? face + shownDay() : "list", settle = sheetNode && sheetNode.__at !== at ? () => {}   // 日・面を替えた一拍では滑らせない（日付なしの行だけが遠くから飛んでくる）
       : KN.ui.flipRows(els.body, ".tl-row, .tl-mark, .tl-done-row, .tl-free, .tl-under, .wk [data-flip], .item-wrap, .todo-head");   // 済ませた升は、頭の印へ滑る
     groups = buildGroups();
     const all = store.sortedTodos();
-    const q = query;
-    const hit = (t) => !q
-      || KN.yomi.has(t.title, q) || KN.yomi.has(t.memo, q);
-
-    const shown = all.filter(hit);
-    const open = shown.filter((t) => !t.done && !t.archived);
+    const open = all.filter((t) => !t.done && !t.archived);
     /* 「やった記録」（くり返しを済ませた写し）は棚に入れない（棚はやらずに片づけたもの。記録はその日の時間割だけ）。 */
-    const closed = shown.filter((t) => (t.done || t.archived) && !t.trace);
+    const closed = all.filter((t) => (t.done || t.archived) && !t.trace);
 
     /* 暦は組み直すより先に決める（使い回せる盤は外さずに置く——外して付け直すだけで木ぶんの並べ直し）。
-       置き場は帯（全タブで一つ）で、探しているあいだも出したまま（消すとそのタブだけ帯が縮む）。 */
+       置き場は帯（全タブで一つ）。 */
     els.cal = monthCalendar(store.openTodos());
     KN.head.putCal("todo", deskMonth() ? null : els.cal);
     if (!deskMonth()) fitTall(els.cal);
 
     /* 日の紙も、変わっていなければ組み直さない（外さない）。見分けは丸ごと（sheetDigest：用事・設定・ひらいた
        手順・日・今日の分まで。buildDay が「いま何時か」も見るので、数え落とすと直した字が出ない）。 */
-    const keepSheet = (!query && oneDay() && sheetNode
+    const keepSheet = (oneDay() && sheetNode
       && sheetNode.parentNode === els.body
       && sheetSig === sheetDigest(shownDay())) ? sheetNode : null;
 
@@ -2640,12 +2632,8 @@
       restoreTop(keepTop); settle(); return;
     }
 
-    /* 一日ぶんは白い紙の上に（暦と別の層）。探しているあいだは出さない（絞った結果は「一日」ではない）。
-       紙は外で組み、同じ日・同じ面の紙がもう居るなら、その中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手は前のまま。 */
-    const sheet = query ? els.body : KN.keep.box(node(html`
-      <div class="tl-sheet"></div>
-    `));
-    if (query) { sheetNode = null; els.body.replaceChildren(); }
+    /* 一日ぶんは白い紙の上に（暦と別の層）。紙は外で組み、同じ日・同じ面の紙がもう居るなら、その中の違う物だけを差し替える（js/keep.js）。紙・送り・払う手は前のまま。 */
+    const sheet = KN.keep.box(node(html`<div class="tl-sheet"></div>`));
     /** 紙を置く。返すのは、画面に居る紙（前の紙か、いま組んだ紙）。 */
     const lay = () => {
       const old = sheetNode && sheetNode.parentNode === els.body && sheetNode.__at === at && sheetNode.querySelectorAll(".day-slide").length < 2 ? sheetNode : null;
@@ -2664,18 +2652,7 @@
           <h2 class="empty-title">やることはありません</h2>
         </div>
       `));
-      if (!query) lay();
-      restoreTop(keepTop);
-      settle();
-      return;
-    }
-
-    if (!shown.length && !oneDay()) {
-      els.body.append(node(html`
-        <p class="empty is-quiet">
-          見つかりませんでした
-        </p>
-      `));
+      lay();
       restoreTop(keepTop);
       settle();
       return;
@@ -2717,9 +2694,9 @@
     const rowsOf = (id) => open.filter((t) => groupIdOf(t, groups) === id);
 
     /* 棚は紙の中の一枚（.tl-shelves）に入れます。紙は送る器なので、横払いで指につかせる相手（transform）は
-       紙そのものではなく中身。探しているあいだは紙が無いので、直に並べます。 */
-    const shelves = sheet === els.body ? sheet : KN.keep.box(node(html`<div class="tl-shelves"></div>`));
-    if (shelves !== sheet) sheet.append(shelves);
+       紙そのものではなく中身。 */
+    const shelves = KN.keep.box(node(html`<div class="tl-shelves"></div>`));
+    sheet.append(shelves);
 
     /* 期限切れ and 「もっと先」 are the two that only appear when they have
        something in them: one is a problem rather than a place, and the other is
@@ -2727,28 +2704,25 @@
     const late = groups.find((g) => g.late);
     if (rowsOf("late").length) shelves.append(groupSection(late, rowsOf("late")));
 
-    /* 探しているあいだは、当たった棚だけ（空の棚は運ぶ先なのでふだんは出すが、探した結果では「無い」
-       を並べるだけ。）。 */
-    if (!query || rowsOf("today").length) shelves.append(todayPanel(rowsOf));
+    shelves.append(todayPanel(rowsOf));
 
     groups.filter((g) => !g.late && !g.today).forEach((g) => {
       const rows = rowsOf(g.id);
-      if (!rows.length && (g.onlyWhenFull || query)) return;
+      if (!rows.length && g.onlyWhenFull) return;
       shelves.append(groupSection(g, rows));
     });
 
     if (closed.length) shelves.append(archiveSection(closed));
     shelves.querySelectorAll("[data-group]").forEach((g) => { g.firstElementChild.dataset.flip = `:${g.dataset.group}`; });   // 頭も行と一緒に滑る
-    if (shelves !== sheet && lay() === sheet) wireShelfSwipe(sheet, shelves);
+    if (lay() === sheet) wireShelfSwipe(sheet, shelves);
     restoreTop(keepTop);
     settle();
   }
 
   /* ---------------- 一日ぶん ---------------- */
 
-  /** 時間割で見ているか（＝一日ずつか）。探しているあいだは棚に戻ります
-      ——絞った結果は「一日」ではないので。 */
-  const oneDay = () => !query && timelineOn();
+  /** 時間割で見ているか（＝一日ずつか）。 */
+  const oneDay = () => timelineOn();
 
   /* いま出している日。null は今日です（日が変わっても勝手についてくる
      ように、todayKey() を焼き付けません）。 */
@@ -3939,7 +3913,7 @@
        ——いま貼りついていないぶんは、chromeInset が数えていないので。
        これから貼りつくと分かっているときは、その高さも先に引きます。 */
     const inset = chromeInset();
-    const sc = KN.app.scrollerOf(root);   // 送っているのは紙（.tl-sheet）。探しているあいだだけ画面
+    const sc = KN.app.scrollerOf(root);   // 送っているのは紙（.tl-sheet）
     const top = sc.scrollTop
       + target.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientTop - inset;
     KN.app.glideTo(sc, Math.max(0, top));
@@ -4247,7 +4221,7 @@
 
     // 隠すぶんを先に決めます——輪は並んだ位置から測るので、隠したあとで。
     markWeek(sec, hereDay || today);
-    /* 見ている日の印は、これから置く盤（sec）へ。els.cal はまだ前の盤で、探しているあいだは四角が消えていた。 */
+    /* 見ている日の印は、これから置く盤（sec）へ。els.cal はまだ前の盤。 */
     paintHere(true, sec);
   }
 

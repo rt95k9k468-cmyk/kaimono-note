@@ -379,14 +379,14 @@ const { open, checker } = require("./lib");
   await page.click(".sheet.is-note .js-close");
   await openPapers(0);
 
-  /* ホームで探すと一覧 */
+  /* ホームで探すと結果の一枚 */
   await page.click("#head .js-search-btn");
   await page.fill("#screen-notes .js-search", "鍋");
-  await page.waitForFunction(() => document.querySelector("#screen-notes .notes-chips"));
-  const hits = await ground(".notes-list .note-t");
-  t.check("ホームで探すと、今の一覧で当たったもの", hits.length === 1 && hits[0] === "鍋", hits.join());
+  await page.waitForSelector("#screen-notes .sa-in");
+  const hits = await page.$$eval('#screen-notes .sa-in [data-place="notes"] .sa-title', (x) => x.map((e) => e.textContent.trim()));
+  t.check("ホームで探すと、当たったノートが結果の一枚に", hits.length === 1 && hits[0] === "鍋", hits.join());
   await page.fill("#screen-notes .js-search", "");
-  await page.waitForFunction(() => document.querySelector("#screen-notes .notes-books"));
+  await page.waitForSelector("#screen-notes .notes-books", { state: "visible" });
 
   /* ---------------- 段1b：書き出しはフォルダの入れ子 ---------------- */
   const zipped = await page.evaluate(async (i) => {

@@ -127,13 +127,6 @@
       （AI が「明日」を日記の日から数える。plan.md 取1）。
       dayFeed は済ませたものだけ（写さず引く）。見出しは「完了したこと」のように済んだと分かる言い方——AIが
       まだの予定と読まないように。 */
-  const DIET_SLOTS = [
-    { id: "breakfast", label: "朝食" },
-    { id: "lunch", label: "昼食" },
-    { id: "dinner", label: "夕食" },
-    { id: "snack", label: "間食" },
-  ];
-
   function dailyCopyText(day) {
     const cur = store.dayLog(day) || {};
     const blocks = [];
@@ -170,10 +163,10 @@
     }
     if (body.length) blocks.push(["からだの記録", ...body].join("\n"));
 
-    const mealLines = DIET_SLOTS
-      .map((sl) => ({ ...sl, text: (store.slotMemo(day, sl.id) || "").trim() }))
-      .filter((sl) => sl.text)
-      .map((sl) => `・${sl.label}: ${sl.text}`);
+    const mealLines = Object.entries(KN.diet.MEAL_NAME)
+      .map(([id, label]) => [label, (store.slotMemo(day, id) || "").trim()])
+      .filter((x) => x[1])
+      .map(([label, text]) => `・${label}: ${text}`);
     if (mealLines.length) blocks.push(["食べたもの（この日に食べ終えたもの）", ...mealLines].join("\n"));
 
     // 先の予定・長期タスクは写さない（この日の記録ではない）
@@ -1954,7 +1947,7 @@
     /* 打った字は「ぜんぶをさがす」へ渡すだけ（この画面では絞らない）。
        だから打つたびに組み直さない——絞らないのに一字ごとに画面ぜんぶを組むと、
        字が引っかかる（×の出し入れは wireSearch が自分でする）。 */
-    KN.ui.wireSearch(els, () => {}, () => {});
+    KN.ui.wireSearch(els);
 
     /* 題を押すと、日を選ぶ小窓が開きます（`openDayPicker`）。
        題は上のバーにいるので、結ぶのは組み立てのとき一度きりです

@@ -95,7 +95,7 @@
   function repaint() {
     dropLate();
     behindStale = typingInSheet();
-    if (!behindStale && KN.screens[active]) KN.screens[active].render();
+    if (!behindStale && KN.screens[active]) { KN.screens[active].render(); KN.searchAll.again(); }
   }
   const catchUpBehind = () => { if (behindStale) repaint(); };
 
@@ -389,10 +389,10 @@
         </button>
       `);
       btn.addEventListener("click", () => {
-        /* いる席をもう一度＝はじめへ。まず画面が受け（daily は「いま」、notes・social は面を戻る）、次に今日へ、送ってあれば上へ。
+        /* いる席をもう一度＝はじめへ。さがしていれば終え、まず画面が受け（daily は「いま」、notes・social は面を戻る）、次に今日へ、送ってあれば上へ。
            受け持つ画面（買うもの・価格）からも、よそからも、席の画面そのものへ（daily はいつもやること）。 */
         const scr = KN.screens[t.id];
-        if (!(active === t.id && ((scr.again && scr.again()) || toStart()))) show(t.id);
+        if (!(active === t.id && (KN.searchAll.close() || (scr.again && scr.again()) || toStart()))) show(t.id);
         /* 押した席の絵が、一度だけその絵らしく応える（base.css の「押した席の
            絵が応える」）。いま居る席をもう一度押しても応えます——押したことへの
            返事なので、行き先が変わったかどうかとは別。 */
@@ -827,6 +827,7 @@
     dropLate();
     forgetTicks();
     KN.screens[id].render();
+    KN.searchAll.again();   // さがしたまま離れていた席
 
     document.querySelectorAll(".screen").forEach((s) => {
       const sid = s.dataset.screen;
