@@ -875,7 +875,7 @@
       (to.has(h.id) || g.nengajoSent || g.mourning ? sends : rest).push(li);
     }
     const sent = sends.filter((li) => li.querySelector('[data-id="nengajoSent"][aria-pressed="true"]')).length;
-    for (const [title, rows, say] of [["送る家", sends, `出した ${sent}/${sends.length}軒`], [sends.length ? "そのほか" : "家", rest, ""]]) if (rows.length) {
+    for (const [title, rows, say] of [["送る家", sends, `出した ${sent}/${sends.length}軒`], [sends.length ? "その他" : "家", rest, ""]]) if (rows.length) {
       const sec = plainPart(title, rowsOf(rows));
       if (say) sec.firstChild.append(node(html`<small class="sc-h-say">${say}</small>`));
       w.append(sec);
