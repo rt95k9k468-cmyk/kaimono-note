@@ -22,7 +22,7 @@ async function shoot(root, out, theme) {
   await page.evaluate((t) => { KN.store.loadSample(); document.documentElement.dataset.theme = t; }, theme);
   for (const s of ["archive", "notes", "todo", "list", "prices", "social", "diet"]) { await go(s); await shot(`席-${s}`); }
   await go("todo"); await still();
-  await page.locator("#screen-todo .tl-row .tl-body").last().tap(); await page.waitForSelector(".sheet.is-open"); await shot("紙-用事");
+  await page.locator("#screen-todo .tl-row .tl-open").last().tap(); await page.waitForSelector(".sheet.is-open"); await shot("紙-用事");
   await page.keyboard.press("Escape"); await still();
   await page.evaluate(() => document.querySelector("#dock .add-fab").click()); await shot("足す");
   await page.keyboard.press("Escape"); await go("settings"); await shot("設定");

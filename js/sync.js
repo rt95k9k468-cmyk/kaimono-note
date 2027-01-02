@@ -38,7 +38,7 @@
   const PEERS = ["items", "todos", "*"];
 
   /* 棚：送るもの／この端末だけのもの。**記録に新しい欄を足したら、どちらかに書く**（tests/sync-device.js が
-     見張る）。archive・diet は入れ物で、中の欄ごとに決める。設定は送らない（中継所の URL・鍵は特に）。 */
+     見張る）。archive・diet は入れ物で、中の欄ごとに決める。設定は下の PREFS だけ（中継所の URL・鍵は決して送らない）。 */
   const SEND = new Set([
     "categories", "stores", "products", "items", "sets", "todos", "learned", "asks", "iconOverrides", "iconReports",
     "archive.entries", "archive.days", "archive.quiet",
@@ -50,7 +50,12 @@
   /* social.ai はブリーフの全文で大きい（Phase 8 で件数の上限）。social.settings は設定なので端末ごと。 */
   const LOCAL = new Set(["schema", "settings", "inboxSeen", "todoOut", "dietOut", "diet.sync", "social.settings", "social.ai"]);
   const BOXES = new Set(["archive", "diet", "social"]);
-  const MAPS = new Set(["learned", "iconOverrides"]);   // 鍵ごとに一件
+  const MAPS = new Set(["learned", "iconOverrides", "settings"]);   // 鍵ごとに一件
+  /* 設定のうち、どの端末でも同じにする好み（対等の道だけ。棚 "settings"・鍵ごと）。**ここに無い設定は決して送らない**——つなぎ先の URL・鍵・
+     知らせ・字の大きさ・列の幅・畳み・取りこみ済みの印は端末ごと。 */
+  const PREFS = ["taxPct", "theme", "ink", "leaf", "font", "sky", "showSeason", "notesSeasonArt", "todoTimeline", "todoRoad", "todoRoadAt", "dayStart", "dayEnd", "fillGap", "fillGuess",
+    "reviewDays", "reviewSekki", "showLow", "showUpcoming", "showInsight", "logFull", "logLines", "notesOrder", "cardSkips", "aiChat"];
+  const isPref = (k) => k.startsWith("settings\nk:") && PREFS.includes(k.slice(11));
 
   const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -423,6 +428,8 @@
       } else if (SEND.has(top)) split(top, s[top]);
       else if (!LOCAL.has(top)) miss.push(top);
     }
+    /* 決めていない好みは {}（無い鍵のままだと「消した」に見え、あとから決めたのも分からない）。 */
+    if (peer() && s && s.settings) PREFS.forEach((f) => { const v = s.settings[f]; put("settings", "k:" + f, v === undefined || v === null ? {} : v); });
     unknown = miss;
     return res;
   }
@@ -465,6 +472,7 @@
     if (replaced === null) replaced = rep;
     for (const shelf of new Set([...cur.keys(), ...view.keys()])) {
       if (shelf === "take" && !cur.has("take")) continue;
+      if (shelf === "settings" && !peer()) continue;
       const m = cur.get(shelf) || new Map();
       const text = JSON.stringify([...m]);
       if (shown.get(shelf) === text) continue;
@@ -472,9 +480,10 @@
       const was = view.get(shelf) || new Map();
       for (const [key, v] of m) {
         const j = canon(v);
+        if (shelf === "settings" && meta.seeded && !was.has(key)) continue;   // 好みを初めに置くのは iPhone（あとから始めた端末の既定で塗りかえない）
         if (was.get(key) !== j) puts.push({ shelf, key, json: j, fresh: !was.has(key) });
       }
-      for (const key of was.keys()) if (!m.has(key)) dels.push({ shelf, key, json: null });
+      if (shelf !== "settings") for (const key of was.keys()) if (!m.has(key)) dels.push({ shelf, key, json: null });   // 好みは消さない（無いのは、この版の知らない好み）
     }
     if (!puts.length && !dels.length) {
       texts.forEach((t, n) => shown.set(n, t)); replaced = rep; seenVer = ver0;
@@ -812,8 +821,8 @@
   const peer = () => !reader && !!meta.peer;
   const J = (t) => (t == null ? null : JSON.parse(t));
   const pathOf = (k) => splitK(k)[0].replace(/:\d{4}$/, "");
-  const ours = (k) => k === MARK || k === ORDER || SEND.has(pathOf(k));
-  const KNOW = [...SEND].sort().join();   // この版の知っている棚。変わったら頭から読み直す（前の版が飛ばした棚を拾う）
+  const ours = (k) => k === MARK || k === ORDER || SEND.has(pathOf(k)) || isPref(k);
+  const KNOW = [...SEND, ...PREFS].sort().join();   // この版の知っている棚。変わったら頭から読み直す（前の版が飛ばした棚を拾う）
   const baseOf = (c) => ({ k: c.k, ver: c.x.ver, json: c.room, at: c.x.at, sig: sigOf(c.x), p: c.p });
   const inFlight = () => [...out.values()].some((e) => e.tried && !e.bad);
   const waiting = () => [...out.values()].some((e) => e.wait > e.base);
@@ -922,7 +931,7 @@
       （元の無い二つとして合わせる。送りかけの一件への続きの直しは、覚えに無い）。記録にだけある一件は残し（比べが送る）、消したと覚えている一件は消す。 */
   async function heal() {
     const cur = shelvesOf(store.get()), list = [], at = (v) => String((isMap(v) && v.updatedAt) || "");
-    const add = (sh, key, v) => { if (SEND.has(sh.replace(/:\d{4}$/, ""))) list.push({ k: sh + "\n" + key, v }); };
+    const add = (sh, key, v) => { if (SEND.has(sh.replace(/:\d{4}$/, "")) || sh === "settings") list.push({ k: sh + "\n" + key, v }); };
     view.forEach((m, sh) => m.forEach((json, key) => {
       const v = (cur.get(sh) || new Map()).get(key), w = JSON.parse(json);
       if (v !== undefined && canon(v) === json) return;
@@ -1052,6 +1061,7 @@
         if (p.to !== undefined) arrange(s, p.to);
       });
       noteCame(news);
+      if (news.some((c) => isPref(c.k))) wear();
       await new Promise((r) => setTimeout(r));   // 描くのと書くのを一息にしない
       if (store.saveNow() === false) return stopped();   // 端末に書けなければ、合わせたことにしない（次にもう一度）
     }
@@ -1112,8 +1122,15 @@
     soon(0);
     tell();
   }
+  /** 届いた好み（刷り色・紙の色・明暗・書体）を画面に当てる。 */
+  function wear() {
+    const s = store.get().settings, a = KN.app || {};
+    if (a.applyTheme) a.applyTheme(s.theme || "auto");
+    if (a.applyFont) a.applyFont(s.font);
+    if (a.applyLook) a.applyLook(s);
+  }
   /** 二台めから：この端末を部屋の中身で始める。**前からの記録は先に控え「同期を始める前」へ**（間引かない）。控えが取れない・部屋を開けない・
-      中身が一件でも合わないなら、記録に触れずに投げる。設定（字の大きさ・URL ほか、送らない欄）はこの端末のまま。 */
+      中身が一件でも合わないなら、記録に触れずに投げる。設定（字の大きさ・URL ほか、送らない欄）はこの端末のまま、共有する好み（PREFS）は iPhone のもの。 */
   async function seed() {
     if (phase !== "on" || reader || !meta.token) throw say("先にこの端末を接続してください");
     if (peer()) throw say("すでに始めています");
@@ -1195,10 +1212,13 @@
       if (v === undefined || ["schema", "todoOut", "dietOut"].includes(a)) return;
       if (b) (s[a] = s[a] || {})[b] = v; else s[a] = v;
     });
+    s.settings = { ...s.settings };
+    putAll(s, recs.filter((c) => isPref(c.k)).map((c) => ({ k: c.k, v: c.d })));
     const text = JSON.stringify(s), made = new Map();
     shelvesOf(store.peek(text)).forEach((m, sh) => m.forEach((v, key) => made.set(sh + "\n" + key, v)));
     /* 読みこむ整え（reconcile）を通しても、部屋の一件ずつがそのまま残るか：欠けた欄が補われるのはよい。消える・増える・値が変わるなら始めない。 */
     const odd = recs.filter((c) => {
+      if (isPref(c.k)) return false;
       const v = made.get(c.k);
       made.delete(c.k);
       return v === undefined || (isMap(c.d) ? !isMap(v) || Object.keys(c.d).some((f) => !blank(c.d[f]) && !same(c.d[f], v[f])) : !same(c.d, v));
@@ -1365,7 +1385,10 @@
       const box = dot < 0 ? s : (s[path.slice(0, dot)] = s[path.slice(0, dot)] || {});
       if (MAPS.has(path)) {
         const m = box[f] = isMap(box[f]) ? box[f] : {};
-        cs.forEach((c) => { const n = splitK(c.k)[1].slice(2); if (c.v === null) delete m[n]; else m[n] = c.v; });
+        cs.forEach((c) => {
+          const n = splitK(c.k)[1].slice(2), none = path === "settings" && n !== "taxPct" && isMap(c.v) && !Object.keys(c.v).length;   // 決めていない好み
+          if (c.v === null || none) delete m[n]; else m[n] = c.v;
+        });
         return;
       }
       const one = cs.find((c) => splitK(c.k)[1] === "_");
@@ -1936,6 +1959,6 @@
   KN.sync = {
     start, status, trouble, onChange, setupCode, join, go, drop, leave, pair, read, watch, takeFrom, writes, write, lay, writeTo, setPeer, seed, survey, drain, undo, SCHEMA,
     /* 試験と門のため（棚の分け方・送らない欄・知らない欄）。 */
-    shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, now: turnNow,
+    shelvesOf, putAll, merge3, unknown: () => unknown.slice(), SEND, LOCAL, PREFS, now: turnNow,
   };
 })();

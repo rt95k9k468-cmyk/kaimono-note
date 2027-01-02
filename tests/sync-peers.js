@@ -19,7 +19,7 @@ const { open, checker, fakeDropbox, ROOT } = require("./lib");
 const HOST = "https://kurashi-sync.test.workers.dev";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const only = process.argv.slice(2);
-/* 組：替える・操作・同時・切れる・書く・作り直し（名前を並べると、その組だけ）。 */
+/* 組：替える・操作・同時・切れる・書く・設定・作り直し（名前を並べると、その組だけ）。 */
 const part = (name) => !only.length || only.includes(name);
 
 /* 記録を変える操作：[席, 名前, 頁の中で走る関数(store, 下ごしらえの id)]。t1 は毎回ちがう単発、tr は毎回ちがうくり返し。 */
@@ -836,6 +836,49 @@ const OPS = [
     await press(B);
     const u3 = await B.run((id) => KN.store.get().items.filter((y) => y.id === id).map((y) => y.qty).join(), x.item), z5 = await settle();
     t.check("買うものから外して戻しても、同じ品が二つにならない", back3 && u3 === "7" && !z5.left.length, j([back3, u3, z5.left]));
+  }
+
+  /* ---- 設定（対4）：税の率と見え方の好みだけを共有。つなぎ先・鍵・字の大きさは端末ごと ---- */
+  if (part("設定")) {
+    await settle();
+    const set = (d, o) => d.run((m) => { KN.store.update((s) => { Object.keys(m).forEach((k) => { if (m[k] === null) delete s.settings[k]; else s.settings[k] = m[k]; }); }); }, o);
+    const look = (d, ...ks) => d.run((l) => l.map((k) => JSON.stringify(KN.store.get().settings[k])).join("|"), ks);
+    const root = (d) => d.run(() => { const r = document.documentElement; return [r.getAttribute("data-accent"), r.getAttribute("data-paper"), r.getAttribute("data-font")].join("|"); });
+    const size0 = await look(B, "textSize");
+    await set(A, { ink: "sumi", leaf: "kinari", font: "mincho", dayEnd: "22:30", healthRelayUrl: "https://relay.example.test/hidden", healthRelayVer: 9, textSize: "l", lockGrace: 7 });
+    await now(A);
+    const z1 = await settle(), b1 = await look(B, "ink", "leaf", "font", "dayEnd", "healthRelayUrl", "healthRelayVer", "textSize", "lockGrace"), r1 = [await root(A), await root(B), await root(C)];
+    t.check("iPhone で変えた色・紙・書体・一日の終わりが、ほかの端末にも届いて画面に当たる", !z1.left.length && b1.startsWith('"sumi"|"kinari"|"mincho"|"22:30"|') && /kinari\|mincho/.test(r1[1]) && r1[1] === r1[2], JSON.stringify([z1.left, b1, r1]));
+    t.check("つなぎ先・字の大きさ・鍵の待ちは端末ごと（届かない）", b1.endsWith(`||${size0}|`) || b1.split("|").slice(4).join("|") === [undefined, undefined, size0, undefined].map((v) => (v === undefined ? "" : v)).join("|"), b1);
+    await set(B, { ink: "day", leaf: "white", font: "gothic", todoRoadAt: "below" });
+    await now(B);
+    const z2 = await settle(), a2 = await look(A, "ink", "todoRoadAt", "textSize");
+    await set(A, { todoRoadAt: null });   // 決めていない姿へ戻す
+    await now(A);
+    const z3 = await settle(), b3 = await look(B, "todoRoadAt");
+    t.check("iPad で変えても iPhone に届く・元の「決めていない」へも戻る", !z2.left.length && a2 === '"day"|"below"|"l"' && !z3.left.length && b3 === "", JSON.stringify([z2.left, a2, z3.left, b3]));
+    /* 税の率は品ごと：電波の無いあいだに二台が別の品を直しても、両方残る。 */
+    drop(A); drop(B);
+    await set(A, { taxPct: { ...JSON.parse(await look(A, "taxPct")), ["p-a"]: 8 } });
+    await set(B, { taxPct: { ...JSON.parse(await look(B, "taxPct")), ["p-b"]: 10 } });
+    await now(A); await now(B); await wake(A); await wake(B);
+    const z4 = await settle(12000), c4 = JSON.parse(await look(C, "taxPct"));
+    t.check("税の率は、二台が別の品を直しても両方残る", !z4.left.length && c4["p-a"] === 8 && c4["p-b"] === 10, JSON.stringify([z4.left, c4]));
+    /* 新しい好みが増えた版：先に開いた iPad の既定で、iPhone の好みを塗りかえない。 */
+    const h0 = head();
+    await B.run(() => { KN.sync.PREFS.push("試し"); KN.store.update((s) => { s.settings["試し"] = "iPad の値"; }); });
+    await now(B);
+    const h1 = head();
+    await A.run(() => { KN.sync.PREFS.push("試し"); KN.store.update((s) => { s.settings["試し"] = "iPhone の値"; }); });
+    await now(A);
+    const got = await B.page.waitForFunction(() => KN.store.get().settings["試し"] === "iPhone の値", null, { timeout: 5000 }).then(() => true, () => false);
+    t.check("あとから始めた端末は、部屋にまだ無い好みを置かない（iPhone の好みになる）", h1 === h0 && got && (await look(A, "試し")) === '"iPhone の値"', JSON.stringify([h1 - h0, got]));
+    for (const d of [A, B]) await d.run(() => { KN.sync.PREFS.pop(); KN.store.update((s) => { delete s.settings["試し"]; }); });
+    for (const d of [A, B]) await now(d);
+    const names = await A.run(() => [[...KN.sync.shelvesOf(KN.store.get()).get("settings").keys()].map((k) => k.slice(2)), KN.sync.PREFS]);
+    t.check("送る設定は決めた好みだけ（つなぎ先・鍵・知らせ・大きさ・畳みの名は無い）", names[0].join() === names[1].join() && !names[1].some((k) => /relay|url|key|lock|shortcut|notify|bell|badge|export|size|folded|glance|inbox|sync|setup/i.test(k)), names[0].join());
+    await set(A, { healthRelayUrl: null, healthRelayVer: null, lockGrace: null, textSize: "std" });
+    t.check("終わりに三台がそろう", !(await settle()).left.length);
   }
 
   /* ---- 部屋が作り直された・巻き戻った ---- */
