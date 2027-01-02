@@ -21,6 +21,19 @@
   /** 人を並べる比べ方：わが家 → 近い家から、家の中は親から子へ → つながりの無い人は名前の順。 */
   const byFamily = (a, b) => { const at = now().at, n = (p) => (at.has(p.id) ? at.get(p.id) : 1e6); return n(a) - n(b); };
 
+  /** 誕生日に贈り合う相手か：わが家・親きょうだい・祖父母・孫・甥姪（義理も）と、誕生日に贈った・もらった（三年のうち）か、ほしい物を控えた人。
+      ほかの人の誕生日は当日だけ知らせ、準備の見本を付けず、予定では低い一行に（人が増えても、用のある日が埋もれない）。 */
+  const CLOSE = /^(?:(?:spouse\.)?(?:parent|sibling|parent\.parent|sibling\.child)|child|child\.(?:child|spouse))$/, FAR_NAME = /[叔伯]|いとこ/, KINS = ["father", "mother", "parent", "grandparent", "sibling", "nephewNiece"];   // KINS … 前の版の役
+  function dear(id) {
+    const X = now(), me = X.G.self;
+    if (!X.dear) {
+      const from = KN.util.shiftDay(X.t, -1100);
+      X.dear = new Set(X.P.filter((p) => mineOf(p) || KINS.some((r) => has(p, r)) || (p.wishes || []).some((w) => w && !w.done) || (V().kinNamed(p) && !FAR_NAME.test(p.displayName)) || (me && CLOSE.test(V().relKey(X.P, me.id, p.id, X.G)))).map((p) => p.id));
+      for (const g of L().list("gifts")) if (g.occasion === "誕生日" && String(g.date || "9") >= from) (g.personIds || []).forEach((i) => X.dear.add(i));
+    }
+    return X.dear.has(id);
+  }
+
   /** 人のまとまり [{ id, title, kind: mine｜house｜kin｜pals（友人の家）｜group｜tie｜none, people, house }]。一人は一度だけ。家は人が居なくても出す。亡くなった人は keep（Set）に居る人だけ。 */
   function sections(keep) {
     const X = now(), me = X.G.self, seen = new Set(), out = [];
@@ -221,5 +234,5 @@
     paint();
   }
 
-  KN.socialWho = { now, byFamily, sections, shorten, grid, pick, choose, place, plates, inkAt, strays, unlinked, kinIn, straysPart, relOf };
+  KN.socialWho = { now, dear, byFamily, sections, shorten, grid, pick, choose, place, plates, inkAt, strays, unlinked, kinIn, straysPart, relOf };
 })();

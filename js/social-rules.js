@@ -491,7 +491,8 @@
 
   /** 一つの発生を組む。理由（why）には地域と、前回の贈答（去年の履歴）。 */
   function occ(X, card, t, o, period) {
-    const lead = Number.isFinite(card.leadDays) ? card.leadDays : 0;
+    const light = card.id === "age.birthday" && !!X.dear && !X.dear(t.id);   // 贈り合わない相手の誕生日は、当日だけ（social-who.js の dear）
+    const lead = !light && Number.isFinite(card.leadDays) ? card.leadDays : 0;
     const last = t.kind === "person" || t.kind === "household" ? lastGiven(X, card, t, o.date) : null;
     const paid = t.kind === "person" || t.kind === "household" ? paidBy(X, card, t, o.date, o.due) : null;
     const sent = t.kind === "household" && t.house && greeted(t.house, greetOf({ cardId: card.id, householdId: t.house.id, date: o.date }), o.date);
@@ -504,7 +505,7 @@
       target: t.kind, targetId: t.kind === "self" ? null : t.id, name: t.name || "",
       personId: t.person ? t.person.id : null, householdId: t.house ? t.house.id : null,
       label: o.label || "", where: o.where || "", why,
-      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : sent ? "greet" : null,
+      date: o.date, dueDate: o.due, startDate: o.start || add(o.date, -lead), owner: ownerOf(X, card, t), paidBy: paid ? paid.id : sent ? "greet" : null, ...(light ? { light } : {}),
     };
   }
 
@@ -652,6 +653,7 @@
   function occurrences(ctx, today, horizon, back) {
     const X = prep(ctx);
     X.today = today;
+    X.dear = ctx && ctx.dear;
     const y = +today.slice(0, 4);
     X.years = [y - 1, y, y + 1, y + 2];
     const end = add(today, horizon || HORIZON), low = back ? add(today, -back) : today;
@@ -693,9 +695,9 @@
     const n = daysTo(today, due);
     return NOTICE.includes(n) ? n : null;
   }
-  /** 今日知らせるもの：期限の 14・7・3・1 日前にあたるものと、期限を過ぎたお礼。 */
+  /** 今日知らせるもの：期限の 14・7・3・1 日前にあたるもの（贈り合わない相手の誕生日は前の日だけ）と、期限を過ぎたお礼。 */
   function alertsOf(list, today) {
-    return list.filter((s) => !s.hidden && (s.notice != null || (s.part === "thanks" && s.dueDate < today)));
+    return list.filter((s) => !s.hidden && ((s.light ? s.notice === 1 : s.notice != null) || (s.part === "thanks" && s.dueDate < today)));
   }
   /** 今日の分：準備開始日が今日までのもの（知らせるのは準備開始日から。PLAN.md §0.3）の上から limit 件。 */
   function todayOf(list, today, limit) {

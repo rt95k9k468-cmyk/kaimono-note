@@ -385,7 +385,7 @@
   const STATUS_LABEL = { done: "完了", snoozed: "あとで", skipThisYear: "今年はしない", fromNextYear: "来年から", never: "今後はしない" };
   const ruleCtx = () => ({ people: L().list("people"), households: L().list("households"), gifts: L().list("gifts"),
     events: L().list("events"), interactions: L().list("interactions"), suggestions: L().list("suggestions"),
-    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), trips: L().list("trips"), todos: KN.socialTodo.seen(), ties: KN.socialTodo.ties(), settings: L().settings() });
+    customs: L().list("customs"), areas: L().list("areas"), playbooks: L().list("playbooks"), trips: L().list("trips"), todos: KN.socialTodo.seen(), ties: KN.socialTodo.ties(), dear: KN.socialWho.dear, settings: L().settings() });
   /** 一行の字：題（添え字）と、相手・品などの理由（担当は紙で見る。名前と並べると相手に読める）。 */
   const sayOf = (s) => ({ text: s.cardId === KN.socialView.KEEP ? "連絡" : s.title + (s.label && !s.title.includes(s.label) ? (s.label.includes("（") ? ` ${s.label}` : `（${s.label}）`) : ""),
     tag: [s.name, ...(s.why || [])].filter(Boolean).join("・") });
@@ -456,9 +456,9 @@
     const write = kind === "done" && (writeOf(s) || (p.id && (() => memoOf(p.id))));
     KN.ui.toast(msg, { actions: [{ label: "元に戻す", onClick: p.undo }, ...(write ? [{ label: "記録する", onClick: write }] : [])] });
   }
-  /** 一行にまとめた用事を、まとめて済に（一言は一つ・元に戻すで全部）。 */
+  /** 一行にまとめた用事を、まとめて済に（一言は一つ・元に戻すで全部）。提案でないもの（daily の一件・渡す物）は、済ませて戻す手を返す関数で。 */
   function reactAll(list) {
-    const ps = list.map((s) => answer(s, "done")).filter(Boolean);
+    const ps = list.map((s) => (typeof s === "function" ? { undo: s() } : answer(s, "done"))).filter(Boolean);
     KN.ui.toast(`${ps.length}件を完了にしました`, { action: { label: "元に戻す", onClick: () => ps.reverse().forEach((p) => p.undo()) } });
   }
 
@@ -528,7 +528,9 @@
   const prepRec = (s) => L().list("playbooks").find((r) => !r.deletedAt && r.key === prepKey(s));
   /** わが家の子の誕生日は、誕生日会の見本。 */
   const prepCard = (s) => (s.cardId === "age.birthday" && s.personId && hasRole(L().get("people", s.personId) || {}, "child") ? "kid.birthday" : s.cardId);
-  const prepSeed = (s) => ((KN.socialSeed.prep || {})[prepCard(s)] || []).map(([offsetDays, text, owner]) => ({ offsetDays, text, owner }));
+  /** 見本の行。贈り合わない相手の誕生日には付けない（見本の行へ日時を決めた用事が残っていれば、その回は出す）。 */
+  const prepSeed = (s) => (s.cardId === "age.birthday" && s.personId && !KN.socialWho.dear(s.personId) && ![0, 1, 2].some((i) => KN.socialTodo.ties().has(`${s.key}#seed${i}`)) ? []
+    : ((KN.socialSeed.prep || {})[prepCard(s)] || []).map(([offsetDays, text, owner]) => ({ offsetDays, text, owner })));
   /** 書いた準備（無ければ null）。空の一件（見本の無かったころに担当だけ選んだ）は、まだ書いていないのと同じ＝見本を引く（消した行は印で残るので、空にはならない）。 */
   const prepOwn = (r) => (r && Array.isArray(r.steps) && r.steps.length ? r.steps : null);
   /** 出す行：期限からの日の順（日の無い行は後ろ）。消した印の行は除く。r はその一件（何十件も引くときは、呼ぶ側が棚を一度だけ引いて渡す）。 */
@@ -770,12 +772,13 @@
     return nav;
   }
   /** 行事の一行：種類の絵・題・副は相手まで（カードの説明は紙の中だけ）と要る印、右は相手の顔だけ（AUDIT A2）。日付は塊（F().days）が言う。
+      誕生日は「だれ・何歳」を題に（束と同じ字）、贈り合わない相手のもの（s.light）は、明日までに迫らないうちは低い一行。
       押すと予定の紙。済は薄く線。bare なら右に何も出さない（済ませる丸を付ける行）、me はその人の頁（自分の名と顔は出さない）。 */
   function planRow(m, today, fo, { bare, me } = {}) {
-    const s = m.s, many = (m.items || []).length > 1, b = many && bundleSay(m), st = many ? m.done && ["完了", "done"] : stOf(s, m.done, today);
-    const own = !!me && s.personId === me, x = !own && m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
-    const li = F().row({ lead: F().pedOf(s, 34), title: many ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : many ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
-      pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: m.done ? "is-done" : "", attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
+    const s = m.s, own = !!me && s.personId === me, born = !own && isBorn(m), many = (m.items || []).length > 1, b = (many || born) && bundleSay(m), st = many ? m.done && ["完了", "done"] : stOf(s, m.done, today);
+    const low = born && s.light && !bare && m.date > KN.util.shiftDay(today, 1), x = !own && m.by !== "card" && ((s.personId && L().get("people", s.personId)) || (s.householdId && L().get("households", s.householdId)));
+    const li = F().row({ lead: F().pedOf(s, 34), title: b ? (own ? b.parts : b.title) : sayOf(s).text, sub: own ? "" : b ? b.sub : subOf(s) || (x && (x.displayName || x.name)) || "",
+      pill: st, end: bare ? false : x ? F().face(x, 24, fo) : null, go: () => openPlan(m), cls: `${m.done ? "is-done" : ""}${low ? " is-low" : ""}`, attrs: { kind: m.kind, date: m.date, key: s.key, n: String((m.items || [m]).length) } });
     if (!m.done) KN.ui.rowMenu(li, () => KN.socialMenus.plan(m, li));
     if (!m.done && !many) nextPrep(li, s, today);
     return KN.keep.copy(li, m);
@@ -783,9 +786,14 @@
   /** 束の字（AUDIT A3）：同じ人＝「高橋 誠 70歳」と 誕生日・古希（知らせは言わない）、家族向け＝カードの題と 娘・息子。 */
   const partName = (s) => (/（情報）$/.test(s.title || "") ? "" : s.cardId === "age.choju" && s.label ? s.label.replace(/（.*$/, "") : s.title);
   const whoOf = (s) => s.name || ((s.householdId && L().get("households", s.householdId)) || {}).name || "";
+  /** 一件だけの誕生日か（束と同じ「◯◯ 41歳」で言う）。 */
+  const isBorn = (m) => (m.items || [m]).length < 2 && m.s.cardId === "age.birthday" && !!whoOf(m.s);
+  /** 名の並び：三つまで、四つからは二つと「ほか◯件」（家が増えても、行の高さが変わらない）。 */
+  const fewOf = (ns) => (ns.length > 3 ? `${ns.slice(0, 2).join("・")} ほか${ns.length - 2}件` : ns.join("・"));
   function bundleSay(b) {
-    if (b.by !== "person") return { title: sayOf(b.s).text, sub: [...new Set(b.items.map((x) => whoOf(x.s)).filter(Boolean))].join("・"), parts: sayOf(b.s).text };
-    const age = (b.items.map((x) => /^(\d+)歳$/.exec(x.s.label || "")).find(Boolean) || [])[1], parts = [...new Set(b.items.map((x) => partName(x.s)).filter(Boolean))].join("・") || sayOf(b.s).text;
+    const xs = b.items || [b];
+    if (b.by !== "person" && !isBorn(b)) return { title: sayOf(b.s).text, sub: fewOf([...new Set(xs.map((x) => whoOf(x.s)).filter(Boolean))]), parts: sayOf(b.s).text };
+    const age = (xs.map((x) => /^(\d+)歳$/.exec(x.s.label || "")).find(Boolean) || [])[1], parts = [...new Set(xs.map((x) => partName(x.s)).filter(Boolean))].join("・") || sayOf(b.s).text;
     return { title: [whoOf(b.s), age && `${age}歳`].filter(Boolean).join(" "), sub: parts, parts };
   }
   /** 紙の ⋯ にある返事（完了・あとで のほか）。お礼・お返しには無い。 */
@@ -1024,7 +1032,7 @@
   /** 期限の順（期間ものは終わりの日）。 */
   const byDue = (a, b) => String(a.dueDate || a.date).localeCompare(String(b.dueDate || b.date));
   /** 家の行・家の頁の予定の字：「恵さん 66歳 12/30」「正さん お礼 12/12」（期限の日。期間ものは終わりの日）。 */
-  const nextSay = (s) => [[s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.label || s.title].filter(Boolean).join(" "), md(s.dueDate || s.date)];
+  const nextSay = (s) => [[s.personId && s.name && `${String(s.name).trim().split(/\s+/).pop()}さん`, s.part === "thanks" ? s.title : s.cardId === KN.socialView.KEEP ? "連絡" : s.label || s.title].filter(Boolean).join(" "), md(s.dueDate || s.date)];
   /** 家の一段：頭に家の名と次の予定（押すと家の頁）、下に顔のタイル（名と呼び方。押すとその人の頁）。 */
   function homePart({ id, title, house: h, people }, ctx) {
     const ids = new Set(people.map((p) => p.id)), s = ctx.S.find((x) => (h && x.householdId === h.id) || ids.has(x.personId)), go = h && (() => openHouse(h.id, { list: true }));

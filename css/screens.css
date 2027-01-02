@@ -5541,7 +5541,16 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 :is(#screen-social, .sc-plan, .sa) .sc-dblock[data-ink="6"] :is(b, i) { color: var(--c-sat); }
 :is(#screen-social, .sc-plan, .rows, .sa) .sc-dblock b small { font: var(--fw-bold) .5em var(--font); }
 :is(#screen-social, .sc-plan, .rows, .sa) .sc-dblock i { font-style: normal; }
-:is(#screen-social, .sc-plan) .sc-left { letter-spacing: -.03em; }
+/* 低い行（贈り合わない相手の誕生日）：題と副を一行に。その日に低い行しか無ければ、日付も一行。 */
+#screen-social .is-low .sc-row-main { flex-flow: row wrap; align-items: baseline; gap: 0 var(--sp-2); }
+#screen-social .is-low .sc-row-text { flex: none; max-width: 100%; }
+#screen-social .sc-row.is-low .sc-row-hit:has(> .sc-row-main) { min-height: 44px; }
+#screen-social .sc-dayg .is-low .sc-row-hit > .sc-face { --f: 28px; }
+#screen-social .sc-dblock.is-low { flex-direction: row; align-items: baseline; gap: 3px; }
+#screen-social .sc-dblock.is-low b { margin: 0; font-size: calc(17px * var(--fs-k)); }
+#screen-social .sc-todo + .sc-inbox { margin-top: 0; }
+/* やることの畳みの中：前に過ぎたものの見出しと「まとめて完了」。 */
+#screen-social .sc-wk-h.js-gone { display: flex; align-items: baseline; margin-top: var(--sp-5); }
 :is(#screen-social, .sc-plan) .sc-left.is-near { font-weight: var(--fw-bold); color: var(--c-text); }
 #screen-social .sc-h svg { width: var(--ico-sm); height: var(--ico-sm); }
 :is(#screen-social, .sc-plan) .sc-rows { list-style: none; margin: 0 calc(-1 * var(--gut)) 0 0; padding: 0; border-top: 1px solid var(--c-text); }

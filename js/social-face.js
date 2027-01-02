@@ -137,17 +137,17 @@
     const w = new Date(date + "T00:00:00Z").getUTCDay();
     return node(html`<span class="sc-dblock" data-date="${date}" data-ink="${String(KN.util.inkOf(date))}"><b>${`${+date.slice(5, 7)}/${+date.slice(8)}`}</b><span><i data-w="${String(w)}">${"日月火水木金土"[w]}</i></span></span>`);
   }
-  /** 「今日／明日／あと◯日」（14日以内）。日付の塊の、曜の下に立つ。 */
+  /** 「今日／明日／◯日後」（14日以内）。日付の塊の、曜の下に立つ（「あと10日」は列からはみ出して隣の字に触れる）。 */
   function leftOf(date, today) {
     const n = Math.round((new Date(date + "T00:00:00Z") - new Date(today + "T00:00:00Z")) / 864e5);
-    return n < 0 || n > 14 ? null : node(html`<span class="sc-left${n < 2 ? " is-near" : ""}">${n === 0 ? "今日" : n === 1 ? "明日" : `あと${n}日`}</span>`);
+    return n < 0 || n > 14 ? null : node(html`<span class="sc-left${n < 2 ? " is-near" : ""}">${n === 0 ? "今日" : n === 1 ? "明日" : `${n}日後`}</span>`);
   }
 
   /** 月の塊（日の分からない予定・将来）：月の数字・（年が今と違えば年）。 */
   const mblock = (date, today) => node(html`<span class="sc-dblock" data-date="${date}"><b>${String(+date.slice(5, 7))}<small>月</small></b>${date.slice(0, 4) !== today.slice(0, 4) ? html`<span>${`${+date.slice(0, 4)}年`}</span>` : ""}</span>`);
 
   /** 日ごとの塊（REDESIGN-2 5節）：同じ日の行は一つの日付の塊に重ねる。list は [日, li] の並び。card の ul を返す。
-      左の列は日だけ（日付・曜・あと◯日）。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。 */
+      左の列は日だけ（日付・曜・◯日後）。顔と種類の絵は右の端へ（右は一つだけ：額・顔・済ませる丸があれば出さない）。低い行（is-low）だけの日は、日付も一行に。 */
   function days(list, today) {
     const ul = box(node(html`<ul class="card sc-rows sc-days"></ul>`)), by = new Map();
     for (const [d, li] of list) {
@@ -159,7 +159,7 @@
       }
       by.get(d).lastChild.append(li);
     }
-    for (const [d, g] of by) { const b = dblock(d), left = leftOf(d, today); if (left) b.append(left); g.prepend(b); }
+    for (const [d, g] of by) { const b = dblock(d), low = [...g.lastChild.children].every((li) => li.matches(".is-low")), left = !low && leftOf(d, today); if (left) b.append(left); b.classList.toggle("is-low", low); g.prepend(b); }
     return ul;
   }
 

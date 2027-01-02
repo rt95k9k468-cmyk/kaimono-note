@@ -17,8 +17,8 @@
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const shift = (d, n) => KN.util.shiftDay(d, n);
 
-  /* やることに必ず出す日数・少なくとも並べる件数・予定に出す日数・見通す日数（一年に一日足りない＝同じ行事の来年の分は出さない）。 */
-  const NEAR = 14, LEAST = 5, SPAN = 45, FAR = 364;
+  /* やることの「近い」日数（前にも先にも）・並べる件数・予定に出す日数・見通す日数（一年に一日足りない＝同じ行事の来年の分は出さない）。 */
+  const NEAR = 14, LEAST = 5, SPAN = 30, FAR = 364;
   /* 予定の見方・月・選んだ日。記録ではない（読み直すと一覧から）。 */
   let mode = "list", ym = "", day = "";
 
@@ -80,23 +80,34 @@
   }
 
   const task = (x) => x.kind === "todo" && !KN.socialTodo.isEv(x.rec);
-  /** やること：期限の順（過ぎた・14日以内 → 日なし → その先）。過ぎた・14日以内・日なしは必ず、少なければ5件まで。残りと待っている「あとで」は畳む。 */
+  /** やること：期限の順（14日以内 → 日なし → その先 → 14日より前に過ぎたもの）に5件。過ぎて14日までと、今日・明日のものは5件を越えても出す。残りと待っている「あとで」は畳む
+      （ぜんぶ並べると、溜まるほど予定とカレンダーが画面の外へ出る）。畳んだ中の、前に過ぎたものは「まとめて完了」で片づく。
+      rows は [期限, 行を組む, 済ませるもの（reactAll に渡す）]。 */
   function todoPart(H) {
-    const { due, wait } = T().holdsOf(L().list("holds"), H.t), edge = shift(H.t, NEAR), rows = [];
+    const { due, wait } = T().holdsOf(L().list("holds"), H.t), edge = shift(H.t, NEAR), past = shift(H.t, -NEAR), soon = shift(H.t, 1), rows = [];
     const same = new Map();
     for (const s of H.all) if (started(s, H.t)) { const k = groupKey(s); same.set(k, [...(same.get(k) || []), s]); }
-    for (const xs of same.values()) rows.push([xs[0].cardId === W().KEEP ? "8" : dueOf(xs[0]), () => (xs.length > 1 ? groupRow(xs, H) : taskRow(xs[0], H))]);
-    for (const x of H.own) if (x.kind === "gift" && x.date && x.date <= H.t) rows.push([x.date, () => giveRow(x, H)]);
+    for (const xs of same.values()) rows.push([xs[0].cardId === W().KEEP ? "8" : dueOf(xs[0]), () => (xs.length > 1 ? groupRow(xs, H) : taskRow(xs[0], H)), xs]);
+    for (const x of H.own) if (x.kind === "gift" && x.date && x.date <= H.t) rows.push([x.date, () => giveRow(x, H), [() => { L().update("gifts", x.id, { direction: "given" }); return () => L().update("gifts", x.id, { direction: "planned" }); }]]);
     /* social に切り替えた用事（daily の一件）。待ち・いつかに置いたものは「それ以降」へ。 */
-    for (const x of H.own) if (task(x)) rows.push([x.rec.shelf ? "9" : x.date, () => G().rowOf(x, H.X, { soon: true, day: true })]);
+    for (const x of H.own) if (task(x)) rows.push([x.rec.shelf ? "9" : x.date, () => G().rowOf(x, H.X, { soon: true, day: true }), [() => KN.store.toggleTodo(x.id).undo]]);
     for (const x of due) rows.push([null, () => T().holdRow(x, true)]);
     if (!rows.length && !wait.length) return null;
-    const rank = ([d]) => (!d ? 1 : d <= edge ? 0 : 2);
+    const rank = ([d]) => (!d ? 1 : d < past && rows.length > LEAST ? 3 : d <= edge ? 0 : 2);
     rows.sort((a, b) => rank(a) - rank(b) || String(a[0] || "").localeCompare(String(b[0] || "")));
-    const n = Math.max(rows.filter((r) => rank(r) < 2).length, Math.min(LEAST, rows.length)), rest = rows.length - n + wait.length;
+    const n = Math.max(rows.filter(([d]) => d && d >= past && d <= soon).length, Math.min(LEAST, rows.length)), rest = rows.length - n + wait.length;
     const sec = S().partOf("sc-todo", "やること");
     if (n) sec.append(S().rowsOf(rows.slice(0, n).map((r) => r[1]())));
-    if (rest) sec.append(fold("js-later", `それ以降 ${rest}件`, () => S().rowsOf([...rows.slice(n).map((r) => r[1]()), ...wait.map((x) => T().holdRow(x, false))])));
+    if (rest) sec.append(fold("js-later", `ほか${rest}件`, () => {
+      const w = KN.keep.box(node(html`<div class="sc-rest"></div>`)), xs = rows.slice(n), gone = xs.filter((r) => rank(r) === 3), next = [...xs.filter((r) => rank(r) < 3).map((r) => r[1]()), ...wait.map((x) => T().holdRow(x, false))];
+      if (next.length) w.append(S().rowsOf(next));
+      if (gone.length) {
+        const h = node(html`<h3 class="sc-wk-h js-gone"><span>期限が過ぎたもの</span><button type="button" class="sc-h-link js-clear">まとめて完了</button></h3>`);
+        KN.keep.copy(h, gone.map((r) => r[2].length)).lastElementChild.addEventListener("click", () => S().reactAll(gone.flatMap((r) => r[2])));
+        w.append(h, S().rowsOf(gone.map((r) => r[1]())));
+      }
+      return w;
+    }));
     return sec;
   }
 
@@ -113,7 +124,7 @@
 
   function planPart(H) {
     const month = mode === "month", sec = S().partOf("sc-plans", month ? "カレンダー" : "今後の予定", html`<button type="button" class="sc-h-link js-mode">${icon(month ? "list" : "calendar")}${month ? "一覧" : "カレンダー"}</button>`);
-    KN.keep.row(sec.querySelector(".js-mode")).addEventListener("click", () => { mode = month ? "list" : "month"; ym = day = ""; KN.motion.fire("select"); S().render(); });
+    KN.keep.row(sec.querySelector(".js-mode")).addEventListener("click", () => turn(!month));
     if (month) { sec.append(monthPart(H)); return sec; }
     const xs = plans(H), dated = xs.filter(([d]) => d), none = xs.filter(([d]) => !d), edge = shift(H.t, SPAN);
     const n = Math.max(dated.filter(([d]) => d <= edge).length, Math.min(LEAST, dated.length)), make = (l) => F().months(l.map(([d, f]) => [d, f()]), H.t);
@@ -142,14 +153,14 @@
     G().past(t, { todo: true }).forEach((x) => own(x, false));
     /* 提案は、その月の頭を今日にして引く（過ぎた月・ずっと先の月も出る）。 */
     for (const [d, xs] of W().monthMarks(R().suggestionsOf(S().ruleCtx(), `${m}-01`, { all: true }), m))
-      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, of: b.items.length > 1 ? "" : ofWho(b.s), row: () => S().planRow(b, t, X.fo) });
+      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, of: b.items.length > 1 ? "" : ofWho(b.s), born: b.items.length < 2 && b.s.cardId === "age.birthday", row: () => S().planRow(b, t, X.fo) });
     return at;
   }
-  /** 盤の字（ほかの席の暦の札と同じ部品）：二行まで。一件なら二行に折り（だれの日かがあれば、名の下に題）、二件からは一行ずつ、入りきらない数は終わりの行に「+n」。 */
+  /** 盤の字（ほかの席の暦の札と同じ部品）：二行まで。一件なら二行に折り（だれの日かがあれば、名の下に題）、二件からは一行ずつ（誕生日は名から）、入りきらない数は終わりの行に「+n」。 */
   const cellSay = (xs, rows) => {
     const one = xs.length === 1 && rows > 1 ? xs[0] : null, ys = one && one.of ? [{ ...one, label: one.of }, one] : xs;
     if (one && !one.of) return KN.calGrid.names([one.label], one.past);
-    return ys.slice(0, rows).map((x, i) => `<i class="cal-name is-line${x.past ? " is-past" : ""}"><b>${KN.util.escapeHtml(x.label)}</b>${i === rows - 1 && ys.length > rows ? `<small>+${ys.length - rows}</small>` : ""}</i>`).join("");
+    return ys.slice(0, rows).map((x, i) => `<i class="cal-name is-line${x.past ? " is-past" : ""}"><b>${KN.util.escapeHtml(x.born && x.of && ys === xs ? `${x.of.split(/\s+/).pop()} ${x.label}` : x.label)}</b>${i === rows - 1 && ys.length > rows ? `<small>+${ys.length - rows}</small>` : ""}</i>`).join("");
   };
   /** 重なる帯は段を分ける（二段まで）。 */
   function lanesOf(at) {
@@ -194,23 +205,21 @@
     const n = T().stapleCount();
     return n ? S().padOf(fold("sc-staples", `去年の今ごろ ${n}件`, () => F().days(T().stapleRows(), H.t))) : null;
   }
-  /** メモ：＋で書いて行き先の決まらなかった字。押すと同じ＋の紙で行き先を選ぶ、丸で外す。 */
+  /** メモ：＋で書いて行き先の決まらなかった字。やることのすぐ下に畳んで件数だけ（面の終わりに置くと、溜まっても目に入らない）。押すと同じ＋の紙で行き先を選ぶ、丸で外す。 */
   function memoPart() {
     const xs = L().list("inbox").sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     if (!xs.length) return null;
-    const sec = S().partOf("sc-inbox", "メモ", html`<span class="sc-n">${String(xs.length)}</span>`);
-    sec.append(S().rowsOf(xs.map((x) => F().dot(S().withMenu(KN.keep.copy(F().row({ lead: F().ped("misc", 40, "tray"), title: x.text, sub: KN.util.formatDay(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => addSheet({ memo: x }), attrs: { id: x.id } }), x), () => KN.socialMenus.memo(x)),
-      x.text, () => { L().remove("inbox", x.id); KN.ui.toast("メモを削除しました", { action: { label: "元に戻す", onClick: () => L().restore("inbox", x.id) } }); }))));
-    return sec;
+    return S().padOf(fold("sc-inbox", `メモ ${xs.length}件`, () => S().rowsOf(xs.map((x) => F().dot(S().withMenu(KN.keep.copy(F().row({ lead: F().ped("misc", 40, "tray"), title: x.text, sub: KN.util.formatDay(KN.util.dayKey(new Date(x.createdAt))), end: false, go: () => addSheet({ memo: x }), attrs: { id: x.id } }), x), () => KN.socialMenus.memo(x)),
+      x.text, () => { L().remove("inbox", x.id); KN.ui.toast("メモを削除しました", { action: { label: "元に戻す", onClick: () => L().restore("inbox", x.id) } }); })))));
   }
 
-  /** これからの面。広い幅は二段（左にやること・右に予定）。 */
+  /** これからの面。広い幅は二段（左にやること・右に予定）。カレンダーは、狭い幅ではいちばん上に（やることの下に開くと、盤が画面に入らない）。 */
   function homeFace(wide) {
-    const H = gather(), ready = KN.socialSetup.card(), todo = todoPart(H), plan = planPart(H), rest = [quietPart(H), lastYearPart(H), memoPart()];
-    const w = KN.keep.box(node(html`<div class="sc-home"></div>`)), left = [todo, ...rest].filter(Boolean);
+    const H = gather(), ready = KN.socialSetup.card(), todo = todoPart(H), plan = planPart(H), memo = memoPart(), rest = [quietPart(H), lastYearPart(H)];
+    const w = KN.keep.box(node(html`<div class="sc-home"></div>`)), left = [todo, memo, ...rest].filter(Boolean);
     const col = (xs) => { const c = KN.keep.box(node(html`<div class="sc-home-col"></div>`)); c.append(...xs); return c; };
     if (ready) w.append(ready);
-    w.append(...(wide && left.length ? [col(left), col([plan])] : [todo, plan, ...rest].filter(Boolean)));
+    w.append(...(wide && left.length ? [col(left), col([plan])] : [...(mode === "month" ? [plan, todo, memo] : [todo, memo, plan]), ...rest].filter(Boolean)));
     return w;
   }
 
@@ -368,15 +377,18 @@
     return h;
   }
 
-  /** 上の日付を押す：これからの「カレンダー」を開いてそこまで送る。もう一度で一覧へ（ほかの席の暦と同じ）。 */
-  function calendar() {
-    const home = S().face() === "home", open = !(home && mode === "month");
-    mode = open ? "month" : "list"; ym = day = "";
+  const plansNow = () => document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-plans");
+  /** 一覧とカレンダーを替える。カレンダーは面の頭へ送り、一覧へ戻るときは、押した見出しを同じ高さに残す（段の並びが替わるので、送りのままだと別の所を見せる）。 */
+  function turn(month) {
+    const was = plansNow(), y = was ? was.getBoundingClientRect().top : 0;
+    mode = month ? "month" : "list"; ym = day = "";
     KN.motion.fire("select");
-    if (home) S().render(); else S().toFace("home");
-    const sec = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-plans"), sc = sec && sec.closest(".sc-sheet");
-    if (open && sc) KN.app.glideTo(sc, sc.scrollTop + sec.getBoundingClientRect().top - sc.getBoundingClientRect().top - 8);
+    if (S().face() === "home") S().render(); else S().toFace("home");
+    const sec = plansNow(), sc = sec && sec.closest(".sc-sheet");
+    if (sc) sc.scrollTop = month ? 0 : was ? sc.scrollTop + sec.getBoundingClientRect().top - y : sc.scrollTop;
   }
+  /** 上の日付を押す：これからの「カレンダー」を開く。もう一度で一覧へ（ほかの席の暦と同じ）。 */
+  const calendar = () => turn(!(S().face() === "home" && mode === "month"));
 
   /** ＋が引き継ぐもの：カレンダーで選んだ日。 */
   const picked = () => (mode === "month" && day ? { date: day } : {});
