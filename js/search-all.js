@@ -452,7 +452,7 @@
       sec.append(KN.keep.copy(at, parts.map(([name, rows]) => name + rows.length).join(), raw));
     } else for (const [name, rows] of parts) {
       sec.append(node(html`<h4 class="sa-part" data-part="${name}">${name}<b>${rows.length}</b></h4>`));
-      fill(rows, PART);
+      fill(rows.map((x) => (x.sub === name ? { ...x, sub: "" } : x)), PART);   // 副の無い行の「家」は、小見出しが言う
     }
     return sec;
   }

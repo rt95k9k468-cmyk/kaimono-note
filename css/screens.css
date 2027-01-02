@@ -2913,7 +2913,7 @@ a.btn { text-decoration: none; }
 @supports (animation-timeline: view()) {
   .cat-group.is-run, .nt-mon, .sc-mon, .sc-log-mon, .sc-part.is-toc { view-timeline: --held block; view-timeline-inset: var(--stick, 0px) 0px; }
   :is(.shelf-head, .nt-month, .sc-wk-h.is-year, .is-toc > .sc-h)::after { animation: edge-in linear both; animation-timeline: --held; animation-range: exit-crossing 0px exit-crossing var(--sp-6); }
-  .js-toc:not(.is-first) { animation: toc-in linear both; animation-timeline: --held; animation-range: exit-crossing 0px exit-crossing 1px; }   /* 目次は、留まった見出しにだけ */
+  .js-toc:not(.is-first) { animation: toc-in linear both; animation-timeline: --held; animation-range: exit-crossing calc(-1 * var(--row-h-compact)) exit-crossing calc(1px - var(--row-h-compact)); }   /* 目次は、留まった見出しにだけ（前の見出しが押し出されはじめる所から。0 からだと、目次で跳んで着いた所で消えている） */
 }
 @keyframes toc-in { from { visibility: hidden; } to { visibility: visible; } }
 #screen-social .is-toc > .sc-h { margin-block-start: calc(-1 * var(--sp-2)); padding-block-start: var(--sp-2); }

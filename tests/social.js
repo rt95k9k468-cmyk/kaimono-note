@@ -3579,7 +3579,9 @@ part("名簿", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { moved: sc.scrollTop > 200, end: sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2, stuck: Math.abs(hb.top - top) < 2, gap: Math.round(b.top - hb.bottom) }; }, S);
   t.check("目次：段とグループの名が並び、押すとその組が留まる見出しのすぐ下へ", items === "わが家,最近,実家・親戚,友人・知人,前の職場,みなみの友だち・先生,その他" && at.moved && at.stuck && (at.end ? at.gap >= 0 : Math.abs(at.gap) <= 2), JSON.stringify({ items, at }));
   const toc1 = await tocs();
-  t.check("「目次」は、はじめの一つと、留まっている見出しのものだけ見える（見出しごとに並べない）", toc0 === "最近" && toc1 === "友人・知人", JSON.stringify([toc0, toc1]));
+  await page.locator(`${S} .js-toc >> visible=true`).first().click(); await calm(page); await page.locator(".note-pop-item", { hasText: "実家・親戚" }).click(); await calm(page); await page.waitForTimeout(420);
+  const toc2 = await tocs();
+  t.check("「目次」は、はじめの一つと、留まっている見出しのものだけ見える（見出しごとに並べない。段へ跳んで着いた所でも）", toc0 === "最近" && toc1 === "友人・知人" && toc2.split(",").includes("実家・親戚"), JSON.stringify([toc0, toc1, toc2]));
   const tail = await page.evaluate((id) => { const L = KN.store.social, t = KN.util.todayKey(), d = KN.social.addDays(t, 3), r = L.add("interactions", { date: d, time: "10:00", place: "児童館", personIds: [id], planned: true }), G = KN.socialLog, y = G.say(G.future(t).find((x) => x.rec && x.rec.id === r.id), G.kit(), true); L.remove("interactions", r.id); return `${y.title}|${y.sub}`; }, await page.evaluate(() => N.mama));
   t.check("題の無い会：名の終わりの括弧は題から副へ（「◯◯さんと会う」が一段に収まる）", tail === "仮名さんと会う|ゆいちゃんの母・10:00・児童館", tail);
   /* 人選びの一枚：左の列の家の名を押すと、その家のみんな。もう一度で外れる。 */
