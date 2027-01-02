@@ -3,7 +3,7 @@
   "use strict";
 
   const KN = window.KN;
-  const { html, node } = KN.util;
+  const { html, node, icon } = KN.util;
   const V = () => KN.social;
   const L = () => KN.store.social;
   const S = () => KN.screens.social;
@@ -313,8 +313,8 @@
     const name = new Map(people.map((p) => [p.id, p.displayName]));
     const sec = node(html`
       <section class="sc-part sc-circle" aria-label="先生・友だち">
-        <h2 class="sc-h"><span>先生・友だち</span>
-          ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}</h2>
+        ${alone && !now.some((x) => x.c.kind === "teacher") ? "" : html`<h2 class="sc-h">${alone ? "" : html`<span>先生・友だち</span>`}
+          ${now.some((x) => x.c.kind === "teacher") ? html`<button type="button" class="btn btn-soft btn-sm sc-h-btn js-class-change"><span>クラス替え</span></button>` : ""}</h2>`}
       </section>
     `);
     const cc = sec.querySelector(".js-class-change");
@@ -324,21 +324,22 @@
       KN.motion.fire("save");
       KN.ui.toast("先生を「前のクラス」に移動しました", { action: { label: "元に戻す", onClick: () => ch.forEach((x) => L().update("people", x.id, { circles: x.was })) } });
     });
-    const row = ({ p, c }) => {
-      const tag = c.kind === "guardian" ? (c.of && name.get(c.of) ? `${name.get(c.of)}の保護者` : "") : c.cls || "";
-      return S().withMenu(F().row({ lead: F().face(p, 40), title: p.displayName || "名前なし", sub: [circleKind(c.kind), tag].filter(Boolean).join("・"),
-        go: () => circleSheet(k, p), attrs: { id: p.id, kind: c.kind } }), () => KN.socialMenus.person(p.id, () => circleSheet(k, p)));
+    /* 左の列に種類（みんな同じクラスなら、その名も）、右に顔。押すとその人の頁、直すのは長押し（とその人の頁の「編集」）。 */
+    const list = (xs) => {
+      const box = node(html`<div class="sc-hhs"></div>`), fo = { people, houses: L().list("households") };
+      for (const kind of CIRCLE_KINDS) {
+        const us = xs.filter((x) => circleKind(x.c.kind) === kind.label), cls = new Set(us.map((x) => x.c.cls || "")), one = cls.size === 1 ? [...cls][0] : "";
+        if (!us.length) continue;
+        const w = node(html`<div class="sc-hh" data-kind="${kind.id}"><div class="sc-hh-h"><b>${kind.label}</b>${[one, us.length > 1 && `${us.length}人`].filter(Boolean).map((x) => html`<small>${x}</small>`)}</div></div>`);
+        const ul = KN.socialWho.grid(us.map(({ p, c }) => [p, c.kind !== "guardian" ? (one ? "" : c.cls || "") : /[（(].+[）)]$/.test(p.displayName || "") || !name.get(c.of) ? "" : `${name.get(c.of)}の保護者`]), { fo, label: (p) => p.displayName || "名前なし", go: (p) => S().openPerson(p.id), cls: "is-list" });
+        us.forEach(({ p }, i) => S().withMenu(ul.children[i], () => KN.socialMenus.person(p.id, () => circleSheet(k, p))));
+        w.append(ul);
+        box.append(w);
+      }
+      return box;
     };
-    if (now.length) {
-      const ul = node(html`<ul class="card sc-rows sc-circle-rows"></ul>`);
-      now.forEach((x) => ul.append(row(x)));
-      sec.append(ul);
-    }
-    if (past.length) {
-      const more = node(html`<details class="set-more sc-more sc-circle-past"><summary>${`前のクラス ${past.length}人`}</summary><ul class="card sc-rows"></ul></details>`);
-      past.forEach((x) => more.querySelector("ul").append(row(x)));
-      sec.append(more);
-    }
+    if (now.length) sec.append(list(now));
+    if (past.length) sec.append(S().padOf(KN.socialHome.fold("sc-circle-past", `前のクラス ${past.length}人`, () => list(past))));
     if (alone && !now.length && !past.length) sec.append(S().emptyOf("kids", "先生・友だちの登録はありません"));
     return sec;
   }
@@ -467,56 +468,82 @@
     if (want("plan")) parts.push(timelyPart(k, today));
     if (want("plan") && near.length) {
       /* 年の見出しと日付の塊（日の分からないものは月の塊）・題・準備は灰の丸薬と何の準備か（朱は要ることだけ。AUDIT A2）。 */
-      const sec = node(html`<section class="sc-part sc-kid-plan" aria-label="節目と準備"><h2 class="sc-h"><span>節目と準備</span></h2></section>`);
+      const sec = node(html`<section class="sc-part sc-kid-plan" aria-label="節目と行事"><h2 class="sc-h"><span>節目と行事</span></h2></section>`);
       const rowOf = (x) => F().row({ title: x.label, sub: x.kind === "prep" ? x.of : "", pill: x.kind === "prep" && ["準備", "none"], go: () => openMark(k, x), attrs: { kind: x.kind, card: x.card } });
       sec.append(F().years(near.map((x) => [x.date, rowOf(x)]), today));
       for (const x of near.filter((x) => x.approx)) sec.querySelector(`.sc-dblock[data-date="${x.date}"]`)?.replaceWith(F().mblock(x.date, today));
       parts.push(sec);
     }
     if (want("future") && far.length) {
-      const sec = node(html`<section class="sc-part sc-kid-far" aria-label="将来"><h2 class="sc-h"><span>将来</span></h2><ul class="card sc-rows"></ul></section>`);
-      sec.lastChild.append(...far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳`, go: () => openMark(k, x), attrs: { card: x.card } })));
-      parts.push(sec);
+      const list = () => S().rowsOf(far.map((x) => F().row({ lead: F().mblock(x.date, today), title: x.label, sub: /\d歳/.test(x.label) ? "" : `${U.ageOn(k.birthDate, x.date)}歳`, go: () => openMark(k, x), attrs: { card: x.card } })));
+      /* 先の長い話なので、子の頁では畳む（次の節目はカードが言う）。 */
+      const sub = sec ? node(html`<section class="sc-part sc-kid-far" aria-label="入学・卒業の年"></section>`) : S().padOf(KN.socialHome.fold("sc-kid-far", `入学・卒業の年 ${far.length}件`, list));
+      if (sec) sub.append(list());
+      parts.push(sub);
     }
-    if (want("circle")) parts.push(circlePart(k, !!sec));
+    if (!sec) parts.push(wishPart(k));
     if (want("words")) parts.push(wordsPart(k, !!sec));
-    if (!sec) parts.push(giftPart(k), wishPart(k));
+    if (want("circle")) parts.push(circlePart(k, !!sec));
+    if (!sec) parts.push(giftPart(k));
     return parts.filter(Boolean);
   }
 
-  const yen = (n) => `${Number(n).toLocaleString("ja-JP")}円`;
   /* 足すときの行事の見当（1月お年玉・12月クリスマス）。 */
   const occNow = (today) => (today.slice(5, 7) === "01" ? "お年玉" : today.slice(5, 7) === "12" ? "クリスマス" : "誕生日");
 
+  /** お金か：品の名が無い・きっかけと同じ（お年玉）・お金の名。額を控えただけの品（積み木 約3,000円）は、使い道を訊かない。 */
+  const isMoney = (g) => typeof g.amount === "number" && (!g.item || g.item === g.occasion || /現金|お金|[祝舞]い?金|商品券|ギフト(券|カード)|図書カード|小遣い/.test(g.item));
+  const noUse = (g) => isMoney(g) && !String(g.use || "").trim();
+
+  /** もらった物：年ごと（新しい二年のあとは、年ごとの畳み）。同じ日の同じきっかけで品の名の無い物（お年玉）は三件から一行に。 */
   function giftPart(k) {
-    const today = KN.util.todayKey();
-    const kids = kidsOf(L().list("people"));
-    const byId = new Map(L().list("people").map((p) => [p.id, p]));
-    const years = giftYears(giftsOf(L().list("gifts"), k, kids.length));
-    const gift = (g, o) => S().withMenu(F().row(o), (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
-    const sec = node(html`
-      <section class="sc-part sc-kid-gifts" aria-label="もらった物">
-        <h2 class="sc-h"><span>もらった物</span></h2>
-      </section>
-    `);
-    for (const y of years) {
-      const box = node(html`
-        <div class="sc-week" data-year="${y.year}">
-          <h3 class="sc-wk-h">${y.year ? `${+y.year}年` : "日付なし"}${y.total ? html`<span class="sc-tag">${yen(y.total)}${y.unused ? `・使い道未定 ${yen(y.unused)}` : ""}</span>` : ""}</h3>
-          <ul class="card sc-rows"></ul>
-        </div>
-      `);
-      const ul = box.querySelector(".sc-rows");
-      for (const g of y.list) {
-        const from = (g.personIds || []).map((id) => (byId.get(id) || {}).displayName).filter(Boolean).join("・");
-        const occ = g.occasion && g.occasion !== "その他" && g.occasion !== g.item ? g.occasion : "";
-        ul.append(gift(g, { lead: ok(g.date) ? F().dblock(g.date, today) : null, title: [occ, g.item].filter(Boolean).join(" ") || g.occasion || "贈り物",
-          sub: [from, String(g.use || "").trim() && `→ ${g.use}`].filter(Boolean).join("・"), end: typeof g.amount === "number" ? yen(g.amount) : null,
-          go: () => S().giftSheet(g.id), attrs: { id: g.id } }));
-      }
+    const today = KN.util.todayKey(), yen = S().yen, X = KN.socialLog.kit();
+    const mine = giftsOf(L().list("gifts"), k, kidsOf(X.fo.people).length), ids = new Set(mine.map((g) => g.id)), years = giftYears(mine);
+    if (!years.length) return null;
+    const row = (o, menu) => (menu ? S().withMenu(F().row(o), menu) : F().row(o)), day = (g) => (ok(g.date) ? F().dblock(g.date, today) : null), useOf = (g) => String(g.use || "").trim();
+    const one = (g) => {
+      const occ = g.occasion && g.occasion !== "その他" && g.occasion !== g.item ? g.occasion : "";
+      return row({ lead: day(g), title: [occ, g.item].filter(Boolean).join(" ") || g.occasion || "贈り物", sub: [KN.socialLog.whoSay(g.personIds, X), useOf(g) && `→ ${useOf(g)}`].filter(Boolean).join("・"),
+        end: yen(g.amount) || null, go: () => S().giftSheet(g.id), attrs: { id: g.id } }, (li) => KN.socialMenus.fact({ kind: "gift", id: g.id, rec: g, date: g.date }, li));
+    };
+    const pack = (key, gs) => {
+      const uses = new Set(gs.map(useOf)), n = gs.reduce((t, g) => t + (+g.amount || 0), 0);
+      return row({ lead: day(gs[0]), title: gs[0].occasion, sub: [KN.socialLog.whoSay(gs.flatMap((g) => g.personIds || []), X) || `${gs.length}件`, uses.size === 1 && [...uses][0] && `→ ${[...uses][0]}`].filter(Boolean).join("・"),
+        end: yen(n || null) || null, go: () => KN.socialLog.packSheet(key, (g) => ids.has(g.id)), attrs: { id: key } });
+    };
+    const rowsIn = (list) => {
+      const key = (g) => (ok(g.date) && g.occasion && (!g.item || g.item === g.occasion) ? [g.date, "received", g.occasion].join("|") : ""), by = new Map();
+      for (const g of list) if (key(g)) by.set(key(g), [...(by.get(key(g)) || []), g]);
+      return S().rowsOf(list.flatMap((g) => { const gs = by.get(key(g)); return !gs || gs.length < 3 ? [one(g)] : gs[0] === g ? [pack(key(g), gs)] : []; }));
+    };
+    const sec = node(html`<section class="sc-part sc-kid-gifts" aria-label="もらった物"><h2 class="sc-h"><span>もらった物</span></h2></section>`);
+    /* 使い道の無いお金は、年の見出しの右から一度に書く。 */
+    const ask = (y, cls) => {
+      const gs = y.list.filter(noUse);
+      if (!gs.length) return "";
+      const b = node(html`<button type="button" class="${cls} js-use-all">使い道未定 ${yen(gs.reduce((t, g) => t + g.amount, 0))}${icon("chevron")}</button>`);
+      b.addEventListener("click", () => useSheet(y.year, gs));
+      return b;
+    };
+    years.forEach((y, i) => {
+      const name = y.year ? `${+y.year}年` : "日付なし";
+      if (i > 1) { sec.append(S().padOf(KN.socialHome.fold("sc-kid-year", [name, yen(y.total || null)].filter(Boolean).join(" "), () => { const w = node(html`<div></div>`); w.append(rowsIn(y.list), ask(y, "sc-do")); return w; }))); return; }
+      const box = node(html`<div class="sc-week" data-year="${y.year}"></div>`);
+      const h = node(html`<h3 class="sc-wk-h is-sum"><span>${name}</span>${y.total ? html`<small>${yen(y.total)}</small>` : ""}</h3>`);
+      h.append(ask(y, "sc-h-link"));
+      box.append(h, rowsIn(y.list));
       sec.append(box);
-    }
+    });
     return sec;
+  }
+
+  /** 使い道をまとめて：まだ書いていないお金の全部に、同じ字を入れる（一件ずつ八回書かない）。一件だけ違うなら、あとからその一件で直す。 */
+  function useSheet(year, gs) {
+    const yen = S().yen, body = node(html`<div class="sc-form"><div class="field"><span class="field-label">対象</span><span class="field-out">${[year && `${+year}年`, `${gs.length}件`, yen(gs.reduce((t, g) => t + g.amount, 0))].filter(Boolean).join("・")}</span></div>
+      <label class="field"><span class="field-label">使い道</span>${KN.ui.line("js-use", "")}</label></div>`), el = body.querySelector(".js-use");
+    KN.socialWho.recall(el, () => KN.socialWho.wrote("gifts", "use"));
+    return S().formSheet({ title: "使い道", body, menu: [], read: () => { const v = el.value.trim(); if (!v) el.focus(); return v || null; },
+      write: (v) => { const was = gs.map((g) => [g.id, g.use || ""]); gs.forEach((g) => L().update("gifts", g.id, { use: v })); return () => was.forEach(([id, use]) => L().update("gifts", id, { use })); } });
   }
 
   function wishPart(k) {
@@ -526,7 +553,7 @@
         <h2 class="sc-h"><span>ほしい物</span></h2>
       </section>
     `);
-    if (!list.length) return sec;
+    if (!list.length) return null;
     const ul = node(html`<ul class="card sc-rows"></ul>`);
     for (const { w, i } of list) {
       ul.append(S().withMenu(F().row({ title: w.text, sub: String(w.by || "").trim(), go: () => wishSheet(k, i), attrs: { i: String(i) } }), () => KN.socialMenus.wish(k.id, w)));
@@ -594,26 +621,18 @@
     const n = trend.length ? trend[trend.length - 1].n : 0;
     const sec = node(html`
       <section class="sc-part sc-words" aria-label="ことばの記録">
-        <h2 class="sc-h"><span>ことば</span>${n ? html`<span class="sc-n">${`語彙数 ${n}`}</span>` : ""}</h2>
+        ${alone && !n ? "" : html`<h2 class="sc-h">${alone ? "" : html`<span>ことばの記録</span>`}${n ? html`<span class="sc-n">${`語彙数 ${n}`}</span>` : ""}</h2>`}
       </section>
     `);
+    /* 月ごとの柱：十二か月ぶんで丈は変わらない。数は替わった月だけ、年は見はじめと一月に。 */
     if (trend.length > 1) {
-      const max = Math.max(...trend.map((x) => x.n)) || 1;
-      const box = node(html`<ul class="card sc-rows sc-vocab" aria-label="語彙数の推移"></ul>`);
-      for (const x of trend.slice(-12)) {
-        box.append(node(html`
-          <li class="sc-row" data-ym="${x.ym}">
-            <span class="sc-bar-m">${`${+x.ym.slice(0, 4) === +today.slice(0, 4) ? "" : `${+x.ym.slice(0, 4)}年`}${+x.ym.slice(5)}月`}</span>
-            <span class="sc-bar"><span class="sc-bar-fill" style="width:${String(Math.max(2, Math.round((x.n / max) * 100)))}%"></span></span>
-            <span class="sc-bar-n">${String(x.n)}</span>
-          </li>
-        `));
-      }
-      sec.append(box);
+      const xs = trend.slice(-12), max = Math.max(...xs.map((x) => x.n)) || 1;
+      sec.append(node(html`<ol class="sc-vocab" aria-label="語彙数の推移">${xs.map((x, i) => { const y = +x.ym.slice(0, 4), m = +x.ym.slice(5);
+        return html`<li data-ym="${x.ym}" aria-label="${y}年${m}月 ${x.n}"><b>${!i || x.n !== xs[i - 1].n ? String(x.n) : ""}</b><i style="--v:${(x.n / max).toFixed(3)}"></i><span>${m}月</span><small>${!i || m === 1 ? String(y) : ""}</small></li>`; })}</ol>`));
     }
     if (!list.length) { if (alone) sec.append(S().emptyOf("kids", "ことばの記録はありません")); return sec; }
     /* 日付の塊（年をまたげば年の見出し）・ことば・種類（AUDIT A2）。 */
-    const rowsOf = (xs) => { const w = F().years(xs.map((w) => [w.date, S().withMenu(F().row({ title: w.text, sub: kindLabel(w.kind), go: () => wordSheet(k, w), attrs: { id: w.id, kind: w.kind } }), () => KN.socialMenus.word(k, w))]), today);
+    const rowsOf = (xs) => { const w = F().years(xs.map((w) => [w.date, S().withMenu(F().row({ title: w.text, sub: kindLabel(w.kind), go: () => wordSheet(k, w), cls: "is-low", attrs: { id: w.id, kind: w.kind } }), () => KN.socialMenus.word(k, w))]), today);
       w.classList.add("sc-word-rows"); return w; };
     sec.append(rowsOf(list.slice(0, 10)));
     if (list.length > 10) {

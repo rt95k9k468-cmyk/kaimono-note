@@ -1326,9 +1326,9 @@
     };
 
     /* 紙が伸びている途中（flow）の背では送らない——中身が跳ね上がって戻った。もう伸びられない背なら送る。 */
-    const still = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
+    const settled = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
     const see = (field) => [140, 340, 620].forEach((ms) => setTimeout(() => {
-      if (document.activeElement === field && still()) scrollFieldIntoView(field);
+      if (document.activeElement === field && settled()) scrollFieldIntoView(field);
     }, ms));
 
     const kept = new WeakSet();   // カーソルの行を見張っている欄
@@ -1346,7 +1346,7 @@
          focusin を出さず、外したきりになって書いている行が帯の裏へ入った。いま打っている欄かは keepCaretInView が見る。 */
       if (field.tagName === "TEXTAREA" && window.ResizeObserver && !kept.has(field)) {
         kept.add(field);
-        const see = () => still() && keepCaretInView(field);
+        const see = () => settled() && keepCaretInView(field);
         const ro = new ResizeObserver(see);
         ro.observe(field);
         ro.observe(el.querySelector(".sheet-body"));

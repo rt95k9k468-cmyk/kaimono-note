@@ -420,7 +420,7 @@
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
   const partOf = (cls, title, link) => KN.keep.box(node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`));
   /* 目次：数が増えるほど長くなる面で、段の見出しを上に留め、右の「目次」から段へ跳ぶ。跳ぶ先は見出しのある段と、data-toc を持つまとまり（人物のグループ）。短い面には付けない。 */
-  const TOC = new Set("people spots takeout ideas agenda decided info know rates".split(" "));
+  const TOC = new Set("people kids spots takeout ideas agenda decided info know rates".split(" "));
   function withToc(body) {
     const secs = [...body.querySelectorAll(".sc-part")].filter((x) => x.querySelector(":scope > .sc-h"));
     if (body.querySelectorAll(".sc-row, .sc-faces > li").length < 30 || secs.length + body.querySelectorAll("[data-toc]").length < 4) return body;
@@ -1335,9 +1335,14 @@
     put(pastPart(p.id, X));
     if (!taste.length && !hasRole(p, "self")) w.append(tasty());
     const kin = (G.g.get(p.id) || []).map((e) => [P.find((x) => x.id === e.to), V.kin(P, p.id, e.to, G) || kindLabel(e.kind)]).filter((x) => x[0]);
-    if (kin.length) {
-      const sec = plainPart("家族・関係", facesRow(kin, ctx.fo));
-      if (G.self) sec.firstChild.append(linkOf("js-tree", "関係図", () => openTree(p.id)));
+    /* 子のまわりの人：だれの先生・友だちか、その友だちの保護者（と、だれの保護者か）。クラスなどは「編集」から。 */
+    const ring = (p.circles || []).filter((c) => c && c.childId && P.some((x) => x.id === c.childId)), met = new Set(kin.map((x) => x[0].id));
+    const near = [...ring.map((c) => { const pal = c.kind === "guardian" && P.find((x) => x.id === c.of); return pal ? [pal, "子"] : [P.find((x) => x.id === c.childId), [c.kind === "friend" ? "友だち" : "", c.cls].filter(Boolean).join("・") || "子ども"]; }),
+      ...P.filter((x) => (x.circles || []).some((c) => c && c.kind === "guardian" && c.of === p.id)).map((x) => [x, /[（(].+[）)]$/.test(x.displayName || "") ? "" : "保護者"])].filter((x) => !met.has(x[0].id) && met.add(x[0].id));
+    if (kin.length || near.length) {
+      const sec = plainPart("家族・関係", facesRow([...kin, ...near], ctx.fo));
+      if (ring.length) sec.firstChild.append(linkOf("js-ring", "編集", () => KN.socialKids.circleSheet(P.find((x) => x.id === ring[0].childId), p)));
+      if (kin.length && G.self) sec.firstChild.append(linkOf("js-tree", "関係図", () => openTree(p.id)));
       w.append(sec);
     }
     if (hasRole(p, "child")) {
@@ -2050,6 +2055,7 @@
       paintKnow();
     };
     W().recall($(".js-item"), () => W().wrote("gifts", "item", (g) => g.occasion === occ || (g.personIds || []).some((i) => ids.has(i)), (g) => g.direction === (dir === "received" ? "received" : "given") && g.item !== g.occasion), guess);
+    W().recall($(".js-use"), () => W().wrote("gifts", "use"));
     /* 名義は向きで「だれ宛て」「だれの名義」を言い分け、もらった物に財布は無い（記録の既定が夫婦・共通なので外せない）。 */
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);

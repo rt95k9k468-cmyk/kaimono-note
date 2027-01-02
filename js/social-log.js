@@ -88,7 +88,7 @@
     const out = (k, ico, title, sub, pill, more) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps, act, home: whole ? X.fo.houses.find((h) => h.id === r.householdId) : null, ...more });   // 人の頁でも、家ぐるみの一件は家の顔（残りの家族の顔にしない）
     if (x.kind === "meet") {
       const who = whoSay(r.personIds, X), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
-      return out("meet", "users-three", r.summary || `${who && `${who}と`}${soon ? "会う" : "会った"}`, [soon && r.time, r.summary && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
+      return out("meet", "users-three", r.summary || `${who && !X.me ? `${who}と` : ""}${soon ? "会う" : "会った"}`, [soon && r.time, (r.summary || X.me) && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
     }
     if (x.kind === "trip") {
       const m = T().tripLine(r);
@@ -179,10 +179,10 @@
       end: F().side(n ? S().yen(n) : "", x.date), go: () => packSheet(x.id), cls: "is-rec", attrs: { kind: "pack", id: x.id, date: x.date, dir: x.rec.direction } });
     return KN.keep.copy(li, [x.id, x.xs.map((y) => [y.id, y.rec.updatedAt])]);
   }
-  /** 束の中：一件ずつ。直せばその場で替わる。 */
-  function packSheet(id) {
+  /** 束の中：一件ずつ。直せばその場で替わる。id は「日|向き|きっかけ」、keep は出す物（子どもの頁：その子の分だけ）。 */
+  function packSheet(id, keep) {
     const [date, way, occ] = id.split("|"), body = node(html`<div class="sc-form sc-plan"><ul class="card sc-rows"></ul></div>`);
-    const paint = () => { const X = kit(), xs = past(X.t).filter((x) => x.kind === "gift" && x.date === date && x.rec.direction === way && x.rec.occasion === occ); body.firstChild.replaceChildren(...xs.map((x) => rowOf(x, X, { day: false }))); return xs.length; };
+    const paint = () => { const X = kit(), xs = past(X.t).filter((x) => x.kind === "gift" && x.date === date && x.rec.direction === way && x.rec.occasion === occ && (!keep || keep(x.rec))); body.firstChild.replaceChildren(...xs.map((x) => rowOf(x, X, { day: false }))); return xs.length; };
     paint();
     const h = KN.ui.sheet({ title: `${occ} ${KN.util.formatDay(date)}`, content: body, guard: false }), off = KN.store.subscribe(() => { if (!body.isConnected) off(); else if (!paint()) { off(); h.close(); } });
   }
@@ -380,5 +380,5 @@
     return h;
   }
 
-  KN.socialLog = { ahead, met, meetDone, stampOf, dayDone, stamp, dayTick, future, past, whoOf, houseOf, kit, whoSay, faceOf, say, openOf, moveMeet, rowOf, giftRow, logFace, logOf, withOf, fresh, meetSheet };
+  KN.socialLog = { ahead, met, meetDone, stampOf, dayDone, stamp, dayTick, future, past, whoOf, houseOf, kit, whoSay, packSheet, faceOf, say, openOf, moveMeet, rowOf, giftRow, logFace, logOf, withOf, fresh, meetSheet };
 })();
