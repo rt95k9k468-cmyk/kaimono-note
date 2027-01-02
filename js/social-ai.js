@@ -70,7 +70,7 @@
     "+相談 | 内容=…",
     `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS.filter((k) => k.id !== "takeout"))} | どこ=… | リンク=… | メモ=…`,
     "+テイクアウト | 名前=… | 部門=… | どこ=… | リンク=… | メモ=…",
-    "+リスト | リスト=… | 内容=… | メモ=…",
+    "+リスト | リスト=… | 内容=… | 地域=… | メモ=…",
     `+ことば | 子=… | ことば=… | 種類=${labels(KN.socialKids.WORD_KINDS)} | 日付=YYYY-MM-DD`,
     "+もらった物 | 子=… | 相手=… | 品=… | 日付=YYYY-MM-DD | 金額=… | 行事=…",
     "+買うもの | 品=… | 数=…",
@@ -285,7 +285,7 @@
       "買ったあと、まだ渡していない贈り物は 向き=予定（日付は渡す日）",
       `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
       "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買うものは +買うもの",
-      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。持ち帰りの店は +テイクアウト（部門はバーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
+      `行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。持ち帰りの店は +テイクアウト（部門はバーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く。地域= は手土産だけ（${KN.social.REGIONS.join("・")}）`,
       "子どもが1人の場合、子= は書かない",
       "人・家は下の呼び方で書く。一覧にない場合は、言ったとおりに書く"];
     const fmt = FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l));
@@ -570,7 +570,8 @@
         const has = (ctx.lists || KN.socialOps.listNames()).find((x) => fk(x) === fk(nm));
         const dup = !!has && hasItem(has, kv.内容);
         if (!has) base.warn.push("新しいリスト"); else if (dup) base.warn.push(HAD);
-        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "" }, label: `リスト：${kv.内容}`, show: [has || nm] });
+        const area = (kv.地域 || "").replace(/地方$/, "");
+        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "", ...(area ? { area } : {}) }, label: `リスト：${kv.内容}`, show: [has || nm, area].filter(Boolean) });
       } else if (kind === "ことば" || kind === "もらった物") {
         /* 子：書いた名前で引く。書かず子が一人ならその子。新しく作る は出さない（子の一覧に出ない人になる）。 */
         const kids = KN.socialKids.kidsOf(live(ctx.people));
