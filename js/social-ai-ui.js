@@ -231,7 +231,7 @@
     const r = st.last && L().get("ai", st.last);
     if (!r || !r.diff || r.undone) return null;
     const F = KN.socialFace, names = {};
-    for (const a of r.diff.adds || []) { const x = a.shelf === "lists" && L().get("lists", a.id); if (x) names[x.list] = (names[x.list] || 0) + 1; }
+    for (const a of [...(r.diff.adds || []), ...(r.diff.edits || [])]) { const x = a.shelf === "lists" && L().get("lists", a.id); if (x) names[x.list] = (names[x.list] || 0) + 1; }
     const w = node(html`<div class="sc-ai-done"><p class="sc-ai-sum">反映済み：${A().toText(r.to) || countText(r.counts)}</p></div>`), ks = Object.keys(names);
     if (ks.length) {
       const ul = node(html`<ul class="card sc-rows"></ul>`);

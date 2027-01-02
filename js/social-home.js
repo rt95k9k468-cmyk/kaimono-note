@@ -372,7 +372,7 @@
     if (seed && seed.made) { S().madeBefore(seed.made); delete seed.made; }
     ({ add: (_, pre) => addSheet(pre), wish: (k, i) => C.wishSheet(kid(k), i), words: (w, p) => C.wordSheet(kid(p.childId), w && L().get("words", w)), suggestions: todoSheet,
       gifts: S().giftSheet, people: S().personSheet, households: S().houseSheet, interactions: G().meetSheet, events: T().eventSheet, trips: T().tripSheet, holds: T().holdSheet,
-      agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list, p) }[kind])(id, seed == null ? undefined : seed);
+      agenda: O.agendaSheet, decisions: O.decideSheet, info: O.infoSheet, spots: O.spotSheet, lists: (x, p) => O.listSheet(x, p.list) }[kind])(id, seed == null ? undefined : seed);
   });
 
   KN.socialHome = { calendar, fold, homeFace, todoSheet, addSheet, openAdd, picked, plans, gather, gave, ADDS };

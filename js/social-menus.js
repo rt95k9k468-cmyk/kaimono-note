@@ -197,16 +197,11 @@
     const names = O().listNames().filter((n) => n !== (x.list || "リスト")), to = (n) => put("lists", x.id, { list: n }, `「${n}」に移動しました`);
     const pick = () => KN.ui.popMenu(at(el), [...names.map((n) => item("list", n, () => to(n))),
       item("plus", "新しいリスト", () => KN.ui.prompt({ title: "新しいリスト", label: "名前", okLabel: "移動" }).then((v) => { if (v) to(v); }), { line: names.length > 0 })]);
-    const area = (v) => put("lists", x.id, { area: v }, v ? `地域を「${v}」に変更しました` : "地域を外しました");
-    /* 一段に、決まった地域は五つ・足した名は三つまで（一列だと右が切れる）。 */
-    const rows = (ns, n) => Array.from({ length: Math.ceil(ns.length / n) }, (_, i) => ({ cells: ns.slice(i * n, i * n + n).map((v) => ({ label: v, on: v === x.area, onPick: () => area(v === x.area ? "" : v) })) }));
-    const R = KN.social.REGIONS, areas = () => KN.ui.popMenu(at(el), [...rows(R, 5), ...rows(O().areasOf().filter((v) => !R.includes(v)), 3),
-      item("plus", "地域を追加", () => KN.ui.prompt({ title: "地域を追加", label: "名前" }).then((v) => { if (v) area(v); }), { line: true })]);
-    return [!x.doneOn && [task(x.text), buy(x.text)], copy([x.text, x.memo].filter(Boolean).join("\n")), photo("lists", x), O().byArea(x.list) && item("map-pin", "地域", areas), item("list", "別のリストへ移動", pick), edit(() => O().listSheet(x.id)), del("lists", x.id)];
+    return [!x.doneOn && [task(x.text), buy(x.text)], copy([x.text, x.memo].filter(Boolean).join("\n")), photo("lists", x), item("list", "別のリストへ移動", pick), edit(() => O().listSheet(x.id)), del("lists", x.id)];
   });
   const listName = menu((name) => {
     const xs = L().list("lists").filter((x) => (x.list || "リスト") === name && !x.doneOn);
-    return [item("plus", "項目を追加", () => O().listSheet(null, name)), copy(xs.map((x) => x.text).join("\n"), "項目をコピー"), edit(() => O().listNameSheet(name, () => {}))];
+    return [item("plus", "項目を追加", () => O().listSheet(null, name)), copy(xs.map((x) => x.text).join("\n"), "項目をコピー"), xs.length > 0 && O().byKm(name) && item("map-pin", "距離を調べる", () => O().askKm(name)), edit(() => O().listNameSheet(name, () => {}))];
   });
   /** 行きたい所：泊まる所は旅行、ほかは予定に。 */
   const spot = menu((x) => [map([x.name, x.area].filter(Boolean).join(" ")), link(x.url),
