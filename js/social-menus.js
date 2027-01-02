@@ -44,9 +44,8 @@
   const copy = (text, label = "コピー") => !!text && item("copy", label, () => U.copy(text).then((ok) => KN.ui.toast(ok ? "コピーしました" : "コピーできませんでした")));
   const link = (url) => /^https?:\/\/\S+$/i.test(String(url || "").trim()) && item("link", "リンクを開く", () => window.open(String(url).trim(), "_blank", "noopener"));
   const map = (q) => !!q && item("map-pin", "地図で開く", () => window.open(`https://maps.apple.com/?q=${encodeURIComponent(q)}`, "_blank", "noopener"));
-  /** 写真を選ぶ・替える・外す（js/social-setup.js の道）。 */
-  const photo = (kind, x) => { const has = !!(x.photo && x.photo.id), set = KN.socialSetup;
-    return [item("camera-plus", has ? "写真を変更" : "写真を追加", () => set.pickPhoto().then((b) => set.putPhoto(kind, x.id, b))), has && item("trash", "写真を削除", () => put(kind, x.id, { photo: null }, "写真を削除しました"))]; };
+  /** リストの一件の写真を見る・足す（js/social-setup.js。サムネイルを替える・外すのは紙で）。 */
+  const photo = (x) => [KN.socialSetup.picsOf(x).length > 0 && item("image", "写真を表示", () => KN.socialSetup.showPics(x)), item("camera-plus", "写真を追加", () => KN.socialSetup.addPics(x))];
   /* daily の用事（はじめから social に切り替えてある。＋ の紙と同じ一件）。o … socialTodo.write の { limit, pre, about }。 */
   const task = (title, o) => !!title && item("check", "やることに追加", () => KN.socialTodo.write({ title, ...o }));
   const buy = (name) => !!name && item("cart", "買うものに追加", () => {
@@ -197,7 +196,7 @@
     const names = O().listNames().filter((n) => n !== (x.list || "リスト")), to = (n) => put("lists", x.id, { list: n }, `「${n}」に移動しました`);
     const pick = () => KN.ui.popMenu(at(el), [...names.map((n) => item("list", n, () => to(n))),
       item("plus", "新しいリスト", () => KN.ui.prompt({ title: "新しいリスト", label: "名前", okLabel: "移動" }).then((v) => { if (v) to(v); }), { line: names.length > 0 })]);
-    return [!x.doneOn && [task(x.text), buy(x.text)], copy([x.text, x.memo].filter(Boolean).join("\n")), photo("lists", x), item("list", "別のリストへ移動", pick), edit(() => O().listSheet(x.id)), del("lists", x.id)];
+    return [!x.doneOn && [task(x.text), buy(x.text)], copy([x.text, x.memo].filter(Boolean).join("\n")), photo(x), item("list", "別のリストへ移動", pick), edit(() => O().listSheet(x.id)), del("lists", x.id)];
   });
   const listName = menu((name) => {
     const xs = L().list("lists").filter((x) => (x.list || "リスト") === name && !x.doneOn);
