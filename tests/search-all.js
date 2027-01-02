@@ -125,14 +125,15 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
       return { heads: [...root.querySelectorAll(".sa-head")].filter(vis).map((e) => e.textContent.trim()).join(),
         else: [...stack.children].filter((e) => vis(e) && !e.matches(".search-wrap") && !e.querySelector(".sa-rows")).map((e) => e.className),
         x: [...new Set(rows.map((r) => Math.round(r.querySelector(".sa-title").getBoundingClientRect().left - x0)))].join(), w: [...new Set(rows.map((r) => getComputedStyle(r.querySelector(".sa-title")).fontWeight))].join(),
-        lead: rows.every((r) => r.querySelector(".sa-lead").childElementCount === 1), wide: root.querySelector(".sa-in").scrollWidth <= root.clientWidth };
+        lead: rows.every((r) => r.querySelector(".sa-lead").childElementCount === 1), wide: root.querySelector(".sa-in").scrollWidth <= root.clientWidth,
+        end: ((sc, h) => { sc.scrollTop = 1e6; const d = document.querySelector("#tabbar").getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom; return sc.scrollHeight > h && d >= 16; })(KN.app.scrollerOf(root), KN.app.scrollerOf(root).clientHeight) };
     }, scr);
     await page.click(`#screen-${scr} .js-search-clear`);
     await page.waitForTimeout(120);
     faces[scr].gone = await page.evaluate((scr) => !document.querySelector(`#screen-${scr} .sa-in, #screen-${scr} .is-found`), scr);
   }
-  const odd = Object.keys(WANT).filter((k) => faces[k].heads !== WANT[k] || faces[k].else.length || faces[k].x !== "72" || faces[k].w !== "400" || !faces[k].lead || !faces[k].wide || !faces[k].gone);
-  t.check("七つの面のどこでも同じ一枚（並び・伏せた中身・言葉の線・細い題・左の列に日か絵・消すと元の姿）", !odd.length, JSON.stringify(odd.map((k) => [k, faces[k]])));
+  const odd = Object.keys(WANT).filter((k) => faces[k].heads !== WANT[k] || faces[k].else.length || faces[k].x !== "72" || faces[k].w !== "400" || !faces[k].lead || !faces[k].wide || !faces[k].end || !faces[k].gone);
+  t.check("七つの面のどこでも同じ一枚（並び・伏せた中身・言葉の線・細い題・左の列に日か絵・終わりの行は帯の上・消すと元の姿）", !odd.length, JSON.stringify(odd.map((k) => [k, faces[k]])));
   await page.evaluate(() => KN.app.showScreen("todo"));
   await page.waitForTimeout(350);
 

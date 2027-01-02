@@ -3263,6 +3263,7 @@ a.btn { text-decoration: none; }
    価格と同じく**地**（紙を持たず、画面そのものが送る）。伸ばすのは `flex` だけ（価格の地と同じ理由）。 */
 #screen-notes > .stack { flex: 1; min-height: 0; }
 .notes-ground { flex: 1; padding-bottom: calc(var(--tabbar-space) + 56px + var(--sp-6)); }
+#screen-notes .sa-in { flex: none; padding-bottom: calc(var(--tabbar-space) + 56px + var(--sp-6)); }   /* さがした結果も、縮めず（中身がはみ出すと、終わりの余白が埋もれて帯に隠れる） */
 /* 右へ払って一つ上の面へ。縦はブラウザに、横はこちらに（無いと iPhone は横の指を送りに取り pointercancel）。 */
 :is(#screen-notes, #screen-settings) { touch-action: pan-y; }
 :is(#screen-social, #screen-social .sc-sheet) { touch-action: pan-y pinch-zoom; }   /* 横は、どこからでも戻る手つき（edge-back.js）へ渡す */
