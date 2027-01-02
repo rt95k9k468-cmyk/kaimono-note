@@ -262,7 +262,9 @@
   /** 欄 el の下に札を添える。list() は wrote の形。空の欄には二度書いたか同じ相手に書いた字、打ちはじめたら合う字（六つまで）。欄に入るまで出さず、札を押したあとは動かさない（下の欄の位置が変わると押し間違える）。 */
   function recall(el, list, then) {
     const row = node(html`<div class="chip-row sc-words" hidden></div>`), key = (s) => V().nameKey(s);
-    el.closest(".field").after(row);
+    const field = el.closest(".field"), see = node(html`<div class="sc-see" data-see></div>`);   // 欄と札を一緒に見せる囲み（ui.js の scrollFieldIntoView）
+    field.replaceWith(see);
+    see.append(field, row);
     const paint = () => {
       const v = el.value.trim(), xs = list().filter((x) => (v ? x.w !== v && key(x.w).includes(key(v)) : x.c > 1)).slice(0, 6);
       row.hidden = !xs.length;

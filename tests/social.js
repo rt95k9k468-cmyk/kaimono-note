@@ -3634,6 +3634,20 @@ part("書く手間", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.suggSheet(KN.socialPlan.toshiOf(2027))); await calm(page);
   const row = await page.evaluate(() => [...document.querySelectorAll(".sheet .sc-prep-row")].map((e) => e.querySelector(".sc-prep-hit").textContent.trim()).join("|"));
   t.check("お年玉の紙：品の名が「お年玉」なら、行でくり返さない", /前回 ¥3,000/.test(row) && !/お年玉/.test(row), row);
+  await leave(page);
+  /* iPhone の鍵盤は焦点の 0.3秒ほどあとに出る。続けて足すあいだ、打つ欄と足した字が 鍵盤と帯の裏に入らない。 */
+  await page.evaluate(() => { for (let i = 0; i < 9; i++) KN.store.social.add("lists", { list: `架空のリスト ${i}`, text: "一件" }); KN.screens.social.toFace("lists"); });
+  await calm(page); await page.click("#dock .js-new"); await calm(page);
+  await page.click(".sheet .js-lists .chip"); await page.waitForTimeout(300);
+  await page.evaluate(() => { Object.defineProperty(visualViewport, "height", { configurable: true, get: () => 464 }); visualViewport.dispatchEvent(new Event("resize")); });
+  for (const x of ["架空の一つめ", "架空の二つめ"]) { await page.fill('.sheet [data-k="text"]', x); await page.press('.sheet [data-k="text"]', "Enter"); await page.waitForTimeout(150); }
+  await page.waitForTimeout(900);
+  const kb = await page.evaluate(() => {
+    const s = document.querySelector(".sheet.is-open"), f = s.querySelector(".sheet-foot"), box = s.querySelector(".sheet-body"), see = s.querySelector(".sc-see").getBoundingClientRect(), shown = getComputedStyle(f).opacity !== "0";
+    return { open: document.documentElement.classList.contains("kb-open"), added: s.querySelector(".sc-added").textContent, on: document.activeElement.dataset.k, low: Math.round(shown ? Math.min(464, f.getBoundingClientRect().top) : 464), bottom: Math.round(see.bottom), top: Math.round(see.top - box.getBoundingClientRect().top), ok: s.querySelector(".sheet-ok").getClientRects().length };
+  });
+  await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); });
+  t.check("続けて足すあいだ、鍵盤が出ていても、打つ欄と足した字が見えている（帯は退き、「追加」は頭に）", kb.open && kb.added === "架空の一つめ・架空の二つめ" && kb.on === "text" && kb.bottom <= kb.low && kb.top >= 0 && kb.ok === 1, JSON.stringify(kb));
 });
 
 part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {

@@ -415,7 +415,7 @@
     let h = null;
     const f = (k, label, v, more) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}" ${more || ""}`)}</label>`;
     const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
-      ${f("text", "内容", d.text, id ? "" : "data-stay")}<p class="sc-hint sc-added" hidden></p>${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
+      <div class="sc-see" data-see>${f("text", "内容", d.text, id ? "" : "data-stay")}<p class="sc-hint sc-added" hidden></p></div>${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     /* 店の位置は、持っている一件だけ（直す・消す）。 */
     if (d.geo) $("memo").closest(".field").after(node(html`<label class="field"><span class="field-label">位置</span><input class="input" data-k="geo" value="${d.geo.lat},${d.geo.lon}" autocomplete="off" enterkeyhint="done"></label>`));
@@ -440,6 +440,7 @@
       shots.el.replaceWith(next.el); shots = next;
       for (const k of ["text", "memo"]) { $(k).value = ""; $(k).dispatchEvent(new Event("input", { bubbles: true })); }
       $("text").focus();
+      h.see($("text"));
     };
     /* 札は最近使った六つまで（残りは「すべて見る」）。新しい名前の欄は、頼まれたときと、まだ一つも無いとき。 */
     let fresh = !names.length;

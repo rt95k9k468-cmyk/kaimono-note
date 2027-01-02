@@ -1076,6 +1076,9 @@
     up.addEventListener("click", () => main.click());
     el.querySelector(".sheet-title").after(up);
     new IntersectionObserver((es) => { seen = es[es.length - 1].intersectionRatio > .6; say(); }, { root: box, threshold: [0, .6, 1] }).observe(main);
+    /* 鍵盤は焦点の 0.3秒あとに出る。焦点の拍の（まだ鍵盤の無い）背だけで決めると「全部見せられる」となり、貼った帯が打つ欄の上に残った。 */
+    let due = 0;
+    if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(due); due = setTimeout(say, 60); }).observe(box);
     new MutationObserver(say).observe(main, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
   }
 
@@ -1322,6 +1325,12 @@
       field.scrollIntoView({ block: "center", behavior: KN.motion.smooth() });
     };
 
+    /* 紙が伸びている途中（flow）の背では送らない——中身が跳ね上がって戻った。もう伸びられない背なら送る。 */
+    const still = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
+    const see = (field) => [140, 340, 620].forEach((ms) => setTimeout(() => {
+      if (document.activeElement === field && still()) scrollFieldIntoView(field);
+    }, ms));
+
     const kept = new WeakSet();   // カーソルの行を見張っている欄
     el.addEventListener("focusin", (e) => {
       const field = e.target.closest("input, textarea, select");
@@ -1329,11 +1338,7 @@
       /* 自分で送る欄（ノートの本文：中身ぶん伸びるので、真ん中へ寄せると
          題ごと飛ぶ。screen-notes.js の reveal）は任せてもらう。 */
       if (field.hasAttribute("data-own-scroll")) return;
-      /* 紙が伸びている途中（flow）の背では送らない——中身が跳ね上がって戻った。もう伸びられない背なら送る。 */
-      const still = () => !el.classList.contains("is-flow") || el.offsetHeight >= parseFloat(getComputedStyle(el).maxHeight) - 1;
-      [140, 340, 620].forEach((ms) => setTimeout(() => {
-        if (document.activeElement === field && still()) scrollFieldIntoView(field);
-      }, ms));
+      see(field);
       /* 長い本文の下のほうを押すと、カーソルは押した行に入るが、キーボードが上がって欄が
          縮むあいだ欄の送り位置は据え置き——押した行が欄の下へ隠れ、真ん中あたりが見える。縮むたび、
          カーソルの行を欄の中へ戻す。
@@ -1508,7 +1513,7 @@
     /* tryClose も渡します。Escape で閉じる道（下の keydown）が close() を
        直接呼んでいて、そこだけ**書きかけを黙って捨てていました**。閉じ方が
        四つあるなら、四つとも同じ扱いにします。 */
-    const handle = { close, tryClose, el, backdrop };
+    const handle = { close, tryClose, el, backdrop, see };   // see … 打っている欄の下に何か出たとき、もう一度見える所へ
     /* 隠れる瞬間に書きかけを控える紙（上の keepDraft）。 */
     if (opts && opts.draft) handle.draft = opts.draft;
     /* この紙が書いている一件（下の penned）。 */
