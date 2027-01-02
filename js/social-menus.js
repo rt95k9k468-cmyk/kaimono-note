@@ -140,7 +140,7 @@
       occasion: g.occasion, nameOn: g.nameOn, wallet: g.wallet, url: g.url, date: today() }));
     const tail = [edit(() => S().giftSheet(g.id)), del("gifts", g.id)];
     if (g.direction === "received") return [ways(p),
-      !["done", "skip"].includes(g.thanks) && item("chat", "お礼をした", () => put("gifts", g.id, { thanks: "done" }, "お礼を完了にしました")),
+      !KN.social.thanked(g) && item("chat", "お礼をした", () => put("gifts", g.id, { thanks: "done" }, "お礼を完了にしました")),
       g.returnPolicy === "required" && g.returnStage !== "done" && item("hand-gift", "お返しをした", () => put("gifts", g.id, { returnStage: "done" }, "お返しを完了にしました")), again, tail];
     if (g.direction === "given") return [ways(p), again, day(el, g.date, dayOf("gifts", g.id, "date")), tail];
     const idea = g.direction === "idea";

@@ -744,7 +744,7 @@
     const people = (ctx && ctx.people) || [];
     const rule = RETURN_RULES.find((r) => r.occasion === g.occasion) || null;
     const date = g.date || null;
-    const out = { thanksDue: date ? addDays(date, 3) : null, returnPolicy: rule ? rule.policy : "undecided",
+    const out = { thanksDue: date && !noThanks(g) ? addDays(date, 3) : null, returnPolicy: rule ? rule.policy : "undecided",
       returnDue: null, lo: null, hi: null, noshi: (rule && rule.noshi) || "", note: (rule && rule.note) || "" };
     if (!rule || rule.policy !== "required") return out;
     if (rule.dueFrom === "deathDate") {
@@ -766,8 +766,10 @@
      もらったものだけ。お返しが「不要」なら、お礼が済めば完了。段は欄（thanks・returnPolicy・returnStage）から読む。 */
   const STAGES = [{ id: "thanks", label: "お礼まだ" }, { id: "thanked", label: "お礼済" }, { id: "consider", label: "お返し検討" },
     { id: "arranged", label: "手配済" }, { id: "done", label: "完了" }];
-  /** お礼が片づいたか：済んだ（done）か、しないと決めた（skip）。まだ（none・無い）だけが残る。 */
-  const thanked = (g) => !!g && (g.thanks === "done" || g.thanks === "skip");
+  /** お礼の要らない行事か（お返しの決まりの thanks。お年玉）。記録には書かず、読むときに決める（前に入れた分にも効く）。 */
+  const noThanks = (g) => (RETURN_RULES.find((r) => r.occasion === g.occasion) || {}).thanks === "notRequired";
+  /** お礼が片づいたか：済んだ（done）か、しないと決めた（skip）か、要らない行事。まだ（none・無い）だけが残る。 */
+  const thanked = (g) => !!g && (g.thanks === "done" || g.thanks === "skip" || noThanks(g));
   function stageOf(g) {
     if (!g || g.direction !== "received") return null;
     if (!thanked(g)) return "thanks";
@@ -1030,7 +1032,7 @@
   KN.social = {
     hider,
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, noThanks, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, onYear, graph, kin, kinWords, kinNamed, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };

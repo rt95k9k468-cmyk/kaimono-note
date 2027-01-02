@@ -73,14 +73,15 @@
   const doRow = (...kids) => { const w = node(html`<div class="sc-dos"></div>`); w.append(...kids.filter(Boolean)); return w; };
 
   /** o … ids（何人でも。Set）か get/set（一人だけ）／home {get,set}（家ぐるみも選べる。人とは一緒に選ばない）／self 自分と家族から（だれのこと）／near はじめに出す id／of 最近の相手を引く棚／
-      only 出してよい id（Set）／add 足した人の受け手（渡せば「人を追加」が付く。skip＝その候補に出さない id）／title 開いた一枚の題／onChange。返すのは塗り直す手。 */
+      homes 家を何軒でも（Set。人とも一緒に選べる。home の代わり）／only 出してよい id（Set）／done 一枚を閉じたとき／add 足した人の受け手（渡せば「人を追加」が付く。skip＝その候補に出さない id）／title 開いた一枚の題／onChange。返すのは塗り直す手。 */
   function pick(host, o) {
     const keep = new Set(o.ids || [o.get()].filter(Boolean)), some = () => (o.ids ? o.ids.size > 0 : !!o.get());
-    const on = (id) => (o.ids ? o.ids.has(id) : o.get() === id), homeOn = (id) => !!o.home && o.home.get() === id && !some();
+    const many = o.homes, hs = !!(o.home || many), lets = (id) => !o.only || o.only.has(id);
+    const on = (id) => (o.ids ? o.ids.has(id) : o.get() === id), homeOn = (id) => (many ? many.has(id) : !!o.home && o.home.get() === id && !some());
     const flip = (id) => { const was = on(id); if (o.home && !was && !some()) o.home.set(null); if (!o.ids) o.set(was ? null : id); else if (was) o.ids.delete(id); else o.ids.add(id); };
-    const flipHome = (id) => { const was = homeOn(id); if (o.ids) o.ids.clear(); else o.set(null); o.home.set(was ? null : id); };
-    const secs = () => sections(keep).map((s) => ({ ...s, people: s.people.filter((p) => !o.only || o.only.has(p.id)) })).filter((s) => s.people.length || (o.home && s.house && (!o.only || o.only.has(s.house.id))));
-    const homes = () => (o.home ? secs().filter((s) => s.house).map((s) => s.house) : []);
+    const flipHome = (id) => { if (many) { if (!many.delete(id)) many.add(id); return; } const was = homeOn(id); if (o.ids) o.ids.clear(); else o.set(null); o.home.set(was ? null : id); };
+    const secs = () => sections(keep).map((s) => ({ ...s, people: s.people.filter((p) => lets(p.id)) })).filter((s) => s.people.length || (hs && s.house && lets(s.house.id)));
+    const homes = () => (hs ? secs().filter((s) => s.house && lets(s.house.id)).map((s) => s.house) : []);
     const person = (p, label, go) => tile({ id: p.id, lead: F().face(p, 56, now().fo), name: label(p), sub: relOf(p), on: on(p.id), go: () => { flip(p.id); go(); } });
     const house = (h, name, lead, go) => tile({ id: h.id, lead: lead || F().face(h, 56, now().fo), name, on: homeOn(h.id), go: () => { flipHome(h.id); go(); } });
     const sync = (root) => root.querySelectorAll("[data-id][aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", String(on(b.dataset.id) || homeOn(b.dataset.id) || (!!b._all && b._all.every((p) => on(p.id))))));
@@ -95,21 +96,21 @@
       let h = null;
       const go = () => { tell(); if (o.ids) sync(body); else h.close(); };
       const every = (s) => { const c = s.house && F().colorOf(s.house.id, now().fo.people, now().fo.houses), lead = node(html`<span class="sc-face" data-size="56" aria-hidden="true">${F().pic("users-three")}</span>`); if (c) lead.dataset.ink = c;
-        if (o.home) return s.house ? house(s.house, s.people.length ? "みんな" : "この家", lead, go) : null;
+        if (hs) return s.house && lets(s.house.id) ? house(s.house, many ? "家から" : s.people.length ? "みんな" : "この家", lead, go) : null;
         if (!o.ids || s.people.length < 2) return null;
         const li = tile({ id: `all:${s.id}`, lead, name: "みんな", on: s.people.every((p) => on(p.id)), go: () => { const was = s.people.every((p) => on(p.id)); s.people.forEach((p) => { if (on(p.id) === was) flip(p.id); }); go(); } });
         li.firstChild._all = s.people;
         return li; };
       const paint = () => {
         const q = inp.value.trim(), hit = q && new Set(V().findPeople(now().P, q).map((x) => x.person.id));
-        const xs = secs().map((s) => (hit && !(o.home && s.house && V().nameKey(s.title).includes(V().nameKey(q))) ? { ...s, people: s.people.filter((p) => hit.has(p.id)), part: true } : s)).filter((s) => s.people.length || (s.house && !s.part));
+        const xs = secs().map((s) => (hit && !(hs && s.house && V().nameKey(s.title).includes(V().nameKey(q))) ? { ...s, people: s.people.filter((p) => hit.has(p.id)), part: true } : s)).filter((s) => s.people.length || (s.house && !s.part));
         list.replaceChildren(...(xs.length ? xs.map((s) => { const w = node(html`<section class="sc-hh" aria-label="${s.title}"><h3 class="sc-hh-h"><b>${s.title}</b></h3></section>`), label = s.house ? shorten(s.people) : (p) => p.displayName;
           w.append(gridOf([...(s.part ? [] : [every(s)]), ...s.people.map((p) => person(p, label, go))].filter(Boolean), "is-pick"));
           return w; }) : [node(html`<p class="sc-none">見つかりません</p>`)]));
       };
       inp.addEventListener("input", paint);
       paint();
-      if (o.add) body.append(doRow(addPerson(paint), o.home && doBtn("js-new-home", "家を追加", "plus", () => added("households", (it) => { flipHome(it.id); paint(); }))));
+      if (o.add) body.append(doRow(addPerson(paint), hs && doBtn("js-new-home", "家を追加", "plus", () => added("households", (it) => { flipHome(it.id); paint(); }))));
       h = KN.ui.sheet({ title: typeof o.title === "function" ? o.title() : o.title, content: body, footer: foot, guard: false, cls: "is-who", onClose: () => { paintNear(); if (o.done) o.done(); } });
       if (foot) foot.firstChild.addEventListener("click", () => h.close());
       return h;

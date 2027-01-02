@@ -694,7 +694,7 @@
     /* だれに×額と渡す日。お年玉は額が主役なので紙の頭に、わが子がもらった分と並べて（一枚で両方書ける）。 */
     const gives = !s.giftId && date && Pl.occasionOf(s), money = () => {
       const on = Pl.dayList(s), toshi = Pl.isToshi(s), kids = toshi ? Pl.kidsOf() : [], lists = [Pl.giveList(s), ...kids.map((k) => Pl.giveList(s, k))];
-      lists.forEach((x, i) => part(i ? `もらった${kids.length > 1 ? `・${kids[i - 1].displayName || "子ども"}` : ""}` : toshi ? (date > today ? "あげる" : "あげた") : Pl.isMany(s) ? "だれに" : "贈り物", [x.el]));
+      lists.forEach((x, i) => part(i ? "もらった" : toshi ? (date > today ? "あげる" : "あげた") : Pl.isMany(s) ? "だれに" : "贈り物", [i && kids.length > 1 && node(html`<h3 class="sc-give-h">${kids[i - 1].displayName || "子ども"}</h3>`), x.el].filter(Boolean)));
       part("渡す日", [on.el]);
       lively.push(...lists.map((x) => x.paint), on.paint);
       /* お年玉は全員に渡したら済：頭の字もその場で。 */
@@ -2021,6 +2021,7 @@
       paintRpol();
       $(".js-rdue-f").hidden = rpol !== "required";
       $(".js-tnote-f").hidden = thanks !== "done";
+      $(".js-thanks").closest(".field").hidden = thanks === "none" && KN.social.noThanks({ occasion: occ });
       $(".js-rstage-f").hidden = rpol !== "required";
       if (rpol === "required") pickChips($(".js-rstage"), RSTAGES, () => rstage || "", (v) => { rstage = v || null; paintRecv(); }, false);
       $(".js-ritem-f").hidden = $(".js-ramount-f").hidden = rpol !== "required" || !["arranged", "done"].includes(rstage);

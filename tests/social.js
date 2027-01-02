@@ -4689,15 +4689,34 @@ part("お年玉", { at: [2027, 1, 2] }, async ({ page, t }) => {
   t.check("額の札を押すたびに次の人へ、あげた の最後から もらった へ続く。渡す日が来ていれば「あげた」、もらった分はわが子の物（お礼まだ）", s1.join("‖") === "あげた：試験 甥|¥5,000|済／試験 姪|¥3,000|済＝2人・¥8,000・新札 5千円×1・千円×3‖もらった：試験の実家|¥10,000|済／試験の姉の家|¥7,000|済＝2件・¥17,000"
     && g1.join("／") === "given,2027-01-02,試験 姪,3000,お年玉,／given,2027-01-02,試験 甥,5000,お年玉,／received,2027-01-02,試験の姉の家,7000,お年玉,child・架空 娘・none・notRequired／received,2027-01-02,試験の実家,10000,お年玉,child・架空 娘・none・notRequired", JSON.stringify([s1, g1]));
   const add = (i) => page.evaluate((n) => document.querySelectorAll(".sheet .sc-give")[n].querySelector(".js-add").click(), i);
+  const top = () => page.locator(".sheet.is-open").last(), tap = (id) => top().locator(`[data-id="${id}"]`).last().click(), ok = async () => { await top().locator(".js-ok").click(); await calm(page); }, on = (id) => top().locator(`[data-id="${id}"][aria-pressed="true"]`).count();
   await add(0); await calm(page);
-  const box = page.locator(".sheet.is-open").last(), had = [await box.locator(`[data-id="${ID.a}"]`).count(), await box.locator(`[data-id="${ID.kid}"]`).count()].join();
-  await box.locator(`[data-id="${ID.g}"]`).click(); await box.locator(`[data-id="${ID.ma}"]`).click(); await box.locator(".js-ok").click(); await calm(page);
-  await add(1); await calm(page);
-  const box2 = page.locator(".sheet.is-open").last(); await box2.locator(`[data-id="${ID.hc}"]`).click(); await box2.locator(".js-ok").click(); await calm(page);
+  const had = [await top().locator(`[data-id="${ID.a}"]`).count(), await top().locator(`[data-id="${ID.kid}"]`).count()].join();
+  /* 足もとの「決定」は、一覧をどこまで送っても紙の底（一覧の箱が縮むと、途中に浮いて顔に被った）。 */
+  const foot = await page.evaluate(() => { const s = [...document.querySelectorAll(".sheet.is-open")].pop(), b = s.querySelector(".sheet-body"), a = s.querySelector(".sc-all"), x = document.createElement("div"); x.style.height = "1500px"; a.append(x);
+    const at = [0, 400, 99999].map((y) => { b.scrollTop = y; return Math.round(s.getBoundingClientRect().bottom - s.querySelector(".sheet-foot").getBoundingClientRect().bottom); }); const fit = a.scrollHeight <= a.offsetHeight + 1; x.remove(); b.scrollTop = 0; return [...at, fit].join(); });
+  t.check("人を選ぶ一枚：どこまで送っても「決定」は紙の底", foot === "0,0,0,true", foot);
+  await tap(ID.g); await tap(ID.ma); await ok();
+  await add(1); await calm(page); await tap(ID.hc); await tap(ID.f); await tap(ID.g); await ok();
   const s2 = await see(), g2 = (await gifts()).length;
-  await page.click('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen'); await yen(1000); await rest();
+  await page.click('.sheet .sc-give >> nth=0 >> .sc-prep-row:has-text("試験 友の子") >> .js-yen'); await yen(1000); await rest();
   const s3 = await see();
-  t.check("＋追加：顔から何人でも選ぶと行が並び、額だけ（並んでいる人とわが家は出さない）。もらったは家ぐるみでも", had === "0,0" && g2 === 4 && /架空 母\|金額\|/.test(s2[0]) && /試験 友の子\|金額\|/.test(s2[0]) && /試験の友の家\|金額\|/.test(s2[1]) && /試験 友の子\|¥1,000\|済/.test(s3[0]), JSON.stringify([had, g2, s2, s3]));
+  t.check("＋追加：何人でも・人も家も一緒に選べて、行は一人（一軒）ずつ別々。額だけ打てばよい（書いた人とわが家は出さない）", had === "0,0" && g2 === 4 && /架空 母\|金額\|/.test(s2[0]) && /試験 友の子\|金額\|/.test(s2[0]) && ["試験の友の家", "試験 友", "試験 友の子"].every((n) => s2[1].includes(`${n}|金額|`)) && /試験 友の子\|¥1,000\|済/.test(s3[0]), JSON.stringify([had, g2, s2, s3]));
+  await add(1); await calm(page); const on0 = [await on(ID.hc), await on(ID.f), await on(ID.g)].join(); await tap(ID.f); await tap(ID.g); await ok();
+  await add(0); await calm(page); await tap(ID.ma); await ok();
+  const s4 = await see();
+  t.check("まだ書いていない相手は選んだ姿で出て、外せば一覧から消える", on0 === "1,1,1" && !/友の子|試験 友\|/.test(s4[1]) && /試験の友の家/.test(s4[1]) && !/架空 母/.test(s4[0]), JSON.stringify([on0, s4]));
+  /* 額の札：欄を離れたら、何を押して離れてもしまう。丸は、打った額で付いたばかりなら外さない。 */
+  const strip = () => page.evaluate(() => document.querySelectorAll(".sc-yens").length), yenOf = (name) => page.click(`.sheet .sc-prep-row:has-text("${name}") .js-yen`);
+  const left = [];
+  for (const go of [() => page.click(".sheet .hero-title, .sheet .sheet-title"), () => page.click(".sheet .js-own .chip"), () => page.click('.sheet .sc-prep-row:has-text("試験 姪") .check')]) { await yenOf("試験 甥"); left.push(await strip()); await go(); await calm(page); await page.waitForTimeout(60); left.push(await strip()); }
+  await page.click('.sheet .sc-prep-row:has-text("試験 姪") .check'); await yenOf("試験 甥"); await page.click('.sheet .sc-prep-row:has-text("試験 姪") .sc-prep-hit'); await calm(page); left.push(await strip()); await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open .js-close")].pop().click()); await calm(page);
+  await yenOf("試験 甥"); await yenOf("試験 姪"); left.push(await strip()); await rest(); left.push(await strip());
+  t.check("額の札は打っている行だけ。題・札・丸・名を押しても、欄を離れたらしまう（次の額の欄へは移る）", left.join() === "1,0,1,0,1,0,0,1,0", left.join());
+  await yenOf("試験の友の家"); await page.keyboard.type("4000"); await page.click('.sheet .sc-prep-row:has-text("試験の友の家") .check'); await calm(page);
+  const s7 = await see(), g7 = (await gifts()).some((x) => /友の家,4000/.test(x));
+  await page.click('.sheet .sc-prep-row:has-text("試験の友の家") .check'); await calm(page); const g8 = (await gifts()).some((x) => /友の家/.test(x));
+  t.check("額を打ってすぐ丸を押しても、付いたまま（消えない）。もう一度で外れる", /試験の友の家\|¥4,000\|済/.test(s7[1]) && g7 && !g8, JSON.stringify([s7, g7, g8]));
   const dot = (name) => page.click(`.sheet .sc-prep-row:has-text("${name}") .check`);
   await dot("試験の姉の家"); await calm(page); const g3 = await gifts();
   await page.click('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen'); await page.fill('.sheet .sc-prep-row:has-text("試験 友の子") .js-yen', ""); await rest();
@@ -4713,8 +4732,19 @@ part("お年玉", { at: [2027, 1, 2] }, async ({ page, t }) => {
   await page.evaluate(() => { KN.screens.social.suggSheet(KN.socialPlan.toshiOf(2027)); }); await calm(page);
   const s6 = await see();
   t.check("ほかの口で入れた分も並ぶ・次の年は前の額が薄く出て、丸を押せばそのまま", /^received,2027-01-02,架空 父,3000,お年玉,child・架空 娘/.test(own || "") && /架空 父\|¥3,000\|済/.test(s6[1]) && /姉の家\|¥2,000\|済/.test(s6[1]) && /甥\|¥5,000\|(／|$)/.test(s5[0]) && /実家\|¥10,000\|(／|$)/.test(s5[1]), JSON.stringify([own, s5, s6, next]));
-  const on = await page.evaluate(() => ["2026-12-10", "2026-12-11", "2027-01-31", "2027-02-01"].map((d) => KN.socialPlan.toshiNow(d)).join());
-  t.check("＋の札は 12/11〜1/31 だけ（暮れは次の年のぶん）", on === ",2027,2027,", on);
+  /* 前の記録の額を空にすれば消え、その場で元に戻せる。外した相手は読み直しても出ない。連名の前の年は、家から一つ。 */
+  await page.evaluate(() => KN.ui.closeSheets()); await calm(page);
+  await page.evaluate((id) => { const L = KN.store.social; L.add("gifts", { direction: "received", personIds: [id.pa, id.ma], householdId: id.hb, item: "", amount: 9000, occasion: "お年玉", date: "2026-01-02", nameOn: "child", childId: id.kid }); L.setSettings({ toshiOff: [...(L.settings().toshiOff || []), `|${id.b}`] }); KN.store.flush && KN.store.flush(); }, ID);
+  await page.waitForTimeout(300); await page.reload(); await page.waitForFunction(() => window.KN && KN.socialPlan && KN.app.activeScreen()); await calm(page);
+  await page.evaluate(() => { KN.app.showScreen("social"); KN.store.social.list("gifts").filter((g) => g.date > "2027" && g.direction === "received").forEach((g) => KN.store.social.remove("gifts", g.id)); KN.screens.social.suggSheet(KN.socialPlan.toshiOf(2027)); }); await calm(page);
+  const s8 = await see();
+  await yenOf("試験 甥"); await page.keyboard.press("Control+A"); await page.keyboard.press("Delete"); await rest(); const s9 = await see(), a9 = await acts(page);
+  await press(page, "元に戻す"); await page.waitForTimeout(60); const s10 = await see();
+  t.check("額を空にすれば記録ごと消え、元に戻せる。外した相手は読み直しても出ない（書いた記録は出る）・連名の前回は家から一つ", /試験の実家\|¥9,000\|/.test(s8[1]) && !/架空 父・/.test(s8[1]) && /甥\|金額\|(／|$|＝)/.test(s9[0]) && a9 === "元に戻す" && /甥\|¥5,000\|済/.test(s10[0]) && /姪\|¥3,000\|済/.test(s10[0]), JSON.stringify([s8, s9, a9, s10]));
+  const owe = await page.evaluate(() => { const R = KN.socialRules, S = KN.screens.social; return [R.suggestionsOf(S.ruleCtx(), KN.util.todayKey(), { all: true }).filter((s) => s.giftId).length, KN.store.social.list("gifts").filter((g) => g.direction === "received" && g.thanks !== "none").length, KN.social.thanked({ occasion: "誕生日", thanks: "none" })].join(); });
+  t.check("お年玉のお礼は待たない（前に入れた分も。記録は書き替えない）。ほかの行事は前のまま", owe === "0,0,false", owe);
+  const season = await page.evaluate(() => ["2026-12-10", "2026-12-11", "2027-01-31", "2027-02-01"].map((d) => KN.socialPlan.toshiNow(d)).join());
+  t.check("＋の札は 12/11〜1/31 だけ（暮れは次の年のぶん）", season === ",2027,2027,", season);
 });
 
 part("仕上げ", { at: [2026, 12, 26] }, async ({ page, t }) => {

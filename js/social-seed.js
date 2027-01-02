@@ -92,7 +92,7 @@
     {"occasion":"七五三","policy":"householdRule","noshi":"内祝・紅白蝶結び","note":"お礼と写真。内祝いにするなら1か月以内"},
     {"occasion":"節句","policy":"householdRule","noshi":"内祝・紅白蝶結び","note":"お礼と写真。内祝いにするなら節句から1か月以内"},
     {"occasion":"長寿","policy":"householdRule","noshi":"内祝・紅白蝶結び","note":"お礼。内祝いにするなら本人の名で1か月以内"},
-    {"occasion":"お年玉","policy":"notRequired","note":"お礼。相手の子へのお年玉で返す形も"},
+    {"occasion":"お年玉","policy":"notRequired","thanks":"notRequired","note":"相手の子へのお年玉で返す形も"},
     {"occasion":"お中元","policy":"notRequired","note":"お礼状か電話"},
     {"occasion":"お歳暮","policy":"notRequired","note":"お礼状か電話"},
     {"occasion":"お年賀","policy":"notRequired","note":"お礼。こちらからの年始の品で返す形も"},

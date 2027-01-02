@@ -5443,7 +5443,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .sheet .sc-recv :is(.js-thanks, .js-rpol, .js-rstage) > .chip-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0; }
 .sheet .sc-recv :is(.js-thanks, .js-rpol, .js-rstage) .chip { justify-content: center; height: auto; min-height: 42px; padding: 4px 2px; font-size: var(--fs-sm); line-height: 1.25; text-align: center; white-space: normal; }
 /* 家ごとの一枚は、検索で数が減っても背を変えない。 */
-.sheet.is-who .sc-all { min-height: 64dvh; } .sheet .sc-all .sc-none { margin: var(--sp-5) 0; }
+.sheet.is-who .sc-all { flex: none; min-height: 64dvh; }   /* 縮むと中身がはみ出し、足もとの釦が一覧の途中に浮く */
+ .sheet .sc-all .sc-none { margin: var(--sp-5) 0; }
 /* 板でない口（すべて見る・足す）：選ぶ札と見分ける、刷り色の字だけ。 */
 .sc-dos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--sp-5); }
 .sc-do { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--c-primary); font: var(--fw-bold) var(--fs-md) / 1 var(--font); cursor: var(--cur); }
@@ -5766,6 +5767,7 @@ button.sc-cand:active { opacity: var(--press-fade); }
 .sheet .sc-give .sc-prep-row:has(.sc-yens) { flex-wrap: wrap; }
 .sheet .sc-give .sc-yens { flex: none; width: 100%; display: flex; gap: var(--sp-1); padding-bottom: var(--sp-3); }
 .sheet .sc-give .sc-yens .chip { flex: 1; min-width: 0; justify-content: center; padding-inline: 0; }
+.sc-plan .sc-give-h { margin: 0; padding-top: var(--sp-2); font-size: var(--fs-md); }
 .sheet .sc-give .js-sum { margin-top: var(--sp-2); }
 /* 旅の紙のお土産：一人一行、前にも贈った物の一言はその下に。 */
 .sc-form .js-sou-row { display: contents; }
