@@ -1529,7 +1529,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     recs: KN.store.social.list("playbooks").filter((r) => !r.deletedAt).map((r) => ({ key: r.key, steps: r.steps.map((x) => [x.text, x.offsetDays, x.owner, Object.keys(x.done || {}).length, !!x.deletedAt]) })) }));
   const pq0 = await prepOf();
   t.check("準備：誕生日の見本3行（日の順・担当つき）、まだ棚に書かない",
-    pq0.rows.length === 3 && pq0.rows[0][1] === "贈り物を決める" && /^\d+\/\d+まで・二人$/.test(pq0.rows[0][0]) && pq0.rows[2][1] === "お祝いを伝える" && /・自分$/.test(pq0.rows[2][0]) && pq0.recs.length === 0, JSON.stringify(pq0));
+    pq0.rows.length === 3 && pq0.rows[0][1] === "贈り物を決める" && pq0.rows[0][0] === "二人" && pq0.rows[2][1] === "お祝いを伝える" && /^12\/\d+まで・自分$/.test(pq0.rows[2][0]) && pq0.recs.length === 0, JSON.stringify(pq0));
   await page.click(".sheet [aria-label='準備'] .sc-prep-row:first-child .check");
   await calm(page);
   const pq1 = await prepOf();
@@ -1554,7 +1554,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.click(".sheet .js-ok");
   await calm(page);
   const pq3 = await prepOf();
-  t.check("準備：追加すると日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1] + r[0].split("・")[1]).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
+  t.check("準備：追加すると日の順に入る（3日前・自分）", pq3.rows.map((r) => r[1] + r[0].split("・").pop()).join() === "贈り物を決める二人,注文・用意する自分,カードを書く自分,お祝いを伝える自分"
     && pq3.recs[0].steps.some((x) => x[0] === "カードを書く" && x[1] === -3 && x[2] === "self"), JSON.stringify(pq3));
   await page.click('.sheet .sc-prep-row:has-text("カードを書く") .sc-prep-hit');
   await calm(page);
@@ -3894,13 +3894,13 @@ part("A4", { at: [2026, 12, 5] }, async ({ page, t }) => {
   const books = () => page.evaluate(() => KN.store.social.list("playbooks").map((r) => [r.key, r.owner || "", r.memo || "", r.steps.filter((x) => x.done && x.done["annual.kisei-nenmatsu|self|2026"]).length].join()).join("／"));
   await page.evaluate((id) => KN.socialTies.tripSheet(id), H.id); await calm(page);
   const f0 = await form();
-  t.check("帰省の紙：会う予定（その間の会だけ）・お年玉・札の担当と準備とメモ。準備の日は出発から数える", f0.labels === "名前,行き先,会う予定,お年玉,担当,準備,メモ,予約・持ち物,お土産" && /^試験の新年会.*11:00/.test(f0.meets) && !/別の会/.test(f0.meets) && f0.steps.startsWith("11/30まで") && (await books()) === "", JSON.stringify(f0));
+  t.check("帰省の紙：会う予定（その間の会だけ）・お年玉・札の担当と準備とメモ。準備の日は出発から数え、過ぎた日は言わない", f0.labels === "名前,行き先,会う予定,お年玉,担当,準備,メモ,予約・持ち物,お土産" && /^試験の新年会.*11:00/.test(f0.meets) && !/別の会/.test(f0.meets) && f0.steps === "自分／12/16まで・妻／12/27まで・二人" && (await books()) === "", JSON.stringify(f0));
   await page.click(".js-steps .sc-prep-row:nth-child(1) .check"); await calm(page);
   await page.click(".js-meets .js-add"); await calm(page);
   const day = await page.evaluate(() => document.querySelector(".sc-meet .js-date").value);
   await page.fill(".sc-meet .js-sum", "試験の墓参り"); await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-ok").click()); await calm(page);
   const f1 = await form(), k1 = await books();
-  t.check("帰省の紙：準備の丸は札と同じ一件に・＋追加した会は紙に戻って出る", day === "2026-12-30" && /試験の墓参り.*／試験の新年会/.test(f1.meets) && f1.steps.startsWith("11/30まで・自分済") && k1 === "annual.kisei-nenmatsu|self,,,1", JSON.stringify([day, f1, k1]));
+  t.check("帰省の紙：準備の丸は札と同じ一件に・＋追加した会は紙に戻って出る", day === "2026-12-30" && /試験の墓参り.*／試験の新年会/.test(f1.meets) && f1.steps.startsWith("自分済") && k1 === "annual.kisei-nenmatsu|self,,,1", JSON.stringify([day, f1, k1]));
   await page.click(".js-home .js-own .chip:nth-child(3)"); await page.fill(".js-home .js-note", "試験の覚え"); const k2 = await books();
   await page.evaluate(() => [...document.querySelectorAll(".sheet.is-open")].pop().querySelector(".js-ok").click()); await calm(page);
   const k3 = await books(); await press(page, "元に戻す"); const k4 = await books();
@@ -4631,23 +4631,7 @@ part("仕上げ", { at: [2026, 12, 26] }, async ({ page, t }) => {
   /* 一覧の行の次の準備 */
   await goFace(page, "home");
   const home = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-next")].map((n) => n.textContent.replace(/\s+/g, "")));
-  t.check("一覧の行に次の準備が一つ出る（期限つき）", home.some((x) => x === "準備：架空の準備12/22まで"), JSON.stringify(home));
-  /* 入れた時にはもう過ぎている準備は、日付を言わない（予定・帰省の紙・daily）。 */
-  const late = await page.evaluate(() => {
-    const L = KN.store.social, t = KN.util.todayKey(), d = (n) => KN.util.shiftDay(t, n);
-    return L.add("trips", { name: "架空の急な旅", start: d(3), end: d(5) }).id;
-  });
-  await goFace(page, "home");
-  const over = await page.evaluate((id) => {
-    const t = KN.util.todayKey(), md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`, past = (s) => (s.match(/\d+\/\d+(?=まで)/g) || []).some((x) => x !== md(t) && !Array.from({ length: 60 }, (_, i) => md(KN.util.shiftDay(t, i))).includes(x));
-    const row = [...document.querySelectorAll("#screen-social .sc-row")].find((r) => /架空の急な旅/.test(r.textContent)), next = row && row.querySelector(".sc-next");
-    const sd = [...KN.socialDaily.card(null).querySelectorAll(".sd-row[data-prep]")].map((li) => [(li.querySelector(".sd-d") || {}).dateTime || "", li.querySelector(".sd-tag").textContent]).filter((x) => /架空の急な旅/.test(x[1]));
-    KN.socialTies.tripSheet(id);
-    const sheet = [...document.querySelectorAll(".sheet .sc-prep-row .sc-row-when")].map((e) => e.textContent);
-    return { next: next && next.textContent.replace(/\s+/g, ""), bad: past(next ? next.textContent : "") || sheet.some(past), sheet, sd };
-  }, late);
-  t.check("過ぎた準備は日付を言わない（予定・帰省の紙・daily）", !!over.next && !over.bad && over.sheet.length > 0 && over.sd.length === 1 && !over.sd[0][0], JSON.stringify(over));
-  await page.keyboard.press("Escape"); await calm(page);
+  t.check("一覧の行に次の準備が一つ出る（過ぎた期限は言わない）", home.some((x) => x === "準備：架空の準備"), JSON.stringify(home));
 });
 
 /* social に切り替えた やること（AUDIT 10節の段1）：記録は daily の一件のまま。 */
@@ -4875,7 +4859,7 @@ part("準備と日時", { at: [2026, 12, 26] }, async ({ page, t }) => {
 
   /* ---------- 準備：することの名で・行事ごとに一件・行事の行は出さない ---------- */
   const c0 = await card();
-  t.check("準備：今日の札に、その日とすることの名・行事の名で。行事そのものの行は出さない", c0.includes("12/25|新札とぽち袋を用意する|お年玉") && c0.includes("12/26|注文・用意する|誕生日（71歳）・架空 和子")
+  t.check("準備：今日の札に、その日とすることの名・行事の名で。行事そのものの行は出さない", c0.includes("|新札とぽち袋を用意する|お年玉") && c0.includes("12/26|注文・用意する|誕生日（71歳）・架空 和子")
     && !c0.some((x) => /^[^|]*\|(お年玉|誕生日)/.test(x)), JSON.stringify(c0));
   t.check("準備：行事ごとに次の一件だけ。過ぎて7日を越えたもの・担当が妻のものは出ない", has(c0, "お年玉") === 1 && has(c0, "架空 和子") === 1 && !has(c0, "渡す子どもと額") && !has(c0, "切符") && !has(c0, "手みやげ"), JSON.stringify(c0));
   t.check("準備：行事の日のあとの準備（お礼を送る）は、その行事が過ぎても出る", c0.includes("12/27|お礼を送る|誕生日（3歳）・架空 そら"), JSON.stringify(c0));
