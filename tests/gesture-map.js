@@ -272,9 +272,9 @@ function hands(page, cdp) {
   const undo = async () => { await page.evaluate(() => [...document.querySelectorAll(".toast-action")].filter((x) => x.textContent === "元に戻す").pop().click()); await page.waitForTimeout(350); };
   const who = await holdAt('#screen-social .sc-people .sc-faces [data-id]');
   /* 画面の左半分を押さえたら、小窓の左の端は押した物の左の端に揃う（右半分なら右の端。popOver の near）。 */
-  const side = await page.evaluate(() => [".note-pop.is-open", "#screen-social .sc-people .sc-faces [data-id]"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }));
+  const side = await page.evaluate(() => [document.querySelector(".note-pop.is-open").offsetLeft, Math.round(document.querySelector("#screen-social .sc-people .sc-faces [data-id]").getBoundingClientRect().left)]);   // 小窓は置いた所で測る（ふくらむ途中の大きさは、混んだ機械で揺れる）
   c.check("人：連絡は横一列・今日会った・会う予定・贈り物・話すこと・近況・編集", who.join() === "電話,メッセージ,メール,今日会った,会う予定を追加,贈り物を記録,話すことを追加,近況を記録,編集", who.join());
-  c.check("左半分で押さえたら、小窓は押した物の左の端に揃って出る", side[1][0] < 195 && Math.abs(side[0][0] - side[1][0]) <= 12, JSON.stringify(side));   // 12 … 押されて縮んだ札の端で揃う
+  c.check("左半分で押さえたら、小窓は押した物の左の端に揃って出る", side[1] < 195 && Math.abs(side[0] - side[1]) <= 12, side.join());   // 12 … 押されて縮んだ札の端で揃う
   await choose("今日会った");
   const met = () => got((L, s) => L.list("interactions").filter((x) => x.date === KN.util.todayKey() && x.personIds.includes(s.p)).length);
   c.check("「今日会った」：その場で一件", (await met()) === 1);
