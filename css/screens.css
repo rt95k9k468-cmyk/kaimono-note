@@ -5129,8 +5129,8 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 .got-n .cat-head-count { display: inline-block; color: inherit; font-weight: inherit; }
 /* 右の段：選んだ品の値段（狭い幅は出さない）と、そろそろ。 */
 .sh-cmp { display: none; margin: 0 var(--gut) var(--sp-8); }
-.sh-cmp > .tk-h { padding: 0 0 var(--sp-2); }
-.sh-cmp-card { display: block; width: 100%; text-align: left; }
+.sh-cmp > .tk-h { margin-right: calc(var(--gut) * -1); padding: 0 0 var(--sp-2); border-bottom: 1px solid var(--c-text); }
+.sh-cmp-card { display: block; width: 100%; padding-top: var(--sp-2); text-align: left; }
 .sh-cmp-card:active { opacity: var(--press-fade); }
 /* 二列：窓 768〜839px（左の列なし）・中身 768px から（desk の器）・横にした電話。 */
 @media (min-width: 768px) and (max-width: 839.98px) {
@@ -5720,7 +5720,7 @@ button.sc-cand:active { opacity: var(--press-fade); }
 .sc-form .sc-care { display: contents; }
 .sc-form .sc-care .js-on-field[hidden] { display: none; }
 .sc-form .sc-steps { list-style: none; margin: 0; padding: 0; }
-.sheet .sc-plan > .js-steps:not([hidden]) { margin: var(--sp-5) 0 0; }
+.sheet .sc-plan > .js-steps:not([hidden]) { margin-top: var(--sp-5); }
 /* 予定の紙の「準備」：題と、その下に 期限・担当。字を押すと直す・右に済ませる丸（.check）。済は薄く線。 */
 .sc-form .sc-prep .sc-steps { margin-right: calc(-1 * var(--gut)); }
 .sc-form .sc-prep .js-add { margin-top: 10px; }

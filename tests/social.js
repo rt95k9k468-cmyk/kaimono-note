@@ -3953,7 +3953,8 @@ part("A4", { at: [2026, 12, 5] }, async ({ page, t }) => {
     meets: [...f.querySelectorAll(".js-meets .sc-row-hit")].map(tx).join("／"), steps: [...f.querySelectorAll(".js-steps .sc-prep-row")].map((r) => `${tx(r.querySelector(".sc-row-when"))}${r.classList.contains("is-done") ? "済" : ""}`).join("／") }; });
   const books = () => page.evaluate(() => KN.store.social.list("playbooks").map((r) => [r.key, r.owner || "", r.memo || "", r.steps.filter((x) => x.done && x.done["annual.kisei-nenmatsu|self|2026"]).length].join()).join("／"));
   await page.evaluate((id) => KN.socialTies.tripSheet(id), H.id); await calm(page);
-  const f0 = await form();
+  const f0 = await form(), edge = await page.evaluate(() => { const R = (e) => Math.round(e.getBoundingClientRect().right), s = [...document.querySelectorAll(".sheet.is-open")].pop(); return [...s.querySelectorAll(".js-steps, .js-steps .sc-prep-row, .js-meets")].map((e) => R(s) - R(e)).filter(Boolean); });
+  t.check("帰省の紙：欄と準備の行の罫は、紙の右の端まで", edge.length === 0, edge.join());
   t.check("帰省の紙：会う予定（その間の会だけ）・お年玉・札の担当と準備とメモ。準備の日は出発から数え、過ぎた日は言わない", f0.labels === "名前,行き先,会う予定,お年玉,担当,準備,メモ,予約・持ち物,お土産" && /^試験の新年会.*11:00/.test(f0.meets) && !/別の会/.test(f0.meets) && f0.steps === "自分／12/16まで・妻／12/27まで・二人" && (await books()) === "", JSON.stringify(f0));
   await page.click(".js-steps .sc-prep-row:nth-child(1) .check"); await calm(page);
   await page.click(".js-meets .js-add"); await calm(page);
