@@ -70,7 +70,7 @@
     "+相談 | 内容=…",
     `+行きたい所 | 名前=… | 種類=${labels(KN.socialOps.SPOT_KINDS.filter((k) => k.id !== "takeout"))} | どこ=… | リンク=… | メモ=…`,
     "+テイクアウト | 名前=… | 部門=… | どこ=… | リンク=… | メモ=…",
-    "+リスト | リスト=… | 内容=… | 地域=… | メモ=…",
+    "+リスト | リスト=… | 内容=… | メモ=…",
     `+ことば | 子=… | ことば=… | 種類=${labels(KN.socialKids.WORD_KINDS)} | 日付=YYYY-MM-DD`,
     "+もらった物 | 子=… | 相手=… | 品=… | 日付=YYYY-MM-DD | 金額=… | 行事=…",
     "+買うもの | 品=… | 数=…",
@@ -285,7 +285,7 @@
       "買ったあと、まだ渡していない贈り物は 向き=予定（日付は渡す日）",
       `行事は次から選ぶ（当てはまらなければ書かない）：${KN.social.OCCASIONS.filter((x) => x !== "その他").join("・")}`,
       "+やること は人づきあいの段取り（お礼・準備）。自分の用事は +用事、買うものは +買うもの",
-      `行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。持ち帰りの店は +テイクアウト（部門はバーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く。地域= は手土産だけ（${KN.social.REGIONS.join("・")}）`,
+      "行きたいお店・場所は +行きたい所、ほかの候補（お土産・贈り物など）は +リスト。持ち帰りの店は +テイクアウト（部門はバーガー・パン・惣菜など）。リスト= には下のリストの名前を書く。なければ、言ったとおりの名前を書く",
       "子どもが1人の場合、子= は書かない",
       "人・家は下の呼び方で書く。一覧にない場合は、言ったとおりに書く"];
     const fmt = FORMAT.split("\n").filter((l) => !/^[~✓-]/.test(l));
@@ -314,7 +314,7 @@
   const listOf = (s) => String(s || "").split(/[、,，・]/).map((w) => w.trim()).filter(Boolean);
   const HAD = "すでに登録されています";
   /** もうある（まだ済んでいない）リストの一件・行きたい所か。 */
-  const hasItem = (list, text) => KN.store.social.list("lists").some((x) => !x.doneOn && fk(x.list || "リスト") === fk(list) && same(x.text, text));
+  const itemOf = (list, text) => KN.store.social.list("lists").find((x) => !x.doneOn && fk(x.list || "リスト") === fk(list) && same(x.text, text));
   const hasSpot = (name) => { const went = KN.socialOps.wentDays(); return KN.store.social.list("spots").some((x) => !went(x) && same(x.name, name)); };
   /** 同じ題か（字の幅・かな・空白を見ない）。 */
   const same = (a, b) => { const k = (x) => fk(x).replace(/\s+/g, ""); return !!k(a) && k(a) === k(b); };
@@ -479,7 +479,7 @@
         out.items.push({ ...base, op: mk, tid, target: { key: s.key, recId: s.recId }, label: `${mk === "done" ? "完了" : "削除"}：${title}`, show: [] });
         continue;
       }
-      if (mk !== "add") { inbox(line, "broken"); continue; }
+      if (mk !== "add" && !(mk === "change" && kind === "リスト")) { inbox(line, "broken"); continue; }
       if (!hasKv) { inbox(line, "broken"); continue; }
 
       if (kind === "予定" || kind === "会った") {
@@ -561,6 +561,7 @@
         if (!need("内容")) { bad("内容がありません"); continue; }
         const take = fk(nm) === fk(KN.socialOps.TAKE);
         if (take || fk(nm) === fk(KN.socialOps.SPOTS)) {
+          if (mk === "change") { inbox(line, "broken"); continue; }
           const to = take ? KN.socialOps.TAKE : KN.socialOps.SPOTS;
           const dup = hasSpot(kv.内容);
           if (dup) base.warn.push(HAD);
@@ -568,10 +569,16 @@
           continue;
         }
         const has = (ctx.lists || KN.socialOps.listNames()).find((x) => fk(x) === fk(nm));
-        const dup = !!has && hasItem(has, kv.内容);
+        const old = has && itemOf(has, kv.内容), km = KN.socialOps.kmOf(kv.距離), dup = !!old;
+        /* ~リスト：もう居る一件の距離だけを入れる（＋ で書かれても、居れば同じ）。足しはしない。 */
+        if (mk === "change" || (old && km != null)) {
+          if (!old || km == null) { bad(old ? "距離を読み取れません" : "リストにありません"); continue; }
+          if (old.km === km) base.warn.push(HAD);
+          out.items.push({ ...base, on: old.km !== km, op: "change", target: { recId: old.id }, patch: { km }, label: `距離：${old.text}`, show: [KN.socialOps.kmText(km), has] });
+          continue;
+        }
         if (!has) base.warn.push("新しいリスト"); else if (dup) base.warn.push(HAD);
-        const area = (kv.地域 || "").replace(/地方$/, "");
-        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "", ...(area ? { area } : {}) }, label: `リスト：${kv.内容}`, show: [has || nm, area].filter(Boolean) });
+        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "", ...(km != null ? { km } : {}) }, label: `リスト：${kv.内容}`, show: [has || nm, km != null && KN.socialOps.kmText(km)].filter(Boolean) });
       } else if (kind === "ことば" || kind === "もらった物") {
         /* 子：書いた名前で引く。書かず子が一人ならその子。新しく作る は出さない（子の一覧に出ない人になる）。 */
         const kids = KN.socialKids.kidsOf(live(ctx.people));
@@ -774,6 +781,10 @@
       } else if (it.kind === "行きたい所" || it.kind === "テイクアウト") {
         put("spots", { ...f });
         counts.add++;
+      } else if (it.kind === "リスト" && it.op === "change") {
+        if (!L.get("lists", it.target.recId)) continue;
+        edit("lists", it.target.recId, it.patch);
+        counts.change++;
       } else if (it.kind === "リスト") {
         put("lists", { ...f });
         counts.add++;
