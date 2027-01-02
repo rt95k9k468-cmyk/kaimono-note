@@ -383,24 +383,26 @@
   /** 去年の今ごろ：去年やったこと（ひとこと・場所つきの会った／帰省）を一年あとへ寄せ、これから45日のうちに来て、まだ入っていないもの。
       しない印は設定 staplesOff に「key@年」。返すのは [{ key, mark, kind, date, label, src }]（日の近い順）。 */
   function staplesOf(ctx, today, off, win) {
-    const end = V().addDays(today, win || 45), out = [];
+    const end = V().addDays(today, win || 45), out = [], trips = live(ctx.trips), called = new Map(live(ctx.people).map((p) => [p.id, p.displayName]));
     const near = (a, b) => Math.abs((Date.parse(a) - Date.parse(b)) / 864e5) <= 30;
-    const names = (ids) => (ids || []).map((i) => (live(ctx.people).find((p) => p.id === i) || {}).displayName).filter(Boolean).join("・");
-    const aim = (d) => (isDay(d) ? inYear(d, +d.slice(0, 4) + 1) : "");
+    const names = (ids) => (ids || []).map((i) => called.get(i)).filter(Boolean).join("・");
+    /* 一年あとの日。今日〜end に来ないものは、ここで落とす——済んだかは記録との突き合わせなので、先に落とさないと件数の二乗で重くなる（20年ぶんで予定の面が0.5秒）。 */
+    const aim = (d) => { const to = isDay(d) ? inYear(d, +d.slice(0, 4) + 1) : ""; return to && to >= today && to <= end ? to : ""; };
+    const met = live(ctx.interactions), lately = met.filter((o) => isDay(o.date) && o.date >= V().addDays(today, -30) && o.date <= V().addDays(end, 30));
     const add = (kind, src, date, label, done) => {
       const key = `${kind}:${src.id}`, mark = `${key}@${date.slice(0, 4)}`;
-      if (date >= today && date <= end && !done && !(off || []).includes(mark)) out.push({ key, mark, kind, date, label, src });
+      if (!done && !(off || []).includes(mark)) out.push({ key, mark, kind, date, label, src });
     };
     const that = (d, date) => isDay(d) && d.slice(0, 4) === date.slice(0, 4) && near(d, date);
-    for (const x of live(ctx.interactions)) {
+    for (const x of met) {
       const date = aim(x.date), ids = x.personIds || [];
       if (!date || !(x.summary || x.place)) continue;
       add("meet", x, date, [x.summary || x.place, names(ids)].filter(Boolean).join(" "),
-        live(ctx.interactions).some((o) => o !== x && that(o.date, date) && (ids.length ? ids.some((i) => (o.personIds || []).includes(i)) : o.summary === x.summary)));
+        lately.some((o) => o !== x && that(o.date, date) && (ids.length ? ids.some((i) => (o.personIds || []).includes(i)) : o.summary === x.summary)));
     }
-    for (const t of live(ctx.trips)) {
+    for (const t of trips) {
       const date = aim(t.start);
-      if (date) add("trip", t, date, t.name || "帰省", live(ctx.trips).some((o) => o.id !== t.id && (that(o.start, date) || (o.name === t.name && isDay(o.start) && o.start.slice(0, 4) === date.slice(0, 4)))));
+      if (date) add("trip", t, date, t.name || "帰省", trips.some((o) => o.id !== t.id && (that(o.start, date) || (o.name === t.name && isDay(o.start) && o.start.slice(0, 4) === date.slice(0, 4)))));
     }
     return out.sort((a, b) => a.date.localeCompare(b.date));
   }

@@ -3726,6 +3726,9 @@ part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {
     return out;
   });
   t.check("速さ：人400・家150・贈答1500でも各面・提案・ICS が1.5秒以内", Math.max(...Object.values(perf)) < 1500, JSON.stringify(perf));
+  const staple = await page.evaluate(() => { const t = KN.util.todayKey(), xs = Array.from({ length: 6000 }, (_, i) => ({ id: `q${i}`, date: KN.social.addDays(t, -(i % 3650)), personIds: [`p${i % 200}`], summary: `用${i}` }));
+    const t0 = performance.now(), n = KN.socialTies.staplesOf({ people: [], interactions: xs, trips: [] }, t, []).length; return [n, Math.round(performance.now() - t0)]; });
+  t.check("去年の今ごろ：会った記録6,000件でも0.3秒以内（件数の二乗で突き合わせない）", staple[0] > 0 && staple[1] < 300, staple.join());
 
   /* daily の組み直しで提案を引くのは、記録が動いたときに一度だけ（見分けの sig と札で二度引かない・動かなければ引かない。
      js/social-daily.js の覚え。人400で一度 0.1〜2秒）。 */
