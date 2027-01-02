@@ -5853,8 +5853,20 @@ button.sc-cand:active { opacity: var(--press-fade); }
 #screen-social .sc-greet-chips { flex: 1 1 100%; flex-wrap: wrap; padding: var(--sp-1) 0 0 var(--col); }
 #screen-social .sc-greet-chips .chip:disabled { opacity: var(--press-off); }
 #screen-social :is(.sc-row, .sc-row-hit).is-done .sc-row-text { color: var(--c-text-3); text-decoration: line-through; }
-.sc-form .is-wrap .chip-row, #screen-social .sc-filter .is-wrap .chip-row { flex-wrap: wrap; }
-#screen-social .sc-filter .chip-row { padding: 0; } #screen-social .sc-filter { margin-block-end: var(--sp-5); } #screen-social .sc-filter > .field + .field { margin-top: var(--sp-3); }
+.sc-form .is-wrap .chip-row { flex-wrap: wrap; }
+/* 記録の面：効いている条件（×で外す）と、その件数。月の見出しは年と月の一枚へ。 */
+.sc-on { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin: var(--sp-3) var(--gut) 0; font-size: var(--fs-md); color: var(--c-text-2); }
+.sc-on[hidden] { display: none; }
+.sc-on .chip { max-width: 100%; }
+.sc-on .chip svg { width: var(--ico-sm); height: var(--ico-sm); }
+.sc-on > span { margin-inline-start: var(--sp-2); }
+.sc-ym { display: inline-flex; align-items: baseline; gap: var(--sp-2); min-height: 44px; margin-block: -10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: var(--cur); }
+.sc-ym > svg { width: var(--ico-sm); height: var(--ico-sm); margin-block-end: -3px; color: var(--c-text-2); }
+.sc-ym:active { opacity: var(--press-fade); }
+.sc-yms h3 { margin: var(--sp-4) 0 var(--sp-2); font: 500 var(--fs-row) / 1.3 var(--font-num); }
+.sc-yms section > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.sc-yms .chip { justify-content: center; height: 44px; padding: 0; }
+.sc-yms .chip:disabled { background: none; color: var(--c-text-3); font-weight: var(--fw-regular); }
 /* 子どものカード */
 #screen-social .sc-kids > .sc-lens { margin: var(--sp-3) 0 0; }
 #screen-social .sc-kid-card { display: grid; grid-template-columns: var(--col) minmax(0, 1fr); align-items: baseline; row-gap: 2px; width: calc(100% + var(--gut)); padding: var(--sp-4) var(--gut) var(--sp-2) 0; border-top: 1px solid var(--c-text); text-align: start; }

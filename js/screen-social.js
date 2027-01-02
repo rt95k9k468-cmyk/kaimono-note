@@ -14,7 +14,7 @@
     { id: "people", label: "人物",       empty: "登録はありません" },
     { id: "lists",  label: "リスト",   empty: "リストはありません" },
     { id: "more",   label: "その他" },
-    ...[["person", "人物", "", "見つかりませんでした"], ["house", "家", "", "見つかりませんでした"], ["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "関係図", "tree-structure", "関係図はありません"]].map((x) => [...x, "people"]),
+    ...[["person", "人物", "", "見つかりませんでした"], ["house", "家", "", "見つかりませんでした"], ["kids", "子ども", "sprout", "子どもの記録はありません"], ["tree", "関係図", "tree-structure", "関係図はありません"], ["past", "記録", "", "記録はありません"]].map((x) => [...x, "people"]),
     ...[["list", "リスト", "list", "リストはありません"], ["spots", "行きたい所", "map-pin", "行きたい所はありません"], ["takeout", "テイクアウト", "snack", "テイクアウトはありません"], ["ideas", "贈り物", "gift", "贈り物はありません"],
       ["agenda", "相談したいこと", "thought", "相談したいことはありません"], ["decided", "決めたこと", "check", "決めたことはありません"], ["info", "連絡先と置き場所", "lock", "登録はありません"]].map((x) => [...x, "lists"]),
     ...[["greet", "年賀状・挨拶状", "envelope-simple", "送り先はありません"], ["know", "季節の行事", "book", "季節の行事はありません"], ["expense", "交際費", "trend", "交際費はありません"],
@@ -31,8 +31,8 @@
   let els = {};
   /* いまの面。読み直しのあとは これから から（記録ではないので残さない）。 */
   let face = "home";
-  /* 開いているリストの名前（面 list。記録ではない）。 */
-  let ln = null;
+  /* 開いているリストの名前（面 list）と、記録を見ている人か家の id（面 past）。記録ではない。 */
+  let ln = null, po = null;
   /* 広い幅（640px〜）は二段：人は左に一覧・右に人か家の頁、これからは左にやること・右に予定。 */
   const mq = matchMedia("(min-width: 640px)");
 
@@ -199,13 +199,13 @@
   /* さがしている字（記録ではない）。結果から頁へ入ると道の一歩に残り、戻ると結果から。 */
   let q = "";
   /** いまの一歩：面と、人・家・関係図の中心・子の段。y は離れたときの送り（戻ると読んでいた所から）。関係図は中心が違っても一つの頁。 */
-  const stepNow = () => ({ f: face, pid, hid, tc, ln, ks: face === "kids" ? KN.socialKids.at() : null });
+  const stepNow = () => ({ f: face, pid, hid, tc, ln, po, ks: face === "kids" ? KN.socialKids.at() : null });
   const sameStep = (a, b) => a.f === b.f && (a.f !== "person" || a.pid === b.pid) && (a.f !== "house" || a.hid === b.hid)
-    && (a.f !== "kids" || JSON.stringify(a.ks) === JSON.stringify(b.ks)) && (a.f !== "list" || a.ln === b.ln);
+    && (a.f !== "kids" || JSON.stringify(a.ks) === JSON.stringify(b.ks)) && (a.f !== "list" || a.ln === b.ln) && (a.f !== "past" || a.po === b.po);
   function put(s) {
     face = s.f;
     q = s.q || "";
-    if (s.f === "person") pid = s.pid; else if (s.f === "house") hid = s.hid; else if (s.f === "tree") tc = s.tc; else if (s.f === "list") ln = s.ln;
+    if (s.f === "person") pid = s.pid; else if (s.f === "house") hid = s.hid; else if (s.f === "tree") tc = s.tc; else if (s.f === "list") ln = s.ln; else if (s.f === "past") po = s.po;
     if (s.f === "kids") KN.socialKids.at(s.ks); else KN.socialKids.leave();
   }
   /** 上の札のどれに居るか（道の頭。いまが札の面ならそれ）。 */
@@ -302,10 +302,10 @@
   }
   /** 一歩 s の紙を組む（いまは替えない。左端で引くあいだ後ろに見せる一枚）。 */
   function buildStep(s, path) {
-    const was = [trail, face, pid, hid, tc, ln, KN.socialKids.at(), q];
+    const was = [trail, face, pid, hid, tc, ln, po, KN.socialKids.at(), q];
     trail = path;
     put(s);
-    try { return build(faceOf(s.f)); } finally { [trail, face, pid, hid, tc, ln] = was; KN.socialKids.at(was[6]); q = was[7]; }
+    try { return build(faceOf(s.f)); } finally { [trail, face, pid, hid, tc, ln, po] = was; KN.socialKids.at(was[7]); q = was[8]; }
   }
   /** さがした字を外した一歩（結果の送りも持ち越さない）。 */
   const plainStep = (s) => (s.q ? { ...s, q: "", y: 0 } : s);
@@ -319,6 +319,8 @@
     if (mine()) { els.searchBtn.classList.toggle("is-on", !!q); els.searchBtn.setAttribute("aria-expanded", String(!!q)); }
     KN.searchAll.hint(els);
   }
+  /** その人・その家の記録だけの頁へ。dir … はじめの見方（会った・もらった・あげた）。 */
+  function openPast(id, dir) { KN.socialLog.fresh(id).dir = dir || "all"; enter({ ...stepNow(), f: "past", po: id }); }
   /** リストの頁へ（リストの一覧から）。 */
   const openList = (name) => enter({ ...stepNow(), f: "list", ln: name });
   /** リストの名前を直した・消した（null）：いまの頁と道の名を合わせる。消したらリストの一覧へ。 */
@@ -1308,22 +1310,24 @@
     }
     if (facts.childElementCount) w.append(facts);
     const put = (sec) => { if (sec) w.append(sec); };
+    if (!hasRole(p, "self")) put(lastPart(p.id, X));
     put(askPart(p));
+    /* 好み・ほしい物：ほしい物は押すと、その品であげる紙へ。会う前・贈る前に見るものなので、記録より上に。 */
+    const taste = [["好き", p.likes], ["苦手", p.dislikes], ["気をつけること", p.considerations]].filter((x) => (x[1] || []).length).map(([k, v]) => F().row({ title: v.join("、"), sub: k }))
+      .concat(openWishes(p).map((x) => withMenu(F().row({ title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }), () => KN.socialMenus.wish(p.id, x))));
+    const tasty = () => {
+      const sec = plainPart("好み・ほしい物", taste.length ? rowsOf(taste) : node(html`<p class="sc-none">まだありません</p>`));
+      sec.firstChild.append(linkOf("js-taste", taste.length ? "編集" : "追加", () => tasteSheet(p.id)));
+      return sec;
+    };
+    if (taste.length) w.append(tasty());
     for (const [title, kinds] of [["相談・決めたこと", ["agenda", "decisions"]], ["行きたい所", ["spots"]], ["テイクアウト", ["takeout"]]]) {
       const rows = KN.socialOps.linked((x) => (x.personIds || []).includes(p.id), kinds);
       put(rows.length ? plainPart(title, rowsOf(rows)) : null);
     }
     put(aheadPart(X, (x) => KN.socialLog.whoOf(x).includes(p.id), (s) => s.personId === p.id));
-    const log = KN.socialLog.logOf((x) => KN.socialLog.whoOf(x).includes(p.id), X);
-    put(log && plainPart("記録", log));
-    /* 好み・ほしい物：ほしい物は押すと、その品であげる紙へ。 */
-    const taste = [["好き", p.likes], ["苦手", p.dislikes], ["気をつけること", p.considerations]].filter((x) => (x[1] || []).length).map(([k, v]) => F().row({ title: v.join("、"), sub: k }))
-      .concat(openWishes(p).map((x) => withMenu(F().row({ title: x.text, sub: "ほしい物", go: () => giftSheet(null, { direction: "planned", personIds: [p.id], item: x.text, url: x.url || "" }) }), () => KN.socialMenus.wish(p.id, x))));
-    if (taste.length || !hasRole(p, "self")) {
-      const sec = plainPart("好み・ほしい物", taste.length ? rowsOf(taste) : node(html`<p class="sc-none">まだありません</p>`));
-      sec.firstChild.append(linkOf("js-taste", taste.length ? "編集" : "追加", () => tasteSheet(p.id)));
-      w.append(sec);
-    }
+    put(pastPart(p.id, X));
+    if (!taste.length && !hasRole(p, "self")) w.append(tasty());
     const kin = (G.g.get(p.id) || []).map((e) => [P.find((x) => x.id === e.to), V.kin(P, p.id, e.to, G) || kindLabel(e.kind)]).filter((x) => x[0]);
     if (kin.length) {
       const sec = plainPart("家族・関係", facesRow(kin, ctx.fo));
@@ -1335,6 +1339,27 @@
       w.append(plainPart("子どもの記録", tiles(K.SECS.filter(([id]) => born || id === "words" || id === "circle"), (sec) => K.open(p.id, sec))));
     }
     return w;
+  }
+
+  /** 前に 会った・あげた・もらった日の札（人・家の頁の頭）。押すと、その向きの記録だけの頁。 */
+  function lastPart(id, X) {
+    const K = KN.socialLog, xs = K.past(X.t).filter((x) => x.date).filter(K.withOf(id, X)), w = node(html`<div class="sc-facts is-last"></div>`), gift = (way) => (x) => x.kind === "gift" && x.rec.direction === way;
+    for (const [dir, label, is] of [["meet", "会った", (x) => x.kind === "meet" || x.kind === "trip"], ["given", "あげた", gift("given")], ["received", "もらった", gift("received")]]) {
+      const x = xs.find(is);
+      if (!x) continue;
+      const far = x.date.slice(0, 4) !== X.t.slice(0, 4) && `${x.date.slice(0, 4)}年`, n = -KN.util.daysUntil(x.date), b = node(html`<button type="button" class="card sc-fact" data-k="${label}"><span>${label}</span><b>${md(x.date)}</b><small>${dir === "meet" ? (n < 1 ? "今日" : n < 61 ? `${n}日前` : far || `${Math.round(n / 30)}か月前`) : [far, x.rec.item || x.rec.occasion].filter(Boolean).join(" ")}</small></button>`);
+      b.addEventListener("click", () => openPast(id, dir));
+      w.append(b);
+    }
+    return w.childElementCount ? w : null;
+  }
+  /** 人・家の頁の「記録」：新しい何件かと「すべて見る」。 */
+  function pastPart(id, X) {
+    const log = KN.socialLog.logOf(id, X);
+    if (!log) return null;
+    const sec = plainPart("記録", log.el);
+    if (log.more) { const d = node(html`<div class="sc-dos"><button type="button" class="sc-do js-past">すべて見る ${String(log.n)}件${icon("chevron")}</button></div>`); d.firstChild.addEventListener("click", () => openPast(id)); sec.append(d); }
+    return sec;
   }
 
   /** 家の頁：写真・名前と丸薬 → この家の人 → これから → 記録 → （わが家なら）記念日 → この家の決まり・メモ・年賀状など → 住所・宗派（あるものだけ畳む）。直すは紙。 */
@@ -1351,13 +1376,12 @@
     add.firstChild.addEventListener("click", () => personSheet(null, { householdId: h.id }));
     who.append(add);
     if (ms.length > 1) who.firstChild.append(linkOf("js-tree", "関係図", () => openTree(ms[0].id)));
+    if (!ours) put(lastPart(h.id, X));
     w.append(who);
     /* わが家は、これからと記録がそのまま上の札の中身なので、ここには出さない。 */
     if (!ours) {
-      const of = (x) => KN.socialLog.houseOf(x) === h.id || KN.socialLog.whoOf(x).some((i) => ids.has(i));
-      put(aheadPart(X, of, (s) => s.householdId === h.id || ids.has(s.personId)));
-      const log = KN.socialLog.logOf(of, X);
-      put(log && plainPart("記録", log));
+      put(aheadPart(X, KN.socialLog.withOf(h.id, X), (s) => s.householdId === h.id || ids.has(s.personId)));
+      put(pastPart(h.id, X));
     } else put(KN.socialOps.annivPart());
     const cs = (Array.isArray(h.customs) ? h.customs : []).filter((c) => c && c.key), g = !ours && KN.social.greetingOf(h, KN.social.greetYear(t)), said = g && KN.social.GREETINGS.filter((c) => g[c.id]).map((c) => c.label).join("・");
     const rows = [...cs.map((c) => F().row({ lead: F().ped("misc", 40, "flag"), title: c.value ? `${c.key}：${c.value}` : c.key, sub: "この家の決まり", go: () => houseSheet(h.id) })),
@@ -2123,7 +2147,7 @@
     const G = () => [L().list("gifts"), L().list("people"), L().list("households")], O = KN.socialOps;
     const sheet = KN.keep.box(node(html`<div class="tl-sheet sc-sheet" data-face="${q ? "find" : f.id}"></div>`));
     if (q) { sheet.append(KN.searchAll.board(q, "social")); sheet.dataset.root = rootNow(); return sheet; }
-    const bodyOf = (f) => ({ home: () => KN.socialHome.homeFace(mq.matches), log: KN.socialLog.logFace, people: peopleFace, lists: O.listsPart, more: morePart, person: personPage, house: housePage, kids: KN.socialKids.face, tree: treePart,
+    const bodyOf = (f) => ({ home: () => KN.socialHome.homeFace(mq.matches), log: () => KN.socialLog.logFace(), past: () => KN.socialLog.logFace(po), people: peopleFace, lists: O.listsPart, more: morePart, person: personPage, house: housePage, kids: KN.socialKids.face, tree: treePart,
       list: () => O.listPart(ln), ideas: ideasFace, greet: greetFace, know: knowFace, expense: () => expensePart(...G()), rates: () => ratePart(...G()), chart: chartPart, ai: KN.socialAiUi.face }[f.id] || (() => O.face(f.id)))() || emptyOf(f);
     const faceBody = (f) => (TOC.has(f.id) ? withToc(bodyOf(f)) : bodyOf(f));
     const P = L().list("people");
@@ -2174,7 +2198,7 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { okFoot, emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
+  KN.screens.social = { okFoot, emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, openPast, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, join, plainPart, madeBox, madeBefore, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */
