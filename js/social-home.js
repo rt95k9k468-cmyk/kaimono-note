@@ -126,6 +126,8 @@
 
   const shiftYm = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
   const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+  /** だれの日か（「誕生日」だけでは分からない）。 */
+  const ofWho = (s) => (s.personId && s.name && !s.title.includes(s.name) ? s.name : "");
   /** その月の日ごとのもの：行事（季節の手続きも）・自分の予定・済んだ記録（灰）。Map 日 → [{ k 種類, who 相手（点の色はその家）, past, label, row }]。 */
   function monthOf(H, m) {
     const at = new Map(), { X, t } = H, put = (d, x) => { if (isDay(d) && d.slice(0, 7) === m) at.set(d, [...(at.get(d) || []), x]); };
@@ -140,12 +142,15 @@
     G().past(t, { todo: true }).forEach((x) => own(x, false));
     /* 提案は、その月の頭を今日にして引く（過ぎた月・ずっと先の月も出る）。 */
     for (const [d, xs] of W().monthMarks(R().suggestionsOf(S().ruleCtx(), `${m}-01`, { all: true }), m))
-      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, row: () => S().planRow(b, t, X.fo) });
+      for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, of: b.items.length > 1 ? "" : ofWho(b.s), row: () => S().planRow(b, t, X.fo) });
     return at;
   }
-  /** 盤の字（ほかの席の暦の札と同じ部品）：二行まで。一件なら二行に折り、二件からは一行ずつ、入りきらない数は終わりの行に「+n」。 */
-  const cellSay = (xs, rows) => (xs.length === 1 && rows > 1 ? KN.calGrid.names([xs[0].label], xs[0].past)
-    : xs.slice(0, rows).map((x, i) => `<i class="cal-name is-line${x.past ? " is-past" : ""}"><b>${KN.util.escapeHtml(x.label)}</b>${i === rows - 1 && xs.length > rows ? `<small>+${xs.length - rows}</small>` : ""}</i>`).join(""));
+  /** 盤の字（ほかの席の暦の札と同じ部品）：二行まで。一件なら二行に折り（だれの日かがあれば、名の下に題）、二件からは一行ずつ、入りきらない数は終わりの行に「+n」。 */
+  const cellSay = (xs, rows) => {
+    const one = xs.length === 1 && rows > 1 ? xs[0] : null, ys = one && one.of ? [{ ...one, label: one.of }, one] : xs;
+    if (one && !one.of) return KN.calGrid.names([one.label], one.past);
+    return ys.slice(0, rows).map((x, i) => `<i class="cal-name is-line${x.past ? " is-past" : ""}"><b>${KN.util.escapeHtml(x.label)}</b>${i === rows - 1 && ys.length > rows ? `<small>+${ys.length - rows}</small>` : ""}</i>`).join("");
+  };
   /** 重なる帯は段を分ける（二段まで）。 */
   function lanesOf(at) {
     const m = new Map();
@@ -165,7 +170,7 @@
     KN.calGrid.fill(sec, { year: +ym.slice(0, 4), month: +ym.slice(5) - 1, here: day, pick: (k) => { ym = k.slice(0, 7); day = k; S().render(); },
       mark: (k, out) => {
         const xs = out ? [] : at.get(k) || [], bands = xs.filter((x) => lanes.get(x) < 2), deep = Math.max(0, ...bands.map((x) => lanes.get(x) + 1));
-        return { html: cellSay(xs.filter((x) => !x.to), 2 - deep), load: xs.length ? 2 : 0, label: xs.map((x) => " " + x.label).join(""),
+        return { html: cellSay(xs.filter((x) => !x.to), 2 - deep), load: xs.length ? 2 : 0, label: xs.map((x) => ` ${x.of ? `${x.of} ` : ""}${x.label}`).join(""),
           nodes: bands.map((x) => KN.calGrid.band(k, { from: x.from, to: x.to, title: x.label, lane: lanes.get(x) }, first, last)) };
       } });
     const d = new Date(day + "T00:00:00Z"), xs = at.get(day) || [];

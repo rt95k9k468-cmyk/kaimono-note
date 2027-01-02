@@ -1674,7 +1674,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return { title: q(".sc-cal-title").textContent.trim(), sel: sel && sel.dataset.day, label: sel && sel.getAttribute("aria-label"), head: q(".js-day").textContent, meet: pin("2026-12-11"), past: pin("2026-12-03"), load: ["2026-12-11", "2026-12-04"].map((k) => q(`.cal-day[data-day="${k}"]:not(.is-out)`)?.dataset.load).join(), mode: document.querySelector("#screen-social .sc-plans .js-mode").textContent.trim() }; })), rows: await rowsIn(page, ".sc-cal") });
   const c1 = await cal();
   t.check("カレンダー：今日を選び、マスにその日の名、下にその日の行。見出しの口は「一覧」に",
-    c1.title === "2026年12月" && c1.sel === "2026-12-08" && /誕生日/.test(c1.label) && c1.head === "12月8日（火）" && c1.rows.some((x) => /^誕生日\|今日の誕生日さん/.test(x)) && c1.meet === "試験のランチ" && /^試験の品.*-$/.test(c1.past) && c1.load === "2,0" && c1.mode === "一覧", JSON.stringify(c1));
+    c1.title === "2026年12月" && c1.sel === "2026-12-08" && /今日の誕生日さん 誕生日/.test(c1.label) && c1.head === "12月8日（火）" && c1.rows.some((x) => /^誕生日\|今日の誕生日さん/.test(x)) && c1.meet === "試験のランチ" && /^試験の品.*-$/.test(c1.past) && c1.load === "2,0" && c1.mode === "一覧", JSON.stringify(c1));
   await page.click('#screen-social .sc-month .cal-day[data-day="2026-12-11"]:not(.is-out)'); await calm(page);
   const c2 = await cal();
   await page.click("#dock .js-new"); await calm(page);
