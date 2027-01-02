@@ -1667,6 +1667,7 @@ feel-pad.is-grip { z-index: var(--zone, auto); }
 .diet-gridline { stroke: var(--c-border); stroke-width: .8; opacity: .75; }
 .diet-gridline.is-base { stroke: var(--c-border-2); opacity: .9; }
 .diet-axis { fill: var(--c-text-2); font-size: 13px; font-family: var(--font-num); }
+.diet-axis.is-now { fill: var(--c-text); font-weight: var(--fw-bold); }   /* 曜日の目盛りの、今日 */
 
 /* 目標は藍の細い点線（R4。docs/redesign.md 6節）。数は下の札（.hl-goal、同じ藍）が言う。 */
 .diet-goal-line { stroke: var(--c-ai); stroke-width: 1.2; stroke-dasharray: 4 4; opacity: .8; }
@@ -1696,9 +1697,11 @@ feel-pad.is-grip { z-index: var(--zone, auto); }
   stroke: var(--c-surface); stroke-width: 1.6;
 }
 .diet-dot.is-now.is-before { fill: var(--c-surface); stroke: var(--c-primary); stroke-width: 1.4; }
+.is-long .diet-dot.is-before:not(.is-now) { stroke-width: .7; }
 
 /* 飲んだ日の印。濃さは純アルコール量で変えます（SVG側で opacity を付ける）。 */
 .diet-beer-mug { fill: none; stroke: var(--c-accent); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.diet-beer-bar { stroke: var(--c-accent); }
 .diet-beer-hit { fill: transparent; }
 .diet-beer { cursor: var(--cur); }
 
@@ -1715,6 +1718,7 @@ feel-pad.is-grip { z-index: var(--zone, auto); }
 .diet-legend-item i.dot-beer { width: 12px; height: 12px; background: none; color: var(--c-accent); line-height: 0; }
 /* 凡例の粒。これは絵ではなく色見本の大きさに合わせます。 */
 .diet-legend-item i.dot-beer svg { width: 12px; height: 12px; stroke-width: 2; }  /* 入れもの：凡例の粒 */
+.diet-legend-item i.dot-beer-bar { background: var(--c-accent); width: 2px; height: 10px; }
 .diet-legend-item i.dot-ma7 { background: var(--c-text); }
 .diet-legend-item i.dot-ma14 { background: var(--c-text-3); opacity: .6; height: 2px; }
 

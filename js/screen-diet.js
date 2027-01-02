@@ -37,7 +37,6 @@
   /* 保存してある期間から始めます（初めてなら7日）。ここで store を読むのは
      モジュールを組んでいる最中なので、`let state = load()` より後に走る
      screen-diet.js からなら安全です。 */
-  let range = store.dietRange();   // グラフの期間（日）。0 は全期間。
   let analysisWindow = 30;
 
   /* いま見ている日。null は「今日」——日付を焼き込まないのは、日付が
@@ -306,11 +305,7 @@
   function buildDaySlide(day, opts) {
     const peek = !!(opts && opts.peek);
     const card = (opts && opts.card) || D.dayCard(day);
-    // range === 0 は「全部」。365で丸めると、グラフ本体（chart()）は
-    // 全期間を描くのに、隣の前回比・7日平均などのサマリーだけ直近365日に
-    // 切り詰まってしまうので、ここだけ別に大きく取ります
-    // （chart() 側の daysBetween と同じ上限=4000日）。
-    const win = range === 0 ? 4000 : Math.max(range, 30);
+    const win = winDays();
     const sum = (opts && opts.sum) || D.weightSummary(win, day);
     /* R4（docs/redesign.md 6節）：四つの札 → 体重と食事 → 今日の食事 → 飲みたくなった → 体重の推移。
        一つの格子に平らに並べ、幅ごとに置き場だけを替える（電話は一列・中身 768px から二段・1180px から三段。screens.css の R4）。 */
@@ -351,11 +346,7 @@
     KN.head.putCal("diet", els.cal);
     const day = curDay();
     const card = D.dayCard(day);
-    // range === 0 は「全部」。365で丸めると、グラフ本体（chart()）は
-    // 全期間を描くのに、隣の前回比・7日平均などのサマリーだけ直近365日に
-    // 切り詰まってしまうので、ここだけ別に大きく取ります
-    // （chart() 側の daysBetween と同じ上限=4000日）。
-    const win = range === 0 ? 4000 : Math.max(range, 30);
+    const win = winDays();
     // 上の枠はその日の話、下の「目標」はいまの話。
     const sum = D.weightSummary(win, day);
 
@@ -777,6 +768,8 @@
 
   /* ---------------- グラフ ---------------- */
 
+  /** 平均と傾きを見る日数：図の期間。短くても 30日、「すべて」は全部（365で丸めると、図は全期間なのに前回比や平均だけ直近一年になる）。 */
+  const winDays = () => { const r = store.dietRange(); return r === 0 ? 4000 : Math.max(r, 30); };
   const RANGES = [
     { id: 7, label: "7日" }, { id: 30, label: "30日" }, { id: 90, label: "90日" },
     { id: 365, label: "1年" }, { id: 0, label: "すべて" },
@@ -789,6 +782,7 @@
      render() 側で一度だけ作って、他の二枚には複製を渡します——履歴が
      長くなるほど chart() 自体が重くなるので、同じものを3回作らないため。 */
   function renderGraph(host, chartEl, sum) {
+    const range = store.dietRange();
     /* 下の札は目標（藍。線と同じ色）——押すと「目標」の紙。決めていなければ「目標」とだけ。 */
     const goal = sum && sum.goal.targetKg;
     const sec = node(html`
@@ -806,7 +800,7 @@
           <span class="diet-legend-item"><i class="dot-actual is-before"></i>食前</span>
           <span class="diet-legend-item"><i class="dot-actual"></i>食後</span>
           <span class="diet-legend-item"><i class="dot-ma7"></i>7日平均</span>
-          ${range === 0 || range >= 30 ? html`<span class="diet-legend-item"><i class="dot-ma14"></i>14日平均</span>` : ""}
+          <span class="diet-legend-item"><i class="dot-ma14"></i>14日平均</span>
           <span class="diet-legend-item js-leg-beer"><i class="dot-beer">${icon("drink")}</i>飲んだ日</span>
           <button type="button" class="hl-goal js-goal-stat">目標${goal == null ? "" : html`<b>${goal.toFixed(1)}</b>${
             sum.toGoal != null && sum.toGoal > 0 ? html`あと<b>${sum.toGoal.toFixed(1)}</b>` : ""}`}</button>
@@ -817,7 +811,7 @@
     sec.querySelectorAll(".js-range .seg-btn").forEach((b) => b.addEventListener("click", () => {
       /* 組み直すのは store を書いた拍の subscribe（app.js）。ここで render() を重ねると二度組む（docs/traps.md）。 */
       KN.motion.fire("select");
-      range = Number(b.dataset.id); store.setDietRange(range);
+      store.setDietRange(Number(b.dataset.id));
     }));
     sec.querySelector(".js-goal-stat").addEventListener("click", openGoalSheet);
 
@@ -832,7 +826,11 @@
     if (drawn._read) readAlong(sec, plot, drawn._read);
     /* 線の無いグラフに凡例は要りません（目標の札は残す）。印の無い期間に「飲んだ日」も。 */
     if (drawn.classList.contains("diet-empty")) sec.querySelectorAll(".diet-legend-item").forEach((e) => e.remove());
-    else if (!drawn.dataset.marks) sec.querySelector(".js-leg-beer").remove();
+    else {
+      for (const k of ["ma7", "ma14"]) if (!drawn.querySelector(`.diet-${k}`)) sec.querySelector(`.dot-${k}`).parentElement.remove();
+      if (!drawn.dataset.marks) sec.querySelector(".js-leg-beer").remove();
+      else if (drawn.dataset.marks === "bar") sec.querySelector(".dot-beer").replaceWith(node(html`<i class="dot-beer-bar"></i>`));
+    }
     host.append(KN.keep.copy(sec, drawn._read));
   }
 
@@ -893,6 +891,30 @@
   /* 推移の図の物差し（chart() と幕の置き場が分け合う）。 */
   const CHART = { W: 320, H: 180, padL: 40, padR: 8, padB: 20 };
 
+  /** 推移の図の横の目盛り。二週間までは曜日（点の真下）、ひと月半までは月曜の日付、その先は月の頭（混むときは間引き、年をまたぐ長さなら一月は年）。
+      日付と月は罫の右に書き、右の端では寄せる。隣の字に触れるぶんは、罫ごと置かない。 */
+  function xTicks(base, span, dayW) {
+    const { W, padL } = CHART, GAP = 6, b = U.dayDate(base), now = U.todayKey();
+    const at = (i) => padL + i * dayW;
+    if (span <= NEAR) return Array.from({ length: span }, (_, i) => U.shiftDay(base, i)).map((d, i) => ({ x: at(i), tx: at(i), text: U.weekdayJa(d), now: d === now }));
+    const textW = (t) => [...t].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 13 : c === "/" ? 5 : 6.5), 0);   // 13 の字の幅（css の .diet-axis）
+    const out = [], put = (i, text) => out.push({ i, text, x: at(i), w: textW(text), tx: Math.min(at(i), W - textW(text)) });
+    if (span <= 45) {
+      for (let i = (8 - b.getDay()) % 7; i < span; i += 7) { const d = U.dayDate(U.shiftDay(base, i)); put(i, `${d.getMonth() + 1}/${d.getDate()}`); }
+    } else {
+      const step = [1, 2, 3, 6, 12, 24, 60].find((n) => n * 30.4 * dayW >= textW("12月") + GAP) || 120;
+      for (let m = b.getMonth(); ; m++) {
+        const d = m === b.getMonth() ? b : new Date(b.getFullYear(), m, 1), i = Math.round((d - b) / 86400000);
+        if (i >= span) break;
+        if (i && (d.getFullYear() * 12 + d.getMonth()) % step) continue;
+        put(i, span > 400 && !d.getMonth() ? String(d.getFullYear()) : `${d.getMonth() + 1}月`);
+      }
+    }
+    return out.filter((t, k) => (t.i ? !k || !out[k - 1].i || t.tx >= out[k - 1].tx + out[k - 1].w + GAP
+      : k === out.length - 1 || out[k + 1].tx >= t.tx + t.w + GAP));
+  }
+  const NEAR = 14;   // 一日ずつ読める長さ（曜日・ジョッキの絵・大きい点）。これより長ければ細い印と小さい点
+
   /* ---- 線のなめらかさ ----
 
      折れ線でつないでいました。7日平均はもともと日々のぶれをならした数
@@ -934,6 +956,7 @@
   function chart() {
     const today = U.todayKey();
     const all = D.weightPoints(null, today);
+    const range = store.dietRange();   // 期間（日）。0 は全期間
     const from = range === 0
       ? (all.length ? all[0].day : today)
       : U.shiftDay(today, -(range - 1));
@@ -955,7 +978,6 @@
        375 の幅で描かれて 11px を割らない大きさ（design-review の Y7）。左の余白と字の置き場はこれに合わせる。 */
     const AX = 13;
     const { W, H, padL, padR, padB } = CHART;
-    const axW = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.6), 0) * AX;
     const padT = hasMarks ? 22 : 10;
     // 線は記録の頭から均し、期間の中だけを描きます（weightSummary の「平均」と同じ数）。
     const ma7 = D.trendLine(all, 7).filter((m) => m.day >= from && m.value != null);
@@ -967,7 +989,7 @@
        標本が薄ければ null になる既存の関所もそのまま使います。目標が
        無い・傾きが判定できない・むしろ遠ざかっている、のどれかなら
        何も塗りません（作られた弾みにしないため）。 */
-    const trendWin = range === 0 ? 4000 : Math.max(range, 30);
+    const trendWin = winDays();
     const trendSum = goal != null ? D.weightSummary(trendWin, today) : null;
     const trendPerWeek = trendSum ? trendSum.trendPerWeek : null;
     const towardGoal = (() => {
@@ -977,21 +999,15 @@
       return now > goal ? trendPerWeek < -0.03 : trendPerWeek > 0.03;
     })();
 
-    /* 横の並べ方。**左詰め**、一日の幅は期間どおり。
-
-       両端揃えは毎日量ったように見え、期間の頭を左端にすると左が空く。
-
-       だから **記録の始まりを左端に置き、一日の幅は期間から決めます**。
-       七日を選べば一日は幅の1/6で、三日ぶんなら左から2つぶんまで。
-       間隔は本物のまま、余りは右に残ります。記録がそろっていれば、
-       これまでどおり横いっぱいになります。 */
-    const spanDays = range === 0
-      ? Math.max(1, D.daysBetween(pts[0].day, pts[pts.length - 1].day).length)
-      : range;
-    const dayW = (W - padL - padR) / Math.max(1, spanDays - 1);
-    const base = pts[0].day;
+    /* 横の並べ方。7日だけは一日の幅を決めて**左詰め**（三日ぶんを横いっぱいに伸ばすと、毎日量ったように見える）。
+       30日からは記録の頭から終わりまでで横いっぱい（1年を選んでも、記録が90日ぶんなら90日の幅）。 */
+    const base = pts[0].day, last = pts[pts.length - 1].day;
     const idx = (day) => Math.round(
       (U.dayDate(day).getTime() - U.dayDate(base).getTime()) / 86400000);
+    const spanDays = range === 7 ? 7 : idx(last) + 1;
+    const dayW = (W - padL - padR) / Math.max(1, spanDays - 1);
+    const near = spanDays <= NEAR;
+    const ticks = xTicks(base, spanDays, dayW);
 
     /* ---- 縦のものさし ----
 
@@ -1054,19 +1070,21 @@
 
        「飲酒あり」とだけ出しても、350mlを一本と、一升瓶を空けた日が
        同じ顔になります。押せば中身が出るようにして、印の濃さは
-       純アルコール量で変えます。 */
+       純アルコール量で変えます。長い期間ではジョッキの絵が重なるので、細い印に。 */
     const marks = days.map((d) => ({ day: d, t: store.drinkTotals(d) }))
       .filter((m) => m.t);
     const markY = 9;
 
     const svg = node(html`
-      <svg class="diet-chart" viewBox="0 0 ${W} ${H}" role="img"
-           aria-label="体重の推移のグラフ${towardGoal ? "。目標に近づいています" : ""}">
+      <svg class="diet-chart ${near ? "" : "is-long"}" viewBox="0 0 ${W} ${H}" role="img"
+           aria-label="体重の推移のグラフ。${U.formatDay(base)}から${U.formatDay(last)}まで${towardGoal ? "。目標に近づいています" : ""}">
         ${KN.util.raw(gridVals.map((v, i) => {
           const yy = y(v);
           return `<line class="diet-gridline ${i ? "" : "is-base"}" x1="${padL}" y1="${yy.toFixed(1)}" x2="${W - padR}" y2="${yy.toFixed(1)}"/>`
             + `<text class="diet-axis" x="0" y="${(yy + AX * 0.36).toFixed(1)}">${kgText(v)}</text>`;
         }).join(""))}
+        ${KN.util.raw(ticks.map((k) => (near || !k.i ? "" : `<line class="diet-gridline is-x" x1="${k.x.toFixed(1)}" y1="${gTop}" x2="${k.x.toFixed(1)}" y2="${gBot}"/>`)
+          + `<text class="diet-axis is-x ${k.now ? "is-now" : ""}" x="${k.tx.toFixed(1)}" y="${H - 5}"${near ? ` text-anchor="middle"` : ""}>${k.text}</text>`).join(""))}
         ${/* 目標は藍の点線。数は下の札が言う（同じ色）。枠の外なら、数と向きだけを端に。 */""}
         ${goal == null ? "" : goalIn
           ? KN.util.raw(`<line class="diet-goal-line" x1="${padL}" y1="${y(goal).toFixed(1)}" x2="${W - padR}" y2="${y(goal).toFixed(1)}"/>`)
@@ -1087,31 +1105,29 @@
           /* 食前は白抜き・食後（と未記入）は塗り。印はこの二つだけ——出どころ（ヘルスケア）
              の白抜きは無い。体重は手で入れるので、食前と取り違えるだけ。 */
           return `<circle class="diet-dot ${p.meal === "before" ? "is-before" : ""} ${now ? "is-now" : ""}"`
-            + ` cx="${x(p.day).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${now ? 3 : 2.3}"`
+            + ` cx="${x(p.day).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${now ? 3 : Math.min(2.3, 0.9 + dayW * 0.1).toFixed(1)}"`
             /* 左からどれだけ来たところか（0〜1）。開いたとき、線がそこまで引かれた
                ころに点が出ます（screens.css の「開いたとき、満ちる」）。 */
             + ` style="--f:${Math.max(0, Math.min(1, (x(p.day) - padL) / Math.max(1, W - padL - padR))).toFixed(2)}"/>`;
         }).join(""))}
-        ${KN.util.raw(marks.map((m) => {
+        ${KN.util.raw(marks.map((m, i) => {
           /* 濃さは純アルコール量で。「飲酒あり」とだけ出すと、350mlを一本と
              一升瓶を空けた日が同じ顔になります。目安（20g）の1.5倍で満ちます。 */
           const heavy = Math.min(1, (m.t.alcoholG || 0) / (DR.GUIDE_G * 1.5));
           const s = 11 / 24;                       // 絵は24四方。11pxまで縮めます
           const cx = x(m.day), cy = markY;
+          /* 押せる幅は、隣の印との真ん中まで（細い印でも、近いほうに当たる）。 */
+          const l = i ? Math.max(cx - 9, (cx + x(marks[i - 1].day)) / 2) : cx - 9;
+          const r = marks[i + 1] ? Math.min(cx + 9, (cx + x(marks[i + 1].day)) / 2) : cx + 9;
           return `<g class="diet-beer" data-day="${KN.util.escapeHtml(m.day)}" opacity="${(0.5 + heavy * 0.5).toFixed(2)}">`
-            + `<g transform="translate(${(cx - 5.5).toFixed(1)} ${(cy - 5.5).toFixed(1)}) scale(${s.toFixed(3)})">`
-            + `<path class="diet-beer-mug" d="M6.2 4.6h9.2v13.2a2 2 0 0 1-2 2H8.2a2 2 0 0 1-2-2Z"/>`
-            + `<path class="diet-beer-mug" d="M15.4 7.6h2.2a2.4 2.4 0 0 1 0 4.8h-2.2"/>`
-            + `<path class="diet-beer-mug" d="M6.2 9.2h9.2"/></g>`
-            + `<rect class="diet-beer-hit" x="${(cx - 9).toFixed(1)}" y="${cy - 9}" width="18" height="18"/>`
+            + (near ? `<g transform="translate(${(cx - 5.5).toFixed(1)} ${(cy - 5.5).toFixed(1)}) scale(${s.toFixed(3)})">`
+              + `<path class="diet-beer-mug" d="M6.2 4.6h9.2v13.2a2 2 0 0 1-2 2H8.2a2 2 0 0 1-2-2Z"/>`
+              + `<path class="diet-beer-mug" d="M15.4 7.6h2.2a2.4 2.4 0 0 1 0 4.8h-2.2"/>`
+              + `<path class="diet-beer-mug" d="M6.2 9.2h9.2"/></g>`
+              : `<line class="diet-beer-bar" x1="${cx.toFixed(1)}" y1="${cy - 4}" x2="${cx.toFixed(1)}" y2="${cy + 4}" stroke-width="${Math.max(0.6, Math.min(1.6, dayW * 0.5)).toFixed(1)}"/>`)
+            + `<rect class="diet-beer-hit" x="${l.toFixed(1)}" y="${cy - 9}" width="${(r - l).toFixed(1)}" height="18"/>`
             + `</g>`;
         }).join(""))}
-        ${/* 端の日付。右は「いちばん新しい記録」の下に置きます——右端に
-              置くと、そこに点が無いのに日付だけがある形になります。 */""}
-        <text class="diet-axis" x="${padL}" y="${H - 5}">${U.formatDay(base).replace("今日", "")}</text>
-        <text class="diet-axis" x="${Math.min(W - padR, Math.max(padL + axW(U.formatDay(base).replace("今日", "")) + 8
-                + axW(U.formatDay(pts[pts.length - 1].day)), x(pts[pts.length - 1].day))).toFixed(1)}"
-              y="${H - 5}" text-anchor="end">${U.formatDay(pts[pts.length - 1].day)}</text>
       </svg>
     `);
 
@@ -1121,8 +1137,8 @@
     });
     const avg = new Map(ma7.map((m) => [m.day, m.value]));
     svg._read = pts.map((p) => ({ day: p.day, kg: p.kg, meal: p.meal, avg: avg.get(p.day), x: x(p.day) / W, y: y(p.kg) / H }));
-    // 凡例の「飲んだ日」は、この期間に印を描いたときだけ（renderGraph）。
-    svg.dataset.marks = marks.length ? "1" : "";
+    // 凡例の「飲んだ日」は、この期間に印を描いたときだけ、描いた形で（renderGraph）。
+    svg.dataset.marks = !marks.length ? "" : near ? "mug" : "bar";
     return svg;
   }
 

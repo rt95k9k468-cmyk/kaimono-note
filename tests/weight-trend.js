@@ -115,7 +115,40 @@ const EMOJI = /\p{Extended_Pictographic}/u;
   t.check("7日の札でも線が左端の点から引かれる", g.x0 != null && g.minDot != null && Math.abs(g.x0 - g.minDot) < 0.5,
     JSON.stringify(g));
   t.check("線の動き（pathLength=1）と凡例はそのまま", g.pathLength === "1" && /7日平均/.test(g.legend), JSON.stringify(g));
-  await page.evaluate(() => KN.store.setDietRange(30));
+
+  /* ---- 横の目盛り（docs/health.md「推移の図の横」）：7日は曜日、30日は月曜の日付、その先は月の頭 ---- */
+  const axis = (range, days, o = {}) => page.evaluate(async ({ range, days, skip, every, drinks }) => {
+    const U = KN.util, S = KN.store, D = (n) => U.shiftDay(U.todayKey(), -n);
+    S.update((s) => {
+      s.settings.dietRange = range;
+      s.diet.weights = Array.from({ length: days }, (_, i) => days - 1 - i).filter((n) => n >= skip && !(n % every)).map((n) => ({ id: `ax${n}`, day: D(n), time: "07:00", kg: 70 + (n % 5) * 0.2 }));
+      s.diet.drinks = drinks.map((n) => ({ id: `dr${n}`, day: D(n), time: "20:00", kind: "beer", volumeMl: 350, abv: 5, alcoholG: 14, kcal: 140 }));
+    });
+    KN.screens.diet.render();
+    await new Promise((r) => setTimeout(r, 60));
+    const sc = document.querySelector("#screen-diet .js-day-card") || document.querySelector("#screen-diet"), q = (x) => [...sc.querySelectorAll(x)];
+    const num = (e, k) => Number(e.getAttribute(k)), svg = q(".diet-chart")[0], right = svg.getBoundingClientRect().right;
+    const boxes = q(".diet-axis.is-x").map((e) => e.getBoundingClientRect());
+    return { text: q(".diet-axis.is-x").map((e) => e.textContent).join(" "), now: q(".diet-axis.is-x.is-now").map((e) => e.textContent).join(" "),
+      rules: q(".diet-gridline.is-x").length, dots: q(".diet-dot").map((e) => num(e, "cx")), r: num(q(".diet-dot")[0], "r"),
+      apart: boxes.every((b, i) => !i || b.left >= boxes[i - 1].right + 1) && boxes.every((b) => b.right <= right + 1.5),
+      mug: q(".diet-beer-mug").length, bar: q(".diet-beer-bar").length, legend: q(".diet-legend-item").map((e) => e.textContent.trim()).join(" "),
+      hit: q(".diet-beer-hit").every((e, i, a) => !i || num(e, "x") >= num(a[i - 1], "x") + num(a[i - 1], "width") - 0.11) };
+  }, { range, days, skip: o.skip || 0, every: o.every || 1, drinks: o.drinks || [] });
+  const a7 = await axis(7, 30, { drinks: [0, 3] }), a7s = await axis(7, 3), a30 = await axis(30, 30, { drinks: [0, 1, 2, 9] }), a90 = await axis(90, 90), a1y = await axis(365, 90);
+  t.check("7日：曜日が点の真下に七つ、今日は太く。ジョッキの絵のまま、縦の罫は無い",
+    a7.text === "金 土 日 月 火 水 木" && a7.now === "木" && !a7.rules && a7.mug === 6 && !a7.bar && a7.r === 2.3, JSON.stringify(a7));
+  t.check("7日：記録が三日ぶんなら左詰め（残りの曜日は右に空く）", a7s.text === "火 水 木 金 土 日 月" && a7s.now === "木" && Math.max(...a7s.dots) < 140, JSON.stringify(a7s));
+  t.check("30日：月曜の日付と細い縦の罫。飲んだ日は細い印（当たりは重ならない）、点は小さく",
+    a30.text === "9/14 9/21 9/28 10/5" && a30.rules === 4 && a30.bar === 4 && !a30.mug && a30.hit && a30.r < 2, JSON.stringify(a30));
+  t.check("90日：月の頭。1年を選んでも、記録が90日ぶんなら同じ姿で横いっぱい",
+    a90.text === "7月 8月 9月 10月" && a1y.text === a90.text && a1y.dots[0] === 40 && Math.max(...a1y.dots) === 312 && a1y.r < 1.5, JSON.stringify([a90.text, a1y]));
+  const spans = [];
+  for (const [range, days, o] of [[30, 3], [30, 15], [90, 45], [90, 46], [365, 200], [365, 365], [0, 430], [0, 800, { every: 3 }], [0, 3200, { every: 9 }], [90, 40, { skip: 6, every: 3 }]]) spans.push([days, await axis(range, days, o)]);
+  t.check("どの長さでも目盛りが二つより多く、字は重ならず、図からはみ出さない", spans.every(([, a]) => a.text.split(" ").length > 1 && a.text.split(" ").length < 15 && a.apart),
+    spans.filter(([, a]) => !a.apart || a.text.split(" ").length < 2).map(([d, a]) => `${d}日 ${a.text}`).join("／") || spans.map(([d, a]) => `${d}:${a.text}`).join("／"));
+  t.check("凡例は、引いた線のぶんだけ", /7日平均 14日平均/.test(a90.legend) && !/14日平均/.test(a7.legend), JSON.stringify([a90.legend, a7.legend]));
+  await page.evaluate(() => KN.store.update((s) => { s.diet.drinks = []; s.settings.dietRange = 30; }));
 
   /* ---- 凡例：線が無ければ出さない・印が無ければ「飲んだ日」も出さない ---- */
   const legend = () => page.evaluate(() => {
