@@ -5641,7 +5641,8 @@ button.sc-hh-h:active { opacity: var(--press-fade); }
 .sc-act-w { margin-inline-end: 2px; color: var(--c-text); font-weight: var(--fw-bold); }
 .sc-act-w svg { width: var(--ico-sm); height: var(--ico-sm); vertical-align: -2px; }
 .sc-act-w svg + b { margin-inline-start: 4px; }
-.sc-bit { display: inline-block; } .sc-bit > i { display: inline-block; width: 1em; font-style: normal; text-align: center; }
+.sc-bit { display: inline-block; word-break: keep-all; overflow-wrap: anywhere; } .sc-bit > i { display: inline-block; width: 1em; font-style: normal; text-align: center; text-indent: 0; }
+.sc-bit:has(> i) { padding-inline-start: 1em; text-indent: -1em; }   /* 一つの語が長くて折れたとき、次の段の頭の一字まで切り落とさない */
 /* 折り返した行の頭の「・」は、左へ一字ぶん出して切り落とす。 */
 :is(#screen-social, .sc-plan) .sc-row-main .sc-tag:has(> .sc-bit) { margin-inline-start: -1em; clip-path: inset(0 0 0 1em); }
 .sc-tag:has(> .sc-bit) > :first-child { margin-inline-start: 1em; }

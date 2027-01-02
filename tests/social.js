@@ -3839,6 +3839,19 @@ part("払いと幅", { at: [2026, 12, 8] }, async ({ page, t }) => {
     return o;
   });
   t.check("S6：特大の字で7つの面が横にあふれない・上の札の字は札の幅に収まる", s6.k === "1.25" && !s6.wide.length && !s6.tabs.length, JSON.stringify(s6));
+  /* 長い名や場所が折れても、どの段の頭の字も切り落とさない（副の行は「・」を落とすために左を 1em 切っている）。 */
+  const cutAt = await page.evaluate(async () => {
+    const L = KN.store.social, g = L.add("people", { displayName: "試験 とても長くて一段に入りきらない名前の人" }), g2 = L.add("people", { displayName: "試験 短い" });
+    L.add("interactions", { personIds: [g2.id, g.id], summary: "試験の会", place: "とても長くて一段には決して入りきらない試験の場所の名前", date: KN.util.todayKey() });
+    KN.screens.social.toFace("log"); await window.__quiet();
+    const bad = []; let folded = 0;
+    for (const tag of document.querySelectorAll("#screen-social .sc-log .sc-tag:has(> .sc-bit)")) {
+      const edge = tag.getBoundingClientRect().left + parseFloat(getComputedStyle(tag).fontSize) - 1;
+      for (const b of tag.querySelectorAll(".sc-bit")) for (const n of b.childNodes) if (n.nodeType === 3) { const r = document.createRange(); r.selectNodeContents(n); const xs = [...r.getClientRects()]; if (xs.length > 1) folded++; if (xs.some((x) => x.width && x.left < edge)) bad.push(n.textContent); }
+    }
+    return { bad, folded };
+  });
+  t.check("S6：特大の字で長い名・場所が折れても、段の頭の字が切れない", cutAt.folded > 1 && !cutAt.bad.length, JSON.stringify(cutAt));
   t.check("S6：その他の目次はほかの面のカードと同じ左・「行った」は上のカードと同じ幅", s6.more[0] === s6.cardX && s6.went[0] === s6.went[2] && s6.went[1] === s6.went[3], JSON.stringify(s6));
   t.check("S6：長い家の名は左の列に、長い人の名は右の列に収まる（折れる）・やること の丸薬は副の行", s6.cols[0] === "試験のとても長い名前の実家" && s6.cols[1] && s6.cols[2] && s6.act, JSON.stringify(s6));
   const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(Number).map((v) => (c.startsWith("color(") ? v : v / 255)).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
