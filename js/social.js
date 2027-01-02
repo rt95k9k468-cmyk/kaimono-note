@@ -512,6 +512,20 @@
   const HONOR = "(?:さん|くん|君|ちゃん|様|さま)";
   const PARTICLES = "(?:から|より|に|へ|を|の|で|と|が|は|も|や)";
 
+  /** きっかけの見当（まだ触っていない新しい紙だけ）：品の字 → 前の年の同じころ、同じ相手との同じ向き → 誕生日の前後（もらった物は わが家の人の）。見当がつかなければ null。 */
+  function occasionGuess({ direction, personIds, householdId, date, item }, { gifts, people, today }) {
+    const said = item && OCCASION_WORDS.find(([re]) => re.test(item)), ids = new Set(personIds || []), day = parts(date) ? date : today;
+    if (said) return said[1];
+    if (!ids.size && !householdId) return null;
+    /* 月日 md が、day の back 日前から ahead 日後までにあるか（年はまたいでよい）。 */
+    const near = (md, back, ahead) => [-1, 0, 1].some((n) => { const d = (Date.parse(`${+day.slice(0, 4) + n}-${md}`) - Date.parse(day)) / 864e5; return d >= -back && d <= ahead; });
+    const got = direction === "received", was = gifts.filter((g) => !g.deletedAt && g.direction === (got ? "received" : "given") && g.occasion && g.occasion !== "その他" && parts(g.date) && Date.parse(day) - Date.parse(g.date) > 45 * 864e5 && near(g.date.slice(5), 12, 12)
+      && (ids.size ? (g.personIds || []).some((i) => ids.has(i)) : g.householdId === householdId)).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (was) return was.occasion;
+    const born = (p) => (p.birthDate || "").slice(5) || p.birthMonthDay, who = people.filter((p) => (got ? ["self", "spouse", "child"].some((r) => (p.roles || []).includes(r)) : ids.has(p.id)));
+    return who.some((p) => born(p) && near(born(p), got ? 14 : 7, got ? 3 : 21)) ? "誕生日" : null;
+  }
+
   /** お礼・お返しを束ねる鍵：同じ日に同じ相手（人の並び、無ければ家）からもらった物は一つ。日か相手が無ければ ""（一件ずつ）。 */
   function giftBundleKey(g) {
     const ps = (Array.isArray(g.personIds) ? g.personIds : []).filter(Boolean).slice().sort();
@@ -1032,7 +1046,7 @@
   KN.social = {
     hider,
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, noThanks, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, occasionGuess, giftBundleKey, noThanks, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, onYear, graph, kin, kinWords, kinNamed, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };

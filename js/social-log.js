@@ -339,6 +339,8 @@
     $(".js-adds").addEventListener("click", (e) => { const b = e.target.closest("[data-dir]"); if (b) { KN.motion.fire("select"); addLine(b.dataset.dir); } });
     $(".js-sum").addEventListener("change", paintOcc);
     KN.socialWho.pick($(".js-who"), { ids, of: "interactions", title: "だれと", onChange: paintWho, add: (it) => S().join(P, it.rec) });
+    const same = (x) => (x.personIds || []).some((i) => ids.has(i));
+    for (const [q, f] of [[".js-sum", "summary"], [".js-place", "place"]]) KN.socialWho.recall($(q), () => KN.socialWho.wrote("interactions", f, same));
     for (const x of (preset || {}).lines || []) addLine(...x);   // 書きかけを戻すとき（下の draft）
     paintOcc();
 

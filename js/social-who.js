@@ -243,7 +243,34 @@
       host.replaceChildren(wall(best ? all.filter((x) => best.has(x.id)) : all, paint),
         ...(best && best.size < all.length ? [doRow(doBtn("js-all", "すべて見る", "chevron", () => { const h = KN.ui.sheet({ title, content: wall(all, () => h.close()), guard: false, onClose: paint }); }))] : [])); };
     paint();
+    return paint;
   }
 
-  KN.socialWho = { now, dear, often, byFamily, sections, shorten, words, grid, pick, choose, place, plates, inkAt, strays, unlinked, kinIn, straysPart, relOf };
+  /* ---- 前に書いた言葉（品物・内容・場所）：同じ欄に前に書いた字を、打つ欄の下に札で。 ---- */
+  /** 棚 k の欄 f に書いた字 [{ w, c 回数 }]、よく・最近書いた順（半年で半分）。near(x) が真の記録（同じ相手・同じきっかけ）は四倍。ok(x) で数える物を選ぶ。 */
+  function wrote(k, f, near, ok) {
+    const t = Date.parse(now().t), by = new Map();
+    for (const x of L().list(k)) {
+      const w = String(x[f] || "").trim();
+      if (!w || w.length > 20 || w.includes("\n") || (ok && !ok(x))) continue;
+      if (!by.has(w)) by.set(w, { w, c: 0, n: 0 });
+      const o = by.get(w), hot = near && near(x);
+      o.c += hot ? 2 : 1; o.n += (hot ? 4 : 1) * .5 ** (Math.abs(t - (Date.parse(x.date || x.createdAt) || t)) / 864e5 / 180);
+    }
+    return [...by.values()].sort((a, b) => b.n - a.n);
+  }
+  /** 欄 el の下に札を添える。list() は wrote の形。空の欄には二度書いたか同じ相手に書いた字、打ちはじめたら合う字（六つまで）。欄に入るまで出さず、札を押したあとは動かさない（下の欄の位置が変わると押し間違える）。 */
+  function recall(el, list, then) {
+    const row = node(html`<div class="chip-row sc-words" hidden></div>`), key = (s) => V().nameKey(s);
+    el.closest(".field").after(row);
+    const paint = () => {
+      const v = el.value.trim(), xs = list().filter((x) => (v ? x.w !== v && key(x.w).includes(key(v)) : x.c > 1)).slice(0, 6);
+      row.hidden = !xs.length;
+      row.replaceChildren(...xs.map(({ w }) => { const b = node(html`<button type="button" class="chip">${w}</button>`); b.addEventListener("click", () => { KN.motion.fire("select"); KN.util.putText(el, w, null, () => { el.dispatchEvent(new Event("change", { bubbles: true })); if (then) then(); }); }); return b; }));
+    };
+    el.addEventListener("focus", () => { if (!row.childElementCount) paint(); });
+    el.addEventListener("input", paint);
+  }
+
+  KN.socialWho = { now, dear, often, wrote, recall, byFamily, sections, shorten, words, grid, pick, choose, place, plates, inkAt, strays, unlinked, kinIn, straysPart, relOf };
 })();

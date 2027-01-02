@@ -5742,6 +5742,9 @@ button.sc-hh-h:active { opacity: var(--press-fade); }
 .sc-form .js-had:not([hidden]) { margin-block-end: var(--sp-3); }
 /* その人のこと（贈り物の紙）：ほしい物の札・前回・好み。 */
 .sheet .sc-form > .sc-recall:not([hidden]) { display: flex; flex-direction: column; gap: 6px; margin: 0 calc(-1 * var(--gut)) 0 0; padding: var(--sp-3) var(--gut) var(--sp-3) var(--col); background: linear-gradient(var(--c-border) 0 0) var(--col) 100% / 100% 1px no-repeat; }
+/* 前に書いた言葉の札（recall）と、続けて足した物：打つ欄のすぐ下。 */
+.sheet .sc-form > .sc-words { flex-wrap: nowrap; margin: 0 calc(-1 * var(--gut)) 0 0; padding: var(--sp-2) var(--gut) var(--sp-2) 0; }
+.sheet .sc-form > .sc-added { margin: 0; padding: var(--sp-2) 0; font-size: var(--fs-md); color: var(--c-text-2); }
 .sc-form .sc-recall .chip-row { flex-wrap: wrap; padding: 0 0 var(--sp-1); }
 .sc-form .sc-recall .sc-hint { display: flex; margin-inline-start: calc(-1 * var(--col)); font-size: var(--fs-md); color: var(--c-text); }
 .sc-recall .sc-hint > b { flex: none; width: var(--col); font-size: var(--fs-xs); line-height: 2; color: var(--c-text-2); }

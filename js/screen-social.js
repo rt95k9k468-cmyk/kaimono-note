@@ -426,7 +426,7 @@
     if (body.querySelectorAll(".sc-row, .sc-faces > li").length < 30 || secs.length + body.querySelectorAll("[data-toc]").length < 4) return body;
     for (const x of secs) {
       const h = x.querySelector(":scope > .sc-h");
-      x.dataset.toc = x.getAttribute("aria-label");
+      x.dataset.toc = x.getAttribute("aria-label") || (h.querySelector("h2, h3") || h).textContent.trim();
       x.classList.add("is-toc");
       if (h.querySelector("button")) continue;
       const b = node(html`<button type="button" class="sc-h-link js-toc">${icon("list")}目次</button>`);
@@ -1006,7 +1006,7 @@
   function withPaste(h) {
     const box = h && h.el && h.el.querySelector(".sheet-body");
     if (!box) return;
-    const b = node(html`<button type="button" class="btn btn-soft btn-sm js-ai-paste" style="margin-top:var(--sp-3)">${icon("sparkles")} ${PASTE}</button>`);
+    const b = node(html`<button type="button" class="btn btn-soft btn-sm js-ai-paste" style="margin-top:var(--sp-3);flex:none">${icon("sparkles")} ${PASTE}</button>`);
     b.addEventListener("click", pasteAi);
     box.prepend(b);
   }
@@ -1455,13 +1455,14 @@
   let carry = null;
   function carrying(also, fn) { carry = also || null; try { return fn(); } finally { carry = null; } }
   /** 紙を開き、保存で kind に書く（write があればそれで。戻す関数を返す）。after は一緒に書くもの（同じく戻す関数を返す）。保存のあと「元に戻す」。 */
-  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, menu, draft, edit }) {
+  /* stay … 「続けて追加」と、欄 [data-stay] の改行で、紙を閉じずに一件入れて次へ（stay(足した物) が欄を空ける）。read は何件も（配列）返してよい。 */
+  function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, stay, menu, draft, edit }) {
     const twin = !id && !write && (kind === "people" || kind === "households"), box = madeBox();
     let saved = false;
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
     const foot = okFoot(isNew ? "追加" : "");
     /* 続けて：保存して、同じ向き・きっかけ・日の次の一件の紙へ（新しく入れるときだけ）。 */
-    if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
+    if (isNew && (again || stay)) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
     h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, rec: write ? null : [[`social.${kind}`, id]], onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
@@ -1479,18 +1480,27 @@
       delete h.el.dataset.asking;
       if (r) commit(r.use ? rec : { ...rec, ...r.more }, next, r.use);
     }
+    const put = (rec) => [].concat(rec).map((r) => L().add(kind, r)), added = (n) => (n > 1 ? `${n}件を追加しました` : "追加しました");
     function commit(rec, next, use) {
       saved = true;
+      if (next === true && stay) {
+        const xs = put(rec), more = after ? after(xs[0]) : null, held = tail.splice(0);
+        held.forEach((x) => x.save());
+        KN.motion.fire("save");
+        KN.ui.toast(added(xs.length), { action: { label: "元に戻す", onClick: () => { xs.forEach((x) => L().remove(kind, x.id)); if (more) more(); held.forEach((x) => x.undo()); } } });
+        stay(xs);
+        return;
+      }
       h.close();
       KN.motion.fire("save");
       let undo, now = rec;
       if (write) undo = write(rec);
       else if (use) ({ now, undo } = KN.socialSame.into(kind, use, rec));
       else if (was) { const back = undoPatch(was, rec); now = L().update(kind, id, rec); undo = () => L().update(kind, id, back); }
-      else { now = L().add(kind, rec); undo = () => L().remove(kind, now.id); }
+      else { const xs = put(rec); now = xs[0]; undo = () => xs.forEach((x) => L().remove(kind, x.id)); }
       const more = after ? after(now) : null;
       if (!was) tail.forEach((x) => x.save());
-      KN.ui.toast(isNew && !use ? "追加しました" : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); box.drop(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });
+      KN.ui.toast(isNew && !use ? added([].concat(rec).length) : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); box.drop(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });
       if (isNew && next === true) again(rec);
     }
     /* 金額は、打ち終えたら三桁ごとに区切る。 */
@@ -1499,6 +1509,7 @@
     body.addEventListener("keydown", (e) => {
       if (!e.target.matches("input, .is-line") || !KN.util.isEnter(e)) return;
       e.preventDefault();
+      if (stay && isNew && e.target.matches("[data-stay]") && e.target.value.trim()) { submit(true); return; }
       const fs = [...body.querySelectorAll("input, .is-line")].filter((f) => f.getClientRects().length);
       const next = fs[fs.indexOf(e.target) + 1];
       if (next) next.focus(); else submit();
@@ -1774,7 +1785,7 @@
   const occTop = () => [...new Set([...recentOf((g) => [g.occasion], 4).filter((o) => KN.social.OCCASIONS.includes(o)), ...OCC_TOP])].slice(0, 8);
 
   /** 札の壁を縮める（字だけの札。行事・年）：よく使う分と選んだ分だけ出し、「すべて見る」で全部（多ければ検索つき）。人・家・きっかけは js/social-who.js。 */
-  function fewChips(host, items, top, { get, set, find }) {
+  function fewChips(host, items, top, { get, set, find, add }) {
     let open = false, q = "";
     const fk = (t) => String(t || "").normalize("NFKC").toLowerCase(), hit = (c) => !q || fk(c.label).includes(fk(q));
     const paint = () => {
@@ -1785,9 +1796,10 @@
         row.append(b);
       }
       const kids = [row];
-      if (open || shown.length < items.length) {
-        const m = node(html`<div class="sc-dos"><button type="button" class="sc-do" aria-expanded="${String(open)}">${open ? "閉じる" : "すべて見る"}${icon("chevron-down")}</button></div>`);
-        m.firstChild.addEventListener("click", () => { open = !open; q = ""; paint(); });
+      if (open || shown.length < items.length || add) {
+        const m = node(html`<div class="sc-dos">${open || shown.length < items.length ? html`<button type="button" class="sc-do" aria-expanded="${String(open)}">${open ? "閉じる" : "すべて見る"}${icon("chevron-down")}</button>` : ""}${add ? html`<button type="button" class="sc-do js-fresh">${icon("plus")}${add[0]}</button>` : ""}</div>`), all = m.querySelector("[aria-expanded]");
+        if (all) all.addEventListener("click", () => { open = !open; q = ""; paint(); });
+        if (add) m.lastElementChild.addEventListener("click", () => { KN.motion.fire("select"); add[1](); });
         kids.push(m);
       }
       if (open && find) {
@@ -1978,7 +1990,7 @@
     const P = L().list("people").filter((p) => !p.deathDate || ids.has(p.id)).sort(byFamily), H = L().list("households");
     let dir = d.direction, occ = d.occasion, nameOn = d.nameOn, wallet = d.wallet, hh = d.householdId || null;
     const dated = (v) => v === "received" || v === "given", today = KN.util.todayKey();
-    let dayTouched = !!(id || d.date);
+    let dayTouched = !!(id || d.date), occTouched = !!(id || (preset && preset.occasion)), paintOcc = null;
     const day0 = d.date || (!id && dated(dir) ? today : "");
     const body = node(html`
       <div class="sc-form sc-gift">
@@ -2024,7 +2036,14 @@
     /* 日を触っていなければ、向きに合わせて今日と空を行き来する。 */
     $(".js-date").addEventListener("input", () => { dayTouched = true; });
     pickChips($(".js-dir"), Object.entries(DIR).map(([k, label]) => ({ id: k, label: html`${F().pic(DIR_ICO[k])}<span>${label}</span>` })), () => dir, (v) => { dir = v; if (!dayTouched) $(".js-date").value = dated(v) ? today : ""; paintRecv(); paintWay(); }, false);
-    W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; paintRecv(); paintKnow(); }, top: occTop(), must: true, title: "きっかけ" });
+    paintOcc = W().plates($(".js-occ"), OCCS, { get: () => occ, set: (v) => { occ = v; occTouched = true; paintRecv(); paintKnow(); }, top: occTop(), must: true, title: "きっかけ" });
+    /* きっかけは、触るまで 相手・日・品の字から見当をつけて選んでおく（KN.social.occasionGuess）。 */
+    const guess = () => {
+      const v = occTouched ? occ : KN.social.occasionGuess({ direction: dir, personIds: [...ids], householdId: hh, date: $(".js-date").value, item: $(".js-item").value.trim() }, { gifts: L().list("gifts"), people: P, today }) || "その他";
+      if (v !== occ) { occ = v; paintOcc(); paintRecv(); }
+      paintKnow();
+    };
+    W().recall($(".js-item"), () => W().wrote("gifts", "item", (g) => g.occasion === occ || (g.personIds || []).some((i) => ids.has(i)), (g) => g.direction === (dir === "received" ? "received" : "given") && g.item !== g.occasion), guess);
     /* 名義は向きで「だれ宛て」「だれの名義」を言い分け、もらった物に財布は無い（記録の既定が夫婦・共通なので外せない）。 */
     pickChips($(".js-nameon"), KN.social.NAME_ON, () => nameOn, (v) => { nameOn = v; }, false);
     pickChips($(".js-wallet"), KN.social.WALLETS, () => wallet, (v) => { wallet = v; }, false);
@@ -2033,7 +2052,7 @@
       $(".js-nameon-l").textContent = dir === "received" ? "だれ宛て" : "だれの\u200b名義";
       $(".js-wallet-f").hidden = dir === "received";
       $(".js-date").dataset.chips = dated(dir) ? "past" : "next";
-      paintKnow();
+      guess();
     };
     /** その人のこと（あげるとき）：ほしい物・候補の札（押すと品物に）、同じ物、前回とめやす、好み。前は「贈る前の確認」の頁だった。 */
     function paintKnow() {
@@ -2056,10 +2075,9 @@
       }
       el.prepend(row);
     }
-    $(".js-item").addEventListener("change", paintKnow);
+    $(".js-item").addEventListener("change", guess);
     /* 相手は人か、家ぐるみ（その家の「みんな」）。人を選べば、家は相手から決まる（read）。 */
-    W().pick($(".js-who"), { ids, home: { get: () => hh, set: (v) => { hh = v; } }, title: () => $(".js-who-l").textContent, onChange: paintKnow, add: (it) => join(P, it.rec) });
-    paintWay();
+    W().pick($(".js-who"), { ids, home: { get: () => hh, set: (v) => { hh = v; } }, of: "gifts", title: () => $(".js-who-l").textContent, onChange: guess, add: (it) => join(P, it.rec) });
     $(".sc-more").open = !!(d.memo || d.url || d.use || d.childId || (id && (nameOn !== "couple" || wallet !== "shared")));
 
     /* もらったときだけ：お礼とお返し。要否・期限・目安は行事と日と金額から自動で付き、直せば直した値が残る。 */
@@ -2092,7 +2110,9 @@
     pickChips($(".js-thanks"), THANKS, () => thanks, (v) => { thanks = v; paintRecv(); }, false);
     $(".js-rdue").addEventListener("input", () => { dueTouched = true; });
     for (const q of [".js-date", ".js-amount"]) $(q).addEventListener("change", paintRecv);
+    $(".js-date").addEventListener("change", guess);
     paintRecv();
+    paintWay();
 
     const read = () => {
       const item = $(".js-item").value.trim();

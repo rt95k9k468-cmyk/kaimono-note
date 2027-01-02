@@ -413,24 +413,50 @@
     const d = (id && L().get("lists", id)) || { ...(preset || {}) }, pick = !id && !name, names = listNames();
     const own = [[SPOTS, (v) => spotSheet(null, { name: v })], [TAKE, (v) => spotSheet(null, { name: v, kind: "takeout" })]];
     let h = null;
-    const f = (k, label, v) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}"`)}</label>`;
-    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">追加先の<wbr>リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
-      ${f("text", "内容", d.text)}${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
+    const f = (k, label, v, more) => html`<label class="field"><span class="field-label">${label}</span>${KN.ui.line("", v, "next", `data-k="${k}" ${more || ""}`)}</label>`;
+    const body = node(html`<div class="sc-form">${pick ? html`<div class="field is-wrap"><span class="field-label">リスト</span><div class="js-lists"></div></div>${f("list", html`新しい<wbr>リスト`, "")}` : ""}
+      ${f("text", "内容", d.text, id ? "" : "data-stay")}<p class="sc-hint sc-added" hidden></p>${f("memo", "メモ", d.memo)}<div class="field is-wrap"><span class="field-label">写真</span><span class="js-dot"></span></div></div>`);
     const $ = (k) => body.querySelector(`[data-k="${k}"]`);
     /* 店の位置は、持っている一件だけ（直す・消す）。 */
     if (d.geo) $("memo").closest(".field").after(node(html`<label class="field"><span class="field-label">位置</span><input class="input" data-k="geo" value="${d.geo.lat},${d.geo.lon}" autocomplete="off" enterkeyhint="done"></label>`));
-    const shots = KN.socialSetup.picsField(d);
+    /* 何行も貼ったら「、」でつないで見せ、そのまま足せば一行ずつ一件に（一行の欄は改行を持てない）。 */
+    let many = { t: null, xs: [] };
+    if (!id) $("text").addEventListener("paste", (e) => {
+      const xs = ((e.clipboardData && e.clipboardData.getData("text/plain")) || "").split("\n").map((x) => x.trim()).filter(Boolean);
+      if (xs.length < 2) return;
+      e.preventDefault();
+      many = { t: xs.join("、"), xs };
+      KN.util.putText($("text"), many.t, null, () => $("text").dispatchEvent(new Event("input", { bubbles: true })));
+    });
+    let shots = KN.socialSetup.picsField(d);
     body.querySelector(".js-dot").replaceWith(shots.el);
     /* まだ書いている途中の写真は、書けしだいこの記録へ（その前に「元に戻す」なら入れない）。 */
-    const after = (now) => { shots.settle(now.id); return shots.cancel; };
-    const paint = () => KN.ui.chipRow(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), { activeId: $("list").value.trim(), onPick: (k) => {
-      KN.motion.fire("select");
-      const go = own.find((x) => x[0] === k);
-      if (go) { const v = $("text").value.trim(); h.close(); return S().carrying(also, () => go[1](v)); }
-      KN.util.putText($("list"), k, null, () => { paint(); $("text").focus(); });
-    } });
-    if (pick) { paint(); $("list").addEventListener("input", paint); }
-    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(shots.turn()), after, draft: () => ({ list: name }),
+    const after = (now) => { const one = shots; one.settle(now.id); return one.cancel; };
+    /* 続けて：欄を空け、写真の欄を新しくして、足した字を下に並べる（リストとカーソルはそのまま）。 */
+    const added = [], stay = (xs) => {
+      added.push(...xs.map((x) => x.text));
+      const p = body.querySelector(".sc-added"), next = KN.socialSetup.picsField({});
+      p.hidden = false; p.textContent = added.slice(-6).join("・");
+      shots.el.replaceWith(next.el); shots = next;
+      for (const k of ["text", "memo"]) { $(k).value = ""; $(k).dispatchEvent(new Event("input", { bubbles: true })); }
+      $("text").focus();
+    };
+    /* 札は最近使った六つまで（残りは「すべて見る」）。新しい名前の欄は、頼まれたときと、まだ一つも無いとき。 */
+    let fresh = !names.length;
+    const latest = (n) => itemsOf(n).reduce((m, x) => (x.createdAt > m ? x.createdAt : m), ""), top = pick && [...names].sort((a, b) => latest(b).localeCompare(latest(a))).slice(0, 6).concat(own.map((x) => x[0]));
+    const paint = () => {
+      $("list").closest(".field").hidden = !fresh;
+      S().fewChips(body.querySelector(".js-lists"), [...names, ...own.map((x) => x[0])].map((n) => ({ id: n, label: n })), top, { get: () => (fresh ? null : $("list").value.trim()), add: fresh ? null : ["新しいリスト", () => { fresh = true; $("list").value = ""; paint(); $("list").focus(); }], set: (k) => {
+        const go = own.find((x) => x[0] === k);
+        if (go) { const v = $("text").value.trim(); h.close(); S().carrying(also, () => go[1](v)); return; }
+        const was = fresh;
+        fresh = false; $("list").value = k || ""; $("list").closest(".field").hidden = true;
+        if (k) $("text").focus();
+        if (was) setTimeout(paint, 0);   // 「＋新しいリスト」を戻す
+      } });
+    };
+    if (pick) paint();
+    h = S().formSheet({ kind: "lists", id, also, title: id ? d.text : name || "リスト", body, first: d.text || pick ? null : $("text"), watch: () => String(shots.turn()), after, stay, draft: () => ({ list: name }),
       read: () => {
         const list = pick ? $("list").value.trim() : d.list || name, text = $("text").value.trim();
         if (!list) { $("list").focus(); return null; }
@@ -438,7 +464,7 @@
         const spot = d.geo ? $("geo").value.trim() : "", geo = geoOf(spot);
         if (spot && !geo) { $("geo").focus(); return null; }
         const rec = { text, memo: $("memo").value.trim(), ...(d.geo ? { geo } : {}), ...(shots.turn() ? shots.rec() : {}) };
-        return id ? rec : { list, ...rec };
+        return id ? rec : text === many.t && !rec.memo && !shots.turn() ? many.xs.map((x) => ({ list, text: x })) : { list, ...rec };
       } });
     return h;
   }

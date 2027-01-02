@@ -228,8 +228,8 @@
     const nameOf = (x) => x.who.map((p) => p.displayName).join("・") || (x.householdId && (L().get("households", x.householdId) || {}).name) || occ;
     const titleOf = (x) => (many ? nameOf(x) : (x.g && x.g.item) || (x.g && x.g.direction === "given" ? occ : "未定"));
     function subOf(x) {
-      const last = x.last && [x.last.item, typeof x.last.amount === "number" && yen(x.last.amount)].filter(Boolean).join(" ");
-      return [many && x.who.length === 1 && (V().schoolText(x.who[0], when(s)) || V().ageText(x.who[0], when(s))), many && x.g && x.g.item, last && `前回 ${last}`, x.rate && !(many && last) && `目安 ${yen(x.rate.amount)}`].filter(Boolean).join("・");
+      const own = (v) => (v && v !== occ ? v : ""), last = x.last && [own(x.last.item), typeof x.last.amount === "number" && yen(x.last.amount)].filter(Boolean).join(" ");
+      return [many && x.who.length === 1 && (V().schoolText(x.who[0], when(s)) || V().ageText(x.who[0], when(s))), many && x.g && own(x.g.item), last && `前回 ${last}`, x.rate && !(many && last) && `目安 ${yen(x.rate.amount)}`].filter(Boolean).join("・");
     }
     const paintSum = () => {
       const got = totalOf(xs, occ);
