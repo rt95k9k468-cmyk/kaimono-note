@@ -509,6 +509,7 @@ button, [role="tab"] {
   grid-template-columns: repeat(7, 1fr);
 }
 .sheet .chip-row.js-days .chip, .note-pop.is-form .chip-row.js-days .chip { padding: 0; justify-content: center; min-width: 0; }
+.js-repeat > .chip-row > .chip { flex: 1 0 auto; justify-content: center; padding-inline: 4px; }   /* 六つで一段（「完了後」だけ次の段に落とさない） */
 
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 2px; }
 

@@ -2800,7 +2800,7 @@
   }
   /** 仕事だけで絞っているなら、仕事の用事だけ（今日・週・月の面で同じ一つ）。 */
   const mineT = (t) => !workOnly || t.side === "work";
-  const doneOn = (t, d) => (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
+  const doneOn = (t, d) => mineT(t) && (t.done || t.archived) && (t.due || KN.util.dayKey(new Date(t.doneAt || 0))) === d;   // 日付なしは押した日
   const weekFace = () => oneDay() && face === "week";
   /* 週の面を左右に並べる幅（docs/desk.md の段4。screens.css の「幅の広い画面」の 1200px と同じ数）。またいだら組み直す。 */
   const WEEK_TWO = window.matchMedia("(min-width: 1200px)");
@@ -3046,6 +3046,7 @@
       if (e.target.closest(".wk-work")) {
         haptic();
         workOnly = !workOnly;
+        restLeft = 0;   // 絞ってまだのものが減っても、済ませたのではない（祝う一枚を咲かせない）
         try { if (workOnly) localStorage.setItem(WORK_KEY, "1"); else localStorage.removeItem(WORK_KEY); } catch (_) {}
         render();
         return;
@@ -5021,12 +5022,15 @@
     if (nowEl) list.append(nowEl);
     const cells = new Map(KN.tlLayout.lanes(at.map((x) => ({ ...x, untilMin: Math.max(x.untilMin, x.atMin + BLOCK_MIN), known: true }))).map((c) => [c.id, c]));
     const role = (k) => (k === T.live ? "live" : k === T.next ? "next" : T.stars.includes(k) ? "star" : "");   // 升の面と同じ役の色
+    const line = 19.5 * (+document.documentElement.style.getPropertyValue("--fs-k") || 1);   // 二行からの題の一行（css の .is-deep と同じ）
     [...at].sort((a, b) => a.atMin - b.atMin).forEach((x) => {
       const li = tileAt(x.id, role(x.id)), c = cells.get(x.id), h = Math.min(to - x.atMin, Math.max(BLOCK_MIN, x.untilMin - x.atMin)) - 2;
       li.querySelectorAll(":scope > .tl-subs, .tl-run").forEach((e) => e.remove());   // 過ぎた長さは いまの線が言う。手順は紙で（下へ開くと、用事から離れる）
       li.classList.add("is-at");
       if (c.of > 1) li.classList.add("is-thin");
-      li.style.cssText += `;--at:${x.atMin - from};--h:${h};--lane:${c.lane};--of:${c.of}`;
+      const n = Math.floor((Math.max(h - 16, 26) - 3) / line);   // 丈に入る題の行数。長い題は、時刻の行より先に続きを見せる（時刻は左の目盛りが言う）
+      li.classList.toggle("is-deep", n > 1);
+      li.style.cssText += `;--at:${x.atMin - from};--h:${h};--lane:${c.lane};--of:${c.of};--n:${Math.max(1, n)}`;
       list.append(li);
     });
     [...T.order, ...T.prev, ...T.loose, ...T.last].filter((k) => !on.has(k)).forEach((k) => put(tileAt(k, role(k))));
@@ -5934,8 +5938,8 @@
   /** 題の横に並ぶ絵（終日の一行・週の帯）。頭の一字は題の続きに読めるので、引けない題は予定の絵。 */
   function lineArt(t) { return silOf(t) || t.icon ? tlMark(t) : icon("calendar"); }
 
-  /** 狭い升の題は文節で折る（「保険の書類を出／す」と一字だけ落とさない）。折り目は「を」のあとと、かなから漢字・カナ・英数へ移る所（「お風呂」「りんご狩り」の中では折らない）。 */
-  const foldTitle = (s) => KN.util.phrases(s).map((x, i) => html`${i ? KN.util.raw("<wbr>") : ""}${x}`);
+  /* 狭い升の題は文節で折る（「保険の書類を出／す」と一字だけ落とさない）。折り目は「を」のあとと、かなから漢字・カナ・英数へ移る所（「お風呂」「りんご狩り」の中では折らない）。 */
+  const { foldTitle } = KN.util;
 
   /** 読み上げの名に足す一言（画面では色と形だけが言うこと）。 */
   const spoken = (cls, role) => html`<span class="sr-only">、${[/(^| )is-ev( |$)/.test(cls) ? "予定" : "やること", role === "star" && "大事", role === "next" && "次"].filter(Boolean).join("、")}</span>`;

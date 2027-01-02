@@ -78,6 +78,13 @@ const DAY = "2026-10-28";
   await page.clock.setFixedTime(new Date(2026, 9, 28, 22, 20));
   await enter();
 
+  /* 「仕事」で絞った姿は、済ませた印も「すべて完了」も仕事だけで見る。 */
+  const work = async () => { await page.click("#screen-todo .wk-work"); await page.waitForTimeout(350); return read(); };
+  r = await work();
+  c.check("仕事の無い日に「仕事」で絞っても、印も一枚も出ない", !r.rest && !r.done, JSON.stringify(r));
+  r = await work();
+  c.check("絞りを解けば元どおり（咲かない）", r.rest && r.done === 3 && !r.fresh, JSON.stringify(r));
+
   /* 印を開いて一件戻す → 一枚は消えて升が戻る。その升を済ませる → 一枚が咲いて、輪が一度。 */
   await page.click("#screen-todo .tl-marks");
   await page.waitForSelector("#screen-todo .tl-done-row", { timeout: 5000 });
@@ -85,6 +92,11 @@ const DAY = "2026-10-28";
   await page.waitForFunction((id) => !!document.querySelector(`#screen-todo .tl-list > .tl-row[data-todo-id="${id}"]`), ids.c, { timeout: 5000 });
   r = await read();
   c.check("一件戻すと一枚は消え、板にまだの升", !r.rest && r.rows === 1 && !r.tl, JSON.stringify(r));
+  await page.evaluate((id) => KN.store.update((s) => { s.todos.find((t) => t.id === id).side = "work"; }), ids.a);
+  r = await work();
+  c.check("まだのものが仕事でなければ、仕事はみな済み。絞っただけでは咲かない", r.rest && r.done === 1 && !r.fresh, JSON.stringify(r));
+  r = await work();
+  c.check("解けば、まだの升が戻る", !r.rest && r.rows === 1, JSON.stringify(r));
   await page.evaluate(() => { window.__burst = 0; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains("kn-burst")) window.__burst++; }))).observe(document.body, { childList: true }); });
   await page.click(`#screen-todo .tl-list > .tl-row[data-todo-id="${ids.c}"] button.check`);
   await page.waitForFunction(() => !!document.querySelector("#screen-todo .tl-list > .tl-rest"), null, { timeout: 5000 });

@@ -498,12 +498,14 @@
     return id;
   }
 
+  /** お礼・お返しの品の名（書いていなければ ""。きっかけの名は題にもうある）。 */
+  const goodsOf = (s) => (s.giftIds || [s.giftId]).map((i) => (L().get("gifts", i) || {}).item).filter(Boolean).join("・");
   /** 状態の丸薬 [字, 色]（責めない言い方）。無ければ null。 */
   /* 朱は要ることだけ（REDESIGN-2 2節の2）：期限14日以内・過ぎた・予約まだ。準備の日は紙だけ（all）。 */
   function stOf(s, done, today, all) {
     const lead = s.startDate < s.date, open = !s.hidden && s.startDate <= today;
     if (done) return ["完了", "done"];
-    if (s.giftId) return [`${s.title} ${md(s.dueDate || s.date)}まで`, F().near(s.dueDate || s.date, today)];
+    if (s.giftId) { const what = goodsOf(s); return what ? [what, "none"] : null; }   // 期限は、左の日付の塊か紙の頭が言う
     if (R().isCare(s.cardId)) return s.booked ? [s.bookedOn ? `予約 ${md(s.bookedOn)}` : "予約済み", "none"] : open ? ["未予約", "due"] : null;
     return !all || !lead ? null : open ? ["準備中", "none"] : [`準備 ${md(s.hidden && s.snoozeUntil || s.startDate)}〜`, "none"];
   }
@@ -512,7 +514,7 @@
   function planHead(s, date, title, st) {
     const today = KN.util.todayKey(), n = date ? Math.round((Date.parse(date) - Date.parse(today)) / 864e5) : null, w = date && new Date(date + "T00:00:00Z"), k = F().kind(s);
     const far = n > 330;   // 一年近く先は年から（月日と「あと◯日」だけでは、いつのことか読めない）
-    const line = [w && `${far ? `${w.getUTCFullYear()}年` : ""}${w.getUTCMonth() + 1}月${s.approx ? "" : `${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`}`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && !far ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
+    const line = [w && `${far ? `${w.getUTCFullYear()}年` : ""}${w.getUTCMonth() + 1}月${s.approx ? "" : `${w.getUTCDate()}日（${"日月火水木金土"[w.getUTCDay()]}）`}${s.giftId ? "まで" : ""}`, n === 0 ? "今日" : n === 1 ? "明日" : n > 1 && !far ? `あと${n}日` : "", st && !R().isCare(s.cardId) && st[0]].filter(Boolean).join("・");
     const hero = KN.ui.recHero({ ico: F().KIND[k][0], ink: "var(--c-text)", title, cap: line });
     hero.dataset.k = k;
     hero.querySelector(".hero-node").innerHTML = String(F().pic(F().picOf(s)));
@@ -1234,7 +1236,7 @@
         .map((b) => [b.date, () => planRow(b, X.t, X.fo, { me: X.me })])]
       .sort((a, b) => String(a[0] || "9").localeCompare(String(b[0] || "9")));
     if (!xs.length) return null;
-    const make = (l) => F().years(l.map(([d, f]) => [d, f()]), X.t), sec = plainPart("今後の予定", make(xs.slice(0, max)));
+    const make = (l) => F().years(l.map(([d, f]) => [d, f()]), X.t, false, true), sec = plainPart("今後の予定", make(xs.slice(0, max)));
     sec.classList.add("sc-ahead");
     if (xs.length > max) sec.append(KN.socialHome.fold("", `ほか${xs.length - max}件`, () => make(xs.slice(max))));
     return sec;
@@ -1255,7 +1257,7 @@
     /* 亡くなった人は誕生日・年齢の代わりに 命日（年）・次の年忌（日）。 */
     const dd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.deathDate || ""), mem = dd && V.memorials(p.deathDate).find((x) => x.date >= t);
     const life = dd ? [["命日", `${+dd[2]}/${+dd[3]}`, `${dd[1]}年`], ["年忌", mem && (mem.nth === 1 ? "一周忌" : `${mem.nth}回忌`), mem && KN.util.formatDay(mem.date)]]
-      : [["誕生日", b && b.md, b && (b.n ? `あと${b.n}日` : "今日")], ["年齢", age]];
+      : [["誕生日", b && b.md, b && (b.n > 1 ? `あと${b.n}日` : b.n ? "明日" : "今日")], ["年齢", age]];
     for (const [k, v, sub, go] of [...life, ["家", h && h.name, "", h && (() => openHouse(h.id))]]) {
       if (!v) continue;
       const f = document.createElement(go ? "button" : "div");

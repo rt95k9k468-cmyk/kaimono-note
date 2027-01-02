@@ -18,6 +18,9 @@
   /** 題を文節の切れ目で分ける（折る所。升の題と暦の札が分け合う）。 */
   const phrases = (s) => String(s || "").replace(/を(?=.)|[のにへとでがはも](?=[おご][一-龠])|[ぁ-ぉか-こさ-ぢつ-ん](?=[一-龠々ァ-ヶA-Za-z0-9])/g, "$&\u200b").split("\u200b");
 
+  /** 折り目に <wbr> を入れた題（css は word-break: keep-all と overflow-wrap: anywhere）。 */
+  const foldTitle = (s) => phrases(s).map((x, i) => html`${i ? raw("<wbr>") : ""}${x}`);
+
   function escapeHtml(v) {
     return String(v).replace(/[&<>"']/g, (c) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
@@ -979,7 +982,7 @@
 
   KN.util = {
     FOLDED, folded, inkOf, figure, figured,
-    raw, html, node, frag, escapeHtml, phrases,
+    raw, html, node, frag, escapeHtml, phrases, foldTitle,
     uid, clamp, debounce,
     yen, yenFine, parseNum,
     today, nearYear, formatDate, formatStamp, relativeDate, foldKana, foldRuns, hasWord, wordAt,

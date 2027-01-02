@@ -175,6 +175,8 @@ TABLE.forEach(([text, title, rep, every]) => {
   await page.waitForTimeout(300);
   const labels = await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].map((b) => b.textContent.trim()));
   t.check("くりかえしに「完了後」がある", labels.includes("完了後"), labels.join(","));
+  const tops = await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].map((b) => Math.round(b.getBoundingClientRect().top)));
+  t.check("六つの札は一段に収まる（「完了後」だけ落ちない）", tops.length === 6 && new Set(tops).size === 1, tops.join(","));
   /* 紙・小窓の札の列は折り返すだけで、送る器にしない（素の .chip-row の overflow-y: hidden が残ると
      visible の横は auto になり、曜日の列が指の的のぶん横へ送れた。2026年12月の精読） */
   await page.evaluate(() => [...document.querySelectorAll(".js-repeat button")].find((b) => b.textContent.trim() === "毎週").click());

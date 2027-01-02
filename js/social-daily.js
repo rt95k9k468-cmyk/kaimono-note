@@ -172,7 +172,7 @@
       const s = b.s, many = b.items.length > 1, { text, tag } = many ? { text: S().bundleSay(b).title, tag: S().bundleSay(b).sub } : S().sayOf(s);
       const li = node(html`
         <li class="sd-row" data-key="${s.key}">
-          <button type="button" class="sd-hit">${on(b) ? html`<time class="sd-d" datetime="${on(b)}">${md(on(b))}</time>` : ""}<span class="sd-t">${text}</span>${tag ? html`<span class="sd-tag">${tag}</span>` : ""}</button>
+          <button type="button" class="sd-hit">${on(b) ? html`<time class="sd-d" datetime="${on(b)}">${md(on(b))}</time>` : ""}${said(text, tag)}</button>
           <button type="button" class="check js-done" aria-label="${text} を完了にする">${icon("check")}</button>
         </li>`);
       li.querySelector(".sd-hit").addEventListener("click", () => S().openPlan(b));
@@ -185,11 +185,14 @@
     return sec;
   }
 
+  /** 行の字：題と、その下に副（広い列でも横に並べない——一行の行と二行の行が混ざる）。どちらも文節で折る。続柄で出すときは折る前に差し替える（折り目で名が切れると、見張りが見つけられない）。 */
+  const said = (text, tag) => { const f = (x) => KN.util.foldTitle(KN.socialFace.maskText(x)); return html`<span class="sd-t">${f(text)}</span>${tag ? html`<span class="sd-tag">${f(tag)}</span>` : ""}`; };
+
   /** 準備の一行：その準備の日（過ぎた日は言わない）・すること・行事の名（色は付けない）。 */
   function prepRow(g) {
     const li = node(html`
       <li class="sd-row" data-prep="${g.items[0].s.key}">
-        <button type="button" class="sd-hit">${g.day < KN.util.todayKey() ? "" : html`<time class="sd-d" datetime="${g.day}">${md(g.day)}</time>`}<span class="sd-t">${g.text}</span><span class="sd-tag">${prepOwner(g).join("・")}</span></button>
+        <button type="button" class="sd-hit">${g.day < KN.util.todayKey() ? "" : html`<time class="sd-d" datetime="${g.day}">${md(g.day)}</time>`}${said(g.text, prepOwner(g).join("・"))}</button>
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => openPrep(g));
     KN.ui.rowMenu(li, () => prepMenu(g));
@@ -200,7 +203,7 @@
   function ownRow({ x, y }, date) {
     const li = node(html`
       <li class="sd-row" data-own="${x.kind}">
-        <button type="button" class="sd-hit"><time class="sd-d" datetime="${date}">${md(date)}</time><span class="sd-t">${y.title}</span>${y.sub ? html`<span class="sd-tag">${y.sub}</span>` : ""}</button>
+        <button type="button" class="sd-hit"><time class="sd-d" datetime="${date}">${md(date)}</time>${said(y.title, y.sub)}</button>
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => G().openOf(x));
     KN.ui.rowMenu(li, () => KN.socialMenus.fact(x, li));

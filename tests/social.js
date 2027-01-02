@@ -852,6 +852,8 @@ part("贈り物", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("§5.2 1961年生まれの古希：満 2031／数え 2030", c.koki.join(",") === "2031,2030", c.koki.join(","));
   t.check("満年齢は誕生日の前日に一つ加わる（2/29 生まれは平年の 2/28）",
     c.eve.join(",") === "5,6,6" && c.leap.join(",") === "22,23", c.eve.join(",") + " " + c.leap.join(","));
+  const seen = await page.evaluate(() => { const a = (birthDate, on) => KN.social.ageText({ birthDate }, on); return [a("2020-04-02", "2026-04-01"), a("2020-04-02", "2026-04-02"), a("2004-02-29", "2027-02-27"), a("2004-02-29", "2027-02-28"), a("2026-12-08", "2026-12-08")].join(); });
+  t.check("見せる歳は誕生日の当日に上がる（数え方は前日のまま。2/29 は平年の 2/28）", seen === "5歳,6歳,22歳,23歳,0か月", seen);
   t.check("数え年・学年の境目（04-01 生まれは一つ上）", c.kz === 3 && c.grade.join(",") === "2,1", `${c.kz} ${c.grade.join(",")}`);
   t.check("表示：2か月・1歳2か月・7歳・1歳児・小2・高1・年だけ分からない人は年齢なし",
     c.text.join(",") === "2か月,1歳2か月,7歳,1歳児,小2,高1,,05-05", c.text.join(","));
@@ -1665,7 +1667,7 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.evaluate(() => KN.screens.social.openPerson(KN.store.social.list("people").find((p) => p.displayName === "十日後の誕生日さん").id));
   await calm(page);
   const pu = await rowsIn(page, '.sc-part[aria-label="今後の予定"]'), pr = await rowsIn(page, '.sc-part[aria-label="記録"]');
-  t.check("人の頁：これから（お礼・その人の行事。名は書かない）と記録（もらった物）", pu.join() === "2026-12-06>お礼（お土産）||お礼 12/6まで,2026-12-18>誕生日||" && pr.length === 1 && /^2026-12-03>試験の品\|/.test(pr[0]), JSON.stringify([pu, pr]));
+  t.check("人の頁：これから（お礼・その人の行事。名は書かない）と記録（もらった物）", pu.join() === "2026-12-06>お礼（お土産）||試験の品,2026-12-18>誕生日||" && pr.length === 1 && /^2026-12-03>試験の品\|/.test(pr[0]), JSON.stringify([pu, pr]));
   await goFace(page, "home");
 
   /* カレンダー：予定の見出しの「カレンダー」で盤に。マスにその日の名（過ぎたものは薄く。数字の太さも social のものだけで）、下に選んだ日の行。選んだ日は＋が引き継ぐ。 */
@@ -1735,14 +1737,15 @@ part("提案", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const place = () => page.evaluate(() => {
     const c = document.querySelector("#screen-todo .day-slide:not(.is-peek) .sd-card"), s = c.closest(".day-slide"), f = s.querySelector(".tk-facing"), R = (e) => e.getBoundingClientRect();
     const off = [...c.querySelectorAll(".sd-hit")].map((h) => { const k = [...h.children].map(R); return Math.abs((Math.min(...k.map((x) => x.top)) + Math.max(...k.map((x) => x.bottom)) - R(h).top - R(h).bottom) / 2); });
-    return { l: Math.round(R(c).left), r: Math.round(innerWidth - R(c).right), off: Math.round(Math.max(...off)), over: s.scrollWidth - s.clientWidth, page: f && f.contains(c) ? Math.round(R(f).width) : 0 };
+    const one = [...c.querySelectorAll(".sd-hit")].filter((h) => h.querySelector(".sd-tag") && R(h.querySelector(".sd-tag")).top < R(h.querySelector(".sd-t")).bottom - 2).length;   // 題と副が横に並んだ行
+    return { one, l: Math.round(R(c).left), r: Math.round(innerWidth - R(c).right), off: Math.round(Math.max(...off)), over: s.scrollWidth - s.clientWidth, page: f && f.contains(c) ? Math.round(R(f).width) : 0 };
   });
   const seat = page.viewportSize(), phone = await place();
-  t.check("電話の札は端から端まで・字は行の真ん中", phone.l === 0 && phone.r === 0 && phone.off <= 2, JSON.stringify(phone));
+  t.check("電話の札は端から端まで・字は行の真ん中", phone.l === 0 && phone.r === 0 && phone.off <= 2 && !phone.one, JSON.stringify(phone));
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.waitForFunction(() => document.querySelector("#screen-todo .day-slide:not(.is-peek) .tk-facing"), null, { timeout: 4000 }).catch(() => {}); await calm(page);
   const pad = await place();
-  t.check("iPad の縦の見開き：札は右の頁の中で、頁の幅を取らない", pad.page > 260 && pad.over === 0, JSON.stringify(pad));
+  t.check("iPad の縦の見開き：札は右の頁の中で、頁の幅を取らない。どの行も副は題の下", pad.page > 260 && pad.over === 0 && !pad.one, JSON.stringify(pad));
   await page.setViewportSize(seat); await calm(page);
   await page.click("#screen-todo .day-slide:not(.is-peek) .tl-row.is-social .tl-open"); await calm(page);
   const dp = await page.evaluate(() => [document.querySelector(".sheet .sheet-title").textContent, document.querySelector(".sheet .js-sum").value].join("|"));
@@ -1994,6 +1997,15 @@ part("記録", { at: [2026, 12, 8] }, async ({ page, t }) => {
   await page.fill(".sheet .js-name", "試験の記念日"); await page.fill(".sheet .js-date", "2020/12/20"); await save(page);
   const av = await rowsIn(page, ".sc-annivs"); await goFace(page, "home");
   t.check("わが家の頁に記念日。足すと「これから」にも出る（何年目）", av.some((x) => /^試験の記念日\|.*6年目\|/.test(x)) && (await rowsIn(page, ".sc-plans")).includes("2026-12-20>試験の記念日|6年目|"), JSON.stringify(av));
+  /* 一語（もらった）のあとの名が次の段へ落ちても、一字目が切れない（.sc-tag は左の 1em を切る）。会っただけの行は一段。 */
+  await page.evaluate(() => { const L = KN.store.social, p = L.add("people", { displayName: "試験のとても長い名前の人" }), d = KN.util.todayKey();
+    L.add("gifts", { direction: "received", date: d, item: "試験の長い品", occasion: "お歳暮", personIds: [p.id], thanks: "done" }); L.add("interactions", { date: d, type: "meet", personIds: [p.id], planned: false }); });
+  await goFace(page, "log");
+  const lg = await page.evaluate(() => { const B = (n) => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
+    const xs = [...document.querySelectorAll("#screen-social .sc-log .sc-act-w + .sc-bit")].map((b) => { const g = b.closest(".sc-tag"), act = b.previousElementSibling; return { cut: B(b.lastChild).left < g.getBoundingClientRect().left + parseFloat(getComputedStyle(g).fontSize) - 0.5, down: B(b.lastChild).top > B(act).top + 8 }; });
+    const met = [...document.querySelectorAll("#screen-social .sc-log .sc-row")].find((r) => r.querySelector(".sc-row-text").textContent === "試験のとても長い名前の人と会った");
+    return { cut: xs.filter((x) => x.cut).length, down: xs.filter((x) => x.down).length, met: met && !met.querySelector(".sc-tag") }; });
+  t.check("記録の行：長い名が次の段へ落ちても一字目から読める・「◯◯と会った」だけの行に二段目は無い", !lg.cut && lg.down >= 1 && lg.met === true, JSON.stringify(lg));
 });
 
 part("子ども", { at: [2026, 12, 8] }, async ({ page, t }) => {

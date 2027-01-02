@@ -101,6 +101,11 @@ async function schedule(c) {
   await page.click('#screen-todo .tl-tile.is-at:has(.item-name) .check'); await rest(1600);
   const done = await page.evaluate(() => KN.store.get().todos.filter((t) => t.done).map((t) => t.title).join()), r4 = await look();
   c.check("スケジュール：丸で済ませると板から消える", done === "朝の会議" && !T(r4, "朝の会議").title, JSON.stringify([done, r4.tiles.map((x) => x.title)]));
+  /* 高さの余る塊では、長い題を入るだけの行で出す（低い塊は一行のまま）。字は塊の中に収まる。 */
+  await page.evaluate((day) => { for (const o of [{ title: "長い題は高さが余っていれば何行かに分けて出す", time: "15:00", minutes: 60 }, { title: "となりに並ぶ用事", time: "15:00", minutes: 60 }]) KN.store.addTodo({ due: day, ...o }); }, DAY); await rest(700);
+  const deep = await page.evaluate(() => { const li = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl-tile.is-at")], of = (t) => li.find((e) => e.textContent.includes(t)), n = of("長い題").querySelector(".item-name"), r = document.createRange(); r.selectNodeContents(n);
+    return { rows: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size, deep: of("長い題").matches(".is-deep"), low: of("電話を").matches(".is-deep"), in: n.getBoundingClientRect().bottom <= of("長い題").getBoundingClientRect().bottom }; });
+  c.check("スケジュール：高さの余る塊では長い題を二行から、低い塊は一行", deep.rows >= 2 && deep.deep && !deep.low && deep.in, JSON.stringify(deep));
   /* 週・月には釦が無く、「仕事」は動かない。読み直しても見方は残る。もう一度押すと升へ。 */
   await page.click('#screen-todo [data-face="week"]'); await rest();
   const wk = await page.evaluate(() => [!!document.querySelector("#screen-todo .wk-view"), Math.round(document.querySelector("#screen-todo .wk-work").getBoundingClientRect().left)]);

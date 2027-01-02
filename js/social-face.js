@@ -185,10 +185,11 @@
   const pill = (text, tone) => node(html`<span class="sc-pill" data-t="${tone || "none"}">${text}</span>`);
 
   /** 年をまたぐ日ごとの塊：今年でない日があれば年の見出しで分けて days()。日の無い行は終わりに一枚で。list は [日, li]（並べた順のまま）。
-      flat は塊にしない（記録の行は日を右の端に自分で言う）。 */
-  function years(list, today, flat) {
-    const w = box(node(html`<div class="sc-years"></div>`)), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), ys = groups(list.filter(ok), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4));
-    for (const [y, xs] of ys) w.append(...(solo ? [] : [head(y, today)]), flat ? plain(xs) : days(xs, today));
+      flat は塊にしない（記録の行は日を右の端に自分で言う）。ahead は先の予定：期限の過ぎたもの（並びの頭）は「去年」の下でなく、見出しなしでいちばん上に。 */
+  function years(list, today, flat, ahead) {
+    const w = box(node(html`<div class="sc-years"></div>`)), ok = ([d]) => /^\d{4}-\d\d-\d\d$/.test(d || ""), on = list.filter(ok), late = ahead ? on.filter(([d]) => d < today) : [],
+      ys = groups(on.slice(late.length), 4), solo = ys.length < 2 && (!ys.length || ys[0][0] === today.slice(0, 4)), put = (xs) => (flat ? plain(xs) : days(xs, today));
+    if (solo) { if (on.length) w.append(put(on)); } else { if (late.length) w.append(put(late)); for (const [y, xs] of ys) w.append(head(y, today), put(xs)); }
     const rest = list.filter((x) => !ok(x));
     if (rest.length) w.append(plain(rest));
     return w;

@@ -10,7 +10,9 @@ const { open, checker } = require("./lib");
 
 (async () => {
   const c = checker("dur-row");
-  const { browser, page, errors } = await open();
+  /* 時計は 14:20 に留める（9時台の頭に流すと、車輪が始めから 9:00 に居て「回す」が起きない）。 */
+  const noon = new Date(); noon.setHours(14, 20, 0, 0);
+  const { browser, page, errors } = await open({ before: async (cx, p) => { if (!process.env.KN_CLOCK) await p.clock.setFixedTime(noon); } });
 
   const openSheets = () => page.locator(".sheet.is-open");
   const rowText = (sel) => page.evaluate((s) => {

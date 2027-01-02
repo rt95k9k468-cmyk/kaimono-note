@@ -34,13 +34,6 @@
     if (!b || !o || on < birth) return null;
     return o.y - b.y - (on < addDays(sameDayIn(birth, o.y), -1) ? 1 : 0);
   }
-  /** 満の月齢（年齢と同じく前日に加わる）。 */
-  function monthsOn(birth, on) {
-    const b = parts(birth), o = parts(addDays(on, 1));
-    if (!b || !o || on < birth) return null;
-    const dim = new Date(Date.UTC(o.y, o.m, 0)).getUTCDate();
-    return (o.y - b.y) * 12 + (o.m - b.m) - (o.d < Math.min(b.d, dim) ? 1 : 0);
-  }
   /** 年度（4月はじまり）。 */
   const fiscalYear = (on) => { const o = parts(on); return o ? (o.m >= 4 ? o.y : o.y - 1) : null; };
   /** 小学校の入学年。04-01 生まれまでは生年＋6、04-02 からは＋7。 */
@@ -117,14 +110,16 @@
 
   /* ---------------- 人の表示 ---------------- */
 
+  /** 画面に見せる満の月齢：誕生日の当日に上がる（2/29 は平年なら 2/28。祝う日と同じ）。学齢・行事の計算は法律どおりの ageOn（前日に加わる）のまま。 */
+  function monthsSeen(birth, on) {
+    const b = parts(birth), o = parts(on);
+    if (!b || !o || on < birth) return null;
+    return (o.y - b.y) * 12 + (o.m - b.m) - (o.d < Math.min(b.d, new Date(Date.UTC(o.y, o.m, 0)).getUTCDate()) ? 1 : 0);
+  }
   /** 年齢の短い字（年が分からない・亡くなった人は ""）。3歳まではか月も。 */
   function ageText(p, on) {
-    if (!p || p.deathDate || !parts(p.birthDate)) return "";
-    const a = ageOn(p.birthDate, on);
-    if (a == null) return "";
-    if (a >= 3) return `${a}歳`;
-    const m = monthsOn(p.birthDate, on);
-    return a < 1 ? `${m}か月` : `${a}歳${m - a * 12}か月`;
+    const m = p && !p.deathDate ? monthsSeen(p.birthDate, on) : null, a = m == null ? null : Math.floor(m / 12);
+    return a == null ? "" : a >= 3 ? `${a}歳` : a < 1 ? `${m}か月` : `${a}歳${m - a * 12}か月`;
   }
   const CLASS = ["0歳児", "1歳児", "2歳児", "年少", "年中", "年長"];
   /** クラス・学年の短い字（保育のクラス年齢か、小1〜高3。外れは ""）。 */
@@ -987,7 +982,7 @@
         if (age === 18) marks.push("成人");
         shichigosan(p.birthDate, p.sex, bsOf(p, "shichigosan")).filter((x) => x.year === y).forEach((x) => marks.push(`七五三（${x.age}歳）`));
         longevity(p.birthDate, bsOf(p, "longevity")).filter((x) => x.year === y).forEach((x) => marks.push(x.name));
-        rows.push({ person: p, age, school, marks });
+        rows.push({ person: p, age: Math.floor(monthsSeen(p.birthDate, keyOf(y, 12, 31)) / 12), school, marks });
       }
       const memorial = [];
       for (const p of live.filter((q) => parts(q.deathDate))) {
@@ -1035,7 +1030,7 @@
   KN.social = {
     hider,
     GREETINGS, greetYear, greetingOf, withGreeting, addressCsv, timeline,
-    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, monthsOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
+    REGIONS, OCCASIONS, NAME_ON, WALLETS, parseDay, giftYear, bareName: bare, parseGift, parseGifts, giftBundleKey, CSV_COLUMNS, expenseOf, expenseSummary, giftsCsv, NOSHI_GIVE, RATE_PREFIX, rateKey, ratesOf, relationOf, actualsOf, checkOf, RETURN_RULES, RETURN_POLICIES, NOTICE_DAYS, STAGES, followOf, thanked, stageOf, nextStep, dueOf, parseBirth, addDays, ageOn, fiscalYear, entryYear, classAge, grade, kazoe, yearOfAge,
     shichigosan, memorials, longevity, nthWeekday, mothersDay, fathersDay, keiroDay,
     ageText, schoolText, monthDay, onYear, graph, kin, kinWords, kinNamed, relKey, lineup, surname, views, findPeople, nameKey, sameAs, samePairs, fuse,
   };

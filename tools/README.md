@@ -119,6 +119,6 @@ Safari 本体にこのページを開かせます。開いたとたんに「カ�
 - 二つ目の台：`RIG=8792 KNURL=http://localhost:8791/ node rig.js`（前の版を並べて撮る。c.py・q.py にも同じ `RIG=`）。
 - `tools/rig/t.sh 台本…`：試験を三本ずつ、要る行だけ。`tools/rig/snap.sh 台本…`：いまの姿の写しで裏に回す（回っているあいだも次の編集に入れる）。
   `tools/rig/ship-bg.sh 台本…`：コミット済みの姿だけを別の作業場から main へ流す（門が回るあいだも編集できる）。
-  文脈の五つ目は字の大きさ（`phone/light/0/14:20/xl`）。`python3 tools/rig/usage.py`：この会話で使った量。
+  文脈の五つ目は字の大きさ（`phone/light/0/14:20/xl`）、六つ目に `full` で使いこんだ量の架空の記録（`full.js`）。`python3 tools/rig/usage.py`：この会話で使った量。
 - `node tools/rig/look.js [比べる版]`：止まっている画面（席・設定の奥・紙）を前の版と画素で突き合わせる（約40秒）。**共通の css・js を触ったら一度。**
   試験は色や太さの巻き添えを通す。違う画面は `/tmp/kn-look/diff.png` に左右で並ぶ（撮るときに動きを無理に止めると、よその層の切れ端が混ざる）。

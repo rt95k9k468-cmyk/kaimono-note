@@ -141,11 +141,11 @@
     KN.ui.rowMenu(li, () => (todo ? KN.screens.todo.rowMenu(x.id, li) : KN.socialMenus.fact(x, li)));
     return o && o.go ? li : KN.keep.copy(li, x);
   }
-  /** 記録の一行：左に相手の顔（人の頁と相手の無いものは種類の絵）、題、副は 絵と一語（もらった・会った…。題が言えば絵だけ）から、右に額と日。go は押した先。 */
+  /** 記録の一行：左に相手の顔（人の頁と相手の無いものは種類の絵）、題、副は 絵と一語（もらった・会った…。題が言えば絵だけ。続く字も無ければ副は出さない）から、右に額と日。go は押した先。 */
   function recRow(x, X, { go, day } = {}) {
     const y = say(x, X), face = !X.me && faceOf(y.ps.length ? y.ps : [y.home].filter(Boolean), X), pic = F().pic(y.ico || F().picOf({ anniv: "anniv.wedding", death: "event.death" }[x.kind] || `event.${x.rec.kind}`));
     const act = y.act && !y.title.includes(y.act) ? html`<b>${y.act}</b>` : "";
-    return F().row({ lead: face || F().ped(y.k, 40, y.art || String(pic)), title: y.title, sub: face || act || y.sub ? html`<span class="sc-act-w">${face ? pic : ""}${act}</span> ${F().bits(y.sub)}` : "",
+    return F().row({ lead: face || F().ped(y.k, 40, y.art || String(pic)), title: y.title, sub: act || y.sub ? html`<span class="sc-act-w">${face ? pic : ""}${act}</span> ${F().bits(y.sub)}` : "",
       pill: y.pill, end: F().side(y.amt, day !== false && x.date), go: go || (() => openOf(x)), cls: "is-rec", attrs: { kind: x.kind, id: x.id, date: x.date || "", ...(x.kind === "gift" ? { dir: x.rec.direction } : {}) } });
   }
 
@@ -183,9 +183,11 @@
       });
       if (!secs.length) secs.push(node(html`<section class="sc-part"><h3 class="sc-wk-h is-year"></h3><p class="sc-none">見つかりませんでした</p></section>`));
       const h = secs[0].querySelector(".sc-wk-h"), n = Object.values(f).filter(Boolean).length;
-      if (dir === "received" || dir === "given") { const b = node(html`<button type="button" class="sc-h-link js-total">合計${icon("chevron")}</button>`); b.addEventListener("click", () => S().toFace("expense")); h.append(b); }
+      const ends = node(html`<span class="sc-h-ends"></span>`);   // 特大の字で入りきらなければ、三つとも次の段へ
+      if (dir === "received" || dir === "given") { const b = node(html`<button type="button" class="sc-h-link js-total">合計${icon("chevron")}</button>`); b.addEventListener("click", () => S().toFace("expense")); ends.append(b); }
       btn.firstChild.data = `絞り込み${n ? ` ${n}` : ""}`;
-      h.append(turn(), btn);
+      ends.append(turn(), btn);
+      h.append(ends);
       h.after(box);
       if (list.length > shown) {
         const d = node(html`<div class="sc-pad"><button type="button" class="btn btn-soft js-older">${old() ? "次" : "以前"}の記録を表示</button></div>`);
