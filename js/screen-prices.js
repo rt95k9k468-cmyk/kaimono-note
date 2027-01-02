@@ -132,11 +132,12 @@
   }
 
   function renderBody() {
-    els.body.innerHTML = "";
+    /* 外で組み、いまの一覧の違う物だけを差し替える（js/keep.js）。 */
+    const put = (...xs) => KN.keep.kids(els.body, xs);
     const all = store.get().products;
 
     if (!all.length) {
-      els.body.append(node(html`
+      put(node(html`
         <div class="empty">
           <div class="empty-art">${KN.util.raw(KN.emptyArt.priceTag)}</div>
           <h2 class="empty-title">商品はありません</h2>
@@ -175,7 +176,7 @@
     const archived = shown.filter((p) => p.archived);
 
     if (!matched.length && !archived.length) {
-      els.body.append(node(html`
+      put(node(html`
         <p class="empty is-quiet">
           見つかりませんでした
         </p>
@@ -183,6 +184,7 @@
       return;
     }
 
+    const parts = [];
     if (matched.length) {
       /* カテゴリごとに、別々の入れ物に分けます。見出しは付けません——
          買うものの画面と同じで、どの仲間かはカードの左端の色が言います。
@@ -198,21 +200,22 @@
       /* 買うものと同じ棚のカードと棚の名前・品数（docs/redesign.md R5）。 */
       groups.forEach((rows, key) => {
         const cat = store.getCategory(key);
-        const group = node(html`
-          <section class="cat-group is-run" style="--cat:${store.catInk(cat && cat.color)}">
+        const group = KN.keep.boxes(node(html`
+          <section class="cat-group is-run" data-key="${key}" style="--cat:${store.catInk(cat && cat.color)}">
             ${cat ? html`<h3 class="shelf-head">${cat.name}</h3>` : ""}
             <div class="product-list"></div>
           </section>
-        `);
+        `), ".product-list");
         const listEl = group.querySelector(".product-list");
-        if (cat) KN.ui.pressMenu(group.querySelector(".shelf-head"), () => shelfMenu(cat));
+        if (cat) KN.ui.pressMenu(KN.keep.row(group.querySelector(".shelf-head"), cat), () => shelfMenu(cat));
         rows.forEach((p) => listEl.append(productCard(p)));
         wireReorder(listEl, key);
-        els.body.append(group);
+        parts.push(group);
       });
     }
 
-    if (archived.length) els.body.append(archiveSection(archived));
+    if (archived.length) parts.push(archiveSection(archived));
+    put(...parts);
   }
 
   /* 長押しで持ち上げて、同じカテゴリの中で場所を入れ替えます。
@@ -281,12 +284,12 @@
       section.querySelector(".js-body").append(box);
     }
 
-    section.querySelector(".js-toggle").addEventListener("click", () => {
+    KN.keep.row(section.querySelector(".js-toggle")).addEventListener("click", () => {
       KN.motion.fire("select");
       store.update((s) => { s.settings.showArchived = !open; });
     });
 
-    return section;
+    return KN.keep.boxes(section, ".js-body, .product-list");
   }
 
   /** The item on the shopping list for this product, if it is on it. */
@@ -383,7 +386,7 @@
     });
     /* 右クリックと、持ち上げて動かさない指（onStill）。 */
     KN.ui.rowMenu(wrap, () => menuOf(product));
-    return wrap;
+    return KN.keep.row(wrap, product);
   }
 
   /** Put this product on the shopping list, or take it off. */

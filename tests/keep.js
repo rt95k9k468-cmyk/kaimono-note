@@ -6,7 +6,8 @@ const { open, checker, toShop } = require("./lib.js");
 
 (async () => {
   const t = checker("keep");
-  const { browser, page, errors } = await open({ touch: true, timezoneId: "Asia/Tokyo" });
+  /* 時計の字だけ止める（タイマーは進む）：分が替わると「空き◯分」の一行は替わってよいので、数えるあいだに替わらせない。 */
+  const { browser, page, errors } = await open({ touch: true, timezoneId: "Asia/Tokyo", before: (_, p) => p.clock.setFixedTime(new Date("2026-12-08T14:20:00+09:00")) });
   const settled = () => page.waitForTimeout(900);
 
   /* ---- 1 見比べの決まり ---- */
@@ -98,7 +99,7 @@ const { open, checker, toShop } = require("./lib.js");
   });
   await settled();
 
-  const seats = ["todo", "list", "social", "archive", "diet", "notes"];
+  const seats = ["todo", "list", "prices", "social", "archive", "diet", "notes"];
   const show = async (s) => { await page.evaluate((s) => KN.app.showScreen(s), s); await page.waitForFunction((s) => KN.app.activeScreen() === s, s); await settled(); };
   const mark = (s) => page.evaluate((s) => { window.__w = [...document.getElementById(`screen-${s}`).querySelectorAll("*")]; }, s);
   /** 居た物のうち、同じ物のまま居る割合（％）と、外れた物の名。 */

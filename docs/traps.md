@@ -37,6 +37,8 @@
 - **store を書いたあとに自分で `render()` を呼ばない。** 出ている画面は app.js の subscribe が組み直すので、
   呼ぶと二度組む（daily で 約100ms）。出ていない画面だけ自分で。（motion の「押した一拍を軽く」）
   探すのは `SWEEP=1 node tests/heavy-pace.js`——押せるもの全部を押して、二度組んだ手と遅い手を並べる。
+- **描き直しで、変わらない物は前の物のまま残る**（`js/keep.js`）。行に手を付けたら `KN.keep.row`（写しは `copy`）で、手が持つ記録を
+  全部名乗る。並ぶ器には `data-key`。組んだ要素を変数に取っておかない（捨てられた側を指す）。（motion の「変わらない物は残す」）
 - **測るのは書く前に、まとめて。** class や style を書いたあとに `getBoundingClientRect`・`offsetWidth`・
   `getComputedStyle`・`scrollTop` を読むと、その場で並べ直してから答える。行ごとに測って書くと行の数だけ
   並べ直す。（motion の「押した一拍を軽く」）
