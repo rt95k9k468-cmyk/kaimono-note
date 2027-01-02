@@ -180,12 +180,67 @@
       if (slow.size > 200) slow.delete(slow.keys().next().value);
     })).observe({ type: "event", durationThreshold: 104, buffered: true });
   } catch (_) { /* 測れない端末 */ }
-  /** 触った感じの一行：遅かった一押し（遅い順に三つ）と、裏から届いた変更を待たせた回数（app.js の waits）。 */
-  function touchLine() {
-    const w = KN.app && KN.app.waits, a = [...slow.values()].sort((x, y) => y[0] - x[0]);
+
+  /* ---------------- 手ざわりを、アプリが測る ----------------
+     送りと動きの途切れ・押しても返事の無かった一押し・鍵盤のあとのずれ。**この起動のあいだだけ、数と席の名だけ**を持つ
+     （保存しない・何を押したかは残さない）。読み方は docs/iphone-check.md の「貼るだけ」。 */
+  const LATE = 34;       // コマの間がこれより空いたら途切れ（省電力の 30コマ/秒 は数えない）
+  const meter = { roll: { n: 0, late: 0, max: 0, at: "" }, move: { n: 0, late: 0, max: 0, at: "" }, dead: [], off: 0 };
+  const seatNow = () => document.documentElement.dataset.screen || "?";
+  {
+    let run = null;      // 数えている一続き：{ m, until, last }
+    const step = (now) => {
+      const r = run;
+      if (!r) return;
+      if (document.hidden) { run = null; return; }
+      if (r.last) {
+        const gap = now - r.last;
+        r.m.n++;
+        if (gap > LATE) { r.m.late++; if (gap > r.m.max) { r.m.max = gap; r.m.at = seatNow(); } }
+      }
+      r.last = now;
+      if (now > r.until) run = null; else requestAnimationFrame(step);
+    };
+    /** kind（roll … 送り・move … 押したあとの動き）を ms のあいだ数える。続けば延ばす。送りが勝つ。 */
+    const count = (kind, ms) => {
+      const until = performance.now() + ms, m = meter[kind];
+      if (run) { run.until = Math.max(run.until, until); if (kind === "roll") run.m = m; return; }
+      run = { m, until, last: 0 };
+      requestAnimationFrame(step);
+    };
+    const on = (names, fn) => names.split(" ").forEach((k) => window.addEventListener(k, (e) => { try { fn(e, performance.now()); } catch (_) { /* 測るだけ */ } }, { capture: true, passive: true }));
+    let rolled = -1e9;
+    on("scroll", (_, t) => { rolled = t; count("roll", 120); });
+    /* 押した拍の仕事そのもの（100ms超 の行）は入れない：絵が出た次のコマから。 */
+    on("click", (e) => { if (press(e)) tap = null; requestAnimationFrame(() => requestAnimationFrame(() => count("move", 450))); });
+    /* 釦を短く押して離したのに、どの釦にも click が来ない（純正なら必ず効く一押し）。送りを止めるための一押しと、手つきが受け取った指は数えない。 */
+    let tap = null;
+    const press = (e) => e.target.closest && e.target.closest("button, a[href], summary, [role=button]");
+    on("pointerdown", (e, t) => {
+      const b = e.isPrimary && e.pointerType === "touch" && press(e);
+      tap = b && !b.disabled && t - rolled > 250 ? { x: e.clientX, y: e.clientY, t, end: null } : null;
+    });
+    on("pointermove", (e) => { if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null; });
+    on("pointercancel", () => { tap = null; });
+    on("touchend", (e) => { if (tap) tap.end = e; });
+    on("pointerup", (_, t) => {
+      const me = tap;
+      if (me && t - me.t < 350) setTimeout(() => { if (tap === me && !(me.end && me.end.defaultPrevented)) { meter.dead.push(seatNow()); tap = null; } }, 700);
+    });
+    /* 鍵盤をしまったあとも、画面がずれたまま。 */
+    on("focusout", () => setTimeout(() => {
+      const a = document.activeElement, v = window.visualViewport;
+      if (!(a && a.matches("input, textarea, [contenteditable]")) && (window.scrollY > 1 || (v && v.scale === 1 && v.offsetTop > 1))) meter.off++;
+    }, 900));
+  }
+  /** 触った感じの二行：遅かった一押し（遅い順に三つ）・返事の無かった一押し・待たせた回数（app.js の waits）と、途切れ。 */
+  function touchLines() {
+    const w = KN.app && KN.app.waits, a = [...slow.values()].sort((x, y) => y[0] - x[0]), d = meter.dead;
     const all = performance.eventCounts ? performance.eventCounts.get("click") || 0 : "?";
-    return `操作 | タップ ${all}回 | 100ms超 ${a.length}回${a.length ? `（${a.slice(0, 3).map(([ms, at]) => `${at} ${Math.round(ms)}ms`).join("・")}）` : ""}`
-      + (w ? ` | 表示の待機 ${w.n}回${w.n ? `（最長 ${w.max}ms）` : ""}` : "");
+    const gaps = (m) => `${m.n}コマ中 遅延 ${m.late}${m.late ? `（最長 ${m.at} ${Math.round(m.max)}ms）` : ""}`;
+    return [`操作 | タップ ${all}回 | 100ms超 ${a.length}回${a.length ? `（${a.slice(0, 3).map(([ms, at]) => `${at} ${Math.round(ms)}ms`).join("・")}）` : ""}`
+      + ` | 反応なし ${d.length}回${d.length ? `（${[...new Set(d)].join("・")}）` : ""}` + (w ? ` | 表示の待機 ${w.n}回${w.n ? `（最長 ${w.max}ms）` : ""}` : ""),
+      `描画 | スクロール ${gaps(meter.roll)} | 操作後 ${gaps(meter.move)} | 画面のずれ ${meter.off}回`].join("\n");
   }
 
   /** app.js の boot() の終わりで一度。 */
@@ -290,7 +345,7 @@
       }
     } catch (_) { /* 測れない */ }
     let hand = "";
-    try { hand = touchLine(); } catch (_) { /* 測れない */ }
+    try { hand = touchLines(); } catch (_) { /* 測れない */ }
     return [head, dbx, size, parts, room, snapLine, ...rows, hand, keys && `キーボード | ${keys}`].filter(Boolean).join("\n");
   }
 

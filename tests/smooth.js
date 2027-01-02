@@ -12,6 +12,7 @@
    - 円の書式は前と同じ字
    - daily の探す窓で打っても、画面は組み直さない（打った字は「ぜんぶをさがす」へ渡すだけ）
    - からだの推移の期間を押すと、紙は一度だけ組む
+   - 困ったときの記録の「操作」「描画」の行（途切れ・返事の無い一押し）が、数えるべきものだけを数える
    日記の本文は試験用の無難な字だけ。
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/smooth.js */
 const fs = require("fs");
@@ -97,16 +98,16 @@ const t = checker("smooth");
     String(await page.evaluate(() => window.__tokReads)));
 
   /* ---- daily へ移ると、紙は一度だけ組む ---- */
-  const sheetsBuilt = async (act) => {
-    await page.evaluate(() => {
+  /* 組んだ数は、組んだ紙を前の紙と見比べる口（js/keep.js の swap）で数える——紙は残るので、足された物では数えられない。 */
+  const sheetsBuilt = async (act, css = ".day-slide") => {
+    await page.evaluate((css) => {
+      const own = KN.keep.swap;
       window.__built = 0;
-      window.__mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
-        if (n.nodeType === 1 && n.matches(".tl-sheet.is-daily")) window.__built++;
-      })));
-      window.__mo.observe(document.getElementById("screen-archive"), { childList: true, subtree: true });
-    });
+      window.__unbuilt = () => { KN.keep.swap = own; return window.__built; };
+      KN.keep.swap = (old, fresh, more) => { if (fresh.matches(css)) window.__built++; return own(old, fresh, more); };
+    }, css);
     await act();
-    return page.evaluate(() => { window.__mo.disconnect(); return window.__built; });
+    return page.evaluate(() => window.__unbuilt());
   };
   t.check("（前提）今日の行はまだ無い", await page.evaluate((d) => !KN.store.dayLog(d), today));
   const first = await sheetsBuilt(async () => { await page.click('.tab[data-tab="archive"]'); await page.waitForTimeout(700); });
@@ -326,19 +327,14 @@ const t = checker("smooth");
     KN.app.showScreen("diet");
   });
   await page.waitForTimeout(700);
-  const ranged = await page.evaluate(async () => {
-    let n = 0;
-    const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((x) => {
-      if (x.nodeType === 1 && x.matches(".tl-sheet")) n++;
-    })));
-    mo.observe(document.getElementById("screen-diet"), { childList: true, subtree: true });
+  let ranged = null;
+  const rangedN = await sheetsBuilt(async () => { ranged = await page.evaluate(async () => {
     const b = [...document.querySelectorAll("#screen-diet .js-range .seg-btn")].find((x) => x.dataset.id === "90");
     if (b) b.click();
     await new Promise((ok) => setTimeout(ok, 300));
-    mo.disconnect();
-    return { n, found: !!b, range: KN.store.dietRange() };
-  });
-  t.check("からだの推移の期間を押すと、紙は一度だけ組む", ranged.found && ranged.n === 1 && ranged.range === 90, JSON.stringify(ranged));
+    return { found: !!b, range: KN.store.dietRange() };
+  }); }, ".diet");
+  t.check("からだの推移の期間を押すと、紙は一度だけ組む", ranged.found && rangedN === 1 && ranged.range === 90, JSON.stringify([rangedN, ranged]));
 
   /* 暦の出入りの丈（--cal-move）は #panes に書く。受け継ぐ名前だと、書くたび・消すたびに下の画面ぜんぶが様式を計算し直す。 */
   t.check("暦の出入りの丈（--cal-move）は子へ受け継がれない", await page.evaluate(() => {
@@ -511,6 +507,35 @@ const t = checker("smooth");
   t.check("…送り終わりの合図が来なくても、1秒で一度描く", W.mute === 0 && W.muteEnd === 1, JSON.stringify(W));
   t.check("…指が載っているあいだと、離した指の click を待つあいだは描かず、そのあと一度だけ", W.held === 0 && W.click === 0 && W.off === 1, JSON.stringify(W));
   t.check("…自分の操作の結果は、送っている最中でもその拍に（あとから二度描かない）", W.own === 1 && W.rest === 0 && W.waits === 3, JSON.stringify(W));
+
+  /* ---- アプリが自分で測る手ざわり（js/errlog.js。困ったときの記録の「操作」「描画」の行） ---- */
+  {
+    const m = await open({ touch: true }), p = m.page, cdp = await p.context().newCDPSession(p);
+    const tap = async (x, y) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await p.waitForTimeout(900); };
+    const line = (k) => p.evaluate((k) => KN.errlog.text().split("\n").find((l) => l.startsWith(k)) || "", k);
+    const dead = async () => Number((/反応なし (\d+)回/.exec(await line("操作")) || [0, -1])[1]);
+    const at = await p.evaluate(() => {
+      const mk = (id, left, f) => { const b = document.createElement("button"); b.id = id; b.textContent = id; b.style.cssText = `position:fixed;z-index:99999;top:300px;left:${left}px;width:80px;height:60px`; document.body.append(b); if (f) f(b); };
+      mk("fine", 10); mk("eaten", 110, (b) => b.addEventListener("touchend", (e) => e.preventDefault(), { passive: false })); mk("gone", 210, (b) => b.addEventListener("pointerup", () => b.remove()));
+      return [50, 150, 250];
+    });
+    await tap(at[0], 330); const fine = await dead();
+    await tap(at[1], 330); const eaten = await dead();
+    await tap(at[2], 330); const gone = await dead();
+    t.check("返事の無い一押し：効いた釦と、手つきが受け取った指は数えず、click の来なかった釦だけを数える", fine === 0 && eaten === 0 && gone === 1, JSON.stringify([fine, eaten, gone]));
+    /* 送っている最中に主の糸を 120ms ふさぐ → 送りの途切れに、席の名と長さで出る。 */
+    await p.evaluate(async () => {
+      const nap = (ms) => new Promise((r) => setTimeout(r, ms)), el = document.createElement("div");
+      document.body.append(el);
+      for (let i = 0; i < 12; i++) { el.dispatchEvent(new Event("scroll")); if (i === 6) { const t = performance.now(); while (performance.now() - t < 120); } await nap(30); }
+    });
+    const draw = await line("描画"), got = /スクロール (\d+)コマ中 遅延 (\d+)（最長 todo (\d+)ms）/.exec(draw);
+    t.check("送りの途切れ：ふさいだ長さが、席の名と一緒に出る", !!got && +got[1] > 5 && +got[2] >= 1 && +got[3] >= 100, draw);
+    const still = await p.evaluate(async () => { let n = 0; const own = window.requestAnimationFrame; await new Promise((r) => setTimeout(r, 900)); window.requestAnimationFrame = (f) => { n++; return own(f); }; await new Promise((r) => setTimeout(r, 600)); window.requestAnimationFrame = own; return n; });
+    t.check("…何もしていないあいだは、測るためのコマも回さない", still === 0, String(still));
+    t.check("測る頁でもエラーなし", !m.errors.length, m.errors.join(" / "));
+    await m.browser.close();
+  }
 
   t.check("エラーなし", errors.length === 0, errors.join(" / "));
   await browser.close();

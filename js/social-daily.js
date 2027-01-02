@@ -162,6 +162,7 @@
       </section>`), head = sec.querySelector(".js-home");
     if (fold) head.setAttribute("aria-expanded", String(!shut));
     KN.keep.row(KN.keep.box(sec).firstElementChild).addEventListener("click", () => { if (fold) fold.flip(); else { KN.app.showScreen("social"); S().toFace("home"); } });
+    KN.ui.holdMenu(sec);   // 畳んだ姿にも（器は、開いたあとも前の物のまま残る）
     if (shut) return sec;
     const ul = KN.keep.box(sec.querySelector(".sd-rows"));
     rows.forEach((b) => {
@@ -180,7 +181,6 @@
       done.addEventListener("click", () => (many ? S().reactAll(b.items.map((x) => x.s)) : S().react(s, "done")));
       ul.append(KN.keep.copy(li, b));
     });
-    KN.ui.holdMenu(sec);
     return sec;
   }
 

@@ -199,6 +199,8 @@ const { open, checker, toShop } = require("./lib.js");
   await page.evaluate(() => ["品L1", "品L2", "品L3", "品L4", "品L5", "品L6", "品L7", "品L8", "品L9", "品L10"]
     .forEach((n) => KN.store.addItem(KN.store.addProduct({ name: n }).id)));
   await page.waitForTimeout(600);
+  await page.evaluate(() => { KN.app.scrollerOf(document.getElementById("screen-list")).scrollTop = 0; });   // 足した行は見ている所の上に入る（行が残るので、見ている所は動かない）
+  await page.waitForTimeout(200);
   const low = await page.evaluate(() => {
     const ws = [...document.querySelectorAll("#screen-list .item-wrap:not(.day-bought .item-wrap)")]
       .filter((w) => { const r = w.getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight - 120; });

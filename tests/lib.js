@@ -150,6 +150,8 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   if (process.env.KN_NO_ANCHOR) await ctx.addInitScript(noAnchor);
   /* KN_IOS_FOCUS=1：押しても欄からカーソルが動かない端末（iOS の Safari）の道で回す（iosFocus）。 */
   if (process.env.KN_IOS_FOCUS) await ctx.addInitScript(iosFocus);
+  /* KN_PAIRS=ファイル：残した器と、捨てたほうの器の手の違いを書き出す（下の keepPairs）。 */
+  if (process.env.KN_PAIRS) await keepPairs(ctx, (line) => fs.appendFileSync(process.env.KN_PAIRS, `${path.basename(process.argv[1] || "", ".js")}｜${line}\n`));
   /* KN_CLOCK=23:59:55：今日のその時刻から時計を進めて回す（日付の境目で落ちる台本を洗う。
      roadmap-seamless の N10）。台本が自分で時計を止めていれば、そちらが勝つ。 */
   if (stamps) await ctx.addInitScript(() => { window.__knStamp = [Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp"), performance.now.bind(performance)]; });
@@ -168,6 +170,28 @@ async function open({ viewport = { width: 390, height: 844 }, before, touch = fa
   await page.waitForFunction(() => window.KN && KN.store && KN.app);
   await page.waitForTimeout(300);
   return { browser, ctx, page, errors };
+}
+
+/** 描き直しで残した器（js/keep.js の box）と、捨てたほうの器の手を見比べ、違えば say に一行。姿によって手が付いたり付かなかったりする
+    器は、残すと手が足りない（畳んだ姿で組んだ頭に、開いたあとの長押しが無かった）。keep.js は頁へ配る字の上でだけ書きかえる（アプリに試験の口を作らない）。 */
+async function keepPairs(ctx, say) {
+  await ctx.addInitScript(() => {
+    const hands = new WeakMap(), own = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (type, fn, opt) {
+      if (this instanceof Element && fn) { if (!hands.has(this)) hands.set(this, []); hands.get(this).push(`${type} ${String(fn.handleEvent || fn).replace(/\s+/g, " ").slice(0, 90)}`); }
+      return own.call(this, type, fn, opt);
+    };
+    const seen = new Set(), of = (e) => (hands.get(e) || []).slice().sort();
+    window.__pair = (o, n) => {
+      const a = of(o), b = of(n);
+      if (a.join("\n") === b.join("\n")) return;
+      const line = `${o.nodeName.toLowerCase()}.${(o.getAttribute("class") || "").trim().replace(/\s+/g, ".")}｜残した器に無い手：${b.filter((x) => !a.includes(x)).join(" ／ ") || "-"}｜残した器だけの手：${a.filter((x) => !b.includes(x)).join(" ／ ") || "-"}`;
+      if (!seen.has(line)) { seen.add(line); window.__pairSay(line); }
+    };
+  });
+  await ctx.exposeBinding("__pairSay", (_, line) => say(line));
+  await ctx.route(/\/js\/keep\.js/, (route) => route.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(ROOT, "js/keep.js"), "utf8")
+    .replace("boxes.get(o).now = now(n);   //", "__pair(o, n), boxes.get(o).now = now(n);   //").replace("  function into(o, n, quiet) {", "  function into(o, n, quiet) {\n    __pair(o, n);") }));
 }
 
 /** CSS の当たりを集める（docs/roadmap-2.0.md の V3。tools/css-unused.js が KN_CSS_COVER に

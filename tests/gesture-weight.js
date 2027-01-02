@@ -348,7 +348,8 @@ const { open, checker, toShop } = require("./lib.js");
 
   /* 価格の棚：検索で絞ったまま並べ替えても、見えていない商品の席は動かない（12月の精読）。
      前は見えている分だけに 0,1,… を振り直し、隠れた商品と番号が重なって棚が崩れた。 */
-  await page.evaluate(() => KN.app.showScreen("prices"));
+  /* 棚の器は、はじめて組んだ物が絞っても残る（js/keep.js）ので、手は席に入る前から聞いておく。 */
+  await page.evaluate(() => { const got = (window.__got = []), attach = KN.reorder.attach; KN.reorder.attach = (el, o) => { got.push({ el, o }); return attach(el, o); }; window.__unhear = () => { KN.reorder.attach = attach; }; KN.app.showScreen("prices"); });
   await wait(600);
   const shelf = await page.evaluate(async () => {
     const S = KN.store;
@@ -358,15 +359,12 @@ const { open, checker, toShop } = require("./lib.js");
     const ids = names.map((n) => S.findProductByName(n).id);
     const rest = S.get().products.filter((p) => p.categoryId === cat && !p.archived && !ids.includes(p.id)).map((p) => p.id);
     S.reorderProducts(ids.concat(rest));
-    const got = [];
-    const attach = KN.reorder.attach;
-    KN.reorder.attach = (el, o) => { got.push({ el, o }); return attach(el, o); };
     const input = document.querySelector("#screen-prices .js-search");
     input.value = "棚松";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await new Promise((r) => setTimeout(r, 300));
-    KN.reorder.attach = attach;
-    const hit = got.find(({ el }) => el.isConnected && el.querySelector(`[data-product-id="${ids[4]}"]`));
+    __unhear();
+    const hit = __got.find(({ el }) => el.isConnected && el.querySelector(`[data-product-id="${ids[4]}"]`));
     if (!hit) return null;
     const seen = [...hit.el.children].map((w) => w.dataset.productId);
     hit.o.onDrop(seen.indexOf(ids[4]), 0);
