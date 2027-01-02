@@ -556,7 +556,6 @@
     const foot = node(html`
       <div class="btn-row">
         ${w ? html`<button class="btn btn-soft js-done">もらった</button>` : ""}
-        <button class="btn btn-soft js-cancel grow">キャンセル</button>
         <button class="btn btn-primary js-ok grow">${w ? "保存" : "追加"}</button>
       </div>
     `);
@@ -579,7 +578,6 @@
     $(".js-text").addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); $(".js-url").focus(); } });
     $(".js-by").addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     const done = foot.querySelector(".js-done");
     /* もらったら、だれから・お礼を残せるよう、もらった物の紙をそのまま開く（ほしい物は済にしてから）。 */
     if (done) done.addEventListener("click", () => {

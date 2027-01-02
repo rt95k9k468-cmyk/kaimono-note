@@ -317,7 +317,7 @@ const { open, checker, URL } = require("./lib");
   }
   t.check("8 social の紙はどれも、同じ紙に打った字が戻る", !bad8.length, bad8.join(" / "));
 
-  /* ＋の一言：閉じられても戻り、払って閉じれば「入れる」と同じ（前は黙って消えた）。キャンセルは捨てる。 */
+  /* ＋の一言：閉じられても戻り、払って閉じれば「入れる」と同じ（前は黙って消えた）。字を消して閉じれば何も残らない。 */
   const add8 = async (text) => { await page.evaluate(() => KN.socialHome.addSheet({})); await sheetOpen(".js-text"); await page.fill(".sheet .js-text", text); };
   await add8("押し入れの布団のこと");
   await hide();
@@ -325,9 +325,10 @@ const { open, checker, URL } = require("./lib");
   await esc();
   t.check("8 ＋の紙を払って閉じても、書いた字はメモに入る", await page.evaluate(() => KN.store.social.list("inbox").some((x) => x.text === "押し入れの布団のこと")));
   await add8("捨てる字");
-  await page.click(".sheet.is-open .js-cancel");
+  await page.fill(".sheet .js-text", "");
+  await page.click(".sheet.is-open .js-close");
   await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
-  t.check("8 キャンセルは捨てる", !(await page.evaluate(() => KN.store.social.list("inbox").some((x) => x.text === "捨てる字"))));
+  t.check("8 字を消して閉じれば、何も残らない", !(await page.evaluate(() => KN.store.social.list("inbox").some((x) => x.text === "捨てる字"))));
 
   t.check("エラー0", !errors.length, errors.join(" / "));
   await browser.close();

@@ -280,17 +280,12 @@
         <div class="sc-add-grid">${ADDS.map(([id, l, ico, k]) => html`<button type="button" class="sc-add-tile" data-add="${id}" data-k="${k}">${F().pic(ico)}<span>${l}</span></button>`)}</div>
       </div>
     `);
-    const foot = node(html`
-      <div class="btn-row">
-        <button class="btn btn-soft js-cancel grow">キャンセル</button>
-        <button class="btn btn-primary js-ok grow">${memo ? "保存" : "追加"}</button>
-      </div>
-    `);
+    const foot = S().okFoot(memo ? "" : "追加");
     const input = body.querySelector(".js-text"), undoMemo = () => L().restore("inbox", memo.id);
     let h = null;
     const menu = memo ? KN.ui.delMenu(() => { L().remove("inbox", memo.id); return undoMemo; }, { sheet: () => h }) : null;
-    /* 払って閉じても、書いた字は「入れる」と同じ（読めたところへ、読めなければメモへ。元に戻せる）。捨てるのは「キャンセル」。 */
-    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, as: "dialog", menu, draft: { kind: "social", id: ["add", null, pre] } });
+    /* 払って閉じても、書いた字は「入れる」と同じ（読めたところへ、読めなければメモへ。元に戻せる）。 */
+    h = KN.ui.sheet({ title: memo ? "メモ" : "追加", content: body, footer: foot, guard: true, edit: !!memo, as: "dialog", menu, draft: { kind: "social", id: ["add", null, pre] } });
     /* メモの字を直して選ぶときは貼る口を読まない（一行のまま）。 */
     if (memo) input.dataset.ai = "off";
     const done = (say, undo, edit) => { h.close(); KN.motion.fire("save"); KN.ui.toast(say, { actions: [{ label: "元に戻す", onClick: undo }, ...(edit ? [{ label: "編集", onClick: edit }] : [])] }); };
@@ -352,7 +347,6 @@
     }
     input.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     return h;
   }
 
