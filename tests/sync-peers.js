@@ -825,16 +825,18 @@ const OPS = [
     const u2 = await todo(B, ids.done), z4 = await settle();
     t.check("前の姿へ戻す手でも、戻るのは自分の一手だけ（届いた題は残る）", back2 && u2 === "iPhone が題を直した||false" && !z4.left.length && (await todo(A, ids.done)) === u2, j([back2, u2, z4.left]));
     /* 買うものから外して戻す。 */
+    const thing = await A.run(() => { const S = KN.store, p = S.addProduct({ name: "外して戻す品", categoryId: "c-food" }); S.addItem(p.id); return S.get().items.find((i) => i.productId === p.id).id; });
+    await now(A); await settle();
     await say(B, (id) => {
       const S = KN.store, was = S.get().items.find((y) => y.id === id);
       S.update((s) => { s.items = s.items.filter((y) => y.id !== id); });
       return () => S.update((s) => { s.items.unshift(was); });
-    }, x.item);
-    await A.run((id) => { KN.store.update((s) => { s.items.find((y) => y.id === id).qty = 7; }); }, x.item);
+    }, thing);
+    await A.run((id) => { KN.store.update((s) => { s.items.find((y) => y.id === id).qty = 7; }); }, thing);
     await now(B); await now(A);
-    const back3 = await B.page.waitForFunction((id) => (KN.store.get().items.find((y) => y.id === id) || {}).qty === 7, x.item, { timeout: 6000 }).then(() => true, () => false);
+    const back3 = await B.page.waitForFunction((id) => (KN.store.get().items.find((y) => y.id === id) || {}).qty === 7, thing, { timeout: 6000 }).then(() => true, () => false);
     await press(B);
-    const u3 = await B.run((id) => KN.store.get().items.filter((y) => y.id === id).map((y) => y.qty).join(), x.item), z5 = await settle();
+    const u3 = await B.run((id) => KN.store.get().items.filter((y) => y.id === id).map((y) => y.qty).join(), thing), z5 = await settle();
     t.check("買うものから外して戻しても、同じ品が二つにならない", back3 && u3 === "7" && !z5.left.length, j([back3, u3, z5.left]));
   }
 
