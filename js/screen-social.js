@@ -283,6 +283,20 @@
     li.addEventListener("animationend", () => li.classList.remove("is-came"), { once: true });
   }
 
+  /** 足した一件の居場所：いまの面に出ていれば、見えない所ならそこまで送って一度光らせる（長いリストの終わりに入ると、どこへ行ったか分からない）。
+      畳みの中・まだ出していない分・ほかの面のものは追わない。紙が退いてから。 */
+  function showNew(id) {
+    setTimeout(() => {
+      const now = KN.app.activeScreen() === "social" && sheetNow(), at = now && [...now.querySelectorAll("[data-id]")].find((x) => x.dataset.id === id && x.getClientRects().length), row = at && (at.closest("li") || at);
+      if (!row || document.querySelector(".sheet.is-open")) return;
+      const sc = scrollOf(row), r = row.getBoundingClientRect(), box = (sc || now).getBoundingClientRect(), dock = document.getElementById("dock").getBoundingClientRect().top, low = dock > box.top ? Math.min(box.bottom, dock) : box.bottom;
+      const away = sc && (r.top < box.top + 64 || r.bottom > low) ? r.top + r.height / 2 - (box.top + low) / 2 : 0;   // 64 … 貼りついている見出しのぶん
+      if (away) KN.app.glideTo(sc, sc.scrollTop + away);
+      if (KN.motion.still()) return;
+      setTimeout(() => { row.classList.add("is-flash"); setTimeout(() => row.classList.remove("is-flash"), KN.motion.ms("--m-flash") + 100); }, away ? KN.motion.ms("--m-push") : 0);
+    }, KN.motion.ms("--m-sheet-close"));
+  }
+
   /** 一歩を今にして組み直す。dir：1 奥（新しい紙が右から）・-1 戻る（前の紙が右へ出る）・0 横（流さない。AUDIT A5・設定の一段と同じ
       `KN.edgeBack.push`）。o.still は指で滑らせ終えたとき（動きを足さない）。 */
   function go(s, path, dir, o = {}) {
@@ -436,9 +450,9 @@
     return body;
   }
   /** 段 x を、留まる見出しのすぐ下へ。 */
+  const scrollOf = (x) => { let sc = x.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; return sc; };
   function jump(x) {
-    let sc = x.parentElement;
-    while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const sc = scrollOf(x);
     const h = x.matches(".sc-part") ? null : x.closest(".sc-part").querySelector(":scope > .sc-h");
     if (sc) KN.app.glideTo(sc, sc.scrollTop + x.getBoundingClientRect().top - sc.getBoundingClientRect().top - (h ? h.offsetHeight : 0));
   }
@@ -1469,14 +1483,14 @@
   /* stay … 「続けて追加」と、欄 [data-stay] の改行で、紙を閉じずに一件入れて次へ（stay(足した物) が欄を空ける）。read は何件も（配列）返してよい。 */
   function formSheet({ kind, id, title, body, read, first, watch, also, after, write, nodel, again, stay, menu, draft, edit }) {
     const twin = !id && !write && (kind === "people" || kind === "households"), box = madeBox();
-    let saved = false;
+    let saved = false, last = null;   // last … 「続けて」で最後に足した一件（紙を閉じたら、その行を見せる）
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
     const foot = okFoot(isNew ? "追加" : "");
     /* 続けて：保存して、同じ向き・きっかけ・日の次の一件の紙へ（新しく入れるときだけ）。 */
     if (isNew && (again || stay)) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, rec: write ? null : [[`social.${kind}`, id]], onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, rec: write ? null : [[`social.${kind}`, id]], onClose: () => { box.end(saved); if (last) showNew(last); }, draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
       menu: menu || (was && !nodel ? [...(kind === "people" || kind === "households" ? KN.socialSame.menuOf(kind, id, () => { h.tryClose(); return !h.el.classList.contains("is-open"); }) : []),
         ...KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h })] : null) });
     /* 新しい人・家は、同じ名が居れば保存の前に訊く（js/social-same.js）。閉じれば紙に戻る。 */
@@ -1497,6 +1511,7 @@
       if (next === true && stay) {
         const xs = put(rec), more = after ? after(xs[0]) : null, held = tail.splice(0);
         held.forEach((x) => x.save());
+        last = xs[xs.length - 1].id;
         KN.motion.fire("save");
         KN.ui.toast(added(xs.length), { action: { label: "元に戻す", onClick: () => { xs.forEach((x) => L().remove(kind, x.id)); if (more) more(); held.forEach((x) => x.undo()); } } });
         stay(xs);
@@ -1508,7 +1523,7 @@
       if (write) undo = write(rec);
       else if (use) ({ now, undo } = KN.socialSame.into(kind, use, rec));
       else if (was) { const back = undoPatch(was, rec); now = L().update(kind, id, rec); undo = () => L().update(kind, id, back); }
-      else { const xs = put(rec); now = xs[0]; undo = () => xs.forEach((x) => L().remove(kind, x.id)); }
+      else { const xs = put(rec); now = xs[0]; undo = () => xs.forEach((x) => L().remove(kind, x.id)); if (next !== true) showNew(xs[xs.length - 1].id); }
       const more = after ? after(now) : null;
       if (!was) tail.forEach((x) => x.save());
       KN.ui.toast(isNew && !use ? added([].concat(rec).length) : "保存しました", { action: { label: "元に戻す", onClick: () => { undo(); box.drop(); if (more) more(); if (!was) tail.forEach((x) => x.undo()); } } });

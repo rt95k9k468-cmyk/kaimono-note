@@ -3673,6 +3673,14 @@ part("書く手間", { at: [2026, 12, 8] }, async ({ page, t }) => {
   });
   await page.evaluate(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event("resize")); });
   t.check("続けて足すあいだ、鍵盤が出ていても、打つ欄と足した字が見えている（帯は退き、「追加」は頭に）", kb.open && kb.added === "架空の一つめ・架空の二つめ" && kb.on === "text" && kb.bottom <= kb.low && kb.top >= 0 && kb.ok === 1, JSON.stringify(kb));
+  await leave(page);
+  /* 長いリストの終わりに入った一件は、そこまで送って見せる（一件だけ・続けて足して閉じたあと）。見えている所に入ったら送らない。 */
+  await page.evaluate(() => { for (let i = 0; i < 40; i++) KN.store.social.add("lists", { list: "架空の長いリスト", text: `架空の品 ${i}` }); KN.screens.social.openList("架空の長いリスト"); });
+  await calm(page);
+  const spot = (x) => page.evaluate((x) => { const r = [...document.querySelectorAll("#screen-social .sc-row")].find((e) => e.textContent.includes(x)).getBoundingClientRect(), b = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)"); return { seen: r.top >= b.getBoundingClientRect().top && r.bottom <= document.getElementById("dock").getBoundingClientRect().top, at: Math.round(b.scrollTop) }; }, x);
+  const put = async (x, more) => { await page.click("#dock .js-new"); await calm(page); await page.fill('.sheet [data-k="text"]', x); if (more) { await page.press('.sheet [data-k="text"]', "Enter"); await calm(page); await page.click(".sheet .js-close"); } else await page.click(".sheet .js-ok"); await calm(page); await page.waitForTimeout(700); return spot(x); };
+  const s0 = await spot("架空の品 39"), s1 = await put("終わりに入る一件"), top0 = await page.evaluate(() => { document.querySelector("#screen-social .sc-sheet:not(.sc-ghost)").scrollTop = 0; return 0; }), s2 = await put("続けて入れた一件", true), s3 = await put("もう見えている所の一件");
+  t.check("長いリストへ足すと、入った行が見える所まで送られる（続けて足したあとも）", !s0.seen && s1.seen && s1.at > 1000 && s2.seen && s2.at > 1000 && s3.seen, JSON.stringify([s0, s1, s2, s3, top0]));
 });
 
 part("速さ", { at: [2026, 12, 8], alone: true }, async ({ page, t }) => {
