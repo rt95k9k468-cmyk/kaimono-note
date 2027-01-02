@@ -3570,12 +3570,16 @@ part("名簿", { at: [2026, 12, 8] }, async ({ page, t }) => {
   t.check("最近：多く会う人から・いちばん新しい相手も必ず入る・まとめて書いたお年玉では埋まらない・わが家の人は出さない",
     a.often.slice(0, 2).join() === "pa,ma" && a.often.includes("f20") && a.often.length === 8 && a.near.length >= 4 && !a.near.some((i) => a.own.includes(i)) && a.parts === "わが家,最近,実家・親戚,友人・知人", JSON.stringify(a));
   t.check("子の友だち・先生は「◯◯の友だち・先生」の組に一度だけ（名の終わりの括弧は下に小さく）", a.circle === "みなみの友だち・先生:仮名 先生,仮名さん/ゆいちゃんの母" && a.times === 1, JSON.stringify(a.circle));
+  const tocs = () => page.evaluate((S) => { const sc = document.querySelector(S), t = sc.getBoundingClientRect().top; return [...sc.querySelectorAll(".js-toc")].filter((b) => getComputedStyle(b).visibility === "visible" && b.getBoundingClientRect().bottom > t).map((b) => b.closest(".sc-part").dataset.toc).join(); }, S);
+  const toc0 = await tocs();
   await page.click(`${S} .js-toc`); await calm(page);
   const items = await page.$$eval(".note-pop-item", (es) => es.map((e) => e.textContent.trim()).join());
   await page.locator(".note-pop-item", { hasText: "みなみの友だち・先生" }).click(); await calm(page); await page.waitForTimeout(420);
   const at = await page.evaluate((S) => { const sc = document.querySelector(S), top = sc.getBoundingClientRect().top, hh = [...sc.querySelectorAll(".sc-hh")].find((e) => e.dataset.toc === "みなみの友だち・先生"), h = hh.closest(".sc-part").querySelector(".sc-h"), b = hh.getBoundingClientRect(), hb = h.getBoundingClientRect();
     return { moved: sc.scrollTop > 200, end: sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2, stuck: Math.abs(hb.top - top) < 2, gap: Math.round(b.top - hb.bottom) }; }, S);
   t.check("目次：段とグループの名が並び、押すとその組が留まる見出しのすぐ下へ", items === "わが家,最近,実家・親戚,友人・知人,前の職場,みなみの友だち・先生,その他" && at.moved && at.stuck && (at.end ? at.gap >= 0 : Math.abs(at.gap) <= 2), JSON.stringify({ items, at }));
+  const toc1 = await tocs();
+  t.check("「目次」は、はじめの一つと、留まっている見出しのものだけ見える（見出しごとに並べない）", toc0 === "最近" && toc1 === "友人・知人", JSON.stringify([toc0, toc1]));
   /* 人選びの一枚：左の列の家の名を押すと、その家のみんな。もう一度で外れる。 */
   await page.evaluate(() => KN.socialLog.meetSheet()); await calm(page);
   await page.click(".sheet .js-who .js-all"); await calm(page);

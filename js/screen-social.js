@@ -433,7 +433,7 @@
   const swipeOn = (li, act) => { li.classList.add("is-swipe"); if (L().settings().swipeAct !== false) swipe(li, act); };
   const padOf = (el) => { el.classList.add("sc-pad"); return el; };
   const partOf = (cls, title, link) => KN.keep.box(node(html`<section class="sc-part ${cls}" aria-label="${title}"><h2 class="sc-h"><span>${KN.util.figured(title)}</span>${link || ""}</h2></section>`));
-  /* 目次：数が増えるほど長くなる面で、段の見出しを上に留め、右の「目次」から段へ跳ぶ。跳ぶ先は見出しのある段と、data-toc を持つまとまり（人物のグループ）。短い面には付けない。 */
+  /* 目次：数が増えるほど長くなる面で、段の見出しを上に留め、右の「目次」から段へ跳ぶ（見えるのは、はじめの一つと 留まっている見出しのものだけ。css の toc-in）。跳ぶ先は見出しのある段と、data-toc を持つまとまり（人物のグループ）。短い面には付けない。 */
   const TOC = new Set("people kids spots takeout ideas agenda decided info know rates".split(" "));
   function withToc(body) {
     const secs = [...body.querySelectorAll(".sc-part")].filter((x) => x.querySelector(":scope > .sc-h"));
@@ -443,7 +443,7 @@
       x.dataset.toc = x.getAttribute("aria-label") || (h.querySelector("h2, h3") || h).textContent.trim();
       x.classList.add("is-toc");
       if (h.querySelector("button")) continue;
-      const b = node(html`<button type="button" class="sc-h-link js-toc">${icon("list")}目次</button>`);
+      const b = node(html`<button type="button" class="sc-h-link js-toc${body.querySelector(".js-toc") ? "" : " is-first"}">${icon("list")}目次</button>`);
       KN.keep.row(b).addEventListener("click", () => KN.ui.popMenu(b, [...b.closest(".sc-sheet").querySelectorAll("[data-toc]")].map((y) => ({ label: y.dataset.toc, onPick: () => jump(y) }))));
       h.append(b);
     }
