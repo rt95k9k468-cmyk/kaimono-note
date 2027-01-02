@@ -592,7 +592,9 @@ part("人", { at: [2026, 12, 8] }, async ({ page, t }) => {
   const foot = async () => page.evaluate(() => [...[...document.querySelectorAll(".sheet.is-open")].pop().querySelectorAll(".btn-row > button")].map((b) => b.textContent.trim()).join("|")), feet = [];
   await page.evaluate(() => KN.screens.social.houseSheet(null)); await calm(page); feet.push(await foot()); await leave(page);
   await page.evaluate(() => KN.screens.social.houseSheet(KN.store.social.list("households").find((x) => x.name === "試験の実家").id)); await calm(page); feet.push(await foot());
-  await page.fill(".sheet .js-name", "試験の実家の直し"); feet.push(await foot()); await leave(page);
+  await page.fill(".sheet .js-name", "試験の実家の直し");
+  await page.waitForFunction(() => [...document.querySelectorAll(".sheet.is-open .js-ok")].pop().textContent.trim() !== "閉じる", null, { timeout: 2000 }).catch(() => {});   // 字は、打ったあとの一拍で替わる
+  feet.push(await foot()); await leave(page);
   t.check("紙の足もと：主のボタン一つ。新しい紙は「追加」、直す紙は「閉じる」、変えると「保存」", feet.join() === "追加,閉じる,保存" && (await page.evaluate(() => KN.store.social.list("households").some((x) => x.name === "試験の実家"))), feet.join());
   /* 家の紙を軽く（REDESIGN-2 11-1）：新しい紙は 名前・担当・住所・メモ。値のある欄だけ出し、出さない欄は書かない。 */
   const hs = await page.evaluate(async () => {

@@ -6,7 +6,7 @@ const VERSION = "v1.0.0";
 const CACHE = `kaimono-note-${VERSION}`;
 /* 季節の絵の置き場（版をまたいで残す。下の fetch）。絵を同じ名前のまま描き直したら名前の数を上げる——
    activate が前の置き場を丸ごと消し、端末は見たときに新しい絵を取り直す（v2：空と写真の画質を上げた）。 */
-const SEASON_CACHE = "kurashi-season-v2";
+const SEASON_CACHE = "kurashi-season-v3";
 /* 起動の顔の置き場（js/face.js が離れるたびに渡し、ここが置く。下の kn-face）。`kaimono-note-` で始めない＝activate が消さない。 */
 const FACE_CACHE = "kurashi-face";
 const FACE_WAIT = 1000;   // 顔の返事を待つ上限（ms）。頁の頭で読むので、返らないと後ろがぜんぶ止まる
