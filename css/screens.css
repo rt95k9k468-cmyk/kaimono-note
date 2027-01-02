@@ -4755,6 +4755,11 @@ button.note-when:active { opacity: var(--press-fade); }
 .sa-note { color: var(--c-text-2); font-size: var(--fs-md); margin: var(--sp-1) 0 0 var(--col); }
 .sa-in { padding: var(--sp-4) calc(var(--pad-one) + var(--gut)) var(--sp-6) var(--gut); }
 .sa-more { justify-self: start; margin: var(--sp-3) 0 0 var(--col); }
+/* 場所の中の束（social）：数が多いとき。その場では口、紙では小見出し。 */
+.sa-parts { display: flex; flex-wrap: wrap; gap: 14px var(--sp-2); margin: var(--sp-3) 0 0 var(--col); }
+.sa-part { margin: var(--sp-5) 0 var(--sp-2); font-size: var(--fs-row); font-weight: var(--fw-bold); scroll-margin-top: var(--sp-3); }
+.sa-head + .sa-part { margin-top: var(--sp-2); }
+:is(.sa-parts, .sa-part) b { margin-left: var(--sp-1); font: 500 1em/1 var(--font-num); color: var(--c-text-2); }
 .search-wrap.is-found ~ :not(.sa-in) { display: none !important; }   /* 席ごとの #screen-… の display に勝つため */
 
 /* =========================================================

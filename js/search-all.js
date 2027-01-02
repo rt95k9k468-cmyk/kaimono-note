@@ -251,7 +251,7 @@
   }
 
   /** social（docs/social/screen.md「さがす」）。人・家・リストは頁へ、一件は紙をその場で。 */
-  const findSocial = (s, q, _ok, raw) => KN.socialFind.hits(raw).flatMap((g) => g.list.map((x) => ({ ...x, sub: x.sub || g.label, go: { run: x.go } })));
+  const findSocial = (s, q, _ok, raw) => KN.socialFind.hits(raw).flatMap((g) => g.list.map((x) => ({ ...x, part: g.label, sub: x.sub || g.label, go: { run: x.go } })));
 
   /* 並びは下の帯の席の順（X1。どの席でも同じ並びで、いまの席だけ先頭へ）。名前と印も帯と同じ。 */
   const PLACES = [
@@ -374,7 +374,7 @@
   /** 結果の一枚：いまの席 → ほかの席 → 日付の言葉 → 設定の入口。 */
   function board(raw, from) {
     const r = find(raw, from), box = KN.keep.box(node(html`<div class="sa sa-in"></div>`));
-    r.groups.concat(jumps(r)).forEach((g) => box.append(groupEl(g, raw, HERE, () => open(raw, from, g.id))));
+    r.groups.concat(jumps(r)).forEach((g) => box.append(groupEl(g, raw, HERE, (part) => open(raw, from, g.id, part))));
     box.append(...notes(r));
     return box;
   }
@@ -414,16 +414,27 @@
     return el;
   }
 
-  /** 一つの場所のまとまり。max 行まで。残りは more（紙で開く）、無ければ LIMIT 行ずつその場に足す。 */
+  /** 場所の中の束（social の 人物・家・記録…。行の part）。紙一枚（LIMIT）に収まらない数のときだけ [[名, 行]]。 */
+  function partsOf(g) {
+    const by = new Map();
+    if (g.rows.length > LIMIT) for (const x of g.rows) if (x.part) (by.get(x.part) || by.set(x.part, []).get(x.part)).push(x);
+    return by.size > 1 ? [...by] : null;
+  }
+
+  /** 一つの場所のまとまり。max 行まで。残りは more（紙で開く。束があれば「記録 540」の口が並び、そこから開く）、無ければ LIMIT 行ずつその場に足す
+      （束があれば小見出しごとに PART 行から）。 */
+  const PART = 10;
   function groupEl(g, raw, max, more) {
     const sec = KN.keep.box(node(html`
       <section class="sa-group${g.here ? " is-here" : ""}" data-place="${g.id}" data-key="${g.id}">
         <h3 class="sa-head">${icon(g.ico)}${g.label}${g.count ? html`<b>${g.count}</b>` : ""}</h3>
-        <div class="sa-rows"></div>
-      </section>`)), box = KN.keep.box(sec.lastElementChild), n = g.rows.length;
-    const put = (from, to) => box.append(...g.rows.slice(from, to).map((x) => rowEl(x, raw)));
-    put(0, max);
-    if (n > max) {
+      </section>`)), parts = partsOf(g);
+    const fill = (rows, max, rest) => {
+      const box = KN.keep.box(node(html`<div class="sa-rows"></div>`)), n = rows.length;
+      const put = (from, to) => box.append(...rows.slice(from, to).map((x) => rowEl(x, raw)));
+      put(0, max);
+      sec.append(box);
+      if (n <= max || rest) return;
       const b = node(html`<button type="button" class="sa-link sa-more">ほか ${n - max}件</button>`);
       b.addEventListener("click", () => {
         if (more) { more(); return; }
@@ -432,6 +443,16 @@
         if (n > max) b.textContent = `ほか ${n - max}件`; else b.remove();
       });
       sec.append(KN.keep.copy(b, n, raw));
+    };
+    if (!parts) fill(g.rows, max);
+    else if (more) {
+      fill(g.rows, max, true);
+      const at = node(html`<div class="sa-parts">${parts.map(([name, rows]) => html`<button type="button" class="sa-link" data-part="${name}">${name}<b>${rows.length}</b></button>`)}</div>`);
+      at.addEventListener("click", (e) => { const b = e.target.closest("[data-part]"); if (b) more(b.dataset.part); });
+      sec.append(KN.keep.copy(at, parts.map(([name, rows]) => name + rows.length).join(), raw));
+    } else for (const [name, rows] of parts) {
+      sec.append(node(html`<h4 class="sa-part" data-part="${name}">${name}<b>${rows.length}</b></h4>`));
+      fill(rows, PART);
     }
     return sec;
   }
@@ -484,15 +505,15 @@
     ...(r.settings.length ? [{ id: "set", ico: "gear", label: "設定", rows: r.settings.map((x) => ({ title: x.label, go: { set: x.path } })) }] : []),
   ];
 
-  /** 窓の下と同じ並びの紙。at の場所があれば、そこまで送って開きます。 */
-  function open(raw, from, at) {
+  /** 窓の下と同じ並びの紙。at の場所（part はその中の束）があれば、そこまで送って開きます。 */
+  function open(raw, from, at, part) {
     const r = find(raw, from);
     const body = node(html`<div class="sa"></div>`);
     r.groups.concat(jumps(r)).forEach((g) => body.append(groupEl(g, raw, LIMIT)));
     body.append(...notes(r));
     handle = KN.ui.sheet({ title: `「${raw.trim()}」の検索結果`, content: body });
-    const sec = at && body.querySelector(`.sa-group[data-place="${at}"]`);
-    if (sec && sec.previousElementSibling) requestAnimationFrame(() => sec.scrollIntoView({ block: "start" }));
+    const sec = at && body.querySelector(`.sa-group[data-place="${at}"]`), to = (part && sec && [...sec.querySelectorAll(".sa-part")].find((x) => x.dataset.part === part)) || sec;
+    if (to && (to !== sec ? to.previousElementSibling !== sec.firstElementChild : sec.previousElementSibling)) requestAnimationFrame(() => to.scrollIntoView({ block: "start" }));
     return handle;
   }
 

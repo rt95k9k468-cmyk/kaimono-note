@@ -4414,6 +4414,21 @@ part("検索", { at: [2026, 12, 8] }, async ({ page, t }) => {
     rows[0].querySelector(".sa-hit").click(); await window.__quiet();
     return { n: g && g.count, text, at: [KN.app.activeScreen(), KN.screens.social.face()], open: !!document.querySelector(".sheet.is-open") };
   });
+  /* 数が多いとき（30件を越えたら）：その場に束ごとの口、押せばその束から。少ないうちは「ほか◯件」のまま。 */
+  const many = await page.evaluate(async () => {
+    const L = KN.store.social, who = L.list("people").find((p) => p.displayName === "試験花子").id, q = (s) => [...document.querySelectorAll(s)], few = q("#screen-social .sa-parts").length;
+    for (let i = 0; i < 40; i++) L.add("gifts", { direction: "given", item: `みかん ${i}`, personIds: [who], date: `2024-0${1 + (i % 9)}-10` });
+    KN.app.showScreen("social"); KN.screens.social.toFace("home"); await window.__quiet();
+    return { few };
+  });
+  await seek(page, "みかん");
+  const mouths = await page.$$eval("#screen-social .sc-sheet:not(.sc-ghost) .sa-parts [data-part]", (bs) => bs.map((b) => b.textContent));
+  await page.click('#screen-social .sc-sheet:not(.sc-ghost) .sa-parts [data-part="記録"]'); await calm(page); await page.waitForTimeout(300);
+  const split = () => page.evaluate(() => { const s = document.querySelector(".sheet.is-open .sheet-body"), h = [...s.querySelectorAll(".sa-part")], x = h.find((e) => e.dataset.part === "記録"), rows = x.nextElementSibling, b = rows.nextElementSibling;
+    return { heads: h.map((e) => e.textContent).join("/"), top: Math.round(x.getBoundingClientRect().top - s.getBoundingClientRect().top), n: rows.children.length, more: b && b.matches(".sa-more") ? b.textContent.trim() : "" }; });
+  const sp0 = await split(); await page.click('.sheet.is-open .sa-part[data-part="記録"] + .sa-rows + .sa-more'); await calm(page); const sp1 = await split();
+  await page.click(".sheet.is-open .js-close"); await calm(page); await seek(page, "");
+  t.check("数が多いときは束ごと：その場に「記録 42」の口、押せばその小見出しから10行、残りは30行ずつ", many.few === 0 && mouths.join("/") === "人物1/家1/やること1/今後の予定1/記録42/リスト・メモ4" && sp0.heads === mouths.join("/") && sp0.top >= 0 && sp0.top < 120 && sp0.n === 10 && sp0.more === "ほか 32件" && sp1.n === 40 && sp1.more === "ほか 2件", JSON.stringify([many, mouths, sp0, sp1]));
   t.check("ぜんぶをさがすにも出て、人の行で social のその人へ（金庫の中身は出さない）", c.n === 10 && c.text.some((x) => /12\/10.*みかん一箱.*試験花子/.test(x)) && !c.text.join().includes("箱の下") && c.at.join() === "social,person" && !c.open, JSON.stringify(c));
 });
 
