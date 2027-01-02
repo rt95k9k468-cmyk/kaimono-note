@@ -571,9 +571,15 @@
   }
 
   /* ▸ の開け閉めは、枝が下へ伸び縮みする（--m-grow。docs/motion.md の JS の表「枝」）。決めごとと組み直しは
-     その場で（run）、動きは組み直したあとの群の高さだけ。畳むときは前の中身を一時借りて縮め、終わったら外す。 */
+     その場で（run）、動きは組み直したあとの群の高さだけ。畳むときは前の中身を一時借りて縮め、終わったら外す。
+     動いている途中に押されたら、先に片づけて、いまの高さから折り返す。借りた行は鍵を外しておく——開き直しの
+     組み直しが同じ物として使い回すと（js/keep.js）、畳む動きの終わりに、使い回した行ごと消える。 */
+  const sliding = new WeakMap();
   function slide(r, run) {
     const was = r.getAttribute("aria-expanded") === "true";
+    const turn = (x) => x.querySelector(".nt-twist svg"), mid = sliding.get(r.parentElement);
+    const from = mid && [r.parentElement.getBoundingClientRect().height, turn(r) ? getComputedStyle(turn(r)).rotate : "none"];
+    if (mid) mid();
     const kept = was ? [...r.parentElement.children].filter((x) => x !== r) : [];
     const sel = r.dataset.nb != null ? `.js-book[data-nb="${CSS.escape(r.dataset.nb)}"]`
       : r.dataset.fold != null ? `[data-fold="${CSS.escape(r.dataset.fold)}"]` : `.js-tree-note[data-id="${CSS.escape(r.dataset.id || "")}"]`;
@@ -585,18 +591,17 @@
     const r1 = at && at.querySelector(sel);
     if (!r1 || r1 === r) return;
     const g = r1.parentElement;
-    if (was) { kept.forEach((x) => { x.inert = true; }); g.append(...kept); }
+    if (was) { kept.forEach((x) => { x.inert = true; x.dataset.key = ""; }); g.append(...kept); }
     if (g.lastElementChild === r1) return;
     const full = g.getBoundingClientRect().height;
     const shut = full - (g.lastElementChild.getBoundingClientRect().bottom - r1.getBoundingClientRect().bottom);
     const opt = { duration: KN.motion.ms("--m-grow"), easing: KN.motion.ease("--ease") };
     g.style.overflow = "clip";
-    const anim = g.animate([{ height: `${was ? full : shut}px` }, { height: `${was ? shut : full}px` }], opt);
-    const tw = r1.querySelector(".nt-twist svg");
-    if (tw) tw.animate([{ rotate: was ? "90deg" : "0deg" }, { rotate: was ? "0deg" : "90deg" }], opt);
-    const end = () => { g.style.overflow = ""; kept.forEach((x) => x.remove()); };
-    anim.onfinish = end;
-    anim.oncancel = end;
+    const anim = g.animate([{ height: `${from ? from[0] : was ? full : shut}px` }, { height: `${was ? shut : full}px` }], opt);
+    if (turn(r1)) turn(r1).animate([{ rotate: from ? from[1] : was ? "90deg" : "0deg" }, { rotate: was ? "0deg" : "90deg" }], opt);
+    const end = () => { anim.onfinish = anim.oncancel = null; anim.cancel(); sliding.delete(g); g.style.overflow = ""; kept.forEach((x) => x.remove()); };
+    anim.onfinish = anim.oncancel = end;
+    sliding.set(g, end);
   }
 
   /* 運んでいるあいだ、閉じた枝をその場で開く口（js/note-drag.js の expand。組み直すと運んでいる行が外れる）。 */

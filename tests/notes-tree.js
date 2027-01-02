@@ -187,6 +187,22 @@ const { open, checker } = require("./lib");
   const sticky = await page.$eval(note("台所"), (e) => getComputedStyle(e).position);
   t.check("留まる行は sticky（箱は送る器にしない）", sticky === "sticky"
     && ["visible", "clip"].includes(await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)), sticky);
+  /* 畳む途中で開き直す：借りていた前の行が使い回され、動きの終わりに、中のノートが ▾ のまま見えなくなった。 */
+  const flick = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), rows = () => [...document.querySelectorAll('#screen-notes .notes-books[role="tree"] .js-tree-note')];
+    const name = (e) => e.querySelector(".nt-name").textContent.trim(), top = () => rows().find((e) => name(e) === "家");
+    const hit = () => top().querySelector(".nt-twist").click(), tall = () => Math.round(top().parentElement.getBoundingClientRect().height);
+    await Promise.all(top().parentElement.getAnimations({ subtree: true }).map((x) => x.finished.catch(() => 0)));   // さっき開いた枝が伸び終わってから
+    const full = tall(), was = rows().map(name).join();
+    hit(); await wait(90);
+    const a = tall();
+    hit();
+    const b = tall();
+    await wait(700);
+    return { full, a, b, end: tall(), was, names: rows().map(name).join(), dead: rows().filter((e) => e.closest("[inert]")).length };
+  });
+  t.check("畳む途中で開き直しても、中のノートは残る（いまの高さから折り返す）",
+    /台所,鍋/.test(flick.was) && flick.names === flick.was && !flick.dead && flick.end === flick.full && Math.abs(flick.a - flick.b) <= 3, JSON.stringify(flick));
   /* 深い枝：5段目から字下げは半分ずつ */
   await home();
   await page.click(bk("深い"));
