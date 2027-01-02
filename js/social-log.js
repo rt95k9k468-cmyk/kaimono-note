@@ -87,8 +87,9 @@
     const r = x.rec, act = (ACTS[x.kind === "gift" ? r.direction : x.kind] || [])[1] || "", whole = X.me && r.householdId && !(r.personIds || []).length, ps = whole ? [] : whoOf(x).filter((i) => i !== X.me).map((i) => X.P.get(i)).filter(Boolean);
     const out = (k, ico, title, sub, pill, more) => ({ k, ico, title, sub: sub.filter(Boolean).join("・"), pill, ps, act, home: whole ? X.fo.houses.find((h) => h.id === r.householdId) : null, ...more });   // 人の頁でも、家ぐるみの一件は家の顔（残りの家族の顔にしない）
     if (x.kind === "meet") {
-      const who = whoSay(r.personIds, X), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
-      return out("meet", "users-three", r.summary || `${who && !X.me ? `${who}と` : ""}${soon ? "会う" : "会った"}`, [soon && r.time, (r.summary || X.me) && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
+      /* 題の無い会は「◯◯と会う」。名の終わりの括弧（「仮名さん（◯◯ちゃんの母）」）は副へ（題が二段になり、終わりの一字だけ落ちる）。 */
+      const who = whoSay(r.personIds, X), cut = ps.length === 1 && !r.summary && !X.me && L().settings().maskNames !== true && /^(.+?)[（(]([^（(）)]+)[）)]$/.exec(who), asks = soon ? [...new Set(ps.flatMap((p) => p.askNext || []))].filter(Boolean).slice(0, 3) : [];
+      return out("meet", "users-three", r.summary || `${who && !X.me ? `${cut ? cut[1] : who}と` : ""}${soon ? "会う" : "会った"}`, [cut && cut[2], soon && r.time, (r.summary || X.me) && who, r.place !== who && r.place], asks.length ? asks.map((a) => [a, "none"]) : null);
     }
     if (x.kind === "trip") {
       const m = T().tripLine(r);
