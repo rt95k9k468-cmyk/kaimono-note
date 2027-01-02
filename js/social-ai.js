@@ -602,7 +602,7 @@
         const qty = Math.max(1, parseInt(String(kv.数 || "").normalize("NFKC"), 10) || 1);
         const S = KN.store, had = S.findProductByName(kv.品);
         const on = !(had && S.get().items.some((i) => i.productId === had.id && !i.checked));
-        if (!on) base.warn.push("すでにリストにあります");
+        if (!on) base.warn.push("すでに買うものにあります");
         out.items.push({ ...base, on, op: "add", fields: { name: kv.品, qty, memo: kv.メモ || "" }, label: `買うもの：${kv.品}`, show: qty > 1 ? [`${qty}個`] : [] });
       } else if (kind === "用事") {
         if (!need("内容")) { bad("内容がありません"); continue; }

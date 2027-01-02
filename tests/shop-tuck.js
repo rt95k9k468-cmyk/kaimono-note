@@ -277,7 +277,7 @@ const { open, checker, toShop } = require("./lib.js");
     await page.waitForTimeout(500);
 
     const on = await menu(box);
-    t.check("丸の長押し：どう買ったか", on.join() === "価格を記録して購入,昨日購入した,日時を指定して購入,売り切れ,リストから外す", on.join());
+    t.check("丸の長押し：どう買ったか", on.join() === "価格を記録して購入,昨日購入した,日時を指定して購入,売り切れ,買うものから外す", on.join());
     await pick("売り切れ");
     let x = await it();
     t.check("売り切れ：行に出て、今回から外れる（買った印は付かない）", !!x.outAt && !x.fav && !x.checked && /売り切れ・今日/.test(await page.locator(row).innerText()), JSON.stringify(x));
@@ -306,8 +306,8 @@ const { open, checker, toShop } = require("./lib.js");
 
     await page.waitForTimeout(900);
     const got = await menu(`#screen-list .day-bought .item-wrap[data-item-id="${id}"] .item-name`);
-    t.check("買った行：もう一度・日時・価格・未購入・アーカイブ", got.join() === "もう一度リストに追加,購入日時を変更,価格を記録,未購入に戻す,アーカイブ", got.join());
-    await pick("もう一度リストに追加");
+    t.check("買った行：もう一度・日時・価格・未購入・アーカイブ", got.join() === "もう一度買うものに追加,購入日時を変更,価格を記録,未購入に戻す,アーカイブ", got.join());
+    await pick("もう一度買うものに追加");
     const twice = await page.evaluate((i) => { const p = KN.store.get().items.find((q) => q.id === i).productId; return KN.store.get().items.filter((q) => q.productId === p).map((q) => q.checked).sort().join(); }, id);
     t.check("もう一度：新しく足し、買った記録は残る", twice === "false,true", twice);
 
@@ -332,8 +332,8 @@ const { open, checker, toShop } = require("./lib.js");
     await page.waitForTimeout(700);
     const prow = `#screen-prices .product-wrap[data-product-id="${pid}"] .product-name`;
     const pm = await menu(prow);
-    t.check("価格の行：足す・価格・前と同じ・アイコン・アーカイブ", pm.join() === "リストに追加,価格を記録,前回と同じ価格で記録,アイコンを変更,アーカイブ", pm.join());
-    await pick("リストに追加");
+    t.check("価格の行：足す・価格・前と同じ・アイコン・アーカイブ", pm.join() === "買うものに追加,価格を記録,前回と同じ価格で記録,アイコンを変更,アーカイブ", pm.join());
+    await pick("買うものに追加");
     const kept = await page.evaluate((p) => KN.store.get().items.filter((q) => q.productId === p).map((q) => q.checked).sort().join(), pid);
     t.check("前の日に買った記録は残し、新しく足す", kept === "false,true", kept);
     const cnt = () => page.evaluate((p) => KN.store.getProduct(p).prices.length, pid), c0 = await cnt();

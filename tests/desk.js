@@ -250,7 +250,7 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.click("#screen-list .item-wrap .item-name", { button: "right" });
   await wait(300);
   const listMenu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  t.check("右クリック（買うもの）：今回買う・買った・リストから外す・アーカイブ", listMenu.join() === "今回買う,購入済みにする,価格を記録,メモを追加,リストから外す,アーカイブ,複数を選択",
+  t.check("右クリック（買うもの）：今回買う・買った・買うものから外す・アーカイブ", listMenu.join() === "今回買う,購入済みにする,価格を記録,メモを追加,買うものから外す,アーカイブ,複数を選択",
     JSON.stringify(listMenu));
   await page.click(".note-pop-item >> text=今回買う");
   await wait(300);
@@ -261,7 +261,7 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.click("#screen-prices .product-wrap .product-name", { button: "right" });
   await wait(300);
   const priceMenu = await page.evaluate(() => [...document.querySelectorAll(".note-pop-item")].map((b) => b.textContent.trim()));
-  t.check("右クリック（価格）：リストから外す・アーカイブ", priceMenu[0] === "リストから外す" && priceMenu[priceMenu.length - 1] === "アーカイブ", JSON.stringify(priceMenu));
+  t.check("右クリック（価格）：買うものから外す・アーカイブ", priceMenu[0] === "買うものから外す" && priceMenu[priceMenu.length - 1] === "アーカイブ", JSON.stringify(priceMenu));
   await page.keyboard.press("Escape");
   await wait(300);
 

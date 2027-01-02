@@ -1553,17 +1553,12 @@ feel-pad.is-grip { z-index: var(--zone, auto); }
    買い物とやることが使っているものです。ここで足しているのは、
    「大きい数字ひとつ」と「グラフ」の二つだけ。
 
-   この画面の本文は、共通の `--fs-*` よりも一段大きくします
-   （設定画面が `--set-*` で一段大きくしているのと同じ考えかた）。
-   ここで上書きするのは `#screen-diet` の中だけなので、他の画面や、
-   設定から開くダイエットの紙（`.diet-note` など）には及びません。
-   SVGグラフの軸ラベル（`.diet-axis` / `.diet-goal-tag`）は var を
-   使わず固定pxで描いているので、この上書きの影響を受けません——
-   グラフの寸法計算が崩れないように、意図して触っていません。大きさは
-   screen-diet.js の AX と同じ（375 の幅で描いて 11px）。 */
+   字の段はほかの席と同じ（13・15・17）。いちばん小さい字だけ 13px に
+   上げる。SVGグラフの軸ラベル（`.diet-axis` / `.diet-goal-tag`）は var を
+   使わず固定pxで描く（グラフの寸法計算のため。大きさは screen-diet.js の AX と同じ）。 */
 
 .diet {
-  --fs-xs: calc(12.5px * var(--fs-k)); --fs-sm: calc(14px * var(--fs-k)); --fs-md: calc(15.5px * var(--fs-k)); --fs-lg: calc(17.5px * var(--fs-k));
+  --fs-xs: calc(13px * var(--fs-k));
   display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-6);
 }
 
@@ -1889,7 +1884,7 @@ button.section-note:active { opacity: var(--press-fade); }
 .diet-slot-name { font-size: var(--fs-lg); line-height: 1.3; font-weight: var(--fw-bold); color: var(--c-text); white-space: nowrap; }
 .diet-slot-kcal { margin-left: auto; font: 700 calc(23px * var(--fs-k)) / 1.1 var(--font-num); color: var(--c-text); }
 .diet-slot-kcal small { margin-left: 2px; font: 400 calc(12px * var(--fs-k)) var(--font); color: var(--c-text-2); }
-.diet-slot-view { position: relative; flex-direction: row; align-items: center; gap: 0; min-height: var(--row-h-compact); padding-block: 8px 4px; cursor: var(--cur); transition: opacity var(--m-state) var(--ease); }
+.diet-slot-view { position: relative; flex-direction: row; align-items: center; gap: 0; min-height: var(--row-h); padding-block: 8px 4px; cursor: var(--cur); transition: opacity var(--m-state) var(--ease); }
 /* 行の頭の罫が、上の帯の自分のぶんと同じ色・同じ長さに太る（右の余白を引いた幅が帯の全体）。 */
 .diet-slot-view.is-k::before { content: ""; position: absolute; left: var(--col); top: 0; width: calc((100% - var(--gut)) * var(--k)); height: 3px; background: var(--c-slot-b); }
 .diet-slot-view.is-k[data-slot="lunch"]::before { background: var(--c-slot-l); } .diet-slot-view.is-k[data-slot="dinner"]::before { background: var(--c-slot-d); } .diet-slot-view.is-k[data-slot="snack"]::before { background: var(--c-slot-s); }
@@ -2130,7 +2125,7 @@ a.btn { text-decoration: none; }
 
 /* ---- ② いまごろ・年々のつまみ（構2）----
    年ごとに、同じ月日の頁を一行ずつ。下に した・買った。横には送らない（横に払うと日が替わるので）。 */
-.arc-then { display: flex; flex-direction: column; align-items: stretch; padding: var(--sp-8) 0 0; text-align: left; }
+.arc-then { display: flex; flex-direction: column; align-items: stretch; padding: 18px 0 0; text-align: left; }   /* 列の間 14px と合わせて、見出しの前は 32px */
 .arc-then-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: 0 var(--gut) var(--sp-2); }
 .arc-then-head b { font-size: var(--fs-xl); line-height: 1.3; font-weight: var(--fw-bold); color: var(--c-text); }
 .arc-then-when { font-style: normal; font-size: var(--fs-md); color: var(--c-text-2); }
@@ -2170,7 +2165,7 @@ a.btn { text-decoration: none; }
 /* ---- ③ Daily Log ----
    字は大きく、静けさは空きの多さで持たせる（docs/daily.md）。 */
 .arc-log { display: flex; flex-direction: column; }
-.arc-log-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-6) var(--gut) var(--sp-2); }
+.arc-log-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-3) var(--gut) var(--sp-2); }
 .arc-log-head > :last-child .icon-btn:last-child, .arc-log-head > .icon-btn:last-child { margin-right: -14px; }
 .arc-log-head h2 { flex: 1; min-width: 0; font-size: var(--fs-xl); line-height: 1.3; font-weight: var(--fw-bold); color: var(--c-text); }
 .arc-log-body { margin-left: var(--gut); padding: var(--sp-3) var(--gut) var(--sp-1) 0; border-top: 1px solid var(--c-text); }
@@ -4376,10 +4371,12 @@ button.note-when:active { opacity: var(--press-fade); }
 .tl-rule-flag > small { display: block; margin-top: 4px; font: var(--fw-bold) var(--fs-sm) / 1 var(--font); }
 /* ---- スケジュール（今日の面の、もう一つの見方。js の hourBoard） ----
    升がそのまま時刻の高さに立つ。寸法・列・線は上の物差し（.tl-rule）と同じ——持ち上げて開いた拍に、塊が跳ばない。 */
+.is-hours .tl-free { padding-inline: var(--gut); }
 .is-hours > .tl-list { --axis: calc(var(--gut) + var(--col)); position: relative; padding-top: calc(var(--span) * 1px + var(--sp-4)); }
 .tl-hour, .tl-hour-now, .is-hours > .tl-list > .tl-tile.is-at { position: absolute; top: calc(var(--at) * 1px); }
 .tl-hour { left: 0; right: 0; height: 60px; box-sizing: border-box; border-top: 1px solid var(--c-border); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .tl-hour > b { display: block; padding: 6px 0 0 var(--gut); font: var(--fw-bold) var(--fs-lg) / 1 var(--font-num); color: var(--c-text-2); }
+.tl-hour.is-hush > b { visibility: hidden; }
 .tl-hour-now { left: 0; right: 0; border-top: 2px solid var(--c-text); pointer-events: none; }
 .tl-hour-now > b { position: absolute; left: var(--gut); bottom: 0; padding: 3px 0; background: var(--c-sheet); font: var(--fw-bold) var(--fs-md) / 1 var(--font-num); }
 .is-hours > .tl-list > .tl-tile.is-at { left: calc(var(--axis) + (100% - var(--axis)) / var(--of) * var(--lane)); width: calc((100% - var(--axis)) / var(--of) - 2px); height: calc(var(--h) * 1px); grid-template-columns: minmax(0, 1fr); }
@@ -4962,8 +4959,6 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
   .tk-side > .sb-edge { display: none; }
   .head-eye { padding-bottom: 0; }
   .topbar-today { margin-bottom: -5px; }
-  .tk-facing > .seg { flex-wrap: wrap; }
-  .tk-facing > .seg .seg-btn { flex: 1 0 auto; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-dots { height: 15px; padding: 0 2px; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-name { --more: var(--more1); height: 15px; font-size: var(--fs-xs); line-height: 15px; }
   :is(.cal, .head-ghost):not(.is-tall) .cal-name ~ .cal-name { display: none; }
@@ -5014,9 +5009,9 @@ html.is-replica:not([data-screen="notes"]):not([data-screen="diet"]):not([data-s
 /* 見開きの右の頁（構6・docs/desk.md「見開き」）。中身は いまごろ の型（.arc-then・.ima-*）を使い回す。 */
 .tk-facing { flex: 1; min-width: 0; display: flex; flex-direction: column; margin: var(--sp-4) 0 0; }
 .tk-side > .sb-edge { top: var(--sp-4); margin: var(--sp-4) 0 0 var(--gut); }   /* 右の縁の小口 */
-.tk-facing > .seg { align-self: flex-start; margin: 0 var(--gut) var(--sp-4); }
+.tk-facing > .seg { flex-wrap: wrap; margin: 0 var(--gut) var(--sp-4); }
 .tk-facing > .sd-card + .seg { margin-top: var(--sp-8); }
-.tk-facing > .seg .seg-btn { padding-inline: var(--sp-3); white-space: nowrap; }
+.tk-facing > .seg .seg-btn { padding-inline: min(var(--sp-3), 1vw); white-space: nowrap; }
 .tk-facing .tk-week { display: block; margin: 0; }
 .tk-facing > .arc-then { padding-top: 0; }
 .fc-year { min-height: 60px; padding: 12px var(--gut) 14px var(--col); text-align: left; color: inherit; }

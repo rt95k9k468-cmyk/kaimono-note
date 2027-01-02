@@ -280,7 +280,7 @@
 
   const hm = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 
-  /** 一覧の短い日付（意4a。作った日のまま）：今日は時刻、昨日、今年は「12/24」、前の年は年から。左の列に収まる形で。noTime なら時刻なし。 */
+  /** 一覧の短い日付（意4a。作った日のまま）：今日は時刻、昨日、近い日は「12/24」、半年より前の別の年は年から。左の列に収まる形で。noTime なら時刻なし。 */
   function shortOf(n) {
     const d = new Date(n.createdAt);
     if (isNaN(d.getTime())) return "";
@@ -290,7 +290,7 @@
     y.setDate(y.getDate() - 1);
     if (k === U.dayKey(y)) return "昨日";
     const md = `${d.getMonth() + 1}/${d.getDate()}`;
-    return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()} ${md}`;
+    return U.nearYear(d) ? md : `${d.getFullYear()} ${md}`;
   }
 
   /** 書く紙と前の版の日時（年月日・曜日・時刻）。noTime なら時刻なし。 */
@@ -1001,6 +1001,7 @@
     const listOf = (cls, items) => { const l = node(html`<div class="notes-list notes-asks ${cls}"></div>`); items.forEach((n) => l.append(card(n))); return l; };
     if (go.length) box.append(secTitle("続きから考える"), listOf("is-go", go));
     if (yet.length) box.append(secTitle("これから考える"), listOf("is-yet", yet));
+    if (!list.length) box.append(node(html`<div class="empty"><h2 class="empty-title">引いたカードはありません</h2></div>`));
   }
 
   /** 問い・先哲の面へ（archive の考える・帯の席の近道から）。 */

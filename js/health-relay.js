@@ -275,7 +275,7 @@
       if (added.length) bits.push("買うものに" + q(added));
       if (made.length) bits.push("やることに" + q(made));
       if (bits.length) KN.ui.toast("Siri から" + bits.join("、") + "を追加しました");
-      else if (had.length) KN.ui.toast(q(had) + "はすでにリストにあります");
+      else if (had.length) KN.ui.toast(q(had) + "はすでに買うものにあります");
     }
     return names.length + todos.length;
   }

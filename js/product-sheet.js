@@ -211,9 +211,7 @@
 
     if (!prices.length) {
       section.append(node(html`
-        <p class="field-hint">
-          まだ登録がありません。
-        </p>
+        <p class="field-hint">登録はありません</p>
       `));
     } else {
       const list = node(html`<div class="price-list"></div>`);
@@ -418,7 +416,7 @@
 
     host.innerHTML = "";
     host.append(node(html`
-      <div class="stack cmp gap-2">${rows.length ? rows : html`<span style="color:var(--c-text-3)">ほかのお店の価格はまだありません</span>`}</div>
+      <div class="stack cmp gap-2">${rows.length ? rows : html`<span style="color:var(--c-text-3)">ほかのお店の価格はありません</span>`}</div>
     `));
   }
 
@@ -724,7 +722,7 @@
       const p = store.getProduct(productId);
       const ok = await KN.ui.confirm({
         title: "この商品を削除しますか？",
-        message: `「${p.name}」の価格の記録と、買い物リストの項目も削除されます。`,
+        message: `「${p.name}」の価格の記録と、買うものの項目も削除されます。`,
         okLabel: "削除",
         danger: true,
       });
@@ -805,13 +803,12 @@
         <div class="js-ac"></div>
         <div class="d-card">
           <button type="button" class="d-row js-row-cat">
-            <span class="d-ico">${icon("tag")}</span>
-            <span class="d-label">カテゴリ</span>
+            <span class="field-label">カテゴリ</span>
             <span class="d-value js-cat-v"></span>
             <span class="d-go">${icon("chevron")}</span>
           </button>
           <div class="js-more"></div>
-          <textarea class="d-memo js-memo" rows="1" placeholder="メモ">${memo}</textarea>
+          <label class="field"><span class="field-label">メモ</span><textarea class="textarea grow-field js-memo" rows="1">${memo}</textarea></label>
         </div>
       </div>
     `);
@@ -931,15 +928,14 @@
         store.update((s) => { const rec = s.items.find((i) => i.id === itemId); if (rec) rec.memo = f.memo.value; });
       }, 350));
     } else {
-      f.memo.remove();
+      f.memo.closest(".field").remove();
     }
 
     /* 買った行から開いたときだけ：買った日時（今日買ったとは限らない）。押すと日・時・分の車輪。 */
     if (item && item.checked && item.checkedAt) {
       const row = node(html`
         <button type="button" class="d-row js-row-bought">
-          <span class="d-ico">${icon("clock")}</span>
-          <span class="d-label">購入<wbr>日時</span>
+          <span class="field-label">購入<wbr>日時</span>
           <span class="d-value js-bought-v"></span>
           <span class="d-go">${icon("chevron")}</span>
         </button>
@@ -966,13 +962,13 @@
       const snapshot = itemOf();
       if (!snapshot) return;
       store.update((s) => { s.items = s.items.filter((i) => i.id !== itemId); });
-      KN.ui.toast("リストから外しました", {
+      KN.ui.toast("買うものから外しました", {
         action: { label: "元に戻す", onClick: () => store.update((s) => { s.items.unshift(snapshot); }) },
       });
       handle.close();
     };
     if (item) {
-      const out = node(html`<button class="btn btn-block">${icon("close")} リストから外す</button>`);
+      const out = node(html`<button class="btn btn-block">${icon("close")} 買うものから外す</button>`);
       out.addEventListener("click", unlist);
       f.body.append(out);
     }

@@ -184,7 +184,7 @@
         const n = (p.prices || []).length;
         return {
           title: p.name,
-          sub: has ? "リストに追加済み" : n ? `価格の記録 ${n}件` : "商品",
+          sub: has ? "買うものに追加済み" : n ? `価格の記録 ${n}件` : "商品",
           go: { screen: has ? "list" : "prices", query: true },
           rank: has ? 0 : 1,
         };

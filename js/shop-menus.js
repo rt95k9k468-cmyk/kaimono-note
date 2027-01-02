@@ -35,7 +35,7 @@
   }
   const P = () => KN.screens.prices;
   const list = (product) => { const on = store.get().items.some((i) => i.productId === product.id && !i.checked);
-    return { label: on ? "リストから外す" : "リストに追加", icon: on ? "minus" : "plus", onPick: () => P().toggleListed(product) }; };
+    return { label: on ? "買うものから外す" : "買うものに追加", icon: on ? "minus" : "plus", onPick: () => P().toggleListed(product) }; };
   const shelve = (product) => ({ label: product.archived ? "アーカイブを解除" : "アーカイブ", icon: product.archived ? "undo" : "download", onPick: () => P().toggleArchived(product) });
   const price = (product, itemId) => canWrite() && { icon: "tag", label: "価格を記録", onPick: () => KN.productSheet.open(product.id, { itemId, add: true }) };
 
@@ -84,11 +84,11 @@
       { icon: "check", label: "購入済み", onPick: () => { end(); buy(items, new Date()); } },
       { icon: "palette", label: "カテゴリ", onPick: (b) => shelfOf(b, items.map((i) => i.productId), end) },
       out && { ...out, onPick: () => { out.onPick(); end(); } },
-      { icon: "minus", label: "リストから外す", danger: true, onPick: () => {
+      { icon: "minus", label: "買うものから外す", danger: true, onPick: () => {
         const was = store.get().items.slice(), gone = new Set(ids);
         store.update((s) => { s.items = s.items.filter((i) => !gone.has(i.id)); });
         end();
-        did(`${n}品をリストから外しました`, () => store.update((s) => {
+        did(`${n}品を買うものから外しました`, () => store.update((s) => {
           const next = s.items.slice();
           was.forEach((i, at) => { if (gone.has(i.id) && !next.some((x) => x.id === i.id)) next.splice(Math.min(at, next.length), 0, i); });
           s.items = next;
@@ -116,7 +116,7 @@
   function done(item, product, at) {
     const w = canWrite(), on = store.get().items.some((i) => i.productId === product.id && !i.checked);
     return clean([
-      w && !on && { icon: "plus", label: "もう一度リストに追加", onPick: () => { const n = store.addItem(product.id); did(`「${product.name}」をリストに追加しました`, () => store.update((s) => { s.items = s.items.filter((i) => i.id !== n.id); })); } },
+      w && !on && { icon: "plus", label: "もう一度買うものに追加", onPick: () => { const n = store.addItem(product.id); did(`「${product.name}」を買うものに追加しました`, () => store.update((s) => { s.items = s.items.filter((i) => i.id !== n.id); })); } },
       w && { icon: "clock", label: "購入日時を変更", onPick: () => KN.productSheet.editBoughtAt(item.id, at()) },
       price(product, item.id),
       w && { icon: "undo", label: "未購入に戻す", line: true, onPick: () => { const back = patch([item], (r) => { r.checked = false; r.checkedAt = null; }); did(`「${product.name}」を未購入に戻しました`, back); } },

@@ -151,7 +151,7 @@
     rows.sort((a, b) => rank(a).localeCompare(rank(b)));
     const first = rows[0], shut = fold && !fold.open;
     const near = () => {
-      const when = first.date === today ? "今日" : first.date && first.date !== day ? md(first.date) : "", s = first.s;
+      const when = first.date === today ? "今日" : first.date && first.date !== day && !(first.prep && first.date < today) ? md(first.date) : "", s = first.s;
       const name = first.own ? first.own.y.title : first.prep ? [first.prep.text, ...prepOwner(first.prep)].join(" ") : first.items.length > 1 ? S().bundleSay(first).title : [S().sayOf(s).text, s.name].filter(Boolean).join(" ");
       return html`<span class="sd-near">${when ? html`<b>${when}</b> ` : ""}${name}</span>${rows.length > 1 ? html`<span class="sd-more">ほか${rows.length - 1}件</span>` : ""}`;
     };
@@ -184,11 +184,11 @@
     return sec;
   }
 
-  /** 準備の一行：その準備の日・すること・行事の名（色は付けない）。 */
+  /** 準備の一行：その準備の日（過ぎた日は言わない）・すること・行事の名（色は付けない）。 */
   function prepRow(g) {
     const li = node(html`
       <li class="sd-row" data-prep="${g.items[0].s.key}">
-        <button type="button" class="sd-hit"><time class="sd-d" datetime="${g.day}">${md(g.day)}</time><span class="sd-t">${g.text}</span><span class="sd-tag">${prepOwner(g).join("・")}</span></button>
+        <button type="button" class="sd-hit">${g.day < KN.util.todayKey() ? "" : html`<time class="sd-d" datetime="${g.day}">${md(g.day)}</time>`}<span class="sd-t">${g.text}</span><span class="sd-tag">${prepOwner(g).join("・")}</span></button>
       </li>`);
     li.querySelector(".sd-hit").addEventListener("click", () => openPrep(g));
     KN.ui.rowMenu(li, () => prepMenu(g));

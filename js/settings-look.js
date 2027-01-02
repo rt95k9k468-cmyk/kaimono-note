@@ -387,7 +387,7 @@
             </button>
           </div>
         ` : html`
-          <div class="set-card"><p class="set-empty">ありません。</p></div>
+          <div class="set-card"><p class="set-empty">ありません</p></div>
         `}
       </section>
     `);

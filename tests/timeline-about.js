@@ -80,6 +80,16 @@ async function schedule(c) {
   await page.clock.setFixedTime(at(10, 45)); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); await rest();
   const r2 = await look();
   c.check("スケジュール：いまの線は塊の後ろで、時計といっしょに下りる", r1.now.t === "10:20" && r1.now.y === 80 && r2.now.t === "10:45" && r2.now.y === 105 && !!r1.under, JSON.stringify([r1.now, r2.now, r1.under]));
+  /* いまの札とかぶる時の数字は出さない（かぶらない分では出す）。 */
+  const hush = await page.evaluate(() => {
+    const tl = [...document.querySelectorAll("#screen-todo .day-slide:not(.is-peek) .tl")].find((e) => e.__at && e.querySelector(".tl-hour-now")), now = tl.querySelector(".tl-hour-now > b");
+    const box = (b) => { const r = document.createRange(); r.selectNodeContents(b); return r.getBoundingClientRect(); };
+    const out = [5, 9, 20, 30, 43, 48, 59].map((m) => { tl.__at(600 + m); const n = box(now), on = [...tl.querySelectorAll(".tl-hour > b")].filter((b) => getComputedStyle(b).visibility !== "hidden");
+      return `${m}:${on.some((b) => b.textContent === "10") ? "出す" : "出さない"}${on.some((b) => { const r = box(b); return r.top < n.bottom - 1 && r.bottom > n.top + 1; }) ? "かぶる" : ""}`; });
+    tl.__at(645);
+    return out.join();
+  });
+  c.check("スケジュール：いまの札とかぶる時の数字は出さず、離れたら出す", hush === "5:出す,9:出さない,20:出さない,30:出さない,43:出さない,48:出す,59:出す", hush);
   c.check("スケジュール：見方を替えても、記録と設定は変わらない", (await store()) === before);
   /* 運ぶ：持ち上げて開いた物差しの上で、塊は同じ幅。60px 下で離すと1時間あと。 */
   const p = await page.evaluate(() => { const r = [...document.querySelectorAll("#screen-todo .tl-tile.is-at")].find((e) => e.textContent.includes("資料")).getBoundingClientRect(); return { x: r.left + 60, y: r.top + 20, l: r.left }; });
@@ -109,6 +119,10 @@ async function schedule(c) {
   await page.evaluate(() => KN.app.showScreen("todo")); await rest(); await page.click(".wk-view"); await rest(900);
   const past = await page.evaluate(() => { const q = (s) => document.querySelector(`#screen-todo ${s}`).getBoundingClientRect(); return [Math.round(q(".day-slide:not(.is-peek) .tl-tile.is-at.is-past:not(.is-ev)").top), Math.round(q(".wk-faces").bottom), Math.round(q(".day-slide:not(.is-peek) .tl-hour-now").bottom), Math.round(document.getElementById("tabbar").getBoundingClientRect().top)]; });
   c.check("スケジュール：過ぎてまだは帯の下から見え、いまの線も一画面に", past[0] >= past[1] && past[2] <= past[3], JSON.stringify(past));
+  /* 年を言うのは、半年より前と10か月より先だけ（年始に「12/27」は先週のこと）。 */
+  await page.clock.setFixedTime(new Date(2027, 0, 2, 10, 0));
+  const near = await page.evaluate(() => ["2026-12-27", "2026-07-06", "2026-07-01", "2027-10-01", "2028-01-05"].map((k) => KN.util.formatDay(k)).concat(KN.util.formatDate("2026-12-27T10:00:00")).join(" "));
+  c.check("近い日は年を言わない（前へ半年・先へ10か月）", near === "12/27(日) 7/6(月) 2026/7/1(水) 10/1(金) 2028/1/5(水) 12/27", near);
   c.check("スケジュール：エラーなし", !errors.length, errors.join("\n"));
   await browser.close();
 }

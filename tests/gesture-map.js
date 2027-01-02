@@ -374,7 +374,7 @@ function hands(page, cdp) {
   c.check("週の面：丸を押せば選べ、選んだ丸からなぞれば外れる", w1 === 2 && (await bar()).on === 1, `${w1} ${(await bar()).on}`);
   await page.keyboard.press("Escape"); await page.waitForTimeout(300);
 
-  /* 買うもの：丸の列をなぞる・すべて・リストから外す */
+  /* 買うもの：丸の列をなぞる・すべて・買うものから外す */
   await page.evaluate(() => { KN.store.loadSample(); KN.app.showScreen("list"); }); await page.waitForTimeout(900);
   const LR = "#screen-list .cat-group .item-wrap";
   /* 暦を畳んで測る（週の暦が出ていると五件目が下の端に入り、なぞると端の自動送りが始まる）。 */
@@ -401,10 +401,10 @@ function hands(page, cdp) {
   const i0 = await items();
   await tool("すべて選択");
   const every = await bar();
-  await tool("リストから外す");
+  await tool("買うものから外す");
   const none = await items();
   await back();
-  c.check("すべて選択 → リストから外す → 元の並びで戻る", every.on === every.rows && none === "" && (await items()) === i0, `${every.on}/${every.rows}`);
+  c.check("すべて選択 → 買うものから外す → 元の並びで戻る", every.on === every.rows && none === "" && (await items()) === i0, `${every.on}/${every.rows}`);
   await holdAt(`${LR} .item-name`); await choose("複数を選択"); await tapAt(LR, 1);
   const cats = () => page.evaluate(() => KN.store.get().products.map((p) => `${p.categoryId}${p.catManual ? "手" : ""}`).join());
   const c0 = await cats();

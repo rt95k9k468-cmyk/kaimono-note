@@ -4632,6 +4632,22 @@ part("仕上げ", { at: [2026, 12, 26] }, async ({ page, t }) => {
   await goFace(page, "home");
   const home = await page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-next")].map((n) => n.textContent.replace(/\s+/g, "")));
   t.check("一覧の行に次の準備が一つ出る（期限つき）", home.some((x) => x === "準備：架空の準備12/22まで"), JSON.stringify(home));
+  /* 入れた時にはもう過ぎている準備は、日付を言わない（予定・帰省の紙・daily）。 */
+  const late = await page.evaluate(() => {
+    const L = KN.store.social, t = KN.util.todayKey(), d = (n) => KN.util.shiftDay(t, n);
+    return L.add("trips", { name: "架空の急な旅", start: d(3), end: d(5) }).id;
+  });
+  await goFace(page, "home");
+  const over = await page.evaluate((id) => {
+    const t = KN.util.todayKey(), md = (k) => `${+k.slice(5, 7)}/${+k.slice(8)}`, past = (s) => (s.match(/\d+\/\d+(?=まで)/g) || []).some((x) => x !== md(t) && !Array.from({ length: 60 }, (_, i) => md(KN.util.shiftDay(t, i))).includes(x));
+    const row = [...document.querySelectorAll("#screen-social .sc-row")].find((r) => /架空の急な旅/.test(r.textContent)), next = row && row.querySelector(".sc-next");
+    const sd = [...KN.socialDaily.card(null).querySelectorAll(".sd-row[data-prep]")].map((li) => [(li.querySelector(".sd-d") || {}).dateTime || "", li.querySelector(".sd-tag").textContent]).filter((x) => /架空の急な旅/.test(x[1]));
+    KN.socialTies.tripSheet(id);
+    const sheet = [...document.querySelectorAll(".sheet .sc-prep-row .sc-row-when")].map((e) => e.textContent);
+    return { next: next && next.textContent.replace(/\s+/g, ""), bad: past(next ? next.textContent : "") || sheet.some(past), sheet, sd };
+  }, late);
+  t.check("過ぎた準備は日付を言わない（予定・帰省の紙・daily）", !!over.next && !over.bad && over.sheet.length > 0 && over.sd.length === 1 && !over.sd[0][0], JSON.stringify(over));
+  await page.keyboard.press("Escape"); await calm(page);
 });
 
 /* social に切り替えた やること（AUDIT 10節の段1）：記録は daily の一件のまま。 */

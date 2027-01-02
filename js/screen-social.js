@@ -559,7 +559,7 @@
     const x = prepSteps(s).find((v) => !prepOn(s, v) && !prepTie(s, v).todoId && (date >= today || dayOf(v) >= today));
     if (!x || dayOf(x) > KN.social.addDays(today, 14)) return;
     const line = node(html`<span class="sc-next"><span>準備：${x.text}</span></span>`);
-    if (Number.isFinite(x.offsetDays)) line.append(node(html`<span class="sc-next-by" data-t="${dayOf(x) < today ? "due" : "none"}">${`${md(dayOf(x))}まで`}</span>`));
+    if (Number.isFinite(x.offsetDays) && dayOf(x) >= today) line.append(node(html`<span class="sc-next-by">${md(dayOf(x))}まで</span>`));   // 過ぎた日は言わない（入れた時にはもう過ぎていることもある）
     li.querySelector(".sc-row-main").append(line);
   }
   /** 一覧を書く：無ければ見本を写して一件に。fn(steps) は写しを直す（見本の行の id は seed◯ のまま写す——日時を決めた用事が、写したあとも同じ行を指すように）。more は一緒に入れる欄。元に戻す手を返す。 */
@@ -582,7 +582,7 @@
     const wrap = node(html`<div class="sc-prep"><ul class="sc-steps"></ul></div>`), ul = wrap.firstChild;
     const rows = () => prepSteps(s).map((x) => {
       const on = prepOn(s, x), todo = !on && KN.store.getTodo(prepTie(s, x).todoId), set = todo && (todo.due || todo.deadline), open = () => (todo ? KN.screens.todo.open(todo.id) : prepSheet(s, x, paint)), d = date && Number.isFinite(x.offsetDays) ? KN.social.addDays(date, x.offsetDays) : "";
-      const li = node(html`<li class="sc-step-row sc-prep-row ${on ? "is-done" : ""}" data-step="${x.id}"><button type="button" class="sc-prep-hit"><span class="sc-row-text">${x.text}</span><span class="sc-row-when">${[set ? `${dayOf(set)}${todo.time ? ` ${todo.time}` : ""}に` : d && `${dayOf(d)}まで`, x.owner && ownerLabel(x.owner)].filter(Boolean).join("・")}</span></button><button type="button" class="check" role="checkbox" aria-checked="${on ? "true" : "false"}" aria-label="${x.text}">${icon(prepSkipped(s, x) ? "minus" : "check")}</button></li>`);
+      const li = node(html`<li class="sc-step-row sc-prep-row ${on ? "is-done" : ""}" data-step="${x.id}"><button type="button" class="sc-prep-hit"><span class="sc-row-text">${x.text}</span><span class="sc-row-when">${[set ? `${dayOf(set)}${todo.time ? ` ${todo.time}` : ""}に` : d >= now && `${dayOf(d)}まで`, x.owner && ownerLabel(x.owner)].filter(Boolean).join("・")}</span></button><button type="button" class="check" role="checkbox" aria-checked="${on ? "true" : "false"}" aria-label="${x.text}">${icon(prepSkipped(s, x) ? "minus" : "check")}</button></li>`);
       if (!on) F().holdDrop(li.querySelector(".check"), `social:${s.key}#${x.id}`, () => {
         const undo = prepSkip(s, x);
         KN.ui.toast(`「${x.text}」を今回は不要にしました`, { action: { label: "元に戻す", onClick: () => { undo(); paint(); } } });

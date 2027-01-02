@@ -1012,7 +1012,9 @@ button.hero-node:active { scale: var(--press-dot); }
 .pd-fav svg { width: var(--ico); height: var(--ico); }
 .pd-fav.is-on { color: var(--c-sel); }
 .pd-fav:active { scale: var(--press-dot); }
-.pd-size > .field:not([hidden]) { margin-right: 0; background-position-y: 0; }
+.d-card .field:not([hidden]) { margin-right: 0; background-position-y: 0; }
+.d-row > .field-label { flex: none; width: var(--col); padding-right: 6px; box-sizing: border-box; font-size: var(--fs-xs); line-height: 1.35; }
+.d-row > .field-label + .d-value { flex: 1; text-align: left; font-size: var(--fs-lg); color: var(--c-text); }
 /* 足す紙の、カテゴリとメモの札一列（V27、product-sheet.js の frame の chips）。 */
 .sheet-detail:has(> .pd-chips) { gap: var(--sp-3); }
 .sheet-detail > div:empty { display: none; }

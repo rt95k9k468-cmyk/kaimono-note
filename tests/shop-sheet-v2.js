@@ -4,7 +4,7 @@
    - 足す紙も直す紙も、頭（絵・名前・名前の右に小さな★）＋カテゴリの札＋メモ
    - 足す紙：名前からカテゴリと絵を推す（ひらがなの品もカタカナの手がかりに当たる。点検5）・★とメモを付けて足せる
    - 直す紙：★は行の★（R5 から名前の横の小さな印。行にボタンは無い）・カテゴリは小窓で選ぶ（手で選んだ印が付く）・名前を直せる・
-     メモが残る・数量を出さない・⋯ の「リストから外す」（元に戻せる）・値段の欄は下に
+     メモが残る・数量を出さない・⋯ の「買うものから外す」（元に戻せる）・値段の欄は下に
    - 絵を押すと絵を選ぶ紙
 
    走らせ方：NODE_PATH=/opt/node22/lib/node_modules node tests/shop-sheet-v2.js */
@@ -28,7 +28,7 @@ const { open, checker } = require("./lib");
       name: !!s.querySelector(".pd-hero .js-name"),
       fav: !!s.querySelector(".pd-hero .pd-fav"),
       cat: !!s.querySelector(".js-row-cat"),
-      memo: !!s.querySelector(".d-memo"),
+      memo: !!s.querySelector(".js-memo"),
       qty: !!s.querySelector(".js-minus"),
       oldFav: !!s.querySelector(".fav-toggle"),
       price: !!s.querySelector(".price-add .js-price"),
@@ -214,14 +214,14 @@ const { open, checker } = require("./lib");
   })();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await page.locator(".sheet.is-open .btn-block", { hasText: "リストから外す" }).first().click();
+  await page.locator(".sheet.is-open .btn-block", { hasText: "買うものから外す" }).first().click();
   await page.waitForTimeout(600);
   const gone = await page.evaluate((id) => ({
     gone: !KN.store.get().items.some((i) => i.id === id),
     toast: [...document.querySelectorAll(".toast")].map((x) => x.textContent).join(" "),
     open: document.querySelectorAll(".sheet.is-open").length,
   }), added.id);
-  t.check("紙の下の「リストから外す」で外れ、元に戻せる。「この商品を消す」は ⋯ の中", delInMenu === 1 && gone.gone && /元に戻す/.test(gone.toast) && gone.open === 0, JSON.stringify(gone));
+  t.check("紙の下の「買うものから外す」で外れ、元に戻せる。「この商品を消す」は ⋯ の中", delInMenu === 1 && gone.gone && /元に戻す/.test(gone.toast) && gone.open === 0, JSON.stringify(gone));
 
   /* 価格から開いた（行の無い）紙は★を出さない */
   await page.evaluate(() => { const p = KN.store.get().products[0]; KN.productSheet.open(p.id); });

@@ -69,7 +69,7 @@
   function copyRow(at, day, was, note, sub) {
     const d = at ? new Date(at) : KN.util.dayDate(day), key = KN.util.dayKey(d);
     const hm = at ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
-    const year = d.getFullYear() === new Date().getFullYear() ? "" : `${d.getFullYear()}年`;
+    const year = KN.util.nearYear(d) ? "" : `${d.getFullYear()}年`;
     const row = node(html`
       <button class="row" aria-label="${at ? snapStamp(at) : formatDate(day)}">
         <span class="row-main">
@@ -128,7 +128,7 @@
       /* out：日記の保存場所を読めない日の控えで、外した日の本文が入っていない
          （docs/storage.md の案B の4）。件数は言いません。 */
       const sub = (s.summary.todos == null
-        ? `商品${s.summary.products}件・お店${s.summary.stores}件・リスト${s.summary.items}件`
+        ? `商品${s.summary.products}件・お店${s.summary.stores}件・買うもの${s.summary.items}件`
         : countText(s.summary)) + (s.out ? "・本文のない日あり" : "");
       const row = copyRow(s.at, "", lastDay(rows), REASON[s.reason] || s.reason, sub);
       row.addEventListener("click", async () => {

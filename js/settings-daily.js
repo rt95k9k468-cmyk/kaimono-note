@@ -280,7 +280,7 @@
       </div>
     `);
     if (!list.length) {
-      body.querySelector(".js-years").append(node(html`<p class="diet-note">まだ記録がありません。</p>`));
+      body.querySelector(".js-years").append(node(html`<p class="diet-note">記録はありません</p>`));
       KN.ui.sheet({ title: "1年分の日記を書き出す", content: body });
       return;
     }

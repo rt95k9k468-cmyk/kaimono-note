@@ -323,7 +323,7 @@
                data-product-id="${product.id}"
                style="--cat:${store.productInk(product)}">
         <div class="swipe-yes">
-          ${listed ? icon("minus") : icon("plus")}<span>${listed ? "リストから外す" : "リストに追加"}</span>
+          ${listed ? icon("minus") : icon("plus")}<span>${listed ? "買うものから外す" : "買うものに追加"}</span>
         </div>
         <div class="swipe-arch">
           <span>${product.archived ? "解除" : "アーカイブ"}</span>${icon(product.archived ? "undo" : "download")}
@@ -394,7 +394,7 @@
     KN.motion.fire("delete");
     if (!item) {
       store.addItem(product.id);
-      KN.ui.toast(`「${product.name}」をリストに追加しました`);
+      KN.ui.toast(`「${product.name}」を買うものに追加しました`);
       return;
     }
     /* Already bought this trip. The swipe says 「リストへ」 because that is
@@ -419,7 +419,7 @@
     }
     const at = store.get().items.indexOf(item);
     store.update((s) => { s.items = s.items.filter((i) => i.id !== item.id); });
-    KN.ui.toast(`「${product.name}」をリストから外しました`, {
+    KN.ui.toast(`「${product.name}」を買うものから外しました`, {
       action: {
         label: "元に戻す",
         onClick: () => store.update((s) => {
@@ -440,7 +440,7 @@
     KN.motion.fire("delete");
     const undo = store.setArchived(product.id, to);
     const said = to
-      ? (wasListed ? `「${product.name}」をアーカイブし、リストから外しました`
+      ? (wasListed ? `「${product.name}」をアーカイブし、買うものから外しました`
                    : `「${product.name}」をアーカイブしました`)
       : `「${product.name}」のアーカイブを解除しました`;
     KN.ui.toast(said, { action: { label: "元に戻す", onClick: undo } });

@@ -238,12 +238,17 @@
 
   function today() { return new Date().toISOString(); }
 
+  /** 年を言わなくてよい日か：今年か、近い日（前へ半年・先へ10か月。年末の「1/15」は来月、年始の「12/31」はおととい）。 */
+  function nearYear(d) {
+    const n = daysUntil(dayKey(d));
+    return d.getFullYear() === new Date().getFullYear() || (n > -184 && n < 300);
+  }
+
   function formatDate(iso) {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "";
-    const now = new Date();
     const md = `${d.getMonth() + 1}/${d.getDate()}`;
-    return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}/${md}`;
+    return nearYear(d) ? md : `${d.getFullYear()}/${md}`;
   }
 
   /** 「8/12 14:05」 — the date, plus the clock time it happened at.
@@ -435,8 +440,7 @@
     if (n === -1) return "昨日";
     const md = `${d.getMonth() + 1}/${d.getDate()}`;
     const wd = `(${WEEKDAYS[d.getDay()]})`;
-    /* 年は、違う年のときだけ。先の日は10か月までなら省く（年末の「1/15」は来月のこと）。 */
-    return d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? md + wd : `${d.getFullYear()}/${md}${wd}`;
+    return nearYear(d) ? md + wd : `${d.getFullYear()}/${md}${wd}`;
   }
 
   /* ---------- 上の帯の、日付の題 ----------
@@ -978,7 +982,7 @@
     raw, html, node, frag, escapeHtml, phrases,
     uid, clamp, debounce,
     yen, yenFine, parseNum,
-    today, formatDate, formatStamp, relativeDate, foldKana, foldRuns, hasWord, wordAt,
+    today, nearYear, formatDate, formatStamp, relativeDate, foldKana, foldRuns, hasWord, wordAt,
     isTime, partOfTime, nowTime,
     dayKey, todayKey, dayDate, daysUntil, shiftDay, shiftMonth, weekOf, outDays, weekdayJa, formatDay,
     dayOfWeek, WEEKDAYS, WEEKDAY_COLS, nthWeekdayOf, weekdayNth,

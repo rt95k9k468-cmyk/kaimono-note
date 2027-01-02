@@ -30,7 +30,7 @@
         <div class="search-wrap js-search-wrap">
           <div class="search-bar">
             ${icon("search")}
-            <input class="search-input js-search" placeholder="リスト内を検索" aria-label="リスト内を検索"
+            <input class="search-input js-search" placeholder="買うものを検索" aria-label="買うものを検索"
                    autocomplete="off" spellcheck="false" enterkeyhint="search">
             <button class="icon-btn js-search-clear is-sm" aria-label="検索をクリア" hidden>${icon("close")}</button>
           </div>
@@ -345,7 +345,7 @@
           if (fav) rec.fav = true;
         });
         itemId = already.id;
-        said = `「${product.name}」はすでにリストにあります`;
+        said = `「${product.name}」はすでに買うものにあります`;
       } else {
         const rec = store.addItem(product.id, { memo });
         if (fav) store.update((s) => {
@@ -355,7 +355,7 @@
         const c = store.getCategory(product.categoryId);
         itemId = rec.id;
         // 絵文字は出しません（最優先の約束事）。棚の名前だけで足ります。
-        said = `${c.name} に「${product.name}」を追加しました`;
+        said = `「${product.name}」を${c.name}に追加しました`;
       }
       KN.motion.fire("save");
       const priced = cut.price ? { action: { label: `${cut.price.toLocaleString()}円を記録`,
@@ -447,7 +447,7 @@
       if (keep) again(); else handle.close();
 
       if (!added.length) {
-        KN.ui.toast("すべてリストに追加済みです");
+        KN.ui.toast("すべて買うものに追加済みです");
         return;
       }
       KN.ui.toast(`${added.length}件に分けて追加しました${dup ? `（${dup}件は追加済み）` : ""}`, {
@@ -835,7 +835,7 @@
     if (!navigator.share || query || !list.length) return document.createDocumentFragment();
     const row = node(html`
       <div class="trip-plan is-share">
-        <button type="button" class="trip-plan-btn">${icon("upload")}<span>リストを共有</span></button>
+        <button type="button" class="trip-plan-btn">${icon("upload")}<span>買うものを共有</span></button>
       </div>
     `);
     row.querySelector("button").addEventListener("click", () => {

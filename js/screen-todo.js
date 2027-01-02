@@ -902,7 +902,7 @@
         const n = daysUntil(due);
         const near = n === 0 ? "今日" : n === 1 ? "明日" : n === 2 ? "明後日"
           : n === -1 ? "昨日" : (n < 0 ? `${-n}日前` : `${n}日後`);
-        const full = [d.getFullYear() === new Date().getFullYear() || (n > 0 && n < 300) ? "" : d.getFullYear() + "年", `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`];   // 年は formatDay と同じ決まり
+        const full = [KN.util.nearYear(d) ? "" : d.getFullYear() + "年", `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`];   // 年は formatDay と同じ決まり
         row(".js-row-due", full, near);
       } else {
         row(".js-row-due", "日付なし", "");
@@ -1700,8 +1700,8 @@
           handle.close();
           if (!got) return;
           haptic(12);
-          if (!got.item) { KN.ui.toast(`「${got.product.name}」はすでにリストにあります`); return; }
-          KN.ui.toast(`買うものに「${got.product.name}」を追加しました`, {
+          if (!got.item) { KN.ui.toast(`「${got.product.name}」はすでに買うものにあります`); return; }
+          KN.ui.toast(`「${got.product.name}」を買うものに追加しました`, {
             action: { label: "元に戻す", onClick: got.undo },
           });
         },
@@ -2859,7 +2859,7 @@
   /* ---- 見開きの右の頁（shots/vision/README.md 10・docs/desk.md「見開き」） ----
      相手は 年々・いまごろ（screen-archive の facing）・あした（次の日の予定とやること・今週）・ノート（最近直した）。
      中身の無い相手は札ごと出さない（無い過去は言わない）。選んだ相手はこの窓のあいだだけ（sessionStorage・記録に入れない）。 */
-  const FACING = [["years", "過去の今日"], ["ima", "過去の同じ時期"], ["next", "明日"], ["notes", "ノート"]];
+  const FACING = [["years", "過去の今日"], ["ima", "同じ時期"], ["next", "明日"], ["notes", "ノート"]];
   let facingPick = (() => { try { return sessionStorage.getItem("kn-facing") || "years"; } catch (_) { return "years"; } })();
   function facingNext(day, open) {
     const k = KN.util.shiftDay(day, 1), today = todayKey();
@@ -5007,7 +5007,11 @@
     const [from, to] = range(nowMin), on = new Set(at.map((x) => x.id));
     sec.classList.add("is-hours");
     list.style.setProperty("--span", String(to - from));
-    for (let h = from; h < to; h += 60) list.append(freeRow(node(html`<li class="tl-hour" style="--at:${h - from}"><b aria-hidden="true">${h / 60}</b></li>`), day, h));
+    const marks = new Map();
+    for (let h = from; h < to; h += 60) { const li = freeRow(node(html`<li class="tl-hour" style="--at:${h - from}"><b aria-hidden="true">${h / 60}</b></li>`), day, h); marks.set(h, li); list.append(li); }
+    /* いまの札（線の上へ 21px）とかぶる時の数字（線の下 7〜24px）は出さない。 */
+    const hush = (min) => marks.forEach((li, h) => li.classList.toggle("is-hush", isToday && min - h > 6 && min - h < 1 + 45 * (+document.documentElement.style.getPropertyValue("--fs-k") || 1)));
+    hush(nowMin);
     const nowEl = isToday ? node(html`<li class="tl-hour-now" aria-hidden="true" style="--at:${nowMin - from}"><b>${tlClock(P.toTime(nowMin))}</b></li>`) : null;
     if (nowEl) list.append(nowEl);
     const cells = new Map(KN.tlLayout.lanes(at.map((x) => ({ ...x, untilMin: Math.max(x.untilMin, x.atMin + BLOCK_MIN), known: true }))).map((c) => [c.id, c]));
@@ -5026,6 +5030,7 @@
       list.querySelectorAll("[data-left]").forEach((e) => { e.textContent = leftOf(e.dataset.say, e.dataset.left - min); });
       KN.util.setVar(nowEl, "--at", String(min - from));
       nowEl.firstChild.textContent = tlClock(P.toTime(min));
+      hush(min);
       return lay(min).key !== T.key || range(min).join() !== `${from},${to}`;
     };
     wireDrag(list, day);
