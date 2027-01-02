@@ -201,7 +201,7 @@
   });
   const listName = menu((name) => {
     const xs = L().list("lists").filter((x) => (x.list || "リスト") === name && !x.doneOn);
-    return [item("plus", "項目を追加", () => O().listSheet(null, name)), copy(xs.map((x) => x.text).join("\n"), "項目をコピー"), xs.length > 0 && O().byKm(name) && item("map-pin", "距離を調べる", () => O().askKm(name)), edit(() => O().listNameSheet(name, () => {}))];
+    return [item("plus", "項目を追加", () => O().listSheet(null, name)), copy(xs.map((x) => x.text).join("\n"), "項目をコピー"), xs.length > 0 && O().byNear(name) && item("map-pin", "AI に位置を聞く", () => O().askGeo(name)), edit(() => O().listNameSheet(name, () => {}))];
   });
   /** 行きたい所：泊まる所は旅行、ほかは予定に。 */
   const spot = menu((x) => [map([x.name, x.area].filter(Boolean).join(" ")), link(x.url),

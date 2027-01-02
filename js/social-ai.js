@@ -569,16 +569,17 @@
           continue;
         }
         const has = (ctx.lists || KN.socialOps.listNames()).find((x) => fk(x) === fk(nm));
-        const old = has && itemOf(has, kv.内容), km = KN.socialOps.kmOf(kv.距離), dup = !!old;
-        /* ~リスト：もう居る一件の距離だけを入れる（＋ で書かれても、居れば同じ）。足しはしない。 */
-        if (mk === "change" || (old && km != null)) {
-          if (!old || km == null) { bad(old ? "距離を読み取れません" : "リストにありません"); continue; }
-          if (old.km === km) base.warn.push(HAD);
-          out.items.push({ ...base, on: old.km !== km, op: "change", target: { recId: old.id }, patch: { km }, label: `距離：${old.text}`, show: [KN.socialOps.kmText(km), has] });
+        const old = has && itemOf(has, kv.内容), geo = KN.socialOps.geoOf(kv.位置), dup = !!old;
+        /* ~リスト：もう居る一件の、店の位置だけを入れる（＋ で書かれても、居れば同じ）。足しはしない。 */
+        if (mk === "change" || (old && geo)) {
+          if (!old || !geo) { bad(old ? "位置を読み取れません" : "リストにありません"); continue; }
+          const fresh = !(old.geo && old.geo.lat === geo.lat && old.geo.lon === geo.lon);
+          if (!fresh) base.warn.push(HAD);
+          out.items.push({ ...base, on: fresh, op: "change", target: { recId: old.id }, patch: { geo }, label: `位置：${old.text}`, show: [has] });
           continue;
         }
         if (!has) base.warn.push("新しいリスト"); else if (dup) base.warn.push(HAD);
-        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "", ...(km != null ? { km } : {}) }, label: `リスト：${kv.内容}`, show: [has || nm, km != null && KN.socialOps.kmText(km)].filter(Boolean) });
+        out.items.push({ ...base, on: !dup, op: "add", fields: { list: has || nm, text: kv.内容, memo: kv.メモ || "", ...(geo ? { geo } : {}) }, label: `リスト：${kv.内容}`, show: [has || nm, geo && "位置"].filter(Boolean) });
       } else if (kind === "ことば" || kind === "もらった物") {
         /* 子：書いた名前で引く。書かず子が一人ならその子。新しく作る は出さない（子の一覧に出ない人になる）。 */
         const kids = KN.socialKids.kidsOf(live(ctx.people));

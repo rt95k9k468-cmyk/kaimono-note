@@ -2637,45 +2637,50 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
     && ls6 === "試験の候補|試験の本||false/試験の土産|試験の茶||false/試験の土産|試験の菓子|試験の二箱|false/試験の新しい|試験の一つ目||false"
     && lsDel && ls7.face === "lists" && ls7.rows === "spots/takeout/ideas/試験の候補:1/試験の新しい:1" && ls8 === "spots/takeout/ideas/試験の土産:2/試験の候補:1/試験の新しい:1",
     JSON.stringify({ ls5, ls6, lsDel, ls7, ls8 }));
-  /* 距離：手土産の名のリストは近い順の見出し。紙で打つ・「AI に聞く」で写した文の返事（~リスト）を貼る・元に戻す。起点の地名は記録に入れない。 */
-  await page.evaluate(() => { const L = KN.store.social; window.kmWho = L.add("people", { displayName: "架空太郎" }).id;
-    for (const [text, memo] of [["品甲", "架空太郎に 箱入り"], ["品乙"], ["品丙"]]) L.add("lists", { list: "試験の手土産", text, memo });
+  /* 手土産は現在地から近い順：「AI に聞く」で写した文の返事（~リスト）で店の位置が入り、ボタンで並ぶ。現在地は書かない。許しが済んでいれば開くだけで並ぶ。 */
+  await page.evaluate(() => { const L = KN.store.social; window.nrWho = L.add("people", { displayName: "架空太郎" }).id;
+    for (const [text, memo, geo] of [["品甲", "架空太郎に 箱入り"], ["品乙", "", { lat: 35.1, lon: 139.1 }], ["品丙"], ["品丁"]]) L.add("lists", { list: "試験の手土産", text, memo, ...(geo ? { geo } : {}) });
     KN.screens.social.toFace("lists"); KN.screens.social.openList("試験の手土産"); });
   await calm(page);
-  const kmHeads = () => page.evaluate(() => [...document.querySelectorAll("#screen-social .sc-sheet:not(.sc-ghost) .sc-list .sc-part")].map((e) => e.getAttribute("aria-label") + ":" + [...e.querySelectorAll(".sc-row-text")].map((x) => x.textContent.trim()).join()).join("/"));
-  const km0 = await kmHeads();
-  await page.click('#screen-social .sc-list .sc-row:has-text("品乙") .sc-row-hit'); await calm(page);
-  await page.fill('.sheet [data-k="km"]', "2.4"); await page.click(".sheet .js-ok"); await calm(page);
-  const km1 = await kmHeads();
-  await page.evaluate(() => { window.kmCopy = KN.util.copy; KN.util.copy = async (t) => { window.kmText = t; return true; }; });
-  await page.click("#screen-social .js-ask-km"); await calm(page);
-  await page.fill(".sheet .js-input", "架空町"); await page.click(".sheet .js-ok"); await calm(page);
-  const km2 = await page.evaluate(() => { KN.util.copy = window.kmCopy; const t = window.kmText || "";
-    return [t.startsWith("架空町から"), t.includes("・内容=品甲（メモ：◯◯"), t.includes("架空太郎"), t.includes("・内容=品乙"), t.includes("・内容=品丙"), t.includes("~リスト | リスト=試験の手土産 |"),
-      localStorage.getItem("kn-list-from") === "架空町", JSON.stringify(KN.store.get()).includes("架空町")].join(); });
-  const km3 = await page.evaluate(() => { const A = KN.socialAi, L = KN.store.social, n = L.list("lists").length;
-    const ctx = { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} };
-    const p = A.parse(["【取り込み】", "~リスト | リスト=試験の手土産 | 内容=品甲 | 距離=800m", "＋リスト | リスト=試験の手土産 | 内容=品丙 | 距離=約12.3km",
-      "~リスト | リスト=試験の手土産 | 内容=品乙 | 距離=2.4km", "~リスト | リスト=試験の手土産 | 内容=品丁 | 距離=1km", "【取り込み終わり】"].join("\n"), ctx);
-    const res = A.apply(p, ctx, L, "x"); window.kmDiff = res.diff;
+  const nrSee = () => page.evaluate(() => { const r = document.querySelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-list"), names = (e) => [...e.querySelectorAll(".sc-row-text")].map((x) => x.textContent.trim()).join();
+    return [...r.children].map((e) => (e.matches(".sc-near") ? `[${e.textContent.trim()}]` : e.matches(".sc-part") ? `${e.getAttribute("aria-label")}:${names(e)}` : names(e))).join("/"); });
+  const nr0 = await nrSee();
+  await page.evaluate(() => { window.nrCopy = KN.util.copy; KN.util.copy = async (t) => { window.nrText = t; return true; }; });
+  await page.click("#screen-social .js-ask-geo"); await calm(page);
+  const nr1 = await page.evaluate(() => { KN.util.copy = window.nrCopy; const t = window.nrText || "";
+    return [t.includes("・内容=品甲（メモ：◯◯"), t.includes("架空太郎"), t.includes("・内容=品乙"), t.includes("・内容=品丙"), t.includes("~リスト | リスト=試験の手土産 |")].join(); });
+  const nr2 = await page.evaluate(() => { const A = KN.socialAi, L = KN.store.social, n = L.list("lists").length, ctx = { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} };
+    const p = A.parse(["【取り込み】", "~リスト | リスト=試験の手土産 | 内容=品甲 | 位置=35.01800,139.00000", "＋リスト | リスト=試験の手土産 | 内容=品丙 | 位置=139.00000,35.00400",
+      "~リスト | リスト=試験の手土産 | 内容=品乙 | 位置=35.1,139.1", "~リスト | リスト=試験の手土産 | 内容=品戊 | 位置=35.1,139.1", "~リスト | リスト=試験の手土産 | 内容=品丁 | 位置=1.5,2.5", "【取り込み終わり】"].join("\n"), ctx);
+    window.nrDiff = A.apply(p, ctx, L, "x").diff;
     return [p.items.map((i) => `${i.label}|${i.show.join()}|${i.on}`).join("/"), p.check.map((c) => c.why).join(), L.list("lists").length - n].join("//"); });
   await calm(page);
-  const km4 = [await kmHeads(), await page.$eval('#screen-social .sc-list .sc-row:has-text("品甲")', (e) => e.textContent.includes("800m・")), await page.locator("#screen-social .js-ask-km").count()].join("|");
-  await page.evaluate(() => KN.socialAi.undo(window.kmDiff, KN.store.social)); await calm(page);
-  const km5 = await kmHeads();
-  await page.evaluate(() => { window.kmH = KN.socialOps.listSheet(null, null); }); await calm(page);
-  const kmF = () => page.locator('.sheet [data-k="km"]').count();
-  const km6 = [await kmF()];
-  await page.click('.sheet .js-lists .chip[data-id="試験の手土産"]'); km6.push(await kmF());
-  await page.click('.sheet .js-lists .chip[data-id="試験の候補"]'); km6.push(await kmF());
-  await page.evaluate(() => { window.kmH.close(); const L = KN.store.social; L.list("lists").filter((x) => x.list === "試験の手土産").forEach((x) => L.remove("lists", x.id)); L.remove("people", window.kmWho); localStorage.removeItem("kn-list-from"); KN.screens.social.toFace("lists"); });
+  const nr3 = await nrSee();
+  await page.evaluate(() => { const g = navigator.geolocation; window.nrGet = g.getCurrentPosition; g.getCurrentPosition = (ok, ng) => ng({ code: 1 }); });
+  await page.click("#screen-social .sc-near"); await calm(page);
+  const nr4 = [await page.evaluate(() => { delete navigator.geolocation.getCurrentPosition; if (navigator.geolocation.getCurrentPosition !== window.nrGet) navigator.geolocation.getCurrentPosition = window.nrGet; return [...document.querySelectorAll(".toast")].some((e) => e.textContent.includes("現在地を取得できませんでした")); }), (await nrSee()) === nr3].join();
+  await page.context().grantPermissions(["geolocation"]); await page.context().setGeolocation({ latitude: 35.00012, longitude: 139 });
+  const nrBand = () => page.waitForSelector("#screen-social .sc-sheet:not(.sc-ghost) .sc-list .sc-part[aria-label='1kmまで']", { timeout: 8000 }).then(() => calm(page));
+  await page.click("#screen-social .sc-near"); await nrBand();
+  const nr5 = await nrSee(), nrSub = await page.evaluate(() => [[...document.querySelectorAll("#screen-social .sc-list .sc-row")].map((e) => (e.textContent.match(/[\d.]+k?m/) || [""])[0]).join(), JSON.stringify({ ...localStorage }).includes("35.00012")].join("|"));
+  await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 45));   // 10分を過ぎたら捨て、許しが済んでいるので開くだけで取り直す
+  await page.evaluate(() => { KN.screens.social.toFace("lists"); KN.screens.social.openList("試験の手土産"); }); await nrBand();
+  const nr6 = (await nrSee()) === nr5;
+  await page.click('#screen-social .sc-list .sc-row:has-text("品甲") .sc-row-hit'); await calm(page);
+  const nr7 = [await page.inputValue('.sheet [data-k="geo"]')];
+  await page.fill('.sheet [data-k="geo"]', ""); await page.click(".sheet .js-ok"); await calm(page);
+  nr7.push(await nrSee());
+  await page.evaluate(() => KN.socialAi.undo(window.nrDiff, KN.store.social)); await calm(page);
+  const nr8 = await page.evaluate(() => KN.store.social.list("lists").filter((x) => x.list === "試験の手土産").map((x) => x.text + (x.geo ? 1 : 0)).join());
+  await page.context().clearPermissions(); await page.clock.setFixedTime(new Date(2026, 11, 8, 12, 30));
+  await page.evaluate(() => { const L = KN.store.social; L.list("lists").filter((x) => x.list === "試験の手土産").forEach((x) => L.remove("lists", x.id)); L.remove("people", window.nrWho); KN.screens.social.toFace("lists"); });
   await calm(page);
-  const kmRead = await page.evaluate(() => ["2.4km", "約３キロ", "800m", "1,200 メートル", "0", "近い", ""].map(KN.socialOps.kmOf).join());
-  t.check("手土産は近い順：距離の見出し・紙で打つ・ほかのリストの紙には出ない・距離の字を読む",
-    km0 === "距離なし:品甲,品乙,品丙" && km1 === "3kmまで:品乙/距離なし:品甲,品丙" && km6.join() === "0,1,0" && kmRead === "2.4,3,0.8,1.2,0.1,,", JSON.stringify({ km0, km1, km6, kmRead }));
-  t.check("AI に聞く：まだ無い物だけ写す（名は伏せる・起点は端末だけ）。返事は居る物の距離だけ入り、足さず、元に戻せる",
-    km2 === "true,true,false,false,true,true,true,false" && km3 === "距離：品甲|800m,試験の手土産|true/距離：品丙|12.3km,試験の手土産|true/距離：品乙|2.4km,試験の手土産|false//リストにありません//0"
-    && km4 === "1kmまで:品甲/3kmまで:品乙/それより遠く:品丙|true|0" && km5 === km1, JSON.stringify({ km2, km3, km4, km5 }));
+  t.check("手土産「AI に聞く」：位置の無い物だけ写す（名は伏せる）。返事は居る物の位置だけ入り、足さず、日本の外は要確認、元に戻せる",
+    nr0 === "[現在地から近い順]/品乙/位置なし:品甲,品丙,品丁" && nr1 === "true,false,false,true,true"
+    && nr2 === "位置：品甲|試験の手土産|true/位置：品丙|試験の手土産|true/位置：品乙|試験の手土産|false//リストにありません,位置を読み取れません//0" && nr8 === "品甲0,品乙1,品丙0,品丁0", JSON.stringify({ nr0, nr1, nr2, nr8 }));
+  t.check("手土産は現在地から近い順：取れなければ並びはそのまま・取れたら距離の見出し・現在地は書かない・10分で捨て、許しが済んでいれば開くだけで並ぶ・位置は紙で消せる",
+    nr3 === "[現在地から近い順]/品甲,品乙,品丙/位置なし:品丁" && nr4 === "true,true" && nr5 === "[現在地を更新]/1kmまで:品丙/3kmまで:品甲/それより遠く:品乙/位置なし:品丁" && nrSub === "400m,2km,14.4km,|false"
+    && nr6 && nr7[0] === "35.018,139" && nr7[1] === "[現在地を更新]/1kmまで:品丙/それより遠く:品乙/位置なし:品甲,品丁", JSON.stringify({ nr3, nr4, nr5, nrSub, nr6, nr7 }));
   /* 行の左：内容 → メモの品物の言葉（「休み」「現金」の絵は引かない）→ リストの名前。無ければ丸。一件も当たらないリストは空けたまま。 */
   const lsArt = await page.evaluate(() => {
     const L = KN.store.social, F = KN.socialFace, A = KN.screens.todo.artOf, cookie = A("クッキー"), ids = [];
@@ -2693,19 +2698,19 @@ part("親戚", { at: [2026, 12, 8] }, async ({ page, t }) => {
   /* AI の +リスト：今のリストへは字の幅・かなを見ずに寄せ、無い名前は「新しいリスト」（外せる）、行きたい所は棚 spots へ。いつもの指示にリストの名前。 */
   const lsAi = await page.evaluate(() => {
     const L = KN.store.social, A = KN.socialAi, ctx = { ...KN.screens.social.ruleCtx(), today: KN.util.todayKey(), ids: {}, names: {} };
-    const p = A.parse(["【取り込み】", "+リスト | リスト=試験の候補 | 内容=試験の雑誌 | メモ=試験の号", "+リスト | リスト=試験の別 | 内容=試験の傘 | 距離=約３キロ",
+    const p = A.parse(["【取り込み】", "+リスト | リスト=試験の候補 | 内容=試験の雑誌 | メモ=試験の号", "+リスト | リスト=試験の別 | 内容=試験の傘 | 位置=北緯35.5度、東経139.5度",
       "+リスト | リスト=行きたい所 | 内容=試験の滝", "+リスト | 内容=試験の名なし", "【取り込み終わり】"].join("\n"), ctx);
     const items = p.items.map((i) => [i.kind, i.label, i.show.join(), i.warn.join()].join("|"));
     const res = A.apply(p, ctx, L, "x");
-    const got = [L.list("lists").filter((x) => /試験の(雑誌|傘)/.test(x.text)).map((x) => `${x.list}:${x.text}:${x.memo || ""}${x.km || ""}`).sort().join(), !!L.list("spots").find((x) => x.name === "試験の滝")];
+    const got = [L.list("lists").filter((x) => /試験の(雑誌|傘)/.test(x.text)).map((x) => `${x.list}:${x.text}:${x.memo || ""}${x.geo ? `${x.geo.lat}/${x.geo.lon}` : ""}`).sort().join(), !!L.list("spots").find((x) => x.name === "試験の滝")];
     A.undo(res.diff, L);
     const back = [L.list("lists").some((x) => /試験の(雑誌|傘)/.test(x.text)), L.list("spots").some((x) => x.name === "試験の滝")];
     const st = A.standing({ people: [], households: [], lists: KN.socialOps.listNames() }, { level: 2 });
     return { items, check: p.check.map((c) => c.why).join(), to: A.toText(res.to), got, back, st };
   });
   t.check("AI の +リスト：今のリストへ・無い名前は「新しいリスト」・行きたい所は spots・リストが無ければ要確認・元に戻すで外れる",
-    lsAi.items.join("/") === "リスト|リスト：試験の雑誌|試験の候補|/リスト|リスト：試験の傘|試験の別,3km|新しいリスト/行きたい所|行きたい所：試験の滝||"
-    && lsAi.check === "リスト名がありません" && lsAi.to === "リストに2・行きたい所に1・メモに1" && lsAi.got[0] === "試験の候補:試験の雑誌:試験の号,試験の別:試験の傘:3" && lsAi.got[1]
+    lsAi.items.join("/") === "リスト|リスト：試験の雑誌|試験の候補|/リスト|リスト：試験の傘|試験の別,位置|新しいリスト/行きたい所|行きたい所：試験の滝||"
+    && lsAi.check === "リスト名がありません" && lsAi.to === "リストに2・行きたい所に1・メモに1" && lsAi.got[0] === "試験の候補:試験の雑誌:試験の号,試験の別:試験の傘:35.5/139.5" && lsAi.got[1]
     && !lsAi.back[0] && !lsAi.back[1], JSON.stringify(lsAi));
   t.check("いつもの指示：+リスト の形・行きたい所との分け方・日記から拾う物にリスト・今のリストの名前",
     /^\+リスト \| リスト=… \| 内容=… \| メモ=…$/m.test(lsAi.st) && /\+行きたい所、ほかの候補.*\+リスト/.test(lsAi.st) && /リストに入れるものだけ/.test(lsAi.st)
