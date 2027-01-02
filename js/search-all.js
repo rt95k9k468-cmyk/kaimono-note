@@ -363,10 +363,12 @@
     if (box) box.dispatchEvent(new Event("kn-close"));
     return !!box;
   }
-  /** 記録が変わったら、出ている一枚も引き直す（app.js の repaint が、席を組んだあとに呼ぶ）。 */
+  /** 記録が変わったら、出ている一枚も引き直す（app.js の repaint が、席を組んだあとに呼ぶ）。打ち終わりを待っている分も、いま並べる（keys.js）。 */
   function again() {
-    const wrap = !still && document.querySelector(".screen.is-active .search-wrap.is-found");
-    if (wrap) paint(wrap, wrap.querySelector(".js-search").value, wrap.closest(".screen").dataset.screen);
+    const wrap = !still && document.querySelector(".screen.is-active .search-wrap");
+    if (!wrap || !timers.has(wrap)) return;
+    clearTimeout(timers.get(wrap));
+    paint(wrap, wrap.querySelector(".js-search").value, wrap.closest(".screen").dataset.screen);
   }
 
   /** 結果の一枚：いまの席 → ほかの席 → 日付の言葉 → 設定の入口。 */

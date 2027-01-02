@@ -466,6 +466,24 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.waitForFunction(() => !document.querySelector(".sheet.is-open"), null, { timeout: 3000 }).catch(() => {});
   await wait(300);
 
+  /* さがす窓から、打ってすぐ ↓ か Enter で結果の一つ目へ。↑↓ で行と「ほか」を移り、頭で ↑ は窓へ。Space で済ませ、Enter で開く。 */
+  const on = () => page.evaluate(() => { const a = document.activeElement; return a.matches(".js-search") ? "窓" : a.matches(".sa-hit") ? a.querySelector(".sa-title").textContent : a.matches(".sa-more") ? "ほか" : a.className; });
+  await page.evaluate(() => { for (let i = 0; i < 6; i++) KN.store.addTodo({ title: `ほばしら${i + 1}`, due: KN.util.shiftDay(KN.util.todayKey(), i) }); document.activeElement.blur(); });
+  await page.keyboard.press("Control+k");
+  await wait(300);
+  await page.keyboard.type("ほばしら");
+  const go = [];
+  for (const k of ["ArrowDown", "ArrowDown", "ArrowUp", "ArrowUp", "Enter", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp"]) { await page.keyboard.press(k); await wait(60); go.push(await on()); }
+  t.check("さがす窓から ↓・Enter で結果へ、↑↓ で行と「ほか」、頭で ↑ は窓へ", go.join() === "ほばしら1,ほばしら2,ほばしら1,窓,ほばしら1,ほばしら2,ほばしら3,ほばしら4,ほばしら5,ほか,ほばしら5", go.join());
+  await page.keyboard.press("Space");
+  await wait(600);
+  t.check("結果の行も Space で済ませる（カーソルはその行のまま）", await page.evaluate(() => !!KN.store.get().todos.find((x) => x.title === "ほばしら5").done) && await on() === "ほばしら5", await on());
+  await page.keyboard.press("Enter");
+  await wait(700);
+  t.check("Enter でその日へ着き、結果は伏せる", await page.evaluate(() => KN.screens.todo.day() === KN.util.shiftDay(KN.util.todayKey(), 4) && !document.querySelector("#screen-todo .sa-in")), await page.evaluate(() => `${KN.screens.todo.day()} ${!!document.querySelector("#screen-todo .sa-in")} ${KN.util.dayShare.get()}`));
+  await page.evaluate(() => { document.querySelector("#screen-todo .js-search").dispatchEvent(new Event("kn-close")); KN.screens.todo.goDay(KN.util.todayKey()); });
+  await wait(400);
+
   /* 構6：見開き（右の頁の札・右の縁の小口）と J K・N・G。 */
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   const fc = await page.evaluate(() => ({ segs: [...document.querySelectorAll("#screen-todo .tk-facing .seg-btn")].map((b) => b.dataset.facing),
@@ -474,11 +492,11 @@ const { open, checker, pen, toShop } = require("./lib");
   await page.click('#screen-todo .tk-facing [data-facing="next"]');
   await wait(400);
   t.check("あした の札で次の日の頁と今週", await page.evaluate(() => !!document.querySelector("#screen-todo .tk-facing .fc-day") && !!document.querySelector("#screen-todo .tk-facing .tk-week")));
-  /* 点検24：あした の札は、時刻のある行が無ければ時刻の列を取らない（名前が見出しの左にそろう）。 */
-  const fcRow = await page.evaluate(() => { const c = document.querySelector("#screen-todo .tk-facing .fc-day");
-    const rows = [...c.querySelectorAll(".fc-row")]; const anyTime = rows.some((r) => (r.querySelector("time") || {}).textContent);
-    return { n: rows.length, anyTime, ok: anyTime || rows.every((r) => !r.querySelector("time")) }; });
-  t.check("点検24：あした に時刻が無ければ時刻の列を取らない", fcRow.ok, JSON.stringify(fcRow));
+  /* あした の札の行：左の列に時刻、時刻が無ければ絵。題は言葉の線でそろう。 */
+  await page.evaluate(() => KN.store.addTodo({ title: "ほばしら 朝", due: KN.util.shiftDay(KN.util.todayKey(), 1), time: "08:00" }));
+  await wait(400);
+  const fcRow = await page.evaluate(() => [...document.querySelectorAll("#screen-todo .tk-facing .fc-row")].map((r) => [r.children[0].matches("time") ? "時刻" : r.children[0].querySelector("svg") ? "絵" : "", Math.round(r.children[1].getBoundingClientRect().left - r.getBoundingClientRect().left)]));
+  t.check("あした の行は、時刻か絵が左の列・題は同じ線", fcRow.length > 1 && fcRow.some((x) => x[0] === "時刻") && fcRow.some((x) => x[0] === "絵") && fcRow.every((x) => x[0] && x[1] === 52), JSON.stringify(fcRow));
   const dk = () => page.evaluate(() => { const r = document.querySelector("#head .topbar-dayrow"); return r ? r.dataset.dayKey : ""; });
   const j0 = await dk();
   await page.keyboard.press("j");

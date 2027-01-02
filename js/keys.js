@@ -12,8 +12,8 @@
      ⌘\          左の列を畳む・ひらく
      ⌘Z          出ている「元に戻す」を押す（欄の中では、ブラウザの取り消し）
      ?           近道の一覧
-     ↑ ↓         行を移る（広い幅だけ。やること・買うもの・価格の行、ノート、daily とからだの押せる行）
-     Space       カーソルのある行を済ませる・買った（丸のある行だけ）
+     ↑ ↓         行を移る（広い幅だけ。やること・買うもの・価格の行、ノート、daily とからだの押せる行、さがした結果。さがす窓からは ↓・Enter で結果へ）
+     Space       カーソルのある行を済ませる・買った（丸か ＋ のある行だけ）
      Enter       開く（行のボタン・押せる行がそのまま受ける）
    ⌘・Ctrl・Alt 付き（⌘K のほか）、変換中、覆いのある紙・小窓が開いているあいだは何もしません（右の段に据えたノートは覆いが無いので効く）。
    一文字の近道（矢印も）は 外観 → キーボード で切れる（WCAG 2.1.4。この端末だけ・記録の外）。⌘K・⌘\ は切らない。
@@ -79,7 +79,7 @@
     return !!(head && !head.hidden && KN.calSwipe && KN.calSwipe.flipIn(head, dir));
   }
   /* ---- 行（X2）：↑↓ で移り、Space で済ませる。開くのは行のボタン・押せる行の Enter がそのまま ---- */
-  const ROWS = ".item-body, .tl-open, .note-open, .fc-row, .fc-year, [role=button][tabindex='0']";   // .fc-*：見開きの右の頁（構6）
+  const ROWS = ".item-body, .tl-open, .note-open, .fc-row, .fc-year, .sa-hit, .sa-more, [role=button][tabindex='0']";   // .fc-*：見開きの右の頁（構6）
   const rowsHere = () => {
     const scr = activeScreen();
     return scr ? [...scr.querySelectorAll(ROWS)].filter(shown) : [];
@@ -87,13 +87,14 @@
   /** いまカーソルのある行（丸や星にあっても、その行）。 */
   const rowAt = (list, a) => {
     if (!a || !a.closest) return -1;
-    const it = a.closest(".item");
+    const it = a.closest(".item, .sa-row");
     return list.findIndex((el) => el === a || el.contains(a) || (it && it.contains(el)));
   };
   function step(dir) {
     const list = rowsHere();
     if (!list.length) return false;
     const i = rowAt(list, document.activeElement);
+    if (!i && dir < 0 && list[0].matches(".sa-hit")) { activeScreen().querySelector(".js-search").focus(); return true; }   // 結果の頭から、さがす窓へ
     const to = list[i < 0 ? (dir > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, i + dir))];
     to.focus({ preventScroll: true });
     to.scrollIntoView({ block: "nearest" });
@@ -101,9 +102,14 @@
   }
   function tick() {
     const a = document.activeElement;
-    const it = a && a.closest && a.closest(".item");
+    const it = a && a.closest && a.closest(".item, .sa-row");
     const scr = activeScreen();
-    return !!(it && scr && scr.contains(it) && press(it.querySelector(".check")));
+    return !!(it && scr && scr.contains(it) && press(it.querySelector(".check, .sa-add")));
+  }
+  /** さがす窓から結果の一つ目へ（打ち終わりを待たずに並べて。無ければ偽）。 */
+  function pick() {
+    KN.searchAll.again();
+    return !!activeScreen().querySelector(".sa-in .sa-hit") && step(1);
   }
 
   /* 構6：daily の席（席1・席3）の N は書く（札の行の筆と同じ紙）。ほかの席は＋。 */
@@ -184,6 +190,7 @@
         return;
       }
     }
+    if (e.key === "ArrowDown" && !e.shiftKey && WIDE.matches && e.target.matches(".js-search") && !covered()) { if (pick()) e.preventDefault(); return; }
     if (!on()) return;
     if (typing(e.target) || typing(document.activeElement)) return;
     const k = e.key;
@@ -288,5 +295,5 @@
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
   }, true);
 
-  KN.keys = { TABS, on, setOn, help, fingers };
+  KN.keys = { TABS, on, setOn, help, fingers, pick };
 })();

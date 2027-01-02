@@ -3639,12 +3639,12 @@
     /* 打ち終えて改行を押したら、キーボードだけ下ろします（結果は
        残したまま——見に行くのはこれからなので）。 */
     els.search.addEventListener("keydown", (e) => {
-      if (KN.util.isEnter(e)) { e.preventDefault(); els.search.blur(); }
+      if (KN.util.isEnter(e)) { e.preventDefault(); if (!(finePointer() && KN.keys.pick())) els.search.blur(); }   // マウスの端末では、結果の一つ目へ
       /* Esc で閉じたら虫めがねへ（マウスの端末。キーボードで巡る人の居場所。P4）。広い幅では帯の虫めがねは隠れて
          左の列の「さがす」が同じ口（docs/redesign.md 5節）なので、見えているほうへ。 */
       if (e.key === "Escape") {
         close();
-        if (window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        if (finePointer()) {
           const back = [els.searchBtn, document.querySelector("#tabbar .rail-find")].find((b) => b && b.offsetWidth);
           if (back) back.focus({ preventScroll: true });
         }
