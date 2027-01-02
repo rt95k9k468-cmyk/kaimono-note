@@ -102,7 +102,7 @@ const { open, checker } = require("./lib");
       text: box.textContent };
   });
   t.check("点検の紙：五種の表で、持ち主の無い品物が1",
-    S1.rows.length === 5 && S1.rows.some((r) => /商品が見つからないリスト項目\s*1/.test(r)), JSON.stringify(S1.rows));
+    S1.rows.length === 5 && S1.rows.some((r) => /商品が見つからない買うもの\s*1/.test(r)), JSON.stringify(S1.rows));
   t.check("点検の紙：「記録は変えていません」と言う・直すボタンは無い",
     S1.text.includes("データは変更していません") && !/直す|消す/.test(S1.text.replace("データは変更していません", "")),
     S1.text.slice(0, 120));
@@ -124,7 +124,7 @@ const { open, checker } = require("./lib");
   await page.waitForSelector(".js-audit-line");
   const V = await page.evaluate(() => document.querySelector(".js-audit-line").textContent);
   t.check("確かめの紙：「このファイルには食い違いが2件」（持ち主の無い品物・日付の欠け）",
-    V.includes("不整合が2件") && V.includes("商品が見つからないリスト項目 1") && V.includes("日付のない記録 1"), V);
+    V.includes("不整合が2件") && V.includes("商品が見つからない買うもの 1") && V.includes("日付のない記録 1"), V);
   await page.locator(".sheet.is-open .js-close").last().click();
   await page.waitForTimeout(300);
   await page.locator(".js-file").setInputFiles({ name: "kurashi.json", mimeType: "application/json", buffer: Buffer.from(fileText) });

@@ -260,12 +260,13 @@ const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimation
   t.check("閉じた枝の上で待つと開く（運んでいるまま）", sprang && await page.evaluate(() => KN.notes.tree().kids("n-x2").map((n) => n.title).join()) === "二の子,三");
   await page.click(".toast .toast-action");
 
-  /* 一冊の面の冊の行は運ばない（並びは左の木と設定で） */
-  const books0 = await page.evaluate(() => KN.notes.notebooks().join());
-  await carry(book("庭"), async (x) => { const b = await box(row("n-x1")); return [x, b.y + b.height + 4]; });
-  await page.focus(book("庭"));
-  await page.keyboard.press("Alt+ArrowDown");
-  t.check("一冊の面の冊の行は運ばない（指でもキーでも）", await page.evaluate(() => KN.notes.notebooks().join()) === books0);
+  /* 一冊の面に冊の行は無い（名は帯の題）。いちばん上の隙間にも置けて、冊の外へは出ない */
+  const books0 = await page.evaluate(() => KN.notes.notebooks().join()), order0 = await garden();
+  const last = await page.evaluate(() => KN.notes.tree().tops("庭").pop().id);
+  await carry(row(last), async (x) => { const b = await box(row("n-x1")); return [x, b.y + 2]; });
+  const up = await page.evaluate((i) => [KN.notes.get(i).notebook, KN.notes.tree().tops("庭")[0].id === i].join(), last);
+  await page.click(".toast .toast-action");
+  t.check("一冊の面：冊の行は無く、いちばん上へ運んでも同じ冊のまま（元に戻すで戻る）", (await page.$$(book("庭"))).length === 0 && up === "庭,true" && (await garden()) === order0, JSON.stringify([up, order0, await garden()]));
 
   /* ノートブックの行の並べ替え（左の木） */
   await page.evaluate(() => KN.app.foldRail());

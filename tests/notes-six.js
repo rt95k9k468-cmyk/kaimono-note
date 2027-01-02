@@ -137,12 +137,9 @@ const { open, checker } = require("./lib");
   await page.waitForSelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
   const face = await page.evaluate(() => {
     const g = document.querySelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
-    const head = g.querySelector(":scope > .nt-row");
-    return { bg: getComputedStyle(g).backgroundColor, ink: getComputedStyle(head).color, twist: !!head.querySelector(".nt-twist"),
-      add: !!head.querySelector(".nt-add"), rows: g.querySelectorAll(".nt-row").length - 1 };
+    return { bg: getComputedStyle(g).backgroundColor, head: !!g.querySelector(":scope > .nt-row"), rows: g.querySelectorAll(".nt-row").length };
   });
-  t.check("一冊の面は地なし・冊の行は墨・閉じない・＋でその冊に書く", face.bg === "rgba(0, 0, 0, 0)" && face.ink === "rgb(21, 23, 26)"
-    && !face.twist && face.add && face.rows > 0, JSON.stringify(face));
+  t.check("一冊の面は地なし・冊の名を二度出さない", face.bg === "rgba(0, 0, 0, 0)" && !face.head && face.rows > 0, JSON.stringify(face));
   await page.click("#head .js-notes-home");
 
   /* 設定の行 */

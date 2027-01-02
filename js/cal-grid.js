@@ -35,7 +35,7 @@
     const cell = node(html`
       <button class="cal-day ${out ? "is-out" : ""} ${isToday ? "is-today" : ""} ${isHere ? "is-here" : ""}
                      ${hol ? "is-hol" : (wd === 0 ? "is-sun" : (wd === 6 ? "is-sat" : ""))}"
-              data-day="${key}" data-wd="${wd}" data-ink="${U.inkOf(key)}" data-load="${KN.plan.calLoad(key)}" ${isToday ? raw('aria-current="date"') : ""}
+              data-day="${key}" data-wd="${wd}" data-ink="${U.inkOf(key)}" data-load="${m.load == null ? KN.plan.calLoad(key) : m.load}" ${isToday ? raw('aria-current="date"') : ""}
               ${out && !o.outFocus ? raw('tabindex="-1"') : ""}
               aria-label="${d ? `${d.getMonth() + 1}月${d.getDate()}日` : key}${hol ? ` ${hol}` : ""}${isToday ? "（今日）" : ""}${m.label || ""}">
         <span class="cal-n">${d ? String(d.getDate()) : ""}</span>
@@ -52,11 +52,19 @@
   /** 日の札：用事・品物の名を、その日の数字の下に字だけで（css の .cal-name）。電話は先頭の一件を二行まで、640px からは
       一行ずつ三つ。入りきらない数は最後の札の終わりの行に「+n」——--more1 は一件だけ出す幅、--more3 は三つ出す幅
       （月の面の高い升は画面が数えて --moret）。past は過ぎた日（薄い灰）。 */
-  const names = (list, past) => { const room = roomOf(list.length - 1); return list.map((x, i) => {
+  const names = (list, past, spans = 0) => { const room = roomOf(list.length - 1); return list.map((x, i) => {
     const t = String(x || ""), at = i === 0 ? 1 : i === 2 ? 3 : 0, n = at && list.length - at, f = foldAt(t, room), c = f ? 0 : cutAt(t, room), esc = KN.util.escapeHtml;
     const body = f ? `${esc(t.slice(0, f))}<wbr>${esc(t.slice(f))}` : c ? `${esc(t.slice(0, c))}<span class="cal-rest">${esc(t.slice(c))}</span>` : esc(t);
-    return `<i class="cal-name${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${body}</b></i>`;
+    return `<i class="cal-name${i < spans ? " is-span" : ""}${past ? " is-past" : ""}${f ? " is-fold" : ""}"${n > 0 ? ` style="--more${at}:'+${n}'"` : ""}><b>${body}</b></i>`;
   }).join(""); };
+  /** またがる予定の帯。名は始まりの日と週の頭に一度、その週の帯の長さまで（出るのは月の面と social の暦。週の段は細い筋だけ）。
+      p … { from, to, title, lane }。first・last … その月の外に帯を出さない盤の、月の頭と終わり。 */
+  function band(key, p, first, last) {
+    const U = KN.util, wd = (U.dayDate(key).getDay() + 6) % 7, to = last && last < p.to ? last : p.to;
+    const n = Math.min(7 - wd, Math.round((U.dayDate(to) - U.dayDate(key)) / 864e5) + 1);
+    return node(html`<i class="cal-span ${p.from === key ? "is-s" : ""} ${p.to === key ? "is-e" : ""}" data-ink="${U.inkOf(p.from)}" style="--lane:${p.lane}">${p.from === key || !wd || key === first
+      ? html`<b style="--n:${n}">${p.title}</b>` : ""}</i>`);
+  }
   /** 五・六字の名は四字で折ると、終わりの一字だけが落ちる（打ち合わ／せ）。一行目が三字まで、二行目が room 字までになる文節があれば、
       そこで折る。無ければ 0。room … 二行目に入る字（「+n」が二桁か、幅が狭い・字が大きいと二字。入りきらない字は消えるので）。 */
   function foldAt(t, room) {
@@ -80,7 +88,7 @@
    * @param {Element} sec  組む先の `.cal`（KN.calPeek.mount 済み）
    * @param {{
    *   year: number, month: number,
-   *   mark: (key: string, out: boolean) => ({html?: string, nodes?: Node[], cat?: string, label?: string}|null),
+   *   mark: (key: string, out: boolean) => ({html?: string, nodes?: Node[], cat?: string, label?: string, load?: number}|null),   // load … 数字の太さ（既定は daily の重さ）
    *   pick?: (key: string, cell: Element, out: boolean) => void,
    *   here?: string|null,      // そのマスに is-here を付ける日（その月のマスだけ）
    *   outToday?: boolean,      // 隣の月のマスにも「今日」を付ける（買うもの）
@@ -184,5 +192,5 @@
       { duration: KN.motion.ms("--m-reorder"), easing: KN.motion.ease("--ease-out") });
   }
 
-  KN.calGrid = { fill, names, monthGridFor, landing, ring, ringFrom };
+  KN.calGrid = { fill, names, band, monthGridFor, landing, ring, ringFrom };
 })();

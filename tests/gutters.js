@@ -65,9 +65,9 @@ const measure = ([sel, root, skip]) => {
   const board = await page.evaluate(() => {
     const S = document.querySelector("#screen-todo .day-slide:not(.is-peek)"), B = (e) => e.getBoundingClientRect(), W = innerWidth, list = B(S.querySelector(".tl-list")), work = document.createRange(); work.selectNodeContents(document.querySelector("#screen-todo .wk-work"));
     const small = [...S.querySelectorAll(".tl-tile")].filter((e) => B(e).width < W / 2), in12 = small.map((e) => Math.round(B(e.querySelector(".item-name")).left - B(e).left));
-    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.min(...small.flatMap((a) => small.filter((b) => Math.abs(B(b).top - B(a).top) < 1 && B(b).left > B(a).left).map((b) => Math.round(B(b).left - B(a).right)))), all: small.length === S.querySelectorAll(".tl-tile").length, work: Math.round(W - work.getBoundingClientRect().right) };
+    return { l: Math.round(list.left), r: Math.round(W - list.right), n: small.length, in12: [...new Set(in12)].join(), gap: Math.min(...small.flatMap((a) => small.filter((b) => Math.abs(B(b).top - B(a).top) < 1 && B(b).left > B(a).left).map((b) => Math.round(B(b).left - B(a).right)))), all: small.length === S.querySelectorAll(".tl-tile").length, work: Math.round(W - work.getBoundingClientRect().right), cart: Math.round(W - B(document.querySelector("#screen-todo .wk-cart svg")).right) };
   });
-  t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・「仕事」の字の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.work === 20, JSON.stringify(board));
+  t.check("393 今日：板は端から端まで・隙間 2px・どれも同じ幅・字は升の縁から 12px・「仕事」とかごは右へ寄せ、かごの絵の右の縁は 20px", board.l === 0 && board.r === 0 && board.n >= 2 && board.in12 === "12" && board.gap === 2 && board.all && board.cart === 20 && board.work > 44, JSON.stringify(board));
 
   /* 2. 広い幅：左の端は一本（字は紙の端から 20px、線は右の端まで）。面を替えても動かない。 */
   const line = async (face, sels) => {

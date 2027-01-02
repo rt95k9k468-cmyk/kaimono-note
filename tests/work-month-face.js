@@ -45,7 +45,7 @@ const { open, checker } = require("./lib");
     const scr = document.querySelector("#screen-todo");
     const cal = document.querySelector("#head .cal");
     const cell = (k) => cal.querySelector(`.cal-day[data-day="${k}"]:not(.is-out)`);
-    const name = (k) => { const n = cell(k).querySelector(".cal-name"); return n && getComputedStyle(n).display !== "none" ? n.textContent : ""; };
+    const name = (k) => { const n = [...cell(k).querySelectorAll(".cal-span b, .cal-name")].find((e) => getComputedStyle(e).display !== "none"); return n ? n.textContent : ""; };
     const day = (k) => { const d = scr.querySelector(`.mo-day[data-day="${k}"]`); return d ? [...d.querySelectorAll(".wk-ev")].map((e) => [".wk-t", ".wk-n"].map((q) => (e.querySelector(q) || {}).textContent || "").join("")) : null; };
     return {
       face: (scr.querySelector('.wk-faces .seg-btn[aria-pressed="true"]') || {}).textContent,
@@ -72,7 +72,7 @@ const { open, checker } = require("./lib");
   c.check("期限とまたがる予定は、右肩に「期限」「〜終わりの日」", a.d23.join() === "期限経費の精算" && a.d27.join() === "〜10/28出張", JSON.stringify([a.d23, a.d27]));
   const sumFirst = await page.evaluate(() => { const s = document.querySelector("#screen-todo .mo .wk-sum"); return !!s && s.parentElement.matches(".wk-h.is-top") && s.parentElement.firstElementChild.textContent === "10月" && s.parentElement.nextElementSibling.matches(".mo-list"); });
   c.check("今月のまとめ（予定の数・作業時間・締切）は見出しと同じ一行、すぐ下から日の行", sumFirst && /予定 4件/.test(a.sum) && /作業時間 1時間30分/.test(a.sum) && /期限 1件/.test(a.sum), a.sum);
-  c.check("暦の月の段に名前（代表は予定）", a.n22 === "定例" && a.n23 === "経費の精算" && a.n27 === "出張" && a.n24 === "", JSON.stringify([a.n22, a.n23, a.n27, a.n24]));
+  c.check("暦の月の段に名前（代表は予定。またがる予定は帯の中に一度）", a.n22 === "定例" && a.n23 === "経費の精算" && a.n27 === "出張" && a.n24 === "", JSON.stringify([a.n22, a.n23, a.n27, a.n24]));
   const fold = await page.evaluate(() => {
     const t = [...document.querySelector('#head .cal-day[data-day="2026-10-23"]:not(.is-out) .cal-name b').childNodes].filter((n) => n.nodeType === 3);
     const tops = t.map((n) => { const r = document.createRange(); r.selectNodeContents(n); return [...new Set([...r.getClientRects()].map((x) => Math.round(x.top)))]; });

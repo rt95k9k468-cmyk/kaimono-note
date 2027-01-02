@@ -38,14 +38,14 @@
    やることの行の題と、食事の四枠は、中心から 44px ではなく空きに合わせて
    広げます（screens.css の `.tl-open` と `.diet-slot-view`）。 */
 .topbar-day,
-.chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, button.note-when,   /* 30〜38px の押すもの（R8 の的の総ざらい） */
+.chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, button.note-when, .nt-gate,   /* 30〜38px の押すもの（R8 の的の総ざらい） */
 .sb-mh,   /* 年の本の月の見出し（27px。上下は月の間と節気の小さな字。点検26） */
 .item-wrap .item-emoji.js-emoji { position: relative; }
 .topbar-day::after,
 .chip::after, .btn-sm::after, .seg-btn::after, .tl-fill::after, .tw-sw::after, .tw-x::after, .pop-cal-now::after, .arc-post-act::after,
-.note-nb-btn::after, button.note-when::after, .sb-mh::after,
+.note-nb-btn::after, button.note-when::after, .nt-gate::after, .sb-mh::after,
 .item-wrap .item-emoji.js-emoji::after,
-:is(.topbar-day, .chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, .note-when, .sb-mh, .js-emoji) > feel-pad {
+:is(.topbar-day, .chip, .btn-sm, .seg-btn, .tl-fill, .tw-sw, .tw-x, .pop-cal-now, .arc-post-act, .note-nb-btn, .note-when, .nt-gate, .sb-mh, .js-emoji) > feel-pad {
   content: ""; --zone: 1;
   position: absolute;
   top: 50%;
@@ -173,7 +173,7 @@ button, [role="tab"] {
 }
 
 .btn-block { width: 100%; }
-.btn-sm { height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-sm); }
+.btn-sm { height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-md); }   /* 灰の板は三つだけ：頁 36/15・紙の中 42/15・足もと 48/17 */
 
 /* The shared chevron points right, so anything meaning 「戻る」 turns it over.
    The class was being asked for by the back buttons and never existed, which is
@@ -865,6 +865,7 @@ button.hero-node:active { scale: var(--press-dot); }
   color: var(--c-ink);
   font-variant-numeric: tabular-nums;
 }
+.hero-cap.is-plain { font-weight: var(--fw-regular); color: var(--c-text-2); }   /* 押せない一行（品物の紙の最安） */
 /* 打っている字から日付や時刻が読めているあいだの**予告**。
    まだ欄には入っていないので、点線で「これからそうなる」とだけ言う
    ——欄から離れた瞬間に線が消えるので、入ったことがそこで分かる。
@@ -1028,7 +1029,7 @@ button.hero-node:active { scale: var(--press-dot); }
 .price-add { display: flex; flex-direction: column; scroll-margin-bottom: var(--sp-4); }
 .price-add > .calc-row { margin-left: var(--col); }
 .price-add .input-group { align-items: center; }
-.price-add .js-add { flex: none; height: 44px; }
+.price-add .js-add { flex: none; height: 42px; font-size: var(--fs-md); }
 /* 横にだけ送る。札の当たり（::after の 44px）が上下へ 4px はみ出し、帯が縦にも動いていた（11月26日、利用者）——
    はみ出しを余白で受け、縦は送らない（縦の指は紙へ渡る）。 */
 .price-add .chip-wrap {

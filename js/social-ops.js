@@ -107,8 +107,8 @@
     const was = L().settings().weddingDate || null;
     const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">日付</span>
       <input class="input js-date" value="${was || ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
-    const f = body.querySelector(".js-date"), foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
-    const h = KN.ui.sheet({ title: "結婚記念日", content: body, footer: foot, guard: true });
+    const f = body.querySelector(".js-date"), foot = S().okFoot();
+    const h = KN.ui.sheet({ title: "結婚記念日", content: body, footer: foot, guard: true, edit: !!was });
     const submit = () => {
       const v = f.value.trim(), day = v ? V().parseDay(v, today()) : { date: null };
       if (v && (!day || !day.date || !/\d{4}/.test(v.normalize("NFKC")))) { f.focus(); KN.ui.toast("年も入力してください"); return; }
@@ -118,7 +118,6 @@
       KN.ui.toast("保存しました", { action: { label: "元に戻す", onClick: () => L().setSettings({ weddingDate: was }) } });
     };
     foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     f.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     return h;
   }
@@ -130,11 +129,11 @@
       <label class="field"><span class="field-label">日付</span>
       <input class="input js-date" value="${was ? was.date : ""}" placeholder="2020/5/3" autocomplete="off" enterkeyhint="done"></label></div>`);
     const nm = body.querySelector(".js-name"), f = body.querySelector(".js-date");
-    const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
+    const foot = S().okFoot();
     let h = null;
     const put = (list) => L().setSettings({ annivs: list });
     const menu = was ? KN.ui.delMenu(() => { put(all.filter((a) => a.id !== cid)); return () => put(all); }, { sheet: () => h }) : null;
-    h = KN.ui.sheet({ title: "記念日", content: body, footer: foot, guard: true, menu });
+    h = KN.ui.sheet({ title: "記念日", content: body, footer: foot, guard: true, edit: !!was, menu });
     const submit = () => {
       const label = nm.value.trim(), day = V().parseDay(f.value.trim(), today());
       if (!label) { nm.focus(); return; }
@@ -145,12 +144,11 @@
       KN.ui.toast("保存しました", { action: { label: "元に戻す", onClick: () => put(all) } });
     };
     foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     body.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     return h;
   }
   function annivPart() {
-    const t = today(), sec = S().partOf("sc-annivs sc-pad", "記念日", html`<button type="button" class="sc-h-link js-anniv">追加${icon("chevron")}</button>`);
+    const t = today(), sec = S().partOf("sc-annivs sc-pad", "記念日", html`<button type="button" class="sc-h-link js-anniv">${icon("plus")}追加</button>`);
     sec.querySelector(".js-anniv").addEventListener("click", () => annivSheet(null));
     sec.append(listOf(anniversaries(L().settings(), t).map((a) => F().row({ lead: F().ped("cele", 40), title: a.label, sub: a.date ? [dayText(a.date), a.years > 0 && `${a.years}年目`].filter(Boolean).join("・") : "日付を入力",
       go: () => (a.customId ? annivSheet(a.customId) : weddingSheet()), attrs: { id: a.key } }))));
@@ -382,10 +380,10 @@
     const body = node(html`<div class="sc-form"><label class="field"><span class="field-label">リストの<wbr>名前</span>
       <input class="input js-name" value="${name}" autocomplete="off" enterkeyhint="done"></label></div>`);
     const nm = body.querySelector(".js-name"), ids = itemsOf(name).map((x) => x.id);
-    const foot = node(html`<div class="btn-row"><button class="btn btn-soft js-cancel grow">キャンセル</button><button class="btn btn-primary js-ok grow">保存</button></div>`);
+    const foot = S().okFoot();
     let h = null;
     const menu = KN.ui.delMenu(() => { ids.forEach((id) => L().remove("lists", id)); moved(null); return () => ids.forEach((id) => L().restore("lists", id)); }, { sheet: () => h });
-    h = KN.ui.sheet({ title: name, content: body, footer: foot, guard: true, menu });
+    h = KN.ui.sheet({ title: name, content: body, footer: foot, guard: true, edit: true, menu });
     const rename = (to) => { moved(to); ids.forEach((id) => L().update("lists", id, { list: to })); };
     const submit = () => {
       const to = nm.value.trim();
@@ -398,7 +396,6 @@
     };
     nm.addEventListener("keydown", (e) => { if (KN.util.isEnter(e)) { e.preventDefault(); submit(); } });
     foot.querySelector(".js-ok").addEventListener("click", submit);
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     return h;
   }
 

@@ -216,13 +216,13 @@
     return (x && (x.displayName || x.name)) || (sec && (KN.socialKids.SECS.find((k) => k[0] === sec) || [])[1]) || (s.f === "list" && s.ln) || faceOf(s.f).label;
   }
 
-  /** 頁の頭：‹（一つ前へ）・来た道（押すとそこまで戻る。遠いほど淡い）・いまの題。人・家は題を頁の名前に任せ、右に「直す」。
+  /** 頁の頭：‹（一つ前へ）・来た道（押すとそこまで戻る。遠いほど淡い）、その下にいまの題。人・家は題を頁の名前に任せ、右に「直す」。
       split は広い幅の二段の右：人の頭は左の一覧なので道に出さず、‹ は一覧より奥のときだけ。 */
   function pageHead(f, path = trail, split = false) {
     const K = KN.socialKids, ks = f.id === "kids" && K.sec(), prev = path[path.length - 1];
     const label = ks ? (K.SECS.find((x) => x[0] === ks) || [])[1] : f.id === "person" || f.id === "house" ? "" : f.id === "list" ? ln : f.label;
     const shown = path.map((s, i) => !(split && !i && s.f === "people")), sep = (i) => (shown.slice(0, i).some(Boolean) ? icon("chevron", "sc-sep") : "");
-    const h = node(html`<div class="sc-page-h"><button type="button" class="icon-btn js-up" aria-label="${prev ? stepName(prev) : ""}に戻る">${icon("chevron-left")}</button><nav class="sc-trail" aria-label="階層">${path.map((s, i) => html`<button type="button" class="sc-crumb" data-i="${String(i)}">${sep(i)}<span>${stepName(s)}</span></button>`)}${label ? html`<h2>${sep(path.length)}<span>${label}</span></h2>` : ""}</nav></div>`);
+    const h = node(html`<div class="sc-page-h"><button type="button" class="icon-btn js-up" aria-label="${prev ? stepName(prev) : ""}に戻る">${icon("chevron-left")}</button><nav class="sc-trail" aria-label="階層">${path.map((s, i) => html`<button type="button" class="sc-crumb" data-i="${String(i)}">${sep(i)}<span>${stepName(s)}</span></button>`)}</nav>${label ? html`<h2 class="page-t">${label}</h2>` : ""}</div>`);
     h.querySelector(".js-up").addEventListener("click", () => back());
     KN.ui.wayBack(h.querySelector(".js-up"), () => path.map((s, i) => shown[i] && { label: stepName(s), onPick: () => back(i) }).filter(Boolean).reverse());
     h.querySelector(".sc-trail").addEventListener("click", (e) => { const b = e.target.closest(".sc-crumb"); if (b) back(+b.dataset.i); });
@@ -1036,7 +1036,7 @@
   }
   const startBtn = () => { const b = node(html`<button type="button" class="btn btn-primary sc-start">家族を追加</button>`); b.addEventListener("click", () => setup()); return b; };
 
-  const linkOf = (cls, label, go) => { const b = node(html`<button type="button" class="sc-h-link ${cls}">${label}${icon("chevron")}</button>`); b.addEventListener("click", go); return b; };
+  const linkOf = (cls, label, go) => { const b = node(html`<button type="button" class="sc-h-link ${cls}">${label === "追加" ? icon("plus") : ""}${label}${label === "追加" ? "" : icon("chevron")}</button>`); b.addEventListener("click", go); return b; };
   /** わが家：写真の大きなカード（3列。4人・8人なら4列＝一人だけ下の段にしない）。頭に「関係図」「家のページ」。 */
   function familyPart(ctx, list) {
     const me = ctx.G.self, home = me && ctx.H.find((h) => h.id === me.householdId);
@@ -1341,7 +1341,7 @@
     paint();
   }
   /* 候補に無い人・家を、紙を閉じずにその場で作る（作り直しに戻らせない）。名前とどこの人だけで作り、くわしくは後でその人・家の紙で。
-     作った物は、開いている紙の控え（box）に入る：紙をキャンセルすれば外し、保存のあとの「元に戻す」でも一緒に外す。 */
+     作った物は、開いている紙の控え（box）に入る：紙を保存せずに閉じれば外し、保存のあとの「元に戻す」でも一緒に外す。 */
   const boxes = [];
   let before = null;   // 書きかけから戻した紙の控え（madeBefore → 次の madeBox）
   const madeBefore = (xs) => { before = Array.isArray(xs) ? xs : null; };
@@ -1376,12 +1376,9 @@
   }
   /* 三桁の数字の前の「,」では区切らない（「本 1,500円」）。social-ties.js の words も同じ。 */
   const words = (s) => String(s || "").split(/、|[,，](?!\d{3}(?!\d))/).map((x) => x.trim()).filter(Boolean);
-  const okFoot = () => node(html`
-    <div class="btn-row">
-      <button class="btn btn-soft js-cancel grow">キャンセル</button>
-      <button class="btn btn-primary js-ok grow">保存</button>
-    </div>
-  `);
+  /** 紙の足もとは、主のボタン一つ（直す紙は変えるまで「閉じる」＝ui.js の restFoot）。やめるは × か下へ払う。
+      「キャンセル」を並べるのは、確かめの小さな札（as: "dialog"）だけ。 */
+  const okFoot = (word) => node(html`<div class="btn-row"><button class="btn btn-primary js-ok grow">${word || "保存"}</button></div>`);
   /** 直した一件を元へ戻す形（直す前に無かった欄は null に）。 */
   function undoPatch(before, patch) {
     const back = {};
@@ -1396,12 +1393,12 @@
     const twin = !id && !write && (kind === "people" || kind === "households"), box = madeBox();
     let saved = false;
     const was = kind && id ? L().get(kind, id) : null, isNew = !was && !(write && menu), tail = [also, carry].filter(Boolean);
-    const foot = okFoot();
+    const foot = okFoot(isNew ? "追加" : "");
     /* 続けて：保存して、同じ向き・きっかけ・日の次の一件の紙へ（新しく入れるときだけ）。 */
     if (isNew && again) foot.querySelector(".js-ok").before(node(html`<button class="btn btn-soft js-again grow">続けて追加</button>`));
     let h = null;
     KN.ui.whenFields(body);
-    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !!was : edit, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
+    h = KN.ui.sheet({ title, content: body, footer: foot, guard: true, edit: edit == null ? !isNew : edit, watch, onClose: () => box.end(saved), draft: draft && { kind: "social", id: () => [kind, id || null, { ...draft(), ...(box.xs.length ? { made: box.xs } : {}) }] },
       menu: menu || (was && !nodel ? [...(kind === "people" || kind === "households" ? KN.socialSame.menuOf(kind, id, () => { h.tryClose(); return !h.el.classList.contains("is-open"); }) : []),
         ...KN.ui.delMenu(() => { L().remove(kind, id); return () => L().restore(kind, id); }, { sheet: () => h })] : null) });
     /* 新しい人・家は、同じ名が居れば保存の前に訊く（js/social-same.js）。閉じれば紙に戻る。 */
@@ -1442,7 +1439,6 @@
     });
     foot.querySelector(".js-ok").addEventListener("click", () => submit());
     if (foot.querySelector(".js-again")) foot.querySelector(".js-again").addEventListener("click", () => submit(true));
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     if (!was && first) setTimeout(() => first.focus(), 0);
     return h;
   }
@@ -1666,9 +1662,9 @@
     };
     const h = formSheet({ kind: "households", id, title: id ? d.name : "家を追加", body, read, after, first: d.name ? null : $(".js-name"), edit: memberIds.length || ask ? false : undefined, watch: () => JSON.stringify([[...ids], [...elders]]), draft: () => ({ ...more, owner, tie, memberIds: [...ids], elderIds: [...elders], ...(ask ? { ask } : {}) }) });
     if (ask) {
-      const b = h.el.querySelector(".js-cancel"), was = L().settings().homesOff, off = Array.isArray(was) ? was : [];
-      b.textContent = ask[1];
-      b.addEventListener("click", () => { KN.motion.fire("select"); L().setSettings({ homesOff: [...off, ask[0]] }); KN.ui.toast(`${ask[1]}にしました`, { action: { label: "元に戻す", onClick: () => L().setSettings({ homesOff: off }) } }); });
+      const b = node(html`<button class="btn btn-soft js-no grow">${ask[1]}</button>`), was = L().settings().homesOff, off = Array.isArray(was) ? was : [];
+      h.el.querySelector(".js-ok").before(b);
+      b.addEventListener("click", () => { h.close(); KN.motion.fire("select"); L().setSettings({ homesOff: [...off, ask[0]] }); KN.ui.toast(`${ask[1]}にしました`, { action: { label: "元に戻す", onClick: () => L().setSettings({ homesOff: off }) } }); });
     }
     return h;
   }
@@ -1894,8 +1890,7 @@
     body.append(node(html`<label class="field"><span class="field-label">区分の名前</span>
       <input class="input js-cat" value="${st.csvCategory}" autocomplete="off" enterkeyhint="done"></label>`));
     const foot = okFoot();
-    const h = KN.ui.sheet({ title: "CSV の列名", content: body, footer: foot, guard: true });
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
+    const h = KN.ui.sheet({ title: "CSV の列名", content: body, footer: foot, guard: true, edit: true });
     foot.querySelector(".js-ok").addEventListener("click", () => {
       const next = {};
       body.querySelectorAll("[data-col]").forEach((f) => { next[f.dataset.col] = f.value.trim(); });
@@ -2143,7 +2138,7 @@
   }
 
   KN.screens = KN.screens || {};
-  KN.screens.social = { emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
+  KN.screens.social = { okFoot, emptyOf: (id, text) => emptyOf(text ? { empty: text } : faceOf(id)), mount, render, dockButton, face: () => face, toFace, toTab, navOf, paintNav, toSocial, again, openList, openPerson, openHouse, FACES, setup, family, tour, ruleCtx,
     /* 部品（js/social-*.js が使う） */
     withMenu, moreOf, writeOf, nextPrep, undoPatch, wayItems, formSheet, carrying, partOf, padOf, rowsOf, segOf, linkOf, calNav, multiChips, fewChips, pickChips, addChip, join, plainPart, madeBox, madeBefore, newPerson, newHouse, byFamily, OCCS, occTop, parseYen, withFollow, swipeOn,
     /* 行と紙 */

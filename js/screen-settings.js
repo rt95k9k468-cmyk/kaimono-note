@@ -64,25 +64,30 @@
   /** 動いている最中は、次の一手を取らない（重ねて押されると紙が迷子になる）。 */
   let entering = null;   // 入ってくる途中の一枚。そのあいだに続けて押した行は受けない（二度押しで二枚入らない）。戻るのは受ける
 
+  /** 題を書く：帯（大きな題が隠れてから出る）と、中身の頭の大きな題。 */
+  function name(L, text) {
+    L.navTitle.textContent = text;
+    if (L.hero) L.hero.textContent = text;
+  }
+
   /** 一枚を組む。`opts.title` を渡すと、`PAGES` に載っていない一枚
       （紙のかわりに押しのけるもの）になります。`opts.bar` は下の帯。 */
   function makeLayer(pageId, opts) {
     opts = opts || {};
     const page = pageId ? PAGES[pageId] : null;
-    const root2 = !pageId && !opts.title;   // 根っこ（大きな題を持つ一枚）
+    const root2 = !pageId && !opts.title;   // 根っこ（いちばん大きな題を持つ一枚）
+    const up = root2 ? "" : top().navTitle.textContent;
     const el = node(html`
       <div class="set-layer">
         ${/* 帯は**紙ごと**に持ちます。押しのけられるときに帯も一緒に動くのが、
               あちらの動きなので——一枚だけ据え置くと、題だけが宙に残ります。
               送る箱の**外**に置くので、貼りつける仕掛けは要りません。 */""}
         <header class="set-nav js-nav">
-          <button class="set-back js-back" aria-label="戻る">${icon("chevron")}</button>
+          <button class="set-back js-back" aria-label="戻る">${icon("chevron")}${up ? html`<span class="set-up">${up}</span>` : ""}</button>
           <span class="set-nav-title js-nav-title"></span>
-          ${/* 題を**まん中**に置くための、戻るボタンと同じ幅の空き。 */""}
-          <span class="set-nav-pad" aria-hidden="true"></span>
         </header>
         <div class="set-scroll js-scroll">
-          ${root2 ? html`<h1 class="set-hero js-hero">Settings</h1>` : ""}
+          ${root2 ? html`<h1 class="set-hero js-hero">Settings</h1>` : html`<h1 class="page-t js-hero"></h1>`}
           <div class="js-body"></div>
         </div>
       </div>
@@ -99,7 +104,7 @@
     /* 帯の題。根っこは**席の名前**なので英語（daily / tasks / shopping /
        health と同じ系列）。「›」の先は**中身の名前**（外観・バックアップ…）
        なので日本語のまま——線は「席か、中身か」で引いています。 */
-    L.navTitle.textContent = page ? titleOf(page) : (opts.title || "Settings");
+    name(L, page ? titleOf(page) : (opts.title || "Settings"));
     /* 押せば決まるもの（保存・外す）は、下に貼りつけた帯へ。紙のときは
        中身の最後に置いていましたが、一枚ぶんの高さがあると、短い欄の紙で
        ボタンが画面のまん中に浮きます。 */
@@ -340,9 +345,7 @@
     root.append(L.el);
     L.body.append(opts.content);
     carry(L, under);
-    /* 帯の題を出します。組み直しは通らない一枚（`paintLayer` が `handle` を
-       見て素通りする）ので、ここで一度だけ。 */
-    paintNav(L);
+    paintNav(L);   // 組み直しは通らない一枚（`paintLayer` が `handle` を見て素通りする）
     enter(L, behind(under));
 
     let closed = false;
@@ -377,19 +380,11 @@
     return handle;
   }
 
-  /* 帯の題は、**大きな題が帯の下へ隠れてから**出します。二つ同時に
-     「設定」と書いてあるのは、同じことを二度言うことなので。境目も同じ
-     ところで引きます——大きな題が見えているあいだに線が横切ると、題が
-     帯の中身に見えます。「›」の先には大きな題が無いので、いつも出します。 */
+  /* 帯は「‹ 親の名」。**大きな題が帯の下へ隠れたら**、帯が題に替わる（二つ同時には言わない）。
+     境目の線も同じところで引く——大きな題が見えているあいだに線が横切ると、題が帯の中身に見える。 */
   function paintNav(L) {
     if (!L || !L.nav) return;
-    /* 大きな題を持っていない一枚は、いつも帯の題を出します——「›」の先も、
-       紙のかわりに押しのけている一枚も。出さないと、帯に戻るボタンだけが
-       居て、**いま何を見ているのかを言うものが画面に無くなります**。 */
-    let titled = !L.hero;
-    if (!titled && L.hero) {
-      titled = L.hero.getBoundingClientRect().bottom <= L.nav.getBoundingClientRect().bottom;
-    }
+    const titled = L.hero.getBoundingClientRect().bottom <= L.nav.getBoundingClientRect().bottom;
     L.nav.classList.toggle("is-titled", titled);
     L.nav.classList.toggle("is-stuck", titled && L.scroll.scrollTop > 4);
   }
@@ -413,7 +408,7 @@
     L.body.innerHTML = "";
     const page = L.id ? PAGES[L.id] : null;
     if (page) {
-      if (typeof page.title === "function") L.navTitle.textContent = titleOf(page);
+      if (typeof page.title === "function") name(L, titleOf(page));
       page.build().flat().filter(Boolean).forEach((n) => L.body.append(n));
     } else { renderRoot(L); mark(); }
     duo(L);

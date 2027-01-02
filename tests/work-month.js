@@ -68,6 +68,13 @@ const { open, checker } = require("./lib");
   a = await look();
   c.check("週の段で押すとその日の面", a.face === "今日" && a.dayOf === "2026-10-27", JSON.stringify([a.face, a.dayOf]));
 
+  // 月の面：帯に名が入る（始まりの日と週の頭に一度）。帯が名を言うので、始まりの日の札には重ねない
+  await page.evaluate(() => KN.screens.todo.toFace("month"));
+  await page.waitForTimeout(700);
+  const band = await page.evaluate(() => [...document.querySelectorAll("#head .cal.is-tall .cal-day")].flatMap((d) => [...d.querySelectorAll(".cal-span b")].filter((b) => b.getClientRects().length).map((b) => `${d.dataset.day.slice(8)}${b.textContent}`)).join());
+  const twice = await page.evaluate(() => [...document.querySelectorAll('#head .cal.is-tall .cal-day[data-day="2026-10-22"] .cal-name')].filter((n) => n.getClientRects().length).map((n) => n.textContent).join());
+  c.check("月の面：またがる予定は名の入った帯、始まりの日と週の頭に一度", band === "22出張,23研修,26研修" && !/出張/.test(twice) && /電球/.test(twice), JSON.stringify([band, twice]));
+
   c.check("エラーなし", !errors.length, errors.join(" / "));
   await browser.close();
   c.done();

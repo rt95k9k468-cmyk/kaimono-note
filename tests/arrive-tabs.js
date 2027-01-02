@@ -165,7 +165,7 @@ const away = async (page, tab) => {
     t.check("daily の入り：二つめは遅れて浮かぶ", d2 > 0, String(d2));
     /* 候の絵は扉（過ぎた日も・11月29日。額から膨らむ一枚は外した） */
     t.check("候の絵がある", await page.locator("#screen-archive .arc-door .arc-season-art").count() > 0);
-    /* 本棚の冊（頭の無い冊）を押すと、表紙が冊の行の絵へ飛ぶ */
+    /* 本棚の冊（頭の無い冊）の面は、ほかの面と同じく右から */
     await page.evaluate(async () => { await KN.notes.addMany([{ id: "n-rm", title: "棚の一冊", body: "", notebook: "private", tags: [], fav: false,
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null }]); });
     await page.click('.tab[data-tab="notes"]');
@@ -173,7 +173,7 @@ const away = async (page, tab) => {
     const bk = page.locator('#screen-notes .nt-bk[data-nb="private"]:not([data-id])').first();
     if (await bk.count()) {
       await bk.click({ noWaitAfter: true });
-      t.check("本棚の表紙が飛ぶ", await page.evaluate(() => !!document.querySelector(".nt-fly")));
+      t.check("一冊の面は右から寄る", await page.evaluate(() => document.querySelector("#screen-notes .js-body").getAnimations().length > 0 && !!document.querySelector(".notes-books.is-one")));
     } else t.check("頭の無い冊がある", false);
     t.check("RM：エラーなし", errors.length === 0, errors.join(" | "));
     await browser.close();

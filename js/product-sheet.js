@@ -776,7 +776,7 @@
           <button type="button" class="hero-node js-icon-pick" aria-label="アイコンを選択"></button>
         </span>
         <span class="hero-text">
-          <span class="hero-cap js-cap" hidden></span>
+          <span class="hero-cap is-plain js-cap" hidden></span>
           <span class="pd-name">
             <textarea class="hero-title grow-field is-line js-name" rows="1" placeholder="商品名" enterkeyhint="done"
                       autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="商品名">${name}</textarea>

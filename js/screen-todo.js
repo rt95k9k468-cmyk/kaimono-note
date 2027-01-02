@@ -3025,11 +3025,10 @@
           <button type="button" class="seg-btn" data-face="week" aria-pressed="${String(face === "week")}">週</button>
           <button type="button" class="seg-btn" data-face="month" aria-pressed="${String(face === "month")}">月</button>
         </div>
-        ${/* 押した先の姿の絵。今日の面だけ。仕事の左に置く（右だと、週へ移るたび「仕事」が動く）。 */""}
-        ${/* かご（買うもの・価格）は時計の左。週・月は時計の分を空けて、かごを動かさない（docs/shopping.md）。 */""}
-        <button type="button" class="wk-cart" aria-pressed="false">${icon("cart")}</button>
-        ${face === "today" ? html`<button type="button" class="wk-view" aria-label="${hours ? "ブロックで表示" : "スケジュールで表示"}">${icon(hours ? "tiles" : "clock")}</button>` : html`<span class="wk-gap" aria-hidden="true"></span>`}
+        ${/* 押した先の姿の絵。今日の面だけなので、いちばん左（週へ移っても「仕事」とかごが動かない。docs/shopping.md）。 */""}
+        ${face === "today" ? html`<button type="button" class="wk-view" aria-label="${hours ? "ブロックで表示" : "スケジュールで表示"}">${icon(hours ? "tiles" : "clock")}</button>` : ""}
         <button type="button" class="wk-work" aria-pressed="${String(workOnly)}" aria-label="仕事のみ表示">仕事</button>
+        <button type="button" class="wk-cart" aria-pressed="false">${icon("cart")}</button>
       </div>
     `);
     KN.screens.list.paintCart(el.querySelector(".wk-cart"));
@@ -4103,24 +4102,20 @@
     return (key, out) => {
       const n = out ? 0 : (load.get(key) || 0);
       const e = edge.get(key) || { spans: [], dues: [] };
-      const nodes = [];
-      // またがる予定の帯（日のマスの下の細い筋）と期限の縁。名前は入れない（読み上げにだけ）。
-      e.spans.forEach((p) => nodes.push(node(html`
-        <i class="cal-span ${p.t.due === key ? "is-s" : ""} ${p.t.endDay === key ? "is-e" : ""}"
-           data-ink="${KN.util.inkOf(p.t.due)}" style="--lane:${p.l}"></i>`)));
+      const nodes = e.spans.map((p) => KN.calGrid.band(key, { from: p.t.due, to: p.t.endDay, title: p.t.title, lane: p.l }));
       if (e.dues.length) nodes.push(node(html`<i class="cal-due"></i>`));
       /* 印は名前。並びは 予定（またがる予定の始まりも）→ やること → 締切 → 済ませたもの。どの日も同じ——暦に立っていた名は、
          過ぎても・済ませても消えない（過ぎた日は薄い灰）。毎日のくり返しは出さない（全部のマスに並ぶだけ）。「仕事だけ」は暦に効かせない。 */
       const today = todayKey(), isEv = (t) => t.kind === "event";
       const rows = itemsOn(key, names.open, names.all, today), done = names.done.get(key) || [];
-      const list = [...e.spans.filter((p) => p.t.due === key).map((p) => p.t), ...rows.filter(isEv), ...rows.filter((t) => !isEv(t)),
+      const from = e.spans.filter((p) => p.t.due === key).map((p) => p.t), list = [...from, ...rows.filter(isEv), ...rows.filter((t) => !isEv(t)),
         ...duesAt(key, names.open, today), ...done];
       return {
         cat: dayColor(key),
         label: (n ? ` やること${n}件` : "") + e.spans.map((p) => ` ${p.t.title}`).join("")
           + e.dues.map((t) => ` ${t.title}の期限`).join("")
           + (key < today ? [...rows, ...done].map((t) => ` ${t.title}`).join("") : ""),
-        html: KN.calGrid.names(list.map((t) => t.title), key < today), nodes,
+        html: KN.calGrid.names(list.map((t) => t.title), key < today, from.length), nodes,
       };
     };
   }
@@ -4148,10 +4143,12 @@
     sec.classList.add("is-tall");
     const name = grid.querySelector(".cal-name");
     if (!name) return;
-    const gap = parseFloat(getComputedStyle(name.parentNode).rowGap) || 0;
-    const cap = Math.max(1, Math.floor((row - dots - 1 + gap) / (name.offsetHeight + gap)));
+    const gap = parseFloat(getComputedStyle(name.parentNode).rowGap) || 0, tall = parseFloat(getComputedStyle(name).height), band = grid.querySelector(".cal-span"), step = band ? band.offsetHeight + 2 : 0;
     grid.querySelectorAll(".cal-dots").forEach((d) => {
-      const ns = d.querySelectorAll(".cal-name");
+      /* 帯のある日は、帯の分だけ札を減らす（帯が名を言うので、始まりの日の札は出さない）。二行が入らなければ一行に。 */
+      const ns = d.querySelectorAll(".cal-name:not(.is-span)"), lanes = Math.max(0, ...[...d.parentNode.querySelectorAll(".cal-span")].map((s) => +s.style.getPropertyValue("--lane") + 1));
+      const room = row - dots - 1 - lanes * step, cap = Math.max(1, Math.floor((room + gap) / (tall + gap)));
+      d.classList.toggle("is-tight", lanes > 0 && room < tall);
       ns.forEach((e, i) => e.classList.toggle("is-over", i >= cap));
       if (ns.length > cap) ns[cap - 1].style.setProperty("--moret", `"+${ns.length - cap}"`);
     });

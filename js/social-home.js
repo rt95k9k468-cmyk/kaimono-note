@@ -127,9 +127,10 @@
   function monthOf(H, m) {
     const at = new Map(), { X, t } = H, put = (d, x) => { if (isDay(d) && d.slice(0, 7) === m) at.set(d, [...(at.get(d) || []), x]); };
     const own = (x, soon) => { const y = G().say(x, X, soon), it = { k: y.k, who: y.ps[0] || y.home, past: !soon, label: y.title, row: () => G().rowOf(x, X, { soon, day: false }) };
-      /* 帰省・旅行は、居るあいだの日ぜんぶに。 */
+      /* 帰省・旅行は、居るあいだの日ぜんぶに（二日から帯）。 */
       if (x.kind !== "trip" || !isDay(x.rec.start)) return put(x.date, it);
       const end = isDay(x.rec.end) ? x.rec.end : x.rec.start;
+      if (end > x.rec.start) it.to = end, it.from = x.rec.start;
       for (let d = x.rec.start, i = 0; d <= end && i < 62; d = shift(d, 1), i++) put(d, it);
       return undefined; };
     H.own.forEach((x) => own(x, true));
@@ -139,20 +140,30 @@
       for (const b of W().bundle(xs.filter((x) => x.kind === "due").map((x) => ({ ...x, date: d })))) put(d, { k: F().kind(b.s), who: { householdId: b.s.householdId || (X.P.get(b.s.personId) || {}).householdId }, past: b.done, label: b.items.length > 1 ? S().bundleSay(b).title : b.s.title, row: () => S().planRow(b, t, X.fo) });
     return at;
   }
-  /** カレンダー：月の送り → 盤（相手の家の色の点・二つ以上は件数）→ 選んだ日の行。 */
+  /** 盤の字（ほかの席の暦の札と同じ部品）：二行まで。一件なら二行に折り、二件からは一行ずつ、入りきらない数は終わりの行に「+n」。 */
+  const cellSay = (xs, rows) => (xs.length === 1 && rows > 1 ? KN.calGrid.names([xs[0].label], xs[0].past)
+    : xs.slice(0, rows).map((x, i) => `<i class="cal-name is-line${x.past ? " is-past" : ""}"><b>${KN.util.escapeHtml(x.label)}</b>${i === rows - 1 && xs.length > rows ? `<small>+${xs.length - rows}</small>` : ""}</i>`).join(""));
+  /** 重なる帯は段を分ける（二段まで）。 */
+  function lanesOf(at) {
+    const m = new Map();
+    for (const k of [...at.keys()].sort()) { const on = at.get(k).filter((x) => x.to), used = new Set(on.map((x) => m.get(x)));
+      for (const x of on) if (!m.has(x)) { let i = 0; while (used.has(i)) i++; used.add(i); m.set(x, i); } }
+    return m;
+  }
+  /** カレンダー：月の送り → 盤（その日の名）→ 選んだ日の行。 */
   function monthPart(H) {
     const now = H.t.slice(0, 7), w = node(html`<div class="sc-cal"></div>`), go = (m) => { ym = m; day = ""; S().render(); };
     ym = ym || now;
     const at = monthOf(H, ym), days = [...at.keys()].sort();
     if (!day) day = ym === now ? H.t : days[0] || `${ym}-01`;
     w.append(S().calNav(`${+ym.slice(0, 4)}年${+ym.slice(5)}月`, (n) => go(shiftYm(ym, n)), () => go(now)));
-    const sec = node(html`<section class="cal sc-month"><div class="cal-wds"></div><div class="cal-grid"></div></section>`);
+    const sec = node(html`<section class="cal sc-month"><div class="cal-wds"></div><div class="cal-grid"></div></section>`), lanes = lanesOf(at);
+    const first = `${ym}-01`, last = shift(`${shiftYm(ym, 1)}-01`, -1);
     KN.calGrid.fill(sec, { year: +ym.slice(0, 4), month: +ym.slice(5) - 1, here: day, pick: (k) => { ym = k.slice(0, 7); day = k; S().render(); },
       mark: (k, out) => {
-        const xs = out ? [] : at.get(k) || [], seen = new Set();
-        const dots = xs.map((x) => ({ ...x, ink: F().inkOf(x.who, H.X.fo) })).filter((x) => !seen.has(x.ink) && seen.add(x.ink)).slice(0, 3);
-        return { html: dots.map((x) => `<i class="sc-pin${x.past ? " is-past" : ""}" data-k="${x.k}"${x.ink ? ` data-ink="${x.ink}"` : ""}></i>`).join("") + (xs.length > 1 ? `<i class="sc-pin-n">${xs.length}</i>` : ""),
-          label: xs.map((x) => " " + x.label).join("") };
+        const xs = out ? [] : at.get(k) || [], bands = xs.filter((x) => lanes.get(x) < 2), deep = Math.max(0, ...bands.map((x) => lanes.get(x) + 1));
+        return { html: cellSay(xs.filter((x) => !x.to), 2 - deep), load: xs.length ? 2 : 0, label: xs.map((x) => " " + x.label).join(""),
+          nodes: bands.map((x) => KN.calGrid.band(k, { from: x.from, to: x.to, title: x.label, lane: lanes.get(x) }, first, last)) };
       } });
     const d = new Date(day + "T00:00:00Z"), xs = at.get(day) || [];
     w.append(sec, node(html`<h3 class="sc-wk-h js-day">${`${d.getUTCMonth() + 1}月${d.getUTCDate()}日（${"日月火水木金土"[d.getUTCDay()]}）`}</h3>`),

@@ -109,7 +109,7 @@
       <div class="field js-grp"><span class="field-label">グループ</span><div class="js-gg"></div></div>
       <ul class="rows js-list" hidden></ul>
     </div>`);
-    const foot = node(html`<div class="sheet-foot"><button type="button" class="btn btn-soft js-cancel">キャンセル</button><button type="button" class="btn btn-primary js-ok">0人を追加</button></div>`);
+    const foot = node(html`<div class="sheet-foot"><button type="button" class="btn btn-primary js-ok">0人を追加</button></div>`);
     const $ = (q) => body.querySelector(q), okBtn = foot.querySelector(".js-ok");
     const rows = () => {
       const seen = new Set();
@@ -155,7 +155,6 @@
     $(".js-vcf").addEventListener("click", choose);
     let saved = false;
     const h = ui.sheet({ title: "複数人を追加", content: body, footer: foot, guard: true, onClose: () => box.end(saved) });
-    foot.querySelector(".js-cancel").addEventListener("click", () => h.close());
     okBtn.addEventListener("click", () => {
       const list = rows().map((c) => [wayOf(c), c]).filter((x) => x[0] !== "same");
       if (!list.length) return;

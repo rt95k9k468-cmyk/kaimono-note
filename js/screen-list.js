@@ -100,7 +100,7 @@
     if (b.getAttribute("aria-pressed") !== "true") b.setAttribute("aria-label", n ? `買うもの ${n}品` : "買うもの");
   }
 
-  /** 買うもの・価格の頭の行。daily の行と同じ作りで、かごが同じ場所に来るよう、時計と仕事の分は空けておく。 */
+  /** 買うもの・価格の頭の行。daily の行と同じ作りで、かごは同じ右の端。 */
   function rowOf(on) {
     const el = node(html`
       <div class="wk-faces shop-faces">
@@ -109,7 +109,6 @@
           <button type="button" class="seg-btn" data-face="prices" aria-pressed="${String(on === "prices")}">価格</button>
         </div>
         <button type="button" class="wk-cart" aria-pressed="true" aria-label="やることに戻る">${icon("cart")}</button>
-        <span class="wk-gap" aria-hidden="true"></span><span class="wk-gap is-work" aria-hidden="true">仕事</span>
       </div>
     `);
     el.addEventListener("click", (e) => {

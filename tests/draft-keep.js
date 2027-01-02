@@ -311,7 +311,8 @@ const { open, checker, URL } = require("./lib");
     await page.waitForTimeout(350);
     const got = await page.evaluate(() => { const h = document.querySelector(".sheet.is-open"); return h ? [h.querySelector(".sheet-title").textContent, ([...h.querySelectorAll("input:not([type=hidden]), textarea")].find((x) => x.getClientRects().length) || {}).value] : []; });
     if (got[0] !== title || got[1] !== "写した字") bad8.push(`${n} ${title}→${got.join(":")}`);
-    await page.evaluate(() => { const c = document.querySelector(".sheet.is-open .js-cancel"); if (c) c.click(); });
+    await page.evaluate(() => { const c = document.querySelector(".sheet.is-open .js-close"); if (c) c.click(); });
+    await page.waitForTimeout(160); await page.evaluate(() => { const b = [...document.querySelectorAll(".sheet.is-open .js-ok")].find((x) => x.textContent.trim() === "破棄"); if (b) b.click(); });   // 中身の足りない紙は「破棄」を訊く
     await page.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 3000 }).catch(() => {});
   }
   t.check("8 social の紙はどれも、同じ紙に打った字が戻る", !bad8.length, bad8.join(" / "));

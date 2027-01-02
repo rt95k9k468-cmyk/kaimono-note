@@ -446,7 +446,7 @@
       b.addEventListener("click", () => {
         KN.motion.fire("select");
         if (h) openNote(h.id, b, { back: ".nt-bks .nt-bk" });
-        else { const a = b.getBoundingClientRect(); go({ k: "nb", v: nb }, !KN.motion.still()); flyCover(b, a); }
+        else go({ k: "nb", v: nb });
       });
       box.append(b);
     });
@@ -456,9 +456,10 @@
     return box;
   }
 
-  /** 本棚の一冊の面：その冊の木（ホームの木と同じ行・運ぶ・前のもの。冊の行は頭に一つ、閉じない）。 */
+  /** 本棚の一冊の面：その冊の木（行・運ぶ・前のものは左の木と同じ）。名前は帯の題が言うので、冊の行は出さない
+      （頭の紙のある冊だけ、紙への入口に残す）。書くのは右下の＋。 */
   function bookBody(box, t, nb) {
-    const tree = node(html`<div class="notes-books ${SHELF[nb] ? "has-shelves" : ""}" role="tree" aria-label="${nb || "未分類"}"></div>`);
+    const tree = node(html`<div class="notes-books is-one" role="tree" aria-label="${nb || "未分類"}"></div>`);
     const c = homeCur ? N().get(homeCur) : null;
     const o = {
       open: treeOpen, stick: true, only: nb,
@@ -468,9 +469,10 @@
       redraw: () => renderBody(),
     };
     if (nb) bookRows(tree, t, o);
-    else treeRows(tree, t.tops(""), 0, { ...o, kids: (n) => t.branch(n.id) });
+    else treeRows(tree, t.tops(""), 1, { ...o, kids: (n) => t.branch(n.id) });
+    if (!tree.querySelector(".nt-row")) { box.append(noNotes()); return; }
     box.append(tree);
-    carry(tree, { scope: "books", one: !!nb, open: treeOpen, scroller: () => KN.app.scrollerOf(root),
+    carry(tree, { scope: "books", one: nb, open: treeOpen, scroller: () => KN.app.scrollerOf(root),
       root: () => root && root.querySelector(TREE_ROW.replace(" .nt-row", "")) });
   }
 
@@ -526,11 +528,11 @@
      留まるのは自分の群の中だけ）。5段目から先は字下げを半分ずつ（深くても題が読める幅を残す）。 */
   const TREE_ROW = '.notes-books[role="tree"] .nt-row';
   const unit = (d) => (d <= 4 ? d : 4 + (d - 4) / 2);
-  function rowLook(d, open, stick) {
-    const at = [];
-    for (let k = 0; k < d; k++) at.push(`calc(var(--nt-base) + ${unit(k)} * var(--nt-step) + var(--nt-mid)) 0`);
-    const lines = d ? `background-image:${Array(d).fill("var(--nt-line)").join(",")};background-position:${at.join(",")};` : "";
-    return { cls: stick && open && d < 3 ? "is-stick" : "", style: `--d:${d};--u:${unit(d)};${lines}` };
+  function rowLook(d, open, stick, one) {
+    const at = [], n = one ? 1 : 0;   // 一冊の面は冊の行が無いので、一段目から数える
+    for (let k = n; k < d; k++) at.push(`calc(var(--nt-base) + ${unit(k)} * var(--nt-step) + var(--nt-mid)) 0`);
+    const lines = at.length ? `background-image:${at.map(() => "var(--nt-line)").join(",")};background-position:${at.join(",")};` : "";
+    return { cls: stick && open && d - n < 3 ? "is-stick" : "", style: `--d:${d - n};--u:${unit(d)};${lines}` };
   }
   const twistOf = (has, open) => (has
     ? html`<span class="nt-twist" role="button" aria-label="${open ? "閉じる" : "開く"}">${icon("chevron")}</span>`
@@ -543,7 +545,7 @@
     list.forEach((n) => {
       const kids = o.kids(n);
       const open = kids.length > 0 && o.open.has(n.id);
-      const look = rowLook(d, open, o.stick);
+      const look = rowLook(d, open, o.stick, o.only != null);
       const g = node(html`<div class="nt-grp" role="none"></div>`);
       const r = node(html`
         <button type="button" class="nt-row js-tree-note ${look.cls}" role="treeitem" data-id="${n.id}" data-d="${d}" style="${look.style}"
@@ -627,8 +629,8 @@
       const tops = t.tops(nb);
       const h = t.head(nb);
       const open = tops.length > 0 && (one || o.open.has(key));
-      const look = rowLook(0, open, o.stick);
-      const g = node(html`<div class="nt-grp ${shelf ? "nt-shelf" : ""} ${one ? "m-in" : ""}" role="none" ${shelf ? html`data-shelf="${nb}"` : ""}></div>`);
+      const look = rowLook(0, open, o.stick && !one);
+      const g = node(html`<div class="nt-grp ${shelf ? "nt-shelf" : ""}" role="none" ${shelf ? html`data-shelf="${nb}"` : ""}></div>`);
       const r = node(html`
         <button type="button" class="nt-row is-book js-book ${look.cls}" role="treeitem" data-nb="${nb}" ${h ? html`data-id="${h.id}"` : ""} data-d="0" style="${look.style}"
                 ${o.curNb === nb ? html`aria-current="true"` : ""} ${tops.length && !one ? html`aria-expanded="${String(open)}"` : ""}>
@@ -640,7 +642,7 @@
         if (h && !e.target.closest(".nt-twist")) { o.onNote(h, r); return; }
         if (tops.length && !one) slide(r, () => { flip(o.open, key); o.redraw(); });
       });
-      g.append(r);
+      if (!one || h) g.append(r);
       /* thinking の問いの答え（★でも枝のあるものでもない）は棚に並べない。入口は上の「問い」（まだの問いも答えも
          そこに一つ）。見せ方だけ——冊・本文は変えない。 */
       const ans = nb === THINK ? tops.filter((n) => !n.fav && !t.kids(n.id).length && offShelf(n)) : [];
@@ -688,7 +690,7 @@
     });
     const fold = (into, k, d, label, cls, fill) => {
       const open = o.open.has(k);
-      const look = rowLook(d, open, o.stick);
+      const look = rowLook(d, open, o.stick, o.only != null);
       const g = node(html`<div class="nt-grp" role="none"></div>`);
       const r = node(html`
         <button type="button" class="nt-row ${cls} ${look.cls}" role="treeitem" data-fold="${k}" data-d="${d}" style="${look.style}" aria-expanded="${String(open)}">
@@ -709,7 +711,7 @@
     });
   }
   function oldRow(n, o) {
-    const look = rowLook(3, false, false);
+    const look = rowLook(3, false, false, o.only != null);
     const r = node(html`
       <button type="button" class="nt-row js-old-note" role="treeitem" data-id="${n.id}" data-d="3" style="${look.style}"
               ${n.id === o.cur ? html`aria-current="true"` : ""}>
@@ -1013,14 +1015,13 @@
 
   /** 面を降りる・戻る。降りる前の送りを持っておき、戻ったらそこへ。 */
   /** fly … 本棚の表紙が飛んでくる（面は寄せずに、行が上から順に入る）。 */
-  function go(p, fly) {
+  function go(p) {
     const sc = root ? KN.app.scrollerOf(root) : null;
     page().y = sc ? sc.scrollTop : 0;
     pages.push(p);
     pick = p.pick || null;
     renderBody(0);
-    if (!fly) faceIn(1);
-    else KN.motion.arrive(root.querySelector(".notes-books .nt-grp"));
+    faceIn(1);
   }
   /** slid … 払って戻ったとき（面はもう指で動かした。重ねて流さない）。 */
   function back(slid, i = pages.length - 2) {
@@ -1036,21 +1037,6 @@
     return under.map((x) => ({ label: N().headOf(N().get(x.id) || {}) || "ノート", onPick: () => toNote(x.id) }))
       .concat(paper && !on ? { label: KN.app.nameOf(KN.app.activeScreen()), onPick: () => closePapers() }
         : pages.slice(0, paper ? pages.length : -1).map((p, i) => ({ label: nameOf(p), onPick: () => { closePapers(); back(false, i); } })).reverse());
-  }
-  /** 本棚の一冊から面へ：表紙の写しが冊の行の絵へ縮んで飛び、着いたら絵が受け止める（RM・変わる）。a は押した表紙の箱。 */
-  function flyCover(cv, a) {
-    const to = root && root.querySelector(".notes-books .nt-row.is-book .nb-ico");
-    if (!to || KN.motion.still() || !a.width) return;
-    const b = to.getBoundingClientRect(), g = cv.cloneNode(true);
-    g.classList.add("nt-fly");
-    Object.assign(g.style, { position: "fixed", margin: "0", zIndex: "var(--z-lift)", pointerEvents: "none", transformOrigin: "0 0",
-      left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
-    document.body.append(g);
-    const t = { duration: KN.motion.ms("--m-sheet-grow"), easing: KN.motion.ease("--push-e") };
-    const s = Math.min(b.width / a.width, b.height / a.height);
-    const end = `translate(${b.left + b.width / 2 - a.left - a.width * s / 2}px, ${b.top + b.height / 2 - a.top - a.height * s / 2}px) scale(${s})`;
-    g.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: .7 }, { transform: end, opacity: 0 }], t).onfinish = () => g.remove();
-    to.animate([{ opacity: 0, scale: .4 }, { opacity: 0, scale: .4, offset: .6 }, { opacity: 1, scale: 1 }], { ...t, easing: KN.motion.ease("--spring") });
   }
   /** 面が移る一拍：降りるときは右から、戻るときは左から（帯の題はそのまま）。 */
   const faceIn = (dir) => KN.motion.turn(els.body, dir);
@@ -3272,8 +3258,8 @@
       KN.app.fabMenu(e.currentTarget, [
         { k: "ask", label: "問いを追加", icon: "thought", onPick: () => makeAsk(null) },
         { k: "think", label: "考える", icon: "sparkles", onPick: think },
-        /* ノートブックに書くのは、木のノートブックの行の＋から（③）。 */
-        { k: "note", label: "ノートを追加", icon: "edit", onPick: () => openNote(null, null, null) },
+        /* 一冊の面ではその冊に（頭の紙のある冊は、その中に）。左の木からは、冊の行の＋。 */
+        { k: "note", label: "ノートを追加", icon: "edit", onPick: () => openNote(null, null, hereBook()) },
       ]);
     });
     return fab;
@@ -3282,6 +3268,14 @@
   KN.screens = KN.screens || {};
   /** ほかの席・設定へ移る。右の段に据えたノートは、その画面の上に残さず閉じる（保存は閉じる道のまま）。 */
   function onLeave() { if (document.documentElement.classList.contains("notes-dock")) closePapers(); }
+
+  /** いま開いている一冊（＋の行き先）。ほかの面・探しているあいだは、決めない。 */
+  function hereBook() {
+    const p = page(), nb = p.k === "nb" && !query ? p.v : "";
+    if (!nb) return null;
+    const h = N().tree().head(nb);
+    return { ...(h ? { parent: h.id } : { nb }), tree: true, back: TREE_ROW };
+  }
 
   /** ＋の上の「思考」：thinking に新しいノート。冊は決まっているので小窓を出さずに本文へ。 */
   /* o.after：閉じたあとに（ほかの席から来たら、その席へ帰す。点検3）。 */

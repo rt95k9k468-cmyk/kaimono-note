@@ -190,6 +190,7 @@ const { open, checker, URL: HOME } = require("./lib");
     ["バックアップを保存", "バックアップを確認", "ストレージ", "復元（データを上書き）", "ファイルから復元", "自動バックアップから復元", "Dropbox から復元"]
       .every((x) => B0.includes(x)) && !B0.includes("データを消す") && !B0.includes("Dropbox へ") && !B0.includes("控え"), B0.slice(0, 300));
   t.check("帯の題は「バックアップ」", (await page.locator(`${top} .js-nav-title`).innerText()).trim() === "バックアップ");
+  await page.mouse.move(2, 2); await page.waitForTimeout(300);   // 前の頁で押した所に指先の矢印が残ると、そこの行が寄せた色になる
   const ink = await page.$$eval(`${top} .set-card`, (cs) => {
     const last = cs[cs.length - 1];
     const rows = [...last.querySelectorAll(".set-row")];

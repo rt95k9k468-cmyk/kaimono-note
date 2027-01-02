@@ -721,8 +721,8 @@ a { color: var(--c-primary); }
 .head.is-notes .head-name { opacity: 1; }
 /* 降りた面：上の段に「‹ Notes」（押すとホーム）、下の段に面の名前を大きく。押せるのはこのときだけ。
    幅は右のさがす・設定の手前まで。 */
-.head-name.is-face { left: 6px; max-width: calc(100% - 40px); font: var(--fw-bold) var(--fs-2xl) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: -4px; }
-.head-name.is-sub { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 11px; align-items: center; }
+.head-name.is-face { left: 6px; max-width: calc(100% - 40px); font: var(--fw-bold) var(--fs-2xl) / 1.25 var(--font); letter-spacing: 0; color: var(--head-ink); bottom: 4px; }
+.head-name.is-sub { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 3px; align-items: center; }
 .head.is-notes .head-name.is-sub { pointer-events: auto; }
 .head-name.is-sub .head-name-t { display: contents; }
 .head-name-t { display: inline-flex; min-width: 0; overflow: hidden; }

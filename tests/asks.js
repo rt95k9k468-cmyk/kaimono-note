@@ -280,9 +280,9 @@ const { open, checker, ASKS } = require("./lib");
       return [...document.querySelectorAll("#screen-notes .nt-recent .note-t")].map((x) => x.textContent.trim());
     });
     await page.click('#screen-notes .nt-bk[data-nb="thinking"]');
-    await page.waitForSelector('#screen-notes .nt-shelf[data-shelf="thinking"]', { timeout: 4000 });
+    await page.waitForFunction(() => /thinking/.test(document.querySelector("#head .head-name").textContent), null, { timeout: 4000 });
     const home = await page.evaluate((recent) => {
-      const s = document.querySelector('#screen-notes .nt-shelf[data-shelf="thinking"]');
+      const s = document.querySelector("#screen-notes .js-body");
       const names = s ? [...s.querySelectorAll(".nt-row .nt-name")].map((x) => x.textContent.trim()) : [];
       const ans = KN.notes.list().filter((n) => n.notebook === "thinking" && /^？/.test(n.body)).length;
       return { names, recent, ans, face: !!s };

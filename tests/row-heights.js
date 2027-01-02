@@ -32,8 +32,8 @@ const TABLE = [
   /* 名前と添え書きの行（左の列に絵か時刻）：やること・探した結果・飲みたくなったの一件。 */
   ["添え書きつき", "--row-h-card", [".item-wrap.todo-wrap .item.todo", ".sa-row", ".urge-row"]],
   ["ふつう", "--row-h", [".row", ".set-row", ".manage-row", "#screen-list .item-wrap .item:not(.todo), #screen-prices .product-wrap .product",
-    ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row"]],
-  ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row", ".diet-read-row", ".diet-slot-view"]],
+    ".d-row", ".act-row", ".tw-row", ".notes-trash-row", ".log-row", ".diet-slot-view"]],
+  ["詰めた", "--row-h-compact", [".note-pop-item", ".low-row", ".diet-read-row"]],
 ];
 for (const [name, tok, sels] of TABLE) {
   for (const s of sels) {

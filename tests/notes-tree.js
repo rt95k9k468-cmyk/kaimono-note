@@ -169,8 +169,11 @@ const { open, checker } = require("./lib");
   /* 本棚の一冊：その冊の面（中は木） */
   await page.click(bk("暮らし"));
   await page.waitForSelector(note("家"));
-  t.check("頭の無いノートブックは本棚からその冊の面（帯に名前と ‹・冊の行は閉じない）", (await headName()) === "暮らし" && !!(await page.$("#head .js-notes-back"))
-    && (await page.$eval(book("暮らし"), (e) => e.getAttribute("aria-expanded"))) === null && !(await page.$(`${book("暮らし")} .nt-twist`)));
+  await page.waitForFunction(() => !document.querySelector("#screen-notes .js-body").getAnimations().length);   // 面が右から寄り終わってから測る
+  const at = await page.evaluate(() => { const n = document.querySelector("#screen-notes .is-one .nt-name"), t = document.querySelector("#head .head-name-t > span:last-child"), r = document.createRange(); r.selectNodeContents(n);
+    return { x: Math.round(r.getBoundingClientRect().left), rule: getComputedStyle(document.querySelector("#screen-notes .is-one")).borderTopWidth, under: Math.round(document.querySelector("#head .topbar").getBoundingClientRect().bottom - t.getBoundingClientRect().bottom) }; });
+  t.check("頭の無いノートブックは本棚からその冊の面：名前は帯の題に一度だけ（下が切れない）、題は左から72pxの列", (await headName()) === "暮らし" && !!(await page.$("#head .js-notes-back"))
+    && !(await page.$(book("暮らし"))) && at.x === 72 && at.rule === "1px" && at.under >= 0, JSON.stringify(at));
   const tops = await ground('.notes-books[role="tree"] .js-tree-note .nt-name');
   t.check("開くと一番上のノートだけ（中は ▸ で）", tops.includes("家") && !tops.includes("台所") && !tops.includes("鍋"), tops.join());
   await page.click(`${note("家")} .nt-twist`);
@@ -178,9 +181,9 @@ const { open, checker } = require("./lib");
   await page.click(`${note("台所")} .nt-twist`);
   await page.waitForSelector(note("鍋"));
   const look = await page.$eval(note("鍋"), (e) => ({ d: e.style.getPropertyValue("--d"), lines: (e.style.backgroundImage.match(/linear-gradient|var\(--nt-line\)/g) || []).length }));
-  t.check("段ごとに縦の線（先祖の数だけ）", look.d === "3" && look.lines === 3, JSON.stringify(look));
+  t.check("段ごとに縦の線（冊を除いた先祖の数だけ）", look.d === "2" && look.lines === 2, JSON.stringify(look));
   const stuck = await page.$$eval("#screen-notes .nt-row.is-stick", (r) => r.map((e) => e.textContent.trim()));
-  t.check("開いた枝の行は上に留まる（三段まで）", stuck.join() === "暮らし,家,台所", stuck.join());
+  t.check("開いた枝の行は上に留まる（三段まで）", stuck.join() === "家,台所", stuck.join());
   const sticky = await page.$eval(note("台所"), (e) => getComputedStyle(e).position);
   t.check("留まる行は sticky（箱は送る器にしない）", sticky === "sticky"
     && ["visible", "clip"].includes(await page.$eval('#screen-notes .notes-books[role="tree"]', (e) => getComputedStyle(e).overflowY)), sticky);
@@ -221,8 +224,8 @@ const { open, checker } = require("./lib");
   await openPapers(0);
   const cur2 = await page.evaluate(() => {
     const r = document.querySelector('#screen-notes .notes-books[role="tree"] [aria-current="true"]');
-    const g = document.querySelector('#screen-notes .notes-books[role="tree"] .js-book');
-    return [r ? r.textContent.trim() : "", g ? g.dataset.nb : ""].join("@");
+    const g = document.querySelector('#screen-notes .notes-books[role="tree"]');
+    return [r ? r.textContent.trim() : "", g ? g.getAttribute("aria-label") : ""].join("@");
   });
   t.check("移したノートは、閉じると移した先の冊の面で印", cur2 === "鍋@仕事" && (await headName()) === "仕事", cur2);
   await page.evaluate((i) => KN.notes.move(i.grand, i.kid), ids);
@@ -236,23 +239,23 @@ const { open, checker } = require("./lib");
   await top(".js-close").click();
   await openPapers(0);
   await page.click(bk("暮らし"));
-  await page.waitForSelector(book("暮らし"));
-  await page.click(`${book("暮らし")} .nt-add`);
+  await page.waitForSelector(note("家"));
+  await page.click("#dock .js-open-add");
+  await page.click('.fab-menu-b[data-k="note"]');
   await openPapers(1);
   await page.keyboard.type("暮らしに足した");
   await top(".js-close").click();
   await openPapers(0);
   const added2 = await page.evaluate(() => { const n = KN.notes.list().find((x) => x.title === "暮らしに足した" || x.body.includes("暮らしに足した")); return n ? [n.parent || "", n.notebook].join() : ""; });
-  t.check("冊の面の＋はその冊の一番上に", added2 === ",暮らし", added2);
+  t.check("冊の面では、右下の＋の「ノートを追加」がその冊に入る", added2 === ",暮らし", added2);
 
-  /* 道すじの冊：頭の無い冊は、紙を閉じてその冊の面へ・冊の行に印 */
+  /* 道すじの冊：頭の無い冊は、紙を閉じてその冊の面へ */
   await home();
   await page.evaluate((i) => KN.screens.notes.open(i.grand), ids);
   await openPapers(1);
   await page.click('.sheet.is-note .note-path button:has-text("暮らし")');
   await openPapers(0);
-  t.check("道すじの冊（頭なし）→ その冊の面で冊の行に印", (await headName()) === "暮らし"
-    && (await page.$eval(book("暮らし"), (e) => e.getAttribute("aria-current"))) === "true");
+  t.check("道すじの冊（頭なし）→ その冊の面", (await headName()) === "暮らし" && !!(await page.$("#screen-notes .is-one")));
   await home();
 
   /* 降りた面（すべてのノート）は右へ払って戻る（段1b。左端でなくても、面のどこからでも） */
